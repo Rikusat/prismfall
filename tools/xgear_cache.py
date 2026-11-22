@@ -150,7 +150,7 @@ ARTIFACTS = {
     "21_build_cc_view_emissive.py": ["Materials/M_XG_CCViewEmissive.uasset"],
     "22_build_cc_vfx.py": ["VFX/*.uasset"],
     "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
-    "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset"],   # p226: 色の殻の材（欠けると色分けが出ない）
+    "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset", "Materials/M_CC_AllySil.uasset"],   # p228: 壁越しの味方の影の材   # p226: 色の殻の材（欠けると色分けが出ない）
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

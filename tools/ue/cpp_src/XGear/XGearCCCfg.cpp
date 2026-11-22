@@ -312,6 +312,43 @@ UFont* HudFont()
 	       *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts の書体") : TEXT("エンジン同梱 = Apache License 2.0"), F->LegacyFontSize);
 	return GFont;
 }
+
+// 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 名札の細い書体 = 欧文 Roboto-Light（エンジン同梱）+ 日本語 Content/XGearFonts/XGearJPLight.ttf
+//    （= assets/fonts/NotoSansJP-Light.ttf を xgear_ready.py が写した物・SIL OFL 1.1）。無ければ Regular の書体へ落ちて 1 回だけ 🔴（黙って落ちない）
+UFont* HudFontLight()
+{
+	static UFont* GFontL = nullptr;
+	static bool bTriedL = false;
+	UFont* Reg = HudFont();
+	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
+	if (GXGearCCHudFont == 0 || !Base || !Reg) { return Reg; }
+	if (GFontL) { return GFontL; }
+	if (bTriedL) { return Reg; }
+	bTriedL = true;
+	const FString JpL = FPaths::ProjectContentDir() / TEXT("XGearFonts") / TEXT("XGearJPLight.ttf");
+	const FString RbL = FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Light.ttf");
+	const bool bJp = IFileManager::Get().FileExists(*JpL), bRb = IFileManager::Get().FileExists(*RbL);
+	if (!bJp || !bRb)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 名札の細い書体が無い（欧文 %s = %s / 日本語 %s = %s）= 名札は Regular の書体のまま（assets/fonts/NotoSansJP-Light.ttf を置いて xgear_ready.py）"),
+			   *RbL, bRb ? TEXT("在る") : TEXT("無い"), *JpL, bJp ? TEXT("在る") : TEXT("無い"));
+		return Reg;
+	}
+	UFont* F = NewObject<UFont>(GetTransientPackage(), TEXT("XGearCCHudFontLight"));
+	F->AddToRoot();
+	F->FontCacheType = EFontCacheType::Runtime;
+	F->LegacyFontSize = Base->LegacyFontSize;
+	FTypefaceEntry& D = F->CompositeFont.DefaultTypeface.Fonts.AddDefaulted_GetRef();
+	D.Name = TEXT("Light");
+	D.Font = FFontData(RbL, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	FTypefaceEntry& Fb = F->CompositeFont.FallbackTypeface.Typeface.Fonts.AddDefaulted_GetRef();
+	Fb.Name = TEXT("Light");
+	Fb.Font = FFontData(JpL, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	GFontL = F;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] 名札の書体（Light）= 欧文 %s + 日本語 %s（置き場 Content/XGearFonts の書体）・大きさ %d"),
+		   *FPaths::GetCleanFilename(RbL), *FPaths::GetCleanFilename(JpL), F->LegacyFontSize);
+	return GFontL;
+}
 }   // namespace XGearCCCfg
 
 // 🔴 段 7（docs/90 K3・監査 段 7 a L-2）: 主射撃のダメージの役ごとの倍率。表 = XGearCCTuning.h の BalanceDamageK

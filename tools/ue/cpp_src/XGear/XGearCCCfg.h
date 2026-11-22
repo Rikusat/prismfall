@@ -47,6 +47,7 @@ namespace XGearCCCfg
 	float Volume(int32 Cat);                // 0 = 効果 / 1 = 知らせ（全体 × 種類）
 	// 🔴 段 6: CC の HUD の書体（欧文 Roboto + 日本語 = 置き場の書体 か エンジン同梱の DroidSansFallback）。xgear.CCHudFont 0 = エンジンの小さい書体
 	class UFont* HudFont();
+	class UFont* HudFontLight();   // p228: 名札の細い書体（欧文 Roboto-Light + 日本語 XGearJPLight.ttf）。無ければ HudFont() へ落ちて 1 回だけ 🔴
 
 	// ---- 手元の見えの設定 ----
 	int32 OperatorEndgame();            // 段 8 の候補: xgear.CCOperatorEndgame（1 = 既定 = 終盤の上乗せあり）

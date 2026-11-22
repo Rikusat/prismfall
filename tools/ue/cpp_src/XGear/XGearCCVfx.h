@@ -20,6 +20,7 @@ namespace XGearCCVfx
 	// 🔴 段 7（Ric の判定 docs/78 §5m-4・監査 段 6 c B-1・段 7 a L-7）: 敵の機体の上・位置に出す物の物差し = 1 つ。
 	//    印つき（味方のスキャン・ドローン・分身を撃った）か、カメラから船体の箱の中の点が見える。見通しの無い敵の位置を、効果で教えない
 	bool FoeSeen(class UWorld* W, const AXGearCCPawn* P, int32 LocalTeam);
+	int32 HullLosN(class UWorld* W, const AXGearCCPawn* P, const FVector& CamP);   // p228: 味方の機体の見通し（船体の 3 点のうち通った本数 0〜3）
 	void KillPawn(class UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam);   // 倒れた機体の効果（敵 = 物差しを通す / 味方 = そのまま）
 	void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar);
 	bool HitFlashGate(class UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam);   // p220: 当たった機体の白い光を出してよいか（敵 = 見通しの門・数える）

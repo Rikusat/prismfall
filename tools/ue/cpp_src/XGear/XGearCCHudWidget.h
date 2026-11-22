@@ -21,7 +21,7 @@ struct FXGearCCHudPlate
 		       && Chamfer == O.Chamfer && EdgeW == O.EdgeW && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
-struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; };
+struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // p228: Face 1 = 名札の細い書体
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; };
 struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList
@@ -43,7 +43,7 @@ public:
 	void SetList(FXGearCCHudList&& In) { List = MoveTemp(In); }
 	void ClearList() { List.Reset(); }
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
-	static FVector2f MeasurePx(const FString& S, float Px);
+	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0);
 	int32 NumMids() const { return Mids.Num(); }
 	bool HasPlateMat() const { return PlateMat != nullptr; }
 

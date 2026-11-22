@@ -353,6 +353,24 @@ bool FoeSeen(UWorld* W, const AXGearCCPawn* P, int32 LocalTeam)
 	return false;
 }
 
+// 🔴 p228（docs/78 §5p-3）: 味方の機体の見通し = カメラから船体の箱の中の 3 点（低い点・中心・上端の少し下 = FoeSeen と同じ点）のうち通った本数（0〜3）。
+//    0 = 壁越し（名札を描かない）/ 3 未満 = 一部が隠れている（機体の影の部品を出す）。味方だけに使う（敵の物差しは FoeSeen のまま）
+int32 HullLosN(UWorld* W, const AXGearCCPawn* P, const FVector& CamP)
+{
+	if (!W || !P) { return 3; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCAllyLos), false);
+	FHitResult H;
+	const float TopZ = P->Hull ? FMath::Max(4.f, float(P->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
+	int32 N = 0;
+	for (const float Zo : { 60.f, 0.f, TopZ })
+	{
+		if (!W->LineTraceSingleByObjectType(H, CamP, P->GetActorLocation() + FVector(0.f, 0.f, Zo), Obj, Q)) { ++N; }
+	}
+	return N;
+}
+
 void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 {
 	if (!On(W) || !Victim) { return; }

@@ -118,6 +118,21 @@ public:
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> GeomMIDs;
 	void ApplyCoreScale();
 	void ApplyKitMaterials();
+	// 🔴 β の盤面の見えの直し（p227・xgear.CCBoardV2）: 雲海・山の影絵・渓谷・結晶の内側の光・試合の状態の配線・PV 用の水
+	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false; };   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
+	void TickBoardV2();
+	void ApplyCanyon();
+	void ApplyPv();
+	int32 CoreMarkEff() const;
+	FCCGlow CoreGlow() const;
+	FCCGlow SubGlow(const FVector& WorldPos) const;
+	FLinearColor GlowTeam(int32 Team) const;
+	void SetGlowParams(class UMaterialInstanceDynamic* MID, const FCCGlow& G, int32 PrevState, bool bTree, const FVector& HeartPos, float HeartRadM) const;
+	FString LastBoardV2Key = TEXT("<init>");
+	FString LastLiveKey = TEXT("<init>");
+	TArray<TWeakObjectPtr<AActor>> PvActors;
+	TMap<TObjectPtr<UStaticMeshComponent>, TObjectPtr<UMaterialInterface>> LBMistBuiltMat;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> PvMIDs;
 	TMap<TObjectPtr<UStaticMeshComponent>, bool> KitSdfOrig;
 	TMap<TObjectPtr<AActor>, bool> KitBuiltHidden;   // 大気・空の雲の建てた隠れ（xgear.CCKitAtmos -1 = これに戻す）
 	TMap<TObjectPtr<UStaticMeshComponent>, TArray<TObjectPtr<UMaterialInterface>>> KitMarkOrig;

@@ -48,10 +48,13 @@ private:
 	void LookTextAt(float X, float Y, const FString& S, const FLinearColor& Col, float Scale, int32 Align);
 	float LookTextW(const FString& S, float Scale);
 	float LookTextH(float Scale);
+	void LookNameAt(float X, float Y, const FString& S, const FLinearColor& Col);   // p228: 名札の字（細い書体・名札だけの大きさ・中央ぞろえ）
+	float LookNamePx() const;                                                       // p228: 名札の字の大きさ（この画面の画素・0 = 前の書体と大きさ）
 	void LookTileAt(float X, float Y, float W, float H, const FLinearColor& Col, bool bPlate);
 	bool LookIsList() const;
 	FXGearCCHudList HudList;
 	int32 LookBracketN = 0;
+	int32 LookAllyNameN = 0, LookAllyHiddenN = 0, LookAllyDecoyN = 0;   // p228: 味方の名札の計器（描いた・壁越しで描かなかった・分身で描かなかった）
 	bool bLookKillAnchored = false;     // 段 7: このフレーム、撃破の印を相手の位置に出した
 	int32 LookKillAnchoredN = 0, LookKillMarkHiddenN = 0, LookKillMarkOffN = 0, LookKillMarkSeenN = 0, LookKillMarkHiddenShownN = 0;   // 計器: 撃破の印の決め
 	float LookKillMarkLastKt = 99.f;

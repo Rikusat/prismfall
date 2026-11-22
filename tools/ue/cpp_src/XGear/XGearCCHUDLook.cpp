@@ -18,8 +18,14 @@
 #include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"   // p228: xgear.CCHudNamePx
 
 using namespace XGearCC;
+
+// 🔴 p228（Ric 2026-11-23・docs/78 §5p-3・§5p-4）: 名札の字（味方と敵）= 細い書体・小さく。ほかの HUD の字の下限（LookMinPx）は変えない
+static float GXGearCCHudNamePx = 15.f;
+static FAutoConsoleVariableRef CVarXGearCCHudNamePx(TEXT("xgear.CCHudNamePx"), GXGearCCHudNamePx,
+	TEXT("CC p228: 名札（機体の上の役の字と名前・味方と敵）の字の大きさ = 1080p の画素（em）。既定 15・下限 9。0 以下 = 前の書体（Regular）と前の大きさ（陰性対照）"));
 
 namespace
 {
@@ -205,6 +211,29 @@ void AXGearCCHUD::LookFrameEnd()
 void AXGearCCHUD::LookTextAt(float X, float Y, const FString& S, const FLinearColor& Col, float Scale, int32 Align)
 {
 	LText(Canvas, XGearCCCfg::HudFont(), X, Y, S, Col, Scale, Align);
+}
+// 🔴 p228: 名札の字 = 細い書体（XGearCCCfg::HudFontLight）・名札だけの大きさ（xgear.CCHudNamePx × 画面の高さ ÷ 1080）。中央ぞろえ・Y = 字の上端
+float AXGearCCHUD::LookNamePx() const
+{
+	if (GXGearCCHudNamePx <= 0.f) { return 0.f; }
+	return FMath::Max(GXGearCCHudNamePx, 9.f) * (Canvas ? float(Canvas->ClipY) : 1080.f) / 1080.f;
+}
+void AXGearCCHUD::LookNameAt(float X, float Y, const FString& S, const FLinearColor& Col)
+{
+	const float Px = FMath::Max(LookNamePx(), 9.f);
+	if (GL)
+	{
+		FXGearCCHudText Tn;
+		Tn.Pos = FVector2f(X, Y); Tn.S = S; Tn.Px = Px; Tn.Col = Col; Tn.Align = 1; Tn.Face = 1;
+		GL->Texts.Add(Tn);
+		return;
+	}
+	if (!Canvas) { return; }
+	FCanvasTextItem It(FVector2D(X, Y), FText::FromString(S), XGearCCCfg::HudFontLight(), Col);
+	It.bCentreX = true;
+	It.Scale = FVector2D(Px / KPx, Px / KPx);
+	It.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+	Canvas->DrawItem(It);
 }
 float AXGearCCHUD::LookTextW(const FString& S, float Scale) { return LTextW(Canvas, XGearCCCfg::HudFont(), S, Scale); }
 float AXGearCCHUD::LookTextH(float Scale) { return LTextH(Canvas, XGearCCCfg::HudFont(), Scale); }

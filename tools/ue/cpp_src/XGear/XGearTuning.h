@@ -2800,6 +2800,40 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			//   white share (L* > 95) of the core 0.17% -> 0.18% -> 0.25% -> 2.55%. K2.0 R18 = best readability before the core starts to wash out.
 			constexpr float GemHeartR        = 18.f;
 			constexpr float GemHeartK        = 2.0f;
+			// ── β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o）。xgear.CCBoardV2 のビットで入切・値は xgear.LBParam <名前>=<値> で動かせる（同じランの A/B）
+			//    雲海（18 の CSEA_HLSL が MPC から読む）: うねりの周期の倍率・太陽の側の陰影・流れ m/s・細かい模様 / 明るい側（頂）と暗い側（谷）の色と倍率
+			constexpr float CSeaScale        = 1.0f;
+			constexpr float CSeaRelief       = 6.0f;
+			constexpr float CSeaDrift        = 1.6f;
+			constexpr float CSeaDetail       = 1.0f;
+			constexpr float CSeaLitR         = 1.02f;
+			constexpr float CSeaLitG         = 0.88f;
+			constexpr float CSeaLitB         = 0.92f;
+			constexpr float CSeaLitK         = 1.0f;
+			constexpr float CSeaShadeR       = 0.50f;
+			constexpr float CSeaShadeG       = 0.46f;
+			constexpr float CSeaShadeB       = 0.72f;
+			constexpr float CSeaShadeK       = 1.0f;
+			//    根元を雲へ溶かす（台地・渓谷・山）: 雲の頂 z m・溶ける高さ m・うねりのむら m・量
+			constexpr float CSeaRootZ        = -46.f;
+			constexpr float CSeaRootH        = 30.f;
+			constexpr float CSeaRootN        = 16.f;
+			constexpr float CSeaRootK        = 1.f;
+			//    遠景の山の影絵の色（暗い菫）と倍率
+			constexpr float RidgeR           = 0.150f;
+			constexpr float RidgeG           = 0.125f;
+			constexpr float RidgeB           = 0.250f;
+			constexpr float RidgeK           = 1.f;
+			//    結晶の内側の光（コアと樹）: チームの色を濃くする指数 / 中立のとき（芯・中の散乱・心臓・樹の心臓）/ 制圧・争奪のとき
+			constexpr float GlowSat          = 2.2f;
+			constexpr float GlowCoreN        = 1.15f;
+			constexpr float GlowScatN        = 0.f;
+			constexpr float GlowHeartN       = 1.f;
+			constexpr float GlowTreeHeartN   = 0.8f;
+			constexpr float GlowCore         = 3.0f;
+			constexpr float GlowScat         = 0.5f;
+			constexpr float GlowHeart        = 2.0f;
+			constexpr float GlowTreeHeart    = 2.0f;
 			// ── ビット 64 結晶 v2（docs/82 §5.3）。材（18 の GEM_HLSL）が MPC の GemPar / GemPar2 から読む
 			constexpr float GemGain          = 1.3f;    // 解いた色の尺（上限の結晶・× EmisK）
 			constexpr float GemGainLo        = 0.77f;   // 下限の結晶の尺 ÷ 上限の尺（下限の明るさを試作の「環境を抜いた」枚に合わせる）

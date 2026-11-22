@@ -91,7 +91,8 @@ def digest(design_path, layout_path=None):
              os.path.join(KIT, "crystal_tree.py"),  # 🔴 C-4H 段 7: サブ拠点の結晶の樹の形も入力（変えたら必ず建て直す）
              os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py"),  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
              os.path.join(KIT, "cc_stage5.py"),  # 🔴 C-4H 段 4: 可動橋の部品の置き方も入力（変えたら必ず建て直す）
-             os.path.join(KIT, "cc_stage6.py")]  # 🔴 C-4H 段 6: 受け・葉・金具の部品の置き方も入力
+             os.path.join(KIT, "cc_stage6.py"),  # 🔴 C-4H 段 6: 受け・葉・金具の部品の置き方も入力
+             os.path.join(KIT, "cc_stage7.py")]  # 🔴 β: 渓谷の置き方も入力
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -648,6 +649,10 @@ def write_layout(B, name, design_rel, path, spokes=None):
         L.append("route | bridge_core | %s" % ";".join("%.2f,%.2f" % (p[0], p[1]) for p in pts_))
     if getattr(B, "route_arrive", None):
         L.append("param | route_arrive | %s" % B.route_arrive)
+    if getattr(B, "canyon", None):
+        import cc_stage7 as S7
+        L.append("# 渓谷の水と滝（PV・予告編用だけ = xgear.CCPv 1 のとき C++ が置く・試合では読み込まない）: 軸の向き°, 口の距離, 壁の長さ, 谷の幅 口, 奥, 水面 z, 雲海 z（m）")
+        L.append("param | pv_canyon | %s" % S7.build(B, CS.assets(with_tex=False))["pv_param"])
     loops = getattr(B, "loops", None)
     if not loops and spokes:
         # 当たり（遮蔽・柱）との間は広い方から試す（2.4 → 2.0 → 1.6m）。周回ごとに通った最も広い値を使う
@@ -1023,6 +1028,13 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         if s6_missing:
             raise SystemExit("🔴 C-4H 段 6: 置く資産の conform が無い（%s）= tools/cc_kit_intake.py を先に" % ", ".join(s6_missing))
         inst = inst + s6res["instances"]
+    # 🔴 β（Ric 2026-11-22〜23・docs/78 §5o-6）: 渓谷（cc_stage7）= 設計の B.canyon が在るときだけ
+    import cc_stage7 as S7
+    s7res = S7.build(B, A)
+    if s7res:
+        for ln in s7res["lines"]:
+            print(ln)
+        inst = inst + s7res["instances"]
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
     kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})
@@ -1041,8 +1053,10 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             mul_ = [float(t["base"][q_]) / max(1e-4, float(A[key]["tex_mean"][q_])) for q_ in range(3)]
             if max(mul_) / min(mul_) > S2.CPIER_HUE_RATIO:
                 amats[key]["far"] = {"contrast": 1.0}
+        if kind == "s7_canyon":
+            amats[key]["far"] = {"contrast": 0.85, "root": True}      # 🔴 β: 渓谷 = 近い台地と同じ枝（表の色相 × テクスチャの輝度）・地層の明暗は残す（谷と読ませる）・根元は雲へ溶かす
         if kind in ("s3_mesa", "s4_mesa"):
-            amats[key]["far"] = {"contrast": S2.MESA_TEX_CONTRAST}      # 🔴 L-C 段 C: 近い台地の資産 = 表の色相 × テクスチャの輝度・輝度の振れを縮める（18 の make_asset_mat）
+            amats[key]["far"] = {"contrast": S2.MESA_TEX_CONTRAST, "root": True}      # 🔴 L-C 段 C: 近い台地の資産 = 表の色相 × テクスチャの輝度・輝度の振れを縮める（18 の make_asset_mat）
         if kind == "rim_rock":
             mo = mats.get("MOSS", {})
             amats[key]["moss"] = {k_: mo.get(k_) for k_ in ("base", "sat", "val", "t0", "t1")}
@@ -1088,6 +1102,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "crystal2": crys2,
           # 🔴 C-4H 段 7: サブ拠点の結晶の樹（段・帯・鏡映・類）= 記録（18 が tier0 を読む・C++ は類のタグを読む）
           "subtree": subtree_js,
+          # 🔴 β: 渓谷（記録・18 がタグ CCK_CANYON を焼く種類）
+          "canyon": (s7res or {}).get("report"),
           # 🔴 C-4H 段 4: 可動橋の部品（行・数・残りの写し）= 記録（読む者 = 報告と前後の比べ）
           "tb5": ({"lines": s5res["lines"], "report": s5res["report"], "rest": s5rest, "shelf": S5.TB_SHELF} if s5res else None),
           # 🔴 C-4H 段 6: 受け・葉・金具の部品（行・数・残りの写し・棚）= 記録（読む者 = 報告と前後の比べ）

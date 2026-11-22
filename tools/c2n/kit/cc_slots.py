@@ -87,13 +87,20 @@ KINDS = {
     "s6_support": (134217728, "PH_STONE", S6_DEFAULT),  # 受けの塔 = #40〜#43 の 2 組（動かない・当たり無し・🔴 PXOFF が要る）
     "s6_leaf": (268435456, "PH_STONE", S6_DEFAULT),     # 葉と動く物 = E8 肋・E11 車止め ◎（当たり = 前の葉の箱のまま・CCK_MOVE_<名>_LEAF = C++ が葉の角で回す）
     "s6_fit": (536870912, "PH_STONE", S6_DEFAULT),      # 金具 = E18 塔の頂の軸受け 4・E19 索の留め金具 8（葉 4 = CCK_MOVE_<名>_LEAF・腕 4 = CCK_MOVE_<名>_ARM）
+    # 🔴 β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o-6）: 渓谷（CC_FAR_CANYON_01 × 2・02 × 1）。空きのビットが無い = 近い台地（s4_mesa）と同じビットを使う
+    #    （遠い岩の景色 = 同じ口で切れる）。渓谷だけを切る口 = C++ の xgear.CCCanyon（タグ CCK_CANYON）
+    "s7_canyon": (8388608, "RIDGE1", True),
     "s6_corbel": (1073741824, "PH_STONE", S6_DEFAULT),  # E16 葉の先の受け 2（動かない・当たり無し・光の輪 B の外 3m = 結晶とコアに近い・葉が立った姿で宙に浮く = 単独で切れる）
 }
 
 
 def default_mask():
     """既定の xgear.CCKitAsset の値（🔴 単一の真実源 = KINDS。C++ の既定 −1 = これを建てた時のタグで読む）"""
-    return sum(v[0] for v in KINDS.values() if v[2])
+    m = 0
+    for v in KINDS.values():
+        if v[2]:
+            m |= v[0]      # 🔴 和でなくビットの OR（s7_canyon が s4_mesa と同じビット = 和だと 2 回数える）
+    return m
 
 
 Z_CLOUD = -60.0

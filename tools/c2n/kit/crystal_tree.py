@@ -24,7 +24,7 @@ import numpy as np
 import cc_scenery_gen as G
 import crystal_gen2 as C2
 
-TIERS = {1: 13.0, 2: 19.0, 3: 28.0}     # 段 → H（m）= 台座の上面 → 中心の棘の先（T1 = 参照の台座と樹の比・T2 = × 1.5・T3 = × 2.15 =「華やか」の候補）
+TIERS = {1: 13.0, 2: 19.0, 3: 28.0, 4: 36.0, 5: 44.0, 6: 54.0}     # 段 → H（m）= 台座の上面 → 中心の棘の先（T1 = 参照の台座と樹の比・T2 = × 1.5・T3 = × 2.15 =「華やか」の候補）。🔴 T4〜T6 = Ric 2026-11-23（docs/78 §5o-3「樹を大きく・遠目から色が分かる」）の候補 = 同じ形の倍率（T3 × 1.29・1.57・1.93）
 TIER_DEFAULT = 2                         # 推し（tools/look/c4h/subtree_report7.md）= C++ の xgear.CCSubTree の既定に写す
 CLEAR_M = 5.3                            # 床からこの高さより下の結晶の部分は台座の八角の内（式 = 上の頭書き・C++ XGearCCPawn.cpp の ApplyCameraCfg / TickAim）
 CID = 5                                  # 面の表の色の番号（18 の make_gem_mat(cid 5) = コアの状態の色の作り・芯の光なし）

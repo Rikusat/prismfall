@@ -14,7 +14,7 @@
 """
 import unreal
 
-VER = "v4"
+VER = "v5"   # p228: M_CC_AllySil（壁越しの味方の影）
 DIR = "/Game/XGear/Materials"
 NAME = "M_CC_TeamRim"
 
@@ -163,5 +163,86 @@ def build_tint():
     unreal.log_warning(f"=== 24_build_cc_team_rim {VER}: {TINT_NAME} を作った（{path}）===")
 
 
+# ── p228（Ric 2026-11-23・docs/78 §5p-3）: 壁越しの味方 = 機体の影（チームの色で塗った機体の形）
+#    半透明・光を受けない・深さの検査なし（壁の向こうでも描く）。画素ごとの門 = 「その画素の手前の物（SceneDepth）が、機体の手前の端より近い」ときだけ塗る:
+#      手前の物までの視線の上の距離 = SceneDepth × |画素 − カメラ| ÷ PixelDepth / 機体の手前の端 = |ObjPos − カメラ| − Radius（C++ が毎フレーム書く = 体の箱の張り出し）
+#    🔴 画素の自分の深さとは比べない（機体の向こう側の面が、こちら側の面で「隠れている」と数えられる）。
+SIL_NAME = "M_CC_AllySil"
+SIL_E = """
+float3 t3 = TeamColor.rgb * TeamColor.rgb * TeamColor.rgb;
+float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));
+return sat * Glow;
+"""
+SIL_O = """
+float3 toP = Pw - CamP;
+float tOcc = ScnDepth * length(toP) / max(PixDepth, 1.0);
+float nearT = length(ObjPos.rgb - CamP) - Radius;
+return saturate(Opacity) * saturate((nearT - tOcc) / 6.0);
+"""
+SIL_SCALARS = [("Opacity", 0.55), ("Glow", 5.0), ("Radius", 0.0)]
+
+
+def build_sil():
+    path = f"{DIR}/{SIL_NAME}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    m = at.create_asset(SIL_NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    got = None
+    for prop in ("disable_depth_test", "b_disable_depth_test"):
+        try:
+            m.set_editor_property(prop, True)
+            got = bool(m.get_editor_property(prop))
+            break
+        except Exception as e:  # noqa: BLE001
+            unreal.log_warning(f"[24_build_cc_team_rim] {SIL_NAME}: 属性 {prop} は無い（{e}）")
+    if got is not True:
+        raise RuntimeError(f"🔴 {SIL_NAME}: 深さの検査なし（bDisableDepthTest）を立てられない = 壁越しに描けない（読み戻し {got}）")
+    src = {"Pw": ex(m, unreal.MaterialExpressionWorldPosition, -1100, -400),
+           "CamP": ex(m, unreal.MaterialExpressionCameraPositionWS, -1100, -300),
+           "ScnDepth": ex(m, unreal.MaterialExpressionSceneDepth, -1100, -200),
+           "PixDepth": ex(m, unreal.MaterialExpressionPixelDepth, -1100, -100)}
+    y = 0
+    for nm, dv in SIL_SCALARS:
+        p = ex(m, unreal.MaterialExpressionScalarParameter, -1100, y)
+        p.set_editor_property("parameter_name", nm)
+        p.set_editor_property("default_value", float(dv))
+        src[nm] = p
+        y += 90
+    for nm, dv in (("TeamColor", (0.2, 0.55, 1.0, 1.0)), ("ObjPos", (0.0, 0.0, 0.0, 0.0))):
+        v = ex(m, unreal.MaterialExpressionVectorParameter, -1100, y)
+        v.set_editor_property("parameter_name", nm)
+        v.set_editor_property("default_value", unreal.LinearColor(*dv))
+        src[nm] = v
+        y += 200
+
+    def node(code, out_type, names, yy, desc):
+        cu = ex(m, unreal.MaterialExpressionCustom, -600, yy)
+        cu.set_editor_property("code", code)
+        cu.set_editor_property("output_type", out_type)
+        cu.set_editor_property("description", desc)
+        ins = []
+        for nm in names:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", nm)
+            ins.append(ci)
+        cu.set_editor_property("inputs", ins)
+        for nm in names:
+            if not mel.connect_material_expressions(src[nm], "", cu, nm):
+                raise RuntimeError(f"🔴 {SIL_NAME}: 入力 {nm} がつながらない")
+        return cu
+
+    ce = node(SIL_E, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["TeamColor", "Glow"], 0, "CCAllySilE")
+    co = node(SIL_O, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Pw", "CamP", "ScnDepth", "PixDepth", "ObjPos", "Radius", "Opacity"], 400, "CCAllySilO")
+    if not mel.connect_material_property(ce, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR) or not mel.connect_material_property(co, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {SIL_NAME}: 出力がつながらない")
+    mel.recompile_material(m)
+    if not eal.save_asset(path):
+        raise RuntimeError(f"🔴 {SIL_NAME}: 保存できない")
+    unreal.log_warning(f"=== 24_build_cc_team_rim {VER}: {SIL_NAME} を作った（{path}・深さの検査なし {got}・半透明・光を受けない）===")
+
+
+build_sil()
 build_tint()
 main()

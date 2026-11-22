@@ -294,6 +294,10 @@ public:
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> TeamShell;   // p222: 色の膜を描く殻（体と同じメッシュ・当たり無し）
 	float TintKeySeen = -1.f;   // p223: 色の膜の強さの口が変わったら塗り直す
 	bool bTeamTintOn = false;   // p219: 色の膜（xgear.CCFxP1 のビット 4）を当てたか
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> AllySil;            // p228: 壁越しの味方の影（体と同じメッシュ・当たり無し・複製なし）
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> AllySilMID;     // p228
+	int32 AllyLosN = -1;          // p228: カメラから船体の 3 点への見通しの本数（−1 = このフレームは測っていない）。HUD の味方の名札が読む
+	uint64 AllyLosFrame = 0;      // p228: 測ったフレーム
 	bool WantTeamRim() const;
 	float PhaseGradeG = 0.f, PhaseGradeE = 0.f;   // 段 7: 相の色（終盤 / 決着）の効き 0〜1
 	int32 PhaseGradeLogged = -1;
@@ -320,6 +324,7 @@ private:
 	float GearRetryT = 0.f;        // 資産の形が見つかるまで再試行する（資産の登録簿が起動直後は答えない）
 	int32 GearRetryLeft = 20;
 	void TickSlopeStats(float Dt);
+	void TickAllySil();   // p228: 壁越しの味方の影（見えだけ）
 	void TickFallLog(float Dt);       // 🔴 C-4H 段 3: 降下の行（[CC-FALL]）。どの機体も出す（リグ・確認部屋）
 	// L-A ビット 16（docs/80 §8）: 見た目だけの挙動（当たりの箱・カメラの基底は不変）
 	float LARollDeg = 0.f, LAPitchDeg = 0.f, LAPrevFwd = 0.f, LAAccel = 0.f, LAClock = 0.f;

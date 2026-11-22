@@ -404,6 +404,9 @@ namespace XGearCC
 	// 🔴 C-4H 段 8（Ric 2026-11-19 AC ② = A）: カメラだけを止める見えない柱 = 台座の上面 → 床 + これ（kit の CLEAR_M = build.json の subtree.clear_m と同じ値）・半径（台座の八角の外接）
 	constexpr float SubTreeCamPillarTopM = 5.3f;
 	constexpr float SubTreeCamPillarR    = 3.0f;
+	// 🔴 β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o）: xgear.CCBoardV2 −1 のときのビット
+	//    1 雲海 / 2 遠景の山の影絵 / 4 根元を雲へ溶かす / 8 結晶の内側の光 / 16 試合の制圧の状態を結晶・光の環へ。0 = 前の見え
+	constexpr int32 BoardV2Default = 31;
 	constexpr int32 SubTreeTierDefault = 3;   // xgear.CCSubTree −1 のときの段（1・2・3 = 大きさ。既定 = CC の推し・Ric が部屋で選ぶ）
 	                                          // 🔴 C-4H 段 7: 推し T2 → T3（Ric「映え重視・大きく作ってよい」・取り違えの条件は形の違いか大きさの順のどちらか =
 	                                          //    T3 は樹 1 本あたりの面積で順の内〔上から 0.18 ≤ 0.25・東から 0.06 ≤ 0.35〕・高さはコアの 85% = 設計の役の線 80% の外だけ）。

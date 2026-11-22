@@ -115,6 +115,29 @@ static UMaterialInterface* XGearCCTeamTintMat()
 	return Cache.Get();
 }
 
+// 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 壁越しの味方 = 機体の影（チームの色で塗った機体の形）だけ。見えだけ・味方だけ・複製なし
+static int32 GXGearCCAllySil = 1;
+static FAutoConsoleVariableRef CVarXGearCCAllySil(TEXT("xgear.CCAllySil"), GXGearCCAllySil,
+	TEXT("CC p228: 壁越しの味方を機体の影（チームの色のべた塗り・材 M_CC_AllySil）で見せる。1 = 既定 / 0 = 出さない。xgear.CCFxLook 2 のときだけ・自機と分身と敵には付けない"));
+static float GXGearCCAllySilOp = 0.55f;
+static FAutoConsoleVariableRef CVarXGearCCAllySilOp(TEXT("xgear.CCAllySilOp"), GXGearCCAllySilOp, TEXT("CC p228: 味方の影の濃さ（0〜1・既定 0.55）"));
+static float GXGearCCAllySilGlow = 5.0f;
+static FAutoConsoleVariableRef CVarXGearCCAllySilGlow(TEXT("xgear.CCAllySilGlow"), GXGearCCAllySilGlow, TEXT("CC p228: 味方の影の色の明るさ（既定 5 = 色の殻と同じ・盤面 B の露出）"), ECVF_Cheat);
+static UMaterialInterface* XGearCCAllySilMat()
+{
+	static TWeakObjectPtr<UMaterialInterface> Cache;
+	static bool bTried = false;
+	if (!Cache.IsValid() && !bTried)
+	{
+		bTried = true;
+		Cache = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_CC_AllySil.M_CC_AllySil"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Cache.IsValid()) { Cache->AddToRoot(); }
+		if (Cache.IsValid()) { UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影の材: 読めた（/Game/XGear/Materials/M_CC_AllySil）")); }
+		else { UE_LOG(LogTemp, Error, TEXT("[CC-LOOK] 🔴 味方の影の材が無い（/Game/XGear/Materials/M_CC_AllySil）= 壁越しの味方は何も出ない（content の工程 24_build_cc_team_rim.py v5 を回す）")); }
+	}
+	return Cache.Get();
+}
+
 static int32 GXGearCCCamCollide = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"), GXGearCCCamCollide,
 	TEXT("CC: カメラが壁の手前で止まる（1 = 既定 / 0 = 壁を抜ける）"));
@@ -527,6 +550,89 @@ void AXGearCCPawn::ApplyTeamLook()
 		}
 		static int32 RimLogN = 0;
 		if (RimLogN < 40) { ++RimLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光 %s: %s（色 %.2f %.2f %.2f）"), *GetName(), (Rim && bTeamRimOn) ? (Tint ? TEXT("付けた（色の殻）") : TEXT("付けた（重ね描き = Nanite の機体では描かれない）")) : TEXT("付けない"), Col.R, Col.G, Col.B); }
+	}
+}
+
+// 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 壁越しの味方 = 機体の影。毎フレーム（描く機械だけ）:
+//    対象 = 手元のチームの味方（人が操る手元の自機・味方の影分身・敵・倒れた機体・隠した胴体は外）。
+//    部品を出すのは、船体の 3 点への見通しが 1 本でも塞がれている間だけ（全部見えている味方には部品ごと出さない = 手前に立つ敵を塗らない）。
+//    画素ごとの門は材（M_CC_AllySil）: 「手前の物が、機体の手前の端（ObjPos から Radius 手前）より近い」画素だけ塗る = 機体の自分の面は塗らない。
+//    見通しの本数は AllyLosN / AllyLosFrame に控える = HUD（味方の名札）が同じ数を読む（線を二度引かない）。
+void AXGearCCPawn::TickAllySil()
+{
+	UWorld* W = GetWorld();
+	if (!W || GetNetMode() == NM_DedicatedServer || !Body) { return; }
+	static int32 SilShownAcc = 0, SilClearAcc = 0, SilOutAcc = 0, SilFlipLogN = 0;
+	static double SilLogT = -99.0;
+	// 🔴 手元の人の機体が居て、そのチームと同じときだけ（居ない間は誰にも付けない = 参加の直後・持ち主が届く前に、敵へ付く道を作らない = docs/86 N-10）
+	APlayerController* PC = W->GetFirstPlayerController();
+	const AXGearCCPawn* MeP = (PC && PC->IsLocalController()) ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
+	const int32 Lt = MeP ? MeP->Team : -1;
+	bool bWant = GXGearCCAllySil != 0 && XGearCCCfg::FxLook() >= 2 && MeP && MeP != this && Team == Lt && !bDead && !bShipHidden && Body->IsVisible();
+	if (bWant)
+	{
+		const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Lt);
+		if (Ts && Ts->Decoys.Contains(this)) { bWant = false; }   // 味方の影分身には付けない
+	}
+	FVector CamP = FVector::ZeroVector;
+	FRotator CamR = FRotator::ZeroRotator;
+	int32 LosN = 3;
+	if (bWant)
+	{
+		PC->GetPlayerViewPoint(CamP, CamR);
+		LosN = XGearCCVfx::HullLosN(W, this, CamP);
+		AllyLosN = LosN;
+		AllyLosFrame = GFrameCounter;
+	}
+	else { AllyLosN = -1; }
+	UMaterialInterface* Mat = (bWant && LosN < 3) ? XGearCCAllySilMat() : nullptr;
+	const bool bShow = Mat != nullptr;
+	if (bShow)
+	{
+		if (!AllySil)
+		{
+			AllySil = NewObject<UStaticMeshComponent>(this);
+			AllySil->SetupAttachment(Body);
+			AllySil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			AllySil->SetGenerateOverlapEvents(false);
+			AllySil->SetCastShadow(false);
+			AllySil->SetCanEverAffectNavigation(false);
+			AllySil->RegisterComponent();
+			AllySil->SetVisibility(false);   // 下の「出した」の行が最初の 1 回も出る
+			static int32 SilMakeLogN = 0;
+			if (SilMakeLogN < 12) { ++SilMakeLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影の部品を作った %s: 当たり %d（0 = 無し）・重なり %d・登録 %d・複製 %d・影 %d"), *GetName(),
+				int32(AllySil->GetCollisionEnabled()), AllySil->GetGenerateOverlapEvents() ? 1 : 0, AllySil->IsRegistered() ? 1 : 0, AllySil->GetIsReplicated() ? 1 : 0, AllySil->CastShadow ? 1 : 0); }
+		}
+		bool bRepaint = false;
+		if (!AllySilMID || AllySilMID->Parent != Mat) { AllySilMID = UMaterialInstanceDynamic::Create(Mat, this); bRepaint = true; }
+		if (AllySil->GetStaticMesh() != Body->GetStaticMesh()) { AllySil->SetStaticMesh(Body->GetStaticMesh()); bRepaint = true; }
+		if (bRepaint) { for (int32 mi = 0; mi < AllySil->GetNumMaterials(); ++mi) { AllySil->SetMaterial(mi, AllySilMID); } }
+		// 機体の手前の端 = 体の部品の箱（世界の軸）の、カメラの向きへの張り出し
+		const FBoxSphereBounds Bd = Body->Bounds;
+		const FVector Dir = (CamP - Bd.Origin).GetSafeNormal();
+		const float Rad = float(FMath::Abs(Dir.X) * Bd.BoxExtent.X + FMath::Abs(Dir.Y) * Bd.BoxExtent.Y + FMath::Abs(Dir.Z) * Bd.BoxExtent.Z);
+		AllySilMID->SetVectorParameterValue(TEXT("ObjPos"), FLinearColor(float(Bd.Origin.X), float(Bd.Origin.Y), float(Bd.Origin.Z), 0.f));
+		AllySilMID->SetScalarParameterValue(TEXT("Radius"), Rad);
+		AllySilMID->SetVectorParameterValue(TEXT("TeamColor"), XGearCCCfg::TeamColor(Team, Lt));
+		AllySilMID->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp(GXGearCCAllySilOp, 0.f, 1.f));
+		AllySilMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCAllySilGlow, 0.f, 12.f));
+	}
+	if (AllySil && AllySil->IsVisible() != bShow)
+	{
+		AllySil->SetVisibility(bShow);
+		if (SilFlipLogN < 120) { ++SilFlipLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影 %s: %s（見通し %d / 3・t %.2f）"), *GetName(), bShow ? TEXT("出した") : TEXT("隠した"), LosN, W->GetTimeSeconds()); }
+	}
+	if (bShow) { ++SilShownAcc; } else if (bWant) { ++SilClearAcc; } else { ++SilOutAcc; }
+	const double Now = FPlatformTime::Seconds();
+	if (Now - SilLogT >= 10.0)
+	{
+		if (SilLogT > 0.0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影（p228・xgear.CCAllySil %d・濃さ %.2f）: この 10 秒の 機体 × フレーム = 影を出した %d・全部見えていて出さなかった %d・対象の外（自機・敵・分身・倒れた・切）%d ｜ 材 %s"),
+				   GXGearCCAllySil, GXGearCCAllySilOp, SilShownAcc, SilClearAcc, SilOutAcc, (GXGearCCAllySil != 0) ? (XGearCCAllySilMat() ? TEXT("在る") : TEXT("🔴 無い")) : TEXT("—（切）"));
+		}
+		SilLogT = Now;
+		SilShownAcc = 0; SilClearAcc = 0; SilOutAcc = 0;
 	}
 }
 
@@ -1392,6 +1498,11 @@ void AXGearCCPawn::PollInput(float Dt)
 }
 
 
+// 🔴 p229（宿題 = 形 A の戻しの原因の札）: 1 回ごとの行 [CC-NETCAUSE] 戻し の上限（集計の行は上限に関係なく出す）。手元の診断だけ
+static int32 GXGearCCNetCauseMax = 400;
+static FAutoConsoleVariableRef CVarXGearCCNetCauseMax(TEXT("xgear.CCNetCauseMax"), GXGearCCNetCauseMax,
+	TEXT("CC 形 A: 自機の戻しの原因の札 [CC-NETCAUSE] の 1 回ごとの行の上限（既定 400・0 = 集計の行だけ）。札 = 切り替え / 入力の欠け / 接触 / 外力 / その他。読む道具 = tools/net/xgear_corr_cause.py"));
+
 // 🔴 段 4（docs/86 N-9）: 機体どうしの当たり。1 = 掃きで止めず、重なりを離す（既定）/ 0 = 前（掃きで止まる）
 static int32 GXGearCCPawnPush = 1;
 static FAutoConsoleVariableRef CVarXGearCCPawnPush(TEXT("xgear.CCPawnPush"), GXGearCCPawnPush,
@@ -1621,6 +1732,16 @@ void AXGearCCPawn::OnRep_NetOwn()
 		int32 Replayed = 0;
 		if (Move->Reconcile(NetState, Err, Shift, Replayed))
 		{
+			// 🔴 p229: 戻しの原因の札（1 回ごと・上限つき）。🔴 書式は tools/net/xgear_corr_cause.py が読む = 変えたら道具も直す
+			if (Move->NetCauseLogged < GXGearCCNetCauseMax)
+			{
+				++Move->NetCauseLogged;
+				const UXGearCCMovement::FCCCorrCause& Cz = Move->LastCause;
+				const AXGearCCGameState* GSc = AXGearCCGameState::Get(GetWorld());
+				UE_LOG(LogTemp, Warning, TEXT("[CC-NETCAUSE] 戻し t=%.2f 機体=%s seq=%u cm=%.1f 札=%s err=%.1f yaw=%.2f rep=%d sw=%d push=%d/%d/%d gap=%.0f/%.0f others=%d ext=%.2f/%.2f v=%.1f replay=%d ev=%d"),
+				       GSc ? GSc->Elapsed() : 0.f, *GetName(), Cz.Seq, Cz.ShiftCm, (Cz.Cause == 0) ? TEXT("切り替え") : ((Cz.Cause == 1) ? TEXT("入力の欠け") : ((Cz.Cause == 2) ? TEXT("接触") : ((Cz.Cause == 3) ? TEXT("外力") : TEXT("その他")))), Cz.ErrCm, Cz.YawErrDeg, int32(Cz.Rep), int32(Cz.Sw),
+				       Cz.PushPre, Cz.PushPost, Cz.PushReplay, Cz.GapNowCm, Cz.GapAckCm, Cz.Others, Cz.ExtMine, Cz.ExtSrv, Cz.VelMps, Cz.Replayed, int32(Cz.Ev));
+			}
 			// 🔴 段 4 波 4: 寄せる上限 3 m → 15 m。相手から押された（突進が触れた 4.8 m・ゲートインパクト 14 m）ときの戻しは 3〜9 m（形 A・遅れ 100 ms）= 一瞬で跳ばず、押されて滑るように見せる
 			VisOffset = (Shift < 1500.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 15 m 超は即座に置く
 			VisYawOff = (Shift < 1500.f) ? FMath::Clamp(VisYawOff + FMath::FindDeltaAngleDegrees(Hull->GetComponentRotation().Yaw, BeforeYaw), -45.f, 45.f) : 0.f;   // 🔴 段 4: 向きの段差も寄せる
@@ -2104,6 +2225,17 @@ void AXGearCCPawn::TickNet(float Dt)
 			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
 			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
 			       Move->NetErrMaxCm, Move->NetCorrWinMaxCm, Move->NetErrWinMaxCm, float(Move->NetCorrSumCm), Move->History.Num(), NProxy, ProxySteps, ProxySnaps, Move->bFrozen ? 1 : 0, Move->ZoneHits);
+			{
+				// 🔴 p229: 戻しの原因の札の集計（札の和 = 戻しの数・切り替えの札 = 前からの計器 NetCorrSwitch を、行の中と道具の両方で確かめる）
+				const int64 CzSum = Move->NetCauseN[0] + Move->NetCauseN[1] + Move->NetCauseN[2] + Move->NetCauseN[3] + Move->NetCauseN[4];
+				const AXGearCCGameState* GSc = AXGearCCGameState::Get(GetWorld());
+				UE_LOG(LogTemp, Warning, TEXT("[CC-NETCAUSE] 集計 t=%.2f %s ｜ 戻し %lld 回 ｜ 切り替え %lld（%.1f cm）・入力の欠け %lld（%.1f cm）・接触 %lld（%.1f cm）・外力 %lld（%.1f cm）・その他 %lld（%.1f cm）｜ 札の和 %lld %s ｜ 切り替えの計器 %lld %s ｜ 行 %d / 上限 %d"),
+				       GSc ? GSc->Elapsed() : 0.f, *GetName(), Move->NetCorr,
+				       Move->NetCauseN[0], float(Move->NetCauseCm[0]), Move->NetCauseN[1], float(Move->NetCauseCm[1]), Move->NetCauseN[2], float(Move->NetCauseCm[2]),
+				       Move->NetCauseN[3], float(Move->NetCauseCm[3]), Move->NetCauseN[4], float(Move->NetCauseCm[4]),
+				       CzSum, (CzSum == Move->NetCorr) ? TEXT("✅") : TEXT("🔴"), Move->NetCorrSwitch, (Move->NetCauseN[0] == Move->NetCorrSwitch) ? TEXT("✅") : TEXT("🔴"),
+				       Move->NetCauseLogged, GXGearCCNetCauseMax);
+			}
 			if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld()))
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SHOT] 自機 %s ｜ 見せ弾 %lld 発・手元で敵に当たって見えた %lld・サーバーから届いた当たり %lld ｜ HP %.0f / %.0f"), *GetName(), CV->LocalShots, CV->LocalHits, SrvHits, HP, MaxHP);
@@ -2500,6 +2632,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
 	                     || (TeamShell && bTeamTintOn && bTeamRimOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh())   // p226（監査 L-3）
 	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	TickAllySil();   // p228: 壁越しの味方の影（胴体を隠す口・縁の光の塗り直しの後）
 	TickSlopeStats(DeltaSeconds);
 	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)

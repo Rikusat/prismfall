@@ -540,6 +540,19 @@ def main():
         print("[READY 3/6] --  書体: assets/fonts/NotoSansJP-Regular.ttf は無い = HUD の日本語はエンジン同梱の DroidSansFallback のまま（docs/78 §5k-1 = Ric の配置待ち）"
               + (f"・前の写し {_stale} を消した" if _stale else ""), flush=True)
 
+    # 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 名札の細い書体 = assets/fonts/NotoSansJP-Light.ttf → <UE>/Content/XGearFonts/XGearJPLight.ttf（中身が違うときだけ写す）。
+    #   無ければ 🔴 で名指し（名札は Regular の書体へ落ちる = C++ も [CC-FONT] 🔴 を 1 回出す）・前の写しは消す = 黙って飛ばさない
+    _font_l = os.path.join(REPO, "assets", "fonts", "NotoSansJP-Light.ttf")
+    if os.path.exists(_font_l):
+        os.makedirs(_font_dir, exist_ok=True)
+        _fl = _sync(_font_l, os.path.join(_font_dir, "XGearJPLight.ttf"))
+        print(f"[READY 3/6] OK  書体 NotoSansJP-Light.ttf → Content/XGearFonts/XGearJPLight.ttf（{'写した' if _fl else '同じ'}）= 名札の細い書体", flush=True)
+    else:
+        _stale_l = os.path.join(_font_dir, "XGearJPLight.ttf")
+        if os.path.exists(_stale_l):
+            os.remove(_stale_l)
+        print("[READY 3/6] 🔴  書体: assets/fonts/NotoSansJP-Light.ttf は無い = 名札は Regular の書体のまま（docs/78 §5p-3・置いたら台帳も py -3 tools/asset_ledger.py --update）", flush=True)
+
     # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
     # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので
     # ready が運ぶ（= 「表に 1 行足して ready」で反映される）。

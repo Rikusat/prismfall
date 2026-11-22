@@ -41,6 +41,9 @@ static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMa
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
 	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"), ECVF_Cheat);
+static int32 GXGearCCHudAllyLook = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudAllyLook(TEXT("xgear.CCHudAllyLook"), GXGearCCHudAllyLook,
+	TEXT("CC p228（Ric 2026-11-23・docs/78 §5p-3）: 味方の名札の見え。1 = 既定 = 見えている間は役の字と名前だけ（菱形・四角い囲い・HP の棒なし）・壁越しは HUD に何も描かない（機体の影 = xgear.CCAllySil）/ 0 = 前の見え。UMG の版（xgear.CCHudLook 2）だけ"));
 static int32 GXGearCCHud = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud(TEXT("xgear.CCHud"), GXGearCCHud,
 	TEXT("CC: 確認部屋のキー案内と自機の計器（1 = 既定 / 0 = 描かない = 撮影用）"));
@@ -318,6 +321,40 @@ void AXGearCCHUD::DrawHUD()
 						}
 						if (!bLosLo && !bLosHi) { continue; }
 					}
+					// 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 味方の新しい見え = 菱形・四角い囲い・HP の棒を描かない。
+					//    見えている間（船体の点への見通しが 1 本でも通る = 敵の印と同じ 3 点）= 役の字と名前だけ / 壁越し = HUD には何も描かない（機体の影だけ）。
+					//    味方の影分身 = 何も描かない（名前が無い = 分身）。読む値は前と同じ（味方の位置・役・名札 = 元から味方に届いている物）
+					if (bAlly && LookIsList() && GXGearCCHudAllyLook != 0)
+					{
+						if (TsH && TsH->Decoys.Contains(Ot)) { ++LookAllyDecoyN; continue; }
+						const int32 LosA = (Ot->AllyLosN >= 0 && Ot->AllyLosFrame + 2 >= GFrameCounter) ? Ot->AllyLosN : XGearCCVfx::HullLosN(GetWorld(), Ot, CamP);
+						if (LosA <= 0) { ++LookAllyHiddenN; continue; }
+						const FVector SpA = Project(Top);
+						if (SpA.Z <= 0.f || SpA.X < 0.f || SpA.X > W || SpA.Y < 0.f || SpA.Y > H) { continue; }
+						float Xc = float(SpA.X), Yt = float(SpA.Y);
+						if (Ot->Hull)
+						{
+							// 字の置き場 = 船体の箱の画面の上の辺のすぐ上（囲いは描かない）
+							const FVector ExA = Ot->Hull->GetScaledBoxExtent();
+							const FTransform TfA = Ot->Hull->GetComponentTransform();
+							float AX0 = 1e9f, AY0 = 1e9f, AX1 = -1e9f;
+							bool bAllA = true;
+							for (int32 c = 0; c < 8; ++c)
+							{
+								const FVector Pc = Project(TfA.TransformPosition(FVector((c & 1) ? ExA.X : -ExA.X, (c & 2) ? ExA.Y : -ExA.Y, (c & 4) ? ExA.Z : -ExA.Z)));
+								if (Pc.Z <= 0.f) { bAllA = false; break; }
+								AX0 = FMath::Min(AX0, float(Pc.X)); AX1 = FMath::Max(AX1, float(Pc.X)); AY0 = FMath::Min(AY0, float(Pc.Y));
+							}
+							if (bAllA && AX1 - AX0 < W * 0.6f) { Xc = (AX0 + AX1) * 0.5f; Yt = AY0 - H * 0.006f; }
+						}
+						const float NPxA = (LookNamePx() > 0.f) ? LookNamePx() : H * 0.0205f;
+						const FString NmA = (DistM > 45.f || Ot->NameTag.IsEmpty()) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
+						const FLinearColor TcA = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
+						const float YA = FMath::Max(Yt - NPxA * 1.45f, H * 0.01f);
+						if (LookNamePx() > 0.f) { LookNameAt(Xc, YA, NmA, TcA); } else { LookTextAt(Xc, YA, NmA, TcA, 1.7f * H / 1080.f, 1); }
+						++LookAllyNameN;
+						continue;
+					}
 					FVector Sp = Project(Top);
 					if (Sp.Z <= 0.f || Sp.X < 0.f || Sp.X > W || Sp.Y < 0.f || Sp.Y > H) { continue; }
 					if (LookIsList() && Ot->Hull)
@@ -414,7 +451,8 @@ void AXGearCCHUD::DrawHUD()
 					if (bV2 && BarHP < 0.f)
 					{
 						// 🔴 段 6 b: 役の字（役は機体の姿で全員に見える物 = 名札・HP と違って隠さない）
-						if (LookIsList()) { LookTextAt(Sp.X, Sp.Y - R - H * 0.038f, LookRoleGlyph(Ot->RoleIdx), Tc, 1.9f * H / 1080.f, 1); } else {
+						if (LookIsList()) { if (LookNamePx() > 0.f) { LookNameAt(Sp.X, Sp.Y - R - LookNamePx() * 1.45f - H * 0.004f, LookRoleGlyph(Ot->RoleIdx), Tc); }   // p228: 名札の字 = 細い書体・小さく
+						                     else { LookTextAt(Sp.X, Sp.Y - R - H * 0.038f, LookRoleGlyph(Ot->RoleIdx), Tc, 1.9f * H / 1080.f, 1); } } else {
 						FCanvasTextItem Gt(FVector2D(Sp.X, Sp.Y - R - H * 0.028f), FText::FromString(LookRoleGlyph(Ot->RoleIdx)), XGearCCCfg::HudFont(), Tc);
 						Gt.bCentreX = true;
 						Gt.Scale = FVector2D(1.3f * H / 1080.f, 1.3f * H / 1080.f);
@@ -425,7 +463,9 @@ void AXGearCCHUD::DrawHUD()
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						if (LookIsList()) { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.026f, (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag), Tc, 1.7f * H / 1080.f, 1); } else {
+						if (LookIsList()) { const FString NmE = (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
+						                     if (LookNamePx() > 0.f) { LookNameAt(Sp.X, By - Bh * 1.2f - LookNamePx() * 1.45f, NmE, Tc); }   // p228: 名札の字 = 細い書体・小さく
+						                     else { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.026f, NmE, Tc, 1.7f * H / 1080.f, 1); } } else {
 						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(bV2 ? FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag) : Ot->NameTag), XGearCCCfg::HudFont(), Tc);
 						Nt.bCentreX = true;
 						Nt.Scale = FVector2D((bV2 ? 1.3f : 1.f) * H / 1080.f, (bV2 ? 1.3f : 1.f) * H / 1080.f);
@@ -1225,6 +1265,8 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"), G->TabRows.Num(), NEn, EnSum, NAl, AlCap, G->KillFeed.Num(), NSpot);
 	}
 	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 機体を囲む枠: 描いた %d 回（累計・見通しの在る機体だけ）"), LookBracketN); }
+	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 味方の名札（p228・xgear.CCHudAllyLook %d）: 役の字と名前を描いた %d 回・壁越しで描かなかった %d 回・分身で描かなかった %d 回（累計）｜ 名札の字 %.1f px（この画面・0 = 前の書体と大きさ）"),
+		GXGearCCHudAllyLook, LookAllyNameN, LookAllyHiddenN, LookAllyDecoyN, LookNamePx()); }
 	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の見通し（2 本目 = %s）: 船体の中の点が通って印が付いた %d 回・空中の点（+2.0 m）だけが通った %d 回・そのうち印を付けた %d 回（全身が隠れた敵への印 = 0 であるべき）｜ 塞いだ物: %s"),
 		GXGearCCHudLosHi == 2 ? TEXT("前の作り +2.0 m") : (GXGearCCHudLosHi == 0 ? TEXT("低い点だけ") : TEXT("船体の中")), LookLosHiN, LookLosAirOnlyN, LookLosAirMarkN, LookLosBlockers.Num() ? *FString::Join(LookLosBlockers, TEXT("・")) : TEXT("—")); }
 	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }

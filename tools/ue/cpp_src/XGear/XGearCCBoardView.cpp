@@ -188,6 +188,24 @@ static int32 GXGearCCIsleBody = 1;
 static FAutoConsoleVariableRef CVarXGearCCIsleBody(TEXT("xgear.CCIsleBody"), GXGearCCIsleBody,
 	TEXT("CC 中州の状態の色の見本（xgear.CCIsleState）を結晶の樹の体へも配るか（C-4H 段 7・D-5）: 1 = 配る（推し・コアと同じ口 = 材の State）/ 0 = 襟と床の線だけ"));
 // 🔴 C-4H 段 8（Ric 2026-11-19 AC ② = A）: カメラだけを止める見えない柱（樹を出している間だけ）
+// 🔴 β の盤面の見えの直し（p227・Ric 2026-11-22〜23・docs/78 §5o）
+static int32 GXGearCCBoardV2 = -1;
+static FAutoConsoleVariableRef CVarXGearCCBoardV2(TEXT("xgear.CCBoardV2"), GXGearCCBoardV2,
+	TEXT("CC 盤面の見えの直し（β）: −1 = 既定（XGearCC::BoardV2Default = 31）/ ビット 1 = 雲海（足場の霧と外の雲を同じ式で）/ 2 = 遠景の山の影絵 / 4 = 台地・渓谷・山の根元を雲へ溶かす / 8 = 結晶の内側の光（状態の色は内側だけ）/ 16 = 試合の制圧の状態を結晶・光の環・床の線へ。0 = 前の見え"));
+static int32 BoardV2Eff() { return (GXGearCCBoardV2 >= 0) ? GXGearCCBoardV2 : XGearCC::BoardV2Default; }
+static bool BoardV2On(int32 Bit) { return (BoardV2Eff() & Bit) != 0; }
+static int32 GXGearCCCanyon = 1;
+static FAutoConsoleVariableRef CVarXGearCCCanyon(TEXT("xgear.CCCanyon"), GXGearCCCanyon,
+	TEXT("CC 渓谷（遠景・西・当たり無し・影なし）: 1 = 出す（既定）/ 0 = 出さない（前の見え）"));
+static int32 GXGearCCPv = 0;
+static FAutoConsoleVariableRef CVarXGearCCPv(TEXT("xgear.CCPv"), GXGearCCPv,
+	TEXT("CC PV・予告編用の物（渓谷の谷底を流れる水と、出口の滝）: 0 = 置かない（既定 = 試合では読み込まない）/ 1 = 置く（撮影のときだけ）"));
+static float GXGearCCGlowHold = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCGlowHold(TEXT("xgear.CCGlowHold"), GXGearCCGlowHold,
+	TEXT("CC 結晶の内側の光の争奪の揺れ: −1 = 時間で揺れる（既定）/ 0〜1 = 2 色の混ぜ具合を止める（枚を撮る口）"));
+static int32 GXGearCCSubWobble = 1;
+static FAutoConsoleVariableRef CVarXGearCCSubWobble(TEXT("xgear.CCSubWobble"), GXGearCCSubWobble,
+	TEXT("CC サブ拠点の樹: 相手が制圧を進めている間、内側の光を 2 色の間で揺らす（1 = 既定）/ 0 = 持ち主の色のまま"));
 static int32 GXGearCCCamPillar = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamPillar(TEXT("xgear.CCCamPillar"), GXGearCCCamPillar,
 	TEXT("CC サブ拠点の樹の根元の束へ追いカメラが入らないための見えない柱（C-4H 段 8・Ric 2026-11-19）: 1 = 置く（既定・樹を出している間だけ・Camera のチャンネルだけ止める = 機体と弾は素通り）/ 0 = 置かない（前）"));
@@ -368,6 +386,7 @@ void AXGearCCBoardView::TickViewMats(float Dt)
 	const int32 LBGen = XGearLookLB::Poll();
 	LBGenNow = LBGen;   // 🔴 ④-2: TickViewLook が同じ値を使う（Poll は 1 フレームに 1 回 = 前と同じ）
 	ApplyLBRender();
+	TickBoardV2();   // 🔴 p227
 	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF || LastIsleState != GXGearCCIsleState || LastIsleBody != GXGearCCIsleBody
 	                       || LastCoreLook != GXGearCCCoreLook || LastCorePulse != GXGearCCCorePulse || LastLAGenMats != XGearLookLA::Generation()
 	                       || LastLBGenMats != LBGen
@@ -564,6 +583,7 @@ bool AXGearCCBoardView::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
+	if (GXGearCCCanyon == 0 && A->Tags.Contains(FName(TEXT("CCK_CANYON")))) { return false; }   // 🔴 p227: 渓谷だけを切る口（ビットは近い台地と同じ）
 	// 🔴 L-B 段 2: 18 が焼いたタグ CCK_LB2_<ビット>（段 2 の物 = そのビットが入のときだけ出す）/ CCK_LB2X_<ビット>（段 2 が置き換える段 1 の見え = 入のとき隠す・当たりは残る）
 	for (const FName& T : A->Tags)
 	{
@@ -664,11 +684,11 @@ void AXGearCCBoardView::ApplyLBRender()
 	}
 	{
 		const float MistDz = XGearLookLB::P(TEXT("MistDz"), XGearTuning::LB::CC::MistDz);
-		const FString Key = FString::Printf(TEXT("%d|%d|%d|%d|%d|%d"), XGearLookLB::Generation(), GXGearCCKitGeom, GXGearCCKitAsset, GXGearCCKitParts, GXGearCCScenery, int32(MistDz * 100.f));
+		const FString Key = FString::Printf(TEXT("%d|%d|%d|%d|%d|%d|V%d"), XGearLookLB::Generation(), GXGearCCKitGeom, GXGearCCKitAsset, GXGearCCKitParts, GXGearCCScenery, int32(MistDz * 100.f), BoardV2Eff());
 		if (Key != LastLBAtmosKey)
 		{
 			LastLBAtmosKey = Key;
-			int32 NMistOn = 0;
+			int32 NMistOn = 0, NMistSea = 0, NMistSeaMiss = 0;
 			for (int32 i = 0; i < LBMistActors.Num(); ++i)
 			{
 				AActor* A = LBMistActors[i].Get();
@@ -679,6 +699,25 @@ void AXGearCCBoardView::ApplyLBRender()
 				L.Z = LBMistBuiltZ[i] + MistDz * 100.f;
 				A->SetActorLocation(L);
 				NMistOn += bShow ? 1 : 0;
+				// 🔴 p227（xgear.CCBoardV2 のビット 1）: 足場の雲の層 = 雲海の式の写し（18 の M_CCK_<盤面>_MISTSEA_<k>）= 外の雲と同じ式。切れば建てた材
+				if (AStaticMeshActor* SA = Cast<AStaticMeshActor>(A))
+				{
+					if (UStaticMeshComponent* MC = SA->GetStaticMeshComponent())
+					{
+						if (!LBMistBuiltMat.Contains(MC)) { LBMistBuiltMat.Add(MC, MC->GetMaterial(0)); KitOrigKeep.AddUnique(MC->GetMaterial(0)); }
+						int32 Kk = -1;
+						for (const FName& T : A->Tags) { const FString TS = T.ToString(); if (TS.StartsWith(TEXT("CCK_LBMISTK_"))) { Kk = FCString::Atoi(*TS.RightChop(12)); break; } }
+						UMaterialInterface* WantM = LBMistBuiltMat[MC].Get();
+						const FString* BN = Brd().Params.Find(TEXT("name"));
+						if (BoardV2On(1) && Kk >= 0 && BN)
+						{
+							const FString N = FString::Printf(TEXT("M_CCK_%s_MISTSEA_%d"), **BN, Kk);
+							if (UMaterialInterface* Sm = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N))) { WantM = Sm; ++NMistSea; }
+							else { ++NMistSeaMiss; }
+						}
+						if (WantM && MC->GetMaterial(0) != WantM) { MC->SetMaterial(0, WantM); }
+					}
+				}
 			}
 			bool bOrig = false, bSky = false;
 			if (AActor* A = LBMistOrig.Get()) { bOrig = ShowKitActor(A); A->SetActorHiddenInGame(!bOrig); }
@@ -699,6 +738,8 @@ void AXGearCCBoardView::ApplyLBRender()
 			       N2On, N2, N2XOn, N2X, XGearLookLB::On(128) ? TEXT("入") : TEXT("切"), XGearLookLB::On(256) ? TEXT("入") : TEXT("切"), XGearLookLB::On(512) ? TEXT("入") : TEXT("切"),
 			       XGearLookLB::On(1024) ? TEXT("入") : TEXT("切"), XGearLookLB::On(2048) ? TEXT("入") : TEXT("切"), XGearLookLB::On(4096) ? TEXT("入") : TEXT("切"));
 			ApplyCloudFog();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] 足場の雲の層: 雲海の式の材 %d 枚 / 在る %d 枚（xgear.CCBoardV2 のビット 1 %s）%s"), NMistSea, LBMistActors.Num(), BoardV2On(1) ? TEXT("入") : TEXT("切"),
+			       NMistSeaMiss > 0 ? TEXT(" ｜ 🔴 写しの材が無い（18 を建て直す）") : TEXT(""));
 			UE_LOG(LogTemp, Warning, TEXT("[LB-ATMOS] 大気（ビット 4）%s・空の層（ビット 8）%s ｜ 雲の層 v2 出す %d / 在る %d（上げ下げ %+.2fm）・前の霧の面 %s（%s）・空の層の球 %s（%s）｜ ジオメトリ表示 %d"),
 			       XGearLookLB::On(XGearLookLB::Atmos) ? TEXT("入") : TEXT("切"), XGearLookLB::On(XGearLookLB::Sky) ? TEXT("入") : TEXT("切"),
 			       NMistOn, LBMistActors.Num(), MistDz, bOrig ? TEXT("出す") : TEXT("隠す"), LBMistOrig.IsValid() ? TEXT("在る") : TEXT("🔴 無い"),
@@ -731,7 +772,7 @@ void AXGearCCBoardView::ApplySubTree()
 {
 	// 🔴 C-4H 段 7（Ric 2026-11-18・docs/78 §5c.5）: サブ拠点の結晶の樹 = タグ CCK_SUBTREE_<段> の物を ShowKitActor の規則で配り、段ごとに数えて印字する
 	//    （「切り替えた」と書いて重なっている / 消えているを作らない = ApplyKitAssets と同じ作法）
-	int32 NBy[4] = { 0, 0, 0, 0 }, NShownBy[4] = { 0, 0, 0, 0 }, NBad = 0;
+	int32 NBy[7] = { 0, 0, 0, 0, 0, 0, 0 }, NShownBy[7] = { 0, 0, 0, 0, 0, 0, 0 }, NBad = 0;   // 🔴 p227: 段 4〜6（36・44・54 m = Ric 2026-11-23 の候補）
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		int32 Tier = -1;
@@ -743,13 +784,14 @@ void AXGearCCBoardView::ApplySubTree()
 		if (Tier < 0) { continue; }
 		const bool bShow = ShowKitActor(*It);
 		It->SetActorHiddenInGame(!bShow);
-		if (Tier > 3) { ++NBad; continue; }
+		if (Tier > 6) { ++NBad; continue; }
 		++NBy[Tier];
 		NShownBy[Tier] += bShow ? 1 : 0;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree %d（実効の段 %d・既定 %d）｜ 樹を出さないときの物 %d/%d・段 1 %d/%d・段 2 %d/%d・段 3 %d/%d（出している/在る）%s"),
 	       GXGearCCSubTree, SubTreeEff(), XGearCC::SubTreeTierDefault, NShownBy[0], NBy[0], NShownBy[1], NBy[1], NShownBy[2], NBy[2], NShownBy[3], NBy[3],
-	       NBad > 0 ? *FString::Printf(TEXT("・🔴 段の番号が 0〜3 の外 %d 個"), NBad) : TEXT(""));
+	       NBad > 0 ? *FString::Printf(TEXT("・🔴 段の番号が 0〜6 の外 %d 個"), NBad) : TEXT(""));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SUBTREE] 大きい段（p227）: 段 4 %d/%d・段 5 %d/%d・段 6 %d/%d（出している/在る）"), NShownBy[4], NBy[4], NShownBy[5], NBy[5], NShownBy[6], NBy[6]);
 	ApplyCamPillars();
 }
 
@@ -1014,6 +1056,260 @@ void AXGearCCBoardView::ApplyBlockLid()
 	       Mask, Shown[0], Seen[0], Shown[1], Seen[1], Shown[2], Seen[2]);
 }
 
+// ================================================================ 🔴 p227: β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o・docs/80 13.17）
+//   見えだけ（試合の数・判定・複製は変えない）。読むのは全員に配られている試合の状態（コアの持ち主・争奪の 1 ビット・サブ拠点の持ち主と制圧を進めている側）だけ
+//   = HUD の札が前から出している物と同じ（新しい情報を世界の側に出さない）。争奪の揺れは時間だけで動く（進み・内部の数では動かさない = docs/78 §5m-1）。
+FLinearColor AXGearCCBoardView::GlowTeam(int32 Team) const
+{
+	// チームの色（相対色 = 自分の側は青の候補・相手は赤）を濃くして最大の成分でならす = 内側の光の色
+	const FLinearColor C = TeamColor(Team);
+	const float G = XGearLookLB::P(TEXT("GlowSat"), XGearTuning::LB::CC::GlowSat);
+	FLinearColor O(FMath::Pow(FMath::Max(C.R, 0.f), G), FMath::Pow(FMath::Max(C.G, 0.f), G), FMath::Pow(FMath::Max(C.B, 0.f), G), 1.f);
+	const float Mx = FMath::Max3(O.R, O.G, O.B);
+	if (Mx > 1e-4f) { O.R /= Mx; O.G /= Mx; O.B /= Mx; }
+	return O;
+}
+
+int32 AXGearCCBoardView::CoreMarkEff() const
+{
+	if (GXGearCCMarkState > 0) { return FMath::Clamp(GXGearCCMarkState, 0, 3); }   // 確認部屋の見本が先
+	if (!IsKitBoard() || !BoardV2On(16) || GetNetMode() == NM_DedicatedServer) { return 0; }
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
+	if (!GS || GS->MatchStartTime < 0.f) { return 0; }
+	if (GS->bCoreContested) { return 3; }
+	if (GS->CoreOwner < 0) { return 0; }
+	return (GS->CoreOwner == XGearCCCfg::LocalTeam(GetWorld())) ? 1 : 2;
+}
+
+AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
+{
+	FCCGlow G;
+	G.A = G.B = FLinearColor(0.936f, 0.957f, 1.f);
+	const int32 M = CoreMarkEff();
+	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
+	G.State = M;
+	if (M == 1) { G.A = G.B = GlowTeam(Local); }
+	else if (M == 2) { G.A = G.B = GlowTeam(1 - Local); }
+	else if (M == 3) { G.bWobble = true; G.A = GlowTeam(Local); G.B = GlowTeam(1 - Local); }
+	return G;
+}
+
+AXGearCCBoardView::FCCGlow AXGearCCBoardView::SubGlow(const FVector& WorldPos) const
+{
+	FCCGlow G;
+	const FLinearColor Neu(0.936f, 0.957f, 1.f);
+	G.A = G.B = Neu;
+	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
+	if (GXGearCCIsleState > 0)
+	{
+		// 確認部屋の見本: 1 両方青 / 2 両方赤 / 3 各中州をその側の色（設計の y < 0 = UE の Y > 0 = 南西 = 青）
+		const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && WorldPos.Y > 0.0);
+		G.State = bBlue ? 1 : 2;
+		G.A = G.B = GlowTeam(bBlue ? Local : 1 - Local);
+		return G;
+	}
+	if (!IsKitBoard() || !BoardV2On(16) || GetNetMode() == NM_DedicatedServer) { return G; }
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
+	if (!GS || GS->MatchStartTime < 0.f) { return G; }
+	// サブ拠点の番号 = 配置の site の sub の順（規則と同じ並び）。この部品にいちばん近い sub
+	int32 Idx = -1, k = 0;
+	double Best = 1e30;
+	for (const FXGearCCSite& S : Brd().Sites)
+	{
+		if (S.Kind != TEXT("sub")) { continue; }
+		const double D = FVector::DistSquared2D(MapToWorld(S.P, 0.f), WorldPos);
+		if (D < Best) { Best = D; Idx = k; }
+		++k;
+	}
+	if (Idx < 0 || Idx > 1 || Best > FMath::Square(6000.0)) { return G; }
+	const int32 OwnT = (Idx == 0) ? int32(GS->SubOwner0) : int32(GS->SubOwner1);
+	const int32 CapT = (Idx == 0) ? int32(GS->SubCapTeam0) : int32(GS->SubCapTeam1);
+	if (OwnT >= 0) { G.State = (OwnT == Local) ? 1 : 2; G.A = G.B = GlowTeam(OwnT); }
+	if (GXGearCCSubWobble != 0 && CapT >= 0 && CapT != OwnT) { G.bWobble = true; G.B = GlowTeam(CapT); }   // 相手が制圧を進めている = 今の色と相手の色の間で揺れる
+	return G;
+}
+
+void AXGearCCBoardView::SetGlowParams(UMaterialInstanceDynamic* MID, const FCCGlow& G, int32 PrevState, bool bTree, const FVector& HeartPos, float HeartRadM) const
+{
+	if (!MID) { return; }
+	namespace LBC = XGearTuning::LB::CC;
+	const bool bOn = IsKitBoard() && BoardV2On(8);
+	MID->SetScalarParameterValue(TEXT("GlowOn"), bOn ? 1.f : 0.f);
+	if (!bOn)
+	{
+		MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(PrevState));   // 前の作り = 体ごと状態の色
+		return;
+	}
+	MID->SetScalarParameterValue(TEXT("State"), 0.f);   // 体（吸収・乳白・表の反射）は中立のまま = 白い透明感を残す
+	const bool bNeutral = (G.State == 0 && !G.bWobble);
+	const float KCn = XGearLookLB::P(TEXT("GlowCoreN"), LBC::GlowCoreN), KCo = XGearLookLB::P(TEXT("GlowCore"), LBC::GlowCore);
+	const float KC = bNeutral ? KCn : KCo;
+	const float KS = bNeutral ? XGearLookLB::P(TEXT("GlowScatN"), LBC::GlowScatN) : XGearLookLB::P(TEXT("GlowScat"), LBC::GlowScat);
+	const float KH = bTree ? (bNeutral ? XGearLookLB::P(TEXT("GlowTreeHeartN"), LBC::GlowTreeHeartN) : XGearLookLB::P(TEXT("GlowTreeHeart"), LBC::GlowTreeHeart))
+	                       : (bNeutral ? XGearLookLB::P(TEXT("GlowHeartN"), LBC::GlowHeartN) : XGearLookLB::P(TEXT("GlowHeart"), LBC::GlowHeart));
+	FLinearColor A = G.A;
+	if (G.State == 0 && G.bWobble && KCo > 1e-3f) { const float Kk = KCn / KCo; A.R *= Kk; A.G *= Kk; A.B *= Kk; }   // 中立 ↔ 相手の色の揺れ = 白の側は中立の明るさ
+	MID->SetVectorParameterValue(TEXT("GlowA"), A);
+	MID->SetVectorParameterValue(TEXT("GlowB"), G.B);
+	MID->SetVectorParameterValue(TEXT("GlowPar"), FLinearColor(KC, KS, KH, 1.f));
+	MID->SetScalarParameterValue(TEXT("GlowHold"), G.bWobble ? GXGearCCGlowHold : 0.f);
+	if (bTree)
+	{
+		MID->SetVectorParameterValue(TEXT("HeartPos"), FLinearColor(float(HeartPos.X), float(HeartPos.Y), float(HeartPos.Z), 1.f));
+		MID->SetScalarParameterValue(TEXT("HeartRad"), HeartRadM);
+	}
+}
+
+void AXGearCCBoardView::ApplyCanyon()
+{
+	int32 N = 0, NOn = 0;
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName(TEXT("CCK_CANYON")))) { continue; }
+		const bool bShow = ShowKitActor(*It);
+		It->SetActorHiddenInGame(!bShow);
+		++N; NOn += bShow ? 1 : 0;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CANYON] 渓谷（遠景・当たり無し・影なし）xgear.CCCanyon %d: 出している %d / 在る %d%s"), GXGearCCCanyon, NOn, N,
+	       N == 0 ? TEXT(" ｜ 🔴 在る 0 = 18 を建て直す") : TEXT(""));
+}
+
+void AXGearCCBoardView::ApplyPv()
+{
+	// 🔴 PV・予告編用だけ（Ric 2026-11-22〜23）: 渓谷の谷底を流れる水と、出口で雲へ落ちる滝。試合では置かない・材も読まない（盤面のアクタは参照しない = xgear.CCPv 1 のときだけ名前で読む）
+	UWorld* W = GetWorld();
+	if (!W || GetNetMode() == NM_DedicatedServer) { return; }
+	const FString* BN = Brd().Params.Find(TEXT("name"));
+	const FString* Pp = Brd().Params.Find(TEXT("pv_canyon"));
+	auto MatPath = [&](const TCHAR* Sfx)
+	{
+		const FString N = FString::Printf(TEXT("M_CCK_%s_%s"), BN ? **BN : TEXT("-"), Sfx);
+		return FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N);
+	};
+	if (GXGearCCPv == 0 || !BN || !Pp)
+	{
+		int32 NKill = 0;
+		for (TWeakObjectPtr<AActor>& A : PvActors) { if (AActor* Xa = A.Get()) { Xa->Destroy(); ++NKill; } }
+		PvActors.Reset();
+		PvMIDs.Reset();
+		const bool bW = BN && FindObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_WATER"))) != nullptr;
+		const bool bF = BN && FindObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_FALL"))) != nullptr;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-PV] 水と滝（PV 用だけ）xgear.CCPv %d = 置かない（消した %d・置いてある 0）｜ 材がメモリに在るか: 水 %s・滝 %s%s"), GXGearCCPv, NKill,
+		       bW ? TEXT("在る") : TEXT("無い"), bF ? TEXT("在る") : TEXT("無い"), (NKill == 0 && (bW || bF)) ? TEXT(" ｜ 🔴 置いていないのに材が読まれている") : TEXT(""));
+		return;
+	}
+	if (PvActors.Num() > 0) { return; }
+	TArray<FString> F;
+	Pp->ParseIntoArray(F, TEXT(","), true);
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	UMaterialInterface* MW = LoadObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_WATER")));
+	UMaterialInterface* MF = LoadObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_FALL")));
+	if (F.Num() < 7 || !Plane || !MW || !MF)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[CC-PV] 🔴 置けない: param pv_canyon の値 %d 個（7 が要る）・板 %s・水の材 %s・滝の材 %s（18 を建て直す）"), F.Num(),
+		       Plane ? TEXT("在る") : TEXT("無い"), MW ? TEXT("在る") : TEXT("無い"), MF ? TEXT("在る") : TEXT("無い"));
+		return;
+	}
+	const float Az = FCString::Atof(*F[0]), R0 = FCString::Atof(*F[1]), Len = FCString::Atof(*F[2]), Gap0 = FCString::Atof(*F[3]), Gap1 = FCString::Atof(*F[4]);
+	const float WaterZ = FCString::Atof(*F[5]), CloudZ = FCString::Atof(*F[6]);
+	const float Ca = FMath::Cos(FMath::DegreesToRadians(Az)), Sa = FMath::Sin(FMath::DegreesToRadians(Az));
+	const FVector2D Dir(Ca, -Sa);   // 谷の奥へ向かう向き（UE = (x, −y)）
+	auto Spawn = [&](const FVector& Loc, const FRotator& Rot, const FVector& Scale, UMaterialInterface* M) -> UStaticMeshComponent*
+	{
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(Loc, Rot, SP);
+		if (!A) { return nullptr; }
+		UStaticMeshComponent* C = A->GetStaticMeshComponent();
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Plane);
+		C->SetMaterial(0, M);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		A->SetActorEnableCollision(false);
+		A->SetActorScale3D(Scale);
+		A->Tags.Add(FName(TEXT("CCK_PV")));
+		PvActors.Add(A);
+		return C;
+	};
+	// 水: 谷の底の板（口の少し手前から奥まで・幅は壁の下へ入るまで）。流れ = 奥 → 口
+	const float Mid = R0 + 0.5f * Len;
+	if (UStaticMeshComponent* C = Spawn(FVector(Dir.X * Mid * 100.f, Dir.Y * Mid * 100.f, WaterZ * 100.f), FRotator(0.f, -Az, 0.f), FVector(Len + 8.f, FMath::Max(Gap0, Gap1) + 50.f, 1.f), MW))
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(MW, this);
+		MID->SetVectorParameterValue(TEXT("Flow"), FLinearColor(-Dir.X, -Dir.Y, XGearLookLB::P(TEXT("PvFlow"), 9.f), 1.f));
+		MID->SetScalarParameterValue(TEXT("FlowGain"), XGearLookLB::P(TEXT("PvWaterGain"), 1.f));
+		C->SetMaterial(0, MID);
+		PvMIDs.Add(MID);
+	}
+	// 滝: 口の縦の板（水面 → 雲海の少し下）
+	const float FallH = (WaterZ - CloudZ) + 10.f, FallW = Gap0 * 0.72f;
+	Spawn(FVector(Dir.X * (R0 - 3.f) * 100.f, Dir.Y * (R0 - 3.f) * 100.f, (WaterZ - 0.5f * FallH) * 100.f), FRotator(90.f, -Az, 0.f), FVector(FallH, FallW, 1.f), MF);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-PV] 水と滝（PV 用だけ）xgear.CCPv %d = 置いた %d（水 = 長さ %.0f × 幅 %.0f m・z %.1f / 滝 = 幅 %.0f × 高さ %.0f m・口 = 中心から %.0f m・方位 %.0f°）"),
+	       GXGearCCPv, PvActors.Num(), Len + 8.f, FMath::Max(Gap0, Gap1) + 50.f, WaterZ, FallW, FallH, R0, Az);
+}
+
+void AXGearCCBoardView::TickBoardV2()
+{
+	if (!bFirstTickDone || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return; }
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	FString Live = TEXT("-");
+	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(W))
+	{
+		Live = FString::Printf(TEXT("%d|%d|%d|%d|%d|%d|%d|L%d"), GS->MatchStartTime >= 0.f ? 1 : 0, int32(GS->CoreOwner), GS->bCoreContested ? 1 : 0, int32(GS->SubOwner0), int32(GS->SubOwner1),
+			(GS->SubCapTeam0 >= 0 && GS->SubCapTeam0 != GS->SubOwner0) ? int32(GS->SubCapTeam0) : -1, (GS->SubCapTeam1 >= 0 && GS->SubCapTeam1 != GS->SubOwner1) ? int32(GS->SubCapTeam1) : -1,
+			XGearCCCfg::LocalTeam(W));
+	}
+	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx());
+	const bool bKey = (Key != LastBoardV2Key), bLive = (Live != LastLiveKey);
+	if (!bKey && !bLive) { return; }
+	LastBoardV2Key = Key;
+	LastLiveKey = Live;
+	if (bKey)
+	{
+		namespace LBC = XGearTuning::LB::CC;
+		bool bMpc = false;
+		FLinearColor RbA(-1.f, -1.f, -1.f, -1.f), RbRoot(-1.f, -1.f, -1.f, -1.f), RbRidge(-1.f, -1.f, -1.f, -1.f);
+		if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+		{
+			if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+			{
+				const float LK = XGearLookLB::P(TEXT("CSeaLitK"), LBC::CSeaLitK), SK = XGearLookLB::P(TEXT("CSeaShadeK"), LBC::CSeaShadeK), RK = XGearLookLB::P(TEXT("RidgeK"), LBC::RidgeK);
+				bMpc = KI->SetVectorParameterValue(FName(TEXT("CSeaA")), FLinearColor(XGearLookLB::P(TEXT("CSeaScale"), LBC::CSeaScale), XGearLookLB::P(TEXT("CSeaRelief"), LBC::CSeaRelief),
+				                                                                  XGearLookLB::P(TEXT("CSeaDrift"), LBC::CSeaDrift), XGearLookLB::P(TEXT("CSeaDetail"), LBC::CSeaDetail)));
+				KI->SetVectorParameterValue(FName(TEXT("CSeaLit")), FLinearColor(XGearLookLB::P(TEXT("CSeaLitR"), LBC::CSeaLitR) * LK, XGearLookLB::P(TEXT("CSeaLitG"), LBC::CSeaLitG) * LK, XGearLookLB::P(TEXT("CSeaLitB"), LBC::CSeaLitB) * LK, 1.f));
+				KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), FLinearColor(XGearLookLB::P(TEXT("CSeaShadeR"), LBC::CSeaShadeR) * SK, XGearLookLB::P(TEXT("CSeaShadeG"), LBC::CSeaShadeG) * SK, XGearLookLB::P(TEXT("CSeaShadeB"), LBC::CSeaShadeB) * SK, 1.f));
+				KI->SetVectorParameterValue(FName(TEXT("CSeaRoot")), FLinearColor(XGearLookLB::P(TEXT("CSeaRootZ"), LBC::CSeaRootZ), XGearLookLB::P(TEXT("CSeaRootH"), LBC::CSeaRootH), XGearLookLB::P(TEXT("CSeaRootN"), LBC::CSeaRootN),
+				                                                                   BoardV2On(4) ? XGearLookLB::P(TEXT("CSeaRootK"), LBC::CSeaRootK) : 0.f));
+				KI->SetVectorParameterValue(FName(TEXT("RidgeCol")), FLinearColor(XGearLookLB::P(TEXT("RidgeR"), LBC::RidgeR) * RK, XGearLookLB::P(TEXT("RidgeG"), LBC::RidgeG) * RK, XGearLookLB::P(TEXT("RidgeB"), LBC::RidgeB) * RK, 1.f));
+				KI->GetVectorParameterValue(FName(TEXT("CSeaA")), RbA);
+				KI->GetVectorParameterValue(FName(TEXT("CSeaRoot")), RbRoot);
+				KI->GetVectorParameterValue(FName(TEXT("RidgeCol")), RbRidge);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] xgear.CCBoardV2 %d（実効 %d = 雲海 %s・山の影絵 %s・根元を雲へ %s・結晶の内側の光 %s・試合の状態 %s）｜ MPC から読み戻し: 雲海 尺 %.2f・陰影 %.1f・流れ %.1f m/s ｜ 根元 z %.0f m・高さ %.0f m・むら %.0f m・量 %.2f ｜ 山の色 %.3f, %.3f, %.3f%s"),
+		       GXGearCCBoardV2, BoardV2Eff(), BoardV2On(1) ? TEXT("入") : TEXT("切"), BoardV2On(2) ? TEXT("入") : TEXT("切"), BoardV2On(4) ? TEXT("入") : TEXT("切"), BoardV2On(8) ? TEXT("入") : TEXT("切"), BoardV2On(16) ? TEXT("入") : TEXT("切"),
+		       RbA.R, RbA.G, RbA.B, RbRoot.R, RbRoot.G, RbRoot.B, RbRoot.A, RbRidge.R, RbRidge.G, RbRidge.B, bMpc ? TEXT("") : TEXT(" ｜ 🔴 MPC に CSeaA が無い（18 を建て直す）"));
+		ApplyCanyon();
+		ApplyPv();
+	}
+	ApplyKitMaterials();
+	// コアの染める灯（前から在る灯・足さない）の色を同じ状態から
+	{
+		static const FLinearColor StateCol[4] = { FLinearColor(0.88f, 0.90f, 0.94f), FLinearColor(0.10f, 0.35f, 1.0f), FLinearColor(1.0f, 0.10f, 0.25f), FLinearColor(0.75f, 0.45f, 0.95f) };
+		const int32 M = CoreMarkEff();
+		for (TActorIterator<APointLight> It(W); It; ++It)
+		{
+			if (!It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT")))) { continue; }
+			if (ULightComponent* LC = It->GetLightComponent()) { LC->SetLightColor(StateCol[FMath::Clamp(M, 0, 3)], /*bSRGB=*/true); }
+		}
+	}
+	const FCCGlow CG = CoreGlow();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] 制圧の見え: コア %d（0 中立・1 自分の側・2 相手・3 争奪）%s ｜ 試合の鍵 %s ｜ 内側の光の色 A %.2f, %.2f, %.2f・B %.2f, %.2f, %.2f ｜ 確認部屋の見本 xgear.CCMarkState %d・xgear.CCIsleState %d ｜ 揺れを止める %.2f"),
+	       CG.State, CG.bWobble ? TEXT("（揺れる）") : TEXT(""), *Live, CG.A.R, CG.A.G, CG.A.B, CG.B.R, CG.B.G, CG.B.B, GXGearCCMarkState, GXGearCCIsleState, GXGearCCGlowHold);
+}
+
 void AXGearCCBoardView::ApplyCloudFog()
 {
 	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
@@ -1071,6 +1367,8 @@ void AXGearCCBoardView::ApplyKitMaterials()
 	Want.RemoveAll([](const FString& Wm) { return Wm == TEXT("-"); });
 	int32 NMarked = 0, NState = 0, NStateMiss = 0, NOrig = 0, NSdfOn = 0, NSdfOff = 0;
 	int32 NIsleBlue = 0, NIsleRed = 0, NIsleMiss = 0;   // 🔴 C-4H 段 7: 中州の状態の色の見本（xgear.CCIsleState）
+	const int32 MarkEff = CoreMarkEff();   // 🔴 p227: 確認部屋の cvar（xgear.CCMarkState > 0）か、試合の状態（xgear.CCBoardV2 のビット 16）。1 = 自分の側（青）/ 2 = 相手（赤）/ 3 = 争奪
+	int32 NRidgeSil = 0, NGlowCore = 0, NGlowTree = 0;
 	int32 NTreeBlue = 0, NTreeRed = 0, NTreeNeutral = 0, NTreeNoState = 0;   // 🔴 C-4H 段 7（D-5）: 樹の体の State
 	int32 NCore = 0;                    // C-2N-C: コアの動的な材を配った数
 	int32 NLA = 0, NLAMiss = 0;         // L-A: 類の材の写しへ差し替えた数 / 写しが無い数
@@ -1180,28 +1478,35 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			Use = Mark;
 			++NMarked;
 		}
-		else if (GXGearCCMarkState > 0 && (Cls == TEXT("MARK") || Cls == TEXT("MARK2") || Cls == TEXT("ZONE")))
+		else if (MarkEff > 0 && (Cls == TEXT("MARK") || Cls == TEXT("MARK2") || Cls == TEXT("ZONE")))
 		{
 			const bool bZone = (Cls == TEXT("ZONE"));
-			const TCHAR* St = (GXGearCCMarkState == 1) ? TEXT("BLUE") : (GXGearCCMarkState == 2) ? TEXT("RED")
+			const TCHAR* St = (MarkEff == 1) ? TEXT("BLUE") : (MarkEff == 2) ? TEXT("RED")
 			                : (Cls == TEXT("MARK2")) ? TEXT("RED") : TEXT("BLUE");   // 3 = 争奪: MARK 青・MARK2 赤（床の線は青 = 片側の見本）
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
 		}
-		else if (GXGearCCIsleState > 0 && Cls.StartsWith(TEXT("ISL_")) && (Cls.Contains(TEXT("_MARK")) || Cls.Contains(TEXT("_ZONE"))))
+		else if (Cls.StartsWith(TEXT("ISL_")) && (Cls.Contains(TEXT("_MARK")) || Cls.Contains(TEXT("_ZONE"))) && SubGlow(C->Bounds.Origin).State > 0)
 		{
 			// 🔴 C-4H 段 7: 中州の状態の色の見本（制圧の規則は C-3）。3 = 各中州をその側の色: 設計の y < 0（UE の Y > 0）= A = 青 = SW
 			const bool bZone = Cls.Contains(TEXT("_ZONE"));
-			const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && C->Bounds.Origin.Y > 0.0);   // 🔴 部品の見えの範囲（GetComponentsBoundingBox の既定は当たりのある部品だけ = 当たり無しの印は空の箱）
+			const bool bBlue = (SubGlow(C->Bounds.Origin).State == 1);   // 🔴 p227: 確認部屋の cvar か、試合の持ち主（自分の側 = 青）。🔴 部品の見えの範囲（GetComponentsBoundingBox の既定は当たりのある部品だけ = 当たり無しの印は空の箱）
 			Use = StateMat(bBlue ? TEXT("BLUE") : TEXT("RED"), bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (!Use) { ++NIsleMiss; } else if (bBlue) { ++NIsleBlue; } else { ++NIsleRed; }
 		}
 		else if (BoardName && Cls == TEXT("CLOUD") && IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos))
 		{
 			// 🔴 敵対役 1 位: 外の雲海が灯火のある面 = 縁の岩の影を受けて「平らな地面」に読めた → 無灯火の写し（18 の M_CCK_<盤面>_CLOUD_LB）
-			const FString N = FString::Printf(TEXT("M_CCK_%s_CLOUD_LB"), **BoardName);
+			const FString N = BoardV2On(1) ? FString::Printf(TEXT("M_CCK_%s_CLOUD_SEA"), **BoardName) : FString::Printf(TEXT("M_CCK_%s_CLOUD_LB"), **BoardName);   // 🔴 p227: ビット 1 = 雲海の式
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (!Use) { ++NLAMiss; }
+		}
+		else if (BoardName && IsKitBoard() && BoardV2On(2) && !bAssetActor && !bPxActor && (Cls == TEXT("RIDGE1") || Cls == TEXT("RIDGE2") || Cls == TEXT("RIDGE3") || Cls == TEXT("RIDGE1F")))
+		{
+			// 🔴 p227（Ric 2026-11-22〜23）: 遠景の山 = 暗い影絵（18 の M_CCK_<盤面>_<類>_SIL = 無灯火の 1 色 = 面の境目が出ない・根元は雲へ）。切れば前の材
+			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_SIL"), **BoardName, *Cls);
+			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (Use) { ++NRidgeSil; } else { ++NLAMiss; }
 		}
 		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 3))
 		{
@@ -1288,6 +1593,8 @@ void AXGearCCBoardView::ApplyKitMaterials()
 				if (!MID) { MID = UMaterialInstanceDynamic::Create(Base, this); }
 				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(GXGearCCMarkState));
 				MID->SetScalarParameterValue(TEXT("PulseHold"), GXGearCCCorePulse);
+				SetGlowParams(MID, CoreGlow(), MarkEff, false, FVector::ZeroVector, 0.f);   // 🔴 p227: 内側の光（ビット 8）か、前の作り（State）
+				++NGlowCore;
 				float BaseDef = -1.f;
 				bGemHasState = Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("State")), BaseDef)
 				            && Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseHold")), BaseDef);
@@ -1313,16 +1620,18 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			//    中州ごとに MID（類 = 中州と段で別）。左右 = 部品の見えの範囲の Y > 0（設計の y < 0）= A = 青 = SW。状態 0 = State 0 = 18 が焼いた既定の見え
 			if (UMaterialInterface* Base = Orig.Num() > 0 ? Orig[0].Get() : nullptr)
 			{
-				int32 St = 0;
-				if (GXGearCCIsleState > 0 && GXGearCCIsleBody != 0)
-				{
-					const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && C->Bounds.Origin.Y > 0.0);
-					St = bBlue ? 1 : 2;
-				}
+				const FCCGlow TG = SubGlow(C->Bounds.Origin);   // 🔴 p227: 確認部屋の cvar か、試合の持ち主
+				const int32 St = (GXGearCCIsleBody != 0 && TG.State >= 1 && TG.State <= 2) ? TG.State : 0;
 				TObjectPtr<UMaterialInstanceDynamic>& MID = SubTreeMIDs.FindOrAdd(Cls);
 				if (!MID || MID->Parent != Base) { MID = UMaterialInstanceDynamic::Create(Base, this); }
 				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(St));
 				MID->SetScalarParameterValue(TEXT("PulseHold"), GXGearCCCorePulse);
+				{
+					// 🔴 p227: 樹の心臓（扇の出る所 = 高さの 3 割弱）から光が届く。位置と半径は部品の見えの範囲から（段が変わっても付いて来る）
+					const FVector Ho(C->Bounds.Origin.X, C->Bounds.Origin.Y, C->Bounds.Origin.Z - 0.45 * C->Bounds.BoxExtent.Z);
+					SetGlowParams(MID, (GXGearCCIsleBody != 0) ? TG : FCCGlow(), St, true, Ho, float(C->Bounds.BoxExtent.Z) * 0.01f);
+					++NGlowTree;
+				}
 				float BaseDef = -1.f;
 				if (!Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("State")), BaseDef)) { ++NTreeNoState; }
 				else if (St == 1) { ++NTreeBlue; } else if (St == 2) { ++NTreeRed; } else { ++NTreeNeutral; }
@@ -1368,6 +1677,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),
 	       *GXGearCCKitMark, NMarked, GXGearCCMarkState, NState, NStateMiss > 0 ? *FString::Printf(TEXT("・🔴 材が無い %d 類（18 を建て直す）"), NStateMiss) : TEXT(""),
 	       NOrig, NSdfOn, NSdfOff, GXGearCCKitSDF, Mark ? TEXT("あり") : TEXT("🔴 無い（18 を建て直す）"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] 材を配った: 山の影絵 %d 類・コアの結晶の内側の光 %d 類・樹の内側の光 %d 類（xgear.CCBoardV2 実効 %d・コアの実効の状態 %d）"), NRidgeSil, NGlowCore, NGlowTree, BoardV2Eff(), MarkEff);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-ISLESTATE] xgear.CCIsleState %d（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 %d・赤 %d%s ｜ 樹の体（xgear.CCIsleBody %d）: 青 %d・赤 %d・中立 %d 類%s"),
 	       GXGearCCIsleState, NIsleBlue, NIsleRed, NIsleMiss > 0 ? *FString::Printf(TEXT("・🔴 状態の材が無い %d（18 を建て直す）"), NIsleMiss) : TEXT(""),
 	       GXGearCCIsleBody, NTreeBlue, NTreeRed, NTreeNeutral, NTreeNoState > 0 ? *FString::Printf(TEXT("・🔴 State の無い材 %d 類"), NTreeNoState) : TEXT(""));
@@ -1698,7 +2008,7 @@ void AXGearCCBoardView::ApplyKitLook()
 			const float K = bRoot ? XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK) : XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK);
 			LC->SetVisibility(bOn && K > 0.f);
 			LC->SetIntensity(LBLightBuilt[LC] * K);
-			if (bCoreL) { LC->SetLightColor(StateCol[FMath::Clamp(GXGearCCMarkState, 0, 3)], /*bSRGB=*/true); }
+			if (bCoreL) { LC->SetLightColor(StateCol[FMath::Clamp(CoreMarkEff(), 0, 3)], /*bSRGB=*/true); }   // 🔴 p227: 確認部屋の cvar か、試合の状態
 			if (bRoot) { ++NRoot; NRootOn += LC->IsVisible() ? 1 : 0; } else { ++NCoreL; NCoreOn += LC->IsVisible() ? 1 : 0; }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[LB-LIGHTS] 結晶の根の灯 点灯 %d / 在る %d ｜ コアの染める灯 点灯 %d / 在る %d（状態 %d）｜ 太陽の接地の陰 %.3f（建てた値 %.3f）"),

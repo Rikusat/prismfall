@@ -507,6 +507,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			else if (NetMode == ECCNetMode::ServerRemote) { ConsumeServerInput(); }
 			else if (bBotIn) { ApplyInput(BotIn); }   // 🔴 段 5: bot（回す役が置いた入力）
 			else if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
+			const int32 PushB4 = PushSteps;   // p229: この刻みで押されたか（診断だけ）
 			{
 				XGearCCSimStat::FStepScope CostScope;   // 🔴 1 刻みの重さ（xgear.CCSimCost 1 のときだけ測る）
 				StepOnce(FixedDt);
@@ -515,7 +516,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			if (NetMode == ECCNetMode::ClientOwn)
 			{
 				FCCSaved& H = History.AddDefaulted_GetRef();
-				H.Seq = NetIn.Seq; H.In = NetIn;
+				H.Seq = NetIn.Seq; H.In = NetIn; H.bPush = (PushSteps != PushB4) ? 1 : 0;
 				CaptureState(H.After);
 				if (History.Num() > 360) { History.RemoveAt(0, History.Num() - 360); }   // 控え 3 秒分（= 下の CCNetHistoryMax）
 				++NetOwnSteps;
@@ -886,10 +887,11 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 		ApplyInput(R.In);
 		PrevSimPos = UpdatedComponent->GetComponentLocation();
 		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
+		const int32 PushB4 = PushSteps;   // p229
 		StepOnce(Dt);
 		++SimSteps;
 		FCCSaved& H = History.AddDefaulted_GetRef();
-		H.Seq = R.Seq; H.In = R.In;
+		H.Seq = R.Seq; H.In = R.In; H.bPush = (PushSteps != PushB4) ? 1 : 0;
 		CaptureState(H.After);
 	}
 	ApplyInput(Keep);
@@ -925,6 +927,27 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	}
 	// 戻す: 番号のときの控えに正解を上書き → 置く → 残りの入力を踏み直す
 	const FVector Before = UpdatedComponent->GetComponentLocation();
+	// 🔴 p229: 原因の札の証拠（踏み直す前に読む）。手元の診断だけ = 状態にも入力にも書かない
+	constexpr float CzGapCm = 100.f;   // 「他機が近い」の線 = 船体のすき間 1 m（他機の位置は手元では補間で遅れている = 0 では拾えない。生の値も行に出す = 道具が線を変えて数え直せる）
+	FCCCorrCause Cz;
+	Cz.Seq = S.Seq; Cz.Rep = S.Rep; Cz.ErrCm = PosErr; Cz.YawErrDeg = YawErr; Cz.Others = NOthers;
+	Cz.ExtMine = Mine.ExtT; Cz.ExtSrv = S.ExtT; Cz.VelMps = float(S.Vel.Size()) * 0.01f;
+	Cz.Sw = uint8(((MineFlags != (S.Flags & (64 | 4 | 128))) ? 1 : 0)
+		| ((FMath::RoundToInt(Mine.SpeedK * 100.f) != int32(S.SpeedPct)) ? 2 : 0)
+		| ((Mine.bNoBoost != ((S.Flags2 & 1) != 0)) ? 4 : 0)
+		| ((Mine.bFlying != ((S.Flags2 & 2) != 0) || Mine.bAutoLand != ((S.Flags2 & 4) != 0) || Mine.bFlyDesc != ((S.Flags2 & 8) != 0) || FMath::Abs(Mine.FlyEN - S.FlyEN) >= 1.5f) ? 8 : 0)
+		| ((Mine.bSilence != ((S.Flags2 & 16) != 0)) ? 16 : 0)
+		| ((FMath::Abs(Mine.ExtT - S.ExtT) >= 0.03f) ? 32 : 0)
+		| ((FMath::Abs(Mine.DashCdT - S.DashCdT) >= 0.06f || (Mine.DashT > 0.f) != (S.DashT > 0.f)) ? 64 : 0));
+	for (int32 i = 1; i <= Idx; ++i) { Cz.PushPre += History[i].bPush ? 1 : 0; }                  // 前に合った番号（先頭）の後 → 照合の番号まで
+	for (int32 i = Idx + 1; i < History.Num(); ++i) { Cz.PushPost += History[i].bPush ? 1 : 0; }   // 照合の番号の後 → 今
+	for (int32 i = 0; i < NOthers; ++i)
+	{
+		const float CzSum = PushRCm + OtherRCm[i];
+		Cz.GapNowCm = FMath::Min(Cz.GapNowCm, float(FVector2D::Distance(FVector2D(Before.X, Before.Y), OtherCm[i])) - CzSum);
+		Cz.GapAckCm = FMath::Min(Cz.GapAckCm, float(FVector2D::Distance(FVector2D(S.Pos.X, S.Pos.Y), OtherCm[i])) - CzSum);
+	}
+	const int32 CzPush0 = PushSteps;
 	const FCCInput Keep = MakeInput();
 	TArray<FCCSaved> Rest;
 	for (int32 i = Idx + 1; i < History.Num(); ++i) { Rest.Add(History[i]); }
@@ -942,10 +965,11 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		PrevSimPos = UpdatedComponent->GetComponentLocation();
 		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 		bSimPrevValid = true;
+		const int32 PushB4 = PushSteps;   // p229
 		StepOnce(Dt);
 		++SimSteps;
 		FCCSaved& H = History.AddDefaulted_GetRef();
-		H.Seq = R.Seq; H.In = R.In;
+		H.Seq = R.Seq; H.In = R.In; H.bPush = (PushSteps != PushB4) ? 1 : 0;
 		CaptureState(H.After);
 	}
 	ApplyInput(Keep);
@@ -959,6 +983,17 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	if (bSwitch) { ++NetCorrSwitch; NetCorrSwitchMaxCm = FMath::Max(NetCorrSwitchMaxCm, OutShiftCm); }
 	else { NetCorrOtherMaxCm = FMath::Max(NetCorrOtherMaxCm, OutShiftCm); }
 	if (OutShiftCm > 30.f) { ++NetCorrBig; }
+	// 🔴 p229: 札を決める（上が勝つ）。重なった証拠は Ev に全部残す
+	Cz.PushReplay = PushSteps - CzPush0; Cz.Replayed = Rest.Num(); Cz.ShiftCm = OutShiftCm;
+	const bool bCzNear = Cz.GapNowCm < CzGapCm || Cz.GapAckCm < CzGapCm;
+	const bool bCzContact = Cz.PushPre > 0 || Cz.PushPost > 0 || Cz.PushReplay > 0 || bCzNear;
+	const bool bCzExt = Cz.ExtMine > 0.f || Cz.ExtSrv > 0.f;
+	Cz.Ev = uint8((bSwitch ? 1 : 0) | ((S.Rep > 0) ? 2 : 0) | ((Cz.PushPre > 0) ? 4 : 0) | ((Cz.PushPost > 0) ? 8 : 0) | ((Cz.PushReplay > 0) ? 16 : 0)
+		| ((Cz.GapNowCm < CzGapCm) ? 32 : 0) | ((Cz.GapAckCm < CzGapCm) ? 64 : 0) | (bCzExt ? 128 : 0));
+	Cz.Cause = uint8(bSwitch ? 0 : ((S.Rep > 0) ? 1 : (bCzContact ? 2 : (bCzExt ? 3 : 4))));
+	++NetCauseN[Cz.Cause];
+	NetCauseCm[Cz.Cause] += OutShiftCm;
+	LastCause = Cz;
 	NetReplayed += Rest.Num();
 	return true;
 }

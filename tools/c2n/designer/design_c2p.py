@@ -39,6 +39,12 @@ BOARD_LABEL = "盤面 B（ハロー・ベイスン・増築 C-2P）"
 SPOKES = D.SPOKES
 STATE_COL, STATE_EK, ZONE_EK = C.STATE_COL, C.STATE_EK, C.ZONE_EK
 CACHE = os.path.join(H_, "c2p_routes_cache.json")
+# 🔴 β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o-6）: 渓谷 = 盤面の左手（西 = サブ拠点の側）・遠景の山（R1 = 1,600 m〜）より手前の空いた雲の上。
+#    片側の台地 CC_FAR_CANYON_01 を 2 つ（1 つを 180° 回して崖の面を向かい合わせる）+ 崩れたかけら CC_FAR_CANYON_02 を谷の口の手前に。当たり無し・影なし（tools/c2n/kit/cc_stage7.py）。
+#    谷の軸 = 放射の向き（真西 = 夕日の向き）= コアからも両方の拠点からも谷の口が見える。西の近い台地（方位 161°・199°・520 m・半径 52 m）の外（口 = 600 m）。
+#    u = 資産の倍率（長さ 0.977 u・厚み 0.388 u・高さ 0.386 u）。flip_face = 資産の崖の面が逆の側だった時の口（枚で確かめる）。水と滝は PV 用だけ（C++ xgear.CCPv）
+CANYON = {"u": 380.0, "axis_az": 180.0, "mouth_r": 600.0, "gap_mouth": 120.0, "gap_back": 70.0, "z_bottom": -66.0, "taper": True, "flip_face": False,
+          "cloud_z": -60.0, "chunks": [{"x": -540.0, "y": 0.0, "u": 80.0, "yaw": 90.0}]}
 ROLES = K.ROLES
 # 結晶 v2 の浮きの検査（crystal_gen2._float_check）が設計の台本から読む地面の道具 = design_c2nc の物をそのまま渡す
 _ground_index, _ground_below, _ground_above, SUPPORT_SKIP = C._ground_index, C._ground_below, C._ground_above, C.SUPPORT_SKIP
@@ -742,6 +748,7 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     B.ext["bridges"].append(add_bridge(B, "SE", ba, "A"))
     B.ext["bridges"].append(add_bridge(B, "NE", 360.0 - ba, "B"))
     B.look = look_for(state, mark_mode)
+    B.canyon = dict(CANYON)      # 🔴 渓谷（cc_stage7 が読む）
     B.class_info = CLASS_INFO
     B.raster()
     kerb = ring_kerbs(B)

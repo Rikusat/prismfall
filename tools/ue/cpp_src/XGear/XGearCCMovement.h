@@ -243,7 +243,7 @@ public:
 	ECCNetMode NetMode = ECCNetMode::Local;   // 機体が毎フレーム決める（ServerRemote = サーバーの、遠くの持ち主の機体 / ClientOwn = 予測 / ClientProxy = 刻まない）
 	static FCCInput Quantized(const FCCInput& In);   // 網で送る形に丸めた入力（手元の予測もこの値で踏む = 丸める前で踏むと照合がずれる）
 	// --- クライアントの自機（予測）---
-	struct FCCSaved { uint32 Seq = 0; FCCInput In; FCCMoveState After; };
+	struct FCCSaved { uint32 Seq = 0; FCCInput In; FCCMoveState After; uint8 bPush = 0; };   // p229: bPush = この刻みで他機に押された（診断だけ・運動は読まない）
 	TArray<FCCSaved> History;      // 番号ごとの入力と、踏んだ後の状態（3 秒分）
 	TArray<FCCInput> Outbox;       // まだ送っていない入力（機体が口へ流す）
 	uint32 InSeq = 0;
@@ -277,6 +277,22 @@ public:
 	int64 NetCorrSwitch = 0;             // 戻しのうち、サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率）が控えと違っていた物
 	float NetCorrSwitchMaxCm = 0.f, NetCorrOtherMaxCm = 0.f;
 	float NetCorrWinMaxCm = 0.f, NetErrWinMaxCm = 0.f;   // この窓（機体が行を出すたびに 0 へ戻す）
+	// 🔴 p229（宿題 = 形 A の戻しの原因の札）: 手元の診断だけ。運動を変えない・複製しない・口を足さない。読む道具 = tools/net/xgear_corr_cause.py
+	//    札の順（上が勝つ）: 0 切り替え（旗・スキルの欄が控えと違う = NetCorrSwitch と同じ条件）/ 1 入力の欠け（S.Rep > 0）/ 2 接触 / 3 外力（押しの残り秒 > 0）/ 4 その他
+	struct FCCCorrCause
+	{
+		uint32 Seq = 0;
+		uint8 Cause = 4, Rep = 0;
+		uint8 Sw = 0;        // 切り替えの中身: 1 動けない・降下・麻痺の旗 / 2 速さの倍率 / 4 ブースト不可 / 8 飛行の欄 / 16 封印 / 32 押しの残り秒 / 64 突進
+		uint8 Ev = 0;        // 証拠: 1 切り替え / 2 入力の欠け / 4 照合の番号までの控えの刻みで押された / 8 その後の控えの刻みで押された / 16 踏み直しの刻みで押された / 32 今の位置で他機が近い / 64 正解の位置で他機が近い / 128 外力
+		int32 PushPre = 0, PushPost = 0, PushReplay = 0, Replayed = 0, Others = 0;
+		float ErrCm = 0.f, YawErrDeg = 0.f, ShiftCm = 0.f, ExtMine = 0.f, ExtSrv = 0.f, VelMps = 0.f;
+		float GapNowCm = 99999.f, GapAckCm = 99999.f;   // いちばん近い他機の船体までのすき間 cm（半径の和を引いた値・負 = 重なり・99999 = 相手の一覧が空）
+	};
+	FCCCorrCause LastCause;              // 最後の戻しの札と証拠（機体が [CC-NETCAUSE] に出す）
+	int64 NetCauseN[5] = { 0, 0, 0, 0, 0 };              // 札ごとの回数（和 = NetCorr）
+	double NetCauseCm[5] = { 0.0, 0.0, 0.0, 0.0, 0.0 };  // 札ごとの戻しの合計 cm
+	int32 NetCauseLogged = 0;            // 1 回ごとの行を出した数（上限 = xgear.CCNetCauseMax・機体が数える）
 	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 固定の刻み。描画は直前の 2 つの刻みの間を補間する（機体が VisRoot に掛ける）
 	float FixedDt = 0.f;           // 0 = 前のまま（フレームを最大 20 ms に等分）
 	float SimAccum = 0.f;          // 刻みに満たない余り 秒
