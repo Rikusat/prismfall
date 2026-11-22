@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v21"
+VER = "v22"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -99,9 +99,9 @@ P1_HLSL["TracerS"] = (
     "float y = saturate(UV.y); float v = abs(UV.x - 0.5) * 2.0;"
     " float tip = smoothstep(0.0, 0.20, y); float hw = max(tip * lerp(1.0, 0.05, pow(saturate((y - 0.14) / 0.86), 0.6)), 0.02); float vv = v / hw;"
     " float along = pow(1.0 - y, 1.2); float core = pow(saturate(1.0 - vv * 3.0), 1.5) * pow(1.0 - y, 2.2) * tip;"
-    " float band = (1.0 - smoothstep(0.28, 1.0, vv)) * along;"
+    " float band = (1.0 - smoothstep(0.50, 1.0, vv)) * along; float rim = smoothstep(0.25, 0.85, vv);"
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
-    " float3 s2 = sat * sat; float3 col = lerp(s2 * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
+    " float3 s2 = sat * sat; float3 col = lerp(lerp(s2 * GB, s2 * 0.45, rim), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
     " return float4(col, saturate(max(core, band)) * PC.a);")
 P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 2.8}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
 P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 6.5}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
