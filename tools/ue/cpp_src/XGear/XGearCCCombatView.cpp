@@ -146,8 +146,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
 		if (APlayerController* PCw = W->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
 		const FVector At = Cp + Cr.Vector() * 600.f;
-		UMaterialInterface* Wm[4] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get() };
-		for (int32 k = 0; k < 4 && WreckMesh; ++k)
+		UMaterialInterface* Wm[5] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get(), WhiteMat.Get() };
+		for (int32 k = 0; k < 5 && WreckMesh; ++k)
 		{
 			int32 Ci = -1;
 			UStaticMeshComponent* C = Wm[k] ? TakeComp(ChunkPool, Ci, 28) : nullptr;
@@ -202,6 +202,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				T.Dir = (Ang <= MaxRad) ? Want : FMath::Lerp(T.Dir, Want, MaxRad / FMath::Max(Ang, 1e-4f)).GetSafeNormal();
 			}
 		}
+		if (Wp.HomingDegPerSec > 0.f && T.Fx.IsValid())
+		{
+			// docs/93 P1 ②（p205）: 誘導の弾は曲がる = 筋（真っすぐ飛ぶ粒）を 0.07 秒ごとに今の位置・今の向きで出し直す
+			T.FxAge += DeltaSeconds;
+			if (T.FxAge >= 0.07f) { XGearCCVfx::TracerEnd(W, T.Fx.Get()); T.Fx = XGearCCVfx::TracerBegin(W, T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon); T.FxAge = 0.f; }
+		}
 		const float Step = Wp.SpeedMps * 100.f * DeltaSeconds;
 		const FVector A = T.Pos, B = T.Pos + T.Dir * Step;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCTracer), false);
@@ -242,6 +248,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
+			if (P && !P->bDead && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
 			FFlash F;
 			F.Pos = Hit.ImpactPoint;
 			F.Team = T.Team;
@@ -337,7 +344,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		const FLinearColor Head = FLinearColor(Tc.R * 0.5f + 0.5f, Tc.G * 0.5f + 0.5f, Tc.B * 0.5f + 0.5f, 1.f) * Wp.TracerGlow;   // 先は白に寄せる（芯）
 		const FLinearColor Tail = FLinearColor(Tc.R, Tc.G, Tc.B, 1.f) * (Wp.TracerGlow * 0.15f);
 		float Len = FMath::Min(Wp.SpeedMps * 100.f * Wp.TracerSec, FMath::Max(T.Travel * 100.f, 30.f));
-		if (T.Fx.IsValid()) { Len = FMath::Min(Len, 110.f); }   // docs/93 P1 ②: 帯が出ている弾 = 四角は短い頭だけ
+		if (T.Fx.IsValid()) { continue; }   // docs/93 P1 ②（p205）: 筋（Niagara）が出ている弾 = 四角を描かない（r1 = 色の無い白い板が残って見えた）
 		const FVector P1 = T.Pos, P0 = T.Pos - T.Dir * Len;
 		const FVector Side = FVector::CrossProduct(T.Dir, (CamP - P1).GetSafeNormal()).GetSafeNormal() * (Wp.TracerWidthM * 50.f);
 		if (bFx)
@@ -679,6 +686,7 @@ void AXGearCCCombatView::LoadWreckAssets()
 		// 写し = チームの色の濃い光（白い写しは白い結晶に溶けた = r1a の枚）
 		GhostMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_A.M_CC_Vfx_Ghost_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		WhiteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
 		{
 			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
@@ -701,7 +709,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 	if (GhostMat && GhostMatF && Victim->Body && Victim->Body->GetStaticMesh())
 	{
 		int32 Gi = -1;
-		if (UStaticMeshComponent* G = TakeComp(GhostPool, Gi, 6))
+		if (UStaticMeshComponent* G = TakeComp(GhostPool, Gi, 12))
 		{
 			G->SetStaticMesh(Victim->Body->GetStaticMesh());
 			for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, Victim->Team == LocalTeam ? GhostMat.Get() : GhostMatF.Get()); }
@@ -733,8 +741,8 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Vel = Out * Rs.FRandRange(260.f, 680.f) + FVector(0.f, 0.f, Rs.FRandRange(280.f, 640.f));
 			Ck.Rot = FRotator(Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f));
 			Ck.Spin = FRotator(Rs.FRandRange(-520.f, 520.f), Rs.FRandRange(-360.f, 360.f), Rs.FRandRange(-520.f, 520.f));
-			Ck.Scale = Rs.FRandRange(0.9f, 1.6f);
-			Ck.Life = bFloor ? Rs.FRandRange(3.4f, 4.2f) : 1.4f;
+			Ck.Scale = Rs.FRandRange(1.0f, 1.9f);
+			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 			C->SetWorldScale3D(FVector(Ck.Scale));
@@ -753,8 +761,8 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		FGhost& G = Ghosts[i];
 		UStaticMeshComponent* C = GhostPool.IsValidIndex(G.Comp) ? GhostPool[G.Comp].Get() : nullptr;
 		G.T += Dt;
-		if (!C || G.T >= 0.14f) { if (C) { C->SetVisibility(false); } Ghosts.RemoveAtSwap(i); continue; }
-		C->SetWorldScale3D(G.Scale0 * (1.f + 0.14f * (G.T / 0.14f)));   // 0.14 秒で 14% ふくらむ
+		if (!C || G.T >= G.Life) { if (C) { C->SetVisibility(false); } Ghosts.RemoveAtSwap(i); continue; }
+		C->SetWorldScale3D(G.Scale0 * (1.f + G.Grow * (G.T / G.Life)));   // 撃破 = 0.2 秒で 22% ふくらむ / 当たり = 0.07 秒で 3%
 	}
 	for (int32 i = Chunks.Num() - 1; i >= 0; --i)
 	{
@@ -787,5 +795,30 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
 		C->SetWorldScale3D(FVector(K.Scale * Fade));
 	}
+}
+
+// docs/93 P1 ②（p205）: 当たった機体が 0.07 秒 白く光る（docs/92 §6.3「当たった機体が 1〜2 コマ白く光る」）= 機体の姿の白い写し。見えだけ。
+//   敵 = 見通しの門（XGearCCVfx::FoeSeen）の内側・機体ごとに 0.12 秒に 1 回（連射で光りっぱなしにしない）。
+void AXGearCCCombatView::AddHitFlash(const AXGearCCPawn* Victim)
+{
+	UWorld* W = GetWorld();
+	if (!W || !Victim || !WhiteMat || !Victim->Body || !Victim->Body->GetStaticMesh()) { return; }
+	const float Now = W->GetTimeSeconds();
+	float& Next = HitFlashNext.FindOrAdd(const_cast<AXGearCCPawn*>(Victim));
+	if (Now < Next) { return; }
+	Next = Now + 0.12f;
+	if (HitFlashNext.Num() > 64) { for (auto It = HitFlashNext.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } } }
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	if (Victim->Team != Lt && !XGearCCVfx::FoeSeen(W, Victim, Lt)) { return; }
+	int32 Gi = -1;
+	UStaticMeshComponent* G = TakeComp(GhostPool, Gi, 12);
+	if (!G) { return; }
+	G->SetStaticMesh(Victim->Body->GetStaticMesh());
+	for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, WhiteMat); }
+	const FTransform Bt = Victim->Body->GetComponentTransform();
+	G->SetWorldTransform(Bt);
+	G->SetVisibility(true);
+	FGhost Gh; Gh.Comp = Gi; Gh.T = 0.f; Gh.Scale0 = Bt.GetScale3D() * 1.01f; Gh.Life = 0.07f; Gh.Grow = 0.03f;
+	Ghosts.Add(Gh);
 }
 

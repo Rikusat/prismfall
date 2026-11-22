@@ -1139,12 +1139,21 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)
 	{
-		// 自機から敵へ: 主射撃 5 種を 1 発ずつ（高さを少しずつ変える = 枚で 5 本が分かれて見える）
-		for (int32 w = 0; w < 5; ++w)
+		// p205: 機体の砲口（MuzzleWorld）から撃つ（r1 = 砲口でない位置から撃っていて、筋の根元が機体から浮いた）
+		//   自機 = パルス砲・重砲 / 味方（右奥）= ニードル・誘導ダート・アーク散弾（どれも敵へ）
+		const FVector Tg = Foe->GetActorLocation() + Up * 30.f;
+		for (int32 w = 0; w < 2; ++w)
 		{
-			const FVector O = Me->GetActorLocation() + Fw * 260.f + Rt * (float(w - 2) * 90.f) + Up * 70.f;
-			const FVector T = Foe->GetActorLocation() + Rt * (float(w - 2) * 60.f) + Up * 40.f;
-			CV->AddShot(Me, O, (T - O).GetSafeNormal(), w);
+			const FVector D = (Tg + Rt * (w == 0 ? -70.f : 70.f) - Me->GetActorLocation()).GetSafeNormal();
+			CV->AddShot(Me, Me->MuzzleWorld(D), D, w);
+		}
+		if (Ally && !Ally->bDead)
+		{
+			for (int32 w = 2; w < 5; ++w)
+			{
+				const FVector D = (Tg + Up * (float(w - 3) * 50.f) - Ally->GetActorLocation()).GetSafeNormal();
+				CV->AddShot(Ally, Ally->MuzzleWorld(D), D, w);
+			}
 		}
 	}
 	else if (What == TEXT("volleyfoe") && CV && Foe)
@@ -1152,9 +1161,9 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		// 敵から自機の右の脇へ: 画面を斜めに横切る敵の弾（色の見分け）
 		for (int32 w = 0; w < 5; ++w)
 		{
-			const FVector O = Foe->GetActorLocation() - Fw * 260.f + Up * (60.f + float(w) * 35.f);
-			const FVector T = Me->GetActorLocation() + Rt * (500.f + float(w) * 60.f) + Up * (80.f + float(w) * 35.f);
-			CV->AddShot(Foe, O, (T - O).GetSafeNormal(), w);
+			const FVector T = Me->GetActorLocation() + Rt * (420.f + float(w) * 110.f) + Up * (60.f + float(w) * 30.f);
+			const FVector D = (T - Foe->GetActorLocation()).GetSafeNormal();
+			CV->AddShot(Foe, Foe->MuzzleWorld(D), D, w);   // p205: 相手の砲口から
 		}
 	}
 	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }

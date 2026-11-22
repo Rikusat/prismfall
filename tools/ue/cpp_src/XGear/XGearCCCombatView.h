@@ -30,7 +30,7 @@ public:
 
 private:
 	struct FTracer { FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; int32 Weapon = 0, Team = 0; bool bLocalOwn = false; TWeakObjectPtr<AXGearCCPawn> Shooter;
-	                 TWeakObjectPtr<UNiagaraComponent> Fx; };   // Fx = docs/93 P1 ②: 弾の帯（Niagara・この器が動かして返す）
+	                 TWeakObjectPtr<UNiagaraComponent> Fx; float FxAge = 0.f; };   // Fx = docs/93 P1 ②: 弾の筋（Niagara）・FxAge = 誘導の弾が筋を出し直すまで
 	struct FFlash { FVector Pos = FVector::ZeroVector; float T = 0.f; int32 Team = 0; float R = 60.f; };
 	TArray<FTracer> Tracers;
 	TArray<FFlash> Flashes;
@@ -42,7 +42,9 @@ private:
 	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false; };
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
-	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; };
+	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; float Life = 0.2f, Grow = 0.22f; };
+	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitFlashNext;   // 当たった機体の白い光 = 機体ごとに 0.12 秒に 1 回
+	void AddHitFlash(const AXGearCCPawn* Victim);            // docs/93 P1 ②: 当たった機体が 0.07 秒 白く光る（見通しの門の内側）
 	TArray<FGhost> Ghosts;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GhostPool;
 	UPROPERTY() TObjectPtr<UStaticMesh> WreckMesh;
@@ -50,6 +52,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;
 	bool bWreckLoaded = false;
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);

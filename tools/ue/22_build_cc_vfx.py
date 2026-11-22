@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v10"
+VER = "v11"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -77,8 +77,8 @@ def link(a, pin, b, name, what):
 #   GB = 帯の明るさ・GC = 芯の明るさ（この盤面の露出での目安。白い結晶 = 帯より明るい）
 P1_HLSL = {
     # 筋（火花）: 細い芯 + 色の帯
-    "StreakT": "float2 p = UV - 0.5; float ac = saturate(1.0 - abs(p.x) * 2.0); float al = saturate(1.0 - abs(p.y) * 2.0);"
-               " float m = pow(ac, 1.6) * sqrt(al); float core = pow(ac, 9.0) * al;"
+    "StreakT": "float2 p = UV - 0.5; float al = saturate(1.0 - abs(p.y) * 2.0); float taper = max(al, 0.04);"
+               " float ac = saturate(1.0 - abs(p.x) * 2.0 / taper); float m = pow(ac, 1.3) * saturate(al * 4.0); float core = pow(ac, 6.0) * al;"
                " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, core);"
                " return float4(col, saturate(m * 1.4) * PC.a);",
     # 光条（十字）
@@ -97,17 +97,17 @@ P1_HLSL = {
 P1_HLSL["TracerS"] = (
     # 弾の筋（粒）: x = 幅・y = 長さ。白い芯（幅の 3 分の 1）+ 濃い色の帯・両端は細く薄く
     "float2 p = UV - 0.5; float v = abs(p.x) * 2.0; float w = saturate(1.0 - abs(p.y) * 2.0);"
-    " float taper = max(sqrt(w), 0.05); float core = pow(saturate(1.0 - v * 3.0 / taper), 1.5) * w;"
+    " float taper = max(sqrt(w), 0.05); float core = pow(saturate(1.0 - v * 4.2 / taper), 1.5) * w;"
     " float band = (1.0 - smoothstep(0.50, 1.0, v / taper)) * saturate(w * 5.0);"
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
     " return float4(col, saturate(max(core, band * 0.92)) * PC.a);")
-P1_GB = {"StreakT": 6.5, "FlareT": 6.5, "Tracer": 6.5, "TracerS": 7.0}   # r1a: 3.2 は白い結晶の前で薄い桃色だった
-P1_GC = {"StreakT": 16.0, "FlareT": 7.0, "Tracer": 16.0, "TracerS": 18.0}   # 光条の芯 20 は白い丸に潰れた（r1d）
+P1_GB = {"StreakT": 4.0, "FlareT": 4.0, "Tracer": 6.5, "TracerS": 4.0}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
+P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 11.0}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
 # メッシュの欠片（不透明・光を受けない）: 面の向きで明るさを変える = 結晶の面。入力 N = 法線（世界）・Team
 SHARD_MESH_HLSL = ("float3 L1 = normalize(float3(0.35, 0.25, 0.90)); float3 L2 = normalize(float3(-0.60, 0.50, 0.45));"
                    " float f = saturate(dot(N, L1)); float g = pow(saturate(dot(N, L2)), 3.0);"
                    " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
-                   " return sat * (3.2 + 6.0 * f) + float3(1.0, 1.0, 1.0) * (g * 3.0 + pow(f, 6.0) * 3.0);")   # r1a: 前の明るさ（0.9〜3.7）は茶色に沈んだ = この盤面の露出では発光 1 が暗い
+                   " return sat * (0.7 + 7.0 * pow(f, 1.5)) + float3(1.0, 1.0, 1.0) * (pow(g, 4.0) * 9.0);")   # r1 = 単色で切り紙 → 面ごとの明暗を強く（暗い面 0.7・明るい面 7.7）+ 1 面だけ白く照る   # r1a: 前の明るさ（0.9〜3.7）は茶色に沈んだ = この盤面の露出では発光 1 が暗い
 # 倒れた姿の写し（チームの色の濃い光・縁だけ白）。入力 N = 法線・V = カメラへの向き・Team
 GHOST_HLSL = ("float fr = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 2.0);"
               " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); return sat * 9.0 + float3(1.0, 1.0, 1.0) * (fr * 10.0);")

@@ -146,7 +146,6 @@ void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
 {
 	if (!On(W) || (XGearCCCfg::FxP1() & 2) == 0) { return nullptr; }
-	if (Weapon == 3) { return nullptr; }   // 誘導ダート = 曲がる（粒は真っすぐ飛ぶ = 道がずれる）= この版では帯を出さない
 	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Tracer_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT(""));
 	if (!S) { return nullptr; }
 	PushTeamColors(W);
@@ -174,7 +173,7 @@ int32 Preload(UWorld* W)
 	static const TCHAR* Team2[] = { TEXT("Muzzle_Pulse"), TEXT("Muzzle_Heavy"), TEXT("Muzzle_Needle"), TEXT("Muzzle_Dart"), TEXT("Muzzle_Arc"),
 	                                TEXT("Hit_Pulse"), TEXT("Hit_Heavy"), TEXT("Hit_Needle"), TEXT("Hit_Dart"), TEXT("Hit_Arc"),
 	                                TEXT("Kill"), TEXT("Kill2"), TEXT("Field_Canopy"), TEXT("Cast"),
-	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Arc"),
+	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"), TEXT("Tracer_Arc"),
 	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
 	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
