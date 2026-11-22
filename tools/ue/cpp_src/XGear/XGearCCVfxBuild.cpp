@@ -22,6 +22,8 @@
 #include "Engine/StaticMeshSocket.h"   // p236: 部品の機体の原点
 #include "Engine/Texture2D.h"          // p236: 焼いた絵
 #include "Modules/ModuleManager.h"
+#include "AssetCompilingManager.h"   // p236d: 資産のコンパイルを流し切る
+#include "RenderingThread.h"          // p236d: 描画の命令を流し切る
 #include "XGearCCTuning.h"             // p236: ロールの表
 
 namespace
@@ -367,6 +369,16 @@ namespace
 static bool XGearBuildShardMesh(FString& Line)
 {
 	const FString Name = TEXT("SM_CC_VfxShard");
+	// p236d: 形が変わらない資産 = 在って面の数が合っていれば建て直さない（建て直して保存する時に、描画の資源の放し忘れで落ちた）
+	if (UStaticMesh* Old = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard.SM_CC_VfxShard"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		if (Old->GetNumTriangles(0) == 22)
+		{
+			const FBoxSphereBounds Bo = Old->GetBounds();
+			Line = FString::Printf(TEXT("✅ SM_CC_VfxShard: 面 22・外形 %.0f × %.0f × %.0f cm（在る物を使った = 建て直さない）"), Bo.BoxExtent.X * 2.f, Bo.BoxExtent.Y * 2.f, Bo.BoxExtent.Z * 2.f);
+			return true;
+		}
+	}
 	UPackage* Pkg = CreatePackage(*(FString(TEXT("/Game/XGear/VFX/")) + Name));
 	UStaticMesh* SM = FindObject<UStaticMesh>(Pkg, *Name);   // p236c: 在る物は描画の資源を放して待ってから建て直す（上から作り直すと落ちた）
 	if (SM) { SM->ReleaseResources(); SM->ReleaseResourcesFence.Wait(); SM->GetStaticMaterials().Reset(); }
@@ -700,6 +712,8 @@ FString UXGearCCVfxBuild::BuildAssets()
 	if (!b1) { ++Ng; }
 	if (!b2) { ++Ng; }
 	const int32 NParts = XgBuildParts(Rep, Ng);
+	FAssetCompilingManager::Get().FinishAllCompilation();   // p236d
+	FlushRenderingCommands();
 	return FString::Printf(TEXT("%s 素材: 絵 2・部品 %d・落ちた %d\n"), Ng == 0 && NParts > 0 ? TEXT("OK") : TEXT("NG"), NParts, Ng) + Rep;
 }
 
@@ -727,6 +741,8 @@ FString UXGearCCVfxBuild::BuildAll()
 			bOk ? ++NOk : ++NNg;
 		}
 	}
+	FAssetCompilingManager::Get().FinishAllCompilation();   // p236d: 保存の前に流し切る
+	FlushRenderingCommands();
 	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 && NOk > 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
 }
 
