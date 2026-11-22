@@ -9,6 +9,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"   // p210: 砲口の系をカメラからの距離で選ぶ
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -124,7 +125,18 @@ bool On(const UWorld* W)
 void Muzzle(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), (XGearCCCfg::FxP1() & 2) ? TEXT("Muzzle2") : TEXT("Muzzle"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
+	// p210: カメラから 12 m より近い砲口（= 自機を後ろから見る）は小さい版。r2 = 76 で「照準の所の棘の星」・r3 = 54 で「砲口の光が無い」= 分けるのは大きさでなく近さ
+	const TCHAR* MuzzleKey = TEXT("Muzzle");
+	if (XGearCCCfg::FxP1() & 2)
+	{
+		MuzzleKey = TEXT("Muzzle2");
+		if (const APlayerController* PC = W->GetFirstPlayerController())
+		{
+			FVector Cp; FRotator Cr; PC->GetPlayerViewPoint(Cp, Cr);
+			if (FVector::DistSquared(Cp, Pos) < FMath::Square(1200.0)) { MuzzleKey = TEXT("Muzzle2o"); }
+		}
+	}
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), MuzzleKey, WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
 	Spawn(W, S, Pos, Dir.Rotation(), 1.f, 0);
 }
 
@@ -176,6 +188,7 @@ int32 Preload(UWorld* W)
 	                                TEXT("Kill"), TEXT("Kill2"), TEXT("Field_Canopy"), TEXT("Cast"),
 	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"), TEXT("Tracer_Arc"),
 	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
+	                                TEXT("Muzzle2o_Pulse"), TEXT("Muzzle2o_Heavy"), TEXT("Muzzle2o_Needle"), TEXT("Muzzle2o_Dart"), TEXT("Muzzle2o_Arc"),
 	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
 	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
