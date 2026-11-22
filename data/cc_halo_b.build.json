@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "ea50bf191afc98e215084204ae188555503278f16f0bf2aa5c334125908771a9",
+ "input_digest": "37dc6f4576e5fc0e024d54bb0632a208293e28e49af413630f3142aab30932e7",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -36718,6 +36718,24 @@
    "H": 0.19394109398126602,
    "tris": 2487,
    "sha": "fc1feb15547306141e72c913e4174eb0df6b87a2c48dcef85f9e2e796ac476d2"
+  },
+  "CC_FAR_CANYON_01": {
+   "group": "far",
+   "file": "assets/ai_processed/cc_kit/CC_FAR_CANYON_01_ai.glb",
+   "L": 0.9771453440189362,
+   "T": 0.3877865672111511,
+   "H": 0.38586685061454773,
+   "tris": 19546,
+   "sha": "0ea69fca91a30b6d45214e1671fd7daf6619b200ee1ce529a550b65aba500ecc"
+  },
+  "CC_FAR_CANYON_02": {
+   "group": "far",
+   "file": "assets/ai_processed/cc_kit/CC_FAR_CANYON_02_ai.glb",
+   "L": 0.9810695648193359,
+   "T": 0.7329166531562805,
+   "H": 0.8348709344863892,
+   "tris": 14049,
+   "sha": "57a730a179a200650da73b4e679274487cd0e22cb7007e8b0ff1ff405dff5576"
   },
   "CC_GIANT_MACHINE_01": {
    "group": "far",

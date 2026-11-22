@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 391,
-  "total_bytes": 11097059980
+  "count": 396,
+  "total_bytes": 11167969084
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -657,6 +657,22 @@
    "sha256": "de7bb06567dcce2e99a2140f4260b411d4c1af21b7d02f26e1bd8e7829de87b0",
    "head_sha256": "1deace94b471cd3d90f32b06a7beff406e00f3204da6d8fc3f252d83234bcfe8",
    "tail_sha256": "4eb242e8e2564e55e21cc56aea19c4e569089f5699c9303a516f783355aab391",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/far/CC_FAR_CANYON_01.glb": {
+   "bytes": 15034172,
+   "sha256": "daf884f5849deb5487a4eddfe3e7fb7c912205240bbbaa48b033bf92b7c4c331",
+   "head_sha256": "d49318ed56d5fac05044af7776df2806b1fd541987ef25ec90010f6b7d59f515",
+   "tail_sha256": "f18402cd744285b8fbea3df15f45868ea5167be100c05de29df5c4f163ec2d1d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/far/CC_FAR_CANYON_02.glb": {
+   "bytes": 17552448,
+   "sha256": "edbb252e6d533ad9687ce00300a40816bd1ea262b78e43a4db49879d46c50415",
+   "head_sha256": "60781bc055e80bddc3c0269f3c3e582e20dc289821cfbb6f16924802b6ff883d",
+   "tail_sha256": "3e6f8ba7db5e9de9236b17d68835084bb47b95b55db0fc18e8df823cfe32da57",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -2431,6 +2447,22 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/cc_kit/CC_FAR_CANYON_01_ai.glb": {
+   "bytes": 15034428,
+   "sha256": "0ea69fca91a30b6d45214e1671fd7daf6619b200ee1ce529a550b65aba500ecc",
+   "head_sha256": "5b67b8741bbfaf45f8a9988fd573dfb761d373835f4b5d23b1ca871bce831331",
+   "tail_sha256": "f18402cd744285b8fbea3df15f45868ea5167be100c05de29df5c4f163ec2d1d",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_FAR_CANYON_02_ai.glb": {
+   "bytes": 17552700,
+   "sha256": "57a730a179a200650da73b4e679274487cd0e22cb7007e8b0ff1ff405dff5576",
+   "head_sha256": "554bf0549df12f988c27134c4c1181ad8a5e11779a5e412c54cbb688449f6973",
+   "tail_sha256": "3e6f8ba7db5e9de9236b17d68835084bb47b95b55db0fc18e8df823cfe32da57",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/cc_kit/CC_GATE_PYLON_01_ai.glb": {
    "bytes": 6317988,
    "sha256": "bb9d60be1f9f1755804eeb078d47dce0b0c29af7f07743d70ed28388ea37eb30",
@@ -3134,6 +3166,14 @@
    "tail_sha256": "621de6ac61cb27235f58df3178649836f3dd0312baccf3ac182e8c1bc9b08c14",
    "class": "build",
    "recover": "ai_studio"
+  },
+  "assets/fonts/NotoSansJP-Light.ttf": {
+   "bytes": 5735356,
+   "sha256": "c0e4ebff62a7b659cf70bf4aa66a4fefc46d88d6b4c4b4698b764aa383bf66f3",
+   "head_sha256": "004fafb8401d15793efd61cb1bd127bb856a4845471a67081c7d3d63b60e7027",
+   "tail_sha256": "c7ae5d5e24d86be7f439d7a48873a55fd1918b009315596f0d816eddb72598e1",
+   "class": "build",
+   "recover": "font"
   },
   "assets/fonts/NotoSansJP-Regular.ttf": {
    "bytes": 5731428,
