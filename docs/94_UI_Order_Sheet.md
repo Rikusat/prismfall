@@ -49,8 +49,29 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
 | U21 | アサルト Q | ブレードラッシュ | `Skill icon: a crystal blade slashing forward with a speed streak.` |
 | U22 | アサルト E | アーマーブレイク | `Skill icon: a crystal armor plate cracking apart into shards.` |
 | U23 | アサルト F | ゲートインパクト | `Skill icon: a heavy crystal ram bursting through a gate with a shockwave ring.` |
-| U24〜U35 | ディフェンダー・サポート・オペレーター・ジャマーの Q / E / F | CC が書き足す | CC が書き足す |
-| U36〜U40 | 特性 5(例: オペレーターの飛行) | CC が書き足す | CC が書き足す |
+| U24 | ディフェンダー Q | 結晶の壁(照準の先に幅 14 m の壁を生やす。機体も弾も通さない・8 秒で崩れる) | `Skill icon: a wide wall of five crystal slabs erupting upward from the ground, blocking a path.` |
+| U25 | ディフェンダー E | 結晶の天蓋(自分の周りに半球を 5 秒。外からの敵の弾だけ止める) | `Skill icon: a half-dome built from hexagonal crystal facets sheltering a small shape, tiny shards glancing off its surface.` |
+| U26 | ディフェンダー F | アンカーフィールド(周りの敵を 6 秒 減速させ、ブーストを封じる = 逃がさない) | `Skill icon: a heavy crystal spike driven into the ground, a ground ring around it with inward-pointing barbs pinning the area down.` |
+| U27 | サポート Q | リペアビーム(味方 1 機に繋がって回復し続ける。照準を外しても繋がったまま) | `Skill icon: a curved ribbon of light arcing from one crystal to another, a small plus-shaped shard at the far end. Green accent.` |
+| U28 | サポート E | スタンビーム(敵 1 機に当て続けると減速 → 麻痺。照準を合わせ続ける) | `Skill icon: a thin straight beam striking a crystal that has frozen rigid, jagged zigzag sparks at the hit point. Amber-white accent.` |
+| U29 | サポート F | リカバリーフィールド(床の区画の中の味方を 8 秒 回復する) | `Skill icon: a ground ring with soft pulses rising inside it and a plus-shaped crystal at the center. Green accent.` |
+| U30 | オペレーター Q | リコンスキャン(周り 70 m の敵を 5 秒、味方全員に見せる) | `Skill icon: concentric radar arcs sweeping outward from a central crystal lens, revealing small diamond blips.` |
+| U31 | オペレーター E | 追尾ドローン(敵を追って張り付き、位置を見せ続けて削る) | `Skill icon: a small arrow-shaped crystal drone with a curved pursuit trail closing on a diamond target.` |
+| U32 | オペレーター F | サテライトレイ(床の 1 点を指す → 前触れの後に空から 1 発。終盤は 2 発) | `Skill icon: a vertical blade of light from above striking a ground target ring, shards bursting at the impact point.` |
+| U33 | ジャマー Q | 影分身(自分と同じ姿の分身を 2 体出す。撃った敵に印が付く) | `Skill icon: one crystal silhouette splitting into two identical offset copies moving apart.` |
+| U34 | ジャマー E | ジャミングパルス(周りの敵を 3 秒「封印」= スキルが使えない) | `Skill icon: a jagged pulse ring expanding outward from a crystal, snapping a signal wave line into fragments. Violet accent.` |
+| U35 | ジャマー F | ミラージュ(近くの味方全員に分身 1 体ずつ + 速さ) | `Skill icon: three crystal silhouettes in a row, each casting a faint shifted duplicate, a shimmering refraction arc above them.` |
+| U36 | アサルトの特性 | 追い風(撃破かアシストで Q の再使用が半分) | `Trait icon: three swept-back speed chevrons behind a small crystal spearhead.` |
+| U37 | ディフェンダーの特性 | 守りの構え(自チームが持つコアの中で受けるダメージ −15%) | `Trait icon: a small shield planted firmly on a crystal base ring, braced and steady.` |
+| U38 | サポートの特性 | 自己修復(5 秒 被弾が無ければ自分が回復) | `Trait icon: a cracked crystal knitting itself back together, a thin seam of light closing. Green accent.` |
+| U39 | オペレーターの特性 | 終盤の過負荷(5:00 から主射撃 +40%) | `Trait icon: a crystal core overcharging, energy arcs breaking out past its frame.` |
+| U40 | ジャマーの特性 | 薄い影(スキャンと印で見られる時間が半分) | `Trait icon: a crystal silhouette dissolving into thin horizontal slices, half faded.` |
+| U46 | オペレーター 右クリック | 飛行(床から 12 m まで浮く。道の間の空洞を越えられる・EN を使う) | `Skill icon: a winged crystal craft lifting off above a ground ring, two upward thrust streaks beneath it.` |
+
+- 🔴 CC の書き足し(2026-11-22・P0): 名前と中身は docs/89 §4(§13 の上書きを含む)とコードの文字列(`XGearCCSkills.cpp`・`XGearCCFlow.cpp` の `GTrait`)に合わせた。
+- 飛行は特性ではなく「右クリックの操作」(HUD に計器が出る)= 特性 5 とは別に 1 枚要る。番号は状態(U41〜U44)とぶつからないよう **U46** にした。合計 = スキル 15 + 特性 5 + 飛行 1 = **21 枚**。
+- 色の添え書き(Green / Amber-white / Violet accent)は docs/92 §2 の色の表のとおり(回復 = 緑・麻痺 = 琥珀・封印 = 紫)。添え書きの無い物は §1 の「cyan and violet」。
+- 絵に入れない物: 敵味方の色(CC がマテリアルで替える)・残り秒・キーの字・「使える」の光(UMG の側)。
 
 ### 2.4 状態のアイコン(4)
 
@@ -93,5 +114,8 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
 ## 3. 受け入れ(CC)
 
 - 透過・欠け・大きさ・余白を確かめ、UMG に組む。光・ゲージ・ぼかしの板はマテリアル。
+  - 道具（P0 で用意した・UE なし・数秒）: `py -3 -X utf8 tools/ui/xgear_ui_accept.py` = 置かれた部品を全部確かめ、まだ無い ID を並べる（名前・置き場・形と大きさ・透過か黒の単色か・端の欠け・枠の中抜き・絵の大きさ・重さの見積もり）。`--selftest` = わざと壊した絵 9 種が名指しで落ちる。
+  - 置き場は作ってある: `assets/ui/core_conquest/{style,icon_skill,icon_role,icon_status,frame,map,misc}/`。置くだけでよい（名前は ID で始める = 例 `U24_skill_defender_q.png`）。
+  - 絵に字が入っていないかは機械で決めない = CC が絵を見て確かめる。
 - 批評の流れ(docs/93 §3 と同じ)で採点し、届かない部品は「作り直しの言葉」を §2 の表に書き足して Ric に返す。
 - 軽さ: テクスチャの大きさと数を報告(docs/93 §4)。
