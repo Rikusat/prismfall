@@ -56,7 +56,7 @@ namespace XGearCCCfg
 	float HeadMul();                    // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）
 	int32 BlueCandIdx();
 	int32 HudLook();                    // 🔴 段 6 b: 試合の HUD の見え（xgear.CCHudLook・既定 1 / 0 = 前の見え）
-	int32 FxP1();                       // docs/93 P1: 効果のビット（xgear.CCFxP1・既定 3・1 倒れる絵 / 2 弾の筋・当たり・砲口 / 4 機体の色分け / 8 スキル = 4 と 8 は予約）
+	int32 FxP1();                       // docs/93 P1: 効果のビット（xgear.CCFxP1・既定 7・1 倒れる絵 / 2 弾の筋・当たり・砲口 / 4 機体の色分け / 8 スキル = 8 は予約）
 	int32 FxLook();                     // 🔴 段 6 b: 帯・見せ弾・火花の見え（xgear.CCFxLook・既定 1 / 0 = 前）
 	FLinearColor TeamColor(int32 Team, int32 LocalTeam);   // 相対色: LocalTeam = 青の候補 / ほか = 赤
 	int32 LocalTeam(const UWorld* W);   // 最初のローカルのプレイヤーコントローラーの機体（AXGearCCPawn）の Team。居なければ 0

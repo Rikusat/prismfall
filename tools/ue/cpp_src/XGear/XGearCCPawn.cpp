@@ -486,7 +486,7 @@ void AXGearCCPawn::ApplyTeamLook()
 			{
 				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), FMath::Clamp(bMine ? GXGearCCTintWashMine : GXGearCCTintWash, 0.f, 1.f));   // 自機 = 膜は薄く（Ric の資産の色を残す）
 				TeamRimMID->SetScalarParameterValue(TEXT("NearFadeM"), bMine ? 0.f : 1.5f);      // 自機 = 近くで薄れない
-				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), FMath::Clamp(GXGearCCTintRimOp, 0.f, 1.f) * (bMine ? 0.9f : 1.f));
+				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), FMath::Clamp(GXGearCCTintRimOp, 0.f, 1.f) * (bMine ? 0.55f : 1.f));   // p225: 自機は弱く
 				TeamRimMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCTintGlow, 0.f, 12.f));
 				TeamRimMID->SetScalarParameterValue(TEXT("RimPow"), FMath::Clamp(GXGearCCTintRimPow, 0.5f, 8.f));
 				TintKeySeen = XGearCCTintKey();
@@ -522,7 +522,7 @@ void AXGearCCPawn::ApplyTeamLook()
 			Body->SetOverlayMaterial(nullptr);
 		}
 		static int32 RimLogN = 0;
-		if (RimLogN < 40) { ++RimLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光 %s: %s（色 %.2f %.2f %.2f）"), *GetName(), (Rim && bTeamRimOn) ? TEXT("付けた") : TEXT("付けない"), Col.R, Col.G, Col.B); }
+		if (RimLogN < 40) { ++RimLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光 %s: %s（色 %.2f %.2f %.2f）"), *GetName(), (Rim && bTeamRimOn) ? (Tint ? TEXT("付けた（色の殻）") : TEXT("付けた（重ね描き = Nanite の機体では描かれない）")) : TEXT("付けない"), Col.R, Col.G, Col.B); }
 	}
 }
 
