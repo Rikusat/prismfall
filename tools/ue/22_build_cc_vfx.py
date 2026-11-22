@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v19"
+VER = "v20"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -192,7 +192,7 @@ SHARD_MESH_HLSL2 = (
     " float3 pale = sat * 3.8 + float3(0.14, 0.14, 0.14);"
     " float3 col = lerp(lerp(deep, mid, smoothstep(0.15, 0.55, f)), pale, smoothstep(0.66, 0.97, f));"
     " col = lerp(col, sat * 3.0 + float3(1.0, 1.0, 1.0) * 3.0, saturate(g));"
-    " float h = saturate(Heat); return lerp(deep * 0.55, col, h * h);")
+    " float h = 1.0 - saturate(Cool); return lerp(deep * 0.55, col, h * h);")
 
 
 def make_mat_shard_mesh(team, mpc):
@@ -210,14 +210,14 @@ def make_mat_shard_mesh(team, mpc):
     nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
     tm = team_node(m, team, mpc, -1500, 320)
     heat = ex(m, unreal.MaterialExpressionScalarParameter, -1300, 480)
-    heat.set_editor_property("parameter_name", "Heat")
-    heat.set_editor_property("default_value", 1.0)
-    heat.set_editor_property("use_custom_primitive_data", True)   # 残骸の部品が 0 番へ書く（XGearCCCombatView::TickWreck）。粒は書かない = 既定 1
+    heat.set_editor_property("parameter_name", "Cool")
+    heat.set_editor_property("default_value", 0.0)
+    heat.set_editor_property("use_custom_primitive_data", True)   # 残骸の部品が 0 番へ書く（XGearCCCombatView::TickWreck・0 = 熱い → 1 = 冷めた）。粒は書かない = 0 に読める（p214 = 熱 1 を既定にしたら、粒が全部冷めた色に写った）
     heat.set_editor_property("primitive_data_index", 0)
-    cu = custom(m, SHARD_MESH_HLSL2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team", "Heat"], -900, 100, "CCVfxP1ShardMesh2")
+    cu = custom(m, SHARD_MESH_HLSL2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team", "Cool"], -900, 100, "CCVfxP1ShardMesh2")
     link(nw, "", cu, "N", name)
     link(tm, "", cu, "Team", name)
-    link(heat, "", cu, "Heat", name)
+    link(heat, "", cu, "Cool", name)
     if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)

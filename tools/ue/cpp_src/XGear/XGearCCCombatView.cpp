@@ -749,7 +749,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 			C->SetWorldScale3D(Ck.Shape * Ck.Scale);
-			C->SetCustomPrimitiveDataFloat(0, 1.f);
+			C->SetCustomPrimitiveDataFloat(0, 0.f);
 			C->SetVisibility(true);
 			Chunks.Add(Ck);
 			++NChunks;
@@ -798,7 +798,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
 		C->SetWorldScale3D(K.Shape * (K.Scale * Fade));
-		C->SetCustomPrimitiveDataFloat(0, FMath::Clamp(1.f - (K.T - 0.35f) / 1.5f, 0.f, 1.f));   // p214: 熱 = 0.35 秒から 1.5 秒で冷める（材 ShardMesh の Heat）
+		C->SetCustomPrimitiveDataFloat(0, FMath::Clamp((K.T - 0.35f) / 1.5f, 0.f, 0.85f));   // p214・p215: 冷め = 0.35 秒から冷め始める（材 ShardMesh の Cool・0 = 熱い）
 	}
 }
 
