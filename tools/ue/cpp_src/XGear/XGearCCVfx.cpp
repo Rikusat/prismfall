@@ -17,7 +17,6 @@
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
-#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -325,6 +324,11 @@ namespace
 	FAutoConsoleVariableRef CVarKillLos(TEXT("xgear.CCVfxKillLos"), GKillLos,
 		TEXT("CC: 敵の撃破の効果（上へ抜ける光の筋）に、状態の効果と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 = Ric の判定 docs/78 §5m-4 / 0 = 前の作り = 陰性対照）"), ECVF_Cheat);
 	int32 KillFoeSeenN = 0, KillFoeHiddenN = 0, KillFoeHiddenShownN = 0, KillFoeSkippedN = 0;
+	// p220（監査 β P1b E-6）: 当たった機体の白い光にも、同じ門の計器と陰性対照の口
+	int32 GHitLos = 1;
+	FAutoConsoleVariableRef CVarHitLos(TEXT("xgear.CCVfxHitLos"), GHitLos,
+		TEXT("CC: 当たった敵の機体の白い光に、見通しの門を掛ける（1 = 既定 / 0 = 門なし = 陰性対照）"), ECVF_Cheat);
+	int32 HitFoeSeenN = 0, HitFoeHiddenN = 0, HitFoeHiddenShownN = 0, HitFoeSkippedN = 0, HitAllyN = 0;
 }
 
 namespace XGearCCVfx
@@ -362,6 +366,22 @@ void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 	Kill(W, Victim->GetActorLocation(), Victim->Team, LocalTeam);
 	// docs/93 P1 ①: 倒れた姿の白い写しと、床に残る残骸（上の見通しの門の内側 = 見通しの無い敵の位置を教えない）
 	if (XGearCCCfg::FxP1() & 1) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(W)) { CV->AddWreck(Victim, LocalTeam); } }
+}
+
+bool HitFlashGate(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
+{
+	if (!W || !Victim) { return false; }
+	if (Victim->Team == LocalTeam) { ++HitAllyN; return true; }
+	const bool bSeen = FoeSeen(W, Victim, LocalTeam);
+	if (bSeen) { ++HitFoeSeenN; } else { ++HitFoeHiddenN; }
+	if (!bSeen && GHitLos != 0) { ++HitFoeSkippedN; return false; }
+	if (!bSeen) { ++HitFoeHiddenShownN; }
+	return true;
+}
+
+void HitLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutAlly, int32& OutCvar)
+{
+	OutSeen = HitFoeSeenN; OutHidden = HitFoeHiddenN; OutHiddenShown = HitFoeHiddenShownN; OutSkipped = HitFoeSkippedN; OutAlly = HitAllyN; OutCvar = GHitLos;
 }
 
 void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar)

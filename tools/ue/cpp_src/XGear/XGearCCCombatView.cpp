@@ -121,6 +121,10 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			XGearCCVfx::KillLosStat(Ks, Kh, Khs, Kk, Kc);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 敵の撃破の効果（xgear.CCVfxKillLos %d）: 出す機会 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
 			       Kc, Ks, Kh, Khs, Kk);
+			int32 Hs = 0, Hh = 0, Hhs = 0, Hk = 0, Ha = 0, Hc = 1;
+			XGearCCVfx::HitLosStat(Hs, Hh, Hhs, Hk, Ha, Hc);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 当たった機体の白い光（xgear.CCVfxHitLos %d）: 味方 %d ｜ 敵 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
+			       Hc, Ha, Hs, Hh, Hhs, Hk);
 		}
 		if (const AXGearCCGameState* GSf = AXGearCCGameState::Get(Wv))
 		{
@@ -687,6 +691,7 @@ void AXGearCCCombatView::LoadWreckAssets()
 		GhostMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_A.M_CC_Vfx_Ghost_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WhiteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!WhiteMat) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 当たりの白い光の材が無い（M_CC_VfxWhite）= 当たった機体は光らない・content の工程 22 を回す")); }   // p220（監査 M-2）
 		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
 		{
 			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
@@ -809,7 +814,7 @@ void AXGearCCCombatView::AddHitFlash(const AXGearCCPawn* Victim)
 	Next = Now + 0.12f;
 	if (HitFlashNext.Num() > 64) { for (auto It = HitFlashNext.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } } }
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
-	if (Victim->Team != Lt && !XGearCCVfx::FoeSeen(W, Victim, Lt)) { return; }
+	if (!XGearCCVfx::HitFlashGate(W, Victim, Lt)) { return; }   // p220: 門 + 計器（機体ごとの 0.12 秒の間引きの後の数）
 	int32 Gi = -1;
 	UStaticMeshComponent* G = TakeComp(GhostPool, Gi, 12);
 	if (!G) { return; }

@@ -22,6 +22,8 @@ namespace XGearCCVfx
 	bool FoeSeen(class UWorld* W, const AXGearCCPawn* P, int32 LocalTeam);
 	void KillPawn(class UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam);   // 倒れた機体の効果（敵 = 物差しを通す / 味方 = そのまま）
 	void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar);
+	bool HitFlashGate(class UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam);   // p220: 当たった機体の白い光を出してよいか（敵 = 見通しの門・数える）
+	void HitLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutAlly, int32& OutCvar);
 	void Status(class UWorld* W, const FVector& Pos, int32 Kind);   // 0 麻痺 / 1 減速 / 2 封印 / 3 破甲（色は docs/92 §2）
 	void Field(class UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam);   // 1 回復 / 2 アンカー / 3 天蓋
 	void Cast(class UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam);
