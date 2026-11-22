@@ -14,6 +14,8 @@ class UNiagaraComponent;
 namespace XGearCCVfx
 {
 	bool On(const class UWorld* W);   // Niagara の効果を出すか（xgear.CCFxLook 2・描く所だけ）
+	float ExpK(class UWorld* W);      // p235: 効果の明るさの倍率（盤面の露出の偏りから・盤面 B = 1）。1 秒に 1 回読む
+	float ExpKLast();                 // 最後に読んだ値（鍵に使う）
 	void Muzzle(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm);
 	void Hit(class UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, bool bOnPawn, float SplashRM);
 	void Kill(class UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam);

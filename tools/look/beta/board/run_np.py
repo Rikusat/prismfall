@@ -17,8 +17,8 @@ SHOTS = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88"
 
 
-def look(ally, sil, px, op=0.55, glow=5.0):
-    return "xgear.CCHudAllyLook %d|xgear.CCAllySil %d|xgear.CCHudNamePx %s|xgear.CCAllySilOp %s|xgear.CCAllySilGlow %s" % (ally, sil, px, op, glow)
+def look(ally, sil, px, op=0.55, glow=5.0, foelos=1):
+    return "xgear.CCHudAllyLook %d|xgear.CCAllySil %d|xgear.CCHudNamePx %s|xgear.CCAllySilOp %s|xgear.CCAllySilGlow %s|xgear.CCAllySilFoeLos %d" % (ally, sil, px, op, glow, foelos)
 
 
 P = look(0, 0, 0)
@@ -62,6 +62,12 @@ def main():
     S.append(("neg_N", HIDE_F + N, 2.2))
     S.append(("neg_Nnosil", HIDE_F + look(1, 0, 15), 2.2))
     S.append(("neg_Nstrong", HIDE_F + look(1, 1, 15, 1.0, 8.0), 2.2))
+    # ---- 6. 監査 β P3a B-1: 遮蔽の裏の味方の手前（同じ遮蔽の裏 = 見通しの無い所）に敵。直す前（FoeLos 0）= 影が消える / 直した後 = 影は出たまま / 影なし / 見えている敵（9 m）= 影を出さない（証人）
+    B1 = "xgear.CCVfxDo hide:ally|xgear.CCVfxDo infront:foe:39|"
+    S.append(("b1_before", B1 + look(1, 1, 15, 1.0, 8.0, 0), 2.4))
+    S.append(("b1_after", B1 + look(1, 1, 15, 1.0, 8.0, 1), 2.4))
+    S.append(("b1_nosil", B1 + look(1, 0, 15, 1.0, 8.0, 1), 2.4))
+    S.append(("b1_seen", MIX + look(1, 1, 15, 1.0, 8.0, 1), 2.4))
     B = ["%s|xgear.CCFrameABSettleOnce %.1f" % (cmd, t) for _n, cmd, t in S]
     states = ["A:x"] + ["%s:%s" % ("np", n) for n, _c, _t in S]
     os.makedirs(a.out, exist_ok=True)

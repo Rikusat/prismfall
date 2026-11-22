@@ -39,7 +39,8 @@ private:
 	bool bHadGeom = false;
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
 	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
-	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false; };
+	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false;
+	                bool bPart = false; float HalfCm = 11.f; FVector Scale3 = FVector::OneVector; };   // p237: 機体の部品（寝かせない・厚みは部品の箱から・拡縮は機体と同じ）
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
 	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; float Life = 0.2f, Grow = 0.22f; };
@@ -54,6 +55,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;
 	bool bWreckLoaded = false;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> PartMeshes;   // p237: 機体が割れた部品（ロール × 7・無ければ空 = 前のかけら）
+	TArray<int32> PartRoleFirst;                             // ロール r の部品 = PartMeshes[PartRoleFirst[r] .. PartRoleFirst[r + 1])
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);
 	void LoadWreckAssets();   // 器の最初の Tick で読む（撃破の瞬間に読むと、最初の 1 回だけ既定の材で写る）

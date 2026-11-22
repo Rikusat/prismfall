@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "Engine/StaticMeshSocket.h"   // p237: 部品の機体の原点
 #include "XGearCCExt.h"   // 🔴 段 6: 倒れてくる先の外形
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音（自機の弾）
 #include "ProceduralMeshComponent.h"
@@ -692,6 +693,22 @@ void AXGearCCCombatView::LoadWreckAssets()
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WhiteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!WhiteMat) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 当たりの白い光の材が無い（M_CC_VfxWhite）= 当たった機体は光らない・content の工程 22 を回す")); }   // p220（監査 M-2）
+		// p237: 機体が割れた部品（content 22 の UXGearCCVfxBuild::BuildAssets が作る・ロールごとに 7 個）
+		PartMeshes.Reset();
+		PartRoleFirst.Reset();
+		int32 NPartMiss = 0;
+		for (int32 r = 0; r < XGearCC::RoleCount(); ++r)
+		{
+			PartRoleFirst.Add(PartMeshes.Num());
+			for (int32 k = 0; k < 7; ++k)
+			{
+				const FString N = FString::Printf(TEXT("SM_CC_Part_%s_%d"), XGearCC::Roles[r].Key, k);
+				if (UStaticMesh* Pm = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)) { PartMeshes.Add(Pm); } else { ++NPartMiss; }
+			}
+		}
+		PartRoleFirst.Add(PartMeshes.Num());
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 機体が割れた部品（p237）: 読めた %d 個・無い %d 個（ロール %d × 7）%s"), PartMeshes.Num(), NPartMiss, XGearCC::RoleCount(),
+		       NPartMiss > 0 ? TEXT(" ｜ 🔴 無いロールは前のかけらで出す（content の工程 22 を回す）") : TEXT(""));
 		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
 		{
 			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
@@ -728,7 +745,52 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 	}
 	// 残骸 7 個（見えだけの乱数 = 規則にも記録の行にも触れない）
 	int32 NChunks = 0;
-	if (WreckMesh && WreckMatA && WreckMatF)
+	// p237（xgear.CCFxP1 のビット 16）: その機体が割れた部品 7 個 = 機体の材のまま・元の位置から外へ飛ぶ・床に残る
+	bool bParts = false;
+	if ((XGearCCCfg::FxP1() & 16) != 0 && Victim->Body && Victim->Body->GetStaticMesh() && PartRoleFirst.IsValidIndex(Victim->RoleIdx + 1))
+	{
+		const int32 P0 = PartRoleFirst[Victim->RoleIdx], P1 = PartRoleFirst[Victim->RoleIdx + 1];
+		if (P1 - P0 >= 3)
+		{
+			bParts = true;
+			const FTransform Bt = Victim->Body->GetComponentTransform();
+			const FVector BodyC = Victim->Body->Bounds.Origin;
+			FRandomStream Rs(int32(GetTypeHash(Victim->GetName()) ^ uint32(W->GetTimeSeconds() * 977.f)));
+			for (int32 k = P0; k < P1; ++k)
+			{
+				UStaticMesh* Pm = PartMeshes[k].Get();
+				int32 Ci = -1;
+				UStaticMeshComponent* C = Pm ? TakeComp(ChunkPool, Ci, 28) : nullptr;
+				if (!C) { continue; }
+				FVector Off = FVector::ZeroVector;
+				if (const UStaticMeshSocket* Sk = Pm->FindSocket(FName(TEXT("MechOrigin")))) { Off = -Sk->RelativeLocation; }   // 機体の原点から見た部品の重心
+				C->SetStaticMesh(Pm);
+				for (int32 m = 0; m < C->GetNumMaterials(); ++m) { C->SetMaterial(m, Victim->Body->GetMaterial(0)); }
+				FChunk Ck;
+				Ck.Comp = Ci;
+				Ck.bPart = true;
+				Ck.Pos = Bt.TransformPosition(Off);
+				Ck.Rot = Bt.Rotator();
+				Ck.Scale3 = Bt.GetScale3D();
+				Ck.Scale = 1.f;
+				FVector Out = (Ck.Pos - BodyC);
+				Out.Z = 0.f;
+				Out = Out.IsNearlyZero(1.f) ? FVector(FMath::Cos(float(k) * 0.9f), FMath::Sin(float(k) * 0.9f), 0.f) : Out.GetSafeNormal();
+				Ck.Vel = Out * Rs.FRandRange(220.f, 560.f) + FVector(0.f, 0.f, Rs.FRandRange(260.f, 560.f));
+				Ck.Spin = FRotator(Rs.FRandRange(-300.f, 300.f), Rs.FRandRange(-220.f, 220.f), Rs.FRandRange(-300.f, 300.f));
+				Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;
+				Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
+				const FVector Ex = Pm->GetBounds().BoxExtent * Ck.Scale3;
+				Ck.HalfCm = float(FMath::Max(4.0, FMath::Min3(Ex.X, Ex.Y, Ex.Z)));
+				C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
+				C->SetWorldScale3D(Ck.Scale3);
+				C->SetVisibility(true);
+				Chunks.Add(Ck);
+				++NChunks;
+			}
+		}
+	}
+	if (!bParts && WreckMesh && WreckMatA && WreckMatF)
 	{
 		FRandomStream Rs(int32(GetTypeHash(Victim->GetName()) ^ uint32(W->GetTimeSeconds() * 977.f)));
 		for (int32 k = 0; k < 7; ++k)
@@ -775,7 +837,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		UStaticMeshComponent* C = ChunkPool.IsValidIndex(K.Comp) ? ChunkPool[K.Comp].Get() : nullptr;
 		K.T += Dt;
 		if (!C || K.T >= K.Life) { if (C) { C->SetVisibility(false); } Chunks.RemoveAtSwap(i); continue; }
-		const float Half = 11.f * K.Scale;   // 寝た欠片の半分の厚み
+		const float Half = K.bPart ? K.HalfCm : 11.f * K.Scale;   // 寝た欠片の半分の厚み（p237: 部品 = 箱のいちばん薄い向き）
 		if (!K.bRest)
 		{
 			K.Vel.Z -= 980.f * Dt;
@@ -790,15 +852,15 @@ void AXGearCCCombatView::TickWreck(float Dt)
 					K.Vel.Z = 0.f;
 					const float Fr = FMath::Max(0.f, 1.f - 7.f * Dt);
 					K.Vel.X *= Fr; K.Vel.Y *= Fr;
-					K.Rot.Pitch = FMath::FInterpTo(K.Rot.Pitch, 90.f, Dt, 14.f);   // 寝かせる（長い軸を床へ）
+					if (!K.bPart) { K.Rot.Pitch = FMath::FInterpTo(K.Rot.Pitch, 90.f, Dt, 14.f); }   // 寝かせる（長い軸を床へ）。p237: 部品は止まった向きのまま
 					K.Spin = FRotator::ZeroRotator;
-					if (K.Vel.Size2D() < 12.f) { K.bRest = true; K.Rot.Pitch = 90.f; }
+					if (K.Vel.Size2D() < 12.f) { K.bRest = true; if (!K.bPart) { K.Rot.Pitch = 90.f; } }
 				}
 			}
 		}
 		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
-		C->SetWorldScale3D(FVector(K.Scale * Fade));
+		C->SetWorldScale3D(K.bPart ? K.Scale3 * Fade : FVector(K.Scale * Fade));
 	}
 }
 

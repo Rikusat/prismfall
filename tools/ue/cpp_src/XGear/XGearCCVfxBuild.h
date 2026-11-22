@@ -18,5 +18,7 @@ public:
 	// 雛形のエミッタ（/Niagara/DefaultAssets/Templates/Emitters）の欄・描き手を全部ログへ。返り値 = 出した行の数
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static int32 Dump();
 	// /Game/XGear/VFX/NS_CC_* を作って保存する。返り値 = 作った数（失敗 = −1）。Report = 1 行ずつの結果
+	// p236: 効果の素材（爆発のコマ送りの絵・弾の尾の絵・機体が割れた部品）を /Game/XGear/VFX に作る。材を作る前に呼ぶ。1 行目 =「OK …」か「NG …」
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAssets();
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAll();   // 1 行目 =「OK 作った n・落ちた 0」か「NG …」・保存は呼んだ側（content のスクリプト）
 };

@@ -99,7 +99,7 @@ static FAutoConsoleVariableRef CVarXGearCCTintWashMine(TEXT("xgear.CCTeamTintWas
 static FAutoConsoleVariableRef CVarXGearCCTintGlow(TEXT("xgear.CCTeamTintGlow"), GXGearCCTintGlow, TEXT("CC docs/93 P1: 機体の色の膜の色の明るさ"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCTintRimPow(TEXT("xgear.CCTeamTintRimPow"), GXGearCCTintRimPow, TEXT("CC docs/93 P1: 機体の色の縁の細さ（大きいほど細い）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCTintRimOp(TEXT("xgear.CCTeamTintRimOp"), GXGearCCTintRimOp, TEXT("CC docs/93 P1: 機体の色の縁の濃さ（0〜1）"), ECVF_Cheat);
-static float XGearCCTintKey() { return GXGearCCTintWash + GXGearCCTintWashMine * 7.f + GXGearCCTintGlow * 31.f + GXGearCCTintRimPow * 113.f + GXGearCCTintRimOp * 517.f; }
+static float XGearCCTintKey() { return GXGearCCTintWash + GXGearCCTintWashMine * 7.f + GXGearCCTintGlow * 31.f + GXGearCCTintRimPow * 113.f + GXGearCCTintRimOp * 517.f + XGearCCVfx::ExpKLast() * 1009.f; }   // p235: 露出の倍率が変わったら塗り直す
 // docs/93 P1 3 つ目（p219）: 半透明の色の膜 + 濃い縁（xgear.CCFxP1 のビット 4）。無ければ前の縁の光へ落ちる
 static UMaterialInterface* XGearCCTeamTintMat()
 {
@@ -119,6 +119,11 @@ static UMaterialInterface* XGearCCTeamTintMat()
 static int32 GXGearCCAllySil = 1;
 static FAutoConsoleVariableRef CVarXGearCCAllySil(TEXT("xgear.CCAllySil"), GXGearCCAllySil,
 	TEXT("CC p228: 壁越しの味方を機体の影（チームの色のべた塗り・材 M_CC_AllySil）で見せる。1 = 既定（手前に機体が重なる間は出さない = 重さ 0）/ 2 = 画素ごとに手前の機体を除く（機体の胴体を CustomDepth に描く = +0.25 ms）/ 0 = 出さない。xgear.CCFxLook 2 のときだけ・自機と分身と敵には付けない"));
+// p238（監査 β P3a B-1）: 手前の機体の輪で、敵は見通しの門を通った時だけ数える（1 = 既定）/ 0 = 直す前（陰性対照・見通しの無い敵でも影が消える）
+static int32 GXGearCCAllySilFoeLos = 1;
+static FAutoConsoleVariableRef CVarXGearCCAllySilFoeLos(TEXT("xgear.CCAllySilFoeLos"), GXGearCCAllySilFoeLos,
+	TEXT("CC p238: 味方の影を「手前の機体が重なる間は出さない」とき、敵は見えている時だけ数える（1 = 既定）/ 0 = 見通しを見ない（直す前 = 陰性対照）"), ECVF_Cheat);
+static int32 GXGearCCSilFrontAlly = 0, GXGearCCSilFrontSeenFoe = 0, GXGearCCSilFrontUnseenHid = 0, GXGearCCSilFrontUnseenSkip = 0;   // 機体 × フレーム（10 秒ごとに出して 0 へ）
 static float GXGearCCAllySilOp = 0.55f;
 static FAutoConsoleVariableRef CVarXGearCCAllySilOp(TEXT("xgear.CCAllySilOp"), GXGearCCAllySilOp, TEXT("CC p228: 味方の影の濃さ（0〜1・既定 0.55）"));
 static float GXGearCCAllySilGlow = 5.0f;
@@ -133,7 +138,7 @@ static UMaterialInterface* XGearCCAllySilMat()
 		Cache = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_CC_AllySil.M_CC_AllySil"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (Cache.IsValid()) { Cache->AddToRoot(); }
 		if (Cache.IsValid()) { UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影の材: 読めた（/Game/XGear/Materials/M_CC_AllySil）")); }
-		else { UE_LOG(LogTemp, Error, TEXT("[CC-LOOK] 🔴 味方の影の材が無い（/Game/XGear/Materials/M_CC_AllySil）= 壁越しの味方は何も出ない（content の工程 24_build_cc_team_rim.py v5 を回す）")); }
+		else { UE_LOG(LogTemp, Error, TEXT("[CC-LOOK] 🔴 味方の影の材が無い（/Game/XGear/Materials/M_CC_AllySil）= 壁越しの味方は何も出ない（content の工程 24_build_cc_team_rim.py v6 を回す）")); }
 	}
 	return Cache.Get();
 }
@@ -511,7 +516,7 @@ void AXGearCCPawn::ApplyTeamLook()
 				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), FMath::Clamp(bMine ? GXGearCCTintWashMine : GXGearCCTintWash, 0.f, 1.f));   // 自機 = 膜は薄く（Ric の資産の色を残す）
 				TeamRimMID->SetScalarParameterValue(TEXT("NearFadeM"), bMine ? 0.f : 1.5f);      // 自機 = 近くで薄れない
 				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), FMath::Clamp(GXGearCCTintRimOp, 0.f, 1.f) * (bMine ? 0.55f : 1.f));   // p225: 自機は弱く
-				TeamRimMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCTintGlow, 0.f, 12.f));
+				TeamRimMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCTintGlow, 0.f, 12.f) * XGearCCVfx::ExpK(GetWorld()));   // p235: 露出に合わせる
 				TeamRimMID->SetScalarParameterValue(TEXT("RimPow"), FMath::Clamp(GXGearCCTintRimPow, 0.5f, 8.f));
 				TintKeySeen = XGearCCTintKey();
 			}
@@ -573,7 +578,7 @@ void AXGearCCPawn::TickAllySil()
 	APlayerController* PC = W->GetFirstPlayerController();
 	const AXGearCCPawn* MeP = (PC && PC->IsLocalController()) ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
 	const int32 Lt = MeP ? MeP->Team : -1;
-	bool bWant = GXGearCCAllySil != 0 && XGearCCCfg::FxLook() >= 2 && MeP && MeP != this && Team == Lt && !bDead && !bShipHidden && Body->IsVisible();
+	bool bWant = GXGearCCAllySil != 0 && XGearCCCfg::FxLook() >= 2 && MeP && MeP->ConfigSerial > 0 && MeP != this && Team == Lt && !bDead && !bShipHidden && Body->IsVisible();   // p238（監査 L-3）: 手元の機体の設定が届いた後だけ
 	if (bWant)
 	{
 		const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Lt);
@@ -608,7 +613,18 @@ void AXGearCCPawn::TickAllySil()
 			const double Dq = FVector::Dist(CamP, Bq.Origin);
 			if (Dq >= Ds - 100.0 || FVector::DotProduct(Bq.Origin - CamP, FwdC) <= 10.0) { continue; }   // 手前で、カメラの前に居る機体だけ
 			const double Ang = FMath::Acos(FMath::Clamp(FVector::DotProduct(ToS, (Bq.Origin - CamP).GetSafeNormal()), -1.0, 1.0));
-			if (Ang < Rs + FMath::Atan2(double(Bq.SphereRadius), FMath::Max(Dq, 1.0))) { bFrontPawn = true; break; }
+			if (Ang >= Rs + FMath::Atan2(double(Bq.SphereRadius), FMath::Max(Dq, 1.0))) { continue; }
+			// p238（監査 β P3a B-1）: 敵は見通しの門を通った時だけ数える（見えていない敵で影を消すと、その方位に敵が居ると教える）
+			if (Q->Team == Lt) { ++GXGearCCSilFrontAlly; bFrontPawn = true; break; }
+			if (XGearCCVfx::FoeSeen(W, Q, Lt)) { ++GXGearCCSilFrontSeenFoe; bFrontPawn = true; break; }
+			static int32 SilWhyLogN = 0;
+			if (GXGearCCAllySilFoeLos == 0)
+			{
+				if (SilWhyLogN < 40 && (GXGearCCSilFrontUnseenHid % 60) == 0) { ++SilWhyLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影 %s: 🔴 見通しの無い敵 %s が手前に重なる = 影を出さなかった（直す前の振る舞い・xgear.CCAllySilFoeLos 0・t %.2f）"), *GetName(), *Q->GetName(), W->GetTimeSeconds()); }
+				++GXGearCCSilFrontUnseenHid; bFrontPawn = true; break;   // 直す前の振る舞い（陰性対照）
+			}
+			if (SilWhyLogN < 40 && (GXGearCCSilFrontUnseenSkip % 60) == 0) { ++SilWhyLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影 %s: 見通しの無い敵 %s が手前に重なったが数えない = 影はそのまま（p238・t %.2f）"), *GetName(), *Q->GetName(), W->GetTimeSeconds()); }
+			++GXGearCCSilFrontUnseenSkip;   // 見通しの無い敵 = 数えない（影はそのまま出す）
 		}
 		static int32 SilFrontLogN = 0;
 		if (bFrontPawn && SilFrontLogN < 30 && (!AllySil || AllySil->IsVisible())) { ++SilFrontLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影 %s: 手前に機体が重なる = 出さない（p233・xgear.CCAllySil 1・t %.2f）"), *GetName(), W->GetTimeSeconds()); }
@@ -642,7 +658,7 @@ void AXGearCCPawn::TickAllySil()
 		AllySilMID->SetScalarParameterValue(TEXT("Radius"), Rad);
 		AllySilMID->SetVectorParameterValue(TEXT("TeamColor"), XGearCCCfg::TeamColor(Team, Lt));
 		AllySilMID->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp(GXGearCCAllySilOp, 0.f, 1.f));
-		AllySilMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCAllySilGlow, 0.f, 12.f));
+		AllySilMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCAllySilGlow, 0.f, 12.f) * XGearCCVfx::ExpK(W));   // p235
 	}
 	if (AllySil && AllySil->IsVisible() != bShow)
 	{
@@ -658,6 +674,12 @@ void AXGearCCPawn::TickAllySil()
 			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影（p228・xgear.CCAllySil %d・濃さ %.2f）: この 10 秒の 機体 × フレーム = 影を出した %d・全部見えていて出さなかった %d・対象の外（自機・敵・分身・倒れた・切）%d ｜ 材 %s"),
 				   GXGearCCAllySil, GXGearCCAllySilOp, SilShownAcc, SilClearAcc, SilOutAcc, (GXGearCCAllySil != 0) ? (XGearCCAllySilMat() ? TEXT("在る") : TEXT("🔴 無い")) : TEXT("—（切）"));
 		}
+		if (SilLogT > 0.0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影を出さなかった理由（p238・この 10 秒の 機体 × フレーム）: 手前に自機か味方 %d・手前に見えている敵 %d・🔴 見通しの無い敵で隠した %d（0 が要る・xgear.CCAllySilFoeLos %d）｜ 見通しの無い敵が重なったが数えなかった %d"),
+			       GXGearCCSilFrontAlly, GXGearCCSilFrontSeenFoe, GXGearCCSilFrontUnseenHid, GXGearCCAllySilFoeLos, GXGearCCSilFrontUnseenSkip);
+		}
+		GXGearCCSilFrontAlly = 0; GXGearCCSilFrontSeenFoe = 0; GXGearCCSilFrontUnseenHid = 0; GXGearCCSilFrontUnseenSkip = 0;
 		SilLogT = Now;
 		SilShownAcc = 0; SilClearAcc = 0; SilOutAcc = 0;
 	}

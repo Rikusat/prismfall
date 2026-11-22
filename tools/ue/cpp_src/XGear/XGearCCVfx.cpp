@@ -9,6 +9,8 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Engine/World.h"
+#include "Engine/PostProcessVolume.h"   // p235: 盤面の露出の偏り
+#include "XGearCCTuning.h"
 #include "GameFramework/PlayerController.h"   // p210: 砲口の系をカメラからの距離で選ぶ
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
@@ -31,6 +33,9 @@ namespace
 	FAutoConsoleVariableRef CVarSeq(TEXT("xgear.CCVfxSeq"), GSeq, TEXT("CC docs/93 P1 (measure): switch xgear.CCFxP1 by elapsed real seconds, e.g. 0:15:0:15:0 (with xgear.CCVfxSeqSec). Empty = off"), ECVF_Cheat);
 	float GSeqSec = 30.f;
 	FAutoConsoleVariableRef CVarSeqSec(TEXT("xgear.CCVfxSeqSec"), GSeqSec, TEXT("CC docs/93 P1 (measure): seconds per step of xgear.CCVfxSeq (default 30 = one [PERFW2] window)"), ECVF_Cheat);
+	int32 GFxExpAuto = 1;
+	FAutoConsoleVariableRef CVarFxExpAuto(TEXT("xgear.CCFxExpAuto"), GFxExpAuto, TEXT("CC p235: 効果・色の殻・味方の影の明るさを盤面の露出に合わせる（1 = 既定 = 2^（−0.75 − 露出の偏り）を掛ける・盤面 B = 1 / 0 = 前の定数のまま）"));
+	float GExpKCached = 1.f;
 	int32 GMaxLive = 96;
 	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら床・壁への小さい当たりから出さない・既定 96）"));
 
@@ -71,6 +76,38 @@ namespace
 		return FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_%s.NS_CC_%s_%s"), Name, Sfx, Name, Sfx);
 	}
 
+	// p235: 効果の明るさの倍率 = 2^（基準の偏り − この盤面の偏り）。偏り = 境界なしの後処理の AutoExposureBias（手動の露出）
+	float ExpKImpl(UWorld* W)
+	{
+		static double LastT = -10.0;
+		static TWeakObjectPtr<const UWorld> Wc;
+		const double NowT = FPlatformTime::Seconds();
+		if (Wc.Get() == W && NowT - LastT < 1.0) { return GExpKCached; }
+		Wc = W;
+		LastT = NowT;
+		float K = 1.f, Bias = XGearCC::FxRefEV;
+		int32 NPpv = 0;
+		if (GFxExpAuto != 0 && W)
+		{
+			for (TActorIterator<APostProcessVolume> It(W); It; ++It)
+			{
+				if (!It->bUnbound || !It->bEnabled || !It->Settings.bOverride_AutoExposureBias) { continue; }
+				if (NPpv == 0) { Bias = It->Settings.AutoExposureBias; }
+				++NPpv;
+			}
+			K = FMath::Clamp(FMath::Pow(2.f, XGearCC::FxRefEV - Bias), 0.1f, 4.f);
+		}
+		static bool bLogged = false;
+		if (!bLogged || !FMath::IsNearlyEqual(K, GExpKCached, 1e-3f))
+		{
+			bLogged = true;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 効果の明るさの倍率（p235・xgear.CCFxExpAuto %d）: %.3f（前 %.3f）= 2^（基準の偏り %.2f − この盤面の露出の偏り %.2f）・境界なしの後処理 %d 個"),
+			       GFxExpAuto, K, GExpKCached, XGearCC::FxRefEV, Bias, NPpv);
+		}
+		GExpKCached = K;
+		return K;
+	}
+
 	// チームの色を材の表（MPC）へ: 青の候補を替えても効果の色が付いて来る
 	void PushTeamColors(UWorld* W)
 	{
@@ -83,6 +120,7 @@ namespace
 		const int32 Lt = XGearCCCfg::LocalTeam(W);
 		UKismetMaterialLibrary::SetVectorParameterValue(W, Mpc.Get(), TEXT("TeamAlly"), XGearCCCfg::TeamColor(Lt, Lt));
 		UKismetMaterialLibrary::SetVectorParameterValue(W, Mpc.Get(), TEXT("TeamFoe"), XGearCCCfg::TeamColor(1 - Lt, Lt));
+		UKismetMaterialLibrary::SetScalarParameterValue(W, Mpc.Get(), TEXT("ExpK"), ExpKImpl(W));   // p235
 	}
 
 	int32 LiveCount(const UWorld* W)
@@ -116,6 +154,9 @@ namespace
 
 namespace XGearCCVfx
 {
+float ExpK(UWorld* W) { return ExpKImpl(W); }   // p235: 効果の明るさの倍率（盤面の露出の偏りから）
+float ExpKLast() { return GExpKCached; }
+
 bool On(const UWorld* W)
 {
 	return W && XGearCCCfg::FxLook() >= 2 && W->GetNetMode() != NM_DedicatedServer && FApp::CanEverRender();
@@ -143,7 +184,8 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 {
 	if (!On(W)) { return; }
 	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) - FMath::Max(0, NTracerFx - NTracerEnd) >= GMaxLive) { ++NCapped; return; }   // 監査 β P1a D-8: 飛んでいる弾の筋は上限に数えない   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
-	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), (XGearCCCfg::FxP1() & 2) ? TEXT("Hit2") : TEXT("Hit"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
+	const TCHAR* HitKey = ((XGearCCCfg::FxP1() & 18) == 18) ? TEXT("Hit3") : (XGearCCCfg::FxP1() & 2) ? TEXT("Hit2") : TEXT("Hit");   // p237: ビット 16 = 素材つきの版
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), HitKey, WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal;
 	Spawn(W, S, Pos + N * 6.f, N.Rotation(), 1.f, 1);
 }
@@ -151,14 +193,15 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(GameP((XGearCCCfg::FxP1() & 1) ? TEXT("Kill2") : TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
+	UNiagaraSystem* S = Load(GameP(((XGearCCCfg::FxP1() & 17) == 17) ? TEXT("Kill3") : (XGearCCCfg::FxP1() & 1) ? TEXT("Kill2") : TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
 	Spawn(W, S, Pos, FRotator(90.f, 0.f, 0.f), 1.f, 2);
 }
 
 UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
 {
 	if (!On(W) || (XGearCCCfg::FxP1() & 2) == 0) { return nullptr; }
-	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Tracer_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT(""));
+	const FString TrKey = (XGearCCCfg::FxP1() & 16) ? FString::Printf(TEXT("Tracer3_%s"), WeaponKey(Weapon)) : FString::Printf(TEXT("Tracer_%s"), WeaponKey(Weapon));   // p237: ビット 16 = 尾の絵
+	UNiagaraSystem* S = Load(GameP(*TrKey, Team, LocalTeam), TEXT(""));
 	if (!S) { return nullptr; }
 	PushTeamColors(W);
 	// 🔴 毎フレーム動かす部品 = 自分で返す（AutoRelease だと、効果が終わった後に別の効果へ使い回された部品を動かす事になる）
@@ -188,7 +231,9 @@ int32 Preload(UWorld* W)
 	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"), TEXT("Tracer_Arc"),
 	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
 	                                TEXT("Muzzle2o_Pulse"), TEXT("Muzzle2o_Heavy"), TEXT("Muzzle2o_Needle"), TEXT("Muzzle2o_Dart"), TEXT("Muzzle2o_Arc"),
-	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };
+	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc"),
+	                                TEXT("Kill3"), TEXT("Hit3_Pulse"), TEXT("Hit3_Heavy"), TEXT("Hit3_Needle"), TEXT("Hit3_Dart"), TEXT("Hit3_Arc"),   // p237
+	                                TEXT("Tracer3_Pulse"), TEXT("Tracer3_Heavy"), TEXT("Tracer3_Needle"), TEXT("Tracer3_Dart"), TEXT("Tracer3_Arc") };
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
 	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
 	for (const TCHAR* Nm : Neutral) { if (Load(FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_N.NS_CC_%s_N"), Nm, Nm), TEXT(""))) { ++N; } }

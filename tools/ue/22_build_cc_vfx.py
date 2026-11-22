@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v23"   # v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v25"   # v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -44,18 +44,38 @@ ADDITIVE = {"Streak": True, "Flare": True, "Shard": False, "Line": True}
 
 
 def ensure_mpc():
+    """材の表（MPC）。🔴 p236c: 在れば消さずに使う = 消せないとき（参照が残る・無人の実行は問い合わせできない）に作り直しが None を返して落ちた。
+       値は名前で合わせて書く（在る欄はそのまま = 欄の ID が変わらない）・無い欄だけ足す"""
     path = f"{DIR}/{MPC_NAME}"
-    if eal.does_asset_exist(path):
-        eal.delete_asset(path)
-    mpc = at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    vs = []
+    mpc = eal.load_asset(path) if eal.does_asset_exist(path) else None
+    made = mpc is None
+    if mpc is None:
+        mpc = at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    if mpc is None:
+        raise RuntimeError(f"🔴 材の表 {MPC_NAME} を作れない・読めない")
+    vs = list(mpc.get_editor_property("vector_parameters") or [])
+    have_v = {str(v.get_editor_property("parameter_name")) for v in vs}
     for nm, col in (("TeamAlly", (0.45, 0.75, 1.0, 1.0)), ("TeamFoe", (1.0, 0.36, 0.32, 1.0))):
+        if nm in have_v:
+            continue
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(*col))
         vs.append(q)
     mpc.set_editor_property("vector_parameters", vs)
+    # p235: 効果の明るさを露出に合わせる倍率（C++ が盤面の露出の偏りから書く・盤面 B = 1）
+    ss = list(mpc.get_editor_property("scalar_parameters") or [])
+    have_s = {str(v.get_editor_property("parameter_name")) for v in ss}
+    if "ExpK" not in have_s:
+        sp = unreal.CollectionScalarParameter()
+        sp.set_editor_property("parameter_name", "ExpK")
+        sp.set_editor_property("default_value", 1.0)
+        ss.append(sp)
+    mpc.set_editor_property("scalar_parameters", ss)
     eal.save_asset(path)
+    unreal.log_warning(f"[CC-VFXB] 材の表 {MPC_NAME}: {'作った' if made else '在る物を使った'}・色の欄 {sorted(have_v) if have_v else '新しく 2'}・数の欄 ExpK {'在った' if 'ExpK' in have_s else '足した'}")
+    global _MPC_OBJ
+    _MPC_OBJ = mpc
     return mpc
 
 
@@ -64,6 +84,20 @@ def ex(m, cls, x, y):
     if e is None:
         raise RuntimeError(f"🔴 式を作れない: {cls}")
     return e
+
+
+_MPC_OBJ = None
+
+
+def expk(m, src):
+    """p235: 発光 × MPC.ExpK（露出の違う盤面でも同じ明るさに写す）"""
+    cp = ex(m, unreal.MaterialExpressionCollectionParameter, 300, 900)
+    cp.set_editor_property("collection", _MPC_OBJ)
+    cp.set_editor_property("parameter_name", "ExpK")
+    mu = ex(m, unreal.MaterialExpressionMultiply, 480, 860)
+    link(src, "", mu, "A", "ExpK")
+    link(cp, "", mu, "B", "ExpK")
+    return mu
 
 
 def link(a, pin, b, name, what):
@@ -171,7 +205,7 @@ def make_mat_p1(shape, team, mpc):
     div = ex(m, unreal.MaterialExpressionDivide, -360, 420); link(sub, "", div, "A", name); link(k_span, "", div, "B", name)
     fade = ex(m, unreal.MaterialExpressionSaturate, -200, 420); link(div, "", fade, "", name)
     a2 = ex(m, unreal.MaterialExpressionMultiply, -40, 220); link(al, "", a2, "A", name); link(fade, "", a2, "B", name)
-    if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    if not mel.connect_material_property(expk(m, rgb), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     if not mel.connect_material_property(a2, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
@@ -211,7 +245,7 @@ def make_mat_shard_mesh(team, mpc):
     cu = custom(m, SHARD_MESH_HLSL2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team"], -900, 100, "CCVfxP1ShardMesh2")
     link(nw, "", cu, "N", name)
     link(tm, "", cu, "Team", name)
-    if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    if not mel.connect_material_property(expk(m, cu), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
     mel.recompile_material(m)
@@ -235,7 +269,7 @@ def make_mat_ghost(team, mpc):
     link(nw, "", cu, "N", name)
     link(cv, "", cu, "V", name)
     link(tm, "", cu, "Team", name)
-    if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    if not mel.connect_material_property(expk(m, cu), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     mel.recompile_material(m)
     eal.save_asset(path)
@@ -253,7 +287,7 @@ def make_mat_white():
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     c = ex(m, unreal.MaterialExpressionConstant3Vector, -400, 0)
     c.set_editor_property("constant", unreal.LinearColor(14.0, 14.0, 15.0, 1.0))
-    if not mel.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    if not mel.connect_material_property(expk(m, c), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     mel.recompile_material(m)
     eal.save_asset(path)
@@ -345,12 +379,89 @@ def make_mat(shape, team, mpc):
     pa2 = ex(m, unreal.MaterialExpressionMultiply, 240, 60)
     link(pa, "", pa2, "A", name)
     link(fade, "", pa2, "B", name)
-    if not mel.connect_material_property(m5, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    if not mel.connect_material_property(expk(m, m5), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     if not mel.connect_material_property(pa2, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
     for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_RIBBONS):
         mel.set_material_usage(m, use)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+# ════ p237（docs/93 P1 の素材つきの版・Ric 2026-11-23）: 焼いた絵を読む材 ════
+#   Boom = 爆発のコマ送りの絵（8 × 8・R = 芯の熱・G = 炎と煙の体・B = 縁の光・A = 不透明度）。粒の年齢でコマを進め、隣のコマと混ぜる。粒ごとに向きを変える（位置から決める）
+#   TracerS2 = 弾の尾の絵（x = 幅・y = 長さ・0 = 頭）。色の決め方は前の槍形と同じ（白い芯 + チームの濃い帯）
+P2_HLSL = {
+    "Boom": "float f = saturate(Rt) * 63.0; float i0 = floor(f); float i1 = min(i0 + 1.0, 63.0); float fr = f - i0;"
+            " float h = frac(sin(dot(Pp, float3(0.0127, 0.0311, 0.0074))) * 43758.5453); float an = h * 6.2832; float2 q = UV - 0.5;"
+            " float2 uv = float2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an)) * 0.92 + 0.5; uv = clamp(uv, 0.004, 0.996);"
+            " float2 c0 = float2(fmod(i0, 8.0), floor(i0 / 8.0)); float2 c1 = float2(fmod(i1, 8.0), floor(i1 / 8.0));"
+            " float4 a = Texture2DSample(Tex, TexSampler, (c0 + uv) / 8.0); float4 b = Texture2DSample(Tex, TexSampler, (c1 + uv) / 8.0); float4 s = lerp(a, b, fr);"
+            " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
+            " float3 deep = sat * 0.55 + float3(0.07, 0.02, 0.16); float3 mid = sat * GB; float3 hot = lerp(sat, float3(1.0, 1.0, 1.0), 0.70) * GC;"
+            " float3 col = lerp(deep, mid, saturate(s.g * 1.5)); col = lerp(col, hot, saturate(s.r * 1.7)); col += sat * (s.b * 3.0);"
+            " return float4(col, saturate(s.a * 1.2) * PC.a);",
+    "TracerS2": "float4 s = Texture2DSample(Tex, TexSampler, saturate(UV));"
+                " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
+                " float3 col = lerp(sat * GB * (0.75 + 0.5 * s.g), float3(1.0, 1.0, 1.0) * GC, saturate(s.r * 1.3));"
+                " return float4(col, saturate(s.a * 1.25) * PC.a);",
+}
+P2_GB = {"Boom": 4.2, "TracerS2": 2.4}
+P2_GC = {"Boom": 11.0, "TracerS2": 6.5}
+P2_TEX = {"Boom": "T_CC_VfxBoom", "TracerS2": "T_CC_VfxTail"}
+
+
+def make_mat_p2(shape, team, mpc):
+    """焼いた絵を読む半透明の形（Boom・TracerS2）"""
+    name = f"M_CC_Vfx_{shape}_{team}"
+    path = f"{DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    tex = eal.load_asset(f"{DIR}/{P2_TEX[shape]}")
+    if tex is None:
+        raise RuntimeError(f"🔴 {name}: 焼いた絵 {P2_TEX[shape]} が無い（UXGearCCVfxBuild.build_assets を先に）")
+    m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, 0)
+    pc = ex(m, unreal.MaterialExpressionParticleColor, -1300, 200)
+    tm = team_node(m, team, mpc, -1500, 400)
+    to = ex(m, unreal.MaterialExpressionTextureObject, -1300, 600)
+    to.set_editor_property("texture", tex)
+    to.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    names = ["UV", "Team", "PC", "Tex"]
+    if shape == "Boom":
+        names += ["Rt", "Pp"]
+    code = P2_HLSL[shape].replace("GB", "%.2f" % P2_GB[shape]).replace("GC", "%.2f" % P2_GC[shape])
+    cu = custom(m, code, unreal.CustomMaterialOutputType.CMOT_FLOAT4, names, -1000, 100, f"CCVfxP2{shape}")
+    link(tc, "", cu, "UV", name)
+    link(tm, "", cu, "Team", name)
+    link(pc, "RGBA", cu, "PC", name)
+    link(to, "", cu, "Tex", name)
+    if shape == "Boom":
+        link(ex(m, unreal.MaterialExpressionParticleRelativeTime, -1300, 760), "", cu, "Rt", name)
+        link(ex(m, unreal.MaterialExpressionParticlePositionWS, -1300, 860), "", cu, "Pp", name)
+    rgb = ex(m, unreal.MaterialExpressionComponentMask, -700, 40)
+    rgb.set_editor_property("r", True); rgb.set_editor_property("g", True); rgb.set_editor_property("b", True); rgb.set_editor_property("a", False)
+    link(cu, "", rgb, "", name)
+    al = ex(m, unreal.MaterialExpressionComponentMask, -700, 220)
+    al.set_editor_property("r", False); al.set_editor_property("g", False); al.set_editor_property("b", False); al.set_editor_property("a", True)
+    link(cu, "", al, "", name)
+    pd = ex(m, unreal.MaterialExpressionPixelDepth, -700, 420)
+    k_near = ex(m, unreal.MaterialExpressionConstant, -700, 500); k_near.set_editor_property("r", 120.0)
+    k_span = ex(m, unreal.MaterialExpressionConstant, -700, 580); k_span.set_editor_property("r", 420.0)
+    sub = ex(m, unreal.MaterialExpressionSubtract, -520, 420); link(pd, "", sub, "A", name); link(k_near, "", sub, "B", name)
+    div = ex(m, unreal.MaterialExpressionDivide, -360, 420); link(sub, "", div, "A", name); link(k_span, "", div, "B", name)
+    fade = ex(m, unreal.MaterialExpressionSaturate, -200, 420); link(div, "", fade, "", name)
+    a2 = ex(m, unreal.MaterialExpressionMultiply, -40, 220); link(al, "", a2, "A", name); link(fade, "", a2, "B", name)
+    if not mel.connect_material_property(expk(m, rgb), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(a2, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES)
     mel.recompile_material(m)
     eal.save_asset(path)
     return path
@@ -368,12 +479,20 @@ def main():
             eal.delete_asset(p.split(".")[0])
             n_del += 1
     mpc = ensure_mpc()
+    # p236: 素材（爆発のコマ送りの絵・弾の尾の絵・機体が割れた部品）を先に作る = 材が絵を読む
+    arep = unreal.XGearCCVfxBuild.build_assets()
+    for ln in arep.split("\n"):
+        if ln.strip():
+            unreal.log_warning(f"[CC-VFXB] {ln}")
+    if not arep.split("\n")[0].startswith("OK"):
+        raise RuntimeError(f"🔴 効果の素材を作れなかった: {arep.splitlines()[0]}")
     mats = [make_mat(shape, team, mpc) for shape in ("Streak", "Flare", "Shard", "Line") for team in ("A", "F", "N")]
     # docs/93 P1: 半透明の形 3 種 × 味方・相手 + メッシュの欠片 × 2 + 白い写し
     mats += [make_mat_p1(shape, team, mpc) for shape in ("StreakT", "FlareT", "Tracer", "TracerS") for team in ("A", "F")]
     mats += [make_mat_shard_mesh(team, mpc) for team in ("A", "F")]
     mats.append(make_mat_white())
     mats += [make_mat_ghost(team, mpc) for team in ("A", "F")]
+    mats += [make_mat_p2(shape, team, mpc) for shape in ("Boom", "TracerS2") for team in ("A", "F")]   # p237
     unreal.log_warning(f"[CC-VFXB] 材 {len(mats)} 個・消した古い効果 {n_del}")
     rep = unreal.XGearCCVfxBuild.build_all()
     head = rep.split("\n")[0]
