@@ -1268,7 +1268,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const int32 Meter = Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : (Me->RoleIdx == 3 && Me->Move ? int32(Me->Move->FlyEN) : int32(Me->NetSkill.EN));
 			const float MeterK = Me->RoleIdx == 1 ? float(Meter) / 2.f : float(Meter) / 100.f;
 			const TCHAR* MeterName = Me->RoleIdx == 1 ? TEXT("壁") : (Me->RoleIdx == 3 ? TEXT("飛行") : TEXT("EN"));
-			const float Lw = W * 0.046f, Xg = X0 + Lw, Gw = (Xr - X0) - Lw - W * 0.032f;
+			const float Lw = W * 0.046f, Xg = X0 + Lw, Gw = (Xr - X0) - Lw - W * (G4 ? 0.050f : 0.032f);   // p266: 見え 4 の数字は幅が広い = 計器を短く
+			const float Xrn = G4 ? Xr - W * 0.008f : Xr;   // p266: 数字の右の端（見え 4 = 右下の角の飾りから離す）
 			if (G4)
 			{
 				// 🔴 §5u-3: 計器の名前 = 線の印（EN = 稲妻・壁 = 立つ結晶・飛行 = 上向きの山形）
@@ -1280,7 +1281,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			else { LText(Canvas, F, X0, Y0 + H * 0.100f, MeterName, FLinearColor(0.8f, 0.9f, 1.f), Sb * 0.95f); }
 			LGauge(Canvas, Xg, Y0 + H * 0.106f, Gw, H * 0.010f, MeterK, FLinearColor(0.45f, 0.75f, 1.f, 0.95f));
-			LText(Canvas, F, Xr, Y0 + H * 0.100f, FString::Printf(TEXT("%d"), Meter), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
+			LText(Canvas, F, Xrn, Y0 + H * 0.100f, FString::Printf(TEXT("%d"), Meter), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
 			if (Me->Move && Me->Move->HasBoost())
 			{
 				const bool bLow = Me->Move->BoostMeter < Me->Move->BoostMinStart || Me->Move->bBoostLock;
@@ -1288,7 +1289,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				else { LText(Canvas, F, X0, Y0 + H * 0.126f, TEXT("ブースト"), bLow ? FLinearColor(0.7f, 0.72f, 0.78f) : FLinearColor(0.9f, 0.94f, 1.f), Sb * 0.95f); }
 				LGauge(Canvas, Xg, Y0 + H * 0.132f, Gw, H * 0.010f, Me->Move->BoostMeter, bLow ? FLinearColor(0.55f, 0.58f, 0.64f, 0.9f) : (Me->Move->bBoosting ? FLinearColor(1.f, 1.f, 1.f, 0.98f) : FLinearColor(0.80f, 0.86f, 1.0f, 0.92f)));
 				LLine(Canvas, Xg + Gw * Me->Move->BoostMinStart, Y0 + H * 0.130f, Xg + Gw * Me->Move->BoostMinStart, Y0 + H * 0.144f, FLinearColor(0.f, 0.f, 0.f, 0.9f), 1.5f);
-				LText(Canvas, F, Xr, Y0 + H * 0.126f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Me->Move->BoostMeter * 100.f)), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
+				LText(Canvas, F, Xrn, Y0 + H * 0.126f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Me->Move->BoostMeter * 100.f)), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
 			}
 		}
 	}
@@ -1566,7 +1567,7 @@ void AXGearCCHUD::DrawGlassTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Rem = (G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec;
 	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
 	// ---- 板 1 枚（後ろをぼかす）: 1 段目 = 点・時計・点 / 2 段目 = サブ 1・コア・サブ 2 の印 ----
-	const float Pw = W * 0.300f, Ph = H * 0.100f, Px = W * 0.5f - Pw * 0.5f, Py = H * 0.010f;
+	const float Pw = W * 0.320f, Ph = H * 0.100f, Px = W * 0.5f - Pw * 0.5f, Py = H * 0.010f;   // p266: 0.30 → 0.32（拠点の印の間隔を広げた分）
 	LGlass(Px, Py, Pw, Ph, H * 0.012f);
 	// 時計の内の板（ぼかさない・少し濃い = 時計が 2 つの点の間で 1 目で読める）
 	const float Cw = W * 0.076f, Ch = H * 0.050f, Cy0 = Py + H * 0.007f;
@@ -1610,9 +1611,10 @@ void AXGearCCHUD::DrawGlassTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LText(Canvas, F, Xc + Rr + W * 0.004f, Yi - LTextH(Canvas, F, Sb * 0.95f) * 0.5f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Pg * 100.f)), Cc, Sb * 0.95f, 0);
 		}
 	};
-	Site(W * 0.5f - W * 0.068f, TEXT("U63"), 1, G->SubOwner0, G->SubCapTeam0, G->SubProgress0, false);
+	// p266: 間隔 ±0.068 → ±0.080（b265 の決着の枚でコアの「47%」とサブ 2 の番号「2」が詰まって「47%2」に読めた）
+	Site(W * 0.5f - W * 0.080f, TEXT("U63"), 1, G->SubOwner0, G->SubCapTeam0, G->SubProgress0, false);
 	Site(W * 0.5f, TEXT("U62"), 0, G->CoreOwner, G->CoreCapTeam, G->CoreProgress, G->bCoreContested);
-	Site(W * 0.5f + W * 0.068f, TEXT("U63"), 2, G->SubOwner1, G->SubCapTeam1, G->SubProgress1, false);
+	Site(W * 0.5f + W * 0.080f, TEXT("U63"), 2, G->SubOwner1, G->SubCapTeam1, G->SubProgress1, false);
 	// ---- 板の下: 相の印（砂時計）+ 終盤までの時計（板を作らない = 字の暗い縁で読む）。帯が出ている間は出さない ----
 	if (!bLookBannerOn)
 	{
@@ -1656,7 +1658,8 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (HasPart(RoleEmblem(Ri))) { LIcon(Ex, Cy, Es, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.1f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
 		else { LName(Ex, Yr + Rh * 0.12f, LookRoleGlyph(Ri), FLinearColor::White, Npx, 1); }
 		const float Nx = Ex + Es * 0.5f + W * 0.005f, Nx1 = X0 + Aw - W * 0.008f;
-		LName(Nx, Yr + Rh * 0.04f, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f), Npx, 0);
+		// p266: 名前 = 斜めの SemiBold（細い Light は最も明るい結晶の前で弱かった = 板を濃くせず字を太く）
+		LText(Canvas, XGearCCCfg::HudFont(), Nx, Yr + Rh * 0.02f, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f), Npx / KPx, 0);
 		const float By = Yr + Rh * 0.66f, Bh = H * 0.0065f;
 		LTile(Canvas, Nx, By, Nx1 - Nx, Bh, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
 		if (A->bDead)
