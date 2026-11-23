@@ -57,6 +57,7 @@ private:
 	void DrawPartsTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawPartsSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void LookKillMarkAt(float X, float Y, float R, float Alpha);   // 世界に付く撃破の印（部品 U65）
+	void LookNineAt(float X, float Y, float W, float H, const TCHAR* Id);   // 部品の枠（U55 = 警告の帯・横に伸ばす）を描く一覧へ
 	int32 PartsLogN = 0;
 	float PartsLogT = -99.f;
 	FXGearCCHudList HudList;

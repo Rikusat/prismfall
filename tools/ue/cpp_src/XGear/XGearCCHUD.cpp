@@ -24,6 +24,8 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Texture2D.h"   // β P2: 導線の画面（ロール選択の札 U71・紋章・勝ち負けの帯）を Canvas に貼る
+#include "RenderCore.h"         // β P2（測り）: GRenderThreadTime（xgear.CCHudSeq の段ごとの平均）
+#include "RHI.h"                // β P2（測り）: GGPUFrameTime
 
 using namespace XGearCC;
 
@@ -63,12 +65,27 @@ void AXGearCCHUD::DrawHUD()
 	if (!GXGearCCHudSeq.IsEmpty())
 	{
 		static double SeqT0 = -1.0; static int32 SeqIdx = -1;
-		if (SeqT0 < 0.0) { SeqT0 = FPlatformTime::Seconds(); }
+		// 段ごとの平均（段の頭の 3 秒は捨てる = 切り替えの直後の読み込みを混ぜない）。[CC-HUD-SEQ-MS] = 1 段 1 行
+		static double AccSec = 0.0, AccGame = 0.0, AccRender = 0.0, AccGpu = 0.0; static int32 AccN = 0, AccH33 = 0; static double StepT0 = 0.0;
+		const double NowS = FPlatformTime::Seconds();
+		if (SeqT0 < 0.0) { SeqT0 = NowS; StepT0 = NowS; }
+		if (NowS - StepT0 >= 3.0 && GetWorld())
+		{
+			const float Dt = GetWorld()->GetDeltaSeconds();
+			AccSec += Dt; ++AccN; AccH33 += (Dt > 0.0333f) ? 1 : 0;
+			AccGame += FPlatformTime::ToMilliseconds(GGameThreadTime); AccRender += FPlatformTime::ToMilliseconds(GRenderThreadTime); AccGpu += FPlatformTime::ToMilliseconds(GGPUFrameTime);
+		}
 		TArray<FString> Vals;
 		GXGearCCHudSeq.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Vals, TEXT(":"), true);
 		const int32 Idx = FMath::Min(int32((FPlatformTime::Seconds() - SeqT0) / FMath::Max(1.0, double(GXGearCCHudSeqSec))), Vals.Num() - 1);
 		if (Idx != SeqIdx && Vals.IsValidIndex(Idx))
 		{
+			if (SeqIdx >= 0 && AccN > 0 && Vals.IsValidIndex(SeqIdx))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ-MS] 段 %d 見え %s ｜ フレーム %d・%.2f 秒 ｜ frame_ms %.3f・game_ms %.3f・render_ms %.3f・gpu_ms %.3f ｜ 33 ms 超 %d"),
+				       SeqIdx, *Vals[SeqIdx], AccN, AccSec, AccSec / AccN * 1000.0, AccGame / AccN, AccRender / AccN, AccGpu / AccN, AccH33);
+			}
+			AccSec = AccGame = AccRender = AccGpu = 0.0; AccN = AccH33 = 0; StepT0 = NowS;
 			SeqIdx = Idx;
 			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudLook"))) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → xgear.CCHudLook %s（段 %d）"), FPlatformTime::Seconds() - SeqT0, *Vals[Idx], Idx);
@@ -1228,7 +1245,13 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		const FXGearCCKillRow& K = G->KillFeed[i];
 		if (Now - K.Time > 8.f) { continue; }
 		const float Yp = H * (0.03f + 0.035f * float(NFeed++));
-		if (bV2) { Tile(W * 0.732f, Yp - H * 0.003f, W * 0.262f, H * 0.032f, FLinearColor(0.02f, 0.03f, 0.06f, 0.50f)); }
+		if (LookIsParts() && UXGearCCHudWidget::PartTex(FName(TEXT("U55"))))
+		{
+			// 🔴 β P2（批評 1 の H = 平たい板と結晶の枠が混ざる）: 撃破の列も部品の枠（警告の帯 U55・小さく）+ 中の暗い板
+			Tile(W * 0.738f, Yp - H * 0.001f, W * 0.250f, H * 0.028f, FLinearColor(0.012f, 0.02f, 0.05f, 0.66f));
+			LookNineAt(W * 0.728f, Yp - H * 0.006f, W * 0.270f, H * 0.038f, TEXT("U55"));
+		}
+		else if (bV2) { Tile(W * 0.732f, Yp - H * 0.003f, W * 0.262f, H * 0.032f, FLinearColor(0.02f, 0.03f, 0.06f, 0.50f)); }
 		Text(W * 0.74f, Yp, K.Killer, K.KillerTeam >= 0 ? XGearCCCfg::TeamColor(K.KillerTeam, Mine) : FLinearColor::White);
 		Text(W * 0.84f, Yp, TEXT("✕"), FLinearColor(0.9f, 0.9f, 0.9f));
 		Text(W * 0.86f, Yp, K.Victim, XGearCCCfg::TeamColor(K.VictimTeam, Mine));
