@@ -1,0 +1,618 @@
+{
+ "ver": "v3",
+ "parts": [
+  {
+   "id": "U11",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_role/U11_role_assault.png",
+   "src_sha": "f923e636a762ddac",
+   "files": [
+    {
+     "name": "T_CC_U11",
+     "w": 256,
+     "h": 256,
+     "kb": 114,
+     "sha": "310b4aef82241039"
+    }
+   ]
+  },
+  {
+   "id": "U12",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_role/U12_role_defender.png",
+   "src_sha": "e5a740da50a2200d",
+   "files": [
+    {
+     "name": "T_CC_U12",
+     "w": 256,
+     "h": 256,
+     "kb": 140,
+     "sha": "93caf883709a078d"
+    }
+   ]
+  },
+  {
+   "id": "U13",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_role/U13_role_support.png",
+   "src_sha": "e4b387b1074b77cf",
+   "files": [
+    {
+     "name": "T_CC_U13",
+     "w": 256,
+     "h": 256,
+     "kb": 130,
+     "sha": "b386ab63317de788"
+    }
+   ]
+  },
+  {
+   "id": "U14",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_role/U14_role_operator.png",
+   "src_sha": "81ed7d12f59c593f",
+   "files": [
+    {
+     "name": "T_CC_U14",
+     "w": 256,
+     "h": 256,
+     "kb": 136,
+     "sha": "49f5fd425f1a7b18"
+    }
+   ]
+  },
+  {
+   "id": "U15",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_role/U15_role_jammer.png",
+   "src_sha": "15607fdd80878de9",
+   "files": [
+    {
+     "name": "T_CC_U15",
+     "w": 256,
+     "h": 256,
+     "kb": 134,
+     "sha": "1a16f3acd69ea4f9"
+    }
+   ]
+  },
+  {
+   "id": "U21",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U21_skill_assault_q.png",
+   "src_sha": "8a844412a7ab14e1",
+   "files": [
+    {
+     "name": "T_CC_U21",
+     "w": 256,
+     "h": 256,
+     "kb": 111,
+     "sha": "b4173ba78d1a2d93"
+    }
+   ]
+  },
+  {
+   "id": "U22",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U22_skill_assault_e.png",
+   "src_sha": "9c15781ebbae2c32",
+   "files": [
+    {
+     "name": "T_CC_U22",
+     "w": 256,
+     "h": 256,
+     "kb": 116,
+     "sha": "7dcb4e542f5e0649"
+    }
+   ]
+  },
+  {
+   "id": "U23",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U23_skill_assault_f.png",
+   "src_sha": "25eaec8293a204a9",
+   "files": [
+    {
+     "name": "T_CC_U23",
+     "w": 256,
+     "h": 256,
+     "kb": 123,
+     "sha": "d74afb2fe8e7a7ca"
+    }
+   ]
+  },
+  {
+   "id": "U24",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U24_skill_defender_q.png",
+   "src_sha": "51e60914f8c29e02",
+   "files": [
+    {
+     "name": "T_CC_U24",
+     "w": 256,
+     "h": 256,
+     "kb": 120,
+     "sha": "83d7fe6c425ab881"
+    }
+   ]
+  },
+  {
+   "id": "U25",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U25_skill_defender_e.png",
+   "src_sha": "447e8a70c8dddbd7",
+   "files": [
+    {
+     "name": "T_CC_U25",
+     "w": 256,
+     "h": 256,
+     "kb": 120,
+     "sha": "1f6400ff6d42bc09"
+    }
+   ]
+  },
+  {
+   "id": "U26",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U26_skill_defender_f.png",
+   "src_sha": "93520734b103590e",
+   "files": [
+    {
+     "name": "T_CC_U26",
+     "w": 256,
+     "h": 256,
+     "kb": 111,
+     "sha": "66c71883ca9d1aed"
+    }
+   ]
+  },
+  {
+   "id": "U27",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U27_skill_support_q.png",
+   "src_sha": "fc0a7f6caeda2dd9",
+   "files": [
+    {
+     "name": "T_CC_U27",
+     "w": 256,
+     "h": 256,
+     "kb": 105,
+     "sha": "b73c86960199be9e"
+    }
+   ]
+  },
+  {
+   "id": "U28",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U28_skill_support_e.png",
+   "src_sha": "7b986eae75e9cfd3",
+   "files": [
+    {
+     "name": "T_CC_U28",
+     "w": 256,
+     "h": 256,
+     "kb": 106,
+     "sha": "1dac5b1390d24497"
+    }
+   ]
+  },
+  {
+   "id": "U29",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U29_skill_support_f.png",
+   "src_sha": "c64cd9c7ca0e9364",
+   "files": [
+    {
+     "name": "T_CC_U29",
+     "w": 256,
+     "h": 256,
+     "kb": 101,
+     "sha": "8eb9c2a935ccb276"
+    }
+   ]
+  },
+  {
+   "id": "U41",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_status/U41_status_stun.png",
+   "src_sha": "c3f3c9fc3c2883c6",
+   "files": [
+    {
+     "name": "T_CC_U41",
+     "w": 128,
+     "h": 128,
+     "kb": 42,
+     "sha": "5f9f55ce5a653301"
+    }
+   ]
+  },
+  {
+   "id": "U42",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_status/U42_status_slow.png",
+   "src_sha": "90b085d68a4a0b86",
+   "files": [
+    {
+     "name": "T_CC_U42",
+     "w": 128,
+     "h": 128,
+     "kb": 44,
+     "sha": "79dfa7f0ecb32a64"
+    }
+   ]
+  },
+  {
+   "id": "U43",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_status/U43_status_seal.png",
+   "src_sha": "70d996a7309cbd74",
+   "files": [
+    {
+     "name": "T_CC_U43",
+     "w": 128,
+     "h": 128,
+     "kb": 38,
+     "sha": "e1ce9485d4415b40"
+    }
+   ]
+  },
+  {
+   "id": "U44",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_status/U44_status_armorbreak.png",
+   "src_sha": "f779c7d63b47be87",
+   "files": [
+    {
+     "name": "T_CC_U44",
+     "w": 128,
+     "h": 128,
+     "kb": 40,
+     "sha": "f084f03da5f791bf"
+    }
+   ]
+  },
+  {
+   "id": "U45",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_status/U45_status_marked.png",
+   "src_sha": "46e1418b5af4a7fe",
+   "files": [
+    {
+     "name": "T_CC_U45",
+     "w": 128,
+     "h": 128,
+     "kb": 37,
+     "sha": "4208443ba12ef78a"
+    }
+   ]
+  },
+  {
+   "id": "U51",
+   "kind": "frame",
+   "pot": true,
+   "src": "assets/ui/core_conquest/frame/U51_frame_skill.png",
+   "src_sha": "d67cef216348f457",
+   "hole": {
+    "box": [
+     0.11328125,
+     0.12890625,
+     0.8828125,
+     0.8828125
+    ],
+    "chamfer": [
+     0.3731,
+     0.1554,
+     0.4145,
+     0.1762
+    ],
+    "share": 0.5196
+   },
+   "files": [
+    {
+     "name": "T_CC_U51",
+     "w": 256,
+     "h": 256,
+     "kb": 98,
+     "sha": "ffbcf2c2b990d3bd"
+    }
+   ]
+  },
+  {
+   "id": "U52",
+   "kind": "nine",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/U52_frame_selfpanel.png",
+   "src_sha": "9159f7b0be799e85",
+   "margin": [
+    0.3,
+    0.5,
+    0.3,
+    0.5
+   ],
+   "files": [
+    {
+     "name": "T_CC_U52",
+     "w": 512,
+     "h": 313,
+     "kb": 130,
+     "sha": "5d7452084a70809d"
+    }
+   ]
+  },
+  {
+   "id": "U53",
+   "kind": "split",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/U53_frame_scoreboard.png",
+   "src_sha": "997c93500a80dda1",
+   "margin_L": [
+    0.17,
+    0.5,
+    0.26,
+    0.5
+   ],
+   "margin_R": [
+    0.26,
+    0.5,
+    0.17,
+    0.5
+   ],
+   "files": [
+    {
+     "name": "T_CC_U53_L",
+     "w": 320,
+     "h": 211,
+     "kb": 65,
+     "sha": "2e80392b7489e223"
+    },
+    {
+     "name": "T_CC_U53_R",
+     "w": 320,
+     "h": 211,
+     "kb": 65,
+     "sha": "6a6e9fa7b6605833"
+    }
+   ]
+  },
+  {
+   "id": "U54",
+   "kind": "nine",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/U54_frame_namecard.png",
+   "src_sha": "9cff3f0abc4bff57",
+   "margin": [
+    0.34,
+    0.5,
+    0.16,
+    0.5
+   ],
+   "files": [
+    {
+     "name": "T_CC_U54",
+     "w": 320,
+     "h": 117,
+     "kb": 41,
+     "sha": "8f4df589a26c2e08"
+    }
+   ]
+  },
+  {
+   "id": "U55",
+   "kind": "nine",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/U55_frame_warning.png",
+   "src_sha": "617898e5f4a6f252",
+   "margin": [
+    0.16,
+    0.5,
+    0.16,
+    0.5
+   ],
+   "files": [
+    {
+     "name": "T_CC_U55",
+     "w": 512,
+     "h": 163,
+     "kb": 71,
+     "sha": "ff10019c3ecea97a"
+    }
+   ]
+  },
+  {
+   "id": "U61",
+   "kind": "frame",
+   "pot": true,
+   "src": "assets/ui/core_conquest/map/U61_map_frame.png",
+   "src_sha": "c6f447010c492b05",
+   "hole": {
+    "box": [
+     0.099609375,
+     0.166015625,
+     0.900390625,
+     0.904296875
+    ],
+    "chamfer": [
+     0.2593,
+     0.2593,
+     0.2619,
+     0.2619
+    ],
+    "share": 0.5135
+   },
+   "files": [
+    {
+     "name": "T_CC_U61",
+     "w": 512,
+     "h": 512,
+     "kb": 268,
+     "sha": "89a5ff01fd9dcd45"
+    }
+   ]
+  },
+  {
+   "id": "U62",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/map/U62_map_core.png",
+   "src_sha": "1ca71c3307054fda",
+   "files": [
+    {
+     "name": "T_CC_U62",
+     "w": 128,
+     "h": 128,
+     "kb": 37,
+     "sha": "8a949aed01ea6695"
+    }
+   ]
+  },
+  {
+   "id": "U63",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/map/U63_map_subbase.png",
+   "src_sha": "27f22e024c70be10",
+   "files": [
+    {
+     "name": "T_CC_U63",
+     "w": 128,
+     "h": 128,
+     "kb": 39,
+     "sha": "127bde1a30b519f2"
+    }
+   ]
+  },
+  {
+   "id": "U64",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/map/U64_map_self.png",
+   "src_sha": "719beb0e8cd5f240",
+   "files": [
+    {
+     "name": "T_CC_U64",
+     "w": 64,
+     "h": 64,
+     "kb": 10,
+     "sha": "e392f625e3aef16e"
+    }
+   ]
+  },
+  {
+   "id": "U65",
+   "kind": "icon",
+   "pot": true,
+   "src": "assets/ui/core_conquest/map/U65_map_kill.png",
+   "src_sha": "05552c4bad937444",
+   "files": [
+    {
+     "name": "T_CC_U65",
+     "w": 128,
+     "h": 128,
+     "kb": 40,
+     "sha": "46ce32947e9eba63"
+    }
+   ]
+  },
+  {
+   "id": "U71",
+   "kind": "nine",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/U71_frame_rolecard.png",
+   "src_sha": "7d6bc39bf32d9f97",
+   "margin": [
+    0.5,
+    0.17,
+    0.5,
+    0.17
+   ],
+   "files": [
+    {
+     "name": "T_CC_U71",
+     "w": 480,
+     "h": 768,
+     "kb": 257,
+     "sha": "676c0be60d66925c"
+    }
+   ]
+  },
+  {
+   "id": "U72",
+   "kind": "wide",
+   "pot": false,
+   "src": "assets/ui/core_conquest/misc/U72_misc_victory.png",
+   "src_sha": "2523a51f5d4ed9d1",
+   "files": [
+    {
+     "name": "T_CC_U72",
+     "w": 1024,
+     "h": 593,
+     "kb": 679,
+     "sha": "5ec5fb5eeda8ef6f"
+    }
+   ]
+  },
+  {
+   "id": "U73",
+   "kind": "wide",
+   "pot": false,
+   "src": "assets/ui/core_conquest/misc/U73_misc_defeat.png",
+   "src_sha": "4fc6c40125a2bede",
+   "files": [
+    {
+     "name": "T_CC_U73",
+     "w": 1024,
+     "h": 474,
+     "kb": 577,
+     "sha": "f984aa96cc69fcc8"
+    }
+   ]
+  },
+  {
+   "id": "GLINT",
+   "kind": "gen",
+   "files": [
+    {
+     "name": "T_CC_Glint",
+     "w": 128,
+     "h": 32,
+     "kb": 1,
+     "sha": "eb727312ba5e131f"
+    }
+   ]
+  }
+ ],
+ "missing": [
+  "U30",
+  "U31",
+  "U32",
+  "U33",
+  "U34",
+  "U35",
+  "U36",
+  "U37",
+  "U38",
+  "U39",
+  "U40",
+  "U46"
+ ],
+ "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"
+}
