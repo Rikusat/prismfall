@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B5"
+VER = "BETA-B6"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -1048,7 +1048,10 @@ def make_ridge_silt_mat(name, mpc, gain):
     col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _mask(m, rg, -560, -120, **gsel), -420, -180)
     _out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     one_minus = _un(m, unreal.MaterialExpressionOneMinus, k, -360, 300)
-    _out(_mul(m, _mask(m, rg, -560, 60, aa=True), one_minus, -220, 200), unreal.MaterialProperty.MP_OPACITY)
+    # p248c: 雲の頂（CSeaRoot.x m）から上へ RidgeCol.a m かけて 0 → 1（なめらか）= 根元が硬い線で切れない
+    fade = _custom(m, "float f = saturate((Pw.z * 0.01 - Root.x) / max(1.0, Col.a)); return f * f * (3.0 - 2.0 * f);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, "RidgeFade",
+                   [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -900, 500)), ("Root", _mpc_vec(m, mpc, "CSeaRoot", -900, 600)), ("Col", _mpc_vec(m, mpc, "RidgeCol", -900, 700))], -560, 560)
+    _out(_mul(m, _mul(m, _mask(m, rg, -560, 60, aa=True), one_minus, -220, 200), fade, -80, 300), unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(m)
     eal.save_asset(path)
     return m

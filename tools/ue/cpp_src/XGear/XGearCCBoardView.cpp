@@ -1334,7 +1334,8 @@ void AXGearCCBoardView::TickBoardV2()
 				KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), FLinearColor(XGearLookLB::P(TEXT("CSeaShadeR"), LBC::CSeaShadeR) * SK, XGearLookLB::P(TEXT("CSeaShadeG"), LBC::CSeaShadeG) * SK, XGearLookLB::P(TEXT("CSeaShadeB"), LBC::CSeaShadeB) * SK, 1.f));
 				KI->SetVectorParameterValue(FName(TEXT("CSeaRoot")), FLinearColor(XGearLookLB::P(TEXT("CSeaRootZ"), LBC::CSeaRootZ), XGearLookLB::P(TEXT("CSeaRootH"), LBC::CSeaRootH), XGearLookLB::P(TEXT("CSeaRootN"), LBC::CSeaRootN),
 				                                                                   BoardV2On(4) ? XGearLookLB::P(TEXT("CSeaRootK"), LBC::CSeaRootK) : 0.f));
-				KI->SetVectorParameterValue(FName(TEXT("RidgeCol")), FLinearColor(XGearLookLB::P(TEXT("RidgeR"), LBC::RidgeR) * RK, XGearLookLB::P(TEXT("RidgeG"), LBC::RidgeG) * RK, XGearLookLB::P(TEXT("RidgeB"), LBC::RidgeB) * RK, 1.f));
+				KI->SetVectorParameterValue(FName(TEXT("RidgeCol")), FLinearColor(XGearLookLB::P(TEXT("RidgeR"), LBC::RidgeR) * RK, XGearLookLB::P(TEXT("RidgeG"), LBC::RidgeG) * RK, XGearLookLB::P(TEXT("RidgeB"), LBC::RidgeB) * RK,
+				                                                                   FMath::Max(1.f, XGearLookLB::P(TEXT("RidgeFarFade"), LBC::RidgeFarFade))));   // p248c: a = 遠い山の根元の溶ける高さ m（_SILT だけが読む）
 				{
 					// p248: 山の類ごとの明るさの倍率（遠くへ下げたとき = 霧で淡くなる分、遠い輪を暗く寄せる）
 					const bool bFar = GXGearCCRidgeFar != 0 && BoardV2On(2);

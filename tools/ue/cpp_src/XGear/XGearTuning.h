@@ -2827,13 +2827,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			//    p248（Ric 2026-11-23「遠くて小さくて暗い」）: 遠い山塊（R1〜R3）を盤面の原点から外へ（距離の倍率）・低く（雲の高さ RidgeFarZc m を軸にした高さの倍率）。
 			//    暗さ = 類ごとの明るさの倍率（R1 は 1）。距離の倍率の上限 = 2.1（R3 の外の縁 6,500 m × 2.1 = 13,650 m < 雲の円盤 14,000 m）。切る = xgear.CCRidgeFar 0
 			constexpr float RidgeFarR        = 1.9f;
-			constexpr float RidgeFarZ        = 0.6f;
+			constexpr float RidgeFarZ        = 0.8f;
 			constexpr float RidgeFarZ1       = 1.0f;     // R1（いちばん近い山塊）だけに掛ける高さの倍率
 			constexpr float RidgeFarZc       = -60.f;
-			constexpr float RidgeFarG1       = 1.00f;    // p248b: 遠くへ下げた版は霧を掛けない材 = 類ごとの明るさの倍率がそのまま暗さを決める（R1・R2・R3）
+			constexpr float RidgeFarFade     = 140.f;    // p248c: 雲の頂から上へ、この高さ m かけて不透明度 0 → 1（根元が霞から立ち上がる）
+			constexpr float RidgeFarG1       = 1.50f;    // p248b: 遠くへ下げた版は霧を掛けない材 = 類ごとの明るさの倍率がそのまま暗さを決める（R1・R2・R3）
 			constexpr float RidgeFarOp       = 1.00f;    //        不透明度（1 = 影絵そのまま / 下げると後ろの空が透ける）
-			constexpr float RidgeFarG2       = 1.20f;
-			constexpr float RidgeFarG3       = 1.45f;
+			constexpr float RidgeFarG2       = 1.90f;
+			constexpr float RidgeFarG3       = 2.40f;
 			constexpr float RidgeNearG2      = 1.35f;    // 前の置き方の倍率（18 の RIDGE_SIL_GAIN と同じ値）
 			constexpr float RidgeNearG3      = 1.75f;
 			//    p248（Ric 2026-11-23「往復を遅く」）: 争奪の揺れ = 1 往復の秒（前 = 約 0.57 秒）
