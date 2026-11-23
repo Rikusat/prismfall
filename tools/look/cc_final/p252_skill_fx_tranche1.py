@@ -285,8 +285,8 @@ REPAIR = r'''					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 
 						FVector Pr = Cf0 + FVector(160.f, 0.f, 0.f);
 						for (int32 k = 1; k <= 24; ++k)
 						{
-							const float A = 6.2831853f * float(k) / 24.f;
-							const FVector Cu = Cf0 + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 160.f;
+							const float Ang = 6.2831853f * float(k) / 24.f;
+							const FVector Cu = Cf0 + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 160.f;
 							Quad(Pr, Cu, FVector(0.f, 0.f, 8.f), Gr, Gr);
 							Pr = Cu;
 						}
