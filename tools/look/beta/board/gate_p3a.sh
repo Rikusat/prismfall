@@ -23,7 +23,9 @@ case "$K" in
   det)
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
     rc=$?
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_a/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    # 🔴 β P2（2026-11-24）: 基準を z_det_b へ（C-354 で坂の周回が 1 m 動いた = bot の道の網が変わった = z_det_a とは最初の行から違って当然）。
+    #    z_det_b = b_det_p2a（同じビルドの 2 本 b_det_p2a・b_det_p2b が 50 / 50 行 同じ = 決定論の証人）。z_det_a は控えとして残す
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_b/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
