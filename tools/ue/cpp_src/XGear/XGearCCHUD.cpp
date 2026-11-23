@@ -49,10 +49,31 @@ static int32 GXGearCCHud = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud(TEXT("xgear.CCHud"), GXGearCCHud,
 	TEXT("CC: 確認部屋のキー案内と自機の計器（1 = 既定 / 0 = 描かない = 撮影用）"));
 
+// 🔴 β P2（測り）: 見えを実秒で切り替える（[PERFW2] の 30 秒窓と同じ刻み = 同じランの A-B-A）。例 "2:3:2:3"。既定 空 = 切り替えない
+static FString GXGearCCHudSeq;
+static FAutoConsoleVariableRef CVarXGearCCHudSeq(TEXT("xgear.CCHudSeq"), GXGearCCHudSeq,
+	TEXT("CC β P2（測り）: xgear.CCHudLook を実秒で順に切り替える（例 2:3:2:3・1 段 = xgear.CCHudSeqSec 秒）。既定 空"), ECVF_Cheat);
+static float GXGearCCHudSeqSec = 30.f;
+static FAutoConsoleVariableRef CVarXGearCCHudSeqSec(TEXT("xgear.CCHudSeqSec"), GXGearCCHudSeqSec, TEXT("CC β P2（測り）: xgear.CCHudSeq の 1 段の実秒（既定 30 = [PERFW2] の 1 窓）"), ECVF_Cheat);
+
 void AXGearCCHUD::DrawHUD()
 {
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
+	if (!GXGearCCHudSeq.IsEmpty())
+	{
+		static double SeqT0 = -1.0; static int32 SeqIdx = -1;
+		if (SeqT0 < 0.0) { SeqT0 = FPlatformTime::Seconds(); }
+		TArray<FString> Vals;
+		GXGearCCHudSeq.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Vals, TEXT(":"), true);
+		const int32 Idx = FMath::Min(int32((FPlatformTime::Seconds() - SeqT0) / FMath::Max(1.0, double(GXGearCCHudSeqSec))), Vals.Num() - 1);
+		if (Idx != SeqIdx && Vals.IsValidIndex(Idx))
+		{
+			SeqIdx = Idx;
+			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudLook"))) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → xgear.CCHudLook %s（段 %d）"), FPlatformTime::Seconds() - SeqT0, *Vals[Idx], Idx);
+		}
+	}
 	bLookFrameOpen = false;
 	ON_SCOPE_EXIT { LookFrameEnd(); };   // 🔴 段 6 b: どの出口でも描く一覧を閉じる（開いていなければ UMG のウィジェットを空にする）
 	if (GXGearCCHud == 0 || !Canvas || !GEngine)
