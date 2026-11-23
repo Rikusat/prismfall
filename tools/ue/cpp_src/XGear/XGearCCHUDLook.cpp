@@ -1993,8 +1993,9 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
 	// ① 得点の帯
 	const float Hb = H * 0.042f;
-	LGlass(W * 0.330f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(CM.R, CM.G, CM.B, 0.85f), -1.f, true, FLinearColor(CM.R * 0.20f, CM.G * 0.20f, CM.B * 0.30f, 1.f));
-	LGlass(W * 0.526f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(CT.R, CT.G, CT.B, 0.85f), -1.f, true, FLinearColor(CT.R * 0.30f, CT.G * 0.16f, CT.B * 0.20f, 1.f));
+	// p270: お手本の帯はチームの色が鮮やか（b269 = 色を 0.2 倍まで落として鈍かった）= 0.45 倍 + 濃さ 0.55 + 縁 0.95
+	LGlass(W * 0.330f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CM, 0.30f).R, Lift(CM, 0.30f).G, Lift(CM, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CM.R * 0.45f, CM.G * 0.45f, CM.B * 0.60f, 1.f));
+	LGlass(W * 0.526f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CT, 0.30f).R, Lift(CT, 0.30f).G, Lift(CT, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CT.R * 0.60f, CT.G * 0.40f, CT.B * 0.45f, 1.f));
 	LGlass(W * 0.474f, 0.f, W * 0.052f, Hb * 0.88f, H * 0.006f, FLinearColor(1.f, 1.f, 1.f, 0.18f), 0.55f, false);
 	LLine(Canvas, W * 0.315f, Hb + 1.f, W * 0.685f, Hb + 1.f, FLinearColor(0.80f, 0.90f, 1.f, 0.35f), 1.f);
 	const float Sc = Sb * 2.15f, Ys = Hb * 0.5f - LTextH(Canvas, F, Sc) * 0.52f;
@@ -2086,8 +2087,9 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	auto HpCol = [](float K) { return K > 0.5f ? FLinearColor(0.40f, 0.95f, 0.60f, 0.95f) : (K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.95f) : FLinearColor(1.f, 0.38f, 0.32f, 0.95f)); };
 	const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);
 	// 札（役）
-	LGlass(W * 0.014f, H * 0.806f, W * 0.104f, H * 0.042f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.75f), -1.f, true, FLinearColor(CM.R * 0.20f, CM.G * 0.20f, CM.B * 0.30f, 1.f));
-	if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.047f, H * 0.827f, H * 0.034f, RoleEmblem(Ri), CM, 0.30f, 1.15f, 0.f, false, 1.f, 0.5f); }
+	// p270: 札 = 紋章の幅（b269 = お手本の幅 0.104 W に印 1 つで空に見えた = お手本の「アサルト」の字は消した分だけ縮める）
+	LGlass(W * 0.014f, H * 0.806f, W * 0.040f, H * 0.042f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.80f), 0.55f, true, FLinearColor(CM.R * 0.40f, CM.G * 0.40f, CM.B * 0.55f, 1.f));
+	if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.034f, H * 0.827f, H * 0.034f, RoleEmblem(Ri), CM, 0.30f, 1.15f, 0.f, false, 1.f, 0.5f); }
 	// 板
 	LGlass(W * 0.005f, H * 0.848f, W * 0.275f, H * 0.128f, H * 0.012f);
 	// 顔の窓
