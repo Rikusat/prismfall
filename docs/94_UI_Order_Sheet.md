@@ -42,6 +42,8 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
 
 ### 2.3 スキルのアイコン(15 + 特性 5)
 
+- 🔴 Ric 2026-11-23: **サポート(U27〜U29)から先のスキルの絵は、題材を結晶から「機体と光と技術」に替えて作った**(ディフェンダーまではコアの守りなので結晶の意匠)。
+
 アサルトの 3 つは名前が分かっているので先に書く。残りは **CC が docs/89 §4 の表から「名前・何をする技か・絵の言葉」を §2.3 に書き足す**(P0 で)。全部、同じ形の枠の中に絵を入れる。
 
 | ID | ロール・キー | 技 | 後ろに足す言葉 |
@@ -81,6 +83,7 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
 | U42 | 減速 | `Status icon: downward chevrons sinking into a crystal slab.` |
 | U43 | 封印 | `Status icon: a padlock formed from crystal rings with a broken signal wave.` |
 | U44 | 破甲 | `Status icon: a cracked shield fragment with shards flying off.` |
+| U45 | 見られている(印)(Ric 2026-11-23・会話で足した 1 枚)| `Status icon: an open crystal eye with a targeting reticle overlaid, small and bold.`(色 = cyan と violet・赤なし。U41〜U44 と同じ様式)。意味 = **自分の機体の位置が相手に見られている間**に出す: 影分身を撃って印が付いたとき(docs/89 の「撃った敵に印」)・オペレーターのリコンスキャンに入っているとき・追尾ドローンに張り付かれているとき。出すか・場所・時間 = CC の推し(自分が見られている事実は自分にだけ届けてよい・ジャマーの特性「薄い影」と矛盾しない出し方) |
 
 ### 2.5 枠と板(飾りの部分だけ・中身は空)
 
@@ -117,5 +120,6 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
   - 道具（P0 で用意した・UE なし・数秒）: `py -3 -X utf8 tools/ui/xgear_ui_accept.py` = 置かれた部品を全部確かめ、まだ無い ID を並べる（名前・置き場・形と大きさ・透過か黒の単色か・端の欠け・枠の中抜き・絵の大きさ・重さの見積もり）。`--selftest` = わざと壊した絵 9 種が名指しで落ちる。
   - 置き場は作ってある: `assets/ui/core_conquest/{style,icon_skill,icon_role,icon_status,frame,map,misc}/`。置くだけでよい（名前は ID で始める = 例 `U24_skill_defender_q.png`）。
   - 絵に字が入っていないかは機械で決めない = CC が絵を見て確かめる。
+  - 🔴 P2 の受け入れ(2026-11-23・CC): 置かれた 33 枚 = ❌ 0(⚠ 25 = 寸法が 1254 四方で決まりと違うだけ = 縮める)。**字の入った絵 0 枚**(CC が全部を並べた画で見た・U00 は様式の見本 = Ric の目標の画像と同じ 1 枚なので字があってよい)。道具の直し 3 つ: U45 を表に足した / U71 は `frame/` でも通す(Ric が置いた所)/ 枠の「中抜き」を **囲まれた穴(外接の箱の 40% 以上)** で測る(前の「画面の中央 30% 四方」は細い枠 U53〜U55 と U53 の真ん中の紋章の口を偽の ❌ にした)。まだ無い = U30〜U40・U46(Ric が作っている途中)。
 - 批評の流れ(docs/93 §3 と同じ)で採点し、届かない部品は「作り直しの言葉」を §2 の表に書き足して Ric に返す。
 - 軽さ: テクスチャの大きさと数を報告(docs/93 §4)。

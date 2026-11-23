@@ -10,7 +10,10 @@
   大きさ … 正方形 1024（アイコン・紋章・印）/ 横長 1536×1024（枠）/ 縦長 1024×1536（U71）
   透過  … アルファが在る・四隅が透明。無いときは「黒の単色の背景か」を見る（黒なら CC が抜ける = ⚠）
   欠け  … 絵が画面の端に触れていない（余白 ≥ 2%）。枠（9 スライス）は端に触れてよい
-  中抜き … 枠は中央が空（中央の 30% 四方の不透明が 5% 未満）
+  中抜き … 枠は中が空 = 絵の外接の箱の中で、外とつながらない（囲まれた）透明の面が箱の 40% 以上
+           （P2 で改めた: 前の「画面の中央 30% 四方」は、細い枠（U53〜U55 = 高さが画面の 4 割）と
+            真ん中の飾り（U53 の紋章の口）を「中が埋まっている」と数えた = 偽の ❌。囲まれた穴で測ると
+            Ric の枠 7 枚 = 0.66〜0.80・中を塗りつぶした板 = 0）
   量    … 絵が小さすぎない（不透明の外接の箱が画面の 35% 以上）
   重さ  … ファイルの大きさと、使う大きさ（縮めた後）の見積もり
 結果は表で出す。❌ が 1 つでも在れば終了コード 1。
@@ -21,7 +24,7 @@ import re
 import sys
 import tempfile
 
-from PIL import Image
+from PIL import Image, ImageDraw
 import numpy as np
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -41,7 +44,7 @@ _SK = ["アサルト Q ブレードラッシュ", "アサルト E アーマー�
 for i, n in zip(range(21, 41), _SK):
     SPEC["U%d" % i] = ("icon_skill", SQ, False, 256, n)
 SPEC["U46"] = ("icon_skill", SQ, False, 256, "オペレーター 右クリック 飛行")
-for i, n in zip(range(41, 45), ["麻痺", "減速", "封印", "破甲"]):
+for i, n in zip(range(41, 46), ["麻痺", "減速", "封印", "破甲", "見られている（印）"]):   # U45 = Ric 2026-11-23 の追記（docs/94 §2.4）
     SPEC["U%d" % i] = ("icon_status", SQ, False, 128, "状態 " + n)
 SPEC.update({
     "U51": ("frame", SQ, True, 256, "スキルの枠"),
@@ -54,7 +57,7 @@ SPEC.update({
     "U63": ("map", SQ, False, 64, "サブ拠点の印"),
     "U64": ("map", SQ, False, 64, "自機の印"),
     "U65": ("map", SQ, False, 128, "撃破の印"),
-    "U71": ("misc", TALL, True, 1024, "ロール選択の札の枠"),
+    "U71": (("frame", "misc"), TALL, True, 1024, "ロール選択の札の枠"),   # Ric は frame/ に置いた（枠の 1 つ）= どちらでも通す
     "U72": ("misc", WIDE, False, 1024, "勝ちの帯"),
     "U73": ("misc", WIDE, False, 1024, "負けの帯"),
 })
@@ -74,8 +77,9 @@ def check(path, group):
         return (uid, fn, "❌", ["この ID は docs/94 の表に無い"], {})
     g, shape, frame, use_px, what = SPEC[uid]
     bad, warn, num = [], [], {}
-    if g != group:
-        bad.append("置き場が違う（%s → %s）" % (group, g))
+    gs = g if isinstance(g, tuple) else (g,)
+    if group not in gs:
+        bad.append("置き場が違う（%s → %s）" % (group, " か ".join(gs)))
     try:
         im = Image.open(path)
         im.load()
@@ -126,11 +130,17 @@ def check(path, group):
     if max(box) < 0.35:
         bad.append("絵が小さい（外接の箱 %.0f%%）" % (100 * max(box)))
     if frame:
-        cy0, cy1, cx0, cx1 = int(h * 0.35), int(h * 0.65), int(w * 0.35), int(w * 0.65)
-        mid = float(solid[cy0:cy1, cx0:cx1].mean())
-        num["中央の不透明"] = "%.0f%%" % (100 * mid)
-        if mid > 0.05:
-            bad.append("枠の中央が空でない（%.0f%%）" % (100 * mid))
+        # 外接の箱の中で、箱の縁から透明の画素をたどって届かない透明の面 = 囲まれた穴（PIL の塗りつぶし = C の速さ）
+        crop = solid[y0:y1 + 1, x0:x1 + 1]
+        ch_, cw_ = crop.shape
+        m = np.zeros((ch_ + 2, cw_ + 2), np.uint8)
+        m[1:-1, 1:-1] = np.where(crop, 255, 0)
+        mi = Image.fromarray(m, "L")
+        ImageDraw.floodfill(mi, (0, 0), 128)
+        hole = float((np.asarray(mi)[1:-1, 1:-1] == 0).mean())
+        num["囲まれた穴"] = "%.0f%%" % (100 * hole)
+        if hole < 0.40:
+            bad.append("枠の中が空でない（囲まれた穴 %.0f%% < 40%%）" % (100 * hole))
     # 字が入っていないかは機械で決めない = 人と CC が絵を見る（docs/94 §0-3）
     if use_px:
         num["使う大きさ"] = "%d px（約 %d KB・圧縮なしの RGBA）" % (use_px, use_px * use_px * (4 if shape == SQ else 3) // 1024)
@@ -209,9 +219,12 @@ def selftest():
     save(icon(pad=0.40), "icon_role", "U12_role_defender.png")                  # 小さい
     save(icon(size=(1536, 1024)), "icon_status", "U41_status_stun.png")         # 形が違う
     save(icon(), "icon_role", "U24_skill_defender_q.png")                       # 置き場が違う
-    full = frame()
-    full[380:640, 560:980] = (90, 80, 200, 255)                                 # 枠の中央に絵が残っている
-    save(full, "frame", "U53_score_panel.png")
+    filled = np.zeros((1024, 1536, 4), np.uint8)
+    filled[300:720, 60:1476] = (90, 80, 200, 255)                               # 中を塗りつぶした板（外は透過・中抜きでない）
+    save(filled, "frame", "U53_score_panel.png")
+    tall = frame(size=(1024, 1536))
+    save(tall, "frame", "U71_frame_rolecard.png")                               # 良い（U71 は frame/ でも通す）
+    save(icon(), "icon_status", "U45_status_marked.png")                        # 良い（U45 = Ric の追記）
     save(icon(), "map", "U99_unknown.png")                                      # 表に無い ID
     save(icon(), "map", "core mark.png")                                        # 名前が形でない
     rows = scan(tmp)
@@ -220,8 +233,8 @@ def selftest():
         by.setdefault(uid, []).append((mark, " / ".join(why)))
     # 予想 = (印, 理由に入っているはずの言葉) = 別の理由で落ちたら通さない
     want = {"U21": ("✅", ""), "U52": ("✅", ""), "U22": ("⚠", "黒の単色"), "U23": ("❌", "背景が黒でもない"), "U11": ("❌", "端に触れている"),
-            "U12": ("❌", "絵が小さい"), "U41": ("❌", "形が違う"), "U24": ("❌", "置き場が違う"), "U53": ("❌", "中央が空でない"),
-            "U99": ("❌", "表に無い"), "?": ("❌", "名前が決まりの形でない")}
+            "U12": ("❌", "絵が小さい"), "U41": ("❌", "形が違う"), "U24": ("❌", "置き場が違う"), "U53": ("❌", "中が空でない"),
+            "U99": ("❌", "表に無い"), "?": ("❌", "名前が決まりの形でない"), "U71": ("✅", ""), "U45": ("✅", "")}
     ok = True
     for uid, (mk, word) in want.items():
         g = by.get(uid, [("(無い)", "")])[0]

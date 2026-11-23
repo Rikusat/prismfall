@@ -17,8 +17,9 @@
 #   段は**暫定で番号順**（2 → A → 3）。🔴 **順番は Ric が INSPECT で入れ替えて決める**。
 #   leviathan1-1 / leviathan2-2 は候補へ戻した（leviathan_A = leviathan2-2 と同一ファイル）。
 #   ⚪ 降ろしたものは**消していない**（資産もコードも消さない）。
-paleblue_baloon|1|leviathan2.glb|🔴 v182 採用（段は**暫定で番号順** 2 → A → 3。順番は Ric が INSPECT で決める）
-paleblue_baloon|2|leviathan_A.glb|🔴 v182 採用（暫定 段2）
+paleblue_baloon|1|leviathan_A.glb|🔴 v185 INSPECT で段1 へ割当
+#paleblue_baloon|1|leviathan2.glb|⚪ v185 INSPECT で段1 から降ろした（消していない）
+#paleblue_baloon|2|leviathan_A.glb|⚪ v187 段1 へ移したので元の段2 から降ろした（消していない）
 paleblue_baloon|3|leviathan3.glb|🔴 v182 採用（暫定 段3）
 # ── 🔴 v190: yellow_baloon を受け入れた（Ric 配置 3/3）──
 #   家族色 = **43.7°**（🔴 テクスチャの実測。docs/73 §2.1「機体はテクスチャが正」）。
@@ -28,9 +29,11 @@ paleblue_baloon|3|leviathan3.glb|🔴 v182 採用（暫定 段3）
 #   🔴 段は**暫定で付番どおり**。順番は Ric が INSPECT で決め直す。
 #   🔴 綴り: 段2 のファイルは `tempest2.glb`（**tempest ではない**）。
 #      Ric の配置そのままにしてある（勝手に改名しない / v179 の作法）。
-yellow_baloon|1|tempest1.glb|🔴 v190 採用（暫定 段1 / hue 42.5）
-yellow_baloon|2|tempest2.glb|🔴 v190 採用（暫定 段2 / hue 46.3）✅ v191 改名済み
-yellow_baloon|3|tempest3.glb|🔴 v190 採用（暫定 段3 / hue 42.5）
+#yellow_baloon|1|tempest1.glb|⚪ v187 段3 へ移したので元の段1 から降ろした（消していない）
+#yellow_baloon|2|tempest2.glb|⚪ v187 段3 へ移したので元の段2 から降ろした（消していない）
+yellow_baloon|3|tempest1.glb|🔴 v185 INSPECT で段3 へ割当
+#yellow_baloon|3|tempest2.glb|⚪ v185 INSPECT で段3 から降ろした（消していない）
+#yellow_baloon|3|tempest3.glb|⚪ v185 INSPECT で段3 から降ろした（消していない）
 # ── 候補（採用していない。INSPECT の一覧には出すが登録簿の採用件数には数えない）──
 # 🔴 v178: 段 0 = **段の付番が無い**（未定）。ラベルに「段未定」と出る。
 #   着せ替えは段 1 相当で行う（EvoStage は 1〜3 にしか置けない）が、
