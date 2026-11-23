@@ -2830,6 +2830,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float RidgeFarZ        = 0.6f;
 			constexpr float RidgeFarZ1       = 1.0f;     // R1（いちばん近い山塊）だけに掛ける高さの倍率
 			constexpr float RidgeFarZc       = -60.f;
+			constexpr float RidgeFarG1       = 1.00f;    // p248b: 遠くへ下げた版は霧を掛けない材 = 類ごとの明るさの倍率がそのまま暗さを決める（R1・R2・R3）
+			constexpr float RidgeFarOp       = 1.00f;    //        不透明度（1 = 影絵そのまま / 下げると後ろの空が透ける）
 			constexpr float RidgeFarG2       = 1.20f;
 			constexpr float RidgeFarG3       = 1.45f;
 			constexpr float RidgeNearG2      = 1.35f;    // 前の置き方の倍率（18 の RIDGE_SIL_GAIN と同じ値）

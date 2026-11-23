@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B4"
+VER = "BETA-B5"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -110,7 +110,7 @@ def ensure_mpc(emis_k, moss=None, look=None):
                     # 🔴 β（Ric 2026-11-22〜23）: 雲海（尺・起伏の陰影・流れ m/s・細かい模様）/ 明るい側・暗い側の色 / 根元を雲へ溶かす（雲の頂 z m・溶ける高さ m・むら m・量 0〜1）/ 遠景の山の影絵の色
                     ("CSeaA", CSEA_A), ("CSeaLit", CSEA_LIT), ("CSeaShade", CSEA_SHADE), ("CSeaRoot", CSEA_ROOT), ("RidgeCol", RIDGE_COL),
                     # p248: 遠景の山の影絵の、類ごとの明るさの倍率（x = R1・y = R2・z = R3）。C++ が書く（山を遠くへ下げたとき、暗さを保つ）
-                    ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 0.0))):
+                    ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 1.0))):      # a = 霧を掛けない写しの不透明度
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -1029,6 +1029,26 @@ def make_ridge_sil_mat(name, mpc, gain):
     col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _mask(m, _mpc_vec(m, mpc, "RidgeGain", -700, -120), -560, -120, **gsel), -420, -180)
     _out(_lerp(m, col, _mask(m, sea, -560, 0, rr=True, gg=True, bb=True), k, -260, -60), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     _out(_k3(m, (0.0, 0.0, 0.0), -260, -300), unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def make_ridge_silt_mat(name, mpc, gain):
+    """p248b: 遠くへ下げた山の影絵（半透明・無灯火・霧を掛けない）= 距離で淡くならない。色 = MPC RidgeCol × RidgeGain の類の成分 / 不透明度 = RidgeGain.a × (1 − 根元の溶け)"""
+    m, path = _new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    try_props(m, [("use_translucency_vertex_fog", False), ("apply_cloud_fogging", False)], name)
+    sea = _custom(m, "return float4(lerp(Shade.rgb, Lit.rgb, 0.4), 0.5);", unreal.CustomMaterialOutputType.CMOT_FLOAT4, "CSeaFlat",
+                  [("Lit", _mpc_vec(m, mpc, "CSeaLit", -1400, 100)), ("Shade", _mpc_vec(m, mpc, "CSeaShade", -1400, 200))], -900, 0)
+    k = _csea_root(m, mpc, sea, -500, 300)
+    gsel = {"r": dict(rr=True), "g": dict(gg=True), "b": dict(bb=True)}[gain]
+    rg = _mpc_vec(m, mpc, "RidgeGain", -700, -120)
+    col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _mask(m, rg, -560, -120, **gsel), -420, -180)
+    _out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    one_minus = _un(m, unreal.MaterialExpressionOneMinus, k, -360, 300)
+    _out(_mul(m, _mask(m, rg, -560, 60, aa=True), one_minus, -220, 200), unreal.MaterialProperty.MP_OPACITY)
     mel.recompile_material(m)
     eal.save_asset(path)
     return m
@@ -2536,6 +2556,8 @@ def build_one(js_path):
             mat = make_mat(f"M_CCK_{name}_{cls}", dict(c, neon=(cls in ("MARK", "MARK2"))), mpc, line=(cls in LB_LINE))
         if cls in RIDGE_SIL_GAIN:
             make_ridge_sil_mat(f"M_CCK_{name}_{cls}_SIL", mpc, {"RIDGE1": "r", "RIDGE1F": "r", "RIDGE2": "g", "RIDGE3": "b"}[cls])      # 🔴 β: 遠景の山の影絵（C++ が xgear.CCBoardV2 のビット 2 で差し替える）
+            if cls != "RIDGE1":      # p248b: 遠くへ下げる類（RIDGE1F・RIDGE2・RIDGE3）だけ = 霧を掛けない写し
+                make_ridge_silt_mat(f"M_CCK_{name}_{cls}_SILT", mpc, {"RIDGE1F": "r", "RIDGE2": "g", "RIDGE3": "b"}[cls])
             rep["ridge_sil_mats"] = rep.get("ridge_sil_mats", 0) + 1
         if cls == "CLOUD":
             make_cloud_sea_mat(f"M_CCK_{name}_{cls}_SEA", mpc)      # 🔴 β: 外の雲海 = 雲海の式（C++ が xgear.CCBoardV2 のビット 1 で差し替える）

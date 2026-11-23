@@ -1196,6 +1196,9 @@ void AXGearCCBoardView::ApplyRidgeFar()
 		if (!T0.GetLocation().IsNearlyZero(1.f) || !T0.GetScale3D().Equals(FVector::OneVector, 1e-3)) { ++NOff; }   // 18 は原点・倍率 1 で置く（違えば名指し）
 		const float Kz = KZ * (Ring == 1 ? KZ1 : 1.f);
 		if (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }
+		// p248b: 半透明の写しのとき = Nanite を使わない（半透明は Nanite で描けない）・ほかの半透明（結晶・霧の層）より先に、遠い輪から描く
+		C->SetDisallowNanite(bFar);
+		C->SetTranslucentSortPriority(bFar ? (-90 - Ring) : 0);   // 空の層（-100）より後・霧の層と結晶（0 以上）より先
 		It->SetActorScale3D(T0.GetScale3D() * FVector(KR, KR, Kz));
 		It->SetActorLocation(T0.GetLocation() + FVector(0.f, 0.f, ZcCm * (1.f - Kz)));
 		const FBoxSphereBounds B = C->CalcBounds(C->GetComponentTransform());
@@ -1335,8 +1338,9 @@ void AXGearCCBoardView::TickBoardV2()
 				{
 					// p248: 山の類ごとの明るさの倍率（遠くへ下げたとき = 霧で淡くなる分、遠い輪を暗く寄せる）
 					const bool bFar = GXGearCCRidgeFar != 0 && BoardV2On(2);
-					KI->SetVectorParameterValue(FName(TEXT("RidgeGain")), FLinearColor(1.f, bFar ? XGearLookLB::P(TEXT("RidgeFarG2"), LBC::RidgeFarG2) : LBC::RidgeNearG2,
-					                                                                    bFar ? XGearLookLB::P(TEXT("RidgeFarG3"), LBC::RidgeFarG3) : LBC::RidgeNearG3, 0.f));
+					KI->SetVectorParameterValue(FName(TEXT("RidgeGain")), FLinearColor(bFar ? XGearLookLB::P(TEXT("RidgeFarG1"), LBC::RidgeFarG1) : 1.f, bFar ? XGearLookLB::P(TEXT("RidgeFarG2"), LBC::RidgeFarG2) : LBC::RidgeNearG2,
+					                                                                    bFar ? XGearLookLB::P(TEXT("RidgeFarG3"), LBC::RidgeFarG3) : LBC::RidgeNearG3,
+					                                                                    bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarOp"), LBC::RidgeFarOp), 0.f, 1.f) : 1.f));
 				}
 				KI->GetVectorParameterValue(FName(TEXT("CSeaA")), RbA);
 				KI->GetVectorParameterValue(FName(TEXT("CSeaRoot")), RbRoot);
@@ -1575,7 +1579,9 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		else if (BoardName && IsKitBoard() && BoardV2On(2) && !bAssetActor && !bPxActor && (Cls == TEXT("RIDGE1") || Cls == TEXT("RIDGE2") || Cls == TEXT("RIDGE3") || Cls == TEXT("RIDGE1F")))
 		{
 			// 🔴 p227（Ric 2026-11-22〜23）: 遠景の山 = 暗い影絵（18 の M_CCK_<盤面>_<類>_SIL = 無灯火の 1 色 = 面の境目が出ない・根元は雲へ）。切れば前の材
-			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_SIL"), **BoardName, *Cls);
+			// p248b: 遠くへ下げた類（RIDGE1F・RIDGE2・RIDGE3）= 霧を掛けない半透明の写し _SILT（不透明の面は霧で淡くなる = 「暗さを保つ」に届かなかった）。前の置き方は _SIL のまま
+			const bool bSilT = GXGearCCRidgeFar != 0 && Cls != TEXT("RIDGE1");
+			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_%s"), **BoardName, *Cls, bSilT ? TEXT("SILT") : TEXT("SIL"));
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NRidgeSil; } else { ++NLAMiss; }
 		}
