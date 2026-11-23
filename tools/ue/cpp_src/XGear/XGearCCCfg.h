@@ -57,6 +57,8 @@ namespace XGearCCCfg
 	float HeadMul();                    // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）
 	int32 BlueCandIdx();
 	int32 HudLook();                    // 🔴 段 6 b: 試合の HUD の見え（xgear.CCHudLook・既定 1 / 0 = 前の見え）
+	bool NetWaitAllow();                // p250c: 入力の列が空で貸しが上限のとき、遅い時計の許しで待つ（xgear.CCNetWaitAllow・既定 1・サーバーだけが読む）
+	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）
 	int32 FxP1();                       // docs/93 P1: 効果のビット（xgear.CCFxP1・既定 7・1 倒れる絵 / 2 弾の筋・当たり・砲口 / 4 機体の色分け / 8 スキル = 8 は予約 / 16 素材つきの版〔爆発のコマ送り・弾の尾・機体の部品〕= 既定は切）
 	int32 FxLook();                     // 🔴 段 6 b: 帯・見せ弾・火花の見え（xgear.CCFxLook・既定 1 / 0 = 前）
 	FLinearColor TeamColor(int32 Team, int32 LocalTeam);   // 相対色: LocalTeam = 青の候補 / ほか = 赤

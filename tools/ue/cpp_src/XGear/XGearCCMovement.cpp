@@ -74,9 +74,6 @@ static float GXGearCCEdgeAlign = 4.f;
 static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
 	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
 static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
-// 🔴 p250（docs/59 C-352 の直し）: 列が空で貸しが上限のとき、遅い時計の許し（1 秒に 1 つ・上限 2）が在れば 1 刻み待つ（1 = 既定 / 0 = 前 = 当て推量で踏む）
-static int32 GCCNetWaitAllow = 1;
-static FAutoConsoleVariableRef CVarCCNetWaitAllow(TEXT("xgear.CCNetWaitAllow"), GCCNetWaitAllow, TEXT("CC net (C-352): when the input queue is empty and the wait debt is at its cap, wait one step if a slow-clock allowance is left (1 = default / 0 = previous = guess)"), ECVF_Cheat);
 static int32 GXGearCCWallLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCWallLog(TEXT("xgear.CCWallLog"), GXGearCCWallLog, TEXT("CC instrument: 1 = log every wall hit (position, what was hit, normal). Default 0"));
 static int32 WallLogN = 0;
@@ -830,7 +827,8 @@ void UXGearCCMovement::ConsumeServerInput()
 
 int32 UXGearCCMovement::ServerPlan()
 {
-	// 🔴 機体の時間 = サーバーの時間（± 貸し 12 刻み = 0.1 秒 + 遅い時計の許し 1 秒に 1 つ）。持ち主が入力を止めても、待てる合計は貸しの上限まで（監査 B-1）
+	// 🔴 機体の時間 = サーバーの時間（± 貸し 12 刻み = 0.1 秒 + 遅い時計の許し 1 秒に 1 つ）。持ち主が入力を止めて待たせられる量 = 貸し 12 刻み + 許し（1 秒に 1 つ・貯め 2 まで）。
+	//    p250 から、貸しが上限の間も許しが残っていれば 1 刻み待つ（許しで待った分は貸しに数えない = 追い付きで返らない）= 機体の刻みがサーバーの刻みより少なくなる量は 12 + 経過秒 まで（率 0.83%・監査 β P3b B-1）
 	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq)   // 当て推量で済ませた番号が遅れて届いた
 	{
 		const int32 LateBy = int32(AckSeq - InQueue[0].Seq);   // p248（計器）: 何刻み遅れたか
@@ -868,7 +866,7 @@ int32 UXGearCCMovement::ServerPlan()
 		++QwSkip;   // p248（計器）
 		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）。貸しが上限なら待たない
 	}
-	if (GCCNetWaitAllow != 0 && SkipRun < CCNetSkipMax && ClockAllow > 0)
+	if (bNetWaitAllow && SkipRun < CCNetSkipMax && ClockAllow > 0)   // 口 = 設定の表（xgear.CCNetWaitAllow）を機体が書いた欄
 	{
 		// 🔴 p250（C-352）: 貸しが上限に張り付いた後も、遅い時計の許し（1 秒に 1 つ）の分だけは待つ = 当て推量 → 遅れて捨てる のくり返しで減った列の溜めが戻る。
 		//    待てる合計 = 貸し 12 刻み + 1 秒に 1 刻み（前からの「遅い時計の許し」と同じ率・追い付きと同じ財布から払う）

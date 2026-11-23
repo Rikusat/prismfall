@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v26"   # v26 = p246（爆発を濃く短く・Kill3 の粒）/ v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v27"   # v27 = p251（薄い半透明の破片 ShardGlass + SM_CC_VfxShard2・爆発の絵 Boom2 = 衝撃の輪）/ v26 = p246（爆発を濃く短く・Kill3 の粒）/ v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -253,6 +253,55 @@ def make_mat_shard_mesh(team, mpc):
     return path
 
 
+SHARD_GLASS_HLSL = (
+    # p251（Ric 2026-11-23「破片は薄くして透明感」）: N = 法線（世界）・V = カメラへの向き・UV.x = 剥片の縁 0 → 中 1・Team。
+    #   面の中 = 透けたチームの色（不透明度 0.30）/ 縁 = 濃い色の線（0.85）= 白い盤面の前で沈まない / 斜めの面 = 色が濃く光る / 光る向きの面 = 白いきらめき
+    "float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
+    " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V))); float fres = pow(1.0 - ndv, 2.2);"
+    " float edge = 1.0 - smoothstep(0.0, 0.24, UV.x);"
+    " float3 L = normalize(float3(-0.55, 0.60, 0.40)); float g = pow(abs(dot(n, L)), 14.0);"
+    " float3 deep = sat * 0.55 + float3(0.06, 0.01, 0.16);"
+    " float3 body = sat * 2.2;"
+    " float3 col = lerp(body, deep, edge * 0.85) + sat * (3.0 * fres) + float3(1.0, 1.0, 1.0) * (6.0 * g);"
+    " float a = saturate(0.30 + 0.55 * edge + 0.40 * fres + g);"
+    " return float4(col, a);")
+
+
+def make_mat_shard_glass(team, mpc):
+    """p251: 薄い結晶のかけら（半透明・光を受けない・両面）= メッシュの粒と残骸の部品の両方で使う"""
+    name = f"M_CC_Vfx_ShardGlass_{team}"
+    path = f"{DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
+    cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1300, 120)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, 240)
+    tm = team_node(m, team, mpc, -1500, 400)
+    cu = custom(m, SHARD_GLASS_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["N", "V", "UV", "Team"], -900, 100, "CCVfxShardGlass")
+    link(nw, "", cu, "N", name)
+    link(cv, "", cu, "V", name)
+    link(tc, "", cu, "UV", name)
+    link(tm, "", cu, "Team", name)
+    rgb = ex(m, unreal.MaterialExpressionComponentMask, -600, 40)
+    rgb.set_editor_property("r", True); rgb.set_editor_property("g", True); rgb.set_editor_property("b", True); rgb.set_editor_property("a", False)
+    link(cu, "", rgb, "", name)
+    al = ex(m, unreal.MaterialExpressionComponentMask, -600, 220)
+    al.set_editor_property("r", False); al.set_editor_property("g", False); al.set_editor_property("b", False); al.set_editor_property("a", True)
+    link(cu, "", al, "", name)
+    if not mel.connect_material_property(expk(m, rgb), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
 def make_mat_ghost(team, mpc):
     """倒れた姿の写し（不透明・光を受けない・チームの色の濃い光 + 縁の白）"""
     name = f"M_CC_Vfx_Ghost_{team}"
@@ -408,9 +457,11 @@ P2_HLSL = {
                 " float3 col = lerp(sat * GB * (0.75 + 0.5 * s.g), float3(1.0, 1.0, 1.0) * GC, saturate(s.r * 1.3));"
                 " return float4(col, saturate(s.a * 1.25) * PC.a);",
 }
-P2_GB = {"Boom": 3.0, "TracerS2": 2.4}
-P2_GC = {"Boom": 11.0, "TracerS2": 6.5}
-P2_TEX = {"Boom": "T_CC_VfxBoom", "TracerS2": "T_CC_VfxTail"}
+# p251: Boom2 = 衝撃の輪の絵（R = 輪の外の縁の細い白・G = 切り子の面と輪の体・B = 割れ目の線・A = 不透明度）。式は Boom と同じ・濃い色を強く・白を弱く
+P2_HLSL["Boom2"] = P2_HLSL["Boom"].replace("sat * 0.22 + float3(0.02, 0.005, 0.05)", "sat * 0.34 + float3(0.03, 0.005, 0.08)")
+P2_GB = {"Boom": 3.0, "TracerS2": 2.4, "Boom2": 2.6}
+P2_GC = {"Boom": 11.0, "TracerS2": 6.5, "Boom2": 8.0}
+P2_TEX = {"Boom": "T_CC_VfxBoom", "TracerS2": "T_CC_VfxTail", "Boom2": "T_CC_VfxBoom2"}
 
 
 def make_mat_p2(shape, team, mpc):
@@ -433,7 +484,7 @@ def make_mat_p2(shape, team, mpc):
     to.set_editor_property("texture", tex)
     to.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     names = ["UV", "Team", "PC", "Tex"]
-    if shape == "Boom":
+    if shape in ("Boom", "Boom2"):
         names += ["Rt", "Pp"]
     code = P2_HLSL[shape].replace("GB", "%.2f" % P2_GB[shape]).replace("GC", "%.2f" % P2_GC[shape])
     cu = custom(m, code, unreal.CustomMaterialOutputType.CMOT_FLOAT4, names, -1000, 100, f"CCVfxP2{shape}")
@@ -441,7 +492,7 @@ def make_mat_p2(shape, team, mpc):
     link(tm, "", cu, "Team", name)
     link(pc, "RGBA", cu, "PC", name)
     link(to, "", cu, "Tex", name)
-    if shape == "Boom":
+    if shape in ("Boom", "Boom2"):
         link(ex(m, unreal.MaterialExpressionParticleRelativeTime, -1300, 760), "", cu, "Rt", name)
         link(ex(m, unreal.MaterialExpressionParticlePositionWS, -1300, 860), "", cu, "Pp", name)
     rgb = ex(m, unreal.MaterialExpressionComponentMask, -700, 40)
@@ -502,7 +553,8 @@ def main():
     mats += [make_mat_shard_mesh(team, mpc) for team in ("A", "F")]
     mats.append(make_mat_white())
     mats += [make_mat_ghost(team, mpc) for team in ("A", "F")]
-    mats += [make_mat_p2(shape, team, mpc) for shape in ("Boom", "TracerS2") for team in ("A", "F")]   # p237
+    mats += [make_mat_p2(shape, team, mpc) for shape in ("Boom", "TracerS2", "Boom2") for team in ("A", "F")]   # p237・p251
+    mats += [make_mat_shard_glass(team, mpc) for team in ("A", "F")]   # p251
     unreal.log_warning(f"[CC-VFXB] 材 {len(mats)} 個・消した古い効果 {n_del}")
     rep = unreal.XGearCCVfxBuild.build_all()
     head = rep.split("\n")[0]

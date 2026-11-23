@@ -2102,6 +2102,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		if (Want == EM::ServerRemote) { Move->ResetNet(); }
 		Move->NetMode = Want;
 	}
+	if (Want == EM::ServerRemote) { Move->bNetWaitAllow = XGearCCCfg::NetWaitAllow(); }   // p250c: 口は設定の表・運動は欄だけ読む
 	NetAge += Dt;
 	// ---- サーバー: 姿を書く（複製は 30 /s）----
 	if (NM != NM_Client && NM != NM_Standalone)
@@ -2360,6 +2361,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		       GetPlayerState() ? *GetPlayerState()->GetPlayerName() : TEXT("?"));
 		ServerRequestRole(uint8(FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)));
 	}
+#if !UE_BUILD_SHIPPING   // 監査 β P3b L-3: 試しの口のコードは出荷の版に入れない
 	if (GCCNetHitchMs > 0.f && Move && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn && Move->CliHitchDone < GCCNetHitchN
 	    && GetWorld()->GetTimeSeconds() >= GCCNetHitchAt + float(Move->CliHitchDone) * GCCNetHitchEvery)
 	{
@@ -2369,6 +2371,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		       *GetName(), GCCNetHitchMs, Move->CliHitchDone, GCCNetHitchN, GetWorld()->GetTimeSeconds(), Move->InSeq);
 		FPlatformProcess::Sleep(GCCNetHitchMs / 1000.f);
 	}
+#endif
 	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);
 	TickNet(DeltaSeconds);   // 🔴 段 2: 網の役を決める・他機の姿を置く・入力を送る（スタンドアロンでは何もしない）

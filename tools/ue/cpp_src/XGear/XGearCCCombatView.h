@@ -51,6 +51,10 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> WreckMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatA;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatF;
+	// p251: 薄い半透明の剥片（xgear.CCFxShard 1）
+	UPROPERTY() TObjectPtr<UStaticMesh> WreckMesh2;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WreckGlassA;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WreckGlassF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;

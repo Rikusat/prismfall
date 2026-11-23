@@ -81,7 +81,7 @@ def audit(src, reg):
     row("n3_move_reads_clock", "N-3", n, w, "運動の中で手元の時刻を読む所")
     n, w = count(F, mv, r"FMath::(F?Rand|RandRange|VRand|SRand)")
     row("n3_move_random", "N-3", n, w, "運動の中の乱数")
-    n, w = count(F, mv, r"\bGXGearCC\w+")
+    n, w = count(F, mv, r"\bG(XGear)?CC[A-Z]\w+")      # 監査 β P3b B-2: GCC… の名前の cvar の変数も数える（p250 の GCCNetWaitAllow が素通りした）
     row("n3_move_cvar_reads", "N-3", n, w, "運動のファイルで cvar の変数に触る所（食い違うと壊れる = 表へ移す）")
     n, w = count(F, mv, r"IsLocallyControlled\(|IsPlayerControlled\(")
     row("n14_move_local_branch", "N-14", n, w, "運動を「自分の機体かどうか」で分ける枝")
@@ -219,6 +219,7 @@ def selftest(reg):
         cases = [
             ("n3_move_reads_input", "XGearCCMovement.cpp", "\nstatic void _T1(APlayerController* PC) { PC->IsInputKeyDown(EKeys::W); }\n"),
             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
+            ("n3_move_cvar_reads", "XGearCCMovement.cpp", "\nstatic int32 GCCNetTestKnob = 1;\n"),   # 監査 β P3b B-2: GXGearCC で始まらない名前の cvar の変数
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T8(AXGearCCWall* W) { W->Mask = 31; }\n"),

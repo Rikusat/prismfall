@@ -151,8 +151,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
 		if (APlayerController* PCw = W->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
 		const FVector At = Cp + Cr.Vector() * 600.f;
-		UMaterialInterface* Wm[5] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get(), WhiteMat.Get() };
-		for (int32 k = 0; k < 5 && WreckMesh; ++k)
+		UMaterialInterface* Wm[7] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get(), WhiteMat.Get(), WreckGlassA.Get(), WreckGlassF.Get() };   // p251: 剥片の材も用意させる
+		for (int32 k = 0; k < 7 && WreckMesh; ++k)
 		{
 			int32 Ci = -1;
 			UStaticMeshComponent* C = Wm[k] ? TakeComp(ChunkPool, Ci, 28) : nullptr;
@@ -689,6 +689,11 @@ void AXGearCCCombatView::LoadWreckAssets()
 		WreckMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard.SM_CC_VfxShard"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WreckMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardMesh_A.M_CC_Vfx_ShardMesh_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WreckMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardMesh_F.M_CC_Vfx_ShardMesh_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// p251: 薄い半透明の剥片（content 22 v27）。無ければ前の破片で出す（名指しする）
+		WreckMesh2 = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard2.SM_CC_VfxShard2"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		WreckGlassA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardGlass_A.M_CC_Vfx_ShardGlass_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		WreckGlassF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardGlass_F.M_CC_Vfx_ShardGlass_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!WreckMesh2 || !WreckGlassA || !WreckGlassF) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 薄い剥片の資産が無い（メッシュ %d・材 %d / %d）= 前の破片で出す・content の工程 22 を回す"), WreckMesh2 ? 1 : 0, WreckGlassA ? 1 : 0, WreckGlassF ? 1 : 0); }
 		// 写し = チームの色の濃い光（白い写しは白い結晶に溶けた = r1a の枚）
 		GhostMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_A.M_CC_Vfx_Ghost_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -811,9 +816,10 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			int32 Ci = -1;
 			UStaticMeshComponent* C = TakeComp(ChunkPool, Ci, 28);
 			if (!C) { break; }
-			C->SetStaticMesh(WreckMesh);
+			const bool bGlass = XGearCCCfg::FxShard() != 0 && WreckMesh2 && WreckGlassA && WreckGlassF;   // p251: 薄い半透明の剥片
+			C->SetStaticMesh(bGlass ? WreckMesh2.Get() : WreckMesh.Get());
 			C->SetOverlayMaterial(nullptr);
-			C->SetMaterial(0, Victim->Team == LocalTeam ? WreckMatA.Get() : WreckMatF.Get());
+			C->SetMaterial(0, bGlass ? (Victim->Team == LocalTeam ? WreckGlassA.Get() : WreckGlassF.Get()) : (Victim->Team == LocalTeam ? WreckMatA.Get() : WreckMatF.Get()));
 			FChunk Ck;
 			Ck.Comp = Ci;
 			const float Ang = (float(k) + Rs.FRandRange(-0.35f, 0.35f)) * (2.f * PI / 7.f);

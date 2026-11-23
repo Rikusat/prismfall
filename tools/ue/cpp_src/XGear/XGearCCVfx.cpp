@@ -184,7 +184,7 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 {
 	if (!On(W)) { return; }
 	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) - FMath::Max(0, NTracerFx - NTracerEnd) >= GMaxLive) { ++NCapped; return; }   // 監査 β P1a D-8: 飛んでいる弾の筋は上限に数えない   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
-	const TCHAR* HitKey = ((XGearCCCfg::FxP1() & 18) == 18) ? TEXT("Hit3") : (XGearCCCfg::FxP1() & 2) ? TEXT("Hit2") : TEXT("Hit");   // p237: ビット 16 = 素材つきの版
+	const TCHAR* HitKey = ((XGearCCCfg::FxP1() & 18) == 18) ? TEXT("Hit3") : (XGearCCCfg::FxP1() & 2) ? (XGearCCCfg::FxShard() != 0 ? TEXT("Hit2g") : TEXT("Hit2")) : TEXT("Hit");   // p251: 薄い剥片の写し   // p237: ビット 16 = 素材つきの版
 	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), HitKey, WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal;
 	Spawn(W, S, Pos + N * 6.f, N.Rotation(), 1.f, 1);
@@ -193,7 +193,7 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(GameP(((XGearCCCfg::FxP1() & 17) == 17) ? TEXT("Kill3") : (XGearCCCfg::FxP1() & 1) ? TEXT("Kill2") : TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
+	UNiagaraSystem* S = Load(GameP(((XGearCCCfg::FxP1() & 17) == 17) ? TEXT("Kill3") : (XGearCCCfg::FxP1() & 1) ? (XGearCCCfg::FxShard() != 0 ? TEXT("Kill2g") : TEXT("Kill2")) : TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
 	Spawn(W, S, Pos, FRotator(90.f, 0.f, 0.f), 1.f, 2);
 }
 
@@ -227,12 +227,22 @@ int32 Preload(UWorld* W)
 	int32 N = 0, NMiss0 = NMissing;
 	static const TCHAR* Team2[] = { TEXT("Muzzle_Pulse"), TEXT("Muzzle_Heavy"), TEXT("Muzzle_Needle"), TEXT("Muzzle_Dart"), TEXT("Muzzle_Arc"),
 	                                TEXT("Hit_Pulse"), TEXT("Hit_Heavy"), TEXT("Hit_Needle"), TEXT("Hit_Dart"), TEXT("Hit_Arc"),
-	                                TEXT("Kill"), TEXT("Kill2"), TEXT("Field_Canopy"), TEXT("Cast"),
+	                                TEXT("Kill"), TEXT("Field_Canopy"), TEXT("Cast"),
 	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"), TEXT("Tracer_Arc"),
 	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
 	                                TEXT("Muzzle2o_Pulse"), TEXT("Muzzle2o_Heavy"), TEXT("Muzzle2o_Needle"), TEXT("Muzzle2o_Dart"), TEXT("Muzzle2o_Arc"),
-	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };   // p248: 素材つきの版（Kill3・Hit3・Tracer3）は PreloadP3 へ
+	                                };   // p248: 素材つきの版（Kill3・Hit3・Tracer3）は PreloadP3 へ / p251: 撃破と当たり（Kill2・Hit2_*）= 破片の形で読む物が違う（下）
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
+	{
+		// p251: 使う方だけ読む（薄い剥片の写し = Kill2g・Hit2g_* / 前 = Kill2・Hit2_*）。部屋で口を切り替えた時は、最初に使う瞬間に読む
+		const bool bG = XGearCCCfg::FxShard() != 0;
+		static const TCHAR* Wk[] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
+		for (int32 t = 0; t < 2; ++t)
+		{
+			if (Load(GameP(bG ? TEXT("Kill2g") : TEXT("Kill2"), t, 0), TEXT(""))) { ++N; }
+			for (const TCHAR* K : Wk) { if (Load(GameP(*FString::Printf(TEXT("%s_%s"), bG ? TEXT("Hit2g") : TEXT("Hit2"), K), t, 0), TEXT(""))) { ++N; } }
+		}
+	}
 	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
 	for (const TCHAR* Nm : Neutral) { if (Load(FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_N.NS_CC_%s_N"), Nm, Nm), TEXT(""))) { ++N; } }
 	PushTeamColors(W);

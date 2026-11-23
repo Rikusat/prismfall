@@ -111,7 +111,7 @@ namespace
 	FOv OI(const TCHAR* K, int32 A) { FOv O; O.Key = K; O.Type = 1; O.A = float(A); return O; }
 	FOv O2(const TCHAR* K, float A, float B) { FOv O; O.Key = K; O.Type = 2; O.A = A; O.B = B; return O; }
 	FOv O3(const TCHAR* K, float A, float B, float C) { FOv O; O.Key = K; O.Type = 3; O.A = A; O.B = B; O.C = C; return O; }
-	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; };   // PivotV ≥ 0 = 粒の絵の軸（長さの向きの 0〜1）= 弾の筋を粒の後ろへ伸ばす
+	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; FString Mesh; };   // Mesh = メッシュの粒の形（空 = SM_CC_VfxShard）   // PivotV ≥ 0 = 粒の絵の軸（長さの向きの 0〜1）= 弾の筋を粒の後ろへ伸ばす
 	struct FSysDef { FString Name; TArray<FEm> Ems; bool bNeutral = false; FLinearColor Col = FLinearColor::White; };   // bNeutral = チームの色を掛けない（粒の色 Col を書く）
 
 	// 筋（火花）= DirectionalBurst + 材「筋」
@@ -178,7 +178,7 @@ namespace
 		return E;
 	}
 	// p237: 爆発のコマ送りの絵（1 枚の粒・粒の年齢でコマが進む）/ 尾の絵の弾の筋
-	FEm BoomT(float Size, float Life) { FEm E = Flash(Size, Life); E.Mat = TEXT("Boom"); return E; }
+	FEm BoomT(float Size, float Life) { FEm E = Flash(Size, Life); E.Mat = TEXT("Boom2"); return E; }   // p251: 火と煙の塊（Boom）→ 衝撃の輪（Boom2）
 	FEm TracerSprite2(float SpeedCmS, float Life, float WidthCm, float LenCm) { FEm E = TracerSprite(SpeedCmS, Life, WidthCm, LenCm); E.Mat = TEXT("TracerS2"); return E; }
 	[[maybe_unused]] FEm Ribbon(float WidthCm, float Life)   // 🔴 p200: この雛形の帯は 1 本も描かれなかった（記録として残す・表では使わない）
 	{
@@ -264,6 +264,24 @@ namespace
 		Add(TEXT("Field_Canopy"), { Flash(620.f, 0.25f), Shards(30, 0.60f, 1.00f, 300.f, 700.f, 16.f, 34.f, 850.f, -300.f) });
 		// ---- スキルを使った瞬間の光（チームの色）----
 		Add(TEXT("Cast"), { Flash(280.f, 0.14f), Sparks(10, 0.15f, 0.30f, 500.f, 1300.f, 170.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
+		// ---- p251（Ric 2026-11-23「破片は薄くして透明感」）: メッシュの欠片を薄い半透明の剥片へ ----
+		//   既定の版の撃破と当たり（Kill2・Hit2_*）= 写し Kill2g・Hit2g_*（xgear.CCFxShard 1 で読む・前の物は消さない）/ 素材つきの版（Kill3・Hit3_*）= その場で替える（候補の版）
+		{
+			auto Glass = [](FSysDef& D) { for (FEm& E : D.Ems) { if (E.Mat == TEXT("ShardMesh")) { E.Mat = TEXT("ShardGlass"); E.Mesh = TEXT("SM_CC_VfxShard2"); } } };
+			TArray<FSysDef> More;
+			for (FSysDef& D : T)
+			{
+				if (D.Name == TEXT("Kill3") || D.Name.StartsWith(TEXT("Hit3_"))) { Glass(D); }
+				else if (D.Name == TEXT("Kill2") || D.Name.StartsWith(TEXT("Hit2_")))
+				{
+					FSysDef G = D;
+					G.Name = D.Name.Replace(TEXT("Kill2"), TEXT("Kill2g")).Replace(TEXT("Hit2_"), TEXT("Hit2g_"));
+					Glass(G);
+					More.Add(MoveTemp(G));
+				}
+			}
+			T.Append(MoveTemp(More));
+		}
 		return T;
 	}
 
@@ -342,8 +360,9 @@ namespace
 				}
 				else if (UNiagaraMeshRendererProperties* Mr = Cast<UNiagaraMeshRendererProperties>(R))
 				{
-					UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard.SM_CC_VfxShard"));
-					if (!Sm) { Line = FString::Printf(TEXT("🔴 %s: 欠片のメッシュ SM_CC_VfxShard が無い"), *Name); return false; }
+					const FString MeshName = E.Mesh.IsEmpty() ? FString(TEXT("SM_CC_VfxShard")) : E.Mesh;   // p251
+					UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *MeshName, *MeshName));
+					if (!Sm) { Line = FString::Printf(TEXT("🔴 %s: 欠片のメッシュ %s が無い"), *Name, *MeshName); return false; }
 					if (Mr->Meshes.Num() == 0) { Mr->Meshes.AddDefaulted(); }
 					Mr->Meshes[0].Mesh = Sm;
 					Mr->bOverrideMaterials = true;
@@ -439,6 +458,75 @@ static bool XGearBuildShardMesh(FString& Line)
 	return bOk && NTri == 22;
 }
 
+// p251（Ric 2026-11-23「破片は薄くして透明感」）: 薄い結晶のかけら = 剥片（長さ 100・幅 23・厚さ 5 cm・縁は厚さ 0 の刃・表と裏に稜が 1 つずつ = 12 面）。
+//   UV.x = 縁 0 → 稜 1（材が縁の線を引く）・UV.y = 長さの向き。新しい名前の資産（前の SM_CC_VfxShard は消さない = xgear.CCFxShard 0 で読む）
+static bool XGearBuildShardMesh2(FString& Line)
+{
+	const FString Name = TEXT("SM_CC_VfxShard2");
+	if (UStaticMesh* Old = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard2.SM_CC_VfxShard2"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		if (Old->GetNumTriangles(0) == 12)
+		{
+			const FBoxSphereBounds Bo = Old->GetBounds();
+			Line = FString::Printf(TEXT("✅ SM_CC_VfxShard2: 面 12・外形 %.0f × %.0f × %.0f cm（在る物を使った = 建て直さない）"), Bo.BoxExtent.X * 2.f, Bo.BoxExtent.Y * 2.f, Bo.BoxExtent.Z * 2.f);
+			return true;
+		}
+		Line = TEXT("🔴 SM_CC_VfxShard2: 在る物の面の数が 12 でない（古い物を消してから作り直す）");
+		return false;
+	}
+	UPackage* Pkg = CreatePackage(*(FString(TEXT("/Game/XGear/VFX/")) + Name));
+	UStaticMesh* SM = NewObject<UStaticMesh>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
+	FMeshDescription MD;
+	FStaticMeshAttributes At(MD);
+	At.Register();
+	// 0〜5 = 縁（X = 幅・Z = 長さ・Y = 0）: 先 → 右肩 → 右腰 → 折れた根 → 左腰 → 左肩 / 6 = 表の稜 / 7 = 裏の稜
+	const FVector3f P[8] = { FVector3f(1.f, 0.f, 54.f), FVector3f(12.f, 0.f, 18.f), FVector3f(9.f, 0.f, -30.f), FVector3f(-2.f, 0.f, -46.f), FVector3f(-11.f, 0.f, -22.f), FVector3f(-8.f, 0.f, 24.f),
+	                         FVector3f(1.5f, 2.6f, 4.f), FVector3f(-1.f, -2.4f, -2.f) };
+	TVertexAttributesRef<FVector3f> Pos = At.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Nr = At.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> Uv = At.GetVertexInstanceUVs();
+	const FPolygonGroupID PG = MD.CreatePolygonGroup();
+	At.GetPolygonGroupMaterialSlotNames()[PG] = TEXT("Shard");
+	int32 NTri = 0;
+	auto Tri = [&](int32 a, int32 b, int32 c, const FVector3f& Out)
+	{
+		FVector3f N = FVector3f::CrossProduct(P[b] - P[a], P[c] - P[a]).GetSafeNormal();
+		int32 Idx[3] = { a, b, c };
+		if (FVector3f::DotProduct(N, Out) < 0.f) { N = -N; }
+		else { Idx[1] = c; Idx[2] = b; }   // 表 = 時計回り（UE）
+		TArray<FVertexInstanceID> Ids;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const FVertexID V = MD.CreateVertex();
+			Pos[V] = P[Idx[k]];
+			const FVertexInstanceID I = MD.CreateVertexInstance(V);
+			Nr[I] = N;
+			Uv.Set(I, 0, FVector2f(Idx[k] >= 6 ? 1.f : 0.f, (P[Idx[k]].Z + 46.f) / 100.f));
+			Ids.Add(I);
+		}
+		MD.CreatePolygon(PG, Ids);
+		++NTri;
+	};
+	for (int32 k = 0; k < 6; ++k)
+	{
+		Tri(6, k, (k + 1) % 6, FVector3f(0.f, 1.f, 0.f));    // 表
+		Tri(7, (k + 1) % 6, k, FVector3f(0.f, -1.f, 0.f));   // 裏
+	}
+	SM->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), TEXT("Shard")));
+	UStaticMesh::FBuildMeshDescriptionsParams Par;
+	Par.bBuildSimpleCollision = false;
+	Par.bFastBuild = false;
+	TArray<const FMeshDescription*> Arr;
+	Arr.Add(&MD);
+	const bool bOk = SM->BuildFromMeshDescriptions(Arr, Par);
+	SM->bGenerateMeshDistanceField = false;
+	FAssetRegistryModule::AssetCreated(SM);
+	Pkg->MarkPackageDirty();
+	const FBoxSphereBounds B = SM->GetBounds();
+	Line = FString::Printf(TEXT("%s SM_CC_VfxShard2: 面 %d・外形 %.0f × %.0f × %.0f cm（薄い剥片）"), bOk ? TEXT("✅") : TEXT("🔴"), NTri, B.BoxExtent.X * 2.f, B.BoxExtent.Y * 2.f, B.BoxExtent.Z * 2.f);
+	return bOk && NTri == 12;
+}
+
 // ════ p236（docs/93 P1 の素材 3 つ・Ric 2026-11-23 = UE の中で作る・外の素材は使わない）════
 namespace
 {
@@ -482,6 +570,61 @@ namespace
 		FAssetRegistryModule::AssetCreated(Tex);
 		Pkg->MarkPackageDirty();
 		return Tex;
+	}
+
+	// ②' p251: 衝撃の輪の絵（8 × 8・1 コマ 128 px）= 結晶が砕ける: 切り子の多角形の輪が広がる・内側の切り子の面（濃い色）が割れ目の線を残して消える・輪の外の縁だけ細く白い。
+	//    R = 輪の外の縁（白）・G = 輪と切り子の面の体・B = 割れ目の線・A = 不透明度。火と煙の塊（白い芯）は白い盤面で沈んだ = 濃い色の面と線で読ませる
+	bool XgBuildBoom2(FString& Line)
+	{
+		const int32 N = 8, Cell = 128, W = N * Cell;
+		const float Nf = 11.f, TwoPi = 6.2831853f;
+		TArray<FColor> Px;
+		Px.SetNumUninitialized(W * W);
+		double SumA = 0.0;
+		int32 NEdge = 0;
+		for (int32 Fi = 0; Fi < N * N; ++Fi)
+		{
+			const float F = float(Fi) / float(N * N - 1);
+			const float R = FMath::Lerp(0.10f, 0.74f, 1.f - FMath::Pow(1.f - F, 2.4f));
+			const float Fo = 1.f - XgSs(0.58f, 1.f, F);
+			const int32 Ox = (Fi % N) * Cell, Oy = (Fi / N) * Cell;
+			for (int32 Y = 0; Y < Cell; ++Y)
+			{
+				for (int32 X = 0; X < Cell; ++X)
+				{
+					const float U = (float(X) + 0.5f) / float(Cell) * 2.f - 1.f, V = (float(Y) + 0.5f) / float(Cell) * 2.f - 1.f;
+					const float Rr = FMath::Sqrt(U * U + V * V);
+					const float Af = (FMath::Atan2(V, U) / TwoPi + 0.5f) * Nf;
+					const float Kf = FMath::Min(FMath::FloorToFloat(Af), Nf - 1.f);
+					const float Fk = Af - Kf;
+					const float H1 = XgH2(Kf * 3.17f + 1.3f, 7.7f), H2v = XgH2(Kf * 5.91f + 4.1f, 2.9f);
+					const float Poly = Rr * FMath::Cos((Fk - 0.5f) * TwoPi / Nf) / FMath::Cos(PI / Nf);   // 多角形の半径（辺がまっすぐ）
+					const float Rk = R * (0.80f + 0.30f * H1);                                             // 面ごとに輪の半径が違う = 欠けた輪
+					const float Wd = FMath::Lerp(0.085f, 0.024f, F) * (0.7f + 0.6f * H2v);
+					const float Ring = 1.f - XgSs(Wd * 0.5f, Wd, FMath::Abs(Poly - Rk));
+					const float Lead = 1.f - XgSs(0.f, Wd * 0.40f, FMath::Abs(Poly - (Rk + Wd * 0.55f)));
+					const float In = 1.f - XgSs(Rk - Wd, Rk, Poly);                                        // 輪の内側
+					const float Hollow = FMath::Lerp(1.f, XgSs(0.25f, 0.95f, Poly / FMath::Max(Rk, 0.01f)), XgSs(0.05f, 0.5f, F));   // 進むほど真ん中が抜ける
+					const float Body = In * FMath::Pow(1.f - F, 1.7f) * (0.30f + 0.70f * H2v) * Hollow;
+					const float ArcLen = FMath::Min(Fk, 1.f - Fk) * Rr * (TwoPi / Nf);                   // 面の境までの長さ（絵の単位）
+					const float Crack = (1.f - XgSs(0.f, 0.030f, ArcLen)) * In * FMath::Pow(1.f - F, 1.1f) * XgSs(0.04f, 0.14f, Rr);
+					const float Frame = 1.f - XgSs(0.80f, 0.98f, FMath::Max(FMath::Abs(U), FMath::Abs(V)));   // コマの縁は必ず 0
+					const float A = FMath::Max(FMath::Max(Ring * 0.92f, Body * 0.85f), FMath::Max(Crack * 0.9f, Lead)) * Fo * Frame;
+					FColor& P = Px[(Oy + Y) * W + (Ox + X)];
+					P.R = uint8(FMath::Clamp(Lead * (1.f - F * 0.5f) * Fo * Frame, 0.f, 1.f) * 255.f);
+					P.G = uint8(FMath::Clamp((Body + 0.55f * Ring) * Frame, 0.f, 1.f) * 255.f);
+					P.B = uint8(FMath::Clamp(FMath::Max(Crack, Ring * 0.5f) * Fo * Frame, 0.f, 1.f) * 255.f);
+					P.A = uint8(FMath::Clamp(A, 0.f, 1.f) * 255.f);
+					SumA += A;
+					if ((X == 0 || Y == 0 || X == Cell - 1 || Y == Cell - 1) && P.A > 2) { ++NEdge; }
+				}
+			}
+		}
+		UTexture2D* T = XgMakeTex(TEXT("T_CC_VfxBoom2"), W, W, Px);
+		const float Mean = float(SumA / double(W * W));
+		const bool bOk = T != nullptr && Mean > 0.01f && Mean < 0.5f && NEdge == 0;
+		Line = FString::Printf(TEXT("%s T_CC_VfxBoom2: %d × %d（8 × 8 コマ・衝撃の輪）・不透明度の平均 %.3f（0.01〜0.5 の内か）・コマの縁に残った画素 %d（0 が要る）"), bOk ? TEXT("✅") : TEXT("🔴"), W, W, Mean, NEdge);
+		return bOk;
 	}
 
 	// ② 爆発のコマ送りの絵（8 × 8・1 コマ 128 px）: ふくらむ炎の塊 → 穴が開いて煙へ → 消える。R = 芯の熱・G = 体の濃淡・B = 縁の光・A = 不透明度
@@ -743,6 +886,11 @@ FString UXGearCCVfxBuild::BuildAssets()
 	const bool b1 = XgBuildBoom(L1);
 	const bool b2 = XgBuildTail(L2);
 	Rep += L1 + TEXT("\n") + L2 + TEXT("\n");
+	{
+		FString L3;
+		if (!XgBuildBoom2(L3)) { ++Ng; }   // p251
+		Rep += L3 + TEXT("\n");
+	}
 	Rep += FString::Printf(TEXT("%s 絵: 在る物をそのまま使った %d 枚・%s\n"), GXgTexStale == 0 ? TEXT("✅") : TEXT("🔴"), GXgTexReused,
 	                       GXgTexStale == 0 ? TEXT("作り直しが要る 0 枚") : *FString::Printf(TEXT("古い絵を消してから（画素が違う %d 枚）"), GXgTexStale));
 	if (!b1) { ++Ng; }
@@ -760,6 +908,13 @@ FString UXGearCCVfxBuild::BuildAll()
 	{
 		FString Line;
 		const bool bOk = XGearBuildShardMesh(Line);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+		Rep += Line + TEXT("\n");
+		if (!bOk) { ++NNg; }
+	}
+	{
+		FString Line;   // p251: 薄い剥片
+		const bool bOk = XGearBuildShardMesh2(Line);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
 		Rep += Line + TEXT("\n");
 		if (!bOk) { ++NNg; }

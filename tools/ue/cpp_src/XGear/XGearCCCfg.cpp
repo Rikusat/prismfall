@@ -379,5 +379,14 @@ static FAutoConsoleVariableRef CVarXGearCCFxP1(TEXT("xgear.CCFxP1"), GXGearCCFxP
 	TEXT("CC docs/93 P1: 効果のビット 1 = 倒れる絵（写し・Kill2・床の残骸）/ 2 = 弾の筋・当たり・砲口・当たった機体の白い光。4 = 機体の色分け（色の殻）。既定 7 / 3 = 色分けなし / 0 = P1 の前の見え（xgear.CCFxLook 2 のときだけ効く・ビット 8 = スキルごとの効果はまだ無い・16 = 素材つきの版〔爆発のコマ送りの絵・弾の尾の絵・機体の部品の残骸〕= 既定は切）"));
 namespace XGearCCCfg
 {
+// 🔴 p250（docs/59 C-352 の直し）・p250c（置き場 = 設定の表）: サーバーの、離れた持ち主の機体の入力の列が空で貸しが上限のとき、遅い時計の許し（1 秒に 1 つ・貯め 2）が在れば 1 刻み待つ
+static int32 GXGearCCNetWaitAllow = 1;
+static FAutoConsoleVariableRef CVarXGearCCNetWaitAllow(TEXT("xgear.CCNetWaitAllow"), GXGearCCNetWaitAllow,
+	TEXT("CC net (C-352): when the input queue is empty and the wait debt is at its cap, wait one step if a slow-clock allowance is left (1 = default / 0 = previous = guess)"), ECVF_Cheat);
+bool NetWaitAllow() { return GXGearCCNetWaitAllow != 0; }
+static int32 GXGearCCFxShard = 1;
+static FAutoConsoleVariableRef CVarXGearCCFxShard(TEXT("xgear.CCFxShard"), GXGearCCFxShard,
+	TEXT("CC p251（Ric 2026-11-23「破片は薄くして透明感」）: 破片の形。1 = 既定 = 薄い半透明の剥片（SM_CC_VfxShard2 + ShardGlass）/ 0 = 前 = 六角柱の不透明の破片"));
+int32 FxShard() { return GXGearCCFxShard; }
 int32 FxP1() { return GXGearCCFxP1; }
 }

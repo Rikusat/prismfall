@@ -273,6 +273,7 @@ public:
 	int32 GuessRun = 0;                               // 続けて当て推量で踏んだ刻み（列に入力が戻ったら 0）
 	int64 NetGuessRuns = 0;                           // 当て推量の区間の数（累計）
 	int64 NetWaitAllow = 0;                           // p250: 貸しが上限のとき、遅い時計の許しで待った刻み（累計）
+	bool bNetWaitAllow = true;                        // p250c: 許しで待つ（設定の表 xgear.CCNetWaitAllow を、サーバーの機体が書く。運動は cvar を読まない = 監査 β P3b B-2）
 	bool bFirstInSeen = false;                        // 最初の入力が届いた（その時の進みを 1 行出す）
 	int32 CliFrameOver50 = 0, CliHitchDone = 0;       // 自機: 50 ms を越えたフレーム（窓）・わざと止めた回数
 	float CliFrameMaxMs = 0.f;                        // 自機: いちばん長いフレーム（窓）
