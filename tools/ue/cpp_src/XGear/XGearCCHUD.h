@@ -52,6 +52,13 @@ private:
 	float LookNamePx() const;                                                       // p228: 名札の字の大きさ（この画面の画素・0 = 前の書体と大きさ）
 	void LookTileAt(float X, float Y, float W, float H, const FLinearColor& Col, bool bPlate);
 	bool LookIsList() const;
+	// 🔴 β P2（docs/94・xgear.CCHudLook 3）: Ric の UI の部品で組んだ見え（本体 = XGearCCHUDLook.cpp の DrawParts*）。置く場所は docs/89 §7.1 のまま
+	bool LookIsParts() const;
+	void DrawPartsTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawPartsSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void LookKillMarkAt(float X, float Y, float R, float Alpha);   // 世界に付く撃破の印（部品 U65）
+	int32 PartsLogN = 0;
+	float PartsLogT = -99.f;
 	FXGearCCHudList HudList;
 	int32 LookBracketN = 0;
 	int32 LookAllyNameN = 0, LookAllyHiddenN = 0, LookAllyDecoyN = 0;   // p228: 味方の名札の計器（描いた・壁越しで描かなかった・分身で描かなかった）

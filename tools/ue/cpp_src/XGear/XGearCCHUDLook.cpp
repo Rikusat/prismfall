@@ -19,6 +19,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"   // p228: xgear.CCHudNamePx
+#include "Engine/Texture2D.h"       // β P2: 部品の縦横の比
 
 using namespace XGearCC;
 
@@ -114,6 +115,52 @@ namespace
 		P.EdgeW = FMath::Clamp(1.2f / FMath::Max(H, 1.f), 0.04f, 0.30f);
 		GL->Plates.Add(P);
 	}
+	// ════ β P2（docs/94・xgear.CCHudLook 3）: Ric の UI の部品を描く手 = 一覧の板の種類 2〜5（UXGearCCHudWidget が描く）════
+	bool GP = false;   // このフレームは部品の見え
+	bool HasPart(const TCHAR* Id) { return UXGearCCHudWidget::PartTex(FName(Id)) != nullptr; }
+	float PartAR(const TCHAR* Id, float Fallback)   // 部品の幅 ÷ 高さ（テクスチャの実寸）
+	{
+		const UTexture2D* T = UXGearCCHudWidget::PartTex(FName(Id));
+		return (T && T->GetSizeY() > 0) ? float(T->GetSizeX()) / float(T->GetSizeY()) : Fallback;
+	}
+	void LTex(float X, float Y, float W, float H, const TCHAR* Id, const FLinearColor& Tint = FLinearColor::White, float Angle = 0.f, bool bOver = false)
+	{
+		if (!GL || W <= 0.f || H <= 0.f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(W, H); P.Style = 2; P.Tex = FName(Id); P.Tint = Tint; P.Angle = Angle;
+		(bOver ? GL->Over : GL->Plates).Add(P);
+	}
+	// 9 スライスの枠（余白 = tools/ui/xgear_ui_prep.py の SPEC と同じ数 = 変えるときは両方）。Axis 0 = 横に伸ばす / 1 = 縦に伸ばす
+	void LNine(float X, float Y, float W, float H, const TCHAR* Id, const FVector4f& M, int32 Axis, const FLinearColor& Tint = FLinearColor::White, bool bOver = false)
+	{
+		if (!GL || W <= 0.f || H <= 0.f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(W, H); P.Style = 3; P.Tex = FName(Id); P.Margin = M; P.Axis = Axis; P.Tint = Tint;
+		(bOver ? GL->Over : GL->Plates).Add(P);
+	}
+	// 紋章・印: 中心 (Cx, Cy)・一辺 S。TintK = チームの色へ付け替える強さ（0 = 絵の色のまま）
+	void LIcon(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Team, float TintK, float Bright = 1.f, float Angle = 0.f, bool bOver = false, float Alpha = 1.f)
+	{
+		if (!GL || S <= 0.f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 4; P.Tex = FName(Id);
+		P.Tint = FLinearColor(Team.R, Team.G, Team.B, Alpha); P.P0 = TintK; P.P1 = Bright; P.Angle = Angle;
+		(bOver ? GL->Over : GL->Plates).Add(P);
+	}
+	// スキルの枠: 枠の見えの一辺 S（材は光の分だけ大きい四角 = 1.22 倍で描く）。Art = 絵の部品（NAME_None = 板と枠だけ）
+	const float SkillPad = 1.22f;
+	void LSkill(float X, float Y, float S, FName Art, float CdK, float Ready, float Flash, float Dim, float Sweep, float Ult)
+	{
+		if (!GL || S <= 0.f) { return; }
+		const float Q = S * SkillPad;
+		FXGearCCHudPlate P; P.Pos = FVector2f(X - (Q - S) * 0.5f, Y - (Q - S) * 0.5f); P.Size = FVector2f(Q, Q); P.Style = 5; P.Tex = Art;
+		P.P0 = FMath::Clamp(CdK, 0.f, 1.f); P.P1 = Ready; P.P2 = FMath::Clamp(Flash, 0.f, 1.f); P.P3 = FMath::Clamp(Dim, 0.f, 1.f); P.Sweep = Sweep; P.Rainbow = Ult;
+		P.Tint = FLinearColor(0.010f, 0.016f, 0.060f, 0.92f);   // 暗い藍の板（絵ごとの背景の板の形のばらつきを隠す = Ric の指示）
+		P.EdgeCol = FLinearColor(0.80f, 0.93f, 1.0f, 1.0f);
+		GL->Plates.Add(P);
+	}
+	// 光の点（焼き込みの光の点の代わり = 固定の大きさ・U52 の上下の辺の真ん中ほか）
+	void LGlint(float Cx, float Cy, float W, float Alpha)
+	{
+		LTex(Cx - W * 0.5f, Cy - W * 0.125f, W, W * 0.25f, TEXT("Glint"), FLinearColor(1.f, 1.f, 1.f, Alpha));
+	}
 	FLinearColor Lift(const FLinearColor& C, float K)   // 白へ寄せる（字の色 = 下地の上で読める明るさ）
 	{
 		return FLinearColor(C.R + (1.f - C.R) * K, C.G + (1.f - C.G) * K, C.B + (1.f - C.B) * K, 1.f);
@@ -172,6 +219,7 @@ void AXGearCCHUD::LookFrameBegin(bool bList)
 	GL = bList ? &HudList : nullptr;
 	LookMinPx = (bList && Canvas) ? Canvas->ClipY * 0.0205f : 0.f;
 	bLookFrameOpen = bList;
+	GP = bList && XGearCCCfg::HudLook() >= 3;   // 🔴 β P2: 部品の見え（docs/94）
 }
 
 void AXGearCCHUD::LookFrameEnd()
@@ -191,6 +239,16 @@ void AXGearCCHUD::LookFrameEnd()
 		{
 			HudW->AddToViewport(-5);
 			HudW->SetVisibility(ESlateVisibility::HitTestInvisible);
+			// 🔴 β P2: 部品の見えなら、部品のテクスチャを先に全部読む（初めて描くフレームで 34 枚を同期で読まない）
+			if (XGearCCCfg::HudLook() >= 3)
+			{
+				static const TCHAR* Ids[] = { TEXT("U11"), TEXT("U12"), TEXT("U13"), TEXT("U14"), TEXT("U15"), TEXT("U21"), TEXT("U22"), TEXT("U23"), TEXT("U24"), TEXT("U25"), TEXT("U26"),
+				                              TEXT("U27"), TEXT("U28"), TEXT("U29"), TEXT("U41"), TEXT("U42"), TEXT("U43"), TEXT("U44"), TEXT("U45"), TEXT("U51"), TEXT("U52"), TEXT("U53_L"),
+				                              TEXT("U53_R"), TEXT("U54"), TEXT("U55"), TEXT("U61"), TEXT("U62"), TEXT("U63"), TEXT("U64"), TEXT("U65"), TEXT("U71"), TEXT("U72"), TEXT("U73"), TEXT("Glint") };
+				const double T0 = FPlatformTime::Seconds();
+				for (const TCHAR* Id : Ids) { UXGearCCHudWidget::PartTex(FName(Id)); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-PARTS] 部品のテクスチャを先に読んだ: 在る %d・無い %d（%.1f ms）"), UXGearCCHudWidget::PartsLoaded(), UXGearCCHudWidget::PartsMissing(), (FPlatformTime::Seconds() - T0) * 1000.0);
+			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] UMG のウィジェットを作った（xgear.CCHudLook 2・持ち主 %s・%s）"), *PC->GetName(), GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"));
 		}
 	}
@@ -242,6 +300,7 @@ void AXGearCCHUD::LookTileAt(float X, float Y, float W, float H, const FLinearCo
 	if (bPlate) { LPlate(Canvas, X, Y, W, H, Col); } else { LTile(Canvas, X, Y, W, H, Col); }
 }
 bool AXGearCCHUD::LookIsList() const { return GL != nullptr; }
+bool AXGearCCHUD::LookIsParts() const { return GL != nullptr && GP; }
 
 // ════ 上中央: 点（大きく・チームの色）・時計・点の棒・拠点の札 3 つ・終盤まで ════
 void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -251,6 +310,8 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const int32 Mine = Me->Team, Theirs = 1 - Me->Team;
 	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine), CT = XGearCCCfg::TeamColor(Theirs, Mine);
 	const float Pw = W * 0.34f, Ph = H * 0.128f, Px = W * 0.5f - Pw * 0.5f, Py = H * 0.008f;
+	if (GP) { DrawPartsTop(Me, G); }   // 🔴 β P2: 部品の見え（帯 U53・時計・拠点の札・終盤まで）
+	else {
 	LPlate(Canvas, Px, Py, Pw, Ph, Panel, EdgeLit, 0.16f);
 	// 1 行目: 点 — 時計 — 点
 	const float Rem = (G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec;
@@ -301,6 +362,7 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (G->MatchStartTime >= 0.f && ToEnd > 0.f) { S = FString::Printf(TEXT("終盤まで %d:%02d"), FMath::FloorToInt(ToEnd) / 60, FMath::FloorToInt(ToEnd) % 60); if (ToEnd <= 20.f) { C = Amber; } }
 		if (!S.IsEmpty() && !(GL && bLookBannerOn)) { LText(Canvas, F, W * 0.5f, Py + H * 0.101f, S, C, Sb * (GL ? 1.15f : 0.95f), 1); }   // 帯が出ている間は同じ知らせを出さない
 	}
+	}   // GP でない（前の見え）
 	// 区切りの帯（開始・終盤・延長・決着）= 3 秒（決着は残す）
 	if (LookSeenPhase != 255 && uint8(G->Phase) != LookSeenPhase)
 	{
@@ -320,7 +382,30 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (bLookBannerOn)
 	{
 		const float A = bStay ? 1.f : FMath::Clamp(FMath::Min(Age / 0.2f, (3.f - Age) / 0.5f), 0.f, 1.f);
-		if (GL && bStay)
+		if (GP && bStay)
+		{
+			// 🔴 β P2: 決着 = 勝ち U72 / 負け U73 の帯（引き分けは負けの帯を淡く）+ 薄い全幅の暗がり（中央は覆わない = 上 3 分の 1）
+			const bool bWin = G->Winner == Mine;
+			const TCHAR* Bid = bWin ? TEXT("U72") : TEXT("U73");
+			LTile(Canvas, 0.f, H * 0.150f, W, H * 0.200f, FLinearColor(0.01f, 0.015f, 0.04f, 0.42f));
+			if (HasPart(Bid))
+			{
+				const float Bw = W * 0.40f, Bh = Bw / PartAR(Bid, 1.73f);
+				LTex(W * 0.5f - Bw * 0.5f, H * 0.250f - Bh * 0.5f, Bw, Bh, Bid, FLinearColor(1.f, 1.f, 1.f, (G->Winner < 0) ? 0.55f : 1.f));
+			}
+			LText(Canvas, F, W * 0.5f, H * 0.192f, LookBanner, Lift(LookBannerC, 0.35f), Sb * 4.4f, 1);
+			LText(Canvas, F, W * 0.5f, H * 0.296f, FString::Printf(TEXT("%d — %d"), FMath::FloorToInt(G->Score(Mine)), FMath::FloorToInt(G->Score(Theirs))), FLinearColor::White, Sb * 1.6f, 1);
+		}
+		else if (GP)
+		{
+			// 🔴 β P2: 開始・終盤・延長の帯 = 警告の帯 U55（9 スライス・字の幅に合わせる）。全幅の帯をやめた（中央の上を細く）
+			const float Sc = Sb * 2.4f, Tw = LTextW(Canvas, F, LookBanner, Sc);
+			const float Bh = H * 0.090f, Bw = FMath::Max(W * 0.30f, Tw + Bh * 2.4f), Bx = W * 0.5f - Bw * 0.5f, By = H * 0.212f;
+			LPlate(Canvas, Bx + Bh * 0.35f, By + Bh * 0.22f, Bw - Bh * 0.70f, Bh * 0.56f, FLinearColor(0.01f, 0.02f, 0.05f, 0.72f * A), FLinearColor(LookBannerC.R, LookBannerC.G, LookBannerC.B, 0.f), 0.f);
+			if (HasPart(TEXT("U55"))) { LNine(Bx, By, Bw, Bh, TEXT("U55"), FVector4f(0.16f, 0.5f, 0.16f, 0.5f), 0, FLinearColor(1.f, 1.f, 1.f, A)); }
+			LText(Canvas, F, W * 0.5f, By + Bh * 0.5f - LTextH(Canvas, F, Sc) * 0.5f, LookBanner, FLinearColor(Lift(LookBannerC, 0.15f).R, Lift(LookBannerC, 0.15f).G, Lift(LookBannerC, 0.15f).B, A), Sc, 1);
+		}
+		else if (GL && bStay)
 		{
 			// 決着 = 開始や終盤の帯より重く（高さ 2 倍・字 1.6 倍・チームの色の面）
 			LTile(Canvas, 0.f, H * 0.170f, W, H * 0.160f, FLinearColor(LookBannerC.R * 0.10f, LookBannerC.G * 0.10f, LookBannerC.B * 0.12f, 0.78f));
@@ -346,13 +431,15 @@ void AXGearCCHUD::DrawLookEvent(const FString& S, float Alpha)
 	UFont* F = XGearCCCfg::HudFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sb = FMath::Max(1.f, H / 720.f), Sc = Sb * 1.35f;
 	const float Tw = LTextW(Canvas, F, S, Sc), Th = LTextH(Canvas, F, Sc);
-	LPlate(Canvas, W * 0.5f - Tw * 0.5f - W * 0.010f, H * 0.146f, Tw + W * 0.020f, Th + H * 0.010f, FLinearColor(0.02f, 0.03f, 0.06f, 0.60f * Alpha), FLinearColor(1.f, 0.92f, 0.6f, 0.8f * Alpha), 0.30f);
-	LText(Canvas, F, W * 0.5f, H * 0.150f, S, FLinearColor(1.f, 0.92f, 0.6f, Alpha), Sc, 1);
+	const float Ye = GP ? H * 0.208f : H * 0.146f;   // 🔴 β P2: 部品の見えは上の塊が 0.20 まで下りる = 知らせはその下
+	LPlate(Canvas, W * 0.5f - Tw * 0.5f - W * 0.010f, Ye, Tw + W * 0.020f, Th + H * 0.010f, FLinearColor(0.02f, 0.03f, 0.06f, 0.60f * Alpha), FLinearColor(1.f, 0.92f, 0.6f, 0.8f * Alpha), 0.30f);
+	LText(Canvas, F, W * 0.5f, Ye + H * 0.004f, S, FLinearColor(1.f, 0.92f, 0.6f, Alpha), Sc, 1);
 }
 
 // ════ 左上 = 味方 3 機 / 左下 = 自機 / 下中央 = スキル 3 枠 / 状態（残り秒）/ 倒された時 ════
 void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
+	if (GP) { DrawPartsSelf(Me, G); return; }   // 🔴 β P2: 部品の見え（味方 U54・自機 U52・スキル U51 + 絵・状態 U41〜U45）
 	UFont* F = XGearCCCfg::HudFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sb = FMath::Max(1.f, H / 720.f);
 	const int32 Mine = Me->Team;
@@ -612,9 +699,17 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const bool bWalk = B->WalkMin.X < B->WalkMax.X && B->WalkMin.Y < B->WalkMax.Y;
 	const FVector2D Bm = bWalk ? B->WalkMin : B->BoundsMin, BM = bWalk ? B->WalkMax : B->BoundsMax, Sz = BM - Bm;
 	if (Sz.X <= 1.f || Sz.Y <= 1.f) { return 0; }
-	const float Mw = W * 0.150f, Mh = Mw * float(Sz.Y / Sz.X), Mx = W * 0.992f - Mw, My = H * 0.985f - Mh;
+	// 🔴 β P2: 部品の見え = 地図の枠 U61（八角）の穴に盤面を収める。穴 = tools/ui/xgear_ui_prep.py の測り（x 0.100〜0.900・y 0.166〜0.904）
+	const bool bMapFrame = GP && HasPart(TEXT("U61"));
+	const float Fw = W * 0.170f, Fh = Fw / PartAR(TEXT("U61"), 1.f), Fx = W * 0.990f - Fw, Fy = H * 0.985f - Fh;
+	const float HoleW = Fw * 0.80f, HoleH = Fh * 0.738f, Ar = float(Sz.Y / Sz.X);
+	const float MwF = FMath::Min(HoleW, HoleH / FMath::Max(0.1f, Ar));
+	const float Mw = bMapFrame ? MwF : W * 0.150f, Mh = Mw * Ar;
+	const float Mx = bMapFrame ? Fx + Fw * 0.100f + (HoleW - Mw) * 0.5f : W * 0.992f - Mw;
+	const float My = bMapFrame ? Fy + Fh * 0.166f + (HoleH - Mh) * 0.5f : H * 0.985f - Mh;
 	const FLinearColor Edge(0.75f, 0.80f, 0.92f, 0.55f);
-	if (GL) { LPlate(Canvas, Mx, My, Mw, Mh, FLinearColor(0.015f, 0.025f, 0.055f, 0.64f), EdgeLit, 0.08f); }
+	if (bMapFrame) { LTile(Canvas, Fx + Fw * 0.085f, Fy + Fh * 0.150f, Fw * 0.830f, Fh * 0.770f, FLinearColor(0.012f, 0.020f, 0.050f, 0.70f)); }
+	else if (GL) { LPlate(Canvas, Mx, My, Mw, Mh, FLinearColor(0.015f, 0.025f, 0.055f, 0.64f), EdgeLit, 0.08f); }
 	else
 	{
 		LTile(Canvas, Mx, My, Mw, Mh, FLinearColor(0.02f, 0.03f, 0.06f, 0.46f));
@@ -694,7 +789,7 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// コア = 輪（持ち主の色・争奪 = 琥珀）
 	const FLinearColor CoreC = G->bCoreContested ? Amber : (G->CoreOwner >= 0 ? XGearCCCfg::TeamColor(G->CoreOwner, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f));
 	Ring(FVector2D::ZeroVector, B->ZoneRM, CoreC, 2.f);
-	Dot(FVector2D::ZeroVector, 2.5f * Sb, CoreC);
+	if (!bMapFrame) { Dot(FVector2D::ZeroVector, 2.5f * Sb, CoreC); }
 	int32 Ks = 0;
 	for (const FXGearCCSite& St : B->Sites)
 	{
@@ -705,7 +800,8 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FLinearColor C = O >= 0 ? XGearCCCfg::TeamColor(O, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f);
 			Ring(St.P, 8.f, C, 1.5f);
 			const FVector2D Q = ToMap(St.P);
-			LText(Canvas, F, Q.X, Q.Y - H * 0.011f, FString::Printf(TEXT("%d"), Ks + 1), Lift(C, 0.3f), Sb * 0.8f, 1);
+			if (bMapFrame) { LText(Canvas, F, Q.X + H * 0.021f, Q.Y - H * 0.024f, FString::Printf(TEXT("%d"), Ks + 1), Lift(C, 0.3f), Sb * 0.8f, 1); }   // β P2: 印の右上（印に重ねない）
+			else { LText(Canvas, F, Q.X, Q.Y - H * 0.011f, FString::Printf(TEXT("%d"), Ks + 1), Lift(C, 0.3f), Sb * 0.8f, 1); }
 			++Ks;
 		}
 	}
@@ -727,13 +823,37 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	// 自機 = 白い矢（向き）
+	const bool bSelfPart = bMapFrame && HasPart(TEXT("U64"));
+	if (!bSelfPart)
 	{
 		const FVector2D Q = ToMap(Me->MapXY());
 		const float Yw = FMath::DegreesToRadians(Me->MapYawDeg());
-		const FVector2D Fw(FMath::Cos(Yw), -FMath::Sin(Yw)), Rt(-Fw.Y, Fw.X);
+		const FVector2D Fw2(FMath::Cos(Yw), -FMath::Sin(Yw)), Rt(-Fw2.Y, Fw2.X);
 		const float L = 6.f * Sb;
-		const FVector2D Tip = Q + Fw * L, A = Q - Fw * (L * 0.6f) + Rt * (L * 0.6f), Bq = Q - Fw * (L * 0.6f) - Rt * (L * 0.6f);
+		const FVector2D Tip = Q + Fw2 * L, A = Q - Fw2 * (L * 0.6f) + Rt * (L * 0.6f), Bq = Q - Fw2 * (L * 0.6f) - Rt * (L * 0.6f);
 		LLine(Canvas, Tip.X, Tip.Y, A.X, A.Y, FLinearColor::White, 2.f); LLine(Canvas, Tip.X, Tip.Y, Bq.X, Bq.Y, FLinearColor::White, 2.f); LLine(Canvas, A.X, A.Y, Bq.X, Bq.Y, FLinearColor::White, 2.f);
+	}
+	if (bMapFrame)
+	{
+		// 🔴 β P2: 枠と印は道の折れ線と線の上（一覧の Over）。順 = 枠 → コア → サブ拠点 → 自機
+		LTex(Fx, Fy, Fw, Fh, TEXT("U61"), FLinearColor::White, 0.f, true);
+		const float Sk = H * 0.032f;   // 印の大きさ（1080p で 35 px）
+		if (HasPart(TEXT("U62"))) { const FVector2D Qc = ToMap(FVector2D::ZeroVector); LIcon(Qc.X, Qc.Y, Sk * 1.15f, TEXT("U62"), CoreC, 0.85f, 1.15f, 0.f, true); }
+		int32 Ks2 = 0;
+		for (const FXGearCCSite& St : B->Sites)
+		{
+			if (St.Kind != TEXT("sub")) { continue; }
+			const int8 O = Ks2 == 0 ? G->SubOwner0 : G->SubOwner1;
+			const FLinearColor C = O >= 0 ? XGearCCCfg::TeamColor(O, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f);
+			if (HasPart(TEXT("U63"))) { const FVector2D Qs = ToMap(St.P); LIcon(Qs.X, Qs.Y, Sk, TEXT("U63"), C, 0.85f, 1.1f, 0.f, true); }
+			++Ks2;
+		}
+		if (bSelfPart)
+		{
+			const FVector2D Q = ToMap(Me->MapXY());
+			const float Yw = FMath::DegreesToRadians(Me->MapYawDeg());
+			LIcon(Q.X, Q.Y, Sk * 0.85f, TEXT("U64"), FLinearColor::White, 0.f, 1.3f, UE_HALF_PI - Yw, true);   // 絵の矢は上向き = 時計回りに 90° − 向き
+		}
 	}
 	return NSpot;
 }
@@ -772,5 +892,335 @@ void AXGearCCHUD::DrawLookHitArc(float RelRad, float Age)
 		const float Aw = FMath::DegreesToRadians(7.f), Rb = R + H * 0.020f;
 		LLine(Canvas, Tip.X, Tip.Y, Cn.X + FMath::Sin(RelRad - Aw) * Rb, Cn.Y - FMath::Cos(RelRad - Aw) * Rb, C, H * 0.006f);
 		LLine(Canvas, Tip.X, Tip.Y, Cn.X + FMath::Sin(RelRad + Aw) * Rb, Cn.Y - FMath::Cos(RelRad + Aw) * Rb, C, H * 0.006f);
+	}
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 🔴 β P2（docs/94・Ric 2026-11-23・xgear.CCHudLook 3）: Ric の UI の部品で組んだ見え。置く場所は docs/89 §7.1 のまま・読む値は前と同じ器。
+//   部品が届いていない所（U30〜U40・U46 = オペレーターとジャマーのスキル・特性・飛行）は、今の線と面の形のまま（スキルの枠の中に線の印）。
+//   光る線・計器の満ち引き・暗いガラスの板 = UI の材（M_CC_UI_Plate）。紋章・印 = 明るさからチームの色を付ける材（M_CC_UI_Icon）。
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+namespace
+{
+	const TCHAR* RoleEmblem(int32 R)
+	{
+		static const TCHAR* E[5] = { TEXT("U11"), TEXT("U12"), TEXT("U13"), TEXT("U14"), TEXT("U15") };
+		return E[FMath::Clamp(R, 0, 4)];
+	}
+	const TCHAR* StatusIcon(int32 Kind)
+	{
+		static const TCHAR* E[5] = { TEXT("U41"), TEXT("U42"), TEXT("U43"), TEXT("U44"), TEXT("U45") };
+		return E[FMath::Clamp(Kind, 0, 4)];
+	}
+}
+
+void AXGearCCHUD::DrawPartsTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
+{
+	UFont* F = XGearCCCfg::HudFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Sb = FMath::Max(1.f, H / 720.f);
+	const int32 Mine = Me->Team, Theirs = 1 - Me->Team;
+	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine), CT = XGearCCCfg::TeamColor(Theirs, Mine);
+	const float Rem = (G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec;
+	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
+	const bool bBand = HasPart(TEXT("U53_L")) && HasPart(TEXT("U53_R"));
+	// ---- 帯（U53 = 左右の半分を 9 スライスで横に伸ばす。真ん中の紋章の口・両端の飾りは伸ばさない）----
+	//   測り（tools/ui/xgear_ui_prep.py）: 翼の中 = 帯の高さの 42〜83% / 紋章の口 = 高さの 30〜57%（真ん中）/ 半分の絵の余白 = 端 0.17・紋章 0.26
+	const float Bw = W * 0.38f, Bh = H * 0.095f, Bx = W * 0.5f - Bw * 0.5f, By = 0.f;
+	const float HalfAr = PartAR(TEXT("U53_L"), 1.517f);
+	const float EndW = 0.17f * HalfAr * Bh, Ex = 0.26f * HalfAr * Bh;   // 端の飾りの幅・紋章の半分の幅（画面の画素）
+	const float Iy0 = By + Bh * 0.42f, Iy1 = By + Bh * 0.83f;
+	const float Lx0 = Bx + EndW * 0.55f, Lx1 = W * 0.5f - Ex * 0.55f, Rx0 = W * 0.5f + Ex * 0.55f, Rx1 = Bx + Bw - EndW * 0.55f;
+	// 時計の板（帯の下・紋章の下の尖りの裏 = 帯より先に描く）
+	const float Cw = W * 0.074f, Chh = H * 0.042f, Cy = By + Bh * 0.90f;
+	LPlate(Canvas, W * 0.5f - Cw * 0.5f, Cy, Cw, Chh, FLinearColor(0.012f, 0.02f, 0.05f, 0.80f), FLinearColor(0.85f, 0.92f, 1.0f, 0.45f), 0.30f);
+	// 翼の中の暗いガラス + チームの色を薄く（字の下地 = docs/92 §4）
+	LTile(Canvas, Lx0, Iy0, Lx1 - Lx0, Iy1 - Iy0, FLinearColor(0.012f, 0.02f, 0.05f, 0.70f));
+	LTile(Canvas, Rx0, Iy0, Rx1 - Rx0, Iy1 - Iy0, FLinearColor(0.012f, 0.02f, 0.05f, 0.70f));
+	LTile(Canvas, Lx0, Iy0, Lx1 - Lx0, Iy1 - Iy0, FLinearColor(CM.R * 0.25f, CM.G * 0.25f, CM.B * 0.25f, 0.30f));
+	LTile(Canvas, Rx0, Iy0, Rx1 - Rx0, Iy1 - Iy0, FLinearColor(CT.R * 0.25f, CT.G * 0.25f, CT.B * 0.25f, 0.30f));
+	// 点の棒（勝利の点まで）= 翼の中の下の辺に沿う
+	const float Tg = FMath::Max(1.f, G->TargetScore), Gh = H * 0.006f, Gy = Iy1 - Gh - H * 0.004f;
+	LGauge(Canvas, Lx0 + W * 0.004f, Gy, (Lx1 - Lx0) - W * 0.008f, Gh, G->Score(Mine) / Tg, FLinearColor(CM.R, CM.G, CM.B, 0.95f));
+	LGauge(Canvas, Rx0 + W * 0.004f, Gy, (Rx1 - Rx0) - W * 0.008f, Gh, G->Score(Theirs) / Tg, FLinearColor(CT.R, CT.G, CT.B, 0.95f));
+	if (bBand)
+	{
+		LNine(Bx, By, Bw * 0.5f, Bh, TEXT("U53_L"), FVector4f(0.17f, 0.5f, 0.26f, 0.5f), 0);
+		LNine(W * 0.5f, By, Bw * 0.5f, Bh, TEXT("U53_R"), FVector4f(0.26f, 0.5f, 0.17f, 0.5f), 0);
+	}
+	else { LPlate(Canvas, Bx, By + Bh * 0.30f, Bw, Bh * 0.60f, FLinearColor(0.f, 0.f, 0.f, 0.f), EdgeLit, 0.16f); }   // 帯の部品が無い = 細い縁だけ
+	// 紋章の口 = コアの印（持ち主の色・争奪 = 琥珀・中立 = 白）
+	const FLinearColor CoreC = G->bCoreContested ? Amber : (G->CoreOwner >= 0 ? XGearCCCfg::TeamColor(G->CoreOwner, Mine) : FLinearColor(0.88f, 0.90f, 0.95f, 1.f));
+	if (HasPart(TEXT("U62"))) { LIcon(W * 0.5f, By + Bh * 0.434f, Bh * 0.34f, TEXT("U62"), CoreC, 0.85f, 1.15f); }
+	// 字: 点（大きく・紋章の両脇）・味方 / 相手（翼の外寄り）・時計（帯の下の板）
+	const float Sc = Sb * 2.5f, Th = LTextH(Canvas, F, Sc), Yc = (Iy0 + Iy1) * 0.5f - Th * 0.52f;
+	LText(Canvas, F, W * 0.5f - Ex - W * 0.010f, Yc, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Mine))), Lift(CM, 0.35f), Sc, 2);
+	LText(Canvas, F, W * 0.5f + Ex + W * 0.010f, Yc, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Theirs))), Lift(CT, 0.35f), Sc, 0);
+	const float Ls = Sb * 1.0f, Ly = (Iy0 + Iy1) * 0.5f - LTextH(Canvas, F, Ls) * 0.55f;
+	LText(Canvas, F, Lx0 + W * 0.008f, Ly, TEXT("味方"), Lift(CM, 0.55f), Ls, 0);
+	LText(Canvas, F, Rx1 - W * 0.008f, Ly, TEXT("相手"), Lift(CT, 0.55f), Ls, 2);
+	const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
+	const float Ck = Sb * 2.2f;
+	LText(Canvas, F, W * 0.5f, Cy + Chh * 0.5f - LTextH(Canvas, F, Ck) * 0.5f, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, Ck, 1);
+	// 拠点の札（サブ 1・コア・サブ 2）= 前の見えと同じ札（持ち主の色・進み・争奪）
+	const float YcC = Cy + Chh + H * 0.006f, Hc = H * 0.030f, CwC = W * 0.108f;
+	auto Chip = [&](float Xc, const FString& Name, int8 Own, int8 Cap, float Pg, bool bContest)
+	{
+		const float X0 = Xc - CwC * 0.5f, Kc = 0.38f;
+		const FLinearColor Base = Own == Mine ? FLinearColor(CM.R * Kc, CM.G * Kc, CM.B * Kc, 0.92f) : (Own == Theirs ? FLinearColor(CT.R * Kc, CT.G * Kc, CT.B * Kc, 0.92f) : FLinearColor(0.09f, 0.10f, 0.13f, 0.90f));
+		const FLinearColor BaseC = bContest ? FLinearColor(0.42f, 0.30f, 0.06f, 0.88f) : Base;
+		const bool bCap = Cap >= 0 && Own != Cap && Pg > 0.f && !bContest;
+		const FLinearColor Cc = bCap ? XGearCCCfg::TeamColor(Cap, Mine) : FLinearColor(0.f, 0.f, 0.f, 0.f);
+		const FLinearColor Ec = bContest ? Amber : (Own == Mine ? Lift(CM, 0.5f) : (Own == Theirs ? Lift(CT, 0.5f) : EdgeLit));
+		LPlate(Canvas, X0, YcC, CwC, Hc, BaseC, FLinearColor(Ec.R, Ec.G, Ec.B, 0.9f), 0.30f, -1.f, 0.f, bCap ? Pg : 0.f, FLinearColor(Cc.R * 0.8f, Cc.G * 0.8f, Cc.B * 0.8f, 0.85f));
+		FString St = Own == Mine ? TEXT("味方") : (Own == Theirs ? TEXT("相手") : TEXT("中立"));
+		FLinearColor Tc = FLinearColor::White;
+		if (bContest) { St = TEXT("争奪"); Tc = Amber; }
+		else if (bCap) { St = FString::Printf(TEXT("%s %d%%"), Cap == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(Pg * 100.f)); }
+		LText(Canvas, F, Xc, YcC + H * 0.003f, FString::Printf(TEXT("%s  %s"), *Name, *St), Tc, Sb * 1.05f, 1);
+	};
+	Chip(W * 0.5f - CwC - W * 0.004f, TEXT("サブ 1"), G->SubOwner0, G->SubCapTeam0, G->SubProgress0, false);
+	Chip(W * 0.5f, TEXT("コア"), G->CoreOwner, G->CoreCapTeam, G->CoreProgress, G->bCoreContested);
+	Chip(W * 0.5f + CwC + W * 0.004f, TEXT("サブ 2"), G->SubOwner1, G->SubCapTeam1, G->SubProgress1, false);
+	// 区切り（終盤まで・終盤・延長・決着）= 札の下
+	{
+		const float ToEnd = G->EndgameAtSec - G->Elapsed();
+		FString S;
+		FLinearColor C(0.82f, 0.87f, 0.96f);
+		if (G->Phase == EXGearCCPhase::PreMatch) { S = TEXT("出撃の準備"); }
+		else if (G->Phase == EXGearCCPhase::Ended) { S = G->Winner == Mine ? TEXT("勝ち") : (G->Winner == Theirs ? TEXT("負け") : TEXT("引き分け")); C = G->Winner == Mine ? Lift(CM, 0.4f) : Hot; }
+		else if (bOver) { S = TEXT("延長"); C = Hot; }
+		else if (bEndg) { S = TEXT("終盤"); C = Amber; }
+		else if (G->MatchStartTime >= 0.f && ToEnd > 0.f) { S = FString::Printf(TEXT("終盤まで %d:%02d"), FMath::FloorToInt(ToEnd) / 60, FMath::FloorToInt(ToEnd) % 60); if (ToEnd <= 20.f) { C = Amber; } }
+		if (!S.IsEmpty() && !bLookBannerOn) { LText(Canvas, F, W * 0.5f, YcC + Hc + H * 0.004f, S, C, Sb * 1.15f, 1); }
+	}
+}
+
+void AXGearCCHUD::LookKillMarkAt(float X, float Y, float R, float Alpha)
+{
+	// 世界に付く撃破の印 = 部品 U65（砕ける結晶）。色 = 撃破の橙（前の線の印と同じ色）
+	LIcon(X, Y, R * 2.6f, TEXT("U65"), FLinearColor(1.f, 0.72f, 0.45f, 1.f), 0.65f, 1.2f, 0.f, true, Alpha);
+}
+
+void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
+{
+	UFont* F = XGearCCCfg::HudFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Sb = FMath::Max(1.f, H / 720.f);
+	const int32 Mine = Me->Team;
+	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
+	const float Now = G->Now(), Rt = GetWorld()->GetTimeSeconds(), Dt = GetWorld()->GetDeltaSeconds();
+	auto HpCol = [](float K) { return K > 0.5f ? FLinearColor(0.45f, 0.88f, 0.55f, 0.95f) : (K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.95f) : FLinearColor(1.f, 0.38f, 0.32f, 0.95f)); };
+	// ---- 左上: 味方 3 機 = 札 U54（左の窓 = 役の紋章・右の窓 = 名前と HP の棒）----
+	{
+		const AXGearCCTeamState* MyTs = AXGearCCTeamState::Get(GetWorld(), Mine);
+		TArray<AXGearCCPawn*> Al;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !(MyTs && MyTs->Decoys.Contains(*It)) && It->MaxHP > 0.f) { Al.Add(*It); } }
+		Al.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.NameTag < B.NameTag; });
+		const bool bCard = HasPart(TEXT("U54"));
+		const float Ch = H * 0.066f, Cw = W * 0.200f, X0 = W * 0.008f, Nat = PartAR(TEXT("U54"), 2.735f) * Ch;   // 測り: 顔の窓 x 0.072〜0.294・y 0.214〜0.803 / 名前の窓 x 0.328〜0.934・y 0.274〜0.752（元の幅の比）
+		for (int32 i = 0; i < Al.Num(); ++i)
+		{
+			const AXGearCCPawn* A = Al[i];
+			int32 Hp = -1;
+			if (MyTs) { for (const FXGearCCTeamHP& R : MyTs->AllyHP) { if (R.Who == A) { Hp = R.HP; } } }
+			const float Y0 = H * (0.016f + 0.072f * float(i));
+			const float Px0 = X0 + Nat * 0.072f, Px1 = X0 + Nat * 0.294f, Py0 = Y0 + Ch * 0.214f, Py1 = Y0 + Ch * 0.803f;
+			const float Nx0 = X0 + Nat * 0.328f, Nx1 = X0 + Cw - Nat * 0.066f, Ny0 = Y0 + Ch * 0.274f, Ny1 = Y0 + Ch * 0.752f;
+			const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
+			const float Dk = A->bDead ? 0.5f : 1.f;
+			LTile(Canvas, Px0, Py0, Px1 - Px0, Py1 - Py0, FLinearColor(CM.R * 0.10f, CM.G * 0.10f, CM.B * 0.14f, 0.80f));
+			LTile(Canvas, Nx0 - W * 0.002f, Y0 + Ch * 0.20f, (Nx1 - Nx0) + W * 0.004f, Ch * 0.60f, FLinearColor(0.012f, 0.02f, 0.05f, 0.66f));
+			if (bCard) { LNine(X0, Y0, Cw, Ch, TEXT("U54"), FVector4f(0.34f, 0.5f, 0.16f, 0.5f), 0, FLinearColor(Dk, Dk, Dk * 1.05f, A->bDead ? 0.75f : 1.f)); }
+			else { LPlate(Canvas, X0, Y0, Cw, Ch, Panel, EdgeLit, 0.10f); }
+			if (HasPart(RoleEmblem(Ri))) { LIcon((Px0 + Px1) * 0.5f, (Py0 + Py1) * 0.5f, FMath::Min(Px1 - Px0, Py1 - Py0) * 1.10f, RoleEmblem(Ri), CM, 0.55f, A->bDead ? 0.55f : 1.1f); }
+			else { LText(Canvas, F, (Px0 + Px1) * 0.5f, Py0, LookRoleGlyph(Ri), A->bDead ? FLinearColor(0.6f, 0.6f, 0.65f) : FLinearColor::White, Sb * 1.25f, 1); }
+			const FLinearColor Nc = A->bDead ? FLinearColor(0.6f, 0.6f, 0.65f) : FLinearColor::White;
+			LText(Canvas, F, Nx0 + W * 0.003f, Ny0 - H * 0.004f, FString::Printf(TEXT("%s  %s"), Roles[Ri].Name, *A->NameTag), Nc, Sb * 1.0f);
+			if (A->bDead) { LText(Canvas, F, Nx0 + W * 0.003f, Ny1 - H * 0.024f, TEXT("撃破 — 復帰を待っている"), Hot, Sb * 0.9f); }
+			else
+			{
+				const float K = Hp >= 0 ? float(Hp) / FMath::Max(1.f, A->MaxHP) : 0.f;
+				LGauge(Canvas, Nx0 + W * 0.003f, Ny1 - H * 0.011f, (Nx1 - Nx0) - W * 0.008f, H * 0.009f, K, K > 0.25f ? FLinearColor(CM.R, CM.G, CM.B, 0.95f) : FLinearColor(1.f, 0.38f, 0.32f, 0.95f));
+			}
+		}
+	}
+	// ---- 左下: 自機 = 枠 U52（9 スライス・横に伸ばす）+ 暗いガラスの板 + 役の紋章 + HP・計器。上下の辺の真ん中の光の点 = 光の部品（焼き込みの点は消した）----
+	{
+		const float Fx = W * 0.008f, Fht = H * 0.228f, Fy = H * 0.986f - Fht, Fwid = W * 0.215f, Nat = PartAR(TEXT("U52"), 1.636f) * Fht;   // 測り: 内側 x 0.076〜0.926・y 0.147〜0.863（元の幅の比）
+		const bool bFrame = HasPart(TEXT("U52"));
+		LPlate(Canvas, Fx + Nat * 0.050f, Fy + Fht * 0.115f, Fwid - Nat * 0.100f, Fht * 0.775f, Panel, FLinearColor(CM.R, CM.G, CM.B, 0.f), 0.10f);
+		if (bFrame)
+		{
+			LNine(Fx, Fy, Fwid, Fht, TEXT("U52"), FVector4f(0.30f, 0.5f, 0.30f, 0.5f), 0);
+			const float Pu = 0.78f + 0.12f * FMath::Sin(Rt * 1.3f);   // ゆっくり（目に優しい = 1 秒に 0.2 回）
+			LGlint(Fx + Fwid * 0.5f, Fy + Fht * 0.052f, Fwid * 0.30f, Pu);
+			LGlint(Fx + Fwid * 0.5f, Fy + Fht * 0.948f, Fwid * 0.30f, Pu);
+		}
+		else { LPlate(Canvas, Fx, Fy, Fwid, Fht, FLinearColor(0.f, 0.f, 0.f, 0.f), FLinearColor(CM.R, CM.G, CM.B, 0.8f), 0.12f); }
+		const float X0 = Fx + Nat * 0.085f + W * 0.003f, Xr = Fx + Fwid - Nat * 0.085f - W * 0.003f, Y0 = Fy + Fht * 0.155f;
+		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);
+		const float E = H * 0.038f;
+		float Xn = X0;
+		if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + E * 0.5f, Y0 + E * 0.42f, E * 1.05f, RoleEmblem(Ri), CM, 0.5f, 1.15f); Xn = X0 + E + W * 0.004f; }
+		LText(Canvas, F, Xn, Y0 + E * 0.42f - LTextH(Canvas, F, Sb * 1.1f) * 0.5f, FString::Printf(TEXT("%s  %s"), Roles[Ri].Name, *Me->NameTag), Lift(CM, 0.5f), Sb * 1.1f);
+		if (Me->bDead) { LookHpGhost = 0.f; }
+		else
+		{
+			const float K = Me->HP / FMath::Max(1.f, Me->MaxHP);
+			LookHpGhost = (K >= LookHpGhost) ? K : FMath::Max(K, LookHpGhost - Dt * 0.6f);
+			const float Wn = LText(Canvas, F, X0, Y0 + H * 0.038f, FString::Printf(TEXT("%d"), FMath::CeilToInt(Me->HP)), K > 0.25f ? FLinearColor::White : FLinearColor(1.f, 0.5f, 0.45f), Sb * 2.0f);
+			LText(Canvas, F, X0 + Wn + W * 0.005f, Y0 + H * 0.054f, FString::Printf(TEXT("/ %d  HP"), FMath::RoundToInt(Me->MaxHP)), FLinearColor(0.8f, 0.85f, 0.92f), Sb * 1.0f);
+			LGauge(Canvas, X0, Y0 + H * 0.084f, Xr - X0, H * 0.014f, K, HpCol(K), LookHpGhost);
+			if (K < 0.25f)
+			{
+				const float Pu = 0.35f + 0.30f * (0.5f + 0.5f * FMath::Sin(Rt * 12.57f));
+				LTile(Canvas, 0.f, H * 0.992f, W, H * 0.008f, FLinearColor(1.f, 0.30f, 0.25f, Pu));
+				LTile(Canvas, 0.f, 0.f, W, H * 0.006f, FLinearColor(1.f, 0.30f, 0.25f, Pu * 0.8f));
+			}
+			const int32 Meter = Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : (Me->RoleIdx == 3 && Me->Move ? int32(Me->Move->FlyEN) : int32(Me->NetSkill.EN));
+			const float MeterK = Me->RoleIdx == 1 ? float(Meter) / 2.f : float(Meter) / 100.f;
+			const TCHAR* MeterName = Me->RoleIdx == 1 ? TEXT("壁") : (Me->RoleIdx == 3 ? TEXT("飛行") : TEXT("EN"));
+			const float Lw = W * 0.046f, Xg = X0 + Lw, Gw = (Xr - X0) - Lw - W * 0.032f;
+			LText(Canvas, F, X0, Y0 + H * 0.100f, MeterName, FLinearColor(0.8f, 0.9f, 1.f), Sb * 0.95f);
+			LGauge(Canvas, Xg, Y0 + H * 0.106f, Gw, H * 0.010f, MeterK, FLinearColor(0.45f, 0.75f, 1.f, 0.95f));
+			LText(Canvas, F, Xr, Y0 + H * 0.100f, FString::Printf(TEXT("%d"), Meter), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
+			if (Me->Move && Me->Move->HasBoost())
+			{
+				const bool bLow = Me->Move->BoostMeter < Me->Move->BoostMinStart || Me->Move->bBoostLock;
+				LText(Canvas, F, X0, Y0 + H * 0.126f, TEXT("ブースト"), bLow ? FLinearColor(0.7f, 0.72f, 0.78f) : FLinearColor(0.9f, 0.94f, 1.f), Sb * 0.95f);
+				LGauge(Canvas, Xg, Y0 + H * 0.132f, Gw, H * 0.010f, Me->Move->BoostMeter, bLow ? FLinearColor(0.55f, 0.58f, 0.64f, 0.9f) : (Me->Move->bBoosting ? FLinearColor(1.f, 1.f, 1.f, 0.98f) : FLinearColor(0.80f, 0.86f, 1.0f, 0.92f)));
+				LLine(Canvas, Xg + Gw * Me->Move->BoostMinStart, Y0 + H * 0.130f, Xg + Gw * Me->Move->BoostMinStart, Y0 + H * 0.144f, FLinearColor(0.f, 0.f, 0.f, 0.9f), 1.5f);
+				LText(Canvas, F, Xr, Y0 + H * 0.126f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Me->Move->BoostMeter * 100.f)), FLinearColor(0.9f, 0.95f, 1.f), Sb * 0.95f, 2);
+			}
+		}
+	}
+	// ---- 下中央: スキル 3 枠 = 枠 U51 1 枚 + 暗い藍の板 + 絵（U21〜）+ 再使用の扇 + 使える光（材）。絵が無い役 = 線の印（前の形）----
+	{
+		static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
+		const float S = H * 0.088f, Pitch = W * 0.118f, Ys = H * 0.836f;
+		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, 4);
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float Xc = W * 0.5f + float(k - 1) * Pitch, Xs = Xc - S * 0.5f;
+			const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100);
+			FString Why;
+			bool bReady = false;
+			float CdK = 0.f;
+			bool bSec = false;
+			FLinearColor WhyC = FLinearColor(0.95f, 0.97f, 1.f);
+			if (Me->bDead) { Why = TEXT(""); }
+			else if (Me->StatusBits & 4) { Why = TEXT("封印"); WhyC = StatCol[2]; }
+			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; }
+			else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = bUltReady ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }
+			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; }
+			else
+			{
+				const float RemS = (k == 0 && Me->RoleIdx == 0) ? (Me->Move ? Me->Move->DashCdT : 0.f) : ((k == 0 ? Me->NetSkill.ReadyQ : Me->NetSkill.ReadyE) - Now);
+				if (RemS > LookCdPrev[k] + 0.5f) { LookCdTotal[k] = RemS; }
+				LookCdPrev[k] = RemS;
+				if (RemS > 0.05f) { Why = FString::Printf(TEXT("%.1f"), RemS); bSec = true; CdK = LookCdTotal[k] > 0.1f ? FMath::Clamp(1.f - RemS / LookCdTotal[k], 0.f, 1.f) : 0.f; }
+				else { bReady = true; }
+			}
+			if (bReady && !bLookPrevReady[k]) { LookReadyT[k] = Rt; }
+			bLookPrevReady[k] = bReady;
+			const float Since = Rt - LookReadyT[k];
+			const float Flash = (bReady && Since < 0.35f) ? (1.f - Since / 0.35f) : 0.f;
+			float Sweep = -1.f;
+			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
+			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
+			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : 0.f;
+			const FString ArtId = FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);
+			const bool bArt = HasPart(*ArtId);
+			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, Dim, Sweep, bUltReady ? 1.f : 0.f);
+			if (!bArt)
+			{
+				const FLinearColor Ic = bUltReady ? FLinearColor(1.f, 0.92f, 0.5f) : (bReady ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f));
+				SkillGlyph(Canvas, Ri, k, Xc, Ys + S * 0.5f, S * 0.27f, Ic, H / 450.f);   // 部品が届いていない = 前の線の印（枠と板は部品）
+			}
+			// 真ん中の字: 再使用の残り秒（大きく）/ 封印・麻痺 / 奥の手のたまり
+			if (!Why.IsEmpty())
+			{
+				const float Sw = Sb * (bSec ? 1.55f : 1.15f), Tw = LTextW(Canvas, F, Why, Sw), Tht = LTextH(Canvas, F, Sw);
+				LTile(Canvas, Xc - Tw * 0.5f - W * 0.004f, Ys + S * 0.5f - Tht * 0.5f, Tw + W * 0.008f, Tht, FLinearColor(0.f, 0.f, 0.02f, 0.45f));
+				LText(Canvas, F, Xc, Ys + S * 0.5f - Tht * 0.5f, Why, WhyC, Sw, 1);
+			}
+			if (Me->RoleIdx == 1 && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
+			{
+				const FString Cs = FString::Printf(TEXT("×%d"), int32(Me->NetSkill.Charges));
+				const float Bs = Sb * 0.95f, Bw2 = LTextW(Canvas, F, Cs, Bs) + W * 0.006f;
+				LPlate(Canvas, Xs + S - Bw2 * 0.8f, Ys - H * 0.006f, Bw2, LTextH(Canvas, F, Bs), FLinearColor(0.03f, 0.05f, 0.10f, 0.90f), FLinearColor(0.85f, 0.94f, 1.f, 0.8f), 0.30f);
+				LText(Canvas, F, Xs + S - Bw2 * 0.3f, Ys - H * 0.006f, Cs, FLinearColor::White, Bs, 1);
+			}
+			// キーの札（枠の下の辺にかかる）+ 名前（その下）
+			const float Kw = H * 0.030f, Ky = Ys + S - Kw * 0.40f;
+			LPlate(Canvas, Xc - Kw * 0.5f, Ky, Kw, Kw, bReady ? FLinearColor(0.88f, 0.93f, 1.f, 0.96f) : FLinearColor(0.22f, 0.24f, 0.30f, 0.92f), FLinearColor(1.f, 1.f, 1.f, 0.f), 0.30f);
+			LText(Canvas, F, Xc, Ky + Kw * 0.5f - LTextH(Canvas, F, Sb * 1.0f) * 0.5f, Keys[k], bReady ? FLinearColor(0.03f, 0.04f, 0.07f) : FLinearColor(0.82f, 0.85f, 0.92f), Sb * 1.0f, 1);
+			LText(Canvas, F, Xc, Ky + Kw + H * 0.001f, XGearCCFlow::RoleSkill(Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.76f, 0.84f), Sb * 0.9f, 1);
+		}
+	}
+	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U44）= スキルの枠の上の短い札（自機を隠さない）----
+	if (!Me->bDead && Me->StatusBits != 0)
+	{
+		auto Left = [&](float Until) { return Until - Now; };
+		struct FRow { FString S; int32 Kind; };
+		TArray<FRow> Rows;
+		if (Me->StatusBits & 1) { const float L = Left(Me->NetSkill.StunUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("麻痺 %.1f 秒・舵が効かない"), L) : FString(TEXT("麻痺・舵が効かない")), 0 }); }
+		if (Me->StatusBits & 2) { Rows.Add({ FString(TEXT("減速・ビームか区画の内に居る間")), 1 }); }
+		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString(TEXT("封印・スキル不可")), 2 }); }
+		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
+		const float Sc = Sb * 1.45f, Th = LTextH(Canvas, F, Sc), Ic = Th * 1.05f;
+		float Tot = 0.f;
+		TArray<float> Ws;
+		for (const FRow& R : Rows) { const float Wd = LTextW(Canvas, F, R.S, Sc) + W * 0.020f + Ic; Ws.Add(Wd); Tot += Wd + W * 0.006f; }
+		float X = W * 0.5f - Tot * 0.5f;
+		const float Yr = H * 0.786f;
+		if (Rows.Num() > 0)
+		{
+			const FLinearColor Ce = StatCol[Rows[0].Kind];
+			const float Pu = 0.55f + 0.25f * FMath::Sin(Rt * 6.f);
+			LTile(Canvas, 0.f, H * 0.20f, W * 0.006f, H * 0.60f, FLinearColor(Ce.R, Ce.G, Ce.B, Pu));
+			LTile(Canvas, W * 0.994f, H * 0.20f, W * 0.006f, H * 0.60f, FLinearColor(Ce.R, Ce.G, Ce.B, Pu));
+		}
+		for (int32 i = 0; i < Rows.Num(); ++i)
+		{
+			const FLinearColor Cs = StatCol[Rows[i].Kind];
+			LPlate(Canvas, X, Yr, Ws[i], Th + H * 0.010f, FLinearColor(Cs.R * 0.16f, Cs.G * 0.16f, Cs.B * 0.16f, 0.80f), FLinearColor(Cs.R, Cs.G, Cs.B, 0.95f), 0.30f);
+			if (HasPart(StatusIcon(Rows[i].Kind))) { LIcon(X + W * 0.006f + Ic * 0.5f, Yr + (Th + H * 0.010f) * 0.5f, Ic, StatusIcon(Rows[i].Kind), Cs, 0.70f, 1.2f); }
+			LText(Canvas, F, X + Ic + W * 0.010f + (Ws[i] - Ic - W * 0.010f) * 0.5f, Yr + H * 0.004f, Rows[i].S, Lift(Cs, 0.25f), Sc, 1);
+			X += Ws[i] + W * 0.006f;
+		}
+		if (Rt - LookStatusLogT >= 1.f)
+		{
+			LookStatusLogT = Rt;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 状態の残り（持ち主だけ）: 欄 %d ｜ 麻痺の終わりまで %.1f・封印 %.1f・破甲 %.1f 秒"), int32(Me->StatusBits), Left(Me->NetSkill.StunUntil), Left(Me->NetSkill.SealUntil), Left(Me->NetSkill.BreakUntil));
+		}
+	}
+	// ---- 倒された時: 下 3 分の 1 の板（前の見えと同じ）----
+	if (Me->bDead && G->Phase != EXGearCCPhase::Ended)
+	{
+		const float RemR = Me->NetSkill.RespawnAt - Now;
+		FString Killer;
+		for (int32 i = G->KillFeed.Num() - 1; i >= 0; --i)
+		{
+			const FXGearCCKillRow& K = G->KillFeed[i];
+			if (K.Victim == Me->NameTag && Now - K.Time < 20.f) { Killer = K.Killer; break; }
+		}
+		const FString Line2 = RemR > 0.05f ? FString::Printf(TEXT("復帰まで %.0f 秒 — 拠点から出る"), FMath::CeilToFloat(RemR)) : FString(TEXT("復帰を待っている"));
+		const float Pw = W * 0.36f, Ph = H * 0.170f, Px = W * 0.5f - Pw * 0.5f, Py = H * 0.600f;
+		LPlate(Canvas, Px, Py, Pw, Ph, FLinearColor(0.07f, 0.015f, 0.015f, 0.72f), FLinearColor(Hot.R, Hot.G, Hot.B, 0.95f), 0.14f);
+		LText(Canvas, F, W * 0.5f, Py + H * 0.010f, TEXT("撃破された"), Hot, Sb * 2.4f, 1);
+		LText(Canvas, F, W * 0.5f, Py + H * 0.072f, Line2, FLinearColor::White, Sb * 1.5f, 1);
+		if (!Killer.IsEmpty()) { LText(Canvas, F, W * 0.5f, Py + H * 0.120f, FString::Printf(TEXT("あなたを倒した相手: %s"), *Killer), Lift(XGearCCCfg::TeamColor(1 - Mine, Mine), 0.4f), Sb * 1.15f, 1); }
+		if (Rt - LookDeadLogT >= 2.f)
+		{
+			LookDeadLogT = Rt;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 倒された時の帯: 復帰まで %.1f 秒（持ち主だけの計器）"), RemR);
+		}
+	}
+	// 計器: 部品の見え（10 秒ごと 1 行 = 在る部品・無い部品・描いた部品の数）
+	if (Rt - PartsLogT >= 10.f)
+	{
+		PartsLogT = Rt;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-PARTS] 部品の見え（xgear.CCHudLook 3）: 役 %s ｜ 部品 在る %d・無い %d（無い所は前の線と面の形）｜ 前のフレームで描いた部品 %d"),
+		       Roles[FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1)].Key, UXGearCCHudWidget::PartsLoaded(), UXGearCCHudWidget::PartsMissing(), HudW ? HudW->NumPartDraws() : -1);
 	}
 }

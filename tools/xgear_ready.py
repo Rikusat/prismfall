@@ -81,6 +81,7 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "21_build_cc_view_emissive.py",  # 完成フェーズ 段 4: 見えの器（見せ弾・帯・区画）の材（CC の列だけ）
               "22_build_cc_vfx.py",            # 🔴 段 6 c（docs/92 §6）: Niagara の効果の材と効果（C++ の XGearCCVfxBuild が雛形から組む = ビルドの後に走る）
               "23_build_cc_ui.py",             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
+              "25_import_cc_ui_parts.py",      # 🔴 β P2（docs/94）: Ric の UI の部品のテクスチャ + 紋章とスキルの枠の材（入力 = tools/ui/xgear_ui_prep.py の生成物）
               "24_build_cc_team_rim.py"]       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
 #            🔴 段 7（K10 の F 軸）: 24_build_cc_team_rim.py（機体のチームの縁の光）は p166 を当てるときに、ここへ足す（まだ一度も走らせていない = 起動を止めないように外してある）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
@@ -735,6 +736,16 @@ def main():
                 if r_cc.returncode != 0:
                     fail_with_log("5/6", "cc_layout", (r_cc.stdout or "") + (r_cc.stderr or ""))
                 mark("cc_layout.py", time.time() - _t0, "CORE CONQUEST の盤面の建材（17 の前提）")
+            # 🔴 β P2（docs/94）: Ric の UI の部品を UE に入れる形へ整える（原本の内容ハッシュが前と同じ部品は書かない = 理由を印字）= 25 の入力
+            _t0 = time.time()
+            r_ui = subprocess.run([sys.executable, "-X", "utf8", os.path.join(REPO, "tools", "ui", "xgear_ui_prep.py")],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            for _l in (r_ui.stdout or "").splitlines():
+                if _l.strip():
+                    print("  " + _l, flush=True)
+            if r_ui.returncode != 0:
+                fail_with_log("5/6", "xgear_ui_prep", (r_ui.stdout or "") + (r_ui.stderr or ""))
+            mark("xgear_ui_prep.py", time.time() - _t0, "CORE CONQUEST の HUD の部品（25 の前提）")
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
         base_scripts = (F2_CONTENT if a.field == "f2" else
                         CC_CONTENT if a.field == "cc" else CONTENT_SCRIPTS)

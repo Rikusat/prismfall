@@ -1,0 +1,243 @@
+"""
+25_import_cc_ui_parts — CORE CONQUEST の HUD の部品（Ric が置いた UI の絵・docs/94）を取り込み、部品を描く材を 2 つ作る（β P2・2026-11-23）。
+
+入力 = assets/ui/core_conquest/_game/T_CC_*.png + parts.json（tools/ui/xgear_ui_prep.py の生成物 = 原本を切って縮めた物）
+作る物（/Game/XGear/UI/CC・git には入れない）:
+  T_CC_<ID> … テクスチャ。sRGB・BC7・UI の組・流さない（never stream）・端は clamp。正方形（2 の累乗）= ミップあり / 9 スライスの枠と帯 = ミップなし
+  M_CC_UI_Icon  … 紋章・印: 明るさからチームの色を付ける（暗い〜中 = チームの色 × 明るさ・明るい所 = 白 = 光の芯を残す）。掛け算でない（シアンの絵 × 赤 = 黒く濁る）
+  M_CC_UI_Skill … スキルの枠: 暗い藍の板 + 絵（枠の穴の内・絵ごとの背景の板の形のばらつきを穴の外へ出す）+ 再使用の扇（残りの側を暗く・境に細い光）
+                  + 枠 U51 + 使える光（枠の外側のぼかし = 枠のアルファを読む）+ 光の走り（奥の手 = 虹）
+🔴 content 22 の決まり: 在る資産を同じ名前で建て直して保存すると UE が落ちる = 中身が同じなら触らない（元の絵のハッシュを資産の印に持つ）・違えば先に消す。
+🔴 0 件の ✅ を出さない: 部品が 1 枚も無い・材が作れない = 例外で落とす。
+"""
+import json
+import os
+import unreal
+
+VER = "v1"
+REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
+SRC = os.path.join(REPO, "assets", "ui", "core_conquest", "_game")
+DST = "/Game/XGear/UI/CC"
+
+at = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+TAG = "XGearSrcSha"
+MTAG = "XGearMatVer"
+
+ICON_HLSL = """
+float4 t = Texture2DSample(Tex, TexSampler, UV);
+float l = dot(t.rgb, float3(0.30, 0.55, 0.15));
+float3 tc = TeamCol.rgb * saturate(l * 1.7);
+float hi = saturate((l - 0.62) / 0.38);
+tc = lerp(tc, float3(1.0, 1.0, 1.0), hi);
+float3 c = lerp(t.rgb, tc, TintK) * Bright;
+return float4(c, t.a * TeamCol.a);
+"""
+
+SKILL_HLSL = """
+float2 f = (UV - 0.5) * Pad + 0.5;
+float inF = step(0.0, f.x) * step(f.x, 1.0) * step(0.0, f.y) * step(f.y, 1.0);
+float hh = Hole.w - Hole.y;
+float dl = f.x - Hole.x, dr = Hole.z - f.x, dt = f.y - Hole.y, db = Hole.w - f.y;
+float drc = min(min(dl, dr), min(dt, db));
+float dch = min(min((dl + dt) - HoleCh.x * hh, (dr + dt) - HoleCh.y * hh), min((dr + db) - HoleCh.z * hh, (dl + db) - HoleCh.w * hh)) * 0.70710678;
+float dh = min(drc, dch);
+float inH = saturate(dh / (fwidth(dh) + 1e-5) + 0.5);
+float2 hc = float2(Hole.x + Hole.z, Hole.y + Hole.w) * 0.5;
+float hs = max(Hole.z - Hole.x, Hole.w - Hole.y);
+float2 auv = (f - hc) / hs / ArtZoom + 0.5;
+float4 art = Texture2DSample(Art, ArtSampler, saturate(auv)) * HasArt;
+float la = dot(art.rgb, float3(0.30, 0.55, 0.15));
+float3 artc = lerp(art.rgb, float3(la, la, la) * 0.6, Dim) * (1.0 - 0.5 * Dim);
+float3 col = lerp(PlateCol.rgb, artc, art.a);
+float a = max(PlateCol.a, art.a) * inH;
+float2 v = f - hc;
+float ang = atan2(v.x, -v.y);
+float fr = frac(ang / 6.2831853 + 1.0);
+float cool = step(0.0005, CdK) * step(CdK, 0.9995);
+float rem = step(CdK, fr) * cool;
+col = lerp(col, col * 0.28, rem * inH);
+float rr = length(v) / hs;
+float edgeArc = abs(fr - CdK) * 6.2831853 * rr;
+float lineK = saturate(1.0 - edgeArc / 0.02) * cool * inH * step(0.05, rr);
+col += lineK * float3(0.70, 0.88, 1.0);
+float4 fr4 = Texture2DSample(Frame, FrameSampler, saturate(f)) * inF;
+float bo = 1.0 + Ready * 0.30 + Flash * 1.10 + Ult * 0.25;
+float3 fc = fr4.rgb * bo * (1.0 - 0.45 * Dim);
+fc = lerp(fc, fc * float3(1.15, 0.95, 0.40) + float3(0.30, 0.20, 0.0), Ult * 0.65);
+col = lerp(col * inH, fc, fr4.a);
+a = max(a, fr4.a);
+float g = 0.0;
+[unroll] for (int k = 0; k < 8; ++k)
+{
+    float t = k * 0.78539816;
+    float2 o = float2(cos(t), sin(t));
+    g += Texture2DSampleLevel(Frame, FrameSampler, saturate(f + o * 0.045), 2.0).a;
+    g += Texture2DSampleLevel(Frame, FrameSampler, saturate(f + o * 0.09), 3.0).a * 0.55;
+}
+g = saturate(g / 7.0) * (1.0 - fr4.a);
+float gk = saturate(Ready * 0.50 + Flash * 1.0 + Ult * 0.85);
+float3 gc = lerp(GlowCol.rgb, float3(1.0, 0.80, 0.30), Ult);
+col += gc * g * gk;
+a = max(a, g * gk * GlowCol.a);
+float sw = saturate(1.0 - abs((f.x + (f.y - 0.5) * 0.35) - Sweep) / 0.10) * step(0.0, Sweep);
+float3 rb = 0.5 + 0.5 * cos(6.2831853 * (f.x * 1.2 + float3(0.0, 0.33, 0.67)));
+float3 swc = lerp(float3(1.0, 1.0, 1.0), rb * 1.3, Ult);
+col += swc * sw * 0.65 * max(fr4.a, inH * 0.45);
+return float4(col, saturate(a));
+"""
+
+
+def ex(m, cls, x, y):
+    e = mel.create_material_expression(m, cls, x, y)
+    if e is None:
+        raise RuntimeError(f"🔴 式を作れない: {cls}")
+    return e
+
+
+def import_textures(man):
+    if not eal.does_directory_exist(DST):
+        eal.make_directory(DST)
+    n_imp = n_keep = n_px = 0
+    mem = 0.0
+    for p in man["parts"]:
+        pot = bool(p.get("pot"))
+        for f in p["files"]:
+            name, sha = f["name"], f["sha"]
+            path = f"{DST}/{name}"
+            png = os.path.join(SRC, name + ".png")
+            if not os.path.exists(png):
+                raise RuntimeError(f"🔴 生成物が無い: {png}（tools/ui/xgear_ui_prep.py を先に）")
+            tex = eal.load_asset(path) if eal.does_asset_exist(path) else None
+            if tex and eal.get_metadata_tag(tex, TAG) == sha + VER:
+                n_keep += 1
+            else:
+                if tex:
+                    eal.delete_asset(path)   # 🔴 違えば先に消す（同じ名前で建て直さない）
+                task = unreal.AssetImportTask()
+                task.filename = png
+                task.destination_path = DST
+                task.destination_name = name
+                task.automated = True
+                task.save = False
+                task.replace_existing = False
+                at.import_asset_tasks([task])
+                tex = eal.load_asset(path)
+                if not tex:
+                    raise RuntimeError(f"🔴 取り込めない: {png}")
+                tex.set_editor_property("srgb", True)
+                tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+                tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+                tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE if pot else unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+                tex.set_editor_property("never_stream", True)
+                tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+                tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+                eal.set_metadata_tag(tex, TAG, sha + VER)
+                if not eal.save_loaded_asset(tex):
+                    raise RuntimeError(f"🔴 保存できない: {path}")
+                n_imp += 1
+            sx, sy = tex.blueprint_get_size_x(), tex.blueprint_get_size_y()
+            if (sx, sy) != (f["w"], f["h"]):
+                raise RuntimeError(f"🔴 大きさが違う: {path} = {sx}x{sy}（生成物 {f['w']}x{f['h']}）")
+            n_px += sx * sy
+            mem += sx * sy * (4.0 / 3.0 if pot else 1.0)   # BC7 = 1 バイト / 画素・ミップ 4/3
+    unreal.log_warning(f"[CC-UI] 部品のテクスチャ {n_imp + n_keep} 枚（取り込んだ {n_imp}・前と同じで触らなかった {n_keep}）・画素 計 {n_px / 1e6:.2f} M・GPU の見積もり（BC7・ミップ込み）{mem / 1048576.0:.2f} MB")
+    if n_imp + n_keep == 0:
+        raise RuntimeError("🔴 部品が 1 枚も無い")
+    return n_imp
+
+
+def make_material(name, hlsl, scalars, vectors, textures, mver):
+    path = f"{DST}/{name}"
+    if eal.does_asset_exist(path):
+        old = eal.load_asset(path)
+        if old and eal.get_metadata_tag(old, MTAG) == mver:
+            unreal.log_warning(f"[CC-UI] {name} は同じ版（{mver}）= 触らない")
+            return False
+        eal.delete_asset(path)
+    m = at.create_asset(name, DST, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    cu = ex(m, unreal.MaterialExpressionCustom, -600, 0)
+    cu.set_editor_property("code", hlsl)
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    cu.set_editor_property("description", name)
+    wires = [("UV", ex(m, unreal.MaterialExpressionTextureCoordinate, -1200, -300))]
+    y = -200
+    for nm, dv in scalars:
+        p = ex(m, unreal.MaterialExpressionScalarParameter, -1200, y)
+        p.set_editor_property("parameter_name", nm)
+        p.set_editor_property("default_value", float(dv))
+        wires.append((nm, p))
+        y += 90
+    for nm, dv in vectors:
+        p = ex(m, unreal.MaterialExpressionVectorParameter, -1200, y)
+        p.set_editor_property("parameter_name", nm)
+        p.set_editor_property("default_value", unreal.LinearColor(*dv))
+        ap = ex(m, unreal.MaterialExpressionAppendVector, -950, y)
+        if not mel.connect_material_expressions(p, "", ap, "A") or not mel.connect_material_expressions(p, "A", ap, "B"):
+            raise RuntimeError(f"🔴 {name}.{nm}: RGB と A をまとめられない")
+        wires.append((nm, ap))
+        y += 200
+    for nm, tex_path in textures:
+        p = ex(m, unreal.MaterialExpressionTextureObjectParameter, -1200, y)
+        p.set_editor_property("parameter_name", nm)
+        t = eal.load_asset(tex_path)
+        if not t:
+            raise RuntimeError(f"🔴 {name}.{nm}: 既定のテクスチャが無い {tex_path}")
+        p.set_editor_property("texture", t)
+        p.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        wires.append((nm, p))
+        y += 200
+    ins = []
+    for nm, _e in wires:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    for nm, e in wires:
+        if not mel.connect_material_expressions(e, "", cu, nm):
+            raise RuntimeError(f"🔴 {name}: 入力 {nm} がつながらない")
+    rgb = ex(m, unreal.MaterialExpressionComponentMask, -300, -40)
+    rgb.set_editor_property("r", True); rgb.set_editor_property("g", True); rgb.set_editor_property("b", True); rgb.set_editor_property("a", False)
+    al = ex(m, unreal.MaterialExpressionComponentMask, -300, 80)
+    al.set_editor_property("r", False); al.set_editor_property("g", False); al.set_editor_property("b", False); al.set_editor_property("a", True)
+    if not mel.connect_material_expressions(cu, "", rgb, "") or not mel.connect_material_expressions(cu, "", al, ""):
+        raise RuntimeError(f"🔴 {name}: 出力の取り出しがつながらない")
+    if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 色の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    mel.recompile_material(m)
+    eal.set_metadata_tag(m, MTAG, mver)
+    if not eal.save_asset(path):
+        raise RuntimeError(f"🔴 {name}: 保存できない")
+    unreal.log_warning(f"[CC-UI] {name} を作った（{mver}）")
+    return True
+
+
+def main():
+    unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} START ===")
+    man_p = os.path.join(SRC, "parts.json")
+    if not os.path.exists(man_p):
+        raise RuntimeError(f"🔴 parts.json が無い: {man_p}（tools/ui/xgear_ui_prep.py を先に）")
+    man = json.load(open(man_p, encoding="utf-8"))
+    import_textures(man)
+    hole = next((p["hole"] for p in man["parts"] if p["id"] == "U51"), None)
+    if not hole:
+        raise RuntimeError("🔴 スキルの枠 U51 の穴の測りが parts.json に無い")
+    hb, hc = hole["box"], hole["chamfer"]
+    make_material("M_CC_UI_Icon", ICON_HLSL,
+                  [("TintK", 1.0), ("Bright", 1.0)],
+                  [("TeamCol", (0.45, 0.75, 1.0, 1.0))],
+                  [("Tex", f"{DST}/T_CC_U62")], "icon-" + VER)
+    make_material("M_CC_UI_Skill", SKILL_HLSL,
+                  [("HasArt", 1.0), ("CdK", 0.0), ("Ready", 1.0), ("Flash", 0.0), ("Dim", 0.0), ("Sweep", -1.0), ("Ult", 0.0), ("ArtZoom", 1.18), ("Pad", 1.22)],
+                  [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
+                   ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
+                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-%s-%s" % (VER, ",".join("%.4f" % v for v in hb + hc)))
+    unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} END（正常終了・保存済み）===")
+
+
+main()

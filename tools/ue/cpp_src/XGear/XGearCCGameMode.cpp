@@ -710,12 +710,15 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			case 9: break;                                                  // 縁の光が付く 1 フレーム
 			case 10: break;
 			case 11: FlowShot(*(FString(TEXT("d_")) + ShotName)); break;  // 今の見え（UMG と UI 用の材の版 + Niagara + 段 7 の 3 つ）
-			case 12: SetCv(TEXT("xgear.CCHud"), 0); break;
-			case 13: break;
-			case 14: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;  // HUD なし（わざと崩した版）
+			case 12: SetCv(TEXT("xgear.CCHudLook"), 3); break;             // 🔴 β P2: 部品の見え（docs/94）
+			case 13: break;                                                  // UMG のウィジェットが一覧を受け取る 1 フレーム
+			case 14: FlowShot(*(FString(TEXT("n_")) + ShotName)); break;  // 部品の見え（Ric の UI の部品）
+			case 15: SetCv(TEXT("xgear.CCHud"), 0); break;
+			case 16: break;
+			case 17: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;  // HUD なし（わざと崩した版）
 			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCFxLook"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); SetCv(TEXT("xgear.CCPhaseGradeSnap"), 0); break;   // 撮る前の値へ戻す
 			}
-			ShotStep = ShotStep >= 15 ? 0 : ShotStep + 1;
+			ShotStep = ShotStep >= 18 ? 0 : ShotStep + 1;
 		}
 		else if (Gs2 && Gs2->MatchStartTime >= 0.f)
 		{

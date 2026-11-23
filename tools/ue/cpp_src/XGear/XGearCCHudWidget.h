@@ -1,24 +1,36 @@
-// XGearCCHudWidget — CORE CONQUEST の試合の HUD を描く UMG のウィジェット（完成フェーズ 段 6 b・docs/92 §8・xgear.CCHudLook 2）。
+// XGearCCHudWidget — CORE CONQUEST の試合の HUD を描く UMG のウィジェット（完成フェーズ 段 6 b・docs/92 §8・xgear.CCHudLook 2 / 3）。
 //
 //   🔴 描く物の一覧（板・字・線）は AXGearCCHUD::DrawHUD が毎フレーム埋めて渡す = 読む値・音・計器の行（[CC-EVENT]・[CC-HUD]・[CC-TAB]）は DrawHUD のまま。
 //   ここは描くだけ: 板 = UI 用の材 M_CC_UI_Plate（切り子の板・計器・光の走り）/ 字 = Slate の書体をその大きさで（拡大しない = にじまない）+ 暗い縁 / 線 = なめらかな線。
+//   🔴 β P2（docs/94・2026-11-23・xgear.CCHudLook 3）: Ric の UI の部品（テクスチャ /Game/XGear/UI/CC/T_CC_<ID>）を描く種類を足した:
+//      Style 2 = 絵をそのまま（Slate の Image・回せる）/ 3 = 9 スライスの枠（Slate の Box・伸ばす向きは 1 つ）/
+//      4 = 紋章・印（材 M_CC_UI_Icon = 明るさからチームの色を付ける・掛け算でない）/ 5 = スキルの枠（材 M_CC_UI_Skill = 藍の板 + 絵 + 再使用の扇 + 枠 + 使える光）。
+//      材の動的インスタンスは種類ごとに別のプール（板・紋章・スキル）。プールは「その種類の何番目か」で引き、見えの値（絵の名前を含む）が変わったときだけ書く。
 //   座標は画面の画素（DrawHUD の Canvas と同じ）。寸法は呼ぶ側が画面の比で決める（docs/64）。
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Styling/SlateBrush.h"
 #include "XGearCCHudWidget.generated.h"
 
 struct FXGearCCHudPlate
 {
 	FVector2f Pos = FVector2f::ZeroVector, Size = FVector2f::ZeroVector;
-	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材
+	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材 / 2 = 絵 / 3 = 9 スライスの枠 / 4 = 紋章の材 / 5 = スキルの枠の材
 	FLinearColor Tint = FLinearColor::Black, FillCol = FLinearColor::White, EdgeCol = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	float Fill = 0.f, Ghost = 0.f, Sweep = -1.f, Rainbow = 0.f, Chamfer = 0.18f, EdgeW = 0.045f;
+	// β P2: 部品（Style 2〜5）
+	FName Tex = NAME_None;                    // 部品の名前（例 U21 = /Game/XGear/UI/CC/T_CC_U21）。Style 5 の絵が無い = NAME_None（線の印は呼ぶ側が線で描く）
+	FVector4f Margin = FVector4f(0.f, 0.f, 0.f, 0.f);   // Style 3: 9 スライスの余白（UV の L, T, R, B）
+	int32 Axis = 0;                           // Style 3: 0 = 横に伸ばす（高さは元の比）/ 1 = 縦に伸ばす（幅は元の比）
+	float Angle = 0.f;                        // Style 2・4: 回す角（ラジアン・時計回り）
+	float P0 = 0.f, P1 = 0.f, P2 = 0.f, P3 = 0.f;   // Style 4: P0 = 色の付け替えの強さ・P1 = 明るさ / Style 5: P0 = 再使用の満ち・P1 = 使える・P2 = 使えた瞬間の光・P3 = 暗く（封印・麻痺）
 	bool SameLook(const FXGearCCHudPlate& O) const
 	{
-		return Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
-		       && Chamfer == O.Chamfer && EdgeW == O.EdgeW && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
+		return Style == O.Style && Tex == O.Tex && Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
+		       && Chamfer == O.Chamfer && EdgeW == O.EdgeW && P0 == O.P0 && P1 == O.P1 && P2 == O.P2 && P3 == O.P3
+		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
 struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // p228: Face 1 = 名札の細い書体
@@ -30,8 +42,9 @@ struct FXGearCCHudList
 	TArray<FXGearCCHudPlate> Plates;
 	TArray<FXGearCCHudText> Texts;
 	TArray<FXGearCCHudLine> Lines;
-	void Reset() { Plates.Reset(); Texts.Reset(); Lines.Reset(); Polys.Reset(); }
-	int32 Num() const { return Plates.Num() + Texts.Num() + Lines.Num() + Polys.Num(); }
+	TArray<FXGearCCHudPlate> Over;   // β P2: 線の上・字の下に描く板（地図の印 = 道の折れ線の上 / 世界に付く撃破の印）
+	void Reset() { Plates.Reset(); Texts.Reset(); Lines.Reset(); Polys.Reset(); Over.Reset(); }
+	int32 Num() const { return Plates.Num() + Texts.Num() + Lines.Num() + Polys.Num() + Over.Num(); }
 };
 
 UCLASS()
@@ -44,18 +57,30 @@ public:
 	void ClearList() { List.Reset(); }
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
 	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0);
-	int32 NumMids() const { return Mids.Num(); }
+	int32 NumMids() const { return Mids.Num() + IconMids.Num() + SkillMids.Num(); }
 	bool HasPlateMat() const { return PlateMat != nullptr; }
+	// β P2: 部品のテクスチャ（/Game/XGear/UI/CC/T_CC_<名前>）。無い = nullptr（1 回だけ名指しの行）。HUD が「在るか」で線の印へ落とすのに使う
+	static class UTexture2D* PartTex(FName Name);
+	static int32 PartsLoaded();
+	static int32 PartsMissing();
+	int32 NumPartDraws() const { return LastPartDraws; }
 
 protected:
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 	                          int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
+	int32 PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill) const;
 	FXGearCCHudList List;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> PlateMat;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> IconMat;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> SkillMat;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;
-	mutable TArray<FSlateBrush> Brushes;
-	mutable TArray<FXGearCCHudPlate> LastSet;
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> IconMids;
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> SkillMids;
+	mutable TArray<FSlateBrush> Brushes, IconBrushes, SkillBrushes;
+	mutable TArray<FXGearCCHudPlate> LastSet, IconLast, SkillLast;
+	mutable TMap<FName, FSlateBrush> TexBrushes;   // 絵・枠のブラシ（テクスチャごとに 1 つ・描くたびに余白と種類を書いてから渡す = Slate は渡した時に写す）
 	mutable bool bMatTried = false;
+	mutable int32 LastPartDraws = 0;
 };

@@ -23,6 +23,7 @@
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "Engine/Texture2D.h"   // β P2: 導線の画面（ロール選択の札 U71・紋章・勝ち負けの帯）を Canvas に貼る
 
 using namespace XGearCC;
 
@@ -557,7 +558,8 @@ void AXGearCCHUD::DrawHUD()
 							const float Rk = H * (0.026f + 0.014f * Pop);   // p183: 大きく
 							const float Gk = Rk * 0.45f * Pop;   // 4 つの辺が外へ離れる（切り子が砕ける形 = docs/92 §6.3）
 							const FLinearColor Kc(1.f, 0.72f, 0.45f, Ak), Kd(0.f, 0.f, 0.02f, 0.75f * Ak);
-							for (int32 Pass = 0; Pass < 2; ++Pass)
+							if (LookIsParts() && UXGearCCHudWidget::PartTex(FName(TEXT("U65")))) { LookKillMarkAt(Sk.X, Sk.Y, Rk + Gk, Ak); }   // 🔴 β P2: 撃破の印 = 部品 U65（砕ける結晶）
+							else for (int32 Pass = 0; Pass < 2; ++Pass)
 							{
 								const FLinearColor Cc = Pass == 0 ? Kd : Kc;
 								const float Th = Pass == 0 ? 9.f : 5.f;   // p183: 太く（白い結晶の前で沈まない）
@@ -796,6 +798,18 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	};
 	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
 	const int32 Mine = Me->Team;
+	// 🔴 β P2（docs/94・xgear.CCHudLook 3）: 導線の画面は Canvas（UMG のウィジェットは空）= 部品のテクスチャを Canvas の板として貼る
+	const bool bParts = XGearCCCfg::HudLook() >= 3;
+	auto TexTile = [&](const TCHAR* Id, float X, float Y, float Wd, float Ht, const FVector2D& Uv0, const FVector2D& Uv1, const FLinearColor& C)
+	{
+		UTexture2D* T = UXGearCCHudWidget::PartTex(FName(Id));
+		if (!T || !T->GetResource() || Wd <= 0.f || Ht <= 0.f) { return false; }
+		FCanvasTileItem Ti(FVector2D(X, Y), T->GetResource(), FVector2D(Wd, Ht), Uv0, Uv1, C);
+		Ti.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Ti);
+		return true;
+	};
+	auto PartAr = [](const TCHAR* Id, float Fb) { UTexture2D* T = UXGearCCHudWidget::PartTex(FName(Id)); return (T && T->GetSizeY() > 0) ? float(T->GetSizeX()) / float(T->GetSizeY()) : Fb; };
 	if (St == EStage::RoleSelect)
 	{
 		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.72f));
@@ -810,6 +824,17 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		{
 			const float Xc = X0 + float(r) * (Cw + Gap);
 			Box(Xc, Y0, Cw, Ch, FLinearColor(0.08f, 0.10f, 0.14f, 0.92f));
+			if (bParts)
+			{
+				// 🔴 β P2: 札の枠 U71（縦にだけ伸ばす 3 枚 = 上下 17% の飾りは伸ばさない）+ 役の紋章を札の真ん中に薄く（字の後ろ）
+				static const TCHAR* Em[5] = { TEXT("U11"), TEXT("U12"), TEXT("U13"), TEXT("U14"), TEXT("U15") };
+				const float Es = Cw * 0.74f;
+				TexTile(Em[r], Xc + Cw * 0.5f - Es * 0.5f, Y0 + Ch * 0.50f - Es * 0.5f, Es, Es, FVector2D(0, 0), FVector2D(1, 1), FLinearColor(1.f, 1.f, 1.f, 0.16f));
+				const float Hk = (Cw / PartAr(TEXT("U71"), 0.625f)) * 0.17f;   // 幅で合わせた時の上下の飾りの高さ（絵の高さの 17%）
+				TexTile(TEXT("U71"), Xc, Y0, Cw, Hk, FVector2D(0, 0), FVector2D(1, 0.17f), FLinearColor::White);
+				TexTile(TEXT("U71"), Xc, Y0 + Hk, Cw, Ch - 2.f * Hk, FVector2D(0, 0.17f), FVector2D(1, 0.83f), FLinearColor::White);
+				TexTile(TEXT("U71"), Xc, Y0 + Ch - Hk, Cw, Hk, FVector2D(0, 0.83f), FVector2D(1, 1), FLinearColor::White);
+			}
 			HitB.Add(FBox2D(FVector2D(Xc, Y0), FVector2D(Xc + Cw, Y0 + Ch)));   // 🔴 段 6 ①: クリックの枠
 			HitA.Add(r + 1);
 			Text(Xc + Cw * 0.5f, Y0 + H * 0.012f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.6f, true);
@@ -886,6 +911,13 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	{
 		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.82f));
 		const TCHAR* Res = (GSf->Winner == Mine) ? TEXT("勝ち") : ((GSf->Winner == 1 - Mine) ? TEXT("負け") : TEXT("引き分け"));
+		if (bParts)
+		{
+			// 🔴 β P2: 勝ち U72 / 負け U73 の帯を題の後ろに（引き分け = 負けの帯を淡く）
+			const TCHAR* Bid = (GSf->Winner == Mine) ? TEXT("U72") : TEXT("U73");
+			const float Bw = W * 0.36f, Bh = Bw / PartAr(Bid, 1.9f);
+			TexTile(Bid, W * 0.5f - Bw * 0.5f, H * 0.085f - Bh * 0.5f, Bw, Bh, FVector2D(0, 0), FVector2D(1, 1), FLinearColor(1.f, 1.f, 1.f, GSf->Winner < 0 ? 0.5f : 0.95f));
+		}
 		Text(W * 0.5f, H * 0.05f, Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
 		Text(W * 0.5f, H * 0.15f, FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
 		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）

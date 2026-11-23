@@ -21,7 +21,7 @@ using namespace XGearCC;
 // ════ CFG（-1 = XGearCCTuning の値）════
 static int32 GXGearCCHudLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
-	TEXT("CC: 試合の HUD の見え（2 = 既定 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え = 定位置だけ）"));
+	TEXT("CC: 試合の HUD の見え（3 = 部品の見え〔β P2・docs/94 = Ric の UI の部品〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え = 定位置だけ）"));
 static int32 GXGearCCFxLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
 	TEXT("CC: 効果の見え（2 = 既定 = Niagara の効果〔砲口・当たり・撃破〕+ 帯と見せ弾は 1 の形 / 1 = 面と筋だけ・カメラの近くで細く / 0 = 最初）"));
