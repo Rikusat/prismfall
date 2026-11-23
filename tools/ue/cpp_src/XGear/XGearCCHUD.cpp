@@ -321,6 +321,7 @@ void AXGearCCHUD::DrawHUD()
 					    FLinearColor(1.f, 0.72f, 0.25f));
 				}
 			}
+			LookWorldMark(true);   // 🔴 §5v-2: ここから世界に付く印（UI の面積の計器が定位置と分ける）
 			// 🔴 仮のチームの印（docs/89 §6）: 機体の頭上に菱形（相対色）+ HP の棒。敵は見通しが在るときだけ（壁越しに位置を漏らさない）
 			{
 				FVector CamP = FVector::ZeroVector;
@@ -467,7 +468,10 @@ void AXGearCCHUD::DrawHUD()
 							if (Hs3->X > 1.3f && !bLookHitAtTarget)
 							{
 								bLookHitAtTarget = true;
-								LookTextAt(Sp.X + R * 1.8f, Sp.Y - R * 1.2f, FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum)), FLinearColor(1.f, 0.93f, 0.5f, FMath::Min(1.f, Me->HitNumT * 2.f)), 2.4f * H / 900.f, 0);
+								const FString HsN = FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum));
+								float XhN = Sp.X + R * 1.8f;
+								if (LookIsGlass5()) { XhN = FMath::Min(XhN, W * 0.994f - LookTextW(HsN, 2.4f * H / 900.f)); }   // 🔴 §5v-3: 画面の右の端で切れない
+								LookTextAt(XhN, Sp.Y - R * 1.2f, HsN, FLinearColor(1.f, 0.93f, 0.5f, FMath::Min(1.f, Me->HitNumT * 2.f)), 2.4f * H / 900.f, 0);
 							}
 						}
 					}
@@ -556,7 +560,7 @@ void AXGearCCHUD::DrawHUD()
 					if (LookIsGlass() && LookIconAt(Mx, My, H * 0.032f, TEXT("U62"), Mc, 0.85f, 0.95f, false))
 					{
 						// 🔴 §5u-3: 「コア」の字 → コアの印（持ち主の色）+ 距離の数だけ
-						LookTextAt(Mx, My + H * 0.020f, FString::Printf(TEXT("%d m"), FMath::RoundToInt(CoreDistM)), Mc, 1.15f * H / 900.f, 1);
+						LookTextAt(Mx, My + H * 0.020f, FString::Printf(TEXT("%d m"), FMath::RoundToInt(CoreDistM)), LookIsGlass5() ? FLinearColor(0.95f, 0.97f, 1.f, 1.f) : Mc, 1.15f * H / 900.f, 1);   // 見え 5 = 距離の字は白（批評役: 赤の字が桃の結晶に溶ける）・色は印が持つ
 					}
 					else
 					{
@@ -645,6 +649,7 @@ void AXGearCCHUD::DrawHUD()
 					}
 				}
 			}
+			LookWorldMark(false);   // 🔴 §5v-2: 世界に付く印はここまで
 			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）
 			if (!Me->bDead)
 			{
@@ -780,8 +785,27 @@ void AXGearCCHUD::DrawHUD()
 			Canvas->DrawItem(Ln);
 		};
 		const float D4[4][4] = { { -G - L, 0.f, -G, 0.f }, { G, 0.f, G + L, 0.f }, { 0.f, -G - L, 0.f, -G }, { 0.f, G, 0.f, G + L } };
+		if (LookIsGlass5())
+		{
+			// 🔴 見え 5（お手本の照準）= 細い輪 + 外へ 4 本の短い線（真ん中は空ける）。位置は画面の中心のまま（狙いの決まり = 動かさない）
+			const float Rr = H * 0.016f, T0 = H * 0.020f, T1 = H * 0.028f;
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				const FLinearColor Cc = Pass == 0 ? Sh : Ret;
+				const float Tt = Pass == 0 ? Th + 2.f : Th;
+				for (int32 k = 0; k < 24; ++k)
+				{
+					const float A0 = UE_TWO_PI * float(k) / 24.f, A1 = UE_TWO_PI * float(k + 1) / 24.f;
+					Seg(Cx + FMath::Cos(A0) * Rr, Cy + FMath::Sin(A0) * Rr, Cx + FMath::Cos(A1) * Rr, Cy + FMath::Sin(A1) * Rr, Cc, Tt);
+				}
+				Seg(Cx - T1, Cy, Cx - T0, Cy, Cc, Tt); Seg(Cx + T0, Cy, Cx + T1, Cy, Cc, Tt); Seg(Cx, Cy - T1, Cx, Cy - T0, Cc, Tt); Seg(Cx, Cy + T0, Cx, Cy + T1, Cc, Tt);
+			}
+		}
+		else
+		{
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Sh, Th + 2.f); }
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Ret, Th); }
+		}
 		// 🔴 C-4H 段 2: 自由アングルの間 = 照準の下に「進行方向を固定」の札（製品の表示・入っている間だけ）
 		if (Me->IsFreeLookLocked() && LookIsGlass())
 		{

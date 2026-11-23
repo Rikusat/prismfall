@@ -19,9 +19,9 @@
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
-static int32 GXGearCCHudLook = 4;   // 🔴 β P2（Ric 2026-11-24・docs/78 §5u）: ガラスの見えを既定に（推し・戻す = xgear.CCHudLook 3 = 部品の見え / 2 = 前の UMG の見え）
+static int32 GXGearCCHudLook = 5;   // 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置）: お手本の配置のガラスの見えを既定に（推し・戻す = xgear.CCHudLook 4 = §5u のガラス / 3 = 部品の見え）
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
-	TEXT("CC: 試合の HUD の見え（4 = 既定 = ガラスの見え〔§5u = 上の部品はガラスの板・言葉は印と色・書体の組 xgear.CCHudFontSet〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
+	TEXT("CC: 試合の HUD の見え（5 = 既定 = お手本の配置のガラスの見え〔§5v = 左下と右下もガラス・帯は印と動き・名札は画面の内・配置は hud_goal_ref.png〕/ 4 = ガラスの見え〔§5u〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
 static int32 GXGearCCFxLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
 	TEXT("CC: 効果の見え（2 = 既定 = Niagara の効果〔砲口・当たり・撃破〕+ 帯と見せ弾は 1 の形 / 1 = 面と筋だけ・カメラの近くで細く / 0 = 最初）"));

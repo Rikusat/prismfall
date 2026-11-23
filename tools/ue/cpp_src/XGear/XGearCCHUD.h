@@ -16,6 +16,7 @@ class XGEAR5_API AXGearCCHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
+	static void RequestAreaLog(const FString& Tag);   // 🔴 β P2（§5v-2）: 次のフレームの UI の面積を名前つきで記録（撮る口が枚の名前で呼ぶ = GameMode から）
 private:
 	void DrawFlowOverlay(class AXGearCCPawn* Me);   // 🔴 段 6: CORE CONQUEST の導線の画面（XGearCCFlow の段を読む）
 	// 🔴 段 6（docs/89 §7.2）: 中央上の知らせの行（2.5 秒ずつ順に）。配られた試合の状態の変わり目を手元で拾う
@@ -68,6 +69,14 @@ private:
 	bool LookIconAt(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Col, float TintK, float Alpha, bool bOver);   // 部品の印（無い = false）
 	void LookKillPopAt(float Cx, float Cy, const FString& Victim, int32 VictimTeam, int32 Mine);   // 撃破（中央下）= 砕けた結晶 + 倒した相手の紋章
 	TArray<FIntVector> EventK;          // §5u-3: 知らせの種類（EventQ と同じ並び）X = 種類・Y / Z = 値
+	// 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置・xgear.CCHudLook 5）
+	bool LookIsGlass5() const;
+	void DrawRefTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 上 = 得点の帯 + 拠点の印 + コアの制圧の棒（お手本の上中央）
+	void DrawGlassSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);  // 左下 = 枠を外したガラスの板（お手本の自機の板）
+	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）
+	int32 LookWorldIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+	int32 LookTagClampN = 0, LookTagCrossN = 0;   // §5v-3: 札が画面の端を越える所を内へ寄せた回数・寄せずに切れた回数（xgear.CCHudTagClamp 0 = 陰性対照）
+	float LookTagLogT = -99.f, LookAreaLogT = -99.f;
 	TSet<FString> LookWordsSeen;        // §5u-4 (c): 初めて出た言葉
 	float LookWordsLogT = -99.f;
 	int32 PartsLogN = 0;

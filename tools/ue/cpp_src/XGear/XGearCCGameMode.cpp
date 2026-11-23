@@ -6,6 +6,7 @@
 #include "XGearCCBoard.h"
 #include "XGearGTProbe.h"
 #include "XGearCCHUD.h"
+#include "Kismet/GameplayStatics.h"   // β P2（§5v）: 撮る間は時間を止める（同じ瞬間の枚）
 #include "XGearCCSimStat.h"    // 🔴 完成フェーズ 段 1: 刻みの計器（[CC-SIMCOST]・[CC-STATE]・[CC-SCRIPT]）
 #include "XGearCCRules.h"      // 🔴 完成フェーズ 段 3: 規則
 #include "XGearCCBot.h"        // 🔴 完成フェーズ 段 5: bot
@@ -85,6 +86,15 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
+// 🔴 β P2（§5v）: 撮る口 4 / 5 の前と後の見え（既定 = 4 → 5）・帯の動きのコマ
+static int32 GXGearCCShotLookA = 4;
+static FAutoConsoleVariableRef CVarXGearCCShotLookA(TEXT("xgear.CCShotLookA"), GXGearCCShotLookA, TEXT("CC の試し: 撮る口 4 / 5 の「前」の見え（既定 4）"), ECVF_Cheat);
+static int32 GXGearCCShotLookB = 5;
+static FAutoConsoleVariableRef CVarXGearCCShotLookB(TEXT("xgear.CCShotLookB"), GXGearCCShotLookB, TEXT("CC の試し: 撮る口 4 / 5 の「後」の見え（既定 5）"), ECVF_Cheat);
+static int32 GXGearCCShotFreeze = 1;
+static FAutoConsoleVariableRef CVarXGearCCShotFreeze(TEXT("xgear.CCShotFreeze"), GXGearCCShotFreeze, TEXT("CC の試し: 撮る口 4 / 5 の間は時間を止める（1 = 既定 = 同じ瞬間 / 0 = 止めない = 前の撮り方）"), ECVF_Cheat);
+static int32 GXGearCCShotBanner = 0;
+static FAutoConsoleVariableRef CVarXGearCCShotBanner(TEXT("xgear.CCShotBanner"), GXGearCCShotBanner, TEXT("CC の試し: 1 = 区切りの帯（開始・終盤・延長）の 3 秒をコマで撮る（bn_<相>_<k>）"), ECVF_Cheat);
 static int32 GXGearCCShotEvent = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));
@@ -692,26 +702,33 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		auto GetCv = [](const TCHAR* N) { IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N); return Cv ? Cv->GetInt() : 1; };
 		if (ShotStep > 0 && (GXGearCCShotPair == 4 || GXGearCCShotPair == 5))
 		{
-			// 🔴 β P2（§5u-4）: 批評の枚（4）/ 動画の枚（5）。見え 4 の書体の組とぼかしは撮る前の値のまま（既定 = 推し）
+			// 🔴 β P2（§5u-4・§5v）: 批評の枚（4 = n_ 前・g_ 後・f_ 後 + 前の書体〔崩した版〕・c_ と c2_ HUD なし 2 枚〔画素の差の床〕）/
+			//    Ric に出す枚（5 = before_ 前・after_ 後 だけ = 対照の枚を混ぜない）。前と後の見え = xgear.CCShotLookA / B（既定 4 / 5）。
+			//    🔴 撮る間は時間を止める（xgear.CCShotFreeze 1）= 枚どうしが同じ瞬間（前は 2 枚の間に効果や状態の秒が動いた）
 			const bool bCrit = GXGearCCShotPair == 4;
+			static float GPrevDil = 1.f;
 			switch (ShotStep)
 			{
 			case 1: ShotPrevCv[0] = GetCv(TEXT("xgear.CCHudLook")); ShotPrevCv[1] = GetCv(TEXT("xgear.CCHudFontSet")); ShotPrevCv[2] = GetCv(TEXT("xgear.CCHud"));
-			        SetCv(TEXT("xgear.CCHudLook"), 3); break;
+			        if (GXGearCCShotFreeze != 0) { GPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); }
+			        SetCv(TEXT("xgear.CCHudLook"), GXGearCCShotLookA); break;
 			case 2: break;
-			case 3: FlowShot(*(FString(TEXT("n_")) + ShotName)); break;
-			case 4: SetCv(TEXT("xgear.CCHudLook"), 4); break;
+			case 3: FlowShot(*(FString(bCrit ? TEXT("n_") : TEXT("before_")) + ShotName)); break;
+			case 4: SetCv(TEXT("xgear.CCHudLook"), GXGearCCShotLookB); break;
 			case 5: case 6: break;
-			case 7: FlowShot(*(FString(TEXT("g_")) + ShotName)); if (!bCrit) { ShotStep = 99; } break;
-			case 8: SetCv(TEXT("xgear.CCHudFontSet"), 0); break;             // 崩した版 = 見え 4 のまま前の書体（Roboto + Noto Sans JP）
+			case 7: FlowShot(*(FString(bCrit ? TEXT("g_") : TEXT("after_")) + ShotName)); if (!bCrit) { ShotStep = 99; } break;
+			case 8: SetCv(TEXT("xgear.CCHudFontSet"), 0); break;             // 崩した版 = 後の見えのまま前の書体（Roboto + Noto Sans JP）
 			case 9: case 10: break;
 			case 11: FlowShot(*(FString(TEXT("f_")) + ShotName)); break;
 			case 12: SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), 0); break;
 			case 13: case 14: break;
 			case 15: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;   // HUD なし
-			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); break;
+			case 16: break;
+			case 17: FlowShot(*(FString(TEXT("c2_")) + ShotName)); break;  // HUD なし 2 枚目（時間を止めた 2 枚の差 = 画素の差の床 = 陰性対照）
+			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]);
+			         if (GXGearCCShotFreeze != 0) { UGameplayStatics::SetGlobalTimeDilation(this, FMath::Max(0.0001f, GPrevDil)); } break;
 			}
-			ShotStep = (ShotStep >= 16 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 16 : ShotStep + 1);
+			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
 		else if (ShotStep > 0 && GXGearCCShotPair == 3)
 		{
@@ -818,6 +835,27 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				if (GXGearCCShotPair != 0) { ShotName = Nm; ShotStep = 1; }
 				else { FlowShot(*Nm); }
+			}
+		}
+	}
+	if (GXGearCCShotBanner != 0)
+	{
+		// 🔴 β P2（§5v-3）: 区切りの帯（開始・終盤・延長）は印と動きで見せる = 1 枚では判定できない → 帯の 3 秒をコマで撮る（帯の歳 0.05〜2.9 秒・9 コマ）
+		static uint8 GBnPhase = 255;
+		static float GBnT0 = -1.f;
+		static int32 GBnK = 0;
+		static const float GBnAt[9] = { 0.05f, 0.20f, 0.40f, 0.65f, 0.90f, 1.30f, 1.80f, 2.40f, 2.90f };
+		if (const AXGearCCGameState* Gb = AXGearCCGameState::Get(GetWorld()))
+		{
+			const uint8 Ph = uint8(Gb->Phase);
+			const float Tw = GetWorld()->GetTimeSeconds();
+			if (GBnPhase != 255 && Ph != GBnPhase && (Gb->Phase == EXGearCCPhase::Playing || Gb->Phase == EXGearCCPhase::Endgame || Gb->Phase == EXGearCCPhase::Overtime)) { GBnT0 = Tw; GBnK = 0; }
+			GBnPhase = Ph;
+			if (GBnT0 >= 0.f && GBnK < 9 && Tw - GBnT0 >= GBnAt[GBnK])
+			{
+				const TCHAR* Pn = Gb->Phase == EXGearCCPhase::Playing ? TEXT("start") : (Gb->Phase == EXGearCCPhase::Endgame ? TEXT("endgame") : TEXT("overtime"));
+				FlowShot(*FString::Printf(TEXT("bn_%s_%d"), Pn, GBnK));
+				if (++GBnK >= 9) { GBnT0 = -1.f; }
 			}
 		}
 	}
@@ -1599,6 +1637,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 
 void AXGearCCGameMode::FlowShot(const TCHAR* Name)
 {
+	AXGearCCHUD::RequestAreaLog(Name);   // 🔴 β P2（§5v-2）: この枚のフレームの UI の面積を名前つきで記録
 	const FString File = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/XGearAuto/%s.png"), Name);
 	FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 枚 %s（HUD 込み）"), *File);
