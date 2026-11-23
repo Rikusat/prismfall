@@ -32,7 +32,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BASE = os.path.join(ROOT, "assets", "ui", "core_conquest")
 OUT = os.path.join(BASE, "_game")
-VER = "v3"
+VER = "v4"
 GROUPS = ["icon_skill", "icon_role", "icon_status", "frame", "map", "misc"]
 
 # ID → (種類, 長い辺 px, 9 スライスの余白（外接の箱の比 L, T, R, B）)
@@ -174,6 +174,21 @@ def hole_box(a, thr=0.35):
     return {"box": [x0 / w, y0 / h, x1 / w, y1 / h], "chamfer": [round(c, 4) for c in ch], "share": round(float(hole.mean()), 4)}
 
 
+def hole_fill(a, thr=0.35, grow=6):
+    """囲まれた穴の塗り（白・アルファ = 穴）。枠の帯の下へ少し広げる（grow 画素 = 縁に隙間を作らない）"""
+    solid = a[..., 3] > thr
+    h, w = solid.shape
+    m = np.zeros((h + 2, w + 2), np.uint8)
+    m[1:-1, 1:-1] = np.where(solid, 255, 0)
+    mi = Image.fromarray(m, "L").copy()
+    ImageDraw.floodfill(mi, (0, 0), 128)
+    hole = (np.asarray(mi)[1:-1, 1:-1] == 0).astype(np.uint8) * 255
+    hm = Image.fromarray(hole, "L").filter(ImageFilter.MaxFilter(grow * 2 + 1)).filter(ImageFilter.GaussianBlur(1.0))
+    out = np.ones((h, w, 4), np.float32)
+    out[..., 3] = np.asarray(hm).astype(np.float32) / 255.0
+    return out
+
+
 def save_png(a, path):
     Image.fromarray(np.clip(a * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGBA").save(path, optimize=True)
 
@@ -216,6 +231,9 @@ def build_one(uid, src):
             if not hb:
                 raise ValueError("枠の穴が見つからない")
             meta["hole"] = hb
+            if uid == "U61":
+                # 穴の塗り（T_CC_U61_Fill）= 地図の暗い板を八角の穴の形で描く（四角い板は角が枠の外へはみ出した = 批評 1 の役 C）
+                outs.append(("T_CC_%s_Fill" % uid, hole_fill(r)))
         outs.append(("T_CC_%s" % uid, r))
     files = []
     for name, img in outs:

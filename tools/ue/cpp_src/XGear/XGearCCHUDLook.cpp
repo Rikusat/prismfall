@@ -252,7 +252,7 @@ void AXGearCCHUD::LookFrameEnd()
 			{
 				static const TCHAR* Ids[] = { TEXT("U11"), TEXT("U12"), TEXT("U13"), TEXT("U14"), TEXT("U15"), TEXT("U21"), TEXT("U22"), TEXT("U23"), TEXT("U24"), TEXT("U25"), TEXT("U26"),
 				                              TEXT("U27"), TEXT("U28"), TEXT("U29"), TEXT("U41"), TEXT("U42"), TEXT("U43"), TEXT("U44"), TEXT("U45"), TEXT("U51"), TEXT("U52"), TEXT("U53_L"),
-				                              TEXT("U53_R"), TEXT("U54"), TEXT("U55"), TEXT("U61"), TEXT("U62"), TEXT("U63"), TEXT("U64"), TEXT("U65"), TEXT("U71"), TEXT("U72"), TEXT("U73"), TEXT("Glint") };
+				                              TEXT("U53_R"), TEXT("U54"), TEXT("U55"), TEXT("U61"), TEXT("U61_Fill"), TEXT("U62"), TEXT("U63"), TEXT("U64"), TEXT("U65"), TEXT("U71"), TEXT("U72"), TEXT("U73"), TEXT("Glint") };
 				const double T0 = FPlatformTime::Seconds();
 				for (const TCHAR* Id : Ids) { UXGearCCHudWidget::PartTex(FName(Id)); }
 				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-PARTS] 部品のテクスチャを先に読んだ: 在る %d・無い %d（%.1f ms）"), UXGearCCHudWidget::PartsLoaded(), UXGearCCHudWidget::PartsMissing(), (FPlatformTime::Seconds() - T0) * 1000.0);
@@ -725,12 +725,9 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const FLinearColor Edge(0.75f, 0.80f, 0.92f, 0.55f);
 	if (bMapFrame)
 	{
-		// 暗い板 = 八角の穴に合わせた 3 本の帯（重ならない = 暗さが一様）。🔴 批評 1（役 C）: 1 枚の四角では角が八角の枠の外へはみ出した
-		const float X0p = Fx + Fw * 0.090f, X1p = Fx + Fw * 0.910f, Y0p = Fy + Fh * 0.155f, Y1p = Fy + Fh * 0.915f, Cc = Fh * 0.17f;
-		const FLinearColor Pc(0.012f, 0.020f, 0.050f, 0.70f);
-		LTile(Canvas, X0p + Cc, Y0p, (X1p - X0p) - 2.f * Cc, Y1p - Y0p, Pc);
-		LTile(Canvas, X0p, Y0p + Cc, Cc, (Y1p - Y0p) - 2.f * Cc, Pc);
-		LTile(Canvas, X1p - Cc, Y0p + Cc, Cc, (Y1p - Y0p) - 2.f * Cc, Pc);
+		// 暗い板 = 枠の穴そのものの形（T_CC_U61_Fill = xgear_ui_prep の穴の塗り）。🔴 批評 1（役 C）: 四角い板は角が八角の枠の外へはみ出した・3 本の帯は内側に四角い切り欠きが見えた
+		if (HasPart(TEXT("U61_Fill"))) { LTex(Fx, Fy, Fw, Fh, TEXT("U61_Fill"), FLinearColor(0.012f, 0.020f, 0.050f, 0.72f)); }
+		else { LTile(Canvas, Fx + Fw * 0.20f, Fy + Fh * 0.25f, Fw * 0.60f, Fh * 0.58f, FLinearColor(0.012f, 0.020f, 0.050f, 0.70f)); }
 	}
 	else if (GL) { LPlate(Canvas, Mx, My, Mw, Mh, FLinearColor(0.015f, 0.025f, 0.055f, 0.64f), EdgeLit, 0.08f); }
 	else

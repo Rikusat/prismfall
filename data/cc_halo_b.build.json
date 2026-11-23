@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "cc13c2a43a420eef7dc5e650d3bd572c3ea5285bfb70b5ca333aaa3d72730d1d",
+ "input_digest": "e54c37f8672f3872d1149c7d4578b353af81dab06ba67e8a688e9250737ea91d",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
