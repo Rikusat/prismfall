@@ -274,6 +274,12 @@ void Cast(UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam)
 //   xgear.CCVfxStage 2 = 重さの台本: 同じ並び + 機体への当たり 5 つを 0.15 秒ごとに出し続ける（8 機が撃ち合う量より多い）。
 void StageTick(UWorld* W, float Dt)
 {
+	// p245: 露出の倍率を毎フレーム読む（中は 1 秒の控え）。変わったら材の表へすぐ書く（誰かが撃つまで前の値が残らない）
+	if (W && On(W))
+	{
+		const float ExpK0 = GExpKCached;
+		if (!FMath::IsNearlyEqual(ExpK0, ExpKImpl(W), 1e-3f)) { LastMpc = -100.f; PushTeamColors(W); }
+	}
 	static float T = 0.f, Next = 1.5f;
 	static int32 Cycle = 0, ShotMask = 0;
 	// docs/93 P1 (measure): xgear.CCFxP1 を実秒で切り替える（[PERFW2] の 30 秒窓と同じ刻み = 同じランの A-B-A）

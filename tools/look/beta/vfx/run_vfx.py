@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--scenes", default="")
     ap.add_argument("--sec", type=int, default=0)
     ap.add_argument("--dist", default="18")
+    ap.add_argument("--map", default="/Game/XGear/Maps/XGear_CCK_HaloB")   # 盤面 A = /Game/XGear/Maps/XGear_CC_BasinA
+    ap.add_argument("--fr", default="")   # 框の定義を替える（盤面 A = sa/chase/-206/0/0.07/0/-8/88）
     a = ap.parse_args()
     look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1,
                 "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2",   # 🔴 t4 = rim0 の後の p7 が縁の光 切のまま撮れた（cvar は残る）
@@ -50,6 +52,10 @@ def main():
                      "tE": tint(0.06, 0.0, 5.0, 5.0, 0.8), "tF": tint(0.10, 0.03, 4.0, 4.0, 0.6), "tG": tint(0.12, 0.05, 3.0, 6.0, 1.0), "tH": tint(0.20, 0.08, 3.5, 8.0, 0.5)})
     # p237: 素材つきの版（爆発のコマ送り・弾の尾の絵・機体の部品の残骸 = ビット 16）。p7 と同じ色の膜・P1 の口だけ 23
     look_cmd["p23"] = look_cmd["p7"].replace("xgear.CCFxP1 7", "xgear.CCFxP1 23")
+    # p245: 効果の明るさを露出に合わせる口（p235）。口は残る = どの見えも書く。e1 / e0 = 既定の見え（p7）で 入 / 切
+    look_cmd = {k: v + "|xgear.CCFxExpAuto 1" for k, v in look_cmd.items()}
+    look_cmd["e1"] = look_cmd["p7"]
+    look_cmd["e0"] = look_cmd["p7"].replace("xgear.CCFxExpAuto 1", "xgear.CCFxExpAuto 0")
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
@@ -70,9 +76,9 @@ def main():
         os.remove(f)
     nfr = len(a.frames.split(":"))
     sec = a.sec or int(60 + nfr * (len(B) * 3.6 + 8))
-    extra = "xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud 0, xgear.CCFrameABSettle 1.0, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (FR, a.frames, A, "||".join(B))
+    extra = "xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud 0, xgear.CCFrameABSettle 1.0, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.fr or FR, a.frames, A, "||".join(B))
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
-    cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
+    cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", a.map] + a.ready.split() + \
           ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", "0", "--exec-extra", extra]
     with open(os.path.join(a.out, "ready.txt"), "wb") as fh:
         rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=REPO)
