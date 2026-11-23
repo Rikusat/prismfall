@@ -40,7 +40,7 @@ private:
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
 	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
 	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false;
-	                bool bPart = false; float HalfCm = 11.f; FVector Scale3 = FVector::OneVector; };   // p237: 機体の部品（寝かせない・厚みは部品の箱から・拡縮は機体と同じ）
+	                bool bPart = false; float HalfCm = 11.f; FVector Scale3 = FVector::OneVector; bool bWide = false; };   // bWide = p251b: 薄い剥片（幅 × 1.5・Scale3 で拡縮）   // p237: 機体の部品（寝かせない・厚みは部品の箱から・拡縮は機体と同じ）
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
 	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; float Life = 0.2f, Grow = 0.22f; };

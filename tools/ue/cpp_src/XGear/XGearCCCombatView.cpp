@@ -831,8 +831,9 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Scale = Rs.FRandRange(1.0f, 1.9f);
 			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
+			if (bGlass) { Ck.Scale3 = FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
-			C->SetWorldScale3D(FVector(Ck.Scale));
+			C->SetWorldScale3D(bGlass ? Ck.Scale3 : FVector(Ck.Scale));
 			C->SetVisibility(true);
 			Chunks.Add(Ck);
 			++NChunks;
@@ -857,7 +858,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		UStaticMeshComponent* C = ChunkPool.IsValidIndex(K.Comp) ? ChunkPool[K.Comp].Get() : nullptr;
 		K.T += Dt;
 		if (!C || K.T >= K.Life) { if (C) { C->SetVisibility(false); } Chunks.RemoveAtSwap(i); continue; }
-		const float Half = K.bPart ? K.HalfCm : 11.f * K.Scale;   // 寝た欠片の半分の厚み（p237: 部品 = 箱のいちばん薄い向き）
+		const float Half = K.bPart ? K.HalfCm : (K.bWide ? 3.f : 11.f) * K.Scale;   // p251b: 薄い剥片は厚さ 5 cm   // 寝た欠片の半分の厚み（p237: 部品 = 箱のいちばん薄い向き）
 		if (!K.bRest)
 		{
 			K.Vel.Z -= 980.f * Dt;
@@ -880,7 +881,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		}
 		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
-		C->SetWorldScale3D(K.bPart ? K.Scale3 * Fade : FVector(K.Scale * Fade));
+		C->SetWorldScale3D((K.bPart || K.bWide) ? K.Scale3 * Fade : FVector(K.Scale * Fade));
 	}
 }
 

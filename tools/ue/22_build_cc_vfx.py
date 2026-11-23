@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v27"   # v27 = p251（薄い半透明の破片 ShardGlass + SM_CC_VfxShard2・爆発の絵 Boom2 = 衝撃の輪）/ v26 = p246（爆発を濃く短く・Kill3 の粒）/ v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v28"   # v28 = p251b（破片の縁の帯を濃く・衝撃の輪をとげの星形に）/ v27 = p251（薄い半透明の破片 ShardGlass + SM_CC_VfxShard2・爆発の絵 Boom2 = 衝撃の輪）/ v26 = p246（爆発を濃く短く・Kill3 の粒）/ v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -258,12 +258,12 @@ SHARD_GLASS_HLSL = (
     #   面の中 = 透けたチームの色（不透明度 0.30）/ 縁 = 濃い色の線（0.85）= 白い盤面の前で沈まない / 斜めの面 = 色が濃く光る / 光る向きの面 = 白いきらめき
     "float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
     " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V))); float fres = pow(1.0 - ndv, 2.2);"
-    " float edge = 1.0 - smoothstep(0.0, 0.24, UV.x);"
+    # p251b: 1 回目 = 白い結晶の前で見えなかった → 縁のいちばん外 = 暗い線（e1）・その内の帯 = 鮮やかな色で不透明（e2）・真ん中 = 透ける
+    " float e1 = 1.0 - smoothstep(0.05, 0.11, UV.x); float e2 = 1.0 - smoothstep(0.30, 0.44, UV.x);"
     " float3 L = normalize(float3(-0.55, 0.60, 0.40)); float g = pow(abs(dot(n, L)), 14.0);"
-    " float3 deep = sat * 0.55 + float3(0.06, 0.01, 0.16);"
-    " float3 body = sat * 2.2;"
-    " float3 col = lerp(body, deep, edge * 0.85) + sat * (3.0 * fres) + float3(1.0, 1.0, 1.0) * (6.0 * g);"
-    " float a = saturate(0.30 + 0.55 * edge + 0.40 * fres + g);"
+    " float3 col = lerp(sat * 2.4, sat * 3.4, e2); col = lerp(col, sat * 0.70 + float3(0.05, 0.01, 0.12), e1);"
+    " col += sat * (2.0 * fres) + float3(1.0, 1.0, 1.0) * (6.0 * g);"
+    " float a = saturate(0.38 + 0.57 * e2 + 0.35 * fres + g);"
     " return float4(col, a);")
 
 

@@ -238,7 +238,7 @@ namespace
 		Add(TEXT("Hit2_Dart"),   { FlashT(110.f, 0.09f), SparksT(9, 0.18f, 0.34f, 600.f, 1600.f, 72.f, 12.f, 20.f, 20.f, 54.f, -500.f), MeshShards(6, 0.50f, 0.90f, 300.f, 800.f, 60.f, 0.10f, 0.20f, -980.f, 0.6f) });
 		Add(TEXT("Hit2_Arc"),    { FlashT(90.f, 0.07f), SparksT(9, 0.16f, 0.30f, 1000.f, 2600.f, 75.f, 10.f, 18.f, 18.f, 50.f, -800.f), MeshShards(3, 0.40f, 0.70f, 250.f, 600.f, 60.f, 0.08f, 0.14f, -980.f, 0.6f) });
 		// ---- p237（xgear.CCFxP1 のビット 16 = 素材つきの版）: 爆発のコマ送りの絵・尾の絵。かけらの粒は減らす（残骸 = 機体の部品が主役）----
-		Add(TEXT("Kill3"),      { BoomT(760.f, 0.50f), BoomT(420.f, 0.30f), FlashT(520.f, 0.12f), SparksT(14, 0.28f, 0.70f, 1200.f, 3400.f, 140.f, 14.f, 24.f, 44.f, 110.f, -600.f),
+		Add(TEXT("Kill3"),      { BoomT(900.f, 0.58f), BoomT(460.f, 0.34f), FlashT(520.f, 0.12f), SparksT(14, 0.28f, 0.70f, 1200.f, 3400.f, 140.f, 14.f, 24.f, 44.f, 110.f, -600.f),
 		                          MeshShards(16, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.30f, 0.70f, -980.f, 0.6f),
 		                          SparksT(3, 0.50f, 0.95f, 1600.f, 4200.f, 4.f, 40.f, 120.f, 70.f, 240.f, 0.f),
 		                          SparksT(10, 1.40f, 2.60f, 80.f, 320.f, 60.f, 10.f, 6.f, 18.f, 12.f, 160.f) });
@@ -365,6 +365,7 @@ namespace
 					if (!Sm) { Line = FString::Printf(TEXT("🔴 %s: 欠片のメッシュ %s が無い"), *Name, *MeshName); return false; }
 					if (Mr->Meshes.Num() == 0) { Mr->Meshes.AddDefaulted(); }
 					Mr->Meshes[0].Mesh = Sm;
+					Mr->Meshes[0].Scale = E.Mesh.IsEmpty() ? FVector(1.0, 1.0, 1.0) : FVector(1.5, 1.0, 1.0);   // p251b: 薄い剥片 = 幅を 1.5 倍（34 cm）
 					Mr->bOverrideMaterials = true;
 					Mr->OverrideMaterials.SetNum(1);
 					Mr->OverrideMaterials[0].ExplicitMat = Mat;
@@ -577,7 +578,7 @@ namespace
 	bool XgBuildBoom2(FString& Line)
 	{
 		const int32 N = 8, Cell = 128, W = N * Cell;
-		const float Nf = 11.f, TwoPi = 6.2831853f;
+		const float Nf = 13.f, TwoPi = 6.2831853f;   // p251b: 11 → 13 面
 		TArray<FColor> Px;
 		Px.SetNumUninitialized(W * W);
 		double SumA = 0.0;
@@ -586,7 +587,7 @@ namespace
 		{
 			const float F = float(Fi) / float(N * N - 1);
 			const float R = FMath::Lerp(0.10f, 0.74f, 1.f - FMath::Pow(1.f - F, 2.4f));
-			const float Fo = 1.f - XgSs(0.58f, 1.f, F);
+			const float Fo = 1.f - XgSs(0.72f, 1.f, F);   // p251b: 消え始めを遅く
 			const int32 Ox = (Fi % N) * Cell, Oy = (Fi / N) * Cell;
 			for (int32 Y = 0; Y < Cell; ++Y)
 			{
@@ -599,13 +600,13 @@ namespace
 					const float Fk = Af - Kf;
 					const float H1 = XgH2(Kf * 3.17f + 1.3f, 7.7f), H2v = XgH2(Kf * 5.91f + 4.1f, 2.9f);
 					const float Poly = Rr * FMath::Cos((Fk - 0.5f) * TwoPi / Nf) / FMath::Cos(PI / Nf);   // 多角形の半径（辺がまっすぐ）
-					const float Rk = R * (0.80f + 0.30f * H1);                                             // 面ごとに輪の半径が違う = 欠けた輪
-					const float Wd = FMath::Lerp(0.085f, 0.024f, F) * (0.7f + 0.6f * H2v);
+					const float Rk = R * (0.62f + 0.62f * H1);                                             // p251b: 面ごとの半径の差を大きく = とげのある星形（前 0.80〜1.10 = 箱に見えた）
+					const float Wd = FMath::Lerp(0.110f, 0.045f, F) * (0.7f + 0.6f * H2v);   // p251b: 輪を太く
 					const float Ring = 1.f - XgSs(Wd * 0.5f, Wd, FMath::Abs(Poly - Rk));
 					const float Lead = 1.f - XgSs(0.f, Wd * 0.40f, FMath::Abs(Poly - (Rk + Wd * 0.55f)));
 					const float In = 1.f - XgSs(Rk - Wd, Rk, Poly);                                        // 輪の内側
-					const float Hollow = FMath::Lerp(1.f, XgSs(0.25f, 0.95f, Poly / FMath::Max(Rk, 0.01f)), XgSs(0.05f, 0.5f, F));   // 進むほど真ん中が抜ける
-					const float Body = In * FMath::Pow(1.f - F, 1.7f) * (0.30f + 0.70f * H2v) * Hollow;
+					const float Hollow = FMath::Lerp(1.f, XgSs(0.25f, 0.95f, Poly / FMath::Max(Rk, 0.01f)), XgSs(0.0f, 0.28f, F));   // 進むほど真ん中が抜ける（p251b: 早く）
+					const float Body = In * FMath::Pow(1.f - F, 1.7f) * (0.18f + 0.50f * H2v) * Hollow;   // p251b: 塗りを薄く
 					const float ArcLen = FMath::Min(Fk, 1.f - Fk) * Rr * (TwoPi / Nf);                   // 面の境までの長さ（絵の単位）
 					const float Crack = (1.f - XgSs(0.f, 0.030f, ArcLen)) * In * FMath::Pow(1.f - F, 1.1f) * XgSs(0.04f, 0.14f, Rr);
 					const float Frame = 1.f - XgSs(0.80f, 0.98f, FMath::Max(FMath::Abs(U), FMath::Abs(V)));   // コマの縁は必ず 0
