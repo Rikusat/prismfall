@@ -143,8 +143,9 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 				++L;
 			}
 			// 板 + 縁（Slate の角の丸い箱 = 縁は箱の内側に描かれる = 板の外へはみ出さない）
+			// 🔴 p265: 塗りの色は MakeBox の色（ブラシの色は使われない = UE 5.7 DrawElementTypes.cpp の ET_RoundedBox）・縁の色はブラシの縁の設定。b264 は白を渡して板が不透明の白になった
 			const FSlateRoundedBoxBrush Rb(P.Tint, Rad * Inv, P.EdgeCol, FMath::Max(1.f, P.EdgeW) * Inv);
-			FSlateDrawElement::MakeBox(Out, L, Child.ToPaintGeometry(), &Rb, ESlateDrawEffect::None, FLinearColor::White);
+			FSlateDrawElement::MakeBox(Out, L, Child.ToPaintGeometry(), &Rb, ESlateDrawEffect::None, P.Tint);
 			continue;
 		}
 		// ---- β P2: 絵（2）・9 スライスの枠（3）----
