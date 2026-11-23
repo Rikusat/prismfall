@@ -45,6 +45,9 @@ CACHE = os.path.join(H_, "c2p_routes_cache.json")
 #    u = 資産の倍率（長さ 0.977 u・厚み 0.388 u・高さ 0.386 u）。flip_face = 資産の崖の面が逆の側だった時の口（枚で確かめる）。水と滝は PV 用だけ（C++ xgear.CCPv）
 CANYON = {"u": 380.0, "axis_az": 180.0, "mouth_r": 600.0, "gap_mouth": 120.0, "gap_back": 70.0, "z_bottom": -66.0, "taper": True, "flip_face": False,
           "cloud_z": -60.0, "chunks": [{"x": -572.0, "y": -100.0, "u": 100.0, "yaw": 20.0, "z_bottom": -58.0}]}      # 崩れたかけら = 谷の口の脇（南の壁の端の前）
+# 🔴 p249（Ric 2026-11-23・docs/80 13.19「天空に建てられた採掘場」）: スタジアムの外の近い岩を床（z 0）より下げる = 縁の結晶の群れと、それを載せる崖・岩を、形はそのまま
+#    この m だけ下げる（崖の頂 +3.8〜+9.5 → −32〜−26.5 m = 雲海から少し岩肌が見える）。目印の遺跡は今の高さのまま（cc_slots が下だけ岩の台を残す）。0 = 前の高さ
+RIM_DROP = 36.0
 ROLES = K.ROLES
 # 結晶 v2 の浮きの検査（crystal_gen2._float_check）が設計の台本から読む地面の道具 = design_c2nc の物をそのまま渡す
 _ground_index, _ground_below, _ground_above, SUPPORT_SKIP = C._ground_index, C._ground_below, C._ground_above, C.SUPPORT_SKIP
@@ -692,11 +695,18 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
             return None
         return o_cb(B_, cx, cy, L, T_, h, yaw, z, *a, **k)
     K.Board.torus, K.Board.box, CP.chamfered_box = (lambda self, *a, **k: None), box_f, cb_f
+    o_rim_crys = C.rim_crys
+
+    def rim_crys_f(B_, R, n, offset, h, n_per, seed, z=0.0, **k):
+        return o_rim_crys(B_, R, n, offset, h, n_per, seed, z=z - RIM_DROP, **k)      # p249: 縁の結晶の群れ（と台の柱・崖の錨）を下げる。乱数の列は同じ = 位置と形は前のまま
+    C.rim_crys = rim_crys_f
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             B = C.make(state=state, mark_mode=mark_mode, routes=False, quiet=True)
     finally:
         K.Board.torus, K.Board.box, CP.chamfered_box = o_torus, o_box, o_cb
+        C.rim_crys = o_rim_crys
+    B.rim_meta = dict(getattr(B, "rim_meta", None) or {}, rim_drop=RIM_DROP)      # p249: cc_slots が崖の底・遺跡の台を決める
     old = {"core": dict(B.c2nb["core"]), "core_tris": len(B.M["CORE"].I) // 3, "core_n": len(getattr(B.M["CORE"], "REC", []) or []),
            "r_in": B.c2nb["r_in"], "r_out": B.c2nb["r_out"], "ringA": B.c2nb["ringA"], "ringB": B.c2nb["ringB"], "walk": float((B._R["top"] > -1e8).sum())}
     B.name = "design_c2p"

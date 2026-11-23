@@ -323,6 +323,52 @@ def _cliff_top(o, A, u_l, v_l):
 
 
 ROOT_FLOAT_MAX = 0.30               # 崖の面の下に結晶の根元が浮く量の上限（m）= [C2NC-FLOAT] と同じ基準
+# 🔴 p249（Ric 2026-11-23「近い岩を床より下げる」）: 縁の崖と肩の崖の底 = 設計の rim_meta["rim_drop"] だけ下（形は等倍のまま = 結晶の錨も同じだけ下がっている）。_resolve_rim が書く
+ZB_NEAR = Z_ROCK_BOTTOM
+FAR_TOP_CAP = -2.0                  # 下げた版: 遠くの崖（設計の第 3 の輪）の頂の上限 m（床より上へ出さない）
+RUIN_BASE_KEYS = ("CC_RIMROCK_02", "CC_RIMROCK_04", "CC_RIMROCK_03", "CC_RIMROCK_07", "CC_RIMROCK_01")      # 遺跡の台 = 丈のある岩（1 つ・積まない = C-172）
+RUIN_BASE_EMBED = 6.0               # 台の底を、下げた崖の頂へ埋める深さ m
+RUIN_BASE_VMAX = 1.8                # 台の縦の伸ばしの上限（幅の倍率に対して）
+
+
+def _ruin_base(rng, ruin, A, z_cliff_top):
+    """下げた崖の上に、今の高さのまま残す遺跡の台（岩の資産 1 つ）。足跡の 9 点（中心 + 縁の 8 点）の下の岩の面が、遺跡の底から 浮き ≤ 0.3 m・埋まり ≤ 3.5 m に入る、いちばん細い岩を探す。
+       戻り = (インスタンス, 浮きの最大 m, 埋まりの最大 m, 幅 m) / 見つからなければ None"""
+    ar = A[ruin["key"]]
+    hl, ht = 0.5 * ar["L"] * ruin["sx"], 0.5 * ar["T"] * ruin["sy"]
+    pts = [(0.0, 0.0)] + [(su * hl * 0.9, sv * ht * 0.9) for su, sv in ((1, 1), (1, -1), (-1, -1), (-1, 1), (1, 0), (-1, 0), (0, 1), (0, -1))]
+    wpts = [_world(u, v, ruin["x"], ruin["y"], ruin["yaw"]) for u, v in pts]
+    zb = z_cliff_top - RUIN_BASE_EMBED
+    best = None
+    keys = [k for k in RUIN_BASE_KEYS if k in A and not A[k].get("missing")]
+    for width in (14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 27.0, 30.0):
+        if width < 2.0 * max(hl, ht) * 0.9:
+            continue
+        for key in keys:
+            a = A[key]
+            g = _grid(key)
+            s = width / max(a["L"], a["T"])
+            for _t in range(24):
+                yaw = rng.uniform(0.0, 360.0)
+                hs = []
+                for wx, wy in wpts:
+                    ul, vl = _local(wx, wy, ruin["x"], ruin["y"], yaw)
+                    hs.append(_h_at(g, ul / s, vl / s))
+                if min(hs) <= 0.0:
+                    continue
+                # 縦の倍率 = いちばん低い点の面が、遺跡の底 − 0.3 m に届く最小（浮かない）
+                sz = (ruin["z"] - 0.3 - zb) / min(hs)
+                if not (0.75 * s <= sz <= RUIN_BASE_VMAX * s):
+                    continue
+                bury = zb + max(hs) * sz - ruin["z"]
+                if bury > 3.5:
+                    continue
+                peak = zb + g["hmax"] * sz - ruin["z"]      # p249b: the rock's highest point above the ruin base (keep the base low and narrow)
+                score = (peak + 0.25 * width, bury)
+                if best is None or score < best[0]:
+                    best = (score, {"kind": "rim_rock", "key": key, "name": ruin["name"] + "_base", "x": ruin["x"], "y": ruin["y"], "z": zb, "yaw": yaw,
+                                    "sx": s, "sy": s, "sz": sz, "role": "ruin_base", "peak": peak}, 0.3, bury, width)
+    return None if best is None else best[1:]
 ROOT_DEPTH = 0.05                   # 根元の下端 = cluster_z − (0.35 r0 + ROOT_DEPTH)（c2nc の [C2NC-FLOAT] と同じ）
 
 
@@ -350,7 +396,7 @@ def _fit_massif(rng, group, A, keys, scale_fixed=None, avoid=None, mirror_y=Fals
         a = A[key]
         g = _grid(key)
         # 倍率（等倍）: 頂の高さの目標 z_a を崖の代表の面の高さ（平らな部分の中央値 ≈ hmax × 0.95）で合わせる → 足跡の幅も同じ倍率
-        s0 = (z_a - Z_ROCK_BOTTOM) / (g["hmax"] * 0.95)
+        s0 = (z_a - ZB_NEAR) / (g["hmax"] * 0.95)
         s = scale_fixed if scale_fixed else s0 * rng.uniform(0.96, 1.14)
         yaw = rng.uniform(0.0, 360.0)
         out_off = rng.uniform(4.0, 34.0)
@@ -383,10 +429,10 @@ def _fit_massif(rng, group, A, keys, scale_fixed=None, avoid=None, mirror_y=Fals
         if h_spread > 6.0:           # 頂が荒れすぎている（結晶が浮く / 埋まる）
             continue
         # 縦の倍率: 🔴 すべての根元が崖の面に載る（浮かない）最小の倍率（面 ≥ 根元の下端 − ROOT_FLOAT_MAX）。足跡の倍率との差は ± 12% の内（伸ばさない）
-        sz = max((rz - ROOT_FLOAT_MAX - Z_ROCK_BOTTOM) / h_i for rz, h_i in zip(rb, hs))
+        sz = max((rz - ROOT_FLOAT_MAX - ZB_NEAR) / h_i for rz, h_i in zip(rb, hs))
         if not (0.88 * s <= sz <= 1.12 * s):
             continue
-        cand = {"kind": "rim_rock", "key": key, "name": "", "x": cx, "y": cy, "z": Z_ROCK_BOTTOM, "yaw": yaw, "sx": s, "sy": s, "sz": sz, "role": "cliff", "h_spread": h_spread}
+        cand = {"kind": "rim_rock", "key": key, "name": "", "x": cx, "y": cy, "z": ZB_NEAR, "yaw": yaw, "sx": s, "sy": s, "sz": sz, "role": "cliff", "h_spread": h_spread}
         if avoid and any(_similar(cand, p) and _dist(cand, p) <= SIM_NEAR_CLIFF for p in avoid):
             continue
         score = margin - 0.3 * h_spread - 0.002 * abs(s - s0) * s0
@@ -411,6 +457,10 @@ def _cliff_rect(o, A):
 
 def _resolve_rim(slots, A, meta, rep):
     """縁（C-2N-E）: 崖の塊 + 岩 + 遺跡 + 小物。陣営の写し（y の鏡）は同じ形を鏡へ・東と西（x の鏡）は別の乱数"""
+    global ZB_NEAR
+    rim_drop = float((meta or {}).get("rim_drop", 0.0))      # p249: 縁の結晶の群れ（錨）は設計がこの m だけ下げてある
+    ZB_NEAR = Z_ROCK_BOTTOM - rim_drop
+    ruin_bases = []
     anchors = [s for s in slots if s["kind"] == "rim_anchor"]
     ring_slots = [s for s in slots if s["kind"] == "rim_rock"]
     cliffs_all = sorted(k for k, a in A.items() if a.get("group") == "cliff" and not a.get("missing"))
@@ -464,7 +514,7 @@ def _resolve_rim(slots, A, meta, rep):
                 for _t in range(60):
                     dtop = rng_half.uniform(4.0, 26.0)      # 🔴 C-2N-E 敵対的レビュー 1: 頂の高さがそろって環状の城壁に見えた = 肩の崖の頂の差を広げる（主の崖は結晶の台の z 4.4 で決まる）
                     top_z = grp[0]["z"] - dtop
-                    s = (top_z - Z_ROCK_BOTTOM) / (g["hmax"] * 0.97) * rng_half.uniform(0.95, 1.05)
+                    s = (top_z - ZB_NEAR) / (g["hmax"] * 0.97) * rng_half.uniform(0.95, 1.05)
                     yaw = rng_half.uniform(0.0, 360.0)
                     ang = math.atan2(mcy, mcx) + (1 if sh == 0 else -1) * math.radians(rng_half.uniform(8.0, 18.0))
                     rad = math.hypot(mcx, mcy) + rng_half.uniform(-8.0, 22.0)
@@ -478,7 +528,7 @@ def _resolve_rim(slots, A, meta, rep):
                     # 🔴 肩も手前の x / y の軸（門・拠点の見通し）に寄せない
                     if abs(math.degrees(math.atan2(cy, abs(cx)))) < 18.0:
                         continue
-                    o2 = {"kind": "rim_rock", "key": key, "name": "cliff_x%+d_%d_sh%d" % (sx, gi, sh), "x": cx, "y": cy, "z": Z_ROCK_BOTTOM, "yaw": yaw, "sx": s, "sy": s,
+                    o2 = {"kind": "rim_rock", "key": key, "name": "cliff_x%+d_%d_sh%d" % (sx, gi, sh), "x": cx, "y": cy, "z": ZB_NEAR, "yaw": yaw, "sx": s, "sy": s,
                           "sz": s, "role": "cliff_shoulder"}
                     if any(_similar(o2, p) and _dist(o2, p) <= SIM_NEAR_CLIFF for p in cliff_placed):
                         continue
@@ -496,7 +546,7 @@ def _resolve_rim(slots, A, meta, rep):
         rng_f = random.Random(ROCK_SEED + 31 + s["k"] * 3 + (0 if s["mx"] > 0 else 1))
         key = "CC_CLIFF_03" if rng_f.random() < 0.6 and "CC_CLIFF_03" in cliffs_all else rng_f.choice(cliffs_all)
         g = _grid(key)
-        need = s["z_top"] - Z_ROCK_BOTTOM
+        need = (min(s["z_top"], FAR_TOP_CAP) if rim_drop > 0.0 else s["z_top"]) - Z_ROCK_BOTTOM      # p249: 下げた版 = 遠くの崖も床より上へ出さない
         sc = need / g["hmax"]
         src_all.append({"kind": "rim_rock", "key": key, "name": s["name"], "x": s["x"], "y": s["y"], "z": Z_ROCK_BOTTOM, "yaw": rng_f.uniform(0.0, 360.0), "sx": sc, "sy": sc, "sz": sc, "role": "cliff_far"})
 
@@ -661,7 +711,16 @@ def _resolve_rim(slots, A, meta, rep):
             if tp:
                 wx, wy, wz = tp
                 yaw = rng_c.uniform(0.0, 360.0)
-                top_inst.append({"kind": "ruin", "key": key, "name": "%s_ruin" % o["name"], "x": wx, "y": wy, "z": wz - 0.35, "yaw": yaw, "sx": sc, "sy": sc, "sz": sc, "role": "ruin"})
+                ruin_o = {"kind": "ruin", "key": key, "name": "%s_ruin" % o["name"], "x": wx, "y": wy, "z": wz - 0.35 + rim_drop, "yaw": yaw, "sx": sc, "sy": sc, "sz": sc, "role": "ruin"}
+                top_inst.append(ruin_o)      # p249: 目印の遺跡は今の高さのまま（崖だけ下がる）
+                if rim_drop > 0.0:
+                    rb_ = _ruin_base(random.Random(zlib.crc32(("base:" + ruin_o["name"]).encode("utf-8"))), ruin_o, A, wz)
+                    if rb_ is None:
+                        ruin_bases.append({"name": ruin_o["name"], "ok": False})
+                    else:
+                        top_inst.append(rb_[0])
+                        ruin_bases.append({"name": ruin_o["name"], "ok": True, "key": rb_[0]["key"], "float": rb_[1], "bury": rb_[2], "width": rb_[3],
+                                           "top": ruin_o["z"] + rb_[0]["peak"], "v": rb_[0]["sz"] / rb_[0]["sx"], "r": math.hypot(wx, wy)})
                 # 足元の小物（崩れた石・ドラム）= 目印の遺跡のすぐ脇（足跡の下が頂の面の点だけ）
                 extra = [k for k in ("CC_RUIN_04", "CC_RUIN_06") if k in ruins] + debris
                 if extra and rng_c.random() < 0.8:
@@ -697,6 +756,7 @@ def _resolve_rim(slots, A, meta, rep):
 
     # ---------------- 報告（結晶の根元の下の崖の面 / 使った資産 / 似た対）
     gaps = [r["gap"] for r in anchor_rows if r["gap"] is not None]
+    rep["rim_drop"] = {"m": rim_drop, "ruin_bases": ruin_bases}
     rep["cliffs"] = {
         "massifs": len(mains_all), "n_cliffs_main": sum(1 for q in placed_all if q["role"] == "cliff"), "n_shoulder": sum(1 for q in placed_all if q["role"] == "cliff_shoulder"),
         "n_far": sum(1 for q in placed_all if q["role"] == "cliff_far"), "n_foot": sum(1 for q in placed_all if q["role"] == "rock_foot"),
@@ -810,6 +870,13 @@ def resolve(slots, A, meta=None):
 
 def report_lines(rep):
     out = []
+    rd = rep.get("rim_drop") or {}
+    if rd.get("m", 0.0) > 0.0:
+        bs = rd.get("ruin_bases") or []
+        bad = [b["name"] for b in bs if not b.get("ok")]
+        out.append("[CC-RIMDROP] 縁の崖と結晶を %.0f m 下げた（Ric 2026-11-23）｜ 今の高さのまま残した目印の遺跡 %d つ = 下だけ岩の台: %s%s" % (
+            rd["m"], len(bs), " / ".join("%s（%s・幅 %.0f m・縦 × %.2f・頂 %+.1f m・r %.0f・浮き ≤ %.1f・埋まり %.1f m）" % (b["name"], b["key"], b["width"], b["v"], b["top"], b["r"], b["float"], b["bury"]) for b in bs if b.get("ok")),
+            (" ｜ 🔴 台が見つからない（遺跡が宙に浮く）: " + ", ".join(bad)) if bad else ""))
     if rep.get("missing"):
         out.append("[CC-SLOT] 🔴 資産が無い: %s（tools/cc_kit_intake.py を先に）" % ", ".join(sorted(set(rep["missing"]))))
     c = rep.get("cliffs") or {}

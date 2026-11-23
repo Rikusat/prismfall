@@ -332,7 +332,9 @@ def build(B, recc=None):
     # ---- 結晶の母岩（当たり無し = 走れる面から 2m 以上離れた群れだけ）
     n_r = n_skip_walk = n_skip_kind = 0
     for ci, rc in enumerate(recc or []):
-        if rc.get("kind") not in ROCK_KINDS or float(rc["z"]) < ROCK_MIN_Z:
+        # p249: rim clusters are lowered by the design's rim_drop together with their cliffs -> judge them at their original height (keep the rocks around their roots)
+        z_judge = float(rc["z"]) + (float((getattr(B, "rim_meta", None) or {}).get("rim_drop", 0.0)) if rc.get("kind") == "rim" else 0.0)
+        if rc.get("kind") not in ROCK_KINDS or z_judge < ROCK_MIN_Z:
             n_skip_kind += 1
             continue
         size = float(rc["size"])
