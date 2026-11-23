@@ -429,3 +429,4 @@
     重さ: ぼかし +0.16 ms・見え 4 − 3 = +0.27 ms・見え 5 − 4 = +0.11 ms（2 本で向きが逆）。部品の先読み 23.6 ms（1 回）。
     ゲート（b272）: 導線 18 / 18・盤面 A 14 / 14（131 fps）・盤面 B 12 / 12（90 fps）・PRISMFALL 前と同じ形・det = z_det_c と 50 / 50（🔴 z_det_b と違った = b263 の C++ でも同じ新しい結果 = 環境の側・名指しはできていない）・形 A（持ち戻し 9・遅れて捨てた 30・溢れ 0）・Shipping 通過。網の道具 ✅・監査役 = 下の行。
     罠: Slate の角の丸い箱の塗りは MakeBox の色（ブラシの色は使われない）/ FSlateRoundedBoxBrush の縁は内側 / 時間を止めないと撮る口の 2 枚の間に一瞬の効果と状態の秒が入る / エディタの -game の枚には「Preparing Shaders」が写る（DisableAllScreenMessages）/ RequestAreaLog を HUD の非公開に置いてビルドが落ちた / Role という引数名は AActor::Role を隠す（C4458）/ アンカーの字下げ（タブの数）の食い違い = cat -A で見る。
+    網の監査役（β P2 §5u・§5v）= 通す（tools/look/cc_final/net_audit_beta_p2_5v.md）。🔴 罠: 撮る口 4 / 5 の途中で xgear.CCShotPair を変えない（時間の止めが戻らない・1 の枝が FxLook を書体の組の値で戻す）/ 時間の止めは WorldSettings の値 = 繋いだ人の世界も止まる（1 台か形 B で使う）。
