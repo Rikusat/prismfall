@@ -368,7 +368,6 @@ EDITS = [
          "\t\tMe->Sk = FXGearCCSkillState();\n"
          "\t\tMe->Sk.Ult = 100.f;\n"
          "\t\tMe->Sk.EN = 100.f;\n"
-         "\t\tif (Me->Move) { Me->Move->DashCdT = 0.f; }\n"
          "\t\tMe->RigSkillMask = (Kq == TEXT(\"q\")) ? 1 : (Kq == TEXT(\"e\")) ? 2 : (Kq == TEXT(\"f\")) ? 4 : 8;\n"
          "\t\tMe->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);\n"
          "\t\tUE_LOG(LogTemp, Warning, TEXT(\"[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）\"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());\n"
