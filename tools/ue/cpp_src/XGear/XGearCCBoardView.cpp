@@ -1197,7 +1197,7 @@ void AXGearCCBoardView::ApplyRidgeFar()
 		const float Kz = KZ * (Ring == 1 ? KZ1 : 1.f);
 		if (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }
 		// p248b: 半透明の写しのとき = Nanite を使わない（半透明は Nanite で描けない）・ほかの半透明（結晶・霧の層）より先に、遠い輪から描く
-		C->SetDisallowNanite(bFar);
+		C->SetForceDisableNanite(bFar);
 		C->SetTranslucentSortPriority(bFar ? (-90 - Ring) : 0);   // 空の層（-100）より後・霧の層と結晶（0 以上）より先
 		It->SetActorScale3D(T0.GetScale3D() * FVector(KR, KR, Kz));
 		It->SetActorLocation(T0.GetLocation() + FVector(0.f, 0.f, ZcCm * (1.f - Kz)));

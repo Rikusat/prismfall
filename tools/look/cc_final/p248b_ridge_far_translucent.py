@@ -71,7 +71,7 @@ edit(os.path.join(X, "XGearCCBoardView.cpp"), [
     ("\t\tif (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }\n",
      "\t\tif (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }\n"
      "\t\t// p248b: 半透明の写しのとき = Nanite を使わない（半透明は Nanite で描けない）・ほかの半透明（結晶・霧の層）より先に、遠い輪から描く\n"
-     "\t\tC->SetDisallowNanite(bFar);\n"
+     "\t\tC->SetForceDisableNanite(bFar);\n"
      "\t\tC->SetTranslucentSortPriority(bFar ? (-90 - Ring) : 0);   // 空の層（-100）より後・霧の層と結晶（0 以上）より先\n"),
 ])
 print("p248b ok")
