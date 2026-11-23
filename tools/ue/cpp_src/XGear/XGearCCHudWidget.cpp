@@ -120,6 +120,7 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 				M->SetVectorParameterValue(TEXT("TeamCol"), P.Tint);
 				M->SetScalarParameterValue(TEXT("TintK"), P.P0);
 				M->SetScalarParameterValue(TEXT("Bright"), P.P1 > 0.f ? P.P1 : 1.f);
+				M->SetScalarParameterValue(TEXT("Sil"), P.P2);
 			}
 			++LastPartDraws;
 			if (P.Angle != 0.f) { FSlateDrawElement::MakeRotatedBox(Out, L, Pg, &IconBrushes[k], ESlateDrawEffect::None, P.Angle, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, FLinearColor::White); }

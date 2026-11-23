@@ -32,6 +32,7 @@ float3 tc = TeamCol.rgb * saturate(l * 1.7);
 float hi = saturate((l - 0.62) / 0.38);
 tc = lerp(tc, float3(1.0, 1.0, 1.0), hi);
 float3 c = lerp(t.rgb, tc, TintK) * Bright;
+c = lerp(c, TeamCol.rgb, Sil);
 return float4(c, t.a * TeamCol.a);
 """
 
@@ -63,7 +64,7 @@ float edgeArc = abs(fr - CdK) * 6.2831853 * rr;
 float lineK = saturate(1.0 - edgeArc / 0.02) * cool * inH * step(0.05, rr);
 col += lineK * float3(0.70, 0.88, 1.0);
 float4 fr4 = Texture2DSample(Frame, FrameSampler, saturate(f)) * inF;
-float bo = 1.0 + Ready * 0.30 + Flash * 1.10 + Ult * 0.25;
+float bo = 1.0 + Ready * 0.55 + Flash * 1.10 + Ult * 0.30;
 float3 fc = fr4.rgb * bo * (1.0 - 0.45 * Dim);
 fc = lerp(fc, fc * float3(1.15, 0.95, 0.40) + float3(0.30, 0.20, 0.0), Ult * 0.65);
 col = lerp(col * inH, fc, fr4.a);
@@ -76,11 +77,12 @@ float g = 0.0;
     g += Texture2DSampleLevel(Frame, FrameSampler, saturate(f + o * 0.045), 2.0).a;
     g += Texture2DSampleLevel(Frame, FrameSampler, saturate(f + o * 0.09), 3.0).a * 0.55;
 }
-g = saturate(g / 7.0) * (1.0 - fr4.a);
-float gk = saturate(Ready * 0.50 + Flash * 1.0 + Ult * 0.85);
+g = saturate(g / 5.0) * (1.0 - fr4.a);
+float gk = saturate(Ready * 0.85 + Flash * 1.0 + Ult * 0.95);
 float3 gc = lerp(GlowCol.rgb, float3(1.0, 0.80, 0.30), Ult);
-col += gc * g * gk;
-a = max(a, g * gk * GlowCol.a);
+float gA = g * gk * GlowCol.a;
+col = lerp(gc, col, saturate(a));   // 光は明るい色のまま薄く重ねる（暗い色で重ねると明るい背景でかえって暗くなる = 最初の版で見えなかった理由）
+a = max(a, gA);
 float sw = saturate(1.0 - abs((f.x + (f.y - 0.5) * 0.35) - Sweep) / 0.10) * step(0.0, Sweep);
 float3 rb = 0.5 + 0.5 * cos(6.2831853 * (f.x * 1.2 + float3(0.0, 0.33, 0.67)));
 float3 swc = lerp(float3(1.0, 1.0, 1.0), rb * 1.3, Ult);
@@ -229,14 +231,14 @@ def main():
         raise RuntimeError("🔴 スキルの枠 U51 の穴の測りが parts.json に無い")
     hb, hc = hole["box"], hole["chamfer"]
     make_material("M_CC_UI_Icon", ICON_HLSL,
-                  [("TintK", 1.0), ("Bright", 1.0)],
+                  [("TintK", 1.0), ("Bright", 1.0), ("Sil", 0.0)],
                   [("TeamCol", (0.45, 0.75, 1.0, 1.0))],
-                  [("Tex", f"{DST}/T_CC_U62")], "icon-" + VER)
+                  [("Tex", f"{DST}/T_CC_U62")], "icon-v2")
     make_material("M_CC_UI_Skill", SKILL_HLSL,
                   [("HasArt", 1.0), ("CdK", 0.0), ("Ready", 1.0), ("Flash", 0.0), ("Dim", 0.0), ("Sweep", -1.0), ("Ult", 0.0), ("ArtZoom", 1.18), ("Pad", 1.22)],
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
-                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-%s-%s" % (VER, ",".join("%.4f" % v for v in hb + hc)))
+                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v2-%s" % (",".join("%.4f" % v for v in hb + hc)))
     unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} END（正常終了・保存済み）===")
 
 

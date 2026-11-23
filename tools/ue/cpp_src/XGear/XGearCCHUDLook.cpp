@@ -137,9 +137,17 @@ namespace
 		(bOver ? GL->Over : GL->Plates).Add(P);
 	}
 	// 紋章・印: 中心 (Cx, Cy)・一辺 S。TintK = チームの色へ付け替える強さ（0 = 絵の色のまま）
-	void LIcon(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Team, float TintK, float Bright = 1.f, float Angle = 0.f, bool bOver = false, float Alpha = 1.f)
+	void LIcon(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Team, float TintK, float Bright = 1.f, float Angle = 0.f, bool bOver = false, float Alpha = 1.f, float Shadow = 0.f)
 	{
 		if (!GL || S <= 0.f) { return; }
+		if (Shadow > 0.f)
+		{
+			// 影 = 同じ形を暗い一色で少し大きく先に描く（白い結晶の前で印が沈まない = docs/92 §4 の縁 + 影）
+			const float Ss = S * 1.16f;
+			FXGearCCHudPlate Q; Q.Pos = FVector2f(Cx - Ss * 0.5f, Cy - Ss * 0.5f + S * 0.03f); Q.Size = FVector2f(Ss, Ss); Q.Style = 4; Q.Tex = FName(Id);
+			Q.Tint = FLinearColor(0.01f, 0.01f, 0.03f, Alpha * Shadow); Q.P0 = 1.f; Q.P1 = 1.f; Q.P2 = 1.f; Q.Angle = Angle;
+			(bOver ? GL->Over : GL->Plates).Add(Q);
+		}
 		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 4; P.Tex = FName(Id);
 		P.Tint = FLinearColor(Team.R, Team.G, Team.B, Alpha); P.P0 = TintK; P.P1 = Bright; P.Angle = Angle;
 		(bOver ? GL->Over : GL->Plates).Add(P);
@@ -998,7 +1006,7 @@ void AXGearCCHUD::DrawPartsTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 void AXGearCCHUD::LookKillMarkAt(float X, float Y, float R, float Alpha)
 {
 	// 世界に付く撃破の印 = 部品 U65（砕ける結晶）。色 = 撃破の橙（前の線の印と同じ色）
-	LIcon(X, Y, R * 2.6f, TEXT("U65"), FLinearColor(1.f, 0.72f, 0.45f, 1.f), 0.65f, 1.2f, 0.f, true, Alpha);
+	LIcon(X, Y, R * 2.6f, TEXT("U65"), FLinearColor(1.f, 0.62f, 0.30f, 1.f), 0.90f, 1.0f, 0.f, true, Alpha, 0.85f);   // 影つき・橙を濃く（最初の版 = 白い結晶の前で白く沈んだ）
 }
 
 void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -1035,7 +1043,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			else { LText(Canvas, F, (Px0 + Px1) * 0.5f, Py0, LookRoleGlyph(Ri), A->bDead ? FLinearColor(0.6f, 0.6f, 0.65f) : FLinearColor::White, Sb * 1.25f, 1); }
 			const FLinearColor Nc = A->bDead ? FLinearColor(0.6f, 0.6f, 0.65f) : FLinearColor::White;
 			LText(Canvas, F, Nx0 + W * 0.003f, Ny0 - H * 0.004f, FString::Printf(TEXT("%s  %s"), Roles[Ri].Name, *A->NameTag), Nc, Sb * 1.0f);
-			if (A->bDead) { LText(Canvas, F, Nx0 + W * 0.003f, Ny1 - H * 0.024f, TEXT("撃破 — 復帰を待っている"), Hot, Sb * 0.9f); }
+			if (A->bDead) { LText(Canvas, F, Nx1 - W * 0.004f, Ny0 - H * 0.004f, TEXT("撃破"), Hot, Sb * 1.0f, 2); LGauge(Canvas, Nx0 + W * 0.003f, Ny1 - H * 0.011f, (Nx1 - Nx0) - W * 0.008f, H * 0.009f, 0.f, Hot); }   // 最初の版 = 2 行目が名前に重なった
 			else
 			{
 				const float K = Hp >= 0 ? float(Hp) / FMath::Max(1.f, A->MaxHP) : 0.f;
@@ -1096,7 +1104,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ---- 下中央: スキル 3 枠 = 枠 U51 1 枚 + 暗い藍の板 + 絵（U21〜）+ 再使用の扇 + 使える光（材）。絵が無い役 = 線の印（前の形）----
 	{
 		static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
-		const float S = H * 0.088f, Pitch = W * 0.118f, Ys = H * 0.836f;
+		const float S = H * 0.100f, Pitch = W * 0.112f, Ys = H * 0.824f;   // 最初の版（0.088）は小さく画面の下で散って見えた
 		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, 4);
 		for (int32 k = 0; k < 3; ++k)
 		{
@@ -1176,7 +1184,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		TArray<float> Ws;
 		for (const FRow& R : Rows) { const float Wd = LTextW(Canvas, F, R.S, Sc) + W * 0.020f + Ic; Ws.Add(Wd); Tot += Wd + W * 0.006f; }
 		float X = W * 0.5f - Tot * 0.5f;
-		const float Yr = H * 0.786f;
+		const float Yr = H * 0.772f;
 		if (Rows.Num() > 0 && Rows[0].Kind < 4)   // 画面の縁の帯 = 操作に効く状態だけ（見られているは出さない）
 		{
 			const FLinearColor Ce = StatCol[Rows[0].Kind];
