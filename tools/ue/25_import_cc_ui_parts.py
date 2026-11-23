@@ -98,9 +98,20 @@ def ex(m, cls, x, y):
     return e
 
 
-def tex_size(tex):
+def tex_size(tex, path):
     """テクスチャの大きさ。🔴 editor はテクスチャを裏でコンパイルする = 読み込んだ直後の blueprint_get_size_x は仮の絵（32 四方）を返す
-       （2 回目の実行 = 取り込みを飛ばした回に 256 が 32 と読めて止まった）→ 取り込んだ時の大きさ（imported_size）を先に読む"""
+       （2 回目の実行 = 取り込みを飛ばした回に 256 が 32 と読めて止まった・imported_size も読めなかった）
+       → 資産の登録簿の札 Dimensions（「256x256」= 元の絵の大きさ・コンパイルの状態によらない）を先に読む"""
+    try:
+        ad = eal.find_asset_data(path)
+        v = ad.get_tag_value("Dimensions") if ad else None
+        if isinstance(v, tuple):
+            v = v[-1]
+        if v and "x" in str(v):
+            a, b = str(v).lower().split("x")[:2]
+            return int(float(a)), int(float(b)), "Dimensions"
+    except Exception as e:  # noqa: BLE001
+        unreal.log_warning(f"[CC-UI] Dimensions の札が読めない {path}: {e!r}")
     try:
         p = tex.get_editor_property("imported_size")
         if p is not None and p.x > 0 and p.y > 0:
@@ -151,7 +162,7 @@ def import_textures(man):
                 if not eal.save_loaded_asset(tex):
                     raise RuntimeError(f"🔴 保存できない: {path}")
                 n_imp += 1
-            sx, sy, how = tex_size(tex)
+            sx, sy, how = tex_size(tex, path)
             if (sx, sy) != (f["w"], f["h"]):
                 raise RuntimeError(f"🔴 大きさが違う: {path} = {sx}x{sy}（{how}・生成物 {f['w']}x{f['h']}）")
             n_px += sx * sy

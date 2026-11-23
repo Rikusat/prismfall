@@ -84,7 +84,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
-	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を 3 つの見えで撮る（a_ = 前の見え / b_ = 今の見え / c_ = HUD なし）。既定 0"));
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）。既定 0"));
 static int32 GXGearCCShotEvent = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));
@@ -690,7 +690,22 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
 		auto SetCv = [](const TCHAR* N, int32 Vv) { if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N)) { Cv->Set(Vv, ECVF_SetByConsole); } };
 		auto GetCv = [](const TCHAR* N) { IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N); return Cv ? Cv->GetInt() : 1; };
-		if (ShotStep > 0)
+		if (ShotStep > 0 && GXGearCCShotPair == 2)
+		{
+			// 🔴 β P2: 見え 2（前）と見え 3（部品）の 2 つだけを同じ瞬間で撮る（短い間隔で撮って並べた動画にする = 6 つ撮ると枚が多すぎる）
+			switch (ShotStep)
+			{
+			case 1: ShotPrevCv[0] = GetCv(TEXT("xgear.CCHudLook")); SetCv(TEXT("xgear.CCHudLook"), 2); break;
+			case 2: break;
+			case 3: FlowShot(*(FString(TEXT("d_")) + ShotName)); break;
+			case 4: SetCv(TEXT("xgear.CCHudLook"), 3); break;
+			case 5: break;
+			case 6: FlowShot(*(FString(TEXT("n_")) + ShotName)); break;
+			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); break;
+			}
+			ShotStep = ShotStep >= 7 ? 0 : ShotStep + 1;
+		}
+		else if (ShotStep > 0)
 		{
 			// 🔴 段 6 b: 同じ瞬間を 3 つの見えで撮る（切り替え → 次のフレームで撮る）= 場面の違いを消す
 			switch (ShotStep)
@@ -745,7 +760,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				ShotPrevSerial = Lp->HitFrom.Serial; ShotPrevStatus = Lp->StatusBits; bShotPrevDead = Lp->bDead; ShotPrevKill = Lp->KillFlashT;
 				ShotPrevFire = Lp->LastFireT; ShotPrevFields = Gs2->Fields.Num();
 			}
-			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }
+			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = (GXGearCCShotEvery < 1.f) ? FString::Printf(TEXT("m_%05d"), Kk) : FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }   // β P2: 1 秒より短い間隔 = 通し番号（秒で名づけると重なって上書きされる）
 			else if (GXGearCCShotPair == 0 && GXGearCCShotEvent == 0) { }   // 監査 段 6 b C-6: 区切りの枚・出来事の枚は、口を入れたときだけ（xgear.CCShotEvery だけ = 前と同じ定期の枚だけ）
 			else if (!(ShotMask & 1) && Gs2->Phase == EXGearCCPhase::Playing && El >= 1.0f) { ShotMask |= 1; Nm = TEXT("s_1_start"); }
 			else if (!(ShotMask & 2) && Gs2->Phase == EXGearCCPhase::Endgame && El >= Gs2->EndgameAtSec + 1.0f) { ShotMask |= 2; Nm = TEXT("s_2_endgame"); }
