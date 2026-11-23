@@ -1282,6 +1282,22 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			CV->AddShot(Foe, Foe->MuzzleWorld(D), D, w);   // p205: 相手の砲口から
 		}
 	}
+	if (What.StartsWith(TEXT("skill:")))
+	{
+		// p252: スキルを起こす = 自機の入力の欄をリグが押す（製品の入力の道）。skill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]
+		//   起こす前に、再使用・奥の手・EN を満たす（リグだけ = 効果の枚を撮るため。規則の数は変えない）
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const FString Kq = Fd.IsValidIndex(1) ? Fd[1].ToLower() : FString(TEXT("q"));
+		if (Fd.IsValidIndex(2)) { const int32 Rr = FMath::Clamp(FCString::Atoi(*Fd[2]), 0, XGearCC::RoleCount() - 1); if (Rr != Me->RoleIdx) { Me->ApplyRole(Rr); } }
+		Me->Sk = FXGearCCSkillState();
+		Me->Sk.Ult = 100.f;
+		Me->Sk.EN = 100.f;
+		if (Me->Move) { Me->Move->DashCdT = 0.f; }
+		Me->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
+		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
+	}
 	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ xgear.CCVfxDo %s ｜ 敵 %s（倒れている %d）・味方 %s（倒れている %d）・xgear.CCFxP1 %d"), *What,
 	       Foe ? *Foe->GetName() : TEXT("無し"), Foe && Foe->bDead ? 1 : 0, Ally ? *Ally->GetName() : TEXT("無し"), Ally && Ally->bDead ? 1 : 0, XGearCCCfg::FxP1());

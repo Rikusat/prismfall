@@ -184,6 +184,8 @@ public:
 
 	// ---- 操縦の口（リグ・あとの bot）。bRigDriven の間は入力を読まない ----
 	bool bRigDriven = false;
+	int32 RigSkillMask = 0;          // p252: 撮るリグ（xgear.CCVfxDo skill:…）が押すスキルの鍵（1 Q / 2 E / 4 F / 8 右クリック）。複製しない
+	float RigSkillUntil = -1.f;      //        押し終わる世界の時刻
 	bool bRigBoostLatch = false;    // 🔴 C-4H: リグのブーストの押しっぱなし（GameMode の RigWantBoost が書く）
 	void SetDrive(float Throttle, float Steer, bool bBrake, bool bBoost = false);
 

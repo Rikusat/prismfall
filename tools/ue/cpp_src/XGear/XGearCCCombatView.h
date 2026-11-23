@@ -47,6 +47,13 @@ private:
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitFlashNext;   // 当たった機体の白い光 = 機体ごとに 0.12 秒に 1 回
 	void AddHitFlash(const AXGearCCPawn* Victim);            // docs/93 P1 ②: 当たった機体が 0.07 秒 白く光る（見通しの門の内側）
 	TArray<FGhost> Ghosts;
+	// p252: スキルごとの効果（xgear.CCFxP1 のビット 8）の、時間で消える物。手元の見えだけ（複製しない）
+	struct FSkillFx { int32 Kind = 0; FVector Pos = FVector::ZeroVector, Pos2 = FVector::ZeroVector; int32 Team = 0; float T = 0.f, Dur = 0.5f, R = 0.f; TWeakObjectPtr<const AXGearCCPawn> Pawn; };   // Kind 1 突進の残光 / 2 スキャンの輪 / 3 サテライトレイの着弾
+	TArray<FSkillFx> SkillFx;
+	struct FRushWin { FVector P0 = FVector::ZeroVector; float T = 0.f, Cool = 0.f; bool bInit = false; };
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, FRushWin> RushWin;   // 突進を位置の差から読む窓（0.12 秒）
+	TMap<uint32, FSkillFx> RayPending;                            // サテライトレイの前触れ（T = 終わりの時刻）
+	float ScanMarkEnd = 0.f;                                      // 味方の印（HP つき）の終わりの時刻の最大
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GhostPool;
 	UPROPERTY() TObjectPtr<UStaticMesh> WreckMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatA;

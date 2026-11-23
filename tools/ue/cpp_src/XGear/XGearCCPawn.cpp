@@ -1950,6 +1950,16 @@ void AXGearCCPawn::TickFireInput()
 		Move->bSkillF = (Ct >= 10.f && Ct < 10.3f);
 		Move->bSkillE = (Ct >= 11.f && Ct < 11.8f);
 	}
+#if !UE_BUILD_SHIPPING
+	if (RigSkillUntil > GetWorld()->GetTimeSeconds())
+	{
+		// p252: 撮るリグがスキルの鍵を押す（製品の入力の道 = 入力の欄を書くだけ）
+		if (RigSkillMask & 1) { Move->bSkillQ = true; }
+		if (RigSkillMask & 2) { Move->bSkillE = true; }
+		if (RigSkillMask & 4) { Move->bSkillF = true; }
+		if (RigSkillMask & 8) { Move->bSkillAlt = true; }
+	}
+#endif
 	Move->FireYawDeg = R.Yaw;
 	Move->FirePitchDeg = R.Pitch;
 	if (XGearCCSimStat::NetAutoSkillMode() == 3)
