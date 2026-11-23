@@ -74,6 +74,15 @@ static float GXGearCCEdgeAlign = 4.f;
 static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
 	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
 static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
+// 🔴 p248（docs/59 C-352・試しの口）: クライアントの自機のフレームをわざと止める（ゲームスレッドを眠らせる）= 止まった後にサーバーの入力の列が戻るかを測る。出荷の版では閉じる
+static float GCCNetHitchMs = 0.f;
+static FAutoConsoleVariableRef CVarCCNetHitchMs(TEXT("xgear.CCNetHitchMs"), GCCNetHitchMs, TEXT("CC test (C-352): stall the owning client's game thread for this many ms (0 = off). With xgear.CCNetHitchAt / CCNetHitchN / CCNetHitchEvery"), ECVF_Cheat);
+static float GCCNetHitchAt = 30.f;
+static FAutoConsoleVariableRef CVarCCNetHitchAt(TEXT("xgear.CCNetHitchAt"), GCCNetHitchAt, TEXT("CC test (C-352): client world seconds of the first stall (default 30)"), ECVF_Cheat);
+static int32 GCCNetHitchN = 1;
+static FAutoConsoleVariableRef CVarCCNetHitchN(TEXT("xgear.CCNetHitchN"), GCCNetHitchN, TEXT("CC test (C-352): number of stalls (default 1)"), ECVF_Cheat);
+static float GCCNetHitchEvery = 10.f;
+static FAutoConsoleVariableRef CVarCCNetHitchEvery(TEXT("xgear.CCNetHitchEvery"), GCCNetHitchEvery, TEXT("CC test (C-352): seconds between stalls (default 10)"), ECVF_Cheat);
 static int32 GXGearCCWallLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCWallLog(TEXT("xgear.CCWallLog"), GXGearCCWallLog, TEXT("CC instrument: 1 = log every wall hit (position, what was hit, normal). Default 0"));
 static int32 WallLogN = 0;
@@ -470,6 +479,20 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 	// 長い 1 フレーム（スクリーンショットの取得など）は小さな刻みに割って全部進める。時間を捨てない
 	// （捨てると、同じ道のりの所要時間がフレームの長さで変わる = 計測が計器を測る）。上限 0.25 秒ぶん
+	if (NetMode == ECCNetMode::ClientOwn)
+	{
+		// p248（C-352 の計器）: 自機の長いフレーム（12 刻み = 0.1 秒を越えた分の入力は作られない = サーバーから見ると入力が止まる）
+		const float FrMs = DeltaTime * 1000.f;
+		CliFrameMaxMs = FMath::Max(CliFrameMaxMs, FrMs);
+		if (FrMs > 50.f) { ++CliFrameOver50; }
+		if (GCCNetHitchMs > 0.f && CliHitchDone < GCCNetHitchN && GetWorld() && GetWorld()->GetTimeSeconds() >= GCCNetHitchAt + float(CliHitchDone) * GCCNetHitchEvery)
+		{
+			++CliHitchDone;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s: わざと止める %.0f ms（%d / %d 回目・xgear.CCNetHitchMs = 試しの口）｜ t=%.2f・送った入力の番号 %u"),
+			       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), GCCNetHitchMs, CliHitchDone, GCCNetHitchN, GetWorld()->GetTimeSeconds(), InSeq);
+			FPlatformProcess::Sleep(GCCNetHitchMs / 1000.f);
+		}
+	}
 	const float Total = FMath::Min(DeltaTime, 0.25f);
 	const float Hz = SimHz();
 	if (Hz > 0.f)
@@ -766,6 +789,13 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
 	if (In.Seq <= LastQueuedSeq) { ++NetDup; return; }   // 重ねて送られた分（欠けの補い）
 	LastQueuedSeq = In.Seq;
 	InQueue.Add(In);
+	if (!bFirstInSeen)
+	{
+		// p248（C-352 の計器）: 最初の入力が届いた時、サーバーが当て推量でどこまで先へ進んでいたか（番号 ≤ 最後に使った番号 の入力は遅れとして捨てる）
+		bFirstInSeen = true;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s: 最初の入力が届いた = 番号 %u ｜ その時: 最後に使った番号 %u（= 当て推量で先へ進んだ刻み）・待った貸し %d / %d・始まりの溜めを待った刻み %d・くり返した刻み %lld・待った刻み %lld"),
+		       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), In.Seq, AckSeq, SkipDebt, CCNetQueueMax, RebufferWait, NetStarve, NetSkip);
+	}
 	if (InQueue.Num() > CCNetQueueMax)
 	{
 		const int32 N = InQueue.Num() - CCNetQueueMax;
@@ -814,7 +844,13 @@ void UXGearCCMovement::ConsumeServerInput()
 int32 UXGearCCMovement::ServerPlan()
 {
 	// 🔴 機体の時間 = サーバーの時間（± 貸し 12 刻み = 0.1 秒 + 遅い時計の許し 1 秒に 1 つ）。持ち主が入力を止めても、待てる合計は貸しの上限まで（監査 B-1）
-	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq) { InQueue.RemoveAt(0); ++NetLate; }   // 当て推量で済ませた番号が遅れて届いた
+	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq)   // 当て推量で済ませた番号が遅れて届いた
+	{
+		const int32 LateBy = int32(AckSeq - InQueue[0].Seq);   // p248（計器）: 何刻み遅れたか
+		InQueue.RemoveAt(0); ++NetLate;
+		++QwLate; QwLateSum += LateBy; QwLateMax = FMath::Max(QwLateMax, LateBy);
+	}
+	{ const int32 Qn = InQueue.Num(); ++QwN; QwSum += Qn; QwMin = FMath::Min(QwMin, Qn); QwMax = FMath::Max(QwMax, Qn); if (Qn == 0) { ++QwEmpty; } }   // p248（計器）: 列の深さ
 	bGuess = false;
 	const bool bWasExtra = bExtraStep;   // 直前の回が「追い付き」だった = この回は同じ刻みの枠の 2 つ目
 	bExtraStep = false;
@@ -827,6 +863,7 @@ int32 UXGearCCMovement::ServerPlan()
 	if (InQueue.Num() > 0)
 	{
 		SkipRun = 0;
+		GuessRun = 0;   // p248（計器）
 		if (!bWasExtra && InQueue.Num() > CCNetHighWater && (SkipDebt > 0 || ClockAllow > 0))
 		{
 			if (SkipDebt > 0) { --SkipDebt; } else { --ClockAllow; }
@@ -841,9 +878,11 @@ int32 UXGearCCMovement::ServerPlan()
 		++SkipRun;
 		++SkipDebt;
 		++NetSkip;
+		++QwSkip;   // p248（計器）
 		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）。貸しが上限なら待たない
 	}
 	bGuess = true;
+	++QwGuess; if (GuessRun++ == 0) { ++NetGuessRuns; } QwGuessRunMax = FMath::Max(QwGuessRunMax, GuessRun);   // p248（計器）
 	return 1;
 }
 

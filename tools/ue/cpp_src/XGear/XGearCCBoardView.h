@@ -122,6 +122,8 @@ public:
 	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false; };   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
 	void TickBoardV2();
 	void ApplyCanyon();
+	void ApplyRidgeFar();   // p248: 遠い山塊を外へ・低く（xgear.CCRidgeFar）
+	TMap<TWeakObjectPtr<AActor>, FTransform> RidgeFarBase;   // 18 が置いた時の姿（切れば戻す）
 	void ApplyPv();
 	int32 CoreMarkEff() const;
 	FCCGlow CoreGlow() const;

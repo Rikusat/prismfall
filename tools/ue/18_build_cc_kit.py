@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B3"
+VER = "BETA-B4"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -108,7 +108,9 @@ def ensure_mpc(emis_k, moss=None, look=None):
                     ("GemSunCol", (sc_[0] / mx_, sc_[1] / mx_, sc_[2] / mx_, 1.0)),
                     ("GemPar", GEM_PAR), ("GemPar2", GEM_PAR2), ("GemLo", GEM_LO), ("GemLo2", GEM_LO2), ("GemLo3", GEM_LO3), ("GemHi", GEM_HI),
                     # 🔴 β（Ric 2026-11-22〜23）: 雲海（尺・起伏の陰影・流れ m/s・細かい模様）/ 明るい側・暗い側の色 / 根元を雲へ溶かす（雲の頂 z m・溶ける高さ m・むら m・量 0〜1）/ 遠景の山の影絵の色
-                    ("CSeaA", CSEA_A), ("CSeaLit", CSEA_LIT), ("CSeaShade", CSEA_SHADE), ("CSeaRoot", CSEA_ROOT), ("RidgeCol", RIDGE_COL)):
+                    ("CSeaA", CSEA_A), ("CSeaLit", CSEA_LIT), ("CSeaShade", CSEA_SHADE), ("CSeaRoot", CSEA_ROOT), ("RidgeCol", RIDGE_COL),
+                    # p248: 遠景の山の影絵の、類ごとの明るさの倍率（x = R1・y = R2・z = R3）。C++ が書く（山を遠くへ下げたとき、暗さを保つ）
+                    ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 0.0))):
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -1022,7 +1024,9 @@ def make_ridge_sil_mat(name, mpc, gain):
     sea = _custom(m, "return float4(lerp(Shade.rgb, Lit.rgb, 0.4), 0.5);", unreal.CustomMaterialOutputType.CMOT_FLOAT4, "CSeaFlat",
                   [("Lit", _mpc_vec(m, mpc, "CSeaLit", -1400, 100)), ("Shade", _mpc_vec(m, mpc, "CSeaShade", -1400, 200))], -900, 0)
     k = _csea_root(m, mpc, sea, -500, 300)
-    col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _k1(m, float(gain), -560, -120), -420, -180)
+    # p248: 倍率 = 材の表（MPC RidgeGain）の、この類の成分（焼いた定数ではない = 実行時に動かせる）
+    gsel = {"r": dict(rr=True), "g": dict(gg=True), "b": dict(bb=True)}[gain]
+    col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _mask(m, _mpc_vec(m, mpc, "RidgeGain", -700, -120), -560, -120, **gsel), -420, -180)
     _out(_lerp(m, col, _mask(m, sea, -560, 0, rr=True, gg=True, bb=True), k, -260, -60), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     _out(_k3(m, (0.0, 0.0, 0.0), -260, -300), unreal.MaterialProperty.MP_BASE_COLOR)
     mel.recompile_material(m)
@@ -1791,7 +1795,8 @@ LB_ROOT_MAX = 28
 LB_ROOT_CD = 45.0        # 根の灯（大きさ 8m の群れ・カンデラ）= 3m 先の床で 5 lx（太陽の水平面 15 lx の +0.4 段）。× (大きさ ÷ 8)²
 LB_CORE_R = 30.0         # コアの染める灯: 軸からの距離 m
 LB_CORE_CD = 4000.0      # カンデラ（30m 先で 4.4 lx）
-GLOW_WOBBLE_HZ = 2.0 * math.pi / 3.6      # 🔴 β: 争奪 = 2 色の間をゆっくり揺れる（1 往復 3.6 秒）
+GLOW_WOBBLE_SEC = 2.4      # 🔴 p248（Ric 2026-11-23「往復を遅く」）: 争奪 = 2 色の間をゆっくり揺れる。1 往復の秒（材の欄 GlowWobbleF = 1 / 秒 を C++ が書く = xgear.LBParam GlowWobbleSec）
+#   🔴 前の版は「3.6 秒」と書いて 2π / 3.6 を掛けていたが、UE の Sine ノードは周期 1（sin(2π x)）= 実際は 3.6 / 2π = 約 0.57 秒で 1 往復だった（枚の時系列でも 3.6 秒の成分は無し）
 GEM_ABS_BASE = {0: 0.02, 1: 0.05}     # 色の番号（0 群生 / 1 コア）→ 吸収の土台（無彩色）
 GEM_HLSL = r"""
 struct FGem
@@ -2165,7 +2170,8 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
         gon = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2300, parameter_name="GlowOn", default_value=0.0)
         gh = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2400, parameter_name="GlowHold", default_value=-1.0)
         gt = _ex(m, unreal.MaterialExpressionTime, -3400, 2500)
-        live = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, gt, _k1(m, GLOW_WOBBLE_HZ, -3400, 2580), -3240, 2520), -3100, 2520),
+        gwf = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2580, parameter_name="GlowWobbleF", default_value=1.0 / GLOW_WOBBLE_SEC)      # p248: 1 秒あたりの往復の数（Sine の周期 1）
+        live = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, gt, gwf, -3240, 2520), -3100, 2520),
                             _k1(m, 0.5, -3100, 2600), -2960, 2540), _k1(m, 0.5, -2960, 2620), -2820, 2560)
         on_ = _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, gh, _k1(m, 1000.0, -3240, 2400), -3100, 2400), _k1(m, 1.0, -3100, 2460), -2960, 2420), -2820, 2420)
         mix_ = _lerp(m, live, _un(m, unreal.MaterialExpressionSaturate, gh, -2960, 2340), on_, -2660, 2460)
@@ -2529,7 +2535,7 @@ def build_one(js_path):
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", dict(c, neon=(cls in ("MARK", "MARK2"))), mpc, line=(cls in LB_LINE))
         if cls in RIDGE_SIL_GAIN:
-            make_ridge_sil_mat(f"M_CCK_{name}_{cls}_SIL", mpc, RIDGE_SIL_GAIN[cls])      # 🔴 β: 遠景の山の影絵（C++ が xgear.CCBoardV2 のビット 2 で差し替える）
+            make_ridge_sil_mat(f"M_CCK_{name}_{cls}_SIL", mpc, {"RIDGE1": "r", "RIDGE1F": "r", "RIDGE2": "g", "RIDGE3": "b"}[cls])      # 🔴 β: 遠景の山の影絵（C++ が xgear.CCBoardV2 のビット 2 で差し替える）
             rep["ridge_sil_mats"] = rep.get("ridge_sil_mats", 0) + 1
         if cls == "CLOUD":
             make_cloud_sea_mat(f"M_CCK_{name}_{cls}_SEA", mpc)      # 🔴 β: 外の雲海 = 雲海の式（C++ が xgear.CCBoardV2 のビット 1 で差し替える）

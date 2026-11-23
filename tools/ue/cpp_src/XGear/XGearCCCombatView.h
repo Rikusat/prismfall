@@ -55,6 +55,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;
 	bool bWreckLoaded = false;
+	bool bP3Loaded = false;   // p248: 素材つきの版（16 の位）の効果と機体の部品を読んだ
+	void LoadP3Assets();
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> PartMeshes;   // p237: 機体が割れた部品（ロール × 7・無ければ空 = 前のかけら）
 	TArray<int32> PartRoleFirst;                             // ロール r の部品 = PartMeshes[PartRoleFirst[r] .. PartRoleFirst[r + 1])
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);

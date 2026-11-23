@@ -231,14 +231,25 @@ int32 Preload(UWorld* W)
 	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Dart"), TEXT("Tracer_Arc"),
 	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
 	                                TEXT("Muzzle2o_Pulse"), TEXT("Muzzle2o_Heavy"), TEXT("Muzzle2o_Needle"), TEXT("Muzzle2o_Dart"), TEXT("Muzzle2o_Arc"),
-	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc"),
-	                                TEXT("Kill3"), TEXT("Hit3_Pulse"), TEXT("Hit3_Heavy"), TEXT("Hit3_Needle"), TEXT("Hit3_Dart"), TEXT("Hit3_Arc"),   // p237
-	                                TEXT("Tracer3_Pulse"), TEXT("Tracer3_Heavy"), TEXT("Tracer3_Needle"), TEXT("Tracer3_Dart"), TEXT("Tracer3_Arc") };
+	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };   // p248: 素材つきの版（Kill3・Hit3・Tracer3）は PreloadP3 へ
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
 	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
 	for (const TCHAR* Nm : Neutral) { if (Load(FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_N.NS_CC_%s_N"), Nm, Nm), TEXT(""))) { ++N; } }
 	PushTeamColors(W);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 先読み: 効果の系 %d 個を読んだ（無い %d 種）・%.0f ms"), N, NMissing - NMiss0, (FPlatformTime::Seconds() - T0) * 1000.0);
+	return N;
+}
+
+int32 PreloadP3(UWorld* W)
+{
+	// p248: 素材つきの版（爆発のコマ送り・当たり・弾の尾の絵）= xgear.CCFxP1 の 16 の位が入のときだけ読む（前は切でも試合の頭で読んでいた = +0.33 秒）
+	if (!On(W)) { return 0; }
+	const double T0 = FPlatformTime::Seconds();
+	int32 N = 0, NMiss0 = NMissing;
+	static const TCHAR* Team3[] = { TEXT("Kill3"), TEXT("Hit3_Pulse"), TEXT("Hit3_Heavy"), TEXT("Hit3_Needle"), TEXT("Hit3_Dart"), TEXT("Hit3_Arc"),
+	                                TEXT("Tracer3_Pulse"), TEXT("Tracer3_Heavy"), TEXT("Tracer3_Needle"), TEXT("Tracer3_Dart"), TEXT("Tracer3_Arc") };
+	for (const TCHAR* Nm : Team3) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 先読み（素材つきの版・16 の位）: 効果の系 %d 個を読んだ（無い %d 種）・%.0f ms"), N, NMissing - NMiss0, (FPlatformTime::Seconds() - T0) * 1000.0);
 	return N;
 }
 

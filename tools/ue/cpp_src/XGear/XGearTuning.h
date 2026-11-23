@@ -2824,6 +2824,18 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float RidgeG           = 0.125f;
 			constexpr float RidgeB           = 0.250f;
 			constexpr float RidgeK           = 1.f;
+			//    p248（Ric 2026-11-23「遠くて小さくて暗い」）: 遠い山塊（R1〜R3）を盤面の原点から外へ（距離の倍率）・低く（雲の高さ RidgeFarZc m を軸にした高さの倍率）。
+			//    暗さ = 類ごとの明るさの倍率（R1 は 1）。距離の倍率の上限 = 2.1（R3 の外の縁 6,500 m × 2.1 = 13,650 m < 雲の円盤 14,000 m）。切る = xgear.CCRidgeFar 0
+			constexpr float RidgeFarR        = 1.9f;
+			constexpr float RidgeFarZ        = 0.6f;
+			constexpr float RidgeFarZ1       = 1.0f;     // R1（いちばん近い山塊）だけに掛ける高さの倍率
+			constexpr float RidgeFarZc       = -60.f;
+			constexpr float RidgeFarG2       = 1.20f;
+			constexpr float RidgeFarG3       = 1.45f;
+			constexpr float RidgeNearG2      = 1.35f;    // 前の置き方の倍率（18 の RIDGE_SIL_GAIN と同じ値）
+			constexpr float RidgeNearG3      = 1.75f;
+			//    p248（Ric 2026-11-23「往復を遅く」）: 争奪の揺れ = 1 往復の秒（前 = 約 0.57 秒）
+			constexpr float GlowWobbleSec    = 2.4f;
 			//    結晶の内側の光（コアと樹）: チームの色を濃くする指数 / 中立のとき（芯・中の散乱・心臓・樹の心臓）/ 制圧・争奪のとき
 			constexpr float GlowSat          = 2.2f;
 			constexpr float GlowCoreN        = 1.15f;

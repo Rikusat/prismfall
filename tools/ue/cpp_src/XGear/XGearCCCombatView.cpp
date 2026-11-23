@@ -166,6 +166,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			Chunks.Add(Ck);
 		}
 	}
+	if (bWreckLoaded && !bP3Loaded && (XGearCCCfg::FxP1() & 16) != 0 && XGearCCVfx::On(W)) { LoadP3Assets(); }   // p248: 16 の位が入になった時だけ（試合の頭でも・部屋で入れた時でも）
 	TickWreck(DeltaSeconds);   // docs/93 P1 ①
 	if (!Mid)
 	{
@@ -693,6 +694,21 @@ void AXGearCCCombatView::LoadWreckAssets()
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WhiteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!WhiteMat) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 当たりの白い光の材が無い（M_CC_VfxWhite）= 当たった機体は光らない・content の工程 22 を回す")); }   // p220（監査 M-2）
+		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
+		}
+	}
+}
+
+void AXGearCCCombatView::LoadP3Assets()
+{
+	// p248: 素材つきの版（xgear.CCFxP1 の 16 の位）の物 = 効果 22 個 + 機体が割れた部品。16 の位が切の間は読まない（前は切でも試合の頭で読んでいた）
+	if (bP3Loaded) { return; }
+	{
+		bP3Loaded = true;
+		const double T0p = FPlatformTime::Seconds();
+		XGearCCVfx::PreloadP3(GetWorld());
 		// p237: 機体が割れた部品（content 22 の UXGearCCVfxBuild::BuildAssets が作る・ロールごとに 7 個）
 		PartMeshes.Reset();
 		PartRoleFirst.Reset();
@@ -707,12 +723,8 @@ void AXGearCCCombatView::LoadWreckAssets()
 			}
 		}
 		PartRoleFirst.Add(PartMeshes.Num());
-		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 機体が割れた部品（p237）: 読めた %d 個・無い %d 個（ロール %d × 7）%s"), PartMeshes.Num(), NPartMiss, XGearCC::RoleCount(),
-		       NPartMiss > 0 ? TEXT(" ｜ 🔴 無いロールは前のかけらで出す（content の工程 22 を回す）") : TEXT(""));
-		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
-		{
-			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 機体が割れた部品（p237・p248 = 16 の位が入のときだけ読む）: 読めた %d 個・無い %d 個（ロール %d × 7）・効果と合わせて %.0f ms%s"), PartMeshes.Num(), NPartMiss, XGearCC::RoleCount(),
+		       (FPlatformTime::Seconds() - T0p) * 1000.0, NPartMiss > 0 ? TEXT(" ｜ 🔴 無いロールは前のかけらで出す（content の工程 22 を回す）") : TEXT(""));
 	}
 }
 

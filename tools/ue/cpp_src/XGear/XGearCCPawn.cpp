@@ -2320,11 +2320,19 @@ void AXGearCCPawn::TickNet(float Dt)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SHOT] 自機 %s ｜ 見せ弾 %lld 発・手元で敵に当たって見えた %lld・サーバーから届いた当たり %lld ｜ HP %.0f / %.0f"), *GetName(), CV->LocalShots, CV->LocalHits, SrvHits, HP, MaxHP);
 			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s ｜ この窓: いちばん長いフレーム %.1f ms・50 ms を越えたフレーム %d ｜ 累計: 1 フレームの上限（12 刻み）を越えて作らなかった入力 %lld・わざと止めた %d 回"),
+			       *GetName(), Move->CliFrameMaxMs, Move->CliFrameOver50, Move->NetStepCapped, Move->CliHitchDone);
+			Move->ResetNetQWindow();
 			Move->NetCorrWinMaxCm = 0.f;
 			Move->NetErrWinMaxCm = 0.f;
 		}
 		else if (Want == EM::ServerRemote)
 		{
+			// 🔴 p248（docs/59 C-352 の計器）: 入力の列の、この窓（5 秒）の数。貸しが上限に張り付いて列が空のまま = 当て推量 → 遅れて捨てる のくり返しを名指す
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s ｜ この窓: 列の深さ 平均 %.2f（最小 %d・最大 %d）・空だった割合 %.1f%%・当て推量 %lld 刻み（続けて最大 %d）・待った %lld 刻み・遅れて捨てた %lld 個（遅れ 平均 %.1f・最大 %d 刻み）｜ 累計: 当て推量の区間 %lld・貸し %d / 12・遅い時計の許し %d / 2"),
+			       *GetName(), Move->QwN > 0 ? double(Move->QwSum) / double(Move->QwN) : 0.0, Move->QwMin == 9999 ? 0 : Move->QwMin, Move->QwMax, Move->QwN > 0 ? 100.0 * double(Move->QwEmpty) / double(Move->QwN) : 0.0,
+			       Move->QwGuess, Move->QwGuessRunMax, Move->QwSkip, Move->QwLate, Move->QwLate > 0 ? double(Move->QwLateSum) / double(Move->QwLate) : 0.0, Move->QwLateMax, Move->NetGuessRuns, Move->SkipDebt, Move->ClockAllow);
+			Move->ResetNetQWindow();
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
 			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: ロールの依頼 %lld・16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2"),

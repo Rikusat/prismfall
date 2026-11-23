@@ -267,6 +267,15 @@ public:
 	int32 RebufferWait = 0;                           // 始まりの溜めを待った刻み（120 = 1 秒で打ち切り）
 	bool bExtraStep = false;                          // この刻みの枠で追い付きを 1 つ使った（続けて使わない）
 	int64 NetGapJump = 0;                             // 30 刻みを越える抜けを飛ばした回数
+	// 🔴 p248（docs/59 C-352 の計器）: 診断だけ。運動は読まない・複製しない・口を足さない。窓 = 機体が [CC-NETQ] の行を出すたびに 0 へ戻す
+	int64 QwN = 0, QwSum = 0, QwEmpty = 0, QwGuess = 0, QwSkip = 0, QwLate = 0, QwLateSum = 0;   // 列の深さを見た回数・深さの和・空だった回数・当て推量の刻み・待った刻み・遅れて捨てた数・その遅れの和（刻み）
+	int32 QwMin = 9999, QwMax = 0, QwLateMax = 0, QwGuessRunMax = 0;
+	int32 GuessRun = 0;                               // 続けて当て推量で踏んだ刻み（列に入力が戻ったら 0）
+	int64 NetGuessRuns = 0;                           // 当て推量の区間の数（累計）
+	bool bFirstInSeen = false;                        // 最初の入力が届いた（その時の進みを 1 行出す）
+	int32 CliFrameOver50 = 0, CliHitchDone = 0;       // 自機: 50 ms を越えたフレーム（窓）・わざと止めた回数
+	float CliFrameMaxMs = 0.f;                        // 自機: いちばん長いフレーム（窓）
+	void ResetNetQWindow() { QwN = QwSum = QwEmpty = QwGuess = QwSkip = QwLate = QwLateSum = 0; QwMin = 9999; QwMax = QwLateMax = QwGuessRunMax = 0; CliFrameOver50 = 0; CliFrameMaxMs = 0.f; }
 	int32 SkipRun = 0, SkipDebt = 0;                  // 続けて待った刻み・待った貸し（追い付ける数）
 	bool bGuess = false;                              // この刻みは当て推量（前の入力）で踏む
 	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;

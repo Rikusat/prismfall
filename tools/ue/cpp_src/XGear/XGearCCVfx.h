@@ -34,6 +34,7 @@ namespace XGearCCVfx
 	//   🔴 速さは資産に焼いてある（XGearCCVfxBuild.cpp の Tracer_* = 主射撃の表の写し）= 表を変えたら content の工程 22 も回す
 	UNiagaraComponent* TracerBegin(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon);
 	void TracerEnd(class UWorld* W, UNiagaraComponent* C);
+	int32 PreloadP3(class UWorld* W);   // p248: 素材つきの版（xgear.CCFxP1 の 16 の位）の効果だけ。16 の位が入のときだけ呼ぶ（切なら読まない = 試合の頭を重くしない）
 	int32 Preload(class UWorld* W);   // docs/93 P1: 効果の系を全部読む（最初に使う瞬間の引っかかりを消す）。返り = 読めた数
 	void NoteWreck(bool bFloor, int32 NChunks, bool bGhost);   // docs/93 P1 ①: 残骸と白い写しを出した数（[CC-VFX] P1 の行）
 	void StageTick(class UWorld* W, float Dt);   // 見本の台（xgear.CCVfxStage）

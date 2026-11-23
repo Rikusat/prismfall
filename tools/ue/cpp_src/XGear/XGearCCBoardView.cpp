@@ -210,6 +210,9 @@ static FAutoConsoleVariableRef CVarXGearCCGlowHold(TEXT("xgear.CCGlowHold"), GXG
 static int32 GXGearCCSubWobble = 1;
 static FAutoConsoleVariableRef CVarXGearCCSubWobble(TEXT("xgear.CCSubWobble"), GXGearCCSubWobble,
 	TEXT("CC サブ拠点の樹: 相手が制圧を進めている間、内側の光を 2 色の間で揺らす（1 = 既定）/ 0 = 持ち主の色のまま"));
+static int32 GXGearCCRidgeFar = 1;
+static FAutoConsoleVariableRef CVarXGearCCRidgeFar(TEXT("xgear.CCRidgeFar"), GXGearCCRidgeFar,
+	TEXT("CC 遠景の山（Ric 2026-11-23）: 1 = 既定 = 遠い山塊を外へ・低く（暗さは保つ）/ 0 = 前の置き方。値 = xgear.LBParam RidgeFarR（距離の倍率・1〜2.1）・RidgeFarZ（高さの倍率）・RidgeFarZ1・RidgeFarG2・RidgeFarG3"));
 static int32 GXGearCCCamPillar = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamPillar(TEXT("xgear.CCCamPillar"), GXGearCCCamPillar,
 	TEXT("CC サブ拠点の樹の根元の束へ追いカメラが入らないための見えない柱（C-4H 段 8・Ric 2026-11-19）: 1 = 置く（既定・樹を出している間だけ・Camera のチャンネルだけ止める = 機体と弾は素通り）/ 0 = 置かない（前）"));
@@ -1157,12 +1160,51 @@ void AXGearCCBoardView::SetGlowParams(UMaterialInstanceDynamic* MID, const FCCGl
 	MID->SetVectorParameterValue(TEXT("GlowB"), G.B);
 	MID->SetVectorParameterValue(TEXT("GlowPar"), FLinearColor(KC, KS, KH, 1.f));
 	MID->SetScalarParameterValue(TEXT("GlowHold"), G.bWobble ? GXGearCCGlowHold : 0.f);
+	MID->SetScalarParameterValue(TEXT("GlowWobbleF"), 1.f / FMath::Clamp(XGearLookLB::P(TEXT("GlowWobbleSec"), LBC::GlowWobbleSec), 0.2f, 30.f));   // p248: 1 往復の秒（材の Sine は周期 1）
 	MID->SetScalarParameterValue(TEXT("GlowTip"), XGearLookLB::P(TEXT("GlowTip"), LBC::GlowTip));
 	if (bTree)
 	{
 		MID->SetVectorParameterValue(TEXT("HeartPos"), FLinearColor(float(HeartPos.X), float(HeartPos.Y), float(HeartPos.Z), 1.f));
 		MID->SetScalarParameterValue(TEXT("HeartRad"), HeartRadM);
 	}
+}
+
+void AXGearCCBoardView::ApplyRidgeFar()
+{
+	// p248（Ric 2026-11-23「遠くて（小さくて）暗い」）: 遠い山塊の類（RIDGE1F・RIDGE2・RIDGE3 = 18 が盤面の原点に置いた 1 つずつのメッシュ）を、
+	//   盤面の原点から外へ（XY の倍率）・雲の高さを軸に低く（Z の倍率）。面は足さない。RIDGE1（山塊 + 手続きの台地 20 か所）は動かさない（台地が動く）
+	namespace LBC = XGearTuning::LB::CC;
+	if (!IsKitBoard()) { return; }
+	const bool bFar = GXGearCCRidgeFar != 0 && BoardV2On(2);
+	const float KR = bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarR"), LBC::RidgeFarR), 1.f, 2.1f) : 1.f;
+	const float KZ = bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarZ"), LBC::RidgeFarZ), 0.15f, 1.5f) : 1.f;
+	const float KZ1 = bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarZ1"), LBC::RidgeFarZ1), 0.15f, 1.5f) : 1.f;
+	const float ZcCm = LBC::RidgeFarZc * 100.f;
+	int32 N = 0, NOff = 0;
+	FString Rows;
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		int32 Ring = 0;
+		if (It->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE1F")))) { Ring = 1; }
+		else if (It->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE2")))) { Ring = 2; }
+		else if (It->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE3")))) { Ring = 3; }
+		if (Ring == 0 || It->Tags.Contains(FName(TEXT("CCK_ASSET")))) { continue; }
+		UStaticMeshComponent* C = It->GetStaticMeshComponent();
+		if (!C || !C->GetStaticMesh()) { continue; }
+		if (!RidgeFarBase.Contains(*It)) { RidgeFarBase.Add(*It, It->GetActorTransform()); }
+		const FTransform T0 = RidgeFarBase[*It];
+		if (!T0.GetLocation().IsNearlyZero(1.f) || !T0.GetScale3D().Equals(FVector::OneVector, 1e-3)) { ++NOff; }   // 18 は原点・倍率 1 で置く（違えば名指し）
+		const float Kz = KZ * (Ring == 1 ? KZ1 : 1.f);
+		if (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }
+		It->SetActorScale3D(T0.GetScale3D() * FVector(KR, KR, Kz));
+		It->SetActorLocation(T0.GetLocation() + FVector(0.f, 0.f, ZcCm * (1.f - Kz)));
+		const FBoxSphereBounds B = C->CalcBounds(C->GetComponentTransform());
+		const double RMaxM = FMath::Max(FMath::Abs(B.Origin.X) + B.BoxExtent.X, FMath::Abs(B.Origin.Y) + B.BoxExtent.Y) / 100.0, TopM = (B.Origin.Z + B.BoxExtent.Z) / 100.0, BotM = (B.Origin.Z - B.BoxExtent.Z) / 100.0;
+		Rows += FString::Printf(TEXT(" ｜ R%d: 外の縁 %.0f m・頂 %.0f m・底 %.0f m"), Ring, RMaxM, TopM, BotM);
+		++N;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RIDGE] 遠景の山（p248・xgear.CCRidgeFar %d・山の影絵 %s）: 遠い山塊 %d 類 = 距離 × %.2f・高さ × %.2f（R1 はさらに × %.2f・軸 = 雲の高さ %.0f m）%s%s"),
+	       GXGearCCRidgeFar, BoardV2On(2) ? TEXT("入") : TEXT("切"), N, KR, KZ, KZ1, LBC::RidgeFarZc, *Rows, NOff > 0 ? TEXT(" ｜ 🔴 原点・倍率 1 でない類が在る") : TEXT(""));
 }
 
 void AXGearCCBoardView::ApplyCanyon()
@@ -1268,7 +1310,7 @@ void AXGearCCBoardView::TickBoardV2()
 			(GS->SubCapTeam0 >= 0 && GS->SubCapTeam0 != GS->SubOwner0) ? int32(GS->SubCapTeam0) : -1, (GS->SubCapTeam1 >= 0 && GS->SubCapTeam1 != GS->SubOwner1) ? int32(GS->SubCapTeam1) : -1,
 			XGearCCCfg::LocalTeam(W));
 	}
-	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx());
+	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar);
 	const bool bKey = (Key != LastBoardV2Key), bLive = (Live != LastLiveKey);
 	if (!bKey && !bLive) { return; }
 	LastBoardV2Key = Key;
@@ -1290,6 +1332,12 @@ void AXGearCCBoardView::TickBoardV2()
 				KI->SetVectorParameterValue(FName(TEXT("CSeaRoot")), FLinearColor(XGearLookLB::P(TEXT("CSeaRootZ"), LBC::CSeaRootZ), XGearLookLB::P(TEXT("CSeaRootH"), LBC::CSeaRootH), XGearLookLB::P(TEXT("CSeaRootN"), LBC::CSeaRootN),
 				                                                                   BoardV2On(4) ? XGearLookLB::P(TEXT("CSeaRootK"), LBC::CSeaRootK) : 0.f));
 				KI->SetVectorParameterValue(FName(TEXT("RidgeCol")), FLinearColor(XGearLookLB::P(TEXT("RidgeR"), LBC::RidgeR) * RK, XGearLookLB::P(TEXT("RidgeG"), LBC::RidgeG) * RK, XGearLookLB::P(TEXT("RidgeB"), LBC::RidgeB) * RK, 1.f));
+				{
+					// p248: 山の類ごとの明るさの倍率（遠くへ下げたとき = 霧で淡くなる分、遠い輪を暗く寄せる）
+					const bool bFar = GXGearCCRidgeFar != 0 && BoardV2On(2);
+					KI->SetVectorParameterValue(FName(TEXT("RidgeGain")), FLinearColor(1.f, bFar ? XGearLookLB::P(TEXT("RidgeFarG2"), LBC::RidgeFarG2) : LBC::RidgeNearG2,
+					                                                                    bFar ? XGearLookLB::P(TEXT("RidgeFarG3"), LBC::RidgeFarG3) : LBC::RidgeNearG3, 0.f));
+				}
 				KI->GetVectorParameterValue(FName(TEXT("CSeaA")), RbA);
 				KI->GetVectorParameterValue(FName(TEXT("CSeaRoot")), RbRoot);
 				KI->GetVectorParameterValue(FName(TEXT("RidgeCol")), RbRidge);
@@ -1300,6 +1348,7 @@ void AXGearCCBoardView::TickBoardV2()
 		       RbA.R, RbA.G, RbA.B, RbRoot.R, RbRoot.G, RbRoot.B, RbRoot.A, RbRidge.R, RbRidge.G, RbRidge.B, bMpc ? TEXT("") : TEXT(" ｜ 🔴 MPC に CSeaA が無い（18 を建て直す）"));
 		ApplyCanyon();
 		ApplyPv();
+		ApplyRidgeFar();
 	}
 	const double LiveT0 = FPlatformTime::Seconds();
 	bLiveOnlyPass = !bKey && GXGearCCLiveFull == 0;   // p244: 見えの口が変わった回は丸ごと・試合の状態だけの回は状態を読む類だけ
