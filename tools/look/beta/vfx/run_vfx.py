@@ -56,6 +56,10 @@ def main():
     look_cmd = {k: v + "|xgear.CCFxExpAuto 1" for k, v in look_cmd.items()}
     look_cmd["e1"] = look_cmd["p7"]
     look_cmd["e0"] = look_cmd["p7"].replace("xgear.CCFxExpAuto 1", "xgear.CCFxExpAuto 0")
+    # p251: the shard shape switch (xgear.CCFxShard) stays set, so every look writes it. p7o / p23o = the previous opaque hex shards
+    look_cmd = {k: v + "|xgear.CCFxShard 1" for k, v in look_cmd.items()}
+    look_cmd["p7o"] = look_cmd["p7"].replace("xgear.CCFxShard 1", "xgear.CCFxShard 0")
+    look_cmd["p23o"] = look_cmd["p23"].replace("xgear.CCFxShard 1", "xgear.CCFxShard 0")
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
