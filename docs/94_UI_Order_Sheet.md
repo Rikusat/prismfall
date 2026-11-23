@@ -114,6 +114,27 @@ Game UI asset for a sci-fi crystal-world arena shooter. Style: faceted crystal a
 | U73 | 負けの帯 | `Defeat banner ornament, cracked dim crystal wings, no text.` |
 | U74 | タイトルの飾り | 🔴 ロゴの扱いは Ric が決める(今回は作らない) |
 
+### 2.8 ガラスの板（β P2・Ric 2026-11-24 の追記「お手本の配置に寄せる」の 3 = GPT Image の発注・Ric が作る）
+
+CC の判定（並べた画 `assets/preview/CC/P2_10_*`・`P2_11_*`）: **UE の作りで届いた** = 後ろのぼかし（Slate・+0.16 ms）・半透明・細い縁・角の丸い四角と八角の形・チームの色の板。**届かない** = 縁の光のにじみ（お手本は縁が光って板へ溶ける）・板の中のグラデーション（上が明るい・下が暗い）・斜めの端（得点の帯の端・見出しと棒の六角の端）・中の反射の筋。→ 下の部品を GPT Image で作り、CC は「ぼかし（UE）の上にこの絵を 9 スライスで重ねる」。
+- 色: チームの色を持つ板（U81）は**白〜水色の光の 1 枚**で作る（CC が材でチームの色へ付け替える = 左右の反転も CC）。ほかは cyan and violet。
+- 中: 板の中は**半透明の暗い藍**（後ろのぼかしが透けて見える濃さ = 不透明にしない）。字・数字・印は入れない（CC が描く）。
+- 大きさは下の px で（受け入れの道具 `tools/ui/xgear_ui_accept.py` が測る）。置き場 = `assets/ui/core_conquest/frame/`（名前は ID で始める）。
+
+| ID | 物 | 大きさ（px）| 9 スライスの余白（左・上・右・下 = 幅と高さに対する割合）| 後ろに足す言葉 |
+|---|---|---|---|---|
+| U81 | 得点の帯の板（片方・右の端が斜め）| 1024 × 128 | 0.10・0.50・0.22・0.50 | `Semi-transparent dark glass score banner plate, long horizontal shape with one slanted (angled) right end, thin luminous edge line with soft glow, faint top highlight gradient, neutral white-cyan glow (recolored in engine), empty center, 9-slice friendly, transparent background.` |
+| U82 | 時計の板（帯の真ん中）| 256 × 128 | 0.25・0.50・0.25・0.50 | `Small dark glass clock plate, short rounded-rectangle with chamfered lower corners, thin white edge line, subtle inner glow, empty center, transparent background.` |
+| U83 | コアの見出しの板（両端が六角）| 1024 × 128 | 0.12・0.50・0.12・0.50 | `Semi-transparent dark glass title plate with hexagonal (pointed) left and right ends, thin cyan-violet luminous edge, faint inner gradient, empty center, 9-slice friendly, transparent background.` |
+| U84 | コアの制圧の棒の板（長い・両端が六角）| 1536 × 128 | 0.08・0.50・0.08・0.50 | `Long thin dark glass gauge plate with hexagonal pointed ends, thin luminous edge line, recessed darker groove along the center for a progress bar, empty, 9-slice friendly, transparent background.` |
+| U85 | 味方の一覧の 1 行（左に顔の窓）| 768 × 192 | 0.30・0.50・0.08・0.50 | `Slim dark glass roster row plate with a square portrait window on the left, thin luminous edge lines, faint gradient, empty, 9-slice friendly, transparent background.` |
+| U86 | 自機の板（左上に役の札・左に顔の窓・右の端が斜め）| 1536 × 768 | 0.30・0.40・0.12・0.20 | `Wide dark glass player status panel, small tab on the top-left edge, square portrait window on the left, slanted right end, thin luminous edge lines with soft glow, faint gradient, empty, 9-slice friendly, transparent background.` |
+| U87 | 地図の板（八角・縁が 2 本）| 1024 × 1024 | 0.25・0.25・0.25・0.25 | `Octagonal dark glass minimap plate, double thin luminous edge lines (outer bright, inner faint), subtle inner glow toward the edges, empty transparent-dark center, transparent background.` |
+| U88 | キーの小札 | 128 × 128 | 0.30・0.30・0.30・0.30 | `Tiny dark glass key-cap plate, chamfered corners, thin luminous edge, empty center, transparent background.` |
+| U89 | 円の板（右の円 = 奥の手の溜まり）| 512 × 512 | （伸ばさない）| `Circular dark glass gauge plate with a thin outer ring groove and small tick marks around it, empty center, transparent background.` |
+
+- 🔴 U51（スキルの枠）を Ric がお手本のような細い線の枠に作り直す時: **線は途切れずに閉じる**（中抜きの穴を `tools/ui/xgear_ui_prep.py` が機械で測る = 測れないと材を作れない）・正方形・中は空。差し替えは `assets/ui/core_conquest/frame/U51_*.png` の 1 枚だけ = 絵・暗い板・再使用の扇・「使える」の光は材（`M_CC_UI_Skill`）の別の層のまま付いてくる（穴の大きさは絵から測り直す）。お手本の枠は横長（0.058 W × 0.080 H）= 横長にするなら「横長の絵 + 9 スライス」へ作りを替える（CC が受ける）。
+
 ## 3. 受け入れ(CC)
 
 - 透過・欠け・大きさ・余白を確かめ、UMG に組む。光・ゲージ・ぼかしの板はマテリアル。
