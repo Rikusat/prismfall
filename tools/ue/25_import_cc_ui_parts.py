@@ -98,6 +98,18 @@ def ex(m, cls, x, y):
     return e
 
 
+def tex_size(tex):
+    """テクスチャの大きさ。🔴 editor はテクスチャを裏でコンパイルする = 読み込んだ直後の blueprint_get_size_x は仮の絵（32 四方）を返す
+       （2 回目の実行 = 取り込みを飛ばした回に 256 が 32 と読めて止まった）→ 取り込んだ時の大きさ（imported_size）を先に読む"""
+    try:
+        p = tex.get_editor_property("imported_size")
+        if p is not None and p.x > 0 and p.y > 0:
+            return int(p.x), int(p.y), "imported_size"
+    except Exception:  # noqa: BLE001
+        pass
+    return tex.blueprint_get_size_x(), tex.blueprint_get_size_y(), "blueprint_get_size"
+
+
 def import_textures(man):
     if not eal.does_directory_exist(DST):
         eal.make_directory(DST)
@@ -139,9 +151,9 @@ def import_textures(man):
                 if not eal.save_loaded_asset(tex):
                     raise RuntimeError(f"🔴 保存できない: {path}")
                 n_imp += 1
-            sx, sy = tex.blueprint_get_size_x(), tex.blueprint_get_size_y()
+            sx, sy, how = tex_size(tex)
             if (sx, sy) != (f["w"], f["h"]):
-                raise RuntimeError(f"🔴 大きさが違う: {path} = {sx}x{sy}（生成物 {f['w']}x{f['h']}）")
+                raise RuntimeError(f"🔴 大きさが違う: {path} = {sx}x{sy}（{how}・生成物 {f['w']}x{f['h']}）")
             n_px += sx * sy
             mem += sx * sy * (4.0 / 3.0 if pot else 1.0)   # BC7 = 1 バイト / 画素・ミップ 4/3
     unreal.log_warning(f"[CC-UI] 部品のテクスチャ {n_imp + n_keep} 枚（取り込んだ {n_imp}・前と同じで触らなかった {n_keep}）・画素 計 {n_px / 1e6:.2f} M・GPU の見積もり（BC7・ミップ込み）{mem / 1048576.0:.2f} MB")
