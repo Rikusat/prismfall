@@ -213,6 +213,7 @@ namespace
 
 	// ════ 🔴 β P2（Ric 2026-11-24・docs/78 §5u・xgear.CCHudLook 4）: ガラスの見えの手 ════
 	const FLinearColor GlassEdge(0.78f, 0.88f, 1.0f, 0.42f);   // 縁の細い光（冷たい白・薄く）
+	const FLinearColor GlassEdge5(0.80f, 0.92f, 1.0f, 0.72f);  // p272: 見え 5 の縁の光（最後の批評 =「縁の無い灰色の箱」= 0.42 では見えなかった）
 	float GlassA() { return UXGearCCHudWidget::BlurOn() ? GXGearCCHudGlassA : GXGearCCHudGlassA0; }
 	// ガラスの板 = 後ろをぼかす角の丸い半透明の板 + 板の内側の細い光の縁（Slate の角の丸い箱は縁を内側に描く = 板の外へ出ない）。A < 0 = 既定の濃さ
 	void LGlass(float X, float Y, float W, float H, float Rad, const FLinearColor& Edge = GlassEdge, float A = -1.f, bool bBlur = true, const FLinearColor& Base = FLinearColor(0.010f, 0.016f, 0.045f, 1.f))
@@ -220,7 +221,7 @@ namespace
 		if (!GL || W <= 0.f || H <= 0.f) { return; }
 		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(W, H); P.Style = 6;
 		P.Tint = FLinearColor(Base.R, Base.G, Base.B, A >= 0.f ? A : GlassA());
-		P.EdgeCol = Edge; P.Chamfer = Rad; P.EdgeW = 1.f; P.Ghost = (bBlur && UXGearCCHudWidget::BlurOn()) ? 0.f : 1.f;
+		P.EdgeCol = (G5 && Edge.Equals(GlassEdge)) ? GlassEdge5 : Edge; P.Chamfer = Rad; P.EdgeW = G5 ? 1.5f : 1.f; P.Ghost = (bBlur && UXGearCCHudWidget::BlurOn()) ? 0.f : 1.f;   // p272: 見え 5 = 縁 1.5 画素・濃く
 		GL->Plates.Add(P);
 	}
 	// 影つきの線（暗い太い線を先に = 明るい結晶の前でも立つ）
@@ -1461,7 +1462,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			else if (Me->StatusBits & 4) { Why = TEXT("封印"); WhyC = StatCol[2]; WhyIcon = 2; }
 			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; WhyIcon = 0; }
 			else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || G5) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
-			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = TEXT("0"); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0
+			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
 			else
 			{
 				const float RemS = (k == 0 && Me->RoleIdx == 0) ? (Me->Move ? Me->Move->DashCdT : 0.f) : ((k == 0 ? Me->NetSkill.ReadyQ : Me->NetSkill.ReadyE) - Now);
@@ -1527,8 +1528,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		LArc(Cx5, Cy5, R5 * 0.84f, 1.f, FLinearColor(0.f, 0.f, 0.02f, 0.55f), 4.f);
 		if (bUltOk) { const float Pu = 0.65f + 0.35f * FMath::Sin(Rt * 5.f); LArc(Cx5, Cy5, R5 * 0.84f, 1.f, FLinearColor(1.f, 0.85f, 0.40f, Pu), 3.5f); }
 		else { LArc(Cx5, Cy5, R5 * 0.84f, float(Ult) / 100.f, FLinearColor(0.45f, 0.85f, 1.f, 0.95f), 3.f); }
-		const float Sn5 = Sb * 1.45f;
-		LText(Canvas, F, Cx5, Cy5 - LTextH(Canvas, F, Sn5) * 0.50f, FString::Printf(TEXT("%d"), Ult), bUltOk ? FLinearColor(1.f, 0.88f, 0.45f) : FLinearColor::White, Sn5, 1);
+		const float Sn5 = Sb * 1.20f;   // p272: 単位の % を付けた（最後の批評 =「70」に単位が無い）
+		LText(Canvas, F, Cx5, Cy5 - LTextH(Canvas, F, Sn5) * 0.50f, FString::Printf(TEXT("%d%%"), Ult), bUltOk ? FLinearColor(1.f, 0.88f, 0.45f) : FLinearColor::White, Sn5, 1);
 	}
 	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
 	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
@@ -1944,7 +1945,7 @@ void AXGearCCHUD::DrawGlassEvent(int32 Kind, int32 A, int32 B, float Alpha, int3
 	case 7: Num = TEXT("100"); C = TeamC(A); break;
 	default: break;
 	}
-	const float Is = H * (G5 ? 0.028f : 0.032f), Sn = Sb * (G5 ? 1.2f : 1.4f), Ph = H * (G5 ? 0.042f : 0.048f), Yc = H * (G5 ? 0.178f : 0.160f);   // 見え 5 = コアの制圧の棒と相の時計の下
+	const float Is = H * (G5 ? 0.028f : 0.032f), Sn = Sb * (G5 ? 1.2f : 1.4f), Ph = H * (G5 ? 0.042f : 0.048f), Yc = H * (G5 ? 0.198f : 0.160f);   // 見え 5 = コアの制圧の棒と相の時計の下（p272: 0.178 は相の時計と 0.005 H 重なった）
 	const float Tw = Num.IsEmpty() ? 0.f : LTextW(Canvas, F, Num, Sn) + W * 0.005f;
 	const float Pw = Is + Tw + H * 0.034f, Px = W * 0.5f - Pw * 0.5f;
 	LGlass(Px, Yc - Ph * 0.5f, Pw, Ph, H * 0.010f, FLinearColor(C.R, C.G, C.B, 0.65f * Alpha), GlassA() * Alpha, Alpha > 0.5f);
@@ -1999,13 +2000,13 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Rem = (G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec;
 	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
 	// ① 得点の帯
-	const float Hb = H * 0.042f;
+	const float Hb = H * 0.050f;   // p272: 0.042 → 0.050（得点と時計を補足の字の 2 倍へ = 点検 1）
 	// p270: お手本の帯はチームの色が鮮やか（b269 = 色を 0.2 倍まで落として鈍かった）= 0.45 倍 + 濃さ 0.55 + 縁 0.95
 	LGlass(W * 0.330f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CM, 0.30f).R, Lift(CM, 0.30f).G, Lift(CM, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CM.R * 0.45f, CM.G * 0.45f, CM.B * 0.60f, 1.f));
 	LGlass(W * 0.526f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CT, 0.30f).R, Lift(CT, 0.30f).G, Lift(CT, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CT.R * 0.60f, CT.G * 0.40f, CT.B * 0.45f, 1.f));
 	LGlass(W * 0.474f, 0.f, W * 0.052f, Hb * 0.88f, H * 0.006f, FLinearColor(1.f, 1.f, 1.f, 0.18f), 0.55f, false);
-	LLine(Canvas, W * 0.315f, Hb + 1.f, W * 0.685f, Hb + 1.f, FLinearColor(0.80f, 0.90f, 1.f, 0.35f), 1.f);
-	const float Sc = Sb * 2.15f, Ys = Hb * 0.5f - LTextH(Canvas, F, Sc) * 0.52f;
+	LLine(Canvas, W * 0.330f, Hb + 1.f, W * 0.670f, Hb + 1.f, FLinearColor(0.80f, 0.90f, 1.f, 0.35f), 1.f);   // p272: 板の幅の内（0.315〜0.685 は板の外へ約 20 px 出た = 点検 14）
+	const float Sc = Sb * 2.35f, Ys = Hb * 0.5f - LTextH(Canvas, F, Sc) * 0.52f;   // p272: 2.15 → 2.35（補足の字の 2.05 倍）
 	LText(Canvas, F, W * 0.462f, Ys, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Mine))), Lift(CM, 0.35f), Sc, 2);
 	LText(Canvas, F, W * 0.538f, Ys, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Theirs))), Lift(CT, 0.35f), Sc, 0);
 	const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
@@ -2013,7 +2014,7 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ② ◆◆◆ = 拠点 3 つ（サブ 1・コア・サブ 2）の持ち主: 左の 3 つ = 味方が持っている所が塗り / 右の 3 つ = 相手が持っている所が塗り
 	{
 		const int8 Own[3] = { G->SubOwner0, G->CoreOwner, G->SubOwner1 };
-		const float Yd = Hb + H * 0.011f, Rd = H * 0.0068f;
+		const float Yd = Hb + H * 0.009f, Rd = H * 0.0068f;
 		for (int32 s = 0; s < 3; ++s)
 		{
 			const float Xl = W * (0.362f + 0.015f * float(s)), Xr = W * (0.608f + 0.015f * float(s));
@@ -2022,8 +2023,8 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	// ③ 見出し = 拠点の印 3 つ（お手本の「中央コアの制圧（争奪）」の所を印で）
-	LGlass(W * 0.405f, H * 0.058f, W * 0.190f, H * 0.040f, H * 0.008f);
-	const float Yi = H * 0.078f, Is = H * 0.030f, Rr = Is * 0.72f;
+	LGlass(W * 0.405f, H * 0.066f, W * 0.190f, H * 0.040f, H * 0.008f);   // p272: 帯を高くした分だけ下へ（+0.008）
+	const float Yi = H * 0.086f, Is = H * 0.030f, Rr = Is * 0.72f;
 	auto Site = [&](float Xc, const TCHAR* Id, int32 Num, int8 OwnS, int8 Cap, float Pg, bool bContest)
 	{
 		const FLinearColor Oc = OwnS == Mine ? CM : (OwnS == Theirs ? CT : FLinearColor(0.80f, 0.83f, 0.90f, 1.f));
@@ -2041,14 +2042,14 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	Site(W * 0.550f, TEXT("U63"), 2, G->SubOwner1, G->SubCapTeam1, G->SubProgress1, false);
 	// ④ コアの制圧の棒（綱引き）: 味方の分 = 左から青 / 相手の分 = 右から赤。持ち主が居る = 持ち主が 100%・相手が制圧中ならその分だけ相手の色が食い込む
 	{
-		LGlass(W * 0.345f, H * 0.100f, W * 0.310f, H * 0.033f, H * 0.008f);
+		LGlass(W * 0.345f, H * 0.108f, W * 0.310f, H * 0.033f, H * 0.008f);
 		const int8 OwnC = G->CoreOwner, Cap = G->CoreCapTeam;
 		const float Pg = FMath::Clamp(G->CoreProgress, 0.f, 1.f);
 		float Km = 0.f, Kt = 0.f;
 		if (OwnC == Mine) { Km = 1.f; if (Cap == Theirs) { Kt = Pg; Km = 1.f - Pg; } }
 		else if (OwnC == Theirs) { Kt = 1.f; if (Cap == Mine) { Km = Pg; Kt = 1.f - Pg; } }
 		else { if (Cap == Mine) { Km = Pg; } else if (Cap == Theirs) { Kt = Pg; } }
-		const float Bx0 = W * 0.398f, Bx1 = W * 0.602f, By = H * 0.110f, Bh = H * 0.013f, Bl = Bx1 - Bx0;
+		const float Bx0 = W * 0.398f, Bx1 = W * 0.602f, By = H * 0.118f, Bh = H * 0.013f, Bl = Bx1 - Bx0;
 		LTile(Canvas, Bx0, By, Bl, Bh, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
 		LTile(Canvas, Bx0, By, Bl * Km, Bh, FLinearColor(CM.R, CM.G, CM.B, 0.95f));
 		LTile(Canvas, Bx1 - Bl * Kt, By, Bl * Kt, Bh, FLinearColor(CT.R, CT.G, CT.B, 0.95f));
@@ -2066,7 +2067,7 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ⑤ 相（砂時計）+ 終盤までの時計 = 棒の下（板を作らない）。帯が出ている間は出さない
 	if (!bLookBannerOn)
 	{
-		const float ToEnd = G->EndgameAtSec - G->Elapsed(), Yp = H * 0.138f, Gr = H * 0.0085f;
+		const float ToEnd = G->EndgameAtSec - G->Elapsed(), Yp = H * 0.146f, Gr = H * 0.0085f;
 		const float Sc2 = Sb * 1.0f, Th2 = LTextH(Canvas, F, Sc2);
 		if (G->Phase == EXGearCCPhase::Playing && G->MatchStartTime >= 0.f && ToEnd > 0.f)
 		{
