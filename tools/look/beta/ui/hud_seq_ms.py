@@ -35,7 +35,7 @@ def main():
             return sum(r[i] * r[2] for r in rs) / n
         print("  見え %s ｜ 段 %d・%d フレーム ｜ frame %.3f・game %.3f・render %.3f・gpu %.3f ms ｜ 33 ms 超 %d" % (lk, len(rs), n, w(4), w(5), w(6), w(7), sum(r[8] for r in rs)))
     # 見えの組の差（β P2: 3 − 2 / §5u: 4 − 3・4（ぼかし）− 4b0（ぼかし無し））
-    for a_k, b_k in (("2", "3"), ("3", "4"), ("4b0", "4")):
+    for a_k, b_k in (("2", "3"), ("3", "4"), ("4b0", "4"), ("4", "5"), ("5b0", "5")):
         if a_k in per and b_k in per:
             na, nb = sum(r[2] for r in per[a_k]), sum(r[2] for r in per[b_k])
             for i, nm in ((4, "frame"), (5, "game"), (6, "render"), (7, "gpu")):
