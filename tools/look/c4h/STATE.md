@@ -394,3 +394,11 @@
     当てていない下書き: tools/look/cc_final/p252_skill_fx_tranche1.py（スキルごとの効果の 1 回目 = ビット 8・9 技 + 撮るリグ xgear.CCVfxDo skill:<q|e|f|alt>[:役[:秒]]）。決まりと表 = docs/92 §6.7。撮る場面 = tools/look/beta/vfx/run_vfx.py の SCENES_EXTRA（aq025〜jf050 の 19 個）・見え p7（ビット 8 切）↔ p15（入）。
     次の順: 監査の返り → p252 を当てる → ビルド（名前の重なりの警告が出たら直す）→ 前と後を同じランで撮る（run_vfx.py <out> --looks p7,p15 --frames ra --scenes aq025,aq050,af020,dq150,de080,sq100,se120,oq035,of120,of165,of185,je020）→ [CC-SKFX] の行と枚の両方で確かめる → 批評役（同じ役の中で p7 / p15）→ ゲート（名前は p3c など新しい札）+ 監査（差分に GameMode のリグ・Pawn の入力の欄が入る）。
     残りの測り: 破片の重さ = 当たりの道（Hit2g_*）を出し続ける台本（xgear.CCVfxStage 2）で xgear.CCFxShard 0 / 1 を同じランの中で順を入れ替えて（cap.sh・PRE="xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCBots 0"・AX="xgear.CCVfxStage 2|xgear.CCFxLook 2|xgear.CCFxP1 7"・状態ごとに xgear.CCFrameABSettleOnce 8）。Muzzle2_Heavy の欠片 3 個は前の不透明のまま（小さい）。
+
+[B3B-4] 🔴 β P3b の続き（2026-11-23 17〜18 時台・Fable 5.2）: 追記「制圧中の結晶の色の揺れ」（docs/78 §5r = 🔴 リポジトリに無い・依頼の文が正）を入れた = p253・p253c・p253d（揺れ）+ p253r（撮るリグ）。ビルド b253d・content 18 = BETA-B7。
+    作り: 位相を C++ が積む（AXGearCCBoardView::TickGlowMix）→ 材の表 MPC_XGearCCKit.GlowMix（x コア・y・z サブ拠点）→ 材 = GlowA → GlowMid → GlowB と GlowSite。口 xgear.CCWobbleV2 1（0 = 前）。値 = LBParam GlowWobbleSec 3.6 / GlowWobbleFastSec 0.57 / GlowWobbleMinSec 0.33 / GlowWobbleFastAt 5 / GlowMidR,G,B 0.36, 0.03, 1.0。
+    確かめ: 撮るリグ xgear.CCRigCapShow 12345（規則の中で、数えた機体の数だけを差し替える）+ xgear.CCRigCapDil 0.2 + xgear.CCFrameABRepeat。枚 = C:/xgear_tools/board/wv2（後・1,102 枚）・wv0 + wv0s5（前）。数 = tools/look/beta/board/P3B_8_capture_wobble_numbers.txt（往復の秒 = 枚・ログ・曲線の 3 つが合う / 輪の色が左右で割れた枚 = 後 0・前の場面 5 で 86 / 259）。画 = assets/preview/CC/P3B_8_capture_wobble.mp4・P3B_9_purple_candidates.jpg。
+    🔴 残る読み違いの元: 「1 往復 3.6 秒」は始めの速さ = 制圧が 5〜10 秒で終わるので、最初の往復は 1.7〜2.4 秒で閉じる（RUNBOOK AN6 = Ric の判定）。R5 = min(5 秒, 全体の 55%) は CC の足し。
+    盤面 B のゲート: b252b の 2 本とも「坂の周回 stall 1 回」= オペレーター（幅 3.20 m）が lane_cov2 の西の端で挟まる（台帳 C-354・11-21 の段 6 と同じ場所）。🔴 通るまで回し直さない = ビルドごとの数をそのまま書く。
+    次: 監査役 3 巡目（差分 ff635b8..HEAD）の返り → p254（撮るリグの skill: が自機を始めの所へ戻す・未適用）を当ててビルド → 最後のビルドで全部のゲート（札 p3e）→ スキルの 切 / 入 の枚（run_vfx.py --looks p7,p15 --scenes …）→ 批評のラウンド。
+
