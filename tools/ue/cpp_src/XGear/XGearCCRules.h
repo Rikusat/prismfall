@@ -83,6 +83,8 @@ private:
 	void Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind);
 	void TickRespawn();
 	void TickCore(float Dt);
+	void RigCapTick(float Dt);          // p253r: 撮るリグ（Shipping では空）
+	void RigCapN(int32 N[2]) const;
 	void TickSubs(float Dt);
 	void TickClock(float Dt);
 	void TickTest();

@@ -9,6 +9,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"   // p253r
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 
@@ -409,10 +410,91 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 	return Z >= ZF - 1.f && Z <= ZF + GXGearCCCoreH + 1.5f;   // 機体の箱の中心は床 + 約 1 m（浮き + 半高）
 }
 
+#if !UE_BUILD_SHIPPING
+// p253r: 撮るリグ = 制圧の場面を本物の規則の道で起こす（数えた機体の数だけを差し替える）
+static int32 GXGearCCRigCapShow = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigCapShow(TEXT("xgear.CCRigCapShow"), GXGearCCRigCapShow,
+	TEXT("CC 撮るリグ: 制圧の場面を順に流す（数字の並び・例 12345）。1 無制圧 → A / 2 無制圧 → B / 3 A の物を B が取り返す / 4 B の物を A が取り返す / 5 = 3 + 進み 50% で 5 秒 止まる。0 = 切"), ECVF_Cheat);
+static float GXGearCCRigCapDil = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCRigCapDil(TEXT("xgear.CCRigCapDil"), GXGearCCRigCapDil,
+	TEXT("CC 撮るリグ: 制圧の場面を流している間の時間の倍率（0.25 = 4 倍ゆっくり）"), ECVF_Cheat);
+namespace
+{
+	struct FXGearRigCap { int32 Show = 0; int32 Digits[8] = { 0 }; int32 NDig = 0; int32 Idx = 0; int32 Ph = 0; float T = 0.f; float StallT = 0.f; bool bActive = false; int32 NA = 0, NB = 0; };
+	FXGearRigCap GRigCap;
+}
+#endif
+
+void UXGearCCRules::RigCapTick(float Dt)
+{
+#if !UE_BUILD_SHIPPING
+	FXGearRigCap& R = GRigCap;
+	UWorld* W = GetWorld();
+	if (GXGearCCRigCapShow != R.Show)
+	{
+		R = FXGearRigCap();
+		R.Show = GXGearCCRigCapShow;
+		TArray<int32> D;
+		for (int32 v = R.Show; v > 0; v /= 10) { D.Insert(v % 10, 0); }
+		for (int32 d : D) { if (d >= 1 && d <= 5 && R.NDig < 8) { R.Digits[R.NDig++] = d; } }
+		R.bActive = R.NDig > 0;
+		if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(R.bActive ? FMath::Clamp(GXGearCCRigCapDil, 0.05f, 4.f) : 1.f); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 流す場面 %d（%d 個）・時間の倍率 %.2f"), MatchT(), R.Show, R.NDig, R.bActive ? GXGearCCRigCapDil : 1.f);
+	}
+	if (!R.bActive || !GS) { return; }
+	static const int32 OwnerOf[6] = { -1, -1, -1, 0, 1, 0 }, CapOf[6] = { -1, 0, 1, 1, 0, 1 };
+	const int32 Sc = R.Digits[R.Idx];
+	const int32 C = CapOf[Sc];
+	R.T += Dt;
+	if (R.Ph == 0)
+	{
+		const int8 O = int8(OwnerOf[Sc]);
+		GS->CoreOwner = O; GS->CoreCapTeam = -1; GS->CoreProgress = 0.f; CoreNeut = 0.f; CoreCap = 0.f; bCoreNeedNeut = false;
+		GS->SubOwner0 = O; GS->SubOwner1 = O; GS->SubCapTeam0 = -1; GS->SubCapTeam1 = -1;
+		for (int32 i = 0; i < 2; ++i) { SubNeut[i] = 0.f; SubCap[i] = 0.f; }
+		R.NA = 0; R.NB = 0; R.StallT = 0.f; R.Ph = 1; R.T = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 場面 %d 始め: 持ち主 %d・制圧する側 %d"), MatchT(), Sc, int32(O), C);
+	}
+	else if (R.Ph == 1)
+	{
+		if (R.T >= 1.f) { R.Ph = 2; R.T = 0.f; UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 場面 %d 制圧を始めた"), MatchT(), Sc); }
+	}
+	else if (R.Ph == 2)
+	{
+		R.NA = (C == 0) ? 1 : 0; R.NB = (C == 1) ? 1 : 0;
+		if (Sc == 5 && GS->CoreProgress >= 0.5f && R.StallT < 5.f)
+		{
+			if (R.StallT <= 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 場面 %d 両方が居る = 止まる（進み %.2f）"), MatchT(), Sc, GS->CoreProgress); }
+			R.StallT += Dt; R.NA = 1; R.NB = 1;
+			if (R.StallT >= 5.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 場面 %d 止まりが解けた"), MatchT(), Sc); }
+		}
+		if (int32(GS->CoreOwner) == C) { R.Ph = 3; R.T = 0.f; R.NA = 0; R.NB = 0; UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 場面 %d 制圧が済んだ"), MatchT(), Sc); }
+	}
+	else if (R.T >= 1.5f)
+	{
+		R.Ph = 0; R.T = 0.f;
+		if (++R.Idx >= R.NDig)
+		{
+			R.bActive = false; R.Show = 0; GXGearCCRigCapShow = 0;
+			if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(1.f); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 流し終わった"), MatchT());
+		}
+	}
+#endif
+}
+
+void UXGearCCRules::RigCapN(int32 N[2]) const
+{
+#if !UE_BUILD_SHIPPING
+	if (GRigCap.bActive) { N[0] = GRigCap.NA; N[1] = GRigCap.NB; }
+#endif
+}
+
 void UXGearCCRules::TickCore(float Dt)
 {
 	int32 N[2] = { 0, 0 };
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; It->StatCapAcc += Dt; const float Qc = FMath::FloorToFloat(It->StatCapAcc); if (It->CCStats.CaptureSec != Qc) { It->CCStats.CaptureSec = Qc; } } }   // 🔴 段 6: 制圧の秒（成績）・監査 段 6 B-2 = 整数に丸めて書く
+	RigCapN(N);   // p253r
 	GS->CoreInsideCountA = uint8(N[0]);
 	GS->CoreInsideCountB = uint8(N[1]);
 	const bool bContest = (N[0] > 0 && N[1] > 0);
@@ -506,6 +588,7 @@ void UXGearCCRules::TickSubs(float Dt)
 		{
 			if (!It->bDead && !It->bIsDecoy && !(It->Move && It->Move->bFlying) && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
 		}
+		RigCapN(N);   // p253r
 		int8& Owner = (i == 0) ? GS->SubOwner0 : GS->SubOwner1;
 		int8& CapTeam = (i == 0) ? GS->SubCapTeam0 : GS->SubCapTeam1;
 		float& Prog = (i == 0) ? GS->SubProgress0 : GS->SubProgress1;
@@ -1104,6 +1187,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickBases(Dt);
 	TickSkills(Dt);
 	TickCombat(Dt);
+	RigCapTick(Dt);   // p253r
 	TickCore(Dt);
 	TickSubs(Dt);
 #if !UE_BUILD_SHIPPING

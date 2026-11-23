@@ -57,7 +57,11 @@ TICK = r'''void AXGearCCBoardView::TickGlowMix()
 			continue;
 		}
 		// 取り返しか = 制圧が始まった時の持ち主を覚える（中立化の後は持ち主が −1 になる = その後も「取り返し」と分かる）
-		if (GlowTbCap[s] != Cap) { GlowTbCap[s] = Cap; GlowTbFrom[s] = Owner; GlowPhase[s] = 0.f; GlowWrapT[s] = 0.f; }
+		if (GlowTbCap[s] != Cap)
+		{
+			GlowTbCap[s] = Cap; GlowTbFrom[s] = Owner; GlowPhase[s] = 0.f; GlowWrapT[s] = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d 始まり: %s ｜ 持ち主 %d・制圧している側 %d ｜ 手元のチーム %d ｜ 網 %d"), GS->Elapsed(), s, Owner >= 0 ? TEXT("取り返し") : TEXT("無制圧から"), Owner, Cap, XGearCCCfg::LocalTeam(W), int32(GetNetMode()));
+		}
 		else if (Owner >= 0) { GlowTbFrom[s] = Owner; }
 		const bool bTb = GlowTbFrom[s] >= 0;
 		const int32 k = (s == 0) ? 0 : 1;
@@ -94,7 +98,10 @@ TICK = r'''void AXGearCCBoardView::TickGlowMix()
 		if (!KitMpcW.IsValid()) { KitMpcW = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")); }
 		if (UMaterialParameterCollection* KM = KitMpcW.Get())
 		{
-			if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM)) { KI->SetVectorParameterValue(FName(TEXT("GlowMix")), FLinearColor(Mix[0], Mix[1], Mix[2], 0.f)); }
+			UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM);
+			const bool bSet = KI && KI->SetVectorParameterValue(FName(TEXT("GlowMix")), FLinearColor(Mix[0], Mix[1], Mix[2], 0.f));
+			static bool bWarned = false;
+			if (!bSet && !bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-GLOWMIX] 🔴 材の表に GlowMix が無い = 揺れが出ない（content 18 が古い = BETA-B7 より前）")); }
 		}
 		GlowMixNow[0] = Mix[0]; GlowMixNow[1] = Mix[1]; GlowMixNow[2] = Mix[2];
 	}
@@ -148,14 +155,14 @@ SITEGLOW = r'''AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site
 			// 取り返し: 既制圧の色 → 紫 → 取り返す側の色
 			G.A = GlowTeam(From);
 			G.bANeutral = false;
+			G.bMidSet = true;
 			G.Mid = FLinearColor(XGearLookLB::P(TEXT("GlowMidR"), LBC::GlowMidR), XGearLookLB::P(TEXT("GlowMidG"), LBC::GlowMidG), XGearLookLB::P(TEXT("GlowMidB"), LBC::GlowMidB), 1.f);
 		}
 		else
 		{
 			// 無制圧から: 白 ↔ 制圧している側の色（間 = 2 色の真ん中）
 			G.A = Neu;
-			G.bANeutral = true;
-			G.Mid = FLinearColor((Neu.R + G.B.R) * 0.5f, (Neu.G + G.B.G) * 0.5f, (Neu.B + G.B.B) * 0.5f, 1.f);
+			G.bANeutral = true;   // 間の色は材へ渡す時に、明るさを合わせた白と色の真ん中で作る
 		}
 	}
 	return G;
@@ -236,7 +243,7 @@ EDITS = [
          "\tif (((GXGearCCWobbleV2 != 0) ? G.bANeutral : (G.State == 0)) && G.bWobble && KCo > 1e-3f) { const float Kk = KCn / KCo; A.R *= Kk; A.G *= Kk; A.B *= Kk; }   // 中立 ↔ 色の揺れ = 白の側は中立の明るさ（p253: 取り返しの中立化の後は、元の色のまま）\n"
          "\t{\n"
          "\t\t// p253: 間の色と、混ぜ具合を読む場所。前の作り（xgear.CCWobbleV2 0）・揺れない時 = 間の色は 2 色の真ん中 = 前と同じ式\n"
-         "\t\tconst bool bMid3 = GXGearCCWobbleV2 != 0 && G.bWobble && (G.Site >= 0 || G.bMidSet);\n"
+         "\t\tconst bool bMid3 = GXGearCCWobbleV2 != 0 && G.bWobble && G.bMidSet;\n"
          "\t\tconst FLinearColor Md = bMid3 ? G.Mid : FLinearColor((A.R + G.B.R) * 0.5f, (A.G + G.B.G) * 0.5f, (A.B + G.B.B) * 0.5f, 1.f);\n"
          "\t\tMID->SetVectorParameterValue(TEXT(\"GlowMid\"), Md);\n"
          "\t\tMID->SetScalarParameterValue(TEXT(\"GlowSite\"), (GXGearCCWobbleV2 != 0 && G.bWobble) ? float(G.Site) : -1.f);\n"

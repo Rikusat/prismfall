@@ -151,6 +151,13 @@ static FAutoConsoleVariableRef CVarXGearCCFrameABCmdA(TEXT("xgear.CCFrameABCmdA"
 static FString GXGearCCFrameABCmdB;
 static FAutoConsoleVariableRef CVarXGearCCFrameABCmdB(TEXT("xgear.CCFrameABCmdB"), GXGearCCFrameABCmdB,
 	TEXT("CC 框の A/B: B の状態へ切り替えるコマンド（| 区切り）"));
+static int32 GXGearCCFrameABRepeat = 1;
+static FAutoConsoleVariableRef CVarXGearCCFrameABRepeat(TEXT("xgear.CCFrameABRepeat"), GXGearCCFrameABRepeat,
+	TEXT("CC 框の A/B: B の状態の並びを N 回くり返す（動きを続けて N 枚 撮る・p253r）"));
+static void XGearAbRepeat(TArray<FString>& States)
+{
+	if (GXGearCCFrameABRepeat > 1 && States.Num() > 0) { const TArray<FString> One = States; for (int32 r = 1; r < FMath::Min(GXGearCCFrameABRepeat, 2000); ++r) { States.Append(One); } }
+}
 static float GXGearCCFrameABSettle = 0.6f;
 static FAutoConsoleVariableRef CVarXGearCCFrameABSettle(TEXT("xgear.CCFrameABSettle"), GXGearCCFrameABSettle,
 	TEXT("CC 框の A/B: 状態を切り替えてから撮るまでの待ち（秒・既定 0.6 = TAA の履歴）。L-A: 太陽を動かす状態は Lumen の間接光が落ち着くまで長く（2.5 など）"));
@@ -1118,6 +1125,7 @@ int32 AXGearCCGameMode::AbStateCount() const
 {
 	TArray<FString> States;
 	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
+	XGearAbRepeat(States);
 	return FMath::Max(1, States.Num());
 }
 
@@ -1308,6 +1316,7 @@ void AXGearCCGameMode::RunAbCmds(bool bA, int32 BState)
 	// C-2N-B: B は || で複数の状態（A → B1 → B2 … → A2）。B の各状態の前に A を流す = 状態どうしが混ざらない（切り分けは 1 つずつ）
 	TArray<FString> States;
 	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
+	XGearAbRepeat(States);
 	const FString SrcB = States.Num() > 0 ? States[FMath::Clamp(BState, 0, States.Num() - 1)] : FString();
 	auto Run = [this](const FString& Src)
 	{

@@ -119,8 +119,19 @@ public:
 	void ApplyCoreScale();
 	void ApplyKitMaterials();
 	// 🔴 β の盤面の見えの直し（p227・xgear.CCBoardV2）: 雲海・山の影絵・渓谷・結晶の内側の光・試合の状態の配線・PV 用の水
-	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false; };   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
+	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false;
+	                 FLinearColor Mid = FLinearColor::White; int32 Site = -1; bool bANeutral = false; bool bMidSet = false; };   // p253: Mid = 間の色・Site = 混ぜ具合を読む場所（−1 = 時間の正弦）   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
 	void TickBoardV2();
+	// p253（Ric 2026-11-23・docs/78 §5r）: 制圧中の色の揺れ = 位相を積んで混ぜ具合を材の表へ（場所 0 コア・1 / 2 サブ拠点）
+	void TickGlowMix();
+	int32 RingStateEff() const;
+	FCCGlow SiteGlow(int32 Site, int32 Owner, int32 Cap) const;
+	float GlowPhase[3] = { 0.f, 0.f, 0.f };
+	float GlowMixNow[3] = { 0.f, 0.f, 0.f };
+	float GlowWrapT[3] = { 0.f, 0.f, 0.f };
+	int32 GlowTbCap[3] = { -1, -1, -1 };    // 制圧している側（変わったら覚え直す）
+	int32 GlowTbFrom[3] = { -1, -1, -1 };   // 制圧が始まった時の持ち主（−1 = 無制圧から）
+	TWeakObjectPtr<class UMaterialParameterCollection> KitMpcW;
 	void ApplyCanyon();
 	void ApplyRidgeFar();   // p248: 遠い山塊を外へ・低く（xgear.CCRidgeFar）
 	TMap<TWeakObjectPtr<AActor>, FTransform> RidgeFarBase;   // 18 が置いた時の姿（切れば戻す）

@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B6"
+VER = "BETA-B7"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -110,7 +110,9 @@ def ensure_mpc(emis_k, moss=None, look=None):
                     # 🔴 β（Ric 2026-11-22〜23）: 雲海（尺・起伏の陰影・流れ m/s・細かい模様）/ 明るい側・暗い側の色 / 根元を雲へ溶かす（雲の頂 z m・溶ける高さ m・むら m・量 0〜1）/ 遠景の山の影絵の色
                     ("CSeaA", CSEA_A), ("CSeaLit", CSEA_LIT), ("CSeaShade", CSEA_SHADE), ("CSeaRoot", CSEA_ROOT), ("RidgeCol", RIDGE_COL),
                     # p248: 遠景の山の影絵の、類ごとの明るさの倍率（x = R1・y = R2・z = R3）。C++ が書く（山を遠くへ下げたとき、暗さを保つ）
-                    ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 1.0))):      # a = 霧を掛けない写しの不透明度
+                    ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 1.0)),
+                    # p253: 制圧中の色の揺れの混ぜ具合（x = コア・y・z = サブ拠点 2 つ・0 = 元の色・0.5 = 間の色・1 = 制圧している側の色）。C++ が毎フレーム書く
+                    ("GlowMix", (0.0, 0.0, 0.0, 0.0))):      # a = 霧を掛けない写しの不透明度
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -2197,8 +2199,16 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
         live = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, gt, gwf, -3240, 2520), -3100, 2520),
                             _k1(m, 0.5, -3100, 2600), -2960, 2540), _k1(m, 0.5, -2960, 2620), -2820, 2560)
         on_ = _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, gh, _k1(m, 1000.0, -3240, 2400), -3100, 2400), _k1(m, 1.0, -3100, 2460), -2960, 2420), -2820, 2420)
-        mix_ = _lerp(m, live, _un(m, unreal.MaterialExpressionSaturate, gh, -2960, 2340), on_, -2660, 2460)
-        gcol = _lerp(m, ga, gb, mix_, -2500, 1900)
+        mix0_ = _lerp(m, live, _un(m, unreal.MaterialExpressionSaturate, gh, -2960, 2340), on_, -2660, 2460)
+        # p253（Ric 2026-11-23・docs/78 §5r）: 混ぜ具合 = 止めた値（GlowHold ≥ 0）> 場所の値（GlowSite 0 / 1 / 2 = MPC GlowMix の成分・C++ が位相を積む）> 時間の正弦。
+        #   色 = 3 点（GlowA → GlowMid → GlowB）: 取り返し = 既制圧の色 → 紫 → 取り返す側の色 / 無制圧から = 白 → 間 → 制圧している側の色
+        gsite = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2900, parameter_name="GlowSite", default_value=-1.0)
+        gmid = _ex(m, unreal.MaterialExpressionVectorParameter, -3400, 2100, parameter_name="GlowMid", default_value=unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+        mix_ = _custom(m, "float mm = Old; if (Site > -0.5 && Gh < 0.0) { mm = (Site < 0.5) ? Mix.x : ((Site < 1.5) ? Mix.y : Mix.z); } return saturate(mm);",
+                       unreal.CustomMaterialOutputType.CMOT_FLOAT1, "GlowMixSel",
+                       [("Old", mix0_), ("Site", gsite), ("Gh", gh), ("Mix", _mpc_vec(m, mpc, "GlowMix", -3400, 3000))], -2660, 2700)
+        c1_ = _lerp(m, ga, gmid, _un(m, unreal.MaterialExpressionSaturate, _mul(m, mix_, _k1(m, 2.0, -2600, 2000), -2560, 2000), -2520, 2000), -2500, 1960)
+        gcol = _lerp(m, c1_, gb, _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, mix_, _k1(m, 2.0, -2600, 2080), -2560, 2080), _k1(m, -1.0, -2560, 2140), -2520, 2100), -2480, 2100), -2440, 1900)
         glow_e = _app(m, gcol, gon, -2340, 1960)
         gtip = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2360, parameter_name="GlowTip", default_value=1.0)      # 心臓の光の高さの減り方（大きい = 先が白く残る）
         glow2_e = _app(m, gp, gtip, -3100, 2220)
