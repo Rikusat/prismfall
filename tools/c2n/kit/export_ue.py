@@ -658,7 +658,10 @@ def write_layout(B, name, design_rel, path, spokes=None):
         # 当たり（遮蔽・柱）との間は広い方から試す（2.4 → 2.0 → 1.6m）。周回ごとに通った最も広い値を使う
         #   🔴 C-2N-B: 1.6m（船体の半幅 1.0 + 0.6）だと、追従の先読みが角を切ってサブ拠点の遮蔽の角を擦り続けた（壁 592 回・stall 2）
         got, lines = {}, {}
-        for cm in (2.4, 2.0, 1.6):
+        # 🔴 β P2（C-354・2026-11-23）: いちばん広い機体 = オペレーター（船体の半幅 1.6 m）。2.4 m だと遮蔽の端まで余白 0.8 m しか無く、
+        #    坂の周回 loop_270_305 の (−6.4, −80.4)（低い遮蔽 lane_cov2 の西の端）で挟まった（盤面 B のゲートの stall・約半分のランで）。
+        #    周回は bot の道の網にも入る（XGearCCBotNav の AddPoly）= 試合の bot も同じ所を通る。経路の余白の決まり 3.2 m（半幅 1.6 + 1.6）から試す
+        for cm in (3.2, 2.8, 2.4, 2.0, 1.6):
             lps, rep = make_loops(B, spokes, clear_m=cm)
             for lp in lps:
                 got.setdefault(lp["name"], lp)
