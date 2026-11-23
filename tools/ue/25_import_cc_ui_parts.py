@@ -58,11 +58,13 @@ float ang = atan2(v.x, -v.y);
 float fr = frac(ang / 6.2831853 + 1.0);
 float cool = step(0.0005, CdK) * step(CdK, 0.9995);
 float rem = step(CdK, fr) * cool;
-col = lerp(col, col * 0.28, rem * inH);
+float la2 = dot(col, float3(0.30, 0.55, 0.15));
+col = lerp(col, float3(la2, la2, la2) * 0.18, rem * inH);          // 残りの側 = 暗く色を抜く（v4: 0.28 では暗い絵の上で扇が見えなかった = 批評 1 の役 C）
+col += (1.0 - rem) * cool * inH * float3(0.05, 0.08, 0.12);         // 済んだ側 = 少し明るく（差を付ける）
 float rr = length(v) / hs;
 float edgeArc = abs(fr - CdK) * 6.2831853 * rr;
-float lineK = saturate(1.0 - edgeArc / 0.02) * cool * inH * step(0.05, rr);
-col += lineK * float3(0.70, 0.88, 1.0);
+float lineK = saturate(1.0 - edgeArc / 0.035) * cool * inH * step(0.05, rr);
+col += lineK * float3(0.85, 0.95, 1.0) * 1.2;
 float4 fr4 = Texture2DSample(Frame, FrameSampler, saturate(f)) * inF;
 float bo = 1.0 + Ready * 0.55 + Flash * 1.10 + Ult * 0.30;
 float3 fc = fr4.rgb * bo * (1.0 - 0.45 * Dim);
@@ -261,7 +263,7 @@ def main():
                   [("HasArt", 1.0), ("CdK", 0.0), ("Ready", 1.0), ("Flash", 0.0), ("Dim", 0.0), ("Sweep", -1.0), ("Ult", 0.0), ("ArtZoom", 1.18), ("Pad", 1.22)],
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
-                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v3-%s" % (",".join("%.4f" % v for v in hb + hc)))
+                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v4-%s" % (",".join("%.4f" % v for v in hb + hc)))
     unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} END（正常終了・保存済み）===")
 
 

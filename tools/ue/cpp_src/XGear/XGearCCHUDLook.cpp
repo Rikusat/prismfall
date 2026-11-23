@@ -723,7 +723,15 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Mx = bMapFrame ? Fx + Fw * 0.100f + (HoleW - Mw) * 0.5f : W * 0.992f - Mw;
 	const float My = bMapFrame ? Fy + Fh * 0.166f + (HoleH - Mh) * 0.5f : H * 0.985f - Mh;
 	const FLinearColor Edge(0.75f, 0.80f, 0.92f, 0.55f);
-	if (bMapFrame) { LTile(Canvas, Fx + Fw * 0.085f, Fy + Fh * 0.150f, Fw * 0.830f, Fh * 0.770f, FLinearColor(0.012f, 0.020f, 0.050f, 0.70f)); }
+	if (bMapFrame)
+	{
+		// 暗い板 = 八角の穴に合わせた 3 本の帯（重ならない = 暗さが一様）。🔴 批評 1（役 C）: 1 枚の四角では角が八角の枠の外へはみ出した
+		const float X0p = Fx + Fw * 0.090f, X1p = Fx + Fw * 0.910f, Y0p = Fy + Fh * 0.155f, Y1p = Fy + Fh * 0.915f, Cc = Fh * 0.17f;
+		const FLinearColor Pc(0.012f, 0.020f, 0.050f, 0.70f);
+		LTile(Canvas, X0p + Cc, Y0p, (X1p - X0p) - 2.f * Cc, Y1p - Y0p, Pc);
+		LTile(Canvas, X0p, Y0p + Cc, Cc, (Y1p - Y0p) - 2.f * Cc, Pc);
+		LTile(Canvas, X1p - Cc, Y0p + Cc, Cc, (Y1p - Y0p) - 2.f * Cc, Pc);
+	}
 	else if (GL) { LPlate(Canvas, Mx, My, Mw, Mh, FLinearColor(0.015f, 0.025f, 0.055f, 0.64f), EdgeLit, 0.08f); }
 	else
 	{
