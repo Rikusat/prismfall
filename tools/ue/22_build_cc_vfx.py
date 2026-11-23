@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v26"   # v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v26"   # v26 = p246（爆発を濃く短く・Kill3 の粒）/ v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 

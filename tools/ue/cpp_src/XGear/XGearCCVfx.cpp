@@ -277,8 +277,9 @@ void StageTick(UWorld* W, float Dt)
 	// p245: 露出の倍率を毎フレーム読む（中は 1 秒の控え）。変わったら材の表へすぐ書く（誰かが撃つまで前の値が残らない）
 	if (W && On(W))
 	{
-		const float ExpK0 = GExpKCached;
-		if (!FMath::IsNearlyEqual(ExpK0, ExpKImpl(W), 1e-3f)) { LastMpc = -100.f; PushTeamColors(W); }
+		static float ExpKPushed = -1.f;   // p247（監査 3 巡目 L-3）: 材の表へ最後に書いた値（控えの差で比べると、先に別の所が控えを書き換えた時に飛ぶ）
+		const float ExpKNow = ExpKImpl(W);
+		if (!FMath::IsNearlyEqual(ExpKPushed, ExpKNow, 1e-3f)) { LastMpc = -100.f; PushTeamColors(W); ExpKPushed = ExpKNow; }
 	}
 	static float T = 0.f, Next = 1.5f;
 	static int32 Cycle = 0, ShotMask = 0;
