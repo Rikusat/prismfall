@@ -31,7 +31,12 @@ SCENES_EXTRA += [("aq025", "xgear.CCVfxDo skill:q:0", 0.25), ("aq050", "xgear.CC
                  ("oa150", "xgear.CCVfxDo skill:alt:3", 1.50), ("oq035", "xgear.CCVfxDo skill:q:3", 0.35), ("oe100", "xgear.CCVfxDo skill:e:3", 1.00),
                  ("of120", "xgear.CCVfxDo skill:f:3", 1.20), ("of165", "xgear.CCVfxDo skill:f:3", 1.65), ("of185", "xgear.CCVfxDo skill:f:3", 1.85),
                  ("jq050", "xgear.CCVfxDo skill:q:4", 0.50), ("je020", "xgear.CCVfxDo skill:e:4", 0.20), ("jf050", "xgear.CCVfxDo skill:f:4", 0.50)]
-LONG_AFTER = ("dq", "de", "df", "sf", "oe", "oa", "jq", "jf", "of")
+# 🔴 docs/78 §5t: 右クリックのアビリティ・ミラージュ・進む壁（名前で頼む）。xc = 敵のジャマーが透明（自機 = 敵の画面）/ xb = 敵のディフェンダーのバリア /
+#    xr = 自機のサポートの道 / xw = 自機のディフェンダーの進む壁（敵を 16 m 前に置いて押す）/ xs = 自機のアサルトのスコープ（主観視点）/ xm = 自機のジャマーのミラージュ / xj = 自機のジャマーの透明（自分の画面 = 半透明）
+SCENES_EXTRA += [("xc100", "xgear.CCVfxDo foe:14:0|xgear.CCVfxDo foeskill:alt:4:2.5", 1.00), ("xb080", "xgear.CCVfxDo foe:14:0|xgear.CCVfxDo foeskill:alt:1:2.5", 0.80),
+                 ("xr080", "xgear.CCVfxDo skill:alt:2", 0.80), ("xw060", "xgear.CCVfxDo foe:16:0|xgear.CCVfxDo skill:q:1:0.2", 0.60), ("xw180", "xgear.CCVfxDo foe:16:0|xgear.CCVfxDo skill:q:1:0.2", 1.80),
+                 ("xs100", "xgear.CCVfxDo skill:alt:0:2.5", 1.00), ("xm080", "xgear.CCVfxDo skill:f:4", 0.80), ("xj100", "xgear.CCVfxDo skill:alt:4:2.5", 1.00)]
+LONG_AFTER = ("dq", "de", "df", "sf", "oe", "oa", "jq", "jf", "of", "xw", "xm", "xr")
 
 
 def main():

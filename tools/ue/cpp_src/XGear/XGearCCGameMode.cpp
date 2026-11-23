@@ -1424,6 +1424,21 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
 	}
+	if (What.StartsWith(TEXT("foeskill:")) && Foe)
+	{
+		// 🔴 docs/78 §5t: リグの敵の機体にスキルを押させる（透明・バリアを敵の画面 = 自機の画面で撮る）。foeskill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]・向き = 敵の機体の向き（place / foe: = 自機へ向いている）
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const FString Kq = Fd.IsValidIndex(1) ? Fd[1].ToLower() : FString(TEXT("alt"));
+		if (Fd.IsValidIndex(2)) { const int32 Rr = FMath::Clamp(FCString::Atoi(*Fd[2]), 0, XGearCC::RoleCount() - 1); if (Rr != Foe->RoleIdx) { Foe->ApplyRole(Rr); if (Rules) { Rules->OnRoleChanged(Foe); } } }
+		Foe->Sk.Ult = 100.f;
+		Foe->Sk.EN = 100.f;
+		Foe->Sk.CloakLockUntil = 0.f;
+		Foe->Sk.bAltNeedRelease = false;
+		Foe->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
+		Foe->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ foeskill: 敵 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Foe->GetName(), *Kq, Foe->RoleIdx, Foe->RigSkillUntil - GetWorld()->GetTimeSeconds());
+	}
 #endif
 	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ xgear.CCVfxDo %s ｜ 敵 %s（倒れている %d）・味方 %s（倒れている %d）・xgear.CCFxP1 %d"), *What,
