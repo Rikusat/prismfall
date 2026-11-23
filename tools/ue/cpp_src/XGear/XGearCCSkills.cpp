@@ -1574,6 +1574,16 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (FMath::Abs(RespEnd - P->NetSkill.RespawnAt) > 0.08f) { P->NetSkill.RespawnAt = RespEnd; }
 		}
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
+		{
+			// 🔴 β P2（docs/94 U45）: 自分が見られている = 敵の器の印（MarkFor = 分身を撃った・スキャン / ドローンも印を付ける）・張り付いたドローン。変わり目だけ書く（持ち主だけ）
+			uint8 Seen = 0;
+			if (!P->bDead && !P->bIsDecoy)
+			{
+				if (const AXGearCCTeamState* Tf = TeamSt[FMath::Clamp(1 - P->Team, 0, 1)].Get()) { if (Tf->IsMarked(P, Now())) { Seen |= 1; } }
+				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } }
+			}
+			if (P->NetSkill.SeenBits != Seen) { P->NetSkill.SeenBits = Seen; }
+		}
 		// 🔴 段 4 波 3: 着地の予定は味方だけに配る器へ（N-16）
 		if (P->Move->bAutoLand) { if (AXGearCCTeamState* Tl = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get()) { Tl->ServerLand(P, FVector(P->Move->LandXCm, P->Move->LandYCm, P->Move->FlyBaseZCm), Now() + 0.5f); } }
 		// 🔴 段 6 ③: スキルの残り秒（持ち主だけ）= 役ごとの再使用が明けるサーバーの時刻。ビーム（EN）は 0・突進は手元の運動（DashCdT）・壁は回数

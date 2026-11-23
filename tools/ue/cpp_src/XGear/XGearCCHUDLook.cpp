@@ -1157,8 +1157,9 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LText(Canvas, F, Xc, Ky + Kw + H * 0.001f, XGearCCFlow::RoleSkill(Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.76f, 0.84f), Sb * 0.9f, 1);
 		}
 	}
-	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U44）= スキルの枠の上の短い札（自機を隠さない）----
-	if (!Me->bDead && Me->StatusBits != 0)
+	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
+	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
+	if (!Me->bDead && (Me->StatusBits != 0 || Me->NetSkill.SeenBits != 0))
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };
@@ -1167,13 +1168,16 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Me->StatusBits & 2) { Rows.Add({ FString(TEXT("減速・ビームか区画の内に居る間")), 1 }); }
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
+		if (Me->NetSkill.SeenBits != 0) { Rows.Add({ FString((Me->NetSkill.SeenBits & 2) ? TEXT("見られている・ドローン") : TEXT("見られている・位置が相手に")), 4 }); }
+		const FLinearColor SeenCol(1.0f, 0.66f, 0.90f);
+		auto KCol = [&](int32 Kd) { return Kd == 4 ? SeenCol : StatCol[Kd]; };
 		const float Sc = Sb * 1.45f, Th = LTextH(Canvas, F, Sc), Ic = Th * 1.05f;
 		float Tot = 0.f;
 		TArray<float> Ws;
 		for (const FRow& R : Rows) { const float Wd = LTextW(Canvas, F, R.S, Sc) + W * 0.020f + Ic; Ws.Add(Wd); Tot += Wd + W * 0.006f; }
 		float X = W * 0.5f - Tot * 0.5f;
 		const float Yr = H * 0.786f;
-		if (Rows.Num() > 0)
+		if (Rows.Num() > 0 && Rows[0].Kind < 4)   // 画面の縁の帯 = 操作に効く状態だけ（見られているは出さない）
 		{
 			const FLinearColor Ce = StatCol[Rows[0].Kind];
 			const float Pu = 0.55f + 0.25f * FMath::Sin(Rt * 6.f);
@@ -1182,7 +1186,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 		for (int32 i = 0; i < Rows.Num(); ++i)
 		{
-			const FLinearColor Cs = StatCol[Rows[i].Kind];
+			const FLinearColor Cs = KCol(Rows[i].Kind);
 			LPlate(Canvas, X, Yr, Ws[i], Th + H * 0.010f, FLinearColor(Cs.R * 0.16f, Cs.G * 0.16f, Cs.B * 0.16f, 0.80f), FLinearColor(Cs.R, Cs.G, Cs.B, 0.95f), 0.30f);
 			if (HasPart(StatusIcon(Rows[i].Kind))) { LIcon(X + W * 0.006f + Ic * 0.5f, Yr + (Th + H * 0.010f) * 0.5f, Ic, StatusIcon(Rows[i].Kind), Cs, 0.70f, 1.2f); }
 			LText(Canvas, F, X + Ic + W * 0.010f + (Ws[i] - Ic - W * 0.010f) * 0.5f, Yr + H * 0.004f, Rows[i].S, Lift(Cs, 0.25f), Sc, 1);
@@ -1191,7 +1195,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Rt - LookStatusLogT >= 1.f)
 		{
 			LookStatusLogT = Rt;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 状態の残り（持ち主だけ）: 欄 %d ｜ 麻痺の終わりまで %.1f・封印 %.1f・破甲 %.1f 秒"), int32(Me->StatusBits), Left(Me->NetSkill.StunUntil), Left(Me->NetSkill.SealUntil), Left(Me->NetSkill.BreakUntil));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 状態の残り（持ち主だけ）: 欄 %d ｜ 麻痺の終わりまで %.1f・封印 %.1f・破甲 %.1f 秒 ｜ 見られている %d（1 印・2 ドローン）"), int32(Me->StatusBits), Left(Me->NetSkill.StunUntil), Left(Me->NetSkill.SealUntil), Left(Me->NetSkill.BreakUntil), int32(Me->NetSkill.SeenBits));
 		}
 	}
 	// ---- 倒された時: 下 3 分の 1 の板（前の見えと同じ）----

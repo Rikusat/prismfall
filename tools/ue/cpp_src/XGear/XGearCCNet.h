@@ -54,6 +54,9 @@ struct FXGearCCNetSkill
 	UPROPERTY() float SealUntil = 0.f;    // 封印の終わり
 	UPROPERTY() float BreakUntil = 0.f;   // 破甲の終わり
 	UPROPERTY() float RespawnAt = -1.f;   // 復帰する時刻
+	// 🔴 β P2（docs/94 U45・Ric 2026-11-23「自分が見られている事実は自分にだけ届けてよい」）: 自分が相手に見られている = 1 印（影分身を撃った・リコンスキャン）/ 2 追尾ドローンが張り付いている。
+	//    敵の器の中身（誰が・何秒）は配らない = 届くのはこの 2 ビットだけ。印の秒はジャマーの「薄い影」で半分になる（MarkFor）= ビットもその秒で消える
+	UPROPERTY() uint8 SeenBits = 0;
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る
