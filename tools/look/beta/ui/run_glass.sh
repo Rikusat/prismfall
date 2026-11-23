@@ -8,7 +8,7 @@ T="$1"; R="${2:-0}"; X="${3:-}"; M="${4:-3}"   # 4 = 撮る口（3 = 書体の�
 O="/c/xgear_tools/ui/$T"
 mkdir -p "$O"
 rm -f /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "/c/xgear_tools/ui/$T.done"
-EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCRole $R, xgear.CCMatchSec 200, xgear.CCEndgameSec 120, xgear.CCShotPair $M, xgear.CCShotEvent 1, xgear.CCShotEvery 40"
+EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCRole $R, xgear.CCMatchSec 200, xgear.CCEndgameSec 120, xgear.CCShotPair $M, xgear.CCShotEvent 1, xgear.CCShotEvery 40, DisableAllScreenMessages"   # p267: エディタの画面の知らせ（Preparing Shaders ほか）を枚に写さない
 [ -n "$X" ] && EX="$EX, $X"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --lookdev --kill \
   --lookdev-sec 300 --shots 30 --force-attack 0 --exec-extra "$EX" > "$O/ready.txt" 2>&1
