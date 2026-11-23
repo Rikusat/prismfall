@@ -81,7 +81,7 @@ g = saturate(g / 5.0) * (1.0 - fr4.a);
 float gk = saturate(Ready * 0.85 + Flash * 1.0 + Ult * 0.95);
 float3 gc = lerp(GlowCol.rgb, float3(1.0, 0.80, 0.30), Ult);
 float gA = g * gk * GlowCol.a;
-col = lerp(gc, col, saturate(a));   // 光は明るい色のまま薄く重ねる（暗い色で重ねると明るい背景でかえって暗くなる = 最初の版で見えなかった理由）
+col = lerp(gc, col, smoothstep(0.0, 0.25, a));   // 光は板と枠の外だけ・明るい色のまま薄く（暗い色で重ねると明るい背景でかえって暗くなる = v1 / 板の上にも 8% 混ぜると線形の色では大きく灰色に浮く = v2）
 a = max(a, gA);
 float sw = saturate(1.0 - abs((f.x + (f.y - 0.5) * 0.35) - Sweep) / 0.10) * step(0.0, Sweep);
 float3 rb = 0.5 + 0.5 * cos(6.2831853 * (f.x * 1.2 + float3(0.0, 0.33, 0.67)));
@@ -261,7 +261,7 @@ def main():
                   [("HasArt", 1.0), ("CdK", 0.0), ("Ready", 1.0), ("Flash", 0.0), ("Dim", 0.0), ("Sweep", -1.0), ("Ult", 0.0), ("ArtZoom", 1.18), ("Pad", 1.22)],
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
-                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v2-%s" % (",".join("%.4f" % v for v in hb + hc)))
+                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v3-%s" % (",".join("%.4f" % v for v in hb + hc)))
     unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} END（正常終了・保存済み）===")
 
 
