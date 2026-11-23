@@ -77,6 +77,8 @@ private:
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
 	TSet<uint32> VfxSeenFields;
+	int32 SkFoeSeenN = 0, SkFoeHiddenN = 0, SkFoeHiddenShownN = 0, SkFoeSkippedN = 0;   // 監査 β P3b 3 巡目 B-2 の計器（敵のスキルの効果）
+	TMap<TWeakObjectPtr<const class AXGearCCPawn>, TPair<float, bool>> SkSeenCache;      // 機体ごとの見通しの覚え（次に測る時刻・見えたか）
 	int32 VfxFoeSeenN = 0, VfxFoeHiddenN = 0, VfxFoeHiddenShownN = 0, VfxFoeSkippedN = 0;   // 監査 段 6 c B-1 の計器
 	float VfxLosLogT = -99.f;
 	TArray<TArray<FVector>> BridgeMarkPts;   // 🔴 段 6（17 項の 17）: 倒れてくる先の床の印の点（橋ごと・1 回だけ作る）

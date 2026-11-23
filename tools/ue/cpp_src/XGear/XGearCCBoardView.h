@@ -122,7 +122,7 @@ public:
 	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false;
 	                 FLinearColor Mid = FLinearColor::White; int32 Site = -1; bool bANeutral = false; bool bMidSet = false; };   // p253: Mid = 間の色・Site = 混ぜ具合を読む場所（−1 = 時間の正弦）   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
 	void TickBoardV2();
-	// p253（Ric 2026-11-23・docs/78 §5r）: 制圧中の色の揺れ = 位相を積んで混ぜ具合を材の表へ（場所 0 コア・1 / 2 サブ拠点）
+	// p253（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 制圧中の色の揺れ = 位相を積んで混ぜ具合を材の表へ（場所 0 コア・1 / 2 サブ拠点）
 	void TickGlowMix();
 	int32 RingStateEff() const;
 	FCCGlow SiteGlow(int32 Site, int32 OwnT, int32 CapT) const;

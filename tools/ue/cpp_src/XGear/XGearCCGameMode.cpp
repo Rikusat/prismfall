@@ -1290,6 +1290,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			CV->AddShot(Foe, Foe->MuzzleWorld(D), D, w);   // p205: 相手の砲口から
 		}
 	}
+#if !UE_BUILD_SHIPPING   // 監査 3 巡目 L-11: リグの枝は出荷の版に入れない
 	if (What.StartsWith(TEXT("skill:")))
 	{
 		// p252: スキルを起こす = 自機の入力の欄をリグが押す（製品の入力の道）。skill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]
@@ -1298,6 +1299,20 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		What.ParseIntoArray(Fd, TEXT(":"), true);
 		const FString Kq = Fd.IsValidIndex(1) ? Fd[1].ToLower() : FString(TEXT("q"));
 		if (Fd.IsValidIndex(2)) { const int32 Rr = FMath::Clamp(FCString::Atoi(*Fd[2]), 0, XGearCC::RoleCount() - 1); if (Rr != Me->RoleIdx) { Me->ApplyRole(Rr); } }
+		{
+			// p254: 状態ごとに自機を同じ所へ戻す（突進・飛行で動いたまま次の状態を撮ると、切 / 入 でカメラが違う）
+			static TWeakObjectPtr<AXGearCCPawn> HomeOf;
+			static FVector HomeLoc = FVector::ZeroVector;
+			static FRotator HomeRot = FRotator::ZeroRotator;
+			if (HomeOf.Get() != Me) { HomeOf = Me; HomeLoc = Me->GetActorLocation(); HomeRot = Me->GetActorRotation(); }
+			else
+			{
+				const float MovedM = float(FVector::Dist(Me->GetActorLocation(), HomeLoc)) / 100.f;
+				if (Me->Move) { Me->Move->StopNow(); }
+				Me->SetActorLocationAndRotation(HomeLoc, HomeRot, false, nullptr, ETeleportType::TeleportPhysics);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 自機を始めの所へ戻した（動いていた %.1f m）"), MovedM);
+			}
+		}
 		Me->Sk = FXGearCCSkillState();
 		Me->Sk.Ult = 100.f;
 		Me->Sk.EN = 100.f;
@@ -1305,6 +1320,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
 	}
+#endif
 	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ xgear.CCVfxDo %s ｜ 敵 %s（倒れている %d）・味方 %s（倒れている %d）・xgear.CCFxP1 %d"), *What,
 	       Foe ? *Foe->GetName() : TEXT("無し"), Foe && Foe->bDead ? 1 : 0, Ally ? *Ally->GetName() : TEXT("無し"), Ally && Ally->bDead ? 1 : 0, XGearCCCfg::FxP1());

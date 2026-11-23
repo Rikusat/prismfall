@@ -126,6 +126,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			XGearCCVfx::HitLosStat(Hs, Hh, Hhs, Hk, Ha, Hc);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 当たった機体の白い光（xgear.CCVfxHitLos %d）: 味方 %d ｜ 敵 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
 			       Hc, Ha, Hs, Hh, Hhs, Hk);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 敵のスキルの効果（残光・回復の輪と＋・xgear.CCVfxFoeLos %d・xgear.CCFxP1 %d）: 出す機会 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
+			       GXGearCCVfxFoeLos, XGearCCCfg::FxP1(), SkFoeSeenN, SkFoeHiddenN, SkFoeHiddenShownN, SkFoeSkippedN);
 		}
 		if (const AXGearCCGameState* GSf = AXGearCCGameState::Get(Wv))
 		{
@@ -299,6 +301,22 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TArray<const AXGearCCWall*> WallsV;
 	for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt) { WallsV.Add(*Wt); }
 	if (WallsV.Num() > 0) { bSkillGeom = true; }
+	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
+	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
+	{
+		if (!Q || Q->Team == LocalTeamEarly) { return true; }
+		const float Tq = W->GetTimeSeconds();
+		if (SkSeenCache.Num() > 64) { SkSeenCache.Reset(); }
+		TPair<float, bool>& C = SkSeenCache.FindOrAdd(Q);
+		if (Tq >= C.Key)
+		{
+			C.Key = Tq + 0.2f;
+			const bool bS = XGearCCVfx::FoeSeen(W, Q, LocalTeamEarly);
+			if (bS) { ++SkFoeSeenN; C.Value = true; }
+			else { ++SkFoeHiddenN; if (GXGearCCVfxFoeLos != 0) { ++SkFoeSkippedN; C.Value = false; } else { ++SkFoeHiddenShownN; C.Value = true; } }
+		}
+		return C.Value;
+	};
 	// ════ p252: スキルごとの効果（xgear.CCFxP1 のビット 8）。読むのは、このクライアントが今 受け取っている物だけ（機体の位置・区画・味方の印）════
 	const bool bSk8 = (XGearCCCfg::FxP1() & 8) != 0 && XGearCCVfx::On(W);
 	if (bSk8)
@@ -321,9 +339,10 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const float Spd = DistM / Rw.T;
 					if (Spd > 45.f && DistM < 14.f && Rw.Cool <= 0.f)   // 突進 = 63 m/s（22 m ÷ 0.35 秒）。14 m 超の跳び = 置き直し・復帰
 					{
+						Rw.Cool = 1.5f;
+						if (!SkGate(P)) { Rw.P0 = NowP; Rw.T = 0.f; continue; }   // 🔴 B-2: 見通しの無い敵の突進は描かない
 						FSkillFx Fx; Fx.Kind = 1; Fx.Pos = Rw.P0; Fx.Pos2 = NowP; Fx.Team = P->Team; Fx.Dur = 0.60f; Fx.Pawn = P;
 						SkillFx.Add(Fx);
-						Rw.Cool = 1.5f;
 						UE_LOG(LogTemp, Warning, TEXT("[CC-SKFX] ブレードラッシュの残光: %s（チーム %d）・窓の速さ %.0f m/s（線 45）"), *P->GetName(), P->Team, Spd);
 					}
 					Rw.P0 = NowP; Rw.T = 0.f;
@@ -341,7 +360,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				for (AActor* E : TeamActors[FMath::Clamp(LocalTeamEarly, 0, 1)])
 				{
 					const AXGearCCPawn* P = Cast<AXGearCCPawn>(E);
-					if (!P || P->RoleIdx != 3 || P->bDead || P->bIsDecoy) { continue; }
+					if (!P || P->RoleIdx != 3 || P->bDead) { continue; }   // 監査 3 巡目 L-1: 分身の欄（サーバーだけ）は読まない
 					FSkillFx Fx; Fx.Kind = 2; Fx.Pos = P->GetActorLocation(); Fx.Team = P->Team; Fx.Dur = 0.80f; Fx.R = Skill::ScanRM;
 					SkillFx.Add(Fx);
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKFX] リコンスキャンの輪: %s から r %.0f m（味方の印の終わり %.1f → %.1f）"), *P->GetName(), Skill::ScanRM, ScanMarkEnd, MaxEnd);
@@ -379,7 +398,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	{
 		FSkillFx& Fx = SkillFx[i];
 		Fx.T += DeltaSeconds;
-		if (Fx.Kind == 1 && Fx.T < 0.40f && Fx.Pawn.IsValid() && !Fx.Pawn->bDead) { Fx.Pos2 = Fx.Pawn->GetActorLocation(); }   // 突進の間は先が機体に付く
+		if (Fx.Kind == 1 && Fx.T < 0.40f && Fx.Pawn.IsValid() && !Fx.Pawn->bDead && SkGate(Fx.Pawn.Get())) { Fx.Pos2 = Fx.Pawn->GetActorLocation(); }   // 突進の間は先が機体に付く
 		if (Fx.T >= Fx.Dur) { SkillFx.RemoveAtSwap(i); }
 	}
 	if (SkillFx.Num() > 0) { bSkillGeom = true; }
@@ -488,7 +507,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						FLinearColor Gr(G.R * 0.55f, G.G * 0.55f, G.B * 0.55f, 0.6f);
 						const FVector Cf0 = P->GetActorLocation() - FVector(0.f, 0.f, 30.f);
 						FVector Pr = Cf0 + FVector(160.f, 0.f, 0.f);
-						for (int32 k = 1; k <= 24; ++k)
+						const bool bRingOk = SkGate(P), bPlusOk = SkGate(A);   // 🔴 B-2: 敵の出し手の輪・敵の相手の「＋」は見通しの門の内
+						for (int32 k = 1; bRingOk && k <= 24; ++k)
 						{
 							const float Ang = 6.2831853f * float(k) / 24.f;
 							const FVector Cu = Cf0 + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 160.f;
@@ -497,8 +517,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 						const FVector CamRt = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y), CamUp = FRotationMatrix(CamR).GetUnitAxis(EAxis::Z);
 						const FVector Pc = A->GetActorLocation() + FVector(0.f, 0.f, 200.f + 10.f * FMath::Sin(Tm * 4.f));
-						Quad(Pc - CamRt * 24.f, Pc + CamRt * 24.f, CamUp * 6.f, G, G);
-						Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
+						if (bPlusOk)
+						{
+							Quad(Pc - CamRt * 24.f, Pc + CamRt * 24.f, CamUp * 6.f, G, G);
+							Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
+						}
 					}
 					FVector Prev = P0;
 					for (int32 k = 1; k <= 12; ++k)

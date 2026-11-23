@@ -212,7 +212,7 @@ static FAutoConsoleVariableRef CVarXGearCCSubWobble(TEXT("xgear.CCSubWobble"), G
 	TEXT("CC サブ拠点の樹: 相手が制圧を進めている間、内側の光を 2 色の間で揺らす（1 = 既定）/ 0 = 持ち主の色のまま"));
 static int32 GXGearCCWobbleV2 = 1;
 static FAutoConsoleVariableRef CVarXGearCCWobbleV2(TEXT("xgear.CCWobbleV2"), GXGearCCWobbleV2,
-	TEXT("CC 制圧中の結晶の色の揺れ（Ric 2026-11-23・docs/78 §5r）: 1 = 既定 = 制圧を進めている間 揺れる（無制圧から = 白 ↔ 色 / 取り返し = 既制圧の色 → 紫 → 取り返す側の色・残りが減るほど速く）・外周の輪は持ち主の色だけ / 0 = 前（争奪の間だけ・一定の周期）"));
+	TEXT("CC 制圧中の結晶の色の揺れ（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 1 = 既定 = 制圧を進めている間 揺れる（無制圧から = 白 ↔ 色 / 取り返し = 既制圧の色 → 紫 → 取り返す側の色・残りが減るほど速く）・外周の輪は持ち主の色だけ / 0 = 前（争奪の間だけ・一定の周期）"));
 static int32 GXGearCCRidgeFar = 1;
 static FAutoConsoleVariableRef CVarXGearCCRidgeFar(TEXT("xgear.CCRidgeFar"), GXGearCCRidgeFar,
 	TEXT("CC 遠景の山（Ric 2026-11-23）: 1 = 既定 = 遠い山塊を外へ・低く（暗さは保つ）/ 0 = 前の置き方。値 = xgear.LBParam RidgeFarR（距離の倍率・1〜2.1）・RidgeFarZ（高さの倍率）・RidgeFarZ1・RidgeFarG2・RidgeFarG3"));
@@ -1365,7 +1365,7 @@ void AXGearCCBoardView::ApplyPv()
 
 void AXGearCCBoardView::TickGlowMix()
 {
-	// p253（Ric 2026-11-23・docs/78 §5r）: 制圧中の色の揺れ。場所 0 = コア / 1・2 = サブ拠点。位相をここで積み、混ぜ具合（0 = 元の色・0.5 = 間の色・1 = 制圧している側の色）を材の表へ書く
+	// p253（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 制圧中の色の揺れ。場所 0 = コア / 1・2 = サブ拠点。位相をここで積み、混ぜ具合（0 = 元の色・0.5 = 間の色・1 = 制圧している側の色）を材の表へ書く
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	namespace LBC = XGearTuning::LB::CC;
@@ -1403,7 +1403,7 @@ void AXGearCCBoardView::TickGlowMix()
 		if (GlowTbCap[s] != CapT)
 		{
 			GlowTbCap[s] = CapT; GlowTbFrom[s] = OwnT; GlowPhase[s] = 0.f; GlowWrapT[s] = 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d 始まり: %s ｜ 持ち主 %d・制圧している側 %d ｜ 手元のチーム %d ｜ 網 %d"), GS->Elapsed(), s, OwnT >= 0 ? TEXT("取り返し") : TEXT("無制圧から"), OwnT, CapT, XGearCCCfg::LocalTeam(W), int32(GetNetMode()));
+			UE_LOG(LogTemp, Log, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d 始まり: %s ｜ 持ち主 %d・制圧している側 %d ｜ 手元のチーム %d ｜ 網 %d"), GS->Elapsed(), s, OwnT >= 0 ? TEXT("取り返し") : TEXT("無制圧から"), OwnT, CapT, XGearCCCfg::LocalTeam(W), int32(GetNetMode()));
 		}
 		else if (OwnT >= 0) { GlowTbFrom[s] = OwnT; }
 		const bool bTb = GlowTbFrom[s] >= 0;
@@ -1421,7 +1421,7 @@ void AXGearCCBoardView::TickGlowMix()
 		GlowWrapT[s] += Dt;
 		if (FMath::FloorToInt(GlowPhase[s]) != FMath::FloorToInt(Prev))
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d（0 コア・1 / 2 サブ拠点）%s: 1 往復 %.2f 秒（残り %.1f / %.1f 秒・今の周期 %.2f 秒）｜ 持ち主 %d・制圧している側 %d・元の持ち主 %d"),
+			UE_LOG(LogTemp, Log, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d（0 コア・1 / 2 サブ拠点）%s: 1 往復 %.2f 秒（残り %.1f / %.1f 秒・今の周期 %.2f 秒）｜ 持ち主 %d・制圧している側 %d・元の持ち主 %d"),
 			       GS->Elapsed(), s, bTb ? TEXT("取り返し") : TEXT("無制圧から"), GlowWrapT[s], Rem, Full, T, OwnT, CapT, GlowTbFrom[s]);
 			GlowWrapT[s] = 0.f;
 		}

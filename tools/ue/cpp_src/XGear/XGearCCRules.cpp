@@ -420,7 +420,8 @@ static FAutoConsoleVariableRef CVarXGearCCRigCapDil(TEXT("xgear.CCRigCapDil"), G
 	TEXT("CC 撮るリグ: 制圧の場面を流している間の時間の倍率（0.25 = 4 倍ゆっくり）"), ECVF_Cheat);
 namespace
 {
-	struct FXGearRigCap { int32 Show = 0; int32 Digits[8] = { 0 }; int32 NDig = 0; int32 Idx = 0; int32 Ph = 0; float T = 0.f; float StallT = 0.f; bool bActive = false; int32 NA = 0, NB = 0; };
+	struct FXGearRigCap { int32 Show = 0; int32 Digits[8] = { 0 }; int32 NDig = 0; int32 Idx = 0; int32 Ph = 0; float T = 0.f; float StallT = 0.f; bool bActive = false; int32 NA = 0, NB = 0;
+	                      TWeakObjectPtr<UWorld> World; float PrevDil = 1.f; };   // 監査 3 巡目 L-2・L-3: 世界が替わったら戻す・時間の倍率は流す前の値へ
 	FXGearRigCap GRigCap;
 }
 #endif
@@ -430,15 +431,19 @@ void UXGearCCRules::RigCapTick(float Dt)
 #if !UE_BUILD_SHIPPING
 	FXGearRigCap& R = GRigCap;
 	UWorld* W = GetWorld();
+	if (R.World.Get() != W) { R = FXGearRigCap(); R.World = W; }   // L-2: 前の世界の流しを持ち越さない
 	if (GXGearCCRigCapShow != R.Show)
 	{
+		const float KeepDil = R.bActive ? R.PrevDil : ((W && W->GetWorldSettings()) ? W->GetWorldSettings()->TimeDilation : 1.f);
 		R = FXGearRigCap();
+		R.World = W;
+		R.PrevDil = KeepDil;
 		R.Show = GXGearCCRigCapShow;
 		TArray<int32> D;
 		for (int32 v = R.Show; v > 0; v /= 10) { D.Insert(v % 10, 0); }
 		for (int32 d : D) { if (d >= 1 && d <= 5 && R.NDig < 8) { R.Digits[R.NDig++] = d; } }
 		R.bActive = R.NDig > 0;
-		if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(R.bActive ? FMath::Clamp(GXGearCCRigCapDil, 0.05f, 4.f) : 1.f); }
+		if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(R.bActive ? FMath::Clamp(GXGearCCRigCapDil, 0.05f, 4.f) : R.PrevDil); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 流す場面 %d（%d 個）・時間の倍率 %.2f"), MatchT(), R.Show, R.NDig, R.bActive ? GXGearCCRigCapDil : 1.f);
 	}
 	if (!R.bActive || !GS) { return; }
@@ -476,7 +481,7 @@ void UXGearCCRules::RigCapTick(float Dt)
 		if (++R.Idx >= R.NDig)
 		{
 			R.bActive = false; R.Show = 0; GXGearCCRigCapShow = 0;
-			if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(1.f); }
+			if (W && W->GetWorldSettings()) { W->GetWorldSettings()->SetTimeDilation(R.PrevDil); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] t=%.2f 流し終わった"), MatchT());
 		}
 	}
