@@ -1180,7 +1180,7 @@ void AXGearCCPawn::TickAltLook(float Dt)
 		if (!bHeld) { bScopeLatch = false; }
 		if (bHeld && NetSkill.EN == 0) { bScopeLatch = true; }
 		const bool bWas = bScopeWant;
-		bScopeWant = (R5 & 1) != 0 && RoleIdx == 0 && bHeld && !bScopeLatch && !bDead && (StatusBits & 1) == 0 && !bRigDriven && !IsFrozenByShell();
+		bScopeWant = (R5 & 1) != 0 && RoleIdx == 0 && bHeld && !bScopeLatch && !bDead && (StatusBits & 1) == 0 && !IsFrozenByShell();   // 撮るリグ（skill:alt:0）でも入る = 枚で確かめる
 		if (bScopeWant != bWas) { UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] スコープ %s（EN %d）"), bScopeWant ? TEXT("入") : TEXT("切"), int32(NetSkill.EN)); }
 	}
 	else { bScopeWant = false; ScopeVis = 0.f; }
