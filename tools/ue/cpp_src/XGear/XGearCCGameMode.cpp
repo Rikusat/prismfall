@@ -84,7 +84,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
-	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
 static int32 GXGearCCShotEvent = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));
@@ -690,7 +690,30 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
 		auto SetCv = [](const TCHAR* N, int32 Vv) { if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N)) { Cv->Set(Vv, ECVF_SetByConsole); } };
 		auto GetCv = [](const TCHAR* N) { IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N); return Cv ? Cv->GetInt() : 1; };
-		if (ShotStep > 0 && GXGearCCShotPair == 3)
+		if (ShotStep > 0 && (GXGearCCShotPair == 4 || GXGearCCShotPair == 5))
+		{
+			// 🔴 β P2（§5u-4）: 批評の枚（4）/ 動画の枚（5）。見え 4 の書体の組とぼかしは撮る前の値のまま（既定 = 推し）
+			const bool bCrit = GXGearCCShotPair == 4;
+			switch (ShotStep)
+			{
+			case 1: ShotPrevCv[0] = GetCv(TEXT("xgear.CCHudLook")); ShotPrevCv[1] = GetCv(TEXT("xgear.CCHudFontSet")); ShotPrevCv[2] = GetCv(TEXT("xgear.CCHud"));
+			        SetCv(TEXT("xgear.CCHudLook"), 3); break;
+			case 2: break;
+			case 3: FlowShot(*(FString(TEXT("n_")) + ShotName)); break;
+			case 4: SetCv(TEXT("xgear.CCHudLook"), 4); break;
+			case 5: case 6: break;
+			case 7: FlowShot(*(FString(TEXT("g_")) + ShotName)); if (!bCrit) { ShotStep = 99; } break;
+			case 8: SetCv(TEXT("xgear.CCHudFontSet"), 0); break;             // 崩した版 = 見え 4 のまま前の書体（Roboto + Noto Sans JP）
+			case 9: case 10: break;
+			case 11: FlowShot(*(FString(TEXT("f_")) + ShotName)); break;
+			case 12: SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), 0); break;
+			case 13: case 14: break;
+			case 15: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;   // HUD なし
+			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); break;
+			}
+			ShotStep = (ShotStep >= 16 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 16 : ShotStep + 1);
+		}
+		else if (ShotStep > 0 && GXGearCCShotPair == 3)
 		{
 			// 🔴 β P2（Ric 2026-11-24・§5u）: 同じ瞬間を 見え 3（前 = Ric の判定の画と同じ見え）・見え 4 の書体の組 1 / 2 / 3・見え 4 のぼかし無し で撮る
 			switch (ShotStep)
