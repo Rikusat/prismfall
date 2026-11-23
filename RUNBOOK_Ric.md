@@ -1030,7 +1030,7 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 
 報告 = `tools/look/beta/REPORT_beta_P3a.md`。正典 = `docs/83` §13（盤面）・`docs/92` §4.1（名札）。入口 = TITLE → PRACTICE → CORE CONQUEST（盤面 B）か、bot の試合。
 並べた画（部屋の前に見られる）= `assets/preview/CC/P3A_1_board_before_after.jpg`（前と今）・`P3A_2_canyon_pv.jpg`（渓谷・PV 用の水）・`P3A_3_crystal_state.jpg`（結晶の色）・`P3A_4_tree_size.jpg`（樹の候補）・`P3A_5_nameplate.jpg`・`P3A_6_nameplate_font_zoom.jpg`（名札）。
-全部を前へ戻す = コンソールで `xgear.CCBoardV2 0`・`xgear.CCCanyon 0`・`xgear.CCSubTree 3`・`xgear.CCHudAllyLook 0`・`xgear.CCAllySil 0`・`xgear.CCHudNamePx 0`。
+全部を前へ戻す = コンソールで `xgear.CCBoardV2 0`・`xgear.CCCanyon 0`・`xgear.CCSubTree 3`・`xgear.CCHudAllyLook 0`・`xgear.CCAllySil 0`・`xgear.CCHudNamePx 0`。細かい口（既定のままでよい）= `xgear.CCAllySilRect 0`（影の重なりを球で比べる = 前）・`xgear.CCLiveFull 1`（状態の材を丸ごと配る = 前）・`xgear.CCFxExpAuto 0`（効果の明るさを露出に合わせない = 前）。
 
 | ID | 見る物 | どう見るか | 何を感じればよいか |
 |---|---|---|---|
