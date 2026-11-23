@@ -125,7 +125,7 @@ public:
 	// p253（Ric 2026-11-23・docs/78 §5r）: 制圧中の色の揺れ = 位相を積んで混ぜ具合を材の表へ（場所 0 コア・1 / 2 サブ拠点）
 	void TickGlowMix();
 	int32 RingStateEff() const;
-	FCCGlow SiteGlow(int32 Site, int32 Owner, int32 Cap) const;
+	FCCGlow SiteGlow(int32 Site, int32 OwnT, int32 CapT) const;
 	float GlowPhase[3] = { 0.f, 0.f, 0.f };
 	float GlowMixNow[3] = { 0.f, 0.f, 0.f };
 	float GlowWrapT[3] = { 0.f, 0.f, 0.f };

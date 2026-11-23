@@ -1121,22 +1121,22 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
 	return G;
 }
 
-AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 Owner, int32 Cap) const
+AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 OwnT, int32 CapT) const
 {
 	// p253（決まり 1・2・5）: 場所の内側の光の 3 色。A = 元の色・Mid = 間の色・B = 制圧している側の色
 	FCCGlow G;
 	const FLinearColor Neu(0.936f, 0.957f, 1.f);
 	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
-	G.State = (Owner < 0) ? 0 : ((Owner == Local) ? 1 : 2);
-	G.A = G.B = G.Mid = (Owner >= 0) ? GlowTeam(Owner) : Neu;
-	G.bANeutral = (Owner < 0);
-	if (Cap >= 0 && Cap != Owner)
+	G.State = (OwnT < 0) ? 0 : ((OwnT == Local) ? 1 : 2);
+	G.A = G.B = G.Mid = (OwnT >= 0) ? GlowTeam(OwnT) : Neu;
+	G.bANeutral = (OwnT < 0);
+	if (CapT >= 0 && CapT != OwnT)
 	{
 		namespace LBC = XGearTuning::LB::CC;
 		G.bWobble = true;
 		G.Site = Site;
-		G.B = GlowTeam(Cap);
-		const int32 From = (Owner >= 0) ? Owner : GlowTbFrom[FMath::Clamp(Site, 0, 2)];
+		G.B = GlowTeam(CapT);
+		const int32 From = (OwnT >= 0) ? OwnT : GlowTbFrom[FMath::Clamp(Site, 0, 2)];
 		if (From >= 0)
 		{
 			// 取り返し: 既制圧の色 → 紫 → 取り返す側の色
@@ -1386,26 +1386,26 @@ void AXGearCCBoardView::TickGlowMix()
 	float Mix[3] = { 0.f, 0.f, 0.f };
 	for (int32 s = 0; s < 3; ++s)
 	{
-		int32 Owner = -1, Cap = -1;
+		int32 OwnT = -1, CapT = -1;
 		float Prog = 0.f;
 		if (bOn)
 		{
-			if (s == 0) { Owner = GS->CoreOwner; Cap = GS->CoreCapTeam; Prog = GS->CoreProgress; }
-			else if (s == 1) { Owner = GS->SubOwner0; Cap = GS->SubCapTeam0; Prog = GS->SubProgress0; }
-			else { Owner = GS->SubOwner1; Cap = GS->SubCapTeam1; Prog = GS->SubProgress1; }
+			if (s == 0) { OwnT = GS->CoreOwner; CapT = GS->CoreCapTeam; Prog = GS->CoreProgress; }
+			else if (s == 1) { OwnT = GS->SubOwner0; CapT = GS->SubCapTeam0; Prog = GS->SubProgress0; }
+			else { OwnT = GS->SubOwner1; CapT = GS->SubCapTeam1; Prog = GS->SubProgress1; }
 		}
-		if (Cap < 0 || Cap == Owner)
+		if (CapT < 0 || CapT == OwnT)
 		{
 			GlowPhase[s] = 0.f; GlowTbCap[s] = -1; GlowTbFrom[s] = -1; GlowWrapT[s] = 0.f;
 			continue;
 		}
 		// 取り返しか = 制圧が始まった時の持ち主を覚える（中立化の後は持ち主が −1 になる = その後も「取り返し」と分かる）
-		if (GlowTbCap[s] != Cap)
+		if (GlowTbCap[s] != CapT)
 		{
-			GlowTbCap[s] = Cap; GlowTbFrom[s] = Owner; GlowPhase[s] = 0.f; GlowWrapT[s] = 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d 始まり: %s ｜ 持ち主 %d・制圧している側 %d ｜ 手元のチーム %d ｜ 網 %d"), GS->Elapsed(), s, Owner >= 0 ? TEXT("取り返し") : TEXT("無制圧から"), Owner, Cap, XGearCCCfg::LocalTeam(W), int32(GetNetMode()));
+			GlowTbCap[s] = CapT; GlowTbFrom[s] = OwnT; GlowPhase[s] = 0.f; GlowWrapT[s] = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d 始まり: %s ｜ 持ち主 %d・制圧している側 %d ｜ 手元のチーム %d ｜ 網 %d"), GS->Elapsed(), s, OwnT >= 0 ? TEXT("取り返し") : TEXT("無制圧から"), OwnT, CapT, XGearCCCfg::LocalTeam(W), int32(GetNetMode()));
 		}
-		else if (Owner >= 0) { GlowTbFrom[s] = Owner; }
+		else if (OwnT >= 0) { GlowTbFrom[s] = OwnT; }
 		const bool bTb = GlowTbFrom[s] >= 0;
 		const int32 k = (s == 0) ? 0 : 1;
 		const float NS = CvNs[k] ? CvNs[k]->GetFloat() : (k == 0 ? 4.f : 3.f), CS = CvCs[k] ? CvCs[k]->GetFloat() : (k == 0 ? 6.f : 5.f);
@@ -1422,7 +1422,7 @@ void AXGearCCBoardView::TickGlowMix()
 		if (FMath::FloorToInt(GlowPhase[s]) != FMath::FloorToInt(Prev))
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-GLOWMIX] t=%.2f 場所 %d（0 コア・1 / 2 サブ拠点）%s: 1 往復 %.2f 秒（残り %.1f / %.1f 秒・今の周期 %.2f 秒）｜ 持ち主 %d・制圧している側 %d・元の持ち主 %d"),
-			       GS->Elapsed(), s, bTb ? TEXT("取り返し") : TEXT("無制圧から"), GlowWrapT[s], Rem, Full, T, Owner, Cap, GlowTbFrom[s]);
+			       GS->Elapsed(), s, bTb ? TEXT("取り返し") : TEXT("無制圧から"), GlowWrapT[s], Rem, Full, T, OwnT, CapT, GlowTbFrom[s]);
 			GlowWrapT[s] = 0.f;
 		}
 		const float Base = 0.5f - 0.5f * FMath::Cos(6.2831853f * GlowPhase[s]);
