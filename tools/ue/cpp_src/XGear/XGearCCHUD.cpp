@@ -836,10 +836,12 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.72f));
 		Text(W * 0.5f, H * 0.08f, TEXT("ロールを選ぶ（1〜5）"), Wt, 1.6f, true);
 		Text(W * 0.5f, H * 0.15f, TEXT("同じチームでロールは被らない ・ 選んだロールを持つ味方の bot は、空いた役へ譲る"), Dim, 1.f, true);
-		const float Cw = W * 0.17f, Ch = H * 0.56f, Gap = W * 0.012f;
+		// 🔴 β P2: 部品の見え = 札の枠 U71 の上下の飾り（札の幅で 1 割弱の高さ）の内に字を収める = 札を縦に伸ばし（0.56 → 0.62）、字を飾りの下へ（Oy）・間を詰める（Ky）
+		const float Cw = W * 0.17f, Ch = H * (bParts ? 0.62f : 0.56f), Gap = W * 0.012f;
+		const float Oy = bParts ? H * 0.072f : 0.f, Ky = bParts ? 0.92f : 1.f;
 		TArray<FBox2D> HitB;
 		TArray<int32> HitA;
-		const float X0 = W * 0.5f - (5.f * Cw + 4.f * Gap) * 0.5f, Y0 = H * 0.22f;
+		const float X0 = W * 0.5f - (5.f * Cw + 4.f * Gap) * 0.5f, Y0 = H * (bParts ? 0.19f : 0.22f);
 		static const TCHAR* Lab[4] = { TEXT("火力"), TEXT("耐久"), TEXT("機動"), TEXT("支援") };
 		for (int32 r = 0; r < 5; ++r)
 		{
@@ -858,16 +860,17 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			}
 			HitB.Add(FBox2D(FVector2D(Xc, Y0), FVector2D(Xc + Cw, Y0 + Ch)));   // 🔴 段 6 ①: クリックの枠
 			HitA.Add(r + 1);
-			Text(Xc + Cw * 0.5f, Y0 + H * 0.012f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.6f, true);
-			Text(Xc + Cw * 0.5f, Y0 + H * 0.065f, Roles[r].Name, Wt, 1.25f, true);
-			Text(Xc + Cw * 0.5f, Y0 + H * 0.105f, RoleLine(r), Dim, 1.f, true);
+			if (bParts) { Text(Xc + Cw * 0.16f, Y0 + Oy + H * 0.004f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.25f, true); }   // 番号 = 名前の左（真ん中の上は飾り）
+			else { Text(Xc + Cw * 0.5f, Y0 + H * 0.012f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.6f, true); }
+			Text(Xc + Cw * 0.5f, Y0 + Oy + H * (bParts ? 0.004f : 0.065f), Roles[r].Name, Wt, 1.25f, true);
+			Text(Xc + Cw * 0.5f, Y0 + Oy + H * (bParts ? 0.044f : 0.105f), RoleLine(r), Dim, 1.f, true);
 			static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
-			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * 0.07f, Y0 + H * (0.155f + 0.038f * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkill(r, k)), Wt, 0.92f, false); }
-			Text(Xc + Cw * 0.07f, Y0 + H * 0.27f, FString::Printf(TEXT("特性  %s"), RoleTrait(r)), Dim, 0.88f, false);
+			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * (bParts ? 0.12f : 0.07f), Y0 + Oy + H * ((bParts ? 0.090f : 0.155f) + 0.038f * Ky * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkill(r, k)), Wt, 0.92f, false); }
+			Text(Xc + Cw * (bParts ? 0.12f : 0.07f), Y0 + Oy + H * (bParts ? 0.200f : 0.27f), FString::Printf(TEXT("特性  %s"), RoleTrait(r)), Dim, 0.88f, false);
 			const float Vals[4] = { Roles[r].Fire * XGearCCCfg::BalDmgK(r), Roles[r].Dur, Roles[r].Mob, Roles[r].Sup };   // 🔴 監査 段 7 a L-2: 火力の棒は数の調整の倍率を追う
 			for (int32 k = 0; k < 4; ++k)
 			{
-				const float By = Y0 + H * (0.33f + 0.04f * float(k));
+				const float By = Y0 + Oy + H * ((bParts ? 0.248f : 0.33f) + 0.04f * Ky * float(k));
 				Text(Xc + Cw * 0.07f, By, Lab[k], Dim, 0.88f, false);
 				const float Bx = Xc + Cw * 0.34f, Bw = Cw * 0.58f;
 				Box(Bx, By + H * 0.007f, Bw, H * 0.012f, FLinearColor(0.20f, 0.22f, 0.26f, 0.9f));
@@ -877,7 +880,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			{
 				if (*It != Me && !It->IsPlayerControlled() && It->Team == Mine && It->RoleIdx == r)
 				{
-					Text(Xc + Cw * 0.5f, Y0 + Ch - H * 0.045f, FString::Printf(TEXT("選ぶと %s（bot）が譲る"), *It->NameTag), Dim, 0.85f, true);
+					Text(Xc + Cw * 0.5f, Y0 + Ch - H * (bParts ? 0.115f : 0.045f), FString::Printf(TEXT("選ぶと %s（bot）が譲る"), *It->NameTag), Dim, 0.85f, true);
 					break;
 				}
 			}
@@ -890,7 +893,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			const float Bw = W * 0.085f, Bh = H * 0.038f, Bg = W * 0.008f, Bx0 = W * 0.5f - (3.f * Bw + 2.f * Bg) * 0.5f + W * 0.07f;
 			for (int32 Row = 0; Row < 2; ++Row)
 			{
-				const float By = H * (0.800f + 0.047f * float(Row));
+				const float By = H * ((bParts ? 0.828f : 0.800f) + 0.047f * float(Row));
 				const int32 Forced = BotLevelForced(Row == 0 ? Mine : 1 - Mine);   // 監査 β P0 L-3: 試しの口 xgear.CCBotLevelA / B が効いている = 実際の強さを出す（計器に嘘を出さない）
 				const int32 Sel = Forced >= 0 ? Forced : FMath::Clamp(Row == 0 ? Bs.BotLevelAlly : Bs.BotLevelFoe, 0, 2);
 				const FLinearColor Tc = XGearCCCfg::TeamColor(Row == 0 ? Mine : 1 - Mine, Mine);
@@ -908,7 +911,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				}
 			}
 		}
-		Text(W * 0.5f, H * 0.925f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		Text(W * 0.5f, H * (bParts ? 0.938f : 0.925f), KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
 		SetHits(HitB, HitA);
 		return;
 	}
@@ -936,11 +939,11 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		{
 			// 🔴 β P2: 勝ち U72 / 負け U73 の帯を題の後ろに（引き分け = 負けの帯を淡く）
 			const TCHAR* Bid = (GSf->Winner == Mine) ? TEXT("U72") : TEXT("U73");
-			const float Bw = W * 0.36f, Bh = Bw / PartAr(Bid, 1.9f);
-			TexTile(Bid, W * 0.5f - Bw * 0.5f, H * 0.085f - Bh * 0.5f, Bw, Bh, FVector2D(0, 0), FVector2D(1, 1), FLinearColor(1.f, 1.f, 1.f, GSf->Winner < 0 ? 0.5f : 0.95f));
+			const float Bw = W * 0.26f, Bh = Bw / PartAr(Bid, 1.9f);
+			TexTile(Bid, W * 0.5f - Bw * 0.5f, H * 0.118f - Bh * 0.5f, Bw, Bh, FVector2D(0, 0), FVector2D(1, 1), FLinearColor(1.f, 1.f, 1.f, GSf->Winner < 0 ? 0.5f : 0.95f));   // 最初の版 = 0.085 で上が画面の外に切れた
 		}
-		Text(W * 0.5f, H * 0.05f, Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
-		Text(W * 0.5f, H * 0.15f, FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
+		Text(W * 0.5f, H * (bParts ? 0.078f : 0.05f), Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
+		Text(W * 0.5f, H * (bParts ? 0.198f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
 		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）
 		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
 		Box(Gx, Gy, Gw, Gh, FLinearColor(0.06f, 0.07f, 0.10f, 0.9f));
