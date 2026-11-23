@@ -766,6 +766,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 				if (const UStaticMeshSocket* Sk = Pm->FindSocket(FName(TEXT("MechOrigin")))) { Off = -Sk->RelativeLocation; }   // 機体の原点から見た部品の重心
 				C->SetStaticMesh(Pm);
 				for (int32 m = 0; m < C->GetNumMaterials(); ++m) { C->SetMaterial(m, Victim->Body->GetMaterial(0)); }
+				C->SetOverlayMaterial(Victim->TeamRimMID);   // p246: 倒れた機体の色の殻を部品にも（どちらのチームが倒れたかが残る・部品は Nanite でない = 重ね描きが描かれる）
 				FChunk Ck;
 				Ck.Comp = Ci;
 				Ck.bPart = true;
@@ -790,15 +791,16 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			}
 		}
 	}
-	if (!bParts && WreckMesh && WreckMatA && WreckMatF)
+	if (WreckMesh && WreckMatA && WreckMatF)   // p246: 部品が出る時も、結晶の欠片を 4 個 混ぜる（部品だけでは暗くて読めなかった）
 	{
 		FRandomStream Rs(int32(GetTypeHash(Victim->GetName()) ^ uint32(W->GetTimeSeconds() * 977.f)));
-		for (int32 k = 0; k < 7; ++k)
+		for (int32 k = 0; k < (bParts ? 4 : 7); ++k)
 		{
 			int32 Ci = -1;
 			UStaticMeshComponent* C = TakeComp(ChunkPool, Ci, 28);
 			if (!C) { break; }
 			C->SetStaticMesh(WreckMesh);
+			C->SetOverlayMaterial(nullptr);
 			C->SetMaterial(0, Victim->Team == LocalTeam ? WreckMatA.Get() : WreckMatF.Get());
 			FChunk Ck;
 			Ck.Comp = Ci;

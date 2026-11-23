@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v25"   # v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v26"   # v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -400,15 +400,15 @@ P2_HLSL = {
             " float2 c0 = float2(fmod(i0, 8.0), floor(i0 / 8.0)); float2 c1 = float2(fmod(i1, 8.0), floor(i1 / 8.0));"
             " float4 a = Texture2DSample(Tex, TexSampler, (c0 + uv) / 8.0); float4 b = Texture2DSample(Tex, TexSampler, (c1 + uv) / 8.0); float4 s = lerp(a, b, fr);"
             " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
-            " float3 deep = sat * 0.55 + float3(0.07, 0.02, 0.16); float3 mid = sat * GB; float3 hot = lerp(sat, float3(1.0, 1.0, 1.0), 0.70) * GC;"
+            " float3 deep = sat * 0.22 + float3(0.02, 0.005, 0.05); float3 mid = sat * GB; float3 hot = lerp(sat, float3(1.0, 1.0, 1.0), 0.70) * GC;"
             " float3 col = lerp(deep, mid, saturate(s.g * 1.5)); col = lerp(col, hot, saturate(s.r * 1.7)); col += sat * (s.b * 3.0);"
-            " return float4(col, saturate(s.a * 1.2) * PC.a);",
+            " return float4(col, saturate(s.a * 2.6) * PC.a);",
     "TracerS2": "float4 s = Texture2DSample(Tex, TexSampler, saturate(UV));"
                 " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
                 " float3 col = lerp(sat * GB * (0.75 + 0.5 * s.g), float3(1.0, 1.0, 1.0) * GC, saturate(s.r * 1.3));"
                 " return float4(col, saturate(s.a * 1.25) * PC.a);",
 }
-P2_GB = {"Boom": 4.2, "TracerS2": 2.4}
+P2_GB = {"Boom": 3.0, "TracerS2": 2.4}
 P2_GC = {"Boom": 11.0, "TracerS2": 6.5}
 P2_TEX = {"Boom": "T_CC_VfxBoom", "TracerS2": "T_CC_VfxTail"}
 

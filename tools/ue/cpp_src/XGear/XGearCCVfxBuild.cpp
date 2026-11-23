@@ -238,8 +238,8 @@ namespace
 		Add(TEXT("Hit2_Dart"),   { FlashT(110.f, 0.09f), SparksT(9, 0.18f, 0.34f, 600.f, 1600.f, 72.f, 12.f, 20.f, 20.f, 54.f, -500.f), MeshShards(6, 0.50f, 0.90f, 300.f, 800.f, 60.f, 0.10f, 0.20f, -980.f, 0.6f) });
 		Add(TEXT("Hit2_Arc"),    { FlashT(90.f, 0.07f), SparksT(9, 0.16f, 0.30f, 1000.f, 2600.f, 75.f, 10.f, 18.f, 18.f, 50.f, -800.f), MeshShards(3, 0.40f, 0.70f, 250.f, 600.f, 60.f, 0.08f, 0.14f, -980.f, 0.6f) });
 		// ---- p237（xgear.CCFxP1 のビット 16 = 素材つきの版）: 爆発のコマ送りの絵・尾の絵。かけらの粒は減らす（残骸 = 機体の部品が主役）----
-		Add(TEXT("Kill3"),      { BoomT(980.f, 0.80f), BoomT(560.f, 0.50f), FlashT(520.f, 0.12f), SparksT(14, 0.28f, 0.70f, 1200.f, 3400.f, 140.f, 14.f, 24.f, 44.f, 110.f, -600.f),
-		                          MeshShards(10, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.30f, 0.70f, -980.f, 0.6f),
+		Add(TEXT("Kill3"),      { BoomT(760.f, 0.50f), BoomT(420.f, 0.30f), FlashT(520.f, 0.12f), SparksT(14, 0.28f, 0.70f, 1200.f, 3400.f, 140.f, 14.f, 24.f, 44.f, 110.f, -600.f),
+		                          MeshShards(16, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.30f, 0.70f, -980.f, 0.6f),
 		                          SparksT(3, 0.50f, 0.95f, 1600.f, 4200.f, 4.f, 40.f, 120.f, 70.f, 240.f, 0.f),
 		                          SparksT(10, 1.40f, 2.60f, 80.f, 320.f, 60.f, 10.f, 6.f, 18.f, 12.f, 160.f) });
 		Add(TEXT("Hit3_Pulse"),  { BoomT(150.f, 0.26f), SparksT(10, 0.20f, 0.42f, 700.f, 2000.f, 75.f, 12.f, 22.f, 22.f, 60.f, -700.f), MeshShards(4, 0.50f, 0.95f, 250.f, 650.f, 65.f, 0.10f, 0.20f, -980.f, 0.6f) });
