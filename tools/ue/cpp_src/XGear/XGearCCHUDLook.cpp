@@ -369,6 +369,13 @@ void AXGearCCHUD::LookFrameEnd()
 	if (!bLookFrameOpen)
 	{
 		if (HudW) { HudW->ClearList(); }   // 見えが 2 でない・HUD を描かない・試合でない = ウィジェットは空
+		if (!GXGearCCHudAreaTag.IsEmpty())
+		{
+			// 🔴 p271（§5v-2 の計器の穴）: HUD を切った枚 = 一覧が空 = 面積 0 をこの枚の名前で出す（b270 は次の描いた枚の値がこの名前に付いた = 陰性対照が出なかった）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-AREA] 見え %d（%s）: 画面の 0.0%% = 定位置 0.0%% + 機体に付く印だけ 0.0%% ｜ 中央の域 0.0%%（うち定位置 0.0%%）｜ HUD を描いていない（一覧が空 = 陰性対照）"),
+			       XGearCCCfg::HudLook(), *GXGearCCHudAreaTag);
+			GXGearCCHudAreaTag.Reset();
+		}
 		return;
 	}
 	bLookFrameOpen = false;
