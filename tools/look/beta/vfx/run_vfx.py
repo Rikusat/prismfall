@@ -23,6 +23,15 @@ SCENES = [("kf006", "xgear.CCVfxDo killfoe", 0.06), ("kf030", "xgear.CCVfxDo kil
           ("vf004", "xgear.CCVfxDo volleyfoe", 0.04), ("vf008", "xgear.CCVfxDo volleyfoe", 0.08)]
 # 名前で頼んだときだけ入る場面（--scenes idle,…）: 何も起きていない板（機体の色分けを見る = docs/93 P1 3 つ目）
 SCENES_EXTRA = [("idle", "xgear.CCVfxDo place", 0.60)]
+# p252: skill scenes (asked by name with --scenes). The rig command skill:<key>:<role>[:<hold s>] presses the local pawn's skill key through the product input path.
+#   name = <role letter a/d/s/o/j><key q/e/f/a><time>. After a long-lived skill (wall 8 s, fields 5-8 s, drone, clones) the next wait is 9.5 s.
+SCENES_EXTRA += [("aq025", "xgear.CCVfxDo skill:q:0", 0.25), ("aq050", "xgear.CCVfxDo skill:q:0", 0.50), ("ae040", "xgear.CCVfxDo skill:e:0", 0.40), ("af020", "xgear.CCVfxDo skill:f:0", 0.20),
+                 ("dq150", "xgear.CCVfxDo skill:q:1:0.3", 1.50), ("de080", "xgear.CCVfxDo skill:e:1", 0.80), ("df080", "xgear.CCVfxDo skill:f:1", 0.80),
+                 ("sq100", "xgear.CCVfxDo ally:14:2|xgear.CCVfxDo skill:q:2:2.0", 1.00), ("se120", "xgear.CCVfxDo foe:14:0|xgear.CCVfxDo skill:e:2:2.0", 1.20), ("sf080", "xgear.CCVfxDo skill:f:2", 0.80),
+                 ("oa150", "xgear.CCVfxDo skill:alt:3", 1.50), ("oq035", "xgear.CCVfxDo skill:q:3", 0.35), ("oe100", "xgear.CCVfxDo skill:e:3", 1.00),
+                 ("of120", "xgear.CCVfxDo skill:f:3", 1.20), ("of165", "xgear.CCVfxDo skill:f:3", 1.65), ("of185", "xgear.CCVfxDo skill:f:3", 1.85),
+                 ("jq050", "xgear.CCVfxDo skill:q:4", 0.50), ("je020", "xgear.CCVfxDo skill:e:4", 0.20), ("jf050", "xgear.CCVfxDo skill:f:4", 0.50)]
+LONG_AFTER = ("dq", "de", "df", "sf", "oe", "oa", "jq", "jf", "of")
 
 
 def main():
@@ -59,17 +68,20 @@ def main():
     # p251: the shard shape switch (xgear.CCFxShard) stays set, so every look writes it. p7o / p23o = the previous opaque hex shards
     look_cmd = {k: v + "|xgear.CCFxShard 1" for k, v in look_cmd.items()}
     look_cmd["p7o"] = look_cmd["p7"].replace("xgear.CCFxShard 1", "xgear.CCFxShard 0")
+    look_cmd["p15"] = look_cmd["p7"].replace("xgear.CCFxP1 7", "xgear.CCFxP1 15")   # p252: + skill effects (bit 8)
     look_cmd["p23o"] = look_cmd["p23"].replace("xgear.CCFxShard 1", "xgear.CCFxShard 0")
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
     prev_kill = True   # ランの始め・見えの切り替えの直後も長く待つ
+    prev_long = False
     for lk in a.looks.split(","):
         for name, cmd, t in scenes:
             # 待つだけの状態: 撃破の後は残骸が 5.5 秒まで残る = 6.5 秒待つ（r2 = 前の場面の残骸が次の枚に写った = 批評役が「誰も倒れていないのに残骸」と書いた）
-            wait = 6.5 if prev_kill else 3.2
+            wait = 9.5 if prev_long else (6.5 if prev_kill else 3.2)
             B.append("%s|xgear.CCFrameABSettleOnce %.1f" % (look_cmd[lk], wait)); states.append("%s:wait_%s" % (lk, name))
             prev_kill = "kill" in cmd
+            prev_long = name[:2] in LONG_AFTER
             B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (look_cmd[lk], cmd, t)); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
     for f in ("done.txt",):
