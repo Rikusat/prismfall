@@ -1293,7 +1293,6 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Me->Sk = FXGearCCSkillState();
 		Me->Sk.Ult = 100.f;
 		Me->Sk.EN = 100.f;
-		if (Me->Move) { Me->Move->DashCdT = 0.f; }
 		Me->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
 		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());

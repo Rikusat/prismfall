@@ -199,8 +199,8 @@ DRAW = r'''	// ════ p252: スキルごとの効果の、時間で消え�
 						const FVector Fo = Ht * float(s) * 1.02f;
 						const FVector BL = Cn - Hw + Fo, BR = Cn + Hw + Fo;
 						const FVector Apex = Cn + Hw * Sh + Fo + Uh * 0.985f;
-						const FVector Mid = Cn + Hw * (Sh * 0.5f) + Fo + Uh * 0.55f;
-						LineF(BL + Uh * 0.18f, Mid); LineF(BR + Uh * 0.30f, Mid); LineF(Mid, Apex);   // Λ 形の稜
+						const FVector MidP = Cn + Hw * (Sh * 0.5f) + Fo + Uh * 0.55f;
+						LineF(BL + Uh * 0.18f, MidP); LineF(BR + Uh * 0.30f, MidP); LineF(MidP, Apex);   // Λ 形の稜
 						LineF(BL + Uh * 0.80f, Apex); LineF(BR + Uh * 0.72f, Apex);                   // 頂の山
 					}
 				}
