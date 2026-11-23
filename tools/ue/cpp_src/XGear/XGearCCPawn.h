@@ -345,8 +345,6 @@ private:
 	float BaseArmCm = 300.f, BaseFovDeg = 88.f, BasePitchDeg = -8.f;   // ApplyCameraCfg が書く（エイムとブーストの画面側の基底）
 	FVector BasePivotRel = FVector::ZeroVector;   // 🔴 §5t: アームの根の相対位置（ApplyCameraCfg が書く = スコープを抜けたらここへ戻す）
 	bool bScopePivotDirty = false;
-	FVector BasePivotRel = FVector::ZeroVector;   // 🔴 §5t: アームの根の相対位置（ApplyCameraCfg が書く = スコープを抜けたらここへ戻す）
-	bool bScopePivotDirty = false;
 	float AimLogT = 0.f;
 	float CapRetryT = 0.f;
 	bool bPrevMMB = false;

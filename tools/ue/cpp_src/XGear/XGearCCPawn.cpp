@@ -938,7 +938,7 @@ void AXGearCCPawn::TickAim(float Dt)
 			MX = PC->PlayerInput->GetRawKeyValue(EKeys::MouseX);
 			MY = PC->PlayerInput->GetRawKeyValue(EKeys::MouseY);
 		}
-		if (ScopeVis > 0.f) { const float Sk = ScopeSensK(); MX *= Sk; MY *= Sk; }   // 🔴 §5t: スコープの間は画角の比で感度を下げる（同じ量のマウスで画面の同じ割合が動く）
+		if (ScopeVis > 0.f) { const float SensK = ScopeSensK(); MX *= SensK; MY *= SensK; }   // 🔴 §5t: スコープの間は画角の比で感度を下げる（同じ量のマウスで画面の同じ割合が動く）
 		const bool bMMB = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
 		if (bMMB && !bPrevMMB) { AimRecenter(); }
 		bPrevMMB = bMMB;
