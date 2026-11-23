@@ -1950,16 +1950,6 @@ void AXGearCCPawn::TickFireInput()
 		Move->bSkillF = (Ct >= 10.f && Ct < 10.3f);
 		Move->bSkillE = (Ct >= 11.f && Ct < 11.8f);
 	}
-#if !UE_BUILD_SHIPPING
-	if (RigSkillUntil > GetWorld()->GetTimeSeconds())
-	{
-		// p252: 撮るリグがスキルの鍵を押す（製品の入力の道 = 入力の欄を書くだけ）
-		if (RigSkillMask & 1) { Move->bSkillQ = true; }
-		if (RigSkillMask & 2) { Move->bSkillE = true; }
-		if (RigSkillMask & 4) { Move->bSkillF = true; }
-		if (RigSkillMask & 8) { Move->bSkillAlt = true; }
-	}
-#endif
 	Move->FireYawDeg = R.Yaw;
 	Move->FirePitchDeg = R.Pitch;
 	if (XGearCCSimStat::NetAutoSkillMode() == 3)
@@ -2637,6 +2627,19 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SetDrive(0.f, 0.f, true);   // 置いてあるだけの機体は動かない（bot は C-3）
 		}
 	}
+#if !UE_BUILD_SHIPPING
+	if (Move && RigSkillMask != 0)
+	{
+		// p252b: 撮るリグがスキルの鍵を押す（入力の欄を書くだけ）。框のリグは自機を止める = 入力を読む関数が走らないので、ここで書いて、押し終わりで戻す
+		const bool bRigOn = RigSkillUntil > GetWorld()->GetTimeSeconds();
+		if (RigSkillMask & 1) { Move->bSkillQ = bRigOn; }
+		if (RigSkillMask & 2) { Move->bSkillE = bRigOn; }
+		if (RigSkillMask & 4) { Move->bSkillF = bRigOn; }
+		if (RigSkillMask & 8) { Move->bSkillAlt = bRigOn; }
+		if (bRigDriven) { Move->FireYawDeg = float(GetActorRotation().Yaw); Move->FirePitchDeg = -3.f; }   // 狙う向き = 機体の向き・少し下（床を指す技）
+		if (!bRigOn) { RigSkillMask = 0; }
+	}
+#endif
 	if (bMe)
 	{
 		TickMouseCapture();
