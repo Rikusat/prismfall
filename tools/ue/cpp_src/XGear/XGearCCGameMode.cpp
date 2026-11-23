@@ -84,7 +84,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
-	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）。既定 0"));
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
 static int32 GXGearCCShotEvent = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));

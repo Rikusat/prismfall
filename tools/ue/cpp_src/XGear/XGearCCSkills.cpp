@@ -12,6 +12,12 @@
 #include "XGearCCWall.h"
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
+#include "HAL/IConsoleManager.h"
+// 🔴 β P2（docs/94 U45・監査 β P2）: 自分が見られている（NetSkill.SeenBits）を配るか。1 = 既定 / 0 = 配らない（前の作りへ戻す口 = 見えを 2 に戻してもビットは届くため）
+static int32 GXGearCCSeenBits = 1;
+static FAutoConsoleVariableRef CVarXGearCCSeenBits(TEXT("xgear.CCSeenBits"), GXGearCCSeenBits,
+	TEXT("CC β P2（サーバー）: 自分が見られている = NetSkill.SeenBits（持ち主だけ・1 印 / 2 ドローン）を配る。既定 1・0 = 配らない"), ECVF_Cheat);
+static bool XGearCCSeenBitsOn() { return GXGearCCSeenBits != 0; }
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
 #include "Engine/World.h"
@@ -1577,7 +1583,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		{
 			// 🔴 β P2（docs/94 U45）: 自分が見られている = 敵の器の印（MarkFor = 分身を撃った・スキャン / ドローンも印を付ける）・張り付いたドローン。変わり目だけ書く（持ち主だけ）
 			uint8 Seen = 0;
-			if (!P->bDead && !P->bIsDecoy)
+			if (!P->bDead && !P->bIsDecoy && XGearCCSeenBitsOn())   // 監査 β P2: 配る側で止める口（xgear.CCSeenBits 0 = 配らない = 戻す）
 			{
 				if (const AXGearCCTeamState* Tf = TeamSt[FMath::Clamp(1 - P->Team, 0, 1)].Get()) { if (Tf->IsMarked(P, Now())) { Seen |= 1; } }
 				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } }

@@ -473,6 +473,7 @@
   "NetSkill",
   "Revealed",
   "ScanSeen",
+  "SeenBits",
   "SkillCd",
   "SkillState",
   "UltCharge",

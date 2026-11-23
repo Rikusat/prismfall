@@ -853,14 +853,14 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		// 🔴 β P2: 枠と印は道の折れ線と線の上（一覧の Over）。順 = 枠 → コア → サブ拠点 → 自機
 		LTex(Fx, Fy, Fw, Fh, TEXT("U61"), FLinearColor::White, 0.f, true);
 		const float Sk = H * 0.032f;   // 印の大きさ（1080p で 35 px）
-		if (HasPart(TEXT("U62"))) { const FVector2D Qc = ToMap(FVector2D::ZeroVector); LIcon(Qc.X, Qc.Y, Sk * 1.15f, TEXT("U62"), CoreC, 0.85f, 1.15f, 0.f, true); }
+		if (HasPart(TEXT("U62"))) { const FVector2D Qc = ToMap(FVector2D::ZeroVector); LIcon(Qc.X, Qc.Y, Sk * 1.15f, TEXT("U62"), CoreC, 0.85f, 1.15f, 0.f, false); }   // 監査 β P2: 線の下 = コアの近くの敵の ▽ を隠さない
 		int32 Ks2 = 0;
 		for (const FXGearCCSite& St : B->Sites)
 		{
 			if (St.Kind != TEXT("sub")) { continue; }
 			const int8 O = Ks2 == 0 ? G->SubOwner0 : G->SubOwner1;
 			const FLinearColor C = O >= 0 ? XGearCCCfg::TeamColor(O, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f);
-			if (HasPart(TEXT("U63"))) { const FVector2D Qs = ToMap(St.P); LIcon(Qs.X, Qs.Y, Sk, TEXT("U63"), C, 0.85f, 1.1f, 0.f, true); }
+			if (HasPart(TEXT("U63"))) { const FVector2D Qs = ToMap(St.P); LIcon(Qs.X, Qs.Y, Sk, TEXT("U63"), C, 0.85f, 1.1f, 0.f, false); }
 			++Ks2;
 		}
 		if (bSelfPart)
