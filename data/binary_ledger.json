@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 396,
-  "total_bytes": 11167969084
+  "count": 402,
+  "total_bytes": 11185314656
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -3180,6 +3180,54 @@
    "sha256": "6255ea4692e97ef27330304fb96fd650f9111f868cd585fcf2802d42823930e5",
    "head_sha256": "6653ec0fdac7ad254d1606775206111bb556ff9649184d336fd2dc3b555d8763",
    "tail_sha256": "9113f8467291d2593cc8195ef85400625b14f3b41030a7d9d64d11cd9a906899",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/bizudpgothic/BIZUDPGothic-Bold.ttf": {
+   "bytes": 4640596,
+   "sha256": "30eba52fc837e8b62c97d4b82e6706583149fb7294e3712dd71a655eaea80a90",
+   "head_sha256": "f8f64092c7beb3ee46c6accfb0fc8b767356621782a61a1698958d4511217868",
+   "tail_sha256": "2848a329ac012394d2e9dc697b96ff556d5c76e14440339411b6b5e35a0bd094",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/bizudpgothic/BIZUDPGothic-Regular.ttf": {
+   "bytes": 4669688,
+   "sha256": "258d7156c165f2ff774b6efee637c22c3b950de0d8a10e501137061bc8085d01",
+   "head_sha256": "fc7848ead7b34f88c2e9fc2fed1c8885f37f81665d1df617d629e812fcab9663",
+   "tail_sha256": "35174b5ef7ddf1da176307ab400d8471ec6a8d640bae85723e4c4334e9f05507",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/mplus1p/MPLUS1p-Light.ttf": {
+   "bytes": 1767184,
+   "sha256": "e39fa39f8556c3fdf47e01f68915d8d17936107f33fbead6b1b40fcf605c118c",
+   "head_sha256": "01fcf3d8f30135fc7270677f75de2a584932be8fab12e6b1ed58e607d1388b52",
+   "tail_sha256": "844909404f59e6b6e3613bb5879ef5466a0fbe660467a65bdf292bd7bbad7d9c",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/mplus1p/MPLUS1p-Medium.ttf": {
+   "bytes": 1758908,
+   "sha256": "28b2f52a40ae988064810b71d67e127df75a16e08d7df4e192d1006e4075394f",
+   "head_sha256": "25e6885571ba5f25ead43376ce62fb150babe896a2dbbbf2da0a2abc3c8dd7b7",
+   "tail_sha256": "c7f9046a1da9e4ba00c4cfffcfd8dea1ce1f9787a28dc73072004ad3b6e7ab10",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/zenkakugothicnew/ZenKakuGothicNew-Light.ttf": {
+   "bytes": 2181020,
+   "sha256": "ad4e9733f96397ed0c99c295d9b3b56e39a0e0bc02b0ac56ce3ade7793a1eef1",
+   "head_sha256": "152ff24819b6f59ba37603edcf7f11375877f6f6964c2b6a0297e2a99d7ddcca",
+   "tail_sha256": "491660036674600ae79b552f93f808e1ba7e4537203015b4ab8db67f9563a85e",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/zenkakugothicnew/ZenKakuGothicNew-Medium.ttf": {
+   "bytes": 2328176,
+   "sha256": "651a3f7280b7f36262601ee76d8388a8dc4372dcc67aff025a608939a562b525",
+   "head_sha256": "f5eae242d2fa06a3e68b163a37ca847d85539fe48dc14da5962135d15f3c5867",
+   "tail_sha256": "3529ef3a9018a1f243627b9bbe34d472f48e97b6b6ccfb0696eec3b3e16026b8",
    "class": "build",
    "recover": "font"
   },

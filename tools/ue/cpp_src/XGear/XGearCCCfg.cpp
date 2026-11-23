@@ -19,9 +19,9 @@
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
-static int32 GXGearCCHudLook = 3;   // 🔴 β P2（Ric 2026-11-23・docs/94）: 部品の見えを既定に（推し・戻す = xgear.CCHudLook 2）
+static int32 GXGearCCHudLook = 4;   // 🔴 β P2（Ric 2026-11-24・docs/78 §5u）: ガラスの見えを既定に（推し・戻す = xgear.CCHudLook 3 = 部品の見え / 2 = 前の UMG の見え）
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
-	TEXT("CC: 試合の HUD の見え（3 = 既定 = 部品の見え〔β P2・docs/94 = Ric の UI の部品〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え = 定位置だけ）"));
+	TEXT("CC: 試合の HUD の見え（4 = 既定 = ガラスの見え〔§5u = 上の部品はガラスの板・言葉は印と色・書体の組 xgear.CCHudFontSet〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
 static int32 GXGearCCFxLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
 	TEXT("CC: 効果の見え（2 = 既定 = Niagara の効果〔砲口・当たり・撃破〕+ 帯と見せ弾は 1 の形 / 1 = 面と筋だけ・カメラの近くで細く / 0 = 最初）"));
@@ -276,7 +276,8 @@ void SettingsButton(int32 Which)
 }
 
 // ════ 🔴 段 6: CC の HUD の書体 ════
-UFont* HudFont()
+// 前の書体（Roboto + 日本語の置き場の書体）= 見え 3 まで・書体の組 0・候補の書体が無いときの落ち先
+static UFont* HudFontBase()
 {
 	static UFont* GFont = nullptr;
 	static bool bLogged = false;
@@ -315,11 +316,11 @@ UFont* HudFont()
 
 // 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 名札の細い書体 = 欧文 Roboto-Light（エンジン同梱）+ 日本語 Content/XGearFonts/XGearJPLight.ttf
 //    （= assets/fonts/NotoSansJP-Light.ttf を xgear_ready.py が写した物・SIL OFL 1.1）。無ければ Regular の書体へ落ちて 1 回だけ 🔴（黙って落ちない）
-UFont* HudFontLight()
+static UFont* HudFontLightBase()
 {
 	static UFont* GFontL = nullptr;
 	static bool bTriedL = false;
-	UFont* Reg = HudFont();
+	UFont* Reg = HudFontBase();
 	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
 	if (GXGearCCHudFont == 0 || !Base || !Reg) { return Reg; }
 	if (GFontL) { return GFontL; }
@@ -348,6 +349,64 @@ UFont* HudFontLight()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] 名札の書体（Light）= 欧文 %s + 日本語 %s（置き場 Content/XGearFonts の書体）・大きさ %d"),
 		   *FPaths::GetCleanFilename(RbL), *FPaths::GetCleanFilename(JpL), F->LegacyFontSize);
 	return GFontL;
+}
+
+// 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組の候補（Google Fonts の OFL・ready が Content/XGearFonts/cand へ写す）
+static int32 GXGearCCHudFontSet = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudFontSet(TEXT("xgear.CCHudFontSet"), GXGearCCHudFontSet,
+	TEXT("CC β P2: 見え 4 の書体の組（1 = A Tomorrow + M PLUS 1p〔既定 = CC の推し〕/ 2 = B Chakra Petch + Zen Kaku Gothic New / 3 = C Barlow Semi Condensed + BIZ UDPGothic / 0 = 前の書体 Roboto + Noto Sans JP）"));
+int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 3); }
+UFont* HudFontOfSet(int32 Set, int32 Face)
+{
+	Set = FMath::Clamp(Set, 0, 3);
+	Face = FMath::Clamp(Face, 0, 2);
+	if (Set == 0) { return Face == 1 ? HudFontLightBase() : HudFontBase(); }
+	static UFont* GSet[4][3] = {};
+	static bool bTried[4][3] = {};
+	if (GSet[Set][Face]) { return GSet[Set][Face]; }
+	UFont* Fallback = Face == 1 ? HudFontLightBase() : HudFontBase();
+	if (bTried[Set][Face]) { return Fallback; }
+	bTried[Set][Face] = true;
+	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
+	if (!Base) { return Fallback; }
+	// [組][字の種類] = 欧字 / 日本語（数字の字は欧字だけ = 数字は必ず欧字の書体で描く）
+	static const TCHAR* Lat[4][3] = { {}, { TEXT("Tomorrow-SemiBoldItalic.ttf"), TEXT("Tomorrow-Light.ttf"), TEXT("Tomorrow-BoldItalic.ttf") },
+	                                  { TEXT("ChakraPetch-SemiBoldItalic.ttf"), TEXT("ChakraPetch-Light.ttf"), TEXT("ChakraPetch-BoldItalic.ttf") },
+	                                  { TEXT("BarlowSemiCondensed-SemiBoldItalic.ttf"), TEXT("BarlowSemiCondensed-Light.ttf"), TEXT("BarlowSemiCondensed-BoldItalic.ttf") } };
+	static const TCHAR* Jp[4][2] = { {}, { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("ZenKakuGothicNew-Medium.ttf"), TEXT("ZenKakuGothicNew-Light.ttf") },
+	                                 { TEXT("BIZUDPGothic-Regular.ttf"), TEXT("BIZUDPGothic-Regular.ttf") } };
+	const FString Dir = FPaths::ProjectContentDir() / TEXT("XGearFonts") / TEXT("cand");
+	const FString L = Dir / Lat[Set][Face];
+	const FString J = Dir / Jp[Set][Face == 1 ? 1 : 0];
+	if (!IFileManager::Get().FileExists(*L) || !IFileManager::Get().FileExists(*J))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 書体の組 %d の字 %d が無い（%s / %s）= 前の書体で描く（assets/fonts/cand を置いて xgear_ready.py）"), Set, Face, *L, *J);
+		return Fallback;
+	}
+	UFont* F = NewObject<UFont>(GetTransientPackage(), *FString::Printf(TEXT("XGearCCHudFontSet%d_%d"), Set, Face));
+	F->AddToRoot();
+	F->FontCacheType = EFontCacheType::Runtime;
+	F->LegacyFontSize = Base->LegacyFontSize;
+	FTypefaceEntry& D = F->CompositeFont.DefaultTypeface.Fonts.AddDefaulted_GetRef();
+	D.Name = TEXT("Regular");
+	D.Font = FFontData(L, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	FTypefaceEntry& Fb = F->CompositeFont.FallbackTypeface.Typeface.Fonts.AddDefaulted_GetRef();
+	Fb.Name = TEXT("Regular");
+	Fb.Font = FFontData(J, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	GSet[Set][Face] = F;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] 書体の組 %d・字 %d（0 字 / 1 名札 / 2 数字）= 欧字 %s + 日本語 %s"), Set, Face, Lat[Set][Face], *FPaths::GetCleanFilename(J));
+	return F;
+}
+// 🔴 β P2（§5u-2）: 見え 4 のときは、画面に直に描く字（導線の画面・得点表）も書体の組で描く = 前の書体（Noto Sans JP + Roboto）を画面から外す
+UFont* HudFont()
+{
+	if (GXGearCCHudFont != 0 && HudLook() >= 4 && HudFontSet() > 0) { return HudFontOfSet(HudFontSet(), 0); }
+	return HudFontBase();
+}
+UFont* HudFontLight()
+{
+	if (GXGearCCHudFont != 0 && HudLook() >= 4 && HudFontSet() > 0) { return HudFontOfSet(HudFontSet(), 1); }
+	return HudFontLightBase();
 }
 }   // namespace XGearCCCfg
 

@@ -82,12 +82,17 @@ void AXGearCCHUD::DrawHUD()
 		{
 			if (SeqIdx >= 0 && AccN > 0 && Vals.IsValidIndex(SeqIdx))
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ-MS] 段 %d 見え %s ｜ フレーム %d・%.2f 秒 ｜ frame_ms %.3f・game_ms %.3f・render_ms %.3f・gpu_ms %.3f ｜ 33 ms 超 %d"),
-				       SeqIdx, *Vals[SeqIdx], AccN, AccSec, AccSec / AccN * 1000.0, AccGame / AccN, AccRender / AccN, AccGpu / AccN, AccH33);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ-MS] 段 %d 見え %s ｜ フレーム %d・%.2f 秒 ｜ frame_ms %.3f・game_ms %.3f・render_ms %.3f・gpu_ms %.3f ｜ 33 ms 超 %d ｜ ガラスの板 %d・ぼかし %d"),
+				       SeqIdx, *Vals[SeqIdx], AccN, AccSec, AccSec / AccN * 1000.0, AccGame / AccN, AccRender / AccN, AccGpu / AccN, AccH33, HudW ? HudW->NumGlass() : -1, HudW ? HudW->NumBlur() : -1);
 			}
 			AccSec = AccGame = AccRender = AccGpu = 0.0; AccN = AccH33 = 0; StepT0 = NowS;
 			SeqIdx = Idx;
-			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudLook"))) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
+			// 🔴 β P2（§5u-1 ぼかしの重さ）: 「4b0」= 見え 4 でぼかさない / 「4」= ぼかす（既定）
+			FString Lk = Vals[Idx], Bl = TEXT("1");
+			int32 Bi = INDEX_NONE;
+			if (Lk.FindChar(TEXT('b'), Bi)) { Bl = Lk.Mid(Bi + 1); Lk = Lk.Left(Bi); }
+			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudLook"))) { Cv->Set(FCString::Atoi(*Lk), ECVF_SetByConsole); }
+			if (IConsoleVariable* Cb = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudBlur"))) { Cb->Set(FCString::Atoi(*Bl), ECVF_SetByConsole); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → xgear.CCHudLook %s（段 %d）"), FPlatformTime::Seconds() - SeqT0, *Vals[Idx], Idx);
 		}
 	}
@@ -160,16 +165,17 @@ void AXGearCCHUD::DrawHUD()
 			}
 			// ---- 🔴 段 6（docs/89 §7.2・17 項の 17）: 中央上の知らせの行（2.5 秒ずつ順に）= 変わり目を手元で拾う。機械の読み = [CC-EVENT] ----
 			{
-				auto Push = [&](const FString& Sx)
+				auto Push = [&](const FString& Sx, int32 Kd, int32 Va, int32 Vb)
 				{
 					EventQ.Add(TPair<FString, float>(Sx, 2.5f));
+					EventK.Add(FIntVector(Kd, Va, Vb));   // 🔴 β P2（§5u-3）: 見え 4 は種類から印で描く（字と [CC-EVENT] の行は前のまま）
 					UE_LOG(LogTemp, Warning, TEXT("[CC-EVENT] t=%.2f %s"), GSm->Elapsed(), *Sx);
 				};
 				if (GSm->MatchStartTime >= 0.f)
 				{
 					if (SeenCoreOwner != -2 && GSm->CoreOwner != SeenCoreOwner)
 					{
-						Push(GSm->CoreOwner < 0 ? FString(TEXT("コアが中立に戻った")) : (GSm->CoreOwner == Mine ? FString(TEXT("コアを取った")) : FString(TEXT("コアを取られた"))));
+						Push(GSm->CoreOwner < 0 ? FString(TEXT("コアが中立に戻った")) : (GSm->CoreOwner == Mine ? FString(TEXT("コアを取った")) : FString(TEXT("コアを取られた"))), 1, GSm->CoreOwner, 0);
 					}
 					SeenCoreOwner = GSm->CoreOwner;
 					const int8 SubNow[2] = { GSm->SubOwner0, GSm->SubOwner1 };
@@ -177,39 +183,40 @@ void AXGearCCHUD::DrawHUD()
 					{
 						if (SeenSub[k] != -2 && SubNow[k] != SeenSub[k] && SubNow[k] >= 0)
 						{
-							Push(FString::Printf(TEXT("サブ拠点 %d を%s"), k + 1, SubNow[k] == Mine ? TEXT("取った") : TEXT("取られた")));
+							Push(FString::Printf(TEXT("サブ拠点 %d を%s"), k + 1, SubNow[k] == Mine ? TEXT("取った") : TEXT("取られた")), 2, k, SubNow[k]);
 						}
 						SeenSub[k] = SubNow[k];
 					}
 					if (!bSeenBridgeWarn && GSm->Elapsed() >= GSm->EndgameAtSec - 20.f && GSm->Elapsed() < GSm->EndgameAtSec && GSm->Phase != EXGearCCPhase::Ended)
 					{
 						bSeenBridgeWarn = true;
-						Push(TEXT("終盤まで 20 秒 — 可動橋が倒れる（床の印の内から離れて）"));
+						Push(TEXT("終盤まで 20 秒 — 可動橋が倒れる（床の印の内から離れて）"), 3, 20, 0);
 					}
 					if (SeenPhase != 255 && uint8(GSm->Phase) != SeenPhase)
 					{
-						if (GSm->Phase == EXGearCCPhase::Endgame) { Push(TEXT("終盤 — 橋 → 落とし口 → コアの内部へ降りられる")); }
-						if (GSm->Phase == EXGearCCPhase::Overtime) { Push(TEXT("延長")); }
+						if (GSm->Phase == EXGearCCPhase::Endgame) { Push(TEXT("終盤 — 橋 → 落とし口 → コアの内部へ降りられる"), 4, 0, 0); }
+						if (GSm->Phase == EXGearCCPhase::Overtime) { Push(TEXT("延長"), 5, 0, 0); }
 					}
 					SeenPhase = uint8(GSm->Phase);
 					if (!bSeenBridge && GSm->BridgeFallTime >= 0.f)
 					{
 						bSeenBridge = true;
-						Push(TEXT("可動橋が倒れる — 下に居ると外へ押し出される"));
+						Push(TEXT("可動橋が倒れる — 下に居ると外へ押し出される"), 6, 0, 0);
 					}
 					for (int32 t = 0; t < 2; ++t)
 					{
 						if (!bSeen100[t] && GSm->TargetScore > 100.f && GSm->Score(t) >= GSm->TargetScore - 100.f)
 						{
 							bSeen100[t] = true;
-							Push(t == Mine ? FString(TEXT("味方 あと 100 P")) : FString(TEXT("相手 あと 100 P")));
+							Push(t == Mine ? FString(TEXT("味方 あと 100 P")) : FString(TEXT("相手 あと 100 P")), 7, t, 0);
 						}
 					}
 				}
 				if (EventQ.Num() > 0)
 				{
 					EventQ[0].Value -= GetWorld()->GetDeltaSeconds();
-					if (EventQ[0].Value <= 0.f) { EventQ.RemoveAt(0); }
+					if (EventQ[0].Value <= 0.f) { EventQ.RemoveAt(0); if (EventK.Num() > 0) { EventK.RemoveAt(0); } }
+					else if (bV2 && LookIsGlass() && EventK.Num() == EventQ.Num()) { DrawGlassEvent(EventK[0].X, EventK[0].Y, EventK[0].Z, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f), Mine); }   // 🔴 §5u-3: 印で
 					else if (bV2) { DrawLookEvent(EventQ[0].Key, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f)); }
 					else { Mid(0.125f, EventQ[0].Key, FLinearColor(1.f, 0.92f, 0.6f, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f))); }
 				}
@@ -390,7 +397,8 @@ void AXGearCCHUD::DrawHUD()
 						const FString NmA = (DistM > 45.f || Ot->NameTag.IsEmpty()) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						const FLinearColor TcA = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
 						const float YA = FMath::Max(Yt - NPxA * 1.45f, H * 0.01f);
-						if (LookNamePx() > 0.f) { LookNameAt(Xc, YA, NmA, TcA); } else { LookTextAt(Xc, YA, NmA, TcA, 1.7f * H / 1080.f, 1); }
+						if (LookIsGlass()) { LookTagAt(Xc, Yt, Ot->RoleIdx, (DistM > 45.f) ? FString() : Ot->NameTag, TcA); }   // 🔴 §5u-3: 役の字 → 紋章（チームの色）+ 名前（45 m の内だけ）
+						else if (LookNamePx() > 0.f) { LookNameAt(Xc, YA, NmA, TcA); } else { LookTextAt(Xc, YA, NmA, TcA, 1.7f * H / 1080.f, 1); }
 						++LookAllyNameN;
 						continue;
 					}
@@ -490,7 +498,8 @@ void AXGearCCHUD::DrawHUD()
 					if (bV2 && BarHP < 0.f)
 					{
 						// 🔴 段 6 b: 役の字（役は機体の姿で全員に見える物 = 名札・HP と違って隠さない）
-						if (LookIsList()) { if (LookNamePx() > 0.f) { LookNameAt(Sp.X, Sp.Y - R - LookNamePx() * 1.45f - H * 0.004f, LookRoleGlyph(Ot->RoleIdx), Tc); }   // p228: 名札の字 = 細い書体・小さく
+						if (LookIsGlass()) { LookTagAt(Sp.X, Sp.Y - R - H * 0.004f, Ot->RoleIdx, FString(), Tc); }   // 🔴 §5u-3: 役の字 → 紋章（相手の色）
+						else if (LookIsList()) { if (LookNamePx() > 0.f) { LookNameAt(Sp.X, Sp.Y - R - LookNamePx() * 1.45f - H * 0.004f, LookRoleGlyph(Ot->RoleIdx), Tc); }   // p228: 名札の字 = 細い書体・小さく
 						                     else { LookTextAt(Sp.X, Sp.Y - R - H * 0.038f, LookRoleGlyph(Ot->RoleIdx), Tc, 1.9f * H / 1080.f, 1); } } else {
 						FCanvasTextItem Gt(FVector2D(Sp.X, Sp.Y - R - H * 0.028f), FText::FromString(LookRoleGlyph(Ot->RoleIdx)), XGearCCCfg::HudFont(), Tc);
 						Gt.bCentreX = true;
@@ -502,7 +511,8 @@ void AXGearCCHUD::DrawHUD()
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						if (LookIsList()) { const FString NmE = (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
+						if (LookIsGlass()) { LookTagAt(Sp.X, By - Bh * 1.2f, Ot->RoleIdx, (bAlly && DistM <= 45.f) ? Ot->NameTag : FString(), Tc); }   // 🔴 §5u-3: 紋章 + 名前は味方だけ（敵の名前は出さない）
+						else if (LookIsList()) { const FString NmE = (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						                     if (LookNamePx() > 0.f) { LookNameAt(Sp.X, By - Bh * 1.2f - LookNamePx() * 1.45f, NmE, Tc); }   // p228: 名札の字 = 細い書体・小さく
 						                     else { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.026f, NmE, Tc, 1.7f * H / 1080.f, 1); } } else {
 						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(bV2 ? FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag) : Ot->NameTag), XGearCCCfg::HudFont(), Tc);
@@ -543,6 +553,13 @@ void AXGearCCHUD::DrawHUD()
 					if (FMath::Abs(Mx - W * 0.5f) < W * 0.07f && FMath::Abs(My - H * 0.5f) < H * 0.09f) { My = H * 0.5f - H * 0.115f; }
 					const float Rm = H * 0.011f;
 					const FLinearColor Md(0.f, 0.f, 0.02f, 0.75f);
+					if (LookIsGlass() && LookIconAt(Mx, My, H * 0.032f, TEXT("U62"), Mc, 0.85f, 0.95f, false))
+					{
+						// 🔴 §5u-3: 「コア」の字 → コアの印（持ち主の色）+ 距離の数だけ
+						LookTextAt(Mx, My + H * 0.020f, FString::Printf(TEXT("%d m"), FMath::RoundToInt(CoreDistM)), Mc, 1.15f * H / 900.f, 1);
+					}
+					else
+					{
 					for (int32 Pass = 0; Pass < 2; ++Pass)
 					{
 						const FLinearColor Cm = Pass == 0 ? Md : Mc;
@@ -551,6 +568,7 @@ void AXGearCCHUD::DrawHUD()
 						DrawLine(Mx, My + Rm, Mx - Rm, My, Cm, Tm); DrawLine(Mx - Rm, My, Mx, My - Rm, Cm, Tm);
 					}
 					LookTextAt(Mx, My + Rm + H * 0.004f, FString::Printf(TEXT("コア %d m"), FMath::RoundToInt(CoreDistM)), Mc, 1.15f * H / 900.f, 1);
+					}
 				}
 			}
 			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（割れて離れる菱形 + 名前）。出せたフレームは中央下の板を出さない（2 度言わない）
@@ -606,6 +624,7 @@ void AXGearCCHUD::DrawHUD()
 								DrawLine(Sk.X - Gk, Sk.Y + Rk + Gk, Sk.X - Rk - Gk, Sk.Y + Gk, Cc, Th);
 								DrawLine(Sk.X - Rk - Gk, Sk.Y - Gk, Sk.X - Gk, Sk.Y - Rk - Gk, Cc, Th);
 							}
+							if (!LookIsGlass())   // 🔴 §5u-3: 見え 4 = 砕けた結晶の印だけ（「撃破」の字と名前は出さない）
 							{
 								// p183: 字を大きく + 暗い下地（白い結晶の前で読める）
 								const FString Ks = FString::Printf(TEXT("撃破  %s"), *Vn);
@@ -663,12 +682,14 @@ void AXGearCCHUD::DrawHUD()
 					}
 					if (Me->KillFlashT > 0.f)
 					{
-						FString Kn = TEXT("撃破");
-						for (int32 i = GSm->KillFeed.Num() - 1; i >= 0; --i) { if (GSm->KillFeed[i].Killer == Me->NameTag && GSm->Now() - GSm->KillFeed[i].Time < 3.f) { Kn = FString::Printf(TEXT("撃破  %s"), *GSm->KillFeed[i].Victim); break; } }
+						FString Kn = TEXT("撃破"), Kv;
+						int32 Kvt = 1 - Me->Team;
+						for (int32 i = GSm->KillFeed.Num() - 1; i >= 0; --i) { if (GSm->KillFeed[i].Killer == Me->NameTag && GSm->Now() - GSm->KillFeed[i].Time < 3.f) { Kn = FString::Printf(TEXT("撃破  %s"), *GSm->KillFeed[i].Victim); Kv = GSm->KillFeed[i].Victim; Kvt = GSm->KillFeed[i].VictimTeam; break; } }
 						const float Sk = ScM * 1.6f;
 						double TWk = 0.0, THk = 0.0;
 						Canvas->StrLen(F, Kn, TWk, THk);
 						if (LookIsList() && bLookKillAnchored) { }   // 🔴 段 7: 相手の位置に出した（2 度言わない）
+						else if (LookIsGlass()) { LookKillPopAt(Cx, H * 0.722f, Kv, Kvt, Me->Team); }   // 🔴 §5u-3: 砕けた結晶 + 倒した相手の紋章（字なし）
 						else if (LookIsList())
 						{
 							const float Wk2 = LookTextW(Kn, Sk);
@@ -762,7 +783,24 @@ void AXGearCCHUD::DrawHUD()
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Sh, Th + 2.f); }
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Ret, Th); }
 		// 🔴 C-4H 段 2: 自由アングルの間 = 照準の下に「進行方向を固定」の札（製品の表示・入っている間だけ）
-		if (Me->IsFreeLookLocked())
+		if (Me->IsFreeLookLocked() && LookIsGlass())
+		{
+			// 🔴 §5u-3: 「自由アングル・進行方向を固定」の字 → 照準の下の錠の印（入っている間だけ）
+			const float Lw = H * 0.016f, Lh = H * 0.012f, Ly = Cy + H * 0.040f, Rr = Lw * 0.32f;
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				const FLinearColor Cc = Pass == 0 ? Sh : Ret;
+				const float Tt = Pass == 0 ? Th + 2.f : Th;
+				Seg(Cx - Lw * 0.5f, Ly, Cx + Lw * 0.5f, Ly, Cc, Tt); Seg(Cx + Lw * 0.5f, Ly, Cx + Lw * 0.5f, Ly + Lh, Cc, Tt);
+				Seg(Cx + Lw * 0.5f, Ly + Lh, Cx - Lw * 0.5f, Ly + Lh, Cc, Tt); Seg(Cx - Lw * 0.5f, Ly + Lh, Cx - Lw * 0.5f, Ly, Cc, Tt);
+				for (int32 k = 0; k < 6; ++k)
+				{
+					const float A0 = UE_PI + UE_PI * float(k) / 6.f, A1 = UE_PI + UE_PI * float(k + 1) / 6.f;
+					Seg(Cx + FMath::Cos(A0) * Rr, Ly + FMath::Sin(A0) * Rr * 1.3f, Cx + FMath::Cos(A1) * Rr, Ly + FMath::Sin(A1) * Rr * 1.3f, Cc, Tt);
+				}
+			}
+		}
+		else if (Me->IsFreeLookLocked())
 		{
 			const FString Lab = TEXT("自由アングル ・ 進行方向を固定");   // 🔴 段 2 p23: 固定は押している間だけ = 札も入っている間だけ
 			float TW = 0.f, TH = 0.f;
@@ -787,7 +825,7 @@ void AXGearCCHUD::DrawHUD()
 			{
 				Seg(Nx - S2, Ny + S2, Nx, Ny, Sh, Th + 2.f); Seg(Nx, Ny, Nx + S2, Ny + S2, Sh, Th + 2.f);
 				Seg(Nx - S2, Ny + S2, Nx, Ny, Ret, Th); Seg(Nx, Ny, Nx + S2, Ny + S2, Ret, Th);
-				if (LookIsList()) { LookTextAt(Nx, Ny + S2 * 1.4f, TEXT("機首"), FLinearColor(0.92f, 0.95f, 1.f, 0.9f), 1.f, 1); }   // 批評役 4 ラウンド目: 何の印かを書く
+				if (LookIsList() && !LookIsGlass()) { LookTextAt(Nx, Ny + S2 * 1.4f, TEXT("機首"), FLinearColor(0.92f, 0.95f, 1.f, 0.9f), 1.f, 1); }   // §5u-3: 見え 4 = 字を消す（山形の印だけ）   // 批評役 4 ラウンド目: 何の印かを書く
 			}
 		}
 	}
@@ -1240,6 +1278,8 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	};
 	// ---- 右上: 撃破の列（8 秒以内）----
 	int32 NFeed = 0;
+	if (LookIsGlass()) { NFeed = DrawGlassFeed(Me, G); }   // 🔴 §5u-1・§5u-3: ガラスの板 1 枚に「倒した側の紋章 → 砕けた結晶 → 倒された側の紋章」（名前なし）
+	else
 	for (int32 i = G->KillFeed.Num() - 1; i >= 0 && NFeed < 5; --i)
 	{
 		const FXGearCCKillRow& K = G->KillFeed[i];

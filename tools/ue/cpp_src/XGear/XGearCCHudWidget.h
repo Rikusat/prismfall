@@ -17,7 +17,7 @@
 struct FXGearCCHudPlate
 {
 	FVector2f Pos = FVector2f::ZeroVector, Size = FVector2f::ZeroVector;
-	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材 / 2 = 絵 / 3 = 9 スライスの枠 / 4 = 紋章の材 / 5 = スキルの枠の材
+	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材 / 2 = 絵 / 3 = 9 スライスの枠 / 4 = 紋章の材 / 5 = スキルの枠の材 / 6 = ガラスの板（§5u: 後ろをぼかす + 角の丸い半透明 + 細い光の縁・Chamfer = 角の半径 px・EdgeW = 縁の太さ px・Ghost 1 = ぼかさない）
 	FLinearColor Tint = FLinearColor::Black, FillCol = FLinearColor::White, EdgeCol = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	float Fill = 0.f, Ghost = 0.f, Sweep = -1.f, Rainbow = 0.f, Chamfer = 0.18f, EdgeW = 0.045f;
 	// β P2: 部品（Style 2〜5）
@@ -33,7 +33,7 @@ struct FXGearCCHudPlate
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
-struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // p228: Face 1 = 名札の細い書体
+struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; };
 struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList
@@ -57,6 +57,13 @@ public:
 	void ClearList() { List.Reset(); }
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
 	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0);
+	// β P2（§5u-2）: 書体の組（0 = 前の書体 / 1〜3 = 候補）= HUD がフレームの頭で置く（見え 4 のときだけ 1〜3）
+	static void SetFontSet(int32 Set);
+	static int32 FontSet();
+	static bool BlurOn();   // §5u-1: ガラスの板の後ろをぼかすか（xgear.CCHudBlur）
+	// β P2（§5u-1）: ガラスの板の数・ぼかした数（前のフレーム）
+	int32 NumGlass() const { return LastGlass; }
+	int32 NumBlur() const { return LastBlur; }
 	int32 NumMids() const { return Mids.Num() + IconMids.Num() + SkillMids.Num(); }
 	bool HasPlateMat() const { return PlateMat != nullptr; }
 	// β P2: 部品のテクスチャ（/Game/XGear/UI/CC/T_CC_<名前>）。無い = nullptr（1 回だけ名指しの行）。HUD が「在るか」で線の印へ落とすのに使う
@@ -83,4 +90,5 @@ private:
 	mutable TMap<FName, FSlateBrush> TexBrushes;   // 絵・枠のブラシ（テクスチャごとに 1 つ・描くたびに余白と種類を書いてから渡す = Slate は渡した時に写す）
 	mutable bool bMatTried = false;
 	mutable int32 LastPartDraws = 0;
+	mutable int32 LastGlass = 0, LastBlur = 0;
 };

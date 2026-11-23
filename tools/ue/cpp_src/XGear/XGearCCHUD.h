@@ -58,6 +58,18 @@ private:
 	void DrawPartsSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void LookKillMarkAt(float X, float Y, float R, float Alpha);   // 世界に付く撃破の印（部品 U65）
 	void LookNineAt(float X, float Y, float W, float H, const TCHAR* Id);   // 部品の枠（U55 = 警告の帯・横に伸ばす）を描く一覧へ
+	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u・xgear.CCHudLook 4）: ガラスの見え（本体 = XGearCCHUDLook.cpp の DrawGlass*）
+	bool LookIsGlass() const;
+	void DrawGlassTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawGlassAllies(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	int32 DrawGlassFeed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawGlassEvent(int32 Kind, int32 A, int32 B, float Alpha, int32 Mine);
+	void LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name, const FLinearColor& Col);   // 機体の上の札 = 紋章（役）+ 名前（細い書体・空 = 紋章だけ）。Yb = 札の下の端
+	bool LookIconAt(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Col, float TintK, float Alpha, bool bOver);   // 部品の印（無い = false）
+	void LookKillPopAt(float Cx, float Cy, const FString& Victim, int32 VictimTeam, int32 Mine);   // 撃破（中央下）= 砕けた結晶 + 倒した相手の紋章
+	TArray<FIntVector> EventK;          // §5u-3: 知らせの種類（EventQ と同じ並び）X = 種類・Y / Z = 値
+	TSet<FString> LookWordsSeen;        // §5u-4 (c): 初めて出た言葉
+	float LookWordsLogT = -99.f;
 	int32 PartsLogN = 0;
 	float PartsLogT = -99.f;
 	FXGearCCHudList HudList;

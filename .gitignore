@@ -84,3 +84,6 @@ concept/ref/gameplay/*.mkv
 # --- 書体（docs/78 §5k-1・5 MiB を超えうる = 台帳 data/binary_ledger.json へ。OFL.txt と README は git に入れる）---
 assets/fonts/*.ttf
 assets/fonts/*.otf
+# β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の候補（Google Fonts の OFL）= 族ごとの置き場 assets/fonts/cand/<族>/。OFL.txt は git に入れる
+assets/fonts/**/*.ttf
+assets/fonts/**/*.otf

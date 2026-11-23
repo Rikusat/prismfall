@@ -554,6 +554,29 @@ def main():
             os.remove(_stale_l)
         print("[READY 3/6] 🔴  書体: assets/fonts/NotoSansJP-Light.ttf は無い = 名札は Regular の書体のまま（docs/78 §5p-3・置いたら台帳も py -3 tools/asset_ledger.py --update）", flush=True)
 
+    # 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の候補（Google Fonts の OFL・族ごと）= assets/fonts/cand/<族>/*.ttf → <UE>/Content/XGearFonts/cand/<ファイル>（中身が違うときだけ写す）。
+    #   OFL.txt は族ごとに <ファイル名の族>_OFL.txt として同じ所へ（出荷の同梱）。元に無い写しは消す = 黙って古い書体を読まない
+    _cand_src = os.path.join(REPO, "assets", "fonts", "cand")
+    _cand_dst = os.path.join(_font_dir, "cand")
+    if os.path.isdir(_cand_src):
+        os.makedirs(_cand_dst, exist_ok=True)
+        _want, _nw = set(), 0
+        for _fam in sorted(os.listdir(_cand_src)):
+            _fd = os.path.join(_cand_src, _fam)
+            if not os.path.isdir(_fd):
+                continue
+            for _fn in sorted(os.listdir(_fd)):
+                if _fn.lower().endswith((".ttf", ".otf")):
+                    _want.add(_fn)
+                    _nw += 1 if _sync(os.path.join(_fd, _fn), os.path.join(_cand_dst, _fn)) else 0
+                elif _fn == "OFL.txt":
+                    _want.add(_fam + "_OFL.txt")
+                    _sync(os.path.join(_fd, _fn), os.path.join(_cand_dst, _fam + "_OFL.txt"))
+        for _old in os.listdir(_cand_dst):
+            if _old not in _want:
+                os.remove(os.path.join(_cand_dst, _old))
+        print(f"[READY 3/6] OK  書体の候補 {sum(1 for f in _want if not f.endswith('.txt'))} 本 → Content/XGearFonts/cand（写した {_nw}）", flush=True)
+
     # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
     # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので
     # ready が運ぶ（= 「表に 1 行足して ready」で反映される）。

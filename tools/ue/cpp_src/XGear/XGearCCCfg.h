@@ -48,6 +48,10 @@ namespace XGearCCCfg
 	// 🔴 段 6: CC の HUD の書体（欧文 Roboto + 日本語 = 置き場の書体 か エンジン同梱の DroidSansFallback）。xgear.CCHudFont 0 = エンジンの小さい書体
 	class UFont* HudFont();
 	class UFont* HudFontLight();   // p228: 名札の細い書体（欧文 Roboto-Light + 日本語 XGearJPLight.ttf）。無ければ HudFont() へ落ちて 1 回だけ 🔴
+	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組（見え 4 のとき HUD の字はすべてこれ = HudFont / HudFontLight もこれを返す）= xgear.CCHudFontSet（1 A・2 B・3 C・0 = 前の書体）。
+	//    Face 0 = 字（欧字 斜めの SemiBold + 日本語 Medium）/ 1 = 名札の細い字（欧字 Light + 日本語 Light）/ 2 = 数字（欧字 斜めの Bold だけ）。無い = 前の書体へ落ちる（1 回 🔴）
+	int32 HudFontSet();
+	class UFont* HudFontOfSet(int32 Set, int32 Face);
 
 	// ---- 手元の見えの設定 ----
 	int32 OperatorEndgame();            // 段 8 の候補: xgear.CCOperatorEndgame（1 = 既定 = 終盤の上乗せあり）
