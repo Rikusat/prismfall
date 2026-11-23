@@ -93,7 +93,7 @@ def parse_log(path):
                             sg[key] = float(f[i]) if "." in f[i] else int(f[i])
                         segs.append(sg)
             extra["segs"] = segs
-        for tag, key in (("[CC-FF] ", "ff"), ("[CC-BOT] 終わり", "bot_end"), ("[CC-BOT-EYE]", "eye"), ("[CC-BOT-SKILL]", "skills"), ("[CC-BOT-ROLE]", "roleswap"), ("[CC-SIDE]", "side"), ("[CC-RULE7]", "rule7"), ("[CC-JOBS]", "jobs")):
+        for tag, key in (("[CC-FF] ", "ff"), ("[CC-BOT] 終わり", "bot_end"), ("[CC-BOT-EYE]", "eye"), ("[CC-BOT-SKILL]", "skills"), ("[CC-BOT-ROLE]", "roleswap"), ("[CC-SIDE]", "side"), ("[CC-RULE7]", "rule7"), ("[CC-JOBS]", "jobs"), ("[CC-5T]", "alt5t")):   # 🔴 docs/78 §5t の計器
             if tag in l and ("試合の終わり" in l or key != "ff"):
                 extra[key] = l[l.index(tag):].strip()[:1500]
     return (rec if rec else None), extra

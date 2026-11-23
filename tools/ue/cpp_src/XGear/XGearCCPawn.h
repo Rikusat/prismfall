@@ -42,6 +42,20 @@ struct FXGearCCSkillState
 	// この回りに集める効果（毎回り戻す）
 	bool bStunTick = false, bDmgBuffTick = false, bSpeedBuffTick = false;
 	float SlowKTick = 1.f;
+	// 🔴 docs/78 §5t: 右クリックのアビリティ（サーバーだけ）
+	bool bAltOn = false;                      // いま効いている（スコープ・バリア・透明）
+	bool bAltNeedRelease = false;             // EN が切れた・撃って透明が解けた = 離すまで入らない（押したまま EN が戻って点いて消える、を防ぐ）
+	bool bCloakOn = false;                    // ジャマー: 右クリックの透明（攻撃を受けると解ける）
+	float CloakLockUntil = 0.f;               // ジャマー: 攻撃を受けた後、透明になれない終わり（3 秒）
+	float MirageCloakUntil = 0.f;             // ジャマー: ミラージュの透明の終わり（ダメージでも解けない）
+	float MirageK = 0.f;                      // ミラージュの速さの倍率（0 = 前の表 Skill::MirageSpeedK）= 分身にも写す
+	float RoadReadyAt = 0.f;                  // サポート: 道の再使用が明ける時刻
+	float BarrierYaw = 0.f;                   // ディフェンダー: バリアの向き（世界のヨー）
+	double BarrierAbsorbed = 0.0;             // 計器: バリアが減らしたダメージ
+	int32 BarrierHits = 0;
+	int32 CloakBreaksHit = 0, CloakBreaksFire = 0, CloakStarts = 0;   // 計器
+	float AltOnSec = 0.f;                     // 計器: 効いていた秒
+	TWeakObjectPtr<class AXGearCCWall> WaveWall;   // ディフェンダー: いま進んでいる自分の壁（もう一度 Q = 止める）
 };
 
 class UBoxComponent;
@@ -104,6 +118,11 @@ public:
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamAlly;          // 全員（帯の見え）: リペアビームの相手
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamFoe;           // 全員（帯の見え）: スタンビームの相手
 	UPROPERTY(Replicated) FXGearCCNetSkill NetSkill;                 // 🔴 持ち主だけ: EN・奥の手・再使用
+	// 🔴 docs/78 §5t: 右クリックのアビリティの見え（全員）= 1 透明（右クリック・ミラージュ）/ 2 バリア。AltYaw8 = バリアの向き（世界のヨー × 256 / 360）。書くのはサーバーの規則だけ
+	//    🔴 透明でも位置は配ったまま（Ric 2026-11-24「今は考えなくて良い」= 改造した道具で見える恐れ → docs/93 P5 の前に扱う）
+	UPROPERTY(Replicated) uint8 AltBits = 0;
+	UPROPERTY(Replicated) uint8 AltYaw8 = 0;
+	bool IsCloaked() const { return (AltBits & 1) != 0; }
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
 	float LastFireT = -1000.f;        // サーバーだけ（配らない）: 最後に弾を出した時刻 = 見える出来事（bot の目が読む・段 5）
@@ -142,6 +161,13 @@ public:
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
 	bool bWallVertLocal = false, bPrevQKey = false, bPrevAltKey = false;   // 壁の下見の向き（手元）
+	// 🔴 docs/78 §5t: 手元の見え（配らない）
+	float ScopeVis = 0.f;             // アサルトのスコープ 0〜1（主観視点・画角）
+	bool bScopeWant = false;          // 手元の入力 + 配られた EN で決めたスコープ
+	bool bScopeLatch = false;         // EN が切れた = 離すまで入らない（手元）
+	int32 CloakLookSeen = -1;         // 透明の見えを当てた状態（−1 = まだ / 0 = 普通 / 1 = 敵から見えない / 2 = 味方と自分 = 半透明）
+	void TickAltLook(float Dt);       // 透明・スコープの見え（手元）。バリアの板は見えの器（AXGearCCCombatView）が描く
+	float ScopeSensK() const;         // スコープの間の感度の倍率（画角の比）
 	int8 PushApplied = -1;            // 船体の箱の Pawn のチャンネルの応答を切り替えた印（−1 = まだ）
 	TArray<TWeakObjectPtr<AXGearCCPawn>> PushListDbg;   // 計器（台本 19・監査 段 4 波 4 B-2）: 押し合いの相手の一覧に入った機体
 	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
@@ -317,6 +343,10 @@ private:
 	void TickAim(float Dt);
 	void TickMouseCapture();
 	float BaseArmCm = 300.f, BaseFovDeg = 88.f, BasePitchDeg = -8.f;   // ApplyCameraCfg が書く（エイムとブーストの画面側の基底）
+	FVector BasePivotRel = FVector::ZeroVector;   // 🔴 §5t: アームの根の相対位置（ApplyCameraCfg が書く = スコープを抜けたらここへ戻す）
+	bool bScopePivotDirty = false;
+	FVector BasePivotRel = FVector::ZeroVector;   // 🔴 §5t: アームの根の相対位置（ApplyCameraCfg が書く = スコープを抜けたらここへ戻す）
+	bool bScopePivotDirty = false;
 	float AimLogT = 0.f;
 	float CapRetryT = 0.f;
 	bool bPrevMMB = false;

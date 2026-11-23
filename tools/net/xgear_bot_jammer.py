@@ -39,6 +39,7 @@ RE_DECOY = re.compile(r"\[CC-SKILL\] t=([\d.]+) 影分身 XGearCCPawn_(\d+)（(\
 RE_POP = re.compile(r"\[CC-SKILL\] t=([\d.]+) 影分身が割れた（XGearCCPawn_(\d+) の分身")
 RE_PULSE = re.compile(r"\[CC-SKILL\] t=([\d.]+) ジャミングパルス XGearCCPawn_(\d+)（r [\d.]+ m・敵 (\d+) 機に")
 RE_MIR = re.compile(r"\[CC-SKILL\] t=([\d.]+) ミラージュ XGearCCPawn_(\d+)（味方 (\d+) 機に")
+RE_MIR5 = re.compile(r"\[CC-SKILL\] t=([\d.]+) ミラージュ XGearCCPawn_(\d+)（本体の分身 (\d+) 体")   # 🔴 docs/78 §5t の作り替え（味方は分身しない）
 RE_END = re.compile(r"\[CC-MATCH\] 結果 .*? t=([\d.]+) ")
 
 
@@ -58,6 +59,7 @@ def main():
     win_k = win_d = out_k = out_d = 0
     pulse = {}
     mir = []
+    mir5 = []
     for d in sorted(glob.glob(os.path.join(a.root, a.name, "s*_c*"))):
         p = os.path.join(d, "server.log")
         if not os.path.exists(p):
@@ -129,6 +131,7 @@ def main():
         for t, s, nn in RE_PULSE.findall(txt):
             pulse[int(nn)] = pulse.get(int(nn), 0) + 1
         mir += [int(nn) for t, s, nn in RE_MIR.findall(txt)]
+        mir5 += [int(nn) for t, s, nn in RE_MIR5.findall(txt)]
     print("== %s: 試合 %d" % (a.name, n_games))
     # jsonl から 目的の秒・ダメージ
     rows = [json.loads(l) for l in io.open(os.path.join(S5, a.name + ".jsonl"), encoding="utf-8") if l.strip()]
@@ -152,6 +155,8 @@ def main():
     print("④ パルス: %d 回 ｜ 封印が効いた敵の数: %s ｜ 1 回あたり %.2f 機" % (tot_p, "・".join("%d 機 = %d 回" % kv for kv in sorted(pulse.items())), sum(k * v for k, v in pulse.items()) / max(tot_p, 1)))
     if mir:
         print("⑤ ミラージュ: %d 回・分身を付けた味方 平均 %.1f 機" % (len(mir), st.mean(mir)))
+    if mir5:
+        print("⑤ ミラージュ（§5t の作り替え）: %d 回・本体の分身 平均 %.1f 体" % (len(mir5), st.mean(mir5)))
     return 0
 
 

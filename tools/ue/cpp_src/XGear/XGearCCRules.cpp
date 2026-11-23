@@ -121,6 +121,7 @@ void UXGearCCRules::SetFrozenAll(bool bFrozen)
 
 void UXGearCCRules::Begin()
 {
+	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t
 	UWorld* W = GetWorld();
 	GS = AXGearCCGameState::Get(W);
 	if (!W || !GS) { return; }
@@ -232,6 +233,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 	LogFF(TEXT("試合の終わり"));
+	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
 }
@@ -280,10 +282,43 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 		else { Target->Sk.HitByT[Ih] = Now(); }
 	}
 	if (From && From->Sk.bDmgBuff) { Amount *= Skill::RepairDamageK; }   // 🔴 段 4: リペアビームで繋がれている = 与ダメ +15%
+	// 🔴 docs/78 §5t: ディフェンダーのバリア = 照準の向き ±55° の内から来た当たり × 0.30（当たりの源 = 呼ぶ側が置いた点・2 m 未満 = 撃った機体）
+	if ((R5t & 1) != 0 && Target->RoleIdx == 1 && Target->Sk.bAltOn)
+	{
+		const FVector Tl = Target->GetActorLocation();
+		FVector Dv = (bSrc ? Src : (From ? From->GetActorLocation() : Tl)) - Tl;
+		Dv.Z = 0.f;
+		if (Dv.SizeSquared() < FMath::Square(200.f) && From) { Dv = From->GetActorLocation() - Tl; Dv.Z = 0.f; }
+		if (Dv.SizeSquared() > 1.f)
+		{
+			const float Yd = FMath::RadiansToDegrees(FMath::Atan2(Dv.Y, Dv.X));
+			if (FMath::Abs(FMath::FindDeltaAngleDegrees(Target->Sk.BarrierYaw, Yd)) <= XGearCCCfg::AltP(TEXT("BarrierHalfDeg"), Alt::BarrierHalfDeg))
+			{
+				const float Kb = XGearCCCfg::AltP(TEXT("BarrierDamageK"), Alt::BarrierDamageK);
+				BarrierAbsorbed += Amount * (1.f - Kb);
+				++BarrierHits;
+				Target->Sk.BarrierAbsorbed += Amount * (1.f - Kb);
+				++Target->Sk.BarrierHits;
+				Amount *= Kb;
+			}
+		}
+	}
 	const float Dealt = FMath::Min(Amount, Target->HP);
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
+	// 🔴 docs/78 §5t: ジャマーは攻撃を受けると 3 秒 透明になれない（右クリックの透明は解ける・ミラージュの透明は解けない）
+	if ((R5t & 1) != 0 && Target->RoleIdx == 4 && Dealt > 0.f)
+	{
+		Target->Sk.CloakLockUntil = Now() + XGearCCCfg::AltP(TEXT("CloakHitLockSec"), Alt::CloakHitLockSec);
+		if (Target->Sk.bCloakOn)
+		{
+			Target->Sk.bCloakOn = false; Target->Sk.bAltOn = false; Target->Sk.bAltNeedRelease = true;
+			++Target->Sk.CloakBreaksHit; ++CloakHitBreaks;
+			if (Now() >= Target->Sk.MirageCloakUntil) { Target->AltBits &= ~uint8(1); }
+			if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（攻撃を受けた ← %s・%.0f）= %.0f 秒 なれない"), MatchT(), *Target->GetName(), From ? *From->GetName() : TEXT("—"), Dealt, XGearCCCfg::AltP(TEXT("CloakHitLockSec"), Alt::CloakHitLockSec)); }
+		}
+	}
 	if (From && From != Target && Dealt > 0.f && Now() - Target->HitFromT >= 0.1f)   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）・監査 段 6 b C-4 = 当たりの源・10 回/秒まで
 	{
 		// 🔴 監査 段 6 c C-1: 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源が水平 2 m 未満 = 撃った機体の向き）
@@ -1353,11 +1388,12 @@ void UXGearCCRules::TickSpotted()
 		{
 			if (E->Team == t || E->bDead || E->MaxHP <= 0.f) { continue; }
 			bool bSeen = Ts->IsMarked(*E, Now());
+			const float SpotR = E->IsCloaked() ? XGearCCCfg::AltP(TEXT("CloakRevealM"), Alt::CloakRevealM) * 100.f : SpotRangeCm;   // 🔴 §5t: 透明の敵は印か、ぶつかる距離だけ
 			for (TActorIterator<AXGearCCPawn> A(GetWorld()); A && !bSeen; ++A)
 			{
 				if (A->Team != t || A->bDead || A->bIsDecoy || A->MaxHP <= 0.f) { continue; }
 				const FVector Pa = A->GetActorLocation() + FVector(0.f, 0.f, 80.f), Pe = E->GetActorLocation() + FVector(0.f, 0.f, 80.f);
-				if (FVector::DistSquared(Pa, Pe) > FMath::Square(SpotRangeCm)) { continue; }
+				if (FVector::DistSquared(Pa, Pe) > FMath::Square(SpotR)) { continue; }
 				FHitResult Hr;
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(CCSpot), false);
 				Q.AddIgnoredActor(*A);

@@ -53,6 +53,11 @@ namespace XGearCCCfg
 	int32 HudFontSet();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);
 
+	// ---- 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ・ジャマーの強化・進む壁（サーバーの規則が読む = 手元の見えは GameState::Rule5t を読む）----
+	int32 Skill5t();                    // xgear.CC5t（ビット 1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う・既定 15・0 = b272 の振る舞い）
+	float AltP(const TCHAR* Key, float Def);   // xgear.CC5tP の "名前=値" の上書き（無ければ Def = XGearCC::Alt の表の値）
+	FString AltPLine();                 // 今の上書きの一覧（記録の行）
+
 	// ---- 手元の見えの設定 ----
 	int32 OperatorEndgame();            // 段 8 の候補: xgear.CCOperatorEndgame（1 = 既定 = 終盤の上乗せあり）
 	int32 Balance();                    // 段 7: xgear.CCBalance（0 = 倍率なし）

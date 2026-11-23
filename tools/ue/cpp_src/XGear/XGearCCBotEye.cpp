@@ -49,6 +49,11 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.NDeaths = int32(Me->CCStats.Deaths);
 	Out.Charges = Me->Sk.WallCharges;
 	Out.bBeamOn = Me->Sk.BeamAlly.IsValid() || Me->Sk.BeamFoe.IsValid();
+	// 🔴 docs/78 §5t: 自分の右クリックの技（持ち主の HUD の物 = NetSkill.AltOn・AltLockUntil・AltReady と同じ値）
+	Out.bAltOn = Me->Sk.bAltOn;
+	Out.AltLockIn = FMath::Max(0.f, Me->Sk.CloakLockUntil - C.Now);
+	Out.RoadReadyIn = FMath::Max(0.f, Me->Sk.RoadReadyAt - C.Now);
+	if (const AXGearCCWall* Ww = Me->Sk.WaveWall.Get()) { Out.bWaveMoving = Ww->bWave && Ww->WaveStopCm < 0.f; }
 	Out.bRayFree = C.Now < Me->Sk.RayFreeUntil;
 	if (const UXGearCCMovement* M = Me->Move)
 	{
@@ -103,6 +108,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	Out.bEndgame = GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime;
 	Out.bOvertime = GS->Phase == EXGearCCPhase::Overtime;
 	Out.ScoreMine = GS->Score(Team);
+	Out.Bits5t = GS->Rule5t;   // 🔴 docs/78 §5t（全員に配られた規則のビット）
 	Out.ScoreFoe = GS->Score(1 - Team);
 	Out.Target = GS->TargetScore;
 	Out.CoreOwn = Rel(GS->CoreOwner);
@@ -136,6 +142,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	{
 		const AXGearCCWall* Wl = *It;
 		if (Wl->EndTime <= C.Now || Wl->Mask == 0) { continue; }
+		if (Wl->bWave && Wl->WaveStopCm < 0.f) { continue; }   // 🔴 §5t: 進んでいる壁はまだ壁でない（道の網の辺にしない）
 		const FVector Ctr = Wl->GetActorLocation();
 		const float Yaw = float(Wl->GetActorRotation().Yaw);
 		int32 I0 = -1, I1 = -1;
@@ -218,6 +225,8 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		const float Dist = float(FVector2D::Distance(Fxy, MyXY));
 		const bool bMarked = Ts && Ts->IsMarked(Foe, C.Now);
 		const bool bSpotted = Ts && Ts->Spotted.ContainsByPredicate([Foe](const TObjectPtr<AXGearCCPawn>& X) { return X.Get() == Foe; });
+		// 🔴 docs/78 §5t: 透明の敵（全員に配られた欄 AltBits）= 見えない。味方の印（スキャン）か、ぶつかる距離だけ（人の画面と同じ）
+		if ((Foe->AltBits & 1) != 0 && !bMarked && Dist > Alt::CloakRevealM) { continue; }
 		// 自分の目: 狙いの向き ±60°・140 m。近く（25 m）は向きに依らない
 		const bool bCone = Dist <= Bot::NearM
 			|| (Dist <= Bot::SightM && FMath::Abs(FRotator::NormalizeAxis(YawOfMap(Fxy - MyXY) - AimYawMapDeg)) <= Bot::SightConeDeg);

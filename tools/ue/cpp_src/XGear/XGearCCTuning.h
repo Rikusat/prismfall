@@ -109,6 +109,44 @@ namespace XGearCC
 		constexpr float FlyBaseDropCm = 800.f;   // 下の床がこれより低い = 空洞として扱う（基準の床を下げない）
 		constexpr float GuardDamageK = 0.85f;                                      // 守りの構え: 自チームのコアの内部で受けるダメージ
 	}
+	// 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティを全ロールに・ジャマーの強化・ディフェンダーの Q を進む壁へ。数 = docs/89 §14（CC の推し・bot の総当たりで決める）。
+	//    切り替え = xgear.CC5t のビット（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot が新しい技を使う。既定 15・0 = b272 の振る舞い）。
+	//    数の上書き = xgear.CC5tP（"名前=値,…"・サーバーが読む。運動に効く数は区画と壁のアクタに載せて配る = 運動は cvar を読まない）
+	namespace Alt
+	{
+		// 共通: EN = サーバーの規則の EN（Sk.EN・サポートのビームと同じ財布）。オペレーターの飛行は運動の FlyEN のまま
+		// アサルト: スコープ（主観視点・画角を絞る・🔴 射程は上げない = Ric）
+		constexpr float ScopeEnPerSec = 10.f;      // 満から 10 秒
+		constexpr float ScopeFovDeg = 50.f;        // 画角 88° → 50°（約 1.9 倍）。感度は画角の比で下げる（同じ量のマウスで画面の同じ割合が動く）
+		constexpr float ScopeInSec = 0.12f, ScopeOutSec = 0.10f;
+		constexpr float ScopeBotNoiseK = 0.6f;     // bot の代わりの作り: 構えている間、20 m より遠い的への狙いの揺れ × これ（bot には画角が無い）
+		// ディフェンダー: エイムの方向の小さなバリア（前からの攻撃を大きく減らす）
+		constexpr float BarrierEnPerSec = 16.f;    // 満から 約 6 秒
+		constexpr float BarrierHalfDeg = 55.f;     // 照準の向き ±55° の内から来た当たり（当たりの源 = SetHitSource の点・無ければ撃った機体）
+		constexpr float BarrierDamageK = 0.30f;    // その当たり × 0.30（−70%）
+		constexpr float BarrierWM = 3.4f, BarrierHM = 2.2f, BarrierAheadM = 2.4f;   // 見え（仮）の大きさ・船体の中心から前へ
+		// サポート: マジックディメンション（Ric の名付け）= 追い風の道（まっすぐな長方形）。1 回に一定の EN
+		constexpr float RoadEnCost = 35.f, RoadCdSec = 1.0f;
+		constexpr float RoadLenM = 32.f, RoadHalfWM = 3.5f, RoadSec = 6.f;
+		constexpr float RoadDelaySec = 0.25f;      // 出してから効き始めるまで（クライアントの自機の先行分より長く = 両側が同じ刻みから効く）
+		constexpr float RoadAllyK = 1.30f, RoadFoeK = 0.75f;   // 道の上の味方 = 向きに関わらず速さの頭打ち × 1.30 / 敵 = × 0.75
+		// ジャマー: 押している間 透明
+		constexpr float CloakEnPerSec = 14.f;      // 満から 約 7 秒
+		constexpr float CloakHitLockSec = 3.f;     // 攻撃を受けると 3 秒は透明になれない（Ric）
+		constexpr float CloakRevealM = 4.f;        // bot の目: この内なら透明でも気付く（ぶつかる距離 = 人も機体の押し合いで分かる）
+		// ジャマーの強化（Ric「この強化により現在の差は埋められると思います」）
+		constexpr float CloneShotK = 0.35f;        // 分身の弾 = 本物のダメージ × 0.35
+		constexpr int32 MirageClones = 6;          // 奥の手: 本体の分身 6 体（味方は分身しない）
+		constexpr float MirageSec = 5.f, MirageSpeedK = 1.30f;   // 本体が 5 秒 加速して透明（この透明はダメージでも解けない）
+		// ディフェンダー Q: 進む壁（波のように進み、止まって本来の壁になる）
+		constexpr float WaveStartM = 3.0f;         // 船体の前の端から壁の後ろの面まで
+		constexpr float WaveSpeedMps = 14.f, WaveMaxM = 22.f;
+		constexpr float WaveSettleSec = 0.25f;     // 止まってから固まるまで（クライアントの自機の先行分より長く）
+		constexpr float WaveTopM = 5.5f;           // 壁の床からこれより高く居る機体は押さない（壁の高さ 5 m・飛行は越えられる）
+		constexpr float WaveStuckM = 0.25f;        // 前の面より この分 中に残った機体 = それ以上押せない = 壁がそこで止まる
+		constexpr float WaveDropM = 2.5f;          // 押す先の床がこれより下がる・床が無い = 落とさない（壁がそこで止まる）
+		constexpr float WaveStepM = 1.5f;          // 壁の中心の床がこの段差を越える = 進めない
+	}
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾
 	struct FWeapon
 	{

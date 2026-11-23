@@ -296,11 +296,15 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 段 4 波 2: 壁の下見（手元の自機がディフェンダーで Q を押している間）
 	const AXGearCCPawn* MeV = nullptr;
 	if (const APlayerController* PCv = W->GetFirstPlayerController()) { MeV = Cast<AXGearCCPawn>(PCv->GetPawn()); }
-	const bool bWallPreview = MeV && MeV->Move && MeV->RoleIdx == 1 && MeV->Move->bSkillQ && !MeV->bDead;
+	const bool bWallPreview = MeV && MeV->Move && MeV->RoleIdx == 1 && MeV->Move->bSkillQ && !MeV->bDead && !(GSv && (GSv->Rule5t & 4) != 0);   // 🔴 §5t: 進む壁 = 下見は無い（押すと進む）
 	if (bWallPreview) { bSkillGeom = true; }
 	TArray<const AXGearCCWall*> WallsV;
 	for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt) { WallsV.Add(*Wt); }
 	if (WallsV.Num() > 0) { bSkillGeom = true; }
+	// 🔴 docs/78 §5t: ディフェンダーのバリアの板（全員に見える欄 AltBits・AltYaw8 = 隠れている機体〔透明・倒れた〕には描かない）
+	TArray<const AXGearCCPawn*> BarrierV;
+	for (TActorIterator<AXGearCCPawn> Bt(W); Bt; ++Bt) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsHidden()) { BarrierV.Add(*Bt); } }
+	if (BarrierV.Num() > 0) { bSkillGeom = true; }
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
 	{
@@ -579,6 +583,30 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
+				if (Fd.Kind == 6)
+				{
+					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
+					const bool bLive = GSv->Now() >= Fd.StartTime;
+					FLinearColor Cr = FLinearColor(Tcf.R * 0.55f + 0.45f, Tcf.G * 0.55f + 0.45f, Tcf.B * 0.55f + 0.45f, 1.f) * (bLive ? 7.f : 3.f);
+					Cr.A = bLive ? 0.75f : 0.35f;
+					const float Yr = FMath::DegreesToRadians(Fd.Yaw);
+					const FVector Dw(FMath::Cos(Yr), FMath::Sin(Yr), 0.f), Pw(-Dw.Y, Dw.X, 0.f);
+					const FVector S0 = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);
+					const float Lr = Fd.Len * 100.f, Hw = Fd.R * 100.f;
+					const FVector UpR(0.f, 0.f, 8.f);
+					Quad(S0 + Pw * Hw, S0 + Pw * Hw + Dw * Lr, UpR, Cr, Cr);
+					Quad(S0 - Pw * Hw, S0 - Pw * Hw + Dw * Lr, UpR, Cr, Cr);
+					Quad(S0 - Pw * Hw, S0 + Pw * Hw, UpR, Cr, Cr);
+					Quad(S0 - Pw * Hw + Dw * Lr, S0 + Pw * Hw + Dw * Lr, UpR, Cr, Cr);
+					const float Ph = FMath::Frac(W->GetTimeSeconds() * 1.5f);
+					for (float A = 200.f * Ph; A < Lr - 150.f; A += 400.f)
+					{
+						const FVector Tip = S0 + Dw * (A + 150.f);
+						Quad(S0 + Dw * A + Pw * (Hw * 0.55f), Tip, UpR, Cr, Cr);
+						Quad(S0 + Dw * A - Pw * (Hw * 0.55f), Tip, UpR, Cr, Cr);
+					}
+					continue;
+				}
 				if (Fd.Kind == 5)
 				{
 					// ゲートインパクトの衝撃の輪（置いた側の色・0.45 秒）
@@ -691,6 +719,32 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					Prev = Cur;
 				}
 			}
+		}
+	}
+	// ════ 🔴 docs/78 §5t: ディフェンダーのバリア（仮の見え = 磨きは Fable）= 照準の向きの前に立つ六角の板（チームの色の縁 + 薄い面）════
+	for (const AXGearCCPawn* Bp : BarrierV)
+	{
+		const float Yaw = float(Bp->AltYaw8) * 360.f / 256.f;
+		const FVector Fw = FRotator(0.f, Yaw, 0.f).Vector(), Rt(-Fw.Y, Fw.X, 0.f), UpB(0.f, 0.f, 1.f);
+		const FVector C0 = Bp->GetActorLocation() + Fw * (Alt::BarrierAheadM * 100.f) + FVector(0.f, 0.f, 30.f);
+		const float Hw = Alt::BarrierWM * 50.f, Hh = Alt::BarrierHM * 50.f;
+		const FLinearColor Tb = XGearCCCfg::TeamColor(Bp->Team, LocalTeam);
+		FLinearColor Face = FLinearColor(Tb.R * 0.6f + 0.4f, Tb.G * 0.6f + 0.4f, Tb.B * 0.6f + 0.4f, 1.f) * 2.5f;
+		Face.A = 0.18f;
+		FLinearColor Edge = FLinearColor(Tb.R * 0.5f + 0.5f, Tb.G * 0.5f + 0.5f, Tb.B * 0.5f + 0.5f, 1.f) * 9.f;
+		Edge.A = 0.85f;
+		// 面 = 真ん中の四角 + 左右の三角（六角）
+		Quad(C0 - UpB * Hh, C0 + UpB * Hh, Rt * (Hw * 0.55f), Face, Face);
+		QuadT(C0 - Rt * (Hw * 0.55f), C0 - Rt * Hw, UpB * Hh, FVector::ZeroVector, Face, Face);
+		QuadT(C0 + Rt * (Hw * 0.55f), C0 + Rt * Hw, UpB * Hh, FVector::ZeroVector, Face, Face);
+		// 縁 = 六角の 6 辺
+		const FVector Pt[6] = { C0 - Rt * Hw, C0 - Rt * (Hw * 0.55f) + UpB * Hh, C0 + Rt * (Hw * 0.55f) + UpB * Hh, C0 + Rt * Hw, C0 + Rt * (Hw * 0.55f) - UpB * Hh, C0 - Rt * (Hw * 0.55f) - UpB * Hh };
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const FVector& Pa = Pt[k];
+			const FVector& Pb = Pt[(k + 1) % 6];
+			const FVector Sd = FVector::CrossProduct(Fw, (Pb - Pa).GetSafeNormal()).GetSafeNormal() * 4.f;
+			Quad(Pa, Pb, Sd, Edge, Edge);
 		}
 	}
 	// ════ p252: スキルごとの効果の、時間で消える物（突進の残光・スキャンの輪・サテライトレイの着弾）と、壁の切り子の線 ════

@@ -72,6 +72,30 @@ public:
 	float SlowZCm[4] = { 0.f, 0.f, 0.f, 0.f };   // 区画の高さ（上下 6 m の内だけ効く）
 	float SlowRCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	bool bInSlowField = false;     // 最後の刻みで区画の中だった
+	// 🔴 docs/78 §5t: 追い風の道（サポートの右クリック = 長方形）。機体が毎フレーム入れる（配られた区画・効き始め〜終わりの内の物だけ）= 刻みの中で両側が同じ判定。
+	//    RoadK = 速さの頭打ちの倍率（区画に載って配られた値: 味方の道 > 1 = 向きに関わらず加速 / 敵の道 < 1 = 減速）
+	int32 NRoad = 0;
+	FVector2D RoadCm[4];           // 始まりの端の真ん中（世界 cm）
+	FVector2D RoadDirW[4];         // 向き（単位）
+	float RoadLenCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float RoadHalfWCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float RoadZCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float RoadK[4] = { 1.f, 1.f, 1.f, 1.f };
+	float RoadKStep = 1.f;         // 最後の刻みの道の倍率（計器）
+	int64 RoadSteps = 0;           // 道の上に居た刻み（証人）
+	int64 RoadUpSteps = 0, RoadDnSteps = 0;   // そのうち 速くなった（味方の道）/ 遅くなった（敵の道）刻み
+	// 🔴 docs/78 §5t: 進む壁（ディフェンダーの Q）。機体が毎フレーム入れる（配られた始点・向き・速さ・入れた時刻の進み）。
+	//    刻みの中で、壁の厚み（+ 自分の半径）の中に入った分を、前の側なら進む向きへ・後ろの側なら逆へ出す = 押し出し（落とさない = 押した先は下の掃きと床の読みのまま）
+	int32 NWave = 0;
+	FVector2D WaveOrgCm[4], WaveDirW[4];
+	float WaveDistCm[4] = { 0.f, 0.f, 0.f, 0.f };       // 入れた時刻の進み（始点から）
+	float WaveSpeedCms[4] = { 0.f, 0.f, 0.f, 0.f };     // 進む速さ（止まった = 0）
+	float WaveHalfSpanCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float WaveHalfThickCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float WaveZCm[4] = { 0.f, 0.f, 0.f, 0.f };          // 壁の床
+	float WaveTopCm[4] = { 0.f, 0.f, 0.f, 0.f };        // これより高い機体は押さない（床から）
+	int32 WaveStepBack = 0;        // この刻みが、入れた時刻より何刻み前か（1 フレームの何刻みめ・踏み直しの何刻みめ）= 壁の進みをその分戻して読む
+	int64 WavePushSteps = 0;       // 押し出された刻み（証人）
 	float SpeedKStep = 1.f;        // この刻みの速さの倍率（SpeedK × 区画）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）
 	// 🔴 段 3: 射撃の入力（刻みが運ぶだけ = 運動には効かない。サーバーの規則が読む）

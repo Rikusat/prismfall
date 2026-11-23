@@ -217,7 +217,7 @@ namespace
 		if (!Best) { M.TargetId = -1; M.TargetSeenT = 0.f; M.bIgnoreRolled = false; return nullptr; }
 		if (Best->Id != M.TargetId) { M.TargetId = Best->Id; M.TargetSeenT = 0.f; M.bIgnoreRolled = false; }
 		M.TargetSeenT += Dt;
-		if (P.Level >= 2 && !M.bIgnoreRolled && M.TargetSeenT >= 2.f && Best->FireAgo >= 2.f)
+		if (P.Level >= 2 && !M.bIgnoreRolled && M.TargetSeenT >= 2.f && Best->FireAgo >= 2.f && (V.W.Bits5t & 2) == 0)   // 🔴 §5t: 分身も撃つ = 「撃たない = 分身」の読みは外れる（使わない）
 		{
 			M.bIgnoreRolled = true;
 			if (M.Rng.FRand() < 0.5f) { M.IgnoreId = Best->Id; M.IgnoreT = 4.f; }
@@ -238,7 +238,9 @@ namespace
 		M.GapT = FMath::Max(0.f, M.GapT - Dt);
 		M.PQ = FMath::Max(0.f, M.PQ - Dt); M.PE = FMath::Max(0.f, M.PE - Dt); M.PF = FMath::Max(0.f, M.PF - Dt); M.PAlt = FMath::Max(0.f, M.PAlt - Dt);
 		M.WallCdT = FMath::Max(0.f, M.WallCdT - Dt); M.StunCdT = FMath::Max(0.f, M.StunCdT - Dt); M.FlyCdT = FMath::Max(0.f, M.FlyCdT - Dt);
-		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; return; }
+		M.AltCdT = FMath::Max(0.f, M.AltCdT - Dt);
+		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; M.bHoldAlt = false; M.AltPhase = 0; return; }
+		const bool bAltB = (W.Bits5t & 9) == 9;   // 🔴 §5t: 右クリックの技が在る + bot が使う
 		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		int32 NNear13 = 0, NNear16 = 0;
 		for (const FFoe& F : V.Foes) { const float D = Dist(F.Pos, Me.Pos); if (FMath::Abs(F.Z - Me.Z) < 5.f) { NNear13 += (D <= 13.f) ? 1 : 0; NNear16 += (D <= 15.f) ? 1 : 0; } }
@@ -253,6 +255,8 @@ namespace
 			else if (Tg && Me.CdE <= 0.f && TgDist <= 70.f && AimOffDeg < 6.f) { Press(M.PE, M); }
 			// F ゲートインパクト: まわり 13 m に敵 2 機・または内部の争奪で 1 機
 			else if (Me.Ult >= 100.f && (NNear13 >= 2 || (NNear13 >= 1 && bZone && (W.bContested || W.CoreOwn != 1)))) { Press(M.PF, M); }
+			// 🔴 §5t: 右クリック = スコープ（22〜100 m の的に狙いが乗っている間。bot の効き = 狙いの揺れ × ScopeBotNoiseK・射程は変わらない）
+			if (bAltB) { M.bHoldAlt = Tg && TgDist >= 22.f && TgDist <= 100.f && AimOffDeg < 12.f && Me.EN > (M.bHoldAlt ? 2.f : 20.f) && !Me.bSlow; }
 			break;
 		}
 		case 1:   // ---- ディフェンダー ----
@@ -261,6 +265,36 @@ namespace
 			if (Me.CdE <= 0.f && Me.HurtAgo < 0.6f && (HpK < 0.75f || bZone)) { Press(M.PE, M); }
 			// F アンカーフィールド: まわり 15 m に敵 2 機
 			else if (Me.Ult >= 100.f && NNear16 >= 2) { Press(M.PF, M); }
+			// 🔴 §5t: 右クリック = バリア（撃たれ始め・まわりに敵 2 機）= 照準の向き（的へ向いている）の前
+			if (bAltB) { M.bHoldAlt = ((Tg && TgDist <= 70.f && Me.HurtAgo < 1.5f) || NNear16 >= 2) && Me.EN > (M.bHoldAlt ? 3.f : 20.f); }
+			// 🔴 §5t: Q = 進む壁（内部の敵を押し出す・寄って来る敵を押し返して立つ）= 的へ向けて押す（進む向き = 押したときの照準の向き）
+			if ((W.Bits5t & 12) == 12)
+			{
+				if (M.WallPhase == 0 && Me.Charges > 0 && M.WallCdT <= 0.f && M.GapT <= 0.f && !Me.bInOwnBase && !Me.bWaveMoving)
+				{
+					for (const FFoe& F : V.Foes)
+					{
+						if (!F.bLos) { continue; }
+						const float D = Dist(F.Pos, Me.Pos);
+						const FVector2D ToMe = (Me.Pos - F.Pos).GetSafeNormal();
+						const float Closing = float(FVector2D::DotProduct(F.Vel, ToMe));
+						const bool bOut = D >= 5.f && D <= 22.f && F.Pos.Size() <= W.ZoneRM && (W.CoreOwn == 1 || W.bContested || bZone);   // 内部の敵を外へ
+						const bool bBack = D >= 7.f && D <= 20.f && Closing > 4.f;                                                          // 寄って来る敵を押し返す
+						if (bOut || bBack) { M.WallPhase = 2; M.WallT = 0.f; M.WallAt = F.Pos; break; }
+					}
+				}
+				if (M.WallPhase == 2)
+				{
+					M.WallT += Dt;
+					bOutAim = true; bOutNoFire = true;
+					OutYaw = YawOf(M.WallAt - Me.Pos);
+					OutPitch = 0.f;
+					const float Off = FMath::Abs(NormDeg(OutYaw - M.AimYawDeg));
+					if (Off <= 5.f && M.WallT >= 0.12f && Press(M.PQ, M)) { M.WallPhase = 0; M.WallCdT = 4.f; }
+					else if (M.WallT > 1.2f) { M.WallPhase = 0; M.WallCdT = 1.f; }
+				}
+				break;
+			}
 			// Q 結晶の壁: 寄って来る敵の前に横 / 逃げる敵の先に縦。押している間 = 下見・離すと生える
 			if (M.WallPhase == 0 && Me.Charges > 0 && M.WallCdT <= 0.f && M.GapT <= 0.f && !Me.bInOwnBase)
 			{
@@ -335,6 +369,26 @@ namespace
 				// Q リペアビーム: 押している間 繋がったまま（狙いは敵へ向けてよい）
 				if (bNeed && Me.EN > (M.bHoldQ ? 2.f : 25.f)) { M.bHoldQ = true; } else { M.bHoldQ = false; }
 			}
+			// 🔴 §5t: 右クリック = マジックディメンション（追い風の道）。退いていて追われている = 追ってくる敵へ（敵は減速）/ 目的へ向かう途中で味方が近い = 進む先へ（味方は加速）
+			if (bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 60.f && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)
+			{
+				const FFoe* Chaser = nullptr;
+				if (M.Objective == ORetreat) { for (const FFoe& F : V.Foes) { if (F.bLos && Dist(F.Pos, Me.Pos) <= 25.f) { Chaser = &F; break; } } }
+				const FVector2D Dg = M.LastTo - Me.Pos;
+				bool bAllyNear = false;
+				for (const FAlly& A : V.Allies) { if (!A.bDown && Dist(A.Pos, Me.Pos) <= 18.f && FVector2D::DotProduct(A.Vel, Dg) > 0.f) { bAllyNear = true; break; } }
+				if (Chaser) { M.AltPhase = 1; M.AltT = 0.f; M.AltYaw = YawOf(Chaser->Pos - Me.Pos); }
+				else if (bAllyNear && Dg.Size() > 12.f && M.Objective != OHold && !bZone) { M.AltPhase = 1; M.AltT = 0.f; M.AltYaw = YawOf(Dg); }
+			}
+			if (M.AltPhase == 1)
+			{
+				M.AltT += Dt;
+				bOutAim = true; bOutNoFire = true;
+				OutYaw = M.AltYaw; OutPitch = 0.f;
+				const float Off = FMath::Abs(NormDeg(OutYaw - M.AimYawDeg));
+				if (Off <= 6.f && Press(M.PAlt, M)) { M.AltPhase = 0; M.AltCdT = 7.f; }
+				else if (M.AltT > 1.f) { M.AltPhase = 0; M.AltCdT = 2.f; }
+			}
 			break;
 		}
 		case 3:   // ---- オペレーター ----
@@ -403,8 +457,16 @@ namespace
 			if (Me.CdQ <= 0.f && !Me.bInOwnBase && (Me.HurtAgo < 0.6f || (Tg && TgDist <= 60.f) || (Me.Pos.Size() < 55.f && Me.Pos.Size() > W.ZoneRM && V.Foes.Num() > 0))) { Press(M.PQ, M); }
 			// E ジャミングパルス: まわり 13 m に敵
 			else if (Me.CdE <= 0.f && NNear13 >= 1) { Press(M.PE, M); }
-			// F ミラージュ: 味方 2 機が 28 m の内に居て、敵が見えている
-			else if (Me.Ult >= 100.f && NAllyNear >= 2 && V.Foes.Num() > 0) { Press(M.PF, M); }
+			// F ミラージュ: 味方 2 機が 28 m の内に居て、敵が見えている（🔴 §5t の作り替え = 本体の分身 6 体 + 透明 = 撃ち合いの中で削れたとき・内部・敵 2 機が近い）
+			else if (Me.Ult >= 100.f && (((W.Bits5t & 10) == 10) ? (Tg && TgDist <= 40.f && (HpK < 0.75f || bZone || NNear16 >= 2)) : (NAllyNear >= 2 && V.Foes.Num() > 0))) { Press(M.PF, M); }
+			// 🔴 §5t: 右クリック = 透明（削れて逃げる・遠くの的へ寄る）。寄る間は撃たない（撃つと解ける）
+			if (bAltB)
+			{
+				const bool bEscape = HpK < 0.5f && Me.HurtAgo < 3.f;
+				const bool bSneak = Tg && TgDist > 18.f && TgDist < 75.f && !Me.bInOwnBase;
+				M.bHoldAlt = (bEscape || bSneak) && Me.AltLockIn <= 0.f && Me.EN > (M.bHoldAlt ? 3.f : 30.f);
+				if (M.bHoldAlt && !bEscape) { bOutNoFire = true; }
+			}
 			break;
 		}
 		}
@@ -442,7 +504,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	{
 		// ロールが変わった = 役ごとの覚えを戻す（押しかけの技・狙いの借り）
 		M.RoleSeen = Me.Role;
-		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.PQ = M.PE = M.PF = M.PAlt = 0.f;
+		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.PQ = M.PE = M.PF = M.PAlt = 0.f; M.bHoldAlt = false; M.AltPhase = 0;
 	}
 	if (!M.bAimInit) { M.bAimInit = true; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; }
 	Out.AimYawDeg = M.AimYawDeg;
@@ -464,7 +526,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		}
 		Out.bBrake = true;
 		M.TargetId = -1; M.TargetSeenT = 0.f; M.StuckT = 0.f; M.ReverseT = 0.f;
-		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f;
+		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.bHoldAlt = false; M.AltPhase = 0;
 		return;
 	}
 	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.Objective = -1; M.OrbitIdx = -1; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }
@@ -636,7 +698,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	Out.bQ = M.bHoldQ || M.PQ > 0.f;
 	Out.bE = M.bHoldE || M.PE > 0.f;
 	Out.bF = M.PF > 0.f;
-	Out.bAlt = M.PAlt > 0.f;
+	Out.bAlt = M.PAlt > 0.f || M.bHoldAlt;   // 🔴 §5t: 押し続ける技
 
 	// ---- 狙う・撃つ ----
 	const float StepA = P.AimRateDps * Dt;
@@ -677,8 +739,9 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	{
 		// 狙いの揺れ = ゆっくり動くずれ（強さで大きさが変わる）
 		const float Tau = 0.6f;
-		M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + P.AimNoiseDeg * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
-		M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * P.AimNoiseDeg * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		const float NoiseK = ((V.W.Bits5t & 9) == 9 && Me.Role == 0 && Me.bAltOn && TgDist > 20.f) ? Alt::ScopeBotNoiseK : 1.f;   // 🔴 §5t: スコープの bot の代わりの作り（乱数を引く数は変えない）
+		M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + P.AimNoiseDeg * NoiseK * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * P.AimNoiseDeg * NoiseK * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
 		// 偏差: 見えている速度 × 弾が届くまでの秒
 		const float Tof = TgDist / FMath::Max(Wp.SpeedMps, 1.f);
 		const FVector2D Lead = Tg->Pos + Tg->Vel * (Tof * P.LeadK);

@@ -39,6 +39,9 @@ namespace XGearCCBot
 		bool bRayFree = false;                  // サテライトレイの終盤の 2 発目が撃てる（持ち主の HUD に出ている物）
 		float FlyEn = 100.f;
 		int32 NDeaths = 0;                       // この試合で倒された数（持ち主の成績）
+		// 🔴 docs/78 §5t（持ち主の HUD に出ている物）: 右クリックの技が効いている・透明になれない残り秒・自分の進む壁が進んでいる・道の再使用の残り秒
+		bool bAltOn = false, bWaveMoving = false;
+		float AltLockIn = 0.f, RoadReadyIn = 0.f;
 		FVector2D HomeXY = FVector2D::ZeroVector;
 		float HomeYawDeg = 0.f;
 	};
@@ -76,6 +79,7 @@ namespace XGearCCBot
 		float MatchT = 0.f, MatchLen = 480.f, EndgameAt = 300.f;
 		bool bInPlay = false, bEndgame = false, bOvertime = false;
 		float ScoreMine = 0.f, ScoreFoe = 0.f, Target = 600.f;
+		uint8 Bits5t = 0;                       // 🔴 docs/78 §5t: 規則のビット（全員に配られた GameState::Rule5t）
 		int32 CoreOwn = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
 		int32 CoreCap = 0;                      // 制圧を進めている側（同じ読み）
 		float CoreProg = 0.f;
@@ -182,6 +186,9 @@ namespace XGearCCBot
 		int32 WallPhase = 0;
 		float WallT = 0.f, WallCdT = 0.f;
 		bool bWallVert = false, bWallAlt = false;
+		bool bHoldAlt = false;                  // 🔴 §5t: 右クリックを押し続ける（スコープ・バリア・透明）
+		int32 AltPhase = 0;                     // 🔴 §5t: サポートの道 = 1 向けている
+		float AltT = 0.f, AltCdT = 0.f, AltYaw = 0.f;
 		FVector2D WallAt = FVector2D::ZeroVector;
 		float StunHoldT = 0.f, StunCdT = 0.f;
 		int32 RayPhase = 0, RayId = -1;

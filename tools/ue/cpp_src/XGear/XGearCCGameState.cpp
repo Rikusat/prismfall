@@ -61,6 +61,7 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, ScoreHistB);
 	DOREPLIFETIME(AXGearCCGameState, BridgeFallTime);
 	DOREPLIFETIME(AXGearCCGameState, Fields);
+	DOREPLIFETIME(AXGearCCGameState, Rule5t);   // 🔴 docs/78 §5t: 右クリックのアビリティ・ジャマーの強化・進む壁のビット（サーバーの xgear.CC5t の写し = 手元の見えとカメラが読む）
 }
 
 AXGearCCPlayerState::AXGearCCPlayerState()

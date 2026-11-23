@@ -341,6 +341,7 @@ void AXGearCCHUD::DrawHUD()
 					const AXGearCCTeamState* TsH = AXGearCCTeamState::Get(GetWorld(), Me->Team);
 					const AXGearCCGameState* GsH = AXGearCCGameState::Get(GetWorld());
 					const bool bMarked = !bAlly && TsH && GsH && TsH->IsMarked(Ot, GsH->Now());
+					if (!bAlly && Ot->IsCloaked() && !bMarked) { continue; }   // 🔴 docs/78 §5t: 透明の敵 = 名札も HP の棒も出さない（スキャンの印だけ見える）
 					if (!bAlly && !bMarked)
 					{
 						FHitResult Hv;

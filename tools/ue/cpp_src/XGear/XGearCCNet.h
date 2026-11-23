@@ -57,6 +57,11 @@ struct FXGearCCNetSkill
 	// 🔴 β P2（docs/94 U45・Ric 2026-11-23「自分が見られている事実は自分にだけ届けてよい」）: 自分が相手に見られている = 1 印（影分身を撃った・リコンスキャン）/ 2 追尾ドローンが張り付いている。
 	//    敵の器の中身（誰が・何秒）は配らない = 届くのはこの 2 ビットだけ。印の秒はジャマーの「薄い影」で半分になる（MarkFor）= ビットもその秒で消える
 	UPROPERTY() uint8 SeenBits = 0;
+	// 🔴 docs/78 §5t: 右クリックのアビリティ（持ち主だけ）。AltOn = いま効いている（スコープ・バリア・透明）/ AltLockUntil = 透明になれない終わり（攻撃を受けた 3 秒）/ AltReady = 道の再使用が明ける時刻
+	UPROPERTY() uint8 AltOn = 0;
+	UPROPERTY() float AltLockUntil = 0.f;
+	UPROPERTY() float AltReady = 0.f;
+	UPROPERTY() uint8 UseAlt = 0;     // 使った回数（手元の音・計器）
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る
@@ -67,8 +72,15 @@ struct FXGearCCField
 	UPROPERTY() FVector_NetQuantize Pos = FVector::ZeroVector;
 	UPROPERTY() float R = 0.f;        // 半径 m
 	UPROPERTY() float EndTime = 0.f;  // 終わるサーバーの時刻
-	UPROPERTY() uint8 Kind = 0;       // 1 回復（リカバリーフィールド）
+	UPROPERTY() uint8 Kind = 0;       // 1 回復（リカバリーフィールド）/ 2 アンカー / 3 天蓋 / 4 サテライトレイの前触れ / 5 衝撃の輪（見えだけ）/ 6 追い風の道（docs/78 §5t・長方形）
 	UPROPERTY() int8 Team = 0;
+	// 🔴 docs/78 §5t: 長方形の区画（種類 6 = サポートのマジックディメンション）。Pos = 始まりの端の真ん中・向き = 世界のヨー・Len = 長さ m・R = 半幅 m
+	//    StartTime = 効き始めるサーバーの時刻（0 = すぐ = 前からの種類）/ 倍率 % = 道の上の味方・敵の速さの頭打ち（運動は cvar を読まない = 配った値で両側が同じ判定）
+	UPROPERTY() float Yaw = 0.f;
+	UPROPERTY() float Len = 0.f;
+	UPROPERTY() float StartTime = 0.f;
+	UPROPERTY() uint8 AllyPct = 100;
+	UPROPERTY() uint8 FoePct = 100;
 };
 
 // 全員に配る姿（他機の補間に要る物だけ）

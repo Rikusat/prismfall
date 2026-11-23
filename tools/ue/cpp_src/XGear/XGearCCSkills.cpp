@@ -97,6 +97,7 @@ AXGearCCPawn* UXGearCCRules::PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDe
 		if (T == P || T->bDead || (T->Team == P->Team) != bAlly) { continue; }
 		if (bAlly && T->bIsDecoy) { continue; }   // 味方は分身と分かる = 繋がない
 		if (!bAlly && !CanHarm(P, T)) { continue; }   // 🔴 敵対の効果の口（拠点の安全地帯）
+		if (!bAlly && T->IsCloaked()) { continue; }   // 🔴 §5t: 透明の敵は照準で選べない（見えない = 人と同じ）
 		const FVector To = EyeOf(T) - Eye;
 		if (To.Size() > RangeM * 100.f || !HasLos(W, P, T)) { continue; }
 		const float A = AngleDeg(Dir, To);
@@ -207,7 +208,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		AXGearCCPawn* F = K.BeamFoe.Get();
 		const FVector To = EyeOf(F) - EyeOf(P);
 		const bool bHarm = CanHarm(P, F);   // 🔴 監査 B-1: 敵対の効果の口が偽なら、猶予なしで切る（拠点の安全地帯）
-		const bool bAimOn = bHarm && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
+		const bool bAimOn = bHarm && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F) && !F->IsCloaked();   // 🔴 §5t: 透明になった = 照準が外れた扱い
 		K.StunOffT = bAimOn ? 0.f : (K.StunOffT + Dt);
 		if (F->bDead || !bHarm || K.StunOffT >= Skill::StunOffSec)
 		{
@@ -283,8 +284,57 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 		K.WallRechargeT += Dt;
 		if (K.WallRechargeT >= Skill::WallRechargeSec) { ++K.WallCharges; K.WallRechargeT = (K.WallCharges < Skill::WallChargeN) ? (K.WallRechargeT - Skill::WallRechargeSec) : 0.f; }
 	}
+	// ---- 🔴 docs/78 §5t: Q ★ 進む壁 = 押すと機体の前から照準の向きへ波のように進む → 一定の距離で止まり本来の壁。進む間にもう一度 Q = そこで止める ----
+	if ((R5t & 4) != 0)
+	{
+		if (bCan && (Edge & 1) != 0)
+		{
+			AXGearCCWall* Cur = K.WaveWall.Get();
+			if (Cur && Cur->bWave && Cur->WaveStopCm < 0.f)
+			{
+				Cur->ServerStopWave(Now(), Cur->WaveDistAt(Now()), TEXT("もう一度 Q"));
+				++WaveStopsQ;
+			}
+			else if (K.WallCharges <= 0)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置けない（回数が無い）"), T, *P->GetName());
+			}
+			else
+			{
+				const float Yaw = P->Move->SkAimYawDeg;
+				const float Yr = FMath::DegreesToRadians(Yaw);
+				const FVector2D D2(FMath::Cos(Yr), FMath::Sin(Yr));
+				const float Start = P->Move->PushRCm + XGearCCCfg::AltP(TEXT("WaveStartM"), Alt::WaveStartM) * 100.f + Skill::WallThickM * 50.f;
+				const FVector Here = P->GetActorLocation();
+				const FVector C0(Here.X + D2.X * Start, Here.Y + D2.Y * Start, Here.Z);
+				float Zf = 0.f;
+				if (!AXGearCCWall::WaveFloorOK(W, C0, P->Move->FloorZCm, Zf))
+				{
+					++WaveNoFloor;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 出せない（前に床が無い・動く物の上・段差・橋の倒れる先）"), T, *P->GetName());
+				}
+				else
+				{
+					FActorSpawnParameters SP;
+					SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), FVector(C0.X, C0.Y, Zf), FRotator(0.f, Yaw, 0.f), SP))
+					{
+						Wl->WaveOwner = P;
+						Wl->ServerInitWave(P->Team, FVector(C0.X, C0.Y, Zf), Yaw, Now(), XGearCCCfg::AltP(TEXT("WaveSpeedMps"), Alt::WaveSpeedMps) * 100.f, XGearCCCfg::AltP(TEXT("WaveMaxM"), Alt::WaveMaxM) * 100.f);
+						K.WaveWall = Wl;
+						--K.WallCharges;
+						++WallsPlaced;
+						++WavesMade;
+						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 進む壁を出した（向き %.0f°・%.0f m/s・最大 %.0f m・残り %d 回）"), T, *P->GetName(), Yaw,
+						       XGearCCCfg::AltP(TEXT("WaveSpeedMps"), Alt::WaveSpeedMps), XGearCCCfg::AltP(TEXT("WaveMaxM"), Alt::WaveMaxM), K.WallCharges);
+						P->NetSkill.UseQ += 1;
+					}
+				}
+			}
+		}
+	}
 	// ---- Q ★ 結晶の壁: 押した = 下見の始め（向きを横に戻す）・下見の間の右クリック = 90° 回す・離した = 置く ----
-	if (bCan && (Edge & 16) != 0)
+	else if (bCan && (Edge & 16) != 0)
 	{
 		FVector C = FVector::ZeroVector;
 		float Yaw = 0.f;
@@ -475,7 +525,9 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.SilenceT = Of->Sk.SilenceT;
 	D->Sk.ArmorBreakUntil = Of->Sk.ArmorBreakUntil;
 	D->Sk.MirageUntil = Of->Sk.MirageUntil;
+	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
 	D->StatusBits = Of->StatusBits;
+	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	D->SetDrive(1.f, Steer, false);
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
@@ -496,7 +548,7 @@ void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of, bool bQui
 	D->GetLifetimeReplicatedProps(LPs);
 	int32 NId = 0, NMove = 0, NSkip = 0;
 	TArray<FString> DiffId, DiffMove, Skipped;
-	auto IsMoveField = [](const FString& N) { return N == TEXT("StatusBits") || N == TEXT("BeamAlly") || N == TEXT("BeamFoe") || N == TEXT("NetPose.Flags"); };
+	auto IsMoveField = [](const FString& N) { return N == TEXT("StatusBits") || N == TEXT("BeamAlly") || N == TEXT("BeamFoe") || N == TEXT("NetPose.Flags") || N == TEXT("AltBits") || N == TEXT("AltYaw8"); };   // 🔴 §5t: 透明・バリアは行動で変わる欄（分身は透明にならない）
 	auto Same = [&](const FProperty* Pr, const void* A, const void* B, int32 Idx) -> bool
 	{
 		if (const FObjectPropertyBase* Op = CastField<FObjectPropertyBase>(Pr))
@@ -668,8 +720,27 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
+	// ---- 🔴 docs/78 §5t: F ミラージュ（作り替え）= 味方は分身しない・本体の分身 6 体・本体は一定時間 加速して透明（この透明はダメージでも解けない）----
+	if ((R5t & 2) != 0 && bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	{
+		K.Ult = 0.f;
+		const float Ms = XGearCCCfg::AltP(TEXT("MirageSec"), Alt::MirageSec);
+		K.MirageUntil = Now() + Ms;                 // 速さ（分身にも写す = 先に書く）
+		K.MirageK = XGearCCCfg::AltP(TEXT("MirageSpeedK"), Alt::MirageSpeedK);
+		K.MirageCloakUntil = Now() + Ms;
+		const int32 Nc = FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("MirageClones"), float(Alt::MirageClones))), 0, 8);
+		for (int32 i = 0; i < Nc; ++i)
+		{
+			const float Sg = (i % 2 == 0) ? 1.f : -1.f;
+			const float Rk = float(i / 2);
+			SpawnDecoy(P, Sg * Skill::CloneSteer * (0.20f + 0.35f * Rk), Sg * (3.f + 2.5f * Rk));   // 左右へ広がる扇（舵も外へ）
+		}
+		++MirageCasts;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（本体の分身 %d 体・%.1f 秒 透明・速さ × %.2f）"), T, *P->GetName(), Nc, Ms, K.MirageK);
+		P->NetSkill.UseF += 1;
+	}
 	// ---- F ミラージュ（奥の手）: 30 m 以内の味方（自分も）に分身 1 体ずつ + 3 秒 速さ × 1.25 ----
-	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	else if ((R5t & 2) == 0 && bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
 	{
 		K.Ult = 0.f;
 		int32 N = 0;
@@ -684,6 +755,95 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（味方 %d 機に分身 1 体ずつ + %.0f 秒 速さ × %.2f）"), T, *P->GetName(), N, Skill::MirageSec, Skill::MirageSpeedK);
 		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
+}
+
+// ════ 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ（サーバー）════
+//   EN = Sk.EN（サポートのビームと同じ財布・1.5 秒使わないと 12 /s で戻る）。オペレーターの飛行は運動の FlyEN のまま（Ric「今のまま」）。
+//   押している間の技（スコープ・バリア・透明）: EN が 0 = 切れて、離して押し直すまで入らない。封印 = 始めるのだけ止める（飛行と同じ）・麻痺・撃破・動けない = 止める。
+//   サポートの道 = 押した瞬間に一定の EN（足りなければ出ない）。
+void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont, uint8 Edge)
+{
+	FXGearCCSkillState& K = P->Sk;
+	const int32 Ri = FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1);
+	const float T = MatchT();
+	const bool bHeld = P->Move->bSkillAlt || (Edge & 8) != 0;
+	if (!P->Move->bSkillAlt && (Edge & 8) == 0) { K.bAltNeedRelease = false; }
+	const bool bWas = K.bAltOn;
+	K.bAltOn = false;
+	auto LogAlt = [&](const TCHAR* What)
+	{
+		if (AltLogN >= 600) { return; }
+		++AltLogN;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s %s ｜ EN %.0f"), T, *P->GetName(), What, K.EN);
+	};
+	if (Ri == 3) { return; }   // オペレーター = 飛行（運動の刻みの中・今のまま）
+	if (Ri == 2)
+	{
+		// ---- サポート: マジックディメンション（追い風の道）= 押した瞬間 ----
+		if ((Edge & 8) == 0) { return; }
+		const float Cost = XGearCCCfg::AltP(TEXT("RoadEnCost"), Alt::RoadEnCost);
+		if (!bCan) { LogAlt(TEXT("道 → 出せない（封印・麻痺）")); return; }
+		if (Now() < K.RoadReadyAt) { return; }
+		if (K.EN < Cost) { ++RoadsNoEn; LogAlt(TEXT("道 → 出せない（EN が足りない）")); return; }
+		// 自分の前の道を消す（1 人 1 本）
+		for (int32 i = GS->Fields.Num() - 1; i >= 0; --i) { if (GS->Fields[i].Kind == 6 && FieldOwners.IsValidIndex(i) && FieldOwners[i].Get() == P) { RemoveField(i); } }
+		K.EN = FMath::Max(0.f, K.EN - Cost);
+		K.ENIdleT = 0.f;
+		K.RoadReadyAt = Now() + XGearCCCfg::AltP(TEXT("RoadCdSec"), Alt::RoadCdSec);
+		FXGearCCField Fd;
+		Fd.Pos = P->GetActorLocation();
+		Fd.Yaw = P->Move->SkAimYawDeg;
+		Fd.Len = XGearCCCfg::AltP(TEXT("RoadLenM"), Alt::RoadLenM);
+		Fd.R = XGearCCCfg::AltP(TEXT("RoadHalfWM"), Alt::RoadHalfWM);
+		Fd.StartTime = Now() + XGearCCCfg::AltP(TEXT("RoadDelaySec"), Alt::RoadDelaySec);
+		Fd.EndTime = Fd.StartTime + XGearCCCfg::AltP(TEXT("RoadSec"), Alt::RoadSec);
+		Fd.Kind = 6;
+		Fd.Team = int8(P->Team);
+		Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("RoadAllyK"), Alt::RoadAllyK) * 100.f), 1, 250));
+		Fd.FoePct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("RoadFoeK"), Alt::RoadFoeK) * 100.f), 1, 250));
+		GS->Fields.Add(Fd);
+		FieldOwners.Add(P);
+		FieldHP.Add(0.f);
+		++RoadsMade; ++AltStarts[2];
+		P->NetSkill.UseAlt += 1;
+		LogAlt(*FString::Printf(TEXT("マジックディメンション（道 %.0f m × 幅 %.0f m・向き %.0f°・%.1f 秒後から %.0f 秒・味方 × %.2f・敵 × %.2f）"), Fd.Len, Fd.R * 2.f, Fd.Yaw, Fd.StartTime - Now(), Fd.EndTime - Fd.StartTime, Fd.AllyPct / 100.f, Fd.FoePct / 100.f));
+		return;
+	}
+	// ---- 押している間の技（アサルト スコープ・ディフェンダー バリア・ジャマー 透明）----
+	const float Rate = (Ri == 0) ? XGearCCCfg::AltP(TEXT("ScopeEnPerSec"), Alt::ScopeEnPerSec) : ((Ri == 1) ? XGearCCCfg::AltP(TEXT("BarrierEnPerSec"), Alt::BarrierEnPerSec) : XGearCCCfg::AltP(TEXT("CloakEnPerSec"), Alt::CloakEnPerSec));
+	const bool bLocked = (Ri == 4) && Now() < K.CloakLockUntil;
+	const bool bOk = bWas ? bCanCont : bCan;
+	static const TCHAR* Nm[5] = { TEXT("スコープ"), TEXT("バリア"), TEXT("道"), TEXT("飛行"), TEXT("透明") };
+	if (bHeld && !K.bAltNeedRelease && bOk && K.EN > 0.f && !bLocked)
+	{
+		K.bAltOn = true;
+		K.EN = FMath::Max(0.f, K.EN - Rate * Dt);
+		K.ENIdleT = 0.f;
+		K.AltOnSec += Dt;
+		AltSec[Ri] += Dt;
+		if (!bWas) { ++AltStarts[Ri]; P->NetSkill.UseAlt += 1; if (Ri == 4) { ++K.CloakStarts; } LogAlt(*FString::Printf(TEXT("%s 入"), Nm[Ri])); }
+		if (K.EN <= 0.f) { K.bAltNeedRelease = true; }
+	}
+	else if (bWas)
+	{
+		LogAlt(*FString::Printf(TEXT("%s 切（%s）"), Nm[Ri], !bHeld ? TEXT("離した") : (K.EN <= 0.f ? TEXT("EN 切れ") : (!bOk ? TEXT("麻痺・撃破・動けない") : TEXT("透明になれない")))));
+	}
+	else if (bHeld && (Edge & 8) != 0 && bLocked) { LogAlt(TEXT("透明 → なれない（攻撃を受けて 3 秒）")); }
+	if (Ri == 1) { K.BarrierYaw = P->Move->SkAimYawDeg; }
+	if (Ri == 4) { K.bCloakOn = K.bAltOn; }
+}
+
+void UXGearCCRules::Log5t(const TCHAR* Why)
+{
+	// 🔴 §5t の計器（記録の行だけ）= 束の道具 tools/net/xgear_bot_batch.py が「alt5t」として拾う
+	int64 RoadUp = 0, RoadDn = 0, WavePush = 0;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { RoadUp += It->Move->RoadUpSteps; RoadDn += It->Move->RoadDnSteps; WavePush += It->Move->WavePushSteps; } }
+	FString Ws;
+	for (const TPair<FString, int32>& Kv : WaveStops) { Ws += FString::Printf(TEXT("%s%s %d"), Ws.IsEmpty() ? TEXT("") : TEXT("・"), *Kv.Key, Kv.Value); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-5T] %s: ビット %d ｜ スコープ 入 %d 回・%.0f 秒 ｜ バリア 入 %d 回・%.0f 秒・減らした %.0f（%d 発）｜ 道 %d 本（EN 不足 %d）・道の上の刻み 速く %lld・遅く %lld ｜ 透明 入 %d 回・%.0f 秒・被弾で解けた %d・撃って解けた %d ｜ 分身の弾 %lld 粒・当たった %lld・ダメージ %.0f ｜ ミラージュ %d ｜ 進む壁 %d（出せない %d・もう一度 Q %d）止まった理由 = %s ｜ 押し出された刻み %lld ｜ 上書き %s"),
+	       Why, R5t, AltStarts[0], AltSec[0], AltStarts[1], AltSec[1], BarrierAbsorbed, BarrierHits, RoadsMade, RoadsNoEn, RoadUp, RoadDn,
+	       AltStarts[4], AltSec[4], CloakHitBreaks, CloakFireBreaks, CloneShots, CloneHits, CloneDamage, MirageCasts, WavesMade, WaveNoFloor, WaveStopsQ,
+	       Ws.IsEmpty() ? TEXT("—") : *Ws, WavePush, *XGearCCCfg::AltPLine());
 }
 
 void UXGearCCRules::TickBridgePush()
@@ -952,6 +1112,7 @@ void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 		P->Sk.CloneReadyAt = Old.CloneReadyAt; P->Sk.PulseReadyAt = Old.PulseReadyAt;
 	}
 	P->StatusBits = 0;
+	P->AltBits = 0;   // 🔴 §5t
 	P->BeamAlly = nullptr;
 	P->BeamFoe = nullptr;
 	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; P->Move->bSilence = false; P->Move->ExtT = 0.f; P->Move->DashT = 0.f; }
@@ -978,6 +1139,8 @@ void UXGearCCRules::TickSkills(float Dt)
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	EnsureTeamStates();
+	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t（サーバーの cvar = 規則が読む・手元へは GameState で配る）
+	if (GS && GS->Rule5t != uint8(R5t)) { GS->Rule5t = uint8(R5t); }
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickTeamHP();
 	FFLogT += Dt;
@@ -991,6 +1154,13 @@ void UXGearCCRules::TickSkills(float Dt)
 	TickDrones(Dt);
 	TickDecoys();
 	TickBridgePush();
+	if ((R5t & 4) != 0)
+	{
+		for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt)
+		{
+			if (Wt->bWave && Wt->WaveStopCm >= 0.f && !WaveSeen.Contains(*Wt)) { WaveSeen.Add(*Wt); WaveStops.FindOrAdd(Wt->WaveStopWhy) += 1; }
+		}
+	}
 	// ---- 1. この回りに集める効果を戻す・時間で切れる物を進める ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -1502,6 +1672,8 @@ void UXGearCCRules::TickSkills(float Dt)
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); TickDefenderFields(P, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 3) { TickOperator(P, Dt, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 0) { TickAssault(P, Dt, bCan, Edge); }
+		if ((R5t & 1) != 0) { TickAlt(P, Dt, bCan, !P->bDead && !P->Move->bFrozen && !P->Move->bStun, Edge); }   // 🔴 §5t: 右クリック（封印 = 始めるのだけ止める・麻痺 = 止める）
+		else if (K.bAltOn || K.bCloakOn) { K.bAltOn = false; K.bCloakOn = false; }
 		// EN: 1.5 秒使わないと 12 /s で戻る
 		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
 		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
@@ -1559,7 +1731,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		FXGearCCSkillState& K = P->Sk;
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
-		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? Skill::MirageSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
+		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? ((K.MirageK > 0.f) ? K.MirageK : Skill::MirageSpeedK) : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
 		K.bDmgBuff = K.bDmgBuffTick;
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);
@@ -1580,6 +1752,25 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (FMath::Abs(RespEnd - P->NetSkill.RespawnAt) > 0.08f) { P->NetSkill.RespawnAt = RespEnd; }
 		}
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
+		{
+			// 🔴 docs/78 §5t: 透明（右クリック・ミラージュ）・バリアの見え（全員）と、持ち主の計器
+			uint8 Ab = 0;
+			if (!P->bDead && !P->bIsDecoy)
+			{
+				if (P->RoleIdx == 4 && (K.bCloakOn || Now() < K.MirageCloakUntil)) { Ab |= 1; }
+				if (P->RoleIdx == 1 && K.bAltOn) { Ab |= 2; }
+			}
+			if (P->AltBits != Ab) { P->AltBits = Ab; }
+			if (Ab & 2)
+			{
+				const uint8 Y8 = uint8(FMath::RoundToInt(FRotator::ClampAxis(K.BarrierYaw) * 256.f / 360.f) & 255);
+				if (P->AltYaw8 != Y8) { P->AltYaw8 = Y8; }
+			}
+			const uint8 On = K.bAltOn ? 1 : 0;
+			if (P->NetSkill.AltOn != On) { P->NetSkill.AltOn = On; }
+			if (P->NetSkill.AltLockUntil != K.CloakLockUntil) { P->NetSkill.AltLockUntil = K.CloakLockUntil; }
+			if (P->NetSkill.AltReady != K.RoadReadyAt) { P->NetSkill.AltReady = K.RoadReadyAt; }
+		}
 		{
 			// 🔴 β P2（docs/94 U45）: 自分が見られている = 敵の器の印（MarkFor = 分身を撃った・スキャン / ドローンも印を付ける）・張り付いたドローン。変わり目だけ書く（持ち主だけ）
 			uint8 Seen = 0;

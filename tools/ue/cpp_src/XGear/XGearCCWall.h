@@ -34,6 +34,34 @@ public:
 	void ServerInit(int32 InTeam, float InSolidTime, float InEndTime, uint8 InMask);
 	float DamageNode(const UPrimitiveComponent* Comp, float Amount, int32 FromTeam, bool& bOutBroke);   // 削った量を返す
 
+	// ════ 🔴 docs/78 §5t（Ric 2026-11-24）: 進む壁 = ディフェンダーの Q の作り替え ════
+	//   一定の向きへ波のように進む → 一定の距離で止まって本来の壁（弾も機体も通さない）。進む間は当たりを出さず、敵も味方も進む向きへ押し出す（運動の刻みの中・両側で同じ式）。
+	//   押せない所（壁・縁・落ちる先・相手の拠点）では壁がそこで止まる（決めるのはサーバーだけ）。進む間にもう一度 Q = 好きな所で止める。
+	//   位置 = サーバーの時刻の関数（始点・向き・速さ・始めた時刻・止まった所を配る）。動きの複製は使わない。
+	UPROPERTY(Replicated) uint8 bWave = 0;                       // 1 = 進む壁
+	UPROPERTY(Replicated) FVector_NetQuantize WaveOrigin;        // 始めの中心（厚みの真ん中・床の高さ）
+	UPROPERTY(Replicated) float WaveYaw = 0.f;                   // 進む向き（世界のヨー）= アクタの X（厚みの向き）
+	UPROPERTY(Replicated) float WaveT0 = 0.f;                    // 進み始めたサーバーの時刻
+	UPROPERTY(Replicated) float WaveSpeedCm = 1400.f;            // cm/s
+	UPROPERTY(Replicated) float WaveMaxCm = 2200.f;              // 進める距離
+	UPROPERTY(Replicated) float WaveStopCm = -1.f;               // 止まった距離（< 0 = 進んでいる）
+	float WaveDistAt(float T) const;                             // その時刻に始点から進んだ距離 cm
+	FVector2D WaveDir2() const;                                  // 進む向き（単位）
+	bool WaveActiveAt(float T) const { return bWave != 0 && T < SolidTime; }   // 押す側（固まる前 = 進む間と止まってから固まるまで）
+	float WaveHalfSpanCm() const;                                // 生きている節の端までの半幅（壁の中心から）
+	float WaveFloorZ = 0.f;                                      // 今の中心の床の高さ（両側で引く）
+	bool bWaveZInit = false;
+	// サーバー
+	TWeakObjectPtr<AXGearCCPawn> WaveOwner;
+	FString WaveStopWhy;
+	float WaveLastCm = 0.f;
+	TMap<TWeakObjectPtr<AXGearCCPawn>, float> WaveStuckT;      // 前の面の中に残っていた秒
+	int32 WavePushedAlly = 0, WavePushedFoe = 0;                 // 計器（押した機体の数・同じ機体は 1 回）
+	TSet<TWeakObjectPtr<AXGearCCPawn>> WavePushedSet;
+	void ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw, float T0, float SpeedCm, float MaxCm);
+	void ServerStopWave(float Now, float AtCm, const TCHAR* Why);
+	static bool WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ);   // 中心の床（動く物・橋の倒れる先・段差 1.5 m・床が無い = 進めない）
+
 	// 置き場（サーバーと、手元の下見が同じ関数を使う）。Aim = 撃つ向き（世界のヨー・ピッチ）。置けない = false
 	static bool FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, float AimPitchDeg, bool bVertical, FVector& OutCenter, float& OutYawDeg, uint8& OutMask);
 	static FVector NodeOffsetCm(int32 i, float YawDeg);   // 節 i の中心（壁の中心から・床の高さ）
@@ -43,4 +71,6 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs;
 	int32 SolidState[5] = { -1, -1, -1, -1, -1 };
 	bool bMatInit = false;
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;   // §5t: 進む間 / 固まった後の濃さ
+	int32 WaveLookPh = -1;
 };

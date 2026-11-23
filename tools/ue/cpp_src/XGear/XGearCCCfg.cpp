@@ -432,6 +432,46 @@ namespace XGearCCCfg
 int32 OperatorEndgame() { return GXGearCCOperatorEndgame; }
 }
 
+// 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ・ジャマーの強化・進む壁。🔴 サーバーの規則が読む（手元の見えは GameState::Rule5t = 配られた値）
+static int32 GXGearCC5t = 15;
+static FAutoConsoleVariableRef CVarXGearCC5t(TEXT("xgear.CC5t"), GXGearCC5t,
+	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う。既定 15・0 = b272 の振る舞い（同じ種の試合が z_det_c と同じ）"));
+static FString GXGearCC5tP;
+static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
+	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値,名前=値\"。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
+namespace XGearCCCfg
+{
+static FString GAltPSrc;
+static TMap<FString, float> GAltP;
+int32 Skill5t() { return GXGearCC5t; }
+float AltP(const TCHAR* Key, float Def)
+{
+	if (GAltPSrc != GXGearCC5tP)
+	{
+		GAltPSrc = GXGearCC5tP;
+		GAltP.Reset();
+		TArray<FString> Parts;
+		GXGearCC5tP.ParseIntoArray(Parts, TEXT(","), true);
+		for (FString Pt : Parts)
+		{
+			Pt.TrimStartAndEndInline();
+			FString K, V;
+			if (Pt.Split(TEXT("="), &K, &V)) { K.TrimStartAndEndInline(); V.TrimStartAndEndInline(); if (!K.IsEmpty() && V.IsNumeric()) { GAltP.Add(K, FCString::Atof(*V)); } }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-5T] 数の上書き xgear.CC5tP = \"%s\" → %d 個"), *GXGearCC5tP, GAltP.Num());
+	}
+	if (const float* V = GAltP.Find(Key)) { return *V; }
+	return Def;
+}
+FString AltPLine()
+{
+	AltP(TEXT(""), 0.f);   // 読み直し
+	FString S;
+	for (const TPair<FString, float>& Kv : GAltP) { S += FString::Printf(TEXT("%s%s=%.3f"), S.IsEmpty() ? TEXT("") : TEXT(","), *Kv.Key, Kv.Value); }
+	return S.IsEmpty() ? FString(TEXT("—")) : S;
+}
+}
+
 // docs/93 P1（VFX・Ric 2026-11-22）: 効果のビット。0 = P1 の前の見え
 static int32 GXGearCCFxP1 = 7;   // p207: 既定 3（倒れる絵・弾の筋）→ p225: 既定 7（+ 機体の色分け = ビット 4）。戻す = 3（色分けだけ外す）/ 0（P1 の前）
 static FAutoConsoleVariableRef CVarXGearCCFxP1(TEXT("xgear.CCFxP1"), GXGearCCFxP1,

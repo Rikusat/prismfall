@@ -89,7 +89,8 @@ private:
 	void TickClock(float Dt);
 	void TickTest();
 	// ---- 弾（XGearCCCombat.cpp）----
-	struct FProj { TWeakObjectPtr<AXGearCCPawn> Owner; int32 Team = 0, Weapon = 0; FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; bool bFFPath = false; };
+	struct FProj { TWeakObjectPtr<AXGearCCPawn> Owner; int32 Team = 0, Weapon = 0; FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; bool bFFPath = false;
+		float DmgK = 1.f; bool bNoRewind = false; };   // 🔴 §5t: 分身の弾 = ダメージ × CloneShotK・巻き戻しなし
 	TArray<FProj> Projs;
 	void TickCombat(float Dt);
 	void FireFrom(AXGearCCPawn* P);
@@ -106,6 +107,23 @@ private:
 	void TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	// 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート 道・ジャマー 透明）。bCanCont = 続けてよい（封印は始めるのだけ止める = 飛行と同じ）
+	void TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont, uint8 Edge);
+	void FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const FVector& Origin);   // 本体が撃つと分身も撃つ
+	void Log5t(const TCHAR* Why);
+	int32 R5t = 0;                                   // xgear.CC5t（この回りの値・GameState::Rule5t へ写す）
+	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
+	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒
+	int32 AltLogN = 0;                               // [CC-ALT] の 1 回ごとの行の数（上限 = 多すぎる束のログを抑える）
+	int32 RoadsMade = 0, RoadsNoEn = 0, CloakHitBreaks = 0, CloakFireBreaks = 0, MirageCasts = 0, WavesMade = 0, WaveStopsQ = 0, WaveNoFloor = 0;
+	int64 CloneShots = 0, CloneHits = 0;
+	double CloneDamage = 0.0, BarrierAbsorbed = 0.0;
+	int32 BarrierHits = 0;
+	TMap<FString, int32> WaveStops;                  // 止まった理由ごとの数
+	TSet<TWeakObjectPtr<class AXGearCCWall>> WaveSeen;
+public:
+	int32 Bits5t() const { return R5t; }
+private:
 	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
 	void TickTeamHP();           // 🔴 docs/78 §5i-3: 味方の器へ味方の HP と印の付いた敵の HP を書く・当てた敵の HP の送り残しを送る
 	void SendFoeHP(class AXGearCCPawn* From, class AXGearCCPawn* Target, bool bForce);   // 当てた本人だけに相手の HP を送る（同じ相手へは 0.1 秒に 1 回）
