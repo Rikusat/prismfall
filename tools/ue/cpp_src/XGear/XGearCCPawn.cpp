@@ -1579,6 +1579,15 @@ void AXGearCCPawn::PollInput(float Dt)
 
 
 // 🔴 p229（宿題 = 形 A の戻しの原因の札）: 1 回ごとの行 [CC-NETCAUSE] 戻し の上限（集計の行は上限に関係なく出す）。手元の診断だけ
+// 🔴 p248（docs/59 C-352・試しの口）: クライアントの自機のフレームをわざと止める（ゲームスレッドを眠らせる）= 止まった後にサーバーの入力の列が戻るかを測る。出荷の版では閉じる
+static float GCCNetHitchMs = 0.f;
+static FAutoConsoleVariableRef CVarCCNetHitchMs(TEXT("xgear.CCNetHitchMs"), GCCNetHitchMs, TEXT("CC test (C-352): stall the owning client's game thread for this many ms (0 = off). With xgear.CCNetHitchAt / CCNetHitchN / CCNetHitchEvery"), ECVF_Cheat);
+static float GCCNetHitchAt = 30.f;
+static FAutoConsoleVariableRef CVarCCNetHitchAt(TEXT("xgear.CCNetHitchAt"), GCCNetHitchAt, TEXT("CC test (C-352): client world seconds of the first stall (default 30)"), ECVF_Cheat);
+static int32 GCCNetHitchN = 1;
+static FAutoConsoleVariableRef CVarCCNetHitchN(TEXT("xgear.CCNetHitchN"), GCCNetHitchN, TEXT("CC test (C-352): number of stalls (default 1)"), ECVF_Cheat);
+static float GCCNetHitchEvery = 10.f;
+static FAutoConsoleVariableRef CVarCCNetHitchEvery(TEXT("xgear.CCNetHitchEvery"), GCCNetHitchEvery, TEXT("CC test (C-352): seconds between stalls (default 10)"), ECVF_Cheat);
 static int32 GXGearCCNetCauseMax = 400;
 static FAutoConsoleVariableRef CVarXGearCCNetCauseMax(TEXT("xgear.CCNetCauseMax"), GXGearCCNetCauseMax,
 	TEXT("CC 形 A: 自機の戻しの原因の札 [CC-NETCAUSE] の 1 回ごとの行の上限（既定 400・0 = 集計の行だけ）。札 = 切り替え / 入力の欠け / 接触 / 外力 / その他。読む道具 = tools/net/xgear_corr_cause.py"));
@@ -2329,9 +2338,9 @@ void AXGearCCPawn::TickNet(float Dt)
 		else if (Want == EM::ServerRemote)
 		{
 			// 🔴 p248（docs/59 C-352 の計器）: 入力の列の、この窓（5 秒）の数。貸しが上限に張り付いて列が空のまま = 当て推量 → 遅れて捨てる のくり返しを名指す
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s ｜ この窓: 列の深さ 平均 %.2f（最小 %d・最大 %d）・空だった割合 %.1f%%・当て推量 %lld 刻み（続けて最大 %d）・待った %lld 刻み・遅れて捨てた %lld 個（遅れ 平均 %.1f・最大 %d 刻み）｜ 累計: 当て推量の区間 %lld・貸し %d / 12・遅い時計の許し %d / 2"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s ｜ この窓: 列の深さ 平均 %.2f（最小 %d・最大 %d）・空だった割合 %.1f%%・当て推量 %lld 刻み（続けて最大 %d）・待った %lld 刻み・遅れて捨てた %lld 個（遅れ 平均 %.1f・最大 %d 刻み）｜ 累計: 当て推量の区間 %lld・貸し %d / 12・遅い時計の許し %d / 2・許しで待った %lld"),
 			       *GetName(), Move->QwN > 0 ? double(Move->QwSum) / double(Move->QwN) : 0.0, Move->QwMin == 9999 ? 0 : Move->QwMin, Move->QwMax, Move->QwN > 0 ? 100.0 * double(Move->QwEmpty) / double(Move->QwN) : 0.0,
-			       Move->QwGuess, Move->QwGuessRunMax, Move->QwSkip, Move->QwLate, Move->QwLate > 0 ? double(Move->QwLateSum) / double(Move->QwLate) : 0.0, Move->QwLateMax, Move->NetGuessRuns, Move->SkipDebt, Move->ClockAllow);
+			       Move->QwGuess, Move->QwGuessRunMax, Move->QwSkip, Move->QwLate, Move->QwLate > 0 ? double(Move->QwLateSum) / double(Move->QwLate) : 0.0, Move->QwLateMax, Move->NetGuessRuns, Move->SkipDebt, Move->ClockAllow, Move->NetWaitAllow);
 			Move->ResetNetQWindow();
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
 			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
@@ -2350,6 +2359,15 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: ロールを頼んだ → %s（今 %s）｜ 手元の PlayerState の名前 = %s"), Roles[FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)].Name, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name,
 		       GetPlayerState() ? *GetPlayerState()->GetPlayerName() : TEXT("?"));
 		ServerRequestRole(uint8(FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)));
+	}
+	if (GCCNetHitchMs > 0.f && Move && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn && Move->CliHitchDone < GCCNetHitchN
+	    && GetWorld()->GetTimeSeconds() >= GCCNetHitchAt + float(Move->CliHitchDone) * GCCNetHitchEvery)
+	{
+		// p250b: 試しの口（C-352）。時刻を読むのは機体の側（運動の中では読まない = N-3）
+		++Move->CliHitchDone;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s: わざと止める %.0f ms（%d / %d 回目・xgear.CCNetHitchMs = 試しの口）｜ t=%.2f・送った入力の番号 %u"),
+		       *GetName(), GCCNetHitchMs, Move->CliHitchDone, GCCNetHitchN, GetWorld()->GetTimeSeconds(), Move->InSeq);
+		FPlatformProcess::Sleep(GCCNetHitchMs / 1000.f);
 	}
 	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);

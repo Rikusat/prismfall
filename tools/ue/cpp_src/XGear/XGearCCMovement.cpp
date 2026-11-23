@@ -74,15 +74,9 @@ static float GXGearCCEdgeAlign = 4.f;
 static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
 	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
 static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
-// 🔴 p248（docs/59 C-352・試しの口）: クライアントの自機のフレームをわざと止める（ゲームスレッドを眠らせる）= 止まった後にサーバーの入力の列が戻るかを測る。出荷の版では閉じる
-static float GCCNetHitchMs = 0.f;
-static FAutoConsoleVariableRef CVarCCNetHitchMs(TEXT("xgear.CCNetHitchMs"), GCCNetHitchMs, TEXT("CC test (C-352): stall the owning client's game thread for this many ms (0 = off). With xgear.CCNetHitchAt / CCNetHitchN / CCNetHitchEvery"), ECVF_Cheat);
-static float GCCNetHitchAt = 30.f;
-static FAutoConsoleVariableRef CVarCCNetHitchAt(TEXT("xgear.CCNetHitchAt"), GCCNetHitchAt, TEXT("CC test (C-352): client world seconds of the first stall (default 30)"), ECVF_Cheat);
-static int32 GCCNetHitchN = 1;
-static FAutoConsoleVariableRef CVarCCNetHitchN(TEXT("xgear.CCNetHitchN"), GCCNetHitchN, TEXT("CC test (C-352): number of stalls (default 1)"), ECVF_Cheat);
-static float GCCNetHitchEvery = 10.f;
-static FAutoConsoleVariableRef CVarCCNetHitchEvery(TEXT("xgear.CCNetHitchEvery"), GCCNetHitchEvery, TEXT("CC test (C-352): seconds between stalls (default 10)"), ECVF_Cheat);
+// 🔴 p250（docs/59 C-352 の直し）: 列が空で貸しが上限のとき、遅い時計の許し（1 秒に 1 つ・上限 2）が在れば 1 刻み待つ（1 = 既定 / 0 = 前 = 当て推量で踏む）
+static int32 GCCNetWaitAllow = 1;
+static FAutoConsoleVariableRef CVarCCNetWaitAllow(TEXT("xgear.CCNetWaitAllow"), GCCNetWaitAllow, TEXT("CC net (C-352): when the input queue is empty and the wait debt is at its cap, wait one step if a slow-clock allowance is left (1 = default / 0 = previous = guess)"), ECVF_Cheat);
 static int32 GXGearCCWallLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCWallLog(TEXT("xgear.CCWallLog"), GXGearCCWallLog, TEXT("CC instrument: 1 = log every wall hit (position, what was hit, normal). Default 0"));
 static int32 WallLogN = 0;
@@ -485,13 +479,6 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		const float FrMs = DeltaTime * 1000.f;
 		CliFrameMaxMs = FMath::Max(CliFrameMaxMs, FrMs);
 		if (FrMs > 50.f) { ++CliFrameOver50; }
-		if (GCCNetHitchMs > 0.f && CliHitchDone < GCCNetHitchN && GetWorld() && GetWorld()->GetTimeSeconds() >= GCCNetHitchAt + float(CliHitchDone) * GCCNetHitchEvery)
-		{
-			++CliHitchDone;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s: わざと止める %.0f ms（%d / %d 回目・xgear.CCNetHitchMs = 試しの口）｜ t=%.2f・送った入力の番号 %u"),
-			       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), GCCNetHitchMs, CliHitchDone, GCCNetHitchN, GetWorld()->GetTimeSeconds(), InSeq);
-			FPlatformProcess::Sleep(GCCNetHitchMs / 1000.f);
-		}
 	}
 	const float Total = FMath::Min(DeltaTime, 0.25f);
 	const float Hz = SimHz();
@@ -880,6 +867,17 @@ int32 UXGearCCMovement::ServerPlan()
 		++NetSkip;
 		++QwSkip;   // p248（計器）
 		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）。貸しが上限なら待たない
+	}
+	if (GCCNetWaitAllow != 0 && SkipRun < CCNetSkipMax && ClockAllow > 0)
+	{
+		// 🔴 p250（C-352）: 貸しが上限に張り付いた後も、遅い時計の許し（1 秒に 1 つ）の分だけは待つ = 当て推量 → 遅れて捨てる のくり返しで減った列の溜めが戻る。
+		//    待てる合計 = 貸し 12 刻み + 1 秒に 1 刻み（前からの「遅い時計の許し」と同じ率・追い付きと同じ財布から払う）
+		++SkipRun;
+		--ClockAllow;
+		++NetSkip;
+		++QwSkip;
+		++NetWaitAllow;
+		return 0;
 	}
 	bGuess = true;
 	++QwGuess; if (GuessRun++ == 0) { ++NetGuessRuns; } QwGuessRunMax = FMath::Max(QwGuessRunMax, GuessRun);   // p248（計器）
