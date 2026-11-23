@@ -2843,8 +2843,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float GlowWobbleFastSec = 0.57f;   //        残り GlowWobbleFastAt 秒での 1 往復
 			constexpr float GlowWobbleMinSec = 0.33f;    //        残り 0 秒・上限（1 秒に 3 回まで = 光の点滅への配慮。これより短くしない）
 			constexpr float GlowWobbleFastAt = 5.f;
-			constexpr float GlowMidR         = 0.62f;    //        取り返しの間の色（紫 = 青と赤の中間色）
-			constexpr float GlowMidG         = 0.28f;
+			constexpr float GlowMidR         = 0.36f;    //        取り返しの間の色（紫 = 青と赤の中間色）
+			constexpr float GlowMidG         = 0.03f;
 			constexpr float GlowMidB         = 1.00f;
 			//    結晶の内側の光（コアと樹）: チームの色を濃くする指数 / 中立のとき（芯・中の散乱・心臓・樹の心臓）/ 制圧・争奪のとき
 			constexpr float GlowSat          = 2.2f;
