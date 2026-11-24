@@ -119,6 +119,7 @@ public:
 	int32 ClkStep = 0;
 	float ClkNowS = -1.f;          // 機体が毎フレーム入れる（サーバー = GameState の時刻 / クライアントの自機 = それ + 先行分 = 正解が来る前の最初の値だけに使う）
 	int32 ClkReanchors = 0;        // 合わせ直した回数（計器）
+	int32 ClkDriftRun = 0;         // 4 刻みより離れたままの刻みの数（サーバー・手元だけ = 状態でない）
 	int32 ClkAdopts = 0;           // クライアント: 正解の時計を受け取ってずらした回数（計器）
 	void AdvanceClk(int32 StepBack);
 	int64 WavePushSteps = 0;       // 押し出された刻み（証人）

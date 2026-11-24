@@ -1106,10 +1106,15 @@ void UXGearCCMovement::AdvanceClk(int32 StepBack)
 	if (ClkStep > 0 && NetMode == ECCNetMode::ClientOwn) { ClkStep = Next; return; }
 	if (ClkNowS < 0.f || FixedDt <= 0.f) { if (ClkStep > 0) { ClkStep = Next; } return; }
 	const int32 TrueStep = int32(FMath::RoundToDouble((double(ClkNowS) - double(FixedDt) * double(StepBack)) / double(FixedDt)));
-	if (ClkStep <= 0 || FMath::Abs(Next - TrueStep) > ClkReanchorSteps)
+	// 🔴 形 A d4: 1 フレームの長さの揺れ（時刻の手掛かりは 1 フレーム古い）で行って戻ってを繰り返した（100 秒で 8 機合計 150 回）
+	//    = ずれが 24 刻み（0.2 秒）続いた時だけ合わせ直す（溜めの増減 = 続く）。大きく飛んだ時（24 刻み超）はすぐ
+	const int32 Drift = FMath::Abs(Next - TrueStep);
+	ClkDriftRun = (Drift > ClkReanchorSteps) ? (ClkDriftRun + 1) : 0;
+	if (ClkStep <= 0 || Drift > 24 || ClkDriftRun >= 24)
 	{
 		if (ClkStep > 0) { ++ClkReanchors; }
 		ClkStep = FMath::Max(1, TrueStep);
+		ClkDriftRun = 0;
 	}
 	else { ClkStep = Next; }
 }
