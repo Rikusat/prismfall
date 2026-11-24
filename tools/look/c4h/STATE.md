@@ -517,3 +517,6 @@
     CC の推し（画を見て）: 中の不透明度 = 0.55（0.40 は明るい床の上で地図の線と時計の板が弱い）・% = 板の外・札 = 役の印（小さい = 札の高さ 22 px）。
     まだ見ていない枚: v_pct0・v_tab1・v_tab2・v_blur0・決着（s_3_ended = 負け U73）・m_080（倒れている間）。勝ちの枚は無い（このランは負け）。
     次の 1 手: 上の枚を見る → 直す所を決める → 画面の段の監査の道具（xgear_ui_bleed_screen.py）と撮る口 7 のラン（見え 5 + 見え 6・陰性対照 CCHudAuditBad 1）→ [B7-1] の ⑤ 以降。
+[B7-4] 監査の画面の段の道具を書いた（tools/ui/xgear_ui_bleed_screen.py・コミット済み・まだ枚で回していない）。見た枚: % = 溝の端（v_pct0）は字が棒に重なる → 推し = 板の外 / 札 = 空（v_tab1）・HP の数（v_tab2）とも描ける / 決着の帯 負け U73 = 描けた（字は板の中・点は板の下）。
+    監査のラン 3 本（各 110 秒・役 0・撮る口 7・追加 = "xgear.CCShotEvent 0, xgear.CCMatchSec 60, xgear.CCEndgameSec 35, xgear.CCShotEvery 20"）: ① aud5 = 見え 5（+ ", xgear.CCHudLook 5" = 直す前 = Ric の例を落とす）② aud6 = 見え 6 ③ audneg = 見え 6 + ", xgear.CCHudAuditBad 1"（陰性対照 = U88 を名指しで落とす）。
+    起こし方 = bash tools/look/beta/ui/run_glass.sh <札> 0 "<追加>" 7 110 → 読む = py -3 -X utf8 tools/ui/xgear_ui_bleed.py --screen C:/xgear_tools/ui/<札> [--expect-bad U88]。🔴 走らせかけ = aud5。
