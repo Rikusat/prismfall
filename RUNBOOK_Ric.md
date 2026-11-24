@@ -10,6 +10,10 @@
 
 ## 0. 始め方
 
+> 🔴 **2026-11-24 から（Ric の指示 7〜9）**: `py -3 tools/xgear_ready.py` = **ハローベイスンの CORE CONQUEST のタイトル**から始まる（PRISMFALL のタイトル・モード選択は出ない）。
+> **確認部屋 = タイトルの 4**（下の群で「TITLE → PRACTICE → ステージ選択」と書いてある所は、これに読み替える。部屋の Esc = CC のタイトルへ戻る）。試合 = タイトルの 1（プレイ）→ 試合の用意 → ロール選択。
+> 前の入口（PRISMFALL のタイトル → モード選択）= `py -3 tools/xgear_ready.py --field f2`。ハローベイスンを直に起こしたときの前の振る舞い（確認部屋へ直行）= `xgear.CCFront 0`。見る物は **AT 群**。
+
 ```
 xgear.Shell 0        シェルを飛ばして直接試合へ（導線を見ないとき）
 xgear.ShellGoto N    任意の画面へ直接飛ぶ（1=TITLE 2=MODE 3=LOBBY 4=GEAR 5=MATCH 6=RESULT 7=SETTINGS）
@@ -1087,7 +1091,7 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 
 報告 = `tools/look/beta/REPORT_beta_cconly.md`（後半）。先に見られる物 = `assets/preview/CC/P9_1_front_screens.jpg`（入口の 4 画面）・`P9_2_role_old_vs_new.jpg`（ロール選択の前と今を 50% ずつ重ねた画）・`P9_3_overlay_ref_vs_b_front5.jpg`（お手本と今の試合の重ね = 試合の HUD は変わっていない）。
 部屋での見方 = いつもどおり `py -3 tools/xgear_ready.py`（🔴 既定がハローベイスン + CC のタイトルになった）。確認部屋 = タイトルの **4**（開発の版だけ）。
-🔴 戻す = `xgear.CCFront 0`（前の入口 = PRISMFALL のタイトル → モード選択）/ 配る版の設定 = `py -3 -X utf8 tools/ue/pkg_config.py --restore` / 背景の絵 = `assets/ui/core_conquest/title/CC_TITLE_BG.jpg` を置き換えて content 25。
+🔴 戻す = 前の入口 = `py -3 tools/xgear_ready.py --field f2`（PRISMFALL のタイトル → モード選択）・ハローベイスンを直に起こしたときの前の振る舞い = `xgear.CCFront 0` / 配る版の設定 = `py -3 -X utf8 tools/ue/pkg_config.py --restore` / 背景の絵 = `assets/ui/core_conquest/title/CC_TITLE_BG.jpg` を置き換えて content 25。
 
 | ID | 見る物 | どう見るか | 何を感じればよいか |
 |---|---|---|---|
@@ -1096,7 +1100,8 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 | AT3 | 設定 | タイトルで **設定**（か 2）| 7 行（照準の感度・自由アングルの感度・自由アングル〔Shift〕・離したとき・音量 3 つ）を − / + で替えられ、**戻る（保存）** で残る。次に起動しても残っているか |
 | AT4 | ロール選択 | 試合の用意で **次へ** | 前と同じカード（ずれ 0 px）。下の bot の強さの 2 行が消え、案内は「Esc = 戻る」（試合の用意へ戻る）。古いブーストの棒が下に透けて出ていない |
 | AT5 | タイトルへ戻る | 試合を終えて、リザルトで 3（タイトルへ）| ハローベイスンを読み直して CC のタイトル。PRISMFALL のタイトル・モード選択は一度も出ない |
-| AT6 | 字の大きさ | AT1〜AT4 の画面 | どの字も読めるか（測った最小 = 1080p で 22.1 px = 決まりの下限ちょうど。キーの字「1」「Esc」「Enter」がいちばん小さい）|
+| AT6 | 字の大きさ | AT1〜AT4 の画面 | どの字も読めるか。いちばん小さいのはキーの字「1」「Esc」「Enter」= 字の大きさ（em）は 1080p で 22.1 px（下限ちょうど）・見た目の高さは「1」で 15.6 px（枚で測った）。札の字「プレイ」は見た目 26.4 px |
+| AT7 | 確認部屋の出入り | タイトルで **4** → 部屋 → **Esc** | 部屋の世界がちゃんと描かれている（前の版は真っ黒だった = 直した）・左上の案内の最後が「Esc タイトルへ」・Esc で CC のタイトルへ戻る（PRISMFALL のステージ選択・TITLE は出ない）|
 
 ## AS 群 — 古い枠と紋章の撤廃・役の印 = 右クリックの絵・枠が要る画面はガラスの板（Ric 2026-11-24 の指示 1〜6）**未判定（Opus 5.5 / 2026-11-24）**
 
