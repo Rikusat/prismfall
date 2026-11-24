@@ -552,3 +552,4 @@
 [B7-16] ゲート forma glass2 = ✅（03:57・サーバーで試合が始まった 3 / 3・bot 26 行・当たり 71 行）。🔴 走らせかけ = det glass2（→ 次 det glass2b）。
 [B7-17] ゲート det glass2 = ✅（04:00・既定と切り替え 0 の 2 つの比べとも 50 / 50 行 文字まで同じ）。🔴 走らせかけ = det glass2b（content の後の 2 本目）→ 次 ship glass2 → cck glass2。
 [B7-18] ゲート det glass2b = ✅（04:04・50 / 50 × 2）。🔴 走らせかけ = ship glass2 → 次 cck glass2（bash /c/xgear_tools/gate_job.sh cck 1 glass2 = 約 22 分・裏で起こして前景で wait_job）。
+[B7-19] ゲート ship glass2 = ✅（04:05・Shipping のコンパイル 46.7 秒）・網の線（xgear_net_audit.py）= ✅ 全部の行が線の内。🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 cck_glass2（印 C:/xgear_tools/cck_glass2.done・出力 cck_glass2.out・約 22 分）。その後 = 右クリックの 5 つ・監査役・REPORT の「残り」を埋める・HANDOFF。
