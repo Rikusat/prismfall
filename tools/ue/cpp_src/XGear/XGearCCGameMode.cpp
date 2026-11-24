@@ -474,7 +474,14 @@ void AXGearCCGameMode::FirstTick()
 			}
 			else if (XGearShellPendingStage().IsEmpty())
 			{
-				if (XGearCCFlow::Front())
+				// 🔴 監査 β CC だけ 破-1（2026-11-24・docs/86 §0 / N-13）: CC のタイトルは「この機械で遊ぶ人が居る世界」だけ。専用サーバー（形 A・同じ種の 1 試合）は前の道
+				//    （直に起動）= -ExecCmds の xgear.CCMatch 1 がそのまま効く。前の版はサーバーもタイトルへ入り、試合が始まらなかった（gate_forma_repro_front5 で再現）
+				const bool bHumanHere = GetNetMode() != NM_DedicatedServer && GetWorld() && GetWorld()->GetFirstLocalPlayerFromController() != nullptr;
+				if (!bHumanHere && XGearCCFlow::Front())
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC] 手元に遊ぶ人が居ない（%s）= CC のタイトルを出さない → 前の道（直に起動）"), GetNetMode() == NM_DedicatedServer ? TEXT("専用サーバー") : TEXT("手元の機械の人が無い"));
+				}
+				if (bHumanHere && XGearCCFlow::Front())
 				{
 					// 🔴 Ric 2026-11-24（指示 9）: CC の入口 = 起動（・タイトルへ戻る）= CC のタイトル。規則はロールを選んでから始める（ロール選択と同じ）
 					CCSetCvarInt(TEXT("xgear.CCMatch"), 0);

@@ -56,7 +56,10 @@ case "$K" in
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
       --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1" \
       --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
-    rc=$? ;;
+    rc=$?
+    # 🔴 監査 β CC だけ 破-1（2026-11-24）: 2 本が繋がっただけで ✅ にしない = サーバーで試合が始まり、規則が動いたこと（陰性対照 = gate_forma_repro_front5）
+    py -3 -X utf8 tools/net/xgear_forma_check.py "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
   *) echo "段の名前が違う: $K" > "$O.txt"; rc=9 ;;
 esac
 echo "rc=$rc $(date +%H:%M:%S)" > "$O.done"
