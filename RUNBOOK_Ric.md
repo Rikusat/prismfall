@@ -12,7 +12,7 @@
 
 > 🔴 **2026-11-24 から（Ric の指示 7〜9）**: `py -3 tools/xgear_ready.py` = **ハローベイスンの CORE CONQUEST のタイトル**から始まる（PRISMFALL のタイトル・モード選択は出ない）。
 > **確認部屋 = タイトルの 4**（下の群で「TITLE → PRACTICE → ステージ選択」と書いてある所は、これに読み替える。部屋の Esc = CC のタイトルへ戻る）。試合 = タイトルの 1（プレイ）→ 試合の用意 → ロール選択。
-> 前の入口（PRISMFALL のタイトル → モード選択）= `py -3 tools/xgear_ready.py --field f2`。ハローベイスンを直に起こしたときの前の振る舞い（確認部屋へ直行）= `xgear.CCFront 0`。見る物は **AT 群**。
+> 前の入口（PRISMFALL のタイトル → モード選択）= `py -3 tools/xgear_ready.py --field f2` で起動し、コンソールで `xgear.CCFront 0`（🔴 両方が要る = f2 だけだとロール選択などが CC の入口の形で混ざる）。ハローベイスンを直に起こしたときの前の振る舞い（確認部屋へ直行）も `xgear.CCFront 0`。見る物は **AT 群**。
 
 ```
 xgear.Shell 0        シェルを飛ばして直接試合へ（導線を見ないとき）
@@ -1091,7 +1091,7 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 
 報告 = `tools/look/beta/REPORT_beta_cconly.md`（後半）。先に見られる物 = `assets/preview/CC/P9_1_front_screens.jpg`（入口の 4 画面）・`P9_2_role_old_vs_new.jpg`（ロール選択の前と今を 50% ずつ重ねた画）・`P9_3_overlay_ref_vs_b_front5.jpg`（お手本と今の試合の重ね = 試合の HUD は変わっていない）。
 部屋での見方 = いつもどおり `py -3 tools/xgear_ready.py`（🔴 既定がハローベイスン + CC のタイトルになった）。確認部屋 = タイトルの **4**（開発の版だけ）。
-🔴 戻す = 前の入口 = `py -3 tools/xgear_ready.py --field f2`（PRISMFALL のタイトル → モード選択）・ハローベイスンを直に起こしたときの前の振る舞い = `xgear.CCFront 0` / 配る版の設定 = `py -3 -X utf8 tools/ue/pkg_config.py --restore` / 背景の絵 = `assets/ui/core_conquest/title/CC_TITLE_BG.jpg` を置き換えて content 25。
+🔴 戻す = 前の入口 = `py -3 tools/xgear_ready.py --field f2` + コンソールで `xgear.CCFront 0`（両方）・ハローベイスンを直に起こしたときの前の振る舞い = `xgear.CCFront 0` / 配る版の設定 = `py -3 -X utf8 tools/ue/pkg_config.py --restore` / 背景の絵 = `assets/ui/core_conquest/title/CC_TITLE_BG.jpg` を置き換えて content 25。
 
 | ID | 見る物 | どう見るか | 何を感じればよいか |
 |---|---|---|---|
