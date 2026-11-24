@@ -871,7 +871,7 @@ void AXGearCCHUD::DrawHUD()
 		}
 	}
 	// ブーストの計器（画面の下・中央）。ブーストのある組だけ
-	if (Me->Move && Me->Move->HasBoost() && !bV2)   // 🔴 段 6 b: 試合ではスキルの枠の上へ（名前つき）
+	if (Me->Move && Me->Move->HasBoost() && !bV2 && !XGearCCFlow::IsMenu())   // 🔴 段 6 b: 試合ではスキルの枠の上へ（名前つき）。🔴 2026-11-24: 画面の段（ロール選択の間は HP が 0 = bV2 が偽）に下の棒が透けて出ていた = 出さない
 	{
 		const float BW = W * 0.16f, BH = H * 0.010f, BX = W * 0.5f - BW * 0.5f, BY = H * 0.90f;
 		FCanvasTileItem Bg(FVector2D(BX - 2.f, BY - 2.f), FVector2D(BW + 4.f, BH + 4.f), FLinearColor(0.f, 0.f, 0.f, 0.45f));

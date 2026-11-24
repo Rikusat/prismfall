@@ -531,6 +531,22 @@ void AXGearCCHUD::LookFrameEnd()
 		LookTagLogT = GetWorld()->GetTimeSeconds();
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 札と当たりの数が画面の端を越える所（§5v-3・xgear.CCHudTagClamp %d）: 内へ寄せた %d 回・寄せずに端で切れた %d 回（寄せる = 0 であるべき）"), GXGearCCHudTagClamp, LookTagClampN, LookTagCrossN);
 	}
+	// 🔴 Ric 2026-11-24（指示 9）: 入口・ロール選択・リザルトの画面の字 = 1080p で 22 px 以上。下限（LookMinPx）に頼らず、描く一覧の字の最小を測って出す（10 秒ごと）
+	if (bLookOverlayList && HudList.Texts.Num() > 0)
+	{
+		static double LastMinLog = -99.0;
+		const double Now = FPlatformTime::Seconds();
+		if (Now - LastMinLog >= 10.0)
+		{
+			LastMinLog = Now;
+			float MinPx = TNumericLimits<float>::Max();
+			FString MinS;
+			for (const FXGearCCHudText& T : HudList.Texts) { if (T.Px < MinPx) { MinPx = T.Px; MinS = T.S; } }
+			const float Hh = Canvas ? float(Canvas->ClipY) : 1080.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] %s の画面の字: 最小 em %.1f px（画面の高さ %.0f）= 1080p 換算 %.1f px（決まり ≥ 22）・字 %d 個・最小の字「%s」"),
+			       XGearCCFlow::StageName(XGearCCFlow::Stage()), MinPx, Hh, MinPx * 1080.f / FMath::Max(1.f, Hh), HudList.Texts.Num(), *MinS.Left(16));
+		}
+	}
 	const int32 NP = HudList.Plates.Num(), NT = HudList.Texts.Num(), NL = HudList.Lines.Num();
 	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); } }
 	HudList.Reset();
