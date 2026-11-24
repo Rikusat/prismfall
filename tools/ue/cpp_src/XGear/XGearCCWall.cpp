@@ -362,7 +362,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				const float Along = float(FVector2D::DotProduct(Rel, Dir)), Lat = float(FVector2D::DotProduct(Rel, Pp));
 				const float R = P->Move->PushRCm;
 				if (FMath::Abs(Lat) > Span + R || float(L.Z) < WaveFloorZ - 150.f || float(L.Z) > WaveFloorZ + TopCm || Along < 0.f) { continue; }   // 横の外・高く飛んでいる・後ろ側（後ろは止めない）
-				const float Over = (HalfT + R) - Along;
+				const float Over = (HalfT + P->Move->WaveExtentCm(Dir)) - Along;   // 🔴 形 A f8: 押す位置と同じ = 当たりの箱の張り出し
 				// 🔴 監査 β §5t 破-1: その機体を押した刻みの時計での壁の位置で読む（遠くの持ち主の機体は溜めの分だけ時計が実の時刻とずれる = 最大 4 刻み）
 				const float TP = (P->Move->ClkStep > 0 && P->Move->FixedDt > 0.f) ? float(double(P->Move->ClkStep) * double(P->Move->FixedDt)) : Now;
 				const float DistP = FMath::Clamp(WaveSpeedCm * (TP - WaveT0), 0.f, WaveMaxCm);

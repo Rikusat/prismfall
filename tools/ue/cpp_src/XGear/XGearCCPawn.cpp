@@ -2608,16 +2608,17 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->RoadK[i] = K;
 			}
 			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。
-			//    前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
-			const bool bWaveImmune = bInBase && (GSr->Rule5t & 16) == 0;
-			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt && Move->NWave < 4 && !bWaveImmune; ++Wt)
+			//    判定は運動の刻みの中（WavePush = 位置で毎刻み）。前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
+			Move->bWaveBaseImmune = (GSr->Rule5t & 16) == 0;
+			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt && Move->NWave < 4; ++Wt)
 			{
 				const AXGearCCWall* Wl = *Wt;
-				if (!Wl->bWave || !Wl->WaveActiveAt(Tn) || Wl->Mask == 0) { continue; }
+				if (!Wl->bWave || Wl->Mask == 0 || Tn >= Wl->EndTime + 0.5f) { continue; }   // 🔴 形 A f8: 崩れるまで入れる（押すかは刻みの時計で WavePush が決める）
 				const int32 i = Move->NWave++;
 				Move->WaveOrgCm[i] = FVector2D(Wl->WaveOrigin.X, Wl->WaveOrigin.Y);
 				Move->WaveDirW[i] = Wl->WaveDir2();
 				Move->WaveT0S[i] = Wl->WaveT0;   // 🔴 監査 β §5t 破-1: 進みは刻みの時計で読む（運動の中）
+				Move->WaveEndS[i] = Wl->EndTime;
 				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
@@ -2635,7 +2636,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		{
 			ZonesTeam = Team;
 			Move->NEnemyBase = 0;
+			Move->NOwnBase = 0;
 			Move->EnemyBaseRCm = BaseZoneRM * M2Cm;
+			Move->OwnBaseRCm = BaseZoneRM * M2Cm;
 			if (const UXGearCCBoard* Bz = UXGearCCBoard::Get(GetWorld()))
 			{
 				for (const FXGearCCSite& S : Bz->Sites)
@@ -2644,6 +2647,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 					{
 						const FVector Wp = UXGearCCBoard::MapToWorld(S.P);
 						Move->EnemyBaseCm[Move->NEnemyBase++] = FVector2D(Wp.X, Wp.Y);
+					}
+					else if (S.Kind == TEXT("base") && S.Team == Team && Move->NOwnBase < 2)   // 🔴 監査 β §5t 判-3: 自陣の拠点（進む壁に押されない区画）
+					{
+						const FVector Wp = UXGearCCBoard::MapToWorld(S.P);
+						Move->OwnBaseCm[Move->NOwnBase++] = FVector2D(Wp.X, Wp.Y);
 					}
 				}
 			}

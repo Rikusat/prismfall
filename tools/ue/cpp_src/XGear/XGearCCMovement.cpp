@@ -1092,13 +1092,26 @@ void UXGearCCMovement::AdvanceClk(int32 StepBack)
 
 // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の中から NWave > 0 の時だけ呼ぶ）。🔴 監査 β §5t 破-1: 壁の進みはこの刻みの時計（状態の ClkStep）で読む
 //    = 同じ番号の入力に、サーバーと手元の予測が同じ壁の位置を当てる（前 = 両側が別々に作ったフレームの時刻 = 押されている間 1〜1.4 m の戻しが続いた）
+float UXGearCCMovement::WaveExtentCm(const FVector2D& N) const
+{
+	const float Yr = UpdatedComponent ? FMath::DegreesToRadians(float(UpdatedComponent->GetComponentRotation().Yaw)) : 0.f;
+	const FVector2D F(FMath::Cos(Yr), FMath::Sin(Yr)), R(-F.Y, F.X);
+	return FMath::Abs(float(FVector2D::DotProduct(F, N))) * HalfLenCm + FMath::Abs(float(FVector2D::DotProduct(R, N))) * HalfWidCm;
+}
+
 FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta, float Dt)
 {
 	(void)Dt;
 	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);   // 決まった刻みでない（FixedDt 0）= フレームの時刻
 	if (Tc < 0.0) { return; }
+	if (bWaveBaseImmune)   // 判-3: 自陣の拠点の区画の中は押さない（刻みごと）
+	{
+		const FVector2D Here0(Cur.X + Delta.X, Cur.Y + Delta.Y);
+		for (int32 b = 0; b < NOwnBase; ++b) { if (FVector2D::DistSquared(Here0, OwnBaseCm[b]) <= OwnBaseRCm * OwnBaseRCm) { return; } }
+	}
 	for (int32 i = 0; i < NWave; ++i)
 	{
+		if (Tc >= double(WaveEndS[i])) { continue; }   // 崩れた後
 		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, WaveLimitCm[i]);   // この刻みの時刻の進み
 		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
@@ -1110,10 +1123,15 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 		//    始まりより前 = 常に前へ（追い越された分も前へ出す）/ 始まりより後ろ（置いた機体・後ろから来た機体）= 後ろへ（追い越させない）
 		const float Sg = (Along + Dj >= 0.f) ? 1.f : -1.f;
 		if (Along * Sg < -(WaveHalfThickCm[i] + PushRCm + 60.f)) { continue; }   // 壁がもう通り過ぎた機体（高く飛んでいた・横から入った）は押さない = 大きく飛ばさない
-		const float Need = WaveHalfThickCm[i] + PushRCm + 2.f - Along * Sg;
+		// 🔴 形 A f8: 押す位置 = 当たりの箱の張り出し（固い壁に当たる位置と同じ）・壁へ向かう速さを消す（固い壁に当たった時と同じ）
+		//    = 固まる前（押し）と固まった後（掃きの当たり）で、同じ番号に同じ位置と速さが残る
+		const FVector2D Nn = WaveDirW[i] * Sg;
+		const float Need = WaveHalfThickCm[i] + WaveExtentCm(Nn) + 2.f - Along * Sg;
 		if (Need <= 0.f) { continue; }
-		Delta.X += WaveDirW[i].X * Need * Sg;
-		Delta.Y += WaveDirW[i].Y * Need * Sg;
+		Delta.X += Nn.X * Need;
+		Delta.Y += Nn.Y * Need;
+		const float Vn = float(Velocity.X) * float(Nn.X) + float(Velocity.Y) * float(Nn.Y);
+		if (Vn < 0.f) { Velocity.X -= Nn.X * Vn; Velocity.Y -= Nn.Y * Vn; }
 		++WavePushSteps;
 	}
 }

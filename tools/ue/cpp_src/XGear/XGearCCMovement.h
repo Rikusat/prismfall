@@ -89,6 +89,13 @@ public:
 	int32 NWave = 0;
 	FVector2D WaveOrgCm[4], WaveDirW[4];
 	float WaveT0S[4] = { 0.f, 0.f, 0.f, 0.f };          // 進み始めたサーバーの時刻（配られた値）。🔴 監査 β §5t 破-1: 進みは刻みの時計（ClkStep）で読む = 同じ番号に両側が同じ位置
+	float WaveEndS[4] = { 0.f, 0.f, 0.f, 0.f };         // 🔴 形 A f8: 崩れる時刻（配られた値）= 押しは固まった後も崩れるまで刻みの時計で続ける（押す → 固い壁の切り替えをフレームで決めると、同じ番号に違う方が当たった = 止まる瞬間に 4.8 m の戻し）
+	// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中は進む壁に押されない = 刻みごとに両側で同じ判定（機体が盤面の表とチームから入れる・フレームで決めると縁で食い違った = 形 A f7）
+	bool bWaveBaseImmune = true;
+	int32 NOwnBase = 0;
+	FVector2D OwnBaseCm[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+	float OwnBaseRCm = 2600.f;
+	float WaveExtentCm(const FVector2D& N) const;   // 当たりの箱の、向き N への張り出し（押す位置 = 固い壁に当たる位置と同じにする）
 	float WaveSpeedCms[4] = { 0.f, 0.f, 0.f, 0.f };     // 進む速さ
 	float WaveLimitCm[4] = { 0.f, 0.f, 0.f, 0.f };      // 進める距離（止まった所 か 最大）
 	float WaveHalfSpanCm[4] = { 0.f, 0.f, 0.f, 0.f };
