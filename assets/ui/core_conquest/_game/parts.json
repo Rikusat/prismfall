@@ -487,7 +487,7 @@
    "pot": true,
    "src": "assets/ui/core_conquest/frame/new_frame/U51_frame_skill_new.png",
    "src_sha": "31bc2bdf1f0eab5d",
-   "gver": "g2",
+   "gver": "g3",
    "cut_pct": 9.59,
    "cut_max": 0.024,
    "hole": {
@@ -627,7 +627,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U72_glass_victory.png",
    "src_sha": "645854b7ece44e22",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1512,
     278
@@ -662,7 +662,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U73_glass_defeat.png",
    "src_sha": "ef03295be369e0d2",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1263,
     158
@@ -697,7 +697,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U81_glass_scoreheader.png",
    "src_sha": "10653ea5908c04b0",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1474,
     110
@@ -732,7 +732,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U83_glass_coretitle.png",
    "src_sha": "e6e5bdfd6bb9137b",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1410,
     194
@@ -759,14 +759,14 @@
      "w": 227,
      "h": 64,
      "kb": 12,
-     "sha": "a94f523f065fad20"
+     "sha": "50446e091fc4b6e0"
     },
     {
      "name": "T_CC_U83_R",
      "w": 227,
      "h": 64,
-     "kb": 9,
-     "sha": "622bb86dcc2018f9"
+     "kb": 8,
+     "sha": "79448f5a397c569f"
     }
    ],
    "core_thr": 0.5
@@ -777,7 +777,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U84_glass_coregauge.png",
    "src_sha": "15cceaccc0ddf331",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1410,
     192
@@ -804,14 +804,14 @@
      "w": 200,
      "h": 56,
      "kb": 11,
-     "sha": "ba5d539a13af7ad6"
+     "sha": "97169f0dc9a57bc2"
     },
     {
      "name": "T_CC_U84_R",
      "w": 200,
      "h": 56,
      "kb": 8,
-     "sha": "1006eb66718f6357"
+     "sha": "eccd543d1d6b26de"
     }
    ],
    "core_thr": 0.5
@@ -822,7 +822,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U85_glass_rosterrow.png",
    "src_sha": "1b368c3e57655e14",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1416,
     146
@@ -848,15 +848,15 @@
      "name": "T_CC_U85_L",
      "w": 341,
      "h": 72,
-     "kb": 16,
-     "sha": "a19fb8e64245f955"
+     "kb": 15,
+     "sha": "0aba244bd31e5f46"
     },
     {
      "name": "T_CC_U85_R",
      "w": 341,
      "h": 72,
-     "kb": 10,
-     "sha": "0744bdeb019257a9"
+     "kb": 9,
+     "sha": "e5f30e9554518761"
     }
    ],
    "core_thr": 0.5
@@ -867,7 +867,7 @@
    "pot": false,
    "src": "assets/ui/core_conquest/frame/new_frame/U86_glass_playerpanel.png",
    "src_sha": "a75f6ac09a23f4cc",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1415,
     465
@@ -902,7 +902,7 @@
    "pot": true,
    "src": "assets/ui/core_conquest/frame/new_frame/U87_glass_minimap.png",
    "src_sha": "174bf5d9a61931a7",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     1064,
     1018
@@ -938,7 +938,7 @@
    "pot": true,
    "src": "assets/ui/core_conquest/frame/new_frame/U88_glass_keycap.png",
    "src_sha": "b48d8c2fa70f5ecb",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     459,
     417
@@ -973,7 +973,7 @@
    "pot": true,
    "src": "assets/ui/core_conquest/frame/new_frame/U89_glass_ringgauge.png",
    "src_sha": "54cf339f49f8f89c",
-   "gver": "g2",
+   "gver": "g3",
    "core_px": [
     990,
     988

@@ -36,7 +36,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BASE = os.path.join(ROOT, "assets", "ui", "core_conquest")
 OUT = os.path.join(BASE, "_game")
 VER = "v5"   # 🔴 v5（Ric 2026-11-24）: 古い枠と紋章を撤廃（表から外した）・置き場 trait/ と icon_skill/new_ability/ を足した・光の点（自機の板の枠の付属）を外した
-GVER = "g2"  # 🔴 ガラスの板と U51 の版（Ric 2026-11-25・docs/94 §2.8 の追記 2）= 変えるとガラスの板と U51 だけを作り直す（絵・印は VER のまま = 取り込み直さない）
+GVER = "g3"  # 🔴 ガラスの板と U51 の版（Ric 2026-11-25・docs/94 §2.8 の追記 2）= 変えるとガラスの板と U51 だけを作り直す（絵・印は VER のまま = 取り込み直さない）
 GROUPS = ["icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame/new_frame", "frame", "map", "misc"]   # 🔴 new_frame が先 = U51 は new_frame の物を読む（frame/ の同じ絵は写し）
 GEN_H = os.path.join(ROOT, "tools", "ue", "cpp_src", "XGear", "XGearCCHudPartsGen.h")   # 生成物（C++ が読む部品の数）= 変わったらビルドし直す
 
@@ -245,7 +245,8 @@ def half5(r, cap, spot_half, gain, med):
         x = c0 - tl + i
         pm[:, x] = pm[:, x] * (1 - t) + med[:, 0] * t
     sp = pm[:, s0:]
-    sp[:] = med + (sp - med) * gain                         # 光の点の強さ
+    # 🔴 g3: 光の点の帯は「間の色 + 明るい分だけ」= 帯の地（間より少し暗い）を残すと、板の真ん中に縦の暗い帯が見えた（中の不透明度 0.55 以上で・UE の枚 v_in55 で確かめた）
+    sp[:] = med + np.maximum(sp - med, 0.0) * gain          # 光の点の強さ（明るい分だけ）
     ts = max(2, int(round((w - s0) * 0.35)))                # 光の点の外側の 35% は中央値から立ち上げる
     for i in range(ts):
         t = (i + 1.0) / (ts + 1.0)
