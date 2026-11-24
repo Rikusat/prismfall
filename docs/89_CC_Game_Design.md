@@ -365,12 +365,12 @@
 
 ### 14.4 数（CC の推し → bot の総当たりで決める = 結果は §14.5）
 
-| 名前（`xgear.CC5tP`）| 初めの値 | 意味 |
+| 名前（`xgear.CC5tP`）| 初めの値 → 既定（b288）| 意味 |
 |---|---:|---|
-| ScopeEnPerSec / ScopeFovDeg | 10 / 50 | スコープの EN /s・画角 |
+| ScopeEnPerSec / ScopeFovDeg / ScopeBotNoiseK | 10 / 50 / 0.6 → **0.85** | スコープの EN /s・画角・bot の代わりの作り（狙いの揺れの倍率 = bot には画角が無い）|
 | BarrierEnPerSec / BarrierHalfDeg / BarrierDamageK | 16 / 55 / 0.30 | バリアの EN /s・守る角・受けるダメージの倍率 |
 | RoadEnCost / RoadLenM / RoadHalfWM / RoadSec / RoadAllyK / RoadFoeK | 35 / 32 / 3.5 / 6 / 1.30 / 0.75 | 道 |
 | CloakEnPerSec / CloakHitLockSec | 14 / 3 | 透明 |
-| CloneShotK | 0.35 | 分身の弾のダメージの割合 |
-| MirageClones / MirageSec / MirageSpeedK | 6 / 5 / 1.30 | ミラージュ |
+| CloneShotK | 0.35 → **0.5** | 分身の弾のダメージの割合 |
+| MirageClones / MirageSec / MirageSpeedK | 6 / 5 → **6** / 1.30 | ミラージュ |
 | WaveSpeedMps / WaveMaxM / WaveStartM | 14 / 22 / 3 | 進む壁 |
