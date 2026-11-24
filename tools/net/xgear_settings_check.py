@@ -6,9 +6,12 @@
    T3 = 陰性対照: 自動のラン（--settings-file なし = -XGearNoSavedSettings）。前のランの書き残し（既定でない値）を置いても既定から始まり、当てない
    + Ric の設定ファイル（Saved/XGearSettings.txt）の sha1 がランの前後で同じ。
 
+   🔴 2026-11-24（Ric の指示 7〜9）: 下の T1 / ② は前の入口（PRISMFALL のタイトル → モード選択 → CORE CONQUEST）の台本 = `--field f2` を明示した
+      （xgear_ready.py の既定がハローベイスン + CC のタイトルになった = 明示しないと CC のタイトルが起動して台本の口〔xgear.ShellSettingsTest・ShellCCTest〕が押されない）。
+      CC の入口の設定の画面は導線のゲート（tools/net/xgear_flow_check.py の「設定」の段）が見る。前の入口のゲートは回すのを止めた（tools/look/beta/board/GATES.md）。
    回し方（1 本ずつ前景）:
      rm -f C:/xgear_tools/meas/settings_t.txt
-     T1: MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 40 --shots 2 --force-attack 0 \
+     T1: MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field f2 --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 40 --shots 2 --force-attack 0 \
              --settings-file C:/xgear_tools/meas/settings_t.txt --exec-extra "xgear.ShellSettingsTest 4, xgear.ShellCCTest 12"   → set1.log
      T2: ... --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --lookdev --lookdev-sec 20 --settings-file C:/xgear_tools/meas/settings_t.txt   → set2.log
      T3: Saved/XGearSettings_auto.txt に T1 の後のファイルを写す → T2 から --settings-file を除いた形   → set3.log
@@ -101,7 +104,7 @@ def main():
     for ok, name, got_s in R:
         print("  %s %s ｜ %s" % ("✅" if ok else "❌", name, got_s))
     ng = sum(1 for r in R if not r[0])
-    print("[SETTINGS-CHECK] %s %d / %d 行" % ("✅" if ng == 0 else "❌", len(R) - ng, len(R)))
+    print("[SETTINGS-CHECK] %s %d / %d 行" % ("✅" if (ng == 0 and R) else "❌", len(R) - ng, len(R)))   # 2026-11-24: 0 行（ログを渡していない）は ❌（前は ✅ 0 / 0 と出た・rc は前から 1）
     return 0 if (ng == 0 and R) else 1
 
 

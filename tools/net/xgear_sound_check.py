@@ -4,9 +4,12 @@
    ① 試し（--test）= xgear.CCSoundTest 1: 名前の表 33 を順に鳴らす → 33 / 33 を鳴らした・33 の波形を生成した（オーディオスレッドで振幅 > 0.001）・受け口なし 0
    ② 試合（--match）= 導線の台本（xgear.ShellCCTest + xgear.CCFlowRig 2）: 状態の変わり目で鳴る = 自機の弾・スキル（Q）・秒読み・終盤の予告・橋・勝ち / 負け・画面の決定
    ③ 陰性対照（--neg-run）= 台本 20 + xgear.CCSoundLog 1: 他の機体の弾が撃たれても、弾の音は鳴らない（自機の弾 0 のラン）
+   🔴 2026-11-24（Ric の指示 7〜9）: 下の T1 / ② は前の入口（PRISMFALL のタイトル → モード選択 → CORE CONQUEST）の台本 = `--field f2` を明示した
+      （xgear_ready.py の既定がハローベイスン + CC のタイトルになった = 明示しないと CC のタイトルが起動して台本の口〔xgear.ShellSettingsTest・ShellCCTest〕が押されない）。
+      CC の入口の設定の画面は導線のゲート（tools/net/xgear_flow_check.py の「設定」の段）が見る。前の入口のゲートは回すのを止めた（tools/look/beta/board/GATES.md）。
    回し方:
      ① SHOTS="2" bash tools/look/cc_final/run_meas.sh snd1 40 "xgear.CCSoundTest 1"
-     ② MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 130 --shots 2 --force-attack 0 \
+     ② MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field f2 --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 130 --shots 2 --force-attack 0 \
             --exec-extra "xgear.ShellCCTest 5, xgear.CCFlowRig 2, xgear.CCMatchSec 90, xgear.CCEndgameSec 60"   → flow4.log
      ③ SHOTS="2" bash tools/look/cc_final/run_meas.sh snd20 24 "xgear.CCMatch 1, xgear.CCRuleTest 20, xgear.CCPreSec 4, xgear.CCSoundLog 1"
      py -3 -X utf8 tools/net/xgear_sound_check.py --test snd1.log --match flow4.log --neg-run snd20.log

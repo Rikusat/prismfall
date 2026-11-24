@@ -21,13 +21,39 @@
 
 | ゲート | 何を確かめていたか | 1 回の時間 | 戻すとき |
 |---|---|---|---|
-| **cc**（盤面 A = ベイスン A `XGear_CC_BasinA`） | 起動〜性能の 14 行。🔴 うち **舵・最高速・実キー 26 段・エイム 19 段・ブーストの計器 20 行** は機体の行で、ほかのゲートに無い（最高速と旋回はベイスン A の裏道 110 m の直線の座標に縛られている = ハローベイスンへそのまま移せない）。格子・到達はベイスン A の形の行 | 約 8 分 | `XGEAR_GATE_RETIRED_OK=1 bash /c/xgear_tools/gate_job.sh cc 1 <名前>` |
+| **cc**（盤面 A = ベイスン A `XGear_CC_BasinA`） | 起動〜性能の 14 行。🔴 うち **舵・最高速・実キー 26 段・エイム 19 段・ブーストの計器 20 行** は機体の行で、ほかのゲートに無い（最高速と旋回はベイスン A の裏道 110 m の直線の座標に縛られている = ハローベイスンへそのまま移せない）。格子・到達はベイスン A の形の行。🔴 最後に通ったのは 2026-11-24 17:05（b296）= 同じ日の入口の作業で機体の凍結とカーソルの条件（`XGearCCFlow::IsMenu()`）を変える前 | 約 8 分 | `XGEAR_GATE_RETIRED_OK=1 bash /c/xgear_tools/gate_job.sh cc 1 <名前>` |
 | **cc_short** | 盤面 A の短いラン（起動・クラス・タグ・自転・入力なし・性能） | 約 1 分 | 同上（cc_short） |
 | **pf**（PRISMFALL のゲート表） | PRISMFALL（XGear_F2）の 11 行 | 約 1.1 分 | 同上（pf） |
 | **mpf** | PRISMFALL の試合の fps | — | 同上（mpf） |
 | **flow_old**（前の入口） | PRISMFALL のタイトル → モード選択 → 盤面 B の導線 18 行（`xgear_flow_check.py --old`） | 約 3.5 分 | `XGEAR_GATE_RETIRED_OK=1 bash tools/look/beta/board/gate_p3a.sh flow_old <札>`（xgear.CCFront 0 で回る） |
 
 前から束に入っていない物（そのまま）: **mcc**（ハローベイスンの試合の fps・最後 11-17）・**cck_short**。
+
+## 束に入っていない確かめの道具（全部 = 2026-11-24 にディスクから数えた）
+
+### CC（ハローベイスン）の網・規則・スキル = 触ったときに回す（docs/86 §10・道具は UE なし / ランは形 A か専用サーバー）
+
+| 道具（`tools/net/`） | 何を確かめるか |
+|---|---|
+| `xgear_rule_check.py` | 規則の台本 1（`xgear.CCRuleTest 1`）の [CC-RULE] を設計の時刻・得点と比べる |
+| `xgear_skill_check.py` / `6` / `8` / `10` / `11` / `14` / `16` | スキルの台本 4・6・8・10・11・14・16（サポート・ディフェンダー・オペレーター・飛行・アサルト・ジャマー・倒れる橋）を設計の数と比べる |
+| `xgear_role_check.py` / `xgear_roleswap_check.py` | ネット越しの人のロール選択（被らない・bot が譲る）/ ロールの乗り換えで再使用を持ち越す |
+| `xgear_hp_check.py` / `xgear_hud_net_check.py` / `xgear_tab_check.py` | HP の届き方（台本 18）/ 配る値が離れたクライアントに届く / Tab の得点表が分身を見分けさせない |
+| `xgear_decoy_check.py` / `xgear_ff_check.py` / `xgear_push_check.py` / `xgear_hitdir_check.py` | 影分身が敵から見分けられない / 誤射なし / 押し合いの相手の一覧（台本 19）/ 被弾の向き・途中参加の空きロール |
+| `xgear_t3move_check.py` / `xgear_net_t2.py` / `xgear_script_same.py` / `xgear_corr_cause.py` / `xgear_skillv.py` | 動く的（T3）/ 自機の予測（T2）/ 1 倍と早回しで同じ結果 / 戻しの原因の札 / 受ける側の効きと戻し |
+| `xgear_seen_check.py`（新）・`xgear_forma_check.py`（新） | 判定 ④ の印のビット（seen / seen_pos）/ 形 A のサーバーで試合が始まった（forma に組み込み） |
+| `xgear_bot_batch.py` → `xgear_bot_stats.py`・`xgear_bot_same.py`・`xgear_k3_*`・`xgear_bot_*` | 無人の試合の束（同じ種 = det・役の仕事・総当たり・白熱と側・ジャマーの読み）/ `xgear_live.py` = 模擬試合の文字の実況 |
+| `xgear_settings_check.py` / `xgear_sound_check.py` | 設定の保存と読み込み（3 本）/ 仮の音（3 本）。🔴 台本は前の入口（`--field f2` を明示した）= CC の入口の設定の画面は導線のゲートが見る |
+| `tools/xgear_match_fps.py --mode cc`（mcc） | ハローベイスンの本試合の最低 fps（30 秒の窓）= 盤面 B の性能の行と別の物差し |
+| `tools/xgear_cc_guard.py` | CC で PRISMFALL の規則が走っていない（クラス・タグ・自転）= 盤面 B の表の行が使う |
+
+### PRISMFALL の時代の物（止めた・前から束に入っていない = PRISMFALL を戻すときに使う）
+
+`tools/xgear_gate_runs.py`（pf）・`xgear_gate_table.py`（表）・`xgear_gate_stats.py`・`xgear_bench_check.py`・`xgear_bothunt_check.py`・`xgear_crown_check.py`（中ボス）・`xgear_econ_check.py`（経済シム）・`xgear_evo_gauge_runs.py`・`xgear_gear_axis_check.py`・`xgear_gear_check.py`・`xgear_glow_check.py`（球体禁止の画素）・`xgear_grd_check.py`（Guardian）・`xgear_hunt_check.py`・`xgear_portrait_check.py`・`xgear_relic_runs.py`・`xgear_step_check.py`・`xgear_store_check.py`・`xgear_tree_check.py`（ツリー）・`xgear_v31_check.py`・`xgear_vis_check.py`（見えの三検査）・`luna_reach_check.py`。
+
+### 資産の検品（ゲームのゲートではない = P1 の Blender の道具）
+
+`tools/check_*_glb.py`（機体・結晶・ゲート・王・ハザード・モンスター・骨格・ステージ・塔・ワープ・破砕）・`check_field_flat.py`・`check_stage_assembled.py`・`test_*_gate.py`・`warp_gate.py`。
 
 ## 一周の時間
 

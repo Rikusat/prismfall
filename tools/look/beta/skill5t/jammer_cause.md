@@ -35,6 +35,7 @@
   - ログ = `C:/xgear_tools/s5/batch/k5t_on3/s00{1,2}_c*/server.log`・`k5t_on4/s00{3,4}_c*/server.log`（各 40 本）。基準と対照 = `k5t_b272/`（40 本）・`k5t_on2/`（26 本）。
   - 結果の行 = `tools/look/cc_final/s5/k5t_*.jsonl`。
   - 標本 = `[CC-DIGEST]`（10 秒ごと）。目的の秒・制圧・成績 = `[CC-MATCH] 結果` の bot= の欄。
+  - 集計の道具（2026-11-24 に CC が一時置き場からリポジトリへ写した = 上の表の数を作った物）= `tools/look/beta/skill5t/jam/`: `parse_jam.py <束…>`（サーバーのログ → 1 試合 1 行の JSON = `out/<束>.jsonl`）→ `analyze_jam.py`・`analyze_pos.py`・`analyze_pos2.py`（距離帯・中央の割合）・`analyze_band.py`（帯の秒への当てはめ）・`check_jam.py`・`kinds.py`・`tags.py`（行の種類の数え）。UE は要らない。
 
 ## 見立て
 
