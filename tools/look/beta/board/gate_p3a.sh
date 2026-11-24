@@ -8,6 +8,11 @@ K="$1"; T="${2:-p3a}"
 O="/c/xgear_tools/board/gate_${K}_${T}"
 rm -f "$O.done"
 export MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc
+# 🔴 Ric 2026-11-24（指示 8）: 対象 = ハローベイスンの CORE CONQUEST だけ。PRISMFALL とほかのフィールドだけのゲートは回すのを止めた（道具は消さない）。
+#    止めた物 = flow_old（前の入口 = PRISMFALL のタイトル → モード選択）。戻すとき（PRISMFALL・ほかのフィールドを戻す判定の後）= XGEAR_GATE_RETIRED_OK=1 を付けて回す。一覧 = tools/look/beta/board/GATES.md
+case "$K" in flow_old)
+  if [ "${XGEAR_GATE_RETIRED_OK:-0}" != "1" ]; then echo "$K は回すのを止めたゲート（Ric 2026-11-24 指示 8・一覧 = tools/look/beta/board/GATES.md）。回すなら XGEAR_GATE_RETIRED_OK=1"; echo "rc=3 $(date +%H:%M:%S)" > "$O.done"; exit 3; fi ;;
+esac
 case "$K" in
   flow)
     # 🔴 Ric 2026-11-24（指示 8・9）: 導線 = CC の入口（ハローベイスンで起動 → CC のタイトル → 設定 → タイトル → 試合の用意 → ロール選択 → 試合 → リザルト → ハローベイスンを読み直してタイトル）

@@ -3,6 +3,11 @@
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 k="$1"; i="$2"
 ap="--append"; [ "$i" = "1" ] && ap=""
+# 🔴 Ric 2026-11-24（指示 8）: 対象 = ハローベイスンの CORE CONQUEST だけ。PRISMFALL とほかのフィールドだけのゲートは回すのを止めた（道具は消さない）。
+#    止めた物 = cc・cc_short（盤面 A = ベイスン A）/ pf（PRISMFALL のゲート表）/ mpf（PRISMFALL の試合の fps）。戻すとき（PRISMFALL・ほかのフィールドを戻す判定の後）= XGEAR_GATE_RETIRED_OK=1 を付けて回す。一覧 = tools/look/beta/board/GATES.md
+case "$k" in cc|cc_short|pf|mpf)
+  if [ "${XGEAR_GATE_RETIRED_OK:-0}" != "1" ]; then echo "$k は回すのを止めたゲート（Ric 2026-11-24 指示 8・一覧 = tools/look/beta/board/GATES.md）。回すなら XGEAR_GATE_RETIRED_OK=1"; exit 3; fi ;;
+esac
 case "$k" in
   cck) out=data/gate_runs_cck.txt; MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_cc_runs.py --kit --n 1 --start "$i" $ap --out $out > /dev/null 2>&1 ;;
   cck_short) out=data/gate_runs_cck_short.txt; MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_cc_runs.py --kit --short --n 1 --start "$i" $ap --out $out > /dev/null 2>&1 ;;
