@@ -63,7 +63,9 @@ case "$K" in
   seen|seen_pos)
     # 🔴 §5t の判定 ④（Ric 2026-11-24）: U45 = 追尾ドローンが張り付いた時だけ。既定 xgear.CCSeenBits 2 で印のビットが持ち主へ届かない（seen）/ 陽性対照 = サーバーに xgear.CCSeenBits 1（seen_pos）
     SB=""; EX=0; [ "$K" = "seen_pos" ] && SB=", xgear.CCSeenBits 1" && EX=1
-    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \n      --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRuleTest 9${SB}" \n      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2" > "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
+      --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRuleTest 9${SB}" \
+      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2" > "$O.txt" 2>&1
     rc=$?
     py -3 -X utf8 tools/net/xgear_seen_check.py "C:/xgear_tools/board/gate_${K}_${T}" --expect $EX >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
