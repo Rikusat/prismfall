@@ -1837,8 +1837,8 @@ void AXGearCCGameMode::StartFlowMatch(int32 R)
 		const FXGearSettings& St = XGearSettings();
 		const int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
 		UXGearCCBots::SetFlowLevels(PlayerTeam == 0 ? Ally : Foe, PlayerTeam == 0 ? Foe : Ally);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さ = 味方 %d・相手 %d（ロール選択の画面）→ チーム A %d / B %d（手元のチーム %d・試しの口 xgear.CCBotLevelA / B が ≥ 0 ならそちら）"),
-		       Ally, Foe, UXGearCCBots::LevelFor(0), UXGearCCBots::LevelFor(1), PlayerTeam);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さ = 味方 %d・相手 %d（%s の画面）→ チーム A %d / B %d（手元のチーム %d・試しの口 xgear.CCBotLevelA / B が ≥ 0 ならそちら）"),
+		       Ally, Foe, XGearCCFlow::Front() ? TEXT("試合の用意") : TEXT("ロール選択"), UXGearCCBots::LevelFor(0), UXGearCCBots::LevelFor(1), PlayerTeam);
 	}
 	GXGearCCRole = R;
 	LastRole = R;   // 下の配り直しの口を二度通さない（ここで当てる = 規則が始まる前に HP の上限が役に合う）

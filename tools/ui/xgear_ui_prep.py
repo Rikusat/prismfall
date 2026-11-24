@@ -191,6 +191,8 @@ def title_bg(olds, force):
     im = Image.open(src).convert("RGB")
     w, h = im.size
     tw, th = TITLE_SIZE
+    if w < tw or h < th:   # 小さい元の絵は拡げない（拡げるのは描くときの GPU と同じ = 書き出しを重くしない）。16:9 に切る
+        tw, th = (w, round(w * 9 / 16)) if w * 9 <= h * 16 else (round(h * 16 / 9), h)
     k = max(tw / w, th / h)
     im = im.resize((max(tw, round(w * k)), max(th, round(h * k))), Image.LANCZOS)
     x0, y0 = (im.width - tw) // 2, (im.height - th) // 2

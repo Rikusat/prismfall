@@ -37,12 +37,14 @@ LAYOUT = os.path.join(REPO, "data", "cc_basin_a.txt")
 # 🔴 全反復で同一。ここを変えたら n を取り直す（混ぜない）。
 #   スクリーンショットは開始 2 秒の 1 枚だけ（リグは 3 秒から = 撮影のヒッチを計測に混ぜない）。
 RUN_CMD = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
-           "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
+           "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CC_BasinA",   # 🔴 2026-11-24: ready の --field cc の既定がハローベイスンになった = 盤面 A は明示
+           "--skip-content", "--skip-build", "--lookdev", "--kill",
            "--lookdev-sec", "470", "--shots", "2", "--force-attack", "0",
            "--exec-extra", "xgear.CCRig 9"]
 # 短いラン（--short）。🔴 これも全反復で同一。全段のランとは別の runs ファイルに出す
 RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
-                 "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
+                 "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CC_BasinA",   # 🔴 2026-11-24: 盤面 A は明示
+                 "--skip-content", "--skip-build", "--lookdev", "--kill",
                  "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
                  "--exec-extra", "xgear.CCRig 1"]
 # 🔴 C-2N-B: 新盤面（設計の道具の盤面 XGear_CCK_HaloB）。表 = --mode cck（別の分母）。全段 = 自転 → 経路の到達 → 坂の周回 180 秒 × 2 回（xgear.CCRig 11）/ 短い = 自転の段だけ

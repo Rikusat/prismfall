@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """xgear_flow_check.py — CORE CONQUEST の導線を実キーの経路で 1 巡したか（docs/90 K1 の機械の分のうち bot に依らない所・docs/89 §5・§8）。
-   タイトル → START（実クリック）→ モード選択 → CORE CONQUEST（実クリック）→ 盤面 B へ着く → ロール選択（実キー）→ bot が譲る・重なり 0 → 秒読み → 試合
-   → 終わり → リザルト → 3（実キー）→ 正典のマップへ読み直し → タイトル。各段の行が順に出ているかを数える（台本の HUD 込みの枚 4 つも在るか）。
+   🔴 Ric 2026-11-24（指示 7〜9 = CORE CONQUEST・ハローベイスンだけを配る）: 入口 = CC のタイトル（xgear.CCFront 1）
+   起動（ハローベイスン）→ CC のタイトル → 設定（実キー 2 → 照準の感度 + を実クリック → Esc = 保存）→ タイトル → プレイ（実キー Enter）
+   → 試合の用意（X 1 回・Z 2 回 = 味方 弱い・相手 強い → Enter）→ ロール選択（実キー 4）→ 秒読み → 試合 → リザルト → 3（実キー）
+   → ハローベイスンを読み直して CC のタイトルへ戻る（PRISMFALL のタイトル・モード選択・XGear_F2 を一度も通らない）。各段の行が順に出ているかを数える。
 
-   回し方:
-     MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 125 --shots 2 --force-attack 0 \
-         --exec-extra "xgear.ShellCCTest 5, xgear.CCFlowRig 2, xgear.CCMatchSec 40, xgear.CCEndgameSec 25"
+   回し方（= tools/look/beta/board/gate_p3a.sh flow）:
+     MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull          --lookdev --kill --shell --lookdev-sec 140 --shots 2 --force-attack 0          --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25"
      cp /c/UE/XGear5/Saved/Logs/XGear5.log C:/xgear_tools/meas/flow.log
-     py -3 -X utf8 tools/net/xgear_flow_check.py C:/xgear_tools/meas/flow.log [--shots C:/UE/XGear5/Saved/Screenshots/XGearAuto]
-   🔴 枠は 125 秒（bot が入ると試合が延長〔最長 +60 秒〕に入る事がある = 70 秒の枠では段 11〜13 が切れて ❌ になった = 2026-11-21）。
-   陰性対照（道具）: --neg = 段の順を 1 つ入れ替えたログの写しで ❌ になる事を確かめる。
-   🔴 docs/93 P0-3（bot の強さを試合前に選ぶ）: 行「画面の選び = bot の側の行」は毎回数える。--bot-rig = 台本 xgear.CCFlowRigBot 1 を足したラン
-     （X 1 回・Z 2 回 = 味方 弱い・相手 強い）の行も数える。--neg-bot = bot の側の強さを書き換えた写しで ❌ になる事を確かめる。"""
+     py -3 -X utf8 tools/net/xgear_flow_check.py C:/xgear_tools/meas/flow.log --bot-rig [--shots C:/UE/XGear5/Saved/Screenshots/XGearAuto]
+   --old = 前の入口（PRISMFALL のタイトル → モード選択 → 盤面 B・xgear.CCFront 0 + xgear.ShellCCTest 5・既定の F2 から）の段で数える（戻すとき用）。
+   陰性対照（道具）: --neg = 段の順を入れ替えた写し（リザルトの行をロール選択の前へ）で ❌ / --neg-bot = bot の側の強さを書き換えた写しで ❌。
+   🔴 段は名前で引く（番号で引くと段を足し引きしたときに陰性対照がずれる = 2026-11-24 の棚卸しの指摘）。"""
 import io
 import os
 import re
@@ -25,6 +25,27 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 STEPS = [
+    ("起動 = CC のタイトル", r"\[CC-FLOW\] 導線の外 → タイトル（起動（CC の入口））"),
+    ("シェルは MATCH（PRISMFALL のタイトルを出さない）", r"\[SHELL\] Boot → MATCH（CORE CONQUEST のタイトル"),
+    ("タイトルで 2（設定）を実キー", r"\[CC-FLOW-RIG\] タイトル で 2（設定）"),
+    ("タイトル → 設定", r"\[CC-FLOW\] タイトル → 設定"),
+    ("設定で 照準の感度 + を実クリック", r"\[CC-FLOW\] クリック .*設定の 照準の感度 \+"),
+    ("設定の値が変わった", r"\[CC-FLOW\] 設定: 照準の感度 "),
+    ("設定を出た = 保存", r"\[CC-FLOW\] 設定を出た = 保存した"),
+    ("設定 → タイトル", r"\[CC-FLOW\] 設定 → タイトル"),
+    ("タイトルで Enter（プレイ）を実キー", r"\[CC-FLOW-RIG\] タイトル で Enter（プレイ）"),
+    ("タイトル → 試合の用意", r"\[CC-FLOW\] タイトル → 試合の用意"),
+    ("試合の用意で Enter（次へ）を実キー", r"\[CC-FLOW-RIG\] 試合の用意 で Enter"),
+    ("試合の用意 → ロール選択", r"\[CC-FLOW\] 試合の用意 → ロール選択"),
+    ("ロール選択で実キー", r"\[CC-FLOW-RIG\] ロール選択 で "),
+    ("ロールを選んだ → 試合", r"\[CC-FLOW\] ロール選択 → 試合"),
+    ("試合が終わった → リザルト", r"\[CC-FLOW\] 試合 → リザルト"),
+    ("リザルトで実キー（タイトルへ）", r"\[CC-FLOW-RIG\] リザルト で 3"),
+    ("ハローベイスンを読み直す（XGear_F2 へ行かない）", r"\[CC-FLOW\] リザルトの タイトルへ → レベル再読込（/Game/XGear/Maps/XGear_CCK_HaloB"),
+    ("戻った = CC のタイトル", r"\[CC-FLOW\] 導線の外 → タイトル（起動（CC の入口））"),
+    ("台本は 1 巡で終わり", r"\[CC-FLOW-RIG\] タイトルへ戻った = 台本は 1 巡で終わり"),
+]
+OLD_STEPS = [
     ("タイトル（起動）", r"\[SHELL\] Boot → TITLE"),
     ("TITLE の START を実クリック", r"\[SHELL-RIG\] 段 6: TITLE の START"),
     ("モード選択へ", r"\[SHELL\] TITLE → MODE_SELECT"),
@@ -41,7 +62,7 @@ STEPS = [
 ]
 RE_ROLE = re.compile(r"\[CC-FLOW\] ロール = (\S+) ｜ 譲った味方の bot = (.*?) ｜ 自分のチームのロールの重なり (\d+)")
 # docs/93 P0-3: bot の強さ = ロール選択の画面の選び（導線の行）と、bot の側の行（証人）
-RE_BOTSEL = re.compile(r"\[CC-FLOW\] bot の強さ = 味方 (\d)・相手 (\d)（ロール選択の画面）→ チーム A (\d) / B (\d)（手元のチーム (\d)")
+RE_BOTSEL = re.compile(r"\[CC-FLOW\] bot の強さ = 味方 (\d)・相手 (\d)（[^）]*画面）→ チーム A (\d) / B (\d)（手元のチーム (\d)")   # 画面 = 試合の用意（CC の入口）/ ロール選択（前の入口）
 RE_BOTBEG = re.compile(r"\[CC-BOT\] 始め: .*?・強さ A (\d) / B (\d)・")
 RE_BOTPICK = re.compile(r"\[CC-FLOW\] bot の強さを選んだ: 味方 (\d)（.*?）・相手 (\d)（")
 
@@ -52,13 +73,13 @@ def bot_rows(lines, rig):
     ks = [(i, RE_BOTSEL.search(l)) for i, l in enumerate(lines)]
     ks = [(i, m) for i, m in ks if m]
     if not ks:
-        return [(False, "bot の強さ: ロール選択の画面の選びが bot の側の行と合う", "導線の行が無い")]
+        return [(False, "bot の強さ: 画面の選び（試合の用意 / 前の入口はロール選択）が bot の側の行と合う", "導線の行が無い")]
     i0, m = ks[0]
     ally, foe, la, lb, team = (int(x) for x in m.groups())
     kb = next((RE_BOTBEG.search(l) for l in lines[i0:] if RE_BOTBEG.search(l)), None)
     want = (ally, foe) if team == 0 else (foe, ally)
     ok = kb is not None and (int(kb.group(1)), int(kb.group(2))) == want
-    out.append((ok, "bot の強さ: ロール選択の画面の選びが bot の側の行と合う",
+    out.append((ok, "bot の強さ: 画面の選び（試合の用意 / 前の入口はロール選択）が bot の側の行と合う",
                 "画面 味方 %d・相手 %d（手元のチーム %d）→ bot の側 A %s / B %s" % (ally, foe, team, kb.group(1) if kb else "?", kb.group(2) if kb else "?")))
     if rig:
         picks = [RE_BOTPICK.search(l) for l in lines[:i0]]
@@ -71,10 +92,13 @@ def bot_rows(lines, rig):
 RE_RES = re.compile(r"\[CC-FLOW\] リザルト: 勝ち (-?\d+)（.*?）・点 A (\d+) / B (\d+)・点の推移 (\d+) 点")
 
 
+ACTIVE = STEPS   # main が --old で前の入口の段へ替える
+
+
 def walk(lines):
     """段を順に探す。返り = (見つかった段の数, 各段の行番号)"""
     pos, got = 0, []
-    for name, pat in STEPS:
+    for name, pat in ACTIVE:
         rx = re.compile(pat)
         k = next((i for i in range(pos, len(lines)) if rx.search(lines[i])), None)
         if k is None:
@@ -89,19 +113,23 @@ def main():
         print(__doc__)
         return 2
     lines = io.open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+    global ACTIVE
+    old = "--old" in sys.argv
+    ACTIVE = OLD_STEPS if old else STEPS
+    by = dict(ACTIVE)
     if "--neg" in sys.argv:
-        # 段の順を入れ替えた写し（リザルトの行を、ロール選択より前へ動かす）= 順の検査が名指しするか
+        # 段の順を入れ替えた写し（リザルトの行を、ロール選択へ入る行より前へ動かす）= 順の検査が名指しするか。🔴 段は名前で引く
         bad = list(lines)
-        ir = next((i for i, l in enumerate(bad) if re.search(STEPS[9][1], l)), None)
-        ia = next((i for i, l in enumerate(bad) if re.search(STEPS[5][1], l)), None)
+        ir = next((i for i, l in enumerate(bad) if re.search(by["試合が終わった → リザルト"], l)), None)
+        ia = next((i for i, l in enumerate(bad) if re.search(by["着いた = ロール選択" if old else "試合の用意 → ロール選択"], l)), None)
         if ir is None or ia is None:
             print("[FLOW-CHECK] 陰性対照 🔴 元のログに入れ替える行が無い")
             return 1
         row = bad.pop(ir)
         bad.insert(ia, row)
         g = walk(bad)
-        ok = len(g) < len(STEPS)
-        print("[FLOW-CHECK] 陰性対照（リザルトの行をロール選択の前へ）%s 順に見つかった段 %d / %d" % ("✅ 名指しした" if ok else "🔴 見逃した", len(g), len(STEPS)))
+        ok = len(g) < len(ACTIVE)
+        print("[FLOW-CHECK] 陰性対照（リザルトの行をロール選択の前へ）%s 順に見つかった段 %d / %d" % ("✅ 名指しした" if ok else "🔴 見逃した", len(g), len(ACTIVE)))
         return 0 if ok else 1
     if "--neg-bot" in sys.argv:
         # docs/93 P0-3 の陰性対照: bot の側の行の強さを書き換えた写し（画面の選びと違う強さで始まった）= 名指しするか
@@ -111,9 +139,9 @@ def main():
         print("[FLOW-CHECK] 陰性対照（bot の側の強さを書き換えた写し）%s ｜ %s" % ("✅ 名指しした" if ok else "🔴 見逃した", " / ".join("%s %s" % ("✅" if r[0] else "❌", r[2]) for r in rows)))
         return 0 if ok else 1
     got = walk(lines)
-    print("[FLOW-CHECK] %s ｜ 順に見つかった段 %d / %d" % (sys.argv[1], len(got), len(STEPS)))
+    print("[FLOW-CHECK] %s ｜ %s ｜ 順に見つかった段 %d / %d" % (sys.argv[1], "前の入口（PRISMFALL のタイトルから）" if old else "CC の入口（タイトル → 試合の用意 → ロール選択）", len(got), len(ACTIVE)))
     R = []
-    for i, (name, _pat) in enumerate(STEPS):
+    for i, (name, _pat) in enumerate(ACTIVE):
         R.append((i < len(got), "段 %d: %s" % (i + 1, name), ("行 %d" % (got[i][1] + 1)) if i < len(got) else "無い（順の外）"))
     rl = [RE_ROLE.search(l) for l in lines]
     rl = [m for m in rl if m]
@@ -122,6 +150,19 @@ def main():
     rs = [m for m in rs if m]
     R.append((bool(rs) and int(rs[-1].group(4)) >= 2, "リザルトに点の推移（10 秒ごと）≥ 2 点", ("%s 点" % rs[-1].group(4)) if rs else "未測定"))
     R.extend(bot_rows(lines, "--bot-rig" in sys.argv))   # docs/93 P0-3
+    if not old:
+        # 🔴 Ric 2026-11-24（指示 7・9）: PRISMFALL のタイトル・モード選択・正典のマップ（XGear_F2）を一度も通らない
+        pf = [l for l in lines if re.search(r"\[SHELL\] (Boot → TITLE|TITLE → MODE_SELECT)|レベル再読込（/Game/XGear/Maps/XGear_F2|\[SHELL\] CORE CONQUEST の試合へ（モード選択）", l)]
+        R.append((len(pf) == 0, "PRISMFALL のタイトル・モード選択・XGear_F2 を通らない", "%d 行" % len(pf)))
+        wo = [l for l in lines if "[CC-FLOW] 世界の描画 = 止めた" in l]
+        wb = [l for l in lines if "[CC-FLOW] 世界の描画 = 戻した" in l]
+        R.append((len(wo) >= 1 and len(wb) >= 1, "入口の画面の間は世界を描かない（止めた → ロール選択で戻した）", "止めた %d・戻した %d 回" % (len(wo), len(wb))))
+        ms = [re.search(r"タイトルの間の重さ: frame_ms ([0-9.]+)（(\d+) フレームの平均）・game_ms ([0-9.]+)・render_ms ([0-9.]+)・gpu_ms ([0-9.]+) ｜ 世界の描画 (\S+)", l) for l in lines]
+        ms = [m for m in ms if m]
+        R.append((bool(ms), "タイトルの間の重さ（記録）", ("frame %s ms・game %s・render %s・gpu %s ms・世界の描画 %s" % (ms[0].group(1), ms[0].group(3), ms[0].group(4), ms[0].group(5), ms[0].group(6))) if ms else "未測定"))
+        sv = [re.search(r"\[CC-FLOW\] 設定: 照準の感度 (\S+) → (\S+)", l) for l in lines]
+        sv = [m for m in sv if m]
+        R.append((bool(sv) and sv[0].group(1) != sv[0].group(2), "設定の画面で値が変わった（前 → 後）", ("%s → %s" % (sv[0].group(1), sv[0].group(2))) if sv else "未測定"))
     if "--click" in sys.argv:
         # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ
         cr = [l for l in lines if re.search(r"\[CC-FLOW\] クリック \(", l)]
@@ -131,8 +172,10 @@ def main():
     if "--shots" in sys.argv:
         d = sys.argv[sys.argv.index("--shots") + 1]
         need = ["flow_1_role.png", "flow_2_count.png", "flow_3_match.png", "flow_4_result.png", "flow_5_tab.png"]   # 5 = Tab の得点表（§5k-3）
+        if not old:   # 2026-11-24: CC の入口の画面（タイトル・試合の用意・設定・戻ったタイトル）
+            need = ["flow_0_title.png", "flow_0b_setup.png", "flow_0c_settings.png"] + need + ["flow_6_title_back.png"]
         have = [n for n in need if os.path.exists(os.path.join(d, n))]
-        R.append((len(have) == len(need), "台本の枚（ロール選択・秒読み・試合・リザルト・Tab の得点表・HUD 込み）", "%d / %d" % (len(have), len(need))))
+        R.append((len(have) == len(need), "台本の枚（%s・HUD 込み）" % "・".join(n[:-4] for n in need), "%d / %d" % (len(have), len(need))))
     for ok, name, got_s in R:
         print("  %s %s ｜ %s" % ("✅" if ok else "❌", name, got_s))
     ng = sum(1 for r in R if not r[0])

@@ -32,6 +32,7 @@ UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 
 # 🔴 全反復で同一。ここを変えたら n を取り直す（混ぜない）。
 RUN_CMD = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
+           "--field", "f2",   # 🔴 2026-11-24: ready の既定が cc になった = PRISMFALL のゲートは f2 を明示（切り離した = 今は回さない）
            "--skip-content", "--skip-build", "--practice", "--nomenu",
            "--lookdev", "--kill"]
 

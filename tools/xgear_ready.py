@@ -73,7 +73,8 @@ F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py"
 # 🔴 C-2: CORE CONQUEST の盤面（docs/78・REPORT_C1 §3）。--field cc のときだけ。PRISMFALL の列（F2 / F1）には足さない。
 #   02 = 機体（CC_<ROLE>_01）と RELIC_01 の取込 / 17 = 盤面の生成（Warden・Mob を置かない・GameMode = XGearCCGameMode）。
 #   17 の入力は tools/cc_layout.py --emit の生成物（data/cc_*.build.json）= content の前に必ず作り直す（下）。
-CC_MAP = "/Game/XGear/Maps/XGear_CC_BasinA"
+# 🔴 Ric 2026-11-24（指示 7）: 目的 = CORE CONQUEST・ハローベイスンの配布 1 つ = --field cc の既定の盤面はハローベイスン（盤面 A = BasinA は --map で明示）
+CC_MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
 CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "20_import_cc_kit.py",   # 🔴 C-2N-D: 盤面の資産（柱・門・橋脚・遮蔽・縁の岩）= CC の列だけ（PRISMFALL の 02 の入力に混ぜない）。18 の前
               "18_build_cc_kit.py",    # C-2N-B: 18 = 設計の道具の盤面
@@ -329,9 +330,10 @@ def main():
                     help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
-    ap.add_argument("--field", default="f2", choices=["f1", "f2", "cc"],
-                    help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）/ "
-                         "cc = CORE CONQUEST の盤面 A（XGear_CC_BasinA・コンテンツ = 17_build_cc_basin）")
+    # 🔴 Ric 2026-11-24（指示 7）: 既定 = cc（CORE CONQUEST・ハローベイスン = 引数なしの起動は CC のタイトルから）。PRISMFALL は --field f2 で明示（切り離した = 消していない）
+    ap.add_argument("--field", default="cc", choices=["f1", "f2", "cc"],
+                    help="cc = CORE CONQUEST・ハローベイスン（XGear_CCK_HaloB・既定・2026-11-24〜）/ "
+                         "f2 = PRISMFALL の XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）/ 盤面 A = --field cc --map /Game/XGear/Maps/XGear_CC_BasinA")
     ap.add_argument("--tower-bot", action="store_true",
                     help="lookdev/smoke に xgear.APMode 3（塔登坂ボット = docs/25 §6e）を点火")
     ap.add_argument("--lap-bot", action="store_true",
@@ -377,7 +379,7 @@ def main():
     if a.field == "f1" and a.map == DEFAULT_MAP:
         a.map = "/Game/XGear/Maps/XGear_F1"   # 考古用（[FEAT] レベル名ゲートが 🔴 を出す）
     if a.field == "cc" and a.map == DEFAULT_MAP:
-        a.map = CC_MAP                         # C-2: CORE CONQUEST の盤面 A
+        a.map = CC_MAP                         # CORE CONQUEST のハローベイスン（2026-11-24〜・前 = 盤面 A）
 
     # [1] git pull — 🔴 v32 恒久修正:「ローカルが正なのに古いリモートへ巻き戻す」事故の構造防止。
     #     未 push のローカルコミット / 未コミットの変更がある状態で pull を回すと、
