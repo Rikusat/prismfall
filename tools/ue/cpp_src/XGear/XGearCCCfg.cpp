@@ -444,7 +444,7 @@ static FAutoConsoleVariableRef CVarXGearCC5t(TEXT("xgear.CC5t"), GXGearCC5t,
 	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う。既定 15・0 = b272 の振る舞い（同じ種の試合が z_det_c と同じ）"));
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
-	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値,名前=値\"。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
+	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
 namespace XGearCCCfg
 {
 static FString GAltPSrc;
@@ -457,7 +457,8 @@ float AltP(const TCHAR* Key, float Def)
 		GAltPSrc = GXGearCC5tP;
 		GAltP.Reset();
 		TArray<FString> Parts;
-		GXGearCC5tP.ParseIntoArray(Parts, TEXT(","), true);
+		static const TCHAR* Delims[] = { TEXT(","), TEXT(";"), TEXT(" ") };   // 🔴 束の道具の --exec は「,」で命令を分ける = 値の中は「;」で区切る（on2 で「;」が読めず何も効かなかった）
+		GXGearCC5tP.ParseIntoArray(Parts, Delims, 3, true);
 		for (FString Pt : Parts)
 		{
 			Pt.TrimStartAndEndInline();
