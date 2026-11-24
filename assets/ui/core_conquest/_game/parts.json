@@ -485,8 +485,9 @@
    "id": "U51",
    "kind": "frame",
    "pot": true,
-   "src": "assets/ui/core_conquest/frame/U51_frame_skill_new.png",
+   "src": "assets/ui/core_conquest/frame/new_frame/U51_frame_skill_new.png",
    "src_sha": "31bc2bdf1f0eab5d",
+   "gver": "g2-notrim",
    "hole": {
     "box": [
      0.1171875,
@@ -617,6 +618,387 @@
      "sha": "46ce32947e9eba63"
     }
    ]
+  },
+  {
+   "id": "U72",
+   "kind": "glass",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U72_glass_victory.png",
+   "src_sha": "645854b7ece44e22",
+   "gver": "g2",
+   "core_px": [
+    1512,
+    278
+   ],
+   "aspect": 5.4388,
+   "cut_pct": 8.745,
+   "cut_max": 0.125,
+   "tex": [
+    1024,
+    190
+   ],
+   "box_px": [
+    1,
+    1,
+    1023,
+    189
+   ],
+   "files": [
+    {
+     "name": "T_CC_U72",
+     "w": 1024,
+     "h": 190,
+     "kb": 243,
+     "sha": "09222053ab17e0d2"
+    }
+   ],
+   "core_thr": 0.2
+  },
+  {
+   "id": "U73",
+   "kind": "glass",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U73_glass_defeat.png",
+   "src_sha": "ef03295be369e0d2",
+   "gver": "g2",
+   "core_px": [
+    1263,
+    158
+   ],
+   "aspect": 7.9937,
+   "cut_pct": 4.85,
+   "cut_max": 0.098,
+   "tex": [
+    1024,
+    130
+   ],
+   "box_px": [
+    1,
+    1,
+    1023,
+    129
+   ],
+   "files": [
+    {
+     "name": "T_CC_U73",
+     "w": 1024,
+     "h": 130,
+     "kb": 168,
+     "sha": "b33ae605e9c7dad8"
+    }
+   ],
+   "core_thr": 0.2
+  },
+  {
+   "id": "U81",
+   "kind": "glass",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U81_glass_scoreheader.png",
+   "src_sha": "10653ea5908c04b0",
+   "gver": "g2",
+   "core_px": [
+    1474,
+    110
+   ],
+   "aspect": 13.4,
+   "cut_pct": 0.372,
+   "cut_max": 0.016,
+   "tex": [
+    1024,
+    78
+   ],
+   "box_px": [
+    1,
+    1,
+    1023,
+    77
+   ],
+   "files": [
+    {
+     "name": "T_CC_U81",
+     "w": 1024,
+     "h": 78,
+     "kb": 94,
+     "sha": "c506dd75fed92a12"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U83",
+   "kind": "glass5",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U83_glass_coretitle.png",
+   "src_sha": "e6e5bdfd6bb9137b",
+   "gver": "g2",
+   "core_px": [
+    1410,
+    194
+   ],
+   "aspect": 7.268,
+   "cut_pct": 1.308,
+   "cut_max": 0.051,
+   "tex": [
+    227,
+    64
+   ],
+   "cap_px": [
+    82,
+    37
+   ],
+   "spot_px": [
+    36,
+    36
+   ],
+   "spot_gain": 1.0,
+   "files": [
+    {
+     "name": "T_CC_U83_L",
+     "w": 227,
+     "h": 64,
+     "kb": 12,
+     "sha": "a94f523f065fad20"
+    },
+    {
+     "name": "T_CC_U83_R",
+     "w": 227,
+     "h": 64,
+     "kb": 9,
+     "sha": "622bb86dcc2018f9"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U84",
+   "kind": "glass5",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U84_glass_coregauge.png",
+   "src_sha": "15cceaccc0ddf331",
+   "gver": "g2",
+   "core_px": [
+    1410,
+    192
+   ],
+   "aspect": 7.3438,
+   "cut_pct": 14.833,
+   "cut_max": 0.31,
+   "tex": [
+    200,
+    56
+   ],
+   "cap_px": [
+    81,
+    41
+   ],
+   "spot_px": [
+    40,
+    40
+   ],
+   "spot_gain": 1.0,
+   "files": [
+    {
+     "name": "T_CC_U84_L",
+     "w": 200,
+     "h": 56,
+     "kb": 11,
+     "sha": "ba5d539a13af7ad6"
+    },
+    {
+     "name": "T_CC_U84_R",
+     "w": 200,
+     "h": 56,
+     "kb": 8,
+     "sha": "1006eb66718f6357"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U85",
+   "kind": "glass5",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U85_glass_rosterrow.png",
+   "src_sha": "1b368c3e57655e14",
+   "gver": "g2",
+   "core_px": [
+    1416,
+    146
+   ],
+   "aspect": 9.6986,
+   "cut_pct": 2.241,
+   "cut_max": 0.345,
+   "tex": [
+    341,
+    72
+   ],
+   "cap_px": [
+    110,
+    42
+   ],
+   "spot_px": [
+    41,
+    41
+   ],
+   "spot_gain": 0.4,
+   "files": [
+    {
+     "name": "T_CC_U85_L",
+     "w": 341,
+     "h": 72,
+     "kb": 16,
+     "sha": "a19fb8e64245f955"
+    },
+    {
+     "name": "T_CC_U85_R",
+     "w": 341,
+     "h": 72,
+     "kb": 10,
+     "sha": "0744bdeb019257a9"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U86",
+   "kind": "glass",
+   "pot": false,
+   "src": "assets/ui/core_conquest/frame/new_frame/U86_glass_playerpanel.png",
+   "src_sha": "a75f6ac09a23f4cc",
+   "gver": "g2",
+   "core_px": [
+    1415,
+    465
+   ],
+   "aspect": 3.043,
+   "cut_pct": 18.693,
+   "cut_max": 0.275,
+   "tex": [
+    768,
+    254
+   ],
+   "box_px": [
+    1,
+    1,
+    767,
+    253
+   ],
+   "files": [
+    {
+     "name": "T_CC_U86",
+     "w": 768,
+     "h": 254,
+     "kb": 214,
+     "sha": "3e5c6bf4b323c7c1"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U87",
+   "kind": "glass",
+   "pot": true,
+   "src": "assets/ui/core_conquest/frame/new_frame/U87_glass_minimap.png",
+   "src_sha": "174bf5d9a61931a7",
+   "gver": "g2",
+   "core_px": [
+    1064,
+    1018
+   ],
+   "aspect": 1.0452,
+   "cut_pct": 0.299,
+   "cut_max": 0.016,
+   "squash": 1.0452,
+   "tex": [
+    512,
+    512
+   ],
+   "box_px": [
+    1,
+    1,
+    511,
+    511
+   ],
+   "files": [
+    {
+     "name": "T_CC_U87",
+     "w": 512,
+     "h": 512,
+     "kb": 276,
+     "sha": "c803fd796f9b4e65"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U88",
+   "kind": "glass",
+   "pot": true,
+   "src": "assets/ui/core_conquest/frame/new_frame/U88_glass_keycap.png",
+   "src_sha": "b48d8c2fa70f5ecb",
+   "gver": "g2",
+   "core_px": [
+    459,
+    417
+   ],
+   "aspect": 1.1007,
+   "cut_pct": 3.574,
+   "cut_max": 0.012,
+   "tex": [
+    64,
+    64
+   ],
+   "box_px": [
+    1,
+    4,
+    63,
+    60
+   ],
+   "files": [
+    {
+     "name": "T_CC_U88",
+     "w": 64,
+     "h": 64,
+     "kb": 7,
+     "sha": "69518c98428bb727"
+    }
+   ],
+   "core_thr": 0.5
+  },
+  {
+   "id": "U89",
+   "kind": "glass",
+   "pot": true,
+   "src": "assets/ui/core_conquest/frame/new_frame/U89_glass_ringgauge.png",
+   "src_sha": "54cf339f49f8f89c",
+   "gver": "g2",
+   "core_px": [
+    990,
+    988
+   ],
+   "aspect": 1.002,
+   "cut_pct": 3.669,
+   "cut_max": 0.012,
+   "tex": [
+    256,
+    256
+   ],
+   "box_px": [
+    1,
+    1,
+    255,
+    254
+   ],
+   "files": [
+    {
+     "name": "T_CC_U89",
+     "w": 256,
+     "h": 256,
+     "kb": 118,
+     "sha": "dacd33d405372f79"
+    }
+   ],
+   "core_thr": 0.5
   },
   {
    "id": "TITLEBG",

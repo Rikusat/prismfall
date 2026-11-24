@@ -19,6 +19,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"   // p228: xgear.CCHudNamePx
+#include "XGearCCHudPartsGen.h"    // 🔴 見え 6: ガラスの板の数（生成物 = tools/ui/xgear_ui_prep.py）
 #include "Engine/Texture2D.h"       // β P2: 部品の縦横の比
 #include "XGearPlatform.h"          // 🔴 2026-11-24: 試合の用意の bot の強さ（設定）
 #include "Engine/GameViewportClient.h"   // 🔴 2026-11-24: 入口の画面の記録（世界の描画を止めているか）
@@ -47,6 +48,26 @@ static int32 GXGearCCHudPartSheet = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudPartSheet(TEXT("xgear.CCHudPartSheet"), GXGearCCHudPartSheet,
 	TEXT("CC 確かめ: 1 = 試合の HUD の代わりに部品の並べを描く（上 = 右クリックの絵 5 つを枠に入れて 240 px・見本 RMB_in_U51C_A4 と同じ並び / 中 = 同じ 5 つを 48 px / "
 	     "下 = 役ごとの Q・E・F・右クリックを試合の大きさで + 役の印を名簿・自機の板・名札の大きさで）。0 = 既定（出さない）"));
+// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2・docs/92 §8.7）= Ric のガラスの板（U81・U83〜U89・U72・U73）で組む
+static float GXGearCCHudGlassIn = 0.40f;
+static FAutoConsoleVariableRef CVarXGearCCHudGlassIn(TEXT("xgear.CCHudGlassIn"), GXGearCCHudGlassIn,
+	TEXT("CC 見え 6: ガラスの板の「中」の不透明度（縁と光は明るいまま・既定 0.40 = 透け 60%。最後の値は Ric の目）"));
+static int32 GXGearCCHudPctOut = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudPctOut(TEXT("xgear.CCHudPctOut"), GXGearCCHudPctOut,
+	TEXT("CC 見え 6: コアの制圧の % の置き場（1 = 板の外の左右 = 既定 / 0 = 溝の端に乗せる）"));
+static int32 GXGearCCHudTabMode = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudTabMode(TEXT("xgear.CCHudTabMode"), GXGearCCHudTabMode,
+	TEXT("CC 見え 6: 左下の自機の板の左上の札に置く物（0 = 役の印 = 既定 / 1 = 空 / 2 = HP の数）"));
+static int32 GXGearCCHudSkillGlow = -1;
+static FAutoConsoleVariableRef CVarXGearCCHudSkillGlow(TEXT("xgear.CCHudSkillGlow"), GXGearCCHudSkillGlow,
+	TEXT("CC: スキルの枠の外側の「使える光」（-1 = 見えに従う = 見え 6 は無し・見え 5 以下は有り / 0 = 無し / 1 = 有り = 前の見え）"));
+static int32 GXGearCCHudPartHide = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"), GXGearCCHudPartHide,
+	TEXT("CC の監査（はみ出しと要らない光）: 部品の群を描かない（ビット 1 U81・2 U83・4 U84・8 U85・16 U86・32 U87・64 U88・128 U89・256 U51・512 U72 / U73・1024 窓の中の印）"), ECVF_Cheat);
+static int32 GXGearCCHudAuditBad = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
+	TEXT("CC の監査の陰性対照: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く（監査が落とす事を見せる）"), ECVF_Cheat);
+static FString GXGearCCHudRectTag;   // 撮る口が枚の名前を置く（次の描きで部品の箱を 1 回だけ記録して空に戻す）
 static float GXGearCCHudGlassA0 = 0.55f;
 static FAutoConsoleVariableRef CVarXGearCCHudGlassA0(TEXT("xgear.CCHudGlassA0"), GXGearCCHudGlassA0,
 	TEXT("CC β P2: 見え 4 のガラスの板の濃さ（xgear.CCHudBlur 0 = ぼかさないとき・既定 0.55）"));
@@ -185,16 +206,74 @@ namespace
 		P.Tint = FLinearColor(Team.R, Team.G, Team.B, Alpha); P.P0 = TintK; P.P1 = Bright; P.Angle = Angle;
 		(bOver ? GL->Over : GL->Plates).Add(P);
 	}
+	// ════ 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）: ガラスの板の部品を描く手 ════
+	bool G6 = false;                 // このフレームは見え 6（ガラスの板の材が在るときだけ）
+	bool GRectOn = false;            // このフレームは部品の箱を記録する（撮る口が札を置いた）
+	TArray<FString> GRectRows;
+	float GlassIn() { return FMath::Clamp(GXGearCCHudGlassIn, 0.05f, 1.f); }
+	bool PartHidden(int32 Bit) { return (GXGearCCHudPartHide & Bit) != 0; }
+	// 部品の箱の記録（監査の「決めた形」を置く所 = 芯の箱・ぼかしの形・窓）。Kind: img = 伸ばさない / five = 5 つに分けた / blur = ぼかしの形 / win = 印を入れる窓 / skill = スキルの枠
+	void RectLog(const TCHAR* Id, const TCHAR* Kind, float X, float Y, float Wd, float Hd)
+	{
+		if (GRectOn) { GRectRows.Add(FString::Printf(TEXT("id=%s kind=%s x=%.2f y=%.2f w=%.2f h=%.2f"), Id, Kind, X, Y, Wd, Hd)); }
+	}
+	bool HasPart5(const TCHAR* Id)
+	{
+		return UXGearCCHudWidget::PartTex(FName(*FString::Printf(TEXT("%s_L"), Id))) != nullptr && UXGearCCHudWidget::PartTex(FName(*FString::Printf(TEXT("%s_R"), Id))) != nullptr;
+	}
+	// 後ろのぼかしだけ（角の丸い四角）= 部品の芯の内に収まる箱を渡す
+	void LBlur(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, float Rad)
+	{
+		if (!GL || Wd <= 0.f || Hd <= 0.f || PartHidden(Bit)) { return; }
+		RectLog(Id, TEXT("blur"), X, Y, Wd, Hd);
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 8; P.Chamfer = Rad;
+		GL->Plates.Add(P);
+	}
+	// 芯の箱の比（x0, y0, x1, y1）の所をぼかす
+	void LBlurIn(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, const float R[4], float Rad)
+	{
+		LBlur(Id, Bit, X + Wd * R[0], Y + Hd * R[1], Wd * (R[2] - R[0]), Hd * (R[3] - R[1]), Rad);
+	}
+	// 伸ばさない板: 芯の箱 (X, Y, Wd, Hd)・Box = 芯の箱のテクスチャの UV（生成物）。InK < 0 = 既定の中の不透明度
+	void LPart(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, const float Box[4], float Alpha = 1.f, float Bright = 1.f, float InK = -1.f, float Grow = 1.f)
+	{
+		if (!GL || Wd <= 0.f || Hd <= 0.f || PartHidden(Bit)) { return; }
+		RectLog(Id, TEXT("img"), X, Y, Wd, Hd);
+		if (Grow != 1.f) { X -= Wd * (Grow - 1.f) * 0.5f; Y -= Hd * (Grow - 1.f) * 0.5f; Wd *= Grow; Hd *= Grow; }   // 監査の陰性対照だけ（記録の箱より大きく描く）
+		const float Sx = Wd / FMath::Max(0.001f, Box[2] - Box[0]), Sy = Hd / FMath::Max(0.001f, Box[3] - Box[1]);
+		FXGearCCHudPlate P; P.Pos = FVector2f(X - Box[0] * Sx, Y - Box[1] * Sy); P.Size = FVector2f(Sx, Sy); P.Style = 7; P.Axis = -1; P.Tex = FName(Id);
+		P.P0 = InK >= 0.f ? InK : GlassIn(); P.P1 = Bright; P.P2 = Alpha;
+		GL->Plates.Add(P);
+	}
+	// 5 つに分けた板（端・間・光の点・間・端）: 芯の箱 (X, Y, Wd, Hd)。左右の半分のテクスチャ（Id_L・Id_R = 幅 TexW・高さ TexH・周りに透明の 1 画素）を箱（余白 左右）で描く = 端と光の点は高さの比のまま・間だけ伸びる
+	void LPart5(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, float TexW, float TexH, float CapL, float CapR, float SpotL, float SpotR, float Alpha = 1.f, float Bright = 1.f, float InK = -1.f)
+	{
+		if (!GL || Wd <= 0.f || Hd <= 0.f || PartHidden(Bit)) { return; }
+		RectLog(Id, TEXT("five"), X, Y, Wd, Hd);
+		const float K = Hd / FMath::Max(1.f, TexH - 2.f), Half = (Wd + 2.f * K) * 0.5f, Hp = Hd + 2.f * K;
+		for (int32 s = 0; s < 2; ++s)
+		{
+			FXGearCCHudPlate P; P.Pos = FVector2f(X - K + (s == 0 ? 0.f : Half), Y - K); P.Size = FVector2f(Half, Hp); P.Style = 7; P.Axis = 0;
+			P.Tex = FName(*FString::Printf(TEXT("%s_%s"), Id, s == 0 ? TEXT("L") : TEXT("R")));
+			P.Margin = (s == 0) ? FVector4f(CapL / TexW, 0.f, SpotL / TexW, 0.f) : FVector4f(SpotR / TexW, 0.f, CapR / TexW, 0.f);
+			P.P0 = InK >= 0.f ? InK : GlassIn(); P.P1 = Bright; P.P2 = Alpha;
+			GL->Plates.Add(P);
+		}
+	}
 	// スキルの枠: 枠の見えの一辺 S（材は光の分だけ大きい四角 = 1.22 倍で描く）。Art = 絵の部品（NAME_None = 板と枠だけ）
 	const float SkillPad = 1.22f;
 	void LSkill(float X, float Y, float S, FName Art, float CdK, float Ready, float Flash, float Dim, float Sweep, float Ult)
 	{
-		if (!GL || S <= 0.f) { return; }
+		if (!GL || S <= 0.f || PartHidden(256)) { return; }
+		RectLog(TEXT("U51"), TEXT("skill"), X, Y, S, S);
 		const float Q = S * SkillPad;
 		FXGearCCHudPlate P; P.Pos = FVector2f(X - (Q - S) * 0.5f, Y - (Q - S) * 0.5f); P.Size = FVector2f(Q, Q); P.Style = 5; P.Tex = Art;
 		P.P0 = FMath::Clamp(CdK, 0.f, 1.f); P.P1 = Ready; P.P2 = FMath::Clamp(Flash, 0.f, 1.f); P.P3 = FMath::Clamp(Dim, 0.f, 1.f); P.Sweep = Sweep; P.Rainbow = Ult;
 		P.Tint = FLinearColor(0.010f, 0.016f, 0.060f, 0.92f);   // 暗い藍の板（絵ごとの背景の板の形のばらつきを隠す = Ric の指示）
-		P.EdgeCol = FLinearColor(0.80f, 0.93f, 1.0f, 1.0f);
+		// 🔴 Ric 2026-11-25（はみ出しと要らない光）: 枠の外側の白っぽい帯 = 材の「使える光」（枠のアルファをぼかして枠の外へ描く層・色 = この EdgeCol）だった → 見え 6 は不透明度 0 = 描かない。
+		//    使える / 使えないは、枠と絵の明るさ・再使用の扇・暗さ（Dim）で見分ける（材の Ready は枠の明るさ 1.55 倍に効いたまま）
+		const bool bGlow = GXGearCCHudSkillGlow < 0 ? !G6 : (GXGearCCHudSkillGlow != 0);
+		P.EdgeCol = FLinearColor(0.80f, 0.93f, 1.0f, bGlow ? 1.0f : 0.f);
 		GL->Plates.Add(P);
 	}
 	FLinearColor Lift(const FLinearColor& C, float K)   // 白へ寄せる（字の色 = 下地の上で読める明るさ）
@@ -388,6 +467,14 @@ void AXGearCCHUD::LookFrameBegin(bool bList)
 	GP = bList && XGearCCCfg::HudLook() >= 3;   // 🔴 β P2: 部品の見え（docs/94）
 	G4 = GP && XGearCCCfg::HudLook() >= 4;      // 🔴 β P2（§5u）: ガラスの見え = 書体の組もこのフレームから
 	G5 = G4 && XGearCCCfg::HudLook() >= 5;      // 🔴 β P2（§5v + お手本の配置）
+	G6 = G5 && XGearCCCfg::HudLook() >= 6 && UXGearCCHudWidget::GlassMatReady();   // 🔴 見え 6（Ric 2026-11-25）= Ric のガラスの板（材が無い = 見え 5 の板で描く）
+	GRectRows.Reset();
+	GRectOn = false;
+	if (!GXGearCCHudRectTag.IsEmpty())
+	{
+		if (bList) { GRectOn = true; }
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-RECT] %s 見え %d 部品の箱 0 行 ｜ HUD を描いていない（一覧が無い）"), *GXGearCCHudRectTag, XGearCCCfg::HudLook()); GXGearCCHudRectTag.Reset(); }
+	}
 	bLookOverlayList = false;                    // 🔴 Ric 2026-11-24: 導線の画面（ロール選択・リザルト）がこのフレームの一覧を使ったか
 	for (int32& Ix : LookWorldIdx) { Ix = -1; }
 	UXGearCCHudWidget::SetFontSet(G4 ? XGearCCCfg::HudFontSet() : 0);
@@ -397,6 +484,15 @@ void AXGearCCHUD::LookFrameEnd()
 {
 	if (bLookFrameOpen && GXGearCCHudPartSheet != 0 && Canvas) { DrawPartsSheet(); }   // 確かめの並べ（既定 0 = 出さない）
 	GL = nullptr;
+	if (GRectOn && !GXGearCCHudRectTag.IsEmpty())
+	{
+		// 🔴 見え 6 の監査（はみ出しと要らない光）: この枚のフレームで描いた部品の芯の箱・ぼかしの形・窓（画面の画素）。読む道具 = tools/ui/xgear_ui_bleed.py --screen
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-RECT] %s 見え %d 画面 %.0f x %.0f 部品の箱 %d 行 ｜ 中の不透明度 %.2f・隠した群 %d・使える光 %d・陰性対照 %d"), *GXGearCCHudRectTag, XGearCCCfg::HudLook(),
+		       Canvas ? Canvas->ClipX : 0.f, Canvas ? Canvas->ClipY : 0.f, GRectRows.Num(), GlassIn(), GXGearCCHudPartHide, GXGearCCHudSkillGlow, GXGearCCHudAuditBad);
+		for (const FString& R : GRectRows) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-RECT] %s %s"), *GXGearCCHudRectTag, *R); }
+		GXGearCCHudRectTag.Reset();
+		GRectOn = false;
+	}
 	if (!bLookFrameOpen)
 	{
 		if (HudW) { HudW->ClearList(); }   // 見えが 2 でない・HUD を描かない・試合でない = ウィジェットは空
@@ -419,6 +515,12 @@ void AXGearCCHUD::LookFrameEnd()
 			HudW->AddToViewport(-5);
 			HudW->SetVisibility(ESlateVisibility::HitTestInvisible);
 			// 🔴 β P2: 部品の見えなら、部品のテクスチャを先に全部読む（初めて描くフレームで 34 枚を同期で読まない）
+			if (XGearCCCfg::HudLook() >= 6)
+			{
+				// 🔴 見え 6（Ric 2026-11-25）: ガラスの板（frame/new_frame/）
+				static const TCHAR* Gs[] = { TEXT("U72"), TEXT("U73"), TEXT("U81"), TEXT("U83_L"), TEXT("U83_R"), TEXT("U84_L"), TEXT("U84_R"), TEXT("U85_L"), TEXT("U85_R"), TEXT("U86"), TEXT("U87"), TEXT("U88"), TEXT("U89") };
+				for (const TCHAR* Id : Gs) { UXGearCCHudWidget::PartTex(FName(Id)); }
+			}
 			if (XGearCCCfg::HudLook() >= 3)
 			{
 				// 🔴 Ric 2026-11-24: 古い枠と紋章を撤廃 = 表から外した。スキル U21〜U35・右クリック U46〜U50（= 役の印）・状態 U41〜U45・スキルの枠 U51（案 C）・地図 U61〜U65
@@ -704,6 +806,15 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			//    + 薄い全幅の暗がり（中央は覆わない = 上 3 分の 1）
 			const bool bWin = G->Winner == Mine;
 			LTile(Canvas, 0.f, H * 0.150f, W, H * 0.200f, FLinearColor(0.01f, 0.015f, 0.04f, 0.42f));
+			float EndBottom = 0.f;
+			if (G6 && G->Winner >= 0 && LookEndPlateAt(bWin ? 1 : 0, W * 0.5f, H * 0.250f, W * (bWin ? 0.42f : 0.36f), EndBottom))
+			{
+				// 🔴 見え 6（Ric 2026-11-25）: 決着の帯 = ガラスの板（勝ち = U72 光の翼 / 負け = U73 砕けた破片）。字は板の真ん中・点は板の下
+				const float Sw6 = Sb * 3.3f;
+				LText(Canvas, F, W * 0.5f, H * 0.250f - LTextH(Canvas, F, Sw6) * 0.52f, LookBanner, Lift(LookBannerC, 0.35f), Sw6, 1);
+				LText(Canvas, F, W * 0.5f, EndBottom + H * 0.006f, FString::Printf(TEXT("%d — %d"), FMath::FloorToInt(G->Score(Mine)), FMath::FloorToInt(G->Score(Theirs))), FLinearColor::White, Sb * 1.6f, 1);
+			}
+			else {
 			{
 				const FLinearColor Ec = bWin ? Lift(CM, 0.30f) : (G->Winner < 0 ? FLinearColor(0.86f, 0.90f, 0.98f, 1.f) : Hot);
 				const float Bw = W * 0.30f, Bh = H * 0.165f;
@@ -712,6 +823,7 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			LText(Canvas, F, W * 0.5f, H * 0.192f, LookBanner, Lift(LookBannerC, 0.35f), Sb * 4.4f, 1);
 			LText(Canvas, F, W * 0.5f, H * 0.296f, FString::Printf(TEXT("%d — %d"), FMath::FloorToInt(G->Score(Mine)), FMath::FloorToInt(G->Score(Theirs))), FLinearColor::White, Sb * 1.6f, 1);
+			}   // 見え 6 でない / 引き分け = 前のガラスの板
 		}
 		else if (G5)
 		{
@@ -1061,7 +1173,13 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Mx = G5 ? Ox5 + (Ow5 - Mw) * 0.5f : (bMapFrame ? Fx + Fw * 0.100f + (HoleW - Mw) * 0.5f : W * 0.992f - Mw);
 	const float My = G5 ? Oy5 + (Oh5 - Mh) * 0.5f : (bMapFrame ? Fy + Fh * 0.166f + (HoleH - Mh) * 0.5f : H * 0.985f - Mh);
 	const FLinearColor Edge(0.75f, 0.80f, 0.92f, 0.55f);
-	if (G5)
+	if (G6 && HasPart(TEXT("U87")))
+	{
+		// 🔴 見え 6（Ric 2026-11-25）: 地図 = ガラスの八角 U87（縁 2 本は絵に入っている・正方形に合わせた）。ぼかし = 八角の内の四角
+		LBlurIn(TEXT("U87"), 32, Ox5, Oy5, Ow5, Oh5, XGearCCHudPartsGen::U87_BlurA, Ow5 * 0.04f);
+		LPart(TEXT("U87"), 32, Ox5, Oy5, Ow5, Oh5, XGearCCHudPartsGen::U87_Box);
+	}
+	else if (G5)
 	{
 		// 🔴 §5v-1 + お手本の地図 = 八角のガラス: 後ろのぼかし（八角の内の角の丸い四角 = 八角の外へ出ない）+ 八角の暗い板（U61_Fill の穴の形 = 角の落とし 0.235）+ 細い光の縁 2 本
 		LGlass(Ox5 + Ow5 * 0.12f, Oy5 + Oh5 * 0.13f, Ow5 * 0.76f, Oh5 * 0.74f, Ow5 * 0.06f, FLinearColor(0.f, 0.f, 0.f, 0.f), 0.f, true);
@@ -1501,7 +1619,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					LText(Canvas, F, Xc, Ys + S * 0.5f - Tht * 0.5f, Ls, FLinearColor(1.f, 0.66f, 0.90f), Sw, 1);
 				}
 				const float Kw = H * (G5 ? 0.026f : 0.030f), Ky = G5 ? Ys + S + H * 0.004f : Ys + S - Kw * 0.40f;
-				LGlass(Xc - Kw * 0.5f, Ky, Kw, Kw, Kw * 0.22f, bReadyA ? FLinearColor(0.85f, 0.95f, 1.f, 0.95f) : FLinearColor(0.60f, 0.66f, 0.78f, 0.45f), 0.80f, false);
+				if (G6 && HasPart(TEXT("U88"))) { LPart(TEXT("U88"), 64, Xc - Kw * XGearCCHudPartsGen::U88_Aspect * 0.5f, Ky, Kw * XGearCCHudPartsGen::U88_Aspect, Kw, XGearCCHudPartsGen::U88_Box, 1.f, bReadyA ? 1.f : 0.50f, 0.85f, GXGearCCHudAuditBad == 1 ? 1.6f : 1.f); }   // 🔴 見え 6: キーの小札 = U88
+				else { LGlass(Xc - Kw * 0.5f, Ky, Kw, Kw, Kw * 0.22f, bReadyA ? FLinearColor(0.85f, 0.95f, 1.f, 0.95f) : FLinearColor(0.60f, 0.66f, 0.78f, 0.45f), 0.80f, false); }
 				MouseGlyph(Xc, Ky + Kw * 0.5f, Kw * 0.36f, bReadyA ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f), 1.4f);
 				continue;
 			}
@@ -1561,7 +1680,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (G5)
 			{
 				// 🔴 §5v（批評 2 人: 使えるキーの白い札で斜体の Q が「0」に見え E が潰れる）= 暗いガラスの小札に白い字・使える = 縁が光る
-				LGlass(Xc - Kw * 0.5f, Ky, Kw, Kw, Kw * 0.22f, bReady ? FLinearColor(0.85f, 0.95f, 1.f, 0.95f) : FLinearColor(0.60f, 0.66f, 0.78f, 0.45f), 0.80f, false);
+				if (G6 && HasPart(TEXT("U88"))) { LPart(TEXT("U88"), 64, Xc - Kw * XGearCCHudPartsGen::U88_Aspect * 0.5f, Ky, Kw * XGearCCHudPartsGen::U88_Aspect, Kw, XGearCCHudPartsGen::U88_Box, 1.f, bReady ? 1.f : 0.50f, 0.85f, GXGearCCHudAuditBad == 1 ? 1.6f : 1.f); }   // 🔴 見え 6: キーの小札 = U88
+				else { LGlass(Xc - Kw * 0.5f, Ky, Kw, Kw, Kw * 0.22f, bReady ? FLinearColor(0.85f, 0.95f, 1.f, 0.95f) : FLinearColor(0.60f, 0.66f, 0.78f, 0.45f), 0.80f, false); }
 				LText(Canvas, F, Xc, Ky + Kw * 0.5f - LTextH(Canvas, F, Sb * 1.0f) * 0.5f, Keys[k], bReady ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f), Sb * 1.0f, 1);
 			}
 			else
@@ -1578,10 +1698,28 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Cx5 = W * 0.570f, Cy5 = H * 0.895f, R5 = H * 0.040f;
 		const int32 Ult = FMath::Clamp(int32(Me->NetSkill.Ult), 0, 100);
 		const bool bUltOk = Ult >= 100;
+		const bool bU89 = G6 && HasPart(TEXT("U89"));
+		float Ra = R5 * 0.84f;
+		if (bU89)
+		{
+			// 🔴 見え 6: 右の円 = ガラスの輪 U89（目盛り 12）。絵の真ん中は完全に抜けている = 暗いガラスの円を敷く（明るい床の上で % が読めない = Ric の決まり）。溜まりの弧は輪の帯の真ん中
+			using namespace XGearCCHudPartsGen;
+			const float Rd = R5 * U89_DiscR;
+			if (!PartHidden(128))
+			{
+				RectLog(TEXT("DISC89"), TEXT("win"), Cx5 - Rd, Cy5 - Rd, Rd * 2.f, Rd * 2.f);
+				LGlass(Cx5 - Rd, Cy5 - Rd, Rd * 2.f, Rd * 2.f, Rd, FLinearColor(0.f, 0.f, 0.f, 0.f), FMath::Max(0.55f, GlassIn()), false);
+			}
+			LPart(TEXT("U89"), 128, Cx5 - R5, Cy5 - R5, R5 * 2.f, R5 * 2.f, U89_Box, 1.f, 1.f, 0.85f);
+			Ra = R5 * (U89_RingIn + U89_RingOut) * 0.5f;
+		}
+		else
+		{
 		LGlass(Cx5 - R5, Cy5 - R5, R5 * 2.f, R5 * 2.f, R5, FLinearColor(0.70f, 0.85f, 1.f, 0.35f), 0.55f, false);
 		LArc(Cx5, Cy5, R5 * 0.84f, 1.f, FLinearColor(0.f, 0.f, 0.02f, 0.55f), 4.f);
-		if (bUltOk) { const float Pu = 0.65f + 0.35f * FMath::Sin(Rt * 5.f); LArc(Cx5, Cy5, R5 * 0.84f, 1.f, FLinearColor(1.f, 0.85f, 0.40f, Pu), 3.5f); }
-		else { LArc(Cx5, Cy5, R5 * 0.84f, float(Ult) / 100.f, FLinearColor(0.45f, 0.85f, 1.f, 0.95f), 3.f); }
+		}
+		if (bUltOk) { const float Pu = 0.65f + 0.35f * FMath::Sin(Rt * 5.f); LArc(Cx5, Cy5, Ra, 1.f, FLinearColor(1.f, 0.85f, 0.40f, Pu), 3.5f); }
+		else { LArc(Cx5, Cy5, Ra, float(Ult) / 100.f, FLinearColor(0.45f, 0.85f, 1.f, 0.95f), 3.f); }
 		const float Sn5 = Sb * 1.20f;   // p272: 単位の % を付けた（最後の批評 =「70」に単位が無い）
 		LText(Canvas, F, Cx5, Cy5 - LTextH(Canvas, F, Sn5) * 0.50f, FString::Printf(TEXT("%d%%"), Ult), bUltOk ? FLinearColor(1.f, 0.88f, 0.45f) : FLinearColor::White, Sn5, 1);
 	}
@@ -1863,7 +2001,9 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		// 🔴 見え 5 = お手本の名簿: 左上（横 0.005〜0.122・縦 0.067 から 1 行 0.060 H）。1 行 = 顔の窓（お手本は機体の絵 = 🔴 素材が要る → 今は役の紋章を大きく）+ 名前 + HP の棒（お手本の役の名の行は紋章が顔の窓へ入った = 字を出さない）
 		const float Rp = H * 0.060f, Rh5 = H * 0.048f, Y05 = H * 0.067f, Fw5 = W * 0.037f;
-		LGlass(W * 0.003f, Y05 - H * 0.005f, W * 0.120f, Rp * float(Al.Num()) - (Rp - Rh5) + H * 0.010f, H * 0.008f, GlassEdge, GlassA() * 0.70f);
+		using namespace XGearCCHudPartsGen;
+		const bool bU85 = G6 && HasPart5(TEXT("U85"));
+		if (!bU85) { LGlass(W * 0.003f, Y05 - H * 0.005f, W * 0.120f, Rp * float(Al.Num()) - (Rp - Rh5) + H * 0.010f, H * 0.008f, GlassEdge, GlassA() * 0.70f); }
 		const float Npx5 = FMath::Max(LookMinPx, 9.f);
 		for (int32 i = 0; i < Al.Num(); ++i)
 		{
@@ -1872,6 +2012,28 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (MyTs) { for (const FXGearCCTeamHP& R : MyTs->AllyHP) { if (R.Who == A) { Hp = R.HP; } } }
 			const float Yr = Y05 + Rp * float(i);
 			const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
+			if (bU85)
+			{
+				// 🔴 見え 6: 味方の一覧の 1 行 = ガラスの板 U85（左に角を落とした窓 = 役の印・両端が尖る・光の点は弱めた = 縦に並ぶ）。行の位置と大きさは前と同じ（0.003〜0.123 W・高さ 0.048 H）
+				const float Xr0 = W * 0.003f, Wr = W * 0.120f, Ku = U85_Aspect * Rh5;   // Ku = 芯の幅の比 → 画素（端は伸びない = 高さの比のまま）
+				const float In = U85_BlurIn * Ku;
+				LBlur(TEXT("U85"), 8, Xr0 + In, Yr + Rh5 * U85_BlurY0, Wr - In * 2.f, Rh5 * (U85_BlurY1 - U85_BlurY0), H * 0.003f);
+				LPart5(TEXT("U85"), 8, Xr0, Yr, Wr, Rh5, U85_TexW, U85_TexH, U85_CapL, U85_CapR, U85_SpotL, U85_SpotR, 1.f, A->bDead ? 0.60f : 1.f);
+				const float Wx0 = Xr0 + U85_WinX0 * Ku, Wx1 = Xr0 + U85_WinX1 * Ku, Wy0 = Yr + Rh5 * U85_WinY0, Wy1 = Yr + Rh5 * U85_WinY1;
+				RectLog(TEXT("WIN85"), TEXT("win"), Wx0, Wy0, Wx1 - Wx0, Wy1 - Wy0);
+				if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f); }
+				const float Nx = Xr0 + U85_TextX0 * Ku + W * 0.002f, Nx1 = Xr0 + Wr - U85_TextIn * Ku;
+				LText(Canvas, XGearCCCfg::HudFont(), Nx, Yr + Rh5 * 0.06f, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f), Npx5 / KPx, 0);
+				const float By = Yr + Rh5 * 0.72f, Bh = H * 0.006f;
+				LTile(Canvas, Nx, By, Nx1 - Nx, Bh, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
+				if (A->bDead) { if (HasPart(TEXT("U65"))) { LIcon(Nx1 - H * 0.010f, Yr + Rh5 * 0.36f, H * 0.022f, TEXT("U65"), FLinearColor(1.f, 0.62f, 0.30f, 1.f), 0.90f, 1.f, 0.f, false, 1.f, 0.7f); } }
+				else
+				{
+					const float K = Hp >= 0 ? FMath::Clamp(float(Hp) / FMath::Max(1.f, A->MaxHP), 0.f, 1.f) : 0.f;
+					LTile(Canvas, Nx, By, (Nx1 - Nx) * K, Bh, K > 0.25f ? FLinearColor(0.40f, 0.95f, 0.75f, 0.95f) : FLinearColor(1.f, 0.38f, 0.32f, 0.95f));
+				}
+				continue;
+			}
 			LGlass(W * 0.006f, Yr, Fw5, Rh5, H * 0.006f, FLinearColor(CM.R, CM.G, CM.B, A->bDead ? 0.25f : 0.60f), 0.55f, false);   // 顔の窓
 			if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.006f + Fw5 * 0.5f, Yr + Rh5 * 0.5f, Rh5 * 0.86f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
 			const float Nx = W * 0.049f, Nx1 = W * 0.118f;
@@ -2013,7 +2175,25 @@ void AXGearCCHUD::DrawGlassEvent(int32 Kind, int32 A, int32 B, float Alpha, int3
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 bool AXGearCCHUD::LookIsGlass5() const { return GL != nullptr && G5; }
 
-void AXGearCCHUD::RequestAreaLog(const FString& Tag) { GXGearCCHudAreaTag = Tag; }
+// 🔴 見え 6（Ric 2026-11-25）: 決着の帯のガラスの板（Win 1 = 勝ち U72 / 0 = 負け U73）を、芯の幅 Wd・中心 (Cx, Cy) = 字の所の真ん中 に置く。返り = 描いたか・OutBottom = 板の下の端
+bool AXGearCCHUD::LookEndPlateAt(int32 Win, float Cx, float Cy, float Wd, float& OutBottom)
+{
+	using namespace XGearCCHudPartsGen;
+	const TCHAR* Id = Win ? TEXT("U72") : TEXT("U73");
+	if (!GL || !G6 || !HasPart(Id)) { return false; }
+	const float Asp = Win ? U72_Aspect : U73_Aspect;
+	const float* Box = Win ? U72_Box : U73_Box;
+	const float* Tx = Win ? U72_Text : U73_Text;
+	const float* Bl = Win ? U72_BlurA : U73_BlurA;
+	const float Hd = Wd / Asp;
+	const float X = Cx - Wd * 0.5f, Y = Cy - Hd * (Tx[1] + Tx[3]) * 0.5f;   // 字の所の縦の真ん中を Cy に
+	LBlurIn(Id, 512, X, Y, Wd, Hd, Bl, Hd * 0.03f);
+	LPart(Id, 512, X, Y, Wd, Hd, Box, 1.f, 1.f, FMath::Max(0.55f, GlassIn()));
+	OutBottom = Y + Hd * (Win ? Tx[3] + 0.04f : 1.f);
+	return true;
+}
+
+void AXGearCCHUD::RequestAreaLog(const FString& Tag) { GXGearCCHudAreaTag = Tag; GXGearCCHudRectTag = Tag; }   // 見え 6: 同じ枚の名前で部品の箱も記録する
 
 void AXGearCCHUD::LookWorldMark(bool bBegin)
 {
@@ -2033,21 +2213,33 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Rem = (G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec;
 	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
 	// ① 得点の帯
-	const float Hb = H * 0.050f;   // p272: 0.042 → 0.050（得点と時計を補足の字の 2 倍へ = 点検 1）
+	// 🔴 見え 6（Ric 2026-11-25）: 得点の帯 + 時計 = ガラスの板 U81 の 1 枚（左 = 青・真ん中 = 暗い時計の板・右 = 赤 = 色は絵に入っている）。幅は前と同じ 0.330〜0.670 W・高さは絵の比（前 0.050 H → 約 0.045 H）
+	using namespace XGearCCHudPartsGen;
+	const bool bU81 = G6 && HasPart(TEXT("U81"));
+	const float Hb = bU81 ? W * 0.340f / U81_Aspect : H * 0.050f;   // p272: 0.042 → 0.050（得点と時計を補足の字の 2 倍へ = 点検 1）
+	if (bU81)
+	{
+		LBlurIn(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_BlurA, H * 0.004f);
+		LBlurIn(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_BlurB, H * 0.003f);
+		LPart(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_Box);
+	}
+	else
+	{
 	// p270: お手本の帯はチームの色が鮮やか（b269 = 色を 0.2 倍まで落として鈍かった）= 0.45 倍 + 濃さ 0.55 + 縁 0.95
 	LGlass(W * 0.330f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CM, 0.30f).R, Lift(CM, 0.30f).G, Lift(CM, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CM.R * 0.45f, CM.G * 0.45f, CM.B * 0.60f, 1.f));
 	LGlass(W * 0.526f, 0.f, W * 0.144f, Hb, H * 0.006f, FLinearColor(Lift(CT, 0.30f).R, Lift(CT, 0.30f).G, Lift(CT, 0.30f).B, 0.95f), 0.55f, true, FLinearColor(CT.R * 0.60f, CT.G * 0.40f, CT.B * 0.45f, 1.f));
 	LGlass(W * 0.474f, 0.f, W * 0.052f, Hb * 0.88f, H * 0.006f, FLinearColor(1.f, 1.f, 1.f, 0.18f), 0.55f, false);
 	LLine(Canvas, W * 0.330f, Hb + 1.f, W * 0.670f, Hb + 1.f, FLinearColor(0.80f, 0.90f, 1.f, 0.35f), 1.f);   // p272: 板の幅の内（0.315〜0.685 は板の外へ約 20 px 出た = 点検 14）
+	}
 	const float Sc = Sb * 2.35f, Ys = Hb * 0.5f - LTextH(Canvas, F, Sc) * 0.52f;   // p272: 2.15 → 2.35（補足の字の 2.05 倍）
 	LText(Canvas, F, W * 0.462f, Ys, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Mine))), Lift(CM, 0.35f), Sc, 2);
 	LText(Canvas, F, W * 0.538f, Ys, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Theirs))), Lift(CT, 0.35f), Sc, 0);
 	const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
-	LText(Canvas, F, W * 0.5f, Hb * 0.44f - LTextH(Canvas, F, Sc) * 0.52f, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, Sc, 1);
+	LText(Canvas, F, W * 0.5f, Hb * (bU81 ? 0.50f : 0.44f) - LTextH(Canvas, F, Sc) * 0.52f, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, Sc, 1);
 	// ② ◆◆◆ = 拠点 3 つ（サブ 1・コア・サブ 2）の持ち主: 左の 3 つ = 味方が持っている所が塗り / 右の 3 つ = 相手が持っている所が塗り
 	{
 		const int8 Own[3] = { G->SubOwner0, G->CoreOwner, G->SubOwner1 };
-		const float Yd = Hb + H * 0.009f, Rd = H * 0.0068f;
+		const float Yd = (bU81 ? Hb * U81_OuterH : Hb) + H * 0.009f, Rd = H * 0.0068f;   // 見え 6: 帯の外側は一段薄い（下の縁が上がる）= ◆ をその段の下へ
 		for (int32 s = 0; s < 3; ++s)
 		{
 			const float Xl = W * (0.362f + 0.015f * float(s)), Xr = W * (0.608f + 0.015f * float(s));
@@ -2056,7 +2248,14 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	// ③ 見出し = 拠点の印 3 つ（お手本の「中央コアの制圧（争奪）」の所を印で）
-	LGlass(W * 0.405f, H * 0.066f, W * 0.190f, H * 0.040f, H * 0.008f);   // p272: 帯を高くした分だけ下へ（+0.008）
+	if (G6 && HasPart5(TEXT("U83")))
+	{
+		// 🔴 見え 6: コアの見出し = ガラスの板 U83（両端が尖る・5 つに分けて間だけ伸ばす）。ぼかし = 尖った端の内側の四角
+		const float Xp = W * 0.405f, Yp = H * 0.066f, Wp = W * 0.190f, Hp = H * 0.040f, In = U83_BlurIn * U83_Aspect * Hp;
+		LBlur(TEXT("U83"), 2, Xp + In, Yp + Hp * U83_BlurY0, Wp - In * 2.f, Hp * (U83_BlurY1 - U83_BlurY0), H * 0.003f);
+		LPart5(TEXT("U83"), 2, Xp, Yp, Wp, Hp, U83_TexW, U83_TexH, U83_CapL, U83_CapR, U83_SpotL, U83_SpotR);
+	}
+	else { LGlass(W * 0.405f, H * 0.066f, W * 0.190f, H * 0.040f, H * 0.008f); }   // p272: 帯を高くした分だけ下へ（+0.008）
 	const float Yi = H * 0.086f, Is = H * 0.030f, Rr = Is * 0.72f;
 	auto Site = [&](float Xc, const TCHAR* Id, int32 Num, int8 OwnS, int8 Cap, float Pg, bool bContest)
 	{
@@ -2075,15 +2274,26 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	Site(W * 0.550f, TEXT("U63"), 2, G->SubOwner1, G->SubCapTeam1, G->SubProgress1, false);
 	// ④ コアの制圧の棒（綱引き）: 味方の分 = 左から青 / 相手の分 = 右から赤。持ち主が居る = 持ち主が 100%・相手が制圧中ならその分だけ相手の色が食い込む
 	{
-		LGlass(W * 0.345f, H * 0.108f, W * 0.310f, H * 0.033f, H * 0.008f);
+		// 🔴 見え 6: 制圧の棒 = ガラスの板 U84（両端が尖る・中に溝 = 進みの棒の通り道）。棒は溝の中（溝の箱 = 絵で測った数）= 前より長く・細い
+		const bool bU84 = G6 && HasPart5(TEXT("U84"));
+		const float Xp = W * 0.345f, Yp = H * 0.108f, Wp = W * 0.310f, Hp = H * 0.033f;
+		if (bU84)
+		{
+			const float In = U84_BlurIn * U84_Aspect * Hp;
+			LBlur(TEXT("U84"), 4, Xp + In, Yp + Hp * U84_BlurY0, Wp - In * 2.f, Hp * (U84_BlurY1 - U84_BlurY0), H * 0.003f);
+			LPart5(TEXT("U84"), 4, Xp, Yp, Wp, Hp, U84_TexW, U84_TexH, U84_CapL, U84_CapR, U84_SpotL, U84_SpotR);
+		}
+		else { LGlass(W * 0.345f, H * 0.108f, W * 0.310f, H * 0.033f, H * 0.008f); }
 		const int8 OwnC = G->CoreOwner, Cap = G->CoreCapTeam;
 		const float Pg = FMath::Clamp(G->CoreProgress, 0.f, 1.f);
 		float Km = 0.f, Kt = 0.f;
 		if (OwnC == Mine) { Km = 1.f; if (Cap == Theirs) { Kt = Pg; Km = 1.f - Pg; } }
 		else if (OwnC == Theirs) { Kt = 1.f; if (Cap == Mine) { Km = Pg; Kt = 1.f - Pg; } }
 		else { if (Cap == Mine) { Km = Pg; } else if (Cap == Theirs) { Kt = Pg; } }
-		const float Bx0 = W * 0.398f, Bx1 = W * 0.602f, By = H * 0.118f, Bh = H * 0.013f, Bl = Bx1 - Bx0;
-		LTile(Canvas, Bx0, By, Bl, Bh, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
+		const float GIn = U84_GrooveIn * U84_Aspect * Hp;
+		const float Bx0 = bU84 ? Xp + GIn : W * 0.398f, Bx1 = bU84 ? Xp + Wp - GIn : W * 0.602f, By = bU84 ? Yp + Hp * U84_GrooveY0 : H * 0.118f, Bh = bU84 ? Hp * (U84_GrooveY1 - U84_GrooveY0) : H * 0.013f, Bl = Bx1 - Bx0;
+		if (bU84) { RectLog(TEXT("GROOVE"), TEXT("win"), Bx0, By, Bl, Bh); }
+		LTile(Canvas, Bx0, By, Bl, Bh, FLinearColor(0.f, 0.f, 0.02f, bU84 ? 0.35f : 0.50f));
 		LTile(Canvas, Bx0, By, Bl * Km, Bh, FLinearColor(CM.R, CM.G, CM.B, 0.95f));
 		LTile(Canvas, Bx1 - Bl * Kt, By, Bl * Kt, Bh, FLinearColor(CT.R, CT.G, CT.B, 0.95f));
 		LLine(Canvas, W * 0.5f, By - H * 0.003f, W * 0.5f, By + Bh + H * 0.003f, FLinearColor(1.f, 1.f, 1.f, 0.85f), 1.5f);
@@ -2093,9 +2303,12 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FLinearColor Ac(Amber.R, Amber.G, Amber.B, Pu);
 			LLine(Canvas, Bx0, By - 1.f, Bx1, By - 1.f, Ac, 2.f); LLine(Canvas, Bx0, By + Bh + 1.f, Bx1, By + Bh + 1.f, Ac, 2.f);
 		}
-		const float Sp = Sb * 1.10f, Yp = By + Bh * 0.5f - LTextH(Canvas, F, Sp) * 0.5f;
-		LText(Canvas, F, W * 0.392f, Yp, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), Lift(CM, 0.35f), Sp, 2);
-		LText(Canvas, F, W * 0.608f, Yp, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), Lift(CT, 0.35f), Sp, 0);
+		const float Sp = Sb * 1.10f, Ypc = By + Bh * 0.5f - LTextH(Canvas, F, Sp) * 0.5f;
+		// 🔴 見え 6: % の置き場 = 板の外の左右（xgear.CCHudPctOut 1 = 既定）/ 溝の端に乗せる（0）= Ric が画で決める
+		const float Xl = !bU84 ? W * 0.392f : (GXGearCCHudPctOut != 0 ? Xp - W * 0.004f : Bx0 + W * 0.003f), Xrr = !bU84 ? W * 0.608f : (GXGearCCHudPctOut != 0 ? Xp + Wp + W * 0.004f : Bx1 - W * 0.003f);
+		const int32 Al = (!bU84 || GXGearCCHudPctOut != 0) ? 2 : 0, Ar = (!bU84 || GXGearCCHudPctOut != 0) ? 0 : 2;
+		LText(Canvas, F, Xl, Ypc, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), Lift(CM, 0.35f), Sp, Al);
+		LText(Canvas, F, Xrr, Ypc, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), Lift(CT, 0.35f), Sp, Ar);
 	}
 	// ⑤ 相（砂時計）+ 終盤までの時計 = 棒の下（板を作らない）。帯が出ている間は出さない
 	if (!bLookBannerOn)
@@ -2127,6 +2340,30 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
 	auto HpCol = [](float K) { return K > 0.5f ? FLinearColor(0.40f, 0.95f, 0.60f, 0.95f) : (K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.95f) : FLinearColor(1.f, 0.38f, 0.32f, 0.95f)); };
 	const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);
+	using namespace XGearCCHudPartsGen;
+	const bool bU86 = G6 && HasPart(TEXT("U86"));
+	// 🔴 見え 6（Ric 2026-11-25）: 自機の板 = ガラスの板 U86 の 1 枚（左上の札・左の窓・右の端が斜め）。左下の角と幅は前と同じ（0.005〜0.280 W・下 0.976 H）・高さは絵の比（前の札 + 板 0.170 H → 約 0.161 H）
+	const float Pxs = W * 0.005f, Pws = W * 0.275f, Phs = Pws / U86_Aspect, Pys = H * 0.976f - Phs;
+	float XrEnd = W * 0.258f;   // 数字と棒の右の端
+	bool bHpInTab = false;
+	if (bU86)
+	{
+		LBlurIn(TEXT("U86"), 16, Pxs, Pys, Pws, Phs, U86_BlurA, H * 0.006f);
+		LBlurIn(TEXT("U86"), 16, Pxs, Pys, Pws, Phs, U86_BlurB, H * 0.004f);
+		LPart(TEXT("U86"), 16, Pxs, Pys, Pws, Phs, U86_Box);
+		// 窓 = 役の印
+		const float Wx0 = Pxs + Pws * U86_Win[0], Wy0 = Pys + Phs * U86_Win[1], Wx1 = Pxs + Pws * U86_Win[2], Wy1 = Pys + Phs * U86_Win[3];
+		RectLog(TEXT("WIN86"), TEXT("win"), Wx0, Wy0, Wx1 - Wx0, Wy1 - Wy0);
+		if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, 1.2f); }
+		// 左上の札 = 🔴 Ric が画で決める（xgear.CCHudTabMode: 0 = 役の印〔小さく・左寄せ〕= 既定 / 1 = 空 / 2 = HP の数）
+		const float Tx0 = Pxs + Pws * U86_Tab[0], Ty0 = Pys + Phs * U86_Tab[1], Tx1 = Pxs + Pws * U86_Tab[2], Ty1 = Pys + Phs * U86_Tab[3];
+		RectLog(TEXT("TAB86"), TEXT("win"), Tx0, Ty0, Tx1 - Tx0, Ty1 - Ty0);
+		if (GXGearCCHudTabMode == 0 && HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { const float Ts = (Ty1 - Ty0) * 0.96f; LIcon(Tx0 + Ts * 0.62f, (Ty0 + Ty1) * 0.5f, Ts, RoleEmblem(Ri), CM, 0.30f, 1.15f); }
+		bHpInTab = GXGearCCHudTabMode == 2;
+		XrEnd = FMath::Min(XrEnd, Pxs + Pws * U86_Body[2] - W * 0.003f);
+	}
+	else
+	{
 	// 札（役）
 	// p270: 札 = 紋章の幅（b269 = お手本の幅 0.104 W に印 1 つで空に見えた = お手本の「アサルト」の字は消した分だけ縮める）
 	LGlass(W * 0.014f, H * 0.806f, W * 0.040f, H * 0.042f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.80f), 0.55f, true, FLinearColor(CM.R * 0.40f, CM.G * 0.40f, CM.B * 0.55f, 1.f));
@@ -2136,19 +2373,30 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 顔の窓
 	LGlass(W * 0.013f, H * 0.858f, W * 0.059f, H * 0.108f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.55f), 0.55f, false);
 	if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.0425f, H * 0.912f, H * 0.078f, RoleEmblem(Ri), CM, 0.30f, 1.2f, 0.f, false, 1.f, 0.5f); }
+	}
 	// HP の数（右ぞろえ = お手本の「9,820 / 10,500」の所）
 	const float K = Me->HP / FMath::Max(1.f, Me->MaxHP);
 	LookHpGhost = (K >= LookHpGhost) ? K : FMath::Max(K, LookHpGhost - Dt * 0.6f);
 	const FString S1 = FString::Printf(TEXT("%d"), FMath::CeilToInt(Me->HP)), S2 = FString::Printf(TEXT(" / %d"), FMath::RoundToInt(Me->MaxHP));
 	const float Sh = Sb * 1.40f, Sm = Sb * 0.95f;
-	const float W2 = LTextW(Canvas, F, S2, Sm), W1 = LTextW(Canvas, F, S1, Sh), Xr = W * 0.258f;
+	const float W2 = LTextW(Canvas, F, S2, Sm), W1 = LTextW(Canvas, F, S1, Sh), Xr = XrEnd;
 	const float Yh = H * 0.861f, Th = LTextH(Canvas, F, Sh);
+	if (bHpInTab)
+	{
+		// 札の中に HP の数（札の高さは字の下限ちょうど = 1 つの大きさで）
+		const float Tx0 = Pxs + Pws * U86_Tab[0], Ty0 = Pys + Phs * U86_Tab[1], Ty1 = Pys + Phs * U86_Tab[3];
+		const FString S12 = S1 + S2;
+		LText(Canvas, F, Tx0 + W * 0.004f, (Ty0 + Ty1) * 0.5f - LTextH(Canvas, F, Sm) * 0.5f, S12, K > 0.25f ? FLinearColor::White : FLinearColor(1.f, 0.5f, 0.45f), Sm, 0);
+	}
+	else
+	{
 	LText(Canvas, F, Xr - W2 - W1, Yh, S1, K > 0.25f ? FLinearColor::White : FLinearColor(1.f, 0.5f, 0.45f), Sh, 0);
 	LText(Canvas, F, Xr - W2, Yh + (Th - LTextH(Canvas, F, Sm)) * 0.78f, S2, FLinearColor(0.82f, 0.87f, 0.94f), Sm, 0);
+	}
 	// 棒 3 本: 印の列 = 0.092 W（お手本の「HP」「EN」「BOOST」の字の所）
 	const float Gx = W * 0.092f, Bx0 = W * 0.105f;
 	GlyphPlus(Gx, H * 0.903f, H * 0.0060f, FLinearColor(0.80f, 0.95f, 0.85f, 1.f), 1.8f);
-	LGauge(Canvas, Bx0, H * 0.896f, W * 0.258f - Bx0, H * 0.014f, K, HpCol(K), LookHpGhost);
+	LGauge(Canvas, Bx0, H * 0.896f, XrEnd - Bx0, H * 0.014f, K, HpCol(K), LookHpGhost);
 	if (K < 0.25f)
 	{
 		const float Pu = 0.35f + 0.30f * (0.5f + 0.5f * FMath::Sin(Rt * 12.57f));
@@ -2166,14 +2414,14 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (Me->RoleIdx == 3) { GlyphWing(Gx, Cyr, H * 0.0075f, FLinearColor(0.80f, 0.90f, 1.f, 1.f), 1.6f); }
 		else { GlyphBolt(Gx, Cyr, H * 0.0075f, FLinearColor(0.80f, 0.90f, 1.f, 1.f), 1.8f); }
 		const float NumW = LTextW(Canvas, F, TEXT("100"), Sm) + W * 0.006f;
-		LGauge(Canvas, Bx0, Cyr - H * 0.0045f, (W * 0.258f - NumW) - Bx0, H * 0.009f, MeterK, FLinearColor(0.40f, 0.80f, 1.f, 0.95f));
-		LText(Canvas, F, W * 0.258f, Cyr - LTextH(Canvas, F, Sm) * 0.5f, FString::Printf(TEXT("%d"), Meter), FLinearColor(0.9f, 0.95f, 1.f), Sm, 2);
+		LGauge(Canvas, Bx0, Cyr - H * 0.0045f, (XrEnd - NumW) - Bx0, H * 0.009f, MeterK, FLinearColor(0.40f, 0.80f, 1.f, 0.95f));
+		LText(Canvas, F, XrEnd, Cyr - LTextH(Canvas, F, Sm) * 0.5f, FString::Printf(TEXT("%d"), Meter), FLinearColor(0.9f, 0.95f, 1.f), Sm, 2);
 	}
 	// ブースト = 6 つに区切った棒（お手本の「BOOST」の段の作り・% の数は出さない）
 	if (Me->Move && Me->Move->HasBoost())
 	{
 		const bool bLow = Me->Move->BoostMeter < Me->Move->BoostMinStart || Me->Move->bBoostLock;
-		const float Cyr = H * 0.953f, Bw = W * 0.250f - Bx0, Gp = W * 0.003f, Sw = (Bw - Gp * 5.f) / 6.f, Sh2 = H * 0.010f;
+		const float Cyr = H * 0.953f, Bw = (XrEnd - W * 0.008f) - Bx0, Gp = W * 0.003f, Sw = (Bw - Gp * 5.f) / 6.f, Sh2 = H * 0.010f;
 		GlyphBoost(Gx, Cyr, H * 0.0075f, bLow ? FLinearColor(0.7f, 0.72f, 0.78f) : FLinearColor(0.9f, 0.94f, 1.f), 1.8f);
 		const float M = FMath::Clamp(Me->Move->BoostMeter, 0.f, 1.f) * 6.f;
 		for (int32 s = 0; s < 6; ++s)

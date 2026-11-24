@@ -24,6 +24,7 @@
 """
 import argparse
 import hashlib
+import io
 import json
 import os
 import sys
@@ -35,7 +36,9 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BASE = os.path.join(ROOT, "assets", "ui", "core_conquest")
 OUT = os.path.join(BASE, "_game")
 VER = "v5"   # 🔴 v5（Ric 2026-11-24）: 古い枠と紋章を撤廃（表から外した）・置き場 trait/ と icon_skill/new_ability/ を足した・光の点（自機の板の枠の付属）を外した
-GROUPS = ["icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame", "map", "misc"]
+GVER = "g2"  # 🔴 ガラスの板と U51 の版（Ric 2026-11-25・docs/94 §2.8 の追記 2）= 変えるとガラスの板と U51 だけを作り直す（絵・印は VER のまま = 取り込み直さない）
+GROUPS = ["icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame/new_frame", "frame", "map", "misc"]   # 🔴 new_frame が先 = U51 は new_frame の物を読む（frame/ の同じ絵は写し）
+GEN_H = os.path.join(ROOT, "tools", "ue", "cpp_src", "XGear", "XGearCCHudPartsGen.h")   # 生成物（C++ が読む部品の数）= 変わったらビルドし直す
 
 # ID → (種類, 長い辺 px, 9 スライスの余白（外接の箱の比 L, T, R, B）)
 SPEC = {}
@@ -165,6 +168,207 @@ def hole_box(a, thr=0.35):
     return {"box": [x0 / w, y0 / h, x1 / w, y1 / h], "chamfer": [round(c, 4) for c in ch], "share": round(float(hole.mean()), 4)}
 
 
+# ════ 🔴 ガラスの板（Ric 2026-11-25・docs/94 §2.8 の追記 2・置き場 frame/new_frame/）════
+#   glass  … 伸ばさない板。芯（不透明度 ≥ core）の外接の箱で切る → 幅 w px（square = 正方形に合わせる / pot = 2 の累乗の正方形の真ん中へ・比は保つ）→ 周りに透明の 1 画素
+#   glass5 … 横に伸ばす板 = 端・間・光の点・間・端 の 5 つ（追記 2 の決まり 3）。左右の半分（_L・_R）に分け、それぞれ「端 | 間（一様）| 光の点の半分」の 3 つ = Slate の箱（余白 左右）で描く
+#            cap = 端の幅（芯の幅の比・左 / 右）・spot = 光の点の帯（芯の幅の比）・spot_gain = 光の点の強さ（縦に並ぶ味方の一覧 = 0.4）
+#   🔴 決まり 2（周りの光は透明として保存されている）= 実際は薄い残りが在る（芯から 3 画素より外に不透明度 0.4 まで）→ 芯から grow 画素より外は不透明度 0 に切る・切った量を印字
+#   feat   … 絵の中の物の位置（芯の箱の比 x0, y0, x1, y1）/ num = 1 つの数（芯の幅か高さの比）= この絵で測った数（2026-11-25）。
+#   sha    … 測った絵（変わったら 🔴 = CC が測り直す。ready は止めない）
+GLASS = {
+    "U81": dict(kind="glass", w=1024, sha="", feat=dict(Clock=(0.410, 0.0, 0.590, 1.0), BlurA=(0.080, 0.10, 0.920, 0.76), BlurB=(0.235, 0.76, 0.765, 0.92)), num=dict(OuterH=0.80)),
+    "U83": dict(kind="glass5", h=64, cap=(0.18, 0.08), spot=(0.42, 0.58), sha="", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92)),
+    "U84": dict(kind="glass5", h=56, cap=(0.20, 0.10), spot=(0.40, 0.60), sha="", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92, GrooveIn=0.095, GrooveY0=0.400, GrooveY1=0.632)),
+    "U85": dict(kind="glass5", h=72, cap=(0.16, 0.06), spot=(0.44, 0.56), spot_gain=0.4, sha="",
+                num=dict(BlurIn=0.050, BlurY0=0.08, BlurY1=0.92, WinX0=0.047, WinX1=0.122, WinY0=0.170, WinY1=0.820, TextX0=0.148, TextIn=0.050)),
+    "U86": dict(kind="glass", w=768, sha="", feat=dict(Win=(0.046, 0.355, 0.243, 0.860), Tab=(0.080, 0.035, 0.360, 0.190), Body=(0.270, 0.240, 0.900, 0.950),
+                                                      BlurA=(0.035, 0.300, 0.900, 0.940), BlurB=(0.085, 0.030, 0.360, 0.300))),
+    "U87": dict(kind="glass", w=512, square=True, sha="", feat=dict(BlurA=(0.14, 0.14, 0.86, 0.86)), num=dict(ChamX=0.253, ChamY=0.264, Inner=0.048)),
+    "U88": dict(kind="glass", w=64, pot=True, sha=""),
+    "U89": dict(kind="glass", w=256, pot=True, sha="", num=dict(RingIn=0.75, RingOut=0.97, DiscR=0.76)),
+    "U72": dict(kind="glass", w=1024, core=0.2, grow=8, sha="", feat=dict(Text=(0.215, 0.36, 0.785, 0.76), BlurA=(0.215, 0.38, 0.785, 0.74))),
+    "U73": dict(kind="glass", w=1024, core=0.2, grow=8, sha="", feat=dict(Text=(0.140, 0.10, 0.860, 0.90), BlurA=(0.140, 0.12, 0.860, 0.88))),
+}
+TRIM_IDS = ("U51",)   # ガラスの板のほかに、薄い残りを切る部品（スキルの枠 = Ric の「はみ出しと要らない光」の例の所）
+TRIM_ON = False       # 🔴 False = U51 の薄い残りを切らない（切る前の絵で「白い帯」の原因を名指すための口・ガラスの板には効かない）
+
+
+def trim_halo(a, core=0.5, grow=3):
+    """芯（不透明度 ≥ core）から grow 画素より外の不透明度を 0 に切る。返り = (切った絵, 切った画素の割合 %, 切った画素の不透明度の最大)"""
+    al = a[..., 3]
+    cm = Image.fromarray(np.where(al >= core, 255, 0).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(grow * 2 + 1))
+    keep = np.asarray(cm) > 0
+    cut = (al > 0) & ~keep
+    out = a.copy()
+    out[..., 3] = np.where(keep, al, 0.0)
+    return out, 100.0 * float(cut.mean()), (float(al[cut].max()) if cut.any() else 0.0)
+
+
+def core_crop(a, core=0.5):
+    ys, xs = np.where(a[..., 3] >= core)
+    if len(xs) == 0:
+        raise ValueError("芯が無い（不透明度 ≥ %.2f の画素が無い）" % core)
+    return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def pad1(r, left=True, right=True):
+    """周りに透明の 1 画素（上下は必ず・左右は選ぶ）= 板の端が補間でなめらかに消える・clamp で筋を引かない"""
+    h, w = r.shape[:2]
+    out = np.zeros((h + 2, w + int(left) + int(right), 4), np.float32)
+    out[1:h + 1, int(left):int(left) + w] = r
+    return out
+
+
+def half_med(r, cap, spot_half):
+    """半分の「間」の帯の行ごとの中央値（乗算済み）"""
+    w = r.shape[1]
+    pm = r.copy()
+    pm[..., :3] *= pm[..., 3:4]
+    c0, s0 = int(round(cap)), int(round(w - spot_half))
+    if s0 - c0 < 4:
+        raise ValueError("間の帯が無い（端 %d・光の点 %d・半分の幅 %d）" % (c0, w - s0, w))
+    return np.median(pm[:, c0:s0], axis=1, keepdims=True)
+
+
+def half5(r, cap, spot_half, gain, med):
+    """5 つに分けた板の半分（左の半分の向き = 端 | 間 | 光の点の半分）。間は行ごとの中央値で一様に・端と光の点の内側は中央値へなめらかに寄せる（継ぎ目を作らない）
+    🔴 med = 左右の半分で同じ色（左右の中央値の平均）= 元の絵は左が青・右が紫へゆっくり変わる → 半分ごとの中央値にすると光の点の端に色の段が出た（g1）"""
+    h, w = r.shape[:2]
+    pm = r.copy()
+    pm[..., :3] *= pm[..., 3:4]
+    c0, s0 = int(round(cap)), int(round(w - spot_half))
+    pm[:, c0:s0] = med
+    tl = max(2, int(round(c0 * 0.35)))                      # 端の内側の 35% を中央値へ
+    for i in range(tl):
+        t = (i + 1.0) / (tl + 1.0)
+        t = t * t * (3 - 2 * t)
+        x = c0 - tl + i
+        pm[:, x] = pm[:, x] * (1 - t) + med[:, 0] * t
+    sp = pm[:, s0:]
+    sp[:] = med + (sp - med) * gain                         # 光の点の強さ
+    ts = max(2, int(round((w - s0) * 0.35)))                # 光の点の外側の 35% は中央値から立ち上げる
+    for i in range(ts):
+        t = (i + 1.0) / (ts + 1.0)
+        t = t * t * (3 - 2 * t)
+        pm[:, s0 + i] = med[:, 0] * (1 - t) + pm[:, s0 + i] * t
+    al = pm[..., 3:4]
+    pm[..., :3] = np.where(al > 1e-4, np.clip(pm[..., :3] / np.maximum(al, 1e-4), 0, 1), 0.0)
+    return pm, c0, w - s0
+
+
+def build_glass(uid, src):
+    g = GLASS[uid]
+    a0 = to_f(Image.open(src))
+    a, cut_pct, cut_max = trim_halo(a0, g.get("core", 0.5), g.get("grow", 3))
+    c = core_crop(a, g.get("core", 0.5))
+    ch, cw = c.shape[:2]
+    meta = {"id": uid, "kind": g["kind"], "pot": bool(g.get("pot") or g.get("square")), "src": os.path.relpath(src, ROOT).replace(os.sep, "/"), "src_sha": sha(src)[:16], "gver": GVER,
+            "core_px": [cw, ch], "aspect": round(cw / float(ch), 4), "cut_pct": round(cut_pct, 3), "cut_max": round(cut_max, 3)}
+    outs = []
+    if g["kind"] == "glass5":
+        th = g["h"] - 2
+        tw = max(8, int(round(cw * th / float(ch))))
+        tw += tw % 2                                         # 偶数 = 半分に割れる
+        r = premul_resize(c, (tw, th))
+        hw = tw // 2
+        capl, capr = g["cap"][0] * tw, g["cap"][1] * tw
+        sh = (g["spot"][1] - g["spot"][0]) * 0.5 * tw
+        gain = g.get("spot_gain", 1.0)
+        rl, rr = r[:, :hw], np.ascontiguousarray(r[:, hw:][:, ::-1])
+        med = 0.5 * (half_med(rl, capl, sh) + half_med(rr, capr, sh))
+        L, cl, sl = half5(rl, capl, sh, gain, med)
+        Rm, cr, sr = half5(rr, capr, sh, gain, med)
+        R = Rm[:, ::-1]
+        L, R = pad1(L, True, False), pad1(R, False, True)
+        outs += [("T_CC_%s_L" % uid, L), ("T_CC_%s_R" % uid, R)]
+        meta["tex"] = [hw + 1, th + 2]
+        meta["cap_px"] = [cl + 1, cr + 1]                    # 端（透明の 1 画素を含む）
+        meta["spot_px"] = [sl, sr]
+        meta["spot_gain"] = gain
+    else:
+        if g.get("pot"):
+            n = g["w"] - 2
+            s = n / float(max(cw, ch))
+            size = (max(1, int(round(cw * s))), max(1, int(round(ch * s))))
+            r = premul_resize(c, size)
+            sq = np.zeros((g["w"], g["w"], 4), np.float32)
+            oy, ox = (g["w"] - size[1]) // 2, (g["w"] - size[0]) // 2
+            sq[oy:oy + size[1], ox:ox + size[0]] = r
+            r = sq
+            box = [ox, oy, ox + size[0], oy + size[1]]
+        elif g.get("square"):
+            n = g["w"] - 2
+            r = pad1(premul_resize(c, (n, n)))
+            box = [1, 1, n + 1, n + 1]
+            meta["squash"] = round(cw / float(ch), 4)       # 元の幅 ÷ 高さ（正方形に合わせた = Ric の決まり）
+        else:
+            tw = g["w"] - 2
+            th = max(2, int(round(ch * tw / float(cw))))
+            r = pad1(premul_resize(c, (tw, th)))
+            box = [1, 1, tw + 1, th + 1]
+        outs.append(("T_CC_%s" % uid, r))
+        meta["tex"] = [int(r.shape[1]), int(r.shape[0])]
+        meta["box_px"] = box
+    files = []
+    for name, img in outs:
+        img = final_trim(img, g.get("core", 0.5))
+        img = bleed(img)
+        pth = os.path.join(OUT, name + ".png")
+        save_png(img, pth)
+        files.append({"name": name, "w": int(img.shape[1]), "h": int(img.shape[0]), "kb": os.path.getsize(pth) // 1024, "sha": sha(pth)[:16]})
+    meta["files"] = files
+    meta["core_thr"] = g.get("core", 0.5)
+    return meta
+
+
+def final_trim(img, core=0.5, grow=2):
+    """生成物の大きさで、決めた形（芯 + grow 画素）の外の不透明度を 0 に（縮めたときの裾を残さない）= 監査（tools/ui/xgear_ui_bleed.py）の「決めた形」と同じ式"""
+    al = img[..., 3]
+    q = np.clip(al * 255.0 + 0.5, 0, 255).astype(np.uint8)          # 保存した後の値で決める（監査は保存した絵を読む）
+    cm = Image.fromarray(np.where(q >= int(round(core * 255)), 255, 0).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(grow * 2 + 1))
+    out = img.copy()
+    out[..., 3] = np.where(np.asarray(cm) > 0, al, 0.0)
+    return out
+
+
+def glass_names(uid):
+    return ["T_CC_%s_L" % uid, "T_CC_%s_R" % uid] if GLASS[uid]["kind"] == "glass5" else ["T_CC_%s" % uid]
+
+
+def write_gen_h(parts):
+    """C++ が読む部品の数（芯の箱・端・光の点・絵の中の物の位置）。中身が同じなら書かない。返り = 書いたか"""
+    by = {p["id"]: p for p in parts}
+    L = ["// 🔴 生成物（tools/ui/xgear_ui_prep.py・手で直さない）= ガラスの板（docs/94 §2.8 の追記 2）の数。変わったらビルドし直す",
+         "#pragma once", "", "namespace XGearCCHudPartsGen", "{"]
+    for uid in sorted(GLASS):
+        p, g = by.get(uid), GLASS[uid]
+        if not p:
+            L.append("\t// %s = 原本が無い（置き場 frame/new_frame/）" % uid)
+            continue
+        tw, th = p["tex"]
+        L.append("\t// %s（%s・元の芯 %d × %d・原本 %s）" % (uid, g["kind"], p["core_px"][0], p["core_px"][1], p["src_sha"]))
+        L.append("\tinline constexpr float %s_Aspect = %.4ff;   // 芯の幅 ÷ 高さ（元の絵）" % (uid, p["aspect"]))
+        L.append("\tinline constexpr float %s_TexW = %d.f, %s_TexH = %d.f;" % (uid, tw, uid, th))
+        if g["kind"] == "glass5":
+            L.append("\tinline constexpr float %s_CapL = %d.f, %s_CapR = %d.f, %s_SpotL = %d.f, %s_SpotR = %d.f;   // 半分のテクスチャの画素（端は透明の 1 画素を含む）"
+                     % (uid, p["cap_px"][0], uid, p["cap_px"][1], uid, p["spot_px"][0], uid, p["spot_px"][1]))
+        else:
+            b = p["box_px"]
+            L.append("\tinline constexpr float %s_Box[4] = { %.6ff, %.6ff, %.6ff, %.6ff };   // 芯の箱（テクスチャの UV）" % (uid, b[0] / tw, b[1] / th, b[2] / tw, b[3] / th))
+        for k, v in sorted(g.get("feat", {}).items()):
+            L.append("\tinline constexpr float %s_%s[4] = { %.4ff, %.4ff, %.4ff, %.4ff };   // 芯の箱の比（x0, y0, x1, y1）" % ((uid, k) + tuple(v)))
+        for k, v in sorted(g.get("num", {}).items()):
+            L.append("\tinline constexpr float %s_%s = %.4ff;" % (uid, k, v))
+    L += ["}", ""]
+    txt = "\n".join(L)
+    old = io.open(GEN_H, encoding="utf-8").read() if os.path.exists(GEN_H) else None
+    if old == txt:
+        return False
+    with io.open(GEN_H, "w", encoding="utf-8", newline="\n") as f:
+        f.write(txt)
+    return True
+
+
 FILL_IDS = ("U61",)   # 穴の塗り（T_CC_<ID>_Fill）を作る枠 = 暗い板を穴の形で描く（四角い板は角が枠の外へはみ出す = §5u の (d)）
 
 # 🔴 Ric 2026-11-24（指示 9）: CC のタイトルの背景 = ハローベイスンの静止画 1 枚（ゲームの中で撮った物・CC が撮って置く）。
@@ -245,7 +449,12 @@ def save_png(a, path):
 
 def build_one(uid, src):
     kind, px, m = SPEC[uid]
-    a = crop_bbox(to_f(Image.open(src)))
+    a0 = to_f(Image.open(src))
+    cut = None
+    if uid in TRIM_IDS and TRIM_ON:
+        a0, cp, cm = trim_halo(a0)
+        cut = (round(cp, 3), round(cm, 3))
+    a = crop_bbox(a0)
     h, w = a.shape[:2]
     s = px / max(w, h)
     size = (max(1, round(w * s)), max(1, round(h * s)))
@@ -263,6 +472,10 @@ def build_one(uid, src):
         r = sq
     outs = []
     meta = {"id": uid, "kind": kind, "pot": pot, "src": os.path.relpath(src, ROOT).replace(os.sep, "/"), "src_sha": sha(src)[:16]}
+    if uid in TRIM_IDS:
+        meta["gver"] = GVER + ("" if TRIM_ON else "-notrim")
+        if cut:
+            meta["cut_pct"], meta["cut_max"] = cut
     if kind == "nine":
         r = flatten_strips(r, m)
         meta["margin"] = list(m)
@@ -295,6 +508,8 @@ def build_one(uid, src):
         outs.append(("T_CC_%s" % uid, r))
     files = []
     for name, img in outs:
+        if uid in TRIM_IDS and TRIM_ON and not name.endswith("_Fill"):
+            img = final_trim(img)
         img = bleed(img)
         p = os.path.join(OUT, name + ".png")
         save_png(img, p)
@@ -315,24 +530,32 @@ def run(force=False):
             old = {}
     olds = {p["id"]: p for p in old.get("parts", [])}
     parts, n_new, n_keep, unknown = [], 0, 0, []
+    art_moved = []
     for uid in sorted(src):
-        if uid not in SPEC:
+        isg = uid in GLASS
+        if uid not in SPEC and not isg:
             if uid != "U00":
                 unknown.append(uid)
             continue
         o = olds.get(uid)
         hs = sha(src[uid])[:16]
-        if o and o.get("src_sha") == hs and old.get("ver") == VER and sorted(f["name"] for f in o["files"]) == sorted(out_names(uid)) \
+        names = glass_names(uid) if isg else out_names(uid)
+        want_gv = (GVER if isg else (GVER + ("" if TRIM_ON else "-notrim"))) if (isg or uid in TRIM_IDS) else None
+        gv_ok = (o or {}).get("gver") == want_gv
+        if o and o.get("src_sha") == hs and old.get("ver") == VER and gv_ok and sorted(f["name"] for f in o["files"]) == sorted(names) \
                 and all(os.path.exists(os.path.join(OUT, f["name"] + ".png")) and sha(os.path.join(OUT, f["name"] + ".png"))[:16] == f["sha"] for f in o["files"]):
+            o["src"] = os.path.relpath(src[uid], ROOT).replace(os.sep, "/")
             parts.append(o)
             n_keep += 1
-            continue
-        parts.append(build_one(uid, src[uid]))
-        n_new += 1
+        else:
+            parts.append(build_glass(uid, src[uid]) if isg else build_one(uid, src[uid]))
+            n_new += 1
+        if isg and GLASS[uid].get("sha") and GLASS[uid]["sha"] != hs:
+            art_moved.append(uid)
     bg, bg_why = title_bg(olds, force)
     if bg:
         parts.append(bg)
-    missing = sorted(u for u in SPEC if u not in src)
+    missing = sorted(u for u in list(SPEC) + list(GLASS) if u not in src)
     man = {"ver": VER, "parts": parts, "missing": missing,
            "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"}
     json.dump(man, open(man_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -348,6 +571,16 @@ def run(force=False):
           % (VER, len(parts), n_new, n_keep, nf, kb, px / 1e6, px * 4 / 1048576.0))
     print("[UI-PREP] 表から外れた写しを消した: %s" % (" ".join(gone) if gone else "なし（0 枚）"))
     print("[UI-PREP] タイトルの背景: %s" % bg_why)
+    for p in parts:
+        if "cut_pct" in p:
+            print("[UI-PREP] 薄い残りを切った %s: 芯から離れた画素 %.2f%%（不透明度の最大 %.3f）→ 不透明度 0%s" % (
+                p["id"], p["cut_pct"], p["cut_max"], ("・芯 %d × %d（比 %.2f）→ %s" % (p["core_px"][0], p["core_px"][1], p["aspect"], " + ".join("%d × %d" % (f["w"], f["h"]) for f in p["files"]))) if "core_px" in p else ""))
+    if art_moved:
+        print("[UI-PREP] 🔴 ガラスの板の原本が測った時と違う: %s = 絵の中の物の位置（溝・窓・時計の板 = GLASS の feat / num）は前の絵で測った数のまま → CC が測り直す（板は描かれる）" % " ".join(art_moved))
+    if write_gen_h(parts):
+        print("[UI-PREP] 🔴 %s を書き直した = C++ をビルドし直す（部品の数が変わった）" % os.path.relpath(GEN_H, ROOT).replace(os.sep, "/"))
+    else:
+        print("[UI-PREP] 部品の数のヘッダは前と同じ（書かなかった）")
     if missing:
         print("[UI-PREP] まだ無い（今の線と面の形のまま）: " + " ".join(missing))
     if unknown:

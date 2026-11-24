@@ -19,7 +19,7 @@
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
-static int32 GXGearCCHudLook = 5;   // 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置）: お手本の配置のガラスの見えを既定に（推し・戻す = xgear.CCHudLook 4 = §5u のガラス / 3 = 部品の見え）
+static int32 GXGearCCHudLook = 6;   // 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）= Ric のガラスの板で組んだ見え（戻す = 5）。下の行 = 見え 5 の時の覚え書き →   // 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置）: お手本の配置のガラスの見えを既定に（推し・戻す = xgear.CCHudLook 4 = §5u のガラス / 3 = 部品の見え）
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
 	TEXT("CC: 試合の HUD の見え（5 = 既定 = お手本の配置のガラスの見え〔§5v = 左下と右下もガラス・帯は印と動き・名札は画面の内・配置は hud_goal_ref.png〕/ 4 = ガラスの見え〔§5u〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
 static int32 GXGearCCFxLook = 2;

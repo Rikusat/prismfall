@@ -1042,17 +1042,21 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	{
 		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.82f));
 		const TCHAR* Res = (GSf->Winner == Mine) ? TEXT("勝ち") : ((GSf->Winner == 1 - Mine) ? TEXT("負け") : TEXT("引き分け"));
+		bool bEndPlate = false;
+		float EndPlateBottom = 0.f;
 		if (bGlassUI)
 		{
 			// 🔴 Ric 2026-11-24: 決着の帯の絵は撤廃 = 題の後ろはガラスの板（縁 = 勝ち 自分の色・負け 赤・引き分け 白）。U81〜U89 が届いたら差し替える
 			const FLinearColor Mc = XGearCCCfg::TeamColor(Mine, Mine);
 			const FLinearColor Ec = (GSf->Winner == Mine) ? FLinearColor(Mc.R + (1.f - Mc.R) * 0.3f, Mc.G + (1.f - Mc.G) * 0.3f, Mc.B + (1.f - Mc.B) * 0.3f, 0.90f)
 			                        : ((GSf->Winner == 1 - Mine) ? FLinearColor(1.f, 0.42f, 0.34f, 0.90f) : FLinearColor(0.86f, 0.90f, 0.98f, 0.80f));
-			LookGlassAt(W * 0.5f - W * 0.11f, H * 0.052f, W * 0.22f, H * 0.130f, H * 0.016f, Ec);
+			// 🔴 見え 6（Ric 2026-11-25）: 題の後ろ = 決着の帯のガラスの板（勝ち U72・負け U73）。引き分け・部品が無い = 前のガラスの板
+			if (GSf->Winner >= 0 && LookEndPlateAt(GSf->Winner == Mine ? 1 : 0, W * 0.5f, H * 0.106f, W * (GSf->Winner == Mine ? 0.34f : 0.29f), EndPlateBottom)) { bEndPlate = true; }
+			else { LookGlassAt(W * 0.5f - W * 0.11f, H * 0.052f, W * 0.22f, H * 0.130f, H * 0.016f, Ec); }
 		}
 		Text(W * 0.5f, H * (bGlassUI ? 0.078f : 0.05f), Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
-		// 点 = 題の板の中（b296 まで = 0.198 H は個人の表の見出し「名前」と同じ行で重なっていた = 2026-11-24 に板の中へ）
-		Text(W * 0.5f, H * (bGlassUI ? 0.142f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
+		// 点 = 題の板の中（b296 まで = 0.198 H は個人の表の見出し「名前」と同じ行で重なっていた = 2026-11-24 に板の中へ）/ 見え 6 = 板の下
+		Text(W * 0.5f, bEndPlate ? EndPlateBottom + H * 0.004f : H * (bGlassUI ? 0.142f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
 		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）
 		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
 		if (bGlassUI) { LookGlassAt(Gx, Gy, Gw, Gh, H * 0.012f, GlassE); }

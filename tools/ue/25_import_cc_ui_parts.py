@@ -18,7 +18,7 @@ import re
 import unreal
 
 VER = "v1"   # テクスチャの印（sha + VER）= 変えると全部を取り込み直す。消す工程は印を変えずに足した（スクリプトの版 = 下の SCRIPT_VER）
-SCRIPT_VER = "v2"
+SCRIPT_VER = "v3"   # v3（Ric 2026-11-25）: ガラスの板の材 M_CC_UI_Glass
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 SRC = os.path.join(REPO, "assets", "ui", "core_conquest", "_game")
 DST = "/Game/XGear/UI/CC"
@@ -38,6 +38,17 @@ tc = lerp(tc, float3(1.0, 1.0, 1.0), hi);
 float3 c = lerp(t.rgb, tc, TintK) * Bright;
 c = lerp(c, TeamCol.rgb, Sil);
 return float4(c, t.a * TeamCol.a);
+"""
+
+# 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 1）: ガラスの板 = 縁と光は明るいまま、板の中だけを透かす。
+#    絵の明るさ（線形の輝度）が L0 より暗い所 = 板の中（不透明度 × InK）/ L1 より明るい所 = 縁の線・光の点・反射の筋（不透明度そのまま）。
+#    絵の藍の中 = 輝度 0.04・チームの色の面（U81 の青 0.08・赤 0.04）・縁の線 0.6 以上 → L0 0.10・L1 0.40
+GLASS_HLSL = """
+float4 t = Texture2DSample(Tex, TexSampler, UV);
+float l = dot(t.rgb, float3(0.30, 0.55, 0.15));
+float e = smoothstep(L0, L1, l);
+float a = t.a * lerp(InK, 1.0, e) * Alpha;
+return float4(t.rgb * Bright, a);
 """
 
 SKILL_HLSL = """
@@ -290,6 +301,16 @@ def main():
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
                   [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v4-%s" % (",".join("%.4f" % v for v in hb + hc)))
+    # 🔴 見え 6: ガラスの板の材（板が 1 枚でも在れば作る。無い = 作らない = HUD は見え 5 の板で描く）
+    glass = [p for p in man["parts"] if p.get("kind") in ("glass", "glass5")]
+    if glass:
+        make_material("M_CC_UI_Glass", GLASS_HLSL,
+                      [("InK", 0.40), ("Bright", 1.0), ("Alpha", 1.0), ("L0", 0.10), ("L1", 0.40)],
+                      [],
+                      [("Tex", f"{DST}/{glass[0]['files'][0]['name']}")], "glass-v1")
+        unreal.log_warning(f"[CC-UI] ガラスの板 {len(glass)} 種（{' '.join(p['id'] for p in glass)}）")
+    else:
+        unreal.log_warning("[CC-UI] ガラスの板が 1 枚も無い（frame/new_frame/）= M_CC_UI_Glass は作らない")
     delete_orphans(man)
     unreal.log_warning(f"=== 25_import_cc_ui_parts {SCRIPT_VER} END（正常終了・保存済み）===")
 

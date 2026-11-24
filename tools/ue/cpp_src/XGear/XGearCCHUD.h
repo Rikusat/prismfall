@@ -79,6 +79,7 @@ private:
 	TArray<FIntVector> EventK;          // §5u-3: 知らせの種類（EventQ と同じ並び）X = 種類・Y / Z = 値
 	// 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置・xgear.CCHudLook 5）
 	bool LookIsGlass5() const;
+	bool LookEndPlateAt(int32 Win, float Cx, float Cy, float Wd, float& OutBottom);   // 🔴 見え 6（Ric 2026-11-25）: 決着の帯のガラスの板（U72 勝ち / U73 負け）
 	void DrawRefTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 上 = 得点の帯 + 拠点の印 + コアの制圧の棒（お手本の上中央）
 	void DrawGlassSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);  // 左下 = 枠を外したガラスの板（お手本の自機の板）
 	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）

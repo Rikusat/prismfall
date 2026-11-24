@@ -18,6 +18,8 @@ struct FXGearCCHudPlate
 {
 	FVector2f Pos = FVector2f::ZeroVector, Size = FVector2f::ZeroVector;
 	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材 / 2 = 絵 / 3 = 9 スライスの枠 / 4 = 紋章の材 / 5 = スキルの枠の材 / 6 = ガラスの板（§5u: 後ろをぼかす + 角の丸い半透明 + 細い光の縁・Chamfer = 角の半径 px・EdgeW = 縁の太さ px・Ghost 1 = ぼかさない）
+	                   // 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）: 7 = ガラスの板の部品（絵 Tex を材 M_CC_UI_Glass で = 中だけ透ける・Axis 0 = 箱〔余白 Margin の左右 = 端と光の点は伸ばさない〕/ -1 = 伸ばさない絵
+	                   //    ・P0 = 中の不透明度・P1 = 明るさ・P2 = 全体の不透明度）/ 8 = 後ろのぼかしだけ（角の丸い四角・Chamfer = 角の半径 px）
 	FLinearColor Tint = FLinearColor::Black, FillCol = FLinearColor::White, EdgeCol = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	float Fill = 0.f, Ghost = 0.f, Sweep = -1.f, Rainbow = 0.f, Chamfer = 0.18f, EdgeW = 0.045f;
 	// β P2: 部品（Style 2〜5）
@@ -64,7 +66,9 @@ public:
 	// β P2（§5u-1）: ガラスの板の数・ぼかした数（前のフレーム）
 	int32 NumGlass() const { return LastGlass; }
 	int32 NumBlur() const { return LastBlur; }
-	int32 NumMids() const { return Mids.Num() + IconMids.Num() + SkillMids.Num(); }
+	int32 NumMids() const { return Mids.Num() + IconMids.Num() + SkillMids.Num() + GlassMids.Num(); }
+	bool HasGlassMat() const { return GlassMat != nullptr; }   // 見え 6: ガラスの板の材（無い = HUD は前の見えの板へ落とす）
+	static bool GlassMatReady();                               // 同じ問いを、ウィジェットを持たない所から（材を 1 回だけ読む）
 	bool HasPlateMat() const { return PlateMat != nullptr; }
 	// β P2: 部品のテクスチャ（/Game/XGear/UI/CC/T_CC_<名前>）。無い = nullptr（1 回だけ名指しの行）。HUD が「在るか」で線の印へ落とすのに使う
 	static class UTexture2D* PartTex(FName Name);
@@ -77,16 +81,18 @@ protected:
 	                          int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
-	int32 PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill) const;
+	int32 PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const;
 	FXGearCCHudList List;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> PlateMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> IconMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> SkillMat;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> GlassMat;
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> GlassMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> IconMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> SkillMids;
-	mutable TArray<FSlateBrush> Brushes, IconBrushes, SkillBrushes;
-	mutable TArray<FXGearCCHudPlate> LastSet, IconLast, SkillLast;
+	mutable TArray<FSlateBrush> Brushes, IconBrushes, SkillBrushes, GlassBrushes;
+	mutable TArray<FXGearCCHudPlate> LastSet, IconLast, SkillLast, GlassLast;
 	mutable TMap<FName, FSlateBrush> TexBrushes;   // 絵・枠のブラシ（テクスチャごとに 1 つ・描くたびに余白と種類を書いてから渡す = Slate は渡した時に写す）
 	mutable bool bMatTried = false;
 	mutable int32 LastPartDraws = 0;

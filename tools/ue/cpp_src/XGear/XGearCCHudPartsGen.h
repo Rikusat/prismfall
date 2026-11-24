@@ -1,0 +1,84 @@
+// 🔴 生成物（tools/ui/xgear_ui_prep.py・手で直さない）= ガラスの板（docs/94 §2.8 の追記 2）の数。変わったらビルドし直す
+#pragma once
+
+namespace XGearCCHudPartsGen
+{
+	// U72（glass・元の芯 1512 × 278・原本 645854b7ece44e22）
+	inline constexpr float U72_Aspect = 5.4388f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U72_TexW = 1024.f, U72_TexH = 190.f;
+	inline constexpr float U72_Box[4] = { 0.000977f, 0.005263f, 0.999023f, 0.994737f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U72_BlurA[4] = { 0.2150f, 0.3800f, 0.7850f, 0.7400f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U72_Text[4] = { 0.2150f, 0.3600f, 0.7850f, 0.7600f };   // 芯の箱の比（x0, y0, x1, y1）
+	// U73（glass・元の芯 1263 × 158・原本 ef03295be369e0d2）
+	inline constexpr float U73_Aspect = 7.9937f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U73_TexW = 1024.f, U73_TexH = 130.f;
+	inline constexpr float U73_Box[4] = { 0.000977f, 0.007692f, 0.999023f, 0.992308f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U73_BlurA[4] = { 0.1400f, 0.1200f, 0.8600f, 0.8800f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U73_Text[4] = { 0.1400f, 0.1000f, 0.8600f, 0.9000f };   // 芯の箱の比（x0, y0, x1, y1）
+	// U81（glass・元の芯 1474 × 110・原本 10653ea5908c04b0）
+	inline constexpr float U81_Aspect = 13.4000f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U81_TexW = 1024.f, U81_TexH = 78.f;
+	inline constexpr float U81_Box[4] = { 0.000977f, 0.012821f, 0.999023f, 0.987179f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U81_BlurA[4] = { 0.0800f, 0.1000f, 0.9200f, 0.7600f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U81_BlurB[4] = { 0.2350f, 0.7600f, 0.7650f, 0.9200f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U81_Clock[4] = { 0.4100f, 0.0000f, 0.5900f, 1.0000f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U81_OuterH = 0.8000f;
+	// U83（glass5・元の芯 1410 × 194・原本 e6e5bdfd6bb9137b）
+	inline constexpr float U83_Aspect = 7.2680f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U83_TexW = 227.f, U83_TexH = 64.f;
+	inline constexpr float U83_CapL = 82.f, U83_CapR = 37.f, U83_SpotL = 36.f, U83_SpotR = 36.f;   // 半分のテクスチャの画素（端は透明の 1 画素を含む）
+	inline constexpr float U83_BlurIn = 0.0750f;
+	inline constexpr float U83_BlurY0 = 0.0800f;
+	inline constexpr float U83_BlurY1 = 0.9200f;
+	// U84（glass5・元の芯 1410 × 192・原本 15cceaccc0ddf331）
+	inline constexpr float U84_Aspect = 7.3438f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U84_TexW = 200.f, U84_TexH = 56.f;
+	inline constexpr float U84_CapL = 81.f, U84_CapR = 41.f, U84_SpotL = 40.f, U84_SpotR = 40.f;   // 半分のテクスチャの画素（端は透明の 1 画素を含む）
+	inline constexpr float U84_BlurIn = 0.0750f;
+	inline constexpr float U84_BlurY0 = 0.0800f;
+	inline constexpr float U84_BlurY1 = 0.9200f;
+	inline constexpr float U84_GrooveIn = 0.0950f;
+	inline constexpr float U84_GrooveY0 = 0.4000f;
+	inline constexpr float U84_GrooveY1 = 0.6320f;
+	// U85（glass5・元の芯 1416 × 146・原本 1b368c3e57655e14）
+	inline constexpr float U85_Aspect = 9.6986f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U85_TexW = 341.f, U85_TexH = 72.f;
+	inline constexpr float U85_CapL = 110.f, U85_CapR = 42.f, U85_SpotL = 41.f, U85_SpotR = 41.f;   // 半分のテクスチャの画素（端は透明の 1 画素を含む）
+	inline constexpr float U85_BlurIn = 0.0500f;
+	inline constexpr float U85_BlurY0 = 0.0800f;
+	inline constexpr float U85_BlurY1 = 0.9200f;
+	inline constexpr float U85_TextIn = 0.0500f;
+	inline constexpr float U85_TextX0 = 0.1480f;
+	inline constexpr float U85_WinX0 = 0.0470f;
+	inline constexpr float U85_WinX1 = 0.1220f;
+	inline constexpr float U85_WinY0 = 0.1700f;
+	inline constexpr float U85_WinY1 = 0.8200f;
+	// U86（glass・元の芯 1415 × 465・原本 a75f6ac09a23f4cc）
+	inline constexpr float U86_Aspect = 3.0430f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U86_TexW = 768.f, U86_TexH = 254.f;
+	inline constexpr float U86_Box[4] = { 0.001302f, 0.003937f, 0.998698f, 0.996063f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U86_BlurA[4] = { 0.0350f, 0.3000f, 0.9000f, 0.9400f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U86_BlurB[4] = { 0.0850f, 0.0300f, 0.3600f, 0.3000f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U86_Body[4] = { 0.2700f, 0.2400f, 0.9000f, 0.9500f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U86_Tab[4] = { 0.0800f, 0.0350f, 0.3600f, 0.1900f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U86_Win[4] = { 0.0460f, 0.3550f, 0.2430f, 0.8600f };   // 芯の箱の比（x0, y0, x1, y1）
+	// U87（glass・元の芯 1064 × 1018・原本 174bf5d9a61931a7）
+	inline constexpr float U87_Aspect = 1.0452f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U87_TexW = 512.f, U87_TexH = 512.f;
+	inline constexpr float U87_Box[4] = { 0.001953f, 0.001953f, 0.998047f, 0.998047f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U87_BlurA[4] = { 0.1400f, 0.1400f, 0.8600f, 0.8600f };   // 芯の箱の比（x0, y0, x1, y1）
+	inline constexpr float U87_ChamX = 0.2530f;
+	inline constexpr float U87_ChamY = 0.2640f;
+	inline constexpr float U87_Inner = 0.0480f;
+	// U88（glass・元の芯 459 × 417・原本 b48d8c2fa70f5ecb）
+	inline constexpr float U88_Aspect = 1.1007f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U88_TexW = 64.f, U88_TexH = 64.f;
+	inline constexpr float U88_Box[4] = { 0.015625f, 0.062500f, 0.984375f, 0.937500f };   // 芯の箱（テクスチャの UV）
+	// U89（glass・元の芯 990 × 988・原本 54cf339f49f8f89c）
+	inline constexpr float U89_Aspect = 1.0020f;   // 芯の幅 ÷ 高さ（元の絵）
+	inline constexpr float U89_TexW = 256.f, U89_TexH = 256.f;
+	inline constexpr float U89_Box[4] = { 0.003906f, 0.003906f, 0.996094f, 0.992188f };   // 芯の箱（テクスチャの UV）
+	inline constexpr float U89_DiscR = 0.7600f;
+	inline constexpr float U89_RingIn = 0.7500f;
+	inline constexpr float U89_RingOut = 0.9700f;
+}

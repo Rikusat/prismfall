@@ -76,6 +76,17 @@ UTexture2D* UXGearCCHudWidget::PartTex(FName Name)
 	return T;
 }
 int32 UXGearCCHudWidget::PartsLoaded() { return GPartLoaded; }
+bool UXGearCCHudWidget::GlassMatReady()
+{
+	static int32 GState = -1;   // -1 = まだ見ていない
+	if (GState < 0)
+	{
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass.M_CC_UI_Glass"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		GState = M ? 1 : 0;
+		if (!M) { UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 ガラスの板の材が無い: /Game/XGear/UI/CC/M_CC_UI_Glass（tools/ue/25_import_cc_ui_parts.py が作る）→ 見え 6 は前の見え（見え 5 の板）で描く")); }
+	}
+	return GState == 1;
+}
 int32 UXGearCCHudWidget::PartsMissing() { return GPartMissing; }
 
 FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face)
@@ -88,7 +99,7 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face)
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
-int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill) const
+int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
 {
 	const float Inv = 1.f / FMath::Max(0.01f, G.Scale);   // 画素 → このウィジェットの座標
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
@@ -146,6 +157,70 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			// 🔴 p265: 塗りの色は MakeBox の色（ブラシの色は使われない = UE 5.7 DrawElementTypes.cpp の ET_RoundedBox）・縁の色はブラシの縁の設定。b264 は白を渡して板が不透明の白になった
 			const FSlateRoundedBoxBrush Rb(P.Tint, Rad * Inv, P.EdgeCol, FMath::Max(1.f, P.EdgeW) * Inv);
 			FSlateDrawElement::MakeBox(Out, L, Child.ToPaintGeometry(), &Rb, ESlateDrawEffect::None, P.Tint);
+			continue;
+		}
+		// ---- 🔴 見え 6（Ric 2026-11-25）: 後ろのぼかしだけ（8）= ガラスの板の部品の下に敷く。形 = 角の丸い四角（部品の芯の内に収まる箱を HUD が渡す = 尖った端・斜め・八角の外へ出さない）----
+		if (P.Style == 8)
+		{
+			if (GXGearCCHudBlur != 0 && GXGearCCHudBlurStr > 0.f)
+			{
+				const float Rad = FMath::Max(0.f, P.Chamfer);
+				const FGeometry Child = G.MakeChild(FVector2f(P.Size.X * Inv, P.Size.Y * Inv), FSlateLayoutTransform(FVector2f(P.Pos.X * Inv, P.Pos.Y * Inv)));
+				const FSlateRect Rr = Child.GetRenderBoundingRect();
+				const FPaintGeometry Bg(Rr.GetTopLeft(), Rr.GetSize(), Child.GetAccumulatedLayoutTransform().GetScale());
+				int32 RtW = FMath::RoundToInt(Rr.GetSize().X), RtH = FMath::RoundToInt(Rr.GetSize().Y);
+				int32 Kernel = FMath::RoundToInt(GXGearCCHudBlurStr * 3.f), Down = 0;
+				if (Kernel > 9) { Down = Kernel >= 64 ? (Kernel >= 96 ? 4 : 3) : 2; Kernel /= Down; }
+				if (Kernel % 2 == 0) { ++Kernel; }
+				Kernel = FMath::Clamp(Kernel, 3, 255);
+				float Str = FMath::Max(0.5f, GXGearCCHudBlurStr);
+				if (Down > 0) { RtW = FMath::DivideAndRoundUp(RtW, Down); RtH = FMath::DivideAndRoundUp(RtH, Down); Str /= float(Down); }
+				if (RtW > 0 && RtH > 0)
+				{
+					Out.PushClip(FSlateClippingZone(Child));
+					FSlateDrawElement::MakePostProcessBlur(Out, L, Bg, FVector4f(float(Kernel), Str, float(RtW), float(RtH)), Down, FVector4f(Rad, Rad, Rad, Rad));
+					Out.PopClip();
+					++LastBlur;
+				}
+			}
+			continue;
+		}
+		// ---- 🔴 見え 6: ガラスの板の部品（7）= 絵を材 M_CC_UI_Glass で描く（縁と光は明るいまま・中だけ透ける = docs/94 §2.8 の追記 2 の決まり 1）----
+		//      Axis 0 = 箱（余白の左右 = 端と光の点の半分は伸ばさない・間だけ伸びる = 決まり 3）。描く箱はテクスチャの画素の座標で作って k 倍（種類 3 と同じ理由）/ -1 = 伸ばさない絵
+		if (P.Style == 7)
+		{
+			UTexture2D* T = PartTex(P.Tex);
+			if (!T || !GlassMat) { continue; }
+			const int32 k = Pool(GlassMat, GlassMids, GlassBrushes, GlassLast, NGlassP++);
+			UMaterialInstanceDynamic* M = GlassMids[k];
+			if (M && !GlassLast[k].SameLook(P))
+			{
+				GlassLast[k] = P;
+				M->SetTextureParameterValue(TEXT("Tex"), T);
+				M->SetScalarParameterValue(TEXT("InK"), P.P0);
+				M->SetScalarParameterValue(TEXT("Bright"), P.P1 > 0.f ? P.P1 : 1.f);
+				M->SetScalarParameterValue(TEXT("Alpha"), P.P2);
+			}
+			++LastPartDraws;
+			++LastGlass;
+			FSlateBrush& Br = GlassBrushes[k];
+			const float Tw = float(FMath::Max(1, T->GetSizeX())), Th = float(FMath::Max(1, T->GetSizeY()));
+			Br.ImageSize = FVector2D(Tw, Th);
+			if (P.Axis == 0)
+			{
+				const float K = P.Size.Y / Th;
+				if (K <= 0.f) { continue; }
+				Br.DrawAs = ESlateBrushDrawType::Box;
+				Br.Margin = FMargin(P.Margin.X, P.Margin.Y, P.Margin.Z, P.Margin.W);
+				const FPaintGeometry Pk = G.ToPaintGeometry(FVector2f(P.Size.X / K, P.Size.Y / K), FSlateLayoutTransform(K * Inv, FVector2f(P.Pos.X * Inv, P.Pos.Y * Inv)));
+				FSlateDrawElement::MakeBox(Out, L, Pk, &Br, ESlateDrawEffect::None, FLinearColor::White);
+			}
+			else
+			{
+				Br.DrawAs = ESlateBrushDrawType::Image;
+				Br.Margin = FMargin(0.f);
+				FSlateDrawElement::MakeBox(Out, L, Pg, &Br, ESlateDrawEffect::None, FLinearColor::White);
+			}
 			continue;
 		}
 		// ---- β P2: 絵（2）・9 スライスの枠（3）----
@@ -265,13 +340,15 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		if (!PlateMat) { UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 UI 用の材が無い: /Game/XGear/UI/M_CC_UI_Plate（tools/ue/23_build_cc_ui.py が作る）→ 板は無地の四角で描く")); }
 		IconMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Icon.M_CC_UI_Icon"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		SkillMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Skill.M_CC_UI_Skill"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 部品の材（β P2）: 紋章 %s・スキルの枠 %s（tools/ue/25_import_cc_ui_parts.py が作る）"), IconMat ? TEXT("在る") : TEXT("🔴 無い"), SkillMat ? TEXT("在る") : TEXT("🔴 無い"));
+		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass.M_CC_UI_Glass"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 部品の材（β P2）: 紋章 %s・スキルの枠 %s・ガラスの板 %s（tools/ue/25_import_cc_ui_parts.py が作る）"), IconMat ? TEXT("在る") : TEXT("🔴 無い"), SkillMat ? TEXT("在る") : TEXT("🔴 無い"),
+		       GlassMat ? TEXT("在る") : TEXT("🔴 無い"));
 	}
 	LastPartDraws = 0;
 	LastGlass = LastBlur = 0;
-	int32 NPlate = 0, NIcon = 0, NSkill = 0;
+	int32 NPlate = 0, NIcon = 0, NSkill = 0, NGlassP = 0;
 	// ---- 板と部品（順に 1 層ずつ = 重なりの順を保つ）----
-	L = PaintPlates(List.Plates, G, Out, L, NPlate, NIcon, NSkill);
+	L = PaintPlates(List.Plates, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	// ---- 折れ線（地図の道）----
 	++L;
 	for (const FXGearCCHudPoly& Pl : List.Polys)
@@ -292,7 +369,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, Ln.Col, true, FMath::Max(1.f, Ln.Th * Inv));
 	}
 	// ---- β P2: 線の上の板（地図の印・世界に付く撃破の印）----
-	if (List.Over.Num() > 0) { L = PaintPlates(List.Over, G, Out, L, NPlate, NIcon, NSkill); }
+	if (List.Over.Num() > 0) { L = PaintPlates(List.Over, G, Out, L, NPlate, NIcon, NSkill, NGlassP); }
 	// ---- 字（暗い縁つき）----
 	++L;
 	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
