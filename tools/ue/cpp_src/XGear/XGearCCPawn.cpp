@@ -43,6 +43,7 @@
 #include "UObject/ConstructorHelpers.h"
 
 using namespace XGearCC;
+extern float GXGearCCWaveLeadK;   // 🔴 §5t 形 A（定義は下 = 右クリックの見えの所）
 
 // ---- カメラの CFG（-1 = XGearCCTuning の値）。Ric が部屋で動かす ----
 static float GXGearCCCamArmK = -1.f;
@@ -1158,6 +1159,11 @@ void AXGearCCPawn::TickAim(float Dt)
 	}
 }
 
+// 🔴 docs/78 §5t 形 A f4: 進む壁の押し出しを予測するときの先行分の倍率（手元のクライアントの自機だけ = サーバーは 0 = 読まない）。
+//    f4 = 先行分 × 1 で、押されている間の誤差が 0.9〜1.4 m でそろった（クライアントの壁が約 85 ms 先）= 倍率で合わせる
+float GXGearCCWaveLeadK = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCWaveLeadK(TEXT("xgear.CCWaveLeadK"), GXGearCCWaveLeadK,
+	TEXT("CC §5t 形 A: 進む壁の押し出しを予測する時刻 = サーバーの時刻 + 先行分 × これ（手元のクライアントの自機だけ）。既定 0.5（f4 の 1 は約 85 ms 先 = 誤差 0.9〜1.4 m）"));
 // ════ 🔴 docs/78 §5t: 右クリックのアビリティの手元の見え ════
 float AXGearCCPawn::ScopeSensK() const
 {
@@ -2605,7 +2611,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				const int32 i = Move->NWave++;
 				Move->WaveOrgCm[i] = FVector2D(Wl->WaveOrigin.X, Wl->WaveOrigin.Y);
 				Move->WaveDirW[i] = Wl->WaveDir2();
-				Move->WaveElapsedS[i] = Tn - Wl->WaveT0;   // 🔴 形 A f1: 進みは刻みごとに（秒 × 速さ・止まった所で頭打ち）
+				Move->WaveElapsedS[i] = (GSr->Now() + NetLeadSec() * GXGearCCWaveLeadK) - Wl->WaveT0;   // 🔴 形 A f1: 進みは刻みごとに（秒 × 速さ・止まった所で頭打ち）/ f4: 先行分 × xgear.CCWaveLeadK（手元の予測だけ）
 				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
