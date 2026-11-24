@@ -1161,9 +1161,9 @@ void AXGearCCPawn::TickAim(float Dt)
 
 // 🔴 docs/78 §5t 形 A f4: 進む壁の押し出しを予測するときの先行分の倍率（手元のクライアントの自機だけ = サーバーは 0 = 読まない）。
 //    f4 = 先行分 × 1 で、押されている間の誤差が 0.9〜1.4 m でそろった（クライアントの壁が約 85 ms 先）= 倍率で合わせる
-float GXGearCCWaveLeadK = 0.5f;
+float GXGearCCWaveLeadK = 1.0f;   // 形 A f4〜f6: 0.5 = 戻し 280 回・最大 8.6 m / 1.0 = 137 回・3.7 m（いちばん少ない）/ 1.6 = 176 回・4.5 m
 static FAutoConsoleVariableRef CVarXGearCCWaveLeadK(TEXT("xgear.CCWaveLeadK"), GXGearCCWaveLeadK,
-	TEXT("CC §5t 形 A: 進む壁の押し出しを予測する時刻 = サーバーの時刻 + 先行分 × これ（手元のクライアントの自機だけ）。既定 0.5（f4 の 1 は約 85 ms 先 = 誤差 0.9〜1.4 m）"));
+	TEXT("CC §5t 形 A: 進む壁の押し出しを予測する時刻 = サーバーの時刻 + 先行分 × これ（手元のクライアントの自機だけ）。既定 1.0（形 A で 0.5 / 1.0 / 1.6 を比べて 1.0 の戻しがいちばん少ない）"));
 // ════ 🔴 docs/78 §5t: 右クリックのアビリティの手元の見え ════
 float AXGearCCPawn::ScopeSensK() const
 {
