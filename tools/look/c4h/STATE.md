@@ -550,3 +550,4 @@
     🔴 残り（この順・1 段 = 1 ジョブ）: ① ゲート forma（bash tools/look/beta/board/gate_p3a.sh forma glass2）② det × 2（gate_p3a.sh det glass2 / det glass2b = content を回した後は 2 本）③ ship（gate_p3a.sh ship glass2）④ cck（bash /c/xgear_tools/gate_job.sh cck 1 glass2 = 約 22 分・最低 fps）⑤ 網の線（py -3 -X utf8 tools/net/xgear_net_audit.py）⑥ 右クリックの 5 つ（run_glass.sh rmb1 0 "xgear.CCShotEvent 0, xgear.CCHudPartSheet 1" … + rmb_sheet_cmp.py = 前回の作り方は REPORT_beta_cconly.md の 6 節）⑦ 監査役（UE を止めて・差分 = 4aa85c3..HEAD・U-1 と N-13・N-15）⑧ REPORT の「残り」を埋める・GATES.md に監査の道具の行・HANDOFF の現在地・台帳 py -3 tools/asset_ledger.py --update（frame/new_frame の PNG は git に入っている = 台帳の対象か確かめる）。
     🔴 走らせかけ = ゲート forma glass2。
 [B7-16] ゲート forma glass2 = ✅（03:57・サーバーで試合が始まった 3 / 3・bot 26 行・当たり 71 行）。🔴 走らせかけ = det glass2（→ 次 det glass2b）。
+[B7-17] ゲート det glass2 = ✅（04:00・既定と切り替え 0 の 2 つの比べとも 50 / 50 行 文字まで同じ）。🔴 走らせかけ = det glass2b（content の後の 2 本目）→ 次 ship glass2 → cck glass2。
