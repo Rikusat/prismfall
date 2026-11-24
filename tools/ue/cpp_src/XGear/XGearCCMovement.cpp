@@ -960,7 +960,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
 	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
-		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f));   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f))
+		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0);   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -1110,9 +1111,9 @@ void UXGearCCMovement::AdvanceClk(int32 StepBack)
 	//    = ずれが 24 刻み（0.2 秒）続いた時だけ合わせ直す（溜めの増減 = 続く）。大きく飛んだ時（24 刻み超）はすぐ
 	const int32 Drift = FMath::Abs(Next - TrueStep);
 	ClkDriftRun = (Drift > ClkReanchorSteps) ? (ClkDriftRun + 1) : 0;
-	if (ClkStep <= 0 || Drift > 24 || ClkDriftRun >= 24)
+	if (ClkStep <= 0 || Drift > 12 || ClkDriftRun >= 24)   // 🔴 監査 β §5t 3 巡目: すぐ合わせる線 24 → 12 刻み（壁の絵と押しの位置のずれ 2.8 → 1.4 m まで）
 	{
-		if (ClkStep > 0) { ++ClkReanchors; }
+		if (ClkStep > 0) { ++ClkReanchors; ClkJumpMax = FMath::Max(ClkJumpMax, Drift); }
 		ClkStep = FMath::Max(1, TrueStep);
 		ClkDriftRun = 0;
 	}
@@ -1142,7 +1143,7 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 	{
 		if (Tc >= double(WaveEndS[i])) { continue; }   // 崩れた後
 		float Lim = WaveLimitCm[i];
-		if (WaveMine[i] && OwnStopClk > 0 && OwnStopT0 == WaveT0S[i])   // 🔴 監査 β §5t 破-A: 自分で止めた壁 = 止めた刻みの進みで頭打ち（サーバーも同じ刻みで止める）
+		if (WaveMine[i] && !WaveStopped[i] && OwnStopClk > 0 && OwnStopT0 == WaveT0S[i])   // 🔴 監査 β §5t 破-A: 自分で止めた壁 = 止めた刻みの進みで頭打ち（サーバーも同じ刻みで止める）/ 3 巡目: 止まった事が届いたら配られた止まり位置が正
 		{
 			Lim = FMath::Min(Lim, FMath::Max(0.f, float(double(WaveSpeedCms[i]) * (double(OwnStopClk) * double(FixedDt) - double(WaveT0S[i])))));
 		}

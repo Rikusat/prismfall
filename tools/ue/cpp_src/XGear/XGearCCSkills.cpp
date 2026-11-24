@@ -287,6 +287,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 	// ---- 🔴 docs/78 §5t: Q ★ 進む壁 = 押すと機体の前から照準の向きへ波のように進む → 一定の距離で止まり本来の壁。進む間にもう一度 Q = そこで止める ----
 	if ((R5t & 4) != 0)
 	{
+		bool bQStopNow = false;
 		if (bCan && (Edge & 1) != 0)
 		{
 			AXGearCCWall* Cur = K.WaveWall.Get();
@@ -296,6 +297,9 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				const float Tq = (P->Move->SkillEdgeQClk > 0 && P->Move->FixedDt > 0.f) ? float(double(P->Move->SkillEdgeQClk) * double(P->Move->FixedDt)) : Now();
 				Cur->ServerStopWave(Now(), Cur->WaveDistAt(Tq), TEXT("もう一度 Q"));
 				++WaveStopsQ;
+				bQStopNow = true;
+				// 🔴 監査 β §5t 3 巡目: 規則は止めた = 運動の予測もこの刻み・この壁へ（運動が読んでいなかった時 = 例 前の回りの封印がこの回りに解けた）
+				if (P->Move->OwnStopClk != P->Move->SkillEdgeQClk || P->Move->OwnStopT0 != Cur->WaveT0) { P->Move->OwnStopClk = P->Move->SkillEdgeQClk; P->Move->OwnStopT0 = Cur->WaveT0; ++WaveStopPredFix; }
 			}
 			else if (K.WallCharges <= 0)
 			{
@@ -339,6 +343,15 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 					}
 				}
 			}
+		}
+		// 🔴 監査 β §5t 3 巡目: 運動は「止めた」と読んだが、規則は止めなかった（同じ回りに封印・麻痺が掛かった・もう止まっていた等）
+		//    = サーバーの運動の予測を戻す（持ち主だけの正解 NetOwn で手元にも届く = 照合で食い違い → 踏み直す）
+		if ((Edge & 1) != 0 && !bQStopNow && P->Move->OwnStopClk > 0 && P->Move->OwnStopClk == P->Move->SkillEdgeQClk)
+		{
+			P->Move->OwnStopClk = 0;
+			P->Move->OwnStopT0 = -1.f;
+			++WaveStopRejects;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 進む壁 %s: もう一度 Q を退けた（麻痺・封印・動けない・もう止まっていた）= 運動の止めの予測を戻した"), T, *P->GetName());
 		}
 	}
 	// ---- Q ★ 結晶の壁: 押した = 下見の始め（向きを横に戻す）・下見の間の右クリック = 90° 回す・離した = 置く ----
@@ -846,9 +859,10 @@ void UXGearCCRules::Log5t(const TCHAR* Why)
 {
 	// 🔴 §5t の計器（記録の行だけ）= 束の道具 tools/net/xgear_bot_batch.py が「alt5t」として拾う
 	int64 RoadUp = 0, RoadDn = 0, WavePush = 0;
-	int32 ClkRe = 0, OwnStop = 0, ClkN = 0;
-	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { RoadUp += It->Move->RoadUpSteps; RoadDn += It->Move->RoadDnSteps; WavePush += It->Move->WavePushSteps; ClkRe += It->Move->ClkReanchors; OwnStop += It->Move->OwnStopPreds; ClkN += (It->Move->ClkStep > 0) ? 1 : 0; } }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-CLK] %s: 刻みの時計を持つ機体 %d・合わせ直し 合計 %d 回（本当の時刻から 4 刻みより離れた）・自分の壁の止めを刻みで読んだ 合計 %d 回"), Why, ClkN, ClkRe, OwnStop);   // 🔴 監査 β §5t 2 巡目「まれは未測定」
+	int32 ClkRe = 0, OwnStop = 0, ClkN = 0, ClkJump = 0;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { RoadUp += It->Move->RoadUpSteps; RoadDn += It->Move->RoadDnSteps; WavePush += It->Move->WavePushSteps; ClkRe += It->Move->ClkReanchors; ClkJump = FMath::Max(ClkJump, It->Move->ClkJumpMax); OwnStop += It->Move->OwnStopPreds; ClkN += (It->Move->ClkStep > 0) ? 1 : 0; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CLK] %s: 刻みの時計を持つ機体 %d・合わせ直し 合計 %d 回（ずれ 4 刻み超が 0.2 秒続いた・12 刻み超）・跳びの最大 %d 刻み・自分の壁の止めを刻みで読んだ 合計 %d 回 ｜ 規則: もう一度 Q で止めた %d・退けて予測を戻した %d・予測を書き足した %d・台本 26 の封印 %d"),
+	       Why, ClkN, ClkRe, ClkJump, OwnStop, WaveStopsQ, WaveStopRejects, WaveStopPredFix, Test26Silences);   // 🔴 監査 β §5t 2 巡目「まれは未測定」
 	FString Ws;
 	for (const TPair<FString, int32>& Kv : WaveStops) { Ws += FString::Printf(TEXT("%s%s %d"), Ws.IsEmpty() ? TEXT("") : TEXT("・"), *Kv.Key, Kv.Value); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-5T] %s: ビット %d ｜ スコープ 入 %d 回・%.0f 秒 ｜ バリア 入 %d 回・%.0f 秒・減らした %.0f（%d 発）｜ 道 %d 本（EN 不足 %d）・道の上の刻み 速く %lld・遅く %lld ｜ 透明 入 %d 回・%.0f 秒・被弾で解けた %d・撃って解けた %d ｜ 分身の弾 %lld 粒・当たった %lld・ダメージ %.0f ｜ ミラージュ %d ｜ 進む壁 %d（出せない %d・もう一度 Q %d）止まった理由 = %s ｜ 押し出された刻み %lld ｜ 上書き %s"),
@@ -1727,6 +1741,11 @@ void UXGearCCRules::TickSkills(float Dt)
 		AXGearCCPawn* P = *It;
 		if (!P->Move) { continue; }
 		FXGearCCSkillState& K = P->Sk;
+		if (RuleTestMode() == 26 && P->IsPlayerControlled() && (P->Move->SkillEdge & 1) != 0 && GS && GS->MatchStartTime >= 0.f)   // 🔴 監査 β §5t 3 巡目の陰性対照
+		{
+			const float Ct = FMath::Fmod(GS->Elapsed(), 12.f);
+			if (Ct >= 4.3f && Ct < 5.0f) { K.SilenceT = FMath::Max(K.SilenceT, 0.4f); ++Test26Silences; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 26: %s の Q の回りに封印（もう一度 Q を規則が退ける = 運動の予測が残らない事を見る）"), GS->Elapsed(), *P->GetName()); }
+		}
 		const bool bCan = !P->bDead && !P->Move->bFrozen && !P->Move->bStun && K.SilenceT <= 0.f;
 		const float EN0 = K.EN;
 		const uint8 Edge = P->Move->SkillEdge;

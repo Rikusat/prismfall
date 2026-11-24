@@ -116,6 +116,7 @@ private:
 	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒
 	int32 AltLogN = 0;                               // [CC-ALT] の 1 回ごとの行の数（上限 = 多すぎる束のログを抑える）
 	int32 RoadsMade = 0, RoadsNoEn = 0, CloakHitBreaks = 0, CloakFireBreaks = 0, MirageCasts = 0, WavesMade = 0, WaveStopsQ = 0, WaveNoFloor = 0;
+	int32 WaveStopRejects = 0, WaveStopPredFix = 0, Test26Silences = 0;   // 🔴 監査 β §5t 3 巡目: 運動の止めの予測を規則が退けた / 規則は止めたが運動が読んでいなかった / 台本 26 の封印
 	int64 CloneShots = 0, CloneHits = 0;
 	double CloneDamage = 0.0, BarrierAbsorbed = 0.0;
 	int32 BarrierHits = 0;
