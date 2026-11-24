@@ -2176,9 +2176,9 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 // 🔴 確かめ（Ric 2026-11-24・docs/94 §2.10）: 部品の並べ（xgear.CCHudPartSheet 1・既定 0）。試合の HUD の代わりに描く = 試合と同じ材・同じ書き方で枠に入った絵を撮る
-//   上 = 右クリックの絵 5 つ（見本 RMB_in_U51C_A4 と同じ並び = アサルト・ディフェンダー・サポート・オペレーター・ジャマー）を枠 U51 に組み方 A で入れて 240 px（中心 x 160 + 320 k・y 190）
-//   中 = 同じ 5 つを 48 px（見本の下の段 = 48 px を 3 倍に拡げた物の元。拡げるのは撮った後の道具）
-//   下 = 役ごとの Q・E・F・右クリックを試合の大きさ（画面の高さ × 0.080）+ 役の印（右クリックの絵）を名簿・自機の板・名札の大きさで（味方の色・相手の色）
+//   上 = 右クリックの絵 5 つ（見本 RMB_in_U51C_A4 と同じ並び = アサルト・ディフェンダー・サポート・オペレーター・ジャマー）を枠 U51 に組み方 A で入れて 240 px（中心 x 160 + 320 k・y 190・使える光なし）
+//   中 = 同じ 5 つを 38.4 px（見本の下の段 = 升 48 px に 0.8 倍を 3 倍に拡げた物の元。拡げるのは撮った後の道具 rmb_sheet_cmp.py）
+//   下 = 役ごとの Q・E・F・右クリックを試合の大きさ（画面の高さ × 0.080・使える光あり = 試合の見え）+ 役の印（右クリックの絵）を名簿・自機の板・名札の大きさで（味方の色・相手の色）
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 void AXGearCCHUD::DrawPartsSheet()
 {
@@ -2189,15 +2189,16 @@ void AXGearCCHUD::DrawPartsSheet()
 	static const int32 Order[5] = { 0, 1, 2, 3, 4 };   // 見本の並び = 役の番号の順（アサルト・ディフェンダー・サポート・オペレーター・ジャマー）
 	int32 NHave = 0, NMiss = 0;
 	auto Art = [&](const TCHAR* Id) { if (HasPart(Id)) { ++NHave; return FName(Id); } ++NMiss; return FName(NAME_None); };
+	// 上と中 = 見本と同じ「升 300 px / 48 px に枠を 0.8 倍」（見本の見出し: icon scale 0.8）= 枠 240 px / 38.4 px。使える光は出さない（見本は止まった絵 = 光の外の並びを比べる）
 	for (int32 k = 0; k < 5; ++k)
 	{
 		const float S = 240.f * K, Cx = (160.f + 320.f * float(k)) * K, Cy = 190.f * K;
-		LSkill(Cx - S * 0.5f, Cy - S * 0.5f, S, Art(LookRoleMark(Order[k])), 0.f, 1.f, 0.f, 0.f, -1.f, 0.f);
+		LSkill(Cx - S * 0.5f, Cy - S * 0.5f, S, Art(LookRoleMark(Order[k])), 0.f, 0.f, 0.f, 0.f, -1.f, 0.f);
 	}
 	for (int32 k = 0; k < 5; ++k)
 	{
-		const float S = 48.f * K, Cx = (90.f + 180.f * float(k)) * K, Cy = 430.f * K;
-		LSkill(Cx - S * 0.5f, Cy - S * 0.5f, S, Art(LookRoleMark(Order[k])), 0.f, 1.f, 0.f, 0.f, -1.f, 0.f);
+		const float S = 48.f * 0.8f * K, Cx = (90.f + 180.f * float(k)) * K, Cy = 430.f * K;
+		LSkill(Cx - S * 0.5f, Cy - S * 0.5f, S, Art(LookRoleMark(Order[k])), 0.f, 0.f, 0.f, 0.f, -1.f, 0.f);
 	}
 	// 下: 役ごとに Q・E・F・右クリック（試合の見え 5 の大きさ）
 	const float S3 = H * 0.080f, P3 = S3 * 1.06f, Y3 = 560.f * K;
