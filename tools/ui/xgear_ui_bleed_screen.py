@@ -95,32 +95,35 @@ def run(d, selftest=False, expect_bad=None):
         mm = RECT_RE.search(ln)
         if mm:
             rects.setdefault(mm.group(1), []).append((mm.group(2), mm.group(3)) + tuple(float(mm.group(i)) for i in range(4, 8)))
-    alls = sorted(glob.glob(os.path.join(d, "au_all_*.png")))
+    # 🔴 陰性対照の枚は名前の頭に NEG_ を付ける（監査役 2026-11-25 = 置き場から出すと陽性の枚と見分けられない）= 撮るリグ（run_glass.sh）が xgear.CCHudAuditBad の入ったランの枚を付け替える
+    pre = "NEG_" if glob.glob(os.path.join(d, "NEG_au_all_*.png")) else ""
+    P = lambda nm: os.path.join(d, pre + nm)   # noqa: E731
+    alls = sorted(g for g in glob.glob(P("au_all_*.png")) if not os.path.basename(g).startswith(pre + "au_all2_"))
     if not alls:
         print("[UI-BLEED] ❌ 枚が無い（au_all_*.png）: %s" % d)
         return 1
     tot = {g[1]: [0, 0, 0, 0, 0, 0] for g in GROUPS}   # 群 → [瞬間の数, 内の画素, 帯の中の外の画素, その最大の差, 帯より遠い差の画素（世界の揺れ）, 帯の中の床]
     glow = [0, 0, 0]                                 # 使える光: [瞬間の数, 枠の外の差の画素, 最大の差]
     # 🔴 判定 = 居座る画素: 本物のはみ出しは、部品が同じ所に在る限り毎回同じ画素に出る。世界の揺れ（粒・弾・TAA）は瞬間ごとに別の画素に出る
-    #    = 群ごとに「外の差の画素」を瞬間をまたいで重ね、描いた瞬間の半分以上（2 つ以上）で出た画素だけを はみ出し と数える。合計（揺れ込み）も並べて出す
+    #    = 群ごとに「外の差の画素」を瞬間をまたいで重ね、2 つ以上の瞬間で同じ画素に出た物だけを はみ出し と数える。合計（揺れ込み）も並べて出す
     stay = {g[1]: None for g in GROUPS}
     floor_px = 0
     nbad_rows = 0
     for pa in alls:
-        name = os.path.basename(pa)[len("au_all_"):-4]
+        name = os.path.basename(pa)[len(pre + "au_all_"):-4]
         A = rgb(pa)
         rows = rects.get("au_all_" + name, [])
-        pc, pc2 = os.path.join(d, "au_c_%s.png" % name), os.path.join(d, "au_c2_%s.png" % name)
+        pc, pc2 = P("au_c_%s.png" % name), P("au_c2_%s.png" % name)
         FL = (dmax(rgb(pc), rgb(pc2)) > DIFF) if os.path.exists(pc) and os.path.exists(pc2) else None
         fl = int(FL.sum()) if FL is not None else -1
         floor_px = max(floor_px, fl)
         line = []
         # 🔴 全部の部品の決めた形の和 = 隣の板のぼかしが、この板の光を拾って変わる所（隣の板の内）は「はみ出し」に数えない（どの形の外でもない）
         union = grow(shape_of([r for r in rows if r[1] != "blur"], A.shape[:2]), GROW_S)
-        pa2 = os.path.join(d, "au_all2_%s.png" % name)
+        pa2 = P("au_all2_%s.png" % name)
         A2 = rgb(pa2) if os.path.exists(pa2) else None
         for bit, label, ids in GROUPS:
-            ph = os.path.join(d, "au_h%d_%s.png" % (bit, name))
+            ph = P("au_h%d_%s.png" % (bit, name))
             mine = [r for r in rows if r[0] in ids]
             if not os.path.exists(ph) or not mine:
                 continue
@@ -131,7 +134,8 @@ def run(d, selftest=False, expect_bad=None):
             foot = dk > DIFF
             core = shape_of(mine, foot.shape)
             shp = grow(core, GROW_S)
-            band = grow(core, GROW_S + BAND) & ~shp & ~union
+            # 🔴 窓の中の印（群 10）= 窓から出て板の上に乗る形も はみ出し = ほかの部品の形の内を除かない（監査役 2026-11-25: 除くと板の内は数えられない）
+            band = grow(core, GROW_S + BAND) & ~shp & (~union if bit != 10 else True)
             inside, outside, far = int((foot & shp).sum()), int((foot & band).sum()), int((foot & ~shp & ~band).sum())
             omax = int(dk[foot & band].max()) if outside else 0
             flb = int((FL & band).sum()) if FL is not None else -1
@@ -142,7 +146,7 @@ def run(d, selftest=False, expect_bad=None):
             if outside > TOL or inside == 0:
                 line.append("%s 外 %d（最大 %d）" % (label, outside, omax))
         # 使える光（スキルの枠の外へ描く層）
-        g0, g1 = os.path.join(d, "au_g0_%s.png" % name), os.path.join(d, "au_g1_%s.png" % name)
+        g0, g1 = P("au_g0_%s.png" % name), P("au_g1_%s.png" % name)
         sk = [r for r in rows if r[0] == "U51"]
         if os.path.exists(g0) and os.path.exists(g1) and sk:
             dd = dmax(rgb(g1), rgb(g0))
@@ -157,7 +161,8 @@ def run(d, selftest=False, expect_bad=None):
         if n == 0:
             print("  — %s: この枚の中に描かれていない（箱の記録 0 行）= 測っていない" % label)
             continue
-        need = max(2, (n + 1) // 2) if n >= 2 else 1
+        # 🔴 下限 = 2 瞬間（監査役 2026-11-25: 「半分以上」だと、状態で出る はみ出し〔使える枠だけの光 = 直す前の U51 は 6 瞬間のうち 3 つ〕が 2 瞬間のとき通っていた）
+        need = 2 if n >= 2 else 1
         st = int((stay[label] >= need).sum()) if stay[label] is not None else 0
         ok = st <= TOL and ins > 0
         if not ok:

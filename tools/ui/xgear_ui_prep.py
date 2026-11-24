@@ -176,18 +176,18 @@ def hole_box(a, thr=0.35):
 #   feat   … 絵の中の物の位置（芯の箱の比 x0, y0, x1, y1）/ num = 1 つの数（芯の幅か高さの比）= この絵で測った数（2026-11-25）。
 #   sha    … 測った絵（変わったら 🔴 = CC が測り直す。ready は止めない）
 GLASS = {
-    "U81": dict(kind="glass", w=1024, sha="", feat=dict(Clock=(0.410, 0.0, 0.590, 1.0), BlurA=(0.080, 0.10, 0.920, 0.76), BlurB=(0.235, 0.76, 0.765, 0.92)), num=dict(OuterH=0.80)),
-    "U83": dict(kind="glass5", h=64, cap=(0.18, 0.08), spot=(0.42, 0.58), sha="", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92)),
-    "U84": dict(kind="glass5", h=56, cap=(0.20, 0.10), spot=(0.40, 0.60), sha="", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92, GrooveIn=0.095, GrooveY0=0.400, GrooveY1=0.632)),
-    "U85": dict(kind="glass5", h=72, cap=(0.16, 0.06), spot=(0.44, 0.56), spot_gain=0.4, sha="",
+    "U81": dict(kind="glass", w=1024, sha="10653ea5908c04b0", feat=dict(Clock=(0.410, 0.0, 0.590, 1.0), BlurA=(0.080, 0.10, 0.920, 0.76), BlurB=(0.235, 0.76, 0.765, 0.92)), num=dict(OuterH=0.80)),
+    "U83": dict(kind="glass5", h=64, cap=(0.18, 0.08), spot=(0.42, 0.58), sha="e6e5bdfd6bb9137b", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92)),
+    "U84": dict(kind="glass5", h=56, cap=(0.20, 0.10), spot=(0.40, 0.60), sha="15cceaccc0ddf331", num=dict(BlurIn=0.075, BlurY0=0.08, BlurY1=0.92, GrooveIn=0.095, GrooveY0=0.400, GrooveY1=0.632)),
+    "U85": dict(kind="glass5", h=72, cap=(0.16, 0.06), spot=(0.44, 0.56), spot_gain=0.4, sha="1b368c3e57655e14",
                 num=dict(BlurIn=0.050, BlurY0=0.08, BlurY1=0.92, WinX0=0.047, WinX1=0.122, WinY0=0.170, WinY1=0.820, TextX0=0.148, TextIn=0.050)),
-    "U86": dict(kind="glass", w=768, sha="", feat=dict(Win=(0.046, 0.355, 0.243, 0.860), Tab=(0.080, 0.035, 0.360, 0.190), Body=(0.270, 0.240, 0.900, 0.950),
+    "U86": dict(kind="glass", w=768, sha="a75f6ac09a23f4cc", feat=dict(Win=(0.046, 0.355, 0.243, 0.860), Tab=(0.080, 0.035, 0.360, 0.190), Body=(0.270, 0.240, 0.900, 0.950),
                                                       BlurA=(0.035, 0.300, 0.900, 0.940), BlurB=(0.085, 0.030, 0.360, 0.300))),
-    "U87": dict(kind="glass", w=512, square=True, sha="", feat=dict(BlurA=(0.14, 0.14, 0.86, 0.86)), num=dict(ChamX=0.253, ChamY=0.264, Inner=0.048)),
-    "U88": dict(kind="glass", w=64, pot=True, sha=""),
-    "U89": dict(kind="glass", w=256, pot=True, sha="", num=dict(RingIn=0.75, RingOut=0.97, DiscR=0.76)),
-    "U72": dict(kind="glass", w=1024, core=0.2, grow=8, sha="", feat=dict(Text=(0.215, 0.36, 0.785, 0.76), BlurA=(0.215, 0.38, 0.785, 0.74))),
-    "U73": dict(kind="glass", w=1024, core=0.2, grow=8, sha="", feat=dict(Text=(0.140, 0.10, 0.860, 0.90), BlurA=(0.140, 0.12, 0.860, 0.88))),
+    "U87": dict(kind="glass", w=512, square=True, sha="174bf5d9a61931a7", feat=dict(BlurA=(0.14, 0.14, 0.86, 0.86)), num=dict(ChamX=0.253, ChamY=0.264, Inner=0.048)),
+    "U88": dict(kind="glass", w=64, pot=True, sha="b48d8c2fa70f5ecb"),
+    "U89": dict(kind="glass", w=256, pot=True, sha="54cf339f49f8f89c", num=dict(RingIn=0.75, RingOut=0.97, DiscR=0.76)),
+    "U72": dict(kind="glass", w=1024, core=0.2, grow=8, sha="645854b7ece44e22", feat=dict(Text=(0.215, 0.36, 0.785, 0.76), BlurA=(0.215, 0.38, 0.785, 0.74))),
+    "U73": dict(kind="glass", w=1024, core=0.2, grow=8, sha="ef03295be369e0d2", feat=dict(Text=(0.140, 0.10, 0.860, 0.90), BlurA=(0.140, 0.12, 0.860, 0.88))),
 }
 TRIM_IDS = ("U51",)   # ガラスの板のほかに、薄い残りを切る部品（スキルの枠 = Ric の「はみ出しと要らない光」の例の所）
 TRIM_ON = True        # 🔴 False = U51 の薄い残りを切らない（切る前の絵で「白い帯」の原因を名指すための口・ガラスの板には効かない）

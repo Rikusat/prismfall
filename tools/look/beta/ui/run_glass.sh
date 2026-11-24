@@ -16,4 +16,6 @@ MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /
 rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/ue.log"
 cp /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "$O/" 2>/dev/null
+# 🔴 陰性対照のラン（追加の命令に xgear.CCHudAuditBad が在る）= 枚の名前の頭に NEG_ を付ける（置き場から出しても陽性の枚と見分けられる = 監査役 2026-11-25）
+case "$X" in *CCHudAuditBad*) for f in "$O"/au_*.png; do [ -e "$f" ] && mv "$f" "$O/NEG_$(basename "$f")"; done ;; esac
 echo "rc=$rc $(date +%H:%M:%S) 枚 $(ls "$O"/*.png 2>/dev/null | wc -l)" > "/c/xgear_tools/ui/$T.done"
