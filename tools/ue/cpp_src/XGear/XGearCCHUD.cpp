@@ -129,7 +129,10 @@ void AXGearCCHUD::DrawHUD()
 		break;
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
-	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && Me->MaxHP > 0.f);   // 🔴 段 6 b: UMG の版 = この後の新しい見えの描きは一覧へ
+	// 🔴 段 6 b: UMG の版 = この後の新しい見えの描きは一覧へ。
+	// 🔴 Ric 2026-11-24: ロール選択の間は機体の HP がまだ 0（役が決まる前）= それでも一覧を開く（導線の画面をガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけにする）
+	const bool bFlowGlass = XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result;
+	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
 	bLookHitAtTarget = false;
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
 	DrawMatchExtras(Me);   // 🔴 段 6 ③
@@ -1037,7 +1040,8 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			LookGlassAt(W * 0.5f - W * 0.11f, H * 0.052f, W * 0.22f, H * 0.130f, H * 0.016f, Ec);
 		}
 		Text(W * 0.5f, H * (bGlassUI ? 0.078f : 0.05f), Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
-		Text(W * 0.5f, H * (bGlassUI ? 0.198f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
+		// 点 = 題の板の中（b296 まで = 0.198 H は個人の表の見出し「名前」と同じ行で重なっていた = 2026-11-24 に板の中へ）
+		Text(W * 0.5f, H * (bGlassUI ? 0.142f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
 		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）
 		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
 		if (bGlassUI) { LookGlassAt(Gx, Gy, Gw, Gh, H * 0.012f, GlassE); }
