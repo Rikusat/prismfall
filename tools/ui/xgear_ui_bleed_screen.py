@@ -21,6 +21,8 @@ import xgear_ui_bleed as B
 DIFF = 10        # 差と数える大きさ（0〜255・色の差の最大）
 GROW_S = 3       # 画面の段の決めた形 = 芯 + この画素（描く位置の端数と補間の分）
 TOL = 0          # 許すはみ出しの画素（0 = 1 画素も許さない）
+BAND = 24        # はみ出しを数える帯 = 決めた形の外の、この画素までの近く。🔴 時間を止めても世界は少し揺れる（TAA・粒 = HUD なし 2 枚の差が 0 でない）
+                 #   = 部品から離れた所の差は世界の揺れ（別に数えて出す）。帯の中の床 = HUD なし 2 枚の差を同じ帯で数える
 GROUPS = [(0, "U81", ("U81",)), (1, "U83", ("U83",)), (2, "U84", ("U84",)), (3, "U85", ("U85",)), (4, "U86", ("U86",)), (5, "U87", ("U87",)), (6, "U88", ("U88",)),
           (7, "U89", ("U89", "DISC89")), (8, "U51", ("U51",)), (9, "U72/U73", ("U72", "U73")), (10, "窓の中の印", ("WIN85", "WIN86", "TAB86"))]
 RECT_RE = re.compile(r"\[CC-HUD-RECT\] (\S+) id=(\S+) kind=(\S+) x=(-?[\d.]+) y=(-?[\d.]+) w=(-?[\d.]+) h=(-?[\d.]+)")
@@ -91,7 +93,7 @@ def run(d, selftest=False, expect_bad=None):
     if not alls:
         print("[UI-BLEED] ❌ 枚が無い（au_all_*.png）: %s" % d)
         return 1
-    tot = {g[1]: [0, 0, 0, 0] for g in GROUPS}      # 群 → [瞬間の数, 内の画素, 外の画素, 外の最大の差]
+    tot = {g[1]: [0, 0, 0, 0, 0, 0] for g in GROUPS}   # 群 → [瞬間の数, 内の画素, 帯の中の外の画素, その最大の差, 帯より遠い差の画素（世界の揺れ）, 帯の中の床]
     glow = [0, 0, 0]                                 # 使える光: [瞬間の数, 枠の外の差の画素, 最大の差]
     floor_px = 0
     nbad_rows = 0
@@ -100,7 +102,8 @@ def run(d, selftest=False, expect_bad=None):
         A = rgb(pa)
         rows = rects.get("au_all_" + name, [])
         pc, pc2 = os.path.join(d, "au_c_%s.png" % name), os.path.join(d, "au_c2_%s.png" % name)
-        fl = int((dmax(rgb(pc), rgb(pc2)) > DIFF).sum()) if os.path.exists(pc) and os.path.exists(pc2) else -1
+        FL = (dmax(rgb(pc), rgb(pc2)) > DIFF) if os.path.exists(pc) and os.path.exists(pc2) else None
+        fl = int(FL.sum()) if FL is not None else -1
         floor_px = max(floor_px, fl)
         line = []
         for bit, label, ids in GROUPS:
@@ -108,13 +111,16 @@ def run(d, selftest=False, expect_bad=None):
             mine = [r for r in rows if r[0] in ids]
             if not os.path.exists(ph) or not mine:
                 continue
-            foot = dmax(A, rgb(ph)) > DIFF
+            dk = dmax(A, rgb(ph))
+            foot = dk > DIFF
             core = shape_of(mine, foot.shape)
             shp = grow(core, GROW_S)
-            inside, outside = int((foot & shp).sum()), int((foot & ~shp).sum())
-            omax = int(dmax(A, rgb(ph))[foot & ~shp].max()) if outside else 0
+            band = grow(core, GROW_S + BAND) & ~shp
+            inside, outside, far = int((foot & shp).sum()), int((foot & band).sum()), int((foot & ~shp & ~band).sum())
+            omax = int(dk[foot & band].max()) if outside else 0
+            flb = int((FL & band).sum()) if FL is not None else -1
             t = tot[label]
-            t[0] += 1; t[1] += inside; t[2] += outside; t[3] = max(t[3], omax)
+            t[0] += 1; t[1] += inside; t[2] += outside; t[3] = max(t[3], omax); t[4] += far; t[5] += max(0, flb)
             if outside > TOL or inside == 0:
                 line.append("%s 外 %d（最大 %d）内 %d" % (label, outside, omax, inside))
         # 使える光（スキルの枠の外へ描く層）
@@ -122,20 +128,22 @@ def run(d, selftest=False, expect_bad=None):
         sk = [r for r in rows if r[0] == "U51"]
         if os.path.exists(g0) and os.path.exists(g1) and sk:
             dd = dmax(rgb(g1), rgb(g0))
-            out = (dd > DIFF) & ~grow(shape_of(sk, dd.shape), GROW_S)
+            cs = shape_of(sk, dd.shape)
+            out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S)
             glow[0] += 1; glow[1] += int(out.sum()); glow[2] = max(glow[2], int(dd[out].max()) if out.any() else 0)
         print("  %s: 部品の箱 %d 行・床（HUD なし 2 枚の差）%d 画素%s" % (name, len(rows), fl, (" ｜ 🔴 " + " / ".join(line)) if line else ""))
     print("群ごと（%d 瞬間の合計・差 > %d / 255・決めた形 = 芯 + %d 画素）:" % (len(alls), DIFF, GROW_S))
     bad = []
     for bit, label, ids in GROUPS:
-        n, ins, out, omax = tot[label]
+        n, ins, out, omax, far, flb = tot[label]
         if n == 0:
             print("  — %s: この枚の中に描かれていない（箱の記録 0 行）= 測っていない" % label)
             continue
         ok = out <= TOL and ins > 0
         if not ok:
             bad.append(label)
-        print("  %s %s: 描いた瞬間 %d ｜ 決めた形の内 %d 画素（証人）｜ 外 %d 画素（最大の差 %d / 255）" % ("✅" if ok else "❌", label, n, ins, out, omax))
+        print("  %s %s: 描いた瞬間 %d ｜ 決めた形の内 %d 画素（証人）｜ 外（形から %d 画素までの帯）%d 画素（最大の差 %d / 255）｜ 同じ帯の床 %d 画素・帯より遠い差 %d 画素（世界の揺れ）"
+              % ("✅" if ok else "❌", label, n, ins, BAND, out, omax, flb, far))
     if glow[0]:
         print("  スキルの枠の外の「使える光」（xgear.CCHudSkillGlow 1 − 0・%d 瞬間）: 枠の決めた形の外に %d 画素（最大の差 %d / 255）= %s"
               % (glow[0], glow[1], glow[2], "枠の外へ描く層が在る" if glow[1] > 0 else "枠の外へ描く物は無い"))

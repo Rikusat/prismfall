@@ -520,3 +520,6 @@
 [B7-4] 監査の画面の段の道具を書いた（tools/ui/xgear_ui_bleed_screen.py・コミット済み・まだ枚で回していない）。見た枚: % = 溝の端（v_pct0）は字が棒に重なる → 推し = 板の外 / 札 = 空（v_tab1）・HP の数（v_tab2）とも描ける / 決着の帯 負け U73 = 描けた（字は板の中・点は板の下）。
     監査のラン 3 本（各 110 秒・役 0・撮る口 7・追加 = "xgear.CCShotEvent 0, xgear.CCMatchSec 60, xgear.CCEndgameSec 35, xgear.CCShotEvery 20"）: ① aud5 = 見え 5（+ ", xgear.CCHudLook 5" = 直す前 = Ric の例を落とす）② aud6 = 見え 6 ③ audneg = 見え 6 + ", xgear.CCHudAuditBad 1"（陰性対照 = U88 を名指しで落とす）。
     起こし方 = bash tools/look/beta/ui/run_glass.sh <札> 0 "<追加>" 7 110 → 読む = py -3 -X utf8 tools/ui/xgear_ui_bleed.py --screen C:/xgear_tools/ui/<札> [--expect-bad U88]。🔴 走らせかけ = aud5。
+[B7-5] 監査のラン ① aud5（見え 5 = 直す前・C:/xgear_tools/ui/aud5/・6 瞬間）= Ric の例を落とした: ❌ U51 = 枠の決めた形の外（形から 24 画素までの帯）に 6,716 画素（最大の差 105 / 255）・同じ帯の床 21 画素。名指し = 「使える光」有り − 無し（au_g1 − au_g0）が同じ帯に 6,401 画素（最大 71）= 帯のほぼ全部（95%）が材 M_CC_UI_Skill の「使える光」。
+    🔴 道具を直した: 時間を止めても世界が揺れる（HUD なし 2 枚の差 181〜1,205 画素・最初の枚 au_all と後の枚の差は部品から離れた所に 95,673 画素）= はみ出しは部品の近くの帯（24 画素）だけで数え、同じ帯の床と、帯より遠い差を別に出す。次のビルドで撮る口 7 の頭に待ちのコマを足す（止めた直後の枚を撮らない）。
+    次 = ② aud6（見え 6）③ audneg（陰性対照）→ 読む → 直す所（待ちのコマ・TRIM_ON = True・見た画の直し）を 1 つのビルドにまとめる。🔴 走らせかけ = aud6。
