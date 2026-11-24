@@ -119,7 +119,7 @@ namespace XGearCC
 		constexpr float ScopeEnPerSec = 10.f;      // 満から 10 秒
 		constexpr float ScopeFovDeg = 50.f;        // 画角 88° → 50°（約 1.9 倍）。感度は画角の比で下げる（同じ量のマウスで画面の同じ割合が動く）
 		constexpr float ScopeInSec = 0.12f, ScopeOutSec = 0.10f;
-		constexpr float ScopeBotNoiseK = 0.6f;     // bot の代わりの作り: 構えている間、20 m より遠い的への狙いの揺れ × これ（bot には画角が無い）
+		constexpr float ScopeBotNoiseK = 0.85f;    // bot の代わりの作り: 構えている間、20 m より遠い的への狙いの揺れ × これ（bot には画角が無い）。0.6 → 0.85（on2: アサルトのダメージへの効きは −3% と小さい = 控えめな方へ）
 		// ディフェンダー: エイムの方向の小さなバリア（前からの攻撃を大きく減らす）
 		constexpr float BarrierEnPerSec = 16.f;    // 満から 約 6 秒
 		constexpr float BarrierHalfDeg = 55.f;     // 照準の向き ±55° の内から来た当たり（当たりの源 = SetHitSource の点・無ければ撃った機体）
@@ -135,9 +135,9 @@ namespace XGearCC
 		constexpr float CloakHitLockSec = 3.f;     // 攻撃を受けると 3 秒は透明になれない（Ric）
 		constexpr float CloakRevealM = 4.f;        // bot の目: この内なら透明でも気付く（ぶつかる距離 = 人も機体の押し合いで分かる）
 		// ジャマーの強化（Ric「この強化により現在の差は埋められると思います」）
-		constexpr float CloneShotK = 0.35f;        // 分身の弾 = 本物のダメージ × 0.35
+		constexpr float CloneShotK = 0.5f;         // 分身の弾 = 本物のダメージ × 0.5（0.35 → 0.5 = ジャマーのダメージ 9.0k → 11.0k / D・O ≈ 16k。半分 =「本物より弱い」がはっきり読める上限の推し）
 		constexpr int32 MirageClones = 6;          // 奥の手: 本体の分身 6 体（味方は分身しない）
-		constexpr float MirageSec = 5.f, MirageSpeedK = 1.30f;   // 本体が 5 秒 加速して透明（この透明はダメージでも解けない）
+		constexpr float MirageSec = 6.f, MirageSpeedK = 1.30f;   // 本体が 6 秒 加速して透明（この透明はダメージでも解けない）。5 → 6（on2）
 		// ディフェンダー Q: 進む壁（波のように進み、止まって本来の壁になる）
 		constexpr float WaveStartM = 3.0f;         // 船体の前の端から壁の後ろの面まで
 		constexpr float WaveSpeedMps = 14.f, WaveMaxM = 22.f;
