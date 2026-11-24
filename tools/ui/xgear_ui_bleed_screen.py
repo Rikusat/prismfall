@@ -101,6 +101,9 @@ def run(d, selftest=False, expect_bad=None):
         return 1
     tot = {g[1]: [0, 0, 0, 0, 0, 0] for g in GROUPS}   # 群 → [瞬間の数, 内の画素, 帯の中の外の画素, その最大の差, 帯より遠い差の画素（世界の揺れ）, 帯の中の床]
     glow = [0, 0, 0]                                 # 使える光: [瞬間の数, 枠の外の差の画素, 最大の差]
+    # 🔴 判定 = 居座る画素: 本物のはみ出しは、部品が同じ所に在る限り毎回同じ画素に出る。世界の揺れ（粒・弾・TAA）は瞬間ごとに別の画素に出る
+    #    = 群ごとに「外の差の画素」を瞬間をまたいで重ね、描いた瞬間の半分以上（2 つ以上）で出た画素だけを はみ出し と数える。合計（揺れ込み）も並べて出す
+    stay = {g[1]: None for g in GROUPS}
     floor_px = 0
     nbad_rows = 0
     for pa in alls:
@@ -134,8 +137,10 @@ def run(d, selftest=False, expect_bad=None):
             flb = int((FL & band).sum()) if FL is not None else -1
             t = tot[label]
             t[0] += 1; t[1] += inside; t[2] += outside; t[3] = max(t[3], omax); t[4] += far; t[5] += max(0, flb)
+            om = (foot & band).astype(np.uint8)
+            stay[label] = om if stay[label] is None else stay[label] + om
             if outside > TOL or inside == 0:
-                line.append("%s 外 %d（最大 %d）内 %d" % (label, outside, omax, inside))
+                line.append("%s 外 %d（最大 %d）" % (label, outside, omax))
         # 使える光（スキルの枠の外へ描く層）
         g0, g1 = os.path.join(d, "au_g0_%s.png" % name), os.path.join(d, "au_g1_%s.png" % name)
         sk = [r for r in rows if r[0] == "U51"]
@@ -144,7 +149,7 @@ def run(d, selftest=False, expect_bad=None):
             cs = shape_of(sk, dd.shape)
             out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S) & ~union
             glow[0] += 1; glow[1] += int(out.sum()); glow[2] = max(glow[2], int(dd[out].max()) if out.any() else 0)
-        print("  %s: 部品の箱 %d 行・床（HUD なし 2 枚の差）%d 画素%s" % (name, len(rows), fl, (" ｜ 🔴 " + " / ".join(line)) if line else ""))
+        print("  %s: 部品の箱 %d 行・床（HUD なし 2 枚の差）%d 画素%s" % (name, len(rows), fl, (" ｜ この瞬間の外の差 = " + " / ".join(line)) if line else ""))
     print("群ごと（%d 瞬間の合計・差 > %d / 255・決めた形 = 芯 + %d 画素）:" % (len(alls), DIFF, GROW_S))
     bad = []
     for bit, label, ids in GROUPS:
@@ -152,11 +157,13 @@ def run(d, selftest=False, expect_bad=None):
         if n == 0:
             print("  — %s: この枚の中に描かれていない（箱の記録 0 行）= 測っていない" % label)
             continue
-        ok = out <= TOL and ins > 0
+        need = max(2, (n + 1) // 2) if n >= 2 else 1
+        st = int((stay[label] >= need).sum()) if stay[label] is not None else 0
+        ok = st <= TOL and ins > 0
         if not ok:
             bad.append(label)
-        print("  %s %s: 描いた瞬間 %d ｜ 決めた形の内 %d 画素（証人）｜ 外（形から %d 画素までの帯）%d 画素（最大の差 %d / 255）｜ 同じ帯の床 %d 画素・帯より遠い差 %d 画素（世界の揺れ）"
-              % ("✅" if ok else "❌", label, n, ins, BAND, out, omax, flb, far))
+        print("  %s %s: 描いた瞬間 %d ｜ 決めた形の内 %d 画素（証人）｜ 🔴 居座る はみ出し（%d 瞬間以上で同じ画素）%d 画素 ｜ 外の差の合計（揺れ込み・帯 %d 画素）%d 画素（最大の差 %d / 255）・同じ帯の床 %d・帯より遠い差 %d"
+              % ("✅" if ok else "❌", label, n, ins, need, st, BAND, out, omax, flb, far))
     if glow[0]:
         print("  スキルの枠の外の「使える光」（xgear.CCHudSkillGlow 1 − 0・%d 瞬間）: 枠の決めた形の外に %d 画素（最大の差 %d / 255）= %s"
               % (glow[0], glow[1], glow[2], "枠の外へ描く層が在る" if glow[1] > 0 else "枠の外へ描く物は無い"))
