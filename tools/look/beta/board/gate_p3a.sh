@@ -60,6 +60,13 @@ case "$K" in
     # 🔴 監査 β CC だけ 破-1（2026-11-24）: 2 本が繋がっただけで ✅ にしない = サーバーで試合が始まり、規則が動いたこと（陰性対照 = gate_forma_repro_front5）
     py -3 -X utf8 tools/net/xgear_forma_check.py "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
+  seen|seen_pos)
+    # 🔴 §5t の判定 ④（Ric 2026-11-24）: U45 = 追尾ドローンが張り付いた時だけ。既定 xgear.CCSeenBits 2 で印のビットが持ち主へ届かない（seen）/ 陽性対照 = サーバーに xgear.CCSeenBits 1（seen_pos）
+    SB=""; EX=0; [ "$K" = "seen_pos" ] && SB=", xgear.CCSeenBits 1" && EX=1
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \n      --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRuleTest 9${SB}" \n      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2" > "$O.txt" 2>&1
+    rc=$?
+    py -3 -X utf8 tools/net/xgear_seen_check.py "C:/xgear_tools/board/gate_${K}_${T}" --expect $EX >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
   *) echo "段の名前が違う: $K" > "$O.txt"; rc=9 ;;
 esac
 echo "rc=$rc $(date +%H:%M:%S)" > "$O.done"
