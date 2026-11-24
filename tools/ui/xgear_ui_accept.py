@@ -167,7 +167,7 @@ def scan(base):
             continue
         for fn in sorted(os.listdir(d)):
             if fn.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
-                if g == "style" and not fn.startswith("U"):
+                if g == "style" and not NAME_RE.match(fn):
                     print("（参照用 = 確かめない）style/%s" % fn)   # Ric の置き場の表（UI_placement_sheet.png）= 部品ではない
                     continue
                 if not fn.lower().endswith(".png"):
