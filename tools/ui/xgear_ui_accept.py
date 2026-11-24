@@ -59,7 +59,18 @@ SPEC.update({
     "U64": ("map", SQ, False, 64, "自機の印"),
     "U65": ("map", SQ, False, 128, "撃破の印"),
 })
-GROUPS = ["style", "icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame", "map", "misc"]
+# 🔴 ガラスの板（Ric 2026-11-25・docs/94 §2.8 の追記 2・置き場 frame/new_frame/）。GPT Image の画の形 = 3:2（細長い板は真ん中に 1 本）か 1:1。
+#    U51 は frame/ と frame/new_frame/ の両方に同じ絵が在る（Ric の置き場のまとめ = new_frame が今の物）= 同じバイトなら 2 枚でも通す
+#    U72・U73 = 生き返った ID（前の絵 misc/ は 2026-11-25 に消した）。部品の「はみ出しと要らない光」は別の道具 = tools/ui/xgear_ui_bleed.py --parts
+GLASS_IDS = {"U81": (WIDE, "得点の帯 + 時計（ガラス）"), "U83": (WIDE, "コアの見出し（ガラス）"), "U84": (WIDE, "制圧の棒（ガラス・A 版）"), "U85": (WIDE, "味方の一覧の 1 行（ガラス）"),
+             "U86": (WIDE, "自機の板（ガラス）"), "U87": (SQ, "地図の八角（ガラス）"), "U88": (SQ, "キーの小札（ガラス）"), "U89": (SQ, "右の円（ガラス）"),
+             "U72": (WIDE, "決着の帯・勝ち（ガラス）"), "U73": (WIDE, "決着の帯・負け（ガラス）")}
+for _u, (_sh, _nm) in GLASS_IDS.items():
+    SPEC[_u] = ("frame/new_frame", _sh, _u == "U89", 0, _nm)
+SPEC["U51"] = (("frame", "frame/new_frame"), SQ, True, 256, "スキルの枠（案 C）")
+GLASS_MARGIN = 0.005   # ガラスの板 = 端までの余白の下限（光の翼の U72 は 0.65% = 3:2 の画いっぱいに描かれる）
+GLASS_SMALL = 0.25     # キーの小札 U88 は画の 37% 四方 = 「絵が小さい」の下限をガラスの板だけ下げる
+GROUPS = ["style", "icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame", "frame/new_frame", "map", "misc"]
 WANT = {SQ: (1024, 1024), WIDE: (1536, 1024), TALL: (1024, 1536)}
 NAME_RE = re.compile(r"^(U\d\d)_[A-Za-z0-9_]+\.png$")
 
@@ -123,9 +134,10 @@ def check(path, group):
     box = (x1 - x0 + 1) / w, (y1 - y0 + 1) / h
     num["余白"] = "%.1f%%" % (100 * min(margin))
     num["絵の箱"] = "%.0f%%×%.0f%%" % (100 * box[0], 100 * box[1])
-    if not frame and min(margin) < 0.02:
+    glass = uid in GLASS_IDS
+    if not frame and min(margin) < (GLASS_MARGIN if glass else 0.02):
         bad.append("絵が端に触れている = 欠けの疑い（余白 %.1f%%）" % (100 * min(margin)))
-    if max(box) < 0.35:
+    if max(box) < (GLASS_SMALL if glass else 0.35):
         bad.append("絵が小さい（外接の箱 %.0f%%）" % (100 * max(box)))
     if frame:
         # 外接の箱の中で、箱の縁から透明の画素をたどって届かない透明の面 = 囲まれた穴（PIL の塗りつぶし = C の速さ）
@@ -155,11 +167,27 @@ def scan(base):
             continue
         for fn in sorted(os.listdir(d)):
             if fn.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                if g == "style" and not fn.startswith("U"):
+                    print("（参照用 = 確かめない）style/%s" % fn)   # Ric の置き場の表（UI_placement_sheet.png）= 部品ではない
+                    continue
                 if not fn.lower().endswith(".png"):
                     rows.append(("?", fn, "❌", ["PNG でない（透過が持てない）"], {}))
                 else:
                     rows.append(check(os.path.join(d, fn), g))
     return rows
+
+
+def same_bytes(uid, base=None):
+    """同じ ID の絵が 2 枚在るとき、全部が同じバイトか（U51 = frame/ と frame/new_frame/ の写し）"""
+    import hashlib
+    hs = set()
+    for g in GROUPS:
+        d = os.path.join(base or BASE, g)
+        if os.path.isdir(d):
+            for fn in os.listdir(d):
+                if fn.startswith(uid + "_") and fn.lower().endswith(".png"):
+                    hs.add(hashlib.sha256(open(os.path.join(d, fn), "rb").read()).hexdigest())
+    return len(hs) == 1
 
 
 def report(rows):
@@ -168,7 +196,7 @@ def report(rows):
         have.setdefault(uid, []).append(mark)
         print("%s %s %s ｜ %s%s" % (mark, uid, what, "・".join("%s %s" % kv for kv in num.items()),
                                   (" ｜ " + " / ".join(why)) if why else ""))
-    dup = [u for u, m in have.items() if len(m) > 1 and u not in ("?", "-")]
+    dup = [u for u, m in have.items() if len(m) > 1 and u not in ("?", "-") and not same_bytes(u)]
     for u in dup:
         print("❌ %s が 2 枚以上在る（1 つに絞る）" % u)
     missing = [u for u in SPEC if u not in have]

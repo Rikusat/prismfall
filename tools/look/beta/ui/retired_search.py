@@ -3,7 +3,8 @@
 
   py -3 -X utf8 tools/look/beta/ui/retired_search.py [--neg]
 
-撤廃 = 古い枠（U51 の前の絵 U51_frame_skill.png・U52〜U55・U71）と紋章（U11〜U15）+ Ric の一覧の決着の帯（U72・U73）+ 枠の付属の光の点（T_CC_Glint）。
+撤廃 = 古い枠（U51 の前の絵 U51_frame_skill.png・U52〜U55・U71）と紋章（U11〜U15）+ 決着の帯の前の絵（U72_misc_victory.png・U73_misc_defeat.png）+ 枠の付属の光の点（T_CC_Glint）。
+  🔴 2026-11-25: U72・U73 の ID は生き返った（ガラス版 = frame/new_frame/U72_glass_victory.png・U73_glass_defeat.png・docs/94 §2.8 の追記 2）= 探すのは前の絵の名前だけ（U51 と同じ扱い）。
   U51 の ID は残る（案 C の絵 U51_frame_skill_new.png）= 探すのは前の絵の名前だけ。
 読む所（0 件であるべき）= C++（リポジトリと UE の Source）・UE の取り込みと道具・台帳・_game/・UE の Content（名前と、ほかの資産の中の参照）・UE の設定（Cook）。
 記録（数だけ出す・直さない）= docs/（Ric が後で直す）・報告・STATE・HANDOFF・RUNBOOK・前の版のパッチと批評の記録。
@@ -16,8 +17,8 @@ import tempfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
 UE = r"C:\UE\XGear5"
-PAT = re.compile(r"(?<![A-Za-z0-9])U(1[1-5]|5[2-5]|7[1-3])(?![0-9])|U51_frame_skill\.png|T_CC_Glint|\bGlint\b")
-PAT_BIN = re.compile(rb"T_CC_U(1[1-5]|5[2-5]|7[1-3])|T_CC_Glint")
+PAT = re.compile(r"(?<![A-Za-z0-9])U(1[1-5]|5[2-5]|71)(?![0-9])|U51_frame_skill\.png|U7[23]_misc_|T_CC_Glint|\bGlint\b")
+PAT_BIN = re.compile(rb"T_CC_U(1[1-5]|5[2-5]|71)|T_CC_Glint")
 TEXT_EXT = (".cpp", ".h", ".py", ".json", ".txt", ".ini", ".sh", ".cs", ".md")
 
 READERS = [
