@@ -1586,6 +1586,17 @@ static bool CCHatchKeySpot(int32 H, FVector2D& OutP, float& OutYaw, float& OutZ)
 void AXGearCCGameMode::TickFlow(float Dt)
 {
 	using namespace XGearCCFlow;
+	// 🔴 2026-11-24: 世界の描画の旗は段が Off でも見る。旗はビューポートの側 = マップを読み直しても残る。前の版はタイトルの 4（確認部屋）で
+	//    止めたまま読み直し、部屋（段 Off）は下の return で戻す所へ届かず、世界が真っ黒だった（gate_flow_front7 の flow_0p_practice）
+	if (UGameViewportClient* GV0 = GetWorld()->GetGameViewport())
+	{
+		const bool bOff0 = IsFrontMenu() && UXGearCCHudWidget::PartTex(FName(TEXT("TitleBG"))) != nullptr;
+		if (GV0->bDisableWorldRendering != bOff0)
+		{
+			GV0->bDisableWorldRendering = bOff0;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 世界の描画 = %s（%s）"), bOff0 ? TEXT("止めた（背景 = 静止画）") : TEXT("戻した"), StageName(Stage()));
+		}
+	}
 	if (Stage() == EStage::Off) { return; }
 	FlowT += Dt;
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -1603,12 +1614,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	// 🔴 Ric 2026-11-24（指示 9・軽さ）: 入口の画面（タイトル・試合の用意・設定）の間は世界を描かない = 背景はゲームの中で撮った静止画（絵が無ければ描いたまま）
 	if (UGameViewportClient* GV = GetWorld()->GetGameViewport())
 	{
-		const bool bOff = IsFrontMenu() && UXGearCCHudWidget::PartTex(FName(TEXT("TitleBG"))) != nullptr;
-		if (GV->bDisableWorldRendering != bOff)
-		{
-			GV->bDisableWorldRendering = bOff;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 世界の描画 = %s（%s）"), bOff ? TEXT("止めた（背景 = 静止画）") : TEXT("戻した"), StageName(Stage()));
-		}
+		// （世界の描画の旗は上 = 段が Off でも見る所へ移した）
 		// タイトルの間の重さ（1 回だけ・頭の 1 秒は捨てる・3 秒の平均）= 世界を描かない入口がどれだけ軽いか
 		if (Stage() == EStage::Title && !bFrontMsLogged && FlowT >= 1.f)
 		{

@@ -149,6 +149,24 @@ def glass_corr(png):
     return sab / ((saa * sbb) ** 0.5) if saa > 0 and sbb > 0 else 0.0
 
 
+WORLD_LIT_MIN = 20.0
+
+
+def world_lit(png):
+    """確認部屋の枚が黒くないか = 画面の真ん中の帯（上の案内の字と下の棒を外した 35〜75%）の明るさの平均。
+    🔴 2026-11-24: タイトルで止めた「世界を描かない」の旗がマップの読み直しをまたいで残り、部屋の世界が真っ黒だった（gate_flow_front7 = 平均 0.1）。
+    陽性の目安 = 同じランの試合 162・ロール選択 73。線 20"""
+    try:
+        from PIL import Image, ImageStat
+    except Exception:  # noqa: BLE001
+        return None
+    if not os.path.exists(png):
+        return None
+    im = Image.open(png).convert("L")
+    W, H = im.size
+    return ImageStat.Stat(im.crop((int(W * 0.05), int(H * 0.35), int(W * 0.95), int(H * 0.75)))).mean[0]
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -212,7 +230,7 @@ def main():
                 fm.setdefault(m.group(1), []).append(float(m.group(4)))
         for scr in ("タイトル", "試合の用意", "設定", "ロール選択", "リザルト"):
             v = fm.get(scr, [])
-            R.append((bool(v) and min(v) >= 22.0, "字の最小（%s の画面・1080p 換算 ≥ 22 px）" % scr, ("%.1f px（%d 回）" % (min(v), len(v))) if v else "未測定（行が無い）"))
+            R.append((bool(v) and min(v) >= 22.0, "字の em の最小（%s の画面・1080p 換算 ≥ 22 px）= 下限 LookMinPx の確かめ（作りで保証・下限が下がれば落ちる。字の見た目の高さは枚で測る = REPORT）" % scr, ("%.1f px（%d 回）" % (min(v), len(v))) if v else "未測定（行が無い）"))
     if "--click" in sys.argv:
         # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ
         cr = [l for l in lines if re.search(r"\[CC-FLOW\] クリック \(", l)]
@@ -227,6 +245,9 @@ def main():
         have = [n for n in need if os.path.exists(os.path.join(d, n))]
         R.append((len(have) == len(need), "台本の枚（%s・HUD 込み）" % "・".join(n[:-4] for n in need), "%d / %d" % (len(have), len(need))))
         if not old:
+            wl = world_lit(os.path.join(d, "flow_0p_practice.png"))
+            R.append((wl is not None and wl >= WORLD_LIT_MIN, "確認部屋の世界が描かれている（枚の真ん中の帯の明るさ ≥ %.0f・タイトルで止めた旗が残らない）" % WORLD_LIT_MIN,
+                      ("平均 %.1f" % wl) if wl is not None else "未測定（枚が無い）"))
             for n in ("flow_0_title.png", "flow_6_title_back.png"):
                 c = glass_corr(os.path.join(d, n))
                 R.append((c is not None and c >= GLASS_CORR_MIN, "タイトルのガラスの板が背景の絵をぼかしている（%s・板の下の帯と背景の明るさの相関 ≥ %.2f）" % (n[:-4], GLASS_CORR_MIN),

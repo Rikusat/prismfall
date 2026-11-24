@@ -777,7 +777,9 @@ void AXGearCCHUD::DrawHUD()
 		                    XGearCCCfg::FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), XGearCCCfg::FreeLookReturnName(XGearCCCfg::FreeLookReturn()),
 		                    XGearCCCfg::FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), XGearCCCfg::FreeLookSens(), Me->FreeLookStateName()), Txt);
 	}
-	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
+	// 🔴 2026-11-24: CC の入口（xgear.CCFront 1）では部屋の Esc = CC のタイトルへ（XGearShell.cpp の RequestBack）
+	Put(XGearCCFlow::Front() ? TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc タイトルへ")
+	                         : TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
 	Put(TEXT("7 採用の組 ↔ 前 ・ 8 挙動 2 ↔ 3 ・ 9 エイムの組 ・ 0 感度の段 ・ T 自由アングルの方式 ・ Y 離したときの戻り方 ・ U 自由アングルの数 ・ H 落とし口の練習（盤面 B）"), Dim);
 	if (XGearCCExt::NumBridges() > 0 || XGearCCExt::NumPlaceholders() > 0)
