@@ -54,6 +54,8 @@ public:
 	// サーバー
 	TWeakObjectPtr<AXGearCCPawn> WaveOwner;
 	FString WaveStopWhy;
+	FString WaveHitWhat, WaveSideWhat;                           // 計器: 真ん中の節が当たった物・外の節が当たった最初の物
+	int32 WaveSideDrops = 0;
 	float WaveLastCm = 0.f;
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> WaveStuckT;      // 前の面の中に残っていた秒
 	int32 WavePushedAlly = 0, WavePushedFoe = 0;                 // 計器（押した機体の数・同じ機体は 1 回）

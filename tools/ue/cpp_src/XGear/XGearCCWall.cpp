@@ -149,8 +149,9 @@ void AXGearCCWall::ServerStopWave(float Now, float AtCm, const TCHAR* Why)
 	EndTime = SolidTime + Life;
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
 	const float GE = GS ? GS->Elapsed() : 0.f;
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 進む壁が止まった（%s・進んだ %.1f m / %.1f m・押した 味方 %d・敵 %d・固まる t=%.2f・崩れる t=%.2f）"), GE, Why, WaveStopCm / 100.f, WaveMaxCm / 100.f,
-	       WavePushedAlly, WavePushedFoe, GE + Settle, GE + Settle + Life);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 進む壁が止まった（%s%s%s・進んだ %.1f m / %.1f m・押した 味方 %d・敵 %d・外の節が落ちた %d〔%s〕・残りの節 %d・固まる t=%.2f・崩れる t=%.2f）"), GE, Why,
+	       WaveHitWhat.IsEmpty() ? TEXT("") : TEXT(" = "), *WaveHitWhat, WaveStopCm / 100.f, WaveMaxCm / 100.f,
+	       WavePushedAlly, WavePushedFoe, WaveSideDrops, WaveSideWhat.IsEmpty() ? TEXT("—") : *WaveSideWhat, FMath::CountBits(uint64(Mask)), GE + Settle, GE + Settle + Life);
 	ForceNetUpdate();
 }
 
@@ -277,19 +278,30 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			}
 			if (!Why && (Mask & 4) == 0) { Why = TEXT("真ん中の床が無い・段差・動く物の上"); }
 			const float Span = WaveHalfSpanCm();
-			// 進む先の世界の物（柱・柵・ほかの壁）= 壁の箱を進む分だけ掃く（床から 0.5 m 上 〜 4.5 m）
+			// 進む先の世界の物 = 生きている節ごとに、節の箱を進む分だけ掃く（床から 0.5 m 上 〜 4.5 m）。
+			//   真ん中の節が当たった = 壁がそこで止まる / 外の節が当たった = その節だけ落ちる（狭い道の柵・柱の脇 = 道の幅で外の節が無くなる）
 			if (!Why && Dist > WaveLastCm + 0.5f)
 			{
 				FCollisionObjectQueryParams Obj;
 				Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCWaveSweep), false, this);
-				const FVector A(WaveOrigin.X + Dir.X * WaveLastCm, WaveOrigin.Y + Dir.Y * WaveLastCm, WaveFloorZ + 250.f);
-				const FVector B(Ctr.X, Ctr.Y, WaveFloorZ + 250.f);
-				FHitResult Hs;
-				if (W->SweepSingleByObjectType(Hs, A, B, FQuat(FRotator(0.f, WaveYaw, 0.f)), Obj, FCollisionShape::MakeBox(FVector(HalfT, FMath::Max(Span - 20.f, 50.f), 200.f)), Q))
+				const FQuat Qr(FRotator(0.f, WaveYaw, 0.f));
+				for (int32 i = 0; i < NodeN && !Why; ++i)
 				{
-					Why = TEXT("進む先に世界の物");
-					StopAt = WaveLastCm + float((B - A).Size()) * FMath::Clamp(Hs.Time, 0.f, 1.f);
+					if ((Mask & (1 << i)) == 0) { continue; }
+					const FVector Off = NodeOffsetCm(i, WaveYaw);
+					const FVector A = FVector(WaveOrigin.X + Dir.X * WaveLastCm, WaveOrigin.Y + Dir.Y * WaveLastCm, WaveFloorZ + 250.f) + Off;
+					const FVector B = FVector(Ctr.X, Ctr.Y, WaveFloorZ + 250.f) + Off;
+					FHitResult Hs;
+					if (!W->SweepSingleByObjectType(Hs, A, B, Qr, Obj, FCollisionShape::MakeBox(FVector(HalfT, Skill::WallNodeWM * 50.f - 15.f, 200.f)), Q)) { continue; }
+					const FString What = Hs.GetActor() ? Hs.GetActor()->GetName() : FString(TEXT("—"));
+					if (i == 2)
+					{
+						Why = TEXT("進む先に世界の物");
+						WaveHitWhat = What;
+						StopAt = WaveLastCm + float((B - A).Size()) * FMath::Clamp(Hs.Time, 0.f, 1.f);
+					}
+					else { Mask &= ~uint8(1 << i); ++WaveSideDrops; if (WaveSideWhat.IsEmpty()) { WaveSideWhat = What; } }
 				}
 			}
 			// 押している機体: 押せない（中に残る）・押す先に床が無い（落とさない）= 止まる
