@@ -1,0 +1,11 @@
+== C:/xgear_tools/ui/seqA/ue.log（段 3）
+  段 0 見え 5 ｜ 3148 フレーム・33.6 秒 ｜ frame 10.687・game 5.809・render 10.551・gpu 10.011 ms ｜ 33 ms 超 1
+  段 1 見え 6 ｜ 3093 フレーム・34.0 秒 ｜ frame 10.997・game 5.931・render 10.965・gpu 10.438 ms ｜ 33 ms 超 0
+  段 2 見え 5 ｜ 3280 フレーム・34.0 秒 ｜ frame 10.368・game 6.477・render 10.320・gpu 9.794 ms ｜ 33 ms 超 1
+== C:/xgear_tools/ui/seqB/ue.log（段 3）
+  段 0 見え 6 ｜ 2995 フレーム・33.7 秒 ｜ frame 11.263・game 5.724・render 11.119・gpu 10.579 ms ｜ 33 ms 超 1
+  段 1 見え 5 ｜ 2979 フレーム・34.0 秒 ｜ frame 11.414・game 6.082・render 11.351・gpu 10.840 ms ｜ 33 ms 超 1
+  段 2 見え 6 ｜ 2971 フレーム・34.0 秒 ｜ frame 11.447・game 6.364・render 11.393・gpu 10.867 ms ｜ 33 ms 超 1
+== 見えごとの平均（全部の段・フレームの数で重み）
+  見え 5 ｜ 段 3・9407 フレーム ｜ frame 10.806・game 6.128・render 10.724・gpu 10.198 ms ｜ 33 ms 超 3
+  見え 6 ｜ 段 3・9059 フレーム ｜ frame 11.233・game 6.005・render 11.156・gpu 10.625 ms ｜ 33 ms 超 2
