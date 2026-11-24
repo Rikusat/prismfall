@@ -37,7 +37,13 @@ def dmax(a, b):
 
 
 def grow(m, n):
-    return np.asarray(Image.fromarray(np.where(m, 255, 0).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(n * 2 + 1))) > 0 if n > 0 else m
+    """形を n 画素広げる（四角の広げ）。🔴 PIL の MaxFilter は窓が大きいと遅い（窓 55 で 1 回 10 秒ほど = 1 本の読みが 6 分を越えた）= 窓 3 を n 回（同じ結果）"""
+    if n <= 0:
+        return m
+    im = Image.fromarray(np.where(m, 255, 0).astype(np.uint8), "L")
+    for _ in range(n):
+        im = im.filter(ImageFilter.MaxFilter(3))
+    return np.asarray(im) > 0
 
 
 def paste(mask, sub, x, y):
