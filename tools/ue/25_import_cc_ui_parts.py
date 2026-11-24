@@ -300,7 +300,7 @@ def main():
                   [("HasArt", 1.0), ("CdK", 0.0), ("Ready", 1.0), ("Flash", 0.0), ("Dim", 0.0), ("Sweep", -1.0), ("Ult", 0.0), ("ArtZoom", 1.18), ("Pad", 1.22)],
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
-                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v4-%s" % (",".join("%.4f" % v for v in hb + hc)))
+                  [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v5-%s" % (",".join("%.4f" % v for v in hb + hc)))
     # 🔴 見え 6: ガラスの板の材（板が 1 枚でも在れば作る。無い = 作らない = HUD は見え 5 の板で描く）
     glass = [p for p in man["parts"] if p.get("kind") in ("glass", "glass5")]
     if glass:

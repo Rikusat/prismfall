@@ -532,3 +532,5 @@
     🔴 走らせかけ = ビルド b_glass2（印 C:/xgear_tools/board/b_glass2.done）。次 = [B7-6] の ③ 以降。
 [B7-8] ビルド b_glass2 = 通った（03:10・コミット 7465d86）。prep = U51 の薄い残りを切った（芯から離れた画素 9.59%・最大 0.024 → 0）。部品の段の監査 = 11 部品 ✅・selftest = 陰性対照 3 種（薄いにじみ U88・芯の外へ出るぼかし U83・芯の無い板 U89）とも名指しで落ちる・巻き込み 0。
     🔴 走らせかけ = content 25 の 1 回目（c_glass2a）。次 = 2 回目（c_glass2b）→ 監査のラン aud6b・audneg → [B7-1] の ⑥ 以降。
+[B7-9] content 25 × 2 = 通った（03:12 c_glass2a = U51 を 1 枚取り込み直し / 03:14 c_glass2b = 取り込み 0・M_CC_UI_Skill を作り直した〔skill-v5 = 取り込み直した U51 を指し直すため版を上げた〕・rc 0・🔴 0）。
+    🔴 走らせかけ = 監査のラン aud6b（見え 6・b_glass2）。次 = audneg（+ xgear.CCHudAuditBad 1）→ 読む（--screen・audneg は --expect-bad U88）→ [B7-1] の ⑥ 以降（D の画・重さ・ゲート・監査役・docs・報告）。
