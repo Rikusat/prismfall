@@ -462,10 +462,14 @@ namespace
 			// 🔴 §5t: 右クリック = 透明（削れて逃げる・遠くの的へ寄る）。寄る間は撃たない（撃つと解ける）
 			if (bAltB)
 			{
-				const bool bEscape = HpK < 0.5f && Me.HurtAgo < 3.f;
-				const bool bSneak = Tg && TgDist > 45.f && TgDist < 90.f && !Me.bInOwnBase;   // on1: 武器（アーク散弾 45 m）の届かない間だけ透明で寄る = 届いたら撃つ
+				// 🔴 on2: 前の決まりでは 1 回も入らなかった（逃げる =「3 秒以内に撃たれた」と規則の「撃たれて 3 秒は入れない」が両立しない /
+				//    寄る = 的は武器の届く 45 m の内からしか選ばれない）→ 逃げる = 削れた（3 秒の待ちは規則が止める）/ 寄る = 撃てる的が無く、見えている敵が 30〜90 m
+				float NearFoe = 1e9f;
+				for (const FFoe& F : V.Foes) { if (F.bLos) { NearFoe = FMath::Min(NearFoe, Dist(F.Pos, Me.Pos)); } }
+				const bool bEscape = HpK < 0.45f;
+				const bool bSneak = !Tg && NearFoe >= 30.f && NearFoe <= 90.f && !Me.bInOwnBase;
 				M.bHoldAlt = (bEscape || bSneak) && Me.AltLockIn <= 0.f && Me.EN > (M.bHoldAlt ? 3.f : 30.f);
-				if (M.bHoldAlt && !bEscape) { bOutNoFire = true; }
+				if (M.bHoldAlt) { bOutNoFire = true; }   // 透明の間は撃たない（撃つと解ける）
 			}
 			break;
 		}
