@@ -742,7 +742,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		if ((V.W.Bits5t & 9) == 9 && Me.Role == 0 && Me.bAltOn && TgDist > 20.f)
 		{
 			// 🔴 §5t: スコープの bot の代わりの作り = 揺れ × ScopeBotNoiseK（乱数を引く数は同じ 2 つ）。🔴 /fp:fast = 前の式（下）には掛け算を足さない（ビット 0 で前と同じ結果）
-			const float Na = P.AimNoiseDeg * Alt::ScopeBotNoiseK;
+			const float Na = P.AimNoiseDeg * V.W.ScopeNoiseK;
 			M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + Na * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
 			M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * Na * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
 		}

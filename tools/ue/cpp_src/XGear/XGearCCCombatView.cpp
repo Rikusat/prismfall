@@ -587,8 +587,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
 					const bool bLive = GSv->Now() >= Fd.StartTime;
-					FLinearColor Cr = FLinearColor(Tcf.R * 0.55f + 0.45f, Tcf.G * 0.55f + 0.45f, Tcf.B * 0.55f + 0.45f, 1.f) * (bLive ? 7.f : 3.f);
-					Cr.A = bLive ? 0.75f : 0.35f;
+					FLinearColor Cr = FLinearColor(Tcf.R * 0.8f + 0.1f, Tcf.G * 0.8f + 0.1f, Tcf.B * 0.8f + 0.1f, 1.f) * (bLive ? 2.2f : 1.2f);   // 枚 vfx1: × 7 は白い帯に写った = チームの色が残る明るさへ
+					Cr.A = bLive ? 0.60f : 0.30f;
 					const float Yr = FMath::DegreesToRadians(Fd.Yaw);
 					const FVector Dw(FMath::Cos(Yr), FMath::Sin(Yr), 0.f), Pw(-Dw.Y, Dw.X, 0.f);
 					const FVector S0 = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);

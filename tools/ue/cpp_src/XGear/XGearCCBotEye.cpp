@@ -14,6 +14,7 @@
 #include "XGearCCWall.h"
 #include "XGearCCExt.h"
 #include "XGearCCTuning.h"
+#include "XGearCCCfg.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
@@ -109,6 +110,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	Out.bOvertime = GS->Phase == EXGearCCPhase::Overtime;
 	Out.ScoreMine = GS->Score(Team);
 	Out.Bits5t = GS->Rule5t;   // 🔴 docs/78 §5t（全員に配られた規則のビット）
+	Out.ScopeNoiseK = XGearCCCfg::AltP(TEXT("ScopeBotNoiseK"), Alt::ScopeBotNoiseK);
 	Out.ScoreFoe = GS->Score(1 - Team);
 	Out.Target = GS->TargetScore;
 	Out.CoreOwn = Rel(GS->CoreOwner);

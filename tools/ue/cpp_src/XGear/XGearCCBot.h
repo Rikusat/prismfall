@@ -80,6 +80,7 @@ namespace XGearCCBot
 		bool bInPlay = false, bEndgame = false, bOvertime = false;
 		float ScoreMine = 0.f, ScoreFoe = 0.f, Target = 600.f;
 		uint8 Bits5t = 0;                       // 🔴 docs/78 §5t: 規則のビット（全員に配られた GameState::Rule5t）
+		float ScopeNoiseK = 0.6f;               // 🔴 §5t: スコープの bot の代わりの作り（狙いの揺れの倍率）= 目が xgear.CC5tP から入れる（頭は cvar を読まない）
 		int32 CoreOwn = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
 		int32 CoreCap = 0;                      // 制圧を進めている側（同じ読み）
 		float CoreProg = 0.f;
