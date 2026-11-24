@@ -9,12 +9,16 @@
                   + 枠 U51 + 使える光（枠の外側のぼかし = 枠のアルファを読む）+ 光の走り（奥の手 = 虹）
 🔴 content 22 の決まり: 在る資産を同じ名前で建て直して保存すると UE が落ちる = 中身が同じなら触らない（元の絵のハッシュを資産の印に持つ）・違えば先に消す。
 🔴 0 件の ✅ を出さない: 部品が 1 枚も無い・材が作れない = 例外で落とす。
+🔴 v2（Ric 2026-11-24 = 古い枠と紋章の撤廃）: parts.json に無い部品のテクスチャ（T_CC_U<番号>[_<枝>]・T_CC_Glint）を /Game/XGear/UI/CC から消す = 名指しで印字。
+   材（M_CC_*）と、ほかの道具が作る T_CC_（効果の絵ほか = この置き場の外）には触らない。消すのは材を作り直した後（材の既定の絵が消える物を指さない）
 """
 import json
 import os
+import re
 import unreal
 
-VER = "v1"
+VER = "v1"   # テクスチャの印（sha + VER）= 変えると全部を取り込み直す。消す工程は印を変えずに足した（スクリプトの版 = 下の SCRIPT_VER）
+SCRIPT_VER = "v2"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 SRC = os.path.join(REPO, "assets", "ui", "core_conquest", "_game")
 DST = "/Game/XGear/UI/CC"
@@ -244,8 +248,30 @@ def make_material(name, hlsl, scalars, vectors, textures, mver):
     return True
 
 
+PART_RE = re.compile(r"^T_CC_(U\d\d(_\w+)?|Glint)$")
+
+
+def delete_orphans(man):
+    """parts.json に無い部品のテクスチャを消す（撤廃した部品の取り込み）。名指しで印字・消せない = 例外で落とす（黙って残さない）"""
+    want = {f["name"] for p in man["parts"] for f in p["files"]}
+    gone, kept = [], 0
+    for path in sorted(eal.list_assets(DST, recursive=False, include_folder=False)):
+        name = path.split("/")[-1].split(".")[0]
+        if not PART_RE.match(name):
+            continue
+        if name in want:
+            kept += 1
+            continue
+        full = f"{DST}/{name}"
+        if not eal.delete_asset(full):
+            raise RuntimeError(f"🔴 消せない: {full}")
+        gone.append(name)
+    unreal.log_warning(f"[CC-UI] 表から外れた部品のテクスチャを消した: {' '.join(gone) if gone else 'なし（0 枚）'} ｜ 残した部品 {kept} 枚")
+    return gone
+
+
 def main():
-    unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} START ===")
+    unreal.log_warning(f"=== 25_import_cc_ui_parts {SCRIPT_VER} START ===")
     man_p = os.path.join(SRC, "parts.json")
     if not os.path.exists(man_p):
         raise RuntimeError(f"🔴 parts.json が無い: {man_p}（tools/ui/xgear_ui_prep.py を先に）")
@@ -264,7 +290,8 @@ def main():
                   [("PlateCol", (0.010, 0.016, 0.060, 0.92)), ("GlowCol", (0.80, 0.93, 1.0, 1.0)),
                    ("Hole", (hb[0], hb[1], hb[2], hb[3])), ("HoleCh", (hc[0], hc[1], hc[2], hc[3]))],
                   [("Art", f"{DST}/T_CC_U21"), ("Frame", f"{DST}/T_CC_U51")], "skill-v4-%s" % (",".join("%.4f" % v for v in hb + hc)))
-    unreal.log_warning(f"=== 25_import_cc_ui_parts {VER} END（正常終了・保存済み）===")
+    delete_orphans(man)
+    unreal.log_warning(f"=== 25_import_cc_ui_parts {SCRIPT_VER} END（正常終了・保存済み）===")
 
 
 main()

@@ -17,6 +17,7 @@ class XGEAR5_API AXGearCCHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 	static void RequestAreaLog(const FString& Tag);   // 🔴 β P2（§5v-2）: 次のフレームの UI の面積を名前つきで記録（撮る口が枚の名前で呼ぶ = GameMode から）
+	static const TCHAR* LookRoleMark(int32 R);        // 🔴 Ric 2026-11-24: 役の印の部品（= その役の右クリックの絵 U46〜U50・紋章は撤廃）
 private:
 	void DrawFlowOverlay(class AXGearCCPawn* Me);   // 🔴 段 6: CORE CONQUEST の導線の画面（XGearCCFlow の段を読む）
 	// 🔴 段 6（docs/89 §7.2）: 中央上の知らせの行（2.5 秒ずつ順に）。配られた試合の状態の変わり目を手元で拾う
@@ -58,7 +59,13 @@ private:
 	void DrawPartsTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawPartsSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void LookKillMarkAt(float X, float Y, float R, float Alpha);   // 世界に付く撃破の印（部品 U65）
-	void LookNineAt(float X, float Y, float W, float H, const TCHAR* Id);   // 部品の枠（U55 = 警告の帯・横に伸ばす）を描く一覧へ
+	// 🔴 Ric 2026-11-24（古い枠の撤廃・枠が要る画面は当面ガラスの板）: 導線の画面（ロール選択・リザルト）を描く一覧へ
+	void LookOverlayBegin();   // このフレームの試合の HUD の分を捨てて、上に重なる画面だけを一覧に入れる
+	void LookGlassAt(float X, float Y, float W, float H, float Rad, const FLinearColor& Edge, float A = -1.f, bool bBlur = true,
+	                 const FLinearColor& Base = FLinearColor(0.010f, 0.016f, 0.045f, 1.f));   // ガラスの板（見え 4 の板）
+	void LookLineAt(float X0, float Y0, float X1, float Y1, const FLinearColor& Col, float Th);   // 線を一覧へ（一覧が無い = キャンバス）
+	bool bLookOverlayList = false;   // このフレーム、導線の画面が一覧を使った（LookFrameEnd が空にせず渡す）
+	void DrawPartsSheet();           // 🔴 確かめ（xgear.CCHudPartSheet 1）: 右クリックの絵を枠に入れた並べ（docs/94 §2.10 の見本 RMB_in_U51C_A4 と同じ並べ）+ スキル 15 枠
 	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u・xgear.CCHudLook 4）: ガラスの見え（本体 = XGearCCHUDLook.cpp の DrawGlass*）
 	bool LookIsGlass() const;
 	void DrawGlassTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);

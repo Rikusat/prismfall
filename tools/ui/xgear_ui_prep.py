@@ -7,17 +7,19 @@
   py -3 -X utf8 tools/ui/xgear_ui_prep.py --sheet <png> 出来た物を並べた見本（目で見る用）
 
 入力 = assets/ui/core_conquest/<群>/U<番号>_*.png（Ric が置いた原本 = 書き換えない・消さない）
+  🔴 置き場（Ric 2026-11-24）: スキル U21〜U35 = icon_skill/ の直下 / 右クリック U46〜U50 = icon_skill/new_ability/ / 特性 U36〜U40 = trait/ / スキルの枠 U51 = frame/
 出力 = assets/ui/core_conquest/_game/T_CC_<ID>[_L|_R].png + parts.json（UE の content 25 が読む）
   🔴 原本は 1254 四方・1536×1024 など大きい（1 枚 0.6〜2 MB）。UE には使う大きさの 2 倍前後へ縮めて入れる（テクスチャの数と大きさ = parts.json と報告）。
+  🔴 表から外れた部品（Ric の撤廃）の写しは _game/ から消す（名指しで印字）= UE の content 25 も parts.json に無い T_CC_ の取り込みを消す
 
 整え方（部品の種類ごと）:
-  art   … スキルの絵。外接の箱で切る（不透明の外接の箱 + 余白 2%）→ 192 px。🔴 色は替えない（チームの色を持たない = docs/94 §1）
-  icon  … 紋章・状態・地図の印。外接の箱で切る → 長い辺 160 / 96 / 64 px。色は UE の材が明るさから付け替える（掛け算だと赤で黒く濁る）
+  art   … スキルの絵・特性・右クリックの絵（= 役の印も兼ねる）。外接の箱で切る（不透明の外接の箱 + 余白 2%）→ 256 px。🔴 色は替えない（チームの色を持たない = docs/94 §1）
+  icon  … 状態・地図の印。外接の箱で切る → 長い辺 128 / 64 px。色は UE の材が明るさから付け替える（掛け算だと赤で黒く濁る）
   frame … スキルの枠 U51（256 px）・地図の枠 U61（512 px）= 伸ばさない。穴（囲まれた透明の面）の箱と 4 隅の落としを測って parts.json へ
-  nine  … 9 スライスで伸ばす枠（U52・U54・U55・U71）。🔴 伸ばす帯は一様にする（列ごと・行ごとの中央値）= 焼き込みの光の点（U52 の上下の辺の真ん中ほか）が
-          伸びて筋にならない（Ric 2026-11-23「U52 は光の点を伸ばす範囲から外すか、点を消してマテリアルの光に置き換える」= 点を消して、光は UE が固定の大きさで足す）
-  split … U53 = 真ん中の紋章の口を伸ばさない = 左右の半分に分けて、それぞれ 9 スライス（紋章の半分は余白の内）
-  wide  … 勝ち / 負けの帯（U72・U73）= 伸ばさない・幅 1024
+  nine  … 9 スライスで伸ばす枠（🔴 2026-11-24 に前の枠は撤廃 = 今は表に無い。U81〜U89 のガラスの板が届いたらここで受ける）。
+          🔴 伸ばす帯は一様にする（列ごと・行ごとの中央値）= 焼き込みの光の点が伸びて筋にならない
+  split … 真ん中の口を伸ばさない枠 = 左右の半分に分けて、それぞれ 9 スライス（今は表に無い）
+  wide  … 伸ばさない横長の絵・幅 1024（今は表に無い）
 縮め方 = 乗算済みアルファで縮める（透明の画素の黒が光の縁へにじまない）→ 透明の画素の色は近くの不透明の色で埋める（UE の双線形の補間で黒い縁が出ない）。
 """
 import argparse
@@ -32,32 +34,21 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BASE = os.path.join(ROOT, "assets", "ui", "core_conquest")
 OUT = os.path.join(BASE, "_game")
-VER = "v4"
-GROUPS = ["icon_skill", "icon_role", "icon_status", "frame", "map", "misc"]
+VER = "v5"   # 🔴 v5（Ric 2026-11-24）: 古い枠と紋章を撤廃（表から外した）・置き場 trait/ と icon_skill/new_ability/ を足した・光の点（自機の板の枠の付属）を外した
+GROUPS = ["icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame", "map", "misc"]
 
 # ID → (種類, 長い辺 px, 9 スライスの余白（外接の箱の比 L, T, R, B）)
 SPEC = {}
-# 🔴 大きさの決め方（v3）: 正方形の物（絵・紋章・状態・印・スキルの枠・地図の枠）= 2 の累乗の正方形へ真ん中に置く = UE でミップを作れる
-#    （画面では 30〜90 px に縮めて描く = ミップが無いと細い線がざらつく）。9 スライスの枠・帯 = 1080p で描く大きさの 1.5 倍前後（ミップなし・2 の累乗でない）
-for i in list(range(21, 41)) + [46]:
+# 🔴 大きさの決め方（v3）: 正方形の物（絵・状態・印・スキルの枠・地図の枠）= 2 の累乗の正方形へ真ん中に置く = UE でミップを作れる
+#    （画面では 30〜90 px に縮めて描く = ミップが無いと細い線がざらつく）
+for i in list(range(21, 41)) + list(range(46, 51)):   # スキル 15・特性 5・右クリック 5（= 役の印）
     SPEC["U%d" % i] = ("art", 256, None)
-for i in range(11, 16):
-    SPEC["U%d" % i] = ("icon", 256, None)
 for i in range(41, 46):
     SPEC["U%d" % i] = ("icon", 128, None)
 SPEC.update({
     "U62": ("icon", 128, None), "U63": ("icon", 128, None), "U64": ("icon", 64, None), "U65": ("icon", 128, None),
-    "U51": ("frame", 256, None),
+    "U51": ("frame", 256, None),   # スキルの枠 = 案 C（frame/U51_frame_skill_new.png）
     "U61": ("frame", 512, None),
-    # 9 スライスの切り線 = 枠の飾り（隅の結晶・光のたまり）の外。目盛りの見本（外接の箱の 10% ごと）で決めた
-    #   🔴 伸ばすのは 1 つの向きだけ（横の枠 = 高さは元の比のまま描く・縦の枠 U71 = 幅は元の比のまま）= 伸ばさない向きの余白は 0.5 / 0.5（真ん中の帯なし）
-    #      伸ばさない向きの帯を一様にすると、縦の辺の光のたまり・U53 の紋章の真ん中を消してしまう（最初の版で U53 の紋章が欠けた = 見本で見つけた）
-    "U52": ("nine", 512, (0.30, 0.50, 0.30, 0.50)),
-    "U54": ("nine", 320, (0.34, 0.50, 0.16, 0.50)),
-    "U55": ("nine", 512, (0.16, 0.50, 0.16, 0.50)),
-    "U71": ("nine", 768, (0.50, 0.17, 0.50, 0.17)),   # 縦にだけ伸ばす（上下の真ん中の飾りを伸ばさない）= 幅は元のまま
-    "U53": ("split", 640, (0.085, 0.50, 0.37, 0.50)),  # 左の半分の余白（L = 端の飾り・R = 紋章の左の端 0.37 から真ん中まで）。右の半分は鏡
-    "U72": ("wide", 1024, None), "U73": ("wide", 1024, None),
 })
 
 
@@ -174,7 +165,7 @@ def hole_box(a, thr=0.35):
     return {"box": [x0 / w, y0 / h, x1 / w, y1 / h], "chamfer": [round(c, 4) for c in ch], "share": round(float(hole.mean()), 4)}
 
 
-FILL_IDS = ("U52", "U61")   # 穴の塗り（T_CC_<ID>_Fill）を作る枠 = 暗い板を穴の形で描く（四角い板は角が枠の外へはみ出す = §5u の (d)）
+FILL_IDS = ("U61",)   # 穴の塗り（T_CC_<ID>_Fill）を作る枠 = 暗い板を穴の形で描く（四角い板は角が枠の外へはみ出す = §5u の (d)）
 
 
 def hole_fill(a, thr=0.35, grow=6, info=None):
@@ -276,21 +267,6 @@ def build_one(uid, src):
     return meta
 
 
-def glint():
-    """光の点（U52 の上下の辺の真ん中ほか・焼き込みの点の代わりに UE が固定の大きさで描く）= 横長のやわらかい光"""
-    w, h = 128, 32
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    dx, dy = (xx - (w - 1) / 2) / (w / 2), (yy - (h - 1) / 2) / (h / 2)
-    core = np.exp(-(dx * dx * 2.2 + dy * dy * 9.0))
-    streak = np.exp(-(dy * dy * 40.0)) * np.exp(-np.abs(dx) * 2.0)
-    al = np.clip(core * 0.85 + streak * 0.6, 0, 1)
-    col = np.stack([0.55 + 0.45 * core, 0.85 + 0.15 * core, np.ones_like(core)], -1)
-    a = np.concatenate([col, al[..., None]], -1).astype(np.float32)
-    p = os.path.join(OUT, "T_CC_Glint.png")
-    save_png(a, p)
-    return {"id": "GLINT", "kind": "gen", "files": [{"name": "T_CC_Glint", "w": w, "h": h, "kb": os.path.getsize(p) // 1024, "sha": sha(p)[:16]}]}
-
-
 def run(force=False):
     os.makedirs(OUT, exist_ok=True)
     man_p = os.path.join(OUT, "parts.json")
@@ -317,20 +293,25 @@ def run(force=False):
             continue
         parts.append(build_one(uid, src[uid]))
         n_new += 1
-    parts.append(glint())
     missing = sorted(u for u in SPEC if u not in src)
     man = {"ver": VER, "parts": parts, "missing": missing,
            "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"}
     json.dump(man, open(man_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    # 🔴 Ric 2026-11-24: 表から外れた部品の写し（_game/ の T_CC_*.png で parts.json に無い物）を消す = UE の 25 が探さない・作り直さない。名指しで印字（黙って消さない）
+    keep = {f["name"] + ".png" for p in parts for f in p["files"]}
+    gone = sorted(fn for fn in os.listdir(OUT) if fn.startswith("T_CC_") and fn.lower().endswith(".png") and fn not in keep)
+    for fn in gone:
+        os.remove(os.path.join(OUT, fn))
     nf = sum(len(p["files"]) for p in parts)
     kb = sum(f["kb"] for p in parts for f in p["files"])
     px = sum(f["w"] * f["h"] for p in parts for f in p["files"])
     print("[UI-PREP] %s 部品 %d（作った %d・前と同じで書かなかった %d）・テクスチャ %d 枚・PNG 計 %d KB・画素 計 %.2f M（圧縮なしの RGBA なら %.1f MB）"
           % (VER, len(parts), n_new, n_keep, nf, kb, px / 1e6, px * 4 / 1048576.0))
+    print("[UI-PREP] 表から外れた写しを消した: %s" % (" ".join(gone) if gone else "なし（0 枚）"))
     if missing:
         print("[UI-PREP] まだ無い（今の線と面の形のまま）: " + " ".join(missing))
     if unknown:
-        print("[UI-PREP] 🔴 表に無い ID（整えなかった）: " + " ".join(unknown))
+        print("[UI-PREP] 表に無い ID の絵が置き場に在る（整えない・UE に入れない = 使わない。撤廃した部品なら置き場から外す）: " + " ".join(unknown))
     return 0
 
 

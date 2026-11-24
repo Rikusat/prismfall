@@ -5,9 +5,11 @@
   py -3 -X utf8 tools/ui/xgear_ui_accept.py --selftest 陰性対照（わざと壊した絵が落ちるか）
 
 置き場 = assets/ui/core_conquest/<群>/U<番号>_<名前>.png（docs/94 §0-6）
+  🔴 Ric 2026-11-24: スキル U21〜U35 = icon_skill/ の直下 / 右クリック U46〜U50 = icon_skill/new_ability/（docs/94 の new/ は誤り）/ 特性 U36〜U40 = trait/ / スキルの枠 U51 = frame/U51_frame_skill_new.png
+  🔴 Ric 2026-11-24: 古い枠（自機の板・得点の板・名札・警告の帯・ロール選択の札・決着の帯）と紋章は撤廃 = 表から外した（置き場に残っていれば「表に無い」で名指し）
 確かめる物（docs/94 §3）:
   名前  … ID が表に在る・群の置き場が合う
-  大きさ … 正方形 1024（アイコン・紋章・印）/ 横長 1536×1024（枠）/ 縦長 1024×1536（U71）
+  大きさ … 正方形 1024（アイコン・印・枠）
   透過  … アルファが在る・四隅が透明。無いときは「黒の単色の背景か」を見る（黒なら CC が抜ける = ⚠）
   欠け  … 絵が画面の端に触れていない（余白 ≥ 2%）。枠（9 スライス）は端に触れてよい
   中抜き … 枠は中が空 = 絵の外接の箱の中で、外とつながらない（囲まれた）透明の面が箱の 25% 以上
@@ -34,35 +36,30 @@ BASE = os.path.join(ROOT, "assets", "ui", "core_conquest")
 SQ, WIDE, TALL, ANY = "sq", "wide", "tall", "any"
 # ID → (群, 形, 枠か（中抜き・端に触れてよい）, 使う大きさ px（縮めた後の長い辺）, 物)
 SPEC = {"U00": ("style", ANY, False, 0, "様式の見本")}
-for i, n in zip(range(11, 16), ["アサルト", "ディフェンダー", "サポート", "オペレーター", "ジャマー"]):
-    SPEC["U%d" % i] = ("icon_role", SQ, False, 256, "紋章 " + n)
 _SK = ["アサルト Q ブレードラッシュ", "アサルト E アーマーブレイク", "アサルト F ゲートインパクト",
        "ディフェンダー Q 結晶の壁", "ディフェンダー E 結晶の天蓋", "ディフェンダー F アンカーフィールド",
        "サポート Q リペアビーム", "サポート E スタンビーム", "サポート F リカバリーフィールド",
        "オペレーター Q リコンスキャン", "オペレーター E 追尾ドローン", "オペレーター F サテライトレイ",
-       "ジャマー Q 影分身", "ジャマー E ジャミングパルス", "ジャマー F ミラージュ",
-       "特性 追い風", "特性 守りの構え", "特性 自己修復", "特性 終盤の過負荷", "特性 薄い影"]
-for i, n in zip(range(21, 41), _SK):
+       "ジャマー Q 影分身", "ジャマー E ジャミングパルス", "ジャマー F ミラージュ"]
+for i, n in zip(range(21, 36), _SK):
     SPEC["U%d" % i] = ("icon_skill", SQ, False, 256, n)
-SPEC["U46"] = ("icon_skill", SQ, False, 256, "オペレーター 右クリック 飛行")
+for i, n in zip(range(36, 41), ["アサルトの特性 追い風", "ディフェンダーの特性 守りの構え", "サポートの特性 自己修復", "オペレーターの特性 終盤の過負荷", "ジャマーの特性 薄い影"]):
+    SPEC["U%d" % i] = ("trait", SQ, False, 256, n)
+# 右クリック（docs/94 §2.10）= 役の印も兼ねる（Ric 2026-11-24: 役の印は当面その役の右クリックの絵）
+for i, n in zip(range(46, 51), ["オペレーター 右クリック 飛行", "アサルト 右クリック スコープ", "ディフェンダー 右クリック バリア",
+                                "サポート 右クリック マジックディメンション（追い風の道）", "ジャマー 右クリック 透明化"]):
+    SPEC["U%d" % i] = ("icon_skill/new_ability", SQ, False, 256, n)
 for i, n in zip(range(41, 46), ["麻痺", "減速", "封印", "破甲", "見られている（印）"]):   # U45 = Ric 2026-11-23 の追記（docs/94 §2.4）
     SPEC["U%d" % i] = ("icon_status", SQ, False, 128, "状態 " + n)
 SPEC.update({
-    "U51": ("frame", SQ, True, 256, "スキルの枠"),
-    "U52": ("frame", WIDE, True, 1024, "自機の板の飾り"),
-    "U53": ("frame", WIDE, True, 1024, "上の得点の板の飾り"),
-    "U54": ("frame", WIDE, True, 512, "味方の一覧の札"),
-    "U55": ("frame", WIDE, True, 1024, "警告の帯"),
+    "U51": ("frame", SQ, True, 256, "スキルの枠（案 C）"),
     "U61": ("map", SQ, True, 512, "地図の枠"),
     "U62": ("map", SQ, False, 64, "コアの印"),
     "U63": ("map", SQ, False, 64, "サブ拠点の印"),
     "U64": ("map", SQ, False, 64, "自機の印"),
     "U65": ("map", SQ, False, 128, "撃破の印"),
-    "U71": (("frame", "misc"), TALL, True, 1024, "ロール選択の札の枠"),   # Ric は frame/ に置いた（枠の 1 つ）= どちらでも通す
-    "U72": ("misc", WIDE, False, 1024, "勝ちの帯"),
-    "U73": ("misc", WIDE, False, 1024, "負けの帯"),
 })
-GROUPS = ["style", "icon_skill", "icon_role", "icon_status", "frame", "map", "misc"]
+GROUPS = ["style", "icon_skill", "icon_skill/new_ability", "trait", "icon_status", "frame", "map", "misc"]
 WANT = {SQ: (1024, 1024), WIDE: (1536, 1024), TALL: (1024, 1536)}
 NAME_RE = re.compile(r"^(U\d\d)_[A-Za-z0-9_]+\.png$")
 
@@ -75,7 +72,7 @@ def check(path, group):
         return ("?", fn, "❌", ["名前が決まりの形でない（U<番号>_<英数字>.png）"], {})
     uid = m.group(1)
     if uid not in SPEC:
-        return (uid, fn, "❌", ["この ID は docs/94 の表に無い"], {})
+        return (uid, fn, "❌", ["この ID は受け入れの表に無い（docs/94 の表から Ric 2026-11-24 の撤廃を除いた物）= UE に入れない・撤廃した部品なら置き場から外す"], {})
     g, shape, frame, use_px, what = SPEC[uid]
     bad, warn, num = [], [], {}
     gs = g if isinstance(g, tuple) else (g,)
@@ -184,8 +181,17 @@ def report(rows):
 
 
 def selftest():
-    """陰性対照: 良い絵 2 枚は通り、壊した絵 7 枚は名指しで落ちる。"""
-    tmp = tempfile.mkdtemp(prefix="ui_accept_")
+    """陰性対照（2026-11-24 に組み直し = 撤廃した ID を使わない）: 良い絵は通り、壊した絵は名指しで落ちる。
+    枠の良し悪しは 2 つの ID（U51・U61）しか無いので、2 回に分けて確かめる（1 回目 = 良い枠 / 2 回目 = 中を塗った枠・辺の欠けた枠）。"""
+    ok1 = _selftest_pass(1)
+    ok2 = _selftest_pass(2)
+    ok = ok1 and ok2
+    print("[UI-ACCEPT] selftest %s" % ("ALL PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+def _selftest_pass(n):
+    tmp = tempfile.mkdtemp(prefix="ui_accept_%d_" % n)
     for g in GROUPS:
         os.makedirs(os.path.join(tmp, g))
 
@@ -198,7 +204,7 @@ def selftest():
         arr[y0:y1, x0:x1] = (120, 200, 255, 255)
         return arr
 
-    def frame(size=(1536, 1024), hollow=True):
+    def frame(size=(1024, 1024), hollow=True):
         w, h = size
         arr = np.zeros((h, w, 4), np.uint8)
         arr[..., :] = (90, 80, 200, 255)
@@ -210,44 +216,51 @@ def selftest():
     def save(arr, g, fn, mode="RGBA"):
         Image.fromarray(arr, "RGBA").convert(mode).save(os.path.join(tmp, g, fn))
 
-    save(icon(), "icon_skill", "U21_skill_assault_q.png")                       # 良い
-    save(frame(), "frame", "U52_player_panel.png")                              # 良い（枠）
-    save(icon(alpha=False), "icon_skill", "U22_skill_assault_e.png", "RGB")     # 黒の背景 = ⚠
-    save(icon(alpha=False, bg=(200, 200, 200)), "icon_skill", "U23_skill_assault_f.png", "RGB")  # 白の背景
-    edge = icon(pad=0.15)
-    edge[300:700, 0:400] = (120, 200, 255, 255)                                 # 左の端に触れる（四隅は透明のまま）
-    save(edge, "icon_role", "U11_role_assault.png")
-    save(icon(pad=0.40), "icon_role", "U12_role_defender.png")                  # 小さい
-    save(icon(size=(1536, 1024)), "icon_status", "U41_status_stun.png")         # 形が違う
-    save(icon(), "icon_role", "U24_skill_defender_q.png")                       # 置き場が違う
-    filled = np.zeros((1024, 1536, 4), np.uint8)
-    filled[300:720, 60:1476] = (90, 80, 200, 255)                               # 中を塗りつぶした板（外は透過・中抜きでない）
-    save(filled, "frame", "U53_score_panel.png")
-    gap = frame()
-    gap[300:720, 1300:1536] = 0                                                  # 右の辺が欠けた枠（穴が外とつながる = 囲まれた穴 0・透明の割合は高い）
-    save(gap, "frame", "U55_warning_open.png")
-    tall = frame(size=(1024, 1536))
-    save(tall, "frame", "U71_frame_rolecard.png")                               # 良い（U71 は frame/ でも通す）
-    save(icon(), "icon_status", "U45_status_marked.png")                        # 良い（U45 = Ric の追記）
-    save(icon(), "map", "U99_unknown.png")                                      # 表に無い ID
-    save(icon(), "map", "core mark.png")                                        # 名前が形でない
+    if n == 1:
+        save(icon(), "icon_skill", "U21_skill_assault_q.png")                       # 良い
+        save(frame(), "frame", "U51_frame_skill_new.png")                           # 良い（枠・frame/ の新しい名前）
+        save(frame(), "map", "U61_map_frame.png")                                   # 良い（枠）
+        save(icon(), "icon_skill/new_ability", "U46_rmb_operator_flight.png")       # 良い（右クリック = new_ability/）
+        save(icon(), "trait", "U36_trait_assault.png")                              # 良い（特性 = trait/）
+        save(icon(alpha=False), "icon_skill", "U22_skill_assault_e.png", "RGB")     # 黒の背景 = ⚠
+        save(icon(alpha=False, bg=(200, 200, 200)), "icon_skill", "U23_skill_assault_f.png", "RGB")  # 白の背景
+        edge = icon(pad=0.15)
+        edge[300:700, 0:400] = (120, 200, 255, 255)                                 # 左の端に触れる（四隅は透明のまま）
+        save(edge, "trait", "U37_trait_defender.png")
+        save(icon(pad=0.40), "trait", "U38_trait_support.png")                      # 小さい
+        save(icon(size=(1536, 1024)), "icon_status", "U41_status_stun.png")         # 形が違う
+        save(icon(), "trait", "U24_skill_defender_q.png")                           # 置き場が違う（スキルを trait/ に）
+        save(icon(), "icon_skill", "U47_rmb_assault_scope.png")                     # 置き場が違う（右クリックを icon_skill/ の直下に）
+        save(icon(), "icon_status", "U45_status_marked.png")                        # 良い（U45 = Ric の追記）
+        save(icon(), "map", "U99_unknown.png")                                      # 表に無い ID
+        save(icon(), "misc", "U98_misc_old.png")                                    # 表に無い ID（表から外れた部品が置き場に残った形）
+        save(icon(), "map", "core mark.png")                                        # 名前が形でない
+        want = {"U21": ("✅", ""), "U51": ("✅", ""), "U61": ("✅", ""), "U46": ("✅", ""), "U36": ("✅", ""),
+                "U22": ("⚠", "黒の単色"), "U23": ("❌", "背景が黒でもない"), "U37": ("❌", "端に触れている"),
+                "U38": ("❌", "絵が小さい"), "U41": ("❌", "形が違う"), "U24": ("❌", "置き場が違う"), "U47": ("❌", "置き場が違う"),
+                "U99": ("❌", "表に無い"), "U98": ("❌", "表に無い"), "?": ("❌", "名前が決まりの形でない"), "U45": ("✅", "")}
+    else:
+        filled = np.zeros((1024, 1024, 4), np.uint8)
+        filled[150:874, 60:964] = (90, 80, 200, 255)                                # 中を塗りつぶした板（外は透過・中抜きでない）
+        save(filled, "frame", "U51_frame_filled.png")
+        gap = frame()
+        gap[300:720, 900:1024] = 0                                                   # 右の辺が欠けた枠（穴が外とつながる = 囲まれた穴 0・透明の割合は高い）
+        save(gap, "map", "U61_map_open.png")
+        want = {"U51": ("❌", "中が空でない"),
+                "U61": ("❌", "中が空でない")}   # 塗りつぶしが黙って効かないと、透明の割合（約 70%）で通ってしまう = その誤りの陰性対照
     rows = scan(tmp)
     by = {}
     for uid, what, mark, why, num in rows:
         by.setdefault(uid, []).append((mark, " / ".join(why)))
     # 予想 = (印, 理由に入っているはずの言葉) = 別の理由で落ちたら通さない
-    want = {"U21": ("✅", ""), "U52": ("✅", ""), "U22": ("⚠", "黒の単色"), "U23": ("❌", "背景が黒でもない"), "U11": ("❌", "端に触れている"),
-            "U12": ("❌", "絵が小さい"), "U41": ("❌", "形が違う"), "U24": ("❌", "置き場が違う"), "U53": ("❌", "中が空でない"),
-            "U99": ("❌", "表に無い"), "?": ("❌", "名前が決まりの形でない"), "U71": ("✅", ""), "U45": ("✅", ""),
-            "U55": ("❌", "中が空でない")}   # 塗りつぶしが黙って効かないと、透明の割合（約 70%）で通ってしまう = その誤りの陰性対照
     ok = True
     for uid, (mk, word) in want.items():
         g = by.get(uid, [("(無い)", "")])[0]
         hit = g[0] == mk and word in g[1]
         ok &= hit
-        print("%s 陰性対照 %s: 予想 %s → %s %s" % ("✅" if hit else "❌", uid, mk, g[0], g[1]))
-    print("[UI-ACCEPT] selftest %s（%d 種）" % ("ALL PASS" if ok else "FAIL", len(want)))
-    return 0 if ok else 1
+        print("%s 陰性対照 %d-%s: 予想 %s → %s %s" % ("✅" if hit else "❌", n, uid, mk, g[0], g[1]))
+    print("[UI-ACCEPT] selftest の %d 回目 %s（%d 種）" % (n, "PASS" if ok else "FAIL", len(want)))
+    return ok
 
 
 def main():
