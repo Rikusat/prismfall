@@ -739,9 +739,18 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	{
 		// 狙いの揺れ = ゆっくり動くずれ（強さで大きさが変わる）
 		const float Tau = 0.6f;
-		const float NoiseK = ((V.W.Bits5t & 9) == 9 && Me.Role == 0 && Me.bAltOn && TgDist > 20.f) ? Alt::ScopeBotNoiseK : 1.f;   // 🔴 §5t: スコープの bot の代わりの作り（乱数を引く数は変えない）
-		M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + P.AimNoiseDeg * NoiseK * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
-		M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * P.AimNoiseDeg * NoiseK * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		if ((V.W.Bits5t & 9) == 9 && Me.Role == 0 && Me.bAltOn && TgDist > 20.f)
+		{
+			// 🔴 §5t: スコープの bot の代わりの作り = 揺れ × ScopeBotNoiseK（乱数を引く数は同じ 2 つ）。🔴 /fp:fast = 前の式（下）には掛け算を足さない（ビット 0 で前と同じ結果）
+			const float Na = P.AimNoiseDeg * Alt::ScopeBotNoiseK;
+			M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + Na * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+			M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * Na * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		}
+		else
+		{
+		M.NoiseYaw += (-M.NoiseYaw / Tau) * Dt + P.AimNoiseDeg * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		M.NoisePitch += (-M.NoisePitch / Tau) * Dt + 0.5f * P.AimNoiseDeg * FMath::Sqrt(2.f * Dt / Tau) * M.Rng.FRandRange(-1.f, 1.f) * 1.7f;
+		}
 		// 偏差: 見えている速度 × 弾が届くまでの秒
 		const float Tof = TgDist / FMath::Max(Wp.SpeedMps, 1.f);
 		const FVector2D Lead = Tg->Pos + Tg->Vel * (Tof * P.LeadK);

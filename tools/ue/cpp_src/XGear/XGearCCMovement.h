@@ -346,6 +346,8 @@ public:
 private:
 	float GroundZ() const;
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
+	float RoadFactor();            // 🔴 docs/78 §5t: 追い風の道の倍率（StepOnce の外）
+	void WavePush(const FVector& Cur, FVector& Delta, float Dt);   // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の外 = /fp:fast で前の式の並びを変えない）
 	void ConsumeServerInput();     // 🔴 段 2: サーバーが 1 刻みに入力を 1 つだけ使う
 	int32 ServerPlan();            // 0 = この刻みは踏まない（待つ）/ 1 = 踏む / 2 = 踏んで、もう 1 つ追い付く
 	float FallVz = 0.f;            // 床が無いときの落下の速さ cm/s

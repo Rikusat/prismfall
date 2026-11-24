@@ -1038,6 +1038,49 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	return true;
 }
 
+// 🔴 docs/78 §5t: 追い風の道 = 味方の道の上は速さの頭打ち × 倍率（いちばん大きい物）・敵の道の上は × 倍率（いちばん小さい物）
+FORCENOINLINE float UXGearCCMovement::RoadFactor()
+{
+	const FVector L0 = UpdatedComponent->GetComponentLocation();
+	float Up = 1.f, Dn = 1.f;
+	for (int32 i = 0; i < NRoad; ++i)
+	{
+		if (FMath::Abs(float(L0.Z) - RoadZCm[i]) > 600.f) { continue; }
+		const FVector2D Rel = FVector2D(L0.X, L0.Y) - RoadCm[i];
+		const float A = float(FVector2D::DotProduct(Rel, RoadDirW[i]));
+		const float Lt = FMath::Abs(float(FVector2D::DotProduct(Rel, FVector2D(-RoadDirW[i].Y, RoadDirW[i].X))));
+		if (A < 0.f || A > RoadLenCm[i] || Lt > RoadHalfWCm[i]) { continue; }
+		if (RoadK[i] >= 1.f) { Up = FMath::Max(Up, RoadK[i]); } else { Dn = FMath::Min(Dn, RoadK[i]); }
+	}
+	const float K = Up * Dn;
+	if (!FMath::IsNearlyEqual(K, 1.f)) { ++RoadSteps; }
+	if (Up > 1.f) { ++RoadUpSteps; }
+	if (Dn < 1.f) { ++RoadDnSteps; }
+	return K;
+}
+
+// 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の中から NWave > 0 の時だけ呼ぶ）。壁の進みはこの刻みの時刻へ戻して読む（WaveStepBack）
+FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta, float Dt)
+{
+	const float Ts = (FixedDt > 0.f) ? FixedDt : Dt;
+	for (int32 i = 0; i < NWave; ++i)
+	{
+		const float Dj = FMath::Max(0.f, WaveDistCm[i] - WaveSpeedCms[i] * Ts * float(WaveStepBack));
+		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
+		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
+		const float Along = float(FVector2D::DotProduct(Rel, WaveDirW[i]));
+		const float Lat = float(FVector2D::DotProduct(Rel, FVector2D(-WaveDirW[i].Y, WaveDirW[i].X)));
+		const float Zr = float(Cur.Z) - WaveZCm[i];
+		if (FMath::Abs(Lat) > WaveHalfSpanCm[i] + PushRCm || Zr < -150.f || Zr > WaveTopCm[i]) { continue; }
+		const float Need = WaveHalfThickCm[i] + PushRCm + 2.f - FMath::Abs(Along);
+		if (Need <= 0.f) { continue; }
+		const float Sg = (Along >= 0.f) ? 1.f : -1.f;   // 真ん中の面より前 = 前へ・後ろ = 後ろへ（後ろから追い越さない）
+		Delta.X += WaveDirW[i].X * Need * Sg;
+		Delta.Y += WaveDirW[i].Y * Need * Sg;
+		++WavePushSteps;
+	}
+}
+
 void UXGearCCMovement::StepOnce(float Dt)
 {
 	// 🔴 段 3: 動けない = この刻みの間だけ入力を捨ててブレーキ（サーバーも予測も同じ）。入力の欄そのものは書き潰さない = 刻みの終わりに戻す（監査 B-2:
@@ -1052,27 +1095,10 @@ void UXGearCCMovement::StepOnce(float Dt)
 		const FVector L0 = UpdatedComponent->GetComponentLocation();
 		for (int32 i = 0; i < NSlow; ++i) { if (FMath::Abs(float(L0.Z) - SlowZCm[i]) <= 600.f && FVector2D::DistSquared(FVector2D(L0.X, L0.Y), SlowCm[i]) <= SlowRCm[i] * SlowRCm[i]) { bInSlowField = true; break; } }
 	}
-	// 🔴 docs/78 §5t: 追い風の道 = 味方の道の上は速さの頭打ち × 倍率（いちばん大きい物）・敵の道の上は × 倍率（いちばん小さい物）
-	RoadKStep = 1.f;
-	if (NRoad > 0 && UpdatedComponent)
-	{
-		const FVector L0 = UpdatedComponent->GetComponentLocation();
-		float Up = 1.f, Dn = 1.f;
-		for (int32 i = 0; i < NRoad; ++i)
-		{
-			if (FMath::Abs(float(L0.Z) - RoadZCm[i]) > 600.f) { continue; }
-			const FVector2D Rel = FVector2D(L0.X, L0.Y) - RoadCm[i];
-			const float A = float(FVector2D::DotProduct(Rel, RoadDirW[i]));
-			const float Lt = FMath::Abs(float(FVector2D::DotProduct(Rel, FVector2D(-RoadDirW[i].Y, RoadDirW[i].X))));
-			if (A < 0.f || A > RoadLenCm[i] || Lt > RoadHalfWCm[i]) { continue; }
-			if (RoadK[i] >= 1.f) { Up = FMath::Max(Up, RoadK[i]); } else { Dn = FMath::Min(Dn, RoadK[i]); }
-		}
-		RoadKStep = Up * Dn;
-		if (!FMath::IsNearlyEqual(RoadKStep, 1.f)) { ++RoadSteps; }
-		if (Up > 1.f) { ++RoadUpSteps; }
-		if (Dn < 1.f) { ++RoadDnSteps; }
-	}
-	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f) * RoadKStep;
+	// 🔴 docs/78 §5t: 追い風の道（/fp:fast = 前の式の並びを変えない = 道が在るときだけ別の関数）
+	RoadKStep = (NRoad > 0 && UpdatedComponent) ? RoadFactor() : 1.f;
+	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f);
+	if (RoadKStep != 1.f) { SpeedKStep *= RoadKStep; }   // 🔴 /fp:fast = 前の式に掛け算を足さない（道の上の時だけ）
 	const bool bNoBoostStep = bNoBoost || bInSlowField;
 	const bool bSkillStep = bStun || bNoBoostStep;
 	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }
@@ -1262,27 +1288,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 			++PushSteps;
 		}
 	}
-	// 🔴 docs/78 §5t: 進む壁 = 厚み（+ 自分の半径）の中に入った分を押し出す（前の側 = 進む向き・後ろの側 = 逆）。壁の進みはこの刻みの時刻へ戻して読む（WaveStepBack）
-	if (NWave > 0 && !bFrozen)
-	{
-		const float Ts = (FixedDt > 0.f) ? FixedDt : Dt;
-		for (int32 i = 0; i < NWave; ++i)
-		{
-			const float Dj = FMath::Max(0.f, WaveDistCm[i] - WaveSpeedCms[i] * Ts * float(WaveStepBack));
-			const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
-			const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
-			const float Along = float(FVector2D::DotProduct(Rel, WaveDirW[i]));
-			const float Lat = float(FVector2D::DotProduct(Rel, FVector2D(-WaveDirW[i].Y, WaveDirW[i].X)));
-			const float Zr = float(Cur.Z) - WaveZCm[i];
-			if (FMath::Abs(Lat) > WaveHalfSpanCm[i] + PushRCm || Zr < -150.f || Zr > WaveTopCm[i]) { continue; }
-			const float Need = WaveHalfThickCm[i] + PushRCm + 2.f - FMath::Abs(Along);
-			if (Need <= 0.f) { continue; }
-			const float Sg = (Along >= 0.f) ? 1.f : -1.f;   // 真ん中の面より前 = 前へ・後ろ = 後ろへ（後ろから追い越さない）
-			Delta.X += WaveDirW[i].X * Need * Sg;
-			Delta.Y += WaveDirW[i].Y * Need * Sg;
-			++WavePushSteps;
-		}
-	}
+	// 🔴 docs/78 §5t: 進む壁 = 厚み（+ 自分の半径）の中に入った分を押し出す。🔴 /fp:fast = StepOnce の式の並びを変えない = 呼ばれたときだけ走る別の関数（WavePush）
+	if (NWave > 0 && !bFrozen) { WavePush(FVector(Cur), Delta, Dt); }
 	float WantZ = float(Cur.Z);
 	bool bFlyStep = false;
 	if (bFlightRole)

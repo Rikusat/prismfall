@@ -113,7 +113,7 @@ void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* D
 		if (bIn)
 		{
 			SetHitSource(At);   // 🔴 監査 段 6 b C-4: 当たりの源 = 爆風の中心
-			const float D = ApplyDamage(T, W.Damage * W.SplashK * BalDmgK(Pr.Weapon) * Pr.DmgK, Pr.Owner.Get(), W.Name);
+			const float D = ApplyDamage(T, (Pr.DmgK != 1.f) ? W.Damage * W.SplashK * BalDmgK(Pr.Weapon) * Pr.DmgK : W.Damage * W.SplashK * BalDmgK(Pr.Weapon), Pr.Owner.Get(), W.Name);
 			if (D > 0.f && Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
 		}
 	}
@@ -300,7 +300,9 @@ void UXGearCCRules::TickCombat(float Dt)
 				// 🔴 段 4 波 3: 終盤の過負荷（オペレーターの主射撃 +40%・相が終盤から後）
 				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime) && XGearCCCfg::OperatorEndgame() != 0) ? Skill::OverloadK : 1.f;
 				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
-				const float D = ApplyDamage(T, Wp.Damage * K * OverK * BalDmgK(Pr.Weapon) * Pr.DmgK, Pr.Owner.Get(), Wp.Name);
+				float Amt = Wp.Damage * K * OverK * BalDmgK(Pr.Weapon);
+				if (Pr.DmgK != 1.f) { Amt *= Pr.DmgK; }   // 🔴 §5t: 分身の弾（/fp:fast = 前の式に掛け算を足さない）
+				const float D = ApplyDamage(T, Amt, Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
 				{
 					++ShotsHit;
@@ -314,7 +316,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				// 🔴 段 4 波 3: 追尾ドローン（敵の弾だけ削る・HP 150）
 				if (int32(Dr->Team) != Pr.Team)
 				{
-					Dr->HP -= Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK;   // 段 7 L-2: 主射撃のダメージ全部に同じ倍率
+					Dr->HP -= (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon);   // 段 7 L-2: 主射撃のダメージ全部に同じ倍率
 					if (Dr->HP <= 0.f)
 					{
 						++DronesDown;
@@ -327,7 +329,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				// 🔴 段 4 波 2: 結晶の壁の節（敵の弾だけ削る・味方の弾は止まるだけ）
 				bool bBroke = false;
-				const float Dw = Wl->DamageNode(Hit.GetComponent(), Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK, Pr.Team, bBroke);
+				const float Dw = Wl->DamageNode(Hit.GetComponent(), (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon), Pr.Team, bBroke);
 				if (Dw > 0.f) { ++WallHits; WallDamage += Dw; }
 				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
@@ -339,7 +341,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			++CanopyHits;
 			if (FieldHP.IsValidIndex(CanopyIdx))
 			{
-				FieldHP[CanopyIdx] -= Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK;
+				FieldHP[CanopyIdx] -= (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon);
 				if (FieldHP[CanopyIdx] <= 0.f)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋が割れた"), MatchT());
