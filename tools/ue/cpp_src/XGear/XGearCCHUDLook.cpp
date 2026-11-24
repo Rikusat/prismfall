@@ -535,10 +535,13 @@ void AXGearCCHUD::LookFrameEnd()
 	if (bLookOverlayList && HudList.Texts.Num() > 0)
 	{
 		static double LastMinLog = -99.0;
+		static int32 LastMinStage = -1;   // 画面が替わった最初のフレームでも出す（10 秒より短い画面 = 試合の用意・設定・ロール選択を取りこぼさない）
 		const double Now = FPlatformTime::Seconds();
-		if (Now - LastMinLog >= 10.0)
+		const int32 StNow = int32(XGearCCFlow::Stage());
+		if (Now - LastMinLog >= 10.0 || StNow != LastMinStage)
 		{
 			LastMinLog = Now;
+			LastMinStage = StNow;
 			float MinPx = TNumericLimits<float>::Max();
 			FString MinS;
 			for (const FXGearCCHudText& T : HudList.Texts) { if (T.Px < MinPx) { MinPx = T.Px; MinS = T.S; } }
@@ -2287,6 +2290,7 @@ void AXGearCCHUD::DrawFrontMenu(int32 StageIdx, AXGearCCPawn* Me)
 		HitA.Add(Act);
 	};
 	// ---- 背景 = ハローベイスンの静止画（入口の画面の外へは出さない）。試合の用意・設定は少し沈める（字の板が主）----
+	//    ガラスの板（左）は、この絵をぼかして写す（枚の画素で確かめた = 導線のゲートの「板の下の帯と背景の相関」0.99・陰性対照つき）
 	if (HasPart(TEXT("TitleBG"))) { LTex(0.f, 0.f, W, H, TEXT("TitleBG"), St == EStage::Title ? FLinearColor::White : FLinearColor(0.58f, 0.60f, 0.66f, 1.f)); }
 	else { LTile(Canvas, 0.f, 0.f, W, H, FLinearColor(0.012f, 0.016f, 0.040f, 1.f)); }
 	if (St == EStage::Title)

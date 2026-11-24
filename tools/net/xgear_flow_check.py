@@ -108,6 +108,37 @@ def walk(lines):
     return got
 
 
+GLASS_CORR_MIN = 0.60
+TITLE_BG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "ui", "core_conquest", "_game", "T_CC_TitleBG.jpg")
+
+
+def glass_corr(png):
+    """タイトルの左のガラスの板の、札の下の帯（字も札も無い所）と、背景の絵の同じ所をぼかした物の明るさの相関。
+    🔴 2026-11-24: 板のぼかしが背景の絵でなく起動の直後の世界の 1 コマを写していた（b_front4 まで）= 枚の画素で見る（ログでは分からない）。
+    帯の位置 = XGearCCHUDLook.cpp の DrawFrontMenu の比（板 = 左 0.045W・上 0.13H・幅 0.285W・高さ 0.74H / 帯 = 板の上から 0.645H〜0.725H）"""
+    try:
+        from PIL import Image, ImageFilter
+    except Exception:  # noqa: BLE001
+        return None
+    if not (os.path.exists(png) and os.path.exists(TITLE_BG)):
+        return None
+    im = Image.open(png).convert("L")
+    W, H = im.size
+    bg = Image.open(TITLE_BG).convert("L").resize((W, H)).filter(ImageFilter.GaussianBlur(max(2, round(H * 0.009))))
+    px0, py0, pw = W * 0.045, H * 0.13, W * 0.285
+    box = (int(px0 + W * 0.02), int(py0 + H * 0.645), int(px0 + pw - W * 0.02), int(py0 + H * 0.725))
+    a = list(im.crop(box).tobytes())   # L = 1 画素 1 バイト
+    b = list(bg.crop(box).tobytes())
+    n = len(a)
+    if n < 100:
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
+    sab = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    saa = sum((x - ma) ** 2 for x in a)
+    sbb = sum((y - mb) ** 2 for y in b)
+    return sab / ((saa * sbb) ** 0.5) if saa > 0 and sbb > 0 else 0.0
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -163,6 +194,15 @@ def main():
         sv = [re.search(r"\[CC-FLOW\] 設定: 照準の感度 (\S+) → (\S+)", l) for l in lines]
         sv = [m for m in sv if m]
         R.append((bool(sv) and sv[0].group(1) != sv[0].group(2), "設定の画面で値が変わった（前 → 後）", ("%s → %s" % (sv[0].group(1), sv[0].group(2))) if sv else "未測定"))
+        # 🔴 指示 9: 字は 1080p で 22 px 以上。描く一覧の字の最小（[CC-LOOK]）を画面ごとに読む。🔴 画面が 1 行も無い = ❌（数えていないのに通さない = docs/56 D）
+        fm = {}
+        for l in lines:
+            m = re.search(r"\[CC-LOOK\] (\S+) の画面の字: 最小 em ([0-9.]+) px（画面の高さ (\d+)）= 1080p 換算 ([0-9.]+) px", l)
+            if m:
+                fm.setdefault(m.group(1), []).append(float(m.group(4)))
+        for scr in ("タイトル", "試合の用意", "設定", "ロール選択", "リザルト"):
+            v = fm.get(scr, [])
+            R.append((bool(v) and min(v) >= 22.0, "字の最小（%s の画面・1080p 換算 ≥ 22 px）" % scr, ("%.1f px（%d 回）" % (min(v), len(v))) if v else "未測定（行が無い）"))
     if "--click" in sys.argv:
         # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ
         cr = [l for l in lines if re.search(r"\[CC-FLOW\] クリック \(", l)]
@@ -176,6 +216,11 @@ def main():
             need = ["flow_0_title.png", "flow_0b_setup.png", "flow_0c_settings.png"] + need + ["flow_6_title_back.png"]
         have = [n for n in need if os.path.exists(os.path.join(d, n))]
         R.append((len(have) == len(need), "台本の枚（%s・HUD 込み）" % "・".join(n[:-4] for n in need), "%d / %d" % (len(have), len(need))))
+        if not old:
+            for n in ("flow_0_title.png", "flow_6_title_back.png"):
+                c = glass_corr(os.path.join(d, n))
+                R.append((c is not None and c >= GLASS_CORR_MIN, "タイトルのガラスの板が背景の絵をぼかしている（%s・板の下の帯と背景の明るさの相関 ≥ %.2f）" % (n[:-4], GLASS_CORR_MIN),
+                          ("相関 %.2f" % c) if c is not None else "未測定（枚か背景の絵が無い）"))
     for ok, name, got_s in R:
         print("  %s %s ｜ %s" % ("✅" if ok else "❌", name, got_s))
     ng = sum(1 for r in R if not r[0])
