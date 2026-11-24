@@ -215,7 +215,8 @@ def build_one(uid, src):
     s = px / max(w, h)
     size = (max(1, round(w * s)), max(1, round(h * s)))
     if kind in ("nine", "split", "wide"):
-        s = px / w if kind != "nine" or uid != "U71" else px / h
+        vert = kind == "nine" and m is not None and (m[0] + m[2]) >= 0.999   # 横の余白の和が 1 = 横は伸ばさない（縦にだけ伸ばす枠）= 高さで合わせる
+        s = px / h if vert else px / w
         size = (max(1, round(w * s)), max(1, round(h * s)))
     r = premul_resize(a, size)
     pot = kind in ("art", "icon", "frame")

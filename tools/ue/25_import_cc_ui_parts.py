@@ -9,7 +9,7 @@
                   + 枠 U51 + 使える光（枠の外側のぼかし = 枠のアルファを読む）+ 光の走り（奥の手 = 虹）
 🔴 content 22 の決まり: 在る資産を同じ名前で建て直して保存すると UE が落ちる = 中身が同じなら触らない（元の絵のハッシュを資産の印に持つ）・違えば先に消す。
 🔴 0 件の ✅ を出さない: 部品が 1 枚も無い・材が作れない = 例外で落とす。
-🔴 v2（Ric 2026-11-24 = 古い枠と紋章の撤廃）: parts.json に無い部品のテクスチャ（T_CC_U<番号>[_<枝>]・T_CC_Glint）を /Game/XGear/UI/CC から消す = 名指しで印字。
+🔴 v2（Ric 2026-11-24 = 古い枠と紋章の撤廃）: parts.json に無い部品のテクスチャ（T_CC_U<番号>[_<枝>]）を /Game/XGear/UI/CC から消す = 名指しで印字。
    材（M_CC_*）と、ほかの道具が作る T_CC_（効果の絵ほか = この置き場の外）には触らない。消すのは材を作り直した後（材の既定の絵が消える物を指さない）
 """
 import json
@@ -248,7 +248,7 @@ def make_material(name, hlsl, scalars, vectors, textures, mver):
     return True
 
 
-PART_RE = re.compile(r"^T_CC_(U\d\d(_\w+)?|Glint)$")
+PART_RE = re.compile(r"^T_CC_U\d\d(_\w+)?$")
 
 
 def delete_orphans(man):
