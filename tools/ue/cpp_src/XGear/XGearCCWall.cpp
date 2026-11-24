@@ -118,6 +118,43 @@ bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, flo
 	return true;
 }
 
+// 🔴 形 A f3（サーバーが途中で「床が無い」で止めると、クライアントの自機は知るまで押され続け、戻しが 6.9 m）:
+//    出した時に道のりを 20 cm ごとに走査し、真ん中の節が進めなくなる所（床が無い・段差・動く物・橋の倒れる先・世界の物）までを進める距離にする
+float AXGearCCWall::ScanWavePath(UWorld* W, const FVector& Origin, float Yaw, float MaxCm, FString& OutWhy, FString& OutWhat)
+{
+	OutWhy = TEXT("一定の距離");
+	OutWhat.Reset();
+	if (!W) { return MaxCm; }
+	const float Yr = FMath::DegreesToRadians(Yaw);
+	const FVector2D Dir(FMath::Cos(Yr), FMath::Sin(Yr));
+	const float HalfT = Skill::WallThickM * 50.f;
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCWaveScan), false);
+	const FQuat Qr(FRotator(0.f, Yaw, 0.f));
+	float Z = float(Origin.Z), Prev = 0.f;
+	constexpr float Step = 20.f;
+	for (float D = Step; D <= MaxCm + 0.1f; D += Step)
+	{
+		const float Dd = FMath::Min(D, MaxCm);
+		const FVector C(Origin.X + Dir.X * Dd, Origin.Y + Dir.Y * Dd, Z);
+		float Zn = Z;
+		if (!WaveFloorOK(W, C, Z, Zn)) { OutWhy = TEXT("真ん中の床が無い・段差・動く物の上"); return Prev; }
+		FHitResult Hs;
+		const FVector A(Origin.X + Dir.X * Prev, Origin.Y + Dir.Y * Prev, Z + 250.f), B(C.X, C.Y, Zn + 250.f);
+		if (W->SweepSingleByObjectType(Hs, A, B, Qr, Obj, FCollisionShape::MakeBox(FVector(HalfT, Skill::WallNodeWM * 50.f - 15.f, 200.f)), Q))
+		{
+			OutWhy = TEXT("進む先に世界の物");
+			OutWhat = Hs.GetActor() ? Hs.GetActor()->GetName() : FString(TEXT("—"));
+			if (const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(Hs.GetComponent())) { if (Sm->GetStaticMesh()) { OutWhat += TEXT("/") + Sm->GetStaticMesh()->GetName(); } }
+			return Prev + (Dd - Prev) * FMath::Clamp(Hs.Time, 0.f, 1.f);
+		}
+		Z = Zn;
+		Prev = Dd;
+	}
+	return MaxCm;
+}
+
 void AXGearCCWall::ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw, float T0, float SpeedCm, float MaxCm)
 {
 	if (!HasAuthority()) { return; }
@@ -127,7 +164,7 @@ void AXGearCCWall::ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw
 	WaveYaw = Yaw;
 	WaveT0 = T0;
 	WaveSpeedCm = SpeedCm;
-	WaveMaxCm = MaxCm;
+	WaveMaxCm = ScanWavePath(GetWorld(), Origin, Yaw, MaxCm, WaveGeoWhy, WaveGeoWhat);   // 🔴 形 A f3: 地形で決まる止まりは出した時に決めて配る = クライアントも同じ所で止まる
 	WaveStopCm = -1.f;
 	WaveFloorZ = float(Origin.Z);
 	bWaveZInit = true;
@@ -274,9 +311,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				if ((Mask & (1 << i)) == 0) { continue; }
 				const FVector Nc = FVector(Ctr.X, Ctr.Y, WaveFloorZ) + NodeOffsetCm(i, WaveYaw);
 				float Zn = 0.f;
-				if (!WaveFloorOK(W, Nc, WaveFloorZ, Zn)) { Mask &= ~uint8(1 << i); }
+				if (i != 2 && !WaveFloorOK(W, Nc, WaveFloorZ, Zn)) { Mask &= ~uint8(1 << i); }   // 🔴 形 A f3: 真ん中の節は出した時に道のりを走査済み（WaveMaxCm）= ここでは止めない
 			}
-			if (!Why && (Mask & 4) == 0) { Why = TEXT("真ん中の床が無い・段差・動く物の上"); }
 			const float Span = WaveHalfSpanCm();
 			// 進む先の世界の物 = 生きている節ごとに、節の箱を進む分だけ掃く（床から 0.5 m 上 〜 4.5 m）。
 			//   真ん中の節が当たった = 壁がそこで止まる / 外の節が当たった = その節だけ落ちる（狭い道の柵・柱の脇 = 道の幅で外の節が無くなる）
@@ -301,9 +337,13 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 					What += FString::Printf(TEXT("@%+.1fm%s"), (float(Hs.ImpactPoint.Z) - WaveFloorZ) / 100.f, Hs.bStartPenetrating ? TEXT("・始めから重なり") : TEXT(""));
 					if (i == 2)
 					{
-						Why = TEXT("進む先に世界の物");
-						WaveHitWhat = What;
-						StopAt = WaveLastCm + float((B - A).Size()) * FMath::Clamp(Hs.Time, 0.f, 1.f);
+						// 🔴 形 A f3: 地形は出した時に走査済み = ここで止めるのは後から出た壁だけ（サーバーだけが決める止まり）
+						if (Hs.GetActor() && Hs.GetActor()->IsA<AXGearCCWall>())
+						{
+							Why = TEXT("進む先に世界の物");
+							WaveHitWhat = What;
+							StopAt = WaveLastCm + float((B - A).Size()) * FMath::Clamp(Hs.Time, 0.f, 1.f);
+						}
 					}
 					else { Mask &= ~uint8(1 << i); ++WaveSideDrops; if (WaveSideWhat.IsEmpty()) { WaveSideWhat = What; } }
 				}
@@ -338,7 +378,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 					Why = TEXT("押す先に床が無い（落とさない）"); StopAt = Dist; break;
 				}
 			}
-			if (!Why && Dist >= WaveMaxCm - 0.5f) { Why = TEXT("一定の距離"); StopAt = WaveMaxCm; }
+			if (!Why && Dist >= WaveMaxCm - 0.5f) { Why = *WaveGeoWhy; StopAt = WaveMaxCm; WaveHitWhat = WaveGeoWhat; }   // 一定の距離 か 出した時に走査した地形の止まり
 			if (!Why && Now - WaveT0 > 8.f) { Why = TEXT("時間（守り）"); }
 			if (Why) { ServerStopWave(Now, StopAt, Why); }
 			WaveLastCm = Dist;
