@@ -57,6 +57,10 @@ static FAutoConsoleVariableRef CVarXGearCCHudSeq(TEXT("xgear.CCHudSeq"), GXGearC
 	TEXT("CC β P2（測り）: xgear.CCHudLook を実秒で順に切り替える（例 2:3:2:3・1 段 = xgear.CCHudSeqSec 秒）。既定 空"), ECVF_Cheat);
 static float GXGearCCHudSeqSec = 30.f;
 static FAutoConsoleVariableRef CVarXGearCCHudSeqSec(TEXT("xgear.CCHudSeqSec"), GXGearCCHudSeqSec, TEXT("CC β P2（測り）: xgear.CCHudSeq の 1 段の実秒（既定 30 = [PERFW2] の 1 窓）"), ECVF_Cheat);
+// 🔴 docs/78 §5t（測り）: xgear.CCHudSeq が切り替える cvar（既定 = xgear.CCHudLook = 見え）。例 xgear.CC5t = 右クリック・ジャマー・進む壁の重さを同じランの A-B-A で
+static FString GXGearCCHudSeqVar = TEXT("xgear.CCHudLook");
+static FAutoConsoleVariableRef CVarXGearCCHudSeqVar(TEXT("xgear.CCHudSeqVar"), GXGearCCHudSeqVar,
+	TEXT("CC §5t（測り）: xgear.CCHudSeq が切り替える cvar の名前（既定 xgear.CCHudLook。例 xgear.CC5t = 15:0:15:0 で §5t の重さ）"), ECVF_Cheat);
 
 void AXGearCCHUD::DrawHUD()
 {
@@ -87,6 +91,14 @@ void AXGearCCHUD::DrawHUD()
 			}
 			AccSec = AccGame = AccRender = AccGpu = 0.0; AccN = AccH33 = 0; StepT0 = NowS;
 			SeqIdx = Idx;
+			if (GXGearCCHudSeqVar != TEXT("xgear.CCHudLook"))   // 🔴 §5t（測り）: 見え以外の cvar を切り替える
+			{
+				IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(*GXGearCCHudSeqVar);
+				if (Cv) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → %s %s（段 %d）%s"), FPlatformTime::Seconds() - SeqT0, *GXGearCCHudSeqVar, *Vals[Idx], Idx, Cv ? TEXT("") : TEXT(" 🔴 その名前の cvar が無い"));
+			}
+			else
+			{
 			// 🔴 β P2（§5u-1 ぼかしの重さ）: 「4b0」= 見え 4 でぼかさない / 「4」= ぼかす（既定）
 			FString Lk = Vals[Idx], Bl = TEXT("1");
 			int32 Bi = INDEX_NONE;
@@ -94,6 +106,7 @@ void AXGearCCHUD::DrawHUD()
 			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudLook"))) { Cv->Set(FCString::Atoi(*Lk), ECVF_SetByConsole); }
 			if (IConsoleVariable* Cb = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCHudBlur"))) { Cb->Set(FCString::Atoi(*Bl), ECVF_SetByConsole); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → xgear.CCHudLook %s（段 %d）"), FPlatformTime::Seconds() - SeqT0, *Vals[Idx], Idx);
+			}
 		}
 	}
 	bLookFrameOpen = false;
