@@ -62,7 +62,7 @@ public:
 	TSet<TWeakObjectPtr<AXGearCCPawn>> WavePushedSet;
 	void ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw, float T0, float SpeedCm, float MaxCm);
 	void ServerStopWave(float Now, float AtCm, const TCHAR* Why);
-	static bool WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ);
+	static bool WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ, float StepMaxCm = -1.f);   // StepMaxCm < 0 = サーバーの数（xgear.CC5tP）/ 両側で回る床の追いは表の値を渡す（監査 β §5t 破-4）
 	static float ScanWavePath(UWorld* W, const FVector& Origin, float Yaw, float MaxCm, FString& OutWhy, FString& OutWhat);   // 出した時の道のりの走査（地形で決まる止まり）
 	FString WaveGeoWhy, WaveGeoWhat;   // 中心の床（動く物・橋の倒れる先・段差 1.5 m・床が無い = 進めない）
 

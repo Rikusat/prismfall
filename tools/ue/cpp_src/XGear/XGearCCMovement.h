@@ -24,7 +24,7 @@ struct FXGearCCNetState;
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
 	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, FlyStuckT) X(float, ExtVX) X(float, ExtVY) X(float, ExtT) X(float, ExtT0) X(float, DashT) X(float, DashCdT) X(float, DashDirX) X(float, DashDirY) X(float, FlyAutoT) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) \
-	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) \
+	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) \
 	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
 	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) X(bool, bFlyDesc) X(bool, bSilence) X(bool, bFlyGraced) \
 	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
@@ -88,14 +88,22 @@ public:
 	//    刻みの中で、壁の厚み（+ 自分の半径）の中に入った分を、前の側なら進む向きへ・後ろの側なら逆へ出す = 押し出し（落とさない = 押した先は下の掃きと床の読みのまま）
 	int32 NWave = 0;
 	FVector2D WaveOrgCm[4], WaveDirW[4];
-	float WaveElapsedS[4] = { 0.f, 0.f, 0.f, 0.f };     // 入れた時刻の、進み始めてからの秒（🔴 形 A f1: 進みは刻みごとに 秒 × 速さ を止まった所で頭打ち = 止まった後に踏み直す前の刻みにも最後の位置を当てない）
+	float WaveT0S[4] = { 0.f, 0.f, 0.f, 0.f };          // 進み始めたサーバーの時刻（配られた値）。🔴 監査 β §5t 破-1: 進みは刻みの時計（ClkStep）で読む = 同じ番号に両側が同じ位置
 	float WaveSpeedCms[4] = { 0.f, 0.f, 0.f, 0.f };     // 進む速さ
 	float WaveLimitCm[4] = { 0.f, 0.f, 0.f, 0.f };      // 進める距離（止まった所 か 最大）
 	float WaveHalfSpanCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float WaveHalfThickCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float WaveZCm[4] = { 0.f, 0.f, 0.f, 0.f };          // 壁の床
 	float WaveTopCm[4] = { 0.f, 0.f, 0.f, 0.f };        // これより高い機体は押さない（床から）
-	int32 WaveStepBack = 0;        // この刻みが、入れた時刻より何刻み前か（1 フレームの何刻みめ・踏み直しの何刻みめ）= 壁の進みをその分戻して読む
+	int32 WaveStepBack = 0;        // この刻みが、入れた時刻より何刻み前か（1 フレームの何刻みめ）= 刻みの時計を合わせ直す時の「本当の時刻」に使う
+	// 🔴 監査 β §5t 破-1（N-4）: 刻みの時計（状態 = 照合の正解 NetOwn にも入る）。値 × FixedDt = その刻みのサーバーの時刻（秒）。進む壁の押しはこれで読む
+	//    サーバー・手元の機体 = 1 刻みに 1 進め、本当の時刻（ClkNowS − 刻みの戻り）から ClkReanchorSteps より離れた時だけ合わせ直す（溜めの増減で離れる = まれ）
+	//    クライアントの自機 = 1 刻みに 1 進め、正解の値を照合で受け取る（位置が合っていれば控えごとずらすだけ = 踏み直さない）
+	int32 ClkStep = 0;
+	float ClkNowS = -1.f;          // 機体が毎フレーム入れる（サーバー = GameState の時刻 / クライアントの自機 = それ + 先行分 = 正解が来る前の最初の値だけに使う）
+	int32 ClkReanchors = 0;        // 合わせ直した回数（計器）
+	int32 ClkAdopts = 0;           // クライアント: 正解の時計を受け取ってずらした回数（計器）
+	void AdvanceClk(int32 StepBack);
 	int64 WavePushSteps = 0;       // 押し出された刻み（証人）
 	float SpeedKStep = 1.f;        // この刻みの速さの倍率（SpeedK × 区画）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）

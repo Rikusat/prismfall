@@ -98,7 +98,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		for (TActorIterator<AXGearCCPawn> It(Wv); It; ++It)
 		{
 			AXGearCCPawn* Pv = *It;
-			if (Pv->bDead || Pv->IsHidden() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }
+			if (Pv->bDead || Pv->IsLookGone() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }   // 🔴 監査 β §5t 破-2: 透明は部品の隠し
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
@@ -303,7 +303,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	if (WallsV.Num() > 0) { bSkillGeom = true; }
 	// 🔴 docs/78 §5t: ディフェンダーのバリアの板（全員に見える欄 AltBits・AltYaw8 = 隠れている機体〔透明・倒れた〕には描かない）
 	TArray<const AXGearCCPawn*> BarrierV;
-	for (TActorIterator<AXGearCCPawn> Bt(W); Bt; ++Bt) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsHidden()) { BarrierV.Add(*Bt); } }
+	for (TActorIterator<AXGearCCPawn> Bt(W); Bt; ++Bt) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsLookGone()) { BarrierV.Add(*Bt); } }
 	if (BarrierV.Num() > 0) { bSkillGeom = true; }
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool

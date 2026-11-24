@@ -171,6 +171,7 @@ struct FXGearCCNetOwn
 	UPROPERTY() float DashCdT = 0.f;
 	UPROPERTY() float DashDirX = 1.f;
 	UPROPERTY() float DashDirY = 0.f;
+	UPROPERTY() int32 ClkStep = 0;    // 🔴 監査 β §5t 破-1: この番号を踏んだサーバーの刻みの時計（× FixedDt = 秒）= 進む壁の押しの時刻（持ち主だけ）
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -208,4 +209,5 @@ struct FXGearCCNetState
 	UPROPERTY() float DashDirX = 1.f;
 	UPROPERTY() float DashDirY = 0.f;
 	UPROPERTY() uint8 Serial = 0;     // 置き直し（PlaceAt・復帰）のたびに進む = クライアントは控えを捨てて正解へ跳ぶ
+	UPROPERTY() int32 ClkStep = 0;    // 🔴 監査 β §5t 破-1: 刻みの時計（配らない形 = NetOwn から写す）
 };

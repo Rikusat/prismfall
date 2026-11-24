@@ -102,7 +102,7 @@ float AXGearCCWall::WaveHalfSpanCm() const
 	return (FMath::Max(A, B) + 0.5f) * Skill::WallNodeWM * 100.f;   // 生きている端の節の外の縁まで（中心から）
 }
 
-bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ)
+bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ, float StepMaxCm)
 {
 	if (!W) { return false; }
 	FCollisionObjectQueryParams Obj;
@@ -113,7 +113,8 @@ bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, flo
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }   // 🔴 動く物の上には出ない（前の決まり docs/89 §13.4-16）
 	if (H.GetActor() && H.GetActor()->IsA<AXGearCCWall>()) { return false; }                               // 壁の天面
 	if (XGearCCExt::BridgeBlocksWall(H.ImpactPoint, Skill::WallHeightM * 100.f)) { return false; }          // 🔴 橋が倒れてくる先には出ない（前の決まり）
-	if (FMath::Abs(float(H.ImpactPoint.Z) - RefZ) > XGearCCCfg::AltP(TEXT("WaveStepM"), Alt::WaveStepM) * 100.f) { return false; }   // 段差（中州の縁・落とし口）
+	const float StepCm = (StepMaxCm >= 0.f) ? StepMaxCm : XGearCCCfg::AltP(TEXT("WaveStepM"), Alt::WaveStepM) * 100.f;
+	if (FMath::Abs(float(H.ImpactPoint.Z) - RefZ) > StepCm) { return false; }   // 段差（中州の縁・落とし口）
 	OutZ = float(H.ImpactPoint.Z);
 	return true;
 }
@@ -293,7 +294,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		const float Dist = WaveDistAt(Now);
 		const FVector Ctr(WaveOrigin.X + Dir.X * Dist, WaveOrigin.Y + Dir.Y * Dist, WaveFloorZ);
 		float Zf = WaveFloorZ;
-		if (WaveFloorOK(W, Ctr, WaveFloorZ, Zf)) { WaveFloorZ = Zf; }
+		if (WaveFloorOK(W, Ctr, WaveFloorZ, Zf, Alt::WaveStepM * 100.f)) { WaveFloorZ = Zf; }   // 🔴 監査 β §5t 破-4: 両側で回る = 表の値（押す高さの門 WaveZCm へ入る = 運動は cvar を読まない）
 		SetActorLocationAndRotation(FVector(Ctr.X, Ctr.Y, WaveFloorZ), FRotator(0.f, WaveYaw, 0.f));
 		if (HasAuthority() && WaveStopCm < 0.f)
 		{
@@ -362,10 +363,14 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				const float R = P->Move->PushRCm;
 				if (FMath::Abs(Lat) > Span + R || float(L.Z) < WaveFloorZ - 150.f || float(L.Z) > WaveFloorZ + TopCm || Along < 0.f) { continue; }   // 横の外・高く飛んでいる・後ろ側（後ろは止めない）
 				const float Over = (HalfT + R) - Along;
-				if (Over <= -30.f) { WaveStuckT.Remove(P); continue; }   // まだ届いていない
+				// 🔴 監査 β §5t 破-1: その機体を押した刻みの時計での壁の位置で読む（遠くの持ち主の機体は溜めの分だけ時計が実の時刻とずれる = 最大 4 刻み）
+				const float TP = (P->Move->ClkStep > 0 && P->Move->FixedDt > 0.f) ? float(double(P->Move->ClkStep) * double(P->Move->FixedDt)) : Now;
+				const float DistP = FMath::Clamp(WaveSpeedCm * (TP - WaveT0), 0.f, WaveMaxCm);
+				const float OverP = Over - (Dist - DistP);
+				if (OverP <= -30.f) { WaveStuckT.Remove(P); continue; }   // まだ届いていない
 				if (!WavePushedSet.Contains(P)) { WavePushedSet.Add(P); if (P->Team == Team) { ++WavePushedAlly; } else { ++WavePushedFoe; } }
 				float& St = WaveStuckT.FindOrAdd(P);
-				St = (Over > StuckCm) ? (St + Dt) : 0.f;
+				St = (OverP > StuckCm) ? (St + Dt) : 0.f;
 				if (St >= 0.10f) { Why = TEXT("押せない（壁・縁・相手の拠点にはさまる）"); StopAt = FMath::Max(0.f, Dist - Over); break; }
 				// 押す先の床（機体の前 1 m）
 				FCollisionObjectQueryParams Obj;

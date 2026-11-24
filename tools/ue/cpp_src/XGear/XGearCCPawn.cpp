@@ -43,7 +43,6 @@
 #include "UObject/ConstructorHelpers.h"
 
 using namespace XGearCC;
-extern float GXGearCCWaveLeadK;   // 🔴 §5t 形 A（定義は下 = 右クリックの見えの所）
 
 // ---- カメラの CFG（-1 = XGearCCTuning の値）。Ric が部屋で動かす ----
 static float GXGearCCCamArmK = -1.f;
@@ -1159,11 +1158,7 @@ void AXGearCCPawn::TickAim(float Dt)
 	}
 }
 
-// 🔴 docs/78 §5t 形 A f4: 進む壁の押し出しを予測するときの先行分の倍率（手元のクライアントの自機だけ = サーバーは 0 = 読まない）。
-//    f4 = 先行分 × 1 で、押されている間の誤差が 0.9〜1.4 m でそろった（クライアントの壁が約 85 ms 先）= 倍率で合わせる
-float GXGearCCWaveLeadK = 1.0f;   // 形 A f4〜f6: 0.5 = 戻し 280 回・最大 8.6 m / 1.0 = 137 回・3.7 m（いちばん少ない）/ 1.6 = 176 回・4.5 m
-static FAutoConsoleVariableRef CVarXGearCCWaveLeadK(TEXT("xgear.CCWaveLeadK"), GXGearCCWaveLeadK,
-	TEXT("CC §5t 形 A: 進む壁の押し出しを予測する時刻 = サーバーの時刻 + 先行分 × これ（手元のクライアントの自機だけ）。既定 1.0（形 A で 0.5 / 1.0 / 1.6 を比べて 1.0 の戻しがいちばん少ない）"));
+// 🔴 監査 β §5t 破-1: 前の xgear.CCWaveLeadK（進む壁の予測の先行分の倍率）は外した = 押しの時刻は刻みの時計（状態）で両側が同じ値を読む
 // ════ 🔴 docs/78 §5t: 右クリックのアビリティの手元の見え ════
 float AXGearCCPawn::ScopeSensK() const
 {
@@ -1199,9 +1194,13 @@ void AXGearCCPawn::TickAltLook(float Dt)
 	{
 		const int32 Was = CloakLookSeen;
 		CloakLookSeen = Want;
-		SetActorHiddenInGame(bDead || Want == 1);
+		// 🔴 監査 β §5t 破-2（N-14）: 透明の隠しは手元の部品の見えで（胴体と子・灯）。アクタの隠し（bHidden）は全員へ複製される =
+		//    リッスンの親の手元の見えが、離れた持ち主と味方の画面まで消していた。アクタの隠しは撃破だけ（OnRep_Dead）。光の尾は Tick で止める
+		if (Want == 1) { Body->SetVisibility(false, true); }
+		if (UnderGlow) { UnderGlow->SetVisibility(Want != 1); }
 		if (Headlight) { Headlight->SetVisibility(Want == 0 || Want == 3); }
-		if (Want == 0 && Was > 0) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
+		if (Was == 1 && Want != 1) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
+		else if (Want == 0 && Was > 0) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
 		static int32 LookLogN = 0;
 		if (LookLogN < 40) { ++LookLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] 見え %s: %d → %d（0 普通 / 1 敵の画面 = 描かない / 2 味方 = 半透明 / 3 スコープ）"), *GetName(), Was, Want); }
 	}
@@ -1884,6 +1883,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.FlyBaseZ = NetOwn.FlyBaseZ; NetState.FlyEN = NetOwn.FlyEN; NetState.FlyGraceT = NetOwn.FlyGraceT; NetState.LandX = NetOwn.LandX; NetState.LandY = NetOwn.LandY;
 	NetState.ExtVX = NetOwn.ExtVX; NetState.ExtVY = NetOwn.ExtVY; NetState.ExtT = NetOwn.ExtT; NetState.ExtT0 = NetOwn.ExtT0;
 	NetState.DashT = NetOwn.DashT; NetState.DashCdT = NetOwn.DashCdT; NetState.DashDirX = NetOwn.DashDirX; NetState.DashDirY = NetOwn.DashDirY;
+	NetState.ClkStep = NetOwn.ClkStep;   // 🔴 監査 β §5t 破-1
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -2205,6 +2205,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm;
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
+		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
 		if (NetPoseWait >= 1.f / 30.f - 1e-4f)
@@ -2219,6 +2220,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.FlyBaseZ = NetState.FlyBaseZ; NetOwn.FlyEN = NetState.FlyEN; NetOwn.FlyGraceT = NetState.FlyGraceT; NetOwn.LandX = NetState.LandX; NetOwn.LandY = NetState.LandY;
 		NetOwn.ExtVX = NetState.ExtVX; NetOwn.ExtVY = NetState.ExtVY; NetOwn.ExtT = NetState.ExtT; NetOwn.ExtT0 = NetState.ExtT0;
 		NetOwn.DashT = NetState.DashT; NetOwn.DashCdT = NetState.DashCdT; NetOwn.DashDirX = NetState.DashDirX; NetOwn.DashDirY = NetState.DashDirY;
+		NetOwn.ClkStep = NetState.ClkStep;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -2584,6 +2586,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		Move->NRoad = 0;
 		Move->NWave = 0;
 		const AXGearCCGameState* GSr = AXGearCCGameState::Get(GetWorld());
+		Move->ClkNowS = GSr ? GSr->Now() + NetLeadSec() : -1.f;   // 🔴 監査 β §5t 破-1: 刻みの時計の手掛かり（サーバー = 合わせ直しの基準 / 自機 = 正解が来る前の最初の値）
 		if (GSr && !bDead)
 		{
 			const float Tn = GSr->Now() + NetLeadSec();
@@ -2604,14 +2607,17 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->RoadZCm[i] = float(Fd.Pos.Z);
 				Move->RoadK[i] = K;
 			}
-			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt && Move->NWave < 4; ++Wt)
+			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。
+			//    前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
+			const bool bWaveImmune = bInBase && (GSr->Rule5t & 16) == 0;
+			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt && Move->NWave < 4 && !bWaveImmune; ++Wt)
 			{
 				const AXGearCCWall* Wl = *Wt;
 				if (!Wl->bWave || !Wl->WaveActiveAt(Tn) || Wl->Mask == 0) { continue; }
 				const int32 i = Move->NWave++;
 				Move->WaveOrgCm[i] = FVector2D(Wl->WaveOrigin.X, Wl->WaveOrigin.Y);
 				Move->WaveDirW[i] = Wl->WaveDir2();
-				Move->WaveElapsedS[i] = (GSr->Now() + NetLeadSec() * GXGearCCWaveLeadK) - Wl->WaveT0;   // 🔴 形 A f1: 進みは刻みごとに（秒 × 速さ・止まった所で頭打ち）/ f4: 先行分 × xgear.CCWaveLeadK（手元の予測だけ）
+				Move->WaveT0S[i] = Wl->WaveT0;   // 🔴 監査 β §5t 破-1: 進みは刻みの時計で読む（運動の中）
 				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
@@ -2838,7 +2844,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				F.Emis = LAC::StreakEmis; F.Alpha = LAC::StreakAlpha; F.MinSpeedMps = LAC::TrailMinSpeed; F.bFloor = true;
 				LAStreak.Init(this, F, TEXT("LAStreak"));
 			}
-			const bool bLAVfx = GXGearCCTrail != 0 && XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
+			const bool bLAVfx = GXGearCCTrail != 0 && XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx) && CloakLookSeen != 1;   // 🔴 監査 β §5t 破-2: 敵の画面の透明 = 尾も出さない（前はアクタごと隠していた）
 			const FVector P = GetActorLocation();
 			const float FloorZ = P.Z - Move->HalfHeightCm;
 			const float Spd = FMath::Abs(Move->FwdSpeedMps);

@@ -516,6 +516,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			else if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
 			const int32 PushB4 = PushSteps;   // p229: この刻みで押されたか（診断だけ）
 			WaveStepBack = FMath::Max(0, NStep - 1 - Sub);   // 🔴 §5t: このフレームの最後の刻み = 0
+			AdvanceClk(WaveStepBack);   // 🔴 監査 β §5t 破-1: 刻みの時計
 			{
 				XGearCCSimStat::FStepScope CostScope;   // 🔴 1 刻みの重さ（xgear.CCSimCost 1 のときだけ測る）
 				StepOnce(FixedDt);
@@ -651,6 +652,7 @@ void UXGearCCMovement::SimulateSteps(const TArray<FCCInput>& Ins)
 		PrevSimPos = UpdatedComponent->GetComponentLocation();
 		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 		bSimPrevValid = true;
+		AdvanceClk(0);   // 🔴 監査 β §5t 破-1
 		StepOnce(Dt);
 		++SimSteps;
 	}
@@ -717,6 +719,7 @@ namespace
 
 	void CCApplyNet(UXGearCCMovement::FCCMoveState& B, const FXGearCCNetState& S)
 	{
+		if (S.ClkStep > 0) { B.ClkStep = S.ClkStep; }   // 🔴 監査 β §5t 破-1: 刻みの時計 = 正解の値
 		B.Pos = S.Pos;
 		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
 		B.Quat = B.RelRot.Quaternion();
@@ -765,6 +768,7 @@ void UXGearCCMovement::ResetNet()
 	Outbox.Reset();
 	InQueue.Reset();
 	InSeq = 0; AckSeq = 0; LastQueuedSeq = 0; RepSince = 0; SkipRun = 0; SkipDebt = 0; bGuess = false;
+	ClkStep = 0;   // 🔴 監査 β §5t 破-1: 次の刻みで合わせ直す
 	ClockRegen = 0; ClockAllow = 0; RebufferWait = 0; bExtraStep = false;
 	bRebuffer = true;
 	LastIn = FCCInput();
@@ -925,6 +929,7 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 		PrevSimPos = UpdatedComponent->GetComponentLocation();
 		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 		const int32 PushB4 = PushSteps;   // p229
+		AdvanceClk(0);   // 🔴 監査 β §5t 破-1
 		StepOnce(Dt);
 		++SimSteps;
 		FCCSaved& H = History.AddDefaulted_GetRef();
@@ -959,6 +964,14 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
 	{
+		// 🔴 監査 β §5t 破-1: 刻みの時計が正解と違う（最初の 1 回・サーバーが合わせ直した）= 控えと今の時計をその差だけずらす。位置は合っている = 踏み直さない（戻しの数を増やさない）
+		if (S.ClkStep > 0 && Mine.ClkStep != S.ClkStep)
+		{
+			const int32 Dc = S.ClkStep - Mine.ClkStep;
+			for (int32 i = Idx; i < History.Num(); ++i) { History[i].After.ClkStep += Dc; }
+			ClkStep += Dc;
+			++ClkAdopts;
+		}
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
 		return false;
 	}
@@ -1005,6 +1018,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		bSimPrevValid = true;
 		const int32 PushB4 = PushSteps;   // p229
 		WaveStepBack = RestLeft--;   // 🔴 §5t: 踏み直しの刻み = 入れた時刻（このフレームの頭）より何刻み前か
+		AdvanceClk(WaveStepBack);   // 🔴 監査 β §5t 破-1: 自機は正解の時計から 1 刻みずつ
 		StepOnce(Dt);
 		WaveStepBack = 0;
 		++SimSteps;
@@ -1059,13 +1073,33 @@ FORCENOINLINE float UXGearCCMovement::RoadFactor()
 	return K;
 }
 
-// 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の中から NWave > 0 の時だけ呼ぶ）。壁の進みはこの刻みの時刻へ戻して読む（WaveStepBack）
+// 🔴 監査 β §5t 破-1（N-4）: 刻みの時計を 1 刻み進める（刻みの前に呼ぶ）。整数 = 両側で同じ値になる（浮動小数の足し算の並びに依らない）
+//    クライアントの自機 = 1 進めるだけ（正解は照合で受け取る）/ サーバー・手元 = 1 進め、本当の時刻から ClkReanchorSteps より離れたら合わせ直す
+void UXGearCCMovement::AdvanceClk(int32 StepBack)
+{
+	constexpr int32 ClkReanchorSteps = 4;   // 33 ms（14 m/s の壁で 47 cm）= 溜めの揺れ（±2 刻み）より広く・押せない判定（機体の時計で読む）とは独立
+	const int32 Next = ClkStep + 1;
+	if (ClkStep > 0 && NetMode == ECCNetMode::ClientOwn) { ClkStep = Next; return; }
+	if (ClkNowS < 0.f || FixedDt <= 0.f) { if (ClkStep > 0) { ClkStep = Next; } return; }
+	const int32 TrueStep = int32(FMath::RoundToDouble((double(ClkNowS) - double(FixedDt) * double(StepBack)) / double(FixedDt)));
+	if (ClkStep <= 0 || FMath::Abs(Next - TrueStep) > ClkReanchorSteps)
+	{
+		if (ClkStep > 0) { ++ClkReanchors; }
+		ClkStep = FMath::Max(1, TrueStep);
+	}
+	else { ClkStep = Next; }
+}
+
+// 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の中から NWave > 0 の時だけ呼ぶ）。🔴 監査 β §5t 破-1: 壁の進みはこの刻みの時計（状態の ClkStep）で読む
+//    = 同じ番号の入力に、サーバーと手元の予測が同じ壁の位置を当てる（前 = 両側が別々に作ったフレームの時刻 = 押されている間 1〜1.4 m の戻しが続いた）
 FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta, float Dt)
 {
-	const float Ts = (FixedDt > 0.f) ? FixedDt : Dt;
+	(void)Dt;
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);   // 決まった刻みでない（FixedDt 0）= フレームの時刻
+	if (Tc < 0.0) { return; }
 	for (int32 i = 0; i < NWave; ++i)
 	{
-		const float Dj = FMath::Clamp(WaveSpeedCms[i] * (WaveElapsedS[i] - Ts * float(WaveStepBack)), 0.f, WaveLimitCm[i]);   // この刻みの時刻の進み
+		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, WaveLimitCm[i]);   // この刻みの時刻の進み
 		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
 		const float Along = float(FVector2D::DotProduct(Rel, WaveDirW[i]));
