@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""pkg_config.py — 配る版（Cook と梱包）の設定 = UE の Config の 2 つの ini（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）。UE なし・数秒。
+
+  py -3 -X utf8 tools/ue/pkg_config.py --show       今の設定（起動のマップ・Cook のマップ）を出す
+  py -3 -X utf8 tools/ue/pkg_config.py --cc-only    配る版 = ハローベイスンだけ（起動のマップ = ハローベイスン・Cook のマップ = ハローベイスン 1 つ）
+  py -3 -X utf8 tools/ue/pkg_config.py --restore    前へ戻す（--cc-only の前に取った控え *.pre_cc_only から）
+
+🔴 UE のプロジェクト（C:\\UE\\XGear5）はリポジトリの外 = この道具が、何をどう書いたかを印字する（黙って書かない）。控えは 1 回だけ取る（上書きしない）。
+🔴 切り離す = 消さない（Ric）: PRISMFALL とほかのフィールドのマップ・資産は Content に残る。Cook のマップの一覧から外すだけ。
+前（2026-11-24 まで）= 起動のマップ = UE のひな形（/Game/ThirdPerson/Lvl_ThirdPerson）・Cook のマップの指定なし
+  = Cook はひな形の起動のマップだけを焼いた（CORE CONQUEST も PRISMFALL も入らない）= 配る版の設定は無かった。
+"""
+import argparse
+import os
+import re
+import shutil
+import sys
+
+CFG = r"C:\UE\XGear5\Config"
+ENGINE = os.path.join(CFG, "DefaultEngine.ini")
+GAME = os.path.join(CFG, "DefaultGame.ini")
+HALO = "/Game/XGear/Maps/XGear_CCK_HaloB"
+MARK = "; 🔴 tools/ue/pkg_config.py --cc-only（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）"
+
+
+def read(p):
+    with open(p, encoding="utf-8-sig") as fh:
+        return fh.read()
+
+
+def write(p, s):
+    with open(p, "w", encoding="utf-8", newline="\r\n") as fh:
+        fh.write(s.replace("\r\n", "\n"))
+
+
+def show():
+    e, g = read(ENGINE), read(GAME)
+    gm = re.search(r"^GameDefaultMap=(.*)$", e, re.M)
+    maps = re.findall(r"^\+MapsToCook=\(FilePath=\"([^\"]+)\"\)", g, re.M)
+    print("[PKG-CFG] 起動のマップ（GameDefaultMap）= %s" % (gm.group(1).strip() if gm else "（無い）"))
+    print("[PKG-CFG] Cook のマップ（MapsToCook）= %s" % (", ".join(maps) if maps else "指定なし（= 起動のマップとそこから辿れる物だけ）"))
+    print("[PKG-CFG] 控え: %s / %s" % ("在る" if os.path.exists(ENGINE + ".pre_cc_only") else "無い", "在る" if os.path.exists(GAME + ".pre_cc_only") else "無い"))
+    return 0
+
+
+def cc_only():
+    for p in (ENGINE, GAME):
+        b = p + ".pre_cc_only"
+        if not os.path.exists(b):
+            shutil.copy2(p, b)
+            print("[PKG-CFG] 控えを取った: %s" % b)
+    e = read(ENGINE)
+    new_gm = "GameDefaultMap=%s.%s" % (HALO, HALO.rsplit("/", 1)[-1])
+    if re.search(r"^GameDefaultMap=.*$", e, re.M):
+        e = re.sub(r"^GameDefaultMap=.*$", new_gm, e, count=1, flags=re.M)
+    else:
+        e = e.replace("[/Script/EngineSettings.GameMapsSettings]", "[/Script/EngineSettings.GameMapsSettings]\n" + new_gm, 1)
+    write(ENGINE, e)
+    g = read(GAME)
+    sec = "[/Script/UnrealEd.ProjectPackagingSettings]"
+    line = '+MapsToCook=(FilePath="%s")' % HALO
+    if line not in g:
+        if sec in g:
+            g = g.replace(sec, sec + "\n" + MARK + "\n" + line, 1)
+        else:
+            g = g.rstrip("\n") + "\n\n" + sec + "\n" + MARK + "\n" + line + "\n"
+    write(GAME, g)
+    print("[PKG-CFG] 書いた: 起動のマップ = %s / Cook のマップ = %s だけ" % (HALO, HALO))
+    return show()
+
+
+def restore():
+    n = 0
+    for p in (ENGINE, GAME):
+        b = p + ".pre_cc_only"
+        if os.path.exists(b):
+            shutil.copy2(b, p)
+            n += 1
+            print("[PKG-CFG] 戻した: %s ← %s" % (p, b))
+    if n == 0:
+        print("[PKG-CFG] 🔴 控えが無い = 戻せない（--cc-only を回していない）")
+        return 1
+    return show()
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--show", action="store_true")
+    g.add_argument("--cc-only", action="store_true")
+    g.add_argument("--restore", action="store_true")
+    a = ap.parse_args()
+    if a.show:
+        return show()
+    if a.cc_only:
+        return cc_only()
+    return restore()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

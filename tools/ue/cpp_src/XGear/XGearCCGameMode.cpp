@@ -1656,10 +1656,11 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			bFlowRigTitleDone = true;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = 台本は 1 巡で終わり（もう押さない）"));
 		}
-		if (GXGearCCFlowRig != 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f)
+		if (GXGearCCFlowRig != 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f && FlowRigUpAt < 0.f)
 		{
+			// 🔴 1 回に 1 つ（押したキーが離れるまで次を押さない = 前の版は 2 と Enter を続けて押し、設定が Enter で閉じた）。設定から戻ると下で武装し直す
 			bFlowRigTitleDone = true;
-			if (GXGearCCFlowRigSet != 0 && !bFlowRigSetDone) { RigPress(EKeys::Two, TEXT("2（設定）")); bFlowRigTitleDone = false; bFlowRigSetDone = true; }   // 台本: 先に設定を通ってからプレイ
+			if (GXGearCCFlowRigSet != 0 && !bFlowRigSetDone) { bFlowRigSetDone = true; RigPress(EKeys::Two, TEXT("2（設定）")); }   // 台本: 先に設定を通ってからプレイ
 			else { RigPress(EKeys::Enter, TEXT("Enter（プレイ）")); }
 		}
 		const bool bDev = !UE_BUILD_SHIPPING;
@@ -1709,6 +1710,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			XGearSaveSettings();
 			XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 設定を出た = 保存した（%s）"), XGearSettingsAutoRun() ? TEXT("自動のラン = 保存のファイルは書かない") : TEXT("保存のファイルへ"));
+			bFlowRigTitleDone = false;   // 台本: タイトルへ戻ったら次（プレイ）を押せるように
 			GoFlowStage(int32(EStage::Title), TEXT("設定の 戻る"));
 		}
 		break;
