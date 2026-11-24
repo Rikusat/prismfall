@@ -106,16 +106,23 @@ def run(d, selftest=False, expect_bad=None):
         fl = int(FL.sum()) if FL is not None else -1
         floor_px = max(floor_px, fl)
         line = []
+        # 🔴 全部の部品の決めた形の和 = 隣の板のぼかしが、この板の光を拾って変わる所（隣の板の内）は「はみ出し」に数えない（どの形の外でもない）
+        union = grow(shape_of([r for r in rows if r[1] != "blur"], A.shape[:2]), GROW_S)
+        pa2 = os.path.join(d, "au_all2_%s.png" % name)
+        A2 = rgb(pa2) if os.path.exists(pa2) else None
         for bit, label, ids in GROUPS:
             ph = os.path.join(d, "au_h%d_%s.png" % (bit, name))
             mine = [r for r in rows if r[0] in ids]
             if not os.path.exists(ph) or not mine:
                 continue
-            dk = dmax(A, rgb(ph))
+            Hk = rgb(ph)
+            dk = dmax(A, Hk)
+            if A2 is not None:
+                dk = np.minimum(dk, dmax(A2, Hk))   # 全部を描いた 2 枚（前と後）のどちらとも違う画素だけ = 世界の揺れを落とす
             foot = dk > DIFF
             core = shape_of(mine, foot.shape)
             shp = grow(core, GROW_S)
-            band = grow(core, GROW_S + BAND) & ~shp
+            band = grow(core, GROW_S + BAND) & ~shp & ~union
             inside, outside, far = int((foot & shp).sum()), int((foot & band).sum()), int((foot & ~shp & ~band).sum())
             omax = int(dk[foot & band].max()) if outside else 0
             flb = int((FL & band).sum()) if FL is not None else -1
@@ -129,7 +136,7 @@ def run(d, selftest=False, expect_bad=None):
         if os.path.exists(g0) and os.path.exists(g1) and sk:
             dd = dmax(rgb(g1), rgb(g0))
             cs = shape_of(sk, dd.shape)
-            out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S)
+            out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S) & ~union
             glow[0] += 1; glow[1] += int(out.sum()); glow[2] = max(glow[2], int(dd[out].max()) if out.any() else 0)
         print("  %s: 部品の箱 %d 行・床（HUD なし 2 枚の差）%d 画素%s" % (name, len(rows), fl, (" ｜ 🔴 " + " / ".join(line)) if line else ""))
     print("群ごと（%d 瞬間の合計・差 > %d / 255・決めた形 = 芯 + %d 画素）:" % (len(alls), DIFF, GROW_S))

@@ -788,10 +788,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			//    8 = Ric が画で決める物の並べ: v_l5 = 見え 5（前）/ v_in30〜70 = 板の中の不透明度 / v_pct0・1 = 制圧の % の置き場 / v_tab0〜2 = 自機の板の札 / v_blur0 = ぼかし無し / v_c = HUD なし
 			struct FShotVar { const TCHAR* Pre; const TCHAR* Cv; float V; };
 			static const FShotVar T7[] = {
+				// 🔴 au_w0〜w2 = 待ちの枚（時間を止めた直後は TAA と粒が落ち着いていない = 最初の枚と後の枚の差が部品から離れた所に 10 万画素出た）= 読む道具は使わない
+				{ TEXT("au_w0"), TEXT("xgear.CCHudPartHide"), 0.f }, { TEXT("au_w1"), TEXT("xgear.CCHudPartHide"), 0.f }, { TEXT("au_w2"), TEXT("xgear.CCHudPartHide"), 0.f },
 				{ TEXT("au_all"), TEXT("xgear.CCHudPartHide"), 0.f }, { TEXT("au_h0"), TEXT("xgear.CCHudPartHide"), 1.f }, { TEXT("au_h1"), TEXT("xgear.CCHudPartHide"), 2.f },
 				{ TEXT("au_h2"), TEXT("xgear.CCHudPartHide"), 4.f }, { TEXT("au_h3"), TEXT("xgear.CCHudPartHide"), 8.f }, { TEXT("au_h4"), TEXT("xgear.CCHudPartHide"), 16.f },
 				{ TEXT("au_h5"), TEXT("xgear.CCHudPartHide"), 32.f }, { TEXT("au_h6"), TEXT("xgear.CCHudPartHide"), 64.f }, { TEXT("au_h7"), TEXT("xgear.CCHudPartHide"), 128.f },
 				{ TEXT("au_h8"), TEXT("xgear.CCHudPartHide"), 256.f }, { TEXT("au_h9"), TEXT("xgear.CCHudPartHide"), 512.f }, { TEXT("au_h10"), TEXT("xgear.CCHudPartHide"), 1024.f },
+				{ TEXT("au_all2"), TEXT("xgear.CCHudPartHide"), 0.f },   // 全部を描いた 2 枚目（隠した枚の後）= 読む道具は「1 枚目との差」と「2 枚目との差」の小さい方を使う = 世界のゆっくりした揺れを数えない
 				{ TEXT("au_g0"), TEXT("xgear.CCHudSkillGlow"), 0.f }, { TEXT("au_g1"), TEXT("xgear.CCHudSkillGlow"), 1.f },
 				{ TEXT("au_c"), TEXT("xgear.CCHud"), 0.f }, { TEXT("au_c2"), TEXT("xgear.CCHud"), 0.f } };
 			static const FShotVar T8[] = {
