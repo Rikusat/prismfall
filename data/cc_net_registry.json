@@ -264,7 +264,7 @@
    "name": "AXGearCCPawn::NetOwn",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "30 /s（サーバーが 1/30 秒ごとに写す = TickNet・エンジンの上限は 120）",
-   "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄・飛行（基準の床・EN・猶予・着地の点）・外からの押し（ExtVX・ExtVY・ExtT・ExtT0）・突進（DashT・DashCdT・DashDirX・DashDirY）・Flags2（1 ブースト不可 / 2 飛行 / 4 自動着地 / 8 降下 / 16 封印）。🔴 敵に配らない（N-10）"
+   "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄・飛行（基準の床・EN・猶予・着地の点）・外からの押し（ExtVX・ExtVY・ExtT・ExtT0）・突進（DashT・DashCdT・DashDirX・DashDirY）・Flags2（1 ブースト不可 / 2 飛行 / 4 自動着地 / 8 降下 / 16 封印）。🔴 敵に配らない（N-10）。🔴 監査 β §5t 破-1: ClkStep（int32 = この番号を踏んだサーバーの刻みの時計 = 進む壁の押しの時刻。クライアントは正解の値から 1 刻みずつ進める）"
   },
   {
    "name": "AXGearCCPawn::HP",
@@ -324,7 +324,7 @@
    "name": "AXGearCCWall::SolidTime",
    "to": "全員",
    "rate": "変わったとき・上限 10 /s",
-   "note": "結晶の壁（docs/89 §4.2）: 壁が固まるサーバーの時刻"
+   "note": "結晶の壁（docs/89 §4.2）: 壁が固まるサーバーの時刻。🔴 docs/78 §5t: 進む壁は止まるまで 1e9（当たり無し）→ 止まった時刻 + WaveSettleSec 0.25（ServerStopWave・ForceNetUpdate）。🔴 形 A f8 の直し: 機体の押し出しは固まった後も崩れるまで（EndTime）刻みの時計で続ける = 押す → 固い壁の切り替えをフレームで決めない"
   },
   {
    "name": "AXGearCCWall::EndTime",
@@ -336,7 +336,7 @@
    "name": "AXGearCCWall::Mask",
    "to": "全員",
    "rate": "変わったとき・上限 10 /s",
-   "note": "結晶の壁（docs/89 §4.2）: 節の生死 5 ビット"
+   "note": "結晶の壁（docs/89 §4.2）: 節の生死 5 ビット。🔴 docs/78 §5t: 進む壁は進む間にもサーバーが外の節を落とす（節の床が無い・世界の物に当たる = AXGearCCWall::Tick の止まる決め）= 押し出しの横の幅（WaveHalfSpanCm → 運動の設定の欄）に効く。クライアントは届くまで前の幅で押す（ForceNetUpdate なし = 最大 0.1 秒）"
   },
   {
    "name": "AXGearCCWall::Hp8",
@@ -468,7 +468,7 @@
    "name": "AXGearCCPawn::AltBits",
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "🔴 docs/78 §5t: 1 = 透明（ジャマーの右クリック・ミラージュ）/ 2 = バリア（ディフェンダーの右クリック）。書くのは XGearCCSkills.cpp の「4. 集めた効果を…」と、解けた瞬間の ApplyDamage・FireFrom だけ。敵の手元 = 透明の機体を描かない・名札を出さない（XGearCCPawn::TickAltLook・XGearCCHUD）。🔴 透明でも位置（NetPose）は配ったまま = Ric 2026-11-24「今は考えなくて良い」（改造した道具で見える恐れ → docs/93 P5 の前に扱う）。分身は 0（透明にならない）= 分身と本物の違いは「動きの欄」（CompareDecoyRep）"
+   "note": "🔴 docs/78 §5t: 1 = 透明（ジャマーの右クリック・ミラージュ）/ 2 = バリア（ディフェンダーの右クリック）。書くのは規則だけ = XGearCCSkills.cpp の「4. 集めた効果を…」・ResetSkill（0）・SpawnDecoy（分身 = 0）と、解けた瞬間の ApplyDamage・FireFrom。敵の手元 = 透明の機体を描かない（XGearCCPawn::TickAltLook = 🔴 監査 β §5t 破-2 で部品の見えの隠しに替えた・アクタの隠し bHidden は撃破だけ）・名札を出さない（XGearCCHUD）。🔴 透明でも位置（NetPose）は配ったまま = Ric 2026-11-24「今は考えなくて良い」（改造した道具で見える恐れ → docs/93 P5 の前に扱う）。分身は 0（透明にならない）= 分身と本物の違いは「動きの欄」（CompareDecoyRep）"
   },
   {
    "name": "AXGearCCPawn::AltYaw8",
