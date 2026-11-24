@@ -101,4 +101,13 @@
 
 ## CC の対応（2026-11-24・この節だけ CC が書いた）
 
-（下に追記する: 再現のラン・直し・直した後のラン）
+- **破-1 → 直した**（決まり = 直す前に計器で再現 → 直した後に同じ計器で消えた事を見る）。
+  - 再現 = 直す前のビルド b_front5 の形 A（`C:/xgear_tools/board/gate_forma_repro_front5`）: サーバーのログに `[CC] 起動 → CC のタイトル` 1 行・`[CC-RULE] 試合を始める` 0 行・`[CC-BOT]` 0 行・`[CC-HIT]` 0 行。それでも net_run は ✅（rc 0）= 監査の読みどおり。
+  - 直し（コミット 「監査 β CC だけ 破-1 の直し」・XGearCCGameMode.cpp の入口の枝）: `bHumanHere = GetNetMode() != NM_DedicatedServer && GetWorld()->GetFirstLocalPlayerFromController() != nullptr` のときだけ CC のタイトル。そうでなければログ「手元に遊ぶ人が居ない（専用サーバー）= CC のタイトルを出さない → 前の道（直に起動）」を出して前の道。
+  - 直した後 = ビルド b_front6 の形 A（`gate_forma_fix_front6`）: 「手元に遊ぶ人が居ない（専用サーバー）」→「直に起動」→「試合を始める」・bot 40 行・当たり 99 行。
+  - 形 A のゲートに 3 行（`tools/net/xgear_forma_check.py`: 試合を始めた・CC のタイトルへ入らない・bot と当たりの行）。陰性対照 = repro_front5 で 0 / 3・陽性対照 = gate_forma_p5t（前のよいラン）で 3 / 3・fix_front6 で 3 / 3。
+  - 同じ種の試合（専用サーバー・bot だけ）も b_front6 で 2 本とも 50 / 50 行 同じ（直す前は始まらないはずだった = 監査の読み）。
+- **判-1 → 確かめた**（`gate_p3a.sh seen / seen_pos`・`tools/net/xgear_seen_check.py`）: 台本 9 でサーバーが印を 14 回付けた間、既定（xgear.CCSeenBits 2）= 持ち主のクライアントの「見られている」に印のビット 0 行 / 陽性対照（サーバーに xgear.CCSeenBits 1）= 36 行。道具の陰性対照 = 前の版のラン forma_seen を `--expect 0` で読むと ❌（印 37 行）。🔴 ドローンのビット（2）が人に出るかは未測定（人の機体へドローンが張り付く台本が無い・b_front6 の形 A では張り付いた相手が bot）。
+- **判-2 → 回していない**: Ric の指示 7（2026-11-24）で「PRISMFALL を壊さない」が当面外れ、PRISMFALL のゲートは回すのを止めた（指示 8）。読み = 監査と同じ（旗を立てるのは CC の GameMode だけ）。
+- 小さい物の「配る版の起動に CC の GameMode が立つか」: ハローベイスンのマップがゲームモードの上書きを持つ（`?game=` 無しの `-game` 起動で `LogLoad: Game class is 'XGearCCGameMode'`・導線のゲートの flow.log）= 起動のマップをハローベイスンにした配る版でも CC が立つ読み（配る版そのものの起動は未測定 = P4）。
+- docs/86 §6 の U45 の行は直していない（Ric の判定は Ric が docs にまとめる）。
