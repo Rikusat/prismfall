@@ -41,7 +41,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetAutoFire(TEXT("xgear.CCNetAutoFire"
 bool XGearCCSimStat::NetAutoFire() { return GXGearCCNetAutoFire != 0; }
 int32 XGearCCSimStat::NetAutoFireMode() { return GXGearCCNetAutoFire; }
 static int32 GXGearCCNetAutoSkill = 0;
-static FAutoConsoleVariableRef CVarXGearCCNetAutoSkill(TEXT("xgear.CCNetAutoSkill"), GXGearCCNetAutoSkill,
+static FAutoConsoleVariableRef CVarXGearCCNetAutoSkill(TEXT("xgear.CCNetAutoSkill"), GXGearCCNetAutoSkill,   // 6 = §5t（右クリック 2 秒・Q・もう一度 Q・F の 12 秒の周期 = 監査 β §5t 破-3）
 	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が、試合の時計の 12 秒の周期で Q（0.5〜2.5 秒）・F（10.0〜10.3 秒）・E（11.0〜11.8 秒）を押す。既定 0"));
 bool XGearCCSimStat::NetAutoSkill() { return GXGearCCNetAutoSkill == 1; }
 int32 XGearCCSimStat::NetAutoSkillMode() { return GXGearCCNetAutoSkill; }

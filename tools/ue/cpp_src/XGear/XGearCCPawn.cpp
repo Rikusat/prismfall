@@ -1204,6 +1204,16 @@ void AXGearCCPawn::TickAltLook(float Dt)
 		static int32 LookLogN = 0;
 		if (LookLogN < 40) { ++LookLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] 見え %s: %d → %d（0 普通 / 1 敵の画面 = 描かない / 2 味方 = 半透明 / 3 スコープ）"), *GetName(), Was, Want); }
 	}
+	{
+		// 🔴 監査 β §5t 破-3（形 A の証人）: 手元で見た他機のバリアの変わり目（AltBits 2・向き AltYaw8）。最初の 40 行
+		const bool bBarNow = (AltBits & 2) != 0 && !bMine;
+		if (bBarNow != bBarrierSeenLook)
+		{
+			bBarrierSeenLook = bBarNow;
+			static int32 BarLogN = 0;
+			if (BarLogN < 40) { ++BarLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] バリア %s: %s（向き %.0f°・%s）"), *GetName(), bBarNow ? TEXT("入") : TEXT("切"), float(AltYaw8) * 360.f / 256.f, (Team != LocalT) ? TEXT("敵") : TEXT("味方")); }
+		}
+	}
 	if (Want == 2 && !bShipHidden)
 	{
 		Body->SetVisibility(false, false);
@@ -2039,6 +2049,19 @@ void AXGearCCPawn::TickFireInput()
 		const float C3 = (GS3 && GS3->MatchStartTime >= 0.f) ? FMath::Fmod(GS3->Elapsed(), 12.f) : -1.f;
 		Move->bSkillQ = false; Move->bSkillE = false; Move->bSkillF = false;
 		Move->bSkillAlt = (C3 >= 1.f && C3 < 1.1f) || (C3 >= 7.f && C3 < 7.1f);
+	}
+	if (XGearCCSimStat::NetAutoSkillMode() == 6)
+	{
+		// 🔴 監査 β §5t 破-3（形 A の証拠）: 試合の時計の 12 秒の周期 = 0.5〜2.5 秒 右クリック（スコープ・バリア・透明・道）/ 4.0 秒 Q（進む壁・影分身・リペア）/
+		//    4.6 秒 もう一度 Q（進む壁を途中で止める）/ 10.0 秒 F（奥の手 = 溜まっていれば）。向き = 機体の向き（道・壁は前へ）
+		const AXGearCCGameState* GS6 = AXGearCCGameState::Get(GetWorld());
+		const float C6 = (GS6 && GS6->MatchStartTime >= 0.f) ? FMath::Fmod(GS6->Elapsed(), 12.f) : -1.f;
+		Move->bSkillAlt = (C6 >= 0.5f && C6 < 2.5f);
+		Move->bSkillQ = (C6 >= 4.0f && C6 < 4.1f) || (C6 >= 4.6f && C6 < 4.7f);
+		Move->bSkillE = false;
+		Move->bSkillF = (C6 >= 10.f && C6 < 10.1f);
+		Move->FireYawDeg = float(GetActorRotation().Yaw);
+		Move->FirePitchDeg = 0.f;
 	}
 	if (XGearCCSimStat::NetAutoSkillMode() == 5)
 	{

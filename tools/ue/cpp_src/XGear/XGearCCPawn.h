@@ -166,6 +166,7 @@ public:
 	bool bScopeWant = false;          // 手元の入力 + 配られた EN で決めたスコープ
 	bool bScopeLatch = false;         // EN が切れた = 離すまで入らない（手元）
 	bool IsLookGone() const { return IsHidden() || CloakLookSeen == 1; }   // 🔴 監査 β §5t 破-2: 手元の画面で描かない（撃破 = アクタの隠し / 敵の透明 = 部品の隠し）
+	bool bBarrierSeenLook = false;   // 🔴 監査 β §5t 破-3: 他機のバリアの変わり目の記録（手元の証人だけ）
 	int32 CloakLookSeen = -1;         // 透明の見えを当てた状態（−1 = まだ / 0 = 普通 / 1 = 敵から見えない / 2 = 味方と自分 = 半透明）
 	void TickAltLook(float Dt);       // 透明・スコープの見え（手元）。バリアの板は見えの器（AXGearCCCombatView）が描く
 	float ScopeSensK() const;         // スコープの間の感度の倍率（画角の比）
