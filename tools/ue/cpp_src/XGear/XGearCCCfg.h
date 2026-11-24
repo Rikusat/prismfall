@@ -44,6 +44,11 @@ namespace XGearCCCfg
 	void ApplySettings(const TCHAR* Why);   // 保存した設定を手元の cvar へ当てる（自動のランは当てない = ログに残す）
 	FString SettingsLines();                // 設定の画面の CC の行
 	void SettingsButton(int32 Which);       // 0 照準− / 1 照準+ / 2 自由− / 3 自由+ / 4 方式 / 5 戻り方 / 6 効果+ / 7 知らせ+
+	// 🔴 Ric 2026-11-24（指示 9）: CC のタイトルの「設定」の画面の行（名前・今の値・− / + で 1 段）。0 照準の感度 / 1 自由アングルの感度 / 2 自由アングル / 3 離したとき / 4 全体の音量 / 5 効果の音量 / 6 知らせの音量
+	int32 SettingsRowCount();
+	FString SettingsRowName(int32 Row);
+	FString SettingsRowValue(int32 Row);
+	void SettingsRowStep(int32 Row, int32 Dir);
 	float Volume(int32 Cat);                // 0 = 効果 / 1 = 知らせ（全体 × 種類）
 	// 🔴 段 6: CC の HUD の書体（欧文 Roboto + 日本語 = 置き場の書体 か エンジン同梱の DroidSansFallback）。xgear.CCHudFont 0 = エンジンの小さい書体
 	class UFont* HudFont();

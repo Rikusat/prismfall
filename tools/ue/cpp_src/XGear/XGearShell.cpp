@@ -67,6 +67,9 @@ void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon)
 }
 FString XGearShellPendingStage() { return GXGearPracStagePendingKey; }
 bool XGearShellCCMatchPending() { return GXGearCCMatchPending; }
+// 🔴 Ric 2026-11-24（指示 9）: CC のタイトルで着いた（CC の GameMode が置く・シェルの初回 Tick で消す）
+static bool GXGearCCFrontPending = false;
+void XGearShellSetCCFront() { GXGearCCFrontPending = true; }
 // 🔴 正典マップ（docs/25 §2.0b / [FEAT] レベル名検査 v50.1 と同じ値）。
 static const TCHAR* XGearCanonMapPath = TEXT("/Game/XGear/Maps/XGear_F2");
 // 🔴 どのステージでも**同じ部屋の機構**（シェル / 確認部屋 / HUD の列）が立つよう GameMode を URL で指定する。
@@ -1035,6 +1038,15 @@ void AXGearShell::Tick(float Dt)
 			GXGearCCMatchPending = false;
 			for (int32 i = 0; i < Modes().Num(); ++i) { if (FCString::Strcmp(Modes()[i].Id, TEXT("CORE_CONQUEST")) == 0) { ModeIdx = i; } }
 			Transition(EXGearShellState::Match, TEXT("CORE CONQUEST の試合（到着 = ロール選択は CC の画面）"));
+			return;
+		}
+		// ══════ 🔴 Ric 2026-11-24（指示 9）: CC のタイトルで着いた = MATCH（タイトル・試合の用意・ロール選択は CC の画面）══════
+		//   PRISMFALL の TITLE（王の蓋・祭壇・ガーディアンの横切り）を CC のマップで建てない
+		if (GXGearCCFrontPending)
+		{
+			GXGearCCFrontPending = false;
+			for (int32 i = 0; i < Modes().Num(); ++i) { if (FCString::Strcmp(Modes()[i].Id, TEXT("CORE_CONQUEST")) == 0) { ModeIdx = i; } }
+			Transition(EXGearShellState::Match, TEXT("CORE CONQUEST のタイトル（CC の入口 = タイトル・試合の用意・ロール選択は CC の画面）"));
 			return;
 		}
 		// ══════ 🔴 v196 §2: ステージ選択からの再読込で到着した = TITLE を経ずに部屋へ ══════

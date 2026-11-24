@@ -117,8 +117,13 @@ private:
 	int32 FlowRigBotStep = 0;   // docs/93 P0-3: 台本（xgear.CCFlowRigBot）= bot の強さのキーを押した数
 	bool bFlowRigFire = false, bFlowRigFireUp = false, bFlowRigQ = false;   // 台本: 試合の中の左クリックと Q
 	bool bFlowRigTab = false, bFlowRigTabUp = false;   // 台本: 試合の中の Tab（得点表 = §5k-3）
-	int32 FlowShotMask = 0;           // 台本の枚（1 ロール選択・2 秒読み・4 試合・8 リザルト）
+	int32 FlowShotMask = 0;           // 台本の枚（1 ロール選択・2 秒読み・4 試合・8 リザルト・16 Tab・32 タイトル・64 試合の用意・128 設定）
 	void FlowShot(const TCHAR* Name);
+	// 🔴 Ric 2026-11-24（指示 9）: CORE CONQUEST の入口 = タイトル → 試合の用意 → ロール選択（xgear.CCFront 1）
+	bool bFlowRigTitleDone = false, bFlowRigSetupDone = false, bFlowRigSetDone = false, bFlowRigSetClick = false, bFlowRigSetEsc = false;
+	void GoFlowStage(int32 Stage, const TCHAR* Why);   // 段を替える（台本の押したままのキーを離し・段の時計を 0 へ）
+	void ReloadCC(bool bPractice, const TCHAR* Why);   // 今の CC のマップを読み直す（到着 = タイトル / 確認部屋）
+	double FrontMsAcc = 0.0; int32 FrontMsN = 0; bool bFrontMsLogged = false;   // タイトルの間の重さ（1 回だけ記録）
 	void SetColorRow(bool bOn);
 	void TickRig(float Dt);
 	void RigGrid();

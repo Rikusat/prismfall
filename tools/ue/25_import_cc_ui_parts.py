@@ -137,7 +137,7 @@ def import_textures(man):
         for f in p["files"]:
             name, sha = f["name"], f["sha"]
             path = f"{DST}/{name}"
-            png = os.path.join(SRC, name + ".png")
+            png = os.path.join(SRC, name + "." + f.get("ext", "png"))   # 🔴 2026-11-24: タイトルの背景は JPEG（写真）
             if not os.path.exists(png):
                 raise RuntimeError(f"🔴 生成物が無い: {png}（tools/ui/xgear_ui_prep.py を先に）")
             tex = eal.load_asset(path) if eal.does_asset_exist(path) else None

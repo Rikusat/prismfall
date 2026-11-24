@@ -23,6 +23,11 @@
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
 #include "XGearTuning.h"          // L-A の値（XGearTuning::LA::CC）
 #include "XGearShell.h"           // 確認部屋の入口・Esc（部品）
+#include "XGearCCHudWidget.h"     // 🔴 2026-11-24: タイトルの背景の絵が在るか（在る間だけ世界の描画を止める）
+#include "Engine/GameViewportClient.h"   // 🔴 2026-11-24: タイトルの間は世界を描かない（bDisableWorldRendering）
+#include "Kismet/KismetSystemLibrary.h"  // 🔴 2026-11-24: タイトルの「終了」
+#include "RenderCore.h"                  // 🔴 2026-11-24: タイトルの間の重さ（GRenderThreadTime）
+#include "RHI.h"                         // 🔴 2026-11-24: タイトルの間の重さ（GGPUFrameTime）
 #include "Camera/CameraActor.h"          // 框の撮影（段 8）: 置いたカメラ
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -58,6 +63,7 @@
 #include "Materials/MaterialInstanceDynamic.h"   // C-2N-C: コアの状態（材のスカラ State）
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"   // 🔴 2026-11-24: CC のマップの読み直し（ReloadCC）
 
 using namespace XGearCC;
 
@@ -118,7 +124,12 @@ static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCVfxDo(TEXT("xgear.CCVfxDo")
 	}), ECVF_Cheat);
 static int32 GXGearCCFlowRigBot = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRigBot(TEXT("xgear.CCFlowRigBot"), GXGearCCFlowRigBot,
-	TEXT("CC docs/93 P0-3: 導線の台本（xgear.CCFlowRig と一緒に）= 1: ロール選択で X を 1 回（相手 → 強い）・Z を 2 回（味方 → 強い → 弱い）を実キーの口で押す。既定 0"));
+	TEXT("CC docs/93 P0-3: 導線の台本（xgear.CCFlowRig と一緒に）= 1: bot の強さの画面（CC の入口 = 試合の用意 / 前の入口 = ロール選択）で X を 1 回（相手 → 強い）・Z を 2 回（味方 → 強い → 弱い）を実キーの口で押す。既定 0"));
+static int32 GXGearCCFlowRigSet = 0;
+static FAutoConsoleVariableRef CVarXGearCCFlowRigSet(TEXT("xgear.CCFlowRigSet"), GXGearCCFlowRigSet,
+	TEXT("CC 2026-11-24: 導線の台本（xgear.CCFlowRig と一緒に）= 1: タイトルで先に 2（設定）→ 照準の感度の + を実クリック → Esc（保存）→ タイトルでプレイ。既定 0"));
+// 🔴 台本は 1 巡だけ（リザルトの 3 でマップを読み直すと GameMode が作り直される = 戻ってきたタイトルでは押さない）
+static bool GXGearCCFlowRigLooped = false;
 static void CCSetCvarInt(const TCHAR* Name, int32 V)
 {
 	if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(Name)) { Cv->Set(V, ECVF_SetByConsole); }
@@ -463,8 +474,21 @@ void AXGearCCGameMode::FirstTick()
 			}
 			else if (XGearShellPendingStage().IsEmpty())
 			{
-				XGearShellSetPendingStage(MyKey, true);
-				UE_LOG(LogTemp, Warning, TEXT("[CC] 直に起動 → 確認部屋へ直行（保留の鍵 = %s・TITLE を経ない）"), *MyKey);
+				if (XGearCCFlow::Front())
+				{
+					// 🔴 Ric 2026-11-24（指示 9）: CC の入口 = 起動（・タイトルへ戻る）= CC のタイトル。規則はロールを選んでから始める（ロール選択と同じ）
+					CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
+					XGearCCFlow::SetFlowSetMatch(true);
+					FlowT = 0.f;
+					XGearCCFlow::SetStage(XGearCCFlow::EStage::Title, TEXT("起動（CC の入口）"));
+					XGearShellSetCCFront();
+					UE_LOG(LogTemp, Warning, TEXT("[CC] 起動 → CC のタイトル（xgear.CCFront 1・PRISMFALL のタイトルとモード選択を通らない・確認部屋 = タイトルの 4 = 開発の版だけ）"));
+				}
+				else
+				{
+					XGearShellSetPendingStage(MyKey, true);
+					UE_LOG(LogTemp, Warning, TEXT("[CC] 直に起動 → 確認部屋へ直行（保留の鍵 = %s・TITLE を経ない）"), *MyKey);
+				}
 			}
 			FActorSpawnParameters SP;
 			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1549,9 +1573,31 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] %s で %s を実キーの口で押した"), StageName(Stage()), What);
 	};
 	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
+	// 🔴 Ric 2026-11-24（指示 9・軽さ）: 入口の画面（タイトル・試合の用意・設定）の間は世界を描かない = 背景はゲームの中で撮った静止画（絵が無ければ描いたまま）
+	if (UGameViewportClient* GV = GetWorld()->GetGameViewport())
+	{
+		const bool bOff = IsFrontMenu() && UXGearCCHudWidget::PartTex(FName(TEXT("TitleBG"))) != nullptr;
+		if (GV->bDisableWorldRendering != bOff)
+		{
+			GV->bDisableWorldRendering = bOff;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 世界の描画 = %s（%s）"), bOff ? TEXT("止めた（背景 = 静止画）") : TEXT("戻した"), StageName(Stage()));
+		}
+		// タイトルの間の重さ（1 回だけ・頭の 1 秒は捨てる・3 秒の平均）= 世界を描かない入口がどれだけ軽いか
+		if (Stage() == EStage::Title && !bFrontMsLogged && FlowT >= 1.f)
+		{
+			FrontMsAcc += double(Dt) * 1000.0; ++FrontMsN;
+			if (FlowT >= 4.f && FrontMsN > 0)
+			{
+				bFrontMsLogged = true;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] タイトルの間の重さ: frame_ms %.2f（%d フレームの平均）・game_ms %.2f・render_ms %.2f・gpu_ms %.2f ｜ 世界の描画 %s"),
+				       FrontMsAcc / FrontMsN, FrontMsN, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GGPUFrameTime),
+				       GV->bDisableWorldRendering ? TEXT("止めている") : TEXT("描いている（背景の絵が無い）"));
+			}
+		}
+	}
 	// 🔴 段 6 ①: 左クリック（実キーの口）の瞬間のマウスの位置で、HUD が描いた枠に当てる。画面の無いランは台本の位置
 	int32 Click = 0;
-	if ((Stage() == EStage::RoleSelect || Stage() == EStage::Result) && Pressed(EKeys::LeftMouseButton))
+	if (IsMenu() && Pressed(EKeys::LeftMouseButton))
 	{
 		FVector2D M(-1.f, -1.f);
 		FVector2D Rg;
@@ -1560,45 +1606,122 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (bRig) { M = Rg; }
 		else if (PC && PC->GetMousePosition(Mx, My)) { M = FVector2D(Mx, My); }
 		Click = (M.X >= 0.f) ? HitAt(M) : 0;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] クリック (%.0f, %.0f)%s → %s"), M.X, M.Y, bRig ? TEXT("（台本の位置）") : TEXT(""),
-		       Click >= 1 && Click <= 5 ? *FString::Printf(TEXT("カード %d（%s）"), Click, Roles[Click - 1].Name)
-		           : (Click >= 21 ? *FString::Printf(TEXT("bot の強さ（%s %d）"), Click < 30 ? TEXT("味方") : TEXT("相手"), Click % 10 - 1) : (Click >= 11 ? *FString::Printf(TEXT("リザルトの %d"), Click - 10) : TEXT("枠の外"))));
+		FString What = TEXT("枠の外");
+		if (Click >= 1 && Click <= 5) { What = FString::Printf(TEXT("カード %d（%s）"), Click, Roles[Click - 1].Name); }
+		else if (Click >= 11 && Click <= 13) { What = FString::Printf(TEXT("リザルトの %d"), Click - 10); }
+		else if (Click >= 21 && Click <= 33) { What = FString::Printf(TEXT("bot の強さ（%s %d）"), Click < 30 ? TEXT("味方") : TEXT("相手"), Click % 10 - 1); }
+		else if (Click >= 41 && Click <= 44) { static const TCHAR* Tn[4] = { TEXT("プレイ"), TEXT("設定"), TEXT("終了"), TEXT("確認部屋") }; What = FString::Printf(TEXT("タイトルの %s"), Tn[Click - 41]); }
+		else if (Click == 45 || Click == 46) { What = Click == 45 ? TEXT("試合の用意の 次へ") : TEXT("試合の用意の 戻る"); }
+		else if (Click == 59) { What = TEXT("設定の 戻る（保存）"); }
+		else if (Click >= 60) { What = FString::Printf(TEXT("設定の %s %s"), *XGearCCCfg::SettingsRowName((Click - 60) / 2), (Click % 2) ? TEXT("+") : TEXT("−")); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] クリック (%.0f, %.0f)%s → %s"), M.X, M.Y, bRig ? TEXT("（台本の位置）") : TEXT(""), *What);
 	}
+	// bot の強さ（味方 = Z か枠 21〜23 / 相手 = X か枠 31〜33）。選ぶたびに設定へ残す。当てるのは試合の始め（StartFlowMatch）
+	//   🔴 Ric 2026-11-24: 入口が CC のタイトルなら「試合の用意」の画面で選ぶ / 前の入口（xgear.CCFront 0）ならロール選択の画面で選ぶ
+	auto BotLevelInput = [&](int32 ClickNow)
+	{
+		XGearCCFlow::SetBotLevelForced(UXGearCCBots::CvarLevel(0), UXGearCCBots::CvarLevel(1));   // 監査 β P0 L-3: 試しの口が効いている間は HUD がそれを出す
+		FXGearSettings& St = XGearSettings();
+		int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
+		if (ClickNow >= 21 && ClickNow <= 23) { Ally = ClickNow - 21; }
+		if (ClickNow >= 31 && ClickNow <= 33) { Foe = ClickNow - 31; }
+		if (Pressed(EKeys::Z)) { Ally = (Ally + 1) % 3; }
+		if (Pressed(EKeys::X)) { Foe = (Foe + 1) % 3; }
+		if (Ally != St.BotLevelAlly || Foe != St.BotLevelFoe)
+		{
+			static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
+			St.BotLevelAlly = Ally; St.BotLevelFoe = Foe;
+			XGearSaveSettings();
+			XGearCCSound::Play(XGearCCSound::EId::Confirm);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さを選んだ: 味方 %d（%s）・相手 %d（%s）= 設定へ残した（%s の画面）"), Ally, Ln[Ally], Foe, Ln[Foe], StageName(Stage()));
+		}
+		if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0 && XGearSettingsAutoRun())   // 監査 β P0 L-7: 自動のランだけ（Ric の設定を書き換えない）
+		{
+			// 台本: 1.2 秒 = X（相手 → 強い）・1.5 秒 = Z（味方 → 強い）・1.8 秒 = Z（味方 → 弱い）
+			if (FlowRigBotStep == 0 && FlowT >= 1.2f) { FlowRigBotStep = 1; RigPress(EKeys::X, TEXT("X（相手の bot の強さ）")); }
+			else if (FlowRigBotStep == 1 && FlowT >= 1.5f) { FlowRigBotStep = 2; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・1 回目）")); }
+			else if (FlowRigBotStep == 2 && FlowT >= 1.8f) { FlowRigBotStep = 3; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・2 回目）")); }
+			else if (FlowRigBotStep == 3 && FlowT >= 1.95f) { FlowRigBotStep = 4; FlowShot(TEXT("flow_1b_botlevel")); }
+		}
+	};
 	switch (Stage())
 	{
+	// ════ 🔴 Ric 2026-11-24（指示 9）: CC の入口 = タイトル → 試合の用意 → ロール選択（xgear.CCFront 1）════
+	case EStage::Title:
+	{
+		// プレイ = Enter / 1 / 枠 41 ・ 設定 = 2 / 枠 42 ・ 終了 = 3 / 枠 43 ・ 確認部屋 = 4 / 枠 44（開発の版だけ = 配る版〔Shipping〕には出さない）
+		if (GXGearCCFlowRig != 0 && FlowT >= 1.2f && (FlowShotMask & 32) == 0) { FlowShotMask |= 32; FlowShot(GXGearCCFlowRigLooped ? TEXT("flow_6_title_back") : TEXT("flow_0_title")); }
+		if (GXGearCCFlowRig != 0 && GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f)
+		{
+			bFlowRigTitleDone = true;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = 台本は 1 巡で終わり（もう押さない）"));
+		}
+		if (GXGearCCFlowRig != 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f)
+		{
+			bFlowRigTitleDone = true;
+			if (GXGearCCFlowRigSet != 0 && !bFlowRigSetDone) { RigPress(EKeys::Two, TEXT("2（設定）")); bFlowRigTitleDone = false; bFlowRigSetDone = true; }   // 台本: 先に設定を通ってからプレイ
+			else { RigPress(EKeys::Enter, TEXT("Enter（プレイ）")); }
+		}
+		const bool bDev = !UE_BUILD_SHIPPING;
+		if (Pressed(EKeys::Enter) || Pressed(EKeys::One) || Click == 41) { XGearCCSound::Play(XGearCCSound::EId::Confirm); GoFlowStage(int32(EStage::Setup), TEXT("タイトルの プレイ")); }
+		else if (Pressed(EKeys::Two) || Click == 42) { XGearCCSound::Play(XGearCCSound::EId::Confirm); GoFlowStage(int32(EStage::Settings), TEXT("タイトルの 設定")); }
+		else if (Pressed(EKeys::Three) || Click == 43)
+		{
+			XGearCCSound::Play(XGearCCSound::EId::Confirm);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] タイトルの 終了 = ゲームを閉じる"));
+			if (PC) { UKismetSystemLibrary::QuitGame(GetWorld(), PC, EQuitPreference::Quit, false); }
+		}
+		else if (bDev && (Pressed(EKeys::Four) || Click == 44)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); ReloadCC(true, TEXT("タイトルの 確認部屋（開発の版）")); }
+		break;
+	}
+	case EStage::Setup:
+	{
+		// 試合の用意 = 味方と相手の bot の強さ（Z・X・枠 21〜23・31〜33）→ 次へ（Enter / 枠 45）= ロール選択 / 戻る（Esc / 枠 46）= タイトル
+		BotLevelInput(Click);
+		if (GXGearCCFlowRig != 0 && FlowT >= 2.1f && (FlowShotMask & 64) == 0) { FlowShotMask |= 64; FlowShot(TEXT("flow_0b_setup")); }
+		if (GXGearCCFlowRig != 0 && !bFlowRigSetupDone && FlowT >= 2.4f) { bFlowRigSetupDone = true; RigPress(EKeys::Enter, TEXT("Enter（次へ = ロール選択）")); }
+		if (Pressed(EKeys::Enter) || Click == 45) { XGearCCSound::Play(XGearCCSound::EId::Confirm); GoFlowStage(int32(EStage::RoleSelect), TEXT("試合の用意の 次へ")); }
+		else if (Pressed(EKeys::Escape) || Click == 46) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); GoFlowStage(int32(EStage::Title), TEXT("試合の用意の 戻る")); }
+		break;
+	}
+	case EStage::Settings:
+	{
+		// 設定 = 行ごとに −（枠 60 + 行 × 2）/ +（枠 61 + 行 × 2）・戻る（Esc / Enter / 枠 59）= 保存してタイトルへ
+		const int32 NRow = XGearCCCfg::SettingsRowCount();
+		if (Click >= 60 && Click < 60 + 2 * NRow)
+		{
+			const int32 Row = (Click - 60) / 2, Dir = (Click % 2) ? +1 : -1;
+			const FString Before = XGearCCCfg::SettingsRowValue(Row);
+			XGearCCCfg::SettingsRowStep(Row, Dir);
+			XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.5f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 設定: %s %s → %s"), *XGearCCCfg::SettingsRowName(Row), *Before, *XGearCCCfg::SettingsRowValue(Row));
+		}
+		if (GXGearCCFlowRig != 0 && FlowT >= 0.8f && (FlowShotMask & 128) == 0) { FlowShotMask |= 128; FlowShot(TEXT("flow_0c_settings")); }
+		if (GXGearCCFlowRig != 0 && !bFlowRigSetClick && FlowT >= 1.2f)
+		{
+			// 台本: 照準の感度（行 0）の + を実クリック（位置は台本・押すのは実キーの口）
+			FVector2D C;
+			if (HitCenter(61, C)) { bFlowRigSetClick = true; SetRigClick(C); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("クリック（設定の 照準の感度 + の中心 (%.0f, %.0f)）"), C.X, C.Y)); }
+		}
+		if (GXGearCCFlowRig != 0 && bFlowRigSetClick && !bFlowRigSetEsc && FlowT >= 1.8f && FlowRigUpAt < 0.f) { bFlowRigSetEsc = true; RigPress(EKeys::Escape, TEXT("Esc（設定を出る = 保存）")); }
+		if (Pressed(EKeys::Escape) || Pressed(EKeys::Enter) || Click == 59)
+		{
+			XGearSaveSettings();
+			XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 設定を出た = 保存した（%s）"), XGearSettingsAutoRun() ? TEXT("自動のラン = 保存のファイルは書かない") : TEXT("保存のファイルへ"));
+			GoFlowStage(int32(EStage::Title), TEXT("設定の 戻る"));
+		}
+		break;
+	}
 	case EStage::RoleSelect:
 	{
 		int32 R = (Click >= 1 && Click <= 5) ? Click - 1 : -1;
 		static const FKey RK[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
-		// 🔴 docs/93 P0-3: bot の強さ（味方 = Z か枠 21〜23 / 相手 = X か枠 31〜33）。選ぶたびに設定へ残す。当てるのは試合の始め（StartFlowMatch）
-		{
-			XGearCCFlow::SetBotLevelForced(UXGearCCBots::CvarLevel(0), UXGearCCBots::CvarLevel(1));   // 監査 β P0 L-3: 試しの口が効いている間は HUD がそれを出す
-			FXGearSettings& St = XGearSettings();
-			int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
-			if (Click >= 21 && Click <= 23) { Ally = Click - 21; }
-			if (Click >= 31 && Click <= 33) { Foe = Click - 31; }
-			if (Pressed(EKeys::Z)) { Ally = (Ally + 1) % 3; }
-			if (Pressed(EKeys::X)) { Foe = (Foe + 1) % 3; }
-			if (Ally != St.BotLevelAlly || Foe != St.BotLevelFoe)
-			{
-				static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
-				St.BotLevelAlly = Ally; St.BotLevelFoe = Foe;
-				XGearSaveSettings();
-				XGearCCSound::Play(XGearCCSound::EId::Confirm);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さを選んだ: 味方 %d（%s）・相手 %d（%s）= 設定へ残した"), Ally, Ln[Ally], Foe, Ln[Foe]);
-			}
-			if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0 && XGearSettingsAutoRun())   // 監査 β P0 L-7: 自動のランだけ（Ric の設定を書き換えない）
-			{
-				// 台本: 1.2 秒 = X（相手 → 強い）・1.5 秒 = Z（味方 → 強い）・1.8 秒 = Z（味方 → 弱い）。ロールのキーは 2 秒（下）
-				if (FlowRigBotStep == 0 && FlowT >= 1.2f) { FlowRigBotStep = 1; RigPress(EKeys::X, TEXT("X（相手の bot の強さ）")); }
-				else if (FlowRigBotStep == 1 && FlowT >= 1.5f) { FlowRigBotStep = 2; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・1 回目）")); }
-				else if (FlowRigBotStep == 2 && FlowT >= 1.8f) { FlowRigBotStep = 3; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・2 回目）")); }
-				else if (FlowRigBotStep == 3 && FlowT >= 1.95f) { FlowRigBotStep = 4; FlowShot(TEXT("flow_1b_botlevel")); }
-			}
-		}
-		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
+		// 🔴 docs/93 P0-3: bot の強さ = 前の入口（xgear.CCFront 0）だけロール選択の画面で選ぶ（CC の入口では「試合の用意」の画面）
+		if (!Front()) { BotLevelInput(Click); }
+		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && (FlowShotMask & 1) == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
 		if (R < 0 && GXGearCCFlowRig == 4 && !bFlowRigRoleDone && FlowT >= 2.f)
 		{
 			// 🔴 段 6 ① の台本: 4 枚目（オペレーター）のカードの中心をクリック（位置は台本・押すのは実キーの口）
@@ -1607,7 +1730,11 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		}
 		if (R < 0 && GXGearCCFlowRig != 0 && GXGearCCFlowRig != 4 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 3 ? EKeys::Three : (GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five), GXGearCCFlowRig == 3 ? TEXT("3（サポート = 監査 C-1 の台本）") : (GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）"))); }
 		if (R >= 0) { XGearCCSound::Play(XGearCCSound::EId::Confirm); StartFlowMatch(R); }
-		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
+		else if (Pressed(EKeys::Escape))
+		{
+			if (Front()) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); GoFlowStage(int32(EStage::Setup), TEXT("ロール選択の Esc（試合の用意へ戻る）")); }   // 2026-11-24: 一段戻る
+			else { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
+		}
 		break;
 	}
 	case EStage::Live:
@@ -1651,9 +1778,9 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (GXGearCCFlowRig == 4 && !bFlowRigResultDone && FlowT >= 3.f)
 		{
 			FVector2D C;
-			if (HitCenter(13, C)) { bFlowRigResultDone = true; SetRigClick(C); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("3（タイトルへ）の枠をクリック（中心 (%.0f, %.0f)）"), C.X, C.Y)); }
+			if (HitCenter(13, C)) { bFlowRigResultDone = true; GXGearCCFlowRigLooped = true; SetRigClick(C); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("3（タイトルへ）の枠をクリック（中心 (%.0f, %.0f)）"), C.X, C.Y)); }
 		}
-		if (GXGearCCFlowRig != 0 && GXGearCCFlowRig != 4 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
+		if (GXGearCCFlowRig != 0 && GXGearCCFlowRig != 4 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; GXGearCCFlowRigLooped = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
 		const AXGearCCPawn* Me = PlayerPawn();
 		if (Pressed(EKeys::One) || Click == 11)
 		{
@@ -1734,7 +1861,34 @@ void AXGearCCGameMode::LeaveFlowToTitle(const TCHAR* Why)
 	CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
 	XGearCCFlow::SetFlowSetMatch(false);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] タイトルへ（%s）"), Why);
+	// 🔴 Ric 2026-11-24（指示 7・9）: CC の入口なら CC のマップを読み直して CC のタイトルへ（PRISMFALL の正典のマップ XGear_F2 へは行かない）
+	if (XGearCCFlow::Front()) { ReloadCC(false, Why); return; }
 	if (ShellActor) { ShellActor->RequestToCanonTitle(Why); }
+}
+
+void AXGearCCGameMode::GoFlowStage(int32 StageIdx, const TCHAR* Why)
+{
+	// 台本の押したままのキーを先に離す（段の時計を 0 へ戻すと、離す時刻が次の段の時計で読まれて押したままになる）
+	if (FlowRigUpAt >= 0.f) { KeyInject(FlowRigKey, false); FlowRigUpAt = -1.f; }
+	FlowT = 0.f;
+	XGearCCFlow::SetStage(XGearCCFlow::EStage(StageIdx), Why);
+}
+
+void AXGearCCGameMode::ReloadCC(bool bPractice, const TCHAR* Why)
+{
+	// 今の CC のマップ（登録簿 stages.txt の行）を CC の GameMode で読み直す。到着 = タイトル（xgear.CCFront 1）/ 確認部屋（bPractice = 保留の鍵を置く）
+	const FString MapShort = CCMapShort(GetWorld());
+	const FXGearStageRow* Rw = XGearStages().FindByPredicate([&](const FXGearStageRow& Q) { return FPaths::GetBaseFilename(Q.Path) == MapShort; });
+	if (!Rw || !FPackageName::DoesPackageExist(Rw->Path))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[CC-FLOW] 🔴 登録簿に %s の行が無い・またはマップが無い = 読み直さない（%s）"), *MapShort, Why);
+		return;
+	}
+	if (FlowRigUpAt >= 0.f) { KeyInject(FlowRigKey, false); FlowRigUpAt = -1.f; }
+	if (bPractice) { XGearShellSetPendingStage(Rw->Key, true); }
+	const FString GameOpt = Rw->Game.IsEmpty() ? FString(TEXT("game=/Script/XGear5.XGearCCGameMode")) : FString::Printf(TEXT("game=%s"), *Rw->Game);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] %s → レベル再読込（%s ?%s）→ 到着 = %s"), Why, *Rw->Path, *GameOpt, bPractice ? TEXT("確認部屋") : TEXT("CC のタイトル"));
+	UGameplayStatics::OpenLevel(GetWorld(), FName(*Rw->Path), true, GameOpt);
 }
 
 void AXGearCCGameMode::TickPracticeKeys(float Dt)

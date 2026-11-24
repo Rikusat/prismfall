@@ -131,7 +131,7 @@ void AXGearCCHUD::DrawHUD()
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	// 🔴 段 6 b: UMG の版 = この後の新しい見えの描きは一覧へ。
 	// 🔴 Ric 2026-11-24: ロール選択の間は機体の HP がまだ 0（役が決まる前）= それでも一覧を開く（導線の画面をガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけにする）
-	const bool bFlowGlass = XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result;
+	const bool bFlowGlass = XGearCCFlow::IsMenu();   // 2026-11-24: タイトル・試合の用意・設定も
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
 	bLookHitAtTarget = false;
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
@@ -902,7 +902,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	// 🔴 Ric 2026-11-24（docs/94 の古い枠と紋章の撤廃）: 枠が要る画面（ロール選択の札・決着の帯）= 当面は試合と同じガラスの板（見え 4 の板）。U81〜U89 が届いたら差し替える。
 	//    ガラスの板は UMG（後ろをぼかす）= キャンバスの上に描かれる → ロール選択とリザルトは字も板も描く一覧へ入れる（LookOverlayBegin = この画面だけの一覧）。
 	//    一覧が無い見え（xgear.CCHudLook 0・1）はキャンバスの前の形
-	const bool bGlassUI = LookIsList() && (St == EStage::RoleSelect || St == EStage::Result);
+	const bool bGlassUI = LookIsList() && IsMenu();   // 2026-11-24: 画面の段は全部（タイトル・試合の用意・設定・ロール選択・リザルト）
 	if (bGlassUI) { LookOverlayBegin(); }
 	auto Text = [&](float X, float Y, const FString& S, const FLinearColor& C, float K, bool bCenter)
 	{
@@ -923,6 +923,13 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
 	const int32 Mine = Me->Team;
 	const FLinearColor GlassE(0.80f, 0.92f, 1.0f, 0.72f);   // ガラスの板の縁（見え 5 と同じ冷たい白）
+	// 🔴 Ric 2026-11-24（指示 9）: CC の入口の画面（タイトル・試合の用意・設定）= 試合と同じ言葉（暗い藍のガラスの板・細い光の縁・字は少なく）= XGearCCHUDLook.cpp の DrawFrontMenu
+	if (IsFrontMenu())
+	{
+		if (bGlassUI) { DrawFrontMenu(int32(St), Me); }
+		else { Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.92f)); Text(W * 0.5f, H * 0.45f, TEXT("CORE CONQUEST（xgear.CCHudLook 2 以上で入口の画面が出る）"), Wt, 1.2f, true); }
+		return;
+	}
 	if (St == EStage::RoleSelect)
 	{
 		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.72f));
@@ -973,7 +980,8 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			}
 		}
 		// 🔴 docs/93 P0-3（Ric 2026-11-22）: bot の強さ = 味方と相手を別々に（既定 = どちらも普通）。色だけで伝えない = 選んだ札に ◆
-		if (GetWorld() && GetWorld()->GetNetMode() != NM_Client)
+		//    🔴 2026-11-24: CC の入口（xgear.CCFront 1）では「試合の用意」の画面で選ぶ = ロール選択には出さない
+		if (GetWorld() && GetWorld()->GetNetMode() != NM_Client && !Front())
 		{
 			const FXGearSettings& Bs = XGearSettings();
 			static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
@@ -1007,7 +1015,8 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				}
 			}
 		}
-		Text(W * 0.5f, H * (bGlassUI ? 0.938f : 0.925f), KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		Text(W * 0.5f, H * (bGlassUI ? (Front() ? 0.865f : 0.938f) : 0.925f), KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…"))
+		     : FString(Front() ? TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = 戻る") : TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
 		SetHits(HitB, HitA);
 		return;
 	}
@@ -1255,7 +1264,7 @@ void AXGearCCHUD::DrawTabBoard(AXGearCCPawn* Me)
 	APlayerController* PCx = GetOwningPlayerController();
 	const AXGearCCGameState* GSt = AXGearCCGameState::Get(GetWorld());
 	if (!Canvas || !Me || !PCx || !GSt || Me->MaxHP <= 0.f || !PCx->IsInputKeyDown(EKeys::Tab)) { return; }
-	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return; }
+	if (XGearCCFlow::IsMenu()) { return; }   // 画面の段（2026-11-24 = 入口の画面も）
 	UFont* F = XGearCCCfg::HudFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
 	const int32 Mine = Me->Team;
@@ -1302,7 +1311,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 {
 	const AXGearCCGameState* G = AXGearCCGameState::Get(GetWorld());
 	if (!Canvas || !Me || !G || Me->MaxHP <= 0.f) { return; }
-	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return; }
+	if (XGearCCFlow::IsMenu()) { return; }   // 画面の段（2026-11-24 = 入口の画面も）
 	UFont* F = XGearCCCfg::HudFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
 	const int32 Mine = Me->Team;

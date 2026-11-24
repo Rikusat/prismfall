@@ -732,7 +732,7 @@ void AXGearCCPawn::SetHeadlightOn(bool bOn)
 bool AXGearCCPawn::IsFrozenByShell() const
 {
 	// 🔴 段 6: CORE CONQUEST の導線のロール選択とリザルトの間は止まる（手元の段 = 親の機械だけ・離れたクライアントは導線の外 = Off）
-	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return true; }
+	if (XGearCCFlow::IsMenu()) { return true; }   // 2026-11-24: タイトル・試合の用意・設定も（画面の段）
 	// シェルが居るなら、確認部屋か試合のときだけ動く（選択画面・終了画面では止まる）。
 	// シェルの凍結（SetPawnsFrozen）は AXGearPawn しか数えないので、CC の機体は自分でシェルを読む
 	for (TActorIterator<AXGearShell> It(GetWorld()); It; ++It)
@@ -841,9 +841,9 @@ void AXGearCCPawn::TickMouseCapture()
 			}
 		}
 	}
-	else if (!bWant && IsLocallyControlled() && (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) && !PC->bShowMouseCursor)
+	else if (!bWant && IsLocallyControlled() && XGearCCFlow::IsMenu() && !PC->bShowMouseCursor)
 	{
-		// 🔴 段 6 ①: ロール選択とリザルトの間はカーソルを出す（クリックで選ぶ）。試合に戻ると上の枝が捕まえ直す
+		// 🔴 段 6 ①: ロール選択とリザルト（2026-11-24 = タイトル・試合の用意・設定も）の間はカーソルを出す（クリックで選ぶ）。試合に戻ると上の枝が捕まえ直す
 		MouseCapState = 0;
 		PC->bShowMouseCursor = true;
 		FInputModeGameAndUI Mode;

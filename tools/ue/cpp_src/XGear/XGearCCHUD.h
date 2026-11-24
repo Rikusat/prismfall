@@ -66,6 +66,7 @@ private:
 	void LookLineAt(float X0, float Y0, float X1, float Y1, const FLinearColor& Col, float Th);   // 線を一覧へ（一覧が無い = キャンバス）
 	bool bLookOverlayList = false;   // このフレーム、導線の画面が一覧を使った（LookFrameEnd が空にせず渡す）
 	void DrawPartsSheet();           // 🔴 確かめ（xgear.CCHudPartSheet 1）: 右クリックの絵を枠に入れた並べ（docs/94 §2.10 の見本 RMB_in_U51C_A4 と同じ並べ）+ スキル 15 枠
+	void DrawFrontMenu(int32 Stage, class AXGearCCPawn* Me);   // 🔴 Ric 2026-11-24（指示 9）: CC の入口の画面（タイトル・試合の用意・設定）= ガラスの板の一覧で描く
 	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u・xgear.CCHudLook 4）: ガラスの見え（本体 = XGearCCHUDLook.cpp の DrawGlass*）
 	bool LookIsGlass() const;
 	void DrawGlassTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);

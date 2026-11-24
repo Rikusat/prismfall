@@ -20,6 +20,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"   // p228: xgear.CCHudNamePx
 #include "Engine/Texture2D.h"       // β P2: 部品の縦横の比
+#include "XGearPlatform.h"          // 🔴 2026-11-24: 試合の用意の bot の強さ（設定）
+#include "Engine/GameViewportClient.h"   // 🔴 2026-11-24: 入口の画面の記録（世界の描画を止めているか）
 
 using namespace XGearCC;
 
@@ -432,7 +434,7 @@ void AXGearCCHUD::LookFrameEnd()
 	}
 	// 上に重なる画面（抜ける確認・Tab の得点表 = Canvas）の間は、ウィジェットを空にする（UMG は Canvas の上に描かれる）。
 	// 🔴 Ric 2026-11-24: ロール選択・リザルトは試合と同じガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけに入れ替えた（bLookOverlayList）= 空にせず渡す
-	const bool bOverlay = XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result || XGearCCFlow::LeaveConfirm()
+	const bool bOverlay = XGearCCFlow::IsMenu() || XGearCCFlow::LeaveConfirm()
 	                      || (PC && PC->IsInputKeyDown(EKeys::Tab));
 	// 🔴 β P2（§5u-3・§5u-4 の (c)）: 言葉の数の計器 = 一覧の字のうち、数字と記号だけでない物（キーの字 1 つは別に数える）。
 	//    🔴 数えていない字 = 画面に直に描く字（得点表・確認部屋の字）と導線の画面の字（一覧で描くが試合の HUD の言葉ではない = 数えない）。10 秒ごとに 1 行 + 初めて出た言葉を 1 回ずつ
@@ -673,7 +675,7 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	LookSeenPhase = uint8(G->Phase);
 	const float Age = GetWorld()->GetTimeSeconds() - LookBannerT;
 	const bool bStay = G->Phase == EXGearCCPhase::Ended;
-	bLookBannerOn = !LookBanner.IsEmpty() && (Age < 3.f || bStay) && XGearCCFlow::Stage() != XGearCCFlow::EStage::Result;
+	bLookBannerOn = !LookBanner.IsEmpty() && (Age < 3.f || bStay) && !XGearCCFlow::IsMenu();   // 2026-11-24: 画面の段では出さない（前 = リザルトだけ）
 	if (bLookBannerOn)
 	{
 		const float A = bStay ? 1.f : FMath::Clamp(FMath::Min(Age / 0.2f, (3.f - Age) / 0.5f), 0.f, 1.f);
@@ -2228,5 +2230,125 @@ void AXGearCCHUD::DrawPartsSheet()
 		LastLog = FPlatformTime::Seconds();
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SHEET] 部品の並べ（xgear.CCHudPartSheet 1）: 枠に入れた絵 在る %d・無い %d（無い = 板と枠だけ）｜ 画面 %.0f × %.0f ｜ 枠 U51 %s"),
 		       NHave, NMiss, W, H, HasPart(TEXT("U51")) ? TEXT("在る") : TEXT("🔴 無い"));
+	}
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// 🔴 Ric 2026-11-24（指示 9）: CC の入口の画面 = タイトル・試合の用意・設定（xgear.CCFront 1）。意匠は CC に任された。
+//   言葉 = 試合の画面と同じ（暗い藍のガラスの板・細い光の縁・字は少なく・字は LookMinPx 以上 = 1080p で 22 px・書体は今の既定 A）。
+//   背景 = ハローベイスンの静止画 1 枚（T_CC_TitleBG = ゲームの中で撮った物）。入口の画面の間は世界を描かない（GameMode が止める）= 重い 3D を回さない。
+//   名前 = X-GEAR（ゲーム）と CORE CONQUEST（モード）。押せる物 = 枠（XGearCCFlow::SetHits）+ キー（GameMode が読む）。マウスの下の札は縁を明るく（触れて分かる）。
+//   🔴 寸法は画面の比（docs/64・固定 px を置かない）
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+void AXGearCCHUD::DrawFrontMenu(int32 StageIdx, AXGearCCPawn* Me)
+{
+	using namespace XGearCCFlow;
+	if (!GL || !Canvas) { return; }
+	UFont* F = XGearCCCfg::HudFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Rt = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+	const EStage St = EStage(StageIdx);
+	float Mx = -1.f, My = -1.f;
+	if (APlayerController* PC = GetOwningPlayerController()) { PC->GetMousePosition(Mx, My); }
+	auto Hover = [&](float X, float Y, float Bw, float Bh) { return Mx >= X && Mx <= X + Bw && My >= Y && My <= Y + Bh; };
+	TArray<FBox2D> HitB;
+	TArray<int32> HitA;
+	auto Sc = [&](float Hk) { return (H * Hk) / KPx; };   // 字の高さ（画面の高さの比）→ LText の倍率
+	const FLinearColor Ink(0.95f, 0.97f, 1.0f, 1.f), Dim(0.72f, 0.78f, 0.88f, 1.f), Cyan(0.55f, 0.86f, 1.0f, 1.f), Gold(1.f, 0.85f, 0.45f, 1.f);
+	const FLinearColor EdgeN(0.80f, 0.92f, 1.0f, 0.55f), EdgeH(0.70f, 0.95f, 1.0f, 1.0f);
+	// 押せる札 = ガラスの板（ぼかさない = 板の上の札）+ 字。Prime = 主の札（金の縁・ゆっくり脈打つ）。Key = 右の端の小さなキーの字（空 = 出さない）
+	auto Button = [&](float X, float Y, float Bw, float Bh, const TCHAR* Label, const TCHAR* Key, int32 Act, bool bPrime, const FLinearColor& BaseIn = FLinearColor(0.010f, 0.016f, 0.045f, 1.f), bool bOn = false)
+	{
+		const bool bHov = Hover(X, Y, Bw, Bh);
+		const float Pu = bPrime ? 0.78f + 0.17f * (0.5f + 0.5f * FMath::Sin(Rt * 2.6f)) : 1.f;
+		FLinearColor E = bHov ? EdgeH : (bPrime ? FLinearColor(Gold.R, Gold.G, Gold.B, Pu) : EdgeN);
+		if (bOn) { E = FLinearColor(BaseIn.R * 2.2f + 0.25f, BaseIn.G * 2.2f + 0.25f, BaseIn.B * 2.2f + 0.25f, 1.f); }
+		const FLinearColor Base = bHov ? FLinearColor(BaseIn.R + 0.03f, BaseIn.G + 0.05f, BaseIn.B + 0.08f, 1.f) : BaseIn;
+		LGlass(X, Y, Bw, Bh, H * 0.010f, E, bHov ? 0.82f : 0.70f, false, Base);
+		const float Ts = Sc(0.028f), Th = LTextH(Canvas, F, Ts);
+		LText(Canvas, F, X + Bw * 0.5f, Y + Bh * 0.5f - Th * 0.52f, Label, bOn || bHov ? FLinearColor::White : Ink, Ts, 1);
+		if (Key && *Key) { LText(Canvas, F, X + Bw - H * 0.012f, Y + Bh * 0.5f - LTextH(Canvas, F, Sc(0.018f)) * 0.52f, Key, FLinearColor(Dim.R, Dim.G, Dim.B, 0.85f), Sc(0.018f), 2); }
+		HitB.Add(FBox2D(FVector2D(X, Y), FVector2D(X + Bw, Y + Bh)));
+		HitA.Add(Act);
+	};
+	// ---- 背景 = ハローベイスンの静止画（入口の画面の外へは出さない）。試合の用意・設定は少し沈める（字の板が主）----
+	if (HasPart(TEXT("TitleBG"))) { LTex(0.f, 0.f, W, H, TEXT("TitleBG"), St == EStage::Title ? FLinearColor::White : FLinearColor(0.58f, 0.60f, 0.66f, 1.f)); }
+	else { LTile(Canvas, 0.f, 0.f, W, H, FLinearColor(0.012f, 0.016f, 0.040f, 1.f)); }
+	if (St == EStage::Title)
+	{
+		// 左のガラスの板 1 枚（後ろをぼかす）= 名前と札。右は背景（盤面）を見せる
+		const float Px0 = W * 0.045f, Py0 = H * 0.13f, Pw = W * 0.285f, Ph = H * 0.74f;
+		LGlass(Px0, Py0, Pw, Ph, H * 0.018f, FLinearColor(0.80f, 0.92f, 1.0f, 0.60f), 0.46f, true);
+		const float X0 = Px0 + W * 0.030f;
+		LText(Canvas, F, X0, Py0 + H * 0.050f, TEXT("X-GEAR"), Ink, Sc(0.088f), 0);
+		LText(Canvas, F, X0 + W * 0.003f, Py0 + H * 0.165f, TEXT("CORE CONQUEST"), Cyan, Sc(0.034f), 0);
+		LLine(Canvas, X0, Py0 + H * 0.228f, Px0 + Pw - W * 0.030f, Py0 + H * 0.228f, FLinearColor(0.60f, 0.86f, 1.0f, 0.55f), 1.5f);
+		const float Bw = Pw - W * 0.060f, Bh = H * 0.072f, Gp = H * 0.020f;
+		float Y = Py0 + H * 0.285f;
+		Button(X0, Y, Bw, Bh, TEXT("プレイ"), TEXT("1"), 41, true); Y += Bh + Gp;
+		Button(X0, Y, Bw, Bh, TEXT("設定"), TEXT("2"), 42, false); Y += Bh + Gp;
+		Button(X0, Y, Bw, Bh, TEXT("終了"), TEXT("3"), 43, false); Y += Bh + Gp;
+#if !UE_BUILD_SHIPPING
+		// 開発の版だけ = Ric の確認部屋（配る版〔Shipping〕には出さない）
+		Button(X0, Y + H * 0.010f, Bw, Bh * 0.80f, TEXT("確認部屋（開発の版）"), TEXT("4"), 44, false, FLinearColor(0.020f, 0.018f, 0.030f, 1.f));
+#endif
+	}
+	else if (St == EStage::Setup)
+	{
+		const float Pw = W * 0.46f, Ph = H * 0.50f, Px0 = W * 0.5f - Pw * 0.5f, Py0 = H * 0.21f;
+		LGlass(Px0, Py0, Pw, Ph, H * 0.018f, FLinearColor(0.80f, 0.92f, 1.0f, 0.60f), 0.52f, true);
+		LText(Canvas, F, W * 0.5f, Py0 + H * 0.030f, TEXT("試合の用意"), Ink, Sc(0.036f), 1);
+		const FXGearSettings& Bs = XGearSettings();
+		const int32 Mine = Me ? Me->Team : 0;
+		static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
+		for (int32 Row = 0; Row < 2; ++Row)
+		{
+			const float Ry = Py0 + H * (0.135f + 0.115f * float(Row));
+			const int32 Forced = BotLevelForced(Row == 0 ? Mine : 1 - Mine);   // 試しの口が効いている = 実際の強さを出す（計器に嘘を出さない）
+			const int32 Sel = Forced >= 0 ? Forced : FMath::Clamp(Row == 0 ? Bs.BotLevelAlly : Bs.BotLevelFoe, 0, 2);
+			const FLinearColor Tc = XGearCCCfg::TeamColor(Row == 0 ? Mine : 1 - Mine, Mine);
+			LText(Canvas, F, Px0 + W * 0.025f, Ry + H * 0.012f, Row == 0 ? TEXT("味方の bot") : TEXT("相手の bot"), Lift(Tc, 0.35f), Sc(0.027f), 0);
+			const float Bw = W * 0.082f, Bh = H * 0.062f, Gp = W * 0.008f, Bx0 = Px0 + Pw - W * 0.025f - (3.f * Bw + 2.f * Gp);
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const bool bOn = (k == Sel);
+				const FString Lb = bOn ? FString::Printf(TEXT("◆ %s"), Ln[k]) : FString(Ln[k]);   // 色だけで伝えない
+				Button(Bx0 + float(k) * (Bw + Gp), Ry, Bw, Bh, *Lb, TEXT(""), (Row == 0 ? 21 : 31) + k, false,
+				       bOn ? FLinearColor(Tc.R * 0.40f, Tc.G * 0.40f, Tc.B * 0.40f, 1.f) : FLinearColor(0.010f, 0.016f, 0.045f, 1.f), bOn);
+			}
+			if (Forced >= 0) { LText(Canvas, F, Px0 + W * 0.025f, Ry + Bh + H * 0.004f, TEXT("試しの口が効いている"), Gold, Sc(0.020f), 0); }
+		}
+		// 次へ（主）・戻る
+		const float Bw = W * 0.150f, Bh = H * 0.068f, Y = Py0 + Ph - Bh - H * 0.040f;
+		Button(W * 0.5f - Bw - W * 0.010f, Y, Bw, Bh, TEXT("戻る"), TEXT("Esc"), 46, false);
+		Button(W * 0.5f + W * 0.010f, Y, Bw, Bh, TEXT("次へ"), TEXT("Enter"), 45, true);
+	}
+	else if (St == EStage::Settings)
+	{
+		const int32 N = XGearCCCfg::SettingsRowCount();
+		const float Rp = H * 0.066f, Pw = W * 0.50f, Ph = H * 0.20f + Rp * float(N), Px0 = W * 0.5f - Pw * 0.5f, Py0 = H * 0.5f - Ph * 0.5f;
+		LGlass(Px0, Py0, Pw, Ph, H * 0.018f, FLinearColor(0.80f, 0.92f, 1.0f, 0.60f), 0.56f, true);
+		LText(Canvas, F, W * 0.5f, Py0 + H * 0.025f, TEXT("設定"), Ink, Sc(0.036f), 1);
+		const float Bs = H * 0.050f;
+		for (int32 r = 0; r < N; ++r)
+		{
+			const float Ry = Py0 + H * 0.095f + Rp * float(r), Cy = Ry + Bs * 0.5f;
+			const float Ts = Sc(0.024f), Th = LTextH(Canvas, F, Ts);
+			LText(Canvas, F, Px0 + W * 0.025f, Cy - Th * 0.52f, XGearCCCfg::SettingsRowName(r), Dim, Ts, 0);
+			const float Bp = Px0 + Pw - W * 0.025f - Bs, Bm = Bp - Bs - W * 0.006f;
+			LText(Canvas, F, Bm - W * 0.012f, Cy - Th * 0.52f, XGearCCCfg::SettingsRowValue(r), Ink, Ts, 2);
+			Button(Bm, Ry, Bs, Bs, TEXT("−"), TEXT(""), 60 + r * 2, false);
+			Button(Bp, Ry, Bs, Bs, TEXT("+"), TEXT(""), 61 + r * 2, false);
+		}
+		const float Bw = W * 0.180f, Bh = H * 0.064f;
+		Button(W * 0.5f - Bw * 0.5f, Py0 + Ph - Bh - H * 0.030f, Bw, Bh, TEXT("戻る（保存）"), TEXT("Esc"), 59, true);
+	}
+	SetHits(HitB, HitA);
+	static float LastLog = -99.f;
+	if (Rt - LastLog > 10.f)
+	{
+		LastLog = Rt;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FRONT] %s を描いた: 押せる札 %d・背景の絵 %s・世界の描画 %s"), StageName(St), HitB.Num(),
+		       HasPart(TEXT("TitleBG")) ? TEXT("在る") : TEXT("🔴 無い（暗い地）"),
+		       (GetWorld() && GetWorld()->GetGameViewport() && GetWorld()->GetGameViewport()->bDisableWorldRendering) ? TEXT("止めている") : TEXT("描いている"));
 	}
 }

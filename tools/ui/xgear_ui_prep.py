@@ -167,6 +167,39 @@ def hole_box(a, thr=0.35):
 
 FILL_IDS = ("U61",)   # 穴の塗り（T_CC_<ID>_Fill）を作る枠 = 暗い板を穴の形で描く（四角い板は角が枠の外へはみ出す = §5u の (d)）
 
+# 🔴 Ric 2026-11-24（指示 9）: CC のタイトルの背景 = ハローベイスンの静止画 1 枚（ゲームの中で撮った物・CC が撮って置く）。
+#   置き場 = assets/ui/core_conquest/title/CC_TITLE_BG.(jpg|png) → _game/T_CC_TitleBG.jpg（1920 × 1080・覆うように切る・JPEG 92 = 写真なので PNG にしない = git に軽い）
+TITLE_DIR = os.path.join(BASE, "title")
+TITLE_SIZE = (1920, 1080)
+
+
+def title_bg(olds, force):
+    """タイトルの背景（在れば）。返り = parts.json の 1 行 / 無ければ None（無い = 入口の画面は暗い地 = 印字する）"""
+    src = None
+    for ext in ("jpg", "jpeg", "png"):
+        p = os.path.join(TITLE_DIR, "CC_TITLE_BG." + ext)
+        if os.path.exists(p):
+            src = p
+            break
+    if not src:
+        return None, "無い（assets/ui/core_conquest/title/CC_TITLE_BG.jpg）= 入口の画面は暗い地"
+    hs = sha(src)[:16]
+    o = olds.get("TITLEBG")
+    outp = os.path.join(OUT, "T_CC_TitleBG.jpg")
+    if o and not force and o.get("src_sha") == hs and os.path.exists(outp) and sha(outp)[:16] == o["files"][0]["sha"]:
+        return o, "前と同じ（書かなかった）"
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    tw, th = TITLE_SIZE
+    k = max(tw / w, th / h)
+    im = im.resize((max(tw, round(w * k)), max(th, round(h * k))), Image.LANCZOS)
+    x0, y0 = (im.width - tw) // 2, (im.height - th) // 2
+    im = im.crop((x0, y0, x0 + tw, y0 + th))
+    im.save(outp, quality=92, optimize=True)
+    meta = {"id": "TITLEBG", "kind": "bg", "pot": False, "src": os.path.relpath(src, ROOT).replace(os.sep, "/"), "src_sha": hs,
+            "files": [{"name": "T_CC_TitleBG", "ext": "jpg", "w": tw, "h": th, "kb": os.path.getsize(outp) // 1024, "sha": sha(outp)[:16]}]}
+    return meta, "作った（%d × %d → %d × %d）" % (w, h, tw, th)
+
 
 def hole_fill(a, thr=0.35, grow=6, info=None):
     """囲まれた穴の塗り（白・アルファ = 穴）。枠の帯の下へ少し広げる（grow 画素 = 縁に隙間を作らない）。
@@ -294,13 +327,16 @@ def run(force=False):
             continue
         parts.append(build_one(uid, src[uid]))
         n_new += 1
+    bg, bg_why = title_bg(olds, force)
+    if bg:
+        parts.append(bg)
     missing = sorted(u for u in SPEC if u not in src)
     man = {"ver": VER, "parts": parts, "missing": missing,
            "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"}
     json.dump(man, open(man_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 🔴 Ric 2026-11-24: 表から外れた部品の写し（_game/ の T_CC_*.png で parts.json に無い物）を消す = UE の 25 が探さない・作り直さない。名指しで印字（黙って消さない）
-    keep = {f["name"] + ".png" for p in parts for f in p["files"]}
-    gone = sorted(fn for fn in os.listdir(OUT) if fn.startswith("T_CC_") and fn.lower().endswith(".png") and fn not in keep)
+    keep = {f["name"] + "." + f.get("ext", "png") for p in parts for f in p["files"]}
+    gone = sorted(fn for fn in os.listdir(OUT) if fn.startswith("T_CC_") and fn.lower().endswith((".png", ".jpg")) and fn not in keep)
     for fn in gone:
         os.remove(os.path.join(OUT, fn))
     nf = sum(len(p["files"]) for p in parts)
@@ -309,6 +345,7 @@ def run(force=False):
     print("[UI-PREP] %s 部品 %d（作った %d・前と同じで書かなかった %d）・テクスチャ %d 枚・PNG 計 %d KB・画素 計 %.2f M（圧縮なしの RGBA なら %.1f MB）"
           % (VER, len(parts), n_new, n_keep, nf, kb, px / 1e6, px * 4 / 1048576.0))
     print("[UI-PREP] 表から外れた写しを消した: %s" % (" ".join(gone) if gone else "なし（0 枚）"))
+    print("[UI-PREP] タイトルの背景: %s" % bg_why)
     if missing:
         print("[UI-PREP] まだ無い（今の線と面の形のまま）: " + " ".join(missing))
     if unknown:
@@ -321,7 +358,7 @@ def sheet(path):
     tiles = []
     for p in man["parts"]:
         for f in p["files"]:
-            im = Image.open(os.path.join(OUT, f["name"] + ".png")).convert("RGBA")
+            im = Image.open(os.path.join(OUT, f["name"] + "." + f.get("ext", "png"))).convert("RGBA")
             im.thumbnail((256, 160))
             bg = Image.new("RGBA", (266, 190), (10, 14, 34, 255))
             bg.alpha_composite(im, ((266 - im.width) // 2, 4))

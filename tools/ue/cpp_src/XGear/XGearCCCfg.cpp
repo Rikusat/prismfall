@@ -275,6 +275,50 @@ void SettingsButton(int32 Which)
 	ApplySettings(TEXT("設定の画面で変えた（保存は画面を出るとき）"));
 }
 
+// ════ 🔴 Ric 2026-11-24（指示 9）: CC のタイトルの「設定」の画面の行（音量は − / + で 10% ずつ・端で止まる = 回らない）════
+int32 SettingsRowCount() { return 7; }
+FString SettingsRowName(int32 Row)
+{
+	static const TCHAR* N[7] = { TEXT("照準の感度"), TEXT("自由アングルの感度"), TEXT("自由アングル（Shift）"), TEXT("離したとき"), TEXT("全体の音量"), TEXT("効果の音量"), TEXT("知らせの音量") };
+	return N[FMath::Clamp(Row, 0, 6)];
+}
+FString SettingsRowValue(int32 Row)
+{
+	const FXGearSettings& S = XGearSettings();
+	const float A = S.AimSens > 0.f ? S.AimSens : PlayerDefaults::AimSensDeg;
+	const float F = S.FreeLookSens > 0.f ? S.FreeLookSens : PlayerDefaults::FreeLookSensDeg;
+	const int32 T = S.FreeLookToggle >= 0 ? FMath::Clamp(S.FreeLookToggle, 0, 1) : PlayerDefaults::FreeLookToggle;
+	const int32 R = S.FreeLookReturn >= 0 ? FMath::Clamp(S.FreeLookReturn, 0, 2) : PlayerDefaults::FreeLookReturn;
+	switch (Row)
+	{
+	case 0: return FString::Printf(TEXT("×%.2f"), A / PlayerDefaults::AimSensDeg);
+	case 1: return FString::Printf(TEXT("×%.2f"), F / PlayerDefaults::FreeLookSensDeg);
+	case 2: return T == 1 ? TEXT("切り替え") : TEXT("押している間");
+	case 3: return FreeLookReturnName(R);
+	case 4: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.MasterVolume, 0.f, 1.f) * 100.f);
+	case 5: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.SfxVolume, 0.f, 1.f) * 100.f);
+	case 6: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.CueVolume, 0.f, 1.f) * 100.f);
+	default: return FString();
+	}
+}
+void SettingsRowStep(int32 Row, int32 Dir)
+{
+	FXGearSettings& S = XGearSettings();
+	auto Vol = [Dir](float V) { return FMath::Clamp(FMath::RoundToFloat((FMath::Clamp(V, 0.f, 1.f) + 0.1f * float(Dir)) * 10.f) / 10.f, 0.f, 1.f); };
+	switch (Row)
+	{
+	case 0: SettingsButton(Dir < 0 ? 0 : 1); return;
+	case 1: SettingsButton(Dir < 0 ? 2 : 3); return;
+	case 2: SettingsButton(4); return;
+	case 3: SettingsButton(5); return;
+	case 4: S.MasterVolume = Vol(S.MasterVolume); break;
+	case 5: S.SfxVolume = Vol(S.SfxVolume); break;
+	case 6: S.CueVolume = Vol(S.CueVolume); break;
+	default: return;
+	}
+	ApplySettings(TEXT("設定の画面で変えた（保存は画面を出るとき）"));
+}
+
 // ════ 🔴 段 6: CC の HUD の書体 ════
 // 前の書体（Roboto + 日本語の置き場の書体）= 見え 3 まで・書体の組 0・候補の書体が無いときの落ち先
 static UFont* HudFontBase()

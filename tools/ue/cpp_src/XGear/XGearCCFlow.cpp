@@ -1,5 +1,11 @@
 // XGearCCFlow — CORE CONQUEST の試合の導線。設計 = XGearCCFlow.h の頭。
 #include "XGearCCFlow.h"
+#include "HAL/IConsoleManager.h"
+
+// 🔴 Ric 2026-11-24（指示 7・9）: 入口 = CC のタイトル（1 = 既定）/ 0 = 前の入口（PRISMFALL のタイトル → モード選択 → 盤面 → ロール選択）
+static int32 GXGearCCFront = 1;
+static FAutoConsoleVariableRef CVarXGearCCFront(TEXT("xgear.CCFront"), GXGearCCFront,
+	TEXT("CC の入口（Ric 2026-11-24）: 1 = 盤面へ着いたら CC のタイトル → 試合の用意 → ロール選択（既定・配る版）/ 0 = 前の入口（PRISMFALL のタイトルとモード選択から・直に起動 = 確認部屋）"));
 
 namespace
 {
@@ -44,9 +50,16 @@ const TCHAR* XGearCCFlow::StageName(EStage S)
 	case EStage::RoleSelect: return TEXT("ロール選択");
 	case EStage::Live: return TEXT("試合");
 	case EStage::Result: return TEXT("リザルト");
+	case EStage::Title: return TEXT("タイトル");
+	case EStage::Setup: return TEXT("試合の用意");
+	case EStage::Settings: return TEXT("設定");
 	default: return TEXT("?");
 	}
 }
+
+bool XGearCCFlow::Front() { return GXGearCCFront != 0; }
+bool XGearCCFlow::IsFrontMenu() { return GStage == EStage::Title || GStage == EStage::Setup || GStage == EStage::Settings; }
+bool XGearCCFlow::IsMenu() { return GStage == EStage::RoleSelect || GStage == EStage::Result || IsFrontMenu(); }
 
 int32 XGearCCFlow::KeptRole() { return GKeptRole; }
 void XGearCCFlow::SetKeptRole(int32 R) { GKeptRole = R; }

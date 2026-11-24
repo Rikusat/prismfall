@@ -97,6 +97,9 @@ void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon);
 FString XGearShellPendingStage();
 // 🔴 段 6（CORE CONQUEST の導線）: モードの CORE CONQUEST・リザルトの「もう一度」で盤面へ向かっている（着いた世界の GameMode が読む・シェルの到着で消える）
 bool XGearShellCCMatchPending();
+// 🔴 Ric 2026-11-24（指示 9）: CC のタイトルで着いた（CC の GameMode が置く）= シェルの初回 Tick は TITLE（PRISMFALL の画面・王の蓋）を出さずに MATCH へ
+//   （タイトル・試合の用意・ロール選択は CC の画面 = HUD が描く）
+void XGearShellSetCCFront();
 
 UCLASS()
 class XGEAR5_API AXGearShell : public AActor
