@@ -354,15 +354,16 @@ static UFont* HudFontLightBase()
 // 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組の候補（Google Fonts の OFL・ready が Content/XGearFonts/cand へ写す）
 static int32 GXGearCCHudFontSet = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudFontSet(TEXT("xgear.CCHudFontSet"), GXGearCCHudFontSet,
-	TEXT("CC β P2: 見え 4 の書体の組（1 = A Tomorrow + M PLUS 1p〔既定 = CC の推し〕/ 2 = B Chakra Petch + Zen Kaku Gothic New / 3 = C Barlow Semi Condensed + BIZ UDPGothic / 0 = 前の書体 Roboto + Noto Sans JP）"));
-int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 3); }
+	TEXT("CC β P2: 見え 4 の書体の組（1 = A Tomorrow + M PLUS 1p〔既定 = CC の推し〕/ 2 = B Chakra Petch + Zen Kaku Gothic New / 3 = C Barlow Semi Condensed + BIZ UDPGothic / 0 = 前の書体 Roboto + Noto Sans JP）"
+	     "・🔴 docs/78 §5w-1 の候補 4 = D Kanit + M PLUS 1p / 5 = E IBM Plex Sans Condensed + IBM Plex Sans JP / 6 = F Titillium Web + M PLUS 1p"));
+int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 6); }
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
-	Set = FMath::Clamp(Set, 0, 3);
+	Set = FMath::Clamp(Set, 0, 6);
 	Face = FMath::Clamp(Face, 0, 2);
 	if (Set == 0) { return Face == 1 ? HudFontLightBase() : HudFontBase(); }
-	static UFont* GSet[4][3] = {};
-	static bool bTried[4][3] = {};
+	static UFont* GSet[7][3] = {};
+	static bool bTried[7][3] = {};
 	if (GSet[Set][Face]) { return GSet[Set][Face]; }
 	UFont* Fallback = Face == 1 ? HudFontLightBase() : HudFontBase();
 	if (bTried[Set][Face]) { return Fallback; }
@@ -370,11 +371,16 @@ UFont* HudFontOfSet(int32 Set, int32 Face)
 	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
 	if (!Base) { return Fallback; }
 	// [組][字の種類] = 欧字 / 日本語（数字の字は欧字だけ = 数字は必ず欧字の書体で描く）
-	static const TCHAR* Lat[4][3] = { {}, { TEXT("Tomorrow-SemiBoldItalic.ttf"), TEXT("Tomorrow-Light.ttf"), TEXT("Tomorrow-BoldItalic.ttf") },
+	static const TCHAR* Lat[7][3] = { {}, { TEXT("Tomorrow-SemiBoldItalic.ttf"), TEXT("Tomorrow-Light.ttf"), TEXT("Tomorrow-BoldItalic.ttf") },
 	                                  { TEXT("ChakraPetch-SemiBoldItalic.ttf"), TEXT("ChakraPetch-Light.ttf"), TEXT("ChakraPetch-BoldItalic.ttf") },
-	                                  { TEXT("BarlowSemiCondensed-SemiBoldItalic.ttf"), TEXT("BarlowSemiCondensed-Light.ttf"), TEXT("BarlowSemiCondensed-BoldItalic.ttf") } };
-	static const TCHAR* Jp[4][2] = { {}, { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("ZenKakuGothicNew-Medium.ttf"), TEXT("ZenKakuGothicNew-Light.ttf") },
-	                                 { TEXT("BIZUDPGothic-Regular.ttf"), TEXT("BIZUDPGothic-Regular.ttf") } };
+	                                  { TEXT("BarlowSemiCondensed-SemiBoldItalic.ttf"), TEXT("BarlowSemiCondensed-Light.ttf"), TEXT("BarlowSemiCondensed-BoldItalic.ttf") },
+	                                  { TEXT("Kanit-SemiBoldItalic.ttf"), TEXT("Kanit-Light.ttf"), TEXT("Kanit-BoldItalic.ttf") },
+	                                  { TEXT("IBMPlexSansCondensed-SemiBoldItalic.ttf"), TEXT("IBMPlexSansCondensed-Light.ttf"), TEXT("IBMPlexSansCondensed-BoldItalic.ttf") },
+	                                  { TEXT("TitilliumWeb-SemiBoldItalic.ttf"), TEXT("TitilliumWeb-Light.ttf"), TEXT("TitilliumWeb-BoldItalic.ttf") } };
+	static const TCHAR* Jp[7][2] = { {}, { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("ZenKakuGothicNew-Medium.ttf"), TEXT("ZenKakuGothicNew-Light.ttf") },
+	                                 { TEXT("BIZUDPGothic-Regular.ttf"), TEXT("BIZUDPGothic-Regular.ttf") },
+	                                 { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("IBMPlexSansJP-Medium.ttf"), TEXT("IBMPlexSansJP-Light.ttf") },
+	                                 { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") } };
 	const FString Dir = FPaths::ProjectContentDir() / TEXT("XGearFonts") / TEXT("cand");
 	const FString L = Dir / Lat[Set][Face];
 	const FString J = Dir / Jp[Set][Face == 1 ? 1 : 0];

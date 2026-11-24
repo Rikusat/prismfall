@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 402,
-  "total_bytes": 11185314656
+  "count": 404,
+  "total_bytes": 11190109024
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -3196,6 +3196,22 @@
    "sha256": "258d7156c165f2ff774b6efee637c22c3b950de0d8a10e501137061bc8085d01",
    "head_sha256": "fc7848ead7b34f88c2e9fc2fed1c8885f37f81665d1df617d629e812fcab9663",
    "tail_sha256": "35174b5ef7ddf1da176307ab400d8471ec6a8d640bae85723e4c4334e9f05507",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/ibmplexsansjp/IBMPlexSansJP-Light.ttf": {
+   "bytes": 2405308,
+   "sha256": "f6390231b0ce848866d5599765897d4b882d6b29dc0484dd4d1a5435b05761ba",
+   "head_sha256": "3e1abc72997f6025bd8de03cb5cc3eaa789e57d45ae1b717cad611f70fd4738b",
+   "tail_sha256": "942c6f24d5eb01ff8547562d71dd85536a3193f46538e8552345c11741510905",
+   "class": "build",
+   "recover": "font"
+  },
+  "assets/fonts/cand/ibmplexsansjp/IBMPlexSansJP-Medium.ttf": {
+   "bytes": 2389060,
+   "sha256": "1d09f5e25b19e54b2c55da70de58f9962512c3e07ed7c3e1c9bad77ace5c22e6",
+   "head_sha256": "da44811557697c4c1e80375583d77eca507ba20fe3c532c379680ea0ebb8d871",
+   "tail_sha256": "ace5bdbfd6c400e26657fc1fdd56734da848d57b819b8ab2a0681355bf40445a",
    "class": "build",
    "recover": "font"
   },

@@ -730,6 +730,32 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
+		else if (ShotStep > 0 && GXGearCCShotPair == 6)
+		{
+			// 🔴 docs/78 §5w-1（Ric 2026-11-24「良いフォント〔リファレンス寄せ〕を模索」）: 時間を止めて、同じ瞬間を 見え 5 の書体の組 A（1）・D（4）・E（5）・F（6）と HUD なしで撮る
+			static float GPrevDil6 = 1.f;
+			static const int32 SetOf[4] = { 1, 4, 5, 6 };
+			const int32 Ph = ShotStep - 1;   // 0 = 控える・止める
+			if (Ph == 0)
+			{
+				ShotPrevCv[1] = GetCv(TEXT("xgear.CCHudFontSet")); ShotPrevCv[2] = GetCv(TEXT("xgear.CCHud"));
+				GPrevDil6 = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f);
+				SetCv(TEXT("xgear.CCHudFontSet"), SetOf[0]);
+			}
+			else if (Ph >= 1 && Ph <= 16)
+			{
+				const int32 k = (Ph - 1) / 4, j = (Ph - 1) % 4;   // 組ごとに 4 フレーム（替える → 待つ 2 → 撮る）
+				if (j == 3) { FlowShot(*FString::Printf(TEXT("a%d_%s"), SetOf[k], *ShotName)); if (k + 1 < 4) { SetCv(TEXT("xgear.CCHudFontSet"), SetOf[k + 1]); } }
+			}
+			else if (Ph == 17) { SetCv(TEXT("xgear.CCHud"), 0); }
+			else if (Ph == 20) { FlowShot(*(FString(TEXT("c_")) + ShotName)); }
+			else if (Ph >= 21)
+			{
+				SetCv(TEXT("xgear.CCHudFontSet"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]);
+				UGameplayStatics::SetGlobalTimeDilation(this, FMath::Max(0.0001f, GPrevDil6));
+			}
+			ShotStep = (Ph >= 21) ? 0 : ShotStep + 1;
+		}
 		else if (ShotStep > 0 && GXGearCCShotPair == 3)
 		{
 			// 🔴 β P2（Ric 2026-11-24・§5u）: 同じ瞬間を 見え 3（前 = Ric の判定の画と同じ見え）・見え 4 の書体の組 1 / 2 / 3・見え 4 のぼかし無し で撮る
