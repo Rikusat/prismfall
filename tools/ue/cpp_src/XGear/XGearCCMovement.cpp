@@ -486,6 +486,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		if (NetMode == ECCNetMode::ClientProxy) { SimAccum = 0.f; bSimPrevValid = false; return; }   // 🔴 段 2: クライアントの他機は刻まない（機体が届いた姿を置く）
 		if (const int32 TestN = XGearCCSimStat::StateTestSteps()) { RunStateTest(TestN, XGearCCSimStat::StateTestNeg()); }   // 🔴 自己試験（既定 切）
 		SimAccum += Total;
+		ClkFrameDt = Total;   // 🔴 形 A d6: 時刻の手掛かり（ClkNowS）は前のフレームの値 = このフレームの長さを足して刻みの本当の時刻を出す（長いフレームで 1 フレーム分ずれて合わせ直しが 86 回出た）
 		// 🔴 段 4: クライアントの自機は 1 フレームに 12 刻みまで（1 包みは入力 16 まで = 越えた分はサーバーに届かず、当て推量と食い違う）。越えた時間は捨てる
 		const int32 MaxStep = (NetMode == ECCNetMode::ClientOwn) ? 12 : 60;
 		const int32 WantStep = FMath::FloorToInt(SimAccum / FixedDt + 1e-4f);
@@ -1106,7 +1107,7 @@ void UXGearCCMovement::AdvanceClk(int32 StepBack)
 	const int32 Next = ClkStep + 1;
 	if (ClkStep > 0 && NetMode == ECCNetMode::ClientOwn) { ClkStep = Next; return; }
 	if (ClkNowS < 0.f || FixedDt <= 0.f) { if (ClkStep > 0) { ClkStep = Next; } return; }
-	const int32 TrueStep = int32(FMath::RoundToDouble((double(ClkNowS) - double(FixedDt) * double(StepBack)) / double(FixedDt)));
+	const int32 TrueStep = int32(FMath::RoundToDouble((double(ClkNowS) + double(ClkFrameDt) - double(FixedDt) * double(StepBack + 1)) / double(FixedDt)));   // このフレームの終わり − 刻みの戻り（最後の刻み = フレームの終わりの 1 刻み前の時刻から 1 刻み）
 	// 🔴 形 A n26: 刻まなかった間（倒れていた・置き直し）の後は黙って合わせる（数えない = 計器は溜めの増減だけを数える）
 	const bool bResume = (ClkLastNowS < 0.f) || (ClkNowS - ClkLastNowS > 0.5f);
 	ClkLastNowS = ClkNowS;

@@ -122,6 +122,7 @@ public:
 	int32 ClkDriftRun = 0;         // 4 刻みより離れたままの刻みの数（サーバー・手元だけ = 状態でない）
 	int32 ClkJumpMax = 0;          // 合わせ直した時の跳びの最大（刻み・計器）
 	float ClkLastNowS = -1.f;      // 前の刻みの時刻の手掛かり（刻まなかった間の後 = 黙って合わせる）
+	float ClkFrameDt = 0.f;        // このフレームの長さ（刻みの本当の時刻 = 手掛かり + これ − 刻みの戻り）
 	int32 ClkAdopts = 0;           // クライアント: 正解の時計を受け取ってずらした回数（計器）
 	void AdvanceClk(int32 StepBack);
 	int64 WavePushSteps = 0;       // 押し出された刻み（証人）
