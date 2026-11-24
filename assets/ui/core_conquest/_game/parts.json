@@ -487,7 +487,9 @@
    "pot": true,
    "src": "assets/ui/core_conquest/frame/new_frame/U51_frame_skill_new.png",
    "src_sha": "31bc2bdf1f0eab5d",
-   "gver": "g2-notrim",
+   "gver": "g2",
+   "cut_pct": 9.59,
+   "cut_max": 0.024,
    "hole": {
     "box": [
      0.1171875,
@@ -501,15 +503,15 @@
      0.0785,
      0.0785
     ],
-    "share": 0.5616
+    "share": 0.5617
    },
    "files": [
     {
      "name": "T_CC_U51",
      "w": 256,
      "h": 256,
-     "kb": 66,
-     "sha": "deebdc0694990429"
+     "kb": 62,
+     "sha": "bff0ed210e6e4602"
     }
    ]
   },
