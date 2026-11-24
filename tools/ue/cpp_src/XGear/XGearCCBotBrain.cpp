@@ -370,7 +370,7 @@ namespace
 				if (bNeed && Me.EN > (M.bHoldQ ? 2.f : 25.f)) { M.bHoldQ = true; } else { M.bHoldQ = false; }
 			}
 			// 🔴 §5t: 右クリック = マジックディメンション（追い風の道）。退いていて追われている = 追ってくる敵へ（敵は減速）/ 目的へ向かう途中で味方が近い = 進む先へ（味方は加速）
-			if (bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 60.f && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)
+			if (bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 70.f && !bNeed && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)   // on1: 味方が削れている間は直す方へ EN を残す
 			{
 				const FFoe* Chaser = nullptr;
 				if (M.Objective == ORetreat) { for (const FFoe& F : V.Foes) { if (F.bLos && Dist(F.Pos, Me.Pos) <= 25.f) { Chaser = &F; break; } } }
@@ -463,7 +463,7 @@ namespace
 			if (bAltB)
 			{
 				const bool bEscape = HpK < 0.5f && Me.HurtAgo < 3.f;
-				const bool bSneak = Tg && TgDist > 18.f && TgDist < 75.f && !Me.bInOwnBase;
+				const bool bSneak = Tg && TgDist > 45.f && TgDist < 90.f && !Me.bInOwnBase;   // on1: 武器（アーク散弾 45 m）の届かない間だけ透明で寄る = 届いたら撃つ
 				M.bHoldAlt = (bEscape || bSneak) && Me.AltLockIn <= 0.f && Me.EN > (M.bHoldAlt ? 3.f : 30.f);
 				if (M.bHoldAlt && !bEscape) { bOutNoFire = true; }
 			}
