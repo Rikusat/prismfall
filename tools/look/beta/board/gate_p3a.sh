@@ -28,7 +28,13 @@ case "$K" in
     # 🔴 β P2 §5v（2026-11-24）: 基準を z_det_c へ。b272 の 2 本（b_det_p2i・p2j）と b263 の C++ で建て直した 1 本（b_det_p263r）が 50 / 50 同じ = 今のコードでも
     #    b263 のコードでも同じ新しい結果 = z_det_b（b263 の日に撮った）とは 1 行目から違う = 原因はコードでなく環境の側（候補 = b264 で UI の部品を取り込み直した後の資産の状態・名指しはできていない）。
     #    z_det_b・z_det_a は控えとして残す
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_c/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    # 🔴 β §5t（2026-11-24）: 既定（xgear.CC5t 15）の結果は b272 と違う = 基準を z_det_d へ（b296 の既定の 1 本 b_det_b296d）。
+    #    z_det_c は「切り替え 0 = b272 と同じ」の対照として残す = 下で xgear.CC5t 0 の 1 本を z_det_c と比べる
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_d/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_c/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \

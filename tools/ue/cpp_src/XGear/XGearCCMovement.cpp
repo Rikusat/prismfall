@@ -1116,7 +1116,7 @@ void UXGearCCMovement::AdvanceClk(int32 StepBack)
 	//    = ずれが 24 刻み（0.2 秒）続いた時だけ合わせ直す（溜めの増減 = 続く）。大きく飛んだ時（24 刻み超）はすぐ
 	const int32 Drift = FMath::Abs(Next - TrueStep);
 	ClkDriftRun = (Drift > ClkReanchorSteps) ? (ClkDriftRun + 1) : 0;
-	if (ClkStep <= 0 || Drift > 12 || ClkDriftRun >= 24)   // 🔴 監査 β §5t 3 巡目: すぐ合わせる線 24 → 12 刻み（壁の絵と押しの位置のずれ 2.8 → 1.4 m まで）
+	if (ClkStep <= 0 || Drift > 12 || ClkDriftRun >= 24)   // 🔴 監査 β §5t 3 巡目: すぐ合わせる線 24 → 12 刻み（続く方の条件 = 4 刻み超が 24 刻み続く間はそのまま = 跳びは 12 刻みを越え得る = 形 A d7 の最大 18 刻み ≈ 14 m/s で 2.1 m）
 	{
 		if (ClkStep > 0) { ++ClkReanchors; ClkJumpMax = FMath::Max(ClkJumpMax, Drift); }
 		ClkStep = FMath::Max(1, TrueStep);
