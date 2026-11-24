@@ -538,3 +538,5 @@
     見え 6（aud6b・b_glass2・content 済み・6 瞬間）= 測った群 11 ｜ 居座る はみ出し 0 画素 × 11 群（U81・U83・U84・U85・U86・U87・U88・U89・U51・U72/U73・窓の中の印）・証人（決めた形の内の差）は全部 0 より多い。外の差の合計は 0〜612 画素（試合開始の瞬間に集まる = 世界の揺れ）。
     直す前（aud5・見え 5）= ❌ U51（居座る = 下の行）= Ric の例。見え 6 でも「使える光」を入れ直すと（au_g1 − au_g0）枠の外に 6,124 画素 = 層は材に残っている・既定で切っているだけ（戻す = xgear.CCHudSkillGlow 1）。
     🔴 走らせかけ = audneg（陰性対照 = xgear.CCHudAuditBad 1 → --expect-bad U88）。
+[B7-11] 陰性対照 audneg（xgear.CCHudAuditBad 1 = U88 を記録の箱の 1.6 倍に描いた・b_glass2）= ✅ U88 だけを名指しで落とした（ほかの 10 群は居座る はみ出し 0）。監査の出力 5 本 = tools/look/beta/ui/bleed/（parts・parts_selftest_NEG・screen_look5_before・screen_look6・screen_NEG_auditbad）。C の残り = 監査役の点検表の行（.claude/agents/xgear-net-auditor.md）と docs。
+    次 = D: ① 導線のゲート（bash tools/look/beta/board/gate_p3a.sh flow glass2 = ロール選択・試合・リザルト・タイトルの枚も撮れる）② 重ねた画 overlay_ref.py --table ③ 右クリックの 5 つ（xgear.CCHudPartSheet 1 + rmb_sheet_cmp.py）④ 勝ちの枚（結果を決めるリグを grep）⑤ 重さ（xgear.CCHudSeq 5:6:5:6 と 6:5:6:5）⑥ ゲート forma・det × 2・ship・cck・網の線 ⑦ 監査役 ⑧ docs/92 §8.7・RUNBOOK・REPORT・HANDOFF。🔴 走らせかけ = 導線のゲート flow glass2。
