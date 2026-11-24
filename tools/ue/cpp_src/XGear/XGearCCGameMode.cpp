@@ -128,6 +128,11 @@ static FAutoConsoleVariableRef CVarXGearCCFlowRigBot(TEXT("xgear.CCFlowRigBot"),
 static int32 GXGearCCFlowRigSet = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRigSet(TEXT("xgear.CCFlowRigSet"), GXGearCCFlowRigSet,
 	TEXT("CC 2026-11-24: 導線の台本（xgear.CCFlowRig と一緒に）= 1: タイトルで先に 2（設定）→ 照準の感度の + を実クリック → Esc（保存）→ タイトルでプレイ。既定 0"));
+static int32 GXGearCCFlowRigPrac = 0;
+static FAutoConsoleVariableRef CVarXGearCCFlowRigPrac(TEXT("xgear.CCFlowRigPrac"), GXGearCCFlowRigPrac,
+	TEXT("CC 2026-11-24: 導線の台本（xgear.CCFlowRig と一緒に）= 1: 最初のタイトルで 4（確認部屋）→ 部屋に着いて 3 秒で枚・4 秒で Esc を実キーの口で押す → CC のタイトルへ戻ってから続ける。既定 0"));
+// 🔴 台本の寄り道の段（読み直しをまたぐ = 静的）: 0 = まだ / 1 = 4 を押した（部屋へ）/ 2 = 部屋で Esc を押した / 3 = 戻ったタイトルで続けた
+static int32 GXGearCCFlowRigPracStep = 0;
 // 🔴 台本は 1 巡だけ（リザルトの 3 でマップを読み直すと GameMode が作り直される = 戻ってきたタイトルでは押さない）
 static bool GXGearCCFlowRigLooped = false;
 static void CCSetCvarInt(const TCHAR* Name, int32 V)
@@ -690,6 +695,21 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	TickPracticeKeys(DeltaSeconds);
+	// 🔴 2026-11-24（台本の寄り道 = Ric が確認部屋へ入る道）: 部屋（導線の外 = 段 Off）に着いて 3 秒で枚・4 秒で Esc を実キーの口で押す。
+	//    Esc を読むのはシェル（PlayerController の入力）= Ric が押すのと同じ道。CC の入口なら CC のタイトルへ戻る（XGearShell.cpp の RequestBack）
+	if (GXGearCCFlowRig != 0 && GXGearCCFlowRigPrac != 0 && GXGearCCFlowRigPracStep == 1 && XGearCCFlow::Stage() == XGearCCFlow::EStage::Off)
+	{
+		PracRigT += DeltaSeconds;
+		if (PracRigT >= 3.f && (FlowShotMask & 256) == 0) { FlowShotMask |= 256; FlowShot(TEXT("flow_0p_practice")); }   // 256 = 確認部屋（64 は試合の用意）
+		if (PracRigT >= 4.f)
+		{
+			GXGearCCFlowRigPracStep = 2;
+			KeyInject(EKeys::Escape, true);
+			PracRigEscAt = PracRigT;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 確認部屋 で Esc を実キーの口で押した（シェルが読む）"));
+		}
+	}
+	if (PracRigEscAt >= 0.f) { PracRigT += (GXGearCCFlowRigPracStep == 2 ? DeltaSeconds : 0.f); if (PracRigT - PracRigEscAt >= 0.15f) { KeyInject(EKeys::Escape, false); PracRigEscAt = -1.f; } }
 	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
 	TickRoleRequests();       // 🔴 段 6 ②: ネット越しのロールの依頼
 	if (GXGearCCHitMoveTest != 0)
@@ -1663,7 +1683,15 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			bFlowRigTitleDone = true;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = 台本は 1 巡で終わり（もう押さない）"));
 		}
-		if (GXGearCCFlowRig != 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f && FlowRigUpAt < 0.f)
+		// 🔴 2026-11-24 台本の寄り道: 最初のタイトルで 4（確認部屋）。部屋で Esc → 戻ったタイトル（GameMode は作り直し）で下の設定・プレイへ続ける
+		if (GXGearCCFlowRig != 0 && GXGearCCFlowRigPrac != 0 && GXGearCCFlowRigPracStep == 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f && FlowRigUpAt < 0.f)
+		{
+			GXGearCCFlowRigPracStep = 1;
+			bFlowRigTitleDone = true;   // このタイトルでは他を押さない
+			RigPress(EKeys::Four, TEXT("4（確認部屋）"));
+		}
+		if (GXGearCCFlowRigPracStep == 2) { GXGearCCFlowRigPracStep = 3; UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 確認部屋から CC のタイトルへ戻った = 台本を続ける")); }
+		if (GXGearCCFlowRig != 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f && FlowRigUpAt < 0.f && (GXGearCCFlowRigPrac == 0 || GXGearCCFlowRigPracStep >= 3))
 		{
 			// 🔴 1 回に 1 つ（押したキーが離れるまで次を押さない = 前の版は 2 と Enter を続けて押し、設定が Enter で閉じた）。設定から戻ると下で武装し直す
 			bFlowRigTitleDone = true;

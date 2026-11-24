@@ -13,6 +13,7 @@
 #include "Misc/PackageName.h"    // v196: マップの実在（無いものは無いと表示する）
 #include "Misc/Paths.h"
 #include "XGearPawn.h"
+#include "XGearCCFlow.h"         // 2026-11-24: CC の入口（xgear.CCFront）= 確認部屋の Esc の行き先
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
 #include "GameFramework/PlayerInput.h"   // v56 §5: FInputKeyParams（実入力の入口）
@@ -1608,7 +1609,15 @@ void AXGearShell::RequestBack()
 	case EXGearShellState::Result:     Transition(EXGearShellState::Title, TEXT("Esc")); break;
 	case EXGearShellState::GearSelect: Transition(EXGearShellState::Lobby, TEXT("Esc")); break;
 	// 🔴 v123 / docs/66 §2 → v196 §2: 確認部屋は **Esc でステージ選択画面へ戻る**（試合には入っていない）。
-	case EXGearShellState::Practice:   Transition(EXGearShellState::StageSelect, TEXT("Esc（確認部屋を出る → ステージ選択へ）")); break;
+	case EXGearShellState::Practice:
+		// 🔴 Ric 2026-11-24（指示 7・9）: CC の入口（xgear.CCFront 1）で CC の盤面の確認部屋に居る = Esc で CC のタイトルへ（今の盤面を読み直す = 保留の鍵は入室で消えている）。
+		//    PRISMFALL のステージ選択・TITLE を出さない（前は Esc → ステージ選択 → Esc → XGear_F2 を読み直して PRISMFALL の TITLE だった）
+		if (XGearCCFlow::Front() && GetWorld() && GetWorld()->GetName().StartsWith(TEXT("XGear_CC")))
+		{
+			ReloadToMap(GetWorld()->GetName(), TEXT(""), false, TEXT("Esc（確認部屋を出る → CC のタイトルへ）"));
+			break;
+		}
+		Transition(EXGearShellState::StageSelect, TEXT("Esc（確認部屋を出る → ステージ選択へ）")); break;
 	// 🔴 v196 §2: 選択画面の Esc = TITLE。非正典マップに居るなら**正典（XGear_F2）へ戻してから** TITLE
 	//   （F1 の TITLE から START すると非正典の試合に入る = 不具合57 の型を作らない）。
 	case EXGearShellState::StageSelect:

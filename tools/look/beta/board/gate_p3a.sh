@@ -18,8 +18,8 @@ case "$K" in
     # 🔴 Ric 2026-11-24（指示 8・9）: 導線 = CC の入口（ハローベイスンで起動 → CC のタイトル → 設定 → タイトル → 試合の用意 → ロール選択 → 試合 → リザルト → ハローベイスンを読み直してタイトル）
     #    PRISMFALL のタイトル・モード選択・XGear_F2 を通らない（通ったら ❌ の行）。前の入口の台本 = flow_old（戻すとき用・今は回さない）
     mkdir -p "$O"; rm -f /c/UE/XGear5/Saved/Screenshots/XGearAuto/flow_*.png
-    py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 140 --shots 2 --force-attack 0 \
-      --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25" > "$O.txt" 2>&1
+    py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 170 --shots 2 --force-attack 0 \
+      --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCFlowRigPrac 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25" > "$O.txt" 2>&1
     rc=$?
     cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"; cp /c/UE/XGear5/Saved/Screenshots/XGearAuto/flow_*.png "$O/" 2>/dev/null
     py -3 -X utf8 tools/net/xgear_flow_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --bot-rig --shots "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1

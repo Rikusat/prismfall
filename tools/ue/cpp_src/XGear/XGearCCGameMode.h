@@ -124,6 +124,7 @@ private:
 	void GoFlowStage(int32 Stage, const TCHAR* Why);   // 段を替える（台本の押したままのキーを離し・段の時計を 0 へ）
 	void ReloadCC(bool bPractice, const TCHAR* Why);   // 今の CC のマップを読み直す（到着 = タイトル / 確認部屋）
 	double FrontMsAcc = 0.0; int32 FrontMsN = 0; bool bFrontMsLogged = false;   // タイトルの間の重さ（1 回だけ記録）
+	float PracRigT = 0.f, PracRigEscAt = -1.f;   // 2026-11-24: 台本の寄り道（確認部屋で Esc を押すまでの時計・押した時刻）
 	void SetColorRow(bool bOn);
 	void TickRig(float Dt);
 	void RigGrid();

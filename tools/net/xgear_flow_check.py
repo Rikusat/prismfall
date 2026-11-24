@@ -27,6 +27,14 @@ for _s in (sys.stdout, sys.stderr):
 STEPS = [
     ("起動 = CC のタイトル", r"\[CC-FLOW\] 導線の外 → タイトル（起動（CC の入口））"),
     ("シェルは MATCH（PRISMFALL のタイトルを出さない）", r"\[SHELL\] Boot → MATCH（CORE CONQUEST のタイトル"),
+    # 🔴 2026-11-24（助言 = Ric が次に使う道）: 確認部屋の寄り道 = タイトルで 4 → 部屋 → Esc → CC のタイトル（PRISMFALL のステージ選択・TITLE を出さない）
+    ("タイトルで 4（確認部屋）を実キー", r"\[CC-FLOW-RIG\] タイトル で 4（確認部屋）"),
+    ("確認部屋へ（ハローベイスンを確認部屋の鍵で読み直す）", r"\[CC-FLOW\] タイトルの 確認部屋（開発の版） → レベル再読込（/Game/XGear/Maps/XGear_CCK_HaloB.*→ 到着 = 確認部屋"),
+    ("確認部屋に入った", r"\[PRAC-STAGE\] 入室"),
+    ("確認部屋で Esc を実キー", r"\[CC-FLOW-RIG\] 確認部屋 で Esc"),
+    ("Esc で CC のタイトルへ（今の盤面を読み直す）", r"\[SHELL\] Esc（確認部屋を出る → CC のタイトルへ） → レベル再読込（XGear_CC"),
+    ("確認部屋から戻った = CC のタイトル", r"\[CC-FLOW\] 導線の外 → タイトル（起動（CC の入口））"),
+    ("台本を続ける", r"\[CC-FLOW-RIG\] 確認部屋から CC のタイトルへ戻った"),
     ("タイトルで 2（設定）を実キー", r"\[CC-FLOW-RIG\] タイトル で 2（設定）"),
     ("タイトル → 設定", r"\[CC-FLOW\] タイトル → 設定"),
     ("設定で 照準の感度 + を実クリック", r"\[CC-FLOW\] クリック .*設定の 照準の感度 \+"),
@@ -108,6 +116,8 @@ def walk(lines):
     return got
 
 
+# 🔴 2026-11-24（助言）: PRISMFALL の画面 = シェルのどの状態からでも TITLE・STAGE_SELECT・MODE_SELECT へ移った行 / XGear_F2 の読み直し / モード選択からの CC（前は再生の道の 2 つだけを見ていた）
+PF_RE = r"\[SHELL\] \S+ → (TITLE|STAGE_SELECT|MODE_SELECT)|レベル再読込（(/Game/XGear/Maps/)?XGear_F2|\[SHELL\] CORE CONQUEST の試合へ（モード選択）"
 GLASS_CORR_MIN = 0.60
 TITLE_BG = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "ui", "core_conquest", "_game", "T_CC_TitleBG.jpg")
 
@@ -183,8 +193,8 @@ def main():
     R.extend(bot_rows(lines, "--bot-rig" in sys.argv))   # docs/93 P0-3
     if not old:
         # 🔴 Ric 2026-11-24（指示 7・9）: PRISMFALL のタイトル・モード選択・正典のマップ（XGear_F2）を一度も通らない
-        pf = [l for l in lines if re.search(r"\[SHELL\] (Boot → TITLE|TITLE → MODE_SELECT)|レベル再読込（/Game/XGear/Maps/XGear_F2|\[SHELL\] CORE CONQUEST の試合へ（モード選択）", l)]
-        R.append((len(pf) == 0, "PRISMFALL のタイトル・モード選択・XGear_F2 を通らない", "%d 行" % len(pf)))
+        pf = [l for l in lines if re.search(PF_RE, l)]
+        R.append((len(pf) == 0, "PRISMFALL のタイトル・ステージ選択・モード選択・XGear_F2 を通らない（シェルのどの状態からでも）", ("%d 行" % len(pf)) + ((" ｜ 最初 = " + pf[0].split("LogTemp: ")[-1][:90]) if pf else "")))
         wo = [l for l in lines if "[CC-FLOW] 世界の描画 = 止めた" in l]
         wb = [l for l in lines if "[CC-FLOW] 世界の描画 = 戻した" in l]
         R.append((len(wo) >= 1 and len(wb) >= 1, "入口の画面の間は世界を描かない（止めた → ロール選択で戻した）", "止めた %d・戻した %d 回" % (len(wo), len(wb))))
@@ -213,7 +223,7 @@ def main():
         d = sys.argv[sys.argv.index("--shots") + 1]
         need = ["flow_1_role.png", "flow_2_count.png", "flow_3_match.png", "flow_4_result.png", "flow_5_tab.png"]   # 5 = Tab の得点表（§5k-3）
         if not old:   # 2026-11-24: CC の入口の画面（タイトル・試合の用意・設定・戻ったタイトル）
-            need = ["flow_0_title.png", "flow_0b_setup.png", "flow_0c_settings.png"] + need + ["flow_6_title_back.png"]
+            need = ["flow_0_title.png", "flow_0p_practice.png", "flow_0b_setup.png", "flow_0c_settings.png"] + need + ["flow_6_title_back.png"]
         have = [n for n in need if os.path.exists(os.path.join(d, n))]
         R.append((len(have) == len(need), "台本の枚（%s・HUD 込み）" % "・".join(n[:-4] for n in need), "%d / %d" % (len(have), len(need))))
         if not old:
