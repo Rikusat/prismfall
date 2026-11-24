@@ -292,7 +292,9 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			AXGearCCWall* Cur = K.WaveWall.Get();
 			if (Cur && Cur->bWave && Cur->WaveStopCm < 0.f)
 			{
-				Cur->ServerStopWave(Now(), Cur->WaveDistAt(Now()), TEXT("もう一度 Q"));
+				// 🔴 監査 β §5t 破-A: 止まる所はその入力の刻みの時計で（手元の予測も同じ刻みから止める = 運動の NoteOwnWaveQ）
+				const float Tq = (P->Move->SkillEdgeQClk > 0 && P->Move->FixedDt > 0.f) ? float(double(P->Move->SkillEdgeQClk) * double(P->Move->FixedDt)) : Now();
+				Cur->ServerStopWave(Now(), Cur->WaveDistAt(Tq), TEXT("もう一度 Q"));
 				++WaveStopsQ;
 			}
 			else if (K.WallCharges <= 0)
@@ -322,6 +324,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				{
 					FActorSpawnParameters SP;
 					SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					SP.Owner = P;   // 🔴 監査 β §5t 破-A: アクタの持ち主（エンジンが配る）= 手元で自分の壁が分かる（もう一度 Q の止めを予測する）
 					if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), FVector(C0.X, C0.Y, Zf), FRotator(0.f, Yaw, 0.f), SP))
 					{
 						Wl->WaveOwner = P;
@@ -807,6 +810,7 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 		Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("RoadAllyK"), Alt::RoadAllyK) * 100.f), 1, 250));
 		Fd.FoePct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("RoadFoeK"), Alt::RoadFoeK) * 100.f), 1, 250));
 		GS->Fields.Add(Fd);
+		GS->ForceNetUpdate();   // 🔴 監査 β §5t 判-4: すぐ配る（GameState は 10 /s = 効き始めの 0.25 秒より遅れて届くことがあった）
 		FieldOwners.Add(P);
 		FieldHP.Add(0.f);
 		++RoadsMade; ++AltStarts[2];
@@ -842,7 +846,9 @@ void UXGearCCRules::Log5t(const TCHAR* Why)
 {
 	// 🔴 §5t の計器（記録の行だけ）= 束の道具 tools/net/xgear_bot_batch.py が「alt5t」として拾う
 	int64 RoadUp = 0, RoadDn = 0, WavePush = 0;
-	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { RoadUp += It->Move->RoadUpSteps; RoadDn += It->Move->RoadDnSteps; WavePush += It->Move->WavePushSteps; } }
+	int32 ClkRe = 0, OwnStop = 0, ClkN = 0;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { RoadUp += It->Move->RoadUpSteps; RoadDn += It->Move->RoadDnSteps; WavePush += It->Move->WavePushSteps; ClkRe += It->Move->ClkReanchors; OwnStop += It->Move->OwnStopPreds; ClkN += (It->Move->ClkStep > 0) ? 1 : 0; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CLK] %s: 刻みの時計を持つ機体 %d・合わせ直し 合計 %d 回（本当の時刻から 4 刻みより離れた）・自分の壁の止めを刻みで読んだ 合計 %d 回"), Why, ClkN, ClkRe, OwnStop);   // 🔴 監査 β §5t 2 巡目「まれは未測定」
 	FString Ws;
 	for (const TPair<FString, int32>& Kv : WaveStops) { Ws += FString::Printf(TEXT("%s%s %d"), Ws.IsEmpty() ? TEXT("") : TEXT("・"), *Kv.Key, Kv.Value); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-5T] %s: ビット %d ｜ スコープ 入 %d 回・%.0f 秒 ｜ バリア 入 %d 回・%.0f 秒・減らした %.0f（%d 発）｜ 道 %d 本（EN 不足 %d）・道の上の刻み 速く %lld・遅く %lld ｜ 透明 入 %d 回・%.0f 秒・被弾で解けた %d・撃って解けた %d ｜ 分身の弾 %lld 粒・当たった %lld・ダメージ %.0f ｜ ミラージュ %d ｜ 進む壁 %d（出せない %d・もう一度 Q %d）止まった理由 = %s ｜ 押し出された刻み %lld ｜ 上書き %s"),

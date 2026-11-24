@@ -720,6 +720,7 @@ namespace
 	void CCApplyNet(UXGearCCMovement::FCCMoveState& B, const FXGearCCNetState& S)
 	{
 		if (S.ClkStep > 0) { B.ClkStep = S.ClkStep; }   // 🔴 監査 β §5t 破-1: 刻みの時計 = 正解の値
+		B.OwnStopClk = S.OwnStopClk; B.OwnStopT0 = S.OwnStopT0;   // 🔴 監査 β §5t 破-A: 自分の壁の止め = 正解の値（サーバーが退けた時に手元の予測を残さない）
 		B.Pos = S.Pos;
 		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
 		B.Quat = B.RelRot.Quaternion();
@@ -1053,12 +1054,35 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 }
 
 // 🔴 docs/78 §5t: 追い風の道 = 味方の道の上は速さの頭打ち × 倍率（いちばん大きい物）・敵の道の上は × 倍率（いちばん小さい物）
+// 🔴 監査 β §5t 破-A: Q の押した瞬間（刻みの中）= 自分の壁が進んでいれば、この刻みで止めると読む（規則の bCan と同じ: 麻痺・封印・動けない では効かない）
+FORCENOINLINE void UXGearCCMovement::NoteOwnWaveQ()
+{
+	if (bStun || bSilence || bFrozen) { return; }
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+	for (int32 i = 0; i < NWave; ++i)
+	{
+		if (!WaveMine[i] || WaveStopped[i]) { continue; }
+		if (OwnStopClk > 0 && OwnStopT0 == WaveT0S[i]) { continue; }   // もう止めた
+		const double Dj = double(WaveSpeedCms[i]) * (Tc - double(WaveT0S[i]));
+		if (Dj <= 0.0 || Dj >= double(WaveLimitCm[i])) { continue; }   // 進んでいない・もう止まる所
+		OwnStopClk = ClkStep;
+		OwnStopT0 = WaveT0S[i];
+		++OwnStopPreds;
+	}
+}
+
 FORCENOINLINE float UXGearCCMovement::RoadFactor()
 {
 	const FVector L0 = UpdatedComponent->GetComponentLocation();
 	float Up = 1.f, Dn = 1.f;
+	// 🔴 監査 β §5t 判-4: 効き始めと終わりは刻みの時計で（フレームで決めると踏み直しの全刻みに当たる）。敵の道は自陣の拠点の中では効かない（刻みの中で判定）
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+	bool bInOwnBase = false;
+	for (int32 b = 0; b < NOwnBase; ++b) { if (FVector2D::DistSquared(FVector2D(L0.X, L0.Y), OwnBaseCm[b]) <= OwnBaseRCm * OwnBaseRCm) { bInOwnBase = true; } }
 	for (int32 i = 0; i < NRoad; ++i)
 	{
+		if (Tc < double(RoadStartS[i]) || Tc >= double(RoadEndS[i])) { continue; }
+		if (RoadK[i] < 1.f && bInOwnBase) { continue; }
 		if (FMath::Abs(float(L0.Z) - RoadZCm[i]) > 600.f) { continue; }
 		const FVector2D Rel = FVector2D(L0.X, L0.Y) - RoadCm[i];
 		const float A = float(FVector2D::DotProduct(Rel, RoadDirW[i]));
@@ -1112,17 +1136,22 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 	for (int32 i = 0; i < NWave; ++i)
 	{
 		if (Tc >= double(WaveEndS[i])) { continue; }   // 崩れた後
-		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, WaveLimitCm[i]);   // この刻みの時刻の進み
+		float Lim = WaveLimitCm[i];
+		if (WaveMine[i] && OwnStopClk > 0 && OwnStopT0 == WaveT0S[i])   // 🔴 監査 β §5t 破-A: 自分で止めた壁 = 止めた刻みの進みで頭打ち（サーバーも同じ刻みで止める）
+		{
+			Lim = FMath::Min(Lim, FMath::Max(0.f, float(double(WaveSpeedCms[i]) * (double(OwnStopClk) * double(FixedDt) - double(WaveT0S[i])))));
+		}
+		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, Lim);   // この刻みの時刻の進み
 		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
 		const float Along = float(FVector2D::DotProduct(Rel, WaveDirW[i]));
 		const float Lat = float(FVector2D::DotProduct(Rel, FVector2D(-WaveDirW[i].Y, WaveDirW[i].X)));
 		const float Zr = float(Cur.Z) - WaveZCm[i];
 		if (FMath::Abs(Lat) > WaveHalfSpanCm[i] + PushRCm || Zr < -150.f || Zr > WaveTopCm[i]) { continue; }
-		// 🔴 形 A f2: 向きは「壁の始まりの線より前に居るか」で決める（今の真ん中の面で決めると、踏み直しで壁がわずかに前に在ると機体が後ろへ通り抜けた = 戻し 4〜6 m）。
-		//    始まりより前 = 常に前へ（追い越された分も前へ出す）/ 始まりより後ろ（置いた機体・後ろから来た機体）= 後ろへ（追い越させない）
-		const float Sg = (Along + Dj >= 0.f) ? 1.f : -1.f;
-		if (Along * Sg < -(WaveHalfThickCm[i] + PushRCm + 60.f)) { continue; }   // 壁がもう通り過ぎた機体（高く飛んでいた・横から入った）は押さない = 大きく飛ばさない
+		// 🔴 監査 β §5t 破-A: 向きは真ん中の面で決める（docs/89 §14.3 = 前の機体は前へ・後ろの機体は後ろへ = 追い越させない）。
+		//    前（形 A f2）は「始まりの線」で決めた = 踏み直しで壁の位置が両側でずれていたため。刻みの時計で両側の位置がそろった = 真ん中の面へ戻した
+		//    （始まりの線の決まりでは、始まりの線を越えてから壁の後ろで帯に入った機体が前の面まで一度に出された = 約 3.9 m の戻し）
+		const float Sg = (Along >= 0.f) ? 1.f : -1.f;
 		// 🔴 形 A f8: 押す位置 = 当たりの箱の張り出し（固い壁に当たる位置と同じ）・壁へ向かう速さを消す（固い壁に当たった時と同じ）
 		//    = 固まる前（押し）と固まった後（掃きの当たり）で、同じ番号に同じ位置と速さが残る
 		const FVector2D Nn = WaveDirW[i] * Sg;
@@ -1164,7 +1193,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 	if (bAutoStep) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }
 	ON_SCOPE_EXIT { VMaxMps = KeepVMax; BoostVMaxMps = KeepBoostVMax; if (bFrozenStep || bSkillStep || bAutoStep) { ApplyInput(FrozenKeep); } };
 	// 🔴 段 4: スキルの押した瞬間は刻みの中で留める（規則はフレームごと = サーバーは 1 フレームに 2 刻み以上使う。フレームで比べると短い押しが落ちる）
-	if (bSkillQ && !bPrevSkQ) { SkillEdge |= 1; }
+	if (bSkillQ && !bPrevSkQ) { SkillEdge |= 1; SkillEdgeQClk = ClkStep; if (NWave > 0) { NoteOwnWaveQ(); } }   // 🔴 監査 β §5t 破-A
 	if (bSkillE && !bPrevSkE) { SkillEdge |= 2; }
 	if (bSkillF && !bPrevSkF) { SkillEdge |= 4; }
 	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }

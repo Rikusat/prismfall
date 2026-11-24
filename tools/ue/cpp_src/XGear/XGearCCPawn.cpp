@@ -1894,6 +1894,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.ExtVX = NetOwn.ExtVX; NetState.ExtVY = NetOwn.ExtVY; NetState.ExtT = NetOwn.ExtT; NetState.ExtT0 = NetOwn.ExtT0;
 	NetState.DashT = NetOwn.DashT; NetState.DashCdT = NetOwn.DashCdT; NetState.DashDirX = NetOwn.DashDirX; NetState.DashDirY = NetOwn.DashDirY;
 	NetState.ClkStep = NetOwn.ClkStep;   // 🔴 監査 β §5t 破-1
+	NetState.OwnStopClk = NetOwn.OwnStopClk; NetState.OwnStopT0 = NetOwn.OwnStopT0;   // 🔴 監査 β §5t 破-A
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -2229,6 +2230,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
 		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
+		NetState.OwnStopClk = Move->OwnStopClk; NetState.OwnStopT0 = Move->OwnStopT0;   // 🔴 監査 β §5t 破-A
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
 		if (NetPoseWait >= 1.f / 30.f - 1e-4f)
@@ -2244,6 +2246,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.ExtVX = NetState.ExtVX; NetOwn.ExtVY = NetState.ExtVY; NetOwn.ExtT = NetState.ExtT; NetOwn.ExtT0 = NetState.ExtT0;
 		NetOwn.DashT = NetState.DashT; NetOwn.DashCdT = NetState.DashCdT; NetOwn.DashDirX = NetState.DashDirX; NetOwn.DashDirY = NetState.DashDirY;
 		NetOwn.ClkStep = NetState.ClkStep;
+		NetOwn.OwnStopClk = NetState.OwnStopClk; NetOwn.OwnStopT0 = NetState.OwnStopT0;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -2416,6 +2419,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			{
 				if (*It != this && It->Move) { ++NProxy; ProxySteps += It->Move->SimSteps; ProxySnaps += It->NetSnapsRecv; }
 			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-CLK] 自機 %s ｜ 刻みの時計 %d ｜ 正解の時計を受け取ってずらした %d 回 ｜ 自分の壁の止めを予測 %d 回"), *GetName(), Move->ClkStep, Move->ClkAdopts, Move->OwnStopPreds);   // 🔴 監査 β §5t 2 巡目
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ この窓: 戻しの最大 %.2f cm・照合の差の最大 %.3f cm・戻しの合計 %.2f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld ｜ 動けない %d・区画で押し戻された刻み %d"),
 			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
 			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
@@ -2613,12 +2617,10 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (GSr && !bDead)
 		{
 			const float Tn = GSr->Now() + NetLeadSec();
-			const bool bInBase = InOwnBaseZone();
 			for (const FXGearCCField& Fd : GSr->Fields)
 			{
-				if (Fd.Kind != 6 || Move->NRoad >= 4 || Tn < Fd.StartTime || Tn >= Fd.EndTime) { continue; }
-				const bool bAlly = int32(Fd.Team) == Team;
-				if (!bAlly && bInBase) { continue; }   // 自陣の拠点の区画の中では敵の減速は効かない（アンカーと同じ）
+				if (Fd.Kind != 6 || Move->NRoad >= 4 || Tn < Fd.StartTime - 0.5f || Tn >= Fd.EndTime + 0.5f) { continue; }   // 🔴 監査 β §5t 判-4: 効き始めと終わりは刻みの時計で（RoadFactor）= ここは広く入れる
+				const bool bAlly = int32(Fd.Team) == Team;   // 自陣の拠点の区画の中では敵の減速は効かない（アンカーと同じ）= 判定は刻みの中（RoadFactor）
 				const float K = float(bAlly ? Fd.AllyPct : Fd.FoePct) / 100.f;
 				if (FMath::IsNearlyEqual(K, 1.f)) { continue; }
 				const float Yr = FMath::DegreesToRadians(Fd.Yaw);
@@ -2629,6 +2631,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->RoadHalfWCm[i] = Fd.R * 100.f;
 				Move->RoadZCm[i] = float(Fd.Pos.Z);
 				Move->RoadK[i] = K;
+				Move->RoadStartS[i] = Fd.StartTime;
+				Move->RoadEndS[i] = Fd.EndTime;
 			}
 			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。
 			//    判定は運動の刻みの中（WavePush = 位置で毎刻み）。前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
@@ -2642,6 +2646,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->WaveDirW[i] = Wl->WaveDir2();
 				Move->WaveT0S[i] = Wl->WaveT0;   // 🔴 監査 β §5t 破-1: 進みは刻みの時計で読む（運動の中）
 				Move->WaveEndS[i] = Wl->EndTime;
+				Move->WaveMine[i] = (Wl->GetOwner() == this);   // 🔴 監査 β §5t 破-A: 自分が出した壁（持ち主 = 配られる）
+				Move->WaveStopped[i] = (Wl->WaveStopCm >= 0.f);
 				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();

@@ -23,8 +23,8 @@ struct FXGearCCNetState;
 // 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（73 個 + 位置・向き・速度）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
-	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, FlyStuckT) X(float, ExtVX) X(float, ExtVY) X(float, ExtT) X(float, ExtT0) X(float, DashT) X(float, DashCdT) X(float, DashDirX) X(float, DashDirY) X(float, FlyAutoT) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) \
-	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) \
+	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, FlyStuckT) X(float, ExtVX) X(float, ExtVY) X(float, ExtT) X(float, ExtT0) X(float, DashT) X(float, DashCdT) X(float, DashDirX) X(float, DashDirY) X(float, FlyAutoT) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) X(float, OwnStopT0) \
+	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) X(int32, OwnStopClk) \
 	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
 	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) X(bool, bFlyDesc) X(bool, bSilence) X(bool, bFlyGraced) \
 	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
@@ -81,6 +81,8 @@ public:
 	float RoadHalfWCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float RoadZCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float RoadK[4] = { 1.f, 1.f, 1.f, 1.f };
+	float RoadStartS[4] = { 0.f, 0.f, 0.f, 0.f };   // 🔴 監査 β §5t 判-4: 効き始めと終わり（配られた値）= 刻みの時計で刻みごとに判定（フレームで決めると踏み直しの全刻みに当たる）
+	float RoadEndS[4] = { 0.f, 0.f, 0.f, 0.f };
 	float RoadKStep = 1.f;         // 最後の刻みの道の倍率（計器）
 	int64 RoadSteps = 0;           // 道の上に居た刻み（証人）
 	int64 RoadUpSteps = 0, RoadDnSteps = 0;   // そのうち 速くなった（味方の道）/ 遅くなった（敵の道）刻み
@@ -89,7 +91,15 @@ public:
 	int32 NWave = 0;
 	FVector2D WaveOrgCm[4], WaveDirW[4];
 	float WaveT0S[4] = { 0.f, 0.f, 0.f, 0.f };          // 進み始めたサーバーの時刻（配られた値）。🔴 監査 β §5t 破-1: 進みは刻みの時計（ClkStep）で読む = 同じ番号に両側が同じ位置
-	float WaveEndS[4] = { 0.f, 0.f, 0.f, 0.f };         // 🔴 形 A f8: 崩れる時刻（配られた値）= 押しは固まった後も崩れるまで刻みの時計で続ける（押す → 固い壁の切り替えをフレームで決めると、同じ番号に違う方が当たった = 止まる瞬間に 4.8 m の戻し）
+	float WaveEndS[4] = { 0.f, 0.f, 0.f, 0.f };
+	bool WaveMine[4] = { false, false, false, false };      // 🔴 監査 β §5t 破-A: 自分が出した壁（壁のアクタの持ち主 = 配られる）
+	bool WaveStopped[4] = { false, false, false, false };   // 止まった事が届いた（WaveStopCm ≥ 0）
+	// 🔴 監査 β §5t 破-A: 自分の壁を「もう一度 Q」で止めた刻みの時計（状態 = 持ち主だけの正解にも入る）。手元も同じ刻みから止めて読む（止まった知らせを待たない）
+	int32 OwnStopClk = 0;
+	float OwnStopT0 = -1.f;        // どの壁か（始めた時刻で結ぶ）
+	int32 SkillEdgeQClk = 0;       // 規則へ: 最後の Q の押した瞬間の刻みの時計（もう一度 Q の止まる所をその刻みで決める）
+	int32 OwnStopPreds = 0;        // 計器: 手元で止めを予測した回数
+	void NoteOwnWaveQ();         // 🔴 形 A f8: 崩れる時刻（配られた値）= 押しは固まった後も崩れるまで刻みの時計で続ける（押す → 固い壁の切り替えをフレームで決めると、同じ番号に違う方が当たった = 止まる瞬間に 4.8 m の戻し）
 	// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中は進む壁に押されない = 刻みごとに両側で同じ判定（機体が盤面の表とチームから入れる・フレームで決めると縁で食い違った = 形 A f7）
 	bool bWaveBaseImmune = true;
 	int32 NOwnBase = 0;
