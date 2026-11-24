@@ -1,0 +1,25 @@
+id=DISC89 kind=win x=884.64 y=778.14 w=54.72 h=54.72
+id=GROOVE kind=win x=572.72 y=109.08 w=454.56 h=6.89
+id=TAB86 kind=win x=43.20 y=738.87 w=123.20 h=22.41
+id=U51 kind=skill x=493.60 y=769.50 w=72.00 h=72.00
+id=U51 kind=skill x=586.40 y=769.50 w=72.00 h=72.00
+id=U51 kind=skill x=679.20 y=769.50 w=72.00 h=72.00
+id=U51 kind=skill x=772.00 y=769.50 w=72.00 h=72.00
+id=U81 kind=img x=528.00 y=0.00 w=544.00 h=40.60
+id=U83 kind=five x=648.00 y=59.40 w=304.00 h=36.00
+id=U84 kind=five x=552.00 y=97.20 w=496.00 h=29.70
+id=U85 kind=five x=4.80 y=114.30 w=192.00 h=43.20
+id=U85 kind=five x=4.80 y=168.30 w=192.00 h=43.20
+id=U85 kind=five x=4.80 y=60.30 w=192.00 h=43.20
+id=U86 kind=img x=8.00 y=733.81 w=440.00 h=144.59
+id=U87 kind=img x=1324.80 y=616.10 w=270.40 h=270.40
+id=U88 kind=img x=516.72 y=845.10 w=25.76 h=23.40
+id=U88 kind=img x=609.52 y=845.10 w=25.76 h=23.40
+id=U88 kind=img x=702.32 y=845.10 w=25.76 h=23.40
+id=U88 kind=img x=795.12 y=845.10 w=25.76 h=23.40
+id=U89 kind=img x=876.00 y=769.50 w=72.00 h=72.00
+id=WIN85 kind=win x=24.49 y=121.64 w=31.42 h=28.08
+id=WIN85 kind=win x=24.49 y=175.64 w=31.42 h=28.08
+id=WIN85 kind=win x=24.49 y=67.64 w=31.42 h=28.08
+id=WIN86 kind=win x=28.24 y=785.14 w=86.68 h=73.02
+見え 6 画面 1600 x 900 部品の箱 34 行 ｜ 中の不透明度 0.40・隠した群 0・使える光 -1・陰性対照 0
