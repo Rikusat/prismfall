@@ -1905,7 +1905,8 @@ void AXGearCCGameMode::LeaveFlowToTitle(const TCHAR* Why)
 	XGearCCFlow::SetFlowSetMatch(false);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] タイトルへ（%s）"), Why);
 	// 🔴 Ric 2026-11-24（指示 7・9）: CC の入口なら CC のマップを読み直して CC のタイトルへ（PRISMFALL の正典のマップ XGear_F2 へは行かない）
-	if (XGearCCFlow::Front()) { ReloadCC(false, Why); return; }
+	//    🔴 監査 2 巡目 B（N-15）: 「CC の入口」= このプロセスで CC のタイトルを出した（XGearShellCCFrontSession）。PRISMFALL の入口から来た試合は前の道のまま
+	if (XGearCCFlow::Front() && XGearShellCCFrontSession()) { ReloadCC(false, Why); return; }
 	if (ShellActor) { ShellActor->RequestToCanonTitle(Why); }
 }
 

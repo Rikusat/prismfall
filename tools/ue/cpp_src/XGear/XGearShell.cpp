@@ -70,7 +70,11 @@ FString XGearShellPendingStage() { return GXGearPracStagePendingKey; }
 bool XGearShellCCMatchPending() { return GXGearCCMatchPending; }
 // 🔴 Ric 2026-11-24（指示 9）: CC のタイトルで着いた（CC の GameMode が置く・シェルの初回 Tick で消す）
 static bool GXGearCCFrontPending = false;
-void XGearShellSetCCFront() { GXGearCCFrontPending = true; }
+// 🔴 監査 2 巡目 B（N-15・2026-11-24）: このプロセスで CC のタイトルを出したか（立てたら下ろさない）。CC の入口の振る舞い（部屋の Esc・リザルトの「タイトルへ」=
+//    CC のタイトルへ）はこれが立っている時だけ = PRISMFALL のタイトルから入った道（ステージ選択 → CC の盤面の部屋 → Esc 等）は前と同じ
+static bool GXGearCCFrontSession = false;
+void XGearShellSetCCFront() { GXGearCCFrontPending = true; GXGearCCFrontSession = true; }
+bool XGearShellCCFrontSession() { return GXGearCCFrontSession; }
 // 🔴 正典マップ（docs/25 §2.0b / [FEAT] レベル名検査 v50.1 と同じ値）。
 static const TCHAR* XGearCanonMapPath = TEXT("/Game/XGear/Maps/XGear_F2");
 // 🔴 どのステージでも**同じ部屋の機構**（シェル / 確認部屋 / HUD の列）が立つよう GameMode を URL で指定する。
@@ -1612,7 +1616,7 @@ void AXGearShell::RequestBack()
 	case EXGearShellState::Practice:
 		// 🔴 Ric 2026-11-24（指示 7・9）: CC の入口（xgear.CCFront 1）で CC の盤面の確認部屋に居る = Esc で CC のタイトルへ（今の盤面を読み直す = 保留の鍵は入室で消えている）。
 		//    PRISMFALL のステージ選択・TITLE を出さない（前は Esc → ステージ選択 → Esc → XGear_F2 を読み直して PRISMFALL の TITLE だった）
-		if (XGearCCFlow::Front() && GetWorld() && GetWorld()->GetName().StartsWith(TEXT("XGear_CC")))
+		if (GXGearCCFrontSession && XGearCCFlow::Front() && GetWorld() && GetWorld()->GetName().StartsWith(TEXT("XGear_CC")))
 		{
 			ReloadToMap(GetWorld()->GetName(), TEXT(""), false, TEXT("Esc（確認部屋を出る → CC のタイトルへ）"));
 			break;

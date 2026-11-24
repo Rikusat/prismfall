@@ -100,6 +100,8 @@ bool XGearShellCCMatchPending();
 // 🔴 Ric 2026-11-24（指示 9）: CC のタイトルで着いた（CC の GameMode が置く）= シェルの初回 Tick は TITLE（PRISMFALL の画面・王の蓋）を出さずに MATCH へ
 //   （タイトル・試合の用意・ロール選択は CC の画面 = HUD が描く）
 void XGearShellSetCCFront();
+// 🔴 監査 2 巡目 B（2026-11-24）: このプロセスで CC のタイトルを出したか = CC の入口の振る舞い（部屋の Esc・リザルトの「タイトルへ」）の条件
+bool XGearShellCCFrontSession();
 
 UCLASS()
 class XGEAR5_API AXGearShell : public AActor
