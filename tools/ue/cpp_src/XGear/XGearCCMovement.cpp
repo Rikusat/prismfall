@@ -1072,9 +1072,12 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 		const float Lat = float(FVector2D::DotProduct(Rel, FVector2D(-WaveDirW[i].Y, WaveDirW[i].X)));
 		const float Zr = float(Cur.Z) - WaveZCm[i];
 		if (FMath::Abs(Lat) > WaveHalfSpanCm[i] + PushRCm || Zr < -150.f || Zr > WaveTopCm[i]) { continue; }
-		const float Need = WaveHalfThickCm[i] + PushRCm + 2.f - FMath::Abs(Along);
+		// 🔴 形 A f2: 向きは「壁の始まりの線より前に居るか」で決める（今の真ん中の面で決めると、踏み直しで壁がわずかに前に在ると機体が後ろへ通り抜けた = 戻し 4〜6 m）。
+		//    始まりより前 = 常に前へ（追い越された分も前へ出す）/ 始まりより後ろ（置いた機体・後ろから来た機体）= 後ろへ（追い越させない）
+		const float Sg = (Along + Dj >= 0.f) ? 1.f : -1.f;
+		if (Along * Sg < -(WaveHalfThickCm[i] + PushRCm + 60.f)) { continue; }   // 壁がもう通り過ぎた機体（高く飛んでいた・横から入った）は押さない = 大きく飛ばさない
+		const float Need = WaveHalfThickCm[i] + PushRCm + 2.f - Along * Sg;
 		if (Need <= 0.f) { continue; }
-		const float Sg = (Along >= 0.f) ? 1.f : -1.f;   // 真ん中の面より前 = 前へ・後ろ = 後ろへ（後ろから追い越さない）
 		Delta.X += WaveDirW[i].X * Need * Sg;
 		Delta.Y += WaveDirW[i].Y * Need * Sg;
 		++WavePushSteps;
