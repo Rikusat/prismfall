@@ -88,8 +88,9 @@ public:
 	//    刻みの中で、壁の厚み（+ 自分の半径）の中に入った分を、前の側なら進む向きへ・後ろの側なら逆へ出す = 押し出し（落とさない = 押した先は下の掃きと床の読みのまま）
 	int32 NWave = 0;
 	FVector2D WaveOrgCm[4], WaveDirW[4];
-	float WaveDistCm[4] = { 0.f, 0.f, 0.f, 0.f };       // 入れた時刻の進み（始点から）
-	float WaveSpeedCms[4] = { 0.f, 0.f, 0.f, 0.f };     // 進む速さ（止まった = 0）
+	float WaveElapsedS[4] = { 0.f, 0.f, 0.f, 0.f };     // 入れた時刻の、進み始めてからの秒（🔴 形 A f1: 進みは刻みごとに 秒 × 速さ を止まった所で頭打ち = 止まった後に踏み直す前の刻みにも最後の位置を当てない）
+	float WaveSpeedCms[4] = { 0.f, 0.f, 0.f, 0.f };     // 進む速さ
+	float WaveLimitCm[4] = { 0.f, 0.f, 0.f, 0.f };      // 進める距離（止まった所 か 最大）
 	float WaveHalfSpanCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float WaveHalfThickCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float WaveZCm[4] = { 0.f, 0.f, 0.f, 0.f };          // 壁の床

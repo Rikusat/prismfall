@@ -2603,11 +2603,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				const AXGearCCWall* Wl = *Wt;
 				if (!Wl->bWave || !Wl->WaveActiveAt(Tn) || Wl->Mask == 0) { continue; }
 				const int32 i = Move->NWave++;
-				const float Dw = Wl->WaveDistAt(Tn);
 				Move->WaveOrgCm[i] = FVector2D(Wl->WaveOrigin.X, Wl->WaveOrigin.Y);
 				Move->WaveDirW[i] = Wl->WaveDir2();
-				Move->WaveDistCm[i] = Dw;
-				Move->WaveSpeedCms[i] = (Wl->WaveStopCm >= 0.f || Dw >= Wl->WaveMaxCm - 0.5f || Tn < Wl->WaveT0) ? 0.f : Wl->WaveSpeedCm;
+				Move->WaveElapsedS[i] = Tn - Wl->WaveT0;   // 🔴 形 A f1: 進みは刻みごとに（秒 × 速さ・止まった所で頭打ち）
+				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
+				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
 				Move->WaveHalfThickCm[i] = Skill::WallThickM * 50.f;
 				Move->WaveZCm[i] = Wl->WaveFloorZ;

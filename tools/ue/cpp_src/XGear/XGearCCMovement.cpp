@@ -1065,7 +1065,7 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 	const float Ts = (FixedDt > 0.f) ? FixedDt : Dt;
 	for (int32 i = 0; i < NWave; ++i)
 	{
-		const float Dj = FMath::Max(0.f, WaveDistCm[i] - WaveSpeedCms[i] * Ts * float(WaveStepBack));
+		const float Dj = FMath::Clamp(WaveSpeedCms[i] * (WaveElapsedS[i] - Ts * float(WaveStepBack)), 0.f, WaveLimitCm[i]);   // この刻みの時刻の進み
 		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所で見る
 		const float Along = float(FVector2D::DotProduct(Rel, WaveDirW[i]));
