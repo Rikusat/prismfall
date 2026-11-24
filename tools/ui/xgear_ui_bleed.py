@@ -254,6 +254,7 @@ def main():
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--screen", default="")
     ap.add_argument("--sim", default="")
+    ap.add_argument("--expect-bad", default="")
     a = ap.parse_args()
     if a.sim:
         sim(a.sim)
@@ -264,7 +265,7 @@ def main():
         return 1 if audit_parts()[1] else 0
     if a.screen:
         import xgear_ui_bleed_screen as scr
-        return scr.run(a.screen, a.selftest)
+        return scr.run(a.screen, a.selftest, a.expect_bad or None)
     ap.print_help()
     return 2
 

@@ -4,6 +4,7 @@
 #   自機は bot が操縦（xgear.CCBotPlayer 1）。試合 200 秒・終盤 120 秒から・40 秒ごとの枚 + 出来事の枚 + 区切り（開始・終盤・決着）
 #   🔴 撮るのも UE のジョブ = 前景で 1 本ずつ（CLAUDE.md §8 動画の決まり 3）
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+SEC="${5:-300}"   # 5 = UE を走らせる秒（既定 300。監査の短いラン = 110 と xgear.CCMatchSec を追加の命令で）
 T="$1"; R="${2:-0}"; X="${3:-}"; M="${4:-3}"   # 4 = 撮る口（3 = 書体の比べ / 4 = 批評の枚 n_ g_ f_ c_ / 5 = 動画の枚 n_ g_）
 O="/c/xgear_tools/ui/$T"
 mkdir -p "$O"
@@ -11,7 +12,7 @@ rm -f /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "/c/xgear_tools/ui/$T.done"
 EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCRole $R, xgear.CCMatchSec 200, xgear.CCEndgameSec 120, xgear.CCShotPair $M, xgear.CCShotEvent 1, xgear.CCShotEvery 40, DisableAllScreenMessages"   # p267: エディタの画面の知らせ（Preparing Shaders ほか）を枚に写さない
 [ -n "$X" ] && EX="$EX, $X"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --lookdev --kill \
-  --lookdev-sec 300 --shots 30 --force-attack 0 --exec-extra "$EX" > "$O/ready.txt" 2>&1
+  --lookdev-sec "$SEC" --shots 30 --force-attack 0 --exec-extra "$EX" > "$O/ready.txt" 2>&1
 rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/ue.log"
 cp /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "$O/" 2>/dev/null
