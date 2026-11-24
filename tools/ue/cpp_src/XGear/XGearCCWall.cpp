@@ -294,7 +294,11 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 					const FVector B = FVector(Ctr.X, Ctr.Y, WaveFloorZ + 250.f) + Off;
 					FHitResult Hs;
 					if (!W->SweepSingleByObjectType(Hs, A, B, Qr, Obj, FCollisionShape::MakeBox(FVector(HalfT, Skill::WallNodeWM * 50.f - 15.f, 200.f)), Q)) { continue; }
-					const FString What = Hs.GetActor() ? Hs.GetActor()->GetName() : FString(TEXT("—"));
+					// 当たった物の名指し（アクタ / メッシュ # タグ @ 床からの高さ m）
+					FString What = Hs.GetActor() ? Hs.GetActor()->GetName() : FString(TEXT("—"));
+					if (const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(Hs.GetComponent())) { if (Sm->GetStaticMesh()) { What += TEXT("/") + Sm->GetStaticMesh()->GetName(); } }
+					if (Hs.GetActor() && Hs.GetActor()->Tags.Num() > 0) { What += TEXT("#") + Hs.GetActor()->Tags[0].ToString(); }
+					What += FString::Printf(TEXT("@%+.1fm%s"), (float(Hs.ImpactPoint.Z) - WaveFloorZ) / 100.f, Hs.bStartPenetrating ? TEXT("・始めから重なり") : TEXT(""));
 					if (i == 2)
 					{
 						Why = TEXT("進む先に世界の物");

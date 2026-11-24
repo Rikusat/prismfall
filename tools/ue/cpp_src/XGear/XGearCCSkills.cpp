@@ -308,10 +308,15 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				const FVector Here = P->GetActorLocation();
 				const FVector C0(Here.X + D2.X * Start, Here.Y + D2.Y * Start, Here.Z);
 				float Zf = 0.f;
-				if (!AXGearCCWall::WaveFloorOK(W, C0, P->Move->FloorZCm, Zf))
+				FCollisionObjectQueryParams ObjS;
+				ObjS.AddObjectTypesToQuery(ECC_WorldStatic);
+				const bool bFloorOk = AXGearCCWall::WaveFloorOK(W, C0, P->Move->FloorZCm, Zf);
+				const bool bBlocked = bFloorOk && W->OverlapAnyTestByObjectType(FVector(C0.X, C0.Y, Zf + 250.f), FQuat(FRotator(0.f, Yaw, 0.f)), ObjS,
+					FCollisionShape::MakeBox(FVector(Skill::WallThickM * 50.f, Skill::WallNodeWM * 50.f - 15.f, 200.f)), FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCWaveStart), false));
+				if (!bFloorOk || bBlocked)
 				{
-					++WaveNoFloor;
-					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 出せない（前に床が無い・動く物の上・段差・橋の倒れる先）"), T, *P->GetName());
+					++WaveNoFloor;   // 回数は減らさない
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 出せない（%s）"), T, *P->GetName(), bBlocked ? TEXT("始めの所に物 = 真ん中の節が重なる") : TEXT("前に床が無い・動く物の上・段差・橋の倒れる先"));
 				}
 				else
 				{
