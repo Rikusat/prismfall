@@ -554,3 +554,4 @@
 [B7-18] ゲート det glass2b = ✅（04:04・50 / 50 × 2）。🔴 走らせかけ = ship glass2 → 次 cck glass2（bash /c/xgear_tools/gate_job.sh cck 1 glass2 = 約 22 分・裏で起こして前景で wait_job）。
 [B7-19] ゲート ship glass2 = ✅（04:05・Shipping のコンパイル 46.7 秒）・網の線（xgear_net_audit.py）= ✅ 全部の行が線の内。🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 cck_glass2（印 C:/xgear_tools/cck_glass2.done・出力 cck_glass2.out・約 22 分）。その後 = 右クリックの 5 つ・監査役・REPORT の「残り」を埋める・HANDOFF。
 [B7-20] 🔴 ゲート = 全部 ✅（ビルド b_glass2・見え 6 が既定）: 導線 43 / 43・形 A 3 / 3・同じ種 50 / 50 × 2 本・出荷の構成 ✅（46.7 秒）・盤面 B 12 / 12（最低 90 fps・04:27）・網の線 ✅。残り = 右クリックの 5 つの並べ・監査役（UE は止まっている）・REPORT の「残り」を埋める・GATES.md・HANDOFF。
+[B7-21] 右クリックの 5 つ = P7_8_rmb_in_U51C_vs_A4.jpg（見本と同じ並べ・枠に入れた絵 30 / 30 在る）。REPORT_beta_glass.md にゲートの表を入れた・GATES.md に「はみ出しと要らない光の監査」の行・HANDOFF の現在地。🔴 走っている = 監査役（記憶の無い新しい役・差分 4aa85c3..HEAD・N の表 + U-1・UE は回さない）= 返りを tools/look/cc_final/net_audit_beta_glass.md に保存して、REPORT の 6 節の後に対応を書く。その後 = 報告して止まる。
