@@ -3,15 +3,18 @@
 
   種類（cc_slots.KINDS が真実源・ビット = xgear.CCKitAsset）:
     s9_halo   = 2^27（134217728）: ハローの 8 区間 = 支柱 32（H1 の写し CC_HALO_PILLAR_01_STR = 軸の帯だけ縦に伸ばした 6 × 6 × 22 m）
-                + 途切れ目 8 の繋ぎ（H2 CC_HALO_SPAN_01 = 長さ・高さ・厚みを別々に合わせる）+ 🔴 梁 48 本と繋ぎ 8 の当たりの箱（halo_col = 18 が置き・
+                + 🔴 途切れ目 8 = 今の梁（CC_BEAM_01 / 02）を延ばして繋ぐ（Ric 2026-11-26 03:09 = H2 CC_HALO_SPAN_01 は高さ・厚み・上の形が合わない = 棚）:
+                  列ごとに途切れ目の両側の端の梁 1 本ずつ + 途切れ目 を同じ梁で並べ直す（1 本の倍率 0.85〜1.21・端の梁はこのビットが入なら隠す）+ 胸壁の段（CC_RAIL）を
+                  同じ間隔で + 梁の上の光の線（PXA_S9_HALO_GLOW_W）+ 結晶（途切れ目の真ん中に 1 群れ・v2 の類 S9_CRYS2 = 面の表の末尾）
+                + 🔴 梁の当たりの箱（halo_col = 入にしたときに出ている梁 1 本に 1 箱 = 18 が置き・
                 C++ がこのビットが入のときだけ当たりを有効にする・機体だけを止める = 物の種類 Destructible・Pawn だけ Block = カメラの柱と同じ作り = 弾〔物の種類の問い〕・
                 Visibility・カメラは抜ける。🔴 監査役 2026-11-26 X-1 で直した = 前の案〔BlockAll から Visibility と Camera を外す〕は物の種類 WorldStatic のまま = 弾も止めた）。
                 前の柱（halo_pier・s2_halo・pylon の資産・仮の形・資産のときの手続き）= このビットが入なら隠す（CCK_PXOFF_134217728・当たりは前のまま）
     s9_bridge = 2^26（67108864）: 可動橋の閂 E13（4 節 × 2 = 8・◎ 台の側の面）+ 落とし口の襟 E14（4 角 × 4 口 = 16・葉と回る）
     s9_plinth = 2^28（268435456）: サブ拠点の台座 E2（中州 2・◎ 縦の 8 面・上面）
   色 = 種類の類（BRIDGE = 梁と同じ・PH_STONE / PH_SOLID = 可動橋の部品と同じ）の色へ「テクスチャの平均 → 表の色」で合わせる（18 の make_asset_mat = 白い部品も同じ淡い灰紫へ）。
-  🔴 繋ぎの高さ = 梁と同じ 4.35 m（上面 z 12 = 梁と面一・下 z 7.65 = 梁の下と同じ）: 途切れ目の下の道から当たりの箱の下まで = 前の梁の下と同じ余裕（8.9〜10 m）を保つ
-     （発注の 6 m だと口の縁の下が 7.65 より下がる = Ric 2026-11-26「途切れ目の下を床の機体が通れる高さの余裕（8.9〜10 m）は保つ」）。
+  🔴 途切れ目の下を通る余裕 = 並べ直した梁の下（前の梁と同じ z 7.65〜7.84）− 足跡の下の道 ≥ 8.9 m（Ric 2026-11-26「余裕（8.9〜10 m）は保つ」）。
+  （前の案 = H2 を梁と同じ 4.35 m の高さで弦に置いた = 2026-11-26 03:00 のビルド f3_build1・画 P11_2 = Ric が見て外した）
 """
 import math
 import os
@@ -40,6 +43,12 @@ SPAN_W = 6.6                            # 厚み = 梁の 2 列（r 74.70〜81.3
 SPAN_R = 78.0                           # 繋ぎの芯の半径（梁の 2 列の真ん中）
 SPAN_OVERLAP = 0.8                      # 端を梁の端へ食い込ませる長さ（片側）= 弦と放射の端の角のすき間を隠す
 CLEAR_MIN = 8.9                         # 途切れ目の下の道 → 当たりの箱の下の余裕の下限（前の梁の下と同じ = Ric 2026-11-26）
+# 🔴 Ric 2026-11-26 03:09（frame_89_hS_B を見て）: H2 は両側の梁と高さ・厚み・上の形が合わない = 使わない（棚・消さない）→ 今の梁を延ばして途切れ目を繋ぐ
+S_MIN, S_MAX = 0.85, 1.22               # 並べ直す梁 1 本の長さの倍率（両側の梁の長さの平均に対して）= 「1 本の伸ばしは 1.2 倍くらいまで（胸壁の段・彫り・結晶が潰れない範囲）」
+FILL_KEY = "CC_BEAM_01"                 # 途切れ目を繋ぐ梁の種類（下の面が高い方 = 下を通る余裕 ≥ 8.9 m を保つ）
+RAIL_SPACING = 5.2                      # 胸壁の段（CC_RAIL）の区画 m = 設計の rail の置き方（design_c2nc の 5.2）
+CRYS_SEED, CRYS_SIZE, CRYS_DENSITY, CRYS_REACH = 391, 8.0, 6.0 / 7.0, 2.2      # 途切れ目の上の結晶 = halo_top と同じ作り（群れ 6 本 → 密度 6/7・大きさ 8・広がり 2.2）・種は新しい
+S9_SHELF = {KEY_SPAN: "H2 = 両側の梁と高さ・厚み・上の形が合わない（Ric 2026-11-26 03:09・frame_89_hS_B）= 使わない。conform と UE の取り込みは残す（消さない）"}
 
 # ---- 可動橋（design_c2p.add_bridge の閂 BR_<名>_BAR = 台の側 hinge + rhat × 0.6・厚 0.8 × 長 tb_w + 4 × 高 1.2）
 BAR_PIECE = (3.5, 0.8, 1.2)             # E13 = 3.5 × 0.8 × 1.2 m（docs/81 §000）× 4 節
@@ -121,59 +130,197 @@ def halo(B, A, inst_before, lines, rep):
                  % (len(out), rep["pillars"]["pier"], rep["pillars"]["pylon"], KEY_PILLAR, sx, sy, sz, z_bot, PILLAR_TOP, n_walk, "✅" if n_walk == 0 else "🔴"))
     if n_walk:
         raise SystemExit("🔴 F3: 支柱の足跡が走れる面に掛かる（%d 点）= 建てない" % n_walk)
-    # ---- 途切れ目 8 = HALO_ARCS の隣どうしの間（弦で置く・長さを合わせる・高さと厚みは梁と同じ）
+    # ---- 🔴 途切れ目 8 = 今の梁を延ばして繋ぐ（Ric 2026-11-26 03:09 = H2 は使わない・棚）。列（内 r 76.35・外 r 79.65）ごとに、途切れ目の両側の端の梁 1 本ずつ + 途切れ目 を
+    #      同じ梁で並べ直す（両側の梁の長さの平均に最も近い本数・1 本の倍率 S_MIN〜S_MAX = 胸壁の段・彫り・結晶が潰れない範囲）。端の梁 2 本はこのビットが入なら隠す（CCK_PXOFF）。
+    #      向きと種類（01 / 02）は両側の端の梁を交互に写す。断面（厚み・高さ）と高さ z は写した梁のまま。並べ直した梁の上の胸壁の段（CC_RAIL）は前のまま
     arcs = sorted(D.HALO_ARCS)
-    a2 = A[KEY_SPAN]
     gaps = []
     for k in range(len(arcs)):
         g0, g1 = arcs[k][1], arcs[(k + 1) % len(arcs)][0] + (360.0 if k == len(arcs) - 1 else 0.0)
-        gaps.append((g0, g1))
+        gaps.append((k, g0, g1))
+    beams = [i for i in inst_before if i["kind"] == "beam"]
+    rows = {}
+    for i in beams:
+        r_ = round(math.hypot(i["x"], i["y"]), 2)
+        rows.setdefault(r_, []).append(i)
+    assert len(rows) == 2, "🔴 F3: 梁の列が 2 でない（%s）" % sorted(rows)
+
+    def _ang(i):
+        return math.degrees(math.atan2(i["y"], i["x"])) % 360.0
+
+    def _arc_of(a_):
+        for k_, (a0_, a1_) in enumerate(arcs):
+            if a0_ - 1e-6 <= a_ <= a1_ + 1e-6:
+                return k_
+        return None
+
+    def _sec(i, r_):
+        """梁 1 本の区画（弧の n 等分）の角の幅 = その弧の梁の芯の間隔"""
+        k_ = _arc_of(_ang(i))
+        n_ = sum(1 for j in rows[r_] if _arc_of(_ang(j)) == k_)
+        return (arcs[k_][1] - arcs[k_][0]) / max(1, n_)
+    replaced, fill, frows = [], [], []
+    for r_, lst in sorted(rows.items()):
+        for (k, g0, g1) in gaps:
+            left = max((i for i in lst if _arc_of(_ang(i)) == k), key=_ang)
+            right = min((i for i in lst if _arc_of(_ang(i)) == (k + 1) % len(arcs)), key=lambda i: (_ang(i) - g1) % 360.0)
+            wl, wr = _sec(left, r_), _sec(right, r_)
+            t0 = _ang(left) - wl / 2.0
+            t1 = _ang(right) + (360.0 if _ang(right) < _ang(left) else 0.0) + wr / 2.0
+            Rdeg = t1 - t0
+            Lref = (wl + wr) / 2.0
+            best = None
+            # 🔴 伸ばす側（1.0〜S_MAX）を先に選ぶ（Ric「1 本の伸ばしは 1.2 倍くらいまで・潰れない範囲」）。伸ばす側に無いときだけ縮める側（S_MIN〜1.0）の 1.0 に近い物
+            for n_ in range(1, 8):
+                s_ = Rdeg / (n_ * Lref)
+                if 1.0 <= s_ <= S_MAX and (best is None or s_ < best[1]):
+                    best = (n_, s_)
+            if best is None:
+                for n_ in range(1, 8):
+                    s_ = Rdeg / (n_ * Lref)
+                    if S_MIN <= s_ < 1.0 and (best is None or s_ > best[1]):
+                        best = (n_, s_)
+            if best is None:
+                raise SystemExit("🔴 F3: 途切れ目 %d（列 r %.2f）を倍率 %.2f〜%.2f の同じ梁で並べられない（区間 %.1f°・梁 %.2f°）" % (k, r_, S_MIN, S_MAX, Rdeg, Lref))
+            n_, s_ = best
+            dth = Rdeg / n_
+            # 🔴 並べ直す梁 = CC_BEAM_01 だけ（下の面 z 7.844 = 02 の 7.646 より 0.2 m 高い）: 外の列（r 81 の縁）の下の道は坂で z −1.12 まで上がる = 02 だと余裕 8.77 m < 8.9 m。
+            #    断面と高さ z は同じ列の 01 の梁のまま。向き（彫りの面の内・外）は両側の端の梁を交互に写す
+            proto = next(i for i in lst if i["key"] == FILL_KEY)
+            for j in range(n_):
+                side = left if j % 2 == 0 else right
+                src = proto
+                th = t0 + dth * (j + 0.5)
+                ab = A[src["key"]]
+                seg = math.radians(dth) * r_ * 1.035          # 区画の長さ × 1.035 = 継ぎ目を重ねる（今の梁と同じ = C-207 の直し）
+                off = (float(side["yaw"]) - _ang(side)) % 360.0
+                ni = dict(src)
+                ni.pop("pxoff", None)
+                ni.update({"kind": K_HALO, "name": "halo_fill_%d_%d_%d" % (k, int(r_), j), "x": r_ * math.cos(math.radians(th)), "y": r_ * math.sin(math.radians(th)),
+                           "yaw": (th + off) % 360.0, "sx": seg / ab["L"]})
+                fill.append(ni)
+            for i in (left, right):
+                if not any(i is q for q in replaced):
+                    replaced.append(i)
+            frows.append({"gap": k, "deg": ((g0 + g1) / 2.0) % 360.0, "row_r": r_, "gap_m": math.radians(g1 - g0) * r_, "region_m": math.radians(Rdeg) * r_,
+                          "ref_m": math.radians(Lref) * r_, "n": n_, "scale": s_})
+    for i in replaced:
+        i["pxoff"] = sorted(set(list(i.get("pxoff") or []) + [BIT_HALO]))      # 端の梁 = このビットが入なら隠す（並べ直した梁が代わる）
+    out += fill
+    sc = [f_["scale"] for f_ in frows]
+    rep["fill"] = {"rows": frows, "pieces": len(fill), "replaced": len(replaced), "scale": [min(sc), max(sc)]}
+    lines.append("[S9-HALO] 途切れ目 %d × 列 2 = 両側の端の梁 1 本ずつ（%d 本 = このビットが入なら隠す）+ 途切れ目 を同じ梁 %d 本で並べ直した ｜ 1 本の倍率 %.3f〜%.3f（決まり %.2f〜%.2f）・"
+                 "向きと種類は両側の端の梁を交互に・継ぎ目の重ね × 1.035 = 今の梁と同じ ｜ 🔴 H2（%s）は使わない = 棚（Ric 2026-11-26 03:09）"
+                 % (len(gaps), len(replaced), len(fill), min(sc), max(sc), S_MIN, S_MAX, KEY_SPAN))
+    for f_ in frows:
+        lines.append("[S9-FILL] 途切れ目 %d（方位 %.1f°）列 r %.2f: 途切れ目 %.1f m + 両側の端の梁 = 区間 %.1f m ÷ 梁 %d 本（両側の平均 %.2f m）= 1 本 × %.3f"
+                     % (f_["gap"], f_["deg"], f_["row_r"], f_["gap_m"], f_["region_m"], f_["n"], f_["ref_m"], f_["scale"]))
+    # ---- 胸壁の段（CC_RAIL_01 / 02 = 梁の内と外の縁の石の列）を途切れ目の上にも同じ間隔で（設計の rail の置き方 = 区画 ≈ 5.2 m の芯・向き = 方位 + 90°）
+    rails = [i for i in inst_before if i["kind"] == "rail"]
+    rail_rows = {}
+    for i in rails:
+        rail_rows.setdefault(round(math.hypot(i["x"], i["y"]), 2), []).append(i)
+    n_rail = 0
+    for rr, lst in sorted(rail_rows.items()):
+        keys = sorted({i["key"] for i in lst})
+        proto = {k_: next(i for i in lst if i["key"] == k_) for k_ in keys}
+        for (k, g0, g1) in gaps:
+            n_ = max(1, int((rr * math.radians(g1 - g0)) // RAIL_SPACING))
+            for j in range(n_):
+                a_ = g0 + (g1 - g0) * (j + 0.5) / n_
+                src = proto[keys[(j + k) % len(keys)]]
+                ni = dict(src)
+                ni.pop("pxoff", None)
+                ni.update({"kind": K_HALO, "name": "halo_rail_%d_%d_%d" % (k, int(rr * 10), j), "x": rr * math.cos(math.radians(a_)), "y": rr * math.sin(math.radians(a_)),
+                           "yaw": (a_ + 90.0) % 360.0})
+                out.append(ni)
+                n_rail += 1
+    rep["rails"] = n_rail
+    lines.append("[S9-HALO] 胸壁の段（CC_RAIL_01 / 02）を途切れ目の上へ %d 個（内と外の縁・区画 ≈ %.1f m・向き = 方位 + 90°・倍率は今の段と同じ）" % (n_rail, RAIL_SPACING))
+    # ---- 下を通る余裕 = 途切れ目に掛かる梁の下 − その足跡の下の走れる面の最も高い所（前と同じ決まり ≥ 8.9 m）
     clear = []
-    for k, (g0, g1) in enumerate(gaps):
-        dl = g1 - g0
-        th = math.radians((g0 + g1) / 2.0)
-        chord = 2.0 * SPAN_R * math.sin(math.radians(dl) / 2.0)
-        L = chord + 2.0 * SPAN_OVERLAP
-        rc = SPAN_R * math.cos(math.radians(dl) / 2.0)
-        cx, cy = rc * math.cos(th), rc * math.sin(th)
-        tang = (-math.sin(th), math.cos(th), 0.0)
-        i = S5.inst_axes(K_HALO, KEY_SPAN, "halo_span_%d" % k, (cx, cy, (SPAN_TOP + SPAN_BOT) / 2.0), tang, (0.0, 0.0, 1.0),
-                         L / a2["L"], SPAN_W / a2["T"], (SPAN_TOP - SPAN_BOT) / a2["H"])
-        out.append(i)
-        yaw = (math.degrees(th) + 90.0) % 360.0
-        col.append({"name": "span_%d" % k, "cx": cx, "cy": cy, "z0": SPAN_BOT, "z1": SPAN_TOP, "len": L, "thick": SPAN_W, "yaw": yaw})
-        # 下を通る余裕 = 当たりの箱の下 − その足跡の下の走れる面の最も高い所
-        zs = [z for z in (_walk_top(B, px, py) for (px, py) in _rect_samples(cx, cy, yaw, L, SPAN_W)) if z is not None]
+    for (k, g0, g1) in gaps:
+        zs, zb = [], []
+        for i in fill:
+            th = _ang(i)
+            th2 = th + (360.0 if th < g0 - 180.0 else 0.0)
+            if not (g0 - 6.0 <= th2 <= g1 + 6.0):
+                continue
+            W = S5.world_tris(i).reshape(-1, 3)
+            zb.append(float(W[:, 2].min()))
+            ab = A[i["key"]]
+            for (px, py) in _rect_samples(i["x"], i["y"], float(i["yaw"]), ab["L"] * float(i["sx"]), ab["T"] * float(i["sy"])):
+                pa = math.degrees(math.atan2(py, px)) % 360.0
+                pa2 = pa + (360.0 if pa < g0 - 180.0 else 0.0)
+                if not (g0 <= pa2 <= g1):
+                    continue          # 途切れ目の角の範囲の床だけ（その外は前から梁の下 = 前の余裕のまま）
+                z = _walk_top(B, px, py)
+                if z is not None:
+                    zs.append(z)
         zmax = max(zs) if zs else None
-        clear.append({"k": k, "deg": (math.degrees(th)) % 360.0, "gap_m": SPAN_R * math.radians(dl), "chord": chord, "len": L, "sagitta": SPAN_R - rc,
-                      "floor_max": zmax, "clear": (SPAN_BOT - zmax) if zmax is not None else None, "floor_n": len(zs)})
-    rep["spans"] = clear
+        clear.append({"gap": k, "deg": ((g0 + g1) / 2.0) % 360.0, "beam_bottom": min(zb) if zb else None, "floor_max": zmax,
+                      "clear": (min(zb) - zmax) if (zb and zmax is not None) else None, "floor_n": len(zs)})
+    rep["clear"] = clear
     cl = [c_["clear"] for c_ in clear if c_["clear"] is not None]
-    lines.append("[S9-HALO] 繋ぎ %d = %s・上面 z %.2f / 下 z %.2f（梁と同じ 4.35 m）・厚み %.1f m・弦の中ほどが内へ %.2f〜%.2f m ｜ 下を通る余裕（箱の下 − 足跡の下の道の最も高い所）%.2f〜%.2f m %s"
-                 % (len(gaps), KEY_SPAN, SPAN_TOP, SPAN_BOT, SPAN_W, min(c_["sagitta"] for c_ in clear), max(c_["sagitta"] for c_ in clear),
-                    min(cl) if cl else float("nan"), max(cl) if cl else float("nan"), "✅" if cl and min(cl) >= CLEAR_MIN - 0.05 else "🔴"))
-    for c_ in clear:
-        lines.append("[S9-SPAN] %d: 方位 %.1f°・途切れ目 %.1f m（弦 %.2f + 食い込み 2 × %.1f = 長さ %.2f m）・足跡の下の道 %d 点・最も高い所 %s → 余裕 %s"
-                     % (c_["k"], c_["deg"], c_["gap_m"], c_["chord"], SPAN_OVERLAP, c_["len"], c_["floor_n"],
-                        ("z %.2f" % c_["floor_max"]) if c_["floor_max"] is not None else "—", ("%.2f m" % c_["clear"]) if c_["clear"] is not None else "—（道が無い）"))
+    lines.append("[S9-HALO] 途切れ目の下を通る余裕（並べ直した梁の下 − 足跡の下の道の最も高い所）%.2f〜%.2f m（決まり ≥ %.1f m）%s"
+                 % (min(cl) if cl else float("nan"), max(cl) if cl else float("nan"), CLEAR_MIN, "✅" if cl and min(cl) >= CLEAR_MIN - 0.05 else "🔴"))
     if cl and min(cl) < CLEAR_MIN - 0.05:
         raise SystemExit("🔴 F3: 途切れ目の下の余裕 %.2f m が %.1f m を割る = 建てない" % (min(cl), CLEAR_MIN))
-    # ---- 梁の当たりの箱 = 置いた梁 1 本に 1 箱（資産の外接の箱 × 倍率・梁の実物の高さ）
+    # ---- 当たりの箱 = 入にしたときに出ている梁 1 本に 1 箱（前の梁のうち隠さない物 + 並べ直した梁）= 資産の外接の箱 × 倍率・梁の実物の高さ
     nb = 0
-    for i in inst_before:
-        if i["kind"] != "beam":
-            continue
+    keep = [b_ for b_ in beams if not any(b_ is q for q in replaced)]
+    for i in keep + fill:
         ab = A[i["key"]]
-        Lb, Tb, Hb = ab["L"] * float(i["sx"]), ab["T"] * float(i["sy"]), ab["H"] * float(i["sz"])
+        Lb, Tb = ab["L"] * float(i["sx"]), ab["T"] * float(i["sy"])
         W = S5.world_tris(i).reshape(-1, 3)
         c0 = W.min(0) + (W.max(0) - W.min(0)) / 2.0
         col.append({"name": "beam_%d" % nb, "cx": float(c0[0]), "cy": float(c0[1]), "z0": float(W[:, 2].min()), "z1": float(W[:, 2].max()),
                     "len": Lb, "thick": Tb, "yaw": float(i["yaw"]) % 360.0})
         nb += 1
-    rep["col"] = {"beams": nb, "spans": len(gaps), "n": len(col)}
-    lines.append("[S9-HALOCOL] 当たりの箱 %d = 梁 %d（置いた CC_BEAM_01 / 02 の外接の箱）+ 繋ぎ %d ｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
-                 % (len(col), nb, len(gaps), BIT_HALO))
+    rep["col"] = {"beams": nb, "keep": len(keep), "fill": len(fill), "n": len(col)}
+    lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁 %d（隠さない物）+ 並べ直した梁 %d ｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
+                 % (len(col), len(keep), len(fill), BIT_HALO))
     return out, col
+
+
+def design_extra(B):
+    """🔴 β F3: 書き出しの前に設計へ足す物（このビットが入のときだけ出る類）= 途切れ目の上の光の線（PXA_S9_HALO_GLOW_W）と結晶の群れの記録（B.s9_crys_recc → crystal_gen2 が
+       面の表の末尾へ v2 の結晶を足す = 類 S9_CRYS2）。今の結晶（halo_top = 群れ 6 本・大きさ 8・広がり 2.2・傾き 28°）と同じ作りで、途切れ目の真ん中に 1 群れ
+       （両側の結晶の間隔 13.5〜15.7° と同じ並び = 途切れ目の両側の結晶の間の真ん中）"""
+    import design_default as D
+    import crystal_gen as CG
+    import cc_scenery_gen as G
+    arcs = sorted(D.HALO_ARCS)
+    lines = []
+    tmp = G.Mesh("S9_CRYS_TMP")
+    n_glow = 0
+    mids = []
+    for k in range(len(arcs)):
+        g0, g1 = arcs[k][1], arcs[(k + 1) % len(arcs)][0] + (360.0 if k == len(arcs) - 1 else 0.0)
+        with B.slot(K_HALO, mode="asset_extra", record=False):
+            B.glow_arc(0, 0, 78, g0, g1, 12.0, w=1.2, mat="GLOW_W")
+        n_glow += 1
+        mids.append(((g0 + g1) / 2.0) % 360.0)
+    # 結晶: 北（赤の側 y > 0）と軸の上（東・西）を作り、南（青の側）は北の鏡像（halo_top = MIRROR_Y_KINDS = 陣営の公平・記録の sy = −1 = crystal_gen2 が同じ種の鏡像を組む）
+    recc = []
+    for k, md in enumerate(sorted(mids)):
+        th = math.radians(md)
+        y = 78.0 * math.sin(th)
+        if y < -1e-6:
+            continue
+        rng = G.Rng(CRYS_SEED + 16 * k)
+        n0 = len(getattr(tmp, "RECC", None) or [])
+        CG.cluster(tmp, 78.0 * math.cos(th), y, 12.0, CRYS_SIZE, rng, opening=1.0, density=CRYS_DENSITY, tilt_max=28.0, roots=[], reach=CRYS_REACH, kind="halo_top")
+        rc = tmp.RECC[n0]
+        recc.append(rc)
+        if y > 1e-6:
+            recc.append(dict(rc, y=-rc["y"], sy=-1.0 * float(rc.get("sy", 1.0))))
+    B.s9_crys_recc = recc
+    lines.append("[S9-EXTRA] 途切れ目の上: 光の線 %d（GLOW_W・r 78・z 12・幅 1.2 = 梁の上の線と同じ）・結晶の群れ %d（halo_top と同じ作り・途切れ目の真ん中）= どちらもビット %d のときだけ"
+                 % (n_glow, len(B.s9_crys_recc), BIT_HALO))
+    for ln in lines:
+        print(ln)
+    return {"glow": n_glow, "crys": len(B.s9_crys_recc), "lines": lines}
 
 
 # ================================================================ 可動橋（閂・落とし口の襟）
@@ -411,6 +558,7 @@ def build(B, A, inst_before):
         print("\n".join(lines))      # 止まる前に、それまでの数の行を出す（なぜ止まったかを数で読む）
         raise
     inst = h_inst + b_inst + p_inst
+    lines.append("[S9] 棚（置かない・消さない）: " + " ｜ ".join("%s = %s" % (k_, v_) for k_, v_ in S9_SHELF.items()))
     lines.append("[S9] 組んだ下書き = インスタンス %d（ハロー %d・可動橋 %d・台座 %d）+ 当たりの箱 %d ｜ 🔴 既定は切（xgear.CCKitAsset の %d / %d / %d を足すと出る）"
                  % (len(inst), len(h_inst), len(b_inst), len(p_inst), len(col), BIT_HALO, BIT_BRIDGE, BIT_PLINTH))
     return {"instances": inst, "halo_col": col, "lines": lines, "report": rep}

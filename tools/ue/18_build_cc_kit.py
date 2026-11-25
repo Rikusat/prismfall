@@ -2548,8 +2548,8 @@ def build_one(js_path):
             rep["crystal_id_mats"] = make_depth_id_mats(name, cls, 0.0)                 # look 3 / 4 = 計測
         elif cls == "CORE":
             mat = make_core_mats(name, c, mpc, js.get("states") or {}, js.get("core") or {})
-        elif cls == "CRYSTAL2":
-            mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 0)
+        elif cls == "CRYSTAL2" or (is_gem2 and c.get("slot_on") and int(c.get("crystal2_cid") or 0) == 0):
+            mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 0)      # 🔴 β F3: 途切れ目の上の結晶（S9_CRYS2）= 群生と同じ色の番号 0（下の `or 2` は 0 を 2 にする = 通さない）
         elif cls == "CORE2":
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 1, js.get("states") or {}, js.get("core") or {})
         elif is_gem2:
@@ -2619,8 +2619,15 @@ def build_one(js_path):
         if c.get("crystal2_of"):
             # 🔴 L-B 段 1: 結晶 v2 の見え（xgear.LB のビット 64 / xgear.CCCrystalLook 5 のとき C++ が出し、前の類の見えを隠す。当たりは前の類のまま）
             tags.append(unreal.Name("CCK_CRYS2"))
-            if cls == "CRYSTAL2":
+            if cls == "CRYSTAL2" or c.get("crys2_cluster"):
                 tags.append(unreal.Name("CCK_CRYS2_CLUSTER"))      # 群生 = 影を落とすかを C++ が配る（xgear.LBParam GemShadow）
+        if c.get("slot_on"):
+            # 🔴 β F3: 種類のビットが入のときだけ出す類（途切れ目の上の結晶 v2 = S9_CRYS2）= CCK_PXA + CCK_SLOTBIT（C++ ShowKitActor の結晶 v2 の規則がビットも見る）
+            k_on = c["slot_on"]
+            b_on = int(js["slot_kinds"][k_on]["bit"])
+            tags += [unreal.Name("CCK_PXA"), unreal.Name("CCK_SLOT_" + k_on.upper()), unreal.Name("CCK_SLOTBIT_%d" % b_on),
+                     unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
+            a.set_actor_hidden_in_game((int(js.get("default_mask", 0)) & b_on) == 0)
         if c.get("crystal2_src"):
             tags.append(unreal.Name("CCK_CRYS2SRC"))               # 標の元の類 = 結晶 v2 を出す間は見えを隠す
         if c.get("subtree_tier") is not None:

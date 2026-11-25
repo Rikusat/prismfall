@@ -827,6 +827,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         print(ln_)
     assert lf_bad == 0, "🔴 リグの周回の道が柵に近い（%d 標本）= 一番幅の広い機体が擦る（C-323）。設計の loop_* の値を見直す" % lf_bad
     fence_counts = add_fence_visuals(B, fz)
+    # 🔴 β F3（Ric 2026-11-26 03:09）: ハローの途切れ目の上の光の線（PXA_S9_HALO_GLOW_W）と結晶の群れの記録（B.s9_crys_recc）= ビット 2^27 のときだけ出る類（書き出しと結晶 v2 の前に足す）
+    import cc_stage9 as _S9
+    _S9.design_extra(B)
     # 🔴 L-B 段 1（結晶 v2）: 前の類（CRYSTAL・CORE = そのまま・当たりも前のまま）の記録から v2 の見えの類（CRYSTAL2・CORE2）と面の式の表（CRYSTAB.png）を作る
     import crystal_gen2 as C2
     crys2 = C2.build_all(B, gen_dir)
@@ -906,6 +909,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                                  "crystal2_cid": int(v2_.get("cid", 0)), "render": True})
             if src2 in classes and v2_.get("cid", 0) >= 2:
                 classes[src2]["crystal2_src"] = True      # 標の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
+    if "S9_CRYS2" in classes:
+        # 🔴 β F3: 途切れ目の上の結晶 = 群生の v2 と同じ見え（色の番号 0）・影は群生と同じ規則（CCK_CRYS2_CLUSTER）・ビット 2^27 のときだけ（18 が CCK_PXA + CCK_SLOTBIT を焼く・C++ ShowKitActor）
+        classes["S9_CRYS2"].update({"slot_on": "s9_halo", "crys2_cluster": True, "crystal2_cid": 0})
     # 🔴 C-4H 段 7: サブ拠点の結晶の樹（SUBTREE_<中州>_T<段>）= 結晶 v2 の材（色の番号 5 = コアの状態の色の作り）・見えだけ（当たり無し）・影を落とす・
     #    群れ = CC_KIT_BOARD（前の光の環と同じ = xgear.CCKitParts のコア 4 / 結晶 1 の切り分けの計測〔lc0 の perf〕に混ぜない。樹の出し入れは xgear.CCSubTree）/
     #    襟（ISL_<中州>_MARK_T<段>）= 前の光の環（ISL_<中州>_MARK）と同じ材の値・見えだけ・影なし。どちらも subtree_tier = 段（18 が CCK_SUBTREE_<段> を焼く）。

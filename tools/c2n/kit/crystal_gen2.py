@@ -637,6 +637,23 @@ def build_all(B, gen_dir):
                 print(ln)
             raise SystemExit("🔴 [SUBTREE] 樹が決まりの外（%s）= 建てない" % ("帯: " + ",".join(st["bad"]) if st["bad"] else
                              ("鏡映の違い %.6f m" % st["mirror_dev_m"] if st["mirror_dev_m"] > 1e-6 else "行が表の末尾でない")))
+    # ---- 🔴 β F3（Ric 2026-11-26「梁の上の結晶も、両側と同じ間隔で続ける」）: ハローの途切れ目の上の結晶 = 設計の外から足す群れの記録（cc_stage9.design_extra → B.s9_crys_recc）
+    #      を面の表の末尾へ（樹と同じ作法 = 前の行の番号は変えない = 前の結晶の glb はバイト一致）。類 S9_CRYS2 = 群生と同じ見え（色の番号 0）・根の灯は足さない（灯の選びを変えない）
+    #      出す口 = xgear.CCKitAsset の 2^27（export_ue が印 slot_on を付け、18 が CCK_PXA + CCK_SLOTBIT を焼く）
+    s9r = getattr(B, "s9_crys_recc", None) or []
+    if s9r:
+        m9 = B.M["S9_CRYS2"] = G.Mesh("S9_CRYS2")
+        meshes.append(m9)
+        n_rows0 = len(tab.rows)
+        n9c = n9t = 0
+        for rc in s9r:
+            cs, _st = cluster2(rc)
+            for c in cs:
+                n9t += emit(m9, tab, c, 0)
+                n9c += 1
+        info["classes"]["S9_CRYS2"] = {"src": "CRYSTAL", "cid": 0, "crystals": n9c, "tris": n9t, "clusters": len(s9r), "rows": [n_rows0, len(tab.rows)]}
+        lines.append("[S9-CRYS2] ハローの途切れ目の上の結晶（β F3）: 群れ %d・結晶 %d・三角形 %d・面の表の行 %d〜%d（末尾へ足した = 前の行は変えない）"
+                     % (len(s9r), n9c, n9t, n_rows0, len(tab.rows) - 1))
     u16 = tab.encode()
     os.makedirs(gen_dir, exist_ok=True)
     png = os.path.join(gen_dir, "CRYSTAB.png")

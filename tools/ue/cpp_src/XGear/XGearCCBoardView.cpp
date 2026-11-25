@@ -635,7 +635,23 @@ bool AXGearCCBoardView::ShowKitActor(const AActor* A) const
 		}
 	}
 	// 🔴 L-B 段 1（結晶 v2）: 見せ方 5 = v2 の類（CRYSTAL2・CORE2）を出し、前の類（CRYSTAL・CORE）の見えを隠す（CORE の当たりは残る = 隠しても当たる）
-	if (A->Tags.Contains(FName(TEXT("CCK_CRYS2")))) { return CrystalLookEff() == 5; }
+	if (A->Tags.Contains(FName(TEXT("CCK_CRYS2"))))
+	{
+		// 🔴 β F3（Ric 2026-11-26）: 種類のビットに乗る結晶 v2（ハローの途切れ目の上の結晶 = CCK_PXA + CCK_SLOTBIT_）= v2 の見せ方で、かつ種類のビットが入のときだけ
+		if (A->Tags.Contains(FName(TEXT("CCK_PXA"))))
+		{
+			int32 BitG = 0, DmG = -1;
+			for (const FName& T : A->Tags)
+			{
+				const FString TS = T.ToString();
+				if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { BitG = FCString::Atoi(*TS.RightChop(12)); }
+				else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { DmG = FCString::Atoi(*TS.RightChop(12)); }
+			}
+			const int32 MaskG = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (DmG >= 0 ? DmG : 31);
+			return CrystalLookEff() == 5 && BitG > 0 && (MaskG & BitG) != 0;
+		}
+		return CrystalLookEff() == 5;
+	}
 	if (CrystalLookEff() == 5 && (A->Tags.Contains(FName(TEXT("CCK_CLS_CRYSTAL"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_CORE"))))
 	    && !A->Tags.Contains(FName(TEXT("CCK_PX"))) && !A->Tags.Contains(FName(TEXT("CCK_PXA"))) && !A->Tags.Contains(FName(TEXT("CCK_PXD")))) { return false; }
 	if (CrystalLookEff() == 5 && A->Tags.Contains(FName(TEXT("CCK_CRYS2SRC")))) { return false; }   // 標（サブ・中継・衛星の錐）の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
