@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 409,
-  "total_bytes": 11255310880
+  "count": 412,
+  "total_bytes": 11294096164
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -2319,11 +2319,35 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/cc_kit/CC_BEAM_01_FOOT_ai.glb": {
+   "bytes": 12324832,
+   "sha256": "8ffa86e29c6626485eb9a1c172b1f430adbe23fb7ccbdd768fde5b91b89a2884",
+   "head_sha256": "35d76aaa1dfaa4de4e62047ec0e12bc4704afc665b42b98d2668e15d3746ac12",
+   "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_BEAM_01_NF_ai.glb": {
+   "bytes": 13409820,
+   "sha256": "5f5524005d48884bec72a1ce8f145b00f0c32be3e7004c3c2f260fd9e633fd19",
+   "head_sha256": "f5d2c1ac30b3bf29f85520730e321dd1f8d26f3a00a0d4aa3b3e52f773991a41",
+   "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/cc_kit/CC_BEAM_01_ai.glb": {
    "bytes": 13237300,
    "sha256": "2067f89671f5a30d203976b881ec1b5b2b2bd932ac3952a5e433e056079f1e7e",
    "head_sha256": "0024bf09f2f5eaa00717a1d808e33197a72e7a3f06436c3d3066d1281d0fd876",
    "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_BEAM_02_NF_ai.glb": {
+   "bytes": 13050632,
+   "sha256": "98c5eb04314eb033fe9f7f81c622a52b0d6d568493a4e9ab602d3b4cf9fe145f",
+   "head_sha256": "a1ba6159aed267e182989ee7e5e1023496d19d5dae58fcf0befe849598fe1690",
+   "tail_sha256": "2e101f3e3c1d1e13228c2cd254dcc88c206cc3075a8336584d8f3ed608db1767",
    "class": "build",
    "recover": "conform"
   },

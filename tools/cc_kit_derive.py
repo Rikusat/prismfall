@@ -30,12 +30,21 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import cc_kit_intake as KI  # noqa: E402
 
-VER = "F3-1"
+VER = "F3-2"
 DERIVED = {
     "CC_HALO_PILLAR_01_STR": {"src": "CC_HALO_PILLAR_01", "group": "halo", "op": "stretch_band",
                               "band": (0.18, 0.64),          # 高さの割合（conform 後の底 0 → 頂 1）= 軸の帯（f3_parts: 50 等分の 9〜31 番 = 幅 0.61〜0.64 = 最も細い一定の帯）
                               "h_over_w": 22.0 / 6.0},       # 伸ばした後の 高さ ÷ 幅（発注 docs/81 §000 H1 = 6 × 6 × 22 m）
+    # 🔴 β F3（Ric 2026-11-26 05:23「受けの石は必ず支柱 H1 の頂に乗る・支柱の無い所には出さない・切り落とすなら写しで」）:
+    #    梁の足（受けの石 = 梁の体の下に下がる 2 つの台形の塊）を平らにした写し（体の下面へ押し上げる = 穴を開けない）と、01 の左の足だけを切り出した写し（支柱の頂の中心へ置く）
+    "CC_BEAM_01_NF": {"src": "CC_BEAM_01", "group": "beam", "op": "flatten_feet"},
+    "CC_BEAM_02_NF": {"src": "CC_BEAM_02", "group": "beam", "op": "flatten_feet"},
+    "CC_BEAM_01_FOOT": {"src": "CC_BEAM_01", "group": "beam", "op": "extract_foot", "foot": 0},
 }
+FOOT_BAND = (0.02, 0.40)      # 足を探す高さの帯（底 0 → 頂 1・体の下面 ≒ 0.45〜0.46 = f3 の梁の画と帯ごとの占有）
+FOOT_GAP = 0.05               # 長手の占有の切れ目（長さの割合）= 足と足の間
+FOOT_PAD = 0.02               # 足の長手の範囲を広げる（長さの割合）
+FLAT_EPS = 0.004              # 平らにする高さ = 体の下面 − 高さ × これ（体の下面と同じ面に重ねない = ちらつかない）
 
 
 def _glb_write(path, js, bn):
@@ -114,6 +123,135 @@ def _stretch_band(js, bn, band, h_over_w):
     return bytes(bn2), rec
 
 
+def _final_arrays(js, bn):
+    """1 つのメッシュ・1 つの区画の glb → 根の変換を掛けた最終の座標（P・N）・UV・三角形の番号（numpy）"""
+    import numpy as np
+    assert len(js["meshes"]) == 1 and len(js["meshes"][0]["primitives"]) == 1, "🔴 メッシュ・区画が 1 つでない = この写しの前提の外"
+    pr = js["meshes"][0]["primitives"][0]
+    nd = [n for n in js["nodes"] if "mesh" in n]
+    assert len(nd) == 1, "🔴 メッシュ付きのノードが 1 つでない"
+    M = np.array(KI._mat(nd[0]), np.float64)
+
+    def acc(i, comps, fmt="f"):
+        a = js["accessors"][i]
+        bv = js["bufferViews"][a["bufferView"]]
+        st = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        ct = {5126: "f", 5125: "I", 5123: "H", 5121: "B"}[a["componentType"]]
+        sz = {"f": 4, "I": 4, "H": 2, "B": 1}[ct]
+        stride = bv.get("byteStride") or sz * comps
+        assert stride == sz * comps, "🔴 詰めて並んでいない属性"
+        return np.frombuffer(bn, dtype={"f": "<f4", "I": "<u4", "H": "<u2", "B": "u1"}[ct], count=a["count"] * comps, offset=st).reshape(a["count"], comps).astype(np.float64 if ct == "f" else np.int64)
+    P = acc(pr["attributes"]["POSITION"], 3)
+    N = acc(pr["attributes"]["NORMAL"], 3)
+    UV = acc(pr["attributes"]["TEXCOORD_0"], 2)
+    I = acc(pr["indices"], 1).reshape(-1, 3)
+    Pf = P @ M[:3, :3].T + M[:3, 3]
+    R = M[:3, :3] / np.maximum(np.linalg.norm(M[:3, :3], axis=0, keepdims=True), 1e-12)
+    Nf = N @ R.T
+    Nf /= np.maximum(np.linalg.norm(Nf, axis=1, keepdims=True), 1e-12)
+    return Pf, Nf, UV, I, pr.get("material", 0)
+
+
+def _write_compact(path, js_src, bn_src, P, N, UV, I, mat, extras):
+    """最終の座標の配列から glb を書く（ノードは回転なし・平行移動なし = 頂点に焼いた）。材・テクスチャ・画像は元のまま写す"""
+    import numpy as np
+    used = np.unique(I.reshape(-1))
+    remap = -np.ones(len(P), np.int64)
+    remap[used] = np.arange(len(used))
+    P2, N2, UV2 = P[used].astype("<f4"), N[used].astype("<f4"), UV[used].astype("<f4")
+    I2 = remap[I].astype("<u4")
+    blobs = [P2.tobytes(), N2.tobytes(), UV2.tobytes(), I2.tobytes()]
+    js = {"asset": js_src.get("asset", {"version": "2.0"}), "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+          "materials": js_src.get("materials", []), "textures": js_src.get("textures", []), "samplers": js_src.get("samplers", []), "extras": extras}
+    bvs, off = [], 0
+    out = bytearray()
+    for k, b in enumerate(blobs):
+        while len(out) % 4:
+            out += b"\x00"
+        bvs.append({"buffer": 0, "byteOffset": len(out), "byteLength": len(b), **({"target": 34963} if k == 3 else {"target": 34962})})
+        out += b
+    imgs = []
+    for im in js_src.get("images", []):
+        sv = js_src["bufferViews"][im["bufferView"]]
+        data = bn_src[sv.get("byteOffset", 0): sv.get("byteOffset", 0) + sv["byteLength"]]
+        while len(out) % 4:
+            out += b"\x00"
+        bvs.append({"buffer": 0, "byteOffset": len(out), "byteLength": len(data)})
+        imgs.append(dict(im, bufferView=len(bvs) - 1))
+        out += data
+    js["images"] = imgs
+    js["bufferViews"] = bvs
+    js["buffers"] = [{"byteLength": len(out)}]
+    js["accessors"] = [
+        {"bufferView": 0, "componentType": 5126, "count": len(P2), "type": "VEC3", "min": P2.min(0).tolist(), "max": P2.max(0).tolist()},
+        {"bufferView": 1, "componentType": 5126, "count": len(N2), "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": len(UV2), "type": "VEC2"},
+        {"bufferView": 3, "componentType": 5125, "count": int(I2.size), "type": "SCALAR"}]
+    js["meshes"] = [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": mat}]}]
+    _glb_write(path, js, bytes(out))
+    return len(used), int(I2.size // 3)
+
+
+def _feet(Pf):
+    """足（受けの石）の長手の範囲（最終の座標の x・長さ = x の差し渡し）と体の下面の高さ（y）"""
+    import numpy as np
+    x, y = Pf[:, 0], Pf[:, 1]
+    x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max()
+    L, H = x1 - x0, y1 - y0
+    cx = (x0 + x1) / 2.0
+    mid = np.abs(x - cx) <= 0.10 * L
+    y_body = float(y[mid].min())
+    band = (y >= y0 + FOOT_BAND[0] * H) & (y <= y0 + FOOT_BAND[1] * H)
+    xs = np.sort(x[band])
+    runs = []
+    s = xs[0]
+    for a, b in zip(xs[:-1], xs[1:]):
+        if b - a > FOOT_GAP * L:
+            runs.append((s, a))
+            s = b
+    runs.append((s, xs[-1]))
+    runs = [(a - FOOT_PAD * L, b + FOOT_PAD * L) for a, b in runs if b - a > 0.02 * L]
+    return runs, y_body, L, H, cx, y0
+
+
+def _flatten_feet(js, bn):
+    import numpy as np
+    Pf, Nf, UV, I, mat = _final_arrays(js, bn)
+    runs, y_body, L, H, cx, y0 = _feet(Pf)
+    assert len(runs) == 2, "🔴 足が 2 つに分かれない（%d）= 形の前提の外" % len(runs)
+    y_cut = y_body - FLAT_EPS * H
+    inx = np.zeros(len(Pf), bool)
+    for a, b in runs:
+        inx |= (Pf[:, 0] >= a) & (Pf[:, 0] <= b)
+    sel = inx & (Pf[:, 1] < y_cut)
+    P2, N2 = Pf.copy(), Nf.copy()
+    P2[sel, 1] = y_cut
+    N2[sel] = (0.0, -1.0, 0.0)
+    ymin = float(P2[:, 1].min())
+    P2[:, 1] -= ymin                         # 底を 0 へ（conform の約束 = 底の中心が原点）
+    rec = {"feet_x": [[float(a - cx) / L, float(b - cx) / L] for a, b in runs], "y_body_frac": float((y_body - y0) / H), "y_cut_frac": float((y_cut - y0) / H),
+           "flattened_verts": int(sel.sum()), "verts": int(len(Pf)), "body_from_new_bottom": float(y_cut - ymin), "src_bottom_to_cut": float(y_cut - y0), "L": float(L), "H_src": float(H)}
+    return P2, N2, UV, I, mat, rec
+
+
+def _extract_foot(js, bn, which=0):
+    import numpy as np
+    Pf, Nf, UV, I, mat = _final_arrays(js, bn)
+    runs, y_body, L, H, cx, y0 = _feet(Pf)
+    assert len(runs) == 2, "🔴 足が 2 つに分かれない（%d）" % len(runs)
+    a, b = sorted(runs)[which]
+    vin = (Pf[:, 0] >= a) & (Pf[:, 0] <= b) & (Pf[:, 1] <= y_body + 0.01 * H)
+    tri = I[vin[I].all(1)]
+    assert len(tri) > 20, "🔴 足の三角形が少なすぎる（%d）" % len(tri)
+    P2 = Pf.copy()
+    sub = P2[np.unique(tri.reshape(-1))]
+    c = np.array([(sub[:, 0].min() + sub[:, 0].max()) / 2.0, sub[:, 1].min(), (sub[:, 2].min() + sub[:, 2].max()) / 2.0])
+    P2 -= c                                  # 足の外接の箱の底の中心を原点へ
+    rec = {"foot": which, "x_range_frac": [float(a - cx) / L, float(b - cx) / L], "src_center_x_frac": float((c[0] - cx) / L), "tris": int(len(tri)),
+           "foot_height": float(sub[:, 1].max() - sub[:, 1].min()), "src_bottom_to_body": float(y_body - y0), "L_src": float(L), "H_src": float(H)}
+    return P2, Nf, UV, tri, mat, rec
+
+
 def run(if_needed=False, quiet=False):
     rc = 0
     for key, d in DERIVED.items():
@@ -125,7 +263,37 @@ def run(if_needed=False, quiet=False):
             continue
         js, bn, _ = KI.read_glb(src)
         sha_src = hashlib.sha256(bn).hexdigest()
-        want = {"tool": "cc_kit_derive.py", "ver": VER, "src": d["src"], "src_bin_sha": sha_src, "op": d["op"], "band": list(d["band"]), "h_over_w": d["h_over_w"]}
+        if d["op"] == "stretch_band":
+            want = {"tool": "cc_kit_derive.py", "ver": "F3-1", "src": d["src"], "src_bin_sha": sha_src, "op": d["op"], "band": list(d["band"]), "h_over_w": d["h_over_w"]}
+        else:
+            want = {"tool": "cc_kit_derive.py", "ver": VER, "src": d["src"], "src_bin_sha": sha_src, "op": d["op"], "foot": d.get("foot"),
+                    "params": [list(FOOT_BAND), FOOT_GAP, FOOT_PAD, FLAT_EPS]}
+            if if_needed and os.path.exists(out):
+                try:
+                    js_o, _bn_o, _ = KI.read_glb(out)
+                    got = (js_o.get("extras") or {}).get("prismfall_derive") or {}
+                    m_o = KI.measure(out, d["group"])
+                    if all(got.get(k_) == v_ for k_, v_ in want.items()) and abs(m_o["lo"][1]) < 1e-4:
+                        print("  SKIP %s — 写しの記録（元の BIN の sha・やり方・版）が一致・写しを読んで底 Y 0 を確かめた" % key)
+                        continue
+                    print("  作り直す %s — %s" % (key, "記録が違う" if not all(got.get(k_) == v_ for k_, v_ in want.items()) else "写しの底が 0 でない"))
+                except Exception as e:  # noqa: BLE001
+                    print("  作り直す %s — 写しを読めない（%r）" % (key, e))
+            if d["op"] == "flatten_feet":
+                P2, N2, UV, I, mat, rec = _flatten_feet(js, bn)
+                note = "Ric 2026-11-26 05:23 = 受けの石（足）を体の下面へ押し上げて平らにした（穴を開けない・原本は書かない）"
+            else:
+                P2, N2, UV, I, mat, rec = _extract_foot(js, bn, int(d.get("foot", 0)))
+                note = "Ric 2026-11-26 05:23 = 受けの石（足）だけを切り出した（支柱の頂の中心へ置く）"
+            nv, nt = _write_compact(out, js, bn, P2, N2, UV, I, mat, {"prismfall_derive": dict(want, record=rec, note=note)})
+            m2 = KI.measure(out, d["group"])
+            ok = abs(m2["lo"][1]) < 1e-4 and m2["tris"] == nt
+            print("  写し %s ← %s（%s）｜ 頂点 %d・三角形 %d → 寸法 X %.3f × Y %.3f × Z %.3f・底 Y %.5f %s ｜ %s"
+                  % (key, d["src"], d["op"], nv, nt, m2["ext"][0], m2["ext"][1], m2["ext"][2], m2["lo"][1], "✅" if ok else "🔴",
+                     " ".join("%s=%s" % (k_, (round(v_, 4) if isinstance(v_, float) else v_)) for k_, v_ in rec.items() if k_ in ("feet_x", "y_body_frac", "flattened_verts", "body_from_new_bottom", "x_range_frac", "foot_height", "tris"))))
+            if not ok:
+                rc = 1
+            continue
         if if_needed and os.path.exists(out):
             try:
                 js_o, bn_o, _ = KI.read_glb(out)

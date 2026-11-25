@@ -46,6 +46,8 @@ CLEAR_MIN = 8.9                         # 途切れ目の下の道 → 当たり
 # 🔴 Ric 2026-11-26 03:09（frame_89_hS_B を見て）: H2 は両側の梁と高さ・厚み・上の形が合わない = 使わない（棚・消さない）→ 今の梁を延ばして途切れ目を繋ぐ
 S_MIN, S_MAX = 0.85, 1.22               # 並べ直す梁 1 本の長さの倍率（両側の梁の長さの平均に対して）= 「1 本の伸ばしは 1.2 倍くらいまで（胸壁の段・彫り・結晶が潰れない範囲）」
 FILL_KEY = "CC_BEAM_01"                 # 途切れ目を繋ぐ梁の種類（下の面が高い方 = 下を通る余裕 ≥ 8.9 m を保つ）
+NF_KEY = {"CC_BEAM_01": "CC_BEAM_01_NF", "CC_BEAM_02": "CC_BEAM_02_NF"}      # 足（受けの石）を平らにした写し（tools/cc_kit_derive.py）
+KEY_FOOT = "CC_BEAM_01_FOOT"            # 01 の左の足だけの写し = 支柱の頂の中心へ置く受けの石
 RAIL_SPACING = 5.2                      # 胸壁の段（CC_RAIL）の区画 m = 設計の rail の置き方（design_c2nc の 5.2）
 CRYS_SEED, CRYS_SIZE, CRYS_DENSITY, CRYS_REACH = 391, 8.0, 6.0 / 7.0, 2.2      # 途切れ目の上の結晶 = halo_top と同じ作り（群れ 6 本 → 密度 6/7・大きさ 8・広がり 2.2）・種は新しい
 S9_SHELF = {KEY_SPAN: "H2 = 両側の梁と高さ・厚み・上の形が合わない（Ric 2026-11-26 03:09・frame_89_hS_B）= 使わない。conform と UE の取り込みは残す（消さない）"}
@@ -204,9 +206,63 @@ def halo(B, A, inst_before, lines, rep):
                     replaced.append(i)
             frows.append({"gap": k, "deg": ((g0 + g1) / 2.0) % 360.0, "row_r": r_, "gap_m": math.radians(g1 - g0) * r_, "region_m": math.radians(Rdeg) * r_,
                           "ref_m": math.radians(Lref) * r_, "n": n_, "scale": s_})
-    for i in replaced:
-        i["pxoff"] = sorted(set(list(i.get("pxoff") or []) + [BIT_HALO]))      # 端の梁 = このビットが入なら隠す（並べ直した梁が代わる）
-    out += fill
+    # 🔴 Ric 2026-11-26 05:23（P11_5 を見て「受けの石は必ず支柱 H1 の頂に乗る・支柱の無い所には受けの石を出さない」）:
+    #    支柱の間隔（7〜33 m）と梁の足の間隔（7〜8 m）が合わない = 継ぐ位置をずらすだけでは足が乗らない → 入にしたときの梁は全部「足を平らにした写し」（CC_BEAM_0x_NF = 原本は書かない）へ替え、
+    #    受けの石は「01 の足だけの写し」（CC_BEAM_01_FOOT）を支柱 32 × 列 2 の頂の中心へ置く（ずれ 0 = 宙に浮く受けの石 0）。前の梁 48 本は全部このビットが入なら隠す
+    for i in beams:
+        i["pxoff"] = sorted(set(list(i.get("pxoff") or []) + [BIT_HALO]))
+    keep = [b_ for b_ in beams if not any(b_ is q for q in replaced)]
+
+    def _nf(i, name):
+        k_nf = NF_KEY[i["key"]]
+        ni = dict(i)
+        ni.pop("pxoff", None)
+        # 頂を前と同じ高さへ（平らにした写しは底が体の下面 = 背が低い）: z + (元の高さ − 写しの高さ) × 倍率
+        ni.update({"kind": K_HALO, "key": k_nf, "name": name, "sx": float(i["sx"]) * A[i["key"]]["L"] / A[k_nf]["L"],
+                   "z": float(i["z"]) + (A[i["key"]]["H"] - A[k_nf]["H"]) * float(i["sz"])})
+        return ni
+    nf_keep = [_nf(i, "halo_nf_keep_%d" % k_) for k_, i in enumerate(keep)]
+    fill = [_nf(i, i["name"] + "_nf") for i in fill]
+    out += nf_keep + fill
+    # 受けの石 = 支柱ごと・列ごとに 1 つ（支柱の頂の中心 = 支柱の芯の方位 × 列の半径・向き = 接線）。倍率 = その列の 01 の梁の断面の倍率（足の形は 01 の足のまま）。
+    #    頂 = 梁の体の下面（平らにした写しの底）+ 0.01 m 食い込む・底は支柱の頂（z 8.0）へ食い込む（前の足と同じ = 7.84）
+    corbels, ctab = [], []
+    for (px_, py_, what_) in pts:
+        th_p = math.degrees(math.atan2(py_, px_)) % 360.0
+        row_off = []
+        for r_, lst in sorted(rows.items()):
+            pr_ = next(i for i in lst if i["key"] == FILL_KEY)
+            s_ = float(pr_["sz"])
+            z_body = float(pr_["z"]) + (A[FILL_KEY]["H"] - A[NF_KEY[FILL_KEY]]["H"]) * s_
+            hf = A[KEY_FOOT]["H"] * s_
+            th = math.radians(th_p)
+            ci = S5.inst_axes(K_HALO, KEY_FOOT, "halo_corbel_%d_%d" % (int(th_p * 10), int(r_)), (r_ * math.cos(th), r_ * math.sin(th), z_body + 0.01 - hf / 2.0),
+                              (-math.sin(th), math.cos(th), 0.0), (0.0, 0.0, 1.0), s_, s_, s_)
+            corbels.append(ci)
+            W = S5.world_tris(ci).reshape(-1, 3)
+            c0 = (W.min(0) + W.max(0)) / 2.0
+            pc = (r_ * math.cos(th), r_ * math.sin(th))      # その列の上の支柱の頂の中心（支柱は 6 × 6 m = 2 列を覆う・列の半径の点）
+            off = math.hypot(c0[0] - pc[0], c0[1] - pc[1]) * 100.0
+            # 支柱の頂の正方形（芯 = 支柱の置き場・6 × 6 m・面をコアへ）の内に受けの石の足跡が全部入るか + 受けの石の底 ≤ 支柱の頂（乗っている）
+            tl = (W[:, 0] - px_) * -math.sin(th) + (W[:, 1] - py_) * math.cos(th)
+            rl = (W[:, 0] - px_) * math.cos(th) + (W[:, 1] - py_) * math.sin(th)
+            inside = bool(np.abs(tl).max() <= PILLAR_W / 2.0 + 0.05 and np.abs(rl).max() <= PILLAR_W / 2.0 + 0.40)
+            on_top = float(W[:, 2].min()) <= PILLAR_TOP + 0.01
+            row_off.append({"row_r": r_, "off_cm": off, "inside": inside, "on_top": on_top, "bottom_z": float(W[:, 2].min()), "top_z": float(W[:, 2].max()),
+                            "radial_max_m": float(np.abs(rl).max()), "tangent_max_m": float(np.abs(tl).max())})
+        ctab.append({"deg": th_p, "what": what_, "rows": row_off})
+    out += corbels
+    floating = sum(1 for c_ in ctab for r_ in c_["rows"] if not (r_["inside"] and r_["on_top"]))
+    rep["corbels"] = {"n": len(corbels), "floating": floating, "table": ctab, "off_max_cm": max(r_["off_cm"] for c_ in ctab for r_ in c_["rows"])}
+    lines.append("[S9-CORBEL] 受けの石 %d（支柱 %d × 列 2・%s）= 支柱の頂の中心 ↔ 受けの石の中心のずれ 最大 %.1f cm ｜ 足跡が支柱の頂の内・底 ≤ 支柱の頂（z %.2f）= 宙に浮く受けの石 %d %s ｜ "
+                 "梁 = 足を平らにした写し（前の梁 %d → 写し %d + 途切れ目 %d）= 梁の足 0"
+                 % (len(corbels), len(ctab), KEY_FOOT, rep["corbels"]["off_max_cm"], PILLAR_TOP, floating, "✅" if floating == 0 else "🔴", len(beams), len(nf_keep), len(fill)))
+    for c_ in sorted(ctab, key=lambda q: q["deg"]):
+        lines.append("[S9-CORBEL-ROW] 支柱 %5.1f°（%s）: " % (c_["deg"], "橋脚の置き場" if c_["what"] == "pier" else "端の柱の置き場")
+                     + " ｜ ".join("列 r %.2f ずれ %.1f cm・底 z %.2f・頂 z %.2f・頂の正方形の内 %s" % (r_["row_r"], r_["off_cm"], r_["bottom_z"], r_["top_z"], "✅" if (r_["inside"] and r_["on_top"]) else "🔴")
+                                   for r_ in c_["rows"]))
+    if floating:
+        raise SystemExit("🔴 F3: 支柱の頂に乗らない受けの石 %d = 建てない" % floating)
     sc = [f_["scale"] for f_ in frows]
     rep["fill"] = {"rows": frows, "pieces": len(fill), "replaced": len(replaced), "scale": [min(sc), max(sc)]}
     lines.append("[S9-HALO] 途切れ目 %d × 列 2 = 両側の端の梁 1 本ずつ（%d 本 = このビットが入なら隠す）+ 途切れ目 を同じ梁 %d 本で並べ直した ｜ 1 本の倍率 %.3f〜%.3f（決まり %.2f〜%.2f）・"
@@ -268,8 +324,7 @@ def halo(B, A, inst_before, lines, rep):
         raise SystemExit("🔴 F3: 途切れ目の下の余裕 %.2f m が %.1f m を割る = 建てない" % (min(cl), CLEAR_MIN))
     # ---- 当たりの箱 = 入にしたときに出ている梁 1 本に 1 箱（前の梁のうち隠さない物 + 並べ直した梁）= 資産の外接の箱 × 倍率・梁の実物の高さ
     nb = 0
-    keep = [b_ for b_ in beams if not any(b_ is q for q in replaced)]
-    for i in keep + fill:
+    for i in nf_keep + fill:
         ab = A[i["key"]]
         Lb, Tb = ab["L"] * float(i["sx"]), ab["T"] * float(i["sy"])
         W = S5.world_tris(i).reshape(-1, 3)
@@ -277,9 +332,9 @@ def halo(B, A, inst_before, lines, rep):
         col.append({"name": "beam_%d" % nb, "cx": float(c0[0]), "cy": float(c0[1]), "z0": float(W[:, 2].min()), "z1": float(W[:, 2].max()),
                     "len": Lb, "thick": Tb, "yaw": float(i["yaw"]) % 360.0})
         nb += 1
-    rep["col"] = {"beams": nb, "keep": len(keep), "fill": len(fill), "n": len(col)}
-    lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁 %d（隠さない物）+ 並べ直した梁 %d ｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
-                 % (len(col), len(keep), len(fill), BIT_HALO))
+    rep["col"] = {"beams": nb, "keep": len(nf_keep), "fill": len(fill), "n": len(col)}
+    lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁の写し %d + 並べ直した梁 %d（どちらも足を平らにした写し = 体だけ）｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
+                 % (len(col), len(nf_keep), len(fill), BIT_HALO))
     return out, col
 
 
@@ -551,7 +606,7 @@ def plinth(B, A, lines, rep):
 def build(B, A, inst_before):
     """設計 B・資産の寸法 A・ほかの段のインスタンス（梁の実物）→ {"instances", "halo_col", "lines", "report"}"""
     lines, rep = [], {}
-    need = [KEY_PILLAR, KEY_SPAN, KEY_BAR, KEY_COLLAR, KEY_PLINTH]
+    need = [KEY_PILLAR, KEY_BAR, KEY_COLLAR, KEY_PLINTH, KEY_FOOT] + sorted(NF_KEY.values())
     miss = [k for k in need if k not in A or A[k].get("missing")]
     if miss:
         raise SystemExit("🔴 F3: 置く資産の conform / 写しが無い（%s）= tools/cc_kit_intake.py を先に" % ", ".join(miss))
