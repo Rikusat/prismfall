@@ -372,7 +372,7 @@ Ric の指示の要点: 板の位置と大きさは今の並び（flow_3_match�
 | 引き分けの帯 | 白い縁のガラスの板 + 白い字（試合の中・リザルト。前 = 負けの板 U73・赤い字）|
 | 影つきの線 | 影を線の層の 1 つ下へ（`xgear.CCHudLineUnder 1`・0 = 前 = 同じ層 = 太さの束の順で影が色の線の上に乗ることがあった = 延長の砂時計が黒い塊）|
 | 🔴 監査の画面の段（追記）| 群 11 字（ビット 2048）・12 中身（ビット 4096）= 決めた形 = 板の和 / 遠い光 = 形から 27〜123 px で明るくなる画素 / 導線の画面（`xgear.CCShotMenus` = 1 リザルト・2 タイトル・4 試合の用意・8 設定・16 ロール選択）/ 隠した枚の 2 枚目（au_hh）/ 不安定な画素（HUD の状態が同じ 3 枚で揺れる）は数えない / 居座る = 4 画素以上の塊か 3 瞬間以上 / 入れ物の箱（`FInPlate(X, Y, W, H)` = [CC-HUD-RECT] の cont 行）。陰性対照 = `xgear.CCHudAuditBad` ビット 1 U88 ×1.6・2 遠い光・4 板から出る字 |
-| 撮る口 | `xgear.CCShotPair 7`（監査）/ `8`（前と後・暗い所 = `xgear.CCShotDarkEV` 既定 −3・撮ったのは −5）/ `9`（7 の後に 8）。リグ = `run_glass.sh`（試合の中）/ `run_flow_shot.sh`（導線）。控え = GameMode の持ち物・EndPlay で戻す・戻しは元の優先度へ（Unset）|
+| 撮る口 | `xgear.CCShotPair 7`（監査）/ `8`（前と後・暗い所 = `xgear.CCShotDarkEV` 既定 −3・撮ったのは −5）/ `9`（7 の後に 8）。リグ = `run_glass.sh`（試合の中）/ `run_flow_shot.sh`（導線）。控え = GameMode の持ち物・EndPlay で戻す・戻しは元の優先度へ（Unset）。🔴 撮る口 1〜9 は 1 人の時（NM_Standalone）だけ = 網の形では普通の枚だけ（時間の止めは WorldSettings の複製 = クライアントへ遅れて届く）|
 | 出荷の版 | `-ExecCmds` の道の証人 `-XGearCvarWitnessLate=<ファイル>`（Shipping = -ExecCmds 自体が走らない・開発の版 = 撮るリグが動く）|
 
 ## 9. 磨きの回し方（K10）
