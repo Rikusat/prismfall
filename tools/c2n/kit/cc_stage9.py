@@ -47,6 +47,7 @@ CLEAR_MIN = 8.9                         # 途切れ目の下の道 → 当たり
 S_MIN, S_MAX = 0.85, 1.22               # 並べ直す梁 1 本の長さの倍率（両側の梁の長さの平均に対して）= 「1 本の伸ばしは 1.2 倍くらいまで（胸壁の段・彫り・結晶が潰れない範囲）」
 FILL_KEY = "CC_BEAM_01"                 # 途切れ目を繋ぐ梁の種類（下の面が高い方 = 下を通る余裕 ≥ 8.9 m を保つ）
 NF_KEY = {"CC_BEAM_01": "CC_BEAM_01_NF", "CC_BEAM_02": "CC_BEAM_02_NF"}      # 足（受けの石）を平らにした写し（tools/cc_kit_derive.py）
+NF_SWAP = {"CC_BEAM_02": "CC_BEAM_01_NF"}   # 🔴 02 の足は底の無い筒 = 平らにすると梁の下面に穴（材は片面）→ 入にしたときは 01 の平らな写しへ替える（02_NF は作るが使わない）
 KEY_FOOT = "CC_BEAM_01_FOOT"            # 01 の左の足だけの写し = 支柱の頂の中心へ置く受けの石
 CORBEL_TOP_BAND = 0.05                  # 支柱の頂の実寸を測る帯（頂から m）= 頂の縁の面取りの下（頂から 2 cm は 5.8 × 5.5 m・5 cm で 5.85 × 5.93 m）
 CORBEL_EDGE = 0.06                      # 受けの石の外の面を頂の縁から内へ（m）
@@ -217,9 +218,17 @@ def halo(B, A, inst_before, lines, rep):
     keep = [b_ for b_ in beams if not any(b_ is q for q in replaced)]
 
     def _nf(i, name):
-        k_nf = NF_KEY[i["key"]]
         ni = dict(i)
         ni.pop("pxoff", None)
+        if i["key"] in NF_SWAP:
+            # 🔴 2026-11-26 06:4x: CC_BEAM_02 の足は底の無い筒（下から見て足の内に下を向く面が無い）+ 体の下面は足の上の 15% だけ = 平らにすると下面に四角い穴が開く
+            #    （材は片面 = 空が透ける）→ 01 の平らな写しへ替える。長さ = 前の梁のまま・断面と高さ = 同じ列の 01（並べ直した梁と同じ）
+            k_nf = NF_SWAP[i["key"]]
+            pr_ = next(j for j in rows[round(math.hypot(i["x"], i["y"]), 2)] if j["key"] == FILL_KEY)
+            ni.update({"kind": K_HALO, "key": k_nf, "name": name, "sx": float(i["sx"]) * A[i["key"]]["L"] / A[k_nf]["L"], "sy": float(pr_["sy"]), "sz": float(pr_["sz"]),
+                       "z": float(pr_["z"]) + (A[FILL_KEY]["H"] - A[k_nf]["H"]) * float(pr_["sz"]), "swapped_from": i["key"]})
+            return ni
+        k_nf = NF_KEY[i["key"]]
         # 頂を前と同じ高さへ（平らにした写しは底が体の下面 = 背が低い）: z + (元の高さ − 写しの高さ) × 倍率
         ni.update({"kind": K_HALO, "key": k_nf, "name": name, "sx": float(i["sx"]) * A[i["key"]]["L"] / A[k_nf]["L"],
                    "z": float(i["z"]) + (A[i["key"]]["H"] - A[k_nf]["H"]) * float(i["sz"])})
@@ -227,6 +236,13 @@ def halo(B, A, inst_before, lines, rep):
     nf_keep = [_nf(i, "halo_nf_keep_%d" % k_) for k_, i in enumerate(keep)]
     fill = [_nf(i, i["name"] + "_nf") for i in fill]
     out += nf_keep + fill
+    sw = [(i, j) for i, j in zip(keep, nf_keep) if j.get("swapped_from")]
+    if sw:
+        dtop = [(float(S5.world_tris(j).reshape(-1, 3)[:, 2].max()) - float(S5.world_tris(i).reshape(-1, 3)[:, 2].max())) * 100.0 for i, j in sw]
+        rep["nf_swap"] = {"n": len(sw), "top_diff_cm": dtop, "deg": [math.degrees(math.atan2(i["y"], i["x"])) % 360.0 for i, _ in sw]}
+        lines.append("[S9-HALO] 底の無い足の梁（%s）%d 本 → %s へ替えた（平らにすると下面に穴 = 材は片面）・方位 %s ｜ 頂の高さの差（替えた後 − 前の梁）%s cm"
+                     % ("/".join(sorted(NF_SWAP)), len(sw), "/".join(sorted(set(NF_SWAP.values()))), " / ".join("%.1f°" % d for d in rep["nf_swap"]["deg"]),
+                        " / ".join("%+.1f" % v for v in dtop)))
     # 受けの石 = 支柱ごとに 2 つ（梁の 2 列の下）。🔴 2026-11-26 06:0x の直し: 列の芯（r 76.35 / 79.65）に奥行き 3.25 m のまま置くと、2 つで 6.5 m = 支柱の頂（放射 ±2.93 m）から
     #    内と外へ 31 cm ずつはみ出していた（前の検査は放射に 0.40 m の許容を持っていた = 黙って甘い検査）→ 支柱の頂の実寸（下の帯で測る）の内へ収める:
     #    2 つを支柱の芯に対して対称に（芯の線で 2 × CORBEL_GAP_HALF 空ける・頂の縁から CORBEL_EDGE 内へ）・奥行きだけ倍率（足の形 = 01 の足のまま・長さと高さは列の梁の倍率）。
