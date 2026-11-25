@@ -593,3 +593,5 @@
     🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass10（約 22 分）。待つ間 = REPORT_beta_v7.md・RUNBOOK（AV 群）・docs/92 §8.7・HANDOFF・GATES.md。次 = 監査役（UE を止めてから）→ コミット → 報告。
 [B8-12] 盤面 B（cck glass10）✅ 12 / 12・最小 90 fps = b_glass10 のゲートは全部 ✅。記録 = REPORT_beta_v7.md・RUNBOOK AV 群（AU 群 = 判定済み）・docs/92 §8.8・HANDOFF・GATES.md。
     次 = 撮るリグの EndPlay の確かめ（途中で終わらせる 1 本 = g10_endplay）→ 監査役（UE を止めてから）→ コミット → 報告。
+[B8-13] 撮るリグの EndPlay の確かめ ✅（g10_endplay: 「撮る口 9 の途中で GameMode が終わった（m_003）= 控えた cvar 1 個と時間を戻した」）。監査役（記憶の無い新しい役）が差分 c253972..HEAD の C++ を読んでいる = 走らせかけ。UE は回していない。
+    次 = 監査役の返事を net_audit_beta_v7.md に保存 → 破っている物があれば直す → コミット → 報告して待つ。
