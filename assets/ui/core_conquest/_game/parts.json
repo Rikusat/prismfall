@@ -1007,15 +1007,15 @@
    "kind": "bg",
    "pot": false,
    "src": "assets/ui/core_conquest/title/CC_TITLE_BG.jpg",
-   "src_sha": "55db76c36c5a1b1b",
+   "src_sha": "1334e6543c059b87",
    "files": [
     {
      "name": "T_CC_TitleBG",
      "ext": "jpg",
      "w": 1600,
      "h": 900,
-     "kb": 244,
-     "sha": "6230d5ae0a5edb0a"
+     "kb": 215,
+     "sha": "c3b7c7ac20f860c2"
     }
    ]
   }
