@@ -216,6 +216,12 @@ static FAutoConsoleVariableRef CVarXGearCCWobbleV2(TEXT("xgear.CCWobbleV2"), GXG
 static int32 GXGearCCRidgeFar = 1;
 static FAutoConsoleVariableRef CVarXGearCCRidgeFar(TEXT("xgear.CCRidgeFar"), GXGearCCRidgeFar,
 	TEXT("CC 遠景の山（Ric 2026-11-23）: 1 = 既定 = 遠い山塊を外へ・低く（暗さは保つ）/ 0 = 前の置き方。値 = xgear.LBParam RidgeFarR（距離の倍率・1〜2.1）・RidgeFarZ（高さの倍率）・RidgeFarZ1・RidgeFarG2・RidgeFarG3"));
+static int32 GXGearCCRidgeHide = 1;
+static FAutoConsoleVariableRef CVarXGearCCRidgeHide(TEXT("xgear.CCRidgeHide"), GXGearCCRidgeHide,
+	TEXT("CC 遠景の山の影絵（Ric 2026-11-25・docs/80 13.20 ①「遠景の山は全て削除」= 雲に浮かぶフィールド）: 1 = 既定 = 出さない（類 RIDGE1F・RIDGE2・RIDGE3 = 遠い山塊 R1〜R3）/ 0 = 出す（前）。渓谷・雲・近い岩・可動橋の塔は残す"));
+static int32 GXGearCCMesaFar = 1;
+static FAutoConsoleVariableRef CVarXGearCCMesaFar(TEXT("xgear.CCMesaFar"), GXGearCCMesaFar,
+	TEXT("CC 近い台地（中距離の巨大な岩 = 資産 CC_MESA_01〜04 の 20 か所・Ric 2026-11-25・docs/80 13.20 ④）: 1 = 既定 = 外へ・大きさを変える / 0 = 前の置き方。値 = xgear.LBParam MesaFarR（距離の倍率）・MesaFarS（大きさの倍率・雲の高さを軸）"));
 static int32 GXGearCCCamPillar = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamPillar(TEXT("xgear.CCCamPillar"), GXGearCCCamPillar,
 	TEXT("CC サブ拠点の樹の根元の束へ追いカメラが入らないための見えない柱（C-4H 段 8・Ric 2026-11-19）: 1 = 置く（既定・樹を出している間だけ・Camera のチャンネルだけ止める = 機体と弾は素通り）/ 0 = 置かない（前）"));
@@ -594,6 +600,10 @@ bool AXGearCCBoardView::ShowKitActor(const AActor* A) const
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
 	if (GXGearCCCanyon == 0 && A->Tags.Contains(FName(TEXT("CCK_CANYON")))) { return false; }   // 🔴 p227: 渓谷だけを切る口（ビットは近い台地と同じ）
+	// 🔴 β（Ric 2026-11-25・docs/80 13.20 ①）: 遠景の山の影絵 = 遠い山塊の類（RIDGE1F・RIDGE2・RIDGE3）を出さない（xgear.CCRidgeHide 0 で前）。
+	//    類 RIDGE1（R1 + 手続きの台地）は近い台地の資産が切のときだけ出る前の見え = ここでは触らない
+	if (GXGearCCRidgeHide != 0 && !A->Tags.Contains(FName(TEXT("CCK_ASSET")))
+	    && (A->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE1F"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE2"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_RIDGE3"))))) { return false; }
 	// 🔴 L-B 段 2: 18 が焼いたタグ CCK_LB2_<ビット>（段 2 の物 = そのビットが入のときだけ出す）/ CCK_LB2X_<ビット>（段 2 が置き換える段 1 の見え = 入のとき隠す・当たりは残る）
 	for (const FName& T : A->Tags)
 	{
@@ -1242,7 +1252,7 @@ void AXGearCCBoardView::ApplyRidgeFar()
 	const float KZ = bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarZ"), LBC::RidgeFarZ), 0.15f, 1.5f) : 1.f;
 	const float KZ1 = bFar ? FMath::Clamp(XGearLookLB::P(TEXT("RidgeFarZ1"), LBC::RidgeFarZ1), 0.15f, 1.5f) : 1.f;
 	const float ZcCm = LBC::RidgeFarZc * 100.f;
-	int32 N = 0, NOff = 0;
+	int32 N = 0, NOff = 0, NHid = 0;
 	FString Rows;
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
@@ -1267,9 +1277,53 @@ void AXGearCCBoardView::ApplyRidgeFar()
 		const double RMaxM = FMath::Max(FMath::Abs(B.Origin.X) + B.BoxExtent.X, FMath::Abs(B.Origin.Y) + B.BoxExtent.Y) / 100.0, TopM = (B.Origin.Z + B.BoxExtent.Z) / 100.0, BotM = (B.Origin.Z - B.BoxExtent.Z) / 100.0;
 		Rows += FString::Printf(TEXT(" ｜ R%d: 外の縁 %.0f m・頂 %.0f m・底 %.0f m"), Ring, RMaxM, TopM, BotM);
 		++N;
+		// 🔴 β（docs/80 13.20 ①）: 出す / 出さない（規則は ShowKitActor の 1 か所 = xgear.CCRidgeHide）
+		const bool bShowR = ShowKitActor(*It);
+		It->SetActorHiddenInGame(!bShowR);
+		NHid += bShowR ? 0 : 1;
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RIDGE] 遠景の山（p248・xgear.CCRidgeFar %d・山の影絵 %s）: 遠い山塊 %d 類 = 距離 × %.2f・高さ × %.2f（R1 はさらに × %.2f・軸 = 雲の高さ %.0f m）%s%s"),
-	       GXGearCCRidgeFar, BoardV2On(2) ? TEXT("入") : TEXT("切"), N, KR, KZ, KZ1, LBC::RidgeFarZc, *Rows, NOff > 0 ? TEXT(" ｜ 🔴 原点・倍率 1 でない類が在る") : TEXT(""));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RIDGE] 遠景の山（p248・xgear.CCRidgeFar %d・山の影絵 %s）: 遠い山塊 %d 類 = 距離 × %.2f・高さ × %.2f（R1 はさらに × %.2f・軸 = 雲の高さ %.0f m）%s%s ｜ 🔴 β xgear.CCRidgeHide %d = 隠した %d / %d 類"),
+	       GXGearCCRidgeFar, BoardV2On(2) ? TEXT("入") : TEXT("切"), N, KR, KZ, KZ1, LBC::RidgeFarZc, *Rows, NOff > 0 ? TEXT(" ｜ 🔴 原点・倍率 1 でない類が在る") : TEXT(""), GXGearCCRidgeHide, NHid, N);
+}
+
+void AXGearCCBoardView::ApplyMesaFar()
+{
+	// 🔴 β（Ric 2026-11-25・docs/80 13.20 ④「フィールドの外の中距離の巨大な岩 = 今の大きさと近さがよくない」）: 近い台地の資産（s3_mesa・s4_mesa = CC_MESA_01〜04）を
+	//    盤面の原点から外へ（XY × MesaFarR）・大きさ × MesaFarS（軸 = 雲の高さ = 雲の上に出る割合は前と同じ）。面は足さない・渓谷（CCK_CANYON）は動かさない。切る = xgear.CCMesaFar 0
+	namespace LBC = XGearTuning::LB::CC;
+	if (!IsKitBoard()) { return; }
+	const bool bOn = GXGearCCMesaFar != 0;
+	const float KR = bOn ? FMath::Clamp(XGearLookLB::P(TEXT("MesaFarR"), LBC::MesaFarR), 0.5f, 6.f) : 1.f;
+	const float KS = bOn ? FMath::Clamp(XGearLookLB::P(TEXT("MesaFarS"), LBC::MesaFarS), 0.2f, 4.f) : 1.f;
+	const float ZcCm = LBC::MesaFarZc * 100.f;
+	int32 N = 0;
+	double RMin = 1e12, RMax = 0.0, TopMin = 1e12, TopMax = -1e12, SpanMax = 0.0, ElevMax = -90.0;
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName(TEXT("CCK_ASSET")))) { continue; }
+		if (!(It->Tags.Contains(FName(TEXT("CCK_SLOT_S4_MESA"))) || It->Tags.Contains(FName(TEXT("CCK_SLOT_S3_MESA"))))) { continue; }
+		UStaticMeshComponent* C = It->GetStaticMeshComponent();
+		if (!C || !C->GetStaticMesh()) { continue; }
+		if (!MesaFarBase.Contains(*It)) { MesaFarBase.Add(*It, It->GetActorTransform()); }
+		const FTransform T0 = MesaFarBase[*It];
+		if (C->Mobility != EComponentMobility::Movable) { C->SetMobility(EComponentMobility::Movable); }
+		const FVector L0 = T0.GetLocation();
+		It->SetActorScale3D(T0.GetScale3D() * KS);
+		It->SetActorLocation(FVector(L0.X * KR, L0.Y * KR, ZcCm + (L0.Z - ZcCm) * KS));
+		if (!It->IsHidden())
+		{
+			const FBoxSphereBounds B = C->CalcBounds(C->GetComponentTransform());
+			const double RM = FVector2D(B.Origin.X, B.Origin.Y).Size() / 100.0;
+			const double Top = (B.Origin.Z + B.BoxExtent.Z) / 100.0;
+			RMin = FMath::Min(RMin, RM); RMax = FMath::Max(RMax, RM);
+			TopMin = FMath::Min(TopMin, Top); TopMax = FMath::Max(TopMax, Top);
+			SpanMax = FMath::Max(SpanMax, 2.0 * FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) / 100.0);
+			ElevMax = FMath::Max(ElevMax, FMath::RadiansToDegrees(FMath::Atan2(Top - 5.0, FMath::Max(1.0, RM))));   // 試合の目の高さ（床 + 5 m）から見た頂の仰角（中心からの概算）
+		}
+		++N;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-MESA] 近い台地（中距離の巨大な岩・🔴 β xgear.CCMesaFar %d）: %d 個 = 距離 × %.2f・大きさ × %.2f（軸 = 雲の高さ %.0f m）｜ 出している物の中心の距離 %.0f〜%.0f m・頂 z %.0f〜%.0f m・差し渡しの最大 %.0f m・目の高さからの頂の仰角の最大 %.1f°"),
+	       GXGearCCMesaFar, N, KR, KS, LBC::MesaFarZc, RMin > 1e11 ? 0.0 : RMin, RMax, TopMin > 1e11 ? 0.0 : TopMin, TopMax < -1e11 ? 0.0 : TopMax, SpanMax, ElevMax);
 }
 
 void AXGearCCBoardView::ApplyCanyon()
@@ -1471,7 +1525,8 @@ void AXGearCCBoardView::TickBoardV2()
 			(GS->SubCapTeam0 >= 0 && GS->SubCapTeam0 != GS->SubOwner0) ? int32(GS->SubCapTeam0) : -1, (GS->SubCapTeam1 >= 0 && GS->SubCapTeam1 != GS->SubOwner1) ? int32(GS->SubCapTeam1) : -1,
 			XGearCCCfg::LocalTeam(W), (GS->CoreCapTeam != GS->CoreOwner) ? int32(GS->CoreCapTeam) : -1, GlowTbFrom[0] + 1, GlowTbFrom[1] + 1, GlowTbFrom[2] + 1);   // p253: コアの制圧している側・取り返しの覚え
 	}
-	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2);
+	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d|H%d|M%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2,
+	                                    GXGearCCRidgeHide, GXGearCCMesaFar);   // 🔴 β（docs/80 13.20 ①④）: 遠景の山を隠す・近い台地を外へ
 	const bool bKey = (Key != LastBoardV2Key), bLive = (Live != LastLiveKey);
 	if (!bKey && !bLive) { return; }
 	LastBoardV2Key = Key;
@@ -1512,6 +1567,7 @@ void AXGearCCBoardView::TickBoardV2()
 		ApplyCanyon();
 		ApplyPv();
 		ApplyRidgeFar();
+		ApplyMesaFar();      // 🔴 β（docs/80 13.20 ④）
 	}
 	const double LiveT0 = FPlatformTime::Seconds();
 	bLiveOnlyPass = !bKey && GXGearCCLiveFull == 0;   // p244: 見えの口が変わった回は丸ごと・試合の状態だけの回は状態を読む類だけ
@@ -1605,7 +1661,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 	int32 NLBFloor = 0;
 	static const TCHAR* LAFloorCls[] = { TEXT("ROAD"), TEXT("PLAZA"), TEXT("ARENA") };
 	static const TCHAR* LAMetalCls[] = { TEXT("WALL"), TEXT("COVER"), TEXT("TRIM"), TEXT("BRIDGE"), TEXT("PIER"), TEXT("CRADLE") };
-	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("CRADLE") };   // 🔴 Ric 2026-11-13: 山と台地（RIDGE1〜3）は手続き生成のまま = 岩の層を掛けない
+	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("CRADLE"), TEXT("CRYS_PED") };   // 🔴 Ric 2026-11-13: 山と台地（RIDGE1〜3）は手続き生成のまま = 岩の層を掛けない / 🔴 β: 結晶の台の箱（前の CLIFF と同じ見え）
 	const bool bLBStone = IsKitBoard() && XGearLookLB::On(1024);
 	int32 NLBStone = 0;
 	auto InList = [](const FString& C, const TCHAR* const* L, int32 N) { for (int32 i = 0; i < N; ++i) { if (C == L[i]) { return true; } } return false; };
@@ -1744,7 +1800,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NRidgeSil; } else { ++NLAMiss; }
 		}
-		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 3))
+		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 4))
 		{
 			// 🔴 L-B 段 2（ビット 1024）: 無地の橋脚 = 石積み / 無地の台地・崖 = 岩の層（18 が作った写し M_CCK_<盤面>_<類>_LBS）。切れば前の材
 			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LBS"), **BoardName, *Cls);

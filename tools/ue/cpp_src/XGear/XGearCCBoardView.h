@@ -133,8 +133,10 @@ public:
 	int32 GlowTbFrom[3] = { -1, -1, -1 };   // 制圧が始まった時の持ち主（−1 = 無制圧から）
 	TWeakObjectPtr<class UMaterialParameterCollection> KitMpcW;
 	void ApplyCanyon();
-	void ApplyRidgeFar();   // p248: 遠い山塊を外へ・低く（xgear.CCRidgeFar）
+	void ApplyRidgeFar();   // p248: 遠い山塊を外へ・低く（xgear.CCRidgeFar）/ 🔴 β: 遠景の山を隠す（xgear.CCRidgeHide）
 	TMap<TWeakObjectPtr<AActor>, FTransform> RidgeFarBase;   // 18 が置いた時の姿（切れば戻す）
+	void ApplyMesaFar();    // 🔴 β（docs/80 13.20 ④）: 近い台地を外へ・大きさ（xgear.CCMesaFar）
+	TMap<TWeakObjectPtr<AActor>, FTransform> MesaFarBase;    // 18 が置いた時の姿（切れば戻す）
 	void ApplyPv();
 	int32 CoreMarkEff() const;
 	FCCGlow CoreGlow() const;

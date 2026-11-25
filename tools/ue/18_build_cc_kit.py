@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B7"
+VER = "BETA-F1"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -595,7 +595,8 @@ float val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (strea
 val = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);
 return float4(val, ledge * (1.0 - top), top, 0.0);
 """
-LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CRADLE": (0.0, 0.45, 1.1), "CLIFF": (1.0, 2.4, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
+LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CRADLE": (0.0, 0.45, 1.1), "CLIFF": (1.0, 2.4, 1.0),
+                "CRYS_PED": (1.0, 2.4, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)。🔴 β: 結晶の台の箱 = 前の類 CLIFF と同じ岩の層（xgear.LB 32768 を切った前の見えを前と同じに）
 
 
 def make_lb_stone_mat(name, c, mpc, cfg):
@@ -1268,7 +1269,7 @@ def place_assets(js, name, mpc):
             smc.set_mobility(unreal.ComponentMobility.MOVABLE)
         if kind in (lb2.get("kinds") or {}):
             ex_.append("CCK_LB2_%d" % int(lb2["kinds"][kind]))        # 🔴 L-B 段 2 の物 = xgear.LB のそのビットが入のときだけ出す
-            if kind in ("s2_rock", "s3_mesa", "s4_mesa"):      # 🔴 C-4H: 新しい割り当て（s4_mesa）も同じ
+            if kind in ("s2_rock", "s3_mesa", "s4_mesa", "s8_reef"):      # 🔴 C-4H: 新しい割り当て（s4_mesa）も同じ / 🔴 β: 雲の中の群れの根元の岩（s8_reef）= 母岩と同じ影なし
                 try_props(smc, [("cast_shadow", False)], kind)      # 🔴 L-C 段 C: 近い台地の資産は影を落とさない（前の手続きの台地 = 類 RIDGE1 も影なし）
         if kind == "s7_canyon":
             ex_.append("CCK_CANYON")      # 🔴 β: 渓谷 = C++ の xgear.CCCanyon（1 = 出す = 既定）で単独に切れる（ビットは s4_mesa と同じ）

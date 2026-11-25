@@ -94,6 +94,12 @@ MATS["KERB"] = dict(_STONE, base=[0.46, 0.44, 0.52], words="low pale grey-violet
 MATS["PH_STONE"] = dict(_STONE, words="placeholder stone (box / slab) for a part to be ordered; no collision")
 MATS["PH_SOLID"] = dict(_STONE, words="placeholder stone (box) for a touchable part to be ordered; collision = this box")
 MATS["PH_RELIC"] = dict(C.MATS["RELIC"], words="placeholder marker where RELIC_01 is placed in engine (not built from this mesh)")
+# 🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ③「雲から生えているのは意匠と異なります」+ 近くの四角い岩をざらざらした岩へ）:
+#    結晶の台の箱（陰の結晶列 shade_rock 8 × 4 m・衛星の crys_rock 7 × 5 m = 直方体）を類 CLIFF から類 CRYS_PED へ分ける（材・当たり無し・検査の B.solids は前のまま）。
+#    見え = cc_stage2 の荒い岩（s8_ped）。xgear.LB のビット 32768 が入（既定）= 箱を隠して岩を出す / 切 = 前の見え（箱）。PED_SPLIT = False で前の類（CLIFF）へ戻る（content 18）
+PED_SPLIT = True
+PED_BOXES = ("shade_rock", "crys_rock")
+MATS["CRYS_PED"] = dict(C.MATS["CLIFF"], words="square stone pedestal under a crystal cluster (procedural box; hidden in engine when the rough rock assets stand in its place)")
 for _n in ("NE", "SE"):
     MATS["BR_%s_LEAF" % _n] = dict(_STONE, words="movable bridge leaf: pale grey-violet stone deck, girders and harvest platform (drawn lowered; rotated in engine)")
     MATS["BR_%s_LEAFV" % _n] = dict(C.MATS["GUNMETAL"], words="movable bridge leaf dressing: dark rails and ribs (rotates with the leaf, no collision)")
@@ -107,6 +113,7 @@ NEW_CLASSES = [k for k in MATS if k not in C.MATS]
 CLASS_INFO = {
     "KERB": {"collide": False, "walk": False}, "PH_STONE": {"collide": False, "walk": False, "placeholder": True},
     "PH_SOLID": {"collide": True, "walk": False, "placeholder": True}, "PH_RELIC": {"collide": False, "walk": False, "placeholder": True, "hide_in_engine": True},
+    "CRYS_PED": {"collide": False, "walk": False},      # 🔴 β: 結晶の台の箱（前の類 CLIFF と同じ = 当たり無し）
 }
 for _n in ("NE", "SE"):
     CLASS_INFO["BR_%s_LEAF" % _n] = {"collide": True, "walk": True, "moves": _n, "when": "always"}
@@ -688,6 +695,13 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     def box_f(self, name, *a, **k):
         if str(name).startswith("plaza_cov"):
             return None
+        if PED_SPLIT and str(name) in PED_BOXES:
+            # 🔴 β（docs/80 13.20 ③）: 結晶の台の箱 = 類 CRYS_PED（box の 8 番目の引数 mat。位置・寸法・solid は前のまま）
+            mesh(self, "CRYS_PED")      # 新しい類のメッシュ（Board の CLASSES に無い）
+            if len(a) >= 8:
+                a = tuple(a[:7]) + ("CRYS_PED",) + tuple(a[8:])
+            else:
+                k = dict(k, mat="CRYS_PED")
         return o_box(self, name, *a, **k)
 
     def cb_f(B_, cx, cy, L, T_, h, yaw, z, *a, **k):

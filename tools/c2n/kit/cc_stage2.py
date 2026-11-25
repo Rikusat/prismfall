@@ -75,6 +75,22 @@ OVERLAP_M = 0.06                    # 継ぎ目の重ね（片側）
 ROCK_KEYS = ("CC_RIMROCK_05", "CC_RIMROCK_06", "CC_RIMROCK_08", "CC_RIMROCK_01")     # 低い岩（高さ ÷ 長さ 0.12〜0.65）= 根元に半分埋める
 ROCK_KINDS = ("rim", "rim_gate", "satellite", "shade", "cavity_low", "outer_cavity")     # 🔴 round 2: boxes (CLIFF) under cavity clusters read as plain pedestals -> rocks around the roots (only clusters above the mist)                                 # 地面のある群れだけ（梁・柱の冠の上と、霧の中の群れには置かない）
 ROCK_MIN_Z = -8.0                   # 雲の層の上面（−8.1m）より上の群れだけ
+# 🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ③）: 「雲から生えているのは意匠と異なります」+ 近くの四角い岩をざらざらした岩へ。
+#    ① 結晶の台の箱（設計の類 CRYS_PED = 陰の結晶列 8 × 4 m・衛星 7 × 5 m）→ 荒い岩の柱（s8_ped・箱の足跡と向き・頂 = 群れの根元 + 0.25m・底は雲の下）
+#    ② 雲の中から生える群れ（根元 z −14 = 雲の層の下 = 母岩の無い群れ）→ 根元に雲から少し出る荒い岩（s8_reef・頂 −6.4m = 雲の上面 −8.1m の 1.7m 上 = 13.19 の「雲海から少し岩肌」）
+#    見え = xgear.LB のビット 32768（入 = 既定 = 岩を出して箱を隠す / 切 = 前の見え）。当たり無し = 走れる面・射線・検査（B.solids）は 1 つも変えない
+LB_PED = 32768
+PED_KEYS = ("CC_RIMROCK_07", "CC_RIMROCK_02")     # 背のある荒い岩・頂が平ら寄り（頂の帯 = 高さの 90% の断面の最も狭い半幅 0.26 × 資産の長さ）
+PED_BOX_BASES = ("shade_rock", "crys_rock")
+PED_REEF_KINDS = ("satellite", "outer_cavity", "cavity_low")
+PED_HIDE_Z = -10.5                  # 岩の底はここより下（雲の層のいちばん下の不透明な 1 枚 −9.3m の 1.2m 下 = 浮いて見えない）
+PED_TOP_EMBED = 0.25                # ① 岩の頂 = 群れの根元 + これ（根を岩に埋める）
+PED_REEF_TOP = -6.4                 # ② 岩の頂（雲の上面 −8.1m の 1.7m 上）
+PED_REEF_TOP_LOW = (-7.9, -7.4)     # ② 先だけ雲から出る低い群れ（空洞の低い群れ = 頂 −7m 前後）: 岩の頂 = 結晶の頂 − 0.6m をこの範囲へ
+PED_REEF_P = 60.0                   # ② 岩の頂の 0.4m 下で覆う結晶の軸の割合（パーセンタイル）
+PED_MARGIN = 0.8
+PED_STRETCH_MAX = 1.35              # 高さだけの引き伸ばしの上限（荒い岩の肌理が縦に伸びて見えない範囲）
+PED_U = (5.0, 22.0)                 # ② 一様の倍率の下限・上限（岩の長さ ≈ 0.98 × 倍率 m）
 KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 既定, xgear.LB のビット)
     "s2_waist": (32768, "WALL", False, LB_TOUCH),      # 🔴 C-2P: 外環の壁の撤去 = 既定 OFF（置いてはある = 前後の計測用）
     "s2_parapet": (65536, "WALL", True, LB_TOUCH),
@@ -86,6 +102,8 @@ KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 
     "s3_mesa": (4194304, "RIDGE1", False, LB_MESA),     # 🔴 C-4H: 前の割り当て = 既定 OFF（置いてはある = ビットで戻せる）
     "s4_mesa": (8388608, "RIDGE1", True, LB_MESA),      # 🔴 C-4H: 新しい割り当て（CC_MESA_02 入り）。xgear.LB の 8192 が切なら手続きの台地（類 RIDGE1）へ戻るのは前と同じ
     "s4_cpier": (16777216, "PIER", True, 0),            # 🔴 C-4H: 道の橋脚の資産。xgear.LB のビットには結ばない（結ぶと「資産のビット入 + LB のビット切」で橋脚が 1 本も出ない穴が出来る）
+    "s8_ped": (524288, "ROCK", True, LB_PED),           # 🔴 β: 結晶の台の荒い岩（箱の代わり・影あり = 前の箱と同じ）
+    "s8_reef": (524288, "ROCK", True, LB_PED),          # 🔴 β: 雲の中から生える群れの根元の荒い岩（影なし = 母岩と同じ）
 }
 # 🔴 C-4H: 近い台地の新しい割り当ての候補 = 前の 3 種 + 置かれた CC_MESA_02（docs/81 #45）
 MESA_KEYS4 = MESA_KEYS + ("CC_MESA_02",)
@@ -108,6 +126,7 @@ X_CLASSES = {"WATER": 4, "WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PX
 X_KINDS = {"halo_pier": LB_STRUCT, "s2_cover": LB_COVERMIX}      # 🔴 L-C 段 C: 遮蔽の混ぜ（16384）が入のとき、前の遮蔽（10B だけの 18 基）を隠す
 # 🔴 L-C 段 C: 近い台地の資産（8192）が入のとき、類 RIDGE1（遠い山塊 R1 + 手続きの台地）を隠し、RIDGE1F（遠い山塊 R1 だけ = export_ue が RIDGE1 から台地の三角形を除いて作る）を出す
 X_CLASSES["RIDGE1"] = LB_MESA
+X_CLASSES["CRYS_PED"] = LB_PED      # 🔴 β: 結晶の台の箱（設計の類 CRYS_PED）= 荒い岩（s8_ped）が入のとき隠す
 ON_CLASSES = {"RIDGE1F": LB_MESA}
 
 _LOCAL, _MAPS = {}, {}
@@ -359,6 +378,8 @@ def build(B, recc=None):
             yw = yaw if sx_ * sy_ > 0 else -yaw
             inst.append(_inst("s2_rock", key, "crock_%d_%d" % (ci, j), px, py, float(rc["z"]) - 0.40 * e[2] * u, yw, u, u, u))
             n_r += 1
+    # ---- 🔴 β（docs/80 13.20 ③）: 結晶の台の荒い岩（四角い台の箱の代わり）/ 雲の中から生える群れの根元の荒い岩
+    place_ped(B, recc, inst, lines, rep, R)
     # ---- 沈んだ広場の円筒（CLIFF・半径 = B.plaza の r）の裾の岩: 霧の上面の下から立ち、広場の縁の下 1m で止まる
     pl = getattr(B, "plaza", None)
     n_d = n_d_skip = 0
@@ -511,6 +532,134 @@ def build(B, recc=None):
             LB_DENS, n_r, len(recc), n_skip_kind, n_skip_walk))
     return {"instances": inst, "lines": lines, "report": rep,
             "lb2": {"kinds": {k: v[3] for k, v in KINDS.items() if v[3]}, "x_classes": dict(X_CLASSES), "x_kinds": dict(X_KINDS), "on_classes": dict(ON_CLASSES)}}
+
+
+# ---------------------------------------------------------------- 🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ③）
+_TOPH = {}
+
+
+def top_half(key, f=0.9):
+    """資産の高さ f の帯（± 4%）の断面の「最も狭い向きの半幅」（箱の中心から・倍率 1 の m）= 岩の頂で覆える半径の単位"""
+    k_ = (key, round(f, 3))
+    if k_ not in _TOPH:
+        tris, e, _c = local(key)
+        P = np.array([p for t in tris for p in t], np.float64)
+        band = P[np.abs(P[:, 2] - f * e[2]) < 0.04 * e[2]]
+        best = 0.0
+        if len(band) >= 8:
+            best = 1e9
+            for a in np.linspace(0.0, math.pi, 36, endpoint=False):
+                pr = band[:, :2] @ np.array([math.cos(a), math.sin(a)])
+                best = min(best, float(pr.max()), float(-pr.min()))
+        _TOPH[k_] = max(0.0, best)
+    return _TOPH[k_]
+
+
+def _stems(rc, zw):
+    """群れの結晶（crystal_gen2.cluster2 = 描く形と同じ式・盤面の座標）が高さ zw を通る所の、群れの中心からの距離 + 太さの半分 m の一覧と、結晶の頂の最大 z"""
+    import crystal_gen2 as C2
+    cs, _st = C2.cluster2(rc)
+    cx, cy = float(rc["x"]), float(rc["y"])
+    rs, ztop = [], -1e9
+    for c in cs:
+        O, ax, L, s = np.asarray(c["O"], np.float64), np.asarray(c["ax"], np.float64), float(c["L"]), float(c["s"])
+        ztop = max(ztop, float(O[2] + ax[2] * L))
+        if ax[2] < 1e-3:
+            continue
+        t = (zw - O[2]) / ax[2]
+        if 0.0 <= t <= L:
+            p = O[:2] + ax[:2] * t
+            rs.append(math.hypot(p[0] - cx, p[1] - cy) + 0.5 * s)
+    return rs, ztop
+
+
+def place_ped(B, recc, inst, lines, rep, R):
+    """🔴 β（docs/80 13.20 ③）: ① 結晶の台の箱（類 CRYS_PED）→ 荒い岩の柱（s8_ped）② 雲の中から生える群れ → 根元に雲から少し出る荒い岩（s8_reef）。
+       当たり無し・走れる面と検査（B.solids）は変えない。決まり: 岩の底 ≤ PED_HIDE_Z（浮かない）/ 岩の頂 < 重なる走れる面の高さ（走れる面の上へ出ない = 触れない見えを作らない）"""
+    if not recc:
+        return
+    boxes = [b_ for b_ in (getattr(B, "boxes", None) or []) if b_.get("base") in PED_BOX_BASES]
+    rows, bad = [], []
+
+    def deck_top(px, py):
+        i, j = int((px - R["x0"]) / R["res"]), int((py - R["y0"]) / R["res"])
+        if 0 <= i < R["nx"] and 0 <= j < R["ny"] and R["cnt"][j, i] > 0:
+            return float(R["bot"][j, i])      # 重なる走れる面のいちばん低い面（橋の下の道も数える）
+        return None
+
+    for ci, rc in enumerate(recc):
+        kind = rc.get("kind")
+        x, y, z = float(rc["x"]), float(rc["y"]), float(rc["z"])
+        bx = next((b_ for b_ in boxes if abs(b_["x"] - x) < 0.6 and abs(b_["y"] - y) < 0.6), None)
+        if bx is None and not (kind in PED_REEF_KINDS and z < ROCK_MIN_Z):
+            continue
+        # 青と赤（y の写し）= 同じ資産・向きは写す / 東と西 = 別の引き（設計の群れの決まりと同じ向きの写し方）
+        h = ((int(round(abs(x) * 10)) * 73856093) ^ (int(round(abs(y) * 10)) * 19349663) ^ ((1 if x < 0 else 2) * 83492791)) & 0xFFFFFFFF
+        key = PED_KEYS[(h >> 4) % len(PED_KEYS)]
+        _t, e, _c = local(key)
+        th = top_half(key, 0.9) or 0.25
+        if bx is not None:
+            top = z + PED_TOP_EMBED
+            need = top - PED_HIDE_Z
+            u = max(bx["L"] / e[0], bx["T"] / e[1])
+            if e[2] * u * PED_STRETCH_MAX < need:
+                u = need / (e[2] * PED_STRETCH_MAX)
+            sz = max(u, need / e[2])
+            yaw = (bx["yaw"] + (180.0 if (h >> 9) & 1 else 0.0)) % 360.0
+            rs, _zt = _stems(rc, z + 0.15)      # 根元のすぐ上（結晶の軸の起点 = 群れの根元の面 z）
+            kind_i, what = "s8_ped", ("陰の結晶列" if bx["base"] == "shade_rock" else "衛星") + "の台"
+        else:
+            rs0, ztop_c = _stems(rc, PED_REEF_TOP - 0.4)
+            top = PED_REEF_TOP if ztop_c >= PED_REEF_TOP + 3.0 else min(max(ztop_c - 0.6, PED_REEF_TOP_LOW[0]), PED_REEF_TOP_LOW[1])
+            rs, _zt = _stems(rc, top - 0.4)
+            need_r = (float(np.percentile(rs, PED_REEF_P)) if rs else 0.6) + PED_MARGIN
+            need = top - PED_HIDE_Z
+            u = min(PED_U[1], max(PED_U[0], need_r / th))
+            sz = max(u, need / e[2])
+            if sz > u * PED_STRETCH_MAX:
+                u = min(PED_U[1], sz / PED_STRETCH_MAX)
+                sz = max(u, need / e[2])
+            yaw0 = float((h >> 5) % 360)
+            yaw = yaw0 if y >= 0 else (-yaw0) % 360.0
+            kind_i, what = "s8_reef", {"satellite": "衛星", "outer_cavity": "外の空洞", "cavity_low": "空洞の低い群れ"}.get(kind, kind) + "の根元"
+        zb = top - e[2] * sz
+        cover = (sum(1 for r_ in rs if r_ <= th * u) / len(rs)) if rs else 1.0
+        # 走れる面の上へ出ないか（足跡の 2 つの円 × 16 向き + 中心）
+        foot = 0.5 * max(e[0], e[1]) * u
+        over = 0
+        for q in (0.0, 0.5, 1.0):
+            for a in (np.linspace(0, 2 * math.pi, 16, endpoint=False) if q > 0 else [0.0]):
+                dt = deck_top(x + q * foot * math.cos(a), y + q * foot * math.sin(a))
+                if dt is not None and top > dt - 0.3:
+                    over += 1
+        if zb > PED_HIDE_Z + 1e-6 or over:
+            bad.append("%s (%.1f, %.1f) 底 %.2f・走れる面の上へ出る標本 %d" % (what, x, y, zb, over))
+        inst.append(_inst(kind_i, key, "%s_%d" % (kind_i, ci), x, y, zb, yaw, u, u, sz))
+        rows.append({"kind": kind_i, "what": what, "key": key, "x": round(x, 2), "y": round(y, 2), "u": round(u, 2), "sz": round(sz, 2), "top": round(top, 2), "bot": round(zb, 2),
+                     "len_m": round(e[0] * u, 1), "cover": round(cover, 3), "stems": len(rs), "yaw": round(yaw, 1)})
+    rep["ped"] = rows
+    rep["ped_bad"] = bad
+    for k_ in ("s8_ped", "s8_reef"):
+        rr = [r_ for r_ in rows if r_["kind"] == k_]
+        if not rr:
+            continue
+        by = {}
+        for r_ in rr:
+            by[r_["what"]] = by.get(r_["what"], 0) + 1
+        lines.append("[S8-PED] %s（xgear.LB のビット %d・当たり無し）: %d 個 = %s ｜ 資産 %s ｜ 長さ %.1f〜%.1f m（一様の倍率 %.1f〜%.1f・高さの倍率 %.1f〜%.1f）｜ 頂 z %.2f〜%.2f・底 z %.1f〜%.1f（決まり ≤ %.1f）｜ 頂の 0.4m 下で岩が覆う結晶の軸 %.0f〜%.0f%%（%d〜%d 本）" % (
+            "結晶の台の荒い岩（四角い台の箱の代わり）" if k_ == "s8_ped" else "雲の中から生える群れの根元の荒い岩",
+            LB_PED, len(rr), "・".join("%s %d" % kv for kv in sorted(by.items())), "・".join("%s %d" % (kk, sum(1 for r_ in rr if r_["key"] == kk)) for kk in PED_KEYS),
+            min(r_["len_m"] for r_ in rr), max(r_["len_m"] for r_ in rr), min(r_["u"] for r_ in rr), max(r_["u"] for r_ in rr), min(r_["sz"] for r_ in rr), max(r_["sz"] for r_ in rr),
+            min(r_["top"] for r_ in rr), max(r_["top"] for r_ in rr), min(r_["bot"] for r_ in rr), max(r_["bot"] for r_ in rr), PED_HIDE_Z,
+            100.0 * min(r_["cover"] for r_ in rr), 100.0 * max(r_["cover"] for r_ in rr), min(r_["stems"] for r_ in rr), max(r_["stems"] for r_ in rr)))
+        for r_ in rr:
+            lines.append("    [S8-PED-ROW] %s %s (%.1f, %.1f) %s 長さ %.1f m・倍率 %.1f / 高さ %.1f・頂 %.2f・底 %.1f・向き %.0f°・覆う %.0f%%（%d 本）" % (
+                k_, r_["what"], r_["x"], r_["y"], r_["key"], r_["len_m"], r_["u"], r_["sz"], r_["top"], r_["bot"], r_["yaw"], 100.0 * r_["cover"], r_["stems"]))
+    n_left = sum(1 for rc in recc if rc.get("kind") in PED_REEF_KINDS and float(rc["z"]) < ROCK_MIN_Z) - sum(1 for r_ in rows if r_["kind"] == "s8_reef")
+    lines.append("[S8-PED] 雲から直に生える群れ（根元が雲の層の下・母岩も台も無い）の残り %d %s ｜ 決まりの外 %d%s" % (
+        n_left, "✅" if n_left == 0 else "🔴", len(bad), ("（" + " / ".join(bad[:6]) + "）") if bad else " ✅"))
+    if bad:
+        raise SystemExit("🔴 β: 結晶の根元の荒い岩が決まりの外（底が雲の上に浮く・走れる面の上へ出る）= 建てない: " + " / ".join(bad[:6]))
 
 
 # ---------------------------------------------------------------- 🔴 C-4H: 近い台地の割り当て（候補を引数にした写し）と、道の橋脚

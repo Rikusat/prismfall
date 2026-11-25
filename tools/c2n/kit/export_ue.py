@@ -48,6 +48,7 @@ GROUPS = {   # xgear.CCScenery の群れ（17 と同じ印 = 1 縁 / 2 遠景 / 
     "ZONE": "CC_KIT_CORE", "MARK": "CC_KIT_CORE", "MARK2": "CC_KIT_CORE",
     # C-2N-E: 遺跡・柵の資産 = 縁の群れ / 遠景の巨大構造 = 遠景の群れ
     "RUIN": "CC_SCN_RIM", "FAR_STRUCT": "CC_SCN_FAR",
+    "CRYS_PED": "CC_SCN_RIM",      # 🔴 β: 結晶の台の箱（前の類 CLIFF と同じ群れ）
 }
 
 

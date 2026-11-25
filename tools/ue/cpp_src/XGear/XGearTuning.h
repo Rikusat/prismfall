@@ -2754,7 +2754,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	{
 		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
 		constexpr int32 StageCBits = 8192 + 16384;                      // 🔴 L-C 段 C（Ric 2026-11-15）: 8192 近い台地の資産（CC_MESA_01・03・04）/ 16384 遮蔽の混ぜ（10B + CC_WALL_FLUSH_01・03）
-		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096 + StageCBits;   // = 32767（L-B を閉じたときの見え = xgear.LB 8191）  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
+		constexpr int32 FieldBits = 32768;                              // 🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ③）: 32768 結晶の根元の荒い岩（四角い台の箱の代わり + 雲の中から生える群れの根元）= 切ると前の見え
+		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096 + StageCBits + FieldBits;   // = 65535（β の盤面の改良の前 = xgear.LB 32767・L-B を閉じたときの見え = xgear.LB 8191）  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
 		// 🔴 段 3 の前半（Ric 2026-11-13）: PRISMFALL（F-2）へ写す仕組みの値（モード別）。F-2 は今の暗さのまま = 光の釣り合い・影・大気・空（1・2・4・8）は写さない
 		namespace PF
 		{
@@ -2837,6 +2838,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float RidgeFarG3       = 2.40f;
 			constexpr float RidgeNearG2      = 1.35f;    // 前の置き方の倍率（18 の RIDGE_SIL_GAIN と同じ値）
 			constexpr float RidgeNearG3      = 1.75f;
+			//    🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ④「フィールドの外の中距離の巨大な岩 = 今の大きさと近さがよくない」）: 近い台地（資産 CC_MESA_01〜04 の 20 か所・520〜1,418 m）を
+			//    盤面の原点から外へ（距離の倍率 MesaFarR）・大きさの倍率 MesaFarS（雲の高さ MesaFarZc m を軸 = 雲の上に出る割合は前と同じ）。渓谷は動かさない（13.17 の「左手の中間の距離」）。
+			//    切る = xgear.CCMesaFar 0（前の置き方）。候補を振る = xgear.LBParam "MesaFarR=…:MesaFarS=…"
+			constexpr float MesaFarR         = 2.0f;
+			constexpr float MesaFarS         = 1.0f;
+			constexpr float MesaFarZc        = -60.f;
 			//    p248（Ric 2026-11-23「往復を遅く」）: 争奪の揺れ = 1 往復の秒（前 = 約 0.57 秒）
 			constexpr float GlowWobbleSec    = 3.6f;     // p253（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 基本の 1 往復の秒（制圧の始め）
 			constexpr float GlowWobbleSecV1  = 2.4f;     //        前の作り（xgear.CCWobbleV2 0 = 一定の周期）
