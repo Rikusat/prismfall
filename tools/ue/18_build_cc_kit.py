@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-F1"
+VER = "BETA-F3"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -1276,8 +1276,11 @@ def place_assets(js, name, mpc):
             try_props(smc, [("cast_shadow", False)], kind)      # 近い台地と同じ = 影を落とさない（光の公平 [CC-SHADE] を変えない）
         if kind in (lb2.get("x_kinds") or {}):
             ex_.append("CCK_LB2X_%d" % int(lb2["x_kinds"][kind]))     # 段 2 が置き換える段 1 の見え = そのビットが入のとき隠す
+        pxo = [int(b_) for b_ in (i.get("pxoff") or [])]
+        ex_ += ["CCK_PXOFF_%d" % b_ for b_ in pxo]                    # 🔴 β F3: 新しい種類のビットが入なら隠す（前の柱 = s9_halo が入なら隠す・C++ ShowKitActor の CCK_PXOFF）
         a.set_editor_property("tags", _slot_tags(js, kind, src, ex_))
-        a.set_actor_hidden_in_game(not ((int(js.get("default_mask", 0)) & int(js["slot_kinds"][kind]["bit"])) != 0))
+        dm_ = int(js.get("default_mask", 0))
+        a.set_actor_hidden_in_game(not ((dm_ & int(js["slot_kinds"][kind]["bit"])) != 0) or any((dm_ & b_) != 0 for b_ in pxo))
         by_kind[kind] = by_kind.get(kind, 0) + 1
     out.update({"n": len(inst), "by_kind": by_kind, "keys": sorted(meshes), "axis": axis_log})
     unreal.log_warning(f"[CC-KITASSET] 置いた資産 {len(inst)}（{', '.join('%s %d' % kv for kv in sorted(by_kind.items()))}）・材 {len(mats)} 類 + L-A {out.get('la_mats', 0)} 類")
@@ -2705,6 +2708,30 @@ def build_one(js_path):
         a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CC_FENCE"), unreal.Name("CCK_FENCE_WAIST"),
                                        unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))])
     rep["fence_waist"] = len(js.get("fence_waist") or [])
+    # ---- 🔴 β F3（Ric 2026-11-26「梁と新しい繋ぎに当たりを付ける・単純な箱でよい」）: ハローの梁 48 と繋ぎ 8 の箱（tools/c2n/kit/cc_stage9.py）。
+    #    既定は当たり無効（C++ ApplyKitAssets が CCK_COLBIT_<ビット> = xgear.CCKitAsset の 2^27 が入のときだけ有効にする）。
+    #    応答 = 外環の柵の背の高い箱と同じ（BlockAll から Visibility〔弾・射線〕と Camera を外す = 機体だけを止める）。見えない（梁と繋ぎの資産が見えを持つ）
+    hb = int(js.get("halo_col_bit") or 0)
+    for k, f in enumerate(js.get("halo_col") or []):
+        zc = (f["z0"] + f["z1"]) / 2
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(f["cx"], f["cy"], zc), unreal.Rotator(roll=0.0, pitch=0.0, yaw=-f["yaw"]))
+        a.set_actor_label(f"{PFX}HALOCOL_{k:03d}")
+        smc = a.static_mesh_component
+        smc.set_static_mesh(cube)
+        smc.set_mobility(unreal.ComponentMobility.STATIC)
+        a.set_actor_scale3d(unreal.Vector(f["len"], f["thick"], f["z1"] - f["z0"]))
+        smc.set_collision_profile_name("BlockAll")
+        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_IGNORE)
+        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_IGNORE)
+        try_props(smc, [("cast_shadow", False)], "halocol")
+        a.set_actor_hidden_in_game(True)
+        smc.set_visibility(False)
+        a.set_actor_enable_collision((int(js.get("default_mask", 0)) & hb) != 0)
+        a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CC_HALOCOL"), unreal.Name("CCK_CLS_HALOCOL"), unreal.Name("CCK_COLBIT_%d" % hb),
+                                       unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
+                              + ([unreal.Name("CCK_HALOCOL_SPAN")] if str(f.get("name", "")).startswith("span") else []))   # C++ の読み戻しの線を引く箱（道の上 = 他の当たりが無い）
+    rep["halo_col"] = len(js.get("halo_col") or [])
+    unreal.log_warning(f"[CC-HALOCOL] ハローの当たりの箱 {rep['halo_col']}（梁と繋ぎ・ビット {hb}・既定 {'有効' if (int(js.get('default_mask', 0)) & hb) else '無効'}）")
     # ---- 🔴 L-B 段 1: 結晶の根の灯（ビット 64）とコアの染める灯（ビット 32）= 影なしの点光。既定は消灯（C++ が xgear.LB のビットで点ける = 切れば L-B の前 = 点光 0）
     #    根の灯 = 大きさ 6m 以上の群れ・大きい順に 28 個まで・半径 = 大きさ × 2.2・160m より遠くでは描かない / コアの灯 = 軸のまわり 4 個（x・y の軸の上 = 青と赤で対称）
     n_root = n_core = 0

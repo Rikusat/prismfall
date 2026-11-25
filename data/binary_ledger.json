@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 404,
-  "total_bytes": 11190109024
+  "count": 409,
+  "total_bytes": 11255310880
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -421,10 +421,10 @@
    "recover": "ai_studio"
   },
   "assets/ai_models/core_conquest/bridge/CC_TB_BAR_01.glb": {
-   "bytes": 11661940,
-   "sha256": "0d422af06ebd7e3cd96baf8b4a89edc56afbd37b32af969c88c65cdaddc3ccaa",
-   "head_sha256": "82e29573f2d0904d0e6aa096169d5a07164e98ffe115a1b874f2ef0e31f8c34c",
-   "tail_sha256": "90c1db0efc99e96281c5811b88f60afe0ea7e39059e1cc0832a7f8ae7b64ce64",
+   "bytes": 9623940,
+   "sha256": "0fdc4337947cb8ac63cdfc27013b59816c646ec4240c0ba52866e31363c5af39",
+   "head_sha256": "4140d9a2c353156c49c6dcb5196a4169f81ff99405f30e98dbde4604b4451802",
+   "tail_sha256": "f5e41a13c6bd6f5cfcf3f6f6d579cb7719ecff1c7b065381a2f1710049e177e2",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -453,10 +453,10 @@
    "recover": "ai_studio"
   },
   "assets/ai_models/core_conquest/bridge/CC_TB_HATCH_COLLAR_01.glb": {
-   "bytes": 11218352,
-   "sha256": "ed55ad238e386b6b2dc2eb0f971ae7a3c046069733bb1267ee8d9114bd77575a",
-   "head_sha256": "544cee1125babb1eacd324d4d9d4f301d321dcb1589fe6dc94d90efd32acd496",
-   "tail_sha256": "f633fa7891d1fa71f49584f6cd96d6e33e918831c7d80b36c7db245a490c9d26",
+   "bytes": 12813520,
+   "sha256": "88df5f493acbfb6c3f6c4e5fe7725a9afcd142b82099ec836c4168103d81c3ba",
+   "head_sha256": "3345365c85a119de5dc160a1a49ffc48d7bd34bb1efb64a6e4141f9dca4b74ce",
+   "tail_sha256": "3323be7e873c8351754d9d10eea206ce85ced7cb04595b810e273385092574dd",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -820,6 +820,22 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/core_conquest/halo/CC_HALO_PILLAR_01.glb": {
+   "bytes": 9194532,
+   "sha256": "0e2e48f49121954523fffb0e86ee334a3913227eeaeab975e1b6cf9dee44b3c9",
+   "head_sha256": "c1cdeb616e7542ef3c749eacbc2b20de7ca84cce18477b7e76351950e2fbf0fb",
+   "tail_sha256": "1e4e74c0d771a9d53aa04152ecf5c2316b4790dac08770743b62de1f24b477dc",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/halo/CC_HALO_SPAN_01.glb": {
+   "bytes": 10153420,
+   "sha256": "7b6aded14394f5687cfe08d9acce59cbd3bde3b5aab7832208e944b29294bd44",
+   "head_sha256": "d5dbe8d2688c8d99b907b80f091bdc49514bd7593a8efef56a83c6250701e9af",
+   "tail_sha256": "ee6305a42e2155b1ec85b4794f9de7f3f2a765ca25e92357be90a40b323daee6",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/core_conquest/halo/CC_PIER_BASE_01.glb": {
    "bytes": 9951908,
    "sha256": "8f736184c5bb988b6579126dcb373470fab40be059440abe61eba95819dada50",
@@ -853,10 +869,10 @@
    "recover": "ai_studio"
   },
   "assets/ai_models/core_conquest/isle/CC_RELIC_PLINTH_01.glb": {
-   "bytes": 8219992,
-   "sha256": "755791f661c8559319bbad71c52d8208a9e77eeedeeffac31d230f94f44cc8a7",
-   "head_sha256": "a2f0f2002126fdd164e5eab305ed333f30c0939480e8c49c11906a3464024f61",
-   "tail_sha256": "a7b6874509ded7ee559ce1bef618a1cc2b3b15c9eb77de5918d93f186747527b",
+   "bytes": 17029980,
+   "sha256": "b1d06571d344553f30233aa7ee5049a15a8fad17d5145490cb3de813c7cf7261",
+   "head_sha256": "8acc91bd2db7cb126f52331dc6f766107238c5f08b369a2e94edadacd7c46dd2",
+   "tail_sha256": "f04e936647fbf6d04008832d2c12f380ed20e002cbb9215f312f503df3104d98",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -2479,6 +2495,30 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/cc_kit/CC_HALO_PILLAR_01_STR_ai.glb": {
+   "bytes": 9195448,
+   "sha256": "302eb82ad92643c416530d88dffffb4bd6d27e88fa3aa93b72346e918f315139",
+   "head_sha256": "eaa372e8f6d8fafc7cff2a61f95a96d56f00faf9b089b0d77bcaa330613e1491",
+   "tail_sha256": "1e4e74c0d771a9d53aa04152ecf5c2316b4790dac08770743b62de1f24b477dc",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_HALO_PILLAR_01_ai.glb": {
+   "bytes": 9194788,
+   "sha256": "ff09fc7aaa11c4634eac94d67e49ce18c5893bc0869e3ea72ea60008a003c6a0",
+   "head_sha256": "cb704db3e6acc51e26bf18675520e2fb0aac716d4f4e214a2cdc5987265f0422",
+   "tail_sha256": "1e4e74c0d771a9d53aa04152ecf5c2316b4790dac08770743b62de1f24b477dc",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_HALO_SPAN_01_ai.glb": {
+   "bytes": 10153688,
+   "sha256": "6ff13a47edee8de4f0ef4af4c8d92828cd315e109e0de65df366f04b9753e4aa",
+   "head_sha256": "53676f94dc5c8aec52182c644e1e3a40420a99508b9a61d5ceca209ffd3876e4",
+   "tail_sha256": "ee6305a42e2155b1ec85b4794f9de7f3f2a765ca25e92357be90a40b323daee6",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/cc_kit/CC_MESA_01_ai.glb": {
    "bytes": 9880424,
    "sha256": "74b760a419602135f63be36e9b87a194ec072cc29410d901eeccb4f39b5cbff5",
@@ -2576,10 +2616,10 @@
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_RELIC_PLINTH_01_ai.glb": {
-   "bytes": 7644604,
-   "sha256": "5f8b6fbea97f8ad3e22601d92d6eb6a113ecacb723e34049ea490e9fd7a259e0",
-   "head_sha256": "5be5aa56cc29fdfea128f13bfc7d73534dc789123bb5e47a26b3786f7e917e19",
-   "tail_sha256": "9e3d02fc3a80139b65acafebde1a69faa689c4e6719a6cc12717ca7ab4a3efd9",
+   "bytes": 17030248,
+   "sha256": "032942d69cc4e589314f693e0664050cdf3e8b260afba0f4b572d8342f0ef764",
+   "head_sha256": "e1ea7dcea84134160414d55c9f5e3c05aa9a7c169fc289b16e826a4fb3d1871c",
+   "tail_sha256": "f04e936647fbf6d04008832d2c12f380ed20e002cbb9215f312f503df3104d98",
    "class": "build",
    "recover": "conform"
   },
@@ -2704,10 +2744,10 @@
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb": {
-   "bytes": 11662212,
-   "sha256": "03331844871570aa503bf65e361281d64441051e24ba9ed17487e8650049131f",
-   "head_sha256": "e341a49917d8f87b684423d2e036e08d31bc815d5323c3cbabdc9b0dae4c3e7b",
-   "tail_sha256": "90c1db0efc99e96281c5811b88f60afe0ea7e39059e1cc0832a7f8ae7b64ce64",
+   "bytes": 9624212,
+   "sha256": "9c71e20392993379a99083b39989b1c96a1a262ca2c32a3bb7df783b2471de82",
+   "head_sha256": "a7f1b15710d68be8f32a0aec8f362c54af79a0d08f7f5c7bea088828e0329b7c",
+   "tail_sha256": "f5e41a13c6bd6f5cfcf3f6f6d579cb7719ecff1c7b065381a2f1710049e177e2",
    "class": "build",
    "recover": "conform"
   },
@@ -2736,10 +2776,10 @@
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb": {
-   "bytes": 11218608,
-   "sha256": "18f7fe00db3a0e456b0015ba0f3d48445d4b482fa94029d44e4765f164dfd3c1",
-   "head_sha256": "0d3f090c249a49cfdfab58f4380c6a39a2ec8b5da1c064fec0f0d107a691f3be",
-   "tail_sha256": "f633fa7891d1fa71f49584f6cd96d6e33e918831c7d80b36c7db245a490c9d26",
+   "bytes": 12813788,
+   "sha256": "9730a480dfbe8c29accd459c4be47bd14a3900b1d1bc527b4a9a3a4a9aef3bae",
+   "head_sha256": "f30f51423fba1e36ad3390bd0d21d69a37ef0056b8754ffcd7c4c37a0fbe1bda",
+   "tail_sha256": "3323be7e873c8351754d9d10eea206ce85ced7cb04595b810e273385092574dd",
    "class": "build",
    "recover": "conform"
   },

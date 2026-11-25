@@ -98,6 +98,12 @@ KINDS = {
     #    空きのビットが無い = 結晶の母岩（s2_rock）と同じビットを使う（同じ「結晶の根元の岩」の口で切れる）。単独の口 = xgear.LB のビット 32768（cc_stage2.LB_PED）
     "s8_ped": (524288, "ROCK", True),
     "s8_reef": (524288, "ROCK", True),
+    # 🔴 β F3（Ric 2026-11-26 = 置かれた H1・H2・E2・E13・E14 の組んだ下書き・tools/c2n/kit/cc_stage9.py）: 🔴 既定は切（今のゲームの見えと当たりは前のまま）= 空けたビットの予約どおり。
+    #    ハロー（2^27）= 支柱 32 + 繋ぎ 8 + 梁と繋ぎの当たりの箱（C++ がこのビットで当たりを有効にする）・前の柱の見えを隠す（CCK_PXOFF）/ 可動橋の残り（2^26）= 閂 E13・襟 E14 /
+    #    台座（2^28）= E2。色 = 類の色（BRIDGE = 梁と同じ・PH_STONE / PH_SOLID = 可動橋の部品と同じ）。入れて見る = xgear.CCKitAsset に 134217728 / 67108864 / 268435456 を足す（全部 = 1606381815）
+    "s9_halo": (134217728, "BRIDGE", False),
+    "s9_bridge": (67108864, "PH_STONE", False),
+    "s9_plinth": (268435456, "PH_SOLID", False),
 }
 
 
@@ -148,7 +154,9 @@ def assets(with_tex=True, moss=None):
     """conform 済みの資産を測る（置き場の一覧 = 登録簿から導く）。with_tex = 基本色のテクスチャの平均（線形）も。
        moss = 材の表の MOSS（t0・t1）= 岩・崖の「石の平均」（苔の重み w で除いた平均 = 石を表の ROCK の色へ合わせる倍率の元）"""
     out = {}
-    for r in KI.registry():
+    import cc_kit_derive as KD      # 🔴 β F3: conform 済みから作った写し（別の鍵）も資産として測る
+    regs = list(KI.registry()) + [{"key": k_, "group": v_["group"]} for k_, v_ in KD.DERIVED.items()]
+    for r in regs:
         p = os.path.join(KI.OUT_SUB, r["key"] + "_ai.glb")
         if not os.path.exists(p):
             out[r["key"]] = {"group": r["group"], "missing": True}

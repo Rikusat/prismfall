@@ -52,8 +52,9 @@ RATIO_TOL = 0.15                 # 比率のずれ（発注に対して ±15% �
 # 🔴 C-4H 段 9: 棚の資産のうち conform しない物（受け入れの物差しの外 = 盤面に置かない + conform の作法の外で止まる物）= 理由を印字して進む。
 #    加工済み（前の版の conform）と UE の網はそのまま = 置かないので見えは変わらない。出し直しが来たら行を外す（外さないと新しい原本が取り込まれない）
 #    置かない物の表 = tools/c2n/kit/cc_stage6.py の TB6_SHELF（こちらは「conform もしない」物だけ）
+#    🔴 β F3（2026-11-26・Ric が E2 の 3 体目を置いた = 原点が底の中心 X +0.000・Z +0.000）: E2 の行を外した（前 = 「C-4H 段 9 = E2 の 2 体目も棚（docs/81 §0f）。
+#       原本の原点が水平に底の中心から 1.1 cm 外れている（conform は Y だけ動かす = 止まる）」）
 SHELF_NO_CONFORM = {
-    "CC_RELIC_PLINTH_01": "C-4H 段 9 = E2 の 2 体目も棚（docs/81 §0f）。原本の原点が水平に底の中心から 1.1 cm 外れている（conform は Y だけ動かす = 止まる）",
 }
 
 
@@ -389,6 +390,10 @@ def main():
                  "不変 ✅" if sha_ok else "🔴 変わった", "✅" if ok else "🔴"))
         if not ok:
             rc = 1
+    # 🔴 β F3（Ric 2026-11-26）: conform 済みから「形を変えた写し」を別の鍵で作る（tools/cc_kit_derive.py = H1 の軸の帯だけを縦に伸ばす）。
+    #    conform の約束（メッシュ不変）は上のまま。写しは同じ置き場（cc_kit/）= 20 が取り込み・cc_slots.assets が測る
+    import cc_kit_derive as KD
+    rc |= KD.run(if_needed=a.if_needed, quiet=a.quiet)
     print("[CCKIT-INTAKE] %s ｜ 次: py -3 tools/asset_ledger.py --update（台帳）→ ready --field cc（20 が取り込む）" % ("✅" if rc == 0 else "🔴"))
     return rc
 

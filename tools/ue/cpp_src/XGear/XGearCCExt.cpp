@@ -50,6 +50,26 @@ static int32 GXGearCCRelic = 0;
 static FAutoConsoleVariableRef CVarXGearCCRelic(TEXT("xgear.CCRelic"), GXGearCCRelic,
 	TEXT("CC 中州の宙に浮くレリック: 0 = 置かない（既定・C-4H 段 7 = Ric 2026-11-18 サブ拠点は結晶）/ 1 = 置く（前の既定）/ 2 = 置くが動かさない（撮影用）"));
 
+extern int32 GXGearCCKitAsset;   // XGearCCBoardView.cpp（xgear.CCKitAsset = 資産 ↔ 仮の形の口）
+
+namespace
+{
+	// 🔴 β F3: 資産のインスタンスの種類のビットが実効のマスクに立つか（AXGearCCBoardView::ShowKitActor の CCK_SLOTBIT_ / CCK_DEFMASK_ の読み方と同じ・タグが無ければ偽）
+	bool KitBitOn(const AActor* A)
+	{
+		int32 Bit = 0, Dm = -1;
+		for (const FName& T : A->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); }
+			else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { Dm = FCString::Atoi(*TS.RightChop(12)); }
+		}
+		if (Bit <= 0) { return false; }
+		const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (Dm >= 0 ? Dm : 31);
+		return (Mask & Bit) != 0;
+	}
+}
+
 namespace
 {
 	// 🔴 C-4H 段 4: 天秤の腕 1 本（塔 1 本の上）= 腕の節 3・釣り合い重り 1・吊りの索 1
@@ -174,9 +194,21 @@ namespace
 			Br.AppliedAngle = Br.Angle;
 		}
 		// 閂 = 倒れ切るまで在る / 鎖の筒 = 倒れた姿のときだけ在る（毎フレーム配る = ほかの切り替えが隠す・出すを書き換えても戻す）
+		// 🔴 β F3（Ric 2026-11-26 = E13）: 資産の閂（CCK_MOVE_<名>_BAR）= 種類のビット（タグ CCK_SLOTBIT_ + CCK_DEFMASK_・xgear.CCKitAsset）が入のときだけ出す（倒れ切ったら隠す）。
+		//    入の間は閂の仮の形（類 BR_<名>_BAR）の見えを隠す = 当たりは仮の形のまま（倒れ切るまで在る）。切 = 前と同じ（資産は出ない・仮の形が見える）
+		bool bBarAsset = false;
+		for (const TWeakObjectPtr<AActor>& W : Br.BarA)
+		{
+			if (AActor* A = W.Get())
+			{
+				const bool bKit = KitBitOn(A);
+				bBarAsset |= bKit;
+				A->SetActorHiddenInGame(bDown || !bKit);
+			}
+		}
 		for (const TWeakObjectPtr<AActor>& W : Br.Bar)
 		{
-			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(bDown); A->SetActorEnableCollision(!bDown); }
+			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(bDown || bBarAsset); A->SetActorEnableCollision(!bDown); }
 		}
 		const bool bChute = bDown && GXGearCCHatchFall == 0;   // 🔴 段 3: 自由落下（1）= 筒を撤去
 		for (const TWeakObjectPtr<AActor>& W : Br.Chute)

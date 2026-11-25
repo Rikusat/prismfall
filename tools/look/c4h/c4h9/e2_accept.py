@@ -31,6 +31,9 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 import cc_face_fit as FF  # noqa: E402
 
 NEW, OLD6, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+# 🔴 β F3（2026-11-26・E2 の 3 体目）: 前の 6 角の写し（段 6 の conform = assets/ai_processed/cc_kit/CC_RELIC_PLINTH_01_ai.glb）は 3 体目の conform で同じ名前へ上書きされた
+#    = 渡せないときは "-"（実物の陰性対照なし・解析の陰性対照 5 つは毎回走る）。名前 = 4 つ目の引数（既定 = 前の名前）
+NEW_NAME = sys.argv[4] if len(sys.argv) > 4 else "新しい E2（Ric 2026-11-19）"
 os.makedirs(OUT, exist_ok=True)
 R_COL, SIDES, H_COL = 3.0, 8, 1.2          # 当たり（design_c2p の B.pillar(ped_r 3.0, ped_h 1.2, sides=8)）
 APO = R_COL * math.cos(math.pi / SIDES)     # 面までの距離 2.772 m
@@ -233,6 +236,11 @@ def measure(name, tris, ext, placements, fine=True):
     for pname, mode in placements:
         if mode == "docs":
             u, sink = 2.4 / H0, 1.2
+        elif mode == "axes":
+            # 🔴 β F3（Ric 2026-11-26「縦を 2.4 m に合わせる（下 1.2 m は床に沈める）」）: 横 = 面を当たりの面の間 5.54 m へ・縦 = 全高 2.4 m（各軸で合わせる）
+            oc0 = octagon_check(tris, 1.0, 0.0)
+            u = np.array([APO / oc0["f8"]["apo"], APO / oc0["f8"]["apo"], 2.4 / H0])
+            sink = 1.2
         else:
             oc0 = octagon_check(tris, 1.0, 0.0)
             u = APO / oc0["f8"]["apo"]
@@ -256,7 +264,8 @@ def measure(name, tris, ext, placements, fine=True):
         GX, GY, zt = top_map(tris, u, sink, rd)
         tc = top_checks(GX, GY, zt)
         allp = oc["pass"] and pf["pass"] and tc.get("pass3") and tc.get("pass4") and tc.get("pass5")
-        out["placements"].append({"placement": pname, "u": u, "sink": sink, "rot": rd, "size_m": [L0 * u, T0 * u, H0 * u], "octagon": oc, "faces": pf, "top": tc,
+        uv = np.broadcast_to(np.asarray(u, np.float64), (3,))
+        out["placements"].append({"placement": pname, "u": [float(q) for q in uv], "sink": sink, "rot": rd, "size_m": [L0 * uv[0], T0 * uv[1], H0 * uv[2]], "octagon": oc, "faces": pf, "top": tc,
                                   "all_pass": bool(allp), "map": (GX, GY, zt)})
     return out
 
@@ -265,8 +274,8 @@ def line(m, p):
     oc, pf, tc = p["octagon"], p["faces"], p["top"]
     fits = " ".join("%d:%.3f" % (f["n"], f["rel_rms"]) for f in oc["fits"])
     s = []
-    s.append("  [%s] %s ｜ 倍率 ×%.3f（%.2f × %.2f × %.2f m）・沈める %.2f m・角 %.2f° ｜ 全部 %s" % (
-        m["name"], p["placement"], p["u"], p["size_m"][0], p["size_m"][1], p["size_m"][2], p["sink"], p["rot"], "✅" if p["all_pass"] else "✗"))
+    s.append("  [%s] %s ｜ 倍率 横 ×%.3f・縦 ×%.3f（%.2f × %.2f × %.2f m）・沈める %.2f m・角 %.2f° ｜ 全部 %s" % (
+        m["name"], p["placement"], p["u"][0], p["u"][2], p["size_m"][0], p["size_m"][1], p["size_m"][2], p["sink"], p["rot"], "✅" if p["all_pass"] else "✗"))
     s.append("     ① 8 角か: いちばん合う n = %d %s ｜ ずれ ÷ 面までの距離（n:値）%s" % (oc["best_n"], "✅" if oc["pass"] else "✗", fits))
     s.append("     ② 縦の 8 面（帯 +0.15〜+1.2）: p5 %+.1f / p50 %+.1f / p95 %+.1f cm・平均 %.1f・欠け %.1f%% %s ｜ 面ごと p5/p95: %s" % (
         pf["p5"], pf["p50"], pf["p95"], pf["mean"], 100 * pf["miss"], "✅" if pf["pass"] else "✗", " ".join("%d:%+.0f/%+.0f" % (f["face"], f["p5"], f["p95"]) for f in pf["faces"])))
@@ -340,19 +349,26 @@ assert all(ok for _n, ok, _m in ctl), "🔴 対照が外れた = 物差しを信
 # ================================================================ 本番
 res = {}
 rows_txt = []
-for nm, path in (("新しい E2（Ric 2026-11-19）", NEW), ("前の 6 角（段 6 の conform = 陰性対照）", OLD6)):
+PLACES = [("docs/81 = 全高 2.4・下 1.2 を沈める", "docs"), ("面の間を 5.54 m へ・頂の面を床 +1.2 m へ", "face"),
+          ("各軸 = 面の間 5.54 m・全高 2.4 m・下 1.2 を沈める（Ric 2026-11-26）", "axes")]
+for nm, path in ((NEW_NAME, NEW), ("前の 6 角（段 6 の conform = 陰性対照）", OLD6)):
+    if path == "-":
+        rows_txt.append("  %s: 渡していない（写しが上書きされた = 解析の陰性対照だけ）" % nm)
+        continue
     tris, ext = FF.load_local(path)
-    m = measure(nm, tris, ext, [("docs/81 = 全高 2.4・下 1.2 を沈める", "docs"), ("面の間を 5.54 m へ・頂の面を床 +1.2 m へ", "face")])
+    m = measure(nm, tris, ext, PLACES)
     res[nm] = m
     rows_txt.append("  %s: 原本の寸法（局所 長 × 短 × 高）%.3f × %.3f × %.3f・比 長/高 %.2f（頼んだ 2.5）・tris %d" % (nm, ext[0], ext[1], ext[2], ext[0] / ext[2], len(tris)))
     for p in m["placements"]:
         rows_txt.append(line(m, p))
         GX, GY, zt = p.pop("map")
-        save_map(os.path.join(OUT, "e2_top_%s_%s.png" % ("new" if "新しい" in nm else "old6", "docs" if "docs" in p["placement"] else "face")), GX, GY, zt, "%s / %s" % ("new" if "新しい" in nm else "old6", p["placement"][:12]))
+        save_map(os.path.join(OUT, "e2_top_%s_%s.png" % ("new" if nm == NEW_NAME else "old6", p["placement"].split(" ")[0].replace("/", ""))), GX, GY, zt,
+                 "%s / %s" % ("new" if nm == NEW_NAME else "old6", p["placement"][:12]))
 print()
 print("\n".join(rows_txt))
-neg = res["前の 6 角（段 6 の conform = 陰性対照）"]["placements"]
-assert not any(p["octagon"]["pass"] for p in neg), "🔴 前の 6 角が 8 角と出た = ① を信じない"
+if OLD6 != "-":
+    neg = res["前の 6 角（段 6 の conform = 陰性対照）"]["placements"]
+    assert not any(p["octagon"]["pass"] for p in neg), "🔴 前の 6 角が 8 角と出た = ① を信じない"
 json.dump({"controls": [(a, b, c) for a, b, c in ctl], "results": res}, io.open(os.path.join(OUT, "e2_accept.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else (bool(o) if isinstance(o, np.bool_) else str(o)))
 print("\n[E2-ACCEPT] → %s" % OUT)

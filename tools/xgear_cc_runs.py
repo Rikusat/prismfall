@@ -60,6 +60,12 @@ RUN_CMD_KIT_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                      "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
                      "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
                      "--exec-extra", "xgear.CCRig 1"]
+# 🔴 β F3（2026-11-26・Ric「切り替えを入れた状態でも盤面 B を 1 回」）: 環境変数 XGEAR_CC_EXEC_EXTRA = 盤面の命令に足す（カンマ区切り・例 "xgear.CCKitAsset 1606381815, xgear.CCWallLog 1"）。
+#    足したランは前のゲートの表に混ぜない（--out を別の file にする = 呼び手の責任）。空 = 前と同じ命令
+_XEXTRA = os.environ.get("XGEAR_CC_EXEC_EXTRA", "").strip()
+if _XEXTRA:
+    for _c in (RUN_CMD, RUN_CMD_SHORT, RUN_CMD_KIT, RUN_CMD_KIT_SHORT):
+        _c[-1] = _c[-1] + ", " + _XEXTRA
 
 
 def one_run(i, tmpdir, keep, cmd, mode="cc"):

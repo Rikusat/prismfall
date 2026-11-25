@@ -93,7 +93,9 @@ def digest(design_path, layout_path=None):
              os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py"),  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
              os.path.join(KIT, "cc_stage5.py"),  # 🔴 C-4H 段 4: 可動橋の部品の置き方も入力（変えたら必ず建て直す）
              os.path.join(KIT, "cc_stage6.py"),  # 🔴 C-4H 段 6: 受け・葉・金具の部品の置き方も入力
-             os.path.join(KIT, "cc_stage7.py")]  # 🔴 β: 渓谷の置き方も入力
+             os.path.join(KIT, "cc_stage7.py"),  # 🔴 β: 渓谷の置き方も入力
+             os.path.join(KIT, "cc_stage9.py"),  # 🔴 β F3: 置かれた部品の組んだ下書き（ハロー・閂・襟・台座）の置き方も入力
+             os.path.join(REPO, "tools", "cc_kit_derive.py")]  # 🔴 β F3: 形を変えた写し（H1 の軸の帯）の作り方も入力
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -1039,6 +1041,15 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         for ln in s7res["lines"]:
             print(ln)
         inst = inst + s7res["instances"]
+    # 🔴 β F3（Ric 2026-11-26）: 置かれた部品の組んだ下書き（cc_stage9 = ハローの支柱と繋ぎ・梁と繋ぎの当たりの箱・閂 E13・襟 E14・台座 E2）= 🔴 既定は切。
+    #    前の柱と台座の見えには「新しいビットが入なら隠す」印（CCK_PXOFF）を足す（当たりは前のまま）
+    import cc_stage9 as S9
+    s9res = S9.build(B, A, inst)
+    for ln in s9res["lines"]:
+        print(ln)
+    n9i, n9c = S9.mark_hide(inst, classes)
+    print("[S9] 前の柱・台座の見えに「新しいビットが入なら隠す」印: インスタンス %d（%s）・類 %d" % (n9i, "・".join(S9.HIDE_KINDS), n9c))
+    inst = inst + s9res["instances"]
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
     kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})
@@ -1050,7 +1061,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         amats[key] = {"cls": src, "base": t.get("base"), "rough": t.get("rough"), "metal": t.get("metal"), "tex_mean": A[key].get("tex_mean")}
         if s5res and key in S5.TB_TEX_AS_IS and A[key].get("tex_mean"):
             amats[key]["base"] = list(A[key]["tex_mean"])      # 🔴 C-4H 段 4: 資産のテクスチャの色のまま（cc_stage5.TB_TEX_AS_IS・既定 = 無し）
-        elif kind in ("s4_cpier", "s5_tower", "s5_stone", "s6_support", "s6_leaf", "s6_fit") and A[key].get("tex_mean") and t.get("base"):
+        elif kind in ("s4_cpier", "s5_tower", "s5_stone", "s6_support", "s6_leaf", "s6_fit", "s9_halo", "s9_bridge", "s9_plinth") and A[key].get("tex_mean") and t.get("base"):
             # 🔴 C-4H: 材の色は「テクスチャの平均 → 表の色」の軸ごとの倍率で合わせる。色の偏った暗いテクスチャ（M01 の平均 0.14, 0.08, 0.28 = 倍率の最大 ÷ 最小 2.90・M02 2.18）は、
             #    その倍率が無彩色の所（目地）を緑へ振る = L-C 段 C の CC_MESA_04（2.22）で「濃い青の帯」が出たのと同じ型。倍率の最大 ÷ 最小が CPIER_HUE_RATIO を越える橋脚だけ、
             #    近い台地と同じ枝（表の色相 × テクスチャの輝度・輝度の振れはそのまま = contrast 1.0）にする。N01（1.20）・N02（1.12）はほかの構造物と同じ軸ごとの倍率のまま
@@ -1097,6 +1108,10 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "fence_counts": fence_counts,
           # 🔴 C-2N-F: 腰壁の当たり（外環の柵・壁の形に一致する箱）= 18 が別の箱として置く（既定は当たり無効・C++ がビット 512 で切り替える）/ 霧の面の値（18 の雲の材）
           "fence_waist": getattr(B, "fence_waist", []), "fence_waist_dz_max": round(getattr(B, "fence_waist_dz_max", 0.0), 3),
+          # 🔴 β F3: ハローの梁と繋ぎの当たりの箱（18 が置く・既定は当たり無効 = C++ が xgear.CCKitAsset の 2^27 で有効にする）/ 組んだ下書きの記録
+          "halo_col": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in c_.items()} for c_ in s9res["halo_col"]],
+          "halo_col_bit": S9.BIT_HALO,
+          "s9": {"lines": s9res["lines"], "report": s9res["report"]},
           "mist": getattr(B, "mist", None),
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
           "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},

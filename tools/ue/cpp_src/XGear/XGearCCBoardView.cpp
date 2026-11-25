@@ -134,9 +134,11 @@ static FAutoConsoleVariableRef CVarXGearCCKitAsset(TEXT("xgear.CCKitAsset"), GXG
 	TEXT("C-2N-D/E/F: 盤面の資産のビット（立っている = 資産・切る = 手続き生成）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁（崖と岩）/ 32 遺跡 / 64 柵の飾り / 128 小物 / 256 遠景の巨大構造 / 512 外環の柵 = 腰壁（見え + 壁の形の当たり・カメラを止める）/ 1024 ほかの縁の柵の見え（壁）/ 2048 外環の柵の見え（手すり）"
 	     " / 4096 ハローの梁（資産 CC_BEAM）/ 8192 盤面の下の地面を取り除く（切る = 前の茶色の地面が戻る）/ 16384 盤面の下の霧の層。"
 	     "既定 -1 = 建てた時の既定（🔴 真実源 = tools/c2n/kit/cc_slots.py の KINDS・18 がタグ CCK_DEFMASK に焼く）・0 = 全部手続き生成 + 地面あり。"
-	     " 🔴 β ビットの整理（2026-11-25）: 33554432（2^25）= 可動橋の資産すべて（塔・腕と重り・受けの塔・葉の部品・金具）/ 1073741824（2^30）= E16 葉の先の受け / 2^26〜2^29 = 空き（2^26 可動橋の残り・2^27 ハローの新しい部品の予約）。"
+	     " 🔴 β ビットの整理（2026-11-25）: 33554432（2^25）= 可動橋の資産すべて（塔・腕と重り・受けの塔・葉の部品・金具）/ 1073741824（2^30）= E16 葉の先の受け。"
+	     " 🔴 β F3（2026-11-26・組んだ下書き = 既定は切）: 67108864（2^26）= 可動橋の閂 E13・落とし口の襟 E14 / 134217728（2^27）= ハローの支柱 H1 × 32・繋ぎ H2 × 8 + 梁と繋ぎの当たりの箱（機体だけを止める・前の柱の見えを隠す）/ "
+	     "268435456（2^28）= サブ拠点の台座 E2 / 2^29 = 空き。全部入れて見る = 1606381815。"
 	     "既定 = 1136619767。前の数の口（2143252727・129986807）は使わない。"
-	     "走れる面の当たりは変わらない（512 だけ外環の柵の当たりを腰壁の箱へ替える）"));
+	     "走れる面の当たりは変わらない（512 だけ外環の柵の当たりを腰壁の箱へ替える・2^27 は飛ぶ機体が届く梁と繋ぎの高さ z 7.65〜12 m だけ）"));
 // 🔴 C-2N-G（Ric 2026-11-11・docs/80 §7.3 改訂「透明感と輝きが無い」）: 結晶の見せ方 = 18 が作った材を類 CRYSTAL / CORE の全部（仮の形の結晶も）へ配る
 static int32 GXGearCCCrystalLook = -1;
 static FAutoConsoleVariableRef CVarXGearCCCrystalLook(TEXT("xgear.CCCrystalLook"), GXGearCCCrystalLook,
@@ -971,6 +973,53 @@ void AXGearCCBoardView::ApplyKitAssets()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CC-KITFENCE] 外環の柵の当たり: 背の高い箱 %d/%d・腰壁の箱 %d/%d（有効/在る）= ビット 512 %s"),
 		       NTallOn, NTall, NWaistOn, NWaist, (((GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : DefMaskF) & 512) ? TEXT("立つ = 腰壁") : TEXT("切る = 手すり / 見えない"));
+	}
+	// 🔴 β F3（Ric 2026-11-26「梁と新しい繋ぎに当たりを付ける・単純な箱でよい」）: ハローの梁と繋ぎの箱（18 が置く・タグ CCK_COLBIT_<ビット>）=
+	//    そのビットが実効のマスク（xgear.CCKitAsset・既定 −1 = 18 が焼いた CCK_DEFMASK_）に立つときだけ当たりを有効。ビットの数は決め打ちしない（タグで読む）。
+	//    応答は 18 が焼いた物（機体だけを止める = 弾〔Visibility〕とカメラは通す）。見えは持たない（隠したまま・梁と繋ぎの資産が見えを持つ）
+	{
+		int32 NColB = 0, NColBOn = 0, BitC = 0, DefMaskC = -1;
+		AActor* Probe = nullptr;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			int32 Bc = 0, Dm = -1;
+			for (const FName& T : It->Tags)
+			{
+				const FString TS = T.ToString();
+				if (TS.StartsWith(TEXT("CCK_COLBIT_"))) { Bc = FCString::Atoi(*TS.RightChop(11)); }
+				else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { Dm = FCString::Atoi(*TS.RightChop(12)); }
+			}
+			if (Bc <= 0) { continue; }
+			const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (Dm >= 0 ? Dm : 0);
+			const bool bOn = (Mask & Bc) != 0;
+			if (It->GetActorEnableCollision() != bOn) { It->SetActorEnableCollision(bOn); }
+			++NColB;
+			NColBOn += It->GetActorEnableCollision() ? 1 : 0;
+			BitC = Bc;
+			DefMaskC = Dm;
+			if (!Probe && It->Tags.Contains(FName(TEXT("CCK_HALOCOL_SPAN")))) { Probe = *It; }
+		}
+		if (NColB > 0)
+		{
+			// 読み戻し（繋ぎの箱 1 つ = 道の上の高さ 7.65〜12 m に他の当たりは無い）: 箱の厚みの外 3 m から芯へ水平の線 = 有効なら Pawn は箱で止まり Visibility は素通り
+			FString ProbeS = TEXT("繋ぎの箱が無い");
+			if (Probe)
+			{
+				const FVector C = Probe->GetActorLocation();
+				const FVector Rt = Probe->GetActorRightVector();
+				const float Half = float(Probe->GetActorScale3D().Y) * 50.f;
+				const FVector S0 = C - Rt * (Half + 300.f);
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCHaloColProbe), false);
+				FHitResult Hp, Hv;
+				const bool bPawn = GetWorld()->LineTraceSingleByChannel(Hp, S0, C, ECC_Pawn, Q) && Hp.GetActor() == Probe;
+				const bool bVis = GetWorld()->LineTraceSingleByChannel(Hv, S0, C, ECC_Visibility, Q) && Hv.GetActor() == Probe;
+				const bool bOnNow = Probe->GetActorEnableCollision();
+				ProbeS = FString::Printf(TEXT("Pawn の線 %s・Visibility の線 %s %s"), bPawn ? TEXT("止まる") : TEXT("素通り"), bVis ? TEXT("止まる") : TEXT("素通り"),
+				                         (bPawn == bOnNow && !bVis) ? TEXT("✅") : TEXT("🔴 応答が決まりと違う"));
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HALOCOL] ハローの梁と繋ぎの当たりの箱 有効 %d / 在る %d（ビット %d・xgear.CCKitAsset %d・既定 %d）｜ 繋ぎの箱の読み戻し: %s"),
+			       NColBOn, NColB, BitC, GXGearCCKitAsset, DefMaskC, *ProbeS);
+		}
 	}
 }
 
