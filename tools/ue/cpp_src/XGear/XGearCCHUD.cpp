@@ -93,9 +93,18 @@ void AXGearCCHUD::DrawHUD()
 			SeqIdx = Idx;
 			if (GXGearCCHudSeqVar != TEXT("xgear.CCHudLook"))   // 🔴 §5t（測り）: 見え以外の cvar を切り替える
 			{
-				IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(*GXGearCCHudSeqVar);
-				if (Cv) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
-				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → %s %s（段 %d）%s"), FPlatformTime::Seconds() - SeqT0, *GXGearCCHudSeqVar, *Vals[Idx], Idx, Cv ? TEXT("") : TEXT(" 🔴 その名前の cvar が無い"));
+				// 🔴 2026-11-25: cvar を , で並べて同時に（値は | で並べる）= 例 xgear.CCHudFontSet,xgear.CCHudGlassIn と 1|0.40:7|0.70（文字のまま置く = 小数も効く）
+				TArray<FString> Names, Vs;
+				GXGearCCHudSeqVar.ParseIntoArray(Names, TEXT(","), true);
+				Vals[Idx].ParseIntoArray(Vs, TEXT("|"), true);
+				FString Miss;
+				for (int32 n = 0; n < Names.Num(); ++n)
+				{
+					IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(*Names[n].TrimStartAndEnd());
+					if (Cv && Vs.IsValidIndex(n)) { Cv->Set(*Vs[n], ECVF_SetByConsole); } else { Miss += Names[n] + TEXT(" "); }
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → %s %s（段 %d）%s"), FPlatformTime::Seconds() - SeqT0, *GXGearCCHudSeqVar, *Vals[Idx], Idx,
+				       Miss.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" 🔴 無い・値が足りない cvar: %s"), *Miss));
 			}
 			else
 			{
@@ -950,6 +959,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			if (bGlassUI)
 			{
 				LookGlassAt(Xc, Y0, Cw, Ch, H * 0.014f, GlassE);
+				LookInPlateBegin(Xc, Y0, Cw, Ch);   // 🔴 監査（Ric 2026-11-25 の 4）: 札の字・印・棒 = 札の箱の内（書体を替えて出ないか）
 				const float Es = H * 0.058f;   // 役の印 = 札の上の真ん中（番号と役の名の行の上）
 				LookIconAt(Xc + Cw * 0.5f, Y0 + H * 0.040f, Es, LookRoleMark(r), FLinearColor::White, 0.f, 1.f, false);
 			}
@@ -980,6 +990,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 					break;
 				}
 			}
+			if (bGlassUI) { LookInPlateEnd(); }
 		}
 		// 🔴 docs/93 P0-3（Ric 2026-11-22）: bot の強さ = 味方と相手を別々に（既定 = どちらも普通）。色だけで伝えない = 選んだ札に ◆
 		//    🔴 2026-11-24: CC の入口（xgear.CCFront 1）では「試合の用意」の画面で選ぶ = ロール選択には出さない
@@ -1054,13 +1065,31 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			if (GSf->Winner >= 0 && LookEndPlateAt(GSf->Winner == Mine ? 1 : 0, W * 0.5f, H * 0.106f, W * (GSf->Winner == Mine ? 0.34f : 0.29f), EndPlateBottom)) { bEndPlate = true; }
 			else { LookGlassAt(W * 0.5f - W * 0.11f, H * 0.052f, W * 0.22f, H * 0.130f, H * 0.016f, Ec); }
 		}
+		if (bGlassUI) { LookInPlateBegin(0.f, 0.f, 0.f, 0.f); }   // 🔴 監査: 題の字 = 決着の帯の板の中（画素で確かめる）
 		Text(W * 0.5f, H * (bGlassUI ? 0.078f : 0.05f), Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
+		if (bGlassUI) { LookInPlateEnd(); }
 		// 点 = 題の板の中（b296 まで = 0.198 H は個人の表の見出し「名前」と同じ行で重なっていた = 2026-11-24 に板の中へ）/ 見え 6 = 板の下
-		Text(W * 0.5f, bEndPlate ? EndPlateBottom + H * 0.004f : H * (bGlassUI ? 0.142f : 0.15f), FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
+		{
+			const float Yt = bEndPlate ? EndPlateBottom + H * 0.004f : H * (bGlassUI ? 0.142f : 0.15f);
+			const int32 Sa = FMath::FloorToInt(GSf->Score(Mine)), Sb2 = FMath::FloorToInt(GSf->Score(1 - Mine));
+			if (bGlassUI)
+			{
+				// 🔴 Ric 2026-11-25（docs/78 §5z）: 決着の帯の点数 = Kanit（数字だけ）/「味方」「相手」= IBM Plex（日本語の字）= 3 つに分けて並べる
+				const float Ks = Sc * 1.3f;
+				const FString SL = TEXT("味方  "), SR = TEXT("  相手"), SN = FString::Printf(TEXT("%d — %d"), Sa, Sb2);
+				LookBigNum(true); const float Wn = LookTextW(SN, Ks); LookBigNum(false);
+				const float Wl = LookTextW(SL, Ks), Wr = LookTextW(SR, Ks), X0 = W * 0.5f - (Wl + Wn + Wr) * 0.5f;
+				LookTextAt(X0, Yt, SL, Wt, Ks, 0);
+				LookBigNum(true); LookTextAt(X0 + Wl, Yt, SN, Wt, Ks, 0); LookBigNum(false);
+				LookTextAt(X0 + Wl + Wn, Yt, SR, Wt, Ks, 0);
+			}
+			else { Text(W * 0.5f, Yt, FString::Printf(TEXT("味方 %d  —  %d 相手"), Sa, Sb2), Wt, 1.3f, true); }
+		}
 		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）
 		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
 		if (bGlassUI) { LookGlassAt(Gx, Gy, Gw, Gh, H * 0.012f, GlassE); }
 		else { Box(Gx, Gy, Gw, Gh, FLinearColor(0.06f, 0.07f, 0.10f, 0.9f)); }
+		if (bGlassUI) { LookInPlateBegin(Gx, Gy, Gw, Gh); }   // 🔴 監査: 点の推移の線 = 板の中
 		Text(Gx, Gy - H * 0.035f, TEXT("点の推移（10 秒ごと）"), Dim, 0.95f, false);
 		const TArray<uint16>* Hs[2] = { &GSf->ScoreHistA, &GSf->ScoreHistB };
 		float Mx = FMath::Max(100.f, GSf->TargetScore);
@@ -1078,9 +1107,11 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				else { DrawLine(X1, Y1, X2, Y2, Lc, 2.5f); }
 			}
 		}
+		if (bGlassUI) { LookInPlateEnd(); }
 		// 個人の表（8 機 = 機体の成績 CCStats）
 		const float Tx = W * 0.46f, Ty = H * 0.24f, Rh = H * 0.034f;
 		if (bGlassUI) { LookGlassAt(Tx - W * 0.012f, Ty - H * 0.045f, W * 0.535f, H * 0.045f + Rh * 8.f + H * 0.012f, H * 0.012f, GlassE); }
+		if (bGlassUI) { LookInPlateBegin(Tx - W * 0.012f, Ty - H * 0.045f, W * 0.535f, H * 0.045f + Rh * 8.f + H * 0.012f); }   // 🔴 監査: 表の字 = 表の板の内
 		static const float Cx[8] = { 0.f, 0.11f, 0.20f, 0.25f, 0.30f, 0.36f, 0.42f, 0.48f };
 		static const TCHAR* Hd[8] = { TEXT("名前"), TEXT("ロール"), TEXT("撃破"), TEXT("アシ"), TEXT("被撃"), TEXT("制圧 s"), TEXT("与ダメ"), TEXT("回復") };
 		for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ty - H * 0.035f, Hd[c], Dim, 0.9f, false); }
@@ -1100,6 +1131,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			                           FString::FromInt(FMath::RoundToInt(St2.Damage)), FString::FromInt(FMath::RoundToInt(St2.Healing)) };
 			for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ry, Cells[c], c == 0 ? Tc : Wt, 0.9f, false); }
 		}
+		if (bGlassUI) { LookInPlateEnd(); }
 		// 🔴 段 6 ①: 3 つの選び方を押せる枠に（キー 1・2・3 はそのまま）
 		{
 			static const TCHAR* Lb[3] = { TEXT("1  もう一度（同じロール）"), TEXT("2  ロールを変えて"), TEXT("3  タイトルへ") };
@@ -1111,7 +1143,9 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				const float Bx = Bx0 + float(k) * (Bw + Gp);
 				if (bGlassUI) { LookGlassAt(Bx, By, Bw, Bh, H * 0.010f, FLinearColor(1.f, 0.85f, 0.45f, 0.60f), 0.70f, false); }   // 押せる札 = 琥珀の縁・ぼかさない（軽い）
 				else { Box(Bx, By, Bw, Bh, FLinearColor(0.10f, 0.12f, 0.17f, 0.95f)); }
+				if (bGlassUI) { LookInPlateBegin(Bx, By, Bw, Bh); }   // 🔴 監査: 札の字 = 札の箱の内
 				Text(Bx + Bw * 0.5f, By + Bh * 0.22f, Lb[k], Acc, 1.05f, true);
+				if (bGlassUI) { LookInPlateEnd(); }
 				HitB.Add(FBox2D(FVector2D(Bx, By), FVector2D(Bx + Bw, By + Bh)));
 				HitA.Add(11 + k);
 			}

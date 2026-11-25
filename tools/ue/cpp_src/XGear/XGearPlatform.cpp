@@ -363,3 +363,67 @@ void XGearCvarWitnessRun()
 	FPlatformMisc::RequestExit(false);
 }
 
+// ════ 🔴 2026-11-25（監査役の「判断できない」= 出荷の版で撮るリグが退けられる証拠）: -ExecCmds の道の証人 ════
+//    起動の引数 -XGearCvarWitnessLate=<ファイル>（既定では何もしない）。試合の世界が始まって 4 秒の後に、-ExecCmds= に書いた口の「置きたい値」と「今の値」・
+//    xgear.* の cheat の口の数を書いて終わる。対照 = cheat でない口（例 xgear.CCShotEvery）を同じ -ExecCmds に入れる = その口が変われば -ExecCmds は走った
+#include "Containers/Ticker.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+void XGearCvarWitnessLateRun()
+{
+	FString Out;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("XGearCvarWitnessLate="), Out) || Out.IsEmpty()) { return; }
+	const double T0 = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Out, T0](float) -> bool
+	{
+		UWorld* Wd = nullptr;
+		if (GEngine)
+		{
+			for (const FWorldContext& C : GEngine->GetWorldContexts())
+			{
+				UWorld* X = C.World();
+				if (X && (C.WorldType == EWorldType::Game || C.WorldType == EWorldType::PIE) && X->HasBegunPlay()) { Wd = X; }
+			}
+		}
+		const double El = FPlatformTime::Seconds() - T0;
+		if ((!Wd || Wd->GetRealTimeSeconds() < 4.0) && El < 120.0) { return true; }   // まだ = 次の刻みで見る
+		IConsoleManager& CM = IConsoleManager::Get();
+		FString Cmds;
+		FParse::Value(FCommandLine::Get(), TEXT("ExecCmds="), Cmds, false);
+		TArray<FString> Parts;
+		Cmds.ParseIntoArray(Parts, TEXT(","), true);
+		FString Text;
+		int32 NCheatWant = 0, NCheatApplied = 0, NCtrlWant = 0, NCtrlApplied = 0;
+		for (FString Pt : Parts)
+		{
+			Pt.TrimStartAndEndInline();
+			FString N, V;
+			if (!Pt.Split(TEXT(" "), &N, &V)) { continue; }
+			V.TrimStartAndEndInline();
+			IConsoleVariable* Cv = CM.FindConsoleVariable(*N);
+			if (!Cv) { Text += FString::Printf(TEXT("%s MISSING\n"), *N); continue; }
+			const bool bCheat = Cv->TestFlags(ECVF_Cheat);
+			const FString Now = Cv->GetString();
+			const bool bApplied = FMath::IsNearlyEqual(FCString::Atof(*Now), FCString::Atof(*V), 1e-4f);
+			(bCheat ? NCheatWant : NCtrlWant)++;
+			if (bApplied) { (bCheat ? NCheatApplied : NCtrlApplied)++; }
+			Text += FString::Printf(TEXT("%s %s want=%s now=%s %s\n"), bCheat ? TEXT("cheat") : TEXT("ctrl "), *N, *V, *Now, bApplied ? TEXT("APPLIED") : TEXT("not-applied"));
+		}
+#if UE_BUILD_SHIPPING
+		const TCHAR* Cfg = TEXT("Shipping");
+#elif UE_BUILD_TEST
+		const TCHAR* Cfg = TEXT("Test");
+#elif UE_BUILD_DEVELOPMENT
+		const TCHAR* Cfg = TEXT("Development");
+#else
+		const TCHAR* Cfg = TEXT("Debug");
+#endif
+		const FString Head = FString::Printf(TEXT("[CVAR-WITNESS-LATE] config=%s editor=%d disable_cheat_cvars=%d world=%s waited=%.1fs | -ExecCmds の cheat の口 %d のうち効いた %d | 対照（cheat でない口）%d のうち効いた %d | execcmds=\"%s\"\n"),
+		                                     Cfg, WITH_EDITOR ? 1 : 0, DISABLE_CHEAT_CVARS ? 1 : 0, Wd ? *Wd->GetMapName() : TEXT("none"), El, NCheatWant, NCheatApplied, NCtrlWant, NCtrlApplied, *Cmds);
+		FFileHelper::SaveStringToFile(Head + Text, *Out, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		UE_LOG(LogTemp, Warning, TEXT("%s"), *Head);
+		FPlatformMisc::RequestExit(false);
+		return false;
+	}));
+}
+

@@ -56,7 +56,8 @@ namespace XGearCCCfg
 	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組（見え 4 のとき HUD の字はすべてこれ = HudFont / HudFontLight もこれを返す）= xgear.CCHudFontSet（1 A・2 B・3 C・0 = 前の書体）。
 	//    Face 0 = 字（欧字 斜めの SemiBold + 日本語 Medium）/ 1 = 名札の細い字（欧字 Light + 日本語 Light）/ 2 = 数字（欧字 斜めの Bold だけ）。無い = 前の書体へ落ちる（1 回 🔴）
 	int32 HudFontSet();
-	class UFont* HudFontOfSet(int32 Set, int32 Face);
+	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
+	float HudFaceDy(int32 Set, int32 Face);             // 字の縦の位置を書体 A にそろえる（em・字の上の端に足す・xgear.CCHudFaceDy 0 = 0）
 
 	// ---- 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ・ジャマーの強化・進む壁（サーバーの規則が読む = 手元の見えは GameState::Rule5t を読む）----
 	int32 Skill5t();                    // xgear.CC5t（ビット 1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う・既定 15・0 = b272 の振る舞い）

@@ -55,7 +55,7 @@ namespace
 	}
 }
 
-void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 6); }   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
+void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 7); }   // 🔴 2026-11-25: 組 7 = Ric の割り当て（Kanit + IBM Plex）   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
 bool UXGearCCHudWidget::BlurOn() { return GXGearCCHudBlur != 0 && GXGearCCHudBlurStr > 0.f; }
 int32 UXGearCCHudWidget::FontSet() { return GFontSet; }
 
@@ -95,7 +95,7 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face)
 	const TSharedRef<FSlateFontMeasure> Fm = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	const FSlateFontInfo Fi = FontOf(Px, 0, Face);
 	const FVector2D Sz = Fm->Measure(S, Fi, 1.f);
-	if (Face != 2) { return FVector2f(float(Sz.X), float(Sz.Y)); }
+	if (Face < 2) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
@@ -381,6 +381,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		{
 			if (T.Face != 1 || T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
 			const float PxS = T.Px * Inv;
+			const float DyS = XGearCCCfg::HudFaceDy(GFontSet, 1) * PxS;   // 字の縦の位置を書体 A にそろえる
 			const FSlateFontInfo FiS = FontOf(PxS, 0, 1);
 			float Xs = T.Pos.X * Inv;
 			if (T.Align != 0)
@@ -388,7 +389,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 				const float WdS = float(Fm->Measure(T.S, FiS, 1.f).X);
 				Xs -= (T.Align == 1) ? WdS * 0.5f : WdS;
 			}
-			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xs + 1.f * Inv, T.Pos.Y * Inv + 1.f * Inv))), T.S, FiS, ESlateDrawEffect::None,
+			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xs + 1.f * Inv, T.Pos.Y * Inv + 1.f * Inv + DyS))), T.S, FiS, ESlateDrawEffect::None,
 										FLinearColor(0.f, 0.f, 0.01f, 0.8f * T.Col.A));
 			bAnyName = true;
 		}
@@ -398,17 +399,18 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 			if (T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
 			const float PxL = T.Px * Inv;
 			const FSlateFontInfo Fi = FontOf(PxL, (T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1), T.Face);
-			if (T.Face == 2)
+			const float Dy = XGearCCCfg::HudFaceDy(GFontSet, T.Face) * PxL;   // 🔴 2026-11-25: 字の縦の位置を書体 A（Tomorrow）にそろえる（Kanit は 0.15 字ぶん下にある）
+			if (T.Face >= 2)
 			{
 				// 🔴 β P2（§5u-2）: 数字の字 = 桁は同じ幅の升（候補の 3 書体とも数字の幅がそろわない = 時計や点が桁で揺れる・Slate は等幅の数字の機能を選べない）
 				TArray<float> Adv, Ink;
-				const float Tot = DigitLayout(Fm, T.S, FontOf(PxL, 0, 2), &Adv, &Ink);
+				const float Tot = DigitLayout(Fm, T.S, FontOf(PxL, 0, T.Face), &Adv, &Ink);
 				float X0 = T.Pos.X * Inv - ((T.Align == 1) ? Tot * 0.5f : (T.Align == 2 ? Tot : 0.f));
 				for (int32 i = 0; i < T.S.Len(); ++i)
 				{
 					const TCHAR C = T.S[i];
 					const float Xc = IsDigit(C) ? X0 + (Adv[i] - Ink[i]) * 0.5f : X0;   // 升の真ん中に置く
-					FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xc, T.Pos.Y * Inv))), FString(1, &C), Fi, ESlateDrawEffect::None, T.Col);
+					FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xc, T.Pos.Y * Inv + Dy))), FString(1, &C), Fi, ESlateDrawEffect::None, T.Col);
 					X0 += Adv[i];
 				}
 				continue;
@@ -419,7 +421,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 				const float Wd = float(Fm->Measure(T.S, FontOf(PxL, 0, T.Face), 1.f).X);
 				X -= (T.Align == 1) ? Wd * 0.5f : Wd;
 			}
-			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv))), T.S, Fi, ESlateDrawEffect::None, T.Col);
+			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, T.Col);
 		}
 	}
 	return L;

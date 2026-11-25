@@ -35,7 +35,7 @@ struct FXGearCCHudPlate
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
-struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
+struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; };   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit）   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; };
 struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList

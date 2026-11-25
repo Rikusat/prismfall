@@ -21,7 +21,8 @@ using namespace XGearCC;
 // ════ CFG（-1 = XGearCCTuning の値）════
 static int32 GXGearCCHudLook = 6;   // 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）= Ric のガラスの板で組んだ見え（戻す = 5）。下の行 = 見え 5 の時の覚え書き →   // 🔴 β P2（Ric 2026-11-24・docs/78 §5v + お手本の配置）: お手本の配置のガラスの見えを既定に（推し・戻す = xgear.CCHudLook 4 = §5u のガラス / 3 = 部品の見え）
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
-	TEXT("CC: 試合の HUD の見え（5 = 既定 = お手本の配置のガラスの見え〔§5v = 左下と右下もガラス・帯は印と動き・名札は画面の内・配置は hud_goal_ref.png〕/ 4 = ガラスの見え〔§5u〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
+	TEXT("CC: 試合の HUD の見え（6 = 既定 = Ric のガラスの板〔docs/94 §2.8 の追記 2・docs/92 §8.7・Ric 2026-11-25 = 100 点中 150 点〕/ 5 = お手本の配置のガラスの見え〔§5v = 左下と右下もガラス・帯は印と動き・名札は画面の内・配置は hud_goal_ref.png〕"
+	     "/ 4 = ガラスの見え〔§5u〕/ 3 = 部品の見え〔docs/94〕/ 2 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え）"));
 static int32 GXGearCCFxLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
 	TEXT("CC: 効果の見え（2 = 既定 = Niagara の効果〔砲口・当たり・撃破〕+ 帯と見せ弾は 1 の形 / 1 = 面と筋だけ・カメラの近くで細く / 0 = 最初）"));
@@ -396,15 +397,35 @@ static UFont* HudFontLightBase()
 }
 
 // 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組の候補（Google Fonts の OFL・ready が Content/XGearFonts/cand へ写す）
-static int32 GXGearCCHudFontSet = 1;
+static int32 GXGearCCHudFontSet = 7;
 static FAutoConsoleVariableRef CVarXGearCCHudFontSet(TEXT("xgear.CCHudFontSet"), GXGearCCHudFontSet,
-	TEXT("CC β P2: 見え 4 の書体の組（1 = A Tomorrow + M PLUS 1p〔既定 = CC の推し〕/ 2 = B Chakra Petch + Zen Kaku Gothic New / 3 = C Barlow Semi Condensed + BIZ UDPGothic / 0 = 前の書体 Roboto + Noto Sans JP）"
-	     "・🔴 docs/78 §5w-1 の候補 4 = D Kanit + M PLUS 1p / 5 = E IBM Plex Sans Condensed + IBM Plex Sans JP / 6 = F Titillium Web + M PLUS 1p"));
-int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 6); }
+	TEXT("CC: 見え 4 以上の書体の組（7 = 既定 = Ric の割り当て 2026-11-25〔docs/78 §5z〕= 得点・試合時間・上の大きな数字・決着の点数 = Kanit / ほか = IBM Plex Sans Condensed + IBM Plex Sans JP）"
+	     "/ 1 = A Tomorrow + M PLUS 1p〔前の既定〕/ 2 = B Chakra Petch + Zen Kaku Gothic New / 3 = C Barlow Semi Condensed + BIZ UDPGothic / 0 = 前の書体 Roboto + Noto Sans JP"
+	     "・docs/78 §5w-1 の候補 4 = D Kanit + M PLUS 1p / 5 = E IBM Plex Sans Condensed + IBM Plex Sans JP / 6 = F Titillium Web + M PLUS 1p"));
+// 🔴 2026-11-25: 書体ごとの字の縦の位置を書体の組 1（Tomorrow = 見え 5 / 6 の置き方を決めた書体）にそろえる（em = 字の大きさの比・字の上の端に足す）。
+//    測り = 字「0123456789HKLMNT」の墨の上下の真ん中（PIL・字の上の線 = 書体の ascender から）。Tomorrow 0.632 / Kanit 0.778 / IBM Plex Condensed 0.676 em
+//    = そろえないと Kanit の数字は 0.15 字ぶん下へ（時計の大きさで約 6 px）= 得点の帯の色の部分の下から出る
+static int32 GXGearCCHudFaceDy = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudFaceDy(TEXT("xgear.CCHudFaceDy"), GXGearCCHudFaceDy,
+	TEXT("CC: 書体ごとの字の縦の位置を書体 A（Tomorrow）にそろえる（1 = 既定 / 0 = そろえない = 書体の線のまま）"));
+int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 7); }
+float HudFaceDy(int32 Set, int32 Face)
+{
+	if (GXGearCCHudFaceDy == 0) { return 0.f; }
+	static const float Dy[7][3] = { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { -0.0105f, -0.0105f, -0.0105f }, { -0.018f, -0.019f, -0.0175f },
+	                                { -0.1505f, -0.1465f, -0.1465f }, { -0.0445f, -0.0445f, -0.0445f }, { -0.167f, -0.159f, -0.1705f } };
+	Set = FMath::Clamp(Set, 0, 7);
+	Face = FMath::Clamp(Face, 0, 3);
+	if (Set == 7) { return Face == 3 ? Dy[4][2] : Dy[5][Face]; }
+	return Dy[Set][FMath::Min(Face, 2)];
+}
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
-	Set = FMath::Clamp(Set, 0, 6);
-	Face = FMath::Clamp(Face, 0, 2);
+	Set = FMath::Clamp(Set, 0, 7);
+	Face = FMath::Clamp(Face, 0, 3);
+	// 🔴 Ric 2026-11-25（docs/78 §5z）: 組 7 = 字の種類 0〜2 は E（IBM Plex Sans Condensed + IBM Plex Sans JP）/ 3（大きな数字）は D の数字（Kanit 斜めの Bold）
+	if (Set == 7) { return Face == 3 ? HudFontOfSet(4, 2) : HudFontOfSet(5, Face); }
+	if (Face == 3) { Face = 2; }   // ほかの組の大きな数字 = その組の数字の字
 	if (Set == 0) { return Face == 1 ? HudFontLightBase() : HudFontBase(); }
 	static UFont* GSet[7][3] = {};
 	static bool bTried[7][3] = {};

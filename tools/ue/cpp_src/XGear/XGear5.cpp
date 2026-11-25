@@ -4,6 +4,7 @@
 #include "Modules/ModuleManager.h"
 
 void XGearCvarWitnessRun();   // XGearPlatform.cpp（引数 -XGearCvarWitness=<ファイル> が無ければ何もしない）
+void XGearCvarWitnessLateRun();   // XGearPlatform.cpp（引数 -XGearCvarWitnessLate=<ファイル> が無ければ何もしない = -ExecCmds の道の証人・2026-11-25）
 
 class FXGear5Module : public FDefaultGameModuleImpl
 {
@@ -11,6 +12,7 @@ public:
 	virtual void StartupModule() override
 	{
 		FCoreDelegates::OnPostEngineInit.AddStatic(&XGearCvarWitnessRun);
+		FCoreDelegates::OnPostEngineInit.AddStatic(&XGearCvarWitnessLateRun);
 	}
 };
 

@@ -33,6 +33,7 @@ public:
 	AXGearCCGameMode();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;   // 🔴 2026-11-25（監査役の弱い所 ②）: 撮るリグの途中で終わったら控えた cvar と時間を戻す
 	virtual FString PerfSectionName() const override { return TEXT("cc"); }
 	void VfxDo(const FString& What);   // docs/93 P1: 撮るリグ（xgear.CCVfxDo）= 製品の道で倒す・撃つ
 	static AXGearCCGameMode* Get(const UWorld* W);
@@ -140,6 +141,15 @@ private:
 	int32 ShotStep = 0, ShotMask = 0, ShotEvN[6] = { 0, 0, 0, 0, 0, 0 }, ShotPrevCv[6] = { 1, 1, 1, 1, 1, 1 }, ShotPrevFields = 0;
 	float ShotPrevFire = -1.f;
 	FString ShotName, ShotEvName;
+	// 🔴 2026-11-25（監査役 2026-11-25 の弱い所 3 つ）: ① 口の番号は始めに覚える ② 戻す値は GameMode の持ち物 + EndPlay で戻す ③ 戻すときに優先度を上げたまま残さない
+	int32 ShotMode = 0;                   // 始めた時の xgear.CCShotPair（途中で cvar を変えても別の枝へ落ちない）
+	int32 ShotMenuDone = 0;               // xgear.CCShotMenus: 撮った画面（ビット）
+	TArray<FString> ShotSavedName, ShotSavedVal;
+	TArray<uint32> ShotSavedBy;           // 控えた時の優先度（ECVF_SetBy の値）
+	float ShotPrevDil = 1.f;
+	bool bShotFrozen = false;
+	void ShotApply(const FString& Kv);     // "名前=値;名前=値" を置く（前の値と優先度を控える）
+	void ShotRestore();                    // 控えた値へ戻す（元が Console より下 = Console の層を外す = Unset）
 	float ShotEndT = 0.f, ShotLastEvT = -99.f, ShotEvDue = -1.f, ShotPrevKill = 0.f;
 	uint8 ShotPrevSerial = 0, ShotPrevStatus = 0;
 	bool bShotPrevDead = false, bShotEvInit = false;
