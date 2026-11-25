@@ -1014,14 +1014,16 @@ void AXGearCCBoardView::ApplyKitAssets()
 			NColBOn += It->GetActorEnableCollision() ? 1 : 0;
 			BitC = Bc;
 			DefMaskC = Dm;
-			if (!Probe && It->Tags.Contains(FName(TEXT("CCK_HALOCOL_SPAN")))) { Probe = *It; }
+			// 読み戻しの箱 = 繋ぎの箱（印 CCK_HALOCOL_SPAN）が在ればそれ・無ければ最初の箱（🔴 2026-11-26: 繋ぎ H2 を外して梁を延ばした = 印の箱が無くなり、線を引かずに黙っていた）
+			if (It->Tags.Contains(FName(TEXT("CCK_HALOCOL_SPAN"))) && !(Probe && Probe->Tags.Contains(FName(TEXT("CCK_HALOCOL_SPAN"))))) { Probe = *It; }
+			else if (!Probe) { Probe = *It; }
 		}
 		if (NColB > 0)
 		{
 			// 読み戻し（繋ぎの箱 1 つ = 道の上の高さ 7.65〜12 m に他の当たりは無い）: 箱の厚みの外 3 m から芯へ水平の線を 3 通り =
 			//    有効なら Pawn のチャンネルは箱で止まる / 🔴 弾と同じ問い（物の種類 WorldStatic・WorldDynamic・Pawn = XGearCCCombat の線）と Visibility（床の読み・bot の目・見通し）は素通り
 			//    （監査役 2026-11-26 X-1 = 弾の道を測っていなかった = Visibility の素通りは弾の証人にならない）
-			FString ProbeS = TEXT("繋ぎの箱が無い");
+			FString ProbeS = TEXT("箱が無い");
 			if (Probe)
 			{
 				const FVector C = Probe->GetActorLocation();
@@ -1030,19 +1032,26 @@ void AXGearCCBoardView::ApplyKitAssets()
 				const FVector S0 = C - Rt * (Half + 300.f);
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCHaloColProbe), false);
 				FHitResult Hp, Hv, Hs;
-				const bool bPawn = GetWorld()->LineTraceSingleByChannel(Hp, S0, C, ECC_Pawn, Q) && Hp.GetActor() == Probe;
-				const bool bVis = GetWorld()->LineTraceSingleByChannel(Hv, S0, C, ECC_Visibility, Q) && Hv.GetActor() == Probe;
+				// 当たった相手が「ハローの当たりの箱のどれか」（隣の列の箱が手前に在ることがある = 外の列の箱へ内から引くと内の列の箱で止まる）
+				auto IsHaloBox = [](const AActor* HA)
+				{
+					if (!HA) { return false; }
+					for (const FName& T2 : HA->Tags) { if (T2.ToString().StartsWith(TEXT("CCK_COLBIT_"))) { return true; } }
+					return false;
+				};
+				const bool bPawn = GetWorld()->LineTraceSingleByChannel(Hp, S0, C, ECC_Pawn, Q) && IsHaloBox(Hp.GetActor());
+				const bool bVis = GetWorld()->LineTraceSingleByChannel(Hv, S0, C, ECC_Visibility, Q) && IsHaloBox(Hv.GetActor());
 				FCollisionObjectQueryParams Obj;
 				Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 				Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
 				Obj.AddObjectTypesToQuery(ECC_Pawn);
-				const bool bShot = GetWorld()->LineTraceSingleByObjectType(Hs, S0, C, Obj, Q) && Hs.GetActor() == Probe;
+				const bool bShot = GetWorld()->LineTraceSingleByObjectType(Hs, S0, C, Obj, Q) && IsHaloBox(Hs.GetActor());
 				const bool bOnNow = Probe->GetActorEnableCollision();
 				ProbeS = FString::Printf(TEXT("Pawn の線 %s・弾の線（物の種類）%s・Visibility の線 %s %s"), bPawn ? TEXT("止まる") : TEXT("素通り"),
 				                         bShot ? TEXT("止まる") : TEXT("素通り"), bVis ? TEXT("止まる") : TEXT("素通り"),
 				                         (bPawn == bOnNow && !bVis && !bShot) ? TEXT("✅") : TEXT("🔴 応答が決まりと違う"));
 			}
-			UE_LOG(LogTemp, Warning, TEXT("[CC-HALOCOL] ハローの梁と繋ぎの当たりの箱 有効 %d / 在る %d（ビット %d・xgear.CCKitAsset %d・既定 %d）｜ 繋ぎの箱の読み戻し: %s"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HALOCOL] ハローの梁と繋ぎの当たりの箱 有効 %d / 在る %d（ビット %d・xgear.CCKitAsset %d・既定 %d）｜ 箱の読み戻し: %s"),
 			       NColBOn, NColB, BitC, GXGearCCKitAsset, DefMaskC, *ProbeS);
 		}
 		else if (IsKitBoard())
