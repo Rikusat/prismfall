@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
-"""xgear_ui_bleed_screen.py — 「はみ出しと要らない光」の監査の画面の段（Ric 2026-11-25）。呼ぶ口 = tools/ui/xgear_ui_bleed.py --screen <dir> [--expect-bad U88]
+"""xgear_ui_bleed_screen.py — 「はみ出しと要らない光」の監査の画面の段（Ric 2026-11-25）。呼ぶ口 = tools/ui/xgear_ui_bleed.py --screen <dir> [--expect-bad U88:near,U81:far,TXT:near]
 
-入力 = 時間を止めた同じランの枚（xgear.CCShotPair 7）と、同じランのログ（<dir>/ue.log の [CC-HUD-RECT]）:
-  au_all_<瞬間>.png  全部を描いた / au_h<k>_<瞬間>.png  部品の群 k を隠した / au_g0・au_g1  スキルの枠の外の「使える光」無し・有り / au_c・au_c2  HUD なし 2 枚
+入力 = 時間を止めた同じランの枚（xgear.CCShotPair 7 / 9）と、同じランのログ（<dir>/ue.log の [CC-HUD-RECT]）:
+  au_all_<瞬間>.png 全部 / au_all2_<瞬間>.png 全部の 2 枚目 / au_h<k>_<瞬間>.png 群 k を隠した / au_g0・au_g1 スキルの枠の外の「使える光」無し・有り / au_c・au_c2 HUD なし 2 枚
+  瞬間 = 試合の中（m_*・s_*・e_*）と導線の画面（r_title・r_setup・r_settings・r_role・r_result = xgear.CCShotMenus）。導線の画面は 1 枚ずつ判定する（世界は止めた絵か暗い幕の下 = 揺れが小さい）
+群 = 0〜10 部品（U81 … U72/U73・窓の中の印）/ 11 字（板の中）/ 12 中身（板の中の棒・線・弧・印）。11・12 の決めた形 = 板の和（部品・ガラスの板・入れ物の箱）
 測る物（瞬間ごと・群ごと）:
-  その群が画面へ描いた画素 = |全部 − 隠した| > DIFF。決めた形 = 記録の箱に置いた部品の芯（不透明度 ≥ 0.5〔U72・U73 は 0.2〕）+ GROW_S 画素（スキルの枠 = 枠の外の輪郭の内側全部・窓の中の印 = 窓の箱）。
-  はみ出し = 決めた形の外に在る差の画素の数と最大の差。証人 = 決めた形の内の差の画素（0 = 描かれていない = 通さない）。床 = HUD なし 2 枚の差の画素。
-  「使える光」= |有り − 無し| の画素のうち、スキルの枠の決めた形の外に在る数（= 枠の外へ描く光の量）。
+  その群が描いた画素 = min(|全部 − 隠した|, |全部 2 − 隠した|) > DIFF（全部を描いた 2 枚のどちらとも違う画素 = 世界の揺れを落とす）
+  近い はみ出し = 決めた形（芯 + GROW_S）の外・形から BAND 画素までの帯（ほかの板のぼかしの箱と、部品の群 0〜9 ではほかの板の決めた形を除く = 隠した板の光を拾って変わる所）
+  遠い光 = 帯の外・形から FAR 画素まで・その群を描くと明るくなる画素（光 = 足される明るさ）
+  判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）/ 導線の画面 = 1 枚で判定。証人 = 決めた形の内の差の画素（0 = 描かれていない = 通さない）
+入れ物の箱の確かめ（ログの記録だけ）: 字の行（cont = C<n>）の幅 = 測った幅が入れ物の箱の左右の内か（❌）・字の墨の高さの見積もりが上下の内か（⚠ = 見積もり）
 """
 import glob
 import os
@@ -19,13 +23,15 @@ from PIL import Image, ImageDraw, ImageFilter
 import xgear_ui_bleed as B
 
 DIFF = 10        # 差と数える大きさ（0〜255・色の差の最大）
-GROW_S = 3       # 画面の段の決めた形 = 芯 + この画素（描く位置の端数と補間の分）
+GROW_S = 3       # 決めた形 = 芯 + この画素（描く位置の端数と補間の分）
 TOL = 0          # 許すはみ出しの画素（0 = 1 画素も許さない）
-BAND = 24        # はみ出しを数える帯 = 決めた形の外の、この画素までの近く。🔴 時間を止めても世界は少し揺れる（TAA・粒 = HUD なし 2 枚の差が 0 でない）
-                 #   = 部品から離れた所の差は世界の揺れ（別に数えて出す）。帯の中の床 = HUD なし 2 枚の差を同じ帯で数える
+BAND = 24        # 近い はみ出しを数える帯（決めた形の外のこの画素まで）
+FAR = 120        # 遠い光を数える帯（帯の外・決めた形からこの画素まで）
 GROUPS = [(0, "U81", ("U81",)), (1, "U83", ("U83",)), (2, "U84", ("U84",)), (3, "U85", ("U85",)), (4, "U86", ("U86",)), (5, "U87", ("U87",)), (6, "U88", ("U88",)),
-          (7, "U89", ("U89", "DISC89")), (8, "U51", ("U51",)), (9, "U72/U73", ("U72", "U73")), (10, "窓の中の印", ("WIN85", "WIN86", "TAB86"))]
-RECT_RE = re.compile(r"\[CC-HUD-RECT\] (\S+) id=(\S+) kind=(\S+) x=(-?[\d.]+) y=(-?[\d.]+) w=(-?[\d.]+) h=(-?[\d.]+)")
+          (7, "U89", ("U89", "DISC89")), (8, "U51", ("U51",)), (9, "U72/U73", ("U72", "U73")), (10, "窓の中の印", ("WIN85", "WIN86", "TAB86")),
+          (11, "TXT", None), (12, "CNT", None)]
+LABEL = {"TXT": "字（板の中）", "CNT": "中身（板の中の棒・線・弧・印）"}
+ROW_RE = re.compile(r"\[CC-HUD-RECT\] (\S+) id=(\S+) kind=(\S+) x=(-?[\d.]+) y=(-?[\d.]+) w=(-?[\d.]+) h=(-?[\d.]+)(.*)$")
 
 
 def rgb(p):
@@ -36,8 +42,12 @@ def dmax(a, b):
     return np.abs(a - b).max(axis=2)
 
 
+def lum(a):
+    return a[..., 0] * 0.30 + a[..., 1] * 0.55 + a[..., 2] * 0.15
+
+
 def grow(m, n):
-    """形を n 画素広げる（四角の広げ）。🔴 PIL の MaxFilter は窓が大きいと遅い（窓 55 で 1 回 10 秒ほど = 1 本の読みが 6 分を越えた）= 窓 3 を n 回（同じ結果）"""
+    """形を n 画素広げる（四角の広げ）。🔴 PIL の MaxFilter は窓が大きいと遅い = 窓 3 を n 回（同じ結果）"""
     if n <= 0:
         return m
     im = Image.fromarray(np.where(m, 255, 0).astype(np.uint8), "L")
@@ -55,130 +65,236 @@ def paste(mask, sub, x, y):
         mask[y0:y1, x0:x1] |= sub[y0 - y:y1 - y, x0 - x:x1 - x]
 
 
+def box_mask(shape_hw, x, y, w, h):
+    m = np.zeros(shape_hw, bool)
+    paste(m, np.ones((max(1, int(np.ceil(h)) + 1), max(1, int(np.ceil(w)) + 1)), bool), x, y)
+    return m
+
+
+_SKILL = {}
+
+
 def skill_shape(S):
     """スキルの枠の決めた形 = 枠の絵（一辺 S に置く）の外の輪郭の内側全部（枠 + 穴 = 絵と暗い板はここに描く）"""
-    t = B.resize(B.load("T_CC_U51"), S, S)
-    solid = t[..., 3] >= B.CORE
-    h, w = solid.shape
-    m = np.zeros((h + 2, w + 2), np.uint8)
-    m[1:-1, 1:-1] = np.where(solid, 255, 0)
-    mi = Image.fromarray(m, "L").copy()
-    ImageDraw.floodfill(mi, (0, 0), 128)
-    return np.asarray(mi)[1:-1, 1:-1] != 128
+    k = round(S, 2)
+    if k not in _SKILL:
+        t = B.resize(B.load("T_CC_U51"), S, S)
+        solid = t[..., 3] >= B.CORE
+        h, w = solid.shape
+        m = np.zeros((h + 2, w + 2), np.uint8)
+        m[1:-1, 1:-1] = np.where(solid, 255, 0)
+        mi = Image.fromarray(m, "L").copy()
+        ImageDraw.floodfill(mi, (0, 0), 128)
+        _SKILL[k] = np.asarray(mi)[1:-1, 1:-1] != 128
+    return _SKILL[k]
+
+
+_PART = {}
 
 
 def shape_of(rows, shape_hw):
-    """記録の箱の行（id, kind, x, y, w, h）の並び → 決めた形（芯のまま・広げる前）"""
+    """記録の箱の行 → 決めた形（芯のまま・広げる前）。blur・text の行は形にしない"""
     m = np.zeros(shape_hw, bool)
-    for uid, kind, x, y, w, h in rows:
-        if kind == "blur":
+    for r in rows:
+        uid, kind, x, y, w, h = r["id"], r["kind"], r["x"], r["y"], r["w"], r["h"]
+        if kind in ("blur", "text") or w <= 0 or h <= 0:
             continue
-        if kind == "win":
-            if uid == "DISC89":      # 円
-                yy, xx = np.mgrid[0:int(np.ceil(h)) + 1, 0:int(np.ceil(w)) + 1]
-                paste(m, np.hypot(xx - w / 2.0, yy - h / 2.0) <= w / 2.0, x, y)
-            else:
-                paste(m, np.ones((int(np.ceil(h)) + 1, int(np.ceil(w)) + 1), bool), x, y)
+        if kind == "win" and uid == "DISC89":      # 円
+            yy, xx = np.mgrid[0:int(np.ceil(h)) + 1, 0:int(np.ceil(w)) + 1]
+            paste(m, np.hypot(xx - w / 2.0, yy - h / 2.0) <= w / 2.0, x, y)
+        elif kind in ("win", "glass", "cont"):
+            paste(m, np.ones((int(np.ceil(h)) + 1, int(np.ceil(w)) + 1), bool), x, y)
         elif kind == "skill":
             paste(m, skill_shape(w), x, y)
         else:
-            img, ox, oy = B.render_part(uid, w, h)
-            core, _ = B.core_mask(img, 0, B.core_thr(uid))
+            key = (uid, round(w, 2), round(h, 2))
+            if key not in _PART:
+                img, ox, oy = B.render_part(uid, w, h)
+                core, _ = B.core_mask(img, 0, B.core_thr(uid))
+                _PART[key] = (core, ox, oy)
+            core, ox, oy = _PART[key]
             paste(m, core, x - ox, y - oy)
     return m
 
 
-def run(d, selftest=False, expect_bad=None):
-    logp = os.path.join(d, "ue.log")
+def parse_rows(logp):
     rects = {}
     for ln in open(logp, encoding="utf-8", errors="replace"):
-        mm = RECT_RE.search(ln)
-        if mm:
-            rects.setdefault(mm.group(1), []).append((mm.group(2), mm.group(3)) + tuple(float(mm.group(i)) for i in range(4, 8)))
-    # 🔴 陰性対照の枚は名前の頭に NEG_ を付ける（監査役 2026-11-25 = 置き場から出すと陽性の枚と見分けられない）= 撮るリグ（run_glass.sh）が xgear.CCHudAuditBad の入ったランの枚を付け替える
+        mm = ROW_RE.search(ln)
+        if not mm:
+            continue
+        r = {"id": mm.group(2), "kind": mm.group(3), "x": float(mm.group(4)), "y": float(mm.group(5)), "w": float(mm.group(6)), "h": float(mm.group(7))}
+        rest = mm.group(8)
+        for k in ("cont", "face", "s"):
+            m2 = re.search(r"\b%s=(\S+)" % k, rest)
+            if m2:
+                r[k] = m2.group(1)
+        rects.setdefault(mm.group(1), []).append(r)
+    return rects
+
+
+def text_fit(rows):
+    """入れ物の箱の確かめ: 字の行（cont = C<n>）が入れ物の箱の内か。返り = (確かめた字の数, 左右の ❌ の並び, 上下の ⚠ の並び)"""
+    conts = {r["id"]: r for r in rows if r["kind"] == "cont"}
+    n, bad_h, warn_v = 0, [], []
+    for r in rows:
+        if r["kind"] != "text" or r.get("cont", "-") in ("-", None) or r.get("cont") not in conts:
+            continue
+        c = conts[r["cont"]]
+        n += 1
+        x0, x1 = r["x"], r["x"] + r["w"]
+        over_l, over_r = (c["x"] + 1.0) - x0, x1 - (c["x"] + c["w"] - 1.0)
+        if over_l > 0 or over_r > 0:
+            bad_h.append("%s（入れ物 %s・左 %+.1f / 右 %+.1f px）" % (r.get("s", "?").replace("_", " "), r["cont"], max(0.0, over_l), max(0.0, over_r)))
+        jp = any(ord(ch) > 0x2FFF for ch in r.get("s", ""))
+        top, bot = r["y"] + r["h"] * (0.17 if jp else 0.26), r["y"] + r["h"] * (1.10 if jp else 1.00)   # 字の墨の上下の見積もり（書体 A にそろえた後・日本語は広く）
+        ov_t, ov_b = (c["y"] - 1.0) - top, bot - (c["y"] + c["h"] + 1.0)
+        if ov_t > 0 or ov_b > 0:
+            warn_v.append("%s（入れ物 %s・上 %+.1f / 下 %+.1f px）" % (r.get("s", "?").replace("_", " "), r["cont"], max(0.0, ov_t), max(0.0, ov_b)))
+    return n, bad_h, warn_v
+
+
+def run(d, selftest=False, expect_bad=None):
+    logp = os.path.join(d, "ue.log")
+    rects = parse_rows(logp)
+    # 🔴 陰性対照の枚は名前の頭に NEG_（撮るリグ run_glass.sh が xgear.CCHudAuditBad の入ったランの枚を付け替える）
     pre = "NEG_" if glob.glob(os.path.join(d, "NEG_au_all_*.png")) else ""
     P = lambda nm: os.path.join(d, pre + nm)   # noqa: E731
     alls = sorted(g for g in glob.glob(P("au_all_*.png")) if not os.path.basename(g).startswith(pre + "au_all2_"))
     if not alls:
         print("[UI-BLEED] ❌ 枚が無い（au_all_*.png）: %s" % d)
         return 1
-    tot = {g[1]: [0, 0, 0, 0, 0, 0] for g in GROUPS}   # 群 → [瞬間の数, 内の画素, 帯の中の外の画素, その最大の差, 帯より遠い差の画素（世界の揺れ）, 帯の中の床]
-    glow = [0, 0, 0]                                 # 使える光: [瞬間の数, 枠の外の差の画素, 最大の差]
-    # 🔴 判定 = 居座る画素: 本物のはみ出しは、部品が同じ所に在る限り毎回同じ画素に出る。世界の揺れ（粒・弾・TAA）は瞬間ごとに別の画素に出る
-    #    = 群ごとに「外の差の画素」を瞬間をまたいで重ね、2 つ以上の瞬間で同じ画素に出た物だけを はみ出し と数える。合計（揺れ込み）も並べて出す
-    stay = {g[1]: None for g in GROUPS}
-    floor_px = 0
-    nbad_rows = 0
+    # 集め方: 試合の中の瞬間は 1 つに集める（居座る画素 = 2 瞬間以上）/ 導線の画面は 1 枚ずつ
+    sets = {}
     for pa in alls:
         name = os.path.basename(pa)[len(pre + "au_all_"):-4]
-        A = rgb(pa)
-        rows = rects.get("au_all_" + name, [])
-        pc, pc2 = P("au_c_%s.png" % name), P("au_c2_%s.png" % name)
-        FL = (dmax(rgb(pc), rgb(pc2)) > DIFF) if os.path.exists(pc) and os.path.exists(pc2) else None
-        fl = int(FL.sum()) if FL is not None else -1
-        floor_px = max(floor_px, fl)
-        line = []
-        # 🔴 全部の部品の決めた形の和 = 隣の板のぼかしが、この板の光を拾って変わる所（隣の板の内）は「はみ出し」に数えない（どの形の外でもない）
-        union = grow(shape_of([r for r in rows if r[1] != "blur"], A.shape[:2]), GROW_S)
-        pa2 = P("au_all2_%s.png" % name)
-        A2 = rgb(pa2) if os.path.exists(pa2) else None
+        sets.setdefault(name if name.startswith("r_") else "試合の中", []).append(name)
+    verdict_bad = []   # (集め方, 群, 近い / 遠い)
+    glow_tot = [0, 0]
+    fit_tot = [0, 0, 0]
+    floor_px = 0
+    measured_any = 0
+    for sname, names in sets.items():
+        tot = {g[1]: [0, 0, 0, 0, 0, 0, 0] for g in GROUPS}   # 瞬間の数・内・近い外・近い最大の差・遠い光・帯の床・帯より遠い差
+        stay_n = {g[1]: None for g in GROUPS}
+        stay_f = {g[1]: None for g in GROUPS}
+        glow_stay = None
+        print("== %s（%d 枚）" % (sname, len(names)))
+        for name in names:
+            A = rgb(P("au_all_%s.png" % name))
+            rows = rects.get("au_all_" + name, [])
+            pc, pc2 = P("au_c_%s.png" % name), P("au_c2_%s.png" % name)
+            FL = (dmax(rgb(pc), rgb(pc2)) > DIFF) if os.path.exists(pc) and os.path.exists(pc2) else None
+            fl = int(FL.sum()) if FL is not None else -1
+            floor_px = max(floor_px, fl)
+            pa2 = P("au_all2_%s.png" % name)
+            A2 = rgb(pa2) if os.path.exists(pa2) else None
+            LA, LA2 = lum(A), (lum(A2) if A2 is not None else None)
+            plates = [r for r in rows if r["kind"] not in ("blur", "text")]
+            union = shape_of(plates, A.shape[:2])
+            union_g = grow(union, GROW_S)
+            blurs = [r for r in rows if r["kind"] == "blur"]
+            line = []
+            for bit, label, ids in GROUPS:
+                ph = P("au_h%d_%s.png" % (bit, name))
+                if not os.path.exists(ph):
+                    continue
+                if ids is None:
+                    if label == "TXT" and not any(r["kind"] == "text" for r in rows):
+                        continue
+                    core = union
+                else:
+                    mine = [r for r in rows if r["id"] in ids]
+                    if not mine:
+                        continue
+                    core = shape_of(mine, A.shape[:2])
+                Hk = rgb(ph)
+                dk = dmax(A, Hk)
+                inc = LA - lum(Hk)
+                if A2 is not None:
+                    dk = np.minimum(dk, dmax(A2, Hk))
+                    inc = np.minimum(inc, LA2 - lum(Hk))
+                foot = dk > DIFF
+                shp = grow(core, GROW_S)
+                # ほかの板のぼかしの箱（この群の形に触れない物）= 隠した板の光を拾って変わる所 = 数えない
+                bex = np.zeros(A.shape[:2], bool)
+                for r in blurs:
+                    bm = box_mask(A.shape[:2], r["x"], r["y"], r["w"], r["h"])
+                    if not (bm & shp).any():
+                        bex |= bm
+                # 🔴 部品の群（0〜9）= ほかの板の決めた形の内も数えない（前の版と同じ）: 隣の板のぼかしは箱の外の画素も読む（ぼかしの幅）= 板の縁が
+                #    この板の光を拾って変わる（見え 6 の U83 の上の縁 = 隠した U81 の光）。窓の中の印（10）は板の上へ出る形も はみ出し = 除かない（監査役 2026-11-25）
+                #    字と中身（11・12）は決めた形が板の和 = 除く物が無い
+                if ids is not None and bit != 10:
+                    bex = bex | union_g
+                g_band = grow(core, GROW_S + BAND)
+                band = g_band & ~shp & ~bex
+                farz = grow(core, GROW_S + FAR) & ~g_band & ~bex
+                near = foot & band
+                farl = (inc > DIFF) & farz
+                inside = int((foot & shp).sum())
+                t = tot[label]
+                t[0] += 1; t[1] += inside; t[2] += int(near.sum()); t[3] = max(t[3], int(dk[near].max()) if near.any() else 0)
+                t[4] += int(farl.sum()); t[5] += int((FL & band).sum()) if FL is not None else 0; t[6] += int((foot & ~g_band).sum())
+                stay_n[label] = near.astype(np.uint8) if stay_n[label] is None else stay_n[label] + near
+                stay_f[label] = farl.astype(np.uint8) if stay_f[label] is None else stay_f[label] + farl
+                if near.any() or farl.any() or inside == 0:
+                    line.append("%s 近い %d・遠い光 %d・内 %d" % (label, int(near.sum()), int(farl.sum()), inside))
+            # 陽性の対照（毎回）: スキルの枠の外の「使える光」= 状態で出る光を道具が拾えるか（xgear.CCHudSkillGlow 1 − 0）
+            g0, g1 = P("au_g0_%s.png" % name), P("au_g1_%s.png" % name)
+            sk = [r for r in rows if r["id"] == "U51"]
+            if os.path.exists(g0) and os.path.exists(g1) and sk:
+                dd = dmax(rgb(g1), rgb(g0))
+                cs = shape_of(sk, dd.shape)
+                out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S)
+                glow_stay = out.astype(np.uint8) if glow_stay is None else glow_stay + out
+            nf, bh, wv = text_fit(rows)
+            fit_tot[0] += nf; fit_tot[1] += len(bh); fit_tot[2] += len(wv)
+            print("  %s: 箱 %d 行・床（HUD なし 2 枚の差）%d 画素 ｜ 入れ物の字 %d・左右 ❌ %d・上下 ⚠ %d%s" % (
+                name, len(rows), fl, nf, len(bh), len(wv), (" ｜ 差 = " + " / ".join(line)) if line else ""))
+            for x in bh:
+                print("     ❌ 左右: " + x)
+            for x in wv:
+                print("     ⚠ 上下（見積もり）: " + x)
         for bit, label, ids in GROUPS:
-            ph = P("au_h%d_%s.png" % (bit, name))
-            mine = [r for r in rows if r[0] in ids]
-            if not os.path.exists(ph) or not mine:
+            n, ins, out, omax, farl, flb, far_any = tot[label]
+            nm = LABEL.get(label, label)
+            if n == 0:
+                print("  — %s: 描かれていない（箱の記録 0 行）= 測っていない" % nm)
                 continue
-            Hk = rgb(ph)
-            dk = dmax(A, Hk)
-            if A2 is not None:
-                dk = np.minimum(dk, dmax(A2, Hk))   # 全部を描いた 2 枚（前と後）のどちらとも違う画素だけ = 世界の揺れを落とす
-            foot = dk > DIFF
-            core = shape_of(mine, foot.shape)
-            shp = grow(core, GROW_S)
-            # 🔴 窓の中の印（群 10）= 窓から出て板の上に乗る形も はみ出し = ほかの部品の形の内を除かない（監査役 2026-11-25: 除くと板の内は数えられない）
-            band = grow(core, GROW_S + BAND) & ~shp & (~union if bit != 10 else True)
-            inside, outside, far = int((foot & shp).sum()), int((foot & band).sum()), int((foot & ~shp & ~band).sum())
-            omax = int(dk[foot & band].max()) if outside else 0
-            flb = int((FL & band).sum()) if FL is not None else -1
-            t = tot[label]
-            t[0] += 1; t[1] += inside; t[2] += outside; t[3] = max(t[3], omax); t[4] += far; t[5] += max(0, flb)
-            om = (foot & band).astype(np.uint8)
-            stay[label] = om if stay[label] is None else stay[label] + om
-            if outside > TOL or inside == 0:
-                line.append("%s 外 %d（最大 %d）" % (label, outside, omax))
-        # 使える光（スキルの枠の外へ描く層）
-        g0, g1 = P("au_g0_%s.png" % name), P("au_g1_%s.png" % name)
-        sk = [r for r in rows if r[0] == "U51"]
-        if os.path.exists(g0) and os.path.exists(g1) and sk:
-            dd = dmax(rgb(g1), rgb(g0))
-            cs = shape_of(sk, dd.shape)
-            out = (dd > DIFF) & grow(cs, GROW_S + BAND) & ~grow(cs, GROW_S) & ~union
-            glow[0] += 1; glow[1] += int(out.sum()); glow[2] = max(glow[2], int(dd[out].max()) if out.any() else 0)
-        print("  %s: 部品の箱 %d 行・床（HUD なし 2 枚の差）%d 画素%s" % (name, len(rows), fl, (" ｜ この瞬間の外の差 = " + " / ".join(line)) if line else ""))
-    print("群ごと（%d 瞬間の合計・差 > %d / 255・決めた形 = 芯 + %d 画素）:" % (len(alls), DIFF, GROW_S))
-    bad = []
-    for bit, label, ids in GROUPS:
-        n, ins, out, omax, far, flb = tot[label]
-        if n == 0:
-            print("  — %s: この枚の中に描かれていない（箱の記録 0 行）= 測っていない" % label)
-            continue
-        # 🔴 下限 = 2 瞬間（監査役 2026-11-25: 「半分以上」だと、状態で出る はみ出し〔使える枠だけの光 = 直す前の U51 は 6 瞬間のうち 3 つ〕が 2 瞬間のとき通っていた）
-        need = 2 if n >= 2 else 1
-        st = int((stay[label] >= need).sum()) if stay[label] is not None else 0
-        ok = st <= TOL and ins > 0
-        if not ok:
-            bad.append(label)
-        print("  %s %s: 描いた瞬間 %d ｜ 決めた形の内 %d 画素（証人）｜ 🔴 居座る はみ出し（%d 瞬間以上で同じ画素）%d 画素 ｜ 外の差の合計（揺れ込み・帯 %d 画素）%d 画素（最大の差 %d / 255）・同じ帯の床 %d・帯より遠い差 %d"
-              % ("✅" if ok else "❌", label, n, ins, need, st, BAND, out, omax, flb, far))
-    if glow[0]:
-        print("  スキルの枠の外の「使える光」（xgear.CCHudSkillGlow 1 − 0・%d 瞬間）: 枠の決めた形の外に %d 画素（最大の差 %d / 255）= %s"
-              % (glow[0], glow[1], glow[2], "枠の外へ描く層が在る" if glow[1] > 0 else "枠の外へ描く物は無い"))
-    measured = sum(1 for g in GROUPS if tot[g[1]][0] > 0)
-    if measured == 0:
+            measured_any += 1
+            need = 2 if n >= 2 else 1
+            st = int((stay_n[label] >= need).sum()) if stay_n[label] is not None else 0
+            sf = int((stay_f[label] >= need).sum()) if stay_f[label] is not None else 0
+            okn, okf = st <= TOL, sf <= TOL
+            ok = okn and okf and ins > 0
+            if not okn:
+                verdict_bad.append((sname, label, "near"))
+            if not okf:
+                verdict_bad.append((sname, label, "far"))
+            if ins == 0:
+                verdict_bad.append((sname, label, "witness"))
+            print("  %s %s: 瞬間 %d ｜ 内 %d 画素（証人）｜ 🔴 居座る 近い はみ出し（%d 瞬間以上）%d 画素・遠い光（形から %d〜%d px）%d 画素 ｜ 近い外の差の合計 %d（最大の差 %d）・帯の床 %d・帯より遠い差 %d"
+                  % ("✅" if ok else "❌", nm, n, ins, need, st, GROW_S + BAND, GROW_S + FAR, sf, out, omax, flb, far_any))
+        if glow_stay is not None:
+            ng = int((glow_stay >= (2 if len(names) >= 2 else 1)).sum())
+            glow_tot[0] += 1; glow_tot[1] += ng
+            print("  陽性の対照（状態で出る光 = スキルの枠の外の「使える光」・xgear.CCHudSkillGlow 1 − 0）: 居座る %d 画素 = %s" % (ng, "道具が拾えた" if ng > 0 else "⚠ 拾えていない（使える枠が無かった瞬間か = 対照にならない）"))
+    print("入れ物の箱の確かめ（ログ）: 字 %d ｜ 左右 ❌ %d ｜ 上下 ⚠ %d（見積もり）" % tuple(fit_tot))
+    if measured_any == 0:
         print("[UI-BLEED] ❌ 測れた群が 0（0 件を通さない）")
         return 1
+    bad_txt = " ".join("%s/%s/%s" % (s, LABEL.get(g, g), k) for s, g, k in verdict_bad) or "なし"
     if expect_bad:
-        hit = expect_bad in bad
-        print("[UI-BLEED] 陰性対照（NEG）: %s を名指しで落とすはず → %s ｜ 落ちた群 = %s" % (expect_bad, "✅ 落とした" if hit else "❌ 落とさなかった", " ".join(bad) or "なし"))
-        return 0 if hit else 1
-    print("[UI-BLEED] 画面の段: 測った群 %d ｜ ❌ %d %s ｜ 床 %d 画素" % (measured, len(bad), " ".join(bad), floor_px))
-    return 1 if bad else 0
+        want = [tuple(x.split(":")) if ":" in x else (x, "near") for x in expect_bad.split(",")]
+        got = {(g, k) for s, g, k in verdict_bad}
+        hits = [(g, k) in got for g, k in want]
+        extra = [(s, g, k) for s, g, k in verdict_bad if (g, k) not in set(want)]
+        ok = all(hits) and not extra
+        print("[UI-BLEED] 陰性対照（NEG）: 落とすはず %s → %s ｜ 落ちた = %s ｜ 巻き込み = %s" % (
+            ", ".join("%s:%s" % w for w in want), "✅ 全部を名指しで落とした" if all(hits) else "❌ 落とさなかった物がある",
+            bad_txt, " ".join("%s/%s/%s" % e for e in extra) or "0"))
+        return 0 if ok else 1
+    print("[UI-BLEED] 画面の段: 集め方 %d（試合の中 + 導線の画面）・測った群の数 %d ｜ ❌ %d = %s ｜ 入れ物の字の左右 ❌ %d ｜ 床 %d 画素" % (
+        len(sets), measured_any, len(verdict_bad), bad_txt, fit_tot[1], floor_px))
+    return 1 if (verdict_bad or fit_tot[1]) else 0

@@ -8,7 +8,7 @@ import re
 import sys
 from collections import defaultdict
 
-RE = re.compile(r"\[CC-HUD-SEQ-MS\] 段 (\d+) 見え (\w+) ｜ フレーム (\d+)・([\d.]+) 秒 ｜ frame_ms ([\d.]+)・game_ms ([\d.]+)・render_ms ([\d.]+)・gpu_ms ([\d.]+) ｜ 33 ms 超 (\d+)")
+RE = re.compile(r"\[CC-HUD-SEQ-MS\] 段 (\d+) 見え (\S+) ｜ フレーム (\d+)・([\d.]+) 秒 ｜ frame_ms ([\d.]+)・game_ms ([\d.]+)・render_ms ([\d.]+)・gpu_ms ([\d.]+) ｜ 33 ms 超 (\d+)")
 
 
 def main():
