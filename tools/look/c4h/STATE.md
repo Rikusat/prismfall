@@ -588,3 +588,6 @@
     🔴 走らせかけ = 重さ 2 本（run_perf_v7.sh v7a = 前から / v7b = 後から）→ 出荷の版（run_ship_witness.sh pkg → wit → dev）。
 [B8-10] 網の線 ✅。重さ（同じランの A-B-A・順を逆にした 2 本・各 5 段 × 27 秒）: 前（0.40・組 1）→ 後（0.70・組 7）= 後 − 前 −0.08 / +0.58 ms（フレーム）・−0.06 / +0.59 ms（GPU）= 向きがそろわない（同じ設定の段どうしで最大 0.64 ms 揺れる）= 測れない大きさ。影の線の層（xgear.CCHudLineUnder）入 − 切 = −0.18 / −0.63 ms = 同じく揺れの内。
     🔴 走らせかけ = 出荷の版: bash tools/look/beta/pkg/run_ship_witness.sh pkg（最小の Cook・C:/xgear_tools/pkg_ship・約 10 分・裏で起こして前景で wait_job）→ wit → dev。
+[B8-11] 出荷の版の証人: Shipping（最小の Cook 1063 包・C:/xgear_tools/pkg_ship）= ① コンソールの道 cheat の口 204 個のうち変わった 0・対照 2 / 2 ② -ExecCmds の道 = 撮るリグの口 5 つ 0 / 5・cheat でない対照 0 / 1（出荷の版では -ExecCmds 自体が走らない）/ 陽性対照（エディタの -game）= 4 / 5（残り 1 つはリグ自身が書き換えた = リグが動いた）・対照 1 / 1。
+    b_glass10 ✅（試合の中の決着の帯の引き分け = 白・字と縁）。ゲート（b_glass10）: flow ✅ 43 / 43・ship ✅・forma ✅ 3 / 3・det ✅ 50 / 50 × 2。
+    🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass10（約 22 分）。待つ間 = REPORT_beta_v7.md・RUNBOOK（AV 群）・docs/92 §8.7・HANDOFF・GATES.md。次 = 監査役（UE を止めてから）→ コミット → 報告。
