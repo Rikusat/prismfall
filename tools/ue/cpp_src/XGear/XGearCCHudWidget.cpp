@@ -13,6 +13,10 @@
 #include "HAL/IConsoleManager.h"
 
 // 🔴 β P2（Ric 2026-11-24・docs/78 §5u-1）: ガラスの板の後ろのぼかし（Slate の SBackgroundBlur と同じ式）。重さの比べ = 0 でぼかさない半透明の板だけ
+// 🔴 2026-11-25: 影つきの線の影を線の層の 1 つ下へ（1 = 既定）/ 0 = 前（全部の線が同じ層 = 太さの束の順で影が色の線の上に乗ることがあった = 延長の砂時計が黒い塊）
+static int32 GXGearCCHudLineUnder = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudLineUnder(TEXT("xgear.CCHudLineUnder"), GXGearCCHudLineUnder,
+	TEXT("CC の HUD: 影つきの線（印の線）の影を線の層の 1 つ下に描く（1 = 既定 / 0 = 前 = 全部の線が同じ層。同じ層の線は太さの束に分かれ、束の順で影が色の線の上に乗ることがあった）"));
 static int32 GXGearCCHudBlur = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudBlur(TEXT("xgear.CCHudBlur"), GXGearCCHudBlur,
 	TEXT("CC β P2: 見え 4 のガラスの板の後ろをぼかす（1 = 既定 / 0 = ぼかさない半透明の板だけ = 軽い版）"));
@@ -359,10 +363,25 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		for (const FVector2f& Q : Pl.Pts) { Pts.Add(FVector2f(Q.X * Inv, Q.Y * Inv)); }
 		FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, Pl.Col, true, FMath::Max(1.f, Pl.Th * Inv));
 	}
-	// ---- 線 ----
+	// ---- 線 ----（影つきの線の影 = 1 つ下の層 → 色の線 = その上の層。xgear.CCHudLineUnder 0 = 前 = 全部が同じ層）
 	++L;
+	if (GXGearCCHudLineUnder != 0)
+	{
+		bool bAny = false;
+		for (const FXGearCCHudLine& Ln : List.Lines)
+		{
+			if (!Ln.bUnder) { continue; }
+			TArray<FVector2f> Pts;
+			Pts.Add(FVector2f(Ln.A.X * Inv, Ln.A.Y * Inv));
+			Pts.Add(FVector2f(Ln.B.X * Inv, Ln.B.Y * Inv));
+			FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, Ln.Col, true, FMath::Max(1.f, Ln.Th * Inv));
+			bAny = true;
+		}
+		if (bAny) { ++L; }
+	}
 	for (const FXGearCCHudLine& Ln : List.Lines)
 	{
+		if (GXGearCCHudLineUnder != 0 && Ln.bUnder) { continue; }
 		TArray<FVector2f> Pts;
 		Pts.Add(FVector2f(Ln.A.X * Inv, Ln.A.Y * Inv));
 		Pts.Add(FVector2f(Ln.B.X * Inv, Ln.B.Y * Inv));

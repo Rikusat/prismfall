@@ -183,9 +183,10 @@ namespace
 		Ti.BlendMode = SE_BLEND_Translucent;
 		C->DrawItem(Ti);
 	}
+	bool GLineUnder = false;   // LLine2 の影の線の間だけ真 = 線の層の 1 つ下に描く（xgear.CCHudLineUnder）
 	void LLine(UCanvas* C, float X0, float Y0, float X1, float Y1, const FLinearColor& Col, float Th)
 	{
-		if (GL) { if (InHidden(4096)) { return; } FXGearCCHudLine L; L.A = FVector2f(X0, Y0); L.B = FVector2f(X1, Y1); L.Col = Col; L.Th = Th; GL->Lines.Add(L); return; }
+		if (GL) { if (InHidden(4096)) { return; } FXGearCCHudLine L; L.A = FVector2f(X0, Y0); L.B = FVector2f(X1, Y1); L.Col = Col; L.Th = Th; L.bUnder = GLineUnder; GL->Lines.Add(L); return; }
 		FCanvasLineItem Ln(FVector2D(X0, Y0), FVector2D(X1, Y1));
 		Ln.SetColor(Col);
 		Ln.LineThickness = Th;
@@ -344,7 +345,9 @@ namespace
 	// 影つきの線（暗い太い線を先に = 明るい結晶の前でも立つ）
 	void LLine2(float X0, float Y0, float X1, float Y1, const FLinearColor& Col, float Th)
 	{
+		GLineUnder = true;    // 🔴 2026-11-25: 影 = 線の層の 1 つ下（延長の砂時計で影が色の線の上に乗って黒い塊に見えた）
 		LLine(nullptr, X0, Y0, X1, Y1, FLinearColor(0.f, 0.f, 0.02f, 0.70f * Col.A), Th + 2.f);
+		GLineUnder = false;
 		LLine(nullptr, X0, Y0, X1, Y1, Col, Th);
 	}
 	// 輪（上から時計回りに Frac の分）= 制圧の進み・争奪の脈
@@ -362,8 +365,6 @@ namespace
 	// 線の印（§5u-3: 言葉の代わり・部品の無い物は線の形）。中心 (Cx, Cy)・半径 R
 	void GlyphHourglass(float Cx, float Cy, float R, const FLinearColor& C, float Th)   // 相（終盤まで・終盤・延長）= 砂時計
 	{
-		// 🔴 診断（2026-11-25 g7_match3 m_080）: 延長の砂時計に、板の中で描かれる暗い 2 つ目が重なっていた = 描くたびに記録（id = 板の中 HG_IN / 外 HG_OUT・a = 色の不透明度）
-		RectLog(GInPlate ? TEXT("HG_IN") : TEXT("HG_OUT"), TEXT("mark"), Cx - R, Cy - R, R * 2.f, R * 2.f);
 		LLine2(Cx - R * 0.62f, Cy - R, Cx + R * 0.62f, Cy - R, C, Th); LLine2(Cx - R * 0.62f, Cy + R, Cx + R * 0.62f, Cy + R, C, Th);
 		LLine2(Cx - R * 0.50f, Cy - R, Cx + R * 0.50f, Cy + R, C, Th); LLine2(Cx + R * 0.50f, Cy - R, Cx - R * 0.50f, Cy + R, C, Th);
 	}
