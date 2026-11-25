@@ -5,11 +5,11 @@
 #   盤面 B・bot 8 機（自機も bot が操縦）・枚は撮らない（スクショが床に写る = 計器が自分を測る）。
 #   引数 1 = 札（出力 C:/xgear_tools/ui/perf_<札>/）/ 2 = 順（既定 1|0.40:7|0.70:1|0.40:7|0.70:1|0.40:7|0.70）
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
-T="$1"; Q="${2:-1|0.40:7|0.70:1|0.40:7|0.70:1|0.40:7|0.70}"
+T="$1"; Q="${2:-1|0.40:7|0.70:1|0.40:7|0.70:1|0.40:7|0.70}"; V="${3:-xgear.CCHudFontSet+xgear.CCHudGlassIn}"   # 3 = 切り替える cvar（既定 = 書体の組 + 中の濃さ / 例 xgear.CCHudLineUnder と 1:0:1:0）
 O="/c/xgear_tools/ui/perf_$T"
 mkdir -p "$O"
 rm -f "/c/xgear_tools/ui/perf_$T.done"
-EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCRole 1, xgear.CCMatchSec 300, xgear.CCEndgameSec 180, xgear.CCHudSeqVar xgear.CCHudFontSet+xgear.CCHudGlassIn, xgear.CCHudSeq $Q, xgear.CCHudSeqSec 30, DisableAllScreenMessages"
+EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCRole 1, xgear.CCMatchSec 300, xgear.CCEndgameSec 180, xgear.CCHudSeqVar $V, xgear.CCHudSeq $Q, xgear.CCHudSeqSec 30, DisableAllScreenMessages"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --lookdev --kill \
   --lookdev-sec 230 --shots 0 --force-attack 0 --exec-extra "$EX" > "$O/ready.txt" 2>&1
 rc=$?

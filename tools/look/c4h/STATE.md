@@ -586,3 +586,5 @@
     🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass9（約 22 分・裏で起こして前景で wait_job）。次 = 網の線 → 重さ 2 本 → 出荷の版の証人 → 並べ・docs・監査役。
 [B8-9] 盤面 B（cck glass9）✅ 12 / 12・最小 90 fps。陰性対照 g8_neg の正式な判定 ✅（4 つを名指し・巻き込み 0）。並べ P8_1〜P8_8・P8_10（延長の砂時計）・P8_11（U37）を作った（assets/preview/CC）。字の下限 = 板の中の字の最小 22.1 px（1080p 換算・5 本の全部）。
     🔴 走らせかけ = 重さ 2 本（run_perf_v7.sh v7a = 前から / v7b = 後から）→ 出荷の版（run_ship_witness.sh pkg → wit → dev）。
+[B8-10] 網の線 ✅。重さ（同じランの A-B-A・順を逆にした 2 本・各 5 段 × 27 秒）: 前（0.40・組 1）→ 後（0.70・組 7）= 後 − 前 −0.08 / +0.58 ms（フレーム）・−0.06 / +0.59 ms（GPU）= 向きがそろわない（同じ設定の段どうしで最大 0.64 ms 揺れる）= 測れない大きさ。影の線の層（xgear.CCHudLineUnder）入 − 切 = −0.18 / −0.63 ms = 同じく揺れの内。
+    🔴 走らせかけ = 出荷の版: bash tools/look/beta/pkg/run_ship_witness.sh pkg（最小の Cook・C:/xgear_tools/pkg_ship・約 10 分・裏で起こして前景で wait_job）→ wit → dev。
