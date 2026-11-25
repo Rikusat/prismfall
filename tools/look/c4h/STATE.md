@@ -582,3 +582,5 @@
     次 = b_glass8 で撮り直し: g8_match（延長を起こす xgear.CCOvertimeGap 999）→ g8_flow_w → g8_flow_l → g8_win_m → g8_lose_m → g8_neg。
 [B8-7] b_glass9 ✅（重さの測りの区切り + だけ・見えのコードは b_glass8 と同じ）。撮った物（b_glass8・最後）: g8_match ❌ 0 / g8_flow_w（5 画面・勝ち）❌ 0 / g8_flow_l（負けのリザルト）❌ 0 / g8_win_m（帯 勝ち 4−0）❌ 0 / g8_lose_m（帯 負け 4.2−5）❌ 0 / g8_neg（15 瞬間・延長 60〜120 秒）= 判定を裏で回している。延長の砂時計 = 直った（中身を隠したときの差 157〜166 → 0〜3 画素）。
     次 = ゲート（flow → forma → det → ship → cck）→ 重さ（判定が終わってから = CPU の負荷を避ける）→ 出荷の版の証人 → 並べ・docs・監査役。
+[B8-8] ゲート（b_glass9）: flow ✅ 43 / 43・forma ✅ 3 / 3・det ✅ 50 / 50 × 2・ship ✅（Shipping のコンパイル 58.6 秒）。陰性対照 g8_neg（自由な判定）= ❌ 4 = U81 遠い・U88 近い・字 近い・中身 近い（拠点の輪 = xgear.CCHudSiteFit 0）だけ・巻き込み 0。正式な判定（--expect-bad 4 つ）を裏で回している。
+    🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass9（約 22 分・裏で起こして前景で wait_job）。次 = 網の線 → 重さ 2 本 → 出荷の版の証人 → 並べ・docs・監査役。
