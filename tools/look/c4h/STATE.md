@@ -591,3 +591,5 @@
 [B8-11] 出荷の版の証人: Shipping（最小の Cook 1063 包・C:/xgear_tools/pkg_ship）= ① コンソールの道 cheat の口 204 個のうち変わった 0・対照 2 / 2 ② -ExecCmds の道 = 撮るリグの口 5 つ 0 / 5・cheat でない対照 0 / 1（出荷の版では -ExecCmds 自体が走らない）/ 陽性対照（エディタの -game）= 4 / 5（残り 1 つはリグ自身が書き換えた = リグが動いた）・対照 1 / 1。
     b_glass10 ✅（試合の中の決着の帯の引き分け = 白・字と縁）。ゲート（b_glass10）: flow ✅ 43 / 43・ship ✅・forma ✅ 3 / 3・det ✅ 50 / 50 × 2。
     🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass10（約 22 分）。待つ間 = REPORT_beta_v7.md・RUNBOOK（AV 群）・docs/92 §8.7・HANDOFF・GATES.md。次 = 監査役（UE を止めてから）→ コミット → 報告。
+[B8-12] 盤面 B（cck glass10）✅ 12 / 12・最小 90 fps = b_glass10 のゲートは全部 ✅。記録 = REPORT_beta_v7.md・RUNBOOK AV 群（AU 群 = 判定済み）・docs/92 §8.8・HANDOFF・GATES.md。
+    次 = 撮るリグの EndPlay の確かめ（途中で終わらせる 1 本 = g10_endplay）→ 監査役（UE を止めてから）→ コミット → 報告。

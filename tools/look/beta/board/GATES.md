@@ -15,6 +15,8 @@
 | **cck**（盤面 B = ハローベイスン） | 起動・PRISMFALL のクラス / タグ 0・自転 0・入力なしで向きが変わらない・到達時間（経路の全部 × 両陣営）・坂の周回 2 回・編成・コアの内部・落とし口 45 試し・降下・**性能（最低 fps ≥ 60 = 指示の「最低 fps」）** | 約 22 分 |
 | **網の線**（`tools/net/xgear_net_audit.py`） | 口・複製の変数・予算の 21 行（`--selftest` = 陰性対照 11 種） | 数秒（UE なし） |
 
+🔴 2026-11-25（docs/78 §5z の反映・b_glass10）: 導線 43 / 43・形 A 3 / 3・同じ種 50 / 50 × 2・出荷 ✅（58 秒）・盤面 B（cck glass10）・網の線 ✅。はみ出しの監査の画面の段 = 撮る口 9（`run_glass.sh <札> <役> "<追加>" 9 <秒>`）+ 導線（`run_flow_shot.sh`）→ `xgear_ui_bleed.py --screen <dir>`（陰性対照 = `--expect-bad U88:near,U81:far,TXT:near,CNT:near` と `xgear.CCHudAuditBad 7` + `xgear.CCHudSiteFit 0`）。出荷の版の証人 = `tools/look/beta/pkg/run_ship_witness.sh pkg / wit / dev`。
+
 🔴 UI の部品・材・HUD の描く所に触ったとき（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4）: **はみ出しと要らない光の監査** = `py -3 -X utf8 tools/ui/xgear_ui_bleed.py --parts`（部品の段・UE なし・数秒・`--selftest` = 陰性対照 3 種）+ `--screen <枚の置き場>`（画面の段 = `bash tools/look/beta/ui/run_glass.sh <札> 0 "xgear.CCShotEvent 0, xgear.CCMatchSec 60, xgear.CCEndgameSec 35, xgear.CCShotEvery 20" 7 110` の枚・約 2 分 + 読み 1 分。陰性対照 = 追加に `xgear.CCHudAuditBad 1`・読みに `--expect-bad U88`）。2026-11-25 = 見え 6 の 11 群とも居座る はみ出し 0 画素・陰性対照は U88 だけ落ちた。
 
 網に触る変更のたび（docs/86 §10）: 監査役 → 上のゲート。判定 ④ に触ったとき: **seen**（既定で印のビットが持ち主へ届かない）/ **seen_pos**（サーバーに xgear.CCSeenBits 1 = 陽性対照で届く）= 各 1.7 分（102 秒）。

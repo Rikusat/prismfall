@@ -361,6 +361,20 @@ Ric の指示の要点: 板の位置と大きさは今の並び（flow_3_match�
 | 🔴 はみ出しと要らない光の監査（追記 2 の決まり 4）| 道具 `tools/ui/xgear_ui_bleed.py`。**部品の段**（`--parts`・UE なし）= 生成物の芯 + 2 画素の外に不透明度が残っていないか・ぼかしの形が芯の内か・証人（芯の画素）。**画面の段**（`--screen <枚の置き場>`）= 撮る口 `xgear.CCShotPair 7`（時間を止めて、部品の群を 1 つずつ隠した枚）+ ログの `[CC-HUD-RECT]`（部品の芯の箱）。群ごとに「全部を描いた枚 − 隠した枚」の画素のうち、決めた形（芯 + 3 画素）の外・どの部品の形の内でもない・形から 24 画素までの帯に在る物を数え、**2 つ以上の瞬間で同じ画素に出た物 = 居座る はみ出し** で判定（窓の中の印は板の上へ出た分も数える）（世界の揺れは瞬間ごとに別の画素）。陰性対照 = `xgear.CCHudAuditBad 1`（U88 を 1.6 倍に描く・枚の頭に NEG_）= U88 だけを名指しで落とす / 部品の段 = 薄いにじみを焼いた板・芯の外へ出るぼかし・芯の無い板 |
 | 撮る口 | `xgear.CCShotPair 7`（監査）/ `8`（並べ = 見え 5・中の不透明度 4 段・% の置き場・札・ぼかし無し・HUD なし）。`xgear.CCShotLookA / B` の既定 = 5 / 6。リグ = `tools/look/beta/ui/run_glass.sh <札> <役> "<追加>" <口> <秒>`・切り出し `glass_crops.py` |
 
+### 8.8 Ric の判定（docs/78 §5z = 100 点中 150 点）の反映（2026-11-25・Opus 5.5）
+
+| 物 | 作り |
+|---|---|
+| 板の中の濃さ | `xgear.CCHudGlassIn 0.70`（既定・前 0.40）|
+| 書体の組 7 | 字の種類 3 = 大きな数（得点・試合時間・制圧の %・棒の下の終盤までの時計・決着の帯の点数）= Kanit BoldItalic / ほか = IBM Plex Sans Condensed + IBM Plex Sans JP（組 5）。`xgear.CCHudFontSet 7`（既定）/ `1` 前 / `5` 全部 Plex / `4` 全部 Kanit + M PLUS 1p。描く所で大きな数を `FBigNum` の囲いに入れる |
+| 縦の位置 | 書体ごとの字の芯を書体 A（Tomorrow）にそろえる（`xgear.CCHudFaceDy 1`・字の高さ em の表 = `XGearCCCfg::HudFaceDy`）|
+| 拠点の輪 | 見出しの板の中に収める（`xgear.CCHudSiteFit 1`・0 = 前 = 上の縁が板から出ていた）|
+| 引き分けの帯 | 白い縁のガラスの板 + 白い字（試合の中・リザルト。前 = 負けの板 U73・赤い字）|
+| 影つきの線 | 影を線の層の 1 つ下へ（`xgear.CCHudLineUnder 1`・0 = 前 = 同じ層 = 太さの束の順で影が色の線の上に乗ることがあった = 延長の砂時計が黒い塊）|
+| 🔴 監査の画面の段（追記）| 群 11 字（ビット 2048）・12 中身（ビット 4096）= 決めた形 = 板の和 / 遠い光 = 形から 27〜123 px で明るくなる画素 / 導線の画面（`xgear.CCShotMenus` = 1 リザルト・2 タイトル・4 試合の用意・8 設定・16 ロール選択）/ 隠した枚の 2 枚目（au_hh）/ 不安定な画素（HUD の状態が同じ 3 枚で揺れる）は数えない / 居座る = 4 画素以上の塊か 3 瞬間以上 / 入れ物の箱（`FInPlate(X, Y, W, H)` = [CC-HUD-RECT] の cont 行）。陰性対照 = `xgear.CCHudAuditBad` ビット 1 U88 ×1.6・2 遠い光・4 板から出る字 |
+| 撮る口 | `xgear.CCShotPair 7`（監査）/ `8`（前と後・暗い所 = `xgear.CCShotDarkEV` 既定 −3・撮ったのは −5）/ `9`（7 の後に 8）。リグ = `run_glass.sh`（試合の中）/ `run_flow_shot.sh`（導線）。控え = GameMode の持ち物・EndPlay で戻す・戻しは元の優先度へ（Unset）|
+| 出荷の版 | `-ExecCmds` の道の証人 `-XGearCvarWitnessLate=<ファイル>`（Shipping = -ExecCmds 自体が走らない・開発の版 = 撮るリグが動く）|
+
 ## 9. 磨きの回し方（K10）
 
 - 採点 = docs/88 §4 の 8 軸 + この文書の点検 10 個（`tools/look/cc_final/critic_brief.md` の v2）:
