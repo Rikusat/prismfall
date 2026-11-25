@@ -295,10 +295,15 @@ def design_extra(B):
     tmp = G.Mesh("S9_CRYS_TMP")
     n_glow = 0
     mids = []
+    # 🔴 glow_arc は置く物の文脈（_mesh）を通らずに類 self.M[mat] へ直に書く（2026-11-26 f3_build2 で既定の類 GLOW_W に 148 三角形が混ざった = 既定の見えが変わる）
+    #    → PXA の類を先に作り（px_from = GLOW_W = 材・群れ・影は元の類）、その名前を mat に渡す = 書き出しが PXA・種類 s9_halo の類として扱う
+    pxa = "PXA_%s_GLOW_W" % K_HALO.upper()
+    if pxa not in B.M:
+        B.M[pxa] = G.Mesh(pxa)
+        B.px_from[pxa] = "GLOW_W"
     for k in range(len(arcs)):
         g0, g1 = arcs[k][1], arcs[(k + 1) % len(arcs)][0] + (360.0 if k == len(arcs) - 1 else 0.0)
-        with B.slot(K_HALO, mode="asset_extra", record=False):
-            B.glow_arc(0, 0, 78, g0, g1, 12.0, w=1.2, mat="GLOW_W")
+        B.glow_arc(0, 0, 78, g0, g1, 12.0, w=1.2, mat=pxa)
         n_glow += 1
         mids.append(((g0 + g1) / 2.0) % 360.0)
     # 結晶: 北（赤の側 y > 0）と軸の上（東・西）を作り、南（青の側）は北の鏡像（halo_top = MIRROR_Y_KINDS = 陣営の公平・記録の sy = −1 = crystal_gen2 が同じ種の鏡像を組む）
