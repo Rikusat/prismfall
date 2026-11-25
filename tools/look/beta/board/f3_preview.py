@@ -17,7 +17,7 @@ CAP = sys.argv[1] if len(sys.argv) > 1 else r"C:/xgear_tools/board/f3_cap1"
 W1 = 960
 
 SHEETS = [
-    ("P11_2_halo_before_after.jpg", "ハロー（支柱 32 を H1・途切れ目 8 を H2 で繋ぐ）", [
+    ("P11_2_halo_before_after.jpg", "ハロー（支柱 32 を H1・途切れ目 8 を今の梁を延ばして繋ぐ・受けの石は支柱の頂の上だけ）", [
         ("ttl", "タイトルの背景"), ("topC", "上から（コアとハローの真上 150 m）"), ("hS", "目の高さ: 南の道（30 m の繋ぎ）の下から"),
         ("arcS", "南の道からハロー"), ("hP", "東の広場から支柱と北東の繋ぎ"), ("eyNE", "南西の外環から北東")]),
     ("P11_3_bridge_plinth_before_after.jpg", "可動橋の閂 E13・落とし口の襟 E14・台座 E2", [
