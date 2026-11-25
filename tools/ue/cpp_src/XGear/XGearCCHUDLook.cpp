@@ -851,7 +851,7 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (G->Phase == EXGearCCPhase::Playing) { LookBanner = TEXT("試合開始 — コアの内部を取れ"); }
 		else if (G->Phase == EXGearCCPhase::Endgame) { LookBanner = TEXT("終盤 — 橋が倒れる"); LookBannerC = Amber; }
 		else if (G->Phase == EXGearCCPhase::Overtime) { LookBanner = TEXT("延長"); LookBannerC = Hot; }
-		else if (G->Phase == EXGearCCPhase::Ended) { LookBanner = G->Winner == Mine ? TEXT("勝ち") : (G->Winner == Theirs ? TEXT("負け") : TEXT("引き分け")); LookBannerC = G->Winner == Mine ? Lift(CM, 0.6f) : Hot; }
+		else if (G->Phase == EXGearCCPhase::Ended) { LookBanner = G->Winner == Mine ? TEXT("勝ち") : (G->Winner == Theirs ? TEXT("負け") : TEXT("引き分け")); LookBannerC = G->Winner == Mine ? Lift(CM, 0.6f) : (G->Winner == Theirs ? Hot : FLinearColor(0.86f, 0.90f, 0.98f, 1.f)); }   // 🔴 2026-11-25: 引き分け = 白（Ric 2026-11-24「勝ち 自分の色・負け 赤・引き分け 白」。前 = 勝ち以外は赤）
 		else { LookBanner.Reset(); }
 		if (!LookBanner.IsEmpty()) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 区切りの帯: %s（t=%.1f）"), *LookBanner, G->Elapsed()); }
 	}
@@ -879,7 +879,8 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			else {
 			{
-				const FLinearColor Ec = bWin ? Lift(CM, 0.30f) : (G->Winner < 0 ? FLinearColor(0.86f, 0.90f, 0.98f, 1.f) : Hot);
+				// 🔴 2026-11-25: 引き分け = 白（前 = Winner < 0 で見ていた = 引き分け〔Winner 2〕は赤だった）
+				const FLinearColor Ec = bWin ? Lift(CM, 0.30f) : ((G->Winner == 0 || G->Winner == 1) ? Hot : FLinearColor(0.86f, 0.90f, 0.98f, 1.f));
 				const float Bw = W * 0.30f, Bh = H * 0.165f;
 				if (G4) { LGlass(W * 0.5f - Bw * 0.5f, H * 0.1755f, Bw, Bh, H * 0.016f, FLinearColor(Ec.R, Ec.G, Ec.B, 0.85f)); }
 				else { LPlate(Canvas, W * 0.5f - Bw * 0.5f, H * 0.1755f, Bw, Bh, Panel, FLinearColor(Ec.R, Ec.G, Ec.B, 0.85f), 0.16f); }
