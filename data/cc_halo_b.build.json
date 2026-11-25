@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "b0b043dd4908e29c6990bf8f6f5c59840931b5e64998d392817de7aef3823cec",
+ "input_digest": "7ed2dbe0a8af0fdf7ce2f0202fba3cdac494000ac66f869427ecef88ca75a48a",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -8467,7 +8467,7 @@
    "tag": "CC_SCN_FAR"
   },
   "s5_stone": {
-   "bit": 67108864,
+   "bit": 33554432,
    "cls": "PH_STONE",
    "default": true,
    "tag": "CC_KIT_BOARD"
@@ -8485,19 +8485,19 @@
    "tag": "CC_KIT_BOARD"
   },
   "s6_fit": {
-   "bit": 536870912,
+   "bit": 33554432,
    "cls": "PH_STONE",
    "default": true,
    "tag": "CC_KIT_BOARD"
   },
   "s6_leaf": {
-   "bit": 268435456,
+   "bit": 33554432,
    "cls": "PH_STONE",
    "default": true,
    "tag": "CC_KIT_BOARD"
   },
   "s6_support": {
-   "bit": 134217728,
+   "bit": 33554432,
    "cls": "PH_STONE",
    "default": true,
    "tag": "CC_KIT_BOARD"
@@ -8521,7 +8521,7 @@
    "tag": "CC_SCN_RIM"
   }
  },
- "default_mask": 2143252727,
+ "default_mask": 1136619767,
  "mat_only": {
   "GRASS": {
    "base": [
@@ -42000,7 +42000,7 @@
  },
  "tb5": {
   "lines": [
-   "[S5-TB] 可動橋の部品（xgear.CCKitAsset s5_tower 33554432・s5_stone 67108864・当たりは前の箱のまま）: 資産 36 個 = COUNTERWEIGHT_01 4・LIFTBEAM_01 12・SADDLE_01 6・TOWER_01 12・WINCH_01 2 ｜ 塔 4 本 × 3 段（長さの倍率 1.032〜1.032・厚み 1.018〜1.018）｜ 腕 4 本 × 3 節（一様 ×10.20・太さ 2.56 × 3.13m・傾き 12.0°）｜ 重り 4（×7.54・高さ 7.40m・底 19.2〜19.2m〔前の箱の底 21.1m〕）｜ 小屋 2（×8.03・7.88 × 5.50 × 5.95m・足 段丘 -14.0〜床 0.05m）｜ 受け台 2 か所 × 3 個（×3.28・3.22 × 2.59 × 2.12m・葉の幅 10m のうち 9.66m・奥行き 2.59m / 箱 4m）",
+   "[S5-TB] 可動橋の部品（xgear.CCKitAsset s5_tower 33554432・s5_stone 33554432・当たりは前の箱のまま）: 資産 36 個 = COUNTERWEIGHT_01 4・LIFTBEAM_01 12・SADDLE_01 6・TOWER_01 12・WINCH_01 2 ｜ 塔 4 本 × 3 段（長さの倍率 1.032〜1.032・厚み 1.018〜1.018）｜ 腕 4 本 × 3 節（一様 ×10.20・太さ 2.56 × 3.13m・傾き 12.0°）｜ 重り 4（×7.54・高さ 7.40m・底 19.2〜19.2m〔前の箱の底 21.1m〕）｜ 小屋 2（×8.03・7.88 × 5.50 × 5.95m・足 段丘 -14.0〜床 0.05m）｜ 受け台 2 か所 × 3 個（×3.28・3.22 × 2.59 × 2.12m・葉の幅 10m のうち 9.66m・奥行き 2.59m / 箱 4m）",
    "[S5-TB] 棚（置かない = 仮の形 / 手続きの形のまま）: RIB_01 = 肋の枠が立っている（正面 L×H の向こうが見える 29.5%）・深さ ÷ 幅 0.48（発注 0.25）= 幅 10m で深さ 4.8〜6.7m（今の肋 0.9m） ｜ BUFFER_01 = ◎ 物差しの外（ずれ p5 −18.0cm・面の欠け 8.6%）= 基部が胴より 18% 広い・比 1.33 : 1.32 : 1（発注 4 : 1 : 1） ｜ BAR_01 = ◎ 物差しの外（面の欠け 16.0〜18.6%・p5 −10.5cm）= 2 本の柱の間で梁の下が抜けている（正面の向こうが見える 19.8%） ｜ HATCH_COLLAR_01 = L 字でない（上から見た占有 95%・4 象限とも ≥ 0.89）= 下 40% が全面の板・上 60% は 25% × 29% の小さな立ち上がり"
   ],
   "report": {
@@ -42207,7 +42207,7 @@
  },
  "tb6": {
   "lines": [
-   "[S6-TB] 可動橋・受けの部品（xgear.CCKitAsset s6_support 134217728・s6_leaf 268435456・s6_fit 536870912・s6_corbel 1073741824・当たりは前のまま）: 資産 102 個 = PIER_BASE_01 2・PIER_CAPITAL_01 2・PIER_SHAFT_02 4・BUFFER_01 22・CABLE_EYE_01 8・HEAD_CORBEL_01 2・PIVOT_01 4・RIB_01 58",
+   "[S6-TB] 可動橋・受けの部品（xgear.CCKitAsset s6_support 33554432・s6_leaf 33554432・s6_fit 33554432・s6_corbel 1073741824・当たりは前のまま）: 資産 102 個 = PIER_BASE_01 2・PIER_CAPITAL_01 2・PIER_SHAFT_02 4・BUFFER_01 22・CABLE_EYE_01 8・HEAD_CORBEL_01 2・PIVOT_01 4・RIB_01 58",
    "[S6-TB] 受けの塔（docs・2 組）: BASE_01 ×5.45（5.32m） + SHAFT_02 ×4.91（4.81m） + SHAFT_02 ×4.54（4.45m） + CAPITAL_01（上下を回す） ×4.13（4.05m） ｜ 頂 z 4.64（箱の頂 4.64）・頂の幅 3.47m・最大の差し渡し 4.22m（箱 4 × 4）",
    "[S6-TB] E16 葉の先の受け SE: ×5.74（5.62 × 2.95 × 4.00m）・芯の側の面 r 46.20（光の輪 B の管の外 43.20 + 3.0）〜 r 49.14・頂 = 床板の下面（葉の先の部の傾き 3.8°）",
    "[S6-TB] E16 葉の先の受け NE: ×5.74（5.62 × 2.95 × 4.00m）・芯の側の面 r 46.20（光の輪 B の管の外 43.20 + 3.0）〜 r 49.14・頂 = 床板の下面（葉の先の部の傾き 3.8°）",
