@@ -2841,7 +2841,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			//    🔴 β 盤面の改良（Ric 2026-11-25・docs/80 13.20 ④「フィールドの外の中距離の巨大な岩 = 今の大きさと近さがよくない」）: 近い台地（資産 CC_MESA_01〜04 の 20 か所・520〜1,418 m）を
 			//    盤面の原点から外へ（距離の倍率 MesaFarR）・大きさの倍率 MesaFarS（雲の高さ MesaFarZc m を軸 = 雲の上に出る割合は前と同じ）。渓谷は動かさない（13.17 の「左手の中間の距離」）。
 			//    切る = xgear.CCMesaFar 0（前の置き方）。候補を振る = xgear.LBParam "MesaFarR=…:MesaFarS=…"
-			constexpr float MesaFarR         = 2.0f;
+			//    🔴 Ric 2026-11-25 夜（docs/80 13.20 の判定）: 案 2 = 距離 × 2.8・大きさそのまま（「案 1 の距離だとまだ近い。もし違う場合でも遠くして」）。前の案 1 = 2.0
+			constexpr float MesaFarR         = 2.8f;
 			constexpr float MesaFarS         = 1.0f;
 			constexpr float MesaFarZc        = -60.f;
 			//    p248（Ric 2026-11-23「往復を遅く」）: 争奪の揺れ = 1 往復の秒（前 = 約 0.57 秒）
