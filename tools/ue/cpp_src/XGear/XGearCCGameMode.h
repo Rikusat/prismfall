@@ -148,6 +148,7 @@ private:
 	TArray<uint32> ShotSavedBy;           // 控えた時の優先度（ECVF_SetBy の値）
 	float ShotPrevDil = 1.f;
 	bool bShotFrozen = false;
+	bool bShotRigNetWarned = false;     // 網の形で撮る口を退けた記録を 1 回だけ
 	void ShotApply(const FString& Kv);     // "名前=値;名前=値" を置く（前の値と優先度を控える）
 	void ShotRestore();                    // 控えた値へ戻す（元が Console より下 = Console の層を外す = Unset）
 	float ShotEndT = 0.f, ShotLastEvT = -99.f, ShotEvDue = -1.f, ShotPrevKill = 0.f;

@@ -969,7 +969,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			else if (ShotEvDue >= 0.f && El >= ShotEvDue) { Nm = ShotEvName; ShotEvDue = -1.f; ShotLastEvT = El; }
 			if (!Nm.IsEmpty())
 			{
-				if (GXGearCCShotPair != 0) { ShotName = Nm; ShotStep = 1; ShotMode = GXGearCCShotPair; }
+				// 🔴 監査役 2026-11-25: 撮る口（cvar を置く・時間を止める）は 1 人の時だけ。網の形では普通の枚だけ（時間の止め = WorldSettings の複製 = クライアントへ遅れて届く）
+				const bool bRigOk = GetNetMode() == NM_Standalone;
+				if (GXGearCCShotPair != 0 && !bRigOk && !bShotRigNetWarned) { bShotRigNetWarned = true; UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 %d は 1 人の時（NM_Standalone）だけ = 網の形（%d）では普通の枚だけ撮る"), GXGearCCShotPair, int32(GetNetMode())); }
+				if (GXGearCCShotPair != 0 && bRigOk) { ShotName = Nm; ShotStep = 1; ShotMode = GXGearCCShotPair; }
 				else { FlowShot(*Nm); }
 			}
 		}
@@ -1659,7 +1662,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	if (Stage() == EStage::Off) { return; }
 	FlowT += Dt;
 	// 🔴 Ric 2026-11-25 の 4・7: 撮る口 7〜9 を導線の画面でも 1 回ずつ（xgear.CCShotMenus）。時間を止めて撮る = 台本の時計（FlowT）も止まる = 台本の押す時刻は撮った後
-	if (GXGearCCShotMenus != 0 && ShotStep == 0 && GXGearCCShotPair >= 7 && GXGearCCShotPair <= 9 && FlowT >= 0.6f)
+	if (GXGearCCShotMenus != 0 && ShotStep == 0 && GXGearCCShotPair >= 7 && GXGearCCShotPair <= 9 && FlowT >= 0.6f && GetNetMode() == NM_Standalone)
 	{
 		const EStage Sg = Stage();
 		const int32 Bit = Sg == EStage::Result ? 1 : (Sg == EStage::Title ? 2 : (Sg == EStage::Setup ? 4 : (Sg == EStage::Settings ? 8 : (Sg == EStage::RoleSelect ? 16 : 0))));
@@ -1960,7 +1963,8 @@ void AXGearCCGameMode::EndPlay(const EEndPlayReason::Type Reason)
 		const int32 N = ShotSavedName.Num();
 		ShotRestore();
 		if (bShotFrozen) { UGameplayStatics::SetGlobalTimeDilation(this, FMath::Max(0.0001f, ShotPrevDil)); bShotFrozen = false; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 %d の途中で GameMode が終わった（%s）= 控えた cvar %d 個と時間を戻した"), ShotMode, *ShotName, N);
+		if (ShotMode >= 7) { UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 %d の途中で GameMode が終わった（%s）= 控えた cvar %d 個と時間を戻した"), ShotMode, *ShotName, N); }
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 %d の途中で GameMode が終わった（%s）= 1〜6 は前の作り（控えは静的）= EndPlay では戻していない"), ShotMode, *ShotName); }
 		ShotStep = 0;
 	}
 	Super::EndPlay(Reason);
