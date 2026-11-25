@@ -7,6 +7,7 @@
 群 = 0〜10 部品（U81 … U72/U73・窓の中の印）/ 11 字（板の中）/ 12 中身（板の中の棒・線・弧・印）。11・12 の決めた形 = 板の和（部品・ガラスの板・入れ物の箱）
 測る物（瞬間ごと・群ごと）:
   その群が描いた画素 = min(|全部 − 隠した|, |全部 2 − 隠した|) > DIFF（全部を描いた 2 枚のどちらとも違う画素 = 世界の揺れを落とす）
+    隠した枚の 2 枚目（au_hh<k>）が在れば、1 枚目と 2 枚目の両方で違う画素だけ（世界の 1 フレームのちらつきを落とす）
   近い はみ出し = 決めた形（芯 + GROW_S）の外・形から BAND 画素までの帯（ほかの板のぼかしの箱と、部品の群 0〜9 ではほかの板の決めた形を除く = 隠した板の光を拾って変わる所）
   遠い光 = 帯の外・形から FAR 画素まで・その群を描くと明るくなる画素（光 = 足される明るさ）
   判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）のうち、4 画素以上の塊か 3 瞬間以上の点 / 導線の画面 = 1 枚で判定（塊の決まりは同じ）。
@@ -188,7 +189,7 @@ def text_fit(rows):
         c = conts[r["cont"]]
         n += 1
         x0, x1 = r["x"], r["x"] + r["w"]
-        over_l, over_r = (c["x"] + 1.0) - x0, x1 - (c["x"] + c["w"] - 1.0)
+        over_l, over_r = (c["x"] - 1.0) - x0, x1 - (c["x"] + c["w"] + 1.0)   # 🔴 余裕 1 画素は外へ（前 = 内へ = 箱の縁ちょうどから始まる字を ❌ にしていた・g7_lose）
         if over_l > 0 or over_r > 0:
             bad_h.append("%s（入れ物 %s・左 %+.1f / 右 %+.1f px）" % (r.get("s", "?").replace("_", " "), r["cont"], max(0.0, over_l), max(0.0, over_r)))
         jp = any(ord(ch) > 0x2FFF for ch in r.get("s", ""))
@@ -215,6 +216,7 @@ def run(d, selftest=False, expect_bad=None):
         name = os.path.basename(pa)[len(pre + "au_all_"):-4]
         sets.setdefault(name if name.startswith("r_") else "試合の中", []).append(name)
     verdict_bad = []   # (集め方, 群, 近い / 遠い)
+    n_hh = [0]         # 隠した枚の 2 枚目を使った数
     glow_tot = [0, 0]
     fit_tot = [0, 0, 0]
     floor_px = 0
@@ -259,6 +261,18 @@ def run(d, selftest=False, expect_bad=None):
                 if A2 is not None:
                     dk = np.minimum(dk, dmax(A2, Hk))
                     inc = np.minimum(inc, LA2 - lum(Hk))
+                # 🔴 隠した枚の 2 枚目（au_hh<k>）が在れば、1 枚目と 2 枚目の両方で違う画素だけ（世界の 1 フレームのちらつきは 2 枚で同じ画素に出ない）
+                phh = P("au_hh%d_%s.png" % (bit, name))
+                if os.path.exists(phh):
+                    Hh = rgb(phh)
+                    dk2 = dmax(A, Hh)
+                    inc2 = LA - lum(Hh)
+                    if A2 is not None:
+                        dk2 = np.minimum(dk2, dmax(A2, Hh))
+                        inc2 = np.minimum(inc2, LA2 - lum(Hh))
+                    dk = np.minimum(dk, dk2)
+                    inc = np.minimum(inc, inc2)
+                    n_hh[0] += 1
                 foot = dk > DIFF
                 shp = grow(core, GROW_S)
                 # ほかの板のぼかしの箱（この群の形に触れない物）= 隠した板の光を拾って変わる所 = 数えない
@@ -278,6 +292,9 @@ def run(d, selftest=False, expect_bad=None):
                 near = foot & band
                 farl = (inc > DIFF) & farz
                 inside = int((foot & shp).sum())
+                if label == "CNT" and inside == 0 and not near.any() and not farl.any():
+                    line.append("中身 = この画面では描かれていない（隠しても画素が変わらない = 測らない）")
+                    continue
                 t = tot[label]
                 t[0] += 1; t[1] += inside; t[2] += int(near.sum()); t[3] = max(t[3], int(dk[near].max()) if near.any() else 0)
                 t[4] += int(farl.sum()); t[5] += int((FL & band).sum()) if FL is not None else 0; t[6] += int((foot & ~g_band).sum())
@@ -326,6 +343,7 @@ def run(d, selftest=False, expect_bad=None):
             glow_tot[0] += 1; glow_tot[1] += ng
             print("  陽性の対照（状態で出る光 = スキルの枠の外の「使える光」・xgear.CCHudSkillGlow 1 − 0）: 居座る %d 画素 = %s" % (ng, "道具が拾えた" if ng > 0 else "⚠ 拾えていない（使える枠が無かった瞬間か = 対照にならない）"))
     print("入れ物の箱の確かめ（ログ）: 字 %d ｜ 左右 ❌ %d ｜ 上下 ⚠ %d（見積もり）" % tuple(fit_tot))
+    print("隠した枚の 2 枚目（au_hh）を使った 群 × 瞬間: %d" % n_hh[0])
     if measured_any == 0:
         print("[UI-BLEED] ❌ 測れた群が 0（0 件を通さない）")
         return 1

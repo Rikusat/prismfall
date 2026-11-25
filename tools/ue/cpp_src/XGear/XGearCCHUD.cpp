@@ -1062,7 +1062,8 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			const FLinearColor Ec = (GSf->Winner == Mine) ? FLinearColor(Mc.R + (1.f - Mc.R) * 0.3f, Mc.G + (1.f - Mc.G) * 0.3f, Mc.B + (1.f - Mc.B) * 0.3f, 0.90f)
 			                        : ((GSf->Winner == 1 - Mine) ? FLinearColor(1.f, 0.42f, 0.34f, 0.90f) : FLinearColor(0.86f, 0.90f, 0.98f, 0.80f));
 			// 🔴 見え 6（Ric 2026-11-25）: 題の後ろ = 決着の帯のガラスの板（勝ち U72・負け U73）。引き分け・部品が無い = 前のガラスの板
-			if (GSf->Winner >= 0 && LookEndPlateAt(GSf->Winner == Mine ? 1 : 0, W * 0.5f, H * 0.106f, W * (GSf->Winner == Mine ? 0.34f : 0.29f), EndPlateBottom)) { bEndPlate = true; }
+			// 🔴 2026-11-25: 勝ちか負けのときだけ帯の板（前 = Winner >= 0 = 引き分けに負けの板 U73）。引き分け = 前のガラスの板（縁 白）
+			if ((GSf->Winner == 0 || GSf->Winner == 1) && LookEndPlateAt(GSf->Winner == Mine ? 1 : 0, W * 0.5f, H * 0.106f, W * (GSf->Winner == Mine ? 0.34f : 0.29f), EndPlateBottom)) { bEndPlate = true; }
 			else { LookGlassAt(W * 0.5f - W * 0.11f, H * 0.052f, W * 0.22f, H * 0.130f, H * 0.016f, Ec); }
 		}
 		if (bGlassUI) { LookInPlateBegin(0.f, 0.f, 0.f, 0.f); }   // 🔴 監査: 題の字 = 決着の帯の板の中（画素で確かめる）
@@ -1089,8 +1090,9 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
 		if (bGlassUI) { LookGlassAt(Gx, Gy, Gw, Gh, H * 0.012f, GlassE); }
 		else { Box(Gx, Gy, Gw, Gh, FLinearColor(0.06f, 0.07f, 0.10f, 0.9f)); }
-		if (bGlassUI) { LookInPlateBegin(Gx, Gy, Gw, Gh); }   // 🔴 監査: 点の推移の線 = 板の中
+		// 見出し = 板の上（板の外に置く作り）= 板の中の字の監査に入れない（g7_lose 2026-11-25: 入れていたので、板の外の見出しを はみ出し 2416 画素と数えた）
 		Text(Gx, Gy - H * 0.035f, TEXT("点の推移（10 秒ごと）"), Dim, 0.95f, false);
+		if (bGlassUI) { LookInPlateBegin(Gx, Gy, Gw, Gh); }   // 🔴 監査: 点の推移の線 = 板の中
 		const TArray<uint16>* Hs[2] = { &GSf->ScoreHistA, &GSf->ScoreHistB };
 		float Mx = FMath::Max(100.f, GSf->TargetScore);
 		for (int32 t = 0; t < 2; ++t) { for (uint16 V : *Hs[t]) { Mx = FMath::Max(Mx, float(V)); } }

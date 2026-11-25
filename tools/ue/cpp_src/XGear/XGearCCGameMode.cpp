@@ -792,7 +792,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		else if (ShotStep > 0 && (ShotMode == 7 || ShotMode == 8 || ShotMode == 9))
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
-			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k> = 群 k を隠す / au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
+			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
 			//    8 = Ric に出す並べ（Ric 2026-11-25 の判定の前と後）: v_pre = 前（濃さ 0.40・書体の組 1 = A）/ v_post = 後（今の既定）/ v_c = HUD なし / v_d* = 同じ 3 枚を暗い所（露出を下げた再現）で
 			//    9 = 7 の後に 8（1 本のランで両方）。🔴 監査が先（g7_match 1 本目 = 8 が先だと、暗い所の露出を切り替えた後に止めた世界の画素が数十フレーム動き続けて監査の差に混ざった）
 			//    🔴 監査役 2026-11-25 の弱い所の直し: ① 口の番号 = ShotMode（始めに覚えた）② 控え = GameMode の持ち物（ShotSaved*）+ EndPlay で戻す ③ 戻す = ShotRestore（元の優先度へ）
@@ -805,6 +805,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				{ TEXT("au_h8"), TEXT("xgear.CCHudPartHide=256") }, { TEXT("au_h9"), TEXT("xgear.CCHudPartHide=512") }, { TEXT("au_h10"), TEXT("xgear.CCHudPartHide=1024") },
 				{ TEXT("au_h11"), TEXT("xgear.CCHudPartHide=2048") }, { TEXT("au_h12"), TEXT("xgear.CCHudPartHide=4096") },
 				{ TEXT("au_all2"), TEXT("") },   // 全部を描いた 2 枚目 = 読む道具は 1 枚目との差と 2 枚目との差の小さい方を使う（世界のゆっくりした揺れを数えない）
+				// 🔴 隠した枚の 2 枚目（2026-11-25 g7_lose: 1 枚だけの画面〔導線〕は瞬間をまたいで確かめられない = 世界の 1 フレームのちらつきを はみ出しと数えた）
+				//    = 読む道具は 1 枚目と 2 枚目の両方で違う画素だけを数える（ちらつきは 2 枚で同じ画素に出ない）
+				{ TEXT("au_hh0"), TEXT("xgear.CCHudPartHide=1") }, { TEXT("au_hh1"), TEXT("xgear.CCHudPartHide=2") }, { TEXT("au_hh2"), TEXT("xgear.CCHudPartHide=4") },
+				{ TEXT("au_hh3"), TEXT("xgear.CCHudPartHide=8") }, { TEXT("au_hh4"), TEXT("xgear.CCHudPartHide=16") }, { TEXT("au_hh5"), TEXT("xgear.CCHudPartHide=32") },
+				{ TEXT("au_hh6"), TEXT("xgear.CCHudPartHide=64") }, { TEXT("au_hh7"), TEXT("xgear.CCHudPartHide=128") }, { TEXT("au_hh8"), TEXT("xgear.CCHudPartHide=256") },
+				{ TEXT("au_hh9"), TEXT("xgear.CCHudPartHide=512") }, { TEXT("au_hh10"), TEXT("xgear.CCHudPartHide=1024") }, { TEXT("au_hh11"), TEXT("xgear.CCHudPartHide=2048") },
+				{ TEXT("au_hh12"), TEXT("xgear.CCHudPartHide=4096") },
 				{ TEXT("au_g0"), TEXT("xgear.CCHudSkillGlow=0") }, { TEXT("au_g1"), TEXT("xgear.CCHudSkillGlow=1") },
 				{ TEXT("au_c"), TEXT("xgear.CCHud=0") }, { TEXT("au_c2"), TEXT("xgear.CCHud=0") } };
 			const FString Dk = FString::Printf(TEXT("xgear.CCKitEV=%g"), GXGearCCShotDarkEV);

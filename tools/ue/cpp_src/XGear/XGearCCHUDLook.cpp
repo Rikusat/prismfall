@@ -866,7 +866,8 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const bool bWin = G->Winner == Mine;
 			LTile(Canvas, 0.f, H * 0.150f, W, H * 0.200f, FLinearColor(0.01f, 0.015f, 0.04f, 0.42f));
 			float EndBottom = 0.f;
-			if (G6 && G->Winner >= 0 && LookEndPlateAt(bWin ? 1 : 0, W * 0.5f, H * 0.250f, W * (bWin ? 0.42f : 0.36f), EndBottom))
+			// 🔴 2026-11-25: 勝ちか負けのときだけ帯の板（前 = Winner >= 0 で選んでいた = 引き分け〔Winner 2〕に負けの板 U73 が出ていた）。引き分け = 前のガラスの板（縁 白）
+			if (G6 && (G->Winner == 0 || G->Winner == 1) && LookEndPlateAt(bWin ? 1 : 0, W * 0.5f, H * 0.250f, W * (bWin ? 0.42f : 0.36f), EndBottom))
 			{
 				// 🔴 見え 6（Ric 2026-11-25）: 決着の帯 = ガラスの板（勝ち = U72 光の翼 / 負け = U73 砕けた破片）。字は板の真ん中・点は板の下
 				const float Sw6 = Sb * 3.3f;
