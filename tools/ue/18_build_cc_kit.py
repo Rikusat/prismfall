@@ -2709,8 +2709,10 @@ def build_one(js_path):
                                        unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))])
     rep["fence_waist"] = len(js.get("fence_waist") or [])
     # ---- 🔴 β F3（Ric 2026-11-26「梁と新しい繋ぎに当たりを付ける・単純な箱でよい」）: ハローの梁 48 と繋ぎ 8 の箱（tools/c2n/kit/cc_stage9.py）。
-    #    既定は当たり無効（C++ ApplyKitAssets が CCK_COLBIT_<ビット> = xgear.CCKitAsset の 2^27 が入のときだけ有効にする）。
-    #    応答 = 外環の柵の背の高い箱と同じ（BlockAll から Visibility〔弾・射線〕と Camera を外す = 機体だけを止める）。見えない（梁と繋ぎの資産が見えを持つ）
+    #    既定は当たり無効（C++ ApplyKitAssets が CCK_COLBIT_<ビット> = xgear.CCKitAsset の 2^27 が入のときだけ有効にする）。見えない（梁と繋ぎの資産が見えを持つ）。
+    #    🔴 応答 = 機体だけを止める = カメラの柱（XGearCCBoardView の ApplyCamPillars）と同じ作り: 物の種類 Destructible（CC のどの問い合わせにも入っていない）・
+    #       全部 Ignore・Pawn だけ Block。監査役（2026-11-26 X-1）: BlockAll から Visibility と Camera だけを外す作り（外環の柵の背の高い箱）は物の種類が WorldStatic のまま =
+    #       物の種類で問う弾（XGearCCCombat の LineTraceSingleByObjectType）・サテライトレイの置き場・見通し・着地の指定・照準の点まで箱で止まる（宣言「弾は抜ける」と違った）
     hb = int(js.get("halo_col_bit") or 0)
     for k, f in enumerate(js.get("halo_col") or []):
         zc = (f["z0"] + f["z1"]) / 2
@@ -2720,9 +2722,11 @@ def build_one(js_path):
         smc.set_static_mesh(cube)
         smc.set_mobility(unreal.ComponentMobility.STATIC)
         a.set_actor_scale3d(unreal.Vector(f["len"], f["thick"], f["z1"] - f["z0"]))
-        smc.set_collision_profile_name("BlockAll")
-        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_IGNORE)
-        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_IGNORE)
+        smc.set_collision_profile_name("Custom")
+        smc.set_collision_object_type(unreal.CollisionChannel.ECC_DESTRUCTIBLE)
+        smc.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
+        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_PAWN, unreal.CollisionResponseType.ECR_BLOCK)
+        smc.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
         try_props(smc, [("cast_shadow", False)], "halocol")
         a.set_actor_hidden_in_game(True)
         smc.set_visibility(False)

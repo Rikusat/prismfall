@@ -976,7 +976,8 @@ void AXGearCCBoardView::ApplyKitAssets()
 	}
 	// 🔴 β F3（Ric 2026-11-26「梁と新しい繋ぎに当たりを付ける・単純な箱でよい」）: ハローの梁と繋ぎの箱（18 が置く・タグ CCK_COLBIT_<ビット>）=
 	//    そのビットが実効のマスク（xgear.CCKitAsset・既定 −1 = 18 が焼いた CCK_DEFMASK_）に立つときだけ当たりを有効。ビットの数は決め打ちしない（タグで読む）。
-	//    応答は 18 が焼いた物（機体だけを止める = 弾〔Visibility〕とカメラは通す）。見えは持たない（隠したまま・梁と繋ぎの資産が見えを持つ）
+	//    応答は 18 が焼いた物（機体だけを止める = 物の種類 Destructible・Pawn だけ Block = カメラの柱と同じ作り = 弾〔物の種類の問い〕・Visibility・カメラは抜ける）。
+	//    見えは持たない（隠したまま・梁と繋ぎの資産が見えを持つ）
 	{
 		int32 NColB = 0, NColBOn = 0, BitC = 0, DefMaskC = -1;
 		AActor* Probe = nullptr;
@@ -1001,7 +1002,9 @@ void AXGearCCBoardView::ApplyKitAssets()
 		}
 		if (NColB > 0)
 		{
-			// 読み戻し（繋ぎの箱 1 つ = 道の上の高さ 7.65〜12 m に他の当たりは無い）: 箱の厚みの外 3 m から芯へ水平の線 = 有効なら Pawn は箱で止まり Visibility は素通り
+			// 読み戻し（繋ぎの箱 1 つ = 道の上の高さ 7.65〜12 m に他の当たりは無い）: 箱の厚みの外 3 m から芯へ水平の線を 3 通り =
+			//    有効なら Pawn のチャンネルは箱で止まる / 🔴 弾と同じ問い（物の種類 WorldStatic・WorldDynamic・Pawn = XGearCCCombat の線）と Visibility（床の読み・bot の目・見通し）は素通り
+			//    （監査役 2026-11-26 X-1 = 弾の道を測っていなかった = Visibility の素通りは弾の証人にならない）
 			FString ProbeS = TEXT("繋ぎの箱が無い");
 			if (Probe)
 			{
@@ -1010,15 +1013,26 @@ void AXGearCCBoardView::ApplyKitAssets()
 				const float Half = float(Probe->GetActorScale3D().Y) * 50.f;
 				const FVector S0 = C - Rt * (Half + 300.f);
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCHaloColProbe), false);
-				FHitResult Hp, Hv;
+				FHitResult Hp, Hv, Hs;
 				const bool bPawn = GetWorld()->LineTraceSingleByChannel(Hp, S0, C, ECC_Pawn, Q) && Hp.GetActor() == Probe;
 				const bool bVis = GetWorld()->LineTraceSingleByChannel(Hv, S0, C, ECC_Visibility, Q) && Hv.GetActor() == Probe;
+				FCollisionObjectQueryParams Obj;
+				Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+				Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+				Obj.AddObjectTypesToQuery(ECC_Pawn);
+				const bool bShot = GetWorld()->LineTraceSingleByObjectType(Hs, S0, C, Obj, Q) && Hs.GetActor() == Probe;
 				const bool bOnNow = Probe->GetActorEnableCollision();
-				ProbeS = FString::Printf(TEXT("Pawn の線 %s・Visibility の線 %s %s"), bPawn ? TEXT("止まる") : TEXT("素通り"), bVis ? TEXT("止まる") : TEXT("素通り"),
-				                         (bPawn == bOnNow && !bVis) ? TEXT("✅") : TEXT("🔴 応答が決まりと違う"));
+				ProbeS = FString::Printf(TEXT("Pawn の線 %s・弾の線（物の種類）%s・Visibility の線 %s %s"), bPawn ? TEXT("止まる") : TEXT("素通り"),
+				                         bShot ? TEXT("止まる") : TEXT("素通り"), bVis ? TEXT("止まる") : TEXT("素通り"),
+				                         (bPawn == bOnNow && !bVis && !bShot) ? TEXT("✅") : TEXT("🔴 応答が決まりと違う"));
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HALOCOL] ハローの梁と繋ぎの当たりの箱 有効 %d / 在る %d（ビット %d・xgear.CCKitAsset %d・既定 %d）｜ 繋ぎの箱の読み戻し: %s"),
 			       NColBOn, NColB, BitC, GXGearCCKitAsset, DefMaskC, *ProbeS);
+		}
+		else if (IsKitBoard())
+		{
+			// 🔴 監査役 J-1（2026-11-26）: 箱が 0 のときも黙らない（古い地図 = 18 を建て直す前 = 型 D の空振りを名指しする）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HALOCOL] ハローの梁と繋ぎの当たりの箱 有効 0 / 在る 0 ｜ 🔴 箱が無い（盤面の地図が β F3 より前 = content 18 を建て直す）"));
 		}
 	}
 }

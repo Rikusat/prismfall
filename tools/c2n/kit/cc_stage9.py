@@ -4,7 +4,8 @@
   種類（cc_slots.KINDS が真実源・ビット = xgear.CCKitAsset）:
     s9_halo   = 2^27（134217728）: ハローの 8 区間 = 支柱 32（H1 の写し CC_HALO_PILLAR_01_STR = 軸の帯だけ縦に伸ばした 6 × 6 × 22 m）
                 + 途切れ目 8 の繋ぎ（H2 CC_HALO_SPAN_01 = 長さ・高さ・厚みを別々に合わせる）+ 🔴 梁 48 本と繋ぎ 8 の当たりの箱（halo_col = 18 が置き・
-                C++ がこのビットが入のときだけ当たりを有効にする・機体だけを止める = 弾〔Visibility〕とカメラは通す = 外環の柵の背の高い箱と同じ応答）。
+                C++ がこのビットが入のときだけ当たりを有効にする・機体だけを止める = 物の種類 Destructible・Pawn だけ Block = カメラの柱と同じ作り = 弾〔物の種類の問い〕・
+                Visibility・カメラは抜ける。🔴 監査役 2026-11-26 X-1 で直した = 前の案〔BlockAll から Visibility と Camera を外す〕は物の種類 WorldStatic のまま = 弾も止めた）。
                 前の柱（halo_pier・s2_halo・pylon の資産・仮の形・資産のときの手続き）= このビットが入なら隠す（CCK_PXOFF_134217728・当たりは前のまま）
     s9_bridge = 2^26（67108864）: 可動橋の閂 E13（4 節 × 2 = 8・◎ 台の側の面）+ 落とし口の襟 E14（4 角 × 4 口 = 16・葉と回る）
     s9_plinth = 2^28（268435456）: サブ拠点の台座 E2（中州 2・◎ 縦の 8 面・上面）
@@ -170,7 +171,7 @@ def halo(B, A, inst_before, lines, rep):
                     "len": Lb, "thick": Tb, "yaw": float(i["yaw"]) % 360.0})
         nb += 1
     rep["col"] = {"beams": nb, "spans": len(gaps), "n": len(col)}
-    lines.append("[S9-HALOCOL] 当たりの箱 %d = 梁 %d（置いた CC_BEAM_01 / 02 の外接の箱）+ 繋ぎ %d ｜ 機体だけを止める（弾とカメラは通す）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
+    lines.append("[S9-HALOCOL] 当たりの箱 %d = 梁 %d（置いた CC_BEAM_01 / 02 の外接の箱）+ 繋ぎ %d ｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
                  % (len(col), nb, len(gaps), BIT_HALO))
     return out, col
 

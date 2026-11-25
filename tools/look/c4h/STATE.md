@@ -648,4 +648,10 @@
     気づいた事（Fable へ）: 端の柱の当たり（類 TRIM の柱 r 2・頂 z 14）は残る = ハローを入にすると梁の上 2 m が見えない当たり（飛ぶ機体だけ）/ 繋ぎの箱はアーチの口の中（z 7.65〜9.3）も当たる / 弦の繋ぎの端と放射の梁の端の角にすき間・食い込み（0.8 m 重ねた）/
     梁の上の光の線・欄干は繋ぎの上に無い / 台座 E2 は s5_tower を切ると前の八角（PH_SOLID）と重なる（既定では起きない）/ 網の形では当たりの切り替えはサーバーとクライアントの両方で同じ cvar が要る（腰壁の 512 と同じ作り）。
     C++: XGearCCBoardView ApplyKitAssets（CCK_COLBIT_<ビット> の箱の当たりを有効 / 無効・読み戻しの線 [CC-HALOCOL]）・XGearCCExt（資産の閂 = 倒れ切ったら隠す・入の間は仮の形の閂の見えを隠す・当たりは仮の形のまま）。18 = 資産のインスタンスの CCK_PXOFF・当たりの箱 HALOCOL（VER BETA-F3）。
-    口: xgear_cc_runs.py に XGEAR_CC_EXEC_EXTRA・gate_p3a.sh の flow に XGEAR_GATE_EXTRA（入れた状態のランを別の札で回す）。撮る = tools/look/beta/board/f3_cap.sh f3（15 框 × 前 / 後）。
+    口: xgear_cc_runs.py に XGEAR_CC_EXEC_EXTRA・gate_p3a.sh の flow に XGEAR_GATE_EXTRA（入れた状態のランを別の札で回す）。撮る = tools/look/beta/board/f3_cap.sh f3（15 框 × 前 / 後）+ f3h（襟 = 葉を倒れた姿に置く 1 本）。
+    コミット 687794f（ビルド前）。
+[F3-2] 監査役（記憶の無い新しい役・差分 6071fd2..687794f・道具 ✅）= 破っている 0・判断できない 2・決まりの外の直し 1 → tools/look/cc_final/net_audit_f3.md。
+    🔴 X-1（直した・ビルド前）: 箱を BlockAll − Visibility − Camera で作った = 物の種類 WorldStatic = 物の種類で問う弾・サテライトレイの置き場・見通し・着地の指定・照準の点もビット入で止まる（「弾は抜ける」の宣言と違った・読み戻しの Visibility は弾の証人にならない）
+      → 箱 = カメラの柱と同じ作り（Destructible・全部 Ignore・Pawn だけ Block・QueryOnly）・読み戻しに弾と同じ物の種類の問いを足した。J-1 の一部も直した = 箱が 0 のとき 🔴 の行を出す。
+    明日へ（Fable・Ric）: J-1 = ビット入の形 A（両側に cvar・片側だけ = 陰性対照）/ J-2 = ビット入で梁の上（z 12 より上）から降りると降下が箱の上で止まり得る（自動の着地の降下に諦める道が無い）= 飛ぶ高さの規則・降下の諦め・梁の上を床と読むか /
+      前からの同じ型 = 外環の背の高い見えない箱（既定で有効）は物の種類 WorldStatic = 弾は縁で止まっている（18 の注「射線を通す」は取り違え）= Ric が決める。

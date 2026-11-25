@@ -22,5 +22,9 @@ ON='xgear.CCKitAsset 1606381815'
 case "$GRP" in
   f3)
     bash "$HERE/cap.sh" "$NAME" 480 "ttl:topC:hS:arcS:eyNE:hP:bar:hatch:brE:plin:isl:brC:brN:brTop:pdT" "$ON" "--skip-build --skip-content" ;;
-  *) echo "組 = f3"; exit 9 ;;
+  f3h)
+    # 落とし口の襟は葉の頭の下面 = 葉が倒れた姿のときだけ框に入る → 葉の角を 0（倒れた姿）に置いた別の 1 本（前の版と比べる本体の框の条件は変えない）
+    export AX="$AX|xgear.CCBridgeAngle 0"
+    bash "$HERE/cap.sh" "$NAME" 240 "hatch:bar" "$ON" "--skip-build --skip-content" ;;
+  *) echo "組 = f3 / f3h"; exit 9 ;;
 esac
