@@ -9,7 +9,8 @@
   その群が描いた画素 = min(|全部 − 隠した|, |全部 2 − 隠した|) > DIFF（全部を描いた 2 枚のどちらとも違う画素 = 世界の揺れを落とす）
   近い はみ出し = 決めた形（芯 + GROW_S）の外・形から BAND 画素までの帯（ほかの板のぼかしの箱と、部品の群 0〜9 ではほかの板の決めた形を除く = 隠した板の光を拾って変わる所）
   遠い光 = 帯の外・形から FAR 画素まで・その群を描くと明るくなる画素（光 = 足される明るさ）
-  判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）/ 導線の画面 = 1 枚で判定。証人 = 決めた形の内の差の画素（0 = 描かれていない = 通さない）
+  判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）のうち、4 画素以上の塊か 3 瞬間以上の点 / 導線の画面 = 1 枚で判定（塊の決まりは同じ）。
+  証人 = 決めた形の内の差の画素（0 = 描かれていない = 通さない）
 入れ物の箱の確かめ（ログの記録だけ）: 字の行（cont = C<n>）の幅 = 測った幅が入れ物の箱の左右の内か（❌）・字の墨の高さの見積もりが上下の内か（⚠ = 見積もり）
 """
 import glob
@@ -27,6 +28,9 @@ GROW_S = 3       # 決めた形 = 芯 + この画素（描く位置の端数と�
 TOL = 0          # 許すはみ出しの画素（0 = 1 画素も許さない）
 BAND = 24        # 近い はみ出しを数える帯（決めた形の外のこの画素まで）
 FAR = 120        # 遠い光を数える帯（帯の外・決めた形からこの画素まで）
+MIN_BLOB = 4     # 🔴 居座る画素の塊の下限（8 近傍）。はみ出しは縁に沿って塊になる / 世界のちらつき（粒・弾・TAA）が別の瞬間に偶然同じ画素に出た物は 1〜2 画素の孤立した点
+                 #   = 塊が MIN_BLOB 未満で 3 瞬間に満たない点は数えない（孤立した点の数は別に出す）。g7_match2（2026-11-25）: 試合の中の床（HUD なし 2 枚の差）が 2211 画素の瞬間で、
+                 #   板から 19 px 離れた世界の中に 1〜2 画素の点が 2 瞬間で重なった（U85・U89）
 GROUPS = [(0, "U81", ("U81",)), (1, "U83", ("U83",)), (2, "U84", ("U84",)), (3, "U85", ("U85",)), (4, "U86", ("U86",)), (5, "U87", ("U87",)), (6, "U88", ("U88",)),
           (7, "U89", ("U89", "DISC89")), (8, "U51", ("U51",)), (9, "U72/U73", ("U72", "U73")), (10, "窓の中の印", ("WIN85", "WIN86", "TAB86")),
           (11, "TXT", None), (12, "CNT", None)]
@@ -115,6 +119,47 @@ def shape_of(rows, shape_hw):
             core, ox, oy = _PART[key]
             paste(m, core, x - ox, y - oy)
     return m
+
+
+def blob_sizes(mask):
+    """8 近傍の塊の大きさ（画素 → その塊の画素の数）。居座る画素は少ない = 点の集合で数える"""
+    pts = set(zip(*[a.tolist() for a in np.where(mask)]))
+    size = {}
+    for p in pts:
+        if p in size:
+            continue
+        stack, mem = [p], [p]
+        size[p] = 0
+        while stack:
+            y, x = stack.pop()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    q = (y + dy, x + dx)
+                    if q in pts and q not in size:
+                        size[q] = 0
+                        stack.append(q)
+                        mem.append(q)
+        for q in mem:
+            size[q] = len(mem)
+    return size
+
+
+def stay_count(acc, n):
+    """居座る画素 = n 瞬間のうち 2 瞬間以上（1 枚だけなら 1）で同じ画素 → (数える画素, 孤立した点の画素)。
+    数える = 塊が MIN_BLOB 以上 か 3 瞬間以上で同じ画素（3 つ重なる偶然は無い物として扱う）"""
+    if acc is None:
+        return 0, 0
+    need = 2 if n >= 2 else 1
+    m = acc >= need
+    if not m.any():
+        return 0, 0
+    keep = iso = 0
+    for (y, x), sz in blob_sizes(m).items():
+        if sz >= MIN_BLOB or (n >= 3 and acc[y, x] >= 3):
+            keep += 1
+        else:
+            iso += 1
+    return keep, iso
 
 
 def parse_rows(logp):
@@ -264,8 +309,8 @@ def run(d, selftest=False, expect_bad=None):
                 continue
             measured_any += 1
             need = 2 if n >= 2 else 1
-            st = int((stay_n[label] >= need).sum()) if stay_n[label] is not None else 0
-            sf = int((stay_f[label] >= need).sum()) if stay_f[label] is not None else 0
+            st, st_iso = stay_count(stay_n[label], n)
+            sf, sf_iso = stay_count(stay_f[label], n)
             okn, okf = st <= TOL, sf <= TOL
             ok = okn and okf and ins > 0
             if not okn:
@@ -274,10 +319,10 @@ def run(d, selftest=False, expect_bad=None):
                 verdict_bad.append((sname, label, "far"))
             if ins == 0:
                 verdict_bad.append((sname, label, "witness"))
-            print("  %s %s: 瞬間 %d ｜ 内 %d 画素（証人）｜ 🔴 居座る 近い はみ出し（%d 瞬間以上）%d 画素・遠い光（形から %d〜%d px）%d 画素 ｜ 近い外の差の合計 %d（最大の差 %d）・帯の床 %d・帯より遠い差 %d"
-                  % ("✅" if ok else "❌", nm, n, ins, need, st, GROW_S + BAND, GROW_S + FAR, sf, out, omax, flb, far_any))
+            print("  %s %s: 瞬間 %d ｜ 内 %d 画素（証人）｜ 🔴 居座る 近い はみ出し（%d 瞬間以上・塊 %d 画素以上）%d 画素・遠い光（形から %d〜%d px）%d 画素 ｜ 孤立した点（数えない）近い %d・遠い %d ｜ 近い外の差の合計 %d（最大の差 %d）・帯の床 %d・帯より遠い差 %d"
+                  % ("✅" if ok else "❌", nm, n, ins, need, MIN_BLOB, st, GROW_S + BAND, GROW_S + FAR, sf, st_iso, sf_iso, out, omax, flb, far_any))
         if glow_stay is not None:
-            ng = int((glow_stay >= (2 if len(names) >= 2 else 1)).sum())
+            ng, _ = stay_count(glow_stay, len(names))
             glow_tot[0] += 1; glow_tot[1] += ng
             print("  陽性の対照（状態で出る光 = スキルの枠の外の「使える光」・xgear.CCHudSkillGlow 1 − 0）: 居座る %d 画素 = %s" % (ng, "道具が拾えた" if ng > 0 else "⚠ 拾えていない（使える枠が無かった瞬間か = 対照にならない）"))
     print("入れ物の箱の確かめ（ログ）: 字 %d ｜ 左右 ❌ %d ｜ 上下 ⚠ %d（見積もり）" % tuple(fit_tot))
