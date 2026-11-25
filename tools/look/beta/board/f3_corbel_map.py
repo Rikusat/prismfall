@@ -16,6 +16,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "assets", "previe
 js = json.load(open(os.path.join(REPO, "data", "cc_halo_b.build.json"), encoding="utf-8"))
 A = js["assets"]
 inst = [i for i in js["instances"] if i["kind"] == "s9_halo"]
+PT = js["s9"]["report"]["corbels"]["pillar_top"]          # 支柱の頂の実寸（cc_stage9 が三角形で測った = 頂から 5 cm の帯）
+HR, HT = float(PT["half_r"]), float(PT["half_t"])
 F = ImageFont.truetype(r"C:\Windows\Fonts\meiryo.ttc", 20)
 Fs = ImageFont.truetype(r"C:\Windows\Fonts\meiryo.ttc", 13)
 S, C = 2400, 1200
@@ -54,7 +56,7 @@ for b in beams:
 pq = []
 for p in pillars:
     a = A[p["key"]]
-    q = rect(p["x"], p["y"], p["yaw"], a["L"] * p["sx"], a["T"] * p["sy"])
+    q = rect(p["x"], p["y"], p["yaw"], 2.0 * HR, 2.0 * HT)     # 支柱の向き（yaw）= 放射 → 長さ = 放射の実寸・幅 = 輪に沿う実寸
     pq.append(q)
     d.polygon([to_px(*pt) for pt in q], outline=(255, 210, 120), width=2)
 n_float = 0
@@ -64,9 +66,9 @@ for c_ in corbels:
     ok = any(all(inside(pt, pq_) for pt in q) for pq_ in pq)
     n_float += 0 if ok else 1
     d.polygon([to_px(*pt) for pt in q], fill=(120, 230, 150) if ok else (255, 60, 60))
-d.text((30, 24), "β F3 = 上から（入にしたとき）: 黄の枠 = 支柱 H1（6 × 6 m）%d / 緑 = 受けの石（支柱の頂の内）/ 赤 = 宙に浮いた受けの石 / 灰 = 梁（足を平らにした写し）%d"
-       % (len(pillars), len(beams)), fill=(255, 255, 255), font=F)
-d.text((30, 56), "受けの石 %d・宙に浮いた受けの石 %d（足跡の 4 隅が全部 支柱の頂の正方形の内 = 乗っている）" % (len(corbels), n_float), fill=(120, 230, 150) if n_float == 0 else (255, 80, 80), font=F)
+d.text((30, 24), "β F3 = 上から（入にしたとき）: 黄の枠 = 支柱 H1 の頂の実寸（%.2f × %.2f m）%d / 緑 = 受けの石（頂の内）/ 赤 = 宙に浮いた受けの石 / 灰 = 梁（足を平らにした写し）%d"
+       % (2 * HR, 2 * HT, len(pillars), len(beams)), fill=(255, 255, 255), font=F)
+d.text((30, 56), "受けの石 %d・宙に浮いた受けの石 %d（外接の箱の 4 隅が全部 支柱の頂の実寸の内 = 乗っている・許容なし）" % (len(corbels), n_float), fill=(120, 230, 150) if n_float == 0 else (255, 80, 80), font=F)
 for ang, nm in ((0, "東"), (90, "北（赤）"), (180, "西"), (270, "南（青）")):
     x, y = to_px(86 * math.cos(math.radians(ang)), 86 * math.sin(math.radians(ang)))
     d.text((x - 20, y - 10), nm, fill=(200, 200, 220), font=Fs)

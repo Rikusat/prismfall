@@ -48,6 +48,9 @@ S_MIN, S_MAX = 0.85, 1.22               # 並べ直す梁 1 本の長さの倍�
 FILL_KEY = "CC_BEAM_01"                 # 途切れ目を繋ぐ梁の種類（下の面が高い方 = 下を通る余裕 ≥ 8.9 m を保つ）
 NF_KEY = {"CC_BEAM_01": "CC_BEAM_01_NF", "CC_BEAM_02": "CC_BEAM_02_NF"}      # 足（受けの石）を平らにした写し（tools/cc_kit_derive.py）
 KEY_FOOT = "CC_BEAM_01_FOOT"            # 01 の左の足だけの写し = 支柱の頂の中心へ置く受けの石
+CORBEL_TOP_BAND = 0.05                  # 支柱の頂の実寸を測る帯（頂から m）= 頂の縁の面取りの下（頂から 2 cm は 5.8 × 5.5 m・5 cm で 5.85 × 5.93 m）
+CORBEL_EDGE = 0.06                      # 受けの石の外の面を頂の縁から内へ（m）
+CORBEL_GAP_HALF = 0.03                  # 2 つの受けの石の間（芯の線の片側・m）
 RAIL_SPACING = 5.2                      # 胸壁の段（CC_RAIL）の区画 m = 設計の rail の置き方（design_c2nc の 5.2）
 CRYS_SEED, CRYS_SIZE, CRYS_DENSITY, CRYS_REACH = 391, 8.0, 6.0 / 7.0, 2.2      # 途切れ目の上の結晶 = halo_top と同じ作り（群れ 6 本 → 密度 6/7・大きさ 8・広がり 2.2）・種は新しい
 S9_SHELF = {KEY_SPAN: "H2 = 両側の梁と高さ・厚み・上の形が合わない（Ric 2026-11-26 03:09・frame_89_hS_B）= 使わない。conform と UE の取り込みは残す（消さない）"}
@@ -224,43 +227,97 @@ def halo(B, A, inst_before, lines, rep):
     nf_keep = [_nf(i, "halo_nf_keep_%d" % k_) for k_, i in enumerate(keep)]
     fill = [_nf(i, i["name"] + "_nf") for i in fill]
     out += nf_keep + fill
-    # 受けの石 = 支柱ごと・列ごとに 1 つ（支柱の頂の中心 = 支柱の芯の方位 × 列の半径・向き = 接線）。倍率 = その列の 01 の梁の断面の倍率（足の形は 01 の足のまま）。
-    #    頂 = 梁の体の下面（平らにした写しの底）+ 0.01 m 食い込む・底は支柱の頂（z 8.0）へ食い込む（前の足と同じ = 7.84）
+    # 受けの石 = 支柱ごとに 2 つ（梁の 2 列の下）。🔴 2026-11-26 06:0x の直し: 列の芯（r 76.35 / 79.65）に奥行き 3.25 m のまま置くと、2 つで 6.5 m = 支柱の頂（放射 ±2.93 m）から
+    #    内と外へ 31 cm ずつはみ出していた（前の検査は放射に 0.40 m の許容を持っていた = 黙って甘い検査）→ 支柱の頂の実寸（下の帯で測る）の内へ収める:
+    #    2 つを支柱の芯に対して対称に（芯の線で 2 × CORBEL_GAP_HALF 空ける・頂の縁から CORBEL_EDGE 内へ）・奥行きだけ倍率（足の形 = 01 の足のまま・長さと高さは列の梁の倍率）。
+    #    頂 = 梁の体の下面（平らにした写しの底）+ 0.01 m 食い込む・底は支柱の頂（z 8.0）へ食い込む（前の足と同じ = 7.81）
+    #    🔴 検査 = 許容なし: 受けの石の三角形の全部の点を支柱の座標（輪に沿う t・放射 r）へ写し、頂の実寸の内か + 底 ≤ 頂 + 上の梁の下面と接するか
+    pil0 = out[0]
+    Wp = S5.world_tris(pil0).reshape(-1, 3)
+    th0 = math.atan2(pil0["y"], pil0["x"])
+    band = Wp[:, 2] >= PILLAR_TOP - CORBEL_TOP_BAND
+    t0_ = (Wp[band, 0] - pil0["x"]) * -math.sin(th0) + (Wp[band, 1] - pil0["y"]) * math.cos(th0)
+    r0_ = (Wp[band, 0] - pil0["x"]) * math.cos(th0) + (Wp[band, 1] - pil0["y"]) * math.sin(th0)
+    W_t = float(min(-t0_.min(), t0_.max()))
+    W_r = float(min(-r0_.min(), r0_.max()))
+    depth = W_r - CORBEL_EDGE - CORBEL_GAP_HALF
+    af = A[KEY_FOOT]
+    nf_rows = {}
+    for i in nf_keep + fill:
+        nf_rows.setdefault(round(math.hypot(i["x"], i["y"]), 2), []).append(i)
+    nf_bot = {id(i): float(S5.world_tris(i).reshape(-1, 3)[:, 2].min()) for i in nf_keep + fill}
     corbels, ctab = [], []
     for (px_, py_, what_) in pts:
-        th_p = math.degrees(math.atan2(py_, px_)) % 360.0
-        row_off = []
-        for r_, lst in sorted(rows.items()):
+        th = math.atan2(py_, px_)
+        th_p = math.degrees(th) % 360.0
+        tvec, rvec = (-math.sin(th), math.cos(th)), (math.cos(th), math.sin(th))
+        pr_ = None
+        cs_ = []
+        for side, (r_, lst) in zip((-1.0, 1.0), sorted(rows.items())):
             pr_ = next(i for i in lst if i["key"] == FILL_KEY)
             s_ = float(pr_["sz"])
             z_body = float(pr_["z"]) + (A[FILL_KEY]["H"] - A[NF_KEY[FILL_KEY]]["H"]) * s_
-            hf = A[KEY_FOOT]["H"] * s_
-            th = math.radians(th_p)
-            ci = S5.inst_axes(K_HALO, KEY_FOOT, "halo_corbel_%d_%d" % (int(th_p * 10), int(r_)), (r_ * math.cos(th), r_ * math.sin(th), z_body + 0.01 - hf / 2.0),
-                              (-math.sin(th), math.cos(th), 0.0), (0.0, 0.0, 1.0), s_, s_, s_)
+            hf = af["H"] * s_
+            rc = side * (CORBEL_GAP_HALF + depth / 2.0)          # 支柱の芯からの放射の位置（内 = −・外 = +）
+            cx, cy = px_ + rvec[0] * rc, py_ + rvec[1] * rc
+            ci = S5.inst_axes(K_HALO, KEY_FOOT, "halo_corbel_%d_%d" % (int(th_p * 10), int(r_)), (cx, cy, z_body + 0.01 - hf / 2.0),
+                              (tvec[0], tvec[1], 0.0), (0.0, 0.0, 1.0), s_, depth / af["T"], s_)
             corbels.append(ci)
             W = S5.world_tris(ci).reshape(-1, 3)
-            c0 = (W.min(0) + W.max(0)) / 2.0
-            pc = (r_ * math.cos(th), r_ * math.sin(th))      # その列の上の支柱の頂の中心（支柱は 6 × 6 m = 2 列を覆う・列の半径の点）
-            off = math.hypot(c0[0] - pc[0], c0[1] - pc[1]) * 100.0
-            # 支柱の頂の正方形（芯 = 支柱の置き場・6 × 6 m・面をコアへ）の内に受けの石の足跡が全部入るか + 受けの石の底 ≤ 支柱の頂（乗っている）
-            tl = (W[:, 0] - px_) * -math.sin(th) + (W[:, 1] - py_) * math.cos(th)
-            rl = (W[:, 0] - px_) * math.cos(th) + (W[:, 1] - py_) * math.sin(th)
-            inside = bool(np.abs(tl).max() <= PILLAR_W / 2.0 + 0.05 and np.abs(rl).max() <= PILLAR_W / 2.0 + 0.40)
-            on_top = float(W[:, 2].min()) <= PILLAR_TOP + 0.01
-            row_off.append({"row_r": r_, "off_cm": off, "inside": inside, "on_top": on_top, "bottom_z": float(W[:, 2].min()), "top_z": float(W[:, 2].max()),
-                            "radial_max_m": float(np.abs(rl).max()), "tangent_max_m": float(np.abs(tl).max())})
-        ctab.append({"deg": th_p, "what": what_, "rows": row_off})
+            tl = (W[:, 0] - px_) * tvec[0] + (W[:, 1] - py_) * tvec[1]
+            rl = (W[:, 0] - px_) * rvec[0] + (W[:, 1] - py_) * rvec[1]
+            # 上の梁（同じ列の平らにした写しのうち、受けの石の輪に沿う芯を長さの内に含む物）の下面との すき間（+ = 宙に浮いた梁・− = 受けの石が梁へ食い込む）
+            ctn = (float(tl.min()) + float(tl.max())) / 2.0
+            above = []
+            for b_ in nf_rows.get(r_, []):
+                bt = (b_["x"] - px_) * tvec[0] + (b_["y"] - py_) * tvec[1]
+                bd = math.atan2(b_["y"], b_["x"]) - th
+                bd = (bd + math.pi) % (2 * math.pi) - math.pi
+                if abs(bd) < math.radians(20.0) and abs(bt - ctn) <= A[b_["key"]]["L"] * float(b_["sx"]) / 2.0:
+                    above.append(nf_bot[id(b_)])
+            gap_cm = (min(above) - float(W[:, 2].max())) * 100.0 if above else None
+            cs_.append({"row_r": r_, "t0": float(tl.min()), "t1": float(tl.max()), "r0": float(rl.min()), "r1": float(rl.max()),
+                        "bottom_z": float(W[:, 2].min()), "top_z": float(W[:, 2].max()), "gap_cm": gap_cm, "n_above": len(above)})
+        tc = [(c["t0"] + c["t1"]) / 2.0 for c in cs_]
+        rcn = [(c["r0"] + c["r1"]) / 2.0 for c in cs_]
+        pair_off = math.hypot(sum(tc) / 2.0, sum(rcn) / 2.0) * 100.0
+        t_off = max(abs(v) for v in tc) * 100.0
+        margin = min(min(W_t - max(-c["t0"], c["t1"]), W_r - max(-c["r0"], c["r1"])) for c in cs_) * 100.0
+        on_top = all(c["bottom_z"] <= PILLAR_TOP for c in cs_)
+        touch = all(c["gap_cm"] is not None and c["gap_cm"] <= 0.5 for c in cs_)
+        ok = margin >= 0.0 and on_top and touch
+        ctab.append({"deg": th_p, "what": what_, "pair_off_cm": pair_off, "t_off_cm": t_off, "margin_cm": margin, "on_top": on_top, "touch": touch, "ok": ok, "rows": cs_})
     out += corbels
-    floating = sum(1 for c_ in ctab for r_ in c_["rows"] if not (r_["inside"] and r_["on_top"]))
-    rep["corbels"] = {"n": len(corbels), "floating": floating, "table": ctab, "off_max_cm": max(r_["off_cm"] for c_ in ctab for r_ in c_["rows"])}
-    lines.append("[S9-CORBEL] 受けの石 %d（支柱 %d × 列 2・%s）= 支柱の頂の中心 ↔ 受けの石の中心のずれ 最大 %.1f cm ｜ 足跡が支柱の頂の内・底 ≤ 支柱の頂（z %.2f）= 宙に浮く受けの石 %d %s ｜ "
-                 "梁 = 足を平らにした写し（前の梁 %d → 写し %d + 途切れ目 %d）= 梁の足 0"
-                 % (len(corbels), len(ctab), KEY_FOOT, rep["corbels"]["off_max_cm"], PILLAR_TOP, floating, "✅" if floating == 0 else "🔴", len(beams), len(nf_keep), len(fill)))
+    # 🔴 陰性対照 = 05:23 のビルドの置き方（列の芯 r 76.35 / 79.65・奥行き 3.25 m = 倍率そのまま）を同じ検査に通す → 縁までの余りが − = 🔴 を返すこと（検査が効く）
+    px_, py_, _w = pts[0]
+    th = math.atan2(py_, px_)
+    tvec, rvec = (-math.sin(th), math.cos(th)), (math.cos(th), math.sin(th))
+    neg = []
+    for r_, lst in sorted(rows.items()):
+        s_ = float(next(i for i in lst if i["key"] == FILL_KEY)["sz"])
+        cn = S5.inst_axes(K_HALO, KEY_FOOT, "neg", (r_ * math.cos(th), r_ * math.sin(th), 8.8), (tvec[0], tvec[1], 0.0), (0.0, 0.0, 1.0), s_, s_, s_)
+        W = S5.world_tris(cn).reshape(-1, 3)
+        rl = (W[:, 0] - px_) * rvec[0] + (W[:, 1] - py_) * rvec[1]
+        tl = (W[:, 0] - px_) * tvec[0] + (W[:, 1] - py_) * tvec[1]
+        neg.append(min(W_t - max(-float(tl.min()), float(tl.max())), W_r - max(-float(rl.min()), float(rl.max()))) * 100.0)
+    rep["corbel_neg"] = {"margin_cm": neg}
+    lines.append("[S9-CORBEL] 陰性対照（05:23 のビルドの置き方 = 列の芯・奥行き 3.25 m）: 縁までの余り %s cm → %s"
+                 % (" / ".join("%+.1f" % v for v in neg), "外れた ✅（検査が効く）" if min(neg) < 0 else "🔴 外れない = 検査が効いていない"))
+    if min(neg) >= 0:
+        raise SystemExit("🔴 F3: 受けの石の検査の陰性対照が外れない")
+    floating = sum(1 for c_ in ctab if not c_["ok"])
+    rep["corbels"] = {"n": len(corbels), "floating": floating, "table": ctab, "pillar_top": {"half_r": W_r, "half_t": W_t, "band_m": CORBEL_TOP_BAND}, "depth": depth,
+                      "pair_off_max_cm": max(c_["pair_off_cm"] for c_ in ctab), "t_off_max_cm": max(c_["t_off_cm"] for c_ in ctab), "margin_min_cm": min(c_["margin_cm"] for c_ in ctab),
+                      "gap_max_cm": max(c["gap_cm"] for c_ in ctab for c in c_["rows"])}
+    rc_ = rep["corbels"]
+    lines.append("[S9-CORBEL] 受けの石 %d（支柱 %d × 2・%s・奥行き %.2f m = 倍率 ×%.3f）｜ 支柱の頂の実寸（頂から %.0f cm の帯）放射 ±%.3f・輪に沿う ±%.3f m ｜ 2 つの中心 ↔ 支柱の頂の中心のずれ 最大 %.1f cm・"
+                 "輪に沿うずれ 最大 %.1f cm・頂の縁までの余り 最小 %.1f cm・上の梁の下面とのすき間 最大 %+.1f cm ｜ 宙に浮く受けの石 %d %s ｜ 梁 = 足を平らにした写し（前の梁 %d → 写し %d + 途切れ目 %d）= 梁の足 0"
+                 % (len(corbels), len(ctab), KEY_FOOT, depth, depth / (af["T"] * float(pr_["sz"])), CORBEL_TOP_BAND * 100, W_r, W_t, rc_["pair_off_max_cm"], rc_["t_off_max_cm"],
+                    rc_["margin_min_cm"], rc_["gap_max_cm"], floating, "✅" if floating == 0 else "🔴", len(beams), len(nf_keep), len(fill)))
     for c_ in sorted(ctab, key=lambda q: q["deg"]):
-        lines.append("[S9-CORBEL-ROW] 支柱 %5.1f°（%s）: " % (c_["deg"], "橋脚の置き場" if c_["what"] == "pier" else "端の柱の置き場")
-                     + " ｜ ".join("列 r %.2f ずれ %.1f cm・底 z %.2f・頂 z %.2f・頂の正方形の内 %s" % (r_["row_r"], r_["off_cm"], r_["bottom_z"], r_["top_z"], "✅" if (r_["inside"] and r_["on_top"]) else "🔴")
-                                   for r_ in c_["rows"]))
+        lines.append("[S9-CORBEL-ROW] 支柱 %5.1f°（%s）: 中心のずれ %.1f cm・輪に沿う %.1f cm・縁までの余り %.1f cm・底 z %.2f / %.2f（頂 %.1f）・梁とのすき間 %+.1f / %+.1f cm %s"
+                     % (c_["deg"], "橋脚の置き場" if c_["what"] == "pier" else "端の柱の置き場", c_["pair_off_cm"], c_["t_off_cm"], c_["margin_cm"], c_["rows"][0]["bottom_z"],
+                        c_["rows"][1]["bottom_z"], PILLAR_TOP, c_["rows"][0]["gap_cm"], c_["rows"][1]["gap_cm"], "✅" if c_["ok"] else "🔴"))
     if floating:
         raise SystemExit("🔴 F3: 支柱の頂に乗らない受けの石 %d = 建てない" % floating)
     sc = [f_["scale"] for f_ in frows]
