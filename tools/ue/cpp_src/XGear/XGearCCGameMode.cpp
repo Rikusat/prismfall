@@ -91,7 +91,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
-	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
 // 🔴 β P2（§5v）: 撮る口 4 / 5 の前と後の見え（既定 = 4 → 5）・帯の動きのコマ
 static int32 GXGearCCShotLookA = 5;   // 🔴 見え 6（Ric 2026-11-25）: 前 = 見え 5・後 = 見え 6（前の既定 4 / 5）
 static FAutoConsoleVariableRef CVarXGearCCShotLookA(TEXT("xgear.CCShotLookA"), GXGearCCShotLookA, TEXT("CC の試し: 撮る口 4 / 5 の「前」の見え（既定 5）"), ECVF_Cheat);
@@ -794,7 +794,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k> = 群 k を隠す / au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
 			//    8 = Ric に出す並べ（Ric 2026-11-25 の判定の前と後）: v_pre = 前（濃さ 0.40・書体の組 1 = A）/ v_post = 後（今の既定）/ v_c = HUD なし / v_d* = 同じ 3 枚を暗い所（露出を下げた再現）で
-			//    9 = 8 の後に 7（1 本のランで両方）
+			//    9 = 7 の後に 8（1 本のランで両方）。🔴 監査が先（g7_match 1 本目 = 8 が先だと、暗い所の露出を切り替えた後に止めた世界の画素が数十フレーム動き続けて監査の差に混ざった）
 			//    🔴 監査役 2026-11-25 の弱い所の直し: ① 口の番号 = ShotMode（始めに覚えた）② 控え = GameMode の持ち物（ShotSaved*）+ EndPlay で戻す ③ 戻す = ShotRestore（元の優先度へ）
 			struct FShotItem { const TCHAR* Pre; const TCHAR* Kv; };
 			static const FShotItem T7[] = {
@@ -811,10 +811,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			const FString T8Kv[6] = { TEXT("xgear.CCHudGlassIn=0.40;xgear.CCHudFontSet=1"), TEXT(""), TEXT("xgear.CCHud=0"),
 			                          TEXT("xgear.CCHudGlassIn=0.40;xgear.CCHudFontSet=1;") + Dk, Dk, TEXT("xgear.CCHud=0;") + Dk };
 			static const TCHAR* T8Pre[6] = { TEXT("v_pre"), TEXT("v_post"), TEXT("v_c"), TEXT("v_dpre"), TEXT("v_dpost"), TEXT("v_dc") };
-			// 項目の並び（8 = T8 / 7 = T7 / 9 = T8 の後に T7）
+			// 項目の並び（7 = T7 / 8 = T8 / 9 = T7 の後に T8 = 監査が先・暗い所の枚は最後）
 			TArray<TPair<FString, FString>> Items;
-			if (ShotMode == 8 || ShotMode == 9) { for (int32 i = 0; i < 6; ++i) { Items.Add(TPair<FString, FString>(T8Pre[i], T8Kv[i])); } }
 			if (ShotMode == 7 || ShotMode == 9) { for (const FShotItem& It : T7) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); } }
+			if (ShotMode == 8 || ShotMode == 9) { for (int32 i = 0; i < 6; ++i) { Items.Add(TPair<FString, FString>(T8Pre[i], T8Kv[i])); } }
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
 			if (Ph == 0) { ShotPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); bShotFrozen = true; ShotRestore(); }
