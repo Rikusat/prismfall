@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "b270e7322d581e87ed68eb7179f47590b186fb4a02260e7eb1f81241700b2903",
+ "input_digest": "49a989784d1fa7928baee8c48f816233fa628041233a71b8f8c7c24a30b02e94",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -181,7 +181,7 @@
    "nanite": true,
    "shadow": false,
    "tag": "CC_KIT_BOARD",
-   "tris": 6068,
+   "tris": 5920,
    "file": "GLOW_W.glb",
    "uvs": 0
   },
@@ -1561,6 +1561,32 @@
    "mat_cls": "GUNMETAL",
    "px": "PXA",
    "slot_kind": "fence_inner"
+  },
+  "PXA_S9_HALO_GLOW_W": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.55,
+    0.85,
+    1.0
+   ],
+   "ek": 3.0,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_AQUEDUCT",
+   "tris": 148,
+   "file": "PXA_S9_HALO_GLOW_W.glb",
+   "uvs": 0,
+   "mat_cls": "GLOW_W",
+   "px": "PXA",
+   "slot_kind": "s9_halo"
   },
   "CRYSTAL2": {
    "base": [
