@@ -17,6 +17,9 @@ BD = "C:/xgear_tools/board"
 FR = ["brC", "brN", "brE", "brTop", "topC", "arcS", "ttl", "isl", "pdT"]
 NEW_ONLY = ["hS", "eyNE", "hP", "bar", "plin"]
 RUN = sys.argv[1] if len(sys.argv) > 1 else "f3_cap1"
+REF = sys.argv[2] if len(sys.argv) > 2 else "f2_bits_after"      # 前のラン（既定 = 前の版。f3 のランを渡すと同じ順の框を全部比べる = 2026-11-26 06:xx 足した）
+if REF.startswith("f3_"):
+    FR, NEW_ONLY = FR + NEW_ONLY, []
 
 
 def img(run, fr, st):
@@ -36,10 +39,11 @@ def fmt(r):
 
 
 def main():
+    print("[F3-PIX] 前 = %s・今 = %s" % (REF, RUN))
     print("[F3-PIX] 框 ｜ 本題 前の A ↔ 今の A（既定どうし）｜ 揺れの床 前 A ↔ 前 A2・今 A ↔ 今 A2 ｜ 陽性対照 今 A ↔ 今 B（組んだ下書きを入れた）")
     worst, floor_max = 0.0, 0.0
     for fr in FR:
-        pa, pa2 = img("f2_bits_after", fr, "A"), img("f2_bits_after", fr, "A2")
+        pa, pa2 = img(REF, fr, "A"), img(REF, fr, "A2")
         na, na2, nb = img(RUN, fr, "A"), img(RUN, fr, "A2"), img(RUN, fr, "B")
         r, f1, f2, pos = diff(pa, na), diff(pa, pa2), diff(na, na2), diff(na, nb)
         fl = max([x[0] for x in (f1, f2) if x] or [0.0])

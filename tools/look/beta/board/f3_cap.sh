@@ -16,12 +16,15 @@ BRG='bar/aerial/168/118/2.5/215/-8/70~hatch/aerial/18/-2/-3/83/52/70~brE/aerial/
 PLN='plin/aerial/-110/-118/4/135/-10/70~isl/aerial/-100/-140/8/124/-12/70'
 # 前の版（f2_bits_after = 2026-11-25 の既定）と同じ框 = 既定（A）の画素が前と同じかを比べる（brC・brN・brTop・pdT は f1_cap.sh と同じ）
 OLD='brC/aerial/215/-40/25/233/-12/65~brN/aerial/60/40/20/36/-5/70~brTop/aerial/120/-55/140/90/-89/75~pdT/aerial/-50/-150/6/124/-10/70'
-export XF_MORE="$TTL~$TOP~$EYE~$BRG~$PLN~$OLD"
+# 🔴 2026-11-26 06:xx 足した（末尾 = 前の框の番号と撮る順を変えない = 既定の画素の比べを崩さない）: 受けの石を近くで = 南の道から途切れ目（270°）の両端の支柱の頂を見上げる
+#    cbS = 東の端の柱（282.2° = 16.48, −76.24）/ cbS2 = 西の端の柱（257.8°）・狙い z 9.5（受けの石 7.81〜9.71・梁の下 9.70）
+CB='cbS/aerial/2/-96/3/53.8/14.9/50~cbS2/aerial/-2/-96/3/126.2/14.9/50'
+export XF_MORE="$TTL~$TOP~$EYE~$BRG~$PLN~$OLD~$CB"
 export AX='xgear.CCRidgeHide 1|xgear.CCMesaFar 1'
 ON='xgear.CCKitAsset 1606381815'
 case "$GRP" in
   f3)
-    bash "$HERE/cap.sh" "$NAME" 480 "ttl:topC:hS:arcS:eyNE:hP:bar:hatch:brE:plin:isl:brC:brN:brTop:pdT" "$ON" "--skip-build --skip-content" ;;
+    bash "$HERE/cap.sh" "$NAME" 540 "ttl:topC:hS:arcS:eyNE:hP:bar:hatch:brE:plin:isl:brC:brN:brTop:pdT:cbS:cbS2" "$ON" "--skip-build --skip-content" ;;
   f3h)
     # 落とし口の襟は葉の頭の下面 = 葉が倒れた姿のときだけ框に入る → 葉の角を 0（倒れた姿）に置いた別の 1 本（前の版と比べる本体の框の条件は変えない）
     export AX="$AX|xgear.CCBridgeAngle 0"
