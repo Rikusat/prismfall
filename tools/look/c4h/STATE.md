@@ -605,3 +605,9 @@
     🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass11（約 22 分・ほかの負荷なしで）→ 網の線 → REPORT に書く → コミット → 報告して待つ。
 [B8-17] 🔴 閉じた（Ric 2026-11-25 の判定 §5z への 1〜7）。最後のビルド = b_glass11。ゲート（b_glass11）= 出荷 ✅・導線 43 / 43・形 A 3 / 3・同じ種 50 / 50 × 2・盤面 B 12 / 12（最低 90 fps）・網の線 ✅。報告 = tools/look/beta/REPORT_beta_v7.md・部屋の順 = RUNBOOK AV 群・監査役 = tools/look/cc_final/net_audit_beta_v7.md。
     Ric が決めること 3 つ（拠点の残り時間の読み方 / 暗い所の確かめ方 / 監査役の残り = pf のゲートと証人の書き先）。未測定 = LGlass の板そのもののはみ出し。走らせかけのジョブ = 無し。次 = Ric の判定を待つ。
+[F1-1] 🔴 Ric 2026-11-25 15:58 の依頼（docs/80 13.20・docs/78 §5z-2 の 6 = フィールドの改良）の 1〜4 を閉じた（2026-11-25 18:50・Opus 5.5・Ric の判定待ち）。報告 = tools/look/beta/REPORT_beta_field1.md・RUNBOOK AW 群・docs/83 §13.12・docs/81 §000。
+    docs の確かめ = Ric の 3 つ（78・80・93）の差分は足すだけ（93 は「今の段」の 1 行を Ric が差し替え）= CC の行の消えは 0。Ric の物を単独でコミット e480e3f。
+    1 遠景の山 = xgear.CCRidgeHide（1 既定 = 類 RIDGE1F・2・3 を出さない・ShowKitActor の 1 か所）。2 台地 = xgear.CCMesaFar（1 既定・LBParam MesaFarR 2.0 / MesaFarS 1.0・軸 = 雲 −60 m・渓谷は動かさない）・案 1 / 2 / 3 を撮った。3 結晶の根元 = cc_stage2.place_ped（LB 32768 = FieldBits・s8_ped 16 = 箱の代わり / s8_reef 28 = 雲の中の群れ・CC_RIMROCK_07・02）・設計の類 CRYS_PED（design_c2p.PED_SPLIT・box の mat を差し替え・B.solids は前のまま）。タイトルの背景 = f1_rock1/frame_87_ttl_A.png → CC_TITLE_BG.jpg → content 25。
+    ゲート（f1）= 出荷 ✅・導線 43 / 43・同じ種 50 / 50 × 2・形 A 3 / 3・盤面 B 12 / 12（90 fps）・網の線 ✅。重さ = perf_f1a〜f（C:/xgear_tools/ui/）。
+    🔴 踏んだ: C++ を UE 側で直した（真実源 = tools/ue/cpp_src/XGear・ready の工程 3 が写す）→ 差分が自分の変更だけと確かめて写した。
+    明日（Fable）に渡す物 = 4 の棚卸し（REPORT §4）: 5 コアのアーチ（ハロー 8 弧・支柱を替える 3 手・円の繋ぎ 3 手・今夜の H1〜H3）/ 6 可動橋（E13・E14・葉の桁・ビットを畳む版）/ 7 E2（3 体目待ち）。Opus で進めてよい物 = 測る・ゲート・文書。

@@ -1,6 +1,7 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v16（2026-11-22・docs/93 P0）**: 頭に「今、置いてほしい物」の一覧を足した（§00・フォルダの実物から）。発注の中身は v15 のまま。
+- **版: v17（2026-11-25・docs/80 13.20 = フィールドの改良・段 0 の棚卸し）**: 頭に §000「今夜の発注」を足した = コアのまわりのアーチ（ハロー）の**頑丈な支柱 H1** と**切れ目を繋ぐアーチの区間 H2・H3**（新規）+ 残りの E2・E13・E14 + 縁の崖 #25・#26（任意）。§00 の「今の状態」は 2026-11-25 のフォルダの実物で見直した（11-22 から変わっていない）。
+- **前の版: v16（2026-11-22・docs/93 P0）**: 頭に「今、置いてほしい物」の一覧を足した（§00・フォルダの実物から）。発注の中身は v15 のまま。
 - **前の版: v15（2026-11-19・完成フェーズ 段 0 = docs/89・docs/90）**: スキルの物の発注を足した（§2-F = **追尾ドローン F1**・修理点の台 F2）。壁・天蓋・弾・分身は CC の手続き生成（発注なし）。E2 は Ric が八角の下絵から作り直し中（§0f）。
 - **前の版: v14（2026-11-19・C-4H 段 9 = Ric が出し直した E2 を測った = §0f）**: 🔴 **E2 の 2 体目も外れ = 棚**（中州の台座は手続きの八角のまま）。8 角は合ったが、比（ほぼ立方体）・上の縁の面取り・頂の 1 m 下の溝が物差しの外。🔴 **文で 2 回外れた = 次は八角の下絵からの Image to 3D か Multi-view**（§2-E.3 の注 = E14 と同じ作法）。数 = `tools/look/c4h/c4h9/e2_accept.txt`・上から見た高さの地図 = `tools/look/c4h/c4h9/e2/e2_top_new_face.png`。
 - **前の版: v13（2026-11-18・C-4H 段 7 = サブ拠点は結晶 = docs/78 §5c.5）**: 🔴 **E2 を「結晶の樹が生える台座」として書き直した**（§2-E の英文・寸法と物差しは前と同じ = 八角 r 3.0・高さ 1.2 m の当たりに縦の 8 面が ±10 cm）。**鍵は `CC_RELIC_PLINTH_01` のまま**（出し直しで同じ名前へ上書き = 前の E10 と同じ作法・理由 = C++ の `PhAssetKey` が配置ファイルの仮の形の文から鍵を拾う = 鍵を変えると資産が届いても札が消えない）。上面は 1 枚の平らな八角（段・縁の立ち上がりを付けない = 段は機体の帯の中 = 前の外れの元）+ 真ん中に浅い割れた窪み（結晶が石を割って生える所・彫り込むだけ）。`RELIC_01` は CORE CONQUEST から外した（docs/70 §8・`xgear.CCRelic 0`）。樹と襟は CC の手続き生成（発注しない・`tools/c2n/kit/crystal_tree.py`）。
@@ -17,6 +18,59 @@
 - 置き場 = `assets/ai_models/core_conquest/<群>/<ファイル名>.glb`（鍵 = ファイル名の大文字・原本は無加工・受け入れは `tools/cc_kit_intake.py`）。
 - 🔴 **当たりの原則と物差し（docs/78 §5b・Ric 2026-11-12）**: 機体が触れる物は「見えない当たり」を作らない。合否 = **機体の高さの帯（床 +0.15〜+1.01m）で、見えの面と当たりの面のずれが ±10cm の内**（触れる面ごとに p5 ≥ −10・p95 ≤ +10・平均 ≤ 5cm・長さの倍率 0.80〜1.25・厚みの倍率 ≤ 1.35）。道具 = `tools/c2n/kit/cc_face_fit.py`。
   触れる面 = 遮蔽は長い 2 面 + 端 / 胸壁・腰壁は道の側の 1 面だけ（設計の走れる面の格子から決めた）。
+
+## 000. 🔴 今夜の発注（v17・2026-11-25・docs/80 13.20 ②⑤ = 明日 Fable が当てる物）
+
+元 = Ric 2026-11-25（docs/80 13.20 ②「コアの結晶の周りのアーチ 3 つの支柱をもっと頑丈に見え、上部に馴染む物へ + アーチの上部どうしを繋ぐ部品を新しく作り、上から見て円になるように」・⑤ 可動橋の再開・サブ拠点の台座）。今の形と寸法 = `assets/preview/CC/P10_7_halo_top_map.png`（上から見た図・設計の数）・`P10_8_arches_in_title.jpg`（タイトルの框で手前に見える 3 つ = halo_4・5・6）・`P10_6_inventory_views.jpg`。
+🔴 **今ある部品でも組める**（明日 Fable が並べて決める）: 支柱 = 棚の #40 基部 + #42 軸 + #43 柱頭（今は可動橋の受けの塔に使用・梁が載る柱頭 = 上部に馴染む候補）を 1.3〜1.5 倍で積む / 繋ぎ = 棚の梁 CC_BEAM_01・02 を切れ目へ延ばす（ただし 20〜30 m を支え無しで渡す = 華奢に見える見込み）。下の H1〜H3 は「新しく頼む」手のための物。
+
+| 順 | ID | 物（役）| 置き場（ファイル）| 寸法の目安 m（1 個）| 置く数 | 面数の上限 | 触れるか |
+|---:|---|---|---|---|---:|---:|---|
+| 1 | **H1** 新規 | ハローの頑丈な支柱（太い角柱 + 上で張り出す柱頭 = 梁の彫りに馴染む）| `halo/CC_HALO_PILLAR_01.glb` | 6 × 6 × 22（下 6 m は雲の中・頂 = 梁の下 z 7.65）| 16（橋脚）〜 32（端の柱も替えるなら）| 12,000 | 無し（道の外・柵の外）|
+| 2 | **H2** 新規 | ハローの切れ目を繋ぐアーチの区間（道の上を渡る・20〜22 m）| `halo/CC_HALO_SPAN_01.glb` | 22 × 6 × 6（上面 = 梁の上面 z 12）| 6（20 m × 4・22 m × 2 = 長さを 0.91〜1.0 倍）| 12,000 | 無し（道の上 6 m 以上 = アーチの下を道が通る・🔴 飛ぶオペレーターの高さとの関係は Fable が決める）|
+| 3 | **H3** 新規 | 同じ（北と南の道の上 = 30 m）| `halo/CC_HALO_SPAN_02.glb` | 30 × 7.5 × 7.5 | 2 | 14,000 | 無し |
+| 4 | E2 ◎ | サブ拠点の結晶の台座（§00 の 1 と同じ）| `isle/CC_RELIC_PLINTH_01.glb` | 6 × 6 × 2.4 | 2 | 8,000 | ◎ |
+| 5 | E13 ◎ | 可動橋の閂（§00 の 2 と同じ）| `bridge/CC_TB_BAR_01.glb` | 3.5 × 0.8 × 1.2 | 8 | 4,000 | ◎ |
+| 6 | E14 | 落とし口の襟（§00 の 3 と同じ）| `bridge/CC_TB_HATCH_COLLAR_01.glb` | 2 × 2 × 1 | 16 | 4,000 | 無し |
+| 7 | #25・#26（任意）| 縁の崖を自然の岩に（今の CC_CLIFF_01・03 は石垣に見える = Ric が「四角い岩」に入れるなら）| `cliff/CC_CLIFF_04.glb`・`05.glb` | §2-C の #25・#26 | 約 20 | 20,000 | 無し |
+
+- 作法 = §0 のまま（Prism 3.1 / Text to 3D か Image to 3D / Texture・Mesh = Ultra / Material = PBR・Remove shadows / Smart Low-Poly ON / GLB）。🔴 アーチの区間（H2・H3）は形の指定が多い = 文で外れたら下絵（横から見た立面）からの Image to 3D（E14 と同じ作法）。
+- 色 = 今のハローと同じ淡い灰紫の石（梁 CC_BEAM_01・02 の色と彫りに合わせる）。発光・金属・結晶は付けない（結晶 halo_top は CC の手続き生成が載る）。
+- 🔴 置いたら CC が測る: H1 = 長手の比 ≤ 4・頂が平ら（梁が載る）/ H2・H3 = 端の面が平ら（梁と突き合わせる）・上面が平ら・アーチの下に脚が無い。外れたら棚に置くだけ（今の形のまま）。
+
+```text
+H1 CC_HALO_PILLAR_01
+Massive square stone pier for a monumental circular aqueduct, built to carry a heavy carved stone beam: a thick square column about three and a half times taller than wide, with a broad stepped base at the bottom and a large capital at the top that flares outward in three stepped corbel courses so that its flat top is wider than the shaft;
+the top course of the capital carries a band of angular geometric relief like an ornate cornice, so the beam above appears to grow out of it;
+the shaft is made of large ashlar blocks with deep joints and has a tall shallow recessed panel carved on each face; heavy and solid, not slender;
+pale grey-violet stone (light lavender-grey, not dark), darker and weathered toward the bottom;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+flat top and flat bottom; all faces finished;
+no metal, no glowing parts, no crystals;
+single object, game asset, PBR, no baked shadows
+```
+
+```text
+H2 CC_HALO_SPAN_01
+Single stone arch span of a monumental circular aqueduct that bridges a road: a heavy flat-topped masonry span about three and a half times as long as tall, with one wide shallow segmental arch opening underneath that spans almost the whole length;
+flat vertical ends so that it joins the carved beams on both sides; flat top deck; thickness about the same as the height;
+large ashlar blocks with radiating voussoir stones around the arch and an ornate carved cornice band of angular geometric relief along both long sides at the top;
+pale grey-violet stone (light lavender-grey, not dark);
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no metal, no glowing parts, no piers or legs below the arch springing;
+single object, game asset, PBR, no baked shadows
+```
+
+```text
+H3 CC_HALO_SPAN_02
+Single stone arch span of a monumental circular aqueduct that bridges a wide road: a heavy flat-topped masonry span about four times as long as tall, with one wide shallow segmental arch opening underneath that spans almost the whole length, a carved keystone at the crown;
+flat vertical ends so that it joins the carved beams on both sides; flat top deck; thickness about the same as the height;
+large ashlar blocks with radiating voussoir stones around the arch and an ornate carved cornice band of angular geometric relief along both long sides at the top;
+pale grey-violet stone (light lavender-grey, not dark);
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no metal, no glowing parts, no piers or legs below the arch springing;
+single object, game asset, PBR, no baked shadows
+```
 
 ## 00. 🔴 今、置いてほしい物（v16・2026-11-22・docs/93 P0 = 可動橋の部品とサブ拠点の結晶の台座の残り）
 
