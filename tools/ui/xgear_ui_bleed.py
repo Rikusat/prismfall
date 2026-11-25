@@ -255,6 +255,7 @@ def main():
     ap.add_argument("--screen", default="")
     ap.add_argument("--sim", default="")
     ap.add_argument("--expect-bad", default="")
+    ap.add_argument("--per-moment", action="store_true", help="画面の段: 試合の中の瞬間も 1 枚ずつ判定（1 枚の画面の決まりの陰性対照）")
     a = ap.parse_args()
     if a.sim:
         sim(a.sim)
@@ -265,7 +266,7 @@ def main():
         return 1 if audit_parts()[1] else 0
     if a.screen:
         import xgear_ui_bleed_screen as scr
-        return scr.run(a.screen, a.selftest, a.expect_bad or None)
+        return scr.run(a.screen, a.selftest, a.expect_bad or None, a.per_moment)
     ap.print_help()
     return 2
 

@@ -8,7 +8,8 @@
 測る物（瞬間ごと・群ごと）:
   その群が描いた画素 = min(|全部 − 隠した|, |全部 2 − 隠した|) > DIFF（全部を描いた 2 枚のどちらとも違う画素 = 世界の揺れを落とす）
     隠した枚の 2 枚目（au_hh<k>）が在れば、1 枚目と 2 枚目の両方で違う画素だけ（世界の 1 フレームのちらつきを落とす）
-    不安定な画素（HUD の状態が同じ枚 = 待ちの最後・全部・全部 2 どうしで値が揺れる = 世界が動いている所）は数えない（数は出す）
+    不安定な画素（HUD の状態が同じ枚 = 待ちの最後・全部・全部 2 どうしで値が揺れる = 世界が動いている所）は数えない（数は出す）。
+    1 枚だけの画面は、その群を描いている全部の枚（ほかの群を隠した枚）も不安定の参照にする
   近い はみ出し = 決めた形（芯 + GROW_S）の外・形から BAND 画素までの帯（ほかの板のぼかしの箱と、部品の群 0〜9 ではほかの板の決めた形を除く = 隠した板の光を拾って変わる所）
   遠い光 = 帯の外・形から FAR 画素まで・その群を描くと明るくなる画素（光 = 足される明るさ）
   判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）のうち、4 画素以上の塊か 3 瞬間以上の点 / 導線の画面 = 1 枚で判定（塊の決まりは同じ）。
@@ -203,7 +204,7 @@ def text_fit(rows):
     return n, bad_h, warn_v
 
 
-def run(d, selftest=False, expect_bad=None):
+def run(d, selftest=False, expect_bad=None, per_moment=False):
     logp = os.path.join(d, "ue.log")
     rects = parse_rows(logp)
     # 🔴 陰性対照の枚は名前の頭に NEG_（撮るリグ run_glass.sh が xgear.CCHudAuditBad の入ったランの枚を付け替える）
@@ -217,7 +218,8 @@ def run(d, selftest=False, expect_bad=None):
     sets = {}
     for pa in alls:
         name = os.path.basename(pa)[len(pre + "au_all_"):-4]
-        sets.setdefault(name if name.startswith("r_") else "試合の中", []).append(name)
+        # --per-moment = 試合の中の瞬間も 1 枚ずつ判定（1 枚の画面の決まりの陰性対照に使う）
+        sets.setdefault(name if (name.startswith("r_") or per_moment) else "試合の中", []).append(name)
     verdict_bad = []   # (集め方, 群, 近い / 遠い)
     n_hh = [0]         # 隠した枚の 2 枚目を使った数
     unst_n = [0, 0]    # 不安定な画素で数えなかった 近い / 遠い の差の画素（全部の群 × 瞬間の合計）
@@ -249,6 +251,15 @@ def run(d, selftest=False, expect_bad=None):
             for i in range(len(refs)):
                 for j in range(i + 1, len(refs)):
                     unstable |= dmax(refs[i], refs[j]) > DIFF
+            # 🔴 1 枚だけの画面（瞬間をまたげない）= その群を描いている全部の枚（ほかの群を隠した枚）も参照にする
+            #    （g11_flow_d の引き分けのリザルト: 背景の世界のちらつきが、待ち・全部・全部 2 では偶然そろい、中身を隠した 2 枚とだけ違った = ほかの群を隠した枚では 16〜23 違っていた）
+            other = {}
+            if len(names) == 1:
+                for gb, _, _ in GROUPS:
+                    for pfx in ("au_h", "au_hh"):
+                        px = P("%s%d_%s.png" % (pfx, gb, name))
+                        if os.path.exists(px):
+                            other[(pfx, gb)] = dmax(A, rgb(px)) > DIFF
             plates = [r for r in rows if r["kind"] not in ("blur", "text")]
             union = shape_of(plates, A.shape[:2])
             union_g = grow(union, GROW_S)
@@ -301,9 +312,15 @@ def run(d, selftest=False, expect_bad=None):
                 g_band = grow(core, GROW_S + BAND)
                 band = g_band & ~shp & ~bex
                 farz = grow(core, GROW_S + FAR) & ~g_band & ~bex
-                unst_n[0] += int((foot & band & unstable).sum()); unst_n[1] += int(((inc > DIFF) & farz & unstable).sum())
-                near = foot & band & ~unstable
-                farl = (inc > DIFF) & farz & ~unstable
+                unst = unstable
+                if other:
+                    unst = unstable.copy()
+                    for (pfx, gb), m in other.items():
+                        if gb != bit:
+                            unst |= m
+                unst_n[0] += int((foot & band & unst).sum()); unst_n[1] += int(((inc > DIFF) & farz & unst).sum())
+                near = foot & band & ~unst
+                farl = (inc > DIFF) & farz & ~unst
                 inside = int((foot & shp).sum())
                 if label == "CNT" and inside == 0 and not near.any() and not farl.any():
                     line.append("中身 = この画面では描かれていない（隠しても画素が変わらない = 測らない）")
