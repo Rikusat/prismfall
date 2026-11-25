@@ -8,6 +8,7 @@
 測る物（瞬間ごと・群ごと）:
   その群が描いた画素 = min(|全部 − 隠した|, |全部 2 − 隠した|) > DIFF（全部を描いた 2 枚のどちらとも違う画素 = 世界の揺れを落とす）
     隠した枚の 2 枚目（au_hh<k>）が在れば、1 枚目と 2 枚目の両方で違う画素だけ（世界の 1 フレームのちらつきを落とす）
+    不安定な画素（HUD の状態が同じ枚 = 待ちの最後・全部・全部 2 どうしで値が揺れる = 世界が動いている所）は数えない（数は出す）
   近い はみ出し = 決めた形（芯 + GROW_S）の外・形から BAND 画素までの帯（ほかの板のぼかしの箱と、部品の群 0〜9 ではほかの板の決めた形を除く = 隠した板の光を拾って変わる所）
   遠い光 = 帯の外・形から FAR 画素まで・その群を描くと明るくなる画素（光 = 足される明るさ）
   判定 = 居座る画素（2 つ以上の瞬間で同じ画素 = 世界の揺れは瞬間ごとに別の画素）のうち、4 画素以上の塊か 3 瞬間以上の点 / 導線の画面 = 1 枚で判定（塊の決まりは同じ）。
@@ -111,6 +112,8 @@ def shape_of(rows, shape_hw):
             paste(m, np.ones((int(np.ceil(h)) + 1, int(np.ceil(w)) + 1), bool), x, y)
         elif kind == "skill":
             paste(m, skill_shape(w), x, y)
+        elif kind not in ("img", "five"):
+            continue   # 形でない記録（mark = 診断の印 など）
         else:
             key = (uid, round(w, 2), round(h, 2))
             if key not in _PART:
@@ -217,6 +220,7 @@ def run(d, selftest=False, expect_bad=None):
         sets.setdefault(name if name.startswith("r_") else "試合の中", []).append(name)
     verdict_bad = []   # (集め方, 群, 近い / 遠い)
     n_hh = [0]         # 隠した枚の 2 枚目を使った数
+    unst_n = [0, 0]    # 不安定な画素で数えなかった 近い / 遠い の差の画素（全部の群 × 瞬間の合計）
     glow_tot = [0, 0]
     fit_tot = [0, 0, 0]
     floor_px = 0
@@ -237,6 +241,14 @@ def run(d, selftest=False, expect_bad=None):
             pa2 = P("au_all2_%s.png" % name)
             A2 = rgb(pa2) if os.path.exists(pa2) else None
             LA, LA2 = lum(A), (lum(A2) if A2 is not None else None)
+            # 🔴 不安定な画素 = HUD の状態が同じ枚（待ちの最後 au_w2・全部・全部 2）どうしで値が揺れる画素 = 世界がその瞬間に動いている所（g7_match3 の m_020・s_2_endgame:
+            #    地図の上 10 px の画素が 全部 / 全部 2 / 待ち で G 188 / 161 / 198 = 隠した枚の 2 枚目でも落とせない）= どの群のせいにもできない = 数えない（数は出す）
+            pw2 = P("au_w2_%s.png" % name)
+            refs = [A] + ([A2] if A2 is not None else []) + ([rgb(pw2)] if os.path.exists(pw2) else [])
+            unstable = np.zeros(A.shape[:2], bool)
+            for i in range(len(refs)):
+                for j in range(i + 1, len(refs)):
+                    unstable |= dmax(refs[i], refs[j]) > DIFF
             plates = [r for r in rows if r["kind"] not in ("blur", "text")]
             union = shape_of(plates, A.shape[:2])
             union_g = grow(union, GROW_S)
@@ -289,8 +301,9 @@ def run(d, selftest=False, expect_bad=None):
                 g_band = grow(core, GROW_S + BAND)
                 band = g_band & ~shp & ~bex
                 farz = grow(core, GROW_S + FAR) & ~g_band & ~bex
-                near = foot & band
-                farl = (inc > DIFF) & farz
+                unst_n[0] += int((foot & band & unstable).sum()); unst_n[1] += int(((inc > DIFF) & farz & unstable).sum())
+                near = foot & band & ~unstable
+                farl = (inc > DIFF) & farz & ~unstable
                 inside = int((foot & shp).sum())
                 if label == "CNT" and inside == 0 and not near.any() and not farl.any():
                     line.append("中身 = この画面では描かれていない（隠しても画素が変わらない = 測らない）")
@@ -343,7 +356,7 @@ def run(d, selftest=False, expect_bad=None):
             glow_tot[0] += 1; glow_tot[1] += ng
             print("  陽性の対照（状態で出る光 = スキルの枠の外の「使える光」・xgear.CCHudSkillGlow 1 − 0）: 居座る %d 画素 = %s" % (ng, "道具が拾えた" if ng > 0 else "⚠ 拾えていない（使える枠が無かった瞬間か = 対照にならない）"))
     print("入れ物の箱の確かめ（ログ）: 字 %d ｜ 左右 ❌ %d ｜ 上下 ⚠ %d（見積もり）" % tuple(fit_tot))
-    print("隠した枚の 2 枚目（au_hh）を使った 群 × 瞬間: %d" % n_hh[0])
+    print("隠した枚の 2 枚目（au_hh）を使った 群 × 瞬間: %d ｜ 不安定な画素（HUD の状態が同じ枚どうしで揺れる = 世界が動いている所）で数えなかった差: 近い %d・遠い %d 画素" % (n_hh[0], unst_n[0], unst_n[1]))
     if measured_any == 0:
         print("[UI-BLEED] ❌ 測れた群が 0（0 件を通さない）")
         return 1

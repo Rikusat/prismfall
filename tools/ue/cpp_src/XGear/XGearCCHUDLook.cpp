@@ -362,6 +362,8 @@ namespace
 	// 線の印（§5u-3: 言葉の代わり・部品の無い物は線の形）。中心 (Cx, Cy)・半径 R
 	void GlyphHourglass(float Cx, float Cy, float R, const FLinearColor& C, float Th)   // 相（終盤まで・終盤・延長）= 砂時計
 	{
+		// 🔴 診断（2026-11-25 g7_match3 m_080）: 延長の砂時計に、板の中で描かれる暗い 2 つ目が重なっていた = 描くたびに記録（id = 板の中 HG_IN / 外 HG_OUT・a = 色の不透明度）
+		RectLog(GInPlate ? TEXT("HG_IN") : TEXT("HG_OUT"), TEXT("mark"), Cx - R, Cy - R, R * 2.f, R * 2.f);
 		LLine2(Cx - R * 0.62f, Cy - R, Cx + R * 0.62f, Cy - R, C, Th); LLine2(Cx - R * 0.62f, Cy + R, Cx + R * 0.62f, Cy + R, C, Th);
 		LLine2(Cx - R * 0.50f, Cy - R, Cx + R * 0.50f, Cy + R, C, Th); LLine2(Cx + R * 0.50f, Cy - R, Cx - R * 0.50f, Cy + R, C, Th);
 	}
