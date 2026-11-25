@@ -584,3 +584,5 @@
     次 = ゲート（flow → forma → det → ship → cck）→ 重さ（判定が終わってから = CPU の負荷を避ける）→ 出荷の版の証人 → 並べ・docs・監査役。
 [B8-8] ゲート（b_glass9）: flow ✅ 43 / 43・forma ✅ 3 / 3・det ✅ 50 / 50 × 2・ship ✅（Shipping のコンパイル 58.6 秒）。陰性対照 g8_neg（自由な判定）= ❌ 4 = U81 遠い・U88 近い・字 近い・中身 近い（拠点の輪 = xgear.CCHudSiteFit 0）だけ・巻き込み 0。正式な判定（--expect-bad 4 つ）を裏で回している。
     🔴 走らせかけ = 盤面 B: bash /c/xgear_tools/gate_job.sh cck 1 glass9（約 22 分・裏で起こして前景で wait_job）。次 = 網の線 → 重さ 2 本 → 出荷の版の証人 → 並べ・docs・監査役。
+[B8-9] 盤面 B（cck glass9）✅ 12 / 12・最小 90 fps。陰性対照 g8_neg の正式な判定 ✅（4 つを名指し・巻き込み 0）。並べ P8_1〜P8_8・P8_10（延長の砂時計）・P8_11（U37）を作った（assets/preview/CC）。字の下限 = 板の中の字の最小 22.1 px（1080p 換算・5 本の全部）。
+    🔴 走らせかけ = 重さ 2 本（run_perf_v7.sh v7a = 前から / v7b = 後から）→ 出荷の版（run_ship_witness.sh pkg → wit → dev）。
