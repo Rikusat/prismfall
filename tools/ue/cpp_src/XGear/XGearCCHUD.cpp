@@ -60,7 +60,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudSeqSec(TEXT("xgear.CCHudSeqSec"), G
 // 🔴 docs/78 §5t（測り）: xgear.CCHudSeq が切り替える cvar（既定 = xgear.CCHudLook = 見え）。例 xgear.CC5t = 右クリック・ジャマー・進む壁の重さを同じランの A-B-A で
 static FString GXGearCCHudSeqVar = TEXT("xgear.CCHudLook");
 static FAutoConsoleVariableRef CVarXGearCCHudSeqVar(TEXT("xgear.CCHudSeqVar"), GXGearCCHudSeqVar,
-	TEXT("CC §5t（測り）: xgear.CCHudSeq が切り替える cvar の名前（既定 xgear.CCHudLook。例 xgear.CC5t = 15:0:15:0 で §5t の重さ）"), ECVF_Cheat);
+	TEXT("CC §5t（測り）: xgear.CCHudSeq が切り替える cvar の名前（既定 xgear.CCHudLook。例 xgear.CC5t = 15:0:15:0 で §5t の重さ / + で並べると同時に = xgear.CCHudFontSet+xgear.CCHudGlassIn と 1|0.40:7|0.70）"), ECVF_Cheat);
 
 void AXGearCCHUD::DrawHUD()
 {
@@ -93,9 +93,10 @@ void AXGearCCHUD::DrawHUD()
 			SeqIdx = Idx;
 			if (GXGearCCHudSeqVar != TEXT("xgear.CCHudLook"))   // 🔴 §5t（測り）: 見え以外の cvar を切り替える
 			{
-				// 🔴 2026-11-25: cvar を , で並べて同時に（値は | で並べる）= 例 xgear.CCHudFontSet,xgear.CCHudGlassIn と 1|0.40:7|0.70（文字のまま置く = 小数も効く）
+				// 🔴 2026-11-25: cvar を + で並べて同時に（値は | で並べる）= 例 xgear.CCHudFontSet+xgear.CCHudGlassIn と 1|0.40:7|0.70（文字のまま置く = 小数も効く）
+				//    🔴 区切りは + （, は起動の命令 -ExecCmds の区切りと同じ = 命令が 2 つに割れる）。コンソールから打つときの , も受ける
 				TArray<FString> Names, Vs;
-				GXGearCCHudSeqVar.ParseIntoArray(Names, TEXT(","), true);
+				GXGearCCHudSeqVar.Replace(TEXT(","), TEXT("+")).ParseIntoArray(Names, TEXT("+"), true);
 				Vals[Idx].ParseIntoArray(Vs, TEXT("|"), true);
 				FString Miss;
 				for (int32 n = 0; n < Names.Num(); ++n)
