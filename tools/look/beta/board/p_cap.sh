@@ -51,5 +51,11 @@ case "$GRP" in
     #   A 立・夕・後 / B1 立・夕・前 / B2 倒・夕・後 / B3 倒・夕・前 / B4 立・夜・後 / B5 立・夜・前 / B6 倒・夜・後 / B7 倒・夜・前
     export AX="$BASE|xgear.CCBridgeAngle -1|xgear.CCBridge 0|xgear.CCBridgeLook 31|xgear.CCBridgeMerge 1"
     bash "$HERE/cap.sh" "$NAME" "${SEC:-640}" "${FRS:-lfU:lfV:lfS:brC:brE:hatch:lfW}" "xgear.CCBridgeLook 15||xgear.CCBridge 1||xgear.CCBridge 1|xgear.CCBridgeLook 15||xgear.CCNightT 300||xgear.CCNightT 300|xgear.CCBridgeLook 15||xgear.CCBridge 1|xgear.CCNightT 300||xgear.CCBridge 1|xgear.CCNightT 300|xgear.CCBridgeLook 15" "--skip-build --skip-content" ;;
-  *) echo "組 = psight / pbr / pbrm / ppen / pcen / pmerge / pba"; exit 9 ;;
+  pchk)
+    # 切り分け用の短いラン: A = 既定（立った姿）/ $PB = B の状態（|| 区切り）
+    export AX="$BASE|xgear.CCBridgeAngle -1|xgear.CCBridge 0|xgear.CCBridgeLook 31|xgear.CCBridgeMerge 1${PA:+|$PA}"
+    rm -f /c/UE/XGear5/Saved/XGearAuto/ccparts_*.txt
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-110}" "${FRS:-brC:lfS}" "${PB:-xgear.CCBridge 1}" "--skip-build --skip-content"
+    mkdir -p "$S/$NAME" && cp /c/UE/XGear5/Saved/XGearAuto/ccparts_*.txt "$S/$NAME/" 2>/dev/null ;;
+  *) echo "組 = psight / pbr / pbrm / ppen / pcen / pmerge / pba / pchk"; exit 9 ;;
 esac

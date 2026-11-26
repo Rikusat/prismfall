@@ -17,6 +17,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Engine/CollisionProfile.h"
 #include "Materials/MaterialInterface.h"
+#include "UObject/StrongObjectPtr.h"   // β 橋と撮影: 葉の材を GC から守る
 #include "Materials/Material.h"   // β 橋と撮影: 材の使い道の旗（インスタンスの網）
 
 using namespace XGearCC;
@@ -160,6 +161,9 @@ namespace
 		FVector PosUE = FVector::ZeroVector;
 	};
 	TArray<FBridge> GBridges;
+	// 🔴 β 橋と撮影: 葉の材（元・_LOC・_FLR・_FLS）を消されないように持つ。FBridge の欄は弱い参照 = どの部品にも掛かっていない材は GC（約 60 秒ごと）で消える
+	//    → 実走 p_ba1: xgear.CCBridgeLook を 15 にしている間に _FLS が消え、31 に戻しても石に戻らなかった（石の写しの類 3 → 0）。元の材 M0・_LOC が消えると差し替えの輪そのものが止まる（前からの作り）
+	TArray<TStrongObjectPtr<UMaterialInterface>> GLeafMatKeep;
 	// 🔴 段 4 波 4: 足跡の数 = 配置ファイルの param（bridge_w・bridge_head_w・bridge_head_len・bridge_thick）。Tick が読む。無ければこの既定（盤面 B の設計の数）
 	float GBrWCm = 1000.f, GBrHeadWCm = 1800.f, GBrHeadLenCm = 900.f, GBrThickCm = 160.f;
 	bool GBrParamLogged = false;
@@ -402,6 +406,7 @@ namespace
 			const FString NS = M0->GetName() + TEXT("_FLS");
 			UMaterialInterface* MS = MF ? LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *NS, *NS)) : nullptr;
 			Br.LeafMFls.Add(MS);
+			for (UMaterialInterface* Keep : { M0, ML, MF, MS }) { if (Keep) { GLeafMatKeep.Emplace(Keep); } }
 			if (MF) { UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 葉の類 %s ｜ 側面と下面が石の写し %s"), *Br.Name, *Cls, MS ? *FString::Printf(TEXT("%s ✅"), *NS) : TEXT("🔴 無い（18 を建て直す）= 側と下面は縞のまま")); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 葉の類 %s ｜ 縞の写し %s ✅ ｜ 床の材の写し %s"), *Br.Name, *Cls, *N,
 			       MF ? *FString::Printf(TEXT("%s ✅"), *NF) : (Cls.EndsWith(TEXT("_LEAF")) ? TEXT("🔴 無い（18 を建て直す）= 縞のまま") : TEXT("無し（走れない類 = 作らない）")));
@@ -985,6 +990,7 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 				break;
 			}
 		}
+		GLeafMatKeep.Reset();   // 🔴 β 橋と撮影: 集め直すたびに持ち直す
 		for (FBridge& Br : GBridges) { GatherArms(W, Br); }   // 🔴 C-4H 段 4: 腕・重り・葉の留め点
 		for (FBridge& Br : GBridges) { BuildMerges(W, Br); }  // 🔴 β 橋と撮影: 葉に付く資産のまとめ
 		for (const FBridge& Br : GBridges)
