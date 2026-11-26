@@ -810,3 +810,5 @@ py -3 -X utf8 -B tools/c2n/ext0/ext0_figs.py
 - **ランタン**: `CC_HALO_LANTERN_01`（Ric 配置）× 58 = 足を平らにした梁の跡 136 のうち、支柱の頂から 3.7 m の外の跡（`cc_stage9.lanterns`）。全高 1.9 m・当たり無し・ビット 2^27。材 = 珠だけ発光（`make_asset_mat` の lamp・点き = MPC NgC.x）。
   実際の点の光 8（印 CCK_LANTERN_LIGHT・途切れ目ごとに道の真上の 1 つ・影なし）。足の跡の板 = 写しの側で覆う（`tools/cc_kit_derive.py` 版 N2-3 = 体の下面の写し）。
 - 記録 = `tools/look/beta/REPORT_beta_night.md`・`tools/look/c4h/STATE.md` の [N0-*]・[N1-*]・[N2-*]・監査 `tools/look/cc_final/net_audit_n0.md`・`net_audit_n12.md`・RUNBOOK AY 群。
+- **可動橋の葉の一式**（段 3・`cc_stage9.leaf_pre / leaf_flags`）: 葉の桁 = CC_WAISTWALL_01 × 368（葉に付いて回る・ビット 2^26）/ 葉の床板 = 写し PXA_S9_LEAF_BR_<名>_LEAF（床の材 _FLR）/ 軌条 PXA_S9_RAIL・枕の板 PXA_S9_TIE（材は TRIM・PLAZA を借りる = 縞の写しを持たない類）。前の写し PXA_S6_LEAF は 2^26 が入なら隠す。当たりと走れる面は変えていない（同じ種 50 / 50 × 2）。
+- **途切れ目の上の結晶**（Ric 2026-11-26 22:05）: 出さない（`cc_stage9.GAP_CRYSTALS = False`）。**鉛筆型の結晶**（設計の柱 = 類 RELAY・RES・SUB 各 4 本・見えは RELAY2・RES2・SUB2）は当たりと射線に効く = 消していない（Ric の判定待ち・図 `assets/preview/CC/P13_1_pencil_map.jpg`・洗い出し `tools/look/beta/board/n4_pencil_census.py`）。
