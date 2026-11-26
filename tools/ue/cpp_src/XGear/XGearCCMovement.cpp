@@ -245,10 +245,9 @@ bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ
 //    床の読み（Visibility の線）は箱（機体だけを止める・物の種類 Destructible）を抜ける = 梁の真下の道を「降りてよい床」と読む → 梁より上から降りると箱の上で降下が止まる
 //    （自動の着地の降下には諦める道が無い = 動けなくなる）。降りる柱（今の高さ → 床）に梁の箱が在る点は「降りてよい床」に数えない。
 //    形 = 機体の足跡がどの向きでも入る箱（半径 = 半長と半幅の対角 + 10 cm）・高さは機体の半高。物の種類 Destructible のうち印 CC_HALOCOL の箱だけ（カメラの柱は前のまま数えない）。
-//    箱の当たりが無効（xgear.CCKitAsset で 2^27 を切）のときは何にも当たらない = 前と同じ。切る = xgear.CCFlyOverhead 0（サーバーとクライアントの両方に）
-static int32 GXGearCCFlyOverhead = 1;
-static FAutoConsoleVariableRef CVarXGearCCFlyOverhead(TEXT("xgear.CCFlyOverhead"), GXGearCCFlyOverhead,
-	TEXT("CC 飛行（β F3 の続き・監査役 J-2）: 1 = 降りる柱にハローの梁の当たりの箱が在る点は「降りてよい床」に数えない（既定）/ 0 = 前（梁の真下の道へ上から降りると箱の上で止まる = 陰性対照）。サーバーとクライアントで同じ値に"));
+//    箱の当たりが無効（xgear.CCKitAsset で 2^27 を切）のときは何にも当たらない = 前と同じ。
+//    🔴 切り替えの cvar は持たない（網の線 N-3 = 運動のファイルで cvar に触る所を増やさない）。陰性対照 = ビルド n0_build1（切り替えを持っていた版）の xgear.CCFlyOverhead 0 のラン
+//       n0_j2neg（梁の箱の上 z 12.64 m で 34 秒以上 降りた 0）↔ n0_j2pos（輪の外 r 84.7 m へ 3 秒で降りた 1）。戻す = git でこの関数と FlyClearAt の 1 行を外す
 static bool XGearCCFlyBeamInColumn(const UWorld* W, const AActor* Self, const FVector& P, float FloorZCm, float HalfLenCm, float HalfWidCm, float HalfHeightCm)
 {
 	if (!W) { return false; }
@@ -274,7 +273,7 @@ bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) c
 		const FFloor G = SampleFloor(P + FVector(Off[i][0], Off[i][1], 0.f), YawDeg);
 		if (G.NHit < 5 || FMath::Abs(G.Z - F.Z) > 60.f) { return false; }
 	}
-	if (GXGearCCFlyOverhead != 0 && XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, F.Z, HalfLenCm, HalfWidCm, HalfHeightCm)) { return false; }   // 🔴 監査役 J-2: 降りる柱に梁の箱
+	if (XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, F.Z, HalfLenCm, HalfWidCm, HalfHeightCm)) { return false; }   // 🔴 監査役 J-2: 降りる柱に梁の箱
 	OutZ = F.Z;
 	return true;
 }

@@ -962,7 +962,7 @@ void UXGearCCRules::TickTest()
 	{
 		// 台本 22（β F3 の続き・監査役 J-2）: A のオペレーターを、南の途切れ目（270°）を繋ぐ梁の真上（盤面 0, −78 = 輪の芯）へ、
 		//   高い床（可動橋の床板 = 床 + 19 m）から飛んで来た姿（飛行中・EN 0・基準の床 = 床 + 19 m）で置く → すぐ自動で近い足場を探して降りる。
-		//   ✅ = 降りた 1・梁の輪（r 75〜81 m）の外。陰性対照 = xgear.CCFlyOverhead 0（梁の箱の上で降下が止まったまま = 降りた 0・高さ z ≒ 12.4 m）
+		//   ✅ = 降りた 1・梁の輪（r 75〜81 m）の外。陰性対照 = 直しの無い版（ビルド n0_build1 の n0_j2neg = 梁の箱の上で降下が止まったまま = 降りた 0・機体 z 12.64 m）
 		AXGearCCPawn* O = nullptr;
 		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 0 && P->RoleIdx == 3) { O = P; break; } } }
 		if (!O || !O->Move) { return; }
