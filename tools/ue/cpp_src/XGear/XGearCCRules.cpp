@@ -1051,7 +1051,9 @@ void UXGearCCRules::TickTest()
 		if ((TestStep == 3 && T >= 18.f) || (TestStep == 5 && T >= 28.f))
 		{
 			const bool bBranch2 = (TestStep == 5);
-			O->PlaceAt(FVector2D(0.f, -78.f), 90.f);
+			// 🔴 置き場 = 梁の外の縁（盤面 1.5, −81.7 = 直しの無い版 n0_j2neg が止まった点）: 床は読める（道）が機体の体が梁の箱に掛かる。
+			//    梁の芯の真上（0, −78）は床の読みが「床なし」を返す = 降下に入らず別の道で探し直すので、足した枝を通らない（n2_j2c で見た）
+			O->PlaceAt(FVector2D(1.5f, -81.7f), 90.f);
 			FVector L = O->GetActorLocation();
 			const float FloorZ = float(L.Z) - M->HoverCm() - M->HalfHeightCm;
 			L.Z += 1500.;
@@ -1061,7 +1063,7 @@ void UXGearCCRules::TickTest()
 			M->LandXCm = float(L.X); M->LandYCm = float(L.Y);
 			TestStartCm = FVector(float(M->FlyAutoGiveUps), float(M->FlyLands), 0.f);
 			++TestStep;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 枝 %d: 梁の真上に置いた（自動の着地%s・着地の点 = 梁の真下の道）"), T, bBranch2 ? 2 : 1, bBranch2 ? TEXT("・降下中") : TEXT(""));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 枝 %d: 梁の外の縁の真上に置いた（盤面 1.5, −81.7・自動の着地%s・着地の点 = 真下の道）"), T, bBranch2 ? 2 : 1, bBranch2 ? TEXT("・降下中") : TEXT(""));
 		}
 		if ((TestStep == 4 && T >= 27.5f) || (TestStep == 6 && T >= 46.f))
 		{
@@ -1075,7 +1077,7 @@ void UXGearCCRules::TickTest()
 		}
 		if (TestStep >= 4 && TestStep <= 6) { M->FlyEN = 100.f; }   // 枝の間は EN 切れを混ぜない
 		const int32 Slot = FMath::FloorToInt(T * 2.f);
-		if (Slot != TestSlot && TestStep >= 1 && T < 14.f)
+		if (Slot != TestSlot && TestStep >= 1 && (T < 14.f || (T >= 18.f && T < 46.f)))
 		{
 			TestSlot = Slot;
 			const FVector2D Mp = O->MapXY();
