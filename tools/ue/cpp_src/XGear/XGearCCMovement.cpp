@@ -247,11 +247,11 @@ bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ
 //    形 = 機体の足跡がどの向きでも入る箱（半径 = 半長と半幅の対角 + 10 cm）・高さは機体の半高。物の種類 Destructible のうち印 CC_HALOCOL の箱だけ（カメラの柱は前のまま数えない）。
 //    箱の当たりが無効（xgear.CCKitAsset で 2^27 を切）のときは何にも当たらない = 前と同じ。
 //    🔴 切り替えの cvar は持たない（網の線 N-3 = 運動のファイルで cvar に触る所を増やさない）。陰性対照 = ビルド n0_build1（切り替えを持っていた版）の xgear.CCFlyOverhead 0 のラン
-//       n0_j2neg（梁の箱の上 z 12.64 m で 34 秒以上 降りた 0）↔ n0_j2pos（輪の外 r 84.7 m へ 3 秒で降りた 1）。戻す = git でこの関数と FlyClearAt の 1 行を外す
-static bool XGearCCFlyBeamInColumn(const UWorld* W, const AActor* Self, const FVector& P, float FloorZCm, float HalfLenCm, float HalfWidCm, float HalfHeightCm)
+//       n0_j2neg（梁の箱の上 z 12.64 m で 34 秒以上 降りた 0）↔ n0_j2pos2（輪の外 r 84.7 m へ 3 秒で降りた 1）。戻す = git でこの関数と FlyClearAt の 1 行を外す
+static bool XGearCCFlyBeamInColumn(const UWorld* W, const AActor* Self, const FVector& P, float FloorZCm, float HalfLenCm, float HalfWidCm, float HalfHeightCm, float MarginCm)
 {
 	if (!W) { return false; }
-	const float Rh = FMath::Sqrt(HalfLenCm * HalfLenCm + HalfWidCm * HalfWidCm) + 10.f;
+	const float Rh = FMath::Sqrt(HalfLenCm * HalfLenCm + HalfWidCm * HalfWidCm) + MarginCm;
 	const float EndZ = FloorZCm + HalfHeightCm + 5.f;
 	if (P.Z <= EndZ + 1.f) { return false; }
 	FCollisionObjectQueryParams Obj;
@@ -260,6 +260,27 @@ static bool XGearCCFlyBeamInColumn(const UWorld* W, const AActor* Self, const FV
 	FHitResult H;
 	if (!W->SweepSingleByObjectType(H, P, FVector(P.X, P.Y, EndZ), FQuat::Identity, Obj, FCollisionShape::MakeBox(FVector(Rh, Rh, HalfHeightCm)), Q)) { return false; }
 	return H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CC_HALOCOL"));
+}
+
+// 🔴 監査役の「判断できない 2」: 今の高さのまま、今の位置から候補の点までの水平の道に梁の箱が在るか（細い箱 = 半 30 cm・高さは機体の半高）。
+//    機体が梁の側面に押し付けられていても、中心は箱から 1 m 以上離れている = 始点が箱に重ならない。輪は閉じている = 輪をまたぐ道は必ず箱を通る
+static bool XGearCCFlyBeamOnPath(const UWorld* W, const AActor* Self, const FVector& From, const FVector2D& To, float HalfHeightCm)
+{
+	if (!W) { return false; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_Destructible);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyPath), false, Self);
+	FHitResult H;
+	if (!W->SweepSingleByObjectType(H, From, FVector(To.X, To.Y, From.Z), FQuat::Identity, Obj, FCollisionShape::MakeBox(FVector(30.f, 30.f, HalfHeightCm)), Q)) { return false; }
+	return H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CC_HALOCOL"));
+}
+
+bool UXGearCCMovement::FlyBeamPath(const FVector& From, const FVector2D& To) const { return XGearCCFlyBeamOnPath(GetWorld(), GetOwner(), From, To, HalfHeightCm); }
+
+// 計器（台本 22 の走査）: その点の柱（今の高さ → 床）に梁の箱が在るか（余白 = 機体の足跡の対角 + MarginCm）
+bool UXGearCCMovement::FlyBeamColumn(const FVector& P, float InFloorZCm, float MarginCm) const
+{
+	return XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, InFloorZCm, HalfLenCm, HalfWidCm, HalfHeightCm, MarginCm);
 }
 
 bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) const
@@ -273,7 +294,7 @@ bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) c
 		const FFloor G = SampleFloor(P + FVector(Off[i][0], Off[i][1], 0.f), YawDeg);
 		if (G.NHit < 5 || FMath::Abs(G.Z - F.Z) > 60.f) { return false; }
 	}
-	if (XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, F.Z, HalfLenCm, HalfWidCm, HalfHeightCm)) { return false; }   // 🔴 監査役 J-2: 降りる柱に梁の箱
+	if (XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, F.Z, HalfLenCm, HalfWidCm, HalfHeightCm, FlyBeamMarginCm)) { return false; }   // 🔴 監査役 J-2: 降りる柱に梁の箱
 	OutZ = F.Z;
 	return true;
 }
@@ -329,6 +350,7 @@ bool UXGearCCMovement::FlyFindLanding(const FVector& From, FVector2D& Out) const
 			const float A = 6.2831853f * float(k) / 16.f;
 			const FVector P(From.X + FMath::Cos(A) * float(r) * 500.f, From.Y + FMath::Sin(A) * float(r) * 500.f, From.Z);
 			if (!FlyPointAllowed(FVector2D(P.X, P.Y))) { continue; }
+			if (XGearCCFlyBeamOnPath(GetWorld(), GetOwner(), From, FVector2D(P.X, P.Y), HalfHeightCm)) { continue; }   // 🔴 監査役の「判断できない 2」: 今の高さの水平の道が梁の箱を横切る点は選ばない
 			float Z = 0.f;
 			if (FlyClearAt(P, 0.f, Z)) { Out = FVector2D(P.X, P.Y); return true; }
 		}
@@ -1467,12 +1489,17 @@ void UXGearCCMovement::StepOnce(float Dt)
 			if (bFlyDesc)
 			{
 				// 🔴 降下: 飛行のまま高さを下げる。降りてよい床から外れたら、やめて上がり直す
-				if (bAutoLand) { Delta.X = 0.f; Delta.Y = 0.f; }
+				if (bAutoLand) { Delta.X = 0.f; Delta.Y = 0.f; FlyAutoT += Dt; }   // 🔴 監査役 J-2 の残り: 自動の降下の秒（到着で 0）
 				if (!(bAutoLand ? bAnyFloor : bClear))
 				{
 					bFlyDesc = false;
 					if (!bAutoLand) { FlyGraceT = bFlyGraced ? 0.05f : Skill::FlyGraceSec; bFlyGraced = true; }   // 🔴 監査 B-2: 猶予は 1 回の飛行に 1 度
 					else { bAutoLand = false; FlyGraceT = 0.5f; }
+				}
+				else if (bAutoLand && FlyAutoT > 8.f && Cur.Z > FlyBaseZCm + HoverCm() + HalfHeightCm + 6.f)
+				{
+					// 🔴 監査役 J-2 の残り: 自動の降下が 8 秒たっても着かない（何かの上で止まっている）= やめて上がり直し、探し直す（動けないままにしない）
+					bFlyDesc = false; bAutoLand = false; FlyAutoT = 0.f; FlyGraceT = 0.5f; ++FlyAutoGiveUps;
 				}
 				else if (Cur.Z <= FlyBaseZCm + HoverCm() + HalfHeightCm + 6.f)
 				{
@@ -1489,7 +1516,10 @@ void UXGearCCMovement::StepOnce(float Dt)
 				if (Dl <= 100.f)
 				{
 					Delta.X = 0.f; Delta.Y = 0.f;
-					if (bAnyFloor) { FlyBaseZCm = Zf; bFlyDesc = true; }   // 自動の着地は、低い床でも降りる
+					// 🔴 監査役 J-2 の残り: 降り始める位置（決めた点の 1 m 手前で止まる）の柱に梁の箱が在れば、降下に入らず探し直す（余白 10 cm = 機体の足跡 + すき間）
+					if (bAnyFloor && XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), Cur, Zf, HalfLenCm, HalfWidCm, HalfHeightCm, 10.f)) { bAutoLand = false; FlyGraceT = 0.5f; ++FlyAutoGiveUps; }
+					else
+					if (bAnyFloor) { FlyBaseZCm = Zf; bFlyDesc = true; FlyAutoT = 0.f; }   // 自動の着地は、低い床でも降りる
 					else { bAutoLand = false; FlyGraceT = 0.5f; }   // 着いたのに床が無い = 探し直す
 				}
 				else

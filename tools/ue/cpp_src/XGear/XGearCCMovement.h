@@ -169,6 +169,10 @@ public:
 	bool FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ) const;   // 真下の「降りられる床」= 地上の運動と同じ読み（足元 3 × 3 点のうち 5 点以上）
 	bool FlyDesignate(const FVector& From, FVector2D& Out) const;   // 照準の先の着地の点（40 m・床が在る・コアの円の外）
 	bool FlyFindLanding(const FVector& From, FVector2D& Out) const; // いちばん近い足場
+	// 🔴 β F3 の続き（監査役 J-2 の残り）: 降りる柱の梁の確かめの余白 cm（機体の足跡の対角に足す）= 自動の着地の到着の許し（点の 1 m 手前で降り始める）と同じ長さ。直す前 = 10
+	static constexpr float FlyBeamMarginCm = 110.f;   // 到着の許し 100 cm + 降り始めの確かめの余白 10 cm（降り始める位置の箱が、確かめた箱の内に収まる）
+	bool FlyBeamColumn(const FVector& P, float InFloorZCm, float MarginCm) const;   // 計器（台本 22）
+	bool FlyBeamPath(const FVector& From, const FVector2D& To) const;               // 計器（台本 22）: 今の高さの水平の道に梁の箱
 	bool bSkOptV = false;          // 🔴 壁の下見の向き（縦）= 刻みが数える（状態の欄）。Q を押した刻み = 横・下見の間の右クリック = 90° 回す
 	float SkAimYawDeg = 0.f, SkAimPitchDeg = 0.f;   // 🔴 スキルのビットが立っていた最後の刻みの撃つ向き（規則はここを読む = フレームの最後の入力を読まない）
 	bool bTestNoSkillCmp = false;  // 試し（陰性対照）: スキルの欄（麻痺・速さの倍率・ブースト不可）の照合を外す

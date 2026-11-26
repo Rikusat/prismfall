@@ -965,7 +965,11 @@ void UXGearCCRules::TickTest()
 		//   ✅ = 降りた 1・梁の輪（r 75〜81 m）の外。陰性対照 = 直しの無い版（ビルド n0_build1 の n0_j2neg = 梁の箱の上で降下が止まったまま = 降りた 0・機体 z 12.64 m）
 		AXGearCCPawn* O = nullptr;
 		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 0 && P->RoleIdx == 3) { O = P; break; } } }
-		if (!O || !O->Move) { return; }
+		if (!O || !O->Move)
+		{
+			if (TestStep == 0) { ++TestStep; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 22: A のオペレーターの bot が居ない = 何も測っていない（xgear.CCMatch 1 と bot の編成を確かめる）")); }
+			return;
+		}
 		const float T = GS->Elapsed();
 		UXGearCCMovement* M = O->Move;
 		O->SetDrive(0.f, 0.f, true);
@@ -983,6 +987,63 @@ void UXGearCCRules::TickTest()
 			TestStartCm = L;
 			++TestStep;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22: 置いた（盤面 0, −78・床 z %.2f m・機体 z %.2f m・基準の床 z %.2f m・EN 0・飛行中）"), T, FloorZ / 100.f, float(L.Z) / 100.f, M->FlyBaseZCm / 100.f);
+		}
+		if (TestStep == 1 && T >= 14.f)
+		{
+			// 走査（監査役の計器）: 梁の輪の上（列の芯 r 76.35 / 79.65・1° 刻み）× 高さ 2 つ（梁の上すれすれ z 13.2 m / 可動橋の床板から来た高さ z 31 m）から自動の探しを呼び、
+			//   得た点の「実際に降り始める位置」（点の 1 m 手前 = 到着の許し）の柱に梁の箱が在る数を数える（飛ばさずに数える）。✅ = 0
+			++TestStep;
+			int32 NFrom = 0, NFound = 0, NBlock = 0;
+			FVector2D FirstFrom(0.f, 0.f), FirstPt(0.f, 0.f);
+			static const float Rr[2] = { 76.35f, 79.65f }, Zz[2] = { 1320.f, 3100.f };
+			for (int32 zi = 0; zi < 2; ++zi) { for (int32 ri = 0; ri < 2; ++ri) { for (int32 k = 0; k < 360; ++k)
+			{
+				const float A = FMath::DegreesToRadians(float(k));
+				const FVector2D Mp(Rr[ri] * FMath::Cos(A), Rr[ri] * FMath::Sin(A));
+				const FVector From = UXGearCCBoard::MapToWorld(Mp, Zz[zi]);
+				++NFrom;
+				FVector2D Pt;
+				if (!M->FlyFindLanding(From, Pt)) { continue; }
+				++NFound;
+				const FVector2D To(Pt.X - From.X, Pt.Y - From.Y);
+				const float Dl = float(To.Size());
+				const FVector2D Arr = (Dl > 100.f) ? Pt - To / Dl * 100.f : FVector2D(From.X, From.Y);
+				float Zf = 0.f;
+				if (!M->FlyFloorBelow(FVector(Arr.X, Arr.Y, From.Z), 0.f, Zf)) { continue; }
+				if (M->FlyBeamColumn(FVector(Arr.X, Arr.Y, From.Z), Zf, 10.f))
+				{
+					if (NBlock == 0) { FirstFrom = Mp; FirstPt = UXGearCCBoard::WorldToMap(FVector(Arr.X, Arr.Y, 0.f)); }
+					++NBlock;
+				}
+			} } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 走査: 梁の輪の上の出発点 %d（列 2 × 1° 刻み × 高さ 2）→ 足場が見つかった %d・降り始める位置（点の 1 m 手前）の柱に梁の箱 %d %s ｜ 最初の 1 つ: 出発 盤面 %.1f, %.1f → 降り始め %.1f, %.1f（余白の定数 %.0f cm）"), T,
+			       NFrom, NFound, NBlock, NBlock == 0 ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y, UXGearCCMovement::FlyBeamMarginCm);
+		}
+		if (TestStep == 2 && T >= 16.f)
+		{
+			// 走査 2（監査役の「判断できない 2」）: 梁の輪のすぐ内と外（r 72.0 / 84.0・1° 刻み）× 梁の高さの帯の中の飛ぶ高さ 2 つ（機体の中心 z 10.9 / 11.9 m）から自動の探しを呼び、
+			//   得た点までの水平の道（今の高さ）が梁の箱を横切る数 = 側面で止められ、8 秒ごとに同じ点を選び直し得る場面。✅ = 0
+			++TestStep;
+			int32 NFrom = 0, NFound = 0, NCross = 0;
+			FVector2D FirstFrom(0.f, 0.f), FirstPt(0.f, 0.f);
+			static const float Rr[2] = { 72.0f, 84.0f }, Zz[2] = { 1090.f, 1190.f };
+			for (int32 zi = 0; zi < 2; ++zi) { for (int32 ri = 0; ri < 2; ++ri) { for (int32 k = 0; k < 360; ++k)
+			{
+				const float A = FMath::DegreesToRadians(float(k));
+				const FVector2D Mp(Rr[ri] * FMath::Cos(A), Rr[ri] * FMath::Sin(A));
+				const FVector From = UXGearCCBoard::MapToWorld(Mp, Zz[zi]);
+				++NFrom;
+				FVector2D Pt;
+				if (!M->FlyFindLanding(From, Pt)) { continue; }
+				++NFound;
+				if (M->FlyBeamPath(From, Pt))
+				{
+					if (NCross == 0) { FirstFrom = Mp; FirstPt = UXGearCCBoard::WorldToMap(FVector(Pt.X, Pt.Y, 0.f)); }
+					++NCross;
+				}
+			} } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 走査 2: 梁の輪のすぐ内と外の出発点 %d（r 72 / 84 × 1° 刻み × 高さ 2）→ 足場が見つかった %d・そこまでの水平の道が梁の箱を横切る %d %s ｜ 最初の 1 つ: 出発 盤面 %.1f, %.1f → 点 %.1f, %.1f"), T,
+			       NFrom, NFound, NCross, NCross == 0 ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y);
 		}
 		const int32 Slot = FMath::FloorToInt(T * 2.f);
 		if (Slot != TestSlot && TestStep >= 1 && T < 40.f)
