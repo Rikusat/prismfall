@@ -53,6 +53,10 @@ CORBEL_TOP_BAND = 0.05                  # 支柱の頂の実寸を測る帯（�
 CORBEL_EDGE = 0.06                      # 受けの石の外の面を頂の縁から内へ（m）
 CORBEL_GAP_HALF = 0.03                  # 2 つの受けの石の間（芯の線の片側・m）
 RAIL_SPACING = 5.2                      # 胸壁の段（CC_RAIL）の区画 m = 設計の rail の置き方（design_c2nc の 5.2）
+# 🔴 β 夜 追記（Ric 2026-11-26 22:05「途切れ目を繋ぐために足した梁の上に乗っている結晶を消す・元からある梁の上の結晶は今のまま残す」）:
+#    途切れ目の真ん中の結晶の群れ 8（類 S9_CRYS2・143 本・当たり無し）を出さない。元の梁の上の結晶（halo_top = 弧の内の角 194・207.9・221.5・250.7° と写し）は設計の側 = 触れない。
+#    戻す = True（content を建て直す）。光の線（PXA_S9_HALO_GLOW_W）は残す
+GAP_CRYSTALS = False
 CRYS_SEED, CRYS_SIZE, CRYS_DENSITY, CRYS_REACH = 391, 8.0, 6.0 / 7.0, 2.2      # 途切れ目の上の結晶 = halo_top と同じ作り（群れ 6 本 → 密度 6/7・大きさ 8・広がり 2.2）・種は新しい
 S9_SHELF = {KEY_SPAN: "H2 = 両側の梁と高さ・厚み・上の形が合わない（Ric 2026-11-26 03:09・frame_89_hS_B）= 使わない。conform と UE の取り込みは残す（消さない）"}
 
@@ -540,6 +544,9 @@ def design_extra(B):
         recc.append(rc)
         if y > 1e-6:
             recc.append(dict(rc, y=-rc["y"], sy=-1.0 * float(rc.get("sy", 1.0))))
+    if not GAP_CRYSTALS:
+        lines.append("[S9-EXTRA] 途切れ目の上の結晶の群れ %d を出さない（GAP_CRYSTALS = False・Ric 2026-11-26 22:05）" % len(recc))
+        recc = []
     B.s9_crys_recc = recc
     lines.append("[S9-EXTRA] 途切れ目の上: 光の線 %d（GLOW_W・r 78・z 12・幅 1.2 = 梁の上の線と同じ）・結晶の群れ %d（halo_top と同じ作り・途切れ目の真ん中）= どちらもビット %d のときだけ"
                  % (n_glow, len(B.s9_crys_recc), BIT_HALO))

@@ -52,5 +52,13 @@ case "$GRP" in
     # 制圧の色（確認部屋の見本 xgear.CCMarkState 1 青 / 2 赤）を夕暮れと夜で: A 夕暮れ・中立 / B1 夕暮れ・赤 / B2 夜・赤 / B3 夜・赤・コアを染める灯を夜も弱めない（NgCoreLightK=1 = 対照）/ B4 夜・青 / B5 夜・中立
     export AX="$BASE"
     bash "$HERE/cap.sh" "$NAME" "${SEC:-300}" "${FRS:-hS:ngC:topC:arcS:ngB}" "xgear.CCMarkState 2||xgear.CCNightT 300|xgear.CCMarkState 2||xgear.CCNightT 300|xgear.CCMarkState 2|xgear.LBParam NgCoreLightK=1:NgRootLightK=1||xgear.CCNightT 300|xgear.CCMarkState 1||xgear.CCNightT 300" "--skip-build --skip-content" ;;
-  *) echo "組 = n0 / nsweep / ntime / nval / nline / nstate"; exit 9 ;;
+  nleaf)
+    # 段 3（可動橋の葉の一式）: A = 立った姿（試合の 5:00 まで）/ B1 = 倒れた姿（xgear.CCBridgeAngle 0）/ B2 = 倒れた姿・夜（葉が倒れるのは 5:00 = 夜になり切る時刻 = 試合で見るのはこの見え）
+    #   框（南東の橋 = 軸 161.4, −113.0, 0.05・葉は u = −0.812, 0.569, 0.131 へ 120 m → 折れ目 63.9, −44.7, 15.7 → 採取台 20, −14, 19.3）:
+    #   lfR 付け根（台から葉を見る）/ lfA 葉の上の目の高さ（軸から 25 m・先を見る）/ lfK 折れ目から軸を見下ろす / lfP 採取台の手前（肩・脇の桁・車止め）/ brC・brE 横から / brN 北東の橋を正面 / brTop 上 / hatch 下から
+    export AX="$BASE"
+    LF='lfR/aerial/168.7/-118.2/2.6/145/3/75~lfA/aerial/141.3/-98.9/5.5/145/4/75~lfK/aerial/64.1/-44.9/17.9/325/-9/75~lfP/aerial/34.6/-20.5/20.7/145/-8/80'
+    export XF_MORE="$XF_MORE~$LF"
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-330}" "${FRS:-lfR:lfA:lfK:lfP:brC:brE:brN:brTop:hatch}" "xgear.CCBridgeAngle 0||xgear.CCBridgeAngle 0|xgear.CCNightT 300" "--skip-build --skip-content" ;;
+  *) echo "組 = n0 / nsweep / ntime / nval / nline / nstate / nleaf"; exit 9 ;;
 esac
