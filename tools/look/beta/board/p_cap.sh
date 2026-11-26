@@ -18,7 +18,7 @@ LF="$LF~lfU/aerial/173.7/-121.6/2.6/145/30/80~lfV/aerial/159.8/-143.9/2.5/95/30/
 OLD='bar/aerial/168/118/2.5/215/-8/70~hatch/aerial/18/-2/-3/83/52/70~brE/aerial/230/-10/18/200/-8/75~brC/aerial/215/-40/25/233/-12/65~brN/aerial/60/40/20/36/-5/70~brTop/aerial/120/-55/140/90/-89/75'
 # ---- 鉛筆型の在った所（design_c2nc: sub_mark ±128, ±10.5 / relay_pylon ±16, ±98 / sat_spire 127 m・235° ほか = (−72.8, −104.0) の 4 写し）
 PEN='pnR/aerial/2/-104/2.5/25/8/75~pnR2/aerial/30/-112/3/135/6/75~pnS/aerial/-112/0/3/180/8/80~pnS2/aerial/-140/-4/3/50/10/75~pnT/aerial/-58/-92/3/219/8/75~pnT2/aerial/-88/-118/4/42/8/75~pnTop/aerial/-60/-50/170/90/-89/75'
-export XF_MORE="$LF~$OLD~$PEN"
+export XF_MORE="$LF~$OLD~$PEN${XTRA:+~$XTRA}"
 case "$GRP" in
   psight)
     export AX="$BASE|xgear.CCSightDump 1|xgear.CCSightEyeM 1.5|xgear.CCSight 1"

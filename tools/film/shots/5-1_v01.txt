@@ -5,5 +5,7 @@ frames | 120
 ease | 0.45
 exec | xgear.CCNight 1
 exec | xgear.CCNightT 300
+# このカットは夕日の側（西）を向く = 試合の夜の残照（0.75）のままだと橙の帯が空の下半分を占める → 参照（night_ue = 地平の細い橙）に寄せて、撮影の間だけ残照を 0.30 に
+exec | xgear.LBParam NgAfterRes=0.30
 key | 0.0 | 252,-106,72 | 0,0,24 | 60
 key | 5.0 | 231,-95,11  | 0,0,22 | 60

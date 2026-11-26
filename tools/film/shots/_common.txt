@@ -6,7 +6,12 @@ blur | 0.5 | 4
 sensor | 36
 # 起動の頭: 画の質（撮影の間だけ）。試合の既定には入れない
 pre | r.ScreenPercentage 150
+# 🔴 試合の軽量化の口 xgear.LC（既定 = TSR の質 2 + モーションブラー無し）は、起動のあとでブラーの質を 0 に戻す = 撮影の間だけ 0（切）にする。
+#    切らずに撮った最初の版は、ブラーあり・なしが画素まで同じだった（1-ALT の 6 コマ = 差 0.00%）
+pre | xgear.LC 0
 pre | r.MotionBlurQuality 4
+exec | xgear.LC 0
+exec | r.MotionBlurQuality 4
 pre | r.DepthOfFieldQuality 4
 pre | r.ViewDistanceScale 4
 pre | r.Streaming.PoolSize 4000
