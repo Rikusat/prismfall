@@ -258,6 +258,12 @@ namespace
 			}
 			const FString N = M0->GetName() + TEXT("_LOC");
 			UMaterialInterface* ML = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (!ML && !Cls.Contains(TEXT("_LEAF")))
+			{
+				// 🔴 β 夜 段 3: 葉に付く飾り（軌条・枕の板 = 借りた類の材・印 CCK_PXOF_<借りた類>）= 縞の写しを持たない類 = 元の材のまま（葉の類だけが縞・床の材を差し替える）
+				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 葉に付く飾りの類 %s = 元の材 %s のまま（縞の写しを持たない類）"), *Br.Name, *Cls, *M0->GetName());
+				continue;
+			}
 			if (!ML)
 			{
 				UE_LOG(LogTemp, Error, TEXT("[CC-EXT] 🔴 可動橋 %s: 葉の縞の写し %s が無い（18 を建て直す）= 前の材のまま"), *Br.Name, *N);

@@ -119,6 +119,22 @@ def state(run="nstate1"):
     grid("P12_6_state_colors.jpg", "β 夜の制圧の色（確認部屋の見本 xgear.CCMarkState）: 夜は周りが暗い = コアを染める灯を 0.45 倍に", cells, 4, W=700)
 
 
+def leaf(r0="nleaf0", r1="nleaf1"):
+    """段 3: 可動橋の葉の一式（葉の桁・床板・軌条）の前と後 = 同じ位置。B1 = 倒れた姿（夕暮れ）/ A = 立った姿 / B2 = 倒れた姿・夜"""
+    cells = []
+    for name, st, lab in (("lfA", "B1", "葉の上（倒れた姿）"), ("lfR", "B1", "付け根から（倒れた姿）"), ("lfK", "B1", "折れ目から見下ろす"), ("lfP", "B1", "採取台の手前"),
+                          ("brC", "B1", "横から（倒れた姿）"), ("brE", "A", "立った姿"), ("lfA", "B2", "葉の上・夜"), ("brTop", "B1", "上から")):
+        cells += [(fr(r0, name, st), "%s｜前" % lab), (fr(r1, name, st), "%s｜後" % lab)]
+    grid("P12_7_leaf_before_after.jpg", "β 段 3 可動橋の葉の一式: 葉の桁 = 棚の腰壁 368 個・葉の床板 = 床の材・軌条 + 枕の板（前 = 縞の板・黒い角棒・無地の箱）", cells, 4, W=700)
+
+
+def gap(r0="ntime3", r1="ntime4"):
+    """追記（Ric 2026-11-26 22:05）: 途切れ目を繋ぐために足した梁の上の結晶の群れ 8 を消した = Ric が見た枚（arcS の夜・hS の夕暮れ）と同じ位置の前と後"""
+    cells = [(fr(r0, "arcS", "B4"), "arcS・夜｜前"), (fr(r1, "arcS", "B4"), "arcS・夜｜後（足した梁の上の結晶 なし）"),
+             (fr(r0, "hS", "A"), "hS・夕暮れ｜前"), (fr(r1, "hS", "A"), "hS・夕暮れ｜後")]
+    grid("P13_2_gap_crystals_before_after.jpg", "追記: 途切れ目を繋ぐために足した梁の上の結晶（群れ 8・143 本）を消した。元の梁の上の結晶は残した。鉛筆型（道の脇の細い柱）は消していない = 射線と当たりに効く", cells, 2, W=1100)
+
+
 if __name__ == "__main__":
     w = sys.argv[1] if len(sys.argv) > 1 else "all"
     if w in ("lantern", "all"):
@@ -129,3 +145,7 @@ if __name__ == "__main__":
         read()
     if w in ("state", "all"):
         state()
+    if w in ("leaf", "all"):
+        leaf()
+    if w in ("gap", "all"):
+        gap()
