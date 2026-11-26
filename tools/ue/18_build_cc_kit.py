@@ -2781,11 +2781,15 @@ def build_one(js_path):
                     road_c = js["classes"].get("ROAD")
                     assert road_c, f"🔴 {cls}: 床の材の色の元（ROAD の類）が建材に無い"
                     br_ = next((q_ for q_ in ((js.get("ext") or {}).get("bridges") or []) if cls in (q_.get("leaf") or [])), None)
-                    make_leaf_floor_mat(f"M_CCK_{name}_{cls}_FLR", road_c, c, mpc, br=br_)
+                    # 🔴 β 橋と撮影: _FLR = 前の写し（側と下面は縞）をそのまま残す / _FLS = 側面・端・下面が石の写し（C++ が xgear.CCBridgeLook のビット 16 で差し替える = 既定）。
+                    #    名前で分ける = 部品の洗い出し（xgear.CCPartCensus → p_census.py）が「縞の材」を名前で数えられる・口 1 つで前へ戻せる
+                    make_leaf_floor_mat(f"M_CCK_{name}_{cls}_FLR", road_c, c, mpc)
                     rep["leaf_floor_mats"] = rep.get("leaf_floor_mats", 0) + 1
-                    rep["leaf_stone_mats"] = rep.get("leaf_stone_mats", 0) + (1 if br_ else 0)
-                    unreal.log_warning(f"[CC-KIT] 葉の道の面 = 床の材の写し M_CCK_{name}_{cls}_FLR（ROAD の色・床 v2 の式・部品の座標 = 回る葉に付いて動く・側と下面 = "
-                                       + ("石積みと板石（可動橋 %s の葉の向きに沿う）✅" % br_["name"] if br_ else "🔴 縞のまま（建材に可動橋の行が無い）") + "）")
+                    if br_:
+                        make_leaf_floor_mat(f"M_CCK_{name}_{cls}_FLS", road_c, c, mpc, br=br_)
+                        rep["leaf_stone_mats"] = rep.get("leaf_stone_mats", 0) + 1
+                    unreal.log_warning(f"[CC-KIT] 葉の道の面 = 床の材の写し M_CCK_{name}_{cls}_FLR（ROAD の色・床 v2 の式・部品の座標 = 回る葉に付いて動く・側は縞）+ "
+                                       + ("側面と下面が石の写し _FLS（可動橋 %s の葉の向きに沿う）✅" % br_["name"] if br_ else "🔴 石の写し無し（建材に可動橋の行が無い）"))
         elif cls == "WATER":
             mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:
