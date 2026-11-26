@@ -68,10 +68,10 @@ for dx in range(-2, 3):
     for dy in range(-2, 3):
         a[np.clip(iy + dy, 0, S - 1), np.clip(ix + dx, 0, S - 1)] = (58, 58, 84)
 im.paste(Image.fromarray(a), (0, 70))
-d.text((12, 8), "鉛筆型の結晶（設計の柱）の場所: 水色 = 中継の標 RELAY / 紫 = 衛星の尖塔 RES / 桃 = サブ拠点の標 SUB / 灰 = 端の柱 TRIM（ハローの柱の前の版）", font=FB, fill=(240, 240, 250))
+d.text((12, 8), "鉛筆型の結晶（設計の柱）の場所: 水色 = 中継の標 RELAY / 紫 = 衛星の尖塔 RES / 桃 = サブ拠点の標 SUB（各 4 本 = 12 本）", font=FB, fill=(240, 240, 250))
 d.text((12, 38), "灰色の面 = 走れる面。数字 = 走れる面までの距離 m（足跡の縁から）。北が上・1 辺 500 m", font=F, fill=(200, 200, 220))
 COL = {"RELAY": (90, 220, 255), "RES": (190, 120, 255), "SUB": (255, 150, 200), "TRIM": (150, 150, 160)}
-for q in rows:
+for q in [q for q in rows if q["cls"] != "TRIM"]:
     x, y = px(q["x"], q["y"])
     c = COL.get(q["cls"], (255, 255, 0))
     rr = 9 if q["cls"] != "TRIM" else 5
