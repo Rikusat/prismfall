@@ -406,9 +406,101 @@ def halo(B, A, inst_before, lines, rep):
                     "len": Lb, "thick": Tb, "yaw": float(i["yaw"]) % 360.0})
         nb += 1
     rep["col"] = {"beams": nb, "keep": len(nf_keep), "fill": len(fill), "n": len(col)}
+    out += lanterns(B, A, nf_keep + fill, corbels, pts, gaps, lines, rep)      # 🔴 段 2（docs/80 §13.21）
     lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁の写し %d + 並べ直した梁 %d（どちらも足を平らにした写し = 体だけ）｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は有効（Ric 2026-11-26 = 組んだ下書きを既定に・切る = xgear.CCKitAsset から %d を引く）"
                  % (len(col), len(nf_keep), len(fill), BIT_HALO))
     return out, col
+
+
+# ================================================================ ランタン（Ric 2026-11-26・docs/80 §13.21「平らにした足の代わりにランタンを吊るす・夜になってきたあたりで明かりが点く」）
+#   部品 = halo/CC_HALO_LANTERN_01.glb（Ric 配置 = 琥珀の結晶の珠を暗い結晶の籠で包んだ形・上に吊るす輪）。当たりは付けない。ビット = ハロー（2^27）。
+#   吊るす点 = 足を平らにした写し（CC_BEAM_01_NF）の記録 hooks（跡の中心・覆いの底）= 跡 1 つに 1 つ。支柱の頂（柱頭・受けの石）に近い跡には吊るさない（食い込む）。
+#   跡の板は写しの側で覆ってある（tools/cc_kit_derive.py = 体の下面の写しを重ねる）= ランタンの無い跡も板は見えない。
+KEY_LANTERN = "CC_HALO_LANTERN_01"
+LANTERN_H = 1.9                         # 全高 m（珠の差し渡し ≈ 0.97 m）。途切れ目の下の道の余裕 10.83 − 1.9 ≈ 8.9 m（当たりは無い = 見えの余裕）
+LANTERN_EMBED = 0.05                    # 吊るす輪の頭を覆いへ食い込ませる m（すき間を作らない）
+LANTERN_PILLAR_CLEAR = 3.7              # 支柱の芯からこの内（m・水平）の跡には吊るさない = 柱頭（6 m 角）と受けの石に当たる
+LANTERN_ORB_FRAC = 0.43                 # 珠の中心の高さ（底 0 → 頂 1 = tools/look/beta/board/n2_lantern_read.py の帯ごとの半径 = 0.30〜0.55 が最大）
+LAMP = {"lum0": 0.085, "lum_k": 13.0, "warm0": 0.012, "warm_k": 28.0, "col": [1.0, 0.56, 0.17], "gain": 9.0, "base_k": 0.55}      # 珠だけを光らせる切り出し（線形の色）: 明るさ × 暖かさ（R − B）
+LIGHT_PER_GAP = 1                       # 実際の点の光 = 途切れ目 1 つに 1 つ（道の真上のランタン）= 8。残りは発光の材だけ
+
+
+def _world_pt(i, u, v, h):
+    """資産の局所の点（glb の原点から u 長手・v 短手・h 上・m）→ 盤面の座標（S5.world_tris と同じ式）"""
+    import numpy as np
+    X, Y, Z = (np.array(q) for q in S5.ue_rot(float(i.get("pitch", 0.0)), -float(i["yaw"]), float(i.get("roll", 0.0))))
+    W = (u * i["sx"]) * X + (v * i["sy"]) * Y + (h * i["sz"]) * Z + np.array([i["x"], -i["y"], i["z"]])
+    return float(W[0]), float(-W[1]), float(W[2])
+
+
+def lanterns(B, A, nf_beams, corbels, pillar_pts, gaps, lines, rep):
+    import numpy as np
+    import cc_kit_intake as KI
+    hooks = {}
+    for key in sorted({i["key"] for i in nf_beams}):
+        js, _bn, _ = KI.read_glb(os.path.join(KI.OUT_SUB, key + "_ai.glb"))
+        rec = (((js.get("extras") or {}).get("prismfall_derive") or {}).get("record") or {})
+        hk = rec.get("hooks")
+        if not hk:
+            raise SystemExit("🔴 段 2: 写し %s に吊るす点の記録（hooks）が無い = tools/cc_kit_derive.py を先に（版 N2 以降）" % key)
+        hooks[key] = hk
+    al = A[KEY_LANTERN]
+    s = LANTERN_H / al["H"]
+    cb = [(float(W[:, 0].min()), float(W[:, 0].max()), float(W[:, 1].min()), float(W[:, 1].max()), float(W[:, 2].min()), float(W[:, 2].max()))
+          for W in (S5.world_tris(c).reshape(-1, 3) for c in corbels)]
+    out, tab, hook_err = [], [], 0.0
+    n_scar = n_pillar = 0
+    for bi, i in enumerate(nf_beams):
+        Wb = S5.world_tris(i).reshape(-1, 3)
+        zb = float(Wb[:, 2].min())
+        for hi, (hx, hy, hz) in enumerate(hooks[i["key"]]):
+            n_scar += 1
+            wx, wy, wz = _world_pt(i, hx, hz, hy)
+            # 🔴 式を推測で終えない: 吊るす点は梁の実物（世界の三角形）の外接の箱の内・高さは梁の底から 5 cm 以内
+            inside = Wb[:, 0].min() - 0.01 <= wx <= Wb[:, 0].max() + 0.01 and Wb[:, 1].min() - 0.01 <= wy <= Wb[:, 1].max() + 0.01
+            hook_err = max(hook_err, abs(wz - zb), 0.0 if inside else 9.0)
+            dp = min(math.hypot(wx - px, wy - py) for (px, py, _w) in pillar_pts)
+            if dp < LANTERN_PILLAR_CLEAR:
+                n_pillar += 1
+                tab.append({"beam": i["name"], "hook": hi, "x": wx, "y": wy, "z": wz, "what": "pillar", "pillar_m": dp})
+                continue
+            ztop = wz + LANTERN_EMBED
+            yaw = (bi * 47.0 + hi * 90.0) % 360.0
+            li = S5.inst_axes(K_HALO, KEY_LANTERN, "halo_lantern_%03d" % len(out), (wx, wy, ztop - LANTERN_H / 2.0), (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), 0.0),
+                              (0.0, 0.0, 1.0), s, s, s)
+            Wl = S5.world_tris(li).reshape(-1, 3)
+            lb = (float(Wl[:, 0].min()), float(Wl[:, 0].max()), float(Wl[:, 1].min()), float(Wl[:, 1].max()), float(Wl[:, 2].min()), float(Wl[:, 2].max()))
+            hit = sum(1 for c in cb if lb[0] < c[1] and lb[1] > c[0] and lb[2] < c[3] and lb[3] > c[2] and lb[4] < c[5] and lb[5] > c[4])
+            zf = _walk_top(B, wx, wy)
+            out.append(li)
+            tab.append({"beam": i["name"], "hook": hi, "x": wx, "y": wy, "z": wz, "what": "lantern", "pillar_m": dp, "bottom": lb[4], "top": lb[5], "corbel_hit": hit,
+                        "floor": zf, "clear": (lb[4] - zf) if zf is not None else None, "deg": math.degrees(math.atan2(wy, wx)) % 360.0, "r": math.hypot(wx, wy)})
+    if hook_err > 0.05:
+        raise SystemExit("🔴 段 2: 吊るす点が梁の実物と合わない（底からの差 / 箱の外 = %.3f m）= 局所の座標の写像を確かめる" % hook_err)
+    lan = [t for t in tab if t["what"] == "lantern"]
+    n_hit = sum(t["corbel_hit"] for t in lan)
+    over = [t for t in lan if t["clear"] is not None]
+    cmin = min((t["clear"] for t in over), default=None)
+    # 実際の点の光 = 途切れ目ごとに、道（走れる面）の真上のランタンのうち途切れ目の芯にいちばん近い 1 つ
+    lights = []
+    for (k, g0, g1) in gaps:
+        gc = ((g0 + g1) / 2.0) % 360.0
+        cand = sorted(over, key=lambda t: min(abs(t["deg"] - gc), 360.0 - abs(t["deg"] - gc)))
+        for t in cand[:LIGHT_PER_GAP]:
+            if min(abs(t["deg"] - gc), 360.0 - abs(t["deg"] - gc)) <= (g1 - g0) / 2.0 + 6.0:
+                lights.append({"x": t["x"], "y": t["y"], "z": t["bottom"] + LANTERN_H * LANTERN_ORB_FRAC, "gap": k})
+    rep["lanterns"] = {"scars": n_scar, "n": len(lan), "pillar": n_pillar, "corbel_hit": n_hit, "over_floor": len(over), "clear_min": cmin, "scale": s, "height": LANTERN_H,
+                       "tris_each": al.get("tris"), "lights": len(lights), "hook_err_m": hook_err, "table": tab}
+    rep["lantern_lights"] = lights
+    lines.append("[S9-LANTERN] 足の跡 %d（梁 %d × 2）→ ランタン %d・支柱の頂に近い跡（吊るさない・%.1f m の内）%d ｜ %s × %.3f（全高 %.1f m・珠 ≈ %.2f m）・頭を覆いへ %.0f cm 食い込ませる ｜ "
+                 "吊るす点 ↔ 梁の実物の底 最大 %.1f cm ｜ 受けの石への食い込み %d %s ｜ 走れる面の真上のランタン %d・下の余裕（ランタンの底 − 床）最小 %s m ｜ 実際の点の光 %d（途切れ目ごとに道の真上の 1 つ）・残りは発光の材だけ"
+                 % (n_scar, len(nf_beams), len(lan), LANTERN_PILLAR_CLEAR, n_pillar, KEY_LANTERN, s, LANTERN_H, LANTERN_H * 0.51, LANTERN_EMBED * 100, hook_err * 100, n_hit,
+                    "✅" if n_hit == 0 else "🔴", len(over), ("%.2f" % cmin) if cmin is not None else "—", len(lights)))
+    if n_hit:
+        raise SystemExit("🔴 段 2: ランタンが受けの石に食い込む（%d）= 建てない" % n_hit)
+    if cmin is not None and cmin < CLEAR_MIN - 0.05:
+        raise SystemExit("🔴 段 2: ランタンの下の余裕 %.2f m が %.1f m を割る = 建てない（全高を下げる）" % (cmin, CLEAR_MIN))
+    return out
 
 
 def design_extra(B):
@@ -679,7 +771,7 @@ def plinth(B, A, lines, rep):
 def build(B, A, inst_before):
     """設計 B・資産の寸法 A・ほかの段のインスタンス（梁の実物）→ {"instances", "halo_col", "lines", "report"}"""
     lines, rep = [], {}
-    need = [KEY_PILLAR, KEY_BAR, KEY_COLLAR, KEY_PLINTH, KEY_FOOT] + sorted(NF_KEY.values())
+    need = [KEY_PILLAR, KEY_BAR, KEY_COLLAR, KEY_PLINTH, KEY_FOOT, KEY_LANTERN] + sorted(NF_KEY.values())
     miss = [k for k in need if k not in A or A[k].get("missing")]
     if miss:
         raise SystemExit("🔴 F3: 置く資産の conform / 写しが無い（%s）= tools/cc_kit_intake.py を先に" % ", ".join(miss))
@@ -692,9 +784,9 @@ def build(B, A, inst_before):
         raise
     inst = h_inst + b_inst + p_inst
     lines.append("[S9] 棚（置かない・消さない）: " + " ｜ ".join("%s = %s" % (k_, v_) for k_, v_ in S9_SHELF.items()))
-    lines.append("[S9] 組んだ下書き = インスタンス %d（ハロー %d・可動橋 %d・台座 %d）+ 当たりの箱 %d ｜ 🔴 既定は切（xgear.CCKitAsset の %d / %d / %d を足すと出る）"
+    lines.append("[S9] 組んだ下書き = インスタンス %d（ハロー %d・可動橋 %d・台座 %d）+ 当たりの箱 %d ｜ 既定で入（Ric 2026-11-26・切る = xgear.CCKitAsset から %d / %d / %d を引く）"
                  % (len(inst), len(h_inst), len(b_inst), len(p_inst), len(col), BIT_HALO, BIT_BRIDGE, BIT_PLINTH))
-    return {"instances": inst, "halo_col": col, "lines": lines, "report": rep}
+    return {"instances": inst, "halo_col": col, "lantern_lights": rep.get("lantern_lights") or [], "lines": lines, "report": rep}
 
 
 def mark_hide(inst, classes):

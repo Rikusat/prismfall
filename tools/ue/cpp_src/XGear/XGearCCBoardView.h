@@ -169,7 +169,7 @@ public:
 	float NightWant(float* OutTStd = nullptr) const;
 	float NightApplied = 0.f;
 	bool bNightDirty = true, bNightBase = false, bNightOwnedRead = false;
-	int32 NightLogStep = -99;
+	int32 NightLogStep = -99, NightLastKitAsset = -999;
 	FString LastNightCvarKey;
 	float NBSunLux = 0.f, NBSkyInt = 0.f, NBMie = 0.f, NBEV = 0.f, NBEmisK = 1.f, NBStarK = 1.f;
 	FLinearColor NBSunCol = FLinearColor::White, NBSkyCol = FLinearColor::White, NBFogIn = FLinearColor::Black, NBFogDir = FLinearColor::Black, NBSkyLum = FLinearColor::White;

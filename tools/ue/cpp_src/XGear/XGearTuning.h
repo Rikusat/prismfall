@@ -2811,9 +2811,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 				constexpr float StartK = 0.533f;         // 暗くなり始め = 終盤の始まり × この値（8:00 の試合 = 2:40）
 				constexpr float EndK = 1.0f;             // 夜になり切る = 終盤の始まり（5:00）。延長もそのまま夜
 				constexpr float SunLux = 2.0f;           // 夜の鍵の光 lx（夕暮れ = 40）。nsweep1 = 6 lx では空と床が青く明るいまま（青い光は空で強く散る）
-				constexpr float SunR = 0.62f, SunG = 0.72f, SunB = 1.00f;   // 鍵の光の色（線形・青白い）
-				constexpr float SkyInt = 5.0f;           // 空の光の強さ（夕暮れ = 1.6。写しが暗くなる分を補う）
-				constexpr float SkyR = 0.80f, SkyG = 0.88f, SkyB = 1.00f;   // 空の光の色の掛け（線形）
+				constexpr float SunR = 0.78f, SunG = 0.80f, SunB = 1.00f;   // 鍵の光の色（線形・青白い）
+				constexpr float SkyInt = 6.2f;           // 空の光の強さ（夕暮れ = 1.6。写しが暗くなる分を補う）
+				constexpr float SkyR = 1.00f, SkyG = 0.82f, SkyB = 0.76f;   // 空の光の色の掛け（線形）。ntime1 = 写しは青い空だけ = 床が青く飽和（道 R ÷ B 0.50）→ 菫の藍へ寄せる（チームの青と赤を紛れさせない）
 				constexpr float SkyLumK = 1.0f;          // 大気の空の明るさの倍率（夜）
 				constexpr float MieK = 0.25f;            // 太陽のまわりの暈（ミー散乱）の残り
 				constexpr float FogR = 0.060f, FogG = 0.066f, FogB = 0.150f;        // 霧の色（夜 = 濃い藍）
@@ -2826,7 +2826,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 				constexpr float AfterRes = 0.75f;        // 夜になり切ったときに残る残照（× Afterglow）
 				constexpr float Milky = 1.0f;            // 天の川
 				constexpr float GradK = 1.0f;            // 夜の空の色の尺
-				constexpr float Teal = 1.0f;             // 夕日の側の青緑の量
+				constexpr float Teal = 0.8f;             // 夕日の側の青緑の量
 				constexpr float CirrusK = 0.55f;         // 高い雲の残り
 				constexpr float Sparkle = 1.0f;          // きらめく星
 				constexpr float EmisK = 0.75f;           // 発光の尺（線・輪・印）の夜の倍率

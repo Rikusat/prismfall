@@ -708,6 +708,23 @@ def make_asset_mat(name, texs, am, mpc, la):
         root_k = _csea_root(m, mpc, sea_, 900, -1200)
         main = _mul(m, main, _un(m, unreal.MaterialExpressionOneMinus, root_k, 1100, -1100), 1250, -900)
         _out(_mul(m, _mask(m, sea_, 900, -1500, rr=True, gg=True, bb=True), root_k, 1100, -1400), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    lamp = am.get("lamp")
+    lamp_e = None
+    if lamp:
+        # 🔴 β 夜 段 2（Ric 2026-11-26・docs/80 §13.21）: ランタン = 珠の部分にだけ発光（籠は光らせない）。部品は 1 枚のテクスチャ = 珠の色の範囲から切り出す:
+        #    珠 = 明るく（輝度 > lum0）暖かい（R − B > warm0）画素（籠 = 暗い菫 = どちらも外れる。数 = tools/look/beta/board/n2_lantern_read.py）。色 = 暖かい琥珀（青と赤は使わない = チームの色と紛れる）。
+        #    点き = MPC NgC.x（C++ が試合の時計の夜の係数から書く = 暗くなり始める頃にじわっと点く）・尺 = NgC.y。珠の中の模様（輝度）を残す
+        lum_ = _op(m, unreal.MaterialExpressionDotProduct, c, _k3(m, LUMW, -1900, 900), -1780, 920)
+        w1 = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, lum_, _k1(m, float(lamp["lum0"]), -1780, 1000), -1660, 940),
+                                                              _k1(m, float(lamp["lum_k"]), -1660, 1020), -1540, 960), -1420, 960)
+        dw = _op(m, unreal.MaterialExpressionSubtract, _op(m, unreal.MaterialExpressionSubtract, _mask(m, c, -1900, 1100, rr=True), _mask(m, c, -1900, 1160, bb=True), -1780, 1120),
+                 _k1(m, float(lamp["warm0"]), -1780, 1200), -1660, 1140)
+        w2 = _un(m, unreal.MaterialExpressionSaturate, _mul(m, dw, _k1(m, float(lamp["warm_k"]), -1660, 1220), -1540, 1160), -1420, 1160)
+        mk = _mul(m, w1, w2, -1300, 1060)
+        ngc = _mpc_vec(m, mpc, "NgC", -1300, 1260)
+        on = _mul(m, _mask(m, ngc, -1180, 1240, rr=True), _mask(m, ngc, -1180, 1300, gg=True), -1060, 1260)
+        body = _add(m, _k1(m, 0.45, -1180, 1120), _mul(m, lum_, _k1(m, 2.6, -1300, 1160), -1180, 1180), -1060, 1140)      # 珠の中の濃淡（暗い筋 0.45 〜 明るい面 ≈ 1.1）
+        lamp_e = _mul(m, _mul(m, _k3(m, [float(lamp["gain"]) * v for v in lamp["col"]], -1060, 1020), _mul(m, mk, body, -1060, 1080), -940, 1060), on, -820, 1100)
     _out(main, unreal.MaterialProperty.MP_BASE_COLOR)
     _out(tn, unreal.MaterialProperty.MP_NORMAL)
     _out(_mask(m, to, -1800, 200, rr=True), unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
@@ -717,7 +734,10 @@ def make_asset_mat(name, texs, am, mpc, la):
     if la:
         rim = _fresnel(m, -800, 300, expo=4.0)
         col = _k3(m, [LA_RIM_COL[0] * LA_RIM_EK, LA_RIM_COL[1] * LA_RIM_EK, LA_RIM_COL[2] * LA_RIM_EK], -800, 420)
-        _out(_mul(m, _mul(m, rim, col, -600, 340), _emis_k(m, mpc, -600, 480), -400, 400), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        rim_e = _mul(m, _mul(m, rim, col, -600, 340), _emis_k(m, mpc, -600, 480), -400, 400)
+        _out(_add(m, rim_e, lamp_e, -280, 460) if lamp_e is not None else rim_e, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    elif lamp_e is not None:
+        _out(lamp_e, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(m)
     eal.save_asset(path)
     return m
@@ -849,9 +869,9 @@ if (N > 0.001 && z > -0.12)
     float az = saturate(dot(dh, sh) * 0.5 + 0.5);
     float w3 = az * az * az;
     float3 zen = float3(0.020, 0.024, 0.085);
-    float3 midc = lerp(float3(0.040, 0.050, 0.150), float3(0.030, 0.150, 0.210), w3 * saturate(NgB.y));
+    float3 midc = lerp(float3(0.040, 0.050, 0.150), float3(0.030, 0.115, 0.215), w3 * saturate(NgB.y));
     float3 hor = lerp(float3(0.075, 0.065, 0.190), float3(1.30, 0.50, 0.22), saturate(w3 * NgA.z));
-    float3 G = lerp(lerp(hor, midc, smoothstep(0.0, 0.17, zz)), zen, smoothstep(0.10, 0.62, zz));
+    float3 G = lerp(lerp(hor, midc, smoothstep(0.0, 0.26, zz)), zen, smoothstep(0.14, 0.66, zz));
     float aG = N * 0.94;
     C = G * NgB.x * aG;
     A = aG;
@@ -885,7 +905,7 @@ if (z > 0.0)
         float horz = saturate((z - 0.02) / 0.22);
         float aM = saturate(mw * NgA.w * NS * horz) * 0.55;
         float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);
-        C += mwc * aM * 1.5;
+        C += mwc * aM * 1.25;
         A = A + aM * (1.0 - A);
         // 細かい星（数を増やす層）
         float3 q2 = d * 380.0;
@@ -1899,6 +1919,8 @@ GEM_LO3 = (0.10, 0.24, 1.7, 0.0)       # .w = 縁の光（Ric 2026-11-13）
 GEM_HI = (1.0, 1.0, 1.0, 1.0)
 GEM_BASE = (0.020, 0.015, 0.035)
 LB_ROOT_MAX = 28
+LANTERN_CD = 260.0       # ランタンの点の光（カンデラ）= 9 m 下の道で 3.2 lx（夜の鍵の光 2 lx より少し強い = 道に暖かい溜まり）
+LANTERN_LIGHT_R = 15.0   # 届く半径 m（道と梁の下面まで）
 LB_ROOT_CD = 45.0        # 根の灯（大きさ 8m の群れ・カンデラ）= 3m 先の床で 5 lx（太陽の水平面 15 lx の +0.4 段）。× (大きさ ÷ 8)²
 LB_CORE_R = 30.0         # コアの染める灯: 軸からの距離 m
 LB_CORE_CD = 4000.0      # カンデラ（30m 先で 4.4 lx）
@@ -2820,7 +2842,7 @@ def build_one(js_path):
                                        unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
                               + ([unreal.Name("CCK_HALOCOL_SPAN")] if str(f.get("name", "")).startswith("span") else []))   # C++ の読み戻しの線を引く箱（道の上 = 他の当たりが無い）
     rep["halo_col"] = len(js.get("halo_col") or [])
-    unreal.log_warning(f"[CC-HALOCOL] ハローの当たりの箱 {rep['halo_col']}（梁と繋ぎ・ビット {hb}・既定 {'有効' if (int(js.get('default_mask', 0)) & hb) else '無効'}）")
+    unreal.log_warning(f"[CC-HALOCOL] ハローの当たりの箱 {rep['halo_col']}（延ばした梁・ビット {hb}・既定 {'有効' if (int(js.get('default_mask', 0)) & hb) else '無効'}）")
     # ---- 🔴 L-B 段 1: 結晶の根の灯（ビット 64）とコアの染める灯（ビット 32）= 影なしの点光。既定は消灯（C++ が xgear.LB のビットで点ける = 切れば L-B の前 = 点光 0）
     #    根の灯 = 大きさ 6m 以上の群れ・大きい順に 28 個まで・半径 = 大きさ × 2.2・160m より遠くでは描かない / コアの灯 = 軸のまわり 4 個（x・y の軸の上 = 青と赤で対称）
     n_root = n_core = 0
@@ -2836,6 +2858,23 @@ def build_one(js_path):
         lc.set_visibility(False)
         a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CCK_LB_ROOTLIGHT")])
         n_root += 1
+    # ---- 🔴 β 夜 段 2（docs/80 §13.21）: ランタンの実際の点の光 = 途切れ目ごとに道の真上の 1 つ（cc_stage9.lanterns）。影なし・既定は消灯（C++ が夜の係数で点ける）。
+    #      残りのランタンは発光の材だけ。印 = CCK_LANTERN_LIGHT + ハローのビット（切れば出ない）
+    n_lan = 0
+    for k, q in enumerate(js.get("lantern_lights") or []):
+        a = eas.spawn_actor_from_class(unreal.PointLight, ue_xyz(q["x"], q["y"], q["z"]), unreal.Rotator(0, 0, 0))
+        a.set_actor_label(f"{PFX}LANTERNLIGHT_{k:02d}")
+        lc = a.get_editor_property("point_light_component")
+        lc.set_mobility(unreal.ComponentMobility.MOVABLE)
+        try_props(lc, [("intensity_units", unreal.LightUnits.CANDELAS), ("intensity", LANTERN_CD),
+                       ("light_color", unreal.Color(r=255, g=176, b=92, a=255)), ("attenuation_radius", LANTERN_LIGHT_R * M2CM), ("source_radius", 48.0),
+                       ("cast_shadows", False), ("max_draw_distance", 240.0 * M2CM), ("max_distance_fade_range", 40.0 * M2CM), ("specular_scale", 0.25)], "LANTERN")
+        lc.set_visibility(False)
+        a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CCK_LANTERN_LIGHT"), unreal.Name("CCK_SLOTBIT_%d" % int(js.get("halo_col_bit", 0))),
+                                       unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))])
+        n_lan += 1
+    rep["lantern_lights"] = n_lan
+    unreal.log_warning(f"[CC-KIT] ランタンの点の光 {n_lan} 個（{LANTERN_CD:.0f} cd・半径 {LANTERN_LIGHT_R:.0f} m・影なし・既定 = 消灯 = C++ が夜の係数で点ける）")
     co = js.get("core") or {}
     if co:
         zc = float(co.get("z", 0.0)) + 14.0

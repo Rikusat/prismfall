@@ -1074,6 +1074,12 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             mul_ = [float(t["base"][q_]) / max(1e-4, float(A[key]["tex_mean"][q_])) for q_ in range(3)]
             if max(mul_) / min(mul_) > S2.CPIER_HUE_RATIO:
                 amats[key]["far"] = {"contrast": 1.0}
+        if key == S9.KEY_LANTERN:
+            # 🔴 段 2（docs/80 §13.21）: ランタン = テクスチャの色のまま（類の色へ寄せない）+ 珠だけを光らせる切り出し（18 の make_asset_mat の lamp）
+            amats[key].pop("far", None)
+            if A[key].get("tex_mean"):
+                amats[key]["base"] = list(A[key]["tex_mean"])
+            amats[key]["lamp"] = dict(S9.LAMP)
         if kind == "s7_canyon":
             amats[key]["far"] = {"contrast": 0.85, "root": True}      # 🔴 β: 渓谷 = 近い台地と同じ枝（表の色相 × テクスチャの輝度）・地層の明暗は残す（谷と読ませる）・根元は雲へ溶かす
         if kind in ("s3_mesa", "s4_mesa"):
@@ -1117,6 +1123,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           # 🔴 β F3: ハローの梁と繋ぎの当たりの箱（18 が置く・既定は当たり無効 = C++ が xgear.CCKitAsset の 2^27 で有効にする）/ 組んだ下書きの記録
           "halo_col": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in c_.items()} for c_ in s9res["halo_col"]],
           "halo_col_bit": S9.BIT_HALO,
+          "lantern_lights": [{k_: (round(v_, 4) if isinstance(v_, float) else v_) for k_, v_ in c_.items()} for c_ in s9res.get("lantern_lights") or []],
           "s9": {"lines": s9res["lines"], "report": s9res["report"]},
           "mist": getattr(B, "mist", None),
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],

@@ -30,7 +30,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import cc_kit_intake as KI  # noqa: E402
 
-VER = "F3-2"
+VER = "N2-3"       # 🔴 β 夜 段 2（2026-11-26）: 平らにした足の跡の板を覆う（体の下面の写し）+ ランタンを吊るす点
 DERIVED = {
     "CC_HALO_PILLAR_01_STR": {"src": "CC_HALO_PILLAR_01", "group": "halo", "op": "stretch_band",
                               "band": (0.18, 0.64),          # 高さの割合（conform 後の底 0 → 頂 1）= 軸の帯（f3_parts: 50 等分の 9〜31 番 = 幅 0.61〜0.64 = 最も細い一定の帯）
@@ -45,6 +45,12 @@ FOOT_BAND = (0.02, 0.40)      # 足を探す高さの帯（底 0 → 頂 1・体
 FOOT_GAP = 0.05               # 長手の占有の切れ目（長さの割合）= 足と足の間
 FOOT_PAD = 0.02               # 足の長手の範囲を広げる（長さの割合）
 FLAT_EPS = 0.004              # 平らにする高さ = 体の下面 − 高さ × これ（体の下面と同じ面に重ねない = ちらつかない）
+# 🔴 β 夜 段 2（Ric 2026-11-26「足の跡の板が隠れるか、見えなくなること」）: 跡の板（足の底のテクスチャが残る明るい板 = P11_8）のすぐ下に、体の下面（足と足の間）の三角形の写しを重ねる。
+#    写す範囲 = 跡と同じ長さ（左の足 = 真ん中の区間の左端から・右の足 = 右端から）。UV と法線は写した三角形のまま（原本のテクスチャの同じ所を読む = 下面の石の彫りが続く）。
+#    幅（短手）は跡の板の幅へ広げる（体の下面は跡より狭い）。彫りの凹凸は COVER_RELIEF 倍に薄めて、いちばん高い所を跡の板の COVER_EPS × 高さ だけ下へ置く（板より上へ出ない = 板が透けない）
+COVER_EPS = 0.004
+COVER_RELIEF = 0.0            # 0 = 平らな 1 枚（彫りの凹凸は法線に残る = 光の当たり方は下面のまま・跡の板との段を作らない）
+COVER_MARGIN = 0.012          # 跡の範囲を長手に広げる（長さの割合）= 板の縁の枠まで覆う
 
 
 def _glb_write(path, js, bn):
@@ -214,6 +220,83 @@ def _feet(Pf):
     return runs, y_body, L, H, cx, y0
 
 
+def _clip_x(poly, x0, x1):
+    """多角形（頂点 = 位置 3 + 法線 3 + UV 2 の 8 成分の配列）を x0 ≤ x ≤ x1 へ切る（Sutherland–Hodgman・切り口の属性は線形に補う）"""
+    import numpy as np
+    for sgn, lim in ((1.0, x0), (-1.0, -x1)):
+        out = []
+        n = len(poly)
+        for k in range(n):
+            a, b = poly[k], poly[(k + 1) % n]
+            da, db = sgn * a[0] - lim, sgn * b[0] - lim
+            if da >= 0:
+                out.append(a)
+            if (da >= 0) != (db >= 0):
+                t = da / (da - db)
+                out.append(a + (b - a) * t)
+        poly = out
+        if len(poly) < 3:
+            return []
+    return [np.asarray(p) for p in poly]
+
+
+def _cover_patches(Pf, Nf, UV, I, runs, y_body, y_cut, L, H, sel):
+    """跡の板の覆い = 体の下面（足と足の間・下を向く面）の三角形を、跡の範囲へ写した三角形。戻り = (足す頂点の P・N・UV, 足す三角形の番号〔0 始まり〕, 記録)"""
+    import numpy as np
+    T = Pf[I]
+    nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    nn = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+    cy = T[:, :, 1].mean(1)
+    runs = sorted(runs)
+    mid0, mid1 = runs[0][1] + 0.012 * L, runs[1][0] - 0.012 * L          # 足と足の間（体の下面だけの区間）
+    und = (nn[:, 1] < -0.5) & (cy > y_body - 0.03 * H) & (cy < y_body + 0.14 * H) & (T[:, :, 0].max(1) > mid0) & (T[:, :, 0].min(1) < mid1)
+    addP, addN, addUV, addI, recs = [], [], [], [], []
+    for k, (a, b) in enumerate(runs):
+        a2, b2 = a - COVER_MARGIN * L, b + COVER_MARGIN * L
+        w = b2 - a2
+        assert w <= (mid1 - mid0) + 1e-9, "🔴 跡の長さ %.3f が、足と足の間の体の下面 %.3f より長い = 写す元が足りない" % (w, mid1 - mid0)
+        s0 = mid0 if k == 0 else mid1 - w
+        s1 = s0 + w
+        vin = sel & (Pf[:, 0] >= a) & (Pf[:, 0] <= b)
+        zp0, zp1 = float(Pf[vin, 2].min()), float(Pf[vin, 2].max())       # 跡の板の幅（短手）
+        polys = []
+        for ti in np.where(und)[0]:
+            tri = I[ti]
+            poly = [np.concatenate([Pf[v], Nf[v], UV[v]]) for v in tri]
+            poly = _clip_x(poly, s0, s1)
+            if len(poly) >= 3:
+                polys.append(poly)
+        assert polys, "🔴 写す元の三角形が無い（足 %d）" % k
+        allp = np.array([p for poly in polys for p in poly])
+        zs0, zs1 = float(allp[:, 2].min()), float(allp[:, 2].max())
+        ymax = float(allp[:, 1].max())
+        # 🔴 2026-11-26（下から描いて見た = n2_under_cover.png）: 跡の板（足の幅 ±0.128）は体の下面（±0.093）より広い = 覆いを板の幅へ広げると、梁の輪郭の外へ板が張り出して見える
+        #    → 覆いは体の下面の幅のまま（広げない）・跡の板の方を体の下面の幅の内へ寄せる（_flatten_feet が sel の z を切る）
+        zp0, zp1 = zs0, zs1
+        kz = 1.0
+        base = sum(len(q) for q in addP)
+        cnt = 0
+        vp, vn, vu, vi = [], [], [], []
+        for poly in polys:
+            i0 = base + cnt
+            for p in poly:
+                x = p[0] - s0 + a2
+                z = zp0 + (p[2] - zs0) * kz
+                y = y_cut - COVER_EPS * H - (ymax - p[1]) * COVER_RELIEF
+                vp.append((x, y, z))
+                nv = p[3:6] / max(float(np.linalg.norm(p[3:6])), 1e-12)
+                vn.append(nv)
+                vu.append(p[6:8])
+                cnt += 1
+            for j in range(1, len(poly) - 1):
+                vi.append((i0, i0 + j, i0 + j + 1))
+        addP.append(np.array(vp)); addN.append(np.array(vn)); addUV.append(np.array(vu)); addI.append(np.array(vi, np.int64))
+        ylow = float(np.array(vp)[:, 1].min())
+        recs.append({"foot": k, "x": [float(a2), float(b2)], "src_x": [float(s0), float(s1)], "z": [zp0, zp1], "src_z": [zs0, zs1], "z_scale": float(kz), "tris": int(len(vi)),
+                     "y_top": float(y_cut - COVER_EPS * H), "y_low": ylow, "hook": [float((a + b) / 2.0), ylow, float((zp0 + zp1) / 2.0)]})
+    return np.concatenate(addP), np.concatenate(addN), np.concatenate(addUV), np.concatenate(addI), recs
+
+
 def _flatten_feet(js, bn):
     import numpy as np
     Pf, Nf, UV, I, mat = _final_arrays(js, bn)
@@ -227,10 +310,23 @@ def _flatten_feet(js, bn):
     P2, N2 = Pf.copy(), Nf.copy()
     P2[sel, 1] = y_cut
     N2[sel] = (0.0, -1.0, 0.0)
+    # 🔴 β 夜 段 2: 跡の板の覆い（体の下面の写し）を足す。写す元は平らにする前の配列（足と足の間 = 平らにしても変わらない）
+    cP, cN, cUV, cI, crec = _cover_patches(Pf, Nf, UV, I, runs, y_body, y_cut, L, H, sel)
+    for r_ in crec:
+        vin = sel & (Pf[:, 0] >= r_["x"][0] - 1e-9) & (Pf[:, 0] <= r_["x"][1] + 1e-9)
+        inset = 0.01 * (r_["src_z"][1] - r_["src_z"][0])
+        P2[vin, 2] = np.clip(P2[vin, 2], r_["src_z"][0] + inset, r_["src_z"][1] - inset)      # 跡の板を覆いの内へ（輪郭の外へ張り出さない）
+    nb = len(P2)
+    P2 = np.concatenate([P2, cP])
+    N2 = np.concatenate([N2, cN])
+    UV = np.concatenate([UV, cUV])
+    I = np.concatenate([I, cI + nb])
     ymin = float(P2[:, 1].min())
-    P2[:, 1] -= ymin                         # 底を 0 へ（conform の約束 = 底の中心が原点）
+    P2[:, 1] -= ymin                         # 底を 0 へ（conform の約束 = 底の中心が原点）= 覆いの底が 0
+    hooks = [[float(r["hook"][0]), float(r["hook"][1] - ymin), float(r["hook"][2])] for r in crec]      # glb の座標（x 長手・y 上 = 底 0・z 短手）= ランタンを吊るす点（跡の中心・覆いの底）
     rec = {"feet_x": [[float(a - cx) / L, float(b - cx) / L] for a, b in runs], "y_body_frac": float((y_body - y0) / H), "y_cut_frac": float((y_cut - y0) / H),
-           "flattened_verts": int(sel.sum()), "verts": int(len(Pf)), "body_from_new_bottom": float(y_cut - ymin), "src_bottom_to_cut": float(y_cut - y0), "L": float(L), "H_src": float(H)}
+           "flattened_verts": int(sel.sum()), "verts": int(len(Pf)), "body_from_new_bottom": float(y_cut - ymin), "src_bottom_to_cut": float(y_cut - y0), "L": float(L), "H_src": float(H),
+           "cover": crec, "cover_tris": int(len(cI)), "cover_drop": float(y_cut - ymin), "hooks": hooks}
     return P2, N2, UV, I, mat, rec
 
 
@@ -267,7 +363,7 @@ def run(if_needed=False, quiet=False):
             want = {"tool": "cc_kit_derive.py", "ver": "F3-1", "src": d["src"], "src_bin_sha": sha_src, "op": d["op"], "band": list(d["band"]), "h_over_w": d["h_over_w"]}
         else:
             want = {"tool": "cc_kit_derive.py", "ver": VER, "src": d["src"], "src_bin_sha": sha_src, "op": d["op"], "foot": d.get("foot"),
-                    "params": [list(FOOT_BAND), FOOT_GAP, FOOT_PAD, FLAT_EPS]}
+                    "params": [list(FOOT_BAND), FOOT_GAP, FOOT_PAD, FLAT_EPS, COVER_EPS, COVER_RELIEF, COVER_MARGIN]}
             if if_needed and os.path.exists(out):
                 try:
                     js_o, _bn_o, _ = KI.read_glb(out)
@@ -290,7 +386,7 @@ def run(if_needed=False, quiet=False):
             ok = abs(m2["lo"][1]) < 1e-4 and m2["tris"] == nt
             print("  写し %s ← %s（%s）｜ 頂点 %d・三角形 %d → 寸法 X %.3f × Y %.3f × Z %.3f・底 Y %.5f %s ｜ %s"
                   % (key, d["src"], d["op"], nv, nt, m2["ext"][0], m2["ext"][1], m2["ext"][2], m2["lo"][1], "✅" if ok else "🔴",
-                     " ".join("%s=%s" % (k_, (round(v_, 4) if isinstance(v_, float) else v_)) for k_, v_ in rec.items() if k_ in ("feet_x", "y_body_frac", "flattened_verts", "body_from_new_bottom", "x_range_frac", "foot_height", "tris"))))
+                     " ".join("%s=%s" % (k_, (round(v_, 4) if isinstance(v_, float) else v_)) for k_, v_ in rec.items() if k_ in ("feet_x", "y_body_frac", "flattened_verts", "body_from_new_bottom", "x_range_frac", "foot_height", "tris", "cover_tris", "cover_drop", "hooks"))))
             if not ok:
                 rc = 1
             continue

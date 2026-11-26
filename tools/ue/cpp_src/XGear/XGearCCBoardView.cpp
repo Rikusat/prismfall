@@ -2535,6 +2535,7 @@ void AXGearCCBoardView::TickNight()
 	if (!bFirstTickDone || !bNightBase || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return; }
 	const float N = NightWant();
 	const bool bStep = FMath::Abs(N - NightApplied) >= (1.f / 384.f) || (N <= 0.f && NightApplied > 0.f) || (N >= 1.f && NightApplied < 1.f);
+	if (NightLastKitAsset != GXGearCCKitAsset) { NightLastKitAsset = GXGearCCKitAsset; bNightDirty = true; }   // ランタンの点の光はハローのビットに付く
 	if (!bNightDirty && !bStep) { return; }
 	ApplyNight(N);
 }
@@ -2655,8 +2656,17 @@ void AXGearCCBoardView::ApplyNight(float N)
 		ULightComponent* LC = It->GetLightComponent();
 		if (!LC) { continue; }
 		if (!NightLampBuilt.Contains(LC)) { NightLampBuilt.Add(LC, LC->Intensity); }
-		const float K = Lamp * Pv(TEXT("NgLampLightK"), 1.f);
-		LC->SetVisibility(K > 0.002f && !It->IsHidden());
+		// ハローのビット（xgear.CCKitAsset・既定 = 18 が焼いたタグ）が切なら点けない（ランタンの見えと一緒に消える）
+		int32 Bit = 0, Dm = -1;
+		for (const FName& T : It->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); }
+			else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { Dm = FCString::Atoi(*TS.RightChop(12)); }
+		}
+		const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (Dm >= 0 ? Dm : 0);
+		const float K = ((Bit == 0 || (Mask & Bit) != 0) ? Lamp : 0.f) * Pv(TEXT("NgLampLightK"), 1.f);
+		LC->SetVisibility(K > 0.002f);
 		LC->SetIntensity(NightLampBuilt[LC] * K);
 		++NLamp;
 		NLampOn += LC->IsVisible() ? 1 : 0;
@@ -2664,7 +2674,7 @@ void AXGearCCBoardView::ApplyNight(float N)
 	// 証人の行 = 節目（0・1/4・1/2・3/4・1）と、口・値が変わったときだけ（移り変わりの間ずっとは出さない）
 	float TStd = -1.f;
 	NightWant(&TStd);
-	const FString CvKey = FString::Printf(TEXT("%d|%.2f|%d"), GXGearCCNight, GXGearCCNightT, XGearLookLB::Generation());
+	const FString CvKey = FString::Printf(TEXT("%d|%.2f|%d|%d"), GXGearCCNight, GXGearCCNightT, XGearLookLB::Generation(), GXGearCCKitAsset);
 	const int32 Step = (N <= 0.f) ? 0 : (N >= 1.f ? 4 : (1 + FMath::Min(2, FMath::FloorToInt(N * 4.f - 0.0001f))));
 	const int32 StepKey = (N <= 0.f || N >= 1.f) ? Step : (10 + FMath::FloorToInt(N * 4.f));
 	if (StepKey != NightLogStep || CvKey != LastNightCvarKey)

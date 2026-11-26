@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 413,
-  "total_bytes": 11302433132
+  "count": 414,
+  "total_bytes": 11310883196
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -2328,17 +2328,17 @@
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_BEAM_01_FOOT_ai.glb": {
-   "bytes": 12324832,
-   "sha256": "8ffa86e29c6626485eb9a1c172b1f430adbe23fb7ccbdd768fde5b91b89a2884",
-   "head_sha256": "35d76aaa1dfaa4de4e62047ec0e12bc4704afc665b42b98d2668e15d3746ac12",
+   "bytes": 12324848,
+   "sha256": "c7653a0947721d43dd5f8e52a4d3a90c54e9b6b1aeca7139a30bd9139af69888",
+   "head_sha256": "1cf332ff9e87080e358fe43fb87c736ba74fd7748f87cc194f5920f644a18169",
    "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
    "class": "build",
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_BEAM_01_NF_ai.glb": {
-   "bytes": 13409820,
-   "sha256": "5f5524005d48884bec72a1ce8f145b00f0c32be3e7004c3c2f260fd9e633fd19",
-   "head_sha256": "f5d2c1ac30b3bf29f85520730e321dd1f8d26f3a00a0d4aa3b3e52f773991a41",
+   "bytes": 13510668,
+   "sha256": "a199a01cc221918700f8f260a1eb895c22a08aa2f97905225184658db264aa61",
+   "head_sha256": "5d4704f40765f1ad42d9c878bb9d8dc4f61054f77948f236af53b89c02dcc176",
    "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
    "class": "build",
    "recover": "conform"
@@ -2352,9 +2352,9 @@
    "recover": "conform"
   },
   "assets/ai_processed/cc_kit/CC_BEAM_02_NF_ai.glb": {
-   "bytes": 13050632,
-   "sha256": "98c5eb04314eb033fe9f7f81c622a52b0d6d568493a4e9ab602d3b4cf9fe145f",
-   "head_sha256": "a1ba6159aed267e182989ee7e5e1023496d19d5dae58fcf0befe849598fe1690",
+   "bytes": 13062612,
+   "sha256": "b2047d792105dedbbf38e0f6631afdfdc2427b0b03d8ea073a5a24291b9f347d",
+   "head_sha256": "024311e36dc40b18a9ea36f48477dde89692678c3d80d20afb8b88e5ac2459a6",
    "tail_sha256": "2e101f3e3c1d1e13228c2cd254dcc88c206cc3075a8336584d8f3ed608db1767",
    "class": "build",
    "recover": "conform"
@@ -2524,6 +2524,14 @@
    "sha256": "58109356c5987ad72a65776b88e2a1aa0a1acaa7754116c5aa9d151837305f15",
    "head_sha256": "39d3315698cb74cc36a8b0ba79f1f11daf7976521a56476531e1b54d69fdb419",
    "tail_sha256": "f942e603d03363263a8c479e240576ec225e9a942d6a0ce0b2fa79bf2af2d20b",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_HALO_LANTERN_01_ai.glb": {
+   "bytes": 8337220,
+   "sha256": "672d5f5cc304e759cffda9db1cd5c861792bcfeaad9e461fbae089698a5a5079",
+   "head_sha256": "3961644d2463171d824a01b096ade56e55922bc274d3965f2f7ca49862396291",
+   "tail_sha256": "975a3989232c256e4ea6f128d846f9e6e185b2012ade94d4ce1d3de01bb0fdc8",
    "class": "build",
    "recover": "conform"
   },
