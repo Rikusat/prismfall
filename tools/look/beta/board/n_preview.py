@@ -135,6 +135,15 @@ def gap(r0="ntime3", r1="ntime4"):
     grid("P13_2_gap_crystals_before_after.jpg", "追記: 途切れ目を繋ぐために足した梁の上の結晶（群れ 8・143 本）を消した。元の梁の上の結晶は残した。鉛筆型（道の脇の細い柱）は消していない = 射線と当たりに効く", cells, 2, W=1100)
 
 
+def times(run="ntime4"):
+    """最後のビルドの時刻ごとの同じ場面（xgear.CCNightT 0 / 195 / 230 / 265 / 300 = 序盤 / 3:15 / 3:50 / 4:25 / 終盤と延長）"""
+    cells = []
+    for name, lab in (("skW", "西の空"), ("hS", "南の道から"), ("arcS", "南の輪の外から")):
+        for st, tl in (("A", "序盤（夕暮れ）"), ("B1", "3:15"), ("B2", "3:50"), ("B3", "4:25"), ("B4", "終盤・延長（夜）")):
+            cells.append((fr(run, name, st), "%s｜%s" % (lab, tl)))
+    grid("P12_8_night_times_final.jpg", "β 夜・最後のビルド（n3_build2）: 時刻ごとの同じ場面（足した梁の上の結晶を消した後・天の川の式を軽くした後）", cells, 5, W=560)
+
+
 if __name__ == "__main__":
     w = sys.argv[1] if len(sys.argv) > 1 else "all"
     if w in ("lantern", "all"):
@@ -149,3 +158,5 @@ if __name__ == "__main__":
         leaf()
     if w in ("gap", "all"):
         gap()
+    if w in ("times", "all"):
+        times()

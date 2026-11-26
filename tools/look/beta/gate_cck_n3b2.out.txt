@@ -1,0 +1,1 @@
+cck run1 rc=0 ok=12 ng=0 fps=最小 88.0 fps 00:28
