@@ -898,15 +898,20 @@ if (z > 0.0)
         float bd = dot(d, MWN);
         float la = atan2(d.y, d.x * 0.423 + d.z * 0.906);
         float band = exp(-(bd * bd) / 0.0320);
-        float n1 = S.fbm(float2(la * 3.1 + 3.1, bd * 7.0 + 1.7));
-        float n2 = S.fbm(float2(la * 7.3 + 9.2, bd * 15.0 + 4.4));
-        float lane = smoothstep(0.50, 0.78, S.fbm(float2(la * 5.2 + 21.3, bd * 22.0 + 2.9))) * exp(-(bd * bd) / 0.0040);
-        float mw = band * (0.30 + 0.70 * smoothstep(0.30, 0.72, n1)) * (1.0 - 0.65 * lane);
         float horz = saturate((z - 0.02) / 0.22);
-        float aM = saturate(mw * NgA.w * NS * horz) * 0.55;
-        float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);
-        C += mwc * aM * 1.25;
-        A = A + aM * (1.0 - A);
+        float mw = 0.0;
+        // 🔴 軽さ（2026-11-26・同じ試合の A-B-A = 夜 − 夕暮れ +0.99 ms）: 天の川の雑音（fbm 3 つ = 12 回の雑音）は帯の中の画素だけで計算する（空の 8 割は帯の外）・色の雑音は 2 回の雑音へ
+        if (band * NgA.w > 0.02)
+        {
+            float n1 = S.fbm(float2(la * 3.1 + 3.1, bd * 7.0 + 1.7));
+            float n2 = 0.62 * S.vn(float2(la * 7.3 + 9.2, bd * 15.0 + 4.4)) + 0.38 * S.vn(float2(la * 15.1 + 2.2, bd * 31.0 + 8.4));
+            float lane = smoothstep(0.50, 0.78, 0.62 * S.vn(float2(la * 5.2 + 21.3, bd * 22.0 + 2.9)) + 0.38 * S.vn(float2(la * 10.7 + 3.3, bd * 45.0 + 6.1))) * exp(-(bd * bd) / 0.0040);
+            mw = band * (0.30 + 0.70 * smoothstep(0.30, 0.72, n1)) * (1.0 - 0.65 * lane);
+            float aM = saturate(mw * NgA.w * NS * horz) * 0.55;
+            float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);
+            C += mwc * aM * 1.25;
+            A = A + aM * (1.0 - A);
+        }
         // 細かい星（数を増やす層）
         float3 q2 = d * 380.0;
         float3 ci2 = floor(q2);

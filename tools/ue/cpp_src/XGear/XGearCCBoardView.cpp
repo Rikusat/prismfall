@@ -2648,6 +2648,21 @@ void AXGearCCBoardView::ApplyNight(float N)
 			}
 		}
 	}
+	// 🔴 コアを染める灯・結晶の根の灯（L-B・前から在る影なしの点光）= 夜は周りが暗い分、同じ強さだと床と結晶が状態の色に染まり切る（night_hudN: 赤がコアを持つと広場が濃いピンク）
+	//    → 夜だけ強さを掛ける（基 = ApplyKitLook が配った値 = 建てた値 × 倍率）。色は前のまま（状態の色）
+	{
+		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
+		const float CoreK = XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK), RootK = XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK);
+		for (TActorIterator<APointLight> It(W); It; ++It)
+		{
+			const bool bRoot = It->Tags.Contains(FName(TEXT("CCK_LB_ROOTLIGHT"))), bCoreL = It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT")));
+			if (!bRoot && !bCoreL) { continue; }
+			ULightComponent* LC = It->GetLightComponent();
+			const float* Built = LC ? LBLightBuilt.Find(LC) : nullptr;
+			if (!Built) { continue; }
+			LC->SetIntensity(*Built * (bRoot ? RootK * RootNK : CoreK * CoreNK));
+		}
+	}
 	// 段 2: ランタンの点の光（18 が置いた影なしの点光・印 CCK_LANTERN_LIGHT）= 点きの係数で強さを掛ける
 	int32 NLamp = 0, NLampOn = 0;
 	for (TActorIterator<APointLight> It(W); It; ++It)

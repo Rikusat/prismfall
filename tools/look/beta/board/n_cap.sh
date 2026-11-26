@@ -48,5 +48,9 @@ case "$GRP" in
     export AX="$BASE"
     DK='NgSunLux=0.25:NgSkyInt=0.45:NgGradK=0.25:NgCSeaLitK=0.12:NgCSeaShadeK=0.12'
     bash "$HERE/cap.sh" "$NAME" "${SEC:-330}" "${FRS:-ngB:hS:topC:ngC:arcS}" "xgear.CCKitMark ZONE||xgear.CCKitMark MARK||xgear.CCKitMark GLOW_A||xgear.CCKitMark GLOW_B||xgear.CCKitMark GLOW_W||xgear.CCNightT 300||xgear.CCNightT 300|xgear.LBParam $DK" "--skip-build --skip-content" ;;
-  *) echo "組 = n0 / nsweep / ntime / nval / nline"; exit 9 ;;
+  nstate)
+    # 制圧の色（確認部屋の見本 xgear.CCMarkState 1 青 / 2 赤）を夕暮れと夜で: A 夕暮れ・中立 / B1 夕暮れ・赤 / B2 夜・赤 / B3 夜・赤・コアを染める灯を夜も弱めない（NgCoreLightK=1 = 対照）/ B4 夜・青 / B5 夜・中立
+    export AX="$BASE"
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-300}" "${FRS:-hS:ngC:topC:arcS:ngB}" "xgear.CCMarkState 2||xgear.CCNightT 300|xgear.CCMarkState 2||xgear.CCNightT 300|xgear.CCMarkState 2|xgear.LBParam NgCoreLightK=1:NgRootLightK=1||xgear.CCNightT 300|xgear.CCMarkState 1||xgear.CCNightT 300" "--skip-build --skip-content" ;;
+  *) echo "組 = n0 / nsweep / ntime / nval / nline / nstate"; exit 9 ;;
 esac

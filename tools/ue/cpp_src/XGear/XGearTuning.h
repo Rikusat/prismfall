@@ -2833,6 +2833,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 				constexpr float GemGainK = 0.55f;        // 結晶 v2 の尺の夜の倍率（結晶は自分で光る = 夜に白く飛ばない）
 				constexpr float EV = 0.f;                // 露出の足し（段・夜）。0 = 動かさない（弾と VFX は発光の尺の外 = 上げると発光だけ飛ぶ）
 				constexpr float LampOn0 = 0.22f, LampOn1 = 0.55f;   // ランタン（段 2）が点き始める / 点き切る夜の係数（8:00 の試合 = 3:21 → 3:54）
+				constexpr float CoreLightK = 0.45f;      // コアを染める灯の夜の倍率（夜は周りが暗い = 同じ強さだと床が状態の色に染まり切る）
+				constexpr float RootLightK = 0.80f;      // 結晶の根の灯の夜の倍率
 				constexpr float LampK = 0.50f;           // ランタンの珠の発光の尺（材の式 × これ）。ntime2 = 1.0 では珠が白っぽい黄に飛ぶ → 琥珀に見える強さへ
 			}
 			// ── β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o）。xgear.CCBoardV2 のビットで入切・値は xgear.LBParam <名前>=<値> で動かせる（同じランの A/B）
