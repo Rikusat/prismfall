@@ -773,3 +773,14 @@
     次の 1 手: ① 今のビルド n3_build2 で「前」を取る（ビルドの前でしか取れない）= 射線の書き出し（xgear.CCSight + CCSightDump・目 1.5 / 0.6）・橋の框（立った姿 / 倒れた姿 × 夕暮れ / 夜 + Ric の枚の再現）・倒れる 20 秒の fps（csvprofile）
       ② B = design_c2p に PENCILS = False の口（c2nc は変えない・K.Board.pillar を包む）→ content → 🔴 行の確かめ → 射線の後・経路の点の差・同じ種の新しい基準
       ③ C = 縞の材の洗い出し（走っている UE で見えている部品の材を数える）→ 直す → 数 0・前と後の画・倒れる 20 秒 ④ 中間のゲート・コミット ⑤ D。
+[P1-1] B（鉛筆型 12 本を消す）= content まで済んだ（2026-11-27 03:15）: design_c2p.PENCILS = False（K.Board.pillar を包んで sub_mark・relay_pylon・sat_spire を作らせない・c2nc は変えない・戻す = True + content）。
+    ビルド p1_build1（content 17・18・🔴 0・1,341 秒・C++ は n3_build2 のまま）。配置ファイル data/cc_halo_b.txt は 1 バイトも変わらない（経路 10 本の行は同じ）。
+    「前」（n3_build2 + n3_build1・C:/xgear_tools/board/p_sight0・p_br0・C:/xgear_tools/ui/fall_n3b2）:
+      射線 目 1.5 m = 線 17,452,682・遮られる 5,982,100（最初に当たった物 RELAY 63,292・RES 37,254・SUB 28,844）/ 目 0.6 m = 遮られる 6,695,798。
+      倒れる 20 秒（csvprofile・p_fall.sh → p_fall_read.py）= 平均 83.3 fps・1 秒ごとの最小 71.1・ゲームスレッド 11.30 ms（倒れる前の 20 秒 = 89.3 fps・最小 81.3・ゲーム 7.13 ms / 後 = 90.2・78.7・6.73）・30 秒の窓 85.04。
+      🔴 倒れる間だけゲームスレッド +4.2 ms = XGearCCExt::ApplyBridge が葉に付く部品（LeafF = 腰壁 368 ほか）を 1 個ずつ動かしている読み（未帰属 = C で確かめる）。
+    「後」（p_sight1）: 目 1.5 m = 遮られる 5,888,222（−93,878 = 新しく通る・後だけ遮られた 0・目 10,286 の名前と位置が同じ ✅）・RELAY / RES / SUB に当たる線 0 / 目 0.6 m = 6,624,364（−71,434）。枚 = p_pen1（消した所 7 框）。
+    Ric が見た「縞の柱」= 立った葉の横の面（床板の箱の側面 = 材 _FLR の側の枝が縞）と読んだ（p_br0 の brC・lfS・hatch）。
+    次の 1 手: ① 同じ種（bash tools/look/beta/board/gate_p3a.sh det p1 = z_det_e・z_det_f と違うはず）→ det_one.sh で 2 本目 → 2 本一致で新しい基準 z_det_g（既定）・z_det_h（xgear.CC5t 0）・前は控え・bot の道の網の節と繋ぎの数を前と後で
+      ② C = 部品の洗い出しの口（C++・走っている UE で見えている部品と材を書き出す）→ 縞の材の一覧（18 が書く）と突き合わせ → 直す。
+    🔴 追記（Ric 2026-11-27・映像のチャット）: D の前に仮編集 C:\Users\佐藤　陸\Downloads\XGEAR_film_F2\rough\XGEAR_intro_rough_v02_720p.mp4 を ffmpeg でコマを抜いて読む（F2 §0-2 を読み直す・scratchpad に置く・リポジトリに入れない・UE の見えは変えない）→ 撮る 5 カットごとに 1〜2 行。

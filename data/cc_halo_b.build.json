@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "83444d4de89f6e554ea498b26571097e3bcb625de54d5cab1fca28fce3a5bea7",
+ "input_digest": "21b0b16fdf005c8bc484c84d74db6f3c6b19c0c195158dc6eba8dfb21b22ecd2",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -322,78 +322,6 @@
    "tris": 286,
    "file": "BASE_B.glb",
    "uvs": 0
-  },
-  "SUB": {
-   "base": [
-    0.36,
-    0.33,
-    0.45
-   ],
-   "rough": 0.35,
-   "metal": 0.0,
-   "emis": [
-    0.6,
-    0.5,
-    1.0
-   ],
-   "ek": 1.5,
-   "collide": true,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 72,
-   "file": "SUB.glb",
-   "uvs": 0,
-   "crystal2_src": true
-  },
-  "RELAY": {
-   "base": [
-    0.36,
-    0.33,
-    0.45
-   ],
-   "rough": 0.35,
-   "metal": 0.0,
-   "emis": [
-    0.4,
-    0.8,
-    1.0
-   ],
-   "ek": 1.5,
-   "collide": true,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 48,
-   "file": "RELAY.glb",
-   "uvs": 0,
-   "crystal2_src": true
-  },
-  "RES": {
-   "base": [
-    0.3,
-    0.18,
-    0.5
-   ],
-   "rough": 0.2,
-   "metal": 0.0,
-   "emis": [
-    0.62,
-    0.3,
-    1.0
-   ],
-   "ek": 1.4,
-   "collide": true,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 72,
-   "file": "RES.glb",
-   "uvs": 0,
-   "crystal2_src": true
   },
   "RIDGE1": {
    "base": [
@@ -1638,84 +1566,6 @@
    "uvs": 31032,
    "crystal2_of": "CORE",
    "crystal2_cid": 1,
-   "render": true
-  },
-  "SUB2": {
-   "base": [
-    0.36,
-    0.33,
-    0.45
-   ],
-   "rough": 0.35,
-   "metal": 0.0,
-   "emis": [
-    0.6,
-    0.5,
-    1.0
-   ],
-   "ek": 1.5,
-   "collide": false,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 88,
-   "file": "SUB2.glb",
-   "uvs": 264,
-   "crystal2_of": "SUB",
-   "crystal2_cid": 2,
-   "render": true
-  },
-  "RELAY2": {
-   "base": [
-    0.36,
-    0.33,
-    0.45
-   ],
-   "rough": 0.35,
-   "metal": 0.0,
-   "emis": [
-    0.4,
-    0.8,
-    1.0
-   ],
-   "ek": 1.5,
-   "collide": false,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 56,
-   "file": "RELAY2.glb",
-   "uvs": 168,
-   "crystal2_of": "RELAY",
-   "crystal2_cid": 3,
-   "render": true
-  },
-  "RES2": {
-   "base": [
-    0.3,
-    0.18,
-    0.5
-   ],
-   "rough": 0.2,
-   "metal": 0.0,
-   "emis": [
-    0.62,
-    0.3,
-    1.0
-   ],
-   "ek": 1.4,
-   "collide": false,
-   "walk": false,
-   "nanite": false,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 88,
-   "file": "RES2.glb",
-   "uvs": 264,
-   "crystal2_of": "RES",
-   "crystal2_cid": 4,
    "render": true
   },
   "SUBTREE_NW_T1": {
@@ -54610,30 +54460,6 @@
      0.482,
      0.523
     ]
-   },
-   "SUB2": {
-    "src": "SUB",
-    "cid": 2,
-    "crystals": 4,
-    "tris": 88,
-    "old_tris": 72,
-    "keep_dev_max_m": 3.552713678800501e-15
-   },
-   "RELAY2": {
-    "src": "RELAY",
-    "cid": 3,
-    "crystals": 4,
-    "tris": 56,
-    "old_tris": 48,
-    "keep_dev_max_m": 3.552713678800501e-15
-   },
-   "RES2": {
-    "src": "RES",
-    "cid": 4,
-    "crystals": 4,
-    "tris": 88,
-    "old_tris": 72,
-    "keep_dev_max_m": 3.552713678800501e-15
    }
   },
   "root_lights": [
@@ -55140,8 +54966,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2208,
-      2245
+      2196,
+      2233
      ],
      "apex_z": 14.005,
      "crown_r": 7.832,
@@ -55188,8 +55014,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2246,
-      2283
+      2234,
+      2271
      ],
      "apex_z": 14.005,
      "crown_r": 7.832,
@@ -55236,8 +55062,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2284,
-      2321
+      2272,
+      2309
      ],
      "apex_z": 19.883,
      "crown_r": 11.447,
@@ -55284,8 +55110,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2322,
-      2359
+      2310,
+      2347
      ],
      "apex_z": 19.883,
      "crown_r": 11.447,
@@ -55332,8 +55158,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2360,
-      2397
+      2348,
+      2385
      ],
      "apex_z": 28.7,
      "crown_r": 16.869,
@@ -55380,8 +55206,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2398,
-      2435
+      2386,
+      2423
      ],
      "apex_z": 28.7,
      "crown_r": 16.869,
@@ -55428,8 +55254,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2436,
-      2473
+      2424,
+      2461
      ],
      "apex_z": 36.537,
      "crown_r": 21.689,
@@ -55476,8 +55302,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2474,
-      2511
+      2462,
+      2499
      ],
      "apex_z": 36.537,
      "crown_r": 21.689,
@@ -55524,8 +55350,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2512,
-      2549
+      2500,
+      2537
      ],
      "apex_z": 44.374,
      "crown_r": 26.508,
@@ -55572,8 +55398,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2550,
-      2587
+      2538,
+      2575
      ],
      "apex_z": 44.374,
      "crown_r": 26.508,
@@ -55620,8 +55446,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2588,
-      2625
+      2576,
+      2613
      ],
      "apex_z": 54.171,
      "crown_r": 32.533,
@@ -55668,8 +55494,8 @@
      "crystals": 38,
      "tris": 1220,
      "rows": [
-      2626,
-      2663
+      2614,
+      2651
      ],
      "apex_z": 54.171,
      "crown_r": 32.533,
@@ -56346,13 +56172,13 @@
    },
    "mirror_dev_m": 0.0,
    "rows": [
-    2208,
-    2663
+    2196,
+    2651
    ],
    "bad": []
   },
   "file": "CRYSTAB.png",
-  "rows": 2664,
+  "rows": 2652,
   "w": 20,
   "planes": 16,
   "d_max": 64.0,
@@ -56366,39 +56192,38 @@
    "[CRYS2-RICH] 中の濃淡（0 淡い 〜 1 濃い・場所で決まる = crystal_gen.richness）: 群生 1830 本 平均 0.34・5 段の本数 [297, 1022, 298, 202, 11] ｜ 種類ごと（最小 / 平均 / 最大）cavity_low 0.00 / 0.15 / 0.39・halo_top 0.21 / 0.34 / 0.59・outer_cavity 0.00 / 0.20 / 0.48・rim 0.22 / 0.50 / 0.80・satellite 0.18 / 0.38 / 0.64・shade 0.20 / 0.27 / 0.47",
    "[CRYS2-BAND] コア 366 本・三角形 10344（前 6588）・型 {'point': 98, 'chisel': 40, 'broken': 40, 'keep': 188} ｜ 前の形のまま 188 本（頂点の違いの最大 0.00000m ✅）｜ 先端を替えた 178 本 = 先端の面のいちばん低い所 床 +2.67m（≥ 2.5m ✅）= 床 +2.5m より下は見えと当たりが同じ面",
    "[CRYS2-RICH] コア 366 本: 最小 0.44 / 平均 0.48 / 最大 0.52（軸の上 0.95 → 足元の縁 0.30 = crystal_gen.richness_core）",
-   "[CRYS2-MARK] 標の結晶 SUB 4 本・RELAY 4 本・RES 4 本・三角形 232 ｜ 形 = 当たりの類のまま（頂点の違いの最大 0.00000m ✅）= 見えと当たりが同じ面",
-   "[SUBTREE] SUBTREE_NW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2208〜2245 ｜ 襟 ISL_NW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2196〜2233 ｜ 襟 ISL_NW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2246〜2283 ｜ 襟 ISL_SW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2234〜2271 ｜ 襟 ISL_SW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 1（H 13.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
-   "[SUBTREE] SUBTREE_NW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2284〜2321 ｜ 襟 ISL_NW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2272〜2309 ｜ 襟 ISL_NW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2322〜2359 ｜ 襟 ISL_SW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2310〜2347 ｜ 襟 ISL_SW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 2（H 19.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
-   "[SUBTREE] SUBTREE_NW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2360〜2397 ｜ 襟 ISL_NW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2348〜2385 ｜ 襟 ISL_NW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2398〜2435 ｜ 襟 ISL_SW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2386〜2423 ｜ 襟 ISL_SW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 3（H 28.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
-   "[SUBTREE] SUBTREE_NW_T4: H 36.0 m・頂 z 36.54・樹の差し渡しの半径 21.69 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2436〜2473 ｜ 襟 ISL_NW_MARK_T4 = z 16.75〜20.35・外の半径 2.52 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T4: H 36.0 m・頂 z 36.54・樹の差し渡しの半径 21.69 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2424〜2461 ｜ 襟 ISL_NW_MARK_T4 = z 16.75〜20.35・外の半径 2.52 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T4: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.92 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.35（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T4: H 36.0 m・頂 z 36.54・樹の差し渡しの半径 21.69 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2474〜2511 ｜ 襟 ISL_SW_MARK_T4 = z 16.75〜20.35・外の半径 2.52 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T4: H 36.0 m・頂 z 36.54・樹の差し渡しの半径 21.69 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2462〜2499 ｜ 襟 ISL_SW_MARK_T4 = z 16.75〜20.35・外の半径 2.52 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T4: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.92 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.35（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 4（H 36.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 7）・置けずに外した 0 本",
-   "[SUBTREE] SUBTREE_NW_T5: H 44.0 m・頂 z 44.37・樹の差し渡しの半径 26.51 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2512〜2549 ｜ 襟 ISL_NW_MARK_T5 = z 20.19〜24.59・外の半径 3.08 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T5: H 44.0 m・頂 z 44.37・樹の差し渡しの半径 26.51 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2500〜2537 ｜ 襟 ISL_NW_MARK_T5 = z 20.19〜24.59・外の半径 3.08 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T5: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.94 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.39（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T5: H 44.0 m・頂 z 44.37・樹の差し渡しの半径 26.51 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2550〜2587 ｜ 襟 ISL_SW_MARK_T5 = z 20.19〜24.59・外の半径 3.08 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T5: H 44.0 m・頂 z 44.37・樹の差し渡しの半径 26.51 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2538〜2575 ｜ 襟 ISL_SW_MARK_T5 = z 20.19〜24.59・外の半径 3.08 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T5: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.94 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.39（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 5（H 44.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 9）・置けずに外した 0 本",
-   "[SUBTREE] SUBTREE_NW_T6: H 54.0 m・頂 z 54.17・樹の差し渡しの半径 32.53 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2588〜2625 ｜ 襟 ISL_NW_MARK_T6 = z 24.49〜29.89・外の半径 3.78 m・三角形 608",
+   "[SUBTREE] SUBTREE_NW_T6: H 54.0 m・頂 z 54.17・樹の差し渡しの半径 32.53 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2576〜2613 ｜ 襟 ISL_NW_MARK_T6 = z 24.49〜29.89・外の半径 3.78 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_NW_T6: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.43（台座の底 0.069 ✅）",
-   "[SUBTREE] SUBTREE_SW_T6: H 54.0 m・頂 z 54.17・樹の差し渡しの半径 32.53 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2626〜2663 ｜ 襟 ISL_SW_MARK_T6 = z 24.49〜29.89・外の半径 3.78 m・三角形 608",
+   "[SUBTREE] SUBTREE_SW_T6: H 54.0 m・頂 z 54.17・樹の差し渡しの半径 32.53 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2614〜2651 ｜ 襟 ISL_SW_MARK_T6 = z 24.49〜29.89・外の半径 3.78 m・三角形 608",
    "[SUBTREE-BAND] SUBTREE_SW_T6: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.43（台座の底 0.069 ✅）",
    "[SUBTREE-FIT] 段 6（H 54.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 11）・置けずに外した 0 本",
-   "[SUBTREE-MIRROR] 北西の樹 = 南西の樹の y の鏡映: 頂点の違いの最大 0.000000 m ✅ ｜ 面の表の行 2208〜2663（前の行 0〜2207 は変えない）",
-   "[CRYS2-TAB] 面の表 2664 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）"
+   "[SUBTREE-MIRROR] 北西の樹 = 南西の樹の y の鏡映: 頂点の違いの最大 0.000000 m ✅ ｜ 面の表の行 2196〜2651（前の行 0〜2195 は変えない）",
+   "[CRYS2-TAB] 面の表 2652 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）"
   ]
  },
  "subtree": {
@@ -56424,8 +56249,8 @@
    "ISL_SW_MARK"
   ],
   "rows": [
-   2208,
-   2663
+   2196,
+   2651
   ],
   "mirror_dev_m": 0.0,
   "classes": {

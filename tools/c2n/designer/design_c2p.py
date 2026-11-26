@@ -99,6 +99,11 @@ MATS["PH_RELIC"] = dict(C.MATS["RELIC"], words="placeholder marker where RELIC_0
 #    見え = cc_stage2 の荒い岩（s8_ped）。xgear.LB のビット 32768 が入（既定）= 箱を隠して岩を出す / 切 = 前の見え（箱）。PED_SPLIT = False で前の類（CLIFF）へ戻る（content 18）
 PED_SPLIT = True
 PED_BOXES = ("shade_rock", "crys_rock")
+# 🔴 β 橋と撮影（Ric 2026-11-27・docs/80 §13.21 の判定「鉛筆型の結晶 12 本を全部消す」）: 土台（design_c2nc）の標 = 中継の標 relay_pylon 4・衛星の尖塔 sat_spire 4・サブ拠点の標 sub_mark 4
+#    （c2n_kit.Board.pillar = 多角柱・先が尖る・類 RELAY / RES / SUB）を作らせない = 見え・当たり（B.solids）・射線の遮りが一緒に消える。c2nc は 1 文字も変えない。
+#    戻す = PENCILS = True にして content を建て直す（18 = 約 20 分）。走れる面・経路・場所の行は触らない（柱は走れる面の外 = 道の脇 1.1 m 以上）。
+PENCILS = False
+PENCIL_NAMES = ("sub_mark", "relay_pylon", "sat_spire")
 MATS["CRYS_PED"] = dict(C.MATS["CLIFF"], words="square stone pedestal under a crystal cluster (procedural box; hidden in engine when the rough rock assets stand in its place)")
 for _n in ("NE", "SE"):
     MATS["BR_%s_LEAF" % _n] = dict(_STONE, words="movable bridge leaf: pale grey-violet stone deck, girders and harvest platform (drawn lowered; rotated in engine)")
@@ -709,6 +714,15 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
             return None
         return o_cb(B_, cx, cy, L, T_, h, yaw, z, *a, **k)
     K.Board.torus, K.Board.box, CP.chamfered_box = (lambda self, *a, **k: None), box_f, cb_f
+    o_pillar = K.Board.pillar
+    pencil_cut = []
+
+    def pillar_f(self, name, *a, **k):
+        if (not PENCILS) and str(name) in PENCIL_NAMES:
+            pencil_cut.append(str(name))      # 🔴 β: 鉛筆型の結晶（標）を作らせない（見え・当たりとも）
+            return None
+        return o_pillar(self, name, *a, **k)
+    K.Board.pillar = pillar_f
     o_rim_crys = C.rim_crys
 
     def rim_crys_f(B_, R, n, offset, h, n_per, seed, z=0.0, **k):
@@ -719,7 +733,11 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
             B = C.make(state=state, mark_mode=mark_mode, routes=False, quiet=True)
     finally:
         K.Board.torus, K.Board.box, CP.chamfered_box = o_torus, o_box, o_cb
+        K.Board.pillar = o_pillar
         C.rim_crys = o_rim_crys
+    B.pencil_cut = list(pencil_cut)
+    assert PENCILS or sorted(set(pencil_cut)) == sorted(PENCIL_NAMES), "🔴 β: 鉛筆型の標 3 種（%s）のうち作らせなかったのは %s = 土台の名前が変わった" % (PENCIL_NAMES, pencil_cut)
+    assert PENCILS or not [s_["name"] for s_ in B.solids if s_["name"].startswith(PENCIL_NAMES)], "🔴 β: 鉛筆型の標の当たりが残っている"
     B.rim_meta = dict(getattr(B, "rim_meta", None) or {}, rim_drop=RIM_DROP)      # p249: cc_slots が崖の底・遺跡の台を決める
     old = {"core": dict(B.c2nb["core"]), "core_tris": len(B.M["CORE"].I) // 3, "core_n": len(getattr(B.M["CORE"], "REC", []) or []),
            "r_in": B.c2nb["r_in"], "r_out": B.c2nb["r_out"], "ringA": B.c2nb["ringA"], "ringB": B.c2nb["ringB"], "walk": float((B._R["top"] > -1e8).sum())}
