@@ -634,8 +634,15 @@ def make_lb_stone_mat(name, c, mpc, cfg):
     return m
 
 
+# 🔴 β 橋と撮影: 可動橋の葉と一緒に回る資産（C++ が種類ごとに 1 つのインスタンスの部品へまとめて動かす = xgear.CCBridgeMerge）の材 = 使い道の旗（インスタンスの網）を建てる時に立てる。
+#    旗が無い材をインスタンスの網に載せると既定の材に落ちる（実走 p_merge1 = 灰色の腰壁）。C++ は旗の無い材の種類をまとめない（元の部品で出す）= 旗を外しても絵は壊れない
+ISM_ASSET_KEYS = ("CC_WAISTWALL_01", "CC_TB_RIB_01", "CC_TB_BUFFER_01", "CC_TB_HATCH_COLLAR_01")
+
+
 def make_asset_mat(name, texs, am, mpc, la):
     m, path = _new_mat(name)
+    if any(k_ in name for k_ in ISM_ASSET_KEYS):
+        try_props(m, [("used_with_instanced_static_meshes", True)], name)
     tc = _ex(m, unreal.MaterialExpressionTextureSample, -2000, -300, texture=texs["Color"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     to = _ex(m, unreal.MaterialExpressionTextureSample, -2000, 200, texture=texs["ORM"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     tn = _ex(m, unreal.MaterialExpressionTextureSample, -2000, 500, texture=texs["Normal"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
@@ -1819,7 +1826,94 @@ def make_lb_floor_mat(name, c, mpc, keep_hue=False):
     return m
 
 
-def make_leaf_floor_mat(name, c_road, c_leaf, mpc):
+# 🔴 β 橋と撮影（Ric 2026-11-27「現在橋は完成していません。縞模様がまだあります」）: 葉の床板の箱の、上を向いた面のほか（側面・端の面・落とし口の内の面・下面）= 石。
+#    座標 = 葉の部品の座標（倒れた姿の世界の座標）を、葉の向き（主部 U・先の部 U2）・幅の向き V・板の法線 N（N2）へ分ける = 目地が葉の縁に沿う（立った姿でも斜めにならない）。
+#    側と端 = 石積み（段 0.533 m × 3 段 = 床板の厚み 1.6 m・1 個 1.25 m・段ごとに半分ずらす）+ 頂の 0.22 m は笠石の帯（明るい・目地なし）/ 下面 = 2.5 m 角の板石（肋 E8 の 5 m の間に 2 枚）。
+#    返り = (明るさの倍率, 目地, 下面, 笠石)
+LEAF_STONE_HLSL = r"""
+float3 Pm = Pl * 0.01;
+float3 d = Pm - float3(%(hx).5f, %(hy).5f, %(hz).5f);
+float3 U = float3(%(ux).6f, %(uy).6f, %(uz).6f);
+float3 V = float3(%(vx).6f, %(vy).6f, %(vz).6f);
+float3 N = float3(%(nx).6f, %(ny).6f, %(nz).6f);
+float a = dot(d, U);
+float c = dot(d, N);
+float3 uu = U;
+float3 nn = N;
+if (a > %(l1).5f)
+{
+    float3 d2 = Pm - float3(%(kx).5f, %(ky).5f, %(kz).5f);
+    uu = float3(%(u2x).6f, %(u2y).6f, %(u2z).6f);
+    nn = float3(%(n2x).6f, %(n2y).6f, %(n2z).6f);
+    a = %(l1).5f + dot(d2, uu);
+    c = dot(d2, nn);
+}
+float b = dot(d, V);
+float3 Nn = normalize(Nl);
+float under = step(0.6, -dot(Nn, nn));
+float endf = step(abs(dot(Nn, V)), abs(dot(Nn, uu)));
+float2 q = (under > 0.5) ? float2(a, b) : ((endf > 0.5) ? float2(b, c) : float2(a, c));
+float rowH = (under > 0.5) ? 2.5 : 0.53333;
+float blkL = (under > 0.5) ? 2.5 : 1.25;
+float row = floor(q.y / rowH);
+float u_ = q.x / blkL + 0.5 * fmod(abs(row), 2.0) + ((under > 0.5) ? 0.0 : 0.37 * frac(sin(row * 91.7) * 43758.5453));
+float blk = floor(u_);
+float fy = frac(q.y / rowH);
+float fx = frac(u_);
+float dj = min(min(fy, 1.0 - fy) * rowH, min(fx, 1.0 - fx) * blkL);
+float pw = length(fwidth(q));
+float wj = max(0.018, 0.75 * pw);
+float joint = saturate(1.0 - dj / wj) * saturate(0.018 / wj);
+float h = frac(sin(blk * 127.1 + row * 311.7) * 43758.5453);
+#define H2(v) frac(sin((v).x * 127.1 + (v).y * 311.7) * 43758.5453)
+float2 q3 = q / 0.45 + 31.7;
+float2 q4 = q / 0.11 + 7.3;
+float2 i3 = floor(q3); float2 f3 = frac(q3); f3 = f3 * f3 * (3.0 - 2.0 * f3);
+float2 i4 = floor(q4); float2 f4 = frac(q4); f4 = f4 * f4 * (3.0 - 2.0 * f4);
+float g1 = lerp(lerp(H2(i3), H2(i3 + float2(1, 0)), f3.x), lerp(H2(i3 + float2(0, 1)), H2(i3 + float2(1, 1)), f3.x), f3.y);
+float g2 = lerp(lerp(H2(i4), H2(i4 + float2(1, 0)), f4.x), lerp(H2(i4 + float2(0, 1)), H2(i4 + float2(1, 1)), f4.x), f4.y);
+#undef H2
+float grain = 0.8 * (g1 - 0.5) + 0.6 * (g2 - 0.5) * saturate(0.11 / max(2.0 * pw, 1e-4));
+float dirt = saturate(1.0 - dj / 0.10);
+float cap = (1.0 - under) * smoothstep(-0.26, -0.20, c);
+float val = 0.84 + 0.30 * (h - 0.5) + 0.22 * grain - 0.16 * dirt * dirt;
+val = lerp(val, 1.05 + 0.10 * grain, cap);
+val *= lerp(1.0, 0.50, joint * (1.0 - 0.7 * cap));
+val *= lerp(1.0, 0.82, under);
+return float4(val, joint, under, cap);
+"""
+
+
+def _leaf_axes(br):
+    """可動橋の建材の行（ext.bridges）→ 葉の向きの数（UE の座標 = y を反転・位置は m）。path = [台, 軸, 折れ目, 採取台の真ん中]（どれも床板の上面）"""
+    def ue(v):
+        return (float(v[0]), -float(v[1]), float(v[2]))
+
+    def sub(p_, q_):
+        return tuple(p_[k] - q_[k] for k in range(3))
+
+    def nrm(v):
+        ln = math.sqrt(sum(x * x for x in v))
+        return tuple(x / ln for x in v)
+
+    def cross(p_, q_):
+        return (p_[1] * q_[2] - p_[2] * q_[1], p_[2] * q_[0] - p_[0] * q_[2], p_[0] * q_[1] - p_[1] * q_[0])
+    hinge, kink, head = ue(br["path"][1]), ue(br["path"][2]), ue(br["path"][3])
+    v = nrm(ue(br["axis"]))
+    u = nrm(sub(kink, hinge))
+    u2 = nrm(sub(head, kink))
+    n = nrm(cross(u, v))
+    n = n if n[2] > 0 else tuple(-x for x in n)
+    n2 = nrm(cross(u2, v))
+    n2 = n2 if n2[2] > 0 else tuple(-x for x in n2)
+    l1 = math.sqrt(sum(x * x for x in sub(kink, hinge)))
+    assert abs(sum(u[k] * v[k] for k in range(3))) < 1e-3, "🔴 葉の向きと軸が直交していない"
+    return dict(hx=hinge[0], hy=hinge[1], hz=hinge[2], kx=kink[0], ky=kink[1], kz=kink[2], l1=l1,
+                ux=u[0], uy=u[1], uz=u[2], vx=v[0], vy=v[1], vz=v[2], nx=n[0], ny=n[1], nz=n[2],
+                u2x=u2[0], u2y=u2[1], u2z=u2[2], n2x=n2[0], n2y=n2[1], n2z=n2[2])
+
+
+def make_leaf_floor_mat(name, c_road, c_leaf, mpc, br=None):
     """🔴 C-4H 段 5（Ric 2026-11-18「葉の道の面を床の材にする」）: 走れる葉の類の写し。
        上を向いた面（部品の座標の法線 z > 0.65）= 床 v2（走る面 ROAD と同じ式・同じ色・同じ MPC）/ ほかの面 = 仮の形の縞（部品の座標）。
        位置 = (WorldPosition − ActorPositionWS) を World → Local へ回す・法線も World → Local = 回る葉に付いて動く。
@@ -1884,12 +1978,29 @@ def make_leaf_floor_mat(name, c_road, c_leaf, mpc):
     cut.set_editor_property("collection", mpc)
     cut.set_editor_property("parameter_name", "LAFloorSunCut")
     fsp = _mul(m, _k1(m, LA_FLOOR_SPEC, -300, 220), _lerp(m, _k1(m, 1.0, -200, 900), cut, ws, -100, 880), 0, 300)
-    # 側の縞（部品の座標・仮の形の材と同じ周期 2.4m・暗い帯 = 色 × 0.45）
-    d = _op(m, unreal.MaterialExpressionDotProduct, pl, _k3(m, [1.0 / 240.0, 1.0 / 240.0, 1.0 / 240.0], -1400, -560), -1200, -520)
-    fr = _un(m, unreal.MaterialExpressionFrac, d, -1050, -520)
-    st = _un(m, unreal.MaterialExpressionSaturate,
-             _mul(m, _op(m, unreal.MaterialExpressionSubtract, fr, _k1(m, 0.5, -1050, -440), -900, -500), _k1(m, 40.0, -900, -420), -760, -480), -620, -480)
-    scol = _lerp(m, _k3(m, sb, -620, -640), _k3(m, [sb[0] * 0.45, sb[1] * 0.45, sb[2] * 0.45], -620, -560), st, -460, -580)
+    if br is None:
+        # 前の見え（可動橋の行が無い盤面）= 側の縞（部品の座標・仮の形の材と同じ周期 2.4m・暗い帯 = 色 × 0.45）
+        d = _op(m, unreal.MaterialExpressionDotProduct, pl, _k3(m, [1.0 / 240.0, 1.0 / 240.0, 1.0 / 240.0], -1400, -560), -1200, -520)
+        fr = _un(m, unreal.MaterialExpressionFrac, d, -1050, -520)
+        st = _un(m, unreal.MaterialExpressionSaturate,
+                 _mul(m, _op(m, unreal.MaterialExpressionSubtract, fr, _k1(m, 0.5, -1050, -440), -900, -500), _k1(m, 40.0, -900, -420), -760, -480), -620, -480)
+        scol = _lerp(m, _k3(m, sb, -620, -640), _k3(m, [sb[0] * 0.45, sb[1] * 0.45, sb[2] * 0.45], -620, -560), st, -460, -580)
+    else:
+        # 🔴 β 橋と撮影: 側・端・下面 = 石（LEAF_STONE_HLSL）。色 = 葉の類の石の色（可動橋の資産と同じ類の色）× 明るさの倍率
+        cs = _ex(m, unreal.MaterialExpressionCustom, -1500, -620)
+        cs.set_editor_property("code", LEAF_STONE_HLSL % _leaf_axes(br))
+        cs.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+        cs.set_editor_property("description", "LeafStone")
+        ins_s = []
+        for nm_ in ("Pl", "Nl"):
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", nm_)
+            ins_s.append(ci)
+        cs.set_editor_property("inputs", ins_s)
+        for nm_, e_ in (("Pl", pl), ("Nl", nl)):
+            if not mel.connect_material_expressions(e_, "", cs, nm_):
+                raise RuntimeError(f"🔴 葉の床の材 {name}: 石の式の入力 {nm_} がつながらない")
+        scol = _mul(m, _k3(m, sb, -1200, -700), _mask(m, cs, -1200, -620, rr=True), -1000, -660)
     # 上を向いた面（部品の座標の法線 z）= 床・ほか = 縞（0.55 → 0.65 で切り替える）
     nz = _mask(m, nl, -1900, 640, bb=True)
     up = _un(m, unreal.MaterialExpressionSaturate,
@@ -2669,9 +2780,12 @@ def build_one(js_path):
                     # 🔴 C-4H 段 5（Ric 2026-11-18）: 葉の道の面 = 床の材（走る面 ROAD と同じ式・同じ色・部品の座標）。C++ が xgear.CCBridgeLook 8 で差し替える
                     road_c = js["classes"].get("ROAD")
                     assert road_c, f"🔴 {cls}: 床の材の色の元（ROAD の類）が建材に無い"
-                    make_leaf_floor_mat(f"M_CCK_{name}_{cls}_FLR", road_c, c, mpc)
+                    br_ = next((q_ for q_ in ((js.get("ext") or {}).get("bridges") or []) if cls in (q_.get("leaf") or [])), None)
+                    make_leaf_floor_mat(f"M_CCK_{name}_{cls}_FLR", road_c, c, mpc, br=br_)
                     rep["leaf_floor_mats"] = rep.get("leaf_floor_mats", 0) + 1
-                    unreal.log_warning(f"[CC-KIT] 葉の道の面 = 床の材の写し M_CCK_{name}_{cls}_FLR（ROAD の色・床 v2 の式・部品の座標 = 回る葉に付いて動く・側は縞）")
+                    rep["leaf_stone_mats"] = rep.get("leaf_stone_mats", 0) + (1 if br_ else 0)
+                    unreal.log_warning(f"[CC-KIT] 葉の道の面 = 床の材の写し M_CCK_{name}_{cls}_FLR（ROAD の色・床 v2 の式・部品の座標 = 回る葉に付いて動く・側と下面 = "
+                                       + ("石積みと板石（可動橋 %s の葉の向きに沿う）✅" % br_["name"] if br_ else "🔴 縞のまま（建材に可動橋の行が無い）") + "）")
         elif cls == "WATER":
             mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:

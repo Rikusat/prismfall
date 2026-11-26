@@ -10,12 +10,14 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Components/InstancedStaticMeshComponent.h"   // β 橋と撮影: 葉に付く資産のまとめ
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Engine/CollisionProfile.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"   // β 橋と撮影: 材の使い道の旗（インスタンスの網）
 
 using namespace XGearCC;
 
@@ -36,6 +38,12 @@ static FAutoConsoleVariableRef CVarXGearCCBridgeLook(TEXT("xgear.CCBridgeLook"),
 	     "8 = 葉の道の面（上を向いた面）を床の材（盤面の床 v2 = 走る面と同じ式・部品の座標で描く = 倒れた姿で周りの道とつながる・側は縞のまま・C-4H 段 5）/ "
 	     "15 = 全部（既定）/ 7 = 段 4 の既定（床の材の前）/ 0 = 磨く前。"
 	     "資産の腕が隠れているとき（xgear.CCKitAsset 29323511 = 組み込み前）は索も縞・床の材の差し替えも出さない = 組み込み前の画素は変わらない。床の材は xgear.LB の床 v2（ビット 16）が入っているときだけ"));
+// 🔴 β 橋と撮影（Ric 2026-11-27・軽さの方針 docs/93 §4）: 葉と一緒に回る資産（腰壁 184・肋 29・車止め 11・襟 8 / 本 = 当たり無しの飾り）を、種類ごとに 1 つのインスタンスの部品へまとめて動かす。
+//    前 = 1 個ずつ SetActorLocationAndRotation（2 本で 478 個 / フレーム）= 橋が倒れる 20 秒の間だけゲームスレッド +1.5 ms（csvprofile・同じ盤面で 2^26 を切った版との差）。
+//    見え・材・影は元の部品から写す。出す・隠すは元の 1 個目のアクタの隠れ（盤面の見えの決まり = AXGearCCBoardView::ShowKitActor が配った値）に付いて行く。専用サーバーではまとめない（前のまま）。
+static int32 GXGearCCBridgeMerge = 1;
+static FAutoConsoleVariableRef CVarXGearCCBridgeMerge(TEXT("xgear.CCBridgeMerge"), GXGearCCBridgeMerge,
+	TEXT("CC 可動橋の葉に付く資産のまとめ（β・見えは同じ・軽さ）: 1 = 種類ごとに 1 つのインスタンスの部品で動かす（既定）/ 0 = 1 個ずつ動かす（前）"));
 static int32 GXGearCCPlaceholder = 1;
 static FAutoConsoleVariableRef CVarXGearCCPlaceholder(TEXT("xgear.CCPlaceholder"), GXGearCCPlaceholder,
 	TEXT("CC 仮の形の名指し: 1 = 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す（既定）/ 0 = 出さない。札の一覧は起動のとき [CC-EXT] に出る"));
@@ -115,6 +123,18 @@ namespace
 		TArray<TWeakObjectPtr<UMaterialInterface>> LeafM0, LeafMLoc;     // 元の材（世界の座標の縞）/ 写し（_LOC = 部品の座標）
 		TArray<TWeakObjectPtr<UMaterialInterface>> LeafMFlr;             // 🔴 C-4H 段 5: 葉の道の面 = 床の材（_FLR = 走れる類だけ・無ければ空）
 		int32 LeafFlrApplied = -1;
+		// 🔴 β 橋と撮影: 葉に付く資産のまとめ（種類ごとに 1 つのインスタンスの部品）
+		struct FMerge
+		{
+			TWeakObjectPtr<AActor> Holder;
+			TWeakObjectPtr<UInstancedStaticMeshComponent> Ism;
+			TArray<TWeakObjectPtr<UStaticMeshComponent>> Src;   // 元の部品（まとめている間は部品の見えを切る）
+			TWeakObjectPtr<AActor> Src0;                        // 元の 1 個目（隠れと材を写す）
+			FString Key;
+			int32 Active = -1;                                   // 1 = まとめて出している / 0 = 元の部品を出している（切・材がインスタンスに使えない）/ -1 = まだ配っていない
+		};
+		TArray<FMerge> Merges;
+		TArray<uint8> LeafFMerged;     // LeafF と同じ並び: 0 = まとめない / g + 1 = Merges[g] に入る
 	};
 	struct FRelic
 	{
@@ -174,10 +194,42 @@ namespace
 	void ApplyBridge(UWorld* Wd, FBridge& Br)
 	{
 		const bool bDown = Br.Angle <= 0.01f;
+		// 🔴 β 橋と撮影: まとめの切り替え（xgear.CCBridgeMerge）= 元の部品の見え（部品の旗）を切る / 戻す。切り替えたフレームは角を配り直す（まとめている間、元の部品は動かしていない）
+		//    🔴 材がインスタンスの網に使えない（使い道の旗 bUsedWithInstancedStaticMeshes が無い = 既定の材に落ちる）種類は、まとめずに元の部品を出す（実走 p_merge1 = 旗の無い材でまとめたら灰色の既定の材になった）
+		for (FBridge::FMerge& Mg : Br.Merges)
+		{
+			AActor* H = Mg.Holder.Get();
+			UInstancedStaticMeshComponent* I = Mg.Ism.Get();
+			const AActor* S0 = Mg.Src0.Get();
+			UStaticMeshComponent* SC0 = Mg.Src.Num() > 0 ? Mg.Src[0].Get() : nullptr;
+			if (!H || !I || !S0 || !SC0) { continue; }
+			bool bOk = GXGearCCBridgeMerge != 0;
+			for (int32 m = 0; bOk && m < SC0->GetNumMaterials(); ++m)
+			{
+				UMaterialInterface* MI = SC0->GetMaterial(m);
+				const UMaterial* BM = MI ? MI->GetBaseMaterial() : nullptr;
+				bOk = BM && BM->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes);
+			}
+			if (Mg.Active != (bOk ? 1 : 0))
+			{
+				Mg.Active = bOk ? 1 : 0;
+				Br.AppliedAngle = -999.f;   // 切り替えたフレームは角を配り直す（まとめている間、元の部品は動かしていない）
+				for (const TWeakObjectPtr<UStaticMeshComponent>& SW : Mg.Src) { if (UStaticMeshComponent* SC = SW.Get()) { SC->SetVisibility(!bOk); } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s のまとめ %s: %s（xgear.CCBridgeMerge %d・材 %s）"), *Br.Name, *Mg.Key,
+				       bOk ? TEXT("インスタンスの部品で出す") : TEXT("元の部品で出す（1 個ずつ動かす）"), GXGearCCBridgeMerge, SC0->GetMaterial(0) ? *SC0->GetMaterial(0)->GetName() : TEXT("-"));
+			}
+			const bool bHide = !bOk || S0->IsHidden();
+			if (H->IsHidden() != bHide) { H->SetActorHiddenInGame(bHide); }
+			if (bOk)
+			{
+				for (int32 m = 0; m < SC0->GetNumMaterials(); ++m) { if (I->GetMaterial(m) != SC0->GetMaterial(m)) { I->SetMaterial(m, SC0->GetMaterial(m)); } }
+			}
+		}
 		if (!FMath::IsNearlyEqual(Br.Angle, Br.AppliedAngle, 0.0005f))
 		{
 			const FQuat Q = QuatFor(Br, Br.Angle);
 			const FVector Loc = Br.PivotUE - Q.RotateVector(Br.PivotUE);
+			for (FBridge::FMerge& Mg : Br.Merges) { if (AActor* H = Mg.Holder.Get()) { if (Mg.Active == 1) { H->SetActorLocationAndRotation(Loc, Q, false, nullptr, ETeleportType::TeleportPhysics); } } }
 			for (const TWeakObjectPtr<AActor>& W : Br.Leaf)
 			{
 				if (AActor* A = W.Get()) { A->SetActorLocationAndRotation(Loc, Q, false, nullptr, ETeleportType::TeleportPhysics); }
@@ -185,6 +237,7 @@ namespace
 			// 🔴 C-4H 段 6: 葉と一緒に回る物（資産・残りの写しの類）= 倒れた姿の変換 T0 を軸のまわりに Q で回す（葉の類の式と同じ = 原点・回転なしなら一致）
 			for (int32 i = 0; i < Br.LeafF.Num(); ++i)
 			{
+				if (Br.LeafFMerged.IsValidIndex(i) && Br.LeafFMerged[i] && Br.Merges.IsValidIndex(Br.LeafFMerged[i] - 1) && Br.Merges[Br.LeafFMerged[i] - 1].Active == 1) { continue; }   // 🔴 β: まとめた物はインスタンスの部品が動く
 				if (AActor* A = Br.LeafF[i].Get())
 				{
 					const FTransform& T0 = Br.LeafF0[i];
@@ -218,6 +271,73 @@ namespace
 	}
 
 	FVector ToM(const FVector& V) { return FVector(V.X / M2Cm, -V.Y / M2Cm, V.Z / M2Cm); }   // UE → 盤面の m（ログ用）
+
+	// 🔴 β 橋と撮影: 葉と一緒に回る資産を種類（資産の鍵 CCK_AKEY_ + 網）ごとに 1 つのインスタンスの部品へ。当たり無し・網の部品 1 つのアクタだけ・8 個以上の種類だけ。
+	//    入れ物のアクタは倒れた姿で原点・回転なし = インスタンスの変換 = 元のアクタの倒れた姿の変換（LeafF0）= 葉の類と同じ式（Loc, Q）で回せば元と同じ所に出る
+	void BuildMerges(UWorld* W, FBridge& Br)
+	{
+		for (FBridge::FMerge& Mg : Br.Merges) { if (AActor* H = Mg.Holder.Get()) { H->Destroy(); } }
+		Br.Merges.Reset();
+		Br.LeafFMerged.Init(0, Br.LeafF.Num());
+		if (!W || W->GetNetMode() == NM_DedicatedServer) { return; }
+		TMap<FString, TArray<int32>> Groups;
+		for (int32 i = 0; i < Br.LeafF.Num(); ++i)
+		{
+			const AStaticMeshActor* A = Cast<AStaticMeshActor>(Br.LeafF[i].Get());
+			const UStaticMeshComponent* C = A ? A->GetStaticMeshComponent() : nullptr;
+			if (!C || !C->GetStaticMesh()) { continue; }
+			if (A->GetActorEnableCollision() && C->GetCollisionEnabled() != ECollisionEnabled::NoCollision) { continue; }   // 当たりの在る物はまとめない
+			TInlineComponentArray<UPrimitiveComponent*> Prims(A);
+			if (Prims.Num() != 1) { continue; }
+			FString Key;
+			for (const FName& T : A->Tags) { if (T.ToString().StartsWith(TEXT("CCK_AKEY_"))) { Key = T.ToString().RightChop(9); break; } }
+			if (Key.IsEmpty()) { continue; }
+			Groups.FindOrAdd(Key + TEXT("|") + C->GetStaticMesh()->GetName()).Add(i);
+		}
+		int32 NInst = 0;
+		for (const TPair<FString, TArray<int32>>& G : Groups)
+		{
+			if (G.Value.Num() < 8) { continue; }
+			AStaticMeshActor* A0 = Cast<AStaticMeshActor>(Br.LeafF[G.Value[0]].Get());
+			UStaticMeshComponent* C0 = A0->GetStaticMeshComponent();
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AActor* H = W->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, SP);
+			if (!H) { continue; }
+			UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(H, TEXT("LeafMerge"));
+			I->SetMobility(EComponentMobility::Movable);
+			I->SetStaticMesh(C0->GetStaticMesh());
+			I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			I->SetGenerateOverlapEvents(false);
+			I->SetCastShadow(C0->CastShadow);
+			I->bCastDynamicShadow = C0->bCastDynamicShadow;
+			I->bCastStaticShadow = C0->bCastStaticShadow;
+			I->bAffectDistanceFieldLighting = C0->bAffectDistanceFieldLighting;
+			I->bAffectDynamicIndirectLighting = C0->bAffectDynamicIndirectLighting;
+			I->bReceivesDecals = C0->bReceivesDecals;
+			I->LightingChannels = C0->LightingChannels;
+			I->SetCullDistance(C0->LDMaxDrawDistance);
+			for (int32 m = 0; m < C0->GetNumMaterials(); ++m) { I->SetMaterial(m, C0->GetMaterial(m)); }
+			H->SetRootComponent(I);
+			I->RegisterComponent();
+			H->Tags.Add(FName(TEXT("CCK_LEAFMERGE")));
+			FBridge::FMerge Mg;
+			Mg.Holder = H; Mg.Ism = I; Mg.Src0 = A0; Mg.Key = G.Key;
+			for (int32 Idx : G.Value)
+			{
+				AStaticMeshActor* A = Cast<AStaticMeshActor>(Br.LeafF[Idx].Get());
+				I->AddInstance(Br.LeafF0[Idx], false);
+				Mg.Src.Add(A->GetStaticMeshComponent());
+				Br.LeafFMerged[Idx] = uint8(Br.Merges.Num() + 1);
+				++NInst;
+			}
+			H->SetActorHiddenInGame(true);
+			Br.Merges.Add(Mg);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s のまとめ: %s = %d 個 → インスタンスの部品 1 つ"), *Br.Name, *G.Key, G.Value.Num());
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s のまとめ（xgear.CCBridgeMerge %d）: 葉と一緒に回る物 %d のうち %d 個を %d 部品へ = 1 個ずつ動かす物 %d → %d"),
+		       *Br.Name, GXGearCCBridgeMerge, Br.LeafF.Num(), NInst, Br.Merges.Num(), Br.LeafF.Num(), Br.LeafF.Num() - NInst + Br.Merges.Num());
+	}
 
 	// 🔴 C-4H 段 4: 天秤の腕・釣り合い重りを集め、葉の留め点を葉の当たりの面へ線を引いて読む（倒れた姿の座標）
 	void GatherArms(UWorld* W, FBridge& Br)
@@ -853,6 +973,7 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 			}
 		}
 		for (FBridge& Br : GBridges) { GatherArms(W, Br); }   // 🔴 C-4H 段 4: 腕・重り・葉の留め点
+		for (FBridge& Br : GBridges) { BuildMerges(W, Br); }  // 🔴 β 橋と撮影: 葉に付く資産のまとめ
 		for (const FBridge& Br : GBridges)
 		{
 			int32 NFolArm = 0;

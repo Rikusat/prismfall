@@ -34,5 +34,16 @@ case "$GRP" in
   ppen)
     export AX="$BASE"
     bash "$HERE/cap.sh" "$NAME" "${SEC:-260}" "${FRS:-pnR:pnR2:pnS:pnS2:pnT:pnT2:pnTop}" "xgear.CCNightT 300" "--skip-build --skip-content" ;;
-  *) echo "組 = psight / pbr / pbrm / ppen"; exit 9 ;;
+  pcen)
+    # 部品の洗い出し（xgear.CCPartCensus）: A = 立った姿（1）/ B1 = 倒れた姿（2）/ B2 = 倒れる途中 40°（3）/ B3 = 陰性対照 = 可動橋の資産を組み込む前（xgear.CCKitAsset 29323511・立った姿 = 4）
+    #   B4 = 陰性対照 2 = 段 3 の前（葉の桁・床板・軌条の前 = xgear.CCKitAsset 1539272951・倒れた姿 = 5）。書き出し = Saved/XGearAuto/ccparts_<値>.txt → 名前の置き場へ
+    export AX="$BASE|xgear.CCBridgeAngle -1|xgear.CCBridge 0|xgear.CCPartCensus 1"
+    rm -f /c/UE/XGear5/Saved/XGearAuto/ccparts_*.txt
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-230}" "lfU:brC" "xgear.CCBridge 1|xgear.CCPartCensus 2||xgear.CCBridgeAngle 40|xgear.CCPartCensus 3||xgear.CCKitAsset 29323511|xgear.CCPartCensus 4||xgear.CCKitAsset 1539272951|xgear.CCBridge 1|xgear.CCPartCensus 5" "--skip-build --skip-content"
+    mkdir -p "$S/$NAME" && cp /c/UE/XGear5/Saved/XGearAuto/ccparts_*.txt "$S/$NAME/" 2>/dev/null ;;
+  pmerge)
+    # 葉に付く資産のまとめ（xgear.CCBridgeMerge）の見えが同じか: A = 立った姿・まとめ / B1 = 立った姿・1 個ずつ / B2 = 倒れた姿・まとめ / B3 = 倒れた姿・1 個ずつ / B4 = 40°・まとめ / B5 = 40°・1 個ずつ
+    export AX="$BASE|xgear.CCBridgeAngle -1|xgear.CCBridge 0|xgear.CCBridgeMerge 1"
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-400}" "${FRS:-lfU:lfS:brC:lfK:lfP:hatch}" "xgear.CCBridgeMerge 0||xgear.CCBridge 1||xgear.CCBridge 1|xgear.CCBridgeMerge 0||xgear.CCBridgeAngle 40||xgear.CCBridgeAngle 40|xgear.CCBridgeMerge 0" "--skip-build --skip-content" ;;
+  *) echo "組 = psight / pbr / pbrm / ppen / pcen / pmerge"; exit 9 ;;
 esac
