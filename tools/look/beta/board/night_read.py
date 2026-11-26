@@ -7,9 +7,11 @@
    🔴 線（回す前に書いた・2026-11-26）: 夜（N）が通る線 / わざと暗い版（X）が落ちるはずの行 = ★
      R1 ★ 機体の輪郭: 窓の画素のうち背景と L* が 5 以上違う割合。N ≥ 0.90 × D（敵・味方それぞれ）
      R2   チームの色: 敵の窓と味方の窓の「色の濃い 2 割の画素」の色の隔たり（a*b* の距離）。N ≥ 0.90 × D・敵が赤の側 / 味方が青の側のまま
-     R3   弾: 弾の画素（撃った − 撃つ前）の L* の上がり。N ≥ 0.90 × D
-     R4   名札: 札の字（明るい 1 割）と札の後ろの背景の明るさの比（WCAG の式）。N ≥ 0.90 × D か ≥ 4.5
-     R5   輪・線・印: 窓の L* − まわり（6 画素の縁）の L*。N ≥ 0.90 × D
+     R3   弾: 弾の画素（撃った − 撃つ前）の色の差（ΔE76 の平均）。N ≥ 0.90 × D
+     R4   名札と印（HUD が機体のまわりに描く物）: 後ろの背景との色の差（HUD あり − なしの ΔE76 の平均）か、札と印の中の明暗（明るい画素 − 暗い画素の L*）のどちらかが N ≥ 0.90 × D
+     R5   輪・線・印: 窓の平均の色 ↔ まわり（6 画素の縁）の平均の色の差（ΔE76）。N ≥ 0.90 × D（🔴 動かないカメラの框で測る = --lines <dir>。追いカメラの框は自機の浮きで 1 画素ほど揺れ、細い線の窓がずれた = nread1）
+   🔴 直した（2026-11-26・nread1 を見て・夜の値を変える前）: R3 = 前は L* の上がり（夕暮れは弾が明るい背景より暗く写る = 負になった）/ R4 = 前は明るさの比（札の字が小さく、窓の 9 割が背景）/
+      R5 = 前は追いカメラの框（同じ場面の 2 枚で 4〜5% の画素が違う = 線の窓がずれ、暗い版の方が良く出た = 出来すぎの逆）
      R6 ★ 床と構造の形: 発光と機体を除いた画素の L* の p10 ≥ 8 かつ 縁の強さ（L* の隣どうしの差の平均）≥ 0.45 × D
      R7   白飛び: L* ≥ 96 の画素の割合。N ≤ D + 0.30（%）
    陰性対照が ★ のどれでも落ちなければ、この道具は効いていない = 表を出さずに 🔴 で終わる。
@@ -47,6 +49,12 @@ def lab(rgb):
     return 116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz), Y
 
 
+def dE(a, b):
+    La, aa, ba, _ = lab(a)
+    Lb, ab, bb, _ = lab(b)
+    return np.sqrt((La - Lb) ** 2 + (aa - ab) ** 2 + (ba - bb) ** 2)
+
+
 def dil(m, r):
     out = m.copy()
     for _ in range(r):
@@ -67,17 +75,18 @@ def markmask(mk, bg):
     """印の材（光を受けないマゼンタ）= 同じランの印なしの枚との差（マゼンタらしさ (R + B) / 2 − G の増え ≥ 35）"""
     ma = (mk[:, :, 0] + mk[:, :, 2]) / 2.0 - mk[:, :, 1]
     mb = (bg[:, :, 0] + bg[:, :, 2]) / 2.0 - bg[:, :, 1]
-    return (ma - mb) >= 35.0
+    return (ma - mb) >= 60.0      # 🔴 35 → 60（nline1: 印の線が画面に無い框で、機体のきらめきの揺れが 35 を越えて 1,318 画素の「窓」になった = 雑音の窓）
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
     ap.add_argument("--out", default="")
+    ap.add_argument("--lines", default="")       # 動かないカメラの框（n_cap.sh nline）= R5 の輪・線・印
     a = ap.parse_args()
     states = open(os.path.join(a.dir, "states.txt"), encoding="utf-8").read().split(",")
     idx = {t: ("A" if k == 0 else "B%d" % k) for k, t in enumerate(states)}
-    times = [t for t in ("D", "M", "N", "X") if ("%s:bg" % t) in idx]
+    times = [t for t in ("D", "M", "N", "X", "E") if ("%s:bg" % t) in idx]      # E = 夕暮れをもう 1 回（揺れの床）
     frames = sorted({os.path.basename(p).split("_")[2] for p in glob.glob(os.path.join(a.dir, "frame_*_B1.png"))})
     marks = [t.split(":mk_")[1] for t in states if t.startswith("D:mk_")]
     if "D" not in times or "N" not in times:
@@ -101,6 +110,11 @@ def main():
         nb[1:, :] += mach[:-1, :]; nb[:-1, :] += mach[1:, :]; nb[:, 1:] += mach[:, :-1]; nb[:, :-1] += mach[:, 1:]
         mach &= nb >= 2
         xs = np.arange(W)[None, :].repeat(H, 0)
+        ys_ = np.arange(H)[:, None].repeat(W, 1)
+        # 🔴 2026-11-26（nread1 の切り抜きを見て）: 追いカメラの框は手前に自機が写る（画面の下 45%）= 左右で分けただけの窓は自機の左右の翼だった。
+        #    敵と味方は前 18 m = 画面の高さの 28〜53% の帯に写る → 窓をその帯に限る（自機を数えない）
+        band = (ys_ >= int(H * 0.28)) & (ys_ < int(H * 0.53))
+        mach &= band
         foe, ally = mach & (xs < W // 2), mach & (xs >= W // 2)
         mk_masks = {}
         for mk in marks:
@@ -112,9 +126,23 @@ def main():
             emis |= m_
         emis = dil(emis, 4)
         # 自己検査: 窓が在る（機体 2 つ・夕暮れ）
-        if foe.sum() < 300 or ally.sum() < 300:
+        if foe.sum() < 120 or ally.sum() < 120:
             bad_self.append("%s: 機体の窓が小さい（敵 %d・味方 %d 画素）" % (fr, foe.sum(), ally.sum()))
         LD = {}
+        hudD = get(fr, "D:hud")
+        plate_m = {}
+        if hudD is not None:
+            hmD = diffmask(hudD, plD)
+            for nm, mk in (("foe", foe), ("ally", ally)):
+                if mk.sum() == 0:
+                    continue
+                ys, xs_ = np.where(mk)
+                y0, x0, x1 = ys.min(), xs_.min(), xs_.max()
+                reg = np.zeros((H, W), bool)
+                reg[max(0, y0 - 150): ys.max() + 20, max(0, x0 - 90): min(W, x1 + 90)] = True
+                pm = hmD & reg & ~dil(wob, 2)
+                if pm.sum() >= 30:
+                    plate_m[nm] = pm          # 名札と印の窓 = 夕暮れの「HUD あり − なし」（機体のまわり = 上 150・左右 90 画素）= 同じ窓を全部の時刻に使う
         for t in times:
             bg, pl, hud, pl2, vo, vf = (get(fr, "%s:%s" % (t, s_)) for s_ in ("bg", "pl", "hud", "pl2", "vo", "vf"))
             if bg is None or pl is None:
@@ -142,31 +170,22 @@ def main():
                 L2, _, _, _ = lab(pl2)
                 if bm.sum() >= 40:
                     r["n_" + nm] = int(bm.sum())
-                    r["dl_" + nm] = float((Li[bm] - L2[bm]).mean())
+                    r["dl_" + nm] = float(dE(im, pl2)[bm].mean())
                     r["white_" + nm] = float((Li[bm] >= 96.0).mean() * 100.0)
             if hud is not None:
                 hm = diffmask(hud, pl)
                 # 名札 = 機体の窓の上 220 画素・左右 ±120 画素の帯の中の HUD の画素
-                for nm, mk in (("foe", foe), ("ally", ally)):
-                    if mk.sum() == 0:
-                        continue
-                    ys, xs_ = np.where(mk)
-                    y0, x0, x1 = ys.min(), xs_.min(), xs_.max()
-                    reg = np.zeros((H, W), bool)
-                    reg[max(0, y0 - 220): y0 + 10, max(0, x0 - 120): min(W, x1 + 120)] = True
-                    pm = hm & reg
-                    if pm.sum() >= 60:
-                        _, _, _, Yh = lab(hud)
-                        txt = np.percentile(Yh[pm], 90)
-                        back = np.median(Yp[dil(pm, 3) & reg])
-                        r["plate_" + nm] = float((max(txt, back) + 0.05) / (min(txt, back) + 0.05))
-                        r["plate_n_" + nm] = int(pm.sum())
+                Lh, _, _, _ = lab(hud)
+                for nm, pm in plate_m.items():
+                    r["plate_" + nm] = float(dE(hud, pl)[pm].mean())          # HUD の画素 ↔ 後ろの背景（参考）
+                    r["plate_in_" + nm] = float(np.percentile(Lh[pm], 92) - np.percentile(Lh[pm], 25))      # 札と印の中の明暗（明るい画素 − 暗い画素の L*）= 判定
+                    r["plate_n_" + nm] = int(pm.sum())
                 rest = hm & ~dil(mach, 30)
                 if rest.sum() >= 500:
                     _, _, _, Yh = lab(hud)
                     r["hud_n"] = int(rest.sum())
                     r["hud_c"] = float((np.percentile(Yh[rest], 95) + 0.05) / (np.percentile(Yh[rest], 40) + 0.05))
-            for mk, m_ in mk_masks.items():
+            for mk, m_ in ({} if a.lines else mk_masks).items():
                 if m_.sum() < 150:
                     continue
                 ring = dil(m_, 6) & ~dil(m_, 1) & ~mach
@@ -188,6 +207,31 @@ def main():
             r["white"] = float((Lp >= 96.0).mean() * 100.0)
             rows.append(r)
             LD[t] = r
+    # ---- R5: 動かないカメラの框（n_cap.sh nline = A 夕暮れ / B1〜B5 印 ZONE・MARK・GLOW_A・GLOW_B・GLOW_W / B6 夜 / B7 わざと暗い版 / A2 夕暮れ）
+    line_rows = {}
+    LM = ["ZONE", "MARK", "GLOW_A", "GLOW_B", "GLOW_W"]
+    if a.lines:
+        lfr = sorted({os.path.basename(p).split("_")[2] for p in glob.glob(os.path.join(a.lines, "frame_*_B1.png"))})
+        for fr in lfr:
+            A_, A2 = load(a.lines, fr, "A"), load(a.lines, fr, "A2")
+            tim = {"D": A_, "N": load(a.lines, fr, "B%d" % (len(LM) + 1)), "X": load(a.lines, fr, "B%d" % (len(LM) + 2))}
+            if A_ is None or tim["N"] is None:
+                continue
+            wob = diffmask(A_, A2) if A2 is not None else np.zeros(A_.shape[:2], bool)
+            for k, mk in enumerate(LM):
+                im = load(a.lines, fr, "B%d" % (k + 1))
+                if im is None:
+                    continue
+                m_ = markmask(im, A_) & ~dil(wob, 3)
+                if m_.sum() < 400:
+                    continue
+                ring = dil(m_, 6) & ~dil(m_, 1)
+                for t, bg in tim.items():
+                    if bg is None:
+                        continue
+                    Lb, ab_, bb_, _ = lab(bg)
+                    de = float(np.sqrt((Lb[m_].mean() - Lb[ring].mean()) ** 2 + (ab_[m_].mean() - ab_[ring].mean()) ** 2 + (bb_[m_].mean() - bb_[ring].mean()) ** 2))
+                    line_rows[(fr, mk, t)] = (de, int(m_.sum()), float((Lb[m_] >= 96.0).mean() * 100.0), float(Lb[m_].mean() - Lb[ring].mean()))
     by = {(r["frame"], r["t"]): r for r in rows}
 
     # ---- 判定
@@ -197,24 +241,36 @@ def main():
             d_, n_ = by.get((fr, "D")), by.get((fr, t))
             if not d_ or not n_:
                 continue
+            e_ = by.get((fr, "E"))
+            if e_ and t != "E":
+                # 🔴 夕暮れを 2 回撮った（D・E）= 比べる相手は 2 回のうち低い方（白飛びだけ高い方）= 撮るたびの揺れで落ちる行を作らない
+                d_ = {k: ((max(v, e_[k]) if k == "white" else min(v, e_[k])) if (isinstance(v, float) and isinstance(e_.get(k), float)) else v) for k, v in d_.items()}
             for nm in ("foe", "ally"):
                 if "vis_" + nm in d_ and "vis_" + nm in n_:
-                    res.append(("R1", fr, "%s の輪郭 %.0f%% → %.0f%%" % ("敵" if nm == "foe" else "味方", d_["vis_" + nm], n_["vis_" + nm]), n_["vis_" + nm] >= 0.90 * d_["vis_" + nm]))
+                    res.append(("R1", fr, "%s の輪郭 %.0f%% → %.0f%%（L* の差の平均 %.1f → %.1f）" % ("敵" if nm == "foe" else "味方", d_["vis_" + nm], n_["vis_" + nm], d_["dl_" + nm], n_["dl_" + nm]), n_["vis_" + nm] >= 0.90 * d_["vis_" + nm]))
             if "team_dc" in d_ and "team_dc" in n_:
                 res.append(("R2", fr, "チームの色の隔たり %.1f → %.1f・側 %s" % (d_["team_dc"], n_["team_dc"], "保つ" if n_["team_side"] else "逆"), n_["team_dc"] >= 0.90 * d_["team_dc"] and n_["team_side"]))
             for nm, lb_ in (("vo", "味方の弾"), ("vf", "敵の弾")):
                 if "dl_" + nm in d_ and "dl_" + nm in n_:
-                    res.append(("R3", fr, "%s の L* の上がり %.1f → %.1f" % (lb_, d_["dl_" + nm], n_["dl_" + nm]), n_["dl_" + nm] >= 0.90 * d_["dl_" + nm]))
+                    res.append(("R3", fr, "%s の色の差 ΔE %.1f → %.1f" % (lb_, d_["dl_" + nm], n_["dl_" + nm]), n_["dl_" + nm] >= 0.90 * d_["dl_" + nm]))
             for nm in ("foe", "ally"):
                 if "plate_" + nm in d_ and "plate_" + nm in n_:
-                    res.append(("R4", fr, "%s の名札の明るさの比 %.2f → %.2f" % ("敵" if nm == "foe" else "味方", d_["plate_" + nm], n_["plate_" + nm]),
-                                n_["plate_" + nm] >= 0.90 * d_["plate_" + nm] or n_["plate_" + nm] >= 4.5))
+                    res.append(("R4", fr, "%s の名札と印（%d 画素）: 後ろの背景との色の差 ΔE %.1f → %.1f・札の中の明暗 L* %.1f → %.1f" % ("敵" if nm == "foe" else "味方", d_["plate_n_" + nm],
+                                d_["plate_" + nm], n_["plate_" + nm], d_["plate_in_" + nm], n_["plate_in_" + nm]),
+                                n_["plate_" + nm] >= 0.90 * d_["plate_" + nm] or n_["plate_in_" + nm] >= 0.90 * d_["plate_in_" + nm]))
             for mk in marks:
                 if "line_" + mk in d_ and "line_" + mk in n_ and d_["line_" + mk] > 2.0:
                     res.append(("R5", fr, "%s の L* − まわり %.1f → %.1f" % (mk, d_["line_" + mk], n_["line_" + mk]), n_["line_" + mk] >= 0.90 * d_["line_" + mk]))
             res.append(("R6", fr, "床と構造 p10 %.1f → %.1f・縁の強さ %.2f → %.2f" % (d_["shape_p10"], n_["shape_p10"], d_["shape_edge"], n_["shape_edge"]),
                         n_["shape_p10"] >= 8.0 and n_["shape_edge"] >= 0.45 * d_["shape_edge"]))
             res.append(("R7", fr, "白飛び %.2f%% → %.2f%%" % (d_["white"], n_["white"]), n_["white"] <= d_["white"] + 0.30))
+        for (fr, mk, tt), v in sorted(line_rows.items()):
+            if tt != "D":
+                continue
+            n_ = line_rows.get((fr, mk, t))
+            if n_ is None or v[0] <= 2.0:
+                continue
+            res.append(("R5", fr + "（動かないカメラ）", "%s の色の差 ΔE（窓 ↔ まわり）%.1f → %.1f（L* の差 %.1f → %.1f・窓 %d 画素・白飛び %.1f%% → %.1f%%）" % (mk, v[0], n_[0], v[3], n_[3], v[1], v[2], n_[2]), n_[0] >= 0.90 * v[0]))
         return res
     out = []
     out.append("# 夜の読みやすさ（%s）" % os.path.basename(os.path.normpath(a.dir)))
@@ -223,9 +279,23 @@ def main():
     verdict = {}
     for t in [x for x in times if x != "D"]:
         res = judge(t)
+        if t == "E":
+            # 揺れの床: 夕暮れの 2 回目 ÷ 1 回目（判定には使わない・数だけ）
+            fl = []
+            for fr in frames:
+                d0, e0 = by.get((fr, "D")), by.get((fr, "E"))
+                if d0 and e0:
+                    for k in ("vis_foe", "vis_ally", "team_dc", "dl_vo", "dl_vf", "plate_foe", "plate_in_foe", "shape_edge"):
+                        if k in d0 and k in e0 and d0[k] > 1e-6:
+                            fl.append((fr, k, e0[k] / d0[k]))
+            out.append("")
+            out.append("## 揺れの床（夕暮れを 2 回撮った・2 回目 ÷ 1 回目）")
+            out.append("")
+            out.append(" / ".join("%s %s %.2f" % x for x in fl))
+            continue
         verdict[t] = res
         out.append("")
-        out.append("## %s" % {"N": "夜（xgear.CCNightT 300）", "M": "中ほど（xgear.CCNightT 230）", "X": "わざと暗くしすぎた版（陰性対照）"}[t])
+        out.append("## %s" % {"N": "夜（xgear.CCNightT 300）", "M": "中ほど（xgear.CCNightT 230）", "X": "わざと暗くしすぎた版（陰性対照）", "E": "夕暮れ 2 回目"}[t])
         out.append("")
         out.append("| 行 | 框 | 数（夕暮れ → この時刻）| 判定 |")
         out.append("|---|---|---|---|")

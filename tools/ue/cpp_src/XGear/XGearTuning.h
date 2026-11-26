@@ -2829,7 +2829,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 				constexpr float Teal = 0.8f;             // 夕日の側の青緑の量
 				constexpr float CirrusK = 0.55f;         // 高い雲の残り
 				constexpr float Sparkle = 1.0f;          // きらめく星
-				constexpr float EmisK = 0.75f;           // 発光の尺（線・輪・印）の夜の倍率
+				constexpr float EmisK = 1.0f;            // 発光の尺（線・輪・印）の夜の倍率。🔴 0.75 にしたら白い輪が後ろの結晶に紛れた（読みやすさ R5: ngB の MARK ΔE 28.5 → 19.9 = 0.70 倍）・白飛びは夜の方が少ない（R7）= 落とさない
 				constexpr float GemGainK = 0.55f;        // 結晶 v2 の尺の夜の倍率（結晶は自分で光る = 夜に白く飛ばない）
 				constexpr float EV = 0.f;                // 露出の足し（段・夜）。0 = 動かさない（弾と VFX は発光の尺の外 = 上げると発光だけ飛ぶ）
 				constexpr float LampOn0 = 0.22f, LampOn1 = 0.55f;   // ランタン（段 2）が点き始める / 点き切る夜の係数（8:00 の試合 = 3:21 → 3:54）

@@ -43,5 +43,10 @@ case "$GRP" in
     # 段 1: 夜（300）の値を振る = $V1〜$V4（xgear.LBParam の中身）。A = 夕暮れ
     export AX="$BASE"
     bash "$HERE/cap.sh" "$NAME" "${SEC:-430}" "${FRS:-skW:skE:skZ:ngC:ngB:ngR:topC:hS}" "xgear.CCNightT 300|xgear.LBParam ${V1:--}||xgear.CCNightT 300|xgear.LBParam ${V2:--}||xgear.CCNightT 300|xgear.LBParam ${V3:--}||xgear.CCNightT 300|xgear.LBParam ${V4:--}" "--skip-build --skip-content" ;;
-  *) echo "組 = n0 / nsweep / ntime / nval"; exit 9 ;;
+  nline)
+    # 段 1 の読みやすさの R5（輪・線・印）= 動かないカメラの框: A 夕暮れ / B1〜B5 印の材（ZONE・MARK・GLOW_A・GLOW_B・GLOW_W = 窓を作る）/ B6 夜 / B7 わざと暗い版（run_night_read.py の DARK と同じ値）
+    export AX="$BASE"
+    DK='NgSunLux=0.25:NgSkyInt=0.45:NgGradK=0.25:NgCSeaLitK=0.12:NgCSeaShadeK=0.12'
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-330}" "${FRS:-ngB:hS:topC:ngC:arcS}" "xgear.CCKitMark ZONE||xgear.CCKitMark MARK||xgear.CCKitMark GLOW_A||xgear.CCKitMark GLOW_B||xgear.CCKitMark GLOW_W||xgear.CCNightT 300||xgear.CCNightT 300|xgear.LBParam $DK" "--skip-build --skip-content" ;;
+  *) echo "組 = n0 / nsweep / ntime / nval / nline"; exit 9 ;;
 esac

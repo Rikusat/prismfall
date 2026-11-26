@@ -25,7 +25,7 @@ SHOTS = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rd/chase/0/-196/0.07/90/-8/88~rl/chase/0/-104/0.07/90/-8/88"
 # わざと暗くしすぎた版（陰性対照）: 夜の鍵の光と空の光を 0.12 倍・空の色の尺 0.25・雲海 0.3
 DARK = "NgSunLux=0.25:NgSkyInt=0.45:NgGradK=0.25:NgCSeaLitK=0.12:NgCSeaShadeK=0.12"
-TIME = {"D": "xgear.CCNight 1|xgear.CCNightT 0|xgear.LBParam -", "N": "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam -",
+TIME = {"D": "xgear.CCNight 1|xgear.CCNightT 0|xgear.LBParam -", "E": "xgear.CCNight 1|xgear.CCNightT 0|xgear.LBParam -", "N": "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam -",
         "M": "xgear.CCNight 1|xgear.CCNightT 230|xgear.LBParam -"}
 MARKS = ["ZONE", "MARK", "GLOW_A", "GLOW_B", "GLOW_W"]
 LOOK = "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2|xgear.CCFxExpAuto 1|xgear.CCFxShard 1"
@@ -36,7 +36,7 @@ HERE = "xgear.CCVfxDo foe:18:-3.5|xgear.CCVfxDo ally:18:5"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("--times", default="D,N,X")
+    ap.add_argument("--times", default="D,N,X,E")      # E = 夕暮れをもう 1 回（揺れの床）
     ap.add_argument("--frames", default="ra:rb:rd")
     ap.add_argument("--ready", default="--skip-content --skip-build")
     ap.add_argument("--dark", default=DARK)
