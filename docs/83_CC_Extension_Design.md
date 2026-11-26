@@ -797,3 +797,16 @@ py -3 -X utf8 -B tools/c2n/ext0/ext0_figs.py
 - 🔴 推しで決めた物: 延ばす区間 = 両側の端の梁を含めて同じ倍率で並べ直す（「最後の 1 本だけ」は 20・22 m では 1.2 倍の内に収まらない）/ 延ばす梁は CC_BEAM_01 だけ（下の余裕 8.9 m を保つ）/ 結晶は途切れ目の真ん中に 1 群れ（両側の間隔 13.5〜19.3°）/ 支柱には当たりを付けない（Ric の指示は梁と繋ぎ）/ 台座のビット（2^28 = Ric は言っていない）。
 - 🔴 気づいた事（Fable へ = STATE [F3-1]）: 端の柱の当たり（類 TRIM の柱 r 2・頂 z 14）は残る = 入にすると梁の上 2 m が見えない当たり（飛ぶ機体だけ）/ 延ばした梁は 1 本 1.16〜1.21 倍 = 彫りと胸壁の段の並びが両側より 16〜21% 長い（継ぎ目の位置は揃う）/ 支柱（端の柱の置き場）と延ばした梁の継ぎ目の位置は揃っていない / 台座は `s5_tower` を切ると前の八角と重なる / 網の形では当たりの切り替えはサーバーとクライアントで同じ cvar が要る（腰壁 512 と同じ作り）。
 - 戻す = その場で `xgear.CCKitAsset -1`（既定 = 切）/ 建て直しで外す = export_ue の段 9 の呼び出しを外す（content 18）。
+
+### 13.15 組んだ下書きを既定に・試合の中で夕暮れ → 夜・ランタン（Ric 2026-11-26・docs/80 §13.20 の続き・§13.21）
+
+- **既定の数**: `xgear.CCKitAsset` の既定（地図のタグ CCK_DEFMASK_）= 1136619767 → **1606381815**（s9_halo 2^27・s9_bridge 2^26・s9_plinth 2^28 を既定で入 = `tools/c2n/kit/cc_slots.py`）。前に戻す = 1136619767（両側に）。
+  ハローの梁の当たりの箱 68（機体だけを止める）が既定で有効 = 飛ぶ機体はハローの輪を飛んで越えられない（床 + 12 m の高さが梁の上面 12 m に掛かる）。後回し（Ric）= 途切れ目の上の梁を残すか。
+- **飛行の着地**（`XGearCCMovement.cpp`・梁の箱が床の読みに写らない事への備え）: `FlyClearAt` = 降りる柱に印 CC_HALOCOL の箱が在る点は降りてよい床に数えない（余白 `FlyBeamMarginCm` 110 cm）/ 到着で柱を確かめる / 自動の降下の諦め 8 秒 → その刻みで探し直す /
+  `FlyFindLanding` = 今の高さの水平の道が箱を横切る点を選ばない。試し = 台本 22（`xgear.CCRuleTest 22`）。cvar・状態の欄・口・複製の変数は足していない。残り = `FlyAutoT` は線の上に無い（次に網を触る版で 1 欄）。
+- **夜**: 夜の係数 n（0 = 夕暮れ・1 = 夜）= `AXGearCCGameState::Elapsed() × 300 ÷ EndgameAtSec` を 160〜300 で SmoothStep（8:00 の試合 = 2:40 → 5:00）。見えだけ（`AXGearCCBoardView::TickNight / ApplyNight / CaptureNightBase`）。
+  値 = `XGearTuning.h` の `LB::CC::NG`（太陽 2 lx・空の光 6.2・霧・雲海・結晶の尺 0.55・コアを染める灯 0.45・発光の尺 1.0・露出 0）。口 = `xgear.CCNight`・`xgear.CCNightT`・`xgear.LBParam Ng…`。
+  空 = 空の層の材（18 の LB_SKY_HLSL）に夜の式（地平の帯・青緑・藍・星・天の川・きらめく星）。MPC = NgA・NgB・NgC。夜 0 のときの式は前と同じ値。
+- **ランタン**: `CC_HALO_LANTERN_01`（Ric 配置）× 58 = 足を平らにした梁の跡 136 のうち、支柱の頂から 3.7 m の外の跡（`cc_stage9.lanterns`）。全高 1.9 m・当たり無し・ビット 2^27。材 = 珠だけ発光（`make_asset_mat` の lamp・点き = MPC NgC.x）。
+  実際の点の光 8（印 CCK_LANTERN_LIGHT・途切れ目ごとに道の真上の 1 つ・影なし）。足の跡の板 = 写しの側で覆う（`tools/cc_kit_derive.py` 版 N2-3 = 体の下面の写し）。
+- 記録 = `tools/look/beta/REPORT_beta_night.md`・`tools/look/c4h/STATE.md` の [N0-*]・[N1-*]・[N2-*]・監査 `tools/look/cc_final/net_audit_n0.md`・`net_audit_n12.md`・RUNBOOK AY 群。

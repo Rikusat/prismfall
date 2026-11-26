@@ -19,6 +19,14 @@
 
 🔴 UI の部品・材・HUD の描く所に触ったとき（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4）: **はみ出しと要らない光の監査** = `py -3 -X utf8 tools/ui/xgear_ui_bleed.py --parts`（部品の段・UE なし・数秒・`--selftest` = 陰性対照 3 種）+ `--screen <枚の置き場>`（画面の段 = `bash tools/look/beta/ui/run_glass.sh <札> 0 "xgear.CCShotEvent 0, xgear.CCMatchSec 60, xgear.CCEndgameSec 35, xgear.CCShotEvery 20" 7 110` の枚・約 2 分 + 読み 1 分。陰性対照 = 追加に `xgear.CCHudAuditBad 1`・読みに `--expect-bad U88`）。2026-11-25 = 見え 6 の 11 群とも居座る はみ出し 0 画素・陰性対照は U88 だけ落ちた。
 
+🔴 2026-11-26（β 夜・docs/80 §13.21）: 試合の中で夕暮れ → 夜（`xgear.CCNight 1` = 既定・夜の係数 = サーバーの試合の時計 × 300 ÷ 終盤の始まり）。短い試合のリグは終盤が早い = 試合の中で夜になる。ゲートごとの扱い:
+- **導線・形 A・同じ種** = 既定のまま（夜は試合の時計のまま）= 配る物をそのまま試す。導線の枚の線（明るさ ≥ 20・相関 ≥ 0.60）は夜でも通った（43 / 43）。形 A = クライアントのログに `[CC-NIGHT] … 時計 サーバーの試合の時計`・サーバーのログに夜の行 0（専用サーバーは回さない）。
+- **盤面 B** = 既定のまま 1 回 + **夜に固定して 1 回**（`XGEAR_CC_EXEC_EXTRA="xgear.CCNightT 300" py -3 tools/xgear_cc_runs.py --kit --n 1 --start 1 --out C:/xgear_tools/board/gate_runs_cck_<札>.txt`）= 最低 fps の線 ≥ 75 を夜でも見る。
+- **はみ出しの監査・前後の画素の差** = 追加の命令に `xgear.CCNightT 0`（夕暮れに固定）= 前と同じ見えで比べる。夜の HUD を見るとき = `xgear.CCNightT 300`。框のリグ（cap.sh・試合の外）は夜の係数 0（A の命令に `xgear.CCNight 1|xgear.CCNightT -1` を足した）。
+- 同じ種の基準 = `z_det_e`（既定）・`z_det_f`（`xgear.CC5t 0`）へ（2026-11-26 = ハローの梁の当たりの箱が既定で有効になった。前の `z_det_d`・`z_det_c` は控え = `xgear.CCKitAsset 1136619767` で回せば今も一致する）。
+- 夜の読みやすさ = `py -3 -X utf8 tools/look/beta/board/run_night_read.py <dir>` + `bash tools/look/beta/board/n_cap.sh nline <名前>` → `night_read.py <dir> --lines C:/xgear_tools/board/<名前>`（陰性対照 = わざと暗い版が「床と構造の形」で落ちる）。夜の値・空の材・発光に触ったときに回す。
+- 飛行の着地（梁の当たり）に触ったとき = `SHOTS=2 bash tools/look/cc_final/run_meas.sh <名前> 78 "xgear.CCMatch 1, xgear.CCRuleTest 22, xgear.CCPreSec 4"` → `[CC-SKILL] 台本 22` の走査 2 行と枝 2 行が ✅。
+
 網に触る変更のたび（docs/86 §10）: 監査役 → 上のゲート。判定 ④ に触ったとき: **seen**（既定で印のビットが持ち主へ届かない）/ **seen_pos**（サーバーに xgear.CCSeenBits 1 = 陽性対照で届く）= 各 1.7 分（102 秒）。
 
 ## 止めた（道具は消さない）
