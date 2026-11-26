@@ -2621,7 +2621,7 @@ void AXGearCCBoardView::ApplyNight(float N)
 		{
 			bMpc = KI->SetVectorParameterValue(FName(TEXT("NgA")), FLinearColor(N, S, AfterK, Pv(TEXT("NgMilky"), NG::Milky)));
 			KI->SetVectorParameterValue(FName(TEXT("NgB")), FLinearColor(Pv(TEXT("NgGradK"), NG::GradK), Pv(TEXT("NgTeal"), NG::Teal), Pv(TEXT("NgCirrusK"), NG::CirrusK), Pv(TEXT("NgSparkle"), NG::Sparkle)));
-			KI->SetVectorParameterValue(FName(TEXT("NgC")), FLinearColor(Lamp, 1.f, 0.f, 0.f));
+			KI->SetVectorParameterValue(FName(TEXT("NgC")), FLinearColor(Lamp, Pv(TEXT("NgLampK"), NG::LampK), 0.f, 0.f));
 			KI->SetScalarParameterValue(FName(TEXT("LBStarK")), NBStarK * FMath::Lerp(1.f, Pv(TEXT("NgStarK"), NG::StarK), S));
 			KI->SetScalarParameterValue(FName(TEXT("EmisK")), NBEmisK * FMath::Lerp(1.f, Pv(TEXT("NgEmisK"), NG::EmisK), N));
 			// 結晶 v2 が読む太陽の色（最大 = 1）と尺
