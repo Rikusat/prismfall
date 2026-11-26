@@ -38,6 +38,7 @@ case "$K" in
     "/c/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/Build.bat" XGear5 Win64 Shipping "-Project=C:\\UE\\XGear5\\XGear5.uproject" -WaitMutex > "$O.txt" 2>&1
     rc=$? ;;
   det)
+    if [ -d "/c/xgear_tools/s5/batch/b_det_${T}" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}off" ]; then echo "🔴 札 ${T} のランがもう在る（b_det_${T}）= 回さずに在る結果を読んでしまう。別の札で回す" > "$O.txt"; echo "rc=8 $(date +%H:%M:%S)" > "$O.done"; exit 8; fi
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
     rc=$?
     # 🔴 β P2（2026-11-24）: 基準を z_det_b へ（C-354 で坂の周回が 1 m 動いた = bot の道の網が変わった = z_det_a とは最初の行から違って当然）。
@@ -50,11 +51,15 @@ case "$K" in
     # 🔴 β 夜 段 0（2026-11-26・Ric「組んだ下書きを既定にする」）: ハローの梁の当たりの箱 68 が既定で有効 = 飛ぶ機体の動きが変わる = 基準を z_det_e（既定）・z_det_f（xgear.CC5t 0）へ。
     #    帰属 = 同じビルド（n0_build7）で xgear.CCKitAsset 1136619767（箱を切）の 1 本 b_det_n0b7_old が z_det_d と 50 / 50 行 同じ = 差は箱だけ（飛行の直しは箱が無ければ何も変えない）。
     #    決定論の証人 = 既定 b_det_n0b7 ↔ b_det_n0b7_2・切り替え 0 b_det_n0b7off ↔ b_det_n0b7off_2 がどちらも 50 / 50。z_det_d・z_det_c は控えとして残す（箱を切った数で回せば今も一致する）
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_e/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    # 🔴 β 橋と撮影（2026-11-27・Ric「鉛筆型の結晶 12 本を全部消す」）: 標 12 本の当たりが消えた = 弾と機体が当たらなくなる = 基準を z_det_g（既定）・z_det_h（xgear.CC5t 0）へ。
+    #    帰属 = C++ は前のまま（n3_build2）・設計の差は design_c2p.PENCILS だけ（content p1_build1）。前の基準とは 既定 8 行目（t = 80 秒）・切り替え 0 は 3 行目（t = 30 秒）から違う = それまでは文字まで同じ。
+    #    決定論の証人 = 既定 b_det_pen1 ↔ b_det_pen1_2 が 56 / 56・切り替え 0 b_det_pen1off ↔ b_det_pen1off_2 が 50 / 50。bot の道の網（[CC-NAV] 節 1688・繋ぎ 3008・退けた 48）は前と同じ。
+    #    z_det_e・z_det_f は控えとして残す（design_c2p.PENCILS = True で建て直せば戻る）。🔴 札の使い回しに注意: b_det_<札> が在ると回さずに在る結果を読む（p1 は 11-22 の物が在った）
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_g/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
     rc=$((rc + $?))
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_f/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_h/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \

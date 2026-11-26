@@ -37,6 +37,7 @@
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"   // β 橋と撮影: 部品の洗い出し（インスタンスの数）
 #include "Engine/Engine.h"                // GEngine->Exec（框の A/B のコマンド）
 #include "Engine/ExponentialHeightFog.h"   // 霧の第 2 層（C-2R 3-c）
 #include "Engine/DirectionalLight.h"          // C-2N-B: 盤面の光を部品ごとに切る口（xgear.CCKit*）
@@ -209,6 +210,55 @@ static int32 GXGearCCSight = 0;
 static FAutoConsoleVariableRef CVarXGearCCSight(TEXT("xgear.CCSight"), GXGearCCSight,
 	TEXT("C-2N-D: 射線の検算 = 配置ファイルの要所（場所・出撃点・経路の点〔両陣営〕）の目の高さ（床 + 1.5m）どうしを Visibility の線で結ぶ（150m 以内）。"
 	     "値が変わるたびに 1 回・通る / 遮られる線と遮った物の類・結果の並びの署名を印字（同じランで資産 ↔ 仮の形を比べる = 署名が同じ = 射線は同じ）"));
+// 🔴 β 橋と撮影（Ric 2026-11-27「可動橋で、仮の形のまま残っている物を全部並べる」）: 部品の洗い出しの口。走っている UE で、今の状態の部品（網の部品 1 つ = 1 行）を書き出す。
+//    見えているか・当たりが在るか・網・三角形・インスタンスの数・位置と大きさ（盤面の m）・材（MID は親の材も）・アクタのタグ。読む道具 = tools/look/beta/board/p_census.py
+static int32 GXGearCCPartCensus = 0;
+static FAutoConsoleVariableRef CVarXGearCCPartCensus(TEXT("xgear.CCPartCensus"), GXGearCCPartCensus,
+	TEXT("CC 部品の洗い出し（確かめ用）: 値が変わるたびに 1 回、世界の網の部品を Saved/XGearAuto/ccparts_<値>.txt へ書く（見え・当たり・網・三角形・位置・材・タグ）。0 = しない"), ECVF_Cheat);
+static void XGearCCPartCensusDump(UWorld* W, int32 Id)
+{
+	TArray<FString> L;
+	int32 NVis = 0, NAll = 0;
+	L.Add(FString::Printf(TEXT("# ccparts id=%d cols=P|vis|col|actor|compclass|mesh|tris|inst|ox,oy,oz|ex,ey,ez|mats|tags"), Id));
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		AActor* A = *It;
+		TInlineComponentArray<UPrimitiveComponent*> Cs(A);
+		if (Cs.Num() == 0) { continue; }
+		FString Tags;
+		for (const FName& T : A->Tags) { Tags += T.ToString() + TEXT(" "); }
+		for (UPrimitiveComponent* C : Cs)
+		{
+			if (!C || !C->IsRegistered()) { continue; }
+			const UStaticMeshComponent* SM = Cast<UStaticMeshComponent>(C);
+			const UInstancedStaticMeshComponent* ISM = Cast<UInstancedStaticMeshComponent>(C);
+			const int32 NM = C->GetNumMaterials();
+			if (!SM && NM == 0) { continue; }   // 箱の当たり・音などの網でない部品
+			const bool bVis = !A->IsHidden() && C->IsVisible() && !C->bHiddenInGame;
+			const bool bCol = A->GetActorEnableCollision() && C->GetCollisionEnabled() != ECollisionEnabled::NoCollision;
+			const UStaticMesh* Mesh = SM ? SM->GetStaticMesh() : nullptr;
+			int32 Tris = 0;
+			if (Mesh && Mesh->GetRenderData() && Mesh->GetRenderData()->LODResources.Num() > 0) { Tris = Mesh->GetRenderData()->LODResources[0].GetNumTriangles(); }
+			FString Mats;
+			for (int32 i = 0; i < NM; ++i)
+			{
+				UMaterialInterface* M = C->GetMaterial(i);
+				const UMaterial* B = M ? M->GetBaseMaterial() : nullptr;
+				Mats += (i ? TEXT(";") : TEXT("")) + (M ? M->GetName() : FString(TEXT("-")));
+				if (M && B && B != M) { Mats += TEXT("<") + B->GetName(); }
+			}
+			const FVector O = C->Bounds.Origin, E = C->Bounds.BoxExtent;
+			L.Add(FString::Printf(TEXT("P|%d|%d|%s|%s|%s|%d|%d|%.2f,%.2f,%.2f|%.2f,%.2f,%.2f|%s|%s"), bVis ? 1 : 0, bCol ? 1 : 0, *A->GetName(), *C->GetClass()->GetName(),
+			                      Mesh ? *Mesh->GetName() : TEXT("-"), Tris, ISM ? ISM->GetInstanceCount() : 1,
+			                      O.X / 100.0, -O.Y / 100.0, O.Z / 100.0, E.X / 100.0, E.Y / 100.0, E.Z / 100.0, *Mats, *Tags.TrimEnd()));
+			++NAll;
+			NVis += bVis ? 1 : 0;
+		}
+	}
+	const FString File = FPaths::ProjectSavedDir() / FString::Printf(TEXT("XGearAuto/ccparts_%d.txt"), Id);
+	const bool bOk = FFileHelper::SaveStringArrayToFile(L, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-PARTS] xgear.CCPartCensus %d: 網の部品 %d（見えている %d）→ %s = %s"), Id, NAll, NVis, *File, bOk ? TEXT("✅") : TEXT("🔴 書けない"));
+}
 static float GXGearCCSlopeLook = 6.f;
 static FAutoConsoleVariableRef CVarXGearCCSlopeLook(TEXT("xgear.CCSlopeLook"), GXGearCCSlopeLook,
 	TEXT("CC 坂の周回（段 10）: 追従の先読み m（既定 6。9 = 盤面 A の経路のリグと同じ = 角を切ってサブ拠点の遮蔽の角を擦った）"));
@@ -654,6 +704,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		if (GXGearCCSight > 0 && !SightDone.Contains(GXGearCCSight)) { SightDone.Add(GXGearCCSight); ProbeSight(); }
 	}
 	View->TickViewMats(DeltaSeconds);
+	{
+		// 🔴 β 橋と撮影: 部品の洗い出し = 値が変わった次のフレームで書く（その刻みの切り替え = 橋の姿・資産のビット が見えに配られた後）
+		static int32 CensusSeen = 0, CensusWait = -1;
+		if (bFirstTickDone && GXGearCCPartCensus != CensusSeen) { CensusSeen = GXGearCCPartCensus; CensusWait = (CensusSeen > 0) ? 3 : -1; }
+		if (CensusWait > 0) { --CensusWait; }
+		else if (CensusWait == 0) { CensusWait = -1; XGearCCPartCensusDump(GetWorld(), CensusSeen); }
+	}
 	if (FrameCam)
 	{
 		// 🔴 L-A: 空撮の框（框のカメラ）にも L-A の後処理を掛ける（自機のカメラの経路を通らない = 掛けないと v3・真上だけ前の見えになる）
