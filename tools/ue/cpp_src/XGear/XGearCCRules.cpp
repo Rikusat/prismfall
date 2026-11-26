@@ -958,6 +958,43 @@ void UXGearCCRules::TickTest()
 		}
 		return;
 	}
+	if (GXGearCCRuleTest == 22 && InPlay())
+	{
+		// 台本 22（β F3 の続き・監査役 J-2）: A のオペレーターを、南の途切れ目（270°）を繋ぐ梁の真上（盤面 0, −78 = 輪の芯）へ、
+		//   高い床（可動橋の床板 = 床 + 19 m）から飛んで来た姿（飛行中・EN 0・基準の床 = 床 + 19 m）で置く → すぐ自動で近い足場を探して降りる。
+		//   ✅ = 降りた 1・梁の輪（r 75〜81 m）の外。陰性対照 = xgear.CCFlyOverhead 0（梁の箱の上で降下が止まったまま = 降りた 0・高さ z ≒ 12.4 m）
+		AXGearCCPawn* O = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 0 && P->RoleIdx == 3) { O = P; break; } } }
+		if (!O || !O->Move) { return; }
+		const float T = GS->Elapsed();
+		UXGearCCMovement* M = O->Move;
+		O->SetDrive(0.f, 0.f, true);
+		M->bSkillAlt = false;
+		if (TestStep == 0 && T >= 3.f)
+		{
+			O->PlaceAt(FVector2D(0.f, -78.f), 90.f);
+			FVector L = O->GetActorLocation();
+			const float FloorZ = float(L.Z) - M->HoverCm() - M->HalfHeightCm;
+			L.Z += 1500.;
+			O->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			M->bFlying = true; M->bAutoLand = false; M->bFlyDesc = false; M->bFlyGraced = true; M->FlyGraceT = 0.f; M->FlyAutoT = 0.f; M->bDropping = false;
+			M->FlyBaseZCm = FloorZ + 1900.f;
+			M->FlyEN = 0.f;
+			TestStartCm = L;
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22: 置いた（盤面 0, −78・床 z %.2f m・機体 z %.2f m・基準の床 z %.2f m・EN 0・飛行中）"), T, FloorZ / 100.f, float(L.Z) / 100.f, M->FlyBaseZCm / 100.f);
+		}
+		const int32 Slot = FMath::FloorToInt(T * 2.f);
+		if (Slot != TestSlot && TestStep >= 1 && T < 40.f)
+		{
+			TestSlot = Slot;
+			const FVector2D Mp = O->MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 梁の上: 飛んでいる %d・降下 %d・自動 %d・機体 z %.2f m・盤面 %.1f, %.1f（中心から %.1f m）・下に床 %d ｜ 降りた %d・自動で探した %d・やめた %d・引っ掛かりから戻した %d"), T,
+			       M->bFlying ? 1 : 0, M->bFlyDesc ? 1 : 0, M->bAutoLand ? 1 : 0, float(O->GetActorLocation().Z) / 100.f, Mp.X, Mp.Y, float(Mp.Size()), M->bFlyFloor ? 1 : 0,
+			       M->FlyLands, M->FlyAutoFinds, M->FlyAutoGiveUps, M->FlyUnstucks);
+		}
+		return;
+	}
 	if (GXGearCCRuleTest == 8 && InPlay())
 	{
 		// 台本 8（スキル 波 3 = オペレーター）: コアの内部に A のオペレーター（O）と B の 2 機（B0・B1）。xgear.CCEndgameSec 60 と一緒に回す（60 秒から終盤）

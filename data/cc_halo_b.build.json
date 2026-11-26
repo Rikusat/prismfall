@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "2bb8aa5636a8cbb1a50007f4258be0fc9ec8865d462a81d97e7b62864318c104",
+ "input_digest": "b8677efad8b7d385edafeb8bdb0ec089f59e107b7f4cd98c879d5b41a2d9ef19",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -8601,23 +8601,23 @@
   "s9_bridge": {
    "bit": 67108864,
    "cls": "PH_STONE",
-   "default": false,
+   "default": true,
    "tag": "CC_KIT_BOARD"
   },
   "s9_halo": {
    "bit": 134217728,
    "cls": "BRIDGE",
-   "default": false,
+   "default": true,
    "tag": "CC_KIT_AQUEDUCT"
   },
   "s9_plinth": {
    "bit": 268435456,
    "cls": "PH_SOLID",
-   "default": false,
+   "default": true,
    "tag": "CC_KIT_BOARD"
   }
  },
- "default_mask": 1136619767,
+ "default_mask": 1606381815,
  "mat_only": {
   "GRASS": {
    "base": [
@@ -44308,6 +44308,15 @@
    "H": 0.9769743382930756,
    "tris": 10143,
    "sha": "bb9d60be1f9f1755804eeb078d47dce0b0c29af7f07743d70ed28388ea37eb30"
+  },
+  "CC_HALO_LANTERN_01": {
+   "group": "halo",
+   "file": "assets/ai_processed/cc_kit/CC_HALO_LANTERN_01_ai.glb",
+   "L": 0.5239980816841125,
+   "T": 0.5201593339443207,
+   "H": 0.9808169901371002,
+   "tris": 8954,
+   "sha": "672d5f5cc304e759cffda9db1cd5c861792bcfeaad9e461fbae089698a5a5079"
   },
   "CC_HALO_PILLAR_01": {
    "group": "halo",

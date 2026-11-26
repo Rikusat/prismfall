@@ -48,8 +48,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 412,
-  "total_bytes": 11294096164
+  "count": 413,
+  "total_bytes": 11302433132
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -817,6 +817,14 @@
    "sha256": "9d8366e26dc07cd0ca2f94477aa7a638ded160baa670d28bcd9456bd72befa2c",
    "head_sha256": "f75a608988db2ff97026519ea4b8200e7d1ec900ceb1e65fb5088b788131cede",
    "tail_sha256": "c66c32d6395675e37a092c6baaf4fc6f15e7ec84f719ba3716bb36aa6d5fc771",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/halo/CC_HALO_LANTERN_01.glb": {
+   "bytes": 8336968,
+   "sha256": "5630334f12fc40fa458a7345d84f123bde3ed906a648ce532cfe9b5699d90117",
+   "head_sha256": "83412845cc892d311f9bcdba8c7cff672fa53557960c360d98ef053163632a43",
+   "tail_sha256": "975a3989232c256e4ea6f128d846f9e6e185b2012ade94d4ce1d3de01bb0fdc8",
    "class": "archive",
    "recover": "ai_studio"
   },

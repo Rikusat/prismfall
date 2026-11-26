@@ -241,6 +241,28 @@ bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ
 	return true;
 }
 
+// 🔴 β F3 の続き（2026-11-26・監査役 J-2 = 組んだ下書きが既定になった = ハローの梁の当たりの箱が既定で有効）:
+//    床の読み（Visibility の線）は箱（機体だけを止める・物の種類 Destructible）を抜ける = 梁の真下の道を「降りてよい床」と読む → 梁より上から降りると箱の上で降下が止まる
+//    （自動の着地の降下には諦める道が無い = 動けなくなる）。降りる柱（今の高さ → 床）に梁の箱が在る点は「降りてよい床」に数えない。
+//    形 = 機体の足跡がどの向きでも入る箱（半径 = 半長と半幅の対角 + 10 cm）・高さは機体の半高。物の種類 Destructible のうち印 CC_HALOCOL の箱だけ（カメラの柱は前のまま数えない）。
+//    箱の当たりが無効（xgear.CCKitAsset で 2^27 を切）のときは何にも当たらない = 前と同じ。切る = xgear.CCFlyOverhead 0（サーバーとクライアントの両方に）
+static int32 GXGearCCFlyOverhead = 1;
+static FAutoConsoleVariableRef CVarXGearCCFlyOverhead(TEXT("xgear.CCFlyOverhead"), GXGearCCFlyOverhead,
+	TEXT("CC 飛行（β F3 の続き・監査役 J-2）: 1 = 降りる柱にハローの梁の当たりの箱が在る点は「降りてよい床」に数えない（既定）/ 0 = 前（梁の真下の道へ上から降りると箱の上で止まる = 陰性対照）。サーバーとクライアントで同じ値に"));
+static bool XGearCCFlyBeamInColumn(const UWorld* W, const AActor* Self, const FVector& P, float FloorZCm, float HalfLenCm, float HalfWidCm, float HalfHeightCm)
+{
+	if (!W) { return false; }
+	const float Rh = FMath::Sqrt(HalfLenCm * HalfLenCm + HalfWidCm * HalfWidCm) + 10.f;
+	const float EndZ = FloorZCm + HalfHeightCm + 5.f;
+	if (P.Z <= EndZ + 1.f) { return false; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_Destructible);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyBeam), false, Self);
+	FHitResult H;
+	if (!W->SweepSingleByObjectType(H, P, FVector(P.X, P.Y, EndZ), FQuat::Identity, Obj, FCollisionShape::MakeBox(FVector(Rh, Rh, HalfHeightCm)), Q)) { return false; }
+	return H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CC_HALOCOL"));
+}
+
 bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) const
 {
 	// その点の足元 9 点が全部床 + 前後左右 3 m の 4 点も床で、高さの差が 0.6 m の内
@@ -252,6 +274,7 @@ bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) c
 		const FFloor G = SampleFloor(P + FVector(Off[i][0], Off[i][1], 0.f), YawDeg);
 		if (G.NHit < 5 || FMath::Abs(G.Z - F.Z) > 60.f) { return false; }
 	}
+	if (GXGearCCFlyOverhead != 0 && XGearCCFlyBeamInColumn(GetWorld(), GetOwner(), P, F.Z, HalfLenCm, HalfWidCm, HalfHeightCm)) { return false; }   // 🔴 監査役 J-2: 降りる柱に梁の箱
 	OutZ = F.Z;
 	return true;
 }
