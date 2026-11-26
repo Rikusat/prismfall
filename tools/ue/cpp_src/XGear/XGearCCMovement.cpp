@@ -1500,6 +1500,10 @@ void UXGearCCMovement::StepOnce(float Dt)
 				{
 					// 🔴 監査役 J-2 の残り: 自動の降下が 8 秒たっても着かない（何かの上で止まっている）= やめて上がり直し、探し直す（動けないままにしない）
 					bFlyDesc = false; bAutoLand = false; FlyAutoT = 0.f; FlyGraceT = 0.5f; ++FlyAutoGiveUps;
+					// 🔴 中間の監査（直す物 1）: 止めた物が梁の箱でないと、次の刻みで「降りてよい床」と読んで同じ柱へ降り直す（今度は自動でない = 8 秒の時計が掛からない）
+					//    → 諦めたその刻みで別の足場を探して向かう（候補は今の位置から 5 m 以上離れる = 同じ柱に戻らない）
+					FVector2D Pt2;
+					if (FlyFindLanding(Cur, Pt2)) { bAutoLand = true; LandXCm = float(Pt2.X); LandYCm = float(Pt2.Y); ++FlyAutoFinds; }
 				}
 				else if (Cur.Z <= FlyBaseZCm + HoverCm() + HalfHeightCm + 6.f)
 				{

@@ -967,7 +967,7 @@ void UXGearCCRules::TickTest()
 		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 0 && P->RoleIdx == 3) { O = P; break; } } }
 		if (!O || !O->Move)
 		{
-			if (TestStep == 0) { ++TestStep; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 22: A のオペレーターの bot が居ない = 何も測っていない（xgear.CCMatch 1 と bot の編成を確かめる）")); }
+			if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 22: A のオペレーターの bot が居ない = 何も測っていない（xgear.CCMatch 1 と bot の編成を確かめる）")); }   // 段は進めない（bot が後から現れたら「置いた」から始まる）
 			return;
 		}
 		const float T = GS->Elapsed();
@@ -1017,7 +1017,7 @@ void UXGearCCRules::TickTest()
 				}
 			} } }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 走査: 梁の輪の上の出発点 %d（列 2 × 1° 刻み × 高さ 2）→ 足場が見つかった %d・降り始める位置（点の 1 m 手前）の柱に梁の箱 %d %s ｜ 最初の 1 つ: 出発 盤面 %.1f, %.1f → 降り始め %.1f, %.1f（余白の定数 %.0f cm）"), T,
-			       NFrom, NFound, NBlock, NBlock == 0 ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y, UXGearCCMovement::FlyBeamMarginCm);
+			       NFrom, NFound, NBlock, (NBlock == 0 && NFound > 0) ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y, UXGearCCMovement::FlyBeamMarginCm);
 		}
 		if (TestStep == 2 && T >= 16.f)
 		{
@@ -1043,10 +1043,39 @@ void UXGearCCRules::TickTest()
 				}
 			} } }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 走査 2: 梁の輪のすぐ内と外の出発点 %d（r 72 / 84 × 1° 刻み × 高さ 2）→ 足場が見つかった %d・そこまでの水平の道が梁の箱を横切る %d %s ｜ 最初の 1 つ: 出発 盤面 %.1f, %.1f → 点 %.1f, %.1f"), T,
-			       NFrom, NFound, NCross, NCross == 0 ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y);
+			       NFrom, NFound, NCross, (NCross == 0 && NFound > 0) ? TEXT("✅") : TEXT("🔴"), FirstFrom.X, FirstFrom.Y, FirstPt.X, FirstPt.Y);
 		}
+		// 🔴 中間の監査（判断できない 3）: 足した枝 2 つの陽性対照（走査は枝を通らない）
+		//   枝 1（18 秒）= 梁の真上で「自動の着地・着地の点 = 今の位置（梁の真下の道）」を直に入れる → 到着の柱の確かめが梁を見つけて降下に入らず探し直す（やめた +1）→ 別の足場へ降りる
+		//   枝 2（28 秒）= 梁の真上で「自動の降下中」を直に入れる → 梁の箱の上で止まる → 8 秒で諦めて（やめた +1）その刻みで別の足場を探し、降りる
+		if ((TestStep == 3 && T >= 18.f) || (TestStep == 5 && T >= 28.f))
+		{
+			const bool bBranch2 = (TestStep == 5);
+			O->PlaceAt(FVector2D(0.f, -78.f), 90.f);
+			FVector L = O->GetActorLocation();
+			const float FloorZ = float(L.Z) - M->HoverCm() - M->HalfHeightCm;
+			L.Z += 1500.;
+			O->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			M->bFlying = true; M->bAutoLand = true; M->bFlyDesc = bBranch2; M->bFlyGraced = true; M->FlyGraceT = 0.f; M->FlyAutoT = 0.f; M->bDropping = false;
+			M->FlyBaseZCm = FloorZ;
+			M->LandXCm = float(L.X); M->LandYCm = float(L.Y);
+			TestStartCm = FVector(float(M->FlyAutoGiveUps), float(M->FlyLands), 0.f);
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 枝 %d: 梁の真上に置いた（自動の着地%s・着地の点 = 梁の真下の道）"), T, bBranch2 ? 2 : 1, bBranch2 ? TEXT("・降下中") : TEXT(""));
+		}
+		if ((TestStep == 4 && T >= 27.5f) || (TestStep == 6 && T >= 46.f))
+		{
+			const bool bBranch2 = (TestStep == 6);
+			const int32 dG = M->FlyAutoGiveUps - int32(TestStartCm.X), dL = M->FlyLands - int32(TestStartCm.Y);
+			const FVector2D Mp2 = O->MapXY();
+			const bool bOk = dG >= 1 && dL >= 1 && !M->bFlying && (Mp2.Size() > 81.3f + 2.f || Mp2.Size() < 74.7f - 2.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 22 枝 %d の結果: やめた +%d・降りた +%d・飛んでいる %d・盤面 %.1f, %.1f（中心から %.1f m = 梁の輪 74.7〜81.3 m の外）%s"), T,
+			       bBranch2 ? 2 : 1, dG, dL, M->bFlying ? 1 : 0, Mp2.X, Mp2.Y, float(Mp2.Size()), bOk ? TEXT("✅") : TEXT("🔴"));
+			++TestStep;
+		}
+		if (TestStep >= 4 && TestStep <= 6) { M->FlyEN = 100.f; }   // 枝の間は EN 切れを混ぜない
 		const int32 Slot = FMath::FloorToInt(T * 2.f);
-		if (Slot != TestSlot && TestStep >= 1 && T < 40.f)
+		if (Slot != TestSlot && TestStep >= 1 && T < 14.f)
 		{
 			TestSlot = Slot;
 			const FVector2D Mp = O->MapXY();

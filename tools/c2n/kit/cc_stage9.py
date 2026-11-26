@@ -768,6 +768,176 @@ def plinth(B, A, lines, rep):
 
 
 # ================================================================ 入口
+# ================================================================ 可動橋の葉の一式（Ric 2026-11-26 段 3 = 前回の見えの監査の弱点「縞の板・黒い角棒・無地の箱」）
+#   葉の桁（両縁の低い壁 1.2 m・類 BR_<名>_LEAF の中の箱 = 仮の形の縞の板）→ 棚の腰壁 CC_WAISTWALL_01 を並べる（葉と一緒に回る = CCK_MOVE_<名>_LEAF）。
+#     当たりは前の箱のまま（類 BR_<名>_LEAF は変えない）。見え = 桁の箱の三角形を除いた残りの写し PXA_S9_LEAF_BR_<名>_LEAF（2^26 が入のときだけ出す）+
+#     前の残りの写し PXA_S6_LEAF_BR_<名>_LEAF は 2^26 が入なら隠す（CCK_PXOFF）。◎ 桁の内の面（道の側）= 当たりの面 ± 10 cm（cc_face_fit の作法）。
+#   軌条（類 BR_<名>_LEAFV の中の黒い角棒 0.24 × 0.12 m）→ 手続きの軌条（底の板 + 腹 + 頭 = 高さは前と同じ 0.12 m・鋼の色）+ 枕の板（1.25 m ごと・床板に沿う薄い板）。
+#     前の残りの写し PXA_S6_LEAF_BR_<名>_LEAFV（軌条だけが残っている）は 2^26 が入なら隠す。
+#   葉の床板 = 残りの写しに C++ が床の材（_FLR = UE の材・前から）を掛ける（CCK_PXOF_<元の類> の印で拾う）= 桁を除いた写しにも同じ材が掛かる。
+#   🔴 2^26（s9_bridge）は 2^25（可動橋の資産）と一緒に使う（2^25 を切って 2^26 だけ入れると、元の類と新しい写しが重なる）。
+KEY_GIRDER = "CC_WAISTWALL_01"
+GIRDER_T, GIRDER_H = 0.5, 1.2           # 桁の箱（厚 0.5 × 高 1.2 m = design_c2p の tb_parapet）
+RAIL_H = 0.12                           # 軌条の頭の高さ（前の角棒と同じ = 浮きの高さ 0.15 m より低い）
+TIE_STEP, TIE_HALF_W, TIE_HALF_L, TIE_T = 1.25, 1.9, 0.11, 0.03
+RAIL_MAT_CLS = "TRIM"                   # 軌条の材 = 類 TRIM（水道橋の縁取りの淡い石と金属 = L-A の構造物の材）。前 = 類 BR_<名>_LEAFV の暗い砲金（「黒い角棒」）。見えの仮の形は元の類の材を借りる作り（18 の place_px）
+TIE_MAT_CLS = "PLAZA"                   # 枕の板の材 = 類 PLAZA（暗い磨いた石）
+
+
+def leaf_pre(B, s6res, K):
+    """書き出しの前: 桁の資産の置き方（インスタンス）・桁を除いた葉の写し・軌条と枕の板の類を作る。戻り = {"instances", "classes": {類: {...}}, "pxoff": {類: [種類]}, "lines", "report"}"""
+    import cc_face_fit as FF
+    T = sys.modules.get("c2p_tools")
+    dm = getattr(B, "_design_mod", None)
+    obs = getattr(B, "obox_rec", None) or []
+    bridges = getattr(B, "bridges", None) or []
+    out = {"instances": [], "classes": {}, "pxoff": {}, "lines": [], "report": {"girder": [], "rail": []}}
+    if not bridges or dm is None or T is None or not s6res:
+        return out
+    P = dm.P
+    lines, rep = out["lines"], out["report"]
+    ph_ = float(P["tb_parapet"]) / 2.0
+    assert abs(2 * ph_ - GIRDER_H) < 1e-6, "🔴 段 3: 桁の高さが設計（tb_parapet）と違う"
+    tris_g, e_g, _c = S2.local(KEY_GIRDER)
+    uH = GIRDER_H / e_g[2]
+    dev_all, neg_done = [], False
+    for br in bridges:
+        nm = br["name"]
+        g = dm.bridge_geom(br["ang"])
+        hinge, vax = g["hinge"], g["v"]
+        cls, clsv = "BR_%s_LEAF" % nm, "BR_%s_LEAFV" % nm
+        gird = [o for o in obs if o.get("cls") == cls and abs(o["h"][2] - ph_) < 1e-6 and abs(min(o["h"][0], o["h"][1]) - GIRDER_T / 2.0) < 1e-6]
+        if len(gird) != 8:
+            raise SystemExit("🔴 段 3: 葉 %s の桁の箱 %d ≠ 8（主部 2・先の部 2・採取台の肩 2・採取台の脇 2）= 設計が変わった = 建てない" % (nm, len(gird)))
+        drop = set(s6res["drop"].get(cls, set()))
+        n_piece = 0
+        for gi, o in enumerate(gird):
+            along_u = o["h"][0] >= o["h"][1]
+            a_long, a_th = (o["u"], o["v"]) if along_u else (o["v"], o["u"])
+            Len, th_half = 2.0 * (o["h"][0] if along_u else o["h"][1]), (o["h"][1] if along_u else o["h"][0])
+            # 触れる面 = 道の側: 脇の桁（長手 = 葉の向き）は葉の芯の線の側 / 肩（長手 = 横）は採取台の側（+u = 葉の先の向き）
+            if along_u:
+                d = sum((o["c"][q] - hinge[q]) * vax[q] for q in range(3))
+                tdir = tuple(-x for x in a_th) if d > 0 else tuple(a_th)
+            else:
+                tdir = tuple(a_th)
+            slot = ("胸壁", Len, GIRDER_T, GIRDER_H, 1)
+            f = FF.fit(tris_g, e_g, slot, S2._MAPS, KEY_GIRDER)
+            face = "+T" if "+T" in f["face"] else "-T"
+            Lp = Len / f["n"]
+            med = S2.face_meds(KEY_GIRDER, GIRDER_H, Lp)[face]
+            y_face = (e_g[1] / 2.0 - med * e_g[1]) * uH
+            Lhat = a_long
+            tb = _t_board6(Lhat, o["w"])
+            sgn = 1.0 if face == "+T" else -1.0
+            if sum(a * b_ for a, b_ in zip(tb, tdir)) * sgn < 0:
+                Lhat = tuple(-x for x in a_long)
+            tb = _t_board6(Lhat, o["w"])
+            assert sum(a * b_ for a, b_ in zip(tb, tdir)) * sgn > 0.999, "🔴 段 3: 桁の触れる面が道の側へ向かない（%s・%d）" % (nm, gi)
+            face_pt = tuple(o["c"][q] + tdir[q] * th_half for q in range(3))          # 当たりの面（道の側）の芯
+            for j in range(f["n"]):
+                t = (j + 0.5) * Lp - Len / 2.0
+                ctr = tuple(o["c"][q] + a_long[q] * t + tdir[q] * (th_half - y_face) for q in range(3))
+                i = S5.inst_axes(K_BRIDGE, KEY_GIRDER, "girder_%s_%d_%02d" % (nm, gi, j), ctr, Lhat, o["w"], f["kL"] * uH, uH, uH)
+                i["move"] = "%s_LEAF" % nm
+                out["instances"].append(i)
+                n_piece += 1
+                # ◎ 置いた後の頂点で測り直す: 道の側の面 − 当たりの面（帯 床板 +0.15〜+1.01 m・面の 3 m 外から見た最初の見え・+ = 見えが当たりより内）
+                Wt = S5.world_tris(i)
+                rel = Wt - np.asarray(face_pt)
+                dd = rel @ np.asarray(tdir)
+                tt_ = rel @ np.asarray(a_long) - t
+                zz = (Wt - (np.asarray(o["c"]) - np.asarray(o["w"]) * ph_)) @ np.asarray(o["w"])
+                dv = _face_rows(np.stack([tt_, 3.0 - dd, zz], 2), Lp, GIRDER_H, BAND_HI)
+                dev_all.append(dv)
+                if not neg_done:
+                    neg_done = True
+                    dvn = _face_rows(np.stack([tt_, 3.0 - (dd + 0.15), zz], 2), Lp, GIRDER_H, BAND_HI)      # 陰性対照 = 道の側へ 0.15 m ずらした写し
+                    sn_ = _stats(dvn)
+                    rep["girder_neg"] = sn_
+                    lines.append("[S9-GIRDER] 陰性対照（1 個を道の側へ 0.15 m ずらす）: p5 %+.1f / p95 %+.1f cm → %s" % (sn_["p5"], sn_["p95"], "外れた ✅（物差しが効く）" if not sn_["pass"] else "🔴 通った = 物差しを信じない"))
+                    if sn_["pass"]:
+                        raise SystemExit("🔴 段 3: 桁の物差しの陰性対照が通った = 物差しを信じない")
+            S5._box_tri_check(B.M[cls], {"cls": cls, "name": "桁 %d" % gi}, o["i0"], o["i1"], S5._in_obox(o))
+            drop.update(range(o["i0"], o["i1"]))
+            rep["girder"].append({"bridge": nm, "box": gi, "len": Len, "n": f["n"], "kL": f["kL"], "face": face, "along": "u" if along_u else "v"})
+        # ---- 桁を除いた葉の写し（2^26 が入のときだけ出す）
+        m0 = B.M[cls]
+        name9 = "PXA_S9_LEAF_%s" % cls
+        m9 = K.G.Mesh(name9)
+        ntri = len(m0.I) // 3
+        for t_ in range(ntri):
+            if t_ not in drop:
+                m9.tri_flat(*(m0.P[m0.I[3 * t_ + k_]] for k_ in range(3)))
+        B.M[name9] = m9
+        out["classes"][name9] = {"src": cls, "move": "%s_LEAF" % nm, "tris": len(m9.I) // 3, "src_tris": ntri, "dropped": len(drop), "inherit": "PXA_S6_LEAF_%s" % cls}
+        out["pxoff"]["PXA_S6_LEAF_%s" % cls] = [K_BRIDGE]
+        # ---- 軌条（前の角棒の箱の場所へ: 底の板 + 腹 + 頭）と枕の板
+        rails = [o for o in obs if o.get("cls") == clsv and abs(o["h"][1] - 0.12) < 1e-6 and abs(o["h"][2] - 0.06) < 1e-6]
+        if len(rails) != 4:
+            raise SystemExit("🔴 段 3: 葉 %s の軌条の箱 %d ≠ 4 = 設計が変わった = 建てない" % (nm, len(rails)))
+        nr, nt = "PXA_S9_RAIL_BR_%s" % nm, "PXA_S9_TIE_BR_%s" % nm
+        mr, mt = K.G.Mesh(nr), K.G.Mesh(nt)
+        n_tie = 0
+        for o in rails:
+            u_, v_, w_ = o["u"], o["v"], o["w"]
+            p0 = tuple(o["c"][q] - w_[q] * o["h"][2] for q in range(3))            # 床板の上面の上の軌条の芯
+            hu = o["h"][0]
+            for (zc, hv_, hw_) in ((TIE_T + 0.0075, 0.075, 0.0075), (TIE_T + 0.0375, 0.016, 0.0225), (TIE_T + 0.075, 0.04, 0.015)):      # 底の板 / 腹 / 頭（頂 = 0.12 m）
+                T.obox(mr, tuple(p0[q] + w_[q] * zc for q in range(3)), u_, v_, w_, hu, hv_, hw_)
+            d = sum((o["c"][q] - hinge[q]) * vax[q] for q in range(3))
+            if d > 0:
+                # 枕の板は軌条 2 本に 1 列（+ の側の軌条から葉の芯へ 1.5 m = 2 本の真ん中）
+                sgv = 1.0 if sum(v_[q] * vax[q] for q in range(3)) > 0 else -1.0
+                k_ = TIE_STEP / 2.0
+                while k_ < 2.0 * hu - 0.2:
+                    cc_ = tuple(p0[q] + u_[q] * (k_ - hu) - v_[q] * sgv * abs(d) + w_[q] * (TIE_T / 2.0) for q in range(3))
+                    T.obox(mt, cc_, u_, v_, w_, TIE_HALF_L, TIE_HALF_W, TIE_T / 2.0)
+                    n_tie += 1
+                    k_ += TIE_STEP
+        B.M[nr], B.M[nt] = mr, mt
+        out["classes"][nr] = {"src": clsv, "move": "%s_LEAF" % nm, "tris": len(mr.I) // 3, "inherit": "PXA_S6_LEAF_%s" % clsv, "mat_cls": RAIL_MAT_CLS}
+        out["classes"][nt] = {"src": clsv, "move": "%s_LEAF" % nm, "tris": len(mt.I) // 3, "inherit": "PXA_S6_LEAF_%s" % clsv, "mat_cls": TIE_MAT_CLS}
+        out["pxoff"]["PXA_S6_LEAF_%s" % clsv] = [K_BRIDGE]
+        rep["rail"].append({"bridge": nm, "rails": len(rails), "ties": n_tie, "rail_tris": len(mr.I) // 3, "tie_tris": len(mt.I) // 3})
+        lines.append("[S9-GIRDER] %s: 桁の箱 8（三角形 %d を見えから除く）→ %s × %d 個（× %.3f・1 個 %.2f〜%.2f m）・葉と一緒に回る ｜ 残りの写し %s 三角形 %d（元 %d）｜ 軌条 4 本（底の板 + 腹 + 頭・頂 %.2f m）%d 三角形・枕の板 %d 枚"
+                     % (nm, len(drop) - len(s6res["drop"].get(cls, set())), KEY_GIRDER, n_piece, uH, min(r_["len"] / r_["n"] for r_ in rep["girder"] if r_["bridge"] == nm),
+                        max(r_["len"] / r_["n"] for r_ in rep["girder"] if r_["bridge"] == nm), name9, len(m9.I) // 3, ntri, RAIL_H, len(mr.I) // 3, n_tie))
+    st = _stats(np.concatenate(dev_all))
+    rep["girder_ruler"] = st
+    lines.append("[S9-GIRDER] ◎ 桁の道の側の面 − 当たりの面（置いた後の頂点・帯 床板 +%.2f〜+%.2f m・%d 個・+ = 見えが当たりより内）: p5 %+.1f / p50 %+.1f / p95 %+.1f cm・平均 %.1f・欠け %.1f%% %s"
+                 % (BAND_LO, BAND_HI, len(dev_all), st["p5"], st["p50"], st["p95"], st["mean"], 100 * st["miss"], "✅" if st["pass"] else "🔴"))
+    if not st["pass"]:
+        print("\n".join(lines))
+        raise SystemExit("🔴 段 3: 桁が物差し（±10 cm）の外 = 建てない")
+    return out
+
+
+def _t_board6(Lhat, Hhat):
+    import cc_stage6 as S6
+    return S6._t_board(Lhat, Hhat)
+
+
+def leaf_flags(classes, pre):
+    """類の表へ: 新しい写し（PXA_S9_*）= 元にする写しの印を継ぐ + ビット 2^26・葉と動く ｜ 前の写し = 2^26 が入なら隠す"""
+    for c_, v_ in (pre.get("classes") or {}).items():
+        if c_ not in classes:
+            continue
+        inh = classes.get(v_["inherit"]) or classes.get(v_["src"]) or {}
+        classes[c_].update({k_: inh[k_] for k_ in ("base", "rough", "metal", "emis", "ek", "nanite", "shadow", "tag") if k_ in inh})
+        classes[c_].update({"collide": False, "walk": False, "px": "PXA", "slot_kind": K_BRIDGE, "move": v_["move"], "pxof": v_["src"], "movable": True, "s9_leaf_of": v_["src"]})
+        classes[c_].pop("placeholder", None)
+        if v_.get("mat_cls"):
+            mc_ = classes.get(v_["mat_cls"]) or {}
+            classes[c_].update({k_: mc_[k_] for k_ in ("base", "rough", "metal", "emis", "ek") if k_ in mc_})
+            classes[c_].update({"mat_cls": v_["mat_cls"], "pxof": v_["mat_cls"]})      # 軌条・枕の板 = 借りる類の材（葉の縞・床の材の差し替えには乗らない）
+        else:
+            classes[c_]["mat_cls"] = v_["src"]     # 葉の写し = 元の類の材（C++ が床の材 _FLR へ差し替える）
+    for c_, offs in (pre.get("pxoff") or {}).items():
+        if c_ in classes:
+            classes[c_]["pxoff"] = sorted(set(list(classes[c_].get("pxoff") or []) + list(offs)))
+
+
 def build(B, A, inst_before):
     """設計 B・資産の寸法 A・ほかの段のインスタンス（梁の実物）→ {"instances", "halo_col", "lines", "report"}"""
     lines, rep = [], {}

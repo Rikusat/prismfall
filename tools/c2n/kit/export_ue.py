@@ -848,6 +848,11 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     for c_, v_ in s6rest.items():
         print("[CC-KIT] 類 %s（資産のときだけ出す手続きの形・元 = 類 %s%s）: 三角形 %d（%s の %d − 資産へ替えた形 %d）" % (
             c_, v_["src"], "・葉と動く" if v_.get("move") else "", v_["tris"], v_["src"], v_["src_tris"], v_["dropped"]))
+    # 🔴 β 夜 段 3（Ric 2026-11-26）: 可動橋の葉の一式（桁 = 棚の腰壁・軌条 = 手続きの形・桁を除いた葉の写し）= 書き出しの前に類を作る（ビット 2^26）
+    import cc_stage9 as _S9L
+    s9leaf = _S9L.leaf_pre(B, s6res, K) if s6res else {"instances": [], "classes": {}, "pxoff": {}, "lines": [], "report": {}}
+    for ln_ in s9leaf["lines"]:
+        print(ln_)
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -961,6 +966,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         # 🔴 C-4H 段 6: 類 BR_*_LEAF(V) = s6_leaf のビットが切のときだけ出す（当たりは前のまま）/ PH_STONE・PXA_S5_STONE_PH_STONE = s6_support が入なら隠す（CCK_PXOFF）/
         #    残りの写し PXA_S6_* = 元の類の材・群れ・影（葉の写しは葉と動く = move・pxof）
         S6.class_flags(classes, s6res, s6rest)
+        _S9L.leaf_flags(classes, s9leaf)      # 🔴 段 3: S6 の写しの印を継いでから（PXA_S9_* = 2^26・前の写しは 2^26 が入なら隠す）
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():
@@ -1055,7 +1061,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         print(ln)
     n9i, n9c = S9.mark_hide(inst, classes)
     print("[S9] 前の柱・台座の見えに「新しいビットが入なら隠す」印: インスタンス %d（%s）・類 %d" % (n9i, "・".join(S9.HIDE_KINDS), n9c))
-    inst = inst + s9res["instances"]
+    inst = inst + s9res["instances"] + s9leaf["instances"]
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
     kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})

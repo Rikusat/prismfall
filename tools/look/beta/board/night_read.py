@@ -231,7 +231,8 @@ def main():
                         continue
                     Lb, ab_, bb_, _ = lab(bg)
                     de = float(np.sqrt((Lb[m_].mean() - Lb[ring].mean()) ** 2 + (ab_[m_].mean() - ab_[ring].mean()) ** 2 + (bb_[m_].mean() - bb_[ring].mean()) ** 2))
-                    line_rows[(fr, mk, t)] = (de, int(m_.sum()), float((Lb[m_] >= 96.0).mean() * 100.0), float(Lb[m_].mean() - Lb[ring].mean()))
+                    # 🔴 窓の中の白飛び = 255 に張り付いた成分の割合（L* ≥ 96 で数えると、白い線の L* 94.9〜95.6 → 95.4〜96.0 の 0.5 の動きが「0% → 17〜50%」に見えた = 境目をまたぐだけ・nline2）
+                    line_rows[(fr, mk, t)] = (de, int(m_.sum()), float((bg[m_] >= 254.0).mean() * 100.0), float(Lb[m_].mean() - Lb[ring].mean()), float(np.median(Lb[m_])))
     by = {(r["frame"], r["t"]): r for r in rows}
 
     # ---- 判定
@@ -270,7 +271,7 @@ def main():
             n_ = line_rows.get((fr, mk, t))
             if n_ is None or v[0] <= 2.0:
                 continue
-            res.append(("R5", fr + "（動かないカメラ）", "%s の色の差 ΔE（窓 ↔ まわり）%.1f → %.1f（L* の差 %.1f → %.1f・窓 %d 画素・白飛び %.1f%% → %.1f%%）" % (mk, v[0], n_[0], v[3], n_[3], v[1], v[2], n_[2]), n_[0] >= 0.90 * v[0]))
+            res.append(("R5", fr + "（動かないカメラ）", "%s の色の差 ΔE（窓 ↔ まわり）%.1f → %.1f（窓の L* の中央 %.1f → %.1f・窓 %d 画素・255 に張り付いた成分 %.1f%% → %.1f%%）" % (mk, v[0], n_[0], v[4], n_[4], v[1], v[2], n_[2]), n_[0] >= 0.90 * v[0]))
         return res
     out = []
     out.append("# 夜の読みやすさ（%s）" % os.path.basename(os.path.normpath(a.dir)))
