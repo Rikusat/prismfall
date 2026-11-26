@@ -47,11 +47,14 @@ case "$K" in
     #    z_det_b・z_det_a は控えとして残す
     # 🔴 β §5t（2026-11-24）: 既定（xgear.CC5t 15）の結果は b272 と違う = 基準を z_det_d へ（b296 の既定の 1 本 b_det_b296d）。
     #    z_det_c は「切り替え 0 = b272 と同じ」の対照として残す = 下で xgear.CC5t 0 の 1 本を z_det_c と比べる
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_d/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    # 🔴 β 夜 段 0（2026-11-26・Ric「組んだ下書きを既定にする」）: ハローの梁の当たりの箱 68 が既定で有効 = 飛ぶ機体の動きが変わる = 基準を z_det_e（既定）・z_det_f（xgear.CC5t 0）へ。
+    #    帰属 = 同じビルド（n0_build7）で xgear.CCKitAsset 1136619767（箱を切）の 1 本 b_det_n0b7_old が z_det_d と 50 / 50 行 同じ = 差は箱だけ（飛行の直しは箱が無ければ何も変えない）。
+    #    決定論の証人 = 既定 b_det_n0b7 ↔ b_det_n0b7_2・切り替え 0 b_det_n0b7off ↔ b_det_n0b7off_2 がどちらも 50 / 50。z_det_d・z_det_c は控えとして残す（箱を切った数で回せば今も一致する）
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_e/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
     rc=$((rc + $?))
-    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_c/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_f/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
