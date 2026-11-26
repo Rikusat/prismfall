@@ -2815,6 +2815,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 				constexpr float SkyInt = 6.2f;           // 空の光の強さ（夕暮れ = 1.6。写しが暗くなる分を補う）
 				constexpr float SkyR = 1.00f, SkyG = 0.82f, SkyB = 0.76f;   // 空の光の色の掛け（線形）。ntime1 = 写しは青い空だけ = 床が青く飽和（道 R ÷ B 0.50）→ 菫の藍へ寄せる（チームの青と赤を紛れさせない）
 				constexpr float SkyLumK = 1.0f;          // 大気の空の明るさの倍率（夜）
+				constexpr float SkyLumR = 1.0f, SkyLumG = 1.0f, SkyLumB = 1.0f;   // 大気の空の色の掛け（夜・空の光の写しと床の映りの色）
 				constexpr float MieK = 0.25f;            // 太陽のまわりの暈（ミー散乱）の残り
 				constexpr float FogR = 0.060f, FogG = 0.066f, FogB = 0.150f;        // 霧の色（夜 = 濃い藍）
 				constexpr float FogDirR = 0.55f, FogDirG = 0.24f, FogDirB = 0.13f;  // 霧の太陽の側（夜 = 残照の橙）

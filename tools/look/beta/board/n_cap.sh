@@ -38,7 +38,7 @@ case "$GRP" in
     # 段 1: 時刻ごとの同じ場面（xgear.CCNightT = 8:00 の試合の秒）= A 夕暮れ（0）/ B1 暗くなり始めて少し（195）/ B2 中ほど（230）/ B3 夜の手前（265）/ B4 夜（300）。$NV = 夜に足す値（xgear.LBParam の中身・空 = 既定）
     export AX="$BASE"
     P="${NV:+|xgear.LBParam $NV}"
-    bash "$HERE/cap.sh" "$NAME" "${SEC:-430}" "${FRS:-skW:skE:skZ:ngC:ngB:ngR:topC:hS:cbS}" "xgear.CCNightT 195$P||xgear.CCNightT 230$P||xgear.CCNightT 265$P||xgear.CCNightT 300$P" "--skip-build --skip-content" ;;
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-430}" "${FRS:-skW:skE:skZ:ngC:ngB:ngR:topC:hS:cbS}" "xgear.CCNightT ${T1:-195}$P||xgear.CCNightT ${T2:-230}$P||xgear.CCNightT ${T3:-265}$P||xgear.CCNightT ${T4:-300}$P" "--skip-build --skip-content" ;;
   nval)
     # 段 1: 夜（300）の値を振る = $V1〜$V4（xgear.LBParam の中身）。A = 夕暮れ
     export AX="$BASE"

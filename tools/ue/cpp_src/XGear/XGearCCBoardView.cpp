@@ -2596,7 +2596,9 @@ void AXGearCCBoardView::ApplyNight(float N)
 			if (GXGearCCKitSkyLum < 0.f)
 			{
 				const float LK = FMath::Lerp(1.f, Pv(TEXT("NgSkyLumK"), NG::SkyLumK), N);
-				const FLinearColor WantLum(NBSkyLum.R * LK, NBSkyLum.G * LK, NBSkyLum.B * LK, NBSkyLum.A);
+				// 大気の空の色の掛け（夜）= 空の光の写しと、磨いた床が映す空の色を決める（見えている夜空は空の層の材が描く = 藍。写しが青い大気のままだと床だけ青く映る）
+				const FLinearColor WantLum(NBSkyLum.R * LK * FMath::Lerp(1.f, Pv(TEXT("NgSkyLumR"), NG::SkyLumR), N), NBSkyLum.G * LK * FMath::Lerp(1.f, Pv(TEXT("NgSkyLumG"), NG::SkyLumG), N),
+				                           NBSkyLum.B * LK * FMath::Lerp(1.f, Pv(TEXT("NgSkyLumB"), NG::SkyLumB), N), NBSkyLum.A);
 				if (!SA->SkyLuminanceFactor.Equals(WantLum, 1e-5f)) { SA->SetSkyLuminanceFactor(WantLum); }
 			}
 			const float WantMie = NBMie * FMath::Lerp(1.f, Pv(TEXT("NgMieK"), NG::MieK), N);
