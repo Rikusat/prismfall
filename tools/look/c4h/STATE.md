@@ -784,3 +784,14 @@
     次の 1 手: ① 同じ種（bash tools/look/beta/board/gate_p3a.sh det p1 = z_det_e・z_det_f と違うはず）→ det_one.sh で 2 本目 → 2 本一致で新しい基準 z_det_g（既定）・z_det_h（xgear.CC5t 0）・前は控え・bot の道の網の節と繋ぎの数を前と後で
       ② C = 部品の洗い出しの口（C++・走っている UE で見えている部品と材を書き出す）→ 縞の材の一覧（18 が書く）と突き合わせ → 直す。
     🔴 追記（Ric 2026-11-27・映像のチャット）: D の前に仮編集 C:\Users\佐藤　陸\Downloads\XGEAR_film_F2\rough\XGEAR_intro_rough_v02_720p.mp4 を ffmpeg でコマを抜いて読む（F2 §0-2 を読み直す・scratchpad に置く・リポジトリに入れない・UE の見えは変えない）→ 撮る 5 カットごとに 1〜2 行。
+[P1-2] B を閉じた（2026-11-27 03:27）: 同じ種 = 既定 b_det_pen1 ↔ b_det_pen1_2 が 56 / 56・切り替え 0 b_det_pen1off ↔ b_det_pen1off_2 が 50 / 50 → 基準 z_det_g・z_det_h（前の z_det_e・z_det_f は控え・前とは 8 行目〔t 80〕・3 行目〔t 30〕から違う）。
+    道の網 [CC-NAV] 節 1688・繋ぎ 3008・退けた 48 = 前と同じ。🔴 踏んだ: 札 p1 が 11-22 のランと重なり、gate_p3a.sh det が回さずに古い結果を読んだ → 札の重なりで止まる守りを足した。止めたジョブの専用サーバーが 1 つ残っていた（止めた）。
+[P2-1] C（可動橋の完成）= ビルド p2_build1〜5（2026-11-27 03:28〜05:02）:
+    洗い出し = 口 xgear.CCPartCensus（XGearCCGameMode.cpp・見えている網の部品と材を Saved/XGearAuto/ccparts_<値>.txt へ）+ p_census.py・p_design_census.py。前 = 縞の材の見えている部品 2（葉の床板の写し PXA_S9_LEAF_BR_<名>_LEAF・材 _FLR = 側面と端と下面が縞）。ほかは全部 資産。
+    直し = 材 _FLS（18 の LEAF_STONE_HLSL = 側と端は石積み 3 段 + 笠石・下面は 2.5 m の板石・葉の向き U / V / N に沿う）・口 xgear.CCBridgeLook のビット 16（既定 31・15 = 前）。後 = 縞の部品 0（立・倒・40°）・陰性対照 8 / 2 / 2。
+    重さ = 葉に付く資産 232 個 / 本を種類ごとに 1 つのインスタンスの部品へ（XGearCCExt BuildMerges・xgear.CCBridgeMerge 既定 1・専用サーバーではまとめない・材の使い道の旗 = 18 の ISM_ASSET_KEYS・旗の無い材の種類はまとめない）。
+      倒れる 20 秒（fall_n3b2 → fall_p2b5）= ゲーム 11.30 → 8.21 ms・平均 83.3 → 86.9 fps・1 秒ごとの最小 71.1 → 78.4。まとめ ↔ 1 個ずつ の画素の差 最大 0.77%（床 0.34%）。倒れ始めの 1 フレーム 82 ms は前から（未帰属）。
+    🔴 踏んだ: ① 旗の無い材をインスタンスへ載せて既定の材（灰色）に落ちた（p_merge1）② 葉の材の弱い参照が 60 秒目の GC で消えて、前の見え（Look 15）から石へ戻れなかった（p_ba1 = 石の写しの類 3 → 0）→ GLeafMatKeep（強い参照）。
+    ゲート（p2b5）= 出荷 ✅・同じ種 56 / 56・50 / 50（z_det_g・z_det_h）・導線 43 / 43・形 A 3 / 3・盤面 B 既定 12 / 12（最低 88.0）・網の線 ✅。走らせかけ = 盤面 B 夜に固定（bash /c/xgear_tools/board/cck_night_job.sh p2night → C:/xgear_tools/board/gate_runs_cck_p2night.txt）。
+    文書 = REPORT_beta_bridge.md（中間）・docs/83 §13.16・RUNBOOK AZ 群・GATES.md・画 P14_1〜P14_3。
+    次の 1 手: ① 夜に固定の盤面 B の結果を報告に足す ② 監査役（差分 2e73876..HEAD の cpp = XGearCCExt.cpp・XGearCCGameMode.cpp）→ tools/look/cc_final/net_audit_p2.md ③ 中間のコミット + push ④ D = 仮編集のコマ（scratchpad の rough/sheet_*.jpg = v05）と参照の画 5 枚を読む → 撮影の口（撮影用・既定で切）→ 昼の光 → 5 カット。

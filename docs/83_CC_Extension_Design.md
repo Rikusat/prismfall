@@ -812,3 +812,20 @@ py -3 -X utf8 -B tools/c2n/ext0/ext0_figs.py
 - 記録 = `tools/look/beta/REPORT_beta_night.md`・`tools/look/c4h/STATE.md` の [N0-*]・[N1-*]・[N2-*]・監査 `tools/look/cc_final/net_audit_n0.md`・`net_audit_n12.md`・RUNBOOK AY 群。
 - **可動橋の葉の一式**（段 3・`cc_stage9.leaf_pre / leaf_flags`）: 葉の桁 = CC_WAISTWALL_01 × 368（葉に付いて回る・ビット 2^26）/ 葉の床板 = 写し PXA_S9_LEAF_BR_<名>_LEAF（床の材 _FLR）/ 軌条 PXA_S9_RAIL・枕の板 PXA_S9_TIE（材は TRIM・PLAZA を借りる = 縞の写しを持たない類）。前の写し PXA_S6_LEAF は 2^26 が入なら隠す。当たりと走れる面は変えていない（同じ種 50 / 50 × 2）。
 - **途切れ目の上の結晶**（Ric 2026-11-26 22:05）: 出さない（`cc_stage9.GAP_CRYSTALS = False`）。**鉛筆型の結晶**（設計の柱 = 類 RELAY・RES・SUB 各 4 本・見えは RELAY2・RES2・SUB2）は当たりと射線に効く = 消していない（Ric の判定待ち・図 `assets/preview/CC/P13_1_pencil_map.jpg`・洗い出し `tools/look/beta/board/n4_pencil_census.py`）。
+
+### 13.16 鉛筆型の結晶を消す・可動橋の完成（Ric 2026-11-27・docs/80 §13.21 の判定）
+
+- **鉛筆型の結晶 12 本を消した**: 設計の柱（`c2n_kit.Board.pillar`・土台 design_c2nc の `sub_mark`・`relay_pylon`・`sat_spire` = 類 SUB・RELAY・RES 各 4 本）を `design_c2p.PENCILS = False` で作らせない（c2nc は変えない）。
+  見え・当たり（B.solids）・射線の遮りが一緒に消える。戻す = `PENCILS = True` + content（18）。配置ファイル `data/cc_halo_b.txt` は書き直していない（経路 10 本の行は同じ）。
+  射線（`xgear.CCSight`・目 1.5 m・線 17,452,682）= 遮られる 5,982,100 → 5,888,222（新しく通る 93,878・後だけ遮られた 0・目 10,286 の名前と位置が同じ）。目 0.6 m = 6,695,798 → 6,624,364。
+  同じ種の基準 = `z_det_g`（既定）・`z_det_h`（`xgear.CC5t 0`）へ（前の `z_det_e`・`z_det_f` は控え）。bot の道の網（`[CC-NAV]` 節 1,688・繋ぎ 3,008・退けた 48）は前と同じ。
+- **可動橋の洗い出し**（口 = `xgear.CCPartCensus <値>` → `Saved/XGearAuto/ccparts_<値>.txt`・読む道具 = `tools/look/beta/board/p_census.py`・設計の側 = `p_design_census.py`）:
+  設計の仮の形の札 = 橋 1 本に 13（塔 2・腕 2・重り 2・巻き上げ機・受けの塔・受け台・葉・葉の軌条と肋・閂・鎖の筒）。今の既定で縞の材（`M_CCK_<盤面>_<仮の形の類>`・`_LOC`・`_FLR`）が見えていた部品 = **2**（葉の床板の写し `PXA_S9_LEAF_BR_<名>_LEAF` = 上を向いた面は床の材・側面と端と下面が縞）。ほかは資産に替わっている（鎖の筒は撤去済み）。
+- **葉の床板の側面・端・下面 = 石**（`18_build_cc_kit.py` の `LEAF_STONE_HLSL`・材 `M_CCK_<盤面>_BR_<名>_LEAF_FLS`）: 座標を葉の向き（主部 U・先の部 U2）・幅 V・板の法線 N へ分ける = 目地が葉の縁に沿う（立った姿でも斜めにならない）。
+  側と端 = 石積み（段 0.533 m × 3 = 床板の厚み 1.6 m・1 個 1.25 m）+ 頂の 0.22 m は笠石の帯 / 下面 = 2.5 m 角の板石。色 = 葉の類の石の色（可動橋の資産と同じ）。
+  口 = `xgear.CCBridgeLook` のビット 16（既定 31）。15 = 前（`_FLR` = 側と下面は縞）。走れる面・当たりの類は変えていない（同じ種 = 基準と 56 / 56・50 / 50）。
+- **葉の材を強い参照で持つ**（`XGearCCExt.cpp` の `GLeafMatKeep`）: 前は弱い参照 = どの部品にも掛かっていない材（元の材・`_LOC`・切り替えで外した写し）が GC（約 60 秒）で消え、差し替えの輪が止まった（実走 p_ba1 = 前の見えから石へ戻れない）。
+- **葉に付く資産をまとめて動かす**（`xgear.CCBridgeMerge` 既定 1・`BuildMerges`）: 腰壁 184・肋 29・車止め 11・襟 8 / 本（当たり無し）を、種類ごとに 1 つのインスタンスの部品へ。元の部品は部品の見えの旗を切るだけ（アクタの隠れ = 盤面の見えの決まりはそのまま読む）。
+  材の使い道の旗（インスタンスの網）は 18 が立てる（`ISM_ASSET_KEYS`）。旗の無い材（計測の材など）が掛かった種類は自動でまとめを外す（既定の材に落とさない）。専用サーバーではまとめない。
+  倒れる 20 秒（本試合・bot 8 機・csvprofile = `p_fall.sh` → `p_fall_read.py`）: ゲームスレッド 11.30 → 8.21 ms・平均 83.3 → 86.9 fps・1 秒ごとの最小 71.1 → 78.4 fps。まとめ ↔ 1 個ずつ の画素の差 = 最大 0.77%（揺れの床 0.34%・接地の陰がわずかに薄い）。
+- 記録 = `tools/look/beta/REPORT_beta_bridge.md`・`tools/look/c4h/STATE.md` の [P0-*]〜[P2-*]・RUNBOOK AZ 群・画 `assets/preview/CC/P14_1〜P14_3`。

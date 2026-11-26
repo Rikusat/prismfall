@@ -27,6 +27,11 @@
 - 夜の読みやすさ = `py -3 -X utf8 tools/look/beta/board/run_night_read.py <dir>` + `bash tools/look/beta/board/n_cap.sh nline <名前>` → `night_read.py <dir> --lines C:/xgear_tools/board/<名前>`（陰性対照 = わざと暗い版が「床と構造の形」で落ちる）。夜の値・空の材・発光に触ったときに回す。
 - 飛行の着地（梁の当たり）に触ったとき = `SHOTS=2 bash tools/look/cc_final/run_meas.sh <名前> 78 "xgear.CCMatch 1, xgear.CCRuleTest 22, xgear.CCPreSec 4"` → `[CC-SKILL] 台本 22` の走査 2 行と枝 2 行が ✅。
 
+🔴 2026-11-27（β 橋と撮影・docs/80 §13.21 の判定）: 鉛筆型の結晶 12 本を消した = 同じ種の基準を `z_det_g`（既定）・`z_det_h`（`xgear.CC5t 0`）へ（前の `z_det_e`・`z_det_f` は控え）。🔴 det の札は使い回さない（`b_det_<札>` が在ると `gate_p3a.sh det` は止まる = 在る結果を読んで ✅ にしない）。
+- 可動橋の見えに触ったとき: 部品の洗い出し = `bash tools/look/beta/board/p_cap.sh pcen <名前>` → `py -3 -X utf8 tools/look/beta/board/p_census.py C:/xgear_tools/board/<名前>`（既定の 3 姿で縞の材の部品 0・陰性対照 3 つは縞の部品を数える）。
+- 橋が倒れる 20 秒の fps = `bash tools/look/beta/board/p_fall.sh <札>` → `py -3 -X utf8 tools/look/beta/board/p_fall_read.py C:/xgear_tools/ui/fall_<札>`（本試合・csvprofile・倒れる前 / 間 / 後の 20 秒）。
+- 前と後の框（同じランの中）= `p_cap.sh pba <名前>`（`xgear.CCBridgeLook 15` ↔ `31`）・まとめの見え = `p_cap.sh pmerge <名前>`（`xgear.CCBridgeMerge 0` ↔ `1`）。
+
 網に触る変更のたび（docs/86 §10）: 監査役 → 上のゲート。判定 ④ に触ったとき: **seen**（既定で印のビットが持ち主へ届かない）/ **seen_pos**（サーバーに xgear.CCSeenBits 1 = 陽性対照で届く）= 各 1.7 分（102 秒）。
 
 ## 止めた（道具は消さない）

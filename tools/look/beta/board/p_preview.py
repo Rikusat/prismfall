@@ -10,7 +10,7 @@ import n_preview as NP  # noqa: E402
 OUT = NP.OUT
 what = sys.argv[1] if len(sys.argv) > 1 else "all"
 if what in ("bridge", "all"):
-    R = "p_ba1"
+    R = "p_ba2"
     # 行 = 框・列 = 前 / 後（立った姿・夕暮れ）
     c = []
     for (fr, lab, sa, sb, pose) in (("brC", "横から（Ric が見た向き = 塔の後ろの葉）", "B1", "A", "立った姿・夕暮れ"), ("lfV", "外環から塔を見上げる", "B1", "A", "立った姿・夕暮れ"),
