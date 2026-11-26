@@ -904,6 +904,13 @@ def main():
         # 🔴 C-2: 画面の外のランは解像度を引数で渡す（保存設定に依らない）。実ウィンドウは従来どおり 1280 x 720
         vis = (["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed
                else ["-RenderOffscreen", f"-ResX={LOOKDEV_RES[0]}", f"-ResY={LOOKDEV_RES[1]}"])
+        # 🔴 β 橋と撮影（紹介映像の UE 撮影・docs/95）: 撮影のラン（tools/film/film_run.py が XGEAR_FILM=1 で呼ぶ）= 解像度と起動の引数を環境変数で足す。
+        #    試合のラン・ゲートは環境変数を持たない = 前と同じ引数。枚の検査（XGearAuto の枚数・実寸）は撮影の道具が自分の出力で見る（ここでは見ない）
+        _film = os.environ.get("XGEAR_FILM") == "1"
+        if _film:
+            _fw, _fh = (int(x) for x in os.environ.get("XGEAR_FILM_RES", "1920x1080").split("x"))
+            vis = ["-RenderOffscreen", f"-ResX={_fw}", f"-ResY={_fh}"] + os.environ.get("XGEAR_FILM_ARGS", "-UseFixedTimeStep -FPS=24").split()
+            print(f"[READY 6/6] 撮影のラン（XGEAR_FILM=1）: {' '.join(vis)}", flush=True)
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(
@@ -925,6 +932,9 @@ def main():
         if "=== Critical error:" in _lt:
             fail_with_log("6/6", "lookdev（Critical error = UE が落ちた。枚は落ちる前の %d 枚だけ = 後半の框が欠ける。"
                                  "Saved/Crashes の CrashContext のコールスタックを見よ）" % len(shots), _lt[-20000:])
+        if _film:
+            step(6, f"lookdev（撮影のラン）完了 ({dur:.0f}s)", True)
+            return
         if not shots:
             fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
         # 🔴 C-2: 解像度は「引数に書いた」ではなく、撮れた枚の実寸で確かめる。違えば落とす（黙って別の解像度で測らない）

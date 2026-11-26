@@ -1,0 +1,16 @@
+# 昼の光（撮影用・試合の既定には入れない）: 参照 = Downloads/XGEAR_film_F2/ref/2-3_start_v01.png（左上の白い太陽・淡い藤色から水色の空・白い雲海・遠くだけ薄い霞）
+#   試合の夕暮れの値（太陽 40 lx・暖色・西の低い所）から: 太陽を高く白く・空の光の青みを抑える・雲海を白く・露出を下げる。夜の仕組みは係数 0
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 0
+sun | 110 | 38
+exec | xgear.CCKitSun 110
+exec | xgear.CCKitSunRGB 1.0:0.90:0.76
+exec | xgear.CCKitSky 1.25
+exec | xgear.CCKitFog 0.25
+exec | xgear.CCKitEV -1.97
+skytint | 1.0,0.80,0.85
+atmo | 0.90,0.97,1.30
+fogcol | 1.45,1.48,1.85
+exec | xgear.CCKitAtmos 3
+exec | xgear.LBParam SkyK=0.25:Cirrus=0.15:CSeaRelief=30:CSeaLitR=1.0:CSeaLitG=1.0:CSeaLitB=1.03:CSeaLitK=2.6:CSeaShadeR=0.58:CSeaShadeG=0.63:CSeaShadeB=0.90:CSeaShadeK=2.6
+# 露出を 1.45 段下げた分、光らない面（雲海 = 無灯火の材）は暗くなる = 雲海の色の尺を 2.6 倍にして白い雲海へ

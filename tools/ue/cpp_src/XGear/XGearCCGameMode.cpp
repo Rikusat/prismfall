@@ -18,6 +18,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
+#include "XGearCCFilm.h"          // β 橋と撮影: 紹介映像の UE 撮影の口（撮影用・xgear.CCFilm が空の間は何もしない）
 #include "XGearLook.h"            // 世界の見え（全モード共通）
 #include "XGearLookLA.h"          // L-A（docs/80）: 部品ごとのビット xgear.LA
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
@@ -719,6 +720,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		XGearLookLA::ApplyCameraPPStandalone(FC->PostProcessSettings, GetWorld());
 	}
 	View->TickViewLook(DeltaSeconds);
+	XGearCCFilm::Tick(GetWorld(), DeltaSeconds);   // 🔴 β 橋と撮影: 撮影の口（盤面の見えを配った後・既定 = 口が空 = 頭で返る）
 	// 色見本を撮るとき（xgear.CCColorRow 2）: 標本の床の点が画面のどこに写っているかを 2 秒ごとに出す（tools/xgear_cc_color.py が枚から読む）
 	if (bColorRow && GXGearCCColorRow == 2)
 	{

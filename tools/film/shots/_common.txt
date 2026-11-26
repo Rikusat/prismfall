@@ -1,0 +1,21 @@
+# 紹介映像のテスト撮影の共通の行（docs/95・F2 §0）: 24 コマ・モーションブラー・HUD と機体と試合用の印を映さない・コアの上の白い光の輪は残す
+fps | 24
+warm | 96
+ease | 0.55
+blur | 0.5 | 4
+sensor | 36
+# 起動の頭: 画の質（撮影の間だけ）。試合の既定には入れない
+pre | r.ScreenPercentage 150
+pre | r.MotionBlurQuality 4
+pre | r.DepthOfFieldQuality 4
+pre | r.ViewDistanceScale 4
+pre | r.Streaming.PoolSize 4000
+# 試合用の印: 制圧の色は中立・床の線と区画の線・制圧の印の輪・拠点の色の結晶・チームの色の光
+exec | xgear.CCMarkState 0
+exec | xgear.CCIsleState 0
+exec | xgear.CCBridgeAngle -1
+exec | xgear.CCBridge 0
+hide | GLOW_A:GLOW_B:ZONE:MARK:MARK2:MARKER:ISL_*
+# 光の線の類 = 高さ 30 m より上だけ残す材（床の白い線は消え、コアの上の光の輪は残る）/ 拠点の色の床 = 広場の石の材（中立）
+mat | GLOW_W | /Game/XGear/Film/M_Film_HaloOnly.M_Film_HaloOnly
+mat | BASE_A:BASE_B | /Game/XGear/CC/KitMaterials/M_CCK_halo_b_PLAZA_LB.M_CCK_halo_b_PLAZA_LB
