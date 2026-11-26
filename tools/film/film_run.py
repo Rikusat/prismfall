@@ -118,7 +118,8 @@ def main():
     outs = [mp4]
     for k, i in picks.items():
         dst = "%s/%s_%s.png" % (SHOTS, name, k)
-        shutil.copy2(pngs[i], dst)
+        from PIL import Image      # UE の枚は RGBA（不透明度は全部 255）= 渡す静止画は RGB にする
+        Image.open(pngs[i]).convert("RGB").save(dst)
         outs.append(dst)
     print("[FILM] %s: mp4 rc %d・%.1f MB・%d フレーム（%.2f 秒）｜ 頭 = %d・中 = %d・尻 = %d 枚目（前後 1 秒の余白の内側）" % (
         name, r.returncode, os.path.getsize(mp4) / 1e6 if os.path.exists(mp4) else 0, frames, frames / fps, picks["head"], picks["mid"], picks["tail"]))

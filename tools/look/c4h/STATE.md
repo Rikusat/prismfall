@@ -795,3 +795,16 @@
     ゲート（p2b5）= 出荷 ✅・同じ種 56 / 56・50 / 50（z_det_g・z_det_h）・導線 43 / 43・形 A 3 / 3・盤面 B 既定 12 / 12（最低 88.0）・網の線 ✅。走らせかけ = 盤面 B 夜に固定（bash /c/xgear_tools/board/cck_night_job.sh p2night → C:/xgear_tools/board/gate_runs_cck_p2night.txt）。
     文書 = REPORT_beta_bridge.md（中間）・docs/83 §13.16・RUNBOOK AZ 群・GATES.md・画 P14_1〜P14_3。
     次の 1 手: ① 夜に固定の盤面 B の結果を報告に足す ② 監査役（差分 2e73876..HEAD の cpp = XGearCCExt.cpp・XGearCCGameMode.cpp）→ tools/look/cc_final/net_audit_p2.md ③ 中間のコミット + push ④ D = 仮編集のコマ（scratchpad の rough/sheet_*.jpg = v05）と参照の画 5 枚を読む → 撮影の口（撮影用・既定で切）→ 昼の光 → 5 カット。
+[P2-2] 中間を閉じた（2026-11-27 06:20・コミット 64246c8）: 盤面 B 夜に固定 12 / 12（最低 87.0 fps）。監査役（差分 2e73876..HEAD の cpp）= 破っている 0・判断できない 1（途中から入ったクライアントのまとめの見え = 未測定）→ tools/look/cc_final/net_audit_p2.md。
+[P3-1] D（紹介映像の UE 撮影・第 1 段）= ビルド d_build1〜3（2026-11-27 06:33〜06:43）:
+    作り = 撮影の口 xgear.CCFilm（XGearCCFilm.cpp・既定は空 = Tick の頭で返る・ECVF_Cheat）+ 撮影の台本 tools/film/shots/<カット>.txt + 道具 tools/film/film_run.py（ready を XGEAR_FILM=1 で起こす = 1920 × 1080・-UseFixedTimeStep -FPS=24・1 コマ 1 枚 → ffmpeg）。
+      撮影の間だけ: カメラ（キーの間 = 位置は Catmull-Rom・ピントと画角は行き過ぎない補間）・隠す類・材の掛け替え（光の線の類 → /Game/XGear/Film/M_Film_HaloOnly = 高さ 30 m より上だけ = 光の輪だけ残る）・太陽の向き・大気の空の色・空の光の色・霧の色と濃さ（始め → 終わり）。
+    昼の光（tools/film/shots/_day.txt）= 太陽 方位 110°・仰角 38°・110 lx・色 1.0:0.90:0.76 / 空の光 1.25・色 1.0,0.80,0.85 / 露出 −1.97 / 大気 0.90,0.97,1.30 / 霧 0.25 倍・色 1.45,1.48,1.85 / 空の雲を戻す（CCKitAtmos 3）/ 雲海の色の尺 2.6。
+    出力 = C:/UE/XGear5/Saved/FilmShots と Downloads/XGEAR_film_F2/out（25 個）: 1-1・1-2・1-3・1-ALT・4-1（CCNightT 232）・5-1（300）の mp4 + 頭・中・尻 + 1-3_vs_2-3_v01.jpg。コマの重なり 0・飛び 0。
+    1-3 と参照の色（RGB・UE ｜ 参照）: 空 191,199,221 ｜ 196,206,251・床 186,180,209 ｜ 193,171,193・石の柱 128,127,170 ｜ 155,142,183 = 石がまだ青く暗い（継ぎ目が見えない所までは寄せ切れていない）。
+    試合を変えていない証拠 = 既定の 6 框の前と後 夕暮れ 最大 0.006%・夜 最大 0.085%（床 0.171%）・Saved/Config に撮影の値 0 行・ゲート d3 = 出荷 ✅・同じ種 56 / 56・50 / 50・導線 43 / 43・形 A 3 / 3・盤面 B 既定 12 / 12（最低 88.0）・網の線 ✅。
+    走らせかけ = 盤面 B 夜に固定（bash /c/xgear_tools/board/cck_night_job.sh d3night → C:/xgear_tools/board/gate_runs_cck_d3night.txt）。
+    次の 1 手: 夜に固定の結果を REPORT_beta_bridge.md の GATE_CCK_LINE に書く → HANDOFF・RUNBOOK → コミット + push → 報告して待つ（Ric と監督の判定）。
+    Fable を待つ物（第 2 段）= 昼の光の詰め（Lumen）・X-GEAR の動き・裂け目とスキャンの効果・カメラの道 / Opus で進めてよい物 = 撮り直し（台本の値を変えて film_run）・ゲート・文書。
+[P3-2] D を閉じた（2026-11-27 08:20）: 盤面 B 夜に固定 12 / 12（最低 87.0 fps・表 tools/look/beta/gate_runs_cck_d3night.txt）= ゲート d3 は全部 ✅。報告 = REPORT_beta_bridge.md（B・C + D）・RUNBOOK AZ 群・BA 群・HANDOFF の頭。
+    次の 1 手（Ric と監督の返事しだい）: 第 2 段 = 昼の光の詰め（Lumen を撮影の間だけ入れて石の陰を寄せる）→ X-GEAR の道を撮影の台本に足す → 裂け目・スキャンの効果 → 24 カット + Kling 用の背景。橋の見えを直したら、橋が映るカット（1-3・1-ALT・5-1 と、葉が見える 1-1・1-2）だけ撮り直す。
