@@ -406,7 +406,7 @@ def halo(B, A, inst_before, lines, rep):
                     "len": Lb, "thick": Tb, "yaw": float(i["yaw"]) % 360.0})
         nb += 1
     rep["col"] = {"beams": nb, "keep": len(nf_keep), "fill": len(fill), "n": len(col)}
-    lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁の写し %d + 並べ直した梁 %d（どちらも足を平らにした写し = 体だけ）｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は無効（C++ が xgear.CCKitAsset の %d で有効）"
+    lines.append("[S9-HALOCOL] 当たりの箱 %d = 前の梁の写し %d + 並べ直した梁 %d（どちらも足を平らにした写し = 体だけ）｜ 機体だけを止める（物の種類 Destructible・Pawn だけ Block = 弾・Visibility・カメラは抜ける）・既定は有効（Ric 2026-11-26 = 組んだ下書きを既定に・切る = xgear.CCKitAsset から %d を引く）"
                  % (len(col), len(nf_keep), len(fill), BIT_HALO))
     return out, col
 

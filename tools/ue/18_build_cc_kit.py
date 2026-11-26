@@ -112,7 +112,11 @@ def ensure_mpc(emis_k, moss=None, look=None):
                     # p248: 遠景の山の影絵の、類ごとの明るさの倍率（x = R1・y = R2・z = R3）。C++ が書く（山を遠くへ下げたとき、暗さを保つ）
                     ("RidgeGain", (RIDGE_SIL_GAIN["RIDGE1"], RIDGE_SIL_GAIN["RIDGE2"], RIDGE_SIL_GAIN["RIDGE3"], 1.0)),
                     # p253: 制圧中の色の揺れの混ぜ具合（x = コア・y・z = サブ拠点 2 つ・0 = 元の色・0.5 = 間の色・1 = 制圧している側の色）。C++ が毎フレーム書く
-                    ("GlowMix", (0.0, 0.0, 0.0, 0.0))):      # a = 霧を掛けない写しの不透明度
+                    ("GlowMix", (0.0, 0.0, 0.0, 0.0)),
+                    # 🔴 夜（Ric 2026-11-26・docs/80 §13.21）: 空の層の材が読む。NgA = (夜 0〜1・星 0〜1・地平の残照・天の川) / NgB = (空の色の尺・青緑の量・高い雲の残り・きらめく星)。
+                    #    既定 = 夜 0（夕暮れ = 前の見え）。C++（AXGearCCBoardView::ApplyNight）がサーバーの試合の時計から書く。
+                    #    NgC = (ランタンの点き 0〜1・発光の尺・未使用・未使用)= ランタンの材（段 2）が読む
+                    ("NgA", (0.0, 0.0, 1.0, 1.0)), ("NgB", (1.0, 1.0, 0.5, 1.0)), ("NgC", (0.0, 1.0, 0.0, 0.0))):      # a = 霧を掛けない写しの不透明度
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -829,23 +833,93 @@ struct FSky
 FSky S;
 float3 d = normalize(Pw - CamP);
 float z = d.z;
-float su = saturate(dot(d, normalize(SunD)));
+float3 sd = normalize(SunD);
+float su = saturate(dot(d, sd));
+// 🔴 夜（docs/80 §13.21）: NgA = (夜 0〜1・星 0〜1・地平の残照の強さ・天の川の強さ) / NgB = (空の色の尺・青緑の量・高い雲の残り・きらめく星の強さ)。NgA.x = 0 = 前の式と同じ値
+float N = saturate(NgA.x);
+float NS = saturate(NgA.y);
 float3 C = float3(0.0, 0.0, 0.0);
 float A = 0.0;
+if (N > 0.001 && z > -0.12)
+{
+    // 夜の空の色 = 地平の帯（夕日の側だけ残照の橙・ほかは菫）→ 青緑（夕日の側）→ 天頂の濃い藍
+    float zz = saturate(z);
+    float2 dh = d.xy / max(length(d.xy), 1e-4);
+    float2 sh = sd.xy / max(length(sd.xy), 1e-4);
+    float az = saturate(dot(dh, sh) * 0.5 + 0.5);
+    float w3 = az * az * az;
+    float3 zen = float3(0.020, 0.024, 0.085);
+    float3 midc = lerp(float3(0.040, 0.050, 0.150), float3(0.030, 0.150, 0.210), w3 * saturate(NgB.y));
+    float3 hor = lerp(float3(0.075, 0.065, 0.190), float3(1.30, 0.50, 0.22), saturate(w3 * NgA.z));
+    float3 G = lerp(lerp(hor, midc, smoothstep(0.0, 0.17, zz)), zen, smoothstep(0.10, 0.62, zz));
+    float aG = N * 0.94;
+    C = G * NgB.x * aG;
+    A = aG;
+}
 if (z > 0.0)
 {
-    // 星（天頂と東 = 太陽から遠い側）
+    // 星（夕暮れ = 天頂と東 = 太陽から遠い側だけ / 夜 = 地平の近くまで・数が増える・瞬く）
     float3 q = d * 230.0;
     float3 ci = floor(q);
     float3 cf = frac(q) - 0.5;
     float h = frac(sin(dot(ci, float3(127.1, 311.7, 74.7))) * 43758.5453);
     float hb = frac(h * 917.3);
-    float st = step(0.9962, h) * saturate(1.0 - length(cf) / (0.16 + 0.22 * hb));
-    float a0 = saturate(st * (0.4 + 1.6 * hb) * saturate((z - 0.10) / 0.35) * saturate(1.0 - 1.5 * su) * StarK);
-    C = float3(0.86, 0.88, 1.0) * 3.0 * a0;
-    A = a0;
-    // 太陽の暈
-    float a1 = saturate(0.30 * pow(su, 28.0) + 0.10 * pow(su, 5.0));
+    float st = step(lerp(0.9962, 0.9870, NS), h) * saturate(1.0 - length(cf) / (0.16 + 0.22 * hb));
+    float tw = lerp(1.0, 0.84 + 0.16 * sin(Tm * (1.7 + 2.3 * hb) + h * 911.0), NS);
+    float vis = lerp(saturate((z - 0.10) / 0.35) * saturate(1.0 - 1.5 * su), saturate((z - 0.015) / 0.16) * saturate(1.0 - 0.85 * pow(su, 6.0)), NS);
+    float a0 = saturate(st * (0.4 + 1.6 * hb) * vis * StarK * tw);
+    float3 sc0 = lerp(float3(0.86, 0.88, 1.0), lerp(float3(0.74, 0.84, 1.0), float3(1.0, 0.90, 0.78), step(0.72, frac(h * 311.7))), NS);
+    C = C * (1.0 - a0) + sc0 * 3.0 * a0;
+    A = A * (1.0 - a0) + a0;
+    if (NS > 0.001)
+    {
+        // 天の川（南北の地平を通り、天頂から東へ 25° 傾いた大円の帯）: 明るい雲 + 芯の暗い筋 + 帯の中は細かい星が増える
+        float3 MWN = float3(0.906, 0.0, -0.423);
+        float bd = dot(d, MWN);
+        float la = atan2(d.y, d.x * 0.423 + d.z * 0.906);
+        float band = exp(-(bd * bd) / 0.0320);
+        float n1 = S.fbm(float2(la * 3.1 + 3.1, bd * 7.0 + 1.7));
+        float n2 = S.fbm(float2(la * 7.3 + 9.2, bd * 15.0 + 4.4));
+        float lane = smoothstep(0.50, 0.78, S.fbm(float2(la * 5.2 + 21.3, bd * 22.0 + 2.9))) * exp(-(bd * bd) / 0.0040);
+        float mw = band * (0.30 + 0.70 * smoothstep(0.30, 0.72, n1)) * (1.0 - 0.65 * lane);
+        float horz = saturate((z - 0.02) / 0.22);
+        float aM = saturate(mw * NgA.w * NS * horz) * 0.55;
+        float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);
+        C += mwc * aM * 1.5;
+        A = A + aM * (1.0 - A);
+        // 細かい星（数を増やす層）
+        float3 q2 = d * 380.0;
+        float3 ci2 = floor(q2);
+        float3 cf2 = frac(q2) - 0.5;
+        float h2 = frac(sin(dot(ci2, float3(269.5, 183.3, 246.1))) * 43758.5453);
+        float hb2 = frac(h2 * 517.3);
+        float st2 = step(lerp(0.9905, 0.9620, saturate(mw * NgA.w)), h2) * saturate(1.0 - length(cf2) / (0.15 + 0.17 * hb2));
+        float a02 = saturate(st2 * (0.22 + 0.60 * hb2) * horz * NS * StarK);
+        C = C * (1.0 - a02) + float3(0.82, 0.88, 1.0) * 2.2 * a02;
+        A = A * (1.0 - a02) + a02;
+        // きらめく星（まばら・十字の光条 = 空に対して水平と垂直）
+        float3 q3 = d * 34.0;
+        float3 ci3 = floor(q3);
+        float h3 = frac(sin(dot(ci3, float3(41.3, 289.1, 157.7))) * 43758.5453);
+        if (h3 > 0.972)
+        {
+            float3 jit = float3(frac(h3 * 91.7), frac(h3 * 517.9), frac(h3 * 233.3)) * 0.4 - 0.2;
+            float3 e = q3 - (ci3 + 0.5 + jit);
+            float3 tu = normalize(cross(float3(0.0, 0.0, 1.0), d) + float3(1e-4, 0.0, 0.0));
+            float3 tv = cross(d, tu);
+            float ex = dot(e, tu);
+            float ey = dot(e, tv);
+            float rr = length(float2(ex, ey));
+            float core = saturate(1.0 - rr / 0.045);
+            float arm = max(saturate(1.0 - abs(ex) / 0.30) * saturate(1.0 - abs(ey) / 0.014), saturate(1.0 - abs(ey) / 0.30) * saturate(1.0 - abs(ex) / 0.014));
+            float tw3 = 0.80 + 0.20 * sin(Tm * (1.1 + 1.9 * frac(h3 * 77.7)) + h3 * 400.0);
+            float a3s = saturate((core * core * 1.2 + arm * arm * 0.55) * horz * NS * NgB.w * tw3);
+            C = C * (1.0 - a3s) + float3(0.92, 0.96, 1.0) * 3.4 * a3s;
+            A = A * (1.0 - a3s) + a3s;
+        }
+    }
+    // 太陽の暈（夜は消える）
+    float a1 = saturate(0.30 * pow(su, 28.0) + 0.10 * pow(su, 5.0)) * (1.0 - N);
     C = C * (1.0 - a1) + float3(1.9, 1.20, 0.86) * a1;
     A = A * (1.0 - a1) + a1;
     // 高い雲（筋 = 1 方向へ伸びた雑音・地平へ向かって詰まる）
@@ -854,9 +928,11 @@ if (z > 0.0)
     float f = S.fbm(float2(pr.x * 0.55, pr.y * 0.95) + Tm * float2(0.0020, 0.0006));
     float f2 = S.fbm(float2(pr.x * 1.3, pr.y * 2.1) + 31.7);
     float cov = smoothstep(0.64 - 0.10 * Cir, 0.88 - 0.06 * Cir, f + 0.18 * (f2 - 0.5));
-    float a2 = cov * smoothstep(0.06, 0.24, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.48 * saturate(Cir);
+    float a2 = cov * smoothstep(0.06, 0.24, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.48 * saturate(Cir) * lerp(1.0, saturate(NgB.z), N);
     float3 cc = lerp(float3(0.50, 0.44, 0.74), float3(1.50, 0.95, 0.82), pow(su, 2.5)) * (0.80 + 0.45 * f2);
     cc += float3(1.5, 1.0, 0.8) * (pow(su, 10.0) * (1.0 - cov));
+    // 夜の高い雲 = 暗い菫の影絵・夕日の側の下面だけ残照
+    cc = lerp(cc, lerp(float3(0.050, 0.048, 0.120), float3(0.95, 0.40, 0.26) * saturate(NgA.z), pow(su, 3.0)) * (0.80 + 0.45 * f2), N);
     C = C * (1.0 - a2) + cc * a2;
     A = A * (1.0 - a2) + a2;
     // 霞の筋（地平のすぐ上の水平の帯）
@@ -864,6 +940,7 @@ if (z > 0.0)
     float hz = lerp(S.fbm(float2(dn.x * 2.2, z * 9.0) + 7.7), S.fbm(float2(dn.y * 2.2 + 13.0, z * 9.0) + 3.1), dn.x * dn.x);
     float a3 = smoothstep(0.45, 0.80, hz) * smoothstep(0.0, 0.03, z) * (1.0 - smoothstep(0.08, 0.22, z)) * 0.26 * saturate(Cir);
     float3 hc = lerp(float3(0.64, 0.55, 0.84), float3(1.55, 1.02, 0.84), pow(su, 2.0));
+    hc = lerp(hc, lerp(float3(0.090, 0.080, 0.210), float3(1.20, 0.52, 0.28) * saturate(NgA.z), pow(su, 2.0)), N);
     C = C * (1.0 - a3) + hc * a3;
     A = A * (1.0 - a3) + a3;
 }
@@ -1137,7 +1214,8 @@ def make_lb_sky_mat(name, mpc):
     wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1500, 0)), ("CamP", _ex(m, unreal.MaterialExpressionCameraPositionWS, -1500, 80)),
              ("SunD", _ex(m, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1500, 160, light_index=0)),
              ("Tm", _ex(m, unreal.MaterialExpressionTime, -1500, 240)),
-             ("K", _mpc_s(m, mpc, "LBSkyK", -1500, 320)), ("Cir", _mpc_s(m, mpc, "LBCirrus", -1500, 400)), ("StarK", _mpc_s(m, mpc, "LBStarK", -1500, 480))]
+             ("K", _mpc_s(m, mpc, "LBSkyK", -1500, 320)), ("Cir", _mpc_s(m, mpc, "LBCirrus", -1500, 400)), ("StarK", _mpc_s(m, mpc, "LBStarK", -1500, 480)),
+             ("NgA", _mpc_vec(m, mpc, "NgA", -1500, 560)), ("NgB", _mpc_vec(m, mpc, "NgB", -1500, 640))]      # 🔴 夜（docs/80 §13.21）= C++ が試合の時計から書く（既定 0 = 夕暮れ）
     ins = []
     for nm, _e in wires:
         ci = unreal.CustomInput()

@@ -34,5 +34,14 @@ case "$GRP" in
     S4='xgear.CCKitSun 0.5|xgear.CCKitSunRGB 0.55:0.68:1.0|xgear.CCKitSky 8.0|xgear.CCKitSkyLum 4.0|xgear.LBParam StarK=4:CSeaLitK=0.3:CSeaShadeK=0.35'
     S5='xgear.CCKitSun 6|xgear.CCKitSunRGB 0.55:0.68:1.0|xgear.CCKitSky 4.0|xgear.CCKitEV -0.25|xgear.LBParam StarK=4:CSeaLitK=0.45:CSeaShadeK=0.5'
     bash "$HERE/cap.sh" "$NAME" "${SEC:-420}" "skW:skE:skZ:ngC:ngB:ngR:topC:hS" "$S1||$S2||$S3||$S4||$S5" "--skip-build --skip-content" ;;
-  *) echo "組 = n0 / nsweep"; exit 9 ;;
+  ntime)
+    # 段 1: 時刻ごとの同じ場面（xgear.CCNightT = 8:00 の試合の秒）= A 夕暮れ（0）/ B1 暗くなり始めて少し（195）/ B2 中ほど（230）/ B3 夜の手前（265）/ B4 夜（300）。$NV = 夜に足す値（xgear.LBParam の中身・空 = 既定）
+    export AX="$BASE"
+    P="${NV:+|xgear.LBParam $NV}"
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-430}" "${FRS:-skW:skE:skZ:ngC:ngB:ngR:topC:hS:cbS}" "xgear.CCNightT 195$P||xgear.CCNightT 230$P||xgear.CCNightT 265$P||xgear.CCNightT 300$P" "--skip-build --skip-content" ;;
+  nval)
+    # 段 1: 夜（300）の値を振る = $V1〜$V4（xgear.LBParam の中身）。A = 夕暮れ
+    export AX="$BASE"
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-430}" "${FRS:-skW:skE:skZ:ngC:ngB:ngR:topC:hS}" "xgear.CCNightT 300|xgear.LBParam ${V1:--}||xgear.CCNightT 300|xgear.LBParam ${V2:--}||xgear.CCNightT 300|xgear.LBParam ${V3:--}||xgear.CCNightT 300|xgear.LBParam ${V4:--}" "--skip-build --skip-content" ;;
+  *) echo "組 = n0 / nsweep / ntime / nval"; exit 9 ;;
 esac

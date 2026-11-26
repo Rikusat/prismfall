@@ -162,6 +162,20 @@ public:
 	float LastCorePulse = -999.f;       // xgear.CCCorePulse（争奪の脈打ちを端で止める = 測る口）
 	bool bKitBuiltRead = false;
 	float BuiltSunLux = -1.f, BuiltSkyInt = -1.f, BuiltFogDensity = -1.f, BuiltEV = -99.f, BuiltEmisK = -1.f, BuiltSkyLum = -1.f;
+	// 🔴 夜（Ric 2026-11-26・docs/80 §13.21）: 夕暮れ（基の値 = ApplyKitLook・TickBoardV2 が配った値）の上に、夜の係数で掛ける。基が配り直されたら掛け直す（bNightDirty）
+	void TickNight();                    // 毎フレーム（TickViewLook の最後）: 夜の係数を試合の時計から読み、変わった分だけ配る
+	void ApplyNight(float N);
+	void CaptureNightBase();             // ApplyKitLook の最後 = 部品が基の値を持っている瞬間に読む
+	float NightWant(float* OutTStd = nullptr) const;
+	float NightApplied = 0.f;
+	bool bNightDirty = true, bNightBase = false, bNightOwnedRead = false;
+	int32 NightLogStep = -99;
+	FString LastNightCvarKey;
+	float NBSunLux = 0.f, NBSkyInt = 0.f, NBMie = 0.f, NBEV = 0.f, NBEmisK = 1.f, NBStarK = 1.f;
+	FLinearColor NBSunCol = FLinearColor::White, NBSkyCol = FLinearColor::White, NBFogIn = FLinearColor::Black, NBFogDir = FLinearColor::Black, NBSkyLum = FLinearColor::White;
+	FLinearColor NBDisk = FLinearColor::White, NBGemSunCol = FLinearColor::White, NBGemPar2 = FLinearColor::White, NBCSeaLit = FLinearColor::White, NBCSeaShade = FLinearColor::White;
+	bool bNBCSea = false;
+	TMap<TObjectPtr<class ULightComponent>, float> NightLampBuilt;   // 段 2: ランタンの点の光の建てた強さ
 	FLinearColor BuiltSunColor = FLinearColor::White;
 	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先
 	FRotator BuiltSunRot = FRotator::ZeroRotator;

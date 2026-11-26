@@ -2801,6 +2801,39 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			//   white share (L* > 95) of the core 0.17% -> 0.18% -> 0.25% -> 2.55%. K2.0 R18 = best readability before the core starts to wash out.
 			constexpr float GemHeartR        = 18.f;
 			constexpr float GemHeartK        = 2.0f;
+			// ── 🔴 夜（Ric 2026-11-26・docs/80 §13.21「試合中盤から終盤にかけて夕暮れ→夜・夜は真っ暗ではなく星明かり」）。
+			//    夜の係数 n（0 = 今の夕暮れ・1 = 星明かりの夜）= サーバーが配る試合の時計（AXGearCCGameState::Elapsed）の関数 = 全員が同じ明るさ。見えだけ（当たり・bot・試合の結果は読まない）。
+			//    切る = xgear.CCNight 0（今の夕暮れのまま）/ 時刻を固定 = xgear.CCNightT <秒>（8:00 の試合の秒・0 = 夕暮れ・300 = 夜）/ 値を振る = xgear.LBParam "Ng<名前>=<値>"
+			//    太陽の向きは変えない（影を動かさない = 軽い）。太陽は「星明かりの鍵の光」へ（暗く・青白く）・空の光（実時間の写し）は太陽と一緒に暗くなる分を強さで補う。Lumen・VSM は足さない
+			namespace NG
+			{
+				constexpr float StdEndgameSec = 300.f;   // 固定の口の秒の物差し = 8:00 の試合の終盤の始まり（5:00）
+				constexpr float StartK = 0.533f;         // 暗くなり始め = 終盤の始まり × この値（8:00 の試合 = 2:40）
+				constexpr float EndK = 1.0f;             // 夜になり切る = 終盤の始まり（5:00）。延長もそのまま夜
+				constexpr float SunLux = 2.0f;           // 夜の鍵の光 lx（夕暮れ = 40）。nsweep1 = 6 lx では空と床が青く明るいまま（青い光は空で強く散る）
+				constexpr float SunR = 0.62f, SunG = 0.72f, SunB = 1.00f;   // 鍵の光の色（線形・青白い）
+				constexpr float SkyInt = 5.0f;           // 空の光の強さ（夕暮れ = 1.6。写しが暗くなる分を補う）
+				constexpr float SkyR = 0.80f, SkyG = 0.88f, SkyB = 1.00f;   // 空の光の色の掛け（線形）
+				constexpr float SkyLumK = 1.0f;          // 大気の空の明るさの倍率（夜）
+				constexpr float MieK = 0.25f;            // 太陽のまわりの暈（ミー散乱）の残り
+				constexpr float FogR = 0.060f, FogG = 0.066f, FogB = 0.150f;        // 霧の色（夜 = 濃い藍）
+				constexpr float FogDirR = 0.55f, FogDirG = 0.24f, FogDirB = 0.13f;  // 霧の太陽の側（夜 = 残照の橙）
+				constexpr float CSeaLitR = 0.34f, CSeaLitG = 0.36f, CSeaLitB = 0.62f, CSeaLitK = 0.50f;        // 雲海の明るい側（夜 = 星明かりの青）
+				constexpr float CSeaShadeR = 0.16f, CSeaShadeG = 0.17f, CSeaShadeB = 0.36f, CSeaShadeK = 0.50f; // 雲海の暗い側
+				constexpr float StarAt = 0.40f;          // 星が出始める夜の係数（ここから 1 へ）
+				constexpr float StarK = 1.6f;            // 夜の星の明るさの倍率
+				constexpr float Afterglow = 1.0f;        // 地平の残照の強さ（夕日の側）
+				constexpr float AfterRes = 0.75f;        // 夜になり切ったときに残る残照（× Afterglow）
+				constexpr float Milky = 1.0f;            // 天の川
+				constexpr float GradK = 1.0f;            // 夜の空の色の尺
+				constexpr float Teal = 1.0f;             // 夕日の側の青緑の量
+				constexpr float CirrusK = 0.55f;         // 高い雲の残り
+				constexpr float Sparkle = 1.0f;          // きらめく星
+				constexpr float EmisK = 0.75f;           // 発光の尺（線・輪・印）の夜の倍率
+				constexpr float GemGainK = 0.55f;        // 結晶 v2 の尺の夜の倍率（結晶は自分で光る = 夜に白く飛ばない）
+				constexpr float EV = 0.f;                // 露出の足し（段・夜）。0 = 動かさない（弾と VFX は発光の尺の外 = 上げると発光だけ飛ぶ）
+				constexpr float LampOn0 = 0.22f, LampOn1 = 0.55f;   // ランタン（段 2）が点き始める / 点き切る夜の係数
+			}
 			// ── β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o）。xgear.CCBoardV2 のビットで入切・値は xgear.LBParam <名前>=<値> で動かせる（同じランの A/B）
 			//    雲海（18 の CSEA_HLSL が MPC から読む）: うねりの周期の倍率・太陽の側の陰影・流れ m/s・細かい模様 / 明るい側（頂）と暗い側（谷）の色と倍率
 			constexpr float CSeaScale        = 1.0f;
