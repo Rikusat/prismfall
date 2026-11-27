@@ -74,6 +74,8 @@ def main():
             continue
         t1 = ev[i + 1][0] if i + 1 < len(ev) else t + 4.0
         seg = mono[int(max(0, t) * fs): int(min(len(mono) / fs, t1) * fs)]
+        a0 = int(max(0.0, t - 0.3) * fs)   # 🔴 重ね合わせは 0.3 秒手前から探す（録り始めの音の側のずれで、頭が区間の手前に出ることがある）
+        segw = mono[a0: int(min(len(mono) / fs, t1) * fs)]
         lk = lufs_k(seg, fs)
         pk = 20 * math.log10(max(float(np.abs(seg).max()) if len(seg) else 0.0, 1e-9))
         src = os.path.join(ROOT, "assets", "audio", "cc", "new" if kind == "new" else "old", name + ".wav")
@@ -105,13 +107,13 @@ def main():
                     z = z * a.vol
                 else:
                     z = z * float((specs[name].get("old_as") or {}).get("gain", 1.0))
-                if len(seg) > len(z) + 1:
-                    c = correlate(seg, z, mode="valid")
+                if len(segw) > len(z) + 1:
+                    c = correlate(segw, z, mode="valid")
                     k = int(np.argmax(np.abs(c)))
-                    part = seg[k:k + len(z)]
+                    part = segw[k:k + len(z)]
                     g = float(np.dot(part, z) / max(np.dot(z, z), 1e-12))
                     fit = 20 * math.log10(max(abs(g), 1e-9))
-                    lag = 1000.0 * k / fs
+                    lag = 1000.0 * (a0 + k) / fs - 1000.0 * t   # ログの時刻 → 音の頭（負 = 録り始めの側のずれ）
         rows.append((idx, name, kind, lk, exp, pk, fit, lag))
     # 組の間の静けさ（新しい音の後、次の前の音までの最後の 0.3 秒 = 何も鳴っていないはず）
     gaps = []
@@ -126,6 +128,12 @@ def main():
     fits_new = [r[6] for r in rows if r[6] is not None and r[2] == "new"]
     fits_old = [r[6] for r in rows if r[6] is not None and r[2] == "old"]
     lags = [r[7] for r in rows if r[7] is not None and r[2] == "new"]
+    # 同じ組の中の差（新 − 前）= 録り始めのずれが消える（ループと前の無い組は除く）
+    by = {}
+    for r in rows:
+        by.setdefault(r[0], {})[r[2]] = r
+    pair = [by[k]["new"][7] - by[k]["old"][7] for k in by if "new" in by[k] and "old" in by[k] and by[k]["new"][7] is not None and by[k]["old"][7] is not None
+            and not specs[by[k]["new"][1]].get("loop")]
     out = ["| # | 名前 | 前 / 新 | 録った LUFS(K) | 期待（ファイル × 音量）| 差（大きさ）| 差（波形の重ね合わせ）| 呼び出し → 音の頭 ms | 録った最大 dBFS |", "|---:|---|---|---:|---:|---:|---:|---:|---:|"]
     for idx, name, kind, lk, exp, pk, fit, lag in rows:
         f = lambda v: "—" if v is None else f"{v:.1f}"
@@ -133,7 +141,7 @@ def main():
     txt = "\n".join(out)
     summ = (f"[SFX-ABCHECK] 組 {len(rows)}（前 {sum(1 for r in rows if r[2] == 'old')}・新 {sum(1 for r in rows if r[2] == 'new')}）・"
             f"録った − 期待 = 大きさで 中央 {np.median(d):+.2f} dB・幅 {min(d):+.2f}〜{max(d):+.2f} dB（{len(d)} 個）／ 波形の重ね合わせで 新 中央 {np.median(fits_new):+.2f}・幅 {min(fits_new):+.2f}〜{max(fits_new):+.2f} dB（{len(fits_new)} 個）・前 中央 {np.median(fits_old):+.2f}・幅 {min(fits_old):+.2f}〜{max(fits_old):+.2f} dB（{len(fits_old)} 個）・"
-            f"呼び出し → 音の頭 中央 {np.median(lags):.0f} ms・幅 {min(lags):.0f}〜{max(lags):.0f} ms・"
+            f"呼び出し → 音の頭（新）中央 {np.median(lags):.0f} ms・幅 {min(lags):.0f}〜{max(lags):.0f} ms・同じ組の遅れの差（新 − 前）中央 {np.median(pair):+.0f} ms・幅 {min(pair):+.0f}〜{max(pair):+.0f} ms（{len(pair)} 組）・"
             f"録音のクリップ {clip}・組の間の静けさ 中央 {np.median(gaps):.1f} dBFS（最大 {max(gaps):.1f}）・録音 {len(mono) / fs:.1f} 秒")
     if a.md:
         open(a.md, "w", encoding="utf-8").write(txt + "\n\n" + summ + "\n")
