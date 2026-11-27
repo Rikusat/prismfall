@@ -2600,7 +2600,7 @@ void AXGearCCBoardView::TickNight()
 		{
 			if (NightLastKitAsset != GXGearCCKitAsset) { NightLastKitAsset = GXGearCCKitAsset; bNightDirty = true; }
 			const int32 CK = XGearCCSkyFlow::CvarKey() ^ (XGearLookLB::Generation() * 7919);
-			if (bNightDirty || !bSkyFlowWas || CK != SkyLastKey || FMath::Abs(SkyT - SkyApplied) >= 0.02f) { SkyLastKey = CK; bSkyFlowWas = true; ApplySkyFlow(SkyT); }
+			if (bNightDirty || !bSkyFlowWas || CK != SkyLastKey || FMath::Abs(SkyT - SkyApplied) >= 0.1f) { SkyLastKey = CK; bSkyFlowWas = true; ApplySkyFlow(SkyT); }   // 1 秒に 10 回（実走 s_ms2: 毎フレーム配るとゲームスレッド +0.1 ms。1 回の差は 1 秒差の 1 / 10 = 見えない）
 			return;
 		}
 		if (bSkyFlowWas)
