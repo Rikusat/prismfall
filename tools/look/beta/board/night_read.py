@@ -27,6 +27,9 @@ from PIL import Image
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
+NAMES = {}
+
+
 def load(d, fr, st):
     g = [p for p in glob.glob(os.path.join(d, "frame_*_%s_%s.png" % (fr, st))) if os.path.basename(p).split("_", 2)[2] == "%s_%s.png" % (fr, st)]
     return np.asarray(Image.open(sorted(g)[0]).convert("RGB"), np.float64) if g else None
@@ -83,7 +86,11 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--out", default="")
     ap.add_argument("--lines", default="")       # 動かないカメラの框（n_cap.sh nline）= R5 の輪・線・印
+    ap.add_argument("--names", default="")       # 🔴 空の流れ: 時刻の名前（例 m=朝,s=夕焼け,n=夜）
+    ap.add_argument("--line-map", dest="line_map", default="")
     a = ap.parse_args()
+    global NAMES
+    NAMES = dict(kv.split("=") for kv in a.names.split(",") if kv)
     states = open(os.path.join(a.dir, "states.txt"), encoding="utf-8").read().split(",")
     idx = {t: ("A" if k == 0 else "B%d" % k) for k, t in enumerate(states)}
     times = [t for t in ("D", "M", "N", "X", "E") if ("%s:bg" % t) in idx]      # E = 夕暮れをもう 1 回（揺れの床）
@@ -159,6 +166,14 @@ def main():
                 ch = np.hypot(ap_[mk], bp_[mk])
                 top = ch >= np.percentile(ch, 80)
                 r["a_" + nm], r["b_" + nm] = float(ap_[mk][top].mean()), float(bp_[mk][top].mean())
+            # 🔴 空の流れ（docs/80 §13.23）R8: チームの色 ↔ そのまわりの背景の色の隔たり（a*b* の距離）= 夕焼けの橙が赤に・朝の青空が青に紛れないか
+            for nm, mk in (("foe", foe), ("ally", ally)):
+                if mk.sum() == 0 or ("a_" + nm) not in r:
+                    continue
+                rg = dil(mk, 14) & ~dil(mk, 3) & ~mach
+                if rg.sum() >= 60:
+                    r["bg_a_" + nm], r["bg_b_" + nm] = float(ap_[rg].mean()), float(bp_[rg].mean())
+                    r["bgdc_" + nm] = float(np.hypot(r["a_" + nm] - r["bg_a_" + nm], r["b_" + nm] - r["bg_b_" + nm]))
             if "a_foe" in r and "a_ally" in r:
                 r["team_dc"] = float(np.hypot(r["a_foe"] - r["a_ally"], r["b_foe"] - r["b_ally"]))
                 r["team_side"] = bool(r["a_foe"] > r["a_ally"] and r["b_ally"] < r["b_foe"])       # 敵 = 赤の側（a* 大）・味方 = 青の側（b* 小）
@@ -215,6 +230,9 @@ def main():
         for fr in lfr:
             A_, A2 = load(a.lines, fr, "A"), load(a.lines, fr, "A2")
             tim = {"D": A_, "N": load(a.lines, fr, "B%d" % (len(LM) + 1)), "X": load(a.lines, fr, "B%d" % (len(LM) + 2))}
+            for kv in [x for x in (a.line_map or "").split(",") if x]:      # 🔴 空の流れ: 動かないカメラの框の状態の割り当て（例 m=8,s=9,n=10）
+                k_, v_ = kv.split("=")
+                tim[k_] = load(a.lines, fr, "B%s" % v_)
             if A_ is None or tim["N"] is None:
                 continue
             wob = diffmask(A_, A2) if A2 is not None else np.zeros(A_.shape[:2], bool)
@@ -265,6 +283,12 @@ def main():
             res.append(("R6", fr, "床と構造 p10 %.1f → %.1f・縁の強さ %.2f → %.2f" % (d_["shape_p10"], n_["shape_p10"], d_["shape_edge"], n_["shape_edge"]),
                         n_["shape_p10"] >= 8.0 and n_["shape_edge"] >= 0.45 * d_["shape_edge"]))
             res.append(("R7", fr, "白飛び %.2f%% → %.2f%%" % (d_["white"], n_["white"]), n_["white"] <= d_["white"] + 0.30))
+            for nm, lb_ in (("foe", "敵（赤）"), ("ally", "味方（青）")):
+                if "bgdc_" + nm in d_ and "bgdc_" + nm in n_:
+                    res.append(("R8", fr, "%s の色 ↔ まわりの背景の色の隔たり %.1f → %.1f（背景 a* %.1f b* %.1f → a* %.1f b* %.1f）" % (lb_, d_["bgdc_" + nm], n_["bgdc_" + nm],
+                                d_["bg_a_" + nm], d_["bg_b_" + nm], n_["bg_a_" + nm], n_["bg_b_" + nm]), n_["bgdc_" + nm] >= 0.90 * d_["bgdc_" + nm]))
+            if "hud_c" in d_ and "hud_c" in n_:
+                res.append(("R9", fr, "HUD の字と板の明暗の比 %.2f → %.2f（HUD の画素 %d）" % (d_["hud_c"], n_["hud_c"], n_["hud_n"]), n_["hud_c"] >= 0.90 * d_["hud_c"]))
         for (fr, mk, tt), v in sorted(line_rows.items()):
             if tt != "D":
                 continue
@@ -296,7 +320,7 @@ def main():
             continue
         verdict[t] = res
         out.append("")
-        out.append("## %s" % {"N": "夜（xgear.CCNightT 300）", "M": "中ほど（xgear.CCNightT 230）", "X": "わざと暗くしすぎた版（陰性対照）", "E": "夕暮れ 2 回目"}[t])
+        out.append("## %s" % dict({"N": "夜（前の仕組み・xgear.CCNightT 300）", "M": "中ほど（xgear.CCNightT 230）", "X": "わざと暗くしすぎた版（陰性対照）", "E": "夕暮れ 2 回目"}, **NAMES).get(t, t))
         out.append("")
         out.append("| 行 | 框 | 数（夕暮れ → この時刻）| 判定 |")
         out.append("|---|---|---|---|")
@@ -316,6 +340,12 @@ def main():
     print(txt)
     nres = verdict.get("N", [])
     print("[NIGHT-READ] 夜: 落ちた行 %d / %d %s" % (sum(1 for x in nres if not x[3]), len(nres), "✅" if nres and all(x[3] for x in nres) else "❌"))
+    for t_, res_ in verdict.items():
+        if t_ in ("N", "X"):
+            continue
+        badr = [x for x in res_ if not x[3]]
+        print("[NIGHT-READ] %s: 落ちた行 %d / %d %s%s" % (NAMES.get(t_, t_), len(badr), len(res_), "✅" if res_ and not badr else "❌",
+              (" ｜ 落ちた = " + " / ".join(sorted({"%s %s" % (x[0], x[1]) for x in badr}))) if badr else ""))
     if a.out:
         open(a.out, "w", encoding="utf-8").write(txt + "\n")
     if neg_ok is False or bad_self:

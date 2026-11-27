@@ -43,11 +43,18 @@ def main():
     ap.add_argument("--night", default="")       # 夜（N）に足す LBParam（値を振るとき）
     ap.add_argument("--sec", type=int, default=0)
     ap.add_argument("--marks", default=",".join(MARKS))
+    # 🔴 空の流れ（docs/80 §13.23）: 流れの時刻（xgear.CCSkyT）を名前つきで足す。例 --sky "m=0,a=45,s=180,b=135,c=240,n=300"（D・N・X・E = 前の仕組み = xgear.CCNightT のまま）
+    ap.add_argument("--sky", default="")
     a = ap.parse_args()
     TIME["X"] = "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam %s" % a.dark
+    for k in list(TIME):
+        TIME[k] += "|xgear.CCSkyT -1"
+    for kv in [x for x in a.sky.split(",") if x]:
+        k, v = kv.split("=")
+        TIME[k] = "xgear.CCNight 1|xgear.CCNightT -1|xgear.CCSkyT %s|xgear.LBParam -" % v
     if a.night:
         TIME["N"] = "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam %s" % a.night
-    A = "%s|xgear.CCRole 0|xgear.CCHud 0|xgear.CCKitMark -|xgear.CCNight 1|xgear.CCNightT 0|xgear.LBParam -|%s" % (LOOK, AWAY)
+    A = "%s|xgear.CCRole 0|xgear.CCHud 0|xgear.CCKitMark -|xgear.CCNight 1|xgear.CCNightT 0|xgear.CCSkyT -1|xgear.LBParam -|%s" % (LOOK, AWAY)
     B, states = [], ["A:x"]
 
     def add(tag, cmd, wait):
