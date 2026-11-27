@@ -856,3 +856,11 @@
       / 流れ 300 秒 ↔ 夜の控え = 太陽の仰角（12° ↔ 22°）と GemSunDir の 3 行だけ / 流れ 0 秒 ↔ 朝の控え = 方位・立体の雲・GemSunDir の 4 行だけ / 流れ 220 秒 ↔ 撮影の _sunset.txt = 同じ 4 行だけ。
     撮影の v02 の再現（台本 chk_sky_film ↔ FilmShots/4-15_ue_v02_a・b・c）= 差のある画素 0.000%（撮影の道は触れていない）。框のリグと撮影の起動は試合を始めない（[CC-RULE] 0 行）= 昼のまま。
     次: det・導線（札 sf1）→ 軽い雲（content + ビルド）→ 測り。
+[SF-2] det sf1 56 / 56・50 / 50・導線 sf1 43 / 43（s_build2）。軽い雲（s_build3〜8）: 資産 = tools/ue/26_build_cc_sky_cloud.py → /Game/XGear/CC/Sky/M_CC_SkyCloud・MPC_XGearCCSky（bash tools/look/beta/board/sky_assets.sh・18 は回していない）。
+    🔴 踏んだ: 資産を消して作り直すと画面なしの起動で「もう在る」= 作れない → 在る資産は中身だけ入れ替える / 雲の量 0 に近い所で残った雲が球ごと消えて跳ぶ → しきい値を雑音の上限へ + 不透明度を量に付ける。
+    口 xgear.CCSkyCloud（既定 1）・量と色 = xgear.LBParam SfCloud*。立体の雲と並べる = xgear.CCSkyCloud 0 + xgear.CCKitAtmos 3。
+[SF-3] 滑らかさ（道具 tools/look/beta/board/sky_smooth.py・線は読む前に決めた = 平均の色の 1 秒差 dE ≤ 1.0・まわりの 10 秒との比 ≤ 4・画素の |ΔL*| の 99 パーセンタイル ≤ 3）:
+    早回し（sky_lapse*）は使えない = 空の光の実時間の写しが 16 コマごとにまとめて更新 = 1 回で流れの 16 秒ぶん跳ぶ作り物（夜になった後の 309 秒にも出た）→ 実速（台本 sky_real = 480 × 270・8,281 枚・24 コマで 1 秒）で測る。
+    1 回目（s_build7・キー 0 / 100 / 210 / 300）= dE 最大 1.65 🔴・p99 8.1 🔴 → キー 0 / 90 / 180 / 300・夕焼け → 夜を 3 次の曲線（始め 0.4・終わり 1.0）・雲の消え方を直した。
+    2 回目（s_build8）= dE 最大 0.947 ✅・比 最大 2.63 ✅・p99 最大 2.35 ✅。陰性対照（sky_real_neg = 150 秒で露出 0.25 段）= dE 3.96・比 16.5 = 落ちた ✅。数 = C:/xgear_tools/board/s_smooth/real2.csv・real_neg.csv。
+    次: キーの時刻を変えた = 読み戻し（chk_sky_keys を 90・180 へ）をやり直す → 30 秒ごとの画・雲の 2 版・重さ（框のリグ）・読みやすさ・鏡像・夜の前後 → ゲート。

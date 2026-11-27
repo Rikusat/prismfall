@@ -1,4 +1,4 @@
-# 確かめ（動画にしない・out へ写さない）: 空の流れの 4 つのキー（朝 0・昼 100・夕焼け 220・夜 300）と、流れを切った状態（試合の外 = 昼・前の仕組みの夜）の見えの全状態を書き出す
+# 確かめ（動画にしない・out へ写さない）: 空の流れの 4 つのキー（朝 0・昼 90・夕焼け 180・夜 300）と、流れを切った状態（試合の外 = 昼・前の仕組みの夜）の見えの全状態を書き出す
 #   → Saved/XGearAuto/cclook_sky_*.txt を data/look/cc_look_*.txt と比べる（tools/look/beta/board/sky_dump_cmp.py）
 include | _common.txt
 name | chk_sky_keys
@@ -11,9 +11,9 @@ exec | xgear.CCSkyT -1
 exec | xgear.CCLookDump sky_out
 at | 72 | xgear.CCSkyT 0
 at | 73 | xgear.CCLookDump sky_m
-at | 144 | xgear.CCSkyT 100
+at | 144 | xgear.CCSkyT 90
 at | 145 | xgear.CCLookDump sky_d
-at | 216 | xgear.CCSkyT 220
+at | 216 | xgear.CCSkyT 180
 at | 217 | xgear.CCLookDump sky_s
 at | 288 | xgear.CCSkyT 300
 at | 289 | xgear.CCLookDump sky_n

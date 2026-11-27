@@ -1,4 +1,4 @@
-# 確かめ（動画にしない・out へ写さない）: 空に貼る軽い雲 ↔ 立体の雲（VolumetricCloud）を、朝（流れ 0 秒）と夕焼け（220 秒）の同じ位置で並べる
+# 確かめ（動画にしない・out へ写さない）: 空に貼る軽い雲 ↔ 立体の雲（VolumetricCloud）を、朝（流れ 0 秒）と夕焼け（180 秒）の同じ位置で並べる
 #   向き 1 = 広場の東から西の空（4-25 b と同じ）/ 向き 2 = 広場の南の口から北西の空を広く / 向き 3 = 橋のたもとから南西の空（4-13 b と同じ）
 include | _common.txt
 name | chk_sky_cloud
@@ -14,7 +14,7 @@ at | 143 | xgear.CCSkyCloud 0
 at | 144 | xgear.CCKitAtmos 3
 at | 287 | xgear.CCKitAtmos -1
 at | 288 | xgear.CCSkyCloud 1
-at | 289 | xgear.CCSkyT 220
+at | 289 | xgear.CCSkyT 180
 at | 431 | xgear.CCSkyCloud 0
 at | 432 | xgear.CCKitAtmos 3
 key | 0.0 | 26.73,-3.37,-5.00 | 9.00,-6.50,-2.50 | 50

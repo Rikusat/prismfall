@@ -1,4 +1,4 @@
-# 確かめ（動画にしない・out へ写さない）: 空に貼る軽い雲だけを、朝（流れ 0 秒）と夕焼け（220 秒）で 3 つの向きから
+# 確かめ（動画にしない・out へ写さない）: 空に貼る軽い雲だけを、朝（流れ 0 秒）と夕焼け（180 秒）で 3 つの向きから
 include | _common.txt
 name | chk_sky_cloud2
 hold | 1
@@ -8,7 +8,7 @@ exec | xgear.CCNight 1
 exec | xgear.CCNightT -1
 exec | xgear.CCSkyT 0
 exec | xgear.CCSkyCloud 1
-at | 143 | xgear.CCSkyT 220
+at | 143 | xgear.CCSkyT 180
 key | 0.0 | 26.73,-3.37,-5.00 | 9.00,-6.50,-2.50 | 50
 key | 2.0 | 0,-50,-4.6 | -30,10,32 | 75
 key | 4.0 | 184,-90,1.6 | 157,-111,36 | 72
