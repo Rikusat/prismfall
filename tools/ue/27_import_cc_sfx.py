@@ -96,3 +96,4 @@ for name, e in man.items():
 if miss:
     raise RuntimeError("[SFX-IMPORT] 🔴 読み戻しが合わない: %s" % miss[:12])
 unreal.log_warning("[SFX-IMPORT] ✅ %d 個（新しく %d・入れ直し %d・同じで触らない %d・ループ %d）・表に無くて消した %d %s" % (len(man), n_new, n_re, n_same, nl, len(gone), gone[:8]))
+unreal.log_warning("=== 27_import_cc_sfx %s END（正常終了・保存済み）===" % VER)

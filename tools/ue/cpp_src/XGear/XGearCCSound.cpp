@@ -202,7 +202,7 @@ namespace
 			C->Concurrency.bLimitToOwner = false;
 			C->Concurrency.ResolutionRule = EMaxConcurrentResolutionRule::StopOldest;
 			C->Concurrency.VoiceStealReleaseTime = 0.03f;   // 止めるときに 30 ms で消す（プチ音を作らない）
-			C->Concurrency.VolumeScale = 0.85f;             // 同じ音が重なったら古い方を少し下げる（連打で大きさが跳ねない）
+			// 🔴 UE 5.7 では VolumeScale が非公開（書く口が無い）= 重なりの大きさは自前で持つ（40 ms の内の重なり × 0.6・音量の揺らし）
 			S->Concs[i] = C;
 		}
 		USoundAttenuation* A = NewObject<USoundAttenuation>(S);
