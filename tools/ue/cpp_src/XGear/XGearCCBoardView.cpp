@@ -2846,7 +2846,9 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	const bool bSunRGBSet = !(GXGearCCKitSunRGB.IsEmpty() || GXGearCCKitSunRGB == TEXT("-"));
 	// ---- 太陽: 強さ・色・向き（建てたヨー = 陣営の鏡映の軸の上・仰角だけ一方向に下りる）・円盤
 	const FLinearColor NSun(Pv(TEXT("NgSunR"), NG::SunR), Pv(TEXT("NgSunG"), NG::SunG), Pv(TEXT("NgSunB"), NG::SunB));
-	const FLinearColor SunColNow = MixC(FLinearColor(MR::SunR, MR::SunG, MR::SunB), NBSunCol, FLinearColor(SS::SunR, SS::SunG, SS::SunB), NSun);
+	// 朝と夕焼けの色は、灯の部品が持つ形（sRGB の 8 ビット）へ丸めてから混ぜる = 朝の 1 組・撮影の夕焼けの読み戻しと同じ値（結晶が読む太陽の色まで一致）。昼 = 部品から読んだ値・夜 = 前の式のまま
+	auto Q8 = [](const FLinearColor& C) { return FLinearColor(C.ToFColor(/*bSRGB=*/true)); };
+	const FLinearColor SunColNow = MixC(Q8(FLinearColor(MR::SunR, MR::SunG, MR::SunB)), NBSunCol, Q8(FLinearColor(SS::SunR, SS::SunG, SS::SunB)), NSun);
 	const float SunElNow = Mix(MR::SunElDeg, -float(NBSunRot.Pitch), SS::SunElDeg, Pv(TEXT("SfNightEl"), XGearCCSkyFlow::NightSunElDeg));
 	const FRotator SunRotNow(-SunElNow, NBSunRot.Yaw, NBSunRot.Roll);
 	float SunLuxNow = -1.f, SkyIntNow = -1.f, EVNow = -99.f, FogNow = -1.f;
