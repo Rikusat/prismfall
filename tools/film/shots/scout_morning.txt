@@ -1,7 +1,7 @@
-# 下見（昼）: 1 秒ごとのキーの位置の枚だけを見る（frame 0・24・48 …）。ブラーなし・等速
+# 下見（朝の光・F2 の表の「昼」）: 1 秒ごとのキーの位置の枚だけを見る（frame 0・24・48 …）。ブラーなし・等速
 include | _common.txt
 include | _morning.txt
-name | scout_day
+name | scout_morning
 frames | 97
 ease | 0
 blur | 0 | 0

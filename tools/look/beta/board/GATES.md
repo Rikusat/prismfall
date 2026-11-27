@@ -36,6 +36,7 @@
 - 既定の見え（前 ↔ 後）= `bash tools/look/beta/board/m_cap.sh mdef <名前>`（ビルドの前と後に 1 本ずつ・18 框 × 夕暮れと夜に固定）→ `py -3 -X utf8 tools/look/beta/board/m_px.py rig <前>:A <後>:A <前>:B1 <後>:B1 <前>:A <前>:A2`。
 - 朝の入り切り = `m_cap.sh mtog <名前>`（朝を切った後の夕暮れと夜）・`m_cap.sh mboot <名前>`（起動から朝 → 切・朝どうしの揺れの床・見えの全状態の書き出し 3 つ）。
 - 朝の値が撮影の台本の光と同じか = `bash tools/film/film_job.sh mr_ref --no-encode --no-out`・`mr_new`・`mr_ref2`・`mr_dusk` → `m_px.py film mr_ref mr_new mr_ref mr_ref2`。
+- 🔴 朝の口が持つのは夕暮れと違う 23 欄だけ = 夕暮れの定数（L-A・L-B）を直すと朝も動く。ずれの検出 = `m_cap.sh mboot <名前>` の `cclook_rig_morning.txt` を `data/look/cc_look_morning.txt` と比べる（口とカメラの行を除いて差 0 行）。動かすと決めたら控えを置き換える。
 - 框のリグの「A に戻す」に `xgear.CCMorning 0` を足す（`m_cap.sh` の AX）。朝の間は空の雲が流れる = 朝どうしの枚は 2.7 秒で最大 6.8% 違う（夕暮れは雲を隠している）。
 
 網に触る変更のたび（docs/86 §10）: 監査役 → 上のゲート。判定 ④ に触ったとき: **seen**（既定で印のビットが持ち主へ届かない）/ **seen_pos**（サーバーに xgear.CCSeenBits 1 = 陽性対照で届く）= 各 1.7 分（102 秒）。
