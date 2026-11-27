@@ -424,11 +424,11 @@ namespace
 		if (GXGearCCSfxRec <= 0 || GRecState == 2) { return; }
 		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 		const double Now = W->GetTimeSeconds();
-		if (GRecState == 0 && GS && GS->Phase == EXGearCCPhase::Playing)
+		if (GRecState == 0 && ((GS && GS->Phase == EXGearCCPhase::Playing) || GXGearCCSoundAB != 0))   // 聴き比べ = 始まりを待たずに録る
 		{
 			UAudioMixerBlueprintLibrary::StartRecordingOutput(W, float(GXGearCCSfxRec));
 			GRecState = 1; GRecStart = Now; GRecStopAt = Now + GXGearCCSfxRec;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-REC] 録り始め t=%.3f（%d 秒まで・試合の時計 %.1f 秒）"), Now, GXGearCCSfxRec, GS->Elapsed());
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-REC] 録り始め t=%.3f（%d 秒まで・試合の時計 %.1f 秒）"), Now, GXGearCCSfxRec, GS ? GS->Elapsed() : -1.f);
 		}
 		if (GRecState == 1)
 		{
