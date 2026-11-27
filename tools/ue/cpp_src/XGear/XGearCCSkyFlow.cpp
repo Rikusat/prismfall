@@ -9,7 +9,7 @@ static FAutoConsoleVariableRef CVarXGearCCSkyFlow(TEXT("xgear.CCSkyFlow"), GXGea
 	TEXT("CC 空の流れ（docs/80 §13.23）: 1 = 試合の時計で 朝 → 昼 → 夕焼け → 夜（既定）/ 0 = 機能ごと切る = 前の既定（昼 → 夜・2:40 から暗くなり 5:00 で夜）。見えだけ・盤面 B だけ"));
 static float GXGearCCSkyT = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCSkyT(TEXT("xgear.CCSkyT"), GXGearCCSkyT,
-	TEXT("CC 空の流れの時刻を固定する口（部屋で見る・撮る）: -1 = 試合の時計に従う（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・220 = 夕焼け・300 以上 = 夜・途中の値 = その途中）。"
+	TEXT("CC 空の流れの時刻を固定する口（部屋で見る・撮る）: -1 = 試合の時計に従う（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・210 = 夕焼け・300 以上 = 夜・途中の値 = その途中）。"
 	     "xgear.CCNightT（前の仕組みで固定）・xgear.CCMorning 1・xgear.CCNight 0 が入っている間は効かない"));
 static float GXGearCCSkyRate = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCSkyRate(TEXT("xgear.CCSkyRate"), GXGearCCSkyRate,
@@ -55,7 +55,14 @@ void XGearCCSkyFlow::Weights(float T, float OutW[4])
 	if (T <= 0.f) { OutW[0] = 1.f; }
 	else if (T < TD) { const float U = T / TD; OutW[0] = 1.f - U; OutW[1] = U; }
 	else if (T < TS) { const float U = (T - TD) / (TS - TD); OutW[1] = 1.f - U; OutW[2] = U; }
-	else if (T < TN) { const float U = (T - TS) / (TN - TS); OutW[2] = 1.f - U; OutW[3] = U; }
+	else if (T < TN)
+	{
+		// 夕焼け → 夜: 始めをゆるく（強さを対数で混ぜると、夕焼けの直後の 15 秒が一番速く見えた = 実走 sky_lapse1 の 1 秒差 1.2〜1.7）。止めない = 始めの速さは半分・終わりは 1.5 倍
+		const float U0 = (T - TS) / (TN - TS);
+		const float E = FMath::Clamp(XGearLookLB::P(TEXT("SfNightEase"), NightEase), 0.f, 0.9f);
+		const float U = (1.f - E) * U0 + E * U0 * U0;
+		OutW[2] = 1.f - U; OutW[3] = U;
+	}
 	else { OutW[3] = 1.f; }
 }
 

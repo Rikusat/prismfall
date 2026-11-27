@@ -1,0 +1,14 @@
+# 滑らかさの測り・実速（空の流れ・docs/80 §13.23）: 流れの時刻を実の速さで進める（固定の刻み 24 コマ / 秒 × xgear.CCSkyRate 1）= 24 コマで 1 秒。🔴 陰性対照 = 150 秒で露出を 0.25 段跳ばす・135 → 165 秒 = 721 枚（縮めた枚 480 × 270）。動画にしない・out へ写さない
+#   早回し（sky_lapse*）は、空の光の実時間の写し（16 コマごとにまとめて更新）が 1 回で流れの 16 秒ぶん跳ぶ = 早回しの作り物。合否はこの実速の枚で見る
+include | _common.txt
+name | sky_real_neg
+res | 480x270
+blur | 0 | 0
+frames | 721
+warm | 120
+exec | xgear.CCNight 1
+exec | xgear.CCNightT -1
+exec | xgear.CCSkyJump 0.25
+exec | xgear.CCSkyT 135
+at | 0 | xgear.CCSkyRate 1
+key | 0.0 | -190,-190,24 | 0,0,-4 | 75

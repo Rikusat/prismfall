@@ -1,7 +1,7 @@
 // XGearCCSunset.h — 🔴 「夕焼け」の空と光の 1 組（Ric 2026-11-27・docs/80 §13.23・値の表 = docs/83 §13.18）。
 //   紹介映像の UE 撮影・第 2 段 v02 で作った見え（紫の空に金から橙の雲・床と石に橙の光 = Downloads/XGEAR_film_F2/out の v02 の静止画・sky_match_v02.jpg）を、
 //   朝（XGearCCMorning.h）と同じ形 = 名前の付いた 1 組の定数として試合の側に持つ。撮影の台本（tools/film/shots/_sunset.txt）は消さない・変えない。
-//   試合では「空の流れ」（XGearCCSkyFlow.h・口 xgear.CCSkyFlow）が 朝 → 昼 → 夕焼け → 夜 の 3 つ目のキーとして読む。見るだけ = xgear.CCSkyT 220。
+//   試合では「空の流れ」（XGearCCSkyFlow.h・口 xgear.CCSkyFlow）が 朝 → 昼 → 夕焼け → 夜 の 3 つ目のキーとして読む。見るだけ = xgear.CCSkyT 210。
 //   🔴 撮影の値との違い（試合の側だけ）:
 //     - 太陽の方位 = 陣営の鏡映の軸の上（西 = 方位 180°・建てたヨーのまま）。撮影は 169°（西の口からの光の帯を機体の落ちた所へ通すため）= 試合では光の公平を守る（docs/80 §13.5・docs/83 D1）。
 //     - 空の雲（VolumetricCloud）は出さない（GPU +3.7 ms）= 空に貼る軽い雲（docs/83 §13.18）。
