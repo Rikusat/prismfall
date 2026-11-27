@@ -5,13 +5,13 @@
 //   🔴 太陽は陣営の鏡映の軸（建てたヨー = 西）の上を一方向に下りる: 朝 38° → 昼 22° → 夕焼け 16° → 夜 12°（光の公平 = docs/80 §13.5・docs/83 D1。途中で戻らない）。結晶のきらめきの向きは太陽に付いて行く。
 //   口:
 //     xgear.CCSkyFlow  1 = 流す（既定）/ 0 = 機能ごと切る = 前の既定（昼 → 夜・2:40 から暗くなり 5:00 で夜）
-//     xgear.CCSkyT     −1 = 試合の時計（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・210 = 夕焼け・300 以上 = 夜）= 部屋で止めて見る・撮る
+//     xgear.CCSkyT     −1 = 試合の時計（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・90 = 昼・180 = 夕焼け・300 以上 = 夜）= 部屋で止めて見る・撮る
 //     xgear.CCSkyRate  確かめ用: 固定した時刻を 1 秒あたり何秒進めるか（0 = 進めない）= 早回し
 //     xgear.CCSkyCloud 1 = 空に貼る軽い雲を出す（既定・朝は白・夕焼けは金から橙・昼と夜は量 0）/ 0 = 出さない。立体の雲（VolumetricCloud）は流れでは出さない（並べて比べる = xgear.CCSkyCloud 0 + xgear.CCKitAtmos 3）
 //     xgear.CCSkyJump  陰性対照: 150 秒を越えた所で露出を何段跳ばすか（0 = 無し）= 滑らかさの計器がわざと跳ばした版で落ちること
 //   🔴 前の口は意味を変えない: xgear.CCNightT ≥ 0 = 前の仕組み（昼 → 夜）で時刻を固定（撮影の台本・GATES の「夕暮れに固定」「夜に固定」）/ xgear.CCMorning 1 = 朝の 1 組を止めて出す（太陽 110° のまま）/ xgear.CCNight 0 = 昼のまま。どれかが入っている間は流れない。
 //   試合の外（確認部屋・框のリグ・タイトル）= 昼のまま。出撃の秒読みの間 = 朝（T = 0）。入口の画面は世界を描かない。
-//   キーの時刻は xgear.LBParam SfDayT= / SfSunsetT= / SfNightT= で動かせる（同じランの A/B）。夜の太陽の仰角 = SfNightEl=・夕焼け → 夜の入りのゆるさ = SfNightEase=。
+//   キーの時刻は xgear.LBParam SfDayT= / SfSunsetT= / SfNightT= で動かせる（同じランの A/B）。夜の太陽の仰角 = SfNightEl=・夕焼け → 夜の始めと終わりの速さ = SfNightEase0= / SfNightEase1=。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -20,12 +20,13 @@ class UWorld;
 
 namespace XGearCCSkyFlow
 {
-	constexpr float DayT = 100.f;        // 昼のキー（8:00 の試合の 1:40）
-	constexpr float SunsetT = 210.f;     // 夕焼けのキー（3:30）
+	constexpr float DayT = 90.f;         // 昼のキー（8:00 の試合の 1:30）
+	constexpr float SunsetT = 180.f;     // 夕焼けのキー（3:00）
 	constexpr float NightT = 300.f;      // 夜のキー（5:00 = 終盤の始まり）。延長は夜のまま
 	constexpr float NightSunElDeg = 12.f;   // 夜の鍵の光の仰角（前の夜 = 22°。一方向に下りるため夕焼けの 16° より下）
 	constexpr float JumpAtT = 150.f;     // 陰性対照の跳びの時刻
-	constexpr float NightEase = 0.5f;    // 夕焼け → 夜の入りのゆるさ（0 = 直線 / 0.5 = 始めの速さが半分）
+	constexpr float NightEase0 = 0.4f;   // 夕焼け → 夜の始めの速さ（直線 = 1）
+	constexpr float NightEase1 = 1.0f;   // 夕焼け → 夜の終わりの速さ
 
 	bool On();                           // xgear.CCSkyFlow が 0 でない
 	// 固定の時刻（xgear.CCSkyT ≥ 0 のとき・早回しを足した値）。固定していない = −1

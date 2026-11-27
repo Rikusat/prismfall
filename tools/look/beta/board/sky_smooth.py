@@ -40,14 +40,19 @@ def main():
     d = a[0] if os.path.isdir(a[0]) else "%s/%s/frames" % (FILM, a[0])
     fs = sorted(glob.glob(os.path.join(d, "*.png")))
     assert len(fs) > step + 2, "枚が足りない: %s（%d）" % (d, len(fs))
-    labs = []
-    for p in fs:
-        labs.append(lab(np.asarray(Image.open(p).convert("RGB").resize((480, 270), Image.BILINEAR), np.float64)))
-    labs = np.asarray(labs)                                   # (n, 270, 480, 3)
-    mean = labs.reshape(len(fs), -1, 3).mean(axis=1)          # 画面全体の平均
+    # 流しながら読む（全部の枚を一度に持たない = 実速の 8,000 枚で 24 GiB になった）: 平均は枚ごとに 3 つの数・画素の差は step 枚前の L* だけ覚える
+    from collections import deque
+    mean = np.zeros((len(fs), 3))
+    p99 = np.zeros(len(fs) - step)
+    ring = deque(maxlen=step + 1)
+    for i, p in enumerate(fs):
+        lb = lab(np.asarray(Image.open(p).convert("RGB").resize((480, 270), Image.BILINEAR), np.float64))
+        mean[i] = lb.reshape(-1, 3).mean(axis=0)
+        ring.append(lb[:, :, 0].astype(np.float32))
+        if i >= step:
+            p99[i - step] = np.percentile(np.abs(ring[-1] - ring[0]), 99)
     dE = np.sqrt(((mean[step:] - mean[:-step]) ** 2).sum(axis=1))
     dL = np.abs(mean[step:, 0] - mean[:-step, 0])
-    p99 = np.array([np.percentile(np.abs(labs[i + step, :, :, 0] - labs[i, :, :, 0]), 99) for i in range(len(fs) - step)])
     half = 10 * step
     ratio = np.zeros_like(dE)
     for i in range(len(dE)):
@@ -66,8 +71,8 @@ def main():
     print("   明るさ L* の 1 秒差: 最大 %.3f（%.0f 秒）｜ 画面全体の平均の色: 始め L* %.1f a* %.1f b* %.1f → 終わり L* %.1f a* %.1f b* %.1f" % (
         dL.max(), sec(int(dL.argmax())), mean[0, 0], mean[0, 1], mean[0, 2], mean[-1, 0], mean[-1, 1], mean[-1, 2]))
     # 30 秒ごとの帯の最大（どの区間が速いか）
-    if step == 1:
-        print("   30 秒ごとの dE の最大: " + " ".join("%d〜=%.2f" % (k, dE[k:k + 30].max()) for k in range(0, len(dE), 30)))
+    w = 30 * step
+    print("   30 秒ごとの dE の最大: " + " ".join("%.0f〜=%.2f" % (sec(k), dE[k:k + w].max()) for k in range(0, len(dE), w)))
     csv = opt("--csv")
     if csv:
         with open(csv, "w", encoding="utf-8") as fh:

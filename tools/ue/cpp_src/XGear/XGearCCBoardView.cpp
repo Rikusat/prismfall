@@ -2851,9 +2851,10 @@ void AXGearCCBoardView::SetSkyCloud(float Amount, const FLinearColor& LitScene, 
 		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
 		{
 			auto Pv = [](const TCHAR* Name, float Def) { return XGearLookLB::P(Name, Def); };
-			KI->SetVectorParameterValue(FName(TEXT("CloudA")), FLinearColor(FMath::Clamp(Amount, 0.f, 1.f), Pv(TEXT("SfCloudScale"), 2.4f), Pv(TEXT("SfCloudSoft"), 0.07f), Pv(TEXT("SfCloudOp"), 0.94f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudA")), FLinearColor(FMath::Clamp(Amount, 0.f, 1.f), Pv(TEXT("SfCloudScale"), 2.4f), Pv(TEXT("SfCloudSoft"), 0.07f),
+			                                                             Pv(TEXT("SfCloudOp"), 0.94f) * FMath::Clamp(Amount / 0.10f, 0.f, 1.f)));   // 🔴 量が 0 へ近づくと不透明度も 0 へ = 残った雲がまとめて消えない（実走 sky_real = 昼のキーの 1 秒前に画素の 1% が L* 8 跳んだ）
 			KI->SetVectorParameterValue(FName(TEXT("CloudB")), FLinearColor(Pv(TEXT("SfCloudWindX"), 0.004f), Pv(TEXT("SfCloudWindY"), 0.0015f), Pv(TEXT("SfCloudLightK"), 5.0f), Pv(TEXT("SfCloudHz"), 0.12f)));
-			KI->SetVectorParameterValue(FName(TEXT("CloudC")), FLinearColor(Pv(TEXT("SfCloudDetail"), 0.34f), Pv(TEXT("SfCloudDetailScale"), 3.7f), Pv(TEXT("SfCloudThr0"), 0.74f), Pv(TEXT("SfCloudThr1"), 0.40f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudC")), FLinearColor(Pv(TEXT("SfCloudDetail"), 0.34f), Pv(TEXT("SfCloudDetailScale"), 3.7f), Pv(TEXT("SfCloudThr0"), 0.92f), Pv(TEXT("SfCloudThr1"), 0.40f)));   // 量 0 のしきい値 = 雑音の上限の近く（量 0 で雲が残らない）
 			KI->SetVectorParameterValue(FName(TEXT("CloudLit")), LitScene);
 			KI->SetVectorParameterValue(FName(TEXT("CloudShade")), ShadeScene);
 		}
@@ -3056,7 +3057,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		const float EVf = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV : Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV));
 		const float ExpK = FMath::Pow(2.f, -EVf);
-		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.68f), 0.f, Pv(TEXT("SfCloudS"), 0.66f), 0.f) : 0.f;
+		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.80f), 0.f, Pv(TEXT("SfCloudS"), 0.78f), 0.f) : 0.f;
 		// 色のキー: 朝 = 白 / 昼 = 白に近い藤色（量 0）/ 夕焼け = 金から橙 / 夜 = 暗い菫の影絵（量 0）
 		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 2.00f), Pv(TEXT("SfCloudMLitG"), 2.00f), Pv(TEXT("SfCloudMLitB"), 2.06f)), MSd(Pv(TEXT("SfCloudMShR"), 1.10f), Pv(TEXT("SfCloudMShG"), 1.18f), Pv(TEXT("SfCloudMShB"), 1.42f));
 		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.50f), Pv(TEXT("SfCloudSLitG"), 0.50f), Pv(TEXT("SfCloudSLitB"), 0.11f)), SSd(Pv(TEXT("SfCloudSShR"), 0.62f), Pv(TEXT("SfCloudSShG"), 0.24f), Pv(TEXT("SfCloudSShB"), 0.40f));
