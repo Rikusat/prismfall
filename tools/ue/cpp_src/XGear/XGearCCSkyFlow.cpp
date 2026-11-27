@@ -23,6 +23,10 @@ static FAutoConsoleVariableRef CVarXGearCCSkyCloud(TEXT("xgear.CCSkyCloud"), GXG
 	TEXT("CC 空に貼る軽い雲（docs/80 §13.23・材 M_CC_SkyCloud）: 1 = 出す（既定・流れの中だけ = 朝は白い雲・夕焼けは金から橙の雲・昼と夜は量 0）/ 0 = 出さない。"
 	     "立体の雲（VolumetricCloud・GPU +3.7 ms）と並べて比べる = xgear.CCSkyCloud 0 + xgear.CCKitAtmos 3。量と色 = xgear.LBParam SfCloud*"));
 
+static int32 GXGearCCSkyHold = 0;
+static FAutoConsoleVariableRef CVarXGearCCSkyHold(TEXT("xgear.CCSkyHold"), GXGearCCSkyHold,
+	TEXT("CC 空の流れの測る口（重さの名指し用・既定 0）: ビットの和 = その部品への書き込みを止める。1 太陽の向き / 2 太陽の強さと色 / 4 空の光 / 8 霧 / 16 大気 / 32 露出 / 64 材の値（MPC）/ 128 軽い雲"));
+
 namespace
 {
 	// 早回しの起点（xgear.CCSkyT か xgear.CCSkyRate が変わった時の、世界の時刻）
@@ -34,6 +38,7 @@ namespace
 bool XGearCCSkyFlow::On() { return GXGearCCSkyFlow != 0; }
 float XGearCCSkyFlow::JumpEV() { return GXGearCCSkyJump; }
 bool XGearCCSkyFlow::CloudOn() { return GXGearCCSkyCloud != 0; }
+bool XGearCCSkyFlow::Held(int32 Bit) { return (GXGearCCSkyHold & Bit) != 0; }
 
 float XGearCCSkyFlow::FixedT(const UWorld* W)
 {
@@ -76,5 +81,5 @@ FString XGearCCSkyFlow::Describe()
 
 int32 XGearCCSkyFlow::CvarKey()
 {
-	return GetTypeHash(FString::Printf(TEXT("%d|%.3f|%.3f|%.3f|%d"), GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump, GXGearCCSkyCloud));
+	return GetTypeHash(FString::Printf(TEXT("%d|%.3f|%.3f|%.3f|%d|%d"), GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump, GXGearCCSkyCloud, GXGearCCSkyHold));
 }

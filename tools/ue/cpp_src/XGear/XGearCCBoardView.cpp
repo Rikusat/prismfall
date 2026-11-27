@@ -2919,13 +2919,13 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		if (UDirectionalLightComponent* Sc = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
 		{
-			if (GXGearCCKitSun < 0.f)
+			if (GXGearCCKitSun < 0.f && !XGearCCSkyFlow::Held(2))
 			{
 				const float Lx = MixLog(MR::SunLux, NBSunLux, SS::SunLux, Pv(TEXT("NgSunLux"), NG::SunLux));
 				if (!FMath::IsNearlyEqual(Sc->Intensity, Lx, 1e-4f)) { Sc->SetIntensity(Lx); }
 			}
-			if (!bSunRGBSet) { Sc->SetLightColor(SunColNow, /*bSRGB=*/true); }
-			if (!Sc->GetComponentRotation().Equals(SunRotNow, 0.0005f))
+			if (!bSunRGBSet && !XGearCCSkyFlow::Held(2)) { Sc->SetLightColor(SunColNow, /*bSRGB=*/true); }
+			if (!XGearCCSkyFlow::Held(1) && !Sc->GetComponentRotation().Equals(SunRotNow, 0.0005f))
 			{
 				if (Sc->Mobility != EComponentMobility::Movable) { Sc->SetMobility(EComponentMobility::Movable); }
 				Sc->SetWorldRotation(SunRotNow);
@@ -2941,6 +2941,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		if (USkyLightComponent* Sc = It->GetLightComponent())
 		{
+			if (XGearCCSkyFlow::Held(4)) { break; }
 			if (GXGearCCKitSky < 0.f)
 			{
 				const float Si = MixLog(MR::SkyLight, NBSkyInt, SS::SkyLight, Pv(TEXT("NgSkyInt"), NG::SkyInt));
@@ -2958,6 +2959,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		if (UExponentialHeightFogComponent* F = It->GetComponent())
 		{
+			if (XGearCCSkyFlow::Held(8)) { break; }
 			if (GXGearCCKitFog < 0.f)
 			{
 				const float Dn = MixLog(BuiltFogDensity * MR::FogDensityK, NBFogDensity, BuiltFogDensity * SS::FogDensityK, NBFogDensity);
@@ -2977,6 +2979,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		if (USkyAtmosphereComponent* SA = It->GetComponent())
 		{
+			if (XGearCCSkyFlow::Held(16)) { break; }
 			if (GXGearCCKitSkyLum < 0.f)
 			{
 				const float LK = Pv(TEXT("NgSkyLumK"), NG::SkyLumK);
@@ -2991,7 +2994,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 		break;
 	}
 	// ---- 露出（段）。陰性対照の跳び = xgear.CCSkyJump
-	if (GXGearCCKitEV <= -98.f)
+	if (GXGearCCKitEV <= -98.f && !XGearCCSkyFlow::Held(32))
 	{
 		const float Jump = (T >= XGearCCSkyFlow::JumpAtT) ? XGearCCSkyFlow::JumpEV() : 0.f;
 		for (TActorIterator<APostProcessVolume> It(W); It; ++It)
@@ -3007,7 +3010,8 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	const float AfterK = Pv(TEXT("NgAfterglow"), NG::Afterglow) * FMath::Lerp(1.f, Pv(TEXT("NgAfterRes"), NG::AfterRes), FMath::SmoothStep(0.6f, 1.f, N));
 	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
 	{
-		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		UMaterialParameterCollectionInstance* KI = XGearCCSkyFlow::Held(64) ? nullptr : W->GetParameterCollectionInstance(KM);
+		if (KI)
 		{
 			bMpc = KI->SetVectorParameterValue(FName(TEXT("NgA")), FLinearColor(N, S, AfterK, Pv(TEXT("NgMilky"), NG::Milky)));
 			KI->SetVectorParameterValue(FName(TEXT("NgB")), FLinearColor(Pv(TEXT("NgGradK"), NG::GradK), Pv(TEXT("NgTeal"), NG::Teal), Pv(TEXT("NgCirrusK"), NG::CirrusK), Pv(TEXT("NgSparkle"), NG::Sparkle)));
@@ -3065,7 +3069,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 		// 昼の雲の色（量は 0 = 見えない）= 白に近い藤色 = 朝の白から夕焼けの橙へ、色が昼を挟んで連続に変わる（昼を過ぎた直後からいきなり橙にならない）
 		const FLinearColor DL(1.55f, 1.48f, 1.60f), DSd(0.90f, 0.84f, 1.10f);
 		const FLinearColor Lit = MixC(ML, DL, SL, NL), Shd = MixC(MSd, DSd, SSd, NSd);
-		SetSkyCloud(CloudNow, FLinearColor(Lit.R * ExpK, Lit.G * ExpK, Lit.B * ExpK, 1.f), FLinearColor(Shd.R * ExpK, Shd.G * ExpK, Shd.B * ExpK, 1.f));
+		if (!XGearCCSkyFlow::Held(128)) SetSkyCloud(CloudNow, FLinearColor(Lit.R * ExpK, Lit.G * ExpK, Lit.B * ExpK, 1.f), FLinearColor(Shd.R * ExpK, Shd.G * ExpK, Shd.B * ExpK, 1.f));
 	}
 	// ---- 灯（コアを染める灯・結晶の根の灯・ランタン）= 夜の係数だけに付く（前と同じ式）。夜が掛かっている間と、掛かり終わり・基の配り直しのときだけ回す
 	int32 NLamp = 0, NLampOn = 0;

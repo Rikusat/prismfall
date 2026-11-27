@@ -33,6 +33,8 @@ namespace XGearCCSkyFlow
 	float FixedT(const UWorld* W);
 	float JumpEV();                      // xgear.CCSkyJump
 	bool CloudOn();                      // xgear.CCSkyCloud（空に貼る軽い雲）が 0 でない
+	// 測る口 xgear.CCSkyHold（ビットの和）= その部品への書き込みを止める（重さの名指し用・既定 0）: 1 太陽の向き / 2 太陽の強さと色 / 4 空の光 / 8 霧 / 16 大気 / 32 露出 / 64 材の値（MPC）/ 128 軽い雲
+	bool Held(int32 Bit);
 	// 時刻 → 4 つのキーの重み（朝・昼・夕焼け・夜・和 = 1・隣り合う 2 つだけが 0 でない）
 	void Weights(float T, float OutW[4]);
 	FString Describe();
