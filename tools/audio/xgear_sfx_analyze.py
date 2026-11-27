@@ -120,6 +120,8 @@ def metrics(y, fs, loop=False):
     lin10 = 10 ** (e10 / 10)
     pki = int(np.argmax(e10))
     sus = float(lin10[pki + 1:].sum() / max(lin10.sum(), 1e-20))
+    if loop:
+        sus = 1.0   # 🔴 ループは輪で鳴り続ける = 伸び 100%（前は 1 周のファイルの中の最大の位置で 33〜43% と出ていた = 計器の作り物・第 2 ラウンドの前に CC が直した）
     f, P = welch(seg, fs=fs, nperseg=min(2048, max(256, len(seg))))
     tot = float(P[(f >= 20)].sum()) + 1e-20
     band = lambda a, b: float(P[(f >= a) & (f < b)].sum()) / tot

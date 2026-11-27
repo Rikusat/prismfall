@@ -1,6 +1,6 @@
 {
- "version": 3,
- "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。 v3（第 1 ラウンドの直し・2026-11-28）= post_default（尻を静かに）・大事な音といつもの音の段・大事な音の頭と形・2〜5 kHz の出過ぎ。音ごとの rounds = 直したラウンド。",
+ "version": 4,
+ "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。 v3（第 1 ラウンドの直し・2026-11-28）= post_default（尻を静かに）・大事な音といつもの音の段・大事な音の頭と形・2〜5 kHz の出過ぎ。音ごとの rounds = 直したラウンド。 v4（第 2 ラウンドの直し・2026-11-28）= ① 大事な音（レイの前触れの頭に一打・倒された = 頭を沈めてから山）② 敵の奥の手の聞き分け（レイの着弾 = レーザーの一打）③ 帯域と尻（release_auto = 尻の消え方・つなぎ目）④ 時の形 = お手本の見え（前打ち pre_ms・頭の一打・長さ）⑤ 言葉と聞き分け（結晶 = 澄んだ・石 = 低い胴・光 = 澄んだ唸り・勝ち/引き分け・分身が割れた）。pre_ms = 前打ちから本体までの間（お手本の見えの溜め・C10）= windup_ms（コードの溜め）とは別物。",
  "language": "世界 = 機体と光と結晶と石・雲に浮かぶ遺跡。結晶 = 澄んだ硬い響き / 光とエネルギー = 柔らかい唸りと伸び / 石と橋 = 重く低い / HUD = 短く小さく澄んだ。耳に刺さる高い音・長く尾を引く音を避ける。長さ = 当たりの手応え 80〜150 ms・発砲 100〜180 ms・技の発動 300〜600 ms・大技 600〜1200 ms。溜め → 動き → 余韻。",
  "important": [
   "hit_taken",
@@ -237,14 +237,23 @@
     "layers": [
      {
       "id": "armor-chip-confirms-contact",
-      "durationSec": "$len"
+      "durationSec": 0.13
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.2,
+      "offsetSec": 0.01,
+      "macros": {
+       "pitchShift": 5
+      }
      }
     ]
    },
    "event": "自機の与ダメが増えた（サーバーの当たりが届いた刻み・0.06 秒に 1 回まで）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 120,
+   "len_ms": 150,
    "rate_hz": 8,
    "jitter": {
     "pitch_pct": 2,
@@ -256,7 +265,8 @@
     "harsh_cut_db": 6
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -291,7 +301,7 @@
    "event": "自機の HP が減った（0.08 秒に 1 回まで）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 150,
+   "len_ms": 165,
    "rate_hz": 6,
    "jitter": {
     "pitch_pct": 2,
@@ -300,7 +310,8 @@
    "max_conc": 2,
    "lang": "none",
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -317,6 +328,14 @@
      {
       "id": "arcade-elimination-glass-grit-seal",
       "durationSec": "$len"
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.6,
+      "macros": {
+       "pitchShift": 3
+      }
      }
     ]
    },
@@ -329,7 +348,13 @@
     "vol_db": 0.0
    },
    "max_conc": 2,
-   "lang": "crystal"
+   "lang": "crystal",
+   "post": {
+    "hpf_hz": 900
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "killed",
@@ -364,10 +389,25 @@
    "max_conc": 1,
    "lang": "none",
    "post": {
-    "limit_max_db": 9
+    "limit_max_db": 9,
+    "shape_db": [
+     [
+      0,
+      -5
+     ],
+     [
+      110,
+      -5
+     ],
+     [
+      150,
+      0
+     ]
+    ]
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -387,13 +427,21 @@
       "macros": {
        "pitchShift": -3
       }
+     },
+     {
+      "id": "rock-pile-impact",
+      "durationSec": 0.15,
+      "gain": 0.594,
+      "macros": {
+       "pitchShift": -3
+      }
      }
     ]
    },
    "event": "進む壁が出た（ディフェンダー Q = 壁のアクタの進み始め WaveT0・14 m/s で最長 22 m = 1.57 秒・止まる所は wall_set）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 700,
+   "len_ms": 560,
    "world": {
     "near_m": 8,
     "far_m": 60
@@ -409,7 +457,8 @@
     "gain": 1.0
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -419,18 +468,19 @@
    "group": "skill",
    "pri": 2,
    "target_lufs": -22,
-   "lpf_hz": 9000,
+   "lpf_hz": 6000,
    "intent": "結晶が生え切る = 澄んだ硬い響き",
    "design": {
     "layers": [
      {
-      "id": "frost-spell-cast",
-      "durationSec": "$len"
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.867
      },
      {
-      "id": "crystal-pickup-tick",
-      "offsetSec": 0.0,
-      "gain": 0.6
+      "id": "frost-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -447,7 +497,11 @@
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "crystal"
+   "lang": "crystal",
+   "pre_ms": 200,
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "crystal_break",
@@ -461,8 +515,19 @@
    "design": {
     "layers": [
      {
-      "id": "crevasse-ice-break",
-      "durationSec": "$len"
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 2
+      }
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 3
+      }
      }
     ]
    },
@@ -479,7 +544,10 @@
     "vol_db": 1.0
    },
    "max_conc": 4,
-   "lang": "crystal"
+   "lang": "crystal",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "wall_fade",
@@ -493,10 +561,18 @@
    "design": {
     "layers": [
      {
-      "id": "ice-chip-fallout",
-      "durationSec": "$len",
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.6,
       "macros": {
-       "distance": 0.3
+       "pitchShift": 7
+      }
+     },
+     {
+      "id": "glass-diagram-short-entry",
+      "fitSec": "$len",
+      "macros": {
+       "pitchShift": 6
       }
      }
     ]
@@ -514,7 +590,10 @@
     "vol_db": 1.0
    },
    "max_conc": 2,
-   "lang": "crystal"
+   "lang": "crystal",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "canopy",
@@ -552,8 +631,12 @@
     "gain": 1.0
    },
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "post": {
+    "trim_head_ms": 100
+   }
   },
   {
    "name": "anchor_field",
@@ -619,19 +702,27 @@
      {
       "id": "ceramic-shield-frame-connects",
       "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.563
      }
     ]
    },
    "event": "バリアが入った（右クリック = AltOn の変わり目）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 320,
+   "len_ms": 420,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.5
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "barrier_off",
@@ -708,8 +799,14 @@
    "design": {
     "layers": [
      {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.472
+     },
+     {
       "id": "energy-blade-ignite",
-      "durationSec": "$len"
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -728,8 +825,10 @@
     "gain": 0.7
    },
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "pre_ms": 180
   },
   {
    "name": "impact",
@@ -858,8 +957,12 @@
    "max_conc": 1,
    "lang": "energy",
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "post": {
+    "fade_in_ms": 30
+   }
   },
   {
    "name": "beam_stun",
@@ -873,14 +976,14 @@
    "design": {
     "layers": [
      {
-      "id": "tractor-beam-grab",
-      "durationSec": "$len"
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.53
      },
      {
-      "id": "electrical-arc-snap",
-      "durationSec": 0.2,
-      "offsetSec": 0.05,
-      "gain": 0.45
+      "id": "tractor-beam-grab",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -895,8 +998,10 @@
    "max_conc": 1,
    "lang": "none",
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "pre_ms": 240
   },
   {
    "name": "recovery_field",
@@ -915,9 +1020,9 @@
      },
      {
       "id": "rune-puzzle-solved",
-      "offsetSec": 0.2,
-      "gain": 0.5,
-      "durationSec": 0.75
+      "durationSec": 0.75,
+      "offsetSec": 0.04,
+      "gain": 0.9
      }
     ]
    },
@@ -940,8 +1045,12 @@
     "gain": 1.0
    },
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "post": {
+    "fade_in_ms": 30
+   }
   },
   {
    "name": "road",
@@ -955,8 +1064,17 @@
    "design": {
     "layers": [
      {
-      "id": "blink-teleport",
-      "fitSec": "$len"
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.207,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "portal-unfold",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -969,7 +1087,14 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "pre_ms": 220,
+   "post": {
+    "fade_in_ms": 35
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "scan",
@@ -984,7 +1109,13 @@
     "layers": [
      {
       "id": "hologram-scan-ping",
-      "fitSec": "$len"
+      "durationSec": 0.12,
+      "gain": 0.553
+     },
+     {
+      "id": "hologram-scan-ping",
+      "fitSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -999,8 +1130,10 @@
    "max_conc": 1,
    "lang": "energy",
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "pre_ms": 200
   },
   {
    "name": "drone",
@@ -1069,10 +1202,13 @@
     "ramp": true,
     "ramp_start_db": -16,
     "ramp_curve": 1.6,
-    "harsh_cut_db": 4
+    "harsh_cut_db": 4,
+    "ramp_onset_ms": 150,
+    "ramp_onset_db": -4
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -1082,26 +1218,31 @@
    "group": "ult",
    "pri": 1,
    "target_lufs": -18,
-   "lpf_hz": 7500,
+   "lpf_hz": 8000,
    "intent": "縦の光の面が落ちる + 結晶の欠片",
    "design": {
     "layers": [
      {
-      "id": "arcade-pulse-launcher-world-space-charge-release",
-      "durationSec": 1.3
+      "id": "pulse-laser-burst",
+      "durationSec": 0.42
      },
      {
-      "id": "crevasse-ice-break",
-      "durationSec": 0.5,
-      "offsetSec": 0.43,
-      "gain": 0.4
+      "id": "prism-laser-triple",
+      "durationSec": 0.4,
+      "offsetSec": 0.24,
+      "gain": 0.55
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.35,
+      "gain": 0.3
      }
     ]
    },
    "event": "サテライトレイの着弾（前触れの区画 4 の EndTime）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 900,
+   "len_ms": 700,
    "world": {
     "near_m": 10,
     "far_m": 100
@@ -1113,11 +1254,12 @@
    "max_conc": 2,
    "lang": "none",
    "post": {
-    "trim_head_ms": 400,
-    "limit_max_db": 10
+    "limit_max_db": 10,
+    "harsh_cut_db": 4
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -1132,21 +1274,38 @@
    "design": {
     "layers": [
      {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 3
+      }
+     },
+     {
       "id": "power-core-spool-up",
-      "durationSec": "$len"
+      "durationSec": "$len",
+      "gain": 0.3,
+      "macros": {
+       "pitchShift": 5
+      }
      }
     ]
    },
    "event": "飛行が入った（右クリック = 運動の bFlying 0 → 1・上がるのは 10 m/s で 12 m まで）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 500,
+   "len_ms": 320,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "post": {
+    "fade_in_ms": 20
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "fly_down",
@@ -1191,8 +1350,7 @@
      {
       "id": "energy-blade-hum-loop",
       "macros": {
-       "pitchShift": -7,
-       "distance": 0.3
+       "pitchShift": 3
       }
      }
     ]
@@ -1205,7 +1363,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "fly_low",
@@ -1248,7 +1409,13 @@
     "layers": [
      {
       "id": "shadow-spell-cast",
-      "durationSec": "$len"
+      "durationSec": 0.12,
+      "gain": 0.552
+     },
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -1263,8 +1430,13 @@
    "max_conc": 1,
    "lang": "none",
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "pre_ms": 260,
+   "post": {
+    "hpf_hz": 150
+   }
   },
   {
    "name": "decoy_pop",
@@ -1278,21 +1450,27 @@
    "design": {
     "layers": [
      {
-      "id": "portal-snap-closed",
-      "durationSec": "$len"
+      "id": "jar-shatter-on-tile",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 2
+      }
      }
     ]
    },
    "event": "味方の分身が割れた（味方の器の分身の数が減った）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 300,
+   "len_ms": 400,
    "jitter": {
     "pitch_pct": 2,
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "jam_pulse",
@@ -1301,13 +1479,19 @@
    "group": "skill",
    "pri": 2,
    "target_lufs": -22,
-   "lpf_hz": 8000,
+   "lpf_hz": 7000,
    "intent": "紫の波面が広がって相手の技を封じる = 乱れた電気の波",
    "design": {
     "layers": [
      {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.5
+     },
+     {
       "id": "decommissioned-conduit-arc",
-      "durationSec": "$len"
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -1326,8 +1510,13 @@
     "gain": 1.0
    },
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r2"
+   ],
+   "pre_ms": 215,
+   "post": {
+    "harsh_cut_db": 6
+   }
   },
   {
    "name": "mirage",
@@ -1341,14 +1530,14 @@
    "design": {
     "layers": [
      {
-      "id": "shadow-spell-cast",
-      "durationSec": 0.6
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": 0.5
      },
      {
       "id": "portal-unfold",
       "durationSec": "$len",
       "offsetSec": 0.04,
-      "gain": 0.6
+      "gain": 0.8
      }
     ]
    },
@@ -1371,7 +1560,8 @@
     "gain": 1.0
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -1386,8 +1576,14 @@
    "design": {
     "layers": [
      {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.924
+     },
+     {
       "id": "thin-shield-dissolve",
-      "durationSec": "$len"
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
      }
     ]
    },
@@ -1400,7 +1596,11 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "pre_ms": 230,
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "cloak_off",
@@ -1415,23 +1615,31 @@
     "layers": [
      {
       "id": "blink-teleport",
-      "durationSec": "$len",
       "macros": {
        "pitchShift": -3
-      }
+      },
+      "fitSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.882
      }
     ]
    },
    "event": "透明が切れた（離した・撃った・受けた・EN 切れ）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 260,
+   "len_ms": 420,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "boost",
@@ -1495,13 +1703,16 @@
    "event": "自機が麻痺した（状態のビット 1 が立った）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 500,
+   "len_ms": 450,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "sealed",
@@ -1523,13 +1734,19 @@
    "event": "自機が封印された（状態のビット 4）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 450,
+   "len_ms": 500,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "trim_head_ms": 200
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "slowed",
@@ -1557,7 +1774,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "hpf_hz": 150
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "armor_broken",
@@ -1566,7 +1789,7 @@
    "group": "state",
    "pri": 2,
    "target_lufs": -21,
-   "lpf_hz": 8500,
+   "lpf_hz": 4500,
    "intent": "装甲にひびが入る",
    "design": {
     "layers": [
@@ -1585,7 +1808,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "tracked",
@@ -1629,6 +1855,11 @@
      {
       "id": "rune-puzzle-solved",
       "durationSec": "$len"
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.558
      }
     ]
    },
@@ -1641,7 +1872,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "respawn",
@@ -1827,6 +2061,11 @@
        "pitchShift": -7,
        "size": 0.8
       }
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": "$len",
+      "gain": 1.0
      }
     ]
    },
@@ -1839,7 +2078,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "stone"
+   "lang": "stone",
+   "post": {
+    "limit_max_db": 10
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "countdown",
@@ -1884,6 +2129,11 @@
      {
       "id": "clean-title-reveal-with-soft-hit",
       "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 1.078
      }
     ]
    },
@@ -1901,7 +2151,8 @@
     "limit_max_db": 10
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -1918,6 +2169,11 @@
      {
       "id": "low-sweep-into-black",
       "durationSec": "$len"
+     },
+     {
+      "id": "low-pass-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.7
      }
     ]
    },
@@ -1930,7 +2186,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "hpf_hz": 200
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "draw",
@@ -1944,8 +2206,16 @@
    "design": {
     "layers": [
      {
-      "id": "delicate-logo-close",
-      "durationSec": "$len"
+      "id": "pocket-device-wake-tone",
+      "fitSec": 0.9,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "slider-detent-tick",
+      "durationSec": 0.08,
+      "gain": 1.413
      }
     ]
    },
@@ -1962,7 +2232,10 @@
    "old_as": {
     "name": "lose",
     "gain": 0.6
-   }
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "match_end",
@@ -1978,6 +2251,11 @@
      {
       "id": "cinematic-chapter-card-thump",
       "durationSec": "$len"
+     },
+     {
+      "id": "armored-arcade-cannon-low-report-and-hull-ring",
+      "durationSec": "$len",
+      "gain": 0.6
      }
     ]
    },
@@ -1990,7 +2268,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "overtime",
@@ -2159,7 +2440,7 @@
    "group": "ui",
    "pri": 4,
    "target_lufs": -25,
-   "lpf_hz": 10000,
+   "lpf_hz": 6000,
    "intent": "板が開く",
    "design": {
     "layers": [
@@ -2182,7 +2463,10 @@
    "old_as": {
     "name": "confirm",
     "gain": 0.6
-   }
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "ui_deny",
@@ -2228,8 +2512,16 @@
       "id": "stone-cairn-progressive-collapse",
       "durationSec": "$len",
       "macros": {
-       "pitchShift": -5,
-       "size": 0.9
+       "pitchShift": -8,
+       "size": 1.0
+      }
+     },
+     {
+      "id": "deep-quarry-explosion-rock-slap",
+      "durationSec": 1.5,
+      "gain": 0.8,
+      "macros": {
+       "pitchShift": -3
       }
      }
     ]
@@ -2237,7 +2529,7 @@
    "event": "可動橋が倒れ始めた（同じ時刻・橋からの距離）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 1800,
+   "len_ms": 1600,
    "world": {
     "near_m": 20,
     "far_m": 300
@@ -2247,7 +2539,10 @@
     "vol_db": 0.0
    },
    "max_conc": 2,
-   "lang": "stone"
+   "lang": "stone",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "bridge_land",
@@ -2270,17 +2565,22 @@
      },
      {
       "id": "close-concussion-wave",
-      "gain": 0.5,
+      "gain": 1.0,
       "macros": {
        "pitchShift": -6
       }
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.6,
+      "gain": 0.8
      }
     ]
    },
    "event": "可動橋が倒れ切った（BridgeUpFrac が 0 に着いた・倒れ始めから約 20 秒）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 1200,
+   "len_ms": 640,
    "world": {
     "near_m": 20,
     "far_m": 300
@@ -2295,7 +2595,8 @@
     "limit_max_db": 10
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r2"
    ]
   },
   {
@@ -2312,6 +2613,11 @@
      {
       "id": "micro-gravity-work-lamp-connects",
       "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.695
      }
     ]
    },
@@ -2328,7 +2634,10 @@
     "vol_db": 1.5
    },
    "max_conc": 4,
-   "lang": "energy"
+   "lang": "energy",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "lantern_loop",
@@ -2345,8 +2654,7 @@
      {
       "id": "energy-blade-hum-loop",
       "macros": {
-       "pitchShift": -10,
-       "distance": 0.6
+       "pitchShift": 3
       }
      }
     ]
@@ -2363,7 +2671,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "amb_morning",
@@ -2417,7 +2728,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "seam_xfade_ms": 120
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "amb_sunset",
@@ -2444,7 +2761,14 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "hpf_hz": 150,
+    "seam_xfade_ms": 120
+   },
+   "rounds": [
+    "r2"
+   ]
   },
   {
    "name": "amb_night",
@@ -2471,10 +2795,17 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "hpf_hz": 150
+   },
+   "rounds": [
+    "r2"
+   ]
   }
  ],
  "post_default": {
-  "tail_quiet": true
+  "tail_quiet": true,
+  "release_auto": true
  }
 }

@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--imp-floor", type=float, default=0.0, help="大事な音の距離の掛けの下限（UE の xgear.CCSfxImpFloor と同じ形 = 遠 m の内なら この値より小さくしない）")
     ap.add_argument("--explain", type=int, default=0, help="いちばん悪い N 回について、窓の中のほかの音の上位を出す")
+    ap.add_argument("--preduck", default="", help="試し: 名前=秒（\"ray_land=0.15\"）= その音が鳴る この秒前から ほか全部を下げ始める（UE の xgear.CCSfxPreDuck と同じ形 = 着弾の時刻はコードで先に分かる）")
     ap.add_argument("--only-important", action="store_true", help="天井の診断: 大事な音だけで混ぜ直す（いつもの音と環境を 0）= この出来事の列で大事な音どうしの重なりだけが残る = C7 ② の届きうる上限")
     ap.add_argument("--gain", default="", help="試し: 音ごとの大きさの上げ下げ dB（\"hit_taken=+3,shot_*=-2\" = 末尾 * は前方一致）")
     a = ap.parse_args()
@@ -99,6 +100,10 @@ def main():
             cache[name] = resample_poly(z.mean(axis=1), FS, zfs) * 10 ** (gdb(name) / 20)
         return cache[name]
 
+    PRE = {}
+    for kv in [x for x in a.preduck.split(",") if x.strip()]:
+        k_, v_ = kv.split("=")
+        PRE[k_.strip()] = float(v_)
     # 大事な音の窓（ダッキング）
     duck = np.ones(n)
     if a.duck < 1.0:
@@ -107,7 +112,8 @@ def main():
                 s = int(e["t"] * FS)
                 k = int(a.duck_sec * FS)
                 f = int(0.25 * FS)   # 外れる時の戻り 0.25 秒
-                duck[s:s + k] = np.minimum(duck[s:s + k], a.duck)
+                pre = int(PRE.get(e["name"], 0.0) * FS)
+                duck[max(0, s - pre):s + k] = np.minimum(duck[max(0, s - pre):s + k], a.duck)
                 ramp = a.duck + (1 - a.duck) * np.linspace(0, 1, f)
                 duck[s + k:s + k + f] = np.minimum(duck[s + k:s + k + f], ramp[: max(0, min(f, n - s - k))])
     mix = np.zeros(n)

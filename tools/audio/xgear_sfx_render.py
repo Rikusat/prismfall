@@ -125,6 +125,7 @@ def apply_iir(y, b, a, loop):
 def post(y, fs, spec, defaults=None):
     """後の処理: 低域を切る → 高域を切る → 2〜5 kHz の山を削る → 頭を詰める → 大きさを合わせる → 真の最大を守る → 尻を必ず静かに終える。返り = (y, 情報)
     音ごとの post（設計の "post": {...}）と全体の既定（設計の頭の "post_default"）で決める。指定が無い所は前のまま。"""
+    release_fix = 0.0
     P = dict(defaults or {})
     P.update(spec.get("post") or {})
     loop = bool(spec.get("loop"))
@@ -147,8 +148,27 @@ def post(y, fs, spec, defaults=None):
         r0 = 10 ** (float(P.get("ramp_start_db", -14.0)) / 20)
         u = np.linspace(0.0, 1.0, len(y))
         ramp = r0 * (1.0 / r0) ** (u ** float(P.get("ramp_curve", 1.0)))   # 対数で上がる（ramp_curve > 1 = 終わりで急）
+        if float(P.get("ramp_onset_ms", 0) or 0) > 0:
+            # 溜めの頭 = 「始まった」を知らせる一打（頭の ramp_onset_ms をこの大きさで保ち、60 ms で上り坂へ下りる）= 静かな頭だけでは試合の中で埋もれる（C7 ②）
+            tt = np.arange(len(y)) / fs * 1000.0
+            on_ms = float(P["ramp_onset_ms"])
+            on = 10 ** (float(P.get("ramp_onset_db", -5.0)) / 20)
+            w = np.clip((on_ms + 60.0 - tt) / 60.0, 0.0, 1.0)
+            w = 0.5 - 0.5 * np.cos(np.pi * w)
+            ramp = np.maximum(ramp, on * w)
         g = np.minimum(ramp / e * e.max(), 10 ** (24 / 20))
         y = y * g
+    if not loop and P.get("shape_db"):
+        # 形の手当て = 時刻（ms）ごとの dB を直線でつなぐ（例 [[0, -5], [110, -5], [150, 0]] = 頭を沈めてから山 = 倒された音が直前の被弾を覆わない）
+        pts = sorted((float(a_), float(b_)) for a_, b_ in P["shape_db"])
+        tt = np.arange(len(y)) / fs * 1000.0
+        y = y * 10 ** (np.interp(tt, [a_ for a_, _ in pts], [b_ for _, b_ in pts]) / 20)
+    if not loop and float(P.get("fade_in_ms", 0) or 0) > 0:
+        # 頭を柔らかく（光とエネルギーの言葉 = 立ち上がり ≥ 15 ms）= 上り半分の余弦
+        k = max(1, int(float(P["fade_in_ms"]) / 1000 * fs))
+        k = min(k, len(y))
+        y = y.copy()
+        y[:k] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, k))
     lpf = float(spec.get("lpf_hz", 0) or 0)
     if lpf > 0 and lpf < fs / 2 * 0.95:
         sos = butter(2, lpf, btype="low", fs=fs, output="sos")
@@ -163,6 +183,13 @@ def post(y, fs, spec, defaults=None):
     if not loop and len(y) > int(0.006 * fs):
         n = int(0.005 * fs)
         y[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))   # 尻を 5 ms で 0 へ（切れ = プチ音を作らない）
+    if loop and float(P.get("seam_xfade_ms", 0) or 0) > 0:
+        # ループのつなぎ目 = 尻の N ms を頭の N ms へ等しい力で重ねて輪を閉じる（長さは N ms 短くなる）
+        k = int(float(P["seam_xfade_ms"]) / 1000 * fs)
+        if 0 < k < len(y) // 3:
+            th = np.linspace(0, np.pi / 2, k)
+            head = y[:k] * np.sin(th) + y[-k:] * np.cos(th)
+            y = np.concatenate([head, y[k:-k]])
     if loop:
         lk = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs)
     else:
@@ -189,6 +216,18 @@ def post(y, fs, spec, defaults=None):
         short = tp - ceil
         y = y * (10 ** (-short / 20))
     tail_fix = 0.0
+    if not loop and P.get("release_auto", False):
+        # 尻の消え方（第 2 ラウンドの批評 B）= 最後の 20 ms がまだ大きい（最大の 10 ms より −30 dB を越える）音は、長さの 15%（40〜150 ms）で余弦の消えを付ける = 数 ms で止めて「切った」に聞こえるのを防ぐ
+        h = max(1, int(0.01 * fs))
+        nn = len(y) // h
+        if nn >= 4:
+            emax = float(np.sqrt(np.mean(y[: nn * h].reshape(nn, h) ** 2, axis=1)).max()) + 1e-12
+            elast = float(np.sqrt(np.mean(y[-2 * h:] ** 2))) + 1e-12
+            if 20 * math.log10(elast / emax) > -30.0:
+                m = int(min(0.150, max(0.040, 0.15 * len(y) / fs)) * fs)
+                y = y.copy()
+                y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
+                release_fix = m / fs
     if not loop and P.get("tail_quiet", False):
         # 尻を必ず静かに終える = 最後の 2 ms ≤ −62 dBFS（余韻の形は残す = 必要な分だけ長い山形の消え）
         n2 = max(1, int(0.002 * fs))
@@ -199,16 +238,18 @@ def post(y, fs, spec, defaults=None):
             tail_fix = T
             T *= 1.5
     lk_after = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs) if loop else loudness_k(y, fs)
-    info = {"lufs_before": round(lk, 2), "gain_db": round(gain_db, 2), "limit_db": round(red, 2), "peak_short_db": round(short, 2), "tail_fade_s": round(tail_fix, 3), "post": P,
+    info = {"release_s": round(release_fix, 3), "lufs_before": round(lk, 2), "gain_db": round(gain_db, 2), "limit_db": round(red, 2), "peak_short_db": round(short, 2), "tail_fade_s": round(tail_fix, 3), "post": P,
             "lufs_after": round(lk_after, 2) if lk_after is not None else None, "tpeak_db": round(true_peak_db(y), 2), "ceil_db": ceil}
     return y, info
 
 
 def resolve_design(spec):
-    """設計の "$len" / "$windup" / "$main"（= 長さ − 溜め）/ "$len*0.5" を、音ごとの len_ms・windup_ms の秒に置き換える（後から長さと溜めを変えられる）。"""
+    """設計の "$len" / "$windup" / "$main"（= 長さ − 溜め）/ "$pre" / "$rest"（= 長さ − 前打ち）/ "$len*0.5" を、音ごとの len_ms・windup_ms・pre_ms の秒に置き換える（後から長さと溜めを変えられる）。
+    pre_ms = 前打ちから本体までの間 = お手本の見えの溜め（光が集まる間）に合わせる（C10）。🔴 windup_ms（コードの溜め = C2 の溜めの決まり）とは別物。"""
     import re
     ln = spec.get("len_ms")
     wu = spec.get("windup_ms", 0) or 0
+    pre = spec.get("pre_ms", 0) or 0
 
     def sub(o):
         if isinstance(o, dict):
@@ -216,12 +257,12 @@ def resolve_design(spec):
         if isinstance(o, list):
             return [sub(x) for x in o]
         if isinstance(o, str) and o.startswith("$"):
-            m = re.match(r"^\$(len|windup|main)(?:\*([0-9.]+))?$", o)
+            m = re.match(r"^\$(len|windup|main|pre|rest)(?:\*([0-9.]+))?$", o)
             if not m:
                 raise RuntimeError(f"差し込みの書き方が違う: {o}")
-            if m.group(1) in ("len", "main") and not ln:
+            if m.group(1) in ("len", "main", "rest") and not ln:
                 raise RuntimeError(f"{o} を使うのに len_ms が無い")
-            base = {"len": (ln or 0), "windup": wu, "main": (ln or 0) - wu}[m.group(1)] / 1000.0
+            base = {"len": (ln or 0), "windup": wu, "main": (ln or 0) - wu, "pre": pre, "rest": (ln or 0) - pre}[m.group(1)] / 1000.0
             return round(base * float(m.group(2) or 1.0), 4)
         return o
     return sub(spec["design"])

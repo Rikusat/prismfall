@@ -1,0 +1,687 @@
+{
+ "post_default": {
+  "tail_quiet": true,
+  "release_auto": true
+ },
+ "sounds": {
+  "ray_warn": {
+   "post": {
+    "ramp": true,
+    "ramp_start_db": -16,
+    "ramp_curve": 1.6,
+    "harsh_cut_db": 4,
+    "ramp_onset_ms": 150,
+    "ramp_onset_db": -4
+   }
+  },
+  "win": {
+   "design": {
+    "layers": [
+     {
+      "id": "clean-title-reveal-with-soft-hit",
+      "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 1.078
+     }
+    ]
+   },
+   "post": {
+    "limit_max_db": 10
+   }
+  },
+  "draw": {
+   "design": {
+    "layers": [
+     {
+      "id": "pocket-device-wake-tone",
+      "fitSec": 0.9,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "slider-detent-tick",
+      "durationSec": 0.08,
+      "gain": 1.413
+     }
+    ]
+   }
+  },
+  "lose": {
+   "design": {
+    "layers": [
+     {
+      "id": "low-sweep-into-black",
+      "durationSec": "$len"
+     },
+     {
+      "id": "low-pass-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.7
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 200
+   }
+  },
+  "ult_ready": {
+   "design": {
+    "layers": [
+     {
+      "id": "rune-puzzle-solved",
+      "durationSec": "$len"
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.558
+     }
+    ]
+   }
+  },
+  "lantern_on": {
+   "design": {
+    "layers": [
+     {
+      "id": "micro-gravity-work-lamp-connects",
+      "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.695
+     }
+    ]
+   }
+  },
+  "barrier_on": {
+   "design": {
+    "layers": [
+     {
+      "id": "ceramic-shield-frame-connects",
+      "durationSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.563
+     }
+    ]
+   },
+   "len_ms": 420
+  },
+  "cloak_off": {
+   "len_ms": 420,
+   "design": {
+    "layers": [
+     {
+      "id": "blink-teleport",
+      "macros": {
+       "pitchShift": -3
+      },
+      "fitSec": "$len"
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.882
+     }
+    ]
+   }
+  },
+  "hit_dealt": {
+   "len_ms": 150,
+   "design": {
+    "layers": [
+     {
+      "id": "armor-chip-confirms-contact",
+      "durationSec": 0.13
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.2,
+      "offsetSec": 0.01,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   },
+   "post": {
+    "harsh_cut_db": 6
+   }
+  },
+  "stunned": {
+   "len_ms": 450
+  },
+  "wall_push": {
+   "len_ms": 560,
+   "design": {
+    "layers": [
+     {
+      "id": "frosted-pond-ice-debris-shifted-under-load",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "rock-pile-impact",
+      "durationSec": 0.15,
+      "gain": 0.594,
+      "macros": {
+       "pitchShift": -3
+      }
+     }
+    ]
+   }
+  },
+  "bridge_fall": {
+   "len_ms": 1600,
+   "design": {
+    "layers": [
+     {
+      "id": "stone-cairn-progressive-collapse",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -8,
+       "size": 1.0
+      }
+     },
+     {
+      "id": "deep-quarry-explosion-rock-slap",
+      "durationSec": 1.5,
+      "gain": 0.8,
+      "macros": {
+       "pitchShift": -3
+      }
+     }
+    ]
+   }
+  },
+  "crystal_grow": {
+   "pre_ms": 200,
+   "design": {
+    "layers": [
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.867
+     },
+     {
+      "id": "frost-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   },
+   "lpf_hz": 6000
+  },
+  "armor_break": {
+   "pre_ms": 180,
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.472
+     },
+     {
+      "id": "energy-blade-ignite",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "beam_stun": {
+   "pre_ms": 240,
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.53
+     },
+     {
+      "id": "tractor-beam-grab",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "road": {
+   "pre_ms": 220,
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.207,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "portal-unfold",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 35
+   }
+  },
+  "scan": {
+   "pre_ms": 200,
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.553
+     },
+     {
+      "id": "hologram-scan-ping",
+      "fitSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "decoy_out": {
+   "pre_ms": 260,
+   "design": {
+    "layers": [
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": 0.12,
+      "gain": 0.552
+     },
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 150
+   }
+  },
+  "jam_pulse": {
+   "pre_ms": 215,
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.5
+     },
+     {
+      "id": "decommissioned-conduit-arc",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   },
+   "post": {
+    "harsh_cut_db": 6
+   },
+   "lpf_hz": 7000
+  },
+  "cloak_on": {
+   "pre_ms": 230,
+   "design": {
+    "layers": [
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.924
+     },
+     {
+      "id": "thin-shield-dissolve",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "canopy": {
+   "len_ms": 600,
+   "design": {
+    "layers": [
+     {
+      "id": "isolated-shield-projector-startup",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "post": {
+    "trim_head_ms": 100
+   }
+  },
+  "recovery_field": {
+   "design": {
+    "layers": [
+     {
+      "id": "healing-spell-bloom",
+      "fitSec": "$len"
+     },
+     {
+      "id": "rune-puzzle-solved",
+      "durationSec": 0.75,
+      "offsetSec": 0.04,
+      "gain": 0.9
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 30
+   }
+  },
+  "fly_up": {
+   "len_ms": 320,
+   "design": {
+    "layers": [
+     {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 3
+      }
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": "$len",
+      "gain": 0.3,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 20
+   }
+  },
+  "decoy_pop": {
+   "len_ms": 400,
+   "design": {
+    "layers": [
+     {
+      "id": "jar-shatter-on-tile",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 2
+      }
+     }
+    ]
+   }
+  },
+  "sealed": {
+   "len_ms": 500,
+   "post": {
+    "trim_head_ms": 200
+   }
+  },
+  "bridge_land": {
+   "len_ms": 640,
+   "design": {
+    "layers": [
+     {
+      "id": "stone-cairn-fragments-land-below",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3,
+       "size": 0.85
+      }
+     },
+     {
+      "id": "close-concussion-wave",
+      "gain": 1.0,
+      "macros": {
+       "pitchShift": -6
+      }
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.6,
+      "gain": 0.8
+     }
+    ]
+   },
+   "post": {
+    "limit_max_db": 10
+   }
+  },
+  "bridge": {
+   "design": {
+    "layers": [
+     {
+      "id": "mechanical-warning-bell-sharp-trip",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -7,
+       "size": 0.8
+      }
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": "$len",
+      "gain": 1.0
+     }
+    ]
+   },
+   "post": {
+    "limit_max_db": 10
+   }
+  },
+  "armor_broken": {
+   "lpf_hz": 4500
+  },
+  "ui_open": {
+   "lpf_hz": 6000
+  },
+  "fly_loop": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "macros": {
+       "pitchShift": 3
+      }
+     }
+    ]
+   }
+  },
+  "slowed": {
+   "post": {
+    "hpf_hz": 150
+   }
+  },
+  "lantern_loop": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "macros": {
+       "pitchShift": 3
+      }
+     }
+    ]
+   }
+  },
+  "amb_sunset": {
+   "post": {
+    "hpf_hz": 150,
+    "seam_xfade_ms": 120
+   }
+  },
+  "amb_night": {
+   "post": {
+    "hpf_hz": 150
+   }
+  },
+  "amb_day": {
+   "post": {
+    "seam_xfade_ms": 120
+   }
+  },
+  "kill": {
+   "design": {
+    "layers": [
+     {
+      "id": "arcade-elimination-glass-grit-seal",
+      "durationSec": "$len"
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.6,
+      "macros": {
+       "pitchShift": 3
+      }
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 900
+   }
+  },
+  "beam_repair": {
+   "post": {
+    "fade_in_ms": 30
+   }
+  },
+  "crystal_break": {
+   "design": {
+    "layers": [
+     {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 2
+      }
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 3
+      }
+     }
+    ]
+   }
+  },
+  "wall_fade": {
+   "design": {
+    "layers": [
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.6,
+      "macros": {
+       "pitchShift": 7
+      }
+     },
+     {
+      "id": "glass-diagram-short-entry",
+      "fitSec": "$len",
+      "macros": {
+       "pitchShift": 6
+      }
+     }
+    ]
+   }
+  },
+  "mirage": {
+   "design": {
+    "layers": [
+     {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": 0.5
+     },
+     {
+      "id": "portal-unfold",
+      "durationSec": "$len",
+      "offsetSec": 0.04,
+      "gain": 0.8
+     }
+    ]
+   }
+  },
+  "killed": {
+   "post": {
+    "limit_max_db": 9,
+    "shape_db": [
+     [
+      0,
+      -5
+     ],
+     [
+      110,
+      -5
+     ],
+     [
+      150,
+      0
+     ]
+    ]
+   }
+  },
+  "ray_land": {
+   "len_ms": 700,
+   "design": {
+    "layers": [
+     {
+      "id": "pulse-laser-burst",
+      "durationSec": 0.42
+     },
+     {
+      "id": "prism-laser-triple",
+      "durationSec": 0.4,
+      "offsetSec": 0.24,
+      "gain": 0.55
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.35,
+      "gain": 0.3
+     }
+    ]
+   },
+   "post": {
+    "limit_max_db": 10,
+    "harsh_cut_db": 4
+   },
+   "lpf_hz": 8000
+  },
+  "match_end": {
+   "design": {
+    "layers": [
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": "$len"
+     },
+     {
+      "id": "armored-arcade-cannon-low-report-and-hull-ring",
+      "durationSec": "$len",
+      "gain": 0.6
+     }
+    ]
+   }
+  },
+  "hit_taken": {
+   "len_ms": 165
+  }
+ }
+}
