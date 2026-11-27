@@ -3059,7 +3059,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.68f), 0.f, Pv(TEXT("SfCloudS"), 0.66f), 0.f) : 0.f;
 		// 色のキー: 朝 → 昼 = 朝の色のまま（量だけ 0 へ）/ 昼 → 夕焼け = 夕焼けの色のまま（量だけ増える）/ 夕焼け → 夜 = 暗い菫の影絵へ（量も 0 へ）
 		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 2.00f), Pv(TEXT("SfCloudMLitG"), 2.00f), Pv(TEXT("SfCloudMLitB"), 2.06f)), MSd(Pv(TEXT("SfCloudMShR"), 1.10f), Pv(TEXT("SfCloudMShG"), 1.18f), Pv(TEXT("SfCloudMShB"), 1.42f));
-		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.45f), Pv(TEXT("SfCloudSLitG"), 0.62f), Pv(TEXT("SfCloudSLitB"), 0.16f)), SSd(Pv(TEXT("SfCloudSShR"), 0.50f), Pv(TEXT("SfCloudSShG"), 0.22f), Pv(TEXT("SfCloudSShB"), 0.44f));
+		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.50f), Pv(TEXT("SfCloudSLitG"), 0.50f), Pv(TEXT("SfCloudSLitB"), 0.11f)), SSd(Pv(TEXT("SfCloudSShR"), 0.62f), Pv(TEXT("SfCloudSShG"), 0.24f), Pv(TEXT("SfCloudSShB"), 0.40f));
 		const FLinearColor NL(0.035f, 0.033f, 0.080f), NSd(0.020f, 0.020f, 0.050f);
 		const bool bMornSide = (Wt[0] > 0.f);
 		const FLinearColor Lit = bMornSide ? ML : FLinearColor(FMath::Lerp(SL.R, NL.R, N), FMath::Lerp(SL.G, NL.G, N), FMath::Lerp(SL.B, NL.B, N));
