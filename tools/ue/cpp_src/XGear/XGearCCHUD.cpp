@@ -1158,9 +1158,12 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 }
 
 // ════ 🔴 段 6: 仮の音（docs/89 §9）= 配られた値の変わり目を手元で拾う ════
+// 🔴 β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）: 出来事ごとに新しい音を鳴らす。前の音（xgear.CCSfxSet 0）では、前の版がその出来事に鳴らしていた音を前の倍率で（FOld）。
+//    前の版で鳴っていなかった出来事 = FOld::None()（前の音では鳴らさない）。世界の出来事（他の機体の技・壁・橋・灯・環境）= XGearCCSound::Tick。
 void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 {
 	using XGearCCSound::EId;
+	using XGearCCSound::FOld;
 	using XGearCCSound::Play;
 	UWorld* W = GetWorld();
 	if (!W || !Me) { return; }
@@ -1172,13 +1175,16 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		Sfx->bAllowSpatialization = false;
 		Sfx->Start();
 		XGearCCSound::SetSink(Sfx);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・声 12・名前の表 %d）"), int32(EId::Count));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 %d・口 xgear.CCSfxSet %d）"), int32(EId::Count), XGearCCSound::IsNew() ? 1 : 0);
 	}
 	const float Now = W->GetTimeSeconds();
-	// 試し（xgear.CCSoundTest 1）: 33 を 0.8 秒ずつ順に → 数える
+	const bool bNew = XGearCCSound::IsNew();
+	auto Own = [&](EId Id, float G, FOld O) { Play(Id, G, nullptr, O); XGearCCSound::NoteOwn(Id); };
+	// 試し（xgear.CCSoundTest 1）: 名前の表を 0.8 秒ずつ順に → 数える（ループは一発の口では鳴らない = 数えない）
 	if (XGearCCSound::TestOn())
 	{
 		if (SndTestNext < 0.f) { SndTestNext = Now + 1.f; }
+		while (SndTestIdx < int32(EId::Count) && (XGearCCSound::IsLoop(EId(SndTestIdx)) || (!bNew && SndTestIdx >= XGearCCSound::OldCount))) { ++SndTestIdx; }   // ループ = 一発の口では鳴らない / 前の音 = 前の 33 個だけ
 		if (SndTestIdx < int32(EId::Count) && Now >= SndTestNext)
 		{
 			const EId Id = EId(SndTestIdx);
@@ -1193,6 +1199,14 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			XGearCCSound::LogCounts(TEXT("試し（名前の表を順に）"));
 		}
 	}
+	const FXGearCCNetSkill& Sk = Me->NetSkill;
+	if (!bSndInit2)
+	{
+		bSndInit2 = true;
+		SndPrevAlt = Me->AltBits; SndPrevSeen = Sk.SeenBits; SndPrevUseAlt = Sk.UseAlt;
+		bSndPrevScope = Me->bScopeWant; bSndPrevFly = Me->Move && Me->Move->bFlying; bSndPrevGrace = Me->Move && Me->Move->FlyGraceT > 0.f;
+		bSndPrevUltFull = Sk.Ult >= 100;
+	}
 	// ---- 自機 ----
 	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; }
 	SndPrevHP = Me->HP;
@@ -1201,25 +1215,48 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); }
 	SndPrevKills = Me->CCStats.Kills;
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
+	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した
 	bSndPrevDead = Me->bDead;
 	if ((Me->StatusBits & 1) && !(SndPrevStatus & 1)) { Play(EId::Stunned); }
 	if ((Me->StatusBits & 4) && !(SndPrevStatus & 4)) { Play(EId::Sealed); }
+	if ((Me->StatusBits & 2) && !(SndPrevStatus & 2)) { Play(EId::Slowed, 1.f, nullptr, FOld::None()); }        // 新: 減速
+	if ((Me->StatusBits & 8) && !(SndPrevStatus & 8)) { Play(EId::ArmorBroken, 1.f, nullptr, FOld::None()); }   // 新: 破甲を受けた
 	SndPrevStatus = Me->StatusBits;
+	if ((Sk.SeenBits & ~SndPrevSeen) != 0 && Me->MaxHP > 0.f) { Play(EId::Tracked, 1.f, nullptr, FOld::None()); }   // 新: 見られている（印 / ドローン）
+	SndPrevSeen = Sk.SeenBits;
+	const bool bUltFull = Sk.Ult >= 100;
+	if (bUltFull && !bSndPrevUltFull && Me->MaxHP > 0.f) { Play(EId::UltReady, 1.f, nullptr, FOld::None()); }      // 新: 奥の手がたまった
+	bSndPrevUltFull = bUltFull;
 	// 自機のスキル（持ち主だけに届く NetSkill の「使った回数」の変わり目・アサルトの Q = 手元の突進の立ち上がり）
-	const FXGearCCNetSkill& Sk = Me->NetSkill;
 	auto Skill = [&](int32 Slot)
 	{
 		switch (Me->RoleIdx)
 		{
-		case 0: Play(Slot == 0 ? EId::Rush : EId::Impact, Slot == 1 ? 0.7f : 1.f); break;   // 🔴 Q は突進の立ち上がりで呼ぶ（UseQ は書かれない）
-		case 1: Play(Slot == 2 ? EId::Impact : EId::CrystalGrow, Slot == 2 ? 0.8f : 1.f); break;
-		case 2: Play(Slot == 1 ? EId::BeamStun : EId::BeamRepair); break;
-		case 3:
-			if (Slot == 0) { Play(EId::Scan); }
-			else if (Slot == 1) { Play(EId::Drone); }
-			else { Play(EId::RayWarn); SndRayAt = Now + XGearCC::Skill::RayWindupSec; }
+		case 0:
+			if (Slot == 0) { Own(EId::Rush, 1.f, FOld::Same()); }                                   // 🔴 Q は突進の立ち上がりで呼ぶ（UseQ は書かれない）
+			else if (Slot == 1) { Own(EId::ArmorBreak, 1.f, FOld::As(EId::Impact, 0.7f)); }        // 前 = 衝撃 × 0.7
+			else { Own(EId::Impact, 1.f, FOld::Same()); }
 			break;
-		case 4: Play(Slot == 1 ? EId::Sealed : EId::DecoyOut); break;
+		case 1:
+			if (Slot == 0) { Own(EId::WallPush, 1.f, FOld::As(EId::CrystalGrow)); }                // 前 = 生える
+			else if (Slot == 1) { Own(EId::Canopy, 1.f, FOld::As(EId::CrystalGrow)); }
+			else { Own(EId::AnchorField, 1.f, FOld::As(EId::Impact, 0.8f)); }                      // 前 = 衝撃 × 0.8
+			break;
+		case 2:
+			if (Slot == 0) { Own(EId::BeamRepair, 1.f, FOld::Same()); }
+			else if (Slot == 1) { Own(EId::BeamStun, 1.f, FOld::Same()); }
+			else { Own(EId::RecoveryField, 1.f, FOld::As(EId::BeamRepair)); }                      // 前 = リペア
+			break;
+		case 3:
+			if (Slot == 0) { Own(EId::Scan, 1.f, FOld::Same()); }
+			else if (Slot == 1) { Own(EId::Drone, 1.f, FOld::Same()); }
+			else { Own(EId::RayWarn, 1.f, FOld::Same()); if (!bNew) { SndRayAt = Now + XGearCC::Skill::RayWindupSec; } }   // 新しい音の着弾 = 区画 4 の終わりの時刻（世界の出来事）
+			break;
+		case 4:
+			if (Slot == 0) { Own(EId::DecoyOut, 1.f, FOld::Same()); }
+			else if (Slot == 1) { Own(EId::JamPulse, 1.f, FOld::As(EId::Sealed)); }               // 前 = 封印（掛けられた音と同じだった）
+			else { Own(EId::Mirage, 1.f, FOld::As(EId::DecoyOut)); SndMirageT = Now; }             // 前 = 影分身
+			break;
 		default: break;
 		}
 	};
@@ -1235,7 +1272,63 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	SndPrevReadyQ = Sk.ReadyQ;
 	SndPrevReadyE = Sk.ReadyE;
 	SndPrevUlt = Sk.Ult;
-	if (SndRayAt > 0.f && Now >= SndRayAt) { Play(EId::RayLand); SndRayAt = -1.f; }
+	if (!bNew && SndRayAt > 0.f && Now >= SndRayAt) { Play(EId::RayLand); SndRayAt = -1.f; }   // 前の音 = 前の作り（溜めの秒の後）
+	if (bNew) { SndRayAt = -1.f; }
+	// 🔴 新: 右クリックのアビリティ（入 / 切）
+	if (Me->MaxHP > 0.f && !Me->bDead)
+	{
+		switch (Me->RoleIdx)
+		{
+		case 0: if (Me->bScopeWant != bSndPrevScope) { Play(Me->bScopeWant ? EId::ScopeIn : EId::ScopeOut, 1.f, nullptr, FOld::None()); } break;
+		case 1: if (((Me->AltBits ^ SndPrevAlt) & 2) != 0) { Play((Me->AltBits & 2) ? EId::BarrierOn : EId::BarrierOff, 1.f, nullptr, FOld::None()); } break;
+		case 2: if (Sk.UseAlt != SndPrevUseAlt) { Own(EId::Road, 1.f, FOld::None()); } break;
+		case 3:
+		{
+			const bool bFly = Me->Move && Me->Move->bFlying;
+			if (bFly != bSndPrevFly) { Play(bFly ? EId::FlyUp : EId::FlyDown, 1.f, nullptr, FOld::None()); }
+			const bool bGrace = Me->Move && Me->Move->FlyGraceT > 0.f;
+			if (bGrace && !bSndPrevGrace) { Play(EId::FlyLow, 1.f, nullptr, FOld::None()); }   // EN が切れた = 着地を指す時間
+			bSndPrevGrace = bGrace;
+			break;
+		}
+		case 4:
+			if (((Me->AltBits ^ SndPrevAlt) & 1) != 0 && Now - SndMirageT > 0.6f) { Play((Me->AltBits & 1) ? EId::CloakOn : EId::CloakOff, 1.f, nullptr, FOld::None()); }
+			break;
+		default: break;
+		}
+	}
+	SndPrevAlt = Me->AltBits;
+	bSndPrevScope = Me->bScopeWant;
+	bSndPrevFly = Me->Move && Me->Move->bFlying;
+	SndPrevUseAlt = Sk.UseAlt;
+	// 🔴 新: 使えないキーを押した（再使用中・封印中・麻痺中・EN 切れ）= 押して 0.15 秒の内に「使った回数」が変わらなければ鳴らす（誤って鳴らさない）
+	if (bNew && Me->Move && Me->MaxHP > 0.f && !Me->bDead && !XGearCCFlow::IsMenu())
+	{
+		const AXGearCCGameState* GSd = AXGearCCGameState::Get(W);
+		const float SNow = GSd ? GSd->Now() : Now;
+		const bool Keys[3] = { Me->Move->bSkillQ, Me->Move->bSkillE, Me->Move->bSkillF };
+		const bool bLocked = (Me->StatusBits & (1 | 4)) != 0;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			if (Keys[k] && !bSndPrevKey[k])
+			{
+				bool bDeny = bLocked;
+				if (k == 2) { bDeny |= Sk.Ult < 100; }
+				else if (Me->RoleIdx == 1 && k == 0) { bDeny |= Sk.Charges == 0; }
+				else if (Me->RoleIdx == 2) { bDeny |= Sk.EN < 5; }
+				else if (Me->RoleIdx != 0 || k != 0) { bDeny |= SNow < (k == 0 ? Sk.ReadyQ : Sk.ReadyE) - 0.05f; }
+				else { bDeny |= Me->Move->DashCdT > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
+				if (bDeny) { SndDenyAt[k] = Now + 0.15f; SndDenyUse[k] = UseNow[k]; }
+			}
+			bSndPrevKey[k] = Keys[k];
+			if (SndDenyAt[k] > 0.f && Now >= SndDenyAt[k])
+			{
+				const bool bUsed = (UseNow[k] != SndDenyUse[k]) || (k == 0 && Me->RoleIdx == 0 && DashNow > 0.f);
+				if (!bUsed) { Play(EId::UiDeny, 1.f, nullptr, FOld::None()); }
+				SndDenyAt[k] = -1.f;
+			}
+		}
+	}
 	// ブースト（持ち主だけの計器が減り始めた）
 	const float Bm = Me->Move ? Me->Move->BoostMeter : Me->NetOwn.BoostMeter;   // 🔴 監査 段 6 C-2: 手元の運動（NetOwn は親 = Standalone では書かれない）
 	if (SndPrevBoost >= 0.f && Bm < SndPrevBoost - 0.0005f)
@@ -1248,11 +1341,22 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	int32 Walls = 0, Segs = 0, Decoys = 0;
 	for (TActorIterator<AXGearCCWall> It(W); It; ++It) { ++Walls; Segs += FMath::CountBits(uint64(It->Mask)); }
 	for (TActorIterator<AXGearCCTeamState> It(W); It; ++It) { if (It->Team == Me->Team) { Decoys = It->Decoys.Num(); } }   // 🔴 監査 段 6 C-3: 味方の分身だけ（味方だけに届く器 = 親とクライアントで同じ）
-	if (SndPrevSegs >= 0 && Segs < SndPrevSegs) { Play(EId::CrystalBreak); }
+	if (!bNew && SndPrevSegs >= 0 && Segs < SndPrevSegs) { Play(EId::CrystalBreak); }   // 前の音 = 前の作り（盤面の全部の壁・距離なし）/ 新しい音 = 世界の出来事（壁ごと・距離）
 	if (SndPrevDecoys >= 0 && Decoys < SndPrevDecoys) { Play(EId::DecoyPop); }
 	SndPrevWalls = Walls;
 	SndPrevSegs = Segs;
 	SndPrevDecoys = Decoys;
+	// 🔴 新: 画面の操作（Tab の得点表を開いた・メニューでなぞる枠が変わった）
+	APlayerController* PCs = GetOwningPlayerController();
+	if (PCs && !XGearCCFlow::IsMenu() && Me->MaxHP > 0.f && PCs->WasInputKeyJustPressed(EKeys::Tab)) { Play(EId::UiOpen, 1.f, nullptr, FOld::None()); }
+	if (PCs && XGearCCFlow::IsMenu())
+	{
+		float Mx = 0.f, My = 0.f;
+		const int32 Hov = PCs->GetMousePosition(Mx, My) ? XGearCCFlow::HitAt(FVector2D(Mx, My)) : 0;
+		if (Hov != SndPrevHover && Hov != 0) { Play(EId::UiMove, 1.f, nullptr, FOld::None()); }
+		SndPrevHover = Hov;
+	}
+	else { SndPrevHover = 0; }
 	// ---- 試合の状態 ----
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 	if (GS && Me->MaxHP > 0.f)
@@ -1289,16 +1393,20 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			SndPrevCount = N;
 		}
 		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing) { Play(EId::Countdown, 1.3f); }
+		if (GS->Phase == EXGearCCPhase::Overtime && SndPrevPhase != uint8(EXGearCCPhase::Overtime) && SndPrevPhase != 255) { Play(EId::Overtime, 1.f, nullptr, FOld::None()); }   // 新: 延長に入った
 		if (!bSndEnded && GS->Phase == EXGearCCPhase::Ended)
 		{
 			bSndEnded = true;
 			const bool bDraw = (GS->Winner != Mine && GS->Winner != 1 - Mine);
-			Play(GS->Winner == Mine ? EId::Win : EId::Lose, bDraw ? 0.6f : 1.f);
-			SndEndLogAt = Now + 2.f;   // 最後の音を出し切ってから数える
+			Play(EId::MatchEnd, 1.f, nullptr, FOld::None());   // 新: 決着の 1 打（勝敗の音は表の頭 0.7 秒の後）
+			if (bDraw) { Play(EId::Draw, 1.f, nullptr, FOld::As(EId::Lose, 0.6f)); }   // 前 = 負けの音 × 0.6
+			else { Play(GS->Winner == Mine ? EId::Win : EId::Lose); }
+			SndEndLogAt = Now + 2.5f;   // 最後の音を出し切ってから数える
 		}
 		SndPrevPhase = uint8(GS->Phase);
 	}
 	if (SndEndLogAt > 0.f && Now >= SndEndLogAt) { SndEndLogAt = -1.f; XGearCCSound::LogCounts(TEXT("試合の終わり")); }
+	XGearCCSound::Tick(W, Me, W->GetDeltaSeconds());   // 🔴 新: 頭の遅らせ・ループ・世界の出来事・聴き比べ・録音
 }
 
 // ════ 🔴 docs/78 §5k-3: Tab の得点表（見た目の判断はしない = 定位置に置くだけ）════

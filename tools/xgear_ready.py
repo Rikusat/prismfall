@@ -83,7 +83,8 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "22_build_cc_vfx.py",            # 🔴 段 6 c（docs/92 §6）: Niagara の効果の材と効果（C++ の XGearCCVfxBuild が雛形から組む = ビルドの後に走る）
               "23_build_cc_ui.py",             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
               "25_import_cc_ui_parts.py",      # 🔴 β P2（docs/94）: Ric の UI の部品のテクスチャ + 紋章とスキルの枠の材（入力 = tools/ui/xgear_ui_prep.py の生成物）
-              "24_build_cc_team_rim.py"]       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
+              "24_build_cc_team_rim.py",       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
+              "27_import_cc_sfx.py"]           # 🔴 β 音の作り直し（Ric 2026-11-28）: 新しい効果音の WAV → /Game/XGear/Audio/CC（入力 = tools/audio/xgear_sfx_render.py の生成物）
 #            🔴 段 7（K10 の F 軸）: 24_build_cc_team_rim.py（機体のチームの縁の光）は p166 を当てるときに、ここへ足す（まだ一度も走らせていない = 起動を止めないように外してある）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
@@ -482,6 +483,25 @@ def main():
             print("  → `git clean -x` 系は使わないこと（追跡外の 4.5 GB が消える / docs/13 §16.5）",
                   flush=True)
             step(3, "バイナリ台帳の突合（asset_ledger.py --check）", False)
+
+    # 🔴 β 音の作り直し（Ric 2026-11-28）: 音の名前の表（C++ の生成物）が設計と合うか + 効果音の WAV が表と合うか。
+    #    WAV は git に入っていない（.gitignore・Lumina の束の再配布の禁止）= 無ければ新しい環境で黙って前の音になる → ここで止める。
+    _t_sx = time.time()
+    _sx = run([sys.executable, "-X", "utf8", os.path.join(REPO, "tools", "audio", "xgear_sfx_cpp.py"), "--check"], timeout=120, cwd=REPO)
+    for _l in (_sx.stdout or "").splitlines():
+        print("  " + _l, flush=True)
+    if _sx.returncode != 0:
+        print("  → 音の名前の表（XGearCCSoundGen.h）を作り直す = py -3 -X utf8 tools/audio/xgear_sfx_cpp.py", flush=True)
+        step(3, "音の名前の表（xgear_sfx_cpp.py --check）", False)
+    if not a.skip_content:
+        _sw = run([sys.executable, "-X", "utf8", os.path.join(REPO, "tools", "audio", "xgear_sfx_render.py"), "--check"], timeout=300, cwd=REPO)
+        for _l in (_sw.stdout or "").splitlines():
+            print("  " + _l, flush=True)
+        if _sw.returncode != 0:
+            print("  → 効果音の WAV は git に入っていない（β 音の作り直し・.gitignore）。作り直す = py -3 -X utf8 tools/audio/xgear_sfx_render.py"
+                  "（Node 22.12 以上 = C:\Program Files\nodejs\node.exe・Lumina SFX のスキルが要る）", flush=True)
+            step(3, "効果音の WAV の突合（xgear_sfx_render.py --check）", False)
+    mark("sfx_check", time.time() - _t_sx)
 
     # [3] cpp_src → Source コピー（フラット同期。/MIR 禁止 — Source 直下には XGear5.Build.cs
     #     等のモジュールファイルとテンプレ残骸が同居しており、消すとプロジェクトが壊れる）

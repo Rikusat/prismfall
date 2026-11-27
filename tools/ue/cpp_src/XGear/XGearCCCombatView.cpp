@@ -59,7 +59,13 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	{
 		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
 	}
-	else if (Shooter) { XGearCCSound::NoteOtherShot(); }
+	else if (Shooter)
+	{
+		// 🔴 β 音（2026-11-28）: 味方の分身の弾 = 味方だけに届く器の分身の一覧で見分ける（敵の分身は鳴らさない = 敵の本物の弾も鳴らないので、音で本物と見分けられない）
+		const AXGearCCTeamState* TsD = XGearCCSound::IsNew() ? AXGearCCTeamState::Get(GetWorld(), XGearCCCfg::LocalTeam(GetWorld())) : nullptr;
+		if (TsD && TsD->Decoys.Contains(Shooter)) { XGearCCSound::Play(XGearCCSound::EId::DecoyShot, 1.f, &Origin, XGearCCSound::FOld::None()); }
+		else { XGearCCSound::NoteOtherShot(); }
+	}
 	const int32 WI = FMath::Clamp(Weapon, 0, RoleCount() - 1);
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base = BaseDir.Rotation();

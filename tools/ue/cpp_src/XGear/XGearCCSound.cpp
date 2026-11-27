@@ -1,21 +1,65 @@
-// XGearCCSound — CORE CONQUEST の仮の音。設計 = XGearCCSound.h の頭。
+// XGearCCSound — CORE CONQUEST の音。設計 = XGearCCSound.h の頭・報告 = tools/look/beta/REPORT_beta_sfx.md。
 #include "XGearCCSound.h"
 #include "XGearCCCfg.h"
+#include "XGearCCPawn.h"
+#include "XGearCCMovement.h"
+#include "XGearCCGameState.h"
+#include "XGearCCSkyFlow.h"
+#include "XGearCCFlow.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Misc/DateTime.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
+#include "Sound/SoundConcurrency.h"
+#include "Sound/SoundAttenuation.h"
+#include "Components/AudioComponent.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Math/RandomStream.h"
+#include "InputCoreTypes.h"
 
 static int32 GXGearCCSoundTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundTest(TEXT("xgear.CCSoundTest"), GXGearCCSoundTest,
-	TEXT("CC 段 6: 1 = 仮の音 33 を 0.8 秒ずつ順に鳴らして、鳴らした数と生成の最大振幅を [CC-SOUND] に書く（音が本当に出たかの試し）。既定 0"));
+	TEXT("CC: 1 = 名前の表を 0.8 秒ずつ順に鳴らして、鳴らした数と生成の最大振幅を [CC-SOUND] に書く（音が本当に出たかの試し・口 xgear.CCSfxSet の音で）。既定 0"));
 static int32 GXGearCCSoundLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundLog(TEXT("xgear.CCSoundLog"), GXGearCCSoundLog,
-	TEXT("CC 段 6: 1 = 鳴らすたびに [CC-SOUND] の行を書く（既定 0 = 試合の終わりにまとめて）"));
+	TEXT("CC: 1 = 鳴らすたびに [CC-SOUND-EV] の行を書く（時刻・名前・音量・ピッチ・距離 = 試合の重なりを混ぜ直す材料）。既定 0 = 試合の終わりにまとめて"));
+static int32 GXGearCCSfxSet = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxSet(TEXT("xgear.CCSfxSet"), GXGearCCSfxSet,
+	TEXT("β 音の作り直し（Ric 2026-11-28）: 1 = 新しい音（Lumina SFX の WAV・既定）/ 0 = 前の音（段 6 の合成 33 個・前の版と同じ鳴り方）"));
+static int32 GXGearCCSfxPan = 0;
+static FAutoConsoleVariableRef CVarXGearCCSfxPan(TEXT("xgear.CCSfxPan"), GXGearCCSfxPan,
+	TEXT("β 音: 1 = 位置のある音を左右に振る（試し）/ 0 = 振らない（既定 = docs/29 S1「音で位置を特定させない」・距離で小さくするだけ）"));
+static int32 GXGearCCSfxMaxVoices = 24;
+static FAutoConsoleVariableRef CVarXGearCCSfxMaxVoices(TEXT("xgear.CCSfxMaxVoices"), GXGearCCSfxMaxVoices,
+	TEXT("β 音: 同時に鳴らす数の上限（越えたら いつもの音〔大事さ 3 以上〕を落とす・大事な音は落とさない）。既定 24"));
+static int32 GXGearCCSfxAmb = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxAmb(TEXT("xgear.CCSfxAmb"), GXGearCCSfxAmb,
+	TEXT("β 音: 1 = 環境（朝・昼・夕焼け・夜のループ）と灯のループを鳴らす（既定）/ 0 = 鳴らさない"));
+static float GXGearCCSfxGain = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCSfxGain(TEXT("xgear.CCSfxGain"), GXGearCCSfxGain,
+	TEXT("β 音: 新しい音の全体の倍率（既定 1.0・前の音には掛からない）"));
+static int32 GXGearCCSfxRec = 0;
+static FAutoConsoleVariableRef CVarXGearCCSfxRec(TEXT("xgear.CCSfxRec"), GXGearCCSfxRec,
+	TEXT("β 音の確かめ: N > 0 = 試合が始まったら出口の音を N 秒録る（Saved/XGearAuto/sfx_rec_<時刻>.wav・試合が終わったら 3 秒後に止める）。既定 0"));
+static int32 GXGearCCSoundAB = 0;
+static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGearCCSoundAB,
+	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 0 = 切（既定）。間は試合の音を止める"));
+static FString GXGearCCSfxP;
+static FAutoConsoleVariableRef CVarXGearCCSfxP(TEXT("xgear.CCSfxP"), GXGearCCSfxP,
+	TEXT("β 音の上書き（ビルドなしで合わせ直す・VFX ができた後の「音と見た目を合わせる回」用）: \"名前.head=0.05,名前.vol=0.8,名前.near=8,名前.far=60\"（head 秒 = 出来事から鳴らし始めるまで）"));
 
 namespace
 {
-	// 🔴 名前の表（EId と同じ並び）。Wave: 0 正弦 / 1 三角 / 2 やわらかい矩形 / 3 のこぎり。NoteSec > 0 = 3 音の並び（半音 N0〜N2）
+	// ════ 前の音 = 段 6 の仮の音（コードの合成）。🔴 名前の表（XGearCCSoundGen.h の前の 33 個）と同じ並び = 変えない ════
+	// Wave: 0 正弦 / 1 三角 / 2 やわらかい矩形 / 3 のこぎり。NoteSec > 0 = 3 音の並び（半音 N0〜N2）
 	struct FRecipe
 	{
 		const TCHAR* Name; const TCHAR* Label; uint8 Cat; uint8 Wave;
@@ -57,73 +101,503 @@ namespace
 		{ TEXT("lose"),          TEXT("負け"),                     1, 1,  392.f,  392.f, 0.90f, 0.003f, 0.00f, 0.45f, 0, -3, -7, 0.20f },
 		{ TEXT("confirm"),       TEXT("画面の決定"),               0, 0,  990.f, 1320.f, 0.07f, 0.002f, 0.00f, 0.30f, 0, 0, 0, 0.f },
 	};
-	static_assert(UE_ARRAY_COUNT(GR) == int32(XGearCCSound::EId::Count), "名前の表と EId の数が違う");
+	static_assert(UE_ARRAY_COUNT(GR) == XGearCCSound::OldCount, "前の合成の表と名前の表の前の数が違う");
+
+	// ════ 名前の表（生成物 XGearCCSoundGen.h）════
+	struct FSnd
+	{
+		const TCHAR* Name; const TCHAR* Label; uint8 Cat; uint8 Pri; uint8 bLoop;
+		float HeadSec, NearM, FarM, PitchPct, VolDb; uint8 MaxConc; float LenSec; int16 OldIdx; float OldGain;
+	};
+	const FSnd GT[] = {
+#define XGEAR_CC_SND_ROW(E, N, L, C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og) { TEXT(N), TEXT(L), C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og },
+		XGEAR_CC_SOUND_LIST(XGEAR_CC_SND_ROW)
+#undef XGEAR_CC_SND_ROW
+	};
+	constexpr int32 NSnd = int32(XGearCCSound::EId::Count);
+	static_assert(UE_ARRAY_COUNT(GT) == NSnd, "名前の表と列挙の数が違う");
+	const XGearCCSound::EId GListen[] = {
+#define XGEAR_CC_SND_LISTEN(E) XGearCCSound::EId::E,
+		XGEAR_CC_SOUND_LISTEN(XGEAR_CC_SND_LISTEN)
+#undef XGEAR_CC_SND_LISTEN
+	};
 
 	TWeakObjectPtr<UXGearCCSfxSynth> GSink;
-	int32 GCount[int32(XGearCCSound::EId::Count)] = {};
-	int32 GAsset = 0, GNoSink = 0, GOtherShots = 0;
-	bool GSlotChecked[int32(XGearCCSound::EId::Count)] = {};
-	TWeakObjectPtr<USoundBase> GSlot[int32(XGearCCSound::EId::Count)];
+	TWeakObjectPtr<AXGearCCPawn> GMe;
+	int32 GCount[NSnd] = {};
+	int32 GCountAsset[NSnd] = {};
+	int32 GCountOld[XGearCCSound::OldCount] = {};
+	int32 GNoSink = 0, GOtherShots = 0, GServer = 0, GMissingPlays = 0, GDropped = 0, GCulled = 0, GDelayed = 0, GABMuted = 0, GOldNone = 0, GMaxVoices = 0, GLoopStarts = 0;
+	double GLastPlay[NSnd];
+	double GLastOwn[NSnd];
+	bool bGInit = false;
+	FRandomStream GRng(0x5F3759DF);   // 🔴 試合の乱数（FMath::Rand）と別 = 同じ種の試合の一致を崩さない
+	struct FDelayed { int32 Id; float Gain; bool bPos; FVector Pos; float StartSec; double Due; };
+	TArray<FDelayed> GDelayedQ;
+	struct FActive { int32 Id; double End; uint8 Pri; };
+	TArray<FActive> GActive;
+	float GLoopCur[NSnd] = {};
+	float GLoopWant[NSnd] = {};
+	double GDuckUntil = -1.0;
+	// 上書き（xgear.CCSfxP）
+	FString GPKey;
+	TMap<FString, float> GP;
+	// 録音
+	int32 GRecState = 0;   // 0 = まだ / 1 = 録っている / 2 = 済み
+	double GRecStart = 0.0, GRecStopAt = -1.0;
+	// 聴き比べ
+	int32 GABIdx = -1, GABPhase = 0, GABMode = 0;
+	double GABNext = 0.0;
 
-	USoundBase* SlotAsset(int32 i)
+	void InitOnce()
 	{
-		if (!GSlotChecked[i])
+		if (bGInit) { return; }
+		bGInit = true;
+		for (int32 i = 0; i < NSnd; ++i) { GLastPlay[i] = -99.0; GLastOwn[i] = -99.0; }
+		int32 Bad = 0;
+		for (int32 i = 0; i < XGearCCSound::OldCount; ++i) { if (FCString::Strcmp(GR[i].Name, GT[i].Name) != 0) { ++Bad; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 名前の表 %d 個（前の 33 個の並びの食い違い %d %s）・聴く順 %d 個"), NSnd, Bad, Bad == 0 ? TEXT("✅") : TEXT("🔴"), int32(UE_ARRAY_COUNT(GListen)));
+	}
+
+	void ParseP()
+	{
+		if (GXGearCCSfxP == GPKey) { return; }
+		GPKey = GXGearCCSfxP;
+		GP.Reset();
+		TArray<FString> Parts;
+		GXGearCCSfxP.ParseIntoArray(Parts, TEXT(","), true);
+		for (const FString& Pt : Parts)
 		{
-			GSlotChecked[i] = true;
-			const FString Pkg = FString::Printf(TEXT("/Game/XGear/Audio/CC/%s"), GR[i].Name);
-			if (FPackageName::DoesPackageExist(Pkg))
-			{
-				GSlot[i] = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s.%s"), *Pkg, GR[i].Name));
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 差し替え %s → %s（%s）"), GR[i].Name, *Pkg, GSlot[i].IsValid() ? TEXT("読めた") : TEXT("🔴 読めない = 合成で鳴らす"));
-			}
+			FString K, V;
+			if (Pt.Split(TEXT("="), &K, &V)) { GP.Add(K.TrimStartAndEnd().ToLower(), FCString::Atof(*V)); }
 		}
-		return GSlot[i].Get();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 上書き xgear.CCSfxP = \"%s\"（%d 個）"), *GPKey, GP.Num());
+	}
+	float PV(int32 i, const TCHAR* Field, float Def)
+	{
+		if (GP.Num() == 0) { return Def; }
+		const float* V = GP.Find(FString::Printf(TEXT("%s.%s"), GT[i].Name, Field));
+		return V ? *V : Def;
+	}
+
+	bool IsServer(const UWorld* W) { return W && W->GetNetMode() == NM_DedicatedServer; }
+
+	void LoadAll(UXGearCCSfxSynth* S)
+	{
+		if (!S || S->bLoaded) { return; }
+		S->bLoaded = true;
+		const double T0 = FPlatformTime::Seconds();
+		S->Waves.SetNum(NSnd);
+		S->Concs.SetNum(NSnd);
+		S->Loops.SetNum(NSnd);
+		FString Miss;
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			const FString Pkg = FString::Printf(TEXT("/Game/XGear/Audio/CC/%s"), GT[i].Name);
+			USoundWave* Wv = FPackageName::DoesPackageExist(Pkg) ? LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("%s.%s"), *Pkg, GT[i].Name)) : nullptr;
+			S->Waves[i] = Wv;
+			if (Wv) { ++S->NumLoaded; } else { ++S->NumMissing; Miss += FString::Printf(TEXT(" %s"), GT[i].Name); }
+			USoundConcurrency* C = NewObject<USoundConcurrency>(S);
+			C->Concurrency.MaxCount = FMath::Max(1, int32(GT[i].MaxConc));
+			C->Concurrency.bLimitToOwner = false;
+			C->Concurrency.ResolutionRule = EMaxConcurrentResolutionRule::StopOldest;
+			C->Concurrency.VoiceStealReleaseTime = 0.03f;   // 止めるときに 30 ms で消す（プチ音を作らない）
+			C->Concurrency.VolumeScale = 0.85f;             // 同じ音が重なったら古い方を少し下げる（連打で大きさが跳ねない）
+			S->Concs[i] = C;
+		}
+		USoundAttenuation* A = NewObject<USoundAttenuation>(S);
+		A->Attenuation.bAttenuate = true;
+		A->Attenuation.bSpatialize = true;
+		A->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Linear;
+		A->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+		S->PanAtt = A;
+		S->LoadMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 新しい音の資産を読んだ: %d / %d（無い %d%s）・%.1f ms"), S->NumLoaded, NSnd, S->NumMissing,
+		       S->NumMissing > 0 ? *FString::Printf(TEXT(" 🔴%s"), *Miss.Left(400)) : TEXT(""), S->LoadMs);
+	}
+
+	int32 ActiveVoices(double Now)
+	{
+		for (int32 k = GActive.Num() - 1; k >= 0; --k) { if (GActive[k].End <= Now) { GActive.RemoveAtSwap(k); } }
+		return GActive.Num();
+	}
+
+	/** 新しい音をいま鳴らす（頭の遅らせは呼ぶ側で済んでいる）。返り = 鳴らしたか */
+	bool PlayNewNow(UWorld* W, UXGearCCSfxSynth* S, int32 i, float Gain, const FVector* At, float StartSec, const TCHAR* Why)
+	{
+		USoundWave* Wv = (S && S->Waves.IsValidIndex(i)) ? S->Waves[i].Get() : nullptr;
+		if (!Wv)
+		{
+			++GMissingPlays;
+			if (i < XGearCCSound::OldCount && S) { S->Trigger(uint8(i), Gain * XGearCCCfg::Volume(GR[i].Cat)); }   // 資産が無い = 前の合成で鳴らす（無音にしない）
+			return false;
+		}
+		const double Now = W->GetTimeSeconds();
+		const FSnd& T = GT[i];
+		float Dg = 1.f, DistM = -1.f;
+		const float Near = PV(i, TEXT("near"), T.NearM), Far = PV(i, TEXT("far"), T.FarM);
+		if (At && Far > 0.f)
+		{
+			const FVector L = XGearCCSound::ListenerPos(W, GMe.Get());
+			DistM = float(FVector::Dist(*At, L)) / 100.f;
+			Dg = FMath::Clamp((Far - DistM) / FMath::Max(0.1f, Far - Near), 0.f, 1.f);
+			if (Dg < 0.02f) { ++GCulled; return false; }
+		}
+		const int32 NAct = ActiveVoices(Now);
+		if (NAct >= GXGearCCSfxMaxVoices && T.Pri >= 3) { ++GDropped; return false; }
+		const float Pitch = 1.f + GRng.FRandRange(-T.PitchPct, T.PitchPct) / 100.f;
+		float Vj = FMath::Pow(10.f, GRng.FRandRange(-T.VolDb, 0.f) / 20.f);
+		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
+		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain);
+		USoundConcurrency* C = S->Concs.IsValidIndex(i) ? S->Concs[i].Get() : nullptr;
+		if (GXGearCCSfxPan != 0 && At && Far > 0.f && S->PanAtt)
+		{
+			S->PanAtt->Attenuation.AttenuationShapeExtents = FVector(Near * 100.f, 0.f, 0.f);
+			S->PanAtt->Attenuation.FalloffDistance = FMath::Max(100.f, (Far - Near) * 100.f);
+			UGameplayStatics::PlaySoundAtLocation(W, Wv, *At, FRotator::ZeroRotator, Vol, Pitch, StartSec, S->PanAtt, C);
+		}
+		else
+		{
+			UGameplayStatics::PlaySound2D(W, Wv, Vol * Dg, Pitch, StartSec, C, nullptr, T.Pri == 4);
+		}
+		GActive.Add({ i, Now + FMath::Max(0.05, (double(Wv->Duration) - StartSec) / FMath::Max(0.5f, Pitch)), T.Pri });
+		GMaxVoices = FMath::Max(GMaxVoices, GActive.Num());
+		GLastPlay[i] = Now;
+		++GCount[i];
+		++GCountAsset[i];
+		if (T.Pri == 1) { GDuckUntil = Now + 0.5; }   // 大事な音 = 環境を 0.5 秒下げる（お手本の「山の前後で下地が沈む」）
+		if (GXGearCCSoundLog != 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f %s 音量=%.3f 距離の掛け=%.3f ピッチ=%.3f 距離=%.1f 始め=%.3f 声=%d 新 %s"),
+			       Now, T.Name, Vol * Dg, Dg, Pitch, DistM, StartSec, GActive.Num(), Why);
+		}
+		return true;
+	}
+
+	void PlayOldNow(UXGearCCSfxSynth* S, int32 OldIdx, float Gain, const TCHAR* Why)
+	{
+		++GCountOld[OldIdx];
+		const float Vol = Gain * XGearCCCfg::Volume(GR[OldIdx].Cat);
+		if (GXGearCCSoundLog != 0)
+		{
+			const UWorld* W = S ? S->GetWorld() : nullptr;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f %s 音量=%.3f 前 %s"), W ? W->GetTimeSeconds() : -1.0, GR[OldIdx].Name, Vol, Why);
+		}
+		if (S) { S->Trigger(uint8(OldIdx), Vol); }
+		else { ++GNoSink; }
 	}
 }
 
-const TCHAR* XGearCCSound::Name(EId Id) { return GR[FMath::Clamp(int32(Id), 0, int32(EId::Count) - 1)].Name; }
-const TCHAR* XGearCCSound::Label(EId Id) { return GR[FMath::Clamp(int32(Id), 0, int32(EId::Count) - 1)].Label; }
-int32 XGearCCSound::Category(EId Id) { return GR[FMath::Clamp(int32(Id), 0, int32(EId::Count) - 1)].Cat; }
-void XGearCCSound::SetSink(UXGearCCSfxSynth* S) { GSink = S; }
+const TCHAR* XGearCCSound::Name(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].Name; }
+const TCHAR* XGearCCSound::Label(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].Label; }
+int32 XGearCCSound::Category(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].Cat; }
+bool XGearCCSound::IsLoop(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].bLoop != 0; }
+bool XGearCCSound::IsNew() { return GXGearCCSfxSet != 0; }
 bool XGearCCSound::TestOn() { return GXGearCCSoundTest != 0; }
 void XGearCCSound::NoteOtherShot() { ++GOtherShots; }
 bool XGearCCSound::LogOn() { return GXGearCCSoundLog != 0; }
+bool XGearCCSound::ABOn() { return GXGearCCSoundAB != 0; }
+void XGearCCSound::NoteOwn(EId Id) { const UXGearCCSfxSynth* S = GSink.Get(); const UWorld* W = S ? S->GetWorld() : nullptr; GLastOwn[FMath::Clamp(int32(Id), 0, NSnd - 1)] = W ? W->GetTimeSeconds() : 0.0; }
+void XGearCCSound::SetLoopWant(EId Id, float V) { GLoopWant[FMath::Clamp(int32(Id), 0, NSnd - 1)] = FMath::Clamp(V, 0.f, 1.f); }
+float XGearCCSound::SinceOwn(EId Id) { const UXGearCCSfxSynth* S = GSink.Get(); const UWorld* W = S ? S->GetWorld() : nullptr; return W ? float(W->GetTimeSeconds() - GLastOwn[FMath::Clamp(int32(Id), 0, NSnd - 1)]) : 99.f; }
 
-void XGearCCSound::Play(EId Id, float Gain)
+void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 {
+	InitOnce();
+	GSink = S;
+	GDelayedQ.Reset();
+	GActive.Reset();
+	for (int32 i = 0; i < NSnd; ++i) { GLoopCur[i] = 0.f; GLoopWant[i] = 0.f; }
+	GRecState = 0; GRecStopAt = -1.0;
+	ResetWorld();
+}
+
+void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float StartSec)
+{
+	InitOnce();
 	const int32 i = int32(Id);
-	if (i < 0 || i >= int32(EId::Count)) { return; }
-	++GCount[i];
-	const float Vol = Gain * XGearCCCfg::Volume(GR[i].Cat);
-	if (GXGearCCSoundLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s（%s）音量 %.2f"), GR[i].Name, GR[i].Label, Vol); }
+	if (i < 0 || i >= NSnd) { return; }
 	UXGearCCSfxSynth* S = GSink.Get();
-	if (USoundBase* Snd = SlotAsset(i))
+	UWorld* W = S ? S->GetWorld() : nullptr;
+	if (IsServer(W)) { ++GServer; return; }   // 🔴 描かないサーバーでは鳴らさない
+	if (GXGearCCSoundAB != 0) { ++GABMuted; return; }   // 聴き比べの間は試合の音を止める
+	if (!IsNew())
 	{
-		if (S && S->GetWorld()) { UGameplayStatics::PlaySound2D(S->GetWorld(), Snd, Vol); ++GAsset; return; }
+		// 前の音 = 前の版と同じ鳴り方（前に鳴っていた所だけ・前の音を前の倍率で）
+		int32 Oi = -1; float Og = 1.f;
+		if (Old.Id == -2) { Oi = GT[i].OldIdx; Og = (i < OldCount) ? 1.f : GT[i].OldGain; }
+		else if (Old.Id >= 0) { Oi = Old.Id; Og = Old.Gain; }
+		if (Oi < 0 || Oi >= OldCount) { ++GOldNone; return; }
+		PlayOldNow(S, Oi, Gain * Og, GT[i].Name);
+		return;
 	}
-	if (S) { S->Trigger(uint8(i), Vol); }
-	else { ++GNoSink; }
+	if (!S || !W) { ++GNoSink; return; }
+	if (GT[i].bLoop) { return; }   // ループは一発の口で鳴らさない（TickLoops が持つ）
+	ParseP();
+	LoadAll(S);
+	const float Head = PV(i, TEXT("head"), GT[i].HeadSec);
+	if (Head > 0.0005f)
+	{
+		FDelayed D; D.Id = i; D.Gain = Gain; D.bPos = (At != nullptr); D.Pos = At ? *At : FVector::ZeroVector; D.StartSec = StartSec; D.Due = W->GetTimeSeconds() + Head;
+		GDelayedQ.Add(D);
+		++GDelayed;
+		return;
+	}
+	PlayNewNow(W, S, i, Gain, At, StartSec, TEXT(""));
+}
+
+FVector XGearCCSound::ListenerPos(UWorld* W, const AXGearCCPawn* Me)
+{
+	if (Me && !Me->bDead) { return Me->GetActorLocation(); }
+	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
+	{
+		if (PC->PlayerCameraManager) { return PC->PlayerCameraManager->GetCameraLocation(); }
+	}
+	return FVector::ZeroVector;
+}
+
+namespace
+{
+	float SkyT(UWorld* W)
+	{
+		const float F = XGearCCSkyFlow::FixedT(W);
+		if (F >= 0.f) { return F; }
+		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+		if (!GS) { return 90.f; }
+		if (GS->Phase == EXGearCCPhase::PreMatch || GS->MatchStartTime < 0.f) { return 0.f; }   // 出撃の秒読み = 朝
+		return GS->Elapsed() * 300.f / FMath::Max(1.f, GS->EndgameAtSec);
+	}
+
+	void TickLoops(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn)
+	{
+		using XGearCCSound::EId;
+		// 欲しい大きさ（0〜1）= 環境は空の流れの重み・飛行は自機が飛んでいる間・灯は世界の出来事が書く
+		float Wt[4] = { 0.f, 0.f, 0.f, 0.f };
+		if (bOn && GXGearCCSfxAmb != 0) { XGearCCSkyFlow::Weights(SkyT(W), Wt); }
+		GLoopWant[int32(EId::AmbMorning)] = Wt[0];
+		GLoopWant[int32(EId::AmbDay)] = Wt[1];
+		GLoopWant[int32(EId::AmbSunset)] = Wt[2];
+		GLoopWant[int32(EId::AmbNight)] = Wt[3];
+		GLoopWant[int32(EId::FlyLoop)] = (bOn && Me && Me->Move && Me->Move->bFlying && !Me->bDead) ? 1.f : 0.f;
+		if (!bOn || GXGearCCSfxAmb == 0) { GLoopWant[int32(EId::LanternLoop)] = 0.f; }
+		const double Now = W->GetTimeSeconds();
+		const float Duck = (Now < GDuckUntil) ? 0.6f : 1.f;
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			if (!GT[i].bLoop) { continue; }
+			const float Want = FMath::Clamp(GLoopWant[i], 0.f, 1.f);
+			GLoopCur[i] += (Want - GLoopCur[i]) * FMath::Min(1.f, Dt / 0.4f);   // 0.4 秒でなめらかに（重ね替えで跳ばない）
+			UAudioComponent* C = S->Loops.IsValidIndex(i) ? S->Loops[i].Get() : nullptr;
+			if (GLoopCur[i] > 0.002f)
+			{
+				USoundWave* Wv = S->Waves.IsValidIndex(i) ? S->Waves[i].Get() : nullptr;
+				if (!C && Wv)
+				{
+					C = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false);
+					if (C) { S->Loops[i] = C; }
+				}
+				if (C)
+				{
+					if (!C->IsPlaying()) { C->Play(GRng.FRandRange(0.f, FMath::Max(0.f, Wv ? Wv->Duration - 0.1f : 0.f))); ++GLoopStarts; ++GCount[i]; }
+					C->SetVolumeMultiplier(GLoopCur[i] * XGearCCCfg::Volume(GT[i].Cat) * Duck * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain));
+				}
+			}
+			else if (C && C->IsPlaying() && Want <= 0.f)
+			{
+				C->Stop();
+			}
+		}
+	}
+
+	void StopLoops(UXGearCCSfxSynth* S)
+	{
+		if (!S) { return; }
+		for (int32 i = 0; i < S->Loops.Num(); ++i)
+		{
+			if (UAudioComponent* C = S->Loops[i].Get()) { if (C->IsPlaying()) { C->Stop(); } }
+			if (i < NSnd) { GLoopCur[i] = 0.f; }
+		}
+	}
+
+	void TickRec(UWorld* W)
+	{
+		if (GXGearCCSfxRec <= 0 || GRecState == 2) { return; }
+		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+		const double Now = W->GetTimeSeconds();
+		if (GRecState == 0 && GS && GS->Phase == EXGearCCPhase::Playing)
+		{
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(W, float(GXGearCCSfxRec));
+			GRecState = 1; GRecStart = Now; GRecStopAt = Now + GXGearCCSfxRec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-REC] 録り始め t=%.3f（%d 秒まで・試合の時計 %.1f 秒）"), Now, GXGearCCSfxRec, GS->Elapsed());
+		}
+		if (GRecState == 1)
+		{
+			if (GS && GS->Phase == EXGearCCPhase::Ended && GRecStopAt > Now + 3.0) { GRecStopAt = Now + 3.0; }
+			if (Now >= GRecStopAt)
+			{
+				const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("XGearAuto"));
+				const FString Nm = FString::Printf(TEXT("sfx_rec_%s"), *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+				UAudioMixerBlueprintLibrary::StopRecordingOutput(W, EAudioRecordingExportType::WavFile, Nm, Dir);
+				GRecState = 2;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-REC] 録り終わり t=%.3f（%.1f 秒）→ %s/%s.wav"), Now, Now - GRecStart, *Dir, *Nm);
+			}
+		}
+	}
+
+	void TickAB(UWorld* W, UXGearCCSfxSynth* S)
+	{
+		const int32 N = int32(UE_ARRAY_COUNT(GListen));
+		if (GXGearCCSoundAB == 0)
+		{
+			if (GABMode != 0) { GABMode = 0; GABIdx = -1; StopLoops(S); UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べを止めた")); }
+			return;
+		}
+		const double Now = W->GetTimeSeconds();
+		if (GABMode != GXGearCCSoundAB) { GABMode = GXGearCCSoundAB; GABIdx = 0; GABPhase = 0; GABNext = Now + 0.6; StopLoops(S); UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べ（%s）・%d 個"), GABMode == 1 ? TEXT("全部を続けて") : TEXT("1 組ずつ = PageDown 次・PageUp 前・End もう一度・Home 最初"), N); }
+		if (APlayerController* PC = W->GetFirstPlayerController(); PC && GABMode == 2)
+		{
+			int32 Go = -999;
+			if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { Go = FMath::Min(N - 1, GABIdx + 1); }
+			else if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { Go = FMath::Max(0, GABIdx - 1); }
+			else if (PC->WasInputKeyJustPressed(EKeys::End)) { Go = GABIdx; }
+			else if (PC->WasInputKeyJustPressed(EKeys::Home)) { Go = 0; }
+			if (Go != -999) { GABIdx = Go; GABPhase = 0; GABNext = Now; StopLoops(S); }
+		}
+		if (GABIdx < 0 || GABIdx >= N || Now < GABNext) { return; }
+		const int32 i = int32(GListen[GABIdx]);
+		const FSnd& T = GT[i];
+		auto Caption = [&](const FString& Msg, float Sec)
+		{
+			if (GEngine) { GEngine->AddOnScreenDebugMessage(int32(0x5FA0), Sec, FColor(255, 220, 120), Msg, true, FVector2D(1.6f, 1.6f)); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] %s"), *Msg);
+		};
+		const float NewLen = (S->Waves.IsValidIndex(i) && S->Waves[i]) ? (T.bLoop ? 3.f : S->Waves[i]->Duration) : 0.5f;
+		if (GABPhase == 0)
+		{
+			const int32 Oi = T.OldIdx;
+			if (Oi >= 0 && Oi < XGearCCSound::OldCount)
+			{
+				Caption(FString::Printf(TEXT("聴き比べ %d / %d  %s（%s）  ▶ 前の音%s"), GABIdx + 1, N, T.Name, T.Label, (Oi != i) ? *FString::Printf(TEXT("（前は %s × %.1f を鳴らしていた）"), GR[Oi].Name, T.OldGain) : TEXT("")), GR[Oi].Dur + 1.2f);
+				S->Trigger(uint8(Oi), ((Oi == i) ? 1.f : T.OldGain) * XGearCCCfg::Volume(GR[Oi].Cat));
+				GABNext = Now + GR[Oi].Dur + 0.5;
+			}
+			else
+			{
+				Caption(FString::Printf(TEXT("聴き比べ %d / %d  %s（%s）  ▶ 前の音 = 無し（前は鳴っていなかった）"), GABIdx + 1, N, T.Name, T.Label), 1.2f);
+				GABNext = Now + 0.7;
+			}
+			GABPhase = 1;
+		}
+		else if (GABPhase == 1)
+		{
+			Caption(FString::Printf(TEXT("聴き比べ %d / %d  %s（%s）  ▶ 新しい音"), GABIdx + 1, N, T.Name, T.Label), NewLen + 1.0f);
+			if (T.bLoop)
+			{
+				GLoopWant[i] = 1.f; GLoopCur[i] = 1.f;
+				USoundWave* Wv = S->Waves.IsValidIndex(i) ? S->Waves[i].Get() : nullptr;
+				UAudioComponent* C = S->Loops.IsValidIndex(i) ? S->Loops[i].Get() : nullptr;
+				if (!C && Wv) { C = UGameplayStatics::CreateSound2D(W, Wv, 1.f, 1.f, 0.f, nullptr, false, false); if (C) { S->Loops[i] = C; } }
+				if (C) { C->SetVolumeMultiplier(XGearCCCfg::Volume(T.Cat)); C->Play(0.f); }
+			}
+			else if (USoundWave* Wv = S->Waves.IsValidIndex(i) ? S->Waves[i].Get() : nullptr)
+			{
+				UGameplayStatics::PlaySound2D(W, Wv, XGearCCCfg::Volume(T.Cat), 1.f, 0.f, nullptr, nullptr, true);
+			}
+			GABNext = Now + NewLen + 0.9;
+			GABPhase = 2;
+		}
+		else
+		{
+			if (T.bLoop) { GLoopWant[i] = 0.f; StopLoops(S); }
+			GABPhase = 0;
+			if (GABMode == 1) { ++GABIdx; if (GABIdx >= N) { Caption(TEXT("聴き比べ おわり（xgear.CCSoundAB 0 で止める）"), 4.f); GABIdx = N; } }
+			else { GABNext = Now + 1e9; }   // 1 組ずつ = キーを待つ
+		}
+	}
+}
+
+void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
+{
+	InitOnce();
+	UXGearCCSfxSynth* S = GSink.Get();
+	if (!W || !S || IsServer(W)) { return; }
+	GMe = Me;
+	if (!IsNew())
+	{
+		StopLoops(S);
+		GDelayedQ.Reset();
+		return;
+	}
+	ParseP();
+	LoadAll(S);
+	TickRec(W);
+	TickAB(W, S);
+	if (GXGearCCSoundAB != 0) { return; }
+	const double Now = W->GetTimeSeconds();
+	for (int32 k = 0; k < GDelayedQ.Num();)
+	{
+		if (GDelayedQ[k].Due <= Now)
+		{
+			const FDelayed D = GDelayedQ[k];
+			GDelayedQ.RemoveAt(k);
+			PlayNewNow(W, S, D.Id, D.Gain, D.bPos ? &D.Pos : nullptr, D.StartSec, TEXT("（頭を遅らせた）"));
+		}
+		else { ++k; }
+	}
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	const bool bWorld = Me != nullptr && !XGearCCFlow::IsMenu();
+	if (bWorld) { TickWorld(W, Me, float(Now)); }
+	TickLoops(W, S, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended));
 }
 
 void XGearCCSound::LogCounts(const TCHAR* Why)
 {
-	int32 Tot = 0, Kinds = 0, Gen = 0;
-	FString Rows, Peaks;
+	int32 Tot = 0, Kinds = 0, TotOld = 0, KindsOld = 0;
+	FString Rows, RowsOld, Peaks;
 	UXGearCCSfxSynth* S = GSink.Get();
-	for (int32 i = 0; i < int32(EId::Count); ++i)
+	for (int32 i = 0; i < NSnd; ++i)
 	{
 		Tot += GCount[i];
-		if (GCount[i] > 0) { ++Kinds; Rows += FString::Printf(TEXT(" %s=%d"), GR[i].Name, GCount[i]); }
-		const float Pk = S ? S->PeakOf(uint8(i)) : 0.f;
-		if (Pk > 0.001f) { ++Gen; }
-		if (GCount[i] > 0) { Peaks += FString::Printf(TEXT(" %s=%.3f"), GR[i].Name, Pk); }
+		if (GCount[i] > 0) { ++Kinds; Rows += FString::Printf(TEXT(" %s=%d"), GT[i].Name, GCount[i]); }
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 鳴らした 合計 %d（種類 %d / %d）・波形を生成した種類 %d・差し替えで鳴らした %d・受け口なし %d・他の機体の弾（鳴らさない）%d ｜%s"),
-	       Why, Tot, Kinds, int32(EId::Count), Gen, GAsset, GNoSink, GOtherShots, *Rows);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 生成の最大振幅（声ごと・音量込み）｜%s"), Why, *Peaks);
+	for (int32 i = 0; i < OldCount; ++i)
+	{
+		TotOld += GCountOld[i];
+		if (GCountOld[i] > 0) { ++KindsOld; RowsOld += FString::Printf(TEXT(" %s=%d"), GR[i].Name, GCountOld[i]); }
+		const float Pk = S ? S->PeakOf(uint8(i)) : 0.f;
+		if (GCountOld[i] > 0) { Peaks += FString::Printf(TEXT(" %s=%.3f"), GR[i].Name, Pk); }
+	}
+	// 前の書式の行（段 6 の確かめの道具 tools/net/xgear_sound_check.py が読む = 書式を変えない）: 前の音 = 前と同じ中身 / 新しい音 = 一発の音の数
+	{
+		int32 CTot = 0, CKinds = 0, CAll = 0, CGen = 0, CAsset = 0;
+		FString CRows;
+		if (IsNew())
+		{
+			for (int32 i = 0; i < NSnd; ++i)
+			{
+				if (GT[i].bLoop) { continue; }
+				++CAll; CTot += GCount[i]; CAsset += GCountAsset[i];
+				if (GCount[i] > 0) { ++CKinds; CRows += FString::Printf(TEXT(" %s=%d"), GT[i].Name, GCount[i]); }
+				if (GCountAsset[i] > 0) { ++CGen; }
+			}
+		}
+		else
+		{
+			CAll = OldCount; CTot = TotOld; CKinds = KindsOld; CRows = RowsOld;
+			for (int32 i = 0; i < OldCount; ++i) { if (S && S->PeakOf(uint8(i)) > 0.001f) { ++CGen; } }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 鳴らした 合計 %d（種類 %d / %d）・波形を生成した種類 %d・差し替えで鳴らした %d・受け口なし %d・他の機体の弾（鳴らさない）%d ｜%s"),
+		       Why, CTot, CKinds, CAll, CGen, CAsset, GNoSink, GOtherShots, *CRows);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 口 xgear.CCSfxSet %d（%s）・新しい音 鳴らした 合計 %d（種類 %d / %d）・前の音 鳴らした 合計 %d（種類 %d / %d）・資産 %d / %d（無い %d・無くて前の合成で鳴らした %d）・読んだ %.1f ms ｜ 同時の最大 %d（上限 %d）・上限で落とした %d・遠くて鳴らさない %d・頭を遅らせた %d・ループを始めた %d ｜ 前の版で鳴っていなかった（口 0）%d・聴き比べの間に止めた %d・受け口なし %d・描かないサーバー %d・他の機体の弾（鳴らさない）%d"),
+	       Why, GXGearCCSfxSet, IsNew() ? TEXT("新") : TEXT("前"), Tot, Kinds, NSnd, TotOld, KindsOld, OldCount,
+	       S ? S->NumLoaded : 0, NSnd, S ? S->NumMissing : 0, GMissingPlays, S ? S->LoadMs : 0.0,
+	       GMaxVoices, GXGearCCSfxMaxVoices, GDropped, GCulled, GDelayed, GLoopStarts, GOldNone, GABMuted, GNoSink, GServer, GOtherShots);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 新しい音ごと｜%s"), Why, *Rows);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 前の音ごと｜%s ｜ 前の合成の最大振幅｜%s"), Why, *RowsOld, *Peaks);
 }
 
-// ════ 合成 ════
+// ════ 前の音 = 手続き型の合成（段 6 のまま）════
 UXGearCCSfxSynth::UXGearCCSfxSynth(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {

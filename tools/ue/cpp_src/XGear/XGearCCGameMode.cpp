@@ -1799,7 +1799,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
 			St.BotLevelAlly = Ally; St.BotLevelFoe = Foe;
 			XGearSaveSettings();
-			XGearCCSound::Play(XGearCCSound::EId::Confirm);
+			XGearCCSound::Play(XGearCCSound::EId::UiTick, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm));   // β 音: 値を変える（前 = 決定）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さを選んだ: 味方 %d（%s）・相手 %d（%s）= 設定へ残した（%s の画面）"), Ally, Ln[Ally], Foe, Ln[Foe], StageName(Stage()));
 		}
 		if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0 && XGearSettingsAutoRun())   // 監査 β P0 L-7: 自動のランだけ（Ric の設定を書き換えない）
@@ -1857,7 +1857,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (GXGearCCFlowRig != 0 && FlowT >= 2.1f && (FlowShotMask & 64) == 0) { FlowShotMask |= 64; FlowShot(TEXT("flow_0b_setup")); }
 		if (GXGearCCFlowRig != 0 && !bFlowRigSetupDone && FlowT >= 2.4f) { bFlowRigSetupDone = true; RigPress(EKeys::Enter, TEXT("Enter（次へ = ロール選択）")); }
 		if (Pressed(EKeys::Enter) || Click == 45) { XGearCCSound::Play(XGearCCSound::EId::Confirm); GoFlowStage(int32(EStage::RoleSelect), TEXT("試合の用意の 次へ")); }
-		else if (Pressed(EKeys::Escape) || Click == 46) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); GoFlowStage(int32(EStage::Title), TEXT("試合の用意の 戻る")); }
+		else if (Pressed(EKeys::Escape) || Click == 46) { XGearCCSound::Play(XGearCCSound::EId::UiBack, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); GoFlowStage(int32(EStage::Title), TEXT("試合の用意の 戻る")); }
 		break;
 	}
 	case EStage::Settings:
@@ -1869,7 +1869,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			const int32 Row = (Click - 60) / 2, Dir = (Click % 2) ? +1 : -1;
 			const FString Before = XGearCCCfg::SettingsRowValue(Row);
 			XGearCCCfg::SettingsRowStep(Row, Dir);
-			XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.5f);
+			XGearCCSound::Play(XGearCCSound::EId::UiTick, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.5f));   // β 音: 値を変える（前 = 決定 × 0.5）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 設定: %s %s → %s"), *XGearCCCfg::SettingsRowName(Row), *Before, *XGearCCCfg::SettingsRowValue(Row));
 		}
 		if (GXGearCCFlowRig != 0 && FlowT >= 0.8f && (FlowShotMask & 128) == 0) { FlowShotMask |= 128; FlowShot(TEXT("flow_0c_settings")); }
@@ -1883,7 +1883,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (Pressed(EKeys::Escape) || Pressed(EKeys::Enter) || Click == 59)
 		{
 			XGearSaveSettings();
-			XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f);
+			XGearCCSound::Play(XGearCCSound::EId::UiBack, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f));   // β 音: 戻る（前 = 決定 × 0.6）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 設定を出た = 保存した（%s）"), XGearSettingsAutoRun() ? TEXT("自動のラン = 保存のファイルは書かない") : TEXT("保存のファイルへ"));
 			bFlowRigTitleDone = false;   // 台本: タイトルへ戻ったら次（プレイ）を押せるように
 			GoFlowStage(int32(EStage::Title), TEXT("設定の 戻る"));
@@ -1909,7 +1909,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (R >= 0) { XGearCCSound::Play(XGearCCSound::EId::Confirm); StartFlowMatch(R); }
 		else if (Pressed(EKeys::Escape))
 		{
-			if (Front()) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); GoFlowStage(int32(EStage::Setup), TEXT("ロール選択の Esc（試合の用意へ戻る）")); }   // 2026-11-24: 一段戻る
+			if (Front()) { XGearCCSound::Play(XGearCCSound::EId::UiBack, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); GoFlowStage(int32(EStage::Setup), TEXT("ロール選択の Esc（試合の用意へ戻る）")); }   // 2026-11-24: 一段戻る
 			else { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
 		}
 		break;
@@ -1947,7 +1947,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (Pressed(EKeys::Enter)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
 			else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 抜けるのをやめた（試合を続ける）")); }
 		}
-		else if (Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
+		else if (Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::UiOpen, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
 		break;
 	case EStage::Result:
 	{

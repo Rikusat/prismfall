@@ -1,48 +1,73 @@
-// XGearCCSound — CORE CONQUEST の仮の音（完成フェーズ 段 6・docs/89 §9）。
-//   「遊べる完成」に要る最小 = **状態が音でも分かること**（docs/88 §1 の 2）。資産は無いので、コードで作る（USynthComponent = 波形素材ゼロ・
-//   docs/29 §3a の「手続き型で先に埋め、質を上げたい音だけ後から差し替える」= XGearAudio.h の [F] と同じ作り）。
-//   🔴 音の名前の表は 1 つ（下の EId と .cpp の GR[]）。差し替え = /Game/XGear/Audio/CC/<名前> に音の資産を置けば、合成の代わりにそれを鳴らす（コードは変えない）。
-//   🔴 音は「状態」を運ぶ（docs/29 S1 = 光 = 位置 / 音 = 状態）= 2D・定位しない。鳴らすのは手元（HUD が配られた値の変わり目を見る・自機の弾・導線の決定）。
-//   🔴 音量 = 設定（全体 × 効果 / 知らせ = XGearCCCfg::Volume）。音の質は Ric の耳で決める物 = 仮。
+// XGearCCSound — CORE CONQUEST の音（β 音の作り直し・Ric 2026-11-28・docs/78 §5z-3・報告 tools/look/beta/REPORT_beta_sfx.md）。
+//   新しい音 = Lumina SFX で作った WAV（/Game/XGear/Audio/CC/<名前> の SoundWave・取り込み = tools/ue/27_import_cc_sfx.py・設計 = data/audio/cc_sfx_specs.json）。
+//   前の音 = 段 6 の仮の音（コードの合成 33 個・UXGearCCSfxSynth・docs/89 §9）= 消さずに残す。
+//   🔴 口 xgear.CCSfxSet: 1 = 新しい音（既定）/ 0 = 前の音（前の版と同じ鳴り方 = 前に鳴っていた所だけ・前の音を前の倍率で）。Ric が耳で比べる。
+//   🔴 名前の表 = XGearCCSoundGen.h（生成物 = tools/audio/xgear_sfx_cpp.py）。前の 33 個の並びは前の合成の表 GR[] と同じ（添字が変わらない）。
+//   🔴 音は「状態」を運ぶ（docs/29 S1）= 左右に振らない（2D）。位置のある音は距離で小さくするだけ（xgear.CCSfxPan 1 = 振る版・試し）。
+//   🔴 鳴らす時刻 = 試合のコードの出来事（Ric 追記 05:59 の A）。頭の遅らせ・長さ・溜めは設計の表（head_ms・len_ms・windup_ms）。
+//   🔴 描かないサーバーでは鳴らさない・音の資産も読まない。揺らしの乱数は試合の乱数と別（同じ種の試合の一致を崩さない）。
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
 #include "Containers/Queue.h"
 #include <atomic>
+#include "XGearCCSoundGen.h"
 #include "XGearCCSound.generated.h"
 
 class UXGearCCSfxSynth;
+class AXGearCCPawn;
+class USoundWave;
+class USoundConcurrency;
+class USoundAttenuation;
+class UAudioComponent;
 
 namespace XGearCCSound
 {
-	// 🔴 並びは .cpp の GR[] と同じ（名前の表）。docs/89 §9 の列挙 = 主射撃 5・当てた・当てられた・撃破・倒された・壁 / 天蓋（生える・割れる）・ビーム 2・
-	//    麻痺・スキャン・ドローン・分身（出る・割れる）・封印・突進・衝撃・レイ（前触れ・着弾）・ブースト・制圧（進む・取った・取られた）・終盤の予告・橋・
-	//    秒読み・勝ち・負け・画面の決定 = 33（docs の「数 = 28」と食い違う = 列挙に合わせた）
 	enum class EId : uint8
 	{
-		ShotAssault, ShotDefender, ShotSupport, ShotOperator, ShotJammer,
-		HitDealt, HitTaken, Kill, Killed,
-		CrystalGrow, CrystalBreak,
-		BeamRepair, BeamStun,
-		Stunned, Scan, Drone, DecoyOut, DecoyPop, Sealed,
-		Rush, Impact, RayWarn, RayLand, Boost,
-		CapTick, CapTaken, CapLost,
-		EndgameWarn, Bridge, Countdown, Win, Lose, Confirm,
+#define XGEAR_CC_SND_ENUM(E, ...) E,
+		XGEAR_CC_SOUND_LIST(XGEAR_CC_SND_ENUM)
+#undef XGEAR_CC_SND_ENUM
 		Count
 	};
-	const TCHAR* Name(EId Id);         // 差し替えの鍵（例 shot_assault）
-	const TCHAR* Label(EId Id);        // 日本語の名（ログ）
+	constexpr int32 OldCount = XGEAR_CC_SOUND_OLD_COUNT;
+
+	/** 前の音（口 0）でどう鳴らすか。Same = 同じ名前（前の 33 個だけ・それ以外は鳴らさない）/ None = 鳴らさない（前に無かった出来事）/ As = 前はこの音を倍率つきで鳴らしていた */
+	struct FOld
+	{
+		int16 Id = -2;   // -2 = Same / -1 = None / 0〜 = As
+		float Gain = 1.f;
+		static FOld Same() { return FOld(); }
+		static FOld None() { FOld O; O.Id = -1; return O; }
+		static FOld As(EId I, float G = 1.f) { FOld O; O.Id = int16(I); O.Gain = G; return O; }
+	};
+
+	const TCHAR* Name(EId Id);         // 名前（例 shot_assault）= 資産の名前
+	const TCHAR* Label(EId Id);        // 日本語の名（ログ・聴き比べ）
 	int32 Category(EId Id);            // 0 = 効果 / 1 = 知らせ（音量の設定）
-	void Play(EId Id, float Gain = 1.f);
+	bool IsLoop(EId Id);               // ループの音（一発の口では鳴らさない）
+	bool IsNew();                      // xgear.CCSfxSet != 0
+	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
+	void Play(EId Id, float Gain = 1.f, const FVector* At = nullptr, FOld Old = FOld::Same(), float StartSec = 0.f);
 	void SetSink(UXGearCCSfxSynth* S);
-	void LogCounts(const TCHAR* Why);  // [CC-SOUND] 鳴らした数・生成の最大振幅（音が本当に出たか = 存在 ≠ 機能）
+	/** 毎フレーム（HUD）: 頭の遅らせ・ループ（環境・飛行・灯）・世界の出来事（他の機体の技・壁・橋・灯）・聴き比べ・録音 */
+	void Tick(UWorld* W, AXGearCCPawn* Me, float Dt);
+	void NoteOwn(EId Id);              // 自機の技を鳴らした（世界の出来事で同じ技を 2 度鳴らさない）
+	float SinceOwn(EId Id);            // 自機が最後にその音を鳴らしてからの秒（無い = 大きい数）
+	void LogCounts(const TCHAR* Why);  // [CC-SOUND] 鳴らした数・同時の最大・落とした数（音が本当に出たか = 存在 ≠ 機能）
 	bool TestOn();                     // xgear.CCSoundTest
 	void NoteOtherShot();              // 陰性対照の証人: 他の機体の弾（鳴らさない）
 	bool LogOn();                      // xgear.CCSoundLog
+	bool ABOn();                       // xgear.CCSoundAB（聴き比べの間は試合の音を止める）
+	// ---- 世界の出来事（XGearCCSoundWorld.cpp）----
+	void TickWorld(UWorld* W, AXGearCCPawn* Me, float Now);
+	void SetLoopWant(EId Id, float V);   // ループの欲しい大きさ 0〜1（灯 = 世界の出来事が書く）
+	void ResetWorld();
+	FVector ListenerPos(UWorld* W, const AXGearCCPawn* Me);
 }
 
-/** 手続き型の効果音（声 12 本を混ぜる）。ゲームスレッドから Trigger、オーディオスレッドで生成。*/
+/** 音の受け口（HUD が持つ）。前の音 = 手続き型の合成（声 12 本）/ 新しい音の資産・同時の数の決め・ループの部品を UPROPERTY で持つ（GC から守る）。*/
 UCLASS()
 class UXGearCCSfxSynth : public USynthComponent
 {
@@ -52,6 +77,14 @@ public:
 	UXGearCCSfxSynth(const FObjectInitializer& ObjectInitializer);
 	void Trigger(uint8 Id, float Gain);
 	float PeakOf(uint8 Id) const { return Id < 64 ? Peak[Id].load() : 0.f; }
+
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves;              // 名前の表の並び（無い = nullptr）
+	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> Concs;       // 音ごとの同時の数（古い方を止める・止める時に 30 ms で消す）
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops;         // ループの部品（名前の表の並び・ループでない = nullptr）
+	UPROPERTY() TObjectPtr<USoundAttenuation> PanAtt;              // xgear.CCSfxPan 1 のときの距離と定位
+	bool bLoaded = false;
+	double LoadMs = 0.0;
+	int32 NumLoaded = 0, NumMissing = 0;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

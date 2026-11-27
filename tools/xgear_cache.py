@@ -90,6 +90,7 @@ INPUTS = {
     # 🔴 β P2（docs/94）: Ric の UI の部品 = 整えた生成物（ready が xgear_ui_prep.py を前に回す）とスクリプト自身。原本を差し替えたら必ず取り込み直す
     "25_import_cc_ui_parts.py": ["assets/ui/core_conquest/_game/*", "tools/ue/25_import_cc_ui_parts.py"],
     "24_build_cc_team_rim.py": ["tools/ue/24_build_cc_team_rim.py"],   # 段 7: 機体のチームの縁の光の材
+    "27_import_cc_sfx.py": ["assets/audio/cc/new/*.wav", "data/audio/cc_sfx_manifest.json", "tools/ue/27_import_cc_sfx.py"],   # β 音の作り直し: 効果音の WAV
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -154,6 +155,7 @@ ARTIFACTS = {
     "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
     "25_import_cc_ui_parts.py": ["UI/CC/*.uasset"],
     "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset", "Materials/M_CC_AllySil.uasset"],   # p228: 壁越しの味方の影の材   # p226: 色の殻の材（欠けると色分けが出ない）
+    "27_import_cc_sfx.py": ["Audio/CC/*.uasset"],   # β 音の作り直し: /Game/XGear/Audio/CC の SoundWave
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

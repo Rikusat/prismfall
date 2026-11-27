@@ -1,0 +1,269 @@
+// XGearCCSoundWorld — 世界の出来事の音（β 音の作り直し・Ric 2026-11-28）。新しい音（xgear.CCSfxSet 1）のときだけ回る。
+//   🔴 読むのは手元にもう届いている値だけ（区画・壁・橋の時刻・灯の点き・機体の位置）= 網で新しく配る物は無い（敵に届く情報は増えない）。
+//   🔴 位置のある音 = 距離で小さくするだけ・左右には振らない（docs/29 S1）。自機の技は HUD が鳴らす（NoteOwn）= ここでは 2 度鳴らさない。
+//   出来事と時刻（音を合わせる点）= data/audio/cc_sfx_specs.json の event・REPORT_beta_sfx.md の出来事の表。
+#include "XGearCCSound.h"
+#include "XGearCCGameState.h"
+#include "XGearCCPawn.h"
+#include "XGearCCWall.h"
+#include "XGearCCExt.h"
+#include "XGearCCTuning.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+#include "Engine/PointLight.h"
+#include "Components/LightComponent.h"
+
+using XGearCCSound::EId;
+using XGearCCSound::FOld;
+
+namespace
+{
+	TSet<uint32> GSeenFields;
+	struct FRayPend { FVector Pos = FVector::ZeroVector; float EndTime = 0.f; };
+	TMap<uint32, FRayPend> GRays;
+	struct FWallSeen { bool bInit = false; uint8 Mask = 0; bool bSolidDone = false; float EndTime = 0.f; FVector Pos = FVector::ZeroVector; };
+	TMap<TWeakObjectPtr<AXGearCCWall>, FWallSeen> GWalls;
+	bool bGBridgeFall = false;
+	bool bGBridgeLanded[8] = {};
+	struct FLamp { TWeakObjectPtr<ULightComponent> LC; FVector Pos = FVector::ZeroVector; bool bLit = false; };
+	TArray<FLamp> GLamps;
+	double GLampScanT = -99.0;
+	struct FLampPend { FVector Pos; double Due; };
+	TArray<FLampPend> GLampQ;
+	struct FRushW { FVector P0 = FVector::ZeroVector; float T = 0.f; float Cool = 0.f; bool bInit = false; };
+	TMap<TWeakObjectPtr<AXGearCCPawn>, FRushW> GRush;
+	TSet<TWeakObjectPtr<AXGearCCPawn>> GKnown;
+	struct FSpawn { FVector Pos; double T; int8 Team; };
+	TArray<FSpawn> GSpawns;
+	double GMirageCool = -99.0, GLastNow = -1.0;
+	bool bGFirst = true;
+	int32 GNField = 0, GNWall = 0, GNBridge = 0, GNLamp = 0, GNRush = 0, GNMirage = 0;
+
+	uint32 FieldKey(const FXGearCCField& Fd)
+	{
+		return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+	}
+	bool NearMe(const AXGearCCPawn* Me, const FVector& P, float Cm) { return Me && FVector::Dist2D(Me->GetActorLocation(), P) < Cm; }
+}
+
+void XGearCCSound::ResetWorld()
+{
+	GSeenFields.Reset(); GRays.Reset(); GWalls.Reset(); bGBridgeFall = false;
+	for (bool& B : bGBridgeLanded) { B = false; }
+	GLamps.Reset(); GLampScanT = -99.0; GLampQ.Reset(); GRush.Reset(); GKnown.Reset(); GSpawns.Reset();
+	GMirageCool = -99.0; GLastNow = -1.0; bGFirst = true;
+}
+
+void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
+{
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	const float Dt = (GLastNow < 0.0) ? 0.f : float(Now - GLastNow);
+	GLastNow = Now;
+	// 初めの 1 フレームは「もう在る物」を覚えるだけ（途中から入った = 出来事ではない）
+	const bool bPrime = bGFirst;
+	bGFirst = false;
+
+	// ---- 1. 区画（全員に見える範囲の技）: 1 回復 / 2 アンカー / 3 天蓋 / 4 レイの前触れ / 5 衝撃の輪 ----
+	if (GS)
+	{
+		const float SNow = GS->Now();
+		for (const FXGearCCField& Fd : GS->Fields)
+		{
+			if (SNow >= Fd.EndTime) { continue; }
+			const uint32 Key = FieldKey(Fd);
+			if (GSeenFields.Contains(Key)) { continue; }
+			if (GSeenFields.Num() > 512) { GSeenFields.Reset(); }
+			GSeenFields.Add(Key);
+			if (bPrime) { continue; }
+			const FVector P(Fd.Pos);
+			const bool bMine = NearMe(Me, P, 500.f);
+			auto Field = [&](EId Id) { if (!(bMine && SinceOwn(Id) < 1.5f)) { Play(Id, 1.f, &P, FOld::None()); ++GNField; } };
+			switch (Fd.Kind)
+			{
+			case 1: Field(EId::RecoveryField); break;
+			case 2: Field(EId::AnchorField); break;
+			case 3: Field(EId::Canopy); break;
+			case 5: Field(EId::Impact); break;
+			case 4:
+			{
+				// 🔴 溜めの始まり = 終わりの時刻 − 1.5 秒（コードの溜め）。遅れて届いた分は音の途中から鳴らす = 着弾の時刻に溜めの終わりが合う
+				const float Late = FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
+				if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
+				GRays.Add(Key, { P, Fd.EndTime });
+				break;
+			}
+			default: break;   // 6 = 道（自機の道は HUD が鳴らす・他の機体の道は鳴らさない）
+			}
+		}
+		for (auto It = GRays.CreateIterator(); It; ++It)
+		{
+			if (SNow < It.Value().EndTime) { continue; }
+			if (SNow - It.Value().EndTime < 0.6f) { Play(EId::RayLand, 1.f, &It.Value().Pos, FOld::None()); ++GNField; }   // 着弾 = 区画 4 の終わりの時刻（自機のレイもここ）
+			It.RemoveCurrent();
+		}
+	}
+
+	// ---- 2. 壁: 出た（進む壁）→ 固まった → 節が割れた → 寿命で消えた ----
+	TSet<const AXGearCCWall*> Alive;
+	for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+	{
+		AXGearCCWall* Wl = *It;
+		Alive.Add(Wl);
+		FWallSeen& S = GWalls.FindOrAdd(Wl);
+		const FVector P = Wl->GetActorLocation();
+		const float SNow = GS ? GS->Now() : Now;
+		if (!S.bInit)
+		{
+			S.bInit = true;
+			S.Mask = Wl->Mask;
+			S.bSolidDone = bPrime || (Wl->SolidTime > 0.f && SNow >= Wl->SolidTime + 0.3f);   // 遅れて見えた壁 = もう固まっている = 鳴らさない
+			if (!bPrime && Wl->bWave && Wl->WaveStopCm < 0.f && SNow - Wl->WaveT0 < 1.0f)
+			{
+				const bool bOwn = NearMe(Me, P, 1500.f) && SinceOwn(EId::WallPush) < 1.5f;
+				if (!bOwn) { Play(EId::WallPush, 1.f, &P, FOld::None()); ++GNWall; }
+			}
+		}
+		S.Pos = P;
+		S.EndTime = Wl->EndTime;
+		if (!S.bSolidDone && Wl->SolidTime > 0.f && SNow >= Wl->SolidTime && (!Wl->bWave || Wl->WaveStopCm >= 0.f))
+		{
+			S.bSolidDone = true;
+			Play(EId::CrystalGrow, 1.f, &P, FOld::None());   // 🔴 前の版の「生える」は Q を押した時 = 前の音（口 0）では鳴らさない
+			++GNWall;
+		}
+		const uint8 Lost = uint8(S.Mask & ~Wl->Mask);
+		if (Lost != 0)
+		{
+			const int32 NL = FMath::Min(2, FMath::CountBits(uint64(Lost)));
+			for (int32 k = 0; k < NL; ++k) { Play(EId::CrystalBreak, 1.f, &P, FOld::None()); ++GNWall; }   // 前の音（口 0）は HUD の前の作り（全部の壁の節の数）
+		}
+		S.Mask = Wl->Mask;
+	}
+	for (auto It = GWalls.CreateIterator(); It; ++It)
+	{
+		const AXGearCCWall* K = It.Key().Get();
+		if (K && Alive.Contains(K)) { continue; }
+		const FWallSeen S = It.Value();
+		const float SNow = GS ? GS->Now() : Now;
+		if (S.bInit && S.Mask != 0 && SNow >= S.EndTime - 0.3f) { Play(EId::WallFade, 1.f, &S.Pos, FOld::None()); ++GNWall; }   // 節が残ったまま寿命で消えた
+		It.RemoveCurrent();
+	}
+
+	// ---- 3. 可動橋: 倒れ始め（橋の位置から）→ 倒れ切った ----
+	const int32 NB = FMath::Min(8, XGearCCExt::NumBridges());
+	auto BridgeAt = [&](int32 b, float Along, FVector& Out) -> bool
+	{
+		FVector2D Pv, Dir; float Len = 0.f, HW = 0.f;
+		if (!XGearCCExt::BridgeFallFrame(b, Pv, Dir, Len, HW)) { return false; }
+		const FVector2D Q = Pv + Dir * Len * Along;
+		Out = FVector(Q.X, Q.Y, Me ? Me->GetActorLocation().Z : 0.f);
+		return true;
+	};
+	if (GS && GS->BridgeFallTime >= 0.f)
+	{
+		if (!bGBridgeFall)
+		{
+			bGBridgeFall = true;
+			if (!bPrime && GS->Now() - GS->BridgeFallTime < 2.f)
+			{
+				for (int32 b = 0; b < NB; ++b) { FVector P; if (BridgeAt(b, 0.5f, P)) { Play(EId::BridgeFall, 1.f, &P, FOld::None()); ++GNBridge; } }
+			}
+		}
+		for (int32 b = 0; b < NB; ++b)
+		{
+			if (bGBridgeLanded[b] || XGearCCExt::BridgeUpFrac(b) > 0.02f) { continue; }
+			bGBridgeLanded[b] = true;
+			FVector P;
+			if (!bPrime && BridgeAt(b, 0.85f, P)) { Play(EId::BridgeLand, 1.f, &P, FOld::None()); ++GNBridge; }
+		}
+	}
+	else
+	{
+		bGBridgeFall = false;
+		for (bool& B : bGBridgeLanded) { B = false; }
+	}
+
+	// ---- 4. ランタン: 灯が入った（夜になってきた頃）= 近い灯ごとに少しずらして / そばの灯の唸り（ループの大きさ）----
+	if (Now - GLampScanT > 10.0)
+	{
+		GLampScanT = Now;
+		TMap<ULightComponent*, bool> Was;
+		for (const FLamp& L : GLamps) { if (L.LC.IsValid()) { Was.Add(L.LC.Get(), L.bLit); } }
+		GLamps.Reset();
+		for (TActorIterator<APointLight> It(W); It; ++It)
+		{
+			if (!It->Tags.Contains(FName(TEXT("CCK_LANTERN_LIGHT")))) { continue; }
+			ULightComponent* LC = It->GetLightComponent();
+			if (!LC) { continue; }
+			FLamp L; L.LC = LC; L.Pos = It->GetActorLocation();
+			const bool* B = Was.Find(LC);
+			L.bLit = B ? *B : LC->IsVisible();   // 初めて見た灯 = 今の状態を覚えるだけ
+			GLamps.Add(L);
+		}
+	}
+	const FVector Lp = ListenerPos(W, Me);
+	float NearLit = 1e9f;
+	for (FLamp& L : GLamps)
+	{
+		ULightComponent* LC = L.LC.Get();
+		if (!LC) { continue; }
+		const bool bLit = LC->IsVisible() && LC->Intensity > 0.f;
+		const float D = float(FVector::Dist(L.Pos, Lp)) / 100.f;
+		if (bLit && !L.bLit && !bPrime && D < 25.f && GLampQ.Num() < 6)
+		{
+			GLampQ.Add({ L.Pos, double(Now) + 0.1 * GLampQ.Num() });   // 近い灯ごとに 0.1 秒ずつずらす（🔴 乱数は使わない = 試合の乱数に触れない）
+		}
+		L.bLit = bLit;
+		if (bLit) { NearLit = FMath::Min(NearLit, D); }
+	}
+	for (int32 k = 0; k < GLampQ.Num();)
+	{
+		if (GLampQ[k].Due <= Now) { Play(EId::LanternOn, 1.f, &GLampQ[k].Pos, FOld::None()); ++GNLamp; GLampQ.RemoveAt(k); }
+		else { ++k; }
+	}
+	SetLoopWant(EId::LanternLoop, (NearLit < 1e8f) ? FMath::Clamp((12.f - NearLit) / (12.f - 1.5f), 0.f, 1.f) : 0.f);
+
+	// ---- 5. 他の機体の突進（アサルト Q = 0.12 秒の窓の速さ > 45 m/s・跳び 14 m 未満）----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (P == Me || P->RoleIdx != 0) { continue; }
+		FRushW& Rw = GRush.FindOrAdd(P);
+		const FVector NowP = P->GetActorLocation();
+		Rw.Cool = FMath::Max(0.f, Rw.Cool - Dt);
+		if (!Rw.bInit || P->bDead) { Rw.bInit = true; Rw.P0 = NowP; Rw.T = 0.f; continue; }
+		Rw.T += Dt;
+		if (Rw.T >= 0.12f)
+		{
+			const float DistM = float(FVector::Dist2D(Rw.P0, NowP)) / 100.f;
+			if (DistM / Rw.T > 45.f && DistM < 14.f && Rw.Cool <= 0.f && !bPrime) { Rw.Cool = 1.5f; Play(EId::Rush, 1.f, &NowP, FOld::None()); ++GNRush; }
+			Rw.P0 = NowP; Rw.T = 0.f;
+		}
+	}
+
+	// ---- 6. ミラージュ（他の機体）= 同じチームの機体が 0.5 秒の内に 4 体以上、近くに湧いた ----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (GKnown.Contains(P)) { continue; }
+		GKnown.Add(P);
+		if (!bPrime) { GSpawns.Add({ P->GetActorLocation(), double(Now), int8(P->Team) }); }
+	}
+	for (int32 k = GSpawns.Num() - 1; k >= 0; --k) { if (Now - GSpawns[k].T > 0.5) { GSpawns.RemoveAtSwap(k); } }
+	if (GSpawns.Num() >= 4 && Now > GMirageCool)
+	{
+		const FSpawn& A = GSpawns[0];
+		int32 N = 0; FVector C = FVector::ZeroVector;
+		for (const FSpawn& S : GSpawns) { if (S.Team == A.Team && FVector::Dist2D(S.Pos, A.Pos) < 2000.f) { ++N; C += S.Pos; } }
+		if (N >= 4)
+		{
+			C /= float(N);
+			GMirageCool = Now + 3.0;
+			GSpawns.Reset();
+			const bool bOwn = Me && Me->Team == A.Team && SinceOwn(EId::Mirage) < 1.5f;
+			if (!bOwn) { Play(EId::Mirage, 1.f, &C, FOld::None()); ++GNMirage; }
+		}
+	}
+	if (GKnown.Num() > 256) { for (auto It = GKnown.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } } }
+	for (auto It = GRush.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+}

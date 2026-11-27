@@ -123,4 +123,12 @@ private:
 	uint8 SndPrevStatus = 0, SndPrevPhase = 255;
 	int8 SndPrevCore = -2, SndPrevSub[2] = { -2, -2 };
 	bool bSndPrevDead = false, bSndWarn = false, bSndBridge = false, bSndEnded = false;
+	// 🔴 β 音の作り直し（2026-11-28）: 新しく拾う出来事の前の値
+	uint8 SndPrevAlt = 0, SndPrevSeen = 0, SndPrevUseAlt = 0;
+	bool bSndPrevScope = false, bSndPrevFly = false, bSndPrevGrace = false, bSndPrevUltFull = false, bSndInit2 = false;
+	bool bSndPrevKey[3] = { false, false, false };
+	float SndDenyAt[3] = { -1.f, -1.f, -1.f };
+	int32 SndDenyUse[3] = { 0, 0, 0 };
+	int32 SndPrevHover = 0;
+	float SndMirageT = -9.f;
 };

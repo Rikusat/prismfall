@@ -69,9 +69,10 @@ def main():
     if arg("--test"):
         c = counts(rd(arg("--test")), "試し")
         n = sum(1 for l in rd(arg("--test")) if "[CC-SOUND-TEST]" in l)
-        R.append((n == 33, "① 試しで名前の表を順に鳴らした", "%d / 33 行" % n))
-        R.append((c is not None and c["kinds"] == c["all"] == 33, "① 鳴らした種類 = 名前の表の全部", "未測定" if c is None else "%d / %d" % (c["kinds"], c["all"])))
-        R.append((c is not None and c["gen"] == 33, "① 波形を生成した種類（オーディオスレッドで振幅 > 0.001）= 33", "未測定" if c is None else "%d" % c["gen"]))
+        A = c["all"] if c else 33   # 🔴 β 音の作り直し（2026-11-28）: 前の音 = 33 / 新しい音 = 一発の音の数（ループを除く）= 行の中の数を読む
+        R.append((n == A, "① 試しで名前の表を順に鳴らした", "%d / %d 行" % (n, A)))
+        R.append((c is not None and c["kinds"] == c["all"] == A, "① 鳴らした種類 = 名前の表の全部", "未測定" if c is None else "%d / %d" % (c["kinds"], c["all"])))
+        R.append((c is not None and c["gen"] == A, "① 波形を生成した種類（前 = 合成の振幅 > 0.001 / 新 = 資産で鳴らした）= 全部", "未測定" if c is None else "%d" % c["gen"]))
         R.append((c is not None and c["nosink"] == 0, "① 受け口なし = 0", "未測定" if c is None else "%d" % c["nosink"]))
     if arg("--match"):
         c = counts(rd(arg("--match")), "試合の終わり")

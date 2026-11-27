@@ -202,7 +202,8 @@ def write_listen(specs, manifest):
                 os.remove(os.path.join(OUT_LISTEN, f))
     os.makedirs(OUT_LISTEN, exist_ok=True)
     n = 0
-    for i, s in enumerate(specs, 1):
+    order = sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s)))   # 聴く順 = 大事さ → 設計の並び（聴き比べ xgear.CCSoundAB・RUNBOOK と同じ）
+    for i, s in enumerate(order, 1):
         nm = s["name"]
         old = os.path.join(OUT_OLD, nm + ".wav")
         new = os.path.join(OUT_NEW, nm + ".wav")
