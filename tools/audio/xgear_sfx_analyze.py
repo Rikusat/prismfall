@@ -124,15 +124,7 @@ def metrics(y, fs, loop=False):
     tot = float(P[(f >= 20)].sum()) + 1e-20
     band = lambda a, b: float(P[(f >= a) & (f < b)].sum()) / tot
     cen = float((f * P)[(f >= 20)].sum() / tot)
-    segp = seg if len(seg) >= 1024 else np.concatenate([seg, np.zeros(1024 - len(seg))])
-    _, _, Z = stft(segp, fs=fs, nperseg=1024, noverlap=768)
-    Pw = np.abs(Z) ** 2
-    fz = np.fft.rfftfreq(1024, 1 / fs)
-    m = (fz >= 50) & (fz <= 16000)
-    Pm = Pw[m] + 1e-20
-    fl_frames = np.exp(np.mean(np.log(Pm), axis=0)) / np.mean(Pm, axis=0)
-    wts = np.mean(Pm, axis=0)
-    flat = float(np.sum(fl_frames * wts) / np.sum(wts))
+    flat = band_flatness(seg, fs)
     if loop:
         lk = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs)
     else:
@@ -149,6 +141,44 @@ def metrics(y, fs, loop=False):
         "seam": seam,
     })
     return r
+
+
+def band_flatness(seg, fs):
+    """🔴 平らさ（0 = 澄んだ音 / 1 = 雑音）= 1/3 オクターブの帯ごとの平らさ（幾何平均 ÷ 算術平均）を力で重み付け。
+    第 1 ラウンドの批評 C の指摘で直した: 前の作り（50 Hz〜16 kHz を 1 本で測る）は周波数の傾きに引っ張られ、82 音とも 0.00〜0.12 = 線（0.35・0.40）が一度も働かない計器だった。
+    陽性対照 = 白い雑音・ピンクの雑音 ≈ 0.5 / 陰性対照 = 正弦波 ≈ 0（--selftest）。"""
+    if len(seg) < 2048:
+        seg = np.concatenate([seg, np.zeros(2048 - len(seg))])
+    _, _, Z = stft(seg, fs=fs, nperseg=2048, noverlap=1536)
+    Pw = np.abs(Z) ** 2 + 1e-20
+    fz = np.fft.rfftfreq(2048, 1 / fs)
+    edges = 100.0 * 2 ** (np.arange(0, 22) / 3.0)
+    edges = edges[edges < min(12000.0, fs / 2)]
+    num = den = 0.0
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        m = (fz >= lo) & (fz < hi)
+        if m.sum() < 3:
+            continue
+        B = Pw[m]
+        fb = np.exp(np.mean(np.log(B), axis=0)) / np.mean(B, axis=0)
+        eb = np.sum(B, axis=0)
+        num += float(np.sum(fb * eb))
+        den += float(np.sum(eb))
+    return num / den if den > 0 else 0.0
+
+
+def selftest():
+    fs = 44100
+    rng = np.random.default_rng(3)
+    w = rng.standard_normal(fs)
+    pk = np.cumsum(rng.standard_normal(fs))
+    pk = pk - np.convolve(pk, np.ones(512) / 512, mode="same")
+    s = np.sin(2 * np.pi * 1000 * np.arange(fs) / fs)
+    h = sum(np.sin(2 * np.pi * 440 * k * np.arange(fs) / fs) / k for k in range(1, 8))
+    vals = {"白い雑音": band_flatness(w, fs), "低い方に傾いた雑音": band_flatness(pk, fs), "正弦波 1 kHz": band_flatness(s, fs), "倍音つきの音 440 Hz": band_flatness(h, fs)}
+    ok = vals["白い雑音"] > 0.4 and vals["低い方に傾いた雑音"] > 0.4 and vals["正弦波 1 kHz"] < 0.15 and vals["倍音つきの音 440 Hz"] < 0.2
+    print("[SFX-ANALYZE] 平らさの計器の対照: " + "・".join(f"{k} {v:.2f}" for k, v in vals.items()) + (" ✅" if ok else " 🔴"))
+    return 0 if ok else 1
 
 
 def mel_profile(y, fs):
@@ -216,7 +246,7 @@ def judge(name, s, m, look=None):
                 F["C2"].append(f"立ち上がり {m['attack_ms']:.0f} ms（線 {lim}）")
     if abs(m["lufs"] - s["target_lufs"]) > 1.0:
         F["C3"].append(f"大きさ {m['lufs']:.1f}（目標 {s['target_lufs']}）")
-    ceil = -1.0 if int(s.get("pri", 3)) <= 2 else -3.0
+    ceil = -1.0 if int(s.get("pri", 3)) == 1 else -3.0   # 基準 C3 = −1 dBTP は大事な音だけ
     if m["tpeak"] > ceil:
         F["C3"].append(f"真の最大 {m['tpeak']:.1f} dBTP（線 {ceil}）")
     lang = s.get("lang", "none")
@@ -387,13 +417,25 @@ def sheet(items, path, cols=3):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--round", required=True)
+    ap.add_argument("--round", default="")
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--specs", default=SPECS, help="読む設計（直す前の版と比べるとき = git の前の版を写した物）")
     ap.add_argument("--dir", default=NEW)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--no-packet", action="store_true")
     ap.add_argument("--match", default="", help="試合の材料（xgear_sfx_match.py の出力 md と png）の置き場")
+    ap.add_argument("--specs-override", default="", help="試し: 書き出しと同じ上書き JSON（目標の大きさなどを合わせて読む）")
     a = ap.parse_args()
-    specs = {s["name"]: s for s in json.load(open(SPECS, encoding="utf-8"))["sounds"]}
+    if a.selftest:
+        return selftest()
+    if not a.round:
+        print("🔴 --round が要る"); return 2
+    specs = {s["name"]: s for s in json.load(open(a.specs, encoding="utf-8"))["sounds"]}
+    if a.specs_override:
+        _ov = json.load(open(a.specs_override, encoding="utf-8"))
+        for _n, _d in (_ov.get("sounds") or {}).items():
+            if _n in specs:
+                specs[_n].update(_d)
     RL, RLmap = load_reflook()
     LOOK = lambda n: RL["looks"].get(RLmap.get(n)) if RLmap.get(n) else None
     out = os.path.join(OUTROOT, a.round)

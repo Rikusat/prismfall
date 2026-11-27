@@ -1,6 +1,6 @@
 {
- "version": 2,
- "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。",
+ "version": 3,
+ "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。 v3（第 1 ラウンドの直し・2026-11-28）= post_default（尻を静かに）・大事な音といつもの音の段・大事な音の頭と形・2〜5 kHz の出過ぎ。音ごとの rounds = 直したラウンド。",
  "language": "世界 = 機体と光と結晶と石・雲に浮かぶ遺跡。結晶 = 澄んだ硬い響き / 光とエネルギー = 柔らかい唸りと伸び / 石と橋 = 重く低い / HUD = 短く小さく澄んだ。耳に刺さる高い音・長く尾を引く音を避ける。長さ = 当たりの手応え 80〜150 ms・発砲 100〜180 ms・技の発動 300〜600 ms・大技 600〜1200 ms。溜め → 動き → 余韻。",
  "sounds": [
   {
@@ -9,7 +9,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -24,
+   "target_lufs": -25,
    "lpf_hz": 9000,
    "intent": "速い連射 8 発/秒 = 短く明るい光の弾。連打で疲れない",
    "design": {
@@ -30,7 +30,10 @@
     "vol_db": 1.0
    },
    "max_conc": 3,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "shot_defender",
@@ -38,7 +41,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -24,
+   "target_lufs": -25,
    "lpf_hz": 8000,
    "intent": "重い 1 発 1.25 発/秒 = 低い胴の押し出し",
    "design": {
@@ -62,7 +65,10 @@
     "vol_db": 0.8
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "shot_support",
@@ -70,7 +76,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -24,
+   "target_lufs": -25,
    "lpf_hz": 9500,
    "intent": "細い速射 6 発/秒 = 針のように細く澄んだ光",
    "design": {
@@ -91,7 +97,10 @@
     "vol_db": 1.0
    },
    "max_conc": 3,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "shot_operator",
@@ -99,7 +108,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -24,
+   "target_lufs": -25,
    "lpf_hz": 9000,
    "intent": "3 つの小さな光が続けて出る = 3 連の刻み",
    "design": {
@@ -120,7 +129,10 @@
     "vol_db": 0.8
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "shot_jammer",
@@ -128,7 +140,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -24,
+   "target_lufs": -25,
    "lpf_hz": 8500,
    "intent": "扇に開く火花 = 電弧のはぜる音",
    "design": {
@@ -152,7 +164,10 @@
     "vol_db": 1.0
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "decoy_shot",
@@ -160,7 +175,7 @@
    "cat": 0,
    "group": "shot",
    "pri": 3,
-   "target_lufs": -28,
+   "target_lufs": -29,
    "lpf_hz": 8000,
    "intent": "本体の弾より細く軽い同じ系統 = 分身が撃っていると分かる",
    "design": {
@@ -192,7 +207,10 @@
     "vol_db": 1.5
    },
    "max_conc": 6,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "hit_dealt",
@@ -200,7 +218,7 @@
    "cat": 0,
    "group": "hit",
    "pri": 2,
-   "target_lufs": -22,
+   "target_lufs": -24,
    "lpf_hz": 9000,
    "intent": "短く小さい硬い刻み（8 回/秒まで重なっても疲れない）",
    "design": {
@@ -221,7 +239,13 @@
     "vol_db": 1.0
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "harsh_cut_db": 6
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "hit_taken",
@@ -229,7 +253,7 @@
    "cat": 0,
    "group": "hit",
    "pri": 1,
-   "target_lufs": -18,
+   "target_lufs": -16,
    "lpf_hz": 7000,
    "intent": "自分の被弾 = 低く鈍い衝撃（当てた音と逆の質・埋もれない）",
    "design": {
@@ -240,6 +264,14 @@
       "macros": {
        "pitchShift": -3,
        "size": 0.7
+      }
+     },
+     {
+      "id": "close-concussion-wave",
+      "durationSec": "$len",
+      "gain": 0.45,
+      "macros": {
+       "pitchShift": -5
       }
      }
     ]
@@ -254,7 +286,10 @@
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "kill",
@@ -290,7 +325,7 @@
    "cat": 1,
    "group": "hit",
    "pri": 1,
-   "target_lufs": -19,
+   "target_lufs": -18,
    "lpf_hz": 7500,
    "intent": "自機が砕ける + 暗転へ沈む",
    "design": {
@@ -302,20 +337,26 @@
      {
       "id": "low-sweep-into-black",
       "durationSec": "$len",
-      "gain": 0.5
+      "gain": 1.0
      }
     ]
    },
    "event": "自機が倒れた（bDead が立った）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 850,
+   "len_ms": 600,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "limit_max_db": 9
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "wall_push",
@@ -323,7 +364,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8000,
    "intent": "溜め → 結晶の壁が床を擦って進む",
    "design": {
@@ -354,7 +395,10 @@
    "old_as": {
     "name": "crystal_grow",
     "gain": 1.0
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "crystal_grow",
@@ -466,7 +510,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "六角の面の半球が開く = 盾の立ち上がり",
    "design": {
@@ -494,7 +538,10 @@
    "old_as": {
     "name": "crystal_grow",
     "gain": 1.0
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "anchor_field",
@@ -502,11 +549,18 @@
    "cat": 0,
    "group": "ult",
    "pri": 1,
-   "target_lufs": -18,
+   "target_lufs": -17,
    "lpf_hz": 7000,
    "intent": "大技 = 重い格子が床に落ちて相手を縫い止める（低い唸り）",
    "design": {
     "layers": [
+     {
+      "id": "close-concussion-wave",
+      "gain": 0.8,
+      "macros": {
+       "pitchShift": -7
+      }
+     },
      {
       "id": "gravity-field-collapse",
       "durationSec": "$len",
@@ -534,7 +588,10 @@
    "old_as": {
     "name": "impact",
     "gain": 0.8
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "barrier_on",
@@ -598,7 +655,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "0.35 秒で 22 m の突進 = 光の刃の振り抜き",
    "design": {
@@ -622,7 +679,10 @@
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "armor_break",
@@ -630,7 +690,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "砲口に橙赤の刃の光が灯る",
    "design": {
@@ -654,7 +714,10 @@
    "old_as": {
     "name": "impact",
     "gain": 0.7
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "impact",
@@ -674,7 +737,7 @@
       "id": "masonry-dust-blast",
       "durationSec": "$len",
       "offsetSec": 0.02,
-      "gain": 0.5
+      "gain": 1.0
      }
     ]
    },
@@ -691,7 +754,13 @@
     "vol_db": 0.3
    },
    "max_conc": 2,
-   "lang": "stone"
+   "lang": "stone",
+   "post": {
+    "limit_max_db": 9
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "scope_in",
@@ -755,7 +824,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 9000,
    "intent": "緑の帯が味方に繋がる = 柔らかく伸びる癒しの光",
    "design": {
@@ -775,7 +844,10 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "beam_stun",
@@ -783,7 +855,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "琥珀の帯が相手を掴む + 電気が走る",
    "design": {
@@ -809,7 +881,10 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "recovery_field",
@@ -817,7 +892,7 @@
    "cat": 0,
    "group": "ult",
    "pri": 1,
-   "target_lufs": -18,
+   "target_lufs": -17,
    "lpf_hz": 8500,
    "intent": "大技 = 床に緑の輪が開き、上がる光（温かく広がる和音）",
    "design": {
@@ -851,7 +926,10 @@
    "old_as": {
     "name": "beam_repair",
     "gain": 1.0
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "road",
@@ -887,7 +965,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "床を広がる 1 本の波面 = 走査の鳴り",
    "design": {
@@ -907,7 +985,10 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "energy"
+   "lang": "energy",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "drone",
@@ -915,7 +996,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "小さな機影が射出される",
    "design": {
@@ -935,7 +1016,10 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "ray_warn",
@@ -943,7 +1027,7 @@
    "cat": 0,
    "group": "ult",
    "pri": 1,
-   "target_lufs": -20,
+   "target_lufs": -18,
    "lpf_hz": 7500,
    "intent": "大技の溜め 1.5 秒 = 上がり続ける充電（落ちる時刻が音で読める）",
    "design": {
@@ -957,7 +1041,7 @@
    "event": "サテライトレイの前触れが出た（オペレーター F = 区画 4・溜め 1.5 秒 = RayWindupSec・終わりで着弾）",
    "head_ms": 0,
    "windup_ms": 1500,
-   "len_ms": 1450,
+   "len_ms": 1480,
    "world": {
     "near_m": 10,
     "far_m": 100
@@ -967,7 +1051,17 @@
     "vol_db": 0.0
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "len_exception": "コードの溜め 1.5 秒（Skill::RayWindupSec）= 前触れの長さはコードの溜めに合わせる",
+   "post": {
+    "ramp": true,
+    "ramp_start_db": -16,
+    "ramp_curve": 1.6,
+    "harsh_cut_db": 4
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "ray_land",
@@ -982,12 +1076,12 @@
     "layers": [
      {
       "id": "arcade-pulse-launcher-world-space-charge-release",
-      "durationSec": "$len"
+      "durationSec": 1.3
      },
      {
       "id": "crevasse-ice-break",
       "durationSec": 0.5,
-      "offsetSec": 0.05,
+      "offsetSec": 0.43,
       "gain": 0.4
      }
     ]
@@ -1005,7 +1099,14 @@
     "vol_db": 0.3
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "trim_head_ms": 400,
+    "limit_max_db": 10
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "fly_up",
@@ -1128,7 +1229,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8500,
    "intent": "分かれる瞬間の屈折の揺らぎ",
    "design": {
@@ -1148,7 +1249,10 @@
     "vol_db": 0.3
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "decoy_pop",
@@ -1184,7 +1288,7 @@
    "cat": 0,
    "group": "skill",
    "pri": 2,
-   "target_lufs": -21,
+   "target_lufs": -22,
    "lpf_hz": 8000,
    "intent": "紫の波面が広がって相手の技を封じる = 乱れた電気の波",
    "design": {
@@ -1208,7 +1312,10 @@
    "old_as": {
     "name": "sealed",
     "gain": 1.0
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "mirage",
@@ -1216,19 +1323,19 @@
    "cat": 0,
    "group": "ult",
    "pri": 1,
-   "target_lufs": -18,
+   "target_lufs": -17,
    "lpf_hz": 8500,
    "intent": "大技 = 6 体の像が扇に開いて本体が消える（揺らぐ光の広がり）",
    "design": {
     "layers": [
      {
-      "id": "portal-unfold",
-      "durationSec": "$len"
+      "id": "shadow-spell-cast",
+      "durationSec": 0.6
      },
      {
-      "id": "shadow-spell-cast",
-      "durationSec": 0.6,
-      "offsetSec": 0.12,
+      "id": "portal-unfold",
+      "durationSec": "$len",
+      "offsetSec": 0.04,
       "gain": 0.6
      }
     ]
@@ -1250,7 +1357,10 @@
    "old_as": {
     "name": "decoy_out",
     "gain": 1.0
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "cloak_on",
@@ -1561,21 +1671,35 @@
    "design": {
     "layers": [
      {
-      "id": "score-relay-hit-tick"
+      "id": "score-relay-hit-tick",
+      "macros": {
+       "pitchShift": -5
+      }
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "gain": 0.35,
+      "durationSec": 0.13,
+      "macros": {
+       "pitchShift": -5
+      }
      }
     ]
    },
    "event": "自チームの制圧の進みが 10% 進んだ",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 60,
+   "len_ms": 130,
    "rate_hz": 1,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "cap_taken",
@@ -1611,7 +1735,7 @@
    "cat": 1,
    "group": "cap",
    "pri": 2,
-   "target_lufs": -20,
+   "target_lufs": -18,
    "lpf_hz": 8500,
    "intent": "取られた = 遠ざかって下がる",
    "design": {
@@ -1631,7 +1755,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "trim_head_ms": 10
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "endgame_warn",
@@ -1646,7 +1776,10 @@
     "layers": [
      {
       "id": "panel-advisory-warning-two-hardware-beeps",
-      "durationSec": "$len"
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -12
+      }
      }
     ]
    },
@@ -1659,7 +1792,10 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "bridge",
@@ -1748,7 +1884,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "limit_max_db": 10
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "lose",
@@ -1938,7 +2080,10 @@
    "design": {
     "layers": [
      {
-      "id": "settings-focus-felt-tick"
+      "id": "settings-focus-felt-tick",
+      "macros": {
+       "pitchShift": -7
+      }
      }
     ]
    },
@@ -1952,7 +2097,10 @@
     "vol_db": 0.5
    },
    "max_conc": 2,
-   "lang": "hud"
+   "lang": "hud",
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "ui_tick",
@@ -1966,7 +2114,10 @@
    "design": {
     "layers": [
      {
-      "id": "settings-slider-knurled-index"
+      "id": "settings-slider-knurled-index",
+      "macros": {
+       "pitchShift": -7
+      }
      }
     ]
    },
@@ -1984,7 +2135,10 @@
    "old_as": {
     "name": "confirm",
     "gain": 0.5
-   }
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "ui_open",
@@ -2124,7 +2278,13 @@
     "vol_db": 0.0
    },
    "max_conc": 2,
-   "lang": "stone"
+   "lang": "stone",
+   "post": {
+    "limit_max_db": 10
+   },
+   "rounds": [
+    "r1"
+   ]
   },
   {
    "name": "lantern_on",
@@ -2301,5 +2461,8 @@
    "max_conc": 1,
    "lang": "none"
   }
- ]
+ ],
+ "post_default": {
+  "tail_quiet": true
+ }
 }

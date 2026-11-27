@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--path-db", type=float, default=-9.05)
     ap.add_argument("--out")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--imp-floor", type=float, default=0.0, help="大事な音の距離の掛けの下限（UE の xgear.CCSfxImpFloor と同じ形 = 遠 m の内なら この値より小さくしない）")
     ap.add_argument("--explain", type=int, default=0, help="いちばん悪い N 回について、窓の中のほかの音の上位を出す")
     ap.add_argument("--gain", default="", help="試し: 音ごとの大きさの上げ下げ dB（\"hit_taken=+3,shot_*=-2\" = 末尾 * は前方一致）")
     a = ap.parse_args()
@@ -65,7 +66,10 @@ def main():
     for l in L:
         m = EV.search(l)
         if m:
-            evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": float(m.group(3)), "pitch": float(m.group(5)), "start": float(m.group(7))})
+            vol, dg = float(m.group(3)), float(m.group(4))
+            if a.imp_floor > 0 and m.group(2) in IMPORTANT and 0.0 < dg < a.imp_floor:
+                vol = vol / dg * a.imp_floor   # 距離の掛けの下限（記録した音量は前の掛けで割ってから下限を掛ける）
+            evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": vol, "pitch": float(m.group(5)), "start": float(m.group(7))})
     evs = [e for e in evs if e["t"] >= 0]
     if not evs:
         print("🔴 出来事の列が無い"); return 1

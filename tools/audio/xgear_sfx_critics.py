@@ -35,7 +35,11 @@ def main():
             out.append(f"| {role} | 🔴 答えのファイルが無い | — | 使わない | — | — |")
             continue
         t = open(p, encoding="utf-8", errors="replace").read()
-        sus = set(re.findall(r"S\d{3}", section(t, "崩した音")))
+        sus = set()
+        for ln in section(t, "崩した音").splitlines():
+            m1 = re.search(r"S\d{3}", ln)
+            if m1 and (ln.lstrip().startswith(("-", "|", "*")) or ln.lstrip()[:1].isdigit()):
+                sus.add(m1.group(0))   # 行の先頭の番号だけ（同じ行の「元 S***」は崩しと数えない）
         mine = {i for i, v in ctrl.items() if v.get("role") == role}
         hit = sorted(mine & sus)
         miss = sorted(mine - sus)
@@ -48,10 +52,11 @@ def main():
         finds = [ln for ln in section(t, "指摘").splitlines() if ln.startswith("|") and re.search(r"S\d{3}", ln)]
         use = not miss
         summary[role] = {"use": use, "avg": avg, "n_scores": len(real), "hit": hit, "miss": miss, "false_pos": false_pos, "n_find": len(finds)}
-        out.append(f"| {role} | {', '.join(f'{i}（{ctrl[i]['control']}）' for i in hit) or '—'} | {', '.join(f'{i}（{ctrl[i]['control']}）' for i in miss) or '—'} | {'✅ 使う' if use else '🔴 使わない（起こし直す）'} | {avg:.2f}（{len(real)} 個）| {len(finds)} |")
+        lab = lambda ids: ", ".join("%s（%s）" % (i, ctrl[i]["control"]) for i in ids) or "—"
+        fp = ", ".join("%s（%s）" % (i, key[i]["name"]) for i in false_pos) or "無し"
+        out.append("| %s | %s | %s | %s | %.2f（%d 個）| %d |" % (role, lab(hit), lab(miss), "✅ 使う" if use else "🔴 使わない（起こし直す）", avg, len(real), len(finds)))
         ctrl_scores = {i: scores.get(i) for i in ctrl}
-        detail.append(f"- 役 {role}: 崩した音の点 = " + "・".join(f"{i} {ctrl[i]['control']}→{'—' if v is None else v}" for i, v in ctrl_scores.items()) +
-                      f" ｜ 崩しでない物を崩しと言った = {', '.join(f'{i}（{key[i]['name']}）' for i in false_pos) or '無し'}")
+        detail.append("- 役 %s: 崩した音の点 = %s ｜ 崩しでない物を崩しと言った = %s" % (role, "・".join("%s %s→%s" % (i, ctrl[i]["control"], "—" if v is None else v) for i, v in ctrl_scores.items()), fp))
     out += ["", "## 細部", ""] + detail
     txt = "\n".join(out)
     if a.md:

@@ -129,6 +129,16 @@ def post(y, fs, spec, defaults=None):
         y = y[k:].copy()
         r = max(1, int(0.002 * fs))
         y[:r] *= np.linspace(0, 1, r)
+    if P.get("ramp") and not loop:
+        # 溜めの音 = 元の大きさの流れを平らにしてから「終わりで最大」の上り坂を掛ける（コードの溜めの終わり = 着弾に向けて大きくなる）
+        from scipy.ndimage import uniform_filter1d
+        e = np.sqrt(uniform_filter1d(y ** 2, size=max(1, int(0.03 * fs)), mode="nearest")) + 1e-6
+        e = np.maximum(e, e.max() * 10 ** (-30 / 20))
+        r0 = 10 ** (float(P.get("ramp_start_db", -14.0)) / 20)
+        u = np.linspace(0.0, 1.0, len(y))
+        ramp = r0 * (1.0 / r0) ** (u ** float(P.get("ramp_curve", 1.0)))   # 対数で上がる（ramp_curve > 1 = 終わりで急）
+        g = np.minimum(ramp / e * e.max(), 10 ** (24 / 20))
+        y = y * g
     lpf = float(spec.get("lpf_hz", 0) or 0)
     if lpf > 0 and lpf < fs / 2 * 0.95:
         sos = butter(2, lpf, btype="low", fs=fs, output="sos")
@@ -151,11 +161,18 @@ def post(y, fs, spec, defaults=None):
         raise RuntimeError("音が出ていない（-60 dBFS を越える所が無い）")
     tgt = float(spec["target_lufs"])
     gain_db = tgt - lk
-    ceil = -1.0 if int(spec.get("pri", 3)) <= 2 else -3.0
-    y = y * (10 ** (gain_db / 20))
+    ceil = -1.0 if int(spec.get("pri", 3)) == 1 else -3.0   # 基準 C3 = −1 dBTP は大事な音だけ（第 1 ラウンドの批評 B の指摘で直した = 前は大事さ 2 にも −1 を当てていた）
+    y0 = y.copy()
+    y = y0 * (10 ** (gain_db / 20))
     red = 0.0
     if not loop and true_peak_db(y) > ceil:
-        y, red = limit(y, fs, ceil - 0.2, max_red_db=float(P.get("limit_max_db", 6.0)))
+        # 上げる → 頭を削る → 測る を繰り返す（削った分だけ下がった大きさを取り戻す・削る深さの上限まで）
+        for _it in range(4):
+            y, red = limit(y0 * (10 ** (gain_db / 20)), fs, ceil - 0.2, max_red_db=float(P.get("limit_max_db", 6.0)))
+            lk_it = loudness_k(y, fs)
+            if lk_it is None or abs(lk_it - tgt) < 0.25 or -red >= float(P.get("limit_max_db", 6.0)) - 0.05:
+                break
+            gain_db += (tgt - lk_it)
     tp = true_peak_db(y)
     short = 0.0
     if tp > ceil:
@@ -265,8 +282,17 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--listen", action="store_true")
+    ap.add_argument("--out", default="", help="試し: 書き出す先（本番の assets/audio/cc/new と表は触らない）")
+    ap.add_argument("--specs-override", default="", help="試し: 設計の上書き JSON（{\"post_default\": {...}, \"sounds\": {\"名前\": {...}}}）")
     a = ap.parse_args()
     _sd = json.load(open(a.specs, encoding="utf-8"))
+    if a.specs_override:
+        _ov = json.load(open(a.specs_override, encoding="utf-8"))
+        if "post_default" in _ov:
+            _sd["post_default"] = _ov["post_default"]
+        for _s in _sd["sounds"]:
+            for _k, _v in (_ov.get("sounds", {}).get(_s["name"]) or {}).items():
+                _s[_k] = _v
     specs = _sd["sounds"]
     for _s in specs:
         if _sd.get("post_default"):
@@ -300,7 +326,8 @@ def main():
     todo = [s for s in specs if not only or s["name"] in only]
     if only - set(names):
         print(f"🔴 設計に無い名前: {sorted(only - set(names))}"); return 1
-    os.makedirs(OUT_NEW, exist_ok=True)
+    out_dir = a.out or OUT_NEW
+    os.makedirs(out_dir, exist_ok=True)
     man = {"version": 1, "node": v, "lumina": lum_ver, "sounds": dict(old_man.get("sounds", {})) if only else {}}
     fails = []
     with tempfile.TemporaryDirectory(prefix="xg_sfx_") as tmp:
@@ -311,7 +338,7 @@ def main():
                 fails.append((s["name"], str(e)))
                 print(f"🔴 {s['name']}: {e}")
                 continue
-            p = os.path.join(OUT_NEW, s["name"] + ".wav")
+            p = os.path.join(out_dir, s["name"] + ".wav")
             sf.write(p, np.clip(y, -1.0, 1.0).astype(np.float32), fs, subtype="PCM_16")
             man["sounds"][s["name"]] = {
                 "sha256": sha256_file(p), "bytes": os.path.getsize(p), "len_ms": round(1000 * len(y) / fs, 1),
@@ -325,6 +352,11 @@ def main():
         print(f"[SFX-RENDER] 🔴 失敗 {len(fails)} / {len(todo)} = 表は書かない: {[f[0] for f in fails]}")
         return 1
     man["sounds"] = {k: man["sounds"][k] for k in names if k in man["sounds"]}
+    if a.out:
+        with open(os.path.join(out_dir, "_manifest_trial.json"), "w", encoding="utf-8") as f:
+            json.dump(man, f, ensure_ascii=False, indent=1)
+        print(f"[SFX-RENDER] 試し = {out_dir}（本番の WAV と表は触っていない）")
+        return 0
     with open(MANIFEST, "w", encoding="utf-8") as f:
         json.dump(man, f, ensure_ascii=False, indent=1)
     tot = sum(e["bytes"] for e in man["sounds"].values())

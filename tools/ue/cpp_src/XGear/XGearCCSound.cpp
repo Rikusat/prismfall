@@ -57,6 +57,9 @@ static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGea
 static int32 GXGearCCSfxABSec = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
 	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
+static float GXGearCCSfxImpFloor = 0.4f;
+static FAutoConsoleVariableRef CVarXGearCCSfxImpFloor(TEXT("xgear.CCSfxImpFloor"), GXGearCCSfxImpFloor,
+	TEXT("β 音（第 1 ラウンドの批評 A の指摘）: 大事な音（敵の奥の手ほか）の距離の掛けの下限 = 遠 m の内ならこの値より小さくしない（0 = 下限なし = 前の作り）。既定 0.4"));
 static float GXGearCCSfxDuck = 0.4f;
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
 	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));
@@ -275,6 +278,7 @@ namespace
 			const FVector L = XGearCCSound::ListenerPos(W, GMe.Get());
 			DistM = float(FVector::Dist(*At, L)) / 100.f;
 			Dg = FMath::Clamp((Far - DistM) / FMath::Max(0.1f, Far - Near), 0.f, 1.f);
+			if (T.Pri == 1 && DistM < Far && GXGearCCSfxImpFloor > 0.f) { Dg = FMath::Max(Dg, FMath::Clamp(GXGearCCSfxImpFloor, 0.f, 1.f)); }   // 大事な音は遠 m の内なら下限まで（敵の奥の手が遠くで消えない）
 			if (Dg < 0.02f) { ++GCulled; return false; }
 		}
 		const int32 NAct = ActiveVoices(Now);
