@@ -1,0 +1,16 @@
+# 夕焼けの光（撮影用・試合の既定には入れない・この起動の間だけ）: 監督 2026-11-27 18:38。目標 = Downloads/XGEAR_film_F2/ref/sunset_ref_v01.jpg の左上（4-23）
+#   雲の下側は金色から橙・雲の上側と空は藤色から深い紫・地平の近くに低い太陽・石の床に橙の光と長い影・星なし・彩度は高く暗くない
+#   試合の値 = 夕暮れ（夜の係数 0 = xgear.CCNightT 0）。そこから足す撮影専用の値: 太陽を低く・強く・橙に / 空の雲を出す / 空を藤色から紫へ / 星を消す / かすみを薄く橙へ
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 0
+sun | 169 | 16
+exec | xgear.CCKitSun 110
+exec | xgear.CCKitSunRGB 1.0:0.30:0.08
+exec | xgear.CCKitSky 0.8
+exec | xgear.CCKitFog 1.0
+exec | xgear.CCKitEV -1.1
+exec | xgear.CCKitAtmos 3
+skytint | 0.80,0.70,1.30
+atmo | 0.52,0.56,2.50
+fogcol | 0.46,0.40,1.60
+exec | xgear.LBParam StarK=0:Sat=1.32:MieMul=0.45:CSeaLitR=1.25:CSeaLitG=0.78:CSeaLitB=0.52:CSeaLitK=1.9:CSeaShadeR=0.52:CSeaShadeG=0.36:CSeaShadeB=0.80:CSeaShadeK=1.1

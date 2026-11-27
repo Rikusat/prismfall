@@ -1,0 +1,9 @@
+# 4-5 の向き d（静止画・夕焼け = 撮影専用の光 _sunset.txt・監督 2026-11-27 18:38・F2 §2-0）: 機体を水平に近い姿（機首を 14° 下げる）で浮かせた版 = 下から腹が見える。向き a と同じカメラ
+include | _common.txt
+name | 4-5_ue_v02_d
+still | 1
+blur | 0 | 0
+frames | 48
+include | _sunset.txt
+prop | CC_ASSAULT_01 | 0,-6,16 | 250,-14,6 | 0
+key | 0.0 | 0,-50,-4.6 | 0,-6,16 | 10
