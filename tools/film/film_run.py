@@ -8,7 +8,8 @@
      key | 秒 | x,y,z（カメラ・盤面の m）| x,y,z（見る点）| 画角° | ピントの距離 m（0 = 被写界深度なし）| F
      pre | <命令>（起動の引数の -ExecCmds に足す = 起動の頭で流す物）/ still | 1（静止画 = 動画にしない・最後の 1 枚を <name>.png に書く）
      at | フレーム | <命令>（撮っている途中のそのコマで流す = 例: 前の余白 1 秒の後に可動橋を倒し始める）
-     prop | 機体の鍵 | x,y,z | 機首の方位,ピッチ,ロール | 最長辺 m（置くだけの置き物 = 機体の形だけ・当たり無し・動かさない。0 = 試合の実寸）
+     prop | 機体の鍵 | x,y,z | 機首の方位,ピッチ,ロール | 最長辺 m | 発光の倍率（置くだけの置き物 = 機体の形だけ・当たり無し・動かさない。最長辺 0 = 試合の実寸・発光は省く = 資産のまま / 0 = 光の消えた姿）
+     hold | 1（キーの間を補間しない = その秒までの最後のキーに止まる）+ shots | a:47,b:95（そのコマを <name>_a.png・<name>_b.png に書く = 1 本のランで向きを何通りか）
    流れ: 台本を C:/xgear_tools/film/<name>.txt へ写す（out を足す）→ ready --lookdev を XGEAR_FILM=1 で起こす（1920 × 1080・-UseFixedTimeStep -FPS=24）→ 枚の数と実寸と固定の刻みの行を確かめる
         → ffmpeg で mp4（H.264・crf 14）+ 頭・中・尻の 3 コマ → Saved/FilmShots と Downloads/XGEAR_film_F2/out へ（--no-out で写さない）。
    py -3 -X utf8 tools/film/film_run.py tools/film/shots/1-2_v01.txt [--no-encode] [--no-out] [--sec 400] [--set key=value ...]"""
@@ -84,7 +85,7 @@ def main():
     os.makedirs(STAGE, exist_ok=True)
     staged = "%s/%s.txt" % (STAGE, name)
     pre = [r[1] for r in rows if r[0] == "pre"]
-    body = [r for r in rows if r[0] not in ("pre", "out", "still")] + [["out", fr_dir], ["quit", "1"]]
+    body = [r for r in rows if r[0] not in ("pre", "out", "still", "shots")] + [["out", fr_dir], ["quit", "1"]]
     io.open(staged, "w", encoding="utf-8", newline="\n").write("\n".join(" | ".join(r) for r in body) + "\n")
     # 起動の頭で流す命令: 試合の導線と HUD を出さない + 台本の pre + 撮影の口
     ex = ["xgear.CCHud 0", "DisableAllScreenMessages", "xgear.CCRidgeHide 1", "xgear.CCMesaFar 1"] + pre + ["xgear.CCFilm %s" % staged]
@@ -111,6 +112,22 @@ def main():
     if not ok:
         return 1
     if a.no_encode:
+        return 0
+    picks_s = get("shots")
+    if picks_s:
+        from PIL import Image
+        outs = []
+        for it in picks_s.split(","):
+            suf, idx = it.strip().split(":")
+            dst = "%s/%s_%s.png" % (SHOTS, name, suf)
+            Image.open(pngs[int(idx)]).convert("RGB").save(dst)
+            outs.append(dst)
+        print("[FILM] %s: 静止画 %d 枚 → %s" % (name, len(outs), ", ".join(os.path.basename(p) for p in outs)))
+        if not a.no_out:
+            os.makedirs(OUT2, exist_ok=True)
+            for p in outs:
+                shutil.copy2(p, os.path.join(OUT2, os.path.basename(p)))
+            print("[FILM] 写した → %s（%d 個）" % (OUT2, len(outs)))
         return 0
     if still:
         # 静止画（撮影 第 2 段・監督 2026-11-27 = UE は形と位置の下絵）: 最後の 1 枚（慣らしの後 = 影と露出が落ち着いた枚）を RGB の PNG で

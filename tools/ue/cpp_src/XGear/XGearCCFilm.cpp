@@ -5,6 +5,8 @@
 #include "XGearLookLA.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -55,6 +57,7 @@ namespace
 		FLinearColor Atmo = FLinearColor::White, SkyTint = FLinearColor::White, FogCol = FLinearColor::White;
 		float FogK0 = 1.f, FogK1 = 1.f, FogKT0 = 0.f, FogKT1 = 1.f;
 		bool bHidePawns = true, bQuit = false;
+		bool bHold = false;     // 🔴 撮影 第 2 段: キーの間を補間しない（その秒までの最後のキーに止まる）= 静止画を 1 本のランで向きを何通りか撮る。キーを移ったフレームはカメラの切り替えとして知らせる（前の向きの残像を残さない）
 		TArray<FString> Exec, HideCls, HideTag;
 		struct FMat { TArray<FString> Cls; FString Path; };
 		TArray<FMat> Mats;      // 類 → 撮影の間だけ掛ける材（例: 光の線の類 → 高い所だけ残す材 / 拠点の色の床 → 中立の石）
@@ -63,7 +66,8 @@ namespace
 		TArray<FAt> At;
 		// prop = 置くだけの置き物（機体の資産の形だけ・当たり無し・動かさない・名札もチームの色の物も光も付けない）。
 		//   行 = prop | 機体の鍵（/Game/XGear/AI/<鍵>）か資産の道 | x,y,z（盤面の m = 形の箱の中心）| 機首の方位,ピッチ,ロール（°・方位は盤面 = +X から反時計）| 最長辺 m（0 = 試合の ASSAULT の実寸）
-		struct FProp { FString Key; FVector PosM = FVector::ZeroVector; FVector Rot = FVector::ZeroVector; float LongestM = 0.f; };
+		//   6 つ目 = 発光の倍率（省く = 資産のまま / 0 = 光の消えた姿）。資産の材に発光の欄（EmissiveStrength・EmissiveFactor）が在るときだけ効く = 効いた数を行に出す
+		struct FProp { FString Key; FVector PosM = FVector::ZeroVector; FVector Rot = FVector::ZeroVector; float LongestM = 0.f; float Emis = -1.f; };
 		TArray<FProp> Props;
 		TArray<FCamKey> Keys;
 	};
@@ -116,6 +120,7 @@ namespace
 				GShot.FogK0 = FCString::Atof(*F[1]); GShot.FogK1 = FCString::Atof(*F[2]); GShot.bFogK = true;
 				if (F.Num() > 4) { GShot.FogKT0 = FCString::Atof(*F[3]); GShot.FogKT1 = FCString::Atof(*F[4]); }
 			}
+			else if (K == TEXT("hold")) { GShot.bHold = FCString::Atoi(*F[1]) != 0; }
 			else if (K == TEXT("quit")) { GShot.bQuit = FCString::Atoi(*F[1]) != 0; }
 			else if (K == TEXT("pawns")) { GShot.bHidePawns = FCString::Atoi(*F[1]) == 0; }
 			else if (K == TEXT("exec")) { GShot.Exec.Add(F[1]); }
@@ -126,6 +131,7 @@ namespace
 			{
 				FShot::FProp Pr; Pr.Key = F[1]; Pr.PosM = V3(F[2]); Pr.Rot = V3(F[3]);
 				if (F.Num() > 4) { Pr.LongestM = FCString::Atof(*F[4]); }
+				if (F.Num() > 5) { Pr.Emis = FCString::Atof(*F[5]); }
 				GShot.Props.Add(Pr);
 			}
 			else if (K == TEXT("mat") && F.Num() > 2) { FShot::FMat M; F[1].ParseIntoArray(M.Cls, TEXT(":"), true); M.Path = F[2]; GShot.Mats.Add(M); }
@@ -154,6 +160,12 @@ namespace
 	{
 		const TArray<FCamKey>& K = GShot.Keys;
 		if (K.Num() == 1) { return K[0]; }
+		if (GShot.bHold)
+		{
+			int32 h = 0;
+			while (h < K.Num() - 1 && TSec >= K[h + 1].T - 1e-4f) { ++h; }
+			return K[h];
+		}
 		const float T0 = K[0].T, T1 = K.Last().T;
 		float U = FMath::Clamp((TSec - T0) / FMath::Max(1e-4f, T1 - T0), 0.f, 1.f);
 		const float Sm = U * U * U * (U * (U * 6.f - 15.f) + 10.f);
@@ -185,6 +197,10 @@ namespace
 		if (!Cam) { return; }
 		const FCamKey Q = Sample(TSec);
 		const FVector P = ToUE(Q.P), Tg = ToUE(Q.Tg);
+		if (GShot.bHold && !Cam->GetActorLocation().Equals(P, 1.0))
+		{
+			if (APlayerController* PC = W->GetFirstPlayerController()) { if (PC->PlayerCameraManager) { PC->PlayerCameraManager->SetGameCameraCutThisFrame(); } }
+		}
 		Cam->SetActorLocationAndRotation(P, (Tg - P).Rotation());
 		UCameraComponent* C = Cam->GetCameraComponent();
 		C->SetFieldOfView(Q.Fov);
@@ -244,6 +260,27 @@ namespace
 			C->SetCastShadow(true);
 			A->SetActorScale3D(FVector(Sc));
 			A->Tags.Add(FName(TEXT("CC_FILM_PROP")));
+			int32 NEmis = 0;
+			FString MatNames;
+			for (int32 m = 0; m < C->GetNumMaterials(); ++m)
+			{
+				UMaterialInterface* MI = C->GetMaterial(m);
+				if (!MI) { continue; }
+				float S0 = 0.f; FLinearColor C0 = FLinearColor::Black;
+				const bool bS = MI->GetScalarParameterValue(FName(TEXT("EmissiveStrength")), S0);
+				const bool bC = MI->GetVectorParameterValue(FName(TEXT("EmissiveFactor")), C0);
+				MatNames += FString::Printf(TEXT("%s%s（発光の強さ %s・発光の色 %s）"), m ? TEXT("・") : TEXT(""), *MI->GetName(), bS ? *FString::SanitizeFloat(S0) : TEXT("欄なし"), bC ? *C0.ToString() : TEXT("欄なし"));
+				if (Pr.Emis >= 0.f && (bS || bC))
+				{
+					if (UMaterialInstanceDynamic* D = C->CreateDynamicMaterialInstance(m))
+					{
+						if (bS) { D->SetScalarParameterValue(FName(TEXT("EmissiveStrength")), S0 * Pr.Emis); }
+						if (bC) { D->SetVectorParameterValue(FName(TEXT("EmissiveFactor")), C0 * Pr.Emis); }
+						++NEmis;
+					}
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 置き物 %s の材: %s ｜ 発光の倍率 %s・掛けた材 %d 個"), *Pr.Key, *MatNames, Pr.Emis >= 0.f ? *FString::SanitizeFloat(Pr.Emis) : TEXT("資産のまま"), NEmis);
 			GProps.Add(A);
 			const FBox WB = C->Bounds.GetBox();
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 置き物 %s: 形 %s・中心 (%.1f, %.1f, %.1f) m・機首の方位 %.0f° ピッチ %.0f° ロール %.0f°（資産の機首の補正 %.0f°%s）・最長辺 %.2f m（× %.3f）｜ 置いた箱 %.2f × %.2f × %.2f m・底 z %.2f m ｜ 当たり無し・影あり・材 %d 個は資産のまま"),
