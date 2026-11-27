@@ -14,6 +14,8 @@
 #include "Sound/SoundWave.h"
 #include "Sound/SoundConcurrency.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
 #include "Components/AudioComponent.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Engine/Engine.h"
@@ -52,6 +54,18 @@ static FAutoConsoleVariableRef CVarXGearCCSfxRec(TEXT("xgear.CCSfxRec"), GXGearC
 static int32 GXGearCCSoundAB = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGearCCSoundAB,
 	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 0 = 切（既定）。間は試合の音を止める"));
+static int32 GXGearCCSfxABSec = 0;
+static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
+	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
+static float GXGearCCSfxDuck = 0.4f;
+static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
+	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));
+static float GXGearCCSfxDuckSec = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCSfxDuckSec(TEXT("xgear.CCSfxDuckSec"), GXGearCCSfxDuckSec,
+	TEXT("β 音: 下げる長さ 秒（大事な音が鳴った瞬間から・戻りは 0.25 秒）。既定 0.5"));
+static float GXGearCCSfxDuckMin = 0.4f;
+static FAutoConsoleVariableRef CVarXGearCCSfxDuckMin(TEXT("xgear.CCSfxDuckMin"), GXGearCCSfxDuckMin,
+	TEXT("β 音: 遠い大事な音では下げない = 鳴らす大きさ（距離の掛け込み）÷ 設定の音量 がこれより小さい時は下げない。既定 0.4"));
 static FString GXGearCCSfxP;
 static FAutoConsoleVariableRef CVarXGearCCSfxP(TEXT("xgear.CCSfxP"), GXGearCCSfxP,
 	TEXT("β 音の上書き（ビルドなしで合わせ直す・VFX ができた後の「音と見た目を合わせる回」用）: \"名前.head=0.05,名前.vol=0.8,名前.near=8,名前.far=60\"（head 秒 = 出来事から鳴らし始めるまで）"));
@@ -127,6 +141,7 @@ namespace
 	int32 GCount[NSnd] = {};
 	int32 GCountAsset[NSnd] = {};
 	int32 GCountOld[XGearCCSound::OldCount] = {};
+	int32 GDucks = 0;
 	int32 GNoSink = 0, GOtherShots = 0, GServer = 0, GMissingPlays = 0, GDropped = 0, GCulled = 0, GDelayed = 0, GABMuted = 0, GOldNone = 0, GMaxVoices = 0, GLoopStarts = 0;
 	double GLastPlay[NSnd];
 	double GLastOwn[NSnd];
@@ -187,6 +202,7 @@ namespace
 		if (!S || S->bLoaded) { return; }
 		S->bLoaded = true;
 		const double T0 = FPlatformTime::Seconds();
+		const uint64 Mem0 = FPlatformMemory::GetStats().UsedPhysical;
 		S->Waves.SetNum(NSnd);
 		S->Concs.SetNum(NSnd);
 		S->Loops.SetNum(NSnd);
@@ -205,6 +221,19 @@ namespace
 			// 🔴 UE 5.7 では VolumeScale が非公開（書く口が無い）= 重なりの大きさは自前で持つ（40 ms の内の重なり × 0.6・音量の揺らし）
 			S->Concs[i] = C;
 		}
+		// 🔴 C7: 音の組 2 つ + 下げる SoundMix（資産は作らない = 手元の物・ループも「ほか全部」）
+		S->ClassImp = NewObject<USoundClass>(S, TEXT("CCSfxImportant"));
+		S->ClassRest = NewObject<USoundClass>(S, TEXT("CCSfxRest"));
+		USoundMix* Mx = NewObject<USoundMix>(S, TEXT("CCSfxDuck"));
+		FSoundClassAdjuster Adj;
+		Adj.SoundClassObject = S->ClassRest;
+		Adj.VolumeAdjuster = FMath::Clamp(GXGearCCSfxDuck, 0.f, 1.f);
+		Mx->SoundClassEffects.Add(Adj);
+		Mx->FadeInTime = 0.02f;
+		Mx->FadeOutTime = 0.25f;
+		Mx->Duration = -1.f;   // 外すのは Tick（大事な音が続けば延ばす）
+		S->DuckMix = Mx;
+		for (int32 i = 0; i < NSnd; ++i) { if (S->Waves[i]) { S->Waves[i]->SoundClassObject = (GT[i].Pri == 1) ? S->ClassImp.Get() : S->ClassRest.Get(); } }
 		USoundAttenuation* A = NewObject<USoundAttenuation>(S);
 		A->Attenuation.bAttenuate = true;
 		A->Attenuation.bSpatialize = true;
@@ -212,6 +241,11 @@ namespace
 		A->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
 		S->PanAtt = A;
 		S->LoadMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+		int64 ResBytes = 0;
+		for (int32 i = 0; i < NSnd; ++i) { if (S->Waves[i]) { ResBytes += S->Waves[i]->GetResourceSizeBytes(EResourceSizeMode::Exclusive); } }
+		const int64 MemD = int64(FPlatformMemory::GetStats().UsedPhysical) - int64(Mem0);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 新しい音の資産のメモリ = 資産の大きさの和 %.2f MB（%d 個）・読む前後の物理メモリの差 %+.2f MB・読んだ %.1f ms"),
+		       double(ResBytes) / 1048576.0, S->NumLoaded, double(MemD) / 1048576.0, (FPlatformTime::Seconds() - T0) * 1000.0);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 新しい音の資産を読んだ: %d / %d（無い %d%s）・%.1f ms"), S->NumLoaded, NSnd, S->NumMissing,
 		       S->NumMissing > 0 ? *FString::Printf(TEXT(" 🔴%s"), *Miss.Left(400)) : TEXT(""), S->LoadMs);
 	}
@@ -265,7 +299,18 @@ namespace
 		GLastPlay[i] = Now;
 		++GCount[i];
 		++GCountAsset[i];
-		if (T.Pri == 1) { GDuckUntil = Now + 0.5; }   // 大事な音 = 環境を 0.5 秒下げる（お手本の「山の前後で下地が沈む」）
+		// 🔴 C7: 大事な音（近い物）= ほか全部の組を下げる（SoundMix・鳴っている途中の音にも効く）。お手本の「山の前後で下地が沈む」と同じ向き
+		if (T.Pri == 1 && GXGearCCSfxDuck < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
+		{
+			GDuckUntil = FMath::Max(GDuckUntil, Now + FMath::Max(0.05f, GXGearCCSfxDuckSec));
+			if (!S->bDuckPushed)
+			{
+				if (S->DuckMix->SoundClassEffects.Num() > 0) { S->DuckMix->SoundClassEffects[0].VolumeAdjuster = FMath::Clamp(GXGearCCSfxDuck, 0.f, 1.f); }
+				UGameplayStatics::PushSoundMixModifier(W, S->DuckMix);
+				S->bDuckPushed = true;
+				++GDucks;
+			}
+		}
 		if (GXGearCCSoundLog != 0)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f %s 音量=%.3f 距離の掛け=%.3f ピッチ=%.3f 距離=%.1f 始め=%.3f 声=%d 新 %s"),
@@ -381,7 +426,7 @@ namespace
 		GLoopWant[int32(EId::FlyLoop)] = (bOn && Me && Me->Move && Me->Move->bFlying && !Me->bDead) ? 1.f : 0.f;
 		if (!bOn || GXGearCCSfxAmb == 0) { GLoopWant[int32(EId::LanternLoop)] = 0.f; }
 		const double Now = W->GetTimeSeconds();
-		const float Duck = (Now < GDuckUntil) ? 0.6f : 1.f;
+		const float Duck = 1.f;   // 🔴 下げるのは SoundMix（ループも「ほか全部」の組）= ここでは掛けない（2 重にしない）
 		for (int32 i = 0; i < NSnd; ++i)
 		{
 			if (!GT[i].bLoop) { continue; }
@@ -522,6 +567,23 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	UXGearCCSfxSynth* S = GSink.Get();
 	if (!W || !S || IsServer(W)) { return; }
 	GMe = Me;
+	if (GXGearCCSfxABSec > 0)
+	{
+		// 重さの A-B-A（同じランの中）: 試合の時計で N 秒ごとに前 ↔ 新
+		static int32 PrevSet = -1, BaseSet = -1;
+		const AXGearCCGameState* GSab = AXGearCCGameState::Get(W);
+		if (GSab && GSab->MatchStartTime >= 0.f)
+		{
+			if (BaseSet < 0) { BaseSet = GXGearCCSfxSet != 0 ? 1 : 0; }
+			const int32 Ph = FMath::FloorToInt(GSab->Elapsed() / float(GXGearCCSfxABSec)) % 2;
+			GXGearCCSfxSet = (Ph == 0) ? BaseSet : 1 - BaseSet;
+			if (GXGearCCSfxSet != PrevSet)
+			{
+				PrevSet = GXGearCCSfxSet;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 試合の時計 %.1f 秒・世界の時刻 %.3f → xgear.CCSfxSet %d（%s）"), GSab->Elapsed(), W->GetTimeSeconds(), GXGearCCSfxSet, GXGearCCSfxSet ? TEXT("新") : TEXT("前"));
+			}
+		}
+	}
 	if (!IsNew())
 	{
 		StopLoops(S);
@@ -534,6 +596,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	TickAB(W, S);
 	if (GXGearCCSoundAB != 0) { return; }
 	const double Now = W->GetTimeSeconds();
+	if (S->bDuckPushed && Now >= GDuckUntil && S->DuckMix) { UGameplayStatics::PopSoundMixModifier(W, S->DuckMix); S->bDuckPushed = false; }   // 大事な音の窓が終わった = 戻す（0.25 秒）
 	for (int32 k = 0; k < GDelayedQ.Num();)
 	{
 		if (GDelayedQ[k].Due <= Now)
@@ -593,6 +656,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 	       Why, GXGearCCSfxSet, IsNew() ? TEXT("新") : TEXT("前"), Tot, Kinds, NSnd, TotOld, KindsOld, OldCount,
 	       S ? S->NumLoaded : 0, NSnd, S ? S->NumMissing : 0, GMissingPlays, S ? S->LoadMs : 0.0,
 	       GMaxVoices, GXGearCCSfxMaxVoices, GDropped, GCulled, GDelayed, GLoopStarts, GOldNone, GABMuted, GNoSink, GServer, GOtherShots);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 大事な音で ほか全部を下げた %d 回（xgear.CCSfxDuck %.2f × %.2f 秒・音量 ≥ %.2f）"), Why, GDucks, GXGearCCSfxDuck, GXGearCCSfxDuckSec, GXGearCCSfxDuckMin);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 新しい音ごと｜%s"), Why, *Rows);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 前の音ごと｜%s ｜ 前の合成の最大振幅｜%s"), Why, *RowsOld, *Peaks);
 }

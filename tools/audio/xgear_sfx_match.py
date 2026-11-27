@@ -76,9 +76,37 @@ def main():
             z = np.interp(np.arange(n) * pitch, np.arange(len(z)), z)
         return z
 
-    # ④ C7 ② 大事な音の窓
-    rows = []
+    # ④ C7 ② 大事な音の窓。🔴「その音」= 同じ名前の音（窓の中の連なり = 撃たれ続けている間の被弾の音どうしは隠し合わない）
+    placed = []   # (名前, 位置, 波形)
     for e in evs:
+        if e["name"] not in IMPORTANT:
+            continue
+        z = wave(e["name"], e["pitch"])[int(e["start"] * fs):] * e["vol"] * g_path
+        t0 = int(e["t"] * fs)
+        a0 = max(0, t0 - int(0.05 * fs))
+        b0 = min(len(mono), t0 + int(0.25 * fs) + len(z))
+        seg = mono[a0:b0]
+        if len(seg) <= len(z) + 2:
+            continue
+        k = int(np.argmax(correlate(seg, z, mode="valid")))
+        placed.append((e, a0 + k, z))
+    same = {}
+    for e, on, z in placed:
+        if e["name"] not in same:
+            same[e["name"]] = np.zeros(len(mono))
+        same[e["name"]][on:on + len(z)] += z[: max(0, min(len(z), len(mono) - on))]
+    rows = []
+    for e, on, z in placed:
+        t0 = int(e["t"] * fs)
+        contrib = same[e["name"]]
+        w0, w1 = on, min(len(mono), on + int(0.5 * fs))
+        pre = int(0.05 * fs) if w0 >= int(0.05 * fs) else 0
+        sig = kweight(contrib[w0 - pre:w1], fs)[pre:]
+        rest = kweight((mono - contrib)[w0 - pre:w1], fs)[pre:]
+        es, er = float(np.mean(sig ** 2)), float(np.mean(rest ** 2))
+        snr = 10 * math.log10(max(es, 1e-20) / max(er, 1e-20))
+        rows.append({"t": e["t"], "name": e["name"], "kind": IMPORTANT[e["name"]], "snr": snr, "dist": e["dist"], "vol": e["vol"], "lag_ms": 1000 * (on - t0) / fs})
+    for e in []:
         if e["name"] not in IMPORTANT:
             continue
         z = wave(e["name"], e["pitch"])[int(e["start"] * fs):] * e["vol"] * g_path

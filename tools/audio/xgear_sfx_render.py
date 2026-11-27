@@ -95,9 +95,40 @@ def limit(y, fs, ceil_db, max_red_db=6.0, release_s=0.06, look_s=0.0015):
     return y * gs, float(20 * math.log10(max(gs.min(), 1e-12)))
 
 
-def post(y, fs, spec):
-    """高域を切る → 大きさを合わせる → 真の最大を守る（先読みのリミッター → それでも越えれば全体を下げる）。返り = (y, 情報)"""
+def peaking(f0, gain_db, q, fs):
+    """RBJ の山の EQ（gain_db < 0 = 削る）。返り = (b, a)"""
+    A = 10 ** (gain_db / 40.0)
+    w0 = 2 * math.pi * f0 / fs
+    al = math.sin(w0) / (2 * q)
+    b = [1 + al * A, -2 * math.cos(w0), 1 - al * A]
+    a = [1 + al / A, -2 * math.cos(w0), 1 - al / A]
+    return np.array(b) / a[0], np.array(a) / a[0]
+
+
+def apply_iir(y, b, a, loop):
+    from scipy.signal import lfilter
+    if loop:
+        return lfilter(b, a, np.concatenate([y, y]))[len(y):]   # 輪のまま（つなぎ目を壊さない）
+    return lfilter(b, a, y)
+
+
+def post(y, fs, spec, defaults=None):
+    """後の処理: 低域を切る → 高域を切る → 2〜5 kHz の山を削る → 頭を詰める → 大きさを合わせる → 真の最大を守る → 尻を必ず静かに終える。返り = (y, 情報)
+    音ごとの post（設計の "post": {...}）と全体の既定（設計の頭の "post_default"）で決める。指定が無い所は前のまま。"""
+    P = dict(defaults or {})
+    P.update(spec.get("post") or {})
     loop = bool(spec.get("loop"))
+    if float(P.get("hpf_hz", 0) or 0) > 0:
+        sos = butter(2, float(P["hpf_hz"]), btype="high", fs=fs, output="sos")
+        y = sosfilt(sos, np.concatenate([y, y]))[len(y):] if loop else sosfilt(sos, y)
+    if float(P.get("harsh_cut_db", 0) or 0) > 0:
+        b, a = peaking(float(P.get("harsh_hz", 3200)), -float(P["harsh_cut_db"]), float(P.get("harsh_q", 0.9)), fs)
+        y = apply_iir(y, b, a, loop)
+    if not loop and float(P.get("trim_head_ms", 0) or 0) > 0:
+        k = int(float(P["trim_head_ms"]) / 1000 * fs)
+        y = y[k:].copy()
+        r = max(1, int(0.002 * fs))
+        y[:r] *= np.linspace(0, 1, r)
     lpf = float(spec.get("lpf_hz", 0) or 0)
     if lpf > 0 and lpf < fs / 2 * 0.95:
         sos = butter(2, lpf, btype="low", fs=fs, output="sos")
@@ -124,14 +155,24 @@ def post(y, fs, spec):
     y = y * (10 ** (gain_db / 20))
     red = 0.0
     if not loop and true_peak_db(y) > ceil:
-        y, red = limit(y, fs, ceil - 0.2)
+        y, red = limit(y, fs, ceil - 0.2, max_red_db=float(P.get("limit_max_db", 6.0)))
     tp = true_peak_db(y)
     short = 0.0
     if tp > ceil:
         short = tp - ceil
         y = y * (10 ** (-short / 20))
+    tail_fix = 0.0
+    if not loop and P.get("tail_quiet", False):
+        # 尻を必ず静かに終える = 最後の 2 ms ≤ −62 dBFS（余韻の形は残す = 必要な分だけ長い山形の消え）
+        n2 = max(1, int(0.002 * fs))
+        T = 0.02
+        while 20 * math.log10(max(float(np.abs(y[-n2:]).max()), 1e-12)) > -62.0 and T <= 0.4 * len(y) / fs:
+            m = int(T * fs)
+            y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
+            tail_fix = T
+            T *= 1.5
     lk_after = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs) if loop else loudness_k(y, fs)
-    info = {"lufs_before": round(lk, 2), "gain_db": round(gain_db, 2), "limit_db": round(red, 2), "peak_short_db": round(short, 2),
+    info = {"lufs_before": round(lk, 2), "gain_db": round(gain_db, 2), "limit_db": round(red, 2), "peak_short_db": round(short, 2), "tail_fade_s": round(tail_fix, 3), "post": P,
             "lufs_after": round(lk_after, 2) if lk_after is not None else None, "tpeak_db": round(true_peak_db(y), 2), "ceil_db": ceil}
     return y, info
 
@@ -181,7 +222,7 @@ def render_one(spec, node, lumina, tmp):
         raise RuntimeError(f"Lumina が通らない（終わり {r.returncode}）: {(r.stderr or r.stdout)[-600:]}")
     y, fs = sf.read(res["file"], dtype="float64", always_2d=True)
     y = y.mean(axis=1)
-    y, info = post(y, fs, spec)
+    y, info = post(y, fs, spec, spec.get("_post_default"))
     info.update({"fs": fs, "lumina_sha256": res.get("masterSha256"),
                  "credits": [c.get("title") or c.get("url") or str(c) for c in (res.get("credits") or [])][:8]})
     return y, fs, info, design
@@ -190,7 +231,9 @@ def render_one(spec, node, lumina, tmp):
 def design_sha(spec):
     """書き出しに効く物だけのハッシュ（差し込みを解いた設計 + 後の処理の値）= 変わったら書き出し直しが要る。"""
     key = {"design": resolve_design(spec), "target_lufs": spec["target_lufs"], "lpf_hz": spec.get("lpf_hz", 0),
-           "loop": bool(spec.get("loop")), "pri": spec.get("pri")}
+           "loop": bool(spec.get("loop")), "pri": spec.get("pri"), "post": spec.get("post"), "post_default": spec.get("_post_default")}
+    if key["post"] is None and key["post_default"] is None:
+        key.pop("post"); key.pop("post_default")   # 前の版の表と同じハッシュ（後の処理を足す前に書き出した物を「古い」と言わない）
     return hashlib.sha256(json.dumps(key, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
@@ -223,7 +266,11 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--listen", action="store_true")
     a = ap.parse_args()
-    specs = json.load(open(a.specs, encoding="utf-8"))["sounds"]
+    _sd = json.load(open(a.specs, encoding="utf-8"))
+    specs = _sd["sounds"]
+    for _s in specs:
+        if _sd.get("post_default"):
+            _s["_post_default"] = _sd["post_default"]
     names = [s["name"] for s in specs]
     if len(set(names)) != len(names):
         print("🔴 設計に同じ名前が 2 つある"); return 1

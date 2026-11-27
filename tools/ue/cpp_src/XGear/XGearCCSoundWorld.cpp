@@ -38,6 +38,9 @@ namespace
 	double GMirageCool = -99.0, GLastNow = -1.0;
 	bool bGFirst = true;
 	int32 GNField = 0, GNWall = 0, GNBridge = 0, GNLamp = 0, GNRush = 0, GNMirage = 0;
+	int32 GNLampLitEdges = 0;      // 灯が点いた変わり目を見た数（距離に関わらず）
+	float GLampEdgeNearest = 1e9f; // 点いた変わり目の時の、いちばん近い灯までの距離 m
+	double GWorldLogT = -99.0;
 
 	uint32 FieldKey(const FXGearCCField& Fd)
 	{
@@ -209,6 +212,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		if (!LC) { continue; }
 		const bool bLit = LC->IsVisible() && LC->Intensity > 0.f;
 		const float D = float(FVector::Dist(L.Pos, Lp)) / 100.f;
+		if (bLit && !L.bLit && !bPrime) { ++GNLampLitEdges; GLampEdgeNearest = FMath::Min(GLampEdgeNearest, D); }
 		if (bLit && !L.bLit && !bPrime && D < 25.f && GLampQ.Num() < 6)
 		{
 			GLampQ.Add({ L.Pos, double(Now) + 0.1 * GLampQ.Num() });   // 近い灯ごとに 0.1 秒ずつずらす（🔴 乱数は使わない = 試合の乱数に触れない）
@@ -263,6 +267,14 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			const bool bOwn = Me && Me->Team == A.Team && SinceOwn(EId::Mirage) < 1.5f;
 			if (!bOwn) { Play(EId::Mirage, 1.f, &C, FOld::None()); ++GNMirage; }
 		}
+	}
+	if (Now - GWorldLogT >= 30.0)
+	{
+		GWorldLogT = Now;
+		int32 NLit = 0;
+		for (const FLamp& L : GLamps) { NLit += L.bLit ? 1 : 0; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 鳴らした = 区画 %d・壁 %d・橋 %d・灯 %d・突進 %d・ミラージュ %d ｜ 灯 = 見つけた %d・点いている %d・点いた変わり目 %d（その時のいちばん近い灯 %.0f m・25 m より遠いと鳴らさない）・そばの灯までの今の距離 %.0f m"),
+		       Now, GNField, GNWall, GNBridge, GNLamp, GNRush, GNMirage, GLamps.Num(), NLit, GNLampLitEdges, GLampEdgeNearest < 1e8f ? GLampEdgeNearest : -1.f, NearLit < 1e8f ? NearLit : -1.f);
 	}
 	if (GKnown.Num() > 256) { for (auto It = GKnown.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } } }
 	for (auto It = GRush.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }

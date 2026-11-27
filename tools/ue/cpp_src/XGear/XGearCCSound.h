@@ -21,6 +21,8 @@ class USoundWave;
 class USoundConcurrency;
 class USoundAttenuation;
 class UAudioComponent;
+class USoundClass;
+class USoundMix;
 
 namespace XGearCCSound
 {
@@ -82,6 +84,10 @@ public:
 	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> Concs;       // 音ごとの同時の数（古い方を止める・止める時に 30 ms で消す）
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops;         // ループの部品（名前の表の並び・ループでない = nullptr）
 	UPROPERTY() TObjectPtr<USoundAttenuation> PanAtt;              // xgear.CCSfxPan 1 のときの距離と定位
+	UPROPERTY() TObjectPtr<USoundClass> ClassImp;                  // 大事な音（大事さ 1）の組
+	UPROPERTY() TObjectPtr<USoundClass> ClassRest;                 // ほか全部（いつもの音・ループ・環境）の組
+	UPROPERTY() TObjectPtr<USoundMix> DuckMix;                     // 大事な音が鳴った間、ほか全部の組を下げる（鳴っている途中の音にも効く）
+	bool bDuckPushed = false;
 	bool bLoaded = false;
 	double LoadMs = 0.0;
 	int32 NumLoaded = 0, NumMissing = 0;
