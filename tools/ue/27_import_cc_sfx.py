@@ -18,7 +18,7 @@ SRC = os.path.join(REPO, "assets", "audio", "cc", "new")
 MAN = os.path.join(REPO, "data", "audio", "cc_sfx_manifest.json")
 DST = "/Game/XGear/Audio/CC"
 TAG = "XGearSrcSha"
-VER = "v1"
+VER = "v2"   # v2（2026-11-28）: 一発の音 = 圧縮しない PCM + 中身を資産に入れる（ForceInline）= 鳴らす時の解きの遅れ 135 ms を消す（聴き比べの録音で実測・前の合成は 4 ms）
 
 eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -70,7 +70,11 @@ for name, e in man.items():
     if not a or not isinstance(a, unreal.SoundWave):
         raise RuntimeError(f"[SFX-IMPORT] 🔴 取り込めない: {name}（{a}）")
     if e.get("loop"):
-        a.set_editor_property("looping", True)
+        a.set_editor_property("looping", True)   # ループ = 圧縮のまま（遅れは関係ない・配る版を小さく）
+    else:
+        # 🔴 一発の音 = 出来事の時刻に頭を合わせる（Ric 追記 05:59 の A）= 鳴らす時に解かない・流さない
+        a.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
+        a.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
     eal.set_metadata_tag(a, TAG, mark)
     eal.save_loaded_asset(a)
 
@@ -92,6 +96,8 @@ for name, e in man.items():
         continue
     if bool(a.get_editor_property("looping")) != bool(e.get("loop")):
         miss.append(name + "（ループの印）")
+    if not e.get("loop") and a.get_editor_property("sound_asset_compression_type") != unreal.SoundAssetCompressionType.PCM:
+        miss.append(name + "（PCM でない）")
     nl += 1 if e.get("loop") else 0
 if miss:
     raise RuntimeError("[SFX-IMPORT] 🔴 読み戻しが合わない: %s" % miss[:12])
