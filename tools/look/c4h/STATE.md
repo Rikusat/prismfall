@@ -851,3 +851,8 @@
       ⑥ 軽い雲 = 新しい材と MPC（18 は回し直さない）・実行時に球を足す。ビルド 1 は雲なしの流れだけ。
     🔴 読み戻しで分かった事: _sunset.txt の Sat=1.32・MieMul=0.45 は L-A の値（LAParam）= LBParam では読まれない = v02 は彩度 1.22・にじみ 1 だった（REPORT_beta_film2 を訂正・_sunset.txt は変えない）。
     順番: ビルド 1（流れ）→ 4 つの時刻の書き出し（cc_look_* と比べる）・mdef・det・導線 → 軽い雲（content + ビルド 2）→ 30 秒ごとの画・滑らかさ・読みやすさ・ms → 長いゲート → docs・RUNBOOK・報告。
+[SF-1] ビルド s_build1・s_build2（21:15・21:22）= 空の流れ（雲なし）。口 xgear.CCSkyFlow（既定 1）・xgear.CCSkyT・xgear.CCSkyRate（早回し）・xgear.CCSkyJump（陰性対照）。配る所 = AXGearCCBoardView::ApplySkyFlow（TickNight の頭で振り分け）。
+    読み戻し（台本 chk_sky_keys・道具 tools/look/beta/board/sky_dump_cmp.py・書き出し C:/xgear_tools/board/s_keys2）: 試合の外 ↔ 昼の控え 差 0 行 / 流れ 100 秒 ↔ 昼の控え 0 行 / 流れを抜けた後 0 行 / 前の仕組みの夜（CCNightT 300）↔ 夜の控え 0 行
+      / 流れ 300 秒 ↔ 夜の控え = 太陽の仰角（12° ↔ 22°）と GemSunDir の 3 行だけ / 流れ 0 秒 ↔ 朝の控え = 方位・立体の雲・GemSunDir の 4 行だけ / 流れ 220 秒 ↔ 撮影の _sunset.txt = 同じ 4 行だけ。
+    撮影の v02 の再現（台本 chk_sky_film ↔ FilmShots/4-15_ue_v02_a・b・c）= 差のある画素 0.000%（撮影の道は触れていない）。框のリグと撮影の起動は試合を始めない（[CC-RULE] 0 行）= 昼のまま。
+    次: det・導線（札 sf1）→ 軽い雲（content + ビルド）→ 測り。
