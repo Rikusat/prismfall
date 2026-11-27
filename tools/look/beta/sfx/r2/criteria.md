@@ -4,7 +4,7 @@
 |---|---:|---|
 | C1 | 4 | `hit_dealt`, `wall_push`, `cloak_off`, `bridge_fall` |
 | C2 | 10 | `wall_push`, `barrier_on`, `decoy_pop`, `cloak_off`, `ult_ready`, `win`, `lose`, `draw`, `bridge_land`, `lantern_on` |
-| C3 | 0 |  |
+| C3 | 3 | `win`, `draw`, `bridge_land` |
 | C4 | 11 | `crystal_grow`, `fly_loop`, `decoy_out`, `jam_pulse`, `slowed`, `armor_broken`, `lose`, `ui_open`, `lantern_loop`, `amb_sunset`, `amb_night` |
 | C5 | 1 | `amb_day` |
 | C6 | 0 / 14 |  |
@@ -13,7 +13,7 @@
 | C9 | 13 | `kill`, `crystal_break`, `wall_fade`, `beam_repair`, `recovery_field`, `road`, `fly_loop`, `mirage`, `bridge`, `ui_open`, `bridge_fall`, `bridge_land`, `lantern_loop` |
 | C10 | 17 | `hit_dealt`, `wall_push`, `crystal_grow`, `canopy`, `armor_break`, `beam_stun`, `recovery_field`, `road`, `scan`, `fly_up`, `decoy_out`, `decoy_pop`, `jam_pulse`, `cloak_on`, `stunned`, `sealed`, `bridge_land` |
 
-**不合格の合計（音 × 基準）= 56**
+**不合格の合計（音 × 基準）= 59**
 
 ## 音ごとの理由
 
@@ -45,12 +45,12 @@
 - `armor_broken`: C4: 高 28%（線 15%）
 - `ult_ready`: C2: 立ち上がり 164 ms（線 30）
 - `bridge`: C9: 石: 低 0% < 35%
-- `win`: C2: 立ち上がり 181 ms（線 30）
+- `win`: C2: 立ち上がり 181 ms（線 30） / C3: 真の最大 -1.2 dBTP（線 -3.0）
 - `lose`: C2: 立ち上がり 47 ms（線 30） / C4: こもり（低 ≥ 80% かつ 2 kHz より上 < 3%）
-- `draw`: C2: 立ち上がり 191 ms（線 30）
+- `draw`: C2: 立ち上がり 191 ms（線 30） / C3: 真の最大 -1.9 dBTP（線 -3.0）
 - `ui_open`: C4: 高 27%（線 15%） / C9: HUD: 高 27% > 15%
 - `bridge_fall`: C1: 長さ 1718 ms（cue の目安 120〜1500） / C9: 石: 低 3% < 35%
-- `bridge_land`: C2: 立ち上がり 42 ms（線 30） / C9: 石: 低 12% < 35% / C10: 長さ 1163 ms = お手本「撃破の爆発（白から橙」330 ms の 3.52 倍（線 0.6〜2.0）
+- `bridge_land`: C2: 立ち上がり 42 ms（線 30） / C3: 真の最大 -1.2 dBTP（線 -3.0） / C9: 石: 低 12% < 35% / C10: 長さ 1163 ms = お手本「撃破の爆発（白から橙」330 ms の 3.52 倍（線 0.6〜2.0）
 - `lantern_on`: C2: 立ち上がり 114 ms（線 30）
 - `lantern_loop`: C4: こもり（低 ≥ 80% かつ 2 kHz より上 < 3%） / C9: 光: 立ち上がり 8 ms・伸び 34%（どちらも足りない）・光: 平らさ 0.47 > 0.40・光: 重心 152 Hz（0.3〜3 kHz）
 - `amb_day`: C5: つなぎ目の比 4.8（線 3）

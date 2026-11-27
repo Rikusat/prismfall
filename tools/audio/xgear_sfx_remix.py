@@ -23,6 +23,8 @@ sys.path.insert(0, HERE)
 from xgear_sfx_measure import kweight  # noqa: E402
 
 IMPORTANT = {"hit_taken", "impact", "anchor_field", "recovery_field", "ray_warn", "ray_land", "mirage", "cap_lost", "killed"}
+_SPEC_IMP = set(json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8"))["important"])
+assert set(IMPORTANT) == _SPEC_IMP, f"🔴 大事な音の一覧が設計と違う: {sorted(set(IMPORTANT) ^ _SPEC_IMP)}"
 EV = re.compile(r"\[CC-SOUND-EV\] t=([0-9.]+) (\w+) 音量=([0-9.]+) 距離の掛け=([0-9.]+) ピッチ=([0-9.]+) 距離=(-?[0-9.]+) 始め=([0-9.]+) 声=(\d+) 新")
 REC0 = re.compile(r"\[CC-SOUND-REC\] 録り始め t=([0-9.]+)")
 RULE = re.compile(r"試合 (\d+) 秒・勝利 \d+ P・終盤 (\d+) 秒")
@@ -57,6 +59,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--imp-floor", type=float, default=0.0, help="大事な音の距離の掛けの下限（UE の xgear.CCSfxImpFloor と同じ形 = 遠 m の内なら この値より小さくしない）")
     ap.add_argument("--explain", type=int, default=0, help="いちばん悪い N 回について、窓の中のほかの音の上位を出す")
+    ap.add_argument("--only-important", action="store_true", help="天井の診断: 大事な音だけで混ぜ直す（いつもの音と環境を 0）= この出来事の列で大事な音どうしの重なりだけが残る = C7 ② の届きうる上限")
     ap.add_argument("--gain", default="", help="試し: 音ごとの大きさの上げ下げ dB（\"hit_taken=+3,shot_*=-2\" = 末尾 * は前方一致）")
     a = ap.parse_args()
     L = open(a.log, encoding="utf-8", errors="replace").read().splitlines()
@@ -71,6 +74,8 @@ def main():
                 vol = vol / dg * a.imp_floor   # 距離の掛けの下限（記録した音量は前の掛けで割ってから下限を掛ける）
             evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": vol, "pitch": float(m.group(5)), "start": float(m.group(7))})
     evs = [e for e in evs if e["t"] >= 0]
+    if a.only_important:
+        evs = [e for e in evs if e["name"] in IMPORTANT]
     if not evs:
         print("🔴 出来事の列が無い"); return 1
     dur = max(e["t"] for e in evs) + 3.0
@@ -138,7 +143,8 @@ def main():
         w = np.repeat(Wm[:, i], FS // 10)[:n]
         if len(w) < n:
             w = np.concatenate([w, np.full(n - len(w), w[-1] if len(w) else 0.0)])
-        mix += amb[k] * w * a.vol * g * duck
+        if not a.only_important:
+            mix += amb[k] * w * a.vol * g * duck
     rows = []
     for e, s, z in contribs:
         w0, w1 = s, min(n, s + int(0.5 * FS))

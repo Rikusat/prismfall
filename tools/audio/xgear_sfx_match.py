@@ -26,6 +26,8 @@ from xgear_sfx_measure import kweight  # noqa: E402
 
 IMPORTANT = {"hit_taken": "自分の被弾", "impact": "敵の奥の手", "anchor_field": "敵の奥の手", "recovery_field": "敵の奥の手",
              "ray_warn": "敵の奥の手", "ray_land": "敵の奥の手", "mirage": "敵の奥の手", "cap_lost": "拠点を取られる", "killed": "倒された"}
+_SPEC_IMP = set(json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8"))["important"])
+assert set(IMPORTANT) == _SPEC_IMP, f"🔴 大事な音の一覧が設計と違う: {sorted(set(IMPORTANT) ^ _SPEC_IMP)}"
 EV = re.compile(r"\[CC-SOUND-EV\] t=([0-9.]+) (\w+) 音量=([0-9.]+) (?:距離の掛け=([0-9.]+) ピッチ=([0-9.]+) 距離=(-?[0-9.]+) 始め=([0-9.]+) 声=(\d+) 新)?")
 REC0 = re.compile(r"\[CC-SOUND-REC\] 録り始め t=([0-9.]+)")
 

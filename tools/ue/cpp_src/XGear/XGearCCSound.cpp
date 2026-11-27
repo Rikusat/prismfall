@@ -126,9 +126,10 @@ namespace
 	{
 		const TCHAR* Name; const TCHAR* Label; uint8 Cat; uint8 Pri; uint8 bLoop;
 		float HeadSec, NearM, FarM, PitchPct, VolDb; uint8 MaxConc; float LenSec; int16 OldIdx; float OldGain;
+		uint8 bImp;   // 大事な音（基準 C7 の 9 つ = 設計の根の important）= 下げない組・ダッキングを掛ける側・距離の下限。🔴 大事さ Pri は声の数と聴く順だけ
 	};
 	const FSnd GT[] = {
-#define XGEAR_CC_SND_ROW(E, N, L, C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og) { TEXT(N), TEXT(L), C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og },
+#define XGEAR_CC_SND_ROW(E, N, L, C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im) { TEXT(N), TEXT(L), C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im },
 		XGEAR_CC_SOUND_LIST(XGEAR_CC_SND_ROW)
 #undef XGEAR_CC_SND_ROW
 	};
@@ -240,7 +241,7 @@ namespace
 		Mx->FadeOutTime = 0.25f;
 		Mx->Duration = -1.f;   // 外すのは Tick（大事な音が続けば延ばす）
 		S->DuckMix = Mx;
-		for (int32 i = 0; i < NSnd; ++i) { if (S->Waves[i]) { S->Waves[i]->SoundClassObject = (GT[i].Pri == 1) ? S->ClassImp.Get() : S->ClassRest.Get(); } }
+		for (int32 i = 0; i < NSnd; ++i) { if (S->Waves[i]) { S->Waves[i]->SoundClassObject = GT[i].bImp ? S->ClassImp.Get() : S->ClassRest.Get(); } }
 		USoundAttenuation* A = NewObject<USoundAttenuation>(S);
 		A->Attenuation.bAttenuate = true;
 		A->Attenuation.bSpatialize = true;
@@ -282,7 +283,7 @@ namespace
 			const FVector L = XGearCCSound::ListenerPos(W, GMe.Get());
 			DistM = float(FVector::Dist(*At, L)) / 100.f;
 			Dg = FMath::Clamp((Far - DistM) / FMath::Max(0.1f, Far - Near), 0.f, 1.f);
-			if (T.Pri == 1 && DistM < Far && GXGearCCSfxImpFloor > 0.f) { Dg = FMath::Max(Dg, FMath::Clamp(GXGearCCSfxImpFloor, 0.f, 1.f)); }   // 大事な音は遠 m の内なら下限まで（敵の奥の手が遠くで消えない）
+			if (T.bImp && DistM < Far && GXGearCCSfxImpFloor > 0.f) { Dg = FMath::Max(Dg, FMath::Clamp(GXGearCCSfxImpFloor, 0.f, 1.f)); }   // 大事な音は遠 m の内なら下限まで（敵の奥の手が遠くで消えない）
 			if (Dg < 0.02f) { ++GCulled; return false; }
 		}
 		const int32 NAct = ActiveVoices(Now);
@@ -308,7 +309,7 @@ namespace
 		++GCount[i];
 		++GCountAsset[i];
 		// 🔴 C7: 大事な音（近い物）= ほか全部の組を下げる（SoundMix・鳴っている途中の音にも効く）。お手本の「山の前後で下地が沈む」と同じ向き
-		if (T.Pri == 1 && GXGearCCSfxDuck < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
+		if (T.bImp && GXGearCCSfxDuck < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
 		{
 			GDuckUntil = FMath::Max(GDuckUntil, Now + FMath::Max(0.05f, GXGearCCSfxDuckSec));
 			if (!S->bDuckPushed)

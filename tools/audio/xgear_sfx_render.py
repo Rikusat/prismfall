@@ -43,6 +43,16 @@ OUT_OLD = os.path.join(ROOT, "assets", "audio", "cc", "old")
 OUT_LISTEN = os.path.join(ROOT, "assets", "audio", "cc", "listen")
 
 
+
+def _imp():
+    try:
+        return set(json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8")).get("important", []))
+    except Exception:
+        return set()
+
+
+IMPORTANT_SET = _imp()   # 大事な音（基準 C7）= 設計の根の一覧（単一の真実源）
+
 def sha256_file(p):
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -161,7 +171,7 @@ def post(y, fs, spec, defaults=None):
         raise RuntimeError("音が出ていない（-60 dBFS を越える所が無い）")
     tgt = float(spec["target_lufs"])
     gain_db = tgt - lk
-    ceil = -1.0 if int(spec.get("pri", 3)) == 1 else -3.0   # 基準 C3 = −1 dBTP は大事な音だけ（第 1 ラウンドの批評 B の指摘で直した = 前は大事さ 2 にも −1 を当てていた）
+    ceil = -1.0 if spec["name"] in IMPORTANT_SET else -3.0   # 基準 C3 = −1 dBTP は大事な音だけ（第 1 ラウンドの批評 B の指摘で直した = 前は大事さ 2 にも −1 を当てていた）
     y0 = y.copy()
     y = y0 * (10 ** (gain_db / 20))
     red = 0.0

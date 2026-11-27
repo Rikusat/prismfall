@@ -50,7 +50,7 @@ SHOT = {"shot_assault", "shot_defender", "shot_support", "shot_operator", "shot_
 ULT = {"impact", "anchor_field", "recovery_field", "ray_warn", "ray_land", "mirage"}
 HUD = {"confirm", "ui_back", "ui_move", "ui_tick", "ui_open", "ui_deny"}
 CLASS_RANGE = {"hit": (80, 150), "shot": (100, 180), "skill": (300, 600), "ult": (600, 1200), "hud": (30, 200), "cue": (120, 1500)}
-IMPORTANT = ["hit_taken", "impact", "anchor_field", "recovery_field", "ray_warn", "ray_land", "mirage", "cap_lost", "killed"]
+IMPORTANT = json.load(open(SPECS, encoding="utf-8"))["important"]   # 大事な音（基準 C7）= 設計の根の一覧（単一の真実源）
 COMMON = sorted(SHOT - {"decoy_shot"}) + ["hit_dealt", "rush", "armor_break", "wall_push", "canopy", "beam_repair", "beam_stun", "scan", "drone", "decoy_out", "jam_pulse"]
 SETS = {
     "主射撃 5": ["shot_assault", "shot_defender", "shot_support", "shot_operator", "shot_jammer"],
@@ -246,7 +246,7 @@ def judge(name, s, m, look=None):
                 F["C2"].append(f"立ち上がり {m['attack_ms']:.0f} ms（線 {lim}）")
     if abs(m["lufs"] - s["target_lufs"]) > 1.0:
         F["C3"].append(f"大きさ {m['lufs']:.1f}（目標 {s['target_lufs']}）")
-    ceil = -1.0 if int(s.get("pri", 3)) == 1 else -3.0   # 基準 C3 = −1 dBTP は大事な音だけ
+    ceil = -1.0 if s["name"] in IMPORTANT else -3.0   # 基準 C3 = −1 dBTP は大事な音（C7 の 9 つ）だけ
     if m["tpeak"] > ceil:
         F["C3"].append(f"真の最大 {m['tpeak']:.1f} dBTP（線 {ceil}）")
     lang = s.get("lang", "none")

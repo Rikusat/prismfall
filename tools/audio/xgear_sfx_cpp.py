@@ -52,7 +52,9 @@ def listen_order(specs):
 
 
 def build():
-    specs = json.load(open(SPECS, encoding="utf-8"))["sounds"]
+    D = json.load(open(SPECS, encoding="utf-8"))
+    specs = D["sounds"]
+    imp = set(D["important"])
     by = {s["name"]: s for s in specs}
     old = old_names()
     if len(old) != 33:
@@ -64,7 +66,7 @@ def build():
     idx = {n: i for i, n in enumerate(order)}
     L = ["// XGearCCSoundGen.h — 🔴 生成物（tools/audio/xgear_sfx_cpp.py が data/audio/cc_sfx_specs.json から作る・手で直さない）",
          "//   並び = 前の 33 個（XGearCCSound.cpp の前の合成の表 GR[] と同じ）→ 新しい音（設計の並び）。",
-         "//   X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ 1〜5, ループ, 頭 秒, 近 m, 遠 m（0 = 自機 = 2D・距離なし）, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒, 前の音の添字（−1 = 前は鳴っていなかった）, 前の倍率)",
+         "//   X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ 1〜5, ループ, 頭 秒, 近 m, 遠 m（0 = 自機 = 2D・距離なし）, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒, 前の音の添字（−1 = 前は鳴っていなかった）, 前の倍率, 大事な音 = 基準 C7 の 9 つ〔下げない組・ダッキング・距離の下限〕)",
          "//   XGEAR_CC_SOUND_LISTEN = 聴き比べの順（大事さの順 → 設計の並び = 影響度の高い音から・RUNBOOK と聴く用のフォルダと同じ）",
          "#pragma once", "", f"#define XGEAR_CC_SOUND_OLD_COUNT {len(old)}", "", "#define XGEAR_CC_SOUND_LIST(X) \\"]
     for n in order:
@@ -75,7 +77,7 @@ def build():
         L.append(f'\tX({camel(n)}, "{n}", "{lab}", {int(s["cat"])}, {int(s["pri"])}, {1 if s.get("loop") else 0}, '
                  f'{(s.get("head_ms", 0) or 0) / 1000:.3f}f, {float(w.get("near_m", 0)):.1f}f, {float(w.get("far_m", 0)):.1f}f, '
                  f'{float(j.get("pitch_pct", 0)):.2f}f, {float(j.get("vol_db", 0)):.2f}f, {int(s.get("max_conc", 2))}, {(s.get("len_ms", 0) or 0) / 1000:.3f}f, '
-                 f'{old_index(n, s, idx, len(old))}, {old_gain(n, s, len(old), idx):.2f}f) \\')
+                 f'{old_index(n, s, idx, len(old))}, {old_gain(n, s, len(old), idx):.2f}f, {1 if n in imp else 0}) \\')
     L.append("")
     L.append("#define XGEAR_CC_SOUND_LISTEN(X) \\")
     for n in listen_order(specs):
