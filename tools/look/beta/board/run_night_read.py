@@ -49,9 +49,10 @@ def main():
     TIME["X"] = "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam %s" % a.dark
     for k in list(TIME):
         TIME[k] += "|xgear.CCSkyT -1"
-    for kv in [x for x in a.sky.split(",") if x]:
-        k, v = kv.split("=")
-        TIME[k] = "xgear.CCNight 1|xgear.CCNightT -1|xgear.CCSkyT %s|xgear.LBParam -" % v
+    for kv in [x for x in a.sky.split(";" if ";" in a.sky else ",") if x]:
+        k, v = kv.split("=", 1)
+        tv, lb = (v.split("+", 1) + ["-"])[:2]      # 時刻 + 足す LBParam（値を振る・例 p=0+SfMornSkyLumB=0.95:FloorGain=0.85）
+        TIME[k] = "xgear.CCNight 1|xgear.CCNightT -1|xgear.CCSkyT %s|xgear.LBParam %s" % (tv, lb)
     if a.night:
         TIME["N"] = "xgear.CCNight 1|xgear.CCNightT 300|xgear.LBParam %s" % a.night
     A = "%s|xgear.CCRole 0|xgear.CCHud 0|xgear.CCKitMark -|xgear.CCNight 1|xgear.CCNightT 0|xgear.CCSkyT -1|xgear.LBParam -|%s" % (LOOK, AWAY)

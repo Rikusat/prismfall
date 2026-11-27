@@ -30,7 +30,8 @@ namespace XGearCCSkyFlow
 	constexpr float SunStepDeg = 0.05f;
 	// 🔴 読みやすさ（実走 s_read1・s_read2）: 夕焼け → 夜の途中（240 秒）は、橙の太陽が先に弱まって青紫の埋めの光だけが残る = 場が藍色に飽和して青のチームが背景に紛れた
 	//   （味方〔青〕の色 ↔ 背景の隔たり = 昼の 0.49 倍・合格した夜は 0.83 倍）。色の掛け（空の光の色・大気の色・霧の色）だけ、夜へ先に寄せる = 1 − (1 − u)^p（xgear.LBParam SfNightTintP=・1 = 前 = 直線）
-	constexpr float NightTintP = 2.5f;
+	//   実走 s_read5（240 秒・味方〔青〕↔ 背景の隔たり・框 rb / rd）: p 2.5 = 36.8 / 37.3・p 4 = 44.6 / 43.0・p 7 = 51.1 / 47.1 ｜ 合格した夜 = 45.8 / 40.5 → 4（夜と同じ水準・色の変わりが急になりすぎない）
+	constexpr float NightTintP = 4.0f;
 	// 🔴 読みやすさ: 発光の尺（線・輪・印）を露出の分だけ補う = 朝（露出 −1.97）でも昼と同じ明るさに見える（xgear.LBParam SfEmisComp=・1 = 全部補う〔既定〕/ 0 = 補わない = 撮影の朝と同じ = 輪が淡い）
 	constexpr float EmisComp = 1.0f;
 	constexpr float NightEase0 = 0.4f;   // 夕焼け → 夜の始めの速さ（直線 = 1）
