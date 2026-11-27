@@ -3057,13 +3057,13 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 		const float EVf = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV : Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV));
 		const float ExpK = FMath::Pow(2.f, -EVf);
 		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.68f), 0.f, Pv(TEXT("SfCloudS"), 0.66f), 0.f) : 0.f;
-		// 色のキー: 朝 → 昼 = 朝の色のまま（量だけ 0 へ）/ 昼 → 夕焼け = 夕焼けの色のまま（量だけ増える）/ 夕焼け → 夜 = 暗い菫の影絵へ（量も 0 へ）
+		// 色のキー: 朝 = 白 / 昼 = 白に近い藤色（量 0）/ 夕焼け = 金から橙 / 夜 = 暗い菫の影絵（量 0）
 		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 2.00f), Pv(TEXT("SfCloudMLitG"), 2.00f), Pv(TEXT("SfCloudMLitB"), 2.06f)), MSd(Pv(TEXT("SfCloudMShR"), 1.10f), Pv(TEXT("SfCloudMShG"), 1.18f), Pv(TEXT("SfCloudMShB"), 1.42f));
 		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.50f), Pv(TEXT("SfCloudSLitG"), 0.50f), Pv(TEXT("SfCloudSLitB"), 0.11f)), SSd(Pv(TEXT("SfCloudSShR"), 0.62f), Pv(TEXT("SfCloudSShG"), 0.24f), Pv(TEXT("SfCloudSShB"), 0.40f));
 		const FLinearColor NL(0.035f, 0.033f, 0.080f), NSd(0.020f, 0.020f, 0.050f);
-		const bool bMornSide = (Wt[0] > 0.f);
-		const FLinearColor Lit = bMornSide ? ML : FLinearColor(FMath::Lerp(SL.R, NL.R, N), FMath::Lerp(SL.G, NL.G, N), FMath::Lerp(SL.B, NL.B, N));
-		const FLinearColor Shd = bMornSide ? MSd : FLinearColor(FMath::Lerp(SSd.R, NSd.R, N), FMath::Lerp(SSd.G, NSd.G, N), FMath::Lerp(SSd.B, NSd.B, N));
+		// 昼の雲の色（量は 0 = 見えない）= 白に近い藤色 = 朝の白から夕焼けの橙へ、色が昼を挟んで連続に変わる（昼を過ぎた直後からいきなり橙にならない）
+		const FLinearColor DL(1.55f, 1.48f, 1.60f), DSd(0.90f, 0.84f, 1.10f);
+		const FLinearColor Lit = MixC(ML, DL, SL, NL), Shd = MixC(MSd, DSd, SSd, NSd);
 		SetSkyCloud(CloudNow, FLinearColor(Lit.R * ExpK, Lit.G * ExpK, Lit.B * ExpK, 1.f), FLinearColor(Shd.R * ExpK, Shd.G * ExpK, Shd.B * ExpK, 1.f));
 	}
 	// ---- 灯（コアを染める灯・結晶の根の灯・ランタン）= 夜の係数だけに付く（前と同じ式）。夜が掛かっている間と、掛かり終わり・基の配り直しのときだけ回す

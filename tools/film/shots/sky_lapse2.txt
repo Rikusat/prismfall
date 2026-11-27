@@ -1,0 +1,12 @@
+# 滑らかさの測り（空の流れ・docs/80 §13.23）: 早回し = 1 コマで流れの 1 秒（24 コマ / 秒の固定の刻み × xgear.CCSkyRate 24）・0 → 340 秒 = 341 枚。動画にしない・out へ写さない
+#   読む道具 = tools/look/beta/board/sky_smooth.py（画面全体の明るさと色の 1 秒差の最大）
+include | _common.txt
+name | sky_lapse2
+blur | 0 | 0
+frames | 341
+warm | 120
+exec | xgear.CCNight 1
+exec | xgear.CCNightT -1
+exec | xgear.CCSkyT 0
+at | 0 | xgear.CCSkyRate 24
+key | 0.0 | 26.73,-3.37,-5.00 | 9.00,-6.50,-2.50 | 50
