@@ -6,7 +6,9 @@
      name / frames / fps / warm（慣らしのフレーム）/ ease（ゆっくり入って出る割合 0〜1）/ blur | 量 | 最大 / sensor（mm）/ sun | 方位 | 仰角（撮影の間だけ太陽の向き）
      exec | <命令>（その起動の間だけ）/ hide | 類:類（隠す類 = タグ CCK_CLS_<類>）/ hidetag | タグ:タグ / mat | 類:類 | 材（撮影の間だけその類へ掛ける材。例 = 光の線の類を「高い所だけ残す材」へ = 床の光の線を消してコアの上の光の輪を残す）
      key | 秒 | x,y,z（カメラ・盤面の m）| x,y,z（見る点）| 画角° | ピントの距離 m（0 = 被写界深度なし）| F
-     pre | <命令>（起動の引数の -ExecCmds に足す = 起動の頭で流す物）/ still | 1（1 枚だけ = 下見）
+     pre | <命令>（起動の引数の -ExecCmds に足す = 起動の頭で流す物）/ still | 1（静止画 = 動画にしない・最後の 1 枚を <name>.png に書く）
+     at | フレーム | <命令>（撮っている途中のそのコマで流す = 例: 前の余白 1 秒の後に可動橋を倒し始める）
+     prop | 機体の鍵 | x,y,z | 機首の方位,ピッチ,ロール | 最長辺 m（置くだけの置き物 = 機体の形だけ・当たり無し・動かさない。0 = 試合の実寸）
    流れ: 台本を C:/xgear_tools/film/<name>.txt へ写す（out を足す）→ ready --lookdev を XGEAR_FILM=1 で起こす（1920 × 1080・-UseFixedTimeStep -FPS=24）→ 枚の数と実寸と固定の刻みの行を確かめる
         → ffmpeg で mp4（H.264・crf 14）+ 頭・中・尻の 3 コマ → Saved/FilmShots と Downloads/XGEAR_film_F2/out へ（--no-out で写さない）。
    py -3 -X utf8 tools/film/film_run.py tools/film/shots/1-2_v01.txt [--no-encode] [--no-out] [--sec 400] [--set key=value ...]"""
@@ -108,7 +110,18 @@ def main():
         name, rc, dur, len(pngs), frames, sizes, "✅" if any("固定の刻み ✅" in ln for ln in film) else "🔴", "✅" if any("終了" in ln for ln in film) else "🔴", "✅" if ok else "🔴"))
     if not ok:
         return 1
-    if still or a.no_encode:
+    if a.no_encode:
+        return 0
+    if still:
+        # 静止画（撮影 第 2 段・監督 2026-11-27 = UE は形と位置の下絵）: 最後の 1 枚（慣らしの後 = 影と露出が落ち着いた枚）を RGB の PNG で
+        from PIL import Image
+        dst = "%s/%s.png" % (SHOTS, name)
+        Image.open(pngs[-1]).convert("RGB").save(dst)
+        print("[FILM] %s: 静止画 → %s（%d 枚目）" % (name, dst, len(pngs) - 1))
+        if not a.no_out:
+            os.makedirs(OUT2, exist_ok=True)
+            shutil.copy2(dst, os.path.join(OUT2, os.path.basename(dst)))
+            print("[FILM] 写した → %s" % OUT2)
         return 0
     mp4 = "%s/%s.mp4" % (SHOTS, name)
     r = subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(round(fps)), "-i", fr_dir + "/%s_%%04d.png" % name,

@@ -1,12 +1,18 @@
 // XGearCCFilm — 紹介映像の UE 撮影の口。設計 = XGearCCFilm.h の頭。
 #include "XGearCCFilm.h"
 #include "XGearCCBoard.h"
+#include "XGearCCTuning.h"   // 置き物の機体の実寸（HullLongestM × RoleHullK）
 #include "XGearLookLA.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/CollisionProfile.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "AssetRegistry/AssetData.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/SkyLightComponent.h"
@@ -52,6 +58,13 @@ namespace
 		TArray<FString> Exec, HideCls, HideTag;
 		struct FMat { TArray<FString> Cls; FString Path; };
 		TArray<FMat> Mats;      // 類 → 撮影の間だけ掛ける材（例: 光の線の類 → 高い所だけ残す材 / 拠点の色の床 → 中立の石）
+		// 🔴 撮影 第 2 段（監督 2026-11-27）: at = 撮っている途中の決まったコマで流す命令（例: 前の余白 1 秒の後に可動橋を倒し始める）
+		struct FAt { int32 Frame = 0; FString Cmd; bool bDone = false; };
+		TArray<FAt> At;
+		// prop = 置くだけの置き物（機体の資産の形だけ・当たり無し・動かさない・名札もチームの色の物も光も付けない）。
+		//   行 = prop | 機体の鍵（/Game/XGear/AI/<鍵>）か資産の道 | x,y,z（盤面の m = 形の箱の中心）| 機首の方位,ピッチ,ロール（°・方位は盤面 = +X から反時計）| 最長辺 m（0 = 試合の ASSAULT の実寸）
+		struct FProp { FString Key; FVector PosM = FVector::ZeroVector; FVector Rot = FVector::ZeroVector; float LongestM = 0.f; };
+		TArray<FProp> Props;
 		TArray<FCamKey> Keys;
 	};
 	FShot GShot;
@@ -62,6 +75,7 @@ namespace
 	TArray<TWeakObjectPtr<AActor>> GHide;
 	struct FMatRun { TStrongObjectPtr<UMaterialInterface> Mat; TArray<TWeakObjectPtr<UStaticMeshComponent>> Comp; };
 	TArray<FMatRun> GMatRun;
+	TArray<TWeakObjectPtr<AActor>> GProps;
 
 	FVector V3(const FString& S)
 	{
@@ -107,6 +121,13 @@ namespace
 			else if (K == TEXT("exec")) { GShot.Exec.Add(F[1]); }
 			else if (K == TEXT("hide")) { F[1].ParseIntoArray(GShot.HideCls, TEXT(":"), true); }
 			else if (K == TEXT("hidetag")) { F[1].ParseIntoArray(GShot.HideTag, TEXT(":"), true); }
+			else if (K == TEXT("at") && F.Num() > 2) { FShot::FAt A; A.Frame = FCString::Atoi(*F[1]); A.Cmd = F[2]; GShot.At.Add(A); }
+			else if (K == TEXT("prop") && F.Num() > 3)
+			{
+				FShot::FProp Pr; Pr.Key = F[1]; Pr.PosM = V3(F[2]); Pr.Rot = V3(F[3]);
+				if (F.Num() > 4) { Pr.LongestM = FCString::Atof(*F[4]); }
+				GShot.Props.Add(Pr);
+			}
 			else if (K == TEXT("mat") && F.Num() > 2) { FShot::FMat M; F[1].ParseIntoArray(M.Cls, TEXT(":"), true); M.Path = F[2]; GShot.Mats.Add(M); }
 			else if (K == TEXT("key") && F.Num() >= 5)
 			{
@@ -178,6 +199,57 @@ namespace
 		S.bOverride_DepthOfFieldFocalDistance = true; S.DepthOfFieldFocalDistance = bDof ? Q.Focus * 100.f : 0.f;   // 0 = 被写界深度なし
 		S.bOverride_DepthOfFieldFstop = true; S.DepthOfFieldFstop = Q.Fstop;
 		S.bOverride_DepthOfFieldSensorWidth = true; S.DepthOfFieldSensorWidth = GShot.Sensor;
+	}
+
+	// 🔴 撮影 第 2 段: 置き物（機体の形だけ）。試合の機体（APawn）は使わない = 名札・チームの縁の光・足元の光・試合用の印が付いて来ない。当たり無し・動かさない・この起動の間だけ
+	void SpawnProps(UWorld* W)
+	{
+		for (const TWeakObjectPtr<AActor>& AW : GProps) { if (AActor* A = AW.Get()) { A->Destroy(); } }
+		GProps.Reset();
+		UXGearCCBoard* CCB = UXGearCCBoard::Get(W);
+		for (const FShot::FProp& Pr : GShot.Props)
+		{
+			UStaticMesh* SM = nullptr;
+			float YawFix = 0.f;
+			bool bFix = false;
+			if (Pr.Key.StartsWith(TEXT("/"))) { SM = LoadObject<UStaticMesh>(nullptr, *Pr.Key); }
+			else
+			{
+				TArray<FAssetData> Found;
+				if (IAssetRegistry* AR = IAssetRegistry::Get()) { AR->GetAssetsByPath(FName(*FString::Printf(TEXT("/Game/XGear/AI/%s"), *Pr.Key)), Found, true); }
+				for (const FAssetData& A : Found) { if (A.AssetClassPath.GetAssetName() == FName(TEXT("StaticMesh"))) { SM = Cast<UStaticMesh>(A.GetAsset()); break; } }
+				if (CCB && SM) { bFix = CCB->GearYawFix(Pr.Key, YawFix); }
+			}
+			if (!SM)
+			{
+				// 資産が無い = 黙って代わりの形を置かない（docs/13 §16.5）
+				UE_LOG(LogTemp, Error, TEXT("[CC-FILM] 🔴 置き物の形が無い: %s = 置かない"), *Pr.Key);
+				continue;
+			}
+			const FBoxSphereBounds B = SM->GetBounds();
+			const float LongM = (Pr.LongestM > 0.01f) ? Pr.LongestM : XGearCC::HullLongestM * XGearCC::RoleHullK[0];
+			const float Sc = LongM * 100.f / (2.f * FMath::Max(float(B.BoxExtent.GetMax()), 1.f));
+			// 向き: 盤面の方位（+X から反時計）→ UE のヨー = 符号が逆（y が鏡映）。資産の機首の補正（cc_gears.txt）を先に掛ける = 「方位」は機首の向く先
+			const FQuat Q = FRotator(Pr.Rot.Y, -Pr.Rot.X, Pr.Rot.Z).Quaternion() * FRotator(0.f, YawFix, 0.f).Quaternion();
+			const FVector Loc = ToUE(Pr.PosM) - Q.RotateVector(B.Origin * Sc);
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Loc, Q.Rotator(), SP);
+			if (!A) { continue; }
+			UStaticMeshComponent* C = A->GetStaticMeshComponent();
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(SM);
+			C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);   // 当たりの名前で切る（SetCollisionEnabled だけだと資産の既定へ戻る = C-2P のレリックの件）
+			A->SetActorEnableCollision(false);
+			C->SetCastShadow(true);
+			A->SetActorScale3D(FVector(Sc));
+			A->Tags.Add(FName(TEXT("CC_FILM_PROP")));
+			GProps.Add(A);
+			const FBox WB = C->Bounds.GetBox();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 置き物 %s: 形 %s・中心 (%.1f, %.1f, %.1f) m・機首の方位 %.0f° ピッチ %.0f° ロール %.0f°（資産の機首の補正 %.0f°%s）・最長辺 %.2f m（× %.3f）｜ 置いた箱 %.2f × %.2f × %.2f m・底 z %.2f m ｜ 当たり無し・影あり・材 %d 個は資産のまま"),
+			       *Pr.Key, *SM->GetName(), Pr.PosM.X, Pr.PosM.Y, Pr.PosM.Z, Pr.Rot.X, Pr.Rot.Y, Pr.Rot.Z, YawFix, bFix ? TEXT("") : TEXT("・表に無い = 0"), LongM, Sc,
+			       WB.GetSize().X / 100.0, WB.GetSize().Y / 100.0, WB.GetSize().Z / 100.0, WB.Min.Z / 100.0, C->GetNumMaterials());
+		}
 	}
 
 	void Gather(UWorld* W)
@@ -299,6 +371,7 @@ void XGearCCFilm::Tick(UWorld* W, float Dt)
 		}
 		for (const FString& Cmd : GShot.Exec) { if (GEngine) { GEngine->Exec(W, *Cmd); } }
 		Gather(W);
+		SpawnProps(W);   // 🔴 撮影 第 2 段: 置き物（Gather の後 = 隠す一覧に入らない）
 		if (!GCam.IsValid())
 		{
 			FActorSpawnParameters SP;
@@ -309,9 +382,9 @@ void XGearCCFilm::Tick(UWorld* W, float Dt)
 		GPhase = 1;
 		GFrame = 0;
 		GWarmLeft = FMath::Max(2, GShot.Warm);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 始め %s: %d フレーム・%.0f コマ / 秒（この刻み %.4f 秒 = %s）・慣らし %d ｜ キー %d・命令 %d・隠すアクタ %d（機体 %s）・材を掛け替える部品 %d ｜ 出力 %s"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 始め %s: %d フレーム・%.0f コマ / 秒（この刻み %.4f 秒 = %s）・慣らし %d ｜ キー %d・命令 %d・隠すアクタ %d（機体 %s）・材を掛け替える部品 %d・途中の命令 %d・置き物 %d ｜ 出力 %s"),
 		       *GShot.Name, GShot.Frames, GShot.Fps, Dt, FMath::IsNearlyEqual(Dt, 1.f / GShot.Fps, 0.0005f) ? TEXT("固定の刻み ✅") : TEXT("🔴 固定の刻みでない = -UseFixedTimeStep -FPS を付ける"),
-		       GShot.Warm, GShot.Keys.Num(), GShot.Exec.Num(), GHide.Num(), GShot.bHidePawns ? TEXT("隠す") : TEXT("出す"), [](){ int32 N = 0; for (const FMatRun& R : GMatRun) { N += R.Comp.Num(); } return N; }(), *GShot.OutDir);
+		       GShot.Warm, GShot.Keys.Num(), GShot.Exec.Num(), GHide.Num(), GShot.bHidePawns ? TEXT("隠す") : TEXT("出す"), [](){ int32 N = 0; for (const FMatRun& R : GMatRun) { N += R.Comp.Num(); } return N; }(), GShot.At.Num(), GProps.Num(), *GShot.OutDir);
 	}
 	if (GPhase == 3)
 	{
@@ -337,6 +410,16 @@ void XGearCCFilm::Tick(UWorld* W, float Dt)
 		FFileHelper::SaveStringToFile(FString::Printf(TEXT("frames=%d fps=%.0f\n"), GShot.Frames, GShot.Fps), *Done);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] 終了 %s: %d 枚 → %s"), *GShot.Name, GShot.Frames, *GShot.OutDir);
 		return;
+	}
+	// 🔴 撮影 第 2 段: 決まったコマで流す命令（そのコマの枚を頼む前に流す = 効くのは次の刻みから）
+	for (FShot::FAt& A : GShot.At)
+	{
+		if (!A.bDone && GFrame >= A.Frame)
+		{
+			A.bDone = true;
+			if (GEngine) { GEngine->Exec(W, *A.Cmd); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FILM] %s フレーム %d で命令: %s"), *GShot.Name, GFrame, *A.Cmd);
+		}
 	}
 	PlaceCam(W, GShot.Keys[0].T + float(GFrame) / GShot.Fps);
 	FScreenshotRequest::RequestScreenshot(GShot.OutDir / FString::Printf(TEXT("%s_%04d.png"), *GShot.Name, GFrame), false, false);
