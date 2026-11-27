@@ -4,7 +4,7 @@
 #   組: sms   = 重さ（[CC-FRAMEMS]）: A 昼（試合の外）/ B1 朝・軽い雲 / B2 朝・立体の雲 / B3 朝・雲なし / B4 昼（流れ 90 秒）/ B5 夕焼け・軽い雲 / B6 夕焼け・立体の雲 / B7 夕焼け・雲なし / B8 夜（流れ 300 秒）
 #                 / B9 流れている間（100 秒から実の速さで進める = 昼 → 夕焼け）/ B10 流れている間（10 秒から = 朝 → 昼 = 太陽が一番速い）/ B11 流れている間・太陽を毎フレーム回す（SfSunStepDeg=0 = 前の作り = 対照）/ A2 昼
 #       sline = 読みやすさの R5（輪・線・印）= 動かないカメラ: A 昼 / B1〜B5 印の材（ZONE・MARK・GLOW_A・GLOW_B・GLOW_W）/ B6 前の仕組みの夜 / B7 わざと暗い版 / B8 朝 / B9 朝 → 昼 / B10 夕焼け / B11 昼 → 夕焼け / B12 夕焼け → 夜 / B13 夜 / A2 昼
-#       smir  = 光の公平の鏡像（真上の框 topC）: A 昼 / B1 朝 / B2 夕焼け / B3 夜 / B4 朝の 1 組を止めて出す（xgear.CCMorning 1 = 太陽 110° = 陽性対照 = 鏡像が崩れる）/ A2 昼
+#       smir  = 光の公平の鏡像（真上の框 topC）: A 昼 / B1 朝 / B2 夕焼け / B3 夜 / B4 朝の 1 組を止めて出す（xgear.CCMorning 1 = 太陽 110° = 陽性対照 = 鏡像が崩れる）/ B5 前の仕組みの夜（太陽 22°）/ A2 昼
 #       shold = 流れている間の重さの名指し（xgear.CCSkyHold）
 set -u
 GRP="$1"; NAME="$2"
@@ -25,7 +25,7 @@ case "$GRP" in
     bash "$HERE/cap.sh" "$NAME" "${SEC:-460}" "${FRS:-ngB:hS:topC:ngC:arcS}" \
       "xgear.CCKitMark ZONE||xgear.CCKitMark MARK||xgear.CCKitMark GLOW_A||xgear.CCKitMark GLOW_B||xgear.CCKitMark GLOW_W||xgear.CCNightT 300||xgear.CCNightT 300|xgear.LBParam $DK||$(T 0)||$(T 45)||$(T 180)||$(T 135)||$(T 240)||$(T 300)" "--skip-build --skip-content" ;;
   smir)
-    bash "$HERE/cap.sh" "$NAME" "${SEC:-150}" "${FRS:-topC}" "$(T 0)||$(T 180)||$(T 300)||xgear.CCMorning 1" "--skip-build --skip-content" ;;
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-150}" "${FRS:-topC}" "$(T 0)||$(T 180)||$(T 300)||xgear.CCMorning 1||xgear.CCNightT 300" "--skip-build --skip-content" ;;
   shold)
     # 流れている間の重さの名指し: どの部品への書き込みが重いか（xgear.CCSkyHold = 止める部品のビット）。B1 止めた昼 / B2 流す / B3〜B10 流す + 1 つだけ止める / B11 流す + 全部止める（255）
     F="$(T 100)|xgear.CCSkyRate 1"

@@ -377,7 +377,7 @@ CAMPP|ReflectionMethod|ScreenSpace
 CAMPP|ScreenSpaceReflectionIntensity|100.000000
 CAMPP|ScreenSpaceReflectionMaxRoughness|0.600000
 CAMPP|_overrides|22
-MPCKIT|EmisK|1.74516
+MPCKIT|EmisK|2.22431
 MPCKIT|LAFloorRoughLo|0.08000
 MPCKIT|LAFloorRoughHi|0.25000
 MPCKIT|LAFloorSunCut|1.00000
