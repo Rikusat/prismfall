@@ -25,6 +25,9 @@ namespace XGearCCSkyFlow
 	constexpr float NightT = 300.f;      // 夜のキー（5:00 = 終盤の始まり）。延長は夜のまま
 	constexpr float NightSunElDeg = 12.f;   // 夜の鍵の光の仰角（前の夜 = 22°。一方向に下りるため夕焼けの 16° より下）
 	constexpr float JumpAtT = 150.f;     // 陰性対照の跳びの時刻
+	// 太陽の向きを配り直す刻み °（xgear.LBParam SfSunStepDeg=）。🔴 毎フレーム回すと影の作り直しで GPU +1.65 ms（実走 s_hold1: 流す 10.98 ms → 太陽の向きだけ止める 9.41 ms・ほかの部品は止めても変わらない）
+	//   0.05° = 一番速い区間（朝 → 昼 = 0.18°/秒）で 1 秒に 3〜4 回・30 m の結晶の影の先が 1 回に約 9 cm 動く。キーの時刻と、時刻を固定したとき・跳んだときは刻まずにその値を配る
+	constexpr float SunStepDeg = 0.05f;
 	constexpr float NightEase0 = 0.4f;   // 夕焼け → 夜の始めの速さ（直線 = 1）
 	constexpr float NightEase1 = 1.0f;   // 夕焼け → 夜の終わりの速さ
 

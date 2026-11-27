@@ -182,6 +182,7 @@ public:
 	void ApplySkyFlow(float T);
 	bool bSkyFlowWas = false;
 	float SkyApplied = -999.f;
+	float SkySunElApplied = -999.f;      // 最後に部品へ配った太陽の仰角（刻みで配る = 毎フレーム回すと影の作り直しで GPU +1.65 ms）
 	int32 SkyLastKey = 0, SkyLogStep = -99;
 	FRotator NBSunRot = FRotator::ZeroRotator;
 	float NBFogDensity = 0.f, NBSkyK = 1.f, NBCirrus = 1.f;

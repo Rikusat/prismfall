@@ -2608,6 +2608,7 @@ void AXGearCCBoardView::TickNight()
 			// 流れを抜けた = 流れだけが書く欄（太陽の向き・霧の濃さ・空の層の尺・高い雲・星・雲海のうねり・結晶の太陽の向き）を基の値へ戻す → 前の仕組みが夜を掛け直す
 			bSkyFlowWas = false;
 			SkyApplied = -999.f;
+			SkySunElApplied = -999.f;
 			SetSkyCloud(0.f, FLinearColor::Black, FLinearColor::Black);   // 軽い雲の球を隠す（前の仕組みには無い物）
 			SkyLogStep = -99;
 			ApplyKitLook();
@@ -2912,7 +2913,10 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	// 朝と夕焼けの色は、灯の部品が持つ形（sRGB の 8 ビット）へ丸めてから混ぜる = 朝の 1 組・撮影の夕焼けの読み戻しと同じ値（結晶が読む太陽の色まで一致）。昼 = 部品から読んだ値・夜 = 前の式のまま
 	auto Q8 = [](const FLinearColor& C) { return FLinearColor(C.ToFColor(/*bSRGB=*/true)); };
 	const FLinearColor SunColNow = MixC(Q8(FLinearColor(MR::SunR, MR::SunG, MR::SunB)), NBSunCol, Q8(FLinearColor(SS::SunR, SS::SunG, SS::SunB)), NSun);
-	const float SunElNow = Mix(MR::SunElDeg, -float(NBSunRot.Pitch), SS::SunElDeg, Pv(TEXT("SfNightEl"), XGearCCSkyFlow::NightSunElDeg));
+	const float SunElWant = Mix(MR::SunElDeg, -float(NBSunRot.Pitch), SS::SunElDeg, Pv(TEXT("SfNightEl"), XGearCCSkyFlow::NightSunElDeg));
+	// 🔴 太陽の向きは刻みで配る（XGearCCSkyFlow.h の SunStepDeg の注）。刻まずに配る = 初回・基の配り直し・キーの時刻（重みのどれかが 1）・時刻が 1 秒を越えて跳んだとき（固定の口）
+	const bool bSunExact = bNightDirty || SkySunElApplied < -900.f || FMath::Abs(T - SkyApplied) > 1.f || Wt[0] >= 1.f || Wt[1] >= 1.f || Wt[2] >= 1.f || Wt[3] >= 1.f;
+	const float SunElNow = (bSunExact || FMath::Abs(SunElWant - SkySunElApplied) >= FMath::Max(0.f, Pv(TEXT("SfSunStepDeg"), XGearCCSkyFlow::SunStepDeg))) ? SunElWant : SkySunElApplied;
 	const FRotator SunRotNow(-SunElNow, NBSunRot.Yaw, NBSunRot.Roll);
 	float SunLuxNow = -1.f, SkyIntNow = -1.f, EVNow = -99.f, FogNow = -1.f;
 	for (TActorIterator<ADirectionalLight> It(W); It; ++It)
@@ -2930,6 +2934,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 				if (Sc->Mobility != EComponentMobility::Movable) { Sc->SetMobility(EComponentMobility::Movable); }
 				Sc->SetWorldRotation(SunRotNow);
 			}
+			SkySunElApplied = SunElNow;
 			const float Dk = 1.f - FMath::SmoothStep(0.f, 0.5f, N);   // 太陽の円盤 = 夜の前半で消える（前と同じ）
 			Sc->SetAtmosphereSunDiskColorScale(FLinearColor(NBDisk.R * Dk, NBDisk.G * Dk, NBDisk.B * Dk, NBDisk.A));
 			SunLuxNow = Sc->Intensity;
