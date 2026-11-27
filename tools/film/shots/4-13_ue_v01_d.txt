@@ -1,0 +1,14 @@
+# 4-13（夕 = 試合の 3:52 の値・2 秒 + 前後 1 秒 = 96 フレーム・F2 §2-0）: 可動橋が倒れ始める。橋の横、橋のたもとの目の高さから見上げる・クレーンの腕と重りが見える・機体は映さない
+#   向き d = 向き a と同じ・試合の速さ
+#   倒れ始め = 24 フレーム目（前の余白 1 秒の後）。倒れる速さ = 試合と同じ 20 秒（xgear.CCBridgeSec・この起動の間だけ。試合は 20 秒のまま）
+include | _common.txt
+name | 4-13_ue_v01_d
+frames | 96
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 232
+exec | xgear.CCBridgeSec 20
+at | 24 | xgear.CCBridge 2
+key | 0.0 | 148.5,-137.5,1.6 | 156,-109,36 | 72
+# 奥に小さく写る北東の可動橋（一緒に倒れて見える）を、この向きの間だけ隠す（共通の隠す類 + 北東の葉）
+hide | GLOW_A:GLOW_B:ZONE:MARK:MARK2:MARKER:ISL_*:BR_NE_*
+hidetag | CCK_MOVE_NE_LEAF:CCK_MOVE_NE_ARM:CCK_MOVE_NE_BAR

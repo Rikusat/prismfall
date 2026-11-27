@@ -1,0 +1,15 @@
+# 下見（CC が地形を読むためだけ・動画にしない・out へ写さない）: コアのまわりを真上から・橋を倒した姿で葉の先が届く所
+include | _common.txt
+name | scout_f2c
+hold | 1
+blur | 0 | 0
+frames | 144
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 232
+exec | xgear.CCBridgeAngle 0
+prop | CC_ASSAULT_01 | 14,-16,-5.35 | 200,-6,12 | 0
+key | 0.0 | 0,-0.5,260 | 0,0,0 | 30
+key | 1.5 | 0,-0.5,400 | 60,-40,0 | 40
+key | 3.0 | 70,-75,40 | 16.4,-11.5,19.6 | 50
+key | 4.5 | 30,-40,24 | 16.4,-11.5,19.6 | 60
+shots | a:35,b:71,c:107,d:143

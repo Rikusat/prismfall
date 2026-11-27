@@ -267,14 +267,16 @@ namespace
 				UMaterialInterface* MI = C->GetMaterial(m);
 				if (!MI) { continue; }
 				float S0 = 0.f; FLinearColor C0 = FLinearColor::Black;
-				const bool bS = MI->GetScalarParameterValue(FName(TEXT("EmissiveStrength")), S0);
+				const TCHAR* SName = TEXT("EmissiveIntensity");   // X-GEAR の機体の材（M_XGear_Crystal = 02_import_ai_assets.py）の発光の強さ。無ければ glTF の取り込みの名前
+				bool bS = MI->GetScalarParameterValue(FName(SName), S0);
+				if (!bS) { SName = TEXT("EmissiveStrength"); bS = MI->GetScalarParameterValue(FName(SName), S0); }
 				const bool bC = MI->GetVectorParameterValue(FName(TEXT("EmissiveFactor")), C0);
 				MatNames += FString::Printf(TEXT("%s%s（発光の強さ %s・発光の色 %s）"), m ? TEXT("・") : TEXT(""), *MI->GetName(), bS ? *FString::SanitizeFloat(S0) : TEXT("欄なし"), bC ? *C0.ToString() : TEXT("欄なし"));
 				if (Pr.Emis >= 0.f && (bS || bC))
 				{
 					if (UMaterialInstanceDynamic* D = C->CreateDynamicMaterialInstance(m))
 					{
-						if (bS) { D->SetScalarParameterValue(FName(TEXT("EmissiveStrength")), S0 * Pr.Emis); }
+						if (bS) { D->SetScalarParameterValue(FName(SName), S0 * Pr.Emis); }
 						if (bC) { D->SetVectorParameterValue(FName(TEXT("EmissiveFactor")), C0 * Pr.Emis); }
 						++NEmis;
 					}
