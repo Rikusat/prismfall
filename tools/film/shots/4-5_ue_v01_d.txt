@@ -1,0 +1,10 @@
+# 4-5 の向き d（静止画・夕 = 試合の 3:52 の値・F2 §2-0）: 機体を水平に近い姿（機首を 14° 下げる）で浮かせた版 = 下から腹が見える。向き a と同じカメラ
+include | _common.txt
+name | 4-5_ue_v01_d
+still | 1
+blur | 0 | 0
+frames | 48
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 232
+prop | CC_ASSAULT_01 | 0,-6,16 | 250,-14,6 | 0
+key | 0.0 | 0,-50,-4.6 | 0,-6,16 | 10

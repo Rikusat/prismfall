@@ -1,0 +1,11 @@
+# 確かめ（動画にしない・out へ写さない）: 置き物の発光の倍率 0 が画素に効いているか = 4-25 の向き a と同じ台本で発光だけ資産のまま
+include | _common.txt
+name | chk_emis
+still | 1
+blur | 0 | 0
+frames | 48
+exec | xgear.CCNight 1
+exec | xgear.CCNightT 232
+exec | xgear.CCBridgeAngle 0
+prop | CC_ASSAULT_01 | 9.00,-6.50,-5.42 | 250,-4,-10 | 0
+key | 0.0 | -2.31,-17.81,-5.00 | 9.00,-6.50,-3.50 | 50
