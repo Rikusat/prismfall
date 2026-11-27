@@ -4,6 +4,7 @@
    作る物（/Game/XGear/CC/Sky/ の下だけ）:
      MPC_XGearCCSky   値の入れ物。実行時に C++（AXGearCCBoardView::ApplySkyFlow）が書く:
                         CloudA = (量 0〜1・模様の細かさ・縁のやわらかさ・不透明度) / CloudB = (流れ x・流れ y・光の当たりの強さ・地平で薄れる高さ)
+                        CloudC = (細かい縁の強さ・細かい縁の細かさ・量 0 のしきい値・量 1 のしきい値)
                         CloudLit = 明るい側の色（場の線形・露出の分は C++ が掛ける）/ CloudShade = 暗い側の色
      M_CC_SkyCloud    半透明・無灯火・両面。空の球（半径 29.5 km・C++ が実行時に置く）の内側に、雑音の雲を描く:
                         平らな層への投影（地平へ向かって詰まる）・量 = しきい値・太陽の側へずらした雑音との差で縁を明るく・厚い所を暗く・時間でゆっくり流す。
@@ -19,7 +20,7 @@ at = unreal.AssetToolsHelpers.get_asset_tools()
 DIR = "/Game/XGear/CC/Sky"
 MPC_NAME = "MPC_XGearCCSky"
 MAT_NAME = "M_CC_SkyCloud"
-VER = "v1"
+VER = "v2"
 
 CLOUD_HLSL = r"""
 struct FCl
@@ -36,6 +37,12 @@ struct FCl
         for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 17.3; a *= 0.5; }
         return s / 0.9375;
     }
+    float fbm3(float2 p)
+    {
+        float a = 0.5; float s = 0.0;
+        for (int i = 0; i < 3; i++) { s += a * vn(p); p = p * 2.11 + 9.7; a *= 0.5; }
+        return s / 0.875;
+    }
 };
 FCl C;
 float3 d = normalize(Pw - CamP);
@@ -44,21 +51,23 @@ float Amt = saturate(CloudA.x);
 float4 R = float4(0.0, 0.0, 0.0, 0.0);
 if (Amt > 0.002 && z > 0.01)
 {
-    // 平らな雲の層への投影（地平へ向かって詰まる）+ ゆっくり流す
+    // 平らな雲の層への投影（地平へ向かって詰まる）+ ゆっくり流す。大きな塊（4 段の雑音）に、細かい縁（3 段・少し速く流す）を足す
     float2 p = d.xy / (z + 0.22) * CloudA.y + Tm * CloudB.xy;
-    float n = C.fbm(p);
-    float thr = lerp(0.84, 0.38, Amt);
+    float b = C.fbm(p);
+    float dt = C.fbm3(p * CloudC.y + 11.3 + Tm * CloudB.xy * 1.7);
+    float n = b + (dt - 0.5) * CloudC.x;
+    float thr = lerp(CloudC.z, CloudC.w, Amt);
     float cov = smoothstep(thr, thr + max(CloudA.z, 0.01), n);
     if (cov > 0.001)
     {
         float3 sd = normalize(SunD);
         float2 sh = sd.xy / max(length(sd.xy), 1e-3);
         // 太陽の側へ少しずらした所の濃さとの差 = 太陽の側の縁が明るい / 厚い所（芯）は影
-        float nS = C.fbm(p + sh * 0.22);
-        float lit = saturate(0.5 + (n - nS) * CloudB.z);
-        float dens = smoothstep(thr, thr + 0.30, n);
+        float bS = C.fbm(p + sh * 0.16);
+        float lit = saturate(0.5 + (b - bS) * CloudB.z);
+        float core = smoothstep(thr, thr + 0.24, n);
         float su = saturate(dot(d, sd));
-        float k = saturate(lit * (1.0 - 0.45 * dens) + 0.35 * su * su * su);
+        float k = saturate(0.30 + 0.70 * lit - 0.28 * core + 0.35 * su * su * su);
         float3 col = lerp(CloudShade.rgb, CloudLit.rgb, k);
         float a = cov * smoothstep(0.01, max(CloudB.w, 0.02), z) * saturate(CloudA.w);
         R = float4(col, a);
@@ -88,6 +97,7 @@ def ensure_mpc():
     mpc = at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     vs = []
     for nm, dv in (("CloudA", (0.0, 1.6, 0.10, 0.92)), ("CloudB", (0.004, 0.0015, 2.2, 0.12)),
+                   ("CloudC", (0.34, 3.7, 0.74, 0.40)),
                    ("CloudLit", (1.0, 1.0, 1.0, 1.0)), ("CloudShade", (0.5, 0.5, 0.6, 1.0))):
         v = unreal.CollectionVectorParameter()
         v.set_editor_property("parameter_name", nm)
@@ -125,7 +135,7 @@ def make_cloud_mat(mpc):
     wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1500, 0)), ("CamP", _ex(m, unreal.MaterialExpressionCameraPositionWS, -1500, 80)),
              ("SunD", _ex(m, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1500, 160, light_index=0)),
              ("Tm", _ex(m, unreal.MaterialExpressionTime, -1500, 240)),
-             ("CloudA", cp("CloudA", 320)), ("CloudB", cp("CloudB", 400)), ("CloudLit", cp("CloudLit", 480)), ("CloudShade", cp("CloudShade", 560))]
+             ("CloudA", cp("CloudA", 320)), ("CloudB", cp("CloudB", 400)), ("CloudC", cp("CloudC", 440)), ("CloudLit", cp("CloudLit", 480)), ("CloudShade", cp("CloudShade", 560))]
     ins = []
     for nm, _e in wires:
         ci = unreal.CustomInput()
@@ -144,7 +154,7 @@ def make_cloud_mat(mpc):
 try:
     _mpc = ensure_mpc()
     _m = make_cloud_mat(_mpc)
-    unreal.log_warning(f"[CC-SKYCLOUD] 作った {VER}: {DIR}/{MPC_NAME}（ベクトルの値 4 つ）・{DIR}/{MAT_NAME}（半透明・無灯火・両面・雑音 9 回 / 画素）")
+    unreal.log_warning(f"[CC-SKYCLOUD] 作った {VER}: {DIR}/{MPC_NAME}（ベクトルの値 5 つ）・{DIR}/{MAT_NAME}（半透明・無灯火・両面・雑音 11 回 / 画素・雲の無い画素は 7 回）")
     unreal.log_warning(f"=== 26_build_cc_sky_cloud {VER} END（正常終了・保存済み）===")
 except Exception:  # noqa: BLE001
     unreal.log_error("🔴 26_build_cc_sky_cloud 失敗:\n" + traceback.format_exc())

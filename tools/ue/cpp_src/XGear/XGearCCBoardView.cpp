@@ -2851,8 +2851,9 @@ void AXGearCCBoardView::SetSkyCloud(float Amount, const FLinearColor& LitScene, 
 		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
 		{
 			auto Pv = [](const TCHAR* Name, float Def) { return XGearLookLB::P(Name, Def); };
-			KI->SetVectorParameterValue(FName(TEXT("CloudA")), FLinearColor(FMath::Clamp(Amount, 0.f, 1.f), Pv(TEXT("SfCloudScale"), 1.6f), Pv(TEXT("SfCloudSoft"), 0.10f), Pv(TEXT("SfCloudOp"), 0.92f)));
-			KI->SetVectorParameterValue(FName(TEXT("CloudB")), FLinearColor(Pv(TEXT("SfCloudWindX"), 0.004f), Pv(TEXT("SfCloudWindY"), 0.0015f), Pv(TEXT("SfCloudLightK"), 2.2f), Pv(TEXT("SfCloudHz"), 0.12f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudA")), FLinearColor(FMath::Clamp(Amount, 0.f, 1.f), Pv(TEXT("SfCloudScale"), 2.4f), Pv(TEXT("SfCloudSoft"), 0.07f), Pv(TEXT("SfCloudOp"), 0.94f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudB")), FLinearColor(Pv(TEXT("SfCloudWindX"), 0.004f), Pv(TEXT("SfCloudWindY"), 0.0015f), Pv(TEXT("SfCloudLightK"), 5.0f), Pv(TEXT("SfCloudHz"), 0.12f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudC")), FLinearColor(Pv(TEXT("SfCloudDetail"), 0.34f), Pv(TEXT("SfCloudDetailScale"), 3.7f), Pv(TEXT("SfCloudThr0"), 0.74f), Pv(TEXT("SfCloudThr1"), 0.40f)));
 			KI->SetVectorParameterValue(FName(TEXT("CloudLit")), LitScene);
 			KI->SetVectorParameterValue(FName(TEXT("CloudShade")), ShadeScene);
 		}
@@ -3055,10 +3056,10 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	{
 		const float EVf = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV : Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV));
 		const float ExpK = FMath::Pow(2.f, -EVf);
-		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.55f), 0.f, Pv(TEXT("SfCloudS"), 0.60f), 0.f) : 0.f;
+		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.68f), 0.f, Pv(TEXT("SfCloudS"), 0.66f), 0.f) : 0.f;
 		// 色のキー: 朝 → 昼 = 朝の色のまま（量だけ 0 へ）/ 昼 → 夕焼け = 夕焼けの色のまま（量だけ増える）/ 夕焼け → 夜 = 暗い菫の影絵へ（量も 0 へ）
-		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 0.62f), Pv(TEXT("SfCloudMLitG"), 0.62f), Pv(TEXT("SfCloudMLitB"), 0.65f)), MSd(Pv(TEXT("SfCloudMShR"), 0.36f), Pv(TEXT("SfCloudMShG"), 0.40f), Pv(TEXT("SfCloudMShB"), 0.54f));
-		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.20f), Pv(TEXT("SfCloudSLitG"), 0.58f), Pv(TEXT("SfCloudSLitB"), 0.20f)), SSd(Pv(TEXT("SfCloudSShR"), 0.30f), Pv(TEXT("SfCloudSShG"), 0.16f), Pv(TEXT("SfCloudSShB"), 0.34f));
+		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 2.00f), Pv(TEXT("SfCloudMLitG"), 2.00f), Pv(TEXT("SfCloudMLitB"), 2.06f)), MSd(Pv(TEXT("SfCloudMShR"), 1.10f), Pv(TEXT("SfCloudMShG"), 1.18f), Pv(TEXT("SfCloudMShB"), 1.42f));
+		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.45f), Pv(TEXT("SfCloudSLitG"), 0.62f), Pv(TEXT("SfCloudSLitB"), 0.16f)), SSd(Pv(TEXT("SfCloudSShR"), 0.50f), Pv(TEXT("SfCloudSShG"), 0.22f), Pv(TEXT("SfCloudSShB"), 0.44f));
 		const FLinearColor NL(0.035f, 0.033f, 0.080f), NSd(0.020f, 0.020f, 0.050f);
 		const bool bMornSide = (Wt[0] > 0.f);
 		const FLinearColor Lit = bMornSide ? ML : FLinearColor(FMath::Lerp(SL.R, NL.R, N), FMath::Lerp(SL.G, NL.G, N), FMath::Lerp(SL.B, NL.B, N));
