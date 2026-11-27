@@ -1,6 +1,6 @@
 # 陰性対照（赤と青の物・床の光の線を隠さない版の 1 枚）= 色の走査が「映っていれば数える」事の確かめ。動画にしない
 include | _common.txt
-include | _day.txt
+include | _morning.txt
 name | neg_marks
 frames | 2
 warm | 72

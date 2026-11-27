@@ -1,6 +1,6 @@
 # 1-ALT（昼・8 秒 + 前後 1 秒 = 240 フレーム）: シーン 1 の一続き版。雲海を抜けて島の全景へ、そのまま結晶の寄りまで 1 本の動き。画面の上 3 分の 1 は空を残す（題字）
 include | _common.txt
-include | _day.txt
+include | _morning.txt
 name | 1-ALT_v01
 frames | 240
 ease | 0.5

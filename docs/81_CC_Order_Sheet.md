@@ -1,6 +1,7 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v17（2026-11-25・docs/80 13.20 = フィールドの改良・段 0 の棚卸し）**: 頭に §000「今夜の発注」を足した = コアのまわりのアーチ（ハロー）の**頑丈な支柱 H1** と**切れ目を繋ぐアーチの区間 H2・H3**（新規）+ 残りの E2・E13・E14 + 縁の崖 #25・#26（任意）。§00 の「今の状態」は 2026-11-25 のフォルダの実物で見直した（11-22 から変わっていない）。
+- **版: v19（2026-11-27・docs/80 §13.21 の判定 = 橋のたもとの足）**: 頭に §0000 を足した = 可動橋のたもとの足 6 つ（**E20 台の下の橋脚 2・E21 塔の足 4**）の発注の行。🔴 **今は後回し（行だけ）**。3D AI Studio は今 無料の設定しか使えない = 無料の設定で形が出やすい文と、後で有料の設定で作り直す時の文を別の行に書いた。ほかは v17・v18（§0g）のまま。
+- **前の版: v17（2026-11-25・docs/80 13.20 = フィールドの改良・段 0 の棚卸し）**: 頭に §000「今夜の発注」を足した = コアのまわりのアーチ（ハロー）の**頑丈な支柱 H1** と**切れ目を繋ぐアーチの区間 H2・H3**（新規）+ 残りの E2・E13・E14 + 縁の崖 #25・#26（任意）。§00 の「今の状態」は 2026-11-25 のフォルダの実物で見直した（11-22 から変わっていない）。
 - **前の版: v16（2026-11-22・docs/93 P0）**: 頭に「今、置いてほしい物」の一覧を足した（§00・フォルダの実物から）。発注の中身は v15 のまま。
 - **前の版: v15（2026-11-19・完成フェーズ 段 0 = docs/89・docs/90）**: スキルの物の発注を足した（§2-F = **追尾ドローン F1**・修理点の台 F2）。壁・天蓋・弾・分身は CC の手続き生成（発注なし）。E2 は Ric が八角の下絵から作り直し中（§0f）。
 - **前の版: v14（2026-11-19・C-4H 段 9 = Ric が出し直した E2 を測った = §0f）**: 🔴 **E2 の 2 体目も外れ = 棚**（中州の台座は手続きの八角のまま）。8 角は合ったが、比（ほぼ立方体）・上の縁の面取り・頂の 1 m 下の溝が物差しの外。🔴 **文で 2 回外れた = 次は八角の下絵からの Image to 3D か Multi-view**（§2-E.3 の注 = E14 と同じ作法）。数 = `tools/look/c4h/c4h9/e2_accept.txt`・上から見た高さの地図 = `tools/look/c4h/c4h9/e2/e2_top_new_face.png`。
@@ -18,6 +19,73 @@
 - 置き場 = `assets/ai_models/core_conquest/<群>/<ファイル名>.glb`（鍵 = ファイル名の大文字・原本は無加工・受け入れは `tools/cc_kit_intake.py`）。
 - 🔴 **当たりの原則と物差し（docs/78 §5b・Ric 2026-11-12）**: 機体が触れる物は「見えない当たり」を作らない。合否 = **機体の高さの帯（床 +0.15〜+1.01m）で、見えの面と当たりの面のずれが ±10cm の内**（触れる面ごとに p5 ≥ −10・p95 ≤ +10・平均 ≤ 5cm・長さの倍率 0.80〜1.25・厚みの倍率 ≤ 1.35）。道具 = `tools/c2n/kit/cc_face_fit.py`。
   触れる面 = 遮蔽は長い 2 面 + 端 / 胸壁・腰壁は道の側の 1 面だけ（設計の走れる面の格子から決めた）。
+
+## 0000. 🔴 橋のたもとの足（v19・2026-11-27・docs/80 §13.21 の判定）= 行だけ・今は後回し
+
+元 = Ric 2026-11-27（REPORT_beta_bridge の判定）:「橋のたもとの足 6 つ（箱のまま）= 一度、質の低い 3D の部品を入れ、後で作り直して差し替える。今は後回し」。
+今の形 = 設計の箱をそのまま橋脚の石積みの材で描いている（縞ではないが箱の形・`assets/preview/CC/P14_4_bridge_boxes_left.jpg`）。外から見上げたときだけ見える（走れる面の下）。
+寸法と当たり = 設計の箱の一覧（`tools/look/beta/board/p_design_census.py` → `tb_apron_pier_*`・`tb_tower_foot_*`）から写した。
+
+| 順 | ID | 物（役）| 置き場（ファイル）| 寸法 m（設計の箱 1 個）| 置く数 | 触れるか |
+|---:|---|---|---|---|---:|---|
+| 1 | **E20** 新規 | 可動橋のたもとの橋脚（積み替えの台を下から支える石の塊）| `bridge/CC_TB_APRON_PIER_01.glb` | 奥行き 10（橋の向き）× 幅 18 × 高さ 12.5（底 z −14 → 頂 z −1.5 = 台の下面。下の約 5 m は雲の中）| 2（南東・北東の橋に 1 つずつ）| 無し（設計の箱は当たり無し・走れる面〔台〕の下 = 機体は届かない）|
+| 2 | **E21** 新規 | 可動橋の塔の足（塔の下を雲まで延ばす四角い柱脚）| `bridge/CC_TB_TOWER_FOOT_01.glb` | 6 × 6 × 高さ 12.55（底 z −14 → 頂 z −1.45 = 塔の根元。下の約 5 m は雲の中）| 4（塔 2 本 × 橋 2 本）| 無し（同上）|
+
+設定（2 通り = 別の行）:
+
+| いつ | 設定 | 面数 | 文 |
+|---|---|---|---|
+| **今（無料の設定）**| Prism 3.1 / Text to 3D か画 1 枚からの Image to 3D / 質 = preview / PBR なし / Multi-view なし / GLB | 上限を掛けられない = 置いたら CC が数える（多すぎたら CC は減らさず、Ric に出し直しを頼む）| 下の「無料の設定の文」= 形だけを短く（鋭い角・平らな面・比 ≤ 4・足元の板なし）。色と石積みの目は UE の橋脚の材を掛けて揃える = **形が出れば使える** |
+| **後で（有料の設定で作り直す）**| Prism 3.1 / Text to 3D か Image to 3D / Texture Ultra・Mesh Ultra / Material = PBR・Remove shadows ON / Smart Low-Poly ON / GLB | E20 = 12,000・E21 = 8,000 | 下の「作り直しの文」= 彫りの帯・風化まで。**同じ名前へ上書き**（鍵は同じ = 置き換えるだけで差し替わる）|
+
+- 比（長辺 ÷ 短辺）: E20 = 18 ÷ 10 = 1.8・E21 = 12.55 ÷ 6 = 2.1（どちらも ≤ 4）。
+- 🔴 置いたら CC が測る: 面数・寸法の比（箱との倍率 0.80〜1.25）・頂が平ら（台と塔が載る）・底が平ら・足元に板が無い・向き。外れたら棚に置くだけで、箱のまま残す。当たりは付けない。
+- 置くのは CC が止まっているとき。置き場のフォルダは今ある `assets/ai_models/core_conquest/bridge/`。
+- 代わりの手（部品を頼まない）: 棚の橋脚の組 #40 基部・#42 軸・#43 柱頭を当てる（E21 には合う見込み・E20 の幅 18 m の塊には合わない）。
+
+```text
+E20 CC_TB_APRON_PIER_01 — 無料の設定の文（Prism 3.1・preview・PBR なし）
+A massive stone bridge abutment: one solid rectangular masonry block, one and a half times as wide as it is tall and a little more than half as deep as it is wide;
+the walls lean slightly inward toward the top; three thick flat buttresses on each long side; one plain flat projecting course along the top edge;
+built of large rectangular stone blocks with straight deep joints; pale grey-violet stone;
+sharp corners, flat planar faces, straight edges, not rounded, not melted;
+flat top and flat bottom; no ground plate, no base slab, no floor under it;
+no arches, no holes, no metal, no glow, no crystals;
+single solid object, game asset
+```
+
+```text
+E21 CC_TB_TOWER_FOOT_01 — 無料の設定の文（Prism 3.1・preview・PBR なし）
+A single square stone tower footing: one solid square masonry pier, twice as tall as it is wide, the walls leaning slightly inward toward the top;
+one plain flat projecting course around the top edge; a shallow recessed panel on each of the four faces;
+built of large rectangular stone blocks with straight deep joints; pale grey-violet stone;
+sharp corners, flat planar faces, straight edges, not rounded, not melted;
+flat square top and flat bottom; no ground plate, no base slab, no floor under it;
+no arches, no holes, no metal, no glow, no crystals;
+single solid object, game asset
+```
+
+```text
+E20 CC_TB_APRON_PIER_01 — 作り直しの文（有料の設定・Ultra・PBR・Smart Low-Poly 12,000）
+Massive stone abutment of a monumental drawbridge that carries a loading platform: one solid rectangular masonry block, one and a half times as wide as tall and a little more than half as deep as wide, with battered walls that lean slightly inward toward the top;
+three thick flat buttresses on each long side, each ending below a heavy projecting cornice course; a band of angular geometric relief carved under the cornice so that the platform above appears to grow out of it;
+large ashlar blocks with deep joints; pale grey-violet stone (light lavender-grey, not dark), darker and weathered toward the bottom;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+flat top and flat bottom; all faces finished; no ground plate or base slab;
+no arches, no openings, no metal, no glowing parts, no crystals;
+single object, game asset, PBR, no baked shadows
+```
+
+```text
+E21 CC_TB_TOWER_FOOT_01 — 作り直しの文（有料の設定・Ultra・PBR・Smart Low-Poly 8,000）
+Square stone footing of a tall drawbridge tower: one solid square masonry pier, twice as tall as wide, with battered walls that lean slightly inward toward the top and a heavy projecting cornice course at the top carrying a band of angular geometric relief;
+a tall shallow recessed panel carved on each face; large ashlar blocks with deep joints;
+pale grey-violet stone (light lavender-grey, not dark), darker and weathered toward the bottom;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+flat square top and flat bottom so that the tower stacks on it; all faces finished; no ground plate or base slab;
+no metal, no glowing parts, no crystals;
+single object, game asset, PBR, no baked shadows
+```
 
 ## 000. 🔴 今夜の発注（v17・2026-11-25・docs/80 13.20 ②⑤ = 明日 Fable が当てる物）
 

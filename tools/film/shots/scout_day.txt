@@ -1,6 +1,6 @@
 # 下見（昼）: 1 秒ごとのキーの位置の枚だけを見る（frame 0・24・48 …）。ブラーなし・等速
 include | _common.txt
-include | _day.txt
+include | _morning.txt
 name | scout_day
 frames | 97
 ease | 0
