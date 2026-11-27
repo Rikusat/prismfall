@@ -1,0 +1,2261 @@
+{
+ "version": 2,
+ "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。",
+ "language": "世界 = 機体と光と結晶と石・雲に浮かぶ遺跡。結晶 = 澄んだ硬い響き / 光とエネルギー = 柔らかい唸りと伸び / 石と橋 = 重く低い / HUD = 短く小さく澄んだ。耳に刺さる高い音・長く尾を引く音を避ける。長さ = 当たりの手応え 80〜150 ms・発砲 100〜180 ms・技の発動 300〜600 ms・大技 600〜1200 ms。溜め → 動き → 余韻。",
+ "sounds": [
+  {
+   "name": "shot_assault",
+   "label": "主射撃（アサルト・パルス砲）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 9000,
+   "intent": "速い連射 8 発/秒 = 短く明るい光の弾。連打で疲れない",
+   "design": {
+    "layers": [
+     {
+      "id": "ion-blaster-shot",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機の主射撃の 1 発が出た（AddShot = 手元の見せ弾と同じ刻み・押している間 8 発/秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 130,
+   "rate_hz": 8,
+   "jitter": {
+    "pitch_pct": 3,
+    "vol_db": 1.0
+   },
+   "max_conc": 3,
+   "lang": "none"
+  },
+  {
+   "name": "shot_defender",
+   "label": "主射撃（ディフェンダー・重砲）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8000,
+   "intent": "重い 1 発 1.25 発/秒 = 低い胴の押し出し",
+   "design": {
+    "layers": [
+     {
+      "id": "plasma-cannon-shot",
+      "durationSec": "$len",
+      "params": {
+       "weight": 0.8
+      }
+     }
+    ]
+   },
+   "event": "同じ（重砲・1.25 発/秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 200,
+   "rate_hz": 1.25,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.8
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "shot_support",
+   "label": "主射撃（サポート・ニードル）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 9500,
+   "intent": "細い速射 6 発/秒 = 針のように細く澄んだ光",
+   "design": {
+    "layers": [
+     {
+      "id": "optical-pulse-snap",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "同じ（ニードル・6 発/秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 120,
+   "rate_hz": 6,
+   "jitter": {
+    "pitch_pct": 3,
+    "vol_db": 1.0
+   },
+   "max_conc": 3,
+   "lang": "none"
+  },
+  {
+   "name": "shot_operator",
+   "label": "主射撃（オペレーター・誘導ダート 3 発）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 9000,
+   "intent": "3 つの小さな光が続けて出る = 3 連の刻み",
+   "design": {
+    "layers": [
+     {
+      "id": "prism-laser-triple",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "同じ（誘導ダート 3 発の束・1 束/秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 200,
+   "rate_hz": 1,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.8
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "shot_jammer",
+   "label": "主射撃（ジャマー・アーク散弾）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8500,
+   "intent": "扇に開く火花 = 電弧のはぜる音",
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": "$len",
+      "params": {
+       "density": 0.7
+      }
+     }
+    ]
+   },
+   "event": "同じ（アーク散弾 6 粒・2 発/秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 160,
+   "rate_hz": 2,
+   "jitter": {
+    "pitch_pct": 3,
+    "vol_db": 1.0
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "decoy_shot",
+   "label": "分身の弾（味方の分身だけ）",
+   "cat": 0,
+   "group": "shot",
+   "pri": 3,
+   "target_lufs": -28,
+   "lpf_hz": 8000,
+   "intent": "本体の弾より細く軽い同じ系統 = 分身が撃っていると分かる",
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": "$len",
+      "params": {
+       "density": 0.45
+      },
+      "macros": {
+       "pitchShift": 5,
+       "distance": 0.35
+      }
+     }
+    ]
+   },
+   "event": "味方の分身が撃った（本体の弾と同じ刻み・分身 1 体ずつ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 120,
+   "rate_hz": 2,
+   "world": {
+    "near_m": 5,
+    "far_m": 45
+   },
+   "jitter": {
+    "pitch_pct": 4,
+    "vol_db": 1.5
+   },
+   "max_conc": 6,
+   "lang": "none"
+  },
+  {
+   "name": "hit_dealt",
+   "label": "当てた",
+   "cat": 0,
+   "group": "hit",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 9000,
+   "intent": "短く小さい硬い刻み（8 回/秒まで重なっても疲れない）",
+   "design": {
+    "layers": [
+     {
+      "id": "armor-chip-confirms-contact",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機の与ダメが増えた（サーバーの当たりが届いた刻み・0.06 秒に 1 回まで）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 120,
+   "rate_hz": 8,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 1.0
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "hit_taken",
+   "label": "当てられた",
+   "cat": 0,
+   "group": "hit",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 7000,
+   "intent": "自分の被弾 = 低く鈍い衝撃（当てた音と逆の質・埋もれない）",
+   "design": {
+    "layers": [
+     {
+      "id": "energy-shield-direct-body-impact",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3,
+       "size": 0.7
+      }
+     }
+    ]
+   },
+   "event": "自機の HP が減った（0.08 秒に 1 回まで）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 150,
+   "rate_hz": 6,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "kill",
+   "label": "撃破",
+   "cat": 1,
+   "group": "hit",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 9500,
+   "intent": "相手が砕けた = 澄んだガラスの封",
+   "design": {
+    "layers": [
+     {
+      "id": "arcade-elimination-glass-grit-seal",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機の撃破の数が増えた",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 280,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "crystal"
+  },
+  {
+   "name": "killed",
+   "label": "倒された",
+   "cat": 1,
+   "group": "hit",
+   "pri": 1,
+   "target_lufs": -19,
+   "lpf_hz": 7500,
+   "intent": "自機が砕ける + 暗転へ沈む",
+   "design": {
+    "layers": [
+     {
+      "id": "glass-wall-collapse",
+      "durationSec": "$len"
+     },
+     {
+      "id": "low-sweep-into-black",
+      "durationSec": "$len",
+      "gain": 0.5
+     }
+    ]
+   },
+   "event": "自機が倒れた（bDead が立った）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 850,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "wall_push",
+   "label": "進む壁 押し出す（ディフェンダー Q）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "溜め → 結晶の壁が床を擦って進む",
+   "design": {
+    "layers": [
+     {
+      "id": "frosted-pond-ice-debris-shifted-under-load",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3
+      }
+     }
+    ]
+   },
+   "event": "進む壁が出た（ディフェンダー Q = 壁のアクタの進み始め WaveT0・14 m/s で最長 22 m = 1.57 秒・止まる所は wall_set）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 700,
+   "world": {
+    "near_m": 8,
+    "far_m": 60
+   },
+   "jitter": {
+    "pitch_pct": 1.5,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "crystal_grow",
+   "label": "壁が止まって固まる",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 9000,
+   "intent": "結晶が生え切る = 澄んだ硬い響き",
+   "design": {
+    "layers": [
+     {
+      "id": "frost-spell-cast",
+      "durationSec": "$len"
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "offsetSec": 0.0,
+      "gain": 0.6
+     }
+    ]
+   },
+   "event": "壁が固まった（止まって 0.25 秒 = SolidTime・弾と機体を止め始める）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "world": {
+    "near_m": 8,
+    "far_m": 60
+   },
+   "jitter": {
+    "pitch_pct": 1.5,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "crystal"
+  },
+  {
+   "name": "crystal_break",
+   "label": "壁の節が割れる",
+   "cat": 0,
+   "group": "skill",
+   "pri": 3,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "intent": "結晶の節が割れる = 硬く澄んだ割れ",
+   "design": {
+    "layers": [
+     {
+      "id": "crevasse-ice-break",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "壁の節が 1 つ割れた（Mask のビットが消えた）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 420,
+   "world": {
+    "near_m": 6,
+    "far_m": 60
+   },
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 1.0
+   },
+   "max_conc": 4,
+   "lang": "crystal"
+  },
+  {
+   "name": "wall_fade",
+   "label": "壁が崩れる（8 秒の寿命）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 3,
+   "target_lufs": -25,
+   "lpf_hz": 8000,
+   "intent": "結晶がほどけて落ちる（割れより柔らかい）",
+   "design": {
+    "layers": [
+     {
+      "id": "ice-chip-fallout",
+      "durationSec": "$len",
+      "macros": {
+       "distance": 0.3
+      }
+     }
+    ]
+   },
+   "event": "壁が寿命で消えた（EndTime・節が残ったまま）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 600,
+   "world": {
+    "near_m": 6,
+    "far_m": 45
+   },
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 1.0
+   },
+   "max_conc": 2,
+   "lang": "crystal"
+  },
+  {
+   "name": "canopy",
+   "label": "天蓋（ディフェンダー E）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "六角の面の半球が開く = 盾の立ち上がり",
+   "design": {
+    "layers": [
+     {
+      "id": "isolated-shield-projector-startup",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "天蓋が出た（ディフェンダー E = 区画 3・5 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 600,
+   "world": {
+    "near_m": 8,
+    "far_m": 55
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "anchor_field",
+   "label": "アンカーフィールド（ディフェンダー F）",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 7000,
+   "intent": "大技 = 重い格子が床に落ちて相手を縫い止める（低い唸り）",
+   "design": {
+    "layers": [
+     {
+      "id": "gravity-field-collapse",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -4,
+       "size": 0.8
+      }
+     }
+    ]
+   },
+   "event": "アンカーフィールドが出た（ディフェンダー F = 区画 2・6 秒・効きは即座）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1000,
+   "world": {
+    "near_m": 10,
+    "far_m": 80
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "stone"
+  },
+  {
+   "name": "barrier_on",
+   "label": "バリア 入（ディフェンダー右クリック）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 9000,
+   "intent": "小さな六角の板が立つ = 硬い板のはまる音",
+   "design": {
+    "layers": [
+     {
+      "id": "ceramic-shield-frame-connects",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "バリアが入った（右クリック = AltOn の変わり目）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 320,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.5
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "barrier_off",
+   "label": "バリア 切",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -25,
+   "lpf_hz": 8500,
+   "intent": "板が退く（入の逆）",
+   "design": {
+    "layers": [
+     {
+      "id": "ceramic-shield-frame-loses-power",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "バリアが切れた（離した・EN 切れ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 350,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.5
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "rush",
+   "label": "ブレードラッシュ（アサルト Q）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "0.35 秒で 22 m の突進 = 光の刃の振り抜き",
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-swing",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "突進の立ち上がり（アサルト Q = 運動の DashT が 0 → 正・0.35 秒で 22 m）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 380,
+   "world": {
+    "near_m": 6,
+    "far_m": 45
+   },
+   "jitter": {
+    "pitch_pct": 1.5,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "armor_break",
+   "label": "アーマーブレイク（アサルト E）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "砲口に橙赤の刃の光が灯る",
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-ignite",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "アーマーブレイクを使った（アサルト E = 6 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "impact",
+   "label": "ゲートインパクト（アサルト F）",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 7000,
+   "intent": "大技 = 溜め → 床を走る衝撃の波 → 欠片が落ちる",
+   "design": {
+    "layers": [
+     {
+      "id": "close-concussion-wave"
+     },
+     {
+      "id": "masonry-dust-blast",
+      "durationSec": "$len",
+      "offsetSec": 0.02,
+      "gain": 0.5
+     }
+    ]
+   },
+   "event": "ゲートインパクト（アサルト F = 衝撃の輪 区画 5 が出た・効きは即座 = 溜めは置かない）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 900,
+   "world": {
+    "near_m": 10,
+    "far_m": 80
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "stone"
+  },
+  {
+   "name": "scope_in",
+   "label": "スコープ 入（アサルト右クリック）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 9000,
+   "intent": "像が寄る = 光学の寄り",
+   "design": {
+    "layers": [
+     {
+      "id": "macro-zoom-in-focus",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "スコープが入った（右クリック = 画角の寄り 0.12 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 300,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "scope_out",
+   "label": "スコープ 切",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -25,
+   "lpf_hz": 9000,
+   "intent": "像が引く（入の逆）",
+   "design": {
+    "layers": [
+     {
+      "id": "short-zoom-out-whoosh",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "スコープが切れた（画角の戻り 0.10 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 300,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "beam_repair",
+   "label": "リペアビーム（サポート Q）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 9000,
+   "intent": "緑の帯が味方に繋がる = 柔らかく伸びる癒しの光",
+   "design": {
+    "layers": [
+     {
+      "id": "healing-spell-bloom",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "リペアビームが繋がった（サポート Q）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 550,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "beam_stun",
+   "label": "スタンビーム（サポート E）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "琥珀の帯が相手を掴む + 電気が走る",
+   "design": {
+    "layers": [
+     {
+      "id": "tractor-beam-grab",
+      "durationSec": "$len"
+     },
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.2,
+      "offsetSec": 0.05,
+      "gain": 0.45
+     }
+    ]
+   },
+   "event": "スタンビームが繋がった（サポート E）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "recovery_field",
+   "label": "リカバリーフィールド（サポート F）",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 8500,
+   "intent": "大技 = 床に緑の輪が開き、上がる光（温かく広がる和音）",
+   "design": {
+    "layers": [
+     {
+      "id": "healing-spell-bloom",
+      "fitSec": "$len"
+     },
+     {
+      "id": "rune-puzzle-solved",
+      "offsetSec": 0.2,
+      "gain": 0.5,
+      "durationSec": 0.75
+     }
+    ]
+   },
+   "event": "リカバリーフィールドが出た（サポート F = 区画 1・8 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 950,
+   "world": {
+    "near_m": 10,
+    "far_m": 70
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "energy"
+  },
+  {
+   "name": "road",
+   "label": "マジックディメンション（サポート右クリック）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 9000,
+   "intent": "まっすぐな光の道が前へ伸びる",
+   "design": {
+    "layers": [
+     {
+      "id": "blink-teleport",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "マジックディメンションの道が出た（右クリック = 区画 6・効き始め +250 ms = 溜め）",
+   "head_ms": 0,
+   "windup_ms": 250,
+   "len_ms": 420,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "scan",
+   "label": "リコンスキャン（オペレーター Q）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "床を広がる 1 本の波面 = 走査の鳴り",
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "リコンスキャンを使った（オペレーター Q・5 秒見せる）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "drone",
+   "label": "追尾ドローン（オペレーター E）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "小さな機影が射出される",
+   "design": {
+    "layers": [
+     {
+      "id": "survey-drone-bay-connects",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "追尾ドローンが出た（オペレーター E）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "ray_warn",
+   "label": "サテライトレイ 前触れ（オペレーター F）",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -20,
+   "lpf_hz": 7500,
+   "intent": "大技の溜め 1.5 秒 = 上がり続ける充電（落ちる時刻が音で読める）",
+   "design": {
+    "layers": [
+     {
+      "id": "capacitor-charge-up",
+      "fitSec": "$len"
+     }
+    ]
+   },
+   "event": "サテライトレイの前触れが出た（オペレーター F = 区画 4・溜め 1.5 秒 = RayWindupSec・終わりで着弾）",
+   "head_ms": 0,
+   "windup_ms": 1500,
+   "len_ms": 1450,
+   "world": {
+    "near_m": 10,
+    "far_m": 100
+   },
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "ray_land",
+   "label": "サテライトレイ 着弾",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 7500,
+   "intent": "縦の光の面が落ちる + 結晶の欠片",
+   "design": {
+    "layers": [
+     {
+      "id": "arcade-pulse-launcher-world-space-charge-release",
+      "durationSec": "$len"
+     },
+     {
+      "id": "crevasse-ice-break",
+      "durationSec": 0.5,
+      "offsetSec": 0.05,
+      "gain": 0.4
+     }
+    ]
+   },
+   "event": "サテライトレイの着弾（前触れの区画 4 の EndTime）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 900,
+   "world": {
+    "near_m": 10,
+    "far_m": 100
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "fly_up",
+   "label": "飛ぶ（オペレーター右クリック 入）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8500,
+   "intent": "推進が立ち上がる",
+   "design": {
+    "layers": [
+     {
+      "id": "power-core-spool-up",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "飛行が入った（右クリック = 運動の bFlying 0 → 1・上がるのは 10 m/s で 12 m まで）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "fly_down",
+   "label": "降りる（着地）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8500,
+   "intent": "推進が落ちて足が着く",
+   "design": {
+    "layers": [
+     {
+      "id": "soft-servo-work-arm-loses-power",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "飛行が切れた（着地 = bFlying 1 → 0）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "fly_loop",
+   "label": "飛んでいる間（ループ）",
+   "cat": 0,
+   "group": "loop",
+   "pri": 5,
+   "target_lufs": -30,
+   "lpf_hz": 6000,
+   "loop": true,
+   "intent": "浮いている間の柔らかい唸り（自機だけ）",
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "macros": {
+       "pitchShift": -7,
+       "distance": 0.3
+      }
+     }
+    ]
+   },
+   "event": "飛んでいる間（自機だけ・ループ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "fly_low",
+   "label": "EN が切れた = 着地を指す",
+   "cat": 1,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "intent": "力が尽きた知らせ（短い下がる音）",
+   "design": {
+    "layers": [
+     {
+      "id": "mana-depleted-note",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "飛行の EN が切れた = 着地の場所を指す時間に入った（猶予の始まり）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "decoy_out",
+   "label": "影分身（ジャマー Q）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "分かれる瞬間の屈折の揺らぎ",
+   "design": {
+    "layers": [
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "影分身を出した（ジャマー Q = 分身 2 体・6 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "decoy_pop",
+   "label": "分身が割れる",
+   "cat": 0,
+   "group": "skill",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 9000,
+   "intent": "像が弾けて消える",
+   "design": {
+    "layers": [
+     {
+      "id": "portal-snap-closed",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "味方の分身が割れた（味方の器の分身の数が減った）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 300,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "jam_pulse",
+   "label": "ジャミングパルス（ジャマー E）",
+   "cat": 0,
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "紫の波面が広がって相手の技を封じる = 乱れた電気の波",
+   "design": {
+    "layers": [
+     {
+      "id": "decommissioned-conduit-arc",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "ジャミングパルスを使った（ジャマー E = r 16 m の敵を 3 秒封印）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "mirage",
+   "label": "ミラージュ（ジャマー F）",
+   "cat": 0,
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 8500,
+   "intent": "大技 = 6 体の像が扇に開いて本体が消える（揺らぐ光の広がり）",
+   "design": {
+    "layers": [
+     {
+      "id": "portal-unfold",
+      "durationSec": "$len"
+     },
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": 0.6,
+      "offsetSec": 0.12,
+      "gain": 0.6
+     }
+    ]
+   },
+   "event": "ミラージュを使った（ジャマー F = 分身 6 体が扇に出る・本体は 6 秒 透明 + 加速）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1000,
+   "world": {
+    "near_m": 10,
+    "far_m": 70
+   },
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 2,
+   "lang": "energy"
+  },
+  {
+   "name": "cloak_on",
+   "label": "透明 入（ジャマー右クリック）",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8500,
+   "intent": "体が光に溶ける",
+   "design": {
+    "layers": [
+     {
+      "id": "thin-shield-dissolve",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "透明が入った（右クリック = AltOn の変わり目）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 400,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "cloak_off",
+   "label": "透明 切",
+   "cat": 0,
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -24,
+   "lpf_hz": 8500,
+   "intent": "体が戻る",
+   "design": {
+    "layers": [
+     {
+      "id": "blink-teleport",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3
+      }
+     }
+    ]
+   },
+   "event": "透明が切れた（離した・撃った・受けた・EN 切れ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 260,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "boost",
+   "label": "ブースト",
+   "cat": 0,
+   "group": "move",
+   "pri": 3,
+   "target_lufs": -25,
+   "lpf_hz": 8000,
+   "intent": "推進の吹き出し（短く・連打しても重くない）",
+   "design": {
+    "layers": [
+     {
+      "id": "plasma-vent-hiss",
+      "durationSec": "$len"
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": "$len",
+      "gain": 0.4
+     }
+    ]
+   },
+   "event": "ブーストを使い始めた（計器が減り始め・0.5 秒あける）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 320,
+   "rate_hz": 2,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.8
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "stunned",
+   "label": "麻痺した（自機）",
+   "cat": 0,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "動きが止まる = 機械が止まる + 電気",
+   "design": {
+    "layers": [
+     {
+      "id": "robot-motor-stall",
+      "durationSec": "$len"
+     },
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.3,
+      "gain": 0.4,
+      "macros": {
+       "pitchShift": -2
+      }
+     }
+    ]
+   },
+   "event": "自機が麻痺した（状態のビット 1 が立った）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "sealed",
+   "label": "封印された（自機）",
+   "cat": 0,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "技が閉じられる = 錠がかかる",
+   "design": {
+    "layers": [
+     {
+      "id": "habitat-airlock-bolt-retracting",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機が封印された（状態のビット 4）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "slowed",
+   "label": "減速した（自機）",
+   "cat": 0,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "力が抜けて回りが落ちる",
+   "design": {
+    "layers": [
+     {
+      "id": "deep-habitat-air-mixer-loses-power",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機が減速した（状態のビット 2 = アンカー・スタンの前段）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "armor_broken",
+   "label": "破甲を受けた（自機）",
+   "cat": 0,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8500,
+   "intent": "装甲にひびが入る",
+   "design": {
+    "layers": [
+     {
+      "id": "armor-break-dry-crack-and-scrape",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機が破甲を受けた（状態のビット 8）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 320,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "tracked",
+   "label": "張り付かれた / 印が付いた（自機）",
+   "cat": 1,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 8000,
+   "intent": "見られている = 捕捉の 2 連の知らせ",
+   "design": {
+    "layers": [
+     {
+      "id": "radar-hard-lock-warning-dry-double-burst",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "自機が見られている（SeenBits = 印 か ドローンが張り付いた が立った）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 400,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "ult_ready",
+   "label": "奥の手がたまった",
+   "cat": 1,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 9000,
+   "intent": "いちばん珍しい合図 = 澄んだ上がる響き（虹の走りと同じ 1 つの事）",
+   "design": {
+    "layers": [
+     {
+      "id": "rune-puzzle-solved",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "奥の手のたまりが 100 になった",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 600,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "respawn",
+   "label": "復帰した",
+   "cat": 1,
+   "group": "state",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 9000,
+   "intent": "機体が立ち上がる = 準備ができた",
+   "design": {
+    "layers": [
+     {
+      "id": "atmosphere-status-ready",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "復帰した（bDead が 1 → 0）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "cap_tick",
+   "label": "制圧 進む（10% ごと）",
+   "cat": 1,
+   "group": "cap",
+   "pri": 3,
+   "target_lufs": -27,
+   "lpf_hz": 9000,
+   "intent": "小さな刻み（何度も鳴る）",
+   "design": {
+    "layers": [
+     {
+      "id": "score-relay-hit-tick"
+     }
+    ]
+   },
+   "event": "自チームの制圧の進みが 10% 進んだ",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 60,
+   "rate_hz": 1,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "none"
+  },
+  {
+   "name": "cap_taken",
+   "label": "制圧 取った",
+   "cat": 1,
+   "group": "cap",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 9000,
+   "intent": "取った = 上がる和音",
+   "design": {
+    "layers": [
+     {
+      "id": "quest-completed-chime",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "コアかサブ拠点の持ち主が自チームになった",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 600,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "cap_lost",
+   "label": "制圧 取られた",
+   "cat": 1,
+   "group": "cap",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 8500,
+   "intent": "取られた = 遠ざかって下がる",
+   "design": {
+    "layers": [
+     {
+      "id": "scanner-target-beyond-range",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "持ち主が自チームでなくなった（取られた・中立になった）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 600,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "endgame_warn",
+   "label": "終盤の予告（4:40）",
+   "cat": 1,
+   "group": "match",
+   "pri": 2,
+   "target_lufs": -19,
+   "lpf_hz": 8000,
+   "intent": "琥珀の帯 = 2 回の知らせ",
+   "design": {
+    "layers": [
+     {
+      "id": "panel-advisory-warning-two-hardware-beeps",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "終盤の 20 秒前（4:40）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 480,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "bridge",
+   "label": "可動橋が倒れ始めた（知らせ）",
+   "cat": 1,
+   "group": "match",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 6500,
+   "intent": "石と橋 = 重く低い鐘",
+   "design": {
+    "layers": [
+     {
+      "id": "mechanical-warning-bell-sharp-trip",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -7,
+       "size": 0.8
+      }
+     }
+    ]
+   },
+   "event": "可動橋が倒れ始めた（BridgeFallTime が立った = 5:00）= 知らせ",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 900,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "stone"
+  },
+  {
+   "name": "countdown",
+   "label": "秒読み（5〜1・始まり）",
+   "cat": 1,
+   "group": "match",
+   "pri": 2,
+   "target_lufs": -21,
+   "lpf_hz": 9000,
+   "intent": "澄んだ短い刻み",
+   "design": {
+    "layers": [
+     {
+      "id": "magnetic-rail-ping",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "出撃の秒読み 5〜1 の毎秒 + 始まり（× 1.3）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 180,
+   "rate_hz": 1,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "win",
+   "label": "勝ち",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "target_lufs": -19,
+   "lpf_hz": 9000,
+   "intent": "光が開く",
+   "design": {
+    "layers": [
+     {
+      "id": "clean-title-reveal-with-soft-hit",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "試合が終わった = 勝ち（Phase が Ended・決着の 1 打の後 = 頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1400,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "lose",
+   "label": "負け",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "target_lufs": -19,
+   "lpf_hz": 8000,
+   "intent": "暗く沈む",
+   "design": {
+    "layers": [
+     {
+      "id": "low-sweep-into-black",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "同じ = 負け（頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1300,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "draw",
+   "label": "引き分け",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "target_lufs": -20,
+   "lpf_hz": 8500,
+   "intent": "静かに閉じる",
+   "design": {
+    "layers": [
+     {
+      "id": "delicate-logo-close",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "同じ = 引き分け（頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1050,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "match_end",
+   "label": "決着の瞬間",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 7500,
+   "intent": "試合が決まった 1 打",
+   "design": {
+    "layers": [
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "試合が終わった瞬間（Phase が Ended）= 決着の 1 打",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1200,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "overtime",
+   "label": "延長に入った",
+   "cat": 1,
+   "group": "match",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 8500,
+   "intent": "上がっていく合図",
+   "design": {
+    "layers": [
+     {
+      "id": "data-visualization-rising-accent",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "延長に入った（Phase が Overtime）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 960,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "confirm",
+   "label": "画面の決定",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -24,
+   "lpf_hz": 10000,
+   "intent": "短く小さく澄んだ決定",
+   "design": {
+    "layers": [
+     {
+      "id": "menu-confirm-spring-detent",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "画面の決定（Enter・数字・クリック）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 120,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "hud"
+  },
+  {
+   "name": "ui_back",
+   "label": "画面の戻る",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -25,
+   "lpf_hz": 10000,
+   "intent": "決定より柔らかい戻り",
+   "design": {
+    "layers": [
+     {
+      "id": "menu-cancel-felt-stop",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "画面の戻る（Esc・戻るの枠）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 140,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "hud"
+  },
+  {
+   "name": "ui_move",
+   "label": "画面のなぞる（選んでいる所が変わる）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -30,
+   "lpf_hz": 10000,
+   "intent": "いちばん小さい刻み",
+   "design": {
+    "layers": [
+     {
+      "id": "settings-focus-felt-tick"
+     }
+    ]
+   },
+   "event": "なぞる = マウスの下の枠が変わった",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 40,
+   "rate_hz": 10,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "hud"
+  },
+  {
+   "name": "ui_tick",
+   "label": "値を変える（設定・bot の強さ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -27,
+   "lpf_hz": 10000,
+   "intent": "目盛りの刻み",
+   "design": {
+    "layers": [
+     {
+      "id": "settings-slider-knurled-index"
+     }
+    ]
+   },
+   "event": "値を変えた（設定の + / −・bot の強さ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 40,
+   "rate_hz": 8,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "hud"
+  },
+  {
+   "name": "ui_open",
+   "label": "開く（Tab の得点表・抜ける確かめ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -25,
+   "lpf_hz": 10000,
+   "intent": "板が開く",
+   "design": {
+    "layers": [
+     {
+      "id": "menu-tab-switches-with-rocker",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "開く（Tab の得点表を出した・抜ける確かめを出した）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 140,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "hud"
+  },
+  {
+   "name": "ui_deny",
+   "label": "使えない（再使用中・封印中・EN 切れ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "target_lufs": -23,
+   "lpf_hz": 9000,
+   "intent": "押し返される 2 打",
+   "design": {
+    "layers": [
+     {
+      "id": "menu-unavailable-double-contact",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "使えないキーを押した（再使用中・封印中・麻痺中・EN 切れ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 160,
+   "rate_hz": 4,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "hud"
+  },
+  {
+   "name": "bridge_fall",
+   "label": "可動橋が倒れる動き（距離）",
+   "cat": 0,
+   "group": "world",
+   "pri": 2,
+   "target_lufs": -20,
+   "lpf_hz": 6000,
+   "intent": "石と橋 = 重く低いきしみと唸り",
+   "design": {
+    "layers": [
+     {
+      "id": "stone-cairn-progressive-collapse",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5,
+       "size": 0.9
+      }
+     }
+    ]
+   },
+   "event": "可動橋が倒れ始めた（同じ時刻・橋からの距離）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1800,
+   "world": {
+    "near_m": 20,
+    "far_m": 300
+   },
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "stone"
+  },
+  {
+   "name": "bridge_land",
+   "label": "可動橋が倒れ切る（距離）",
+   "cat": 0,
+   "group": "world",
+   "pri": 1,
+   "target_lufs": -18,
+   "lpf_hz": 6000,
+   "intent": "重い石の着地",
+   "design": {
+    "layers": [
+     {
+      "id": "stone-cairn-fragments-land-below",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3,
+       "size": 0.85
+      }
+     },
+     {
+      "id": "close-concussion-wave",
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": -6
+      }
+     }
+    ]
+   },
+   "event": "可動橋が倒れ切った（BridgeUpFrac が 0 に着いた・倒れ始めから約 20 秒）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1200,
+   "world": {
+    "near_m": 20,
+    "far_m": 300
+   },
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "stone"
+  },
+  {
+   "name": "lantern_on",
+   "label": "ランタンが点く（距離）",
+   "cat": 0,
+   "group": "world",
+   "pri": 3,
+   "target_lufs": -28,
+   "lpf_hz": 8000,
+   "intent": "温かい灯が入る",
+   "design": {
+    "layers": [
+     {
+      "id": "micro-gravity-work-lamp-connects",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "event": "ランタンが点いた（夜になってきた頃・近い灯ごとに少しずらして）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 400,
+   "world": {
+    "near_m": 3,
+    "far_m": 25
+   },
+   "jitter": {
+    "pitch_pct": 3,
+    "vol_db": 1.5
+   },
+   "max_conc": 4,
+   "lang": "energy"
+  },
+  {
+   "name": "lantern_loop",
+   "label": "灯のそば（ループ・距離）",
+   "cat": 0,
+   "group": "loop",
+   "pri": 5,
+   "target_lufs": -36,
+   "lpf_hz": 5000,
+   "loop": true,
+   "intent": "点いた灯の小さな唸り",
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "macros": {
+       "pitchShift": -10,
+       "distance": 0.6
+      }
+     }
+    ]
+   },
+   "event": "点いた灯のそば（ループ・いちばん近い灯までの距離）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "world": {
+    "near_m": 1.5,
+    "far_m": 12
+   },
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "energy"
+  },
+  {
+   "name": "amb_morning",
+   "label": "環境 朝（ループ）",
+   "cat": 0,
+   "group": "amb",
+   "pri": 5,
+   "target_lufs": -38,
+   "lpf_hz": 9000,
+   "loop": true,
+   "intent": "高い空の澄んだ空気",
+   "design": {
+    "layers": [
+     {
+      "id": "high-mountain-crest-air-loop"
+     }
+    ]
+   },
+   "event": "環境 = 空の流れの朝の重み（XGearCCSkyFlow::Weights）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "amb_day",
+   "label": "環境 昼（ループ）",
+   "cat": 0,
+   "group": "amb",
+   "pri": 5,
+   "target_lufs": -38,
+   "lpf_hz": 9000,
+   "loop": true,
+   "intent": "雲の上を渡る昼の風",
+   "design": {
+    "layers": [
+     {
+      "id": "windward-headland-by-day-loop"
+     }
+    ]
+   },
+   "event": "同じ = 昼の重み",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "amb_sunset",
+   "label": "環境 夕焼け（ループ）",
+   "cat": 0,
+   "group": "amb",
+   "pri": 5,
+   "target_lufs": -38,
+   "lpf_hz": 8500,
+   "loop": true,
+   "intent": "夕方の温かい空気",
+   "design": {
+    "layers": [
+     {
+      "id": "rooftop-dusk-air-loop"
+     }
+    ]
+   },
+   "event": "同じ = 夕焼けの重み",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  },
+  {
+   "name": "amb_night",
+   "label": "環境 夜（ループ）",
+   "cat": 0,
+   "group": "amb",
+   "pri": 5,
+   "target_lufs": -38,
+   "lpf_hz": 8000,
+   "loop": true,
+   "intent": "星の下の静かな空気",
+   "design": {
+    "layers": [
+     {
+      "id": "alpine-treeline-after-dusk-loop"
+     }
+    ]
+   },
+   "event": "同じ = 夜の重み",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none"
+  }
+ ]
+}

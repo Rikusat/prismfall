@@ -1,0 +1,24 @@
+{
+ "doc": "お手本の見え（Ric 追記 2026-11-28 06:16）= VFX の完成の目安の動画から読んだ「光り方の速さ・溜め・余韻・重さ」。音の頭・溜め・余韻の長さの目安（CRITERIA.md C10）。🔴 VFX は作らない・今の仮の見た目は変えない。🔴 お手本の音は写さない・切り出さない・ゲームに入れない（読んだのは 10 ms ごとの大きさの数だけ = ffmpeg の astats・音のファイルは作っていない）。",
+ "source": "concept/ref/look_target/look_target_v1.mp4（5.04 秒・1280×720・24 コマ/秒 = 1 コマ 41.7 ms・ステレオの音つき）。コマは Temp の作業場所に抜いた（リポジトリに入れない）。時刻はコマから読んだ = ± 42 ms。",
+ "audio_flow": "お手本の音 = −19〜−24 dB の下地（曲か環境）の上に山。山の前に 2〜6 dB 沈む（1.54〜1.71 秒 −26 → 1.79 秒 −19・2.17 秒 −25 → 2.25 秒 −19・4.25 秒 −23 → 4.38 秒 −15.5）。山の長さ = 100〜250 ms。いちばん大きい山 = 膜を抜ける所（4.29〜4.54 秒・下地より +7 dB）。",
+ "looks": {
+  "shot":    {"label": "発砲（細い弾の筋）", "at": "1.0〜2.2 秒（右下から前へ飛ぶ橙の筋・連射）", "rise_ms": 40, "windup_ms": 0, "body_ms": 60, "tail_ms": 40, "total_ms": 140, "peak_ms": 40, "weight": "軽い", "audio": "山なし（下地の中）"},
+  "hit":     {"label": "着弾（盾・機体に当たる光と火花）", "at": "1.75〜1.92 秒（桃色の当たりの光 → 火花）", "rise_ms": 40, "windup_ms": 0, "body_ms": 80, "tail_ms": 120, "total_ms": 240, "peak_ms": 60, "weight": "中", "audio": "直前に沈む（−26 dB）→ −19 dB"},
+  "explode": {"label": "撃破の爆発（白から橙の放射 → 紫の残光）", "at": "2.17〜2.50 秒（直前 2.04〜2.17 秒に弾の筋）", "rise_ms": 80, "windup_ms": 0, "body_ms": 80, "tail_ms": 170, "total_ms": 330, "peak_ms": 100, "weight": "重い", "audio": "直前に沈む（−25 dB）→ −19 dB の山 約 170 ms"},
+  "deploy":  {"label": "盾（半球）の展開（小さな光が育つ → 白く膨らむ → 六角の殻に落ち着く → 残る）", "at": "2.79〜3.25 秒", "rise_ms": 210, "windup_ms": 210, "body_ms": 170, "tail_ms": 80, "total_ms": 460, "peak_ms": 300, "weight": "中", "audio": "3.08 秒に小さな山（−19.8 dB）"},
+  "boost":   {"label": "推進の筋が強まる（ブースト）", "at": "3.58〜3.75 秒", "rise_ms": 40, "windup_ms": 0, "body_ms": 170, "tail_ms": 80, "total_ms": 290, "peak_ms": 100, "weight": "中", "audio": "−18 → −17 dB・約 170 ms"},
+  "pass":    {"label": "大きな光の膜を抜ける（いちばん大きい光の通過）", "at": "4.29〜4.62 秒", "rise_ms": 40, "windup_ms": 0, "body_ms": 120, "tail_ms": 200, "total_ms": 360, "peak_ms": 120, "weight": "重い", "audio": "直前に沈む（−23 dB）→ −15.5 dB（いちばん大きい山・約 250 ms）"},
+  "ult":     {"label": "大技（お手本に無い = 撃破の爆発の 2 倍を推しの目安にした）", "at": "—", "rise_ms": 80, "windup_ms": 0, "body_ms": 160, "tail_ms": 420, "total_ms": 660, "peak_ms": 150, "weight": "いちばん重い", "audio": "—（推し: 直前に環境を少し下げる = お手本の「沈む」）"},
+  "field":   {"label": "場の光（塔の光の輪・灯・空）", "at": "全編（ゆっくり回る・持続）", "rise_ms": 0, "windup_ms": 0, "body_ms": 0, "tail_ms": 0, "total_ms": 0, "peak_ms": 0, "weight": "軽い", "audio": "下地 −21〜−23 dB（持続）"}
+ },
+ "map": {
+  "shot": ["shot_assault", "shot_defender", "shot_support", "shot_operator", "shot_jammer", "decoy_shot"],
+  "hit": ["hit_dealt", "hit_taken", "crystal_break", "decoy_pop", "stunned", "sealed", "slowed", "armor_broken", "tracked"],
+  "explode": ["kill", "killed", "wall_fade", "bridge_land"],
+  "deploy": ["canopy", "crystal_grow", "barrier_on", "decoy_out", "cloak_on", "road", "scan", "drone", "beam_repair", "beam_stun", "armor_break", "jam_pulse", "lantern_on"],
+  "boost": ["boost", "rush", "fly_up", "wall_push"],
+  "ult": ["impact", "anchor_field", "recovery_field", "ray_land", "mirage"],
+  "field": ["amb_morning", "amb_day", "amb_sunset", "amb_night", "lantern_loop", "fly_loop"]
+ }
+}

@@ -1,0 +1,290 @@
+# -*- coding: utf-8 -*-
+"""新しい効果音を Lumina SFX で書き出し、大きさを種類ごとに揃えて assets/audio/cc/new/ に置く。
+
+流れ（1 つの音ごと）:
+  1. data/audio/cc_sfx_specs.json の design を Lumina の remix.mjs --spec に渡して WAV を書き出す（種は Lumina の既定 = 同じ設計なら同じ音）。
+  2. 高域を切る（lpf_hz・耳に刺さる音を避ける）。ループは輪のまま切る（つなぎ目を壊さない）。
+  3. 鳴っている所の K 重みの大きさを target_lufs へ合わせる。真の最大が上限（pri 1〜2 = −1 dBTP / ほか −3 dBTP）を越えるなら、上限まで下げて「足りない dB」を書く。
+  4. 16 ビットの WAV（44.1 kHz・モノ）で書く。突合の表 data/audio/cc_sfx_manifest.json に sha256・大きさ・設計の sha256・使った録音を書く。
+🔴 Node は 22.12 以上を要る。既定 = C:/Program Files/nodejs/node.exe（Ric の指示 = フルパスで呼ぶ・PC の PATH と nvm は触らない）。足りなければ止まる。
+🔴 失敗した音を飛ばして続けない（1 つでも失敗 = 終わりのコード 1・表は書かない）。
+
+使い方:
+  py -3 -X utf8 tools/audio/xgear_sfx_render.py              全部
+  py -3 -X utf8 tools/audio/xgear_sfx_render.py --only a,b   一部（表は前の行を残して書き換える）
+  py -3 -X utf8 tools/audio/xgear_sfx_render.py --check      書き出さずに、置いてある WAV を表と突き合わせる
+  py -3 -X utf8 tools/audio/xgear_sfx_render.py --listen     聴く用のフォルダ（前 → 新の順の番号つき）も作る
+"""
+import argparse
+import hashlib
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import butter, sosfilt
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from xgear_sfx_measure import kweight, lufs_integrated, resample_poly, SIL  # noqa: E402
+
+DEF_NODE = os.environ.get("XGEAR_NODE", r"C:\Program Files\nodejs\node.exe")
+DEF_LUMINA = os.environ.get("XGEAR_LUMINA", os.path.join(os.path.expanduser("~"), ".claude", "skills", "lumina-sfx"))
+SPECS = os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json")
+MANIFEST = os.path.join(ROOT, "data", "audio", "cc_sfx_manifest.json")
+OUT_NEW = os.path.join(ROOT, "assets", "audio", "cc", "new")
+OUT_OLD = os.path.join(ROOT, "assets", "audio", "cc", "old")
+OUT_LISTEN = os.path.join(ROOT, "assets", "audio", "cc", "listen")
+
+
+def sha256_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def node_version_ok(node):
+    try:
+        v = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        return False, f"起動できない: {e}"
+    try:
+        major, minor = [int(x) for x in v.lstrip("v").split(".")[:2]]
+    except ValueError:
+        return False, f"版が読めない: {v}"
+    return (major, minor) >= (22, 12), v
+
+
+def loudness_k(y, fs):
+    ab = np.abs(y)
+    on = np.nonzero(ab >= SIL)[0]
+    if len(on) == 0:
+        return None
+    seg = kweight(y, fs)[on[0]:on[-1] + 1]
+    return -0.691 + 10 * math.log10(max(float(np.mean(seg ** 2)), 1e-20))
+
+
+def true_peak_db(y):
+    return 20 * math.log10(max(float(np.abs(resample_poly(y, 4, 1)).max()), 1e-12))
+
+
+def limit(y, fs, ceil_db, max_red_db=6.0, release_s=0.06, look_s=0.0015):
+    """先読みのリミッター: 真の最大（4 倍で読む）を ceil_db へ。下げるのは最大 max_red_db まで（それ以上は音を潰す = 呼ぶ側が足りない dB として書く）。"""
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    c = 10 ** (ceil_db / 20)
+    up = np.abs(resample_poly(y, 4, 1))
+    env = up[: 4 * len(y)].reshape(-1, 4).max(axis=1)
+    need = np.maximum(np.minimum(1.0, c / np.maximum(env, 1e-12)), 10 ** (-max_red_db / 20))
+    L = max(1, int(look_s * fs))
+    g = minimum_filter1d(need, size=2 * L + 1, mode="nearest")
+    a = 1.0 - math.exp(-1.0 / (release_s * fs))
+    gs = np.empty_like(g)
+    cur = 1.0
+    for i in range(len(g)):
+        cur = min(g[i], cur + (1.0 - cur) * a)
+        gs[i] = cur
+    gs = uniform_filter1d(gs, size=max(1, int(0.001 * fs)), mode="nearest")   # 1 ms でなめらかに（下げ方の角でプチ音を作らない）
+    return y * gs, float(20 * math.log10(max(gs.min(), 1e-12)))
+
+
+def post(y, fs, spec):
+    """高域を切る → 大きさを合わせる → 真の最大を守る（先読みのリミッター → それでも越えれば全体を下げる）。返り = (y, 情報)"""
+    loop = bool(spec.get("loop"))
+    lpf = float(spec.get("lpf_hz", 0) or 0)
+    if lpf > 0 and lpf < fs / 2 * 0.95:
+        sos = butter(2, lpf, btype="low", fs=fs, output="sos")
+        if loop:
+            y = sosfilt(sos, np.concatenate([y, y]))[len(y):]   # 輪のまま（2 周目 = 定常）
+        else:
+            pad = int(0.03 * fs)
+            y = sosfilt(sos, np.concatenate([y, np.zeros(pad)]))
+            ab = np.abs(y)
+            last = np.nonzero(ab >= 10 ** (-70 / 20))[0]
+            y = y[: (int(last[-1]) + 1 if len(last) else len(y))]
+    if not loop and len(y) > int(0.006 * fs):
+        n = int(0.005 * fs)
+        y[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))   # 尻を 5 ms で 0 へ（切れ = プチ音を作らない）
+    if loop:
+        lk = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs)
+    else:
+        lk = loudness_k(y, fs)
+    if lk is None:
+        raise RuntimeError("音が出ていない（-60 dBFS を越える所が無い）")
+    tgt = float(spec["target_lufs"])
+    gain_db = tgt - lk
+    ceil = -1.0 if int(spec.get("pri", 3)) <= 2 else -3.0
+    y = y * (10 ** (gain_db / 20))
+    red = 0.0
+    if not loop and true_peak_db(y) > ceil:
+        y, red = limit(y, fs, ceil - 0.2)
+    tp = true_peak_db(y)
+    short = 0.0
+    if tp > ceil:
+        short = tp - ceil
+        y = y * (10 ** (-short / 20))
+    lk_after = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs) if loop else loudness_k(y, fs)
+    info = {"lufs_before": round(lk, 2), "gain_db": round(gain_db, 2), "limit_db": round(red, 2), "peak_short_db": round(short, 2),
+            "lufs_after": round(lk_after, 2) if lk_after is not None else None, "tpeak_db": round(true_peak_db(y), 2), "ceil_db": ceil}
+    return y, info
+
+
+def resolve_design(spec):
+    """設計の "$len" / "$windup" / "$main"（= 長さ − 溜め）/ "$len*0.5" を、音ごとの len_ms・windup_ms の秒に置き換える（後から長さと溜めを変えられる）。"""
+    import re
+    ln = spec.get("len_ms")
+    wu = spec.get("windup_ms", 0) or 0
+
+    def sub(o):
+        if isinstance(o, dict):
+            return {k: sub(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [sub(x) for x in o]
+        if isinstance(o, str) and o.startswith("$"):
+            m = re.match(r"^\$(len|windup|main)(?:\*([0-9.]+))?$", o)
+            if not m:
+                raise RuntimeError(f"差し込みの書き方が違う: {o}")
+            if m.group(1) in ("len", "main") and not ln:
+                raise RuntimeError(f"{o} を使うのに len_ms が無い")
+            base = {"len": (ln or 0), "windup": wu, "main": (ln or 0) - wu}[m.group(1)] / 1000.0
+            return round(base * float(m.group(2) or 1.0), 4)
+        return o
+    return sub(spec["design"])
+
+
+def render_one(spec, node, lumina, tmp):
+    name = spec["name"]
+    did = "xg-" + name.replace("_", "-")
+    design = dict(resolve_design(spec))
+    design["id"] = did
+    dpath = os.path.join(tmp, did + ".json")
+    with open(dpath, "w", encoding="utf-8") as f:
+        json.dump(design, f, ensure_ascii=False)
+    env = dict(os.environ)
+    env["PATH"] = os.path.dirname(node) + os.pathsep + env.get("PATH", "")   # このコマンドの中だけ（PC の PATH は変えない）
+    cmd = [node, "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "scripts/remix.mjs",
+           "--spec", dpath, "--format", "wav", "--dest", tmp]
+    r = subprocess.run(cmd, cwd=lumina, capture_output=True, text=True, encoding="utf-8", env=env, timeout=600)
+    line = next((ln for ln in reversed(r.stdout.splitlines()) if ln.strip().startswith("{")), "")
+    try:
+        res = json.loads(line) if line else {}
+    except json.JSONDecodeError:
+        res = {}
+    if r.returncode != 0 or not res.get("pass"):
+        raise RuntimeError(f"Lumina が通らない（終わり {r.returncode}）: {(r.stderr or r.stdout)[-600:]}")
+    y, fs = sf.read(res["file"], dtype="float64", always_2d=True)
+    y = y.mean(axis=1)
+    y, info = post(y, fs, spec)
+    info.update({"fs": fs, "lumina_sha256": res.get("masterSha256"),
+                 "credits": [c.get("title") or c.get("url") or str(c) for c in (res.get("credits") or [])][:8]})
+    return y, fs, info, design
+
+
+def design_sha(spec):
+    """書き出しに効く物だけのハッシュ（差し込みを解いた設計 + 後の処理の値）= 変わったら書き出し直しが要る。"""
+    key = {"design": resolve_design(spec), "target_lufs": spec["target_lufs"], "lpf_hz": spec.get("lpf_hz", 0),
+           "loop": bool(spec.get("loop")), "pri": spec.get("pri")}
+    return hashlib.sha256(json.dumps(key, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def write_listen(specs, manifest):
+    """聴く用 = 1 つのフォルダに 前 → 新 の順の番号つき（エクスプローラーで名前順に聴ける）。"""
+    if os.path.isdir(OUT_LISTEN):
+        for f in os.listdir(OUT_LISTEN):
+            if f.endswith(".wav"):
+                os.remove(os.path.join(OUT_LISTEN, f))
+    os.makedirs(OUT_LISTEN, exist_ok=True)
+    n = 0
+    for i, s in enumerate(specs, 1):
+        nm = s["name"]
+        old = os.path.join(OUT_OLD, nm + ".wav")
+        new = os.path.join(OUT_NEW, nm + ".wav")
+        if os.path.exists(old):
+            shutil.copyfile(old, os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_1_old.wav")); n += 1
+        if os.path.exists(new):
+            shutil.copyfile(new, os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_2_new.wav")); n += 1
+    print(f"[SFX-RENDER] 聴く用のフォルダ {OUT_LISTEN} = {n} 個（番号 = 聴く順・_1_old = 前の音 / _2_new = 新しい音）")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--specs", default=SPECS)
+    ap.add_argument("--node", default=DEF_NODE)
+    ap.add_argument("--lumina", default=DEF_LUMINA)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--listen", action="store_true")
+    a = ap.parse_args()
+    specs = json.load(open(a.specs, encoding="utf-8"))["sounds"]
+    names = [s["name"] for s in specs]
+    if len(set(names)) != len(names):
+        print("🔴 設計に同じ名前が 2 つある"); return 1
+    old_man = json.load(open(MANIFEST, encoding="utf-8")) if os.path.exists(MANIFEST) else {"sounds": {}}
+    if a.check:
+        bad = []
+        for s in specs:
+            e = old_man["sounds"].get(s["name"])
+            p = os.path.join(OUT_NEW, s["name"] + ".wav")
+            if not e:
+                bad.append(f"{s['name']}: 表に無い")
+            elif not os.path.exists(p):
+                bad.append(f"{s['name']}: WAV が無い")
+            elif sha256_file(p) != e["sha256"]:
+                bad.append(f"{s['name']}: 中身が表と違う")
+            elif e.get("design_sha256") != design_sha(s):
+                bad.append(f"{s['name']}: 設計が変わったのに書き出し直していない")
+        print(f"[SFX-RENDER] 突合 {len(specs) - len(bad)} / {len(specs)} ✅" if not bad else f"[SFX-RENDER] 🔴 突合 {len(bad)} 件: {bad[:20]}")
+        return 0 if not bad else 1
+    ok, v = node_version_ok(a.node)
+    if not ok:
+        print(f"🔴 Node が 22.12 以上でない（{a.node} → {v}）= 止める。入れ替えは Ric（このセッションでは入れ替えない）"); return 2
+    if not os.path.isfile(os.path.join(a.lumina, "scripts", "remix.mjs")):
+        print(f"🔴 Lumina SFX のスキルが見つからない: {a.lumina}"); return 2
+    lum_ver = json.load(open(os.path.join(a.lumina, "package.json"), encoding="utf-8")).get("version")
+    only = set(x for x in a.only.split(",") if x)
+    todo = [s for s in specs if not only or s["name"] in only]
+    if only - set(names):
+        print(f"🔴 設計に無い名前: {sorted(only - set(names))}"); return 1
+    os.makedirs(OUT_NEW, exist_ok=True)
+    man = {"version": 1, "node": v, "lumina": lum_ver, "sounds": dict(old_man.get("sounds", {})) if only else {}}
+    fails = []
+    with tempfile.TemporaryDirectory(prefix="xg_sfx_") as tmp:
+        for s in todo:
+            try:
+                y, fs, info, design = render_one(s, a.node, a.lumina, tmp)
+            except Exception as e:  # noqa: BLE001
+                fails.append((s["name"], str(e)))
+                print(f"🔴 {s['name']}: {e}")
+                continue
+            p = os.path.join(OUT_NEW, s["name"] + ".wav")
+            sf.write(p, np.clip(y, -1.0, 1.0).astype(np.float32), fs, subtype="PCM_16")
+            man["sounds"][s["name"]] = {
+                "sha256": sha256_file(p), "bytes": os.path.getsize(p), "len_ms": round(1000 * len(y) / fs, 1),
+                "target_lufs": s["target_lufs"], "design_sha256": design_sha(s), "loop": bool(s.get("loop")),
+                "cat": s["cat"], "group": s["group"], "pri": s["pri"], "head_ms": s.get("head_ms", 0),
+                "windup_ms": s.get("windup_ms", 0), "len_ms_spec": s.get("len_ms"), **info}
+            lim = f"・リミッター {info['limit_db']} dB" if info["limit_db"] < -0.05 else ""
+            short = f"・🔴 上限で {info['peak_short_db']} dB 足りない" if info["peak_short_db"] > 0.05 else ""
+            print(f"  ✅ {s['name']:<16} {man['sounds'][s['name']]['len_ms']:>7.1f} ms  大きさ {info['lufs_before']:>6.1f} → {info['lufs_after']} LUFS（目標 {s['target_lufs']}）  真の最大 {info['tpeak_db']:>5.1f} dBTP{lim}{short}")
+    if fails:
+        print(f"[SFX-RENDER] 🔴 失敗 {len(fails)} / {len(todo)} = 表は書かない: {[f[0] for f in fails]}")
+        return 1
+    man["sounds"] = {k: man["sounds"][k] for k in names if k in man["sounds"]}
+    with open(MANIFEST, "w", encoding="utf-8") as f:
+        json.dump(man, f, ensure_ascii=False, indent=1)
+    tot = sum(e["bytes"] for e in man["sounds"].values())
+    print(f"[SFX-RENDER] ✅ {len(todo)} 個を書き出した・表 {len(man['sounds'])} 行・WAV の合計 {tot / 1024:.0f} KiB（Node {v}・Lumina {lum_ver}）")
+    if a.listen:
+        write_listen(specs, man)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
