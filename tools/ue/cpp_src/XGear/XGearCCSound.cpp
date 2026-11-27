@@ -18,6 +18,7 @@
 #include "Sound/SoundMix.h"
 #include "Components/AudioComponent.h"
 #include "AudioMixerBlueprintLibrary.h"
+#include "AudioDeviceManager.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -227,6 +228,9 @@ namespace
 		// 🔴 C7: 音の組 2 つ + 下げる SoundMix（資産は作らない = 手元の物・ループも「ほか全部」）
 		S->ClassImp = NewObject<USoundClass>(S, TEXT("CCSfxImportant"));
 		S->ClassRest = NewObject<USoundClass>(S, TEXT("CCSfxRest"));
+		// 🔴 実行時に作った音の組はオーディオ装置に登録されない（登録は資産を読んだ時の PostLoad の中だけ）= 登録しないと SoundMix の下げが効かない
+		//    （m3 の試合で、混ぜ直しの再現 80% ↔ 録音 40% の食い違いで見つけた。消す時は USoundClass::BeginDestroy が外す）
+		if (FAudioDeviceManager* ADM = GEngine ? GEngine->GetAudioDeviceManager() : nullptr) { ADM->RegisterSoundClass(S->ClassImp); ADM->RegisterSoundClass(S->ClassRest); }
 		USoundMix* Mx = NewObject<USoundMix>(S, TEXT("CCSfxDuck"));
 		FSoundClassAdjuster Adj;
 		Adj.SoundClassObject = S->ClassRest;
