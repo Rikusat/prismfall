@@ -94,10 +94,11 @@ def main():
     states = open(os.path.join(a.dir, "states.txt"), encoding="utf-8").read().split(",")
     idx = {t: ("A" if k == 0 else "B%d" % k) for k, t in enumerate(states)}
     times = [t for t in ("D", "M", "N", "X", "E") if ("%s:bg" % t) in idx]      # E = 夕暮れをもう 1 回（揺れの床）
+    times += [t.split(":")[0] for t in states if t.endswith(":bg") and t.split(":")[0] not in times]      # 空の流れの時刻（run_night_read.py --sky の名前）
     frames = sorted({os.path.basename(p).split("_")[2] for p in glob.glob(os.path.join(a.dir, "frame_*_B1.png"))})
     marks = [t.split(":mk_")[1] for t in states if t.startswith("D:mk_")]
-    if "D" not in times or "N" not in times:
-        print("🔴 夕暮れ（D）と夜（N）の枚が無い")
+    if "D" not in times or len(times) < 2:
+        print("🔴 基準（D = 昼・前の呼び名は夕暮れ）と、比べる時刻の枚が無い")
         return 2
     rows, lines = [], []
     bad_self = []

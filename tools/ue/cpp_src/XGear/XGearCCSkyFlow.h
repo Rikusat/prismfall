@@ -28,6 +28,11 @@ namespace XGearCCSkyFlow
 	// 太陽の向きを配り直す刻み °（xgear.LBParam SfSunStepDeg=）。🔴 毎フレーム回すと影の作り直しで GPU +1.65 ms（実走 s_hold1: 流す 10.98 ms → 太陽の向きだけ止める 9.41 ms・ほかの部品は止めても変わらない）
 	//   0.05° = 一番速い区間（朝 → 昼 = 0.18°/秒）で 1 秒に 3〜4 回・30 m の結晶の影の先が 1 回に約 9 cm 動く。キーの時刻と、時刻を固定したとき・跳んだときは刻まずにその値を配る
 	constexpr float SunStepDeg = 0.05f;
+	// 🔴 読みやすさ（実走 s_read1・s_read2）: 夕焼け → 夜の途中（240 秒）は、橙の太陽が先に弱まって青紫の埋めの光だけが残る = 場が藍色に飽和して青のチームが背景に紛れた
+	//   （味方〔青〕の色 ↔ 背景の隔たり = 昼の 0.49 倍・合格した夜は 0.83 倍）。色の掛け（空の光の色・大気の色・霧の色）だけ、夜へ先に寄せる = 1 − (1 − u)^p（xgear.LBParam SfNightTintP=・1 = 前 = 直線）
+	constexpr float NightTintP = 2.5f;
+	// 🔴 読みやすさ: 発光の尺（線・輪・印）を露出の分だけ補う = 朝（露出 −1.97）でも昼と同じ明るさに見える（xgear.LBParam SfEmisComp=・1 = 全部補う〔既定〕/ 0 = 補わない = 撮影の朝と同じ = 輪が淡い）
+	constexpr float EmisComp = 1.0f;
 	constexpr float NightEase0 = 0.4f;   // 夕焼け → 夜の始めの速さ（直線 = 1）
 	constexpr float NightEase1 = 1.0f;   // 夕焼け → 夜の終わりの速さ
 

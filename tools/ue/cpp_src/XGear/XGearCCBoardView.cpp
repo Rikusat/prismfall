@@ -2905,6 +2905,18 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 		return FLinearColor(Wt[0] * M.R + Wt[1] * D.R + Wt[2] * Sn.R + Wt[3] * Nt.R, Wt[0] * M.G + Wt[1] * D.G + Wt[2] * Sn.G + Wt[3] * Nt.G,
 		                    Wt[0] * M.B + Wt[1] * D.B + Wt[2] * Sn.B + Wt[3] * Nt.B, Wt[0] * M.A + Wt[1] * D.A + Wt[2] * Sn.A + Wt[3] * Nt.A);
 	};
+	// 🔴 色の掛け（空の光の色・大気の色・霧の色）だけの重み: 夕焼け → 夜は先に夜へ寄せる（XGearCCSkyFlow.h の NightTintP の注）。ほかの区間は同じ
+	float Wc[4] = { Wt[0], Wt[1], Wt[2], Wt[3] };
+	if (Wt[3] > 0.f && Wt[3] < 1.f)
+	{
+		const float Uc = 1.f - FMath::Pow(1.f - Wt[3], FMath::Max(1.f, Pv(TEXT("SfNightTintP"), XGearCCSkyFlow::NightTintP)));
+		Wc[2] = 1.f - Uc; Wc[3] = Uc;
+	}
+	auto MixT = [&Wc](const FLinearColor& M, const FLinearColor& D, const FLinearColor& Sn, const FLinearColor& Nt)
+	{
+		return FLinearColor(Wc[0] * M.R + Wc[1] * D.R + Wc[2] * Sn.R + Wc[3] * Nt.R, Wc[0] * M.G + Wc[1] * D.G + Wc[2] * Sn.G + Wc[3] * Nt.G,
+		                    Wc[0] * M.B + Wc[1] * D.B + Wc[2] * Sn.B + Wc[3] * Nt.B, Wc[0] * M.A + Wc[1] * D.A + Wc[2] * Sn.A + Wc[3] * Nt.A);
+	};
 	// 朝の L-B の値の層（空の層の尺・高い雲の量・雲海）= 朝の 1 組と同じ表（XGearCCMorning::Param）。表に無い名前は昼の値
 	auto MP = [](const TCHAR* Name, float Day) { float V = Day; XGearCCMorning::Param(Name, V); return V; };
 	const bool bSunRGBSet = !(GXGearCCKitSunRGB.IsEmpty() || GXGearCCKitSunRGB == TEXT("-"));
@@ -2952,7 +2964,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 				const float Si = MixLog(MR::SkyLight, NBSkyInt, SS::SkyLight, Pv(TEXT("NgSkyInt"), NG::SkyInt));
 				if (!FMath::IsNearlyEqual(Sc->Intensity, Si, 1e-4f)) { Sc->SetIntensity(Si); }
 			}
-			const FLinearColor K = MixC(FLinearColor(MR::SkyLightR, MR::SkyLightG, MR::SkyLightB), FLinearColor(1.f, 1.f, 1.f), FLinearColor(SS::SkyLightR, SS::SkyLightG, SS::SkyLightB),
+			const FLinearColor K = MixT(FLinearColor(MR::SkyLightR, MR::SkyLightG, MR::SkyLightB), FLinearColor(1.f, 1.f, 1.f), FLinearColor(SS::SkyLightR, SS::SkyLightG, SS::SkyLightB),
 			                            FLinearColor(Pv(TEXT("NgSkyR"), NG::SkyR), Pv(TEXT("NgSkyG"), NG::SkyG), Pv(TEXT("NgSkyB"), NG::SkyB)));
 			Sc->SetLightColor(FLinearColor(NBSkyColBuilt.R * K.R, NBSkyColBuilt.G * K.G, NBSkyColBuilt.B * K.B));
 			SkyIntNow = Sc->Intensity;
@@ -2970,7 +2982,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 				const float Dn = MixLog(BuiltFogDensity * MR::FogDensityK, NBFogDensity, BuiltFogDensity * SS::FogDensityK, NBFogDensity);
 				if (!FMath::IsNearlyEqual(F->FogDensity, Dn, 1e-8f)) { F->SetFogDensity(Dn); }
 			}
-			const FLinearColor In = MixC(FLinearColor(MR::FogR, MR::FogG, MR::FogB), NBFogIn, FLinearColor(SS::FogR, SS::FogG, SS::FogB),
+			const FLinearColor In = MixT(FLinearColor(MR::FogR, MR::FogG, MR::FogB), NBFogIn, FLinearColor(SS::FogR, SS::FogG, SS::FogB),
 			                             FLinearColor(Pv(TEXT("NgFogR"), NG::FogR), Pv(TEXT("NgFogG"), NG::FogG), Pv(TEXT("NgFogB"), NG::FogB)));
 			const FLinearColor Dir = MixC(NBFogDir, NBFogDir, NBFogDir, FLinearColor(Pv(TEXT("NgFogDirR"), NG::FogDirR), Pv(TEXT("NgFogDirG"), NG::FogDirG), Pv(TEXT("NgFogDirB"), NG::FogDirB)));
 			if (!F->FogInscatteringLuminance.Equals(In, 1e-5f)) { F->SetFogInscatteringColor(In); }
@@ -2989,7 +3001,9 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 			{
 				const float LK = Pv(TEXT("NgSkyLumK"), NG::SkyLumK);
 				const FLinearColor NL(NBSkyLum.R * LK * Pv(TEXT("NgSkyLumR"), NG::SkyLumR), NBSkyLum.G * LK * Pv(TEXT("NgSkyLumG"), NG::SkyLumG), NBSkyLum.B * LK * Pv(TEXT("NgSkyLumB"), NG::SkyLumB), NBSkyLum.A);
-				FLinearColor WantLum = MixC(FLinearColor(MR::SkyLumR, MR::SkyLumG, MR::SkyLumB, NBSkyLum.A), NBSkyLum, FLinearColor(SS::SkyLumR, SS::SkyLumG, SS::SkyLumB, NBSkyLum.A), NL);
+				// 朝の空の色は口で振れる（xgear.LBParam SfMornSkyLumR= / G= / B=・既定 = 朝の 1 組の値）= 床が青空を映して水色になる件を、同じランで比べる
+				FLinearColor WantLum = MixT(FLinearColor(Pv(TEXT("SfMornSkyLumR"), MR::SkyLumR), Pv(TEXT("SfMornSkyLumG"), MR::SkyLumG), Pv(TEXT("SfMornSkyLumB"), MR::SkyLumB), NBSkyLum.A), NBSkyLum,
+				                            FLinearColor(SS::SkyLumR, SS::SkyLumG, SS::SkyLumB, NBSkyLum.A), NL);
 				WantLum.A = NBSkyLum.A;
 				if (!SA->SkyLuminanceFactor.Equals(WantLum, 1e-5f)) { SA->SetSkyLuminanceFactor(WantLum); }
 			}
@@ -3026,7 +3040,12 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 			KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), Mix(MP(TEXT("Cirrus"), NBCirrus), NBCirrus, NBCirrus, NBCirrus));
 			StarNow = Mix(NBStarK, NBStarK, SS::StarK, NBStarK * FMath::Lerp(1.f, Pv(TEXT("NgStarK"), NG::StarK), S));
 			KI->SetScalarParameterValue(FName(TEXT("LBStarK")), StarNow);
-			KI->SetScalarParameterValue(FName(TEXT("EmisK")), NBEmisK * FMath::Lerp(1.f, Pv(TEXT("NgEmisK"), NG::EmisK), N));
+			{
+				// 🔴 発光の尺を露出の分だけ補う（XGearCCSkyFlow.h の EmisComp の注）= 昼の露出を基準に 2^（昼の露出 − 今の露出）。昼と夜は露出が同じ = 1（前と同じ値）
+				const float EVf2 = Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV));
+				const float Comp = FMath::Pow(2.f, (NBEV - EVf2) * FMath::Clamp(Pv(TEXT("SfEmisComp"), XGearCCSkyFlow::EmisComp), 0.f, 1.5f));
+				KI->SetScalarParameterValue(FName(TEXT("EmisK")), NBEmisK * FMath::Lerp(1.f, Pv(TEXT("NgEmisK"), NG::EmisK), N) * Comp);
+			}
 			{
 				// 結晶 v2 が読む太陽の向き（盤面の座標・太陽へ向かう単位）= 動く太陽に付いて行く / 色（最大 = 1）/ 尺
 				const FVector Fw = SunRotNow.Vector();
