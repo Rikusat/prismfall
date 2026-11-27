@@ -892,3 +892,10 @@
     数: 33 個とも尻が切れている（最後の 2 ms −42.6〜−55.2 dBFS）・クリップ 0・大きさ −21.8〜−30.3 LUFS(K)（8.5 LU のばらつき）。UE の中で録った音との突き合わせは 2 で。
     音が無い所 = 右クリック 5・進む壁・分身の弾・ミラージュ・橋の倒れる動き・ランタン・環境・HUD の操作・決着 + 技の使い回し 6・他の機体の技・自機の状態 3・節目 3。作る物 = 33 + 新しい 41 = 74（REPORT_beta_sfx.md §0-4）。
     docs/96 は無い = 依頼の本文の長さを正（REPORT の頭）。報告 0 を出してコミット → 返事を待たずに 1 へ。
+[SFX-1] 作った（v1 = 第 1 ラウンドの材料）: 基準を固定（tools/look/beta/sfx/CRITERIA.md・811a1e0 = 批評の前）→ Ric 追記 05:59 の A = 出来事の表（設計 data/audio/cc_sfx_specs.json v2 = 出来事・頭・溜め・$len）・06:16 = お手本の見え（data/audio/cc_sfx_reflook.json = look_target_v1.mp4 のコマから・音は 10 ms の大きさの数だけ）+ 基準 C10。
+    書き出し = tools/audio/xgear_sfx_render.py（Lumina 1.5.0・Node v24 をフルパスで）→ 74 個・7.5 MiB。機械の判定 r1 = 不合格 114（C1 7・C2 15・C3 11・C4 17・C5 19・C6 4・C7① 9・C8 0・C9 11・C10 21）。道具は陰性対照 8 / 8 を落とした。
+    UE: XGearCCSound（口 xgear.CCSfxSet 1 新 / 0 前 = 前の版と同じ鳴り方）・XGearCCSoundWorld（区画・壁・橋・灯・他の機体の突進・ミラージュ）・HUD の自機の出来事・取り込み tools/ue/27_import_cc_sfx.py。ビルド x_build2・x_build4 ✅。
+    🔴 踏んだ: UE 5.7 の同時の数の VolumeScale は非公開 / content の台本は「正常終了」の行が要る / 一発の音が呼び出しから 135 ms 遅れて出ていた（圧縮の解き）→ PCM + ForceInline で +21 ms（同じ組の前の音との差・聴き比べの録音）。
+    聴き比べ xgear.CCSoundAB 1 + 録音 = 新 74 個の録った大きさ − ファイル × 0.8 = −9.55〜−9.02 dB・前 44 個 −9.03〜−8.96 dB（出口の一様な差 ≈ −9 dB・2 通りで一致）・クリップ 0（abcheck_ab2.md）。
+    試合 1 本（xgear.CCBots 1 + CCBotPlayer 1・300 秒・終盤 180 秒）= 1,616 回・同時の最大 9・クリップ 0・🔴 C7 ② = 18 / 197（9%）= 自分の被弾が自分の弾の流れ（8 発/秒）に埋もれる・遠い奥の手も埋もれる（match_m2/）。
+    批評 第 1 ラウンド = 役 A・B・C を同時に起こした（材料 = r1/packet の写しを作業場所へ・鍵 r1/key.json は渡さない）。UE のジョブはその間 回さない。
