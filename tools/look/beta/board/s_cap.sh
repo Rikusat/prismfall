@@ -22,8 +22,9 @@ case "$GRP" in
       "$(T 0)||$(T 0)|xgear.CCSkyCloud 0|xgear.CCKitAtmos 3||$(T 0)|xgear.CCSkyCloud 0||$(T 90)||$(T 180)||$(T 180)|xgear.CCSkyCloud 0|xgear.CCKitAtmos 3||$(T 180)|xgear.CCSkyCloud 0||$(T 300)||$(T 100)|xgear.CCSkyRate 1||$(T 10)|xgear.CCSkyRate 1||$(T 100)|xgear.CCSkyRate 1|xgear.LBParam SfSunStepDeg=0" "--skip-build --skip-content" ;;
   sline)
     DK='NgSunLux=0.25:NgSkyInt=0.45:NgGradK=0.25:NgCSeaLitK=0.12:NgCSeaShadeK=0.12'
-    bash "$HERE/cap.sh" "$NAME" "${SEC:-460}" "${FRS:-ngB:hS:topC:ngC:arcS}" \
-      "xgear.CCKitMark ZONE||xgear.CCKitMark MARK||xgear.CCKitMark GLOW_A||xgear.CCKitMark GLOW_B||xgear.CCKitMark GLOW_W||xgear.CCNightT 300||xgear.CCNightT 300|xgear.LBParam $DK||$(T 0)||$(T 45)||$(T 180)||$(T 135)||$(T 240)||$(T 300)" "--skip-build --skip-content" ;;
+    # B14 = 朝・発光の補いを切る（SfEmisComp=0 = 朝の 1 組と同じ発光の尺）= 補いの効きを同じランで見る
+    bash "$HERE/cap.sh" "$NAME" "${SEC:-495}" "${FRS:-ngB:hS:topC:ngC:arcS}" \
+      "xgear.CCKitMark ZONE||xgear.CCKitMark MARK||xgear.CCKitMark GLOW_A||xgear.CCKitMark GLOW_B||xgear.CCKitMark GLOW_W||xgear.CCNightT 300||xgear.CCNightT 300|xgear.LBParam $DK||$(T 0)||$(T 45)||$(T 180)||$(T 135)||$(T 240)||$(T 300)||$(T 0)|xgear.LBParam SfEmisComp=0" "--skip-build --skip-content" ;;
   smir)
     bash "$HERE/cap.sh" "$NAME" "${SEC:-150}" "${FRS:-topC}" "$(T 0)||$(T 180)||$(T 300)||xgear.CCMorning 1||xgear.CCNightT 300" "--skip-build --skip-content" ;;
   shold)

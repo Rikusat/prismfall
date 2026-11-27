@@ -4,7 +4,7 @@ include | _common.txt
 name | chk_sky_keys
 hold | 1
 blur | 0 | 0
-frames | 504
+frames | 576
 exec | xgear.CCNight 1
 exec | xgear.CCNightT -1
 exec | xgear.CCSkyT -1
@@ -22,5 +22,11 @@ at | 361 | xgear.CCNightT 300
 at | 362 | xgear.CCLookDump sky_oldn
 at | 432 | xgear.CCNightT -1
 at | 433 | xgear.CCLookDump sky_back
+# 🔴 機能ごと切る口（xgear.CCSkyFlow 0）の証人: 切った間は xgear.CCSkyT 180 を入れても流れない = 昼の控えと 0 行
+at | 504 | xgear.CCSkyFlow 0
+at | 505 | xgear.CCSkyT 180
+at | 506 | xgear.CCLookDump sky_off
+at | 572 | xgear.CCSkyT -1
+at | 573 | xgear.CCSkyFlow 1
 key | 0.0 | 26.73,-3.37,-5.00 | 9.00,-6.50,-2.50 | 50
-shots | out:70,m:142,d:214,s:286,n:358,oldn:430,back:502
+shots | out:70,m:142,d:214,s:286,n:358,oldn:430,back:502,off:570
