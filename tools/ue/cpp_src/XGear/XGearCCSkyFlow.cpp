@@ -1,0 +1,66 @@
+// XGearCCSkyFlow — 試合の空の流れ（朝 → 昼 → 夕焼け → 夜）の口と時刻の式。設計 = XGearCCSkyFlow.h の頭。部品へ配る所 = AXGearCCBoardView::ApplySkyFlow。
+#include "XGearCCSkyFlow.h"
+#include "XGearLookLB.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+
+static int32 GXGearCCSkyFlow = 1;
+static FAutoConsoleVariableRef CVarXGearCCSkyFlow(TEXT("xgear.CCSkyFlow"), GXGearCCSkyFlow,
+	TEXT("CC 空の流れ（docs/80 §13.23）: 1 = 試合の時計で 朝 → 昼 → 夕焼け → 夜（既定）/ 0 = 機能ごと切る = 前の既定（昼 → 夜・2:40 から暗くなり 5:00 で夜）。見えだけ・盤面 B だけ"));
+static float GXGearCCSkyT = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCSkyT(TEXT("xgear.CCSkyT"), GXGearCCSkyT,
+	TEXT("CC 空の流れの時刻を固定する口（部屋で見る・撮る）: -1 = 試合の時計に従う（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・220 = 夕焼け・300 以上 = 夜・途中の値 = その途中）。"
+	     "xgear.CCNightT（前の仕組みで固定）・xgear.CCMorning 1・xgear.CCNight 0 が入っている間は効かない"));
+static float GXGearCCSkyRate = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCSkyRate(TEXT("xgear.CCSkyRate"), GXGearCCSkyRate,
+	TEXT("CC 空の流れの早回し（確かめ用）: xgear.CCSkyT で固定した時刻を、1 秒あたりこの秒だけ進める（0 = 進めない = 既定）。例 xgear.CCSkyT 0 + xgear.CCSkyRate 10 = 30 秒で朝から夜まで"));
+static float GXGearCCSkyJump = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCSkyJump(TEXT("xgear.CCSkyJump"), GXGearCCSkyJump,
+	TEXT("CC 空の流れの陰性対照（測る用）: 流れの時刻が 150 秒を越えた所で、露出をこの段だけ跳ばす（0 = 無し = 既定）= 滑らかさの計器が、わざと跳ばした版で落ちることを確かめる"));
+
+namespace
+{
+	// 早回しの起点（xgear.CCSkyT か xgear.CCSkyRate が変わった時の、世界の時刻）
+	float GLastT = -999.f, GLastRate = -999.f;
+	double GRateT0 = 0.0;
+	TWeakObjectPtr<const UWorld> GRateWorld;
+}
+
+bool XGearCCSkyFlow::On() { return GXGearCCSkyFlow != 0; }
+float XGearCCSkyFlow::JumpEV() { return GXGearCCSkyJump; }
+
+float XGearCCSkyFlow::FixedT(const UWorld* W)
+{
+	if (GXGearCCSkyT < 0.f) { return -1.f; }
+	const double Now = W ? W->GetTimeSeconds() : 0.0;
+	if (GLastT != GXGearCCSkyT || GLastRate != GXGearCCSkyRate || GRateWorld.Get() != W)
+	{
+		GLastT = GXGearCCSkyT; GLastRate = GXGearCCSkyRate; GRateWorld = W; GRateT0 = Now;
+	}
+	return GXGearCCSkyT + FMath::Max(0.f, GXGearCCSkyRate) * float(FMath::Max(0.0, Now - GRateT0));
+}
+
+void XGearCCSkyFlow::Weights(float T, float OutW[4])
+{
+	const float TD = FMath::Max(1.f, XGearLookLB::P(TEXT("SfDayT"), DayT));
+	const float TS = FMath::Max(TD + 1.f, XGearLookLB::P(TEXT("SfSunsetT"), SunsetT));
+	const float TN = FMath::Max(TS + 1.f, XGearLookLB::P(TEXT("SfNightT"), NightT));
+	OutW[0] = OutW[1] = OutW[2] = OutW[3] = 0.f;
+	if (T <= 0.f) { OutW[0] = 1.f; }
+	else if (T < TD) { const float U = T / TD; OutW[0] = 1.f - U; OutW[1] = U; }
+	else if (T < TS) { const float U = (T - TD) / (TS - TD); OutW[1] = 1.f - U; OutW[2] = U; }
+	else if (T < TN) { const float U = (T - TS) / (TN - TS); OutW[2] = 1.f - U; OutW[3] = U; }
+	else { OutW[3] = 1.f; }
+}
+
+FString XGearCCSkyFlow::Describe()
+{
+	return FString::Printf(TEXT("xgear.CCSkyFlow %d・xgear.CCSkyT %.1f・xgear.CCSkyRate %.2f・xgear.CCSkyJump %.2f ｜ キー 朝 0・昼 %.0f・夕焼け %.0f・夜 %.0f 秒"),
+	                       GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump,
+	                       XGearLookLB::P(TEXT("SfDayT"), DayT), XGearLookLB::P(TEXT("SfSunsetT"), SunsetT), XGearLookLB::P(TEXT("SfNightT"), NightT));
+}
+
+int32 XGearCCSkyFlow::CvarKey()
+{
+	return GetTypeHash(FString::Printf(TEXT("%d|%.3f|%.3f|%.3f"), GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump));
+}

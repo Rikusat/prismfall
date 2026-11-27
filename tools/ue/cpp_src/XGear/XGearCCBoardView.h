@@ -176,6 +176,16 @@ public:
 	FLinearColor NBDisk = FLinearColor::White, NBGemSunCol = FLinearColor::White, NBGemPar2 = FLinearColor::White, NBCSeaLit = FLinearColor::White, NBCSeaShade = FLinearColor::White;
 	bool bNBCSea = false;
 	FLinearColor NBSkyColBuilt = FLinearColor::White;   // 空の光の建てた色（朝の 1 組を切ったときに戻す先・docs/83 §13.17）
+	// 🔴 空の流れ（Ric 2026-11-27・docs/80 §13.23・docs/83 §13.18）: 朝 → 昼 → 夕焼け → 夜。昼 = 上の基の値（NB*）・朝と夕焼け = 基への上書き・夜 = 基 × 夜の係数。
+	//    流れている間は ApplyNight の代わりに ApplySkyFlow が配る。切る（xgear.CCSkyFlow 0・xgear.CCNightT ≥ 0・xgear.CCMorning 1・試合の外）= 前の仕組みのまま
+	bool SkyFlowWant(float& OutT) const;     // 流すか + 流れの時刻（8:00 の試合の秒）
+	void ApplySkyFlow(float T);
+	bool bSkyFlowWas = false;
+	float SkyApplied = -999.f;
+	int32 SkyLastKey = 0, SkyLogStep = -99;
+	FRotator NBSunRot = FRotator::ZeroRotator;
+	float NBFogDensity = 0.f, NBSkyK = 1.f, NBCirrus = 1.f;
+	FLinearColor NBCSeaA = FLinearColor::White;
 	TMap<TObjectPtr<class ULightComponent>, float> NightLampBuilt;   // 段 2: ランタンの点の光の建てた強さ
 	FLinearColor BuiltSunColor = FLinearColor::White;
 	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先

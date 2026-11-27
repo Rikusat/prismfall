@@ -1,0 +1,36 @@
+// XGearCCSkyFlow.h — 🔴 試合の空の流れ（Ric 2026-11-27・docs/80 §13.23・設計と値の表 = docs/83 §13.18）: 朝 → 昼 → 夕焼け → 夜。
+//   呼び名: 朝 = XGearCCMorning.h の 1 組 / 昼 = 今の既定の空（コードと前の docs では「夕暮れ」と呼んでいた L-A・L-B の値）/ 夕焼け = XGearCCSunset.h の 1 組 / 夜 = XGearTuning.h の LB::CC::NG。
+//   時計 = サーバーが配る試合の時計（AXGearCCGameState::Elapsed × 300 ÷ 終盤の始まり = 8:00 の試合の秒・夜の仕組みと同じ）。見えだけ = 当たり・運動・bot・規則は読まない / 書かない。専用サーバーでは回さない。
+//   4 つのキーの間を、全部の値で連続に補間する（区間の中は直線 = 止まらない・キーで値が跳ばない）。太陽・空の光・霧の濃さは対数、露出は段、色と角は線形。
+//   🔴 太陽は陣営の鏡映の軸（建てたヨー = 西）の上を一方向に下りる: 朝 38° → 昼 22° → 夕焼け 16° → 夜 12°（光の公平 = docs/80 §13.5・docs/83 D1。途中で戻らない）。結晶のきらめきの向きは太陽に付いて行く。
+//   口:
+//     xgear.CCSkyFlow  1 = 流す（既定）/ 0 = 機能ごと切る = 前の既定（昼 → 夜・2:40 から暗くなり 5:00 で夜）
+//     xgear.CCSkyT     −1 = 試合の時計（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・220 = 夕焼け・300 以上 = 夜）= 部屋で止めて見る・撮る
+//     xgear.CCSkyRate  確かめ用: 固定した時刻を 1 秒あたり何秒進めるか（0 = 進めない）= 早回し
+//     xgear.CCSkyJump  陰性対照: 150 秒を越えた所で露出を何段跳ばすか（0 = 無し）= 滑らかさの計器がわざと跳ばした版で落ちること
+//   🔴 前の口は意味を変えない: xgear.CCNightT ≥ 0 = 前の仕組み（昼 → 夜）で時刻を固定（撮影の台本・GATES の「夕暮れに固定」「夜に固定」）/ xgear.CCMorning 1 = 朝の 1 組を止めて出す（太陽 110° のまま）/ xgear.CCNight 0 = 昼のまま。どれかが入っている間は流れない。
+//   試合の外（確認部屋・框のリグ・タイトル）= 昼のまま。出撃の秒読みの間 = 朝（T = 0）。入口の画面は世界を描かない。
+//   キーの時刻は xgear.LBParam SfDayT= / SfSunsetT= / SfNightT= で動かせる（同じランの A/B）。夜の太陽の仰角 = SfNightEl=。
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UWorld;
+
+namespace XGearCCSkyFlow
+{
+	constexpr float DayT = 100.f;        // 昼のキー（8:00 の試合の 1:40）
+	constexpr float SunsetT = 220.f;     // 夕焼けのキー（3:40）
+	constexpr float NightT = 300.f;      // 夜のキー（5:00 = 終盤の始まり）。延長は夜のまま
+	constexpr float NightSunElDeg = 12.f;   // 夜の鍵の光の仰角（前の夜 = 22°。一方向に下りるため夕焼けの 16° より下）
+	constexpr float JumpAtT = 150.f;     // 陰性対照の跳びの時刻
+
+	bool On();                           // xgear.CCSkyFlow が 0 でない
+	// 固定の時刻（xgear.CCSkyT ≥ 0 のとき・早回しを足した値）。固定していない = −1
+	float FixedT(const UWorld* W);
+	float JumpEV();                      // xgear.CCSkyJump
+	// 時刻 → 4 つのキーの重み（朝・昼・夕焼け・夜・和 = 1・隣り合う 2 つだけが 0 でない）
+	void Weights(float T, float OutW[4]);
+	FString Describe();
+	int32 CvarKey();                     // 口が変わったかを見る数（配り直しの鍵）
+}

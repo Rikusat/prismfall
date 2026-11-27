@@ -10,7 +10,9 @@
 #include "XGearLook.h"            // 世界の見え（全モード共通）
 #include "XGearLookLA.h"          // L-A（docs/80）: 部品ごとのビット xgear.LA
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
-#include "XGearCCMorning.h"       // 朝の 1 組（docs/80 §13.22・docs/83 §13.17）= xgear.CCMorning（既定は切）
+#include "XGearCCMorning.h"
+#include "XGearCCSunset.h"     // 🔴 空の流れ: 夕焼けの 1 組（docs/83 §13.18）
+#include "XGearCCSkyFlow.h"    // 🔴 空の流れ: 朝 → 昼 → 夕焼け → 夜（docs/80 §13.23）       // 朝の 1 組（docs/80 §13.22・docs/83 §13.17）= xgear.CCMorning（既定は切）
 #include "XGearTuning.h"          // L-A の値（XGearTuning::LA::CC）
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"               // 坂の周回（段 10）: 機体どうしの当たりだけを切る
@@ -508,6 +510,7 @@ void AXGearCCBoardView::TickViewLook(float Dt)
 			TArray<FString> Ex;
 			Ex.Add(FString::Printf(TEXT("STATE|KitBoard|%d"), IsKitBoard() ? 1 : 0));
 			Ex.Add(FString::Printf(TEXT("STATE|NightApplied_Want_TStd|%.4f,%.4f,%.1f"), NightApplied, NW, TStd));
+			{ float SkyT = -1.f; const bool bFl = SkyFlowWant(SkyT); Ex.Add(FString::Printf(TEXT("STATE|SkyFlow_on_T_applied|%d,%.2f,%.2f"), bFl ? 1 : 0, SkyT, SkyApplied)); }
 			Ex.Add(FString::Printf(TEXT("BUILT|SunLux_SkyInt_FogDensity_EV_SkyLum|%.4f,%.4f,%.6f,%.3f,%.3f"), BuiltSunLux, BuiltSkyInt, BuiltFogDensity, BuiltEV, BuiltSkyLum));
 			Ex.Add(FString::Printf(TEXT("BUILT|SunRot_pitch_yaw|%.3f,%.3f"), BuiltSunRot.Pitch, BuiltSunRot.Yaw));
 			Ex.Add(FString::Printf(TEXT("BUILT|SunColorLinear|%.4f,%.4f,%.4f"), BuiltSunColor.R, BuiltSunColor.G, BuiltSunColor.B));
@@ -1662,6 +1665,7 @@ void AXGearCCBoardView::TickBoardV2()
 				// 🔴 夜（docs/80 §13.21）: 雲海の夕暮れの色（基）を覚え、夜を掛け直す
 				KI->GetVectorParameterValue(FName(TEXT("CSeaLit")), NBCSeaLit);
 				KI->GetVectorParameterValue(FName(TEXT("CSeaShade")), NBCSeaShade);
+				KI->GetVectorParameterValue(FName(TEXT("CSeaA")), NBCSeaA);   // 🔴 空の流れ: 雲海のうねりの基（朝だけ違う）
 				bNBCSea = true;
 				bNightDirty = true;
 				KI->SetVectorParameterValue(FName(TEXT("CSeaRoot")), FLinearColor(XGearLookLB::P(TEXT("CSeaRootZ"), LBC::CSeaRootZ), XGearLookLB::P(TEXT("CSeaRootH"), LBC::CSeaRootH), XGearLookLB::P(TEXT("CSeaRootN"), LBC::CSeaRootN),
@@ -2537,6 +2541,7 @@ void AXGearCCBoardView::CaptureNightBase()
 		{
 			NBSunLux = S->Intensity;
 			NBSunCol = S->GetLightColor();
+			NBSunRot = S->GetComponentRotation();   // 🔴 空の流れ: 昼の太陽の向き（建てたヨー・昼の仰角）
 			if (!bNightOwnedRead) { NBDisk = S->AtmosphereSunDiskColorScale; }
 		}
 		break;
@@ -2553,7 +2558,7 @@ void AXGearCCBoardView::CaptureNightBase()
 	}
 	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It)
 	{
-		if (UExponentialHeightFogComponent* F = It->GetComponent()) { NBFogIn = F->FogInscatteringLuminance; NBFogDir = F->DirectionalInscatteringLuminance; }
+		if (UExponentialHeightFogComponent* F = It->GetComponent()) { NBFogIn = F->FogInscatteringLuminance; NBFogDir = F->DirectionalInscatteringLuminance; NBFogDensity = F->FogDensity; }
 		break;
 	}
 	for (TActorIterator<ASkyAtmosphere> It(W); It; ++It)
@@ -2573,6 +2578,8 @@ void AXGearCCBoardView::CaptureNightBase()
 		{
 			KI->GetScalarParameterValue(FName(TEXT("EmisK")), NBEmisK);
 			KI->GetScalarParameterValue(FName(TEXT("LBStarK")), NBStarK);
+			KI->GetScalarParameterValue(FName(TEXT("LBSkyK")), NBSkyK);       // 🔴 空の流れ: 空の層の尺・高い雲の量の基（朝だけ違う）
+			KI->GetScalarParameterValue(FName(TEXT("LBCirrus")), NBCirrus);
 			KI->GetVectorParameterValue(FName(TEXT("GemSunCol")), NBGemSunCol);
 			KI->GetVectorParameterValue(FName(TEXT("GemPar2")), NBGemPar2);
 		}
@@ -2585,6 +2592,38 @@ void AXGearCCBoardView::CaptureNightBase()
 void AXGearCCBoardView::TickNight()
 {
 	if (!bFirstTickDone || !bNightBase || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return; }
+	{
+		// 🔴 空の流れ（docs/80 §13.23）: 流れている間は ApplySkyFlow が配る。流れていない = 下の前の仕組み（昼 → 夜）のまま
+		float SkyT = -1.f;
+		if (SkyFlowWant(SkyT))
+		{
+			if (NightLastKitAsset != GXGearCCKitAsset) { NightLastKitAsset = GXGearCCKitAsset; bNightDirty = true; }
+			const int32 CK = XGearCCSkyFlow::CvarKey() ^ (XGearLookLB::Generation() * 7919);
+			if (bNightDirty || !bSkyFlowWas || CK != SkyLastKey || FMath::Abs(SkyT - SkyApplied) >= 0.02f) { SkyLastKey = CK; bSkyFlowWas = true; ApplySkyFlow(SkyT); }
+			return;
+		}
+		if (bSkyFlowWas)
+		{
+			// 流れを抜けた = 流れだけが書く欄（太陽の向き・霧の濃さ・空の層の尺・高い雲・星・雲海のうねり・結晶の太陽の向き）を基の値へ戻す → 前の仕組みが夜を掛け直す
+			bSkyFlowWas = false;
+			SkyApplied = -999.f;
+			SkyLogStep = -99;
+			ApplyKitLook();
+			if (bNBCSea)
+			{
+				if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+				{
+					if (UMaterialParameterCollectionInstance* KI = GetWorld()->GetParameterCollectionInstance(KM))
+					{
+						KI->SetVectorParameterValue(FName(TEXT("CSeaA")), NBCSeaA);
+						KI->SetVectorParameterValue(FName(TEXT("CSeaLit")), NBCSeaLit);
+						KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), NBCSeaShade);
+					}
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKY] 流れを抜けた = 基の値（昼）へ配り直した ｜ %s ｜ xgear.CCNight %d・xgear.CCNightT %.1f・%s"), *XGearCCSkyFlow::Describe(), GXGearCCNight, GXGearCCNightT, *XGearCCMorning::Describe());
+		}
+	}
 	const float N = NightWant();
 	const bool bStep = FMath::Abs(N - NightApplied) >= (1.f / 384.f) || (N <= 0.f && NightApplied > 0.f) || (N >= 1.f && NightApplied < 1.f);
 	if (NightLastKitAsset != GXGearCCKitAsset) { NightLastKitAsset = GXGearCCKitAsset; bNightDirty = true; }   // ランタンの点の光はハローのビットに付く
@@ -2756,6 +2795,250 @@ void AXGearCCBoardView::ApplyNight(float N)
 		       SunLuxNow, NBSunLux, SunColNow.R, SunColNow.G, SunColNow.B, SkyIntNow, NBSkyInt, EVNow, bMpc ? TEXT("NgA ✅") : TEXT("🔴 NgA が無い（18 を建て直す）"), NLampOn, NLamp);
 	}
 	NightApplied = N;
+	bNightDirty = false;
+}
+
+// ══ 🔴 空の流れ（Ric 2026-11-27・docs/80 §13.23・設計 = XGearCCSkyFlow.h・値の表 = docs/83 §13.18）: 朝 → 昼 → 夕焼け → 夜 ══
+bool AXGearCCBoardView::SkyFlowWant(float& OutT) const
+{
+	namespace NG = XGearTuning::LB::CC::NG;
+	OutT = -1.f;
+	// 前の口が入っている間は流さない（意味を変えない）: 夜を切る・前の仕組みで時刻を固定・朝の 1 組を止めて出す
+	if (!XGearCCSkyFlow::On() || GXGearCCNight == 0 || GXGearCCNightT >= 0.f || !IsKitBoard() || XGearCCMorning::On()) { return false; }
+	const float Fx = XGearCCSkyFlow::FixedT(GetWorld());
+	if (Fx >= 0.f) { OutT = Fx; return true; }
+	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld()))
+	{
+		if (GS->MatchStartTime >= 0.f && GS->EndgameAtSec > 1.f) { OutT = GS->Elapsed() * NG::StdEndgameSec / GS->EndgameAtSec; return true; }
+		if (GS->Phase == EXGearCCPhase::PreMatch && GS->PreEndTime >= 0.f) { OutT = 0.f; return true; }   // 出撃の秒読み = 朝（試合の頭で跳ばない）
+	}
+	return false;   // 試合の外（確認部屋・框のリグ）= 昼のまま（前の仕組み = 夜の係数 0）
+}
+
+void AXGearCCBoardView::ApplySkyFlow(float T)
+{
+	namespace NG = XGearTuning::LB::CC::NG;
+	namespace MR = XGearCCMorning::V;
+	namespace SS = XGearCCSunset::V;
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	auto Pv = [](const TCHAR* Name, float Def) { return XGearLookLB::P(Name, Def); };
+	float Wt[4];
+	XGearCCSkyFlow::Weights(T, Wt);
+	const float N = Wt[3];
+	const float StarAt = FMath::Clamp(Pv(TEXT("NgStarAt"), NG::StarAt), 0.f, 0.95f);
+	const float S = FMath::SmoothStep(StarAt, 1.f, N);
+	const float Lamp = FMath::SmoothStep(Pv(TEXT("NgLampOn0"), NG::LampOn0), FMath::Max(Pv(TEXT("NgLampOn0"), NG::LampOn0) + 0.01f, Pv(TEXT("NgLampOn1"), NG::LampOn1)), N);
+	// 4 つのキー（朝・昼・夕焼け・夜）の値を重みで混ぜる。強さ（太陽・空の光・霧の濃さ）は対数、ほかは線形
+	auto Mix = [&Wt](float M, float D, float Sn, float Nt) { return Wt[0] * M + Wt[1] * D + Wt[2] * Sn + Wt[3] * Nt; };
+	auto MixLog = [&Mix](float M, float D, float Sn, float Nt)
+	{
+		auto L = [](float V) { return FMath::Log2(FMath::Max(V, 1e-6f)); };
+		return FMath::Pow(2.f, Mix(L(M), L(D), L(Sn), L(Nt)));
+	};
+	auto MixC = [&Wt](const FLinearColor& M, const FLinearColor& D, const FLinearColor& Sn, const FLinearColor& Nt)
+	{
+		return FLinearColor(Wt[0] * M.R + Wt[1] * D.R + Wt[2] * Sn.R + Wt[3] * Nt.R, Wt[0] * M.G + Wt[1] * D.G + Wt[2] * Sn.G + Wt[3] * Nt.G,
+		                    Wt[0] * M.B + Wt[1] * D.B + Wt[2] * Sn.B + Wt[3] * Nt.B, Wt[0] * M.A + Wt[1] * D.A + Wt[2] * Sn.A + Wt[3] * Nt.A);
+	};
+	// 朝の L-B の値の層（空の層の尺・高い雲の量・雲海）= 朝の 1 組と同じ表（XGearCCMorning::Param）。表に無い名前は昼の値
+	auto MP = [](const TCHAR* Name, float Day) { float V = Day; XGearCCMorning::Param(Name, V); return V; };
+	const bool bSunRGBSet = !(GXGearCCKitSunRGB.IsEmpty() || GXGearCCKitSunRGB == TEXT("-"));
+	// ---- 太陽: 強さ・色・向き（建てたヨー = 陣営の鏡映の軸の上・仰角だけ一方向に下りる）・円盤
+	const FLinearColor NSun(Pv(TEXT("NgSunR"), NG::SunR), Pv(TEXT("NgSunG"), NG::SunG), Pv(TEXT("NgSunB"), NG::SunB));
+	const FLinearColor SunColNow = MixC(FLinearColor(MR::SunR, MR::SunG, MR::SunB), NBSunCol, FLinearColor(SS::SunR, SS::SunG, SS::SunB), NSun);
+	const float SunElNow = Mix(MR::SunElDeg, -float(NBSunRot.Pitch), SS::SunElDeg, Pv(TEXT("SfNightEl"), XGearCCSkyFlow::NightSunElDeg));
+	const FRotator SunRotNow(-SunElNow, NBSunRot.Yaw, NBSunRot.Roll);
+	float SunLuxNow = -1.f, SkyIntNow = -1.f, EVNow = -99.f, FogNow = -1.f;
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It)
+	{
+		if (UDirectionalLightComponent* Sc = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+		{
+			if (GXGearCCKitSun < 0.f)
+			{
+				const float Lx = MixLog(MR::SunLux, NBSunLux, SS::SunLux, Pv(TEXT("NgSunLux"), NG::SunLux));
+				if (!FMath::IsNearlyEqual(Sc->Intensity, Lx, 1e-4f)) { Sc->SetIntensity(Lx); }
+			}
+			if (!bSunRGBSet) { Sc->SetLightColor(SunColNow, /*bSRGB=*/true); }
+			if (!Sc->GetComponentRotation().Equals(SunRotNow, 0.0005f))
+			{
+				if (Sc->Mobility != EComponentMobility::Movable) { Sc->SetMobility(EComponentMobility::Movable); }
+				Sc->SetWorldRotation(SunRotNow);
+			}
+			const float Dk = 1.f - FMath::SmoothStep(0.f, 0.5f, N);   // 太陽の円盤 = 夜の前半で消える（前と同じ）
+			Sc->SetAtmosphereSunDiskColorScale(FLinearColor(NBDisk.R * Dk, NBDisk.G * Dk, NBDisk.B * Dk, NBDisk.A));
+			SunLuxNow = Sc->Intensity;
+		}
+		break;
+	}
+	// ---- 空の光: 強さ・色（建てた色 × 掛け）
+	for (TActorIterator<ASkyLight> It(W); It; ++It)
+	{
+		if (USkyLightComponent* Sc = It->GetLightComponent())
+		{
+			if (GXGearCCKitSky < 0.f)
+			{
+				const float Si = MixLog(MR::SkyLight, NBSkyInt, SS::SkyLight, Pv(TEXT("NgSkyInt"), NG::SkyInt));
+				if (!FMath::IsNearlyEqual(Sc->Intensity, Si, 1e-4f)) { Sc->SetIntensity(Si); }
+			}
+			const FLinearColor K = MixC(FLinearColor(MR::SkyLightR, MR::SkyLightG, MR::SkyLightB), FLinearColor(1.f, 1.f, 1.f), FLinearColor(SS::SkyLightR, SS::SkyLightG, SS::SkyLightB),
+			                            FLinearColor(Pv(TEXT("NgSkyR"), NG::SkyR), Pv(TEXT("NgSkyG"), NG::SkyG), Pv(TEXT("NgSkyB"), NG::SkyB)));
+			Sc->SetLightColor(FLinearColor(NBSkyColBuilt.R * K.R, NBSkyColBuilt.G * K.G, NBSkyColBuilt.B * K.B));
+			SkyIntNow = Sc->Intensity;
+		}
+		break;
+	}
+	// ---- 霧: 濃さ・色・太陽の側の色
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* F = It->GetComponent())
+		{
+			if (GXGearCCKitFog < 0.f)
+			{
+				const float Dn = MixLog(BuiltFogDensity * MR::FogDensityK, NBFogDensity, BuiltFogDensity * SS::FogDensityK, NBFogDensity);
+				if (!FMath::IsNearlyEqual(F->FogDensity, Dn, 1e-8f)) { F->SetFogDensity(Dn); }
+			}
+			const FLinearColor In = MixC(FLinearColor(MR::FogR, MR::FogG, MR::FogB), NBFogIn, FLinearColor(SS::FogR, SS::FogG, SS::FogB),
+			                             FLinearColor(Pv(TEXT("NgFogR"), NG::FogR), Pv(TEXT("NgFogG"), NG::FogG), Pv(TEXT("NgFogB"), NG::FogB)));
+			const FLinearColor Dir = MixC(NBFogDir, NBFogDir, NBFogDir, FLinearColor(Pv(TEXT("NgFogDirR"), NG::FogDirR), Pv(TEXT("NgFogDirG"), NG::FogDirG), Pv(TEXT("NgFogDirB"), NG::FogDirB)));
+			if (!F->FogInscatteringLuminance.Equals(In, 1e-5f)) { F->SetFogInscatteringColor(In); }
+			if (!F->DirectionalInscatteringLuminance.Equals(Dir, 1e-5f)) { F->SetDirectionalInscatteringColor(Dir); }
+			FogNow = F->FogDensity;
+		}
+		break;
+	}
+	// ---- 大気: 空の色の掛け・太陽のまわりの暈
+	for (TActorIterator<ASkyAtmosphere> It(W); It; ++It)
+	{
+		if (USkyAtmosphereComponent* SA = It->GetComponent())
+		{
+			if (GXGearCCKitSkyLum < 0.f)
+			{
+				const float LK = Pv(TEXT("NgSkyLumK"), NG::SkyLumK);
+				const FLinearColor NL(NBSkyLum.R * LK * Pv(TEXT("NgSkyLumR"), NG::SkyLumR), NBSkyLum.G * LK * Pv(TEXT("NgSkyLumG"), NG::SkyLumG), NBSkyLum.B * LK * Pv(TEXT("NgSkyLumB"), NG::SkyLumB), NBSkyLum.A);
+				FLinearColor WantLum = MixC(FLinearColor(MR::SkyLumR, MR::SkyLumG, MR::SkyLumB, NBSkyLum.A), NBSkyLum, FLinearColor(SS::SkyLumR, SS::SkyLumG, SS::SkyLumB, NBSkyLum.A), NL);
+				WantLum.A = NBSkyLum.A;
+				if (!SA->SkyLuminanceFactor.Equals(WantLum, 1e-5f)) { SA->SetSkyLuminanceFactor(WantLum); }
+			}
+			const float WantMie = NBMie * FMath::Lerp(1.f, Pv(TEXT("NgMieK"), NG::MieK), N);
+			if (!FMath::IsNearlyEqual(SA->MieScatteringScale, WantMie, 1e-7f)) { SA->SetMieScatteringScale(WantMie); }
+		}
+		break;
+	}
+	// ---- 露出（段）。陰性対照の跳び = xgear.CCSkyJump
+	if (GXGearCCKitEV <= -98.f)
+	{
+		const float Jump = (T >= XGearCCSkyFlow::JumpAtT) ? XGearCCSkyFlow::JumpEV() : 0.f;
+		for (TActorIterator<APostProcessVolume> It(W); It; ++It)
+		{
+			if (!It->bUnbound || !It->Settings.bOverride_AutoExposureBias) { continue; }
+			It->Settings.AutoExposureBias = Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV)) + Jump;
+			EVNow = It->Settings.AutoExposureBias;
+		}
+	}
+	// ---- 材の値（MPC）: 夜の係数・空の層・星・発光の尺・結晶が読む太陽・雲海
+	bool bMpc = false;
+	float StarNow = -1.f, SkyKNow = -1.f;
+	const float AfterK = Pv(TEXT("NgAfterglow"), NG::Afterglow) * FMath::Lerp(1.f, Pv(TEXT("NgAfterRes"), NG::AfterRes), FMath::SmoothStep(0.6f, 1.f, N));
+	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+	{
+		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		{
+			bMpc = KI->SetVectorParameterValue(FName(TEXT("NgA")), FLinearColor(N, S, AfterK, Pv(TEXT("NgMilky"), NG::Milky)));
+			KI->SetVectorParameterValue(FName(TEXT("NgB")), FLinearColor(Pv(TEXT("NgGradK"), NG::GradK), Pv(TEXT("NgTeal"), NG::Teal), Pv(TEXT("NgCirrusK"), NG::CirrusK), Pv(TEXT("NgSparkle"), NG::Sparkle)));
+			KI->SetVectorParameterValue(FName(TEXT("NgC")), FLinearColor(Lamp, Pv(TEXT("NgLampK"), NG::LampK), 0.f, 0.f));
+			SkyKNow = Mix(MP(TEXT("SkyK"), NBSkyK), NBSkyK, NBSkyK, NBSkyK);
+			KI->SetScalarParameterValue(FName(TEXT("LBSkyK")), SkyKNow);
+			KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), Mix(MP(TEXT("Cirrus"), NBCirrus), NBCirrus, NBCirrus, NBCirrus));
+			StarNow = Mix(NBStarK, NBStarK, SS::StarK, NBStarK * FMath::Lerp(1.f, Pv(TEXT("NgStarK"), NG::StarK), S));
+			KI->SetScalarParameterValue(FName(TEXT("LBStarK")), StarNow);
+			KI->SetScalarParameterValue(FName(TEXT("EmisK")), NBEmisK * FMath::Lerp(1.f, Pv(TEXT("NgEmisK"), NG::EmisK), N));
+			{
+				// 結晶 v2 が読む太陽の向き（盤面の座標・太陽へ向かう単位）= 動く太陽に付いて行く / 色（最大 = 1）/ 尺
+				const FVector Fw = SunRotNow.Vector();
+				KI->SetVectorParameterValue(FName(TEXT("GemSunDir")), FLinearColor(float(-Fw.X), float(Fw.Y), float(-Fw.Z), 0.f));
+				FLinearColor GC = NBGemSunCol;
+				if (!bSunRGBSet)
+				{
+					const float Mx = FMath::Max3(SunColNow.R, SunColNow.G, SunColNow.B);
+					if (Mx > 1e-4f) { GC = FLinearColor(SunColNow.R / Mx, SunColNow.G / Mx, SunColNow.B / Mx, 1.f); }
+				}
+				KI->SetVectorParameterValue(FName(TEXT("GemSunCol")), GC);
+				FLinearColor GP2 = NBGemPar2;
+				GP2.R *= FMath::Lerp(1.f, Pv(TEXT("NgGemGainK"), NG::GemGainK), N);
+				KI->SetVectorParameterValue(FName(TEXT("GemPar2")), GP2);
+			}
+			if (bNBCSea)
+			{
+				// 雲海（光を受けない材 = 色を直に持つ）: うねりの陰影（朝だけ違う）・明るい側と暗い側の色
+				FLinearColor A = NBCSeaA;
+				A.G = Mix(MP(TEXT("CSeaRelief"), NBCSeaA.G), NBCSeaA.G, NBCSeaA.G, NBCSeaA.G);
+				KI->SetVectorParameterValue(FName(TEXT("CSeaA")), A);
+				const float MLK = MP(TEXT("CSeaLitK"), 1.f), MSK = MP(TEXT("CSeaShadeK"), 1.f);
+				const FLinearColor ML(MP(TEXT("CSeaLitR"), 1.f) * MLK, MP(TEXT("CSeaLitG"), 1.f) * MLK, MP(TEXT("CSeaLitB"), 1.f) * MLK, 1.f);
+				const FLinearColor MSh(MP(TEXT("CSeaShadeR"), 1.f) * MSK, MP(TEXT("CSeaShadeG"), 1.f) * MSK, MP(TEXT("CSeaShadeB"), 1.f) * MSK, 1.f);
+				const FLinearColor SL(SS::CSeaLitR * SS::CSeaLitK, SS::CSeaLitG * SS::CSeaLitK, SS::CSeaLitB * SS::CSeaLitK, 1.f);
+				const FLinearColor SSh(SS::CSeaShadeR * SS::CSeaShadeK, SS::CSeaShadeG * SS::CSeaShadeK, SS::CSeaShadeB * SS::CSeaShadeK, 1.f);
+				const float LK = Pv(TEXT("NgCSeaLitK"), NG::CSeaLitK), SK = Pv(TEXT("NgCSeaShadeK"), NG::CSeaShadeK);
+				const FLinearColor NL(Pv(TEXT("NgCSeaLitR"), NG::CSeaLitR) * LK, Pv(TEXT("NgCSeaLitG"), NG::CSeaLitG) * LK, Pv(TEXT("NgCSeaLitB"), NG::CSeaLitB) * LK, 1.f);
+				const FLinearColor NSh(Pv(TEXT("NgCSeaShadeR"), NG::CSeaShadeR) * SK, Pv(TEXT("NgCSeaShadeG"), NG::CSeaShadeG) * SK, Pv(TEXT("NgCSeaShadeB"), NG::CSeaShadeB) * SK, 1.f);
+				KI->SetVectorParameterValue(FName(TEXT("CSeaLit")), MixC(ML, NBCSeaLit, SL, NL));
+				KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), MixC(MSh, NBCSeaShade, SSh, NSh));
+			}
+		}
+	}
+	// ---- 灯（コアを染める灯・結晶の根の灯・ランタン）= 夜の係数だけに付く（前と同じ式）。夜が掛かっている間と、掛かり終わり・基の配り直しのときだけ回す
+	int32 NLamp = 0, NLampOn = 0;
+	if (N > 0.f || NightApplied > 0.f || bNightDirty)
+	{
+		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
+		const float CoreK = XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK), RootK = XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK);
+		for (TActorIterator<APointLight> It(W); It; ++It)
+		{
+			const bool bRoot = It->Tags.Contains(FName(TEXT("CCK_LB_ROOTLIGHT"))), bCoreL = It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT"))), bLampL = It->Tags.Contains(FName(TEXT("CCK_LANTERN_LIGHT")));
+			ULightComponent* LC = It->GetLightComponent();
+			if (!LC || (!bRoot && !bCoreL && !bLampL)) { continue; }
+			if (bRoot || bCoreL)
+			{
+				if (const float* Built = LBLightBuilt.Find(LC)) { LC->SetIntensity(*Built * (bRoot ? RootK * RootNK : CoreK * CoreNK)); }
+				continue;
+			}
+			if (!NightLampBuilt.Contains(LC)) { NightLampBuilt.Add(LC, LC->Intensity); }
+			int32 Bit = 0, Dm = -1;
+			for (const FName& Tg : It->Tags)
+			{
+				const FString TS = Tg.ToString();
+				if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); }
+				else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { Dm = FCString::Atoi(*TS.RightChop(12)); }
+			}
+			const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (Dm >= 0 ? Dm : 0);
+			const float K = ((Bit == 0 || (Mask & Bit) != 0) ? Lamp : 0.f) * Pv(TEXT("NgLampLightK"), 1.f);
+			LC->SetVisibility(K > 0.002f);
+			LC->SetIntensity(NightLampBuilt[LC] * K);
+			++NLamp;
+			NLampOn += LC->IsVisible() ? 1 : 0;
+		}
+	}
+	// ---- 証人の行 = 区間が変わったとき・30 秒の刻み・口と値が変わったとき（流れている間ずっとは出さない）
+	{
+		const float TD = XGearLookLB::P(TEXT("SfDayT"), XGearCCSkyFlow::DayT), TS = XGearLookLB::P(TEXT("SfSunsetT"), XGearCCSkyFlow::SunsetT), TN = XGearLookLB::P(TEXT("SfNightT"), XGearCCSkyFlow::NightT);
+		const int32 Seg = (T <= 0.f) ? 0 : (T < TD ? 1 : (T < TS ? 2 : (T < TN ? 3 : 4)));
+		const int32 StepKey = Seg * 1000 + FMath::Min(999, FMath::FloorToInt(FMath::Max(0.f, T) / 30.f));
+		const FString CvKey = FString::Printf(TEXT("%d|%d|%d"), XGearCCSkyFlow::CvarKey(), XGearLookLB::Generation(), GXGearCCKitAsset);
+		if (StepKey != SkyLogStep || CvKey != LastNightCvarKey)
+		{
+			SkyLogStep = StepKey;
+			LastNightCvarKey = CvKey;
+			const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+			static const TCHAR* SegName[5] = { TEXT("朝"), TEXT("朝 → 昼"), TEXT("昼 → 夕焼け"), TEXT("夕焼け → 夜"), TEXT("夜") };
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKY] 流れの時刻 %.1f 秒（%s・重み 朝 %.3f 昼 %.3f 夕焼け %.3f 夜 %.3f）｜ 時計 %s（試合の経過 %.1f 秒・終盤の始まり %.0f 秒）｜ %s ｜ 読み戻し: 太陽 %.2f lx・仰角 %.2f°・色 %.3f,%.3f,%.3f・空の光 %.3f・霧の密度 %.6f・露出 EV %.3f・空の層の尺 %.3f・星 %.3f（星の係数 %.3f）・ランタン %.3f（点の光 %d / %d）・MPC %s"),
+			       T, SegName[Seg], Wt[0], Wt[1], Wt[2], Wt[3], XGearCCSkyFlow::FixedT(W) >= 0.f ? TEXT("固定") : TEXT("サーバーの試合の時計"), GS ? GS->Elapsed() : -1.f, GS ? GS->EndgameAtSec : -1.f,
+			       *XGearCCSkyFlow::Describe(), SunLuxNow, SunElNow, SunColNow.R, SunColNow.G, SunColNow.B, SkyIntNow, FogNow, EVNow, SkyKNow, StarNow, S, Lamp, NLampOn, NLamp,
+			       bMpc ? TEXT("NgA ✅") : TEXT("🔴 NgA が無い（18 を建て直す）"));
+		}
+	}
+	NightApplied = N;
+	SkyApplied = T;
 	bNightDirty = false;
 }
 
