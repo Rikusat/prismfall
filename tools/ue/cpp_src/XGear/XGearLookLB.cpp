@@ -4,6 +4,7 @@
 #include "XGearTuning.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearLookLA.h"
+#include "XGearCCMorning.h"   // 朝の 1 組（docs/83 §13.17）= 明示の xgear.LBParam の下・既定の上の層
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Components/PrimitiveComponent.h"
@@ -22,6 +23,7 @@ namespace
 {
 	int32 GGen = 0;
 	int32 GLastBits = -999;
+	int32 GLastMorning = -1;   // 朝の口（xgear.CCMorning）が変わったら世代を進める = 値を読む所が配り直す
 	FString GLastParam = TEXT("<init>");
 	TMap<FString, float> GParams;
 }
@@ -32,6 +34,9 @@ bool XGearLookLB::On(int32 Bit) { return (Bits() & Bit) != 0; }
 float XGearLookLB::P(const TCHAR* Name, float Default)
 {
 	if (const float* V = GParams.Find(FString(Name))) { return *V; }
+	// 🔴 朝の 1 組: 明示の上書きが無いときだけ、朝の表の値（切れば前と同じ = Default）
+	float MV = 0.f;
+	if (XGearCCMorning::On() && XGearCCMorning::Param(Name, MV)) { return MV; }
 	return Default;
 }
 
@@ -39,9 +44,11 @@ bool XGearLookLB::Has(const TCHAR* Name) { return GParams.Contains(FString(Name)
 
 int32 XGearLookLB::Poll()
 {
-	if (GLastBits != Bits() || GLastParam != GXGearLBParam)
+	const int32 MorningNow = XGearCCMorning::On() ? 1 : 0;
+	if (GLastBits != Bits() || GLastParam != GXGearLBParam || GLastMorning != MorningNow)
 	{
 		GLastBits = Bits();
+		GLastMorning = MorningNow;
 		GLastParam = GXGearLBParam;
 		GParams.Reset();
 		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT(" ") };
@@ -168,5 +175,6 @@ FString XGearLookLB::Describe()
 	auto Bt = [&](int32 b) { return (B & b) ? TEXT("入") : TEXT("切"); };
 	return FString::Printf(TEXT("xgear.LB %d（段 1: 光の釣り合い %s・影 %s・大気 %s・空の層 %s・床 v2 %s・発光 %s・結晶 v2 %s ｜ 段 2: 触れる部品 %s・触れない構造 %s・資産の上の層 %s・台地と縁 %s・密度 %s・ハローと広場 %s）・LBParam '%s'"),
 	                       B, Bt(Light), Bt(Shadow), Bt(Atmos), Bt(Sky), Bt(Floor), Bt(Emis), Bt(Crystal), Bt(128), Bt(256), Bt(512), Bt(1024), Bt(2048), Bt(4096), *GXGearLBParam)
-	       + FString::Printf(TEXT(" ｜ 段 C: 近い台地の資産（8192）%s・遮蔽の混ぜ（16384）%s"), Bt(8192), Bt(16384));
+	       + FString::Printf(TEXT(" ｜ 段 C: 近い台地の資産（8192）%s・遮蔽の混ぜ（16384）%s"), Bt(8192), Bt(16384))
+	       + (XGearCCMorning::On() ? (TEXT(" ｜ ") + XGearCCMorning::Describe()) : FString());
 }

@@ -10,6 +10,7 @@
 #include "XGearLook.h"            // 世界の見え（全モード共通）
 #include "XGearLookLA.h"          // L-A（docs/80）: 部品ごとのビット xgear.LA
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
+#include "XGearCCMorning.h"       // 朝の 1 組（docs/80 §13.22・docs/83 §13.17）= xgear.CCMorning（既定は切）
 #include "XGearTuning.h"          // L-A の値（XGearTuning::LA::CC）
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"               // 坂の周回（段 10）: 機体どうしの当たりだけを切る
@@ -492,6 +493,28 @@ void AXGearCCBoardView::TickViewLook(float Dt)
 		ApplyFloorLook(GXGearCCFloorLook);
 	}
 	TickNight();   // 🔴 夜（docs/80 §13.21）= 基の値（上の ApplyKitLook・TickBoardV2）を配った後
+	{
+		// 🔴 見えの全状態の書き出し（xgear.CCLookDump <札>）= 札が変わった 40 フレーム後（配り直しと夜の掛け直しが済んだ後）に 1 回
+		static FString DumpSeen;
+		static int32 DumpWait = -1;
+		const FString& DumpTag = XGearCCMorning::DumpTag();
+		if (bFirstTickDone && DumpTag != DumpSeen) { DumpSeen = DumpTag; DumpWait = (DumpTag.IsEmpty() || DumpTag == TEXT("-")) ? -1 : 40; }
+		if (DumpWait > 0) { --DumpWait; }
+		else if (DumpWait == 0)
+		{
+			DumpWait = -1;
+			float TStd = -1.f;
+			const float NW = NightWant(&TStd);
+			TArray<FString> Ex;
+			Ex.Add(FString::Printf(TEXT("STATE|KitBoard|%d"), IsKitBoard() ? 1 : 0));
+			Ex.Add(FString::Printf(TEXT("STATE|NightApplied_Want_TStd|%.4f,%.4f,%.1f"), NightApplied, NW, TStd));
+			Ex.Add(FString::Printf(TEXT("BUILT|SunLux_SkyInt_FogDensity_EV_SkyLum|%.4f,%.4f,%.6f,%.3f,%.3f"), BuiltSunLux, BuiltSkyInt, BuiltFogDensity, BuiltEV, BuiltSkyLum));
+			Ex.Add(FString::Printf(TEXT("BUILT|SunRot_pitch_yaw|%.3f,%.3f"), BuiltSunRot.Pitch, BuiltSunRot.Yaw));
+			Ex.Add(FString::Printf(TEXT("BUILT|SunColorLinear|%.4f,%.4f,%.4f"), BuiltSunColor.R, BuiltSunColor.G, BuiltSunColor.B));
+			Ex.Add(FString::Printf(TEXT("BUILT|SkyLightColorLinear|%.4f,%.4f,%.4f"), NBSkyColBuilt.R, NBSkyColBuilt.G, NBSkyColBuilt.B));
+			XGearCCMorning::DumpLook(GetWorld(), DumpSeen, Ex);
+		}
+	}
 }
 
 FLinearColor AXGearCCBoardView::CoreColor() const
@@ -2128,10 +2151,15 @@ void AXGearCCBoardView::ApplyKitLook()
 	const bool bLBEmis = bLAKit && XGearLookLB::On(XGearLookLB::Emis);
 	const bool bLBCrystal = bLAKit && XGearLookLB::On(XGearLookLB::Crystal);
 	const float LASunEl = XGearLookLA::P(TEXT("SunEl"), XGearTuning::LA::CC::SunElevationDeg);
+	// 🔴 朝の 1 組（Ric 2026-11-27・docs/80 §13.22・docs/83 §13.17）: xgear.CCMorning 1 の間だけ。順 = 明示の xgear.CCKit* > 朝 > L-B / L-A の既定（夕暮れ）。
+	//    切れば（既定）下の式は前と同じ値を返す。値 = XGearCCMorning.h の V（撮影の台本から切り離した定数）
+	const bool bMorning = bLAKit && XGearCCMorning::On();
+	namespace MR = XGearCCMorning::V;
 	if (SunC)
 	{
 		// 🔴 L-B ビット 1（Ric 2026-11-12・docs/80 §13.9）: 太陽 40 lx（絶対値）。太陽の色・仰角・方位は変えない（L-A のまま）
 		const float WantLux = GXGearCCKitSun >= 0.f ? GXGearCCKitSun
+		                    : bMorning ? MR::SunLux
 		                    : bLBLight ? XGearLookLB::P(TEXT("SunLux"), XGearTuning::LB::CC::SunLux)
 		                    : BuiltSunLux * (bLASky ? XGearLookLA::P(TEXT("SunLux"), XGearTuning::LA::CC::SunLuxMul) : 1.f);
 		// 🔴 L-B ビット 2: 太陽の接地の陰（画面の空間の細い陰）
@@ -2153,13 +2181,15 @@ void AXGearCCBoardView::ApplyKitLook()
 		}
 		if (!FMath::IsNearlyEqual(SunC->Intensity, WantLux, 1e-3f)) { SunC->SetIntensity(WantLux); }
 		// 仰角だけ動かす（9 時の方位 = 建てたヨーのまま = 陣営の写し y → −y の軸の上）
-		const FRotator WantRot = bLASky ? FRotator(-LASunEl, BuiltSunRot.Yaw, BuiltSunRot.Roll) : BuiltSunRot;
+		const FRotator WantRot = bMorning ? XGearCCMorning::SunRotUE(MR::SunAzDeg, MR::SunElDeg)
+		                       : bLASky ? FRotator(-LASunEl, BuiltSunRot.Yaw, BuiltSunRot.Roll) : BuiltSunRot;
 		if (!SunC->GetComponentRotation().Equals(WantRot, 0.01f))
 		{
 			if (SunC->Mobility != EComponentMobility::Movable) { SunC->SetMobility(EComponentMobility::Movable); }
 			SunC->SetWorldRotation(WantRot);
 		}
-		FLinearColor WantC = bLASky ? FLinearColor(XGearTuning::LA::CC::SunColorR, XGearTuning::LA::CC::SunColorG, XGearTuning::LA::CC::SunColorB) : BuiltSunColor;
+		FLinearColor WantC = bMorning ? FLinearColor(MR::SunR, MR::SunG, MR::SunB)
+		                   : bLASky ? FLinearColor(XGearTuning::LA::CC::SunColorR, XGearTuning::LA::CC::SunColorG, XGearTuning::LA::CC::SunColorB) : BuiltSunColor;
 		// 区切りは , : / 空白 のどれでも（-ExecCmds は , で区切るので、起動の引数では : を使う）
 		static const TCHAR* Delims[] = { TEXT(","), TEXT(":"), TEXT("/"), TEXT(" ") };
 		TArray<FString> Pc;
@@ -2178,6 +2208,7 @@ void AXGearCCBoardView::ApplyKitLook()
 	if (SkyC)
 	{
 		const float WantS = GXGearCCKitSky >= 0.f ? GXGearCCKitSky
+		                  : bMorning ? MR::SkyLight
 		                  : bLBLight ? XGearLookLB::P(TEXT("SkyLight"), XGearTuning::LB::CC::SkyLight)
 		                  : BuiltSkyInt * (bLASky ? XGearLookLA::P(TEXT("SkyMul"), XGearTuning::LA::CC::SkyLightMul) : 1.f);
 		if (!FMath::IsNearlyEqual(SkyC->Intensity, WantS, 1e-3f)) { SkyC->SetIntensity(WantS); }
@@ -2185,10 +2216,12 @@ void AXGearCCBoardView::ApplyKitLook()
 	if (FogC)
 	{
 		const float WantF = GXGearCCKitFog >= 0.f ? BuiltFogDensity * GXGearCCKitFog
+		                  : bMorning ? BuiltFogDensity * MR::FogDensityK
 		                  : BuiltFogDensity * (bLAFar ? XGearLookLA::P(TEXT("FogMul"), XGearTuning::LA::CC::FogDensityMul) : 1.f);
 		if (!FMath::IsNearlyEqual(FogC->FogDensity, WantF, 1e-7f)) { FogC->SetFogDensity(WantF); }
 		// L-A 遠景と霧: 菫の靄（遠いほど明るい）+ 太陽の側（西）の暖かい散乱
-		const FLinearColor WantIn = bLAFar ? FLinearColor(XGearTuning::LA::CC::FogColorR, XGearTuning::LA::CC::FogColorG, XGearTuning::LA::CC::FogColorB) : BuiltFogInscat;
+		const FLinearColor WantIn = bMorning ? FLinearColor(MR::FogR, MR::FogG, MR::FogB)
+		                          : bLAFar ? FLinearColor(XGearTuning::LA::CC::FogColorR, XGearTuning::LA::CC::FogColorG, XGearTuning::LA::CC::FogColorB) : BuiltFogInscat;
 		const FLinearColor WantDir = bLAFar ? FLinearColor(XGearTuning::LA::CC::FogDirR, XGearTuning::LA::CC::FogDirG, XGearTuning::LA::CC::FogDirB) : BuiltFogDirLum;
 		const float WantDirExp = bLAFar ? XGearTuning::LA::CC::FogDirExponent : BuiltFogDirExp;
 		const float WantStart = (bLAFar && XGearTuning::LA::CC::FogStartM >= 0.f) ? XGearTuning::LA::CC::FogStartM * 100.f : BuiltFogStart;
@@ -2212,7 +2245,8 @@ void AXGearCCBoardView::ApplyKitLook()
 			const float WantL = (GXGearCCKitSkyLum >= 0.f) ? BuiltSkyLum * GXGearCCKitSkyLum : BuiltSkyLum;
 			// L-A 空（夕暮れ）: 東へ向かって暗く（空の明るさを菫へ寄せる）+ 西の低い太陽のまわりの暖かい暈（ミー散乱の前方の山）
 			const float LumK = bLASky ? XGearLookLA::P(TEXT("SkyLum"), XGearTuning::LA::CC::SkyLumMul) : 1.f;   // 見える空の明るさ（夕暮れ = 暗く）
-			const FLinearColor WantLum = bLASky ? FLinearColor(WantL * LumK * XGearTuning::LA::CC::SkyTintR, WantL * LumK * XGearTuning::LA::CC::SkyTintG, WantL * LumK * XGearTuning::LA::CC::SkyTintB, 1.f)
+			const FLinearColor WantLum = (bMorning && GXGearCCKitSkyLum < 0.f) ? FLinearColor(MR::SkyLumR, MR::SkyLumG, MR::SkyLumB, 1.f)   // 朝 = 絶対値（明示の xgear.CCKitSkyLum が勝つ）
+			                           : bLASky ? FLinearColor(WantL * LumK * XGearTuning::LA::CC::SkyTintR, WantL * LumK * XGearTuning::LA::CC::SkyTintG, WantL * LumK * XGearTuning::LA::CC::SkyTintB, 1.f)
 			                                    : FLinearColor(WantL, WantL, WantL, 1.f);
 			if (!SA->SkyLuminanceFactor.Equals(WantLum, 1e-4f)) { SA->SetSkyLuminanceFactor(WantLum); }
 			const float WantMie = bLASky ? BuiltMieScale * XGearLookLA::P(TEXT("MieMul"), XGearTuning::LA::CC::MieScaleMul) : BuiltMieScale;
@@ -2231,7 +2265,8 @@ void AXGearCCBoardView::ApplyKitLook()
 		const bool bAtm = It->IsA<ASkyAtmosphere>(), bCld = It->IsA<AVolumetricCloud>();
 		if (!bAtm && !bCld) { continue; }
 		if (!KitBuiltHidden.Contains(*It)) { KitBuiltHidden.Add(*It, It->IsHidden()); }   // 建てた値（18 は空の雲を隠して建てる）
-		const bool bOn = (GXGearCCKitAtmos < 0) ? !KitBuiltHidden[*It] : (((GXGearCCKitAtmos >> (bAtm ? 0 : 1)) & 1) != 0);
+		const int32 AtmBits = (GXGearCCKitAtmos < 0 && bMorning) ? MR::AtmosBits : GXGearCCKitAtmos;   // 朝 = 空の雲を出す（明示の口が勝つ）
+		const bool bOn = (AtmBits < 0) ? !KitBuiltHidden[*It] : (((AtmBits >> (bAtm ? 0 : 1)) & 1) != 0);
 		It->SetActorHiddenInGame(!bOn);
 		TInlineComponentArray<UPrimitiveComponent*> Pr(*It);
 		for (UPrimitiveComponent* C : Pr) { C->SetVisibility(bOn); }
@@ -2291,6 +2326,7 @@ void AXGearCCBoardView::ApplyKitLook()
 				{
 					const FVector Fw = SunC->GetComponentRotation().Vector();   // 光の進む向き（UE）
 					GD = FLinearColor(float(-Fw.X), float(Fw.Y), float(-Fw.Z), 0.f);
+					if (bMorning) { GD = XGearCCMorning::GemSunDirBoard(); }   // 朝 = 明示の向き（撮影の版と同じ = XGearCCMorning.h の GemSunAzDeg・GemSunElDeg）
 					const FLinearColor SCl = SunC->GetLightColor();
 					const float Mx = FMath::Max3(SCl.R, SCl.G, SCl.B);
 					if (Mx > 1e-4f) { GC = FLinearColor(SCl.R / Mx, SCl.G / Mx, SCl.B / Mx, 1.f); }
@@ -2369,6 +2405,7 @@ void AXGearCCBoardView::ApplyKitLook()
 		if (BuiltEV < -98.f) { BuiltEV = It->Settings.AutoExposureBias; }
 		// L-A: 後処理（ビット 1）の露出 + 夕暮れの太陽（ビット 128）の露出の補い = 建てた値に足す段数。xgear.CCKitEV を明示したらそちらが勝つ
 		It->Settings.AutoExposureBias = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV
+		    : bMorning ? MR::ExposureEV
 		    : bLBLight ? XGearLookLB::P(TEXT("EV"), XGearTuning::LB::CC::ExposureEV)      // 🔴 L-B ビット 1: 露出 −0.75（絶対値・Ric 2026-11-12）
 		    : BuiltEV + (bLAPost ? XGearLookLA::P(TEXT("ExpEV"), XGearTuning::LA::CC::ExpEVDelta) : 0.f)
 		              + (bLASky ? XGearLookLA::P(TEXT("SkyEV"), XGearTuning::LA::CC::SkyExpEV) : 0.f);
@@ -2443,6 +2480,20 @@ void AXGearCCBoardView::ApplyKitLook()
 		       FogC ? FogC->DirectionalInscatteringLuminance.R : -1.f, FogC ? FogC->DirectionalInscatteringLuminance.G : -1.f, FogC ? FogC->DirectionalInscatteringLuminance.B : -1.f,
 		       FogC ? FogC->DirectionalInscatteringExponent : -1.f, FogC ? FogC->StartDistance / 100.f : -1.f, EVNow);
 	}
+	{
+		// 🔴 朝の 1 組の証人の行（入り切りが変わったときと、朝の間の配り直しのたび）= 部品からの読み戻し
+		static int32 MorningLogged = -1;
+		if (bMorning || MorningLogged != (bMorning ? 1 : 0))
+		{
+			MorningLogged = bMorning ? 1 : 0;
+			const FRotator SR2 = SunC ? SunC->GetComponentRotation() : FRotator::ZeroRotator;
+			const FVector ToSun = -SR2.Vector();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MORNING] %s（盤面 B %s）｜ 読み戻し: 太陽 %.2f lx・方位 %.1f° 仰角 %.1f°・空の光 %.2f・霧の密度 %.6f・露出 EV %.2f・空の雲 %d / %d ｜ 明示の口が勝つ: Sun %.2f・Sky %.2f・Fog %.2f・Atmos %d・EV %.2f・SkyLum %.2f"),
+			       *XGearCCMorning::Describe(), bLAKit ? TEXT("✅") : TEXT("ではない = 掛けない"), SunC ? SunC->Intensity : -1.f,
+			       FMath::RadiansToDegrees(FMath::Atan2(-ToSun.Y, ToSun.X)), FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(ToSun.Z, -1.0, 1.0))),
+			       SkyC ? SkyC->Intensity : -1.f, FogC ? FogC->FogDensity : -1.f, EVNow, NCldOn, NCld, GXGearCCKitSun, GXGearCCKitSky, GXGearCCKitFog, GXGearCCKitAtmos, GXGearCCKitEV, GXGearCCKitSkyLum);
+		}
+	}
 	CaptureNightBase();   // 🔴 夜（docs/80 §13.21）: ここで部品が持っている値 = 夕暮れの基の値。この後に夜を掛け直す（TickNight）
 }
 
@@ -2461,7 +2512,7 @@ float AXGearCCBoardView::NightWant(float* OutTStd) const
 {
 	namespace NG = XGearTuning::LB::CC::NG;
 	float TStd = -1.f;
-	if (GXGearCCNight != 0 && IsKitBoard())
+	if (GXGearCCNight != 0 && IsKitBoard() && !XGearCCMorning::On())   // 🔴 朝の 1 組の間は夜の係数 0（朝 → 夕暮れ → 夜の移りは作っていない = docs/83 §13.17）
 	{
 		if (GXGearCCNightT >= 0.f) { TStd = GXGearCCNightT; }
 		else if (const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld()))
@@ -2495,7 +2546,8 @@ void AXGearCCBoardView::CaptureNightBase()
 		if (USkyLightComponent* S = It->GetLightComponent())
 		{
 			NBSkyInt = S->Intensity;
-			if (!bNightOwnedRead) { NBSkyCol = S->GetLightColor(); }
+			if (!bNightOwnedRead) { NBSkyColBuilt = S->GetLightColor(); }   // 建てた色（この類の外に空の光の色を書く所は無い = 最初の 1 回が建てた値）
+			NBSkyCol = (IsKitBoard() && XGearCCMorning::On()) ? FLinearColor(XGearCCMorning::V::SkyLightR, XGearCCMorning::V::SkyLightG, XGearCCMorning::V::SkyLightB) : NBSkyColBuilt;
 		}
 		break;
 	}

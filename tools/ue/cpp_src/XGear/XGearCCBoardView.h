@@ -175,6 +175,7 @@ public:
 	FLinearColor NBSunCol = FLinearColor::White, NBSkyCol = FLinearColor::White, NBFogIn = FLinearColor::Black, NBFogDir = FLinearColor::Black, NBSkyLum = FLinearColor::White;
 	FLinearColor NBDisk = FLinearColor::White, NBGemSunCol = FLinearColor::White, NBGemPar2 = FLinearColor::White, NBCSeaLit = FLinearColor::White, NBCSeaShade = FLinearColor::White;
 	bool bNBCSea = false;
+	FLinearColor NBSkyColBuilt = FLinearColor::White;   // 空の光の建てた色（朝の 1 組を切ったときに戻す先・docs/83 §13.17）
 	TMap<TObjectPtr<class ULightComponent>, float> NightLampBuilt;   // 段 2: ランタンの点の光の建てた強さ
 	FLinearColor BuiltSunColor = FLinearColor::White;
 	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先
