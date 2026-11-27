@@ -9,7 +9,7 @@
      M_CC_SkyCloud    半透明・無灯火・両面。空の球（半径 29.5 km・C++ が実行時に置く）の内側に、雑音の雲を描く:
                         平らな層への投影（地平へ向かって詰まる）・量 = しきい値・太陽の側へずらした雑音との差で縁を明るく・厚い所を暗く・時間でゆっくり流す。
                         立体の雲（VolumetricCloud = GPU +3.7 ms）の代わり = 雑音 9 回 / 画素（空の画素だけ・量 0 のときは 0 回）。
-   もう在れば作り直す（消して作る = 18 の材と同じ作法）。"""
+   もう在れば、消さずに中身だけ入れ替える（MPC = 値の一覧を書き直す / 材 = 中のノードを消して組み直す）。"""
 import traceback
 
 import unreal
@@ -92,9 +92,9 @@ def _mask(m, src, x, y, **ch):
 
 def ensure_mpc():
     path = f"{DIR}/{MPC_NAME}"
-    if eal.does_asset_exist(path):
-        eal.delete_asset(path)
-    mpc = at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    # 🔴 在る資産は消さずに中身だけ入れ替える（同じ名前を消して作り直すと、画面なしの起動では「もう在る」で作れない = 実走 2026-11-27）
+    mpc = eal.load_asset(path) if eal.does_asset_exist(path) else at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    assert mpc is not None, "🔴 MPC を作れない / 読めない"
     vs = []
     for nm, dv in (("CloudA", (0.0, 1.6, 0.10, 0.92)), ("CloudB", (0.004, 0.0015, 2.2, 0.12)),
                    ("CloudC", (0.34, 3.7, 0.74, 0.40)),
@@ -111,8 +111,12 @@ def ensure_mpc():
 def make_cloud_mat(mpc):
     path = f"{DIR}/{MAT_NAME}"
     if eal.does_asset_exist(path):
-        eal.delete_asset(path)
-    m = at.create_asset(MAT_NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
+        m = eal.load_asset(path)
+        assert m is not None, "🔴 材を読めない"
+        mel.delete_all_material_expressions(m)   # 中のノードだけ消して組み直す
+    else:
+        m = at.create_asset(MAT_NAME, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    assert m is not None, "🔴 材を作れない"
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("two_sided", True)
