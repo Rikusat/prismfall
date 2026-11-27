@@ -46,9 +46,10 @@ def old_gain(n, s, nold, idx):
     return float(oa["gain"]) if oa else 0.0
 
 
-def listen_order(specs):
-    """聴く順 = 大事さ（1 → 5）→ 設計の並び（影響度の高い音から）。"""
-    return [s["name"] for s in sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s)))]
+def listen_order(specs, first=()):
+    """聴く順 = 設計の根 listen_first（影響度の高い音 = 大事な音 → 多く鳴る音）→ 残りは 大事さ（1 → 5）→ 設計の並び。"""
+    rest = [s["name"] for s in sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s))) if s["name"] not in set(first)]
+    return list(first) + rest
 
 
 def build():
@@ -80,7 +81,7 @@ def build():
                  f'{old_index(n, s, idx, len(old))}, {old_gain(n, s, len(old), idx):.2f}f, {1 if n in imp else 0}) \\')
     L.append("")
     L.append("#define XGEAR_CC_SOUND_LISTEN(X) \\")
-    for n in listen_order(specs):
+    for n in listen_order(specs, D.get("listen_first", [])):
         L.append(f"\tX({camel(n)}) \\")
     L.append("")
     return "\n".join(L) + "\n", len(order)

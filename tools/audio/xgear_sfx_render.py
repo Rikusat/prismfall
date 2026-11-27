@@ -305,23 +305,32 @@ def design_sha(spec):
     return hashlib.sha256(json.dumps(key, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def write_listen(specs, manifest):
-    """聴く用 = 1 つのフォルダに 前 → 新 の順の番号つき（エクスプローラーで名前順に聴ける）。"""
+def write_listen(specs, manifest, first=(), vol=0.8):
+    """聴く用 = 1 つのフォルダに 前 → 新 の順の番号つき（エクスプローラーで名前順に聴ける）。
+    🔴 大きさは試合と同じ = 新しい音 × 設定の既定の音量 0.8（前の音の WAV は書き出しの時に 0.8 を掛けてある）。
+    前の版で別の音を鳴らしていた物（設計の old_as）は、その音 × 倍率を「_1_old_was_<前の名前>」で置く（試合の聴き比べ xgear.CCSoundAB と同じ）。"""
     if os.path.isdir(OUT_LISTEN):
         for f in os.listdir(OUT_LISTEN):
             if f.endswith(".wav"):
                 os.remove(os.path.join(OUT_LISTEN, f))
     os.makedirs(OUT_LISTEN, exist_ok=True)
     n = 0
-    order = sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s)))   # 聴く順 = 大事さ → 設計の並び（聴き比べ xgear.CCSoundAB・RUNBOOK と同じ）
+    by = {s["name"]: s for s in specs}
+    rest = [s for s in sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s))) if s["name"] not in set(first)]
+    order = [by[x] for x in first] + rest   # 聴く順 = 影響度の高い音から（xgear_sfx_cpp.py の listen_order と同じ = 聴き比べ xgear.CCSoundAB・RUNBOOK と同じ）
     for i, s in enumerate(order, 1):
         nm = s["name"]
         old = os.path.join(OUT_OLD, nm + ".wav")
         new = os.path.join(OUT_NEW, nm + ".wav")
+        oa = s.get("old_as")
         if os.path.exists(old):
             shutil.copyfile(old, os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_1_old.wav")); n += 1
+        elif oa and os.path.exists(os.path.join(OUT_OLD, oa["name"] + ".wav")):
+            z, zfs = sf.read(os.path.join(OUT_OLD, oa["name"] + ".wav"), dtype="float64")
+            sf.write(os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_1_old_was_{oa['name']}.wav"), np.clip(z * float(oa.get("gain", 1.0)), -1, 1), zfs, subtype="FLOAT"); n += 1
         if os.path.exists(new):
-            shutil.copyfile(new, os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_2_new.wav")); n += 1
+            z, zfs = sf.read(new, dtype="float64")
+            sf.write(os.path.join(OUT_LISTEN, f"{i:02d}_{nm}_2_new.wav"), np.clip(z * vol, -1, 1), zfs, subtype="PCM_16"); n += 1
     print(f"[SFX-RENDER] 聴く用のフォルダ {OUT_LISTEN} = {n} 個（番号 = 聴く順・_1_old = 前の音 / _2_new = 新しい音）")
 
 
@@ -413,7 +422,7 @@ def main():
     tot = sum(e["bytes"] for e in man["sounds"].values())
     print(f"[SFX-RENDER] ✅ {len(todo)} 個を書き出した・表 {len(man['sounds'])} 行・WAV の合計 {tot / 1024:.0f} KiB（Node {v}・Lumina {lum_ver}）")
     if a.listen:
-        write_listen(specs, man)
+        write_listen(specs, man, _sd.get("listen_first", []))
     return 0
 
 

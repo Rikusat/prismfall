@@ -18,12 +18,15 @@ def main():
     ap.add_argument("--round", required=True)
     ap.add_argument("--md")
     a = ap.parse_args()
-    specs = json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8"))["sounds"]
+    D = json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8"))
+    specs = D["sounds"]
+    first = D.get("listen_first", [])
     rl = json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_reflook.json"), encoding="utf-8"))
     rmap = {n: k for k, ns in rl["map"].items() for n in ns}
     mp = os.path.join(ROOT, "tools", "look", "beta", "sfx", a.round, "metrics.csv")
     M = {r["name"]: r for r in csv.DictReader(open(mp, encoding="utf-8"))}
-    order = sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s)))
+    by = {s["name"]: s for s in specs}
+    order = [by[x] for x in first] + [s for s in sorted(specs, key=lambda s: (int(s["pri"]), specs.index(s))) if s["name"] not in set(first)]   # 聴く順（聴き比べ・聴く用のフォルダと同じ）
     L = ["| 聴く順 | 名前 | 日本語の名 | 鳴らすコードの出来事 | 頭 ms | 溜め ms（コード）| 前打ち ms（お手本の溜め）| 長さ 設計 ms | 長さ 実際 ms | 山 ms | お手本の見え（全体 ms・山 ms）| 前の版の音 |",
          "|---:|---|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
     for i, s in enumerate(order, 1):

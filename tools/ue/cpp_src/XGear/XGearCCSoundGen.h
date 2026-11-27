@@ -85,23 +85,36 @@
 #define XGEAR_CC_SOUND_LISTEN(X) \
 	X(HitTaken) \
 	X(Killed) \
-	X(AnchorField) \
-	X(Impact) \
-	X(RecoveryField) \
+	X(CapLost) \
 	X(RayWarn) \
 	X(RayLand) \
+	X(Impact) \
+	X(AnchorField) \
 	X(Mirage) \
+	X(RecoveryField) \
+	X(ShotAssault) \
+	X(ShotDefender) \
+	X(ShotSupport) \
+	X(ShotOperator) \
+	X(ShotJammer) \
+	X(HitDealt) \
+	X(Boost) \
+	X(ScopeIn) \
+	X(ScopeOut) \
+	X(CrystalBreak) \
+	X(CapTick) \
+	X(WallPush) \
+	X(Rush) \
+	X(CrystalGrow) \
+	X(WallFade) \
+	X(DecoyShot) \
 	X(Win) \
 	X(Lose) \
 	X(Draw) \
 	X(MatchEnd) \
 	X(BridgeLand) \
-	X(HitDealt) \
 	X(Kill) \
-	X(WallPush) \
-	X(CrystalGrow) \
 	X(Canopy) \
-	X(Rush) \
 	X(ArmorBreak) \
 	X(BeamRepair) \
 	X(BeamStun) \
@@ -118,32 +131,19 @@
 	X(UltReady) \
 	X(Respawn) \
 	X(CapTaken) \
-	X(CapLost) \
 	X(EndgameWarn) \
 	X(Bridge) \
 	X(Countdown) \
 	X(Overtime) \
 	X(BridgeFall) \
-	X(ShotAssault) \
-	X(ShotDefender) \
-	X(ShotSupport) \
-	X(ShotOperator) \
-	X(ShotJammer) \
-	X(DecoyShot) \
-	X(CrystalBreak) \
-	X(WallFade) \
 	X(BarrierOn) \
 	X(BarrierOff) \
-	X(ScopeIn) \
-	X(ScopeOut) \
 	X(Road) \
 	X(FlyUp) \
 	X(FlyDown) \
 	X(DecoyPop) \
 	X(CloakOn) \
 	X(CloakOff) \
-	X(Boost) \
-	X(CapTick) \
 	X(LanternOn) \
 	X(Confirm) \
 	X(UiBack) \
