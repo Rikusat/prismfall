@@ -810,3 +810,11 @@ concept/ref/CORE_CONQUEST/                                   ← Ric 配置済�
 
 - 添付の `PRISMFALL_XGEAR_CORE_CONQUEST_GAME_SPEC_v1.0.md` は配置しない(docs/79 が添削版)。
 - docs/75 §5 の順序は本書 §0 で上書き(DOMINATION は CORE CONQUEST の後ろ)。
+
+## 5z-3. 🔴 音の作り直し(Ric 2026-11-28)
+
+- 原文:「このまま SFX の作成に入りたいです。」= **音だけ先に作る**(見た目の VFX は今の仮のまま・その後)。
+- 道具 = **Lumina SFX**(Claude Code に入れるスキル・手元の CPU で作る・WAV・UE5 の手助け付き。`npx skills add LuminaBench/lumina-sfx -g`)。配るゲームに入れてよい見込み(ディレクターは公開のページで読んだだけ = 配る前に CC が LICENSE の全文を確かめる)。
+- 今ある 33 個の音(§5k)= **全部作り直す**。今の音は消さず、別の場所に残す(Ric)。
+- 人の声は作れない見込み(紹介映像の掛け声は別の手)。
+

@@ -87,3 +87,9 @@ assets/fonts/*.otf
 # β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の候補（Google Fonts の OFL）= 族ごとの置き場 assets/fonts/cand/<族>/。OFL.txt は git に入れる
 assets/fonts/**/*.ttf
 assets/fonts/**/*.otf
+
+# --- 効果音（β 音の作り直し・Ric 2026-11-28・docs/78 §5z-3）---
+# 書き出した WAV は git に入れない = 作り方（data/audio/ の設計 JSON + tools/audio/ の道具）から何度でも同じ物が出る（種を固定）。
+# Lumina SFX の利用条件は「書き出した音の束を効果音パックとして配る」ことを禁じている = 束をリポジトリに置かない。
+# 突合 = data/audio/cc_sfx_manifest.json（名前・sha256・大きさ）。欠けたら取り込みを止める（黙って飛ばさない）。
+assets/audio/**/*.wav

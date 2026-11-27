@@ -883,3 +883,12 @@
     / 試合の外の見え sf2_def ↔ m_def_after = 昼 最大 0.510%・前の夜 0.573%（↔ fv2_def 0.599%・0.668%）。
     相談役の指摘で直した物: 重さの対照の名前（今は 0.1 秒ごと）・途中の時刻の表を最終のビルドで撮り直し・発光の補いの 切 / 入 を同じランで・切る口の証人・「未測定 1」の名指し。
     docs/83 §13.18・docs/59 C-358・C-359・RUNBOOK BC 群・GATES.md・HANDOFF・REPORT_beta_skyflow.md。報告して待つ（次 = VFX の作り直しの依頼）。
+
+## β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）= 0 確かめ（LICENSE・棚卸し）→ 1 作る（Lumina SFX）→ 2 確かめ（数と画）→ 3 聴く用意 → 報告して待つ・Opus 5.5
+- 道具 = Lumina SFX のスキル（C:\Users\佐藤　陸\.claude\skills\lumina-sfx・v1.5.0）。🔴 Node は v24.17.0（C:\Program Files\nodejs）を、そのコマンドの中だけ PATH の先頭へ（PC の PATH・nvm は触らない・Ric の指示）。C:\nvm4w\nodejs は無い（v20 は使わない）。
+- 見た目の VFX は触らない（次の依頼）。WAV は git に入れない（.gitignore）。作り方 = data/audio/ + tools/audio/。
+[SFX-0] 確かめ: LICENSE の全文 = 配るゲームに入れてよい・表記は要らない（コードを同梱しないので MIT の表示も要らない）・禁止 = 音の束を効果音パック等として配る。素材の録音 443 本 = 全部 CC0-1.0。
+    棚卸し = 前の合成 33 個を C++ と同じ式で WAV に（tools/audio/xgear_sfx_old_render.py → assets/audio/cc/old/）→ 測った（xgear_sfx_measure.py → tools/look/beta/sfx/old_measure.csv・表 old_inventory.md）。
+    数: 33 個とも尻が切れている（最後の 2 ms −42.6〜−55.2 dBFS）・クリップ 0・大きさ −21.8〜−30.3 LUFS(K)（8.5 LU のばらつき）。UE の中で録った音との突き合わせは 2 で。
+    音が無い所 = 右クリック 5・進む壁・分身の弾・ミラージュ・橋の倒れる動き・ランタン・環境・HUD の操作・決着 + 技の使い回し 6・他の機体の技・自機の状態 3・節目 3。作る物 = 33 + 新しい 41 = 74（REPORT_beta_sfx.md §0-4）。
+    docs/96 は無い = 依頼の本文の長さを正（REPORT の頭）。報告 0 を出してコミット → 返事を待たずに 1 へ。
