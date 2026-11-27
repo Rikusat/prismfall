@@ -186,6 +186,12 @@ public:
 	FRotator NBSunRot = FRotator::ZeroRotator;
 	float NBFogDensity = 0.f, NBSkyK = 1.f, NBCirrus = 1.f;
 	FLinearColor NBCSeaA = FLinearColor::White;
+	// 空に貼る軽い雲（docs/83 §13.18）: 実行時に置く空の球（半径 29.5 km・当たり無し・材 M_CC_SkyCloud）。資産が無ければ置かない（代わりを置かない）
+	void EnsureSkyCloud();
+	void SetSkyCloud(float Amount, const FLinearColor& LitScene, const FLinearColor& ShadeScene);   // 量 0 = 球を隠す
+	TWeakObjectPtr<AActor> SkyCloudActor;
+	bool bSkyCloudTried = false;
+	float SkyCloudAmt = -1.f;
 	TMap<TObjectPtr<class ULightComponent>, float> NightLampBuilt;   // 段 2: ランタンの点の光の建てた強さ
 	FLinearColor BuiltSunColor = FLinearColor::White;
 	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先

@@ -34,6 +34,7 @@
 #include "Engine/PointLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/CollisionProfile.h"   // 空に貼る軽い雲の球 = 当たり無し
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -2607,6 +2608,7 @@ void AXGearCCBoardView::TickNight()
 			// 流れを抜けた = 流れだけが書く欄（太陽の向き・霧の濃さ・空の層の尺・高い雲・星・雲海のうねり・結晶の太陽の向き）を基の値へ戻す → 前の仕組みが夜を掛け直す
 			bSkyFlowWas = false;
 			SkyApplied = -999.f;
+			SetSkyCloud(0.f, FLinearColor::Black, FLinearColor::Black);   // 軽い雲の球を隠す（前の仕組みには無い物）
 			SkyLogStep = -99;
 			ApplyKitLook();
 			if (bNBCSea)
@@ -2799,6 +2801,65 @@ void AXGearCCBoardView::ApplyNight(float N)
 }
 
 // ══ 🔴 空の流れ（Ric 2026-11-27・docs/80 §13.23・設計 = XGearCCSkyFlow.h・値の表 = docs/83 §13.18）: 朝 → 昼 → 夕焼け → 夜 ══
+// ---- 空に貼る軽い雲（docs/80 §13.23・docs/83 §13.18）: 立体の雲（VolumetricCloud = GPU +3.7 ms）の代わり。資産 = tools/ue/26_build_cc_sky_cloud.py
+void AXGearCCBoardView::EnsureSkyCloud()
+{
+	if (SkyCloudActor.IsValid() || bSkyCloudTried) { return; }
+	bSkyCloudTried = true;
+	UWorld* W = GetWorld();
+	UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/CC/Sky/M_CC_SkyCloud.M_CC_SkyCloud"));
+	UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/Sky/MPC_XGearCCSky.MPC_XGearCCSky"));
+	if (!W || !Sph || !M || !KM)
+	{
+		// 資産が無い = 黙って代わりを置かない（docs/13 §16.5）
+		UE_LOG(LogTemp, Error, TEXT("[CC-SKY] 🔴 軽い雲の資産が無い（球 %s・材 %s・MPC %s）= 雲は出さない。作る = bash tools/look/beta/board/sky_assets.sh"),
+		       Sph ? TEXT("✅") : TEXT("無い"), M ? TEXT("✅") : TEXT("無い"), KM ? TEXT("✅") : TEXT("無い"));
+		return;
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+	if (!A) { return; }
+	UStaticMeshComponent* C = A->GetStaticMeshComponent();
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Sph);
+	C->SetMaterial(0, M);
+	C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);   // 当たりの名前で切る（C-2P のレリックの件）
+	A->SetActorEnableCollision(false);
+	C->SetCastShadow(false);
+	C->bAffectDistanceFieldLighting = false;
+	C->SetTranslucentSortPriority(-99);   // 空の層（星・暈 = −100）の次・ほかの半透明（雲海・霧の層）より先
+	A->SetActorScale3D(FVector(59000.0));   // 半径 29.5 km（空の層の球 30 km のすぐ内側）
+	A->Tags.Add(FName(TEXT("CCK_SKYCLOUD")));
+	A->SetActorHiddenInGame(true);
+	SkyCloudActor = A;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKY] 軽い雲の球を置いた: 半径 29.5 km・当たり無し・影なし・材 %s・並びの順 −99"), *M->GetName());
+}
+
+void AXGearCCBoardView::SetSkyCloud(float Amount, const FLinearColor& LitScene, const FLinearColor& ShadeScene)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	if (Amount > 0.002f) { EnsureSkyCloud(); }
+	AActor* A = SkyCloudActor.Get();
+	if (!A) { SkyCloudAmt = 0.f; return; }
+	const bool bShow = Amount > 0.002f;
+	if (A->IsHidden() == bShow) { A->SetActorHiddenInGame(!bShow); }
+	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/Sky/MPC_XGearCCSky.MPC_XGearCCSky")))
+	{
+		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		{
+			auto Pv = [](const TCHAR* Name, float Def) { return XGearLookLB::P(Name, Def); };
+			KI->SetVectorParameterValue(FName(TEXT("CloudA")), FLinearColor(FMath::Clamp(Amount, 0.f, 1.f), Pv(TEXT("SfCloudScale"), 1.6f), Pv(TEXT("SfCloudSoft"), 0.10f), Pv(TEXT("SfCloudOp"), 0.92f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudB")), FLinearColor(Pv(TEXT("SfCloudWindX"), 0.004f), Pv(TEXT("SfCloudWindY"), 0.0015f), Pv(TEXT("SfCloudLightK"), 2.2f), Pv(TEXT("SfCloudHz"), 0.12f)));
+			KI->SetVectorParameterValue(FName(TEXT("CloudLit")), LitScene);
+			KI->SetVectorParameterValue(FName(TEXT("CloudShade")), ShadeScene);
+		}
+	}
+	SkyCloudAmt = Amount;
+}
+
 bool AXGearCCBoardView::SkyFlowWant(float& OutT) const
 {
 	namespace NG = XGearTuning::LB::CC::NG;
@@ -2989,6 +3050,21 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 			}
 		}
 	}
+	// ---- 空に貼る軽い雲: 量 = 朝と夕焼けだけ（昼と夜は 0 を連続に通る）・色 = 見えの色（露出 0 での明るさ）× 2^（−露出）= 無灯火の材なので露出の分を掛ける
+	float CloudNow = 0.f;
+	{
+		const float EVf = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV : Mix(MR::ExposureEV, NBEV, SS::ExposureEV, NBEV + Pv(TEXT("NgEV"), NG::EV));
+		const float ExpK = FMath::Pow(2.f, -EVf);
+		CloudNow = XGearCCSkyFlow::CloudOn() ? Mix(Pv(TEXT("SfCloudM"), 0.55f), 0.f, Pv(TEXT("SfCloudS"), 0.60f), 0.f) : 0.f;
+		// 色のキー: 朝 → 昼 = 朝の色のまま（量だけ 0 へ）/ 昼 → 夕焼け = 夕焼けの色のまま（量だけ増える）/ 夕焼け → 夜 = 暗い菫の影絵へ（量も 0 へ）
+		const FLinearColor ML(Pv(TEXT("SfCloudMLitR"), 0.62f), Pv(TEXT("SfCloudMLitG"), 0.62f), Pv(TEXT("SfCloudMLitB"), 0.65f)), MSd(Pv(TEXT("SfCloudMShR"), 0.36f), Pv(TEXT("SfCloudMShG"), 0.40f), Pv(TEXT("SfCloudMShB"), 0.54f));
+		const FLinearColor SL(Pv(TEXT("SfCloudSLitR"), 1.20f), Pv(TEXT("SfCloudSLitG"), 0.58f), Pv(TEXT("SfCloudSLitB"), 0.20f)), SSd(Pv(TEXT("SfCloudSShR"), 0.30f), Pv(TEXT("SfCloudSShG"), 0.16f), Pv(TEXT("SfCloudSShB"), 0.34f));
+		const FLinearColor NL(0.035f, 0.033f, 0.080f), NSd(0.020f, 0.020f, 0.050f);
+		const bool bMornSide = (Wt[0] > 0.f);
+		const FLinearColor Lit = bMornSide ? ML : FLinearColor(FMath::Lerp(SL.R, NL.R, N), FMath::Lerp(SL.G, NL.G, N), FMath::Lerp(SL.B, NL.B, N));
+		const FLinearColor Shd = bMornSide ? MSd : FLinearColor(FMath::Lerp(SSd.R, NSd.R, N), FMath::Lerp(SSd.G, NSd.G, N), FMath::Lerp(SSd.B, NSd.B, N));
+		SetSkyCloud(CloudNow, FLinearColor(Lit.R * ExpK, Lit.G * ExpK, Lit.B * ExpK, 1.f), FLinearColor(Shd.R * ExpK, Shd.G * ExpK, Shd.B * ExpK, 1.f));
+	}
 	// ---- 灯（コアを染める灯・結晶の根の灯・ランタン）= 夜の係数だけに付く（前と同じ式）。夜が掛かっている間と、掛かり終わり・基の配り直しのときだけ回す
 	int32 NLamp = 0, NLampOn = 0;
 	if (N > 0.f || NightApplied > 0.f || bNightDirty)
@@ -3033,9 +3109,9 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 			LastNightCvarKey = CvKey;
 			const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 			static const TCHAR* SegName[5] = { TEXT("朝"), TEXT("朝 → 昼"), TEXT("昼 → 夕焼け"), TEXT("夕焼け → 夜"), TEXT("夜") };
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKY] 流れの時刻 %.1f 秒（%s・重み 朝 %.3f 昼 %.3f 夕焼け %.3f 夜 %.3f）｜ 時計 %s（試合の経過 %.1f 秒・終盤の始まり %.0f 秒）｜ %s ｜ 読み戻し: 太陽 %.2f lx・仰角 %.2f°・色 %.3f,%.3f,%.3f・空の光 %.3f・霧の密度 %.6f・露出 EV %.3f・空の層の尺 %.3f・星 %.3f（星の係数 %.3f）・ランタン %.3f（点の光 %d / %d）・MPC %s"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKY] 流れの時刻 %.1f 秒（%s・重み 朝 %.3f 昼 %.3f 夕焼け %.3f 夜 %.3f）｜ 時計 %s（試合の経過 %.1f 秒・終盤の始まり %.0f 秒）｜ %s ｜ 読み戻し: 太陽 %.2f lx・仰角 %.2f°・色 %.3f,%.3f,%.3f・空の光 %.3f・霧の密度 %.6f・露出 EV %.3f・空の層の尺 %.3f・星 %.3f（星の係数 %.3f）・ランタン %.3f（点の光 %d / %d）・軽い雲の量 %.3f・MPC %s"),
 			       T, SegName[Seg], Wt[0], Wt[1], Wt[2], Wt[3], XGearCCSkyFlow::FixedT(W) >= 0.f ? TEXT("固定") : TEXT("サーバーの試合の時計"), GS ? GS->Elapsed() : -1.f, GS ? GS->EndgameAtSec : -1.f,
-			       *XGearCCSkyFlow::Describe(), SunLuxNow, SunElNow, SunColNow.R, SunColNow.G, SunColNow.B, SkyIntNow, FogNow, EVNow, SkyKNow, StarNow, S, Lamp, NLampOn, NLamp,
+			       *XGearCCSkyFlow::Describe(), SunLuxNow, SunElNow, SunColNow.R, SunColNow.G, SunColNow.B, SkyIntNow, FogNow, EVNow, SkyKNow, StarNow, S, Lamp, NLampOn, NLamp, CloudNow,
 			       bMpc ? TEXT("NgA ✅") : TEXT("🔴 NgA が無い（18 を建て直す）"));
 		}
 	}

@@ -18,6 +18,11 @@ static float GXGearCCSkyJump = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCSkyJump(TEXT("xgear.CCSkyJump"), GXGearCCSkyJump,
 	TEXT("CC 空の流れの陰性対照（測る用）: 流れの時刻が 150 秒を越えた所で、露出をこの段だけ跳ばす（0 = 無し = 既定）= 滑らかさの計器が、わざと跳ばした版で落ちることを確かめる"));
 
+static int32 GXGearCCSkyCloud = 1;
+static FAutoConsoleVariableRef CVarXGearCCSkyCloud(TEXT("xgear.CCSkyCloud"), GXGearCCSkyCloud,
+	TEXT("CC 空に貼る軽い雲（docs/80 §13.23・材 M_CC_SkyCloud）: 1 = 出す（既定・流れの中だけ = 朝は白い雲・夕焼けは金から橙の雲・昼と夜は量 0）/ 0 = 出さない。"
+	     "立体の雲（VolumetricCloud・GPU +3.7 ms）と並べて比べる = xgear.CCSkyCloud 0 + xgear.CCKitAtmos 3。量と色 = xgear.LBParam SfCloud*"));
+
 namespace
 {
 	// 早回しの起点（xgear.CCSkyT か xgear.CCSkyRate が変わった時の、世界の時刻）
@@ -28,6 +33,7 @@ namespace
 
 bool XGearCCSkyFlow::On() { return GXGearCCSkyFlow != 0; }
 float XGearCCSkyFlow::JumpEV() { return GXGearCCSkyJump; }
+bool XGearCCSkyFlow::CloudOn() { return GXGearCCSkyCloud != 0; }
 
 float XGearCCSkyFlow::FixedT(const UWorld* W)
 {
@@ -55,12 +61,12 @@ void XGearCCSkyFlow::Weights(float T, float OutW[4])
 
 FString XGearCCSkyFlow::Describe()
 {
-	return FString::Printf(TEXT("xgear.CCSkyFlow %d・xgear.CCSkyT %.1f・xgear.CCSkyRate %.2f・xgear.CCSkyJump %.2f ｜ キー 朝 0・昼 %.0f・夕焼け %.0f・夜 %.0f 秒"),
-	                       GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump,
+	return FString::Printf(TEXT("xgear.CCSkyFlow %d・xgear.CCSkyT %.1f・xgear.CCSkyRate %.2f・xgear.CCSkyJump %.2f・xgear.CCSkyCloud %d ｜ キー 朝 0・昼 %.0f・夕焼け %.0f・夜 %.0f 秒"),
+	                       GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump, GXGearCCSkyCloud,
 	                       XGearLookLB::P(TEXT("SfDayT"), DayT), XGearLookLB::P(TEXT("SfSunsetT"), SunsetT), XGearLookLB::P(TEXT("SfNightT"), NightT));
 }
 
 int32 XGearCCSkyFlow::CvarKey()
 {
-	return GetTypeHash(FString::Printf(TEXT("%d|%.3f|%.3f|%.3f"), GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump));
+	return GetTypeHash(FString::Printf(TEXT("%d|%.3f|%.3f|%.3f|%d"), GXGearCCSkyFlow, GXGearCCSkyT, GXGearCCSkyRate, GXGearCCSkyJump, GXGearCCSkyCloud));
 }

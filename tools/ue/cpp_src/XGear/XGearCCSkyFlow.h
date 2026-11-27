@@ -7,6 +7,7 @@
 //     xgear.CCSkyFlow  1 = 流す（既定）/ 0 = 機能ごと切る = 前の既定（昼 → 夜・2:40 から暗くなり 5:00 で夜）
 //     xgear.CCSkyT     −1 = 試合の時計（既定）/ 0 以上 = 8:00 の試合の秒に固定（0 = 朝・100 = 昼・220 = 夕焼け・300 以上 = 夜）= 部屋で止めて見る・撮る
 //     xgear.CCSkyRate  確かめ用: 固定した時刻を 1 秒あたり何秒進めるか（0 = 進めない）= 早回し
+//     xgear.CCSkyCloud 1 = 空に貼る軽い雲を出す（既定・朝は白・夕焼けは金から橙・昼と夜は量 0）/ 0 = 出さない。立体の雲（VolumetricCloud）は流れでは出さない（並べて比べる = xgear.CCSkyCloud 0 + xgear.CCKitAtmos 3）
 //     xgear.CCSkyJump  陰性対照: 150 秒を越えた所で露出を何段跳ばすか（0 = 無し）= 滑らかさの計器がわざと跳ばした版で落ちること
 //   🔴 前の口は意味を変えない: xgear.CCNightT ≥ 0 = 前の仕組み（昼 → 夜）で時刻を固定（撮影の台本・GATES の「夕暮れに固定」「夜に固定」）/ xgear.CCMorning 1 = 朝の 1 組を止めて出す（太陽 110° のまま）/ xgear.CCNight 0 = 昼のまま。どれかが入っている間は流れない。
 //   試合の外（確認部屋・框のリグ・タイトル）= 昼のまま。出撃の秒読みの間 = 朝（T = 0）。入口の画面は世界を描かない。
@@ -29,6 +30,7 @@ namespace XGearCCSkyFlow
 	// 固定の時刻（xgear.CCSkyT ≥ 0 のとき・早回しを足した値）。固定していない = −1
 	float FixedT(const UWorld* W);
 	float JumpEV();                      // xgear.CCSkyJump
+	bool CloudOn();                      // xgear.CCSkyCloud（空に貼る軽い雲）が 0 でない
 	// 時刻 → 4 つのキーの重み（朝・昼・夕焼け・夜・和 = 1・隣り合う 2 つだけが 0 でない）
 	void Weights(float T, float OutW[4]);
 	FString Describe();
