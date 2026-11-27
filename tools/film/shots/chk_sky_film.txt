@@ -1,0 +1,14 @@
+# 確かめ（動画にしない・out へ写さない）: 撮影の夕焼けの光（_sunset.txt）が今のビルドでも前と同じ値か = 見えの全状態を書き出す + 4-15 の向き b と同じカメラの 1 枚
+include | _common.txt
+name | chk_sky_film
+hold | 1
+blur | 0 | 0
+frames | 144
+include | _sunset.txt
+exec | xgear.CCBridgeAngle 0
+exec | xgear.CCLookDump sky_film
+prop | CC_ASSAULT_01 | 9.00,-6.50,-5.38 | 215,-7,14 | 0
+key | 0.0 | 6.25,-11.26,-5.45 | 9.00,-6.50,-5.30 | 40
+key | 2.0 | 5.14,-1.90,-5.30 | 9.00,-6.50,-5.30 | 38
+key | 4.0 | 13.00,0.43,-4.90 | 9.00,-6.50,-5.20 | 45
+shots | a:47,b:95,c:143
