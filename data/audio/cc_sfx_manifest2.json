@@ -133,16 +133,16 @@
     "Light Switch ON / OFF / FillSoko",
     "Normal click / Breviceps"
    ],
-   "design_sha256": "9fdfff1ef6169a86a55896a70b9a493a3db077235261757ef5e5e3eade0d9cf4",
+   "design_sha256": "80123adb45694c7529e7dcf332e1b158e211287a519f57453dd70806167d5513",
    "files": [
     {
      "file": "beam_stun.wav",
      "limit_db": 0.0,
-     "lufs": -21.99,
-     "ms": 448.2,
+     "lufs": -21.97,
+     "ms": 578.3,
      "peak_short_db": 0.0,
-     "sha256": "9e2e62a33608bb6345123e6ef78095f9e7aa743ad401d2737a4e2aac63cc2692",
-     "tpeak_db": -6.74
+     "sha256": "8adccc7cf0f2ce8f77e0d6d35818daeaa6bfcd8edd8392272256179386f36ba6",
+     "tpeak_db": -5.76
     }
    ],
    "pick": "A",
@@ -156,6 +156,7 @@
     "core",
     "body",
     "body",
+    "top",
     "space"
    ]
   },
@@ -164,16 +165,16 @@
     "Car peels off / therisingorder",
     "Tapedeck open and closing / stecman"
    ],
-   "design_sha256": "7b14afdf064acc3f9e800d2a37d33f90e0217f8f85262677113236ca8c146c56",
+   "design_sha256": "b8dd2740359b5124264782325525092122caba2c7670ba4ee69f2961bcee9e7a",
    "files": [
     {
      "file": "canopy.wav",
      "limit_db": 0.0,
-     "lufs": -21.97,
-     "ms": 498.6,
+     "lufs": -21.98,
+     "ms": 499.1,
      "peak_short_db": 0.0,
-     "sha256": "4ff713d82c01ac5698116f066ce0dd9b5ef66fe1c35a5efd4733dcb070e78711",
-     "tpeak_db": -4.93
+     "sha256": "13507ebdcf00304efa472475af76a302cbfa263593c8194cafd8f88809612f7d",
+     "tpeak_db": -5.38
     }
    ],
    "pick": "A",
@@ -845,16 +846,16 @@
    "credits": [
     "Squeaking tram departing.wav / dersinnsspace"
    ],
-   "design_sha256": "2648de205ea56f2efbf0cf388c2ca0c766627839fd03fc957e8ccacb25657052",
+   "design_sha256": "ed6c3d7007244a9795739e14e4e71b12f9404d9603be31979a16445db324c79a",
    "files": [
     {
      "file": "road.wav",
      "limit_db": 0.0,
      "lufs": -22.98,
-     "ms": 417.2,
+     "ms": 416.8,
      "peak_short_db": 0.0,
-     "sha256": "228d413b3e7d12f1a6606aba6c331683969e85363a249cb18b3e958b8b815087",
-     "tpeak_db": -9.06
+     "sha256": "c1427ec26ee15eb9cd836f285ce7cff72a6c70af7e0030c607f789092ad3cc47",
+     "tpeak_db": -9.35
     }
    ],
    "pick": "A",
@@ -868,6 +869,7 @@
     "top",
     "top",
     "body",
+    "top",
     "space"
    ]
   },
@@ -905,7 +907,7 @@
    "credits": [
     "Normal click / Breviceps"
    ],
-   "design_sha256": "5118c0223899098a65789efdad820500e8fb0e1c75fc7e130fd6e9e35ef6fd94",
+   "design_sha256": "e6724067f7ae9feb84a21637e50f5b56d89f04c3849ed64660a25dff4538dc35",
    "files": [
     {
      "file": "scan.wav",
@@ -913,8 +915,8 @@
      "lufs": -21.96,
      "ms": 499.3,
      "peak_short_db": 0.0,
-     "sha256": "c7375048ba25fbc5da9efddb1807161f07dc265bcb0071fb645a05cb4a1bc753",
-     "tpeak_db": -6.91
+     "sha256": "bb922fb64fa03a1b93a78ef790b858fcf79be4cf4836e5877254b12350053de6",
+     "tpeak_db": -7.36
     }
    ],
    "pick": "A",
@@ -927,6 +929,7 @@
     "core",
     "top",
     "body",
+    "top",
     "space"
    ]
   },
@@ -935,7 +938,7 @@
     "SmallJarLidScrewUnscrew.wav / SpliceSound",
     "car electrical window 4 button opens or closes .wav / RutgerMuller"
    ],
-   "design_sha256": "2f5ed484fd4882e90e2bddec7322ed0a32695fcdf53fc411a13d9d385ea3300e",
+   "design_sha256": "104c86b6928777f373aa6b0c0fe76afc4160c0a4881d858ac6e74fed46ebd358",
    "files": [
     {
      "file": "scope_in.wav",
@@ -943,8 +946,8 @@
      "lufs": -22.93,
      "ms": 298.4,
      "peak_short_db": 0.0,
-     "sha256": "9eac7c8532e61cee82896cd8fc87569dd68a9fb7ae75c1675c7f6c0891ce61de",
-     "tpeak_db": -9.39
+     "sha256": "f8b3be87444196a362879a036c34d008f5087c1fb69bb8656340604fd0020b79",
+     "tpeak_db": -9.5
     }
    ],
    "pick": "C",
@@ -957,6 +960,7 @@
     "top",
     "top",
     "body",
+    "top",
     "space"
    ]
   },
@@ -1288,16 +1292,16 @@
    "credits": [
     "Squeaking tram departing.wav / dersinnsspace"
    ],
-   "design_sha256": "dca610b3a03d0f46f301368b7e6a9f16fc5ec6efbac2524403dc2d96f2798cea",
+   "design_sha256": "ad3e9e60a3ac6fec630aabe6235aeb892310db8a7b1839b95d26be5402d0f0f9",
    "files": [
     {
      "file": "shot_tail_support.wav",
      "limit_db": 0.0,
-     "lufs": -25.98,
-     "ms": 375.6,
+     "lufs": -25.95,
+     "ms": 374.1,
      "peak_short_db": 0.0,
-     "sha256": "17e9b06f0514f60cc6e3daebee2290d3938266823535eff2e10838d464f4278d",
-     "tpeak_db": -11.06
+     "sha256": "2a7a9ec7d0e10672d217d1a6d685aef84802805c9d3fce826ac90a4c32452c47",
+     "tpeak_db": -4.38
     }
    ],
    "pick": "A",
@@ -1318,7 +1322,7 @@
     "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
     "tracked vehicle.wav / cognito%20perceptu"
    ],
-   "design_sha256": "5664c75c9c560c0df6009b09055f1652565bffa53042c3713c3729c09e15d5c6",
+   "design_sha256": "2e7fa0a6443ce936c1f55386b069bde035d29724185cfc451c409063c12cee88",
    "files": [
     {
      "file": "wall_push.wav",
@@ -1326,8 +1330,8 @@
      "lufs": -22.0,
      "ms": 558.2,
      "peak_short_db": 0.0,
-     "sha256": "34610c422e2050c961312a8726a920297bdd68408f74fed07aaf10881bdf7818",
-     "tpeak_db": -3.07
+     "sha256": "6f361abf776145478ff947f5514dbe295f28373ea65e1c58c54218c29cf544fb",
+     "tpeak_db": -3.69
     }
    ],
    "pick": "A",
