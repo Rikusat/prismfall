@@ -254,9 +254,10 @@ def main():
             dep, glu, hk = J3.train_full(it["y"], it["fs"], rr, gains_db=gains)
             rows_t.append((sid, it["kind"], "%.3g 回/秒（全帯の谷）" % rr, dep, glu))
         if it["name"] in ("hit_taken", "hit_dealt"):
+            # 🔴 H7 (a) の谷 = 300 Hz より下（基準の定義・判定の道具 judge3.train_pairs と同じ）。第 1 ラウンドの材料は全帯の谷を載せていた（批評役 B が線 14 に当てて読んだ = 材料の誤り）
             rr = 12.5 if it["name"] == "hit_taken" else 16.7
-            dep, glu, _ = J3.train_full(it["y"], it["fs"], rr, gains_db=[0.0] + [-3.0] * 15)
-            rows_t.append((sid, it["kind"], "上限 %.3g 発/秒（速い連打 −3 dB）" % rr, dep, glu))
+            dep, glu = J3.train_pairs([(it["y"], (0.0, 0.0), [0.0] + [-3.0] * 63)], it["fs"], rr)
+            rows_t.append((sid, it["kind"], "上限 %.3g 発/秒（速い連打 −3 dB・300 Hz より下の谷）" % rr, dep, glu))
     rows_i.sort(key=lambda r: ([c[0] for c in CLASS].index(r[2]), r[1], r[0]))
     L = ["# 番号つきの音（一発 %d 個・ループは loops.md）" % len(rows_i), "", "- 同じ「音の種類」の行が 1〜4 つ在る = 作りの違う版。どれがどの版かは書いていない。",
          "- 「段」= ファイルのまま（試合ではこれに音量 0.8 が掛かる）/「形」= 大きさを −20 LUFS(K) に揃えて測った数（dBFS）。数の意味と線 = CRITERIA3.md（v2 = CRITERIA2.md・v1 = CRITERIA1.md）。",
@@ -275,7 +276,7 @@ def main():
              "| 番号 | 音の種類 | " + " | ".join(lc) + " |", "|---|---|" + "---:|" * len(lc)]
         L += ["| %s | %s | %s |" % (sid, kind, " | ".join("%.2f" % d[c] for c in lc)) for sid, kind, d in sorted(rows_l, key=lambda r: (r[1], r[0]))]
         open(os.path.join(pk, "loops.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
-    L = ["# 連打・連射（その速さで並べた・高さと音量の揺らしつき）", "", "- 「発/秒」= 300 Hz より下の 10 ms の流れの谷（W8）/「回/秒（全帯の谷）」= 全帯の 10 ms の流れの谷（R6）/「上限」= 試合で起きうるいちばん速い連打（H7・速い連打は −3 dB）。連射 − 1 発 = 並べた大きさ − 1 発（線 ≤ +3 LU）。", "",
+    L = ["# 連打・連射（その速さで並べた・高さと音量の揺らしつき）", "", "- 「発/秒」= 300 Hz より下の 10 ms の流れの谷（W8）/「回/秒（全帯の谷）」= 全帯の 10 ms の流れの谷（R6）/「上限 … 300 Hz より下の谷」= 試合で起きうるいちばん速い連打（H7 (a)・速い連打は −3 dB・谷は 300 Hz より下 = H7 の定義）。連射 − 1 発 = 並べた大きさ − 1 発（線 ≤ +3 LU）。H7 (b)（弾と当たりの重ね）= sets.md。", "",
          "| 番号 | 音の種類 | 速さ | 谷 dB | 並べた − 1 発 LU |", "|---|---|---|---:|---:|"]
     L += ["| %s | %s | %s | %.1f | %+.1f |" % r for r in sorted(rows_t, key=lambda r: (r[1], r[0], r[2]))]
     open(os.path.join(pk, "trains.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")

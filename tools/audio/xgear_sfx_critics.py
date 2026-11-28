@@ -64,7 +64,8 @@ def main():
                 if i in key and i not in ctrl:
                     byv.setdefault(key[i]["ver"], []).append(v)
             detail.append("- 役 %s: 版ごとの平均 = %s" % (role, "・".join("%s %.2f（%d 個）" % (k, sum(v) / len(v), len(v)) for k, v in sorted(byv.items()))))
-            real = byv.get("s2", real)   # 平均の点 = 第 2 段の音だけ（第 1 段の音は比べの土台）
+            newest = max((k for k in byv if re.fullmatch(r"s\d+", k)), key=lambda k: int(k[1:]), default=None)
+            real = byv.get(newest, real)   # 平均の点 = 新しい方の版だけ（第 2 段 = s2・第 3 段 = s3・古い方は比べの土台）。🔴 第 3 段の第 1 ラウンドの集計は s2 を出していた（"s2" の決め打ち）
         avg = sum(real) / len(real) if real else float("nan")
         finds = [ln for ln in section(t, "指摘").splitlines() if ln.startswith("|") and re.search(r"S\d{3}", ln)]
         use = not miss
