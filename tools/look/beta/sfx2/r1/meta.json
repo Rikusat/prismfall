@@ -1,0 +1,10 @@
+{
+ "round": "r1",
+ "seed": 1,
+ "critic_model": "Fable 5.2",
+ "made": "2026-11-28 17:21",
+ "key_out": "r1/key.json（第 1 ラウンドの作り = リポジトリの中）",
+ "sanitized": false,
+ "items": 79,
+ "note": "sanitized = False = 批評役の写しに第 1 段の数の参考の列・やり方の節・敵対役の節が在った（版を見分ける手がかり = 批評役 B が組を分けるのに使った）"
+}

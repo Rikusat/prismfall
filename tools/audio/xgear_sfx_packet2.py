@@ -8,7 +8,8 @@
   trains.md  連射する音の、役の速さで並べた数
   sets.md    組 P・組 Q（第 1 段の一式 / 第 2 段の一式・どちらがどちらかは書かない）の、音どうしの段（W5・W6・W7）と試合の混ぜ直し（W11・W12）
   sheet_*.png 種類ごとの画（波形・スペクトログラム・10 ms の大きさの流れ = 第 1 段の道具の画・番号は items.md と同じ）
-  CRITERIA2.md・CRITERIA1.md（第 1 段の守りの基準）・events.md（出来事の表）
+  CRITERIA2.md・CRITERIA1.md（第 1 段の守りの基準）・CRITIC_BRIEF.md（手引き）= 🔴 批評役の写し（既定）= 線は全部残し、第 1 段の数の参考の列・やり方の節・敵対役の節を外す（--no-sanitize = 元のまま）
+  events.md（出来事の表）/ 鍵 = --key-out（リポジトリの外）・meta.json = 種と批評役のモデル
 """
 import argparse
 import json
@@ -106,10 +107,118 @@ def fmt(v):
     return "%d" % v if isinstance(v, (int, np.integer)) else ("%.2f" % v if abs(v) < 10 and not float(v).is_integer() else "%.1f" % v)
 
 
+def _table(lines, header):
+    """header の行から始まる表のセル（区切りの行を含む）を返す。表の終わり = 「|」で始まらない行"""
+    i = lines.index(header)
+    rows = []
+    while i < len(lines) and lines[i].startswith("|"):
+        rows.append(lines[i].split("|")[1:-1])
+        i += 1
+    return rows
+
+
+def _drop_col(lines, header, ncols, drop):
+    """header の表から drop 番目（0 始まり）の列を外した行の list と、外した後に残るべきセル（元の表から作る）を返す"""
+    i = lines.index(header)
+    out = list(lines[:i])
+    want = []
+    while i < len(lines) and lines[i].startswith("|"):
+        parts = lines[i].split("|")
+        assert len(parts) == ncols + 2, ("表の列の数が違う", i, len(parts), lines[i][:80])
+        kept = [c for k, c in enumerate(parts[1:-1]) if k != drop]
+        want.append(kept)
+        out.append("|" + "|".join(kept) + "|")
+        i += 1
+    return out + lines[i:], want
+
+
+def critic_criteria2(text):
+    """CRITERIA2.md の批評役の写し。🔴 線は 1 つも変えない（§0〜§3 の線の列は残し、外した後に同じかを確かめる）。外す物:
+       ① 第 1 段の音の数の参考（W の表の「第 1 段 → 陽性対照」の列・W1 の表の「第 1 段」の列・大きさの段の表の「第 1 段」の列・その前の文）= 版を見分ける手がかり（r1 で批評役 B が組を分けるのに使った）
+       ② 線の決め方の文（第 1 段の数の出どころ）③ §4 批評のやり方（対照の作り方・止め方 = CC だけが読む）④ §5 合格の線（全体の止め方 = CC だけ）"""
+    t = text.replace("\r\n", "\n")
+    L = t.split("\n")
+    # ②
+    L = [l for l in L if not l.startswith("- 線の決め方 = 陽性対照")]
+    # ① の前の文
+    L = [l.replace("「形」= −20 LUFS(K) に揃えた数。参考 = 第 1 段の主射撃 → 陽性対照の幅。", "「形」= −20 LUFS(K) に揃えた数。") for l in L]
+    L, w1 = _drop_col(L, "| # | 項目 | 測り方 | 合格の線 | 第 1 段 → 陽性対照 |", 5, 4)
+    L, w2 = _drop_col(L, "| 音 | low_db ≥ | sub_db ≥ | 第 1 段 |", 4, 3)
+    L, w3 = _drop_col(L, "| 音 | 第 1 段 | 第 2 段 |", 3, 1)
+    j = L.index("| 音 | 第 2 段 |")
+    L[j] = "| 音 | 目標（ファイル・LUFS(K)）|"
+    w3[0] = [" 音 ", " 目標（ファイル・LUFS(K)）"]
+    # ③ ④ = 「## 4.」から終わりまで
+    k = next(n for n, l in enumerate(L) if l.startswith("## 4. 批評のやり方"))
+    L = L[:k] + ["（§4 批評のやり方・§5 合格の線 = 進め方の文 = この写しには入れていない。採点の線は §0〜§3 が全部）", ""]
+    out = "\n".join(L)
+    # 🔴 線が変わっていない事を、書いた写しを読み直して「元の文」と比べて確かめる（残るべき列は元の文から直接作る = 途中の手順の書き換えも捕まえる）
+    O = out.split("\n")
+    orig = text.replace("\r\n", "\n").split("\n")
+    H = [("| # | 項目 | 測り方 | 合格の線 | 第 1 段 → 陽性対照 |", "| # | 項目 | 測り方 | 合格の線 |", 4),
+         ("| 音 | low_db ≥ | sub_db ≥ | 第 1 段 |", "| 音 | low_db ≥ | sub_db ≥ |", 3),
+         ("| 音 | 第 1 段 | 第 2 段 |", "| 音 | 目標（ファイル・LUFS(K)）|", 1)]
+    for ho, hn, drop in H:
+        want = [[c for k, c in enumerate(r) if k != drop] for r in _table(orig, ho)]
+        if drop == 1:
+            want[0] = [" 音 ", " 目標（ファイル・LUFS(K)）"]
+        assert _table(O, hn) == want, ("線の表が変わった", hn)
+    n_w = sum(1 for r in _table(orig, H[0][0]) if r[0].strip().startswith("W"))
+    assert n_w == 12 == sum(1 for r in _table(O, H[0][1]) if r[0].strip().startswith("W")), "W1〜W12 の行の数が違う"
+
+    def _no_tables(lines, headers):
+        res, i = [], 0
+        while i < len(lines):
+            if lines[i] in headers:
+                while i < len(lines) and lines[i].startswith("|"):
+                    i += 1
+                continue
+            res.append(lines[i])
+            i += 1
+        return res
+    ko = next(n for n, l in enumerate(orig) if l.startswith("## 4. 批評のやり方"))
+    kn = next(n for n, l in enumerate(O) if l.startswith("（§4 批評のやり方"))
+    A_ = [l.replace("「形」= −20 LUFS(K) に揃えた数。参考 = 第 1 段の主射撃 → 陽性対照の幅。", "「形」= −20 LUFS(K) に揃えた数。")
+          for l in _no_tables(orig[:ko], {h[0] for h in H}) if not l.startswith("- 線の決め方 = 陽性対照")]
+    B_ = _no_tables(O[:kn], {h[1] for h in H})
+    assert A_ == B_, ("表の外の行が変わった", next((x, y) for x, y in zip(A_ + [""], B_ + [""]) if x != y))
+    for bad in ("第 1 段 → 陽性対照", "| 第 1 段 |", "−21.8 / −38.5", "−42.9 / −55.2", "diag/s1_norm", "陰性対照（番号の中に混ぜる）", "3 体の役ごとの平均 ≥ 7.0"):
+        assert bad not in out, ("写しに残った", bad)
+    for must in ("| `shot_defender` | −13 | −18 |", "| W1 | 低音の量（形）|", "## 3. 第 1 段の基準とぶつかる所（先に書く例外）", "| E8 |"):
+        assert must in out, ("写しから消えた", must)
+    return out
+
+
+def critic_criteria1(text):
+    """第 1 段の CRITERIA.md の批評役の写し = 頭の注と §1（C1〜C10・C9 の表）だけ。§0 材料（第 1 段の時の材料）・§2 批評のやり方（第 1 段の対照の作り方）・§3 合格の線と同点の決め方 = CC だけ"""
+    t = text.replace("\r\n", "\n")
+    L = t.split("\n")
+    a = next(n for n, l in enumerate(L) if l.startswith("## 0. 材料"))
+    b = next(n for n, l in enumerate(L) if l.startswith("## 1. 基準"))
+    c = next(n for n, l in enumerate(L) if l.startswith("## 2. 批評のやり方"))
+    out = "\n".join(L[:a] + L[b:c] + ["（第 1 段の §0 材料・§2 批評のやり方・§3 合格の線 = この写しには入れていない。線は §1 が全部）", ""])
+    for must in ("| C1 | 長さ |", "| C10 |", "### C9 の言葉と数の印"):
+        assert must in out, ("写しから消えた", must)
+    assert "陰性対照" not in out, "写しに対照の作り方が残った"
+    return out
+
+
+def critic_brief(text):
+    """CRITIC_BRIEF.md の批評役の写し = 敵対役の節（「組の新しい方 = 重く作ったはずの方」）を外す。敵対役には元のまま渡す"""
+    t = text.replace("\r\n", "\n")
+    k = t.index("\n---\n\n## 敵対役")
+    out = t[:k].rstrip("\n") + "\n"
+    assert "新しい方" not in out and "重く作ったはず" not in out, "写しに版の手がかりが残った"
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--round", required=True)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--key-out", default="", help="🔴 鍵の置き場（リポジトリの外・批評役の作業の場所の外）。空 = <ラウンド>/key.json（第 1 ラウンドまでの作り）")
+    ap.add_argument("--critic-model", default="", help="このラウンドを採点する批評役のモデル（meta.json に残す = 報告に書く）")
+    ap.add_argument("--no-sanitize", action="store_true", help="基準と手引きを元のまま写す（第 1 ラウンドと同じ = 版の手がかりが残る）")
     ap.add_argument("--match-log", default="C:/xgear_tools/meas/sfx_m8.log")
     ap.add_argument("--no-sheets", action="store_true")
     a = ap.parse_args()
@@ -210,15 +319,36 @@ def main():
         L.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (s["label"], s.get("event", ""), s.get("head_ms", 0), s.get("windup_ms", 0), s.get("pre_ms", 0), s.get("rate_hz", "—"),
                                                           ("%s〜%s" % (w.get("near_m"), w.get("far_m"))) if w else "自機", s.get("max_conc", "")))
     open(os.path.join(pk, "events.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
-    shutil.copyfile(os.path.join(ROOT, "tools", "look", "beta", "sfx2", "CRITERIA2.md"), os.path.join(pk, "CRITERIA2.md"))
-    shutil.copyfile(os.path.join(ROOT, "tools", "look", "beta", "sfx", "CRITERIA.md"), os.path.join(pk, "CRITERIA1.md"))
+    src2 = os.path.join(ROOT, "tools", "look", "beta", "sfx2", "CRITERIA2.md")
+    src1 = os.path.join(ROOT, "tools", "look", "beta", "sfx", "CRITERIA.md")
+    srcb = os.path.join(ROOT, "tools", "look", "beta", "sfx2", "CRITIC_BRIEF.md")
+    if a.no_sanitize:
+        shutil.copyfile(src2, os.path.join(pk, "CRITERIA2.md"))
+        shutil.copyfile(src1, os.path.join(pk, "CRITERIA1.md"))
+        shutil.copyfile(srcb, os.path.join(pk, "CRITIC_BRIEF.md"))
+    else:
+        open(os.path.join(pk, "CRITERIA2.md"), "w", encoding="utf-8", newline="\n").write(critic_criteria2(open(src2, encoding="utf-8").read()))
+        open(os.path.join(pk, "CRITERIA1.md"), "w", encoding="utf-8", newline="\n").write(critic_criteria1(open(src1, encoding="utf-8").read()))
+        open(os.path.join(pk, "CRITIC_BRIEF.md"), "w", encoding="utf-8", newline="\n").write(critic_brief(open(srcb, encoding="utf-8").read()))
     if not a.no_sheets:
         for g, gl in CLASS.items():
             its = sorted([it for it in items if it["group"] == g], key=lambda it: (it["kind"], it["id"]))
             for k in range(0, len(its), 12):
                 sheet(os.path.join(pk, "sheet_%s_%d.png" % (g, k // 12 + 1)),
                       [(it["id"], "%.0f ms  low<300Hz %.1f dBFS  rate %s" % (1000.0 * len(it["y"]) / it["fs"], W.measure(J.norm(it["y"], it["fs"]), it["fs"])["low_db"], it["rate"] or "-"), it["y"], it["fs"]) for it in its[k:k + 12]], "")
-    json.dump(key, open(os.path.join(base, "key.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    kp = a.key_out or os.path.join(base, "key.json")
+    if a.key_out:
+        assert not os.path.abspath(kp).lower().startswith(os.path.abspath(ROOT).lower()), "🔴 鍵をリポジトリの中に置かない（--key-out はリポジトリの外）"
+        os.makedirs(os.path.dirname(kp), exist_ok=True)
+        if os.path.exists(os.path.join(base, "key.json")):
+            os.remove(os.path.join(base, "key.json"))   # 前の作りの鍵（同じラウンドの名の古い種）を残さない
+    json.dump(key, open(kp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    import datetime as _dt
+    json.dump({"round": a.round, "seed": a.seed, "critic_model": a.critic_model or "（書いていない）", "made": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+               "key_out": "リポジトリの外（ラウンドの採点が全部終わった後に <ラウンド>/key.json へ写してコミット）" if a.key_out else "<ラウンド>/key.json",
+               "sanitized": (not a.no_sanitize), "items": len(items),
+               "note": "sanitized = 批評役の写しから第 1 段の数の参考の列・やり方の節・敵対役の節を外した（線は §0〜§3 が全部・1 文字も変えていない）"},
+              open(os.path.join(base, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("[SFX2-PACKET] %s: 音 %d（第 2 段 %d・第 1 段 %d・陰性対照 %d・陽性対照 %d）→ %s" % (a.round, len(items), sum(1 for i in items if i["ver"] == "s2"), sum(1 for i in items if i["ver"] == "s1"),
                                                                            sum(1 for i in items if i["ver"] == "ctl"), sum(1 for i in items if i["ver"] == "pos"), os.path.relpath(pk, ROOT)))
     return 0

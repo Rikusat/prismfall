@@ -24,8 +24,9 @@ def main():
     ap.add_argument("--dir", required=True)
     ap.add_argument("--md")
     ap.add_argument("--base", default="sfx", help="ラウンドの置き場の親（tools/look/beta/<base>/<round>/key.json）。音の第 2 段 = sfx2")
+    ap.add_argument("--key", default="", help="鍵の場所（空 = tools/look/beta/<base>/<round>/key.json）。音の第 2 段の第 2 ラウンドから = リポジトリの外")
     a = ap.parse_args()
-    key = json.load(open(os.path.join(ROOT, "tools", "look", "beta", a.base, a.round, "key.json"), encoding="utf-8"))
+    key = json.load(open(a.key or os.path.join(ROOT, "tools", "look", "beta", a.base, a.round, "key.json"), encoding="utf-8"))
     key = {i: v for i, v in key.items() if not i.startswith("_")}   # _sets など（番号でない欄）
     ctrl = {i: v for i, v in key.items() if v.get("control")}
     pos = {i for i, v in key.items() if v.get("positive")}   # 陽性対照（第 2 段）= 平均から外し、点を別に出す
