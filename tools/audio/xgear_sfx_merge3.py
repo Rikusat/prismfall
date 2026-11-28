@@ -48,7 +48,7 @@ NEW3 = {
                      "event": "可動橋が倒れている 20 秒（BridgeUpFrac が 1 → 0）に橋ごとに一発ずつ（間 0.9〜2.5 秒 = 倒れる速さで詰まる・音の専用の乱数・橋の上の 0.2〜0.8 の所から）",
                      "world": {"near_m": 15, "far_m": 220}, "jitter": {"pitch_pct": 4, "vol_db": 2.0}, "max_conc": 4, "lang": "stone", "target_lufs": -26, "lpf_hz": 8000},
     "cap_neutral": {"label": "拠点が中立に戻った（どちらの持ち物でもない）", "cat": 1, "group": "cap", "pri": 2, "head_ms": 0, "windup_ms": 0, "len_ms": 650,
-                    "event": "コアかサブ拠点の持ち主が −1（中立）になった = どちらの側から戻っても同じ音（自分の側だった時 1.0・相手の側だった時 0.85）。切り替え = xgear.CCSfxCapNeutral 0（前の割り当て = 自分の側 → 中立は取られたの音）",
+                    "event": "相手の側の拠点の持ち主が −1（中立）になった（相手の色が抜けた・コア 0.85・サブ 0.7）。自分の側 → 中立は「取られた」の音（大事な音）。切り替え = xgear.CCSfxCapNeutral（1 = 今・2 = どちらの側から戻っても中立の音・0 = 第 2 段 = 相手の側 → 中立は鳴らさない）",
                     "jitter": {"pitch_pct": 0, "vol_db": 0.0}, "max_conc": 2, "lang": "none", "target_lufs": -20, "lpf_hz": 10000},
     "amb_wind": {"label": "雲海の風（4 つの空の下に続く 1 本）", "cat": 0, "group": "amb", "pri": 5, "head_ms": 0, "windup_ms": 0, "loop": True,
                  "event": "ずっと続くループ（大きさ = 空の時刻の重み sky_mix.wind_keys・0.4 秒でなめらかに・環境の口 xgear.CCSfxAmb）",
@@ -140,6 +140,10 @@ def main():
         for k in FROM_PART:
             if k in s and s[k] not in (None, "") and not (k == "cands" and not s[k]):
                 row[k] = s[k]
+        if s.get("event3"):
+            # 🔴 出来事の文の書き換え（UE の割り当てを変えた時だけ・断片の "event3"）。"event" は土台のまま（断片の "event" は写しなので読まない）
+            #    = 批評 第 1 ラウンドの直し 1（自分の側 → 中立 = 取られた）の文が材料に届かなかった（events.md が前の割り当てのまま = 気づいた）
+            row["event"] = s["event3"]
         for k in SAME_KEYS:   # 骨組みを断片が変えていないか
             if k in s and (s.get(k) or None) != (row.get(k) or None):
                 bad.append("%s.%s（断片 %s ↔ 土台 %s）" % (n, k, s.get(k), row.get(k)))
