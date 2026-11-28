@@ -1,0 +1,194 @@
+# 97. 効果音の記録（第 1 段〜第 3 段・締め）
+
+> 音に再び取り組む人（未来の CC と Ric）は、**この 1 枚から始める**。詳しい事はリンク先にある（写して長くしない）。
+> 書いた人 = Opus 5.5 / 2026-11-29（docs/78 §5z-6 = Ric「第3段適用で音磨きは終わり」）。VFX は未着手（docs/78 §5z-6・docs/96 は保留）。
+
+## 1. 今の状態（3 行）
+
+1. **既定 = 第 3 段**（`xgear.CCSfxSet 3`）= 64 音（版つき 84 本）を UE の `/Game/XGear/Audio/CC3` から鳴らす。名前の表 83 行のうち、残りの 19 音（芯のうち第 3 段で練らなかった音）は第 2 段の資産 `CC2` で鳴る（前の段へ落ちた数 0 = 8 分の試合）。
+2. 設計 = `data/audio/cc_sfx_specs3.json`（断片 `data/audio/specs3_parts/*.json` = 真実源）・書き出し = `assets/audio/cc/new3/`（WAV は git の外 = 設計から何度でも同じ物が出る）・突合の表 = `data/audio/cc_sfx_manifest3.json`。
+3. 配る版の pak（Shipping）に第 3 段 84 / 84・第 2 段 53・第 1 段 74 が入る（`tools/look/beta/sfx3/final/ship_pak_cc3.txt`）。聴き比べの口は残す・既定は切（`xgear.CCSoundAB 0`）。
+
+## 2. 経緯
+
+| 段 | 何を | Ric の判定（原文）| 批評（3 体の平均・新しい音）| 報告 | コミット |
+|---|---|---|---|---|---|
+| 第 1 段（2026-11-28）| 仮の 33 音 + 鳴るべき所 41 = **74 音を Lumina SFX で入れ替え**（前の合成は口 0 で残す）| 「第一段階とは既存の音がすべて入れ替わっているという評価軸です。」= OK（docs/78 §5z-4）| 5 ラウンド 7.24 → 7.71（r3 7.95）= 2 ラウンド横ばいで止めた | `tools/look/beta/REPORT_beta_sfx.md` | f8aecc80 → dcd31708 |
+| 第 2 段（11-28〜29）| **芯の 37 音**（主射撃 5・着弾・被弾・撃破・技・奥の手）= 重い低音の機体感・ハボックの読み・録音を芯に・候補 3 つ | 「まだ満点ではありませんが、第二段としてはひとまず合格です。進めて下さい。」（§5z-5）| 5 ラウンド 7.83 → 8.10（第 1 段の音 = 錨 5.22 → 4.90）・r1 = Fable 5.2・r2〜r5 = Opus 5.5 | `tools/look/beta/REPORT_beta_sfx2.md` | 3836f018 → 97678c60 |
+| 第 3 段（11-29）| **64 音** = 残りの 42 + 新しい出来事 4（橋の軋み・中立に戻る・雲海の風・結晶の鳴り）+ 芯の練り直し 18 | 「OK です。とりあえず第3段適用で音磨きは終わりにします。」= 合格・既定に適用（§5z-6）| 2 ラウンド 8.09 → 8.63（錨 6.36 → 6.81）= 🔶 物差しのぶれ +0.47 > 0.3 で止めた・全部 Opus 5.5 | `tools/look/beta/REPORT_beta_sfx3.md` | b2ed1068 → d5a66dac（+ 締め = 下の §6）|
+
+- 段ごとの引き継ぎ = `tools/look/beta/sfx2/HANDOFF_sfx2.md`・`tools/look/beta/sfx3/HANDOFF_sfx3.md`（作業中の記録 = 締めの後は読まなくてよい）・STATE = `tools/look/c4h/STATE.md` の [SFX-*]・[SFX2-*]・[SFX3-*]。実走の表 = `RUNBOOK_Ric.md` の BD（第 1 段）・BE（第 2 段）・BF（第 3 段）群。
+
+## 3. Ric の耳の言葉（原文）とディレクターの読み
+
+| 時 | 原文 | 所 |
+|---|---|---|
+| 2026-11-28 | 「このまま SFX の作成に入りたいです。」（音だけ先に・VFX は仮のまま・今の音は消さず残す）| docs/78 §5z-3 |
+| 2026-11-28 15:02 | 「第一段階とは既存の音がすべて入れ替わっているという評価軸です。」| §5z-4 |
+| 2026-11-28 15:02 | 「現在の私の評価としてはまだおもちゃの音であり迫力が足りない」| §5z-4・`sfx2/HANDOFF_sfx2.md` §1 |
+| 2026-11-28 | イメージ =「APEX のハボックのような」| `sfx2/HANDOFF_sfx2.md` §1 |
+| 2026-11-29 | 「まだ満点ではありませんが、第二段としてはひとまず合格です。進めて下さい。」| §5z-5 |
+| 2026-11-29 07:47 | 「OK です。とりあえず第3段適用で音磨きは終わりにします。一連の作業記録と今後の課題、再度取り組む時の注意点などをなるべく一つのファイルにまとめ、再開時につまずいたり重複した作業にならないようにしてください。VFX はまだ未着手にするのでひとまず締め作業をしてください。」| §5z-6 |
+
+- 第 1 段の途中の追記 2 つ（05:59 = 出来事の表と時刻で作る・06:16 = お手本の見えの時刻 = 基準 C10）は原文がリポジトリに無い = 中身の記録 = STATE [SFX-1]・`tools/look/beta/sfx/CRITERIA.md`。
+- **ディレクターの読み**（第 2 段から）= 重い低音の機体感: ① 撃つ前に短い溜めの唸り ② 1 発ごとが低く太い打撃（ピュンでなく「ドッ」）+ 電気のざらつきと弾ける高い成分 ③ 連射しても 1 発ずつの山がつぶれない ④ 撃ち終わりに短い放電の尾 / 層 ≥ 3（芯は録音）/ 主射撃 8 分で約 1,000 回 = 聞き疲れない。🔴 ハボックの音は録らない・写さない・似せない（Lumina の素材と自作だけ）。
+- 世界の言葉（第 3 段）= 結晶 = 澄んだ硬い響き / 光とエネルギー = 柔らかい唸りと伸び / 石と橋 = 重く低い / HUD = 短く小さく澄む / チームで音を変えない。
+
+## 4. 仕組みの地図
+
+### 4-1. 置き場
+
+| 物 | UE | リポジトリ |
+|---|---|---|
+| 第 3 段（既定）| `/Game/XGear/Audio/CC3`（84）| 書き出し `assets/audio/cc/new3/`・設計 `data/audio/cc_sfx_specs3.json` + `specs3_parts/`・表 `cc_sfx_manifest3.json` |
+| 第 2 段 | `/Game/XGear/Audio/CC2`（53）| `assets/audio/cc/new2/`・`data/audio/cc_sfx_specs2.json` + `specs2_parts/`・`cc_sfx_manifest2.json` |
+| 第 1 段 | `/Game/XGear/Audio/CC`（74）| `assets/audio/cc/new/`・`data/audio/cc_sfx_specs.json`・`cc_sfx_manifest.json`・お手本の見え `cc_sfx_reflook.json` |
+| 前の合成（口 0）| 無し（C++ の表 `GR[]` + `UXGearCCSfxSynth`）| 書き出した写し `assets/audio/cc/old/` |
+| 陽性対照の録音 | — | `assets/audio/cc/ref2/`・`ref3/`（Lumina の録音のまま）|
+| 聴く用（git の外）| — | `assets/audio/cc/listen/`（第 1 段）・`listen/stage2/`・`listen/stage3/`（173 個）|
+| 取り込み | content の列 27・28・29 | `tools/ue/27_import_cc_sfx.py`・`28_…sfx2.py`・`29_…sfx3.py`（`xgear_ready.py --content 29`）|
+| C++ | — | `tools/ue/cpp_src/XGear/XGearCCSound.cpp`（口・ループ・聴き比べ）・`XGearCCSoundWorld.cpp`（位置のある音・橋の軋み）・`XGearCCHUD.cpp`（拠点の割り当て）・名前の表 = 生成 `XGearCCSoundGen.h`（`tools/audio/xgear_sfx_cpp.py`）|
+| Cook | `DirectoriesToAlwaysCook` = CC・CC2・CC3 | `tools/ue/pkg_config.py --show`（C-359）|
+
+### 4-2. 作る道具と回し方（全部 `tools/audio/`・UE なし）
+
+```
+設計をまとめる   py -3 -X utf8 tools/audio/xgear_sfx_merge3.py --strict        （断片 → cc_sfx_specs3.json・断片の "event3" で出来事の文を書き換える）
+書き出す         py -3 -X utf8 tools/audio/xgear_sfx_render3.py [--only a,b] [--check]   （pick → new3/ + manifest3・--check = 設計と表の突合）
+判定（一式）     py -3 -X utf8 tools/audio/xgear_sfx_judge3.py --md … --json … [--all-rows]   （基準 v3 の線 全部・--selftest = 陰性対照）
+混ぜ直し         py -3 -X utf8 tools/audio/xgear_sfx_remix3.py <UE の音の記録のログ> --md … --json …   （W11・W12・H3・H4）
+混ぜ直しの診断   py -3 -X utf8 tools/audio/xgear_sfx_diagmix3.py <ログ> --md …   （窓の中の音の内訳・数えなかった窓・橋の群れ）
+C++ の名前の表   py -3 -X utf8 tools/audio/xgear_sfx_cpp.py                  （行・版・長さ・空の重みを変えたら必ず → ビルド）
+UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull --content 29 --no-launch --kill
+聴く用           py -3 -X utf8 tools/audio/xgear_sfx_listen3.py → assets/audio/cc/listen/stage3/ + sfx3/final/*.md
+聴く順の表       py -3 -X utf8 tools/audio/xgear_sfx_runbook3.py → sfx3/final/listen_order.md
+```
+
+- 第 1・第 2 段の道具（`*_render.py`・`*2.py`）は残してある = その段の音を作り直すときだけ。
+- 候補を試す台（ファイルを変えない探し）= `tools/look/beta/sfx3/r2/work/opt2.py`・`search_*.py`・設計の表示 = `sfx3/work/show_spec.py <名前>`。
+
+### 4-3. 批評の道具
+
+```
+材料（目隠し）   py -3 -X utf8 tools/audio/xgear_sfx_packet3.py --round rN --seed N01 --key-out C:/xgear_tools/sfx3_keys/rN_key.json --critic-model "<モデル>"
+集計             py -3 -X utf8 tools/audio/xgear_sfx_critics.py --round rN --base sfx3 --dir tools/look/beta/sfx3/rN --key C:/xgear_tools/sfx3_keys/rN_key.json --md …/critics_summary.md
+ラウンドの表     py -3 -X utf8 tools/audio/xgear_sfx_rounds3.py --md tools/look/beta/sfx3/rounds.md   （止める判定 = 基準 v3 §7-5）
+```
+
+- 役への文の原文 = `tools/look/beta/sfx3/work/agent_prompts.md`（設計役 6・批評役 6・敵対役 1）。手引き = `sfx3/DESIGN_BRIEF3.md`・`sfx3/CRITIC_BRIEF3.md`（敵対役の節つき = 批評役の写しでは外す）。
+
+### 4-4. 聴き比べ（`xgear.CCSoundAB`）
+
+| 値 | 何を | 入れた直後 |
+|---|---|---|
+| 0 | 切（既定）| — |
+| 1 | 聴く順に 前の音 → 新しい音 を続けて全部（第 1 段）| 試合の音が止まる・左上に「聴き比べ中」・0.6 秒後から鳴る |
+| 2 | 1 組ずつ（第 1 段）| PageDown 次・PageUp 前・End もう一度・Home 最初 |
+| 3 | 第 2 段の 37 個を 第 1 段 → 第 2 段（版 a）で続けて | 同上（続けて鳴る）|
+| 4 | 主射撃 5・当てた・被弾の第 2 段の版 a → b → c | 同上 |
+| 5 | 第 2 段の 37 個を 1 組ずつ（第 1 段 → 第 2 段）| 同じ鍵 |
+| 6 | **第 3 段を 1 組ずつ**（第 2 段の口の音 → 第 3 段・ループは 5 秒）| 同じ鍵。第 3 段だけの 4 つは「第 2 段の口の音 = 無し」|
+
+- 🔴 入れる所 = 確認部屋か本試合に入ってから（タイトル・用意の画面では鳴らない）。**部屋を移ると自動で切れる**（`xgear.CCSoundABAutoOff 1`）= 入れ直す。鳴らない時 = `xgear.CCSoundAB 0` → もう一度入れる。
+- 環境音は `xgear.CCSkyT 0 / 90 / 180 / 300`（朝・昼・夕焼け・夜）で空を止め、`xgear.CCSfxSet 2 ↔ 3`。移り目 = `xgear.CCSkyT -1`（試合の時計）。
+
+### 4-5. 版の切り替え（`xgear.CCSfxSet`）
+
+3 = 第 3 段（既定・無い音は第 2 段 → 第 1 段）/ 2 = 第 2 段（無い音は第 1 段）/ 1 = 第 1 段 / 0 = 前の合成。口を変えた直後から次に鳴る音が替わる（ループは次のフレーム）。第 3 段だけの 4 つ（橋の軋み・中立に戻る・雲海の風・結晶の鳴り）は口 2 以下では鳴らない。
+
+### 4-6. 音の cvar の全部（一覧の道具 = `sfx3/work/list_sound_cvars.py`）
+
+| 名前 | 既定 | 前の形に戻す値 | 何のため |
+|---|---|---|---|
+| `xgear.CCSfxSet` | 3 | 2 / 1 / 0 | 版の切り替え（§4-5）|
+| `xgear.CCSoundAB` | 0 | — | 聴き比べ（§4-4）|
+| `xgear.CCSoundABAuto` | 0 | — | 1 = 鍵を待たずに全部（録音で数える CC のラン用）|
+| `xgear.CCSoundABAutoOff` | 1 | 0 | 部屋を移ると聴き比べを切る（Ric の無音の件）|
+| `xgear.CCSoundLog` | 0 | — | 1 = 鳴らすたびに `[CC-SOUND-EV]`（混ぜ直しの材料）・`[CC-SOUND-CAP]` |
+| `xgear.CCSoundTest` | 0 | — | 1 = 名前の表を順に鳴らす（音が出たかの試し）|
+| `xgear.CCSfxRec` | 0 | — | N = 試合の出口の音を N 秒録る（`Saved/XGearAuto/sfx_rec_*.wav`）|
+| `xgear.CCSfxGain` | 1.0 | — | 新しい音の全体の倍率 |
+| `xgear.CCSfxMaxVoices` | 24 | — | 同時の上限（越えたら いつもの音を落とす・大事な音は落とさない）|
+| `xgear.CCSfxPan` | 0 | — | 1 = 位置のある音を左右に振る（docs/29 S1 = 振らない）|
+| `xgear.CCSfxAmb` | 1 | 0 | 4 つの空・灯・風のループと結晶の鳴り |
+| `xgear.CCSfxAmbEP` | −1 | 0 | 空の重ね替え（−1 = 口 3 で等しい力・0 = 振幅の直線 = 移り目で 3 dB 沈む）|
+| `xgear.CCSfxCrystal` | 1 | 0 | 結晶の鳴り（7〜16 秒ごと）|
+| `xgear.CCSfxCapNeutral` | 1 | 2 / 0 | 拠点の中立（1 = 相手の側 → 中立だけ中立の音・自分の側 → 中立 = 取られた / 2 = 第 3 段の第 1 ラウンド / 0 = 第 2 段）|
+| `xgear.CCSfxDuck` | 0.4 | — | 大事な音の間 ほか全部を下げる倍率（口 0・1）|
+| `xgear.CCSfxDuck2` | 0.35 | 0.4 | 同（**口 2・3** = 締めで口 3 にも効くように直した = §6 の閉じた物）|
+| `xgear.CCSfxDuckSec` / `DuckMin` | 0.5 / 0.4 | — | 下げる長さ / 遠い大事な音では下げない |
+| `xgear.CCSfxImpFloor` | 0.8 | 0 | 大事な音の距離の掛けの下限 |
+| `xgear.CCSfxHitMerge` | 0.5 | 0 | 近い敵の奥の手の後の被弾を鳴らさない秒 |
+| `xgear.CCSfxHitYield` | 0.15 | 0 | 被弾の後に奥の手・倒されたが来たら被弾を消す（譲る）|
+| `xgear.CCSfxHitFast` / `HitFastDb` | 0.12 / −3 | 0 | 被弾・当てたの速い連打を下げる |
+| `xgear.CCSfxBoostGap` | 1.2 | 0 | ブーストを鳴らさない間 |
+| `xgear.CCSfxCapTickRise` | 0.5 | 0 | 制圧の刻みを 10% ごとに半音上げる |
+| `xgear.CCSfxSpinGap` / `SpinAfterTail` | 0.6 / 1.0 | — / 0 | 撃ち始めの溜めの唸り |
+| `xgear.CCSfxTailK` / `TailCut` | 1.6 / 0.04 | — / 0 | 撃ち終わりの放電の尾 / 撃ち直しで尾を消す |
+| `xgear.CCSfxSurfGap` | 0.25 | — | 面に当たった音の間 |
+| `xgear.CCSfxNewEv` | 1 | 0 | 第 2 段の新しい出来事 3 つ（陰性対照用に切れる）|
+| `xgear.CCSfxFoeGateOff` | 0 | — | 1 = 敵の音の見通しの門を外す（陰性対照）|
+| `xgear.CCSfxP` | "" | — | 音ごとの上書き（`名前.head=秒,名前.vol=…`）= VFX の後に合わせる回（C-360）|
+| `xgear.CCSfxABSec` / `ABFlip` | 0 / 0 | — | 重さの A-B-A（口 3 で始めると 3 ↔ 2・ABFlip 1 = 順を逆）|
+| `xgear.CCSkyT` / `CCSkyRate` | −1 / 0 | — | 空の時刻を止める / 早回し（聴く・測る用）|
+
+## 5. 基準
+
+- 今の版 = **v3** `tools/look/beta/sfx3/CRITERIA3.md`（v2 = `sfx2/CRITERIA2.md`・v1 = `sfx/CRITERIA.md` を全部残した上に足した）。🔴 作る前に固定し、後から動かさない（動かすのは Ric の指示だけ・前の版を残す）。
+- 要点: 攻め = 重さ（W1〜W5・H1・H2・R3〜R5）・純音の線（W9・H8・R2）・連打（W8・H7・R6）・役の順と雛形（W6・H9・H13）/ 守り = 埋もれ（C7・W11・H4・H12・R9）・低音の溜まり（W12・H3）・聞き分け（C8・H10・R10）・言葉（C9・§3・R7）・対の向き（R8）・ループと空の時刻（L1〜L9）/ 止め方 = 2 ラウンド横ばい・ぶれ > 0.3 で止めて耳で・5 回まで（§7-5）。
+- **v4 に入れる 17 件**（Ric の判定 = 持ち越し・C-366）:
+  - 敵対役 13（`sfx3/r2/adversary.md` の表）: ① 近すぎの線を「どちらかが線 − 0.02 以内」にも ② H8 を 300 Hz より上の上位 3 つの山で・尾の後ろ半分の pure ③ 知らせ・拠点の胴の持続 ≥ 長さの 30% ④ C7 ①・H12 の比べる相手に知らせ・石・状態・移動 + 300 Hz より下の差 ≥ 6 dB ⑤ 数えなかった窓の数と比・試合 3 本で 5 窓 ⑥ L5 の閾値を下げ陰性対照で落ちるか ⑦ L7 を空 + 風で・ループの長さが割り切れない ⑧ R6・H7 の試しを出来事の表のいちばん速い速さ・近い距離で ⑨ 毎分 2 回より多く鳴る音に版 ≥ 3 ⑩ 小スピーカーの後の大きさ ≥ 前の版 ⑪ H13 を残りの音と 600 ms の包絡へ ⑫ 石の 2 kHz より上 ≥ 5%・軋みの擦れの周期 ⑬ 切 ≤ 入り ÷ 1.25。
+  - CC 4（`sfx3/r1/fixes.md` §4）: ⑭ H8 の 2 番目の山 ⑮ W10 を残りの音にも ⑯ H12 のいつもの音に残りの音（中立・刻み）を出来事の割り当てごとに ⑰ 角に居る音の余りの線（全部の線を 0.3 dB 以上で、を足すか = Ric の判定）。
+
+## 6. 持ち越しと閉じた物（台帳 = docs/59）
+
+| 番号 | 何 | 状態 | 次に取り組む時 |
+|---|---|---|---|
+| **C-365** | ゲームスレッド +0.24 ms（第 3 段 ↔ 第 2 段・順を逆にした 2 本で同じ・音の糸は +0.013 ms・出どころ未測定）| 持ち越し（Ric 2026-11-29）| 次に音か性能を触る時に Unreal Insights で名指し（`sfx3/final/weight.md`）|
+| **C-366** | 基準 v4（上の 17 件）| 持ち越し | 次に音を作る前に v4 を固定 |
+| **C-360** | VFX ができた後に「音と見た目を合わせる回」| 開いている | VFX の後（`xgear.CCSfxP` = ビルドなしで頭と大きさを試せる）|
+| **C-361** | ミラージュの分身が湧くフレームが約 80 ms（音の遅れの原因）| 開いている（見えの回）| 分身の材を Nanite で使える形に |
+| **C-367** | 耳に回した 5 つ（RUNBOOK BF10）= ディフェンダー（56 通り探した角）・被弾（96 通り）・倒れ切る（72 通り）・スコープ 切（長さを変えると別の音とぶつかる）・勝ちの胴（尾の和音は短くした・胴は頭だけ）| Ric の耳で合格の内（第 3 段の判定）= 直す必要が出たら | 基準 v4 の ⑰ と一緒に |
+| — | 前からの 4 件（§5z-5 ⑥）: 透明に入り直せる間（`xgear.CC5tP "CloakUseLockSec=1"`）・ミラージュの間の E の位置・インパクトの頭の飽和（`bus.drive` 1.8 → 荒れたら 1.4）・候補の選び直し（`pick` を替えるだけ）| 今のまま（Ric）| 耳で違えば |
+| C-362 | 主射撃が「おもちゃのレーザー」 | **閉じた**（第 2 段で録音を芯に作り直し・Ric 合格）| — |
+| C-363 | 基準 v1 の穴 | **閉じた**（v2・v3 に入れた）| — |
+| C-364 | 結晶の音が電子音の作り | **閉じた**（第 3 段 = ガラスの録音 + 非整数比の鳴り・R7 の結晶の言葉）| — |
+| C-359 | 配る版に音を入れる Cook の一覧 | **音の分は閉じた**（CC・CC2・CC3 = pak で 74・53・84 を確かめた）| 雲の材・`M_CC_TeamTint` は前の扱いのまま |
+| — | 口 3 で大事な音の間の下げが 0.4（第 1 段の値）に戻っていた（`XGearCCSfxDuckNow` が「口 == 2」）| **閉じた**（締め = 口 2 以上で 0.35・ビルド s3_close1）| 戻す = `xgear.CCSfxDuck2 0.4`（Ric が第 3 段を聴いた時の鳴り方）|
+
+- **Lumina SFX の LICENSE**（全文を読んだ = `REPORT_beta_sfx.md` §0-1）: 書き出した音は商用のゲームに入れて配ってよい・素材の録音は全部 CC0 / 音のクレジットの画面は要らない（名を出すのは歓迎だけ）・Lumina のコード（MIT）を同梱する時だけ MIT の表示が要る = 今は WAV だけ = 要らない / 🔴 書き出した音の束やレシピを効果音パック・学習用データ・スキルとして配らない = WAV は git に入れない・聴く用は Ric の PC の中だけ。
+
+## 7. 再開の手順（1 行ずつ）
+
+1. 最初に読む順 = **この docs/97** → `tools/look/beta/sfx3/CRITERIA3.md`（今の線）→ `tools/look/beta/REPORT_beta_sfx3.md`（最後の版の数）→ `RUNBOOK_Ric.md` の BF 群（聴き方）→ 触る群の `tools/look/beta/sfx3/parts/<群>.md`。
+2. Node v24 = 入っている（`C:\Program Files\nodejs\node.exe` = v24.17.0）。Bash のコマンドごとに `export PATH="/c/Program Files/nodejs:$PATH"` を頭に付ける（シェルの状態は次の呼び出しへ持ち越さない）。🔴 `nvm use` は使わない（nvm の置き場が全角のユーザー名のパス `C:\Users\佐藤　陸\AppData\Local\nvm` で切り替えに失敗する）。PC の設定は変えない。
+3. Lumina のフォルダを足す = Claude Code で `/add-dir C:\Users\佐藤　陸\.claude\skills\lumina-sfx`（素材の目録 `catalog.json`・レシピ `references/`・LICENSE）。
+4. モデル = 本体（設計のまとめ・判定・UE）= Opus 5.5 / 設計役（群ごと 1 体・候補 3 つ）と批評役 3 体・敵対役 1 体 = 本体のモデルを継ぐ子の役（Agent・`run_in_background`）。🔴 批評のラウンドの間に本体のモデルを替えない（物差しが替わる）。
+5. 作り直す時の順 = 診断（`xgear_sfx_diag3.py`）→ 基準を先に固定 → 設計役（断片だけ触る）→ `merge3 --strict` → `render3` → `judge3`（0 になるまで）→ `remix3` → `xgear_sfx_cpp.py` → ビルド（content 29）→ 聴き比べ 6 を UE で鳴らす → 批評（材料・目隠し・鍵は外）→ 上位 5 件 → 敵対役 → 確かめ（8 分の録音・重さ A-B-A を順を逆に 2 本・ゲート・pak）。
+6. UE のジョブは 1 本ずつ（裏で起こして同じターンの前景で `tools/look/beta/wait_job.py`）・批評役が読んでいる間は UE を回さない・ビルドが通るたびにコミット + push。
+
+## 8. つまずきと教え
+
+1. **答えの鍵をフォルダごと `git add` した**（第 2 段 r2・bdcb0d83）= 目隠しが崩れかけた → 鍵はリポジトリの外（`C:\xgear_tools\sfx*_keys\`）・採点が全部終わってから写してコミット・add は名指し。
+2. **第 1 ラウンドで参考の列から新旧が見分けられた**（第 2 段 r1 = 基準の写しに「今の数」の列が残っていた）→ 批評役の写しは「今」の列・やり方の節・敵対役の節を外す（`packet3.py` の `critic_criteria3`）・起こす前に grep で確かめる。
+3. **使用枠が切れて止まった批評役は、作業の場所を材料から作り直してから起こす**（途中の答えを新しい役に見せない・返りは使わない）。
+4. **批評役のモデルが替わると物差しが替わる**（第 2 段 r1 = Fable 5.2 → r2〜 = Opus 5.5）→ 毎ラウンド同じ錨（前の段の音）を混ぜて差で読む・表にモデルを書く。
+5. **批評役のぶれ（±0.3〜0.5・新しい役ごと）が直しの効きと同じ大きさになったら、止めて耳で決める**（第 3 段 r2 = 触っていない音 +0.47・錨 +0.45）。直しの印は pick の候補の中に書く（`rounds3.py` が両方を見る）。
+6. **聴き比べの口を入れたまま部屋を移ると試合が無音**（Ric が迷った・第 2 段）→ 部屋を移ると自動で切る（`xgear.CCSoundABAutoOff 1`）+ 字幕を出し続ける + RUNBOOK に「入れる所・入れた直後・戻し方」を 1 行ずつ。
+7. **CC も批評役も耳で聞けない** = 数と画で測れる所までしか直せない（線どうしが逆を向く角は探した数を書いて耳へ回す）。
+8. **bot の撃ち方では測れない口がある**（撃ち直しで尾を消す = bot の撃ち直しが遅い）→ 耳で（BE5）。
+9. **配る版に音を入れるには Cook の一覧が要る**（C-359 = C++ から文字列で読む資産は Cook されない）→ 新しい置き場を足したら `pkg_config.py` と pak の一覧で確かめる。
+10. **材料の誤り**（第 3 段 r1 = H7 (a) の谷が全帯だった・r_spec が無かった・出来事の文が前の割り当て）→ 批評役の指摘は、まず材料と判定の数が同じかを確かめる。merge3 は断片の `event` を読まない（`event3` で書き換える）。
+11. **直しの台本を `git show HEAD:` から当てると、コミットした後に 2 度当たる**（第 3 段）→ 直しの前のコミットを引数で渡す（`sfx3/r1/work/patch_r1.py` = 5a9c7b35・`r2/work/patch_r2.py` = 56c7ee83・`patch_adv.py` = 9b2454c8）・印があれば止める。
+12. **近い組を長さで離すと、別の音とぶつかる**（スコープ 切 = 225 ms は技の長さの線・400 ms はディフェンダーと飛ぶ・510 ms はブーストと減速）→ 同じ長さの帯の全部の音を 1 本の探しで一緒に測る。
+13. **口の値を「== 2」で比べると、次の段で黙って前の形に戻る**（締めで見つけた下げの倍率）→ 段の比べは「≥」で書く・試合の終わりの記録の行（`[CC-SOUND] 試合の終わり: … 下げる倍率`）で値を確かめる。
+14. 重さの A-B-A は順を逆にした 2 本で読む（フレームと GPU は順で動き、ゲームスレッドだけ同じ = それが本当の差）。
+
+## 9. やってはいけない事
+
+- 前の版の音を消す（第 1 段・第 2 段・前の合成は口で戻せる形のまま残す）。
+- お手本の音（ハボック・お手本の動画）を録る・写す・似せる（数を読むだけ）。
+- 答えの鍵を採点が終わる前にコミットする / 批評役に新旧の手がかり（今の列・版の名・直しの話）を渡す。
+- 基準の線を後から動かす（動かすのは Ric の指示だけ・前の版を残す）。
+- 描かないサーバー（専用サーバー）で音を鳴らす（音はクライアントの見えの側だけ・網の決まり）。
+- WAV と Lumina のレシピをリポジトリや外へ配る（LICENSE）。

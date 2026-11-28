@@ -1,5 +1,7 @@
 # 引き継ぎ — 音の第 3 段（残りの音 46 個 + 芯の練り直し・docs/78 §5z-5・Ric 2026-11-29）
 
+> 🔴 **締めの後は `docs/97_SFX_Record.md` を読む**（音の磨きは 2026-11-29 に第 3 段で締めた = この文書は作業中の記録）。
+
 - 続ける役は、この文書 → `tools/look/c4h/STATE.md` の [SFX3-*] → `tools/look/beta/sfx3/CRITERIA3.md` の順に読む。報告 = `tools/look/beta/REPORT_beta_sfx3.md`（まだ）。
 - 依頼の本文（Ric）= 会話の頭の貼り付け（0〜5・止まる所）。要点 = §1。
 
