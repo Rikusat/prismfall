@@ -370,6 +370,13 @@ def main():
                                             "loop": bool(s.get("loop")),
                                             "credits": sorted(set((R2.catalog()[r]["recording"].get("title") or "") + " / " + (R2.catalog()[r]["recording"].get("author") or "") for r in rec))}
     if write_man:
+        if not only:   # 🔴 全部を書き出した時 = 設計に無い音（設計役が外した音）の古い行を表から消す（29 の取り込みが「表に在って設計に無い」で止まる）
+            keep = set(s["name"] for s in D["sounds"] if s.get("pick") in (s.get("cands") or {}))
+            gone = sorted(set(man["sounds"]) - keep)
+            for g in gone:
+                man["sounds"].pop(g, None)
+            if gone:
+                print("[SFX3] 表から消した（設計に無い）: %s" % gone)
         json.dump(man, open(MANIFEST3, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
         print("[SFX3] 表 %s（%d 音）" % (os.path.relpath(MANIFEST3, ROOT), len(man["sounds"])))
     return 0

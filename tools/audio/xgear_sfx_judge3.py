@@ -215,6 +215,58 @@ def train_full(y, fs, rate, pitch_pct=4.0, vol_db=1.0, gains_db=None, sec=3.0, s
     return (float(np.median(depths)) if depths else 0.0), W.lufs_k(w, fs) - W.lufs_k(y, fs), J2.band_pct(w, fs, 2000, 5000)
 
 
+def train_pairs(parts, fs, rate, sec=3.0, seed=13, pitch_pct=4.0, vol_db=1.0, fast_idx=(), fast_gap=0.12, fast_db=-3.0):
+    """H7 = 並べた列（1 回の出来事 = parts の [(波, 遅れ秒の範囲 (lo, hi), 音量 dB の並び)] の和）。
+    返り = (300 Hz より下の谷の中央 dB, 3 秒 − 1 回の出来事 LU)。🔴 基準 v3 H7 の「1 発」= 1 回の出来事（弾と当たりの組・(a) は当たり 1 つ）と読む
+    （弾だけと読むと、当たりを足しただけで +3 dB 近く上がる = 線が作りで割れる = 報告に書く）"""
+    rng = np.random.default_rng(seed)
+    sec = max(sec, 5.0 / rate)
+    n_ev = int(sec * rate)
+    out = np.zeros(int((sec + 1.5) * fs))
+    one = np.zeros_like(out)
+    last_t = {}
+    for i in range(n_ev):
+        t0 = i / rate
+        for k, (y, dl, gd) in enumerate(parts):
+            if y is None:
+                continue
+            d = rng.uniform(dl[0], dl[1]) if dl[1] > dl[0] else dl[0]
+            g = (gd[i % len(gd)] if gd else 0.0)
+            if g is None:
+                continue
+            if k in fast_idx:   # 🔴 UE の xgear.CCSfxHitFast（当てた・被弾が前の同じ音から 0.12 秒より短い間 = −3 dB）を同じ決まりで
+                if (t0 + d) - last_t.get(k, -99.0) < fast_gap:
+                    g += fast_db
+                last_t[k] = t0 + d
+            z = W.pitch_shift(y, rng.uniform(-pitch_pct, pitch_pct)) * 10 ** ((g + rng.uniform(-vol_db, 0)) / 20)
+            st = int((t0 + d) * fs)
+            if st < len(out):
+                out[st:st + len(z)] += z[: len(out) - st]
+            if i == 0:
+                st1 = int(d * fs)
+                yy = y * 10 ** ((gd[0] if gd and gd[0] is not None else 0.0) / 20)
+                m_ = max(0, min(len(yy), len(one) - st1))
+                one[st1:st1 + m_] += yy[:m_]
+    pad = int(0.25 * fs)
+    low = W.band(out, fs, None, 300)[pad:pad + len(out)]
+    fl = 20 * np.log10(np.maximum(W.rms_flow(low, fs, 0.010), 1e-4))
+    per = 100.0 / rate
+    depths = []
+    for i in range(1, n_ev - 1):
+        seg = fl[int(i * per): int((i + 1) * per) + 1]
+        if len(seg) >= 3:
+            depths.append(float(seg.max() - seg.min()))
+    w = out[: int(sec * fs)]
+    return (float(np.median(depths)) if depths else 0.0), W.lufs_k(w, fs) - W.lufs_k(one[: int(1.5 * fs)], fs)
+
+
+def head_bright(y, fs, sec=0.5):
+    a = np.abs(y)
+    i0 = int(np.argmax(a > a.max() * 10 ** (-40 / 20))) if a.max() > 0 else 0
+    z = y[i0:i0 + int(sec * fs)]
+    return J2.band_pct(z, fs, 2000, 5000)
+
+
 def amb_numbers(y, fs):
     def lu(z):
         return -0.691 + 10 * np.log10(np.mean(z ** 2) + 1e-20)
@@ -479,6 +531,32 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
             add("H11 録音の低音", rec_low >= 30.0, "300 Hz より下の力のうち録音の層 %.0f%%（線 ≥ 30）" % rec_low)
         if n in imp:
             add("H12 小スピーカー", m["small_drop"] >= -2.5, "小さなスピーカーの落ち %.2f dB（線 ≥ −2.5）" % m["small_drop"])
+        if n == "ray_warn":
+            hb = head_bright(y, fs)
+            add("H4 前触れの明るい印", hb >= 10.0, "頭 0.5 秒の 2〜5 kHz %.1f%%（線 ≥ 10）" % hb)
+        if n in core and not (subst and n in subst):
+            # 🔴 版（_b・_c）= v2 W8 の版の数・相関と、版ごとの v2 の線（judge2 の作りのまま = 一式の判定でも版を読む・設計役の指摘）
+            nv = int(spec.get("variants", 1))
+            vdir = os.path.dirname(Y_PATH[n][0])
+            if n in SHOTS5 + ["hit_dealt", "hit_taken"]:
+                add("W8 版", nv >= 3, "版 %d（線 = 3）" % nv)
+            if nv > 1:
+                vs = [y]
+                for sfx in ("_b", "_c")[: nv - 1]:
+                    pv = os.path.join(vdir, n + sfx + ".wav")
+                    if os.path.isfile(pv):
+                        vs.append(rd(pv)[0])
+                    else:
+                        add("W8 版のファイル", False, "無い: %s" % pv)
+                for i in range(len(vs)):
+                    for j in range(i + 1, len(vs)):
+                        rs, rw = J2.spec_corr(vs[i], vs[j], fs), J2.wave_corr(vs[i], vs[j])
+                        add("W8 版の相関", rs >= 0.90 and rw <= 0.80, "版 %d ↔ %d: スペクトル %.2f（線 ≥ 0.90）・波形 %.2f（線 ≤ 0.80）" % (i, j, rs, rw))
+                for i, v in enumerate(vs[1:], 1):
+                    _, rv = J2.judge_one(n, v, fs, roles, nrec, spec.get("jitter"))
+                    for r in rv:
+                        if not r[1]:
+                            add("版 %d の %s" % (i, r[0]), False, r[2])
         # ---- 残りの音（R）----
         if n in rest:
             if loop:
@@ -547,6 +625,24 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
     MC = {n: M[n] for n in core if n in M}
     if all(n in MC for n in SHOTS5):
         cross += J2.cross_set(MC)
+    # H7（上限の速さ・弾と当たりの重ね）= 「1 発」は 1 回の出来事と読む（train_pairs の注）
+    def yv(n):
+        return Y[n][0] if n in Y else None
+    fs0 = next(iter(Y.values()))[1] if Y else 44100
+    h7 = []
+    if "hit_taken" in Y:
+        h7.append(("H7 (a) hit_taken 上限 12.5 発/秒（速い連打 −3 dB）", [(yv("hit_taken"), (0.0, 0.0), [0.0] + [-3.0] * 63)], 12.5, ()))
+    if "hit_dealt" in Y:
+        h7.append(("H7 (a) hit_dealt 上限 16.7 発/秒（速い連打 −3 dB）", [(yv("hit_dealt"), (0.0, 0.0), [0.0] + [-3.0] * 63)], 16.7, ()))
+    if "shot_assault" in Y and "hit_dealt" in Y:
+        h7.append(("H7 (b) shot_assault 8 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）", [(yv("shot_assault"), (0.0, 0.0), [0.0]), (yv("hit_dealt"), (0.04, 0.12), [0.0])], 8.0, (1,)))
+    if "shot_support" in Y and "hit_dealt" in Y:
+        h7.append(("H7 (b) shot_support 6 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）", [(yv("shot_support"), (0.0, 0.0), [0.0]), (yv("hit_dealt"), (0.04, 0.12), [0.0])], 6.0, (1,)))
+    if "shot_assault" in Y and "hit_surface" in Y:
+        h7.append(("H7 (b) shot_assault 8 発/秒 + hit_surface（2 発に 1 発・0.15 秒後・近い面）", [(yv("shot_assault"), (0.0, 0.0), [0.0]), (yv("hit_surface"), (0.15, 0.15), [0.0, None])], 8.0, ()))
+    for lab, parts, rate, fidx in h7:
+        dep, glu = train_pairs(parts, fs0, rate, fast_idx=fidx)
+        addc(lab, dep >= 14.0 and glu <= 3.0, "%s: 300 Hz より下の谷 %.1f dB（線 ≥ 14）・3 秒 − 1 回の出来事 %+.1f LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）" % (lab.split(" ", 2)[-1], dep, glu))
     # H5
     non = [n for n in core if n in M and n not in imp and n not in J2.ULT_GROW]
     if non and all(n in M for n in ULT_HIT):

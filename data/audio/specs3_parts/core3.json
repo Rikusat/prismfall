@@ -5120,7 +5120,7 @@
      },
      "bus": {
       "harm_db": -20.0,
-      "len_ms": 240,
+      "len_ms": 225,
       "gate_tail_ms": 30,
       "drive": 0.6
      },
@@ -5298,8 +5298,346 @@
     }
    },
    "pick_why": "（第 3 段 = H11 のために core3 が足した）A を作り直した = 腹の低音を録音（部屋の扉の低い打ち）に・自作の 66 Hz の腹 +0.8 → −6 dB。版 3 つとも W・H の線の内（作業台）。B・C は第 2 段の向きのまま。",
-   "open": "H11 録音の低音 7 → 46%（版 b 41・版 c 49・render3 の層の力の表）。🔴 判定の道具の H11 は data/audio/cc_sfx_manifest3.json の古い表を読む = 候補の数ではない。余白の薄い所 = 版 b の rise 7.5 ms（線 8）・連射 8 発/秒 − 1 発 +2.53 LU（線 +3・第 2 段 +2.52）。ファイルの low −17.34 → −17.49（W5 = 主射撃の中央 −18.34 の上・撃破 −13.14 の 2 dB 下）。",
-   "part": "core3.json"
+   "open": "H11 録音の低音 7 → 46%（版 b 41・版 c 49・render3 の層の力の表）。🔴 判定の道具の H11 は data/audio/cc_sfx_manifest3.json の古い表を読む = 候補の数ではない。余白の薄い所 = 版 b の rise 7.5 ms（線 8）・連射 8 発/秒 − 1 発 +2.53 LU（線 +3・第 2 段 +2.52）。ファイルの low −17.34 → −17.49（W5 = 主射撃の中央 −18.34 の上・撃破 −13.14 の 2 dB 下）。 / 🔧 r0（まとめ役・批評の前の機械の直し）: H7 (b)（アサルト 8 発/秒 + 当てた = 3 秒 − 1 回の出来事 +3.08 LU・線 +3）→ 全体の長さ 240 → 225 ms（尾の −30〜−50 dB の所を 15 ms 早く閉じる・t20 100 ms は同じ）= +2.90 LU",
+   "part": "core3.json",
+   "r0_fix": true
+  },
+  {
+   "name": "hit_surface",
+   "label": "面に当たった",
+   "cat": 0,
+   "group": "hit",
+   "pri": 3,
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 234,
+   "rate_hz": 8,
+   "event": "自機の見せ弾が面（床・壁・結晶）で止まった（手元の見え = CombatView の弾の筋・0.125 秒に 1 回まで・機体に当たった弾では鳴らない = 当てたの音がサーバーの当たりで鳴る）",
+   "world": {
+    "near_m": 12,
+    "far_m": 70
+   },
+   "jitter": {
+    "pitch_pct": 4,
+    "vol_db": 1.0
+   },
+   "max_conc": 3,
+   "lang": "stone",
+   "stage1": false,
+   "target_lufs": -26,
+   "lpf_hz": 10000,
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "石の録音（岩の山に当たる・9 半音下げ）を芯に + 爆圧の録音の低域 + 石の粉の雑音 + ガラスの欠片の録音と粒 = 石を割る鈍い衝撃 → 欠片が散る",
+     "layers": [
+      {
+       "role": "core",
+       "src": "rock-pile-impact",
+       "var": [
+        "stone-cairn-first-piece-gives-way",
+        "roof-tile-breaking-over-planks"
+       ],
+       "trim_ms": [
+        0,
+        200
+       ],
+       "pitch_st": -9,
+       "decay_ms": 55,
+       "gain_db": 1.5
+      },
+      {
+       "role": "body",
+       "src": "compact-blast",
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 300,
+       "hold_ms": 22,
+       "decay_ms": 28,
+       "gain_db": -4,
+       "var_st": 1.2
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 25,
+       "decay_ms": 28,
+       "len_ms": 130,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        350,
+        1600
+       ],
+       "decay_ms": 65,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "gain_db": -6.0
+      },
+      {
+       "role": "top",
+       "src": "glass-guard-screen-hard-impact-and-scatter",
+       "trim_ms": [
+        33,
+        260
+       ],
+       "hpf": 1800,
+       "decay_ms": 70,
+       "gain_db": -10.0
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 260,
+       "band": [
+        2500,
+        8000
+       ],
+       "decay_ms": 70,
+       "len_ms": 200,
+       "off_ms": 12,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 120,
+       "band": [
+        400,
+        2000
+       ],
+       "decay_ms": 90,
+       "len_ms": 170,
+       "off_ms": 15,
+       "gain_db": -10.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 3300,
+       "ratios": [
+        1.0,
+        1.5,
+        2.18
+       ],
+       "decay_ms": 90,
+       "len_ms": 160,
+       "spread": 0.04,
+       "gain_db": -18.0,
+       "off_ms": 3
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -12,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 200,
+      "gate_tail_ms": 40
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "結晶の録音（瓶が割れる）を芯に + 岩の録音を 14 半音下げた胴 + 結晶の鳴り（自作・非整数比）= 結晶が割れる澄んだ音が前",
+     "layers": [
+      {
+       "role": "core",
+       "src": "jar-shatter-on-tile",
+       "var": [
+        "window-glass-shatter",
+        "glass-wall-collapse"
+       ],
+       "trim_ms": [
+        0,
+        230
+       ],
+       "decay_ms": 85,
+       "lpf": 9000,
+       "gain_db": -2
+      },
+      {
+       "role": "body",
+       "src": "rock-pile-impact",
+       "trim_ms": [
+        0,
+        200
+       ],
+       "pitch_st": -14,
+       "decay_ms": 60,
+       "var_st": 1.0,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "src": "compact-blast",
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 300,
+       "hold_ms": 22,
+       "decay_ms": 28,
+       "var_st": 1.2,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 25,
+       "decay_ms": 28,
+       "len_ms": 130,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2150,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09,
+        2.56
+       ],
+       "decay_ms": 110,
+       "len_ms": 220,
+       "spread": 0.05,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 300,
+       "band": [
+        3000,
+        8000
+       ],
+       "decay_ms": 70,
+       "len_ms": 200,
+       "off_ms": 10,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -10,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 236,
+      "gate_tail_ms": 20
+     },
+     "post": {
+      "harsh_cut_db": 3
+     }
+    },
+    "C": {
+     "intent": "散る爆圧の録音が芯 + 自作の低い胴と石の粉 + 瓦の割れる録音 = 着弾の爆ぜが前・欠片は瓦",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-scatter-blast",
+       "var": [
+        "compact-blast",
+        "indoor-concussion-blast"
+       ],
+       "trim_ms": [
+        0,
+        220
+       ],
+       "hold_ms": 10,
+       "decay_ms": 40,
+       "lpf": 5000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 60,
+       "glide_ms": 25,
+       "decay_ms": 30,
+       "len_ms": 140,
+       "h2": 0.35,
+       "drive": 0.6,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        300,
+        1400
+       ],
+       "decay_ms": 65,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "src": "roof-tile-breaking-over-planks",
+       "trim_ms": [
+        2,
+        240
+       ],
+       "hpf": 1500,
+       "decay_ms": 90,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 220,
+       "band": [
+        2500,
+        7500
+       ],
+       "decay_ms": 80,
+       "len_ms": 210,
+       "off_ms": 15,
+       "gain_db": -13
+      }
+     ],
+     "room": {
+      "t60_ms": 230,
+      "wet_db": -12,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 236,
+      "gate_tail_ms": 20
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "（第 7 版 = 批評の第 5 ラウンドと最後の敵対役の直し）小さな結晶の澄んだ鳴り（3.3 kHz・90 ms・−18 dB）= §0「石と結晶」の結晶（役 C 12）・2 kHz より上 5.4 → 7.4%・重心 693 → 759 Hz（石の線 900 Hz の内）。🔴 試して落とした = 120 Hz より下を絞る（役 B 4 = 石の C9「低 ≥ 35%」と W1 を割った）。（第 4 版 = 批評の第 2 ラウンドの直し）石の砕け（400〜2000 Hz のまばらな粒）と中域の雑音を上げ、ガラスの上の層と 2.5〜8 kHz の粒を 4 dB 下げた = 暗くざらつく石・当てた（明るい金属）と上の層で分ける（役 C 6）・長さ 236 → 220 ms。🔴 結晶の澄んだ鳴りは第 1 段の C9（石 = 重心 ≤ 900 Hz）を割ったので使わない。候補（版 a）の不合格は A・B・C とも 0 / 17。low_db（形）= A −16.1 / B −15.5 / C −17.4。E3 なら B だが、B は版 c で t20 80 ms（線 90）に落ちる。C は版で低音が 3 dB 動く（−17.4 / −14.4 / −14.4 = 同じ性格と言えない）。A は版 3 つとも不合格 0 / 20（low_db −16.1・−17.0・−16.6）で、石の芯 + ガラスの欠片 = §0 の「石と結晶」に合い、hit_dealt より 4.4 dB 軽い（ファイルの low_db −22.0 ↔ −17.6）= 機体に当てた音より軽く聞こえる。 / 第 3 段: 第 2 段の pick のまま。",
+   "open": "🔧 r0（まとめ役・批評の前の機械の直し）: H7 (b)（アサルト 8 発/秒 + 面〔2 発に 1 発・0.15 秒後〕= +3.10 LU・線 +3）→ 全体の長さ 220 → 200 ms・閉じ 20 → 40 ms（尾の −30 dB より下の 20 ms）= 版 a / b / c +2.88 / +2.81 / +2.84 LU・v2 の線は版 3 つとも 0（190 ms では版 b の W1・W2 が割れた）・t20 110 ms は同じ",
+   "part": "hits.json",
+   "r0_fix": true
   }
  ]
 }

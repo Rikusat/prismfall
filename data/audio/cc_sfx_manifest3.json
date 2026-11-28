@@ -1,55 +1,644 @@
 {
  "doc": "音の第 3 段の突合の表（tools/audio/xgear_sfx_render3.py が書く・WAV は git に入れない）",
  "sounds": {
+  "amb_crystal": {
+   "credits": [
+    "SmallJarLidScrewUnscrew.wav / SpliceSound"
+   ],
+   "design_sha256": "9afe5353ced91a393494db06ad8edd3405baf436f3e9e13e33842e4e85687ffd",
+   "files": [
+    {
+     "file": "amb_crystal.wav",
+     "limit_db": 0.0,
+     "lufs": -33.66,
+     "ms": 1363.3,
+     "peak_short_db": 0.0,
+     "sha256": "e86c6824f4ed64cb093395f781755670ae30da83046eb703c8aa57b103c146da",
+     "tpeak_db": -14.16
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 19.6,
+     "kind": "rec",
+     "low_e_pct": 119.1,
+     "role": "core",
+     "src": "glass-jar-lid-spun-home"
+    },
+    {
+     "e_pct": 62.6,
+     "kind": "syn",
+     "low_e_pct": -19.2,
+     "role": "body",
+     "src": "ring"
+    },
+    {
+     "e_pct": 17.8,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "C",
+   "recordings": [
+    "glass-jar-lid-spun-home"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "amb_day": {
+   "credits": [
+    "Tent Fabric Blow in Light Wind.wav / bmacphail",
+    "Whistling wind at marina / richwise"
+   ],
+   "design_sha256": "8a041420eadca9d834e1fa7bbc991a686e08b4393d4349dde00a9a65d6ebf4ed",
+   "files": [
+    {
+     "file": "amb_day.wav",
+     "limit_db": 0.0,
+     "lufs": -38.0,
+     "ms": 30000.0,
+     "peak_short_db": 0.0,
+     "sha256": "6425cb083c8a866f7b8b345c472a86e93d675664babd0ec9aa6c760f7c69a6d6",
+     "tpeak_db": -20.34
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 38.2,
+     "kind": "rec",
+     "low_e_pct": 57.9,
+     "role": "core",
+     "src": "freefall-through-a-crosswind-loop"
+    },
+    {
+     "e_pct": 9.9,
+     "kind": "rec",
+     "low_e_pct": 3.0,
+     "role": "top",
+     "src": "wind-rounding-a-concrete-corner-loop"
+    },
+    {
+     "e_pct": 35.5,
+     "kind": "syn",
+     "low_e_pct": 39.1,
+     "role": "body",
+     "src": "air"
+    },
+    {
+     "e_pct": 16.4,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "freefall-through-a-crosswind-loop",
+    "wind-rounding-a-concrete-corner-loop"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top"
+   ]
+  },
+  "amb_morning": {
+   "credits": [
+    "House sparrow.wav / straget",
+    "Many Frogs at Night in Marsh.wav / bmacphail",
+    "Whistling wind at marina / richwise"
+   ],
+   "design_sha256": "c838a4e48658f21b30ef809350abea372d8731bb73fa4fbf36e44fa698bbc7cb",
+   "files": [
+    {
+     "file": "amb_morning.wav",
+     "limit_db": 0.0,
+     "lufs": -38.0,
+     "ms": 30000.0,
+     "peak_short_db": 0.0,
+     "sha256": "b4ad19bb24bfa808db42e86adf7fc74b21dbe913a10344a058d384390c793646",
+     "tpeak_db": -22.77
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 23.3,
+     "kind": "rec",
+     "low_e_pct": 23.4,
+     "role": "core",
+     "src": "high-mountain-crest-air-loop"
+    },
+    {
+     "e_pct": 52.1,
+     "kind": "rec",
+     "low_e_pct": 63.3,
+     "role": "body",
+     "src": "narrow-sandstone-canyon-by-day-loop"
+    },
+    {
+     "e_pct": 10.2,
+     "kind": "rec",
+     "low_e_pct": -0.2,
+     "role": "top",
+     "src": "distant-marsh-birds-at-dusk-loop"
+    },
+    {
+     "e_pct": 11.3,
+     "kind": "syn",
+     "low_e_pct": 13.5,
+     "role": "body",
+     "src": "air"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "house-sparrow-contact-call"
+    },
+    {
+     "e_pct": 2.8,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "high-mountain-crest-air-loop",
+    "narrow-sandstone-canyon-by-day-loop",
+    "distant-marsh-birds-at-dusk-loop",
+    "house-sparrow-contact-call"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "body",
+    "top",
+    "top"
+   ]
+  },
+  "amb_night": {
+   "credits": [
+    "Rural farmland ambience / billgrip",
+    "wind medium brisk breeze through stiff dry corn stalks or grass gusty rustling.flac / kyles"
+   ],
+   "design_sha256": "a83a20b45077d507289551ae8344f5bb095de517abaff469228e1782a080afdc",
+   "files": [
+    {
+     "file": "amb_night.wav",
+     "limit_db": 0.0,
+     "lufs": -38.0,
+     "ms": 30000.0,
+     "peak_short_db": 0.0,
+     "sha256": "78d25ce4ed3b990c6b49f27e75ee6b148d0ae368c39939ff820f8f3229c098d4",
+     "tpeak_db": -23.21
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 73.9,
+     "kind": "rec",
+     "low_e_pct": 81.2,
+     "role": "core",
+     "src": "alpine-treeline-after-dusk-loop"
+    },
+    {
+     "e_pct": 5.1,
+     "kind": "rec",
+     "low_e_pct": -0.3,
+     "role": "body",
+     "src": "open-pasture-at-first-frost-loop"
+    },
+    {
+     "e_pct": 16.0,
+     "kind": "syn",
+     "low_e_pct": 19.1,
+     "role": "body",
+     "src": "air"
+    },
+    {
+     "e_pct": 0.4,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.7,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "alpine-treeline-after-dusk-loop",
+    "open-pasture-at-first-frost-loop"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "amb_sunset": {
+   "credits": [
+    "Thunderclap / Fission9",
+    "Waves on beach natural sound. / goochiano"
+   ],
+   "design_sha256": "d70c9a0f6df1a67ed1466f28b96b19104e02c50b76f72f57cb166bb8af8a55e4",
+   "files": [
+    {
+     "file": "amb_sunset.wav",
+     "limit_db": 0.0,
+     "lufs": -38.0,
+     "ms": 30000.0,
+     "peak_short_db": 0.0,
+     "sha256": "f908a1b3193fcc80b97acfe60c1556290399cc0fd0d7175b05a663292bb296bb",
+     "tpeak_db": -20.44
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 45.4,
+     "kind": "rec",
+     "low_e_pct": 56.5,
+     "role": "core",
+     "src": "windward-headland-after-dusk-loop"
+    },
+    {
+     "e_pct": 17.4,
+     "kind": "rec",
+     "low_e_pct": 26.0,
+     "role": "top",
+     "src": "distant-rolling-thunder"
+    },
+    {
+     "e_pct": 11.8,
+     "kind": "syn",
+     "low_e_pct": 17.0,
+     "role": "body",
+     "src": "air"
+    },
+    {
+     "e_pct": 25.4,
+     "kind": "syn",
+     "low_e_pct": 0.5,
+     "role": "top",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "windward-headland-after-dusk-loop",
+    "distant-rolling-thunder"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top"
+   ]
+  },
+  "amb_wind": {
+   "credits": [
+    "Whistling wind at marina / richwise"
+   ],
+   "design_sha256": "04fbde22a2eed6d1acfa63a1d95ffd53dfbc4c5a5d0c0df261efae13e895079b",
+   "files": [
+    {
+     "file": "amb_wind.wav",
+     "limit_db": 0.0,
+     "lufs": -40.0,
+     "ms": 30000.0,
+     "peak_short_db": 0.0,
+     "sha256": "b152fe7b13ac55c29fb0082b54e6fdd1849373e5c4f8b9924036468f6607965a",
+     "tpeak_db": -24.79
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 59.8,
+     "kind": "rec",
+     "low_e_pct": 55.8,
+     "role": "core",
+     "src": "wind-in-a-bare-orchard-crown-sustained-current-loop"
+    },
+    {
+     "e_pct": 23.4,
+     "kind": "rec",
+     "low_e_pct": 22.9,
+     "role": "core",
+     "src": "wingsuit-glide-high-air-loop"
+    },
+    {
+     "e_pct": 16.8,
+     "kind": "syn",
+     "low_e_pct": 21.3,
+     "role": "body",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "wind-in-a-bare-orchard-crown-sustained-current-loop",
+    "wingsuit-glide-high-air-loop"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body"
+   ]
+  },
+  "anchor_field": {
+   "credits": [
+    "Big Metal Chain / qubodup",
+    "Door Smash 1 / qubodup",
+    "Firecracker Explosion / unfa"
+   ],
+   "design_sha256": "c3dfe106e122853e396811f1f0c63bd6ee3027cad7b62b52359d873674ab45d7",
+   "files": [
+    {
+     "file": "anchor_field.wav",
+     "limit_db": 0.0,
+     "lufs": -15.98,
+     "ms": 995.4,
+     "peak_short_db": 0.0,
+     "sha256": "a9d4a3f494ab1d65fbd521f517dbac9b47a543e511b3b56f75fb61283ab64d78",
+     "tpeak_db": -1.67
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 6.1,
+     "kind": "rec",
+     "low_e_pct": 3.5,
+     "role": "core",
+     "src": "heavy-metal-door-slam"
+    },
+    {
+     "e_pct": 46.4,
+     "kind": "syn",
+     "low_e_pct": 52.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.7,
+     "kind": "rec",
+     "low_e_pct": 5.0,
+     "role": "body",
+     "src": "steel-drum-burst"
+    },
+    {
+     "e_pct": 5.4,
+     "kind": "syn",
+     "low_e_pct": 5.2,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "anchor-links-jump-over-bow-roller"
+    },
+    {
+     "e_pct": 1.6,
+     "kind": "syn",
+     "low_e_pct": 1.4,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "heavy-metal-door-slam"
+    },
+    {
+     "e_pct": 28.4,
+     "kind": "rec",
+     "low_e_pct": 32.2,
+     "role": "body",
+     "src": "blast-behind-a-heavy-steel-bulkhead"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "heavy-metal-door-slam",
+    "steel-drum-burst",
+    "anchor-links-jump-over-bow-roller",
+    "heavy-metal-door-slam",
+    "blast-behind-a-heavy-steel-bulkhead"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "armor_broken": {
+   "credits": [
+    "Feet Landing On Ground / elynch0901",
+    "Glass Breaking.wav / 21100375",
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "2de1d4fe6f8378e1cfebf57a56f817628aadd69d26c9a0085122b08f04410e9f",
+   "files": [
+    {
+     "file": "armor_broken.wav",
+     "limit_db": 0.0,
+     "lufs": -20.91,
+     "ms": 349.4,
+     "peak_short_db": 0.0,
+     "sha256": "f0a3c4e770bca87aeb84ae21b384e8fdf79fe8f62eb1a7e687503f010f979091",
+     "tpeak_db": -5.63
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 44.0,
+     "kind": "rec",
+     "low_e_pct": 0.5,
+     "role": "core",
+     "src": "armor-break-dry-crack-and-scrape"
+    },
+    {
+     "e_pct": 10.8,
+     "kind": "rec",
+     "low_e_pct": 9.2,
+     "role": "body",
+     "src": "heavy-crunch-under-falling-weight"
+    },
+    {
+     "e_pct": 41.2,
+     "kind": "syn",
+     "low_e_pct": 90.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 3.9,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "roof-tile-breaking-over-planks"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "armor-break-dry-crack-and-scrape",
+    "heavy-crunch-under-falling-weight",
+    "roof-tile-breaking-over-planks"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "barrier_off": {
+   "credits": [
+    "CarDoor.ogg / egomassive"
+   ],
+   "design_sha256": "c81a830ebf0eb92375e971eba2c36edc194cd969825b259ded681ceef010d834",
+   "files": [
+    {
+     "file": "barrier_off.wav",
+     "limit_db": 0.0,
+     "lufs": -24.98,
+     "ms": 377.2,
+     "peak_short_db": 0.0,
+     "sha256": "2565cb27d078b6cbb46eb16fed96a403ea6f2ad485b0145495ecbfe433c3a8a1",
+     "tpeak_db": -11.27
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 12.1,
+     "kind": "rec",
+     "low_e_pct": 26.7,
+     "role": "core",
+     "src": "car-door-latch-half-catches-and-releases"
+    },
+    {
+     "e_pct": 74.4,
+     "kind": "lumina",
+     "low_e_pct": 40.3,
+     "role": "top",
+     "src": "ceramic-shield-frame-loses-power"
+    },
+    {
+     "e_pct": 12.0,
+     "kind": "syn",
+     "low_e_pct": 33.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.5,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "car-door-latch-half-catches-and-releases"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top",
+    "space"
+   ]
+  },
   "barrier_on": {
    "credits": [
     "Pulling a lever.mp3 / A_Kuha"
    ],
-   "design_sha256": "a2df13effab8ec15f1ae1a0d54a5821d734bdd3234c711e3cfb18b800882e73d",
+   "design_sha256": "35c7d0b3ec91e79cc5028547ef9f229abef4e46b00ff44fbbc2538280ef9b428",
    "files": [
     {
      "file": "barrier_on.wav",
      "limit_db": 0.0,
      "lufs": -22.97,
-     "ms": 419.1,
+     "ms": 418.7,
      "peak_short_db": 0.0,
-     "sha256": "e9441abf25221405a5f19549db0d10bb4907fa885005990ceddac5c14a6d96d1",
-     "tpeak_db": -11.08
+     "sha256": "02513cd0b4e7bed4f0cf7315d3d8b1540de3228ace94415643130b5e8ac3c0b7",
+     "tpeak_db": -10.24
     }
    ],
    "layers": [
     {
-     "e_pct": 15.5,
+     "e_pct": 18.5,
      "kind": "lumina",
      "low_e_pct": 0.2,
      "role": "top",
      "src": "glass-edge-match-cut"
     },
     {
-     "e_pct": 44.1,
+     "e_pct": 33.3,
      "kind": "lumina",
-     "low_e_pct": 26.2,
+     "low_e_pct": 18.5,
      "role": "top",
      "src": "ceramic-shield-frame-connects"
     },
     {
-     "e_pct": 18.7,
+     "e_pct": 22.4,
      "kind": "rec",
-     "low_e_pct": 30.9,
+     "low_e_pct": 34.3,
      "role": "core",
      "src": "tripod-leg-clamp-lock"
     },
     {
-     "e_pct": 1.8,
+     "e_pct": 2.2,
      "kind": "syn",
      "low_e_pct": 0.1,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 19.9,
+     "e_pct": 23.6,
      "kind": "syn",
-     "low_e_pct": 42.6,
+     "low_e_pct": 46.9,
      "role": "body",
      "src": "sub"
     }
@@ -73,60 +662,102 @@
     "Light Switch ON / OFF / FillSoko",
     "Normal click / Breviceps"
    ],
-   "design_sha256": "b3ed5e755ef314aaccb31e465be24eca4c078dfae6f2b301f13ae3c05cf150a5",
+   "design_sha256": "d68881b44b008344564a637943e26e2302cd3e4ff1f3a43ff06df2babda54299",
    "files": [
     {
      "file": "beam_stun.wav",
      "limit_db": 0.0,
      "lufs": -21.97,
-     "ms": 578.3,
+     "ms": 578.8,
      "peak_short_db": 0.0,
-     "sha256": "8adccc7cf0f2ce8f77e0d6d35818daeaa6bfcd8edd8392272256179386f36ba6",
-     "tpeak_db": -5.76
+     "sha256": "8fb97c6d25f4513c81381e2f2b4e03e1ef77ececb5a3ebcd71ebe6d853c83398",
+     "tpeak_db": -5.75
     }
    ],
    "layers": [
     {
-     "e_pct": 4.0,
+     "e_pct": 3.8,
      "kind": "rec",
      "low_e_pct": 0.1,
      "role": "top",
      "src": "radial-menu-detent-short-tick"
     },
     {
-     "e_pct": 0.6,
+     "e_pct": 0.3,
      "kind": "lumina",
      "low_e_pct": 0.1,
      "role": "top",
      "src": "capacitor-charge-up"
     },
     {
-     "e_pct": 5.4,
+     "e_pct": 2.6,
      "kind": "rec",
      "low_e_pct": -0.2,
      "role": "core",
      "src": "decommissioned-conduit-arc"
     },
     {
-     "e_pct": 52.0,
+     "e_pct": 4.6,
      "kind": "lumina",
-     "low_e_pct": 35.3,
+     "low_e_pct": 6.3,
      "role": "body",
      "src": "tractor-beam-grab"
     },
     {
-     "e_pct": 37.5,
+     "e_pct": 29.7,
      "kind": "syn",
-     "low_e_pct": 64.8,
+     "low_e_pct": 93.7,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 0.5,
+     "e_pct": 0.2,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "crackle"
+    },
+    {
+     "e_pct": 19.9,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 13.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 9.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 7.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 4.8,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 3.4,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
     }
    ],
    "loop": false,
@@ -142,70 +773,1153 @@
     "body",
     "body",
     "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
     "space"
    ]
   },
-  "decoy_shot": {
+  "boost": {
    "credits": [
-    "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
+    "F16 fighter jet start up.aif / ikbenraar",
+    "Firecracker Explosion / unfa"
    ],
-   "design_sha256": "c0cb7025554b947b84520f14d80062556112f34e3f342e093f2a9ce7b302e32e",
+   "design_sha256": "5dcd3cdea27c6c5f322f3d8ab6e978fcd49fa1d4374c451e66c0197f9c7a2b3e",
    "files": [
     {
-     "file": "decoy_shot.wav",
+     "file": "boost.wav",
      "limit_db": 0.0,
-     "lufs": -27.91,
-     "ms": 182.9,
+     "lufs": -24.96,
+     "ms": 455.0,
      "peak_short_db": 0.0,
-     "sha256": "9b3b124f92dd632d8c3713b8e5ee10dff61dc3829f07536b49bf0883842d3d21",
-     "tpeak_db": -5.39
+     "sha256": "97aca71f4685db5b4f46f7e4811475343376af64b27f3a801cb07f22f89176b1",
+     "tpeak_db": -9.3
     }
    ],
    "layers": [
     {
-     "e_pct": 51.3,
+     "e_pct": 24.0,
      "kind": "rec",
-     "low_e_pct": 16.5,
-     "role": "core",
-     "src": "compact-arcade-pistol-dry-snap"
+     "low_e_pct": 28.7,
+     "role": "body",
+     "src": "close-concussion-wave"
     },
     {
-     "e_pct": 19.2,
+     "e_pct": 67.7,
+     "kind": "rec",
+     "low_e_pct": 61.9,
+     "role": "core",
+     "src": "rocket-launch-whoosh"
+    },
+    {
+     "e_pct": 7.2,
      "kind": "syn",
-     "low_e_pct": 80.4,
+     "low_e_pct": 9.4,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 18.2,
-     "kind": "lumina",
-     "low_e_pct": 0.6,
-     "role": "top",
-     "src": "electrical-arc-snap"
-    },
-    {
-     "e_pct": 8.4,
-     "kind": "lumina",
-     "low_e_pct": 0.1,
-     "role": "top",
-     "src": "spark-shower-across-steel-grating"
-    },
-    {
-     "e_pct": 3.0,
+     "e_pct": 1.1,
      "kind": "syn",
-     "low_e_pct": 2.4,
+     "low_e_pct": 0.0,
      "role": "top",
-     "src": "crackle"
+     "src": "noise"
     }
    ],
    "loop": false,
    "pick": "B",
    "recordings": [
-    "compact-arcade-pistol-dry-snap"
+    "close-concussion-wave",
+    "rocket-launch-whoosh"
+   ],
+   "roles": [
+    "body",
+    "core",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "bridge": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Thunderclap / Fission9"
+   ],
+   "design_sha256": "5297cdea9434da1c4d1f6921d09673953a80258a93c26d02826dc4fa8c8f479f",
+   "files": [
+    {
+     "file": "bridge.wav",
+     "limit_db": 0.0,
+     "lufs": -19.99,
+     "ms": 1388.6,
+     "peak_short_db": 0.0,
+     "sha256": "81e244254ba1c71aa4224ae8c8afb669b71b6d7a9a84a1ea4ae803ba5d41a9b7",
+     "tpeak_db": -3.54
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 46.6,
+     "kind": "rec",
+     "low_e_pct": 52.8,
+     "role": "core",
+     "src": "thunder-at-a-quarry-floor-sharp-clap-and-return"
+    },
+    {
+     "e_pct": 4.0,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "stone-cairn-first-piece-gives-way"
+    },
+    {
+     "e_pct": 4.7,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "body",
+     "src": "old-brick-lintel-progressive-collapse"
+    },
+    {
+     "e_pct": 16.0,
+     "kind": "syn",
+     "low_e_pct": 13.9,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 27.3,
+     "kind": "syn",
+     "low_e_pct": 32.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.6,
+     "kind": "syn",
+     "low_e_pct": 0.6,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 0.8,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "masonry-dust-blast"
+    }
+   ],
+   "loop": false,
+   "pick": "C",
+   "recordings": [
+    "thunder-at-a-quarry-floor-sharp-clap-and-return",
+    "stone-cairn-first-piece-gives-way",
+    "old-brick-lintel-progressive-collapse",
+    "masonry-dust-blast"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "bridge_creak": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Light Metal Chain Shake / loganzsound",
+    "Pulling a lever.mp3 / A_Kuha",
+    "Tank Tread / 77Pacer"
+   ],
+   "design_sha256": "50a830275aa954d7c29ca5a6d602fe718579525620fa3d15fb786e1177839de8",
+   "files": [
+    {
+     "file": "bridge_creak.wav",
+     "limit_db": 0.0,
+     "lufs": -25.65,
+     "ms": 415.2,
+     "peak_short_db": 0.0,
+     "sha256": "6ab2f85bd0010b32417bf913cc5b616d983ef56edcc2179390a63c6051962be4",
+     "tpeak_db": -7.19
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 56.5,
+     "kind": "rec",
+     "low_e_pct": 67.9,
+     "role": "core",
+     "src": "folding-ladder-hinge-stop"
+    },
+    {
+     "e_pct": 26.6,
+     "kind": "rec",
+     "low_e_pct": 7.6,
+     "role": "core",
+     "src": "armored-drive-sprocket-under-strain"
+    },
+    {
+     "e_pct": 16.1,
+     "kind": "rec",
+     "low_e_pct": 23.4,
+     "role": "body",
+     "src": "deep-quarry-explosion-rock-slap"
+    },
+    {
+     "e_pct": 0.7,
+     "kind": "syn",
+     "low_e_pct": 1.1,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 0.1,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "chain-pulled-slowly-through-a-ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "folding-ladder-hinge-stop",
+    "armored-drive-sprocket-under-strain",
+    "deep-quarry-explosion-rock-slap",
+    "chain-pulled-slowly-through-a-ring"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "bridge_fall": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Gate door drawbridge wooden creaky opens closes hinge.wav / WavJunction.com",
+    "Pulling a lever.mp3 / A_Kuha",
+    "tracked vehicle.wav / cognito%20perceptu"
+   ],
+   "design_sha256": "4863255d0181f923f994a37692c0ae4ff926143df5be53470cb8a3157c1fe35a",
+   "files": [
+    {
+     "file": "bridge_fall.wav",
+     "limit_db": -2.12,
+     "lufs": -20.17,
+     "ms": 2283.8,
+     "peak_short_db": 0.0,
+     "sha256": "1cba909de73168b35289677e6869320ec38a7966f800b9d7e4c742ac9edd0e42",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 8.3,
+     "kind": "rec",
+     "low_e_pct": 8.3,
+     "role": "core",
+     "src": "station-gate-revolves-once"
+    },
+    {
+     "e_pct": 33.6,
+     "kind": "rec",
+     "low_e_pct": 11.2,
+     "role": "core",
+     "src": "armored-crawler-slow-pivot-on-stone"
+    },
+    {
+     "e_pct": 39.5,
+     "kind": "rec",
+     "low_e_pct": 55.6,
+     "role": "body",
+     "src": "deep-quarry-explosion-rock-slap"
+    },
+    {
+     "e_pct": 17.1,
+     "kind": "syn",
+     "low_e_pct": 24.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.4,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "old-gate-hinge-oiled-turn"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "station-gate-revolves-once",
+    "armored-crawler-slow-pivot-on-stone",
+    "deep-quarry-explosion-rock-slap",
+    "old-gate-hinge-oiled-turn"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "bridge_land": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Footsteps_Mountain_Boots_Gravel_Mono.wav / Nox_Sound",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "2a43249c2421b5990f96665e2841c926b9e1d1dc912511032e48f4ec956c2a39",
+   "files": [
+    {
+     "file": "bridge_land.wav",
+     "limit_db": 0.0,
+     "lufs": -18.0,
+     "ms": 642.8,
+     "peak_short_db": 0.0,
+     "sha256": "1cb200150949a76c63ac9b7f7965ba999f6c89a474d86f8c3d0e5cc378367fe9",
+     "tpeak_db": -3.25
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 18.4,
+     "kind": "rec",
+     "low_e_pct": 20.3,
+     "role": "core",
+     "src": "masonry-dust-blast"
+    },
+    {
+     "e_pct": 18.0,
+     "kind": "rec",
+     "low_e_pct": 20.4,
+     "role": "core",
+     "src": "close-concussion-wave"
+    },
+    {
+     "e_pct": 5.0,
+     "kind": "rec",
+     "low_e_pct": 0.2,
+     "role": "core",
+     "src": "rock-pile-impact"
+    },
+    {
+     "e_pct": 27.6,
+     "kind": "rec",
+     "low_e_pct": 33.8,
+     "role": "body",
+     "src": "stone-rubble-slide-after-collapse"
+    },
+    {
+     "e_pct": 20.6,
+     "kind": "rec",
+     "low_e_pct": 24.9,
+     "role": "body",
+     "src": "distant-blast-roll"
+    },
+    {
+     "e_pct": 7.0,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "stone-cairn-fragments-land-below"
+    },
+    {
+     "e_pct": 2.5,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "stone-cairn-first-piece-gives-way"
+    },
+    {
+     "e_pct": 1.0,
+     "kind": "rec",
+     "low_e_pct": 0.3,
+     "role": "top",
+     "src": "armored-track-tensioner-snaps-once"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "masonry-dust-blast",
+    "close-concussion-wave",
+    "rock-pile-impact",
+    "stone-rubble-slide-after-collapse",
+    "distant-blast-roll",
+    "stone-cairn-fragments-land-below",
+    "stone-cairn-first-piece-gives-way",
+    "armored-track-tensioner-snaps-once"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "cap_lost": {
+   "credits": [
+    "Car door closing from inside 2.wav / zoombackcamera",
+    "Pulling a lever.mp3 / A_Kuha",
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "57c6de02ddec3fd1b623959b54cafc9e912ac06a805cace02df410854a827ab3",
+   "files": [
+    {
+     "file": "cap_lost.wav",
+     "limit_db": -0.43,
+     "lufs": -18.13,
+     "ms": 893.4,
+     "peak_short_db": 0.0,
+     "sha256": "bc919b7edfe04953b20d1923b40127ed8fd75dd719e45fea06846ed238b2b2ca",
+     "tpeak_db": -1.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 17.7,
+     "kind": "rec",
+     "low_e_pct": 23.0,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 6.6,
+     "kind": "rec",
+     "low_e_pct": 9.7,
+     "role": "core",
+     "src": "trunk-latch-final-close"
+    },
+    {
+     "e_pct": 4.6,
+     "kind": "syn",
+     "low_e_pct": 12.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 12.7,
+     "kind": "syn",
+     "low_e_pct": 30.5,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 9.2,
+     "kind": "rec",
+     "low_e_pct": 21.6,
+     "role": "body",
+     "src": "sci-fi-barricade-power-loss"
+    },
+    {
+     "e_pct": 19.5,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 29.6,
+     "kind": "syn",
+     "low_e_pct": 2.2,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "closing-an-iron-stove-damper",
+    "trunk-latch-final-close",
+    "sci-fi-barricade-power-loss"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "cap_neutral": {
+   "credits": [
+    "Door_Unlatch_1 / SignatureSoundsOrg",
+    "hydraulics.wav / nuckan"
+   ],
+   "design_sha256": "78a7a6a6ffd226d9ca163667682c428e1e178a764e48ed4330cb4b7b0ebeefc2",
+   "files": [
+    {
+     "file": "cap_neutral.wav",
+     "limit_db": -3.59,
+     "lufs": -20.16,
+     "ms": 704.7,
+     "peak_short_db": 0.0,
+     "sha256": "d3c15c41be700102aab1fe1cc3bd90eaefddf6fba395dffeb0008bf48ae4cf11",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 44.2,
+     "kind": "rec",
+     "low_e_pct": 8.3,
+     "role": "core",
+     "src": "electric-metro-door-unlatches"
+    },
+    {
+     "e_pct": 12.5,
+     "kind": "syn",
+     "low_e_pct": 46.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 13.0,
+     "kind": "syn",
+     "low_e_pct": 45.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 28.6,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 1.8,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "armored-suspension-pressure-bleed"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "electric-metro-door-unlatches",
+    "armored-suspension-pressure-bleed"
    ],
    "roles": [
     "core",
     "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "cap_taken": {
+   "credits": [
+    "Pulling a lever.mp3 / A_Kuha",
+    "breaking glass / hifijohn"
+   ],
+   "design_sha256": "186d8c4fefe690fa612d29ed0679a48902bfc0bcc1fd22a6db362517c8a7b754",
+   "files": [
+    {
+     "file": "cap_taken.wav",
+     "limit_db": -0.7,
+     "lufs": -20.21,
+     "ms": 737.9,
+     "peak_short_db": 0.0,
+     "sha256": "9aaf55458ca75f89db312c4dfcbd94782ad482c196a4df52e2b21f7dee4b2bc7",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 29.8,
+     "kind": "rec",
+     "low_e_pct": 75.6,
+     "role": "core",
+     "src": "tripod-leg-clamp-lock"
+    },
+    {
+     "e_pct": 20.6,
+     "kind": "rec",
+     "low_e_pct": -0.2,
+     "role": "core",
+     "src": "tripod-leg-clamp-lock"
+    },
+    {
+     "e_pct": 7.3,
+     "kind": "syn",
+     "low_e_pct": 24.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 11.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 14.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 12.8,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.5,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "icicle-drop-onto-stone"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "tripod-leg-clamp-lock",
+    "tripod-leg-clamp-lock",
+    "icicle-drop-onto-stone"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "cap_tick": {
+   "credits": [
+    "Engage / SamsterBirdies"
+   ],
+   "design_sha256": "2f92eba644a71ca7325d56419dc1bc61e7d3f278312605aa8d3ecfa8ad2e65ff",
+   "files": [
+    {
+     "file": "cap_tick.wav",
+     "limit_db": 0.0,
+     "lufs": -26.97,
+     "ms": 169.4,
+     "peak_short_db": 0.0,
+     "sha256": "f0d79ddd4beb73651a1fc7e325f0b9d2937a21a181c7da81a311b5f54b14c3bc",
+     "tpeak_db": -7.46
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 35.7,
+     "kind": "rec",
+     "low_e_pct": 1.4,
+     "role": "core",
+     "src": "workshop-panel-jig-lock"
+    },
+    {
+     "e_pct": 59.5,
+     "kind": "syn",
+     "low_e_pct": 98.5,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 4.8,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "workshop-panel-jig-lock"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "cloak_off": {
+   "credits": [
+    "Car peels off / therisingorder"
+   ],
+   "design_sha256": "1f42cddbcb6a9f01d1a90c7d610781babe9e265cd982cf37eecbc69209f8e0d5",
+   "files": [
+    {
+     "file": "cloak_off.wav",
+     "limit_db": 0.0,
+     "lufs": -23.9,
+     "ms": 408.9,
+     "peak_short_db": 0.0,
+     "sha256": "b97626d694c8e41736fb57da622fec1964654f7aeeb405a596aa3a09eacfc7b4",
+     "tpeak_db": -5.8
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 75.4,
+     "kind": "rec",
+     "low_e_pct": 56.8,
+     "role": "core",
+     "src": "energy-shield-block"
+    },
+    {
+     "e_pct": 16.6,
+     "kind": "syn",
+     "low_e_pct": 29.4,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 7.8,
+     "kind": "syn",
+     "low_e_pct": 13.6,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "crackle"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "energy-shield-block"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "confirm": {
+   "credits": [
+    "SWITCH BUTTON PRESSING.wav / EricsSoundschmiede"
+   ],
+   "design_sha256": "8a94520809caa60f032358164e3421c4a9e49adf8724b7fb93b4da44af43cd21",
+   "files": [
+    {
+     "file": "confirm.wav",
+     "limit_db": 0.0,
+     "lufs": -23.84,
+     "ms": 98.8,
+     "peak_short_db": 0.0,
+     "sha256": "3a55ce7e58dc77adfcffe61959b21dbbe1bb18bf61af7d3a3b0de9896749f9a2",
+     "tpeak_db": -9.85
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 43.6,
+     "kind": "rec",
+     "low_e_pct": 24.2,
+     "role": "core",
+     "src": "menu-confirm-spring-detent"
+    },
+    {
+     "e_pct": 4.9,
+     "kind": "syn",
+     "low_e_pct": 74.8,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 46.4,
+     "kind": "syn",
+     "low_e_pct": 1.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 5.1,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "menu-confirm-spring-detent"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top"
+   ]
+  },
+  "countdown": {
+   "credits": [
+    "Pulling a lever.mp3 / A_Kuha",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "5b37d6a9f0c8765cd5edfba315c40edfafd1fb7f97649e46e54b2d3b1dcd5709",
+   "files": [
+    {
+     "file": "countdown.wav",
+     "limit_db": -4.97,
+     "lufs": -21.23,
+     "ms": 412.6,
+     "peak_short_db": 0.0,
+     "sha256": "d3fb44188d2563130a5696953f3224955848b8f8d1a9e8aa733fd4fd228c3b5a",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 14.8,
+     "kind": "rec",
+     "low_e_pct": 7.1,
+     "role": "core",
+     "src": "airframe-compartment-lock-bar-seats"
+    },
+    {
+     "e_pct": 39.1,
+     "kind": "rec",
+     "low_e_pct": 73.9,
+     "role": "body",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 7.5,
+     "kind": "syn",
+     "low_e_pct": 19.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.1,
+     "kind": "syn",
+     "low_e_pct": -0.3,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.7,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.6,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "airframe-compartment-lock-bar-seats",
+    "closing-an-iron-stove-damper"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "crystal_break": {
+   "credits": [
+    "Glass Break / unfa"
+   ],
+   "design_sha256": "0901e9a27031ea7885e1eebe09d1545e78b92ef8171e766dd2b40fcd4e6f0fe9",
+   "files": [
+    {
+     "file": "crystal_break.wav",
+     "limit_db": 0.0,
+     "lufs": -21.91,
+     "ms": 437.5,
+     "peak_short_db": 0.0,
+     "sha256": "685f40d189b443c08b502d39a014fcce4398a7326c99ef8ca2b4101c58b51488",
+     "tpeak_db": -3.17
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 13.3,
+     "kind": "rec",
+     "low_e_pct": 7.1,
+     "role": "core",
+     "src": "window-glass-shatter"
+    },
+    {
+     "e_pct": 5.2,
+     "kind": "rec",
+     "low_e_pct": 4.2,
+     "role": "core",
+     "src": "plate-glass-partition-first-piece-gives-way"
+    },
+    {
+     "e_pct": 34.4,
+     "kind": "syn",
+     "low_e_pct": 88.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 38.7,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "window-glass-shatter",
+    "plate-glass-partition-first-piece-gives-way"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "decoy_pop": {
+   "credits": [
+    "Car peels off / therisingorder",
+    "Opening_Jar_Pop.wav / vcspran"
+   ],
+   "design_sha256": "7fa944bef7e0d3179201acb1caed1d6008718c616d85c931ded31c8e36bda35a",
+   "files": [
+    {
+     "file": "decoy_pop.wav",
+     "limit_db": 0.0,
+     "lufs": -22.81,
+     "ms": 370.2,
+     "peak_short_db": 0.0,
+     "sha256": "8d501134fde202dd3a3ef41550fa8881214e90061b1def8d4d297f05771a04ca",
+     "tpeak_db": -5.13
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 44.0,
+     "kind": "rec",
+     "low_e_pct": 12.0,
+     "role": "core",
+     "src": "energy-shield-block"
+    },
+    {
+     "e_pct": 9.9,
+     "kind": "rec",
+     "low_e_pct": 0.5,
+     "role": "core",
+     "src": "jar-cooling-seal-pop"
+    },
+    {
+     "e_pct": 45.0,
+     "kind": "syn",
+     "low_e_pct": 87.4,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.1,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "crackle"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "energy-shield-block",
+    "jar-cooling-seal-pop"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "draw": {
+   "credits": [
+    "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "b3a0bd7eee9d661707dbae272b998ec31713551c86590d0f0c8a7730757fd9db",
+   "files": [
+    {
+     "file": "draw.wav",
+     "limit_db": 0.0,
+     "lufs": -19.96,
+     "ms": 1032.3,
+     "peak_short_db": 0.0,
+     "sha256": "511d86c8f310432fa00ca1cb695368f67933bf4ecbc478fc9f3c68cd80db18c6",
+     "tpeak_db": -3.42
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 13.5,
+     "kind": "rec",
+     "low_e_pct": 7.7,
+     "role": "core",
+     "src": "armored-hatch-latch-dogs-engage"
+    },
+    {
+     "e_pct": 1.6,
+     "kind": "rec",
+     "low_e_pct": 1.4,
+     "role": "core",
+     "src": "airframe-compartment-lock-bar-seats"
+    },
+    {
+     "e_pct": 21.9,
+     "kind": "syn",
+     "low_e_pct": 89.4,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 12.9,
+     "kind": "syn",
+     "low_e_pct": 0.7,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.3,
+     "kind": "syn",
+     "low_e_pct": 0.3,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 10.5,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 9.0,
+     "kind": "syn",
+     "low_e_pct": -0.1,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.6,
+     "kind": "syn",
+     "low_e_pct": 0.4,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.6,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 5.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "armored-hatch-latch-dogs-engage",
+    "airframe-compartment-lock-bar-seats"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
     "top",
     "top",
     "top",
@@ -217,53 +1931,60 @@
     "Drone taking off and landing / hoshisato",
     "Old SLR film camera film advance lever and shutter button click / khenshom"
    ],
-   "design_sha256": "e3252427aa39db39eed31d601a24e5ed583f3ad7e79be27cf5dbf65b6a0c656a",
+   "design_sha256": "a248624874e9f6d441a4766120522a187ece34aefabcd9305659fdbb75219893",
    "files": [
     {
      "file": "drone.wav",
      "limit_db": 0.0,
      "lufs": -21.98,
-     "ms": 498.1,
+     "ms": 498.0,
      "peak_short_db": 0.0,
-     "sha256": "f40b5f4357b4c347ba220f0caa9afb631ee514498dcdb369101b5cf5709355ad",
-     "tpeak_db": -8.13
+     "sha256": "ed58fd10c7da6d968385119637b174b503dd6e30428e22297610e98ff70f81c6",
+     "tpeak_db": -7.88
     }
    ],
    "layers": [
     {
-     "e_pct": 52.3,
+     "e_pct": 30.9,
      "kind": "lumina",
-     "low_e_pct": 28.0,
+     "low_e_pct": 16.2,
      "role": "top",
      "src": "survey-drone-bay-connects"
     },
     {
-     "e_pct": 6.4,
+     "e_pct": 7.4,
      "kind": "rec",
      "low_e_pct": 0.4,
      "role": "top",
      "src": "drone-motor-arms-click"
     },
     {
-     "e_pct": 14.7,
+     "e_pct": 17.4,
      "kind": "rec",
-     "low_e_pct": 23.6,
+     "low_e_pct": 27.4,
      "role": "core",
      "src": "drone-motor-arms-click"
     },
     {
-     "e_pct": 3.6,
+     "e_pct": 4.3,
      "kind": "rec",
-     "low_e_pct": 3.0,
+     "low_e_pct": 3.5,
      "role": "top",
      "src": "survey-quadcopter-vertical-launch"
     },
     {
-     "e_pct": 23.1,
+     "e_pct": 27.3,
      "kind": "syn",
-     "low_e_pct": 45.1,
+     "low_e_pct": 52.4,
      "role": "body",
      "src": "sub"
+    },
+    {
+     "e_pct": 12.6,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "pulse"
     }
    ],
    "loop": false,
@@ -279,113 +2000,693 @@
     "core",
     "top",
     "body",
+    "top",
+    "space"
+   ]
+  },
+  "endgame_warn": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Metal Hit Clang / dslrguide",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "a6347d5b6e55d1e75cd1e568b9467d472f3af72c188a8fb2c30f8e265dc23921",
+   "files": [
+    {
+     "file": "endgame_warn.wav",
+     "limit_db": 0.0,
+     "lufs": -18.95,
+     "ms": 1033.8,
+     "peak_short_db": 0.0,
+     "sha256": "306ef0cc56dafb2871743800feaadf0ca73120ee9819391dc16c120692af2b93",
+     "tpeak_db": -3.79
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 29.5,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "mechanical-warning-bell-sharp-trip"
+    },
+    {
+     "e_pct": 24.0,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "mechanical-warning-bell-sharp-trip"
+    },
+    {
+     "e_pct": 23.7,
+     "kind": "syn",
+     "low_e_pct": 55.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 18.7,
+     "kind": "syn",
+     "low_e_pct": 43.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.2,
+     "kind": "rec",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "rec",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 1.2,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "armored-arcade-cannon-low-report-and-hull-ring"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "armored-arcade-cannon-low-report-and-hull-ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "mechanical-warning-bell-sharp-trip",
+    "mechanical-warning-bell-sharp-trip",
+    "blacksmith-anvil-strike",
+    "blacksmith-anvil-strike",
+    "armored-arcade-cannon-low-report-and-hull-ring",
+    "armored-arcade-cannon-low-report-and-hull-ring"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "fly_down": {
+   "credits": [
+    "Drone taking off and landing / hoshisato",
+    "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav / Nox_Sound"
+   ],
+   "design_sha256": "706591aa041d477a1cacf3a07bd199189ff4e5cd4113c5cfcc67dbd458c2a085",
+   "files": [
+    {
+     "file": "fly_down.wav",
+     "limit_db": 0.0,
+     "lufs": -23.94,
+     "ms": 570.0,
+     "peak_short_db": 0.0,
+     "sha256": "f2d8ed60159c57ff0f7edde53bedb0e924caa1e6baa0e2e1996a52cf97b5adac",
+     "tpeak_db": -4.77
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 18.3,
+     "kind": "rec",
+     "low_e_pct": 19.3,
+     "role": "core",
+     "src": "hollow-metal-short-hop-landing"
+    },
+    {
+     "e_pct": 30.8,
+     "kind": "rec",
+     "low_e_pct": 11.9,
+     "role": "top",
+     "src": "survey-quadcopter-settle-onto-landing-marker"
+    },
+    {
+     "e_pct": 48.2,
+     "kind": "syn",
+     "low_e_pct": 68.8,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 2.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "noise"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "hollow-metal-short-hop-landing",
+    "survey-quadcopter-settle-onto-landing-marker"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "fly_loop": {
+   "credits": [
+    "Whistling wind at marina / richwise"
+   ],
+   "design_sha256": "faa1883347f7e2560da9e836b2399600f2d51ed7be9571fb5fa62a77e43730eb",
+   "files": [
+    {
+     "file": "fly_loop.wav",
+     "limit_db": 0.0,
+     "lufs": -30.0,
+     "ms": 8000.0,
+     "peak_short_db": 0.0,
+     "sha256": "50e6cdd687fbcd37b94040ec824c78c2d9615508ccbb367133b9024fc447f1fc",
+     "tpeak_db": -15.01
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 34.3,
+     "kind": "rec",
+     "low_e_pct": 67.1,
+     "role": "core",
+     "src": "wingsuit-glide-high-air-loop"
+    },
+    {
+     "e_pct": 10.2,
+     "kind": "syn",
+     "low_e_pct": 21.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 6.5,
+     "kind": "syn",
+     "low_e_pct": 11.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 26.0,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "pulse"
+    },
+    {
+     "e_pct": 10.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 2.6,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.7,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "pulse"
+    },
+    {
+     "e_pct": 0.3,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "air"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "wingsuit-glide-high-air-loop"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top"
+   ]
+  },
+  "fly_low": {
+   "credits": [
+    "Boat engine.wav / XiiiSamples",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "e3d2e627d117a816c252bba82c36f279d7be05c71108b03abe5b5ab37a11ddb6",
+   "files": [
+    {
+     "file": "fly_low.wav",
+     "limit_db": 0.0,
+     "lufs": -21.91,
+     "ms": 670.9,
+     "peak_short_db": 0.0,
+     "sha256": "74b4c4313747f819abae807a902e60396acfb2fc748902b1b4479491746aeadd",
+     "tpeak_db": -4.24
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 7.9,
+     "kind": "rec",
+     "low_e_pct": 0.5,
+     "role": "top",
+     "src": "hard-shell-energy-cell-cracks-loose"
+    },
+    {
+     "e_pct": 64.0,
+     "kind": "rec",
+     "low_e_pct": 81.5,
+     "role": "core",
+     "src": "survey-drone-bay-loses-power"
+    },
+    {
+     "e_pct": 12.8,
+     "kind": "syn",
+     "low_e_pct": 17.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.6,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 14.7,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "noise"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "hard-shell-energy-cell-cracks-loose",
+    "survey-drone-bay-loses-power"
+   ],
+   "roles": [
+    "top",
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "hit_dealt": {
+   "credits": [
+    "Door slamming / MonteFlorSounds",
+    "Firecracker Explosion / unfa",
+    "Metal Hit Clang / dslrguide",
+    "mechanism.mp3 / Rhulk"
+   ],
+   "design_sha256": "632147523cf7fa0faa8cb27e4b18a0d29add6eb230e1e4454a69aa3b14c71e14",
+   "files": [
+    {
+     "file": "hit_dealt.wav",
+     "limit_db": 0.0,
+     "lufs": -23.45,
+     "ms": 223.9,
+     "peak_short_db": 0.0,
+     "sha256": "b3d51de9c237c22a00c18794ba1de233f2494b89831c68e49301906533b93ff7",
+     "tpeak_db": -9.31
+    },
+    {
+     "file": "hit_dealt_b.wav",
+     "limit_db": 0.0,
+     "lufs": -23.47,
+     "ms": 223.9,
+     "peak_short_db": 0.0,
+     "sha256": "65eea349cc08ee0f4d90c5c670d211ab876e840f332e67be353240699ebf3e4f",
+     "tpeak_db": -8.78
+    },
+    {
+     "file": "hit_dealt_c.wav",
+     "limit_db": 0.0,
+     "lufs": -23.46,
+     "ms": 223.8,
+     "peak_short_db": 0.0,
+     "sha256": "007fc8095ca5a1e413094f31d4f122bdf65ea76bfb7d43a6269ed97c4733e332",
+     "tpeak_db": -7.59
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 1.7,
+     "kind": "rec",
+     "low_e_pct": -1.1,
+     "role": "core",
+     "src": "armored-arcade-cannon-low-report-and-hull-ring"
+    },
+    {
+     "e_pct": 3.2,
+     "kind": "rec",
+     "low_e_pct": 5.3,
+     "role": "core",
+     "src": "armored-arcade-cannon-low-report-and-hull-ring"
+    },
+    {
+     "e_pct": 7.4,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 9.6,
+     "kind": "syn",
+     "low_e_pct": 12.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 9.4,
+     "kind": "syn",
+     "low_e_pct": 9.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 9.7,
+     "kind": "syn",
+     "low_e_pct": 6.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 31.1,
+     "kind": "rec",
+     "low_e_pct": 41.8,
+     "role": "body",
+     "src": "room-door-slam"
+    },
+    {
+     "e_pct": 18.2,
+     "kind": "syn",
+     "low_e_pct": 25.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 3.2,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "armored-target-defeated-panel-latch"
+    },
+    {
+     "e_pct": 6.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "armored-arcade-cannon-low-report-and-hull-ring",
+    "armored-arcade-cannon-low-report-and-hull-ring",
+    "blacksmith-anvil-strike",
+    "room-door-slam",
+    "armored-target-defeated-panel-latch"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "top",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "hit_surface": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Glass lid on.wav / BillyPalmer"
+   ],
+   "design_sha256": "c0c1d91709f259515adc8f3c95e6572747ec80842bb0584a409196dcec68cf2b",
+   "files": [
+    {
+     "file": "hit_surface.wav",
+     "limit_db": 0.0,
+     "lufs": -25.95,
+     "ms": 195.6,
+     "peak_short_db": 0.0,
+     "sha256": "c08959b83e2f04641c8c3d747c66d67d561cf82b3d5685b59052f5e5d95e132b",
+     "tpeak_db": -6.87
+    },
+    {
+     "file": "hit_surface_b.wav",
+     "limit_db": 0.0,
+     "lufs": -25.97,
+     "ms": 197.3,
+     "peak_short_db": 0.0,
+     "sha256": "d90a8d4c6328f297d4623e23d510836ea32685635b9dd3f1c416f432d0c516c7",
+     "tpeak_db": -6.81
+    },
+    {
+     "file": "hit_surface_c.wav",
+     "limit_db": 0.0,
+     "lufs": -25.9,
+     "ms": 196.8,
+     "peak_short_db": 0.0,
+     "sha256": "47e080fde49a145ee8eac3cad2bc790b1c4405fbee650d92e6d205d67c23adf3",
+     "tpeak_db": -9.27
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 31.2,
+     "kind": "rec",
+     "low_e_pct": 2.4,
+     "role": "core",
+     "src": "rock-pile-impact"
+    },
+    {
+     "e_pct": 34.9,
+     "kind": "rec",
+     "low_e_pct": 62.2,
+     "role": "body",
+     "src": "compact-blast"
+    },
+    {
+     "e_pct": 18.5,
+     "kind": "syn",
+     "low_e_pct": 35.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 10.3,
+     "kind": "syn",
+     "low_e_pct": 0.3,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 2.8,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "glass-guard-screen-hard-impact-and-scatter"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 0.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 1.4,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "rock-pile-impact",
+    "compact-blast",
+    "glass-guard-screen-hard-impact-and-scatter"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
     "space"
    ]
   },
   "hit_taken": {
    "credits": [
     "Car door closing from inside 2.wav / zoombackcamera",
+    "Door slamming / MonteFlorSounds",
     "Firecracker Explosion / unfa",
     "Light Switch ON / OFF / FillSoko",
     "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "79fad25a7299f3d0dfd21381726b512f89bae8f755321eb4252b37005e471812",
+   "design_sha256": "3fc21b9c53c68ee1353377be7e280ee81d1ad8e02008a475b7c483f3e703908e",
    "files": [
     {
      "file": "hit_taken.wav",
      "limit_db": 0.0,
-     "lufs": -16.22,
-     "ms": 234.2,
+     "lufs": -16.2,
+     "ms": 277.5,
      "peak_short_db": 0.0,
-     "sha256": "965fdc882ed430f1e55dc3101fdc5f809546919e708bfbf542c96eec8c92ac21",
-     "tpeak_db": -2.55
+     "sha256": "623ad64c3945bdd8940ea28a6ff26aa8fcc8a862ae35850129d89d165c49d903",
+     "tpeak_db": -4.07
     },
     {
      "file": "hit_taken_b.wav",
      "limit_db": 0.0,
-     "lufs": -16.22,
-     "ms": 233.7,
+     "lufs": -16.2,
+     "ms": 277.8,
      "peak_short_db": 0.0,
-     "sha256": "5254f6d8b0fba9db59168a5d5feee2f298d96cb455e50aabfa38c3d955a39700",
-     "tpeak_db": -2.58
+     "sha256": "c4f383f79275ca9c6814f5929a81ed2eb443697336c9346beff0e44eafefbef2",
+     "tpeak_db": -3.91
     },
     {
      "file": "hit_taken_c.wav",
      "limit_db": 0.0,
-     "lufs": -16.21,
-     "ms": 233.7,
+     "lufs": -16.2,
+     "ms": 277.9,
      "peak_short_db": 0.0,
-     "sha256": "e1cc5bacc21ec0c5ddf7d01607c100122e829d99f9c91f69460fef2120c64b57",
-     "tpeak_db": -2.38
+     "sha256": "76231d4f3cc2b28421b82b351a7ae352b3e2f5ea61abf6cc9d2b9d455877cdda",
+     "tpeak_db": -4.11
     }
    ],
    "layers": [
     {
-     "e_pct": 0.2,
+     "e_pct": 0.3,
      "kind": "rec",
      "low_e_pct": 0.1,
      "role": "core",
      "src": "pump-scattergun-close-dry-report"
     },
     {
-     "e_pct": -2.9,
+     "e_pct": -3.2,
      "kind": "rec",
-     "low_e_pct": -3.7,
+     "low_e_pct": -3.9,
      "role": "core",
      "src": "pump-scattergun-close-dry-report"
     },
     {
-     "e_pct": 59.2,
+     "e_pct": 34.8,
      "kind": "syn",
-     "low_e_pct": 72.7,
+     "low_e_pct": 40.9,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 4.3,
+     "e_pct": 28.7,
      "kind": "rec",
-     "low_e_pct": 4.4,
+     "low_e_pct": 34.9,
+     "role": "body",
+     "src": "room-door-slam"
+    },
+    {
+     "e_pct": 4.0,
+     "kind": "rec",
+     "low_e_pct": 4.0,
      "role": "body",
      "src": "armor-plate-dropped-on-a-padded-mat"
     },
     {
-     "e_pct": 8.4,
+     "e_pct": 8.0,
      "kind": "syn",
-     "low_e_pct": 9.5,
-     "role": "body",
-     "src": "sub"
-    },
-    {
-     "e_pct": 11.3,
-     "kind": "syn",
-     "low_e_pct": 11.0,
+     "low_e_pct": 8.8,
      "role": "body",
      "src": "sub"
     },
     {
      "e_pct": 10.5,
      "kind": "syn",
-     "low_e_pct": 6.8,
+     "low_e_pct": 9.9,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": -0.5,
+     "e_pct": 9.6,
+     "kind": "syn",
+     "low_e_pct": 6.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": -0.7,
      "kind": "rec",
      "low_e_pct": -0.7,
      "role": "body",
      "src": "car-door-shut-inside"
     },
     {
-     "e_pct": 6.9,
+     "e_pct": 5.5,
      "kind": "rec",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "armor-break-dry-crack-and-scrape"
     },
     {
-     "e_pct": 2.7,
+     "e_pct": 2.6,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "top",
@@ -397,6 +2698,7 @@
    "recordings": [
     "pump-scattergun-close-dry-report",
     "pump-scattergun-close-dry-report",
+    "room-door-slam",
     "armor-plate-dropped-on-a-padded-mat",
     "car-door-shut-inside",
     "armor-break-dry-crack-and-scrape",
@@ -411,6 +2713,7 @@
     "body",
     "body",
     "body",
+    "body",
     "top",
     "top",
     "space"
@@ -418,72 +2721,80 @@
   },
   "impact": {
    "credits": [
+    "Cannon Fires, Take 3, Quarter Speed, Debris / CHallSmith",
     "Feet Landing On Ground / elynch0901",
     "Firecracker Explosion / unfa",
     "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
     "Water Splash / felix.blume"
    ],
-   "design_sha256": "1432a8000b7b064200cff873bdacc263b196fd1de2dac9d46252ae9e5a732f88",
+   "design_sha256": "222aa0a4deb532b7d4f67430a162ad785b2c936bdf74f6e00f880efb4affee3d",
    "files": [
     {
      "file": "impact.wav",
      "limit_db": 0.0,
-     "lufs": -15.98,
-     "ms": 894.6,
+     "lufs": -15.97,
+     "ms": 896.9,
      "peak_short_db": 0.0,
-     "sha256": "3af839f2672ddfd75ab1a09153674b4729ea094d41b6160a767533147a028c3d",
-     "tpeak_db": -1.73
+     "sha256": "baad81d5b3e81a2fcb841c9167dcd9773b3409079fe1fd39d2b50104ee0f706a",
+     "tpeak_db": -1.08
     }
    ],
    "layers": [
     {
-     "e_pct": 3.3,
+     "e_pct": 16.0,
      "kind": "rec",
-     "low_e_pct": -0.1,
+     "low_e_pct": 15.1,
      "role": "core",
      "src": "close-concussion-wave"
     },
     {
-     "e_pct": 79.4,
+     "e_pct": 49.1,
      "kind": "syn",
-     "low_e_pct": 93.0,
+     "low_e_pct": 58.8,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 6.1,
+     "e_pct": 2.5,
      "kind": "rec",
-     "low_e_pct": 4.3,
+     "low_e_pct": 0.9,
      "role": "body",
      "src": "distant-impact-through-a-floor"
     },
     {
-     "e_pct": 4.8,
+     "e_pct": 5.0,
      "kind": "rec",
-     "low_e_pct": 0.8,
+     "low_e_pct": 2.5,
      "role": "top",
      "src": "masonry-dust-blast"
     },
     {
-     "e_pct": 3.6,
+     "e_pct": 8.4,
      "kind": "rec",
-     "low_e_pct": 0.4,
+     "low_e_pct": 0.9,
      "role": "top",
      "src": "stone-rubble-slide-after-collapse"
     },
     {
-     "e_pct": 1.9,
+     "e_pct": 1.4,
      "kind": "syn",
-     "low_e_pct": 1.5,
+     "low_e_pct": 1.2,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 0.9,
+     "e_pct": 0.7,
      "kind": "rec",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "concrete-fountain-rim-hard-impact-and-scatter"
+    },
+    {
+     "e_pct": 16.9,
+     "kind": "rec",
+     "low_e_pct": 20.7,
+     "role": "body",
+     "src": "concrete-stair-tower-single-concussive-blast"
     }
    ],
    "loop": false,
@@ -493,7 +2804,8 @@
     "distant-impact-through-a-floor",
     "masonry-dust-blast",
     "stone-rubble-slide-after-collapse",
-    "concrete-fountain-rim-hard-impact-and-scatter"
+    "concrete-fountain-rim-hard-impact-and-scatter",
+    "concrete-stair-tower-single-concussive-blast"
    ],
    "roles": [
     "core",
@@ -503,6 +2815,7 @@
     "top",
     "top",
     "top",
+    "body",
     "space"
    ]
   },
@@ -512,88 +2825,95 @@
     "Glass Break / unfa",
     "Normal click / Breviceps"
    ],
-   "design_sha256": "2bbc77d97fe226b7d6e62d08a4a8b8582529d01b7e04a02fc55c00a8ce8128eb",
+   "design_sha256": "d980ca24225c6621eaa5a3ef9f53d9eaccc633d3c2fef221b582bbd10fe60a10",
    "files": [
     {
      "file": "kill.wav",
      "limit_db": 0.0,
      "lufs": -19.77,
-     "ms": 542.2,
+     "ms": 542.8,
      "peak_short_db": 0.0,
-     "sha256": "202dc200f7b534930a0d72a1a192bc1c1bda9df56dec7a29bca24a746c390e26",
-     "tpeak_db": -4.72
+     "sha256": "f58de118b9de796287f6a83766194c0c4404d4f0e3a5727da7e03d20083008fe",
+     "tpeak_db": -4.92
     }
    ],
    "layers": [
     {
-     "e_pct": 5.3,
+     "e_pct": 4.4,
      "kind": "rec",
-     "low_e_pct": -0.2,
+     "low_e_pct": -0.1,
      "role": "core",
      "src": "arcade-elimination-glass-grit-seal"
     },
     {
-     "e_pct": 6.3,
+     "e_pct": 5.2,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "core",
      "src": "window-glass-shatter"
     },
     {
-     "e_pct": 21.3,
+     "e_pct": 18.1,
      "kind": "syn",
-     "low_e_pct": 32.0,
+     "low_e_pct": 27.1,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 16.5,
+     "e_pct": 13.0,
      "kind": "syn",
-     "low_e_pct": 22.9,
+     "low_e_pct": 18.0,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 14.1,
+     "e_pct": 12.5,
      "kind": "syn",
-     "low_e_pct": 16.4,
+     "low_e_pct": 14.4,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 18.0,
+     "e_pct": 15.0,
      "kind": "syn",
-     "low_e_pct": 26.6,
+     "low_e_pct": 22.1,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 1.5,
+     "e_pct": 1.3,
      "kind": "rec",
-     "low_e_pct": 2.2,
+     "low_e_pct": 1.9,
      "role": "body",
      "src": "crevasse-ice-break"
     },
     {
-     "e_pct": 9.7,
+     "e_pct": 8.0,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 6.1,
+     "e_pct": 10.0,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 1.1,
+     "e_pct": 0.9,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
+    },
+    {
+     "e_pct": 11.6,
+     "kind": "syn",
+     "low_e_pct": 16.6,
+     "role": "body",
+     "src": "sub"
     }
    ],
    "loop": false,
@@ -614,106 +2934,115 @@
     "top",
     "top",
     "top",
+    "body",
     "space"
    ]
   },
   "killed": {
    "credits": [
     "Break Ice / davilca",
+    "Door slamming / MonteFlorSounds",
     "Firecracker Explosion / unfa",
     "Glass Breaking.wav / 21100375",
     "Light Switch ON / OFF / FillSoko",
     "breaking glass / hifijohn"
    ],
-   "design_sha256": "da12e46cf6da680a0941544752499ecb24aed0a3ad72d2e0b562df9585ced2ca",
+   "design_sha256": "8e8e956d2217cb87b9b0ad5fc9d21febd908c345e746f3fdfdbfa415c4ed5064",
    "files": [
     {
      "file": "killed.wav",
      "limit_db": 0.0,
-     "lufs": -16.95,
-     "ms": 603.4,
+     "lufs": -16.98,
+     "ms": 611.0,
      "peak_short_db": 0.0,
-     "sha256": "4f54e3e1f3d9f49ff712492a3e5fcdda45eecc1c7299d3986a67e8af043d0883",
-     "tpeak_db": -2.44
+     "sha256": "96d2d06ab56d165d75272a2a1b244ad8c6d690bdaf5c4d30f3e018fe393d9de4",
+     "tpeak_db": -2.98
     }
    ],
    "layers": [
     {
-     "e_pct": 6.0,
+     "e_pct": 7.5,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "core",
      "src": "jar-shatter-on-tile"
     },
     {
-     "e_pct": 3.7,
+     "e_pct": 2.8,
      "kind": "rec",
-     "low_e_pct": 0.5,
+     "low_e_pct": 0.3,
      "role": "core",
      "src": "armor-break-dry-crack-and-scrape"
     },
     {
-     "e_pct": 0.3,
+     "e_pct": 0.2,
      "kind": "rec",
      "low_e_pct": 0.1,
      "role": "core",
      "src": "armored-arcade-cannon-low-report-and-hull-ring"
     },
     {
-     "e_pct": 18.9,
+     "e_pct": 14.5,
      "kind": "syn",
-     "low_e_pct": 22.9,
+     "low_e_pct": 16.9,
      "role": "core",
      "src": "sub"
     },
     {
-     "e_pct": 19.4,
+     "e_pct": 14.8,
      "kind": "syn",
-     "low_e_pct": 10.8,
+     "low_e_pct": 7.9,
      "role": "core",
      "src": "sub"
     },
     {
-     "e_pct": -0.8,
+     "e_pct": -0.5,
      "kind": "rec",
-     "low_e_pct": -1.4,
+     "low_e_pct": -0.9,
      "role": "core",
      "src": "crevasse-ice-break"
     },
     {
-     "e_pct": 5.0,
+     "e_pct": 3.9,
      "kind": "syn",
-     "low_e_pct": 6.3,
+     "low_e_pct": 4.7,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 5.3,
+     "e_pct": 4.2,
      "kind": "syn",
-     "low_e_pct": 3.1,
+     "low_e_pct": 2.4,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 41.0,
+     "e_pct": 22.8,
      "kind": "syn",
-     "low_e_pct": 56.8,
+     "low_e_pct": 30.3,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 0.8,
+     "e_pct": 0.7,
      "kind": "lumina",
-     "low_e_pct": 1.0,
+     "low_e_pct": 0.8,
      "role": "body",
      "src": "low-sweep-into-black"
     },
     {
-     "e_pct": 0.5,
+     "e_pct": 0.8,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "glass-wall-collapse"
+    },
+    {
+     "e_pct": 28.3,
+     "kind": "rec",
+     "low_e_pct": 37.4,
+     "role": "body",
+     "src": "room-door-slam"
     }
    ],
    "loop": false,
@@ -723,7 +3052,8 @@
     "armor-break-dry-crack-and-scrape",
     "armored-arcade-cannon-low-report-and-hull-ring",
     "crevasse-ice-break",
-    "glass-wall-collapse"
+    "glass-wall-collapse",
+    "room-door-slam"
    ],
    "roles": [
     "core",
@@ -736,6 +3066,559 @@
     "body",
     "body",
     "body",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "lantern_loop": {
+   "credits": [
+    "inside a beehive / pillonoise"
+   ],
+   "design_sha256": "aeaa63954de4f9614926b325ff3f1f99f88f2a7d02a39a99e85bdeea0b1ae863",
+   "files": [
+    {
+     "file": "lantern_loop.wav",
+     "limit_db": 0.0,
+     "lufs": -36.0,
+     "ms": 8000.0,
+     "peak_short_db": 0.0,
+     "sha256": "32211ec9c8d989acb5d04dc7e4489109f8fadcd97b56ebec56f8973a3ed9fd78",
+     "tpeak_db": -23.81
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 35.8,
+     "kind": "rec",
+     "low_e_pct": 70.0,
+     "role": "core",
+     "src": "inside-beehive-loop"
+    },
+    {
+     "e_pct": 8.1,
+     "kind": "syn",
+     "low_e_pct": 19.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 26.5,
+     "kind": "syn",
+     "low_e_pct": 8.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.9,
+     "kind": "syn",
+     "low_e_pct": 2.8,
+     "role": "top",
+     "src": "pulse"
+    },
+    {
+     "e_pct": 12.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 2.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "pulse"
+    },
+    {
+     "e_pct": 5.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "pulse"
+    }
+   ],
+   "loop": true,
+   "pick": "A",
+   "recordings": [
+    "inside-beehive-loop"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "body",
+    "top",
+    "top",
+    "top"
+   ]
+  },
+  "lantern_on": {
+   "credits": [
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "18e5460225b8f349c45fbf341ad4182cd8f9360abf54bdffa648baf145dff109",
+   "files": [
+    {
+     "file": "lantern_on.wav",
+     "limit_db": 0.0,
+     "lufs": -27.8,
+     "ms": 854.6,
+     "peak_short_db": 0.0,
+     "sha256": "122c82134fb21dffa8783f857aff9116e18ded6043740599cf069180919a09ba",
+     "tpeak_db": -13.16
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 2.7,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "energy-cell-seating"
+    },
+    {
+     "e_pct": 44.7,
+     "kind": "rec",
+     "low_e_pct": 66.2,
+     "role": "core",
+     "src": "drone-docked-charge-contact"
+    },
+    {
+     "e_pct": 18.1,
+     "kind": "syn",
+     "low_e_pct": 33.1,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 16.4,
+     "kind": "syn",
+     "low_e_pct": 0.6,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 9.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 8.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 0.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "energy-cell-seating",
+    "drone-docked-charge-contact"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "lose": {
+   "credits": [
+    "Light Switch On Off.flac / qubodup",
+    "Pulling a lever.mp3 / A_Kuha"
+   ],
+   "design_sha256": "db622aeebe15f0dab8fa66e358543722b288b9be46564147618fdcd5aa22bc8d",
+   "files": [
+    {
+     "file": "lose.wav",
+     "limit_db": 0.0,
+     "lufs": -18.96,
+     "ms": 1340.0,
+     "peak_short_db": 0.0,
+     "sha256": "00251738121507c14a4893986f557162a97bcc31691600083c5a1a3d12c60089",
+     "tpeak_db": -3.07
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 31.3,
+     "kind": "rec",
+     "low_e_pct": 34.3,
+     "role": "core",
+     "src": "hardware-mains-relay-power-off"
+    },
+    {
+     "e_pct": 1.4,
+     "kind": "rec",
+     "low_e_pct": 1.5,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 0.7,
+     "kind": "rec",
+     "low_e_pct": 0.9,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 21.1,
+     "kind": "syn",
+     "low_e_pct": 30.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "syn",
+     "low_e_pct": 1.4,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.0,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.5,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.2,
+     "kind": "syn",
+     "low_e_pct": 5.5,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.1,
+     "kind": "syn",
+     "low_e_pct": 4.6,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "syn",
+     "low_e_pct": 1.8,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.2,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.2,
+     "kind": "syn",
+     "low_e_pct": 5.9,
+     "role": "body",
+     "src": "ring"
+    },
+    {
+     "e_pct": 5.0,
+     "kind": "syn",
+     "low_e_pct": 7.1,
+     "role": "body",
+     "src": "ring"
+    },
+    {
+     "e_pct": 2.5,
+     "kind": "syn",
+     "low_e_pct": 3.3,
+     "role": "body",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.1,
+     "kind": "syn",
+     "low_e_pct": 3.2,
+     "role": "body",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "hardware-mains-relay-power-off",
+    "closing-an-iron-stove-damper",
+    "closing-an-iron-stove-damper"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "body",
+    "body",
+    "body",
+    "body",
+    "space"
+   ]
+  },
+  "match_end": {
+   "credits": [
+    "Door Smash 1 / qubodup",
+    "Metal Hit Clang / dslrguide"
+   ],
+   "design_sha256": "da902f39c06ae4b94ed90b8016bbdc1ad1328493d089de53121f4d9c25dce742",
+   "files": [
+    {
+     "file": "match_end.wav",
+     "limit_db": 0.0,
+     "lufs": -17.97,
+     "ms": 1293.2,
+     "peak_short_db": 0.0,
+     "sha256": "a112580dfaa9dc5319c46da3b266e4a3cb8b68c9bc153ead115e4b42f88ec6db",
+     "tpeak_db": -3.7
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 13.9,
+     "kind": "rec",
+     "low_e_pct": 12.4,
+     "role": "core",
+     "src": "heavy-metal-door-slam"
+    },
+    {
+     "e_pct": 2.2,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 63.6,
+     "kind": "syn",
+     "low_e_pct": 72.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.4,
+     "kind": "lumina",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "spark-shower-across-steel-grating"
+    },
+    {
+     "e_pct": 5.3,
+     "kind": "syn",
+     "low_e_pct": 6.1,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.5,
+     "kind": "syn",
+     "low_e_pct": 4.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.7,
+     "kind": "syn",
+     "low_e_pct": 3.6,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.6,
+     "kind": "syn",
+     "low_e_pct": 1.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.8,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "heavy-metal-door-slam",
+    "blacksmith-anvil-strike"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "overtime": {
+   "credits": [
+    "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav / Nox_Sound",
+    "Pulling a lever.mp3 / A_Kuha"
+   ],
+   "design_sha256": "7d503cae69c882b7169175d7b56ba70f7ba85f972fde18405c3e86f32e32f185",
+   "files": [
+    {
+     "file": "overtime.wav",
+     "limit_db": -2.33,
+     "lufs": -20.13,
+     "ms": 1135.9,
+     "peak_short_db": 0.0,
+     "sha256": "18671976e15d5249c347c8e9af3508d379f578802a0cc43721bfc30f152b8162",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 9.0,
+     "kind": "rec",
+     "low_e_pct": 8.1,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 8.3,
+     "kind": "rec",
+     "low_e_pct": 6.4,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 9.9,
+     "kind": "rec",
+     "low_e_pct": 10.1,
+     "role": "core",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 11.8,
+     "kind": "syn",
+     "low_e_pct": 21.2,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 13.5,
+     "kind": "syn",
+     "low_e_pct": 24.2,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 16.8,
+     "kind": "syn",
+     "low_e_pct": 30.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 10.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 10.6,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 1.3,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "silk-title-rise"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "closing-an-iron-stove-damper",
+    "closing-an-iron-stove-damper",
+    "closing-an-iron-stove-damper",
+    "silk-title-rise"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
     "top",
     "space"
    ]
@@ -748,42 +3631,42 @@
     "Thunderclap / Fission9",
     "breaking glass / hifijohn"
    ],
-   "design_sha256": "70b14d8f852f7b2902fe89f2c10fc557cb27f380868bb50866dc6169396e0c2e",
+   "design_sha256": "4970469c097dcbbc444df7e4bc47c953b73ce0a0409eba6002df7f13524340b9",
    "files": [
     {
      "file": "ray_land.wav",
      "limit_db": 0.0,
-     "lufs": -15.97,
-     "ms": 697.0,
+     "lufs": -15.99,
+     "ms": 998.6,
      "peak_short_db": 0.0,
-     "sha256": "999e9e7719a7c91dbeb677db9e5b82262c04f8656ce7fcebf4c3367767834a2e",
-     "tpeak_db": -1.3
+     "sha256": "4edd346922c3b2e7d0e41a5e87913cdfc16c7317360f50f1d1048d7ba1645831",
+     "tpeak_db": -1.21
     }
    ],
    "layers": [
     {
-     "e_pct": 11.1,
+     "e_pct": 19.0,
      "kind": "rec",
-     "low_e_pct": 10.6,
+     "low_e_pct": 18.7,
      "role": "core",
      "src": "thunder-at-a-quarry-floor-sharp-clap-and-return"
     },
     {
-     "e_pct": 62.6,
+     "e_pct": 50.5,
      "kind": "syn",
-     "low_e_pct": 71.0,
+     "low_e_pct": 56.5,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 18.3,
+     "e_pct": 6.8,
      "kind": "syn",
-     "low_e_pct": 17.4,
+     "low_e_pct": 6.2,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 2.6,
+     "e_pct": 1.9,
      "kind": "rec",
      "low_e_pct": 0.1,
      "role": "top",
@@ -792,37 +3675,44 @@
     {
      "e_pct": 1.6,
      "kind": "rec",
-     "low_e_pct": 1.0,
+     "low_e_pct": 0.9,
      "role": "top",
      "src": "glass-wall-collapse"
     },
     {
-     "e_pct": 0.4,
+     "e_pct": 0.3,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "crackle"
     },
     {
-     "e_pct": -0.0,
+     "e_pct": -0.1,
      "kind": "rec",
      "low_e_pct": -0.2,
      "role": "body",
      "src": "flash-charge-explosion-empty-corridor"
     },
     {
-     "e_pct": 0.8,
+     "e_pct": 0.6,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "glass-guard-screen-hard-impact-and-scatter"
     },
     {
-     "e_pct": 2.7,
+     "e_pct": 3.0,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
+    },
+    {
+     "e_pct": 16.4,
+     "kind": "rec",
+     "low_e_pct": 17.6,
+     "role": "body",
+     "src": "distant-rolling-thunder"
     }
    ],
    "loop": false,
@@ -832,7 +3722,8 @@
     "bright-energy-impact-on-armor",
     "glass-wall-collapse",
     "flash-charge-explosion-empty-corridor",
-    "glass-guard-screen-hard-impact-and-scatter"
+    "glass-guard-screen-hard-impact-and-scatter",
+    "distant-rolling-thunder"
    ],
    "roles": [
     "core",
@@ -844,6 +3735,7 @@
     "body",
     "top",
     "top",
+    "body",
     "space"
    ]
   },
@@ -851,37 +3743,37 @@
    "credits": [
     "Electric car start-up and drive away / evsecrets"
    ],
-   "design_sha256": "ec939058cdf4cae00e0a013ed49d4ff2cba196bea359f38e78201aedaf75aa47",
+   "design_sha256": "d59d130def88d5a171242c8ea1370ca6b5d1385ea51bed465f5634f96eea57e4",
    "files": [
     {
      "file": "ray_warn.wav",
-     "limit_db": -2.24,
-     "lufs": -16.09,
+     "limit_db": -1.95,
+     "lufs": -16.11,
      "ms": 1478.0,
      "peak_short_db": 0.0,
-     "sha256": "a5b3070552514912b58caa646deeb37a39cbaae644f897feb995b2abe8e6e364",
+     "sha256": "ab0cf2044897f1f88e94bb479e3c1d7f3f66ea037a9d1eb410b0cdf6e4e00355",
      "tpeak_db": -1.2
     }
    ],
    "layers": [
     {
-     "e_pct": 14.8,
+     "e_pct": 18.7,
      "kind": "rec",
-     "low_e_pct": 23.7,
+     "low_e_pct": 35.1,
      "role": "core",
      "src": "electric-delivery-van-traffic-light-pullaway"
     },
     {
-     "e_pct": 76.5,
+     "e_pct": 69.2,
      "kind": "lumina",
-     "low_e_pct": 41.4,
+     "low_e_pct": 12.6,
      "role": "top",
      "src": "capacitor-charge-up"
     },
     {
-     "e_pct": 8.7,
+     "e_pct": 11.1,
      "kind": "syn",
-     "low_e_pct": 34.9,
+     "low_e_pct": 52.3,
      "role": "body",
      "src": "whine"
     },
@@ -889,6 +3781,20 @@
      "e_pct": 0.0,
      "kind": "syn",
      "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 0.8,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "noise"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
      "role": "top",
      "src": "crackle"
     }
@@ -902,14 +3808,77 @@
     "core",
     "top",
     "body",
+    "top",
+    "top",
     "top"
+   ]
+  },
+  "respawn": {
+   "credits": [
+    "Big Metal Chain / qubodup",
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "ab36cdc1b6929dea1174ccc8afaaf45fd72634fbba58ebbc72f120017d402067",
+   "files": [
+    {
+     "file": "respawn.wav",
+     "limit_db": 0.0,
+     "lufs": -21.96,
+     "ms": 735.8,
+     "peak_short_db": 0.0,
+     "sha256": "d1bdf15c3ddad5257bdfbe5e8bdaf715882d6c79242070fffb5724bf8ef4f68c",
+     "tpeak_db": -5.83
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 68.2,
+     "kind": "rec",
+     "low_e_pct": 51.4,
+     "role": "core",
+     "src": "heavy-guard-armor-plates-crouch-and-rise"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "rec",
+     "low_e_pct": -0.1,
+     "role": "core",
+     "src": "energy-cell-seating"
+    },
+    {
+     "e_pct": 20.1,
+     "kind": "syn",
+     "low_e_pct": 48.7,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 8.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "heavy-guard-armor-plates-crouch-and-rise",
+    "energy-cell-seating"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "space"
    ]
   },
   "scan": {
    "credits": [
     "Normal click / Breviceps"
    ],
-   "design_sha256": "f32d82bc17cbdb0bb86b11c36cb66c5409bf49ee79fbd7e4cc9e18edf20aa2d5",
+   "design_sha256": "f599e718b2f40f7d51aed41bc8a9eab1cd8ea584c37216b89f0fb225fe551738",
    "files": [
     {
      "file": "scan.wav",
@@ -917,34 +3886,34 @@
      "lufs": -21.96,
      "ms": 499.3,
      "peak_short_db": 0.0,
-     "sha256": "bb922fb64fa03a1b93a78ef790b858fcf79be4cf4836e5877254b12350053de6",
-     "tpeak_db": -7.36
+     "sha256": "74b6528cb5bfa64f0e3e99f271d364a329856ed0c8d2779317365777f899f8cf",
+     "tpeak_db": -7.65
     }
    ],
    "layers": [
     {
-     "e_pct": 12.1,
+     "e_pct": 8.7,
      "kind": "lumina",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "hologram-scan-ping"
     },
     {
-     "e_pct": 8.9,
+     "e_pct": 10.1,
      "kind": "lumina",
-     "low_e_pct": 11.4,
+     "low_e_pct": 12.9,
      "role": "top",
      "src": "power-core-spool-up"
     },
     {
-     "e_pct": 33.1,
+     "e_pct": 18.3,
      "kind": "rec",
-     "low_e_pct": 0.3,
+     "low_e_pct": 0.2,
      "role": "core",
      "src": "radar-console-sweep-contacts"
     },
     {
-     "e_pct": 13.4,
+     "e_pct": 16.2,
      "kind": "lumina",
      "low_e_pct": -0.2,
      "role": "top",
@@ -953,14 +3922,21 @@
     {
      "e_pct": 30.0,
      "kind": "syn",
-     "low_e_pct": 88.4,
+     "low_e_pct": 86.9,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 2.5,
+     "e_pct": 2.8,
      "kind": "syn",
      "low_e_pct": 0.0,
+     "role": "top",
+     "src": "noise"
+    },
+    {
+     "e_pct": 13.8,
+     "kind": "syn",
+     "low_e_pct": 0.2,
      "role": "top",
      "src": "noise"
     }
@@ -977,15 +3953,154 @@
     "top",
     "body",
     "top",
+    "top",
+    "space"
+   ]
+  },
+  "scope_out": {
+   "credits": [
+    "Old SLR film camera film advance lever and shutter button click / khenshom",
+    "car electrical window 4 button opens or closes .wav / RutgerMuller"
+   ],
+   "design_sha256": "e113bfe99ecb37a2981dc1f584c85334bfc20739706fd0c2bfcd12d8e316cc06",
+   "files": [
+    {
+     "file": "scope_out.wav",
+     "limit_db": 0.0,
+     "lufs": -29.88,
+     "ms": 294.6,
+     "peak_short_db": 0.0,
+     "sha256": "5a90e38c08b85dee5fff1fcdd95747ee07d850a2427b26145a5d024d7c3d18c4",
+     "tpeak_db": -17.26
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 73.8,
+     "kind": "rec",
+     "low_e_pct": 48.5,
+     "role": "core",
+     "src": "electric-mirror-folding"
+    },
+    {
+     "e_pct": 24.7,
+     "kind": "syn",
+     "low_e_pct": 51.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.6,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "photo-viewfinder-focus-release"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "noise"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "electric-mirror-folding",
+    "photo-viewfinder-focus-release"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "sealed": {
+   "credits": [
+    "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel"
+   ],
+   "design_sha256": "d0ec752bb803878da977e903ce8bdc53af67ec9e7d281f84db10e200a9032a73",
+   "files": [
+    {
+     "file": "sealed.wav",
+     "limit_db": 0.0,
+     "lufs": -20.88,
+     "ms": 398.6,
+     "peak_short_db": 0.0,
+     "sha256": "5f7ac6081faed9245ce532fb349c3fa0a9a38666e503c10db69a82cb22db6800",
+     "tpeak_db": -5.46
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 33.7,
+     "kind": "rec",
+     "low_e_pct": 4.5,
+     "role": "core",
+     "src": "armored-hatch-latch-dogs-engage"
+    },
+    {
+     "e_pct": 8.1,
+     "kind": "rec",
+     "low_e_pct": 1.0,
+     "role": "core",
+     "src": "armored-hatch-latch-dogs-engage"
+    },
+    {
+     "e_pct": 0.8,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "creak"
+    },
+    {
+     "e_pct": 18.1,
+     "kind": "syn",
+     "low_e_pct": 28.7,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 37.3,
+     "kind": "syn",
+     "low_e_pct": 65.8,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 2.0,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "armored-hatch-latch-dogs-engage",
+    "armored-hatch-latch-dogs-engage"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "top",
+    "body",
+    "body",
+    "top",
     "space"
    ]
   },
   "shot_assault": {
    "credits": [
+    "Car door closing from inside 2.wav / zoombackcamera",
     "Light Switch ON / OFF / FillSoko",
     "Two close range shots.wav / moosegravy"
    ],
-   "design_sha256": "d23f7b5e7b70fa8417910abee74c11c2b8df11fc50f15ec97e5eaf39ab733178",
+   "design_sha256": "cd52bf3e2137f925a4558dfec598026cd415648026d783dad141c70e28c6b5b5",
    "files": [
     {
      "file": "shot_assault.wav",
@@ -993,66 +4108,73 @@
      "lufs": -23.48,
      "ms": 185.3,
      "peak_short_db": 0.0,
-     "sha256": "fb32a237fa4996720557400ca77f82622a8a9fef6c2f3106fc13a25e754b9b4f",
-     "tpeak_db": -7.84
+     "sha256": "2038c6a2dfd8abad776065a60e49252041cc4c9d8e7481f8449ab423b523d8bf",
+     "tpeak_db": -8.86
     },
     {
      "file": "shot_assault_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.43,
-     "ms": 185.5,
+     "lufs": -23.41,
+     "ms": 184.9,
      "peak_short_db": 0.0,
-     "sha256": "05aa11aa884b01cb7ff0f1bff7bc02656468ec05109ac847d5aed15caedefc64",
-     "tpeak_db": -8.33
+     "sha256": "4f1dcde53c5d44c009567de39fff532fdde308504c56dc43adca3067c8bd75b5",
+     "tpeak_db": -7.41
     },
     {
      "file": "shot_assault_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.46,
+     "lufs": -23.41,
      "ms": 185.4,
      "peak_short_db": 0.0,
-     "sha256": "0819d9df99a514fa39e80c52d3a67217773e78e2f03bfc47321a351832a3cea3",
-     "tpeak_db": -7.67
+     "sha256": "e139ff54f302ff809eff5e822c70dcd3a496a842f2a438804c403fd4ec4cafb9",
+     "tpeak_db": -9.23
     }
    ],
    "layers": [
     {
-     "e_pct": 15.1,
+     "e_pct": 11.0,
      "kind": "rec",
-     "low_e_pct": 7.2,
+     "low_e_pct": 4.0,
      "role": "core",
      "src": "arcade-drum-fed-support-gun-close-dry-report"
     },
     {
-     "e_pct": 22.3,
+     "e_pct": 28.4,
+     "kind": "rec",
+     "low_e_pct": 34.0,
+     "role": "body",
+     "src": "trunk-latch-final-close"
+    },
+    {
+     "e_pct": 19.3,
      "kind": "syn",
-     "low_e_pct": 21.9,
+     "low_e_pct": 18.1,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 54.7,
+     "e_pct": 34.7,
      "kind": "syn",
-     "low_e_pct": 70.9,
+     "low_e_pct": 43.8,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 1.2,
+     "e_pct": 1.0,
      "kind": "rec",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "decommissioned-conduit-arc"
     },
     {
-     "e_pct": 4.3,
+     "e_pct": 3.6,
      "kind": "lumina",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "electrical-arc-snap"
     },
     {
-     "e_pct": 2.4,
+     "e_pct": 2.0,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
@@ -1063,10 +4185,12 @@
    "pick": "A",
    "recordings": [
     "arcade-drum-fed-support-gun-close-dry-report",
+    "trunk-latch-final-close",
     "decommissioned-conduit-arc"
    ],
    "roles": [
     "core",
+    "body",
     "body",
     "body",
     "top",
@@ -1077,70 +4201,78 @@
   },
   "shot_defender": {
    "credits": [
+    "Door slamming / MonteFlorSounds",
     "Firecracker Explosion / unfa",
     "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel"
    ],
-   "design_sha256": "d8fd2c3bf5948ea79799863c2967e5cfadd4ef43f331476dbdba602f2ce53535",
+   "design_sha256": "ae453a0f6f1ec530556fa34e28195e69233280a61947594e68175f2925de3c7c",
    "files": [
     {
      "file": "shot_defender.wav",
-     "limit_db": -3.91,
-     "lufs": -22.27,
-     "ms": 387.7,
+     "limit_db": -2.14,
+     "lufs": -22.23,
+     "ms": 399.5,
      "peak_short_db": 0.0,
-     "sha256": "e3a4b9c69489af2c5358b247cf0f18cc7f781007a607319fb5db8f3b76717dd9",
+     "sha256": "2468a2530de452a7bd99e09adfdc978a51e24e1e30798d6921835af3e9601a8a",
      "tpeak_db": -3.2
     },
     {
      "file": "shot_defender_b.wav",
-     "limit_db": 0.0,
-     "lufs": -22.0,
-     "ms": 397.7,
+     "limit_db": -2.0,
+     "lufs": -22.2,
+     "ms": 400.8,
      "peak_short_db": 0.0,
-     "sha256": "a1b6d545563b2259580bc9e0e6a16394309e9a8b5dfc8ba5b63eb369299be305",
-     "tpeak_db": -3.95
+     "sha256": "d96df9ac1a838068ea25c4aab937dffed0dea9ac3478e804435cc258ba1f52ee",
+     "tpeak_db": -3.2
     },
     {
      "file": "shot_defender_c.wav",
-     "limit_db": -3.3,
-     "lufs": -22.19,
-     "ms": 382.3,
+     "limit_db": -1.56,
+     "lufs": -22.22,
+     "ms": 398.3,
      "peak_short_db": 0.0,
-     "sha256": "1f6ef8128d3cb9ca3347553c101b5982d92b03ae0836203ecccd5876c0ec5136",
+     "sha256": "0d272e162b480bfe31783b744ae315c48623fa4fb379861ddc864c92bd4ee81a",
      "tpeak_db": -3.2
     }
    ],
    "layers": [
     {
-     "e_pct": 41.1,
+     "e_pct": 30.3,
      "kind": "rec",
-     "low_e_pct": 32.2,
+     "low_e_pct": 18.7,
      "role": "core",
      "src": "armored-arcade-cannon-low-report-and-hull-ring"
     },
     {
-     "e_pct": 36.8,
+     "e_pct": 16.4,
      "kind": "syn",
-     "low_e_pct": 51.3,
+     "low_e_pct": 21.2,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 9.7,
+     "e_pct": 40.0,
+     "kind": "rec",
+     "low_e_pct": 51.4,
+     "role": "body",
+     "src": "room-door-slam"
+    },
+    {
+     "e_pct": 5.8,
      "kind": "syn",
-     "low_e_pct": 7.2,
+     "low_e_pct": 3.7,
      "role": "body",
      "src": "noise"
     },
     {
-     "e_pct": 9.6,
+     "e_pct": 5.7,
      "kind": "rec",
-     "low_e_pct": 9.3,
+     "low_e_pct": 4.9,
      "role": "top",
      "src": "armor-plate-dropped-on-a-padded-mat"
     },
     {
-     "e_pct": 2.8,
+     "e_pct": 1.8,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
@@ -1151,10 +4283,12 @@
    "pick": "A",
    "recordings": [
     "armored-arcade-cannon-low-report-and-hull-ring",
+    "room-door-slam",
     "armor-plate-dropped-on-a-padded-mat"
    ],
    "roles": [
     "core",
+    "body",
     "body",
     "body",
     "top",
@@ -1164,9 +4298,10 @@
   },
   "shot_jammer": {
    "credits": [
-    "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
+    "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost",
+    "basketball bounce.wav / toddcircle"
    ],
-   "design_sha256": "6462fc2a59aea720c7c2a3b11d4ee16a224aa87f4843d35fa886776e3c1cf94a",
+   "design_sha256": "88d4f2d52979cabc8d31010d80c055e1ff03b39905dc48724600a76fdae071c1",
    "files": [
     {
      "file": "shot_jammer.wav",
@@ -1174,61 +4309,68 @@
      "lufs": -24.99,
      "ms": 211.9,
      "peak_short_db": 0.0,
-     "sha256": "9a77e1fd0aefc158826d07f6e82ffc14ddd97f5fbd41ee90943b10c83926a4e1",
-     "tpeak_db": -7.02
+     "sha256": "97f4a48b5e7c4eceaaa5b050ab95c91410f3b336c2800208fe257b12d2e2a971",
+     "tpeak_db": -6.89
     },
     {
      "file": "shot_jammer_b.wav",
      "limit_db": 0.0,
-     "lufs": -24.98,
-     "ms": 210.8,
+     "lufs": -24.96,
+     "ms": 211.6,
      "peak_short_db": 0.0,
-     "sha256": "53e55aa8f15187f99dae68d176e31083aa69eb767c9f1ded3bae48fcc31dc0e2",
-     "tpeak_db": -7.57
+     "sha256": "addb80f6f257607009059b3ca1af5b3b5abdd9dcbf1a035e60059389869f312c",
+     "tpeak_db": -6.32
     },
     {
      "file": "shot_jammer_c.wav",
      "limit_db": 0.0,
-     "lufs": -24.96,
-     "ms": 210.8,
+     "lufs": -24.97,
+     "ms": 211.8,
      "peak_short_db": 0.0,
-     "sha256": "3c29f643ac12bdfb1c48bbce8ec8e13f0fa3482aeedab6db1c7f919f061bb46e",
-     "tpeak_db": -8.16
+     "sha256": "ef50572fe200d6554e3a16efed2a137b72924a7a3f8d0ad80bdaf6fb02421859",
+     "tpeak_db": -4.15
     }
    ],
    "layers": [
     {
-     "e_pct": 25.9,
+     "e_pct": 29.2,
      "kind": "rec",
-     "low_e_pct": 5.0,
+     "low_e_pct": 8.8,
      "role": "core",
      "src": "compact-arcade-pistol-dry-snap"
     },
     {
-     "e_pct": 47.2,
+     "e_pct": 18.2,
+     "kind": "rec",
+     "low_e_pct": 36.3,
+     "role": "body",
+     "src": "soft-indoor-football-low-kick-against-mat"
+    },
+    {
+     "e_pct": 24.7,
      "kind": "syn",
-     "low_e_pct": 94.6,
+     "low_e_pct": 54.6,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 6.3,
+     "e_pct": 6.6,
      "kind": "lumina",
-     "low_e_pct": 0.0,
+     "low_e_pct": -0.0,
      "role": "top",
      "src": "electrical-arc-snap"
     },
     {
-     "e_pct": 19.2,
+     "e_pct": 20.1,
      "kind": "lumina",
-     "low_e_pct": 0.0,
+     "low_e_pct": -0.1,
      "role": "top",
      "src": "spark-shower-across-steel-grating"
     },
     {
      "e_pct": 1.3,
      "kind": "syn",
-     "low_e_pct": 0.4,
+     "low_e_pct": 0.3,
      "role": "top",
      "src": "crackle"
     }
@@ -1236,10 +4378,12 @@
    "loop": false,
    "pick": "B",
    "recordings": [
-    "compact-arcade-pistol-dry-snap"
+    "compact-arcade-pistol-dry-snap",
+    "soft-indoor-football-low-kick-against-mat"
    ],
    "roles": [
     "core",
+    "body",
     "body",
     "top",
     "top",
@@ -1249,71 +4393,79 @@
   },
   "shot_operator": {
    "credits": [
+    "Door slamming / MonteFlorSounds",
     "Metal Hit Clang / dslrguide",
     "Pulling a lever.mp3 / A_Kuha",
     "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
    ],
-   "design_sha256": "07d3138c3ce52a9a47cf77a819e16657ec31c6dc5a0fd82cd658bbbdde7ecdb0",
+   "design_sha256": "d9dfed3a420421e1094af612afac3ef525620883c9860cd2e6f79405bd515937",
    "files": [
     {
      "file": "shot_operator.wav",
      "limit_db": 0.0,
-     "lufs": -22.45,
-     "ms": 293.9,
+     "lufs": -22.44,
+     "ms": 294.0,
      "peak_short_db": 0.0,
-     "sha256": "c4d743397a1973e08a4d61d3f49f7adc93d3d02c426b3fcc4161770940811555",
-     "tpeak_db": -6.77
+     "sha256": "5b273e3eb93a5be460ef1e482bdf97dbd1ea5a9a1826041377d2c8b4e0824b30",
+     "tpeak_db": -6.79
     },
     {
      "file": "shot_operator_b.wav",
      "limit_db": 0.0,
-     "lufs": -22.42,
-     "ms": 292.9,
+     "lufs": -22.47,
+     "ms": 293.0,
      "peak_short_db": 0.0,
-     "sha256": "a5f203ac71dfaf2c8be177a6a036d706d3022438e8e9df753ae7ba7cafb209db",
-     "tpeak_db": -6.1
+     "sha256": "3c209a82b334a82348f035f18f39be43357c055339a766e60bdc0c942347ab7d",
+     "tpeak_db": -6.09
     },
     {
      "file": "shot_operator_c.wav",
      "limit_db": 0.0,
-     "lufs": -22.43,
-     "ms": 294.9,
+     "lufs": -22.47,
+     "ms": 294.5,
      "peak_short_db": 0.0,
-     "sha256": "64447467ca15e1bcfb80f04c1f3ac74d50060e1ed6b5891cebe7f5da510523b1",
-     "tpeak_db": -6.72
+     "sha256": "c08da5b215c0ccdcf61f9e0236738cda4613b30f74ca16f5923358f772fe6dbd",
+     "tpeak_db": -7.38
     }
    ],
    "layers": [
     {
-     "e_pct": 24.9,
+     "e_pct": 21.2,
      "kind": "rec",
-     "low_e_pct": 20.7,
+     "low_e_pct": 17.0,
      "role": "core",
      "src": "marksman-rifle-close-dry-report"
     },
     {
-     "e_pct": 68.5,
+     "e_pct": 65.2,
      "kind": "rec",
-     "low_e_pct": 79.3,
+     "low_e_pct": 72.2,
      "role": "body",
      "src": "closing-an-iron-stove-damper"
     },
     {
-     "e_pct": 2.5,
+     "e_pct": 8.1,
+     "kind": "rec",
+     "low_e_pct": 10.8,
+     "role": "body",
+     "src": "room-door-slam"
+    },
+    {
+     "e_pct": 2.1,
      "kind": "rec",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "blacksmith-anvil-strike"
     },
     {
-     "e_pct": 2.4,
+     "e_pct": 2.1,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 1.6,
+     "e_pct": 1.3,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
@@ -1325,10 +4477,12 @@
    "recordings": [
     "marksman-rifle-close-dry-report",
     "closing-an-iron-stove-damper",
+    "room-door-slam",
     "blacksmith-anvil-strike"
    ],
    "roles": [
     "core",
+    "body",
     "body",
     "top",
     "top",
@@ -1338,71 +4492,79 @@
   },
   "shot_support": {
    "credits": [
-    "Firecracker Explosion / unfa"
+    "Firecracker Explosion / unfa",
+    "basketball bounce.wav / toddcircle"
    ],
-   "design_sha256": "4cfdb0aa569ce30a6cf166b494250d5aa5f2801610ed1f707688e1f72bd12132",
+   "design_sha256": "c2bbce3822ac9d52332b79a86cf18cf10283136a834ea8530fcf330720215600",
    "files": [
     {
      "file": "shot_support.wav",
      "limit_db": 0.0,
-     "lufs": -23.97,
-     "ms": 163.9,
+     "lufs": -23.95,
+     "ms": 164.1,
      "peak_short_db": 0.0,
-     "sha256": "1609a1e6c399d9ee49d62495b98a16490221509e441173f2af220c5ba61d6719",
-     "tpeak_db": -4.65
+     "sha256": "deaba9ab64a5984a830a232f0704e75cea5c5a0b6db4ce60fd68adc9d6d96291",
+     "tpeak_db": -4.86
     },
     {
      "file": "shot_support_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.96,
-     "ms": 162.0,
+     "lufs": -23.98,
+     "ms": 162.2,
      "peak_short_db": 0.0,
-     "sha256": "d3acbbf49c6c58d7eff975dc14779cc143ba5f17278612546cf450627e549016",
-     "tpeak_db": -4.12
+     "sha256": "fc5cdd67c54792a956c964a7ac2cc5f0450ed8ae23943ebf2960ecb04cfc6d6e",
+     "tpeak_db": -5.98
     },
     {
      "file": "shot_support_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.98,
-     "ms": 164.4,
+     "lufs": -23.92,
+     "ms": 163.1,
      "peak_short_db": 0.0,
-     "sha256": "02156b62ab3e9aa821ef1893bfebd8b0fddf1e1f5f8dc6a6c4a8c6781abb81e1",
-     "tpeak_db": -4.9
+     "sha256": "fce63e0a115ca949c3e8d582be1d10ee69f7cd498db67c1d896c7984a46d870f",
+     "tpeak_db": -4.82
     }
    ],
    "layers": [
     {
-     "e_pct": 68.3,
+     "e_pct": 16.1,
      "kind": "rec",
-     "low_e_pct": 71.9,
+     "low_e_pct": -10.9,
      "role": "core",
      "src": "sci-fi-coil-carbine-close-dry-report"
     },
     {
-     "e_pct": 19.0,
+     "e_pct": 65.1,
+     "kind": "rec",
+     "low_e_pct": 96.2,
+     "role": "body",
+     "src": "soft-indoor-football-low-kick-against-mat"
+    },
+    {
+     "e_pct": 8.2,
      "kind": "syn",
-     "low_e_pct": 26.5,
+     "low_e_pct": 13.7,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 9.6,
+     "e_pct": 7.9,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 2.3,
+     "e_pct": 2.0,
      "kind": "lumina",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "optical-pulse-snap"
     },
     {
-     "e_pct": 0.8,
+     "e_pct": 0.7,
      "kind": "syn",
-     "low_e_pct": 1.5,
+     "low_e_pct": 1.0,
      "role": "top",
      "src": "crackle"
     }
@@ -1410,11 +4572,914 @@
    "loop": false,
    "pick": "A",
    "recordings": [
-    "sci-fi-coil-carbine-close-dry-report"
+    "sci-fi-coil-carbine-close-dry-report",
+    "soft-indoor-football-low-kick-against-mat"
    ],
    "roles": [
     "core",
     "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "slowed": {
+   "credits": [
+    "Door Smash 1 / qubodup",
+    "Light Metal Chain Shake / loganzsound"
+   ],
+   "design_sha256": "4cce362f2fca9b9061cf45dc1950cdbaf80027186452598bcaf0261b9f855236",
+   "files": [
+    {
+     "file": "slowed.wav",
+     "limit_db": 0.0,
+     "lufs": -20.97,
+     "ms": 465.7,
+     "peak_short_db": 0.0,
+     "sha256": "23d158baef27f0f68f8a674fff9f282ed2f7ceb5a08b8e5a24cfb5080d363259",
+     "tpeak_db": -4.69
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 59.4,
+     "kind": "rec",
+     "low_e_pct": 41.4,
+     "role": "core",
+     "src": "heavy-metal-door-slam"
+    },
+    {
+     "e_pct": 24.3,
+     "kind": "syn",
+     "low_e_pct": 40.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 11.4,
+     "kind": "syn",
+     "low_e_pct": 17.4,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 1.2,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "chain-pulled-slowly-through-a-ring"
+    },
+    {
+     "e_pct": 3.7,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "creak"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "heavy-metal-door-slam",
+    "chain-pulled-slowly-through-a-ring"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "stunned": {
+   "credits": [
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "55a0002abb679b331d63ceebc9eefea55969c4e4fbc2206f709cc14e77a2f0c7",
+   "files": [
+    {
+     "file": "stunned.wav",
+     "limit_db": 0.0,
+     "lufs": -20.99,
+     "ms": 433.5,
+     "peak_short_db": 0.0,
+     "sha256": "0c07b8090791b309e16967ffe5d6e0a8a0e1b0e16412cf71d2302f6b9509e455",
+     "tpeak_db": -3.06
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 25.1,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "decommissioned-conduit-arc"
+    },
+    {
+     "e_pct": 17.3,
+     "kind": "syn",
+     "low_e_pct": 28.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 10.0,
+     "kind": "syn",
+     "low_e_pct": 16.1,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 7.3,
+     "kind": "syn",
+     "low_e_pct": 11.8,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "syn",
+     "low_e_pct": 5.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 15.2,
+     "kind": "syn",
+     "low_e_pct": 20.0,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 8.7,
+     "kind": "syn",
+     "low_e_pct": 10.4,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 3.5,
+     "kind": "syn",
+     "low_e_pct": 3.8,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 3.8,
+     "kind": "syn",
+     "low_e_pct": 4.5,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 5.8,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "pulse"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "decommissioned-conduit-arc"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "tracked": {
+   "credits": [
+    "Old SLR film camera film advance lever and shutter button click / khenshom",
+    "SmallJarLidScrewUnscrew.wav / SpliceSound"
+   ],
+   "design_sha256": "4054dbf4c98c500809fee50c1f89e7cca4e2d2cce03ee9b983b95104590c3a51",
+   "files": [
+    {
+     "file": "tracked.wav",
+     "limit_db": 0.0,
+     "lufs": -20.97,
+     "ms": 386.1,
+     "peak_short_db": 0.0,
+     "sha256": "5752e05a108d8102d6c2c4eec1736d78953d814c633d4d82b41bf2291f918418",
+     "tpeak_db": -4.02
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 10.9,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "lens-ring-short-focus-turn"
+    },
+    {
+     "e_pct": 48.9,
+     "kind": "syn",
+     "low_e_pct": 55.5,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 12.7,
+     "kind": "syn",
+     "low_e_pct": 16.2,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 18.9,
+     "kind": "syn",
+     "low_e_pct": 21.1,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 5.6,
+     "kind": "syn",
+     "low_e_pct": 7.2,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.8,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "film-camera-shutter-close"
+    },
+    {
+     "e_pct": 2.1,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "noise"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "lens-ring-short-focus-turn",
+    "film-camera-shutter-close"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "ui_back": {
+   "credits": [
+    "SWITCH BUTTON PRESSING.wav / EricsSoundschmiede"
+   ],
+   "design_sha256": "80b3d6ef08fa70339ecffc496ae71e00ab7f3ea1e13c01b00d90ea527f290a17",
+   "files": [
+    {
+     "file": "ui_back.wav",
+     "limit_db": 0.0,
+     "lufs": -24.99,
+     "ms": 96.2,
+     "peak_short_db": 0.0,
+     "sha256": "3097347717137c5af6c44e546fd3f401708955d8f8c75363c55bec266009ac50",
+     "tpeak_db": -5.86
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 72.4,
+     "kind": "rec",
+     "low_e_pct": 16.2,
+     "role": "core",
+     "src": "settings-back-suede-release"
+    },
+    {
+     "e_pct": 25.8,
+     "kind": "syn",
+     "low_e_pct": 83.9,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 1.7,
+     "kind": "syn",
+     "low_e_pct": -0.1,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "settings-back-suede-release"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "ui_deny": {
+   "credits": [
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "1b66573151fc8bc2c160c1977995e7aa3573e494934477f0839dea9edbb5d7b0",
+   "files": [
+    {
+     "file": "ui_deny.wav",
+     "limit_db": 0.0,
+     "lufs": -23.81,
+     "ms": 149.1,
+     "peak_short_db": 0.0,
+     "sha256": "66250539eda293002e138da543d61dc9c81d31a86fcbda2886ce0bbbd2fbd7cc",
+     "tpeak_db": -6.64
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 74.1,
+     "kind": "rec",
+     "low_e_pct": 14.4,
+     "role": "core",
+     "src": "menu-unavailable-double-contact"
+    },
+    {
+     "e_pct": 21.4,
+     "kind": "syn",
+     "low_e_pct": 85.5,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 4.5,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "menu-unavailable-double-contact"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "ui_move": {
+   "credits": [
+    "Finger Tapping Phone / jentlemen",
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "f24d43a779015275fe746f22cceea772fc48669734e3b53a7b1b6d23646207ed",
+   "files": [
+    {
+     "file": "ui_move.wav",
+     "limit_db": 0.0,
+     "lufs": -29.84,
+     "ms": 40.3,
+     "peak_short_db": 0.0,
+     "sha256": "6841cf625f20e0296a9bfe390e205796cf543d4332d7832b2b2770a8ce5e42bc",
+     "tpeak_db": -14.91
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 82.5,
+     "kind": "rec",
+     "low_e_pct": 2.5,
+     "role": "core",
+     "src": "scoreboard-row-focus"
+    },
+    {
+     "e_pct": 13.5,
+     "kind": "rec",
+     "low_e_pct": 97.5,
+     "role": "body",
+     "src": "fingertip-on-display-glass"
+    },
+    {
+     "e_pct": 4.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "C",
+   "recordings": [
+    "scoreboard-row-focus",
+    "fingertip-on-display-glass"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "ui_open": {
+   "credits": [
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "1545ed35f8d64ab0ed868eaccd716186be4b241b895cb0fbe0de1664455d0b67",
+   "files": [
+    {
+     "file": "ui_open.wav",
+     "limit_db": 0.0,
+     "lufs": -24.92,
+     "ms": 125.8,
+     "peak_short_db": 0.0,
+     "sha256": "21965d56f0c719338db51ce701001e0837681d804673e54e7463c99586b4f0f1",
+     "tpeak_db": -7.46
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 59.4,
+     "kind": "rec",
+     "low_e_pct": 30.4,
+     "role": "core",
+     "src": "menu-tab-switches-with-rocker"
+    },
+    {
+     "e_pct": 11.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "noise"
+    },
+    {
+     "e_pct": 26.4,
+     "kind": "syn",
+     "low_e_pct": 69.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 2.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "menu-tab-switches-with-rocker"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "ui_tick": {
+   "credits": [
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "4941186e65f6f8b3197752e1dd6943fb40f08b695bf264b1fcff082afe4d0832",
+   "files": [
+    {
+     "file": "ui_tick.wav",
+     "limit_db": 0.0,
+     "lufs": -26.6,
+     "ms": 59.1,
+     "peak_short_db": 0.0,
+     "sha256": "1a7efe50b119c94e68e5ae3365274b9db099db5fdccf0ff3eed9112925015ef7",
+     "tpeak_db": -13.57
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 68.3,
+     "kind": "rec",
+     "low_e_pct": 5.8,
+     "role": "core",
+     "src": "mix-desk-fader-detent"
+    },
+    {
+     "e_pct": 24.4,
+     "kind": "syn",
+     "low_e_pct": 94.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 7.3,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "B",
+   "recordings": [
+    "mix-desk-fader-detent"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "ult_ready": {
+   "credits": [
+    "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav / Nox_Sound",
+    "Glass Break / unfa"
+   ],
+   "design_sha256": "da0c397bc9bcc489f93c258a46afc81c7f85d27ea8fb1934bc2c27ce6df3f100",
+   "files": [
+    {
+     "file": "ult_ready.wav",
+     "limit_db": -1.94,
+     "lufs": -22.11,
+     "ms": 930.2,
+     "peak_short_db": 0.0,
+     "sha256": "590f3a1b8df054d4fadbd3e970b3649a36590fc8998c6e30b14d537a1d711552",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 17.5,
+     "kind": "rec",
+     "low_e_pct": 2.1,
+     "role": "core",
+     "src": "glass-guard-screen-glancing-projectile-hit"
+    },
+    {
+     "e_pct": 10.0,
+     "kind": "rec",
+     "low_e_pct": -0.6,
+     "role": "core",
+     "src": "glass-guard-screen-glancing-projectile-hit"
+    },
+    {
+     "e_pct": 6.6,
+     "kind": "rec",
+     "low_e_pct": 1.7,
+     "role": "core",
+     "src": "glass-guard-screen-glancing-projectile-hit"
+    },
+    {
+     "e_pct": 2.8,
+     "kind": "rec",
+     "low_e_pct": 0.7,
+     "role": "core",
+     "src": "glass-guard-screen-glancing-projectile-hit"
+    },
+    {
+     "e_pct": 48.0,
+     "kind": "syn",
+     "low_e_pct": 96.0,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "silk-title-rise"
+    },
+    {
+     "e_pct": 10.8,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "glass-guard-screen-glancing-projectile-hit",
+    "glass-guard-screen-glancing-projectile-hit",
+    "glass-guard-screen-glancing-projectile-hit",
+    "glass-guard-screen-glancing-projectile-hit",
+    "silk-title-rise"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "wall_fade": {
+   "credits": [
+    "Glass lid on.wav / BillyPalmer",
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "d535791a1a212cc5de1067890a43c9307cc57f9fbd30667b9e8aaf6c8d0add20",
+   "files": [
+    {
+     "file": "wall_fade.wav",
+     "limit_db": 0.0,
+     "lufs": -24.8,
+     "ms": 576.1,
+     "peak_short_db": 0.0,
+     "sha256": "c842058b7fba2e1c36e36ee4edefc4c4a4bb30a838f486963c58cb0f147ceeab",
+     "tpeak_db": -7.33
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 8.2,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "core",
+     "src": "arcade-elimination-glass-grit-seal"
+    },
+    {
+     "e_pct": 19.9,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "glass-diagram-short-entry"
+    },
+    {
+     "e_pct": 29.8,
+     "kind": "syn",
+     "low_e_pct": 99.8,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 27.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 10.0,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.7,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 1.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "arcade-elimination-glass-grit-seal",
+    "glass-diagram-short-entry"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "win": {
+   "credits": [
+    "Metal Hit Clang / dslrguide",
+    "Pulling a lever.mp3 / A_Kuha"
+   ],
+   "design_sha256": "9f730e0288416e1ebe026b039b95e5d5cfcaac79b5058d393602c67ce649f6e4",
+   "files": [
+    {
+     "file": "win.wav",
+     "limit_db": 0.0,
+     "lufs": -18.97,
+     "ms": 1440.8,
+     "peak_short_db": 0.0,
+     "sha256": "ffbcf5f70fbbc867622ea0a9bde1737b5ac7c37fe4ae067d9bea18c12e607a0a",
+     "tpeak_db": -4.23
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 5.6,
+     "kind": "rec",
+     "low_e_pct": 1.0,
+     "role": "core",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 0.7,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 0.5,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "core",
+     "src": "blacksmith-anvil-strike"
+    },
+    {
+     "e_pct": 3.5,
+     "kind": "rec",
+     "low_e_pct": 24.2,
+     "role": "body",
+     "src": "closing-an-iron-stove-damper"
+    },
+    {
+     "e_pct": 8.4,
+     "kind": "syn",
+     "low_e_pct": 74.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.1,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 0.1,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "noise"
+    },
+    {
+     "e_pct": 3.6,
+     "kind": "syn",
+     "low_e_pct": 0.3,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.4,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.8,
+     "kind": "syn",
+     "low_e_pct": -0.1,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 5.5,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.1,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.1,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.9,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 9.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.1,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 8.4,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "blacksmith-anvil-strike",
+    "blacksmith-anvil-strike",
+    "blacksmith-anvil-strike",
+    "closing-an-iron-stove-damper"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
     "top",
     "top",
     "top",
