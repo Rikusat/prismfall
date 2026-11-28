@@ -146,6 +146,7 @@ def mixdown(evs, endg, bank, vol=0.8, duck=0.4, duck_sec=0.5, duck_min=0.4):
             dk[s + k:s + k + f] = np.minimum(seg, ramp[: len(seg)])
     mix, routine = np.zeros(n), np.zeros(n)
     by_name, contribs, skipped = {}, [], 0
+    parts = []   # (名前, 始め, 波) = 落ちた窓の中身を名指すため
     for e in evs:
         z = bank.wave(e["name"])
         if z is None:
@@ -164,6 +165,7 @@ def mixdown(evs, endg, bank, vol=0.8, duck=0.4, duck_sec=0.5, duck_min=0.4):
             contribs.append((e, s, len(z)))
             by_name.setdefault(e["name"], np.zeros(n))[s:s + len(z)] += z
         mix[s:s + len(z)] += z
+        parts.append((e["name"], s, z))
     tt = np.arange(0, n, FS // 10) / FS
     Wm = np.array([weights(x) for x in np.clip(tt * 300.0 / max(1.0, endg), 0, 400)])
     for i, k in enumerate(("amb_morning", "amb_day", "amb_sunset", "amb_night")):
@@ -177,7 +179,7 @@ def mixdown(evs, endg, bank, vol=0.8, duck=0.4, duck_sec=0.5, duck_min=0.4):
         a_ = a_ * w * vol * dk
         mix += a_
         routine += a_
-    return mix, routine, by_name, contribs, skipped
+    return mix, routine, by_name, contribs, skipped, parts
 
 
 def lowband(x):
@@ -186,7 +188,7 @@ def lowband(x):
 
 
 def analyse(evs, endg, bank):
-    mix, routine, by_name, contribs, skipped = mixdown(evs, endg, bank)
+    mix, routine, by_name, contribs, skipped, parts = mixdown(evs, endg, bank)
     n = len(mix)
     rows = []
     spans = [(e["name"], s, s + ln) for e, s, ln in contribs]
@@ -201,7 +203,18 @@ def analyse(evs, endg, bank):
         ls, lr = lowband(cs)[w0 - a0:], lowband(rest)[w0 - a0:]
         snr_low = 10 * math.log10(max(float(np.mean(ls ** 2)), 1e-20) / max(float(np.mean(lr ** 2)), 1e-20))
         other = any(nm != e["name"] and a_ < w1 and b_ > w0 for nm, a_, b_ in spans)
-        rows.append({"t": e["t"], "name": e["name"], "snr": snr, "snr_low": snr_low, "other_imp": other})
+        why = ""
+        if not other and (snr < 3.0 or snr_low < 0.0):
+            en = {}
+            for nm, ps, pz in parts:
+                if nm == e["name"]:
+                    continue
+                lo, hi = max(ps, w0), min(ps + len(pz), w1)
+                if hi > lo:
+                    en[nm] = en.get(nm, 0.0) + float(np.sum(kweight(pz, FS)[lo - ps:hi - ps] ** 2)) if len(pz) > 64 else en.get(nm, 0.0)
+            tot = sum(en.values()) + 1e-20
+            why = "・".join("%s %.0f%%" % (k, 100 * v / tot) for k, v in sorted(en.items(), key=lambda kv: -kv[1])[:5])
+        rows.append({"t": e["t"], "name": e["name"], "snr": snr, "snr_low": snr_low, "other_imp": other, "why": why, "vol": e["vol"]})
     rl = lowband(routine)
     k3 = int(3.0 * FS)
     c = np.concatenate([[0.0], np.cumsum(rl * rl)])
@@ -269,6 +282,11 @@ def main():
             v = [x["snr"] for x in r["rows"] if x["name"] == nm and not x["other_imp"]]
             return "%d / %d・%+.1f dB" % (sum(1 for x in v if x >= 3), len(v), float(np.median(v))) if v else "—"
         L.append("| `%s` | %s | %s |" % (nm, cell(r1), cell(r2)))
+    for lab, r in (("第 1 段", r1), ("第 2 段", r2)):
+        bad = [x for x in r["rows"] if x["why"]]
+        if bad:
+            L += ["", "落ちた窓（%s・その音より大きかった相手 = K 重みの力の割合）:" % lab, ""]
+            L += ["- `%s` t=%.1f 秒・音量 %.2f・K 重みの比 %+.1f dB・低音の比 %+.1f dB ← %s" % (x["name"], x["t"], x["vol"], x["snr"], x["snr_low"], x["why"]) for x in bad[:12]]
     txt = "\n".join(L) + "\n"
     print(txt)
     if a.md:

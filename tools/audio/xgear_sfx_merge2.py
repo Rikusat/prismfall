@@ -39,7 +39,7 @@ NEW = {
     "shot_tail_support": {"label": "撃ち終わりの放電の尾（サポート）", "cat": 0, "group": "shot", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 420,
                           "event": "同じ（サポート 0.27 秒）", "jitter": {"pitch_pct": 3, "vol_db": 1.0}, "max_conc": 1, "lang": "none"},
 }
-KEEP1 = ["label", "cat", "group", "pri", "event", "head_ms", "windup_ms", "pre_ms", "len_ms", "rate_hz", "world", "jitter", "max_conc", "lang", "old_as", "loop"]
+KEEP1 = ["label", "cat", "group", "pri", "event", "head_ms", "windup_ms", "pre_ms", "len_ms", "rate_hz", "world", "jitter", "max_conc", "lang", "old_as", "loop", "len_exception"]
 FROM_PART = ["label", "target_lufs", "lpf_hz", "len_ms", "rate_hz", "jitter", "variants", "pick", "cands", "pick_why", "open", "world"]
 
 
@@ -87,6 +87,9 @@ def main():
             row.setdefault("cands", {})
             row.setdefault("pick", None)
         row.setdefault("variants", 1)
+        if n.startswith("shot_spin_"):
+            # 溜めの唸り = 上がり調子の音（CRITERIA2 E5）= 第 1 段の C2 の「溜めのある音」の枝で読む（山か終わりが溜めの長さ ± 50 ms）。🔴 コードの溜めは無い = 弾は待たせない = 音だけ
+            row["windup_ms"] = int(row.get("len_ms", 300))
         out.append(row)
     D = {"version": 1,
          "doc": "音の第 2 段（docs/78 §5z-4・Ric 2026-11-28）= 芯の音 37 個の設計。生成物（tools/audio/xgear_sfx_merge2.py が specs2_parts/*.json と第 1 段の出来事の欄から作る・手で直さない = 直すのは断片）。"
