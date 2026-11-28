@@ -6,3 +6,6 @@
 | 形 A（サーバー + クライアント・往復 100 ms）| ✅ **3 / 3** | 06:55 |
 | 同じ種（種 1 既定 ↔ z_det_g / `xgear.CC5t 0` ↔ z_det_h / 種 2 ↔ z_det_i）| ✅ **56 / 56・50 / 50・54 / 54**（違い 無し）| 07:01 |
 | 出荷（Shipping のコンパイル）| ✅ Succeeded（49.7 秒・error 0）| 07:03 |
+| 盤面 B（ハローベイスン・cck）| ✅ **12 / 12**（失敗 0・最小 89.0 fps・線 ≥ 60）| 07:25 |
+| 網の道具（xgear_net_audit.py）| ✅ 全部の行が線の内 | 07:26 |
+| 配る版（Shipping・ハローベイスン・`run_ship_witness.sh pkg`）| ✅ pak（`XGear5-Windows.utoc` の `UnrealPak -List`）に第 3 段の資産 **84 / 84**（64 音 + 版 20 = 表 `cc_sfx_manifest3.json` の書き出しと同じ・`Countdown` は UE の資産名の大文字）+ ループの `.ubulk` 7（4 つの空・風・飛行・灯）・第 2 段 53（`ship_pak_cc3.txt`）| 07:27 |
