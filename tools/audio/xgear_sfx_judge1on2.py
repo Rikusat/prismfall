@@ -110,7 +110,7 @@ def main():
     for sname, x, z, rs, re_, dr, bad in sorted(near, key=lambda t: -(min(t[3] / 0.95, t[4] / 0.90)))[:10]:
         L.append("- %s: `%s` ↔ `%s` r_spec %.3f・r_env %.3f・長さの比 %.2f%s" % (sname, x, z, rs, re_, dr, " 🔴" if bad else ""))
     L += ["", "例外で通した行（CRITERIA2 §3 = 作る前に書いた物）:", ""] + ["- `%s` %s: %s" % e for e in exc]
-    imp = set(D["important"])
+    imp = set(D.get("important") or A.IMPORTANT)   # 群の断片（important が無い）でも動く = 第 1 段の設計の一覧
     lv = {s["name"]: float(s["target_lufs"]) for s in D["sounds"]}
     grp = {s["name"]: s.get("group") for s in D["sounds"]}
     routine = [n for n in lv if n not in imp and n not in A.ULT and (grp[n] in ("shot", "skill", "alt") or n in ("hit_dealt", "hit_surface"))]   # C7 ① = 発砲・当てた・技（撃破の知らせは第 1 段でも数えていない）

@@ -1,0 +1,559 @@
+{
+ "S237": {
+  "name": "armor_break",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S682": {
+  "name": "rush",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S967": {
+  "name": "beam_stun",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S921": {
+  "name": "kill",
+  "ver": "ctl",
+  "control": "クリップさせた",
+  "role": "B",
+  "positive": null
+ },
+ "S882": {
+  "name": "ray_warn",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S164": {
+  "name": "shot_spin_support",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S361": {
+  "name": "killed",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S220": {
+  "name": "beam_repair",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S607": {
+  "name": "ray_warn",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S879": {
+  "name": "drone",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S560": {
+  "name": "scan",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S583": {
+  "name": "shot_jammer",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S767": {
+  "name": "impact",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S488": {
+  "name": "shot_spin_assault",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S907": {
+  "name": "anchor_field",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S314": {
+  "name": "road",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S196": {
+  "name": "shot_defender",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S599": {
+  "name": "cloak_on",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S129": {
+  "name": "recovery_field",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S955": {
+  "name": "fly_up",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S499": {
+  "name": "kill",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "heavy-metal-door-slam"
+ },
+ "S543": {
+  "name": "anchor_field",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S722": {
+  "name": "kill",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S880": {
+  "name": "barrier_on",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S885": {
+  "name": "shot_defender",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "mounted-arcade-autocannon-close-dry-report"
+ },
+ "S102": {
+  "name": "shot_assault",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S812": {
+  "name": "scope_in",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S556": {
+  "name": "shot_operator",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S372": {
+  "name": "shot_operator",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S838": {
+  "name": "decoy_out",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S334": {
+  "name": "cloak_on",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S705": {
+  "name": "wall_push",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S204": {
+  "name": "shot_assault",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S425": {
+  "name": "shot_jammer",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S131": {
+  "name": "hit_taken",
+  "ver": "ctl",
+  "control": "濁らせた（低い棚 +12 dB・低音の尾 400 ms）",
+  "role": "B",
+  "positive": null
+ },
+ "S122": {
+  "name": "hit_dealt",
+  "ver": "ctl",
+  "control": "軽くした（300 Hz より下を切った）",
+  "role": "A",
+  "positive": null
+ },
+ "S126": {
+  "name": "crystal_grow",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S765": {
+  "name": "jam_pulse",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S654": {
+  "name": "crystal_grow",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S109": {
+  "name": "kill",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S490": {
+  "name": "hit_surface",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S802": {
+  "name": "mirage",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S321": {
+  "name": "hit_taken",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S532": {
+  "name": "recovery_field",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S843": {
+  "name": "hit_dealt",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S640": {
+  "name": "drone",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S327": {
+  "name": "ray_land",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S548": {
+  "name": "wall_push",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S666": {
+  "name": "scope_in",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S338": {
+  "name": "hit_taken",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "close-concussion-wave"
+ },
+ "S453": {
+  "name": "rush",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S336": {
+  "name": "armor_break",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S793": {
+  "name": "canopy",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S324": {
+  "name": "shot_tail_assault",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S570": {
+  "name": "killed",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S396": {
+  "name": "decoy_shot",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S526": {
+  "name": "hit_taken",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S957": {
+  "name": "shot_assault",
+  "ver": "ctl",
+  "control": "軽くした（300 Hz より下を切った）",
+  "role": "A",
+  "positive": null
+ },
+ "S669": {
+  "name": "shot_operator",
+  "ver": "ctl",
+  "control": "クリップさせた",
+  "role": "B",
+  "positive": null
+ },
+ "S757": {
+  "name": "shot_support",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S202": {
+  "name": "shot_tail_support",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S290": {
+  "name": "shot_defender",
+  "ver": "ctl",
+  "control": "濁らせた（低い棚 +12 dB・低音の尾 400 ms）",
+  "role": "B",
+  "positive": null
+ },
+ "S744": {
+  "name": "hit_dealt",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S841": {
+  "name": "shot_defender",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S980": {
+  "name": "mirage",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S403": {
+  "name": "fly_up",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S223": {
+  "name": "scan",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S860": {
+  "name": "ray_land",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S440": {
+  "name": "jam_pulse",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S828": {
+  "name": "canopy",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S612": {
+  "name": "shot_support",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S619": {
+  "name": "beam_stun",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S949": {
+  "name": "beam_repair",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S786": {
+  "name": "decoy_shot",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S294": {
+  "name": "barrier_on",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S410": {
+  "name": "impact",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S390": {
+  "name": "shot_operator",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "marksman-rifle-close-dry-report"
+ },
+ "S701": {
+  "name": "decoy_out",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S611": {
+  "name": "road",
+  "ver": "s1",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "_sets": {
+  "Q": "s1",
+  "P": "s2"
+ }
+}

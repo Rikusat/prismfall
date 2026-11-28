@@ -94,7 +94,7 @@ static FAutoConsoleVariableRef CVarXGearCCSfxSpinGap(TEXT("xgear.CCSfxSpinGap"),
 static float GXGearCCSfxTailK = 1.6f;
 static FAutoConsoleVariableRef CVarXGearCCSfxTailK(TEXT("xgear.CCSfxTailK"), GXGearCCSfxTailK,
 	TEXT("β 音の第 2 段: 撃ち終わりの放電の尾 = 連射が 3 発以上続いた後、最後の弾から「この数 × 武器の表の撃つ間隔」の間 撃っていなければ 1 回鳴らす（アサルト 0.20 秒・サポート 0.27 秒）。既定 1.6"));
-static float GXGearCCSfxSurfGap = 0.07f;
+static float GXGearCCSfxSurfGap = 0.125f;   // 批評 第 1 ラウンドの役 B: 0.07 秒 = 14 発/秒は多い → 発砲（アサルト 8 発/秒）と同じ間へ（前 = 0.07）
 static FAutoConsoleVariableRef CVarXGearCCSfxSurfGap(TEXT("xgear.CCSfxSurfGap"), GXGearCCSfxSurfGap,
 	TEXT("β 音の第 2 段: 面に当たった音（自機の見せ弾が機体でない面で止まった）= この秒に 1 回まで。既定 0.07"));
 static int32 GXGearCCSfxNewEv = 1;

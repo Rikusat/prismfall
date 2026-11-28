@@ -26,7 +26,7 @@ ORDER = ["hit_taken", "killed", "impact", "anchor_field", "ray_warn", "ray_land"
          "beam_repair", "beam_stun", "scan", "drone", "scope_in", "barrier_on", "road", "fly_up", "cloak_on"]
 NEW = {
     "hit_surface": {"label": "面に当たった", "cat": 0, "group": "hit", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 220, "rate_hz": 8,
-                    "event": "自機の見せ弾が面（床・壁・結晶）で止まった（手元の見え = CombatView の弾の筋・0.07 秒に 1 回まで・機体に当たった弾では鳴らない = 当てたの音がサーバーの当たりで鳴る）",
+                    "event": "自機の見せ弾が面（床・壁・結晶）で止まった（手元の見え = CombatView の弾の筋・0.125 秒に 1 回まで・機体に当たった弾では鳴らない = 当てたの音がサーバーの当たりで鳴る）",
                     "world": {"near_m": 12, "far_m": 70}, "jitter": {"pitch_pct": 4, "vol_db": 1.5}, "max_conc": 3, "lang": "stone"},
     "shot_spin_assault": {"label": "撃ち始めの溜めの唸り（アサルト）", "cat": 0, "group": "shot", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 300,
                           "event": "連射の 1 発目（前の自機の弾から 0.6 秒以上あいた）= 弾が出たのと同じ刻み（AddShot）。🔴 弾は待たせない = 音だけ",

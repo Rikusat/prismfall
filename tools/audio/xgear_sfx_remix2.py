@@ -98,11 +98,11 @@ def new_events(evs, vol=0.8, seed=11):
             d = rng.uniform(10.0, 60.0)
             dg = float(np.clip((70.0 - d) / (70.0 - 12.0), 0.0, 1.0))
             out.append({"t": e["t"] + 0.15, "name": "hit_surface", "vol": vol * dg * 10 ** (rng.uniform(-1.5, 1.5) / 20), "pitch": 1.0 + rng.uniform(-0.04, 0.04), "start": 0.0, "dg": dg})
-    # 面の着弾は 0.07 秒に 1 回まで（UE の xgear.CCSfxSurfGap）
+    # 面の着弾は 0.125 秒に 1 回まで（UE の xgear.CCSfxSurfGap・批評 第 1 ラウンドの役 B = 14 発/秒は多い → 発砲と同じ 8 発/秒まで）
     keep, lt = [], -9.0
     for e in sorted(out, key=lambda e: e["t"]):
         if e["name"] == "hit_surface":
-            if e["t"] - lt < 0.07:
+            if e["t"] - lt < 0.125:
                 continue
             lt = e["t"]
         keep.append(e)
