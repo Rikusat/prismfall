@@ -953,3 +953,16 @@
     + 実装役 1 体（UE = 口 xgear.CCSfxSet 2 = 第 2 段〔既定〕/ 1 = 第 1 段 / 0 = 前の合成・資産 /Game/XGear/Audio/CC2・版 _b _c・新しい出来事 3 つ = 撃ち始めの溜めの唸り / 撃ち終わりの放電の尾 / 面に当たった・聴き比べ xgear.CCSoundAB 3・取り込み 28_import_cc_sfx2.py）。
     C-359 の音の分 = tools/ue/pkg_config.py --cook-audio（/Game/XGear/Audio/CC・CC2 を必ず Cook する置き場へ = 済み・pak の中身の確かめは 7 で）。批評役の手引き = tools/look/beta/sfx2/CRITIC_BRIEF.md。
     次 = 役の返り → merge2 --strict → render2（new2/・版つき）→ judge2（全体・W5〜W7）→ remix2 → 直し → 批評 第 1 ラウンド（packet2 --round r1）。UE = 実装役のビルドの後に content（28）→ 聴き比べの録音 → 試合の録音 → ゲート全部。
+[SFX2-5] 作った（第 1 ラウンドの材料 = r0）: 設計役 4 体（shots 10・hits 5・strike 10・energy 12）= 芯の音 37 個 × 候補 3 つ・残した候補と理由 = tools/look/beta/sfx2/parts/<群>.md と断片の pick_why。
+    まとめ data/audio/cc_sfx_specs2.json（merge2）→ 書き出し assets/audio/cc/new2/（版つき 53 本・manifest2）→ 判定 r0/ = 攻めの線 0・守りの線 0（judge1on2 = 役 3 体の指摘で足した道具）・W11 137 / 137・W12 ✅。
+    まとめ役の調整（音どうしの段）: hit_taken 目標 −16.25（W7）・kill −19.8（W11 の 1 窓）・ray_warn −16（W7 の段）。
+    UE（実装役 1 体・8a240107 = z_build1 → z_build4）: 口 xgear.CCSfxSet 2 = 第 2 段〔既定〕/ 1 / 0・/Game/XGear/Audio/CC2（取り込み 28）・版の選び・新しい出来事 3 つ・聴き比べ xgear.CCSoundAB 3 / 4。
+    確かめ: 聴き比べの録音（z2_ab3）= 37 個とも鳴る・全体の倍率 −9.0〜−9.2 dB・低音の倍率との差 +0.0〜+0.2 dB（出口で低音は削られていない）。8 分の試合 m9（r0 の音）= 2,889 回・音割れ 0・最大 −4.3 dBFS・同時の最大 14・低音の割合 65%。
+    C-359 の音の分 = pkg_config.py --cook-audio 済み（pak の確かめは未了）。
+[SFX2-6] 批評 第 1 ラウンド = 済み（r1/・記憶の無い 3 体・目隠し 79 個）: 3 体とも陰性対照を落とした・第 2 段の音 A 7.93・B 7.92・C 7.64（第 1 段の音 3.94・6.75・4.98）。
+    直す上位 5 件 = HANDOFF_sfx2.md §5 の表（被弾 / 当てた / 主射撃の細い線とアサルトのざらつき / 倒されたの頭 / 奥の手とジャマーの技の聞き分け）。5 = strike の役が済ませた。1・2・4 = hits の役・3 = shots の役が作業中。
+    道具の直し: W2 を倒されたにも当てる（judge2 の漏れ）・面の着弾の間 0.07 → 0.125 秒（C++ z_build4・remix2）。
+[SFX2-7] 🔴 引き継ぎの用意（Ric 追記 = Fable の枠が切れる → Opus 5.5）: 引き継ぎの文書 = tools/look/beta/sfx2/HANDOFF_sfx2.md（今どこか・依頼の要点・診断の結論・基準・道具と回し方・批評役の起こし方・r1 の直しの表と状態・Ric が決めること・7 で残っている物・UE 側）。
+    Temp の scratchpad の作業の台（設計役の探しのスクリプト・報告の生成）= tools/look/beta/sfx2/work/scratch/ に写した。批評役への文 = HANDOFF_sfx2.md §4・手引き CRITIC_BRIEF.md・DESIGN_BRIEF.md。
+    今どの段 = 5（敵対的レビュー）の第 1 ラウンドの直しの途中。走らせかけの UE のジョブ = 無し。最後に通ったビルド = z_build4。UE に入っている第 2 段の音 = r0 の版（直した後は content 28 の取り込み直しが要る）。
+    次の 1 手 = specs2_parts/hits.json・shots.json の時刻（17:39 より新しいか）で役の直しの有無を見る → merge2 --strict → render2 → judge2・judge1on2・remix2（r1/fixes.md に前と後の数）→ content 28 → 第 2 ラウンド（packet2 --round r2 --seed 2・新しい批評役 3 体）。

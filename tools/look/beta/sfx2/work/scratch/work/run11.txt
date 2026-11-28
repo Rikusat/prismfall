@@ -1,0 +1,21 @@
+wrote C:\Users\佐藤　陸\prismfall\prismfall\data\audio\specs2_parts\energy.json 12
+cand recovery_field     候補 A:   948 ms・-16.0 LUFS・真の最大 -5.3（削り 0.0・足りない 0.0）・層 5（core/body/top/body/space）・録音 1
+cand recovery_field     候補 B:   948 ms・-16.0 LUFS・真の最大 -3.3（削り 0.0・足りない 0.0）・層 6（core/body/top/top/body/space）・録音 1
+cand recovery_field     候補 C:   948 ms・-16.0 LUFS・真の最大 -4.7（削り 0.0・足りない 0.0）・層 6（core/body/top/top/body/space）・録音 2
+cand mirage             候補 A:   994 ms・-16.0 LUFS・真の最大 -4.3（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand mirage             候補 B:   994 ms・-16.0 LUFS・真の最大 -3.4（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand mirage             候補 C:   990 ms・-16.0 LUFS・真の最大 -3.6（削り 0.0・足りない 0.0）・層 10（core/top/top/top/top/top/top/top/body/space）・録音 1
+不合格 **0**（音ごとの項目 + 音どうしの段）
+recovery_field__A  W low -15.7 sub -17.0 bands 7 o63   0 o125  -4 harm  -4.4 small -2.5 sub% 44 2-5k 11 >5k  0 t20 740 lowt 730 punch -13.9 | ok
+recovery_field__B  W low -15.4 sub -16.5 bands 8 o63   0 o125  -7 harm  -1.9 small -2.1 sub% 42 2-5k  4 >5k  1 t20 770 lowt 760 punch -13.2 | ok
+recovery_field__C  W low -15.8 sub -19.0 bands 8 o63  -0 o125  -2 harm  -0.0 small -1.8 sub% 26 2-5k  8 >5k  0 t20 710 lowt 690 punch -13.2 | ok
+mirage__A          W low -15.9 sub -17.0 bands 8 o63   0 o125  -5 harm  -4.5 small -2.1 sub% 41 2-5k 11 >5k  1 t20 740 lowt 630 punch -13.6 | ok
+mirage__B          W low -15.5 sub -16.6 bands 7 o63   0 o125  -4 harm  -4.9 small -2.3 sub% 39 2-5k  6 >5k  0 t20 730 lowt 530 punch -12.4 | ok
+mirage__C          W low -15.6 sub -18.2 bands 8 o63   0 o125  -2 harm  -2.7 small -1.6 sub% 28 2-5k  9 >5k  1 t20 570 lowt 290 punch -12.8 | ok
+recovery_field__A  ene len  942 att  27 pk  160 sus 74% lufs -16.0 tp -5.3 lo/mid/h/hi 65/23/12/ 1 cen  519 flat 0.39 look=ult | ok
+recovery_field__B  ene len  942 att  38 pk  130 sus 75% lufs -16.0 tp -3.3 lo/mid/h/hi 52/43/ 4/ 1 cen  432 flat 0.37 look=ult | ok
+recovery_field__C  ene len  941 att  27 pk  160 sus 58% lufs -16.0 tp -4.7 lo/mid/h/hi 56/35/ 8/ 1 cen  530 flat 0.40 look=ult | C9: 光: 平らさ 0.40 > 0.40
+mirage__A          ene len  983 att   1 pk   80 sus 76% lufs -16.0 tp -4.3 lo/mid/h/hi 58/29/12/ 1 cen  678 flat 0.34 look=ult | ok
+mirage__B          ene len  986 att   7 pk  100 sus 70% lufs -16.0 tp -3.4 lo/mid/h/hi 59/33/ 7/ 1 cen  549 flat 0.35 look=ult | ok
+mirage__C          ene len  977 att   7 pk  120 sus 62% lufs -16.0 tp -3.6 lo/mid/h/hi 49/39/11/ 2 cen  838 flat 0.35 look=ult | ok
+C fails: 1

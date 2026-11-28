@@ -1,0 +1,472 @@
+airport-service-tug-at-low-power-loop | 9 | REC | Aviation · Airframes and airfields | True
+airport-service-tug-power-down | 3.76 | REC | Aviation · Airframes and airfields | False
+amber-guidance-console-loses-power | 1.21 | syn | Space · Fictional hardware | False
+arcade-cannon-reservoir-discharge | 1.64 | syn | Game Combat · Arcade scenes | False
+arcade-carbine-dry-courtyard-trio | 0.89 | REC | Combat audio · Arcade reports | False
+arcade-carbine-two-shot-corridor-cue | 0.77 | REC | Combat audio · Arcade reports | False
+arcade-cracker-pop | 0.23 | syn | Game Combat · Blasts & Debris | False
+arcade-drum-fed-support-gun-close-dry-report | 1.13 | REC | Field reports and reflections | False
+arcade-drum-fed-support-gun-heard-through-a-booth-window | 1.13 | REC | Field reports and reflections | False
+arcade-drum-fed-support-gun-pair-across-a-loading-court | 1.26 | REC | Field reports and reflections | False
+arcade-drum-fed-support-gun-return-from-a-quarry-wall | 1.8 | REC | Field reports and reflections | False
+arcade-elimination-glass-grit-seal | 0.291 | REC | Feedback · Elimination and combat | False
+arcade-glass-cluster-scattering | 1.33 | REC | Game Combat · Arcade scenes | False
+arcade-hand-cannon-street-corner-reflection | 0.92 | REC | Combat audio · Arcade reports | False
+arcade-heavy-revolver-close-steel-report | 0.8 | REC | Combat audio · Reports by perspective | False
+arcade-kill-confirm-dry-ceramic-stamp | 0.217 | syn | Feedback · Elimination and combat | False
+arcade-kill-confirm-padded-bass-punch | 0.223 | syn | Feedback · Elimination and combat | False
+arcade-kill-confirm-ratchet-double-click | 0.259 | REC | Feedback · Elimination and combat | False
+arcade-kill-confirm-tuned-air-break | 0.269 | syn | Feedback · Elimination and combat | False
+arcade-marksman-long-canyon-echo | 1.89 | REC | Combat audio · Arcade reports | False
+arcade-missile-compact-ignition-snap | 0.79 | REC | Flight · Launch and flyby | False
+arcade-missile-long-bright-thrust-departure | 2.07 | REC | Flight · Launch and flyby | False
+arcade-mounted-report-through-a-stairwell | 1.53 | REC | Combat audio · Reports by perspective | False
+arcade-pulse-launcher-world-space-charge-release | 1.63 | syn | Combat audio · Arcade reports | False
+arcade-revolver-prop-cylinder-latches-shut | 0.37 | REC | Combat audio · Action and reloads | False
+arcade-revolver-prop-cylinder-swings-open | 0.61 | REC | Combat audio · Action and reloads | False
+arcade-ricochet-on-hanging-steel-panel | 0.94 | REC | Combat audio · Surfaces and energy | False
+arcade-rifle-gravel-pit-single-report | 0.94 | REC | Combat audio · Reports by perspective | False
+arcade-rifle-report-heard-through-car-glass | 0.72 | REC | Combat audio · Reports by perspective | False
+arcade-rocket-camera-pass-and-tail | 1.94 | REC | Cinematic flight cues | False
+arcade-rocket-flypast-beyond-a-concrete-wall | 1.94 | REC | Cinematic flight cues | False
+arcade-rocket-open-air-departure | 1.94 | REC | Cinematic flight cues | False
+arcade-round-snaps-through-old-plywood | 0.63 | REC | Combat audio · Surfaces and energy | False
+arcade-round-zip-into-soft-riverbank | 0.7 | REC | Combat audio · Surfaces and energy | False
+arcade-scatter-blast | 0.32 | REC | Game Combat · Reports & Actions | False
+arcade-scattergun-distant-yard-echo | 1.31 | REC | Combat audio · Arcade reports | False
+arcade-scattergun-exterior-short-barrel | 0.74 | REC | Combat audio · Reports by perspective | False
+arcade-scattergun-narrow-tile-room | 0.98 | REC | Combat audio · Arcade reports | False
+arcade-sentry-thump-heard-inside-a-vehicle | 0.9 | REC | Combat audio · Arcade reports | False
+arcade-sidearm-dry-paper-target-report | 0.44 | REC | Combat audio · Reports by perspective | False
+arcade-sidearm-pop | 0.16 | REC | Game Combat · Reports & Actions | False
+arcade-supersonic-pass-camera-pass-and-tail | 1.94 | REC | Cinematic flight cues | False
+arcade-supersonic-pass-flypast-beyond-a-concrete-wall | 1.94 | REC | Cinematic flight cues | False
+arcade-supersonic-pass-open-air-departure | 1.94 | REC | Cinematic flight cues | False
+arcade-tracer-whiz-camera-pass-and-tail | 1.94 | REC | Cinematic flight cues | False
+arcade-tracer-whiz-flypast-beyond-a-concrete-wall | 1.94 | REC | Cinematic flight cues | False
+arcade-tracer-whiz-open-air-departure | 1.94 | REC | Cinematic flight cues | False
+arcade-training-round-chips-brick | 0.77 | REC | Combat audio · Surfaces and energy | False
+armored-arcade-cannon-low-report-and-hull-ring | 1.5 | REC | Combat audio · Arcade reports | False
+armored-crawler-brakes-and-hull-settles | 2.42 | REC | Tracked · Movement and hull | False
+armored-crawler-gravel-creep-loop | 5.1 | REC | Tracked · Movement and hull | True
+armored-crawler-metal-deck-loop | 4.95 | REC | Tracked · Movement and hull | True
+armored-crawler-shallow-mud-loop | 5.4 | REC | Tracked · Movement and hull | True
+armored-crawler-slow-pivot-on-stone | 2.73 | REC | Tracked · Movement and hull | False
+armored-drive-sprocket-under-strain | 2.13 | REC | Tracked · Movement and hull | False
+armored-elevation-motor-free-play | 1.88 | REC | Tracked · Movement and hull | False
+armored-hatch-latch-dogs-engage | 0.88 | REC | Tracked · Movement and hull | False
+armored-interior-floorplate-shiver-loop | 4.4 | REC | Tracked · Movement and hull | True
+armored-suspension-pressure-bleed | 1.77 | REC | Tracked · Movement and hull | False
+armored-target-defeated-panel-latch | 0.309 | REC | Feedback · Elimination and combat | False
+armored-track-tensioner-snaps-once | 0.69 | REC | Tracked · Movement and hull | False
+beam-cutter-strike | 0.34 | syn | Sci-Fi · Devices & Energy | False
+boat-rub-rail-bumps-dock-then-recoils | 1.2 | REC | Propulsion · Watercraft | False
+breakers-beneath-a-timber-jetty-constant-movement-loop | 6.95 | REC | Field ambiences — water | True
+breakers-beneath-a-timber-jetty-gentle-laps-loop | 6.83 | REC | Field ambiences — water | True
+breakers-beneath-a-timber-jetty-water-receding | 4.75 | REC | Field ambiences — water | False
+breakers-beneath-a-timber-jetty-water-surging-in | 4.63 | REC | Field ambiences — water | False
+brick-surface-hit-by-arcade-projectile | 0.51 | REC | Game Combat · Arcade scenes | False
+bright-energy-impact-on-armor | 0.92 | REC | Game Combat · Arcade scenes | False
+broken-relay-chatters-then-dies | 1.34 | syn | Sci-fi · Systems and anomalies | False
+bubbles-rising-beside-a-submerged-wall-constant-movement-loop | 6.67 | REC | Field ambiences — water | True
+bubbles-rising-beside-a-submerged-wall-gentle-laps-loop | 6.55 | REC | Field ambiences — water | True
+bubbles-rising-beside-a-submerged-wall-water-receding | 4.44 | REC | Field ambiences — water | False
+bubbles-rising-beside-a-submerged-wall-water-surging-in | 4.32 | REC | Field ambiences — water | False
+burned-out-car-hull-blast-followed-by-falling-debris | 2.47 | REC | Field explosions and breakage | False
+burned-out-car-hull-muffled-blast-through-cover | 1.67 | REC | Field explosions and breakage | False
+burned-out-car-hull-single-concussive-blast | 1.8 | REC | Field explosions and breakage | False
+burned-out-car-hull-two-stage-pressure-burst | 2.315 | REC | Field explosions and breakage | False
+cabin-docking-magnet-connects | 0.92 | syn | Space · Fictional hardware | False
+cabin-docking-magnet-loses-power | 1.21 | syn | Space · Fictional hardware | False
+cabover-delivery-diesel-lift-for-descent | 2.02 | REC | Propulsion · Road and machinery | False
+camera-face-focus-confirm | 0.46 | syn | Tech · Devices and demos | False
+canvas-pack-flap-search | 0.9 | REC | Foley · Hands and equipment | False
+canvas-pack-shoulder-lift | 0.59 | REC | Foley · Hands and equipment | False
+capacitor-bleed-valve-open | 0.83 | syn | Sci-fi · Systems and anomalies | False
+capacitor-charge-up | 1.3 | syn | Sci-fi | False
+card-reveal-flips-into-focus | 0.184 | REC | Interface · Tactile decisions | False
+cargo-drone-net-release | 1.15 | REC | Sci-fi · Systems and anomalies | False
+car-indicator-relay-loop | 2.48 | syn | Vehicles · Cabin | True
+car-pothole-thump | 0.49 | syn | Vehicles · Driving | False
+car-power-window-down | 1.89 | REC | Vehicles · Cabin | False
+car-power-window-up | 3.87 | REC | Vehicles · Cabin | False
+ceramic-shield-frame-connects | 0.92 | syn | Space · Fictional hardware | False
+ceramic-shield-frame-loses-power | 1.21 | syn | Space · Fictional hardware | False
+cinematic-chapter-card-thump | 1.55 | syn | Creator · Reveals and transitions | False
+clipped-energy-shot-in-a-tunnel | 1.29 | REC | Game Combat · Arcade scenes | False
+close-concussion-wave | 0.57 | REC | Game Combat · Blasts & Debris | False
+club-racer-hatchback-braking-zone-lift-off | 1.7 | REC | Propulsion · Road and machinery | False
+club-racer-hatchback-full-power-pit-wall-departure | 2.69 | REC | Propulsion · Road and machinery | False
+coastal-floatplane-at-low-power-loop | 9 | REC | Aviation · Airframes and airfields | True
+coastal-floatplane-power-down | 3.97 | REC | Aviation · Airframes and airfields | False
+commuter-sedan-suburban-cruise-loop | 3.05 | REC | Propulsion · Road and machinery | True
+commuter-turboprop-at-low-power-loop | 9 | REC | Aviation · Airframes and airfields | True
+commuter-turboprop-cabin-bulkhead-drone-loop | 3.27 | REC | Propulsion · Aircraft and airfields | True
+commuter-turboprop-power-down | 4.12 | REC | Aviation · Airframes and airfields | False
+commuter-turboprop-runway-power-application | 2.61 | REC | Propulsion · Aircraft and airfields | False
+commuter-turboprop-two-power-checks | 2.84 | REC | Propulsion · Aircraft and airfields | False
+compact-arcade-pistol-dry-snap | 0.39 | REC | Combat audio · Arcade reports | False
+compact-arcade-pistol-through-a-closed-doorway | 0.61 | REC | Combat audio · Arcade reports | False
+coolant-pump-bank-loses-power | 1.21 | syn | Space · Fictional hardware | False
+cow-lifts-muzzle-from-feed | 3.134 | REC | Wildlife · Field performances | False
+crafting-bench-socket-hover | 0.09 | REC | Tactile feedback · crafting bench | False
+crossplane-v8-muscle-coupe-braking-zone-lift-off | 1.66 | REC | Propulsion · Road and machinery | False
+crossplane-v8-muscle-coupe-full-power-pit-wall-departure | 2.63 | REC | Propulsion · Road and machinery | False
+current-beneath-a-moored-hull-constant-movement-loop | 7.68 | REC | Field ambiences — water | True
+current-beneath-a-moored-hull-gentle-laps-loop | 7.56 | REC | Field ambiences — water | True
+current-beneath-a-moored-hull-water-receding | 5.58 | REC | Field ambiences — water | False
+current-beneath-a-moored-hull-water-surging-in | 5.46 | REC | Field ambiences — water | False
+damped-arcade-sidearm-close-dry-report | 1.13 | REC | Field reports and reflections | False
+damped-arcade-sidearm-heard-through-a-booth-window | 1.13 | REC | Field reports and reflections | False
+damped-arcade-sidearm-pair-across-a-loading-court | 1.483 | REC | Field reports and reflections | False
+damped-arcade-sidearm-return-from-a-quarry-wall | 1.8 | REC | Field reports and reflections | False
+decommissioned-conduit-arc | 1.27 | REC | Sci-fi · Systems and anomalies | False
+deep-habitat-air-mixer-loses-power | 1.21 | syn | Space · Fictional hardware | False
+dispatch-terminal-jobs-scan | 0.279 | REC | Tactile feedback · dispatch terminal | False
+dispatch-terminal-ticket-focus | 0.09 | REC | Tactile feedback · dispatch terminal | False
+distant-supersonic-boom-across-open-country | 2.73 | REC | Flight · Supersonic and airframe | False
+drone-crossing-behind-a-wall | 4.5 | REC | Flight · Rotors and props | False
+drone-docked-charge-contact | 0.92 | REC | Sci-fi · Systems and anomalies | False
+drone-landing-gear-deploy | 1.28 | REC | Sci-fi · Systems and anomalies | False
+drone-motor-arms-click | 0.76 | REC | Flight · Rotors and props | False
+dry-rope-drawn-over-a-beam | 1.14 | REC | World Foley · Materials at work | False
+ducted-fan-scout-lifts-into-transit | 3.73 | REC | Aviation · Flight and ground detail | False
+electrical-arc-loop | 3.4 | syn | Sci-Fi · Devices & Energy | True
+electrical-arc-snap | 0.59 | syn | Sci-Fi · Devices & Energy | False
+electric-car-initial-pullaway | 4.9 | REC | Auto · Engines and passes | False
+electric-car-pullaway | 2.45 | syn | Vehicles · Engines | False
+electric-car-reverse | 2.18 | syn | Vehicles · Engines | False
+electric-delivery-van-accelerator-release | 1.74 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-approach-to-a-pedestrian-crossing | 2.98 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-curb-idle-loop | 2.35 | REC | Propulsion · Road and machinery | True
+electric-delivery-van-driveaway-down-the-block | 2.75 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-driver-easing-through-two-gaps | 2.41 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-rolling-stop-at-curb | 2.46 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-suburban-cruise-loop | 3.08 | REC | Propulsion · Road and machinery | True
+electric-delivery-van-traffic-light-pullaway | 2.2 | REC | Propulsion · Road and machinery | False
+electric-delivery-van-uphill-motor-load-loop | 2.58 | REC | Propulsion · Road and machinery | True
+electric-delivery-van-windows-up-cabin-cruise-loop | 2.77 | REC | Propulsion · Road and machinery | True
+electric-hydrofoil-rises-on-lift | 3.6 | REC | Maritime · Motors and deck | False
+electric-metro-arriving-under-a-roof | 5.2 | REC | Transit · Stations and rail motion | False
+electric-metro-door-shuts-into-seal | 1.42 | REC | Transit · Stations and rail motion | False
+electric-metro-door-slides-open | 1.69 | REC | Transit · Stations and rail motion | False
+electric-metro-door-unlatches | 0.91 | REC | Transit · Stations and rail motion | False
+electric-metro-far-side-of-street-loop | 9 | REC | Transit · Stations and rail motion | True
+electric-metro-rattle-between-cars-loop | 9 | REC | Transit · Stations and rail motion | True
+electric-metro-release-of-air-at-a-gate | 2.3 | REC | Transit · Stations and rail motion | False
+electric-metro-rolling-off-a-platform | 5.6 | REC | Transit · Stations and rail motion | False
+electric-mirror-folding | 1.37 | REC | Auto · Cabin controls | False
+electric-taxi-low-speed-cabin-coast-loop | 5.2 | REC | Powertrain · Road engines | True
+empty-market-arcade-blast-followed-by-falling-debris | 2.47 | REC | Field explosions and breakage | False
+empty-market-arcade-muffled-blast-through-cover | 1.67 | REC | Field explosions and breakage | False
+empty-market-arcade-single-concussive-blast | 1.8 | REC | Field explosions and breakage | False
+empty-market-arcade-two-stage-pressure-burst | 2.288 | REC | Field explosions and breakage | False
+energy-blade-hum-loop | 6.4 | syn | Sci-fi | True
+energy-blade-ignite | 0.86 | syn | Sci-fi | False
+energy-blade-swing | 0.66 | syn | Sci-fi | False
+energy-cell-seating | 0.3 | REC | Game Combat · Reports & Actions | False
+energy-rifle-empty-cell-release | 0.55 | REC | Combat audio · Action and reloads | False
+energy-rifle-hard-cell-reload-snap | 0.81 | REC | Combat audio · Action and reloads | False
+energy-shield-block | 0.54 | REC | Sci-Fi · Devices & Energy | False
+energy-shield-collapse | 0.73 | REC | Sci-Fi · Devices & Energy | False
+energy-shield-direct-body-impact | 0.81 | syn | Combat audio · Surfaces and energy | False
+energy-shield-light-grazing-contact | 0.57 | syn | Combat audio · Surfaces and energy | False
+energy-shield-overload-collapse | 1.67 | REC | Combat audio · Surfaces and energy | False
+equipment-wheel-slot-focus | 0.09 | REC | Tactile feedback · equipment wheel | False
+fabric-barrier-hit-by-arcade-projectile | 0.52 | REC | Game Combat · Arcade scenes | False
+farm-diesel-pickup-lift-for-descent | 2.04 | REC | Propulsion · Road and machinery | False
+fast-jet-climbout | 7.9 | REC | Flight · Jet engines | False
+fictional-arc-blade-emergency-power-down | 1.2 | REC | Combat audio · Surfaces and energy | False
+fictional-coil-bolt-camera-pass-and-tail | 1.94 | REC | Cinematic flight cues | False
+fictional-coil-bolt-flypast-beyond-a-concrete-wall | 1.94 | REC | Cinematic flight cues | False
+fictional-coil-bolt-open-air-departure | 1.94 | REC | Cinematic flight cues | False
+field-journal-margin-hover | 0.09 | REC | Tactile feedback · field journal | False
+field-journal-ribbon-lift | 0.166 | REC | Tactile feedback · field journal | False
+field-journal-thumb-through | 0.319 | REC | Tactile feedback · field journal | False
+field-satchel-pocket-focus | 0.09 | REC | Tactile feedback · field satchel | False
+field-satchel-pockets-search | 0.347 | REC | Tactile feedback · field satchel | False
+flash-charge-explosion-empty-corridor | 1.62 | REC | Destruction · Pressure and explosions | False
+forklift-lift-under-a-pallet | 3.6 | REC | Utility · Motorcycles and plant | False
+forklift-valve-spool-shuts-off | 0.9 | REC | Utility · Motorcycles and plant | False
+frogs-subside-after-a-splash | 2.842 | REC | Wildlife · Field performances | False
+geese-lift-from-shallow-water | 2.042 | REC | Wildlife · Field performances | False
+geyser-lifts-then-rains-back | 6.2 | REC | Physics · Water, weather and impacts | False
+glass-fiber-hull-idling-against-chop-loop | 5.2 | REC | Maritime · Motors and deck | True
+glasshouse-gate-lifted-clear | 1.19 | REC | Foley · Hands and equipment | False
+greenhouse-timer-zone-focus | 0.09 | REC | Tactile feedback · greenhouse timer | False
+greenhouse-timer-zones-scan | 0.317 | REC | Tactile feedback · greenhouse timer | False
+grizzly-grumbles-under-brush | 2.731 | REC | Wildlife · Field performances | False
+ground-crew-jet-ignition-interior-wash | 3.58 | REC | Flight · Supersonic and airframe | False
+guided-arcade-propulsion-cuts-then-fades | 1.29 | syn | Flight · Launch and flyby | False
+harbor-helm-heading-scan | 0.323 | REC | Tactile feedback · harbor helm | False
+harbor-helm-station-focus | 0.09 | REC | Tactile feedback · harbor helm | False
+hard-shell-energy-cell-cracks-loose | 0.66 | REC | Combat audio · Mechanisms and gear | False
+hardware-mains-relay-power-off | 1.18 | REC | Tech · Devices and demos | False
+hardwood-panel-hit-by-arcade-projectile | 0.54 | REC | Game Combat · Arcade scenes | False
+healing-spell-bloom | 0.83 | syn | Fantasy · Spells & Pickups | False
+heavy-arcade-energy-report | 1.19 | syn | Game Combat · Arcade scenes | False
+heavy-diesel-work-truck-outside-power-hold-loop | 5.02 | REC | Vehicles · Load and close mechanisms | True
+heavy-jet-low-doppler-sweep | 3.41 | REC | Flight · Supersonic and airframe | False
+heavy-truck-pneumatic-brake-seat | 1.62 | REC | Vehicles · Load and close mechanisms | False
+helicopter-hover-beyond-a-ridge-loop | 8 | REC | Flight · Rotors and props | True
+helicopter-rotor-steady-emitter | 4.03 | REC | None | True
+helicopter-tail-rotor-high-blade-flutter-loop | 5.1 | REC | Aviation · Flight and ground detail | True
+high-altitude-jet-whistle-crossing | 3.7 | REC | Flight · Supersonic and airframe | False
+high-jet-contrail-distant-loop | 6.1 | REC | Aviation · Flight and ground detail | True
+hive-lid-lifted-to-a-swarm | 3.092 | REC | Wildlife · Field performances | False
+hologram-scan-ping | 0.4 | syn | Sci-Fi · Devices & Energy | False
+hybrid-performance-berlinetta-braking-zone-lift-off | 1.63 | REC | Propulsion · Road and machinery | False
+hybrid-performance-berlinetta-full-power-pit-wall-departure | 2.57 | REC | Propulsion · Road and machinery | False
+indoor-concussion-blast | 1.87 | REC | Destruction · Pressure and explosions | False
+industrial-forklift-key-start-close | 2.15 | REC | Utility · Motorcycles and plant | False
+interceptor-turbofan-dry-thrust-cruise-loop | 4.67 | REC | Propulsion · Aircraft and airfields | True
+interceptor-turbofan-rollout-to-taxi-power | 3.72 | REC | Propulsion · Aircraft and airfields | False
+interceptor-turbofan-turbine-spool-to-takeoff | 3.33 | REC | Propulsion · Aircraft and airfields | False
+interceptor-turbofan-two-thrust-surges | 3.64 | REC | Propulsion · Aircraft and airfields | False
+inventory-item-lift | 0.154 | syn | Interface · Inventory & Rewards | False
+inventory-magnet-seat | 0.189 | REC | Tactile menus | False
+isolated-shield-projector-startup | 1.43 | syn | Sci-fi · Systems and anomalies | False
+jet-cabin-cruise-loop | 8 | REC | Flight · Jet engines | True
+jet-engine-shutoff-downwind | 5.4 | REC | Flight · Jet engines | False
+jet-exhaust-ripples-loose-safety-flag | 2.27 | REC | Propulsion · Aircraft and airfields | False
+jet-flyover-from-a-parking-deck | 7.6 | REC | Flight · Jet engines | False
+jet-interior-takeoff-rumble | 6.4 | REC | Flight · Jet engines | False
+jet-pass-overhead | 3.64 | REC | Flight · Supersonic and airframe | False
+jet-taxi-past-the-ramp | 6.6 | REC | Flight · Jet engines | False
+jet-transonic-gust-and-pressure-buffet | 2.12 | syn | Flight · Supersonic and airframe | False
+jet-turbine-ignition-from-ramp | 7.2 | REC | Flight · Jet engines | False
+jet-warm-idle-on-ramp-loop | 8 | REC | Flight · Jet engines | True
+kitchen-kettle-lid-lift-and-pivot | 0.82 | REC | Props · Everyday equipment | False
+lens-hood-bayonet-click | 0.62 | REC | Creator · Camera and practicals | False
+lens-ring-short-focus-turn | 0.67 | REC | Creator · Camera and practicals | False
+lifting-a-beet-from-packed-clay | 0.76 | REC | Farm · Fieldwork | False
+lifting-a-bread-pan-onto-a-rack | 0.89 | REC | Farm · Homestead production | False
+lifting-a-clay-cup-off-a-saucer | 0.61 | REC | Farm · Homestead production | False
+lifting-a-potato-fork-load | 0.98 | REC | Farm · Fieldwork | False
+lifting-a-row-cover | 0.97 | REC | Farm · Fieldwork | False
+light-jet-taxi-thrust-loop | 4.15 | REC | None | True
+loadout-card-card-lift | 0.17 | REC | Tactile feedback · loadout card | False
+loadout-card-corner-focus | 0.09 | REC | Tactile feedback · loadout card | False
+long-haul-road-tractor-arterial-road-cruise-loop | 3.66 | REC | Propulsion · Road and machinery | True
+long-haul-road-tractor-closed-cab-highway-loop | 3.29 | REC | Propulsion · Road and machinery | True
+long-haul-road-tractor-departure-past-weigh-station | 3.27 | REC | Propulsion · Road and machinery | False
+long-haul-road-tractor-ease-into-loading-bay | 2.92 | REC | Propulsion · Road and machinery | False
+long-haul-road-tractor-lift-for-descent | 2.07 | REC | Propulsion · Road and machinery | False
+long-haul-road-tractor-loaded-junction-pullaway | 2.62 | REC | Propulsion · Road and machinery | False
+long-haul-road-tractor-loading-bay-idle-loop | 2.79 | REC | Propulsion · Road and machinery | True
+long-haul-road-tractor-trailer-grade-pull-loop | 3.06 | REC | Propulsion · Road and machinery | True
+long-haul-road-tractor-truck-stop-entrance-approach | 3.54 | REC | Propulsion · Road and machinery | False
+long-haul-road-tractor-two-low-gear-pulls | 2.86 | REC | Propulsion · Road and machinery | False
+loose-plank-lowered-onto-beam | 0.77 | REC | World Foley · Materials at work | False
+low-health-heartbeat-loop | 3.2 | syn | Studio originals · Footsteps & UI | True
+low-jet-downwash-churns-the-inlet | 5.6 | REC | Physics · Water, weather and impacts | False
+low-orbit-recovery-beacon-loses-power | 1.21 | syn | Space · Fictional hardware | False
+macro-zoom-in-focus | 0.78 | syn | Creator · Reveals and transitions | False
+magnetic-rail-ping | 0.4 | syn | Sci-Fi · Devices & Energy | False
+magnetic-sheath-heavy-blade-draw | 1.11 | REC | Combat audio · Mechanisms and gear | False
+map-table-marker-lift | 0.16 | REC | Tactile feedback · map table | False
+map-table-pin-hover | 0.09 | REC | Tactile feedback · map table | False
+menu-focus-tap | 0.068 | syn | Interface · Navigation | False
+menu-item-lifted-for-dragging | 0.205 | REC | Interface · Tactile decisions | False
+menu-option-focus-microswitch | 0.09 | REC | Feedback · Menu and interaction | False
+micro-gravity-work-lamp-loses-power | 1.21 | syn | Space · Fictional hardware | False
+mix-desk-channel-focus | 0.09 | REC | Tactile feedback · mix desk | False
+mix-desk-channel-scan | 0.289 | REC | Tactile feedback · mix desk | False
+mobile-crane-hydraulic-tension-hold-loop | 3.4 | REC | Utility · Motorcycles and plant | True
+motocross-single-lift-before-a-jump | 1.39 | REC | Propulsion · Road and machinery | False
+mounted-arcade-autocannon-close-dry-report | 1.13 | REC | Field reports and reflections | False
+mounted-arcade-autocannon-heard-through-a-booth-window | 1.13 | REC | Field reports and reflections | False
+mounted-arcade-autocannon-pair-across-a-loading-court | 1.401 | REC | Field reports and reflections | False
+mounted-arcade-autocannon-return-from-a-quarry-wall | 1.8 | REC | Field reports and reflections | False
+mud-slaps-wheel-arch-on-pullaway | 1.15 | REC | Propulsion · Contacts and transitions | False
+open-road-motorcycle-first-power-under-load | 2.4 | REC | Motion · Road and workshop | False
+orchard-tractor-barn-door-approach | 3.42 | REC | Propulsion · Road and machinery | False
+orchard-tractor-closed-tractor-cab-loop | 3.18 | REC | Propulsion · Road and machinery | True
+orchard-tractor-farm-lane-transit-loop | 3.54 | REC | Propulsion · Road and machinery | True
+orchard-tractor-headland-idle-loop | 2.69 | REC | Propulsion · Road and machinery | True
+orchard-tractor-implement-under-load-loop | 2.96 | REC | Propulsion · Road and machinery | True
+orchard-tractor-lift-at-field-edge | 2 | REC | Propulsion · Road and machinery | False
+orchard-tractor-pull-into-the-furrow | 2.53 | REC | Propulsion · Road and machinery | False
+orchard-tractor-settle-at-yard-gate | 2.82 | REC | Propulsion · Road and machinery | False
+orchard-tractor-tractor-receding-across-field | 3.16 | REC | Propulsion · Road and machinery | False
+orchard-tractor-two-short-traction-surges | 2.76 | REC | Propulsion · Road and machinery | False
+padded-knee-lift-off-a-mat | 0.61 | REC | Movement · Everyday actions | False
+paper-parcel-torn-open-at-seam | 0.93 | REC | Foley · Hands and equipment | False
+parcel-set-inside-a-delivery-box | 0.78 | REC | Foley · Hands and equipment | False
+passenger-jet-fade-behind-terminal | 5.6 | REC | Flight · Jet engines | False
+passenger-jet-final-approach | 8.1 | REC | Flight · Jet engines | False
+passenger-jet-overhead-pass | 7.6 | REC | Flight · Jet engines | False
+passenger-turbofan-approach-thrust-reduction | 2.52 | REC | Propulsion · Aircraft and airfields | False
+passenger-turbofan-climb-power-loop | 4.47 | REC | Propulsion · Aircraft and airfields | True
+passenger-turbofan-runway-power-set | 3.19 | REC | Propulsion · Aircraft and airfields | False
+passenger-turbofan-takeoff-thrust-loop | 3.74 | REC | Propulsion · Aircraft and airfields | True
+passenger-turboprop-cabin-power-settles | 5.1 | REC | Flight · Supersonic and airframe | False
+photo-viewfinder-focus-point | 0.09 | REC | Tactile feedback · photo viewfinder | False
+photo-viewfinder-focus-release | 0.15 | REC | Tactile feedback · photo viewfinder | False
+pilot-perspective-turbine-winding-down | 4.2 | REC | Aviation · Flight and ground detail | False
+piston-trainer-aircraft-cabin-bulkhead-drone-loop | 3.31 | REC | Propulsion · Aircraft and airfields | True
+piston-trainer-aircraft-runway-power-application | 2.64 | REC | Propulsion · Aircraft and airfields | False
+piston-trainer-aircraft-two-power-checks | 2.88 | REC | Propulsion · Aircraft and airfields | False
+piston-trainer-at-low-power-loop | 9 | REC | Aviation · Airframes and airfields | True
+piston-trainer-power-down | 3.91 | REC | Aviation · Airframes and airfields | False
+pixel-demo-focus-before-and-after-swap | 1.03 | syn | Creator · Edit punctuation | False
+pixel-demo-focus-last-frame-tail | 1.13 | syn | Creator · Edit punctuation | False
+pixel-demo-focus-short-entry | 0.64 | REC | Creator · Edit punctuation | False
+pixel-demo-focus-split-view-slide | 0.94 | REC | Creator · Edit punctuation | False
+planing-hull-bow-slap-to-spray | 2.8 | REC | Maritime · Motors and deck | False
+plasma-cannon-shot | 1.14 | syn | Sci-fi | False
+plasma-vent-hiss | 0.91 | syn | Sci-Fi · Devices & Energy | False
+pneumatic-arcade-dart-tool-airy-pop | 0.54 | syn | Combat audio · Arcade reports | False
+pneumatic-dart-launch | 0.23 | syn | Game Combat · Reports & Actions | False
+pneumatic-launcher-practice-report | 0.6 | REC | Combat audio · Reports by perspective | False
+portal-snap-closed | 0.76 | REC | Fantasy · Spells & Pickups | False
+portal-unfold | 1.76 | REC | Fantasy · Spells & Pickups | False
+powder-snow-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+power-core-spool-up | 0.82 | syn | Sci-Fi · Devices & Energy | False
+prism-emitter-focus-ring-click | 0.44 | REC | Combat audio · Mechanisms and gear | False
+prism-laser-triple | 0.43 | syn | Sci-Fi · Devices & Energy | False
+prism-repeater-capacitor-charge-loop | 2.87 | syn | Combat audio · Surfaces and energy | True
+prism-repeater-clear-energy-discharge | 0.97 | syn | Combat audio · Surfaces and energy | False
+prism-repeater-depleted-fizzle | 0.72 | syn | Combat audio · Surfaces and energy | False
+pulse-laser-burst | 0.82 | syn | Sci-fi | False
+radar-console-contact-focus | 0.09 | REC | Tactile feedback · radar console | False
+radio-stack-band-scan | 0.325 | REC | Tactile feedback · radio stack | False
+radio-stack-channel-hover | 0.09 | REC | Tactile feedback · radio stack | False
+radio-stack-power-down | 0.256 | REC | Tactile feedback · radio stack | False
+reel-deck-shuttle-search | 0.283 | REC | Tactile feedback · reel deck | False
+regional-jet-at-low-power-loop | 9 | REC | Aviation · Airframes and airfields | True
+regional-jet-coming-to-rest | 4.12 | REC | Aviation · Airframes and airfields | False
+regional-jet-heard-from-inside-a-shelter | 6.09 | REC | Aviation · Airframes and airfields | False
+regional-jet-moving-past-camera | 5.71 | REC | Aviation · Airframes and airfields | False
+regional-jet-power-down | 4.31 | REC | Aviation · Airframes and airfields | False
+regional-jet-start-from-outside | 4.85 | REC | Aviation · Airframes and airfields | False
+relay-panel-brownout-warning | 0.74 | REC | Alerts · Warnings from hardware | False
+remote-greenhouse-regulator-loses-power | 1.21 | syn | Space · Fictional hardware | False
+rescue-helicopter-collective-up-to-hover | 2.88 | REC | Propulsion · Aircraft and airfields | False
+rescue-helicopter-forward-flight-rotor-loop | 4.03 | REC | Propulsion · Aircraft and airfields | True
+rescue-helicopter-ground-idle-rotor-loop | 3.06 | REC | Propulsion · Aircraft and airfields | True
+rescue-helicopter-two-hover-corrections | 3.14 | REC | Propulsion · Aircraft and airfields | False
+research-pod-instrument-door-connects | 0.92 | syn | Space · Fictional hardware | False
+research-pod-instrument-door-loses-power | 1.21 | syn | Space · Fictional hardware | False
+rocket-launch-whoosh | 2.48 | REC | Flight · Launch and flyby | False
+rock-ledge-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+rope-bridge-deck-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+rotary-inspired-sports-coupe-braking-zone-lift-off | 1.64 | REC | Propulsion · Road and machinery | False
+rotary-inspired-sports-coupe-full-power-pit-wall-departure | 2.6 | REC | Propulsion · Road and machinery | False
+rotor-wash-rattles-loose-landing-pad-fence | 2.18 | REC | Propulsion · Aircraft and airfields | False
+rotor-wash-strikes-grass-beside-pad | 2.44 | REC | Propulsion · Aircraft and airfields | False
+rubber-wiper-blade-lifting-off-glass | 0.87 | REC | Auto · Cabin controls | False
+sailplane-crosswind-lift | 5.4 | REC | Aviation · Airframes and airfields | False
+scanner-focus-acquired | 0.78 | syn | Sci-fi · Systems and anomalies | False
+scanner-partial-detection | 0.73 | syn | Sci-fi · Systems and anomalies | False
+scanner-target-beyond-range | 0.77 | syn | Sci-fi · Systems and anomalies | False
+sci-fi-barricade-power-loss | 1.57 | REC | Game Combat · Arcade scenes | False
+sci-fi-coil-carbine-close-dry-report | 1.13 | REC | Field reports and reflections | False
+sci-fi-coil-carbine-heard-through-a-booth-window | 1.13 | REC | Field reports and reflections | False
+sci-fi-coil-carbine-pair-across-a-loading-court | 1.347 | REC | Field reports and reflections | False
+sci-fi-coil-carbine-return-from-a-quarry-wall | 1.8 | REC | Field reports and reflections | False
+scoreboard-flag-lift | 0.172 | REC | Tactile feedback · scoreboard flag | False
+scoreboard-row-focus | 0.09 | REC | Tactile feedback · scoreboard row | False
+score-relay-assist-tap | 0.122 | REC | Tactile feedback · score relay | False
+score-relay-chain-count | 0.299 | REC | Tactile feedback · score relay | False
+score-relay-denied-hit | 0.11 | REC | Tactile feedback · score relay | False
+score-relay-elimination-confirm | 0.18 | REC | Tactile feedback · score relay | False
+score-relay-hit-tick | 0.09 | REC | Tactile feedback · score relay | False
+score-relay-objective-secured | 0.246 | REC | Tactile feedback · score relay | False
+score-relay-round-end | 0.245 | REC | Tactile feedback · score relay | False
+score-relay-streak-release | 0.159 | REC | Tactile feedback · score relay | False
+security-submachine-gun-close-dry-report | 1.13 | REC | Field reports and reflections | False
+security-submachine-gun-heard-through-a-booth-window | 1.13 | REC | Field reports and reflections | False
+security-submachine-gun-pair-across-a-loading-court | 1.249 | REC | Field reports and reflections | False
+security-submachine-gun-return-from-a-quarry-wall | 1.8 | REC | Field reports and reflections | False
+settings-focus-felt-tick | 0.059 | REC | Tactile menus | False
+settings-subtab-porcelain-tip | 0.098 | REC | Tactile menus | False
+shield-power-cycling-loop | 9 | syn | Sci-fi · Systems and anomalies | True
+shingle-waterline-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+short-zoom-out-whoosh | 0.85 | syn | Creator · Reveals and transitions | False
+single-casing-lands-on-ceramic-subway-tile | 1.14 | REC | Casing and surface foley | False
+single-casing-lands-on-power-floated-concrete | 1.14 | REC | Casing and surface foley | False
+small-drone-close-hover-loop | 8 | REC | Flight · Rotors and props | True
+small-drone-landing-and-power-down | 7.7 | REC | Flight · Rotors and props | False
+small-drone-liftoff | 5.3 | REC | Flight · Rotors and props | False
+small-electric-cart-on-courtyard-pavers-loop | 9 | REC | Vehicles · Traction and work | True
+small-tank-like-arcade-hull-rupture | 2.1 | REC | Game Combat · Arcade scenes | False
+soft-servo-work-arm-connects | 0.92 | syn | Space · Fictional hardware | False
+soft-servo-work-arm-loses-power | 1.21 | syn | Space · Fictional hardware | False
+sonic-boom-doublet-over-open-water | 4.6 | REC | Physics · Water, weather and impacts | False
+spent-brass-spills-from-a-pouch-on-ceramic-subway-tile | 1.63 | REC | Casing and surface foley | False
+spent-brass-spills-from-a-pouch-on-power-floated-concrete | 1.63 | REC | Casing and surface foley | False
+stable-feed-lid-lift | 1.04 | REC | Farm · Stable and livestock | False
+station-maintenance-relay-connects | 0.92 | syn | Space · Fictional hardware | False
+station-maintenance-relay-loses-power | 1.21 | syn | Space · Fictional hardware | False
+step-down-from-a-tractor-cab | 1.05 | REC | Movement · Everyday actions | False
+stone-archway-concussion | 2.05 | syn | Game Combat · Arcade scenes | False
+subway-distant-blast | 3.9 | REC | Destruction · Pressure and explosions | False
+subway-passing-under-bridge | 8.9 | REC | Transit · Rail and platforms | False
+supercharged-coupe-cabin-load-rise | 2.4 | REC | Powertrain · Road engines | False
+supersonic-boom-above-coastal-cliffs | 2.84 | REC | Flight · Supersonic and airframe | False
+supersonic-boom-heard-from-cockpit-cabin | 1.83 | REC | Flight · Supersonic and airframe | False
+supersonic-boom-through-a-hangar-wall | 1.96 | REC | Flight · Supersonic and airframe | False
+supersonic-style-fictional-jet-departure | 4.8 | REC | Aviation · Flight and ground detail | False
+survey-drone-bay-connects | 0.92 | syn | Space · Fictional hardware | False
+survey-drone-bay-loses-power | 1.21 | REC | Space · Fictional hardware | False
+survey-quadcopter-cut-thrust-for-descent | 1.7 | REC | Propulsion · Aircraft and airfields | False
+survey-quadcopter-full-climb-rotor-loop | 2.52 | REC | Propulsion · Aircraft and airfields | True
+tab-focus-with-felt-travel | 0.099 | REC | Interface · Tactile decisions | False
+tactile-suit-wrist-module-loses-power | 1.21 | syn | Space · Fictional hardware | False
+thin-arcade-energy-report-under-an-eave | 0.94 | syn | Game Combat · Arcade scenes | False
+thin-ice-crust-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+thin-shield-dissolve | 1.16 | syn | Sci-fi · Systems and anomalies | False
+thumb-on-a-privacy-latch | 0.335 | REC | Foley · Hands and equipment | False
+tool-drawer-rummage-and-lift | 1.112 | REC | Foley · Hands and equipment | False
+tracked-recovery-tractor-approach-to-loading-apron | 3.02 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-drive-disengages | 1.76 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-ease-to-loading-line | 2.49 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-leave-concrete-loading-apron | 2.78 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-loaded-drive-loop | 2.61 | REC | Propulsion · Road and machinery | True
+tracked-recovery-tractor-operator-seat-vibration-loop | 2.8 | REC | Propulsion · Road and machinery | True
+tracked-recovery-tractor-take-up-a-heavy-load | 2.23 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-two-short-positioning-moves | 2.43 | REC | Propulsion · Road and machinery | False
+tracked-recovery-tractor-worksite-standstill-loop | 2.37 | REC | Propulsion · Road and machinery | True
+tracked-recovery-tractor-yard-transit-loop | 3.12 | REC | Propulsion · Road and machinery | True
+tractor-beam-grab | 0.75 | syn | Sci-Fi · Devices & Energy | False
+tractor-clutch-take-up | 1.41 | REC | Vehicles · Traction and work | False
+tractor-diesel-idle-loop | 3.1834467 | REC | Vehicles · Engines | True
+tractor-diesel-ignition | 2.13 | REC | Vehicles · Engines | False
+tractor-diesel-pullaway | 2.89 | REC | Vehicles · Engines | False
+tractor-diesel-steady-emitter | 3.54 | REC | None | True
+tractor-hitch-pin-dropped-into-hole | 0.63 | REC | Vehicles · Traction and work | False
+tractor-hydraulic-lift-lowering | 1.36 | REC | Vehicles · Traction and work | False
+tractor-hydraulic-lift-raising | 1.55 | REC | Vehicles · Traction and work | False
+tractor-idling-from-inside-the-cab-loop | 9 | REC | Vehicles · Traction and work | True
+tractor-maneuvering-past-a-barn | 3.83 | REC | Vehicles · Traction and work | False
+tractor-reverse-creep-loop | 9 | REC | Vehicles · Traction and work | True
+tractor-rolling-slowly-on-soft-soil | 2.33 | REC | Vehicles · Traction and work | False
+truck-tailgate-lift-and-close | 1.27 | REC | Vehicles · Traction and work | False
+turbo-straight-six-rally-car-braking-zone-lift-off | 1.68 | REC | Propulsion · Road and machinery | False
+turbo-straight-six-rally-car-full-power-pit-wall-departure | 2.66 | REC | Propulsion · Road and machinery | False
+twin-spool-turbine-warm-idle-loop | 4.8 | REC | Aviation · Flight and ground detail | True
+two-casings-tumble-apart-on-ceramic-subway-tile | 1.415 | REC | Casing and surface foley | False
+two-casings-tumble-apart-on-power-floated-concrete | 1.397 | REC | Casing and surface foley | False
+undertray-scrapes-over-a-speed-hump | 0.87 | REC | Propulsion · Contacts and transitions | False
+utensil-lifted-from-a-stack | 0.452 | REC | Foley · Hands and equipment | False
+v10-inspired-gt-braking-zone-lift-off | 1.63 | REC | Propulsion · Road and machinery | False
+v10-inspired-gt-full-power-pit-wall-departure | 2.57 | REC | Propulsion · Road and machinery | False
+v12-inspired-touring-coupe-braking-zone-lift-off | 1.64 | REC | Propulsion · Road and machinery | False
+v12-inspired-touring-coupe-full-power-pit-wall-departure | 2.6 | REC | Propulsion · Road and machinery | False
+vehicle-hull-explosion-with-loose-panels | 2.9 | REC | Destruction · Pressure and explosions | False
+vintage-runabout-first-power-under-load | 2.4 | REC | Motion · Road and workshop | False
+wet-ground-hit-by-arcade-projectile | 0.64 | REC | Game Combat · Arcade scenes | False
+wet-ladder-rung-foot-lifts-free | 0.81 | REC | Movement · Gear and unusual surfaces | False
+wet-rope-coil-dropped-onto-boards | 0.75 | REC | World Foley · Materials at work | False
+wheel-arch-throws-a-sheet-of-spray | 3.2 | REC | Physics · Water, weather and impacts | False
+wood-case-tray-lifted-clear | 1.11 | REC | Foley · Hands and equipment | False
+workshop-electric-utility-cart-approaching-slowly-loop | 9 | REC | Motion · Road and workshop | True
+workshop-electric-utility-cart-brake-and-settle | 1.87 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-coming-out-of-a-garage | 4.39 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-first-power-under-load | 2.4 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-over-a-short-raised-joint | 1.43 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-passing-behind-a-wall | 4.92 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-passing-on-loose-ground | 4.81 | REC | Motion · Road and workshop | False
+workshop-electric-utility-cart-tiny-gear-or-ratchet-adjustment | 0.76 | REC | Motion · Road and workshop | False
+workshop-panel-fixture-focus | 0.09 | REC | Tactile feedback · workshop panel | False

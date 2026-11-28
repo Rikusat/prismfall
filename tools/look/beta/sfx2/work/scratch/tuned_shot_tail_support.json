@@ -1,0 +1,168 @@
+{
+ "A": {
+  "intent": "盾が崩れる録音（澄んで消える所）+ 澄んだ鳴りの余韻（1900 Hz・非整数比）+ まばらな光の粒 + 低い支え 190→120 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "energy-shield-collapse",
+    "trim_ms": [
+     150,
+     540
+    ],
+    "decay_ms": 53.0,
+    "gain_db": -7.75
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 1900,
+    "ratios": [
+     1.0,
+     1.5,
+     2.24,
+     3.02
+    ],
+    "decay_ms": 218.0,
+    "len_ms": 380,
+    "spread": 0.03,
+    "gain_db": -19.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 110,
+    "band": [
+     3000,
+     9500
+    ],
+    "decay_ms": 144.0,
+    "len_ms": 360,
+    "gain_db": -8.75
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 190,
+    "f1": 120,
+    "len_ms": 360,
+    "curve": 0.9,
+    "amp": "down",
+    "gain_db": -24.0
+   }
+  ],
+  "room": {
+   "t60_ms": 340.0,
+   "wet_db": -7.75,
+   "pre_ms": 8,
+   "hpf": 500,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -17.5,
+   "len_ms": 380,
+   "gate_tail_ms": 60,
+   "drive": 0.8
+  }
+ },
+ "B": {
+  "intent": "ガラスの粒が散る録音 + 沈んでいく澄んだ唸り 520→250 Hz + 低い支え 170→115 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "arcade-glass-cluster-scattering",
+    "trim_ms": [
+     120,
+     500
+    ],
+    "decay_ms": 235.0,
+    "gain_db": -6.25
+   },
+   {
+    "role": "top",
+    "syn": "whine",
+    "f0": 520,
+    "f1": 250,
+    "len_ms": 370,
+    "curve": 0.8,
+    "amp": "down",
+    "gain_db": -16.75
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 150,
+    "f1": 95,
+    "len_ms": 360,
+    "curve": 0.9,
+    "amp": "down",
+    "gain_db": -13.0
+   }
+  ],
+  "room": {
+   "t60_ms": 240,
+   "wet_db": -13,
+   "pre_ms": 8,
+   "hpf": 500,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -10,
+   "len_ms": 380,
+   "gate_tail_ms": 60,
+   "drive": 0
+  }
+ },
+ "C": {
+  "intent": "門が閉じる録音（吸い込まれて消える）+ 高い鳴りの余韻（2450 Hz）+ 低い支え 200→130 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "portal-snap-closed",
+    "trim_ms": [
+     180,
+     560
+    ],
+    "decay_ms": 170,
+    "gain_db": -10.0
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 2450,
+    "ratios": [
+     1.0,
+     1.41,
+     2.05,
+     2.77
+    ],
+    "decay_ms": 170,
+    "len_ms": 370,
+    "spread": 0.03,
+    "gain_db": -19.0
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 160,
+    "f1": 100,
+    "len_ms": 360,
+    "curve": 0.9,
+    "amp": "down",
+    "gain_db": -14.0
+   }
+  ],
+  "room": {
+   "t60_ms": 240,
+   "wet_db": -13,
+   "pre_ms": 8,
+   "hpf": 500,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -10,
+   "len_ms": 380,
+   "gate_tail_ms": 60,
+   "drive": 0
+  }
+ }
+}

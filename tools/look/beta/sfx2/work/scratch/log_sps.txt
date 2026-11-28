@@ -1,0 +1,8 @@
+== shot_spin_support A
+   cost 241.93 lufs -27.0 gain -2.4 | low -22.4 sub -32.6 punch -15.1 rise 214.4 t20 50 lowt 50 pure 0.22 sw -0.87 harm 4.3 small -0.6 sub% 3 bright 14.4 b20 7 | 弱い: sub -0.7 low -0.5 bands 1.0 low_hi 3.4 high 5.5 small 6.0
+   round 0 cost 0.000 (3 s)
+   round 1 cost 0.000 (7 s)
+   層の割合（K 重み）: core 24% top 34% body 22% top 19%
+   cost 0.00 lufs -27.0 gain -1.0 | low -21.2 sub -30.9 punch -14.9 rise 214.8 t20 40 lowt 50 pure 0.22 sw -0.87 harm 2.9 small -0.8 sub% 4 bright 14.7 b20 7 | 弱い: bands 1.0 low 1.2 sub 1.4 low_hi 2.2 high 5.2 small 5.4
+shot_spin_support A v0: 0/11 不合格 | 280 ms lufs -27.0 tp -12.5 削り 0.0 足りない 0.0 | low -21.2 sub -30.9 punch -14.9 rise 214.8 t20 40 lowt 50 pure 0.22 sw -0.87 harm 2.9 small -0.8 sub% 4 2-5k 9 >5k 5 bright 14.7 b20 7 o63 -24 o125 -2 flow -28.2
+{"layers": [{"gain_db": -17.5}, {"gain_db": -16.5}, {"gain_db": -17.0}, {"gain_db": -19.0, "decay_ms": 400}], "room": null, "bus": {"harm_db": -10, "len_ms": 280, "gate_tail_ms": 30, "drive": 0}}

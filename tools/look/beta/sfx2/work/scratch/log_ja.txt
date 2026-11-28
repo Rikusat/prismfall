@@ -1,0 +1,8 @@
+== shot_jammer C
+   cost 17.33 lufs -24.9 gain -5.9 | low -20.2 sub -22.8 punch -11.4 rise 1.7 t20 200 lowt 110 pure 0.15 sw -4.49 harm -1.0 small -0.5 sub% 15 bright 37.2 b20 8 | 弱い: low 1.1 punch 1.2 low_hi 1.9 bands 2.0 t20 2.5 high 2.7
+   round 0 cost 0.000 (13 s)
+   round 1 cost 0.000 (26 s)
+   層の割合（K 重み）: core 46% body 19% body 5% top 26% top 4%
+   cost 0.00 lufs -24.9 gain -5.9 | low -20.3 sub -22.9 punch -11.4 rise 1.7 t20 170 lowt 110 pure 0.15 sw -4.49 harm -1.0 small -0.5 sub% 15 bright 37.9 b20 8 | 弱い: t20 1.0 low 1.0 punch 1.2 low_hi 2.0 bands 2.0 high 2.5
+shot_jammer C v0: 0/19 不合格 | 296 ms lufs -24.9 tp -6.4 削り 0.0 足りない 0.0 | low -20.3 sub -22.9 punch -11.4 rise 1.7 t20 170 lowt 110 pure 0.15 sw -4.49 harm -1.0 small -0.5 sub% 15 2-5k 24 >5k 10 bright 37.9 b20 8 o63 -14 o125 -2 depth 56.7 +LU -2.1 flow -25.2
+{"layers": [{"gain_db": -0.5, "decay_ms": 102.5}, {"gain_db": -14.25, "decay_ms": 42.0}, {"gain_db": -12.5, "decay_ms": 27.5}, {"gain_db": -12.5, "decay_ms": 120.0}, {"gain_db": -11.91, "decay_ms": 110.0}], "room": {"t60_ms": 260.0, "wet_db": -9.25, "pre_ms": 7, "hpf": 600, "lpf": 7000}, "bus": {"harm_db": -8.0, "len_ms": 305, "gate_tail_ms": 50, "drive": 0}}

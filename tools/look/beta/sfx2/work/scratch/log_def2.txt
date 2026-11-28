@@ -1,0 +1,7 @@
+== shot_defender B
+   cost 747.23 lufs -22.2 gain 0.5 | low -12.7 sub -14.9 punch -8.4 rise 15.2 t20 170 lowt 190 pure 0.32 sw -1.58 harm -5.6 small -2.7 sub% 48 bright 3.7 b20 8 | 弱い: rise -3.6 low 0.3 small 0.8 t20 1.0 harm 1.4 subpct 1.5
+   round 0 cost 100.355 (15 s)
+   round 1 cost 0.141 (28 s)
+   cost 0.14 lufs -21.9 gain -4.5 | low -12.2 sub -14.5 punch -9.2 rise 2.2 t20 170 lowt 130 pure 0.32 sw -1.58 harm -4.8 small -2.6 sub% 44 bright 3.6 b20 8 | 弱い: low 0.6 small 0.9 t20 1.0 bands 2.0 pure 2.1 subpct 2.2
+shot_defender B v0: 0/20 不合格 | 365 ms lufs -21.9 tp -7.4 削り 0.0 足りない 0.0 | low -12.2 sub -14.5 punch -9.2 rise 2.2 t20 170 lowt 130 pure 0.32 sw -1.58 harm -4.8 small -2.6 sub% 44 2-5k 3 >5k 1 bright 3.6 b20 8 o63 0 o125 -5 depth 68.5 +LU -2.8 flow -14.2
+{"layers": [{"gain_db": -6.5, "decay_ms": 43.0}, {"gain_db": -13.0, "decay_ms": 35.5}, {"gain_db": -25.0, "decay_ms": 160.0}, {"gain_db": -19.5, "decay_ms": 153.0}, {"gain_db": -33.0, "decay_ms": 8.0}], "room": {"t60_ms": 90.0, "wet_db": -13.5, "pre_ms": 9, "hpf": 340, "lpf": 4000}, "bus": {"harm_db": -4.75, "len_ms": 395, "gate_tail_ms": 60, "drive": 1.8}}

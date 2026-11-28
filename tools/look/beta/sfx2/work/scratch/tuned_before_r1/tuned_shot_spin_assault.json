@@ -1,0 +1,172 @@
+{
+ "A": {
+  "intent": "電気の刃の録音（電源の落ちる所）を逆に回して上がり調子に + 太い唸り 86→196 Hz（脈 26 Hz・ざらつき）+ 上の帯の細い唸り",
+  "layers": [
+   {
+    "role": "core",
+    "src": "fictional-arc-blade-emergency-power-down",
+    "rev": true,
+    "trim_ms": [
+     380,
+     700
+    ],
+    "fade_in_ms": 20,
+    "gain_db": -13.75
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 86,
+    "f1": 196,
+    "len_ms": 320,
+    "trem_hz": 26,
+    "trem_depth": 0.35,
+    "noise": 0.18,
+    "band": [
+     500,
+     3500
+    ],
+    "curve": 1.3,
+    "amp": "up",
+    "gain_db": -17.25
+   },
+   {
+    "role": "top",
+    "syn": "whine",
+    "f0": 700,
+    "f1": 1900,
+    "len_ms": 320,
+    "noise": 0.55,
+    "band": [
+     1800,
+     7000
+    ],
+    "curve": 1.5,
+    "amp": "up",
+    "gain_db": -16.62
+   }
+  ],
+  "bus": {
+   "harm_db": -3.0,
+   "len_ms": 320,
+   "gate_tail_ms": 30,
+   "drive": 0
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ },
+ "B": {
+  "intent": "ドローンの充電の接点の録音（満ちていく所）+ 太い唸り 70→160 Hz（脈 32 Hz）+ まばらな粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "drone-docked-charge-contact",
+    "trim_ms": [
+     210,
+     530
+    ],
+    "fade_in_ms": 20,
+    "gain_db": -13.75
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 70,
+    "f1": 160,
+    "len_ms": 320,
+    "trem_hz": 32,
+    "trem_depth": 0.4,
+    "noise": 0.12,
+    "band": [
+     400,
+     3000
+    ],
+    "curve": 1.2,
+    "amp": "up",
+    "gain_db": -16.0
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     1500,
+     6500
+    ],
+    "attack_ms": 200,
+    "decay_ms": 250.0,
+    "len_ms": 320,
+    "gain_db": -15.0
+   }
+  ],
+  "bus": {
+   "harm_db": -5.25,
+   "len_ms": 320,
+   "gate_tail_ms": 30,
+   "drive": 1.2
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ },
+ "C": {
+  "intent": "装甲の砲塔のモーターの録音（回り始め）+ 低い胴の唸り 95→210 Hz + 電弧のざらつき",
+  "layers": [
+   {
+    "role": "core",
+    "src": "armored-elevation-motor-free-play",
+    "trim_ms": [
+     0,
+     320
+    ],
+    "fade_in_ms": 20,
+    "gain_db": -11.5
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 95,
+    "f1": 210,
+    "len_ms": 320,
+    "trem_hz": 22,
+    "trem_depth": 0.3,
+    "noise": 0.1,
+    "band": [
+     600,
+     3000
+    ],
+    "curve": 1.4,
+    "amp": "up",
+    "gain_db": -14.0
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-loop",
+    "trim_ms": [
+     0,
+     320
+    ],
+    "hpf": 1800,
+    "gain_db": -18.0
+   }
+  ],
+  "bus": {
+   "harm_db": -7.5,
+   "len_ms": 320,
+   "gate_tail_ms": 30,
+   "drive": 0
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ }
+}

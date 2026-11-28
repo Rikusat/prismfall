@@ -1,0 +1,7 @@
+== shot_tail_support A
+   cost 0.00 lufs -26.0 gain -9.7 | low -18.3 sub -30.9 punch -12.0 rise 0.6 t20 320 lowt 260 pure 0.33 sw -1.68 harm 5.3 small -0.6 sub% 1 bright 15.0 b20 8 | 弱い: sub 1.3 bands 2.0 low_hi 2.3 low 3.7 small 5.9 t20 6.0
+   round 0 cost 0.000 (4 s)
+   層の割合（K 重み）: core 63% top 22% top 6% body 9%
+   cost 0.00 lufs -26.0 gain -7.0 | low -17.8 sub -30.5 punch -11.2 rise 0.5 t20 290 lowt 230 pure 0.32 sw -1.68 harm 5.7 small -0.7 sub% 1 bright 14.5 b20 8 | 弱い: low_hi 1.8 sub 1.9 bands 2.0 low 4.2 t20 4.5 small 5.9
+shot_tail_support A v0: 0/12 不合格 | 376 ms lufs -26.0 tp -11.1 削り 0.0 足りない 0.0 | low -17.8 sub -30.5 punch -11.2 rise 0.5 t20 290 lowt 230 pure 0.32 sw -1.68 harm 5.7 small -0.7 sub% 1 2-5k 13 >5k 1 bright 14.5 b20 8 o63 -17 o125 -6 flow -23.8
+{"layers": [{"gain_db": -7.75, "decay_ms": 53.0}, {"gain_db": -19.5, "decay_ms": 218.0}, {"gain_db": -8.75, "decay_ms": 144.0}, {"gain_db": -24.0}], "room": {"t60_ms": 340.0, "wet_db": -7.75, "pre_ms": 8, "hpf": 500, "lpf": 7000}, "bus": {"harm_db": -17.5, "len_ms": 380, "gate_tail_ms": 60, "drive": 0.8}}

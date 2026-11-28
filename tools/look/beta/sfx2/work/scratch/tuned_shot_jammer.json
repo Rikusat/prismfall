@@ -1,0 +1,247 @@
+{
+ "A": {
+  "intent": "電弧の録音を芯に: 導管の放電の弾け（扇に開く火花 = 続く小さな弾け）+ 118 Hz の小さな胴 + 電弧のざらつき + 長く散る粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "decommissioned-conduit-arc",
+    "var": [
+     "hard-shell-energy-cell-cracks-loose",
+     "armor-break-dry-crack-and-scrape"
+    ],
+    "trim_ms": [
+     0,
+     250
+    ],
+    "pitch_st": 0.0,
+    "decay_ms": 190.0,
+    "gain_db": -2.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 118,
+    "f1": 110,
+    "glide_ms": 20,
+    "decay_ms": 36.0,
+    "len_ms": 120,
+    "h2": 0.5,
+    "h3": 0.25,
+    "drive": 0.6,
+    "gain_db": -14.25
+   },
+   {
+    "role": "body",
+    "syn": "noise",
+    "band": [
+     140,
+     520
+    ],
+    "decay_ms": 29.5,
+    "len_ms": 100,
+    "gain_db": -14.0
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     260
+    ],
+    "hpf": 1500,
+    "pitch_st": 0.0,
+    "decay_ms": 125.0,
+    "gain_db": -6.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 420,
+    "band": [
+     2400,
+     9000
+    ],
+    "decay_ms": 138,
+    "len_ms": 280,
+    "gain_db": -9.5
+   }
+  ],
+  "room": {
+   "t60_ms": 150.0,
+   "wet_db": -9.25,
+   "pre_ms": 7,
+   "hpf": 600,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -4.25,
+   "len_ms": 300,
+   "gate_tail_ms": 50
+  }
+ },
+ "B": {
+  "intent": "小さな拳銃の録音を芯に: 乾いた弾け + 126 Hz の小さな胴 + 電弧のざらつき（長め）+ 鋼の格子に散る火花",
+  "layers": [
+   {
+    "role": "core",
+    "src": "compact-arcade-pistol-dry-snap",
+    "var": [
+     "arcade-sidearm-pop",
+     "light-revolver-shot"
+    ],
+    "trim_ms": [
+     0,
+     120
+    ],
+    "pitch_st": 0.0,
+    "decay_ms": 29.5,
+    "gain_db": -6.34
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 126,
+    "f1": 118,
+    "glide_ms": 20,
+    "decay_ms": 25.0,
+    "len_ms": 110,
+    "h2": 0.45,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -13.25
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     280
+    ],
+    "hpf": 1300,
+    "pitch_st": 0.0,
+    "decay_ms": 222.0,
+    "gain_db": -6.25
+   },
+   {
+    "role": "top",
+    "src": "spark-shower-across-steel-grating",
+    "trim_ms": [
+     0,
+     280
+    ],
+    "hpf": 2500,
+    "decay_ms": 150.0,
+    "gain_db": -9.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 300,
+    "band": [
+     2800,
+     9500
+    ],
+    "decay_ms": 256.0,
+    "len_ms": 260,
+    "gain_db": -15.63
+   }
+  ],
+  "room": {
+   "t60_ms": 390.0,
+   "wet_db": -6.25,
+   "pre_ms": 6,
+   "hpf": 650,
+   "lpf": 7500
+  },
+  "bus": {
+   "harm_db": -6.5,
+   "len_ms": 295,
+   "gate_tail_ms": 50,
+   "drive": 0
+  }
+ },
+ "C": {
+  "intent": "金属の弾ける録音を芯に: 履帯の張りが弾ける鋭い金属 + 110 Hz の小さな胴 + 鳴り（1900 Hz）+ 散る粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "armored-track-tensioner-snaps-once",
+    "var": [
+     "arcade-ricochet-on-hanging-steel-panel",
+     "arcade-round-snaps-through-old-plywood"
+    ],
+    "trim_ms": [
+     0,
+     270
+    ],
+    "pitch_st": 0.0,
+    "decay_ms": 102.5,
+    "gain_db": -0.5
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 110,
+    "f1": 103,
+    "glide_ms": 20,
+    "decay_ms": 42.0,
+    "len_ms": 120,
+    "h2": 0.5,
+    "h3": 0.3,
+    "drive": 0.7,
+    "gain_db": -14.25
+   },
+   {
+    "role": "body",
+    "syn": "noise",
+    "band": [
+     150,
+     600
+    ],
+    "decay_ms": 27.5,
+    "len_ms": 90,
+    "gain_db": -12.5
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 1900,
+    "ratios": [
+     1.0,
+     1.71,
+     2.9,
+     4.4
+    ],
+    "decay_ms": 120.0,
+    "len_ms": 240,
+    "spread": 0.04,
+    "gain_db": -12.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 500,
+    "band": [
+     2600,
+     9000
+    ],
+    "decay_ms": 110.0,
+    "len_ms": 270,
+    "gain_db": -11.91
+   }
+  ],
+  "room": {
+   "t60_ms": 260.0,
+   "wet_db": -9.25,
+   "pre_ms": 7,
+   "hpf": 600,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -8.0,
+   "len_ms": 305,
+   "gate_tail_ms": 50,
+   "drive": 0
+  }
+ }
+}

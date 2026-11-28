@@ -1,0 +1,111 @@
+wrote C:\Users\佐藤　陸\prismfall\prismfall\data\audio\specs2_parts\energy.json 12
+cand beam_repair        候補 A:   549 ms・-22.0 LUFS・真の最大 -10.0（削り 0.0・足りない 0.0）・層 5（core/body/top/top/space）・録音 1
+cand beam_repair        候補 B:   549 ms・-22.0 LUFS・真の最大 -8.9（削り 0.0・足りない 0.0）・層 5（core/body/top/top/space）・録音 1
+cand beam_repair        候補 C:   548 ms・-21.9 LUFS・真の最大 -8.2（削り 0.0・足りない 0.0）・層 5（core/body/top/body/space）・録音 2
+cand beam_stun          候補 A:   447 ms・-22.0 LUFS・真の最大 -7.4（削り 0.0・足りない 0.0）・層 6（top/top/core/body/body/space）・録音 2
+cand beam_stun          候補 B:   448 ms・-22.0 LUFS・真の最大 -4.2（削り 0.0・足りない 0.0）・層 7（top/top/core/body/top/body/space）・録音 2
+cand beam_stun          候補 C:   446 ms・-22.0 LUFS・真の最大 -4.2（削り 0.0・足りない 0.0）・層 7（top/top/core/body/top/body/space）・録音 2
+cand scan               候補 A:   499 ms・-22.0 LUFS・真の最大 -8.7（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand scan               候補 B:   496 ms・-22.0 LUFS・真の最大 -7.1（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand scan               候補 C:   495 ms・-22.0 LUFS・真の最大 -7.9（削り 0.0・足りない 0.0）・層 7（top/top/core/top/top/body/space）・録音 1
+cand drone              候補 A:   498 ms・-22.0 LUFS・真の最大 -7.9（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 3
+cand drone              候補 B:   498 ms・-22.0 LUFS・真の最大 -9.4（削り 0.0・足りない 0.0）・層 5（top/top/core/body/space）・録音 2
+cand drone              候補 C:   498 ms・-22.0 LUFS・真の最大 -7.6（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 3
+cand scope_in           候補 A:   299 ms・-23.0 LUFS・真の最大 -10.4（削り 0.0・足りない 0.0）・層 4（core/top/body/space）・録音 1
+cand scope_in           候補 B:   298 ms・-22.9 LUFS・真の最大 -10.2（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 2
+cand scope_in           候補 C:   298 ms・-22.9 LUFS・真の最大 -9.4（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 2
+cand barrier_on         候補 A:   419 ms・-22.9 LUFS・真の最大 -9.6（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand barrier_on         候補 B:   419 ms・-23.0 LUFS・真の最大 -9.0（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand barrier_on         候補 C:   419 ms・-23.0 LUFS・真の最大 -8.4（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 2
+cand road               候補 A:   417 ms・-23.0 LUFS・真の最大 -8.5（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand road               候補 B:   417 ms・-23.0 LUFS・真の最大 -7.7（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand road               候補 C:   417 ms・-23.0 LUFS・真の最大 -8.3（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand fly_up             候補 A:   317 ms・-22.9 LUFS・真の最大 -9.3（削り 0.0・足りない 0.0）・層 6（core/top/top/top/body/space）・録音 1
+cand fly_up             候補 B:   316 ms・-23.0 LUFS・真の最大 -9.2（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand fly_up             候補 C:   317 ms・-22.9 LUFS・真の最大 -9.4（削り 0.0・足りない 0.0）・層 6（core/top/top/top/body/space）・録音 1
+cand cloak_on           候補 A:   399 ms・-23.0 LUFS・真の最大 -8.5（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 3
+cand cloak_on           候補 B:   398 ms・-23.0 LUFS・真の最大 -8.1（削り 0.0・足りない 0.0）・層 6（top/core/top/body/top/space）・録音 2
+cand cloak_on           候補 C:   398 ms・-23.0 LUFS・真の最大 -10.5（削り 0.0・足りない 0.0）・層 6（top/core/top/body/top/space）・録音 2
+cand ray_warn           候補 A:  1478 ms・-17.1 LUFS・真の最大 -1.2（削り -0.9・足りない 0.0）・層 4（core/top/body/top）・録音 1
+cand ray_warn           候補 B:  1479 ms・-17.1 LUFS・真の最大 -1.2（削り -0.6・足りない 0.0）・層 4（core/top/body/top）・録音 1
+cand ray_warn           候補 C:  1478 ms・-17.1 LUFS・真の最大 -1.2（削り -2.2・足りない 0.0）・層 3（core/top/body）・録音 1
+cand recovery_field     候補 A:   946 ms・-16.0 LUFS・真の最大 -3.8（削り 0.0・足りない 0.0）・層 5（core/body/top/body/space）・録音 1
+cand recovery_field     候補 B:   944 ms・-16.2 LUFS・真の最大 -1.2（削り -1.4・足りない 0.0）・層 6（core/body/top/top/body/space）・録音 1
+cand recovery_field     候補 C:   931 ms・-15.9 LUFS・真の最大 -2.5（削り 0.0・足りない 0.0）・層 6（core/body/top/top/body/space）・録音 2
+cand mirage             候補 A:   994 ms・-16.0 LUFS・真の最大 -1.5（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand mirage             候補 B:   995 ms・-16.1 LUFS・真の最大 -1.2（削り -0.4・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand mirage             候補 C:   988 ms・-16.1 LUFS・真の最大 -1.2（削り -0.4・足りない 0.0）・層 10（core/top/top/top/top/top/top/top/body/space）・録音 1
+不合格 **6**（音ごとの項目 + 音どうしの段）
+beam_repair__A     W low -20.6 sub -22.5 bands 6 o63 -20 o125  -1 harm   0.7 small -0.9 sub% 22 2-5k 20 >5k  0 t20 230 lowt 240 punch -14.9 | W3 帯の数
+beam_repair__B     W low -17.1 sub -24.1 bands 7 o63 -13 o125  -3 harm   4.2 small -1.6 sub% 11 2-5k  4 >5k  0 t20 300 lowt 290 punch -13.8 | ok
+beam_repair__C     W low -20.1 sub -21.8 bands 8 o63 -13 o125  -1 harm   0.1 small -0.9 sub% 20 2-5k 10 >5k  1 t20 220 lowt 240 punch -13.8 | ok
+beam_stun__A       W low -18.5 sub -21.1 bands 8 o63  -8 o125  -1 harm   1.6 small -1.7 sub% 27 2-5k  5 >5k  0 t20 180 lowt 160 punch -12.0 | ok
+beam_stun__B       W low -19.3 sub -22.6 bands 8 o63  -6 o125  -1 harm   1.6 small -1.0 sub% 21 2-5k 10 >5k  1 t20 170 lowt 130 punch -11.5 | ok
+beam_stun__C       W low -16.8 sub -18.7 bands 8 o63  -3 o125  -2 harm   1.2 small -1.4 sub% 26 2-5k  9 >5k  1 t20 160 lowt 130 punch -10.4 | ok
+scan__A            W low -20.4 sub -21.8 bands 7 o63 -19 o125  -5 harm  -2.4 small -0.9 sub% 19 2-5k  3 >5k  0 t20 240 lowt 260 punch -14.4 | ok
+scan__B            W low -20.2 sub -22.3 bands 7 o63 -10 o125  -4 harm   0.2 small -1.0 sub% 16 2-5k  4 >5k  0 t20 230 lowt 300 punch -13.5 | ok
+scan__C            W low -21.1 sub -22.4 bands 7 o63 -11 o125  -5 harm   0.3 small -0.7 sub% 16 2-5k  5 >5k  0 t20 250 lowt 160 punch -13.0 | W1 low
+drone__A           W low -17.9 sub -25.2 bands 8 o63 -15 o125  -3 harm   2.3 small -1.3 sub%  8 2-5k  4 >5k  2 t20 150 lowt 120 punch -14.9 | ok
+drone__B           W low -19.7 sub -23.2 bands 8 o63 -14 o125  -2 harm   2.4 small -1.1 sub% 12 2-5k  2 >5k  2 t20 440 lowt 230 punch -12.6 | ok
+drone__C           W low -18.9 sub -23.2 bands 8 o63 -14 o125  -2 harm   0.8 small -1.3 sub% 15 2-5k  5 >5k  2 t20 180 lowt 280 punch -14.0 | ok
+scope_in__A        W low -19.9 sub -27.3 bands 7 o63 -36 o125  -2 harm   4.9 small -0.8 sub%  5 2-5k  6 >5k  4 t20 170 lowt 190 punch -15.2 | ok
+scope_in__B        W low -16.9 sub -18.1 bands 8 o63  -8 o125   0 harm  -2.9 small -2.1 sub% 46 2-5k  8 >5k  1 t20 210 lowt 160 punch -13.5 | ok
+scope_in__C        W low -18.3 sub -21.3 bands 7 o63 -25 o125  -3 harm   4.4 small -1.2 sub% 17 2-5k  1 >5k  1 t20 210 lowt 170 punch -13.5 | ok
+barrier_on__A      W low -21.3 sub -25.2 bands 8 o63  -5 o125  -5 harm  -1.6 small -0.7 sub% 12 2-5k 13 >5k  6 t20 100 lowt 250 punch -15.0 | W1 low
+barrier_on__B      W low -20.6 sub -23.3 bands 8 o63  -4 o125  -2 harm  -3.4 small -0.8 sub% 17 2-5k 14 >5k  7 t20 360 lowt 100 punch -14.6 | ok
+barrier_on__C      W low -23.5 sub -25.6 bands 8 o63  -5 o125  -4 harm  -1.5 small -0.5 sub%  8 2-5k 19 >5k  8 t20 360 lowt  80 punch -14.0 | W1 low
+road__A            W low -20.0 sub -21.8 bands 6 o63 -15 o125  -2 harm   1.9 small -1.6 sub% 24 2-5k  1 >5k  0 t20 120 lowt 120 punch -11.8 | W3 帯の数
+road__B            W low -18.8 sub -20.9 bands 7 o63 -10 o125  -3 harm  -4.6 small -1.4 sub% 30 2-5k  6 >5k  0 t20 140 lowt 190 punch -13.7 | ok
+road__C            W low -18.7 sub -22.1 bands 7 o63 -18 o125  -2 harm   1.0 small -1.2 sub% 20 2-5k  8 >5k  0 t20 130 lowt 200 punch -12.4 | ok
+fly_up__A          W low -20.2 sub -23.6 bands 8 o63 -18 o125  -3 harm   4.4 small -0.7 sub% 13 2-5k  6 >5k  1 t20 250 lowt 260 punch -14.8 | ok
+fly_up__B          W low -20.8 sub -26.2 bands 8 o63 -18 o125  -3 harm   5.2 small -0.6 sub%  9 2-5k  6 >5k  1 t20 260 lowt 270 punch -14.2 | ok
+fly_up__C          W low -20.1 sub -23.9 bands 8 o63 -14 o125  -3 harm   4.8 small -0.6 sub% 10 2-5k  8 >5k  1 t20 250 lowt 260 punch -14.5 | ok
+cloak_on__A        W low -19.1 sub -20.5 bands 7 o63 -14 o125  -0 harm  -1.7 small -1.3 sub% 28 2-5k 10 >5k  0 t20 110 lowt 150 punch -13.4 | ok
+cloak_on__B        W low -20.1 sub -21.5 bands 7 o63  -9 o125  -1 harm  -4.2 small -1.1 sub% 25 2-5k  7 >5k  0 t20 110 lowt  70 punch -13.6 | ok
+cloak_on__C        W low -19.8 sub -21.6 bands 8 o63 -20 o125   0 harm  -3.4 small -1.3 sub% 31 2-5k 15 >5k  2 t20 110 lowt 260 punch -15.7 | ok
+ray_warn__A        W low -14.2 sub -15.9 bands 8 o63  -5 o125   0 harm  -1.8 small -2.1 sub% 32 2-5k  5 >5k  1 t20 110 lowt 100 punch -11.8 | ok
+ray_warn__B        W low -14.0 sub -16.0 bands 7 o63   0 o125  -3 harm  -1.2 small -2.0 sub% 29 2-5k  2 >5k  0 t20  90 lowt  90 punch -10.4 | ok
+ray_warn__C        W low -13.5 sub -15.0 bands 7 o63  -9 o125   0 harm  -0.2 small -2.2 sub% 35 2-5k  2 >5k  0 t20  80 lowt 100 punch -10.9 | ok
+recovery_field__A  W low -16.3 sub -17.9 bands 7 o63   0 o125  -3 harm  -3.9 small -2.0 sub% 37 2-5k 17 >5k  0 t20 700 lowt 720 punch -13.7 | ok
+recovery_field__B  W low -15.8 sub -17.1 bands 8 o63   0 o125  -6 harm  -0.9 small -1.7 sub% 35 2-5k  5 >5k  1 t20 650 lowt 650 punch -12.6 | ok
+recovery_field__C  W low -16.1 sub -20.5 bands 8 o63  -3 o125  -3 harm   1.6 small -1.5 sub% 18 2-5k  9 >5k  0 t20 590 lowt 460 punch -12.5 | ok
+mirage__A          W low -17.1 sub -18.5 bands 8 o63   0 o125  -5 harm  -2.7 small -1.4 sub% 31 2-5k 15 >5k  1 t20 750 lowt 750 punch -14.2 | W1 low
+mirage__B          W low -15.6 sub -16.9 bands 7 o63   0 o125  -2 harm  -3.8 small -2.5 sub% 35 2-5k  8 >5k  0 t20 810 lowt 450 punch -12.3 | ok
+mirage__C          W low -15.9 sub -19.6 bands 8 o63  -1 o125  -0 harm  -1.5 small -1.6 sub% 21 2-5k  9 >5k  1 t20 570 lowt 470 punch -12.5 | ok
+beam_repair__A     ene len  534 att  28 pk  280 sus 30% lufs -22.0 tp -10.0 lo/mid/h/hi 33/46/21/ 0 cen  934 flat 0.30 look=deploy | ok
+beam_repair__B     ene len  533 att  61 pk  200 sus 68% lufs -22.0 tp -8.9 lo/mid/h/hi 53/43/ 5/ 0 cen  488 flat 0.30 look=deploy | ok
+beam_repair__C     ene len  529 att 135 pk  270 sus 29% lufs -22.0 tp -8.2 lo/mid/h/hi 30/58/11/ 1 cen  897 flat 0.31 look=deploy | C2: 立ち上がり 135 ms（線 80）
+beam_stun__A       non len  442 att   2 pk  240 sus 58% lufs -22.0 tp -7.4 lo/mid/h/hi 46/47/ 6/ 0 cen  466 flat 0.63 look=deploy | ok
+beam_stun__B       non len  443 att   1 pk  250 sus 50% lufs -22.0 tp -4.1 lo/mid/h/hi 33/54/13/ 1 cen  729 flat 0.46 look=deploy | ok
+beam_stun__C       non len  442 att   2 pk  240 sus 51% lufs -22.0 tp -4.2 lo/mid/h/hi 41/46/12/ 1 cen  615 flat 0.62 look=deploy | ok
+scan__A            ene len  487 att  22 pk  200 sus 60% lufs -22.0 tp -8.7 lo/mid/h/hi 29/67/ 3/ 0 cen  840 flat 0.22 look=deploy | ok
+scan__B            ene len  490 att  22 pk  220 sus 41% lufs -22.0 tp -7.1 lo/mid/h/hi 33/62/ 4/ 0 cen  777 flat 0.39 look=deploy | ok
+scan__C            ene len  490 att  20 pk  200 sus 53% lufs -22.0 tp -7.9 lo/mid/h/hi 23/72/ 5/ 0 cen  872 flat 0.34 look=deploy | ok
+drone__A           non len  486 att   1 pk  320 sus 23% lufs -22.0 tp -7.9 lo/mid/h/hi 42/52/ 4/ 2 cen  642 flat 0.26 look=deploy | ok
+drone__B           non len  486 att  12 pk   30 sus 80% lufs -22.0 tp -9.4 lo/mid/h/hi 29/66/ 3/ 2 cen  596 flat 0.38 look=deploy | C10: 山 30 ms ↔ お手本の山 300 ms（± 100）
+drone__C           non len  486 att   1 pk  290 sus 44% lufs -22.0 tp -7.6 lo/mid/h/hi 38/54/ 5/ 3 cen  764 flat 0.34 look=deploy | ok
+scope_in__A        non len  289 att  42 pk  110 sus 47% lufs -23.0 tp -10.4 lo/mid/h/hi 24/64/ 6/ 6 cen  921 flat 0.36 look=None | ok
+scope_in__B        non len  286 att  48 pk   60 sus 74% lufs -22.9 tp -10.2 lo/mid/h/hi 60/29/ 9/ 1 cen  685 flat 0.43 look=None | ok
+scope_in__C        non len  286 att  46 pk   60 sus 66% lufs -22.9 tp -9.4 lo/mid/h/hi 31/66/ 1/ 1 cen  413 flat 0.26 look=None | ok
+barrier_on__A      non len  405 att  20 pk  300 sus 30% lufs -22.9 tp -9.6 lo/mid/h/hi 28/52/14/ 7 cen 1413 flat 0.28 look=deploy | ok
+barrier_on__B      non len  406 att  20 pk   30 sus 82% lufs -23.0 tp -9.0 lo/mid/h/hi 33/44/16/ 8 cen 1495 flat 0.33 look=deploy | C10: 山 30 ms ↔ お手本の山 300 ms（± 100）
+barrier_on__C      non len  406 att  18 pk   30 sus 77% lufs -23.0 tp -8.4 lo/mid/h/hi 23/47/21/10 cen 1813 flat 0.38 look=deploy | C10: 山 30 ms ↔ お手本の山 300 ms（± 100）
+road__A            ene len  410 att 228 pk  260 sus 39% lufs -23.0 tp -8.5 lo/mid/h/hi 44/55/ 1/ 0 cen  450 flat 0.22 look=deploy | ok
+road__B            ene len  410 att 105 pk  240 sus 42% lufs -23.0 tp -7.7 lo/mid/h/hi 46/47/ 7/ 0 cen  765 flat 0.32 look=deploy | ok
+road__C            ene len  409 att  99 pk  250 sus 29% lufs -23.0 tp -8.3 lo/mid/h/hi 39/53/ 8/ 0 cen  595 flat 0.25 look=deploy | ok
+fly_up__A          ene len  309 att  15 pk   30 sus 79% lufs -22.9 tp -9.3 lo/mid/h/hi 25/65/ 9/ 1 cen  825 flat 0.43 look=boost | C9: 光: 平らさ 0.43 > 0.40
+fly_up__B          ene len  309 att  14 pk   20 sus 82% lufs -23.0 tp -9.2 lo/mid/h/hi 19/70/10/ 2 cen  885 flat 0.42 look=boost | C9: 光: 平らさ 0.42 > 0.40
+fly_up__C          ene len  307 att  15 pk   30 sus 75% lufs -22.9 tp -9.4 lo/mid/h/hi 22/65/12/ 2 cen  904 flat 0.42 look=boost | C9: 光: 平らさ 0.42 > 0.40
+cloak_on__A        non len  389 att   1 pk  270 sus 28% lufs -23.0 tp -8.5 lo/mid/h/hi 40/49/11/ 0 cen  725 flat 0.28 look=deploy | ok
+cloak_on__B        non len  387 att   1 pk  260 sus 37% lufs -23.0 tp -8.1 lo/mid/h/hi 36/56/ 8/ 0 cen  999 flat 0.35 look=deploy | ok
+cloak_on__C        non len  387 att   1 pk  270 sus 22% lufs -23.0 tp -10.5 lo/mid/h/hi 46/35/17/ 2 cen 1066 flat 0.38 look=deploy | ok
+ray_warn__A        non len 1469 att   0 pk 1330 sus 14% lufs -17.1 tp -1.2 lo/mid/h/hi 57/35/ 7/ 1 cen  588 flat 0.48 look=None | ok
+ray_warn__B        non len 1471 att   1 pk 1350 sus  8% lufs -17.1 tp -1.2 lo/mid/h/hi 55/42/ 3/ 0 cen  418 flat 0.56 look=None | ok
+ray_warn__C        non len 1468 att   3 pk 1360 sus  5% lufs -17.1 tp -1.2 lo/mid/h/hi 57/39/ 3/ 0 cen  371 flat 0.56 look=None | ok
+recovery_field__A  ene len  940 att  57 pk  160 sus 73% lufs -16.0 tp -3.8 lo/mid/h/hi 59/23/18/ 1 cen  663 flat 0.34 look=ult | ok
+recovery_field__B  ene len  935 att  38 pk  130 sus 69% lufs -16.2 tp -1.2 lo/mid/h/hi 45/49/ 5/ 1 cen  506 flat 0.38 look=ult | ok
+recovery_field__C  ene len  911 att  27 pk   50 sus 89% lufs -15.9 tp -2.5 lo/mid/h/hi 51/38/10/ 1 cen  593 flat 0.38 look=ult | ok
+mirage__A          ene len  985 att   1 pk   70 sus 78% lufs -16.0 tp -1.5 lo/mid/h/hi 46/36/17/ 1 cen  857 flat 0.34 look=ult | ok
+mirage__B          ene len  990 att   7 pk  100 sus 73% lufs -16.0 tp -1.2 lo/mid/h/hi 63/28/ 8/ 1 cen  507 flat 0.39 look=ult | ok
+mirage__C          ene len  978 att   1 pk  110 sus 59% lufs -16.1 tp -1.2 lo/mid/h/hi 49/39/11/ 2 cen  827 flat 0.36 look=ult | C9: 光: 立ち上がり 1 ms・伸び 59%（どちらも足りない）
+C fails: 8

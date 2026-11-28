@@ -1,0 +1,20 @@
+== 前 shot_assault A ['patrol-autocarbine-close-dry-report', 'security-submachine-gun-close-dry-report']
+shot_assault var v0: 0/20 不合格 | 184 ms lufs -23.4 tp -7.4 削り 0.0 足りない 0.0 | low -15.4 sub -17.3 punch -10.3 rise 1.5 t20 100 lowt 60 pure 0.30 sw -3.25 harm -5.5 small -1.8 sub% 46 2-5k 11 >5k 5 bright 15.7 b20 8 o63 0 o125 -11 depth 33.3 +LU 1.3 flow -18.8
+shot_assault var v1: 0/20 不合格 | 184 ms lufs -23.5 tp -8.7 削り 0.0 足りない 0.0 | low -15.8 sub -17.7 punch -10.5 rise 5.1 t20 100 lowt 60 pure 0.27 sw -2.91 harm -5.5 small -1.6 sub% 43 2-5k 10 >5k 6 bright 18.2 b20 8 o63 0 o125 -11 depth 33.9 +LU 1.3 flow -19.3
+shot_assault var v2: 1/20 不合格 | 183 ms lufs -23.4 tp -6.6 削り 0.0 足りない 0.0 | low -16.1 sub -18.1 punch -10.9 rise 1.4 t20 100 lowt 60 pure 0.26 sw -2.81 harm -3.6 small -1.5 sub% 40 2-5k 11 >5k 6 bright 17.6 b20 8 o63 0 o125 -12 depth 33.7 +LU 1.3 flow -19.5
+    ❌ W1 low: low_db -16.1（線 ≥ -16）
+    版 0↔1: スペクトル 1.00 波形 0.65
+    版 0↔2: スペクトル 1.00 波形 0.68
+    版 1↔2: スペクトル 1.00 波形 0.58
+   round 0 cost 4.709 (46 s)
+   round 1 cost 4.498 (92 s)
+   round 2 cost 4.290 (137 s)
+== 後 cost 4.290
+shot_assault var v0: 0/20 不合格 | 185 ms lufs -23.4 tp -7.6 削り 0.0 足りない 0.0 | low -14.9 sub -16.8 punch -10.4 rise 1.5 t20 100 lowt 60 pure 0.32 sw -3.25 harm -5.6 small -2.1 sub% 49 2-5k 8 >5k 4 bright 12.9 b20 8 o63 0 o125 -11 depth 33.8 +LU 1.3 flow -18.4
+shot_assault var v1: 0/20 不合格 | 184 ms lufs -23.5 tp -9.1 削り 0.0 足りない 0.0 | low -15.4 sub -17.1 punch -10.4 rise 5.1 t20 100 lowt 60 pure 0.29 sw -2.81 harm -5.6 small -1.8 sub% 46 2-5k 8 >5k 6 bright 15.3 b20 8 o63 0 o125 -11 depth 34.8 +LU 1.3 flow -18.9
+shot_assault var v2: 0/20 不合格 | 184 ms lufs -23.4 tp -6.9 削り 0.0 足りない 0.0 | low -15.7 sub -17.7 punch -10.6 rise 1.4 t20 100 lowt 50 pure 0.27 sw -2.81 harm -3.5 small -1.7 sub% 42 2-5k 9 >5k 5 bright 14.3 b20 8 o63 0 o125 -11 depth 34.2 +LU 1.4 flow -19.1
+    版 0↔1: スペクトル 1.00 波形 0.67
+    版 0↔2: スペクトル 1.00 波形 0.71
+    版 1↔2: スペクトル 1.00 波形 0.59
+   層の割合（K 重み）: core 20% body 35% body 17% top 5% top 17% top 6%
+RESULT shot_assault A 不合格 0 スペクトル最小 1.00 波形最大 0.71

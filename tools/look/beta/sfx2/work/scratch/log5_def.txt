@@ -1,0 +1,19 @@
+== 前 shot_defender A ['mounted-arcade-autocannon-close-dry-report', 'twin-hunting-scattergun-close-dry-report']
+shot_defender var v0: 0/20 不合格 | 383 ms lufs -22.2 tp -3.2 削り -3.6 足りない 0.0 | low -12.5 sub -16.6 punch -8.9 rise 0.7 t20 170 lowt 120 pure 0.29 sw 0.32 harm -4.3 small -2.4 sub% 33 2-5k 4 >5k 0 bright 4.8 b20 8 o63 -1 o125 0 depth 68.3 +LU -2.6 flow -14.7
+shot_defender var v1: 0/20 不合格 | 388 ms lufs -22.0 tp -4.3 削り 0.0 足りない 0.0 | low -12.5 sub -15.7 punch -7.5 rise 1.3 t20 170 lowt 140 pure 0.28 sw -2.39 harm -4.8 small -2.0 sub% 37 2-5k 3 >5k 0 bright 3.0 b20 7 o63 0 o125 -3 depth 70.5 +LU -2.5 flow -14.5
+shot_defender var v2: 0/20 不合格 | 375 ms lufs -22.1 tp -3.2 削り -2.9 足りない 0.0 | low -12.0 sub -13.6 punch -8.9 rise 5.6 t20 160 lowt 70 pure 0.35 sw 0.00 harm -5.3 small -2.9 sub% 48 2-5k 2 >5k 0 bright 1.6 b20 7 o63 0 o125 -7 depth 67.4 +LU -2.6 flow -14.2
+    版 0↔1: スペクトル 0.99 波形 0.46
+    版 0↔2: スペクトル 0.99 波形 0.47
+    版 1↔2: スペクトル 1.00 波形 0.52
+   round 0 cost 5.113 (123 s)
+   round 1 cost 5.099 (251 s)
+   round 2 cost 5.099 (380 s)
+== 後 cost 5.099
+shot_defender var v0: 0/20 不合格 | 376 ms lufs -22.2 tp -3.2 削り -3.1 足りない 0.0 | low -13.0 sub -17.4 punch -8.7 rise 0.7 t20 160 lowt 120 pure 0.25 sw 0.32 harm -2.7 small -2.0 sub% 28 2-5k 5 >5k 1 bright 5.6 b20 8 o63 -1 o125 0 depth 68.3 +LU -2.6 flow -15.2
+shot_defender var v1: 0/20 不合格 | 387 ms lufs -21.9 tp -4.1 削り 0.0 足りない 0.0 | low -12.8 sub -16.1 punch -7.5 rise 1.3 t20 160 lowt 120 pure 0.27 sw -2.32 harm -4.2 small -1.9 sub% 35 2-5k 3 >5k 0 bright 3.3 b20 7 o63 0 o125 -2 depth 70.5 +LU -2.5 flow -14.7
+shot_defender var v2: 0/20 不合格 | 372 ms lufs -22.2 tp -3.2 削り -3.2 足りない 0.0 | low -12.6 sub -14.1 punch -9.1 rise 5.6 t20 160 lowt 70 pure 0.31 sw 0.00 harm -4.3 small -2.5 sub% 45 2-5k 2 >5k 0 bright 2.0 b20 7 o63 0 o125 -7 depth 66.9 +LU -2.7 flow -14.8
+    版 0↔1: スペクトル 0.99 波形 0.41
+    版 0↔2: スペクトル 0.99 波形 0.41
+    版 1↔2: スペクトル 1.00 波形 0.47
+   層の割合（K 重み）: core 57% body 21% body 7% top 10% top 5%
+RESULT shot_defender A 不合格 0 スペクトル最小 0.99 波形最大 0.47

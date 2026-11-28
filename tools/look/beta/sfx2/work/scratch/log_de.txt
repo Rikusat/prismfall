@@ -1,0 +1,8 @@
+== decoy_shot B
+   cost 1.71 lufs -27.9 gain -2.8 | low -21.4 sub -30.8 punch -10.2 rise 0.5 t20 70 lowt 30 pure 0.14 sw -4.55 harm -4.8 small -0.7 sub% 3 bright 33.4 b20 8 | 弱い: low_hi 0.6 sub 1.5 bands 2.0 harm 2.2 harsh 3.5 punch 3.6
+   round 0 cost 0.000 (17 s)
+   round 1 cost 0.000 (34 s)
+   層の割合（K 重み）: core 47% body 10% top 25% top 12% top 6%
+   cost 0.00 lufs -27.9 gain -4.2 | low -22.4 sub -31.1 punch -9.8 rise 0.6 t20 40 lowt 30 pure 0.11 sw -4.30 harm -4.1 small -0.5 sub% 3 bright 30.6 b20 8 | 弱い: sub 1.1 low_hi 1.6 bands 2.0 low 2.3 harm 2.9 rise 3.7
+decoy_shot B v0: 0/18 不合格 | 183 ms lufs -27.9 tp -5.4 削り 0.0 足りない 0.0 | low -22.4 sub -31.1 punch -9.8 rise 0.6 t20 40 lowt 30 pure 0.11 sw -4.30 harm -4.1 small -0.5 sub% 3 2-5k 26 >5k 6 bright 30.6 b20 8 o63 -16 o125 -2 depth 56.7 +LU -4.0 flow -30.3
+{"layers": [{"gain_db": -4.25, "decay_ms": 8.0}, {"gain_db": -16.5, "decay_ms": 9}, {"gain_db": -4.75, "decay_ms": 98.0}, {"gain_db": -17.0, "decay_ms": 118.0}, {"gain_db": -15.0, "decay_ms": 111.5}], "room": {"t60_ms": 60.0, "wet_db": -13, "pre_ms": 6, "hpf": 650, "lpf": 7500}, "bus": {"harm_db": -17.0, "len_ms": 195, "gate_tail_ms": 50, "drive": 0}}

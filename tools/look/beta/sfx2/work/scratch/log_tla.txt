@@ -1,0 +1,9 @@
+== shot_tail_assault A
+   cost 0.00 lufs -26.0 gain -2.9 | low -17.1 sub -24.7 punch -11.2 rise 16.6 t20 230 lowt 200 pure 0.30 sw -3.93 harm -5.8 small -1.8 sub% 10 bright 24.7 b20 8 | 弱い: low_hi 1.1 harm 1.2 t20 1.5 bands 2.0 small 3.1 high 4.7
+   round 0 cost 0.182 (5 s)
+   round 1 cost 0.153 (9 s)
+   round 2 cost 0.152 (13 s)
+   層の割合（K 重み）: core 32% body 50% top 18%
+   cost 0.15 lufs -26.0 gain -2.5 | low -16.6 sub -24.1 punch -11.2 rise 16.6 t20 230 lowt 200 pure 0.33 sw -4.37 harm -6.0 small -2.1 sub% 11 bright 21.9 b20 8 | 弱い: low_hi 0.6 harm 1.0 t20 1.5 bands 2.0 small 2.3 high 4.6
+shot_tail_assault A v0: 0/12 不合格 | 399 ms lufs -26.0 tp -7.7 削り 0.0 足りない 0.0 | low -16.6 sub -24.1 punch -11.2 rise 16.6 t20 230 lowt 200 pure 0.33 sw -4.37 harm -6.0 small -2.1 sub% 11 2-5k 15 >5k 6 bright 21.9 b20 8 o63 -18 o125 0 flow -22.6
+{"layers": [{"gain_db": -9.25, "decay_ms": 235.0}, {"gain_db": -11.0}, {"gain_db": -5.84, "decay_ms": 105.0}], "room": {"t60_ms": 80.0, "wet_db": -14.0, "pre_ms": 8, "hpf": 450, "lpf": 5500}, "bus": {"harm_db": -9.0, "len_ms": 420, "gate_tail_ms": 60, "drive": 0}}

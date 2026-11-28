@@ -1,0 +1,248 @@
+{
+ "A": {
+  "intent": "電弧の録音を芯に（ジャマーの A と同じ系統を高く・細く・短く）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "decommissioned-conduit-arc",
+    "var": [
+     "hard-shell-energy-cell-cracks-loose",
+     "armor-break-dry-crack-and-scrape"
+    ],
+    "trim_ms": [
+     0,
+     155
+    ],
+    "pitch_st": 4.0,
+    "decay_ms": 58.0,
+    "gain_db": -4.25
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 148,
+    "f1": 138,
+    "glide_ms": 20,
+    "decay_ms": 8.5,
+    "len_ms": 120,
+    "h2": 0.5,
+    "h3": 0.25,
+    "drive": 0.6,
+    "gain_db": -16.75
+   },
+   {
+    "role": "body",
+    "syn": "noise",
+    "band": [
+     140,
+     520
+    ],
+    "decay_ms": 11,
+    "len_ms": 100,
+    "gain_db": -18.51
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     161
+    ],
+    "hpf": 1500,
+    "pitch_st": 4.0,
+    "decay_ms": 36.0,
+    "gain_db": -12.34
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 420,
+    "band": [
+     2400,
+     9000
+    ],
+    "decay_ms": 63,
+    "len_ms": 174,
+    "gain_db": -16.45
+   }
+  ],
+  "room": {
+   "t60_ms": 120,
+   "wet_db": -16.75,
+   "pre_ms": 7,
+   "hpf": 600,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -9.5,
+   "len_ms": 200,
+   "gate_tail_ms": 50,
+   "drive": 0
+  }
+ },
+ "B": {
+  "intent": "小さな拳銃の録音を芯に（ジャマーの B と同じ系統を高く・細く・短く）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "compact-arcade-pistol-dry-snap",
+    "var": [
+     "arcade-sidearm-pop",
+     "light-revolver-shot"
+    ],
+    "trim_ms": [
+     0,
+     120
+    ],
+    "pitch_st": 4.0,
+    "decay_ms": 8.0,
+    "gain_db": -4.25
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 158,
+    "f1": 148,
+    "glide_ms": 20,
+    "decay_ms": 9,
+    "len_ms": 110,
+    "h2": 0.45,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -16.5
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     174
+    ],
+    "hpf": 1300,
+    "pitch_st": 4.0,
+    "decay_ms": 98.0,
+    "gain_db": -4.75
+   },
+   {
+    "role": "top",
+    "src": "spark-shower-across-steel-grating",
+    "trim_ms": [
+     0,
+     174
+    ],
+    "hpf": 2500,
+    "decay_ms": 118.0,
+    "gain_db": -17.0
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 300,
+    "band": [
+     2800,
+     9500
+    ],
+    "decay_ms": 111.5,
+    "len_ms": 161,
+    "gain_db": -15.0
+   }
+  ],
+  "room": {
+   "t60_ms": 60.0,
+   "wet_db": -13,
+   "pre_ms": 6,
+   "hpf": 650,
+   "lpf": 7500
+  },
+  "bus": {
+   "harm_db": -17.0,
+   "len_ms": 195,
+   "gate_tail_ms": 50,
+   "drive": 0
+  }
+ },
+ "C": {
+  "intent": "金属の弾ける録音を芯に（ジャマーの C と同じ系統を高く・細く・短く）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "armored-track-tensioner-snaps-once",
+    "var": [
+     "arcade-ricochet-on-hanging-steel-panel",
+     "arcade-round-snaps-through-old-plywood"
+    ],
+    "trim_ms": [
+     0,
+     167
+    ],
+    "pitch_st": 4.0,
+    "decay_ms": 64.0,
+    "gain_db": -5.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 138,
+    "f1": 129,
+    "glide_ms": 20,
+    "decay_ms": 14,
+    "len_ms": 120,
+    "h2": 0.5,
+    "h3": 0.3,
+    "drive": 0.7,
+    "gain_db": -16.75
+   },
+   {
+    "role": "body",
+    "syn": "noise",
+    "band": [
+     150,
+     600
+    ],
+    "decay_ms": 12,
+    "len_ms": 90,
+    "gain_db": -18.36
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 2375,
+    "ratios": [
+     1.0,
+     1.71,
+     2.9,
+     4.4
+    ],
+    "decay_ms": 58.0,
+    "len_ms": 149,
+    "spread": 0.04,
+    "gain_db": -16.25
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 500,
+    "band": [
+     2600,
+     9000
+    ],
+    "decay_ms": 43.0,
+    "len_ms": 167,
+    "gain_db": -11.41
+   }
+  ],
+  "room": {
+   "t60_ms": 120,
+   "wet_db": -11.5,
+   "pre_ms": 7,
+   "hpf": 600,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -4.25,
+   "len_ms": 205,
+   "gate_tail_ms": 50,
+   "drive": 0
+  }
+ }
+}

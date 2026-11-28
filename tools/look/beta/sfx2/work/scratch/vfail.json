@@ -1,0 +1,225 @@
+{
+ "shot_defender__A": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.6705700644944672,
+  "spec_min": 0.9925938218301474,
+  "names": []
+ },
+ "shot_defender__B": {
+  "fails": [
+   0,
+   5,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.7031072013462826,
+  "spec_min": 0.9910970057360688,
+  "names": [
+   "版1 W4 尾",
+   "版1 W9 純音",
+   "版1 W10 倍音",
+   "版1 W10 小スピーカー",
+   "版1 W10 sub%"
+  ]
+ },
+ "shot_defender__C": {
+  "fails": [
+   0,
+   4,
+   4
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.48008130727448584,
+  "spec_min": 0.9911506767600908,
+  "names": [
+   "版1 W2 rise",
+   "版1 W9 純音",
+   "版1 W10 倍音",
+   "版1 W10 小スピーカー",
+   "版2 W2 rise",
+   "版2 W9 純音",
+   "版2 W10 倍音",
+   "版2 W10 小スピーカー"
+  ]
+ },
+ "shot_operator__A": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.7163804610209049,
+  "spec_min": 0.9965116870429805,
+  "names": []
+ },
+ "shot_operator__B": {
+  "fails": [
+   0,
+   5,
+   5
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.4033550813651474,
+  "spec_min": 0.9835693432057564,
+  "names": [
+   "版1 W1 low",
+   "版1 W1 sub",
+   "版1 W2 rise",
+   "版1 W4 尾",
+   "版1 W9 下降",
+   "版2 W2 punch",
+   "版2 W2 rise",
+   "版2 W9 純音",
+   "版2 W10 小スピーカー",
+   "版2 W10 sub%"
+  ]
+ },
+ "shot_operator__C": {
+  "fails": [
+   0,
+   3,
+   2
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.33205929715531424,
+  "spec_min": 0.9847490649378697,
+  "names": [
+   "版1 W1 low",
+   "版1 W1 sub",
+   "版1 W2 punch",
+   "版2 W2 rise",
+   "版2 W4 尾"
+  ]
+ },
+ "shot_assault__A": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.7359503827785264,
+  "spec_min": 0.9972608995130396,
+  "names": []
+ },
+ "shot_assault__B": {
+  "fails": [
+   0,
+   3,
+   2
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.6228034236001985,
+  "spec_min": 0.9847703050415968,
+  "names": [
+   "版1 W9 純音",
+   "版1 W10 倍音",
+   "版1 W10 sub%",
+   "版2 W4 尾",
+   "版2 W10 小スピーカー"
+  ]
+ },
+ "shot_assault__C": {
+  "fails": [
+   0,
+   4,
+   3
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.5721920476652804,
+  "spec_min": 0.9829326897234469,
+  "names": [
+   "版1 W1 low",
+   "版1 W2 punch",
+   "版1 W2 rise",
+   "版1 W10 倍音",
+   "版2 W1 low",
+   "版2 W2 punch",
+   "版2 W4 低音の尾"
+  ]
+ },
+ "shot_support__A": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.7096978666409767,
+  "spec_min": 0.9951863676197112,
+  "names": []
+ },
+ "shot_support__B": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.7028330501980785,
+  "spec_min": 0.9854196087485528,
+  "names": []
+ },
+ "shot_support__C": {
+  "fails": [
+   0,
+   1,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.6906484401694357,
+  "spec_min": 0.9873233957146689,
+  "names": [
+   "版1 W4 尾"
+  ]
+ },
+ "shot_jammer__A": {
+  "fails": [
+   0,
+   1,
+   3
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.31828202753395807,
+  "spec_min": 0.9929860577481734,
+  "names": [
+   "版1 W4 尾",
+   "版2 W1 low",
+   "版2 W4 尾",
+   "版2 W10 >5k"
+  ]
+ },
+ "shot_jammer__B": {
+  "fails": [
+   0,
+   0,
+   0
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.3494327017210936,
+  "spec_min": 0.9955777803955276,
+  "names": []
+ },
+ "shot_jammer__C": {
+  "fails": [
+   0,
+   2,
+   2
+  ],
+  "corr_fail": 0,
+  "wave_max": 0.2729367965224648,
+  "spec_min": 0.9885498536429752,
+  "names": [
+   "版1 W1 low",
+   "版1 W2 punch",
+   "版2 W1 low",
+   "版2 W4 尾"
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+wrote C:\Users\佐藤　陸\prismfall\prismfall\data\audio\specs2_parts\energy.json 12
+cand scope_in           候補 A:   299 ms・-23.0 LUFS・真の最大 -10.4（削り 0.0・足りない 0.0）・層 4（core/top/body/space）・録音 1
+cand scope_in           候補 B:   298 ms・-22.9 LUFS・真の最大 -10.2（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 2
+cand scope_in           候補 C:   298 ms・-22.9 LUFS・真の最大 -9.4（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 2
+cand barrier_on         候補 A:   419 ms・-22.9 LUFS・真の最大 -10.6（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand barrier_on         候補 B:   419 ms・-23.0 LUFS・真の最大 -11.1（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand barrier_on         候補 C:   419 ms・-23.0 LUFS・真の最大 -9.0（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 2
+cand road               候補 A:   417 ms・-23.0 LUFS・真の最大 -8.5（削り 0.0・足りない 0.0）・層 7（top/top/core/top/top/body/space）・録音 1
+cand road               候補 B:   417 ms・-23.0 LUFS・真の最大 -8.0（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand road               候補 C:   417 ms・-23.0 LUFS・真の最大 -8.5（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+cand fly_up             候補 A:   318 ms・-22.9 LUFS・真の最大 -10.0（削り 0.0・足りない 0.0）・層 6（core/top/top/top/body/space）・録音 1
+cand fly_up             候補 B:   318 ms・-22.9 LUFS・真の最大 -10.2（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 1
+cand fly_up             候補 C:   319 ms・-22.9 LUFS・真の最大 -9.9（削り 0.0・足りない 0.0）・層 6（core/top/top/top/body/space）・録音 1
+cand cloak_on           候補 A:   398 ms・-23.0 LUFS・真の最大 -8.3（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 3
+cand cloak_on           候補 B:   398 ms・-23.0 LUFS・真の最大 -7.5（削り 0.0・足りない 0.0）・層 7（top/top/core/top/body/top/space）・録音 3
+cand cloak_on           候補 C:   398 ms・-23.0 LUFS・真の最大 -8.6（削り 0.0・足りない 0.0）・層 6（top/core/top/body/top/space）・録音 2
+不合格 **1**（音ごとの項目 + 音どうしの段）
+scope_in__A        W low -19.9 sub -27.3 bands 7 o63 -36 o125  -2 harm   4.9 small -0.8 sub%  5 2-5k  6 >5k  4 t20 170 lowt 190 punch -15.2 | ok
+scope_in__B        W low -16.9 sub -18.1 bands 8 o63  -8 o125   0 harm  -2.9 small -2.1 sub% 46 2-5k  8 >5k  1 t20 210 lowt 160 punch -13.5 | ok
+scope_in__C        W low -18.3 sub -21.3 bands 7 o63 -25 o125  -3 harm   4.4 small -1.2 sub% 17 2-5k  1 >5k  1 t20 210 lowt 170 punch -13.5 | ok
+barrier_on__A      W low -18.5 sub -20.0 bands 8 o63  -2 o125  -4 harm  -3.2 small -1.0 sub% 20 2-5k  9 >5k  4 t20 100 lowt 150 punch -14.7 | ok
+barrier_on__B      W low -17.8 sub -19.7 bands 8 o63  -2 o125  -2 harm  -2.5 small -1.1 sub% 19 2-5k  8 >5k  4 t20 130 lowt 120 punch -14.5 | ok
+barrier_on__C      W low -19.4 sub -21.2 bands 8 o63  -0 o125  -2 harm  -4.0 small -1.1 sub% 21 2-5k 10 >5k  4 t20  80 lowt  70 punch -13.3 | ok
+road__A            W low -19.5 sub -21.1 bands 7 o63 -14 o125  -1 harm   0.9 small -1.6 sub% 26 2-5k  3 >5k  0 t20 120 lowt 120 punch -12.2 | ok
+road__B            W low -18.6 sub -20.9 bands 7 o63 -10 o125  -3 harm  -4.7 small -1.5 sub% 32 2-5k  5 >5k  0 t20 140 lowt 180 punch -13.9 | ok
+road__C            W low -18.7 sub -22.3 bands 7 o63 -18 o125  -2 harm   1.0 small -1.2 sub% 20 2-5k  8 >5k  0 t20 130 lowt 190 punch -12.5 | ok
+fly_up__A          W low -19.9 sub -22.7 bands 8 o63 -18 o125  -2 harm   3.4 small -0.9 sub% 18 2-5k  4 >5k  1 t20 270 lowt 260 punch -14.9 | ok
+fly_up__B          W low -19.7 sub -22.5 bands 8 o63 -19 o125  -2 harm   3.1 small -1.0 sub% 18 2-5k  3 >5k  1 t20 270 lowt 260 punch -14.9 | ok
+fly_up__C          W low -19.8 sub -22.9 bands 8 o63 -16 o125  -3 harm   4.3 small -0.7 sub% 12 2-5k  6 >5k  1 t20 260 lowt 260 punch -14.5 | ok
+cloak_on__A        W low -16.8 sub -19.6 bands 6 o63 -23 o125  -0 harm  -0.5 small -1.1 sub% 18 2-5k  9 >5k  0 t20 140 lowt 140 punch -13.2 | W3 帯の数
+cloak_on__B        W low -19.0 sub -21.6 bands 7 o63 -11 o125  -3 harm  -2.2 small -0.6 sub% 14 2-5k 12 >5k  0 t20 130 lowt 130 punch -14.4 | ok
+cloak_on__C        W low -16.7 sub -20.4 bands 7 o63 -29 o125   0 harm  -2.1 small -1.0 sub% 18 2-5k 19 >5k  3 t20 130 lowt  80 punch -14.2 | ok
+scope_in__A        non len  289 att  42 pk  110 sus 47% lufs -23.0 tp -10.4 lo/mid/h/hi 24/64/ 6/ 6 cen  921 flat 0.36 look=None | ok
+scope_in__B        non len  286 att  48 pk   60 sus 74% lufs -22.9 tp -10.2 lo/mid/h/hi 60/29/ 9/ 1 cen  685 flat 0.43 look=None | ok
+scope_in__C        non len  286 att  46 pk   60 sus 66% lufs -22.9 tp -9.4 lo/mid/h/hi 31/66/ 1/ 1 cen  413 flat 0.26 look=None | ok
+barrier_on__A      non len  405 att  25 pk  300 sus 29% lufs -22.9 tp -10.6 lo/mid/h/hi 37/48/10/ 5 cen 1140 flat 0.25 look=deploy | ok
+barrier_on__B      non len  406 att  25 pk  260 sus 51% lufs -23.0 tp -11.1 lo/mid/h/hi 39/47/ 9/ 5 cen 1087 flat 0.29 look=deploy | ok
+barrier_on__C      non len  406 att  28 pk  310 sus 24% lufs -23.0 tp -9.0 lo/mid/h/hi 39/44/12/ 5 cen 1171 flat 0.36 look=deploy | ok
+road__A            ene len  411 att 175 pk  260 sus 36% lufs -23.0 tp -8.5 lo/mid/h/hi 45/52/ 3/ 0 cen  525 flat 0.21 look=deploy | ok
+road__B            ene len  410 att  94 pk  240 sus 39% lufs -23.0 tp -8.0 lo/mid/h/hi 48/46/ 6/ 0 cen  733 flat 0.32 look=deploy | ok
+road__C            ene len  409 att 136 pk  250 sus 28% lufs -23.0 tp -8.5 lo/mid/h/hi 41/52/ 8/ 0 cen  584 flat 0.25 look=deploy | ok
+fly_up__A          ene len  307 att  15 pk   30 sus 81% lufs -22.9 tp -10.0 lo/mid/h/hi 29/64/ 6/ 1 cen  708 flat 0.36 look=boost | ok
+fly_up__B          ene len  307 att  15 pk   20 sus 87% lufs -22.9 tp -10.2 lo/mid/h/hi 28/66/ 5/ 1 cen  645 flat 0.39 look=boost | ok
+fly_up__C          ene len  307 att  15 pk   30 sus 77% lufs -22.9 tp -9.9 lo/mid/h/hi 22/69/ 8/ 1 cen  782 flat 0.33 look=boost | ok
+cloak_on__A        non len  388 att   1 pk  240 sus 50% lufs -23.0 tp -8.3 lo/mid/h/hi 36/53/11/ 0 cen  811 flat 0.29 look=deploy | ok
+cloak_on__B        non len  387 att   1 pk  250 sus 53% lufs -23.0 tp -7.5 lo/mid/h/hi 26/61/13/ 0 cen 1247 flat 0.24 look=deploy | ok
+cloak_on__C        non len  387 att   1 pk  250 sus 40% lufs -23.0 tp -8.6 lo/mid/h/hi 41/35/20/ 3 cen 1304 flat 0.35 look=deploy | ok
+C fails: 0
+C8 技: 近すぎる組 0
+C8 右: 近すぎる組 3
+   scope_in__B ↔ fly_up__C r_spec 0.93 r_env 0.97 長さ比 1.07 
+   scope_in__C ↔ fly_up__A r_spec 0.92 r_env 0.97 長さ比 1.08 
+   road__B ↔ cloak_on__B r_spec 0.96 r_env 0.92 長さ比 1.06 🔴
+   scope_in__B ↔ fly_up__A r_spec 0.91 r_env 0.97 長さ比 1.07 
+   scope_in__C ↔ fly_up__B r_spec 0.90 r_env 0.97 長さ比 1.07 
+   road__C ↔ cloak_on__A r_spec 0.95 r_env 0.92 長さ比 1.05 🔴
+   scope_in__B ↔ fly_up__B r_spec 0.89 r_env 0.97 長さ比 1.07 
+   road__B ↔ cloak_on__A r_spec 0.95 r_env 0.92 長さ比 1.06 🔴
+   road__A ↔ cloak_on__A r_spec 0.94 r_env 0.92 長さ比 1.06 
+   scope_in__C ↔ fly_up__C r_spec 0.90 r_env 0.97 長さ比 1.08 

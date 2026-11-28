@@ -1,0 +1,172 @@
+{
+ "A": {
+  "intent": "磁気の鞘から刃を引く録音（金属が滑って澄む所）+ 澄んだ唸り 240→560 Hz + 低い支えの唸り 120→200 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "magnetic-sheath-heavy-blade-draw",
+    "trim_ms": [
+     0,
+     280
+    ],
+    "fade_in_ms": 15,
+    "gain_db": -17.5
+   },
+   {
+    "role": "top",
+    "syn": "whine",
+    "f0": 240,
+    "f1": 560,
+    "len_ms": 280,
+    "curve": 1.2,
+    "amp": "up",
+    "gain_db": -16.5
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 92,
+    "f1": 160,
+    "len_ms": 280,
+    "trem_hz": 18,
+    "trem_depth": 0.2,
+    "curve": 1.6,
+    "amp": "up",
+    "gain_db": -17.0
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     2200,
+     7500
+    ],
+    "attack_ms": 200,
+    "decay_ms": 400,
+    "len_ms": 280,
+    "gain_db": -19.0
+   }
+  ],
+  "bus": {
+   "harm_db": -10,
+   "len_ms": 280,
+   "gate_tail_ms": 30,
+   "drive": 0
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ },
+ "B": {
+  "intent": "盾が崩れる録音を逆に回して満ちる形に + 澄んだ唸り 280→660 Hz + 低い支えの唸り 135→215 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "energy-shield-collapse",
+    "rev": true,
+    "trim_ms": [
+     330,
+     610
+    ],
+    "fade_in_ms": 15,
+    "gain_db": -8.5
+   },
+   {
+    "role": "top",
+    "syn": "whine",
+    "f0": 280,
+    "f1": 660,
+    "len_ms": 280,
+    "curve": 1.3,
+    "amp": "up",
+    "gain_db": -19.75
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 100,
+    "f1": 170,
+    "len_ms": 280,
+    "curve": 1.6,
+    "amp": "up",
+    "gain_db": -14.0
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     1800,
+     6500
+    ],
+    "attack_ms": 200,
+    "decay_ms": 400,
+    "len_ms": 280,
+    "gain_db": -20.25
+   }
+  ],
+  "bus": {
+   "harm_db": -10,
+   "len_ms": 280,
+   "gate_tail_ms": 30,
+   "drive": 0
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ },
+ "C": {
+  "intent": "小さな送風のモーターの立ち上がりの録音 + 高く澄んだ唸り 330→780 Hz + 結晶の鳴りが育つ雑音",
+  "layers": [
+   {
+    "role": "core",
+    "src": "small-vent-motor-startup",
+    "trim_ms": [
+     330,
+     610
+    ],
+    "fade_in_ms": 15,
+    "gain_db": -13.75
+   },
+   {
+    "role": "top",
+    "syn": "whine",
+    "f0": 330,
+    "f1": 780,
+    "len_ms": 280,
+    "curve": 1.1,
+    "amp": "up",
+    "gain_db": -16.0
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     2500,
+     8000
+    ],
+    "attack_ms": 200,
+    "decay_ms": 400,
+    "len_ms": 280,
+    "gain_db": -25.0
+   }
+  ],
+  "bus": {
+   "harm_db": -10,
+   "len_ms": 280,
+   "gate_tail_ms": 30,
+   "drive": 0
+  },
+  "post": {
+   "ramp": true,
+   "ramp_start_db": -15.0,
+   "ramp_curve": 1.15,
+   "fade_in_ms": 12
+  }
+ }
+}

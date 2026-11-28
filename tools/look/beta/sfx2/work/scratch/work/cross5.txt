@@ -1,0 +1,11 @@
+C8 技: 私の残した音 ↔ ほかの群（在る物）= 近すぎる組 1 / 224
+   beam_repair ↔ cand2/wall_push__C.wav r_spec 0.94 r_env 0.96 長さ比 1.02 
+   beam_repair ↔ cand2/wall_push__B.wav r_spec 0.96 r_env 0.94 長さ比 1.02 🔴
+   drone ↔ cand2/canopy__B.wav r_spec 0.94 r_env 0.96 長さ比 1.02 
+   scan ↔ cand2/canopy__C.wav r_spec 0.92 r_env 0.98 長さ比 1.01 
+   beam_stun ↔ cand2/armor_break__C.wav r_spec 0.90 r_env 0.98 長さ比 1.02 
+   drone ↔ new2_strike/canopy.wav r_spec 0.90 r_env 0.98 長さ比 1.00 
+   drone ↔ cand2/canopy__A.wav r_spec 0.90 r_env 0.98 長さ比 1.00 
+   drone ↔ cand2/canopy__C.wav r_spec 0.90 r_env 0.97 長さ比 1.01 
+C8 右: 私の残した音 ↔ ほかの群（在る物）= 近すぎる組 0 / 0
+total 1

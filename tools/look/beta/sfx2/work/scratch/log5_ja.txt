@@ -1,0 +1,19 @@
+== 前 shot_jammer B ['arcade-sidearm-pop', 'light-revolver-shot']
+shot_jammer var v0: 0/19 不合格 | 290 ms lufs -25.0 tp -5.2 削り 0.0 足りない 0.0 | low -19.4 sub -24.5 punch -11.0 rise 0.7 t20 190 lowt 80 pure 0.17 sw -4.89 harm -4.9 small -0.6 sub% 9 2-5k 25 >5k 12 bright 38.1 b20 8 o63 -14 o125 0 depth 59.9 +LU -2.1 flow -24.4
+shot_jammer var v1: 0/19 不合格 | 290 ms lufs -25.0 tp -5.5 削り 0.0 足りない 0.0 | low -20.0 sub -24.4 punch -10.9 rise 1.6 t20 180 lowt 80 pure 0.15 sw -4.54 harm -4.2 small -0.5 sub% 9 2-5k 27 >5k 10 bright 37.5 b20 8 o63 -13 o125 0 depth 59.1 +LU -2.1 flow -25.0
+shot_jammer var v2: 0/19 不合格 | 290 ms lufs -25.0 tp -8.2 削り 0.0 足りない 0.0 | low -20.8 sub -26.4 punch -11.0 rise 1.7 t20 190 lowt 70 pure 0.13 sw -4.52 harm -1.9 small -0.4 sub% 6 2-5k 28 >5k 9 bright 37.8 b20 8 o63 -18 o125 -1 depth 57.5 +LU -2.1 flow -25.8
+    版 0↔1: スペクトル 1.00 波形 0.34
+    版 0↔2: スペクトル 1.00 波形 0.31
+    版 1↔2: スペクトル 1.00 波形 0.30
+   round 0 cost 0.324 (86 s)
+   round 1 cost 0.226 (172 s)
+   round 2 cost 0.217 (258 s)
+== 後 cost 0.217
+shot_jammer var v0: 0/19 不合格 | 290 ms lufs -25.0 tp -6.0 削り 0.0 足りない 0.0 | low -18.9 sub -24.1 punch -10.7 rise 0.8 t20 190 lowt 60 pure 0.18 sw -4.89 harm -4.2 small -0.7 sub% 9 2-5k 23 >5k 11 bright 34.8 b20 8 o63 -13 o125 0 depth 60.9 +LU -2.1 flow -23.9
+shot_jammer var v1: 0/19 不合格 | 291 ms lufs -25.0 tp -6.3 削り 0.0 足りない 0.0 | low -19.5 sub -24.0 punch -10.8 rise 0.7 t20 190 lowt 70 pure 0.15 sw -4.54 harm -3.5 small -0.6 sub% 10 2-5k 25 >5k 9 bright 34.8 b20 8 o63 -12 o125 0 depth 60.1 +LU -2.1 flow -24.4
+shot_jammer var v2: 0/19 不合格 | 291 ms lufs -25.0 tp -8.3 削り 0.0 足りない 0.0 | low -20.5 sub -26.3 punch -10.8 rise 1.9 t20 190 lowt 60 pure 0.13 sw -4.47 harm -1.2 small -0.4 sub% 6 2-5k 26 >5k 8 bright 34.1 b20 8 o63 -17 o125 -1 depth 58.1 +LU -2.1 flow -25.5
+    版 0↔1: スペクトル 1.00 波形 0.35
+    版 0↔2: スペクトル 1.00 波形 0.33
+    版 1↔2: スペクトル 1.00 波形 0.29
+   層の割合（K 重み）: core 23% body 22% top 15% top 37% top 4%
+RESULT shot_jammer B 不合格 0 スペクトル最小 1.00 波形最大 0.35

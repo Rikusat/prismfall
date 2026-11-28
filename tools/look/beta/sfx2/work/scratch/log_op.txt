@@ -1,0 +1,23 @@
+== shot_operator A
+   cost 1166.65 lufs -22.5 gain -0.3 | low -12.6 sub -16.2 punch -8.5 rise 5.5 t20 150 lowt 150 pure 0.31 sw 1.00 harm -4.0 small -3.3 sub% 35 bright 2.9 b20 8 | 弱い: sweep -4.3 small -0.7 t20 0.0 low_hi 0.6 rise 1.3 bands 2.0
+   round 0 cost 0.000 (18 s)
+   round 1 cost 0.000 (37 s)
+   cost 0.00 lufs -22.5 gain 2.6 | low -13.8 sub -16.9 punch -9.2 rise 5.5 t20 170 lowt 150 pure 0.28 sw -2.25 harm -4.7 small -2.1 sub% 34 bright 7.5 b20 8 | 弱い: t20 1.0 low 1.0 rise 1.3 low_hi 1.8 bands 2.0 small 2.2
+shot_operator A v0: 0/20 不合格 | 324 ms lufs -22.5 tp -3.6 削り 0.0 足りない 0.0 | low -13.8 sub -16.9 punch -9.2 rise 5.5 t20 170 lowt 150 pure 0.28 sw -2.25 harm -4.7 small -2.1 sub% 34 2-5k 7 >5k 2 bright 7.5 b20 8 o63 0 o125 -3 depth 66.8 +LU -4.1 flow -16.3
+{"layers": [{"gain_db": -11.75, "decay_ms": 62}, {"gain_db": -16.75, "decay_ms": 55}, {"gain_db": -18.75, "decay_ms": 23.5}, {"gain_db": -13.5, "decay_ms": 80}, {"gain_db": -18.25, "decay_ms": 120}], "room": {"t60_ms": 280.0, "wet_db": -16.75, "pre_ms": 9, "hpf": 380, "lpf": 5000}, "bus": {"harm_db": -11.75, "len_ms": 340, "gate_tail_ms": 50}}
+== shot_operator B
+   cost 2154.74 lufs -22.5 gain -1.5 | low -11.8 sub -14.8 punch -9.2 rise 0.7 t20 140 lowt 130 pure 0.35 sw 1.00 harm -6.1 small -4.6 sub% 50 bright 3.4 b20 8 | 弱い: sweep -4.3 small -4.0 t20 -0.5 low_hi -0.2 harm 0.9 subpct 1.0
+   round 0 cost 150.034 (21 s)
+   round 1 cost 150.000 (41 s)
+   round 2 cost 0.250 (62 s)
+   cost 0.25 lufs -22.7 gain -3.4 | low -13.5 sub -16.5 punch -9.5 rise 0.6 t20 160 lowt 150 pure 0.25 sw -1.70 harm -5.1 small -2.5 sub% 40 bright 9.1 b20 8 | 弱い: t20 0.5 low 1.3 small 1.3 low_hi 1.5 harm 1.9 bands 2.0
+shot_operator B v0: 0/20 不合格 | 328 ms lufs -22.7 tp -3.2 削り -3.0 足りない 0.0 | low -13.5 sub -16.5 punch -9.5 rise 0.6 t20 160 lowt 150 pure 0.25 sw -1.70 harm -5.1 small -2.5 sub% 40 2-5k 7 >5k 2 bright 9.1 b20 8 o63 0 o125 -5 depth 66.2 +LU -4.1 flow -16.2
+{"layers": [{"gain_db": -0.5, "decay_ms": 145.0}, {"gain_db": -9.5, "decay_ms": 52.0}, {"gain_db": -13.25, "decay_ms": 34}, {"gain_db": -13.25, "decay_ms": 95.0}, {"gain_db": -19.25, "decay_ms": 152.5}], "room": {"t60_ms": 190.0, "wet_db": -9.25, "pre_ms": 8, "hpf": 400, "lpf": 5200}, "bus": {"harm_db": -2.75, "len_ms": 335, "gate_tail_ms": 50}}
+== shot_operator C
+   cost 814.67 lufs -22.5 gain -0.7 | low -11.8 sub -14.8 punch -9.0 rise 6.2 t20 150 lowt 150 pure 0.34 sw 0.32 harm -5.2 small -4.4 sub% 46 bright 1.0 b20 7 | 弱い: small -3.5 low_hi -0.2 t20 0.0 sweep 0.2 rise 0.9 bands 1.0
+   round 0 cost 3.046 (19 s)
+   round 1 cost 0.009 (35 s)
+   round 2 cost 0.009 (52 s)
+   cost 0.01 lufs -22.5 gain 0.2 | low -13.7 sub -18.2 punch -10.2 rise 6.2 t20 180 lowt 120 pure 0.24 sw -2.52 harm -1.1 small -2.0 sub% 23 bright 6.0 b20 8 | 弱い: rise 0.9 low 1.1 t20 1.5 punch 1.6 low_hi 1.7 bands 2.0
+shot_operator C v0: 0/20 不合格 | 328 ms lufs -22.5 tp -5.2 削り 0.0 足りない 0.0 | low -13.7 sub -18.2 punch -10.2 rise 6.2 t20 180 lowt 120 pure 0.24 sw -2.52 harm -1.1 small -2.0 sub% 23 2-5k 5 >5k 1 bright 6.0 b20 8 o63 -1 o125 -0 depth 66.9 +LU -4.1 flow -16.2
+{"layers": [{"gain_db": -8.0, "decay_ms": 66.0}, {"gain_db": -15.0, "decay_ms": 36.0}, {"gain_db": -15.25, "decay_ms": 26}, {"gain_db": -10.25, "decay_ms": 70.0}, {"gain_db": -18.25, "decay_ms": 150.0}], "room": {"t60_ms": 290.0, "wet_db": -9.25, "pre_ms": 9, "hpf": 360, "lpf": 4800}, "bus": {"harm_db": -5.5, "len_ms": 340, "gate_tail_ms": 50}}

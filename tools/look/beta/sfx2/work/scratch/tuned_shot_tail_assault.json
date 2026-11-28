@@ -1,0 +1,170 @@
+{
+ "A": {
+  "intent": "導管の放電の録音（続く弾け）+ 沈んでいく太い唸り 175→78 Hz（250 ms で消える = 次の発砲の下に低音を残さない）+ 散っていく粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "decommissioned-conduit-arc",
+    "trim_ms": [
+     95,
+     500
+    ],
+    "decay_ms": 235.0,
+    "gain_db": -9.25,
+    "_dr": [
+     120,
+     240
+    ],
+    "fade_out_ms": 60
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 175,
+    "f1": 78,
+    "len_ms": 250,
+    "trem_hz": 34,
+    "trem_depth": 0.45,
+    "noise": 0.2,
+    "band": [
+     400,
+     2500
+    ],
+    "curve": 0.8,
+    "amp": "down",
+    "gain_db": -11.0,
+    "fade_out_ms": 90
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 240,
+    "band": [
+     2200,
+     8000
+    ],
+    "decay_ms": 105.0,
+    "len_ms": 400,
+    "gain_db": -5.84,
+    "_dr": [
+     80,
+     200
+    ],
+    "fade_out_ms": 60
+   }
+  ],
+  "room": {
+   "t60_ms": 80.0,
+   "wet_db": -14.0,
+   "pre_ms": 8,
+   "hpf": 450,
+   "lpf": 5500
+  },
+  "bus": {
+   "harm_db": -9.0,
+   "len_ms": 420,
+   "gate_tail_ms": 60,
+   "drive": 0
+  }
+ },
+ "B": {
+  "intent": "主電源の継電器が切れる録音（低い落ち）+ 電弧のざらつき + 散っていく粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "hardware-mains-relay-power-off",
+    "trim_ms": [
+     100,
+     520
+    ],
+    "decay_ms": 315.0,
+    "gain_db": -17.5
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     400
+    ],
+    "hpf": 1200,
+    "decay_ms": 205.0,
+    "gain_db": -6.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 180,
+    "band": [
+     2500,
+     8500
+    ],
+    "decay_ms": 247.5,
+    "len_ms": 400,
+    "gain_db": -14.25
+   }
+  ],
+  "room": {
+   "t60_ms": 170.0,
+   "wet_db": -10.25,
+   "pre_ms": 8,
+   "hpf": 450,
+   "lpf": 5500
+  },
+  "bus": {
+   "harm_db": -4.25,
+   "len_ms": 420,
+   "gate_tail_ms": 60,
+   "drive": 1.8
+  }
+ },
+ "C": {
+  "intent": "障壁の電源が落ちる録音 + 装甲の空気の抜ける録音（冷える）+ 低い沈み 150→70 Hz",
+  "layers": [
+   {
+    "role": "core",
+    "src": "sci-fi-barricade-power-loss",
+    "trim_ms": [
+     60,
+     480
+    ],
+    "decay_ms": 247.5,
+    "gain_db": -13.75
+   },
+   {
+    "role": "top",
+    "src": "armored-suspension-pressure-bleed",
+    "trim_ms": [
+     100,
+     500
+    ],
+    "hpf": 900,
+    "decay_ms": 220.0,
+    "gain_db": -10.25
+   },
+   {
+    "role": "body",
+    "syn": "whine",
+    "f0": 150,
+    "f1": 70,
+    "len_ms": 400,
+    "curve": 0.8,
+    "amp": "down",
+    "gain_db": -16.0
+   }
+  ],
+  "room": {
+   "t60_ms": 220,
+   "wet_db": -14,
+   "pre_ms": 8,
+   "hpf": 450,
+   "lpf": 5500
+  },
+  "bus": {
+   "harm_db": -8,
+   "len_ms": 420,
+   "gate_tail_ms": 60,
+   "drive": 0
+  }
+ }
+}

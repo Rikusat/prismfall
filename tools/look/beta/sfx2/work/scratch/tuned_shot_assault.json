@@ -1,0 +1,284 @@
+{
+ "A": {
+  "intent": "機関砲の録音を芯に: ドラム給弾の支援火器の頭の割れ + 64 Hz の短い胴 + 205 Hz の叩き（ドッ）+ 導管の放電の録音の弾け + 電弧のざらつき + 弾ける粒 + 300 Hz より上だけの短い部屋",
+  "layers": [
+   {
+    "role": "core",
+    "src": "arcade-drum-fed-support-gun-close-dry-report",
+    "var": [
+     "patrol-autocarbine-close-dry-report",
+     "security-submachine-gun-close-dry-report"
+    ],
+    "trim_ms": [
+     0,
+     140
+    ],
+    "hold_ms": 8,
+    "decay_ms": 44,
+    "gain_db": -9.38,
+    "_dr": [
+     20,
+     45
+    ],
+    "fade_out_ms": 30
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 64,
+    "f1": 58,
+    "glide_ms": 30,
+    "decay_ms": 19,
+    "len_ms": 110,
+    "h2": 0.3,
+    "drive": 0.5,
+    "gain_db": -10.25,
+    "_dr": [
+     12,
+     26
+    ]
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 205,
+    "f1": 198,
+    "glide_ms": 25,
+    "decay_ms": 20,
+    "len_ms": 100,
+    "h2": 0.5,
+    "h3": 0.25,
+    "drive": 0.8,
+    "gain_db": -17.0,
+    "_dr": [
+     12,
+     26
+    ]
+   },
+   {
+    "role": "top",
+    "src": "decommissioned-conduit-arc",
+    "trim_ms": [
+     0,
+     60
+    ],
+    "hpf": 1500,
+    "fade_out_ms": 15,
+    "gain_db": -16.75
+   },
+   {
+    "role": "top",
+    "src": "electrical-arc-snap",
+    "trim_ms": [
+     0,
+     110
+    ],
+    "hpf": 2000,
+    "decay_ms": 55.0,
+    "gain_db": -6.25,
+    "_dr": [
+     20,
+     60
+    ],
+    "fade_out_ms": 25
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 700,
+    "band": [
+     2600,
+     8500
+    ],
+    "decay_ms": 69.5,
+    "len_ms": 110,
+    "gain_db": -12.0,
+    "_dr": [
+     20,
+     70
+    ],
+    "fade_out_ms": 25
+   }
+  ],
+  "room": {
+   "t60_ms": 250.0,
+   "wet_db": -7.75,
+   "pre_ms": 6,
+   "hpf": 400,
+   "lpf": 5500,
+   "_tr": [
+    100,
+    260
+   ]
+  },
+  "bus": {
+   "harm_db": -16.25,
+   "len_ms": 190,
+   "gate_tail_ms": 40,
+   "drive": 0.8
+  }
+ },
+ "B": {
+  "intent": "金属の打撃を芯に: 車体の扉の閉まる低い打ち + 72 Hz の胴 + 履帯の張りの弾ける金属の録音 + 非整数比の鳴り（1380 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "car-door-shut-inside",
+    "var": [
+     "closing-an-iron-stove-damper",
+     "drive-fence-stake"
+    ],
+    "trim_ms": [
+     0,
+     130
+    ],
+    "hold_ms": 10,
+    "decay_ms": 8.5,
+    "gain_db": -12.6
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 72,
+    "f1": 66,
+    "glide_ms": 24,
+    "decay_ms": 14,
+    "len_ms": 100,
+    "h2": 0.45,
+    "h3": 0.2,
+    "drive": 0.7,
+    "gain_db": -13.5
+   },
+   {
+    "role": "top",
+    "src": "armored-track-tensioner-snaps-once",
+    "trim_ms": [
+     0,
+     90
+    ],
+    "hpf": 1500,
+    "decay_ms": 9.5,
+    "gain_db": -20.0
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 1380,
+    "ratios": [
+     1.0,
+     2.41,
+     3.87,
+     6.2
+    ],
+    "decay_ms": 38,
+    "len_ms": 120,
+    "spread": 0.03,
+    "gain_db": -18.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 500,
+    "band": [
+     3000,
+     9000
+    ],
+    "decay_ms": 26.0,
+    "len_ms": 90,
+    "gain_db": -17.44
+   }
+  ],
+  "room": {
+   "t60_ms": 270.0,
+   "wet_db": -6.75,
+   "pre_ms": 5,
+   "hpf": 450,
+   "lpf": 6000
+  },
+  "bus": {
+   "harm_db": -3.0,
+   "len_ms": 185,
+   "gate_tail_ms": 40,
+   "drive": 0
+  }
+ },
+ "C": {
+  "intent": "エネルギーの録音を芯に: 盾が受ける低いエネルギーの打ち + 58 Hz の胴 + 電弧の録音の弾け + 上の帯の雑音と粒",
+  "layers": [
+   {
+    "role": "core",
+    "src": "energy-shield-block",
+    "var": [
+     "bright-energy-impact-on-armor",
+     "energy-shield-collapse"
+    ],
+    "trim_ms": [
+     10,
+     150
+    ],
+    "hold_ms": 10,
+    "decay_ms": 38.0,
+    "gain_db": -11.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 58,
+    "f1": 53,
+    "glide_ms": 35,
+    "decay_ms": 24,
+    "len_ms": 110,
+    "h2": 0.6,
+    "h3": 0.35,
+    "drive": 0.9,
+    "gain_db": -13.0
+   },
+   {
+    "role": "top",
+    "src": "decommissioned-conduit-arc",
+    "trim_ms": [
+     0,
+     60
+    ],
+    "hpf": 1200,
+    "gain_db": -15.25
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     900,
+     5000
+    ],
+    "decay_ms": 41.0,
+    "len_ms": 100,
+    "gain_db": -17.0
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 900,
+    "band": [
+     3200,
+     9500
+    ],
+    "decay_ms": 31.0,
+    "len_ms": 120,
+    "gain_db": -14.77
+   }
+  ],
+  "room": {
+   "t60_ms": 170,
+   "wet_db": -13,
+   "pre_ms": 7,
+   "hpf": 380,
+   "lpf": 5000
+  },
+  "bus": {
+   "harm_db": -4.5,
+   "len_ms": 195,
+   "gate_tail_ms": 40,
+   "drive": 0
+  }
+ }
+}

@@ -1,0 +1,571 @@
+action-lever-cycle                                  | 0.50|-|REC|Game Combat · Reports & Actions|game,mechanical,lever,cycle,foley,clack
+air-pulse-prop-seal-vents-and-cools                 | 1.30|-|REC|Combat audio · Mechanisms and gear|air,pulse,prop,seal,vents,cools
+airlock-cycle-interrupted                           | 1.10|-|REC|Sci-fi · Systems and anomalies|airlock,cycle,interrupted
+alley-double-report                                 | 0.64|-|REC|Game Combat · Reports & Actions|game,report,alley,urban,double,echo
+amber-guidance-console-connects                     | 0.92|-|syn|Space · Fictional hardware|amber,guidance,console,connects
+amber-guidance-console-loses-power                  | 1.21|-|syn|Space · Fictional hardware|amber,guidance,console,loses,power
+antique-long-rifle-close-dry-report                 | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,antique,long,rifle,open
+antique-long-rifle-heard-through-a-booth-window     | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,antique,long,rifle,screened
+antique-long-rifle-pair-across-a-loading-court      | 1.94|-|REC|Field reports and reflections|weapon,gunshot,report,antique,long,rifle,passage
+antique-long-rifle-return-from-a-quarry-wall        | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,antique,long,rifle,basin
+antique-powder-report                               | 1.68|-|REC|Combat audio · Reports by perspect|antique,powder,report,gunshot,weapon,fictional
+arcade-cannon-reservoir-discharge                   | 1.64|-|syn|Game Combat · Arcade scenes|arcade,cannon,reservoir,discharge
+arcade-carbine-dry-courtyard-trio                   | 0.89|-|REC|Combat audio · Arcade reports|arcade,carbine,dry,courtyard,trio,gunshot,weapon
+arcade-carbine-two-shot-corridor-cue                | 0.77|-|REC|Combat audio · Arcade reports|arcade,carbine,two,shot,corridor,cue,gunshot
+arcade-cracker-pop                                  | 0.23|-|syn|Game Combat · Blasts & Debris|blast,arcade,cracker,sparkle
+arcade-drum-fed-support-gun-close-dry-report        | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,arcade,drum,fed,support
+arcade-drum-fed-support-gun-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,arcade,drum,fed,support
+arcade-drum-fed-support-gun-pair-across-a-loading-court| 1.26|-|REC|Field reports and reflections|weapon,gunshot,report,arcade,drum,fed,support
+arcade-drum-fed-support-gun-return-from-a-quarry-wall| 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,arcade,drum,fed,support
+arcade-glass-cluster-scattering                     | 1.33|-|REC|Game Combat · Arcade scenes|arcade,glass,cluster,scattering
+arcade-hand-cannon-street-corner-reflection         | 0.92|-|REC|Combat audio · Arcade reports|arcade,hand,cannon,street,corner,reflection,gunshot
+arcade-heavy-revolver-close-steel-report            | 0.80|-|REC|Combat audio · Reports by perspect|arcade,heavy,revolver,close,steel,report,gunshot
+arcade-marksman-long-canyon-echo                    | 1.89|-|REC|Combat audio · Arcade reports|arcade,marksman,long,canyon,echo,gunshot,weapon
+arcade-missile-compact-ignition-snap                | 0.79|-|REC|Flight · Launch and flyby|arcade,missile,compact,ignition,snap,projectile,flight
+arcade-missile-long-bright-thrust-departure         | 2.07|-|REC|Flight · Launch and flyby|arcade,missile,long,bright,thrust,departure,projectile
+arcade-mounted-report-through-a-stairwell           | 1.53|-|REC|Combat audio · Reports by perspect|arcade,mounted,report,stairwell,gunshot,weapon,fictional
+arcade-pulse-launcher-world-space-charge-release    | 1.63|-|syn|Combat audio · Arcade reports|arcade,pulse,launcher,world,space,charge,release
+arcade-revolver-prop-cylinder-latches-shut          | 0.37|-|REC|Combat audio · Action and reloads|arcade,revolver,prop,cylinder,latches,shut,reload
+arcade-revolver-prop-cylinder-swings-open           | 0.61|-|REC|Combat audio · Action and reloads|arcade,revolver,prop,cylinder,swings,open,reload
+arcade-ricochet-on-hanging-steel-panel              | 0.94|-|REC|Combat audio · Surfaces and energy|arcade,ricochet,hanging,steel,panel
+arcade-rifle-gravel-pit-single-report               | 0.94|-|REC|Combat audio · Reports by perspect|arcade,rifle,gravel,pit,single,report,gunshot
+arcade-rifle-report-heard-through-car-glass         | 0.72|-|REC|Combat audio · Reports by perspect|arcade,rifle,report,heard,car,glass,gunshot
+arcade-rocket-camera-pass-and-tail                  | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,rocket,open,field-foley
+arcade-rocket-flypast-beyond-a-concrete-wall        | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,rocket,screened,field-foley
+arcade-rocket-open-air-departure                    | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,rocket,open,field-foley
+arcade-round-snaps-through-old-plywood              | 0.63|-|REC|Combat audio · Surfaces and energy|arcade,round,snaps,old,plywood
+arcade-round-zip-into-soft-riverbank                | 0.70|-|REC|Combat audio · Surfaces and energy|arcade,round,zip,soft,riverbank
+arcade-scatter-blast                                | 0.32|-|REC|Game Combat · Reports & Actions|game,report,scatter,close
+arcade-scattergun-distant-yard-echo                 | 1.31|-|REC|Combat audio · Arcade reports|arcade,scattergun,distant,yard,echo,gunshot,weapon
+arcade-scattergun-exterior-short-barrel             | 0.74|-|REC|Combat audio · Reports by perspect|arcade,scattergun,exterior,short,barrel,gunshot,weapon
+arcade-scattergun-narrow-tile-room                  | 0.98|-|REC|Combat audio · Arcade reports|arcade,scattergun,narrow,tile,room,gunshot,weapon
+arcade-sentry-thump-heard-inside-a-vehicle          | 0.90|-|REC|Combat audio · Arcade reports|arcade,sentry,thump,heard,inside,vehicle,gunshot
+arcade-sidearm-dry-paper-target-report              | 0.44|-|REC|Combat audio · Reports by perspect|arcade,sidearm,dry,paper,target,report,gunshot
+arcade-sidearm-pop                                  | 0.16|-|REC|Game Combat · Reports & Actions|game,report,sidearm,close
+arcade-supersonic-pass-camera-pass-and-tail         | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,supersonic,pass,open
+arcade-supersonic-pass-flypast-beyond-a-concrete-wall| 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,supersonic,pass,screened
+arcade-supersonic-pass-open-air-departure           | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,supersonic,pass,open
+arcade-tracer-whiz-camera-pass-and-tail             | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,tracer,whiz,open
+arcade-tracer-whiz-flypast-beyond-a-concrete-wall   | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,tracer,whiz,screened
+arcade-tracer-whiz-open-air-departure               | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,arcade,tracer,whiz,open
+arcade-training-round-chips-brick                   | 0.77|-|REC|Combat audio · Surfaces and energy|arcade,training,round,chips,brick
+armor-plate-dropped-on-a-padded-mat                 | 0.85|-|REC|Game Combat · Arcade scenes|armor,plate,dropped,padded,mat
+armored-arcade-cannon-low-report-and-hull-ring      | 1.50|-|REC|Combat audio · Arcade reports|armored,arcade,cannon,low,report,hull,ring
+armored-crawler-brakes-and-hull-settles             | 2.42|-|REC|Tracked · Movement and hull|armored,crawler,brakes,hull,settles,tank,tracked
+armored-crawler-gravel-creep-loop                   | 5.10|L|REC|Tracked · Movement and hull|armored,crawler,gravel,creep,tank,tracked,armoured
+armored-crawler-metal-deck-loop                     | 4.95|L|REC|Tracked · Movement and hull|armored,crawler,deck,tank,tracked,armoured,vehicle
+armored-crawler-shallow-mud-loop                    | 5.40|L|REC|Tracked · Movement and hull|armored,crawler,shallow,mud,tank,tracked,armoured
+armored-crawler-slow-pivot-on-stone                 | 2.73|-|REC|Tracked · Movement and hull|armored,crawler,slow,pivot,stone,tank,tracked
+armored-drive-sprocket-under-strain                 | 2.13|-|REC|Tracked · Movement and hull|armored,drive,sprocket,under,strain,tank,tracked
+armored-elevation-motor-free-play                   | 1.88|-|REC|Tracked · Movement and hull|armored,elevation,motor,free,play,tank,tracked
+armored-hatch-latch-dogs-engage                     | 0.88|-|REC|Tracked · Movement and hull|armored,hatch,latch,dogs,engage,tank,tracked
+armored-interior-floorplate-shiver-loop             | 4.40|L|REC|Tracked · Movement and hull|armored,interior,floorplate,shiver,tank,tracked,armoured
+armored-suspension-pressure-bleed                   | 1.77|-|REC|Tracked · Movement and hull|armored,suspension,pressure,bleed,tank,tracked,armoured
+armored-track-tensioner-snaps-once                  | 0.69|-|REC|Tracked · Movement and hull|armored,track,tensioner,snaps,once,tank,tracked
+assault-rifle                                       | 0.51|-|REC|Studio originals · Weapons|rifle,gunshot,automatic,burst
+atmosphere-status-ready                             | 0.62|-|syn|Sci-fi · Systems and anomalies|atmosphere,status,ready
+basketball-hardwood-single-dribble                  | 0.72|-|REC|Sport · Contacts and feedback|basketball,ball,inflated,wood,hardwood,court,floor
+basketball-hoop-clean-net-swish                     | 0.72|-|REC|Sport · Contacts and feedback|basketball,hoop,clean,net,swish
+basketball-hoop-rim-and-net-settle                  | 1.21|-|REC|Sport · Contacts and feedback|basketball,hoop,rim,net,settle
+basketball-two-dribbles-and-a-catch                 | 1.21|-|REC|Sport · Contacts and feedback|basketball,two,dribbles,catch
+beam-cutter-strike                                  | 0.34|-|syn|Sci-Fi · Devices & Energy|beam,cutter,strike,zap,sparks
+bent-air-duct-debris-shifted-under-load             | 1.80|-|REC|Destructible scenery|debris,break,material,bent,air,duct,screened
+bent-air-duct-first-piece-gives-way                 | 1.04|-|REC|Destructible scenery|debris,break,material,bent,air,duct,open
+bent-air-duct-fragments-land-below                  | 2.01|-|REC|Destructible scenery|debris,break,material,bent,air,duct,interior
+bent-air-duct-progressive-collapse                  | 3.04|-|REC|Destructible scenery|debris,break,material,bent,air,duct,passage
+birch-kindling-splitting                            | 0.60|-|REC|World Foley · Materials at work|birch,kindling,splitting
+blacksmith-anvil-strike                             | 0.52|-|REC|World Foley · Materials & Contacts|steel,iron,blacksmith,forge,clang
+blade-checks-on-timber                              | 0.31|-|REC|Scene performances|blade,checks,on,timber
+blast-across-a-rainy-rooftop                        | 2.14|-|REC|Game Combat · Arcade scenes|blast,across,rainy,rooftop
+blast-behind-a-heavy-steel-bulkhead                 | 2.07|-|REC|Game Combat · Arcade scenes|blast,heavy,steel,bulkhead
+blast-behind-a-wooden-barricade                     | 1.64|-|REC|Game Combat · Arcade scenes|blast,wooden,barricade
+blast-beneath-a-metal-catwalk                       | 1.89|-|REC|Game Combat · Arcade scenes|blast,beneath,catwalk
+blast-from-inside-a-vehicle-cabin                   | 1.70|-|REC|Game Combat · Arcade scenes|blast,inside,vehicle,cabin
+blast-through-a-timber-partition                    | 4.00|-|REC|Physics · Water, weather and impac|blast,timber,wood,breach,splinters,debris,cinematic
+bone-crunch                                         | 0.58|-|REC|Studio originals · Impacts|bone,crunch,break,impact
+brick-stacked-into-a-wall                           | 0.74|-|REC|World Foley · Materials at work|brick,stacked,wall
+brick-surface-hit-by-arcade-projectile              | 0.51|-|REC|Game Combat · Arcade scenes|brick,surface,hit,arcade,projectile
+bright-energy-impact-on-armor                       | 0.92|-|REC|Game Combat · Arcade scenes|bright,energy,impact,armor
+broken-proximity-reader                             | 0.97|-|syn|Sci-fi · Systems and anomalies|broken,proximity,reader
+broken-relay-chatters-then-dies                     | 1.34|-|syn|Sci-fi · Systems and anomalies|broken,relay,chatters,dies
+bullet-whiz                                         | 0.34|-|syn|Studio originals · Weapons|bullet,whiz,flyby,near-miss,whistle,doppler
+burned-out-car-hull-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,burned,out,car,hull
+burned-out-car-hull-muffled-blast-through-cover     | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,burned,out,car,hull
+burned-out-car-hull-single-concussive-blast         | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,burned,out,car,hull
+burned-out-car-hull-two-stage-pressure-burst        | 2.31|-|REC|Field explosions and breakage|explosion,blast,destruction,burned,out,car,hull
+cabin-docking-magnet-connects                       | 0.92|-|syn|Space · Fictional hardware|cabin,docking,magnet,connects
+cabin-docking-magnet-loses-power                    | 1.21|-|syn|Space · Fictional hardware|cabin,docking,magnet,loses,power
+canyon-single-report                                | 0.91|-|REC|Game Combat · Reports & Actions|game,report,canyon,outdoor,slapback
+capacitor-bleed-valve-open                          | 0.83|-|syn|Sci-fi · Systems and anomalies|capacitor,bleed,valve,open
+capacitor-charge-up                                 | 1.30|-|syn|Sci-fi|sci-fi,charge,capacitor,power
+car-side-window-debris-shifted-under-load           | 1.80|-|REC|Destructible scenery|debris,break,material,car,side,window,screened
+car-side-window-first-piece-gives-way               | 1.04|-|REC|Destructible scenery|debris,break,material,car,side,window,open
+car-side-window-fragments-land-below                | 2.01|-|REC|Destructible scenery|debris,break,material,car,side,window,interior
+car-side-window-progressive-collapse                | 2.95|-|REC|Destructible scenery|debris,break,material,car,side,window,passage
+carbine-prop-reload-heavy-alloy-slot                | 0.85|-|REC|Combat audio · Action and reloads|carbine,prop,reload,heavy,alloy,slot,mechanical
+carbine-prop-reload-quick-soft-polymer-seat         | 0.54|-|REC|Combat audio · Action and reloads|carbine,prop,reload,quick,soft,polymer,seat
+cardboard-box-crush                                 | 0.53|-|REC|World Foley · Materials & Contacts|cardboard,box,crush,thud,paper
+cargo-drone-net-release                             | 1.15|-|REC|Sci-fi · Systems and anomalies|cargo,drone,net,release
+ceramic-pot-cracked-under-pressure                  | 0.76|-|REC|World Foley · Materials at work|ceramic,pot,cracked,under,pressure
+ceramic-roof-tiles-debris-shifted-under-load        | 1.80|-|REC|Destructible scenery|debris,break,material,ceramic,roof,tiles,screened
+ceramic-roof-tiles-first-piece-gives-way            | 1.04|-|REC|Destructible scenery|debris,break,material,ceramic,roof,tiles,open
+ceramic-roof-tiles-fragments-land-below             | 2.01|-|REC|Destructible scenery|debris,break,material,ceramic,roof,tiles,interior
+ceramic-roof-tiles-progressive-collapse             | 2.95|-|REC|Destructible scenery|debris,break,material,ceramic,roof,tiles,passage
+ceramic-shield-frame-connects                       | 0.92|-|syn|Space · Fictional hardware|ceramic,shield,frame,connects
+ceramic-shield-frame-loses-power                    | 1.21|-|syn|Space · Fictional hardware|ceramic,shield,frame,loses,power
+chain-pulled-slowly-through-a-ring                  | 1.24|-|REC|World Foley · Materials at work|chain,pulled,slowly,ring
+chain-rattle-short                                  | 0.99|-|REC|World Foley · Motion & Actions|chain,rattle,links,steel,foley
+charred-wood-trestle-debris-shifted-under-load      | 1.80|-|REC|Destructible scenery|debris,break,material,charred,wood,trestle,screened
+charred-wood-trestle-first-piece-gives-way          | 1.04|-|REC|Destructible scenery|debris,break,material,charred,wood,trestle,open
+charred-wood-trestle-fragments-land-below           | 2.01|-|REC|Destructible scenery|debris,break,material,charred,wood,trestle,interior
+charred-wood-trestle-progressive-collapse           | 2.95|-|REC|Destructible scenery|debris,break,material,charred,wood,trestle,passage
+chisel-tapping-soft-wood                            | 0.78|-|REC|World Foley · Materials at work|chisel,tapping,soft,wood
+cinematic-c4-pressure-front                         | 4.40|-|REC|Physics · Water, weather and impac|blast,pressure-front,shockwave,cinematic,sub,theatrical,impact
+clay-brick-corner-fragments-skipping-across         | 1.91|-|REC|Projectile surface responses|game-projectile,impact,surface,clay,brick,corner,open
+clay-brick-corner-glancing-projectile-hit           | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,clay,brick,corner,open
+clay-brick-corner-hard-impact-and-scatter           | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,clay,brick,corner,open
+clay-pot-set-into-wet-soil                          | 0.62|-|REC|World Foley · Materials at work|clay,pot,set,wet,soil
+clipped-energy-shot-in-a-tunnel                     | 1.29|-|REC|Game Combat · Arcade scenes|clipped,energy,shot,tunnel
+clockwork-prop-wind-and-unlatch                     | 1.10|-|REC|Combat audio · Mechanisms and gear|clockwork,prop,wind,unlatch
+close-alley-explosion-concrete-debris               | 2.79|-|REC|Destruction · Pressure and explosi|close,alley,explosion,concrete,debris,blast,boom
+close-concussion-wave                               | 0.57|-|REC|Game Combat · Blasts & Debris|explosion,concussion,pressure,shockwave
+collapsed-ice-shelf-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,collapsed,ice,shelf,open
+collapsed-ice-shelf-muffled-blast-through-cover     | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,collapsed,ice,shelf,screened
+collapsed-ice-shelf-single-concussive-blast         | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,collapsed,ice,shelf,open
+collapsed-ice-shelf-two-stage-pressure-burst        | 2.33|-|REC|Field explosions and breakage|explosion,blast,destruction,collapsed,ice,shelf,open
+compact-arcade-pistol-dry-snap                      | 0.39|-|REC|Combat audio · Arcade reports|compact,arcade,pistol,dry,snap,gunshot,weapon
+compact-arcade-pistol-through-a-closed-doorway      | 0.61|-|REC|Combat audio · Arcade reports|compact,arcade,pistol,closed,doorway,gunshot,weapon
+compact-blast                                       | 1.15|-|REC|Blasts & crashes|explosion,blast,compact
+compact-carbine-shot                                | 0.55|-|REC|Weapon variants|carbine,rifle,gunshot,snap
+compact-machine-pistol-close-dry-report             | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,compact,machine,pistol,open
+compact-machine-pistol-heard-through-a-booth-window | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,compact,machine,pistol,screened
+compact-machine-pistol-pair-across-a-loading-court  | 1.24|-|REC|Field reports and reflections|weapon,gunshot,report,compact,machine,pistol,passage
+compact-machine-pistol-return-from-a-quarry-wall    | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,compact,machine,pistol,basin
+compact-service-sidearm-close-dry-report            | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,compact,service,sidearm,open
+compact-service-sidearm-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,compact,service,sidearm,screened
+compact-service-sidearm-pair-across-a-loading-court | 1.39|-|REC|Field reports and reflections|weapon,gunshot,report,compact,service,sidearm,passage
+compact-service-sidearm-return-from-a-quarry-wall   | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,compact,service,sidearm,basin
+compact-sidearm-underpass-reflection                | 0.92|-|REC|Combat audio · Reports by perspect|compact,sidearm,underpass,reflection,gunshot,weapon,fictional
+concrete-fountain-rim-fragments-skipping-across     | 1.91|-|REC|Projectile surface responses|game-projectile,impact,surface,concrete,fountain,rim,open
+concrete-fountain-rim-glancing-projectile-hit       | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,concrete,fountain,rim,open
+concrete-fountain-rim-hard-impact-and-scatter       | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,concrete,fountain,rim,open
+concrete-parking-curb-debris-shifted-under-load     | 1.80|-|REC|Destructible scenery|debris,break,material,concrete,parking,curb,screened
+concrete-parking-curb-first-piece-gives-way         | 1.04|-|REC|Destructible scenery|debris,break,material,concrete,parking,curb,open
+concrete-parking-curb-fragments-land-below          | 2.01|-|REC|Destructible scenery|debris,break,material,concrete,parking,curb,interior
+concrete-parking-curb-progressive-collapse          | 3.04|-|REC|Destructible scenery|debris,break,material,concrete,parking,curb,passage
+concrete-stair-tower-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,concrete,stair,tower,passage
+concrete-stair-tower-muffled-blast-through-cover    | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,concrete,stair,tower,screened
+concrete-stair-tower-single-concussive-blast        | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,concrete,stair,tower,passage
+concrete-stair-tower-two-stage-pressure-burst       | 2.31|-|REC|Field explosions and breakage|explosion,blast,destruction,concrete,stair,tower,passage
+coolant-pump-bank-connects                          | 0.92|-|syn|Space · Fictional hardware|coolant,pump,bank,connects
+coolant-pump-bank-loses-power                       | 1.21|-|syn|Space · Fictional hardware|coolant,pump,bank,loses,power
+court-shoe-abrupt-heel-stop                         | 1.21|-|REC|Sport · Contacts and feedback|court,shoe,abrupt,heel,stop
+court-shoe-one-fast-pivot                           | 0.72|-|REC|Sport · Contacts and feedback|court,shoe,one,fast,pivot
+crevasse-ice-break                                  | 1.03|-|REC|Game Combat · Blasts & Debris|ice,explosion,cryo,cracks,debris
+damped-arcade-sidearm-close-dry-report              | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,damped,arcade,sidearm,open
+damped-arcade-sidearm-heard-through-a-booth-window  | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,damped,arcade,sidearm,screened
+damped-arcade-sidearm-pair-across-a-loading-court   | 1.48|-|REC|Field reports and reflections|weapon,gunshot,report,damped,arcade,sidearm,passage
+damped-arcade-sidearm-return-from-a-quarry-wall     | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,damped,arcade,sidearm,basin
+debris-falling-after-a-distant-blast                | 1.83|-|REC|Game Combat · Arcade scenes|debris,falling,distant,blast
+decommissioned-conduit-arc                          | 1.27|-|REC|Sci-fi · Systems and anomalies|decommissioned,conduit,arc
+deep-habitat-air-mixer-connects                     | 0.92|-|syn|Space · Fictional hardware|deep,habitat,air,mixer,connects
+deep-habitat-air-mixer-loses-power                  | 1.21|-|syn|Space · Fictional hardware|deep,habitat,air,mixer,loses,power
+deep-industrial-blast                               | 3.10|-|REC|Blasts & crashes|explosion,blast,heavy,debris
+deep-quarry-explosion-rock-slap                     | 3.84|-|REC|Destruction · Pressure and explosi|deep,quarry,explosion,rock,slap,blast,boom
+deep-space-anomaly-wake                             | 2.12|-|syn|Sci-fi · Systems and anomalies|deep,space,anomaly,wake
+derelict-boxcar-blast-followed-by-falling-debris    | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,derelict,boxcar,interior,field-foley
+derelict-boxcar-muffled-blast-through-cover         | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,derelict,boxcar,screened,field-foley
+derelict-boxcar-single-concussive-blast             | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,derelict,boxcar,interior,field-foley
+derelict-boxcar-two-stage-pressure-burst            | 2.33|-|REC|Field explosions and breakage|explosion,blast,destruction,derelict,boxcar,interior,field-foley
+dirt-mound-eruption                                 | 1.14|-|REC|Game Combat · Blasts & Debris|explosion,dirt,soil,earth,eruption
+distant-blast-roll                                  | 2.80|-|REC|Blasts & crashes|explosion,distant,rumble
+double-barrel-shot                                  | 0.89|-|REC|Weapon variants|shotgun,gunshot,double-barrel,heavy
+drone-docked-charge-contact                         | 0.92|-|REC|Sci-fi · Systems and anomalies|drone,docked,charge,contact
+drone-landing-gear-deploy                           | 1.28|-|REC|Sci-fi · Systems and anomalies|drone,landing,gear,deploy
+dry-branch-snap                                     | 0.47|-|REC|World Foley · Materials & Contacts|wood,branch,snap,twig,crack
+dry-rope-drawn-over-a-beam                          | 1.14|-|REC|World Foley · Materials at work|dry,rope,drawn,beam
+dust-burst-from-a-broken-wall                       | 1.71|-|syn|Game Combat · Arcade scenes|dust,burst,broken,wall
+dust-fallout                                        | 0.92|-|syn|Game Combat · Blasts & Debris|dust,debris,particles,fallout
+electrical-arc-loop                                 | 3.40|L|syn|Sci-Fi · Devices & Energy|electrical,arc,buzz,spark
+electrical-arc-snap                                 | 0.59|-|syn|Sci-Fi · Devices & Energy|electrical,arc,buzz,spark
+empty-action-click                                  | 0.10|-|syn|Game Combat · Reports & Actions|game,mechanical,empty,trigger,click,dry
+empty-market-arcade-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,empty,market,arcade,passage
+empty-market-arcade-muffled-blast-through-cover     | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,empty,market,arcade,screened
+empty-market-arcade-single-concussive-blast         | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,empty,market,arcade,passage
+empty-market-arcade-two-stage-pressure-burst        | 2.29|-|REC|Field explosions and breakage|explosion,blast,destruction,empty,market,arcade,passage
+energy-blade-hum-loop                               | 6.40|L|syn|Sci-fi|sci-fi,energy-blade,hum,loop
+energy-blade-ignite                                 | 0.86|-|syn|Sci-fi|sci-fi,energy-blade,ignition,power-on
+energy-blade-swing                                  | 0.66|-|syn|Sci-fi|sci-fi,energy-blade,swing,whoosh
+energy-cell-seating                                 | 0.30|-|REC|Game Combat · Reports & Actions|game,mechanical,cell,latch,insertion,scifi
+energy-rifle-empty-cell-release                     | 0.55|-|REC|Combat audio · Action and reloads|energy,rifle,empty,cell,release,reload,mechanical
+energy-rifle-hard-cell-reload-snap                  | 0.81|-|REC|Combat audio · Action and reloads|energy,rifle,hard,cell,reload,snap,mechanical
+energy-shield-block                                 | 0.54|-|REC|Sci-Fi · Devices & Energy|shield,block,deflect,energy,sci-fi,impact
+energy-shield-collapse                              | 0.73|-|REC|Sci-Fi · Devices & Energy|shield,barrier,failure,energy,sci-fi,collapse
+energy-shield-direct-body-impact                    | 0.81|-|syn|Combat audio · Surfaces and energy|energy,shield,direct,body,impact
+energy-shield-light-grazing-contact                 | 0.57|-|syn|Combat audio · Surfaces and energy|energy,shield,light,grazing,contact
+energy-shield-overload-collapse                     | 1.67|-|REC|Combat audio · Surfaces and energy|energy,shield,overload,collapse
+environmental-scrubber-bed-loop                     | 9.00|L|syn|Sci-fi · Systems and anomalies|environmental,scrubber,bed
+environmental-scrubber-startup                      | 1.82|-|syn|Sci-fi · Systems and anomalies|environmental,scrubber,startup
+environmental-suit-seal-failure                     | 1.39|-|REC|Sci-fi · Systems and anomalies|environmental,suit,seal,failure
+explosion-behind-a-shut-metal-door                  | 2.12|-|REC|Destruction · Pressure and explosi|explosion,shut,door,blast,boom
+explosion-through-plate-glass-shower                | 2.35|-|REC|Destruction · Pressure and explosi|explosion,plate,glass,shower,blast,boom
+fabric-barrier-hit-by-arcade-projectile             | 0.52|-|REC|Game Combat · Arcade scenes|fabric,barrier,hit,arcade,projectile
+factory-loading-shutter-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,factory,loading,shutter,passage
+factory-loading-shutter-muffled-blast-through-cover | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,factory,loading,shutter,screened
+factory-loading-shutter-single-concussive-blast     | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,factory,loading,shutter,passage
+factory-loading-shutter-two-stage-pressure-burst    | 2.32|-|REC|Field explosions and breakage|explosion,blast,destruction,factory,loading,shutter,passage
+far-side-muffled-blast                              | 1.08|-|REC|Game Combat · Blasts & Debris|explosion,distant,occluded,muffled
+fast-interceptor-broad-air-pass                     | 1.77|-|REC|Flight · Launch and flyby|fast,interceptor,broad,air,pass,projectile,flight
+fictional-arc-blade-emergency-power-down            | 1.20|-|REC|Combat audio · Surfaces and energy|fictional,arc,blade,emergency,power,down
+fictional-bullpup-carbine-close-dry-report          | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,fictional,bullpup,carbine,open
+fictional-bullpup-carbine-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,fictional,bullpup,carbine,screened
+fictional-bullpup-carbine-pair-across-a-loading-court| 1.29|-|REC|Field reports and reflections|weapon,gunshot,report,fictional,bullpup,carbine,passage
+fictional-bullpup-carbine-return-from-a-quarry-wall | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,fictional,bullpup,carbine,basin
+fictional-coil-bolt-camera-pass-and-tail            | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,fictional,coil,bolt,open
+fictional-coil-bolt-flypast-beyond-a-concrete-wall  | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,fictional,coil,bolt,screened
+fictional-coil-bolt-open-air-departure              | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,fictional,coil,bolt,open
+fictional-launch-far-pad-over-open-water            | 3.40|-|REC|Flight · Launch and flyby|fictional,launch,far,pad,open,water,projectile
+fictional-launch-heard-through-cockpit-glass        | 1.85|-|REC|Flight · Launch and flyby|fictional,launch,heard,cockpit,glass,projectile,flight
+flash-blast-in-a-narrow-hall                        | 1.41|-|syn|Game Combat · Arcade scenes|flash,blast,narrow,hall
+flash-charge-explosion-empty-corridor               | 1.62|-|REC|Destruction · Pressure and explosi|flash,charge,explosion,empty,corridor,blast,boom
+flesh-impact                                        | 0.48|-|REC|Studio originals · Impacts|flesh,impact,thud,wet,hit
+flight-airburst-open-sky                            | 1.65|-|REC|Flight · Isolated cockpit and exte|dogfight,aircraft,explosion,airburst,outside
+flight-cannon-burst-canopy                          | 0.67|-|REC|Flight · Isolated cockpit and exte|aircraft,dogfight,gun,cannon,burst,canopy
+flight-cannon-burst-exterior                        | 0.67|-|REC|Flight · Isolated cockpit and exte|aircraft,dogfight,gun,cannon,burst,exterior
+flight-missile-away-from-canopy                     | 1.36|-|syn|Flight · Isolated cockpit and exte|dogfight,missile,launch,canopy,departure
+flooded-underpass-blast-followed-by-falling-debris  | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,flooded,underpass,passage,field-foley
+flooded-underpass-muffled-blast-through-cover       | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,flooded,underpass,screened,field-foley
+flooded-underpass-single-concussive-blast           | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,flooded,underpass,passage,field-foley
+flooded-underpass-two-stage-pressure-burst          | 2.36|-|REC|Field explosions and breakage|explosion,blast,destruction,flooded,underpass,passage,field-foley
+foam-target-direct-soft-impact                      | 0.72|-|REC|Sport · Contacts and feedback|foam,target,direct,soft,impact
+foam-target-glancing-contact                        | 1.21|-|REC|Sport · Contacts and feedback|foam,target,glancing,contact
+folding-ladder-hinge-stop                           | 0.79|-|REC|World Foley · Materials at work|folding,ladder,hinge,stop
+frosted-pond-ice-debris-shifted-under-load          | 1.80|-|REC|Destructible scenery|debris,break,material,frosted,pond,ice,screened
+frosted-pond-ice-first-piece-gives-way              | 1.04|-|REC|Destructible scenery|debris,break,material,frosted,pond,ice,open
+frosted-pond-ice-fragments-land-below               | 2.01|-|REC|Destructible scenery|debris,break,material,frosted,pond,ice,interior
+frosted-pond-ice-progressive-collapse               | 2.93|-|REC|Destructible scenery|debris,break,material,frosted,pond,ice,passage
+frozen-shallow-pool-fragments-skipping-across       | 1.89|-|REC|Projectile surface responses|game-projectile,impact,surface,frozen,shallow,pool,open
+frozen-shallow-pool-glancing-projectile-hit         | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,frozen,shallow,pool,open
+frozen-shallow-pool-hard-impact-and-scatter         | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,frozen,shallow,pool,open
+full-water-trough-fragments-skipping-across         | 1.91|-|REC|Projectile surface responses|game-projectile,impact,surface,full,water,trough,open
+full-water-trough-glancing-projectile-hit           | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,full,water,trough,open
+full-water-trough-hard-impact-and-scatter           | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,full,water,trough,open
+glass-guard-screen-fragments-skipping-across        | 1.89|-|REC|Projectile surface responses|game-projectile,impact,surface,glass,guard,screen,interior
+glass-guard-screen-glancing-projectile-hit          | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,glass,guard,screen,interior
+glass-guard-screen-hard-impact-and-scatter          | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,glass,guard,screen,interior
+glass-jars-nudged-on-a-shelf                        | 0.67|-|REC|World Foley · Materials at work|glass,jars,nudged,shelf
+glass-pieces-swept-with-stiff-bristles              | 1.14|-|REC|World Foley · Materials at work|glass,pieces,swept,stiff,bristles
+glass-wall-collapse                                 | 1.45|-|REC|Game Combat · Blasts & Debris|collapse,glass,break,shards
+gravity-field-collapse                              | 1.41|-|syn|Sci-fi · Systems and anomalies|gravity,field,collapse
+gravity-implosion-pop                               | 0.82|-|syn|Game Combat · Blasts & Debris|implosion,vacuum,gravity,explosion
+gravity-projector-shot                              | 0.52|-|syn|Sci-Fi · Devices & Energy|gravity,blaster,energy,projectile
+green-branch-bent-until-it-splits                   | 1.08|-|REC|World Foley · Materials at work|green,branch,bent,it,splits
+greenhouse-aisle-blast-followed-by-falling-debris   | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,greenhouse,aisle,interior,field-foley
+greenhouse-aisle-muffled-blast-through-cover        | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,greenhouse,aisle,screened,field-foley
+greenhouse-aisle-single-concussive-blast            | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,greenhouse,aisle,interior,field-foley
+greenhouse-aisle-two-stage-pressure-burst           | 2.26|-|REC|Field explosions and breakage|explosion,blast,destruction,greenhouse,aisle,interior,field-foley
+grenade-explosion                                   | 2.65|-|REC|Studio originals · Weapons|grenade,explosion,debris,sub-bass
+guided-arcade-propulsion-cuts-then-fades            | 1.29|-|syn|Flight · Launch and flyby|guided,arcade,propulsion,cuts,fades,projectile,flight
+habitat-airlock-bolt-retracting                     | 1.14|-|REC|Sci-fi · Systems and anomalies|habitat,airlock,bolt,retracting
+habitat-airlock-pressure-equalize                   | 1.42|-|REC|Sci-fi · Systems and anomalies|habitat,airlock,pressure,equalize
+habitat-rotating-clamp-loop                         | 9.00|L|syn|Sci-fi · Systems and anomalies|habitat,rotating,clamp
+hallway-report                                      | 0.33|-|REC|Game Combat · Reports & Actions|game,report,hallway,indoor,echo
+handful-of-sand-on-stone                            | 0.63|-|REC|World Foley · Materials at work|handful,sand,stone
+hangar-secondary-explosions-spaced-chain            | 4.12|-|REC|Destruction · Pressure and explosi|hangar,secondary,explosions,spaced,chain
+harbor-retaining-wall-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,harbor,retaining,wall,basin
+harbor-retaining-wall-muffled-blast-through-cover   | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,harbor,retaining,wall,screened
+harbor-retaining-wall-single-concussive-blast       | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,harbor,retaining,wall,basin
+harbor-retaining-wall-two-stage-pressure-burst      | 2.34|-|REC|Field explosions and breakage|explosion,blast,destruction,harbor,retaining,wall,basin
+hard-shell-energy-cell-cracks-loose                 | 0.66|-|REC|Combat audio · Mechanisms and gear|hard,shell,energy,cell,cracks,loose
+hardwood-panel-hit-by-arcade-projectile             | 0.54|-|REC|Game Combat · Arcade scenes|hardwood,panel,hit,arcade,projectile
+heavy-arcade-energy-report                          | 1.19|-|syn|Game Combat · Arcade scenes|heavy,arcade,energy,report
+heavy-fictional-canister-swap-and-valve             | 1.07|-|REC|Combat audio · Action and reloads|heavy,fictional,canister,swap,valve,reload,mechanical
+heavy-frame-revolver-close-dry-report               | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,heavy,frame,revolver,open
+heavy-frame-revolver-heard-through-a-booth-window   | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,heavy,frame,revolver,screened
+heavy-frame-revolver-pair-across-a-loading-court    | 1.54|-|REC|Field reports and reflections|weapon,gunshot,report,heavy,frame,revolver,passage
+heavy-frame-revolver-return-from-a-quarry-wall      | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,heavy,frame,revolver,basin
+heavy-guard-armor-plates-crouch-and-rise            | 1.42|-|REC|Combat audio · Mechanisms and gear|heavy,guard,armor,plates,crouch,rise
+heavy-launcher-exhaust-camera-pass-and-tail         | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,heavy,launcher,exhaust,open
+heavy-launcher-exhaust-flypast-beyond-a-concrete-wall| 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,heavy,launcher,exhaust,screened
+heavy-launcher-exhaust-open-air-departure           | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,heavy,launcher,exhaust,open
+heavy-metal-door-slam                               | 1.02|-|REC|World Foley · Motion & Actions|door,heavy,close,slam,steel,bang
+heavy-revolver-shot                                 | 0.79|-|REC|Weapon variants|revolver,sidearm,gunshot,heavy
+hologram-scan-ping                                  | 0.40|-|syn|Sci-Fi · Devices & Energy|hologram,scanner,ping,device
+ice-chip-fallout                                    | 0.76|-|syn|Game Combat · Blasts & Debris|ice,debris,particles,fallout
+ice-skates-first-push                               | 0.72|-|REC|Sport · Contacts and feedback|ice,skates,first,push
+ice-skates-short-braking-cut                        | 1.21|-|REC|Sport · Contacts and feedback|ice,skates,short,braking,cut
+incoming-artillery-game-cue-camera-pass-and-tail    | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,incoming,artillery,game,cue
+incoming-artillery-game-cue-flypast-beyond-a-concrete-wall| 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,incoming,artillery,game,cue
+incoming-artillery-game-cue-open-air-departure      | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,incoming,artillery,game,cue
+indoor-concussion-blast                             | 1.87|-|REC|Destruction · Pressure and explosi|indoor,concussion,blast
+indoor-volleyball-damped-receive                    | 0.72|-|REC|Sport · Contacts and feedback|indoor,volleyball,damped,receive
+indoor-volleyball-short-floor-bounce                | 1.21|-|REC|Sport · Contacts and feedback|indoor,volleyball,short,floor,bounce
+ion-blaster-shot                                    | 0.51|-|syn|Sci-fi|sci-fi,blaster,laser,electric
+iron-pan-dragged-on-a-stone-hob                     | 1.17|-|REC|World Foley · Materials at work|iron,pan,dragged,stone,hob
+isolated-shield-projector-startup                   | 1.43|-|syn|Sci-fi · Systems and anomalies|isolated,shield,projector,startup
+jar-shatter-on-tile                                 | 1.16|-|REC|World Foley · Materials & Contacts|glass,jar,shatter,tile,smash
+large-pebbles-dropped-into-sand                     | 0.76|-|REC|World Foley · Materials at work|large,pebbles,dropped,sand
+light-blade-swish                                   | 0.34|-|REC|World Foley · Motion & Actions|blade,swish,whoosh,melee,motion
+light-revolver-shot                                 | 0.48|-|REC|Weapon variants|revolver,sidearm,gunshot,light
+light-scout-armor-plate-rustle                      | 0.87|-|REC|Combat audio · Mechanisms and gear|light,scout,armor,plate,rustle
+long-rifle-shot                                     | 1.40|-|REC|Weapon variants|rifle,gunshot,open-field,long
+long-slide-target-pistol-close-dry-report           | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,long,slide,target,pistol
+long-slide-target-pistol-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,long,slide,target,pistol
+long-slide-target-pistol-pair-across-a-loading-court| 1.46|-|REC|Field reports and reflections|weapon,gunshot,report,long,slide,target,pistol
+long-slide-target-pistol-return-from-a-quarry-wall  | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,long,slide,target,pistol
+long-valley-report                                  | 0.72|-|REC|Game Combat · Reports & Actions|game,report,distant,echo,valley
+loose-plank-lowered-onto-beam                       | 0.77|-|REC|World Foley · Materials at work|loose,plank,lowered,beam
+loose-timber-shutter-fragments-skipping-across      | 1.89|-|REC|Projectile surface responses|game-projectile,impact,surface,loose,timber,shutter,interior
+loose-timber-shutter-glancing-projectile-hit        | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,loose,timber,shutter,interior
+loose-timber-shutter-hard-impact-and-scatter        | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,loose,timber,shutter,interior
+low-orbit-recovery-beacon-connects                  | 0.92|-|syn|Space · Fictional hardware|low,orbit,recovery,beacon,connects
+low-orbit-recovery-beacon-loses-power               | 1.21|-|syn|Space · Fictional hardware|low,orbit,recovery,beacon,loses,power
+magazine-release-drop                               | 0.50|-|syn|Game Combat · Reports & Actions|game,mechanical,magazine,latch,drop,bounce
+magnetic-rail-ping                                  | 0.40|-|syn|Sci-Fi · Devices & Energy|magnetic,rail,ping,zap
+magnetic-sheath-heavy-blade-draw                    | 1.11|-|REC|Combat audio · Mechanisms and gear|magnetic,sheath,heavy,blade,draw
+marksman-rifle-close-dry-report                     | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,marksman,rifle,open,field-foley
+marksman-rifle-heard-through-a-booth-window         | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,marksman,rifle,screened,field-foley
+marksman-rifle-pair-across-a-loading-court          | 1.85|-|REC|Field reports and reflections|weapon,gunshot,report,marksman,rifle,passage,field-foley
+marksman-rifle-return-from-a-quarry-wall            | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,marksman,rifle,basin,field-foley
+masonry-dust-blast                                  | 1.18|-|REC|Game Combat · Blasts & Debris|explosion,stone,masonry,debris
+masonry-rubble-settling                             | 0.88|-|syn|Game Combat · Blasts & Debris|rubble,debris,particles,fallout
+melee-swing                                         | 0.43|-|syn|Studio originals · Weapons|melee,swing,whoosh,air
+metal-ricochet                                      | 0.57|-|syn|Studio originals · Weapons|ricochet,metal,ping,spark
+micro-gravity-work-lamp-connects                    | 0.92|-|syn|Space · Fictional hardware|micro,gravity,work,lamp,connects
+micro-gravity-work-lamp-loses-power                 | 1.21|-|syn|Space · Fictional hardware|micro,gravity,work,lamp,loses,power
+missile-pass-zip                                    | 0.52|-|syn|Flight · Launch and flyby|missile,pass,zip,projectile,flight,whoosh
+modular-battery-slot-seat                           | 0.88|-|REC|Sci-fi · Systems and anomalies|modular,battery,slot,seat
+modular-prop-empty-cradle-latch                     | 0.47|-|REC|Combat audio · Mechanisms and gear|modular,prop,empty,cradle,latch
+modular-prop-insert-and-retention-click             | 0.78|-|REC|Combat audio · Mechanisms and gear|modular,prop,insert,retention,click
+mortar-trowel-smear                                 | 0.80|-|REC|World Foley · Materials at work|mortar,trowel,smear
+mounted-arcade-autocannon-close-dry-report          | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,mounted,arcade,autocannon,open
+mounted-arcade-autocannon-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,mounted,arcade,autocannon,screened
+mounted-arcade-autocannon-pair-across-a-loading-court| 1.40|-|REC|Field reports and reflections|weapon,gunshot,report,mounted,arcade,autocannon,passage
+mounted-arcade-autocannon-return-from-a-quarry-wall | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,mounted,arcade,autocannon,basin
+mud-bank-fragments-skipping-across                  | 1.89|-|REC|Projectile surface responses|game-projectile,impact,surface,mud,bank,open,field-foley
+mud-bank-glancing-projectile-hit                    | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,mud,bank,open,field-foley
+mud-bank-hard-impact-and-scatter                    | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,mud,bank,open,field-foley
+muffled-report-behind-wall                          | 0.47|-|REC|Game Combat · Reports & Actions|game,report,occluded,interior,wall
+old-brick-lintel-debris-shifted-under-load          | 1.80|-|REC|Destructible scenery|debris,break,material,old,brick,lintel,screened
+old-brick-lintel-first-piece-gives-way              | 1.04|-|REC|Destructible scenery|debris,break,material,old,brick,lintel,open
+old-brick-lintel-fragments-land-below               | 2.01|-|REC|Destructible scenery|debris,break,material,old,brick,lintel,interior
+old-brick-lintel-progressive-collapse               | 3.07|-|REC|Destructible scenery|debris,break,material,old,brick,lintel,passage
+old-gate-hinge-oiled-turn                           | 0.88|-|REC|World Foley · Materials at work|old,gate,hinge,oiled,turn
+optical-pulse-snap                                  | 0.23|-|syn|Sci-Fi · Devices & Energy|laser,optical,light,zap
+outdoor-three-shot-burst                            | 0.51|-|REC|Game Combat · Reports & Actions|game,report,outdoor,field,burst
+overloaded-cable-loop                               | 9.00|L|syn|Sci-fi · Systems and anomalies|overloaded,cable
+padded-sling-strap-and-swivel-creak                 | 1.03|-|REC|Combat audio · Mechanisms and gear|padded,sling,strap,swivel,creak
+patrol-autocarbine-close-dry-report                 | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,patrol,autocarbine,open,field-foley
+patrol-autocarbine-heard-through-a-booth-window     | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,patrol,autocarbine,screened,field-foley
+patrol-autocarbine-pair-across-a-loading-court      | 1.30|-|REC|Field reports and reflections|weapon,gunshot,report,patrol,autocarbine,passage,field-foley
+patrol-autocarbine-return-from-a-quarry-wall        | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,patrol,autocarbine,basin,field-foley
+pistol-9mm                                          | 0.43|-|REC|Studio originals · Weapons|pistol,gunshot,sidearm,short
+plasma-cannon-shot                                  | 1.14|-|syn|Sci-fi|sci-fi,blaster,plasma,cannon
+plasma-vent-hiss                                    | 0.91|-|syn|Sci-Fi · Devices & Energy|vent,steam,cooling,plasma
+plaster-and-lath-partition-debris-shifted-under-load| 1.80|-|REC|Destructible scenery|debris,break,material,plaster,and,lath,partition
+plaster-and-lath-partition-first-piece-gives-way    | 1.04|-|REC|Destructible scenery|debris,break,material,plaster,and,lath,partition
+plaster-and-lath-partition-fragments-land-below     | 2.01|-|REC|Destructible scenery|debris,break,material,plaster,and,lath,partition
+plaster-and-lath-partition-progressive-collapse     | 2.95|-|REC|Destructible scenery|debris,break,material,plaster,and,lath,partition
+plate-glass-partition-debris-shifted-under-load     | 1.80|-|REC|Destructible scenery|debris,break,material,plate,glass,partition,screened
+plate-glass-partition-first-piece-gives-way         | 1.04|-|REC|Destructible scenery|debris,break,material,plate,glass,partition,open
+plate-glass-partition-fragments-land-below          | 2.01|-|REC|Destructible scenery|debris,break,material,plate,glass,partition,interior
+plate-glass-partition-progressive-collapse          | 2.93|-|REC|Destructible scenery|debris,break,material,plate,glass,partition,passage
+plywood-shipping-crate-debris-shifted-under-load    | 1.80|-|REC|Destructible scenery|debris,break,material,plywood,shipping,crate,screened
+plywood-shipping-crate-first-piece-gives-way        | 1.04|-|REC|Destructible scenery|debris,break,material,plywood,shipping,crate,open
+plywood-shipping-crate-fragments-land-below         | 2.01|-|REC|Destructible scenery|debris,break,material,plywood,shipping,crate,interior
+plywood-shipping-crate-progressive-collapse         | 2.98|-|REC|Destructible scenery|debris,break,material,plywood,shipping,crate,passage
+pneumatic-arcade-dart-tool-airy-pop                 | 0.54|-|syn|Combat audio · Arcade reports|pneumatic,arcade,dart,tool,airy,pop,gunshot
+pneumatic-dart-launch                               | 0.23|-|syn|Game Combat · Reports & Actions|dart,pneumatic,hiss,pop
+pneumatic-launcher-practice-report                  | 0.60|-|REC|Combat audio · Reports by perspect|pneumatic,launcher,practice,report,gunshot,weapon,fictional
+pocket-backup-pistol-close-dry-report               | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,pocket,backup,pistol,open
+pocket-backup-pistol-heard-through-a-booth-window   | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,pocket,backup,pistol,screened
+pocket-backup-pistol-pair-across-a-loading-court    | 1.44|-|REC|Field reports and reflections|weapon,gunshot,report,pocket,backup,pistol,passage
+pocket-backup-pistol-return-from-a-quarry-wall      | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,pocket,backup,pistol,basin
+pool-practice-board-edge-slap-on-surface            | 0.72|-|REC|Sport · Contacts and feedback|pool,practice,board,edge,slap,surface
+pool-practice-board-small-pool-landing              | 1.21|-|REC|Sport · Contacts and feedback|pool,practice,board,small,landing
+porcelain-lid-skitter                               | 0.89|-|REC|World Foley · Materials at work|porcelain,lid,skitter
+power-core-spool-up                                 | 0.82|-|syn|Sci-Fi · Devices & Energy|power,spool,charge,motor
+practice-net-ball-catches-in-webbing                | 0.72|-|REC|Sport · Contacts and feedback|practice,net,ball,catches,webbing
+practice-net-ball-falls-from-mesh                   | 1.21|-|REC|Sport · Contacts and feedback|practice,net,ball,falls,mesh
+pressing-a-barrel-hoop-into-place                   | 0.86|-|REC|World Foley · Materials at work|pressing,barrel,hoop,place
+prism-emitter-focus-ring-click                      | 0.44|-|REC|Combat audio · Mechanisms and gear|prism,emitter,focus,ring,click
+prism-laser-triple                                  | 0.43|-|syn|Sci-Fi · Devices & Energy|laser,triple,prism,future
+prism-repeater-capacitor-charge-loop                | 2.87|L|syn|Combat audio · Surfaces and energy|prism,repeater,capacitor,charge
+prism-repeater-clear-energy-discharge               | 0.97|-|syn|Combat audio · Surfaces and energy|prism,repeater,clear,energy,discharge
+prism-repeater-depleted-fizzle                      | 0.72|-|syn|Combat audio · Surfaces and energy|prism,repeater,depleted,fizzle
+prop-launcher-brass-catches-in-a-pouch              | 0.64|-|REC|Combat audio · Action and reloads|prop,launcher,brass,catches,pouch,reload,mechanical
+prop-launcher-empty-chamber-spring-release          | 0.64|-|REC|Combat audio · Action and reloads|prop,launcher,empty,chamber,spring,release,reload
+prop-sidearm-reload-heavy-magazine-catch            | 0.79|-|REC|Combat audio · Action and reloads|prop,sidearm,reload,heavy,magazine,catch,mechanical
+prop-sidearm-reload-short-slider-and-seat           | 0.67|-|REC|Combat audio · Action and reloads|prop,sidearm,reload,short,slider,seat,mechanical
+pulse-laser-burst                                   | 0.82|-|syn|Sci-fi|sci-fi,laser,blaster,burst
+pump-action-slide                                   | 0.38|-|syn|Game Combat · Reports & Actions|game,mechanical,pump,slide,foley,clack
+pump-scattergun-close-dry-report                    | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,pump,scattergun,open,field-foley
+pump-scattergun-heard-through-a-booth-window        | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,pump,scattergun,screened,field-foley
+pump-scattergun-pair-across-a-loading-court         | 1.69|-|REC|Field reports and reflections|weapon,gunshot,report,pump,scattergun,passage,field-foley
+pump-scattergun-return-from-a-quarry-wall           | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,pump,scattergun,basin,field-foley
+pump-shotgun                                        | 0.92|-|REC|Studio originals · Weapons|shotgun,gunshot,heavy,buckshot
+quarry-spoil-bank-blast-followed-by-falling-debris  | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,quarry,spoil,bank,basin
+quarry-spoil-bank-muffled-blast-through-cover       | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,quarry,spoil,bank,screened
+quarry-spoil-bank-single-concussive-blast           | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,quarry,spoil,bank,basin
+quarry-spoil-bank-two-stage-pressure-burst          | 2.37|-|REC|Field explosions and breakage|explosion,blast,destruction,quarry,spoil,bank,basin
+reload-mag-rack                                     | 0.92|-|REC|Studio originals · Weapons|reload,magazine,rack,mechanical,foley
+remote-greenhouse-regulator-connects                | 0.92|-|syn|Space · Fictional hardware|remote,greenhouse,regulator,connects
+remote-greenhouse-regulator-loses-power             | 1.21|-|syn|Space · Fictional hardware|remote,greenhouse,regulator,loses,power
+research-pod-instrument-door-connects               | 0.92|-|syn|Space · Fictional hardware|research,pod,instrument,door,connects
+research-pod-instrument-door-loses-power            | 1.21|-|syn|Space · Fictional hardware|research,pod,instrument,door,loses,power
+rifle-distant-report                                | 1.31|-|REC|Combat audio · Reports by perspect|rifle,distant,report,gunshot,weapon,fictional
+robot-motor-stall                                   | 0.52|-|syn|Sci-Fi · Devices & Energy|motor,robot,stall,fail
+rock-pile-impact                                    | 0.61|-|REC|World Foley · Materials & Contacts|rock,stone,impact,rubble,gravel
+rocket-launch-whoosh                                | 2.48|-|REC|Flight · Launch and flyby|rocket,launch,whoosh,projectile,flight
+roof-tile-breaking-over-planks                      | 0.88|-|REC|World Foley · Materials at work|roof,tile,breaking,planks
+room-door-slam                                      | 0.86|-|REC|World Foley · Motion & Actions|door,room,shut,slam,indoors
+sandy-vehicle-bay-blast-followed-by-falling-debris  | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,sandy,vehicle,bay,screened
+sandy-vehicle-bay-muffled-blast-through-cover       | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,sandy,vehicle,bay,screened
+sandy-vehicle-bay-single-concussive-blast           | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,sandy,vehicle,bay,screened
+sandy-vehicle-bay-two-stage-pressure-burst          | 2.30|-|REC|Field explosions and breakage|explosion,blast,destruction,sandy,vehicle,bay,screened
+scanner-focus-acquired                              | 0.78|-|syn|Sci-fi · Systems and anomalies|scanner,focus,acquired
+scanner-partial-detection                           | 0.73|-|syn|Sci-fi · Systems and anomalies|scanner,partial,detection
+scanner-target-beyond-range                         | 0.77|-|syn|Sci-fi · Systems and anomalies|scanner,target,beyond,range
+sci-fi-barricade-power-loss                         | 1.57|-|REC|Game Combat · Arcade scenes|sci,fi,barricade,power,loss
+sci-fi-coil-carbine-close-dry-report                | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,sci,fi,coil,carbine
+sci-fi-coil-carbine-heard-through-a-booth-window    | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,sci,fi,coil,carbine
+sci-fi-coil-carbine-pair-across-a-loading-court     | 1.35|-|REC|Field reports and reflections|weapon,gunshot,report,sci,fi,coil,carbine
+sci-fi-coil-carbine-return-from-a-quarry-wall       | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,sci,fi,coil,carbine
+sci-fi-interceptor-missile-camera-pass-and-tail     | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,sci,fi,interceptor,missile
+sci-fi-interceptor-missile-flypast-beyond-a-concrete-wall| 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,sci,fi,interceptor,missile
+sci-fi-interceptor-missile-open-air-departure       | 1.94|-|REC|Cinematic flight cues|flyby,cinematic,flight,sci,fi,interceptor,missile
+security-submachine-gun-close-dry-report            | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,security,submachine,gun,open
+security-submachine-gun-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,security,submachine,gun,screened
+security-submachine-gun-pair-across-a-loading-court | 1.25|-|REC|Field reports and reflections|weapon,gunshot,report,security,submachine,gun,passage
+security-submachine-gun-return-from-a-quarry-wall   | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,security,submachine,gun,basin
+shallow-water-burst                                 | 0.83|-|REC|Game Combat · Blasts & Debris|explosion,water,splash,game
+shell-casing-drop                                   | 0.66|-|syn|Studio originals · Weapons|casing,shell,metal,bounce,brass
+shield-power-cycling-loop                           | 9.00|L|syn|Sci-fi · Systems and anomalies|shield,power,cycling
+shingled-garden-roof-debris-shifted-under-load      | 1.80|-|REC|Destructible scenery|debris,break,material,shingled,garden,roof,screened
+shingled-garden-roof-first-piece-gives-way          | 1.04|-|REC|Destructible scenery|debris,break,material,shingled,garden,roof,open
+shingled-garden-roof-fragments-land-below           | 2.01|-|REC|Destructible scenery|debris,break,material,shingled,garden,roof,interior
+shingled-garden-roof-progressive-collapse           | 2.97|-|REC|Destructible scenery|debris,break,material,shingled,garden,roof,passage
+shoreline-explosion-heavy-water-crown               | 3.75|-|REC|Destruction · Pressure and explosi|shoreline,explosion,heavy,water,crown,blast,boom
+shotgun-indoor-report                               | 1.03|-|REC|Combat audio · Reports by perspect|shotgun,indoor,report,gunshot,weapon,fictional
+shotgun-prop-reload-wood-pump-clack                 | 0.86|-|REC|Combat audio · Action and reloads|shotgun,prop,reload,wood,pump,clack,mechanical
+sidearm-tight-indoor-report                         | 0.69|-|REC|Combat audio · Reports by perspect|sidearm,tight,indoor,report,gunshot,weapon,fictional
+single-blast-through-a-cave-mouth                   | 2.53|-|syn|Game Combat · Arcade scenes|single,blast,cave,mouth
+single-casing-lands-on-cabin-rubber-mat             | 1.14|-|REC|Casing and surface foley|casing,brass,drop,cabin,rubber,mat,screened
+single-casing-lands-on-ceramic-subway-tile          | 1.14|-|REC|Casing and surface foley|casing,brass,drop,ceramic,subway,tile,passage
+single-casing-lands-on-checker-plate-landing        | 1.14|-|REC|Casing and surface foley|casing,brass,drop,checker,plate,landing,passage
+single-casing-lands-on-dry-pine-floor               | 1.14|-|REC|Casing and surface foley|casing,brass,drop,dry,pine,floor,interior
+single-casing-lands-on-hard-packed-earth            | 1.14|-|REC|Casing and surface foley|casing,brass,drop,hard,packed,earth,open
+single-casing-lands-on-loose-pea-gravel             | 1.14|-|REC|Casing and surface foley|casing,brass,drop,loose,pea,gravel,open
+single-casing-lands-on-power-floated-concrete       | 1.14|-|REC|Casing and surface foley|casing,brass,drop,power,floated,concrete,open
+single-casing-lands-on-water-in-a-shallow-trench    | 1.14|-|REC|Casing and surface foley|casing,brass,drop,water,in,a,shallow
+skateboard-deck-board-rocks-back                    | 1.21|-|REC|Sport · Contacts and feedback|skateboard,deck,board,rocks,back
+skateboard-deck-tail-tap                            | 0.72|-|REC|Sport · Contacts and feedback|skateboard,deck,tail,tap
+slate-tile-sliding-into-place                       | 0.83|-|REC|World Foley · Materials at work|slate,tile,sliding,place
+small-tank-like-arcade-hull-rupture                 | 2.10|-|REC|Game Combat · Arcade scenes|small,tank,like,arcade,hull,rupture
+soft-earth-explosion-heavy-dirt-fall                | 3.07|-|REC|Destruction · Pressure and explosi|soft,earth,explosion,heavy,dirt,fall,blast
+soft-indoor-football-low-kick-against-mat           | 0.72|-|REC|Sport · Contacts and feedback|soft,indoor,football,low,kick,against,mat
+soft-indoor-football-rolling-stop-by-wall           | 1.21|-|REC|Sport · Contacts and feedback|soft,indoor,football,rolling,stop,wall
+soft-servo-work-arm-connects                        | 0.92|-|syn|Space · Fictional hardware|soft,servo,work,arm,connects
+soft-servo-work-arm-loses-power                     | 1.21|-|syn|Space · Fictional hardware|soft,servo,work,arm,loses,power
+sonic-stun-chirp                                    | 0.24|-|syn|Sci-Fi · Devices & Energy|sonic,stun,chirp,game
+spaceport-cargo-cage-blast-followed-by-falling-debris| 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,spaceport,cargo,cage,passage
+spaceport-cargo-cage-muffled-blast-through-cover    | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,spaceport,cargo,cage,screened
+spaceport-cargo-cage-single-concussive-blast        | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,spaceport,cargo,cage,passage
+spaceport-cargo-cage-two-stage-pressure-burst       | 2.35|-|REC|Field explosions and breakage|explosion,blast,destruction,spaceport,cargo,cage,passage
+spark-shower-across-steel-grating                   | 1.07|-|syn|Game Combat · Arcade scenes|spark,shower,across,steel,grating
+spent-brass-prop-bounces-on-concrete                | 0.70|-|REC|Combat audio · Mechanisms and gear|spent,brass,prop,bounces,concrete
+spent-brass-prop-drops-into-grass                   | 0.46|-|syn|Combat audio · Mechanisms and gear|spent,brass,prop,drops,grass
+spent-brass-prop-skitters-down-steel-stairs         | 1.16|-|syn|Combat audio · Surfaces and energy|spent,brass,prop,skitters,down,steel,stairs
+spent-brass-spills-from-a-pouch-on-cabin-rubber-mat | 1.63|-|REC|Casing and surface foley|casing,brass,drop,cabin,rubber,mat,screened
+spent-brass-spills-from-a-pouch-on-ceramic-subway-tile| 1.63|-|REC|Casing and surface foley|casing,brass,drop,ceramic,subway,tile,passage
+spent-brass-spills-from-a-pouch-on-checker-plate-landing| 1.63|-|REC|Casing and surface foley|casing,brass,drop,checker,plate,landing,passage
+spent-brass-spills-from-a-pouch-on-dry-pine-floor   | 1.63|-|REC|Casing and surface foley|casing,brass,drop,dry,pine,floor,interior
+spent-brass-spills-from-a-pouch-on-hard-packed-earth| 1.63|-|REC|Casing and surface foley|casing,brass,drop,hard,packed,earth,open
+spent-brass-spills-from-a-pouch-on-loose-pea-gravel | 1.63|-|REC|Casing and surface foley|casing,brass,drop,loose,pea,gravel,open
+spent-brass-spills-from-a-pouch-on-power-floated-concrete| 1.63|-|REC|Casing and surface foley|casing,brass,drop,power,floated,concrete,open
+spent-brass-spills-from-a-pouch-on-water-in-a-shallow-trench| 1.63|-|REC|Casing and surface foley|casing,brass,drop,water,in,a,shallow
+split-rail-fence-debris-shifted-under-load          | 1.80|-|REC|Destructible scenery|debris,break,material,split,rail,fence,screened
+split-rail-fence-first-piece-gives-way              | 1.04|-|REC|Destructible scenery|debris,break,material,split,rail,fence,open
+split-rail-fence-fragments-land-below               | 2.01|-|REC|Destructible scenery|debris,break,material,split,rail,fence,interior
+split-rail-fence-progressive-collapse               | 2.96|-|REC|Destructible scenery|debris,break,material,split,rail,fence,passage
+staff-sweep                                         | 0.41|-|REC|World Foley · Motion & Actions|staff,bamboo,swoosh,whoosh,melee
+staggered-double-blast                              | 2.65|-|syn|Blasts & crashes|explosion,double,cascade
+station-maintenance-relay-connects                  | 0.92|-|syn|Space · Fictional hardware|station,maintenance,relay,connects
+station-maintenance-relay-loses-power               | 1.21|-|syn|Space · Fictional hardware|station,maintenance,relay,loses,power
+steel-drum-burst                                    | 0.75|-|REC|Game Combat · Blasts & Debris|explosion,steel,drum,enclosure,crash
+steel-parry-and-release                             | 0.62|-|REC|Scene performances|steel,parry,and,release
+steel-shelving-unit-debris-shifted-under-load       | 1.80|-|REC|Destructible scenery|debris,break,material,steel,shelving,unit,screened
+steel-shelving-unit-first-piece-gives-way           | 1.04|-|REC|Destructible scenery|debris,break,material,steel,shelving,unit,open
+steel-shelving-unit-fragments-land-below            | 2.01|-|REC|Destructible scenery|debris,break,material,steel,shelving,unit,interior
+steel-shelving-unit-progressive-collapse            | 3.03|-|REC|Destructible scenery|debris,break,material,steel,shelving,unit,passage
+steel-tunnel-liner-fragments-skipping-across        | 1.90|-|REC|Projectile surface responses|game-projectile,impact,surface,steel,tunnel,liner,passage
+steel-tunnel-liner-glancing-projectile-hit          | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,steel,tunnel,liner,passage
+steel-tunnel-liner-hard-impact-and-scatter          | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,steel,tunnel,liner,passage
+stone-archway-concussion                            | 2.05|-|syn|Game Combat · Arcade scenes|stone,archway,concussion
+stone-cairn-debris-shifted-under-load               | 1.80|-|REC|Destructible scenery|debris,break,material,stone,cairn,screened,field-foley
+stone-cairn-first-piece-gives-way                   | 1.04|-|REC|Destructible scenery|debris,break,material,stone,cairn,open,field-foley
+stone-cairn-fragments-land-below                    | 2.01|-|REC|Destructible scenery|debris,break,material,stone,cairn,interior,field-foley
+stone-cairn-progressive-collapse                    | 3.00|-|REC|Destructible scenery|debris,break,material,stone,cairn,passage,field-foley
+stone-rubble-slide-after-collapse                   | 1.91|-|REC|Game Combat · Arcade scenes|stone,rubble,slide,collapse
+subway-distant-blast                                | 3.90|-|REC|Destruction · Pressure and explosi|subway,distant,blast
+supersonic-missile-canyon-edge-pass                 | 1.46|-|syn|Flight · Launch and flyby|supersonic,missile,canyon,edge,pass,projectile,flight
+supersonic-missile-close-needle-whistle             | 0.42|-|syn|Flight · Launch and flyby|supersonic,missile,close,needle,whistle,projectile,flight
+supersonic-missile-distant-thin-whistle             | 0.89|-|syn|Flight · Launch and flyby|supersonic,missile,distant,thin,whistle,projectile,flight
+supersonic-missile-overhead-ripping-pass            | 0.81|-|syn|Flight · Launch and flyby|supersonic,missile,overhead,ripping,pass,projectile,flight
+suppressed-sidearm-shot                             | 0.39|-|REC|Weapon variants|pistol,sidearm,gunshot,suppressed,mechanical
+survey-drone-bay-connects                           | 0.92|-|syn|Space · Fictional hardware|survey,drone,bay,connects
+survey-drone-bay-loses-power                        | 1.21|-|REC|Space · Fictional hardware|survey,drone,bay,loses,power
+swinging-chain-gate-fragments-skipping-across       | 1.89|-|REC|Projectile surface responses|game-projectile,impact,surface,swinging,chain,gate,passage
+swinging-chain-gate-glancing-projectile-hit         | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,swinging,chain,gate,passage
+swinging-chain-gate-hard-impact-and-scatter         | 1.58|-|REC|Projectile surface responses|game-projectile,impact,surface,swinging,chain,gate,passage
+table-tennis-ball-short-bounce-run                  | 1.21|-|REC|Sport · Contacts and feedback|table,tennis,ball,short,bounce,run
+table-tennis-ball-table-bounce                      | 0.72|-|REC|Sport · Contacts and feedback|table,tennis,ball,bounce
+table-tennis-paddle-compact-strike                  | 0.72|-|REC|Sport · Contacts and feedback|table,tennis,paddle,compact,strike
+table-tennis-paddle-cut-shot-and-table-touch        | 1.21|-|REC|Sport · Contacts and feedback|table,tennis,paddle,cut,shot,touch
+tactile-suit-wrist-module-connects                  | 0.92|-|syn|Space · Fictional hardware|tactile,suit,wrist,module,connects
+tactile-suit-wrist-module-loses-power               | 1.21|-|syn|Space · Fictional hardware|tactile,suit,wrist,module,loses,power
+tennis-ball-hard-court-drop                         | 0.72|-|REC|Sport · Contacts and feedback|tennis,ball,hard,court,drop
+tennis-ball-two-bounces-and-a-roll                  | 1.21|-|REC|Sport · Contacts and feedback|tennis,ball,two,bounces,roll
+tensioned-wire-mesh-debris-shifted-under-load       | 1.80|-|REC|Destructible scenery|debris,break,material,tensioned,wire,mesh,screened
+tensioned-wire-mesh-first-piece-gives-way           | 1.04|-|REC|Destructible scenery|debris,break,material,tensioned,wire,mesh,open
+tensioned-wire-mesh-fragments-land-below            | 2.01|-|REC|Destructible scenery|debris,break,material,tensioned,wire,mesh,interior
+tensioned-wire-mesh-progressive-collapse            | 2.91|-|REC|Destructible scenery|debris,break,material,tensioned,wire,mesh,passage
+terracotta-drainage-pipe-debris-shifted-under-load  | 1.80|-|REC|Destructible scenery|debris,break,material,terracotta,drainage,pipe,screened
+terracotta-drainage-pipe-first-piece-gives-way      | 1.04|-|REC|Destructible scenery|debris,break,material,terracotta,drainage,pipe,open
+terracotta-drainage-pipe-fragments-land-below       | 2.01|-|REC|Destructible scenery|debris,break,material,terracotta,drainage,pipe,interior
+terracotta-drainage-pipe-progressive-collapse       | 2.98|-|REC|Destructible scenery|debris,break,material,terracotta,drainage,pipe,passage
+thin-arcade-energy-report-under-an-eave             | 0.94|-|syn|Game Combat · Arcade scenes|thin,arcade,energy,report,under,an,eave
+thin-shield-dissolve                                | 1.16|-|syn|Sci-fi · Systems and anomalies|thin,shield,dissolve
+timber-footbridge-blast-followed-by-falling-debris  | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,footbridge,open,field-foley
+timber-footbridge-muffled-blast-through-cover       | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,footbridge,screened,field-foley
+timber-footbridge-single-concussive-blast           | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,footbridge,open,field-foley
+timber-footbridge-two-stage-pressure-burst          | 2.27|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,footbridge,open,field-foley
+timber-grain-loft-blast-followed-by-falling-debris  | 2.47|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,grain,loft,interior
+timber-grain-loft-muffled-blast-through-cover       | 1.67|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,grain,loft,screened
+timber-grain-loft-single-concussive-blast           | 1.80|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,grain,loft,interior
+timber-grain-loft-two-stage-pressure-burst          | 2.30|-|REC|Field explosions and breakage|explosion,blast,destruction,timber,grain,loft,interior
+tin-cup-rolling-to-a-stop                           | 1.01|-|REC|World Foley · Materials at work|tin,cup,rolling,stop
+tracked-earthmover-steady-steel-run-loop            | 5.65|L|REC|Tracked · Movement and hull|tracked,earthmover,steady,steel,run,vehicle
+tractor-beam-grab                                   | 0.75|-|syn|Sci-Fi · Devices & Energy|tractor,beam,grab,magnet
+twin-hunting-scattergun-close-dry-report            | 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,twin,hunting,scattergun,open
+twin-hunting-scattergun-heard-through-a-booth-window| 1.13|-|REC|Field reports and reflections|weapon,gunshot,report,twin,hunting,scattergun,screened
+twin-hunting-scattergun-pair-across-a-loading-court | 1.56|-|REC|Field reports and reflections|weapon,gunshot,report,twin,hunting,scattergun,passage
+twin-hunting-scattergun-return-from-a-quarry-wall   | 1.80|-|REC|Field reports and reflections|weapon,gunshot,report,twin,hunting,scattergun,basin
+two-casings-tumble-apart-on-cabin-rubber-mat        | 1.34|-|REC|Casing and surface foley|casing,brass,drop,cabin,rubber,mat,screened
+two-casings-tumble-apart-on-ceramic-subway-tile     | 1.42|-|REC|Casing and surface foley|casing,brass,drop,ceramic,subway,tile,passage
+two-casings-tumble-apart-on-checker-plate-landing   | 1.42|-|REC|Casing and surface foley|casing,brass,drop,checker,plate,landing,passage
+two-casings-tumble-apart-on-dry-pine-floor          | 1.39|-|REC|Casing and surface foley|casing,brass,drop,dry,pine,floor,interior
+two-casings-tumble-apart-on-hard-packed-earth       | 1.34|-|REC|Casing and surface foley|casing,brass,drop,hard,packed,earth,open
+two-casings-tumble-apart-on-loose-pea-gravel        | 1.35|-|REC|Casing and surface foley|casing,brass,drop,loose,pea,gravel,open
+two-casings-tumble-apart-on-power-floated-concrete  | 1.40|-|REC|Casing and surface foley|casing,brass,drop,power,floated,concrete,open
+two-casings-tumble-apart-on-water-in-a-shallow-trench| 1.37|-|REC|Casing and surface foley|casing,brass,drop,water,in,a,shallow
+urgent-door-knock                                   | 0.57|-|REC|World Foley · Motion & Actions|door,knock,urgent,interior,wood
+vehicle-hull-explosion-with-loose-panels            | 2.90|-|REC|Destruction · Pressure and explosi|vehicle,hull,explosion,loose,panels,blast,boom
+wet-ground-hit-by-arcade-projectile                 | 0.64|-|REC|Game Combat · Arcade scenes|wet,ground,hit,arcade,projectile
+wet-rope-coil-dropped-onto-boards                   | 0.75|-|REC|World Foley · Materials at work|wet,rope,coil,dropped,boards
+window-glass-shatter                                | 1.05|-|REC|World Foley · Materials & Contacts|glass,window,shatter,debris,crash
+wooden-barrel-turned-onto-its-side                  | 1.31|-|REC|World Foley · Materials at work|wooden,barrel,turned,side
+wooden-crate-smash                                  | 0.74|-|REC|World Foley · Materials & Contacts|wood,crate,smash,splinter,debris
+wooden-gate-collapse                                | 1.06|-|syn|Game Combat · Blasts & Debris|gate,wood,falling,splinters,collapse
+wooden-shed-explosion-splinter-fall                 | 2.58|-|REC|Destruction · Pressure and explosi|wooden,shed,explosion,splinter,fall,blast,boom
+wrought-iron-hook-against-stone                     | 0.61|-|REC|World Foley · Materials at work|wrought,iron,hook,against,stone

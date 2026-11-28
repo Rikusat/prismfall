@@ -1,0 +1,284 @@
+{
+ "A": {
+  "intent": "ライフルの録音を芯に: 鋭い割れ + 鉄の蓋が閉まる録音の低い打ち（機体の金属の胴）+ 59→56 Hz の小さな支え + 金床の録音の鳴り + 頭だけの短い鳴り（830 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "marksman-rifle-close-dry-report",
+    "var": [
+     "fictional-bullpup-carbine-close-dry-report",
+     "heavy-frame-revolver-close-dry-report"
+    ],
+    "trim_ms": [
+     0,
+     320
+    ],
+    "hold_ms": 25,
+    "decay_ms": 88,
+    "gain_db": -5,
+    "_dr": [
+     45,
+     88
+    ],
+    "fade_out_ms": 40
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 59,
+    "f1": 56,
+    "glide_ms": 80,
+    "decay_ms": 53,
+    "len_ms": 260,
+    "h2": 0.6,
+    "h3": 0.45,
+    "drive": 0.8,
+    "gain_db": -18.0,
+    "_dr": [
+     35,
+     65
+    ],
+    "fade_out_ms": 30
+   },
+   {
+    "role": "body",
+    "src": "closing-an-iron-stove-damper",
+    "trim_ms": [
+     8,
+     260
+    ],
+    "lpf": 320,
+    "decay_ms": 85,
+    "_dr": [
+     35,
+     85
+    ],
+    "fade_out_ms": 30,
+    "gain_db": -1
+   },
+   {
+    "role": "top",
+    "src": "blacksmith-anvil-strike",
+    "trim_ms": [
+     0,
+     280
+    ],
+    "hpf": 900,
+    "decay_ms": 105,
+    "gain_db": -9.0,
+    "_dr": [
+     60,
+     110
+    ],
+    "fade_out_ms": 40
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 830,
+    "ratios": [
+     1.0,
+     2.76,
+     5.4,
+     8.93
+    ],
+    "decay_ms": 55.0,
+    "len_ms": 220,
+    "spread": 0.02,
+    "gain_db": -17.2,
+    "_dr": [
+     20,
+     55
+    ],
+    "fade_out_ms": 50
+   }
+  ],
+  "room": {
+   "t60_ms": 260,
+   "wet_db": -8,
+   "pre_ms": 9,
+   "hpf": 380,
+   "lpf": 5000,
+   "_tr": [
+    100,
+    300
+   ]
+  },
+  "bus": {
+   "harm_db": -8.0,
+   "len_ms": 340,
+   "gate_tail_ms": 50,
+   "drive": 0.4
+  }
+ },
+ "B": {
+  "intent": "鋼の響きのある拳銃の録音を芯に: 短い割れと鋼の返り + 62→54 Hz の胴 + 鋼板の跳弾の録音の鳴り + 高い鳴り（1150 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "arcade-heavy-revolver-close-steel-report",
+    "var": [
+     "long-slide-target-pistol-close-dry-report",
+     "damped-arcade-sidearm-close-dry-report"
+    ],
+    "trim_ms": [
+     0,
+     320
+    ],
+    "hold_ms": 12,
+    "decay_ms": 145.0,
+    "gain_db": -0.5
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 62,
+    "f1": 54,
+    "glide_ms": 70,
+    "decay_ms": 52.0,
+    "len_ms": 250,
+    "h2": 0.5,
+    "h3": 0.3,
+    "drive": 0.9,
+    "gain_db": -9.5
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 190,
+    "f1": 180,
+    "glide_ms": 30,
+    "decay_ms": 34,
+    "len_ms": 190,
+    "h2": 0.35,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -13.25
+   },
+   {
+    "role": "top",
+    "src": "arcade-ricochet-on-hanging-steel-panel",
+    "trim_ms": [
+     0,
+     260
+    ],
+    "hpf": 1200,
+    "lpf": 7000,
+    "decay_ms": 95.0,
+    "gain_db": -13.25
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 1150,
+    "ratios": [
+     1.0,
+     2.41,
+     4.6,
+     7.3
+    ],
+    "decay_ms": 152.5,
+    "len_ms": 280,
+    "spread": 0.02,
+    "gain_db": -19.25
+   }
+  ],
+  "room": {
+   "t60_ms": 190.0,
+   "wet_db": -9.25,
+   "pre_ms": 8,
+   "hpf": 400,
+   "lpf": 5200
+  },
+  "bus": {
+   "harm_db": -2.75,
+   "len_ms": 335,
+   "gate_tail_ms": 50
+  }
+ },
+ "C": {
+  "intent": "エネルギーの録音を芯に: 坑道の中の切れたエネルギーの一発 + 54→47 Hz の胴 + 170 Hz の叩き + 弾ける粒 + 鳴り（960 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "clipped-energy-shot-in-a-tunnel",
+    "var": [
+     "portal-snap-closed",
+     "sci-fi-barricade-power-loss"
+    ],
+    "trim_ms": [
+     50,
+     370
+    ],
+    "hold_ms": 20,
+    "decay_ms": 66.0,
+    "gain_db": -8.0
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 54,
+    "f1": 47,
+    "glide_ms": 80,
+    "decay_ms": 36.0,
+    "len_ms": 260,
+    "h2": 0.5,
+    "h3": 0.3,
+    "drive": 0.9,
+    "gain_db": -15.0
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 170,
+    "f1": 160,
+    "glide_ms": 30,
+    "decay_ms": 26,
+    "len_ms": 180,
+    "h2": 0.5,
+    "h3": 0.25,
+    "drive": 0.8,
+    "gain_db": -15.25
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 500,
+    "band": [
+     2200,
+     8000
+    ],
+    "decay_ms": 70.0,
+    "len_ms": 160,
+    "gain_db": -10.25
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 960,
+    "ratios": [
+     1.0,
+     2.2,
+     3.9,
+     6.8
+    ],
+    "decay_ms": 150.0,
+    "len_ms": 290,
+    "spread": 0.02,
+    "gain_db": -18.25
+   }
+  ],
+  "room": {
+   "t60_ms": 290.0,
+   "wet_db": -9.25,
+   "pre_ms": 9,
+   "hpf": 360,
+   "lpf": 4800
+  },
+  "bus": {
+   "harm_db": -5.5,
+   "len_ms": 340,
+   "gate_tail_ms": 50
+  }
+ }
+}

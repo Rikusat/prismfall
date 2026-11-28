@@ -1,0 +1,5 @@
+# -*- coding: utf-8 -*-
+from hd3r import *
+b = {"hf": [190, 228, 266], "ho": [1.5, 1.5, 1.5], "hg": -4.5, "sg": -1.5, "sf": 66, "so": 0.04, "md": 80, "mlen": 56, "mfade": 28, "kg": -1.5, "cg": -9.0, "cd": 8, "ag": -1, "ahpf": 2000, "ad": 90, "tg": -0.5, "thpf": 800, "td": 130, "tsrc": LATCH, "rg": -10, "rf": 2300, "rd": 75, "wet": -9, "t60": 400, "L": 194, "harm": -20.0, "drive": 0.6, "order": 1, "khpf": 350, "rhpf": 2200}
+for tag, k in (("it107", {}), ("hg-4.0 sg-1.0", dict(hg=-4.0, sg=-1.0)), ("hg-3.8 sg-1.0 tg0 ag-0.5", dict(hg=-3.8, sg=-1.0, tg=0.0, ag=-0.5)), ("thpf1200 tg+0.5", dict(thpf=1200, tg=0.5, hg=-4.2)), ("L198", dict(L=198, hg=-4.2, sg=-1.2))):
+    R, wc, sc, ys = ev3(S, mk(**dict(b, **k))); line(tag, R, wc, " | 2-5k %s >5k %s aud %s pure %s sw %s" % ("/".join("%.0f" % m["harsh_pct"] for m, _ in R), "/".join("%.0f" % m["high_pct"] for m, _ in R), "/".join("%.0f" % m["am"]["audible_ms"] for m, _ in R), "/".join("%.2f" % m["pure"] for m, _ in R), "/".join("%.2f" % m["sweep_oct"] for m, _ in R)))

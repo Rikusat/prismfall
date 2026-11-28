@@ -1,0 +1,72 @@
+new2 beam_repair        候補 A:   549 ms・-22.0 LUFS・真の最大 -9.3（削り 0.0・足りない 0.0）・層 5（core/body/top/top/space）・録音 1
+new2 beam_stun          候補 A:   448 ms・-22.0 LUFS・真の最大 -6.7（削り 0.0・足りない 0.0）・層 6（top/top/core/body/body/space）・録音 2
+new2 scan               候補 A:   499 ms・-22.0 LUFS・真の最大 -6.9（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+new2 drone              候補 A:   498 ms・-22.0 LUFS・真の最大 -8.1（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 3
+new2 scope_in           候補 C:   298 ms・-22.9 LUFS・真の最大 -9.4（削り 0.0・足りない 0.0）・層 5（core/top/top/body/space）・録音 2
+new2 barrier_on         候補 B:   419 ms・-23.0 LUFS・真の最大 -11.1（削り 0.0・足りない 0.0）・層 6（top/top/core/top/body/space）・録音 1
+new2 road               候補 A:   417 ms・-23.0 LUFS・真の最大 -9.1（削り 0.0・足りない 0.0）・層 7（top/top/core/top/top/body/space）・録音 1
+new2 fly_up             候補 A:   318 ms・-22.9 LUFS・真の最大 -9.7（削り 0.0・足りない 0.0）・層 6（core/top/top/top/body/space）・録音 1
+new2 cloak_on           候補 A:   398 ms・-23.0 LUFS・真の最大 -8.0（削り 0.0・足りない 0.0）・層 7（top/top/core/top/top/body/space）・録音 3
+new2 ray_warn           候補 A:  1478 ms・-17.1 LUFS・真の最大 -1.2（削り -0.9・足りない 0.0）・層 4（core/top/body/top）・録音 1
+new2 recovery_field     候補 B:   948 ms・-16.0 LUFS・真の最大 -3.3（削り 0.0・足りない 0.0）・層 6（core/body/top/top/body/space）・録音 1
+new2 mirage             候補 C:   990 ms・-16.0 LUFS・真の最大 -3.6（削り 0.0・足りない 0.0）・層 10（core/top/top/top/top/top/top/top/body/space）・録音 1
+不合格 **0**（音ごとの項目 + 音どうしの段）
+| `beam_repair` | 0 / 11 | — |
+| `beam_stun` | 0 / 11 | — |
+| `scan` | 0 / 11 | — |
+| `drone` | 0 / 11 | — |
+| `scope_in` | 0 / 11 | — |
+| `barrier_on` | 0 / 11 | — |
+| `road` | 0 / 11 | — |
+| `fly_up` | 0 / 11 | — |
+| `cloak_on` | 0 / 11 | — |
+| `ray_warn` | 0 / 11 | — |
+| `recovery_field` | 0 / 11 | — |
+| `mirage` | 0 / 11 | — |
+beam_repair     low -18.6 sub -20.5 punch -15.1 t20 250 lowt 190 bands 7 o63  -1 o125  -5 harm -1.1 small -1.4 sub% 29 | file low -20.6 punch -17.1 lufs -22.0
+beam_stun       low -15.5 sub -17.1 punch -12.5 t20 190 lowt 180 bands 8 o63  -6 o125  -0 harm  0.8 small -1.8 sub% 29 | file low -17.5 punch -14.5 lufs -22.0
+scan            low -16.8 sub -18.2 punch -14.7 t20 240 lowt 120 bands 7 o63 -16 o125  -3 harm -2.5 small -1.2 sub% 25 | file low -18.8 punch -16.6 lufs -22.0
+drone           low -16.4 sub -21.9 punch -13.8 t20 170 lowt 130 bands 8 o63 -15 o125  -2 harm  1.7 small -1.5 sub% 10 | file low -18.3 punch -15.8 lufs -22.0
+scope_in        low -18.3 sub -21.3 punch -13.5 t20 210 lowt 170 bands 7 o63 -25 o125  -3 harm  4.4 small -1.2 sub% 17 | file low -21.2 punch -16.4 lufs -22.9
+barrier_on      low -17.8 sub -19.7 punch -14.5 t20 130 lowt 120 bands 8 o63  -2 o125  -2 harm -2.5 small -1.1 sub% 19 | file low -20.8 punch -17.4 lufs -23.0
+road            low -17.3 sub -21.0 punch -13.1 t20 100 lowt 140 bands 7 o63 -14 o125  -0 harm  1.2 small -2.1 sub% 21 | file low -20.3 punch -16.1 lufs -23.0
+fly_up          low -18.7 sub -21.0 punch -14.5 t20 260 lowt 260 bands 8 o63 -16 o125  -0 harm  1.7 small -1.3 sub% 25 | file low -21.7 punch -17.4 lufs -22.9
+cloak_on        low -16.8 sub -19.6 punch -13.2 t20 140 lowt 140 bands 7 o63 -23 o125  -0 harm -0.5 small -1.0 sub% 18 | file low -19.8 punch -16.2 lufs -23.0
+ray_warn        low -14.2 sub -15.9 punch -11.8 t20 110 lowt 100 bands 8 o63  -5 o125   0 harm -1.8 small -2.1 sub% 32 | file low -11.4 punch  -9.0 lufs -17.1
+recovery_field  low -15.4 sub -16.5 punch -13.2 t20 770 lowt 760 bands 8 o63   0 o125  -7 harm -1.9 small -2.1 sub% 42 | file low -11.4 punch  -9.2 lufs -16.0
+mirage          low -15.6 sub -18.2 punch -12.8 t20 570 lowt 290 bands 8 o63   0 o125  -2 harm -2.7 small -1.6 sub% 28 | file low -11.5 punch  -8.8 lufs -16.0
+beam_repair        ene len  534 att  32 pk  260 sus 33% lufs -22.0 tp -9.3 lo/mid/h/hi 43/44/13/ 0 cen  705 flat 0.29 look=deploy | ok
+beam_stun          non len  438 att   1 pk  240 sus 46% lufs -22.0 tp -6.7 lo/mid/h/hi 49/40/10/ 1 cen  560 flat 0.55 look=deploy | ok
+scan               ene len  487 att  22 pk  200 sus 70% lufs -22.0 tp -6.9 lo/mid/h/hi 37/60/ 3/ 0 cen  724 flat 0.23 look=deploy | ok
+drone              non len  486 att   2 pk  300 sus 34% lufs -22.0 tp -8.1 lo/mid/h/hi 45/49/ 4/ 2 cen  611 flat 0.26 look=deploy | ok
+scope_in           non len  286 att  46 pk   60 sus 66% lufs -22.9 tp -9.4 lo/mid/h/hi 31/66/ 1/ 1 cen  413 flat 0.26 look=None | ok
+barrier_on         non len  406 att  25 pk  260 sus 51% lufs -23.0 tp -11.1 lo/mid/h/hi 39/47/ 9/ 5 cen 1087 flat 0.29 look=deploy | ok
+road               ene len  410 att  94 pk  260 sus 13% lufs -23.0 tp -9.1 lo/mid/h/hi 59/38/ 2/ 0 cen  442 flat 0.22 look=deploy | ok
+fly_up             ene len  307 att  15 pk   30 sus 80% lufs -22.9 tp -9.7 lo/mid/h/hi 37/56/ 6/ 1 cen  636 flat 0.36 look=boost | ok
+cloak_on           non len  388 att   1 pk  240 sus 51% lufs -23.0 tp -8.0 lo/mid/h/hi 35/53/11/ 1 cen  842 flat 0.29 look=deploy | ok
+ray_warn           non len 1469 att   0 pk 1330 sus 14% lufs -17.1 tp -1.2 lo/mid/h/hi 57/35/ 7/ 1 cen  588 flat 0.48 look=None | ok
+recovery_field     ene len  942 att  38 pk  130 sus 75% lufs -16.0 tp -3.3 lo/mid/h/hi 52/43/ 4/ 1 cen  432 flat 0.37 look=ult | ok
+mirage             ene len  977 att   7 pk  120 sus 62% lufs -16.0 tp -3.6 lo/mid/h/hi 49/39/11/ 2 cen  838 flat 0.35 look=ult | ok
+C fails: 0
+C8 技: 近すぎる組 1
+   beam_stun ↔ decoy_out(s1) r_spec 0.98 r_env 0.90 長さ比 1.01 🔴
+   scan ↔ drone r_spec 0.86 r_env 0.97 長さ比 1.00 
+   impact(s1) ↔ mirage r_spec 0.94 r_env 0.87 長さ比 1.09 
+   wall_push(s1) ↔ beam_repair r_spec 0.97 r_env 0.84 長さ比 1.03 
+   scan ↔ decoy_out(s1) r_spec 0.91 r_env 0.88 長さ比 1.10 
+   beam_stun ↔ drone r_spec 0.92 r_env 0.87 長さ比 1.11 
+   beam_stun ↔ scan r_spec 0.88 r_env 0.92 長さ比 1.11 
+   scan ↔ jam_pulse(s1) r_spec 0.81 r_env 0.98 長さ比 1.01 
+   beam_repair ↔ drone r_spec 0.92 r_env 0.86 長さ比 1.10 
+   scan ↔ mirage r_spec 0.93 r_env 0.85 長さ比 2.01 
+C8 右: 近すぎる組 0
+   scope_in ↔ fly_up r_spec 0.92 r_env 0.97 長さ比 1.08 
+   road ↔ cloak_on r_spec 0.93 r_env 0.89 長さ比 1.06 
+   barrier_on ↔ cloak_on r_spec 0.80 r_env 0.92 長さ比 1.05 
+   road ↔ fly_up r_spec 0.90 r_env 0.80 長さ比 1.34 
+   barrier_on ↔ road r_spec 0.73 r_env 0.97 長さ比 1.01 
+   barrier_on ↔ fly_up r_spec 0.87 r_env 0.69 長さ比 1.32 
+   fly_up ↔ cloak_on r_spec 0.92 r_env 0.63 長さ比 1.26 
+   scope_in ↔ road r_spec 0.77 r_env 0.75 長さ比 1.44 
+   scope_in ↔ barrier_on r_spec 0.87 r_env 0.63 長さ比 1.42 
+   scope_in ↔ cloak_on r_spec 0.84 r_env 0.54 長さ比 1.36 

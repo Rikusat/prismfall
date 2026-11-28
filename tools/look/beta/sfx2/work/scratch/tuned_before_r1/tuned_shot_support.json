@@ -1,0 +1,253 @@
+{
+ "A": {
+  "intent": "コイル式カービンの録音を芯に: 締まった短い割れ + 98 Hz の小さな胴 + 澄んだ光の粒（2350 Hz の非整数比の鳴り）+ 光の弾け",
+  "layers": [
+   {
+    "role": "core",
+    "src": "sci-fi-coil-carbine-close-dry-report",
+    "var": [
+     "pocket-backup-pistol-close-dry-report",
+     "pump-scattergun-close-dry-report"
+    ],
+    "trim_ms": [
+     0,
+     120
+    ],
+    "hold_ms": 6,
+    "decay_ms": 54.0,
+    "gain_db": -5.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 98,
+    "f1": 92,
+    "glide_ms": 20,
+    "decay_ms": 10.5,
+    "len_ms": 90,
+    "h2": 0.4,
+    "h3": 0.2,
+    "drive": 0.5,
+    "gain_db": -19.47
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 2350,
+    "ratios": [
+     1.0,
+     1.47,
+     2.09,
+     2.83
+    ],
+    "decay_ms": 23.5,
+    "len_ms": 140,
+    "spread": 0.04,
+    "gain_db": -14.5
+   },
+   {
+    "role": "top",
+    "src": "optical-pulse-snap",
+    "trim_ms": [
+     0,
+     90
+    ],
+    "hpf": 1600,
+    "decay_ms": 22.5,
+    "gain_db": -12.5
+   },
+   {
+    "role": "top",
+    "syn": "crackle",
+    "rate": 260,
+    "band": [
+     3500,
+     10000
+    ],
+    "decay_ms": 9.0,
+    "len_ms": 130,
+    "gain_db": -7.45
+   }
+  ],
+  "room": {
+   "t60_ms": 250.0,
+   "wet_db": -20.25,
+   "pre_ms": 6,
+   "hpf": 500,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -8.0,
+   "len_ms": 170,
+   "gate_tail_ms": 40,
+   "drive": 0
+  }
+ },
+ "B": {
+  "intent": "結晶（ガラス）の割れの録音を芯に: 硬い割れの頭 + 105 Hz の胴 + 230 Hz の叩き + 澄んだ鳴り（3100 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "jar-shatter-on-tile",
+    "var": [
+     "window-glass-shatter",
+     "icicle-drop-onto-stone"
+    ],
+    "trim_ms": [
+     0,
+     110
+    ],
+    "hold_ms": 5,
+    "decay_ms": 17.0,
+    "gain_db": -6.5
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 105,
+    "f1": 99,
+    "glide_ms": 20,
+    "decay_ms": 27.5,
+    "len_ms": 90,
+    "h2": 0.35,
+    "drive": 0.5,
+    "gain_db": -10.0
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 230,
+    "f1": 222,
+    "glide_ms": 20,
+    "decay_ms": 12,
+    "len_ms": 80,
+    "h2": 0.4,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -11.0
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 3100,
+    "ratios": [
+     1.0,
+     1.34,
+     1.81,
+     2.52
+    ],
+    "decay_ms": 50,
+    "len_ms": 140,
+    "spread": 0.04,
+    "gain_db": -12.25
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     700,
+     3000
+    ],
+    "decay_ms": 8.5,
+    "len_ms": 70,
+    "gain_db": -13.42
+   }
+  ],
+  "room": {
+   "t60_ms": 290.0,
+   "wet_db": -15.0,
+   "pre_ms": 5,
+   "hpf": 550,
+   "lpf": 7500
+  },
+  "bus": {
+   "harm_db": -9.5,
+   "len_ms": 165,
+   "gate_tail_ms": 40,
+   "drive": 0
+  }
+ },
+ "C": {
+  "intent": "エネルギーの筒がはまる録音を芯に: 機械の締まった掛かり + 92 Hz の胴 + 212 Hz の叩き + 結晶を拾う音の粒 + 鳴り（2700 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "energy-cell-seating",
+    "var": [
+     "modular-prop-empty-cradle-latch",
+     "arcade-revolver-prop-cylinder-latches-shut"
+    ],
+    "trim_ms": [
+     10,
+     120
+    ],
+    "hold_ms": 5,
+    "decay_ms": 16.0,
+    "gain_db": -4.25
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 92,
+    "f1": 87,
+    "glide_ms": 22,
+    "decay_ms": 11.5,
+    "len_ms": 90,
+    "h2": 0.45,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -10.0
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 212,
+    "f1": 204,
+    "glide_ms": 20,
+    "decay_ms": 8.5,
+    "len_ms": 80,
+    "h2": 0.4,
+    "h3": 0.2,
+    "drive": 0.6,
+    "gain_db": -12.5
+   },
+   {
+    "role": "top",
+    "src": "crystal-pickup-tick",
+    "trim_ms": [
+     0,
+     130
+    ],
+    "decay_ms": 44,
+    "gain_db": -12.75
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 2700,
+    "ratios": [
+     1.0,
+     1.52,
+     2.3,
+     3.1
+    ],
+    "decay_ms": 63.0,
+    "len_ms": 130,
+    "spread": 0.04,
+    "gain_db": -18.5
+   }
+  ],
+  "room": {
+   "t60_ms": 200.0,
+   "wet_db": -12,
+   "pre_ms": 6,
+   "hpf": 500,
+   "lpf": 7000
+  },
+  "bus": {
+   "harm_db": -13.25,
+   "len_ms": 170,
+   "gate_tail_ms": 40
+  }
+ }
+}

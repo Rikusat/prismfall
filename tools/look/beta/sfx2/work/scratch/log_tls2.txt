@@ -1,0 +1,13 @@
+== shot_tail_support B
+   cost 0.00 lufs -26.0 gain -5.4 | low -19.2 sub -29.0 punch -13.8 rise 5.1 t20 320 lowt 340 pure 0.28 sw 0.81 harm 1.1 small -1.7 sub% 6 bright 4.5 b20 7 | 弱い: bands 1.0 low 2.8 small 3.2 low_hi 3.2 sub 3.8 t20 6.0
+   round 0 cost 0.000 (3 s)
+   round 1 cost 0.000 (6 s)
+   cost 0.00 lufs -26.0 gain -5.0 | low -18.8 sub -28.5 punch -14.2 rise 5.1 t20 330 lowt 340 pure 0.29 sw 0.58 harm -1.8 small -1.9 sub% 7 bright 15.2 b20 7 | 弱い: bands 1.0 small 2.8 low_hi 2.8 low 3.2 high 3.9 sub 4.4
+shot_tail_support B v0: 0/12 不合格 | 374 ms lufs -26.0 tp -10.4 削り 0.0 足りない 0.0 | low -18.8 sub -28.5 punch -14.2 rise 5.1 t20 330 lowt 340 pure 0.29 sw 0.58 harm -1.8 small -1.9 sub% 7 2-5k 8 >5k 7 bright 15.2 b20 7 o63 -23 o125 0 flow -24.8
+{"layers": [{"gain_db": -6.25, "decay_ms": 235.0}, {"gain_db": -16.75}, {"gain_db": -13.0}], "room": {"t60_ms": 240, "wet_db": -13, "pre_ms": 8, "hpf": 500, "lpf": 7000}, "bus": {"harm_db": -10, "len_ms": 380, "gate_tail_ms": 60, "drive": 0}}
+== shot_tail_support C
+   cost 0.00 lufs -26.0 gain -3.9 | low -19.3 sub -30.6 punch -14.6 rise 78.2 t20 330 lowt 290 pure 0.28 sw 0.58 harm -3.3 small -1.9 sub% 5 bright 14.2 b20 8 | 弱い: sub 1.8 bands 2.0 small 2.7 low 2.7 low_hi 3.3 harm 3.7
+   round 0 cost 0.000 (3 s)
+   cost 0.00 lufs -26.0 gain -3.9 | low -19.3 sub -30.6 punch -14.6 rise 78.2 t20 330 lowt 290 pure 0.28 sw 0.58 harm -3.3 small -1.9 sub% 5 bright 14.2 b20 8 | 弱い: sub 1.8 bands 2.0 small 2.7 low 2.7 low_hi 3.3 harm 3.7
+shot_tail_support C v0: 0/12 不合格 | 368 ms lufs -26.0 tp -11.1 削り 0.0 足りない 0.0 | low -19.3 sub -30.6 punch -14.6 rise 78.2 t20 330 lowt 290 pure 0.28 sw 0.58 harm -3.3 small -1.9 sub% 5 2-5k 13 >5k 2 bright 14.2 b20 8 o63 -20 o125 0 flow -25.3
+{"layers": [{"gain_db": -10.0, "decay_ms": 170}, {"gain_db": -19.0, "decay_ms": 170}, {"gain_db": -14.0}], "room": {"t60_ms": 240, "wet_db": -13, "pre_ms": 8, "hpf": 500, "lpf": 7000}, "bus": {"harm_db": -10, "len_ms": 380, "gate_tail_ms": 60, "drive": 0}}

@@ -1,0 +1,90 @@
+{
+ "version": 0,
+ "doc": "試し",
+ "sounds": [
+  {
+   "name": "shot_assault",
+   "group": "shot",
+   "target_lufs": -23.5,
+   "lpf_hz": 11000,
+   "rate_hz": 8,
+   "jitter": {
+    "pitch_pct": 4,
+    "vol_db": 1.0
+   },
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "低く太い打撃 + 電気のざらつき + 弾ける高い成分",
+     "layers": [
+      {
+       "role": "core",
+       "src": "compact-machine-pistol-close-dry-report",
+       "var": [
+        "fictional-bullpup-carbine-close-dry-report",
+        "compact-service-sidearm-close-dry-report"
+       ],
+       "trim_ms": [
+        0,
+        150
+       ],
+       "decay_ms": 38,
+       "hold_ms": 8,
+       "hpf": 140,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 80,
+       "f1": 64,
+       "glide_ms": 22,
+       "decay_ms": 26,
+       "len_ms": 110,
+       "h2": 0.25,
+       "drive": 0.6,
+       "gain_db": -1
+      },
+      {
+       "role": "top",
+       "src": "electrical-arc-snap",
+       "trim_ms": [
+        0,
+        90
+       ],
+       "hpf": 2500,
+       "decay_ms": 30,
+       "gain_db": -10,
+       "off_ms": 2
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        3000,
+        9000
+       ],
+       "decay_ms": 28,
+       "len_ms": 110,
+       "gain_db": -15,
+       "off_ms": 6
+      }
+     ],
+     "room": {
+      "t60_ms": 120,
+      "wet_db": -15,
+      "pre_ms": 6,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -9,
+      "len_ms": 190
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+aluminum-plate-keyboard-backspace-pair 0.332 REC | Launch video · Keyboards
+aluminum-plate-keyboard-command-line 0.867 REC | Launch video · Keyboards
+aluminum-plate-keyboard-key-down 0.114 REC | Launch video · Keyboards
+aluminum-plate-keyboard-key-up 0.114 REC | Launch video · Keyboards
+aluminum-plate-keyboard-return 0.187 REC | Launch video · Keyboards
+aluminum-plate-keyboard-shortcut 0.325 REC | Launch video · Keyboards
+aluminum-plate-keyboard-spacebar 0.199 REC | Launch video · Keyboards
+aluminum-plate-keyboard-typed-word 0.442 REC | Launch video · Keyboards
+antique-long-rifle-close-dry-report 1.13 REC | Field reports and reflections
+arcade-drum-fed-support-gun-close-dry-report 1.13 REC | Field reports and reflections
+arcade-kill-confirm-padded-bass-punch 0.223 syn | Feedback · Elimination and combat
+arcade-kill-confirm-tuned-air-break 0.269 syn | Feedback · Elimination and combat
+arcade-ricochet-on-hanging-steel-panel 0.94 REC | Combat audio · Surfaces and energy
+armor-break-dry-crack-and-scrape 0.341 REC | Feedback · Elimination and combat
+armor-chip-confirms-contact 0.131 REC | Interface · Tactile decisions
+armor-plate-dropped-on-a-padded-mat 0.85 REC | Game Combat · Arcade scenes
+armored-arcade-cannon-low-report-and-hull-ring 1.5 REC | Combat audio · Arcade reports
+armored-crawler-brakes-and-hull-settles 2.42 REC | Tracked · Movement and hull
+armored-drive-sprocket-under-strain 2.13 REC | Tracked · Movement and hull
+armored-elevation-motor-free-play 1.88 REC | Tracked · Movement and hull
+armored-hatch-latch-dogs-engage 0.88 REC | Tracked · Movement and hull
+armored-suspension-pressure-bleed 1.77 REC | Tracked · Movement and hull
+armored-target-defeated-panel-latch 0.309 REC | Feedback · Elimination and combat
+armored-track-tensioner-snaps-once 0.69 REC | Tracked · Movement and hull
+blacksmith-anvil-strike 0.52 REC | World Foley · Materials & Contacts
+bone-crunch 0.58 REC | Studio originals · Impacts
+brick-surface-hit-by-arcade-projectile 0.51 REC | Game Combat · Arcade scenes
+bright-energy-impact-on-armor 0.92 REC | Game Combat · Arcade scenes
+brittle-double-bone-snap 0.369 REC | Creature · Physical horror
+bullet-whiz 0.34 syn | Studio originals · Weapons
+burned-out-car-hull-single-concussive-blast 1.8 REC | Field explosions and breakage
+cardboard-box-crush 0.53 REC | World Foley · Materials & Contacts
+clay-brick-corner-glancing-projectile-hit 1.58 REC | Projectile surface responses
+clay-brick-corner-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+close-concussion-wave 0.57 REC | Game Combat · Blasts & Debris
+collapsed-ice-shelf-single-concussive-blast 1.8 REC | Field explosions and breakage
+compact-machine-pistol-close-dry-report 1.13 REC | Field reports and reflections
+compact-service-sidearm-close-dry-report 1.13 REC | Field reports and reflections
+concrete-fountain-rim-glancing-projectile-hit 1.58 REC | Projectile surface responses
+concrete-fountain-rim-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+concrete-stair-tower-single-concussive-blast 1.8 REC | Field explosions and breakage
+crevasse-ice-break 1.03 REC | Game Combat · Blasts & Debris
+crystal-pickup-tick 0.34 syn | Fantasy · Spells & Pickups
+damped-arcade-sidearm-close-dry-report 1.13 REC | Field reports and reflections
+derelict-boxcar-single-concussive-blast 1.8 REC | Field explosions and breakage
+desktop-printer-paper-feed-engagement 1.43 REC | Props · Everyday equipment
+dive-breaks-the-surface 2.16 REC | Scene performances
+dry-asphalt-tire-breaks-loose 0.75 REC | Propulsion · Contacts and transitions
+empty-market-arcade-single-concussive-blast 1.8 REC | Field explosions and breakage
+energy-shield-block 0.54 REC | Sci-Fi · Devices & Energy
+energy-shield-collapse 0.73 REC | Sci-Fi · Devices & Energy
+energy-shield-direct-body-impact 0.81 syn | Combat audio · Surfaces and energy
+energy-shield-light-grazing-contact 0.57 syn | Combat audio · Surfaces and energy
+energy-shield-overload-collapse 1.67 REC | Combat audio · Surfaces and energy
+explosion-through-plate-glass-shower 2.35 REC | Destruction · Pressure and explosions
+fabric-barrier-hit-by-arcade-projectile 0.52 REC | Game Combat · Arcade scenes
+factory-loading-shutter-single-concussive-blast 1.8 REC | Field explosions and breakage
+fictional-bullpup-carbine-close-dry-report 1.13 REC | Field reports and reflections
+flooded-underpass-single-concussive-blast 1.8 REC | Field explosions and breakage
+frozen-shallow-pool-glancing-projectile-hit 1.58 REC | Projectile surface responses
+frozen-shallow-pool-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+full-water-trough-glancing-projectile-hit 1.58 REC | Projectile surface responses
+full-water-trough-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+glass-guard-screen-glancing-projectile-hit 1.58 REC | Projectile surface responses
+glass-guard-screen-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+glass-jar-lid-breaks-seal 0.882 REC | Foley · Hands and equipment
+glass-wall-collapse 1.45 REC | Game Combat · Blasts & Debris
+greenhouse-aisle-single-concussive-blast 1.8 REC | Field explosions and breakage
+harbor-retaining-wall-single-concussive-blast 1.8 REC | Field explosions and breakage
+hardwood-panel-hit-by-arcade-projectile 0.54 REC | Game Combat · Arcade scenes
+heavy-frame-revolver-close-dry-report 1.13 REC | Field reports and reflections
+heavy-guard-armor-plates-crouch-and-rise 1.42 REC | Combat audio · Mechanisms and gear
+heavy-metal-door-slam 1.02 REC | World Foley · Motion & Actions
+indoor-concussion-blast 1.87 REC | Destruction · Pressure and explosions
+iron-pan-dragged-on-a-stone-hob 1.17 REC | World Foley · Materials at work
+jar-shatter-on-tile 1.16 REC | World Foley · Materials & Contacts
+light-scout-armor-plate-rustle 0.87 REC | Combat audio · Mechanisms and gear
+long-slide-target-pistol-close-dry-report 1.13 REC | Field reports and reflections
+loose-timber-shutter-glancing-projectile-hit 1.58 REC | Projectile surface responses
+loose-timber-shutter-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+marksman-rifle-close-dry-report 1.13 REC | Field reports and reflections
+metal-ricochet 0.57 syn | Studio originals · Weapons
+millstone-first-turn 1.33 REC | Farm · Homestead production
+mounted-arcade-autocannon-close-dry-report 1.13 REC | Field reports and reflections
+mud-bank-glancing-projectile-hit 1.58 REC | Projectile surface responses
+mud-bank-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+patrol-autocarbine-close-dry-report 1.13 REC | Field reports and reflections
+plate-glass-partition-debris-shifted-under-load 1.8 REC | Destructible scenery
+plate-glass-partition-first-piece-gives-way 1.04 REC | Destructible scenery
+plate-glass-partition-fragments-land-below 2.006 REC | Destructible scenery
+pocket-backup-pistol-close-dry-report 1.13 REC | Field reports and reflections
+pump-scattergun-close-dry-report 1.13 REC | Field reports and reflections
+quarry-spoil-bank-single-concussive-blast 1.8 REC | Field explosions and breakage
+rock-ledge-careful-edge-step 0.65 REC | Movement · Gear and unusual surfaces
+rock-ledge-foot-lifts-free 0.81 REC | Movement · Gear and unusual surfaces
+rock-ledge-quick-landing-brace 1.1 REC | Movement · Gear and unusual surfaces
+rock-ledge-weight-transfer 0.73 REC | Movement · Gear and unusual surfaces
+rock-pile-impact 0.61 REC | World Foley · Materials & Contacts
+roof-tile-breaking-over-planks 0.88 REC | World Foley · Materials at work
+room-door-slam 0.86 REC | World Foley · Motion & Actions
+sandy-vehicle-bay-single-concussive-blast 1.8 REC | Field explosions and breakage
+sci-fi-coil-carbine-close-dry-report 1.13 REC | Field reports and reflections
+security-submachine-gun-close-dry-report 1.13 REC | Field reports and reflections
+side-glass-breaks-during-parking-collision 1.37 REC | Propulsion · Contacts and transitions
+single-casing-lands-on-checker-plate-landing 1.14 REC | Casing and surface foley
+single-hailstone-on-wood 0.34 syn | Weather · Surfaces and events
+soft-touch-acknowledgement 0.072 syn | Launch video · Device clicks
+spaceport-cargo-cage-single-concussive-blast 1.8 REC | Field explosions and breakage
+spent-brass-spills-from-a-pouch-on-checker-plate-landing 1.63 REC | Casing and surface foley
+steel-tunnel-liner-glancing-projectile-hit 1.58 REC | Projectile surface responses
+steel-tunnel-liner-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+stone-archway-concussion 2.05 syn | Game Combat · Arcade scenes
+stone-cairn-debris-shifted-under-load 1.8 REC | Destructible scenery
+stone-cairn-first-piece-gives-way 1.04 REC | Destructible scenery
+stone-cairn-fragments-land-below 2.006 REC | Destructible scenery
+stone-rubble-slide-after-collapse 1.91 REC | Game Combat · Arcade scenes
+swimmer-breaks-into-air 2.2 REC | Scene performances
+swinging-chain-gate-glancing-projectile-hit 1.58 REC | Projectile surface responses
+swinging-chain-gate-hard-impact-and-scatter 1.58 REC | Projectile surface responses
+timber-footbridge-single-concussive-blast 1.8 REC | Field explosions and breakage
+timber-grain-loft-single-concussive-blast 1.8 REC | Field explosions and breakage
+trail-mountain-bike-pedal-engagement 2.4 REC | Motion · Road and workshop
+twin-hunting-scattergun-close-dry-report 1.13 REC | Field reports and reflections
+two-casings-tumble-apart-on-checker-plate-landing 1.418 REC | Casing and surface foley
+wet-ground-hit-by-arcade-projectile 0.64 REC | Game Combat · Arcade scenes
+window-glass-shatter 1.05 REC | World Foley · Materials & Contacts
+wooden-crate-smash 0.74 REC | World Foley · Materials & Contacts

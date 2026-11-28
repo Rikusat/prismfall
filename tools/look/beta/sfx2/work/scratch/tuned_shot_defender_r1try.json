@@ -1,0 +1,285 @@
+{
+ "A": {
+  "intent": "砲の録音を芯に: 装甲車の砲の低い発砲と車体の鳴り + 47 Hz の胴 + 90〜330 Hz の雑音の打ち（線でない胴）+ 装甲の板が鳴る録音（機体の金属・自作の鳴りは使わない）+ 発砲の息 + 短い部屋",
+  "layers": [
+   {
+    "role": "core",
+    "src": "armored-arcade-cannon-low-report-and-hull-ring",
+    "var": [
+     "mounted-arcade-autocannon-close-dry-report",
+     "twin-hunting-scattergun-close-dry-report"
+    ],
+    "trim_ms": [
+     0,
+     380
+    ],
+    "hold_ms": 25,
+    "decay_ms": 88,
+    "gain_db": -2.25,
+    "_dr": [
+     50,
+     105
+    ],
+    "fade_out_ms": 40
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 47,
+    "f1": 43,
+    "glide_ms": 60,
+    "decay_ms": 45,
+    "len_ms": 300,
+    "h2": 0.5,
+    "h3": 0.3,
+    "drive": 1.0,
+    "gain_db": -12.0,
+    "_dr": [
+     30,
+     70
+    ],
+    "fade_out_ms": 30
+   },
+   {
+    "role": "body",
+    "syn": "noise",
+    "band": [
+     90,
+     330
+    ],
+    "attack_ms": 2,
+    "decay_ms": 52,
+    "_dr": [
+     25,
+     60
+    ],
+    "len_ms": 240,
+    "fade_out_ms": 30,
+    "gain_db": -13.5
+   },
+   {
+    "role": "top",
+    "src": "armor-plate-dropped-on-a-padded-mat",
+    "trim_ms": [
+     73,
+     340
+    ],
+    "hpf": 180,
+    "decay_ms": 104,
+    "_dr": [
+     50,
+     115
+    ],
+    "fade_out_ms": 50,
+    "gain_db": -12.0,
+    "lpf": 2600
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     1400,
+     5200
+    ],
+    "decay_ms": 52.0,
+    "len_ms": 160,
+    "gain_db": -14.93,
+    "_dr": [
+     20,
+     70
+    ],
+    "fade_out_ms": 30
+   }
+  ],
+  "room": {
+   "t60_ms": 290.0,
+   "wet_db": -10.5,
+   "pre_ms": 10,
+   "hpf": 320,
+   "lpf": 4200,
+   "_tr": [
+    120,
+    300
+   ]
+  },
+  "bus": {
+   "harm_db": -17.75,
+   "len_ms": 400,
+   "gate_tail_ms": 60,
+   "drive": 0,
+   "high_shelf": [
+    2400,
+    -3.0
+   ]
+  }
+ },
+ "B": {
+  "intent": "金属の打撃を芯に: 重い鉄の扉の打ち + 52 Hz の胴 + 鍛冶の金床の録音の鳴り + 低い板の鳴り（262 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "heavy-metal-door-slam",
+    "var": [
+     "loose-tailgate-slams-after-curb-drop",
+     "steel-drum-burst"
+    ],
+    "trim_ms": [
+     15,
+     395
+    ],
+    "hold_ms": 30,
+    "decay_ms": 58.0,
+    "gain_db": -10.25
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 52,
+    "f1": 47,
+    "glide_ms": 50,
+    "decay_ms": 35.5,
+    "len_ms": 280,
+    "h2": 0.6,
+    "h3": 0.35,
+    "drive": 1.1,
+    "gain_db": -13.0
+   },
+   {
+    "role": "top",
+    "src": "blacksmith-anvil-strike",
+    "trim_ms": [
+     0,
+     300
+    ],
+    "hpf": 500,
+    "lpf": 5000,
+    "decay_ms": 196.0,
+    "gain_db": -18.69
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 262,
+    "ratios": [
+     1.0,
+     2.58,
+     4.2,
+     6.1
+    ],
+    "decay_ms": 153.0,
+    "len_ms": 340,
+    "spread": 0.03,
+    "gain_db": -19.5
+   },
+   {
+    "role": "top",
+    "syn": "noise",
+    "band": [
+     1200,
+     4500
+    ],
+    "decay_ms": 8.0,
+    "len_ms": 140,
+    "gain_db": -15.05
+   }
+  ],
+  "room": {
+   "t60_ms": 90.0,
+   "wet_db": -13.5,
+   "pre_ms": 9,
+   "hpf": 340,
+   "lpf": 4000
+  },
+  "bus": {
+   "harm_db": -4.75,
+   "len_ms": 395,
+   "gate_tail_ms": 60,
+   "drive": 0.8
+  }
+ },
+ "C": {
+  "intent": "衝撃波の録音を芯に: 近い圧の波 + 44 Hz の胴 + 135 Hz の叩き + 散弾銃の録音の割れ（高い側だけ）+ 低い鳴り（228 Hz）",
+  "layers": [
+   {
+    "role": "core",
+    "src": "close-concussion-wave",
+    "var": [
+     "small-tank-like-arcade-hull-rupture",
+     "derelict-boxcar-single-concussive-blast"
+    ],
+    "trim_ms": [
+     0,
+     380
+    ],
+    "hold_ms": 30,
+    "decay_ms": 125.0,
+    "gain_db": -2.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 44,
+    "f1": 40,
+    "glide_ms": 70,
+    "decay_ms": 81.0,
+    "len_ms": 300,
+    "h2": 0.55,
+    "h3": 0.3,
+    "drive": 0.9,
+    "gain_db": -17.75
+   },
+   {
+    "role": "body",
+    "syn": "sub",
+    "f0": 135,
+    "f1": 126,
+    "glide_ms": 40,
+    "decay_ms": 16.5,
+    "len_ms": 230,
+    "h2": 0.5,
+    "h3": 0.25,
+    "drive": 0.7,
+    "gain_db": -17.75
+   },
+   {
+    "role": "top",
+    "src": "pump-scattergun-close-dry-report",
+    "trim_ms": [
+     0,
+     200
+    ],
+    "hpf": 900,
+    "decay_ms": 35.0,
+    "gain_db": -13.89
+   },
+   {
+    "role": "top",
+    "syn": "ring",
+    "f": 228,
+    "ratios": [
+     1.0,
+     2.2,
+     3.6,
+     5.9
+    ],
+    "decay_ms": 192.5,
+    "len_ms": 350,
+    "spread": 0.03,
+    "gain_db": -16.35
+   }
+  ],
+  "room": {
+   "t60_ms": 280,
+   "wet_db": -17.25,
+   "pre_ms": 11,
+   "hpf": 300,
+   "lpf": 4000
+  },
+  "bus": {
+   "harm_db": -14.5,
+   "len_ms": 400,
+   "gate_tail_ms": 60,
+   "drive": 0.4
+  }
+ }
+}
