@@ -46,6 +46,9 @@ def main():
                 if ln.lstrip(" -*|").startswith("陽性"):
                     pos_named |= set(re.findall(r"S\d{3}", ln))   # 🔴 「陽性: S…」の行は崩しの言い当てでない（音の第 2 段 = 前は崩しの誤りに数えていた）
                     continue
+                body = re.sub(r"^\d+[.)]\s*", "", ln.lstrip(" -*|\t")).lstrip("*`（( ")
+                if not re.match(r"S\d{3}", body):
+                    continue   # 🔴 説明の行（「番号の当て方: … = S133」など・行の途中に番号）は崩しの言い当てでない（音の第 2 段 第 3 ラウンド = 前は崩しの誤りに数えていた）
                 sus.add(m1.group(0))   # 行の先頭の番号だけ（同じ行の「元 S***」は崩しと数えない）
         mine = {i for i, v in ctrl.items() if role in (v.get("role") or "")}   # 役の欄は 1 文字（第 1 段）か、落とすべき役を並べた文字列（第 2 段の第 2 ラウンドから = "AC" など）
         hit = sorted(mine & sus)
