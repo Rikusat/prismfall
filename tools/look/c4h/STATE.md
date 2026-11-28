@@ -1019,3 +1019,4 @@
 [SFX2-17] 2026-11-28 23:15 敵対役 = 済み（r5/adversary.md）+ 第 5 ラウンドと敵対役の直し = 済み（r5/fixes.md = 直した 10・直さない理由 11・基準の穴 12）。音 9 つ（4049bf9a）+ UE の口 4 つ（xgear.CCSfxSpinAfterTail 1.0・CCSfxHitFast 0.12・CCSfxHitYield 0.15・CCSfxSurfGap 0.25）。
     UE = z_build13（rc 0・C++ + 取り込み）・口 4 つを試合で確かめた（r5/rules_ue.md・z2_rules）。判定 0・0・W11 138 / 138・W12 −22.1。
     🔶 次 = 7 の確かめ（最後のビルド z_build13 で）: 導線・形 A・同じ種 3 本・出荷・盤面 B（約 22 分）・網の道具 → 重さの A-B-A（p_sfx.sh）→ 8 分の試合の録音（recstat2）→ 配る版の Cook（run_pkg.sh・CC2 = 53・run_ship_witness「37 / 37」）→ docs/59 C-359 → 報告して待つ。走らせかけの UE のジョブ = 無し。
+[SFX2-18] 2026-11-29 00:15 🔶 報告して待つ（Ric の耳）。7 の確かめ = 済み（z_build13）: 導線 43 / 43・形 A 3 / 3・同じ種 56 / 56・50 / 50・54 / 54・出荷 Succeeded・盤面 B 12 / 0（最小 88 fps）・網の道具 ✅ / 重さ A-B-A フレーム 12.07 → 11.78 ms・音の糸 +0.03 ms・第 2 段の資産 1.63 MB / 8 分の試合（final/match_m10.md）= 音割れ 0・最大 −6.7 dBFS・同時 12 / pak に第 2 段の音 53 個（docs/59 C-359 に追記）。RUNBOOK の BE 群を最後の口に合わせた（BE8 足し）。報告 = REPORT_beta_sfx2.md の B 節。走らせかけの UE のジョブ = 無し・批評役 = 無し。
