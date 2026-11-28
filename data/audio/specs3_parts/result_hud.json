@@ -17,7 +17,7 @@
    },
    "max_conc": 1,
    "lang": "none",
-   "target_lufs": -21,
+   "target_lufs": -21.4,
    "lpf_hz": 9000,
    "name": "countdown",
    "variants": 1,
@@ -145,7 +145,7 @@
         260
        ],
        "lpf": 500,
-       "decay_ms": 60,
+       "decay_ms": 220,
        "gain_db": 3
       },
       {
@@ -166,10 +166,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 120,
-       "len_ms": 380,
+       "decay_ms": 60,
+       "len_ms": 192,
        "off_ms": 3,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -178,10 +178,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 120,
-       "len_ms": 380,
+       "decay_ms": 60,
+       "len_ms": 192,
        "off_ms": 3,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -190,10 +190,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 120,
-       "len_ms": 380,
+       "decay_ms": 60,
+       "len_ms": 192,
        "off_ms": 3,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -202,10 +202,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 120,
-       "len_ms": 380,
+       "decay_ms": 60,
+       "len_ms": 192,
        "off_ms": 3,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -214,10 +214,23 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 120,
-       "len_ms": 380,
+       "decay_ms": 60,
+       "len_ms": 192,
        "off_ms": 3,
-       "gain_db": -13.0
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1800,
+        5000
+       ],
+       "attack_ms": 20,
+       "decay_ms": 185,
+       "len_ms": 370,
+       "off_ms": 0,
+       "gain_db": -20
       }
      ],
      "room": {
@@ -231,7 +244,8 @@
       "harm_db": -12,
       "len_ms": 420,
       "gate_tail_ms": 60
-     }
+     },
+     "adv_fix": "敵対役 1-1: 尾が純音の和音（後ろ半分の pure 0.39）= 鐘の部分音の減衰 ×0.5・−1 dB + 金属の粒の息（1.8〜5 kHz・−20 dB）+ 鉄の蓋の胴を 60 → 220 ms（尾を録音で持つ・大きさの目標 −21 に届く = 部分音を縮めただけでは −22.4 LUFS・真の最大の削り −6 dB で届かなかった）・目標 −21 → −21.4 LUFS（真の最大の線 −3.0 dBTP の際 = 削りの上限で 0.1〜0.2 dB 足りない）"
     },
     "C": {
      "intent": "光の電池が座る（録音）+ 倒した板の掛け金（録音）+ 鉄の蓋の低い胴（録音）+ 太い胴 85 Hz + 高い光の鐘 1319 Hz（短く）+ 弾ける粒 = エネルギーの向き",
@@ -713,8 +727,7 @@
        "pitch_st": -4,
        "lpf": 6000,
        "off_ms": 170,
-       "decay_ms": 90,
-       "gain_db": -8
+       "gain_db": -5
       },
       {
        "role": "core",
@@ -722,8 +735,7 @@
        "pitch_st": -1,
        "lpf": 7000,
        "off_ms": 340,
-       "decay_ms": 110,
-       "gain_db": -9
+       "gain_db": -6
       },
       {
        "role": "body",
@@ -768,10 +780,10 @@
         5000
        ],
        "attack_ms": 40,
-       "decay_ms": 420,
-       "len_ms": 1000,
+       "decay_ms": 650,
+       "len_ms": 1100,
        "off_ms": 340,
-       "gain_db": -24
+       "gain_db": -16
       },
       {
        "role": "top",
@@ -780,10 +792,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 190,
-       "len_ms": 608,
+       "decay_ms": 76,
+       "len_ms": 243,
        "off_ms": 0,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -792,10 +804,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 190,
-       "len_ms": 608,
+       "decay_ms": 76,
+       "len_ms": 243,
        "off_ms": 0,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -804,10 +816,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 190,
-       "len_ms": 608,
+       "decay_ms": 76,
+       "len_ms": 243,
        "off_ms": 0,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -816,10 +828,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 190,
-       "len_ms": 608,
+       "decay_ms": 76,
+       "len_ms": 243,
        "off_ms": 0,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -828,10 +840,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 190,
-       "len_ms": 608,
+       "decay_ms": 76,
+       "len_ms": 243,
        "off_ms": 0,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -840,10 +852,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 230,
-       "len_ms": 736,
+       "decay_ms": 92,
+       "len_ms": 294,
        "off_ms": 170,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -852,10 +864,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 230,
-       "len_ms": 736,
+       "decay_ms": 92,
+       "len_ms": 294,
        "off_ms": 170,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -864,10 +876,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 230,
-       "len_ms": 736,
+       "decay_ms": 92,
+       "len_ms": 294,
        "off_ms": 170,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -876,10 +888,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 230,
-       "len_ms": 736,
+       "decay_ms": 92,
+       "len_ms": 294,
        "off_ms": 170,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -888,10 +900,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 230,
-       "len_ms": 736,
+       "decay_ms": 92,
+       "len_ms": 294,
        "off_ms": 170,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -900,10 +912,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 470,
-       "len_ms": 1504,
+       "decay_ms": 188,
+       "len_ms": 602,
        "off_ms": 340,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -912,10 +924,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 470,
-       "len_ms": 1504,
+       "decay_ms": 188,
+       "len_ms": 602,
        "off_ms": 340,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -924,10 +936,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 470,
-       "len_ms": 1504,
+       "decay_ms": 188,
+       "len_ms": 602,
        "off_ms": 340,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -936,10 +948,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 470,
-       "len_ms": 1504,
+       "decay_ms": 188,
+       "len_ms": 602,
        "off_ms": 340,
-       "gain_db": -11.0
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -948,10 +960,17 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 470,
-       "len_ms": 1504,
+       "decay_ms": 188,
+       "len_ms": 602,
        "off_ms": 340,
-       "gain_db": -11.0
+       "gain_db": -13.0
+      },
+      {
+       "role": "body",
+       "src": "blacksmith-anvil-strike",
+       "pitch_st": -12,
+       "lpf": 900,
+       "gain_db": 0
       }
      ],
      "room": {
@@ -965,7 +984,8 @@
       "harm_db": -8,
       "len_ms": 1450,
       "gate_tail_ms": 250
-     }
+     },
+     "adv_fix": "敵対役 1-1: 尾が純音の和音（後ろ半分の pure 0.40）= 鐘の部分音の減衰 ×0.4・−2 dB / 2・3 打目の金床の録音を切らずに鳴らす（+3 dB）/ 金属の粒の息 −24 → −16 dB・650 ms / 金床の録音を 1 オクターブ下げた胴（900 Hz より下）"
     },
     "B": {
      "intent": "光の盾の鈍い一打（録音）から光が開く（ポータルの開き = 録音）+ 低い胴 + 高い鐘が後から（層の受け渡し）",
@@ -1836,10 +1856,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 260,
-       "len_ms": 832,
+       "decay_ms": 156,
+       "len_ms": 499,
        "off_ms": 0,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -1848,10 +1868,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 260,
-       "len_ms": 832,
+       "decay_ms": 156,
+       "len_ms": 499,
        "off_ms": 0,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -1860,10 +1880,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 260,
-       "len_ms": 832,
+       "decay_ms": 156,
+       "len_ms": 499,
        "off_ms": 0,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -1872,10 +1892,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 260,
-       "len_ms": 832,
+       "decay_ms": 156,
+       "len_ms": 499,
        "off_ms": 0,
-       "gain_db": -13.0
+       "gain_db": -14.0
       },
       {
        "role": "top",
@@ -1884,10 +1904,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 240,
-       "len_ms": 768,
+       "decay_ms": 144,
+       "len_ms": 461,
        "off_ms": 280,
-       "gain_db": -15.0
+       "gain_db": -16.0
       },
       {
        "role": "top",
@@ -1896,10 +1916,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 240,
-       "len_ms": 768,
+       "decay_ms": 144,
+       "len_ms": 461,
        "off_ms": 280,
-       "gain_db": -15.0
+       "gain_db": -16.0
       },
       {
        "role": "top",
@@ -1908,10 +1928,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 240,
-       "len_ms": 768,
+       "decay_ms": 144,
+       "len_ms": 461,
        "off_ms": 280,
-       "gain_db": -15.0
+       "gain_db": -16.0
       },
       {
        "role": "top",
@@ -1920,10 +1940,10 @@
        "ratios": [
         1.0
        ],
-       "decay_ms": 240,
-       "len_ms": 768,
+       "decay_ms": 144,
+       "len_ms": 461,
        "off_ms": 280,
-       "gain_db": -15.0
+       "gain_db": -16.0
       }
      ],
      "room": {
@@ -1937,7 +1957,8 @@
       "harm_db": -8,
       "len_ms": 1050,
       "gate_tail_ms": 220
-     }
+     },
+     "adv_fix": "敵対役 1-1: 尾が純音の和音 = 鐘の部分音の減衰 ×0.6・−1 dB"
     },
     "C": {
      "intent": "光の盾がほどける（録音）+ 鉄の蓋（録音の頭と胴）+ 鐘 349 Hz",

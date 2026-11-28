@@ -5,7 +5,7 @@
    "credits": [
     "SmallJarLidScrewUnscrew.wav / SpliceSound"
    ],
-   "design_sha256": "9afe5353ced91a393494db06ad8edd3405baf436f3e9e13e33842e4e85687ffd",
+   "design_sha256": "ab4d39a44e5c677f1b25bff717aae97939a75ea66f1bc7523ad51158a74cdbed",
    "files": [
     {
      "file": "amb_crystal.wav",
@@ -15,6 +15,24 @@
      "peak_short_db": 0.0,
      "sha256": "e86c6824f4ed64cb093395f781755670ae30da83046eb703c8aa57b103c146da",
      "tpeak_db": -14.16
+    },
+    {
+     "file": "amb_crystal_b.wav",
+     "limit_db": 0.0,
+     "lufs": -33.68,
+     "ms": 1361.9,
+     "peak_short_db": 0.0,
+     "sha256": "85a8067a246448f58ce1421702eb7fe1fbf7a939a1f7b2df70af560d7c5c5e6e",
+     "tpeak_db": -12.2
+    },
+    {
+     "file": "amb_crystal_c.wav",
+     "limit_db": 0.0,
+     "lufs": -33.72,
+     "ms": 1368.6,
+     "peak_short_db": 0.0,
+     "sha256": "e484b2f801f0930df1145f3fa8bd619832869c5c08546b3d6b73478a69ae9c95",
+     "tpeak_db": -11.02
     }
    ],
    "layers": [
@@ -324,37 +342,37 @@
    "credits": [
     "Whistling wind at marina / richwise"
    ],
-   "design_sha256": "04fbde22a2eed6d1acfa63a1d95ffd53dfbc4c5a5d0c0df261efae13e895079b",
+   "design_sha256": "55eb46924ed25ae407daabb25e37d59a510551b70ac4d29a103f8d8022ed2bb2",
    "files": [
     {
      "file": "amb_wind.wav",
      "limit_db": 0.0,
      "lufs": -40.0,
-     "ms": 30000.0,
+     "ms": 37000.0,
      "peak_short_db": 0.0,
-     "sha256": "b152fe7b13ac55c29fb0082b54e6fdd1849373e5c4f8b9924036468f6607965a",
-     "tpeak_db": -24.79
+     "sha256": "d3ea0b28ac93d253d5f8e3aaa68684619088c1850c3bc3f1b7313eea221b9241",
+     "tpeak_db": -24.99
     }
    ],
    "layers": [
     {
-     "e_pct": 59.8,
+     "e_pct": 63.7,
      "kind": "rec",
-     "low_e_pct": 55.8,
+     "low_e_pct": 60.5,
      "role": "core",
      "src": "wind-in-a-bare-orchard-crown-sustained-current-loop"
     },
     {
-     "e_pct": 23.4,
+     "e_pct": 24.8,
      "kind": "rec",
-     "low_e_pct": 22.9,
+     "low_e_pct": 24.7,
      "role": "core",
      "src": "wingsuit-glide-high-air-loop"
     },
     {
-     "e_pct": 16.8,
+     "e_pct": 11.5,
      "kind": "syn",
-     "low_e_pct": 21.3,
+     "low_e_pct": 14.8,
      "role": "body",
      "src": "air"
     }
@@ -535,42 +553,42 @@
    "credits": [
     "CarDoor.ogg / egomassive"
    ],
-   "design_sha256": "c81a830ebf0eb92375e971eba2c36edc194cd969825b259ded681ceef010d834",
+   "design_sha256": "ef6c5c57af3d6c9d73897164b070499413ba02aca38746145a7d526900dfdc5d",
    "files": [
     {
      "file": "barrier_off.wav",
      "limit_db": 0.0,
-     "lufs": -24.98,
-     "ms": 377.2,
+     "lufs": -24.95,
+     "ms": 286.7,
      "peak_short_db": 0.0,
-     "sha256": "2565cb27d078b6cbb46eb16fed96a403ea6f2ad485b0145495ecbfe433c3a8a1",
-     "tpeak_db": -11.27
+     "sha256": "cadb5cf874551ed21546b16d062685d301280c74c9696831308588422d9ce958",
+     "tpeak_db": -11.92
     }
    ],
    "layers": [
     {
-     "e_pct": 12.1,
+     "e_pct": 13.1,
      "kind": "rec",
-     "low_e_pct": 26.7,
+     "low_e_pct": 27.1,
      "role": "core",
      "src": "car-door-latch-half-catches-and-releases"
     },
     {
-     "e_pct": 74.4,
+     "e_pct": 72.3,
      "kind": "lumina",
-     "low_e_pct": 40.3,
+     "low_e_pct": 39.2,
      "role": "top",
      "src": "ceramic-shield-frame-loses-power"
     },
     {
-     "e_pct": 12.0,
+     "e_pct": 13.0,
      "kind": "syn",
-     "low_e_pct": 33.1,
+     "low_e_pct": 33.7,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 1.5,
+     "e_pct": 1.6,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
@@ -787,42 +805,42 @@
     "F16 fighter jet start up.aif / ikbenraar",
     "Firecracker Explosion / unfa"
    ],
-   "design_sha256": "754f4640990c3e954b53f312f7668990843035406a42f6d7408bb69980ff00db",
+   "design_sha256": "1c15d4b8b27752ec52ad9ba24083ae012be13947ab228dc31fc48db71b49d9b8",
    "files": [
     {
      "file": "boost.wav",
      "limit_db": 0.0,
-     "lufs": -24.96,
-     "ms": 455.0,
+     "lufs": -24.95,
+     "ms": 455.5,
      "peak_short_db": 0.0,
-     "sha256": "f7fa003cf0d5d8989fc222d11554ba5d1bb5fe40133a20a5779e4d7ac16cd84a",
-     "tpeak_db": -9.24
+     "sha256": "8ba32de8dd7687846898b7f1cd10fcea854274c1836c7b9d1ebb080c9c74c8dc",
+     "tpeak_db": -10.12
     }
    ],
    "layers": [
     {
-     "e_pct": 24.0,
+     "e_pct": 17.3,
      "kind": "rec",
-     "low_e_pct": 28.7,
+     "low_e_pct": 21.3,
      "role": "body",
      "src": "close-concussion-wave"
     },
     {
-     "e_pct": 67.7,
+     "e_pct": 80.1,
      "kind": "rec",
-     "low_e_pct": 61.9,
+     "low_e_pct": 76.3,
      "role": "core",
      "src": "rocket-launch-whoosh"
     },
     {
-     "e_pct": 7.2,
+     "e_pct": 1.8,
      "kind": "syn",
-     "low_e_pct": 9.4,
+     "low_e_pct": 2.4,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 1.1,
+     "e_pct": 0.8,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
@@ -938,44 +956,62 @@
     "Pulling a lever.mp3 / A_Kuha",
     "Tank Tread / 77Pacer"
    ],
-   "design_sha256": "3a559d10f78ab97d195ab31a6130a9f52e8559e4059523345f83c5649be31234",
+   "design_sha256": "b5f3750f1fd20b9083f85927c1f67cf88329c058155e65f313576484cf84be29",
    "files": [
     {
      "file": "bridge_creak.wav",
      "limit_db": 0.0,
-     "lufs": -25.61,
-     "ms": 399.8,
+     "lufs": -25.88,
+     "ms": 550.4,
      "peak_short_db": 0.0,
-     "sha256": "de1921c93a3598e6e4a68dd3b558d5751c0ffe1dae3944d159dee20c9cc0a2e9",
-     "tpeak_db": -7.9
+     "sha256": "94825fda0f20986be6cceddfba8626596700041aa6d3374930e7fb22cbe73d0e",
+     "tpeak_db": -6.96
+    },
+    {
+     "file": "bridge_creak_b.wav",
+     "limit_db": 0.0,
+     "lufs": -25.86,
+     "ms": 552.3,
+     "peak_short_db": 0.0,
+     "sha256": "237ee7295ae37c6af4232a7aca81669f00df7d6c121da8d9f379904b58d3b188",
+     "tpeak_db": -6.37
+    },
+    {
+     "file": "bridge_creak_c.wav",
+     "limit_db": 0.0,
+     "lufs": -25.87,
+     "ms": 552.4,
+     "peak_short_db": 0.0,
+     "sha256": "ea8cda14ccf0d5454d004fa3ed650380e4880749646573711a0f62e2a1719d80",
+     "tpeak_db": -6.55
     }
    ],
    "layers": [
     {
-     "e_pct": 47.8,
+     "e_pct": 46.8,
      "kind": "rec",
-     "low_e_pct": 83.5,
+     "low_e_pct": 87.5,
      "role": "core",
      "src": "folding-ladder-hinge-stop"
     },
     {
-     "e_pct": 47.0,
+     "e_pct": 47.3,
      "kind": "rec",
-     "low_e_pct": 5.3,
+     "low_e_pct": 5.9,
      "role": "core",
      "src": "armored-drive-sprocket-under-strain"
     },
     {
-     "e_pct": 5.0,
+     "e_pct": 2.6,
      "kind": "rec",
-     "low_e_pct": 10.8,
+     "low_e_pct": 6.1,
      "role": "body",
      "src": "deep-quarry-explosion-rock-slap"
     },
     {
      "e_pct": 0.2,
      "kind": "syn",
-     "low_e_pct": 0.4,
+     "low_e_pct": 0.5,
      "role": "body",
      "src": "noise"
     },
@@ -985,6 +1021,13 @@
      "low_e_pct": 0.0,
      "role": "top",
      "src": "chain-pulled-slowly-through-a-ring"
+    },
+    {
+     "e_pct": 3.1,
+     "kind": "syn",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "creak"
     }
    ],
    "loop": false,
@@ -1000,6 +1043,7 @@
     "core",
     "body",
     "body",
+    "top",
     "top",
     "space"
    ]
@@ -1184,65 +1228,65 @@
     "Pulling a lever.mp3 / A_Kuha",
     "Tapedeck open and closing / stecman"
    ],
-   "design_sha256": "9705ee8cccd3067611763e39b3e37513ea6c6f603d69135d703a420168ead741",
+   "design_sha256": "675ce1c2cdaf4b127686a5265f3d9fb0789ef7b79e064a54ef8e827372f0d98a",
    "files": [
     {
      "file": "cap_lost.wav",
-     "limit_db": -1.58,
-     "lufs": -17.13,
+     "limit_db": -1.78,
+     "lufs": -17.16,
      "ms": 893.4,
      "peak_short_db": 0.0,
-     "sha256": "22b17523ad9b09999f154c6584db40aca134dd4437e246d06dfe0c25371b2e1c",
+     "sha256": "a50ec4ae620e0d37273bc531f906d4344e57c8b0e1768646b888ebfaf7ae4927",
      "tpeak_db": -1.2
     }
    ],
    "layers": [
     {
-     "e_pct": 17.6,
+     "e_pct": 14.9,
      "kind": "rec",
-     "low_e_pct": 26.7,
+     "low_e_pct": 19.2,
      "role": "core",
      "src": "closing-an-iron-stove-damper"
     },
     {
-     "e_pct": 7.2,
+     "e_pct": 6.1,
      "kind": "rec",
-     "low_e_pct": 2.6,
+     "low_e_pct": 2.1,
      "role": "core",
      "src": "trunk-latch-final-close"
     },
     {
-     "e_pct": 4.5,
+     "e_pct": 8.2,
      "kind": "syn",
-     "low_e_pct": 13.2,
+     "low_e_pct": 19.8,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 13.1,
+     "e_pct": 20.9,
      "kind": "syn",
-     "low_e_pct": 32.9,
+     "low_e_pct": 43.2,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 9.2,
+     "e_pct": 7.4,
      "kind": "rec",
-     "low_e_pct": 22.4,
+     "low_e_pct": 14.6,
      "role": "body",
      "src": "sci-fi-barricade-power-loss"
     },
     {
-     "e_pct": 18.9,
+     "e_pct": 15.5,
      "kind": "syn",
      "low_e_pct": -0.1,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 29.5,
+     "e_pct": 24.0,
      "kind": "syn",
-     "low_e_pct": 2.3,
+     "low_e_pct": 1.5,
      "role": "top",
      "src": "ring"
     },
@@ -1252,6 +1296,13 @@
      "low_e_pct": -0.0,
      "role": "top",
      "src": "crackle"
+    },
+    {
+     "e_pct": 3.0,
+     "kind": "rec",
+     "low_e_pct": -0.3,
+     "role": "core",
+     "src": "trunk-latch-final-close"
     }
    ],
    "loop": false,
@@ -1259,7 +1310,8 @@
    "recordings": [
     "closing-an-iron-stove-damper",
     "trunk-latch-final-close",
-    "sci-fi-barricade-power-loss"
+    "sci-fi-barricade-power-loss",
+    "trunk-latch-final-close"
    ],
    "roles": [
     "core",
@@ -1270,6 +1322,7 @@
     "top",
     "top",
     "top",
+    "core",
     "space"
    ]
   },
@@ -1600,74 +1653,81 @@
     "Pulling a lever.mp3 / A_Kuha",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "5b37d6a9f0c8765cd5edfba315c40edfafd1fb7f97649e46e54b2d3b1dcd5709",
+   "design_sha256": "18e1aae87426482b3d4f45b78b9bdec0dc9998cf9a231938682962074faeb21c",
    "files": [
     {
      "file": "countdown.wav",
-     "limit_db": -4.97,
-     "lufs": -21.23,
-     "ms": 412.6,
+     "limit_db": -6.0,
+     "lufs": -21.78,
+     "ms": 402.7,
      "peak_short_db": 0.0,
-     "sha256": "d3fb44188d2563130a5696953f3224955848b8f8d1a9e8aa733fd4fd228c3b5a",
-     "tpeak_db": -3.2
+     "sha256": "f20631bb89ad59158646c0c5463357cebe7287e3e977c521777f70eca48f81eb",
+     "tpeak_db": -3.05
     }
    ],
    "layers": [
     {
-     "e_pct": 14.8,
+     "e_pct": 16.8,
      "kind": "rec",
-     "low_e_pct": 7.1,
+     "low_e_pct": 5.7,
      "role": "core",
      "src": "airframe-compartment-lock-bar-seats"
     },
     {
-     "e_pct": 39.1,
+     "e_pct": 57.1,
      "kind": "rec",
-     "low_e_pct": 73.9,
+     "low_e_pct": 78.9,
      "role": "body",
      "src": "closing-an-iron-stove-damper"
     },
     {
-     "e_pct": 7.5,
+     "e_pct": 8.5,
      "kind": "syn",
-     "low_e_pct": 19.0,
+     "low_e_pct": 15.4,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 8.1,
+     "e_pct": 3.7,
      "kind": "syn",
-     "low_e_pct": -0.3,
+     "low_e_pct": -0.2,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 7.7,
+     "e_pct": 3.4,
      "kind": "syn",
-     "low_e_pct": 0.2,
+     "low_e_pct": 0.1,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 7.4,
+     "e_pct": 3.2,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 7.7,
+     "e_pct": 3.5,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 7.6,
+     "e_pct": 3.4,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
+    },
+    {
+     "e_pct": 0.5,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "noise"
     }
    ],
    "loop": false,
@@ -1680,6 +1740,7 @@
     "core",
     "body",
     "body",
+    "top",
     "top",
     "top",
     "top",
@@ -1759,60 +1820,70 @@
   "decoy_pop": {
    "credits": [
     "Car peels off / therisingorder",
-    "Opening_Jar_Pop.wav / vcspran"
+    "Opening_Jar_Pop.wav / vcspran",
+    "breaking glass / hifijohn"
    ],
-   "design_sha256": "7fa944bef7e0d3179201acb1caed1d6008718c616d85c931ded31c8e36bda35a",
+   "design_sha256": "bad4859260896799f035a65184da6df8b080d33958a2192b19d354ba63bbc278",
    "files": [
     {
      "file": "decoy_pop.wav",
      "limit_db": 0.0,
-     "lufs": -22.81,
-     "ms": 370.2,
+     "lufs": -22.97,
+     "ms": 309.1,
      "peak_short_db": 0.0,
-     "sha256": "8d501134fde202dd3a3ef41550fa8881214e90061b1def8d4d297f05771a04ca",
-     "tpeak_db": -5.13
+     "sha256": "120f8f49b54861193f63952043297f5b17bfd0cf738a2b05d70dd2cc8ba55836",
+     "tpeak_db": -5.97
     }
    ],
    "layers": [
     {
-     "e_pct": 44.0,
+     "e_pct": 63.2,
      "kind": "rec",
-     "low_e_pct": 12.0,
+     "low_e_pct": 56.1,
      "role": "core",
      "src": "energy-shield-block"
     },
     {
-     "e_pct": 9.9,
+     "e_pct": 12.7,
      "kind": "rec",
-     "low_e_pct": 0.5,
+     "low_e_pct": 1.2,
      "role": "core",
      "src": "jar-cooling-seal-pop"
     },
     {
-     "e_pct": 45.0,
+     "e_pct": 11.0,
      "kind": "syn",
-     "low_e_pct": 87.4,
+     "low_e_pct": 42.3,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 1.1,
+     "e_pct": 3.7,
      "kind": "syn",
-     "low_e_pct": 0.1,
+     "low_e_pct": 0.3,
      "role": "top",
      "src": "crackle"
+    },
+    {
+     "e_pct": 9.4,
+     "kind": "rec",
+     "low_e_pct": 0.1,
+     "role": "top",
+     "src": "arcade-glass-cluster-scattering"
     }
    ],
    "loop": false,
    "pick": "A",
    "recordings": [
     "energy-shield-block",
-    "jar-cooling-seal-pop"
+    "jar-cooling-seal-pop",
+    "arcade-glass-cluster-scattering"
    ],
    "roles": [
     "core",
     "core",
     "body",
+    "top",
     "top",
     "space"
    ]
@@ -1822,91 +1893,91 @@
     "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "b3a0bd7eee9d661707dbae272b998ec31713551c86590d0f0c8a7730757fd9db",
+   "design_sha256": "f255176bad8cce1423298d26367c1a53bb7701ff87953da684f7002172e3d907",
    "files": [
     {
      "file": "draw.wav",
-     "limit_db": 0.0,
-     "lufs": -19.96,
-     "ms": 1032.3,
+     "limit_db": -1.65,
+     "lufs": -20.08,
+     "ms": 1022.8,
      "peak_short_db": 0.0,
-     "sha256": "511d86c8f310432fa00ca1cb695368f67933bf4ecbc478fc9f3c68cd80db18c6",
-     "tpeak_db": -3.42
+     "sha256": "dd2a315aea3c76cce00e19e0534fd4cfac13afde21a5c1b5475bcd69e0f154ca",
+     "tpeak_db": -3.2
     }
    ],
    "layers": [
     {
-     "e_pct": 13.5,
+     "e_pct": 19.5,
      "kind": "rec",
      "low_e_pct": 7.7,
      "role": "core",
      "src": "armored-hatch-latch-dogs-engage"
     },
     {
-     "e_pct": 1.6,
+     "e_pct": 2.2,
      "kind": "rec",
      "low_e_pct": 1.4,
      "role": "core",
      "src": "airframe-compartment-lock-bar-seats"
     },
     {
-     "e_pct": 21.9,
+     "e_pct": 31.7,
      "kind": "syn",
-     "low_e_pct": 89.4,
+     "low_e_pct": 90.0,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 12.9,
-     "kind": "syn",
-     "low_e_pct": 0.7,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 8.3,
-     "kind": "syn",
-     "low_e_pct": 0.3,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 10.5,
-     "kind": "syn",
-     "low_e_pct": 0.2,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 9.0,
-     "kind": "syn",
-     "low_e_pct": -0.1,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 8.6,
+     "e_pct": 8.2,
      "kind": "syn",
      "low_e_pct": 0.4,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 3.6,
+     "e_pct": 7.0,
+     "kind": "syn",
+     "low_e_pct": 0.3,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.5,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.0,
+     "kind": "syn",
+     "low_e_pct": -0.1,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 5.3,
+     "kind": "syn",
+     "low_e_pct": 0.2,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.5,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 5.9,
+     "e_pct": 4.3,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 4.3,
+     "e_pct": 3.7,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
@@ -2115,7 +2186,7 @@
     "Drone taking off and landing / hoshisato",
     "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav / Nox_Sound"
    ],
-   "design_sha256": "706591aa041d477a1cacf3a07bd199189ff4e5cd4113c5cfcc67dbd458c2a085",
+   "design_sha256": "c5ad2722958229e149e365cff8cf6e720bd5bd9f4eec475234976c1eae6d8b9a",
    "files": [
     {
      "file": "fly_down.wav",
@@ -2123,8 +2194,8 @@
      "lufs": -23.94,
      "ms": 570.0,
      "peak_short_db": 0.0,
-     "sha256": "f2d8ed60159c57ff0f7edde53bedb0e924caa1e6baa0e2e1996a52cf97b5adac",
-     "tpeak_db": -4.77
+     "sha256": "96f15100eb9f0427e8204b72e6e1a69c60abfab1d0ed6d27330367ab518e2cf5",
+     "tpeak_db": -5.0
     }
    ],
    "layers": [
@@ -3664,7 +3735,7 @@
     "Thunderclap / Fission9",
     "breaking glass / hifijohn"
    ],
-   "design_sha256": "4970469c097dcbbc444df7e4bc47c953b73ce0a0409eba6002df7f13524340b9",
+   "design_sha256": "764f9776a8e8edab30089a11d0c29b827ade432f9658a60ead79e5a4f54970ac",
    "files": [
     {
      "file": "ray_land.wav",
@@ -3672,29 +3743,29 @@
      "lufs": -15.99,
      "ms": 998.6,
      "peak_short_db": 0.0,
-     "sha256": "4edd346922c3b2e7d0e41a5e87913cdfc16c7317360f50f1d1048d7ba1645831",
-     "tpeak_db": -1.21
+     "sha256": "9ee4a01f59f8ad932b297598c447f9eb36c15d0cf5b256a7bca94efc48ca9441",
+     "tpeak_db": -1.16
     }
    ],
    "layers": [
     {
-     "e_pct": 19.0,
+     "e_pct": 17.9,
      "kind": "rec",
-     "low_e_pct": 18.7,
+     "low_e_pct": 17.8,
      "role": "core",
      "src": "thunder-at-a-quarry-floor-sharp-clap-and-return"
     },
     {
-     "e_pct": 50.5,
+     "e_pct": 50.6,
      "kind": "syn",
-     "low_e_pct": 56.5,
+     "low_e_pct": 56.6,
      "role": "body",
      "src": "sub"
     },
     {
      "e_pct": 6.8,
      "kind": "syn",
-     "low_e_pct": 6.2,
+     "low_e_pct": 5.9,
      "role": "body",
      "src": "sub"
     },
@@ -3706,9 +3777,9 @@
      "src": "bright-energy-impact-on-armor"
     },
     {
-     "e_pct": 1.6,
+     "e_pct": 1.4,
      "kind": "rec",
-     "low_e_pct": 0.9,
+     "low_e_pct": 0.7,
      "role": "top",
      "src": "glass-wall-collapse"
     },
@@ -3720,16 +3791,16 @@
      "src": "crackle"
     },
     {
-     "e_pct": -0.1,
+     "e_pct": 0.2,
      "kind": "rec",
-     "low_e_pct": -0.2,
+     "low_e_pct": 0.1,
      "role": "body",
      "src": "flash-charge-explosion-empty-corridor"
     },
     {
      "e_pct": 0.6,
      "kind": "rec",
-     "low_e_pct": -0.0,
+     "low_e_pct": 0.0,
      "role": "top",
      "src": "glass-guard-screen-hard-impact-and-scatter"
     },
@@ -3741,9 +3812,9 @@
      "src": "ring"
     },
     {
-     "e_pct": 16.4,
+     "e_pct": 17.5,
      "kind": "rec",
-     "low_e_pct": 17.6,
+     "low_e_pct": 18.8,
      "role": "body",
      "src": "distant-rolling-thunder"
     }
@@ -4691,84 +4762,70 @@
    "credits": [
     "Light Switch ON / OFF / FillSoko"
    ],
-   "design_sha256": "55a0002abb679b331d63ceebc9eefea55969c4e4fbc2206f709cc14e77a2f0c7",
+   "design_sha256": "8893fb2199b68bf9fc1aca19c4c36d66308b2605693b77b76f48125a2bce9f5d",
    "files": [
     {
      "file": "stunned.wav",
      "limit_db": 0.0,
-     "lufs": -20.99,
-     "ms": 433.5,
+     "lufs": -20.98,
+     "ms": 326.2,
      "peak_short_db": 0.0,
-     "sha256": "0c07b8090791b309e16967ffe5d6e0a8a0e1b0e16412cf71d2302f6b9509e455",
-     "tpeak_db": -3.06
+     "sha256": "844569de920c8f94cc779eee71047c054af9408d80a0c6f2e217e20572693698",
+     "tpeak_db": -3.89
     }
    ],
    "layers": [
     {
-     "e_pct": 25.1,
+     "e_pct": 23.9,
      "kind": "rec",
-     "low_e_pct": 0.1,
+     "low_e_pct": 0.0,
      "role": "core",
      "src": "decommissioned-conduit-arc"
     },
     {
-     "e_pct": 17.3,
+     "e_pct": 19.1,
      "kind": "syn",
-     "low_e_pct": 28.0,
+     "low_e_pct": 31.1,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 10.0,
+     "e_pct": 11.0,
      "kind": "syn",
-     "low_e_pct": 16.1,
+     "low_e_pct": 17.9,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 7.3,
+     "e_pct": 8.0,
      "kind": "syn",
-     "low_e_pct": 11.8,
+     "low_e_pct": 13.1,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 3.3,
+     "e_pct": 16.7,
      "kind": "syn",
-     "low_e_pct": 5.3,
-     "role": "body",
-     "src": "sub"
-    },
-    {
-     "e_pct": 15.2,
-     "kind": "syn",
-     "low_e_pct": 20.0,
+     "low_e_pct": 22.1,
      "role": "body",
      "src": "noise"
     },
     {
-     "e_pct": 8.7,
+     "e_pct": 9.7,
      "kind": "syn",
-     "low_e_pct": 10.4,
+     "low_e_pct": 11.5,
      "role": "body",
      "src": "noise"
     },
     {
-     "e_pct": 3.5,
+     "e_pct": 3.9,
      "kind": "syn",
-     "low_e_pct": 3.8,
+     "low_e_pct": 4.2,
      "role": "body",
      "src": "noise"
     },
     {
-     "e_pct": 3.8,
-     "kind": "syn",
-     "low_e_pct": 4.5,
-     "role": "body",
-     "src": "noise"
-    },
-    {
-     "e_pct": 5.8,
+     "e_pct": 7.6,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
@@ -4782,8 +4839,6 @@
    ],
    "roles": [
     "core",
-    "body",
-    "body",
     "body",
     "body",
     "body",
@@ -5317,105 +5372,161 @@
     "Metal Hit Clang / dslrguide",
     "Pulling a lever.mp3 / A_Kuha"
    ],
-   "design_sha256": "9f730e0288416e1ebe026b039b95e5d5cfcaac79b5058d393602c67ce649f6e4",
+   "design_sha256": "f211672f13d0a1ebf2db2823921b0d5e447e4ce50df861561c908ba76e7a95ab",
    "files": [
     {
      "file": "win.wav",
-     "limit_db": 0.0,
-     "lufs": -18.97,
-     "ms": 1440.8,
+     "limit_db": -0.56,
+     "lufs": -19.07,
+     "ms": 1430.2,
      "peak_short_db": 0.0,
-     "sha256": "ffbcf5f70fbbc867622ea0a9bde1737b5ac7c37fe4ae067d9bea18c12e607a0a",
-     "tpeak_db": -4.23
+     "sha256": "928cff4b3ba6249a7ae1a873dad86784f4b3534225d0209eb8c1d7bc411631bc",
+     "tpeak_db": -3.2
     }
    ],
    "layers": [
     {
-     "e_pct": 5.6,
+     "e_pct": 11.5,
      "kind": "rec",
-     "low_e_pct": 1.0,
+     "low_e_pct": 1.2,
      "role": "core",
      "src": "blacksmith-anvil-strike"
     },
     {
-     "e_pct": 0.7,
+     "e_pct": 3.0,
      "kind": "rec",
-     "low_e_pct": 0.0,
+     "low_e_pct": 0.1,
      "role": "core",
      "src": "blacksmith-anvil-strike"
     },
     {
-     "e_pct": 0.5,
+     "e_pct": 2.1,
      "kind": "rec",
-     "low_e_pct": 0.0,
+     "low_e_pct": 0.1,
      "role": "core",
      "src": "blacksmith-anvil-strike"
     },
     {
-     "e_pct": 3.5,
+     "e_pct": 6.9,
      "kind": "rec",
-     "low_e_pct": 24.2,
+     "low_e_pct": 24.0,
      "role": "body",
      "src": "closing-an-iron-stove-damper"
     },
     {
-     "e_pct": 8.4,
+     "e_pct": 16.5,
      "kind": "syn",
-     "low_e_pct": 74.3,
+     "low_e_pct": 72.9,
      "role": "body",
      "src": "sub"
     },
     {
-     "e_pct": 0.1,
+     "e_pct": 0.3,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "crackle"
     },
     {
-     "e_pct": 0.1,
+     "e_pct": 1.5,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
      "src": "noise"
     },
     {
-     "e_pct": 3.6,
+     "e_pct": 1.8,
      "kind": "syn",
-     "low_e_pct": 0.3,
+     "low_e_pct": 0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 3.4,
+     "e_pct": 1.7,
      "kind": "syn",
-     "low_e_pct": 0.2,
+     "low_e_pct": 0.1,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 4.8,
+     "e_pct": 1.6,
      "kind": "syn",
      "low_e_pct": -0.1,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 3.9,
+     "e_pct": 2.0,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 3.3,
+     "e_pct": 1.7,
      "kind": "syn",
      "low_e_pct": -0.0,
      "role": "top",
      "src": "ring"
     },
     {
-     "e_pct": 5.5,
+     "e_pct": 1.9,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 1.7,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 2.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 1.9,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 2.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.3,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.4,
      "kind": "syn",
      "low_e_pct": 0.0,
      "role": "top",
@@ -5429,60 +5540,11 @@
      "src": "ring"
     },
     {
-     "e_pct": 4.1,
-     "kind": "syn",
-     "low_e_pct": -0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 3.1,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 3.9,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 9.0,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 8.3,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 7.4,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 8.1,
-     "kind": "syn",
-     "low_e_pct": 0.0,
-     "role": "top",
-     "src": "ring"
-    },
-    {
-     "e_pct": 8.4,
-     "kind": "syn",
-     "low_e_pct": -0.0,
-     "role": "top",
-     "src": "ring"
+     "e_pct": 17.6,
+     "kind": "rec",
+     "low_e_pct": 1.6,
+     "role": "body",
+     "src": "blacksmith-anvil-strike"
     }
    ],
    "loop": false,
@@ -5491,7 +5553,8 @@
     "blacksmith-anvil-strike",
     "blacksmith-anvil-strike",
     "blacksmith-anvil-strike",
-    "closing-an-iron-stove-damper"
+    "closing-an-iron-stove-damper",
+    "blacksmith-anvil-strike"
    ],
    "roles": [
     "core",
@@ -5516,6 +5579,7 @@
     "top",
     "top",
     "top",
+    "body",
     "space"
    ]
   }

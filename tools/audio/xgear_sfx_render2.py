@@ -203,6 +203,10 @@ def make_layer(L, var, rng):
         if var > 0 and L["syn"] == "sub":
             Lv["f0"] = float(L.get("f0", 70)) * (1.0 + 0.03 * rng.uniform(-1, 1))
             Lv["decay_ms"] = float(L.get("decay_ms", 45)) * (1.0 + 0.08 * rng.uniform(-1, 1))
+        if var > 0 and L["syn"] == "ring" and L.get("var_f"):
+            # 音の第 3 段 敵対役 2-4（版の部分音を変える）= 書いた層だけ（"var_f" の無い鳴りは前のまま = 乱数の数も変えない）
+            Lv["f"] = float(L.get("f", 1000)) * (1.0 + float(L["var_f"]) * rng.uniform(-1, 1))
+            Lv["decay_ms"] = float(L.get("decay_ms", 200)) * (1.0 + 0.15 * rng.uniform(-1, 1))
         y = SYN[L["syn"]](Lv, rng)
     else:
         src = L["src"]
