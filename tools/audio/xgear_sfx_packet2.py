@@ -135,12 +135,12 @@ def main():
         b = by[(name, "s2")]
         tgt = W.lufs_k(b["y"], b["fs"])
         items.append(dict(name=name, ver="ctl", y=fn(b["y"], b["fs"], tgt), fs=b["fs"], kind=b["kind"], group=b["group"], rate=b["rate"], jitter=b["jitter"], control=tag, role=role))
-    ctl("shot_assault", light, "軽くした（300 Hz より下を切った）", "A")
-    ctl("hit_dealt", light, "軽くした（300 Hz より下を切った）", "A")
-    ctl("shot_defender", mud, "濁らせた（低い棚 +12 dB・低音の尾 400 ms）", "B")
-    ctl("hit_taken", mud, "濁らせた（低い棚 +12 dB・低音の尾 400 ms）", "B")
-    ctl("shot_operator", clip, "クリップさせた", "B")
-    ctl("kill", clip, "クリップさせた", "B")
+    ctl("shot_assault", light, "軽くした（300 Hz より下を切った）", "AC")
+    ctl("hit_dealt", light, "軽くした（300 Hz より下を切った）", "AC")
+    ctl("shot_defender", mud, "濁らせた（低い棚 +12 dB・低音の尾 400 ms）", "BC")
+    ctl("hit_taken", mud, "濁らせた（低い棚 +12 dB・低音の尾 400 ms）", "BC")
+    ctl("shot_operator", clip, "クリップさせた", "BC")
+    ctl("kill", clip, "クリップさせた", "BC")
     for src, as_name, ln in (("marksman-rifle-close-dry-report", "shot_operator", 400), ("mounted-arcade-autocannon-close-dry-report", "shot_defender", 400),
                              ("close-concussion-wave", "hit_taken", 280), ("heavy-metal-door-slam", "kill", 520)):
         b = by[(as_name, "s2")]

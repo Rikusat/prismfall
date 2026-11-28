@@ -43,7 +43,7 @@ def main():
             m1 = re.search(r"S\d{3}", ln)
             if m1 and (ln.lstrip().startswith(("-", "|", "*")) or ln.lstrip()[:1].isdigit()):
                 sus.add(m1.group(0))   # 行の先頭の番号だけ（同じ行の「元 S***」は崩しと数えない）
-        mine = {i for i, v in ctrl.items() if v.get("role") == role}
+        mine = {i for i, v in ctrl.items() if role in (v.get("role") or "")}   # 役の欄は 1 文字（第 1 段）か、落とすべき役を並べた文字列（第 2 段の第 2 ラウンドから = "AC" など）
         hit = sorted(mine & sus)
         miss = sorted(mine - sus)
         false_pos = sorted(sus - set(ctrl))
