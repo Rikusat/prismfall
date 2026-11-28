@@ -37,6 +37,8 @@ def scores(rn):
     for role in "ABC":
         p = os.path.join(BASE, rn, "critic_%s.md" % role)
         if not os.path.isfile(p):
+            p = os.path.join(BASE, rn, "out_%s.md" % role)   # 第 3 段の答えの名前（批評役が書いた名前のまま）
+        if not os.path.isfile(p):
             return None
         sec = open(p, encoding="utf-8").read().split("## 音ごとの点", 1)[-1].split("\n## ", 1)[0]
         for ln in sec.splitlines():
