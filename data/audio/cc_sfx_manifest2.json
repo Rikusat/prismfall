@@ -389,16 +389,16 @@
     "Metal Hit Clang / dslrguide",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "5354520647fbf1194e4116732d3ef9e2e9c903d4c012388e08c735daebcf1af9",
+   "design_sha256": "c53ca59f4afb7a7189192716f87debab758f9f0ae0194bff79b79602067cc289",
    "files": [
     {
      "file": "hit_dealt.wav",
      "limit_db": 0.0,
-     "lufs": -23.45,
-     "ms": 196.8,
+     "lufs": -23.47,
+     "ms": 196.9,
      "peak_short_db": 0.0,
-     "sha256": "3dc2e741a46f87613bf7906adf898e17e30197f12b0d1da7963f4c9ff162ab35",
-     "tpeak_db": -8.26
+     "sha256": "e659a3ce76c9a7960df859768e868d327510e4103ac84484c05f9fc42e7b8323",
+     "tpeak_db": -8.54
     },
     {
      "file": "hit_dealt_b.wav",
@@ -406,17 +406,17 @@
      "lufs": -23.45,
      "ms": 197.0,
      "peak_short_db": 0.0,
-     "sha256": "d98bc3dfaebad15c32eecc9dbbe6756b943c8d1110ac9402c29d2e13f3b32391",
-     "tpeak_db": -9.33
+     "sha256": "7758721b0058f51228a135c64b06ab248118433b5685c67349ad3b8d0d676748",
+     "tpeak_db": -9.32
     },
     {
      "file": "hit_dealt_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.44,
-     "ms": 196.7,
+     "lufs": -23.45,
+     "ms": 196.8,
      "peak_short_db": 0.0,
-     "sha256": "4302484e556d1cbfd757a37360aa34dbaadc6ea37f8f29aeec84059a72ea7cef",
-     "tpeak_db": -8.44
+     "sha256": "9b1ab8ab6d1953c059143d99a8e241edcc9bd2663dcf07d7cf09ff483bc1e33d",
+     "tpeak_db": -8.32
     }
    ],
    "pick": "A",
@@ -445,7 +445,7 @@
     "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
     "Glass lid on.wav / BillyPalmer"
    ],
-   "design_sha256": "08f8e512e879589ca450c9289c2bc2ad8236f802e7eb188585e451cca1057ed2",
+   "design_sha256": "7758a3769d7a49f1d2d91c1258404a6eb801ee851c9d8ba968e2898bab218f8a",
    "files": [
     {
      "file": "hit_surface.wav",
@@ -453,17 +453,17 @@
      "lufs": -25.99,
      "ms": 216.8,
      "peak_short_db": 0.0,
-     "sha256": "2b54bcefdfd95625b5d362790a418c3bfe9d0357675eece60ed349fdc19bdd61",
-     "tpeak_db": -6.48
+     "sha256": "d366ebc9774b9c74626174ff2a186b0ba49739e502856fd1c9b52c3d8626d25c",
+     "tpeak_db": -6.21
     },
     {
      "file": "hit_surface_b.wav",
      "limit_db": 0.0,
      "lufs": -25.94,
-     "ms": 218.2,
+     "ms": 218.3,
      "peak_short_db": 0.0,
-     "sha256": "78b532fe2070ef37ef4382c48b566bf90b8d1b19c8fead79c6a03a87a620f5f6",
-     "tpeak_db": -6.44
+     "sha256": "a975660ec89e88a482a6255c7e0c24a0661c9bdb877a41bf68960633ace572e3",
+     "tpeak_db": -6.22
     },
     {
      "file": "hit_surface_c.wav",
@@ -471,8 +471,8 @@
      "lufs": -25.96,
      "ms": 217.9,
      "peak_short_db": 0.0,
-     "sha256": "969d338c770b965f90ae263dbfe1903404157c222d8a94f64fde31f5aa691116",
-     "tpeak_db": -9.3
+     "sha256": "e77d26da9416cf7887bcf7ccab7dcc11a57d7ef8bdd513e8ce56c0c24369628d",
+     "tpeak_db": -9.12
     }
    ],
    "pick": "A",
