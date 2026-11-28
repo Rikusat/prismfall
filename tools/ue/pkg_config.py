@@ -4,6 +4,9 @@
   py -3 -X utf8 tools/ue/pkg_config.py --show       今の設定（起動のマップ・Cook のマップ）を出す
   py -3 -X utf8 tools/ue/pkg_config.py --cc-only    配る版 = ハローベイスンだけ（起動のマップ = ハローベイスン・Cook のマップ = ハローベイスン 1 つ）
   py -3 -X utf8 tools/ue/pkg_config.py --restore    前へ戻す（--cc-only の前に取った控え *.pre_cc_only から）
+  py -3 -X utf8 tools/ue/pkg_config.py --cook-audio CC の音の資産の置き場を「必ず Cook する」一覧に足す（docs/59 C-359 の音の分・音の第 2 段 2026-11-28）
+                                                    = C++ が文字列で読む資産（/Game/XGear/Audio/CC = 第 1 段 74 個・/Game/XGear/Audio/CC2 = 第 2 段の芯の音）は、
+                                                      マップから辿れない = 一覧に無いと配る版に入らず、前のコード合成で鳴る（無音にはならないが、作った音が出ない）
 
 🔴 UE のプロジェクト（C:\\UE\\XGear5）はリポジトリの外 = この道具が、何をどう書いたかを印字する（黙って書かない）。控えは 1 回だけ取る（上書きしない）。
 🔴 切り離す = 消さない（Ric）: PRISMFALL とほかのフィールドのマップ・資産は Content に残る。Cook のマップの一覧から外すだけ。
@@ -21,6 +24,8 @@ ENGINE = os.path.join(CFG, "DefaultEngine.ini")
 GAME = os.path.join(CFG, "DefaultGame.ini")
 HALO = "/Game/XGear/Maps/XGear_CCK_HaloB"
 MARK = "; 🔴 tools/ue/pkg_config.py --cc-only（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）"
+MARK_A = "; 🔴 tools/ue/pkg_config.py --cook-audio（docs/59 C-359 = C++ が文字列で読む音の資産を必ず Cook する）"
+AUDIO_DIRS = ["/Game/XGear/Audio/CC", "/Game/XGear/Audio/CC2"]
 
 
 def read(p):
@@ -39,6 +44,10 @@ def show():
     maps = re.findall(r"^\+MapsToCook=\(FilePath=\"([^\"]+)\"\)", g, re.M)
     print("[PKG-CFG] 起動のマップ（GameDefaultMap）= %s" % (gm.group(1).strip() if gm else "（無い）"))
     print("[PKG-CFG] Cook のマップ（MapsToCook）= %s" % (", ".join(maps) if maps else "指定なし（= 起動のマップとそこから辿れる物だけ）"))
+    dirs = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', g, re.M)
+    print("[PKG-CFG] 必ず Cook する置き場（DirectoriesToAlwaysCook）= %s" % (", ".join(dirs) if dirs else "指定なし"))
+    miss = [d for d in AUDIO_DIRS if d not in dirs]
+    print("[PKG-CFG] CC の音の置き場 %s" % ("✅ 2 つとも一覧に在る" if not miss else "🔴 一覧に無い: %s（--cook-audio で足す = 無いと配る版は前のコード合成で鳴る）" % ", ".join(miss)))
     print("[PKG-CFG] 控え: %s / %s" % ("在る" if os.path.exists(ENGINE + ".pre_cc_only") else "無い", "在る" if os.path.exists(GAME + ".pre_cc_only") else "無い"))
     return 0
 
@@ -69,6 +78,28 @@ def cc_only():
     return show()
 
 
+def cook_audio():
+    b = GAME + ".pre_cook_audio"
+    if not os.path.exists(b):
+        shutil.copy2(GAME, b)
+        print("[PKG-CFG] 控えを取った: %s" % b)
+    g = read(GAME)
+    sec = "[/Script/UnrealEd.ProjectPackagingSettings]"
+    want = ['+DirectoriesToAlwaysCook=(Path="%s")' % d for d in AUDIO_DIRS]
+    add = [w for w in want if w not in g]
+    if add:
+        blk = ("" if MARK_A in g else MARK_A + "\n") + "\n".join(add)
+        if sec in g:
+            g = g.replace(sec, sec + "\n" + blk, 1)
+        else:
+            g = g.rstrip("\n") + "\n\n" + sec + "\n" + blk + "\n"
+        write(GAME, g)
+        print("[PKG-CFG] 書いた: 必ず Cook する置き場に %s" % ", ".join(w.split('"')[1] for w in add))
+    else:
+        print("[PKG-CFG] もう在る（何も書いていない）")
+    return show()
+
+
 def restore():
     n = 0
     for p in (ENGINE, GAME):
@@ -90,11 +121,14 @@ def main():
     g.add_argument("--show", action="store_true")
     g.add_argument("--cc-only", action="store_true")
     g.add_argument("--restore", action="store_true")
+    g.add_argument("--cook-audio", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
     if a.cc_only:
         return cc_only()
+    if a.cook_audio:
+        return cook_audio()
     return restore()
 
 
