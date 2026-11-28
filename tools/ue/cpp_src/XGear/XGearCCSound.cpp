@@ -57,6 +57,9 @@ static FAutoConsoleVariableRef CVarXGearCCSfxRec(TEXT("xgear.CCSfxRec"), GXGearC
 static int32 GXGearCCSoundAB = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGearCCSoundAB,
 	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 3 = 第 2 段の 37 個を聴く順に 第 1 段 → 第 2 段（版 a）/ 4 = 主射撃 5・当てた・被弾の第 2 段の版 a → b → c / 5 = 第 2 段の 37 個を 1 組ずつ（第 1 段 → 第 2 段・PageDown 次・PageUp 前・End もう一度・Home 最初）/ 6 = 第 3 段の音を 1 組ずつ（第 2 段の口の音 → 第 3 段・同じ鍵・ループは 5 秒ずつ）/ 0 = 切（既定）。間は試合の音を止める（画面の左上に出し続ける）・部屋を移ると切れる（xgear.CCSoundABAutoOff）"));
+static int32 GXGearCCSfxABFlip = 0;
+static FAutoConsoleVariableRef CVarXGearCCSfxABFlip(TEXT("xgear.CCSfxABFlip"), GXGearCCSfxABFlip,
+	TEXT("β 音の重さの確かめ: 1 = xgear.CCSfxABSec の入れ替えの順を逆にする（始めの相 = 前の口）= 順を逆にした 2 本で試合の流れを消す。既定 0"));
 static int32 GXGearCCSfxABSec = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
 	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
@@ -1310,7 +1313,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 		if (GSab && GSab->MatchStartTime >= 0.f)
 		{
 			if (BaseSet < 0) { BaseSet = FMath::Clamp(GXGearCCSfxSet, 0, 3); }   // 音の第 2 段: 口 2 で始めた = 2 ↔ 0（口 1 = 1 ↔ 0・口 0 = 0 ↔ 1 = 前と同じ）/ 音の第 3 段: 口 3 で始めた = 3 ↔ 2（前の既定と比べる）
-			const int32 Ph = FMath::FloorToInt(GSab->Elapsed() / float(GXGearCCSfxABSec)) % 2;
+			const int32 Ph = (FMath::FloorToInt(GSab->Elapsed() / float(GXGearCCSfxABSec)) % 2) ^ (GXGearCCSfxABFlip != 0 ? 1 : 0);
 			GXGearCCSfxSet = (Ph == 0) ? BaseSet : (BaseSet == 3 ? 2 : (BaseSet == 0 ? 1 : 0));
 			if (GXGearCCSfxSet != PrevSet)
 			{
