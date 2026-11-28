@@ -17,7 +17,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "砲の録音を芯に: 装甲車の砲の低い発砲と車体の鳴り + 47 Hz の胴 + 150 Hz の叩き + 車体の板の鳴り（310 Hz・非整数比）+ 短い部屋",
+     "intent": "砲の録音を芯に: 装甲車の砲の低い発砲と車体の鳴り + 47 Hz の胴 + 150 Hz の叩き + 装甲の板が鳴る録音（機体の金属・自作の鳴りは使わない）+ 発砲の息 + 短い部屋",
      "layers": [
       {
        "role": "core",
@@ -31,8 +31,9 @@
         380
        ],
        "hold_ms": 25,
-       "decay_ms": 68.0,
-       "gain_db": -8.75
+       "decay_ms": 80,
+       "gain_db": -7.5,
+       "fade_out_ms": 40
       },
       {
        "role": "body",
@@ -45,7 +46,8 @@
        "h2": 0.5,
        "h3": 0.3,
        "drive": 1.0,
-       "gain_db": -12.0
+       "gain_db": -12.0,
+       "fade_out_ms": 30
       },
       {
        "role": "body",
@@ -53,27 +55,25 @@
        "f0": 150,
        "f1": 141,
        "glide_ms": 40,
-       "decay_ms": 60,
+       "decay_ms": 45,
        "len_ms": 240,
        "h2": 0.5,
        "h3": 0.2,
        "drive": 0.8,
-       "gain_db": -26.48
+       "gain_db": -22.0,
+       "fade_out_ms": 30
       },
       {
        "role": "top",
-       "syn": "ring",
-       "f": 310,
-       "ratios": [
-        1.0,
-        2.32,
-        3.91,
-        5.63
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        73,
+        340
        ],
-       "decay_ms": 198,
-       "len_ms": 360,
-       "spread": 0.03,
-       "gain_db": -16.25
+       "hpf": 180,
+       "decay_ms": 90,
+       "fade_out_ms": 50,
+       "gain_db": -12.0
       },
       {
        "role": "top",
@@ -82,13 +82,14 @@
         1400,
         5200
        ],
-       "decay_ms": 316.5,
+       "decay_ms": 40,
        "len_ms": 160,
-       "gain_db": -21.5
+       "gain_db": -20.0,
+       "fade_out_ms": 30
       }
      ],
      "room": {
-      "t60_ms": 270.0,
+      "t60_ms": 240,
       "wet_db": -13.5,
       "pre_ms": 10,
       "hpf": 320,
@@ -291,7 +292,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "ライフルの録音を芯に: 鋭い割れ + 58→50 Hz に沈む胴 + 金床の録音の鳴り + 澄んだ金属の鳴り（830 Hz）",
+     "intent": "ライフルの録音を芯に: 鋭い割れ + 58→50 Hz に沈む胴 + 176 Hz の叩き + 金床の録音の鳴り（金属の鳴りの主）+ 頭だけの短い鳴り（830 Hz・45 ms で減る）",
      "layers": [
       {
        "role": "core",
@@ -305,8 +306,9 @@
         320
        ],
        "hold_ms": 14,
-       "decay_ms": 216.5,
-       "gain_db": -16.52
+       "decay_ms": 75,
+       "gain_db": -11.0,
+       "fade_out_ms": 40
       },
       {
        "role": "body",
@@ -319,7 +321,8 @@
        "h2": 0.45,
        "h3": 0.25,
        "drive": 0.8,
-       "gain_db": -18.25
+       "gain_db": -18.25,
+       "fade_out_ms": 30
       },
       {
        "role": "body",
@@ -327,12 +330,13 @@
        "f0": 176,
        "f1": 168,
        "glide_ms": 30,
-       "decay_ms": 16.5,
+       "decay_ms": 25,
        "len_ms": 200,
        "h2": 0.4,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -15.75
+       "gain_db": -15.75,
+       "fade_out_ms": 25
       },
       {
        "role": "top",
@@ -341,9 +345,10 @@
         0,
         280
        ],
-       "hpf": 900,
-       "decay_ms": 8.5,
-       "gain_db": -17.75
+       "hpf": 700,
+       "decay_ms": 70,
+       "gain_db": -15.0,
+       "fade_out_ms": 40
       },
       {
        "role": "top",
@@ -355,15 +360,16 @@
         5.4,
         8.93
        ],
-       "decay_ms": 138,
-       "len_ms": 300,
+       "decay_ms": 40,
+       "len_ms": 220,
        "spread": 0.02,
-       "gain_db": -16.0
+       "gain_db": -20.0,
+       "fade_out_ms": 50
       }
      ],
      "room": {
-      "t60_ms": 70.0,
-      "wet_db": -23.5,
+      "t60_ms": 180,
+      "wet_db": -16.0,
       "pre_ms": 9,
       "hpf": 380,
       "lpf": 5000
@@ -566,7 +572,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "機関砲の録音を芯に: ドラム給弾の支援火器の頭の割れ + 64 Hz の短い胴 + 205 Hz の叩き（ドッ）+ 電弧のざらつきと弾ける粒",
+     "intent": "機関砲の録音を芯に: ドラム給弾の支援火器の頭の割れ + 64 Hz の短い胴 + 205 Hz の叩き（ドッ）+ 導管の放電の録音の弾け + 電弧のざらつき + 弾ける粒 + 300 Hz より上だけの短い部屋",
      "layers": [
       {
        "role": "core",
@@ -580,8 +586,9 @@
         140
        ],
        "hold_ms": 8,
-       "decay_ms": 55.0,
-       "gain_db": -11.01
+       "decay_ms": 38,
+       "gain_db": -11.01,
+       "fade_out_ms": 30
       },
       {
        "role": "body",
@@ -610,14 +617,26 @@
       },
       {
        "role": "top",
+       "src": "decommissioned-conduit-arc",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "hpf": 1500,
+       "fade_out_ms": 15,
+       "gain_db": -10.0
+      },
+      {
+       "role": "top",
        "src": "electrical-arc-snap",
        "trim_ms": [
         0,
         110
        ],
        "hpf": 2000,
-       "decay_ms": 31.0,
-       "gain_db": -16.0
+       "decay_ms": 40,
+       "gain_db": -13.0,
+       "fade_out_ms": 25
       },
       {
        "role": "top",
@@ -627,13 +646,14 @@
         2600,
         8500
        ],
-       "decay_ms": 184.5,
+       "decay_ms": 45,
        "len_ms": 110,
-       "gain_db": -14.5
+       "gain_db": -12.0,
+       "fade_out_ms": 25
       }
      ],
      "room": {
-      "t60_ms": 380.0,
+      "t60_ms": 200,
       "wet_db": -10.75,
       "pre_ms": 6,
       "hpf": 400,
@@ -830,7 +850,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "コイル式カービンの録音を芯に: 締まった短い割れ + 98 Hz の小さな胴 + 澄んだ光の粒（2350 Hz の非整数比の鳴り）+ 光の弾け",
+     "intent": "コイル式カービンの録音を芯に: 締まった短い割れ + 98 Hz の小さな胴 + 澄んだ光の粒（2350 Hz からの非整数比の鳴り = 高域の線）+ 光の弾け",
      "layers": [
       {
        "role": "core",
@@ -844,8 +864,9 @@
         120
        ],
        "hold_ms": 6,
-       "decay_ms": 54.0,
-       "gain_db": -5.75
+       "decay_ms": 30,
+       "gain_db": -5.75,
+       "fade_out_ms": 25
       },
       {
        "role": "body",
@@ -853,7 +874,7 @@
        "f0": 98,
        "f1": 92,
        "glide_ms": 20,
-       "decay_ms": 10.5,
+       "decay_ms": 12,
        "len_ms": 90,
        "h2": 0.4,
        "h3": 0.2,
@@ -870,10 +891,11 @@
         2.09,
         2.83
        ],
-       "decay_ms": 23.5,
-       "len_ms": 140,
+       "decay_ms": 45,
+       "len_ms": 150,
        "spread": 0.04,
-       "gain_db": -14.5
+       "gain_db": -11.0,
+       "fade_out_ms": 40
       },
       {
        "role": "top",
@@ -884,7 +906,8 @@
        ],
        "hpf": 1600,
        "decay_ms": 22.5,
-       "gain_db": -12.5
+       "gain_db": -12.5,
+       "fade_out_ms": 20
       },
       {
        "role": "top",
@@ -894,13 +917,14 @@
         3500,
         10000
        ],
-       "decay_ms": 9.0,
+       "decay_ms": 30,
        "len_ms": 130,
-       "gain_db": -7.45
+       "gain_db": -18.0,
+       "fade_out_ms": 20
       }
      ],
      "room": {
-      "t60_ms": 250.0,
+      "t60_ms": 160,
       "wet_db": -20.25,
       "pre_ms": 6,
       "hpf": 500,
@@ -1355,7 +1379,7 @@
    "group": "shot",
    "pri": 3,
    "target_lufs": -28.0,
-   "lpf_hz": 10000,
+   "lpf_hz": 7500,
    "len_ms": 200,
    "rate_hz": 2,
    "jitter": {
@@ -1832,7 +1856,7 @@
        "len_ms": 280,
        "curve": 1.2,
        "amp": "up",
-       "gain_db": -19.75
+       "gain_db": -15.0
       },
       {
        "role": "body",
@@ -1844,7 +1868,7 @@
        "trem_depth": 0.2,
        "curve": 1.6,
        "amp": "up",
-       "gain_db": -13.0
+       "gain_db": -17.0
       },
       {
        "role": "top",
@@ -1856,7 +1880,7 @@
        "attack_ms": 200,
        "decay_ms": 400,
        "len_ms": 280,
-       "gain_db": -24.0
+       "gain_db": -19.0
       }
      ],
      "bus": {
@@ -1997,7 +2021,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "導管の放電の録音（続く弾け）+ 沈んでいく太い唸り 175→78 Hz + 散っていく粒",
+     "intent": "導管の放電の録音（続く弾け）+ 沈んでいく太い唸り 175→78 Hz（250 ms で消える = 次の発砲の下に低音を残さない）+ 散っていく粒",
      "layers": [
       {
        "role": "core",
@@ -2007,14 +2031,15 @@
         500
        ],
        "decay_ms": 235.0,
-       "gain_db": -7.75
+       "gain_db": -7.75,
+       "fade_out_ms": 60
       },
       {
        "role": "body",
        "syn": "whine",
        "f0": 175,
        "f1": 78,
-       "len_ms": 400,
+       "len_ms": 250,
        "trem_hz": 34,
        "trem_depth": 0.45,
        "noise": 0.2,
@@ -2024,7 +2049,8 @@
        ],
        "curve": 0.8,
        "amp": "down",
-       "gain_db": -11.0
+       "gain_db": -11.0,
+       "fade_out_ms": 90
       },
       {
        "role": "top",
@@ -2036,7 +2062,8 @@
        ],
        "decay_ms": 105.0,
        "len_ms": 400,
-       "gain_db": -7.34
+       "gain_db": -7.34,
+       "fade_out_ms": 60
       }
      ],
      "room": {
