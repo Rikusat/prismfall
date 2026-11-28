@@ -5,6 +5,8 @@
 
 ## 0. 今どこか（更新するたびに頭へ書く）
 
+> 2026-11-29 05:00（Opus 5.5）: 批評 第 1 ラウンド = 済み（A 8.05・B 8.56・C 7.65 = 3 体 8.09・陰性対照 全部・誤り 0・`r1/critics_summary.md`）→ 上位 5 件の直し（`r1/fixes.md` = 拠点の割り当て〔C++〕・大事な音の小スピーカーの余り・知らせ 4 つの小スピーカー・W7 の余り〔ディフェンダーは 36 通り探して今が最良 = 変えない〕・負けの頭）→ 一式の判定 0（`r1/judge3_after.md`）・混ぜ直し 全部の線の内 → ビルド s3_build4 rc 0 → 短い試合 s3_cap1 で自分の側 → 中立 = cap_lost を確かめた（`r1/ue_cap.md`）。**今 = 批評 第 2 ラウンドの採点中**（`r2/packet`・種 201・材料に近い組の r_spec・r_env と継ぎ目を跨ぐ跳びと小スピーカーの後の大きさを足した・🔴 鍵 = `C:\xgear_tools\sfx3_keys\r2_key.json`・答え = Temp の `scratchpad\crit3_r2\<A|B|C>\out_<役>.md`）。UE はその間 回さない。🔴 `r1/work/patch_r1.py` は直しの前のコミット `5a9c7b35` から当てる（HEAD から当てると 2 度当たる）。
+
 > 2026-11-29 04:10（Opus 5.5）: 2 = 済み（設計役 6 体が返った・64 音・一式の機械の判定 0 = r0/judge3.md・混ぜ直し 全部の線の内 = r0/remix3.md・ビルド s3_build3 = rc 0 = UE に 64 音・聴き比べ 6 で 64 組とも鳴った r0/ab6_ue.md・部屋を移ると切れる = 導線のラン・新しい出来事 4 つ = 短い試合 s3_ev で鳴った）。4 の聴く用 = 済み（listen/stage3・RUNBOOK の BF 群）。**今 = 批評 第 1 ラウンドの採点中**（r1/packet・種 101・🔴 鍵 = `C:\xgear_tools\sfx3_keys\r1_key.json`・答え = Temp の `scratchpad\crit3_r1\<A|B|C>\out_<役>.md`）。UE はその間 回さない。次 = 集計 → 鍵と答えをまとめてコミット → 上位 5 件を直す → r2。
 
 > 2026-11-29 01:55（Opus 5.5）: 1 = 済み（基準 v3 を固定・報告 1 を出した・b2ed1068）。2 = 道具と UE の口が済み（s3_build1 = rc 0）・**設計役 6 体が作業中**（bridge・capnote・result_hud・state・amb・core3 = 返りは `tools/look/beta/sfx3/parts/<群>.md`・断片 `data/audio/specs3_parts/<群>.json`）。走らせかけの UE のジョブ = 無し。
