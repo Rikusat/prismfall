@@ -49,7 +49,8 @@ def cls_of(name, spec):
     if name == "lantern_loop":
         return "ループ"
     if g:
-        return {"灯": "結晶と灯", "結晶": "結晶と灯", "環境の粒": "結晶と灯"}.get(g, {"石と橋": "石と橋", "拠点": "拠点", "知らせ": "試合の知らせ", "状態": "自機の状態", "切と移動": "切と移動", "HUD": "HUD", "ループ": "ループ"}[g])
+        return {"灯": "結晶と灯", "結晶": "結晶と灯", "環境の粒": "結晶と灯", "石と橋": "石と橋", "拠点": "拠点", "知らせ": "試合の知らせ", "状態": "自機の状態",
+                "切と移動": "切と移動", "HUD": "HUD", "ループ": "ループ"}[g]
     grp = spec.get("group")
     return "芯の主射撃と着弾" if grp in ("shot", "hit") else "芯の技・右クリック・奥の手"
 
@@ -323,8 +324,8 @@ def main():
             for k in range(0, len(its), 12):
                 pan = []
                 for it in its[k:k + 12]:
-                    y = it["y"][: int(8.0 * it["fs"])] if it["loop"] else it["y"]
-                    sub = ("ループ 頭 8 秒" if it["loop"] else "%.0f ms  low<300Hz %.1f dBFS" % (1000.0 * len(it["y"]) / it["fs"], W.measure(J2.norm(it["y"], it["fs"]), it["fs"])["low_db"]))
+                    y = it["y"][: int(3.0 * it["fs"])] if it["loop"] else it["y"]   # 画の窓は 3 秒（第 1 段の画の道具）
+                    sub = ("loop  first 3.0 s of %.0f s" % (len(it["y"]) / it["fs"]) if it["loop"] else "%.0f ms  low<300Hz %.1f dBFS" % (1000.0 * len(it["y"]) / it["fs"], W.measure(J2.norm(it["y"], it["fs"]), it["fs"])["low_db"]))
                     pan.append((it["id"], sub, y, it["fs"]))
                 P2.sheet(os.path.join(pk, "sheet_%d_%d.png" % ([c[0] for c in CLASS].index(g) + 1, k // 12 + 1)), pan, "")
     os.makedirs(os.path.dirname(os.path.abspath(a.key_out)), exist_ok=True)
