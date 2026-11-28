@@ -123,7 +123,7 @@ def metrics(y, fs, loop=False):
     sus = float(lin10[pki + 1:].sum() / max(lin10.sum(), 1e-20))
     if loop:
         sus = 1.0   # 🔴 ループは輪で鳴り続ける = 伸び 100%（前は 1 周のファイルの中の最大の位置で 33〜43% と出ていた = 計器の作り物・第 2 ラウンドの前に CC が直した）
-    f, P = welch(seg, fs=fs, nperseg=min(2048, max(256, len(seg))))
+    f, P = welch_padded(seg, fs, loop)
     tot = float(P[(f >= 20)].sum()) + 1e-20
     band = lambda a, b: float(P[(f >= a) & (f < b)].sum()) / tot
     cen = float((f * P)[(f >= 20)].sum() / tot)
@@ -146,12 +146,24 @@ def metrics(y, fs, loop=False):
     return r
 
 
+def welch_padded(seg, fs, loop=False):
+    """🔴 帯の割合・重心の力のスペクトル（第 4 ラウンドの批評 B の問いから CC が直した）。
+    前の作り = 鳴っている所を窓 2,048 の Welch にそのまま渡していた = 最初の窓の端（Hann の 0）に音の頭が来て、短い音ほど頭（明るい・刺さる成分）をほぼ 0 の重みで数えていた。
+    例 = 制圧の刻み 119 ms: 1 発 刺さる帯 13.9%・同じ音を 1 秒ごとに 3 つ並べた物 34.6%（窓 256 なら両方 40% 前後）。
+    直し = 前後に半窓の 0 を足す（どの標本も、どこかの窓の真ん中近くで数えられる）。ループは輪のまま（2 周つないだ物）。陰性対照 = --selftest（1 発 と 3 連 が一致）。"""
+    nps = min(2048, max(256, len(seg)))
+    if loop:
+        x = np.concatenate([seg, seg])
+    else:
+        x = np.concatenate([np.zeros(nps // 2), seg, np.zeros(nps // 2)])
+    return welch(x, fs=fs, nperseg=nps)
+
+
 def band_flatness(seg, fs):
     """🔴 平らさ（0 = 澄んだ音 / 1 = 雑音）= 1/3 オクターブの帯ごとの平らさ（幾何平均 ÷ 算術平均）を力で重み付け。
     第 1 ラウンドの批評 C の指摘で直した: 前の作り（50 Hz〜16 kHz を 1 本で測る）は周波数の傾きに引っ張られ、82 音とも 0.00〜0.12 = 線（0.35・0.40）が一度も働かない計器だった。
     陽性対照 = 白い雑音・ピンクの雑音 ≈ 0.5 / 陰性対照 = 正弦波 ≈ 0（--selftest）。"""
-    if len(seg) < 2048:
-        seg = np.concatenate([seg, np.zeros(2048 - len(seg))])
+    seg = np.concatenate([np.zeros(1024), seg, np.zeros(1024)])   # 頭と尻も窓の真ん中で数える（welch_padded と同じ理由・0 の枠は力 0 = 重み 0）
     _, _, Z = stft(seg, fs=fs, nperseg=2048, noverlap=1536)
     Pw = np.abs(Z) ** 2 + 1e-20
     fz = np.fft.rfftfreq(2048, 1 / fs)
@@ -181,7 +193,27 @@ def selftest():
     vals = {"白い雑音": band_flatness(w, fs), "低い方に傾いた雑音": band_flatness(pk, fs), "正弦波 1 kHz": band_flatness(s, fs), "倍音つきの音 440 Hz": band_flatness(h, fs)}
     ok = vals["白い雑音"] > 0.4 and vals["低い方に傾いた雑音"] > 0.4 and vals["正弦波 1 kHz"] < 0.15 and vals["倍音つきの音 440 Hz"] < 0.2
     print("[SFX-ANALYZE] 平らさの計器の対照: " + "・".join(f"{k} {v:.2f}" for k, v in vals.items()) + (" ✅" if ok else " 🔴"))
-    return 0 if ok else 1
+    # 帯の割合の対照: 頭に 2〜5 kHz の打ちがある短い音（120 ms）= 1 発 と 1 秒ごとの 3 連 で刺さる帯が同じであること。
+    #   陰性対照 = 前の作り（窓の端に頭が来る Welch）では 1 発が低く出る（1.7% ↔ 15.6%）= この対照は前の誤りを落とせる
+    from scipy.signal import lfilter
+    tt = np.arange(int(0.12 * fs)) / fs
+    bb, aa = butter(2, [2000, 5000], btype="band", fs=fs)
+    snd = lfilter(bb, aa, np.random.default_rng(5).standard_normal(len(tt))) * np.exp(-tt / 0.006) + np.sin(2 * np.pi * 600 * tt) * np.exp(-tt / 0.05) * 0.3
+    three = np.zeros(int(2.2 * fs))
+    for k in range(3):
+        three[k * fs:k * fs + len(snd)] += snd
+    h1 = metrics(snd, fs)["harsh"]; h3 = metrics(three, fs)["harsh"]
+    ok2 = abs(h1 - h3) < 0.03
+    def _old(seg):
+        f_, P_ = welch(seg, fs=fs, nperseg=min(2048, max(256, len(seg))))
+        return float(P_[(f_ >= 2000) & (f_ < 5000)].sum() / P_[f_ >= 20].sum())
+    a3 = np.nonzero(np.abs(three) > 1e-4)[0]
+    o1, o3 = _old(snd), _old(three[a3[0]:a3[-1] + 1])
+    ok3 = abs(o1 - o3) > 0.05   # 前の作りでは、ずれが出ること（対照が誤りを落とせる証人）
+    print(f"[SFX-ANALYZE] 帯の割合の対照（短い音の頭）: 直した作り 1 発 {100*h1:.1f}%・3 連 {100*h3:.1f}%" + (" ✅ 一致" if ok2 else " 🔴 ずれ") +
+          f" ｜ 陰性対照 = 前の作り 1 発 {100*o1:.1f}%・3 連 {100*o3:.1f}%" + (" ✅ ずれが出る" if ok3 else " 🔴 前の作りでも一致 = 対照が弱い"))
+    ok2 = ok2 and ok3
+    return 0 if (ok and ok2) else 1
 
 
 def mel_profile(y, fs):
