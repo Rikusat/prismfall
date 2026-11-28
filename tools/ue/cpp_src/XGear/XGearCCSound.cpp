@@ -82,9 +82,11 @@ static float GXGearCCSfxDuck = 0.4f;
 //    （m8 の同じ出来事の列で 137 / 138 → 138 / 138 = 落ちていた 1 窓〔被弾 +2.2 dB・相手は撃破 36%〕が通る）。口 1・0 は前のまま xgear.CCSfxDuck（0.4）
 static float GXGearCCSfxDuck2 = 0.35f;
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck2(TEXT("xgear.CCSfxDuck2"), GXGearCCSfxDuck2,
-	TEXT("β 音の第 2 段: 第 2 段の口（xgear.CCSfxSet 2）の時、大事な音が鳴った間 ほか全部を下げる倍率。既定 0.35（口 1・0 は xgear.CCSfxDuck 0.4 のまま）・0.4 = 第 1 段と同じ"));
+	TEXT("β 音の第 2 段: 第 2 段以上の口（xgear.CCSfxSet 2・3）の時、大事な音が鳴った間 ほか全部を下げる倍率。既定 0.35（口 1・0 は xgear.CCSfxDuck 0.4 のまま）・0.4 = 第 1 段と同じ"));
 static int32 GXGearCCSfxSetForDuck() { return GXGearCCSfxSet; }
-static float XGearCCSfxDuckNow() { return (GXGearCCSfxSetForDuck() == 2) ? GXGearCCSfxDuck2 : GXGearCCSfxDuck; }
+// 🔴 音の締め（2026-11-29・docs/97 §6）: 口 2 以上 = 第 2 段の下げ（0.35）。前は「== 2」= 口 3（第 3 段の既定）で第 1 段の 0.4 に戻っていた（混ぜ直しの判定 remix3 は 0.35 で読んでいた = 第 2 試合の W11 181 → 180 / 182）。
+//    戻す = xgear.CCSfxDuck2 0.4（第 3 段を Ric が聴いた時の鳴り方と同じ）
+static float XGearCCSfxDuckNow() { return (GXGearCCSfxSetForDuck() >= 2) ? GXGearCCSfxDuck2 : GXGearCCSfxDuck; }
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
 	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));
 static float GXGearCCSfxDuckSec = 0.5f;
