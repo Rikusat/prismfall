@@ -1,0 +1,583 @@
+{
+ "post_default": {
+  "tail_quiet": true,
+  "release_auto": true,
+  "declick_ms": 2
+ },
+ "sounds": {
+  "ray_warn": {
+   "post": {
+    "ramp": true,
+    "ramp_start_db": -16,
+    "ramp_curve": 1.6,
+    "harsh_cut_db": 4,
+    "ramp_onset_ms": 150,
+    "ramp_onset_db": -4,
+    "shape_db": [
+     [
+      0,
+      0
+     ],
+     [
+      1360,
+      0
+     ],
+     [
+      1420,
+      -5
+     ],
+     [
+      1520,
+      -5
+     ]
+    ]
+   }
+  },
+  "anchor_field": {
+   "design": {
+    "layers": [
+     {
+      "id": "close-concussion-wave",
+      "gain": 0.8,
+      "macros": {
+       "pitchShift": -7
+      },
+      "envelope": [
+       [
+        0.0,
+        1.0
+       ],
+       [
+        0.4,
+        1.0
+       ],
+       [
+        0.55,
+        0.0
+       ]
+      ]
+     },
+     {
+      "id": "fictional-arc-blade-emergency-power-down",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
+      }
+     },
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.6,
+      "gain": 0.6
+     }
+    ]
+   }
+  },
+  "recovery_field": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 7
+      },
+      "envelope": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        0.05,
+        1.0
+       ],
+       [
+        0.8,
+        1.0
+       ],
+       [
+        0.95,
+        0.0
+       ]
+      ]
+     },
+     {
+      "id": "healing-spell-bloom",
+      "fitSec": 0.6,
+      "gain": 1.0
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 30
+   }
+  },
+  "slowed": {
+   "len_ms": 450,
+   "design": {
+    "layers": [
+     {
+      "id": "mana-depleted-note",
+      "durationSec": 0.26,
+      "macros": {
+       "pitchShift": -1
+      }
+     },
+     {
+      "id": "mana-depleted-note",
+      "offsetSec": 0.16,
+      "fitSec": 0.29,
+      "macros": {
+       "pitchShift": -6
+      }
+     },
+     {
+      "id": "deep-habitat-air-mixer-loses-power",
+      "durationSec": "$len",
+      "gain": 0.25
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 120
+   }
+  },
+  "stunned": {
+   "len_ms": 300,
+   "design": {
+    "layers": [
+     {
+      "id": "short-range-proximity-pulse",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -12
+      }
+     },
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.25,
+      "gain": 0.6,
+      "macros": {
+       "pitchShift": -2
+      }
+     }
+    ]
+   }
+  },
+  "crystal_grow": {
+   "design": {
+    "layers": [
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.867
+     },
+     {
+      "id": "glass-edge-title-rise",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "frost-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "armor_break": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-ignite",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     },
+     {
+      "id": "hitmarker-cloth-and-sharp-tick",
+      "durationSec": 0.09,
+      "gain": 2.455
+     },
+     {
+      "id": "brushed-metal-title-rise",
+      "durationSec": 0.15,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.15,
+        1.0
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "beam_stun": {
+   "design": {
+    "layers": [
+     {
+      "id": "radial-menu-detent-short-tick",
+      "durationSec": 0.06,
+      "macros": {
+       "pitchShift": -5
+      },
+      "gain": 3.362
+     },
+     {
+      "id": "capacitor-charge-up",
+      "durationSec": 0.21,
+      "offsetSec": 0.03,
+      "gain": 0.35,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.21,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 6
+      }
+     },
+     {
+      "id": "tractor-beam-grab",
+      "durationSec": "$rest",
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": 4
+      }
+     }
+    ]
+   }
+  },
+  "road": {
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.207,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.19,
+      "offsetSec": 0.03,
+      "gain": 0.2,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.19,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 2
+      }
+     },
+     {
+      "id": "portal-unfold",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "scan": {
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.553
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.35,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 7
+      }
+     },
+     {
+      "id": "hologram-scan-ping",
+      "fitSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "decoy_out": {
+   "design": {
+    "layers": [
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": 0.12,
+      "gain": 0.9
+     },
+     {
+      "id": "celluloid-title-rise",
+      "durationSec": 0.23,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.23,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": -2
+      }
+     }
+    ]
+   }
+  },
+  "jam_pulse": {
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.5
+     },
+     {
+      "id": "electrical-arc-loop",
+      "durationSec": 0.185,
+      "offsetSec": 0.03,
+      "gain": 0.25,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.185,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "decommissioned-conduit-arc",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "cloak_on": {
+   "design": {
+    "layers": [
+     {
+      "id": "settings-focus-felt-tick",
+      "durationSec": 0.055,
+      "macros": {
+       "pitchShift": 3
+      },
+      "gain": 1.185
+     },
+     {
+      "id": "silk-title-rise",
+      "durationSec": 0.2,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.2,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "thin-shield-dissolve",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "tracked": {
+   "post": {
+    "declick_ms": 2
+   },
+   "lpf_hz": 7000
+  },
+  "lantern_loop": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "macros": {
+       "pitchShift": 12,
+       "distance": 0.3
+      }
+     }
+    ]
+   }
+  },
+  "amb_day": {
+   "post": {
+    "seam_xfade_ms": 120,
+    "hpf_hz": 120
+   }
+  },
+  "decoy_shot": {
+   "post": {
+    "harsh_cut_db": 3
+   }
+  },
+  "cloak_off": {
+   "design": {
+    "layers": [
+     {
+      "id": "blink-teleport",
+      "macros": {
+       "pitchShift": -3
+      },
+      "fitSec": "$len"
+     },
+     {
+      "id": "low-pass-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.882
+     }
+    ]
+   }
+  },
+  "lantern_on": {
+   "design": {
+    "layers": [
+     {
+      "id": "micro-gravity-work-lamp-connects",
+      "durationSec": "$len"
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.2,
+      "gain": 1.088,
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 26
+   }
+  },
+  "win": {
+   "design": {
+    "layers": [
+     {
+      "id": "timer-complete-chime",
+      "fitSec": 1.1
+     },
+     {
+      "id": "clean-title-reveal-with-soft-hit",
+      "durationSec": "$len",
+      "gain": 0.35
+     },
+     {
+      "id": "glass-edge-match-cut",
+      "durationSec": 0.09,
+      "gain": 1.151
+     }
+    ]
+   },
+   "post": {
+    "limit_max_db": 10
+   }
+  },
+  "lose": {
+   "design": {
+    "layers": [
+     {
+      "id": "micro-gravity-work-lamp-loses-power",
+      "fitSec": 1.2,
+      "macros": {
+       "pitchShift": -5
+      }
+     },
+     {
+      "id": "low-sweep-into-black",
+      "durationSec": "$len",
+      "gain": 0.15
+     },
+     {
+      "id": "low-pass-match-cut",
+      "durationSec": 0.09,
+      "gain": 0.7
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 120
+   }
+  },
+  "match_end": {
+   "design": {
+    "layers": [
+     {
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": "$len"
+     },
+     {
+      "id": "demo-capture-complete",
+      "fitSec": 1.0,
+      "gain": 0.7,
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   }
+  }
+ }
+}

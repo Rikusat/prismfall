@@ -58,9 +58,9 @@ static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGea
 static int32 GXGearCCSfxABSec = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
 	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
-static float GXGearCCSfxImpFloor = 0.5f;   // 第 2 ラウンドの批評 A（遠い奥の手が単独でも埋もれた = 音量 0.31〜0.32）で 0.4 → 0.5
+static float GXGearCCSfxImpFloor = 0.7f;   // 第 2 ラウンドの批評 A（遠い奥の手が単独でも埋もれた = 音量 0.31〜0.32）で 0.4 → 0.5・第 3 ラウンドの批評 A（遠いレイがいつもの音より −2.5 LU）で 0.7
 static FAutoConsoleVariableRef CVarXGearCCSfxImpFloor(TEXT("xgear.CCSfxImpFloor"), GXGearCCSfxImpFloor,
-	TEXT("β 音（第 1 ラウンドの批評 A の指摘）: 大事な音（敵の奥の手ほか）の距離の掛けの下限 = 遠 m の内ならこの値より小さくしない（0 = 下限なし = 前の作り）。既定 0.5（第 2 ラウンドで 0.4 から上げた）"));
+	TEXT("β 音（第 1 ラウンドの批評 A の指摘）: 大事な音（敵の奥の手ほか）の距離の掛けの下限 = 遠 m の内ならこの値より小さくしない（0 = 下限なし = 前の作り）。既定 0.7（第 2 ラウンドで 0.4 → 0.5・第 3 ラウンドで 0.7）"));
 static float GXGearCCSfxDuck = 0.4f;
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
 	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));

@@ -1,6 +1,6 @@
 {
- "version": 4,
- "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。 v3（第 1 ラウンドの直し・2026-11-28）= post_default（尻を静かに）・大事な音といつもの音の段・大事な音の頭と形・2〜5 kHz の出過ぎ。音ごとの rounds = 直したラウンド。 v4（第 2 ラウンドの直し・2026-11-28）= ① 大事な音（レイの前触れの頭に一打・倒された = 頭を沈めてから山）② 敵の奥の手の聞き分け（レイの着弾 = レーザーの一打）③ 帯域と尻（release_auto = 尻の消え方・つなぎ目）④ 時の形 = お手本の見え（前打ち pre_ms・頭の一打・長さ）⑤ 言葉と聞き分け（結晶 = 澄んだ・石 = 低い胴・光 = 澄んだ唸り・勝ち/引き分け・分身が割れた）。pre_ms = 前打ちから本体までの間（お手本の見えの溜め・C10）= windup_ms（コードの溜め）とは別物。",
+ "version": 5,
+ "doc": "β 音の作り直し（Ric 2026-11-28・docs/78 §5z-3）。1 行 = 1 つの音。design = Lumina SFX の設計（remix.mjs --spec）。書き出し = tools/audio/xgear_sfx_render.py。target_lufs = 鳴っている所の K 重みの大きさ（ファイルの段・試合ではこれに設定の音量 0.8 が掛かる）。lpf_hz = 耳に刺さる高域を切る（0 = 切らない）。loop = ループ（つなぎ目を測る）。pri = 1 埋もれてはいけない / 2 大事 / 3 いつもの / 4 HUD / 5 環境。 🔴 v2（Ric 追記 05:59 の A）= 音は仮の見た目でなくコードの出来事に合わせる: event = 鳴らすコードの出来事 / head_ms = 出来事から鳴らし始めるまで（UE が遅らせる）/ windup_ms = 音の中の溜め（出来事が溜めの始まりの音だけ）/ len_ms = 長さ（設計の $len に入る = 後から変えて書き出し直せる）/ rate_hz = 連打の速さ / world = 距離（近 m で 1・遠 m で 0・左右に振らない）/ jitter = 連打の揺らし / max_conc = 同時の数 / lang = 世界観の言葉（CRITERIA.md C9）。 old_as = 前の版（口 xgear.CCSfxSet 0）でその出来事に鳴らしていた音と倍率（前の 33 個は自分自身・無い = 前は鳴っていなかった）。 v3（第 1 ラウンドの直し・2026-11-28）= post_default（尻を静かに）・大事な音といつもの音の段・大事な音の頭と形・2〜5 kHz の出過ぎ。音ごとの rounds = 直したラウンド。 v4（第 2 ラウンドの直し・2026-11-28）= ① 大事な音（レイの前触れの頭に一打・倒された = 頭を沈めてから山）② 敵の奥の手の聞き分け（レイの着弾 = レーザーの一打）③ 帯域と尻（release_auto = 尻の消え方・つなぎ目）④ 時の形 = お手本の見え（前打ち pre_ms・頭の一打・長さ）⑤ 言葉と聞き分け（結晶 = 澄んだ・石 = 低い胴・光 = 澄んだ唸り・勝ち/引き分け・分身が割れた）。pre_ms = 前打ちから本体までの間（お手本の見えの溜め・C10）= windup_ms（コードの溜め）とは別物。 v5（第 3 ラウンドの直し・2026-11-28）= ① 敵の奥の手（前触れ = 着弾の直前に沈む・アンカー = 音の高さのある胴・回復の区画 = 区画の唸り）② 自機の状態の取り違え（減速 = 沈む 2 つの音・麻痺 = 300 ms の電気の脈）③ 前打ち → 本体の間を育つ音（riser）で埋める・前打ちの型を技ごとに変える ④ 切れ・ループ・帯（declick・灯のループを 1 オクターブ上・昼の環境の低域・分身の弾の 2〜5 kHz）⑤ 決着の音を澄ませる（勝ち = 鐘・負け = 沈む灯・決着 = 低い鐘と打ち）。",
  "language": "世界 = 機体と光と結晶と石・雲に浮かぶ遺跡。結晶 = 澄んだ硬い響き / 光とエネルギー = 柔らかい唸りと伸び / 石と橋 = 重く低い / HUD = 短く小さく澄んだ。耳に刺さる高い音・長く尾を引く音を避ける。長さ = 当たりの手応え 80〜150 ms・発砲 100〜180 ms・技の発動 300〜600 ms・大技 600〜1200 ms。溜め → 動き → 余韻。",
  "important": [
   "hit_taken",
@@ -249,8 +249,12 @@
    "max_conc": 6,
    "lang": "none",
    "rounds": [
-    "r1"
-   ]
+    "r1",
+    "r3"
+   ],
+   "post": {
+    "harsh_cut_db": 3
+   }
   },
   {
    "name": "hit_dealt",
@@ -506,6 +510,22 @@
       "gain": 0.867
      },
      {
+      "id": "glass-edge-title-rise",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ]
+     },
+     {
       "id": "frost-spell-cast",
       "durationSec": "$rest",
       "offsetSec": "$pre"
@@ -528,7 +548,8 @@
    "lang": "crystal",
    "pre_ms": 200,
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -682,15 +703,33 @@
       "gain": 0.8,
       "macros": {
        "pitchShift": -7
+      },
+      "envelope": [
+       [
+        0.0,
+        1.0
+       ],
+       [
+        0.4,
+        1.0
+       ],
+       [
+        0.55,
+        0.0
+       ]
+      ]
+     },
+     {
+      "id": "fictional-arc-blade-emergency-power-down",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
       }
      },
      {
-      "id": "gravity-field-collapse",
-      "durationSec": "$len",
-      "macros": {
-       "pitchShift": -4,
-       "size": 0.8
-      }
+      "id": "cinematic-chapter-card-thump",
+      "durationSec": 0.6,
+      "gain": 0.6
      }
     ]
    },
@@ -713,7 +752,8 @@
     "gain": 0.8
    },
    "rounds": [
-    "r1"
+    "r1",
+    "r3"
    ]
   },
   {
@@ -827,14 +867,30 @@
    "design": {
     "layers": [
      {
-      "id": "electrical-arc-snap",
-      "durationSec": 0.12,
-      "gain": 0.472
-     },
-     {
       "id": "energy-blade-ignite",
       "durationSec": "$rest",
       "offsetSec": "$pre"
+     },
+     {
+      "id": "hitmarker-cloth-and-sharp-tick",
+      "durationSec": 0.09,
+      "gain": 2.455
+     },
+     {
+      "id": "brushed-metal-title-rise",
+      "durationSec": 0.15,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.15,
+        1.0
+       ]
+      ]
      }
     ]
    },
@@ -854,7 +910,8 @@
    },
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "pre_ms": 180
   },
@@ -1004,14 +1061,39 @@
    "design": {
     "layers": [
      {
-      "id": "electrical-arc-snap",
-      "durationSec": 0.12,
-      "gain": 0.53
+      "id": "radial-menu-detent-short-tick",
+      "durationSec": 0.06,
+      "macros": {
+       "pitchShift": -5
+      },
+      "gain": 3.362
+     },
+     {
+      "id": "capacitor-charge-up",
+      "durationSec": 0.21,
+      "offsetSec": 0.03,
+      "gain": 0.35,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.21,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 6
+      }
      },
      {
       "id": "tractor-beam-grab",
       "durationSec": "$rest",
-      "offsetSec": "$pre"
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": 4
+      }
      }
     ]
    },
@@ -1027,7 +1109,8 @@
    "lang": "none",
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "pre_ms": 240
   },
@@ -1043,14 +1126,34 @@
    "design": {
     "layers": [
      {
-      "id": "healing-spell-bloom",
-      "fitSec": "$len"
+      "id": "energy-blade-hum-loop",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 7
+      },
+      "envelope": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        0.05,
+        1.0
+       ],
+       [
+        0.8,
+        1.0
+       ],
+       [
+        0.95,
+        0.0
+       ]
+      ]
      },
      {
-      "id": "rune-puzzle-solved",
-      "durationSec": 0.75,
-      "offsetSec": 0.04,
-      "gain": 0.9
+      "id": "healing-spell-bloom",
+      "fitSec": 0.6,
+      "gain": 1.0
      }
     ]
    },
@@ -1074,7 +1177,8 @@
    },
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "post": {
     "fade_in_ms": 30
@@ -1100,6 +1204,25 @@
       }
      },
      {
+      "id": "power-core-spool-up",
+      "durationSec": 0.19,
+      "offsetSec": 0.03,
+      "gain": 0.2,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.19,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 2
+      }
+     },
+     {
       "id": "portal-unfold",
       "durationSec": "$rest",
       "offsetSec": "$pre"
@@ -1121,7 +1244,8 @@
     "fade_in_ms": 35
    },
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1139,6 +1263,25 @@
       "id": "hologram-scan-ping",
       "durationSec": 0.12,
       "gain": 0.553
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.35,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 7
+      }
      },
      {
       "id": "hologram-scan-ping",
@@ -1159,7 +1302,8 @@
    "lang": "energy",
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "pre_ms": 200
   },
@@ -1232,11 +1376,30 @@
     "ramp_curve": 1.6,
     "harsh_cut_db": 4,
     "ramp_onset_ms": 150,
-    "ramp_onset_db": -4
+    "ramp_onset_db": -4,
+    "shape_db": [
+     [
+      0,
+      0
+     ],
+     [
+      1360,
+      0
+     ],
+     [
+      1420,
+      -5
+     ],
+     [
+      1520,
+      -5
+     ]
+    ]
    },
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1438,12 +1601,31 @@
      {
       "id": "shadow-spell-cast",
       "durationSec": 0.12,
-      "gain": 0.552
+      "gain": 0.9
+     },
+     {
+      "id": "celluloid-title-rise",
+      "durationSec": 0.23,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.23,
+        1.0
+       ]
+      ]
      },
      {
       "id": "shadow-spell-cast",
       "durationSec": "$rest",
-      "offsetSec": "$pre"
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": -2
+      }
      }
     ]
    },
@@ -1459,7 +1641,8 @@
    "lang": "none",
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "pre_ms": 260,
    "post": {
@@ -1517,6 +1700,22 @@
       "gain": 0.5
      },
      {
+      "id": "electrical-arc-loop",
+      "durationSec": 0.185,
+      "offsetSec": 0.03,
+      "gain": 0.25,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.185,
+        1.0
+       ]
+      ]
+     },
+     {
       "id": "decommissioned-conduit-arc",
       "durationSec": "$rest",
       "offsetSec": "$pre"
@@ -1539,7 +1738,8 @@
    },
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ],
    "pre_ms": 215,
    "post": {
@@ -1604,9 +1804,28 @@
    "design": {
     "layers": [
      {
-      "id": "glass-edge-match-cut",
-      "durationSec": 0.09,
-      "gain": 0.924
+      "id": "settings-focus-felt-tick",
+      "durationSec": 0.055,
+      "macros": {
+       "pitchShift": 3
+      },
+      "gain": 1.185
+     },
+     {
+      "id": "silk-title-rise",
+      "durationSec": 0.2,
+      "offsetSec": 0.03,
+      "gain": 0.3,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.2,
+        1.0
+       ]
+      ]
      },
      {
       "id": "thin-shield-dissolve",
@@ -1627,7 +1846,8 @@
    "lang": "none",
    "pre_ms": 230,
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1649,7 +1869,7 @@
       "fitSec": "$len"
      },
      {
-      "id": "glass-edge-match-cut",
+      "id": "low-pass-match-cut",
       "durationSec": 0.09,
       "gain": 0.882
      }
@@ -1666,7 +1886,8 @@
    "max_conc": 1,
    "lang": "none",
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1715,13 +1936,16 @@
    "design": {
     "layers": [
      {
-      "id": "robot-motor-stall",
-      "durationSec": "$len"
+      "id": "short-range-proximity-pulse",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -12
+      }
      },
      {
       "id": "electrical-arc-snap",
-      "durationSec": 0.3,
-      "gain": 0.4,
+      "durationSec": 0.25,
+      "gain": 0.6,
       "macros": {
        "pitchShift": -2
       }
@@ -1731,7 +1955,7 @@
    "event": "自機が麻痺した（状態のビット 1 が立った）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 450,
+   "len_ms": 300,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
@@ -1739,7 +1963,8 @@
    "max_conc": 1,
    "lang": "none",
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1788,8 +2013,24 @@
    "design": {
     "layers": [
      {
+      "id": "mana-depleted-note",
+      "durationSec": 0.26,
+      "macros": {
+       "pitchShift": -1
+      }
+     },
+     {
+      "id": "mana-depleted-note",
+      "offsetSec": 0.16,
+      "fitSec": 0.29,
+      "macros": {
+       "pitchShift": -6
+      }
+     },
+     {
       "id": "deep-habitat-air-mixer-loses-power",
-      "durationSec": "$len"
+      "durationSec": "$len",
+      "gain": 0.25
      }
     ]
    },
@@ -1804,10 +2045,11 @@
    "max_conc": 1,
    "lang": "none",
    "post": {
-    "hpf_hz": 150
+    "hpf_hz": 120
    },
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -1848,7 +2090,7 @@
    "group": "state",
    "pri": 2,
    "target_lufs": -21,
-   "lpf_hz": 8000,
+   "lpf_hz": 7000,
    "intent": "見られている = 捕捉の 2 連の知らせ",
    "design": {
     "layers": [
@@ -1867,7 +2109,13 @@
     "vol_db": 0.0
    },
    "max_conc": 1,
-   "lang": "none"
+   "lang": "none",
+   "post": {
+    "declick_ms": 2
+   },
+   "rounds": [
+    "r3"
+   ]
   },
   {
    "name": "ult_ready",
@@ -2155,13 +2403,18 @@
    "design": {
     "layers": [
      {
+      "id": "timer-complete-chime",
+      "fitSec": 1.1
+     },
+     {
       "id": "clean-title-reveal-with-soft-hit",
-      "durationSec": "$len"
+      "durationSec": "$len",
+      "gain": 0.35
      },
      {
       "id": "glass-edge-match-cut",
       "durationSec": 0.09,
-      "gain": 1.078
+      "gain": 1.151
      }
     ]
    },
@@ -2180,7 +2433,8 @@
    },
    "rounds": [
     "r1",
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -2195,8 +2449,16 @@
    "design": {
     "layers": [
      {
+      "id": "micro-gravity-work-lamp-loses-power",
+      "fitSec": 1.2,
+      "macros": {
+       "pitchShift": -5
+      }
+     },
+     {
       "id": "low-sweep-into-black",
-      "durationSec": "$len"
+      "durationSec": "$len",
+      "gain": 0.15
      },
      {
       "id": "low-pass-match-cut",
@@ -2216,10 +2478,11 @@
    "max_conc": 1,
    "lang": "none",
    "post": {
-    "hpf_hz": 200
+    "hpf_hz": 120
    },
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -2281,9 +2544,12 @@
       "durationSec": "$len"
      },
      {
-      "id": "armored-arcade-cannon-low-report-and-hull-ring",
-      "durationSec": "$len",
-      "gain": 0.6
+      "id": "demo-capture-complete",
+      "fitSec": 1.0,
+      "gain": 0.7,
+      "macros": {
+       "pitchShift": -5
+      }
      }
     ]
    },
@@ -2298,7 +2564,8 @@
    "max_conc": 1,
    "lang": "none",
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -2643,9 +2910,12 @@
       "durationSec": "$len"
      },
      {
-      "id": "glass-edge-match-cut",
-      "durationSec": 0.09,
-      "gain": 0.695
+      "id": "coin-pickup-chime",
+      "durationSec": 0.2,
+      "gain": 1.088,
+      "macros": {
+       "pitchShift": -5
+      }
      }
     ]
    },
@@ -2664,8 +2934,12 @@
    "max_conc": 4,
    "lang": "energy",
    "rounds": [
-    "r2"
-   ]
+    "r2",
+    "r3"
+   ],
+   "post": {
+    "fade_in_ms": 26
+   }
   },
   {
    "name": "lantern_loop",
@@ -2682,7 +2956,8 @@
      {
       "id": "energy-blade-hum-loop",
       "macros": {
-       "pitchShift": 3
+       "pitchShift": 12,
+       "distance": 0.3
       }
      }
     ]
@@ -2701,7 +2976,8 @@
    "max_conc": 1,
    "lang": "energy",
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -2758,10 +3034,12 @@
    "max_conc": 1,
    "lang": "none",
    "post": {
-    "seam_xfade_ms": 120
+    "seam_xfade_ms": 120,
+    "hpf_hz": 120
    },
    "rounds": [
-    "r2"
+    "r2",
+    "r3"
    ]
   },
   {
@@ -2834,6 +3112,7 @@
  ],
  "post_default": {
   "tail_quiet": true,
-  "release_auto": true
+  "release_auto": true,
+  "declick_ms": 2
  }
 }

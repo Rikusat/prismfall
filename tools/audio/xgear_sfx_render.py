@@ -163,6 +163,22 @@ def post(y, fs, spec, defaults=None):
         pts = sorted((float(a_), float(b_)) for a_, b_ in P["shape_db"])
         tt = np.arange(len(y)) / fs * 1000.0
         y = y * 10 ** (np.interp(tt, [a_ for a_, _ in pts], [b_ for _, b_ in pts]) / 20)
+    if not loop and float(P.get("declick_ms", 0) or 0) > 0:
+        # 中の無音のあとの鳴り始め（真の 0 が 5 ms 以上続いた後に音が戻る所）に短い上り坂 = 2 つ目の打ちの頭のプチ音を作らない（第 3 ラウンドの批評 B = 狙われたの 2 つ目の音）
+        k = max(1, int(float(P["declick_ms"]) / 1000 * fs))
+        z = np.abs(y) < 10 ** (-90 / 20)
+        run = 0
+        y = y.copy()
+        i = 0
+        while i < len(y):
+            if z[i]:
+                run += 1
+            else:
+                if run >= int(0.005 * fs):
+                    m = min(k, len(y) - i)
+                    y[i:i + m] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, m))
+                run = 0
+            i += 1
     if not loop and float(P.get("fade_in_ms", 0) or 0) > 0:
         # 頭を柔らかく（光とエネルギーの言葉 = 立ち上がり ≥ 15 ms）= 上り半分の余弦
         k = max(1, int(float(P["fade_in_ms"]) / 1000 * fs))

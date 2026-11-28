@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--imp-floor", type=float, default=0.0, help="大事な音の距離の掛けの下限（UE の xgear.CCSfxImpFloor と同じ形 = 遠 m の内なら この値より小さくしない）")
     ap.add_argument("--explain", type=int, default=0, help="いちばん悪い N 回について、窓の中のほかの音の上位を出す")
     ap.add_argument("--preduck", default="", help="試し: 名前=秒（\"ray_land=0.15\"）= その音が鳴る この秒前から ほか全部を下げ始める（UE の xgear.CCSfxPreDuck と同じ形 = 着弾の時刻はコードで先に分かる）")
+    ap.add_argument("--imp-duck", default="", help="試し: 大事な音どうしの順（\"killed:0.5:0.6,ult:0.5:0.25\" = 倒されたが鳴ったら 0.6 秒 下の大事な音を ×0.5 / 敵の奥の手が鳴ったら 0.25 秒 自分の被弾を ×0.5）。段 = 倒された 3 > 敵の奥の手・取られた 2 > 自分の被弾 1")
     ap.add_argument("--only-important", action="store_true", help="天井の診断: 大事な音だけで混ぜ直す（いつもの音と環境を 0）= この出来事の列で大事な音どうしの重なりだけが残る = C7 ② の届きうる上限")
     ap.add_argument("--gain", default="", help="試し: 音ごとの大きさの上げ下げ dB（\"hit_taken=+3,shot_*=-2\" = 末尾 * は前方一致）")
     a = ap.parse_args()
@@ -116,6 +117,20 @@ def main():
                 duck[max(0, s - pre):s + k] = np.minimum(duck[max(0, s - pre):s + k], a.duck)
                 ramp = a.duck + (1 - a.duck) * np.linspace(0, 1, f)
                 duck[s + k:s + k + f] = np.minimum(duck[s + k:s + k + f], ramp[: max(0, min(f, n - s - k))])
+    TIER = {"killed": 3, "impact": 2, "anchor_field": 2, "recovery_field": 2, "ray_warn": 2, "ray_land": 2, "mirage": 2, "cap_lost": 2, "hit_taken": 1}
+    IDK = {}
+    for kv in [x for x in a.imp_duck.split(",") if x.strip()]:
+        nm_, g_, s_ = kv.split(":")
+        IDK[nm_.strip()] = (float(g_), float(s_))
+    tierduck = {1: np.ones(n), 2: np.ones(n)}   # 段ごとの下げ（その段の音に掛ける）
+    for e in evs:
+        key = "killed" if e["name"] == "killed" else ("ult" if TIER.get(e["name"]) == 2 else None)
+        if key and key in IDK:
+            gg, ss = IDK[key]
+            s0 = int(e["t"] * FS); k0 = int(ss * FS)
+            for tr in (1, 2):
+                if tr < TIER[e["name"]]:
+                    tierduck[tr][s0:s0 + k0] = np.minimum(tierduck[tr][s0:s0 + k0], gg)
     mix = np.zeros(n)
     by_name = {}   # 🔴 「その音」= 同じ名前の音（窓の中の連なり = 撃たれ続けている間の被弾の音どうしは隠し合わない）
     contribs = []
@@ -129,6 +144,8 @@ def main():
         z = z[: max(0, min(len(z), n - s))]
         if e["name"] not in IMPORTANT:
             z = z * duck[s:s + len(z)]
+        elif IDK and TIER.get(e["name"], 3) < 3:
+            z = z * tierduck[TIER[e["name"]]][s:s + len(z)]
         mix[s:s + len(z)] += z
         e["_s"], e["_z"] = s, z
         if e["name"] in IMPORTANT:

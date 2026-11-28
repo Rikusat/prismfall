@@ -119,6 +119,7 @@ def metrics(y, fs, loop=False):
     att = int(np.argmax(e1 >= pk1 - 6.0))
     lin10 = 10 ** (e10 / 10)
     pki = int(np.argmax(e10))
+    att10 = 10.0 * int(np.argmax(e10 >= float(e10.max()) - 6.0))   # 参考（第 3 ラウンドの批評 A の提案）= 10 ms の大きさで最大の −6 dB に届くまで（頭に小さな一打があっても本体の遅れが見える）。🔴 基準 C2 の線は 1 ms のまま（変えない）
     sus = float(lin10[pki + 1:].sum() / max(lin10.sum(), 1e-20))
     if loop:
         sus = 1.0   # 🔴 ループは輪で鳴り続ける = 伸び 100%（前は 1 周のファイルの中の最大の位置で 33〜43% と出ていた = 計器の作り物・第 2 ラウンドの前に CC が直した）
@@ -136,7 +137,7 @@ def metrics(y, fs, loop=False):
         jump = abs(y[0] - y[-1])
         seam = jump / (float(np.median(np.abs(np.diff(y)))) + 1e-12)
     r.update({
-        "lead_ms": 1000 * i0 / fs, "audible_ms": 1000 * (i1 - i0) / fs, "attack_ms": float(att), "peak_ms": 10.0 * pki,
+        "lead_ms": 1000 * i0 / fs, "audible_ms": 1000 * (i1 - i0) / fs, "attack_ms": float(att), "attack10_ms": att10, "peak_ms": 10.0 * pki,
         "sustain": sus, "lufs": lk, "tpeak": db(np.abs(resample_poly(y, 4, 1)).max()),
         "lo": band(20, 250), "mid": band(250, 2000), "harsh": band(2000, 5000), "hi": band(5000, fs / 2 + 1),
         "centroid": cen, "flat": flat, "tail_db": db(ab[-max(1, int(0.002 * fs)):].max()), "clip": int(np.sum(ab >= 0.999)),
@@ -597,10 +598,10 @@ def main():
         s = specs[e["name"]]
         m = metrics(e["y"], e["fs"], bool(s.get("loop")) and not e["ctrl"])
         f = lambda v, nd=1: "—" if v is None else f"{v:.{nd}f}"
-        return f"| {e['id']} | {f(m.get('audible_ms'), 0)} | {f(m.get('lead_ms'))} | {f(m.get('attack_ms'), 0)} | {f(m.get('peak_ms'), 0)} | {f(m.get('lufs'))} | {s['target_lufs']} | {f(m.get('tpeak'))} | {f(100 * m.get('lo', 0), 0)} / {f(100 * m.get('mid', 0), 0)} / {f(100 * m.get('harsh', 0), 0)} / {f(100 * m.get('hi', 0), 0)} | {f(m.get('centroid'), 0)} | {f(m.get('flat'), 2)} | {f(100 * m.get('sustain', 0), 0)} | {f(m.get('tail_db'), 0)} | {m.get('clip', 0)} | {f(m.get('seam'))} |"
-    BM = ["# 音ごとの数（目隠し）", "", "長さ = 鳴っている長さ ms / 頭 = 頭の無音 ms / 立ち上がり = 最大の −6 dB に届くまで ms / 山 = 10 ms の大きさの最大の位置 ms / 大きさ = LUFS(K)（ループは積分）/ 目標 = その音の目標の大きさ / 真の最大 dBTP / 帯 = 低 < 250 Hz・中 250〜2k・刺さる帯 2〜5k・高 > 5k の % / 重心 Hz / 平らさ 0 = 澄んだ音〜1 = 雑音 / 伸び = 最大の後の力の % / 尻 = 最後の 2 ms dBFS / クリップの数 / つなぎ目の比（ループ）", "",
-          "| 番号 | 長さ | 頭 | 立ち上がり | 山 | 大きさ | 目標 | 真の最大 | 帯 低/中/刺/高 | 重心 | 平らさ | 伸び | 尻 | クリップ | つなぎ目 |",
-          "|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
+        return f"| {e['id']} | {f(m.get('audible_ms'), 0)} | {f(m.get('lead_ms'))} | {f(m.get('attack_ms'), 0)} | {f(m.get('attack10_ms'), 0)} | {f(m.get('peak_ms'), 0)} | {f(m.get('lufs'))} | {s['target_lufs']} | {f(m.get('tpeak'))} | {f(100 * m.get('lo', 0), 0)} / {f(100 * m.get('mid', 0), 0)} / {f(100 * m.get('harsh', 0), 0)} / {f(100 * m.get('hi', 0), 0)} | {f(m.get('centroid'), 0)} | {f(m.get('flat'), 2)} | {f(100 * m.get('sustain', 0), 0)} | {f(m.get('tail_db'), 0)} | {m.get('clip', 0)} | {f(m.get('seam'))} |"
+    BM = ["# 音ごとの数（目隠し）", "", "長さ = 鳴っている長さ ms / 頭 = 頭の無音 ms / 立ち上がり = 最大の −6 dB に届くまで ms（1 ms の大きさ = 基準 C2）/ 立ち上がり（10 ms）= 同じ物を 10 ms の大きさで（参考・線なし = 頭の小さな一打の後の本体の遅れ）/ 山 = 10 ms の大きさの最大の位置 ms / 大きさ = LUFS(K)（ループは積分）/ 目標 = その音の目標の大きさ / 真の最大 dBTP / 帯 = 低 < 250 Hz・中 250〜2k・刺さる帯 2〜5k・高 > 5k の % / 重心 Hz / 平らさ 0 = 澄んだ音〜1 = 雑音 / 伸び = 最大の後の力の % / 尻 = 最後の 2 ms dBFS / クリップの数 / つなぎ目の比（ループ）", "",
+          "| 番号 | 長さ | 頭 | 立ち上がり | 立ち上がり（10 ms）| 山 | 大きさ | 目標 | 真の最大 | 帯 低/中/刺/高 | 重心 | 平らさ | 伸び | 尻 | クリップ | つなぎ目 |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
     for e in sorted(entries, key=lambda e: e["id"]):
         BM.append(blind_metrics(e))
     open(os.path.join(pk, "metrics.md"), "w", encoding="utf-8").write("\n".join(BM) + "\n")
