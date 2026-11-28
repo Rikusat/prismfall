@@ -1,0 +1,289 @@
+{
+ "group": "result_hud",
+ "sounds": [
+  {
+   "label": "秒読み（5〜1・始まり）",
+   "cat": 1,
+   "group": "match",
+   "pri": 2,
+   "event": "出撃の秒読み 5〜1 の毎秒 + 始まり（× 1.3）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 180,
+   "rate_hz": 1,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none",
+   "target_lufs": -21,
+   "lpf_hz": 9000,
+   "name": "countdown",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "決着の瞬間",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "event": "試合が終わった瞬間（Phase が Ended）= 決着の 1 打",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 1200,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none",
+   "target_lufs": -18,
+   "lpf_hz": 7500,
+   "name": "match_end",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "勝ち",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "event": "試合が終わった = 勝ち（Phase が Ended・決着の 1 打の後 = 頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1400,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none",
+   "target_lufs": -19,
+   "lpf_hz": 9000,
+   "name": "win",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "負け",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "event": "同じ = 負け（頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1300,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none",
+   "target_lufs": -19,
+   "lpf_hz": 8000,
+   "name": "lose",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "引き分け",
+   "cat": 1,
+   "group": "match",
+   "pri": 1,
+   "event": "同じ = 引き分け（頭 +700 ms）",
+   "head_ms": 700,
+   "windup_ms": 0,
+   "len_ms": 1050,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "none",
+   "old_as": {
+    "name": "lose",
+    "gain": 0.6
+   },
+   "target_lufs": -20,
+   "lpf_hz": 8500,
+   "name": "draw",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "画面のなぞる（選んでいる所が変わる）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "なぞる = マウスの下の枠が変わった",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 40,
+   "rate_hz": 10,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "hud",
+   "target_lufs": -30,
+   "lpf_hz": 10000,
+   "name": "ui_move",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "画面の決定",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "画面の決定（Enter・数字・クリック）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 120,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "hud",
+   "target_lufs": -24,
+   "lpf_hz": 10000,
+   "name": "confirm",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "画面の戻る",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "画面の戻る（Esc・戻るの枠）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 140,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 2,
+   "lang": "hud",
+   "old_as": {
+    "name": "confirm",
+    "gain": 0.6
+   },
+   "target_lufs": -25,
+   "lpf_hz": 10000,
+   "name": "ui_back",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "値を変える（設定・bot の強さ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "値を変えた（設定の + / −・bot の強さ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 40,
+   "rate_hz": 8,
+   "jitter": {
+    "pitch_pct": 2,
+    "vol_db": 0.5
+   },
+   "max_conc": 2,
+   "lang": "hud",
+   "old_as": {
+    "name": "confirm",
+    "gain": 0.5
+   },
+   "target_lufs": -27,
+   "lpf_hz": 10000,
+   "name": "ui_tick",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "開く（Tab の得点表・抜ける確かめ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "開く（Tab の得点表を出した・抜ける確かめを出した）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 140,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "hud",
+   "old_as": {
+    "name": "confirm",
+    "gain": 0.6
+   },
+   "target_lufs": -25,
+   "lpf_hz": 6000,
+   "name": "ui_open",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  },
+  {
+   "label": "使えない（再使用中・封印中・EN 切れ）",
+   "cat": 0,
+   "group": "ui",
+   "pri": 4,
+   "event": "使えないキーを押した（再使用中・封印中・麻痺中・EN 切れ）",
+   "head_ms": 0,
+   "windup_ms": 0,
+   "len_ms": 160,
+   "rate_hz": 4,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "max_conc": 1,
+   "lang": "hud",
+   "target_lufs": -24,
+   "lpf_hz": 9000,
+   "name": "ui_deny",
+   "variants": 1,
+   "pick": null,
+   "cands": {},
+   "pick_why": "",
+   "open": ""
+  }
+ ]
+}
