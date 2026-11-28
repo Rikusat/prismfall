@@ -1309,13 +1309,13 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 		const AXGearCCGameState* GSab = AXGearCCGameState::Get(W);
 		if (GSab && GSab->MatchStartTime >= 0.f)
 		{
-			if (BaseSet < 0) { BaseSet = FMath::Clamp(GXGearCCSfxSet, 0, 2); }   // 音の第 2 段: 口 2 で始めた = 2 ↔ 0（口 1 = 1 ↔ 0・口 0 = 0 ↔ 1 = 前と同じ）
+			if (BaseSet < 0) { BaseSet = FMath::Clamp(GXGearCCSfxSet, 0, 3); }   // 音の第 2 段: 口 2 で始めた = 2 ↔ 0（口 1 = 1 ↔ 0・口 0 = 0 ↔ 1 = 前と同じ）/ 音の第 3 段: 口 3 で始めた = 3 ↔ 2（前の既定と比べる）
 			const int32 Ph = FMath::FloorToInt(GSab->Elapsed() / float(GXGearCCSfxABSec)) % 2;
-			GXGearCCSfxSet = (Ph == 0) ? BaseSet : (BaseSet == 0 ? 1 : 0);
+			GXGearCCSfxSet = (Ph == 0) ? BaseSet : (BaseSet == 3 ? 2 : (BaseSet == 0 ? 1 : 0));
 			if (GXGearCCSfxSet != PrevSet)
 			{
 				PrevSet = GXGearCCSfxSet;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 試合の時計 %.1f 秒・世界の時刻 %.3f → xgear.CCSfxSet %d（%s）"), GSab->Elapsed(), W->GetTimeSeconds(), GXGearCCSfxSet, GXGearCCSfxSet ? TEXT("新") : TEXT("前"));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 試合の時計 %.1f 秒・世界の時刻 %.3f → xgear.CCSfxSet %d（%s）"), GSab->Elapsed(), W->GetTimeSeconds(), GXGearCCSfxSet, (GXGearCCSfxSet == BaseSet && BaseSet != 0) ? TEXT("新") : TEXT("前"));
 			}
 		}
 	}

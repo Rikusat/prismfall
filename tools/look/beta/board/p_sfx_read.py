@@ -22,10 +22,14 @@ for ln in io.open(os.path.join(D, "ue.log"), encoding="utf-8", errors="replace")
     t_last = t
     if t_csv is None and "LogCsvProfiler" in ln and "Capture started" in ln: t_csv = t
     m = re.search(r"\[CC-SOUND-PERF\] 試合の時計 ([0-9.]+) 秒.*?xgear\.CCSfxSet (\d)", ln)
-    if m: tog.append((t, 1 if int(m.group(2)) != 0 else 0, float(m.group(1))))   # 音の第 2 段: 口 2（第 2 段）も「新」の相に数える
+    if m: tog.append((t, int(m.group(2)), float(m.group(1))))   # 口の値のまま（下で 新 = 大きい方・前 = 小さい方 に直す = 音の第 3 段の 3 ↔ 2 も読む）
     if "[CC-SOUND-PERF] 新しい音の資産のメモリ" in ln: mem.append(ln.strip()[ln.find("[CC-SOUND-PERF]"):][:220])
 if t_csv is None or not tog:
     print("🔴 時刻合わせの行が無い（Capture started %s・入れ替え %d 行）" % (t_csv, len(tog))); sys.exit(1)
+vals_seen = sorted({v for _, v, _ in tog})
+NEWV, OLDV = vals_seen[-1], vals_seen[0]
+print("[SFX-PERF] 口 新 = xgear.CCSfxSet %d・前 = %d（入れ替えで見た値 %s）" % (NEWV, OLDV, vals_seen))
+tog = [(t, 1 if v == NEWV else 0, mt) for t, v, mt in tog]
 C = sorted(glob.glob(os.path.join(D, "*.csv")))[-1]
 rows = list(csv.reader(io.open(C, encoding="utf-8", errors="replace")))
 H = rows[0]
