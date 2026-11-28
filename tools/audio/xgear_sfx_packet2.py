@@ -7,7 +7,7 @@
   items.md   番号・音の種類（出来事と連射の速さ = 役の名前は出す・版は出さない）・数（段 = ファイルのまま / 形 = −20 LUFS に揃えた）
   trains.md  連射する音の、役の速さで並べた数
   sets.md    組 P・組 Q（第 1 段の一式 / 第 2 段の一式・どちらがどちらかは書かない）の、音どうしの段（W5・W6・W7）と試合の混ぜ直し（W11・W12）
-  sheet_*.png 種類ごとの画（波形・スペクトログラム 30 Hz〜16 kHz・300 Hz より下の 10 ms の流れ）
+  sheet_*.png 種類ごとの画（波形・スペクトログラム・10 ms の大きさの流れ = 第 1 段の道具の画・番号は items.md と同じ）
   CRITERIA2.md・CRITERIA1.md（第 1 段の守りの基準）・events.md（出来事の表）
 """
 import argparse
@@ -97,43 +97,9 @@ def raw_as(src, fs_want, len_ms, lufs):
 
 
 def sheet(path, items, title):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from scipy.signal import spectrogram
-    n = len(items)
-    cols = 4
-    rows = int(math.ceil(n / cols))
-    fig, axs = plt.subplots(rows * 3, cols, figsize=(cols * 4.2, rows * 4.6), squeeze=False, gridspec_kw={"height_ratios": [1.0, 1.6, 0.9] * rows})
-    for a_ in axs.ravel():
-        a_.axis("off")
-    for i, (sid, kind, y, fs) in enumerate(items):
-        r, c = divmod(i, cols)
-        t = np.arange(len(y)) / fs * 1000
-        a0, a1, a2 = axs[r * 3][c], axs[r * 3 + 1][c], axs[r * 3 + 2][c]
-        for a_ in (a0, a1, a2):
-            a_.axis("on")
-        a0.plot(t, y, lw=0.5, color="#222")
-        a0.set_ylim(-1, 1); a0.set_xlim(0, max(t[-1], 100)); a0.set_title("%s  %.0f ms" % (sid, t[-1]), fontsize=9); a0.tick_params(labelsize=6)
-        f, tt, S = spectrogram(np.concatenate([y, np.zeros(512)]), fs=fs, nperseg=1024, noverlap=896)
-        S = 10 * np.log10(S + 1e-14)
-        keep = f >= 30
-        a1.pcolormesh(tt * 1000, f[keep], S[keep], vmin=S.max() - 70, vmax=S.max(), shading="auto", cmap="magma")
-        a1.set_yscale("log"); a1.set_ylim(30, 16000); a1.set_xlim(0, max(t[-1], 100)); a1.tick_params(labelsize=6)
-        a1.axhline(300, color="w", lw=0.4, ls=":")
-        pad = int(0.25 * fs)
-        low = W.band(y, fs, None, 300)[pad:pad + len(y)]
-        fl = 20 * np.log10(np.maximum(W.rms_flow(low, fs, 0.010), 1e-5))
-        fa = 20 * np.log10(np.maximum(W.rms_flow(y, fs, 0.010), 1e-5))
-        a2.plot(np.arange(len(fa)) * 10, fa, lw=0.8, color="#888", label="all")
-        a2.plot(np.arange(len(fl)) * 10, fl, lw=1.0, color="#c22", label="<300Hz")
-        a2.set_ylim(-70, 0); a2.set_xlim(0, max(t[-1], 100)); a2.tick_params(labelsize=6)
-        if i == 0:
-            a2.legend(fontsize=6, loc="upper right")
-    fig.suptitle(title, fontsize=11)
-    fig.tight_layout()
-    fig.savefig(path, dpi=70)
-    plt.close(fig)
+    """種類ごとの画 = 第 1 段の道具の画（xgear_sfx_analyze.sheet = 波形・スペクトログラム・10 ms の大きさの流れ・PIL）。matplotlib はこの PC に無い。"""
+    import xgear_sfx_analyze as A
+    A.sheet([(y, fs, sid, sub) for sid, sub, y, fs in items], path, cols=3)
 
 
 def fmt(v):
@@ -249,8 +215,9 @@ def main():
     if not a.no_sheets:
         for g, gl in CLASS.items():
             its = sorted([it for it in items if it["group"] == g], key=lambda it: (it["kind"], it["id"]))
-            for k in range(0, len(its), 16):
-                sheet(os.path.join(pk, "sheet_%s_%d.png" % (g, k // 16 + 1)), [("%s %s" % (it["id"], it["kind"][:14]), it["kind"], it["y"], it["fs"]) for it in its[k:k + 16]], "%s（%d）" % (gl, k // 16 + 1))
+            for k in range(0, len(its), 12):
+                sheet(os.path.join(pk, "sheet_%s_%d.png" % (g, k // 12 + 1)),
+                      [(it["id"], "%.0f ms  low<300Hz %.1f dBFS  rate %s" % (1000.0 * len(it["y"]) / it["fs"], W.measure(J.norm(it["y"], it["fs"]), it["fs"])["low_db"], it["rate"] or "-"), it["y"], it["fs"]) for it in its[k:k + 12]], "")
     json.dump(key, open(os.path.join(base, "key.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("[SFX2-PACKET] %s: 音 %d（第 2 段 %d・第 1 段 %d・陰性対照 %d・陽性対照 %d）→ %s" % (a.round, len(items), sum(1 for i in items if i["ver"] == "s2"), sum(1 for i in items if i["ver"] == "s1"),
                                                                            sum(1 for i in items if i["ver"] == "ctl"), sum(1 for i in items if i["ver"] == "pos"), os.path.relpath(pk, ROOT)))
