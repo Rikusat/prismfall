@@ -18,6 +18,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BASE = os.path.join(ROOT, "tools", "look", "beta", "sfx2")
 FLAT = 0.3
@@ -57,6 +58,29 @@ def load(rn):
     return {"round": rn, "meta": M, "roles": roles, "machine": mach}
 
 
+def ruler_free(prev, cur):
+    """参考（止める決まりには使わない）= 前のラウンドの採点の後に直した音の点の動き − 直していない音（音は同じ = 物差しのぶれ）の点の動き。
+    直した音 = 設計の断片の r<N>_fix（第 2 ラウンドの直しから。第 1 ラウンドの直しは札が無い = 出さない）。"""
+    import glob
+    try:
+        import xgear_sfx_drift2 as D
+        A, B = D.scores(prev), D.scores(cur)
+    except Exception:  # noqa: BLE001
+        return None
+    tag = "%s_fix" % prev
+    fixed = set()
+    for p in glob.glob(os.path.join(ROOT, "data", "audio", "specs2_parts", "*.json")):
+        fixed |= {s["name"] for s in json.load(open(p, encoding="utf-8"))["sounds"] if s.get(tag)}
+    if not fixed:
+        return None
+    d = [(B[k][0] - A[k][0], k[0]) for k in A if k[1] == "s2" and k in B]
+    df = [x for x, n in d if n in fixed]
+    dn = [x for x, n in d if n not in fixed]
+    if not df or not dn:
+        return None
+    return sum(df) / len(df) - sum(dn) / len(dn), len(df), sum(dn) / len(dn)
+
+
 def mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
@@ -73,8 +97,8 @@ def main():
     L = ["# 批評のラウンドの表 — 音の第 2 段", "",
          "- 生の平均 = 第 2 段の音の点の平均（役 3 体の平均）/ 差 = 第 2 段の平均 − 第 1 段の平均（第 1 段の 32 個は毎ラウンド同じ音 = 物差しの錨）。点は 1〜10・陰性対照は平均に入れない・陽性対照は別の列。",
          "- 止める = 2 ラウンド続けて「機械の不合格の減り < 2」かつ「生の平均」と「差」の両方が横ばい（🔴 横ばい = 上がりも下がりも %.1f 未満と読む）。割れたら もう 1 ラウンド（Ric 2026-11-28）。" % FLAT, "",
-         "| ラウンド | 批評役のモデル | 写し | 種 | 陰性対照 | 機械の不合格 | 生の平均 A / B / C → 3 体 | 第 1 段 A / B / C → 3 体 | 差 → 3 体 | 陽性対照 → 3 体 | 生の上がり | 差の上がり | 横ばい |",
-         "|---|---|---|---:|---|---:|---|---|---|---|---:|---:|---|"]
+         "| ラウンド | 批評役のモデル | 写し | 種 | 陰性対照 | 機械の不合格 | 生の平均 A / B / C → 3 体 | 第 1 段 A / B / C → 3 体 | 差 → 3 体 | 陽性対照 → 3 体 | 生の上がり | 差の上がり | 横ばい | 参考: 直した − 直していない（物差しのぶれを消した上がり）|",
+         "|---|---|---|---:|---|---:|---|---|---|---|---:|---:|---|---|"]
     prev, flat_run, rows = None, 0, []
     for x in R:
         M, rl = x["meta"], x["roles"]
@@ -94,13 +118,15 @@ def main():
         sg = lambda v: "—" if v is None else "%+.2f" % v  # noqa: E731
         per = lambda k: " / ".join(f(rl[r][k]) if r in rl else "—" for r in ("A", "B", "C"))  # noqa: E731
         gaps = " / ".join(f((rl[r]["s2"] - rl[r]["s1"]) if r in rl and rl[r]["s2"] is not None and rl[r]["s1"] is not None else None) for r in ("A", "B", "C"))
-        L.append("| %s | %s | %s | %s | %s | %s | %s → **%s** | %s → %s | %s → **%s** | %s | %s | %s | %s |" % (
+        rf = ruler_free(prev["round"], x["round"]) if prev else None
+        rft = "—" if rf is None else "%+.2f（直した %d 個・直していない音の動き %+.2f）" % rf
+        L.append("| %s | %s | %s | %s | %s | %s | %s → **%s** | %s → %s | %s → **%s** | %s | %s | %s | %s | %s |" % (
             x["round"], M.get("critic_model", "—"), "手がかり除く" if M.get("sanitized") else "🔴 手がかり在り", M.get("seed", "—"),
             "・".join("%s %d/%d%s" % (r, len(rl[r]["hit"]), rl[r]["n_mine"], "" if rl[r]["use"] else "🔴") for r in ("A", "B", "C") if r in rl),
             "—" if x["machine"] is None else x["machine"], per("s2"), f(s2), per("s1"), f(s1), gaps, f(gap), f(pos), sg(d_raw), sg(d_gap),
-            "—" if flat is None else ("✅ 横ばい" if flat else "✗")))
+            "—" if flat is None else ("✅ 横ばい" if flat else "✗"), rft))
         rows.append({"round": x["round"], "s2": s2, "s1": s1, "gap": gap, "d_raw": d_raw, "d_gap": d_gap, "flat": flat})
-        prev = {"s2": s2, "gap": gap, "mach": x["machine"], "ok": ok_ctl}
+        prev = {"s2": s2, "gap": gap, "mach": x["machine"], "ok": ok_ctl, "round": x["round"]}
     last = rows[-1]
     if flat_run >= 2:
         verdict = "🔶 止める（2 ラウンド続けて両方が横ばい）→ 敵対役 1 体へ"
