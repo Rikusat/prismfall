@@ -61,6 +61,10 @@ def main():
     ap.add_argument("--explain", type=int, default=0, help="いちばん悪い N 回について、窓の中のほかの音の上位を出す")
     ap.add_argument("--preduck", default="", help="試し: 名前=秒（\"ray_land=0.15\"）= その音が鳴る この秒前から ほか全部を下げ始める（UE の xgear.CCSfxPreDuck と同じ形 = 着弾の時刻はコードで先に分かる）")
     ap.add_argument("--imp-duck", default="", help="試し: 大事な音どうしの順（\"killed:0.5:0.6,ult:0.5:0.25\" = 倒されたが鳴ったら 0.6 秒 下の大事な音を ×0.5 / 敵の奥の手が鳴ったら 0.25 秒 自分の被弾を ×0.5）。段 = 倒された 3 > 敵の奥の手・取られた 2 > 自分の被弾 1")
+    ap.add_argument("--hit-merge", type=float, default=0.0, help="試し: 同じ原因の音を 2 つ鳴らさない = 近い敵の奥の手（距離の掛け ≥ --hit-merge-dg）が鳴ってから この秒の間に始まる自分の被弾を鳴らさない（UE の xgear.CCSfxHitMerge と同じ形）")
+    ap.add_argument("--hit-merge-dg", type=float, default=0.9)
+    ap.add_argument("--hit-burst", default="", help="試し: 被弾の束 = \"窓秒:1 発ごとの dB:床 dB\"（\"1.0:1.5:6\" = 1 秒の内の 3 発目から 1.5 dB ずつ下げ、−6 dB で止める・UE の xgear.CCSfxHitBurst と同じ形）")
+    ap.add_argument("--death-cut", action="store_true", help="試し: 倒されたが鳴ったら、その時に鳴っている自分の被弾を止める（0.03 秒で消す）")
     ap.add_argument("--only-important", action="store_true", help="天井の診断: 大事な音だけで混ぜ直す（いつもの音と環境を 0）= この出来事の列で大事な音どうしの重なりだけが残る = C7 ② の届きうる上限")
     ap.add_argument("--gain", default="", help="試し: 音ごとの大きさの上げ下げ dB（\"hit_taken=+3,shot_*=-2\" = 末尾 * は前方一致）")
     a = ap.parse_args()
@@ -74,8 +78,24 @@ def main():
             vol, dg = float(m.group(3)), float(m.group(4))
             if a.imp_floor > 0 and m.group(2) in IMPORTANT and 0.0 < dg < a.imp_floor:
                 vol = vol / dg * a.imp_floor   # 距離の掛けの下限（記録した音量は前の掛けで割ってから下限を掛ける）
-            evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": vol, "pitch": float(m.group(5)), "start": float(m.group(7))})
+            evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": vol, "pitch": float(m.group(5)), "start": float(m.group(7)), "dg": dg})
     evs = [e for e in evs if e["t"] >= 0]
+    if a.hit_merge > 0:
+        ULTS = {"impact", "anchor_field", "recovery_field", "ray_land", "mirage"}
+        ut = [e["t"] for e in evs if e["name"] in ULTS and e["dg"] >= a.hit_merge_dg]
+        n0 = len(evs)
+        evs = [e for e in evs if not (e["name"] == "hit_taken" and any(0.0 <= e["t"] - u < a.hit_merge for u in ut))]
+        print(f"[SFX-REMIX] 同じ原因の被弾を鳴らさない: {n0 - len(evs)} 回（近い奥の手 {len(ut)} 回の {a.hit_merge} 秒の内）")
+    if a.hit_burst:
+        wsec, step, floor_ = (float(x) for x in a.hit_burst.split(":"))
+        hits = []
+        for e in evs:
+            if e["name"] == "hit_taken":
+                hits = [h for h in hits if e["t"] - h < wsec]
+                k_ = len(hits)   # この発より前の、窓の内の被弾の数
+                if k_ >= 2:
+                    e["vol"] *= 10 ** (-min(floor_, step * (k_ - 1)) / 20)
+                hits.append(e["t"])
     if a.only_important:
         evs = [e for e in evs if e["name"] in IMPORTANT]
     if not evs:
@@ -131,6 +151,7 @@ def main():
             for tr in (1, 2):
                 if tr < TIER[e["name"]]:
                     tierduck[tr][s0:s0 + k0] = np.minimum(tierduck[tr][s0:s0 + k0], gg)
+    death_t = sorted(e["t"] for e in evs if e["name"] == "killed") if a.death_cut else []
     mix = np.zeros(n)
     by_name = {}   # 🔴 「その音」= 同じ名前の音（窓の中の連なり = 撃たれ続けている間の被弾の音どうしは隠し合わない）
     contribs = []
@@ -146,6 +167,11 @@ def main():
             z = z * duck[s:s + len(z)]
         elif IDK and TIER.get(e["name"], 3) < 3:
             z = z * tierduck[TIER[e["name"]]][s:s + len(z)]
+        if death_t and e["name"] == "hit_taken":
+            dt_ = next((d_ for d_ in death_t if d_ >= e["t"]), None)
+            if dt_ is not None and dt_ - e["t"] < len(z) / FS:
+                c0 = int((dt_ - e["t"]) * FS); fz = int(0.03 * FS)
+                z = z.copy(); z[c0:c0 + fz] *= np.linspace(1, 0, len(z[c0:c0 + fz])); z[c0 + fz:] = 0.0
         mix[s:s + len(z)] += z
         e["_s"], e["_z"] = s, z
         if e["name"] in IMPORTANT:

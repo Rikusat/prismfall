@@ -1333,7 +1333,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	const float Bm = Me->Move ? Me->Move->BoostMeter : Me->NetOwn.BoostMeter;   // 🔴 監査 段 6 C-2: 手元の運動（NetOwn は親 = Standalone では書かれない）
 	if (SndPrevBoost >= 0.f && Bm < SndPrevBoost - 0.0005f)
 	{
-		if (Now - SndBoostT > 0.5f) { Play(EId::Boost); }
+		if (Now - SndBoostT > 0.5f && Now - SndBoostPlayT >= XGearCCSound::BoostGap()) { Play(EId::Boost); SndBoostPlayT = Now; }   // 連打で同じ音を繰り返さない（敵対役の指摘）
 		SndBoostT = Now;
 	}
 	SndPrevBoost = Bm;
@@ -1362,7 +1362,11 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if (GS && Me->MaxHP > 0.f)
 	{
 		const int32 Mine = Me->Team;
-		if (GS->CoreCapTeam == Mine && FMath::FloorToInt(GS->CoreProgress * 10.f) > FMath::FloorToInt(SndPrevCoreProg * 10.f)) { Play(EId::CapTick); }
+		if (GS->CoreCapTeam == Mine && FMath::FloorToInt(GS->CoreProgress * 10.f) > FMath::FloorToInt(SndPrevCoreProg * 10.f))
+		{
+			const int32 Step = FMath::Clamp(FMath::FloorToInt(GS->CoreProgress * 10.f), 1, 10);   // 10% ごとの段 = 進みを耳で読む（R-3・敵対役の指摘）
+			Play(EId::CapTick, 1.f, nullptr, FOld::Same(), 0.f, FMath::Pow(2.f, XGearCCSound::CapTickRise() * float(Step - 1) / 12.f));
+		}
 		SndPrevCoreProg = GS->CoreProgress;
 		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
 		{
@@ -1376,7 +1380,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (SndPrevSub[k] != -2 && SubNow[k] != SndPrevSub[k])
 			{
 				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); }
-				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.7f); }
+				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.85f); }   // 大事な音 = サブ拠点でも撃ち合いの束に負けない（敵対役の指摘 = 0.7 で −3.1 dB）
 			}
 			SndPrevSub[k] = SubNow[k];
 		}

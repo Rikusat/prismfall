@@ -51,7 +51,9 @@ namespace XGearCCSound
 	bool IsLoop(EId Id);               // ループの音（一発の口では鳴らさない）
 	bool IsNew();                      // xgear.CCSfxSet != 0
 	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
-	void Play(EId Id, float Gain = 1.f, const FVector* At = nullptr, FOld Old = FOld::Same(), float StartSec = 0.f);
+	float CapTickRise();   // xgear.CCSfxCapTickRise（半音 / 10%）
+	float BoostGap();      // xgear.CCSfxBoostGap（秒）
+	void Play(EId Id, float Gain = 1.f, const FVector* At = nullptr, FOld Old = FOld::Same(), float StartSec = 0.f, float PitchMul = 1.f);   // PitchMul = 揺らしに掛ける高さ（制圧の刻みを進みで上げる = 敵対役の指摘）
 	void SetSink(UXGearCCSfxSynth* S);
 	/** 毎フレーム（HUD）: 頭の遅らせ・ループ（環境・飛行・灯）・世界の出来事（他の機体の技・壁・橋・灯）・聴き比べ・録音 */
 	void Tick(UWorld* W, AXGearCCPawn* Me, float Dt);

@@ -179,6 +179,14 @@ def post(y, fs, spec, defaults=None):
                     y[i:i + m] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, m))
                 run = 0
             i += 1
+    if P.get("exciter"):
+        # 倍音を足す（敵対役の指摘 = 250 Hz〜2 kHz に 96〜100% 詰まった「中だけの純音の箱」）= 軽く飽和させた写しの 2 kHz より上だけを、元の音に足す（雑音は足さない）
+        E = P["exciter"] if isinstance(P["exciter"], dict) else {}
+        pk = float(np.max(np.abs(y))) + 1e-12
+        z = np.tanh(float(E.get("drive", 4.0)) * y / pk)
+        sos_e = butter(2, float(E.get("hpf_hz", 2000)), btype="high", fs=fs, output="sos")
+        z = sosfilt(sos_e, np.concatenate([z, z]))[len(z):] if loop else sosfilt(sos_e, z)
+        y = y + float(E.get("gain", 0.2)) * pk * z
     if not loop and float(P.get("fade_in_ms", 0) or 0) > 0:
         # 頭を柔らかく（光とエネルギーの言葉 = 立ち上がり ≥ 15 ms）= 上り半分の余弦
         k = max(1, int(float(P["fade_in_ms"]) / 1000 * fs))
@@ -199,6 +207,24 @@ def post(y, fs, spec, defaults=None):
     if not loop and len(y) > int(0.006 * fs):
         n = int(0.005 * fs)
         y[-n:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, n)))   # 尻を 5 ms で 0 へ（切れ = プチ音を作らない）
+    if not loop and float(P.get("release_ms", 0) or 0) > 0:
+        # 🔴 大きさを合わせる前に掛ける（後に掛けると短い音が目標より 1.2 LU 下がった = 敵対役のラウンドで見つけた）。尻の消えを長くする（第 4 ラウンドの批評 B = 倍音が明るいまま縦に終わる音）= 最後の release_ms を余弦で 0 へ（release_auto より先・長い方が勝つ）
+        m = min(len(y) - 1, int(float(P["release_ms"]) / 1000 * fs))
+        y = y.copy()
+        y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
+        release_fix = m / fs
+    if not loop and P.get("release_auto", False):
+        # 尻の消え方（第 2 ラウンドの批評 B）= 最後の 20 ms がまだ大きい（最大の 10 ms より −30 dB を越える）音は、長さの 15%（40〜150 ms）で余弦の消えを付ける = 数 ms で止めて「切った」に聞こえるのを防ぐ
+        h = max(1, int(0.01 * fs))
+        nn = len(y) // h
+        if nn >= 4:
+            emax = float(np.sqrt(np.mean(y[: nn * h].reshape(nn, h) ** 2, axis=1)).max()) + 1e-12
+            elast = float(np.sqrt(np.mean(y[-2 * h:] ** 2))) + 1e-12
+            if 20 * math.log10(elast / emax) > -30.0:
+                m = int(min(0.150, max(min(0.040, 0.30 * len(y) / fs), 0.15 * len(y) / fs)) * fs)   # 短い音（50 ms）では 30% まで = 大半を削らない
+                y = y.copy()
+                y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
+                release_fix = m / fs
     if loop and float(P.get("seam_xfade_ms", 0) or 0) > 0:
         # ループのつなぎ目 = 尻の N ms を頭の N ms へ等しい力で重ねて輪を閉じる（長さは N ms 短くなる）
         k = int(float(P["seam_xfade_ms"]) / 1000 * fs)
@@ -232,24 +258,6 @@ def post(y, fs, spec, defaults=None):
         short = tp - ceil
         y = y * (10 ** (-short / 20))
     tail_fix = 0.0
-    if not loop and float(P.get("release_ms", 0) or 0) > 0:
-        # 尻の消えを長くする（第 4 ラウンドの批評 B = 倍音が明るいまま縦に終わる音）= 最後の release_ms を余弦で 0 へ（release_auto より先・長い方が勝つ）
-        m = min(len(y) - 1, int(float(P["release_ms"]) / 1000 * fs))
-        y = y.copy()
-        y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
-        release_fix = m / fs
-    if not loop and P.get("release_auto", False):
-        # 尻の消え方（第 2 ラウンドの批評 B）= 最後の 20 ms がまだ大きい（最大の 10 ms より −30 dB を越える）音は、長さの 15%（40〜150 ms）で余弦の消えを付ける = 数 ms で止めて「切った」に聞こえるのを防ぐ
-        h = max(1, int(0.01 * fs))
-        nn = len(y) // h
-        if nn >= 4:
-            emax = float(np.sqrt(np.mean(y[: nn * h].reshape(nn, h) ** 2, axis=1)).max()) + 1e-12
-            elast = float(np.sqrt(np.mean(y[-2 * h:] ** 2))) + 1e-12
-            if 20 * math.log10(elast / emax) > -30.0:
-                m = int(min(0.150, max(0.040, 0.15 * len(y) / fs)) * fs)
-                y = y.copy()
-                y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
-                release_fix = m / fs
     if not loop and P.get("tail_quiet", False):
         # 尻を必ず静かに終える = 最後の 2 ms ≤ −62 dBFS（余韻の形は残す = 必要な分だけ長い山形の消え）
         n2 = max(1, int(0.002 * fs))
@@ -287,7 +295,19 @@ def resolve_design(spec):
             base = {"len": (ln or 0), "windup": wu, "main": (ln or 0) - wu, "pre": pre, "rest": (ln or 0) - pre}[m.group(1)] / 1000.0
             return round(base * float(m.group(2) or 1.0), 4)
         return o
-    return sub(spec["design"])
+    d = sub(spec["design"])
+    # 🔴 途中で終わる層の消え（敵対役の指摘 = 「層の段」8 個・「4 kHz より上の層が途中で縦に切れる」）:
+    #   長さ（durationSec）が決まっていて、音の終わりより 50 ms 以上前に終わる層に、終わりの 60 ms（層の長さの 1/3 まで）の消えを付ける。
+    #   消え（envelope）の指定がある層・音の最後まで続く層・ループは触らない。設計の "no_auto_fade": true で切れる（試すとき）。
+    if ln and not spec.get("loop") and not spec.get("no_auto_fade"):
+        total = ln / 1000.0
+        for l in d.get("layers", []):
+            dur = l.get("durationSec")
+            off = float(l.get("offsetSec", 0) or 0)
+            if isinstance(dur, (int, float)) and "envelope" not in l and off + float(dur) < total - 0.05 and float(dur) >= 0.03:
+                f = min(0.06, float(dur) / 3.0)
+                l["envelope"] = [[0.0, 1.0], [round(float(dur) - f, 4), 1.0], [round(float(dur), 4), 0.0]]
+    return d
 
 
 def render_one(spec, node, lumina, tmp):

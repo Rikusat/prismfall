@@ -61,6 +61,17 @@ static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXG
 static float GXGearCCSfxImpFloor = 0.8f;   // 第 4 ラウンドの批評 A（遠い奥の手が自機の技より +0.5〜+1.7 LU しか残らない）で 0.7 → 0.8 /   // 第 2 ラウンドの批評 A（遠い奥の手が単独でも埋もれた = 音量 0.31〜0.32）で 0.4 → 0.5・第 3 ラウンドの批評 A（遠いレイがいつもの音より −2.5 LU）で 0.7
 static FAutoConsoleVariableRef CVarXGearCCSfxImpFloor(TEXT("xgear.CCSfxImpFloor"), GXGearCCSfxImpFloor,
 	TEXT("β 音（第 1 ラウンドの批評 A の指摘）: 大事な音（敵の奥の手ほか）の距離の掛けの下限 = 遠 m の内ならこの値より小さくしない（0 = 下限なし = 前の作り）。既定 0.8（第 2 ラウンドで 0.4 → 0.5・第 3 ラウンドで 0.7・第 4 ラウンドで 0.8）"));
+static float GXGearCCSfxHitMerge = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCSfxHitMerge(TEXT("xgear.CCSfxHitMerge"), GXGearCCSfxHitMerge,
+	TEXT("β 音（敵対役・批評 A の指摘 = 同じ原因の音を 2 つ鳴らさない）: 近い敵の奥の手（位置のある大事な音・距離の掛け ≥ 0.9）が鳴ってから この秒の間は、自分の被弾の音を鳴らさない（奥の手の音が当たったことを言う）。0 = 切（前の作り）。既定 0.5"));
+static float GXGearCCSfxBoostGap = 1.2f;
+static FAutoConsoleVariableRef CVarXGearCCSfxBoostGap(TEXT("xgear.CCSfxBoostGap"), GXGearCCSfxBoostGap,
+	TEXT("β 音（敵対役の指摘 = ブーストが 0.61 秒ごとに 28 回）: ブーストの音を鳴らしてから この秒の間は、もう一度鳴らさない。0 = 前の作り（0.5 秒の止まりのたび）。既定 1.2"));
+static float GXGearCCSfxCapTickRise = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCSfxCapTickRise(TEXT("xgear.CCSfxCapTickRise"), GXGearCCSfxCapTickRise,
+	TEXT("β 音（敵対役の指摘 = 10% ごとに同じ高さ = 進みが耳で読めない）: 制圧の刻みを 10% ごとに この半音ずつ上げる（100% で 9 段）。0 = 同じ高さ（前の作り）。既定 0.5"));
+float XGearCCSound::CapTickRise() { return GXGearCCSfxCapTickRise; }
+float XGearCCSound::BoostGap() { return GXGearCCSfxBoostGap; }
 static float GXGearCCSfxDuck = 0.4f;
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
 	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));
@@ -152,7 +163,7 @@ namespace
 	double GLastOwn[NSnd];
 	bool bGInit = false;
 	FRandomStream GRng(0x5F3759DF);   // 🔴 試合の乱数（FMath::Rand）と別 = 同じ種の試合の一致を崩さない
-	struct FDelayed { int32 Id; float Gain; bool bPos; FVector Pos; float StartSec; double Due; };
+	struct FDelayed { int32 Id; float Gain; bool bPos; FVector Pos; float StartSec; double Due; float PitchMul = 1.f; };
 	TArray<FDelayed> GDelayedQ;
 	struct FActive { int32 Id; double End; uint8 Pri; };
 	TArray<FActive> GActive;
@@ -265,7 +276,9 @@ namespace
 	}
 
 	/** 新しい音をいま鳴らす（頭の遅らせは呼ぶ側で済んでいる）。返り = 鳴らしたか */
-	bool PlayNewNow(UWorld* W, UXGearCCSfxSynth* S, int32 i, float Gain, const FVector* At, float StartSec, const TCHAR* Why)
+	double GLastNearUlt = -99.0;   // 近い敵の奥の手が鳴った時刻（同じ原因の被弾を鳴らさない）
+	int32 GMerged = 0;
+	bool PlayNewNow(UWorld* W, UXGearCCSfxSynth* S, int32 i, float Gain, const FVector* At, float StartSec, const TCHAR* Why, float PitchMul = 1.f)
 	{
 		USoundWave* Wv = (S && S->Waves.IsValidIndex(i)) ? S->Waves[i].Get() : nullptr;
 		if (!Wv)
@@ -286,9 +299,10 @@ namespace
 			if (T.bImp && DistM < Far && GXGearCCSfxImpFloor > 0.f) { Dg = FMath::Max(Dg, FMath::Clamp(GXGearCCSfxImpFloor, 0.f, 1.f)); }   // 大事な音は遠 m の内なら下限まで（敵の奥の手が遠くで消えない）
 			if (Dg < 0.02f) { ++GCulled; return false; }
 		}
+		if (i == int32(XGearCCSound::EId::HitTaken) && GXGearCCSfxHitMerge > 0.f && Now - GLastNearUlt < GXGearCCSfxHitMerge) { ++GMerged; return false; }   // 同じ原因 = 奥の手の音が当たったことを言っている
 		const int32 NAct = ActiveVoices(Now);
 		if (NAct >= GXGearCCSfxMaxVoices && T.Pri >= 3) { ++GDropped; return false; }
-		const float Pitch = 1.f + GRng.FRandRange(-T.PitchPct, T.PitchPct) / 100.f;
+		const float Pitch = (1.f + GRng.FRandRange(-T.PitchPct, T.PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-T.VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
 		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain);
@@ -306,6 +320,7 @@ namespace
 		GActive.Add({ i, Now + FMath::Max(0.05, (double(Wv->Duration) - StartSec) / FMath::Max(0.5f, Pitch)), T.Pri });
 		GMaxVoices = FMath::Max(GMaxVoices, GActive.Num());
 		GLastPlay[i] = Now;
+		if (T.bImp && At && Dg >= 0.9f && i != int32(XGearCCSound::EId::HitTaken) && i != int32(XGearCCSound::EId::RayWarn)) { GLastNearUlt = Now; }   // 位置のある大事な音 = 他の機体の奥の手（自分の奥の手は 2D で鳴らす）
 		++GCount[i];
 		++GCountAsset[i];
 		// 🔴 C7: 大事な音（近い物）= ほか全部の組を下げる（SoundMix・鳴っている途中の音にも効く）。お手本の「山の前後で下地が沈む」と同じ向き
@@ -366,7 +381,7 @@ void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 	ResetWorld();
 }
 
-void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float StartSec)
+void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float StartSec, float PitchMul)
 {
 	InitOnce();
 	const int32 i = int32(Id);
@@ -392,12 +407,12 @@ void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float S
 	const float Head = PV(i, TEXT("head"), GT[i].HeadSec);
 	if (Head > 0.0005f)
 	{
-		FDelayed D; D.Id = i; D.Gain = Gain; D.bPos = (At != nullptr); D.Pos = At ? *At : FVector::ZeroVector; D.StartSec = StartSec; D.Due = W->GetTimeSeconds() + Head;
+		FDelayed D; D.Id = i; D.Gain = Gain; D.bPos = (At != nullptr); D.Pos = At ? *At : FVector::ZeroVector; D.StartSec = StartSec; D.Due = W->GetTimeSeconds() + Head; D.PitchMul = PitchMul;
 		GDelayedQ.Add(D);
 		++GDelayed;
 		return;
 	}
-	PlayNewNow(W, S, i, Gain, At, StartSec, TEXT(""));
+	PlayNewNow(W, S, i, Gain, At, StartSec, TEXT(""), PitchMul);
 }
 
 FVector XGearCCSound::ListenerPos(UWorld* W, const AXGearCCPawn* Me)
@@ -612,7 +627,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 		{
 			const FDelayed D = GDelayedQ[k];
 			GDelayedQ.RemoveAt(k);
-			PlayNewNow(W, S, D.Id, D.Gain, D.bPos ? &D.Pos : nullptr, D.StartSec, TEXT("（頭を遅らせた）"));
+			PlayNewNow(W, S, D.Id, D.Gain, D.bPos ? &D.Pos : nullptr, D.StartSec, TEXT("（頭を遅らせた）"), D.PitchMul);
 		}
 		else { ++k; }
 	}
@@ -666,6 +681,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 	       S ? S->NumLoaded : 0, NSnd, S ? S->NumMissing : 0, GMissingPlays, S ? S->LoadMs : 0.0,
 	       GMaxVoices, GXGearCCSfxMaxVoices, GDropped, GCulled, GDelayed, GLoopStarts, GOldNone, GABMuted, GNoSink, GServer, GOtherShots);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 大事な音で ほか全部を下げた %d 回（xgear.CCSfxDuck %.2f × %.2f 秒・音量 ≥ %.2f）"), Why, GDucks, GXGearCCSfxDuck, GXGearCCSfxDuckSec, GXGearCCSfxDuckMin);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 同じ原因で鳴らさなかった被弾 %d 回（近い敵の奥の手から xgear.CCSfxHitMerge %.2f 秒の内）"), Why, GMerged, GXGearCCSfxHitMerge);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 新しい音ごと｜%s"), Why, *Rows);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 前の音ごと｜%s ｜ 前の合成の最大振幅｜%s"), Why, *RowsOld, *Peaks);
 }

@@ -1,0 +1,902 @@
+{
+ "post_default": {
+  "tail_quiet": true,
+  "release_auto": true,
+  "declick_ms": 2
+ },
+ "sounds": {
+  "killed": {
+   "design": {
+    "layers": [
+     {
+      "id": "jar-shatter-on-tile",
+      "durationSec": 0.44
+     },
+     {
+      "id": "crevasse-ice-break",
+      "durationSec": "$len",
+      "gain": 0.8
+     },
+     {
+      "id": "low-sweep-into-black",
+      "durationSec": "$len",
+      "gain": 0.5
+     }
+    ]
+   },
+   "lpf_hz": 6500,
+   "post": {
+    "limit_max_db": 9
+   }
+  },
+  "ray_land": {
+   "design": {
+    "layers": [
+     {
+      "id": "bright-energy-impact-on-armor",
+      "durationSec": 0.5
+     },
+     {
+      "id": "thunder-isolated-rolling-strike",
+      "durationSec": "$len",
+      "gain": 0.45
+     }
+    ]
+   },
+   "lpf_hz": 8000,
+   "post": {
+    "limit_max_db": 10
+   }
+  },
+  "endgame_warn": {
+   "design": {
+    "layers": [
+     {
+      "id": "panel-advisory-warning-two-hardware-beeps",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -12
+      }
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "tracked": {
+   "design": {
+    "layers": [
+     {
+      "id": "radar-hard-lock-warning-dry-double-burst",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "post": {
+    "declick_ms": 2,
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "fly_low": {
+   "design": {
+    "layers": [
+     {
+      "id": "low-battery-double-beep",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "respawn": {
+   "design": {
+    "layers": [
+     {
+      "id": "atmosphere-status-ready",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "overtime": {
+   "design": {
+    "layers": [
+     {
+      "id": "data-visualization-rising-accent",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "cap_taken": {
+   "design": {
+    "layers": [
+     {
+      "id": "quest-completed-chime",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 4
+      }
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "draw": {
+   "design": {
+    "layers": [
+     {
+      "id": "pocket-device-wake-tone",
+      "fitSec": 0.9,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "slider-detent-tick",
+      "durationSec": 0.08,
+      "gain": 1.413
+     }
+    ]
+   },
+   "post": {
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "beam_repair": {
+   "design": {
+    "layers": [
+     {
+      "id": "healing-spell-bloom",
+      "durationSec": "$len"
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 30,
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "cap_lost": {
+   "design": {
+    "layers": [
+     {
+      "id": "scanner-target-beyond-range",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   },
+   "post": {
+    "trim_head_ms": 10,
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "recovery_field": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 7
+      },
+      "envelope": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        0.05,
+        1.0
+       ],
+       [
+        0.8,
+        1.0
+       ],
+       [
+        0.95,
+        0.0
+       ]
+      ]
+     },
+     {
+      "id": "healing-spell-bloom",
+      "fitSec": 0.6,
+      "gain": 1.0
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 30,
+    "exciter": {
+     "gain": 0.7,
+     "drive": 6.0,
+     "hpf_hz": 2000
+    }
+   }
+  },
+  "crystal_grow": {
+   "design": {
+    "layers": [
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.15,
+      "gain": 0.867
+     },
+     {
+      "id": "glass-edge-title-rise",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.6,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "frost-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "armor_break": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-ignite",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     },
+     {
+      "id": "hitmarker-cloth-and-sharp-tick",
+      "durationSec": 0.09,
+      "gain": 2.455
+     },
+     {
+      "id": "brushed-metal-title-rise",
+      "durationSec": 0.15,
+      "offsetSec": 0.03,
+      "gain": 0.6,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.15,
+        1.0
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "beam_stun": {
+   "design": {
+    "layers": [
+     {
+      "id": "radial-menu-detent-short-tick",
+      "durationSec": 0.06,
+      "macros": {
+       "pitchShift": -5
+      },
+      "gain": 3.362
+     },
+     {
+      "id": "capacitor-charge-up",
+      "durationSec": 0.21,
+      "offsetSec": 0.03,
+      "gain": 0.7,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.21,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 6
+      }
+     },
+     {
+      "id": "tractor-beam-grab",
+      "durationSec": "$rest",
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": 4
+      }
+     }
+    ]
+   }
+  },
+  "road": {
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.207,
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.19,
+      "offsetSec": 0.03,
+      "gain": 0.4,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.19,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 2
+      }
+     },
+     {
+      "id": "portal-unfold",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "scan": {
+   "design": {
+    "layers": [
+     {
+      "id": "hologram-scan-ping",
+      "durationSec": 0.12,
+      "gain": 0.895
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.17,
+      "offsetSec": 0.03,
+      "gain": 0.7,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.17,
+        1.0
+       ]
+      ],
+      "macros": {
+       "pitchShift": 7
+      }
+     },
+     {
+      "id": "hologram-scan-ping",
+      "fitSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   },
+   "post": {
+    "fade_in_ms": 28
+   }
+  },
+  "decoy_out": {
+   "design": {
+    "layers": [
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": 0.12,
+      "gain": 0.9
+     },
+     {
+      "id": "celluloid-title-rise",
+      "durationSec": 0.23,
+      "offsetSec": 0.03,
+      "gain": 0.6,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.23,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "shadow-spell-cast",
+      "durationSec": "$rest",
+      "offsetSec": "$pre",
+      "macros": {
+       "pitchShift": -2
+      }
+     }
+    ]
+   }
+  },
+  "jam_pulse": {
+   "design": {
+    "layers": [
+     {
+      "id": "electrical-arc-snap",
+      "durationSec": 0.12,
+      "gain": 0.5
+     },
+     {
+      "id": "electrical-arc-loop",
+      "durationSec": 0.185,
+      "offsetSec": 0.03,
+      "gain": 0.5,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.185,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "decommissioned-conduit-arc",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "cloak_on": {
+   "design": {
+    "layers": [
+     {
+      "id": "settings-focus-felt-tick",
+      "durationSec": 0.055,
+      "macros": {
+       "pitchShift": 3
+      },
+      "gain": 1.185
+     },
+     {
+      "id": "silk-title-rise",
+      "durationSec": 0.2,
+      "offsetSec": 0.03,
+      "gain": 0.6,
+      "envelope": [
+       [
+        0.0,
+        0.15
+       ],
+       [
+        0.2,
+        1.0
+       ]
+      ]
+     },
+     {
+      "id": "thin-shield-dissolve",
+      "durationSec": "$rest",
+      "offsetSec": "$pre"
+     }
+    ]
+   }
+  },
+  "confirm": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-confirm-spring-detent",
+      "durationSec": "$len"
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.12,
+      "gain": 0.6,
+      "macros": {
+       "pitchShift": 0
+      }
+     }
+    ]
+   }
+  },
+  "ui_move": {
+   "design": {
+    "layers": [
+     {
+      "id": "settings-focus-felt-tick",
+      "macros": {
+       "pitchShift": -7
+      }
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.05,
+      "gain": 0.45,
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   }
+  },
+  "ui_tick": {
+   "design": {
+    "layers": [
+     {
+      "id": "settings-slider-knurled-index",
+      "macros": {
+       "pitchShift": -7
+      }
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.05,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": -2
+      }
+     }
+    ]
+   }
+  },
+  "ui_open": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-tab-switches-with-rocker",
+      "durationSec": "$len"
+     },
+     {
+      "id": "slider-detent-tick",
+      "durationSec": 0.08,
+      "offsetSec": 0.06,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 5
+      }
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.11,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 3
+      }
+     }
+    ]
+   }
+  },
+  "ui_back": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-cancel-felt-stop",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3
+      }
+     },
+     {
+      "id": "coin-pickup-chime",
+      "durationSec": 0.11,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": -7
+      }
+     }
+    ]
+   }
+  },
+  "ui_deny": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-unavailable-double-contact",
+      "durationSec": "$len"
+     },
+     {
+      "id": "pocket-device-wake-tone",
+      "durationSec": 0.15,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": -12
+      }
+     }
+    ]
+   },
+   "target_lufs": -24
+  },
+  "lantern_on": {
+   "post": {
+    "fade_in_ms": 26,
+    "hpf_hz": 140
+   }
+  },
+  "barrier_on": {
+   "post": {
+    "hpf_hz": 140
+   }
+  },
+  "drone": {
+   "post": {
+    "hpf_hz": 140
+   }
+  },
+  "hit_dealt": {
+   "design": {
+    "layers": [
+     {
+      "id": "armor-chip-confirms-contact",
+      "durationSec": 0.13
+     },
+     {
+      "id": "quest-accepted-chime",
+      "durationSec": 0.15,
+      "gain": 0.2,
+      "offsetSec": 0.01,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   },
+   "target_lufs": -25,
+   "post": {
+    "harsh_cut_db": 6
+   }
+  },
+  "cap_tick": {
+   "post": {
+    "harsh_cut_db": 4
+   }
+  },
+  "scope_out": {
+   "target_lufs": -30,
+   "lpf_hz": 6000
+  },
+  "amb_morning": {
+   "design": {
+    "layers": [
+     {
+      "id": "high-mountain-crest-air-loop",
+      "durationSec": 30.0
+     },
+     {
+      "id": "dry-grass-wind-loop",
+      "durationSec": 30.0,
+      "gain": 0.55
+     }
+    ]
+   },
+   "post": {
+    "seam_xfade_ms": 250
+   }
+  },
+  "amb_day": {
+   "design": {
+    "layers": [
+     {
+      "id": "windward-headland-by-day-loop",
+      "durationSec": 30.0
+     },
+     {
+      "id": "wind-at-a-saltmarsh-boardwalk-sustained-current-loop",
+      "durationSec": 30.0,
+      "gain": 0.55
+     }
+    ]
+   },
+   "lpf_hz": 8000,
+   "post": {
+    "seam_xfade_ms": 250,
+    "hpf_hz": 120
+   }
+  },
+  "amb_sunset": {
+   "design": {
+    "layers": [
+     {
+      "id": "rooftop-dusk-air-loop",
+      "durationSec": 30.0
+     },
+     {
+      "id": "crosswind-at-a-bridge-flagstaff-sustained-current-loop",
+      "durationSec": 30.0,
+      "gain": 0.55
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 150,
+    "seam_xfade_ms": 250
+   }
+  },
+  "amb_night": {
+   "design": {
+    "layers": [
+     {
+      "id": "alpine-treeline-after-dusk-loop",
+      "durationSec": 30.0
+     },
+     {
+      "id": "wind-in-a-bare-orchard-crown-sustained-current-loop",
+      "durationSec": 30.0,
+      "gain": 0.55
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 150,
+    "seam_xfade_ms": 250
+   }
+  },
+  "lantern_loop": {
+   "design": {
+    "layers": [
+     {
+      "id": "energy-blade-hum-loop",
+      "durationSec": 6.4,
+      "macros": {
+       "pitchShift": 12,
+       "distance": 0.3
+      },
+      "envelope": [
+       [
+        0.0,
+        1.0
+       ],
+       [
+        1.6,
+        0.8
+       ],
+       [
+        3.2,
+        1.0
+       ],
+       [
+        4.8,
+        0.75
+       ],
+       [
+        6.4,
+        1.0
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "decoy_pop": {
+   "len_ms": 340,
+   "post": {
+    "release_ms": 80
+   }
+  },
+  "shot_assault": {
+   "target_lufs": -26,
+   "jitter": {
+    "pitch_pct": 4,
+    "vol_db": 1.0
+   }
+  },
+  "shot_defender": {
+   "target_lufs": -26
+  },
+  "shot_support": {
+   "target_lufs": -26
+  },
+  "shot_operator": {
+   "target_lufs": -26
+  },
+  "shot_jammer": {
+   "target_lufs": -26
+  },
+  "decoy_shot": {
+   "target_lufs": -30
+  },
+  "ray_warn": {
+   "post": {
+    "ramp": true,
+    "ramp_start_db": -22,
+    "ramp_curve": 2.2,
+    "harsh_cut_db": 4,
+    "ramp_onset_ms": 80,
+    "ramp_onset_db": -7,
+    "shape_db": [
+     [
+      0,
+      0
+     ],
+     [
+      1360,
+      0
+     ],
+     [
+      1420,
+      -5
+     ],
+     [
+      1520,
+      -5
+     ]
+    ]
+   }
+  },
+  "hit_taken": {
+   "jitter": {
+    "pitch_pct": 5,
+    "vol_db": 1.5
+   }
+  }
+ }
+}
