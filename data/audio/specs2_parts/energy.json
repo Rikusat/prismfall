@@ -1,0 +1,2913 @@
+{
+ "doc": "音の第 2 段・群 energy（光とエネルギーの技 4・右クリック 5・育つ奥の手 3）の設計の断片。書いた役 = 設計役（energy）。出来事と時刻は第 1 段（cc_sfx_specs.json）の行のまま",
+ "sounds": [
+  {
+   "name": "beam_repair",
+   "label": "リペアビーム（サポート Q）",
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 9000,
+   "len_ms": 550,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "エネルギーの盾の録音の膨らみを芯に = 光が伸びて繋がる。低い胴（84 Hz）は頭から静かに入り 260 ms で山",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "gain_db": -5.0,
+       "off_ms": 95,
+       "lpf": 5000
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "f0": 84,
+       "f1": 84,
+       "glide_ms": 250,
+       "len_ms": 510,
+       "attack_ms": 250,
+       "decay_ms": 250,
+       "h2": 0.6,
+       "h3": 0.2,
+       "fade_out_ms": 260
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": 0.0,
+       "dur": 0.55
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -16.0,
+       "off_ms": 240,
+       "f": 1320,
+       "ratios": [
+        1.0,
+        1.5,
+        2.01,
+        3.02
+       ],
+       "decay_ms": 180,
+       "len_ms": 300
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 550
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    },
+    "B": {
+     "intent": "機体の電源の録音（低い電源の唸りが落ちる）を芯に = 機体から力が流れ出す。上に癒しの光と上がる唸り",
+     "layers": [
+      {
+       "role": "core",
+       "src": "hardware-mains-relay-power-off",
+       "gain_db": -1.0,
+       "off_ms": 60,
+       "lpf": 3000,
+       "decay_ms": 200,
+       "hold_ms": 260
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -11.0,
+       "f0": 98,
+       "f1": 98,
+       "glide_ms": 220,
+       "len_ms": 470,
+       "attack_ms": 220,
+       "decay_ms": 220,
+       "h2": 0.25,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": -2.0,
+       "dur": 0.55
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -15.0,
+       "off_ms": 60,
+       "f0": 660,
+       "f1": 990,
+       "len_ms": 430,
+       "curve": 0.7,
+       "amp": "flat",
+       "fade_in_ms": 120,
+       "fade_out_ms": 200
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 550
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    },
+    "C": {
+     "intent": "光が装甲に触れる録音（澄んだ中域の鳴り）を芯に = 繋がった瞬間の手応え。低い胴は盾の録音の低域 + 自作 110 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "bright-energy-impact-on-armor",
+       "gain_db": -4.0,
+       "off_ms": 170,
+       "fade_in_ms": 70,
+       "decay_ms": 160,
+       "hold_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "f0": 110,
+       "f1": 104,
+       "glide_ms": 240,
+       "len_ms": 490,
+       "attack_ms": 240,
+       "decay_ms": 240,
+       "h2": 0.4,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": 0.0,
+       "dur": 0.55
+      },
+      {
+       "role": "body",
+       "src": "energy-shield-block",
+       "gain_db": -9.0,
+       "off_ms": 150,
+       "fade_in_ms": 60,
+       "lpf": 1200
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 550
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線（W 11 項目・第 1 段の C1〜C5・C9・C10）は不合格 0。B は low_db がいちばん大きい（−17.1）が、10 ms の山が 200 ms = お手本の線（200〜400 ms）の端で余白 0、山を後ろへ動かすと立ち上がりが 119〜130 ms（C2 の線 80）で落ちる。A は山 260 ms・立ち上がり 32 ms・平らさ 0.29 で余白があり、2〜5 kHz 13% = 癒しの光の伸びがいちばん残る（B 4%）。low_db −18.6（線 −21 の 2.4 dB 上・第 1 段 −34.2）",
+   "open": "機械の線は全部 内。近い組（C8 は通る）: strike の残した wall_push と r_spec 0.98・r_env 0.87（包絡の側で 0.03 の余白）。strike の候補 wall_push__B（残していない）とは r_spec 0.96・r_env 0.94 = 近すぎる = wall_push を B に替える時は見直しが要る"
+  },
+  {
+   "name": "beam_stun",
+   "label": "スタンビーム（サポート E）",
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "len_ms": 450,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "電線の弧（アーク）の録音を芯に = 電気が走って掴む。頭の一打 → 充電の上がり → 240 ms で掴む + 92 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "radial-menu-detent-short-tick",
+       "gain_db": 3.0,
+       "dur": 0.06,
+       "macros": {
+        "pitchShift": -5
+       }
+      },
+      {
+       "role": "top",
+       "src": "capacitor-charge-up",
+       "gain_db": -8.0,
+       "off_ms": 30,
+       "dur": 0.21,
+       "macros": {
+        "pitchShift": 6
+       },
+       "fade_in_ms": 170,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "decommissioned-conduit-arc",
+       "gain_db": -1.0,
+       "off_ms": 238,
+       "dur": 0.21,
+       "lpf": 6500
+      },
+      {
+       "role": "body",
+       "src": "tractor-beam-grab",
+       "gain_db": -3.0,
+       "off_ms": 240,
+       "dur": 0.21,
+       "macros": {
+        "pitchShift": 4
+       }
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -3.0,
+       "off_ms": 175,
+       "f0": 92,
+       "f1": 92,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.45,
+       "h3": 0.15,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 160,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "エネルギーの盾が受け止める録音（低い胴つき）を芯に = 帯が相手を掴んだ重さ。電気の弾けは自作",
+     "layers": [
+      {
+       "role": "top",
+       "src": "radial-menu-detent-short-tick",
+       "gain_db": 5.0,
+       "dur": 0.06,
+       "macros": {
+        "pitchShift": -5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -12.0,
+       "off_ms": 30,
+       "f0": 300,
+       "f1": 1100,
+       "len_ms": 210,
+       "curve": 1.4,
+       "amp": "up",
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "gain_db": -2.0,
+       "off_ms": 238,
+       "trim_ms": [
+        0,
+        215
+       ],
+       "fade_in_ms": 6,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "body",
+       "src": "tractor-beam-grab",
+       "gain_db": -5.0,
+       "off_ms": 240,
+       "dur": 0.21,
+       "macros": {
+        "pitchShift": 4
+       }
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -12.0,
+       "off_ms": 240,
+       "rate": 500,
+       "band": [
+        2500,
+        7500
+       ],
+       "decay_ms": 70,
+       "len_ms": 200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "off_ms": 175,
+       "f0": 96,
+       "f1": 96,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.4,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 160,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "金属の締め具が噛む録音を芯に = 機械の腕が掴む（機体の金属）。上に短い金属の鳴り",
+     "layers": [
+      {
+       "role": "top",
+       "src": "radial-menu-detent-short-tick",
+       "gain_db": 5.0,
+       "dur": 0.06,
+       "macros": {
+        "pitchShift": -5
+       }
+      },
+      {
+       "role": "top",
+       "src": "capacitor-charge-up",
+       "gain_db": -8.0,
+       "off_ms": 30,
+       "dur": 0.21,
+       "macros": {
+        "pitchShift": 6
+       },
+       "fade_in_ms": 170,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "tripod-leg-clamp-lock",
+       "gain_db": -3.0,
+       "off_ms": 238,
+       "trim_ms": [
+        0,
+        215
+       ],
+       "fade_out_ms": 60
+      },
+      {
+       "role": "body",
+       "src": "tractor-beam-grab",
+       "gain_db": -3.0,
+       "off_ms": 240,
+       "dur": 0.21,
+       "macros": {
+        "pitchShift": 4
+       }
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -12.0,
+       "off_ms": 240,
+       "f": 960,
+       "decay_ms": 70,
+       "len_ms": 200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 175,
+       "f0": 88,
+       "f1": 88,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 160,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 450
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−15.5 ↔ B −16.8・C −17.2）+ 電線の弧の録音が芯 = 「電気が走る」にいちばん合う。聞き分け: strike の残した decoy_out と A は r_spec 0.88（線 0.95）、B は r_spec 0.96・r_env 0.97 = 近すぎる（落ちる）",
+   "open": "機械の線は全部 内。第 1 段の decoy_out（もう使わない音）とは r_spec 0.98・r_env 0.90 で近い = strike の第 2 段の decoy_out が変わったら C8 を測り直す"
+  },
+  {
+   "name": "scan",
+   "label": "リコンスキャン（オペレーター Q）",
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "レーダー卓の走査の録音（澄んだ鳴り）を芯に = 走査の波面が出る。低い胴（96 Hz）が床を広がる",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": 2.0,
+       "dur": 0.12
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -6.0,
+       "off_ms": 30,
+       "dur": 0.17,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 140,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "radar-console-sweep-contacts",
+       "gain_db": -5.0,
+       "off_ms": 200,
+       "pitch_st": -12,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": 0.0,
+       "off_ms": 200,
+       "dur": 0.3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "off_ms": 170,
+       "f0": 96,
+       "f1": 96,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
+       "h2": 0.5,
+       "h3": 0.15,
+       "fade_out_ms": 200
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 500
+     },
+     "post": {
+      "fade_in_ms": 28
+     }
+    },
+    "B": {
+     "intent": "トンネルに響くエネルギーの録音（低い響き）を芯に = 波面が空間を渡る。上に走査の鳴り",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": -1.0,
+       "dur": 0.12
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -6.0,
+       "off_ms": 30,
+       "dur": 0.17,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 140,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "clipped-energy-shot-in-a-tunnel",
+       "gain_db": -9.0,
+       "off_ms": 150,
+       "trim_ms": [
+        0,
+        350
+       ],
+       "lpf": 1500,
+       "fade_in_ms": 40,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": 0.0,
+       "off_ms": 200,
+       "dur": 0.3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 170,
+       "f0": 90,
+       "f1": 90,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
+       "h2": 0.5,
+       "fade_out_ms": 200
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 500
+     },
+     "post": {
+      "fade_in_ms": 28
+     }
+    },
+    "C": {
+     "intent": "エネルギーの盾の録音（低い胴つきの澄んだ打ち）を芯に = 波面が床を打って出る。上に走査の鳴りと高い鳴り",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": 2.0,
+       "dur": 0.12
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -6.0,
+       "off_ms": 30,
+       "dur": 0.17,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 140,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "gain_db": -4.0,
+       "off_ms": 195,
+       "trim_ms": [
+        0,
+        300
+       ],
+       "fade_in_ms": 12,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": -1.0,
+       "off_ms": 200,
+       "dur": 0.3
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -14.0,
+       "off_ms": 200,
+       "f": 1760,
+       "ratios": [
+        1.0,
+        1.5,
+        2.24
+       ],
+       "decay_ms": 120,
+       "len_ms": 280
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 170,
+       "f0": 100,
+       "f1": 100,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
+       "h2": 0.4,
+       "fade_out_ms": 200
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 500
+     },
+     "post": {
+      "fade_in_ms": 28
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.4 dB の内（A −16.8・B −16.4・C −16.6）= 重さは同じ。A = レーダー卓の走査の録音が芯 = 「走査の鳴り」+ 平らさ 0.23（線 0.40・B は 0.37 で余白 0.03）・伸び 70%。B は beam_repair の候補 B と r_spec 0.947・r_env 0.893 で近い（通る）",
+   "open": ""
+  },
+  {
+   "name": "drone",
+   "label": "追尾ドローン（オペレーター E）",
+   "group": "skill",
+   "pri": 2,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "len_ms": 500,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "ドローンのモーターが入る録音を芯に = 小さな機影が起きて飛び出す。回転翼の録音の上がりと 112 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "survey-drone-bay-connects",
+       "gain_db": -3.0,
+       "dur": 0.5
+      },
+      {
+       "role": "top",
+       "src": "drone-motor-arms-click",
+       "gain_db": 1.0,
+       "trim_ms": [
+        0,
+        70
+       ],
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "drone-motor-arms-click",
+       "gain_db": -1.0,
+       "off_ms": 170,
+       "trim_ms": [
+        90,
+        330
+       ],
+       "fade_in_ms": 10,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "src": "survey-quadcopter-vertical-launch",
+       "gain_db": -8.0,
+       "off_ms": 250,
+       "trim_ms": [
+        850,
+        1100
+       ],
+       "fade_in_ms": 40,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "off_ms": 215,
+       "f0": 112,
+       "f1": 118,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
+       "h2": 0.4,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "空気の発射機の録音を芯に = 筒から射出される「ボッ」。前に脚の機構の録音・低い胴は録音の中 + 108 Hz",
+     "layers": [
+      {
+       "role": "top",
+       "src": "survey-drone-bay-connects",
+       "gain_db": -5.0,
+       "dur": 0.5
+      },
+      {
+       "role": "top",
+       "src": "drone-landing-gear-deploy",
+       "gain_db": -5.0,
+       "trim_ms": [
+        0,
+        200
+       ],
+       "decay_ms": 50,
+       "hold_ms": 30,
+       "fade_out_ms": 40
+      },
+      {
+       "role": "core",
+       "src": "pneumatic-launcher-practice-report",
+       "gain_db": 0.0,
+       "off_ms": 268,
+       "lpf": 6000,
+       "decay_ms": 70,
+       "hold_ms": 60,
+       "trim_ms": [
+        0,
+        230
+       ]
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 205,
+       "f0": 108,
+       "f1": 108,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
+       "h2": 0.4,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "装甲のハッチの掛け金の録音を芯に = 機体の腹が開いて出る（機体の金属）。ダクトファンの録音の上がりと 104 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "survey-drone-bay-connects",
+       "gain_db": -4.0,
+       "dur": 0.5
+      },
+      {
+       "role": "top",
+       "src": "armored-hatch-latch-dogs-engage",
+       "gain_db": 0.0,
+       "trim_ms": [
+        0,
+        60
+       ],
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "armored-hatch-latch-dogs-engage",
+       "gain_db": -2.0,
+       "off_ms": 240,
+       "trim_ms": [
+        440,
+        640
+       ],
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "src": "ducted-fan-scout-lifts-into-transit",
+       "gain_db": -9.0,
+       "off_ms": 240,
+       "trim_ms": [
+        100,
+        360
+       ],
+       "fade_in_ms": 50,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "off_ms": 180,
+       "f0": 104,
+       "f1": 104,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
+       "h2": 0.45,
+       "fade_out_ms": 150
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 500
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−16.4 ↔ B −19.7・C −17.1）+ ドローンのモーターと回転翼の録音（録音の層 3）= 「小さな機影が出る」にいちばん合う",
+   "open": "近い組（C8 は通る）: strike の残した canopy と r_env 0.98・r_spec 0.90（スペクトルの側で 0.05 の余白）"
+  },
+  {
+   "name": "scope_in",
+   "label": "スコープ 入（アサルト右クリック）",
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 9000,
+   "len_ms": 300,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.0
+   },
+   "variants": 1,
+   "pick": "C",
+   "cands": {
+    "A": {
+     "intent": "レンズの輪を回す録音を芯に = 光学が寄る手触り。低い胴は短い 118 Hz（構えの締まり）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "lens-ring-short-focus-turn",
+       "gain_db": -2.0,
+       "trim_ms": [
+        40,
+        300
+       ],
+       "lpf": 5500,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "src": "macro-zoom-in-focus",
+       "gain_db": 0.0,
+       "dur": 0.3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -6.0,
+       "off_ms": 20,
+       "f0": 118,
+       "f1": 118,
+       "glide_ms": 60,
+       "len_ms": 240,
+       "attack_ms": 50,
+       "decay_ms": 80,
+       "h2": 0.35
+      }
+     ],
+     "room": {
+      "t60_ms": 140,
+      "wet_db": -16,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 300
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "砲の俯仰モーターの録音を芯に = 機体の砲が構える（低い胴は録音の中）。終わりに焦点の輪の録音のカチ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-elevation-motor-free-play",
+       "gain_db": 0.0,
+       "trim_ms": [
+        30,
+        290
+       ],
+       "fade_in_ms": 10,
+       "fade_out_ms": 90
+      },
+      {
+       "role": "top",
+       "src": "macro-zoom-in-focus",
+       "gain_db": -6.0,
+       "dur": 0.3
+      },
+      {
+       "role": "top",
+       "src": "prism-emitter-focus-ring-click",
+       "gain_db": -8.0,
+       "off_ms": 190,
+       "dur": 0.1,
+       "lpf": 7000
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -14.0,
+       "off_ms": 20,
+       "f0": 110,
+       "f1": 110,
+       "glide_ms": 60,
+       "len_ms": 240,
+       "attack_ms": 50,
+       "decay_ms": 80,
+       "h2": 0.35
+      }
+     ],
+     "room": {
+      "t60_ms": 140,
+      "wet_db": -16,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 300
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "電動の折りたたみ機構の録音（澄んだサーボの唸り）を芯に = 精密な機構が寄る。終わりにレンズの留め具の録音",
+     "layers": [
+      {
+       "role": "core",
+       "src": "electric-mirror-folding",
+       "gain_db": 0.0,
+       "trim_ms": [
+        20,
+        290
+       ],
+       "fade_out_ms": 90
+      },
+      {
+       "role": "top",
+       "src": "macro-zoom-in-focus",
+       "gain_db": -6.0,
+       "dur": 0.3
+      },
+      {
+       "role": "top",
+       "src": "lens-hood-bayonet-click",
+       "gain_db": -2.0,
+       "off_ms": 170,
+       "trim_ms": [
+        190,
+        320
+       ]
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -3.0,
+       "off_ms": 20,
+       "f0": 104,
+       "f1": 104,
+       "glide_ms": 60,
+       "len_ms": 240,
+       "attack_ms": 50,
+       "decay_ms": 80,
+       "h2": 0.45
+      }
+     ],
+     "room": {
+      "t60_ms": 140,
+      "wet_db": -16,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 300
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。B は low_db がいちばん大きい（−16.9）が、40〜120 Hz が全体の 46%（線 55）・低 < 250 Hz が 60% = 構えるたびに鳴る音としては低音が溜まる側（W12 の向き）。C = low_db −18.3（線 −21 の 2.7 dB 上）・40〜120 Hz 17%・サーボの澄んだ唸り（平らさ 0.26）= 「多く鳴る = 短く静かに」に合う。A は sub_db −27.3・63 Hz の帯 −36 dB で胴がいちばん薄い",
+   "open": "大きさの段は表の −23 のまま（第 1 段 −24）。多く鳴る音なので、試合で低音が溜まるなら −24 に戻す余地がある（数は変えていない）"
+  },
+  {
+   "name": "barrier_on",
+   "label": "バリア 入（ディフェンダー右クリック）",
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 9000,
+   "len_ms": 420,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.5
+   },
+   "variants": 1,
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "エネルギーの盾が受け止める録音（低い胴つき）を芯に = 六角の板が立って張る。板の鳴りは自作・86 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "glass-edge-match-cut",
+       "gain_db": 3.0,
+       "dur": 0.09
+      },
+      {
+       "role": "top",
+       "src": "ceramic-shield-frame-connects",
+       "gain_db": -3.0,
+       "dur": 0.42
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "gain_db": -1.0,
+       "off_ms": 262,
+       "trim_ms": [
+        0,
+        160
+       ],
+       "fade_in_ms": 6,
+       "fade_out_ms": 50
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -12.0,
+       "off_ms": 268,
+       "f": 740,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4
+       ],
+       "decay_ms": 90,
+       "len_ms": 150
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -3.0,
+       "off_ms": 200,
+       "f0": 86,
+       "f1": 86,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 420
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "金属の締め具が掛かる録音を芯に = 硬い板が金具ではまる（機体の金属）。板の鳴りは自作",
+     "layers": [
+      {
+       "role": "top",
+       "src": "glass-edge-match-cut",
+       "gain_db": 2.0,
+       "dur": 0.09
+      },
+      {
+       "role": "top",
+       "src": "ceramic-shield-frame-connects",
+       "gain_db": -3.0,
+       "dur": 0.42
+      },
+      {
+       "role": "core",
+       "src": "tripod-leg-clamp-lock",
+       "gain_db": 0.0,
+       "off_ms": 265,
+       "trim_ms": [
+        0,
+        155
+       ],
+       "fade_out_ms": 50
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -10.0,
+       "off_ms": 268,
+       "f": 620,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4
+       ],
+       "decay_ms": 80,
+       "len_ms": 150
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "off_ms": 202,
+       "f0": 90,
+       "f1": 90,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 420
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "重い金属の扉が閉まる録音（短く切る）を芯に = 板が重く立つ。上に電源の唸りの録音",
+     "layers": [
+      {
+       "role": "top",
+       "src": "glass-edge-match-cut",
+       "gain_db": 2.0,
+       "dur": 0.09
+      },
+      {
+       "role": "top",
+       "src": "ceramic-shield-frame-connects",
+       "gain_db": -4.0,
+       "dur": 0.42
+      },
+      {
+       "role": "core",
+       "src": "heavy-metal-door-slam",
+       "gain_db": 0.0,
+       "off_ms": 262,
+       "trim_ms": [
+        0,
+        158
+       ],
+       "decay_ms": 55,
+       "hold_ms": 50,
+       "lpf": 3500
+      },
+      {
+       "role": "top",
+       "src": "relay-panel-brownout-warning",
+       "gain_db": -8.0,
+       "off_ms": 268,
+       "trim_ms": [
+        0,
+        150
+       ],
+       "fade_out_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "off_ms": 200,
+       "f0": 84,
+       "f1": 84,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 420
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。B = low_db がいちばん大きい（−17.8 ↔ A −18.5・C −19.4）+ 金属の締め具が掛かる録音 = 「硬い板のはまる音」にいちばん合う",
+   "open": ""
+  },
+  {
+   "name": "road",
+   "label": "マジックディメンション（サポート右クリック）",
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 6500,
+   "len_ms": 420,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "門がひらく録音（第 1 段の芯）の膨らみの山を芯に = 光の道が開く。前へ伸びる上がる唸りと 96 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": -5.0,
+       "dur": 0.12,
+       "macros": {
+        "pitchShift": -3
+       }
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -3.0,
+       "off_ms": 30,
+       "dur": 0.19,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "portal-unfold",
+       "gain_db": 0.0,
+       "off_ms": 215,
+       "trim_ms": [
+        860,
+        990
+       ],
+       "fade_in_ms": 30,
+       "fade_out_ms": 85
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -6.0,
+       "off_ms": 215,
+       "f0": 880,
+       "f1": 1760,
+       "len_ms": 200,
+       "curve": 0.8,
+       "amp": "down",
+       "fade_in_ms": 20,
+       "fade_out_ms": 100
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -13.0,
+       "off_ms": 225,
+       "f": 2640,
+       "ratios": [
+        1.0,
+        1.5,
+        2.02
+       ],
+       "decay_ms": 110,
+       "len_ms": 180
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 30,
+       "f0": 96,
+       "f1": 96,
+       "glide_ms": 220,
+       "len_ms": 310,
+       "attack_ms": 220,
+       "decay_ms": 220,
+       "h2": 0.4,
+       "fade_out_ms": 90
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 420
+     },
+     "post": {
+      "fade_in_ms": 35
+     }
+    },
+    "B": {
+     "intent": "風が窓に立ち上がる録音を芯に = 追い風の道が吹き抜ける。上がる唸りと 92 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": -5.0,
+       "dur": 0.12,
+       "macros": {
+        "pitchShift": -3
+       }
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -6.0,
+       "off_ms": 30,
+       "dur": 0.19,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "wind-rising-against-a-sash",
+       "gain_db": -6.0,
+       "off_ms": 50,
+       "trim_ms": [
+        230,
+        550
+       ],
+       "fade_in_ms": 190,
+       "fade_out_ms": 110,
+       "lpf": 2200
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -3.0,
+       "off_ms": 215,
+       "f0": 880,
+       "f1": 1760,
+       "len_ms": 200,
+       "curve": 0.8,
+       "amp": "down",
+       "fade_in_ms": 20,
+       "fade_out_ms": 100
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 30,
+       "f0": 92,
+       "f1": 92,
+       "glide_ms": 220,
+       "len_ms": 310,
+       "attack_ms": 220,
+       "decay_ms": 220,
+       "h2": 0.4,
+       "fade_out_ms": 90
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 420
+     },
+     "post": {
+      "fade_in_ms": 35
+     }
+    },
+    "C": {
+     "intent": "エネルギーの盾の録音の膨らみを芯に = 光の帯が膨らんで伸びる。100 Hz の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "hologram-scan-ping",
+       "gain_db": -5.0,
+       "dur": 0.12,
+       "macros": {
+        "pitchShift": -3
+       }
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -3.0,
+       "off_ms": 30,
+       "dur": 0.19,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "gain_db": 0.0,
+       "off_ms": 60,
+       "trim_ms": [
+        0,
+        300
+       ],
+       "lpf": 4500,
+       "fade_out_ms": 90
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -10.0,
+       "off_ms": 215,
+       "f0": 880,
+       "f1": 1760,
+       "len_ms": 200,
+       "curve": 0.8,
+       "amp": "down",
+       "fade_in_ms": 20,
+       "fade_out_ms": 100
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -7.0,
+       "off_ms": 30,
+       "f0": 100,
+       "f1": 100,
+       "glide_ms": 220,
+       "len_ms": 310,
+       "attack_ms": 220,
+       "decay_ms": 220,
+       "h2": 0.4,
+       "fade_out_ms": 90
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 420
+     },
+     "post": {
+      "fade_in_ms": 35
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.3 dB の内（A −17.3・B −17.6・C −17.6）。A = 第 1 段の芯（門がひらく録音）を保つ + 平らさ 0.22（B の風の録音は 0.35）。cloak_on との聞き分け: A ↔ cloak_on の残した候補 r_spec 0.93・r_env 0.89（両方とも線の下）、B は cloak_on の候補 B と r_spec 0.945・r_env 0.903 = 線すれすれ（通る）",
+   "open": "高域の切りを 9 kHz → 6.5 kHz にした（road = 暗く温かい側・cloak_on = 明るく薄い側に分けるため。road は 5 kHz より上が 0% = 帯の数は 7 のまま）"
+  },
+  {
+   "name": "fly_up",
+   "label": "飛ぶ（オペレーター右クリック 入）",
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 8500,
+   "len_ms": 320,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "回転翼機が真上へ出る録音を芯に = 推進が立ち上がって浮く。少し上がる 94→110 Hz の胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "survey-quadcopter-vertical-launch",
+       "gain_db": -8.0,
+       "trim_ms": [
+        880,
+        1200
+       ],
+       "fade_in_ms": 30,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": 0.0,
+       "dur": 0.32,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -12.0,
+       "dur": 0.32,
+       "macros": {
+        "pitchShift": 5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -6.0,
+       "f0": 330,
+       "f1": 660,
+       "len_ms": 300,
+       "curve": 0.8,
+       "amp": "flat",
+       "fade_in_ms": 30,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -2.0,
+       "f0": 94,
+       "f1": 110,
+       "glide_ms": 120,
+       "len_ms": 300,
+       "attack_ms": 35,
+       "decay_ms": 150,
+       "h2": 0.4
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 320
+     },
+     "post": {
+      "fade_in_ms": 20
+     }
+    },
+    "B": {
+     "intent": "小さなロケットの点火の録音（低い胴つき）を芯に = 噴いて持ち上がる。上がる唸りは自作",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-missile-compact-ignition-snap",
+       "gain_db": -8.0,
+       "trim_ms": [
+        0,
+        320
+       ],
+       "lpf": 1600,
+       "fade_in_ms": 18,
+       "decay_ms": 110,
+       "hold_ms": 40
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": 0.0,
+       "dur": 0.32,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -3.0,
+       "f0": 260,
+       "f1": 780,
+       "len_ms": 300,
+       "curve": 0.8,
+       "amp": "flat",
+       "fade_in_ms": 30,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -2.0,
+       "f0": 98,
+       "f1": 112,
+       "glide_ms": 120,
+       "len_ms": 300,
+       "attack_ms": 35,
+       "decay_ms": 150,
+       "h2": 0.4
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 320
+     },
+     "post": {
+      "fade_in_ms": 20
+     }
+    },
+    "C": {
+     "intent": "砲の俯仰モーターの録音（澄んだモーターの唸り）を芯に = 機体のモーターが唸って持ち上げる。100→116 Hz の胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-elevation-motor-free-play",
+       "gain_db": -6.0,
+       "trim_ms": [
+        40,
+        360
+       ],
+       "pitch_st": 3,
+       "fade_in_ms": 20,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": 0.0,
+       "dur": 0.32,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "src": "power-core-spool-up",
+       "gain_db": -12.0,
+       "dur": 0.32,
+       "macros": {
+        "pitchShift": 5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -6.0,
+       "f0": 392,
+       "f1": 588,
+       "len_ms": 300,
+       "curve": 1.0,
+       "amp": "flat",
+       "fade_in_ms": 30,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "f0": 100,
+       "f1": 116,
+       "glide_ms": 120,
+       "len_ms": 300,
+       "attack_ms": 35,
+       "decay_ms": 150,
+       "h2": 0.4
+      }
+     ],
+     "room": {
+      "t60_ms": 170,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 320
+     },
+     "post": {
+      "fade_in_ms": 20
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−18.7 ↔ B −20.0・C −19.8）+ 回転翼機が真上へ出る録音 = 「推進が立ち上がる」にいちばん合う",
+   "open": "平らさ 0.36（線 0.40）= 推進の録音は雑音に近い（録音だけで 0.41〜0.61）。芯の録音は −8 dB に置き、澄んだ上がる唸り（自作）を足して線の内に入れた"
+  },
+  {
+   "name": "cloak_on",
+   "label": "透明 入（ジャマー右クリック）",
+   "group": "alt",
+   "pri": 3,
+   "target_lufs": -23,
+   "lpf_hz": 10500,
+   "len_ms": 400,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "エネルギーの盾が崩れる録音を芯に = 体の光がほどける。頭の一打 → 吸い上げ → 230 ms で溶ける + 溶ける時の短い胴（112→104 Hz）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "settings-focus-felt-tick",
+       "gain_db": 3.0,
+       "dur": 0.055,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "src": "silk-title-rise",
+       "gain_db": -15.0,
+       "off_ms": 30,
+       "dur": 0.2,
+       "fade_in_ms": 150,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "gain_db": -2.0,
+       "off_ms": 196,
+       "trim_ms": [
+        150,
+        400
+       ],
+       "fade_in_ms": 35,
+       "fade_out_ms": 120,
+       "lpf": 5000
+      },
+      {
+       "role": "top",
+       "src": "thin-shield-dissolve",
+       "gain_db": -4.0,
+       "off_ms": 230,
+       "dur": 0.17
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -8.0,
+       "off_ms": 228,
+       "rate": 900,
+       "band": [
+        4000,
+        9500
+       ],
+       "decay_ms": 110,
+       "len_ms": 170
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -3.0,
+       "off_ms": 172,
+       "f0": 112,
+       "f1": 104,
+       "glide_ms": 60,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      }
+     ],
+     "room": {
+      "t60_ms": 180,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 400
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "電源が落ちる録音（刃の非常停止）を芯に = 機体の灯が消えて姿が消える。低い胴は自作の短い膨らみ（108 Hz）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "settings-focus-felt-tick",
+       "gain_db": 3.0,
+       "dur": 0.055,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "src": "silk-title-rise",
+       "gain_db": -15.0,
+       "off_ms": 30,
+       "dur": 0.2,
+       "fade_in_ms": 150,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "fictional-arc-blade-emergency-power-down",
+       "gain_db": -1.0,
+       "off_ms": 180,
+       "pitch_st": 7,
+       "trim_ms": [
+        280,
+        620
+       ],
+       "hpf": 500,
+       "fade_in_ms": 40,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "top",
+       "src": "thin-shield-dissolve",
+       "gain_db": -5.0,
+       "off_ms": 230,
+       "dur": 0.17
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "off_ms": 172,
+       "f0": 108,
+       "f1": 108,
+       "glide_ms": 60,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -8.0,
+       "off_ms": 228,
+       "rate": 900,
+       "band": [
+        4000,
+        9500
+       ],
+       "decay_ms": 110,
+       "len_ms": 170
+      }
+     ],
+     "room": {
+      "t60_ms": 180,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 400
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "気密が抜ける空気の録音を芯に = 姿が空気に吸われる。低い胴は自作の短いうねり（116→106 Hz）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "settings-focus-felt-tick",
+       "gain_db": 3.0,
+       "dur": 0.055,
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "core",
+       "src": "habitat-airlock-pressure-equalize",
+       "gain_db": -3.0,
+       "off_ms": 188,
+       "trim_ms": [
+        110,
+        330
+       ],
+       "lpf": 4500,
+       "hpf": 300,
+       "fade_in_ms": 35,
+       "fade_out_ms": 120
+      },
+      {
+       "role": "top",
+       "src": "thin-shield-dissolve",
+       "gain_db": -4.0,
+       "off_ms": 230,
+       "dur": 0.17
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -2.0,
+       "off_ms": 172,
+       "f0": 116,
+       "f1": 106,
+       "glide_ms": 60,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
+       "h2": 0.55,
+       "h3": 0.2,
+       "fade_out_ms": 110
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -16.0,
+       "off_ms": 40,
+       "f0": 420,
+       "f1": 1500,
+       "len_ms": 200,
+       "curve": 1.6,
+       "amp": "up",
+       "fade_out_ms": 15
+      }
+     ],
+     "room": {
+      "t60_ms": 180,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 400
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は A −16.8・C −16.7・B −18.3。A と C は 0.1 dB 差 = 重さは同じ。A = エネルギーの盾が崩れる録音 = 「体が光に溶ける」にいちばん合い、平らさ 0.29。road の残した候補との聞き分けは r_spec 0.93・r_env 0.89（両方とも線の下）",
+   "open": "高域の切りを 8.5 kHz → 10.5 kHz にした（road と分けるため・5 kHz より上は 1% = 線 15% の内）"
+  },
+  {
+   "name": "ray_warn",
+   "label": "サテライトレイ 前触れ（オペレーター F）",
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -16,
+   "lpf_hz": 7500,
+   "len_ms": 1480,
+   "jitter": {
+    "pitch_pct": 0,
+    "vol_db": 0.0
+   },
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "電気モーターが加速する録音を芯に = 砲が力を溜める。低い胴は 52→104 Hz の上がる唸り（脈つき）・終わりへ弾け",
+     "layers": [
+      {
+       "role": "core",
+       "src": "electric-delivery-van-traffic-light-pullaway",
+       "gain_db": -3.0,
+       "trim_ms": [
+        350,
+        1830
+       ],
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "src": "capacitor-charge-up",
+       "gain_db": 0.0,
+       "pitch_st": -2.4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "gain_db": -7.0,
+       "f0": 52,
+       "f1": 104,
+       "len_ms": 1480,
+       "curve": 1.3,
+       "trem_hz": 7,
+       "trem_depth": 0.35,
+       "amp": "up",
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -15.0,
+       "off_ms": 800,
+       "rate": 120,
+       "band": [
+        2500,
+        6500
+       ],
+       "decay_ms": 3000,
+       "len_ms": 680,
+       "fade_in_ms": 300,
+       "fade_out_ms": 20
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 1480
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -22,
+      "ramp_curve": 2.2,
+      "harsh_cut_db": 4,
+      "ramp_onset_ms": 80,
+      "ramp_onset_db": -7,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        1360,
+        0
+       ],
+       [
+        1420,
+        -5
+       ],
+       [
+        1520,
+        -5
+       ]
+      ]
+     }
+    },
+    "B": {
+     "intent": "タービンが回り出す録音を芯に = 上空の砲が回り出す。低い胴は動かない 62 Hz（倍音つき）= 腹に居続ける",
+     "layers": [
+      {
+       "role": "core",
+       "src": "interceptor-turbofan-turbine-spool-to-takeoff",
+       "gain_db": -3.0,
+       "trim_ms": [
+        0,
+        1480
+       ],
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "src": "capacitor-charge-up",
+       "gain_db": 0.0,
+       "pitch_st": -2.4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -8.0,
+       "f0": 62,
+       "f1": 62,
+       "glide_ms": 60,
+       "len_ms": 1480,
+       "attack_ms": 1300,
+       "decay_ms": 6000,
+       "h2": 0.6,
+       "h3": 0.3
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -14.0,
+       "off_ms": 700,
+       "rate": 140,
+       "band": [
+        2500,
+        6500
+       ],
+       "decay_ms": 3000,
+       "len_ms": 780,
+       "fade_in_ms": 300,
+       "fade_out_ms": 20
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 1480
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -22,
+      "ramp_curve": 2.2,
+      "harsh_cut_db": 4,
+      "ramp_onset_ms": 80,
+      "ramp_onset_db": -7,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        1360,
+        0
+       ],
+       [
+        1420,
+        -5
+       ],
+       [
+        1520,
+        -5
+       ]
+      ]
+     }
+    },
+    "C": {
+     "intent": "回転翼が立ち上がる録音（低い鼓動）を芯に = 空から迫る圧。低い胴は 70→105 Hz の上がる唸り",
+     "layers": [
+      {
+       "role": "core",
+       "src": "rescue-helicopter-collective-up-to-hover",
+       "gain_db": -2.0,
+       "trim_ms": [
+        900,
+        2380
+       ],
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "src": "capacitor-charge-up",
+       "gain_db": -1.0,
+       "pitch_st": -2.4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "gain_db": -9.0,
+       "f0": 70,
+       "f1": 105,
+       "len_ms": 1480,
+       "curve": 1.2,
+       "amp": "up",
+       "fade_out_ms": 20
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 1480
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -22,
+      "ramp_curve": 2.2,
+      "harsh_cut_db": 4,
+      "ramp_onset_ms": 80,
+      "ramp_onset_db": -7,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        1360,
+        0
+       ],
+       [
+        1420,
+        -5
+       ],
+       [
+        1520,
+        -5
+       ]
+      ]
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。C は low_db がいちばん大きい（−13.5）が真の最大の削りが 2.2 dB。A = low_db −14.2（線 −17 の 2.8 dB 上・第 1 段 −16.5）・削り 0.9 dB・帯の数 8（B・C は 7）。低い胴が 52 → 104 Hz へ上がり続ける = 「落ちる時刻が音で読める」（第 1 段の意図）にいちばん合う。B の胴は 62 Hz で動かない",
+   "open": "🔴 音どうしの段 W7（奥の手の大きさの段が芯の音でいちばん上）は群の中では測れない。目標は表の幅 −16〜−17 のうち第 1 段の順（ray_warn は場の奥の手より 1 LU 下）を保って −17 = 書き出し −17.15 LUFS。hits の残した hit_taken は −15.96 LUFS = 判定の式（奥の手の最小 ≥ ほかの最大 − 0.05）では 1.1 LU 足りずに落ちる。−16 に替えた試し = 音ごとの線は全部 内のまま・書き出し −16.09（真の最大の削り 2.2 dB）= それでも 0.08 足りない（後の処理の大きさ合わせの幅 ±0.25 のため）。上り坂の形（第 1 段の post の ramp）を変えずに届かせる手は見つけていない ｜ まとめ役（2026-11-28）: 目標を −17 → −16 に（W7 の段 = 奥の手の最小 ≥ 被弾 −16.5。第 1 段の順〔前触れは場の奥の手より 1 LU 下〕は大きさでは同じになった）"
+  },
+  {
+   "name": "recovery_field",
+   "label": "リカバリーフィールド（サポート F）",
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -16,
+   "lpf_hz": 8500,
+   "len_ms": 950,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "盾が過負荷で膨らむ録音（低く豊かな膨らみ）を芯に = 床の輪が開き光が上がる。低い胴は 66 Hz の膨らみ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-overload-collapse",
+       "gain_db": 0.0,
+       "trim_ms": [
+        130,
+        1080
+       ],
+       "fade_in_ms": 40,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "body",
+       "src": "energy-blade-hum-loop",
+       "gain_db": -8.0,
+       "dur": 0.95,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 50,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": -6.0,
+       "dur": 0.6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": 0.5,
+       "f0": 66,
+       "f1": 66,
+       "glide_ms": 60,
+       "len_ms": 900,
+       "attack_ms": 150,
+       "decay_ms": 330,
+       "h2": 0.5,
+       "h3": 0.15
+      }
+     ],
+     "room": {
+      "t60_ms": 320,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 950
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    },
+    "B": {
+     "intent": "トンネルに響くエネルギーの録音（低い包む響き）を芯に = 場が辺りを包む。上に温かい和音の鳴り（自作）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "clipped-energy-shot-in-a-tunnel",
+       "gain_db": -9.0,
+       "trim_ms": [
+        0,
+        950
+       ],
+       "lpf": 1800,
+       "fade_in_ms": 40,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "body",
+       "src": "energy-blade-hum-loop",
+       "gain_db": -8.0,
+       "dur": 0.95,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 50,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": -2.0,
+       "dur": 0.6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -7.0,
+       "off_ms": 60,
+       "f": 392,
+       "ratios": [
+        1.0,
+        1.5,
+        2.0,
+        2.52,
+        3.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 850
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -1.0,
+       "f0": 72,
+       "f1": 72,
+       "glide_ms": 60,
+       "len_ms": 900,
+       "attack_ms": 140,
+       "decay_ms": 300,
+       "h2": 0.45
+      }
+     ],
+     "room": {
+      "t60_ms": 340,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 950
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    },
+    "C": {
+     "intent": "機体の電源の低い唸りの録音を芯に = 機体が場を張る。上に電源の揺らぎの録音と癒しの光",
+     "layers": [
+      {
+       "role": "core",
+       "src": "hardware-mains-relay-power-off",
+       "gain_db": 0.0,
+       "trim_ms": [
+        90,
+        1040
+       ],
+       "fade_in_ms": 40,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "body",
+       "src": "energy-blade-hum-loop",
+       "gain_db": -15.0,
+       "dur": 0.95,
+       "macros": {
+        "pitchShift": 7
+       },
+       "fade_in_ms": 50,
+       "fade_out_ms": 150
+      },
+      {
+       "role": "top",
+       "src": "healing-spell-bloom",
+       "gain_db": -2.0,
+       "dur": 0.6
+      },
+      {
+       "role": "top",
+       "src": "relay-panel-brownout-warning",
+       "gain_db": -11.0,
+       "off_ms": 40,
+       "fade_in_ms": 80,
+       "fade_out_ms": 200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "f0": 60,
+       "f1": 60,
+       "glide_ms": 60,
+       "len_ms": 900,
+       "attack_ms": 150,
+       "decay_ms": 320,
+       "h2": 0.5
+      }
+     ],
+     "room": {
+      "t60_ms": 320,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 950
+     },
+     "post": {
+      "fade_in_ms": 30,
+      "exciter": {
+       "gain": 0.7,
+       "drive": 6.0,
+       "hpf_hz": 2000
+      }
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.4 dB の内（A −15.7・B −15.4・C −15.3）。B = トンネルに響く録音の包む響き + 温かい和音の鳴り（自作・392 Hz の 1 : 1.5 : 2 : 2.52 : 3）= 「温かく広がる和音」にいちばん合う。sub_db −16.5（A −17.0・C −18.5）・平らさ 0.37（A 0.39・C 0.38）",
+   "open": "全体に軽い飽和（bus.drive 0.4）= 山を丸めて真の最大の削りを 0 にした（書き出し −16.0 LUFS ちょうど）。飽和なしだと削り 1.1 dB で −16.14 = W7 の段で hit_taken（−15.96）に 0.1 足りなかった"
+  },
+  {
+   "name": "mirage",
+   "label": "ミラージュ（ジャマー F）",
+   "group": "ult",
+   "pri": 1,
+   "target_lufs": -16,
+   "lpf_hz": 8500,
+   "len_ms": 1000,
+   "jitter": {
+    "pitch_pct": 1,
+    "vol_db": 0.3
+   },
+   "variants": 1,
+   "pick": "C",
+   "cands": {
+    "A": {
+     "intent": "門がひらく録音（第 1 段の芯）を速めて芯に = 像が扇に開く。揺らぐ上がる唸りと 80 Hz の膨らみ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "portal-unfold",
+       "gain_db": -2.0,
+       "pitch_st": 9,
+       "fade_out_ms": 200
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": 0.0,
+       "dur": 0.3,
+       "macros": {
+        "pitchShift": 5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -12.0,
+       "off_ms": 40,
+       "f0": 740,
+       "f1": 1480,
+       "len_ms": 900,
+       "curve": 0.6,
+       "trem_hz": 9,
+       "trem_depth": 0.6,
+       "amp": "down",
+       "fade_in_ms": 40,
+       "fade_out_ms": 200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -2.0,
+       "f0": 80,
+       "f1": 80,
+       "glide_ms": 60,
+       "len_ms": 950,
+       "attack_ms": 90,
+       "decay_ms": 330,
+       "h2": 0.5,
+       "h3": 0.2
+      }
+     ],
+     "room": {
+      "t60_ms": 360,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 1000
+     },
+     "post": {
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
+     }
+    },
+    "B": {
+     "intent": "盾が過負荷で膨らんで崩れる録音を芯に = 本体の殻が膨らんで消える。揺らぐ唸りと 76 Hz の膨らみ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-overload-collapse",
+       "gain_db": -3.0,
+       "trim_ms": [
+        130,
+        1130
+       ],
+       "fade_in_ms": 30,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": -2.0,
+       "dur": 0.3,
+       "macros": {
+        "pitchShift": 5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "gain_db": -8.0,
+       "off_ms": 40,
+       "f0": 740,
+       "f1": 1480,
+       "len_ms": 900,
+       "curve": 0.6,
+       "trem_hz": 9,
+       "trem_depth": 0.6,
+       "amp": "down",
+       "fade_in_ms": 40,
+       "fade_out_ms": 200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -4.0,
+       "f0": 76,
+       "f1": 76,
+       "glide_ms": 60,
+       "len_ms": 950,
+       "attack_ms": 90,
+       "decay_ms": 330,
+       "h2": 0.45,
+       "h3": 0.15
+      }
+     ],
+     "room": {
+      "t60_ms": 360,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 1000
+     },
+     "post": {
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
+     }
+    },
+    "C": {
+     "intent": "障壁の電源が落ちる録音（低く沈む）を芯に = 本体が消える。6 体の像 = 少しずつ高くなる 6 つの澄んだ鳴り（自作）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "sci-fi-barricade-power-loss",
+       "gain_db": -2.0,
+       "trim_ms": [
+        0,
+        1000
+       ],
+       "lpf": 2500,
+       "fade_out_ms": 250
+      },
+      {
+       "role": "top",
+       "src": "prism-repeater-clear-energy-discharge",
+       "gain_db": -2.0,
+       "dur": 0.3,
+       "macros": {
+        "pitchShift": 5
+       }
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 60,
+       "f": 1180,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 115,
+       "f": 1251,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 170,
+       "f": 1326,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 225,
+       "f": 1405,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 280,
+       "f": 1490,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -9.0,
+       "off_ms": 335,
+       "f": 1579,
+       "ratios": [
+        1.0,
+        2.4,
+        3.9
+       ],
+       "decay_ms": 220,
+       "len_ms": 480
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "gain_db": -5.0,
+       "f0": 84,
+       "f1": 84,
+       "glide_ms": 60,
+       "len_ms": 950,
+       "attack_ms": 90,
+       "decay_ms": 330,
+       "h2": 0.45,
+       "h3": 0.15
+      }
+     ],
+     "room": {
+      "t60_ms": 360,
+      "wet_db": -14,
+      "pre_ms": 12,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -10,
+      "drive": 0.4,
+      "len_ms": 1000
+     },
+     "post": {
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線は不合格 0。C = low_db がいちばん大きい（−15.0 ↔ A −15.9・B −15.5）+ 6 体の像 = 少しずつ高くなる 6 つの澄んだ鳴り + 本体が消える = 電源が落ちる録音 = 出来事にいちばん合う。40〜120 Hz 29%（A 41%・B 39%）= 低音が溜まりにくい。光の言葉の 2 つの側（立ち上がり 21 ms・伸び 65%）を両方満たすのは C だけ。recovery_field との聞き分け r_env 0.62",
+   "open": "機械の線は全部 内。近い組（C8 は通る）: strike の残した impact（16:40 の版）と r_spec 0.93・r_env 0.87（両方とも線の下・余白 0.03）・anchor_field と r_spec 0.97・r_env 0.81。第 1 段は hpf 250 Hz を掛けていた = 低い胴を足すために外した。尾は第 1 段の時の形（頭が山で後ろへ下がる）に寄せて post.shape_db で 350 ms から −6 dB へ下げた"
+  }
+ ]
+}

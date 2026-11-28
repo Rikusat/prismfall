@@ -61,18 +61,305 @@
    "event": "自機の HP が減った（0.08 秒に 1 回まで）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 165,
+   "len_ms": 293,
    "rate_hz": 6,
    "jitter": {
-    "pitch_pct": 5,
-    "vol_db": 1.5
+    "pitch_pct": 4,
+    "vol_db": 1.0
    },
    "max_conc": 2,
    "lang": "none",
    "stage1": true,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -16.25,
+   "lpf_hz": 7000,
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "（第 2 版 = W7 のために頭を低く）銃の録音（頭の一打 + 短く切った低域）を芯に + 自機の胴の低い鳴り 2 本（192・268 Hz）と 58 Hz の腹を「50 ms 平らに保ってから落とす」形に（山を 10 ms に集めない）+ 装甲の割れの録音と胴の鳴りの尾 = 胴を叩かれて機体が鳴る・頭の 10 ms は前より 1.9 dB 低い",
+     "layers": [
+      {
+       "role": "core",
+       "src": "pump-scattergun-close-dry-report",
+       "var": [
+        "close-concussion-wave",
+        "armored-arcade-cannon-low-report-and-hull-ring"
+       ],
+       "trim_ms": [
+        0,
+        40
+       ],
+       "hpf": 300,
+       "lpf": 5000,
+       "decay_ms": 5,
+       "gain_db": -11.0
+      },
+      {
+       "role": "core",
+       "src": "pump-scattergun-close-dry-report",
+       "var": [
+        "close-concussion-wave",
+        "armored-arcade-cannon-low-report-and-hull-ring"
+       ],
+       "trim_ms": [
+        0,
+        180
+       ],
+       "lpf": 450,
+       "hold_ms": 40,
+       "decay_ms": 14,
+       "gain_db": -10.7
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 192,
+       "decay_ms": 200,
+       "len_ms": 82,
+       "fade_out_ms": 36,
+       "h2": 0.06,
+       "attack_ms": 1.0,
+       "off_ms": 2.5,
+       "gain_db": -3.3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 268,
+       "decay_ms": 200,
+       "len_ms": 82,
+       "fade_out_ms": 36,
+       "h2": 0.06,
+       "attack_ms": 1.0,
+       "off_ms": 3.41,
+       "gain_db": -3.3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58,
+       "decay_ms": 200,
+       "len_ms": 82,
+       "fade_out_ms": 36,
+       "h2": 0.3,
+       "drive": 0.5,
+       "attack_ms": 2.0,
+       "off_ms": 0.0,
+       "gain_db": -1.3
+      },
+      {
+       "role": "top",
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        80,
+        300
+       ],
+       "hpf": 400,
+       "decay_ms": 70,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 430,
+       "decay_ms": 200,
+       "len_ms": 280,
+       "spread": 0.04,
+       "gain_db": -3.5
+      },
+      {
+       "role": "top",
+       "src": "armor-break-dry-crack-and-scrape",
+       "trim_ms": [
+        0,
+        220
+       ],
+       "hpf": 1500,
+       "decay_ms": 150,
+       "gain_db": -5.3
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -17.5,
+      "pre_ms": 10,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -14.5,
+      "len_ms": 296,
+      "gate_tail_ms": 20,
+      "drive": 1.0
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "機体の中で聞く打撃 = 車の扉を中から閉める録音（8 半音上げ）を芯に + 砲の録音の低域 + 装甲板 = 胴の中にこもる一打",
+     "layers": [
+      {
+       "role": "core",
+       "src": "car-door-shut-inside",
+       "trim_ms": [
+        23,
+        260
+       ],
+       "pitch_st": 8,
+       "hold_ms": 12,
+       "decay_ms": 40,
+       "var_st": 1.0,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "var": [
+        "heavy-frame-revolver-close-dry-report",
+        "close-concussion-wave"
+       ],
+       "trim_ms": [
+        0,
+        180
+       ],
+       "lpf": 900,
+       "hold_ms": 30,
+       "decay_ms": 28,
+       "gain_db": -5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 52,
+       "glide_ms": 30,
+       "decay_ms": 34,
+       "len_ms": 170,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        80,
+        300
+       ],
+       "hpf": 400,
+       "decay_ms": 70,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "src": "armor-break-dry-crack-and-scrape",
+       "trim_ms": [
+        0,
+        200
+       ],
+       "hpf": 1500,
+       "decay_ms": 45,
+       "gain_db": -5
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -16,
+      "pre_ms": 10,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 296,
+      "gate_tail_ms": 20,
+      "drive": 2.0
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "エネルギーの盾に当たる録音が芯 + 衝撃波の録音の低域 + 電気の弾け + 盾が落ちる録音 = 盾ごしに来る衝撃",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "trim_ms": [
+        12,
+        280
+       ],
+       "decay_ms": 60,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "close-concussion-wave",
+       "var": [
+        "indoor-concussion-blast",
+        "compact-blast"
+       ],
+       "trim_ms": [
+        0,
+        200
+       ],
+       "lpf": 320,
+       "hold_ms": 34,
+       "decay_ms": 26,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 62,
+       "f1": 54,
+       "glide_ms": 30,
+       "decay_ms": 34,
+       "len_ms": 170,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 420,
+       "band": [
+        1800,
+        6000
+       ],
+       "decay_ms": 50,
+       "len_ms": 180,
+       "gain_db": -2
+      },
+      {
+       "role": "top",
+       "src": "energy-shield-collapse",
+       "trim_ms": [
+        140,
+        380
+       ],
+       "hpf": 600,
+       "decay_ms": 80,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -15,
+      "pre_ms": 10,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 296,
+      "gate_tail_ms": 20,
+      "drive": 1.0
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "（第 2 版・調整役の指示 = W7 のために被弾を線の下の端へ・目標 −16.5 LUFS）候補（版 a）の不合格 = A 0 / B 1（low_db −13.1・大きさ −17.2 LUFS で足りない 0.2 dB）/ C 0。low_db（形）= A −12.7 / C −12.3 = E3 なら C だが、C は頭が強い（ファイルの punch −5.4 = W7 の向きに合わない）+ 版 b・c で W1 に落ちる（第 1 版で確かめた）。A は版 3 つとも不合格 0 / 21: low_db（形）−12.7・−12.7・−12.5（線 −13 に余白 0.3 以上）・punch（形）−10.8・−10.4・−10.6（線 −11）・rise 3.4・3.2・2.1 ms・t20 200・130・180 ms・連射の谷 40.0・45.6・39.7 dB・+2.3 LU・真の最大 −3.4 dBTP（削り 0）。ファイルの low_db −9.2・−9.2・−9.0 / punch −7.3・−6.9・−7.0（第 1 版 = −8.5・−9.1・−8.5 / −5.4・−5.2・−5.3）。",
+   "open": "🔴 頼まれた数（ファイルの punch ≤ −7.6・low_db ≤ −9.8・版 3 つとも）には届いていない = −7.3・−6.9・−7.0 / −9.2・−9.2・−9.0。理由 = 線と両立しない: ファイルの数 = 形の数 + （ファイルの LUFS + 20）= 形 + 3.5 dB（−16.5 LUFS の時）。W1（形 −13）に余白 0.3 を残すとファイルの low_db ≥ −9.2・W2（形 −11）でファイルの punch ≥ −7.5 = 頼まれた −9.8・−7.6 は形で −13.3・−11.1 = 線の外。版 a は両方とも下の端に置いた（low_db の余白 0.32 dB・punch の余白 0.15 dB）。punch − low_db の差は第 1 版 3.1 → 1.8 dB（版 a）（胴の鳴りを 3 本の減衰 → 2 本を 50 ms 平らに保つ形へ・頭の高域を下げた）= これより詰めると版 b・c が W2 の punch か W1 に落ちる。W7 で打つ奥の手に要る数（版 a + 2 dB）= punch ≥ −5.3・low_db ≥ −7.2（第 1 版は −3.4・−6.5）。さらに下げる口 = 目標の大きさだけ（形は変わらない）: −17.0 LUFS にすると（測った・`assets/audio/cc/work_hits/alt_m17/`）ファイルの punch −7.8・−7.4・−7.5 / low_db −9.7・−9.7・−9.5・線は全部通る（C3 = 目標 −16 の −1.0 LU ちょうど）。low_db ≤ −9.8 を余白 0.3 で満たすには −17.1 LUFS より下が要る。ほかの変わり = 2 kHz より上の力 1〜2%（第 1 版 3%）・帯の数 7（8 kHz の帯が外）・重心 259〜291 Hz = 第 1 版より暗い（こもり C4 は 250 Hz より下 65〜69% で通る）。6 回/秒で並べた真の最大 −1.6 dBTP（第 1 版 −0.1）。版 a ↔ b の波形の相関 0.76（線 0.80）。",
+   "part": "hits.json"
   },
   {
    "name": "killed",
@@ -91,8 +378,317 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -17,
+   "lpf_hz": 6500,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "第 1 段の形のまま重く = 瓶の割れ + 装甲の割れ（とどめ・頭）→ 110 ms から氷の割れの録音 + 胴の低い鳴り 3 本 + 58→47.5 Hz の腹（低い割れの山）→ 低い唸りの録音が沈む",
+     "layers": [
+      {
+       "role": "core",
+       "src": "jar-shatter-on-tile",
+       "trim_ms": [
+        0,
+        440
+       ],
+       "lpf": 7000,
+       "gain_db": 3
+      },
+      {
+       "role": "core",
+       "src": "armor-break-dry-crack-and-scrape",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "lpf": 6000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "crevasse-ice-break",
+       "trim_ms": [
+        60,
+        660
+       ],
+       "lpf": 3000,
+       "gain_db": -6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 176,
+       "decay_ms": 50,
+       "len_ms": 300,
+       "h2": 0.15,
+       "attack_ms": 6.0,
+       "off_ms": 110.5,
+       "gain_db": -0.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 222,
+       "decay_ms": 50,
+       "len_ms": 300,
+       "h2": 0.15,
+       "attack_ms": 6.0,
+       "off_ms": 111.8,
+       "gain_db": -0.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 268,
+       "decay_ms": 50,
+       "len_ms": 300,
+       "h2": 0.15,
+       "attack_ms": 6.0,
+       "off_ms": 113.0,
+       "gain_db": -0.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58,
+       "f1": 47.5,
+       "glide_ms": 120,
+       "decay_ms": 60,
+       "len_ms": 380,
+       "h2": 0.3,
+       "drive": 0.5,
+       "attack_ms": 8.0,
+       "off_ms": 110,
+       "gain_db": -1.5
+      },
+      {
+       "role": "body",
+       "src": "low-sweep-into-black",
+       "trim_ms": [
+        90,
+        560
+       ],
+       "lpf": 500,
+       "off_ms": 140,
+       "fade_in_ms": 40,
+       "gain_db": -12
+      },
+      {
+       "role": "top",
+       "src": "glass-wall-collapse",
+       "trim_ms": [
+        2,
+        480
+       ],
+       "hpf": 1800,
+       "decay_ms": 150,
+       "off_ms": 100,
+       "gain_db": -2
+      }
+     ],
+     "room": {
+      "t60_ms": 500,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 600,
+      "gate_tail_ms": 60,
+      "drive": 1.2
+     },
+     "post": {
+      "limit_max_db": 9
+     }
+    },
+    "B": {
+     "intent": "機体が壊れる = 装甲の割れ（頭）→ 砲の録音の低い打撃 + 車の衝突の金属とガラス → 盾の過負荷の落ちの録音（沈む）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armor-break-dry-crack-and-scrape",
+       "trim_ms": [
+        0,
+        320
+       ],
+       "lpf": 6000,
+       "gain_db": -1
+      },
+      {
+       "role": "core",
+       "src": "car-crash-metal-glass",
+       "trim_ms": [
+        40,
+        560
+       ],
+       "off_ms": 95,
+       "hpf": 250,
+       "lpf": 6000,
+       "decay_ms": 160,
+       "hold_ms": 60,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "lpf": 450,
+       "pitch_st": 4,
+       "hold_ms": 30,
+       "decay_ms": 55,
+       "off_ms": 115,
+       "gain_db": 2
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58,
+       "f1": 47.5,
+       "glide_ms": 120,
+       "decay_ms": 60,
+       "len_ms": 380,
+       "h2": 0.3,
+       "drive": 0.5,
+       "attack_ms": 8.0,
+       "off_ms": 115,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "src": "energy-shield-overload-collapse",
+       "trim_ms": [
+        330,
+        800
+       ],
+       "lpf": 900,
+       "off_ms": 155,
+       "fade_in_ms": 40,
+       "decay_ms": 140,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "src": "glass-wall-collapse",
+       "trim_ms": [
+        2,
+        480
+       ],
+       "hpf": 1800,
+       "decay_ms": 150,
+       "off_ms": 105,
+       "gain_db": -4
+      }
+     ],
+     "room": {
+      "t60_ms": 500,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 600,
+      "gate_tail_ms": 60,
+      "drive": 1.2
+     },
+     "post": {
+      "limit_max_db": 9
+     }
+    },
+    "C": {
+     "intent": "爆圧が芯 = 瓶の割れ（頭）→ ガラスごしの爆発の録音の低い山 → 自作の低い雑音が沈む（音の高さを持たない沈み）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "jar-shatter-on-tile",
+       "trim_ms": [
+        0,
+        440
+       ],
+       "lpf": 7000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "explosion-through-plate-glass-shower",
+       "trim_ms": [
+        40,
+        640
+       ],
+       "off_ms": 90,
+       "lpf": 2500,
+       "hold_ms": 60,
+       "decay_ms": 120,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 49,
+       "glide_ms": 120,
+       "decay_ms": 60,
+       "len_ms": 380,
+       "h2": 0.35,
+       "drive": 0.6,
+       "attack_ms": 8.0,
+       "off_ms": 110,
+       "gain_db": -9
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        70,
+        420
+       ],
+       "decay_ms": 170,
+       "len_ms": 460,
+       "attack_ms": 30.0,
+       "off_ms": 130,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "src": "window-glass-shatter",
+       "trim_ms": [
+        0,
+        480
+       ],
+       "hpf": 2000,
+       "decay_ms": 140,
+       "off_ms": 100,
+       "gain_db": -2
+      }
+     ],
+     "room": {
+      "t60_ms": 500,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": 0,
+      "len_ms": 600,
+      "gate_tail_ms": 60,
+      "drive": 1.2
+     },
+     "post": {
+      "limit_max_db": 9
+     }
+    }
+   },
+   "pick_why": "候補の不合格 = A 0 / 13・B 1（low_db −13.0）・C 0。low_db（形）= A −11.7 / C −11.9 → E3 で A。A は第 1 段の形を保つ: 頭の 10 ms −11 dBFS → −17〜−23 に沈む → 110〜130 ms に山 −6 dBFS（頭は山より 5 dB 低い = 直前の被弾を覆わない）・長さ 594 ms（頼まれた約 600 ms・E1 の表に「倒された」の行は無い = 撃破 ≤ 550 を当てると外）・山の位置 120 ms（C10 の線 ≤ 200）・純音 0.30（伸びる純音なし）。第 1 段で落ちていた W10 も通る: 倍音 −8.0 → −0.4 dB・小さなスピーカー −3.0 → −2.1 dB。ファイルの low_db −8.7 ≥ kill −12.4（W5）。",
+   "open": "線に届かなかった項目は無い。余白が薄い: low_db −11.7（線 −12）・sub_db −15.8（線 −16）。飽和（bus.drive）を 2.0 にすると山が平らになって low_db −12.8・sub_db −17.0 に落ちた = 1.2 で止めた。rise 116.9 ms・下降 +2.58 oct は線の対象外（killed に W2・W9 の線は無い）= 明るい割れの頭 → 低い山 の形そのもの（純音ではない = pure 0.30）。hit_taken（−8.5）と low_db が 0.2 dB しか違わない（killed −8.7）= 被弾より重くは無い（線は無い・大きさの段は −17 ↔ −16）。",
+   "part": "hits.json",
    "variants": 1
   },
   {
@@ -134,12 +730,12 @@
        "f0": 54,
        "f1": 46,
        "glide_ms": 70,
-       "decay_ms": 70,
+       "decay_ms": 50,
        "h2": 0.8,
        "h3": 0.5,
        "drive": 1.2,
        "len_ms": 500,
-       "gain_db": 0
+       "gain_db": 2
       },
       {
        "role": "body",
@@ -191,7 +787,7 @@
      },
      "bus": {
       "harm_db": -6,
-      "drive": 1.4,
+      "drive": 1.8,
       "high_shelf": [
        2500,
        4
@@ -361,8 +957,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも W 0 / 15・C 0（石の言葉・山 ≤ 250 ms）。A = 衝撃波の録音 + 床を伝う衝撃の録音 + 床を走る崩れの尾 = 「床を走る衝撃の波」にいちばん合う。E3 でも A（形 low −9.8 ↔ B −10.7・C −10.9 = 第 1 段の −9.7 と同じ高さ）・ファイルの low −5.8・punch −3.6（3 つの中でいちばん大きい）。",
+   "open": "探した範囲では W10（小さなスピーカー ≥ −3 dB・sub ≤ 55%・倍音 ≥ −7 dB）と W4（t20 ≥ 300 ms）が low を縛る（上げる余地はまだある = anchor_field の試しは胴 +4・消え 45 ms で形 low −9.4・ファイル −5.4 まで線の内）。🔴 punch −3.6（真の最大 −1.1）は全体の軽い飽和（bus.drive 1.8）で頭を平らにした結果 = 歪みを測る線は無い（音割れ 0 は標本の数だけ）。耳で荒れて聞こえたら drive 1.4・胴 0 dB・胴の消え 70 ms の版（ファイルの low −6.6・punch −4.2 = まとめ役の狙いの内）へ戻す。W7 の相手 = hit_taken（ほかの群・まとめ役の数 = ファイルの low ≤ −9.8・punch ≤ −7.6）= 奥の手 3 つの最小（ray_land の low −6.7・punch −4.3）で、まとめ役の狙い（low ≥ −7.6・punch ≥ −5.4）まで余白 low 0.9 dB・punch 1.1 dB。",
    "part": "strike.json",
    "variants": 1
   },
@@ -658,8 +1254,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも W 0 / 15・C 0。E3 で A（形 low −10.2 ↔ B −10.5・C −10.9）= 重い鉄の扉 + 鎖 + 脈のある低い唸り =「格子が床に落ちて縫い止める」。ファイルの low −6.2・punch −3.7。",
+   "open": "目標は 3 つとも −16（第 1 段は −17 / −18 / −18）= W7 の段（奥の手の最小 ≥ ほかの最大）が hit_taken −16 を「ほか」に数えるため、−17 では通らない。",
    "part": "strike.json",
    "variants": 1
   },
@@ -678,13 +1274,14 @@
     "far_m": 100
    },
    "jitter": {
-    "pitch_pct": 1,
-    "vol_db": 0.3
+    "pitch_pct": 0,
+    "vol_db": 0.0
    },
    "max_conc": 2,
    "lang": "none",
+   "len_exception": "コードの溜め 1.5 秒（Skill::RayWindupSec）= 前触れの長さはコードの溜めに合わせる",
    "stage1": true,
-   "target_lufs": -17,
+   "target_lufs": -16,
    "lpf_hz": 7500,
    "variants": 1,
    "pick": "A",
@@ -913,8 +1510,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。C は low_db がいちばん大きい（−13.5）が真の最大の削りが 2.2 dB。A = low_db −14.2（線 −17 の 2.8 dB 上・第 1 段 −16.5）・削り 0.9 dB・帯の数 8（B・C は 7）。低い胴が 52 → 104 Hz へ上がり続ける = 「落ちる時刻が音で読める」（第 1 段の意図）にいちばん合う。B の胴は 62 Hz で動かない",
+   "open": "🔴 音どうしの段 W7（奥の手の大きさの段が芯の音でいちばん上）は群の中では測れない。目標は表の幅 −16〜−17 のうち第 1 段の順（ray_warn は場の奥の手より 1 LU 下）を保って −17 = 書き出し −17.15 LUFS。hits の残した hit_taken は −15.96 LUFS = 判定の式（奥の手の最小 ≥ ほかの最大 − 0.05）では 1.1 LU 足りずに落ちる。−16 に替えた試し = 音ごとの線は全部 内のまま・書き出し −16.09（真の最大の削り 2.2 dB）= それでも 0.08 足りない（後の処理の大きさ合わせの幅 ±0.25 のため）。上り坂の形（第 1 段の post の ramp）を変えずに届かせる手は見つけていない ｜ まとめ役（2026-11-28）: 目標を −17 → −16 に（W7 の段 = 奥の手の最小 ≥ 被弾 −16.5。第 1 段の順〔前触れは場の奥の手より 1 LU 下〕は大きさでは同じになった）",
    "part": "energy.json"
   },
   {
@@ -968,7 +1565,7 @@
        "h3": 0.5,
        "drive": 1.3,
        "len_ms": 450,
-       "gain_db": -1
+       "gain_db": 1
       },
       {
        "role": "body",
@@ -993,7 +1590,7 @@
       {
        "role": "top",
        "src": "glass-wall-collapse",
-       "gain_db": -6,
+       "gain_db": 1,
        "lpf": 7000
       },
       {
@@ -1006,7 +1603,7 @@
        ],
        "decay_ms": 90,
        "len_ms": 350,
-       "gain_db": -11
+       "gain_db": -6
       },
       {
        "role": "body",
@@ -1225,8 +1822,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも W 0 / 15・C 0。A = 落雷の録音の割れ + 装甲に当たる光の一打の録音 + ガラスの欠片 =「落雷の割れ + 光の一打」。形 low −10.7（B −10.8・C −11.0）。impact と離すため欠片と粒を上げた（r_spec 0.908 → 0.858・bright 3 → 5%）。",
+   "open": "長さ 700 ms は奥の手でいちばん短い = 尾（t20 ≥ 300）と low ≥ −11 の両立がいちばん狭い（t20 320・low −10.7 = 余白 20 ms・0.3 dB）。",
    "part": "strike.json",
    "variants": 1
   },
@@ -1258,7 +1855,7 @@
    "target_lufs": -16,
    "lpf_hz": 8500,
    "variants": 1,
-   "pick": "A",
+   "pick": "C",
    "cands": {
     "A": {
      "intent": "門がひらく録音（第 1 段の芯）を速めて芯に = 像が扇に開く。揺らぐ上がる唸りと 80 Hz の膨らみ",
@@ -1275,7 +1872,9 @@
        "src": "prism-repeater-clear-energy-discharge",
        "gain_db": 0.0,
        "dur": 0.3,
-       "pitch_st": 5
+       "macros": {
+        "pitchShift": 5
+       }
       },
       {
        "role": "top",
@@ -1295,7 +1894,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -4.0,
+       "gain_db": -2.0,
        "f0": 80,
        "f1": 80,
        "glide_ms": 60,
@@ -1315,10 +1914,25 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 1000
      },
      "post": {
-      "limit_max_db": 8
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
      }
     },
     "B": {
@@ -1327,7 +1941,7 @@
       {
        "role": "core",
        "src": "energy-shield-overload-collapse",
-       "gain_db": 0.0,
+       "gain_db": -3.0,
        "trim_ms": [
         130,
         1130
@@ -1340,12 +1954,14 @@
        "src": "prism-repeater-clear-energy-discharge",
        "gain_db": -2.0,
        "dur": 0.3,
-       "pitch_st": 5
+       "macros": {
+        "pitchShift": 5
+       }
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -12.0,
+       "gain_db": -8.0,
        "off_ms": 40,
        "f0": 740,
        "f1": 1480,
@@ -1380,10 +1996,25 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 1000
      },
      "post": {
-      "limit_max_db": 8
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
      }
     },
     "C": {
@@ -1392,7 +2023,7 @@
       {
        "role": "core",
        "src": "sci-fi-barricade-power-loss",
-       "gain_db": -3.0,
+       "gain_db": -2.0,
        "trim_ms": [
         0,
         1000
@@ -1403,9 +2034,11 @@
       {
        "role": "top",
        "src": "prism-repeater-clear-energy-discharge",
-       "gain_db": 0.0,
+       "gain_db": -2.0,
        "dur": 0.3,
-       "pitch_st": 5
+       "macros": {
+        "pitchShift": 5
+       }
       },
       {
        "role": "top",
@@ -1418,8 +2051,8 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "top",
@@ -1432,8 +2065,8 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "top",
@@ -1446,8 +2079,8 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "top",
@@ -1460,8 +2093,8 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "top",
@@ -1474,8 +2107,8 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "top",
@@ -1488,13 +2121,13 @@
         2.4,
         3.9
        ],
-       "decay_ms": 140,
-       "len_ms": 320
+       "decay_ms": 220,
+       "len_ms": 480
       },
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
+       "gain_db": -5.0,
        "f0": 84,
        "f1": 84,
        "glide_ms": 60,
@@ -1514,15 +2147,30 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 1000
      },
      "post": {
-      "limit_max_db": 8
+      "limit_max_db": 8,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        350,
+        0
+       ],
+       [
+        1000,
+        -6
+       ]
+      ]
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。C = low_db がいちばん大きい（−15.0 ↔ A −15.9・B −15.5）+ 6 体の像 = 少しずつ高くなる 6 つの澄んだ鳴り + 本体が消える = 電源が落ちる録音 = 出来事にいちばん合う。40〜120 Hz 29%（A 41%・B 39%）= 低音が溜まりにくい。光の言葉の 2 つの側（立ち上がり 21 ms・伸び 65%）を両方満たすのは C だけ。recovery_field との聞き分け r_env 0.62",
+   "open": "機械の線は全部 内。近い組（C8 は通る）: strike の残した impact（16:40 の版）と r_spec 0.93・r_env 0.87（両方とも線の下・余白 0.03）・anchor_field と r_spec 0.97・r_env 0.81。第 1 段は hpf 250 Hz を掛けていた = 低い胴を足すために外した。尾は第 1 段の時の形（頭が山で後ろへ下がる）に寄せて post.shape_db で 350 ms から −6 dB へ下げた",
    "part": "energy.json"
   },
   {
@@ -1553,7 +2201,7 @@
    "target_lufs": -16,
    "lpf_hz": 8500,
    "variants": 1,
-   "pick": "A",
+   "pick": "B",
    "cands": {
     "A": {
      "intent": "盾が過負荷で膨らむ録音（低く豊かな膨らみ）を芯に = 床の輪が開き光が上がる。低い胴は 66 Hz の膨らみ",
@@ -1574,7 +2222,9 @@
        "src": "energy-blade-hum-loop",
        "gain_db": -8.0,
        "dur": 0.95,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 50,
        "fade_out_ms": 150
       },
@@ -1587,7 +2237,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -1.5,
+       "gain_db": 0.5,
        "f0": 66,
        "f1": 66,
        "glide_ms": 60,
@@ -1607,6 +2257,7 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 950
      },
      "post": {
@@ -1624,7 +2275,7 @@
       {
        "role": "core",
        "src": "clipped-energy-shot-in-a-tunnel",
-       "gain_db": -7.0,
+       "gain_db": -9.0,
        "trim_ms": [
         0,
         950
@@ -1638,7 +2289,9 @@
        "src": "energy-blade-hum-loop",
        "gain_db": -8.0,
        "dur": 0.95,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 50,
        "fade_out_ms": 150
       },
@@ -1667,7 +2320,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -3.0,
+       "gain_db": -1.0,
        "f0": 72,
        "f1": 72,
        "glide_ms": 60,
@@ -1686,6 +2339,7 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 950
      },
      "post": {
@@ -1714,9 +2368,11 @@
       {
        "role": "body",
        "src": "energy-blade-hum-loop",
-       "gain_db": -10.0,
+       "gain_db": -15.0,
        "dur": 0.95,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 50,
        "fade_out_ms": 150
       },
@@ -1729,7 +2385,7 @@
       {
        "role": "top",
        "src": "relay-panel-brownout-warning",
-       "gain_db": -8.0,
+       "gain_db": -11.0,
        "off_ms": 40,
        "fade_in_ms": 80,
        "fade_out_ms": 200
@@ -1737,7 +2393,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
+       "gain_db": -5.0,
        "f0": 60,
        "f1": 60,
        "glide_ms": 60,
@@ -1756,6 +2412,7 @@
      },
      "bus": {
       "harm_db": -10,
+      "drive": 0.4,
       "len_ms": 950
      },
      "post": {
@@ -1768,8 +2425,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.4 dB の内（A −15.7・B −15.4・C −15.3）。B = トンネルに響く録音の包む響き + 温かい和音の鳴り（自作・392 Hz の 1 : 1.5 : 2 : 2.52 : 3）= 「温かく広がる和音」にいちばん合う。sub_db −16.5（A −17.0・C −18.5）・平らさ 0.37（A 0.39・C 0.38）",
+   "open": "全体に軽い飽和（bus.drive 0.4）= 山を丸めて真の最大の削りを 0 にした（書き出し −16.0 LUFS ちょうど）。飽和なしだと削り 1.1 dB で −16.14 = W7 の段で hit_taken（−15.96）に 0.1 足りなかった",
    "part": "energy.json"
   },
   {
@@ -1802,16 +2459,16 @@
        "role": "core",
        "src": "arcade-drum-fed-support-gun-close-dry-report",
        "var": [
-        "long-slide-target-pistol-close-dry-report",
-        "compact-machine-pistol-close-dry-report"
+        "patrol-autocarbine-close-dry-report",
+        "fictional-bullpup-carbine-close-dry-report"
        ],
        "trim_ms": [
         0,
         140
        ],
        "hold_ms": 8,
-       "decay_ms": 30,
-       "gain_db": -8.0
+       "decay_ms": 40.0,
+       "gain_db": -12.51
       },
       {
        "role": "body",
@@ -1819,7 +2476,7 @@
        "f0": 64,
        "f1": 58,
        "glide_ms": 30,
-       "decay_ms": 22,
+       "decay_ms": 19,
        "len_ms": 110,
        "h2": 0.3,
        "drive": 0.5,
@@ -1836,7 +2493,7 @@
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.8,
-       "gain_db": -11.0
+       "gain_db": -18.5
       },
       {
        "role": "top",
@@ -1846,8 +2503,8 @@
         110
        ],
        "hpf": 2000,
-       "decay_ms": 40,
-       "gain_db": -10.0
+       "decay_ms": 48.5,
+       "gain_db": -13.0
       },
       {
        "role": "top",
@@ -1857,22 +2514,23 @@
         2600,
         8500
        ],
-       "decay_ms": 38,
+       "decay_ms": 184.5,
        "len_ms": 110,
-       "gain_db": -13.0
+       "gain_db": -14.5
       }
      ],
      "room": {
-      "t60_ms": 140,
-      "wet_db": -13,
+      "t60_ms": 400.0,
+      "wet_db": -10.75,
       "pre_ms": 6,
       "hpf": 400,
       "lpf": 5500
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -3.5,
       "len_ms": 190,
-      "gate_tail_ms": 40
+      "gate_tail_ms": 40,
+      "drive": 0
      }
     },
     "B": {
@@ -1890,8 +2548,8 @@
         130
        ],
        "hold_ms": 10,
-       "decay_ms": 26,
-       "gain_db": -8.0
+       "decay_ms": 8.5,
+       "gain_db": -12.6
       },
       {
        "role": "body",
@@ -1899,12 +2557,12 @@
        "f0": 72,
        "f1": 66,
        "glide_ms": 24,
-       "decay_ms": 20,
+       "decay_ms": 14,
        "len_ms": 100,
        "h2": 0.45,
        "h3": 0.2,
        "drive": 0.7,
-       "gain_db": -15.0
+       "gain_db": -13.5
       },
       {
        "role": "top",
@@ -1914,8 +2572,8 @@
         90
        ],
        "hpf": 1500,
-       "decay_ms": 30,
-       "gain_db": -11.0
+       "decay_ms": 9.5,
+       "gain_db": -20.0
       },
       {
        "role": "top",
@@ -1927,10 +2585,10 @@
         3.87,
         6.2
        ],
-       "decay_ms": 45,
+       "decay_ms": 38,
        "len_ms": 120,
        "spread": 0.03,
-       "gain_db": -20.0
+       "gain_db": -18.5
       },
       {
        "role": "top",
@@ -1940,22 +2598,23 @@
         3000,
         9000
        ],
-       "decay_ms": 30,
+       "decay_ms": 26.0,
        "len_ms": 90,
-       "gain_db": -16.0
+       "gain_db": -17.44
       }
      ],
      "room": {
-      "t60_ms": 120,
-      "wet_db": -12,
+      "t60_ms": 270.0,
+      "wet_db": -6.75,
       "pre_ms": 5,
       "hpf": 450,
       "lpf": 6000
      },
      "bus": {
-      "harm_db": -7,
+      "harm_db": -3.0,
       "len_ms": 185,
-      "gate_tail_ms": 40
+      "gate_tail_ms": 40,
+      "drive": 0
      }
     },
     "C": {
@@ -1973,8 +2632,8 @@
         150
        ],
        "hold_ms": 10,
-       "decay_ms": 28,
-       "gain_db": -8.0
+       "decay_ms": 38.0,
+       "gain_db": -11.75
       },
       {
        "role": "body",
@@ -1997,7 +2656,7 @@
         60
        ],
        "hpf": 1200,
-       "gain_db": -10.0
+       "gain_db": -15.25
       },
       {
        "role": "top",
@@ -2006,7 +2665,7 @@
         900,
         5000
        ],
-       "decay_ms": 26,
+       "decay_ms": 41.0,
        "len_ms": 100,
        "gain_db": -17.0
       },
@@ -2018,22 +2677,23 @@
         3200,
         9500
        ],
-       "decay_ms": 42,
+       "decay_ms": 31.0,
        "len_ms": 120,
-       "gain_db": -15.0
+       "gain_db": -14.77
       }
      ],
      "room": {
-      "t60_ms": 150,
+      "t60_ms": 170,
       "wet_db": -13,
       "pre_ms": 7,
       "hpf": 380,
       "lpf": 5000
      },
      "bus": {
-      "harm_db": -6,
+      "harm_db": -4.5,
       "len_ms": 195,
-      "gate_tail_ms": 40
+      "gate_tail_ms": 40,
+      "drive": 0
      }
     }
    },
@@ -2043,13 +2703,13 @@
   },
   {
    "name": "shot_spin_assault",
-   "label": "撃ち始めの溜めの唸り（アサルト）",
+   "label": "連射の始め（アサルト・溜めの唸り）",
    "cat": 0,
    "group": "shot",
    "pri": 3,
    "head_ms": 0,
-   "windup_ms": 0,
-   "len_ms": 300,
+   "windup_ms": 320,
+   "len_ms": 320,
    "event": "連射の 1 発目（前の自機の弾から 0.6 秒以上あいた）= 弾が出たのと同じ刻み（AddShot）。🔴 弾は待たせない = 音だけ",
    "jitter": {
     "pitch_pct": 2,
@@ -2058,13 +2718,189 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": false,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -27.0,
+   "lpf_hz": 9000,
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "電気の刃の録音（電源の落ちる所）を逆に回して上がり調子に + 太い唸り 82→185 Hz（脈 26 Hz・ざらつき）+ 上の帯の細い唸り",
+     "layers": [
+      {
+       "role": "core",
+       "src": "fictional-arc-blade-emergency-power-down",
+       "rev": true,
+       "trim_ms": [
+        380,
+        700
+       ],
+       "fade_in_ms": 20,
+       "gain_db": -13.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 82,
+       "f1": 185,
+       "len_ms": 320,
+       "trem_hz": 26,
+       "trem_depth": 0.35,
+       "noise": 0.18,
+       "band": [
+        500,
+        3500
+       ],
+       "curve": 1.3,
+       "amp": "up",
+       "gain_db": -17.25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 700,
+       "f1": 1900,
+       "len_ms": 320,
+       "noise": 0.55,
+       "band": [
+        1800,
+        7000
+       ],
+       "curve": 1.5,
+       "amp": "up",
+       "gain_db": -16.62
+      }
+     ],
+     "bus": {
+      "harm_db": -3.0,
+      "len_ms": 320,
+      "gate_tail_ms": 30,
+      "drive": 0
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    },
+    "B": {
+     "intent": "ドローンの充電の接点の録音（満ちていく所）+ 太い唸り 70→160 Hz（脈 32 Hz）+ まばらな粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "drone-docked-charge-contact",
+       "trim_ms": [
+        210,
+        530
+       ],
+       "fade_in_ms": 20,
+       "gain_db": -13.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 70,
+       "f1": 160,
+       "len_ms": 320,
+       "trem_hz": 32,
+       "trem_depth": 0.4,
+       "noise": 0.12,
+       "band": [
+        400,
+        3000
+       ],
+       "curve": 1.2,
+       "amp": "up",
+       "gain_db": -16.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1500,
+        6500
+       ],
+       "attack_ms": 200,
+       "decay_ms": 250.0,
+       "len_ms": 320,
+       "gain_db": -15.0
+      }
+     ],
+     "bus": {
+      "harm_db": -5.25,
+      "len_ms": 320,
+      "gate_tail_ms": 30,
+      "drive": 1.2
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    },
+    "C": {
+     "intent": "装甲の砲塔のモーターの録音（回り始め）+ 低い胴の唸り 95→210 Hz + 電弧のざらつき",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-elevation-motor-free-play",
+       "trim_ms": [
+        0,
+        320
+       ],
+       "fade_in_ms": 20,
+       "gain_db": -11.5
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 95,
+       "f1": 210,
+       "len_ms": 320,
+       "trem_hz": 22,
+       "trem_depth": 0.3,
+       "noise": 0.1,
+       "band": [
+        600,
+        3000
+       ],
+       "curve": 1.4,
+       "amp": "up",
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "src": "electrical-arc-loop",
+       "trim_ms": [
+        0,
+        320
+       ],
+       "hpf": 1800,
+       "gain_db": -18.0
+      }
+     ],
+     "bus": {
+      "harm_db": -7.5,
+      "len_ms": 320,
+      "gate_tail_ms": 30,
+      "drive": 0
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    }
+   },
+   "pick_why": "",
+   "open": "",
+   "part": "shots.json"
   },
   {
    "name": "shot_tail_assault",
-   "label": "撃ち終わりの放電の尾（アサルト）",
+   "label": "連射の終わり（アサルト・放電の尾）",
    "cat": 0,
    "group": "shot",
    "pri": 3,
@@ -2079,9 +2915,172 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": false,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -26.0,
+   "lpf_hz": 10000,
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "導管の放電の録音（続く弾け）+ 沈んでいく太い唸り 175→78 Hz + 散っていく粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "decommissioned-conduit-arc",
+       "trim_ms": [
+        95,
+        500
+       ],
+       "decay_ms": 235.0,
+       "gain_db": -7.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 175,
+       "f1": 78,
+       "len_ms": 400,
+       "trem_hz": 34,
+       "trem_depth": 0.45,
+       "noise": 0.2,
+       "band": [
+        400,
+        2500
+       ],
+       "curve": 0.8,
+       "amp": "down",
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 240,
+       "band": [
+        2200,
+        8000
+       ],
+       "decay_ms": 105.0,
+       "len_ms": 400,
+       "gain_db": -7.34
+      }
+     ],
+     "room": {
+      "t60_ms": 170.0,
+      "wet_db": -12.5,
+      "pre_ms": 8,
+      "hpf": 450,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -7.5,
+      "len_ms": 420,
+      "gate_tail_ms": 60,
+      "drive": 0
+     }
+    },
+    "B": {
+     "intent": "主電源の継電器が切れる録音（低い落ち）+ 電弧のざらつき + 散っていく粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "hardware-mains-relay-power-off",
+       "trim_ms": [
+        100,
+        520
+       ],
+       "decay_ms": 315.0,
+       "gain_db": -17.5
+      },
+      {
+       "role": "top",
+       "src": "electrical-arc-snap",
+       "trim_ms": [
+        0,
+        400
+       ],
+       "hpf": 1200,
+       "decay_ms": 205.0,
+       "gain_db": -6.5
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 180,
+       "band": [
+        2500,
+        8500
+       ],
+       "decay_ms": 247.5,
+       "len_ms": 400,
+       "gain_db": -14.25
+      }
+     ],
+     "room": {
+      "t60_ms": 170.0,
+      "wet_db": -10.25,
+      "pre_ms": 8,
+      "hpf": 450,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -4.25,
+      "len_ms": 420,
+      "gate_tail_ms": 60,
+      "drive": 1.8
+     }
+    },
+    "C": {
+     "intent": "障壁の電源が落ちる録音 + 装甲の空気の抜ける録音（冷える）+ 低い沈み 150→70 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "sci-fi-barricade-power-loss",
+       "trim_ms": [
+        60,
+        480
+       ],
+       "decay_ms": 247.5,
+       "gain_db": -13.75
+      },
+      {
+       "role": "top",
+       "src": "armored-suspension-pressure-bleed",
+       "trim_ms": [
+        100,
+        500
+       ],
+       "hpf": 900,
+       "decay_ms": 220.0,
+       "gain_db": -10.25
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 150,
+       "f1": 70,
+       "len_ms": 400,
+       "curve": 0.8,
+       "amp": "down",
+       "gain_db": -16.0
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 450,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 420,
+      "gate_tail_ms": 60,
+      "drive": 0
+     }
+    }
+   },
+   "pick_why": "",
+   "open": "",
+   "part": "shots.json"
   },
   {
    "name": "shot_defender",
@@ -2121,8 +3120,8 @@
         380
        ],
        "hold_ms": 25,
-       "decay_ms": 95,
-       "gain_db": -8.0
+       "decay_ms": 80.0,
+       "gain_db": -7.25
       },
       {
        "role": "body",
@@ -2130,7 +3129,7 @@
        "f0": 47,
        "f1": 43,
        "glide_ms": 60,
-       "decay_ms": 62,
+       "decay_ms": 45,
        "len_ms": 300,
        "h2": 0.5,
        "h3": 0.3,
@@ -2143,12 +3142,12 @@
        "f0": 150,
        "f1": 141,
        "glide_ms": 40,
-       "decay_ms": 46,
+       "decay_ms": 52,
        "len_ms": 240,
        "h2": 0.5,
        "h3": 0.2,
        "drive": 0.8,
-       "gain_db": -13.0
+       "gain_db": -25.65
       },
       {
        "role": "top",
@@ -2160,10 +3159,10 @@
         3.91,
         5.63
        ],
-       "decay_ms": 150,
+       "decay_ms": 172,
        "len_ms": 360,
        "spread": 0.03,
-       "gain_db": -20.0
+       "gain_db": -16.25
       },
       {
        "role": "top",
@@ -2172,22 +3171,23 @@
         1400,
         5200
        ],
-       "decay_ms": 34,
+       "decay_ms": 181.5,
        "len_ms": 160,
-       "gain_db": -17.0
+       "gain_db": -20.0
       }
      ],
      "room": {
-      "t60_ms": 280,
+      "t60_ms": 320.0,
       "wet_db": -12,
       "pre_ms": 10,
       "hpf": 320,
       "lpf": 4200
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -19.25,
       "len_ms": 400,
-      "gate_tail_ms": 60
+      "gate_tail_ms": 60,
+      "drive": 0
      }
     },
     "B": {
@@ -2205,8 +3205,8 @@
         395
        ],
        "hold_ms": 30,
-       "decay_ms": 80,
-       "gain_db": -8.0
+       "decay_ms": 58.0,
+       "gain_db": -10.25
       },
       {
        "role": "body",
@@ -2214,7 +3214,7 @@
        "f0": 52,
        "f1": 47,
        "glide_ms": 50,
-       "decay_ms": 58,
+       "decay_ms": 35.5,
        "len_ms": 280,
        "h2": 0.6,
        "h3": 0.35,
@@ -2230,8 +3230,8 @@
        ],
        "hpf": 500,
        "lpf": 5000,
-       "decay_ms": 90,
-       "gain_db": -16.0
+       "decay_ms": 196.0,
+       "gain_db": -18.69
       },
       {
        "role": "top",
@@ -2243,10 +3243,10 @@
         4.2,
         6.1
        ],
-       "decay_ms": 130,
+       "decay_ms": 153.0,
        "len_ms": 340,
        "spread": 0.03,
-       "gain_db": -21.0
+       "gain_db": -19.5
       },
       {
        "role": "top",
@@ -2255,22 +3255,23 @@
         1200,
         4500
        ],
-       "decay_ms": 28,
+       "decay_ms": 8.0,
        "len_ms": 140,
-       "gain_db": -18.0
+       "gain_db": -15.05
       }
      ],
      "room": {
-      "t60_ms": 260,
-      "wet_db": -12,
+      "t60_ms": 90.0,
+      "wet_db": -13.5,
       "pre_ms": 9,
       "hpf": 340,
       "lpf": 4000
      },
      "bus": {
-      "harm_db": -7,
+      "harm_db": -4.75,
       "len_ms": 395,
-      "gate_tail_ms": 60
+      "gate_tail_ms": 60,
+      "drive": 0.8
      }
     },
     "C": {
@@ -2288,8 +3289,8 @@
         380
        ],
        "hold_ms": 30,
-       "decay_ms": 90,
-       "gain_db": -8.0
+       "decay_ms": 125.0,
+       "gain_db": -2.75
       },
       {
        "role": "body",
@@ -2297,12 +3298,12 @@
        "f0": 44,
        "f1": 40,
        "glide_ms": 70,
-       "decay_ms": 66,
+       "decay_ms": 81.0,
        "len_ms": 300,
        "h2": 0.55,
        "h3": 0.3,
        "drive": 0.9,
-       "gain_db": -14.0
+       "gain_db": -17.75
       },
       {
        "role": "body",
@@ -2310,12 +3311,12 @@
        "f0": 135,
        "f1": 126,
        "glide_ms": 40,
-       "decay_ms": 44,
+       "decay_ms": 16.5,
        "len_ms": 230,
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.7,
-       "gain_db": -14.0
+       "gain_db": -17.75
       },
       {
        "role": "top",
@@ -2325,8 +3326,8 @@
         200
        ],
        "hpf": 900,
-       "decay_ms": 40,
-       "gain_db": -14.0
+       "decay_ms": 35.0,
+       "gain_db": -13.89
       },
       {
        "role": "top",
@@ -2338,23 +3339,24 @@
         3.6,
         5.9
        ],
-       "decay_ms": 140,
+       "decay_ms": 192.5,
        "len_ms": 350,
        "spread": 0.03,
-       "gain_db": -21.0
+       "gain_db": -16.35
       }
      ],
      "room": {
-      "t60_ms": 300,
-      "wet_db": -12,
+      "t60_ms": 280,
+      "wet_db": -17.25,
       "pre_ms": 11,
       "hpf": 300,
       "lpf": 4000
      },
      "bus": {
-      "harm_db": -7,
+      "harm_db": -14.5,
       "len_ms": 400,
-      "gate_tail_ms": 60
+      "gate_tail_ms": 60,
+      "drive": 0.4
      }
     }
    },
@@ -2393,15 +3395,15 @@
        "src": "sci-fi-coil-carbine-close-dry-report",
        "var": [
         "pocket-backup-pistol-close-dry-report",
-        "compact-service-sidearm-close-dry-report"
+        "pump-scattergun-close-dry-report"
        ],
        "trim_ms": [
         0,
         120
        ],
        "hold_ms": 6,
-       "decay_ms": 24,
-       "gain_db": -8.0
+       "decay_ms": 54.0,
+       "gain_db": -5.75
       },
       {
        "role": "body",
@@ -2409,12 +3411,12 @@
        "f0": 98,
        "f1": 92,
        "glide_ms": 20,
-       "decay_ms": 18,
+       "decay_ms": 10.5,
        "len_ms": 90,
        "h2": 0.4,
        "h3": 0.2,
        "drive": 0.5,
-       "gain_db": -16.0
+       "gain_db": -19.47
       },
       {
        "role": "top",
@@ -2426,10 +3428,10 @@
         2.09,
         2.83
        ],
-       "decay_ms": 46,
+       "decay_ms": 23.5,
        "len_ms": 140,
        "spread": 0.04,
-       "gain_db": -13.0
+       "gain_db": -14.5
       },
       {
        "role": "top",
@@ -2439,8 +3441,8 @@
         90
        ],
        "hpf": 1600,
-       "decay_ms": 30,
-       "gain_db": -14.0
+       "decay_ms": 22.5,
+       "gain_db": -12.5
       },
       {
        "role": "top",
@@ -2450,22 +3452,23 @@
         3500,
         10000
        ],
-       "decay_ms": 50,
+       "decay_ms": 9.0,
        "len_ms": 130,
-       "gain_db": -17.0
+       "gain_db": -7.45
       }
      ],
      "room": {
-      "t60_ms": 150,
-      "wet_db": -12,
+      "t60_ms": 250.0,
+      "wet_db": -20.25,
       "pre_ms": 6,
       "hpf": 500,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -8.0,
       "len_ms": 170,
-      "gate_tail_ms": 40
+      "gate_tail_ms": 40,
+      "drive": 0
      }
     },
     "B": {
@@ -2483,8 +3486,8 @@
         110
        ],
        "hold_ms": 5,
-       "decay_ms": 28,
-       "gain_db": -8.0
+       "decay_ms": 17.0,
+       "gain_db": -6.5
       },
       {
        "role": "body",
@@ -2492,7 +3495,7 @@
        "f0": 105,
        "f1": 99,
        "glide_ms": 20,
-       "decay_ms": 17,
+       "decay_ms": 27.5,
        "len_ms": 90,
        "h2": 0.35,
        "drive": 0.5,
@@ -2504,7 +3507,7 @@
        "f0": 230,
        "f1": 222,
        "glide_ms": 20,
-       "decay_ms": 15,
+       "decay_ms": 12,
        "len_ms": 80,
        "h2": 0.4,
        "h3": 0.2,
@@ -2524,7 +3527,7 @@
        "decay_ms": 50,
        "len_ms": 140,
        "spread": 0.04,
-       "gain_db": -16.0
+       "gain_db": -12.25
       },
       {
        "role": "top",
@@ -2533,22 +3536,23 @@
         700,
         3000
        ],
-       "decay_ms": 16,
+       "decay_ms": 8.5,
        "len_ms": 70,
-       "gain_db": -16.0
+       "gain_db": -13.42
       }
      ],
      "room": {
-      "t60_ms": 140,
-      "wet_db": -12,
+      "t60_ms": 290.0,
+      "wet_db": -15.0,
       "pre_ms": 5,
       "hpf": 550,
       "lpf": 7500
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -9.5,
       "len_ms": 165,
-      "gate_tail_ms": 40
+      "gate_tail_ms": 40,
+      "drive": 0
      }
     },
     "C": {
@@ -2566,8 +3570,8 @@
         120
        ],
        "hold_ms": 5,
-       "decay_ms": 26,
-       "gain_db": -8.0
+       "decay_ms": 16.0,
+       "gain_db": -4.25
       },
       {
        "role": "body",
@@ -2575,7 +3579,7 @@
        "f0": 92,
        "f1": 87,
        "glide_ms": 22,
-       "decay_ms": 19,
+       "decay_ms": 11.5,
        "len_ms": 90,
        "h2": 0.45,
        "h3": 0.2,
@@ -2588,12 +3592,12 @@
        "f0": 212,
        "f1": 204,
        "glide_ms": 20,
-       "decay_ms": 16,
+       "decay_ms": 8.5,
        "len_ms": 80,
        "h2": 0.4,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -11.0
+       "gain_db": -12.5
       },
       {
        "role": "top",
@@ -2603,7 +3607,7 @@
         130
        ],
        "decay_ms": 44,
-       "gain_db": -15.0
+       "gain_db": -12.75
       },
       {
        "role": "top",
@@ -2615,21 +3619,21 @@
         2.3,
         3.1
        ],
-       "decay_ms": 42,
+       "decay_ms": 63.0,
        "len_ms": 130,
        "spread": 0.04,
-       "gain_db": -17.0
+       "gain_db": -18.5
       }
      ],
      "room": {
-      "t60_ms": 150,
+      "t60_ms": 200.0,
       "wet_db": -12,
       "pre_ms": 6,
       "hpf": 500,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -13.25,
       "len_ms": 170,
       "gate_tail_ms": 40
      }
@@ -2641,13 +3645,13 @@
   },
   {
    "name": "shot_spin_support",
-   "label": "撃ち始めの溜めの唸り（サポート）",
+   "label": "連射の始め（サポート・溜めの唸り）",
    "cat": 0,
    "group": "shot",
    "pri": 3,
    "head_ms": 0,
-   "windup_ms": 0,
-   "len_ms": 300,
+   "windup_ms": 280,
+   "len_ms": 280,
    "event": "同じ（サポート）",
    "jitter": {
     "pitch_pct": 2,
@@ -2656,19 +3660,195 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": false,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -27.0,
+   "lpf_hz": 10000,
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "磁気の鞘から刃を引く録音（金属が滑って澄む所）+ 澄んだ唸り 240→560 Hz + 低い支えの唸り 120→200 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "magnetic-sheath-heavy-blade-draw",
+       "trim_ms": [
+        0,
+        280
+       ],
+       "fade_in_ms": 15,
+       "gain_db": -13.75
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 240,
+       "f1": 560,
+       "len_ms": 280,
+       "curve": 1.2,
+       "amp": "up",
+       "gain_db": -19.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 92,
+       "f1": 160,
+       "len_ms": 280,
+       "trem_hz": 18,
+       "trem_depth": 0.2,
+       "curve": 1.6,
+       "amp": "up",
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        2200,
+        7500
+       ],
+       "attack_ms": 200,
+       "decay_ms": 400,
+       "len_ms": 280,
+       "gain_db": -24.0
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 280,
+      "gate_tail_ms": 30,
+      "drive": 0
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    },
+    "B": {
+     "intent": "盾が崩れる録音を逆に回して満ちる形に + 澄んだ唸り 280→660 Hz + 低い支えの唸り 135→215 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "rev": true,
+       "trim_ms": [
+        330,
+        610
+       ],
+       "fade_in_ms": 15,
+       "gain_db": -8.5
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 280,
+       "f1": 660,
+       "len_ms": 280,
+       "curve": 1.3,
+       "amp": "up",
+       "gain_db": -19.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 100,
+       "f1": 170,
+       "len_ms": 280,
+       "curve": 1.6,
+       "amp": "up",
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1800,
+        6500
+       ],
+       "attack_ms": 200,
+       "decay_ms": 400,
+       "len_ms": 280,
+       "gain_db": -20.25
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 280,
+      "gate_tail_ms": 30,
+      "drive": 0
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    },
+    "C": {
+     "intent": "小さな送風のモーターの立ち上がりの録音 + 高く澄んだ唸り 330→780 Hz + 結晶の鳴りが育つ雑音",
+     "layers": [
+      {
+       "role": "core",
+       "src": "small-vent-motor-startup",
+       "trim_ms": [
+        330,
+        610
+       ],
+       "fade_in_ms": 15,
+       "gain_db": -13.75
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 330,
+       "f1": 780,
+       "len_ms": 280,
+       "curve": 1.1,
+       "amp": "up",
+       "gain_db": -16.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        2500,
+        8000
+       ],
+       "attack_ms": 200,
+       "decay_ms": 400,
+       "len_ms": 280,
+       "gain_db": -25.0
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 280,
+      "gate_tail_ms": 30,
+      "drive": 0
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -15.0,
+      "ramp_curve": 1.15,
+      "fade_in_ms": 12
+     }
+    }
+   },
+   "pick_why": "",
+   "open": "",
+   "part": "shots.json"
   },
   {
    "name": "shot_tail_support",
-   "label": "撃ち終わりの放電の尾（サポート）",
+   "label": "連射の終わり（サポート・放電の尾）",
    "cat": 0,
    "group": "shot",
    "pri": 3,
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 420,
+   "len_ms": 380,
    "event": "同じ（サポート 0.27 秒）",
    "jitter": {
     "pitch_pct": 3,
@@ -2677,9 +3857,181 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": false,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -26.0,
+   "lpf_hz": 11000,
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "盾が崩れる録音（澄んで消える所）+ 澄んだ鳴りの余韻（1900 Hz・非整数比）+ まばらな光の粒 + 低い支え 190→120 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "trim_ms": [
+        150,
+        540
+       ],
+       "decay_ms": 53.0,
+       "gain_db": -7.75
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1900,
+       "ratios": [
+        1.0,
+        1.5,
+        2.24,
+        3.02
+       ],
+       "decay_ms": 218.0,
+       "len_ms": 380,
+       "spread": 0.03,
+       "gain_db": -19.5
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 110,
+       "band": [
+        3000,
+        9500
+       ],
+       "decay_ms": 144.0,
+       "len_ms": 360,
+       "gain_db": -8.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 190,
+       "f1": 120,
+       "len_ms": 360,
+       "curve": 0.9,
+       "amp": "down",
+       "gain_db": -24.0
+      }
+     ],
+     "room": {
+      "t60_ms": 340.0,
+      "wet_db": -7.75,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -17.5,
+      "len_ms": 380,
+      "gate_tail_ms": 60,
+      "drive": 0.8
+     }
+    },
+    "B": {
+     "intent": "ガラスの粒が散る録音 + 沈んでいく澄んだ唸り 520→250 Hz + 低い支え 170→115 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-glass-cluster-scattering",
+       "trim_ms": [
+        120,
+        500
+       ],
+       "decay_ms": 235.0,
+       "gain_db": -6.25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 520,
+       "f1": 250,
+       "len_ms": 370,
+       "curve": 0.8,
+       "amp": "down",
+       "gain_db": -16.75
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 150,
+       "f1": 95,
+       "len_ms": 360,
+       "curve": 0.9,
+       "amp": "down",
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -13,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 380,
+      "gate_tail_ms": 60,
+      "drive": 0
+     }
+    },
+    "C": {
+     "intent": "門が閉じる録音（吸い込まれて消える）+ 高い鳴りの余韻（2450 Hz）+ 低い支え 200→130 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "portal-snap-closed",
+       "trim_ms": [
+        180,
+        560
+       ],
+       "decay_ms": 170,
+       "gain_db": -10.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2450,
+       "ratios": [
+        1.0,
+        1.41,
+        2.05,
+        2.77
+       ],
+       "decay_ms": 170,
+       "len_ms": 370,
+       "spread": 0.03,
+       "gain_db": -19.0
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 160,
+       "f1": 100,
+       "len_ms": 360,
+       "curve": 0.9,
+       "amp": "down",
+       "gain_db": -14.0
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -13,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 380,
+      "gate_tail_ms": 60,
+      "drive": 0
+     }
+    }
+   },
+   "pick_why": "",
+   "open": "",
+   "part": "shots.json"
   },
   {
    "name": "shot_operator",
@@ -2719,8 +4071,8 @@
         320
        ],
        "hold_ms": 14,
-       "decay_ms": 62,
-       "gain_db": -8.0
+       "decay_ms": 188.5,
+       "gain_db": -13.25
       },
       {
        "role": "body",
@@ -2728,12 +4080,12 @@
        "f0": 58,
        "f1": 50,
        "glide_ms": 80,
-       "decay_ms": 55,
+       "decay_ms": 39,
        "len_ms": 260,
        "h2": 0.45,
        "h3": 0.25,
        "drive": 0.8,
-       "gain_db": -13.0
+       "gain_db": -16.75
       },
       {
        "role": "body",
@@ -2741,12 +4093,12 @@
        "f0": 176,
        "f1": 168,
        "glide_ms": 30,
-       "decay_ms": 36,
+       "decay_ms": 19.5,
        "len_ms": 200,
        "h2": 0.4,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -15.0
+       "gain_db": -15.75
       },
       {
        "role": "top",
@@ -2756,8 +4108,8 @@
         280
        ],
        "hpf": 900,
-       "decay_ms": 80,
-       "gain_db": -15.0
+       "decay_ms": 8.5,
+       "gain_db": -18.54
       },
       {
        "role": "top",
@@ -2769,23 +4121,24 @@
         5.4,
         8.93
        ],
-       "decay_ms": 120,
+       "decay_ms": 138,
        "len_ms": 300,
        "spread": 0.02,
-       "gain_db": -22.0
+       "gain_db": -16.0
       }
      ],
      "room": {
-      "t60_ms": 230,
-      "wet_db": -13,
+      "t60_ms": 120.0,
+      "wet_db": -23.5,
       "pre_ms": 9,
       "hpf": 380,
       "lpf": 5000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -14.0,
       "len_ms": 340,
-      "gate_tail_ms": 50
+      "gate_tail_ms": 50,
+      "drive": 0.4
      }
     },
     "B": {
@@ -2795,16 +4148,16 @@
        "role": "core",
        "src": "arcade-heavy-revolver-close-steel-report",
        "var": [
-        "pump-scattergun-close-dry-report",
-        "fictional-bullpup-carbine-close-dry-report"
+        "long-slide-target-pistol-close-dry-report",
+        "damped-arcade-sidearm-close-dry-report"
        ],
        "trim_ms": [
         0,
         320
        ],
        "hold_ms": 12,
-       "decay_ms": 70,
-       "gain_db": -8.0
+       "decay_ms": 145.0,
+       "gain_db": -0.5
       },
       {
        "role": "body",
@@ -2812,12 +4165,12 @@
        "f0": 62,
        "f1": 54,
        "glide_ms": 70,
-       "decay_ms": 52,
+       "decay_ms": 52.0,
        "len_ms": 250,
        "h2": 0.5,
        "h3": 0.3,
        "drive": 0.9,
-       "gain_db": -11.0
+       "gain_db": -9.5
       },
       {
        "role": "body",
@@ -2830,7 +4183,7 @@
        "h2": 0.35,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -14.0
+       "gain_db": -13.25
       },
       {
        "role": "top",
@@ -2841,8 +4194,8 @@
        ],
        "hpf": 1200,
        "lpf": 7000,
-       "decay_ms": 70,
-       "gain_db": -17.0
+       "decay_ms": 95.0,
+       "gain_db": -13.25
       },
       {
        "role": "top",
@@ -2854,21 +4207,21 @@
         4.6,
         7.3
        ],
-       "decay_ms": 100,
+       "decay_ms": 152.5,
        "len_ms": 280,
        "spread": 0.02,
-       "gain_db": -23.0
+       "gain_db": -19.25
       }
      ],
      "room": {
-      "t60_ms": 220,
-      "wet_db": -13,
+      "t60_ms": 190.0,
+      "wet_db": -9.25,
       "pre_ms": 8,
       "hpf": 400,
       "lpf": 5200
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -2.75,
       "len_ms": 335,
       "gate_tail_ms": 50
      }
@@ -2888,7 +4241,7 @@
         370
        ],
        "hold_ms": 20,
-       "decay_ms": 66,
+       "decay_ms": 66.0,
        "gain_db": -8.0
       },
       {
@@ -2897,12 +4250,12 @@
        "f0": 54,
        "f1": 47,
        "glide_ms": 80,
-       "decay_ms": 56,
+       "decay_ms": 36.0,
        "len_ms": 260,
        "h2": 0.5,
        "h3": 0.3,
        "drive": 0.9,
-       "gain_db": -12.0
+       "gain_db": -15.0
       },
       {
        "role": "body",
@@ -2910,12 +4263,12 @@
        "f0": 170,
        "f1": 160,
        "glide_ms": 30,
-       "decay_ms": 30,
+       "decay_ms": 26,
        "len_ms": 180,
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.8,
-       "gain_db": -13.0
+       "gain_db": -15.25
       },
       {
        "role": "top",
@@ -2925,9 +4278,9 @@
         2200,
         8000
        ],
-       "decay_ms": 50,
+       "decay_ms": 70.0,
        "len_ms": 160,
-       "gain_db": -14.0
+       "gain_db": -10.25
       },
       {
        "role": "top",
@@ -2939,21 +4292,21 @@
         3.9,
         6.8
        ],
-       "decay_ms": 110,
+       "decay_ms": 150.0,
        "len_ms": 290,
        "spread": 0.02,
-       "gain_db": -22.0
+       "gain_db": -18.25
       }
      ],
      "room": {
-      "t60_ms": 240,
-      "wet_db": -13,
+      "t60_ms": 290.0,
+      "wet_db": -9.25,
       "pre_ms": 9,
       "hpf": 360,
       "lpf": 4800
      },
      "bus": {
-      "harm_db": -7,
+      "harm_db": -5.5,
       "len_ms": 340,
       "gate_tail_ms": 50
      }
@@ -2975,7 +4328,7 @@
    "len_ms": 300,
    "rate_hz": 2,
    "jitter": {
-    "pitch_pct": 4,
+    "pitch_pct": 3,
     "vol_db": 1.0
    },
    "max_conc": 2,
@@ -2984,7 +4337,7 @@
    "target_lufs": -25.0,
    "lpf_hz": 11000,
    "variants": 3,
-   "pick": "A",
+   "pick": "B",
    "cands": {
     "A": {
      "intent": "電弧の録音を芯に: 導管の放電の弾け（扇に開く火花 = 続く小さな弾け）+ 118 Hz の小さな胴 + 電弧のざらつき + 長く散る粒",
@@ -3001,8 +4354,8 @@
         250
        ],
        "pitch_st": 0.0,
-       "decay_ms": 110,
-       "gain_db": -8.0
+       "decay_ms": 190.0,
+       "gain_db": -2.75
       },
       {
        "role": "body",
@@ -3010,12 +4363,12 @@
        "f0": 118,
        "f1": 110,
        "glide_ms": 20,
-       "decay_ms": 26,
+       "decay_ms": 36.0,
        "len_ms": 120,
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.6,
-       "gain_db": -9.0
+       "gain_db": -14.25
       },
       {
        "role": "body",
@@ -3024,7 +4377,7 @@
         140,
         520
        ],
-       "decay_ms": 22,
+       "decay_ms": 29.5,
        "len_ms": 100,
        "gain_db": -14.0
       },
@@ -3037,8 +4390,8 @@
        ],
        "hpf": 1500,
        "pitch_st": 0.0,
-       "decay_ms": 90,
-       "gain_db": -14.0
+       "decay_ms": 125.0,
+       "gain_db": -6.5
       },
       {
        "role": "top",
@@ -3048,20 +4401,20 @@
         2400,
         9000
        ],
-       "decay_ms": 120,
+       "decay_ms": 138,
        "len_ms": 280,
-       "gain_db": -17.0
+       "gain_db": -9.5
       }
      ],
      "room": {
-      "t60_ms": 200,
-      "wet_db": -13,
+      "t60_ms": 150.0,
+      "wet_db": -9.25,
       "pre_ms": 7,
       "hpf": 600,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -4.25,
       "len_ms": 300,
       "gate_tail_ms": 50
      }
@@ -3081,8 +4434,8 @@
         120
        ],
        "pitch_st": 0.0,
-       "decay_ms": 40,
-       "gain_db": -8.0
+       "decay_ms": 19.0,
+       "gain_db": -7.61
       },
       {
        "role": "body",
@@ -3090,12 +4443,12 @@
        "f0": 126,
        "f1": 118,
        "glide_ms": 20,
-       "decay_ms": 24,
+       "decay_ms": 29.0,
        "len_ms": 110,
        "h2": 0.45,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -11.0
+       "gain_db": -14.75
       },
       {
        "role": "top",
@@ -3106,8 +4459,8 @@
        ],
        "hpf": 1300,
        "pitch_st": 0.0,
-       "decay_ms": 100,
-       "gain_db": -10.0
+       "decay_ms": 145.0,
+       "gain_db": -4.75
       },
       {
        "role": "top",
@@ -3117,8 +4470,8 @@
         280
        ],
        "hpf": 2500,
-       "decay_ms": 110,
-       "gain_db": -17.0
+       "decay_ms": 150.0,
+       "gain_db": -9.5
       },
       {
        "role": "top",
@@ -3128,22 +4481,23 @@
         2800,
         9500
        ],
-       "decay_ms": 100,
+       "decay_ms": 152.5,
        "len_ms": 260,
-       "gain_db": -18.0
+       "gain_db": -14.13
       }
      ],
      "room": {
-      "t60_ms": 190,
-      "wet_db": -13,
+      "t60_ms": 370.0,
+      "wet_db": -6.25,
       "pre_ms": 6,
       "hpf": 650,
       "lpf": 7500
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -10.25,
       "len_ms": 295,
-      "gate_tail_ms": 50
+      "gate_tail_ms": 50,
+      "drive": 0
      }
     },
     "C": {
@@ -3161,8 +4515,8 @@
         270
        ],
        "pitch_st": 0.0,
-       "decay_ms": 120,
-       "gain_db": -8.0
+       "decay_ms": 102.5,
+       "gain_db": -0.5
       },
       {
        "role": "body",
@@ -3170,12 +4524,12 @@
        "f0": 110,
        "f1": 103,
        "glide_ms": 20,
-       "decay_ms": 28,
+       "decay_ms": 42.0,
        "len_ms": 120,
        "h2": 0.5,
        "h3": 0.3,
        "drive": 0.7,
-       "gain_db": -9.0
+       "gain_db": -14.25
       },
       {
        "role": "body",
@@ -3184,9 +4538,9 @@
         150,
         600
        ],
-       "decay_ms": 20,
+       "decay_ms": 27.5,
        "len_ms": 90,
-       "gain_db": -14.0
+       "gain_db": -12.5
       },
       {
        "role": "top",
@@ -3198,10 +4552,10 @@
         2.9,
         4.4
        ],
-       "decay_ms": 70,
+       "decay_ms": 120.0,
        "len_ms": 240,
        "spread": 0.04,
-       "gain_db": -20.0
+       "gain_db": -12.5
       },
       {
        "role": "top",
@@ -3211,22 +4565,23 @@
         2600,
         9000
        ],
-       "decay_ms": 110,
+       "decay_ms": 110.0,
        "len_ms": 270,
-       "gain_db": -16.0
+       "gain_db": -11.91
       }
      ],
      "room": {
-      "t60_ms": 210,
-      "wet_db": -13,
+      "t60_ms": 260.0,
+      "wet_db": -9.25,
       "pre_ms": 7,
       "hpf": 600,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -8.0,
       "len_ms": 305,
-      "gate_tail_ms": 50
+      "gate_tail_ms": 50,
+      "drive": 0
      }
     }
    },
@@ -3259,7 +4614,7 @@
    "target_lufs": -28.0,
    "lpf_hz": 10000,
    "variants": 1,
-   "pick": "A",
+   "pick": "B",
    "cands": {
     "A": {
      "intent": "電弧の録音を芯に（ジャマーの A と同じ系統を高く・細く・短く）",
@@ -3276,8 +4631,8 @@
         155
        ],
        "pitch_st": 4.0,
-       "decay_ms": 68,
-       "gain_db": -8.0
+       "decay_ms": 58.0,
+       "gain_db": -4.25
       },
       {
        "role": "body",
@@ -3285,12 +4640,12 @@
        "f0": 148,
        "f1": 138,
        "glide_ms": 20,
-       "decay_ms": 16,
+       "decay_ms": 8.5,
        "len_ms": 120,
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.6,
-       "gain_db": -13.0
+       "gain_db": -16.75
       },
       {
        "role": "body",
@@ -3299,9 +4654,9 @@
         140,
         520
        ],
-       "decay_ms": 14,
+       "decay_ms": 11,
        "len_ms": 100,
-       "gain_db": -18.0
+       "gain_db": -18.51
       },
       {
        "role": "top",
@@ -3312,8 +4667,8 @@
        ],
        "hpf": 1500,
        "pitch_st": 4.0,
-       "decay_ms": 56,
-       "gain_db": -14.0
+       "decay_ms": 36.0,
+       "gain_db": -12.34
       },
       {
        "role": "top",
@@ -3323,22 +4678,23 @@
         2400,
         9000
        ],
-       "decay_ms": 74,
+       "decay_ms": 63,
        "len_ms": 174,
-       "gain_db": -17.0
+       "gain_db": -16.45
       }
      ],
      "room": {
-      "t60_ms": 140,
-      "wet_db": -13,
+      "t60_ms": 120,
+      "wet_db": -16.75,
       "pre_ms": 7,
       "hpf": 600,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -9.5,
       "len_ms": 200,
-      "gate_tail_ms": 50
+      "gate_tail_ms": 50,
+      "drive": 0
      }
     },
     "B": {
@@ -3356,7 +4712,7 @@
         120
        ],
        "pitch_st": 4.0,
-       "decay_ms": 25,
+       "decay_ms": 11.0,
        "gain_db": -8.0
       },
       {
@@ -3365,12 +4721,12 @@
        "f0": 158,
        "f1": 148,
        "glide_ms": 20,
-       "decay_ms": 15,
+       "decay_ms": 9,
        "len_ms": 110,
        "h2": 0.45,
        "h3": 0.2,
        "drive": 0.6,
-       "gain_db": -15.0
+       "gain_db": -16.5
       },
       {
        "role": "top",
@@ -3381,8 +4737,8 @@
        ],
        "hpf": 1300,
        "pitch_st": 4.0,
-       "decay_ms": 62,
-       "gain_db": -10.0
+       "decay_ms": 98.0,
+       "gain_db": -4.75
       },
       {
        "role": "top",
@@ -3392,7 +4748,7 @@
         174
        ],
        "hpf": 2500,
-       "decay_ms": 68,
+       "decay_ms": 118.0,
        "gain_db": -17.0
       },
       {
@@ -3403,20 +4759,20 @@
         2800,
         9500
        ],
-       "decay_ms": 62,
+       "decay_ms": 111.5,
        "len_ms": 161,
-       "gain_db": -18.0
+       "gain_db": -15.0
       }
      ],
      "room": {
-      "t60_ms": 130,
+      "t60_ms": 60.0,
       "wet_db": -13,
       "pre_ms": 6,
       "hpf": 650,
       "lpf": 7500
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -17.0,
       "len_ms": 195,
       "gate_tail_ms": 50
      }
@@ -3436,8 +4792,8 @@
         167
        ],
        "pitch_st": 4.0,
-       "decay_ms": 74,
-       "gain_db": -8.0
+       "decay_ms": 64.0,
+       "gain_db": -5.75
       },
       {
        "role": "body",
@@ -3445,12 +4801,12 @@
        "f0": 138,
        "f1": 129,
        "glide_ms": 20,
-       "decay_ms": 17,
+       "decay_ms": 14,
        "len_ms": 120,
        "h2": 0.5,
        "h3": 0.3,
        "drive": 0.7,
-       "gain_db": -13.0
+       "gain_db": -16.75
       },
       {
        "role": "body",
@@ -3461,7 +4817,7 @@
        ],
        "decay_ms": 12,
        "len_ms": 90,
-       "gain_db": -18.0
+       "gain_db": -18.36
       },
       {
        "role": "top",
@@ -3473,10 +4829,10 @@
         2.9,
         4.4
        ],
-       "decay_ms": 43,
+       "decay_ms": 58.0,
        "len_ms": 149,
        "spread": 0.04,
-       "gain_db": -20.0
+       "gain_db": -16.25
       },
       {
        "role": "top",
@@ -3486,22 +4842,23 @@
         2600,
         9000
        ],
-       "decay_ms": 68,
+       "decay_ms": 43.0,
        "len_ms": 167,
-       "gain_db": -16.0
+       "gain_db": -11.41
       }
      ],
      "room": {
-      "t60_ms": 140,
-      "wet_db": -13,
+      "t60_ms": 120,
+      "wet_db": -11.5,
       "pre_ms": 7,
       "hpf": 600,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8,
+      "harm_db": -4.25,
       "len_ms": 205,
-      "gate_tail_ms": 50
+      "gate_tail_ms": 50,
+      "drive": 0
      }
     }
    },
@@ -3518,18 +4875,309 @@
    "event": "自機の与ダメが増えた（サーバーの当たりが届いた刻み・0.06 秒に 1 回まで）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 150,
+   "len_ms": 238,
    "rate_hz": 8,
    "jitter": {
-    "pitch_pct": 2,
+    "pitch_pct": 4,
     "vol_db": 1.0
    },
    "max_conc": 2,
    "lang": "none",
    "stage1": true,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -23.5,
+   "lpf_hz": 9000,
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "砲の録音（頭の一打 + 短く切った低域）を芯に + 機体の胴の低い鳴り 3 本（190・228・266 Hz）+ 金床の録音と板の鳴り = 重い弾が装甲を叩いて胴が鳴る",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "var": [
+        "pump-scattergun-close-dry-report",
+        "mounted-arcade-autocannon-close-dry-report"
+       ],
+       "trim_ms": [
+        0,
+        40
+       ],
+       "hpf": 350,
+       "lpf": 6000,
+       "decay_ms": 4,
+       "gain_db": -2
+      },
+      {
+       "role": "core",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "var": [
+        "pump-scattergun-close-dry-report",
+        "mounted-arcade-autocannon-close-dry-report"
+       ],
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 1400,
+       "hold_ms": 25,
+       "decay_ms": 22,
+       "gain_db": -6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 190,
+       "decay_ms": 46,
+       "len_ms": 190,
+       "h2": 0.12,
+       "attack_ms": 1.0,
+       "off_ms": 2,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 228,
+       "decay_ms": 46,
+       "len_ms": 190,
+       "h2": 0.12,
+       "attack_ms": 1.0,
+       "off_ms": 2,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 266,
+       "decay_ms": 46,
+       "len_ms": 190,
+       "h2": 0.12,
+       "attack_ms": 1.0,
+       "off_ms": 2,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 72,
+       "f1": 63,
+       "glide_ms": 25,
+       "decay_ms": 30,
+       "len_ms": 140,
+       "h2": 0.25,
+       "drive": 0.4,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "src": "blacksmith-anvil-strike",
+       "trim_ms": [
+        18,
+        240
+       ],
+       "hpf": 500,
+       "decay_ms": 60,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 690,
+       "decay_ms": 80,
+       "len_ms": 220,
+       "spread": 0.04,
+       "gain_db": -10
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -16,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 245,
+      "gate_tail_ms": 40
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "金属の録音が芯（金床 + 装甲の留め金）+ 落とした装甲板と車の扉の録音の胴 = 鉄を叩く硬い音が前・低音は録音だけ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "trim_ms": [
+        27,
+        240
+       ],
+       "hpf": 300,
+       "decay_ms": 55,
+       "gain_db": -7
+      },
+      {
+       "role": "core",
+       "src": "armored-target-defeated-panel-latch",
+       "var": [
+        "armored-hatch-latch-dogs-engage",
+        "armor-break-dry-crack-and-scrape"
+       ],
+       "trim_ms": [
+        0,
+        120
+       ],
+       "decay_ms": 30,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        83,
+        260
+       ],
+       "pitch_st": 5,
+       "lpf": 600,
+       "hold_ms": 15,
+       "decay_ms": 44,
+       "var_st": 1.0,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "car-door-shut-inside",
+       "trim_ms": [
+        23,
+        200
+       ],
+       "pitch_st": 7,
+       "lpf": 500,
+       "hold_ms": 10,
+       "decay_ms": 44,
+       "var_st": 1.0,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 74,
+       "f1": 65,
+       "glide_ms": 25,
+       "decay_ms": 20,
+       "len_ms": 140,
+       "h2": 0.25,
+       "drive": 0.4,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "src": "arcade-ricochet-on-hanging-steel-panel",
+       "trim_ms": [
+        0,
+        220
+       ],
+       "hpf": 1500,
+       "decay_ms": 55,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 540,
+       "decay_ms": 100,
+       "len_ms": 230,
+       "spread": 0.04,
+       "gain_db": -5
+      }
+     ],
+     "room": {
+      "t60_ms": 230,
+      "wet_db": -13,
+      "pre_ms": 6,
+      "hpf": 450,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 245,
+      "gate_tail_ms": 40
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "エネルギーの盾に当たる録音が芯 + 爆圧の録音の低域 + 光の着弾の録音と弾ける粒 = 光の弾が装甲で弾ける",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "trim_ms": [
+        8,
+        200
+       ],
+       "decay_ms": 40,
+       "gain_db": -2
+      },
+      {
+       "role": "body",
+       "src": "compact-blast",
+       "var": [
+        "close-concussion-wave",
+        "indoor-concussion-blast"
+       ],
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 330,
+       "hold_ms": 25,
+       "decay_ms": 30,
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "bright-energy-impact-on-armor",
+       "trim_ms": [
+        28,
+        230
+       ],
+       "hpf": 500,
+       "decay_ms": 50,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        2200,
+        7000
+       ],
+       "decay_ms": 35,
+       "len_ms": 120,
+       "gain_db": -10
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 245,
+      "gate_tail_ms": 40
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "候補（版 a）の不合格は A・B・C とも 0 / 19。low_db（形）= A −14.4 / B −15.5 / C −14.2 dBFS。C は A より 0.2 dB 大きいが、版 b・c に替えると落ちる（rise 8.1・33.0 ms / t20 70 ms / 純音 0.42 = 録音の低域を替えると形が変わる）+ 金属の層を持たない（§0 の「金属（機体）」に合わない）。A は版 3 つとも不合格 0 / 23（low_db −14.4・−14.4・−14.3・連射の谷 25.1・21.6・22.2 dB・連射 − 1 発 +2.3〜+2.4 LU・版どうしのスペクトル 0.99・波形 0.58〜0.62）で、機体の胴の鳴り 3 本 + 金床 = §0 にいちばん合う。B は版 3 つとも通るが low_db が 1.1 dB 小さい（E3）。",
+   "open": "① ファイルのままの low_db = −17.6 dBFS（版 a）。頼まれた目安「−17 dBFS より上」に 0.6 dB 届いていない（W1 の線 −16（形）には 1.6 dB の余白で通る・W5 の本当の線 = 主射撃 5 つの中央 は、この群の中では測れない）。理由 = 長さ ≤ 240 ms（E1）と −23.5 LUFS の下では、300 Hz より下の 50 ms の RMS の上限が約 −16 dBFS（力を全部 低音に置き 50 ms に詰めた時）。帯の数 ≥ 7・小さなスピーカー ≥ −3 dB・t20 ≥ 90 ms を満たす釣り合いで −17.5〜−17.7 に止まる。試した事 = 胴の鳴りの置き場（176〜283 Hz・2 本と 3 本）・減衰 42〜50 ms・砲の低域の持ち 25〜30 ms・中域を 2 dB 削る・全体を 240 ms いっぱいまで伸ばす = どれも ±0.1 dB。② 2 kHz より上の力が 1〜3%（第 1 段 31%）= こもり（C4）は 250 Hz より下が 65〜69%（線 80%）なので通るが、金属のきらめきは薄い。高域の層を +3 dB にすると low_db が約 0.3 dB 下がる（測った）= Ric の耳で「こもる」なら高域を戻す。③ W5 が通る条件 = 主射撃 5 つの中央が −17.6 dBFS より下。④ t20 = 90 ms（版 3 つとも）= 線 90〜260 の下の端ちょうど（通るが余白 0）。金床の尾 60 → 80 ms・鳴りを +2 dB にしても 90 のまま（10 ms 刻み）。",
+   "part": "hits.json"
   },
   {
    "name": "hit_surface",
@@ -3539,7 +5187,7 @@
    "pri": 3,
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 220,
+   "len_ms": 234,
    "rate_hz": 8,
    "event": "自機の見せ弾が面（床・壁・結晶）で止まった（手元の見え = CombatView の弾の筋・0.07 秒に 1 回まで・機体に当たった弾では鳴らない = 当てたの音がサーバーの当たりで鳴る）",
    "world": {
@@ -3548,14 +5196,296 @@
    },
    "jitter": {
     "pitch_pct": 4,
-    "vol_db": 1.5
+    "vol_db": 1.0
    },
    "max_conc": 3,
    "lang": "stone",
    "stage1": false,
-   "cands": {},
-   "pick": null,
-   "variants": 1
+   "target_lufs": -26,
+   "lpf_hz": 10000,
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "石の録音（岩の山に当たる・9 半音下げ）を芯に + 爆圧の録音の低域 + 石の粉の雑音 + ガラスの欠片の録音と粒 = 石を割る鈍い衝撃 → 欠片が散る",
+     "layers": [
+      {
+       "role": "core",
+       "src": "rock-pile-impact",
+       "var": [
+        "stone-cairn-first-piece-gives-way",
+        "roof-tile-breaking-over-planks"
+       ],
+       "trim_ms": [
+        0,
+        200
+       ],
+       "pitch_st": -9,
+       "decay_ms": 55,
+       "gain_db": 1
+      },
+      {
+       "role": "body",
+       "src": "compact-blast",
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 300,
+       "hold_ms": 22,
+       "decay_ms": 28,
+       "gain_db": -4,
+       "var_st": 1.2
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 25,
+       "decay_ms": 28,
+       "len_ms": 130,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        350,
+        1600
+       ],
+       "decay_ms": 65,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "src": "glass-guard-screen-hard-impact-and-scatter",
+       "trim_ms": [
+        33,
+        260
+       ],
+       "hpf": 1800,
+       "decay_ms": 70,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 260,
+       "band": [
+        2500,
+        8000
+       ],
+       "decay_ms": 70,
+       "len_ms": 200,
+       "off_ms": 12,
+       "gain_db": -11
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -12,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 236,
+      "gate_tail_ms": 20
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "結晶の録音（瓶が割れる）を芯に + 岩の録音を 14 半音下げた胴 + 結晶の鳴り（自作・非整数比）= 結晶が割れる澄んだ音が前",
+     "layers": [
+      {
+       "role": "core",
+       "src": "jar-shatter-on-tile",
+       "var": [
+        "window-glass-shatter",
+        "glass-wall-collapse"
+       ],
+       "trim_ms": [
+        0,
+        230
+       ],
+       "decay_ms": 85,
+       "lpf": 9000,
+       "gain_db": -2
+      },
+      {
+       "role": "body",
+       "src": "rock-pile-impact",
+       "trim_ms": [
+        0,
+        200
+       ],
+       "pitch_st": -14,
+       "decay_ms": 60,
+       "var_st": 1.0,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "src": "compact-blast",
+       "trim_ms": [
+        0,
+        150
+       ],
+       "lpf": 300,
+       "hold_ms": 22,
+       "decay_ms": 28,
+       "var_st": 1.2,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 25,
+       "decay_ms": 28,
+       "len_ms": 130,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2150,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09,
+        2.56
+       ],
+       "decay_ms": 110,
+       "len_ms": 220,
+       "spread": 0.05,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 300,
+       "band": [
+        3000,
+        8000
+       ],
+       "decay_ms": 70,
+       "len_ms": 200,
+       "off_ms": 10,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -10,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 236,
+      "gate_tail_ms": 20
+     },
+     "post": {
+      "harsh_cut_db": 3
+     }
+    },
+    "C": {
+     "intent": "散る爆圧の録音が芯 + 自作の低い胴と石の粉 + 瓦の割れる録音 = 着弾の爆ぜが前・欠片は瓦",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-scatter-blast",
+       "var": [
+        "compact-blast",
+        "indoor-concussion-blast"
+       ],
+       "trim_ms": [
+        0,
+        220
+       ],
+       "hold_ms": 10,
+       "decay_ms": 40,
+       "lpf": 5000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 60,
+       "glide_ms": 25,
+       "decay_ms": 30,
+       "len_ms": 140,
+       "h2": 0.35,
+       "drive": 0.6,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        300,
+        1400
+       ],
+       "decay_ms": 65,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "src": "roof-tile-breaking-over-planks",
+       "trim_ms": [
+        2,
+        240
+       ],
+       "hpf": 1500,
+       "decay_ms": 90,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 220,
+       "band": [
+        2500,
+        7500
+       ],
+       "decay_ms": 80,
+       "len_ms": 210,
+       "off_ms": 15,
+       "gain_db": -13
+      }
+     ],
+     "room": {
+      "t60_ms": 230,
+      "wet_db": -12,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 236,
+      "gate_tail_ms": 20
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "候補（版 a）の不合格は A・B・C とも 0 / 17。low_db（形）= A −16.1 / B −15.5 / C −17.4。E3 なら B だが、B は版 c で t20 80 ms（線 90）に落ちる。C は版で低音が 3 dB 動く（−17.4 / −14.4 / −14.4 = 同じ性格と言えない）。A は版 3 つとも不合格 0 / 20（low_db −16.1・−17.0・−16.6）で、石の芯 + ガラスの欠片 = §0 の「石と結晶」に合い、hit_dealt より 4.4 dB 軽い（ファイルの low_db −22.0 ↔ −17.6）= 機体に当てた音より軽く聞こえる。",
+   "open": "線に届かなかった項目は無い。連打（線は無い・参考）= 8 回/秒で並べて 谷 34.6・30.3・36.1 dB・連射 − 1 発 +2.4 LU・真の最大 −5.1 dBTP。石の言葉（C9 = 重心 ≤ 900 Hz）を後で付けるなら、版 c の重心 919 Hz が外れる（今は言葉なし）。聞き分け（hit_dealt ↔ hit_surface・版 a）= C8 の測り方（メルのスペクトル）で r_spec 0.78・包絡 r_env 0.995・長さの比 1.02 = 「近すぎる」の条件（r_spec ≥ 0.95 かつ r_env ≥ 0.90）に当たらない。重心 310 Hz ↔ 837 Hz・2 kHz より上 2% ↔ 10%・平らさ 0.64 ↔ 0.67。包絡はほぼ同じ形（どちらも頭の一打 → 90〜100 ms の尾）= 聞き分けはスペクトル（金属の鳴りと低い胴 ↔ 石の中域と欠片の高域）だけが担う。",
+   "part": "hits.json"
   },
   {
    "name": "kill",
@@ -3566,7 +5496,7 @@
    "event": "自機の撃破の数が増えた",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 280,
+   "len_ms": 540,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.0
@@ -3574,8 +5504,322 @@
    "max_conc": 2,
    "lang": "crystal",
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -19.8,
+   "lpf_hz": 10000,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "第 1 段のガラスの封の録音を芯に残し + 窓ガラスの割れの録音 + 低い割れ（118・176・236 Hz の 3 本 + 62 Hz + 氷の割れの録音の低域）+ 結晶の鳴り（自作・非整数比）= 澄んだ結晶が砕ける + 腹に来る低い割れ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-elimination-glass-grit-seal",
+       "trim_ms": [
+        0,
+        291
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "window-glass-shatter",
+       "trim_ms": [
+        0,
+        520
+       ],
+       "hpf": 3000,
+       "decay_ms": 140,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 118,
+       "decay_ms": 46,
+       "len_ms": 240,
+       "h2": 0.15,
+       "attack_ms": 1.0,
+       "off_ms": 0.5,
+       "gain_db": -1.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 176,
+       "decay_ms": 46,
+       "len_ms": 240,
+       "h2": 0.15,
+       "attack_ms": 1.0,
+       "off_ms": 1.8,
+       "gain_db": -1.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 236,
+       "decay_ms": 46,
+       "len_ms": 240,
+       "h2": 0.15,
+       "attack_ms": 1.0,
+       "off_ms": 3.0,
+       "gain_db": -1.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 62,
+       "f1": 54,
+       "glide_ms": 30,
+       "decay_ms": 40,
+       "len_ms": 200,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -4.5
+      },
+      {
+       "role": "body",
+       "src": "crevasse-ice-break",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "lpf": 400,
+       "hold_ms": 20,
+       "decay_ms": 50,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2350,
+       "ratios": [
+        1.0,
+        1.34,
+        1.83,
+        2.41
+       ],
+       "decay_ms": 190,
+       "len_ms": 520,
+       "spread": 0.03,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 4400,
+       "ratios": [
+        1.0,
+        1.21,
+        1.52
+       ],
+       "decay_ms": 152.0,
+       "len_ms": 480,
+       "off_ms": 20,
+       "spread": 0.03,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1180,
+       "ratios": [
+        1.0,
+        1.47,
+        0.71
+       ],
+       "decay_ms": 120,
+       "len_ms": 420,
+       "spread": 0.03,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 420,
+      "wet_db": -12,
+      "pre_ms": 12,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 545,
+      "gate_tail_ms": 25,
+      "drive": 0.8
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "機体が砕ける = 装甲の割れと留め金の録音が芯 + 砲の録音の低域 + ガラスの壁が崩れる録音の欠片",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armor-break-dry-crack-and-scrape",
+       "trim_ms": [
+        0,
+        341
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "armored-target-defeated-panel-latch",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "decay_ms": 90,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "trim_ms": [
+        0,
+        260
+       ],
+       "lpf": 500,
+       "hold_ms": 30,
+       "decay_ms": 45,
+       "gain_db": -1
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 64,
+       "f1": 55,
+       "glide_ms": 30,
+       "decay_ms": 42,
+       "len_ms": 200,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "src": "glass-wall-collapse",
+       "trim_ms": [
+        2,
+        480
+       ],
+       "hpf": 2500,
+       "decay_ms": 150,
+       "gain_db": -2
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2600,
+       "ratios": [
+        1.0,
+        1.34,
+        1.83
+       ],
+       "decay_ms": 170,
+       "len_ms": 480,
+       "spread": 0.03,
+       "gain_db": -8
+      }
+     ],
+     "room": {
+      "t60_ms": 420,
+      "wet_db": -11,
+      "pre_ms": 12,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 500,
+      "gate_tail_ms": 25,
+      "drive": 0.8
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "氷の割れの録音（低い割れの山）が芯 + 瓶の割れの録音 + 結晶の鳴りと粒 = 割れそのものが低い",
+     "layers": [
+      {
+       "role": "core",
+       "src": "crevasse-ice-break",
+       "trim_ms": [
+        176,
+        700
+       ],
+       "hold_ms": 40,
+       "decay_ms": 70,
+       "lpf": 3000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 52,
+       "glide_ms": 30,
+       "decay_ms": 42,
+       "len_ms": 200,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "src": "jar-shatter-on-tile",
+       "trim_ms": [
+        0,
+        440
+       ],
+       "hpf": 1500,
+       "gain_db": -2
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2500,
+       "ratios": [
+        1.0,
+        1.34,
+        1.83,
+        2.41
+       ],
+       "decay_ms": 180,
+       "len_ms": 500,
+       "spread": 0.03,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 160,
+       "band": [
+        3000,
+        9000
+       ],
+       "decay_ms": 160,
+       "len_ms": 420,
+       "off_ms": 30,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 420,
+      "wet_db": -11,
+      "pre_ms": 12,
+      "hpf": 500,
+      "lpf": 7000
+     },
+     "bus": {
+      "harm_db": -2,
+      "len_ms": 520,
+      "gate_tail_ms": 25,
+      "drive": 0.8
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "候補の不合格 = A 0 / 15・B 2（low_db −14.1・倍音 −7.9 dB）・C 1（倍音 −10.0 dB）→ A。A は第 1 段の芯（ガラスの封の録音）を残したまま低い割れを足した = low_db −46.6 → −13.5・sub_db −87.9 → −19.2（形）・ファイルの low_db −12.4 = hit_dealt −17.6 + 5.2 dB（W5 の線 +2）。第 1 段の言葉（結晶 = C9）も通る: 重心 1,351 Hz（線 1.2〜5 kHz）・平らさ 0.15（線 ≤ 0.35）・立ち上がり 1 ms。",
+   "open": "線に届かなかった項目は無い。余白が薄い 3 つが互いに引き合う: low_db −13.5（線 −14）・sub_db −19.2（線 −20）・重心 1,351 Hz（C9 の線 1,200）。低音を足すと重心が下がり、高域を足すと K 重みの大きさを食って low_db が下がる。高域を 4.4 kHz 側へ寄せて（同じ力で重心が上がる）釣り合わせた。t20 230 ms（線 200〜450）= 結晶の鳴りの尾で持たせている。後の処理の高域の切り = 10 kHz（第 1 段 9.5 kHz）。",
+   "part": "hits.json",
    "variants": 1
   },
   {
@@ -3599,8 +5843,196 @@
    "max_conc": 2,
    "lang": "none",
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "推進の点火の録音を芯に = 蹴り出す低い一打 + 噴く尾 + 光の刃の振り抜き（機体が飛び出す）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-missile-compact-ignition-snap",
+       "gain_db": 0,
+       "decay_ms": 110,
+       "hold_ms": 90
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 40,
+       "decay_ms": 38,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 260,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "src": "energy-blade-swing",
+       "gain_db": -5,
+       "off_ms": 10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 430,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4,
+        8.93
+       ],
+       "decay_ms": 110,
+       "len_ms": 300,
+       "gain_db": -14
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 380
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "刃の一振りの録音を芯に = 短く太い空気の裂け + 重い刃を抜く金属の擦れ + 低い蹴り",
+     "layers": [
+      {
+       "role": "core",
+       "src": "light-blade-swish",
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "magnetic-sheath-heavy-blade-draw",
+       "trim_ms": [
+        0,
+        330
+       ],
+       "gain_db": -5,
+       "off_ms": 6,
+       "decay_ms": 110,
+       "hold_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 60,
+       "glide_ms": 40,
+       "decay_ms": 38,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 260,
+       "gain_db": -4,
+       "off_ms": 4
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 260,
+       "f1": 780,
+       "len_ms": 300,
+       "amp": "down",
+       "curve": 0.6,
+       "noise": 0.3,
+       "band": [
+        600,
+        5000
+       ],
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 380
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "筒の中のエネルギーの一発の録音を芯に = うなりが膨らんで押し出す + 空気の圧の一打 + 弾ける粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "clipped-energy-shot-in-a-tunnel",
+       "trim_ms": [
+        36,
+        420
+       ],
+       "fade_in_ms": 4,
+       "gain_db": 0,
+       "decay_ms": 120,
+       "hold_ms": 140
+      },
+      {
+       "role": "body",
+       "src": "pneumatic-launcher-practice-report",
+       "gain_db": -4,
+       "decay_ms": 90,
+       "hold_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 62,
+       "f1": 56,
+       "glide_ms": 40,
+       "decay_ms": 40,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 260,
+       "gain_db": -5,
+       "off_ms": 40
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        2000,
+        8000
+       ],
+       "decay_ms": 80,
+       "len_ms": 260,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -4,
+      "len_ms": 380
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。E3（同点 = W1 の low_db が大きい方）で B（形 low −12.6 ↔ A −13.5・C −14.1）。芯 = 刃の一振りの録音 = 第 1 段の「光の刃の振り抜き」の向き。ファイルの punch −10.2（群の目安 ≤ −10 の内）。",
+   "open": "",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3625,8 +6057,286 @@
     "gain": 0.7
    },
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "鍛冶の金床の打ちを芯に = 装填の掛け金の前打ち → 刃が灯る唸り → 鋼を打つ硬い一打 + 低い胴（破甲の刃）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "energy-cell-seating",
+       "trim_ms": [
+        14,
+        80
+       ],
+       "gain_db": 5,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 420,
+       "f1": 1100,
+       "len_ms": 160,
+       "off_ms": 30,
+       "amp": "up",
+       "curve": 1.5,
+       "noise": 0.15,
+       "band": [
+        800,
+        4000
+       ],
+       "gain_db": -16,
+       "fade_in_ms": 10,
+       "fade_out_ms": 14
+      },
+      {
+       "role": "top",
+       "src": "energy-blade-ignite",
+       "off_ms": 180,
+       "gain_db": -14,
+       "decay_ms": 140,
+       "hold_ms": 120
+      },
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "off_ms": 184,
+       "gain_db": -5
+      },
+      {
+       "role": "body",
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        70,
+        330
+       ],
+       "off_ms": 198,
+       "gain_db": -10,
+       "fade_in_ms": 3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 30,
+       "decay_ms": 40,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 202,
+       "gain_db": -3
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "high_shelf": [
+       1500,
+       5
+      ],
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "装甲の板が落ちる録音を芯に = 張りが弾ける前打ち → 重い板の一打（低く鈍い鉄）+ 重い刃を抜く擦れ",
+     "layers": [
+      {
+       "role": "top",
+       "src": "armored-track-tensioner-snaps-once",
+       "trim_ms": [
+        0,
+        70
+       ],
+       "gain_db": 4,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 300,
+       "f1": 900,
+       "len_ms": 160,
+       "off_ms": 30,
+       "amp": "up",
+       "curve": 1.5,
+       "noise": 0.2,
+       "band": [
+        600,
+        3500
+       ],
+       "gain_db": -16,
+       "fade_in_ms": 10,
+       "fade_out_ms": 14
+      },
+      {
+       "role": "core",
+       "src": "armor-plate-dropped-on-a-padded-mat",
+       "trim_ms": [
+        366,
+        800
+       ],
+       "off_ms": 196,
+       "gain_db": -3,
+       "fade_in_ms": 3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 54,
+       "glide_ms": 30,
+       "decay_ms": 32,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 202,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "src": "magnetic-sheath-heavy-blade-draw",
+       "trim_ms": [
+        20,
+        270
+       ],
+       "off_ms": 180,
+       "gain_db": -8,
+       "fade_in_ms": 20,
+       "decay_ms": 100,
+       "hold_ms": 120
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 520,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4,
+        8.93
+       ],
+       "decay_ms": 140,
+       "len_ms": 250,
+       "off_ms": 202,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "装甲に当たる明るいエネルギーの録音を芯に = 掛け金の前打ち → 光の刃が噛む一打（鳴りが伸びる）+ 低い胴 + 電気の粒",
+     "layers": [
+      {
+       "role": "top",
+       "src": "armored-hatch-latch-dogs-engage",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "gain_db": 4,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 500,
+       "f1": 1500,
+       "len_ms": 160,
+       "off_ms": 30,
+       "amp": "up",
+       "curve": 1.5,
+       "gain_db": -18,
+       "fade_in_ms": 10,
+       "fade_out_ms": 14
+      },
+      {
+       "role": "core",
+       "src": "bright-energy-impact-on-armor",
+       "trim_ms": [
+        26,
+        300
+       ],
+       "off_ms": 198,
+       "gain_db": -3,
+       "fade_in_ms": 2,
+       "decay_ms": 110,
+       "hold_ms": 90
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 62,
+       "glide_ms": 30,
+       "decay_ms": 30,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 202,
+       "gain_db": -1
+      },
+      {
+       "role": "body",
+       "src": "service-truck-bumper-hits-steel-bollard",
+       "off_ms": 152,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        2500,
+        8000
+       ],
+       "decay_ms": 70,
+       "len_ms": 220,
+       "off_ms": 202,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 450
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。A = 金床の打ち + 刃が灯る唸り = 破甲の性格にいちばん合い、形 low もいちばん大きい（−13.3 ↔ B −13.4・C −14.1）。🔴 初めの A は decoy_out と C8 の近すぎる組（r_spec 0.958・r_env 0.947・長さの比 1.01）= 高い棚 +5 dB・灯る唸り −14・板 −10 に直して r_spec 0.896 に離した（鋼の明るい打ち・bright 17%）。",
+   "open": "前打ちの粒（+5 dB）が真の最大 −3 dBTP に当たり、後の処理が 3.8 dB 削る（大きさ −22.1・C2 の立ち上がり 8 ms = 線の内）。",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3654,8 +6364,218 @@
     "gain": 1.0
    },
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 8000,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "氷と岩の録音を芯に = 岩の一打の前打ち → 結晶の壁が押し出される低い一打 → 床を擦って進む氷のきしみ（第 1 段の向きを重く）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "rock-pile-impact",
+       "trim_ms": [
+        0,
+        70
+       ],
+       "gain_db": 0,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "core",
+       "src": "frosted-pond-ice-debris-shifted-under-load",
+       "trim_ms": [
+        128,
+        700
+       ],
+       "off_ms": 93,
+       "pitch_st": -3,
+       "gain_db": -2,
+       "fade_in_ms": 6,
+       "decay_ms": 220,
+       "hold_ms": 160
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 54,
+       "f1": 48,
+       "glide_ms": 40,
+       "decay_ms": 60,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 300,
+       "off_ms": 105,
+       "gain_db": -5
+      },
+      {
+       "role": "body",
+       "src": "armored-crawler-slow-pivot-on-stone",
+       "trim_ms": [
+        360,
+        800
+       ],
+       "off_ms": 115,
+       "gain_db": -8,
+       "fade_in_ms": 20,
+       "decay_ms": 160,
+       "hold_ms": 120,
+       "lpf": 1500
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -14,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 560
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "石の上で向きを変える重い履帯の録音を芯に = 機体が壁を押し出す重いうなり + 石臼の擦れ + 低い一打",
+     "layers": [
+      {
+       "role": "top",
+       "src": "stone-cairn-first-piece-gives-way",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "gain_db": 0,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "core",
+       "src": "armored-crawler-slow-pivot-on-stone",
+       "trim_ms": [
+        350,
+        900
+       ],
+       "off_ms": 70,
+       "gain_db": 0,
+       "fade_in_ms": 35,
+       "decay_ms": 200,
+       "hold_ms": 140
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 50,
+       "f1": 45,
+       "glide_ms": 40,
+       "decay_ms": 48,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 300,
+       "off_ms": 110,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "src": "millstone-first-turn",
+       "trim_ms": [
+        280,
+        720
+       ],
+       "off_ms": 105,
+       "hpf": 700,
+       "gain_db": -9,
+       "fade_in_ms": 15,
+       "decay_ms": 200,
+       "hold_ms": 120
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -14,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 560
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "油圧で持ち上げる録音を芯に = 押す力の低い一打とうなり + 石の台を鉄が擦る音（機械が壁を押す）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "tractor-hydraulic-lift-raising",
+       "trim_ms": [
+        0,
+        560
+       ],
+       "gain_db": 0,
+       "decay_ms": 260,
+       "hold_ms": 380
+      },
+      {
+       "role": "top",
+       "src": "iron-pan-dragged-on-a-stone-hob",
+       "trim_ms": [
+        126,
+        620
+       ],
+       "off_ms": 40,
+       "gain_db": 1,
+       "fade_in_ms": 6,
+       "decay_ms": 200,
+       "hold_ms": 140
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 56,
+       "f1": 50,
+       "glide_ms": 40,
+       "decay_ms": 45,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 300,
+       "off_ms": 22,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1500,
+        6000
+       ],
+       "decay_ms": 120,
+       "len_ms": 400,
+       "off_ms": 60,
+       "gain_db": -16
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -14,
+      "pre_ms": 10,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 560
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。A = 氷と岩 = 第 1 段の向き（結晶の壁が床を擦る）で、形 low がいちばん大きい（−11.6 ↔ B −12.0・C −13.2）。ファイルの punch を −9.9 → −10.4 に収めた（芯 −2・胴 −5・胴の消え 60 ms）。B はファイルの punch −9.0 = 群の目安（≤ −10）の外。",
+   "open": "",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3680,8 +6600,303 @@
    "max_conc": 2,
    "lang": "crystal",
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 6000,
+   "pick": "C",
+   "cands": {
+    "A": {
+     "intent": "氷の裂ける録音を芯に = 硬い粒の前打ち → 上がる澄んだ音 → 裂けて固まる一打（低い胴つき）+ 澄んだ硬い鳴りが残る",
+     "layers": [
+      {
+       "role": "top",
+       "src": "jar-shatter-on-tile",
+       "trim_ms": [
+        0,
+        80
+       ],
+       "gain_db": 0,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 1250,
+       "f1": 2500,
+       "len_ms": 165,
+       "off_ms": 32,
+       "amp": "up",
+       "curve": 1.4,
+       "gain_db": -17,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "crevasse-ice-break",
+       "off_ms": 200,
+       "gain_db": -5,
+       "decay_ms": 110,
+       "hold_ms": 40,
+       "hpf": 250
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 68,
+       "f1": 62,
+       "glide_ms": 30,
+       "decay_ms": 22,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 200,
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1568,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09,
+        2.56,
+        3.71
+       ],
+       "decay_ms": 240,
+       "len_ms": 300,
+       "off_ms": 202,
+       "gain_db": 1,
+       "spread": 0.01
+      },
+      {
+       "role": "top",
+       "src": "icicle-drop-onto-stone",
+       "off_ms": 200,
+       "gain_db": -4
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -1,
+      "high_shelf": [
+       2000,
+       2
+      ],
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "ガラスの割れを芯に = 割れる硬い一打 + 重い鉄の扉の低い胴（短く切る）+ 高い澄んだ鳴り 2 本",
+     "layers": [
+      {
+       "role": "top",
+       "src": "plate-glass-partition-first-piece-gives-way",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 1500,
+       "f1": 3000,
+       "len_ms": 165,
+       "off_ms": 32,
+       "amp": "up",
+       "curve": 1.4,
+       "gain_db": -18,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "jar-shatter-on-tile",
+       "off_ms": 200,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "src": "heavy-metal-door-slam",
+       "off_ms": 160,
+       "lpf": 380,
+       "gain_db": 3,
+       "decay_ms": 30,
+       "hold_ms": 75,
+       "fade_in_ms": 30
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 64,
+       "f1": 58,
+       "glide_ms": 30,
+       "decay_ms": 22,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 200,
+       "gain_db": 1
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2093,
+       "ratios": [
+        1.0,
+        1.34,
+        1.81,
+        2.67
+       ],
+       "decay_ms": 260,
+       "len_ms": 300,
+       "off_ms": 202,
+       "gain_db": -3,
+       "spread": 0.01
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1046,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4
+       ],
+       "decay_ms": 180,
+       "len_ms": 300,
+       "off_ms": 202,
+       "gain_db": -8
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -1,
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "凍った面に当たる硬い一打を芯に = 石と氷が締まる + 低い自作の胴 + 低めの澄んだ鳴り（重い結晶）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "wrought-iron-hook-against-stone",
+       "trim_ms": [
+        0,
+        70
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 900,
+       "f1": 1800,
+       "len_ms": 165,
+       "off_ms": 32,
+       "amp": "up",
+       "curve": 1.4,
+       "gain_db": -17,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "frozen-shallow-pool-hard-impact-and-scatter",
+       "trim_ms": [
+        150,
+        560
+       ],
+       "off_ms": 192,
+       "gain_db": -4,
+       "fade_in_ms": 6,
+       "decay_ms": 120,
+       "hold_ms": 60,
+       "hpf": 250
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 72,
+       "f1": 64,
+       "glide_ms": 30,
+       "decay_ms": 24,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 200,
+       "gain_db": 2
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1175,
+       "ratios": [
+        1.0,
+        1.5,
+        2.25,
+        3.37,
+        4.2
+       ],
+       "decay_ms": 260,
+       "len_ms": 300,
+       "off_ms": 202,
+       "gain_db": 1,
+       "spread": 0.01
+      },
+      {
+       "role": "top",
+       "src": "stone-cairn-first-piece-gives-way",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "off_ms": 200,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5500
+     },
+     "bus": {
+      "harm_db": -4,
+      "high_shelf": [
+       2000,
+       5
+      ],
+      "len_ms": 500
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0（結晶の言葉 = 立ち上がり ≤ 15 ms・平らさ ≤ 0.35・重心 1.2〜5 kHz を満たす）。E3 で C（形 low −14.8 ↔ A −16.2・B −16.1）= 第 1 段の low −54.9 から +40 dB。A はいちばん澄む（平らさ 0.15 ↔ C 0.29）= 戻す先。",
+   "open": "低い胴を 50 ms より短い一打（自作の sub・消え 24 ms）にしたのは、C9 の重心 ≥ 1.2 kHz と W1 の low ≥ −17 を両方満たす幅が狭いため（長い低音 = 重心が 1.2 kHz を割る）。重心 1,414 Hz = 余白 214 Hz。",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3709,8 +6924,291 @@
     "gain": 1.0
    },
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "エネルギーの盾が受ける録音を芯に = 点火の前打ち → 半球が育つ低い唸り → 六角の殻が張る一打（低い胴 + 六角の鳴り）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "energy-cell-seating",
+       "trim_ms": [
+        14,
+        80
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 110,
+       "f1": 330,
+       "len_ms": 300,
+       "amp": "up",
+       "curve": 1.3,
+       "gain_db": -11,
+       "fade_in_ms": 20,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "off_ms": 300,
+       "gain_db": -2,
+       "decay_ms": 110,
+       "hold_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 62,
+       "f1": 56,
+       "glide_ms": 30,
+       "decay_ms": 45,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 302,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 740,
+       "ratios": [
+        1.0,
+        1.5,
+        2.0,
+        2.67,
+        3.56
+       ],
+       "decay_ms": 160,
+       "len_ms": 200,
+       "off_ms": 302,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 400,
+       "band": [
+        2000,
+        7000
+       ],
+       "decay_ms": 60,
+       "len_ms": 180,
+       "off_ms": 300,
+       "gain_db": -14
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "脚が開いて噛む機械の録音を芯に = 掛け金の前打ち → 伸びる機構の唸り → 骨組みが止まる硬い一打（機体から天蓋が生える）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "armored-hatch-latch-dogs-engage",
+       "trim_ms": [
+        0,
+        60
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 25
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 90,
+       "f1": 250,
+       "len_ms": 290,
+       "amp": "up",
+       "curve": 1.2,
+       "noise": 0.25,
+       "band": [
+        500,
+        3000
+       ],
+       "trem_hz": 28,
+       "trem_depth": 0.3,
+       "gain_db": -11,
+       "fade_in_ms": 20,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "drone-landing-gear-deploy",
+       "trim_ms": [
+        0,
+        230
+       ],
+       "off_ms": 288,
+       "gain_db": 0,
+       "decay_ms": 90,
+       "hold_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58,
+       "f1": 52,
+       "glide_ms": 30,
+       "decay_ms": 35,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 302,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "src": "drone-landing-gear-deploy",
+       "trim_ms": [
+        410,
+        520
+       ],
+       "off_ms": 320,
+       "hpf": 800,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 880,
+       "ratios": [
+        1.0,
+        2.76,
+        5.4
+       ],
+       "decay_ms": 120,
+       "len_ms": 200,
+       "off_ms": 302,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "電源の落ちる録音を逆さに = 力が立ち上がって殻になる（吸い上がる唸り → 張る一打）+ 盾の録音の胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "armored-track-tensioner-snaps-once",
+       "trim_ms": [
+        0,
+        50
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "core",
+       "src": "sci-fi-barricade-power-loss",
+       "rev": true,
+       "trim_ms": [
+        1200,
+        1500
+       ],
+       "gain_db": 0,
+       "fade_in_ms": 60,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "body",
+       "src": "energy-shield-block",
+       "off_ms": 296,
+       "gain_db": -3,
+       "lpf": 900,
+       "decay_ms": 90,
+       "hold_ms": 50
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "f1": 58,
+       "glide_ms": 30,
+       "decay_ms": 35,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 220,
+       "off_ms": 300,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 660,
+       "ratios": [
+        1.0,
+        1.5,
+        2.25,
+        3.0,
+        4.5
+       ],
+       "decay_ms": 170,
+       "len_ms": 200,
+       "off_ms": 300,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1500,
+        6000
+       ],
+       "decay_ms": 50,
+       "len_ms": 160,
+       "off_ms": 300,
+       "gain_db": -14
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -14,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。A = エネルギーの盾の録音 = 「天蓋が生える = 盾の立ち上がり」に合い、形 low がいちばん大きい（−13.3 ↔ B −14.2・C −16.4）。山 310 ms（お手本の見え 300 ± 100）。",
+   "open": "len_ms は第 1 段の行のまま 600 と書いたが、鳴っている長さは 485 ms（第 1 段も頭を 100 ms 詰めて 490 ms）= bus.len_ms 500。",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3735,8 +7233,297 @@
     "gain": 1.0
    },
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 6000,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "導管の放電の録音を芯に = 電気の弾けの前打ち → 乱れが育つ → 弾ける放電の束 + 短い低い胴 + 電源が落ちる低い唸り（16 m の輪の電気の弾け）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "decommissioned-conduit-arc",
+       "trim_ms": [
+        0,
+        50
+       ],
+       "gain_db": 4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 180,
+       "f1": 520,
+       "len_ms": 185,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "noise": 0.6,
+       "band": [
+        1500,
+        5500
+       ],
+       "trem_hz": 40,
+       "trem_depth": 0.6,
+       "gain_db": -10,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "decommissioned-conduit-arc",
+       "trim_ms": [
+        96,
+        520
+       ],
+       "off_ms": 217,
+       "gain_db": -1
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 74,
+       "f1": 64,
+       "glide_ms": 30,
+       "decay_ms": 32,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.2,
+       "len_ms": 220,
+       "off_ms": 217,
+       "gain_db": -7
+      },
+      {
+       "role": "body",
+       "src": "survey-drone-bay-loses-power",
+       "trim_ms": [
+        40,
+        300
+       ],
+       "off_ms": 215,
+       "lpf": 600,
+       "gain_db": -10,
+       "fade_in_ms": 4,
+       "decay_ms": 60,
+       "hold_ms": 60
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 700,
+       "band": [
+        2000,
+        6000
+       ],
+       "decay_ms": 90,
+       "len_ms": 260,
+       "off_ms": 217,
+       "gain_db": -10
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {
+      "harsh_cut_db": 4
+     }
+    },
+    "B": {
+     "intent": "盾が過負荷で落ちる録音を芯に = 弧の前打ち → 低く膨らんで弾ける一打（重いエネルギー）+ 放電の粒",
+     "layers": [
+      {
+       "role": "top",
+       "src": "electrical-arc-snap",
+       "trim_ms": [
+        0,
+        50
+       ],
+       "gain_db": 4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 150,
+       "f1": 420,
+       "len_ms": 185,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "noise": 0.5,
+       "band": [
+        1200,
+        5000
+       ],
+       "trem_hz": 34,
+       "trem_depth": 0.6,
+       "gain_db": -14,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "energy-shield-overload-collapse",
+       "trim_ms": [
+        334,
+        700
+       ],
+       "off_ms": 213,
+       "gain_db": -4,
+       "fade_in_ms": 3,
+       "decay_ms": 110,
+       "hold_ms": 90
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 60,
+       "glide_ms": 30,
+       "decay_ms": 22,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.2,
+       "len_ms": 220,
+       "off_ms": 217,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "src": "decommissioned-conduit-arc",
+       "trim_ms": [
+        96,
+        400
+       ],
+       "off_ms": 223,
+       "gain_db": -1
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {
+      "harsh_cut_db": 4
+     }
+    },
+    "C": {
+     "intent": "充電の接点が噛む録音を芯に = 装填の前打ち → 接点が鳴る低い唸りの一打（電気の胴）+ 弧の弾け + 粒",
+     "layers": [
+      {
+       "role": "top",
+       "src": "energy-cell-seating",
+       "trim_ms": [
+        14,
+        70
+       ],
+       "gain_db": 4,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 220,
+       "f1": 640,
+       "len_ms": 185,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "noise": 0.5,
+       "band": [
+        1500,
+        5500
+       ],
+       "trem_hz": 46,
+       "trem_depth": 0.6,
+       "gain_db": -14,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "drone-docked-charge-contact",
+       "trim_ms": [
+        272,
+        600
+       ],
+       "off_ms": 209,
+       "gain_db": -6,
+       "fade_in_ms": 3,
+       "decay_ms": 90,
+       "hold_ms": 70
+      },
+      {
+       "role": "top",
+       "src": "electrical-arc-snap",
+       "off_ms": 217,
+       "gain_db": 0,
+       "decay_ms": 120,
+       "hold_ms": 120
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 78,
+       "f1": 66,
+       "glide_ms": 30,
+       "decay_ms": 22,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.2,
+       "len_ms": 220,
+       "off_ms": 217,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 600,
+       "band": [
+        2000,
+        6000
+       ],
+       "decay_ms": 80,
+       "len_ms": 240,
+       "off_ms": 217,
+       "gain_db": -11
+      }
+     ],
+     "room": {
+      "t60_ms": 220,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 500,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 500
+     },
+     "post": {
+      "harsh_cut_db": 4
+     }
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。性格で A = 導管の放電の録音 = いちばん電気で明るい（bright 18%・重心 1,107 Hz ↔ B 9%・698 Hz / C 5%・496 Hz）= impact（bright 3%・重心 395 Hz・山 30 ms・長さ 883 ms）と取り違えない。形 low は B（−11.6）・C（−11.8）の方が大きいが、E3 は同点の時の決め方 = 性格を先に見た。A の low −13.0 = 線 −17 より 4 dB 上。第 1 段の post の harsh_cut_db は 6 → 4。",
+   "open": "crystal_grow との r_spec 0.936（線 0.95 まで 0.014）。crystal_grow は第 1 段の C8 の組（技 15）に入っていない。離す向き（暗くする）は armor_break に寄る（r_spec 0.98）ので動かしていない。",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3757,8 +7544,304 @@
    "max_conc": 1,
    "lang": "none",
    "stage1": true,
-   "cands": {},
-   "pick": null,
+   "target_lufs": -22,
+   "lpf_hz": 8500,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "門が閉じる録音を芯に = 空気の裂けの前打ち → 揺らぎが育つ → 像が分かれる低い吸い込みの一打 + うなる 2 本の鳴り（屈折の揺らぎ）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "light-blade-swish",
+       "trim_ms": [
+        0,
+        50
+       ],
+       "hpf": 250,
+       "gain_db": 2,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 300,
+       "f1": 700,
+       "len_ms": 228,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "trem_hz": 18,
+       "trem_depth": 0.6,
+       "gain_db": -14,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "portal-snap-closed",
+       "trim_ms": [
+        284,
+        640
+       ],
+       "off_ms": 256,
+       "gain_db": 0,
+       "fade_in_ms": 6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 52,
+       "glide_ms": 30,
+       "decay_ms": 36,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 200,
+       "off_ms": 262,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "src": "shadow-spell-cast",
+       "trim_ms": [
+        20,
+        220
+       ],
+       "off_ms": 258,
+       "pitch_st": -2,
+       "gain_db": -5,
+       "fade_in_ms": 4,
+       "decay_ms": 70,
+       "hold_ms": 60
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 990,
+       "ratios": [
+        1.0,
+        1.07,
+        2.0,
+        2.14
+       ],
+       "decay_ms": 120,
+       "len_ms": 180,
+       "off_ms": 262,
+       "gain_db": -12
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "荷を放す機構の録音を芯に = 装填の前打ち → 2 体を切り離す低く丸い一打 + 網のはじける粒（機体から分身が外れる）",
+     "layers": [
+      {
+       "role": "top",
+       "src": "energy-cell-seating",
+       "trim_ms": [
+        14,
+        70
+       ],
+       "gain_db": 3,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 240,
+       "f1": 560,
+       "len_ms": 228,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "trem_hz": 14,
+       "trem_depth": 0.6,
+       "gain_db": -14,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "cargo-drone-net-release",
+       "trim_ms": [
+        0,
+        190
+       ],
+       "off_ms": 240,
+       "gain_db": 0,
+       "decay_ms": 70,
+       "hold_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 64,
+       "f1": 56,
+       "glide_ms": 30,
+       "decay_ms": 36,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 200,
+       "off_ms": 262,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "src": "cargo-drone-net-release",
+       "trim_ms": [
+        280,
+        440
+       ],
+       "off_ms": 282,
+       "hpf": 1500,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 830,
+       "ratios": [
+        1.0,
+        1.06,
+        1.5,
+        1.59
+       ],
+       "decay_ms": 110,
+       "len_ms": 170,
+       "off_ms": 262,
+       "gain_db": -13
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 450
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "気閘が途中で止まる録音を芯に = 張りが弾ける前打ち → 空気が抜けて像が剥がれる一打 + 影の低い胴",
+     "layers": [
+      {
+       "role": "top",
+       "src": "armored-track-tensioner-snaps-once",
+       "trim_ms": [
+        0,
+        50
+       ],
+       "gain_db": 6,
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "whine",
+       "f0": 360,
+       "f1": 820,
+       "len_ms": 228,
+       "off_ms": 28,
+       "amp": "up",
+       "curve": 1.4,
+       "trem_hz": 22,
+       "trem_depth": 0.6,
+       "noise": 0.2,
+       "band": [
+        1000,
+        5000
+       ],
+       "gain_db": -14,
+       "fade_in_ms": 10,
+       "fade_out_ms": 12
+      },
+      {
+       "role": "core",
+       "src": "airlock-cycle-interrupted",
+       "trim_ms": [
+        316,
+        520
+       ],
+       "off_ms": 256,
+       "gain_db": -3,
+       "fade_in_ms": 4
+      },
+      {
+       "role": "body",
+       "src": "shadow-spell-cast",
+       "trim_ms": [
+        20,
+        220
+       ],
+       "off_ms": 258,
+       "pitch_st": -2,
+       "gain_db": -3,
+       "fade_in_ms": 4,
+       "decay_ms": 70,
+       "hold_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58,
+       "f1": 50,
+       "glide_ms": 30,
+       "decay_ms": 36,
+       "h2": 0.6,
+       "h3": 0.6,
+       "drive": 1.0,
+       "len_ms": 200,
+       "off_ms": 262,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 300,
+       "band": [
+        2500,
+        8000
+       ],
+       "decay_ms": 60,
+       "len_ms": 160,
+       "off_ms": 262,
+       "gain_db": -14
+      }
+     ],
+     "room": {
+      "t60_ms": 200,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -3,
+      "len_ms": 450
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも W 0 / 12・C 0。性格で A = 門が閉じる録音 + 脈のある上り + うなる 2 本の鳴り =「屈折の揺らぎ」。形 low は C（−13.6）が 0.3 dB 大きいだけ（A −13.9）。第 1 段の post の hpf 150 Hz は外した（W1 の sub と 63 Hz の帯のため）。",
+   "open": "",
+   "part": "strike.json",
    "variants": 1
   },
   {
@@ -3784,32 +7867,33 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "エネルギーの盾の録音の膨らみを芯に = 光が伸びて繋がる。低い胴（104 Hz）は頭から静かに入り 260 ms で山",
+     "intent": "エネルギーの盾の録音の膨らみを芯に = 光が伸びて繋がる。低い胴（84 Hz）は頭から静かに入り 260 ms で山",
      "layers": [
       {
        "role": "core",
        "src": "energy-shield-collapse",
-       "gain_db": -3.0,
+       "gain_db": -5.0,
        "off_ms": 95,
        "lpf": 5000
       },
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
-       "f0": 104,
-       "f1": 100,
+       "gain_db": -5.0,
+       "f0": 84,
+       "f1": 84,
        "glide_ms": 250,
        "len_ms": 510,
        "attack_ms": 250,
        "decay_ms": 250,
-       "h2": 0.35,
+       "h2": 0.6,
+       "h3": 0.2,
        "fade_out_ms": 260
       },
       {
        "role": "top",
        "src": "healing-spell-bloom",
-       "gain_db": -1.0,
+       "gain_db": 0.0,
        "dur": 0.55
       },
       {
@@ -3919,7 +8003,7 @@
       {
        "role": "core",
        "src": "bright-energy-impact-on-armor",
-       "gain_db": -2.0,
+       "gain_db": -4.0,
        "off_ms": 170,
        "fade_in_ms": 70,
        "decay_ms": 160,
@@ -3928,7 +8012,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
+       "gain_db": -7.0,
        "f0": 110,
        "f1": 104,
        "glide_ms": 240,
@@ -3941,7 +8025,7 @@
       {
        "role": "top",
        "src": "healing-spell-bloom",
-       "gain_db": -2.0,
+       "gain_db": 0.0,
        "dur": 0.55
       },
       {
@@ -3974,8 +8058,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線（W 11 項目・第 1 段の C1〜C5・C9・C10）は不合格 0。B は low_db がいちばん大きい（−17.1）が、10 ms の山が 200 ms = お手本の線（200〜400 ms）の端で余白 0、山を後ろへ動かすと立ち上がりが 119〜130 ms（C2 の線 80）で落ちる。A は山 260 ms・立ち上がり 32 ms・平らさ 0.29 で余白があり、2〜5 kHz 13% = 癒しの光の伸びがいちばん残る（B 4%）。low_db −18.6（線 −21 の 2.4 dB 上・第 1 段 −34.2）",
+   "open": "機械の線は全部 内。近い組（C8 は通る）: strike の残した wall_push と r_spec 0.98・r_env 0.87（包絡の側で 0.03 の余白）。strike の候補 wall_push__B（残していない）とは r_spec 0.96・r_env 0.94 = 近すぎる = wall_push を B に替える時は見直しが要る",
    "part": "energy.json"
   },
   {
@@ -4009,7 +8093,9 @@
        "src": "radial-menu-detent-short-tick",
        "gain_db": 3.0,
        "dur": 0.06,
-       "pitch_st": -5
+       "macros": {
+        "pitchShift": -5
+       }
       },
       {
        "role": "top",
@@ -4017,14 +8103,16 @@
        "gain_db": -8.0,
        "off_ms": 30,
        "dur": 0.21,
-       "pitch_st": 6,
+       "macros": {
+        "pitchShift": 6
+       },
        "fade_in_ms": 170,
        "fade_out_ms": 12
       },
       {
        "role": "core",
        "src": "decommissioned-conduit-arc",
-       "gain_db": -4.0,
+       "gain_db": -1.0,
        "off_ms": 238,
        "dur": 0.21,
        "lpf": 6500
@@ -4032,25 +8120,27 @@
       {
        "role": "body",
        "src": "tractor-beam-grab",
-       "gain_db": 0.0,
+       "gain_db": -3.0,
        "off_ms": 240,
        "dur": 0.21,
-       "pitch_st": 4
+       "macros": {
+        "pitchShift": 4
+       }
       },
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -7.0,
-       "off_ms": 30,
+       "gain_db": -3.0,
+       "off_ms": 175,
        "f0": 92,
        "f1": 92,
-       "glide_ms": 215,
-       "len_ms": 385,
-       "attack_ms": 215,
-       "decay_ms": 215,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.45,
        "h3": 0.15,
-       "fade_out_ms": 170
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4074,7 +8164,9 @@
        "src": "radial-menu-detent-short-tick",
        "gain_db": 5.0,
        "dur": 0.06,
-       "pitch_st": -5
+       "macros": {
+        "pitchShift": -5
+       }
       },
       {
        "role": "top",
@@ -4106,7 +8198,9 @@
        "gain_db": -5.0,
        "off_ms": 240,
        "dur": 0.21,
-       "pitch_st": 4
+       "macros": {
+        "pitchShift": 4
+       }
       },
       {
        "role": "top",
@@ -4124,16 +8218,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -12.0,
-       "off_ms": 30,
+       "gain_db": -5.0,
+       "off_ms": 175,
        "f0": 96,
        "f1": 96,
-       "glide_ms": 215,
-       "len_ms": 385,
-       "attack_ms": 215,
-       "decay_ms": 215,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.4,
-       "fade_out_ms": 170
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4157,7 +8251,9 @@
        "src": "radial-menu-detent-short-tick",
        "gain_db": 5.0,
        "dur": 0.06,
-       "pitch_st": -5
+       "macros": {
+        "pitchShift": -5
+       }
       },
       {
        "role": "top",
@@ -4165,7 +8261,9 @@
        "gain_db": -8.0,
        "off_ms": 30,
        "dur": 0.21,
-       "pitch_st": 6,
+       "macros": {
+        "pitchShift": 6
+       },
        "fade_in_ms": 170,
        "fade_out_ms": 12
       },
@@ -4186,7 +8284,9 @@
        "gain_db": -3.0,
        "off_ms": 240,
        "dur": 0.21,
-       "pitch_st": 4
+       "macros": {
+        "pitchShift": 4
+       }
       },
       {
        "role": "top",
@@ -4200,17 +8300,17 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -11.0,
-       "off_ms": 30,
+       "gain_db": -7.0,
+       "off_ms": 175,
        "f0": 88,
        "f1": 88,
-       "glide_ms": 215,
-       "len_ms": 385,
-       "attack_ms": 215,
-       "decay_ms": 215,
+       "glide_ms": 65,
+       "len_ms": 215,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.5,
        "h3": 0.2,
-       "fade_out_ms": 170
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4227,8 +8327,8 @@
      "post": {}
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−15.5 ↔ B −16.8・C −17.2）+ 電線の弧の録音が芯 = 「電気が走る」にいちばん合う。聞き分け: strike の残した decoy_out と A は r_spec 0.88（線 0.95）、B は r_spec 0.96・r_env 0.97 = 近すぎる（落ちる）",
+   "open": "機械の線は全部 内。第 1 段の decoy_out（もう使わない音）とは r_spec 0.98・r_env 0.90 で近い = strike の第 2 段の decoy_out が変わったら C8 を測り直す",
    "part": "energy.json"
   },
   {
@@ -4260,7 +8360,7 @@
       {
        "role": "top",
        "src": "hologram-scan-ping",
-       "gain_db": -1.0,
+       "gain_db": 2.0,
        "dur": 0.12
       },
       {
@@ -4269,7 +8369,9 @@
        "gain_db": -6.0,
        "off_ms": 30,
        "dur": 0.17,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 140,
        "fade_out_ms": 12
       },
@@ -4291,17 +8393,17 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -9.0,
-       "off_ms": 30,
+       "gain_db": -4.0,
+       "off_ms": 170,
        "f0": 96,
        "f1": 96,
-       "glide_ms": 175,
-       "len_ms": 425,
-       "attack_ms": 175,
-       "decay_ms": 175,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
        "h2": 0.5,
        "h3": 0.15,
-       "fade_out_ms": 250
+       "fade_out_ms": 200
       }
      ],
      "room": {
@@ -4334,14 +8436,16 @@
        "gain_db": -6.0,
        "off_ms": 30,
        "dur": 0.17,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 140,
        "fade_out_ms": 12
       },
       {
        "role": "core",
        "src": "clipped-energy-shot-in-a-tunnel",
-       "gain_db": -7.0,
+       "gain_db": -9.0,
        "off_ms": 150,
        "trim_ms": [
         0,
@@ -4361,16 +8465,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -12.0,
-       "off_ms": 30,
+       "gain_db": -7.0,
+       "off_ms": 170,
        "f0": 90,
        "f1": 90,
-       "glide_ms": 175,
-       "len_ms": 425,
-       "attack_ms": 175,
-       "decay_ms": 175,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
        "h2": 0.5,
-       "fade_out_ms": 250
+       "fade_out_ms": 200
       }
      ],
      "room": {
@@ -4403,7 +8507,9 @@
        "gain_db": -6.0,
        "off_ms": 30,
        "dur": 0.17,
-       "pitch_st": 7,
+       "macros": {
+        "pitchShift": 7
+       },
        "fade_in_ms": 140,
        "fade_out_ms": 12
       },
@@ -4443,16 +8549,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -14.0,
-       "off_ms": 30,
+       "gain_db": -7.0,
+       "off_ms": 170,
        "f0": 100,
        "f1": 100,
-       "glide_ms": 175,
-       "len_ms": 425,
-       "attack_ms": 175,
-       "decay_ms": 175,
+       "glide_ms": 90,
+       "len_ms": 290,
+       "attack_ms": 90,
+       "decay_ms": 90,
        "h2": 0.4,
-       "fade_out_ms": 250
+       "fade_out_ms": 200
       }
      ],
      "room": {
@@ -4471,7 +8577,7 @@
      }
     }
    },
-   "pick_why": "",
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.4 dB の内（A −16.8・B −16.4・C −16.6）= 重さは同じ。A = レーダー卓の走査の録音が芯 = 「走査の鳴り」+ 平らさ 0.23（線 0.40・B は 0.37 で余白 0.03）・伸び 70%。B は beam_repair の候補 B と r_spec 0.947・r_env 0.893 で近い（通る）",
    "open": "",
    "part": "energy.json"
   },
@@ -4543,16 +8649,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -9.0,
-       "off_ms": 60,
+       "gain_db": -4.0,
+       "off_ms": 215,
        "f0": 112,
        "f1": 118,
-       "glide_ms": 200,
-       "len_ms": 380,
-       "attack_ms": 200,
-       "decay_ms": 200,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
        "h2": 0.4,
-       "fade_out_ms": 180
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4580,7 +8686,7 @@
       {
        "role": "top",
        "src": "drone-landing-gear-deploy",
-       "gain_db": -2.0,
+       "gain_db": -5.0,
        "trim_ms": [
         0,
         200
@@ -4605,16 +8711,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -12.0,
-       "off_ms": 60,
+       "gain_db": -7.0,
+       "off_ms": 205,
        "f0": 108,
        "f1": 108,
-       "glide_ms": 210,
-       "len_ms": 390,
-       "attack_ms": 210,
-       "decay_ms": 210,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
        "h2": 0.4,
-       "fade_out_ms": 180
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4675,16 +8781,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -9.0,
-       "off_ms": 60,
+       "gain_db": -4.0,
+       "off_ms": 180,
        "f0": 104,
        "f1": 104,
-       "glide_ms": 200,
-       "len_ms": 380,
-       "attack_ms": 200,
-       "decay_ms": 200,
+       "glide_ms": 70,
+       "len_ms": 220,
+       "attack_ms": 70,
+       "decay_ms": 70,
        "h2": 0.45,
-       "fade_out_ms": 180
+       "fade_out_ms": 150
       }
      ],
      "room": {
@@ -4701,8 +8807,8 @@
      "post": {}
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−16.4 ↔ B −19.7・C −17.1）+ ドローンのモーターと回転翼の録音（録音の層 3）= 「小さな機影が出る」にいちばん合う",
+   "open": "近い組（C8 は通る）: strike の残した canopy と r_env 0.98・r_spec 0.90（スペクトルの側で 0.05 の余白）",
    "part": "energy.json"
   },
   {
@@ -4717,7 +8823,7 @@
    "len_ms": 300,
    "jitter": {
     "pitch_pct": 1,
-    "vol_db": 0.3
+    "vol_db": 0.0
    },
    "max_conc": 1,
    "lang": "none",
@@ -4725,7 +8831,7 @@
    "target_lufs": -23,
    "lpf_hz": 9000,
    "variants": 1,
-   "pick": "A",
+   "pick": "C",
    "cands": {
     "A": {
      "intent": "レンズの輪を回す録音を芯に = 光学が寄る手触り。低い胴は短い 118 Hz（構えの締まり）",
@@ -4886,8 +8992,8 @@
      "post": {}
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。B は low_db がいちばん大きい（−16.9）が、40〜120 Hz が全体の 46%（線 55）・低 < 250 Hz が 60% = 構えるたびに鳴る音としては低音が溜まる側（W12 の向き）。C = low_db −18.3（線 −21 の 2.7 dB 上）・40〜120 Hz 17%・サーボの澄んだ唸り（平らさ 0.26）= 「多く鳴る = 短く静かに」に合う。A は sub_db −27.3・63 Hz の帯 −36 dB で胴がいちばん薄い",
+   "open": "大きさの段は表の −23 のまま（第 1 段 −24）。多く鳴る音なので、試合で低音が溜まるなら −24 に戻す余地がある（数は変えていない）",
    "part": "energy.json"
   },
   {
@@ -4902,7 +9008,7 @@
    "len_ms": 420,
    "jitter": {
     "pitch_pct": 1,
-    "vol_db": 0.3
+    "vol_db": 0.5
    },
    "max_conc": 1,
    "lang": "none",
@@ -4910,7 +9016,7 @@
    "target_lufs": -23,
    "lpf_hz": 9000,
    "variants": 1,
-   "pick": "A",
+   "pick": "B",
    "cands": {
     "A": {
      "intent": "エネルギーの盾が受け止める録音（低い胴つき）を芯に = 六角の板が立って張る。板の鳴りは自作・86 Hz の胴",
@@ -4918,7 +9024,7 @@
       {
        "role": "top",
        "src": "glass-edge-match-cut",
-       "gain_db": 4.0,
+       "gain_db": 3.0,
        "dur": 0.09
       },
       {
@@ -4930,7 +9036,7 @@
       {
        "role": "core",
        "src": "energy-shield-block",
-       "gain_db": -2.0,
+       "gain_db": -1.0,
        "off_ms": 262,
        "trim_ms": [
         0,
@@ -4956,17 +9062,17 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -10.0,
-       "off_ms": 40,
+       "gain_db": -3.0,
+       "off_ms": 200,
        "f0": 86,
        "f1": 86,
-       "glide_ms": 225,
-       "len_ms": 355,
-       "attack_ms": 225,
-       "decay_ms": 225,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.5,
        "h3": 0.2,
-       "fade_out_ms": 130
+       "fade_out_ms": 110
       }
      ],
      "room": {
@@ -4988,7 +9094,7 @@
       {
        "role": "top",
        "src": "glass-edge-match-cut",
-       "gain_db": 5.0,
+       "gain_db": 2.0,
        "dur": 0.09
       },
       {
@@ -5000,7 +9106,7 @@
       {
        "role": "core",
        "src": "tripod-leg-clamp-lock",
-       "gain_db": -3.0,
+       "gain_db": 0.0,
        "off_ms": 265,
        "trim_ms": [
         0,
@@ -5025,17 +9131,17 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -11.0,
-       "off_ms": 40,
+       "gain_db": -4.0,
+       "off_ms": 202,
        "f0": 90,
        "f1": 90,
-       "glide_ms": 225,
-       "len_ms": 355,
-       "attack_ms": 225,
-       "decay_ms": 225,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.5,
        "h3": 0.2,
-       "fade_out_ms": 130
+       "fade_out_ms": 110
       }
      ],
      "room": {
@@ -5057,7 +9163,7 @@
       {
        "role": "top",
        "src": "glass-edge-match-cut",
-       "gain_db": 5.0,
+       "gain_db": 2.0,
        "dur": 0.09
       },
       {
@@ -5069,7 +9175,7 @@
       {
        "role": "core",
        "src": "heavy-metal-door-slam",
-       "gain_db": -3.0,
+       "gain_db": 0.0,
        "off_ms": 262,
        "trim_ms": [
         0,
@@ -5093,17 +9199,17 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -14.0,
-       "off_ms": 40,
+       "gain_db": -5.0,
+       "off_ms": 200,
        "f0": 84,
        "f1": 84,
-       "glide_ms": 225,
-       "len_ms": 355,
-       "attack_ms": 225,
-       "decay_ms": 225,
+       "glide_ms": 65,
+       "len_ms": 175,
+       "attack_ms": 65,
+       "decay_ms": 65,
        "h2": 0.5,
        "h3": 0.2,
-       "fade_out_ms": 130
+       "fade_out_ms": 110
       }
      ],
      "room": {
@@ -5120,7 +9226,7 @@
      "post": {}
     }
    },
-   "pick_why": "",
+   "pick_why": "3 つとも機械の線は不合格 0。B = low_db がいちばん大きい（−17.8 ↔ A −18.5・C −19.4）+ 金属の締め具が掛かる録音 = 「硬い板のはまる音」にいちばん合う",
    "open": "",
    "part": "energy.json"
   },
@@ -5143,7 +9249,7 @@
    "lang": "energy",
    "stage1": true,
    "target_lufs": -23,
-   "lpf_hz": 9000,
+   "lpf_hz": 6500,
    "variants": 1,
    "pick": "A",
    "cands": {
@@ -5153,18 +9259,22 @@
       {
        "role": "top",
        "src": "hologram-scan-ping",
-       "gain_db": -10.0,
+       "gain_db": -5.0,
        "dur": 0.12,
-       "pitch_st": -3
+       "macros": {
+        "pitchShift": -3
+       }
       },
       {
        "role": "top",
        "src": "power-core-spool-up",
-       "gain_db": -9.0,
+       "gain_db": -3.0,
        "off_ms": 30,
        "dur": 0.19,
-       "pitch_st": 2,
-       "fade_in_ms": 160,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
        "fade_out_ms": 12
       },
       {
@@ -5174,15 +9284,15 @@
        "off_ms": 215,
        "trim_ms": [
         860,
-        1060
+        990
        ],
        "fade_in_ms": 30,
-       "fade_out_ms": 110
+       "fade_out_ms": 85
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -10.0,
+       "gain_db": -6.0,
        "off_ms": 215,
        "f0": 880,
        "f1": 1760,
@@ -5193,18 +9303,32 @@
        "fade_out_ms": 100
       },
       {
+       "role": "top",
+       "syn": "ring",
+       "gain_db": -13.0,
+       "off_ms": 225,
+       "f": 2640,
+       "ratios": [
+        1.0,
+        1.5,
+        2.02
+       ],
+       "decay_ms": 110,
+       "len_ms": 180
+      },
+      {
        "role": "body",
        "syn": "sub",
-       "gain_db": -10.0,
+       "gain_db": -7.0,
        "off_ms": 30,
        "f0": 96,
        "f1": 96,
        "glide_ms": 220,
-       "len_ms": 370,
+       "len_ms": 310,
        "attack_ms": 220,
        "decay_ms": 220,
        "h2": 0.4,
-       "fade_out_ms": 150
+       "fade_out_ms": 90
       }
      ],
      "room": {
@@ -5228,32 +9352,36 @@
       {
        "role": "top",
        "src": "hologram-scan-ping",
-       "gain_db": -10.0,
+       "gain_db": -5.0,
        "dur": 0.12,
-       "pitch_st": -3
+       "macros": {
+        "pitchShift": -3
+       }
       },
       {
        "role": "top",
        "src": "power-core-spool-up",
-       "gain_db": -7.0,
+       "gain_db": -6.0,
        "off_ms": 30,
        "dur": 0.19,
-       "pitch_st": 2,
-       "fade_in_ms": 160,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
        "fade_out_ms": 12
       },
       {
        "role": "core",
        "src": "wind-rising-against-a-sash",
-       "gain_db": -7.0,
-       "off_ms": 40,
+       "gain_db": -6.0,
+       "off_ms": 50,
        "trim_ms": [
-        200,
-        560
+        230,
+        550
        ],
-       "fade_in_ms": 200,
-       "fade_out_ms": 140,
-       "lpf": 5000
+       "fade_in_ms": 190,
+       "fade_out_ms": 110,
+       "lpf": 2200
       },
       {
        "role": "top",
@@ -5271,16 +9399,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
+       "gain_db": -7.0,
        "off_ms": 30,
        "f0": 92,
        "f1": 92,
        "glide_ms": 220,
-       "len_ms": 370,
+       "len_ms": 310,
        "attack_ms": 220,
        "decay_ms": 220,
        "h2": 0.4,
-       "fade_out_ms": 150
+       "fade_out_ms": 90
       }
      ],
      "room": {
@@ -5304,18 +9432,22 @@
       {
        "role": "top",
        "src": "hologram-scan-ping",
-       "gain_db": -10.0,
+       "gain_db": -5.0,
        "dur": 0.12,
-       "pitch_st": -3
+       "macros": {
+        "pitchShift": -3
+       }
       },
       {
        "role": "top",
        "src": "power-core-spool-up",
-       "gain_db": -5.0,
+       "gain_db": -3.0,
        "off_ms": 30,
        "dur": 0.19,
-       "pitch_st": 2,
-       "fade_in_ms": 160,
+       "macros": {
+        "pitchShift": 2
+       },
+       "fade_in_ms": 45,
        "fade_out_ms": 12
       },
       {
@@ -5325,15 +9457,15 @@
        "off_ms": 60,
        "trim_ms": [
         0,
-        360
+        300
        ],
        "lpf": 4500,
-       "fade_out_ms": 120
+       "fade_out_ms": 90
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -12.0,
+       "gain_db": -10.0,
        "off_ms": 215,
        "f0": 880,
        "f1": 1760,
@@ -5346,16 +9478,16 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -9.0,
+       "gain_db": -7.0,
        "off_ms": 30,
        "f0": 100,
        "f1": 100,
        "glide_ms": 220,
-       "len_ms": 370,
+       "len_ms": 310,
        "attack_ms": 220,
        "decay_ms": 220,
        "h2": 0.4,
-       "fade_out_ms": 150
+       "fade_out_ms": 90
       }
      ],
      "room": {
@@ -5374,8 +9506,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は 0.3 dB の内（A −17.3・B −17.6・C −17.6）。A = 第 1 段の芯（門がひらく録音）を保つ + 平らさ 0.22（B の風の録音は 0.35）。cloak_on との聞き分け: A ↔ cloak_on の残した候補 r_spec 0.93・r_env 0.89（両方とも線の下）、B は cloak_on の候補 B と r_spec 0.945・r_env 0.903 = 線すれすれ（通る）",
+   "open": "高域の切りを 9 kHz → 6.5 kHz にした（road = 暗く温かい側・cloak_on = 明るく薄い側に分けるため。road は 5 kHz より上が 0% = 帯の数は 7 のまま）",
    "part": "energy.json"
   },
   {
@@ -5419,19 +9551,23 @@
        "src": "prism-repeater-clear-energy-discharge",
        "gain_db": 0.0,
        "dur": 0.32,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
       },
       {
        "role": "top",
        "src": "power-core-spool-up",
        "gain_db": -12.0,
        "dur": 0.32,
-       "pitch_st": 5
+       "macros": {
+        "pitchShift": 5
+       }
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -9.0,
+       "gain_db": -6.0,
        "f0": 330,
        "f1": 660,
        "len_ms": 300,
@@ -5443,7 +9579,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -7.0,
+       "gain_db": -2.0,
        "f0": 94,
        "f1": 110,
        "glide_ms": 120,
@@ -5474,7 +9610,7 @@
       {
        "role": "core",
        "src": "arcade-missile-compact-ignition-snap",
-       "gain_db": -6.0,
+       "gain_db": -8.0,
        "trim_ms": [
         0,
         320
@@ -5489,12 +9625,14 @@
        "src": "prism-repeater-clear-energy-discharge",
        "gain_db": 0.0,
        "dur": 0.32,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -8.0,
+       "gain_db": -3.0,
        "f0": 260,
        "f1": 780,
        "len_ms": 300,
@@ -5506,7 +9644,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -7.0,
+       "gain_db": -2.0,
        "f0": 98,
        "f1": 112,
        "glide_ms": 120,
@@ -5551,19 +9689,23 @@
        "src": "prism-repeater-clear-energy-discharge",
        "gain_db": 0.0,
        "dur": 0.32,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
       },
       {
        "role": "top",
        "src": "power-core-spool-up",
        "gain_db": -12.0,
        "dur": 0.32,
-       "pitch_st": 5
+       "macros": {
+        "pitchShift": 5
+       }
       },
       {
        "role": "top",
        "syn": "whine",
-       "gain_db": -10.0,
+       "gain_db": -6.0,
        "f0": 392,
        "f1": 588,
        "len_ms": 300,
@@ -5575,7 +9717,7 @@
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -8.0,
+       "gain_db": -5.0,
        "f0": 100,
        "f1": 116,
        "glide_ms": 120,
@@ -5601,8 +9743,8 @@
      }
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0。A = low_db がいちばん大きい（−18.7 ↔ B −20.0・C −19.8）+ 回転翼機が真上へ出る録音 = 「推進が立ち上がる」にいちばん合う",
+   "open": "平らさ 0.36（線 0.40）= 推進の録音は雑音に近い（録音だけで 0.41〜0.61）。芯の録音は −8 dB に置き、澄んだ上がる唸り（自作）を足して線の内に入れた",
    "part": "energy.json"
   },
   {
@@ -5624,24 +9766,26 @@
    "lang": "none",
    "stage1": true,
    "target_lufs": -23,
-   "lpf_hz": 8500,
+   "lpf_hz": 10500,
    "variants": 1,
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "エネルギーの盾が崩れる録音を芯に = 体の光がほどける。頭の一打 → 吸い上げ → 230 ms で溶ける + 100 Hz の胴",
+     "intent": "エネルギーの盾が崩れる録音を芯に = 体の光がほどける。頭の一打 → 吸い上げ → 230 ms で溶ける + 溶ける時の短い胴（112→104 Hz）",
      "layers": [
       {
        "role": "top",
        "src": "settings-focus-felt-tick",
-       "gain_db": -1.0,
+       "gain_db": 3.0,
        "dur": 0.055,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
       },
       {
        "role": "top",
        "src": "silk-title-rise",
-       "gain_db": -12.0,
+       "gain_db": -15.0,
        "off_ms": 30,
        "dur": 0.2,
        "fade_in_ms": 150,
@@ -5651,29 +9795,49 @@
        "role": "core",
        "src": "energy-shield-collapse",
        "gain_db": -2.0,
-       "off_ms": 70,
-       "lpf": 4500
+       "off_ms": 196,
+       "trim_ms": [
+        150,
+        400
+       ],
+       "fade_in_ms": 35,
+       "fade_out_ms": 120,
+       "lpf": 5000
       },
       {
        "role": "top",
        "src": "thin-shield-dissolve",
-       "gain_db": -6.0,
+       "gain_db": -4.0,
        "off_ms": 230,
        "dur": 0.17
       },
       {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -8.0,
+       "off_ms": 228,
+       "rate": 900,
+       "band": [
+        4000,
+        9500
+       ],
+       "decay_ms": 110,
+       "len_ms": 170
+      },
+      {
        "role": "body",
        "syn": "sub",
-       "gain_db": -9.0,
-       "off_ms": 20,
-       "f0": 100,
-       "f1": 94,
-       "glide_ms": 215,
-       "len_ms": 355,
-       "attack_ms": 215,
-       "decay_ms": 215,
-       "h2": 0.35,
-       "fade_out_ms": 140
+       "gain_db": -3.0,
+       "off_ms": 172,
+       "f0": 112,
+       "f1": 104,
+       "glide_ms": 60,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
+       "h2": 0.5,
+       "h3": 0.2,
+       "fade_out_ms": 110
       }
      ],
      "room": {
@@ -5690,60 +9854,74 @@
      "post": {}
     },
     "B": {
-     "intent": "電源が落ちる録音（刃の非常停止）を芯に = 機体の灯が消えて姿が消える。低い胴は録音の中 + 96 Hz",
+     "intent": "電源が落ちる録音（刃の非常停止）を芯に = 機体の灯が消えて姿が消える。低い胴は自作の短い膨らみ（108 Hz）",
      "layers": [
       {
        "role": "top",
        "src": "settings-focus-felt-tick",
-       "gain_db": -1.0,
+       "gain_db": 3.0,
        "dur": 0.055,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
+      },
+      {
+       "role": "top",
+       "src": "silk-title-rise",
+       "gain_db": -15.0,
+       "off_ms": 30,
+       "dur": 0.2,
+       "fade_in_ms": 150,
+       "fade_out_ms": 20
       },
       {
        "role": "core",
        "src": "fictional-arc-blade-emergency-power-down",
        "gain_db": -1.0,
-       "off_ms": 20,
+       "off_ms": 180,
        "pitch_st": 7,
        "trim_ms": [
-        0,
-        560
+        280,
+        620
        ],
+       "hpf": 500,
+       "fade_in_ms": 40,
        "fade_out_ms": 120
       },
       {
        "role": "top",
        "src": "thin-shield-dissolve",
-       "gain_db": -7.0,
+       "gain_db": -5.0,
        "off_ms": 230,
        "dur": 0.17
       },
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -10.0,
-       "off_ms": 30,
-       "f0": 96,
-       "f1": 96,
+       "gain_db": -4.0,
+       "off_ms": 172,
+       "f0": 108,
+       "f1": 108,
        "glide_ms": 60,
-       "len_ms": 360,
-       "attack_ms": 200,
-       "decay_ms": 110,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
        "h2": 0.5,
-       "h3": 0.2
+       "h3": 0.2,
+       "fade_out_ms": 110
       },
       {
        "role": "top",
        "syn": "crackle",
-       "gain_db": -18.0,
-       "off_ms": 230,
-       "rate": 260,
+       "gain_db": -8.0,
+       "off_ms": 228,
+       "rate": 900,
        "band": [
-        2500,
-        7000
+        4000,
+        9500
        ],
-       "decay_ms": 60,
-       "len_ms": 150
+       "decay_ms": 110,
+       "len_ms": 170
       }
      ],
      "room": {
@@ -5760,48 +9938,52 @@
      "post": {}
     },
     "C": {
-     "intent": "気密が抜ける空気の録音を芯に = 姿が空気に吸われる。低い胴は自作の短いうねり（106 Hz）",
+     "intent": "気密が抜ける空気の録音を芯に = 姿が空気に吸われる。低い胴は自作の短いうねり（116→106 Hz）",
      "layers": [
       {
        "role": "top",
        "src": "settings-focus-felt-tick",
-       "gain_db": -1.0,
+       "gain_db": 3.0,
        "dur": 0.055,
-       "pitch_st": 3
+       "macros": {
+        "pitchShift": 3
+       }
       },
       {
        "role": "core",
        "src": "habitat-airlock-pressure-equalize",
        "gain_db": -3.0,
-       "off_ms": 60,
+       "off_ms": 188,
        "trim_ms": [
-        0,
+        110,
         330
        ],
-       "lpf": 3800,
+       "lpf": 4500,
        "hpf": 300,
+       "fade_in_ms": 35,
        "fade_out_ms": 120
       },
       {
        "role": "top",
        "src": "thin-shield-dissolve",
-       "gain_db": -5.0,
+       "gain_db": -4.0,
        "off_ms": 230,
        "dur": 0.17
       },
       {
        "role": "body",
        "syn": "sub",
-       "gain_db": -6.0,
-       "off_ms": 20,
-       "f0": 106,
-       "f1": 98,
+       "gain_db": -2.0,
+       "off_ms": 172,
+       "f0": 116,
+       "f1": 106,
        "glide_ms": 60,
-       "len_ms": 380,
-       "attack_ms": 200,
-       "decay_ms": 100,
+       "len_ms": 170,
+       "attack_ms": 60,
+       "decay_ms": 60,
        "h2": 0.55,
-       "h3": 0.2
+       "h3": 0.2,
+       "fade_out_ms": 110
       },
       {
        "role": "top",
@@ -5830,8 +10012,8 @@
      "post": {}
     }
    },
-   "pick_why": "",
-   "open": "",
+   "pick_why": "3 つとも機械の線は不合格 0・low_db は A −16.8・C −16.7・B −18.3。A と C は 0.1 dB 差 = 重さは同じ。A = エネルギーの盾が崩れる録音 = 「体が光に溶ける」にいちばん合い、平らさ 0.29。road の残した候補との聞き分けは r_spec 0.93・r_env 0.89（両方とも線の下）",
+   "open": "高域の切りを 8.5 kHz → 10.5 kHz にした（road と分けるため・5 kHz より上は 1% = 線 15% の内）",
    "part": "energy.json"
   }
  ]

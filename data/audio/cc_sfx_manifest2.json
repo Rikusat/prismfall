@@ -1,0 +1,1310 @@
+{
+ "doc": "音の第 2 段の突合の表（tools/audio/xgear_sfx_render2.py が書く・WAV は git に入れない）",
+ "sounds": {
+  "anchor_field": {
+   "credits": [
+    "Big Metal Chain / qubodup",
+    "Door Smash 1 / qubodup",
+    "Firecracker Explosion / unfa"
+   ],
+   "design_sha256": "3905d47ed31ca0659b97f0bf08086c6a3a6b54b4e9ed3d746f2e3c19eb359a1f",
+   "files": [
+    {
+     "file": "anchor_field.wav",
+     "limit_db": 0.0,
+     "lufs": -15.99,
+     "ms": 995.4,
+     "peak_short_db": 0.0,
+     "sha256": "fa1ed9e931eedb69dbe4b6e274c25196f640836d25ade979309ea7d86c098d11",
+     "tpeak_db": -2.06
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "heavy-metal-door-slam",
+    "steel-drum-burst",
+    "anchor-links-jump-over-bow-roller"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "armor_break": {
+   "credits": [
+    "Metal Hit Clang / dslrguide",
+    "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel",
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "c7a2207ada74f1292a05e6aed6af47bfb575d2784c36927fa758787a2a5b8765",
+   "files": [
+    {
+     "file": "armor_break.wav",
+     "limit_db": -3.82,
+     "lufs": -22.07,
+     "ms": 447.7,
+     "peak_short_db": 0.0,
+     "sha256": "d39f710b82ad34524098b3fe653764c970ee4b5695304342098ce8d385c65d98",
+     "tpeak_db": -3.2
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "energy-cell-seating",
+    "blacksmith-anvil-strike",
+    "armor-plate-dropped-on-a-padded-mat"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "top",
+    "core",
+    "body",
+    "body",
+    "space"
+   ]
+  },
+  "barrier_on": {
+   "credits": [
+    "Pulling a lever.mp3 / A_Kuha"
+   ],
+   "design_sha256": "979a09b5a4e38dffbdde6e51c0468c9bc16d0b5bd7dd5a66b1dad1a7047296f6",
+   "files": [
+    {
+     "file": "barrier_on.wav",
+     "limit_db": 0.0,
+     "lufs": -22.97,
+     "ms": 419.1,
+     "peak_short_db": 0.0,
+     "sha256": "e9441abf25221405a5f19549db0d10bb4907fa885005990ceddac5c14a6d96d1",
+     "tpeak_db": -11.08
+    }
+   ],
+   "pick": "B",
+   "recordings": [
+    "tripod-leg-clamp-lock"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "beam_repair": {
+   "credits": [
+    "Squeaking tram departing.wav / dersinnsspace"
+   ],
+   "design_sha256": "fcb5befafebaa4fa36b744051c8eaa94501813a3a368d5950ff040a306d3f43b",
+   "files": [
+    {
+     "file": "beam_repair.wav",
+     "limit_db": 0.0,
+     "lufs": -21.96,
+     "ms": 548.7,
+     "peak_short_db": 0.0,
+     "sha256": "ab89fc811d9a486cefce937cd72baf16c09ea556d2822d7b3f80ee1e28a3fada",
+     "tpeak_db": -9.34
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "energy-shield-collapse"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "beam_stun": {
+   "credits": [
+    "Light Switch ON / OFF / FillSoko",
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "9fdfff1ef6169a86a55896a70b9a493a3db077235261757ef5e5e3eade0d9cf4",
+   "files": [
+    {
+     "file": "beam_stun.wav",
+     "limit_db": 0.0,
+     "lufs": -21.99,
+     "ms": 448.2,
+     "peak_short_db": 0.0,
+     "sha256": "9e2e62a33608bb6345123e6ef78095f9e7aa743ad401d2737a4e2aac63cc2692",
+     "tpeak_db": -6.74
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "radial-menu-detent-short-tick",
+    "decommissioned-conduit-arc"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "body",
+    "body",
+    "space"
+   ]
+  },
+  "canopy": {
+   "credits": [
+    "Car peels off / therisingorder",
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "7b14afdf064acc3f9e800d2a37d33f90e0217f8f85262677113236ca8c146c56",
+   "files": [
+    {
+     "file": "canopy.wav",
+     "limit_db": 0.0,
+     "lufs": -21.97,
+     "ms": 498.6,
+     "peak_short_db": 0.0,
+     "sha256": "4ff713d82c01ac5698116f066ce0dd9b5ef66fe1c35a5efd4733dcb070e78711",
+     "tpeak_db": -4.93
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "energy-cell-seating",
+    "energy-shield-block"
+   ],
+   "roles": [
+    "top",
+    "body",
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "cloak_on": {
+   "credits": [
+    "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav / Nox_Sound",
+    "Normal click / Breviceps",
+    "Squeaking tram departing.wav / dersinnsspace"
+   ],
+   "design_sha256": "2d0c7a2d17adb8bfcbbdb827fa0cd0491cd898fd1efd5059cac88436648f9665",
+   "files": [
+    {
+     "file": "cloak_on.wav",
+     "limit_db": 0.0,
+     "lufs": -22.97,
+     "ms": 398.4,
+     "peak_short_db": 0.0,
+     "sha256": "631f5ddabfa681e446e2b350be35444daaf8b799097c0d9ac6223dcb14262f77",
+     "tpeak_db": -7.96
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "settings-focus-felt-tick",
+    "silk-title-rise",
+    "energy-shield-collapse"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "crystal_grow": {
+   "credits": [
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Metal Hit Clang / dslrguide",
+    "Water Splash / felix.blume"
+   ],
+   "design_sha256": "ee4377f51b0d6c90f0715dfa67763e9cfa2b569e95a86caf8655141bc634d666",
+   "files": [
+    {
+     "file": "crystal_grow.wav",
+     "limit_db": 0.0,
+     "lufs": -21.97,
+     "ms": 498.8,
+     "peak_short_db": 0.0,
+     "sha256": "3ae33cb5d0c7957b726ea5030520576f0ea535af649e944ade04e5a2aa89650c",
+     "tpeak_db": -4.01
+    }
+   ],
+   "pick": "C",
+   "recordings": [
+    "wrought-iron-hook-against-stone",
+    "frozen-shallow-pool-hard-impact-and-scatter",
+    "stone-cairn-first-piece-gives-way"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "decoy_out": {
+   "credits": [
+    "Knife Swing 1_3 / Joao_Janz",
+    "Tent Fabric Blow in Light Wind.wav / bmacphail"
+   ],
+   "design_sha256": "19dbbcd5f235d20c3455683693836d40ce8ecdd959975fb92717c4b0d426caf9",
+   "files": [
+    {
+     "file": "decoy_out.wav",
+     "limit_db": 0.0,
+     "lufs": -21.97,
+     "ms": 448.8,
+     "peak_short_db": 0.0,
+     "sha256": "c98972241e722d0db4dfe0667e7837a88d48ada1be9b2f1abc5f71a20aa73fe2",
+     "tpeak_db": -5.37
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "light-blade-swish",
+    "portal-snap-closed"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "decoy_shot": {
+   "credits": [
+    "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
+   ],
+   "design_sha256": "372c6952c067972f26f804b9cf85d2f1c311ea990ef2a5e79999736d7013ca67",
+   "files": [
+    {
+     "file": "decoy_shot.wav",
+     "limit_db": 0.0,
+     "lufs": -27.92,
+     "ms": 182.9,
+     "peak_short_db": 0.0,
+     "sha256": "12baf7f5e8806b8d38a686c96719926982f743a2b4a40f452d9e887dd2b151fb",
+     "tpeak_db": -4.88
+    }
+   ],
+   "pick": "B",
+   "recordings": [
+    "compact-arcade-pistol-dry-snap"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "drone": {
+   "credits": [
+    "Drone taking off and landing / hoshisato",
+    "Old SLR film camera film advance lever and shutter button click / khenshom"
+   ],
+   "design_sha256": "1f6c33c4a48b13d8470275dc47e300fd5aed8aa1a45923bd220ce1eb9eed62a8",
+   "files": [
+    {
+     "file": "drone.wav",
+     "limit_db": 0.0,
+     "lufs": -21.98,
+     "ms": 498.1,
+     "peak_short_db": 0.0,
+     "sha256": "f40b5f4357b4c347ba220f0caa9afb631ee514498dcdb369101b5cf5709355ad",
+     "tpeak_db": -8.13
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "drone-motor-arms-click",
+    "drone-motor-arms-click",
+    "survey-quadcopter-vertical-launch"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "fly_up": {
+   "credits": [
+    "Drone taking off and landing / hoshisato"
+   ],
+   "design_sha256": "d3fad16044af6ba496b2fb2532d891cb7c6ffbec16f20353b001473b5bc65888",
+   "files": [
+    {
+     "file": "fly_up.wav",
+     "limit_db": 0.0,
+     "lufs": -22.94,
+     "ms": 318.5,
+     "peak_short_db": 0.0,
+     "sha256": "d61769df1c3624ae557595da8e3381bfd97c13fd24731279c2cc77f0728cc40d",
+     "tpeak_db": -9.69
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "survey-quadcopter-vertical-launch"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "hit_dealt": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Metal Hit Clang / dslrguide"
+   ],
+   "design_sha256": "f4c99eb01aacfb0e781ec35c3cae4593ab8e0c705289a6f82095023dd2395d00",
+   "files": [
+    {
+     "file": "hit_dealt.wav",
+     "limit_db": 0.0,
+     "lufs": -23.21,
+     "ms": 237.6,
+     "peak_short_db": 0.0,
+     "sha256": "70c097fadaa457b95370d6602fee1c524e0d0d7843f679d62e4db1fdd0727c6d",
+     "tpeak_db": -4.07
+    },
+    {
+     "file": "hit_dealt_b.wav",
+     "limit_db": 0.0,
+     "lufs": -23.29,
+     "ms": 236.6,
+     "peak_short_db": 0.0,
+     "sha256": "efde70e8be1da788062d119186632a55660e94472df429811331932a910b1033",
+     "tpeak_db": -7.24
+    },
+    {
+     "file": "hit_dealt_c.wav",
+     "limit_db": 0.0,
+     "lufs": -23.25,
+     "ms": 235.6,
+     "peak_short_db": 0.0,
+     "sha256": "6c044b0cc89ad6b7403bdde6c1c5d1ece63816307adc6e569be5f092de63cfbb",
+     "tpeak_db": -7.0
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "armored-arcade-cannon-low-report-and-hull-ring",
+    "armored-arcade-cannon-low-report-and-hull-ring",
+    "blacksmith-anvil-strike"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "hit_surface": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Glass lid on.wav / BillyPalmer"
+   ],
+   "design_sha256": "0b74d47d38016a100e2abb6dcb9a9757e710b8345357bcc3189ebdea817a03c9",
+   "files": [
+    {
+     "file": "hit_surface.wav",
+     "limit_db": 0.0,
+     "lufs": -25.9,
+     "ms": 233.6,
+     "peak_short_db": 0.0,
+     "sha256": "a6c7ef368eb30c3329d7ff5babf3cbafab96cdf62e0dbe9d1dd2c92b6d8db4a5",
+     "tpeak_db": -6.17
+    },
+    {
+     "file": "hit_surface_b.wav",
+     "limit_db": 0.0,
+     "lufs": -25.95,
+     "ms": 233.2,
+     "peak_short_db": 0.0,
+     "sha256": "21d436b49300000477049b7f2f5ca6663b23eb87a8bffe9f7d5076cbd4f34f59",
+     "tpeak_db": -6.16
+    },
+    {
+     "file": "hit_surface_c.wav",
+     "limit_db": 0.0,
+     "lufs": -25.91,
+     "ms": 232.7,
+     "peak_short_db": 0.0,
+     "sha256": "ad895ca97341414a5050a49bf2951a001d75ae1445563a0d8ecedda14da1134b",
+     "tpeak_db": -8.95
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "rock-pile-impact",
+    "compact-blast",
+    "glass-guard-screen-hard-impact-and-scatter"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "hit_taken": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Light Switch ON / OFF / FillSoko",
+    "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel"
+   ],
+   "design_sha256": "d4e381ac362796d672ee76bb892a4176ef82a75570fb6b51c4224fda8fbd7363",
+   "files": [
+    {
+     "file": "hit_taken.wav",
+     "limit_db": 0.0,
+     "lufs": -16.23,
+     "ms": 294.5,
+     "peak_short_db": 0.0,
+     "sha256": "d15394e9a9be5afa740151049e438eef0c24211f614b35b31f9de6d978283fbf",
+     "tpeak_db": -3.13
+    },
+    {
+     "file": "hit_taken_b.wav",
+     "limit_db": 0.0,
+     "lufs": -16.25,
+     "ms": 294.9,
+     "peak_short_db": 0.0,
+     "sha256": "782f2ee2c39be15a716f01bca500fc85668864e2d9f7a724b8f37a13472c64c1",
+     "tpeak_db": -2.82
+    },
+    {
+     "file": "hit_taken_c.wav",
+     "limit_db": 0.0,
+     "lufs": -16.18,
+     "ms": 294.0,
+     "peak_short_db": 0.0,
+     "sha256": "32a1e179f0f6bd5508ceb2fc7c0501edffd02b1383a96f8d6d8864bec2be5793",
+     "tpeak_db": -3.18
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "pump-scattergun-close-dry-report",
+    "pump-scattergun-close-dry-report",
+    "armor-plate-dropped-on-a-padded-mat",
+    "armor-break-dry-crack-and-scrape"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "impact": {
+   "credits": [
+    "Feet Landing On Ground / elynch0901",
+    "Firecracker Explosion / unfa",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound"
+   ],
+   "design_sha256": "810b56260ca87201067ff6bba4601103ba52ce6c4e80f8bfd3b6c991d97129e4",
+   "files": [
+    {
+     "file": "impact.wav",
+     "limit_db": 0.0,
+     "lufs": -15.97,
+     "ms": 894.5,
+     "peak_short_db": 0.0,
+     "sha256": "b249ffe85e801b6cf638f63b1ae1a72178372e42d1c6e9ecf4815230446d4acb",
+     "tpeak_db": -1.1
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "close-concussion-wave",
+    "distant-impact-through-a-floor",
+    "masonry-dust-blast",
+    "stone-rubble-slide-after-collapse"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "jam_pulse": {
+   "credits": [
+    "Boat engine.wav / XiiiSamples",
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "6de99004d7d160bacde7c3b7b16336156b840a152b82e6572419f43b43169d24",
+   "files": [
+    {
+     "file": "jam_pulse.wav",
+     "limit_db": 0.0,
+     "lufs": -21.99,
+     "ms": 498.4,
+     "peak_short_db": 0.0,
+     "sha256": "a13b8a2a5ca992dc82897d0e5bb03c06cf3166c9aa4bbe99223b2c064c12364a",
+     "tpeak_db": -3.52
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "decommissioned-conduit-arc",
+    "decommissioned-conduit-arc",
+    "survey-drone-bay-loses-power"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "kill": {
+   "credits": [
+    "Break Ice / davilca",
+    "Glass Break / unfa",
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "97879115bbc236d11990e5fa74056224d2b9f6470691dde31dc6cc64ad172e29",
+   "files": [
+    {
+     "file": "kill.wav",
+     "limit_db": 0.0,
+     "lufs": -19.77,
+     "ms": 542.2,
+     "peak_short_db": 0.0,
+     "sha256": "392ead4970129ec5bbebc3a11485a3a1adb76febc1e3fccae30e74613b3b3d42",
+     "tpeak_db": -5.05
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "arcade-elimination-glass-grit-seal",
+    "window-glass-shatter",
+    "crevasse-ice-break"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "killed": {
+   "credits": [
+    "Break Ice / davilca",
+    "Glass Breaking.wav / 21100375",
+    "Light Switch ON / OFF / FillSoko",
+    "breaking glass / hifijohn"
+   ],
+   "design_sha256": "d788476093ce3467c87938c646c9b5f19b0d9c51e70018f460e605f322bd7219",
+   "files": [
+    {
+     "file": "killed.wav",
+     "limit_db": 0.0,
+     "lufs": -17.0,
+     "ms": 597.5,
+     "peak_short_db": 0.0,
+     "sha256": "a65a517bbd71f5825a2d91cbd0fe0df3ae074e4825976dc8502307f125edbf83",
+     "tpeak_db": -2.94
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "jar-shatter-on-tile",
+    "armor-break-dry-crack-and-scrape",
+    "crevasse-ice-break",
+    "glass-wall-collapse"
+   ],
+   "roles": [
+    "core",
+    "core",
+    "core",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "mirage": {
+   "credits": [
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "2d0f3c0b0e72d85d6e221c41437c19f49b0363546253284c42a112041cdbdec4",
+   "files": [
+    {
+     "file": "mirage.wav",
+     "limit_db": 0.0,
+     "lufs": -15.97,
+     "ms": 989.7,
+     "peak_short_db": 0.0,
+     "sha256": "733e87464b80f840de9b09056d1f12c63623e6de2c1f6a0748da915e5b6516e7",
+     "tpeak_db": -3.73
+    }
+   ],
+   "pick": "C",
+   "recordings": [
+    "sci-fi-barricade-power-loss"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "ray_land": {
+   "credits": [
+    "Firecracker Explosion / unfa",
+    "Metal Hit Clang / dslrguide",
+    "Thunderclap / Fission9",
+    "breaking glass / hifijohn"
+   ],
+   "design_sha256": "f741af09d1685ca41b5583c296723e5485efcb54e7cbd0b0631f35b2690dc16e",
+   "files": [
+    {
+     "file": "ray_land.wav",
+     "limit_db": 0.0,
+     "lufs": -15.99,
+     "ms": 698.0,
+     "peak_short_db": 0.0,
+     "sha256": "0d91a1c02ea39c39a128686cf2083d34a1719330174bd51d9a067e710bab010b",
+     "tpeak_db": -1.01
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "thunder-at-a-quarry-floor-sharp-clap-and-return",
+    "bright-energy-impact-on-armor",
+    "glass-wall-collapse",
+    "flash-charge-explosion-empty-corridor"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "ray_warn": {
+   "credits": [
+    "Electric car start-up and drive away / evsecrets"
+   ],
+   "design_sha256": "d63fc09a1e7713a9724ef23d45df60460694ed03df0d52f0a285f64c3942c0de",
+   "files": [
+    {
+     "file": "ray_warn.wav",
+     "limit_db": -2.24,
+     "lufs": -16.09,
+     "ms": 1478.0,
+     "peak_short_db": 0.0,
+     "sha256": "a5b3070552514912b58caa646deeb37a39cbaae644f897feb995b2abe8e6e364",
+     "tpeak_db": -1.2
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "electric-delivery-van-traffic-light-pullaway"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top"
+   ]
+  },
+  "recovery_field": {
+   "credits": [
+    "Squeaking tram departing.wav / dersinnsspace"
+   ],
+   "design_sha256": "55c7f8aab69b51d75bb424d5b8fe1be7efcc45054b894b7d300cb17b39981a27",
+   "files": [
+    {
+     "file": "recovery_field.wav",
+     "limit_db": 0.0,
+     "lufs": -15.99,
+     "ms": 947.9,
+     "peak_short_db": 0.0,
+     "sha256": "a7bb061d8ee0e7daac4af7ca3077d8715ec39af90024c22e89b8dc105cf60774",
+     "tpeak_db": -3.29
+    }
+   ],
+   "pick": "B",
+   "recordings": [
+    "clipped-energy-shot-in-a-tunnel"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "road": {
+   "credits": [
+    "Squeaking tram departing.wav / dersinnsspace"
+   ],
+   "design_sha256": "2648de205ea56f2efbf0cf388c2ca0c766627839fd03fc957e8ccacb25657052",
+   "files": [
+    {
+     "file": "road.wav",
+     "limit_db": 0.0,
+     "lufs": -22.98,
+     "ms": 417.2,
+     "peak_short_db": 0.0,
+     "sha256": "228d413b3e7d12f1a6606aba6c331683969e85363a249cb18b3e958b8b815087",
+     "tpeak_db": -9.06
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "portal-unfold"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "rush": {
+   "credits": [
+    "Knife Swing 1_3 / Joao_Janz",
+    "Skates on Ice.wav / Rehanjo"
+   ],
+   "design_sha256": "290942a2cbe881467e18f31536f06a956a5b1085a0e4e3c4b39c992c32c5475b",
+   "files": [
+    {
+     "file": "rush.wav",
+     "limit_db": 0.0,
+     "lufs": -21.95,
+     "ms": 373.4,
+     "peak_short_db": 0.0,
+     "sha256": "b3864fa744bbf64c294b4d56b0f2435f388135aaabbe30c1fc4cdaf0880b0e57",
+     "tpeak_db": -4.37
+    }
+   ],
+   "pick": "B",
+   "recordings": [
+    "light-blade-swish",
+    "magnetic-sheath-heavy-blade-draw"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "scan": {
+   "credits": [
+    "Normal click / Breviceps"
+   ],
+   "design_sha256": "5118c0223899098a65789efdad820500e8fb0e1c75fc7e130fd6e9e35ef6fd94",
+   "files": [
+    {
+     "file": "scan.wav",
+     "limit_db": 0.0,
+     "lufs": -21.96,
+     "ms": 499.3,
+     "peak_short_db": 0.0,
+     "sha256": "c7375048ba25fbc5da9efddb1807161f07dc265bcb0071fb645a05cb4a1bc753",
+     "tpeak_db": -6.91
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "radar-console-sweep-contacts"
+   ],
+   "roles": [
+    "top",
+    "top",
+    "core",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "scope_in": {
+   "credits": [
+    "SmallJarLidScrewUnscrew.wav / SpliceSound",
+    "car electrical window 4 button opens or closes .wav / RutgerMuller"
+   ],
+   "design_sha256": "2f5ed484fd4882e90e2bddec7322ed0a32695fcdf53fc411a13d9d385ea3300e",
+   "files": [
+    {
+     "file": "scope_in.wav",
+     "limit_db": 0.0,
+     "lufs": -22.93,
+     "ms": 298.4,
+     "peak_short_db": 0.0,
+     "sha256": "9eac7c8532e61cee82896cd8fc87569dd68a9fb7ae75c1675c7f6c0891ce61de",
+     "tpeak_db": -9.39
+    }
+   ],
+   "pick": "C",
+   "recordings": [
+    "electric-mirror-folding",
+    "lens-hood-bayonet-click"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "shot_assault": {
+   "credits": [
+    "Two close range shots.wav / moosegravy"
+   ],
+   "design_sha256": "ace0ea438b7b88b1ff9f6f314dec52c648fef09225c9ae210b146a800eee4741",
+   "files": [
+    {
+     "file": "shot_assault.wav",
+     "limit_db": 0.0,
+     "lufs": -23.5,
+     "ms": 184.8,
+     "peak_short_db": 0.0,
+     "sha256": "0d4903c36409d3fc813c884a4704cdbe108eee255ac56d543af2442fef2307a9",
+     "tpeak_db": -3.79
+    },
+    {
+     "file": "shot_assault_b.wav",
+     "limit_db": 0.0,
+     "lufs": -23.53,
+     "ms": 182.4,
+     "peak_short_db": 0.0,
+     "sha256": "7e1a64936d71d349a330edc28781f8a0f6fbc4a1b2041f7114909d81b9b94915",
+     "tpeak_db": -5.35
+    },
+    {
+     "file": "shot_assault_c.wav",
+     "limit_db": 0.0,
+     "lufs": -23.5,
+     "ms": 183.0,
+     "peak_short_db": 0.0,
+     "sha256": "62858feaeeab97bf7483a18b937d947d09915edbdbf9f85b512e8146ddeaed03",
+     "tpeak_db": -4.39
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "arcade-drum-fed-support-gun-close-dry-report"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_defender": {
+   "credits": [
+    "Firecracker Explosion / unfa"
+   ],
+   "design_sha256": "1c64943844303be1878bc49603d790635ff2edd695bee60c0d2b70c85997eb6c",
+   "files": [
+    {
+     "file": "shot_defender.wav",
+     "limit_db": -1.66,
+     "lufs": -22.17,
+     "ms": 385.1,
+     "peak_short_db": 0.0,
+     "sha256": "ceed3c79ba9d2a540e029d216426dfb1cfb13f1dc738f41b29e503c328e61208",
+     "tpeak_db": -3.2
+    },
+    {
+     "file": "shot_defender_b.wav",
+     "limit_db": -2.58,
+     "lufs": -22.2,
+     "ms": 387.3,
+     "peak_short_db": 0.0,
+     "sha256": "8fb6df7a290698bcfaf9ffe89f699ed5a65e9cfdeae42d974e57651cedfacb69",
+     "tpeak_db": -3.2
+    },
+    {
+     "file": "shot_defender_c.wav",
+     "limit_db": -2.08,
+     "lufs": -22.2,
+     "ms": 385.7,
+     "peak_short_db": 0.0,
+     "sha256": "f275c95dde816eeb5d743a68cb7d94ae3e1c62d3a68802619a83fdbdfd862a57",
+     "tpeak_db": -3.2
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "armored-arcade-cannon-low-report-and-hull-ring"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_jammer": {
+   "credits": [
+    "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
+   ],
+   "design_sha256": "8de84bd8407b730c0683c8cd4ab0aaf89448232c67f968be674eb11eb4ba8af3",
+   "files": [
+    {
+     "file": "shot_jammer.wav",
+     "limit_db": 0.0,
+     "lufs": -25.0,
+     "ms": 289.8,
+     "peak_short_db": 0.0,
+     "sha256": "e85f02e186d002e46021316bd64f66fd4a2d489f06ec022acbe2d586035e0821",
+     "tpeak_db": -5.28
+    },
+    {
+     "file": "shot_jammer_b.wav",
+     "limit_db": 0.0,
+     "lufs": -24.97,
+     "ms": 290.0,
+     "peak_short_db": 0.0,
+     "sha256": "a9763af2c804352dfbea28fa8e34b59029dcbff00edc4715905daafae3b58b59",
+     "tpeak_db": -5.41
+    },
+    {
+     "file": "shot_jammer_c.wav",
+     "limit_db": 0.0,
+     "lufs": -24.99,
+     "ms": 290.0,
+     "peak_short_db": 0.0,
+     "sha256": "c01af460e82b8fdcc45f387bcc918b14652c753aaeb9399022f5a02d8811f1df",
+     "tpeak_db": -8.42
+    }
+   ],
+   "pick": "B",
+   "recordings": [
+    "compact-arcade-pistol-dry-snap"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_operator": {
+   "credits": [
+    "Metal Hit Clang / dslrguide",
+    "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
+   ],
+   "design_sha256": "b3833d30256ea43ac7d01281f7d33c2aa2506d4770e09ce888ca497cc136a02b",
+   "files": [
+    {
+     "file": "shot_operator.wav",
+     "limit_db": 0.0,
+     "lufs": -22.5,
+     "ms": 321.7,
+     "peak_short_db": 0.0,
+     "sha256": "5016de2a9952ffbe0ce8c4aa69b5d37e7e837deae41131e73e95d2e66c82a9a8",
+     "tpeak_db": -6.95
+    },
+    {
+     "file": "shot_operator_b.wav",
+     "limit_db": 0.0,
+     "lufs": -22.5,
+     "ms": 321.7,
+     "peak_short_db": 0.0,
+     "sha256": "96f4454e73443ca889eb943e9c11f74a8f7bf64de70617f0ee582125867ab53c",
+     "tpeak_db": -7.15
+    },
+    {
+     "file": "shot_operator_c.wav",
+     "limit_db": 0.0,
+     "lufs": -22.5,
+     "ms": 328.3,
+     "peak_short_db": 0.0,
+     "sha256": "82d1ef2e884ce063de0d3b3286e51f3a8ec15b96ed41fcece44178a4ba1f281d",
+     "tpeak_db": -5.76
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "marksman-rifle-close-dry-report",
+    "blacksmith-anvil-strike"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_spin_assault": {
+   "credits": [
+    "Car peels off / therisingorder"
+   ],
+   "design_sha256": "ad3009f1268bf740c698a11201bf8b4c4b510d099e02b65cd87ce53918e41892",
+   "files": [
+    {
+     "file": "shot_spin_assault.wav",
+     "limit_db": 0.0,
+     "lufs": -27.01,
+     "ms": 320.1,
+     "peak_short_db": 0.0,
+     "sha256": "b01bd439f4ea390e957fabaa15dd2102755a85ae3a6045403d37debfc24fa9cb",
+     "tpeak_db": -12.5
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "fictional-arc-blade-emergency-power-down"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top"
+   ]
+  },
+  "shot_spin_support": {
+   "credits": [
+    "Skates on Ice.wav / Rehanjo"
+   ],
+   "design_sha256": "344d65339635e333d6f13fd485a367f227123f76a7b88fca9fc875445cd8449e",
+   "files": [
+    {
+     "file": "shot_spin_support.wav",
+     "limit_db": 0.0,
+     "lufs": -26.97,
+     "ms": 280.1,
+     "peak_short_db": 0.0,
+     "sha256": "7fa4a51ea2ea650f3f61d0b2729a03e9a7288118783e9900dc97367078dc88ef",
+     "tpeak_db": -12.76
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "magnetic-sheath-heavy-blade-draw"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "body",
+    "top"
+   ]
+  },
+  "shot_support": {
+   "credits": [
+    "Firecracker Explosion / unfa"
+   ],
+   "design_sha256": "e6bf220451c11f2ac90cded6043920b18cb175a34344f75343b2e4f66c71500e",
+   "files": [
+    {
+     "file": "shot_support.wav",
+     "limit_db": 0.0,
+     "lufs": -23.85,
+     "ms": 159.5,
+     "peak_short_db": 0.0,
+     "sha256": "080705abed62710a2ac791401bd20eebab689f0d45d394699e77ad18045275e7",
+     "tpeak_db": -4.86
+    },
+    {
+     "file": "shot_support_b.wav",
+     "limit_db": 0.0,
+     "lufs": -24.0,
+     "ms": 159.0,
+     "peak_short_db": 0.0,
+     "sha256": "d8af0880f16f35046dfa592af8f431e55ace65e2e7944c0e6e8736e09ee21375",
+     "tpeak_db": -4.11
+    },
+    {
+     "file": "shot_support_c.wav",
+     "limit_db": 0.0,
+     "lufs": -23.94,
+     "ms": 159.6,
+     "peak_short_db": 0.0,
+     "sha256": "f537ace494e9c599c768f5c1c485719fb1fd350e4aba20634cebd5fbf4a0ce45",
+     "tpeak_db": -5.02
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "sci-fi-coil-carbine-close-dry-report"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_tail_assault": {
+   "credits": [
+    "Light Switch ON / OFF / FillSoko"
+   ],
+   "design_sha256": "1786d33af9cd91d6f5db2e44edc7ca1c896cbd710879ad2dc60e98d774d1354c",
+   "files": [
+    {
+     "file": "shot_tail_assault.wav",
+     "limit_db": 0.0,
+     "lufs": -25.96,
+     "ms": 410.8,
+     "peak_short_db": 0.0,
+     "sha256": "802c9286a3d3af2bb074683073a44acf9a42f11d0444c8b30afa0ff80805c193",
+     "tpeak_db": -10.33
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "decommissioned-conduit-arc"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "space"
+   ]
+  },
+  "shot_tail_support": {
+   "credits": [
+    "Squeaking tram departing.wav / dersinnsspace"
+   ],
+   "design_sha256": "dca610b3a03d0f46f301368b7e6a9f16fc5ec6efbac2524403dc2d96f2798cea",
+   "files": [
+    {
+     "file": "shot_tail_support.wav",
+     "limit_db": 0.0,
+     "lufs": -25.98,
+     "ms": 375.6,
+     "peak_short_db": 0.0,
+     "sha256": "17e9b06f0514f60cc6e3daebee2290d3938266823535eff2e10838d464f4278d",
+     "tpeak_db": -11.06
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "energy-shield-collapse"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "top",
+    "body",
+    "space"
+   ]
+  },
+  "wall_push": {
+   "credits": [
+    "Egg shell crunching / greenlinker",
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "tracked vehicle.wav / cognito%20perceptu"
+   ],
+   "design_sha256": "a17e81bfef5a9475e530c56d675a40c58681fab893534dff24931d9991d21844",
+   "files": [
+    {
+     "file": "wall_push.wav",
+     "limit_db": 0.0,
+     "lufs": -21.99,
+     "ms": 558.2,
+     "peak_short_db": 0.0,
+     "sha256": "fe72f46be5e80ead5b1cc2c5d4ad991f69173165af7154bb039cdfbb67e59932",
+     "tpeak_db": -3.41
+    }
+   ],
+   "pick": "A",
+   "recordings": [
+    "rock-pile-impact",
+    "frosted-pond-ice-debris-shifted-under-load",
+    "armored-crawler-slow-pivot-on-stone"
+   ],
+   "roles": [
+    "top",
+    "core",
+    "body",
+    "body",
+    "space"
+   ]
+  }
+ }
+}
