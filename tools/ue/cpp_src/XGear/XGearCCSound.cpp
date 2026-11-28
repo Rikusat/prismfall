@@ -125,7 +125,7 @@ static FAutoConsoleVariableRef CVarXGearCCSfxAmbEP(TEXT("xgear.CCSfxAmbEP"), GXG
 	TEXT("β 音の第 3 段: 4 つの空の環境音の重ね替え。1 = 等しい力（重み w → 大きさ √w = 重ね替えの真ん中で沈まない・基準 v3 L8）/ 0 = 振幅の直線（前の作り = 真ん中で 3 dB 沈む）/ −1 = 自動（口 3 で 1・口 2 以下で 0 = 既定）"));
 static int32 GXGearCCSfxCapNeutral = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxCapNeutral(TEXT("xgear.CCSfxCapNeutral"), GXGearCCSfxCapNeutral,
-	TEXT("β 音の第 3 段: 1 = 拠点が中立に戻ったら「中立に戻る」の音（どちらの側から戻っても同じ音・口 3 の時だけ・既定）/ 0 = 前の割り当て（自分の側 → 中立 = 取られたの音・相手の側 → 中立 = 鳴らさない）"));
+	TEXT("β 音の第 3 段（口 3 の時だけ）: 1 = 相手の側 → 中立で「中立に戻る」の音・自分の側 → 中立は「取られた」（大事な音・既定 = 批評 第 1 ラウンドの直し）/ 2 = どちらの側から戻っても「中立に戻る」（第 1 ラウンドの割り当て = 自分の側 → 中立で大事な音が鳴らなかった）/ 0 = 第 2 段の割り当て（自分の側 → 中立 = 取られた・相手の側 → 中立 = 鳴らさない）"));
 static int32 GXGearCCSfxCrystal = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxCrystal(TEXT("xgear.CCSfxCrystal"), GXGearCCSfxCrystal,
 	TEXT("β 音の第 3 段: 1 = 環境の粒（結晶の鳴り = まばらな一発・7〜16 秒ごと・口 3 と xgear.CCSfxAmb 1 の時）を鳴らす（既定）/ 0 = 鳴らさない"));
@@ -751,6 +751,7 @@ bool XGearCCSound::IsNew() { return GXGearCCSfxSet != 0; }
 bool XGearCCSound::IsStage2() { return GXGearCCSfxSet >= 2; }
 bool XGearCCSound::IsStage3() { return GXGearCCSfxSet >= 3; }
 bool XGearCCSound::CapNeutralOn() { return GXGearCCSfxCapNeutral != 0; }
+int32 XGearCCSound::CapNeutralMode() { return FMath::Clamp(GXGearCCSfxCapNeutral, 0, 2); }
 float XGearCCSound::Rand01() { return GRng.FRand(); }
 bool XGearCCSound::TestOn() { return GXGearCCSoundTest != 0; }
 void XGearCCSound::NoteOtherShot() { ++GOtherShots; }

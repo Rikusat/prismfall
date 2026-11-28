@@ -1,0 +1,1187 @@
+## 第 3 段の一式（基準 v3）
+
+不合格 **0**（音ごと 0 + 音どうし 0）
+
+| 音 | 不合格 | 落ちた項目 |
+|---|---:|---|
+| `hit_taken` | 0 | — |
+| `killed` | 0 | — |
+| `impact` | 0 | — |
+| `anchor_field` | 0 | — |
+| `ray_warn` | 0 | — |
+| `ray_land` | 0 | — |
+| `mirage` | 0 | — |
+| `recovery_field` | 0 | — |
+| `shot_assault` | 0 | — |
+| `shot_spin_assault` | 0 | — |
+| `shot_tail_assault` | 0 | — |
+| `shot_defender` | 0 | — |
+| `shot_support` | 0 | — |
+| `shot_spin_support` | 0 | — |
+| `shot_tail_support` | 0 | — |
+| `shot_operator` | 0 | — |
+| `shot_jammer` | 0 | — |
+| `decoy_shot` | 0 | — |
+| `hit_dealt` | 0 | — |
+| `hit_surface` | 0 | — |
+| `kill` | 0 | — |
+| `rush` | 0 | — |
+| `armor_break` | 0 | — |
+| `wall_push` | 0 | — |
+| `crystal_grow` | 0 | — |
+| `canopy` | 0 | — |
+| `jam_pulse` | 0 | — |
+| `decoy_out` | 0 | — |
+| `beam_repair` | 0 | — |
+| `beam_stun` | 0 | — |
+| `scan` | 0 | — |
+| `drone` | 0 | — |
+| `scope_in` | 0 | — |
+| `barrier_on` | 0 | — |
+| `road` | 0 | — |
+| `fly_up` | 0 | — |
+| `cloak_on` | 0 | — |
+| `crystal_break` | 0 | — |
+| `wall_fade` | 0 | — |
+| `barrier_off` | 0 | — |
+| `scope_out` | 0 | — |
+| `fly_down` | 0 | — |
+| `fly_loop` | 0 | — |
+| `fly_low` | 0 | — |
+| `decoy_pop` | 0 | — |
+| `cloak_off` | 0 | — |
+| `boost` | 0 | — |
+| `stunned` | 0 | — |
+| `sealed` | 0 | — |
+| `slowed` | 0 | — |
+| `armor_broken` | 0 | — |
+| `tracked` | 0 | — |
+| `ult_ready` | 0 | — |
+| `respawn` | 0 | — |
+| `cap_tick` | 0 | — |
+| `cap_taken` | 0 | — |
+| `cap_lost` | 0 | — |
+| `endgame_warn` | 0 | — |
+| `bridge` | 0 | — |
+| `countdown` | 0 | — |
+| `win` | 0 | — |
+| `lose` | 0 | — |
+| `draw` | 0 | — |
+| `match_end` | 0 | — |
+| `overtime` | 0 | — |
+| `confirm` | 0 | — |
+| `ui_back` | 0 | — |
+| `ui_move` | 0 | — |
+| `ui_tick` | 0 | — |
+| `ui_open` | 0 | — |
+| `ui_deny` | 0 | — |
+| `bridge_fall` | 0 | — |
+| `bridge_land` | 0 | — |
+| `lantern_on` | 0 | — |
+| `lantern_loop` | 0 | — |
+| `amb_morning` | 0 | — |
+| `amb_day` | 0 | — |
+| `amb_sunset` | 0 | — |
+| `amb_night` | 0 | — |
+| `bridge_creak` | 0 | — |
+| `cap_neutral` | 0 | — |
+| `amb_wind` | 0 | — |
+| `amb_crystal` | 0 | — |
+
+### 通った行（--all-rows）
+
+- `hit_taken` ✅ W1 low: low_db -12.7（線 ≥ -13）
+- `hit_taken` ✅ W1 sub: sub_db -14.3（線 ≥ -18）
+- `hit_taken` ✅ W2 punch: punch -9.9（線 ≥ -11）
+- `hit_taken` ✅ W2 rise: rise 4.2 ms（線 ≤ 8）
+- `hit_taken` ✅ W3 層: 層 12（core/core/body/body/body/body/body/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `hit_taken` ✅ W3 録音: 録音の層 7（線 ≥ 1）
+- `hit_taken` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `hit_taken` ✅ W3 125Hz: 125 Hz の帯 -11 dB（線 ≥ -20）
+- `hit_taken` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `hit_taken` ✅ W4 尾: t20 140 ms（線 90〜260）
+- `hit_taken` ✅ W8 谷: 連射 6 発/秒の谷 32.9 dB（線 ≥ 14）
+- `hit_taken` ✅ W8 +LU: 連射の大きさ − 1 発 +2.0 LU（線 ≤ +3）
+- `hit_taken` ✅ W10 倍音: 倍音 -4.6 dB（線 ≥ −7）
+- `hit_taken` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.4 dB（線 ≥ −3）
+- `hit_taken` ✅ W10 sub%: 40〜120 Hz 53%（線 ≤ 55）
+- `hit_taken` ✅ W10 2-5k: 2〜5 kHz 8%（線 ≤ 45）
+- `hit_taken` ✅ W10 >5k: 5 kHz より上 2%（線 ≤ 15）
+- `hit_taken` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `hit_taken` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 34%（線 ≥ 30）
+- `hit_taken` ✅ H12 小スピーカー: 小さなスピーカーの落ち -2.39 dB（線 ≥ −2.5）
+- `hit_taken` ✅ W8 版: 版 3（線 = 3）
+- `hit_taken` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 1.00（線 ≥ 0.90）・波形 0.54（線 ≤ 0.80）
+- `hit_taken` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.68（線 ≤ 0.80）
+- `hit_taken` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.60（線 ≤ 0.80）
+- `killed` ✅ W1 low: low_db -11.5（線 ≥ -12）
+- `killed` ✅ W1 sub: sub_db -12.6（線 ≥ -16）
+- `killed` ✅ W2 punch: punch -8.7（線 ≥ -11）
+- `killed` ✅ W2 rise: rise 0.7 ms（線 ≤ 8）
+- `killed` ✅ W3 層: 層 13（core/core/core/core/core/core/body/body/body/body/top/body/space）（線 ≥ 3・core/body/top）
+- `killed` ✅ W3 録音: 録音の層 6（線 ≥ 1）
+- `killed` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `killed` ✅ W3 125Hz: 125 Hz の帯 -10 dB（線 ≥ -20）
+- `killed` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `killed` ✅ W4 尾: t20 360 ms（線 200〜450）
+- `killed` ✅ W10 倍音: 倍音 -2.5 dB（線 ≥ −7）
+- `killed` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.1 dB（線 ≥ −3）
+- `killed` ✅ W10 sub%: 40〜120 Hz 42%（線 ≤ 55）
+- `killed` ✅ W10 2-5k: 2〜5 kHz 4%（線 ≤ 45）
+- `killed` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `killed` ✅ H1 低音の尾: 低音の尾 270 ms（線 ≥ 200）
+- `killed` ✅ H2 尾の力: 尾の力 66.1%（線 ≥ 40）
+- `killed` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `killed` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 37%（線 ≥ 30）
+- `killed` ✅ H12 小スピーカー: 小さなスピーカーの落ち -2.14 dB（線 ≥ −2.5）
+- `impact` ✅ W1 low: low_db -10.2（線 ≥ -11）
+- `impact` ✅ W1 sub: sub_db -11.7（線 ≥ -14）
+- `impact` ✅ W2 punch: punch -8.0（線 ≥ -9）
+- `impact` ✅ W2 rise: rise 0.7 ms（線 ≤ 80）
+- `impact` ✅ W3 層: 層 9（core/body/body/top/top/top/top/body/space）（線 ≥ 3・core/body/top）
+- `impact` ✅ W3 録音: 録音の層 6（線 ≥ 1）
+- `impact` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `impact` ✅ W3 125Hz: 125 Hz の帯 -6 dB（線 ≥ -20）
+- `impact` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `impact` ✅ W4 尾: t20 440 ms（線 300〜99999）
+- `impact` ✅ W10 倍音: 倍音 -3.6 dB（線 ≥ −7）
+- `impact` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.6 dB（線 ≥ −3）
+- `impact` ✅ W10 sub%: 40〜120 Hz 38%（線 ≤ 55）
+- `impact` ✅ W10 2-5k: 2〜5 kHz 6%（線 ≤ 45）
+- `impact` ✅ W10 >5k: 5 kHz より上 0%（線 ≤ 15）
+- `impact` ✅ H1 低音の尾: 低音の尾 280 ms（線 ≥ 250）
+- `impact` ✅ H1 低音の持続: 低音の持続 150 ms（線 ≥ 80）
+- `impact` ✅ H2 尾の力: 尾の力 44.6%（線 ≥ 30）
+- `impact` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `impact` ✅ H8 純音: 純音 0.26（線 ≤ 0.40）
+- `impact` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 40%（線 ≥ 30）
+- `impact` ✅ H12 小スピーカー: 小さなスピーカーの落ち -1.64 dB（線 ≥ −2.5）
+- `anchor_field` ✅ W1 low: low_db -10.0（線 ≥ -11）
+- `anchor_field` ✅ W1 sub: sub_db -13.2（線 ≥ -14）
+- `anchor_field` ✅ W2 punch: punch -7.4（線 ≥ -9）
+- `anchor_field` ✅ W2 rise: rise 35.2 ms（線 ≤ 80）
+- `anchor_field` ✅ W3 層: 層 9（core/body/body/body/top/top/top/body/space）（線 ≥ 3・core/body/top）
+- `anchor_field` ✅ W3 録音: 録音の層 5（線 ≥ 1）
+- `anchor_field` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `anchor_field` ✅ W3 125Hz: 125 Hz の帯 -1 dB（線 ≥ -20）
+- `anchor_field` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `anchor_field` ✅ W4 尾: t20 510 ms（線 300〜99999）
+- `anchor_field` ✅ W10 倍音: 倍音 -3.6 dB（線 ≥ −7）
+- `anchor_field` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.0 dB（線 ≥ −3）
+- `anchor_field` ✅ W10 sub%: 40〜120 Hz 25%（線 ≤ 55）
+- `anchor_field` ✅ W10 2-5k: 2〜5 kHz 9%（線 ≤ 45）
+- `anchor_field` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `anchor_field` ✅ H1 低音の尾: 低音の尾 370 ms（線 ≥ 250）
+- `anchor_field` ✅ H1 低音の持続: 低音の持続 200 ms（線 ≥ 80）
+- `anchor_field` ✅ H2 尾の力: 尾の力 40.6%（線 ≥ 30）
+- `anchor_field` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `anchor_field` ✅ H8 純音: 純音 0.27（線 ≤ 0.40）
+- `anchor_field` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 41%（線 ≥ 30）
+- `anchor_field` ✅ H12 小スピーカー: 小さなスピーカーの落ち -2.00 dB（線 ≥ −2.5）
+- `ray_warn` ✅ W1 low: low_db -15.1（線 ≥ -17）
+- `ray_warn` ✅ W1 sub: sub_db -16.4（線 ≥ -26）
+- `ray_warn` ✅ W3 層: 層 6（core/top/body/top/top/top）（線 ≥ 3・core/body/top）
+- `ray_warn` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `ray_warn` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `ray_warn` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -20）
+- `ray_warn` ✅ W10 倍音: 倍音 -2.6 dB（線 ≥ −7）
+- `ray_warn` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.5 dB（線 ≥ −3）
+- `ray_warn` ✅ W10 sub%: 40〜120 Hz 34%（線 ≤ 55）
+- `ray_warn` ✅ W10 2-5k: 2〜5 kHz 10%（線 ≤ 45）
+- `ray_warn` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `ray_warn` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `ray_warn` ✅ H8 純音: 純音 0.28（線 ≤ 0.40）
+- `ray_warn` ✅ H12 小スピーカー: 小さなスピーカーの落ち -1.52 dB（線 ≥ −2.5）
+- `ray_warn` ✅ H4 前触れの明るい印: 頭 0.5 秒の 2〜5 kHz 22.5%（線 ≥ 10）
+- `ray_land` ✅ W1 low: low_db -10.0（線 ≥ -11）
+- `ray_land` ✅ W1 sub: sub_db -12.2（線 ≥ -14）
+- `ray_land` ✅ W2 punch: punch -7.5（線 ≥ -9）
+- `ray_land` ✅ W2 rise: rise 0.7 ms（線 ≤ 80）
+- `ray_land` ✅ W3 層: 層 11（core/body/body/top/top/top/body/top/top/body/space）（線 ≥ 3・core/body/top）
+- `ray_land` ✅ W3 録音: 録音の層 6（線 ≥ 1）
+- `ray_land` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `ray_land` ✅ W3 125Hz: 125 Hz の帯 -5 dB（線 ≥ -20）
+- `ray_land` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `ray_land` ✅ W4 尾: t20 520 ms（線 300〜99999）
+- `ray_land` ✅ W10 倍音: 倍音 -4.8 dB（線 ≥ −7）
+- `ray_land` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.2 dB（線 ≥ −3）
+- `ray_land` ✅ W10 sub%: 40〜120 Hz 39%（線 ≤ 55）
+- `ray_land` ✅ W10 2-5k: 2〜5 kHz 13%（線 ≤ 45）
+- `ray_land` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `ray_land` ✅ H1 低音の尾: 低音の尾 280 ms（線 ≥ 250）
+- `ray_land` ✅ H1 低音の持続: 低音の持続 270 ms（線 ≥ 80）
+- `ray_land` ✅ H2 尾の力: 尾の力 44.4%（線 ≥ 30）
+- `ray_land` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `ray_land` ✅ H8 純音: 純音 0.33（線 ≤ 0.40）
+- `ray_land` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 37%（線 ≥ 30）
+- `ray_land` ✅ H12 小スピーカー: 小さなスピーカーの落ち -2.18 dB（線 ≥ −2.5）
+- `mirage` ✅ W1 low: low_db -15.9（線 ≥ -17）
+- `mirage` ✅ W1 sub: sub_db -20.9（線 ≥ -26）
+- `mirage` ✅ W3 層: 層 10（core/top/top/top/top/top/top/top/body/space）（線 ≥ 3・core/body/top）
+- `mirage` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `mirage` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `mirage` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -20）
+- `mirage` ✅ W10 倍音: 倍音 -1.8 dB（線 ≥ −7）
+- `mirage` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.8 dB（線 ≥ −3）
+- `mirage` ✅ W10 sub%: 40〜120 Hz 19%（線 ≤ 55）
+- `mirage` ✅ W10 2-5k: 2〜5 kHz 17%（線 ≤ 45）
+- `mirage` ✅ W10 >5k: 5 kHz より上 3%（線 ≤ 15）
+- `mirage` ✅ H2 尾の力: 尾の力 43.0%（線 ≥ 40）
+- `mirage` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `mirage` ✅ H8 純音: 純音 0.27（線 ≤ 0.40）
+- `mirage` ✅ H12 小スピーカー: 小さなスピーカーの落ち -1.84 dB（線 ≥ −2.5）
+- `recovery_field` ✅ W1 low: low_db -16.0（線 ≥ -17）
+- `recovery_field` ✅ W1 sub: sub_db -21.3（線 ≥ -26）
+- `recovery_field` ✅ W3 層: 層 8（core/body/top/top/body/core/top/space）（線 ≥ 3・core/body/top）
+- `recovery_field` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `recovery_field` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `recovery_field` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -20）
+- `recovery_field` ✅ W10 倍音: 倍音 -2.4 dB（線 ≥ −7）
+- `recovery_field` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.3 dB（線 ≥ −3）
+- `recovery_field` ✅ W10 sub%: 40〜120 Hz 16%（線 ≤ 55）
+- `recovery_field` ✅ W10 2-5k: 2〜5 kHz 6%（線 ≤ 45）
+- `recovery_field` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `recovery_field` ✅ H2 尾の力: 尾の力 55.9%（線 ≥ 40）
+- `recovery_field` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `recovery_field` ✅ H8 純音: 純音 0.33（線 ≤ 0.40）
+- `recovery_field` ✅ H12 小スピーカー: 小さなスピーカーの落ち -2.29 dB（線 ≥ −2.5）
+- `shot_assault` ✅ W1 low: low_db -14.9（線 ≥ -16）
+- `shot_assault` ✅ W1 sub: sub_db -17.1（線 ≥ -22）
+- `shot_assault` ✅ W2 punch: punch -10.1（線 ≥ -11）
+- `shot_assault` ✅ W2 rise: rise 1.6 ms（線 ≤ 8）
+- `shot_assault` ✅ W3 層: 層 8（core/body/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `shot_assault` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `shot_assault` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_assault` ✅ W3 125Hz: 125 Hz の帯 -3 dB（線 ≥ -20）
+- `shot_assault` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `shot_assault` ✅ W4 尾: t20 100 ms（線 60〜160）
+- `shot_assault` ✅ W4 低音の尾: 低音の尾 60 ms（線 ≤ 80）
+- `shot_assault` ✅ W8 谷: 連射 8 発/秒の谷 35.3 dB（線 ≥ 14）
+- `shot_assault` ✅ W8 +LU: 連射の大きさ − 1 発 +1.4 LU（線 ≤ +3）
+- `shot_assault` ✅ W9 下降: 下降 -3.25 oct（線 ≤ +0.35）
+- `shot_assault` ✅ W9 純音: 純音 0.33（線 ≤ 0.40）
+- `shot_assault` ✅ W10 倍音: 倍音 -4.1 dB（線 ≥ −7）
+- `shot_assault` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.4 dB（線 ≥ −3）
+- `shot_assault` ✅ W10 sub%: 40〜120 Hz 44%（線 ≤ 55）
+- `shot_assault` ✅ W10 2-5k: 2〜5 kHz 7%（線 ≤ 45）
+- `shot_assault` ✅ W10 >5k: 5 kHz より上 3%（線 ≤ 15）
+- `shot_assault` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_assault` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 38%（線 ≥ 30）
+- `shot_assault` ✅ W8 版: 版 3（線 = 3）
+- `shot_assault` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 1.00（線 ≥ 0.90）・波形 0.56（線 ≤ 0.80）
+- `shot_assault` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.51（線 ≤ 0.80）
+- `shot_assault` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.72（線 ≤ 0.80）
+- `shot_spin_assault` ✅ W1 low: low_db -18.4（線 ≥ -22）
+- `shot_spin_assault` ✅ W1 sub: sub_db -23.4（線 ≥ -32）
+- `shot_spin_assault` ✅ W3 層: 層 3（core/body/top）（線 ≥ 2）
+- `shot_spin_assault` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `shot_spin_assault` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_spin_assault` ✅ W3 125Hz: 125 Hz の帯 -2 dB（線 ≥ -24）
+- `shot_spin_assault` ✅ W10 倍音: 倍音 -4.7 dB（線 ≥ −7）
+- `shot_spin_assault` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.5 dB（線 ≥ −3）
+- `shot_spin_assault` ✅ W10 sub%: 40〜120 Hz 18%（線 ≤ 55）
+- `shot_spin_assault` ✅ W10 2-5k: 2〜5 kHz 6%（線 ≤ 45）
+- `shot_spin_assault` ✅ W10 >5k: 5 kHz より上 2%（線 ≤ 15）
+- `shot_spin_assault` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_tail_assault` ✅ W1 low: low_db -18.8（線 ≥ -22）
+- `shot_tail_assault` ✅ W1 sub: sub_db -26.3（線 ≥ -32）
+- `shot_tail_assault` ✅ W3 層: 層 4（core/body/top/space）（線 ≥ 2）
+- `shot_tail_assault` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `shot_tail_assault` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_tail_assault` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -24）
+- `shot_tail_assault` ✅ W4 尾: t20 230 ms（線 200〜600）
+- `shot_tail_assault` ✅ W10 倍音: 倍音 -5.8 dB（線 ≥ −7）
+- `shot_tail_assault` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.1 dB（線 ≥ −3）
+- `shot_tail_assault` ✅ W10 sub%: 40〜120 Hz 8%（線 ≤ 55）
+- `shot_tail_assault` ✅ W10 2-5k: 2〜5 kHz 26%（線 ≤ 45）
+- `shot_tail_assault` ✅ W10 >5k: 5 kHz より上 10%（線 ≤ 15）
+- `shot_tail_assault` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_defender` ✅ W1 low: low_db -12.4（線 ≥ -13）
+- `shot_defender` ✅ W1 sub: sub_db -14.3（線 ≥ -18）
+- `shot_defender` ✅ W2 punch: punch -8.6（線 ≥ -11）
+- `shot_defender` ✅ W2 rise: rise 0.7 ms（線 ≤ 8）
+- `shot_defender` ✅ W3 層: 層 7（core/body/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `shot_defender` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `shot_defender` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `shot_defender` ✅ W3 125Hz: 125 Hz の帯 -6 dB（線 ≥ -20）
+- `shot_defender` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `shot_defender` ✅ W4 尾: t20 220 ms（線 150〜400）
+- `shot_defender` ✅ W4 低音の尾: 低音の尾 220 ms（線 ≤ 250）
+- `shot_defender` ✅ W8 谷: 連射 1.25 発/秒の谷 67.7 dB（線 ≥ 20）
+- `shot_defender` ✅ W8 +LU: 連射の大きさ − 1 発 -2.4 LU（線 ≤ +3）
+- `shot_defender` ✅ W9 下降: 下降 0.00 oct（線 ≤ +0.35）
+- `shot_defender` ✅ W9 純音: 純音 0.32（線 ≤ 0.40）
+- `shot_defender` ✅ W10 倍音: 倍音 -6.7 dB（線 ≥ −7）
+- `shot_defender` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.8 dB（線 ≥ −3）
+- `shot_defender` ✅ W10 sub%: 40〜120 Hz 54%（線 ≤ 55）
+- `shot_defender` ✅ W10 2-5k: 2〜5 kHz 3%（線 ≤ 45）
+- `shot_defender` ✅ W10 >5k: 5 kHz より上 0%（線 ≤ 15）
+- `shot_defender` ✅ H1 低音の尾: 低音の尾 220 ms（線 ≥ 200）
+- `shot_defender` ✅ H1 低音の持続: 低音の持続 150 ms（線 ≥ 60）
+- `shot_defender` ✅ H2 尾の力: 尾の力 23.4%（線 ≥ 15）
+- `shot_defender` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_defender` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 75%（線 ≥ 30）
+- `shot_defender` ✅ W8 版: 版 3（線 = 3）
+- `shot_defender` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 0.99（線 ≥ 0.90）・波形 0.62（線 ≤ 0.80）
+- `shot_defender` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.65（線 ≤ 0.80）
+- `shot_defender` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.69（線 ≤ 0.80）
+- `shot_support` ✅ W1 low: low_db -17.9（線 ≥ -19）
+- `shot_support` ✅ W1 sub: sub_db -24.7（線 ≥ -26）
+- `shot_support` ✅ W2 punch: punch -9.8（線 ≥ -11）
+- `shot_support` ✅ W2 rise: rise 0.8 ms（線 ≤ 8）
+- `shot_support` ✅ W3 層: 層 7（core/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `shot_support` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `shot_support` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_support` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -20）
+- `shot_support` ✅ W4 尾: t20 80 ms（線 60〜160）
+- `shot_support` ✅ W4 低音の尾: 低音の尾 30 ms（線 ≤ 100）
+- `shot_support` ✅ W8 谷: 連射 6 発/秒の谷 63.9 dB（線 ≥ 14）
+- `shot_support` ✅ W8 +LU: 連射の大きさ − 1 発 -0.2 LU（線 ≤ +3）
+- `shot_support` ✅ W9 下降: 下降 -4.14 oct（線 ≤ +0.35）
+- `shot_support` ✅ W9 純音: 純音 0.27（線 ≤ 0.40）
+- `shot_support` ✅ W10 倍音: 倍音 -3.8 dB（線 ≥ −7）
+- `shot_support` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.8 dB（線 ≥ −3）
+- `shot_support` ✅ W10 sub%: 40〜120 Hz 11%（線 ≤ 55）
+- `shot_support` ✅ W10 2-5k: 2〜5 kHz 16%（線 ≤ 45）
+- `shot_support` ✅ W10 >5k: 5 kHz より上 2%（線 ≤ 15）
+- `shot_support` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_support` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 85%（線 ≥ 30）
+- `shot_support` ✅ W8 版: 版 3（線 = 3）
+- `shot_support` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 1.00（線 ≥ 0.90）・波形 0.65（線 ≤ 0.80）
+- `shot_support` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.69（線 ≤ 0.80）
+- `shot_support` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.65（線 ≤ 0.80）
+- `shot_spin_support` ✅ W1 low: low_db -19.9（線 ≥ -22）
+- `shot_spin_support` ✅ W1 sub: sub_db -29.6（線 ≥ -32）
+- `shot_spin_support` ✅ W3 層: 層 4（core/top/body/top）（線 ≥ 2）
+- `shot_spin_support` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `shot_spin_support` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `shot_spin_support` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -24）
+- `shot_spin_support` ✅ W10 倍音: 倍音 -1.8 dB（線 ≥ −7）
+- `shot_spin_support` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.1 dB（線 ≥ −3）
+- `shot_spin_support` ✅ W10 sub%: 40〜120 Hz 6%（線 ≤ 55）
+- `shot_spin_support` ✅ W10 2-5k: 2〜5 kHz 16%（線 ≤ 45）
+- `shot_spin_support` ✅ W10 >5k: 5 kHz より上 6%（線 ≤ 15）
+- `shot_spin_support` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_tail_support` ✅ W1 low: low_db -17.9（線 ≥ -22）
+- `shot_tail_support` ✅ W1 sub: sub_db -30.5（線 ≥ -32）
+- `shot_tail_support` ✅ W3 層: 層 5（core/top/top/body/space）（線 ≥ 2）
+- `shot_tail_support` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `shot_tail_support` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_tail_support` ✅ W3 125Hz: 125 Hz の帯 -7 dB（線 ≥ -24）
+- `shot_tail_support` ✅ W4 尾: t20 240 ms（線 200〜600）
+- `shot_tail_support` ✅ W10 倍音: 倍音 6.1 dB（線 ≥ −7）
+- `shot_tail_support` ✅ W10 小スピーカー: 小さなスピーカーの落ち -0.6 dB（線 ≥ −3）
+- `shot_tail_support` ✅ W10 sub%: 40〜120 Hz 1%（線 ≤ 55）
+- `shot_tail_support` ✅ W10 2-5k: 2〜5 kHz 12%（線 ≤ 45）
+- `shot_tail_support` ✅ W10 >5k: 5 kHz より上 10%（線 ≤ 15）
+- `shot_tail_support` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_operator` ✅ W1 low: low_db -14.3（線 ≥ -15）
+- `shot_operator` ✅ W1 sub: sub_db -15.5（線 ≥ -20）
+- `shot_operator` ✅ W2 punch: punch -9.0（線 ≥ -11）
+- `shot_operator` ✅ W2 rise: rise 3.7 ms（線 ≤ 8）
+- `shot_operator` ✅ W3 層: 層 7（core/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `shot_operator` ✅ W3 録音: 録音の層 4（線 ≥ 1）
+- `shot_operator` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_operator` ✅ W3 125Hz: 125 Hz の帯 -6 dB（線 ≥ -20）
+- `shot_operator` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `shot_operator` ✅ W4 尾: t20 180 ms（線 150〜400）
+- `shot_operator` ✅ W4 低音の尾: 低音の尾 160 ms（線 ≤ 250）
+- `shot_operator` ✅ W8 谷: 連射 1 発/秒の谷 67.9 dB（線 ≥ 20）
+- `shot_operator` ✅ W8 +LU: 連射の大きさ − 1 発 -4.5 LU（線 ≤ +3）
+- `shot_operator` ✅ W9 下降: 下降 0.00 oct（線 ≤ +0.35）
+- `shot_operator` ✅ W9 純音: 純音 0.31（線 ≤ 0.40）
+- `shot_operator` ✅ W10 倍音: 倍音 -4.7 dB（線 ≥ −7）
+- `shot_operator` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.0 dB（線 ≥ −3）
+- `shot_operator` ✅ W10 sub%: 40〜120 Hz 48%（線 ≤ 55）
+- `shot_operator` ✅ W10 2-5k: 2〜5 kHz 6%（線 ≤ 45）
+- `shot_operator` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `shot_operator` ✅ H1 低音の尾: 低音の尾 160 ms（線 ≥ 150）
+- `shot_operator` ✅ H1 低音の持続: 低音の持続 110 ms（線 ≥ 40）
+- `shot_operator` ✅ H2 尾の力: 尾の力 14.8%（線 ≥ 12）
+- `shot_operator` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_operator` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 100%（線 ≥ 30）
+- `shot_operator` ✅ W8 版: 版 3（線 = 3）
+- `shot_operator` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 1.00（線 ≥ 0.90）・波形 0.63（線 ≤ 0.80）
+- `shot_operator` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.63（線 ≤ 0.80）
+- `shot_operator` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.55（線 ≤ 0.80）
+- `shot_jammer` ✅ W1 low: low_db -19.4（線 ≥ -21）
+- `shot_jammer` ✅ W1 sub: sub_db -25.4（線 ≥ -28）
+- `shot_jammer` ✅ W2 punch: punch -11.1（線 ≥ -12）
+- `shot_jammer` ✅ W2 rise: rise 0.9 ms（線 ≤ 8）
+- `shot_jammer` ✅ W3 層: 層 7（core/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `shot_jammer` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `shot_jammer` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `shot_jammer` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -24）
+- `shot_jammer` ✅ W4 尾: t20 160 ms（線 150〜400）
+- `shot_jammer` ✅ W4 低音の尾: 低音の尾 60 ms（線 ≤ 250）
+- `shot_jammer` ✅ W8 谷: 連射 2 発/秒の谷 61.3 dB（線 ≥ 20）
+- `shot_jammer` ✅ W8 +LU: 連射の大きさ − 1 発 -3.4 LU（線 ≤ +3）
+- `shot_jammer` ✅ W9 下降: 下降 -4.88 oct（線 ≤ +0.35）
+- `shot_jammer` ✅ W9 純音: 純音 0.14（線 ≤ 0.40）
+- `shot_jammer` ✅ W10 倍音: 倍音 -1.6 dB（線 ≥ −7）
+- `shot_jammer` ✅ W10 小スピーカー: 小さなスピーカーの落ち -0.8 dB（線 ≥ −3）
+- `shot_jammer` ✅ W10 sub%: 40〜120 Hz 9%（線 ≤ 55）
+- `shot_jammer` ✅ W10 2-5k: 2〜5 kHz 19%（線 ≤ 45）
+- `shot_jammer` ✅ W10 >5k: 5 kHz より上 9%（線 ≤ 15）
+- `shot_jammer` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `shot_jammer` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 45%（線 ≥ 30）
+- `shot_jammer` ✅ W8 版: 版 3（線 = 3）
+- `shot_jammer` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 0.99（線 ≥ 0.90）・波形 0.37（線 ≤ 0.80）
+- `shot_jammer` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 0.99（線 ≥ 0.90）・波形 0.29（線 ≤ 0.80）
+- `shot_jammer` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.45（線 ≤ 0.80）
+- `decoy_shot` ✅ W1 low: low_db -22.4（線 ≥ -24）
+- `decoy_shot` ✅ W1 sub: sub_db -31.1（線 ≥ -32）
+- `decoy_shot` ✅ W2 punch: punch -9.8（線 ≥ -12）
+- `decoy_shot` ✅ W2 rise: rise 0.6 ms（線 ≤ 8）
+- `decoy_shot` ✅ W3 層: 層 6（core/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `decoy_shot` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `decoy_shot` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `decoy_shot` ✅ W3 125Hz: 125 Hz の帯 -2 dB（線 ≥ -24）
+- `decoy_shot` ✅ W4 低音の尾: 低音の尾 30 ms（線 ≤ 250）
+- `decoy_shot` ✅ W8 谷: 連射 2 発/秒の谷 56.7 dB（線 ≥ 20）
+- `decoy_shot` ✅ W8 +LU: 連射の大きさ − 1 発 -4.0 LU（線 ≤ +3）
+- `decoy_shot` ✅ W9 下降: 下降 -4.30 oct（線 ≤ +0.35）
+- `decoy_shot` ✅ W9 純音: 純音 0.11（線 ≤ 0.40）
+- `decoy_shot` ✅ W10 倍音: 倍音 -4.1 dB（線 ≥ −7）
+- `decoy_shot` ✅ W10 小スピーカー: 小さなスピーカーの落ち -0.5 dB（線 ≥ −3）
+- `decoy_shot` ✅ W10 sub%: 40〜120 Hz 3%（線 ≤ 55）
+- `decoy_shot` ✅ W10 2-5k: 2〜5 kHz 26%（線 ≤ 45）
+- `decoy_shot` ✅ W10 >5k: 5 kHz より上 6%（線 ≤ 15）
+- `decoy_shot` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `hit_dealt` ✅ W1 low: low_db -14.3（線 ≥ -16）
+- `hit_dealt` ✅ W1 sub: sub_db -16.2（線 ≥ -22）
+- `hit_dealt` ✅ W2 punch: punch -10.0（線 ≥ -11）
+- `hit_dealt` ✅ W2 rise: rise 2.6 ms（線 ≤ 8）
+- `hit_dealt` ✅ W3 層: 層 11（core/core/top/body/body/body/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `hit_dealt` ✅ W3 録音: 録音の層 5（線 ≥ 1）
+- `hit_dealt` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `hit_dealt` ✅ W3 125Hz: 125 Hz の帯 -7 dB（線 ≥ -20）
+- `hit_dealt` ✅ W4 尾: t20 100 ms（線 90〜260）
+- `hit_dealt` ✅ W4 低音の尾: 低音の尾 40 ms（線 ≤ 250）
+- `hit_dealt` ✅ W8 谷: 連射 8 発/秒の谷 60.8 dB（線 ≥ 14）
+- `hit_dealt` ✅ W8 +LU: 連射の大きさ − 1 発 +2.3 LU（線 ≤ +3）
+- `hit_dealt` ✅ W9 下降: 下降 -5.04 oct（線 ≤ +0.35）
+- `hit_dealt` ✅ W9 純音: 純音 0.36（線 ≤ 0.40）
+- `hit_dealt` ✅ W10 倍音: 倍音 -3.5 dB（線 ≥ −7）
+- `hit_dealt` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.2 dB（線 ≥ −3）
+- `hit_dealt` ✅ W10 sub%: 40〜120 Hz 47%（線 ≤ 55）
+- `hit_dealt` ✅ W10 2-5k: 2〜5 kHz 11%（線 ≤ 45）
+- `hit_dealt` ✅ W10 >5k: 5 kHz より上 2%（線 ≤ 15）
+- `hit_dealt` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `hit_dealt` ✅ H11 録音の低音: 300 Hz より下の力のうち録音の層 46%（線 ≥ 30）
+- `hit_dealt` ✅ W8 版: 版 3（線 = 3）
+- `hit_dealt` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 0.99（線 ≥ 0.90）・波形 0.66（線 ≤ 0.80）
+- `hit_dealt` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 0.99（線 ≥ 0.90）・波形 0.59（線 ≤ 0.80）
+- `hit_dealt` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.56（線 ≤ 0.80）
+- `hit_surface` ✅ W1 low: low_db -16.9（線 ≥ -18）
+- `hit_surface` ✅ W1 sub: sub_db -19.8（線 ≥ -26）
+- `hit_surface` ✅ W2 punch: punch -10.6（線 ≥ -11）
+- `hit_surface` ✅ W2 rise: rise 1.5 ms（線 ≤ 8）
+- `hit_surface` ✅ W3 層: 層 9（core/body/body/body/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `hit_surface` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `hit_surface` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `hit_surface` ✅ W3 125Hz: 125 Hz の帯 -2 dB（線 ≥ -20）
+- `hit_surface` ✅ W4 尾: t20 110 ms（線 90〜260）
+- `hit_surface` ✅ W4 低音の尾: 低音の尾 80 ms（線 ≤ 250）
+- `hit_surface` ✅ W9 下降: 下降 -5.30 oct（線 ≤ +0.35）
+- `hit_surface` ✅ W9 純音: 純音 0.18（線 ≤ 0.40）
+- `hit_surface` ✅ W10 倍音: 倍音 -3.5 dB（線 ≥ −7）
+- `hit_surface` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.2 dB（線 ≥ −3）
+- `hit_surface` ✅ W10 sub%: 40〜120 Hz 25%（線 ≤ 55）
+- `hit_surface` ✅ W10 2-5k: 2〜5 kHz 6%（線 ≤ 45）
+- `hit_surface` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `hit_surface` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `hit_surface` ✅ W8 版の相関: 版 0 ↔ 1: スペクトル 1.00（線 ≥ 0.90）・波形 0.41（線 ≤ 0.80）
+- `hit_surface` ✅ W8 版の相関: 版 0 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.51（線 ≤ 0.80）
+- `hit_surface` ✅ W8 版の相関: 版 1 ↔ 2: スペクトル 1.00（線 ≥ 0.90）・波形 0.41（線 ≤ 0.80）
+- `kill` ✅ W1 low: low_db -13.4（線 ≥ -14）
+- `kill` ✅ W1 sub: sub_db -18.0（線 ≥ -20）
+- `kill` ✅ W2 punch: punch -9.5（線 ≥ -11）
+- `kill` ✅ W2 rise: rise 2.5 ms（線 ≤ 8）
+- `kill` ✅ W3 層: 層 12（core/core/body/body/body/body/body/top/top/top/body/space）（線 ≥ 3・core/body/top）
+- `kill` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `kill` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `kill` ✅ W3 125Hz: 125 Hz の帯 0 dB（線 ≥ -20）
+- `kill` ✅ W3 63Hz: 63 Hz の帯 -5 dB（線 ≥ -20）
+- `kill` ✅ W4 尾: t20 260 ms（線 200〜450）
+- `kill` ✅ W10 倍音: 倍音 -3.3 dB（線 ≥ −7）
+- `kill` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.5 dB（線 ≥ −3）
+- `kill` ✅ W10 sub%: 40〜120 Hz 21%（線 ≤ 55）
+- `kill` ✅ W10 2-5k: 2〜5 kHz 25%（線 ≤ 45）
+- `kill` ✅ W10 >5k: 5 kHz より上 4%（線 ≤ 15）
+- `kill` ✅ H1 低音の尾: 低音の尾 180 ms（線 ≥ 150）
+- `kill` ✅ H2 尾の力: 尾の力 17.8%（線 ≥ 15）
+- `kill` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 163 ms）
+- `rush` ✅ W1 low: low_db -12.6（線 ≥ -17）
+- `rush` ✅ W1 sub: sub_db -14.9（線 ≥ -26）
+- `rush` ✅ W3 層: 層 5（core/top/body/top/space）（線 ≥ 3・core/body/top）
+- `rush` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `rush` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `rush` ✅ W3 125Hz: 125 Hz の帯 -7 dB（線 ≥ -20）
+- `rush` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `rush` ✅ W10 倍音: 倍音 -2.6 dB（線 ≥ −7）
+- `rush` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.2 dB（線 ≥ −3）
+- `rush` ✅ W10 sub%: 40〜120 Hz 39%（線 ≤ 55）
+- `rush` ✅ W10 2-5k: 2〜5 kHz 5%（線 ≤ 45）
+- `rush` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `rush` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `rush` ✅ H8 純音: 純音 0.28（線 ≤ 0.40）
+- `armor_break` ✅ W1 low: low_db -13.1（線 ≥ -17）
+- `armor_break` ✅ W1 sub: sub_db -15.5（線 ≥ -26）
+- `armor_break` ✅ W3 層: 層 7（top/top/top/core/body/body/space）（線 ≥ 3・core/body/top）
+- `armor_break` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `armor_break` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `armor_break` ✅ W3 125Hz: 125 Hz の帯 -5 dB（線 ≥ -20）
+- `armor_break` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `armor_break` ✅ W10 倍音: 倍音 -4.5 dB（線 ≥ −7）
+- `armor_break` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.8 dB（線 ≥ −3）
+- `armor_break` ✅ W10 sub%: 40〜120 Hz 34%（線 ≤ 55）
+- `armor_break` ✅ W10 2-5k: 2〜5 kHz 9%（線 ≤ 45）
+- `armor_break` ✅ W10 >5k: 5 kHz より上 3%（線 ≤ 15）
+- `armor_break` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `armor_break` ✅ H8 純音: 純音 0.24（線 ≤ 0.40）
+- `wall_push` ✅ W1 low: low_db -12.4（線 ≥ -17）
+- `wall_push` ✅ W1 sub: sub_db -14.1（線 ≥ -26）
+- `wall_push` ✅ W3 層: 層 5（top/core/body/body/space）（線 ≥ 3・core/body/top）
+- `wall_push` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `wall_push` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `wall_push` ✅ W3 125Hz: 125 Hz の帯 -4 dB（線 ≥ -20）
+- `wall_push` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `wall_push` ✅ W10 倍音: 倍音 -4.3 dB（線 ≥ −7）
+- `wall_push` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.2 dB（線 ≥ −3）
+- `wall_push` ✅ W10 sub%: 40〜120 Hz 42%（線 ≤ 55）
+- `wall_push` ✅ W10 2-5k: 2〜5 kHz 5%（線 ≤ 45）
+- `wall_push` ✅ W10 >5k: 5 kHz より上 0%（線 ≤ 15）
+- `wall_push` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `wall_push` ✅ H8 純音: 純音 0.28（線 ≤ 0.40）
+- `crystal_grow` ✅ W1 low: low_db -14.8（線 ≥ -17）
+- `crystal_grow` ✅ W1 sub: sub_db -17.0（線 ≥ -26）
+- `crystal_grow` ✅ W3 層: 層 7（top/top/core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `crystal_grow` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `crystal_grow` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `crystal_grow` ✅ W3 125Hz: 125 Hz の帯 -7 dB（線 ≥ -20）
+- `crystal_grow` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `crystal_grow` ✅ W10 倍音: 倍音 -4.6 dB（線 ≥ −7）
+- `crystal_grow` ✅ W10 小スピーカー: 小さなスピーカーの落ち -0.8 dB（線 ≥ −3）
+- `crystal_grow` ✅ W10 sub%: 40〜120 Hz 25%（線 ≤ 55）
+- `crystal_grow` ✅ W10 2-5k: 2〜5 kHz 23%（線 ≤ 45）
+- `crystal_grow` ✅ W10 >5k: 5 kHz より上 3%（線 ≤ 15）
+- `crystal_grow` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.34 oct（線 ≤ 0.5・線 2 本・最長 186 ms）
+- `crystal_grow` ✅ H8 純音: 純音 0.30（線 ≤ 0.40）
+- `canopy` ✅ W1 low: low_db -13.7（線 ≥ -17）
+- `canopy` ✅ W1 sub: sub_db -16.3（線 ≥ -26）
+- `canopy` ✅ W3 層: 層 7（top/body/core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `canopy` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `canopy` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `canopy` ✅ W3 125Hz: 125 Hz の帯 -2 dB（線 ≥ -20）
+- `canopy` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `canopy` ✅ W10 倍音: 倍音 -2.6 dB（線 ≥ −7）
+- `canopy` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.7 dB（線 ≥ −3）
+- `canopy` ✅ W10 sub%: 40〜120 Hz 28%（線 ≤ 55）
+- `canopy` ✅ W10 2-5k: 2〜5 kHz 8%（線 ≤ 45）
+- `canopy` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `canopy` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `canopy` ✅ H8 純音: 純音 0.27（線 ≤ 0.40）
+- `jam_pulse` ✅ W1 low: low_db -15.4（線 ≥ -17）
+- `jam_pulse` ✅ W1 sub: sub_db -17.1（線 ≥ -26）
+- `jam_pulse` ✅ W3 層: 層 8（top/top/core/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `jam_pulse` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `jam_pulse` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `jam_pulse` ✅ W3 125Hz: 125 Hz の帯 -7 dB（線 ≥ -20）
+- `jam_pulse` ✅ W3 63Hz: 63 Hz の帯 0 dB（線 ≥ -20）
+- `jam_pulse` ✅ W10 倍音: 倍音 -4.1 dB（線 ≥ −7）
+- `jam_pulse` ✅ W10 小スピーカー: 小さなスピーカーの落ち -0.8 dB（線 ≥ −3）
+- `jam_pulse` ✅ W10 sub%: 40〜120 Hz 26%（線 ≤ 55）
+- `jam_pulse` ✅ W10 2-5k: 2〜5 kHz 23%（線 ≤ 45）
+- `jam_pulse` ✅ W10 >5k: 5 kHz より上 8%（線 ≤ 15）
+- `jam_pulse` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `jam_pulse` ✅ H8 純音: 純音 0.22（線 ≤ 0.40）
+- `decoy_out` ✅ W1 low: low_db -15.6（線 ≥ -17）
+- `decoy_out` ✅ W1 sub: sub_db -19.1（線 ≥ -26）
+- `decoy_out` ✅ W3 層: 層 9（top/top/core/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `decoy_out` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `decoy_out` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `decoy_out` ✅ W3 125Hz: 125 Hz の帯 -3 dB（線 ≥ -20）
+- `decoy_out` ✅ W3 63Hz: 63 Hz の帯 -2 dB（線 ≥ -20）
+- `decoy_out` ✅ W10 倍音: 倍音 0.6 dB（線 ≥ −7）
+- `decoy_out` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.1 dB（線 ≥ −3）
+- `decoy_out` ✅ W10 sub%: 40〜120 Hz 17%（線 ≤ 55）
+- `decoy_out` ✅ W10 2-5k: 2〜5 kHz 14%（線 ≤ 45）
+- `decoy_out` ✅ W10 >5k: 5 kHz より上 3%（線 ≤ 15）
+- `decoy_out` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `decoy_out` ✅ H8 純音: 純音 0.23（線 ≤ 0.40）
+- `beam_repair` ✅ W1 low: low_db -18.6（線 ≥ -21）
+- `beam_repair` ✅ W1 sub: sub_db -20.5（線 ≥ -32）
+- `beam_repair` ✅ W3 層: 層 5（core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `beam_repair` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `beam_repair` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `beam_repair` ✅ W3 125Hz: 125 Hz の帯 -5 dB（線 ≥ -24）
+- `beam_repair` ✅ W10 倍音: 倍音 -1.1 dB（線 ≥ −7）
+- `beam_repair` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.4 dB（線 ≥ −3）
+- `beam_repair` ✅ W10 sub%: 40〜120 Hz 29%（線 ≤ 55）
+- `beam_repair` ✅ W10 2-5k: 2〜5 kHz 13%（線 ≤ 45）
+- `beam_repair` ✅ W10 >5k: 5 kHz より上 0%（線 ≤ 15）
+- `beam_repair` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 81 ms）
+- `beam_repair` ✅ H8 純音: 純音 0.27（線 ≤ 0.40）
+- `beam_stun` ✅ W1 low: low_db -17.2（線 ≥ -21）
+- `beam_stun` ✅ W1 sub: sub_db -18.5（線 ≥ -32）
+- `beam_stun` ✅ W3 層: 層 13（top/top/core/body/body/top/top/top/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `beam_stun` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `beam_stun` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `beam_stun` ✅ W3 125Hz: 125 Hz の帯 -5 dB（線 ≥ -24）
+- `beam_stun` ✅ W10 倍音: 倍音 1.7 dB（線 ≥ −7）
+- `beam_stun` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.0 dB（線 ≥ −3）
+- `beam_stun` ✅ W10 sub%: 40〜120 Hz 21%（線 ≤ 55）
+- `beam_stun` ✅ W10 2-5k: 2〜5 kHz 4%（線 ≤ 45）
+- `beam_stun` ✅ W10 >5k: 5 kHz より上 0%（線 ≤ 15）
+- `beam_stun` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 93 ms）
+- `beam_stun` ✅ H8 純音: 純音 0.23（線 ≤ 0.40）
+- `scan` ✅ W1 low: low_db -17.5（線 ≥ -21）
+- `scan` ✅ W1 sub: sub_db -20.1（線 ≥ -32）
+- `scan` ✅ W3 層: 層 8（top/top/core/top/body/top/top/space）（線 ≥ 3・core/body/top）
+- `scan` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `scan` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `scan` ✅ W3 125Hz: 125 Hz の帯 -3 dB（線 ≥ -24）
+- `scan` ✅ W10 倍音: 倍音 -0.1 dB（線 ≥ −7）
+- `scan` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.0 dB（線 ≥ −3）
+- `scan` ✅ W10 sub%: 40〜120 Hz 18%（線 ≤ 55）
+- `scan` ✅ W10 2-5k: 2〜5 kHz 5%（線 ≤ 45）
+- `scan` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `scan` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `scan` ✅ H8 純音: 純音 0.36（線 ≤ 0.40）
+- `drone` ✅ W1 low: low_db -15.6（線 ≥ -21）
+- `drone` ✅ W1 sub: sub_db -21.2（線 ≥ -32）
+- `drone` ✅ W3 層: 層 7（top/top/core/top/body/top/space）（線 ≥ 3・core/body/top）
+- `drone` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `drone` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `drone` ✅ W3 125Hz: 125 Hz の帯 -0 dB（線 ≥ -24）
+- `drone` ✅ W10 倍音: 倍音 1.2 dB（線 ≥ −7）
+- `drone` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.5 dB（線 ≥ −3）
+- `drone` ✅ W10 sub%: 40〜120 Hz 11%（線 ≤ 55）
+- `drone` ✅ W10 2-5k: 2〜5 kHz 4%（線 ≤ 45）
+- `drone` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `drone` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 2 本・最長 81 ms）
+- `drone` ✅ H8 純音: 純音 0.34（線 ≤ 0.40）
+- `scope_in` ✅ W1 low: low_db -18.4（線 ≥ -21）
+- `scope_in` ✅ W1 sub: sub_db -21.5（線 ≥ -32）
+- `scope_in` ✅ W3 層: 層 6（core/top/top/body/top/space）（線 ≥ 3・core/body/top）
+- `scope_in` ✅ W3 録音: 録音の層 2（線 ≥ 1）
+- `scope_in` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `scope_in` ✅ W3 125Hz: 125 Hz の帯 -3 dB（線 ≥ -24）
+- `scope_in` ✅ W10 倍音: 倍音 4.4 dB（線 ≥ −7）
+- `scope_in` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.1 dB（線 ≥ −3）
+- `scope_in` ✅ W10 sub%: 40〜120 Hz 17%（線 ≤ 55）
+- `scope_in` ✅ W10 2-5k: 2〜5 kHz 2%（線 ≤ 45）
+- `scope_in` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `scope_in` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `scope_in` ✅ H8 純音: 純音 0.30（線 ≤ 0.40）
+- `barrier_on` ✅ W1 low: low_db -17.0（線 ≥ -21）
+- `barrier_on` ✅ W1 sub: sub_db -18.9（線 ≥ -32）
+- `barrier_on` ✅ W3 層: 層 6（top/top/core/top/body/space）（線 ≥ 3・core/body/top）
+- `barrier_on` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `barrier_on` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `barrier_on` ✅ W3 125Hz: 125 Hz の帯 -1 dB（線 ≥ -24）
+- `barrier_on` ✅ W10 倍音: 倍音 -3.0 dB（線 ≥ −7）
+- `barrier_on` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.2 dB（線 ≥ −3）
+- `barrier_on` ✅ W10 sub%: 40〜120 Hz 23%（線 ≤ 55）
+- `barrier_on` ✅ W10 2-5k: 2〜5 kHz 10%（線 ≤ 45）
+- `barrier_on` ✅ W10 >5k: 5 kHz より上 4%（線 ≤ 15）
+- `barrier_on` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.04 oct（線 ≤ 0.5・線 1 本・最長 110 ms）
+- `barrier_on` ✅ H8 純音: 純音 0.38（線 ≤ 0.40）
+- `road` ✅ W1 low: low_db -17.5（線 ≥ -21）
+- `road` ✅ W1 sub: sub_db -21.2（線 ≥ -32）
+- `road` ✅ W3 層: 層 8（top/top/core/top/top/body/top/space）（線 ≥ 3・core/body/top）
+- `road` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `road` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `road` ✅ W3 125Hz: 125 Hz の帯 -0 dB（線 ≥ -24）
+- `road` ✅ W10 倍音: 倍音 1.2 dB（線 ≥ −7）
+- `road` ✅ W10 小スピーカー: 小さなスピーカーの落ち -2.0 dB（線 ≥ −3）
+- `road` ✅ W10 sub%: 40〜120 Hz 21%（線 ≤ 55）
+- `road` ✅ W10 2-5k: 2〜5 kHz 3%（線 ≤ 45）
+- `road` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `road` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.17 oct（線 ≤ 0.5・線 1 本・最長 70 ms）
+- `road` ✅ H8 純音: 純音 0.36（線 ≤ 0.40）
+- `fly_up` ✅ W1 low: low_db -18.5（線 ≥ -21）
+- `fly_up` ✅ W1 sub: sub_db -20.8（線 ≥ -32）
+- `fly_up` ✅ W3 層: 層 6（core/top/top/top/body/space）（線 ≥ 3・core/body/top）
+- `fly_up` ✅ W3 録音: 録音の層 1（線 ≥ 1）
+- `fly_up` ✅ W3 帯の数: 帯 8（線 ≥ 7）
+- `fly_up` ✅ W3 125Hz: 125 Hz の帯 -1 dB（線 ≥ -24）
+- `fly_up` ✅ W10 倍音: 倍音 2.3 dB（線 ≥ −7）
+- `fly_up` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.1 dB（線 ≥ −3）
+- `fly_up` ✅ W10 sub%: 40〜120 Hz 22%（線 ≤ 55）
+- `fly_up` ✅ W10 2-5k: 2〜5 kHz 4%（線 ≤ 45）
+- `fly_up` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `fly_up` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `fly_up` ✅ H8 純音: 純音 0.22（線 ≤ 0.40）
+- `cloak_on` ✅ W1 low: low_db -16.8（線 ≥ -21）
+- `cloak_on` ✅ W1 sub: sub_db -19.6（線 ≥ -32）
+- `cloak_on` ✅ W3 層: 層 7（top/top/core/top/top/body/space）（線 ≥ 3・core/body/top）
+- `cloak_on` ✅ W3 録音: 録音の層 3（線 ≥ 1）
+- `cloak_on` ✅ W3 帯の数: 帯 7（線 ≥ 7）
+- `cloak_on` ✅ W3 125Hz: 125 Hz の帯 -0 dB（線 ≥ -24）
+- `cloak_on` ✅ W10 倍音: 倍音 -0.5 dB（線 ≥ −7）
+- `cloak_on` ✅ W10 小スピーカー: 小さなスピーカーの落ち -1.0 dB（線 ≥ −3）
+- `cloak_on` ✅ W10 sub%: 40〜120 Hz 18%（線 ≤ 55）
+- `cloak_on` ✅ W10 2-5k: 2〜5 kHz 10%（線 ≤ 45）
+- `cloak_on` ✅ W10 >5k: 5 kHz より上 1%（線 ≤ 15）
+- `cloak_on` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `cloak_on` ✅ H8 純音: 純音 0.34（線 ≤ 0.40）
+- `crystal_break` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 261 ms）
+- `crystal_break` ✅ R1 層: 層 6（core/core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `crystal_break` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `crystal_break` ✅ R2 純音: 純音 0.29（線 ≤ 0.60）
+- `crystal_break` ✅ R3 low: low_db -16.5（線 ≥ -22）
+- `crystal_break` ✅ R3 sub: sub_db -17.5（線 ≥ -34）
+- `crystal_break` ✅ R4 punch: punch -10.5（線 ≥ -12）
+- `crystal_break` ✅ R4 rise: rise 1.1 ms（線 ≤ 15）
+- `wall_fade` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.02 oct（線 ≤ 0.5・線 1 本・最長 93 ms）
+- `wall_fade` ✅ R1 層: 層 8（core/core/body/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `wall_fade` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `wall_fade` ✅ R2 純音: 純音 0.32（線 ≤ 0.60）
+- `wall_fade` ✅ R3 low: low_db -19.0（線 ≥ -22）
+- `wall_fade` ✅ R3 sub: sub_db -23.7（線 ≥ -34）
+- `barrier_off` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.12 oct（線 ≤ 0.5・線 2 本・最長 81 ms）
+- `barrier_off` ✅ R1 層: 層 5（core/top/body/top/space）（線 ≥ 3・core/body/top）
+- `barrier_off` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `barrier_off` ✅ R2 純音: 純音 0.35（線 ≤ 0.40）
+- `barrier_off` ✅ R3 low: low_db -19.1（線 ≥ -22）
+- `barrier_off` ✅ R3 sub: sub_db -21.8（線 ≥ -32）
+- `scope_out` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `scope_out` ✅ R1 層: 層 5（core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `scope_out` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `scope_out` ✅ R2 純音: 純音 0.38（線 ≤ 0.40）
+- `scope_out` ✅ R3 low: low_db -18.2（線 ≥ -22）
+- `scope_out` ✅ R3 sub: sub_db -20.6（線 ≥ -32）
+- `fly_down` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `fly_down` ✅ R1 層: 層 5（core/top/body/top/space）（線 ≥ 3・core/body/top）
+- `fly_down` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `fly_down` ✅ R2 純音: 純音 0.34（線 ≤ 0.40）
+- `fly_down` ✅ R3 low: low_db -14.0（線 ≥ -22）
+- `fly_down` ✅ R3 sub: sub_db -15.5（線 ≥ -32）
+- `fly_loop` ✅ L3 層: 層 9（core/body/body/top/top/top/top/top/top）（線 ≥ 3）
+- `fly_loop` ✅ L3 録音: 録音の層 1（線 ≥ 1）
+- `fly_loop` ✅ L2 長さ: 長さ 8.0 秒（線 ≥ 6）
+- `fly_loop` ✅ L4 揺れ: 400 ms の大きさの標準偏差 0.59 dB（線 ≤ 2.0）
+- `fly_loop` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）1.13 dB（線 ≤ 2）
+- `fly_loop` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 0.98 dB（線 ≤ 2）
+- `fly_loop` ✅ L1 継ぎ目の比: 継ぎ目の比 0.76（線 ≤ 3・v1 C5）
+- `fly_loop` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 0）
+- `fly_loop` ✅ L6 帯: 5k より上 0.0%・2〜5k 0.3%・250 Hz より下 48%（線 15・45・85）
+- `fly_loop` ✅ L9 段: ループの大きさ -30.0 LUFS（線 -30 ± 1）
+- `fly_low` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `fly_low` ✅ R1 層: 層 6（top/core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `fly_low` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `fly_low` ✅ R2 純音: 純音 0.31（線 ≤ 0.40）
+- `fly_low` ✅ R3 low: low_db -14.2（線 ≥ -22）
+- `fly_low` ✅ R3 sub: sub_db -18.6（線 ≥ -32）
+- `fly_low` ✅ R4 punch: punch -11.0（線 ≥ -12）
+- `fly_low` ✅ R4 rise: rise 0.8 ms（線 ≤ 15）
+- `decoy_pop` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `decoy_pop` ✅ R1 層: 層 5（core/core/body/top/space）（線 ≥ 3・core/body/top）
+- `decoy_pop` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `decoy_pop` ✅ R2 純音: 純音 0.29（線 ≤ 0.40）
+- `decoy_pop` ✅ R3 low: low_db -16.5（線 ≥ -22）
+- `decoy_pop` ✅ R3 sub: sub_db -18.4（線 ≥ -34）
+- `decoy_pop` ✅ R4 punch: punch -9.1（線 ≥ -12）
+- `decoy_pop` ✅ R4 rise: rise 6.9 ms（線 ≤ 15）
+- `cloak_off` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `cloak_off` ✅ R1 層: 層 5（core/body/body/top/space）（線 ≥ 3・core/body/top）
+- `cloak_off` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `cloak_off` ✅ R2 純音: 純音 0.37（線 ≤ 0.40）
+- `cloak_off` ✅ R3 low: low_db -14.8（線 ≥ -22）
+- `cloak_off` ✅ R3 sub: sub_db -16.0（線 ≥ -32）
+- `boost` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `boost` ✅ R1 層: 層 5（body/core/body/top/space）（線 ≥ 3・core/body/top）
+- `boost` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `boost` ✅ R2 純音: 純音 0.30（線 ≤ 0.40）
+- `boost` ✅ R3 low: low_db -14.7（線 ≥ -22）
+- `boost` ✅ R3 sub: sub_db -17.2（線 ≥ -32）
+- `boost` ✅ R6 谷: 連打 0.833 回/秒の谷 81.6 dB（線 ≥ 20）
+- `boost` ✅ R6 +LU: 連打の 3 秒 − 1 発 -4.4 LU（線 ≤ +3）
+- `boost` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 4%（線 ≤ 45）
+- `stunned` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `stunned` ✅ R1 層: 層 11（core/body/body/body/body/body/body/body/body/top/space）（線 ≥ 3・core/body/top）
+- `stunned` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `stunned` ✅ R2 純音: 純音 0.24（線 ≤ 0.40）
+- `stunned` ✅ R3 low: low_db -16.2（線 ≥ -22）
+- `stunned` ✅ R3 sub: sub_db -18.5（線 ≥ -32）
+- `stunned` ✅ R4 punch: punch -10.6（線 ≥ -12）
+- `stunned` ✅ R4 rise: rise 3.9 ms（線 ≤ 15）
+- `sealed` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `sealed` ✅ R1 層: 層 7（core/core/top/body/body/top/space）（線 ≥ 3・core/body/top）
+- `sealed` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `sealed` ✅ R2 純音: 純音 0.27（線 ≤ 0.40）
+- `sealed` ✅ R3 low: low_db -16.5（線 ≥ -22）
+- `sealed` ✅ R3 sub: sub_db -18.1（線 ≥ -32）
+- `sealed` ✅ R4 punch: punch -10.3（線 ≥ -12）
+- `sealed` ✅ R4 rise: rise 3.5 ms（線 ≤ 15）
+- `slowed` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `slowed` ✅ R1 層: 層 6（core/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `slowed` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `slowed` ✅ R2 純音: 純音 0.21（線 ≤ 0.40）
+- `slowed` ✅ R3 low: low_db -15.4（線 ≥ -22）
+- `slowed` ✅ R3 sub: sub_db -20.1（線 ≥ -32）
+- `slowed` ✅ R4 punch: punch -10.9（線 ≥ -12）
+- `slowed` ✅ R4 rise: rise 4.6 ms（線 ≤ 15）
+- `armor_broken` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `armor_broken` ✅ R1 層: 層 5（core/body/body/top/space）（線 ≥ 3・core/body/top）
+- `armor_broken` ✅ R1 録音: 録音の層 3（線 ≥ 1）
+- `armor_broken` ✅ R2 純音: 純音 0.29（線 ≤ 0.40）
+- `armor_broken` ✅ R3 low: low_db -16.4（線 ≥ -22）
+- `armor_broken` ✅ R3 sub: sub_db -17.1（線 ≥ -32）
+- `armor_broken` ✅ R4 punch: punch -11.0（線 ≥ -12）
+- `armor_broken` ✅ R4 rise: rise 3.2 ms（線 ≤ 15）
+- `tracked` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `tracked` ✅ R1 層: 層 8（core/body/body/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `tracked` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `tracked` ✅ R2 純音: 純音 0.31（線 ≤ 0.40）
+- `tracked` ✅ R3 low: low_db -14.3（線 ≥ -22）
+- `tracked` ✅ R3 sub: sub_db -18.6（線 ≥ -32）
+- `tracked` ✅ R4 punch: punch -10.9（線 ≥ -12）
+- `tracked` ✅ R4 rise: rise 1.3 ms（線 ≤ 15）
+- `ult_ready` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 459 ms）
+- `ult_ready` ✅ R1 層: 層 8（core/core/core/core/body/top/top/space）（線 ≥ 3・core/body/top）
+- `ult_ready` ✅ R1 録音: 録音の層 5（線 ≥ 1）
+- `ult_ready` ✅ R2 純音: 純音 0.30（線 ≤ 0.40）
+- `ult_ready` ✅ R3 low: low_db -15.5（線 ≥ -24）
+- `ult_ready` ✅ R3 sub: sub_db -16.2（線 ≥ -34）
+- `respawn` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 313 ms）
+- `respawn` ✅ R1 層: 層 5（core/core/body/top/space）（線 ≥ 3・core/body/top）
+- `respawn` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `respawn` ✅ R2 純音: 純音 0.25（線 ≤ 0.40）
+- `respawn` ✅ R3 low: low_db -16.5（線 ≥ -24）
+- `respawn` ✅ R3 sub: sub_db -19.5（線 ≥ -34）
+- `cap_tick` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `cap_tick` ✅ R1 層: 層 3（core/body/top）（線 ≥ 3・core/body/top）
+- `cap_tick` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `cap_tick` ✅ R2 純音: 純音 0.27（線 ≤ 0.40）
+- `cap_tick` ✅ R3 low: low_db -17.1（線 ≥ -24）
+- `cap_tick` ✅ R3 sub: sub_db -18.9（線 ≥ -34）
+- `cap_tick` ✅ R4 punch: punch -9.8（線 ≥ -12）
+- `cap_tick` ✅ R4 rise: rise 1.7 ms（線 ≤ 10）
+- `cap_tick` ✅ R6 谷: 連打 2 回/秒の谷 82.8 dB（線 ≥ 20）
+- `cap_tick` ✅ R6 +LU: 連打の 3 秒 − 1 発 -5.0 LU（線 ≤ +3）
+- `cap_tick` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 11%（線 ≤ 45）
+- `cap_taken` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 540 ms）
+- `cap_taken` ✅ R1 層: 層 8（core/core/body/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `cap_taken` ✅ R1 録音: 録音の層 3（線 ≥ 1）
+- `cap_taken` ✅ R2 純音: 純音 0.34（線 ≤ 0.40）
+- `cap_taken` ✅ R3 low: low_db -16.2（線 ≥ -20）
+- `cap_taken` ✅ R3 sub: sub_db -18.0（線 ≥ -28）
+- `cap_taken` ✅ R4 punch: punch -10.5（線 ≥ -12）
+- `cap_taken` ✅ R4 rise: rise 6.1 ms（線 ≤ 10）
+- `cap_lost` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 360 ms）
+- `cap_lost` ✅ H12 小スピーカー: 小さなスピーカーの落ち -0.90 dB（線 ≥ −2.5）
+- `cap_lost` ✅ R1 層: 層 9（core/core/body/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `cap_lost` ✅ R1 録音: 録音の層 3（線 ≥ 1）
+- `cap_lost` ✅ R2 純音: 純音 0.23（線 ≤ 0.40）
+- `cap_lost` ✅ R3 low: low_db -15.3（線 ≥ -20）
+- `cap_lost` ✅ R3 sub: sub_db -19.9（線 ≥ -28）
+- `cap_lost` ✅ R4 punch: punch -9.3（線 ≥ -12）
+- `cap_lost` ✅ R4 rise: rise 5.3 ms（線 ≤ 10）
+- `endgame_warn` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.06 oct（線 ≤ 0.5・線 4 本・最長 232 ms）
+- `endgame_warn` ✅ R1 層: 層 9（core/core/body/body/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `endgame_warn` ✅ R1 録音: 録音の層 6（線 ≥ 1）
+- `endgame_warn` ✅ R2 純音: 純音 0.33（線 ≤ 0.40）
+- `endgame_warn` ✅ R3 low: low_db -16.3（線 ≥ -20）
+- `endgame_warn` ✅ R3 sub: sub_db -16.7（線 ≥ -28）
+- `bridge` ✅ H1 低音の尾: 低音の尾 860 ms（線 ≥ 300）
+- `bridge` ✅ H1 低音の持続: 低音の持続 990 ms（線 ≥ 100）
+- `bridge` ✅ H2 尾の力: 尾の力 76.1%（線 ≥ 40）
+- `bridge` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `bridge` ✅ R1 層: 層 8（core/core/body/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `bridge` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `bridge` ✅ R2 純音: 純音 0.31（線 ≤ 0.40）
+- `bridge` ✅ R3 low: low_db -12.3（線 ≥ -13）
+- `bridge` ✅ R3 sub: sub_db -14.0（線 ≥ -16）
+- `bridge` ✅ R5 長さ: 長さ 1365 ms（線 800〜2000）
+- `bridge` ✅ R5 t20: t20 1160 ms（線 ≥ 500）
+- `countdown` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `countdown` ✅ R1 層: 層 9（core/body/body/top/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `countdown` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `countdown` ✅ R2 純音: 純音 0.27（線 ≤ 0.40）
+- `countdown` ✅ R3 low: low_db -15.6（線 ≥ -24）
+- `countdown` ✅ R3 sub: sub_db -17.1（線 ≥ -34）
+- `countdown` ✅ R4 punch: punch -7.9（線 ≥ -12）
+- `countdown` ✅ R4 rise: rise 4.0 ms（線 ≤ 10）
+- `countdown` ✅ R6 谷: 連打 1 回/秒の谷 90.3 dB（線 ≥ 20）
+- `countdown` ✅ R6 +LU: 連打の 3 秒 − 1 発 -4.0 LU（線 ≤ +3）
+- `countdown` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 3%（線 ≤ 45）
+- `win` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `win` ✅ R1 層: 層 23（core/core/core/body/body/top/top/top/top/top/top/top/top/top/top/top/top/top/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `win` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `win` ✅ R2 純音: 純音 0.29（線 ≤ 0.40）
+- `win` ✅ R3 low: low_db -17.5（線 ≥ -20）
+- `win` ✅ R3 sub: sub_db -18.1（線 ≥ -28）
+- `win` ✅ R5 長さ: 長さ 1425 ms（線 800〜2000）
+- `lose` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `lose` ✅ R1 層: 層 20（core/top/core/core/core/body/top/top/top/top/top/top/top/top/top/body/body/body/body/space）（線 ≥ 3・core/body/top）
+- `lose` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `lose` ✅ R2 純音: 純音 0.29（線 ≤ 0.40）
+- `lose` ✅ R3 low: low_db -14.2（線 ≥ -20）
+- `lose` ✅ R3 sub: sub_db -16.7（線 ≥ -28）
+- `lose` ✅ R5 長さ: 長さ 1319 ms（線 800〜2000）
+- `draw` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `draw` ✅ R1 層: 層 12（core/core/body/top/top/top/top/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `draw` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `draw` ✅ R2 純音: 純音 0.22（線 ≤ 0.40）
+- `draw` ✅ R3 low: low_db -15.4（線 ≥ -20）
+- `draw` ✅ R3 sub: sub_db -16.3（線 ≥ -28）
+- `draw` ✅ R5 長さ: 長さ 1016 ms（線 600〜1500）
+- `match_end` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `match_end` ✅ R1 層: 層 10（core/core/body/top/top/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `match_end` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `match_end` ✅ R2 純音: 純音 0.31（線 ≤ 0.40）
+- `match_end` ✅ R3 low: low_db -10.2（線 ≥ -20）
+- `match_end` ✅ R3 sub: sub_db -11.6（線 ≥ -28）
+- `match_end` ✅ R4 punch: punch -7.6（線 ≥ -9）
+- `match_end` ✅ R4 rise: rise 0.7 ms（線 ≤ 10）
+- `match_end` ✅ R5 長さ: 長さ 1274 ms（線 600〜1500）
+- `overtime` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 1 本・最長 377 ms）
+- `overtime` ✅ R1 層: 層 11（core/core/core/body/body/body/top/top/top/top/space）（線 ≥ 3・core/body/top）
+- `overtime` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `overtime` ✅ R2 純音: 純音 0.33（線 ≤ 0.40）
+- `overtime` ✅ R3 low: low_db -14.2（線 ≥ -20）
+- `overtime` ✅ R3 sub: sub_db -14.7（線 ≥ -28）
+- `confirm` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `confirm` ✅ R1 層: 層 4（core/body/top/top）（線 ≥ 3・core/body/top）
+- `confirm` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `confirm` ✅ R2 純音: 純音 0.35（線 ≤ 0.60）
+- `confirm` ✅ R3 low: low_db -30.8（線 ≥ -40）
+- `confirm` ✅ R4 punch: punch -14.1（線 ≥ -16）
+- `confirm` ✅ R4 rise: rise 1.3 ms（線 ≤ 5）
+- `ui_back` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `ui_back` ✅ R1 層: 層 3（core/body/top）（線 ≥ 3・core/body/top）
+- `ui_back` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `ui_back` ✅ R2 純音: 純音 0.15（線 ≤ 0.60）
+- `ui_back` ✅ R3 low: low_db -22.4（線 ≥ -40）
+- `ui_back` ✅ R4 punch: punch -11.2（線 ≥ -16）
+- `ui_back` ✅ R4 rise: rise 1.2 ms（線 ≤ 5）
+- `ui_move` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `ui_move` ✅ R1 層: 層 3（core/body/top）（線 ≥ 3・core/body/top）
+- `ui_move` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `ui_move` ✅ R2 純音: 純音 0.10（線 ≤ 0.60）
+- `ui_move` ✅ R3 low: low_db -31.0（線 ≥ -40）
+- `ui_move` ✅ R4 punch: punch -15.6（線 ≥ -16）
+- `ui_move` ✅ R4 rise: rise 4.9 ms（線 ≤ 5）
+- `ui_move` ✅ R6 谷: 連打 10 回/秒の谷 74.1 dB（線 ≥ 14）
+- `ui_move` ✅ R6 +LU: 連打の 3 秒 − 1 発 -5.0 LU（線 ≤ +3）
+- `ui_move` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 20%（線 ≤ 45）
+- `ui_tick` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `ui_tick` ✅ R1 層: 層 3（core/body/top）（線 ≥ 3・core/body/top）
+- `ui_tick` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `ui_tick` ✅ R2 純音: 純音 0.22（線 ≤ 0.60）
+- `ui_tick` ✅ R3 low: low_db -27.9（線 ≥ -40）
+- `ui_tick` ✅ R4 punch: punch -15.5（線 ≥ -16）
+- `ui_tick` ✅ R4 rise: rise 2.3 ms（線 ≤ 5）
+- `ui_tick` ✅ R6 谷: 連打 8 回/秒の谷 77.5 dB（線 ≥ 14）
+- `ui_tick` ✅ R6 +LU: 連打の 3 秒 − 1 発 -4.5 LU（線 ≤ +3）
+- `ui_tick` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 26%（線 ≤ 45）
+- `ui_open` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `ui_open` ✅ R1 層: 層 4（core/core/body/top）（線 ≥ 3・core/body/top）
+- `ui_open` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `ui_open` ✅ R2 純音: 純音 0.19（線 ≤ 0.60）
+- `ui_open` ✅ R3 low: low_db -21.0（線 ≥ -40）
+- `ui_open` ✅ R4 punch: punch -10.9（線 ≥ -16）
+- `ui_open` ✅ R4 rise: rise 1.7 ms（線 ≤ 5）
+- `ui_deny` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 1.0・線 0 本・最長 0 ms）
+- `ui_deny` ✅ R1 層: 層 3（core/body/top）（線 ≥ 3・core/body/top）
+- `ui_deny` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `ui_deny` ✅ R2 純音: 純音 0.34（線 ≤ 0.60）
+- `ui_deny` ✅ R3 low: low_db -21.4（線 ≥ -40）
+- `ui_deny` ✅ R4 punch: punch -10.3（線 ≥ -16）
+- `ui_deny` ✅ R4 rise: rise 2.5 ms（線 ≤ 5）
+- `bridge_fall` ✅ H1 低音の尾: 低音の尾 820 ms（線 ≥ 300）
+- `bridge_fall` ✅ H1 低音の持続: 低音の持続 790 ms（線 ≥ 100）
+- `bridge_fall` ✅ H2 尾の力: 尾の力 75.4%（線 ≥ 40）
+- `bridge_fall` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `bridge_fall` ✅ R1 層: 層 6（core/core/body/body/top/space）（線 ≥ 3・core/body/top）
+- `bridge_fall` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `bridge_fall` ✅ R2 純音: 純音 0.33（線 ≤ 0.40）
+- `bridge_fall` ✅ R3 low: low_db -10.4（線 ≥ -13）
+- `bridge_fall` ✅ R3 sub: sub_db -11.7（線 ≥ -16）
+- `bridge_fall` ✅ R5 長さ: 長さ 2272 ms（線 1200〜3000）
+- `bridge_fall` ✅ R5 t20: t20 1820 ms（線 ≥ 600）
+- `bridge_land` ✅ H1 低音の尾: 低音の尾 410 ms（線 ≥ 300）
+- `bridge_land` ✅ H1 低音の持続: 低音の持続 370 ms（線 ≥ 100）
+- `bridge_land` ✅ H2 尾の力: 尾の力 47.4%（線 ≥ 40）
+- `bridge_land` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `bridge_land` ✅ R1 層: 層 9（core/core/core/body/body/top/top/top/space）（線 ≥ 3・core/body/top）
+- `bridge_land` ✅ R1 録音: 録音の層 8（線 ≥ 1）
+- `bridge_land` ✅ R2 純音: 純音 0.34（線 ≤ 0.40）
+- `bridge_land` ✅ R3 low: low_db -12.8（線 ≥ -13）
+- `bridge_land` ✅ R3 sub: sub_db -14.8（線 ≥ -16）
+- `bridge_land` ✅ R4 punch: punch -8.1（線 ≥ -9）
+- `bridge_land` ✅ R4 rise: rise 0.8 ms（線 ≤ 10）
+- `bridge_land` ✅ R5 長さ: 長さ 639 ms（線 600〜2000）
+- `bridge_land` ✅ R5 t20: t20 590 ms（線 ≥ 500）
+- `lantern_on` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `lantern_on` ✅ R1 層: 層 8（core/core/body/body/body/body/top/space）（線 ≥ 3・core/body/top）
+- `lantern_on` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `lantern_on` ✅ R2 純音: 純音 0.29（線 ≤ 0.40）
+- `lantern_on` ✅ R3 low: low_db -14.4（線 ≥ -24）
+- `lantern_loop` ✅ L3 層: 層 8（core/body/body/top/body/top/top/top）（線 ≥ 3）
+- `lantern_loop` ✅ L3 録音: 録音の層 1（線 ≥ 1）
+- `lantern_loop` ✅ L2 長さ: 長さ 8.0 秒（線 ≥ 6）
+- `lantern_loop` ✅ L4 揺れ: 400 ms の大きさの標準偏差 0.49 dB（線 ≤ 2.0）
+- `lantern_loop` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）1.41 dB（線 ≤ 2）
+- `lantern_loop` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 1.26 dB（線 ≤ 2）
+- `lantern_loop` ✅ L1 継ぎ目の比: 継ぎ目の比 0.96（線 ≤ 3・v1 C5）
+- `lantern_loop` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 0）
+- `lantern_loop` ✅ L6 帯: 5k より上 0.0%・2〜5k 0.7%・250 Hz より下 37%（線 15・45・85）
+- `lantern_loop` ✅ L9 段: ループの大きさ -36.0 LUFS（線 -36 ± 1）
+- `amb_morning` ✅ L3 層: 層 6（core/body/top/body/top/top）（線 ≥ 3）
+- `amb_morning` ✅ L3 録音: 録音の層 4（線 ≥ 2）
+- `amb_morning` ✅ L2 長さ: 長さ 30.0 秒（線 ≥ 24）
+- `amb_morning` ✅ L4 揺れ: 400 ms の大きさの標準偏差 1.16 dB（線 ≤ 2.0）
+- `amb_morning` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）1.63 dB（線 ≤ 3）
+- `amb_morning` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 1.17 dB（線 ≤ 2）
+- `amb_morning` ✅ L1 継ぎ目の比: 継ぎ目の比 0.20（線 ≤ 3・v1 C5）
+- `amb_morning` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 6）
+- `amb_morning` ✅ L6 帯: 5k より上 1.8%・2〜5k 10.6%・250 Hz より下 68%（線 15・45・85）
+- `amb_morning` ✅ L9 段: ループの大きさ -38.0 LUFS（線 -38 ± 1）
+- `amb_day` ✅ L3 層: 層 4（core/top/body/top）（線 ≥ 3）
+- `amb_day` ✅ L3 録音: 録音の層 2（線 ≥ 2）
+- `amb_day` ✅ L2 長さ: 長さ 30.0 秒（線 ≥ 24）
+- `amb_day` ✅ L4 揺れ: 400 ms の大きさの標準偏差 1.35 dB（線 ≤ 2.0）
+- `amb_day` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）2.43 dB（線 ≤ 3）
+- `amb_day` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 0.51 dB（線 ≤ 2）
+- `amb_day` ✅ L1 継ぎ目の比: 継ぎ目の比 1.23（線 ≤ 3・v1 C5）
+- `amb_day` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 6）
+- `amb_day` ✅ L6 帯: 5k より上 2.4%・2〜5k 22.5%・250 Hz より下 17%（線 15・45・85）
+- `amb_day` ✅ L9 段: ループの大きさ -38.0 LUFS（線 -38 ± 1）
+- `amb_sunset` ✅ L3 層: 層 4（core/top/body/top）（線 ≥ 3）
+- `amb_sunset` ✅ L3 録音: 録音の層 2（線 ≥ 2）
+- `amb_sunset` ✅ L2 長さ: 長さ 30.0 秒（線 ≥ 24）
+- `amb_sunset` ✅ L4 揺れ: 400 ms の大きさの標準偏差 0.90 dB（線 ≤ 2.0）
+- `amb_sunset` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）1.34 dB（線 ≤ 3）
+- `amb_sunset` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 0.66 dB（線 ≤ 2）
+- `amb_sunset` ✅ L1 継ぎ目の比: 継ぎ目の比 0.18（線 ≤ 3・v1 C5）
+- `amb_sunset` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 6）
+- `amb_sunset` ✅ L6 帯: 5k より上 0.0%・2〜5k 2.1%・250 Hz より下 67%（線 15・45・85）
+- `amb_sunset` ✅ L9 段: ループの大きさ -38.0 LUFS（線 -38 ± 1）
+- `amb_night` ✅ L3 層: 層 6（core/body/body/top/top/space）（線 ≥ 3）
+- `amb_night` ✅ L3 録音: 録音の層 2（線 ≥ 2）
+- `amb_night` ✅ L2 長さ: 長さ 30.0 秒（線 ≥ 24）
+- `amb_night` ✅ L4 揺れ: 400 ms の大きさの標準偏差 0.96 dB（線 ≤ 2.0）
+- `amb_night` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）2.05 dB（線 ≤ 3）
+- `amb_night` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 0.78 dB（線 ≤ 2）
+- `amb_night` ✅ L1 継ぎ目の比: 継ぎ目の比 0.12（線 ≤ 3・v1 C5）
+- `amb_night` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 6）
+- `amb_night` ✅ L6 帯: 5k より上 5.3%・2〜5k 7.6%・250 Hz より下 81%（線 15・45・85）
+- `amb_night` ✅ L9 段: ループの大きさ -38.0 LUFS（線 -38 ± 1）
+- `bridge_creak` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 0 本・最長 0 ms）
+- `bridge_creak` ✅ R1 層: 層 6（core/core/body/body/top/space）（線 ≥ 3・core/body/top）
+- `bridge_creak` ✅ R1 録音: 録音の層 4（線 ≥ 1）
+- `bridge_creak` ✅ R2 純音: 純音 0.25（線 ≤ 0.40）
+- `bridge_creak` ✅ R3 low: low_db -11.6（線 ≥ -20）
+- `bridge_creak` ✅ R3 sub: sub_db -14.6（線 ≥ -28）
+- `bridge_creak` ✅ R5 長さ: 長さ 366 ms（線 300〜1500）
+- `bridge_creak` ✅ R6 谷: 連打 5 回/秒の谷 28.9 dB（線 ≥ 20）
+- `bridge_creak` ✅ R6 +LU: 連打の 3 秒 − 1 発 -2.4 LU（線 ≤ +3）
+- `bridge_creak` ✅ R6 刺さる帯: 連打の 3 秒の 2〜5 kHz 2%（線 ≤ 45）
+- `cap_neutral` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 2 本・最長 93 ms）
+- `cap_neutral` ✅ R1 層: 層 6（core/body/body/top/top/space）（線 ≥ 3・core/body/top）
+- `cap_neutral` ✅ R1 録音: 録音の層 2（線 ≥ 1）
+- `cap_neutral` ✅ R2 純音: 純音 0.33（線 ≤ 0.40）
+- `cap_neutral` ✅ R3 low: low_db -17.4（線 ≥ -20）
+- `cap_neutral` ✅ R3 sub: sub_db -21.2（線 ≥ -28）
+- `cap_neutral` ✅ R4 punch: punch -11.6（線 ≥ -12）
+- `cap_neutral` ✅ R4 rise: rise 1.2 ms（線 ≤ 10）
+- `amb_wind` ✅ L3 層: 層 3（core/core/body）（線 ≥ 2）
+- `amb_wind` ✅ L3 録音: 録音の層 2（線 ≥ 2）
+- `amb_wind` ✅ L2 長さ: 長さ 30.0 秒（線 ≥ 24）
+- `amb_wind` ✅ L4 揺れ: 400 ms の大きさの標準偏差 0.42 dB（線 ≤ 2.0）
+- `amb_wind` ✅ L4 跳び: 400 ms の跳び（継ぎ目を跨ぐ）1.14 dB（線 ≤ 3）
+- `amb_wind` ✅ L1 継ぎ目の跳び: 2 回つないだ所を跨ぐ 400 ms の跳び 0.75 dB（線 ≤ 2）
+- `amb_wind` ✅ L1 継ぎ目の比: 継ぎ目の比 1.65（線 ≤ 3・v1 C5）
+- `amb_wind` ✅ L5 目立つ粒: 目立つ粒 0.0 回/分（線 ≤ 6）
+- `amb_wind` ✅ L6 帯: 5k より上 0.1%・2〜5k 0.6%・250 Hz より下 76%（線 15・45・85）
+- `amb_wind` ✅ L9 段: ループの大きさ -40.0 LUFS（線 -40 ± 1）
+- `amb_crystal` ✅ H8 線の高さの変わり: 純音の線の高さの変わり 0.00 oct（線 ≤ 0.5・線 3 本・最長 476 ms）
+- `amb_crystal` ✅ R1 層: 層 4（core/body/top/space）（線 ≥ 3・core/body/top）
+- `amb_crystal` ✅ R1 録音: 録音の層 1（線 ≥ 1）
+- `amb_crystal` ✅ R2 純音: 純音 0.44（線 ≤ 0.60）
+
+### 音どうし
+
+- ✅ W5: hit_dealt -17.8 ≥ 主射撃の中央 -18.8
+- ✅ W5: hit_taken -9.3 ≥ 主射撃の最大 -14.6 + 3
+- ✅ W5: kill -13.1 ≥ hit_dealt -17.8 + 2
+- ✅ W5: killed -7.5 ≥ kill -13.1
+- ✅ W6 順: shot_defender -14.6 − shot_operator -16.7 = 2.1 dB（線 ≥ 1.5）
+- ✅ W6 順: shot_operator -16.7 − shot_assault -18.8 = 2.1 dB（線 ≥ 1.5）
+- ✅ W6 順: shot_assault -18.8 − shot_support -21.9 = 3.0 dB（線 ≥ 1.5）
+- ✅ W6 順: shot_support -21.9 − shot_jammer -24.4 = 2.5 dB（線 ≥ 1.5）
+- ✅ W6 順: shot_jammer -24.4 − decoy_shot -30.3 = 5.9 dB（線 ≥ 1.5）
+- ✅ W6 明るさ: ジャマー 29% が 5 役でいちばん高い（3・6・10・15・29）
+- ✅ W6 明るさ: ディフェンダー 3% がいちばん低い
+- ✅ W7 low: impact low -6.2 ≥ hit_taken -9.3 + 2
+- ✅ W7 punch: impact punch -4.0 ≥ hit_taken -6.4 + 2
+- ✅ W7 low: anchor_field low -6.0 ≥ hit_taken -9.3 + 2
+- ✅ W7 punch: anchor_field punch -3.3 ≥ hit_taken -6.4 + 2
+- ✅ W7 low: ray_land low -5.9 ≥ hit_taken -9.3 + 2
+- ✅ W7 punch: ray_land punch -3.5 ≥ hit_taken -6.4 + 2
+- ✅ W7 段: 奥の手の最小 -16.1 ≥ ほかの最大 -16.5 LUFS
+- ✅ H7 (a) hit_taken 上限 12.5 発/秒（速い連打 −3 dB）: hit_taken 上限 12.5 発/秒（速い連打 −3 dB）: 300 Hz より下の谷 23.7 dB（線 ≥ 14）・3 秒 − 1 回の出来事 +1.8 LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）
+- ✅ H7 (a) hit_dealt 上限 16.7 発/秒（速い連打 −3 dB）: hit_dealt 上限 16.7 発/秒（速い連打 −3 dB）: 300 Hz より下の谷 21.7 dB（線 ≥ 14）・3 秒 − 1 回の出来事 +2.1 LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）
+- ✅ H7 (b) shot_assault 8 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）: shot_assault 8 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）: 300 Hz より下の谷 28.7 dB（線 ≥ 14）・3 秒 − 1 回の出来事 +2.9 LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）
+- ✅ H7 (b) shot_support 6 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）: shot_support 6 発/秒 + hit_dealt（飛ぶ間 40〜120 ms・UE の速い連打 −3 dB）: 300 Hz より下の谷 58.8 dB（線 ≥ 14）・3 秒 − 1 回の出来事 +2.2 LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）
+- ✅ H7 (b) shot_assault 8 発/秒 + hit_surface（2 発に 1 発・0.15 秒後・近い面）: shot_assault 8 発/秒 + hit_surface（2 発に 1 発・0.15 秒後・近い面）: 300 Hz より下の谷 33.4 dB（線 ≥ 14）・3 秒 − 1 回の出来事 +2.8 LU（線 ≤ +3・「1 発」= 1 回の出来事〔弾と当たりの組〕と読む）
+- ✅ H5 low: impact low -6.2 − 1.94 ≥ 大事でない芯の最大 -13.1 + 2
+- ✅ H5 punch: impact punch -4.0 − 1.94 ≥ -9.3 + 2
+- ✅ H5 段: impact -16.0 LUFS ≥ 大事でない芯の最大 -19.8 + 3
+- ✅ H5 low: anchor_field low -6.0 − 1.94 ≥ 大事でない芯の最大 -13.1 + 2
+- ✅ H5 punch: anchor_field punch -3.3 − 1.94 ≥ -9.3 + 2
+- ✅ H5 段: anchor_field -16.0 LUFS ≥ 大事でない芯の最大 -19.8 + 3
+- ✅ H5 low: ray_land low -5.9 − 1.94 ≥ 大事でない芯の最大 -13.1 + 2
+- ✅ H5 punch: ray_land punch -3.5 − 1.94 ≥ -9.3 + 2
+- ✅ H5 段: ray_land -16.0 LUFS ≥ 大事でない芯の最大 -19.8 + 3
+- ✅ H6: 倒された punch -4.7 ≥ 当てられた -6.4（UE の譲りは試合で確かめる）
+- ✅ H9 sub: shot_defender の形の sub -14.3 ≥ ほかの最大 -15.5 + 1（shot_operator -15.5・shot_assault -17.1・shot_support -24.7・shot_jammer -25.4）
+- ✅ H9 sub%: shot_defender の 40〜120 Hz 54.4% がいちばん大きい（shot_operator 47.7・shot_assault 44.5・shot_support 11.1・shot_jammer 8.7）
+- ✅ H13 胴の重心: shot_defender 52 Hz → shot_operator 73 Hz = 1.40 倍（線 ≥ 1.08）
+- ✅ H13 胴の重心: shot_operator 73 Hz → shot_assault 96 Hz = 1.32 倍（線 ≥ 1.08）
+- ✅ H13 胴の重心: shot_assault 96 Hz → shot_support 123 Hz = 1.29 倍（線 ≥ 1.08）
+- ✅ H13 胴の重心: shot_support 123 Hz → shot_jammer 157 Hz = 1.27 倍（線 ≥ 1.08）
+- ✅ H13 胴の重心: shot_jammer 157 Hz → decoy_shot 165 Hz = 1.06 倍（線 ≥ 1.00）
+- ✅ H13 胴の幅: shot_jammer ÷ shot_defender = 3.02（線 ≥ 2.0）
+- ✅ H13 頭の形: 頭の 60 ms の包絡の相関の最大 0.746（shot_support ↔ shot_jammer・線 ≤ 0.95）
+- ✅ H13 倍音の幅: 主射撃 5 つの倍音の幅 5.11 dB（線 ≥ 2.0・shot_defender -6.7・shot_operator -4.7・shot_assault -4.1・shot_support -3.8・shot_jammer -1.6）
+- ✅ H12 段: killed の小さなスピーカーの大きさ -20.1 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: recovery_field の小さなスピーカーの大きさ -20.2 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: mirage の小さなスピーカーの大きさ -19.8 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: ray_warn の小さなスピーカーの大きさ -19.6 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: cap_lost の小さなスピーカーの大きさ -20.0 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: impact の小さなスピーカーの大きさ -19.5 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: ray_land の小さなスピーカーの大きさ -20.1 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: anchor_field の小さなスピーカーの大きさ -19.9 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H12 段: hit_taken の小さなスピーカーの大きさ -20.9 ≥ いつもの音の最大 -24.7 + 3
+- ✅ H10 数えた組: 組の外の組 1599 を見た
+- ✅ H10 当てた ↔ 発砲: hit_dealt ↔ shot_defender r_spec 0.320・長さの比 1.78（線 = r_spec ≤ 0.90 か 長さの比 ≥ 1.25）
+- ✅ H10 当てた ↔ 発砲: hit_dealt ↔ shot_operator r_spec 0.387・長さの比 1.31（線 = r_spec ≤ 0.90 か 長さの比 ≥ 1.25）
+- ✅ H10 当てた ↔ 発砲: hit_dealt ↔ shot_assault r_spec 0.542・長さの比 1.21（線 = r_spec ≤ 0.90 か 長さの比 ≥ 1.25）
+- ✅ H10 当てた ↔ 発砲: hit_dealt ↔ shot_support r_spec 0.590・長さの比 1.36（線 = r_spec ≤ 0.90 か 長さの比 ≥ 1.25）
+- ✅ H10 当てた ↔ 発砲: hit_dealt ↔ shot_jammer r_spec 0.719・長さの比 1.06（線 = r_spec ≤ 0.90 か 長さの比 ≥ 1.25）
+- ✅ R8 決める ↔ 戻る: confirm 重心 1645 Hz ≥ 1.25 × ui_back 701 Hz
+- ✅ R8 勝ち ↔ 負け: win 重心 1081 Hz ≥ 1.25 × lose 273 Hz
+- ✅ R8 負けの低さ: lose ↔ win: 負けの 250 Hz より下 60% ≥ 勝ち 8%
+- ✅ R8 引き分け: draw（win ↔ lose）: 引き分けの重心 577 Hz が負け〜勝ち（273〜1081）の間
+- ✅ R8 取った ↔ 取られた: cap_taken ↔ cap_lost: 取った 2 kHz より上 34.1% ≥ 取られた 1.5% + 3
+- ✅ R8 取られたの重さ: cap_lost ↔ cap_taken: 取られた low -15.3 ≥ 取った -16.2
+- ✅ R8 入り ↔ 切: barrier_off 重心 559 ≤ barrier_on 1127 Hz
+- ✅ R8 入り ↔ 切: scope_out 重心 305 ≤ scope_in 485 Hz
+- ✅ R8 入り ↔ 切: cloak_off 重心 477 ≤ cloak_on 842 Hz
+- ✅ R8 入り ↔ 切: fly_down 重心 589 ≤ fly_up 642 Hz
+- ✅ L7 空の違い: amb_morning ↔ amb_day 平均のスペクトルの相関 0.9237（線 ≤ 0.97）
+- ✅ L7 空の違い: amb_morning ↔ amb_sunset 平均のスペクトルの相関 0.8815（線 ≤ 0.97）
+- ✅ L7 空の違い: amb_morning ↔ amb_night 平均のスペクトルの相関 0.8619（線 ≤ 0.97）
+- ✅ L7 空の違い: amb_day ↔ amb_sunset 平均のスペクトルの相関 0.9379（線 ≤ 0.97）
+- ✅ L7 空の違い: amb_day ↔ amb_night 平均のスペクトルの相関 0.6741（線 ≤ 0.97）
+- ✅ L7 空の違い: amb_sunset ↔ amb_night 平均のスペクトルの相関 0.5731（線 ≤ 0.97）
+- ✅ L8 ① 線からの外れ（amb_morning・amb_day・amb_sunset・amb_night・amb_wind）: 重ね替えの途中の大きさの外れ 0.01 dB（線 ≤ 1.0・等しい力 あり）
+- ✅ L8 ② 速さ: 大きさの変わる速さ 0.022 dB/秒（線 ≤ 0.2）
+- ✅ L8 ③ 跳び: 重ね替えの 400 ms の跳び 0.00 dB（線 ≤ 1.0）
+- ✅ L8 参考（振幅の直線のまま）: 等しい力にしない時の外れ 1.94 dB（参考・陰性対照）
+- ✅ C7 ①: 大事な音の段の最小 − いつもの音の最大 = +5.0 LU（線 ≥ +3）

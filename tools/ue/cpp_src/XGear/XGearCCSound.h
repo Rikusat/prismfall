@@ -61,7 +61,8 @@ namespace XGearCCSound
 	bool IsNew();                      // xgear.CCSfxSet != 0
 	bool IsStage2();                   // xgear.CCSfxSet >= 2（第 2 段）
 	bool IsStage3();                   // xgear.CCSfxSet >= 3（第 3 段 = 既定）
-	bool CapNeutralOn();               // xgear.CCSfxCapNeutral（第 3 段の「中立に戻る」の割り当て）
+	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
+	int32 CapNeutralMode();           // xgear.CCSfxCapNeutral の値（1 = 相手の側 → 中立だけ中立の音・2 = どちらの側からも〔第 1 ラウンド〕・0 = 第 2 段）
 	float Rand01();                    // 音の専用の乱数（試合の乱数と別 = 同じ種の試合の一致を崩さない）
 	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
 	float CapTickRise();   // xgear.CCSfxCapTickRise（半音 / 10%）

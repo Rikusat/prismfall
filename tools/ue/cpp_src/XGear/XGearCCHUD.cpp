@@ -1371,14 +1371,22 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			Play(EId::CapTick, 1.f, nullptr, FOld::Same(), 0.f, FMath::Pow(2.f, XGearCCSound::CapTickRise() * float(Step - 1) / 12.f));
 		}
 		SndPrevCoreProg = GS->CoreProgress;
-		// 🔴 音の第 3 段（docs/78 §5z-5 = 拠点の「中立に戻る」）: 持ち主が −1 になった = どちらの側から戻っても「中立に戻る」の音（自分の側だった 1.0・相手の側だった 0.85）。
-		//    口 3 と xgear.CCSfxCapNeutral 1 の時だけ。それ以外 = 前の割り当て（自分の側 → 中立 = 取られた・相手の側 → 中立 = 鳴らさない）
-		const bool bNeu3 = XGearCCSound::IsStage3() && XGearCCSound::CapNeutralOn();
+		// 🔴 音の第 3 段（docs/78 §5z-5 = 拠点の「中立に戻る」）+ 批評 第 1 ラウンドの直し（役 B 3 = 自分の側 → 中立で「取られた」が鳴らず、
+		//    中立の音〔いつもの音の最大 + 1.8 LU〕だけだった = 大事な音の窓が消えていた）。口 3 の時だけ（口 2 以下 = 前の割り当て）:
+		//    xgear.CCSfxCapNeutral 1（既定）= 相手の側 → 中立だけ「中立に戻る」（コア 0.85・サブ 0.7）・自分の側 → 中立 = 「取られた」
+		//    2 = 第 1 ラウンドの割り当て（どちらの側から戻っても中立の音・自分の側だった 1.0 / 0.85）/ 0 = 第 2 段（相手の側 → 中立 = 鳴らさない）
+		const int32 NeuMode = XGearCCSound::IsStage3() ? XGearCCSound::CapNeutralMode() : 0;
+		auto CapLog = [&](const TCHAR* Which, int32 From, int32 To, const TCHAR* Snd)
+		{
+			if (XGearCCSound::LogOn()) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-CAP] %s 持ち主 %d → %d（自分 %d・口 xgear.CCSfxCapNeutral %d）= %s"), Which, From, To, Mine, NeuMode, Snd); }
+		};
 		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
 		{
-			if (GS->CoreOwner == Mine) { Play(EId::CapTaken); }
-			else if (bNeu3 && GS->CoreOwner < 0) { Play(EId::CapNeutral, SndPrevCore == Mine ? 1.f : 0.85f, nullptr, FOld::None()); }
-			else if (SndPrevCore == Mine || GS->CoreOwner >= 0) { Play(EId::CapLost); }
+			const bool bNeu = GS->CoreOwner < 0 && (NeuMode == 2 || (NeuMode == 1 && SndPrevCore != Mine));
+			if (GS->CoreOwner == Mine) { Play(EId::CapTaken); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_taken")); }
+			else if (bNeu) { Play(EId::CapNeutral, (NeuMode == 2 && SndPrevCore == Mine) ? 1.f : 0.85f, nullptr, FOld::None()); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_neutral")); }
+			else if (SndPrevCore == Mine || GS->CoreOwner >= 0) { Play(EId::CapLost); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_lost")); }
+			else { CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("鳴らさない")); }
 		}
 		SndPrevCore = GS->CoreOwner;
 		const int8 SubNow[2] = { GS->SubOwner0, GS->SubOwner1 };
@@ -1386,9 +1394,12 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		{
 			if (SndPrevSub[k] != -2 && SubNow[k] != SndPrevSub[k])
 			{
-				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); }
-				else if (bNeu3 && SubNow[k] < 0) { Play(EId::CapNeutral, SndPrevSub[k] == Mine ? 0.85f : 0.7f, nullptr, FOld::None()); }
-				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.85f); }   // 大事な音 = サブ拠点でも撃ち合いの束に負けない（敵対役の指摘 = 0.7 で −3.1 dB）
+				const TCHAR* SubName = k == 0 ? TEXT("サブ 0") : TEXT("サブ 1");
+				const bool bNeuS = SubNow[k] < 0 && (NeuMode == 2 || (NeuMode == 1 && SndPrevSub[k] != Mine));
+				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); CapLog(SubName, SndPrevSub[k], SubNow[k], TEXT("cap_taken")); }
+				else if (bNeuS) { Play(EId::CapNeutral, (NeuMode == 2 && SndPrevSub[k] == Mine) ? 0.85f : 0.7f, nullptr, FOld::None()); CapLog(SubName, SndPrevSub[k], SubNow[k], TEXT("cap_neutral")); }
+				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.85f); CapLog(SubName, SndPrevSub[k], SubNow[k], TEXT("cap_lost")); }   // 大事な音 = サブ拠点でも撃ち合いの束に負けない（敵対役の指摘 = 0.7 で −3.1 dB）
+				else { CapLog(SubName, SndPrevSub[k], SubNow[k], TEXT("鳴らさない")); }
 			}
 			SndPrevSub[k] = SubNow[k];
 		}

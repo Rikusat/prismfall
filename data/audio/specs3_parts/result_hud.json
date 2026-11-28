@@ -598,11 +598,16 @@
       "harm_db": -6,
       "drive": 1.5,
       "len_ms": 1300,
-      "gate_tail_ms": 200
+      "gate_tail_ms": 200,
+      "high_shelf": [
+       400,
+       3.5
+      ]
      },
      "post": {
       "limit_max_db": 10
-     }
+     },
+     "r1_fix": "第 3 段 批評 第 1 ラウンド（役 B 6・役 C 11）: 小さなスピーカーの落ち −3.65 dB（W10 ≥ −3）= 400 Hz より上の棚 +3.5 dB（低音の倍音 −6 → −2.5 dB は −3.54・棚 +2 dB は −3.17・+3 dB は −2.93 = 余り 0.07）。重心が上がる = 負けの音と離れる"
     },
     "C": {
      "intent": "石の塊の衝撃（録音）+ 衝撃波の頭（録音）+ 光の盾の鈍い鳴り（録音）+ 腹を押す太い打ち + 弾ける粒",
@@ -1219,6 +1224,33 @@
      "layers": [
       {
        "role": "core",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        200
+       ],
+       "lpf": 3200,
+       "hpf": 120,
+       "decay_ms": 60,
+       "fade_out_ms": 40,
+       "gain_db": -2
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1180,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09
+       ],
+       "decay_ms": 160,
+       "len_ms": 450,
+       "off_ms": 0,
+       "gain_db": -6
+      },
+      {
+       "role": "core",
        "src": "hardware-mains-relay-power-off",
        "gain_db": 0
       },
@@ -1426,7 +1458,8 @@
       "harm_db": -6,
       "len_ms": 1350,
       "gate_tail_ms": 250
-     }
+     },
+     "r1_fix": "第 3 段 批評 第 1 ラウンド（役 A 8・役 C 11）: 頭が無い（rise 172 ms・2〜5 kHz 0.05%・帯 4）・決着の音と同じ高さ（重心 253 / 277 Hz）= 0 ms に鉄の蓋の打ち（LPF 3.2 kHz）と短い鐘の打ち 1.18 kHz（160 ms で消える・−6 dB）を足す = 打たれてから沈む"
     },
     "B": {
      "intent": "重い鉄の扉が閉じる（録音）→ 防壁の力が抜ける（録音）+ 短い腹の打ち 40 Hz + 低い鐘",
