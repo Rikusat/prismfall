@@ -75,7 +75,10 @@ def drift(prev, cur):
     tag = "%s_fix" % prev
     fixed = set()
     for p in glob.glob(os.path.join(ROOT, "data", "audio", "specs3_parts", "*.json")):
-        fixed |= {s["name"] for s in json.load(open(p, encoding="utf-8"))["sounds"] if s.get(tag)}
+        for s in json.load(open(p, encoding="utf-8"))["sounds"]:
+            c = (s.get("cands") or {}).get(s.get("pick") or "", {})
+            if s.get(tag) or c.get(tag):   # 🔴 直しの印は音の行か、pick の候補の中（第 1 ラウンドの直しは候補の中に書いた = 前は 64 個とも「直していない」と数えていた）
+                fixed.add(s["name"])
     d = [(B[k] - A[k], k[0]) for k in A if k[1] == "s3" and k in B]
     dn = [x for x, n in d if n not in fixed]
     df = [x for x, n in d if n in fixed]

@@ -1,0 +1,972 @@
+{
+ "S168": {
+  "name": "shot_operator",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S831": {
+  "name": "amb_crystal",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S433": {
+  "name": "shot_jammer",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S530": {
+  "name": "killed",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S103": {
+  "name": "bridge_fall",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S898": {
+  "name": "lantern_on",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S389": {
+  "name": "cap_neutral",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S434": {
+  "name": "crystal_break",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S870": {
+  "name": "slowed",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S816": {
+  "name": "lantern_loop",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S810": {
+  "name": "ui_back",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S798": {
+  "name": "stunned",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S581": {
+  "name": "scope_out",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S735": {
+  "name": "anchor_field",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S871": {
+  "name": "amb_night",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S377": {
+  "name": "ui_move",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S561": {
+  "name": "ui_tick",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S593": {
+  "name": "ult_ready",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S672": {
+  "name": "fly_loop",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S724": {
+  "name": "decoy_pop",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S585": {
+  "name": "amb_day",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S242": {
+  "name": "shot_support",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S680": {
+  "name": "shot_defender",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S588": {
+  "name": "scan",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S163": {
+  "name": "endgame_warn",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S648": {
+  "name": "amb_morning",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S335": {
+  "name": "impact",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S320": {
+  "name": "kill",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S811": {
+  "name": "boost",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S293": {
+  "name": "confirm",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S114": {
+  "name": "decoy_pop",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S406": {
+  "name": "ult_ready",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S210": {
+  "name": "respawn",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S345": {
+  "name": "cap_taken",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S671": {
+  "name": "match_end",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S373": {
+  "name": "bridge",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S285": {
+  "name": "cloak_off",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S770": {
+  "name": "countdown",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S984": {
+  "name": "boost",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S981": {
+  "name": "impact",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S781": {
+  "name": "fly_down",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S833": {
+  "name": "slowed",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S131": {
+  "name": "confirm",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "menu-confirm-spring-detent"
+ },
+ "S689": {
+  "name": "ui_open",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S179": {
+  "name": "beam_stun",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S878": {
+  "name": "match_end",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S758": {
+  "name": "shot_defender",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S836": {
+  "name": "hit_taken",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S517": {
+  "name": "countdown",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S612": {
+  "name": "bridge_land",
+  "ver": "ctl",
+  "control": "軽くした（300 Hz より下を切った）",
+  "role": "AC",
+  "positive": null
+ },
+ "S651": {
+  "name": "lose",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S879": {
+  "name": "tracked",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S897": {
+  "name": "bridge",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S964": {
+  "name": "respawn",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S799": {
+  "name": "cap_lost",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S861": {
+  "name": "lantern_loop",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S400": {
+  "name": "cap_taken",
+  "ver": "ctl",
+  "control": "濁らせた（低い棚 +12 dB・低音の尾 400 ms）",
+  "role": "BC",
+  "positive": null
+ },
+ "S596": {
+  "name": "drone",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S196": {
+  "name": "bridge_fall",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S880": {
+  "name": "kill",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S697": {
+  "name": "hit_surface",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S419": {
+  "name": "bridge_creak",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S647": {
+  "name": "fly_loop",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S455": {
+  "name": "endgame_warn",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S674": {
+  "name": "sealed",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S485": {
+  "name": "ui_back",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S292": {
+  "name": "fly_low",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S130": {
+  "name": "amb_day",
+  "ver": "ctl",
+  "control": "ループの継ぎ目にプチ音",
+  "role": "BC",
+  "positive": null
+ },
+ "S521": {
+  "name": "win",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S551": {
+  "name": "ray_warn",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S827": {
+  "name": "barrier_off",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S141": {
+  "name": "beam_stun",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S528": {
+  "name": "shot_support",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S376": {
+  "name": "ray_land",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S113": {
+  "name": "amb_sunset",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S306": {
+  "name": "bridge_land",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "masonry-dust-blast"
+ },
+ "S523": {
+  "name": "shot_operator",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S977": {
+  "name": "cap_taken",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "score-relay-objective-secured"
+ },
+ "S829": {
+  "name": "barrier_on",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S354": {
+  "name": "shot_assault",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S617": {
+  "name": "confirm",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S112": {
+  "name": "stunned",
+  "ver": "ctl",
+  "control": "濁らせた（低い棚 +12 dB・低音の尾 400 ms）",
+  "role": "BC",
+  "positive": null
+ },
+ "S357": {
+  "name": "stunned",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S958": {
+  "name": "ui_open",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S705": {
+  "name": "crystal_break",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S743": {
+  "name": "win",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S426": {
+  "name": "amb_night",
+  "ver": "ctl",
+  "control": "ループの途中で +6 dB の段の跳び",
+  "role": "BC",
+  "positive": null
+ },
+ "S209": {
+  "name": "lose",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S813": {
+  "name": "cap_taken",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S374": {
+  "name": "ray_warn",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S450": {
+  "name": "sealed",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S296": {
+  "name": "hit_taken",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S409": {
+  "name": "wall_fade",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S701": {
+  "name": "fly_down",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S135": {
+  "name": "ult_ready",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "energy-shield-block"
+ },
+ "S889": {
+  "name": "drone",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S284": {
+  "name": "win",
+  "ver": "ctl",
+  "control": "クリップさせた",
+  "role": "BC",
+  "positive": null
+ },
+ "S601": {
+  "name": "hit_dealt",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S544": {
+  "name": "fly_low",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S707": {
+  "name": "amb_morning",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S399": {
+  "name": "draw",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S684": {
+  "name": "cap_tick",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S636": {
+  "name": "amb_sunset",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S106": {
+  "name": "confirm",
+  "ver": "ctl",
+  "control": "HUD の尾を 1.5 秒延ばした",
+  "role": "BC",
+  "positive": null
+ },
+ "S174": {
+  "name": "ui_deny",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S481": {
+  "name": "bridge_land",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S621": {
+  "name": "armor_broken",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S623": {
+  "name": "anchor_field",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S283": {
+  "name": "ui_deny",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S954": {
+  "name": "cap_lost",
+  "ver": "ctl",
+  "control": "軽くした（300 Hz より下を切った）",
+  "role": "AC",
+  "positive": null
+ },
+ "S308": {
+  "name": "ui_tick",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S138": {
+  "name": "shot_defender",
+  "ver": "pos",
+  "control": null,
+  "role": null,
+  "positive": "mounted-arcade-autocannon-close-dry-report"
+ },
+ "S973": {
+  "name": "scan",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S845": {
+  "name": "cap_tick",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S471": {
+  "name": "barrier_on",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S600": {
+  "name": "overtime",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S563": {
+  "name": "barrier_off",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S102": {
+  "name": "hit_surface",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S133": {
+  "name": "armor_broken",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S324": {
+  "name": "shot_assault",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S858": {
+  "name": "scope_out",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S605": {
+  "name": "bridge_land",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S572": {
+  "name": "lantern_on",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S699": {
+  "name": "overtime",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S627": {
+  "name": "ui_move",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S463": {
+  "name": "wall_fade",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S454": {
+  "name": "amb_night",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S930": {
+  "name": "amb_day",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S275": {
+  "name": "draw",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S158": {
+  "name": "shot_jammer",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S265": {
+  "name": "ray_land",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S569": {
+  "name": "ui_open",
+  "ver": "ctl",
+  "control": "クリップさせた",
+  "role": "BC",
+  "positive": null
+ },
+ "S123": {
+  "name": "tracked",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S215": {
+  "name": "amb_wind",
+  "ver": "s3",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S318": {
+  "name": "cloak_off",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S443": {
+  "name": "cap_lost",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S881": {
+  "name": "killed",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "S466": {
+  "name": "hit_dealt",
+  "ver": "s2",
+  "control": null,
+  "role": null,
+  "positive": null
+ },
+ "_sets": {
+  "Q": "s2",
+  "P": "s3"
+ }
+}
