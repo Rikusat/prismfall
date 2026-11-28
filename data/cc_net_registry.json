@@ -462,13 +462,13 @@
    "name": "AXGearCCGameState::Rule5t",
    "to": "全員",
    "rate": "変わったとき・上限 10 /s",
-   "note": "🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリックのアビリティ / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う）の写し。書くのは XGearCCSkills.cpp の TickSkills の頭だけ。手元の見え（スコープ・4 枠目・壁の下見）と bot の目が読む = 規則は全員に知られてよい"
+   "note": "🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリックのアビリティ / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う / 16 進む壁が自陣の拠点の区画の中の機体も押す / 32 姿を消したジャマーが E を使うと右クリックの透明が解ける = docs/78 §5z-4 ③・既定 47）の写し。書くのは XGearCCSkills.cpp の TickSkills の頭だけ。手元の見え（スコープ・4 枠目・壁の下見・ビット 16 = 進む壁の拠点の免除）と bot の目が読む = 規則は全員に知られてよい。ビット 32 は手元は読まない（透明は予測しない = AltBits が届いてから見えが変わる）・bot の頭が読む（W.Bits5t）"
   },
   {
    "name": "AXGearCCPawn::AltBits",
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "🔴 docs/78 §5t: 1 = 透明（ジャマーの右クリック・ミラージュ）/ 2 = バリア（ディフェンダーの右クリック）。書くのは規則だけ = XGearCCSkills.cpp の「4. 集めた効果を…」・ResetSkill（0）・SpawnDecoy（分身 = 0）と、解けた瞬間の ApplyDamage・FireFrom。敵の手元 = 透明の機体を描かない（XGearCCPawn::TickAltLook = 🔴 監査 β §5t 破-2 で部品の見えの隠しに替えた・アクタの隠し bHidden は撃破だけ）・名札を出さない（XGearCCHUD）。🔴 透明でも位置（NetPose）は配ったまま = Ric 2026-11-24「今は考えなくて良い」（改造した道具で見える恐れ → docs/93 P5 の前に扱う）。分身は 0（透明にならない）= 分身と本物の違いは「動きの欄」（CompareDecoyRep）"
+   "note": "🔴 docs/78 §5t: 1 = 透明（ジャマーの右クリック・ミラージュ）/ 2 = バリア（ディフェンダーの右クリック）。書くのは規則だけ = XGearCCSkills.cpp の「4. 集めた効果を…」・ResetSkill（0）・SpawnDecoy（分身 = 0）と、解けた瞬間の ApplyDamage・FireFrom・TickJammer の E の枝（docs/78 §5z-4 ③ = ビット 32・ミラージュの間は下ろさない）。敵の手元 = 透明の機体を描かない（XGearCCPawn::TickAltLook = 🔴 監査 β §5t 破-2 で部品の見えの隠しに替えた・アクタの隠し bHidden は撃破だけ）・名札を出さない（XGearCCHUD）。🔴 透明でも位置（NetPose）は配ったまま = Ric 2026-11-24「今は考えなくて良い」（改造した道具で見える恐れ → docs/93 P5 の前に扱う）。分身は 0（透明にならない）= 分身と本物の違いは「動きの欄」（CompareDecoyRep）"
   },
   {
    "name": "AXGearCCPawn::AltYaw8",

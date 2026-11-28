@@ -466,9 +466,9 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 	       EyeDecoySeen, EyeDecoyShot, EyeRealSeen, EyeRealShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);
 	{
 		// 🔴 docs/78 §5z-4 ③ の計器: bot のジャマーが透明の間の E をどう扱ったか（規則の側の「E で解けた」は [CC-5T]）
-		int32 Held = 0, FromCloak = 0, Nj = 0;
-		for (const FBot& B : Bots) { if (const AXGearCCPawn* P = B.P.Get()) { Held += B.Mem.NPulseHeld; FromCloak += B.Mem.NPulseFromCloak; Nj += (P->RoleIdx == 4) ? 1 : 0; } }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-5Z4] 試合の終わり: ジャマーの bot %d 機 ｜ 逃げの透明（HP < 45%%）の間に E を控えた決めの回り %d・透明から E を押した %d 回"), Nj, Held, FromCloak);
+		int32 Held = 0, FromCloak = 0, Nj = 0, HeldUlt = 0;
+		for (const FBot& B : Bots) { if (const AXGearCCPawn* P = B.P.Get()) { Held += B.Mem.NPulseHeld; FromCloak += B.Mem.NPulseFromCloak; HeldUlt += B.Mem.NPulseHeldUlt; Nj += (P->RoleIdx == 4) ? 1 : 0; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-5Z4] 試合の終わり: ジャマーの bot %d 機 ｜ 逃げの透明（HP < 45%%）の間に E を控えた決めの回り %d（うち奥の手が満 %d = 鎖の外なので F の枝へ落ちる）・透明から E を押した %d 回"), Nj, Held, HeldUlt, FromCloak);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 敵の HP の読み（自分が当てた直後 2 秒）: 読んだ %lld 回・そのうち届いた数と違った %lld 回 ｜ 陰性対照 xgear.CCBotEyeHpLive %d"), EyeHpReads, EyeHpDiffs, GXGearCCBotEyeHpLive);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);

@@ -239,7 +239,7 @@ namespace
 		M.PQ = FMath::Max(0.f, M.PQ - Dt); M.PE = FMath::Max(0.f, M.PE - Dt); M.PF = FMath::Max(0.f, M.PF - Dt); M.PAlt = FMath::Max(0.f, M.PAlt - Dt);
 		M.WallCdT = FMath::Max(0.f, M.WallCdT - Dt); M.StunCdT = FMath::Max(0.f, M.StunCdT - Dt); M.FlyCdT = FMath::Max(0.f, M.FlyCdT - Dt);
 		M.AltCdT = FMath::Max(0.f, M.AltCdT - Dt);
-		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; M.bHoldAlt = false; M.AltPhase = 0; return; }
+		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f; return; }
 		const bool bAltB = (W.Bits5t & 9) == 9;   // 🔴 §5t: 右クリックの技が在る + bot が使う
 		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		int32 NNear13 = 0, NNear16 = 0;
@@ -454,12 +454,14 @@ namespace
 			int32 NAllyNear = 0;
 			for (const FAlly& A : V.Allies) { if (!A.bDown && Dist(A.Pos, Me.Pos) <= 28.f) { ++NAllyNear; } }
 			// Q 影分身: 撃たれ始め・敵が見えている・または内部へ突入する前
+			const bool bKeepHid = (W.Bits5t & 32) != 0 && bAltB && Me.bAltOn && HpK < 0.45f;   // 🔴 docs/78 §5z-4 ③: 逃げの透明の間は E を控える
+			if (bKeepHid && Me.CdE <= 0.f && NNear13 >= 1) { ++M.NPulseHeld; if (Me.Ult >= 100.f) { ++M.NPulseHeldUlt; } }
 			if (Me.CdQ <= 0.f && !Me.bInOwnBase && (Me.HurtAgo < 0.6f || (Tg && TgDist <= 60.f) || (Me.Pos.Size() < 55.f && Me.Pos.Size() > W.ZoneRM && V.Foes.Num() > 0))) { Press(M.PQ, M); }
 			// E ジャミングパルス: まわり 13 m に敵
 			// 🔴 docs/78 §5z-4 ③（規則のビット 32）: 右クリックの透明の間に E を使うと透明が解ける = 削れて逃げている間（HP < 45%）は E を控えて隠れ続ける。
 			//    寄りの透明（削れていない）で敵が 13 m の内 = E を不意打ちの始めに使う（解ける → 下で右クリックを離す → 撃てる）
-			else if (Me.CdE <= 0.f && NNear13 >= 1 && (W.Bits5t & 32) != 0 && bAltB && Me.bAltOn && HpK < 0.45f) { ++M.NPulseHeld; }
-			else if (Me.CdE <= 0.f && NNear13 >= 1) { if (Press(M.PE, M) && Me.bAltOn) { ++M.NPulseFromCloak; if ((W.Bits5t & 32) != 0) { M.AltDropT = 0.6f; } } }
+			//    🔴 監査（net_audit_sfx2_rule3）: 控える枝は else-if の鎖の外 = 控えている間も後ろの F（ミラージュ = 逃げにいちばん効く）を評価する
+			else if (Me.CdE <= 0.f && NNear13 >= 1 && !bKeepHid) { if (Press(M.PE, M) && Me.bAltOn) { ++M.NPulseFromCloak; if ((W.Bits5t & 32) != 0) { M.AltDropT = 0.6f; } } }
 			// F ミラージュ: 味方 2 機が 28 m の内に居て、敵が見えている（🔴 §5t の作り替え = 本体の分身 6 体 + 透明 = 撃ち合いの中で削れたとき・内部・敵 2 機が近い）
 			else if (Me.Ult >= 100.f && (((W.Bits5t & 10) == 10) ? (Tg && TgDist <= 40.f && (HpK < 0.75f || bZone || NNear16 >= 2)) : (NAllyNear >= 2 && V.Foes.Num() > 0))) { Press(M.PF, M); }
 			// 🔴 §5t: 右クリック = 透明（削れて逃げる・遠くの的へ寄る）。寄る間は撃たない（撃つと解ける）
@@ -512,7 +514,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	{
 		// ロールが変わった = 役ごとの覚えを戻す（押しかけの技・狙いの借り）
 		M.RoleSeen = Me.Role;
-		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.PQ = M.PE = M.PF = M.PAlt = 0.f; M.bHoldAlt = false; M.AltPhase = 0;
+		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.PQ = M.PE = M.PF = M.PAlt = 0.f; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f;
 	}
 	if (!M.bAimInit) { M.bAimInit = true; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; }
 	Out.AimYawDeg = M.AimYawDeg;
@@ -534,7 +536,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		}
 		Out.bBrake = true;
 		M.TargetId = -1; M.TargetSeenT = 0.f; M.StuckT = 0.f; M.ReverseT = 0.f;
-		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.bHoldAlt = false; M.AltPhase = 0;
+		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f;
 		return;
 	}
 	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.Objective = -1; M.OrbitIdx = -1; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }

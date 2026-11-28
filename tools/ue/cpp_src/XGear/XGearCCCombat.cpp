@@ -28,6 +28,7 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 	{
 		P->Sk.bCloakOn = false; P->Sk.bAltOn = false; P->Sk.bAltNeedRelease = true;
 		++P->Sk.CloakBreaksFire; ++CloakFireBreaks;
+		{ const float Ul = XGearCCCfg::AltP(TEXT("CloakUseLockSec"), XGearCC::Alt::CloakUseLockSec); if (Ul > 0.f) { P->Sk.CloakLockUntil = FMath::Max(P->Sk.CloakLockUntil, Now() + Ul); } }
 		if (Now() >= P->Sk.MirageCloakUntil) { P->AltBits &= ~uint8(1); }
 		if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（撃った）"), MatchT(), *P->GetName()); }
 	}

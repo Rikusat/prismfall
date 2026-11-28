@@ -72,22 +72,28 @@ def rows(marks, alts, on):
     # 4. 離して押し直す = 入る
     add("段 4: 離して押し直す → 透明が入る（待ちの 3 秒なし）", 4, "seen", 1)
     add("段 4: 右クリックの透明", 4, "cloak", 1)
-    # 6〜7. ミラージュの透明は解けない
-    add("段 6: F → ミラージュの透明", 6, "mirage", 1)
-    add("段 6: 全員に見える欄", 6, "seen", 1)
-    add("段 6: 右クリックの透明は切（ミラージュだけ）", 6, "cloak", 0)
-    add("段 7: ミラージュの透明の間に E → 欄は立ったまま", 7, "seen", 1)
-    add("段 7: E は効いた（封印した数 = 2）", 7, "sil", 2)
-    add("段 7: E で解けた数は増えない", 7, "brk_e", 1 if on else 0)
+    # 5. 再使用の待ちの E（出ない）では解けない
+    add("段 5: 透明の間に再使用の待ちの E → 透明は入ったまま（出ない E では解けない）", 5, "seen", 1)
+    add("段 5: 右クリックの透明", 5, "cloak", 1)
+    add("段 5: E で解けた数は増えない", 5, "brk_e", 1 if on else 0)
+    add("段 5: 封印した数は増えない（E は出ていない）", 5, "sil", 1)
+    add_n("段 5: E は再使用の待ちの中だった", marks.get(5, {}).get("cd"), lambda v: v > 1.0, "> 1 秒")
+    # 7〜8. ミラージュの透明は解けない
+    add("段 7: F → ミラージュの透明", 7, "mirage", 1)
+    add("段 7: 全員に見える欄", 7, "seen", 1)
+    add("段 7: 右クリックの透明は切（ミラージュだけ）", 7, "cloak", 0)
+    add("段 8: ミラージュの透明の間に E → 欄は立ったまま", 8, "seen", 1)
+    add("段 8: E は効いた（封印した数 = 2）", 8, "sil", 2)
+    add("段 8: E で解けた数は増えない", 8, "brk_e", 1 if on else 0)
     # 8〜9. 両方の透明
-    add("段 8: ミラージュの間に右クリックも入る", 8, "cloak", 1)
-    add("段 9: 両方の間に E → 右クリックの透明（%s）" % ("解ける" if on else "残る"), 9, "cloak", 0 if on else 1)
-    add("段 9: 全員に見える欄はミラージュの間 立ったまま", 9, "seen", 1)
-    add("段 9: E で解けた数", 9, "brk_e", 2 if on else 0)
-    add("段 9: 封印した数 = 3", 9, "sil", 3)
+    add("段 9: ミラージュの間に右クリックも入る", 9, "cloak", 1)
+    add("段 10: 両方の間に E → 右クリックの透明（%s）" % ("解ける" if on else "残る"), 10, "cloak", 0 if on else 1)
+    add("段 10: 全員に見える欄はミラージュの間 立ったまま", 10, "seen", 1)
+    add("段 10: E で解けた数", 10, "brk_e", 2 if on else 0)
+    add("段 10: 封印した数 = 3", 10, "sil", 3)
     # 10. ミラージュが切れた
-    add("段 10: ミラージュが切れた → 欄が下りる", 10, "seen", 0)
-    add("段 10: ミラージュの透明", 10, "mirage", 0)
+    add("段 11: ミラージュが切れた → 欄が下りる", 11, "seen", 0)
+    add("段 11: ミラージュの透明", 11, "mirage", 0)
     # 記録の行（証人）
     n_cut = sum(1 for _, _, b2 in alts if b2.startswith("透明 切（E を使った）"))
     n_keep = sum(1 for _, _, b2 in alts if "透明のまま E を使った" in b2)
@@ -95,7 +101,7 @@ def rows(marks, alts, on):
     add_n("記録の行「透明 切（E を使った）」", n_cut, (lambda v: v == 2) if on else (lambda v: v == 0), "2" if on else "0")
     add_n("記録の行「透明のまま E を使った（ビット 32 が切）」", n_keep, (lambda v: v == 0) if on else (lambda v: v == 2), "0" if on else "2")
     add_n("記録の行「ミラージュの透明の間に E を使った（解けない）」", n_mir, lambda v: v == 1, "1")
-    add_n("台本の終わりの段まで来た（段 11）", 1 if 11 in marks else None, lambda v: v == 1, "1")
+    add_n("台本の終わりの段まで来た（段 12）", 1 if 12 in marks else None, lambda v: v == 1, "1")
     return R
 
 

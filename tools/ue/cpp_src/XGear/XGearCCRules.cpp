@@ -877,7 +877,7 @@ void UXGearCCRules::TickTest()
 	{
 		// 台本 27（docs/78 §5z-4 ③ = 姿を消したジャマーが E を使うと透明が解ける）: B のジャマー（J）・A の人でない 1 機（E1 = J から 11.7 m = パルスの内）。コアの内部
 		//   4〜7.9 = J が右クリックを押し続ける（透明）/ 6 = J が E（パルス）→ 透明が解ける・E1 は封印 / 7.8 まで押したまま = 入らない（離して押し直すまで）
-		//   8.4〜10 = 押し直す → 透明が入る（待ちの 3 秒は付かない）/ 12 = J が F（ミラージュの透明 6 秒）/ 13 = E → ミラージュの透明は解けない
+		//   8.4〜10 = 押し直す → 透明が入る（待ちの 3 秒は付かない）/ 9.6 = 再使用の待ちの間の E → 出ない = 解けない/ 12 = J が F（ミラージュの透明 6 秒）/ 13 = E → ミラージュの透明は解けない
 		//   14〜16 = 右クリックも重ねる / 15 = E → 右クリックの透明は解けるが、全員に見える欄はミラージュの間 立ったまま / 18 = ミラージュが切れる → 欄が下りる
 		TArray<AXGearCCPawn*> A, B;
 		AXGearCCPawn* Human = nullptr;
@@ -907,15 +907,16 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 2 && T >= 6.5f) { Mark(TEXT("透明の間に E を押した後（押したまま）")); }
 		else if (TestStep == 3 && T >= 7.8f) { Mark(TEXT("右クリックを押したまま 1.8 秒（離すまで入らない）")); }
 		else if (TestStep == 4 && T >= 9.4f) { Mark(TEXT("離して押し直して 1 秒（透明が入る = 待ちの 3 秒は付かない）")); }
-		else if (TestStep == 5 && T >= 11.f) { PutAll(); J->Sk.Ult = 100.f; J->Sk.PulseReadyAt = 0.f; J->Sk.EN = 100.f; Mark(TEXT("置き直した・奥の手と E の再使用を満に（右クリックは離している）")); }
-		else if (TestStep == 6 && T >= 12.6f) { Mark(TEXT("F を押した後（ミラージュの透明）")); }
-		else if (TestStep == 7 && T >= 13.5f) { J->Sk.PulseReadyAt = 0.f; Mark(TEXT("ミラージュの透明の間に E を押した後（解けない）")); }
-		else if (TestStep == 8 && T >= 14.8f) { Mark(TEXT("ミラージュの間に右クリックも押して 0.8 秒")); }
-		else if (TestStep == 9 && T >= 15.5f) { Mark(TEXT("両方の透明の間に E を押した後（右クリックの透明だけ解ける・欄は立ったまま）")); }
-		else if (TestStep == 10 && T >= 18.6f) { Mark(TEXT("ミラージュが切れた後（欄が下りる）")); }
-		else if (TestStep == 11 && T >= 19.f) { Mark(TEXT("台本の終わり")); }
+		else if (TestStep == 5 && T >= 9.9f) { Mark(TEXT("透明の間に、再使用の待ちの E を押した後（出ない E では解けない）")); }
+		else if (TestStep == 6 && T >= 11.f) { PutAll(); J->Sk.Ult = 100.f; J->Sk.PulseReadyAt = 0.f; J->Sk.EN = 100.f; Mark(TEXT("置き直した・奥の手と E の再使用を満に（右クリックは離している）")); }
+		else if (TestStep == 7 && T >= 12.6f) { Mark(TEXT("F を押した後（ミラージュの透明）")); }
+		else if (TestStep == 8 && T >= 13.5f) { J->Sk.PulseReadyAt = 0.f; Mark(TEXT("ミラージュの透明の間に E を押した後（解けない）")); }
+		else if (TestStep == 9 && T >= 14.8f) { Mark(TEXT("ミラージュの間に右クリックも押して 0.8 秒")); }
+		else if (TestStep == 10 && T >= 15.5f) { Mark(TEXT("両方の透明の間に E を押した後（右クリックの透明だけ解ける・欄は立ったまま）")); }
+		else if (TestStep == 11 && T >= 18.6f) { Mark(TEXT("ミラージュが切れた後（欄が下りる）")); }
+		else if (TestStep == 12 && T >= 19.f) { Mark(TEXT("台本の終わり")); }
 		J->Move->bSkillAlt = (T >= 4.f && T < 7.9f) || (T >= 8.4f && T < 10.f) || (T >= 14.f && T < 16.f);
-		J->Move->bSkillE = (T >= 6.f && T < 6.1f) || (T >= 13.f && T < 13.1f) || (T >= 15.f && T < 15.1f);
+		J->Move->bSkillE = (T >= 6.f && T < 6.1f) || (T >= 9.6f && T < 9.7f) || (T >= 13.f && T < 13.1f) || (T >= 15.f && T < 15.1f);
 		J->Move->bSkillF = (T >= 12.f && T < 12.1f);
 		J->Move->bSkillQ = false;
 		J->Move->bFire = false;

@@ -61,7 +61,7 @@ public:
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> TabRows;     // 🔴 docs/78 §5k-3: 試合中の得点表（全員・人ごと = 分身の行は無い）= 撃破・アシスト・被撃破だけ（ほかの欄は 0 = 敵へ配らない。xgear.CCTabAll 1 = 陰性対照）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> FinalRows;   // 🔴 監査 段 6 B-1: リザルトの個人の表（試合の終わりに 1 回・分身は入れない）
 	UPROPERTY(Replicated) TArray<FXGearCCField> Fields;    // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）
-	UPROPERTY(Replicated) uint8 Rule5t = 0;                // 🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot）の写し。書くのは規則だけ・手元の見え（スコープ・4 枠目・透明の見え）が読む
+	UPROPERTY(Replicated) uint8 Rule5t = 0;                // 🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot / 16 進む壁が自陣の拠点の中も押す / 32 透明のジャマーが E を使うと解ける = docs/78 §5z-4 ③・既定 47）の写し。書くのは規則だけ・手元の見え（スコープ・4 枠目・透明の見え）が読む
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	float Now() const { return GetServerWorldTimeSeconds(); }

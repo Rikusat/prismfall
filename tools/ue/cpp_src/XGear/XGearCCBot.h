@@ -189,7 +189,7 @@ namespace XGearCCBot
 		bool bWallVert = false, bWallAlt = false;
 		bool bHoldAlt = false;                  // 🔴 §5t: 右クリックを押し続ける（スコープ・バリア・透明）
 		float AltDropT = 0.f;                   // 🔴 docs/78 §5z-4 ③: 透明から E を使った後、右クリックを離している残り秒
-		int32 NPulseHeld = 0, NPulseFromCloak = 0;   // 計器（§5z-4 ③）: 逃げの透明の間に E を控えた回り（押せた条件が揃っていた決めの回数）・透明から E を押した回数
+		int32 NPulseHeld = 0, NPulseFromCloak = 0, NPulseHeldUlt = 0;   // 計器（§5z-4 ③）: 逃げの透明の間に E を控えた回り（押せた条件が揃っていた決めの回数）・透明から E を押した回数
 		int32 AltPhase = 0;                     // 🔴 §5t: サポートの道 = 1 向けている
 		float AltT = 0.f, AltCdT = 0.f, AltYaw = 0.f;
 		FVector2D WallAt = FVector2D::ZeroVector;

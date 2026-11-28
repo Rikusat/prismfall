@@ -748,6 +748,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			{
 				K.bCloakOn = false; K.bAltOn = false; K.bAltNeedRelease = true;
 				++K.CloakBreaksPulse; ++CloakPulseBreaks;
+				{ const float Ul = XGearCCCfg::AltP(TEXT("CloakUseLockSec"), Alt::CloakUseLockSec); if (Ul > 0.f) { K.CloakLockUntil = FMath::Max(K.CloakLockUntil, Now() + Ul); } }
 				if (Now() >= K.MirageCloakUntil) { P->AltBits &= ~uint8(1); }
 				if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（E を使った）%s"), T, *P->GetName(), Now() < K.MirageCloakUntil ? TEXT("・ミラージュの透明は残る") : TEXT("")); }
 			}

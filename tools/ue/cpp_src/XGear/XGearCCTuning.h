@@ -133,6 +133,7 @@ namespace XGearCC
 		// ジャマー: 押している間 透明
 		constexpr float CloakEnPerSec = 14.f;      // 満から 約 7 秒
 		constexpr float CloakHitLockSec = 3.f;     // 攻撃を受けると 3 秒は透明になれない（Ric）
+		constexpr float CloakUseLockSec = 0.f;     // 🔴 docs/78 §5z-4 ③: 撃って・E を使って透明が解けた後、透明になれない秒（既定 0 = 離して押し直せばすぐ入る。監査 = 人は約 2 回りで入り直せる → Ric の判定・xgear.CC5tP "CloakUseLockSec=1" で試せる）
 		constexpr float CloakRevealM = 4.f;        // bot の目: この内なら透明でも気付く（ぶつかる距離 = 人も機体の押し合いで分かる）
 		// ジャマーの強化（Ric「この強化により現在の差は埋められると思います」）
 		constexpr float CloneShotK = 0.5f;         // 分身の弾 = 本物のダメージ × 0.5（0.35 → 0.5 = ジャマーのダメージ 9.0k → 11.0k / D・O ≈ 16k。半分 =「本物より弱い」がはっきり読める上限の推し）
