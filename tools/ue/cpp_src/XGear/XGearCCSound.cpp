@@ -129,6 +129,9 @@ static FAutoConsoleVariableRef CVarXGearCCSfxCapNeutral(TEXT("xgear.CCSfxCapNeut
 static int32 GXGearCCSfxCrystal = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxCrystal(TEXT("xgear.CCSfxCrystal"), GXGearCCSfxCrystal,
 	TEXT("β 音の第 3 段: 1 = 環境の粒（結晶の鳴り = まばらな一発・7〜16 秒ごと・口 3 と xgear.CCSfxAmb 1 の時）を鳴らす（既定）/ 0 = 鳴らさない"));
+static int32 GXGearCCSoundABAuto = 0;
+static FAutoConsoleVariableRef CVarXGearCCSoundABAuto(TEXT("xgear.CCSoundABAuto"), GXGearCCSoundABAuto,
+	TEXT("β 音の聴き比べ 6 の確かめ（CC の録音のラン用）: 1 = 鍵を待たずに次の組へ（全部の組を続けて鳴らす = 録音で全部が鳴ったかを数える）/ 0 = 1 組ずつ鍵を待つ（既定 = Ric が聴く形）"));
 static int32 GXGearCCSoundABAutoOff = 1;
 static FAutoConsoleVariableRef CVarXGearCCSoundABAutoOff(TEXT("xgear.CCSoundABAutoOff"), GXGearCCSoundABAutoOff,
 	TEXT("β 音の聴き比べ（Ric 2026-11-29 = 確認部屋で xgear.CCSoundAB を入れたまま試合へ移ると試合が無音になった）: 1 = 世界が替わった（2 つ目からの受け口）ら聴き比べを切る（既定）/ 0 = 切らない（前の作り）"));
@@ -1095,6 +1098,11 @@ namespace
 				GABNext = Now + 0.7;
 			}
 			GABPhase = 2;
+		}
+		else if (GXGearCCSoundABAuto != 0)
+		{
+			GABPhase = 0; ++GABIdx;   // 確かめのラン = 鍵を待たずに次の組へ
+			if (GABIdx >= N) { Caption(TEXT("S3S 聴き比べ おわり（xgear.CCSoundAB 0 で止める）"), 4.f); GABIdx = N; }
 		}
 		else { GABNext = Now + 1.0e9; }   // 1 組ずつ = 次は鍵（PageDown 次・PageUp 前・End もう一度・Home 最初）
 	}
