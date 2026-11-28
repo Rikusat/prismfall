@@ -68,7 +68,10 @@
                          → py -3 -X utf8 tools/audio/xgear_sfx_recstat2.py <ログ> <録音> --log2 C:/xgear_tools/meas/sfx_m8.log --wav2 C:/UE/XGear5/Saved/XGearAuto/sfx_rec_20261128_110018.wav --md …
 ```
 
-- 計器の自己検査: `xgear_sfx_weight.py --selftest`・`xgear_sfx_judge2.py --selftest`。
+- 計器の自己検査: `xgear_sfx_weight.py --selftest`・`xgear_sfx_judge2.py --selftest`・`xgear_sfx_burst2.py --selftest`。
+- 🔴 **連射の始めと終わりを重ねた谷**（第 2 ラウンドで足した・W8 の線を唸り + 弾・尾 + 撃ち直しの列に当てる = 判定の道具 judge2 の W8 は弾だけ）: `py -3 -X utf8 tools/audio/xgear_sfx_burst2.py --tail-cut 0.04 --md <ラウンド>/burst.md`（rc 2 = 線を割った）。
+- **尾の消しを UE の録音で**: 同じ設定の 150 秒を 2 本（`xgear.CCSfxTailCut 0.04` / `0`・`xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCSoundLog 1, xgear.CCSfxRec 130`）→ `py -3 -X utf8 tools/audio/xgear_sfx_tailcut2.py <消す.log> <消す.wav> <消さない.log> <消さない.wav>`（各ランの中で撃ち直しの谷 ↔ 対照の谷。🔴 2 本の差では読まない = 実時間のランは同じ種でも同じに進まない）。
+- **ラウンドの表**: `py -3 -X utf8 tools/audio/xgear_sfx_rounds2.py`（→ `rounds.md`・生の平均と「第 2 段 − 第 1 段」の差の両方・横ばい = 上がりも下がりも 0.3 未満・割れたらもう 1 ラウンド）。
 - WAV は git の外（`assets/audio/**/*.wav`）。作り直し = 手順 1 → 2（Lumina の 1 層の控え `assets/audio/cc/cache2/` が無ければ書き出し直す = 数分）。陽性対照の録音 = `xgear_sfx_raw.py --dest assets/audio/cc/ref2 <id…>`（id は `DIAG.md` と `xgear_sfx_packet2.py`）。
 - 設計役が使った作業の台（候補の探し・C8 の確かめ・報告の表）= `tools/look/beta/sfx2/work/scratch/`（Temp の scratchpad の写し・道具ではない = 参考）。strike の報告の表 = `work/scratch/strike_w/mkreport.py` → `work/scratch/save_strike.py`（パスは Temp を指している = 使う時は直す）。
 - 設計役への手引き = `DESIGN_BRIEF.md`・批評役への手引き = `CRITIC_BRIEF.md`。
