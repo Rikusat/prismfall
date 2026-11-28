@@ -187,8 +187,8 @@ def lowband(x):
     return W.band(x, FS, None, 300)[pad:pad + len(x)]
 
 
-def analyse(evs, endg, bank):
-    mix, routine, by_name, contribs, skipped, parts = mixdown(evs, endg, bank)
+def analyse(evs, endg, bank, duck=0.4):
+    mix, routine, by_name, contribs, skipped, parts = mixdown(evs, endg, bank, duck=duck)
     n = len(mix)
     rows = []
     spans = [(e["name"], s, s + ln) for e, s, ln in contribs]
@@ -241,6 +241,7 @@ def main():
     ap.add_argument("--md", default="")
     ap.add_argument("--json", default="")
     ap.add_argument("--no-new-events", action="store_true")
+    ap.add_argument("--duck2", type=float, default=0.35, help="第 2 段の混ぜで、大事な音が鳴った間 ほかを下げる倍率（UE の xgear.CCSfxDuck2 の既定 0.35・第 1 段は 0.4 のまま）")
     a = ap.parse_args()
     evs, endg = load_events(a.log)
     if not evs:
@@ -248,7 +249,7 @@ def main():
         return 1
     add = [] if a.no_new_events else new_events(evs)
     r1 = analyse(evs, endg, Bank(1))
-    r2 = analyse(sorted(evs + add, key=lambda e: e["t"]), endg, Bank(2))
+    r2 = analyse(sorted(evs + add, key=lambda e: e["t"]), endg, Bank(2), duck=a.duck2)   # 第 2 段の口の下げる量（UE の xgear.CCSfxDuck2）
     imp_p = os.path.join(D2, "impact.wav")
     if not os.path.isfile(imp_p):
         imp_p = os.path.join(D1, "impact.wav")
@@ -260,6 +261,7 @@ def main():
     L = ["## W11・W12 — 同じ出来事の列の混ぜ直し（%s）" % os.path.basename(a.log), "",
          "- 出来事 %d 回（第 2 段は + 列から作った %d 回 = %s）・大事な音の窓 %d・第 2 段の資産が無くて第 1 段へ落ちた音 %d 個（芯の外の音はこれが正しい）" % (
              r1["events"], len(add), "・".join("%s %d" % kv for kv in sorted(cnt.items())) or "足していない", r1["imp"], len(r2["fell"])), "",
+         "- 大事な音が鳴った間 ほかを下げる倍率 = 第 1 段 0.40（xgear.CCSfxDuck）・第 2 段 %.2f（xgear.CCSfxDuck2）× 0.5 秒" % a.duck2, "",
          "| 測り | 第 1 段 | 第 2 段 | 線 | 判定 |", "|---|---:|---:|---|---|"]
     o1, o2 = pct(r1["old_ok"], r1["imp"]), pct(r2["old_ok"], r2["imp"])
     n1, n2 = pct(r1["new_ok"], r1["new_n"]), pct(r2["new_ok"], r2["new_n"])

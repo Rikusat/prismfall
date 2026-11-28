@@ -192,7 +192,7 @@ def main():
         import xgear_sfx_remix2 as X
         evs, endg = X.load_events(a.match_log)
         r1 = X.analyse(evs, endg, X.Bank(1))
-        r2 = X.analyse(sorted(evs + X.new_events(evs), key=lambda e: e["t"]), endg, X.Bank(2))
+        r2 = X.analyse(sorted(evs + X.new_events(evs), key=lambda e: e["t"]), endg, X.Bank(2), duck=0.35)   # 第 2 段の口の下げる量（xgear.CCSfxDuck2）
         L += ["## 試合 1 本（8 分・同じ出来事の列）を組ごとの音で混ぜ直した（CRITERIA2 W11・W12）", "",
               "| 測り | 組 %s | 組 %s |" % (lab["s1"], lab["s2"]), "|---|---:|---:|",
               "| 出来事の数 | %d | %d |" % (r1["events"], r2["events"]),

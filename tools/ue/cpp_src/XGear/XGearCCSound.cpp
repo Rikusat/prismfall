@@ -75,6 +75,13 @@ static FAutoConsoleVariableRef CVarXGearCCSfxCapTickRise(TEXT("xgear.CCSfxCapTic
 float XGearCCSound::CapTickRise() { return GXGearCCSfxCapTickRise; }
 float XGearCCSound::BoostGap() { return GXGearCCSfxBoostGap; }
 static float GXGearCCSfxDuck = 0.4f;
+// 🔴 音の第 2 段（2026-11-28・批評 第 1 ラウンドの直しの後の W11）: 第 2 段の口（xgear.CCSfxSet 2）の時の下げる量。いつもの音を重くした分、大事な音の窓で ほかを少し深く下げる
+//    （m8 の同じ出来事の列で 137 / 138 → 138 / 138 = 落ちていた 1 窓〔被弾 +2.2 dB・相手は撃破 36%〕が通る）。口 1・0 は前のまま xgear.CCSfxDuck（0.4）
+static float GXGearCCSfxDuck2 = 0.35f;
+static FAutoConsoleVariableRef CVarXGearCCSfxDuck2(TEXT("xgear.CCSfxDuck2"), GXGearCCSfxDuck2,
+	TEXT("β 音の第 2 段: 第 2 段の口（xgear.CCSfxSet 2）の時、大事な音が鳴った間 ほか全部を下げる倍率。既定 0.35（口 1・0 は xgear.CCSfxDuck 0.4 のまま）・0.4 = 第 1 段と同じ"));
+static int32 GXGearCCSfxSetForDuck() { return GXGearCCSfxSet; }
+static float XGearCCSfxDuckNow() { return (GXGearCCSfxSetForDuck() == 2) ? GXGearCCSfxDuck2 : GXGearCCSfxDuck; }
 static FAutoConsoleVariableRef CVarXGearCCSfxDuck(TEXT("xgear.CCSfxDuck"), GXGearCCSfxDuck,
 	TEXT("β 音（C7 = 大事な音が埋もれない）: 大事な音（自分の被弾・敵の奥の手・倒された・拠点を取られた）が鳴った間、ほか全部の組をこの倍率に（1 = 下げない = 前の作り）。既定 0.4"));
 static float GXGearCCSfxDuckSec = 0.5f;
@@ -303,7 +310,7 @@ namespace
 		USoundMix* Mx = NewObject<USoundMix>(S, TEXT("CCSfxDuck"));
 		FSoundClassAdjuster Adj;
 		Adj.SoundClassObject = S->ClassRest;
-		Adj.VolumeAdjuster = FMath::Clamp(GXGearCCSfxDuck, 0.f, 1.f);
+		Adj.VolumeAdjuster = FMath::Clamp(XGearCCSfxDuckNow(), 0.f, 1.f);
 		Mx->SoundClassEffects.Add(Adj);
 		Mx->FadeInTime = 0.02f;
 		Mx->FadeOutTime = 0.25f;
@@ -482,12 +489,12 @@ namespace
 		if (bUse2) { ++GCount2[i]; ++GVarPlays[FMath::Clamp(Var2, 0, MaxVar - 1)]; }
 		else if (bWant2) { ++GCountFall[i]; }   // 口 2 で第 2 段の資産が無い = 第 1 段へ落ちた
 		// 🔴 C7: 大事な音（近い物）= ほか全部の組を下げる（SoundMix・鳴っている途中の音にも効く）。お手本の「山の前後で下地が沈む」と同じ向き
-		if (T.bImp && GXGearCCSfxDuck < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
+		if (T.bImp && XGearCCSfxDuckNow() < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
 		{
 			GDuckUntil = FMath::Max(GDuckUntil, Now + FMath::Max(0.05f, GXGearCCSfxDuckSec));
 			if (!S->bDuckPushed)
 			{
-				if (S->DuckMix->SoundClassEffects.Num() > 0) { S->DuckMix->SoundClassEffects[0].VolumeAdjuster = FMath::Clamp(GXGearCCSfxDuck, 0.f, 1.f); }
+				if (S->DuckMix->SoundClassEffects.Num() > 0) { S->DuckMix->SoundClassEffects[0].VolumeAdjuster = FMath::Clamp(XGearCCSfxDuckNow(), 0.f, 1.f); }
 				UGameplayStatics::PushSoundMixModifier(W, S->DuckMix);
 				S->bDuckPushed = true;
 				++GDucks;
@@ -1021,7 +1028,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 	       Why, GXGearCCSfxSet, IsNew() ? TEXT("新") : TEXT("前"), Tot, Kinds, NShow, TotOld, KindsOld, OldCount,
 	       S ? S->NumLoaded : 0, NSnd1, S ? S->NumMissing : 0, GMissingPlays, S ? S->LoadMs : 0.0,
 	       GMaxVoices, GXGearCCSfxMaxVoices, GDropped, GCulled, GDelayed, GLoopStarts, GOldNone, GABMuted, GNoSink, GServer, GOtherShots);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 大事な音で ほか全部を下げた %d 回（xgear.CCSfxDuck %.2f × %.2f 秒・音量 ≥ %.2f）"), Why, GDucks, GXGearCCSfxDuck, GXGearCCSfxDuckSec, GXGearCCSfxDuckMin);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 大事な音で ほか全部を下げた %d 回（下げる倍率 %.2f〔口 2 = xgear.CCSfxDuck2・口 1 / 0 = xgear.CCSfxDuck〕× %.2f 秒・音量 ≥ %.2f）"), Why, GDucks, XGearCCSfxDuckNow(), GXGearCCSfxDuckSec, GXGearCCSfxDuckMin);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 同じ原因で鳴らさなかった被弾 %d 回（近い敵の奥の手から xgear.CCSfxHitMerge %.2f 秒の内）"), Why, GMerged, GXGearCCSfxHitMerge);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 新しい音ごと｜%s"), Why, *Rows);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 前の音ごと｜%s ｜ 前の合成の最大振幅｜%s"), Why, *RowsOld, *Peaks);

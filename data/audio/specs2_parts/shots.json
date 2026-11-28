@@ -17,7 +17,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "砲の録音を芯に: 装甲車の砲の低い発砲と車体の鳴り + 47 Hz の胴 + 150 Hz の叩き + 装甲の板が鳴る録音（機体の金属・自作の鳴りは使わない）+ 発砲の息 + 短い部屋",
+     "intent": "砲の録音を芯に: 装甲車の砲の低い発砲と車体の鳴り + 47 Hz の胴 + 90〜330 Hz の雑音の打ち（線でない胴）+ 装甲の板が鳴る録音（機体の金属・自作の鳴りは使わない）+ 発砲の息 + 短い部屋",
      "layers": [
       {
        "role": "core",
@@ -31,9 +31,10 @@
         380
        ],
        "hold_ms": 25,
-       "decay_ms": 80,
-       "gain_db": -7.5,
-       "fade_out_ms": 40
+       "decay_ms": 88,
+       "gain_db": -2.25,
+       "fade_out_ms": 40,
+       "lpf": 4000
       },
       {
        "role": "body",
@@ -41,27 +42,26 @@
        "f0": 47,
        "f1": 43,
        "glide_ms": 60,
-       "decay_ms": 45,
+       "decay_ms": 52,
        "len_ms": 300,
        "h2": 0.5,
        "h3": 0.3,
        "drive": 1.0,
-       "gain_db": -12.0,
+       "gain_db": -11.7,
        "fade_out_ms": 30
       },
       {
        "role": "body",
-       "syn": "sub",
-       "f0": 150,
-       "f1": 141,
-       "glide_ms": 40,
-       "decay_ms": 45,
+       "syn": "noise",
+       "band": [
+        90,
+        330
+       ],
+       "attack_ms": 2,
+       "decay_ms": 52,
        "len_ms": 240,
-       "h2": 0.5,
-       "h3": 0.2,
-       "drive": 0.8,
-       "gain_db": -22.0,
-       "fade_out_ms": 30
+       "fade_out_ms": 30,
+       "gain_db": -13.5
       },
       {
        "role": "top",
@@ -71,9 +71,10 @@
         340
        ],
        "hpf": 180,
-       "decay_ms": 90,
+       "decay_ms": 104,
        "fade_out_ms": 50,
-       "gain_db": -12.0
+       "gain_db": -12.0,
+       "lpf": 2600
       },
       {
        "role": "top",
@@ -82,24 +83,28 @@
         1400,
         5200
        ],
-       "decay_ms": 40,
+       "decay_ms": 52.0,
        "len_ms": 160,
-       "gain_db": -20.0,
+       "gain_db": -14.93,
        "fade_out_ms": 30
       }
      ],
      "room": {
-      "t60_ms": 240,
-      "wet_db": -13.5,
+      "t60_ms": 290.0,
+      "wet_db": -10.5,
       "pre_ms": 10,
       "hpf": 320,
       "lpf": 4200
      },
      "bus": {
-      "harm_db": -11.75,
+      "harm_db": -17.75,
       "len_ms": 400,
       "gate_tail_ms": 60,
-      "drive": 0
+      "drive": 0,
+      "high_shelf": [
+       2400,
+       -3.0
+      ]
      }
     },
     "B": {
@@ -292,7 +297,7 @@
    "pick": "A",
    "cands": {
     "A": {
-     "intent": "ライフルの録音を芯に: 鋭い割れ + 58→50 Hz に沈む胴 + 176 Hz の叩き + 金床の録音の鳴り（金属の鳴りの主）+ 頭だけの短い鳴り（830 Hz・45 ms で減る）",
+     "intent": "ライフルの録音を芯に: 鋭い割れ + 鉄の蓋が閉まる録音の低い打ち（機体の金属の胴・自作の正弦波の胴は使わない）+ 金床の録音の鳴り + 頭だけの短い鳴り（830 Hz）",
      "layers": [
       {
        "role": "core",
@@ -305,38 +310,22 @@
         0,
         320
        ],
-       "hold_ms": 14,
-       "decay_ms": 75,
-       "gain_db": -11.0,
+       "hold_ms": 45,
+       "decay_ms": 88,
+       "gain_db": -6.05,
        "fade_out_ms": 40
       },
       {
        "role": "body",
-       "syn": "sub",
-       "f0": 58,
-       "f1": 50,
-       "glide_ms": 80,
-       "decay_ms": 45,
-       "len_ms": 260,
-       "h2": 0.45,
-       "h3": 0.25,
-       "drive": 0.8,
-       "gain_db": -18.25,
-       "fade_out_ms": 30
-      },
-      {
-       "role": "body",
-       "syn": "sub",
-       "f0": 176,
-       "f1": 168,
-       "glide_ms": 30,
-       "decay_ms": 25,
-       "len_ms": 200,
-       "h2": 0.4,
-       "h3": 0.2,
-       "drive": 0.6,
-       "gain_db": -15.75,
-       "fade_out_ms": 25
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        8,
+        260
+       ],
+       "lpf": 320,
+       "decay_ms": 60.5,
+       "fade_out_ms": 30,
+       "gain_db": -1.2
       },
       {
        "role": "top",
@@ -345,9 +334,9 @@
         0,
         280
        ],
-       "hpf": 700,
-       "decay_ms": 70,
-       "gain_db": -15.0,
+       "hpf": 900,
+       "decay_ms": 105,
+       "gain_db": -10.75,
        "fade_out_ms": 40
       },
       {
@@ -360,16 +349,16 @@
         5.4,
         8.93
        ],
-       "decay_ms": 40,
+       "decay_ms": 55.0,
        "len_ms": 220,
        "spread": 0.02,
-       "gain_db": -20.0,
+       "gain_db": -12.97,
        "fade_out_ms": 50
       }
      ],
      "room": {
-      "t60_ms": 180,
-      "wet_db": -16.0,
+      "t60_ms": 300,
+      "wet_db": -5.0,
       "pre_ms": 9,
       "hpf": 380,
       "lpf": 5000
@@ -378,7 +367,7 @@
       "harm_db": -19.25,
       "len_ms": 340,
       "gate_tail_ms": 50,
-      "drive": 0.4
+      "drive": 0.8
      }
     },
     "B": {
@@ -586,21 +575,9 @@
         140
        ],
        "hold_ms": 8,
-       "decay_ms": 38,
-       "gain_db": -11.01,
+       "decay_ms": 44,
+       "gain_db": -9.38,
        "fade_out_ms": 30
-      },
-      {
-       "role": "body",
-       "syn": "sub",
-       "f0": 64,
-       "f1": 58,
-       "glide_ms": 30,
-       "decay_ms": 19,
-       "len_ms": 110,
-       "h2": 0.3,
-       "drive": 0.5,
-       "gain_db": -14.0
       },
       {
        "role": "body",
@@ -613,7 +590,19 @@
        "h2": 0.5,
        "h3": 0.25,
        "drive": 0.8,
-       "gain_db": -18.5
+       "gain_db": -17.0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 64,
+       "f1": 58,
+       "glide_ms": 30,
+       "decay_ms": 19,
+       "len_ms": 110,
+       "h2": 0.3,
+       "drive": 0.5,
+       "gain_db": -10.25
       },
       {
        "role": "top",
@@ -624,7 +613,7 @@
        ],
        "hpf": 1500,
        "fade_out_ms": 15,
-       "gain_db": -10.0
+       "gain_db": -15.75
       },
       {
        "role": "top",
@@ -634,8 +623,8 @@
         110
        ],
        "hpf": 2000,
-       "decay_ms": 40,
-       "gain_db": -13.0,
+       "decay_ms": 55.0,
+       "gain_db": -6.25,
        "fade_out_ms": 25
       },
       {
@@ -646,24 +635,24 @@
         2600,
         8500
        ],
-       "decay_ms": 45,
+       "decay_ms": 69.5,
        "len_ms": 110,
-       "gain_db": -12.0,
+       "gain_db": -11.0,
        "fade_out_ms": 25
       }
      ],
      "room": {
-      "t60_ms": 200,
-      "wet_db": -10.75,
+      "t60_ms": 260,
+      "wet_db": -6.25,
       "pre_ms": 6,
       "hpf": 400,
       "lpf": 5500
      },
      "bus": {
-      "harm_db": -14.75,
+      "harm_db": -16.25,
       "len_ms": 190,
       "gate_tail_ms": 40,
-      "drive": 0
+      "drive": 0.8
      }
     },
     "B": {
@@ -864,8 +853,8 @@
         120
        ],
        "hold_ms": 6,
-       "decay_ms": 30,
-       "gain_db": -5.75,
+       "decay_ms": 34,
+       "gain_db": -4.25,
        "fade_out_ms": 25
       },
       {
@@ -879,7 +868,7 @@
        "h2": 0.4,
        "h3": 0.2,
        "drive": 0.5,
-       "gain_db": -19.47
+       "gain_db": -14.52
       },
       {
        "role": "top",
@@ -905,8 +894,8 @@
         90
        ],
        "hpf": 1600,
-       "decay_ms": 22.5,
-       "gain_db": -12.5,
+       "decay_ms": 12.0,
+       "gain_db": -14.0,
        "fade_out_ms": 20
       },
       {
@@ -917,21 +906,21 @@
         3500,
         10000
        ],
-       "decay_ms": 30,
+       "decay_ms": 26,
        "len_ms": 130,
-       "gain_db": -18.0,
+       "gain_db": -8.55,
        "fade_out_ms": 20
       }
      ],
      "room": {
-      "t60_ms": 160,
+      "t60_ms": 200,
       "wet_db": -20.25,
       "pre_ms": 6,
       "hpf": 500,
       "lpf": 7000
      },
      "bus": {
-      "harm_db": -8.0,
+      "harm_db": -3.5,
       "len_ms": 170,
       "gate_tail_ms": 40,
       "drive": 0
@@ -1485,8 +1474,8 @@
         120
        ],
        "pitch_st": 4.0,
-       "decay_ms": 11.0,
-       "gain_db": -8.0
+       "decay_ms": 8.0,
+       "gain_db": -4.25
       },
       {
        "role": "body",
@@ -1846,7 +1835,7 @@
         280
        ],
        "fade_in_ms": 15,
-       "gain_db": -13.75
+       "gain_db": -17.5
       },
       {
        "role": "top",
@@ -1856,7 +1845,7 @@
        "len_ms": 280,
        "curve": 1.2,
        "amp": "up",
-       "gain_db": -15.0
+       "gain_db": -16.5
       },
       {
        "role": "body",
@@ -2031,7 +2020,7 @@
         500
        ],
        "decay_ms": 235.0,
-       "gain_db": -7.75,
+       "gain_db": -9.25,
        "fade_out_ms": 60
       },
       {
@@ -2062,19 +2051,19 @@
        ],
        "decay_ms": 105.0,
        "len_ms": 400,
-       "gain_db": -7.34,
+       "gain_db": -5.84,
        "fade_out_ms": 60
       }
      ],
      "room": {
-      "t60_ms": 170.0,
-      "wet_db": -12.5,
+      "t60_ms": 80.0,
+      "wet_db": -14.0,
       "pre_ms": 8,
       "hpf": 450,
       "lpf": 5500
      },
      "bus": {
-      "harm_db": -7.5,
+      "harm_db": -9.0,
       "len_ms": 420,
       "gate_tail_ms": 60,
       "drive": 0
