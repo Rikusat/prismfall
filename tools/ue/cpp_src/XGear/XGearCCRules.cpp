@@ -901,7 +901,7 @@ void UXGearCCRules::TickTest()
 			       J->Sk.EN, FMath::Max(0.f, J->Sk.PulseReadyAt - Now()), float(FVector::Dist2D(J->GetActorLocation(), E1->GetActorLocation())) / 100.f);
 			++TestStep;
 		};
-		auto PutAll = [&]() { Put(J, 14.f, 0.f, 180.f); Put(E1, 4.f, 6.f, 0.f); if (Human) { Put(Human, 26.f, -8.f, 180.f); } for (AXGearCCPawn* P : A) { if (P != E1) { Put(P, -30.f, 20.f, 0.f); } } for (AXGearCCPawn* P : B) { if (P != J) { Put(P, 30.f, 20.f, 180.f); } } };
+		auto PutAll = [&]() { Put(J, 14.f, 0.f, 180.f); Put(E1, 4.f, 6.f, 0.f); if (Human) { Put(Human, -30.f, -20.f, 0.f); } for (AXGearCCPawn* P : A) { if (P != E1) { Put(P, -30.f, 20.f, 0.f); } } for (AXGearCCPawn* P : B) { if (P != J) { Put(P, 30.f, 20.f, 180.f); } } };
 		if (TestStep == 0 && T >= 3.f) { PutAll(); J->Sk.EN = 100.f; J->Sk.PulseReadyAt = 0.f; J->Sk.CloakLockUntil = 0.f; Mark(TEXT("置いた")); }
 		else if (TestStep == 1 && T >= 5.f) { Mark(TEXT("右クリックを押して 1 秒（透明が入っている）")); }
 		else if (TestStep == 2 && T >= 6.5f) { Mark(TEXT("透明の間に E を押した後（押したまま）")); }
