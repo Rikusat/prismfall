@@ -41,6 +41,10 @@ for name, ops in mods.items():
                 c["bus"][key] = val
         elif where == "room":
             c.setdefault("room", {})[key] = val
+        elif where == "post":
+            if c.get("post") is None:
+                c["post"] = {}
+            c["post"][key] = val
         elif where == "+":
             c["layers"].append(val)
         elif where == "-":
@@ -89,7 +93,7 @@ for c in J1.get("c8", []):
     print("   判定1 C8 🔴 %s" % (c,))
 import numpy as np  # noqa: E402
 import xgear_sfx_analyze as A  # noqa: E402
-PAIRS = [("hit_dealt", "shot_assault"), ("hit_surface", "hit_dealt"), ("hit_taken", "shot_defender"), ("anchor_field", "recovery_field"), ("impact", "mirage"),
+PAIRS = [("impact", "anchor_field"), ("mirage", "recovery_field"), ("hit_dealt", "hit_taken"), ("hit_dealt", "shot_assault"), ("hit_surface", "hit_dealt"), ("hit_taken", "shot_defender"), ("anchor_field", "recovery_field"), ("impact", "mirage"),
          ("impact", "recovery_field"), ("anchor_field", "mirage"), ("jam_pulse", "crystal_grow"), ("shot_defender", "shot_operator"), ("kill", "killed")]
 def _sim(d, x, z):
     yx, fx = A.load(os.path.join(d, x + ".wav")); yz, fz = A.load(os.path.join(d, z + ".wav"))

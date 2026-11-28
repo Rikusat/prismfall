@@ -101,9 +101,21 @@ static FAutoConsoleVariableRef CVarXGearCCSfxSpinGap(TEXT("xgear.CCSfxSpinGap"),
 static float GXGearCCSfxTailK = 1.6f;
 static FAutoConsoleVariableRef CVarXGearCCSfxTailK(TEXT("xgear.CCSfxTailK"), GXGearCCSfxTailK,
 	TEXT("β 音の第 2 段: 撃ち終わりの放電の尾 = 連射が 3 発以上続いた後、最後の弾から「この数 × 武器の表の撃つ間隔」の間 撃っていなければ 1 回鳴らす（アサルト 0.20 秒・サポート 0.27 秒）。既定 1.6"));
-static float GXGearCCSfxSurfGap = 0.125f;   // 批評 第 1 ラウンドの役 B: 0.07 秒 = 14 発/秒は多い → 発砲（アサルト 8 発/秒）と同じ間へ（前 = 0.07）
+static float GXGearCCSfxSurfGap = 0.25f;   // 批評 第 1 ラウンドの役 B: 0.07 → 0.125 秒 / 敵対役 2-7（8 発/秒の新しい層・連射 − 1 発 +2.2 LU = 線 +3 の際）: 2 発に 1 発 = 0.25 秒（前 0.125）
 static FAutoConsoleVariableRef CVarXGearCCSfxSurfGap(TEXT("xgear.CCSfxSurfGap"), GXGearCCSfxSurfGap,
-	TEXT("β 音の第 2 段: 面に当たった音（自機の見せ弾が機体でない面で止まった）= この秒に 1 回まで。既定 0.125（前 0.07）"));
+	TEXT("β 音の第 2 段: 面に当たった音（自機の見せ弾が機体でない面で止まった）= この秒に 1 回まで。既定 0.25（前 0.125・その前 0.07）"));
+static float GXGearCCSfxSpinAfterTail = 1.0f;   // 敵対役 2-1: 区切って撃つと「弾 → 尾 → 唸り → 弾」が 10 ms のすき間で続き、撃ち間に低音が休まない
+static FAutoConsoleVariableRef CVarXGearCCSfxSpinAfterTail(TEXT("xgear.CCSfxSpinAfterTail"), GXGearCCSfxSpinAfterTail,
+	TEXT("β 音の第 2 段: 撃ち終わりの放電の尾が鳴り始めてから この秒の内の撃ち始めには、溜めの唸りを鳴らさない。既定 1.0 / 0 = 前の形（唸りは前の弾から xgear.CCSfxSpinGap の後なら毎回）"));
+static float GXGearCCSfxHitYield = 0.15f;   // 敵対役 3-1・3-3: 被弾が先・敵の奥の手（近い）か倒されたが後 = 被弾の低音が大事な音の頭を覆う（今の xgear.CCSfxHitMerge は奥の手が先の時だけ）
+static FAutoConsoleVariableRef CVarXGearCCSfxHitYield(TEXT("xgear.CCSfxHitYield"), GXGearCCSfxHitYield,
+	TEXT("β 音の第 2 段: 被弾の音が鳴り始めてから この秒の内に、近くの敵の奥の手か倒された音が鳴ったら、被弾の音を 50 ms で消す（譲る）。既定 0.15 / 0 = 前の形"));
+static float GXGearCCSfxHitFast = 0.12f;   // 敵対役 2-3・2-4: 上限の速さ（被弾 12.5・当てた 16.7 発/秒）で 3 秒の大きさ − 1 発 = +4.3・+5.6 LU（線 +3）
+static FAutoConsoleVariableRef CVarXGearCCSfxHitFast(TEXT("xgear.CCSfxHitFast"), GXGearCCSfxHitFast,
+	TEXT("β 音の第 2 段: 被弾・当てたの音が、前の同じ音から この秒より短い間で続いたら xgear.CCSfxHitFastDb 下げる（CRITERIA2 の速さ 6・8 発/秒 = 0.167・0.125 秒には掛からない）。既定 0.12 / 0 = 前の形"));
+static float GXGearCCSfxHitFastDb = -3.f;
+static FAutoConsoleVariableRef CVarXGearCCSfxHitFastDb(TEXT("xgear.CCSfxHitFastDb"), GXGearCCSfxHitFastDb,
+	TEXT("β 音の第 2 段: xgear.CCSfxHitFast の下げる量 dB（既定 −3）"));
 static float GXGearCCSfxTailCut = 0.04f;   // 批評 第 2 ラウンドの役 B 11（xgear_sfx_burst2.py: 尾の始まりから 0.05 秒で撃ち直すと谷 15.4 dB = 線 14 の際 → 消すと 33.9 dB）
 static FAutoConsoleVariableRef CVarXGearCCSfxTailCut(TEXT("xgear.CCSfxTailCut"), GXGearCCSfxTailCut,
 	TEXT("β 音の第 2 段: 撃ち終わりの放電の尾が鳴っている間に自機が撃ち直したら、尾をこの秒で消す（撃ち直しの弾の谷を尾の低音で埋めない）。既定 0.04 / 0 = 消さない（前の形）"));
@@ -204,6 +216,11 @@ namespace
 	// 新しい出来事 3 つ（数 = 出来事として鳴らす口へ渡した回数。実際に鳴った数は音ごとの数）
 	int32 GEvSpin = 0, GEvTail = 0, GEvSurf = 0, GEvSurfGapSkip = 0, GEvTailClosed = 0, GEvOff = 0, GEvTailShort = 0;
 	int32 GEvTailCut = 0;                         // 撃ち直しで消した尾の数（xgear.CCSfxTailCut）
+	int32 GEvSpinAfterTail = 0;                   // 尾の後 xgear.CCSfxSpinAfterTail 秒の内で唸りを鳴らさなかった数
+	int32 GHitYield = 0, GHitFast = 0;            // 被弾を譲って消した数（xgear.CCSfxHitYield）・速い連打で下げた数（xgear.CCSfxHitFast）
+	double GTailStartT = -99.0;                   // 放電の尾が鳴り始めた時刻
+	TWeakObjectPtr<UAudioComponent> GHitTakenComp;   // いま鳴っている被弾の音（譲るときに消す）
+	double GHitTakenT = -99.0;
 	TWeakObjectPtr<UAudioComponent> GTailComp;    // いま鳴っている放電の尾（尾だけは握りの返る鳴らし方 = 撃ち直しで消せる）
 	int32 GTailCompId = -1;
 	double GSndShotLastT = -99.0;                 // 自機の最後の弾の時刻（手元の時計）
@@ -474,6 +491,11 @@ namespace
 		const float Pitch = (1.f + GRng.FRandRange(-PitchPct, PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
+		if ((i == int32(XGearCCSound::EId::HitTaken) || i == int32(XGearCCSound::EId::HitDealt)) && GXGearCCSfxHitFast > 0.f && Now - GLastPlay[i] < double(GXGearCCSfxHitFast))
+		{
+			Vj *= FMath::Pow(10.f, FMath::Min(0.f, GXGearCCSfxHitFastDb) / 20.f);   // 🔴 敵対役 2-3・2-4: 上限の速さの連打だけ（CRITERIA2 の速さには掛からない）
+			++GHitFast;
+		}
 		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain);
 		USoundConcurrency* C = S->Concs.IsValidIndex(i) ? S->Concs[i].Get() : nullptr;
 		if (GXGearCCSfxPan != 0 && At && Far > 0.f && S->PanAtt)
@@ -487,6 +509,13 @@ namespace
 			// 🔴 音の第 2 段: 放電の尾だけは握りを持つ（撃ち直しで xgear.CCSfxTailCut 秒で消す = NoteOwnShot）。鳴り方は PlaySound2D と同じ（2D・同じ音量・高さ・始め・同時の数の決まり）
 			GTailComp = UGameplayStatics::SpawnSound2D(W, Wv, Vol * Dg, Pitch, StartSec, C, false, true);
 			GTailCompId = i;
+			GTailStartT = Now;
+		}
+		else if (i == int32(XGearCCSound::EId::HitTaken))
+		{
+			// 🔴 音の第 2 段: 被弾も握りを持つ（後から来た近くの敵の奥の手・倒されたに譲る = xgear.CCSfxHitYield）。鳴り方は PlaySound2D と同じ
+			GHitTakenComp = UGameplayStatics::SpawnSound2D(W, Wv, Vol * Dg, Pitch, StartSec, C, false, true);
+			GHitTakenT = Now;
 		}
 		else
 		{
@@ -495,7 +524,22 @@ namespace
 		GActive.Add({ i, Now + FMath::Max(0.05, (double(Wv->Duration) - StartSec) / FMath::Max(0.5f, Pitch)), T.Pri });
 		GMaxVoices = FMath::Max(GMaxVoices, GActive.Num());
 		GLastPlay[i] = Now;
-		if (T.bImp && At && Dg >= 0.9f && i != int32(XGearCCSound::EId::HitTaken) && i != int32(XGearCCSound::EId::RayWarn)) { GLastNearUlt = Now; }   // 位置のある大事な音 = 他の機体の奥の手（自分の奥の手は 2D で鳴らす）
+		if (T.bImp && At && Dg >= 0.9f && i != int32(XGearCCSound::EId::HitTaken) && i != int32(XGearCCSound::EId::RayWarn)) { GLastNearUlt = Now; }
+		const bool bYieldTo = (T.bImp && At && Dg >= 0.9f && i != int32(XGearCCSound::EId::HitTaken) && i != int32(XGearCCSound::EId::RayWarn)) || i == int32(XGearCCSound::EId::Killed);
+		if (bYieldTo && GXGearCCSfxHitYield > 0.f && Now - GHitTakenT <= double(GXGearCCSfxHitYield))
+		{
+			if (UAudioComponent* HC = GHitTakenComp.Get())
+			{
+				if (HC->IsPlaying())
+				{
+					HC->FadeOut(0.05f, 0.f);   // 🔴 敵対役 3-1・3-3: 被弾が先に鳴った = 後から来た大事な音に譲る（今の合流の口の逆の順）
+					++GHitYield;
+					for (FActive& A : GActive) { if (A.Id == int32(XGearCCSound::EId::HitTaken) && A.End > Now) { A.End = Now + 0.05; } }
+					if (GXGearCCSoundLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f hit_taken 譲った（%s・被弾から %.3f 秒）"), Now, T.Name, Now - GHitTakenT); }
+				}
+			}
+			GHitTakenComp.Reset();
+		}   // 位置のある大事な音 = 他の機体の奥の手（自分の奥の手は 2D で鳴らす）
 		++GCount[i];
 		++GCountAsset[i];
 		if (bUse2) { ++GCount2[i]; ++GVarPlays[FMath::Clamp(Var2, 0, MaxVar - 1)]; }
@@ -943,7 +987,9 @@ void XGearCCSound::NoteOwnShot(UWorld* W, const AXGearCCPawn* Shooter, int32 Rol
 	const double Gap = bSame ? (Now - GSndShotLastT) : 1e9;
 	if (!bSame || Gap >= double(SndTailWait(WeaponI))) { GSndBurstN = 0; }   // 前の連射は閉じている（Tick が尾を見る前に次の弾が来た = 長い 1 フレーム）
 	// 撃ち始めの溜めの唸り = 最初の弾と同じ刻みに（弾は待たせない）
-	if (SndSpinRole(RoleI) && Gap >= double(FMath::Max(0.f, GXGearCCSfxSpinGap)))
+	const bool bAfterTail = GXGearCCSfxSpinAfterTail > 0.f && Now - GTailStartT < double(GXGearCCSfxSpinAfterTail);   // 敵対役 2-1: 尾の直後の撃ち始めは唸りを鳴らさない
+	if (SndSpinRole(RoleI) && Gap >= double(FMath::Max(0.f, GXGearCCSfxSpinGap)) && bAfterTail) { ++GEvSpinAfterTail; }
+	if (SndSpinRole(RoleI) && Gap >= double(FMath::Max(0.f, GXGearCCSfxSpinGap)) && !bAfterTail)
 	{
 		if (GXGearCCSfxNewEv == 0) { ++GEvOff; }
 		else
@@ -1087,9 +1133,9 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 		       Why, GXGearCCSfxSet, S ? S->NumLoaded2 : 0, Stage2Count, S ? S->NumVar2 : 0, S ? S->NumVarWant2 : 0, S ? S->LoadMs2 : 0.0, (S && S->bLoaded2) ? TEXT("読んだ") : TEXT("まだ読んでいない"),
 		       T2, K2, Stage2Count, TF, KF, GVarPlays[0], GVarPlays[1], GVarPlays[2], GS2OnlySkipped, GS2OnlyNoAsset);
 		auto Cnt = [](EId Id) { return GCount[int32(Id)]; };
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 2 段の新しい出来事（xgear.CCSfxNewEv %d・口 2 の時だけ）: 溜めの唸り %d（鳴った アサルト %d・サポート %d）・放電の尾 %d（鳴った アサルト %d・サポート %d ｜ 3 発に足りない連射 %d・鳴らさずに閉じた %d ｜ 撃ち直しで消した %d・xgear.CCSfxTailCut %.3f）・面に当たった %d（鳴った %d ｜ 間が詰まって見送った %d）｜ 口が切で見送った %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 2 段の新しい出来事（xgear.CCSfxNewEv %d・口 2 の時だけ）: 溜めの唸り %d（鳴った アサルト %d・サポート %d）・放電の尾 %d（鳴った アサルト %d・サポート %d ｜ 3 発に足りない連射 %d・鳴らさずに閉じた %d ｜ 撃ち直しで消した %d・xgear.CCSfxTailCut %.3f ｜ 尾の後で唸りを鳴らさなかった %d・xgear.CCSfxSpinAfterTail %.2f ｜ 被弾を譲った %d・速い連打で下げた %d）・面に当たった %d（鳴った %d ｜ 間が詰まって見送った %d）｜ 口が切で見送った %d"),
 		       Why, GXGearCCSfxNewEv, GEvSpin, Cnt(EId::ShotSpinAssault), Cnt(EId::ShotSpinSupport), GEvTail, Cnt(EId::ShotTailAssault), Cnt(EId::ShotTailSupport), GEvTailShort, GEvTailClosed,
-		       GEvTailCut, GXGearCCSfxTailCut, GEvSurf, Cnt(EId::HitSurface), GEvSurfGapSkip, GEvOff);
+		       GEvTailCut, GXGearCCSfxTailCut, GEvSpinAfterTail, GXGearCCSfxSpinAfterTail, GHitYield, GHitFast, GEvSurf, Cnt(EId::HitSurface), GEvSurfGapSkip, GEvOff);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 2 段の音ごと｜%s ｜ 第 1 段へ落ちた音ごと｜%s"), Why, *Rows2, *RowsF);
 	}
 }
