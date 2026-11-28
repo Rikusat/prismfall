@@ -1,0 +1,284 @@
+# -*- coding: utf-8 -*-
+"""音の第 2 段の W11・W12（tools/look/beta/sfx2/CRITERIA2.md）= 試合 1 本の出来事の列（[CC-SOUND-EV]）を、第 1 段の音と第 2 段の音で混ぜ直して比べる。
+   同じ出来事の列で比べる（bot の動きはランごとに違う = 別の試合どうしでは比べられない・天井は試合ごとに 74〜85% と動く）。
+
+  py -3 -X utf8 tools/audio/xgear_sfx_remix2.py <UE のログ> [--md out.md] [--json out.json] [--no-new-events]
+  読み:
+    K 重みの比（旧）  = 大事な音の 0.5 秒の窓で「その音 ÷ ほか全部」≥ +3 dB の割合（第 1 段の C7 ② と同じ測り）
+    K 重みの比（新）  = Ric の判定 ①（2026-11-28）= 窓に**別の名前の大事な音**が重なっている時は数えない
+    低音の比         = 同じ窓（新の読み）で、300 Hz より下だけの「その音 ÷ ほか全部」≥ 0 dB の割合（K 重みは低音を軽く数える = 足した低音の埋もれを別に見る）
+    低音の溜まり（W12）= いつもの音（大事でない音 + 環境）だけの混ぜの、300 Hz より下の 3 秒の RMS の最大（ファイル × 音量 0.8 の段）↔ impact 1 発の low_db × 0.8 − 3 dB
+  第 2 段の音 = assets/audio/cc/new2/<名前>.wav（無い音は第 1 段の new/ へ落ちる = UE の口 2 と同じ）。版（_b・_c）は出来事ごとに種つきで選ぶ。
+  第 2 段だけの出来事（列に無い）= 列から作って足す（--no-new-events で足さない）:
+    連射の始め（アサルト・サポート: 前の自機の弾から 0.6 秒以上）/ 連射の終わり（3 発以上の後・最後の弾 + 1.6 ÷ 速さ）/
+    面に当たった（自機の弾のうち、0.25 秒の内に「当てた」が無い発 = 外れた弾・弾 + 0.15 秒・距離 10〜60 m を種つきで = 近 12 m・遠 70 m の掛け）
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from xgear_sfx_measure import kweight  # noqa: E402
+import xgear_sfx_weight as W  # noqa: E402
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+IMPORTANT = set(json.load(open(os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json"), encoding="utf-8"))["important"])
+EV = re.compile(r"\[CC-SOUND-EV\] t=([0-9.]+) (\w+) 音量=([0-9.]+) 距離の掛け=([0-9.]+) ピッチ=([0-9.]+) 距離=(-?[0-9.]+) 始め=([0-9.]+) 声=(\d+) 新")
+REC0 = re.compile(r"\[CC-SOUND-REC\] 録り始め t=([0-9.]+)")
+RULE = re.compile(r"試合 (\d+) 秒・勝利 \d+ P・終盤 (\d+) 秒")
+FS = 48000
+D1 = os.path.join(ROOT, "assets", "audio", "cc", "new")
+D2 = os.path.join(ROOT, "assets", "audio", "cc", "new2")
+RATE = {"shot_assault": 8.0, "shot_support": 6.0}
+SHOTS = ("shot_assault", "shot_defender", "shot_support", "shot_operator", "shot_jammer")
+
+
+def weights(T):
+    keys = [0.0, 90.0, 180.0, 300.0]
+    w = [0.0, 0.0, 0.0, 0.0]
+    if T >= keys[-1]:
+        w[3] = 1.0
+        return w
+    for i in range(3):
+        if keys[i] <= T < keys[i + 1]:
+            u = (T - keys[i]) / (keys[i + 1] - keys[i])
+            w[i], w[i + 1] = 1.0 - u, u
+            return w
+    w[0] = 1.0
+    return w
+
+
+def load_events(log):
+    L = open(log, encoding="utf-8", errors="replace").read().splitlines()
+    r0 = next((float(REC0.search(l).group(1)) for l in L if REC0.search(l)), 0.0)
+    endg = next((float(RULE.search(l).group(2)) for l in L if RULE.search(l)), 300.0)
+    evs = []
+    for l in L:
+        m = EV.search(l)
+        if m:
+            evs.append({"t": float(m.group(1)) - r0, "name": m.group(2), "vol": float(m.group(3)), "pitch": float(m.group(5)), "start": float(m.group(7)), "dg": float(m.group(4))})
+    return [e for e in evs if e["t"] >= 0], endg
+
+
+def new_events(evs, vol=0.8, seed=11):
+    """第 2 段だけの出来事を列から作る。"""
+    rng = np.random.default_rng(seed)
+    out = []
+    shots = sorted([e for e in evs if e["name"] in SHOTS], key=lambda e: e["t"])
+    hits = np.array(sorted(e["t"] for e in evs if e["name"] == "hit_dealt"))
+    last, run, role = -99.0, 0, None
+    for i, e in enumerate(shots):
+        gap = e["t"] - last
+        if e["name"] in RATE and gap >= 0.6:
+            out.append({"t": e["t"], "name": "shot_spin_" + e["name"][5:], "vol": vol, "pitch": 1.0, "start": 0.0, "dg": 1.0})
+        if gap > 0.5 or e["name"] != role:
+            run = 0
+        run += 1
+        role = e["name"]
+        last = e["t"]
+        nxt = shots[i + 1]["t"] - e["t"] if i + 1 < len(shots) else 99.0
+        if e["name"] in RATE and run >= 3 and nxt > 1.6 / RATE[e["name"]]:
+            out.append({"t": e["t"] + 1.6 / RATE[e["name"]], "name": "shot_tail_" + e["name"][5:], "vol": vol, "pitch": 1.0, "start": 0.0, "dg": 1.0})
+        j = int(np.searchsorted(hits, e["t"]))
+        if not (j < len(hits) and hits[j] - e["t"] <= 0.25):
+            d = rng.uniform(10.0, 60.0)
+            dg = float(np.clip((70.0 - d) / (70.0 - 12.0), 0.0, 1.0))
+            out.append({"t": e["t"] + 0.15, "name": "hit_surface", "vol": vol * dg * 10 ** (rng.uniform(-1.5, 1.5) / 20), "pitch": 1.0 + rng.uniform(-0.04, 0.04), "start": 0.0, "dg": dg})
+    # 面の着弾は 0.07 秒に 1 回まで（UE の xgear.CCSfxSurfGap）
+    keep, lt = [], -9.0
+    for e in sorted(out, key=lambda e: e["t"]):
+        if e["name"] == "hit_surface":
+            if e["t"] - lt < 0.07:
+                continue
+            lt = e["t"]
+        keep.append(e)
+    return keep
+
+
+class Bank:
+    def __init__(self, stage):
+        self.stage, self.cache, self.fell = stage, {}, set()
+        self.rng = np.random.default_rng(5)
+
+    def path(self, name):
+        if self.stage == 2:
+            vs = [p for p in (os.path.join(D2, name + s + ".wav") for s in ("", "_b", "_c")) if os.path.isfile(p)]
+            if vs:
+                return vs[int(self.rng.integers(len(vs)))]
+            self.fell.add(name)
+        p = os.path.join(D1, name + ".wav")
+        return p if os.path.isfile(p) else None
+
+    def wave(self, name):
+        p = self.path(name)
+        if p is None:
+            return None
+        if p not in self.cache:
+            z, zfs = sf.read(p, dtype="float64", always_2d=True)
+            self.cache[p] = resample_poly(z.mean(axis=1), FS, zfs)
+        return self.cache[p]
+
+
+def mixdown(evs, endg, bank, vol=0.8, duck=0.4, duck_sec=0.5, duck_min=0.4):
+    dur = max(e["t"] for e in evs) + 3.0
+    n = int(dur * FS)
+    dk = np.ones(n)
+    for e in evs:
+        if e["name"] in IMPORTANT and e["vol"] >= duck_min * vol:
+            s, k, f = int(e["t"] * FS), int(duck_sec * FS), int(0.25 * FS)
+            dk[s:s + k] = np.minimum(dk[s:s + k], duck)
+            ramp = duck + (1 - duck) * np.linspace(0, 1, f)
+            seg = dk[s + k:s + k + f]
+            dk[s + k:s + k + f] = np.minimum(seg, ramp[: len(seg)])
+    mix, routine = np.zeros(n), np.zeros(n)
+    by_name, contribs, skipped = {}, [], 0
+    for e in evs:
+        z = bank.wave(e["name"])
+        if z is None:
+            skipped += 1
+            continue
+        if abs(e["pitch"] - 1.0) > 1e-4:
+            m_ = int(len(z) / e["pitch"])
+            z = np.interp(np.arange(m_) * e["pitch"], np.arange(len(z)), z)
+        z = z[int(e["start"] * FS):] * e["vol"]
+        s = int(e["t"] * FS)
+        z = z[: max(0, min(len(z), n - s))]
+        if e["name"] not in IMPORTANT:
+            z = z * dk[s:s + len(z)]
+            routine[s:s + len(z)] += z
+        else:
+            contribs.append((e, s, len(z)))
+            by_name.setdefault(e["name"], np.zeros(n))[s:s + len(z)] += z
+        mix[s:s + len(z)] += z
+    tt = np.arange(0, n, FS // 10) / FS
+    Wm = np.array([weights(x) for x in np.clip(tt * 300.0 / max(1.0, endg), 0, 400)])
+    for i, k in enumerate(("amb_morning", "amb_day", "amb_sunset", "amb_night")):
+        z = bank.wave(k)
+        if z is None:
+            continue
+        a_ = np.tile(z, int(math.ceil(n / len(z))) + 1)[:n]
+        w = np.repeat(Wm[:, i], FS // 10)[:n]
+        if len(w) < n:
+            w = np.concatenate([w, np.full(n - len(w), w[-1])])
+        a_ = a_ * w * vol * dk
+        mix += a_
+        routine += a_
+    return mix, routine, by_name, contribs, skipped
+
+
+def lowband(x):
+    pad = int(0.25 * FS)
+    return W.band(x, FS, None, 300)[pad:pad + len(x)]
+
+
+def analyse(evs, endg, bank):
+    mix, routine, by_name, contribs, skipped = mixdown(evs, endg, bank)
+    n = len(mix)
+    rows = []
+    spans = [(e["name"], s, s + ln) for e, s, ln in contribs]
+    for e, s, ln in contribs:
+        w0, w1 = s, min(n, s + int(0.5 * FS))
+        a0 = max(0, w0 - int(0.05 * FS))
+        cs = by_name[e["name"]][a0:w1].copy()
+        rest = mix[a0:w1] - cs
+        sig_k = kweight(cs, FS)[w0 - a0:]
+        rest_k = kweight(rest, FS)[w0 - a0:]
+        snr = 10 * math.log10(max(float(np.mean(sig_k ** 2)), 1e-20) / max(float(np.mean(rest_k ** 2)), 1e-20))
+        ls, lr = lowband(cs)[w0 - a0:], lowband(rest)[w0 - a0:]
+        snr_low = 10 * math.log10(max(float(np.mean(ls ** 2)), 1e-20) / max(float(np.mean(lr ** 2)), 1e-20))
+        other = any(nm != e["name"] and a_ < w1 and b_ > w0 for nm, a_, b_ in spans)
+        rows.append({"t": e["t"], "name": e["name"], "snr": snr, "snr_low": snr_low, "other_imp": other})
+    rl = lowband(routine)
+    k3 = int(3.0 * FS)
+    c = np.concatenate([[0.0], np.cumsum(rl * rl)])
+    low3 = math.sqrt(float((c[k3:] - c[:-k3]).max()) / k3) if n > k3 else math.sqrt(float(c[-1]) / max(1, n))
+    kk = kweight(mix, FS)
+    k4 = int(0.4 * FS)
+    c4 = np.concatenate([[0.0], np.cumsum(kk * kk)])
+    mom = -0.691 + 10 * np.log10(np.maximum((c4[k4::k4 // 4] - c4[:-k4:k4 // 4]) / k4, 1e-20))
+    old_ok = sum(1 for r in rows if r["snr"] >= 3.0)
+    new_rows = [r for r in rows if not r["other_imp"]]
+    new_ok = sum(1 for r in new_rows if r["snr"] >= 3.0)
+    low_ok = sum(1 for r in new_rows if r["snr_low"] >= 0.0)
+    return {"events": len(evs), "skipped": skipped, "fell": sorted(bank.fell), "imp": len(rows), "old_ok": old_ok, "new_n": len(new_rows), "new_ok": new_ok, "low_ok": low_ok,
+            "routine_low3_db": W.db(low3), "mix_peak_db": W.db(np.abs(mix).max()), "mom_max": float(mom.max()), "mom_median": float(np.median(mom)), "rows": rows}
+
+
+def pct(a, b):
+    return 100.0 * a / max(1, b)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("log")
+    ap.add_argument("--md", default="")
+    ap.add_argument("--json", default="")
+    ap.add_argument("--no-new-events", action="store_true")
+    a = ap.parse_args()
+    evs, endg = load_events(a.log)
+    if not evs:
+        print("🔴 出来事の列が無い")
+        return 1
+    add = [] if a.no_new_events else new_events(evs)
+    r1 = analyse(evs, endg, Bank(1))
+    r2 = analyse(sorted(evs + add, key=lambda e: e["t"]), endg, Bank(2))
+    imp_p = os.path.join(D2, "impact.wav")
+    if not os.path.isfile(imp_p):
+        imp_p = os.path.join(D1, "impact.wav")
+    yi, fi = W.load(imp_p)
+    imp_low = W.measure(yi, fi, "impact")["low_db"] + 20 * math.log10(0.8)
+    cnt = {}
+    for e in add:
+        cnt[e["name"]] = cnt.get(e["name"], 0) + 1
+    L = ["## W11・W12 — 同じ出来事の列の混ぜ直し（%s）" % os.path.basename(a.log), "",
+         "- 出来事 %d 回（第 2 段は + 列から作った %d 回 = %s）・大事な音の窓 %d・第 2 段の資産が無くて第 1 段へ落ちた音 %d 個（芯の外の音はこれが正しい）" % (
+             r1["events"], len(add), "・".join("%s %d" % kv for kv in sorted(cnt.items())) or "足していない", r1["imp"], len(r2["fell"])), "",
+         "| 測り | 第 1 段 | 第 2 段 | 線 | 判定 |", "|---|---:|---:|---|---|"]
+    o1, o2 = pct(r1["old_ok"], r1["imp"]), pct(r2["old_ok"], r2["imp"])
+    n1, n2 = pct(r1["new_ok"], r1["new_n"]), pct(r2["new_ok"], r2["new_n"])
+    l1, l2 = pct(r1["low_ok"], r1["new_n"]), pct(r2["low_ok"], r2["new_n"])
+    L.append("| K 重みの比 ≥ +3 dB（旧の読み = 全部の窓）| %d / %d = %.0f%% | %d / %d = %.0f%% | 参考（第 1 段の線 90%% は届かない読みだった）| — |" % (r1["old_ok"], r1["imp"], o1, r2["old_ok"], r2["imp"], o2))
+    ok11 = n2 >= n1 - 1e-9
+    L.append("| **W11** K 重みの比 ≥ +3 dB（Ric の読み = 別の大事な音が重なる窓を数えない）| %d / %d = %.1f%% | %d / %d = %.1f%% | 第 1 段より下がらない | %s |" % (
+        r1["new_ok"], r1["new_n"], n1, r2["new_ok"], r2["new_n"], n2, "✅" if ok11 else "❌"))
+    ok11b = l2 >= l1 - 5.0
+    L.append("| **W11** 300 Hz より下の比 ≥ 0 dB（同じ窓）| %d / %d = %.1f%% | %d / %d = %.1f%% | 第 1 段 − 5 点まで | %s |" % (r1["low_ok"], r1["new_n"], l1, r2["low_ok"], r2["new_n"], l2, "✅" if ok11b else "❌"))
+    ok12 = r2["routine_low3_db"] <= imp_low - 3.0
+    L.append("| **W12** 低音の溜まり（いつもの音だけ・300 Hz より下の 3 秒の RMS の最大・dBFS）| %.1f | %.1f | ≤ impact 1 発 %.1f − 3 = %.1f | %s |" % (
+        r1["routine_low3_db"], r2["routine_low3_db"], imp_low, imp_low - 3.0, "✅" if ok12 else "❌"))
+    L.append("| 混ぜの最大（ファイル × 音量 0.8・出口の −9 dB の前・dBFS）| %.1f | %.1f | 参考（音割れは録音で数える）| — |" % (r1["mix_peak_db"], r2["mix_peak_db"]))
+    L.append("| 全体の大きさ（400 ms 窓の最大 / 中央・LUFS・同じ段）| %.1f / %.1f | %.1f / %.1f | 参考 | — |" % (r1["mom_max"], r1["mom_median"], r2["mom_max"], r2["mom_median"]))
+    L += ["", "音ごと（Ric の読みの窓・K 重みの比 ≥ +3 dB / 中央の比）:", "", "| 大事な音 | 第 1 段 | 第 2 段 |", "|---|---|---|"]
+    names = sorted(set(r["name"] for r in r1["rows"]))
+    for nm in names:
+        def cell(r):
+            v = [x["snr"] for x in r["rows"] if x["name"] == nm and not x["other_imp"]]
+            return "%d / %d・%+.1f dB" % (sum(1 for x in v if x >= 3), len(v), float(np.median(v))) if v else "—"
+        L.append("| `%s` | %s | %s |" % (nm, cell(r1), cell(r2)))
+    txt = "\n".join(L) + "\n"
+    print(txt)
+    if a.md:
+        open(a.md, "w", encoding="utf-8").write(txt)
+    if a.json:
+        for r in (r1, r2):
+            r.pop("rows")
+        json.dump({"stage1": r1, "stage2": r2, "added": cnt, "impact_low_db": imp_low, "w11": ok11, "w11_low": ok11b, "w12": ok12}, open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return 0 if (ok11 and ok11b and ok12) else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
