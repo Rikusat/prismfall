@@ -28,7 +28,8 @@ sys.path.insert(0, HERE)
 import xgear_sfx_weight as W  # noqa: E402
 import xgear_sfx_judge2 as J  # noqa: E402
 import xgear_sfx_render2 as R2  # noqa: E402
-import xgear_sfx_analyze as A1  # noqa: E402  第 1 段の C2（頭の無音・−6 dB まで）= 批評 第 2 ラウンドの役 B 12 は材料にこの数が無くて別の数（rise）で読んだ
+import xgear_sfx_analyze as A1  # noqa: E402
+import xgear_sfx_burst2 as B2  # noqa: E402  連射の始めと終わりを重ねた谷（批評 第 3 ラウンドの役 B「材料に無い」）  第 1 段の C2（頭の無音・−6 dB まで）= 批評 第 2 ラウンドの役 B 12 は材料にこの数が無くて別の数（rise）で読んだ
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -58,6 +59,8 @@ def numbers(name, y, fs, rate=None, jitter=None):
     c2 = A1.metrics(y, fs)
     d["頭の無音 ms"] = c2["lead_ms"]     # C2（CRITERIA1）= 最初に −60 dBFS を越えるまで
     d["−6 dB まで ms"] = c2["attack_ms"]  # C2 = そこから最大の −6 dB に届くまで
+    d["重心 Hz"] = c2["centroid"]               # C9（CRITERIA1）= 結晶 1.2〜5 kHz・石 ≤ 900 Hz（批評 第 3 ラウンドの役 C「材料に無い」）
+    d["最大の後の力 %"] = 100.0 * c2["sustain"]  # C9 の光とエネルギー = 立ち上がり ≥ 15 ms か この数 ≥ 60%（E6）
     tr = None
     if rate:
         j = jitter or {}
@@ -288,6 +291,21 @@ def main():
     L = ["# 連射する音（役の速さで並べた・高さと音量の揺らしつき）", "", "- 連射の谷 = 300 Hz より下の 10 ms の流れの「山 − 谷」（大きい = 1 発ずつの山が立つ）/ 連射 − 1 発 = 並べた大きさ − 1 発の大きさ（線 ≤ +3 LU）", "",
          "| 番号 | 音の種類 | " + " | ".join(tc) + " |", "|---|---|---:|---:|---:|"]
     L += ["| %s | %s | %s |" % (sid, kind, " | ".join("%.1f" % tr[c] for c in tc)) for sid, kind, tr in sorted(rows_t, key=lambda r: (r[1], r[0]))]
+    # 連射の始めと終わりを重ねた形（UE の鳴らし方どおり）= 唸り・尾の行の番号に付ける（唸り・尾は第 2 段の音だけ = 1 行ずつ）
+    BR = B2.run(D2, 0.04)
+    sid_of = {it["name"]: it["id"] for it in items if it["ver"] == "s2"}
+    L += ["", "## 連射の始めと終わりを重ねた形（UE の鳴らし方どおり・高さと音量の揺らしつき・種 3 つの最小）", "",
+          "- 唸り = 1 発目の弾と同じ刻みに鳴り始める（弾は待たせない）→ 唸りが鳴っている間の弾と弾の谷。線は W8 と同じ（6 発/秒より速い = ≥ 14 dB）。",
+          "- 尾 = 最後の弾から 1.6 × 間の後に鳴る → 尾の始まりから d 秒で撃ち直した時の谷（試合では撃ち直しの 1 発目で尾を 40 ms で消す）。", "",
+          "| 番号 | 音の種類 | 唸りの間の谷 最小 / 中央 dB | 撃ち直しの谷の最小 d = 0.05 / 0.10 / 0.15 秒 dB |", "|---|---|---|---|"]
+    for role in ("assault", "support"):
+        r = BR[role]
+        sp, tl = sid_of.get("shot_spin_" + role), sid_of.get("shot_tail_" + role)
+        kd = {it["name"]: it["kind"] for it in items if it["ver"] == "s2"}
+        if sp:
+            L.append("| %s | %s | %.1f / %.1f | — |" % (sp, kd["shot_spin_" + role], r["start_spin_min"], r["start_spin_med"]))
+        if tl:
+            L.append("| %s | %s | — | %s |" % (tl, kd["shot_tail_" + role], " / ".join("%.1f" % r["refire_min"][k] for k in ("0.05", "0.1", "0.15"))))
     open(os.path.join(pk, "trains.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
     # 組（第 1 段の一式 / 第 2 段の一式）= 名前を P・Q に
     lab = {"s1": "P", "s2": "Q"} if rnd.random() < 0.5 else {"s1": "Q", "s2": "P"}

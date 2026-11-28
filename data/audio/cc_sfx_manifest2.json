@@ -7,7 +7,7 @@
     "Door Smash 1 / qubodup",
     "Firecracker Explosion / unfa"
    ],
-   "design_sha256": "3bdf32f0c35e4c8a31ff43b4cf19b72edaf2f89683c3c113f27adbaf90257066",
+   "design_sha256": "b92084105e981c59e954ce816e0b3125ccced0578a9f22d4ce9c96ebe7ad889d",
    "files": [
     {
      "file": "anchor_field.wav",
@@ -15,21 +15,23 @@
      "lufs": -15.98,
      "ms": 995.4,
      "peak_short_db": 0.0,
-     "sha256": "f43568fc6bb80c3f72632232789a88b2a2845b90b9b00b511b61a9865bd9f3cb",
-     "tpeak_db": -1.57
+     "sha256": "0887dcb96b6fa38ed5b602ee864dbd4f46be2598cb2e94d224848cbb6ce60af8",
+     "tpeak_db": -1.84
     }
    ],
    "pick": "A",
    "recordings": [
     "heavy-metal-door-slam",
     "steel-drum-burst",
-    "anchor-links-jump-over-bow-roller"
+    "anchor-links-jump-over-bow-roller",
+    "heavy-metal-door-slam"
    ],
    "roles": [
     "core",
     "body",
     "body",
     "body",
+    "top",
     "top",
     "top",
     "space"
@@ -389,7 +391,7 @@
     "Metal Hit Clang / dslrguide",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "c53ca59f4afb7a7189192716f87debab758f9f0ae0194bff79b79602067cc289",
+   "design_sha256": "cd1bae81c06f0e75347e007138c635f9f59a14b468e16a7d7e1bfc006ec5cc8c",
    "files": [
     {
      "file": "hit_dealt.wav",
@@ -397,17 +399,17 @@
      "lufs": -23.47,
      "ms": 196.9,
      "peak_short_db": 0.0,
-     "sha256": "e659a3ce76c9a7960df859768e868d327510e4103ac84484c05f9fc42e7b8323",
-     "tpeak_db": -8.54
+     "sha256": "51b7d027305d368fff4ab096977192dba3ad99a55149ffbdb8906c6a5aede13b",
+     "tpeak_db": -8.76
     },
     {
      "file": "hit_dealt_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.45,
+     "lufs": -23.44,
      "ms": 197.0,
      "peak_short_db": 0.0,
-     "sha256": "7758721b0058f51228a135c64b06ab248118433b5685c67349ad3b8d0d676748",
-     "tpeak_db": -9.32
+     "sha256": "d4f20f243d56f4b1786ca6d38ebd205d0ce11732a6eceac21d30e637de603f0d",
+     "tpeak_db": -9.37
     },
     {
      "file": "hit_dealt_c.wav",
@@ -415,8 +417,8 @@
      "lufs": -23.45,
      "ms": 196.8,
      "peak_short_db": 0.0,
-     "sha256": "9b1ab8ab6d1953c059143d99a8e241edcc9bd2663dcf07d7cf09ff483bc1e33d",
-     "tpeak_db": -8.32
+     "sha256": "98217b92de37bb3db51772a6d9e0455b6e54b05b49458908b21c355929284981",
+     "tpeak_db": -8.38
     }
    ],
    "pick": "A",
@@ -557,18 +559,19 @@
    "credits": [
     "Feet Landing On Ground / elynch0901",
     "Firecracker Explosion / unfa",
-    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound"
+    "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
+    "Water Splash / felix.blume"
    ],
-   "design_sha256": "cee6c85b42b3870cfa3d1ed2904200939f9a30801cfa05527e2f99ef5a8307f2",
+   "design_sha256": "ba0b0d0bd9ae10d3171a730cc7efbba9072625c06b48dbb74acd9ed5949c76d5",
    "files": [
     {
      "file": "impact.wav",
      "limit_db": 0.0,
-     "lufs": -15.97,
-     "ms": 895.5,
+     "lufs": -15.98,
+     "ms": 894.6,
      "peak_short_db": 0.0,
-     "sha256": "4d6674b7b4e0950ec59e72b3fd71986ced6380c868a408a89b0afedab4fb70e0",
-     "tpeak_db": -1.25
+     "sha256": "3af839f2672ddfd75ab1a09153674b4729ea094d41b6160a767533147a028c3d",
+     "tpeak_db": -1.73
     }
    ],
    "pick": "A",
@@ -576,12 +579,14 @@
     "close-concussion-wave",
     "distant-impact-through-a-floor",
     "masonry-dust-blast",
-    "stone-rubble-slide-after-collapse"
+    "stone-rubble-slide-after-collapse",
+    "concrete-fountain-rim-hard-impact-and-scatter"
    ],
    "roles": [
     "core",
     "body",
     "body",
+    "top",
     "top",
     "top",
     "top",
@@ -707,16 +712,16 @@
    "credits": [
     "Tapedeck open and closing / stecman"
    ],
-   "design_sha256": "39768cb536764cb062ec5628141408798001d861b1763f715b344519c3b5df0c",
+   "design_sha256": "810984fb90931e73f102bfc558857711ebfbb9ff78649eaa5fc4c933d7e1cd73",
    "files": [
     {
      "file": "mirage.wav",
      "limit_db": 0.0,
      "lufs": -15.97,
-     "ms": 990.0,
+     "ms": 990.2,
      "peak_short_db": 0.0,
-     "sha256": "48fc3678262e00c92fec82695dd97542f5c6773b01d6bf09553b182008aeb43c",
-     "tpeak_db": -3.34
+     "sha256": "4d172a2ee328088d4aaf91427c249ca808b3e5ca5880169692703af610ef0c8d",
+     "tpeak_db": -3.57
     }
    ],
    "pick": "C",
@@ -808,7 +813,7 @@
    "credits": [
     "Squeaking tram departing.wav / dersinnsspace"
    ],
-   "design_sha256": "aa988187068cdd6df7129e2e287fa9b03651462348bd5ae22c8146df2859f7da",
+   "design_sha256": "5d02ea7f964eb5afdb11f4b0b734350997b0b21767dfc73cd7e150441ebfc161",
    "files": [
     {
      "file": "recovery_field.wav",
@@ -816,8 +821,8 @@
      "lufs": -15.99,
      "ms": 947.9,
      "peak_short_db": 0.0,
-     "sha256": "4c89a301c9fbdfb5bdd8e2d1328fe8fd128f0b6e89a5f7984ee7c3097878cedf",
-     "tpeak_db": -5.11
+     "sha256": "ecfc1c9e67fea155c019317df3fbfd2bea9285dfda4ff5744c249b46d82baa7b",
+     "tpeak_db": -5.36
     }
    ],
    "pick": "B",
@@ -832,6 +837,7 @@
     "top",
     "body",
     "core",
+    "top",
     "space"
    ]
   },
@@ -1057,34 +1063,34 @@
    "credits": [
     "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
    ],
-   "design_sha256": "db1dc6447c141a7248b29d5ebdc8ef209b463860fe8e152fafd1c8ee6863cec9",
+   "design_sha256": "2f0aebe6dc70a26bbebb86e9a157988d5589669aa011b38078650218cef220cf",
    "files": [
     {
      "file": "shot_jammer.wav",
      "limit_db": 0.0,
-     "lufs": -24.98,
-     "ms": 289.8,
+     "lufs": -24.99,
+     "ms": 211.9,
      "peak_short_db": 0.0,
-     "sha256": "07fd805acd7649a68a4ce09e22a7a1f22d5fcf1a8a952e46666c32376a060c62",
-     "tpeak_db": -6.01
+     "sha256": "39b0c10d5ccd3af0347f84c2ec76881d2662edc2dba822482e2f74dced24149e",
+     "tpeak_db": -7.02
     },
     {
      "file": "shot_jammer_b.wav",
      "limit_db": 0.0,
-     "lufs": -24.97,
-     "ms": 290.5,
+     "lufs": -24.98,
+     "ms": 210.8,
      "peak_short_db": 0.0,
-     "sha256": "ef0d5ea3688f55b706a91b069b5a774b11237f9e8fa67c89b02b0f4deeb6daee",
-     "tpeak_db": -6.35
+     "sha256": "ff669e1b765a8f44471f50bf7029752df585be0343e08dd0b788d9237f9ae761",
+     "tpeak_db": -7.57
     },
     {
      "file": "shot_jammer_c.wav",
      "limit_db": 0.0,
-     "lufs": -24.97,
-     "ms": 291.0,
+     "lufs": -24.96,
+     "ms": 210.8,
      "peak_short_db": 0.0,
-     "sha256": "69901c6d857797d499b38b69061aa00792e790aeac297966bb78007f91c8e526",
-     "tpeak_db": -8.34
+     "sha256": "172e4b2537961f6de16a43ff535c961f3f3affcda880f999db27c371d94dde2a",
+     "tpeak_db": -8.16
     }
    ],
    "pick": "B",
@@ -1106,34 +1112,34 @@
     "Pulling a lever.mp3 / A_Kuha",
     "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
    ],
-   "design_sha256": "8b4922d3660589fce5a0dbed2e7ec0dc7523b264e651e8152974ece910d9e058",
+   "design_sha256": "d042f93d7b08b553f46367fd0b38276ef46059118b44dfd53fac359b5cf39d36",
    "files": [
     {
      "file": "shot_operator.wav",
      "limit_db": 0.0,
-     "lufs": -22.41,
-     "ms": 291.0,
+     "lufs": -22.45,
+     "ms": 293.9,
      "peak_short_db": 0.0,
-     "sha256": "3c3a0f9b215a08330f91e4101325a2b4021fcae95484e08b8d9345190170b519",
-     "tpeak_db": -6.72
+     "sha256": "c4d743397a1973e08a4d61d3f49f7adc93d3d02c426b3fcc4161770940811555",
+     "tpeak_db": -6.77
     },
     {
      "file": "shot_operator_b.wav",
      "limit_db": 0.0,
-     "lufs": -22.47,
-     "ms": 292.4,
+     "lufs": -22.42,
+     "ms": 292.9,
      "peak_short_db": 0.0,
-     "sha256": "9b5ab306b45522db74437ef88e291667605e9c4b9e6432b81b412fdefff884fa",
-     "tpeak_db": -7.18
+     "sha256": "a5f203ac71dfaf2c8be177a6a036d706d3022438e8e9df753ae7ba7cafb209db",
+     "tpeak_db": -6.1
     },
     {
      "file": "shot_operator_c.wav",
      "limit_db": 0.0,
-     "lufs": -22.4,
-     "ms": 292.9,
+     "lufs": -22.43,
+     "ms": 294.9,
      "peak_short_db": 0.0,
-     "sha256": "a684f39fc73490cbf670e2538aac5823b985459e4d156461288f0521af09c2a2",
-     "tpeak_db": -7.03
+     "sha256": "64447467ca15e1bcfb80f04c1f3ac74d50060e1ed6b5891cebe7f5da510523b1",
+     "tpeak_db": -6.72
     }
    ],
    "pick": "A",
@@ -1145,6 +1151,7 @@
    "roles": [
     "core",
     "body",
+    "top",
     "top",
     "top",
     "space"
