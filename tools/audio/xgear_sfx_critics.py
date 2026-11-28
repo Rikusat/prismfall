@@ -39,10 +39,13 @@ def main():
             out.append(f"| {role} | 🔴 答えのファイルが無い | — | 使わない | — | — |")
             continue
         t = open(p, encoding="utf-8", errors="replace").read()
-        sus = set()
+        sus, pos_named = set(), set()
         for ln in section(t, "崩した音").splitlines():
             m1 = re.search(r"S\d{3}", ln)
             if m1 and (ln.lstrip().startswith(("-", "|", "*")) or ln.lstrip()[:1].isdigit()):
+                if ln.lstrip(" -*|").startswith("陽性"):
+                    pos_named |= set(re.findall(r"S\d{3}", ln))   # 🔴 「陽性: S…」の行は崩しの言い当てでない（音の第 2 段 = 前は崩しの誤りに数えていた）
+                    continue
                 sus.add(m1.group(0))   # 行の先頭の番号だけ（同じ行の「元 S***」は崩しと数えない）
         mine = {i for i, v in ctrl.items() if role in (v.get("role") or "")}   # 役の欄は 1 文字（第 1 段）か、落とすべき役を並べた文字列（第 2 段の第 2 ラウンドから = "AC" など）
         hit = sorted(mine & sus)
@@ -62,7 +65,9 @@ def main():
         avg = sum(real) / len(real) if real else float("nan")
         finds = [ln for ln in section(t, "指摘").splitlines() if ln.startswith("|") and re.search(r"S\d{3}", ln)]
         use = not miss
-        summary[role] = {"by_ver": ({k: sum(v) / len(v) for k, v in byv.items()} if "ver" in next(iter(key.values()), {}) else {}), "use": use, "avg": avg, "n_scores": len(real), "hit": hit, "miss": miss, "false_pos": false_pos, "n_find": len(finds)}
+        pos_key = {i for i, v in key.items() if v.get("positive")}
+        summary_pos = {"named": sorted(pos_named), "hit": sorted(pos_named & pos_key), "n_key": len(pos_key)}
+        summary[role] = {"pos_named": summary_pos, "n_mine": len(mine), "by_ver": ({k: sum(v) / len(v) for k, v in byv.items()} if "ver" in next(iter(key.values()), {}) else {}), "use": use, "avg": avg, "n_scores": len(real), "hit": hit, "miss": miss, "false_pos": false_pos, "n_find": len(finds)}
         lab = lambda ids: ", ".join("%s（%s）" % (i, ctrl[i]["control"]) for i in ids) or "—"
         fp = ", ".join("%s（%s）" % (i, key[i]["name"]) for i in false_pos) or "無し"
         out.append("| %s | %s | %s | %s | %.2f（%d 個）| %d |" % (role, lab(hit), lab(miss), "✅ 使う" if use else "🔴 使わない（起こし直す）", avg, len(real), len(finds)))
