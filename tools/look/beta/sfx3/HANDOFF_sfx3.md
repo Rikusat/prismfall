@@ -5,6 +5,8 @@
 
 ## 0. 今どこか（更新するたびに頭へ書く）
 
+> 2026-11-29 04:10（Opus 5.5）: 2 = 済み（設計役 6 体が返った・64 音・一式の機械の判定 0 = r0/judge3.md・混ぜ直し 全部の線の内 = r0/remix3.md・ビルド s3_build3 = rc 0 = UE に 64 音・聴き比べ 6 で 64 組とも鳴った r0/ab6_ue.md・部屋を移ると切れる = 導線のラン・新しい出来事 4 つ = 短い試合 s3_ev で鳴った）。4 の聴く用 = 済み（listen/stage3・RUNBOOK の BF 群）。**今 = 批評 第 1 ラウンドの採点中**（r1/packet・種 101・🔴 鍵 = `C:\xgear_tools\sfx3_keys\r1_key.json`・答え = Temp の `scratchpad\crit3_r1\<A|B|C>\out_<役>.md`）。UE はその間 回さない。次 = 集計 → 鍵と答えをまとめてコミット → 上位 5 件を直す → r2。
+
 > 2026-11-29 01:55（Opus 5.5）: 1 = 済み（基準 v3 を固定・報告 1 を出した・b2ed1068）。2 = 道具と UE の口が済み（s3_build1 = rc 0）・**設計役 6 体が作業中**（bridge・capnote・result_hud・state・amb・core3 = 返りは `tools/look/beta/sfx3/parts/<群>.md`・断片 `data/audio/specs3_parts/<群>.json`）。走らせかけの UE のジョブ = 無し。
 
 ## 1. 依頼の要点
