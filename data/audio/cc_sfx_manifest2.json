@@ -389,34 +389,34 @@
     "Metal Hit Clang / dslrguide",
     "mechanism.mp3 / Rhulk"
    ],
-   "design_sha256": "08b04d5dd4eeacdadd259897989d322ecdcccff833c082a3b965539c8bd0d3c9",
+   "design_sha256": "5354520647fbf1194e4116732d3ef9e2e9c903d4c012388e08c735daebcf1af9",
    "files": [
     {
      "file": "hit_dealt.wav",
      "limit_db": 0.0,
      "lufs": -23.45,
-     "ms": 197.0,
+     "ms": 196.8,
      "peak_short_db": 0.0,
-     "sha256": "ad031d266bace34d2971a81d94a7b7940e4ef8be39a049b2c0e61efc0a0d4403",
-     "tpeak_db": -7.87
+     "sha256": "3dc2e741a46f87613bf7906adf898e17e30197f12b0d1da7963f4c9ff162ab35",
+     "tpeak_db": -8.26
     },
     {
      "file": "hit_dealt_b.wav",
      "limit_db": 0.0,
      "lufs": -23.45,
-     "ms": 196.8,
+     "ms": 197.0,
      "peak_short_db": 0.0,
-     "sha256": "de8c37d555e4afbdf3c7be80d755c0884e5741acd6a436d1c4aed3f6b890aa9d",
-     "tpeak_db": -9.14
+     "sha256": "d98bc3dfaebad15c32eecc9dbbe6756b943c8d1110ac9402c29d2e13f3b32391",
+     "tpeak_db": -9.33
     },
     {
      "file": "hit_dealt_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.45,
+     "lufs": -23.44,
      "ms": 196.7,
      "peak_short_db": 0.0,
-     "sha256": "0ddbc83cd030eaacbbf8b57114f6786903dc01fe9130170281f4737dc48929e1",
-     "tpeak_db": -9.19
+     "sha256": "4302484e556d1cbfd757a37360aa34dbaadc6ea37f8f29aeec84059a72ea7cef",
+     "tpeak_db": -8.44
     }
    ],
    "pick": "A",
@@ -445,34 +445,34 @@
     "Foley_Rocks_Stones_Impacts_Mono.wav / Nox_Sound",
     "Glass lid on.wav / BillyPalmer"
    ],
-   "design_sha256": "0b74d47d38016a100e2abb6dcb9a9757e710b8345357bcc3189ebdea817a03c9",
+   "design_sha256": "08f8e512e879589ca450c9289c2bc2ad8236f802e7eb188585e451cca1057ed2",
    "files": [
     {
      "file": "hit_surface.wav",
      "limit_db": 0.0,
-     "lufs": -25.9,
-     "ms": 233.6,
+     "lufs": -25.99,
+     "ms": 216.8,
      "peak_short_db": 0.0,
-     "sha256": "a6c7ef368eb30c3329d7ff5babf3cbafab96cdf62e0dbe9d1dd2c92b6d8db4a5",
-     "tpeak_db": -6.17
+     "sha256": "2b54bcefdfd95625b5d362790a418c3bfe9d0357675eece60ed349fdc19bdd61",
+     "tpeak_db": -6.48
     },
     {
      "file": "hit_surface_b.wav",
      "limit_db": 0.0,
-     "lufs": -25.95,
-     "ms": 233.2,
+     "lufs": -25.94,
+     "ms": 218.2,
      "peak_short_db": 0.0,
-     "sha256": "21d436b49300000477049b7f2f5ca6663b23eb87a8bffe9f7d5076cbd4f34f59",
-     "tpeak_db": -6.16
+     "sha256": "78b532fe2070ef37ef4382c48b566bf90b8d1b19c8fead79c6a03a87a620f5f6",
+     "tpeak_db": -6.44
     },
     {
      "file": "hit_surface_c.wav",
      "limit_db": 0.0,
-     "lufs": -25.91,
-     "ms": 232.7,
+     "lufs": -25.96,
+     "ms": 217.9,
      "peak_short_db": 0.0,
-     "sha256": "ad895ca97341414a5050a49bf2951a001d75ae1445563a0d8ecedda14da1134b",
-     "tpeak_db": -8.95
+     "sha256": "969d338c770b965f90ae263dbfe1903404157c222d8a94f64fde31f5aa691116",
+     "tpeak_db": -9.3
     }
    ],
    "pick": "A",
@@ -486,6 +486,7 @@
     "body",
     "body",
     "body",
+    "top",
     "top",
     "top",
     "space"
@@ -627,7 +628,7 @@
     "Glass Break / unfa",
     "Normal click / Breviceps"
    ],
-   "design_sha256": "97879115bbc236d11990e5fa74056224d2b9f6470691dde31dc6cc64ad172e29",
+   "design_sha256": "b431f1e9ef87f05f6beedfa5bd71c0c66f8e84ca0529e934301bd51c1a405649",
    "files": [
     {
      "file": "kill.wav",
@@ -635,8 +636,8 @@
      "lufs": -19.77,
      "ms": 542.2,
      "peak_short_db": 0.0,
-     "sha256": "392ead4970129ec5bbebc3a11485a3a1adb76febc1e3fccae30e74613b3b3d42",
-     "tpeak_db": -5.05
+     "sha256": "202dc200f7b534930a0d72a1a192bc1c1bda9df56dec7a29bca24a746c390e26",
+     "tpeak_db": -4.72
     }
    ],
    "pick": "A",
@@ -706,16 +707,16 @@
    "credits": [
     "Tapedeck open and closing / stecman"
    ],
-   "design_sha256": "2d0f3c0b0e72d85d6e221c41437c19f49b0363546253284c42a112041cdbdec4",
+   "design_sha256": "39768cb536764cb062ec5628141408798001d861b1763f715b344519c3b5df0c",
    "files": [
     {
      "file": "mirage.wav",
      "limit_db": 0.0,
      "lufs": -15.97,
-     "ms": 989.7,
+     "ms": 990.0,
      "peak_short_db": 0.0,
-     "sha256": "733e87464b80f840de9b09056d1f12c63623e6de2c1f6a0748da915e5b6516e7",
-     "tpeak_db": -3.73
+     "sha256": "48fc3678262e00c92fec82695dd97542f5c6773b01d6bf09553b182008aeb43c",
+     "tpeak_db": -3.34
     }
    ],
    "pick": "C",
@@ -743,16 +744,16 @@
     "Thunderclap / Fission9",
     "breaking glass / hifijohn"
    ],
-   "design_sha256": "343f578cef34dc74edee4d19a0a311c34e2f313bebd1536d9058f2c575695320",
+   "design_sha256": "ff7bae87a0974c43e2d18fcf3062afc95c52a9182b5154995423de3326362187",
    "files": [
     {
      "file": "ray_land.wav",
      "limit_db": 0.0,
-     "lufs": -15.98,
+     "lufs": -15.97,
      "ms": 697.0,
      "peak_short_db": 0.0,
-     "sha256": "6a81a596fb7510bb35bb39842f19f06696faa8f3c3473b497a84d22e9d584260",
-     "tpeak_db": -1.36
+     "sha256": "999e9e7719a7c91dbeb677db9e5b82262c04f8656ce7fcebf4c3367767834a2e",
+     "tpeak_db": -1.3
     }
    ],
    "pick": "A",
@@ -807,7 +808,7 @@
    "credits": [
     "Squeaking tram departing.wav / dersinnsspace"
    ],
-   "design_sha256": "55c7f8aab69b51d75bb424d5b8fe1be7efcc45054b894b7d300cb17b39981a27",
+   "design_sha256": "aa988187068cdd6df7129e2e287fa9b03651462348bd5ae22c8146df2859f7da",
    "files": [
     {
      "file": "recovery_field.wav",
@@ -815,12 +816,13 @@
      "lufs": -15.99,
      "ms": 947.9,
      "peak_short_db": 0.0,
-     "sha256": "a7bb061d8ee0e7daac4af7ca3077d8715ec39af90024c22e89b8dc105cf60774",
-     "tpeak_db": -3.29
+     "sha256": "4c89a301c9fbdfb5bdd8e2d1328fe8fd128f0b6e89a5f7984ee7c3097878cedf",
+     "tpeak_db": -5.11
     }
    ],
    "pick": "B",
    "recordings": [
+    "clipped-energy-shot-in-a-tunnel",
     "clipped-energy-shot-in-a-tunnel"
    ],
    "roles": [
@@ -829,6 +831,7 @@
     "top",
     "top",
     "body",
+    "core",
     "space"
    ]
   },
@@ -956,7 +959,7 @@
     "Light Switch ON / OFF / FillSoko",
     "Two close range shots.wav / moosegravy"
    ],
-   "design_sha256": "32926fe4bf92d9ae99c3c9201c190b39ee44b1390aab7ad8de30629565a2480e",
+   "design_sha256": "c2206cf5bc2904028a70a008836640bd8869d2779ae624f1e1f9b4cf33102465",
    "files": [
     {
      "file": "shot_assault.wav",
@@ -964,8 +967,8 @@
      "lufs": -23.48,
      "ms": 185.3,
      "peak_short_db": 0.0,
-     "sha256": "d0315f95717a4fdc6593475c6912c633877d47c19d2084ec2558530fb2bed273",
-     "tpeak_db": -7.99
+     "sha256": "fb32a237fa4996720557400ca77f82622a8a9fef6c2f3106fc13a25e754b9b4f",
+     "tpeak_db": -7.84
     },
     {
      "file": "shot_assault_b.wav",
@@ -973,8 +976,8 @@
      "lufs": -23.43,
      "ms": 185.5,
      "peak_short_db": 0.0,
-     "sha256": "0ff77fee244363d2c6378f16287e43f8e53e63d109f238ec631bbfe0b2d4c40b",
-     "tpeak_db": -8.45
+     "sha256": "05aa11aa884b01cb7ff0f1bff7bc02656468ec05109ac847d5aed15caedefc64",
+     "tpeak_db": -8.33
     },
     {
      "file": "shot_assault_c.wav",
@@ -982,8 +985,8 @@
      "lufs": -23.46,
      "ms": 185.4,
      "peak_short_db": 0.0,
-     "sha256": "bfbd8d27b119a1129942ddb862c5a382dccf595154b5c476c2a24f57eda2bd88",
-     "tpeak_db": -7.31
+     "sha256": "0819d9df99a514fa39e80c52d3a67217773e78e2f03bfc47321a351832a3cea3",
+     "tpeak_db": -7.67
     }
    ],
    "pick": "A",
@@ -1103,16 +1106,16 @@
     "Pulling a lever.mp3 / A_Kuha",
     "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
    ],
-   "design_sha256": "d0dc5279cab198bdf3ddb6ea7e3eabd90e8661e7e722c2ceec4ae32be76ee013",
+   "design_sha256": "8b4922d3660589fce5a0dbed2e7ec0dc7523b264e651e8152974ece910d9e058",
    "files": [
     {
      "file": "shot_operator.wav",
      "limit_db": 0.0,
-     "lufs": -22.49,
+     "lufs": -22.41,
      "ms": 291.0,
      "peak_short_db": 0.0,
-     "sha256": "8c9ba93613a144185de932bd445998315f77686520badc40412fb91585aad662",
-     "tpeak_db": -6.87
+     "sha256": "3c3a0f9b215a08330f91e4101325a2b4021fcae95484e08b8d9345190170b519",
+     "tpeak_db": -6.72
     },
     {
      "file": "shot_operator_b.wav",
@@ -1120,8 +1123,8 @@
      "lufs": -22.47,
      "ms": 292.4,
      "peak_short_db": 0.0,
-     "sha256": "6d80f00eeaa550f352a332a975a770b5d48d41e799ff78d34b5431f2b61784d8",
-     "tpeak_db": -7.37
+     "sha256": "9b5ab306b45522db74437ef88e291667605e9c4b9e6432b81b412fdefff884fa",
+     "tpeak_db": -7.18
     },
     {
      "file": "shot_operator_c.wav",
@@ -1129,8 +1132,8 @@
      "lufs": -22.4,
      "ms": 292.9,
      "peak_short_db": 0.0,
-     "sha256": "ff88e2b87e075c09dc0aae0e2c9bd3caeff6d5a5a89cc9e49572ce5d73d118e5",
-     "tpeak_db": -7.22
+     "sha256": "a684f39fc73490cbf670e2538aac5823b985459e4d156461288f0521af09c2a2",
+     "tpeak_db": -7.03
     }
    ],
    "pick": "A",
@@ -1151,7 +1154,7 @@
    "credits": [
     "Car peels off / therisingorder"
    ],
-   "design_sha256": "91d8c524ff80a2122d849f7839b90a7394e839fbc6ec60cbae13726412725d78",
+   "design_sha256": "ce83e26c85a7ad845ab9d3592b37259b94655da49394227ca3ccf900c66476ff",
    "files": [
     {
      "file": "shot_spin_assault.wav",
@@ -1159,8 +1162,8 @@
      "lufs": -27.0,
      "ms": 320.1,
      "peak_short_db": 0.0,
-     "sha256": "25ea0bd1150c2af7c8a1f577e2a555544bbc4f41fe19ffcde9bc071b82e1ea29",
-     "tpeak_db": -11.65
+     "sha256": "ee8bd06107806a49a379455b478bf632bdd79b9721e59cbeecfa88a688d7ca02",
+     "tpeak_db": -11.86
     }
    ],
    "pick": "A",

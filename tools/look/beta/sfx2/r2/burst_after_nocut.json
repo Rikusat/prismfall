@@ -1,0 +1,44 @@
+{
+ "assault": {
+  "rate": 8.0,
+  "line": 14.0,
+  "versions": 3,
+  "spin_ms": 320.1,
+  "tail_ms": 399.1,
+  "start_spin_min": 19.9,
+  "start_spin_med": 23.1,
+  "start_after_med": 35.7,
+  "control_med": 35.1,
+  "control_min": 32.5,
+  "refire_min": {
+   "0.05": 15.4,
+   "0.1": 23.6,
+   "0.15": 33.8
+  },
+  "refire_min_nocut": null,
+  "cut_s": 0.0,
+  "ok_start": true,
+  "ok_refire": true
+ },
+ "support": {
+  "rate": 6.0,
+  "line": 14.0,
+  "versions": 3,
+  "spin_ms": 280.1,
+  "tail_ms": 375.6,
+  "start_spin_min": 21.9,
+  "start_spin_med": 42.9,
+  "start_after_med": 63.6,
+  "control_med": 63.5,
+  "control_min": 62.1,
+  "refire_min": {
+   "0.05": 22.6,
+   "0.1": 24.3,
+   "0.15": 27.8
+  },
+  "refire_min_nocut": null,
+  "cut_s": 0.0,
+  "ok_start": true,
+  "ok_refire": true
+ }
+}

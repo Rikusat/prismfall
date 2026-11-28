@@ -28,6 +28,7 @@ sys.path.insert(0, HERE)
 import xgear_sfx_weight as W  # noqa: E402
 import xgear_sfx_judge2 as J  # noqa: E402
 import xgear_sfx_render2 as R2  # noqa: E402
+import xgear_sfx_analyze as A1  # noqa: E402  第 1 段の C2（頭の無音・−6 dB まで）= 批評 第 2 ラウンドの役 B 12 は材料にこの数が無くて別の数（rise）で読んだ
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -54,6 +55,9 @@ def numbers(name, y, fs, rate=None, jitter=None):
          "t20 ms": m["t20_ms"], "低音の尾 ms": m["low_t20_ms"], "尾 %": m["tail_pct"], "純音": m["pure"], "下降 oct": m["sweep_oct"], "平らさ": m["flat"],
          "<300Hz %": m["low_pct"], "40-120Hz %": m["sub_pct"], "2-5k %": J.band_pct(y, fs, 2000, 5000), ">5k %": J.band_pct(y, fs, 5000, None), ">2k %": m["bright_pct"],
          "倍音 dB": m["harm_db"], "小スピーカー dB": m["small_drop"], "クリップの標本": int(np.sum(np.abs(y) >= 0.999))}
+    c2 = A1.metrics(y, fs)
+    d["頭の無音 ms"] = c2["lead_ms"]     # C2（CRITERIA1）= 最初に −60 dBFS を越えるまで
+    d["−6 dB まで ms"] = c2["attack_ms"]  # C2 = そこから最大の −6 dB に届くまで
     tr = None
     if rate:
         j = jitter or {}

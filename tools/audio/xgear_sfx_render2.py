@@ -20,7 +20,8 @@
         noise  = 帯域の雑音の打ち（"band"・"decay_ms"・"len_ms"）
 空間（"room"）: {"t60_ms": 180, "wet_db": -13, "pre_ms": 8, "hpf": 350, "lpf": 5000} = 自作の短い部屋（減衰する雑音の応答を畳み込む・低音は送らない = 連射で濁らない）
 全体（"bus"）: {"harm_db": -10（低音の倍音を足す = 小さなスピーカー）, "drive": 0〜（軽い飽和）, "low_shelf": [Hz, dB], "high_shelf": [Hz, dB], "tilt_db": …,
-              "gate_tail_ms": 全体の尾をこの長さで閉じる, "len_ms": 全体の長さ（越えた分は 30 ms で消す）}
+              "gate_tail_ms": 全体の尾をこの長さで閉じる, "len_ms": 全体の長さ（越えた分は 30 ms で消す）,
+              "low_pulse": {"hz": 連射の速さ, "depth_db": -18, "width": 0.5, "center": 0.5, "split_hz": 300} = 300 Hz より下だけを弾の間で沈める（連射に重なる唸り）}
 最後に第 1 段と同じ後の処理（xgear_sfx_render.post = 高域を切る・段を合わせる・真の最大を守る・尻を静かに）。
 
 使い方:
@@ -297,6 +298,21 @@ def bus(y, B):
     if d > 0:
         pk = float(np.abs(y).max()) + 1e-12
         y = np.tanh((1.0 + d) * y / pk) / math.tanh(1.0 + d) * pk
+    lp = B.get("low_pulse")
+    if lp:
+        # 🔴 音の第 2 段 批評 第 2 ラウンド（役 B 11・xgear_sfx_burst2.py で測って アサルトの撃ち始め 12.5 dB < W8 の線 14）:
+        # 連射に重なる音（溜めの唸り）の 300 Hz より下だけを、弾の刻み（位相 0 = 弾）の間の窪みで沈める = 低音の量（W1 = 50 ms の最大）は残し、弾と弾の谷を埋めない。
+        # 分け方 = 零位相の低域通過と、その残り（足すと元に戻る）。窪み = 位相 center を中心に幅 width（間の割合）の上げ下げの余弦。
+        hz = float(lp["hz"])
+        floor = 10 ** (float(lp.get("depth_db", -18.0)) / 20)
+        width = float(lp.get("width", 0.5))
+        center = float(lp.get("center", 0.5))
+        low = sosfiltfilt(butter(4, float(lp.get("split_hz", 300.0)), btype="low", fs=FS, output="sos"), y)
+        ph = (np.arange(len(y)) / FS * hz) % 1.0
+        dist = np.abs(((ph - center + 0.5) % 1.0) - 0.5)
+        x = np.clip(dist / max(width / 2, 1e-6), 0.0, 1.0)
+        dip = 0.5 + 0.5 * np.cos(np.pi * x)
+        y = (y - low) + low * (1.0 - (1.0 - floor) * dip)
     return y
 
 
