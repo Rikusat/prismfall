@@ -456,7 +456,9 @@ namespace
 			// Q 影分身: 撃たれ始め・敵が見えている・または内部へ突入する前
 			if (Me.CdQ <= 0.f && !Me.bInOwnBase && (Me.HurtAgo < 0.6f || (Tg && TgDist <= 60.f) || (Me.Pos.Size() < 55.f && Me.Pos.Size() > W.ZoneRM && V.Foes.Num() > 0))) { Press(M.PQ, M); }
 			// E ジャミングパルス: まわり 13 m に敵
-			else if (Me.CdE <= 0.f && NNear13 >= 1) { Press(M.PE, M); }
+			// 🔴 docs/78 §5z-4 ③（規則のビット 32）: 右クリックの透明の間に E を使うと透明が解ける = 削れて逃げている間（HP < 45%）は E を控えて隠れ続ける。
+			//    寄りの透明（削れていない）で敵が 13 m の内 = E を不意打ちの始めに使う（解ける → 下で右クリックを離す → 撃てる）
+			else if (Me.CdE <= 0.f && NNear13 >= 1 && !((W.Bits5t & 32) != 0 && bAltB && Me.bAltOn && HpK < 0.45f)) { if (Press(M.PE, M) && (W.Bits5t & 32) != 0 && Me.bAltOn) { M.AltDropT = 0.6f; } }
 			// F ミラージュ: 味方 2 機が 28 m の内に居て、敵が見えている（🔴 §5t の作り替え = 本体の分身 6 体 + 透明 = 撃ち合いの中で削れたとき・内部・敵 2 機が近い）
 			else if (Me.Ult >= 100.f && (((W.Bits5t & 10) == 10) ? (Tg && TgDist <= 40.f && (HpK < 0.75f || bZone || NNear16 >= 2)) : (NAllyNear >= 2 && V.Foes.Num() > 0))) { Press(M.PF, M); }
 			// 🔴 §5t: 右クリック = 透明（削れて逃げる・遠くの的へ寄る）。寄る間は撃たない（撃つと解ける）
@@ -469,6 +471,7 @@ namespace
 				const bool bEscape = HpK < 0.45f;
 				const bool bSneak = !Tg && NearFoe >= 30.f && NearFoe <= 90.f && !Me.bInOwnBase;
 				M.bHoldAlt = (bEscape || bSneak) && Me.AltLockIn <= 0.f && Me.EN > (M.bHoldAlt ? 3.f : 30.f);
+				if (M.AltDropT > 0.f) { M.AltDropT -= Dt; M.bHoldAlt = false; }   // 🔴 §5z-4 ③: 透明から E を使った = 右クリックを離す（規則は「離して押し直すまで入らない」= 押したままだと二度と入らない）
 				if (M.bHoldAlt) { bOutNoFire = true; }   // 透明の間は撃たない（撃つと解ける）
 			}
 			break;

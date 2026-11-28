@@ -742,6 +742,17 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			FieldHP.Add(0.f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ジャミングパルス %s（r %.0f m・敵 %d 機に %.0f 秒の封印）"), T, *P->GetName(), Skill::PulseRM, N, Skill::PulseSec);
 			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
+			// 🔴 docs/78 §5z-4 ③（Ric 2026-11-28）: 右クリックの透明の間に E が出た = 透明が解ける（撃った時と同じ形 = 離して押し直すまで入らない・待ちの 3 秒は付けない）。
+			//    ミラージュの透明（MirageCloakUntil の間）は解けない = 全員に見える欄 AltBits は立ったまま。再使用の待ちで出なかった E では解けない（この枝に来ない）
+			if ((R5t & 32) != 0 && K.bCloakOn)
+			{
+				K.bCloakOn = false; K.bAltOn = false; K.bAltNeedRelease = true;
+				++K.CloakBreaksPulse; ++CloakPulseBreaks;
+				if (Now() >= K.MirageCloakUntil) { P->AltBits &= ~uint8(1); }
+				if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（E を使った）%s"), T, *P->GetName(), Now() < K.MirageCloakUntil ? TEXT("・ミラージュの透明は残る") : TEXT("")); }
+			}
+			else if (K.bCloakOn && PulseKeepLogN < 40) { ++PulseKeepLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明のまま E を使った（xgear.CC5t のビット 32 が切 = 解けない）"), T, *P->GetName()); }
+			else if (!K.bCloakOn && Now() < K.MirageCloakUntil && PulseKeepLogN < 40) { ++PulseKeepLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s ミラージュの透明の間に E を使った（解けない）"), T, *P->GetName()); }
 		}
 	}
 	// ---- 🔴 docs/78 §5t: F ミラージュ（作り替え）= 味方は分身しない・本体の分身 6 体・本体は一定時間 加速して透明（この透明はダメージでも解けない）----
@@ -868,9 +879,9 @@ void UXGearCCRules::Log5t(const TCHAR* Why)
 	       Why, ClkN, ClkRe, ClkJump, OwnStop, WaveStopsQ, WaveStopRejects, WaveStopPredFix, Test26Silences);   // 🔴 監査 β §5t 2 巡目「まれは未測定」
 	FString Ws;
 	for (const TPair<FString, int32>& Kv : WaveStops) { Ws += FString::Printf(TEXT("%s%s %d"), Ws.IsEmpty() ? TEXT("") : TEXT("・"), *Kv.Key, Kv.Value); }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-5T] %s: ビット %d ｜ スコープ 入 %d 回・%.0f 秒 ｜ バリア 入 %d 回・%.0f 秒・減らした %.0f（%d 発）｜ 道 %d 本（EN 不足 %d）・道の上の刻み 速く %lld・遅く %lld ｜ 透明 入 %d 回・%.0f 秒・被弾で解けた %d・撃って解けた %d ｜ 分身の弾 %lld 粒・当たった %lld・ダメージ %.0f ｜ ミラージュ %d ｜ 進む壁 %d（出せない %d・もう一度 Q %d）止まった理由 = %s ｜ 押し出された刻み %lld ｜ 上書き %s"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-5T] %s: ビット %d ｜ スコープ 入 %d 回・%.0f 秒 ｜ バリア 入 %d 回・%.0f 秒・減らした %.0f（%d 発）｜ 道 %d 本（EN 不足 %d）・道の上の刻み 速く %lld・遅く %lld ｜ 透明 入 %d 回・%.0f 秒・被弾で解けた %d・撃って解けた %d・E で解けた %d ｜ 分身の弾 %lld 粒・当たった %lld・ダメージ %.0f ｜ ミラージュ %d ｜ 進む壁 %d（出せない %d・もう一度 Q %d）止まった理由 = %s ｜ 押し出された刻み %lld ｜ 上書き %s"),
 	       Why, R5t, AltStarts[0], AltSec[0], AltStarts[1], AltSec[1], BarrierAbsorbed, BarrierHits, RoadsMade, RoadsNoEn, RoadUp, RoadDn,
-	       AltStarts[4], AltSec[4], CloakHitBreaks, CloakFireBreaks, CloneShots, CloneHits, CloneDamage, MirageCasts, WavesMade, WaveNoFloor, WaveStopsQ,
+	       AltStarts[4], AltSec[4], CloakHitBreaks, CloakFireBreaks, CloakPulseBreaks, CloneShots, CloneHits, CloneDamage, MirageCasts, WavesMade, WaveNoFloor, WaveStopsQ,
 	       Ws.IsEmpty() ? TEXT("—") : *Ws, WavePush, *XGearCCCfg::AltPLine());
 }
 

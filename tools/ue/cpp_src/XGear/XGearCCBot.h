@@ -188,6 +188,7 @@ namespace XGearCCBot
 		float WallT = 0.f, WallCdT = 0.f;
 		bool bWallVert = false, bWallAlt = false;
 		bool bHoldAlt = false;                  // 🔴 §5t: 右クリックを押し続ける（スコープ・バリア・透明）
+		float AltDropT = 0.f;                   // 🔴 docs/78 §5z-4 ③: 透明から E を使った後、右クリックを離している残り秒
 		int32 AltPhase = 0;                     // 🔴 §5t: サポートの道 = 1 向けている
 		float AltT = 0.f, AltCdT = 0.f, AltYaw = 0.f;
 		FVector2D WallAt = FVector2D::ZeroVector;

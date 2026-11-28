@@ -504,9 +504,9 @@ int32 OperatorEndgame() { return GXGearCCOperatorEndgame; }
 }
 
 // 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ・ジャマーの強化・進む壁。🔴 サーバーの規則が読む（手元の見えは GameState::Rule5t = 配られた値）
-static int32 GXGearCC5t = 15;
+static int32 GXGearCC5t = 47;   // 🔴 docs/78 §5z-4 ③（Ric 2026-11-28）: 15 → 47 = ビット 32 を既定で入れる
 static FAutoConsoleVariableRef CVarXGearCC5t(TEXT("xgear.CC5t"), GXGearCC5t,
-	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う / 16 = 進む壁が自陣の拠点の区画の中の機体も押す（既定 切 = 拠点は守られる・監査 β §5t 判-3 の CC の推し）。既定 15・0 = b272 の振る舞い（同じ種の試合が z_det_c と同じ）"));
+	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う / 16 = 進む壁が自陣の拠点の区画の中の機体も押す（既定 切 = 拠点は守られる・監査 β §5t 判-3 の CC の推し）。32 = 姿を消したジャマーが E（ジャミングパルス）を使うと右クリックの透明が解ける（docs/78 §5z-4 ③・ミラージュの透明は解けない・bot は逃げの透明の間 E を控える）。既定 47・15 = §5z-4 ③ の前（同じ種の試合が z_det_g と同じ）・0 = b272 の振る舞い（z_det_h と同じ）"));
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);

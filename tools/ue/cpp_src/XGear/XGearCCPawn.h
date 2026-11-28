@@ -53,7 +53,7 @@ struct FXGearCCSkillState
 	float BarrierYaw = 0.f;                   // ディフェンダー: バリアの向き（世界のヨー）
 	double BarrierAbsorbed = 0.0;             // 計器: バリアが減らしたダメージ
 	int32 BarrierHits = 0;
-	int32 CloakBreaksHit = 0, CloakBreaksFire = 0, CloakStarts = 0;   // 計器
+	int32 CloakBreaksHit = 0, CloakBreaksFire = 0, CloakStarts = 0, CloakBreaksPulse = 0;   // 計器（Pulse = docs/78 §5z-4 ③）
 	float AltOnSec = 0.f;                     // 計器: 効いていた秒
 	TWeakObjectPtr<class AXGearCCWall> WaveWall;   // ディフェンダー: いま進んでいる自分の壁（もう一度 Q = 止める）
 };
