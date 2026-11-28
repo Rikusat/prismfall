@@ -9,6 +9,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "Misc/DateTime.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -261,9 +262,21 @@ namespace
 		S->PanAtt = A;
 		S->LoadMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 		int64 ResBytes = 0;
-		for (int32 i = 0; i < NSnd; ++i) { if (S->Waves[i]) { ResBytes += S->Waves[i]->GetResourceSizeBytes(EResourceSizeMode::Exclusive); } }
+		// 🔴 GetResourceSizeBytes を呼ばない（エディタの版では圧縮済みのデータを一斉に取りに行き、手元の控え〔DDC〕が間に合わない音でその場の作り直しが走って
+		//    BulkData の取り合いで落ちた = 盤面 B のゲート〔2026-11-28 12:32〕の `Assertion failed: IsUnlocked()`・直前の行 = "fly_down doesn't have compressed data"）
+		//    → 資産のファイルの大きさの和（BulkData に触らない）。出荷の版では pak の中なので 0 になる（数は開発の版の目安）
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			if (!S->Waves[i]) { continue; }
+			FString Fn;
+			if (FPackageName::TryConvertLongPackageNameToFilename(FString::Printf(TEXT("/Game/XGear/Audio/CC/%s"), GT[i].Name), Fn, FPackageName::GetAssetPackageExtension()))
+			{
+				const int64 Sz = IFileManager::Get().FileSize(*Fn);
+				if (Sz > 0) { ResBytes += Sz; }
+			}
+		}
 		const int64 MemD = int64(FPlatformMemory::GetStats().UsedPhysical) - int64(Mem0);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 新しい音の資産のメモリ = 資産の大きさの和 %.2f MB（%d 個）・読む前後の物理メモリの差 %+.2f MB・読んだ %.1f ms"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-PERF] 新しい音の資産のメモリ = 資産のファイルの大きさの和 %.2f MB（%d 個）・読む前後の物理メモリの差 %+.2f MB・読んだ %.1f ms"),
 		       double(ResBytes) / 1048576.0, S->NumLoaded, double(MemD) / 1048576.0, (FPlatformTime::Seconds() - T0) * 1000.0);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 新しい音の資産を読んだ: %d / %d（無い %d%s）・%.1f ms"), S->NumLoaded, NSnd, S->NumMissing,
 		       S->NumMissing > 0 ? *FString::Printf(TEXT(" 🔴%s"), *Miss.Left(400)) : TEXT(""), S->LoadMs);
