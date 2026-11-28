@@ -697,13 +697,17 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
     return rows, cross, M
 
 
-def report(rows, cross, title):
+def report(rows, cross, title, all_rows=False):
     nf = sum(1 for _, res in rows for r in res if not r[1]) + sum(1 for r in cross if not r[1])
     L = ["## %s" % title, "", "不合格 **%d**（音ごと %d + 音どうし %d）" % (nf, sum(1 for _, res in rows for r in res if not r[1]), sum(1 for r in cross if not r[1])), "",
          "| 音 | 不合格 | 落ちた項目 |", "|---|---:|---|"]
     for n, res in rows:
         bad = [r for r in res if not r[1]]
         L.append("| `%s` | %d | %s |" % (n, len(bad), " ／ ".join("%s: %s" % (r[0], r[2]) for r in bad) or "—"))
+    if all_rows:   # 🔴 通った行も数つきで（空振りの合格と見分ける = 証人・設計役の指摘 2026-11-29）
+        L += ["", "### 通った行（--all-rows）", ""]
+        for n, res in rows:
+            L += ["- `%s` ✅ %s: %s" % (n, r[0], r[2]) for r in res if r[1]]
     L += ["", "### 音どうし", ""]
     for r in cross:
         L.append("- %s %s: %s" % ("✅" if r[1] else "❌", r[0], r[2]))
@@ -750,6 +754,7 @@ def main():
     ap.add_argument("--json", default="")
     ap.add_argument("--title", default="")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--all-rows", action="store_true", help="通った行も数つきで出す（証人）")
     ap.add_argument("--with-picks", action="store_true", help="--cands の時: 同じ断片のほかの音の pick（cand3/<名前>__<pick>.wav）も差し込んで、音どうしの線（R8・R10・H10・H13 など）を作り直した相手どうしで読む（設計役の指摘 2026-11-29）")
     a = ap.parse_args()
     if a.selftest:
@@ -792,7 +797,7 @@ def main():
                             res.append(("R1 層（設計）", len(roles) >= 3 and all(r in roles for r in ("core", "body", "top")), "層 %d（%s）・録音 %d" % (len(roles), "/".join(roles), len(rec))))
                     rows[i] = (n, res)
                 mine = [r for r in cross if s["name"] in r[2] or s["name"] in r[0]]
-                nf, txt = report([(("%s__%s" % (n, k)), res) for n, res in rows], mine, "候補 %s__%s" % (s["name"], k))
+                nf, txt = report([(("%s__%s" % (n, k)), res) for n, res in rows], mine, "候補 %s__%s" % (s["name"], k), a.all_rows)
                 allbad += nf
                 txts.append(txt)
         out = "\n".join(txts)
@@ -801,7 +806,7 @@ def main():
             open(a.md, "w", encoding="utf-8").write(out)
         return 0 if allbad == 0 else 2
     rows, cross, M = judge_all(a.dir3, only)
-    nf, txt = report(rows, cross, a.title or "第 3 段の一式（基準 v3）")
+    nf, txt = report(rows, cross, a.title or "第 3 段の一式（基準 v3）", a.all_rows)
     print(txt)
     if a.md:
         os.makedirs(os.path.dirname(os.path.abspath(a.md)), exist_ok=True)
