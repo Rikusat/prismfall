@@ -1371,9 +1371,13 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			Play(EId::CapTick, 1.f, nullptr, FOld::Same(), 0.f, FMath::Pow(2.f, XGearCCSound::CapTickRise() * float(Step - 1) / 12.f));
 		}
 		SndPrevCoreProg = GS->CoreProgress;
+		// 🔴 音の第 3 段（docs/78 §5z-5 = 拠点の「中立に戻る」）: 持ち主が −1 になった = どちらの側から戻っても「中立に戻る」の音（自分の側だった 1.0・相手の側だった 0.85）。
+		//    口 3 と xgear.CCSfxCapNeutral 1 の時だけ。それ以外 = 前の割り当て（自分の側 → 中立 = 取られた・相手の側 → 中立 = 鳴らさない）
+		const bool bNeu3 = XGearCCSound::IsStage3() && XGearCCSound::CapNeutralOn();
 		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
 		{
 			if (GS->CoreOwner == Mine) { Play(EId::CapTaken); }
+			else if (bNeu3 && GS->CoreOwner < 0) { Play(EId::CapNeutral, SndPrevCore == Mine ? 1.f : 0.85f, nullptr, FOld::None()); }
 			else if (SndPrevCore == Mine || GS->CoreOwner >= 0) { Play(EId::CapLost); }
 		}
 		SndPrevCore = GS->CoreOwner;
@@ -1383,6 +1387,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (SndPrevSub[k] != -2 && SubNow[k] != SndPrevSub[k])
 			{
 				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); }
+				else if (bNeu3 && SubNow[k] < 0) { Play(EId::CapNeutral, SndPrevSub[k] == Mine ? 0.85f : 0.7f, nullptr, FOld::None()); }
 				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.85f); }   // 大事な音 = サブ拠点でも撃ち合いの束に負けない（敵対役の指摘 = 0.7 で −3.1 dB）
 			}
 			SndPrevSub[k] = SubNow[k];

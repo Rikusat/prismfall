@@ -25,7 +25,7 @@ GAME = os.path.join(CFG, "DefaultGame.ini")
 HALO = "/Game/XGear/Maps/XGear_CCK_HaloB"
 MARK = "; 🔴 tools/ue/pkg_config.py --cc-only（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）"
 MARK_A = "; 🔴 tools/ue/pkg_config.py --cook-audio（docs/59 C-359 = C++ が文字列で読む音の資産を必ず Cook する）"
-AUDIO_DIRS = ["/Game/XGear/Audio/CC", "/Game/XGear/Audio/CC2"]
+AUDIO_DIRS = ["/Game/XGear/Audio/CC", "/Game/XGear/Audio/CC2", "/Game/XGear/Audio/CC3"]   # 🔴 CC3 = 音の第 3 段（2026-11-29）
 
 
 def read(p):

@@ -336,7 +336,17 @@ def layers_of(name, S2, S3, man2, man3):
     if name in S2:
         m = man2.get("sounds", {}).get(name)
         if m:
-            return m["roles"], len(m["recordings"]), None
+            rl = None
+            if name in H11_REC and (S2[name].get("cands") or {}).get(S2[name].get("pick")):
+                try:   # 🔴 第 2 段のままの音も H11 を見る = 同じ設計を第 3 段の書き出しの道具で組み、層ごとの力の表を作る（音は書き出さない）
+                    import xgear_sfx_render3 as R3m
+                    import hashlib
+                    seed = int(hashlib.sha256(name.encode()).hexdigest()[:6], 16) % 9973
+                    _, acct = R3m.build3(S2[name], S2[name]["cands"][S2[name]["pick"]], 0, seed)
+                    rl = sum(x["low_e_pct"] for x in acct if x["kind"] == "rec")
+                except Exception:  # noqa: BLE001
+                    rl = None
+            return m["roles"], len(m["recordings"]), rl
     return None, None, None
 
 

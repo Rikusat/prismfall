@@ -36,9 +36,9 @@ static FAutoConsoleVariableRef CVarXGearCCSoundTest(TEXT("xgear.CCSoundTest"), G
 static int32 GXGearCCSoundLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundLog(TEXT("xgear.CCSoundLog"), GXGearCCSoundLog,
 	TEXT("CC: 1 = 鳴らすたびに [CC-SOUND-EV] の行を書く（時刻・名前・音量・ピッチ・距離 = 試合の重なりを混ぜ直す材料）。既定 0 = 試合の終わりにまとめて"));
-static int32 GXGearCCSfxSet = 2;
+static int32 GXGearCCSfxSet = 3;
 static FAutoConsoleVariableRef CVarXGearCCSfxSet(TEXT("xgear.CCSfxSet"), GXGearCCSfxSet,
-	TEXT("β 音の作り直し（Ric 2026-11-28）: 2 = 第 2 段（戦いの芯の音 37 個を重い音に = /Game/XGear/Audio/CC2・無い音は第 1 段の資産で鳴る・既定）/ 1 = 第 1 段の新しい音（Lumina SFX の WAV・今までと同じ鳴り方）/ 0 = 前の音（段 6 の合成 33 個・前の版と同じ鳴り方）"));
+	TEXT("β 音: 3 = 第 3 段（残りの音 46 個 + 芯の練り直し = /Game/XGear/Audio/CC3・無い音は第 2 段 → 第 1 段の資産で鳴る・既定・Ric 2026-11-29）/ 2 = 第 2 段（芯の音 37 個 = CC2・前の既定と同じ鳴り方）/ 1 = 第 1 段の新しい音（Lumina SFX の WAV）/ 0 = 前の音（段 6 の合成 33 個）"));
 static int32 GXGearCCSfxPan = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxPan(TEXT("xgear.CCSfxPan"), GXGearCCSfxPan,
 	TEXT("β 音: 1 = 位置のある音を左右に振る（試し）/ 0 = 振らない（既定 = docs/29 S1「音で位置を特定させない」・距離で小さくするだけ）"));
@@ -56,7 +56,7 @@ static FAutoConsoleVariableRef CVarXGearCCSfxRec(TEXT("xgear.CCSfxRec"), GXGearC
 	TEXT("β 音の確かめ: N > 0 = 試合が始まったら出口の音を N 秒録る（Saved/XGearAuto/sfx_rec_<時刻>.wav・試合が終わったら 3 秒後に止める）。既定 0"));
 static int32 GXGearCCSoundAB = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGearCCSoundAB,
-	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 3 = 第 2 段の 37 個を聴く順に 第 1 段 → 第 2 段（版 a）/ 4 = 主射撃 5・当てた・被弾の第 2 段の版 a → b → c / 5 = 第 2 段の 37 個を 1 組ずつ（第 1 段 → 第 2 段・PageDown 次・PageUp 前・End もう一度・Home 最初）/ 0 = 切（既定）。間は試合の音を止める"));
+	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 3 = 第 2 段の 37 個を聴く順に 第 1 段 → 第 2 段（版 a）/ 4 = 主射撃 5・当てた・被弾の第 2 段の版 a → b → c / 5 = 第 2 段の 37 個を 1 組ずつ（第 1 段 → 第 2 段・PageDown 次・PageUp 前・End もう一度・Home 最初）/ 6 = 第 3 段の音を 1 組ずつ（第 2 段の口の音 → 第 3 段・同じ鍵・ループは 5 秒ずつ）/ 0 = 切（既定）。間は試合の音を止める（画面の左上に出し続ける）・部屋を移ると切れる（xgear.CCSoundABAutoOff）"));
 static int32 GXGearCCSfxABSec = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
 	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
@@ -119,6 +119,19 @@ static FAutoConsoleVariableRef CVarXGearCCSfxHitFastDb(TEXT("xgear.CCSfxHitFastD
 static float GXGearCCSfxTailCut = 0.04f;   // 批評 第 2 ラウンドの役 B 11（xgear_sfx_burst2.py: 尾の始まりから 0.05 秒で撃ち直すと谷 15.4 dB = 線 14 の際 → 消すと 33.9 dB）
 static FAutoConsoleVariableRef CVarXGearCCSfxTailCut(TEXT("xgear.CCSfxTailCut"), GXGearCCSfxTailCut,
 	TEXT("β 音の第 2 段: 撃ち終わりの放電の尾が鳴っている間に自機が撃ち直したら、尾をこの秒で消す（撃ち直しの弾の谷を尾の低音で埋めない）。既定 0.04 / 0 = 消さない（前の形）"));
+// ---- 音の第 3 段（docs/78 §5z-5）----
+static int32 GXGearCCSfxAmbEP = -1;
+static FAutoConsoleVariableRef CVarXGearCCSfxAmbEP(TEXT("xgear.CCSfxAmbEP"), GXGearCCSfxAmbEP,
+	TEXT("β 音の第 3 段: 4 つの空の環境音の重ね替え。1 = 等しい力（重み w → 大きさ √w = 重ね替えの真ん中で沈まない・基準 v3 L8）/ 0 = 振幅の直線（前の作り = 真ん中で 3 dB 沈む）/ −1 = 自動（口 3 で 1・口 2 以下で 0 = 既定）"));
+static int32 GXGearCCSfxCapNeutral = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxCapNeutral(TEXT("xgear.CCSfxCapNeutral"), GXGearCCSfxCapNeutral,
+	TEXT("β 音の第 3 段: 1 = 拠点が中立に戻ったら「中立に戻る」の音（どちらの側から戻っても同じ音・口 3 の時だけ・既定）/ 0 = 前の割り当て（自分の側 → 中立 = 取られたの音・相手の側 → 中立 = 鳴らさない）"));
+static int32 GXGearCCSfxCrystal = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxCrystal(TEXT("xgear.CCSfxCrystal"), GXGearCCSfxCrystal,
+	TEXT("β 音の第 3 段: 1 = 環境の粒（結晶の鳴り = まばらな一発・7〜16 秒ごと・口 3 と xgear.CCSfxAmb 1 の時）を鳴らす（既定）/ 0 = 鳴らさない"));
+static int32 GXGearCCSoundABAutoOff = 1;
+static FAutoConsoleVariableRef CVarXGearCCSoundABAutoOff(TEXT("xgear.CCSoundABAutoOff"), GXGearCCSoundABAutoOff,
+	TEXT("β 音の聴き比べ（Ric 2026-11-29 = 確認部屋で xgear.CCSoundAB を入れたまま試合へ移ると試合が無音になった）: 1 = 世界が替わった（2 つ目からの受け口）ら聴き比べを切る（既定）/ 0 = 切らない（前の作り）"));
 static int32 GXGearCCSfxNewEv = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxNewEv(TEXT("xgear.CCSfxNewEv"), GXGearCCSfxNewEv,
 	TEXT("β 音の第 2 段の陰性対照: 0 = 新しい出来事 3 つ（溜めの唸り・放電の尾・面に当たった）を鳴らさない（[CC-SOUND] の「口が切で見送った」に数が出る）/ 1 = 鳴らす（既定・口 xgear.CCSfxSet 2 の時だけ）"));
@@ -179,9 +192,12 @@ namespace
 		uint8 bS2;    // 音の第 2 段: 第 2 段の資産が在るはずの音（芯の音 37 個）
 		uint8 NVar;   // 第 2 段の版の数 1〜3（a・_b・_c）
 		float Pitch2, Vol2, Len2;   // 第 2 段の高さの揺らし %・音量の揺らし dB・長さ 秒（第 2 段に無い音 = 第 1 段と同じ数）
+		uint8 bS3;    // 🔴 音の第 3 段: 第 3 段の資産が在るはずの音（設計 cc_sfx_specs3.json の行）
+		uint8 NVar3;  // 第 3 段の版の数 1〜3
+		float Pitch3, Vol3, Len3;   // 第 3 段の高さの揺らし %・音量の揺らし dB・長さ 秒（第 3 段に無い音 = 前の段と同じ数）
 	};
 	const FSnd GT[] = {
-#define XGEAR_CC_SND_ROW(E, N, L, C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im, S2, Nv, Pp2, Vd2, Ls2) { TEXT(N), TEXT(L), C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im, S2, Nv, Pp2, Vd2, Ls2 },
+#define XGEAR_CC_SND_ROW(E, N, L, C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im, S2, Nv, Pp2, Vd2, Ls2, S3, Nv3, Pp3, Vd3, Ls3) { TEXT(N), TEXT(L), C, P, Lp, H, Nm, Fm, Pp, Vd, Mc, Ls, Oi, Og, Im, S2, Nv, Pp2, Vd2, Ls2, S3, Nv3, Pp3, Vd3, Ls3 },
 		XGEAR_CC_SOUND_LIST(XGEAR_CC_SND_ROW)
 #undef XGEAR_CC_SND_ROW
 	};
@@ -204,6 +220,39 @@ namespace
 #undef XGEAR_CC_SND_LISTEN2
 	};
 	static_assert(UE_ARRAY_COUNT(GListen2) == XGearCCSound::Stage2Count, "第 2 段の聴く順と第 2 段の音の数が違う");
+	// ════ 音の第 3 段 ════
+	constexpr int32 NSnd2E = XGearCCSound::Stage2EndCount;   // これ以上の添字 = 第 3 段だけの音（口 2 以下では鳴らさない）
+	static_assert(NSnd2E <= NSnd && NSnd1 <= NSnd2E, "第 2 段の終わりの数が合わない");
+	const XGearCCSound::EId GListen3[] = {
+#define XGEAR_CC_SND_LISTEN3(E) XGearCCSound::EId::E,
+		XGEAR_CC_SOUND_LISTEN3(XGEAR_CC_SND_LISTEN3)
+#undef XGEAR_CC_SND_LISTEN3
+	};
+	static_assert(UE_ARRAY_COUNT(GListen3) == XGearCCSound::Stage3Count, "第 3 段の聴く順と第 3 段の音の数が違う");
+	struct FSkyKey { float T; float W; };
+	const FSkyKey GWindKeys[] = {
+#define XGEAR_CC_SKY_KEY(T, W) { T, W },
+		XGEAR_CC_SKY_WIND_KEYS(XGEAR_CC_SKY_KEY)
+	};
+	const FSkyKey GCrysKeys[] = {
+		XGEAR_CC_SKY_CRYSTAL_KEYS(XGEAR_CC_SKY_KEY)
+#undef XGEAR_CC_SKY_KEY
+	};
+	template <int32 N> float SkyKeyAt(const FSkyKey (&K)[N], float T)
+	{
+		if (T <= K[0].T) { return K[0].W; }
+		for (int32 k = 1; k < N; ++k) { if (T <= K[k].T) { const float U = (T - K[k - 1].T) / FMath::Max(1e-3f, K[k].T - K[k - 1].T); return K[k - 1].W + (K[k].W - K[k - 1].W) * U; } }
+		return K[N - 1].W;
+	}
+	int32 GCount3[NSnd] = {};   // 第 3 段の資産で鳴らした数（添字 = 名前の表）
+	int32 GCountFall3 = 0;          // 口 3 で第 3 段の資産が無くて前の段で鳴らした数
+	int32 GVarPlays3[3] = {};
+	int8 GLastVar3[NSnd];
+	int32 GS3OnlySkipped = 0, GS3OnlyNoAsset = 0;
+	double GCrysNext = -1.0;        // 次の結晶の鳴り（試合の時計ではなく世界の時刻）
+	int32 GCrysPlays = 0;
+	int32 GABAutoOff = 0;           // 世界が替わって聴き比べを切った数
+	bool bGHadSink = false;         // 受け口を作ったことがある（2 つ目から = 世界が替わった）
 	// 聴き比べ 4 = 版 a → b → c を続けて聴く音（主射撃 5・当てた・被弾）
 	const XGearCCSound::EId GVarListen[] = { XGearCCSound::EId::ShotAssault, XGearCCSound::EId::ShotDefender, XGearCCSound::EId::ShotSupport, XGearCCSound::EId::ShotOperator,
 	                                         XGearCCSound::EId::ShotJammer, XGearCCSound::EId::HitDealt, XGearCCSound::EId::HitTaken };
@@ -261,7 +310,7 @@ namespace
 	{
 		if (bGInit) { return; }
 		bGInit = true;
-		for (int32 i = 0; i < NSnd; ++i) { GLastPlay[i] = -99.0; GLastOwn[i] = -99.0; GLastVar[i] = -1; }
+		for (int32 i = 0; i < NSnd; ++i) { GLastPlay[i] = -99.0; GLastOwn[i] = -99.0; GLastVar[i] = -1; GLastVar3[i] = -1; }
 		int32 Bad = 0;
 		for (int32 i = 0; i < XGearCCSound::OldCount; ++i) { if (FCString::Strcmp(GR[i].Name, GT[i].Name) != 0) { ++Bad; } }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 名前の表 %d 個（前の 33 個の並びの食い違い %d %s）・聴く順 %d 個"), NSnd, Bad, Bad == 0 ? TEXT("✅") : TEXT("🔴"), int32(UE_ARRAY_COUNT(GListen)));
@@ -269,10 +318,19 @@ namespace
 		for (int32 i = 0; i < NSnd; ++i)
 		{
 			if (GT[i].bS2) { ++N2; N2Var += FMath::Clamp(int32(GT[i].NVar), 1, MaxVar); }
-			if (i >= NSnd1 && !GT[i].bS2) { ++Bad2; }   // 末尾の音は第 2 段だけの音のはず
+			if (i >= NSnd1 && i < NSnd2E && !GT[i].bS2) { ++Bad2; }   // 第 1 段の後ろ（第 3 段だけの音より前）は第 2 段だけの音のはず
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 音の第 2 段の表: 第 1 段 %d 個 + 第 2 段だけ %d 個・第 2 段の音 %d 個（版つきで %d 本）・第 2 段の聴く順 %d 個・表の食い違い %d %s ｜ 口 xgear.CCSfxSet %d"),
-		       NSnd1, NSnd - NSnd1, N2, N2Var, int32(UE_ARRAY_COUNT(GListen2)), Bad2 + (N2 == XGearCCSound::Stage2Count ? 0 : 1), (Bad2 == 0 && N2 == XGearCCSound::Stage2Count) ? TEXT("✅") : TEXT("🔴"), GXGearCCSfxSet);
+		       NSnd1, NSnd2E - NSnd1, N2, N2Var, int32(UE_ARRAY_COUNT(GListen2)), Bad2 + (N2 == XGearCCSound::Stage2Count ? 0 : 1), (Bad2 == 0 && N2 == XGearCCSound::Stage2Count) ? TEXT("✅") : TEXT("🔴"), GXGearCCSfxSet);
+		int32 N3 = 0, N3Var = 0, Bad3 = 0;
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			if (GT[i].bS3) { ++N3; N3Var += FMath::Clamp(int32(GT[i].NVar3), 1, MaxVar); }
+			if (i >= NSnd2E && !GT[i].bS3) { ++Bad3; }   // 末尾の音は第 3 段だけの音のはず
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 音の第 3 段の表: 第 3 段だけ %d 個（末尾）・第 3 段の音 %d 個（版つきで %d 本）・第 3 段の聴く順 %d 個・表の食い違い %d %s ｜ 空の重ね替え = 等しい力 %d（既定・xgear.CCSfxAmbEP）・風の重み %d 点・結晶の鳴り %.0f〜%.0f 秒"),
+		       NSnd - NSnd2E, N3, N3Var, int32(UE_ARRAY_COUNT(GListen3)), Bad3 + (N3 == XGearCCSound::Stage3Count ? 0 : 1), (Bad3 == 0 && N3 == XGearCCSound::Stage3Count) ? TEXT("✅") : TEXT("🔴"),
+		       XGEAR_CC_SKY_EQUAL_POWER, int32(UE_ARRAY_COUNT(GWindKeys)), XGEAR_CC_SKY_CRYSTAL_MIN_S, XGEAR_CC_SKY_CRYSTAL_MAX_S);
 	}
 
 	void ParseP()
@@ -418,6 +476,91 @@ namespace
 		       double(Bytes) / 1048576.0, S->LoadMs2);
 	}
 
+	/** 音の第 3 段の資産（/Game/XGear/Audio/CC3/<名前>・版 = _b・_c）を読む。口 3・聴き比べ 6 の時に初めて。音の組・同時の数は第 1 段と同じ物。
+	 *  🔴 GetResourceSizeBytes を呼ばない（LoadAll の但し書き）。無い資産は nullptr のまま = 鳴らす時に第 2 段 → 第 1 段へ落ちる。*/
+	void LoadAll3(UXGearCCSfxSynth* S)
+	{
+		if (!S || S->bLoaded3) { return; }
+		LoadAll(S);
+		S->bLoaded3 = true;
+		const double T0 = FPlatformTime::Seconds();
+		S->Waves3.SetNum(NSnd * MaxVar);
+		FString Miss;
+		int32 NWant = 0;
+		int64 Bytes = 0;
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			if (!GT[i].bS3) { continue; }
+			++NWant;
+			const int32 Nv = FMath::Clamp(int32(GT[i].NVar3), 1, MaxVar);
+			for (int32 v = 0; v < Nv; ++v)
+			{
+				const FString Nm = FString::Printf(TEXT("%s%s"), GT[i].Name, GVarSfx[v]);
+				const FString Pkg = FString::Printf(TEXT("/Game/XGear/Audio/CC3/%s"), *Nm);
+				USoundWave* Wv = FPackageName::DoesPackageExist(Pkg) ? LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("%s.%s"), *Pkg, *Nm)) : nullptr;
+				S->Waves3[i * MaxVar + v] = Wv;
+				if (v > 0) { ++S->NumVarWant3; }
+				if (Wv)
+				{
+					Wv->SoundClassObject = GT[i].bImp ? S->ClassImp.Get() : S->ClassRest.Get();
+					if (v == 0) { ++S->NumLoaded3; } else { ++S->NumVar3; }
+					FString Fn;
+					if (FPackageName::TryConvertLongPackageNameToFilename(Pkg, Fn, FPackageName::GetAssetPackageExtension()))
+					{
+						const int64 Sz = IFileManager::Get().FileSize(*Fn);
+						if (Sz > 0) { Bytes += Sz; }
+					}
+				}
+				else
+				{
+					if (v == 0) { ++S->NumMissing3; }
+					Miss += FString::Printf(TEXT(" %s"), *Nm);
+				}
+			}
+		}
+		S->LoadMs3 = (FPlatformTime::Seconds() - T0) * 1000.0;
+		const int32 NMissAll = S->NumMissing3 + (S->NumVarWant3 - S->NumVar3);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 第 3 段の音の資産を読んだ: %d / %d（版 %d / %d）・無い %d%s・資産のファイルの大きさの和 %.2f MB・%.1f ms"),
+		       S->NumLoaded3, NWant, S->NumVar3, S->NumVarWant3, NMissAll,
+		       NMissAll > 0 ? *FString::Printf(TEXT(" 🔴%s = 口 3 では前の段の資産で鳴らす（第 3 段だけの音は鳴らない）"), *Miss.Left(700)) : TEXT(""),
+		       double(Bytes) / 1048576.0, S->LoadMs3);
+	}
+
+	bool HasStage3(const UXGearCCSfxSynth* S, int32 i)
+	{
+		if (!S || !S->bLoaded3 || !GT[i].bS3 || !S->Waves3.IsValidIndex(i * MaxVar + MaxVar - 1)) { return false; }
+		for (int32 v = 0; v < MaxVar; ++v) { if (S->Waves3[i * MaxVar + v]) { return true; } }
+		return false;
+	}
+
+	/** 第 3 段の版を選ぶ（音の専用の乱数・同じ版を 2 回続けない）。在る版が 1 つ = 乱数を引かない */
+	USoundWave* PickStage3(UXGearCCSfxSynth* S, int32 i, int32& OutVar)
+	{
+		OutVar = -1;
+		if (!HasStage3(S, i)) { return nullptr; }
+		int32 Av[MaxVar]; int32 N = 0;
+		const int32 Nv = FMath::Clamp(int32(GT[i].NVar3), 1, MaxVar);
+		for (int32 v = 0; v < Nv; ++v) { if (S->Waves3[i * MaxVar + v]) { Av[N++] = v; } }
+		if (N == 0) { return nullptr; }
+		int32 Pick = Av[0];
+		if (N > 1)
+		{
+			int32 Cand[MaxVar]; int32 Nc = 0;
+			for (int32 k = 0; k < N; ++k) { if (Av[k] != int32(GLastVar3[i])) { Cand[Nc++] = Av[k]; } }
+			Pick = Cand[FMath::Clamp(GRng.RandHelper(Nc), 0, Nc - 1)];
+		}
+		GLastVar3[i] = int8(Pick);
+		OutVar = Pick;
+		return S->Waves3[i * MaxVar + Pick].Get();
+	}
+
+	/** ループの波 = 口ごとの資産（口 3 = 第 3 段 → 無ければ第 1 段）。第 3 段だけのループ（雲海の風）は口 3 の時だけ */
+	USoundWave* LoopWave(UXGearCCSfxSynth* S, int32 i)
+	{
+		if (XGearCCSound::IsStage3() && GT[i].bS3 && S->bLoaded3 && S->Waves3.IsValidIndex(i * MaxVar) && S->Waves3[i * MaxVar]) { return S->Waves3[i * MaxVar].Get(); }
+		return (i < NSnd1 && S->Waves.IsValidIndex(i)) ? S->Waves[i].Get() : nullptr;
+	}
+
 	/** その音に第 2 段の資産が 1 つでも在るか（乱数を引かない）*/
 	bool HasStage2(const UXGearCCSfxSynth* S, int32 i)
 	{
@@ -460,10 +603,13 @@ namespace
 	{
 		USoundWave* Wv = (S && S->Waves.IsValidIndex(i)) ? S->Waves[i].Get() : nullptr;   // 第 1 段の資産
 		// 🔴 音の第 2 段（口 2）: 第 2 段の資産が在る音 = 版を選んで第 2 段の揺らしで鳴らす / 無い音 = 第 1 段の資産で（黙って無音にしない）。口 1 ではこの枝に入らない（乱数も引かない）
+		// 🔴 音の第 3 段（口 3）: 第 3 段の資産が在る音 = 第 3 段の版と揺らし / 無い音 = 第 2 段 → 第 1 段（黙って無音にしない）
+		const bool bWant3 = XGearCCSound::IsStage3() && GT[i].bS3;
+		const bool bHave3 = bWant3 && HasStage3(S, i);
 		const bool bWant2 = XGearCCSound::IsStage2() && GT[i].bS2;
 		const bool bHave2 = bWant2 && HasStage2(S, i);
-		if (!Wv && !bHave2 && i >= NSnd1) { ++GS2OnlyNoAsset; return false; }   // 第 2 段だけの音で資産が無い = 落ちる先が無い（数える）
-		if (!Wv && !bHave2)
+		if (!Wv && !bHave2 && !bHave3 && i >= NSnd1) { if (i >= NSnd2E) { ++GS3OnlyNoAsset; } else { ++GS2OnlyNoAsset; } return false; }   // 後の段だけの音で資産が無い = 落ちる先が無い（数える）
+		if (!Wv && !bHave2 && !bHave3)
 		{
 			++GMissingPlays;
 			if (i < XGearCCSound::OldCount && S) { S->Trigger(uint8(i), Gain * XGearCCCfg::Volume(GR[i].Cat)); }   // 資産が無い = 前の合成で鳴らす（無音にしない）
@@ -484,10 +630,12 @@ namespace
 		if (i == int32(XGearCCSound::EId::HitTaken) && GXGearCCSfxHitMerge > 0.f && Now - GLastNearUlt < GXGearCCSfxHitMerge) { ++GMerged; return false; }   // 同じ原因 = 奥の手の音が当たったことを言っている
 		const int32 NAct = ActiveVoices(Now);
 		if (NAct >= GXGearCCSfxMaxVoices && T.Pri >= 3) { ++GDropped; return false; }
-		int32 Var2 = -1;
-		if (bHave2) { if (USoundWave* W2 = PickStage2(S, i, Var2)) { Wv = W2; } }   // 版を選ぶのは「鳴らす」と決まった後（見送った音で版の順を進めない）
-		const bool bUse2 = Var2 >= 0;
-		const float PitchPct = bUse2 ? T.Pitch2 : T.PitchPct, VolDb = bUse2 ? T.Vol2 : T.VolDb;
+		int32 Var2 = -1, Var3 = -1;
+		if (bHave3) { if (USoundWave* W3 = PickStage3(S, i, Var3)) { Wv = W3; } }   // 版を選ぶのは「鳴らす」と決まった後（見送った音で版の順を進めない）
+		else if (bHave2) { if (USoundWave* W2 = PickStage2(S, i, Var2)) { Wv = W2; } }
+		const bool bUse3 = Var3 >= 0;
+		const bool bUse2 = !bUse3 && Var2 >= 0;
+		const float PitchPct = bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct), VolDb = bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb);
 		const float Pitch = (1.f + GRng.FRandRange(-PitchPct, PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
@@ -542,8 +690,13 @@ namespace
 		}   // 位置のある大事な音 = 他の機体の奥の手（自分の奥の手は 2D で鳴らす）
 		++GCount[i];
 		++GCountAsset[i];
-		if (bUse2) { ++GCount2[i]; ++GVarPlays[FMath::Clamp(Var2, 0, MaxVar - 1)]; }
-		else if (bWant2) { ++GCountFall[i]; }   // 口 2 で第 2 段の資産が無い = 第 1 段へ落ちた
+		if (bUse3) { ++GCount3[i]; ++GVarPlays3[FMath::Clamp(Var3, 0, MaxVar - 1)]; }
+		else
+		{
+			if (bWant3) { ++GCountFall3; }   // 口 3 で第 3 段の資産が無い = 前の段へ落ちた
+			if (bUse2) { ++GCount2[i]; ++GVarPlays[FMath::Clamp(Var2, 0, MaxVar - 1)]; }
+			else if (bWant2 && !bWant3) { ++GCountFall[i]; }   // 口 2 で第 2 段の資産が無い = 第 1 段へ落ちた
+		}
 		// 🔴 C7: 大事な音（近い物）= ほか全部の組を下げる（SoundMix・鳴っている途中の音にも効く）。お手本の「山の前後で下地が沈む」と同じ向き
 		if (T.bImp && XGearCCSfxDuckNow() < 0.999f && S->DuckMix && (Vol * Dg) >= GXGearCCSfxDuckMin * XGearCCCfg::Volume(T.Cat))
 		{
@@ -562,7 +715,7 @@ namespace
 			if (XGearCCSound::IsStage2())
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f %s 音量=%.3f 距離の掛け=%.3f ピッチ=%.3f 距離=%.1f 始め=%.3f 声=%d 新 %s 段=%d 版=%d"),
-				       Now, T.Name, Vol * Dg, Dg, Pitch, DistM, StartSec, GActive.Num(), Why, bUse2 ? 2 : 1, bUse2 ? Var2 : 0);
+				       Now, T.Name, Vol * Dg, Dg, Pitch, DistM, StartSec, GActive.Num(), Why, bUse3 ? 3 : (bUse2 ? 2 : 1), bUse3 ? Var3 : (bUse2 ? Var2 : 0));
 			}
 			else
 			{
@@ -593,6 +746,9 @@ int32 XGearCCSound::Category(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd
 bool XGearCCSound::IsLoop(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].bLoop != 0; }
 bool XGearCCSound::IsNew() { return GXGearCCSfxSet != 0; }
 bool XGearCCSound::IsStage2() { return GXGearCCSfxSet >= 2; }
+bool XGearCCSound::IsStage3() { return GXGearCCSfxSet >= 3; }
+bool XGearCCSound::CapNeutralOn() { return GXGearCCSfxCapNeutral != 0; }
+float XGearCCSound::Rand01() { return GRng.FRand(); }
 bool XGearCCSound::TestOn() { return GXGearCCSoundTest != 0; }
 void XGearCCSound::NoteOtherShot() { ++GOtherShots; }
 bool XGearCCSound::LogOn() { return GXGearCCSoundLog != 0; }
@@ -604,6 +760,19 @@ float XGearCCSound::SinceOwn(EId Id) { const UXGearCCSfxSynth* S = GSink.Get(); 
 void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 {
 	InitOnce();
+	// 🔴 聴き比べ（Ric 2026-11-29 = 確認部屋で xgear.CCSoundAB 5 を入れたまま試合へ移ると、試合の音が全部止まったまま = 無音・同じ値を入れ直しても始め直さなかった）:
+	//    2 つ目からの受け口 = 世界が替わった → 聴き比べを切る（xgear.CCSoundABAutoOff 0 = 前の作り）。1 つ目（起動の -ExecCmds で入れた聴き比べ = 測りのラン）は切らない
+	if (bGHadSink && GXGearCCSoundAB != 0 && GXGearCCSoundABAutoOff != 0)
+	{
+		const int32 Was = GXGearCCSoundAB;
+		GXGearCCSoundAB = 0;
+		if (IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCSoundAB"))) { CV->Set(TEXT("0"), ECVF_SetByConsole); }
+		++GABAutoOff;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 世界が替わった = 聴き比べ（xgear.CCSoundAB %d）を切った・試合の音に戻した（もう一度聴く = 部屋に入ってから xgear.CCSoundAB を入れ直す・切らない = xgear.CCSoundABAutoOff 0）"), Was);
+	}
+	bGHadSink = true;
+	GABMode = 0; GABIdx = -1; GABPhase = 0; GABNext = 0.0;
+	GCrysNext = -1.0;
 	GSink = S;
 	GDelayedQ.Reset();
 	GActive.Reset();
@@ -622,6 +791,7 @@ void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float S
 	UWorld* W = S ? S->GetWorld() : nullptr;
 	if (IsServer(W)) { ++GServer; return; }   // 🔴 描かないサーバーでは鳴らさない
 	if (GXGearCCSoundAB != 0) { ++GABMuted; return; }   // 聴き比べの間は試合の音を止める
+	if (i >= Stage2EndCount && !IsStage3()) { ++GS3OnlySkipped; return; }   // 🔴 第 3 段だけの音（新しい出来事）は、口 2 以下では鳴らさない（口 2 の鳴り方と数を変えない）
 	if (i >= Stage1Count && !IsStage2()) { ++GS2OnlySkipped; return; }   // 🔴 第 2 段だけの音は、口 1・0 では鳴らさない（口 1・0 の鳴り方と数を変えない）
 	if (!IsNew())
 	{
@@ -677,6 +847,10 @@ namespace
 		// 欲しい大きさ（0〜1）= 環境は空の流れの重み・飛行は自機が飛んでいる間・灯は世界の出来事が書く
 		float Wt[4] = { 0.f, 0.f, 0.f, 0.f };
 		if (bOn && GXGearCCSfxAmb != 0) { XGearCCSkyFlow::Weights(SkyT(W), Wt); }
+		// 🔴 音の第 3 段（基準 v3 L8）: 4 つの空の重ね替えを等しい力に（重み w → 大きさ √w）= 無相関の 2 つの和が真ん中で沈まない（振幅の直線のままだと −3 dB）
+		const bool bEP = (GXGearCCSfxAmbEP < 0) ? XGearCCSound::IsStage3() : (GXGearCCSfxAmbEP != 0);
+		if (bEP) { for (float& X : Wt) { X = FMath::Sqrt(FMath::Max(0.f, X)); } }
+		GLoopWant[int32(EId::AmbWind)] = (bOn && GXGearCCSfxAmb != 0 && XGearCCSound::IsStage3()) ? SkyKeyAt(GWindKeys, SkyT(W)) : 0.f;   // 雲海の風 = 4 つの空の下に続く 1 本
 		GLoopWant[int32(EId::AmbMorning)] = Wt[0];
 		GLoopWant[int32(EId::AmbDay)] = Wt[1];
 		GLoopWant[int32(EId::AmbSunset)] = Wt[2];
@@ -693,7 +867,8 @@ namespace
 			UAudioComponent* C = S->Loops.IsValidIndex(i) ? S->Loops[i].Get() : nullptr;
 			if (GLoopCur[i] > 0.002f)
 			{
-				USoundWave* Wv = S->Waves.IsValidIndex(i) ? S->Waves[i].Get() : nullptr;
+				USoundWave* Wv = LoopWave(S, i);   // 🔴 音の第 3 段: 口ごとの資産（口 3 = 第 3 段 → 無ければ第 1 段）
+				if (C && Wv && C->Sound.Get() != Wv) { C->Stop(); C->SetSound(Wv); }   // 口が替わった = 波を替える（鳴り始めは下の Play = 頭を乱数）
 				if (!C && Wv)
 				{
 					C = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false);
@@ -843,17 +1018,107 @@ namespace
 		else { NextSound(); }
 	}
 
+	// ════ 音の第 3 段の聴き比べ（xgear.CCSoundAB 6 = 第 3 段の音を 1 組ずつ = 第 2 段の口で鳴る音 → 第 3 段・PageDown 次）════
+	//   第 2 段の口で鳴る音 = 第 2 段の資産 → 無ければ第 1 段の資産 → 無ければ「無し（第 3 段で初めて鳴る）」。ループ（4 つの空・風・灯・飛行）は 5 秒ずつ（消える 0.4 秒）。
+	TWeakObjectPtr<UAudioComponent> GABLoopComp;
+	double GABLoopEnd = -1.0;
+	void ABStopSlice()
+	{
+		if (UAudioComponent* C = GABLoopComp.Get()) { if (C->IsPlaying()) { C->FadeOut(0.3f, 0.f); } }
+		GABLoopComp.Reset();
+		GABLoopEnd = -1.0;
+	}
+	void TickAB3(UWorld* W, UXGearCCSfxSynth* S, double Now)
+	{
+		const int32 N = int32(UE_ARRAY_COUNT(GListen3));
+		if (GABLoopEnd > 0.0 && Now >= GABLoopEnd) { ABStopSlice(); }
+		if (APlayerController* PC = W->GetFirstPlayerController())
+		{
+			int32 G2 = -999;
+			if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { G2 = FMath::Min(N - 1, FMath::Max(0, GABIdx) + 1); }
+			else if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { G2 = FMath::Max(0, FMath::Min(N - 1, GABIdx) - 1); }
+			else if (PC->WasInputKeyJustPressed(EKeys::End)) { G2 = FMath::Clamp(GABIdx, 0, N - 1); }
+			else if (PC->WasInputKeyJustPressed(EKeys::Home)) { G2 = 0; }
+			if (G2 != -999) { ABStopSlice(); GABIdx = G2; GABPhase = 0; GABNext = Now; }
+		}
+		if (GABIdx < 0 || GABIdx >= N || Now < GABNext) { return; }
+		const int32 i = int32(GListen3[GABIdx]);
+		const FSnd& T = GT[i];
+		auto Caption = [&](const FString& Msg, float Sec)
+		{
+			if (GEngine) { GEngine->AddOnScreenDebugMessage(int32(0x5FA0), Sec, FColor(255, 220, 120), Msg, true, FVector2D(1.6f, 1.6f)); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] %s"), *Msg);
+		};
+		auto Go = [&](USoundWave* Wv) -> double
+		{
+			if (T.bLoop)
+			{
+				ABStopSlice();
+				UAudioComponent* C = UGameplayStatics::SpawnSound2D(W, Wv, XGearCCCfg::Volume(T.Cat), 1.f, 0.f, nullptr, false, true);
+				GABLoopComp = C; GABLoopEnd = Now + 5.0;
+				return 5.0;
+			}
+			UGameplayStatics::PlaySound2D(W, Wv, XGearCCCfg::Volume(T.Cat), 1.f, 0.f, nullptr, nullptr, true);
+			return double(Wv->Duration);
+		};
+		const FString Head = FString::Printf(TEXT("S3S 聴き比べ %d / %d  %s（%s）"), GABIdx + 1, N, T.Name, T.Label);
+		if (GABPhase == 0)
+		{
+			USoundWave* W2 = (T.bS2 && S->Waves2.IsValidIndex(i * MaxVar)) ? S->Waves2[i * MaxVar].Get() : nullptr;
+			const bool b2 = W2 != nullptr;
+			if (!W2 && i < NSnd1 && S->Waves.IsValidIndex(i)) { W2 = S->Waves[i].Get(); }
+			if (W2)
+			{
+				const double D = Go(W2);
+				Caption(FString::Printf(TEXT("%s  ▶ 第 2 段の口の音（%s）"), *Head, b2 ? TEXT("第 2 段の資産") : TEXT("第 1 段の資産 = 第 2 段で作り直していない音")), float(D) + 1.2f);
+				GABNext = Now + D + 0.6;
+			}
+			else
+			{
+				Caption(FString::Printf(TEXT("%s  ▶ 第 2 段の口の音 = 無し（第 3 段で初めて鳴る音）"), *Head), 1.2f);
+				GABNext = Now + 0.7;
+			}
+			GABPhase = 1;
+		}
+		else if (GABPhase == 1)
+		{
+			USoundWave* W3 = (T.bS3 && S->Waves3.IsValidIndex(i * MaxVar)) ? S->Waves3[i * MaxVar].Get() : nullptr;
+			if (W3)
+			{
+				const double D = Go(W3);
+				Caption(FString::Printf(TEXT("%s  ▶ 第 3 段"), *Head), float(D) + 1.0f);
+				GABNext = Now + D + 0.9;
+			}
+			else
+			{
+				Caption(FString::Printf(TEXT("%s  ▶ 第 3 段 = 資産が無い 🔴（口 3 では前の段の資産で鳴る）"), *Head), 1.2f);
+				GABNext = Now + 0.7;
+			}
+			GABPhase = 2;
+		}
+		else { GABNext = Now + 1.0e9; }   // 1 組ずつ = 次は鍵（PageDown 次・PageUp 前・End もう一度・Home 最初）
+	}
+
 	void TickAB(UWorld* W, UXGearCCSfxSynth* S)
 	{
 		const int32 N = int32(UE_ARRAY_COUNT(GListen));
 		if (GXGearCCSoundAB == 0)
 		{
-			if (GABMode != 0) { GABMode = 0; GABIdx = -1; StopLoops(S); UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べを止めた")); }
+			if (GABMode != 0) { GABMode = 0; GABIdx = -1; StopLoops(S); ABStopSlice(); UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べを止めた")); }
 			return;
 		}
-		const double Now = W->GetTimeSeconds();
+		// 🔴 2026-11-29: 聴き比べの時計 = 機械の時計（世界の時計は部屋を移ると 0 に戻る = 前の世界の時刻の待ちで何も鳴らなかった）
+		const double Now = FPlatformTime::Seconds();
+		// 🔴 聴き比べの間は試合の音を止めている = 画面の左上に出し続ける（Ric が「音が出ない」に迷わない）
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(int32(0x5FA1), 0.5f, FColor(140, 220, 255),
+				FString::Printf(TEXT("聴き比べ中（xgear.CCSoundAB %d）= 試合の音は止めています｜PageDown 次・PageUp 前・End もう一度・Home 最初｜xgear.CCSoundAB 0 で試合の音に戻る"), GXGearCCSoundAB), true, FVector2D(1.2f, 1.2f));
+		}
 		if (GABMode != GXGearCCSoundAB)
 		{
+			if (S->bDuckPushed && S->DuckMix) { UGameplayStatics::PopSoundMixModifier(W, S->DuckMix); S->bDuckPushed = false; }   // 🔴 大事な音の下げを外す（聴き比べの音を下げない）
+			ABStopSlice();
 			GABMode = GXGearCCSoundAB; GABIdx = 0; GABPhase = 0; GABNext = Now + 0.6; StopLoops(S);
 			if (GABMode == 3 || GABMode == 4 || GABMode == 5)
 			{
@@ -861,8 +1126,14 @@ namespace
 				       GABMode == 4 ? TEXT("主射撃 5・当てた・被弾の第 2 段の版 a → b → c") : (GABMode == 5 ? TEXT("1 組ずつ = 第 1 段 → 第 2 段〔版 a〕・PageDown 次・PageUp 前・End もう一度・Home 最初") : TEXT("第 2 段の音を聴く順に 第 1 段 → 第 2 段〔版 a〕")),
 				       GABMode == 4 ? int32(UE_ARRAY_COUNT(GVarListen)) : int32(UE_ARRAY_COUNT(GListen2)), S->NumLoaded2, XGearCCSound::Stage2Count, S->NumVar2, S->NumVarWant2);
 			}
+			else if (GABMode == 6)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] S3S 聴き比べ（1 組ずつ = 第 2 段の口の音 → 第 3 段・PageDown 次・PageUp 前・End もう一度・Home 最初）・%d 個・第 3 段の資産 %d / %d（版 %d / %d）・第 2 段の資産 %d / %d"),
+				       int32(UE_ARRAY_COUNT(GListen3)), S->NumLoaded3, XGearCCSound::Stage3Count, S->NumVar3, S->NumVarWant3, S->NumLoaded2, XGearCCSound::Stage2Count);
+			}
 			else { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べ（%s）・%d 個"), GABMode == 1 ? TEXT("全部を続けて") : TEXT("1 組ずつ = PageDown 次・PageUp 前・End もう一度・Home 最初"), N); }
 		}
+		if (GABMode == 6) { TickAB3(W, S, Now); return; }
 		if (GABMode == 3 || GABMode == 4 || GABMode == 5) { TickAB2(W, S, Now); return; }
 		if (APlayerController* PC = W->GetFirstPlayerController(); PC && GABMode == 2)
 		{
@@ -1048,7 +1319,8 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	}
 	ParseP();
 	LoadAll(S);
-	if (IsStage2() || GXGearCCSoundAB == 3 || GXGearCCSoundAB == 4) { LoadAll2(S); }   // 第 2 段の資産 = 口 2・聴き比べ 3 / 4 の時に初めて読む（口 1 のままでも聴き比べはできる）
+	if (IsStage2() || (GXGearCCSoundAB >= 3 && GXGearCCSoundAB <= 6)) { LoadAll2(S); }   // 第 2 段の資産 = 口 2・聴き比べ 3〜6 の時に初めて読む（口 1 のままでも聴き比べはできる・🔴 前は 5 を落としていた）
+	if (IsStage3() || GXGearCCSoundAB == 6) { LoadAll3(S); }   // 🔴 第 3 段の資産 = 口 3・聴き比べ 6 の時に初めて読む
 	TickRec(W);
 	TickAB(W, S);
 	if (GXGearCCSoundAB != 0) { GSndBurstN = 0; return; }
@@ -1069,6 +1341,18 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	const bool bWorld = Me != nullptr && !XGearCCFlow::IsMenu();
 	if (bWorld) { TickWorld(W, Me, float(Now)); }
 	TickLoops(W, S, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended));
+	// 🔴 音の第 3 段: 環境の粒 = 結晶の鳴り（まばらな一発・2D・音の専用の乱数 = 試合の乱数に触れない・大きさ = 空の時刻の重み）
+	if (IsStage3() && GXGearCCSfxAmb != 0 && GXGearCCSfxCrystal != 0 && bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended))
+	{
+		if (GCrysNext < 0.0) { GCrysNext = Now + GRng.FRandRange(XGEAR_CC_SKY_CRYSTAL_MIN_S, XGEAR_CC_SKY_CRYSTAL_MAX_S); }
+		else if (Now >= GCrysNext)
+		{
+			GCrysNext = Now + GRng.FRandRange(XGEAR_CC_SKY_CRYSTAL_MIN_S, XGEAR_CC_SKY_CRYSTAL_MAX_S);
+			const float G = SkyKeyAt(GCrysKeys, SkyT(W));
+			if (G > 0.01f) { Play(EId::AmbCrystal, G, nullptr, FOld::None()); ++GCrysPlays; }
+		}
+	}
+	else { GCrysNext = -1.0; }
 }
 
 void XGearCCSound::LogCounts(const TCHAR* Why)
@@ -1137,6 +1421,20 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 		       Why, GXGearCCSfxNewEv, GEvSpin, Cnt(EId::ShotSpinAssault), Cnt(EId::ShotSpinSupport), GEvTail, Cnt(EId::ShotTailAssault), Cnt(EId::ShotTailSupport), GEvTailShort, GEvTailClosed,
 		       GEvTailCut, GXGearCCSfxTailCut, GEvSpinAfterTail, GXGearCCSfxSpinAfterTail, GHitYield, GHitFast, GEvSurf, Cnt(EId::HitSurface), GEvSurfGapSkip, GEvOff);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 2 段の音ごと｜%s ｜ 第 1 段へ落ちた音ごと｜%s"), Why, *Rows2, *RowsF);
+	}
+	// ---- 音の第 3 段（行を足すだけ）----
+	{
+		int32 T3 = 0, K3 = 0;
+		FString Rows3;
+		for (int32 i = 0; i < NSnd; ++i)
+		{
+			T3 += GCount3[i];
+			if (GCount3[i] > 0) { ++K3; Rows3 += FString::Printf(TEXT(" %s=%d"), GT[i].Name, GCount3[i]); }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 3 段（口 xgear.CCSfxSet %d）: 資産 %d / %d（版つき %d / %d・読んだ %.1f ms・%s）｜ 第 3 段の資産で鳴らした数 %d（種類 %d / %d）・前の段へ落ちた数 %d・版ごと a=%d b=%d c=%d ｜ 第 3 段だけの音: 口 2 以下で鳴らさなかった %d・口 3 で資産が無くて鳴らせなかった %d ｜ 結晶の鳴り %d 回・世界が替わって聴き比べを切った %d"),
+		       Why, GXGearCCSfxSet, S ? S->NumLoaded3 : 0, Stage3Count, S ? S->NumVar3 : 0, S ? S->NumVarWant3 : 0, S ? S->LoadMs3 : 0.0, (S && S->bLoaded3) ? TEXT("読んだ") : TEXT("まだ読んでいない"),
+		       T3, K3, Stage3Count, GCountFall3, GVarPlays3[0], GVarPlays3[1], GVarPlays3[2], GS3OnlySkipped, GS3OnlyNoAsset, GCrysPlays, GABAutoOff);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 第 3 段の音ごと｜%s"), Why, *Rows3);
 	}
 }
 

@@ -1,4 +1,6 @@
 // XGearCCSound — CORE CONQUEST の音（β 音の作り直し・Ric 2026-11-28・docs/78 §5z-3・報告 tools/look/beta/REPORT_beta_sfx.md）。
+//   🔴 音の第 3 段（Ric 2026-11-29・docs/78 §5z-5・基準 tools/look/beta/sfx3/CRITERIA3.md）: 口 xgear.CCSfxSet 3（既定）= 第 3 段の資産（/Game/XGear/Audio/CC3・取り込み = tools/ue/29_import_cc_sfx3.py）→ 無ければ第 2 段 → 第 1 段。
+//      第 3 段だけの音（橋の軋み・中立に戻る・雲海の風・結晶の鳴り = 名前の表の末尾）は口 2 以下では鳴らさない。4 つの空の重ね替えは口 3 で等しい力（xgear.CCSfxAmbEP）。
 //   新しい音 = Lumina SFX で作った WAV（/Game/XGear/Audio/CC/<名前> の SoundWave・取り込み = tools/ue/27_import_cc_sfx.py・設計 = data/audio/cc_sfx_specs.json）。
 //   前の音 = 段 6 の仮の音（コードの合成 33 個・UXGearCCSfxSynth・docs/89 §9）= 消さずに残す。
 //   🔴 口 xgear.CCSfxSet: 2 = 第 2 段（既定・音の第 2 段 = docs/78 §5z-4）/ 1 = 第 1 段の新しい音（今までと同じ鳴り方）/ 0 = 前の音（前の版と同じ鳴り方 = 前に鳴っていた所だけ・前の音を前の倍率で）。Ric が耳で比べる。
@@ -39,6 +41,8 @@ namespace XGearCCSound
 	constexpr int32 OldCount = XGEAR_CC_SOUND_OLD_COUNT;
 	constexpr int32 Stage1Count = XGEAR_CC_SOUND_STAGE1_COUNT;   // 第 1 段の名前の表の数（前の 33 個を含む）。これ以上の添字 = 第 2 段だけの音（口 1・0 では鳴らさない）
 	constexpr int32 Stage2Count = XGEAR_CC_SOUND_STAGE2_COUNT;   // 第 2 段の音の数（第 2 段の資産が在るはずの音）
+	constexpr int32 Stage2EndCount = XGEAR_CC_SOUND_STAGE2END_COUNT;   // 🔴 音の第 3 段: これ以上の添字 = 第 3 段だけの音（新しい出来事・口 2 以下では鳴らさない）
+	constexpr int32 Stage3Count = XGEAR_CC_SOUND_STAGE3_COUNT;   // 第 3 段の音の数（第 3 段の資産が在るはずの音 = 設計 cc_sfx_specs3.json の行）
 
 	/** 前の音（口 0）でどう鳴らすか。Same = 同じ名前（前の 33 個だけ・それ以外は鳴らさない）/ None = 鳴らさない（前に無かった出来事）/ As = 前はこの音を倍率つきで鳴らしていた */
 	struct FOld
@@ -56,6 +60,9 @@ namespace XGearCCSound
 	bool IsLoop(EId Id);               // ループの音（一発の口では鳴らさない）
 	bool IsNew();                      // xgear.CCSfxSet != 0
 	bool IsStage2();                   // xgear.CCSfxSet >= 2（第 2 段）
+	bool IsStage3();                   // xgear.CCSfxSet >= 3（第 3 段 = 既定）
+	bool CapNeutralOn();               // xgear.CCSfxCapNeutral（第 3 段の「中立に戻る」の割り当て）
+	float Rand01();                    // 音の専用の乱数（試合の乱数と別 = 同じ種の試合の一致を崩さない）
 	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
 	float CapTickRise();   // xgear.CCSfxCapTickRise（半音 / 10%）
 	float BoostGap();      // xgear.CCSfxBoostGap（秒）
@@ -95,6 +102,7 @@ public:
 
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves;              // 名前の表の並び（無い = nullptr）= 第 1 段の資産（第 2 段だけの音の所は nullptr）
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves2;             // 第 2 段の資産 = 名前の表の添字 × 3 + 版（0 = a / 1 = _b / 2 = _c）・無い = nullptr
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves3;             // 🔴 第 3 段の資産（/Game/XGear/Audio/CC3）= 名前の表の添字 × 3 + 版・無い = nullptr（前の段で鳴る）
 	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> Concs;       // 音ごとの同時の数（古い方を止める・止める時に 30 ms で消す）
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops;         // ループの部品（名前の表の並び・ループでない = nullptr）
 	UPROPERTY() TObjectPtr<USoundAttenuation> PanAtt;              // xgear.CCSfxPan 1 のときの距離と定位
@@ -108,6 +116,9 @@ public:
 	int32 NumLoaded = 0, NumMissing = 0;
 	double LoadMs2 = 0.0;
 	int32 NumLoaded2 = 0, NumMissing2 = 0, NumVar2 = 0, NumVarWant2 = 0;   // 第 2 段: 版 a が在る音・無い音・読めた版つき（_b・_c）の本数・在るはずの本数
+	bool bLoaded3 = false;                                          // 第 3 段の資産を読んだ（口 3・聴き比べ 6 の時に初めて読む）
+	double LoadMs3 = 0.0;
+	int32 NumLoaded3 = 0, NumMissing3 = 0, NumVar3 = 0, NumVarWant3 = 0;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

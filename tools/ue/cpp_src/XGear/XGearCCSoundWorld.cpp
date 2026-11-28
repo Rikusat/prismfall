@@ -27,6 +27,9 @@ namespace
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallSeen> GWalls;
 	bool bGBridgeFall = false;
 	bool bGBridgeLanded[8] = {};
+	float GBridgeUpPrev[8] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };   // 🔴 音の第 3 段: 橋の軋み = 前のフレームの上がり具合（倒れる速さ）
+	double GCreakNext[8] = { -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0 };      // 次の軋みの時刻（橋ごと）
+	int32 GNCreak = 0;
 	struct FLamp { TWeakObjectPtr<ULightComponent> LC; FVector Pos = FVector::ZeroVector; bool bLit = false; };
 	TArray<FLamp> GLamps;
 	double GLampScanT = -99.0;
@@ -70,6 +73,7 @@ void XGearCCSound::ResetWorld()
 {
 	GSeenFields.Reset(); GRays.Reset(); GWalls.Reset(); bGBridgeFall = false;
 	for (bool& B : bGBridgeLanded) { B = false; }
+	for (int32 b = 0; b < 8; ++b) { GBridgeUpPrev[b] = -1.f; GCreakNext[b] = -1.0; }
 	GLamps.Reset(); GLampScanT = -99.0; GLampQ.Reset(); GRush.Reset(); GKnown.Reset(); GSpawns.Reset();
 	GMirageCool = -99.0; GLastNow = -1.0; bGFirst = true;
 }
@@ -199,11 +203,31 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			FVector P;
 			if (!bPrime && BridgeAt(b, 0.85f, P)) { Play(EId::BridgeLand, 1.f, &P, FOld::None()); ++GNBridge; }
 		}
+		// 🔴 音の第 3 段（docs/78 §5z-5 = 可動橋の「軋み」）: 倒れている間（上がり具合 1 → 0・約 20 秒）、橋ごとに一発ずつ。
+		//    間 = 0.9〜2.5 秒（倒れる速さで詰まる）× 0.75〜1.25 の揺らし・橋の上の 0.2〜0.8 の所から・音の専用の乱数（試合の乱数に触れない）。口 3 の時だけ（口 2 以下は乱数も引かない）
+		if (XGearCCSound::IsStage3())
+		{
+			for (int32 b = 0; b < NB; ++b)
+			{
+				const float Up = XGearCCExt::BridgeUpFrac(b);
+				const float Prev = (GBridgeUpPrev[b] < 0.f) ? Up : GBridgeUpPrev[b];
+				GBridgeUpPrev[b] = Up;
+				if (bPrime || Up <= 0.02f || Up >= 0.995f) { continue; }
+				const float Speed = (Dt > 1e-4f) ? FMath::Max(0.f, (Prev - Up) / Dt) : 0.f;   // 1 秒あたりの倒れ（全体で約 1 / 20）
+				if (GCreakNext[b] < 0.0) { GCreakNext[b] = double(Now) + 0.4 + 0.8 * double(XGearCCSound::Rand01()); continue; }
+				if (double(Now) < GCreakNext[b]) { continue; }
+				const float K = FMath::Clamp(Speed / 0.06f, 0.f, 1.f);
+				GCreakNext[b] = double(Now) + FMath::Lerp(2.5, 0.9, double(K)) * (0.75 + 0.5 * double(XGearCCSound::Rand01()));
+				FVector P;
+				if (BridgeAt(b, 0.2f + 0.6f * XGearCCSound::Rand01(), P)) { Play(EId::BridgeCreak, 1.f, &P, FOld::None()); ++GNCreak; }
+			}
+		}
 	}
 	else
 	{
 		bGBridgeFall = false;
 		for (bool& B : bGBridgeLanded) { B = false; }
+		for (int32 b = 0; b < 8; ++b) { GBridgeUpPrev[b] = -1.f; GCreakNext[b] = -1.0; }
 	}
 
 	// ---- 4. ランタン: 灯が入った（夜になってきた頃）= 近い灯ごとに少しずらして / そばの灯の唸り（ループの大きさ）----
@@ -301,8 +325,8 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		GWorldLogT = Now;
 		int32 NLit = 0;
 		for (const FLamp& L : GLamps) { NLit += L.bLit ? 1 : 0; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 鳴らした = 区画 %d・壁 %d・橋 %d・灯 %d・突進 %d・ミラージュ %d ｜ 灯 = 見つけた %d・点いている %d・点いた変わり目 %d（その時のいちばん近い灯 %.0f m・25 m より遠いと鳴らさない）・そばの灯までの今の距離 %.0f m"),
-		       Now, GNField, GNWall, GNBridge, GNLamp, GNRush, GNMirage, GLamps.Num(), NLit, GNLampLitEdges, GLampEdgeNearest < 1e8f ? GLampEdgeNearest : -1.f, NearLit < 1e8f ? NearLit : -1.f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 鳴らした = 区画 %d・壁 %d・橋 %d（軋み %d）・灯 %d・突進 %d・ミラージュ %d ｜ 灯 = 見つけた %d・点いている %d・点いた変わり目 %d（その時のいちばん近い灯 %.0f m・25 m より遠いと鳴らさない）・そばの灯までの今の距離 %.0f m"),
+		       Now, GNField, GNWall, GNBridge, GNCreak, GNLamp, GNRush, GNMirage, GLamps.Num(), NLit, GNLampLitEdges, GLampEdgeNearest < 1e8f ? GLampEdgeNearest : -1.f, NearLit < 1e8f ? NearLit : -1.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 敵の機体から読む音（突進・ミラージュ）の見通しの門: 見えていて鳴らした %d・塞がれていて見送った %d・塞がれていたのに鳴らした %d（0 であるべき・陰性対照 xgear.CCSfxFoeGateOff 1 で 0 より多い）"), Now, GFoeSeenPlayed, GFoeBlockedSkipped, GFoeBlockedPlayed);
 	}
 	if (GKnown.Num() > 256) { for (auto It = GKnown.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } } }

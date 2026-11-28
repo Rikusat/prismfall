@@ -319,10 +319,11 @@ def main():
     if a.check:
         man = json.load(open(MANIFEST3, encoding="utf-8")) if os.path.isfile(MANIFEST3) else {"sounds": {}}
         bad = 0
+        nopick = []
         for s in sounds:
             m = man["sounds"].get(s["name"])
             if not s.get("pick") or s["pick"] not in (s.get("cands") or {}):
-                print("🔴 %s: 設計に候補と pick が無い" % s["name"]); bad += 1; continue
+                nopick.append(s["name"]); continue   # 設計役がまだ返していない音 = 取り込まない（29 も同じ・数に出す）
             cand = s["cands"][s["pick"]]
             if not m or m.get("design_sha256") != cand_sha(s, cand):
                 print("🔴 %s: 表に無い・設計が変わった（書き出し直しが要る）" % s["name"]); bad += 1; continue
@@ -330,7 +331,7 @@ def main():
                 p = os.path.join(OUT_NEW3, s["name"] + sfx + ".wav")
                 if not os.path.isfile(p) or R1.sha256_file(p) != fm["sha256"]:
                     print("🔴 %s: WAV が無い・表と違う" % (s["name"] + sfx)); bad += 1
-        print("[SFX3-CHECK] %s 音 %d・違い %d" % ("✅" if not bad else "🔴", len(sounds), bad))
+        print("[SFX3-CHECK] %s 音 %d（pick が在る %d・まだ無い %d%s）・違い %d" % ("✅" if not bad else "🔴", len(sounds), len(sounds) - len(nopick), len(nopick), (" = " + "・".join(nopick[:10]) + ("…" if len(nopick) > 10 else "")) if nopick else "", bad))
         return 1 if bad else 0
     out_c = a.out or OUT_CAND3
     out_n = a.out or OUT_NEW3
@@ -338,6 +339,9 @@ def main():
     write_man = not a.cands and not a.out
     man = json.load(open(MANIFEST3, encoding="utf-8")) if (os.path.isfile(MANIFEST3) and write_man) else {"doc": "音の第 3 段の突合の表（tools/audio/xgear_sfx_render3.py が書く・WAV は git に入れない）", "sounds": {}}
     for s in sounds:
+        if not (s.get("cands") or {}) or (not a.cands and s.get("pick") not in s["cands"]):
+            print("…    %-18s pick がまだ無い（設計役が返していない）= 書き出さない" % s["name"])
+            continue
         ks = sorted(s["cands"].keys()) if a.cands else [s["pick"]]
         for k in ks:
             cand = s["cands"][k]

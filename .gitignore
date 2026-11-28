@@ -97,3 +97,5 @@ assets/audio/**/*.wav
 # 音の第 2 段（2026-11-28）: 設計役の作業の出力（判定の md・json）= git に入れない（WAV と同じ置き場・設計の真実源は data/audio/specs2_parts/）
 assets/audio/cc/work_*/
 assets/audio/cc/raw2_*/
+assets/audio/cc/work3_*/
+assets/audio/cc/new3_*/
