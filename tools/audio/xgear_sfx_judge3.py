@@ -223,6 +223,11 @@ def amb_numbers(y, fs):
     st = np.array([lu(k[i:i + w]) for i in range(0, len(k) - w, w // 2)])
     kk = kweight(np.concatenate([y, y]), fs)
     st2 = np.array([lu(kk[i:i + w]) for i in range(0, len(kk) - w, w // 2)])
+    # 🔴 L1（設計役の指摘 2026-11-29）= 継ぎ目を跨ぐ窓だけ = 2 周目の頭（len(y)）の前後 ±0.6 秒に掛かる 400 ms の窓どうしの差
+    c0 = len(y)
+    idx = [i for i in range(0, len(kk) - w, w // 2) if (i + w > c0 - int(0.6 * fs)) and (i < c0 + int(0.6 * fs))]
+    sv = np.array([lu(kk[i:i + w]) for i in idx]) if idx else np.zeros(1)
+    seam_step = float(np.max(np.abs(np.diff(sv)))) if len(sv) > 1 else 0.0
     w10 = int(0.01 * fs)
     e = np.sqrt(np.mean(y[: (len(y) // w10) * w10].reshape(-1, w10) ** 2, axis=1))
     ed = 20 * np.log10(e + 1e-9)
@@ -231,7 +236,7 @@ def amb_numbers(y, fs):
     Y = np.abs(np.fft.rfft(y)) ** 2
     f = np.fft.rfftfreq(len(y), 1.0 / fs)
     tot = float(Y.sum()) + 1e-30
-    return {"st_std": float(np.std(st)), "step400": float(np.max(np.abs(np.diff(st2)))), "salient_min": sal,
+    return {"st_std": float(np.std(st)), "step400": float(np.max(np.abs(np.diff(st2)))), "seam_step": seam_step, "salient_min": sal,
             "low250": 100 * float(Y[f < 250].sum()) / tot, "k25": 100 * float(Y[(f >= 2000) & (f <= 5000)].sum()) / tot, "hi5": 100 * float(Y[f > 5000].sum()) / tot,
             "lufs_loop": A.lufs_integrated(kweight(np.concatenate([y, y]), fs), fs), "dur_s": len(y) / fs}
 
@@ -491,7 +496,8 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
                 sl = 3.0 if (n in SKY or n == "amb_wind") else 2.0
                 add("L4 揺れ", an["st_std"] <= 2.0, "400 ms の大きさの標準偏差 %.2f dB（線 ≤ 2.0）" % an["st_std"])
                 add("L4 跳び", an["step400"] <= sl, "400 ms の跳び（継ぎ目を跨ぐ）%.2f dB（線 ≤ %.0f）" % (an["step400"], sl))
-                add("L1 継ぎ目の跳び", an["step400"] <= 2.0 or (n in SKY or n == "amb_wind"), "継ぎ目を跨ぐ跳び %.2f dB" % an["step400"])
+                add("L1 継ぎ目の跳び", an["seam_step"] <= 2.0, "2 回つないだ所を跨ぐ 400 ms の跳び %.2f dB（線 ≤ 2）" % an["seam_step"])
+                add("L1 継ぎ目の比", (mA.get("seam") or 0.0) <= 3.0, "継ぎ目の比 %.2f（線 ≤ 3・v1 C5）" % (mA.get("seam") or 0.0))
                 smax = 6.0 if (n in SKY or n == "amb_wind") else 0.0
                 add("L5 目立つ粒", an["salient_min"] <= smax, "目立つ粒 %.1f 回/分（線 ≤ %.0f）" % (an["salient_min"], smax))
                 add("L6 帯", an["hi5"] <= 15 and an["k25"] <= 45 and an["low250"] <= 85, "5k より上 %.1f%%・2〜5k %.1f%%・250 Hz より下 %.0f%%（線 15・45・85）" % (an["hi5"], an["k25"], an["low250"]))
@@ -779,11 +785,13 @@ def main():
                     res = [r for r in res if not (r[0] in ("R1 層", "L3 層") and "層の表が無い" in r[2])]
                     if n == s["name"]:
                         if s.get("loop"):
-                            res.append(("L3 層（設計）", len(roles) >= (2 if n == "amb_wind" else 3), "層 %d（%s）" % (len(roles), "/".join(roles))))
+                            nl = 2 if n == "amb_wind" else 3
+                            nr = 2 if (n in SKY or n == "amb_wind") else 1
+                            res.append(("L3 層（設計）", len(roles) >= nl and len(rec) >= nr, "層 %d（%s）・録音 %d（線 = 層 ≥ %d・録音 ≥ %d）" % (len(roles), "/".join(roles), len(rec), nl, nr)))
                         else:
                             res.append(("R1 層（設計）", len(roles) >= 3 and all(r in roles for r in ("core", "body", "top")), "層 %d（%s）・録音 %d" % (len(roles), "/".join(roles), len(rec))))
                     rows[i] = (n, res)
-                mine = [r for r in cross if s["name"] in r[2]]
+                mine = [r for r in cross if s["name"] in r[2] or s["name"] in r[0]]
                 nf, txt = report([(("%s__%s" % (n, k)), res) for n, res in rows], mine, "候補 %s__%s" % (s["name"], k))
                 allbad += nf
                 txts.append(txt)

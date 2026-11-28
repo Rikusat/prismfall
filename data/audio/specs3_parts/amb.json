@@ -20,9 +20,178 @@
    "lpf_hz": 9000,
    "name": "amb_morning",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "高い山の澄んだ空気の録音を芯に + 晴れた谷の静かな空気の録音（突風をならす胴）+ 遠い沼の鳥の録音（低い所を切って鳥だけ）+ 遠い小鳥の声をまばらに + 明け方の薄い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "high-mountain-crest-air-loop",
+       "gain_db": -3,
+       "hpf": 60
+      },
+      {
+       "role": "body",
+       "src": "narrow-sandstone-canyon-by-day-loop",
+       "gain_db": -3,
+       "hpf": 50
+      },
+      {
+       "role": "top",
+       "src": "distant-marsh-birds-at-dusk-loop",
+       "gain_db": -5,
+       "hpf": 1200,
+       "lpf": 7500
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        60,
+        380
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -10,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "src": "house-sparrow-contact-call",
+       "every_s": [
+        8,
+        14
+       ],
+       "gain_jitter_db": 5,
+       "pitch_jitter_st": 2,
+       "pitch_st": -2,
+       "lpf": 6000,
+       "hpf": 1800,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        3000,
+        8000
+       ],
+       "mod_hz": 0.12,
+       "mod_db": 3,
+       "gain_db": -14,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    },
+    "B": {
+     "intent": "朝の池を渡るそよ風の録音を芯に + 高く飛ぶツバメの録音 + 低い空気の胴 + 澄んだ薄い空気（高い帯の息）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "pond-surface-in-a-morning-breeze-loop",
+       "gain_db": 0,
+       "hpf": 60
+      },
+      {
+       "role": "top",
+       "src": "swallows-above-a-farmyard-loop",
+       "gain_db": -2,
+       "hpf": 900,
+       "lpf": 7500
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        70,
+        320
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        2500,
+        8000
+       ],
+       "mod_hz": 0.12,
+       "mod_db": 3,
+       "gain_db": -12,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    },
+    "C": {
+     "intent": "滑空の高い空気の録音を芯に + 沼の鳥の録音を遠く + 小鳥の声（生け垣ごし）をまばらに + 低い空気の胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "wingsuit-glide-high-air-loop",
+       "gain_db": 0,
+       "hpf": 70
+      },
+      {
+       "role": "top",
+       "src": "distant-marsh-birds-at-dusk-loop",
+       "gain_db": -4,
+       "hpf": 1500,
+       "lpf": 6500
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        50,
+        300
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -5,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "src": "robin-heard-through-a-hedgerow",
+       "every_s": [
+        9,
+        15
+       ],
+       "gain_jitter_db": 4,
+       "pitch_jitter_st": 1.5,
+       "pitch_st": -3,
+       "lpf": 5500,
+       "hpf": 1800,
+       "gain_db": -4
+      }
+     ],
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。性格（澄んだ風と遠い鳥）にいちばん合う = 高い山の澄んだ空気の録音 + 晴れた谷の静かな空気の録音（突風をならす）+ 遠い鳥の録音の床 + まばらな小鳥の声（帯の中で +5〜8 dB = 遠く聞こえるが 400 ms の跳びは 1.6 dB）。B は池の水滴が混ざる・C は生け垣ごしの庭の小鳥。",
    "open": "",
    "loop_sec": 30
   },
@@ -42,12 +211,168 @@
    "lang": "none",
    "loop": true,
    "target_lufs": -38,
-   "lpf_hz": 8000,
+   "lpf_hz": 7000,
    "name": "amb_day",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "横風の中を落ちる明るい風の録音を芯に（突風は控えめ）+ 角を回る風の録音（笛のような上）+ 明るい中の帯の空気の胴 + 高い明るい空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "freefall-through-a-crosswind-loop",
+       "gain_db": -1,
+       "hpf": 140
+      },
+      {
+       "role": "top",
+       "src": "wind-rounding-a-concrete-corner-loop",
+       "gain_db": -8,
+       "hpf": 400
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        150,
+        900
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -8,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        1200,
+        4500
+       ],
+       "mod_hz": 0.15,
+       "mod_db": 3,
+       "gain_db": -11,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {
+      "hpf_hz": 120
+     }
+    },
+    "B": {
+     "intent": "乾いた畑を押し抜ける明るい風の録音を芯に + 高い空の滑空の録音（高さを上げる）+ 中の帯の胴 + 高い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "gusts-pushing-through-dry-maize-sustained-current-loop",
+       "gain_db": 0,
+       "hpf": 150
+      },
+      {
+       "role": "body",
+       "src": "wingsuit-glide-high-air-loop",
+       "gain_db": -3,
+       "hpf": 120,
+       "pitch_st": 3
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        160,
+        800
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        1500,
+        5000
+       ],
+       "mod_hz": 0.18,
+       "mod_db": 3,
+       "gain_db": -10,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {
+      "hpf_hz": 130
+     }
+    },
+    "C": {
+     "intent": "橋の旗竿の横風の録音（高さを上げて明るく）を芯に + 落ちる風の近い録音（上だけ）+ 中の帯の胴 + 高い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "crosswind-at-a-bridge-flagstaff-sustained-current-loop",
+       "gain_db": 0,
+       "pitch_st": 4,
+       "hpf": 150
+      },
+      {
+       "role": "top",
+       "src": "freefall-wind-close-loop",
+       "gain_db": -8,
+       "hpf": 600
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        150,
+        650
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        1800,
+        5200
+       ],
+       "mod_hz": 0.2,
+       "mod_db": 3,
+       "gain_db": -10,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {
+      "hpf_hz": 130
+     }
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。明るい高い風にいちばん合う（重心 1.3 kHz・2〜5 kHz 23%・250 Hz より下 17% = 4 つの空でいちばん明るく軽い）。B は畑の葉ずれ・C は旗のはためきが芯。",
    "open": "",
    "loop_sec": 30
   },
@@ -67,13 +392,178 @@
    "lang": "none",
    "loop": true,
    "target_lufs": -38,
-   "lpf_hz": 8500,
+   "lpf_hz": 3800,
    "name": "amb_sunset",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "日暮れの岬の暖かく低い風の録音を芯に + 遠い雷の録音をまばらに（遠い唸り）+ 低い空気のうねりの胴 + 柔らかい中の空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "windward-headland-after-dusk-loop",
+       "gain_db": 0,
+       "hpf": 45
+      },
+      {
+       "role": "top",
+       "src": "distant-rolling-thunder",
+       "every_s": [
+        14,
+        22
+       ],
+       "gain_jitter_db": 3,
+       "pitch_jitter_st": 1.5,
+       "lpf": 380,
+       "fade_in_ms": 900,
+       "fade_out_ms": 1500,
+       "gain_db": 1
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        40,
+        240
+       ],
+       "mod_hz": 0.06,
+       "mod_db": 3,
+       "gain_db": -6,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        350,
+        1600
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -3,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 0.8
+      }
+     ],
+     "post": {}
+    },
+    "B": {
+     "intent": "日暮れの砂岩の谷の低い風の録音を芯に + 遠い空の唸りの録音（ずっと低く鳴る）+ 低い空気の胴 + 柔らかい中の空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "narrow-sandstone-canyon-after-dusk-loop",
+       "gain_db": 0,
+       "hpf": 45
+      },
+      {
+       "role": "body",
+       "src": "high-jet-contrail-distant-loop",
+       "gain_db": -7,
+       "lpf": 500,
+       "pitch_st": -3
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        45,
+        220
+       ],
+       "mod_hz": 0.05,
+       "mod_db": 3,
+       "gain_db": -8,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        400,
+        1800
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -3,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 0.8
+      }
+     ],
+     "post": {}
+    },
+    "C": {
+     "intent": "屋上の夕暮れの空気の録音を芯に + 二つ続く雷の録音をまばらに遠く + 低いうねりの胴 + 中の空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "rooftop-dusk-air-loop",
+       "gain_db": 0,
+       "hpf": 45
+      },
+      {
+       "role": "top",
+       "src": "double-thunder-roll",
+       "every_s": [
+        13,
+        19
+       ],
+       "gain_jitter_db": 3,
+       "pitch_jitter_st": 1.5,
+       "lpf": 420,
+       "fade_in_ms": 1000,
+       "fade_out_ms": 1500,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        40,
+        220
+       ],
+       "mod_hz": 0.06,
+       "mod_db": 3,
+       "gain_db": -6,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        300,
+        1400
+       ],
+       "mod_hz": 0.09,
+       "mod_db": 3,
+       "gain_db": -3,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 0.8
+      }
+     ],
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす（第 3 段の空どうし）。暖かく低い風（上を 3.8 kHz で閉じる）+ 遠い雷のまばらな唸り（200〜380 Hz の帯の中の山 +11 dB・ゆっくり立つので 400 ms の跳びは 1.3 dB）。B は遠い旅客機の唸り（空の世界に地上の機械）・C は駅の部屋の空気が芯。",
+   "open": "候補の判定（--cands）の L7 は、ほかの 3 つの空を第 1 段の音のまま比べる = 第 1 段の夜と 0.9725（線 0.97）で ❌ と出る（候補 C は第 1 段の昼 0.9708・夜 0.9740）。第 3 段の 4 つ（pick）どうしでは最大 0.944（夕焼け ↔ 昼）= 線の内。",
    "loop_sec": 30
   },
   {
@@ -92,13 +582,227 @@
    "lang": "none",
    "loop": true,
    "target_lufs": -38,
-   "lpf_hz": 8000,
+   "lpf_hz": 11000,
    "name": "amb_night",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "日暮れ後の森の縁の静かな空気の録音を芯に + 初霜の牧場の冷えた空気の録音 + 深い静けさの胴 + 結晶のきらめき（まばらな澄んだ鳴り）+ 薄い冷えた高い息",
+     "layers": [
+      {
+       "role": "core",
+       "src": "alpine-treeline-after-dusk-loop",
+       "gain_db": 0,
+       "hpf": 35
+      },
+      {
+       "role": "body",
+       "src": "open-pasture-at-first-frost-loop",
+       "gain_db": -6,
+       "hpf": 900
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        30,
+        130
+       ],
+       "mod_hz": 0.05,
+       "mod_db": 2,
+       "gain_db": -8,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 3150,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09
+       ],
+       "decay_ms": 120,
+       "len_ms": 600,
+       "spread": 0.12,
+       "every_s": [
+        4,
+        9
+       ],
+       "gain_jitter_db": 6,
+       "pitch_jitter_st": 3,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        4500,
+        10000
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -12,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "room": {
+      "t60_ms": 900,
+      "wet_db": -8,
+      "pre_ms": 20,
+      "hpf": 1500,
+      "lpf": 9000
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "ガラスの昇降機の中の深く静かな空気の録音を芯に + 軒の氷が溶ける冷えた滴の録音（遠く）+ 深い胴 + 結晶のきらめき + 冷えた高い息",
+     "layers": [
+      {
+       "role": "core",
+       "src": "glass-elevator-interior-air-loop",
+       "gain_db": 0,
+       "hpf": 30
+      },
+      {
+       "role": "body",
+       "src": "melting-ice-from-eaves-loop",
+       "gain_db": -8,
+       "hpf": 600
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        30,
+        120
+       ],
+       "mod_hz": 0.04,
+       "mod_db": 2,
+       "gain_db": -6,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2700,
+       "ratios": [
+        1.0,
+        1.62,
+        2.31
+       ],
+       "decay_ms": 130,
+       "len_ms": 600,
+       "spread": 0.15,
+       "every_s": [
+        2.5,
+        6
+       ],
+       "gain_jitter_db": 6,
+       "pitch_jitter_st": 4,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        5000,
+        10000
+       ],
+       "mod_hz": 0.1,
+       "mod_db": 3,
+       "gain_db": -12,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "room": {
+      "t60_ms": 1000,
+      "wet_db": -7,
+      "pre_ms": 25,
+      "hpf": 1500,
+      "lpf": 9000
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "日暮れ後の冷たい葦の岸の録音を芯に + 雪の夜の厩のそばの録音 + ガラスの棚の触れ合い（録音）をまばらな結晶のきらめきに + 低く抑えた虫 + 深い胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "cold-reed-shore-after-dusk-loop",
+       "gain_db": 0,
+       "hpf": 35
+      },
+      {
+       "role": "body",
+       "src": "snow-beside-the-stable-loop",
+       "gain_db": -6,
+       "hpf": 600
+      },
+      {
+       "role": "top",
+       "src": "glass-jars-nudged-on-a-shelf",
+       "every_s": [
+        4,
+        9
+       ],
+       "gain_jitter_db": 6,
+       "pitch_jitter_st": 3,
+       "pitch_st": 5,
+       "lpf": 7000,
+       "hpf": 1500,
+       "gain_db": 2
+      },
+      {
+       "role": "top",
+       "src": "crickets-beneath-a-half-open-window-loop",
+       "gain_db": -16,
+       "lpf": 4200,
+       "hpf": 2500
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        30,
+        130
+       ],
+       "mod_hz": 0.05,
+       "mod_db": 2,
+       "gain_db": -6,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      }
+     ],
+     "room": {
+      "t60_ms": 900,
+      "wet_db": -8,
+      "pre_ms": 20,
+      "hpf": 1500,
+      "lpf": 9000
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。冷えた静けさ（400 Hz〜1 kHz を沈め、深い低い空気と薄い冷えた息）+ 結晶のきらめき（まばらな澄んだ鳴り・帯の中で +6 dB）。B の芯は乗り物の車内の床の録音・C は虫と瓶の触れ合いで朝との相関 0.96（線 0.97 の際）。",
+   "open": "L6 の 250 Hz より下 81%（線 85）・C4 の低 81%（2 kHz より上 13% があるのでこもりではない）= 深い静けさの胴で線の近く。",
    "loop_sec": 30
   },
   {
@@ -120,9 +824,125 @@
    "lpf_hz": 9000,
    "name": "amb_wind",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "裸の果樹の梢を渡る途切れない風の録音を芯に + 高い空の滑空の録音 + ゆっくりうねる低い空気（雲海の息）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "wind-in-a-bare-orchard-crown-sustained-current-loop",
+       "gain_db": 0,
+       "hpf": 50
+      },
+      {
+       "role": "core",
+       "src": "wingsuit-glide-high-air-loop",
+       "gain_db": -2,
+       "hpf": 90
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        40,
+        200
+       ],
+       "mod_hz": 0.04,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      }
+     ],
+     "post": {}
+    },
+    "B": {
+     "intent": "橋の旗竿の途切れない横風の録音を芯に + 落下傘の静かな降下の高い空気の録音 + うねる低い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "crosswind-at-a-bridge-flagstaff-sustained-current-loop",
+       "gain_db": 0,
+       "hpf": 50
+      },
+      {
+       "role": "core",
+       "src": "parachute-descent-calm-loop",
+       "gain_db": -1,
+       "hpf": 80
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        40,
+        180
+       ],
+       "mod_hz": 0.04,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      }
+     ],
+     "post": {}
+    },
+    "C": {
+     "intent": "唸る風の録音（滑らか）を芯に + 横風の中を落ちる広い風の録音 + うねる低い空気 + 薄い高い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "howling-wind-loop",
+       "gain_db": 0,
+       "hpf": 50
+      },
+      {
+       "role": "core",
+       "src": "freefall-through-a-crosswind-loop",
+       "gain_db": -4,
+       "hpf": 100
+      },
+      {
+       "role": "body",
+       "syn": "air",
+       "band": [
+        40,
+        200
+       ],
+       "mod_hz": 0.04,
+       "mod_db": 3,
+       "gain_db": -4,
+       "trim_ms": [
+        200,
+        10000000
+       ]
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        1500,
+        6000
+       ],
+       "mod_hz": 0.08,
+       "mod_db": 3,
+       "gain_db": -14,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。4 つの空の下に続く 1 本 = いちばん揺れの少ない（400 ms の標準偏差 0.42 dB）滑らかな流れ（B 0.74・C は唸る風の録音が芯）。",
    "open": "",
    "loop_sec": 30
   },
@@ -133,7 +953,7 @@
    "pri": 5,
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 1400,
+   "len_ms": 1360,
    "event": "環境の粒 = sky_mix.crystal_every_s 秒ごと（音の専用の乱数）に 1 回・2D・大きさ = 空の時刻の重み sky_mix.crystal_gain_keys・環境の口 xgear.CCSfxAmb",
    "jitter": {
     "pitch_pct": 6,
@@ -145,9 +965,190 @@
    "lpf_hz": 12000,
    "name": "amb_crystal",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
+   "pick": "C",
+   "cands": {
+    "A": {
+     "intent": "棚のガラスが触れ合う録音を芯に（硬い頭）+ 結晶の低い鳴り（胴）+ 高い澄んだ鳴り + 空の遠い響き",
+     "layers": [
+      {
+       "role": "core",
+       "src": "glass-jars-nudged-on-a-shelf",
+       "gain_db": 3,
+       "lpf": 4800,
+       "hpf": 600,
+       "trim_ms": [
+        0,
+        420
+       ],
+       "fade_out_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 1240,
+       "ratios": [
+        1.0,
+        1.58,
+        2.79
+       ],
+       "decay_ms": 420,
+       "len_ms": 1400,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2870,
+       "ratios": [
+        1.0,
+        1.83,
+        2.61
+       ],
+       "decay_ms": 240,
+       "len_ms": 1100,
+       "gain_db": -11,
+       "off_ms": 2
+      }
+     ],
+     "room": {
+      "t60_ms": 700,
+      "wet_db": -11,
+      "pre_ms": 18,
+      "hpf": 700,
+      "lpf": 7000
+     },
+     "bus": {
+      "len_ms": 1400,
+      "gate_tail_ms": 350
+     },
+     "post": {}
+    },
+    "B": {
+     "intent": "石に落ちるつららの録音を芯に（氷の頭）+ 結晶の低い鳴り + 氷のきらめき（細かい弾け）+ 遠い響き",
+     "layers": [
+      {
+       "role": "core",
+       "src": "icicle-drop-onto-stone",
+       "gain_db": 2,
+       "hpf": 900,
+       "lpf": 6000,
+       "trim_ms": [
+        0,
+        450
+       ],
+       "fade_out_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 1180,
+       "ratios": [
+        1.0,
+        1.73,
+        2.94
+       ],
+       "decay_ms": 380,
+       "len_ms": 1300,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2210,
+       "ratios": [
+        1.0,
+        1.52,
+        2.23
+       ],
+       "decay_ms": 230,
+       "len_ms": 1000,
+       "gain_db": -9,
+       "off_ms": 3
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "band": [
+        2800,
+        6000
+       ],
+       "rate": 70,
+       "decay_ms": 140,
+       "len_ms": 500,
+       "gain_db": -4
+      }
+     ],
+     "room": {
+      "t60_ms": 650,
+      "wet_db": -11,
+      "pre_ms": 16,
+      "hpf": 800,
+      "lpf": 7000
+     },
+     "bus": {
+      "len_ms": 1400,
+      "gate_tail_ms": 350
+     },
+     "post": {}
+    },
+    "C": {
+     "intent": "瓶の蓋のガラスが回って収まる録音を芯に（転がる硬い粒）+ 結晶の二つの鳴り（うなり）+ 遠い響き",
+     "layers": [
+      {
+       "role": "core",
+       "src": "glass-jar-lid-spun-home",
+       "gain_db": 5,
+       "hpf": 900,
+       "lpf": 6000,
+       "trim_ms": [
+        0,
+        500
+       ],
+       "fade_out_ms": 100
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 1380,
+       "ratios": [
+        1.0,
+        1.41,
+        2.53
+       ],
+       "decay_ms": 450,
+       "len_ms": 1400,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1385,
+       "ratios": [
+        1.0,
+        2.11,
+        3.07
+       ],
+       "decay_ms": 300,
+       "len_ms": 1200,
+       "gain_db": -8,
+       "off_ms": 40
+      }
+     ],
+     "room": {
+      "t60_ms": 750,
+      "wet_db": -11,
+      "pre_ms": 18,
+      "hpf": 700,
+      "lpf": 7000
+     },
+     "bus": {
+      "len_ms": 1400,
+      "gate_tail_ms": 350
+     },
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。2〜5 kHz がいちばん少ない（27%・A 37%・B 41%）= 耳に刺さらない。二つの鳴り（1380・1385 Hz）が 5 Hz でうなる = 風鈴のような揺らぎ（遠い結晶が風で鳴る）。",
    "open": ""
   },
   {
@@ -173,10 +1174,266 @@
    "lpf_hz": 5000,
    "name": "lantern_loop",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "巣箱の中の温かい唸りの録音を芯に（低く柔らかい息 = 生きた灯）+ 小さな灯の唸り（161・323・646・969 Hz を 1 本ずつ・まわりに細い揺らぎ）+ ガラスのかすかな揺らぎ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "inside-beehive-loop",
+       "gain_db": -3,
+       "hpf": 90,
+       "lpf": 320
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 161.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -20
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 323.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -15
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        315,
+        331
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -12
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 646.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        636,
+        656
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -17
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 969.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -22
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        1800,
+        3600
+       ],
+       "rate_hz": 0.6,
+       "depth": 0.35,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -18
+      }
+     ],
+     "post": {}
+    },
+    "B": {
+     "intent": "水の中で聞く柔らかい機械の脈の録音を芯に（くぐもった灯）+ 灯の唸り（147・441・588・882 Hz・細い揺らぎ）+ 光のかすかなざわめき（高い帯の息）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "harbor-motor-through-hydrophone-loop",
+       "gain_db": -4,
+       "hpf": 80,
+       "lpf": 300
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 147.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -21
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 441.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -15
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        433,
+        449
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -13
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 588.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        870,
+        894
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -19
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 882.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -22
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        2000,
+        5000
+       ],
+       "mod_hz": 0.3,
+       "mod_db": 2,
+       "gain_db": -20,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    },
+    "C": {
+     "intent": "ガラスの部屋の静かな空気の録音を芯に（結晶の灯）+ ガラスの鳴りのような唸り（323 Hz と非整数比の部分音・細い揺らぎ = 澄んだ灯）+ かすかな揺らぎ",
+     "layers": [
+      {
+       "role": "core",
+       "src": "glass-elevator-interior-air-loop",
+       "gain_db": -3,
+       "hpf": 60,
+       "lpf": 320
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 161.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -22
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 323.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -15
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        315,
+        331
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -13
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 762.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        754,
+        770
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 1202.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -22
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        1500,
+        3200
+       ],
+       "rate_hz": 0.45,
+       "depth": 0.3,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -19
+      }
+     ],
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。温かい生きた唸り（巣箱の録音の低い息 + 倍音の揃った唸り + 細い揺らぎ）= 灯のそばで聞き続けて疲れない。C（非整数比 = ガラスの鐘のような和音）は世界観に合うが、鳴り続けると不協の唸りになるおそれ（耳で比べる候補）。",
+   "open": "純音の部分音は 1 本ずつ別の層・高さ = 整数 Hz + 0.03125（8 秒の輪で 90° ずれる）= 輪の継ぎ目（尻 1.5 秒を頭へ等しい力で重ねる）で大きさが変わらない（純音だけで測って ±0.1 dB・陰性対照 = 整数 Hz で +3.0 dB）。loop_sec を変える時は高さも直す（f × loop_sec = 整数 + 0.25）。",
    "loop_sec": 8
   },
   {
@@ -198,10 +1455,257 @@
    "lpf_hz": 6000,
    "name": "fly_loop",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": "",
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "高い空の滑空の空気の録音を芯に（機体が切る風の低い息）+ 推進の重さの胴（70 Hz）+ 光の推進の柔らかい唸り（215・431・861 Hz・細い揺らぎ）+ 回る推進のざわめき（14 Hz の脈）+ 薄い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "wingsuit-glide-high-air-loop",
+       "gain_db": -3,
+       "lpf": 380
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -19
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 215.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -21
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 431.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -15
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        421,
+        441
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -12
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 861.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -19
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 1292.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -25
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        500,
+        1500
+       ],
+       "rate_hz": 14,
+       "depth": 0.25,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -16
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        2500,
+        6000
+       ],
+       "mod_hz": 0.2,
+       "mod_db": 2,
+       "gain_db": -24,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    },
+    "B": {
+     "intent": "戦闘機の操縦席の滑らかな唸りの録音を芯に（高さを下げる = 431 Hz の芯の音を残す）+ 推進の重さの胴（58 Hz）+ 唸りの部分音（862・1293 Hz）+ 薄い空気",
+     "layers": [
+      {
+       "role": "core",
+       "src": "interceptor-turbofan-canopy-interior-cruise-loop",
+       "gain_db": -6,
+       "pitch_st": -2,
+       "lpf": 460
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 58.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -16
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 431.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -14
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 862.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        850,
+        874
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -17
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 1293.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -24
+      },
+      {
+       "role": "top",
+       "syn": "air",
+       "band": [
+        1500,
+        5000
+       ],
+       "mod_hz": 0.2,
+       "mod_db": 2,
+       "gain_db": -22,
+       "trim_ms": [
+        200,
+        10000000
+       ],
+       "white": 1.0
+      }
+     ],
+     "post": {}
+    },
+    "C": {
+     "intent": "電気の配送車の静かな走りの唸りの録音を芯に（電気の推進の低い息）+ 推進の重さの胴（65 Hz）+ 光の推進の唸り（349・698・1047 Hz・細い揺らぎ）+ 回る推進のざわめき（11 Hz の脈）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "electric-delivery-van-suburban-cruise-loop",
+       "gain_db": -6,
+       "lpf": 400
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 65.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -19
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 174.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -21
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 349.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -15
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        341,
+        357
+       ],
+       "rate_hz": 1.0,
+       "depth": 0.0,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -13
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 698.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -18
+      },
+      {
+       "role": "top",
+       "syn": "sub",
+       "f0": 1047.03125,
+       "decay_ms": 1000000000.0,
+       "attack_ms": 5,
+       "gain_db": -24
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        400,
+        1300
+       ],
+       "rate_hz": 11,
+       "depth": 0.2,
+       "attack_ms": 5,
+       "decay_ms": 1000000000.0,
+       "gain_db": -16
+      }
+     ],
+     "post": {}
+    }
+   },
+   "pick_why": "3 つとも機械の線を満たす。飛んでいる手触り = 機体が切る風の録音 + 推進の唸り（215・431・861 Hz）+ 14 Hz の回るざわめき。B は戦闘機の操縦席・C は電気の車 = どちらも地上の機械の芯。",
+   "open": "lantern_loop と同じ（純音 = 整数 Hz + 0.03125・loop_sec 8 秒に合わせた 90°）。loop_sec を変える時は高さも直す。",
    "loop_sec": 8
   }
  ]
