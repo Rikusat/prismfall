@@ -293,7 +293,7 @@
    "credits": [
     "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
    ],
-   "design_sha256": "372c6952c067972f26f804b9cf85d2f1c311ea990ef2a5e79999736d7013ca67",
+   "design_sha256": "9c840b9d4b8899c2448a3e898d86204afe2f5e0df6d78e4a70cac5695828c101",
    "files": [
     {
      "file": "decoy_shot.wav",
@@ -933,7 +933,7 @@
    "credits": [
     "Two close range shots.wav / moosegravy"
    ],
-   "design_sha256": "ace0ea438b7b88b1ff9f6f314dec52c648fef09225c9ae210b146a800eee4741",
+   "design_sha256": "b0d5d634ccc4742bc5c72d0d21acecc30327b4701587524057c75a26686b7889",
    "files": [
     {
      "file": "shot_assault.wav",
@@ -941,26 +941,26 @@
      "lufs": -23.5,
      "ms": 184.8,
      "peak_short_db": 0.0,
-     "sha256": "0d4903c36409d3fc813c884a4704cdbe108eee255ac56d543af2442fef2307a9",
-     "tpeak_db": -3.79
+     "sha256": "ac4cfaebd1adedfe8ff96d538176ebada89de2ca58991442c3f95d25343a2385",
+     "tpeak_db": -3.28
     },
     {
      "file": "shot_assault_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.53,
+     "lufs": -23.5,
      "ms": 182.4,
      "peak_short_db": 0.0,
-     "sha256": "7e1a64936d71d349a330edc28781f8a0f6fbc4a1b2041f7114909d81b9b94915",
-     "tpeak_db": -5.35
+     "sha256": "4a688e00d6b93a0051f45a1c0e08d6b9b5e12351ff5fa51810471841083ba261",
+     "tpeak_db": -5.71
     },
     {
      "file": "shot_assault_c.wav",
      "limit_db": 0.0,
      "lufs": -23.5,
-     "ms": 183.0,
+     "ms": 184.4,
      "peak_short_db": 0.0,
-     "sha256": "62858feaeeab97bf7483a18b937d947d09915edbdbf9f85b512e8146ddeaed03",
-     "tpeak_db": -4.39
+     "sha256": "07bcb485ae6e6b4b8d999b2fe1f045b7a8fbbce42de21a0198f230a62c0172a2",
+     "tpeak_db": -4.49
     }
    ],
    "pick": "A",
@@ -980,33 +980,33 @@
    "credits": [
     "Firecracker Explosion / unfa"
    ],
-   "design_sha256": "1c64943844303be1878bc49603d790635ff2edd695bee60c0d2b70c85997eb6c",
+   "design_sha256": "364f992465b40f14b00db8b272354db7fa8804bc0afd1b96c17be0901a4d2633",
    "files": [
     {
      "file": "shot_defender.wav",
-     "limit_db": -1.66,
-     "lufs": -22.17,
-     "ms": 385.1,
+     "limit_db": -1.43,
+     "lufs": -22.15,
+     "ms": 383.4,
      "peak_short_db": 0.0,
-     "sha256": "ceed3c79ba9d2a540e029d216426dfb1cfb13f1dc738f41b29e503c328e61208",
+     "sha256": "4100d2e3871db7c0f324e4c8a13726ae234c3d65b29ce2acf4cf75f4dbe480d2",
      "tpeak_db": -3.2
     },
     {
      "file": "shot_defender_b.wav",
-     "limit_db": -2.58,
-     "lufs": -22.2,
-     "ms": 387.3,
+     "limit_db": -3.04,
+     "lufs": -22.24,
+     "ms": 387.0,
      "peak_short_db": 0.0,
-     "sha256": "8fb6df7a290698bcfaf9ffe89f699ed5a65e9cfdeae42d974e57651cedfacb69",
+     "sha256": "beea259d361141e74625056cc96c61d0ceba6f28eb3bcc2f794b35df994ee79c",
      "tpeak_db": -3.2
     },
     {
      "file": "shot_defender_c.wav",
-     "limit_db": -2.08,
-     "lufs": -22.2,
+     "limit_db": -1.72,
+     "lufs": -22.16,
      "ms": 385.7,
      "peak_short_db": 0.0,
-     "sha256": "f275c95dde816eeb5d743a68cb7d94ae3e1c62d3a68802619a83fdbdfd862a57",
+     "sha256": "b4cd7388ccdd81398175ddc697c91f6641d60be152c6816a7e6bbb8c66284505",
      "tpeak_db": -3.2
     }
    ],
@@ -1027,34 +1027,34 @@
    "credits": [
     "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
    ],
-   "design_sha256": "8de84bd8407b730c0683c8cd4ab0aaf89448232c67f968be674eb11eb4ba8af3",
+   "design_sha256": "db1dc6447c141a7248b29d5ebdc8ef209b463860fe8e152fafd1c8ee6863cec9",
    "files": [
     {
      "file": "shot_jammer.wav",
      "limit_db": 0.0,
-     "lufs": -25.0,
+     "lufs": -24.98,
      "ms": 289.8,
      "peak_short_db": 0.0,
-     "sha256": "e85f02e186d002e46021316bd64f66fd4a2d489f06ec022acbe2d586035e0821",
-     "tpeak_db": -5.28
+     "sha256": "07fd805acd7649a68a4ce09e22a7a1f22d5fcf1a8a952e46666c32376a060c62",
+     "tpeak_db": -6.01
     },
     {
      "file": "shot_jammer_b.wav",
      "limit_db": 0.0,
      "lufs": -24.97,
-     "ms": 290.0,
+     "ms": 290.5,
      "peak_short_db": 0.0,
-     "sha256": "a9763af2c804352dfbea28fa8e34b59029dcbff00edc4715905daafae3b58b59",
-     "tpeak_db": -5.41
+     "sha256": "ef0d5ea3688f55b706a91b069b5a774b11237f9e8fa67c89b02b0f4deeb6daee",
+     "tpeak_db": -6.35
     },
     {
      "file": "shot_jammer_c.wav",
      "limit_db": 0.0,
-     "lufs": -24.99,
-     "ms": 290.0,
+     "lufs": -24.97,
+     "ms": 291.0,
      "peak_short_db": 0.0,
-     "sha256": "c01af460e82b8fdcc45f387bcc918b14652c753aaeb9399022f5a02d8811f1df",
-     "tpeak_db": -8.42
+     "sha256": "69901c6d857797d499b38b69061aa00792e790aeac297966bb78007f91c8e526",
+     "tpeak_db": -8.34
     }
    ],
    "pick": "B",
@@ -1075,34 +1075,34 @@
     "Metal Hit Clang / dslrguide",
     "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
    ],
-   "design_sha256": "b3833d30256ea43ac7d01281f7d33c2aa2506d4770e09ce888ca497cc136a02b",
+   "design_sha256": "444d57a5d073ee08cc9e1fb73693bdb16e2312b870a868394d68f7c961ed032b",
    "files": [
     {
      "file": "shot_operator.wav",
      "limit_db": 0.0,
      "lufs": -22.5,
-     "ms": 321.7,
+     "ms": 319.3,
      "peak_short_db": 0.0,
-     "sha256": "5016de2a9952ffbe0ce8c4aa69b5d37e7e837deae41131e73e95d2e66c82a9a8",
-     "tpeak_db": -6.95
+     "sha256": "ea803359ef3c3e802dd73b5f6a8b02095c25a978b72ee5ae1a3de3aadb6362e1",
+     "tpeak_db": -7.46
     },
     {
      "file": "shot_operator_b.wav",
      "limit_db": 0.0,
-     "lufs": -22.5,
+     "lufs": -22.54,
      "ms": 321.7,
      "peak_short_db": 0.0,
-     "sha256": "96f4454e73443ca889eb943e9c11f74a8f7bf64de70617f0ee582125867ab53c",
-     "tpeak_db": -7.15
+     "sha256": "d34eeb19d3005ffbb9491e35dbe618182915e0e0354c52fac45b6e56c91ab1d6",
+     "tpeak_db": -6.89
     },
     {
      "file": "shot_operator_c.wav",
      "limit_db": 0.0,
      "lufs": -22.5,
-     "ms": 328.3,
+     "ms": 323.4,
      "peak_short_db": 0.0,
-     "sha256": "82d1ef2e884ce063de0d3b3286e51f3a8ec15b96ed41fcece44178a4ba1f281d",
-     "tpeak_db": -5.76
+     "sha256": "a20d46a76d9f8b419a110debca9e63ce288f5edbdd079ac3eda3e10ba0363827",
+     "tpeak_db": -6.14
     }
    ],
    "pick": "A",
@@ -1123,16 +1123,16 @@
    "credits": [
     "Car peels off / therisingorder"
    ],
-   "design_sha256": "ad3009f1268bf740c698a11201bf8b4c4b510d099e02b65cd87ce53918e41892",
+   "design_sha256": "91d8c524ff80a2122d849f7839b90a7394e839fbc6ec60cbae13726412725d78",
    "files": [
     {
      "file": "shot_spin_assault.wav",
      "limit_db": 0.0,
-     "lufs": -27.01,
+     "lufs": -27.0,
      "ms": 320.1,
      "peak_short_db": 0.0,
-     "sha256": "b01bd439f4ea390e957fabaa15dd2102755a85ae3a6045403d37debfc24fa9cb",
-     "tpeak_db": -12.5
+     "sha256": "25ea0bd1150c2af7c8a1f577e2a555544bbc4f41fe19ffcde9bc071b82e1ea29",
+     "tpeak_db": -11.65
     }
    ],
    "pick": "A",
