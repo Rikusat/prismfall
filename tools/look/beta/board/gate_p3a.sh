@@ -38,7 +38,7 @@ case "$K" in
     "/c/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/Build.bat" XGear5 Win64 Shipping "-Project=C:\\UE\\XGear5\\XGear5.uproject" -WaitMutex > "$O.txt" 2>&1
     rc=$? ;;
   det)
-    if [ -d "/c/xgear_tools/s5/batch/b_det_${T}" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}off" ]; then echo "🔴 札 ${T} のランがもう在る（b_det_${T}）= 回さずに在る結果を読んでしまう。別の札で回す" > "$O.txt"; echo "rc=8 $(date +%H:%M:%S)" > "$O.done"; exit 8; fi
+    if [ -d "/c/xgear_tools/s5/batch/b_det_${T}" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}off" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}s2" ]; then echo "🔴 札 ${T} のランがもう在る（b_det_${T}）= 回さずに在る結果を読んでしまう。別の札で回す" > "$O.txt"; echo "rc=8 $(date +%H:%M:%S)" > "$O.done"; exit 8; fi
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
     rc=$?
     # 🔴 β P2（2026-11-24）: 基準を z_det_b へ（C-354 で坂の周回が 1 m 動いた = bot の道の網が変わった = z_det_a とは最初の行から違って当然）。
@@ -60,6 +60,14 @@ case "$K" in
     py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_h/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    # 🔴 音の第 2 段 ③（2026-11-28・docs/78 §5z-4 = 姿を消したジャマーが E を使うと透明が解ける・xgear.CC5t のビット 32・既定 15 → 47）:
+    #    種 1 の試合（z_det_g）では透明のまま E を使う場面が 1 回も起きない = 既定 47 でも 切 15 でも z_det_g と 56 / 56 行 同じ（b_det_y1・b_det_y3・b_det_y3r15）= 種 1 だけでは規則を見ていない。
+    #    → 種 2 の既定の 1 本を基準 z_det_i に足した（b_y3w の種 2 = E で解けた 1・bot が逃げの透明の間に E を控えた決めの回り 167・透明から E を押した 1）。
+    #    決定論の証人 = 種 2 の既定 2 本（b_y3w ↔ b_det_y3s2b）が 54 / 54 行 同じ。規則を切った種 2（b_det_y3s2r15 = xgear.CC5t 15）は結果の行が違う（ジャマーの E 15 回 ↔ 12 回・10 秒ごとの 53 行は同じ）。
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}s2" --seeds 2 --comps 0 --exec "" --max-min 12 >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_i/s002_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}s2/s002_c0/server.log" --label "種 2（規則 ③ が働く試合）" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
