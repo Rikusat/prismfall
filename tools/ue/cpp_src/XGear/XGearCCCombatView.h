@@ -30,6 +30,7 @@ public:
 
 private:
 	struct FTracer { FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; int32 Weapon = 0, Team = 0; bool bLocalOwn = false; TWeakObjectPtr<AXGearCCPawn> Shooter;
+	                 bool bSndOwn = false;   // 音の第 2 段: 自機の弾の筋か（主射撃の音と同じ条件 = 分身でない・手元・人が操る。bLocalOwn は親の手元の bot も真 = 音には使わない）
 	                 TWeakObjectPtr<UNiagaraComponent> Fx; float FxAge = 0.f; };   // Fx = docs/93 P1 ②: 弾の筋（Niagara）・FxAge = 誘導の弾が筋を出し直すまで
 	struct FFlash { FVector Pos = FVector::ZeroVector; float T = 0.f; int32 Team = 0; float R = 60.f; };
 	TArray<FTracer> Tracers;

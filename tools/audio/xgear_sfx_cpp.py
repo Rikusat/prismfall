@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 """音の名前の表（C++）を設計の JSON から作る = tools/ue/cpp_src/XGear/XGearCCSoundGen.h（生成物・手で直さない）。
 
-- 並び: 前の 33 個 = XGearCCSound.cpp の前の合成の表 GR[] と同じ並び（前の合成の添字が変わらない）→ その後に新しい音を設計の並びで。
-- 1 行 = X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ, ループ, 頭 秒, 近 m, 遠 m, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒)
-使い方: py -3 -X utf8 tools/audio/xgear_sfx_cpp.py [--check]（--check = 生成物が設計と合っているかだけ見る）
+- 設計 2 つ: 第 1 段 = data/audio/cc_sfx_specs.json（74 個）/ 第 2 段 = data/audio/cc_sfx_specs2.json（芯の音 37 個・docs/78 §5z-4）。
+- 並び: 前の 33 個 = XGearCCSound.cpp の前の合成の表 GR[] と同じ並び（前の合成の添字が変わらない）→ その後に第 1 段の新しい音を設計の並びで
+        → 🔴 末尾に第 2 段だけの音（specs2 の stage1 = false・specs2 の並び）。第 1 段の 74 行の並びと中身は変えない。
+- 1 行 = X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ, ループ, 頭 秒, 近 m, 遠 m, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒,
+          前の音の添字, 前の倍率, 大事な音,
+          第 2 段の資産が在る音か 0 / 1, 版の数 1〜3, 第 2 段の高さの揺らし %, 第 2 段の音量の揺らし dB, 第 2 段の長さ 秒)
+- XGEAR_CC_SOUND_LISTEN = 第 1 段の聴く順（74 個・前と同じ）/ XGEAR_CC_SOUND_LISTEN2 = 第 2 段の聴く順（specs2 の listen_first = 37 個）
+使い方: py -3 -X utf8 tools/audio/xgear_sfx_cpp.py [--check]（--check = 生成物が 2 つの設計と合っているかだけ見る）
 """
 import argparse
 import json
@@ -13,8 +18,11 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPECS = os.path.join(ROOT, "data", "audio", "cc_sfx_specs.json")
+SPECS2 = os.path.join(ROOT, "data", "audio", "cc_sfx_specs2.json")
 SRC = os.path.join(ROOT, "tools", "ue", "cpp_src", "XGear", "XGearCCSound.cpp")
 OUT = os.path.join(ROOT, "tools", "ue", "cpp_src", "XGear", "XGearCCSoundGen.h")
+# 第 2 段でも第 1 段の欄をそのまま使う物（鳴らし方の骨組み）= 2 つの設計で食い違ったら止める（C++ は第 1 段の数で鳴らす = 黙って片方を捨てない）
+SAME_KEYS = ("cat", "pri", "head_ms", "world", "max_conc", "loop")
 
 
 def camel(n):
@@ -52,6 +60,63 @@ def listen_order(specs, first=()):
     return list(first) + rest
 
 
+def load2(by1):
+    """第 2 段の設計を読んで確かめる。返り = (名前 → 行, 第 2 段だけの音の名前〔設計の並び〕, 聴く順)"""
+    if not os.path.isfile(SPECS2):
+        raise SystemExit(f"🔴 第 2 段の設計が無い: {SPECS2}（作る = py -3 -X utf8 tools/audio/xgear_sfx_merge2.py）")
+    D2 = json.load(open(SPECS2, encoding="utf-8"))
+    specs2 = D2["sounds"]
+    by2 = {s["name"]: s for s in specs2}
+    if len(by2) != len(specs2):
+        raise SystemExit("🔴 第 2 段の設計に同じ名前が 2 つ在る")
+    only2 = []
+    for s in specs2:
+        n = s["name"]
+        nv = int(s.get("variants", 1))
+        if nv < 1 or nv > 3:
+            raise SystemExit(f"🔴 第 2 段の版の数が 1〜3 でない: {n} = {nv}")
+        if s.get("loop"):
+            raise SystemExit(f"🔴 第 2 段にループの音: {n}（C++ の第 2 段は一発の音だけ）")
+        in1 = n in by1
+        if bool(s.get("stage1")) != in1:
+            raise SystemExit(f"🔴 第 2 段の stage1 の欄と第 1 段の設計が食い違う: {n}（stage1 = {s.get('stage1')}・第 1 段に{'在る' if in1 else '無い'}）")
+        if in1:
+            diff = [k for k in SAME_KEYS if (by1[n].get(k) or None) != (s.get(k) or None)]
+            if diff:
+                raise SystemExit(f"🔴 第 1 段と第 2 段で鳴らし方の骨組みが食い違う: {n} {diff}（C++ は第 1 段の数で鳴らす = どちらかに合わせる）")
+        else:
+            only2.append(n)
+            if s.get("old_as"):
+                raise SystemExit(f"🔴 第 2 段だけの音に old_as: {n}（前の版では鳴っていなかった出来事）")
+    lf = list(D2.get("listen_first", []))
+    if sorted(lf) != sorted(by2):
+        raise SystemExit(f"🔴 第 2 段の listen_first が第 2 段の音と同じ集まりでない（聴く順 {len(lf)}・音 {len(by2)}・"
+                         f"足りない {sorted(set(by2) - set(lf))}・余り {sorted(set(lf) - set(by2))}）")
+    imp2 = set(D2.get("important", []))
+    bad_imp = [n for n in only2 if n in imp2]
+    if bad_imp:
+        raise SystemExit(f"🔴 第 2 段だけの音が大事な音に入っている: {bad_imp}（大事な音は第 1 段の 9 つ）")
+    return by2, only2, lf
+
+
+def row(n, s, oi, og, im, s2):
+    """1 行。s = 第 1 段の欄の出どころ（第 2 段だけの音は specs2 の行）・s2 = 第 2 段の行（無い = None）"""
+    w = s.get("world") or {}
+    j = s.get("jitter") or {}
+    lab = s["label"].replace('"', "'")
+    len1 = (s.get("len_ms", 0) or 0) / 1000
+    if s2 is not None:
+        j2 = s2.get("jitter") or {}
+        t2 = (1, int(s2.get("variants", 1)), float(j2.get("pitch_pct", 0)), float(j2.get("vol_db", 0)), (s2.get("len_ms", 0) or 0) / 1000)
+    else:
+        t2 = (0, 1, float(j.get("pitch_pct", 0)), float(j.get("vol_db", 0)), len1)   # 第 2 段に無い音 = 0・1・第 1 段と同じ数
+    return (f'\tX({camel(n)}, "{n}", "{lab}", {int(s["cat"])}, {int(s["pri"])}, {1 if s.get("loop") else 0}, '
+            f'{(s.get("head_ms", 0) or 0) / 1000:.3f}f, {float(w.get("near_m", 0)):.1f}f, {float(w.get("far_m", 0)):.1f}f, '
+            f'{float(j.get("pitch_pct", 0)):.2f}f, {float(j.get("vol_db", 0)):.2f}f, {int(s.get("max_conc", 2))}, {len1:.3f}f, '
+            f'{oi}, {og:.2f}f, {im}, '
+            f'{t2[0]}, {t2[1]}, {t2[2]:.2f}f, {t2[3]:.2f}f, {t2[4]:.3f}f) \\')
+
+
 def build():
     D = json.load(open(SPECS, encoding="utf-8"))
     specs = D["sounds"]
@@ -63,42 +128,50 @@ def build():
     miss = [n for n in old if n not in by]
     if miss:
         raise SystemExit(f"🔴 前の 33 個のうち設計に無い名前: {miss}")
+    by2, only2, listen2 = load2(by)
     order = old + [s["name"] for s in specs if s["name"] not in old]
     idx = {n: i for i, n in enumerate(order)}
-    L = ["// XGearCCSoundGen.h — 🔴 生成物（tools/audio/xgear_sfx_cpp.py が data/audio/cc_sfx_specs.json から作る・手で直さない）",
-         "//   並び = 前の 33 個（XGearCCSound.cpp の前の合成の表 GR[] と同じ）→ 新しい音（設計の並び）。",
-         "//   X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ 1〜5, ループ, 頭 秒, 近 m, 遠 m（0 = 自機 = 2D・距離なし）, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒, 前の音の添字（−1 = 前は鳴っていなかった）, 前の倍率, 大事な音 = 基準 C7 の 9 つ〔下げない組・ダッキング・距離の下限〕)",
-         "//   XGEAR_CC_SOUND_LISTEN = 聴き比べの順（大事さの順 → 設計の並び = 影響度の高い音から・RUNBOOK と聴く用のフォルダと同じ）",
-         "#pragma once", "", f"#define XGEAR_CC_SOUND_OLD_COUNT {len(old)}", "", "#define XGEAR_CC_SOUND_LIST(X) \\"]
+    L = ["// XGearCCSoundGen.h — 🔴 生成物（tools/audio/xgear_sfx_cpp.py が data/audio/cc_sfx_specs.json〔第 1 段〕と cc_sfx_specs2.json〔第 2 段〕から作る・手で直さない）",
+         "//   並び = 前の 33 個（XGearCCSound.cpp の前の合成の表 GR[] と同じ）→ 第 1 段の新しい音（設計の並び）→ 第 2 段だけの音（末尾・specs2 の並び）。",
+         "//   X(列挙の名, 名前, 日本語の名, 種類 0 効果 / 1 知らせ, 大事さ 1〜5, ループ, 頭 秒, 近 m, 遠 m（0 = 自機 = 2D・距離なし）, ピッチの揺らし %, 音量の揺らし dB, 同時の数, 長さ 秒, 前の音の添字（−1 = 前は鳴っていなかった）, 前の倍率, 大事な音 = 基準 C7 の 9 つ〔下げない組・ダッキング・距離の下限〕,",
+         "//     第 2 段の資産が在る音か 0 / 1, 版の数 1〜3（a・_b・_c）, 第 2 段のピッチの揺らし %, 第 2 段の音量の揺らし dB, 第 2 段の長さ 秒〔第 2 段に無い音 = 0・1・第 1 段と同じ数〕)",
+         "//   XGEAR_CC_SOUND_LISTEN = 聴き比べの順（大事さの順 → 設計の並び = 影響度の高い音から・RUNBOOK と聴く用のフォルダと同じ・第 1 段の 74 個）",
+         "//   XGEAR_CC_SOUND_LISTEN2 = 第 2 段の聴き比べの順（cc_sfx_specs2.json の listen_first）",
+         "#pragma once", "", f"#define XGEAR_CC_SOUND_OLD_COUNT {len(old)}", f"#define XGEAR_CC_SOUND_STAGE1_COUNT {len(order)}", f"#define XGEAR_CC_SOUND_STAGE2_COUNT {len(by2)}", "",
+         "#define XGEAR_CC_SOUND_LIST(X) \\"]
     for n in order:
         s = by[n]
-        w = s.get("world") or {}
-        j = s.get("jitter") or {}
-        lab = s["label"].replace('"', "'")
-        L.append(f'\tX({camel(n)}, "{n}", "{lab}", {int(s["cat"])}, {int(s["pri"])}, {1 if s.get("loop") else 0}, '
-                 f'{(s.get("head_ms", 0) or 0) / 1000:.3f}f, {float(w.get("near_m", 0)):.1f}f, {float(w.get("far_m", 0)):.1f}f, '
-                 f'{float(j.get("pitch_pct", 0)):.2f}f, {float(j.get("vol_db", 0)):.2f}f, {int(s.get("max_conc", 2))}, {(s.get("len_ms", 0) or 0) / 1000:.3f}f, '
-                 f'{old_index(n, s, idx, len(old))}, {old_gain(n, s, len(old), idx):.2f}f, {1 if n in imp else 0}) \\')
+        L.append(row(n, s, old_index(n, s, idx, len(old)), old_gain(n, s, len(old), idx), 1 if n in imp else 0, by2.get(n)))
+    for n in only2:
+        if n in idx:
+            raise SystemExit(f"🔴 第 2 段だけの音の名前が第 1 段と重なる: {n}")
+        L.append(row(n, by2[n], -1, 0.0, 0, by2[n]))   # 前の音の添字 −1・倍率 0・大事 0・ほかの欄は specs2 の行から
     L.append("")
     L.append("#define XGEAR_CC_SOUND_LISTEN(X) \\")
     for n in listen_order(specs, D.get("listen_first", [])):
         L.append(f"\tX({camel(n)}) \\")
     L.append("")
-    return "\n".join(L) + "\n", len(order)
+    L.append("#define XGEAR_CC_SOUND_LISTEN2(X) \\")
+    for n in listen2:
+        L.append(f"\tX({camel(n)}) \\")
+    L.append("")
+    nv = sum(int(s.get("variants", 1)) for s in by2.values())
+    return "\n".join(L) + "\n", (len(order), len(only2), len(by2), nv)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    text, n = build()
+    text, (n1, n2only, n2, nv) = build()
+    info = f"{n1 + n2only} 行 = 第 1 段 {n1} + 第 2 段だけ {n2only}・第 2 段の音 {n2}（版つきで {nv} 本）"
     if a.check:
         cur = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         ok = cur == text
-        print(f"[SFX-CPP] 生成物 {'✅ 設計と同じ' if ok else '🔴 設計と違う = py -3 -X utf8 tools/audio/xgear_sfx_cpp.py で作り直す'}（{n} 行）")
+        print(f"[SFX-CPP] 生成物 {'✅ 設計と同じ（第 1 段 cc_sfx_specs.json・第 2 段 cc_sfx_specs2.json の両方）' if ok else '🔴 設計と違う = py -3 -X utf8 tools/audio/xgear_sfx_cpp.py で作り直す'}（{info}）")
         return 0 if ok else 1
     open(OUT, "w", encoding="utf-8", newline="\n").write(text)
-    print(f"[SFX-CPP] ✅ {OUT}（{n} 行）")
+    print(f"[SFX-CPP] ✅ {OUT}（{info}）")
     return 0
 
 

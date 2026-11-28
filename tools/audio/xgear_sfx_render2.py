@@ -367,6 +367,8 @@ def main():
         bad = 0
         for s in sounds:
             m = man["sounds"].get(s["name"])
+            if not s.get("pick") or s["pick"] not in (s.get("cands") or {}):
+                print("🔴 %s: 設計に候補と pick が無い（断片がまだ = tools/audio/xgear_sfx_merge2.py --strict）" % s["name"]); bad += 1; continue
             cand = s["cands"][s["pick"]]
             if not m or m.get("design_sha256") != cand_sha(s, cand):
                 print("🔴 %s: 表に無い・設計が変わった（書き出し直しが要る）" % s["name"]); bad += 1; continue

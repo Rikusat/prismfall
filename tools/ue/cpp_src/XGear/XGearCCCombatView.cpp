@@ -55,9 +55,12 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-SHOT] %s 撃った機体 %s（人が操る %d・手元 %d・役 %d）"), bMine ? TEXT("自機の弾 = 鳴らす") : TEXT("他の機体の弾 = 鳴らさない"),
 		       *Shooter->GetName(), Shooter->IsPlayerControlled() ? 1 : 0, Shooter->IsLocallyControlled() ? 1 : 0, int32(Shooter->RoleIdx));
 	}
-	if (Shooter && !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled())
+	const bool bSndOwn = Shooter && !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();   // 自機の弾（主射撃の音・音の第 2 段の出来事が同じ条件を読む）
+	if (bSndOwn)
 	{
 		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
+		// 🔴 音の第 2 段（口 2 の時だけ・見えだけ）: 撃ち始めの溜めの唸り = 前の自機の弾から間があいていたら同じ刻みに鳴らす（弾は待たせない）・撃ち終わりの尾は音の Tick が数える
+		XGearCCSound::NoteOwnShot(GetWorld(), Shooter, FMath::Clamp(int32(Shooter->RoleIdx), 0, 4), Weapon);
 	}
 	else if (Shooter)
 	{
@@ -80,6 +83,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 		T.Weapon = WI;
 		T.Team = Shooter ? Shooter->Team : 0;
 		T.bLocalOwn = bLocal;
+		T.bSndOwn = bSndOwn;
 		T.Shooter = Shooter;
 		T.Fx = XGearCCVfx::TracerBegin(GetWorld(), T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(GetWorld()), WI);   // docs/93 P1 ②（口が切 = nullptr）
 		Tracers.Add(T);
@@ -254,6 +258,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
 			Flashes.Add(Fc);
+				if (T.bSndOwn) { XGearCCSound::NoteOwnSurfaceHit(W, B2); }   // 音の第 2 段: 自機の弾が敵の天蓋の面で止まった = 面に当たった（見えだけ）
 				if (T.Fx.IsValid()) { XGearCCVfx::TracerEnd(W, T.Fx.Get()); }
 			Tracers.RemoveAtSwap(i);
 			continue;
@@ -262,6 +267,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
+			if (T.bSndOwn && !P) { XGearCCSound::NoteOwnSurfaceHit(W, Hit.ImpactPoint); }   // 音の第 2 段: 自機の弾が機体でない面で止まった（機体に当たった音はサーバーの当たりで別に鳴る = ここでは鳴らさない）
 			if (P && !P->bDead && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
 			FFlash F;
 			F.Pos = Hit.ImpactPoint;

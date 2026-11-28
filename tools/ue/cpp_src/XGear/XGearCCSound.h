@@ -1,7 +1,10 @@
 // XGearCCSound — CORE CONQUEST の音（β 音の作り直し・Ric 2026-11-28・docs/78 §5z-3・報告 tools/look/beta/REPORT_beta_sfx.md）。
 //   新しい音 = Lumina SFX で作った WAV（/Game/XGear/Audio/CC/<名前> の SoundWave・取り込み = tools/ue/27_import_cc_sfx.py・設計 = data/audio/cc_sfx_specs.json）。
 //   前の音 = 段 6 の仮の音（コードの合成 33 個・UXGearCCSfxSynth・docs/89 §9）= 消さずに残す。
-//   🔴 口 xgear.CCSfxSet: 1 = 新しい音（既定）/ 0 = 前の音（前の版と同じ鳴り方 = 前に鳴っていた所だけ・前の音を前の倍率で）。Ric が耳で比べる。
+//   🔴 口 xgear.CCSfxSet: 2 = 第 2 段（既定・音の第 2 段 = docs/78 §5z-4）/ 1 = 第 1 段の新しい音（今までと同じ鳴り方）/ 0 = 前の音（前の版と同じ鳴り方 = 前に鳴っていた所だけ・前の音を前の倍率で）。Ric が耳で比べる。
+//   🔴 第 2 段 = 戦いの芯の音 37 個だけを重い音に作り直した物（/Game/XGear/Audio/CC2/<名前>・版 = <名前>_b・<名前>_c・取り込み = tools/ue/28_import_cc_sfx2.py・設計 = data/audio/cc_sfx_specs2.json）。
+//      第 1 段の資産と鳴り方は上書きしない。口 2 で第 2 段の資産が無い音は第 1 段の資産で鳴る（黙って無音にしない）。第 2 段だけの音（名前の表の末尾 5 個）は口 1・0 では鳴らさない。
+//      新しい出来事 3 つ（溜めの唸り・放電の尾・面に当たった）= 口 2 の時だけ・手元の見えだけ（弾の出る刻み・規則・網に触らない）。陰性対照 = xgear.CCSfxNewEv 0。
 //   🔴 名前の表 = XGearCCSoundGen.h（生成物 = tools/audio/xgear_sfx_cpp.py）。前の 33 個の並びは前の合成の表 GR[] と同じ（添字が変わらない）。
 //   🔴 音は「状態」を運ぶ（docs/29 S1）= 左右に振らない（2D）。位置のある音は距離で小さくするだけ（xgear.CCSfxPan 1 = 振る版・試し）。
 //   🔴 鳴らす時刻 = 試合のコードの出来事（Ric 追記 05:59 の A）。頭の遅らせ・長さ・溜めは設計の表（head_ms・len_ms・windup_ms）。
@@ -34,6 +37,8 @@ namespace XGearCCSound
 		Count
 	};
 	constexpr int32 OldCount = XGEAR_CC_SOUND_OLD_COUNT;
+	constexpr int32 Stage1Count = XGEAR_CC_SOUND_STAGE1_COUNT;   // 第 1 段の名前の表の数（前の 33 個を含む）。これ以上の添字 = 第 2 段だけの音（口 1・0 では鳴らさない）
+	constexpr int32 Stage2Count = XGEAR_CC_SOUND_STAGE2_COUNT;   // 第 2 段の音の数（第 2 段の資産が在るはずの音）
 
 	/** 前の音（口 0）でどう鳴らすか。Same = 同じ名前（前の 33 個だけ・それ以外は鳴らさない）/ None = 鳴らさない（前に無かった出来事）/ As = 前はこの音を倍率つきで鳴らしていた */
 	struct FOld
@@ -50,6 +55,7 @@ namespace XGearCCSound
 	int32 Category(EId Id);            // 0 = 効果 / 1 = 知らせ（音量の設定）
 	bool IsLoop(EId Id);               // ループの音（一発の口では鳴らさない）
 	bool IsNew();                      // xgear.CCSfxSet != 0
+	bool IsStage2();                   // xgear.CCSfxSet >= 2（第 2 段）
 	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
 	float CapTickRise();   // xgear.CCSfxCapTickRise（半音 / 10%）
 	float BoostGap();      // xgear.CCSfxBoostGap（秒）
@@ -64,6 +70,11 @@ namespace XGearCCSound
 	void NoteOtherShot();              // 陰性対照の証人: 他の機体の弾（鳴らさない）
 	bool LogOn();                      // xgear.CCSoundLog
 	bool ABOn();                       // xgear.CCSoundAB（聴き比べの間は試合の音を止める）
+	// ---- 第 2 段の新しい出来事（口 2 の時だけ・見えだけ・xgear.CCSfxNewEv 0 = 鳴らさない）----
+	/** 自機の弾を 1 回撃った（見せ弾の口 AddShot の自機の枝・主射撃の音を鳴らした直後）。溜めの唸り = 前の弾から xgear.CCSfxSpinGap 秒あいていたら同じ刻みに鳴らす。尾 = Tick が数える。*/
+	void NoteOwnShot(UWorld* W, const AXGearCCPawn* Shooter, int32 RoleI, int32 WeaponI);
+	/** 自機の見せ弾が機体でない面で止まった（xgear.CCSfxSurfGap 秒に 1 回まで・位置つき）*/
+	void NoteOwnSurfaceHit(UWorld* W, const FVector& At);
 	// ---- 世界の出来事（XGearCCSoundWorld.cpp）----
 	void TickWorld(UWorld* W, AXGearCCPawn* Me, float Now);
 	void SetLoopWant(EId Id, float V);   // ループの欲しい大きさ 0〜1（灯 = 世界の出来事が書く）
@@ -82,7 +93,8 @@ public:
 	void Trigger(uint8 Id, float Gain);
 	float PeakOf(uint8 Id) const { return Id < 64 ? Peak[Id].load() : 0.f; }
 
-	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves;              // 名前の表の並び（無い = nullptr）
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves;              // 名前の表の並び（無い = nullptr）= 第 1 段の資産（第 2 段だけの音の所は nullptr）
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Waves2;             // 第 2 段の資産 = 名前の表の添字 × 3 + 版（0 = a / 1 = _b / 2 = _c）・無い = nullptr
 	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> Concs;       // 音ごとの同時の数（古い方を止める・止める時に 30 ms で消す）
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops;         // ループの部品（名前の表の並び・ループでない = nullptr）
 	UPROPERTY() TObjectPtr<USoundAttenuation> PanAtt;              // xgear.CCSfxPan 1 のときの距離と定位
@@ -91,8 +103,11 @@ public:
 	UPROPERTY() TObjectPtr<USoundMix> DuckMix;                     // 大事な音が鳴った間、ほか全部の組を下げる（鳴っている途中の音にも効く）
 	bool bDuckPushed = false;
 	bool bLoaded = false;
+	bool bLoaded2 = false;                                          // 第 2 段の資産を読んだ（口 2・聴き比べ 3 / 4 の時に初めて読む）
 	double LoadMs = 0.0;
 	int32 NumLoaded = 0, NumMissing = 0;
+	double LoadMs2 = 0.0;
+	int32 NumLoaded2 = 0, NumMissing2 = 0, NumVar2 = 0, NumVarWant2 = 0;   // 第 2 段: 版 a が在る音・無い音・読めた版つき（_b・_c）の本数・在るはずの本数
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

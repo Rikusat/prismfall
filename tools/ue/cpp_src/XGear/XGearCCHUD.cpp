@@ -1175,7 +1175,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		Sfx->bAllowSpatialization = false;
 		Sfx->Start();
 		XGearCCSound::SetSink(Sfx);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 %d・口 xgear.CCSfxSet %d）"), int32(EId::Count), XGearCCSound::IsNew() ? 1 : 0);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 %d・口 xgear.CCSfxSet %d）"), int32(EId::Count), XGearCCSound::IsStage2() ? 2 : (XGearCCSound::IsNew() ? 1 : 0));
 	}
 	const float Now = W->GetTimeSeconds();
 	const bool bNew = XGearCCSound::IsNew();
@@ -1184,7 +1184,8 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if (XGearCCSound::TestOn())
 	{
 		if (SndTestNext < 0.f) { SndTestNext = Now + 1.f; }
-		while (SndTestIdx < int32(EId::Count) && (XGearCCSound::IsLoop(EId(SndTestIdx)) || (!bNew && SndTestIdx >= XGearCCSound::OldCount))) { ++SndTestIdx; }   // ループ = 一発の口では鳴らない / 前の音 = 前の 33 個だけ
+		while (SndTestIdx < int32(EId::Count) && (XGearCCSound::IsLoop(EId(SndTestIdx)) || (!bNew && SndTestIdx >= XGearCCSound::OldCount)
+		                                         || (!XGearCCSound::IsStage2() && SndTestIdx >= XGearCCSound::Stage1Count))) { ++SndTestIdx; }   // ループ = 一発の口では鳴らない / 前の音 = 前の 33 個だけ / 第 2 段だけの音 = 口 2 の時だけ
 		if (SndTestIdx < int32(EId::Count) && Now >= SndTestNext)
 		{
 			const EId Id = EId(SndTestIdx);

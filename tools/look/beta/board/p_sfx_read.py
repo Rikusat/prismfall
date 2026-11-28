@@ -22,7 +22,7 @@ for ln in io.open(os.path.join(D, "ue.log"), encoding="utf-8", errors="replace")
     t_last = t
     if t_csv is None and "LogCsvProfiler" in ln and "Capture started" in ln: t_csv = t
     m = re.search(r"\[CC-SOUND-PERF\] 試合の時計 ([0-9.]+) 秒.*?xgear\.CCSfxSet (\d)", ln)
-    if m: tog.append((t, int(m.group(2)), float(m.group(1))))
+    if m: tog.append((t, 1 if int(m.group(2)) != 0 else 0, float(m.group(1))))   # 音の第 2 段: 口 2（第 2 段）も「新」の相に数える
     if "[CC-SOUND-PERF] 新しい音の資産のメモリ" in ln: mem.append(ln.strip()[ln.find("[CC-SOUND-PERF]"):][:220])
 if t_csv is None or not tog:
     print("🔴 時刻合わせの行が無い（Capture started %s・入れ替え %d 行）" % (t_csv, len(tog))); sys.exit(1)
