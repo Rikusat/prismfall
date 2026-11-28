@@ -1032,3 +1032,6 @@
     UE = 口 xgear.CCSfxSet 3（既定）・橋の軋み・中立に戻る（xgear.CCSfxCapNeutral）・雲海の風・結晶の鳴り（xgear.CCSfxCrystal）・空の重ね替え 等しい力（xgear.CCSfxAmbEP）・聴き比べ 6 + 直し（世界が替わったら切る xgear.CCSoundABAutoOff・機械の時計・字幕を出し続ける・下げを外す・口 5 でも第 2 段を読む）。
     設計役 6 体（bridge・capnote・result_hud・state・amb・core3）が作業中（手引き tools/look/beta/sfx3/DESIGN_BRIEF3.md・断片 data/audio/specs3_parts/）。🔴 見つけた = H11（録音の層の低音の割合）: 第 2 段の hit_taken 0%・killed −1%・impact 5%・shot_assault 7%・kill 2% = 低い胴はほぼ自作の正弦（敵対役 1-1 そのもの）→ core3 の役に伝えた。
     次 = 返りを待つ間に 批評の材料（packet3）・混ぜ直し（remix3 = W11・W12・H3・H4）・聴く用（listen3）・批評役の手引きを作る。走らせかけの UE のジョブ = 無し。
+[SFX3-3] 2026-11-29 03:35 設計役 6 体が全部返った（bridge 8・capnote 8・result_hud 11・state 11・amb 8・core3 18 = 64 音・候補 191 とも judge3 の不合格 0）・まとめ → 一式の機械の判定 0（r0/judge3.md・通った行 r0/judge3_all.md）・試合の混ぜ直し 全部の線の内（r0/remix3.md = W11 135 / 135・H3 −16.4 dBFS）。
+    批評の前の機械の直し（まとめ役）= H7 (b)（弾と当たりの重ね）: hit_dealt 240 → 225 ms・hit_surface 220 → 200 ms（尾の −30 dB より下だけ・t20 は同じ・v2 の線は版 3 つとも 0）。🔴 H7 (b) の「1 発」= 1 回の出来事（弾と当たりの組）と読んだ（弾だけと読むと当たりを足すだけで +3 dB 近く = 線が作りで割れる）= 報告に書く。第 2 段の同じ重ね = +3.05 / +3.03 LU（同じ所に居た）。
+    ビルド s3_build2 = rc 0（C++ = 名前の表 64 音 + content 29 = 64 音・WAV 80 本〔ループ 7〕・decoy_shot の古い資産を消した）。次 = UE で聴き比べ 6（自動送りの口を足す）・世界が替わった時の切り・新しい出来事 4 つを確かめる → 批評 第 1 ラウンド。
