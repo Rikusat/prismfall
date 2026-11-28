@@ -1,6 +1,6 @@
 ## 第 2 段の音を第 1 段の守りの基準で読む（C1〜C5・C8・C9・C10・例外 E1・E2・E4 つき）
 
-不合格 **1**（音ごと 0 + C8 の近すぎる組 1）・例外で通した 8 行
+不合格 **0**（音ごと 0 + C8 の近すぎる組 0）・例外で通した 8 行
 
 | 音 | 不合格 | 落ちた項目 |
 |---|---:|---|
@@ -42,10 +42,10 @@
 | `fly_up` | 0 | — |
 | `cloak_on` | 0 | — |
 
-C8（近すぎる組 = r_spec ≥ 0.95 かつ r_env ≥ 0.90 かつ 長さの比 ≤ 1.25）: 1 組。近い順の上位:
+C8（近すぎる組 = r_spec ≥ 0.95 かつ r_env ≥ 0.90 かつ 長さの比 ≤ 1.25）: 0 組。近い順の上位:
 
+- 主射撃 5: `shot_defender` ↔ `shot_operator` r_spec 0.984・r_env 0.942・長さの比 1.33
 - 技 15: `rush` ↔ `impact` r_spec 0.961・r_env 0.906・長さの比 2.40
-- 主射撃 5: `shot_defender` ↔ `shot_operator` r_spec 0.954・r_env 0.968・長さの比 1.19 🔴
 - 右クリック 5: `road` ↔ `cloak_on` r_spec 0.927・r_env 0.892・長さの比 1.05
 - 技 15: `impact` ↔ `mirage` r_spec 0.924・r_env 0.876・長さの比 1.11
 - 技 15: `wall_push` ↔ `beam_repair` r_spec 0.976・r_env 0.875・長さの比 1.02
@@ -58,10 +58,10 @@ C8（近すぎる組 = r_spec ≥ 0.95 かつ r_env ≥ 0.90 かつ 長さの比
 例外で通した行（CRITERIA2 §3 = 作る前に書いた物）:
 
 - `hit_taken` E1: 長さ 230 ms（第 1 段の目安の外・E1 の ≤ 300 の内）
-- `shot_defender` E1: 長さ 353 ms（第 1 段の目安の外・E1 の ≤ 420 の内）
-- `shot_defender` E4: 長さ 353 ms = お手本 140 ms の 2.52 倍（E4 の ≤ 3.0 倍の内）
-- `shot_operator` E1: 長さ 290 ms（第 1 段の目安の外・E1 の ≤ 420 の内）
-- `shot_operator` E4: 長さ 290 ms = お手本 140 ms の 2.07 倍（E4 の ≤ 3.0 倍の内）
+- `shot_defender` E1: 長さ 376 ms（第 1 段の目安の外・E1 の ≤ 420 の内）
+- `shot_defender` E4: 長さ 376 ms = お手本 140 ms の 2.69 倍（E4 の ≤ 3.0 倍の内）
+- `shot_operator` E1: 長さ 287 ms（第 1 段の目安の外・E1 の ≤ 420 の内）
+- `shot_operator` E4: 長さ 287 ms = お手本 140 ms の 2.05 倍（E4 の ≤ 3.0 倍の内）
 - `shot_jammer` E1: 長さ 286 ms（第 1 段の目安の外・E1 の ≤ 420 の内）
 - `shot_jammer` E4: 長さ 286 ms = お手本 140 ms の 2.04 倍（E4 の ≤ 3.0 倍の内）
 - `hit_dealt` E1: 長さ 193 ms（第 1 段の目安の外・E1 の ≤ 240 の内）

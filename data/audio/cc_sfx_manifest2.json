@@ -297,16 +297,16 @@
    "credits": [
     "Baretta_22_ pistol _shots_1 / TheGreenEyedGhost"
    ],
-   "design_sha256": "bdb35d9701a6666cbb725ed5adfc01a4bebd1623afb8e17dceca4352189c3b9e",
+   "design_sha256": "61efbae8e26b52364fabd2b45ccdeb6a5d716eeacb0dd25ad5ebee22c3803726",
    "files": [
     {
      "file": "decoy_shot.wav",
      "limit_db": 0.0,
-     "lufs": -27.92,
+     "lufs": -27.91,
      "ms": 182.9,
      "peak_short_db": 0.0,
-     "sha256": "04abf0b0fcb4756afadd636736aaa135f613c57afa0a8a604fbc5004e8b2dc22",
-     "tpeak_db": -5.19
+     "sha256": "9b3b124f92dd632d8c3713b8e5ee10dff61dc3829f07536b49bf0883842d3d21",
+     "tpeak_db": -5.39
     }
    ],
    "pick": "B",
@@ -956,34 +956,34 @@
     "Light Switch ON / OFF / FillSoko",
     "Two close range shots.wav / moosegravy"
    ],
-   "design_sha256": "b3961c427c15b46a744579a8784970f0145f8407a08391205de988e158648069",
+   "design_sha256": "32926fe4bf92d9ae99c3c9201c190b39ee44b1390aab7ad8de30629565a2480e",
    "files": [
     {
      "file": "shot_assault.wav",
      "limit_db": 0.0,
-     "lufs": -23.5,
-     "ms": 174.0,
+     "lufs": -23.48,
+     "ms": 185.3,
      "peak_short_db": 0.0,
-     "sha256": "5f6824246eadb9b22149d2229d3c21e5efd0f1a47cd904a19c0d4e36c24f1fa7",
-     "tpeak_db": -4.55
+     "sha256": "d0315f95717a4fdc6593475c6912c633877d47c19d2084ec2558530fb2bed273",
+     "tpeak_db": -7.99
     },
     {
      "file": "shot_assault_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.5,
-     "ms": 175.8,
+     "lufs": -23.43,
+     "ms": 185.5,
      "peak_short_db": 0.0,
-     "sha256": "c901917848af960ab4a25d5ff92bb96ad3fc5953145a6971808ae2e6a8b7aa82",
-     "tpeak_db": -4.48
+     "sha256": "0ff77fee244363d2c6378f16287e43f8e53e63d109f238ec631bbfe0b2d4c40b",
+     "tpeak_db": -8.45
     },
     {
      "file": "shot_assault_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.5,
-     "ms": 177.2,
+     "lufs": -23.46,
+     "ms": 185.4,
      "peak_short_db": 0.0,
-     "sha256": "9c3d2c083b59dd76932305d62fbbf1142b63b5921f0b02b01deebbc2d047d947",
-     "tpeak_db": -3.68
+     "sha256": "bfbd8d27b119a1129942ddb862c5a382dccf595154b5c476c2a24f57eda2bd88",
+     "tpeak_db": -7.31
     }
    ],
    "pick": "A",
@@ -1006,34 +1006,34 @@
     "Firecracker Explosion / unfa",
     "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel"
    ],
-   "design_sha256": "91673c784faffa0fa7452aa92ddd14a2ed51155396aa0448481a52e48835bc67",
+   "design_sha256": "ce60421a382b63c383600fa5d3a8717941e59befa1dd8474e05c6da49ec8dd44",
    "files": [
     {
      "file": "shot_defender.wav",
-     "limit_db": -3.26,
-     "lufs": -22.25,
-     "ms": 362.1,
+     "limit_db": -3.91,
+     "lufs": -22.27,
+     "ms": 387.7,
      "peak_short_db": 0.0,
-     "sha256": "f5a7ff6c7d4f3eabb2c5cdf8b20131ec8c8e8f07af6f0365749e6378f3c66b7a",
+     "sha256": "e3a4b9c69489af2c5358b247cf0f18cc7f781007a607319fb5db8f3b76717dd9",
      "tpeak_db": -3.2
     },
     {
      "file": "shot_defender_b.wav",
      "limit_db": 0.0,
      "lufs": -22.0,
-     "ms": 376.1,
+     "ms": 397.7,
      "peak_short_db": 0.0,
-     "sha256": "29ba2c49d8212237e27ec1a0c276ab0eb77ac42d8ab2b5be8d78bd56ccf6e531",
-     "tpeak_db": -3.44
+     "sha256": "a1b6d545563b2259580bc9e0e6a16394309e9a8b5dfc8ba5b63eb369299be305",
+     "tpeak_db": -3.95
     },
     {
      "file": "shot_defender_c.wav",
-     "limit_db": 0.0,
-     "lufs": -22.04,
-     "ms": 364.5,
+     "limit_db": -3.3,
+     "lufs": -22.19,
+     "ms": 382.3,
      "peak_short_db": 0.0,
-     "sha256": "6520c82be44fe4aaa88fbf36871822f6fe001854bbfb0be1021efd4db1f081cb",
-     "tpeak_db": -3.67
+     "sha256": "1f6ef8128d3cb9ca3347553c101b5982d92b03ae0836203ecccd5876c0ec5136",
+     "tpeak_db": -3.2
     }
    ],
    "pick": "A",
@@ -1100,46 +1100,47 @@
   "shot_operator": {
    "credits": [
     "Metal Hit Clang / dslrguide",
+    "Pulling a lever.mp3 / A_Kuha",
     "Rifle Gun Shot AK47. close recording in a shooting range. / felix.blume"
    ],
-   "design_sha256": "3bc7c0c53ca66ec286cb85b064721286974b2508d8aed1eea3ae769f85c7da9a",
+   "design_sha256": "d0dc5279cab198bdf3ddb6ea7e3eabd90e8661e7e722c2ceec4ae32be76ee013",
    "files": [
     {
      "file": "shot_operator.wav",
      "limit_db": 0.0,
-     "lufs": -22.5,
-     "ms": 303.1,
+     "lufs": -22.49,
+     "ms": 291.0,
      "peak_short_db": 0.0,
-     "sha256": "af480bf1350816a0255075d413558f41541954f0764787e2a8c21cf1332ecaf9",
-     "tpeak_db": -6.62
+     "sha256": "8c9ba93613a144185de932bd445998315f77686520badc40412fb91585aad662",
+     "tpeak_db": -6.87
     },
     {
      "file": "shot_operator_b.wav",
      "limit_db": 0.0,
-     "lufs": -22.51,
-     "ms": 305.1,
+     "lufs": -22.47,
+     "ms": 292.4,
      "peak_short_db": 0.0,
-     "sha256": "d494eb7991abb656ee4e47d607e00505b395fa70ec85c034019c7315009fa2fd",
-     "tpeak_db": -7.31
+     "sha256": "6d80f00eeaa550f352a332a975a770b5d48d41e799ff78d34b5431f2b61784d8",
+     "tpeak_db": -7.37
     },
     {
      "file": "shot_operator_c.wav",
      "limit_db": 0.0,
-     "lufs": -22.5,
-     "ms": 311.2,
+     "lufs": -22.4,
+     "ms": 292.9,
      "peak_short_db": 0.0,
-     "sha256": "2de157df7767cf311c9426555ab3a895e594be7a8f7c01b5bfc9a808271d28fa",
-     "tpeak_db": -5.97
+     "sha256": "ff88e2b87e075c09dc0aae0e2c9bd3caeff6d5a5a89cc9e49572ce5d73d118e5",
+     "tpeak_db": -7.22
     }
    ],
    "pick": "A",
    "recordings": [
     "marksman-rifle-close-dry-report",
+    "closing-an-iron-stove-damper",
     "blacksmith-anvil-strike"
    ],
    "roles": [
     "core",
-    "body",
     "body",
     "top",
     "top",
@@ -1176,16 +1177,16 @@
    "credits": [
     "Skates on Ice.wav / Rehanjo"
    ],
-   "design_sha256": "be7d2578c442eb296ffdc5ae96a1a88d6ecdf91e4e5bec7a4796718382c79401",
+   "design_sha256": "8f4448a07b17155068503c06e723b5e20dba04df993d36391eb52c6016abd610",
    "files": [
     {
      "file": "shot_spin_support.wav",
      "limit_db": 0.0,
-     "lufs": -26.99,
+     "lufs": -27.0,
      "ms": 280.1,
      "peak_short_db": 0.0,
-     "sha256": "235050c3d1d027f236a89f6dc6a869dba60ba6537f3f3826ef6980eaddb5e6d2",
-     "tpeak_db": -12.04
+     "sha256": "b2e3dfbe2a102ac215ff8982dd58d29806fa58bc4567a9ab6f362761a127f747",
+     "tpeak_db": -12.54
     }
    ],
    "pick": "A",
@@ -1203,34 +1204,34 @@
    "credits": [
     "Firecracker Explosion / unfa"
    ],
-   "design_sha256": "b46ef81b2c01d4a4386532985eeeabaa4f51bc8a023b030d33073521cbcc7a26",
+   "design_sha256": "fd7cde5f2cae5aa0cf4a8823179dd97baf69553b2b66ce0d8249c76dbf0331ca",
    "files": [
     {
      "file": "shot_support.wav",
      "limit_db": 0.0,
-     "lufs": -23.92,
-     "ms": 153.2,
+     "lufs": -23.86,
+     "ms": 156.1,
      "peak_short_db": 0.0,
-     "sha256": "03d6476aeb7a2e5b08c663ad26d948a3c36fc8a7fe39767f8abf689dbcfa2a18",
-     "tpeak_db": -5.82
+     "sha256": "6e21ae61d333a266fb2dab51c2e9868bde9bbcd613068b4bbfa63ff82d6f446a",
+     "tpeak_db": -5.0
     },
     {
      "file": "shot_support_b.wav",
      "limit_db": 0.0,
-     "lufs": -23.95,
-     "ms": 149.2,
+     "lufs": -23.92,
+     "ms": 152.5,
      "peak_short_db": 0.0,
-     "sha256": "d53590b4de25defacbdfc13fc7e172f5016a0f66b3a442b82b711d6fd7274253",
-     "tpeak_db": -7.13
+     "sha256": "517584a3173f48f121e0c9d69a47333fec1776bdbfe0f3718f31028451d4d6bd",
+     "tpeak_db": -5.03
     },
     {
      "file": "shot_support_c.wav",
      "limit_db": 0.0,
-     "lufs": -23.97,
-     "ms": 155.2,
+     "lufs": -23.89,
+     "ms": 159.6,
      "peak_short_db": 0.0,
-     "sha256": "3656c4b86ea723cf64ef9d2ec8c43ffd8f00097b299683f110886b1226267703",
-     "tpeak_db": -5.37
+     "sha256": "433241f6cd94e6099d49090c9e2ad0ac8bb7fcc7c99633d3aa23952269aaf76b",
+     "tpeak_db": -5.0
     }
    ],
    "pick": "A",
@@ -1250,16 +1251,16 @@
    "credits": [
     "Light Switch ON / OFF / FillSoko"
    ],
-   "design_sha256": "29a63e736ec0ee79f6a7e983cd5c8b47d9d0527464f1cdb199ce3fc518909f3f",
+   "design_sha256": "27c2cb58d3062adc60042ffba3cdb49e9a7ad51782a60813e648f9c7414a8e0e",
    "files": [
     {
      "file": "shot_tail_assault.wav",
      "limit_db": 0.0,
      "lufs": -25.98,
-     "ms": 406.0,
+     "ms": 399.1,
      "peak_short_db": 0.0,
-     "sha256": "e59c759ef2d9278edb6895ad263f33b423974feac88d8b36d48b79a0edd07ec5",
-     "tpeak_db": -8.13
+     "sha256": "f06b013b34d1ff9d0612a93c0c57813ff4ca89fb09169adddd677d067b9dc034",
+     "tpeak_db": -7.65
     }
    ],
    "pick": "A",
