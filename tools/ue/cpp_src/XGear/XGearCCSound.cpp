@@ -56,7 +56,7 @@ static FAutoConsoleVariableRef CVarXGearCCSfxRec(TEXT("xgear.CCSfxRec"), GXGearC
 	TEXT("β 音の確かめ: N > 0 = 試合が始まったら出口の音を N 秒録る（Saved/XGearAuto/sfx_rec_<時刻>.wav・試合が終わったら 3 秒後に止める）。既定 0"));
 static int32 GXGearCCSoundAB = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundAB(TEXT("xgear.CCSoundAB"), GXGearCCSoundAB,
-	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 3 = 第 2 段の 37 個を聴く順に 第 1 段 → 第 2 段（版 a）/ 4 = 主射撃 5・当てた・被弾の第 2 段の版 a → b → c / 0 = 切（既定）。間は試合の音を止める"));
+	TEXT("β 音の聴き比べ: 1 = 聴く順に 前の音 → 新しい音 を続けて全部 / 2 = 1 組ずつ（PageDown 次・PageUp 前・End もう一度・Home 最初）/ 3 = 第 2 段の 37 個を聴く順に 第 1 段 → 第 2 段（版 a）/ 4 = 主射撃 5・当てた・被弾の第 2 段の版 a → b → c / 5 = 第 2 段の 37 個を 1 組ずつ（第 1 段 → 第 2 段・PageDown 次・PageUp 前・End もう一度・Home 最初）/ 0 = 切（既定）。間は試合の音を止める"));
 static int32 GXGearCCSfxABSec = 0;
 static FAutoConsoleVariableRef CVarXGearCCSfxABSec(TEXT("xgear.CCSfxABSec"), GXGearCCSfxABSec,
 	TEXT("β 音の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCSfxSet を 前 ↔ 新 と入れ替える（同じランの A-B-A・[CC-SOUND-PERF] に入れ替えた時刻）。既定 0"));
@@ -697,11 +697,24 @@ namespace
 	void TickAB2(UWorld* W, UXGearCCSfxSynth* S, double Now)
 	{
 		const bool bVar = (GABMode == 4);
+		const bool bStep = (GABMode == 5);   // 🔴 音の第 2 段: 1 組ずつ（第 1 段 → 第 2 段）= 鳴らした後は鍵を待つ（前回の xgear.CCSoundAB 2 と同じ操作）
 		const int32 N = bVar ? int32(UE_ARRAY_COUNT(GVarListen)) : int32(UE_ARRAY_COUNT(GListen2));
+		if (bStep)
+		{
+			if (APlayerController* PC = W->GetFirstPlayerController())
+			{
+				int32 G2 = -999;
+				if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { G2 = FMath::Min(N - 1, FMath::Max(0, GABIdx) + 1); }
+				else if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { G2 = FMath::Max(0, FMath::Min(N - 1, GABIdx) - 1); }
+				else if (PC->WasInputKeyJustPressed(EKeys::End)) { G2 = FMath::Clamp(GABIdx, 0, N - 1); }
+				else if (PC->WasInputKeyJustPressed(EKeys::Home)) { G2 = 0; }
+				if (G2 != -999) { GABIdx = G2; GABPhase = 0; GABNext = Now; }
+			}
+		}
 		if (GABIdx < 0 || GABIdx >= N || Now < GABNext) { return; }
 		const int32 i = int32(bVar ? GVarListen[GABIdx] : GListen2[GABIdx]);
 		const FSnd& T = GT[i];
-		const TCHAR* Tag = bVar ? TEXT("S2V") : TEXT("S2");
+		const TCHAR* Tag = bVar ? TEXT("S2V") : (bStep ? TEXT("S2S") : TEXT("S2"));
 		auto Caption = [&](const FString& Msg, float Sec)
 		{
 			if (GEngine) { GEngine->AddOnScreenDebugMessage(int32(0x5FA0), Sec, FColor(255, 220, 120), Msg, true, FVector2D(1.6f, 1.6f)); }
@@ -749,6 +762,7 @@ namespace
 				}
 				GABPhase = 2;
 			}
+			else if (bStep) { GABNext = Now + 1.0e9; }   // 1 組ずつ = 次は鍵（PageDown 次・PageUp 前・End もう一度・Home 最初）
 			else { NextSound(); }
 			return;
 		}
@@ -785,15 +799,15 @@ namespace
 		if (GABMode != GXGearCCSoundAB)
 		{
 			GABMode = GXGearCCSoundAB; GABIdx = 0; GABPhase = 0; GABNext = Now + 0.6; StopLoops(S);
-			if (GABMode == 3 || GABMode == 4)
+			if (GABMode == 3 || GABMode == 4 || GABMode == 5)
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] %s 聴き比べ（%s）・%d 個・第 2 段の資産 %d / %d（版 %d / %d）"), GABMode == 3 ? TEXT("S2") : TEXT("S2V"),
-				       GABMode == 3 ? TEXT("第 2 段の音を聴く順に 第 1 段 → 第 2 段〔版 a〕") : TEXT("主射撃 5・当てた・被弾の第 2 段の版 a → b → c"),
-				       GABMode == 3 ? int32(UE_ARRAY_COUNT(GListen2)) : int32(UE_ARRAY_COUNT(GVarListen)), S->NumLoaded2, XGearCCSound::Stage2Count, S->NumVar2, S->NumVarWant2);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] %s 聴き比べ（%s）・%d 個・第 2 段の資産 %d / %d（版 %d / %d）"), GABMode == 4 ? TEXT("S2V") : (GABMode == 5 ? TEXT("S2S") : TEXT("S2")),
+				       GABMode == 4 ? TEXT("主射撃 5・当てた・被弾の第 2 段の版 a → b → c") : (GABMode == 5 ? TEXT("1 組ずつ = 第 1 段 → 第 2 段〔版 a〕・PageDown 次・PageUp 前・End もう一度・Home 最初") : TEXT("第 2 段の音を聴く順に 第 1 段 → 第 2 段〔版 a〕")),
+				       GABMode == 4 ? int32(UE_ARRAY_COUNT(GVarListen)) : int32(UE_ARRAY_COUNT(GListen2)), S->NumLoaded2, XGearCCSound::Stage2Count, S->NumVar2, S->NumVarWant2);
 			}
 			else { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-AB] 聴き比べ（%s）・%d 個"), GABMode == 1 ? TEXT("全部を続けて") : TEXT("1 組ずつ = PageDown 次・PageUp 前・End もう一度・Home 最初"), N); }
 		}
-		if (GABMode == 3 || GABMode == 4) { TickAB2(W, S, Now); return; }
+		if (GABMode == 3 || GABMode == 4 || GABMode == 5) { TickAB2(W, S, Now); return; }
 		if (APlayerController* PC = W->GetFirstPlayerController(); PC && GABMode == 2)
 		{
 			int32 Go = -999;

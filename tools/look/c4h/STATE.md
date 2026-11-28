@@ -966,3 +966,11 @@
     Temp の scratchpad の作業の台（設計役の探しのスクリプト・報告の生成）= tools/look/beta/sfx2/work/scratch/ に写した。批評役への文 = HANDOFF_sfx2.md §4・手引き CRITIC_BRIEF.md・DESIGN_BRIEF.md。
     今どの段 = 5（敵対的レビュー）の第 1 ラウンドの直しの途中。走らせかけの UE のジョブ = 無し。最後に通ったビルド = z_build4。UE に入っている第 2 段の音 = r0 の版（直した後は content 28 の取り込み直しが要る）。
     次の 1 手 = specs2_parts/hits.json・shots.json の時刻（17:39 より新しいか）で役の直しの有無を見る → merge2 --strict → render2 → judge2・judge1on2・remix2（r1/fixes.md に前と後の数）→ content 28 → 第 2 ラウンド（packet2 --round r2 --seed 2・新しい批評役 3 体）。
+[SFX2-8] 第 1 ラウンドの直し = 済み（r1/fixes.md = 前と後の表）: hits（被弾 連射 +2.3 → +1.3 LU・230 ms / 当てた 2 kHz より上 1.9 → 11% / 倒された rise 117 → 0.6 ms）・shots（ディフェンダーとオペレーターの自作の鳴りを録音へ・純音 0.28・アサルトの 2 kHz より上 15%）・strike（ray_land に光・ジャマーの技に電気の印・小さなスピーカー −2.2 台）。
+    直しの後の判定 = 攻めの線 0・守りの線 0・W11 138 / 138・W12 ✅。まとめ役の足し = 第 2 段の口の時だけ下げる量 0.35（xgear.CCSfxDuck2 = 被弾を短くして落ちた 1 窓）。
+    ビルド: z_build5 = 🔴 rc 3（名前の表が設計と合わず ready が止めた = 7b42a5c6 のコミット文の「通った」は誤り）→ z_build6 ✅ → z_build7 ✅（直した音を content 28 で取り込み直し）。
+[SFX2-9] 🔶 今 = 批評 第 2 ラウンドの採点中（r2/packet・seed 2・陰性対照を役 C にも割り当て・記憶の無い新しい 3 体）。答えは Temp の scratchpad\crit_r2\<A|B|C>\out_<役>.md に書かれる（+ 役の返事）
+    = 届いたら tools/look/beta/sfx2/r2/out_<役>.md に置いて xgear_sfx_critics.py --round r2 --base sfx2 → critic_<役>.md として残す・鍵 r2/key.json はラウンドの後にコミット。
+    止める判定 = 機械は r0 から 0 のまま = 「批評の平均の上がり < 0.3 が 2 ラウンド続いたら止める」（r1 = A 7.93・B 7.92・C 7.64）。
+    🔴 未ビルドの C++ が 1 つ在る = 聴き比べ xgear.CCSoundAB 5（1 組ずつ・第 1 段 → 第 2 段・PageDown 次）を XGearCCSound.cpp に足した（批評役が読んでいる間は重いジョブを回さない = 返りの後にビルド）。RUNBOOK の BE 群はこの口を前提に書いてある。
+    走らせかけの UE のジョブ = 無し。最後に通ったビルド = z_build7。次の 1 手 = 批評の返り → 集計 → ビルド（AB 5）→ 上位 5 件の直し → 第 3 ラウンド or 止めて敵対役。
