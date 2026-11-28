@@ -74,8 +74,8 @@ def load_events(log):
     return [e for e in evs if e["t"] >= 0], endg
 
 
-def new_events(evs, vol=0.8, seed=11):
-    """第 2 段だけの出来事を列から作る。"""
+def new_events(evs, vol=0.8, seed=11, tail_cut=0.04):
+    """第 2 段だけの出来事を列から作る。tail_cut = 尾が鳴っている間に撃ち直したら、その弾の刻みから この秒で消す（UE の xgear.CCSfxTailCut・0 = 消さない）。"""
     rng = np.random.default_rng(seed)
     out = []
     shots = sorted([e for e in evs if e["name"] in SHOTS], key=lambda e: e["t"])
@@ -92,7 +92,11 @@ def new_events(evs, vol=0.8, seed=11):
         last = e["t"]
         nxt = shots[i + 1]["t"] - e["t"] if i + 1 < len(shots) else 99.0
         if e["name"] in RATE and run >= 3 and nxt > 1.6 / RATE[e["name"]]:
-            out.append({"t": e["t"] + 1.6 / RATE[e["name"]], "name": "shot_tail_" + e["name"][5:], "vol": vol, "pitch": 1.0, "start": 0.0, "dg": 1.0})
+            tev = {"t": e["t"] + 1.6 / RATE[e["name"]], "name": "shot_tail_" + e["name"][5:], "vol": vol, "pitch": 1.0, "start": 0.0, "dg": 1.0}
+            if tail_cut > 0 and i + 1 < len(shots):
+                tev["cut"] = shots[i + 1]["t"] - tev["t"]   # 次の自機の弾 = 撃ち直し（尾より長ければ mixdown で効かない）
+                tev["cut_sec"] = tail_cut
+            out.append(tev)
         j = int(np.searchsorted(hits, e["t"]))
         if not (j < len(hits) and hits[j] - e["t"] <= 0.25):
             d = rng.uniform(10.0, 60.0)
@@ -156,6 +160,11 @@ def mixdown(evs, endg, bank, vol=0.8, duck=0.4, duck_sec=0.5, duck_min=0.4):
             m_ = int(len(z) / e["pitch"])
             z = np.interp(np.arange(m_) * e["pitch"], np.arange(len(z)), z)
         z = z[int(e["start"] * FS):] * e["vol"]
+        if e.get("cut") is not None and 0 <= e["cut"] * FS < len(z):
+            k0, k1 = int(e["cut"] * FS), int(e["cut"] * FS) + max(1, int(e.get("cut_sec", 0.04) * FS))
+            z = z.copy()
+            z[k0:k1] *= np.linspace(1.0, 0.0, k1 - k0)[: len(z[k0:k1])]
+            z[k1:] = 0.0
         s = int(e["t"] * FS)
         z = z[: max(0, min(len(z), n - s))]
         if e["name"] not in IMPORTANT:
@@ -241,13 +250,14 @@ def main():
     ap.add_argument("--md", default="")
     ap.add_argument("--json", default="")
     ap.add_argument("--no-new-events", action="store_true")
+    ap.add_argument("--tail-cut", type=float, default=0.04, help="撃ち直しで放電の尾を消す秒（UE の xgear.CCSfxTailCut の既定 0.04・0 = 消さない = 前の形）")
     ap.add_argument("--duck2", type=float, default=0.35, help="第 2 段の混ぜで、大事な音が鳴った間 ほかを下げる倍率（UE の xgear.CCSfxDuck2 の既定 0.35・第 1 段は 0.4 のまま）")
     a = ap.parse_args()
     evs, endg = load_events(a.log)
     if not evs:
         print("🔴 出来事の列が無い")
         return 1
-    add = [] if a.no_new_events else new_events(evs)
+    add = [] if a.no_new_events else new_events(evs, tail_cut=a.tail_cut)
     r1 = analyse(evs, endg, Bank(1))
     r2 = analyse(sorted(evs + add, key=lambda e: e["t"]), endg, Bank(2), duck=a.duck2)   # 第 2 段の口の下げる量（UE の xgear.CCSfxDuck2）
     imp_p = os.path.join(D2, "impact.wav")
