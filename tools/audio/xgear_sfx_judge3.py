@@ -744,6 +744,7 @@ def main():
     ap.add_argument("--json", default="")
     ap.add_argument("--title", default="")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--with-picks", action="store_true", help="--cands の時: 同じ断片のほかの音の pick（cand3/<名前>__<pick>.wav）も差し込んで、音どうしの線（R8・R10・H10・H13 など）を作り直した相手どうしで読む（設計役の指摘 2026-11-29）")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
@@ -763,7 +764,17 @@ def main():
                 # 候補は層の表が無い = 設計から数える（R1・L3）
                 import xgear_sfx_render3 as R3m
                 roles, rec = R3m.n_layers(s["cands"][k])
-                rows, cross, _ = judge_all(a.dir3, {s["name"]}, {s["name"]: p}, [dict(s, _cand=k)], strict_files=False)
+                sub = {s["name"]: p}
+                ovr = [dict(s, _cand=k)]
+                if a.with_picks:
+                    for o in D["sounds"]:
+                        if o["name"] == s["name"] or not o.get("pick"):
+                            continue
+                        q = os.path.join(AUD, "cand3", "%s__%s.wav" % (o["name"], o["pick"]))
+                        if os.path.isfile(q):
+                            sub[o["name"]] = q
+                            ovr.append(o)
+                rows, cross, _ = judge_all(a.dir3, {s["name"]}, sub, ovr, strict_files=False)
                 for i, (n, res) in enumerate(rows):
                     res = [r for r in res if not (r[0] in ("R1 層", "L3 層") and "層の表が無い" in r[2])]
                     if n == s["name"]:

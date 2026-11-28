@@ -9,7 +9,7 @@
    "event": "出撃の秒読み 5〜1 の毎秒 + 始まり（× 1.3）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 180,
+   "len_ms": 410,
    "rate_hz": 1,
    "jitter": {
     "pitch_pct": 0,
@@ -21,10 +21,346 @@
    "lpf_hz": 9000,
    "name": "countdown",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "鉄の蓋を閉じる重い打撃（録音・低い胴も録音）+ 小さな胴 80 Hz + 機体の鐘 740 Hz の短い鳴り（部分音を並べる）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        320
+       ],
+       "decay_ms": 90,
+       "hold_ms": 20,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 80,
+       "len_ms": 90,
+       "attack_ms": 1.0,
+       "decay_ms": 25,
+       "h2": 0.3,
+       "off_ms": 4,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 740.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 110,
+       "len_ms": 360,
+       "off_ms": 6,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 875.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 110,
+       "len_ms": 360,
+       "off_ms": 6,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1107.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 110,
+       "len_ms": 360,
+       "off_ms": 6,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1480.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 110,
+       "len_ms": 360,
+       "off_ms": 6,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1968.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 110,
+       "len_ms": 360,
+       "off_ms": 6,
+       "gain_db": -12.0
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 420,
+      "gate_tail_ms": 60
+     }
+    },
+    "B": {
+     "intent": "機体の区画の錠の棒が座る重い機械の打ち（録音）+ 鉄の蓋の低い胴（録音）+ 小さな胴 85 Hz + 機体の鐘 659 Hz の短い鳴り（部分音を並べる）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "airframe-compartment-lock-bar-seats",
+       "lpf": 5000,
+       "trim_ms": [
+        0,
+        300
+       ],
+       "decay_ms": 90,
+       "hold_ms": 20,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        260
+       ],
+       "lpf": 500,
+       "decay_ms": 60,
+       "gain_db": 3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 85,
+       "len_ms": 90,
+       "attack_ms": 1.0,
+       "decay_ms": 25,
+       "h2": 0.3,
+       "off_ms": 2,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 659.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 120,
+       "len_ms": 380,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 779.6,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 120,
+       "len_ms": 380,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 986.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 120,
+       "len_ms": 380,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1318.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 120,
+       "len_ms": 380,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1752.9,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 120,
+       "len_ms": 380,
+       "off_ms": 3,
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 260,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 420,
+      "gate_tail_ms": 60
+     }
+    },
+    "C": {
+     "intent": "光の電池が座る（録音）+ 倒した板の掛け金（録音）+ 鉄の蓋の低い胴（録音）+ 太い胴 85 Hz + 高い光の鐘 1319 Hz（短く）+ 弾ける粒 = エネルギーの向き",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-cell-seating",
+       "lpf": 6000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "armored-target-defeated-panel-latch",
+       "lpf": 2500,
+       "gain_db": -12
+      },
+      {
+       "role": "body",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        6,
+        200
+       ],
+       "lpf": 320,
+       "decay_ms": 40,
+       "gain_db": 3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 85,
+       "len_ms": 110,
+       "attack_ms": 0.8,
+       "decay_ms": 24,
+       "h2": 0.5,
+       "h3": 0.3,
+       "drive": 1.2,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 600,
+       "band": [
+        2500,
+        6000
+       ],
+       "decay_ms": 30,
+       "len_ms": 120,
+       "gain_db": -14
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1319.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 85,
+       "len_ms": 280,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1560.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 85,
+       "len_ms": 280,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1974.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 85,
+       "len_ms": 280,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2638.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 85,
+       "len_ms": 280,
+       "off_ms": 3,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 3508.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 85,
+       "len_ms": 280,
+       "off_ms": 3,
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 240,
+      "wet_db": -15,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "drive": 1.0,
+      "len_ms": 300,
+      "gate_tail_ms": 60
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0（xgear_sfx_judge3.py --cands）。B = 重い機械の錠の棒が座る打ち + 鉄の蓋の胴 + 機体の鐘 659 Hz = 「重い機体の鐘と打撃」にいちばん合う。punch −7.9（A −11.1・C −11.0・線 −12）・rise 4.0 ms・low −15.6（A −19.9・C −15.9 = 同点の決まりでも B）・sub −17.1・純音 0.27・線の滑り 0。1 回/秒の谷 90 dB（線 20）・+LU −4.0。",
+   "open": "線はすべて届いた。注: 欄の len_ms を書き出しの長さ 410 に合わせた（第 1 段 180・鐘の短い鳴りの分だけ長い・1 回/秒の谷 90 dB）。UE の表の長さ（LenSec・Len3）は宣言だけで読まれていない（grep）= 鳴り方は変わらない。他の群（capnote の endgame_warn・overtime・respawn・ult_ready・拠点 4 つ）は第 1 段の音で読んだ = その群の pick が入った後に R10（知らせ 9 の組）・H10（拠点 ↔ 知らせ・HUD）をもう一度。"
   },
   {
    "label": "決着の瞬間",
@@ -34,7 +370,7 @@
    "event": "試合が終わった瞬間（Phase が Ended）= 決着の 1 打",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 1200,
+   "len_ms": 1290,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
@@ -45,10 +381,294 @@
    "lpf_hz": 7500,
    "name": "match_end",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "機体の砲の低い一打と胴の鳴り（録音）+ 腹を押す太い打ち 55 Hz（短い・歪ませて山を丸く）+ 大きな鐘 196 Hz（部分音を並べる）+ 鋼の散り（録音）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-arcade-cannon-low-report-and-hull-ring",
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 56,
+       "f1": 50,
+       "glide_ms": 60,
+       "len_ms": 320,
+       "attack_ms": 0.8,
+       "decay_ms": 55,
+       "h2": 0.7,
+       "h3": 0.4,
+       "drive": 1.2,
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "steel-tunnel-liner-hard-impact-and-scatter",
+       "hpf": 1500,
+       "decay_ms": 200,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 196.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 231.9,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 293.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 392.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 521.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      }
+     ],
+     "room": {
+      "t60_ms": 700,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -6,
+      "drive": 1.5,
+      "len_ms": 1300,
+      "gate_tail_ms": 200
+     },
+     "post": {
+      "limit_max_db": 10
+     }
+    },
+    "B": {
+     "intent": "重い鉄の扉が閉じる（録音）+ 金床の頭（録音 -7 st）+ 腹を押す太い打ち 50 Hz（短い・歪ませて山を丸く）+ 大きな鐘 147 Hz（部分音を並べる）+ 鋼の格子の火花（Lumina のレシピ）= 闘技場の扉が閉じる",
+     "layers": [
+      {
+       "role": "core",
+       "src": "heavy-metal-door-slam",
+       "gain_db": -1
+      },
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "pitch_st": -7,
+       "lpf": 5000,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 52,
+       "f1": 47,
+       "glide_ms": 60,
+       "len_ms": 320,
+       "attack_ms": 0.8,
+       "decay_ms": 70,
+       "h2": 0.7,
+       "h3": 0.4,
+       "drive": 1.2,
+       "gain_db": 2
+      },
+      {
+       "role": "top",
+       "src": "spark-shower-across-steel-grating",
+       "hpf": 1800,
+       "decay_ms": 250,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 147.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 173.9,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 220.1,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 294.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 391.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 520,
+       "len_ms": 1300,
+       "off_ms": 8,
+       "gain_db": -15.0
+      }
+     ],
+     "room": {
+      "t60_ms": 700,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -6,
+      "drive": 1.5,
+      "len_ms": 1300,
+      "gate_tail_ms": 200
+     },
+     "post": {
+      "limit_max_db": 10
+     }
+    },
+    "C": {
+     "intent": "石の塊の衝撃（録音）+ 衝撃波の頭（録音）+ 光の盾の鈍い鳴り（録音）+ 腹を押す太い打ち + 弾ける粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "masonry-dust-blast",
+       "gain_db": -2
+      },
+      {
+       "role": "core",
+       "src": "close-concussion-wave",
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "src": "energy-shield-block",
+       "gain_db": -13
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 54,
+       "f1": 48,
+       "glide_ms": 60,
+       "len_ms": 320,
+       "attack_ms": 0.8,
+       "decay_ms": 55,
+       "h2": 0.7,
+       "h3": 0.4,
+       "drive": 1.2,
+       "gain_db": -1
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        2200,
+        6500
+       ],
+       "decay_ms": 90,
+       "len_ms": 350,
+       "gain_db": -9
+      }
+     ],
+     "room": {
+      "t60_ms": 650,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -6,
+      "drive": 1.5,
+      "len_ms": 1250,
+      "gate_tail_ms": 200
+     },
+     "post": {
+      "limit_max_db": 10
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。B = 重い鉄の扉が閉じる = 「決着の 1 打」（闘技場の扉が閉じる）にいちばん合う。A は砲の一打（試合中の撃ち合いと紛れる）・C は impact と長さの比 1.29 だけで離れている（近すぎる組の手前）。punch −7.2（線 −9）・rise 0.7 ms・low −9.5（A −9.8・C −9.6 = 同点の決まりでも B）・sub −11.0・純音 0.35・線の滑り 0・長さ 1,274 ms。",
+   "open": "線はすべて届いた。他の群（capnote の endgame_warn・overtime・respawn・ult_ready・拠点 4 つ）は第 1 段の音で読んだ = その群の pick が入った後に R10（知らせ 9 の組）・H10（拠点 ↔ 知らせ・HUD）をもう一度。"
   },
   {
    "label": "勝ち",
@@ -58,7 +678,7 @@
    "event": "試合が終わった = 勝ち（Phase が Ended・決着の 1 打の後 = 頭 +700 ms）",
    "head_ms": 700,
    "windup_ms": 0,
-   "len_ms": 1400,
+   "len_ms": 1440,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
@@ -69,10 +689,509 @@
    "lpf_hz": 9000,
    "name": "win",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "金床を 3 度打つ（録音 -7 → -4 → -1 st）たびに鐘が 1 段ずつ上がる（392 → 587 → 784 Hz・前の段は次の段で消える = 層の受け渡しで上がる・1 本の線は滑らない）+ 鉄の蓋の低い胴（録音）+ 小さな胴 65 Hz + 3 段目から光の粒ときらめき",
+     "layers": [
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "pitch_st": -7,
+       "lpf": 6000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "pitch_st": -4,
+       "lpf": 6000,
+       "off_ms": 170,
+       "decay_ms": 90,
+       "gain_db": -8
+      },
+      {
+       "role": "core",
+       "src": "blacksmith-anvil-strike",
+       "pitch_st": -1,
+       "lpf": 7000,
+       "off_ms": 340,
+       "decay_ms": 110,
+       "gain_db": -9
+      },
+      {
+       "role": "body",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        300
+       ],
+       "lpf": 450,
+       "decay_ms": 70,
+       "gain_db": -1
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 65,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "decay_ms": 60,
+       "h2": 0.4,
+       "drive": 0.6,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 160,
+       "band": [
+        2500,
+        6500
+       ],
+       "decay_ms": 520,
+       "len_ms": 1050,
+       "off_ms": 340,
+       "gain_db": -11
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1800,
+        5000
+       ],
+       "attack_ms": 40,
+       "decay_ms": 420,
+       "len_ms": 1000,
+       "off_ms": 340,
+       "gain_db": -24
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 392.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 190,
+       "len_ms": 608,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 463.7,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 190,
+       "len_ms": 608,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 586.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 190,
+       "len_ms": 608,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 784.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 190,
+       "len_ms": 608,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1042.7,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 190,
+       "len_ms": 608,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 587.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 230,
+       "len_ms": 736,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 694.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 230,
+       "len_ms": 736,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 878.7,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 230,
+       "len_ms": 736,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1174.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 230,
+       "len_ms": 736,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1561.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 230,
+       "len_ms": 736,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 784.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 470,
+       "len_ms": 1504,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 927.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 470,
+       "len_ms": 1504,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1173.6,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 470,
+       "len_ms": 1504,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1568.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 470,
+       "len_ms": 1504,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2085.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 470,
+       "len_ms": 1504,
+       "off_ms": 340,
+       "gain_db": -11.0
+      }
+     ],
+     "room": {
+      "t60_ms": 900,
+      "wet_db": -10,
+      "pre_ms": 16,
+      "hpf": 400,
+      "lpf": 6000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1450,
+      "gate_tail_ms": 250
+     }
+    },
+    "B": {
+     "intent": "光の盾の鈍い一打（録音）から光が開く（ポータルの開き = 録音）+ 低い胴 + 高い鐘が後から（層の受け渡し）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-block",
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "portal-unfold",
+       "trim_ms": [
+        300,
+        1500
+       ],
+       "fade_in_ms": 150,
+       "hpf": 500,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 62,
+       "len_ms": 200,
+       "attack_ms": 1.0,
+       "decay_ms": 60,
+       "h2": 0.35,
+       "drive": 0.5,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 659.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 160,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 779.6,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 160,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 986.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 160,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1318.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 160,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 988.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 460,
+       "len_ms": 1472,
+       "off_ms": 330,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1168.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 460,
+       "len_ms": 1472,
+       "off_ms": 330,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1479.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 460,
+       "len_ms": 1472,
+       "off_ms": 330,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1976.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 460,
+       "len_ms": 1472,
+       "off_ms": 330,
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 900,
+      "wet_db": -10,
+      "pre_ms": 16,
+      "hpf": 400,
+      "lpf": 6000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1450,
+      "gate_tail_ms": 250
+     }
+    },
+    "C": {
+     "intent": "機械の警鐘（録音 -5 st で重く）+ 鋼の受け流し（録音の頭）+ 低い胴 + 上の鐘を後から",
+     "layers": [
+      {
+       "role": "core",
+       "src": "mechanical-warning-bell-sharp-trip",
+       "pitch_st": -5,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "steel-parry-and-release",
+       "lpf": 6000,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 68,
+       "len_ms": 200,
+       "attack_ms": 1.0,
+       "decay_ms": 60,
+       "h2": 0.35,
+       "drive": 0.5,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 880.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 450,
+       "len_ms": 1440,
+       "off_ms": 220,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1041.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 450,
+       "len_ms": 1440,
+       "off_ms": 220,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1317.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 450,
+       "len_ms": 1440,
+       "off_ms": 220,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1760.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 450,
+       "len_ms": 1440,
+       "off_ms": 220,
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 900,
+      "wet_db": -10,
+      "pre_ms": 16,
+      "hpf": 400,
+      "lpf": 6000
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1450,
+      "gate_tail_ms": 250
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = 金床の 3 打で鐘が 1 段ずつ上がる（392 → 587 → 784 Hz・前の段は次の段で消える）= 上がる調子を層の受け渡しで出す（1 本の線を滑らせない）・3 段目から光の粒ときらめき。重心 1,081 Hz（負け 257 Hz の 4.2 倍）・250 Hz より下 8%（負け 56%）・low −17.5（B −19.6・C −17.8）・sub −18.1・純音 0.29・線の滑り 0・長さ 1,425 ms。",
+   "open": "線はすべて届いた。他の群（capnote の endgame_warn・overtime・respawn・ult_ready・拠点 4 つ）は第 1 段の音で読んだ = その群の pick が入った後に R10（知らせ 9 の組）・H10（拠点 ↔ 知らせ・HUD）をもう一度。"
   },
   {
    "label": "負け",
@@ -82,7 +1201,7 @@
    "event": "同じ = 負け（頭 +700 ms）",
    "head_ms": 700,
    "windup_ms": 0,
-   "len_ms": 1300,
+   "len_ms": 1340,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
@@ -93,10 +1212,386 @@
    "lpf_hz": 8000,
    "name": "lose",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "主電源が落ちる（録音）+ 鉄の蓋の打ち（録音）が 2 度・だんだん暗く + 鐘が下へ受け渡す（294 → 196 → 131 Hz）+ 腹の胴 50 Hz = 沈む",
+     "layers": [
+      {
+       "role": "core",
+       "src": "hardware-mains-relay-power-off",
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        260
+       ],
+       "lpf": 1600,
+       "off_ms": 170,
+       "decay_ms": 70,
+       "gain_db": -7
+      },
+      {
+       "role": "core",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        3,
+        300
+       ],
+       "lpf": 900,
+       "pitch_st": -3,
+       "off_ms": 340,
+       "decay_ms": 90,
+       "gain_db": -6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 50,
+       "len_ms": 360,
+       "attack_ms": 1.0,
+       "decay_ms": 120,
+       "h2": 0.5,
+       "drive": 0.8,
+       "gain_db": -2
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 200,
+       "band": [
+        2200,
+        5000
+       ],
+       "decay_ms": 120,
+       "len_ms": 400,
+       "gain_db": -14
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 294.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 347.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 440.1,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 588.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 196.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 360,
+       "len_ms": 1152,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 231.9,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 360,
+       "len_ms": 1152,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 293.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 360,
+       "len_ms": 1152,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 392.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 360,
+       "len_ms": 1152,
+       "off_ms": 170,
+       "gain_db": -11.0
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 131.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 155.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 196.1,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 340,
+       "gain_db": -11.0
+      },
+      {
+       "role": "body",
+       "syn": "ring",
+       "f": 262.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 340,
+       "gain_db": -11.0
+      }
+     ],
+     "room": {
+      "t60_ms": 800,
+      "wet_db": -11,
+      "pre_ms": 16,
+      "hpf": 300,
+      "lpf": 4000
+     },
+     "bus": {
+      "harm_db": -6,
+      "len_ms": 1350,
+      "gate_tail_ms": 250
+     }
+    },
+    "B": {
+     "intent": "重い鉄の扉が閉じる（録音）→ 防壁の力が抜ける（録音）+ 短い腹の打ち 40 Hz + 低い鐘",
+     "layers": [
+      {
+       "role": "core",
+       "src": "heavy-metal-door-slam",
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "sci-fi-barricade-power-loss",
+       "off_ms": 120,
+       "gain_db": -4
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 40,
+       "len_ms": 300,
+       "attack_ms": 2.0,
+       "decay_ms": 90,
+       "h2": 0.4,
+       "drive": 0.6,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 180,
+       "band": [
+        2200,
+        5000
+       ],
+       "decay_ms": 120,
+       "len_ms": 400,
+       "gain_db": -14
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 165.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 60,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 195.2,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 60,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 247.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 60,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 330.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 420,
+       "len_ms": 1344,
+       "off_ms": 60,
+       "gain_db": -12.0
+      }
+     ],
+     "room": {
+      "t60_ms": 800,
+      "wet_db": -11,
+      "pre_ms": 16,
+      "hpf": 300,
+      "lpf": 4000
+     },
+     "bus": {
+      "harm_db": -6,
+      "len_ms": 1350,
+      "gate_tail_ms": 250
+     }
+    },
+    "C": {
+     "intent": "機体の車体が沈んで止まる（録音）+ 遠い爆発の低い転がり（録音）+ 腹の胴 + 低い鐘",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-crawler-brakes-and-hull-settles",
+       "trim_ms": [
+        0,
+        1300
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "distant-blast-roll",
+       "lpf": 600,
+       "trim_ms": [
+        0,
+        1300
+       ],
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 42,
+       "len_ms": 1000,
+       "attack_ms": 2.0,
+       "decay_ms": 300,
+       "h2": 0.4,
+       "drive": 0.6,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 175,
+       "ratios": [
+        1.0,
+        1.183,
+        1.497,
+        2.0,
+        2.66
+       ],
+       "decay_ms": 450,
+       "len_ms": 1000,
+       "gain_db": -9
+      }
+     ],
+     "room": {
+      "t60_ms": 800,
+      "wet_db": -11,
+      "pre_ms": 16,
+      "hpf": 300,
+      "lpf": 4000
+     },
+     "bus": {
+      "harm_db": -6,
+      "len_ms": 1350,
+      "gate_tail_ms": 250
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = 主電源が落ちる + 鉄の蓋の打ちが 2 度だんだん暗く + 鐘が下へ受け渡す（294 → 196 → 131 Hz）= 沈む。B は決着の 1 打（B）と同じ扉の録音が 0.7 秒あとにもう一度鳴る・C は下がる調子が無い。low −13.3（B −13.8・C −14.0）・sub −17.0・重心 257 Hz・250 Hz より下 56%・純音 0.28・長さ 1,313 ms。",
+   "open": "線はすべて届いた。他の群（capnote の endgame_warn・overtime・respawn・ult_ready・拠点 4 つ）は第 1 段の音で読んだ = その群の pick が入った後に R10（知らせ 9 の組）・H10（拠点 ↔ 知らせ・HUD）をもう一度。"
   },
   {
    "label": "引き分け",
@@ -106,7 +1601,7 @@
    "event": "同じ = 引き分け（頭 +700 ms）",
    "head_ms": 700,
    "windup_ms": 0,
-   "len_ms": 1050,
+   "len_ms": 1030,
    "jitter": {
     "pitch_pct": 0,
     "vol_db": 0.0
@@ -121,10 +1616,374 @@
    "lpf_hz": 8500,
    "name": "draw",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "機体の区画の錠が座る（録音）+ 鉄の蓋の低い胴（録音）+ 中ほどの鐘 330 Hz を同じ高さで 2 打（上がりも下がりもしない）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "airframe-compartment-lock-bar-seats",
+       "lpf": 4000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        0,
+        280
+       ],
+       "lpf": 450,
+       "decay_ms": 60,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 330.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 390.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 494.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 660.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -12.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 330.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 300,
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 390.4,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 300,
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 494.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 300,
+       "gain_db": -14.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 660.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 300,
+       "gain_db": -14.0
+      }
+     ],
+     "room": {
+      "t60_ms": 600,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1050,
+      "gate_tail_ms": 220
+     }
+    },
+    "B": {
+     "intent": "装甲の扉の爪が掛かる（録音）+ 区画の錠が座る（録音・2 打目）+ 短い腹の打ち 66 Hz + 中ほどの鐘 392 Hz を同じ高さで 2 打（上がりも下がりもしない = 閉じる）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "armored-hatch-latch-dogs-engage",
+       "lpf": 4500,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "airframe-compartment-lock-bar-seats",
+       "lpf": 4000,
+       "trim_ms": [
+        0,
+        260
+       ],
+       "decay_ms": 70,
+       "off_ms": 280,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 66,
+       "len_ms": 220,
+       "attack_ms": 1.0,
+       "decay_ms": 60,
+       "h2": 0.35,
+       "drive": 0.5,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 392.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 463.7,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 586.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 784.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 260,
+       "len_ms": 832,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 392.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 280,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 463.7,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 280,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 586.8,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 280,
+       "gain_db": -15.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 784.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 240,
+       "len_ms": 768,
+       "off_ms": 280,
+       "gain_db": -15.0
+      }
+     ],
+     "room": {
+      "t60_ms": 600,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1050,
+      "gate_tail_ms": 220
+     }
+    },
+    "C": {
+     "intent": "光の盾がほどける（録音）+ 鉄の蓋（録音の頭と胴）+ 鐘 349 Hz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-shield-collapse",
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "closing-an-iron-stove-damper",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "decay_ms": 80,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 72,
+       "len_ms": 200,
+       "attack_ms": 1.0,
+       "decay_ms": 60,
+       "h2": 0.35,
+       "drive": 0.5,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 349.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 412.9,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 522.5,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -13.0
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 698.0,
+       "ratios": [
+        1.0
+       ],
+       "decay_ms": 300,
+       "len_ms": 960,
+       "off_ms": 0,
+       "gain_db": -13.0
+      }
+     ],
+     "room": {
+      "t60_ms": 600,
+      "wet_db": -12,
+      "pre_ms": 14,
+      "hpf": 350,
+      "lpf": 4500
+     },
+     "bus": {
+      "harm_db": -8,
+      "len_ms": 1050,
+      "gate_tail_ms": 220
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。B = 装甲の扉の爪 + 区画の錠の 2 打・鐘 392 Hz を同じ高さで 2 打 = 上がりも下がりもしない（閉じる）。重心 577 Hz（負け 257〜勝ち 1,081 の間）・low −15.4（A −19.9・C −15.7）・sub −16.3・純音 0.22・長さ 1,016 ms。",
+   "open": "線はすべて届いた。他の群（capnote の endgame_warn・overtime・respawn・ult_ready・拠点 4 つ）は第 1 段の音で読んだ = その群の pick が入った後に R10（知らせ 9 の組）・H10（拠点 ↔ 知らせ・HUD）をもう一度。"
   },
   {
    "label": "画面のなぞる（選んでいる所が変わる）",
@@ -146,10 +2005,136 @@
    "lpf_hz": 10000,
    "name": "ui_move",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "C",
+   "cands": {
+    "A": {
+     "intent": "フェルトの刻み（録音を -7 st で低く・柔らかく）+ 小さな胴 190 Hz + ガラスの粒 1.8 kHz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-focus-felt-tick",
+       "pitch_st": -7,
+       "lpf": 3000,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 190,
+       "len_ms": 30,
+       "attack_ms": 0.6,
+       "decay_ms": 8,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1800,
+       "ratios": [
+        1.0,
+        1.47,
+        2.09
+       ],
+       "decay_ms": 10,
+       "len_ms": 30,
+       "gain_db": -14
+      }
+     ],
+     "bus": {
+      "len_ms": 45,
+      "gate_tail_ms": 10
+     }
+    },
+    "B": {
+     "intent": "金属のマイクロスイッチ（録音）+ 小さな木の打ち + 胴 200 Hz + 粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "menu-option-focus-microswitch",
+       "lpf": 3200,
+       "trim_ms": [
+        0,
+        40
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "syn": "noise",
+       "band": [
+        900,
+        2000
+       ],
+       "attack_ms": 0.3,
+       "decay_ms": 5,
+       "len_ms": 25,
+       "gain_db": -6
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 200,
+       "len_ms": 30,
+       "attack_ms": 0.5,
+       "decay_ms": 7,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1900,
+       "ratios": [
+        1.0,
+        1.41,
+        1.93
+       ],
+       "decay_ms": 9,
+       "len_ms": 30,
+       "gain_db": -14
+      }
+     ],
+     "bus": {
+      "len_ms": 42,
+      "gate_tail_ms": 10
+     }
+    },
+    "C": {
+     "intent": "画面のガラスの行の焦点（録音）+ ガラスに指が触れる柔らかい胴（録音を 900 Hz より下に）+ ガラスの粒 1.7 kHz = ガラスの操作盤をなぞる",
+     "layers": [
+      {
+       "role": "core",
+       "src": "scoreboard-row-focus",
+       "lpf": 3500,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "fingertip-on-display-glass",
+       "lpf": 900,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1700,
+       "ratios": [
+        1.0,
+        1.53,
+        2.11
+       ],
+       "decay_ms": 9,
+       "len_ms": 30,
+       "gain_db": -14
+      }
+     ],
+     "bus": {
+      "len_ms": 42,
+      "gate_tail_ms": 10
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。C = ガラスの操作盤をなぞる（行の焦点の録音 + ガラスに指が触れる録音の胴 + ガラスの粒）= 世界（結晶・ガラス）にいちばん合う・純音 0.10（A 0.41）。長さ 36 ms（3 つでいちばん短い）。10 回/秒の谷 74 dB（線 14）・+LU −5.0・2〜5 kHz 20%（線 45）。",
+   "open": "線はすべて届いた。"
   },
   {
    "label": "画面の決定",
@@ -159,7 +2144,7 @@
    "event": "画面の決定（Enter・数字・クリック）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 120,
+   "len_ms": 100,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.0
@@ -170,10 +2155,145 @@
    "lpf_hz": 10000,
    "name": "confirm",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "ばねの決定（録音・300 Hz より下を切って締める）+ 小さな胴 160 Hz + 結晶の澄んだ鳴り 1.9 kHz と 2.5 kHz が短く開く（HUD でいちばん明るい = 戻るより上）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "menu-confirm-spring-detent",
+       "hpf": 300,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 160,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 11,
+       "gain_db": -13
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1900,
+       "ratios": [
+        1.0,
+        1.34,
+        1.83
+       ],
+       "decay_ms": 34,
+       "len_ms": 100,
+       "gain_db": -3
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2500,
+       "ratios": [
+        1.0,
+        1.21
+       ],
+       "decay_ms": 26,
+       "len_ms": 80,
+       "off_ms": 12,
+       "gain_db": -12
+      }
+     ],
+     "bus": {
+      "len_ms": 105,
+      "gate_tail_ms": 30
+     }
+    },
+    "B": {
+     "intent": "金属の掛け金が乗り越える（録音）+ 小さな胴 170 Hz + 結晶の鳴り 2.3 kHz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-apply-overcentre-latch",
+       "lpf": 5500,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 170,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 11,
+       "gain_db": -13
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1900,
+       "ratios": [
+        1.0,
+        1.29,
+        1.71
+       ],
+       "decay_ms": 42,
+       "len_ms": 110,
+       "gain_db": -5
+      }
+     ],
+     "bus": {
+      "len_ms": 125,
+      "gate_tail_ms": 30
+     }
+    },
+    "C": {
+     "intent": "固い押し込み（録音）+ 光の電池が座る（録音）+ 小さな胴 + 光の粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "menu-selection-firm-downclick",
+       "lpf": 6000,
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "energy-cell-seating",
+       "lpf": 5000,
+       "trim_ms": [
+        0,
+        110
+       ],
+       "decay_ms": 35,
+       "gain_db": -3
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 165,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 11,
+       "gain_db": -13
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        1800,
+        4500
+       ],
+       "decay_ms": 30,
+       "len_ms": 90,
+       "gain_db": -12
+      }
+     ],
+     "bus": {
+      "len_ms": 125,
+      "gate_tail_ms": 30
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = ばねの決定 + 結晶の澄んだ鳴り（1.9・2.5 kHz）= 「決める」がいちばん澄んで明るい・長さ 89 ms（いちばん短い）。重心 1,645 Hz = 戻る（A 701 Hz）の 2.35 倍・第 1 段の戻る（1,295 Hz）にも 1.27 倍。2〜5 kHz 19%（刺さらない）・純音 0.35。",
+   "open": "線はすべて届いた。"
   },
   {
    "label": "画面の戻る",
@@ -183,7 +2303,7 @@
    "event": "画面の戻る（Esc・戻るの枠）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 140,
+   "len_ms": 100,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.0
@@ -198,10 +2318,120 @@
    "lpf_hz": 10000,
    "name": "ui_back",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "スエードが離れる柔らかい戻り（録音・2.5 kHz より上を落とす）+ 小さな胴 140 Hz + 柔らかい粒 1.1 kHz（決めるより暗く短い）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-back-suede-release",
+       "lpf": 2500,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 140,
+       "len_ms": 60,
+       "attack_ms": 0.8,
+       "decay_ms": 14,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1100,
+       "ratios": [
+        1.0,
+        1.47,
+        2.02
+       ],
+       "decay_ms": 25,
+       "len_ms": 80,
+       "gain_db": -16
+      }
+     ],
+     "bus": {
+      "len_ms": 100,
+      "gate_tail_ms": 30
+     }
+    },
+    "B": {
+     "intent": "コルクの切り（録音）+ ゴムの掛け金（録音の胴）+ 粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-toggle-off-cork",
+       "lpf": 2500,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "toggle-disabled-rubber-latch",
+       "lpf": 1200,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1000,
+       "ratios": [
+        1.0,
+        1.52,
+        2.1
+       ],
+       "decay_ms": 22,
+       "len_ms": 80,
+       "gain_db": -16
+      }
+     ],
+     "bus": {
+      "len_ms": 130,
+      "gate_tail_ms": 30
+     }
+    },
+    "C": {
+     "intent": "前の選択へ戻るタブ（録音 -5 st）+ 胴 130 Hz + 粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "tab-returns-to-previous-selection",
+       "pitch_st": -5,
+       "lpf": 2400,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 130,
+       "len_ms": 60,
+       "attack_ms": 0.8,
+       "decay_ms": 16,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 950,
+       "ratios": [
+        1.0,
+        1.45,
+        2.05
+       ],
+       "decay_ms": 22,
+       "len_ms": 80,
+       "gain_db": -16
+      }
+     ],
+     "bus": {
+      "len_ms": 130,
+      "gate_tail_ms": 30
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = スエードが離れる柔らかい戻り + 小さな胴 140 Hz + 柔らかい粒 = 決めるより暗く柔らかい・長さ 88 ms（いちばん短い）。重心 701 Hz・2〜5 kHz 4%・純音 0.15。",
+   "open": "線はすべて届いた。"
   },
   {
    "label": "値を変える（設定・bot の強さ）",
@@ -211,7 +2441,7 @@
    "event": "値を変えた（設定の + / −・bot の強さ）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 40,
+   "len_ms": 60,
    "rate_hz": 8,
    "jitter": {
     "pitch_pct": 2,
@@ -227,10 +2457,141 @@
    "lpf_hz": 10000,
    "name": "ui_tick",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "B",
+   "cands": {
+    "A": {
+     "intent": "ローレットの刻み（録音 -7 st）+ 胴 230 Hz + 目盛りの金属の小さな鳴り 1.4 kHz（なぞるより少し長く残る）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-slider-knurled-index",
+       "pitch_st": -7,
+       "lpf": 2800,
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 230,
+       "len_ms": 30,
+       "attack_ms": 0.5,
+       "decay_ms": 9,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1400,
+       "ratios": [
+        1.0,
+        1.58,
+        2.31
+       ],
+       "decay_ms": 18,
+       "len_ms": 60,
+       "gain_db": -12
+      }
+     ],
+     "bus": {
+      "len_ms": 62,
+      "gate_tail_ms": 15
+     }
+    },
+    "B": {
+     "intent": "卓のフェーダーの爪（録音）+ 小さな胴 220 Hz + 目盛りの金属の鳴り 1.25 kHz（なぞるより少し長く残る = 値が 1 つ動いた）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "mix-desk-fader-detent",
+       "lpf": 3500,
+       "trim_ms": [
+        0,
+        48
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 220,
+       "len_ms": 30,
+       "attack_ms": 0.5,
+       "decay_ms": 8,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1250,
+       "ratios": [
+        1.0,
+        1.62,
+        2.4
+       ],
+       "decay_ms": 18,
+       "len_ms": 60,
+       "gain_db": -12
+      }
+     ],
+     "bus": {
+      "len_ms": 62,
+      "gate_tail_ms": 15
+     }
+    },
+    "C": {
+     "intent": "無線の同調の爪（録音）+ カードの木の打ち（録音の胴）+ 粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "radio-stack-tuning-detent",
+       "lpf": 3500,
+       "trim_ms": [
+        0,
+        40
+       ],
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "src": "loadout-card-card-index",
+       "lpf": 1200,
+       "trim_ms": [
+        0,
+        30
+       ],
+       "gain_db": -12
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 210,
+       "len_ms": 30,
+       "attack_ms": 0.5,
+       "decay_ms": 8,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1500,
+       "ratios": [
+        1.0,
+        1.36,
+        2.17
+       ],
+       "decay_ms": 18,
+       "len_ms": 60,
+       "gain_db": -13
+      }
+     ],
+     "bus": {
+      "len_ms": 62,
+      "gate_tail_ms": 15
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。B = 卓のフェーダーの爪（機械の目盛り）+ 金属の鳴り 1.25 kHz が少しだけ残る（なぞる 40 ms ↔ 値 59 ms = ファイルの長さの比 1.47 で聞き分ける）。長さ 50 ms（いちばん短い）・純音 0.22。8 回/秒の谷 78 dB・+LU −4.5・2〜5 kHz 26%。",
+   "open": "線はすべて届いた。"
   },
   {
    "label": "開く（Tab の得点表・抜ける確かめ）",
@@ -240,7 +2601,7 @@
    "event": "開く（Tab の得点表を出した・抜ける確かめを出した）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 140,
+   "len_ms": 130,
    "jitter": {
     "pitch_pct": 1,
     "vol_db": 0.0
@@ -255,10 +2616,144 @@
    "lpf_hz": 6000,
    "name": "ui_open",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "ロッカーのタブ切り替え（録音）+ 板が滑り開く空気（帯の雑音がふくらんで消える）+ 小さな胴 180 Hz + 遅れて出る粒 1.95 kHz",
+     "layers": [
+      {
+       "role": "core",
+       "src": "menu-tab-switches-with-rocker",
+       "lpf": 4000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "syn": "noise",
+       "band": [
+        900,
+        2600
+       ],
+       "attack_ms": 22,
+       "decay_ms": 30,
+       "len_ms": 110,
+       "off_ms": 12,
+       "gain_db": -12
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 180,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 12,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1950,
+       "ratios": [
+        1.0,
+        1.5,
+        2.03
+       ],
+       "decay_ms": 26,
+       "len_ms": 90,
+       "off_ms": 30,
+       "gain_db": -16
+      }
+     ],
+     "bus": {
+      "len_ms": 134,
+      "gate_tail_ms": 32
+     }
+    },
+    "B": {
+     "intent": "胡桃のタブの爪（録音）+ カードがめくれて開く（録音）+ 胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "settings-tab-walnut-detent",
+       "lpf": 4500,
+       "gain_db": 0
+      },
+      {
+       "role": "top",
+       "src": "card-reveal-flips-into-focus",
+       "lpf": 4500,
+       "off_ms": 18,
+       "gain_db": -7
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 175,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 12,
+       "gain_db": -9
+      }
+     ],
+     "bus": {
+      "len_ms": 145,
+      "gate_tail_ms": 35
+     }
+    },
+    "C": {
+     "intent": "層が見える（録音 -4 st）+ 麻の板が現れる（録音）+ 胴 + 粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "layer-visibility-toggled-on",
+       "pitch_st": -4,
+       "lpf": 4000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "linen-panel-reveal",
+       "trim_ms": [
+        60,
+        190
+       ],
+       "fade_in_ms": 20,
+       "lpf": 4000,
+       "off_ms": 10,
+       "gain_db": -8
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 185,
+       "len_ms": 50,
+       "attack_ms": 0.6,
+       "decay_ms": 12,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 2050,
+       "ratios": [
+        1.0,
+        1.44,
+        1.97
+       ],
+       "decay_ms": 26,
+       "len_ms": 90,
+       "off_ms": 35,
+       "gain_db": -17
+      }
+     ],
+     "bus": {
+      "len_ms": 145,
+      "gate_tail_ms": 35
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = ロッカーの切り替え + 板が滑り開く空気（ふくらんで消える）= 開く・長さ 119 ms（いちばん短い）。ファイル 126 ms = 芯の主射撃サポート（164 ms）・戻る（96 ms）と長さの比 1.30・1.31（どちらもスペクトルの相関 0.93・0.91 と合わせて 2 つの数で離れる）。",
+   "open": "線はすべて届いた。"
   },
   {
    "label": "使えない（再使用中・封印中・EN 切れ）",
@@ -268,7 +2763,7 @@
    "event": "使えないキーを押した（再使用中・封印中・麻痺中・EN 切れ）",
    "head_ms": 0,
    "windup_ms": 0,
-   "len_ms": 160,
+   "len_ms": 150,
    "rate_hz": 4,
    "jitter": {
     "pitch_pct": 1,
@@ -280,10 +2775,136 @@
    "lpf_hz": 9000,
    "name": "ui_deny",
    "variants": 1,
-   "pick": null,
-   "cands": {},
-   "pick_why": "",
-   "open": ""
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "使えない 2 打（録音・1 打目がいちばん強い）+ 低い胴 110 Hz + 濁った粒（620 Hz と 6% 上の 2 本 = うなり = 押し返される）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "menu-unavailable-double-contact",
+       "gain_db": 0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 110,
+       "len_ms": 70,
+       "attack_ms": 0.8,
+       "decay_ms": 16,
+       "gain_db": -7
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 620,
+       "ratios": [
+        1.0,
+        1.06,
+        1.53
+       ],
+       "decay_ms": 30,
+       "len_ms": 90,
+       "gain_db": -14
+      }
+     ],
+     "bus": {
+      "len_ms": 160,
+      "gate_tail_ms": 35
+     }
+    },
+    "B": {
+     "intent": "得点を拒む打ち（録音）+ フェルトの縁の当たり（録音・2 打目）+ ブザーの脈 + 胴",
+     "layers": [
+      {
+       "role": "core",
+       "src": "score-relay-denied-hit",
+       "lpf": 3000,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "settings-list-edge-felt-bumper",
+       "off_ms": 62,
+       "gain_db": -5
+      },
+      {
+       "role": "top",
+       "syn": "pulse",
+       "band": [
+        300,
+        1100
+       ],
+       "rate_hz": 55,
+       "depth": 0.8,
+       "attack_ms": 3,
+       "decay_ms": 40,
+       "len_ms": 110,
+       "gain_db": -12
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 120,
+       "len_ms": 70,
+       "attack_ms": 0.8,
+       "decay_ms": 15,
+       "gain_db": -8
+      }
+     ],
+     "bus": {
+      "len_ms": 160,
+      "gate_tail_ms": 35
+     }
+    },
+    "C": {
+     "intent": "ダイヤルの止め（録音）を 2 回（2 打目は弱く）+ 胴 130 Hz + 濁った粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "rotary-dial-reaches-its-end-stop",
+       "lpf": 3200,
+       "gain_db": 0
+      },
+      {
+       "role": "core",
+       "src": "rotary-dial-reaches-its-end-stop",
+       "lpf": 2500,
+       "pitch_st": -2,
+       "off_ms": 70,
+       "gain_db": -5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 130,
+       "len_ms": 70,
+       "attack_ms": 0.8,
+       "decay_ms": 15,
+       "gain_db": -8
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 700,
+       "ratios": [
+        1.0,
+        1.07,
+        1.6
+       ],
+       "decay_ms": 28,
+       "len_ms": 90,
+       "gain_db": -15
+      }
+     ],
+     "bus": {
+      "len_ms": 160,
+      "gate_tail_ms": 35
+     }
+    }
+   },
+   "pick_why": "3 つとも不合格 0。A = 「使えない」2 打の録音（1 打目がいちばん強い = rise 2.5 ms）+ 低い胴 110 Hz + うなる粒（620 Hz と 6% 上）= 押し返される・HUD でいちばん暗い（重心 402 Hz）・長さ 137 ms（いちばん短い）。",
+   "open": "線はすべて届いた。"
   }
  ]
 }
