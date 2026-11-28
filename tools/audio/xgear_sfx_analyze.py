@@ -50,6 +50,7 @@ SHOT = {"shot_assault", "shot_defender", "shot_support", "shot_operator", "shot_
 ULT = {"impact", "anchor_field", "recovery_field", "ray_warn", "ray_land", "mirage"}
 HUD = {"confirm", "ui_back", "ui_move", "ui_tick", "ui_open", "ui_deny"}
 CLASS_RANGE = {"hit": (80, 150), "shot": (100, 180), "skill": (300, 600), "ult": (600, 1200), "hud": (30, 200), "cue": (120, 1500)}
+C1_JA = {"hit": "当たりの手応え 80〜150 ms（≤ 30）", "shot": "発砲 100〜180 ms（≤ 30）", "skill": "技の発動 300〜600 ms（≤ 80）", "ult": "大技 600〜1,200 ms（≤ 80）", "hud": "HUD 30〜200 ms（≤ 30）", "cue": "知らせ 120〜1,500 ms（≤ 30）"}   # 出来事の表に書く（第 4 ラウンドの批評 B・A = どの音がどの目安で読まれるか）
 IMPORTANT = json.load(open(SPECS, encoding="utf-8"))["important"]   # 大事な音（基準 C7）= 設計の根の一覧（単一の真実源）
 COMMON = sorted(SHOT - {"decoy_shot"}) + ["hit_dealt", "rush", "armor_break", "wall_push", "canopy", "beam_repair", "beam_stun", "scan", "drone", "decoy_out", "jam_pulse"]
 SETS = {
@@ -132,12 +133,19 @@ def metrics(y, fs, loop=False):
         lk = lufs_integrated(kweight(np.concatenate([y, y]), fs), fs)
     else:
         lk = -0.691 + 10 * math.log10(max(float(np.mean(kweight(y, fs)[i0:i1] ** 2)), 1e-20))
+    # 参考（第 4 ラウンドの批評 B の提案）= 最大の 400 ms の大きさ（K 重み・100 ms ずつずらす）= 前打ちのある音の「本体だけ」の大きさ。🔴 基準 C3 の線は鳴っている所の全体のまま（変えない）
+    kw = kweight(y, fs)[i0:i1]
+    w4 = int(0.4 * fs)
+    if len(kw) <= w4:
+        lk400 = -0.691 + 10 * math.log10(max(float(np.mean(kw ** 2)), 1e-20)) if len(kw) else None
+    else:
+        lk400 = max(-0.691 + 10 * math.log10(max(float(np.mean(kw[s_:s_ + w4] ** 2)), 1e-20)) for s_ in range(0, len(kw) - w4 + 1, int(0.1 * fs)))
     seam = None
     if loop:
         jump = abs(y[0] - y[-1])
         seam = jump / (float(np.median(np.abs(np.diff(y)))) + 1e-12)
     r.update({
-        "lead_ms": 1000 * i0 / fs, "audible_ms": 1000 * (i1 - i0) / fs, "attack_ms": float(att), "attack10_ms": att10, "peak_ms": 10.0 * pki,
+        "lead_ms": 1000 * i0 / fs, "audible_ms": 1000 * (i1 - i0) / fs, "attack_ms": float(att), "attack10_ms": att10, "lufs400": lk400, "peak_ms": 10.0 * pki,
         "sustain": sus, "lufs": lk, "tpeak": db(np.abs(resample_poly(y, 4, 1)).max()),
         "lo": band(20, 250), "mid": band(250, 2000), "harsh": band(2000, 5000), "hi": band(5000, fs / 2 + 1),
         "centroid": cen, "flat": flat, "tail_db": db(ab[-max(1, int(0.002 * fs)):].max()), "clip": int(np.sum(ab >= 0.999)),
@@ -630,23 +638,23 @@ def main():
         s = specs[e["name"]]
         m = metrics(e["y"], e["fs"], bool(s.get("loop")) and not e["ctrl"])
         f = lambda v, nd=1: "—" if v is None else f"{v:.{nd}f}"
-        return f"| {e['id']} | {f(m.get('audible_ms'), 0)} | {f(m.get('lead_ms'))} | {f(m.get('attack_ms'), 0)} | {f(m.get('attack10_ms'), 0)} | {f(m.get('peak_ms'), 0)} | {f(m.get('lufs'))} | {s['target_lufs']} | {f(m.get('tpeak'))} | {f(100 * m.get('lo', 0), 0)} / {f(100 * m.get('mid', 0), 0)} / {f(100 * m.get('harsh', 0), 0)} / {f(100 * m.get('hi', 0), 0)} | {f(m.get('centroid'), 0)} | {f(m.get('flat'), 2)} | {f(100 * m.get('sustain', 0), 0)} | {f(m.get('tail_db'), 0)} | {m.get('clip', 0)} | {f(m.get('seam'))} |"
-    BM = ["# 音ごとの数（目隠し）", "", "長さ = 鳴っている長さ ms / 頭 = 頭の無音 ms / 立ち上がり = 最大の −6 dB に届くまで ms（1 ms の大きさ = 基準 C2）/ 立ち上がり（10 ms）= 同じ物を 10 ms の大きさで（参考・線なし = 頭の小さな一打の後の本体の遅れ）/ 山 = 10 ms の大きさの最大の位置 ms / 大きさ = LUFS(K)（ループは積分）/ 目標 = その音の目標の大きさ / 真の最大 dBTP / 帯 = 低 < 250 Hz・中 250〜2k・刺さる帯 2〜5k・高 > 5k の % / 重心 Hz / 平らさ 0 = 澄んだ音〜1 = 雑音 / 伸び = 最大の後の力の % / 尻 = 最後の 2 ms dBFS / クリップの数 / つなぎ目の比（ループ）", "",
-          "| 番号 | 長さ | 頭 | 立ち上がり | 立ち上がり（10 ms）| 山 | 大きさ | 目標 | 真の最大 | 帯 低/中/刺/高 | 重心 | 平らさ | 伸び | 尻 | クリップ | つなぎ目 |",
-          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
+        return f"| {e['id']} | {f(m.get('audible_ms'), 0)} | {f(m.get('lead_ms'))} | {f(m.get('attack_ms'), 0)} | {f(m.get('attack10_ms'), 0)} | {f(m.get('peak_ms'), 0)} | {f(m.get('lufs'))} | {f(m.get('lufs400'))} | {s['target_lufs']} | {f(m.get('tpeak'))} | {f(100 * m.get('lo', 0), 0)} / {f(100 * m.get('mid', 0), 0)} / {f(100 * m.get('harsh', 0), 0)} / {f(100 * m.get('hi', 0), 0)} | {f(m.get('centroid'), 0)} | {f(m.get('flat'), 2)} | {f(100 * m.get('sustain', 0), 0)} | {f(m.get('tail_db'), 0)} | {m.get('clip', 0)} | {f(m.get('seam'))} |"
+    BM = ["# 音ごとの数（目隠し）", "", "長さ = 鳴っている長さ ms / 頭 = 頭の無音 ms / 立ち上がり = 最大の −6 dB に届くまで ms（1 ms の大きさ = 基準 C2）/ 立ち上がり（10 ms）= 同じ物を 10 ms の大きさで（参考・線なし = 頭の小さな一打の後の本体の遅れ）/ 山 = 10 ms の大きさの最大の位置 ms / 最大の 400 ms = 400 ms の窓の大きさの最大 LUFS(K)（参考・線なし = 前打ちのある音の本体の大きさ）/ 大きさ = LUFS(K)（ループは積分）/ 目標 = その音の目標の大きさ / 真の最大 dBTP / 帯 = 低 < 250 Hz・中 250〜2k・刺さる帯 2〜5k・高 > 5k の % / 重心 Hz / 平らさ 0 = 澄んだ音〜1 = 雑音 / 伸び = 最大の後の力の % / 尻 = 最後の 2 ms dBFS / クリップの数 / つなぎ目の比（ループ）", "",
+          "| 番号 | 長さ | 頭 | 立ち上がり | 立ち上がり（10 ms）| 山 | 大きさ | 最大の 400 ms | 目標 | 真の最大 | 帯 低/中/刺/高 | 重心 | 平らさ | 伸び | 尻 | クリップ | つなぎ目 |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
     for e in sorted(entries, key=lambda e: e["id"]):
         BM.append(blind_metrics(e))
     open(os.path.join(pk, "metrics.md"), "w", encoding="utf-8").write("\n".join(BM) + "\n")
     setmap = {n: k for k, ns in SETS.items() for n in ns}
     EVL = ["# 出来事の表（目隠し）", "", "その音が鳴るコードの出来事・頭（出来事から鳴らし始めるまで ms）・溜め（音の中の溜め ms = 出来事が溜めの始まりの音だけ）・連打（/秒）・種類・聞き分けの組・世界観の言葉・ループか・距離（近 m で 1・遠 m で 0 = 左右には振らない）。",
            "🔴 同じ出来事に版が 2 つある番号がある（どちらも採点する）。", "",
-           "| 番号 | 出来事 | 頭 ms | 溜め ms | 連打 /s | 種類 | 聞き分けの組 | 言葉 | ループ | 距離 | お手本の見え（全体 ms・山 ms）|", "|---|---|---:|---:|---:|---|---|---|---|---|---|"]
+           "| 番号 | 出来事 | 頭 ms | 溜め ms | 連打 /s | 種類 | C1 の目安（C2 の線）| 聞き分けの組 | 言葉 | ループ | 距離 | お手本の見え（全体 ms・山 ms）|", "|---|---|---:|---:|---:|---|---|---|---|---|---|---|"]
     for e in sorted(entries, key=lambda e: e["id"]):
         s = specs[e["name"]]
         wd = s.get("world")
         lk = LOOK(e["name"])
         lks = f"{lk['label'].split('（')[0]}（{lk['total_ms']}・{lk['peak_ms']}）" if lk and lk.get("total_ms") else (lk["label"].split("（")[0] + "（持続）" if lk else "—（お手本に無い）")
-        EVL.append(f"| {e['id']} | {s['event']} | {s.get('head_ms', 0)} | {s.get('windup_ms', 0)} | {s.get('rate_hz', '—')} | {s['group']} | {setmap.get(e['name'], '—')} | {LANG_JA.get(s.get('lang', 'none'))} | {'ループ' if s.get('loop') else '—'} | {('%s〜%s m' % (wd['near_m'], wd['far_m'])) if wd else '自機（2D）'} | {lks} |")
+        EVL.append(f"| {e['id']} | {s['event']} | {s.get('head_ms', 0)} | {s.get('windup_ms', 0)} | {s.get('rate_hz', '—')} | {s['group']} | {C1_JA.get(c1_class(s), '—') if not s.get('loop') else '—（ループ）'} | {setmap.get(e['name'], '—')} | {LANG_JA.get(s.get('lang', 'none'))} | {'ループ' if s.get('loop') else '—'} | {('%s〜%s m' % (wd['near_m'], wd['far_m'])) if wd else '自機（2D）'} | {lks} |")
     open(os.path.join(pk, "events.md"), "w", encoding="utf-8").write("\n".join(EVL) + "\n")
     GR = ["# 種類ごとの表（目隠し）", ""]
     byg = {}

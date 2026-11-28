@@ -232,6 +232,12 @@ def post(y, fs, spec, defaults=None):
         short = tp - ceil
         y = y * (10 ** (-short / 20))
     tail_fix = 0.0
+    if not loop and float(P.get("release_ms", 0) or 0) > 0:
+        # 尻の消えを長くする（第 4 ラウンドの批評 B = 倍音が明るいまま縦に終わる音）= 最後の release_ms を余弦で 0 へ（release_auto より先・長い方が勝つ）
+        m = min(len(y) - 1, int(float(P["release_ms"]) / 1000 * fs))
+        y = y.copy()
+        y[-m:] *= 0.5 * (1 + np.cos(np.linspace(0, np.pi, m)))
+        release_fix = m / fs
     if not loop and P.get("release_auto", False):
         # 尻の消え方（第 2 ラウンドの批評 B）= 最後の 20 ms がまだ大きい（最大の 10 ms より −30 dB を越える）音は、長さの 15%（40〜150 ms）で余弦の消えを付ける = 数 ms で止めて「切った」に聞こえるのを防ぐ
         h = max(1, int(0.01 * fs))

@@ -1,0 +1,190 @@
+{
+ "post_default": {
+  "tail_quiet": true,
+  "release_auto": true,
+  "declick_ms": 2
+ },
+ "sounds": {
+  "ray_warn": {
+   "post": {
+    "ramp": true,
+    "ramp_start_db": -22,
+    "ramp_curve": 2.2,
+    "harsh_cut_db": 4,
+    "ramp_onset_ms": 150,
+    "ramp_onset_db": -4,
+    "shape_db": [
+     [
+      0,
+      0
+     ],
+     [
+      1360,
+      0
+     ],
+     [
+      1420,
+      -5
+     ],
+     [
+      1520,
+      -5
+     ]
+    ]
+   }
+  },
+  "cap_lost": {
+   "design": {
+    "layers": [
+     {
+      "id": "scanner-target-beyond-range",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   },
+   "lpf_hz": 5000
+  },
+  "cap_taken": {
+   "design": {
+    "layers": [
+     {
+      "id": "quest-completed-chime",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 4
+      }
+     }
+    ]
+   }
+  },
+  "mirage": {
+   "design": {
+    "layers": [
+     {
+      "id": "portal-unfold",
+      "durationSec": "$len"
+     },
+     {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": 0.3,
+      "gain": 1.3,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   },
+   "post": {
+    "hpf_hz": 250,
+    "limit_max_db": 8
+   }
+  },
+  "ult_ready": {
+   "design": {
+    "layers": [
+     {
+      "id": "craft-item-complete",
+      "fitSec": 0.5,
+      "macros": {
+       "pitchShift": 5
+      }
+     },
+     {
+      "id": "power-core-spool-up",
+      "durationSec": 0.25,
+      "gain": 0.4,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   }
+  },
+  "fly_low": {
+   "design": {
+    "layers": [
+     {
+      "id": "low-battery-double-beep",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -5
+      }
+     }
+    ]
+   },
+   "lpf_hz": 6000
+  },
+  "ui_open": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-tab-switches-with-rocker",
+      "durationSec": "$len"
+     },
+     {
+      "id": "slider-detent-tick",
+      "durationSec": 0.08,
+      "offsetSec": 0.06,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   }
+  },
+  "ui_back": {
+   "design": {
+    "layers": [
+     {
+      "id": "menu-cancel-felt-stop",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": -3
+      }
+     }
+    ]
+   }
+  },
+  "shot_jammer": {
+   "lpf_hz": 6500
+  },
+  "jam_pulse": {
+   "lpf_hz": 6000
+  },
+  "crystal_break": {
+   "design": {
+    "layers": [
+     {
+      "id": "prism-repeater-clear-energy-discharge",
+      "durationSec": "$len",
+      "macros": {
+       "pitchShift": 4
+      }
+     },
+     {
+      "id": "crystal-pickup-tick",
+      "durationSec": 0.3,
+      "gain": 0.5,
+      "macros": {
+       "pitchShift": 5
+      }
+     }
+    ]
+   }
+  },
+  "shot_defender": {
+   "post": {
+    "release_ms": 60
+   }
+  },
+  "match_end": {
+   "post": {
+    "release_ms": 350
+   }
+  }
+ }
+}
