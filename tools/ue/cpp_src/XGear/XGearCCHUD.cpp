@@ -1175,7 +1175,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		Sfx->bAllowSpatialization = false;
 		Sfx->Start();
 		XGearCCSound::SetSink(Sfx);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 %d・口 xgear.CCSfxSet %d）"), int32(EId::Count), XGearCCSound::IsStage2() ? 2 : (XGearCCSound::IsNew() ? 1 : 0));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 %d・口 xgear.CCSfxSet %d）"), int32(EId::Count), XGearCCSound::IsStage3() ? 3 : (XGearCCSound::IsStage2() ? 2 : (XGearCCSound::IsNew() ? 1 : 0)));
 	}
 	const float Now = W->GetTimeSeconds();
 	const bool bNew = XGearCCSound::IsNew();
