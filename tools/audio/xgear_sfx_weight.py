@@ -135,6 +135,7 @@ def measure(y, fs, name=""):
     R["bands20"] = int(sum(1 for v in be if v >= max(be) - 20.0))
     R["band_top_hz"] = OCT[int(np.argmax(be))]
     R["oct_db"] = [round(v - max(be), 1) for v in be]
+    R["oct63_db"], R["oct125_db"] = R["oct_db"][0], R["oct_db"][1]
     # ---- 余韻 ----
     fl = rms_flow(act, fs, 0.010)
     pf = int(np.argmax(fl))
@@ -145,6 +146,14 @@ def measure(y, fs, name=""):
         return 10.0 * (after[0] if len(after) else (len(fl) - pf))
     R["t20_ms"] = float(tdown(20))
     R["t40_ms"] = float(tdown(40))
+    # 低音の尾（300 Hz より下の 10 ms の流れが最大から 20 dB 下がるまで）= 連射で低音が溜まらないための数
+    pad0 = int(0.25 * fs)
+    lfl = 20 * np.log10(np.maximum(rms_flow(zl[pad0 + a: pad0 + b + int(0.2 * fs)], fs, 0.010), 1e-12))
+    lp = int(np.argmax(lfl))
+    la = np.nonzero(lfl[lp:] <= lfl[lp] - 20.0)[0]
+    R["low_t20_ms"] = 10.0 * (float(la[0]) if len(la) else float(len(lfl) - lp))
+    zt = band(y, fs, 2000, None)
+    R["bright_pct"] = 100.0 * float(np.sum(zt * zt)) / max(tot, 1e-20)
     k80 = min(len(act), pk + int(0.080 * fs))
     R["tail_pct"] = 100.0 * float(np.sum(act[k80:] ** 2)) / max(float(np.sum(act * act)), 1e-20)
     # ---- 純音っぽさ ----
@@ -236,7 +245,7 @@ def load(p, norm=None):
 
 COLS = [("dur_ms", "長さ ms", "%.0f"), ("lufs", "大きさ LUFS", "%.1f"), ("peak_db", "最大 dB", "%.1f"), ("low_db", "<300 打撃 dB", "%.1f"), ("sub_db", "40-120 打撃 dB", "%.1f"),
         ("body_db", "120-300 打撃 dB", "%.1f"), ("low_pct", "<300 %", "%.0f"), ("rise_ms", "立ち上がり ms", "%.1f"), ("punch_db", "頭 10ms dB", "%.1f"), ("crest_db", "山 ÷ 平均 dB", "%.1f"),
-        ("front_pct", "頭 30ms %", "%.0f"), ("bands20", "帯の数", "%d"), ("t20_ms", "−20dB ms", "%.0f"), ("tail_pct", "尾 %", "%.0f"), ("pure", "純音", "%.2f"), ("sweep_oct", "下降 oct", "%.2f"),
+        ("front_pct", "頭 30ms %", "%.0f"), ("bands20", "帯の数", "%d"), ("t20_ms", "−20dB ms", "%.0f"), ("low_t20_ms", "低音の尾 ms", "%.0f"), ("tail_pct", "尾 %", "%.0f"), ("bright_pct", ">2k %", "%.0f"), ("oct63_db", "63Hz 帯 dB", "%.0f"), ("oct125_db", "125Hz 帯 dB", "%.0f"), ("pure", "純音", "%.2f"), ("sweep_oct", "下降 oct", "%.2f"),
         ("flat", "平らさ", "%.2f"), ("toy", "おもちゃ形", "%d"), ("small_drop", "小スピーカー dB", "%.1f"), ("harm_db", "倍音 dB", "%.1f")]
 TCOLS = [("train_depth_db", "連射 谷の深さ dB", "%.1f"), ("train_trough_db", "連射 谷の底 dBFS", "%.1f"), ("train_lufs", "連射 LUFS", "%.1f")]
 
