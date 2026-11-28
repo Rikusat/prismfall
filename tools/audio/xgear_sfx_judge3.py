@@ -558,9 +558,9 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
     if all(n in M for n in SHOTS5):
         others = [n for n in SHOTS5 if n != "shot_defender"]
         mx = max(M[n]["sub_db"] for n in others)
-        addc("H9 sub", M["shot_defender"]["sub_db"] >= mx + 1.0, "ディフェンダーの形の sub %.1f ≥ ほかの最大 %.1f + 1" % (M["shot_defender"]["sub_db"], mx))
+        addc("H9 sub", M["shot_defender"]["sub_db"] >= mx + 1.0, "shot_defender の形の sub %.1f ≥ ほかの最大 %.1f + 1（%s）" % (M["shot_defender"]["sub_db"], mx, "・".join("%s %.1f" % (n, M[n]["sub_db"]) for n in others)))
         mp = max(M[n]["sub_pct"] for n in others)
-        addc("H9 sub%", M["shot_defender"]["sub_pct"] > mp, "ディフェンダーの 40〜120 Hz %.1f%% がいちばん大きい（ほかの最大 %.1f%%）" % (M["shot_defender"]["sub_pct"], mp))
+        addc("H9 sub%", M["shot_defender"]["sub_pct"] > mp, "shot_defender の 40〜120 Hz %.1f%% がいちばん大きい（%s）" % (M["shot_defender"]["sub_pct"], "・".join("%s %.1f" % (n, M[n]["sub_pct"]) for n in others)))
     # H13
     if all(n in Y for n in SHOTS5):
         order = SHOTS5 + (["decoy_shot"] if "decoy_shot" in Y else [])
@@ -569,7 +569,7 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
             r = lc[b_] / max(lc[a_], 1e-6)
             need = 1.0 if b_ == "decoy_shot" else 1.08
             addc("H13 胴の重心", r >= need, "%s %.0f Hz → %s %.0f Hz = %.2f 倍（線 ≥ %.2f）" % (a_, lc[a_], b_, lc[b_], r, need))
-        addc("H13 胴の幅", lc["shot_jammer"] / max(lc["shot_defender"], 1e-6) >= 2.0, "ジャマー ÷ ディフェンダー = %.2f（線 ≥ 2.0）" % (lc["shot_jammer"] / max(lc["shot_defender"], 1e-6)))
+        addc("H13 胴の幅", lc["shot_jammer"] / max(lc["shot_defender"], 1e-6) >= 2.0, "shot_jammer ÷ shot_defender = %.2f（線 ≥ 2.0）" % (lc["shot_jammer"] / max(lc["shot_defender"], 1e-6)))
         E = {n: head_env(norm(*Y[n]), Y[n][1]) for n in SHOTS5}
         mx, pr = -1.0, ""
         for i, a_ in enumerate(SHOTS5):
@@ -580,7 +580,7 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
                     mx, pr = r, a_ + " ↔ " + b_
         addc("H13 頭の形", mx <= 0.95, "頭の 60 ms の包絡の相関の最大 %.3f（%s・線 ≤ 0.95）" % (mx, pr))
         hs = [M[n]["harm_db"] for n in SHOTS5]
-        addc("H13 倍音の幅", max(hs) - min(hs) >= 2.0, "主射撃 5 つの倍音の幅 %.2f dB（線 ≥ 2.0）" % (max(hs) - min(hs)))
+        addc("H13 倍音の幅", max(hs) - min(hs) >= 2.0, "主射撃 5 つの倍音の幅 %.2f dB（線 ≥ 2.0・%s）" % (max(hs) - min(hs), "・".join("%s %.1f" % (n, M[n]["harm_db"]) for n in SHOTS5)))
     # H12（段）
     routine = [n for n in core if n in Y and n not in imp and n not in A.ULT and ((S3.get(n) or S2.get(n) or {}).get("group") in ("shot", "skill", "alt") or n in ("hit_dealt", "hit_surface"))]
     if routine:
@@ -649,12 +649,12 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
     tw("confirm", "ui_back", 1.25, "決める ↔ 戻る")
     tw("win", "lose", 1.25, "勝ち ↔ 負け")
     if all(n in MA for n in ("win", "lose", "draw")):
-        addc("R8 負けの低さ", MA["lose"]["lo"] >= MA["win"]["lo"], "負けの 250 Hz より下 %.0f%% ≥ 勝ち %.0f%%" % (100 * MA["lose"]["lo"], 100 * MA["win"]["lo"]))
+        addc("R8 負けの低さ", MA["lose"]["lo"] >= MA["win"]["lo"], "lose ↔ win: 負けの 250 Hz より下 %.0f%% ≥ 勝ち %.0f%%" % (100 * MA["lose"]["lo"], 100 * MA["win"]["lo"]))
         lo_, hi_ = sorted([cen("win"), cen("lose")])
-        addc("R8 引き分け", lo_ <= cen("draw") <= hi_, "引き分けの重心 %.0f Hz が負け〜勝ち（%.0f〜%.0f）の間" % (cen("draw"), lo_, hi_))
+        addc("R8 引き分け", lo_ <= cen("draw") <= hi_, "draw（win ↔ lose）: 引き分けの重心 %.0f Hz が負け〜勝ち（%.0f〜%.0f）の間" % (cen("draw"), lo_, hi_))
     if all(n in M for n in ("cap_taken", "cap_lost")):
-        addc("R8 取った ↔ 取られた", M["cap_taken"]["bright_pct"] >= M["cap_lost"]["bright_pct"] + 3, "取った 2 kHz より上 %.1f%% ≥ 取られた %.1f%% + 3" % (M["cap_taken"]["bright_pct"], M["cap_lost"]["bright_pct"]))
-        addc("R8 取られたの重さ", M["cap_lost"]["low_db"] >= M["cap_taken"]["low_db"], "取られた low %.1f ≥ 取った %.1f" % (M["cap_lost"]["low_db"], M["cap_taken"]["low_db"]))
+        addc("R8 取った ↔ 取られた", M["cap_taken"]["bright_pct"] >= M["cap_lost"]["bright_pct"] + 3, "cap_taken ↔ cap_lost: 取った 2 kHz より上 %.1f%% ≥ 取られた %.1f%% + 3" % (M["cap_taken"]["bright_pct"], M["cap_lost"]["bright_pct"]))
+        addc("R8 取られたの重さ", M["cap_lost"]["low_db"] >= M["cap_taken"]["low_db"], "cap_lost ↔ cap_taken: 取られた low %.1f ≥ 取った %.1f" % (M["cap_lost"]["low_db"], M["cap_taken"]["low_db"]))
     for on, off in (("barrier_on", "barrier_off"), ("scope_in", "scope_out"), ("cloak_on", "cloak_off"), ("fly_up", "fly_down")):
         if cen(on) and cen(off):
             addc("R8 入り ↔ 切", cen(off) <= cen(on), "%s 重心 %.0f ≤ %s %.0f Hz" % (off, cen(off), on, cen(on)))
@@ -673,7 +673,7 @@ def judge_all(dir3, only=None, subst=None, specs3_override=None, strict_files=Tr
         wk = (s3.get("sky_mix") or {}).get("wind_keys") or [[0, 0.0], [300, 0.0]]
         ep = bool((s3.get("sky_mix") or {}).get("equal_power", True))
         dev, rate, step = sky_judge(P, ep, wk)
-        addc("L8 ① 線からの外れ", dev <= 1.0, "重ね替えの途中の大きさの外れ %.2f dB（線 ≤ 1.0・等しい力 %s）" % (dev, "あり" if ep else "なし"))
+        addc("L8 ① 線からの外れ（amb_morning・amb_day・amb_sunset・amb_night・amb_wind）", dev <= 1.0, "重ね替えの途中の大きさの外れ %.2f dB（線 ≤ 1.0・等しい力 %s）" % (dev, "あり" if ep else "なし"))
         addc("L8 ② 速さ", rate <= 0.2, "大きさの変わる速さ %.3f dB/秒（線 ≤ 0.2）" % rate)
         addc("L8 ③ 跳び", step <= 1.0, "重ね替えの 400 ms の跳び %.2f dB（線 ≤ 1.0）" % step)
         dev0, _, _ = sky_judge(P, False, wk)

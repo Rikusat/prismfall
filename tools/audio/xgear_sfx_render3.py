@@ -363,8 +363,8 @@ def main():
                               "limit_db": info.get("limit_db"), "peak_short_db": info.get("peak_short_db")})
             f0 = files[0]
             rec_low = sum(x["low_e_pct"] for x in acct0 if x["kind"] == "rec")
-            print("%s %-18s 候補 %s: %6.0f ms・%.1f LUFS・真の最大 %.1f・層 %d（%s）・録音 %d（低音の %.0f%%）%s" % (
-                "cand3" if a.cands else "new3", s["name"], k, f0["ms"], f0["lufs"], f0["tpeak_db"], len(roles), "/".join(roles), len(rec), rec_low, "・版 %d" % nv if nv > 1 else ""))
+            print("%s %-18s 候補 %s: %6.0f ms・%.1f LUFS・真の最大 %.1f（削り %.1f・足りない %.1f）・層 %d（%s）・録音 %d（低音の %.0f%%）%s" % (
+                "cand3" if a.cands else "new3", s["name"], k, f0["ms"], f0["lufs"], f0["tpeak_db"], f0["limit_db"] or 0.0, f0["peak_short_db"] or 0.0, len(roles), "/".join(roles), len(rec), rec_low, "・版 %d" % nv if nv > 1 else ""))
             if write_man:
                 man["sounds"][s["name"]] = {"pick": k, "design_sha256": cand_sha(s, cand), "roles": roles, "recordings": rec, "files": files, "layers": acct0,
                                             "loop": bool(s.get("loop")),
