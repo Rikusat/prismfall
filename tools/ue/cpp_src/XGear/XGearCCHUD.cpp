@@ -1313,12 +1313,14 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (Keys[k] && !bSndPrevKey[k])
 			{
 				bool bDeny = bLocked;
+				float Rem = 0.f;   // 再使用の残り（秒）= 明け際の押しは、サーバーの「使った」が届くまで待つ
 				if (k == 2) { bDeny |= Sk.Ult < 100; }
 				else if (Me->RoleIdx == 1 && k == 0) { bDeny |= Sk.Charges == 0; }
 				else if (Me->RoleIdx == 2) { bDeny |= Sk.EN < 5; }
-				else if (Me->RoleIdx != 0 || k != 0) { bDeny |= SNow < (k == 0 ? Sk.ReadyQ : Sk.ReadyE) - 0.05f; }
-				else { bDeny |= Me->Move->DashCdT > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
-				if (bDeny) { SndDenyAt[k] = Now + 0.15f; SndDenyUse[k] = UseNow[k]; }
+				else if (Me->RoleIdx != 0 || k != 0) { Rem = (k == 0 ? Sk.ReadyQ : Sk.ReadyE) - SNow; bDeny |= Rem > 0.05f; }
+				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
+				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
+				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
 			}
 			bSndPrevKey[k] = Keys[k];
 			if (SndDenyAt[k] > 0.f && Now >= SndDenyAt[k])

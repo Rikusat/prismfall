@@ -8,6 +8,8 @@
 #include "XGearCCWall.h"
 #include "XGearCCExt.h"
 #include "XGearCCTuning.h"
+#include "XGearCCVfx.h"
+#include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Engine/PointLight.h"
@@ -21,7 +23,7 @@ namespace
 	TSet<uint32> GSeenFields;
 	struct FRayPend { FVector Pos = FVector::ZeroVector; float EndTime = 0.f; };
 	TMap<uint32, FRayPend> GRays;
-	struct FWallSeen { bool bInit = false; uint8 Mask = 0; bool bSolidDone = false; float EndTime = 0.f; FVector Pos = FVector::ZeroVector; };
+	struct FWallSeen { bool bInit = false; uint8 SeenMask = 0; bool bSolidDone = false; float SeenEnd = 0.f; FVector Pos = FVector::ZeroVector; };   // 🔴 音の側の写し（読むだけ）= 網の欄（Mask・EndTime）と名前を分ける（網の監査 N-1 が写しへの代入を「書いた」と読まないように）
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallSeen> GWalls;
 	bool bGBridgeFall = false;
 	bool bGBridgeLanded[8] = {};
@@ -33,7 +35,22 @@ namespace
 	struct FRushW { FVector P0 = FVector::ZeroVector; float T = 0.f; float Cool = 0.f; bool bInit = false; };
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FRushW> GRush;
 	TSet<TWeakObjectPtr<AXGearCCPawn>> GKnown;
-	struct FSpawn { FVector Pos; double T; int8 Team; };
+	struct FSpawn { FVector Pos; double T; int8 Team; TWeakObjectPtr<AXGearCCPawn> Pawn; };
+	// 🔴 監査（網 N-10 目）: 敵の機体から読む音（突進・ミラージュ）は見通しの門（XGearCCVfx::FoeSeen = 見えの残光と同じ物差し）を通す
+	int32 GFoeSeenPlayed = 0, GFoeBlockedSkipped = 0, GFoeBlockedPlayed = 0;
+	int32 GXGearCCSfxFoeGateOff = 0;
+	FAutoConsoleVariableRef CVarXGearCCSfxFoeGateOff(TEXT("xgear.CCSfxFoeGateOff"), GXGearCCSfxFoeGateOff,
+		TEXT("陰性対照（確かめるときだけ）: 1 = 敵の機体から読む音の見通しの門を外す（[CC-SOUND-WORLD] の「塞がれていたのに鳴らした」が 0 より多くなる = 計器が門の外を捉える証人）。既定 0"), ECVF_Cheat);
+	// 門: 味方と自分は通す・敵は見通しの在る時だけ。返り = 鳴らしてよいか（数も数える）
+	bool FoeGate(UWorld* W, const AXGearCCPawn* P, const AXGearCCPawn* Me)
+	{
+		if (!P || !Me || P->Team == Me->Team) { return true; }
+		const bool bSeen = XGearCCVfx::FoeSeen(W, P, Me->Team);
+		if (bSeen) { ++GFoeSeenPlayed; return true; }
+		if (GXGearCCSfxFoeGateOff != 0) { ++GFoeBlockedPlayed; return true; }
+		++GFoeBlockedSkipped;
+		return false;
+	}
 	TArray<FSpawn> GSpawns;
 	double GMirageCool = -99.0, GLastNow = -1.0;
 	bool bGFirst = true;
@@ -86,7 +103,10 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			case 1: Field(EId::RecoveryField); break;
 			case 2: Field(EId::AnchorField); break;
 			case 3: Field(EId::Canopy); break;
-			case 5: Field(EId::Impact); break;
+			case 5:
+				// 🔴 種類 5 = ゲートインパクト（アサルト F・半径 14 m）とジャミングパルス（ジャマー E・半径 16 m）= 網の値に出し手は無い → 半径で分ける（前はどちらもインパクト = 大事な音が鳴り、自分の E では 2 つ鳴った = 監査の網の外の指摘）
+				if (Fd.R >= 0.5f * (XGearCC::Skill::ImpactRM + XGearCC::Skill::PulseRM)) { Field(EId::JamPulse); } else { Field(EId::Impact); }
+				break;
 			case 4:
 			{
 				// 🔴 溜めの始まり = 終わりの時刻 − 1.5 秒（コードの溜め）。遅れて届いた分は音の途中から鳴らす = 着弾の時刻に溜めの終わりが合う
@@ -118,7 +138,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		if (!S.bInit)
 		{
 			S.bInit = true;
-			S.Mask = Wl->Mask;
+			S.SeenMask = Wl->Mask;
 			S.bSolidDone = bPrime || (Wl->SolidTime > 0.f && SNow >= Wl->SolidTime + 0.3f);   // 遅れて見えた壁 = もう固まっている = 鳴らさない
 			if (!bPrime && Wl->bWave && Wl->WaveStopCm < 0.f && SNow - Wl->WaveT0 < 1.0f)
 			{
@@ -127,20 +147,20 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			}
 		}
 		S.Pos = P;
-		S.EndTime = Wl->EndTime;
+		S.SeenEnd = Wl->EndTime;
 		if (!S.bSolidDone && Wl->SolidTime > 0.f && SNow >= Wl->SolidTime && (!Wl->bWave || Wl->WaveStopCm >= 0.f))
 		{
 			S.bSolidDone = true;
 			Play(EId::CrystalGrow, 1.f, &P, FOld::None());   // 🔴 前の版の「生える」は Q を押した時 = 前の音（口 0）では鳴らさない
 			++GNWall;
 		}
-		const uint8 Lost = uint8(S.Mask & ~Wl->Mask);
+		const uint8 Lost = uint8(S.SeenMask & ~Wl->Mask);
 		if (Lost != 0)
 		{
 			const int32 NL = FMath::Min(2, FMath::CountBits(uint64(Lost)));
 			for (int32 k = 0; k < NL; ++k) { Play(EId::CrystalBreak, 1.f, &P, FOld::None()); ++GNWall; }   // 前の音（口 0）は HUD の前の作り（全部の壁の節の数）
 		}
-		S.Mask = Wl->Mask;
+		S.SeenMask = Wl->Mask;
 	}
 	for (auto It = GWalls.CreateIterator(); It; ++It)
 	{
@@ -148,7 +168,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		if (K && Alive.Contains(K)) { continue; }
 		const FWallSeen S = It.Value();
 		const float SNow = GS ? GS->Now() : Now;
-		if (S.bInit && S.Mask != 0 && SNow >= S.EndTime - 0.3f) { Play(EId::WallFade, 1.f, &S.Pos, FOld::None()); ++GNWall; }   // 節が残ったまま寿命で消えた
+		if (S.bInit && S.SeenMask != 0 && SNow >= S.SeenEnd - 0.3f) { Play(EId::WallFade, 1.f, &S.Pos, FOld::None()); ++GNWall; }   // 節が残ったまま寿命で消えた
 		It.RemoveCurrent();
 	}
 
@@ -240,7 +260,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		if (Rw.T >= 0.12f)
 		{
 			const float DistM = float(FVector::Dist2D(Rw.P0, NowP)) / 100.f;
-			if (DistM / Rw.T > 45.f && DistM < 14.f && Rw.Cool <= 0.f && !bPrime) { Rw.Cool = 1.5f; Play(EId::Rush, 1.f, &NowP, FOld::None()); ++GNRush; }
+			if (DistM / Rw.T > 45.f && DistM < 14.f && Rw.Cool <= 0.f && !bPrime) { Rw.Cool = 1.5f; if (FoeGate(W, P, Me)) { Play(EId::Rush, 1.f, &NowP, FOld::None()); ++GNRush; } }
 			Rw.P0 = NowP; Rw.T = 0.f;
 		}
 	}
@@ -251,7 +271,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		AXGearCCPawn* P = *It;
 		if (GKnown.Contains(P)) { continue; }
 		GKnown.Add(P);
-		if (!bPrime) { GSpawns.Add({ P->GetActorLocation(), double(Now), int8(P->Team) }); }
+		if (!bPrime) { GSpawns.Add({ P->GetActorLocation(), double(Now), int8(P->Team), P }); }
 	}
 	for (int32 k = GSpawns.Num() - 1; k >= 0; --k) { if (Now - GSpawns[k].T > 0.5) { GSpawns.RemoveAtSwap(k); } }
 	if (GSpawns.Num() >= 4 && Now > GMirageCool)
@@ -263,9 +283,17 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		{
 			C /= float(N);
 			GMirageCool = Now + 3.0;
-			GSpawns.Reset();
 			const bool bOwn = Me && Me->Team == A.Team && SinceOwn(EId::Mirage) < 1.5f;
-			if (!bOwn) { Play(EId::Mirage, 1.f, &C, FOld::None()); ++GNMirage; }
+			// 門: 敵のミラージュは、湧いた機体のどれか 1 つに見通しが在る時だけ鳴らす（数は 1 回として数える）
+			bool bGate = true;
+			if (Me && A.Team != Me->Team)
+			{
+				bool bAny = false;
+				for (const FSpawn& Sp : GSpawns) { if (Sp.Team == A.Team && Sp.Pawn.IsValid() && XGearCCVfx::FoeSeen(W, Sp.Pawn.Get(), Me->Team)) { bAny = true; break; } }
+				if (bAny) { ++GFoeSeenPlayed; } else if (GXGearCCSfxFoeGateOff != 0) { ++GFoeBlockedPlayed; } else { ++GFoeBlockedSkipped; bGate = false; }
+			}
+			if (!bOwn && bGate) { Play(EId::Mirage, 1.f, &C, FOld::None()); ++GNMirage; }
+			GSpawns.Reset();
 		}
 	}
 	if (Now - GWorldLogT >= 30.0)
@@ -275,6 +303,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		for (const FLamp& L : GLamps) { NLit += L.bLit ? 1 : 0; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 鳴らした = 区画 %d・壁 %d・橋 %d・灯 %d・突進 %d・ミラージュ %d ｜ 灯 = 見つけた %d・点いている %d・点いた変わり目 %d（その時のいちばん近い灯 %.0f m・25 m より遠いと鳴らさない）・そばの灯までの今の距離 %.0f m"),
 		       Now, GNField, GNWall, GNBridge, GNLamp, GNRush, GNMirage, GLamps.Num(), NLit, GNLampLitEdges, GLampEdgeNearest < 1e8f ? GLampEdgeNearest : -1.f, NearLit < 1e8f ? NearLit : -1.f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 敵の機体から読む音（突進・ミラージュ）の見通しの門: 見えていて鳴らした %d・塞がれていて見送った %d・塞がれていたのに鳴らした %d（0 であるべき・陰性対照 xgear.CCSfxFoeGateOff 1 で 0 より多い）"), Now, GFoeSeenPlayed, GFoeBlockedSkipped, GFoeBlockedPlayed);
 	}
 	if (GKnown.Num() > 256) { for (auto It = GKnown.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } } }
 	for (auto It = GRush.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
