@@ -1,0 +1,412 @@
+{
+ "S957": {
+  "name": "barrier_on",
+  "control": "cut",
+  "role": "B"
+ },
+ "S580": {
+  "name": "ray_warn",
+  "control": null,
+  "role": null
+ },
+ "S365": {
+  "name": "kill",
+  "control": "muddy",
+  "role": "C"
+ },
+ "S664": {
+  "name": "decoy_shot",
+  "control": null,
+  "role": null
+ },
+ "S339": {
+  "name": "bridge_land",
+  "control": null,
+  "role": null
+ },
+ "S296": {
+  "name": "cap_tick",
+  "control": "harsh",
+  "role": "B"
+ },
+ "S834": {
+  "name": "draw",
+  "control": null,
+  "role": null
+ },
+ "S581": {
+  "name": "fly_up",
+  "control": null,
+  "role": null
+ },
+ "S653": {
+  "name": "bridge",
+  "control": null,
+  "role": null
+ },
+ "S956": {
+  "name": "cap_lost",
+  "control": null,
+  "role": null
+ },
+ "S662": {
+  "name": "fly_loop",
+  "control": null,
+  "role": null
+ },
+ "S587": {
+  "name": "stunned",
+  "control": null,
+  "role": null
+ },
+ "S506": {
+  "name": "recovery_field",
+  "control": null,
+  "role": null
+ },
+ "S754": {
+  "name": "confirm",
+  "control": null,
+  "role": null
+ },
+ "S981": {
+  "name": "countdown",
+  "control": null,
+  "role": null
+ },
+ "S254": {
+  "name": "bridge_fall",
+  "control": null,
+  "role": null
+ },
+ "S337": {
+  "name": "impact",
+  "control": null,
+  "role": null
+ },
+ "S750": {
+  "name": "shot_operator",
+  "control": null,
+  "role": null
+ },
+ "S255": {
+  "name": "tracked",
+  "control": null,
+  "role": null
+ },
+ "S988": {
+  "name": "ray_land",
+  "control": null,
+  "role": null
+ },
+ "S635": {
+  "name": "cap_taken",
+  "control": null,
+  "role": null
+ },
+ "S499": {
+  "name": "canopy",
+  "control": null,
+  "role": null
+ },
+ "S859": {
+  "name": "beam_repair",
+  "control": null,
+  "role": null
+ },
+ "S115": {
+  "name": "ult_ready",
+  "control": null,
+  "role": null
+ },
+ "S787": {
+  "name": "cloak_off",
+  "control": null,
+  "role": null
+ },
+ "S895": {
+  "name": "lantern_on",
+  "control": null,
+  "role": null
+ },
+ "S165": {
+  "name": "drone",
+  "control": null,
+  "role": null
+ },
+ "S263": {
+  "name": "wall_push",
+  "control": null,
+  "role": null
+ },
+ "S876": {
+  "name": "scope_in",
+  "control": "clone",
+  "role": "C"
+ },
+ "S705": {
+  "name": "shot_defender",
+  "control": null,
+  "role": null
+ },
+ "S143": {
+  "name": "scope_out",
+  "control": null,
+  "role": null
+ },
+ "S408": {
+  "name": "killed",
+  "control": null,
+  "role": null
+ },
+ "S898": {
+  "name": "barrier_on",
+  "control": null,
+  "role": null
+ },
+ "S131": {
+  "name": "ui_move",
+  "control": null,
+  "role": null
+ },
+ "S943": {
+  "name": "overtime",
+  "control": null,
+  "role": null
+ },
+ "S986": {
+  "name": "crystal_break",
+  "control": null,
+  "role": null
+ },
+ "S375": {
+  "name": "sealed",
+  "control": null,
+  "role": null
+ },
+ "S584": {
+  "name": "ray_land",
+  "control": "clip",
+  "role": "B"
+ },
+ "S709": {
+  "name": "match_end",
+  "control": null,
+  "role": null
+ },
+ "S836": {
+  "name": "hit_dealt",
+  "control": null,
+  "role": null
+ },
+ "S999": {
+  "name": "shot_jammer",
+  "control": null,
+  "role": null
+ },
+ "S496": {
+  "name": "shot_assault",
+  "control": null,
+  "role": null
+ },
+ "S831": {
+  "name": "ui_open",
+  "control": null,
+  "role": null
+ },
+ "S907": {
+  "name": "ui_deny",
+  "control": null,
+  "role": null
+ },
+ "S537": {
+  "name": "respawn",
+  "control": "loud",
+  "role": "B"
+ },
+ "S504": {
+  "name": "fly_down",
+  "control": null,
+  "role": null
+ },
+ "S845": {
+  "name": "barrier_off",
+  "control": null,
+  "role": null
+ },
+ "S920": {
+  "name": "decoy_out",
+  "control": null,
+  "role": null
+ },
+ "S690": {
+  "name": "scope_in",
+  "control": null,
+  "role": null
+ },
+ "S555": {
+  "name": "jam_pulse",
+  "control": null,
+  "role": null
+ },
+ "S237": {
+  "name": "armor_broken",
+  "control": null,
+  "role": null
+ },
+ "S474": {
+  "name": "beam_stun",
+  "control": null,
+  "role": null
+ },
+ "S199": {
+  "name": "lose",
+  "control": null,
+  "role": null
+ },
+ "S136": {
+  "name": "respawn",
+  "control": null,
+  "role": null
+ },
+ "S239": {
+  "name": "cloak_on",
+  "control": null,
+  "role": null
+ },
+ "S606": {
+  "name": "mirage",
+  "control": null,
+  "role": null
+ },
+ "S322": {
+  "name": "ui_tick",
+  "control": null,
+  "role": null
+ },
+ "S364": {
+  "name": "hit_taken",
+  "control": null,
+  "role": null
+ },
+ "S788": {
+  "name": "win",
+  "control": null,
+  "role": null
+ },
+ "S546": {
+  "name": "road",
+  "control": null,
+  "role": null
+ },
+ "S897": {
+  "name": "cap_tick",
+  "control": null,
+  "role": null
+ },
+ "S741": {
+  "name": "boost",
+  "control": "longtail",
+  "role": "B"
+ },
+ "S975": {
+  "name": "rush",
+  "control": null,
+  "role": null
+ },
+ "S531": {
+  "name": "shot_support",
+  "control": null,
+  "role": null
+ },
+ "S619": {
+  "name": "armor_break",
+  "control": null,
+  "role": null
+ },
+ "S953": {
+  "name": "endgame_warn",
+  "control": null,
+  "role": null
+ },
+ "S495": {
+  "name": "amb_day",
+  "control": null,
+  "role": null
+ },
+ "S687": {
+  "name": "slowed",
+  "control": null,
+  "role": null
+ },
+ "S459": {
+  "name": "crystal_grow",
+  "control": null,
+  "role": null
+ },
+ "S646": {
+  "name": "amb_morning",
+  "control": null,
+  "role": null
+ },
+ "S699": {
+  "name": "ui_back",
+  "control": null,
+  "role": null
+ },
+ "S517": {
+  "name": "kill",
+  "control": null,
+  "role": null
+ },
+ "S698": {
+  "name": "anchor_field",
+  "control": null,
+  "role": null
+ },
+ "S444": {
+  "name": "decoy_pop",
+  "control": null,
+  "role": null
+ },
+ "S798": {
+  "name": "fly_low",
+  "control": null,
+  "role": null
+ },
+ "S129": {
+  "name": "cap_lost",
+  "control": "lead",
+  "role": "A"
+ },
+ "S976": {
+  "name": "scan",
+  "control": null,
+  "role": null
+ },
+ "S386": {
+  "name": "wall_fade",
+  "control": null,
+  "role": null
+ },
+ "S720": {
+  "name": "amb_sunset",
+  "control": null,
+  "role": null
+ },
+ "S812": {
+  "name": "amb_night",
+  "control": null,
+  "role": null
+ },
+ "S267": {
+  "name": "lantern_loop",
+  "control": null,
+  "role": null
+ },
+ "S815": {
+  "name": "boost",
+  "control": null,
+  "role": null
+ }
+}
