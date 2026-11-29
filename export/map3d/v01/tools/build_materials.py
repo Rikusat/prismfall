@@ -45,8 +45,10 @@ for g in glob.glob(EXP + "/scene/*/*.gltf"):
 
 def family(name, s):
     n = name
-    if "SkyCloud" in n or "SkyDome" in n:
+    if "SkyCloud" in n or "SkyDome" in n or n.endswith("_SKYLB"):
         return "sky"
+    if "MISTSEA" in n:
+        return "mist"
     if "CLOUD_SEA" in n:
         return "cloudsea"
     if any(k in n for k in ("CRYSTAL2", "CORE2", "SUBTREE")):
@@ -85,7 +87,12 @@ FAM = {
                  "明るい側の色 CSeaLit と暗い側の色 CSeaShade の間を、太陽の側へずらした雑音との差（陰影）で混ぜる（時刻ごと = 下の表）。"
                  "glTF の焼いた絵は板の上の 1 こま。Blender なら: Emission（または Background）に Noise Texture（Object/Generated 座標・大きさ 260 m）→ ColorRamp（CSeaShade → CSeaLit）。"),
     "flat": ("定数の材（金属・縁石・飾り）", "○", "定数の色・粗さ・金属（縁が Fresnel で淡く光る物あり）。glTF でほぼそのまま。"),
-    "sky": ("空（空の球・軽い雲の球）", "—", "glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。"),
+    "sky": ("空（空の球・空の層の球 SKYLB・軽い雲の球）", "—", "glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。"
+            "空の層の球 SKYLB（半径 300 m × 倍率 60000 = 中心 = 原点の大きな球・半透明）= HLSL『LBSky』= 星・天の川の弧・地平の帯・巻雲（MPC の LBSkyK・LBStarK・LBCirrus・NgA/NgB）。"
+            "🔴 v01 の全周の画は SKYLB を入れずに撮っていた（夜の空がほぼ黒）→ v01b で撮り直した。"),
+    "mist": ("霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）", "×",
+             "光を受けない半透明の板（464 m 四方・高さ −9.3 / −8.7 / −8.1 m）。HLSL『CSea』（雲海と同じ式）を板ごとの定数（大きさ・濃さ）で使う = 世界の XY の値の雑音を時間で流し、CSeaLit と CSeaShade の間で混ぜ、不透明を雑音と縁の減衰で決める。"
+             "glTF（L11_mist）の焼いた絵は 1 こまで、MISTSEA_2 は色の値だけ（不透明 0）。Blender なら: 雲海と同じ組み方（Noise → ColorRamp）を Emission + Transparent の Mix で、板の中心から外へ不透明を落とす。"),
 }
 
 
@@ -129,6 +136,23 @@ for p, r in sorted(idx["materials"].items(), key=lambda x: x[1]["name"]):
         "textures": short_tex(r["used_textures"]), "gltf": gltf_mats.get(name),
         "graph_file": "materials/graphs/%s.json" % name,
     })
+j9 = json.load(open(W + "/out/j9/materials_j9.json", encoding="utf-8"))
+for p, r in sorted(j9["materials"].items(), key=lambda x: x[1]["name"]):
+    name = r["name"]
+    s9 = r["summary"]
+    fam = family(name, s9)
+    shutil.copy2(W + "/out/j9/graphs/%s.json" % name, DST + "/graphs/%s.json" % name)
+    mpcs = s9.get("mpc") or []
+    rows.append({
+        "name": name, "ue_path": p, "family": fam, "family_ja": FAM[fam][0], "gltf_fidelity": FAM[fam][1],
+        "layers": ["L11_mist"] if fam == "mist" else [], "blend": str(r["info"].get("blend", "")).split(".")[-1].split(":")[0],
+        "parent": r["info"].get("parent"), "base_material": r["info"].get("base"), "instance_values": {},
+        "design_target": None, "const_colors_in_graph": s9.get("const_colors"), "params_in_graph": s9.get("params"),
+        "mpc_refs": mpcs, "mpc_values_by_time": {k: {m: mpc_t[k].get(m) for m in mpcs} for k in KEYS} if mpcs else None,
+        "hlsl": [h["desc"] for h in s9.get("hlsl", [])], "depends_on": s9.get("depends"),
+        "textures": [], "gltf": gltf_mats.get(name), "graph_file": "materials/graphs/%s.json" % name, "added": "v01b",
+    })
+rows.sort(key=lambda r: r["name"])
 json.dump({"note": "材の表（docs/98・依頼 2）。family = 作りの族・gltf_fidelity = ○ glTF で足りる / △ 近い（少し足す）/ × glTF では落ちる（作りで組み直す）。"
                    "mpc_values_by_time = 試合の時刻ごとの MPC の値（色は線形）。graph_file = UE の材の作りの全部（ノード・定数・HLSL）",
            "families": {k: {"name": v[0], "gltf_fidelity": v[1], "how": v[2]} for k, v in FAM.items()}, "materials": rows},
@@ -157,7 +181,8 @@ WHAT = {"MPC_XGearCCKit.EmisK": "全部の発光の倍率", "MPC_XGearCCKit.LBLi
         "MPC_XGearCCKit.GemLo": "結晶の暗い色", "MPC_XGearCCKit.GemSunCol": "結晶が読む太陽の色", "MPC_XGearCCKit.GemSunDir": "結晶が読む太陽の向き",
         "MPC_XGearCCKit.NgA": "夜の値 A", "MPC_XGearCCKit.NgB": "夜の値 B", "MPC_XGearCCKit.NgC": "夜の値 C（ランタンの灯）", "MPC_XGearCCKit.LBDust": "資産の上の色の量",
         "MPC_XGearCCKit.GlowMix": "コアと樹の内側の光", "MPC_XGearCCSky.CloudA": "軽い雲 (量, 細かさ, 縁, 不透明)", "MPC_XGearCCSky.CloudLit": "軽い雲の明るい色",
-        "MPC_XGearCCSky.CloudShade": "軽い雲の暗い色"}
+        "MPC_XGearCCSky.CloudShade": "軽い雲の暗い色", "MPC_XGearCCKit.LBSkyK": "空の層 SKYLB の濃さ", "MPC_XGearCCKit.LBStarK": "星の明るさ",
+        "MPC_XGearCCKit.LBCirrus": "巻雲の量"}
 for m, what in WHAT.items():
     vals = [mpc_t[k].get(m) for k in KEYS]
     L.append("| `%s` | %s | %s |" % (m.split(".")[-1], what, " | ".join(f3(v) if v is not None else "—" for v in vals)))

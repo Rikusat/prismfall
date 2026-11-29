@@ -1,15 +1,15 @@
 {
  "t0000_morning": {
-  "clouds_rel_diff": 0.16103,
+  "clouds_rel_diff": 0.17062,
   "cloud_cover_mean": 0.2498,
   "sun_check": {
    "brightest_px": [
-    1,
+    0,
     296
    ],
    "brightest_dir_ue": [
     -0.7893,
-    -0.0036,
+    -0.0012,
     0.614
    ],
    "sun_dir_ue": [
@@ -17,15 +17,17 @@
     -0.0,
     0.6157
    ],
-   "angle_err_deg": 0.24,
+   "angle_err_deg": 0.14,
    "sun_elevation_deg": 38.0
   },
   "files": {
-   "clouds_t0000_morning_look.png": 1375399,
-   "clouds_t0000_morning_premult.exr": 1706341,
-   "sky_t0000_morning.exr": 1769648,
-   "sky_t0000_morning_look.png": 1074514,
-   "sky_t0000_morning_noclouds.exr": 1002410
+   "clouds_t0000_morning_look.png": 1378210,
+   "clouds_t0000_morning_premult.exr": 1707751,
+   "env_t0000_morning.exr": 2031880,
+   "env_t0000_morning_look.png": 1110965,
+   "sky_t0000_morning.exr": 1791132,
+   "sky_t0000_morning_look.png": 1078428,
+   "sky_t0000_morning_noclouds.exr": 1035788
   }
  },
  "t0090_day": {
@@ -49,13 +51,15 @@
    "sun_elevation_deg": 22.0
   },
   "files": {
-   "sky_t0090_day.exr": 982619,
-   "sky_t0090_day_look.png": 951908
+   "env_t0090_day.exr": 1333864,
+   "env_t0090_day_look.png": 1022252,
+   "sky_t0090_day.exr": 1064672,
+   "sky_t0090_day_look.png": 958446
   }
  },
  "t0180_sunset": {
-  "clouds_rel_diff": 0.15615,
-  "cloud_cover_mean": 0.2268,
+  "clouds_rel_diff": 0.1398,
+  "cloud_cover_mean": 0.228,
   "sun_check": {
    "brightest_px": [
     2046,
@@ -75,36 +79,40 @@
    "sun_elevation_deg": 16.0
   },
   "files": {
-   "clouds_t0180_sunset_look.png": 1566292,
-   "clouds_t0180_sunset_premult.exr": 1760445,
-   "sky_t0180_sunset.exr": 1868632,
-   "sky_t0180_sunset_look.png": 1315085,
-   "sky_t0180_sunset_noclouds.exr": 1060444
+   "clouds_t0180_sunset_look.png": 1569782,
+   "clouds_t0180_sunset_premult.exr": 1765383,
+   "env_t0180_sunset.exr": 2172750,
+   "env_t0180_sunset_look.png": 1371593,
+   "sky_t0180_sunset.exr": 1903590,
+   "sky_t0180_sunset_look.png": 1318394,
+   "sky_t0180_sunset_noclouds.exr": 1130075
   }
  },
  "t0300_night": {
   "clouds_rel_diff": 0.0,
   "sun_check": {
    "brightest_px": [
-    0,
-    512
+    1204,
+    187
    ],
    "brightest_dir_ue": [
-    -1.0,
-    -0.0015,
-    -0.0015
+    0.4627,
+    0.2861,
+    0.8391
    ],
    "sun_dir_ue": [
     -0.9781,
     -0.0,
     0.2079
    ],
-   "angle_err_deg": 12.09,
+   "angle_err_deg": 106.15,
    "sun_elevation_deg": 12.0
   },
   "files": {
-   "sky_t0300_night.exr": 862843,
-   "sky_t0300_night_look.png": 796700
+   "env_t0300_night.exr": 1538843,
+   "env_t0300_night_look.png": 1027917,
+   "sky_t0300_night.exr": 1362232,
+   "sky_t0300_night_look.png": 972962
   }
  }
 }

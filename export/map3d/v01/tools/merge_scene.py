@@ -99,4 +99,4 @@ def merge(layers, out_name):
 
 
 if __name__ == "__main__":
-    print(merge(["L01_ground", "L02_halo", "L03_crystals", "L04_bridges_static", "L05_bridges_standing", "L07_rim", "L08_far", "L09_cloudsea", "L10_lights"], "scene_all"))
+    print(merge(["L01_ground", "L02_halo", "L03_crystals", "L04_bridges_static", "L05_bridges_standing", "L07_rim", "L08_far", "L09_cloudsea", "L10_lights", "L11_mist"], "scene_all"))

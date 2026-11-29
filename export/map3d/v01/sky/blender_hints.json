@@ -1,10 +1,10 @@
 {
- "note": "Blender の World と太陽の目安（Standard の見え方・露出 0）。world_strength = 全周の画（EXR）に掛ける数（UE の見えの画 sky_*_look.png の明るさに合わせた中央値）。blender_sun_strength = 0.126 × lux × 2^露出（昼を 3.0 W/m² に置いた相対の目安）。blender_sun_rotation_euler_deg = 太陽の灯の回転（XYZ・°）= 西（盤面 −x）の空の高さ el から光が来る",
+ "note": "Blender の World と太陽の目安（Standard の見え方・露出 0）。world_strength = 全周の画（EXR）に掛ける数 = 上半球で『見えの画 sky_*_look.png（線形）の輝度の中央値 ÷ EXR の輝度の中央値』（v01b で空の層の球 SKYLB を入れて撮り直し・定義を固定）。sky_mean_hdr = 上半球の EXR の輝度の平均。blender_sun_strength = 0.126 × lux × 2^露出（昼を 3.0 W/m² に置いた相対の目安）。blender_sun_rotation_euler_deg = 太陽の灯の回転（XYZ・°）= 西（盤面 −x）の空の高さ el から光が来る",
  "k_sun": 0.1261,
  "times": {
   "t0000_morning": {
-   "world_strength": 0.4783,
-   "sky_mean_hdr": 3.7562,
+   "world_strength": 0.327,
+   "sky_mean_hdr": 3.5042,
    "sun_lux": 110.0,
    "sun_elevation_deg": 38.0,
    "exposure_ev": -1.97,
@@ -16,8 +16,8 @@
    ]
   },
   "t0090_day": {
-   "world_strength": 0.2435,
-   "sky_mean_hdr": 0.7803,
+   "world_strength": 0.2482,
+   "sky_mean_hdr": 0.6542,
    "sun_lux": 40.0,
    "sun_elevation_deg": 22.0,
    "exposure_ev": -0.75,
@@ -29,8 +29,8 @@
    ]
   },
   "t0180_sunset": {
-   "world_strength": 0.3235,
-   "sky_mean_hdr": 0.8159,
+   "world_strength": 0.3512,
+   "sky_mean_hdr": 0.7391,
    "sun_lux": 110.0,
    "sun_elevation_deg": 16.0,
    "exposure_ev": -1.1,
@@ -42,8 +42,8 @@
    ]
   },
   "t0300_night": {
-   "world_strength": 0.1848,
-   "sky_mean_hdr": 0.0314,
+   "world_strength": 0.0428,
+   "sky_mean_hdr": 0.0689,
    "sun_lux": 2.0,
    "sun_elevation_deg": 12.0,
    "exposure_ev": -0.75,

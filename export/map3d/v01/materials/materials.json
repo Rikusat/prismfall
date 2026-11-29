@@ -37,9 +37,14 @@
    "how": "定数の色・粗さ・金属（縁が Fresnel で淡く光る物あり）。glTF でほぼそのまま。"
   },
   "sky": {
-   "name": "空（空の球・軽い雲の球）",
+   "name": "空（空の球・空の層の球 SKYLB・軽い雲の球）",
    "gltf_fidelity": "—",
-   "how": "glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。"
+   "how": "glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。空の層の球 SKYLB（半径 300 m × 倍率 60000 = 中心 = 原点の大きな球・半透明）= HLSL『LBSky』= 星・天の川の弧・地平の帯・巻雲（MPC の LBSkyK・LBStarK・LBCirrus・NgA/NgB）。🔴 v01 の全周の画は SKYLB を入れずに撮っていた（夜の空がほぼ黒）→ v01b で撮り直した。"
+  },
+  "mist": {
+   "name": "霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）",
+   "gltf_fidelity": "×",
+   "how": "光を受けない半透明の板（464 m 四方・高さ −9.3 / −8.7 / −8.1 m）。HLSL『CSea』（雲海と同じ式）を板ごとの定数（大きさ・濃さ）で使う = 世界の XY の値の雑音を時間で流し、CSeaLit と CSeaShade の間で混ぜ、不透明を雑音と縁の減衰で決める。glTF（L11_mist）の焼いた絵は 1 こまで、MISTSEA_2 は色の値だけ（不透明 0）。Blender なら: 雲海と同じ組み方（Noise → ColorRamp）を Emission + Transparent の Mix で、板の中心から外へ不透明を落とす。"
   }
  },
  "materials": [
@@ -11013,6 +11018,503 @@
    "graph_file": "materials/graphs/M_CCK_halo_b_MARK2.json"
   },
   {
+   "name": "M_CCK_halo_b_MISTSEA_0",
+   "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_0.M_CCK_halo_b_MISTSEA_0",
+   "family": "mist",
+   "family_ja": "霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）",
+   "gltf_fidelity": "×",
+   "layers": [
+    "L11_mist"
+   ],
+   "blend": "BLEND_TRANSLUCENT",
+   "parent": null,
+   "base_material": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_0.M_CCK_halo_b_MISTSEA_0",
+   "instance_values": {},
+   "design_target": null,
+   "const_colors_in_graph": [
+    [
+     0.0,
+     0.0,
+     -930.0,
+     1.0
+    ]
+   ],
+   "params_in_graph": null,
+   "mpc_refs": [
+    "MPC_XGearCCKit.CSeaA",
+    "MPC_XGearCCKit.CSeaLit",
+    "MPC_XGearCCKit.CSeaShade",
+    "MPC_XGearCCKit.GemSunDir"
+   ],
+   "mpc_values_by_time": {
+    "t0000_morning": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      30.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.6,
+      2.6,
+      2.678,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      1.508,
+      1.638,
+      2.34,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.788,
+      0.0,
+      0.6157,
+      0.0
+     ]
+    },
+    "t0090_day": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      1.53,
+      1.32,
+      1.38,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.5,
+      0.46,
+      0.72,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9272,
+      0.0,
+      0.3746,
+      0.0
+     ]
+    },
+    "t0180_sunset": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.375,
+      1.482,
+      0.988,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.572,
+      0.396,
+      0.88,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9613,
+      0.0,
+      0.2756,
+      0.0
+     ]
+    },
+    "t0300_night": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      0.17,
+      0.18,
+      0.31,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.08,
+      0.085,
+      0.18,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9781,
+      0.0,
+      0.2079,
+      0.0
+     ]
+    }
+   },
+   "hlsl": [
+    "CSea",
+    "CSea"
+   ],
+   "depends_on": [
+    "位置（WorldPosition）",
+    "時間（Time / Panner）"
+   ],
+   "textures": [],
+   "gltf": {
+    "layers": [
+     "L11_mist"
+    ],
+    "props": {
+     "baseColor": "絵（焼いた物）",
+     "metallic_roughness": [
+      null,
+      null
+     ],
+     "normal": null,
+     "emissive": null,
+     "emissive_strength": null,
+     "unlit": true,
+     "alpha": "BLEND"
+    }
+   },
+   "graph_file": "materials/graphs/M_CCK_halo_b_MISTSEA_0.json",
+   "added": "v01b"
+  },
+  {
+   "name": "M_CCK_halo_b_MISTSEA_1",
+   "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_1.M_CCK_halo_b_MISTSEA_1",
+   "family": "mist",
+   "family_ja": "霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）",
+   "gltf_fidelity": "×",
+   "layers": [
+    "L11_mist"
+   ],
+   "blend": "BLEND_TRANSLUCENT",
+   "parent": null,
+   "base_material": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_1.M_CCK_halo_b_MISTSEA_1",
+   "instance_values": {},
+   "design_target": null,
+   "const_colors_in_graph": [
+    [
+     0.0,
+     0.0,
+     -870.0,
+     1.0
+    ]
+   ],
+   "params_in_graph": null,
+   "mpc_refs": [
+    "MPC_XGearCCKit.CSeaA",
+    "MPC_XGearCCKit.CSeaLit",
+    "MPC_XGearCCKit.CSeaShade",
+    "MPC_XGearCCKit.GemSunDir"
+   ],
+   "mpc_values_by_time": {
+    "t0000_morning": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      30.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.6,
+      2.6,
+      2.678,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      1.508,
+      1.638,
+      2.34,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.788,
+      0.0,
+      0.6157,
+      0.0
+     ]
+    },
+    "t0090_day": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      1.53,
+      1.32,
+      1.38,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.5,
+      0.46,
+      0.72,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9272,
+      0.0,
+      0.3746,
+      0.0
+     ]
+    },
+    "t0180_sunset": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.375,
+      1.482,
+      0.988,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.572,
+      0.396,
+      0.88,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9613,
+      0.0,
+      0.2756,
+      0.0
+     ]
+    },
+    "t0300_night": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      0.17,
+      0.18,
+      0.31,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.08,
+      0.085,
+      0.18,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9781,
+      0.0,
+      0.2079,
+      0.0
+     ]
+    }
+   },
+   "hlsl": [
+    "CSea",
+    "CSea"
+   ],
+   "depends_on": [
+    "位置（WorldPosition）",
+    "時間（Time / Panner）"
+   ],
+   "textures": [],
+   "gltf": {
+    "layers": [
+     "L11_mist"
+    ],
+    "props": {
+     "baseColor": "絵（焼いた物）",
+     "metallic_roughness": [
+      null,
+      null
+     ],
+     "normal": null,
+     "emissive": null,
+     "emissive_strength": null,
+     "unlit": true,
+     "alpha": "BLEND"
+    }
+   },
+   "graph_file": "materials/graphs/M_CCK_halo_b_MISTSEA_1.json",
+   "added": "v01b"
+  },
+  {
+   "name": "M_CCK_halo_b_MISTSEA_2",
+   "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_2.M_CCK_halo_b_MISTSEA_2",
+   "family": "mist",
+   "family_ja": "霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）",
+   "gltf_fidelity": "×",
+   "layers": [
+    "L11_mist"
+   ],
+   "blend": "BLEND_TRANSLUCENT",
+   "parent": null,
+   "base_material": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_2.M_CCK_halo_b_MISTSEA_2",
+   "instance_values": {},
+   "design_target": null,
+   "const_colors_in_graph": [
+    [
+     0.0,
+     0.0,
+     -810.0,
+     1.0
+    ]
+   ],
+   "params_in_graph": null,
+   "mpc_refs": [
+    "MPC_XGearCCKit.CSeaA",
+    "MPC_XGearCCKit.CSeaLit",
+    "MPC_XGearCCKit.CSeaShade",
+    "MPC_XGearCCKit.GemSunDir"
+   ],
+   "mpc_values_by_time": {
+    "t0000_morning": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      30.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.6,
+      2.6,
+      2.678,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      1.508,
+      1.638,
+      2.34,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.788,
+      0.0,
+      0.6157,
+      0.0
+     ]
+    },
+    "t0090_day": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      1.53,
+      1.32,
+      1.38,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.5,
+      0.46,
+      0.72,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9272,
+      0.0,
+      0.3746,
+      0.0
+     ]
+    },
+    "t0180_sunset": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      2.375,
+      1.482,
+      0.988,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.572,
+      0.396,
+      0.88,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9613,
+      0.0,
+      0.2756,
+      0.0
+     ]
+    },
+    "t0300_night": {
+     "MPC_XGearCCKit.CSeaA": [
+      1.0,
+      12.0,
+      1.6,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaLit": [
+      0.17,
+      0.18,
+      0.31,
+      1.0
+     ],
+     "MPC_XGearCCKit.CSeaShade": [
+      0.08,
+      0.085,
+      0.18,
+      1.0
+     ],
+     "MPC_XGearCCKit.GemSunDir": [
+      -0.9781,
+      0.0,
+      0.2079,
+      0.0
+     ]
+    }
+   },
+   "hlsl": [
+    "CSea",
+    "CSea"
+   ],
+   "depends_on": [
+    "位置（WorldPosition）",
+    "時間（Time / Panner）"
+   ],
+   "textures": [],
+   "gltf": {
+    "layers": [
+     "L11_mist"
+    ],
+    "props": {
+     "baseColor": [
+      0.576765478,
+      0.52606082,
+      0.808105469,
+      0
+     ],
+     "metallic_roughness": [
+      null,
+      null
+     ],
+     "normal": null,
+     "emissive": null,
+     "emissive_strength": null,
+     "unlit": true,
+     "alpha": "BLEND"
+    }
+   },
+   "graph_file": "materials/graphs/M_CCK_halo_b_MISTSEA_2.json",
+   "added": "v01b"
+  },
+  {
    "name": "M_CCK_halo_b_PIER_LBS",
    "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_PIER_LBS.M_CCK_halo_b_PIER_LBS",
    "family": "stone",
@@ -11287,6 +11789,111 @@
    "graph_file": "materials/graphs/M_CCK_halo_b_ROAD_LB.json"
   },
   {
+   "name": "M_CCK_halo_b_SKYLB",
+   "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SKYLB.M_CCK_halo_b_SKYLB",
+   "family": "sky",
+   "family_ja": "空（空の球・空の層の球 SKYLB・軽い雲の球）",
+   "gltf_fidelity": "—",
+   "layers": [],
+   "blend": "BLEND_TRANSLUCENT",
+   "parent": null,
+   "base_material": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SKYLB.M_CCK_halo_b_SKYLB",
+   "instance_values": {},
+   "design_target": null,
+   "const_colors_in_graph": null,
+   "params_in_graph": null,
+   "mpc_refs": [
+    "MPC_XGearCCKit.LBCirrus",
+    "MPC_XGearCCKit.LBSkyK",
+    "MPC_XGearCCKit.LBStarK",
+    "MPC_XGearCCKit.NgA",
+    "MPC_XGearCCKit.NgB"
+   ],
+   "mpc_values_by_time": {
+    "t0000_morning": {
+     "MPC_XGearCCKit.LBCirrus": 0.15,
+     "MPC_XGearCCKit.LBSkyK": 0.25,
+     "MPC_XGearCCKit.LBStarK": 1.0,
+     "MPC_XGearCCKit.NgA": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "MPC_XGearCCKit.NgB": [
+      1.0,
+      0.8,
+      0.55,
+      1.0
+     ]
+    },
+    "t0090_day": {
+     "MPC_XGearCCKit.LBCirrus": 1.0,
+     "MPC_XGearCCKit.LBSkyK": 1.0,
+     "MPC_XGearCCKit.LBStarK": 1.0,
+     "MPC_XGearCCKit.NgA": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "MPC_XGearCCKit.NgB": [
+      1.0,
+      0.8,
+      0.55,
+      1.0
+     ]
+    },
+    "t0180_sunset": {
+     "MPC_XGearCCKit.LBCirrus": 1.0,
+     "MPC_XGearCCKit.LBSkyK": 1.0,
+     "MPC_XGearCCKit.LBStarK": 0.0,
+     "MPC_XGearCCKit.NgA": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "MPC_XGearCCKit.NgB": [
+      1.0,
+      0.8,
+      0.55,
+      1.0
+     ]
+    },
+    "t0300_night": {
+     "MPC_XGearCCKit.LBCirrus": 1.0,
+     "MPC_XGearCCKit.LBSkyK": 1.0,
+     "MPC_XGearCCKit.LBStarK": 1.6,
+     "MPC_XGearCCKit.NgA": [
+      1.0,
+      1.0,
+      0.75,
+      1.0
+     ],
+     "MPC_XGearCCKit.NgB": [
+      1.0,
+      0.8,
+      0.55,
+      1.0
+     ]
+    }
+   },
+   "hlsl": [
+    "LBSky",
+    "LBSky"
+   ],
+   "depends_on": [
+    "位置（WorldPosition）",
+    "時間（Time / Panner）",
+    "視線（CameraVector / Fresnel）"
+   ],
+   "textures": [],
+   "gltf": null,
+   "graph_file": "materials/graphs/M_CCK_halo_b_SKYLB.json",
+   "added": "v01b"
+  },
+  {
    "name": "M_CCK_halo_b_TRIM_LA",
    "ue_path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_TRIM_LA.M_CCK_halo_b_TRIM_LA",
    "family": "flat",
@@ -11478,7 +12085,7 @@
    "name": "M_CC_SkyCloud",
    "ue_path": "/Game/XGear/CC/Sky/M_CC_SkyCloud.M_CC_SkyCloud",
    "family": "sky",
-   "family_ja": "空（空の球・軽い雲の球）",
+   "family_ja": "空（空の球・空の層の球 SKYLB・軽い雲の球）",
    "gltf_fidelity": "—",
    "layers": [
     "sky（軽い雲の球）"
@@ -11644,7 +12251,7 @@
    "name": "M_SimpleSkyDome",
    "ue_path": "/Engine/EngineSky/M_SimpleSkyDome.M_SimpleSkyDome",
    "family": "sky",
-   "family_ja": "空（空の球・軽い雲の球）",
+   "family_ja": "空（空の球・空の層の球 SKYLB・軽い雲の球）",
    "gltf_fidelity": "—",
    "layers": [
     "sky（空の球）"

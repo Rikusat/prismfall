@@ -36,6 +36,8 @@ def ue_side(layer):
     if not os.path.exists(p):
         return None
     d = json.load(open(p, encoding="utf-8"))
+    if "actors" not in d:          # L10_lights = 点光源の表（部品ではない）= v01 と同じく「光の数」で突き合わせる
+        return None
     n, tris, lo, hi, lights = 0, 0, np.full(3, 1e18), np.full(3, -1e18), 0
     for a in d["actors"]:
         if a["cls"] in ("PointLight", "SpotLight"):

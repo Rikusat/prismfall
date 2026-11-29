@@ -71,7 +71,8 @@ def excluded():
     hidden = sum(1 for a in cen["actors"] if a["hidden"] and a["cls"] == "StaticMeshActor")
     rows = [
         {"what": "機体（Pawn）8・bot・弾・HUD", "why": "依頼の外（docs/98）", "instead": "—"},
-        {"what": "空の球 SM_SkySphere（材 M_SimpleSkyDome）", "why": "空は画で渡す", "instead": "sky/<時刻>/sky_*.exr",
+        {"what": "空の球 SM_SkySphere（材 M_SimpleSkyDome）と空の層の球 SKYLB（材 M_CCK_halo_b_SKYLB・星と天の川の弧と地平の帯）", "why": "空は画で渡す",
+         "instead": "sky/<時刻>/sky_*.exr（🔴 v01 は SKYLB を入れずに撮っていた = 夜の空がほぼ黒 → v01b で撮り直した）",
          "transform_ue": sky[0]["xf"] if sky else None, "mesh": "/Engine/EngineSky/SM_SkySphere 系"},
         {"what": "軽い雲の球（材 M_CC_SkyCloud・半径 29.5 km・中心 = 原点・C++ が雲の量 > 0 のとき置く）", "why": "空は画で渡す", "instead": "sky/<時刻>/clouds_*（朝・夕焼け）+ materials/graphs/M_CC_SkyCloud.json（HLSL）"},
         {"what": "大気（SkyAtmosphere）・空の光（SkyLight）・霧（ExponentialHeightFog）・後処理（PostProcessVolume）・太陽（DirectionalLight）", "why": "glTF に入らない（太陽は時刻で変わる）",
@@ -79,7 +80,8 @@ def excluded():
         {"what": "切り替えビットで隠れている部品 %d（前の版・仮の形）" % hidden, "why": "試合で見えていない", "instead": "—（数だけ記録）"},
         {"what": "可動橋の隠れた古い版 8（StaticMeshActor_6/7/10/11/80〜83）", "why": "どの姿でも隠れている", "instead": "—"},
         {"what": "戦闘の見えの破片 7・手続きの網 1（XGearCCCombatView・空）", "why": "試合の効果（見えない）", "instead": "—"},
-        {"what": "PV 用の水と滝（xgear.CCPv 1 のときだけ置く）・霧の層 MIST・立体の雲 VolumetricCloud", "why": "試合では置かない・隠れている", "instead": "—"},
+        {"what": "PV 用の水と滝（xgear.CCPv 1 のときだけ置く）・PV の霧 MIST（M_CCK_halo_b_MIST・隠れている）・立体の雲 VolumetricCloud", "why": "試合では置かない・隠れている",
+         "instead": "—（盤面の下の霧の板 3 枚 MISTSEA_0/1/2 は試合で見えている = v01b で scene/L11_mist に入れた。v01 では漏れていた）"},
         {"what": "材の動き（雲海の流れ・結晶の脈・縁の光の Fresnel・時刻で変わる MPC）", "why": "glTF の材は止まった値", "instead": "materials/materials.md・materials/graphs/"},
     ]
     json.dump({"note": "書き出しに入れなかった物と、その代わりの手", "rows": rows}, open(EXP + "/data/excluded.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

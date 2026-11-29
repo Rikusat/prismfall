@@ -1,0 +1,252 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SKYLB.M_CCK_halo_b_SKYLB",
+ "name": "M_CCK_halo_b_SKYLB",
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_SKYLB",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SKYLB.M_CCK_halo_b_SKYLB",
+  "blend": "<BlendMode.BLEND_TRANSLUCENT: 2>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "summary": {
+  "nodes": 22,
+  "hlsl": [
+   {
+    "desc": "LBSky",
+    "inputs": null,
+    "chars": 7120
+   },
+   {
+    "desc": "LBSky",
+    "inputs": null,
+    "chars": 7120
+   }
+  ],
+  "depends": [
+   "位置（WorldPosition）",
+   "時間（Time / Panner）",
+   "視線（CameraVector / Fresnel）"
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.LBCirrus",
+   "MPC_XGearCCKit.LBSkyK",
+   "MPC_XGearCCKit.LBStarK",
+   "MPC_XGearCCKit.NgA",
+   "MPC_XGearCCKit.NgB"
+  ]
+ },
+ "used_textures": [],
+ "graph": {
+  "MP_EMISSIVE_COLOR": {
+   "cls": "ComponentMask",
+   "R": true,
+   "G": true,
+   "B": true,
+   "A": false,
+   "id": "MaterialExpressionComponentMask_0",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "Custom",
+      "Code": "\nstruct FSky\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);\n    }\n    float fbm(float2 p)\n    {\n        float a = 0.5; float s = 0.0;\n        for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 17.3; a *= 0.5; }\n        return s / 0.9375;\n    }\n};\nFSky S;\nfloat3 d = normalize(Pw - CamP);\nfloat z = d.z;\nfloat3 sd = normalize(SunD);\nfloat su = saturate(dot(d, sd));\n// 🔴 夜（docs/80 §13.21）: NgA = (夜 0〜1・星 0〜1・地平の残照の強さ・天の川の強さ) / NgB = (空の色の尺・青緑の量・高い雲の残り・きらめく星の強さ)。NgA.x = 0 = 前の式と同じ値\nfloat N = saturate(NgA.x);\nfloat NS = saturate(NgA.y);\nfloat3 C = float3(0.0, 0.0, 0.0);\nfloat A = 0.0;\nif (N > 0.001 && z > -0.12)\n{\n    // 夜の空の色 = 地平の帯（夕日の側だけ残照の橙・ほかは菫）→ 青緑（夕日の側）→ 天頂の濃い藍\n    float zz = saturate(z);\n    float2 dh = d.xy / max(length(d.xy), 1e-4);\n    float2 sh = sd.xy / max(length(sd.xy), 1e-4);\n    float az = saturate(dot(dh, sh) * 0.5 + 0.5);\n    float w3 = az * az * az;\n    float3 zen = float3(0.020, 0.024, 0.085);\n    float3 midc = lerp(float3(0.040, 0.050, 0.150), float3(0.030, 0.115, 0.215), w3 * saturate(NgB.y));\n    float3 hor = lerp(float3(0.075, 0.065, 0.190), float3(1.30, 0.50, 0.22), saturate(w3 * NgA.z));\n    float3 G = lerp(lerp(hor, midc, smoothstep(0.0, 0.26, zz)), zen, smoothstep(0.14, 0.66, zz));\n    float aG = N * 0.94;\n    C = G * NgB.x * aG;\n    A = aG;\n}\nif (z > 0.0)\n{\n    // 星（夕暮れ = 天頂と東 = 太陽から遠い側だけ / 夜 = 地平の近くまで・数が増える・瞬く）\n    float3 q = d * 230.0;\n    float3 ci = floor(q);\n    float3 cf = frac(q) - 0.5;\n    float h = frac(sin(dot(ci, float3(127.1, 311.7, 74.7))) * 43758.5453);\n    float hb = frac(h * 917.3);\n    float st = step(lerp(0.9962, 0.9870, NS), h) * saturate(1.0 - length(cf) / (0.16 + 0.22 * hb));\n    float tw = lerp(1.0, 0.84 + 0.16 * sin(Tm * (1.7 + 2.3 * hb) + h * 911.0), NS);\n    float vis = lerp(saturate((z - 0.10) / 0.35) * saturate(1.0 - 1.5 * su), saturate((z - 0.015) / 0.16) * saturate(1.0 - 0.85 * pow(su, 6.0)), NS);\n    float a0 = saturate(st * (0.4 + 1.6 * hb) * vis * StarK * tw);\n    float3 sc0 = lerp(float3(0.86, 0.88, 1.0), lerp(float3(0.74, 0.84, 1.0), float3(1.0, 0.90, 0.78), step(0.72, frac(h * 311.7))), NS);\n    C = C * (1.0 - a0) + sc0 * 3.0 * a0;\n    A = A * (1.0 - a0) + a0;\n    if (NS > 0.001)\n    {\n        // 天の川（南北の地平を通り、天頂から東へ 25° 傾いた大円の帯）: 明るい雲 + 芯の暗い筋 + 帯の中は細かい星が増える\n        float3 MWN = float3(0.906, 0.0, -0.423);\n        float bd = dot(d, MWN);\n        float la = atan2(d.y, d.x * 0.423 + d.z * 0.906);\n        float band = exp(-(bd * bd) / 0.0320);\n        float horz = saturate((z - 0.02) / 0.22);\n        float mw = 0.0;\n        // 🔴 軽さ（2026-11-26・同じ試合の A-B-A = 夜 − 夕暮れ +0.99 ms）: 天の川の雑音（fbm 3 つ = 12 回の雑音）は帯の中の画素だけで計算する（空の 8 割は帯の外）・色の雑音は 2 回の雑音へ\n        if (band * NgA.w > 0.02)\n        {\n            float n1 = S.fbm(float2(la * 3.1 + 3.1, bd * 7.0 + 1.7));\n            float n2 = 0.62 * S.vn(float2(la * 7.3 + 9.2, bd * 15.0 + 4.4)) + 0.38 * S.vn(float2(la * 15.1 + 2.2, bd * 31.0 + 8.4));\n            float lane = smoothstep(0.50, 0.78, 0.62 * S.vn(float2(la * 5.2 + 21.3, bd * 22.0 + 2.9)) + 0.38 * S.vn(float2(la * 10.7 + 3.3, bd * 45.0 + 6.1))) * exp(-(bd * bd) / 0.0040);\n            mw = band * (0.30 + 0.70 * smoothstep(0.30, 0.72, n1)) * (1.0 - 0.65 * lane);\n            float aM = saturate(mw * NgA.w * NS * horz) * 0.55;\n            float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);\n            C += mwc * aM * 1.25;\n            A = A + aM * (1.0 - A);\n        }\n        // 細かい星（数を増やす層）\n        float3 q2 = d * 380.0;\n        float3 ci2 = floor(q2);\n        float3 cf2 = frac(q2) - 0.5;\n        float h2 = frac(sin(dot(ci2, float3(269.5, 183.3, 246.1))) * 43758.5453);\n        float hb2 = frac(h2 * 517.3);\n        float st2 = step(lerp(0.9905, 0.9620, saturate(mw * NgA.w)), h2) * saturate(1.0 - length(cf2) / (0.15 + 0.17 * hb2));\n        float a02 = saturate(st2 * (0.22 + 0.60 * hb2) * horz * NS * StarK);\n        C = C * (1.0 - a02) + float3(0.82, 0.88, 1.0) * 2.2 * a02;\n        A = A * (1.0 - a02) + a02;\n        // きらめく星（まばら・十字の光条 = 空に対して水平と垂直）\n        float3 q3 = d * 34.0;\n        float3 ci3 = floor(q3);\n        float h3 = frac(sin(dot(ci3, float3(41.3, 289.1, 157.7))) * 43758.5453);\n        if (h3 > 0.972)\n        {\n            float3 jit = float3(frac(h3 * 91.7), frac(h3 * 517.9), frac(h3 * 233.3)) * 0.4 - 0.2;\n            float3 e = q3 - (ci3 + 0.5 + jit);\n            float3 tu = normalize(cross(float3(0.0, 0.0, 1.0), d) + float3(1e-4, 0.0, 0.0));\n            float3 tv = cross(d, tu);\n            float ex = dot(e, tu);\n            float ey = dot(e, tv);\n            float rr = length(float2(ex, ey));\n            float core = saturate(1.0 - rr / 0.045);\n            float arm = max(saturate(1.0 - abs(ex) / 0.30) * saturate(1.0 - abs(ey) / 0.014), saturate(1.0 - abs(ey) / 0.30) * saturate(1.0 - abs(ex) / 0.014));\n            float tw3 = 0.80 + 0.20 * sin(Tm * (1.1 + 1.9 * frac(h3 * 77.7)) + h3 * 400.0);\n            float a3s = saturate((core * core * 1.2 + arm * arm * 0.55) * horz * NS * NgB.w * tw3);\n            C = C * (1.0 - a3s) + float3(0.92, 0.96, 1.0) * 3.4 * a3s;\n            A = A * (1.0 - a3s) + a3s;\n        }\n    }\n    // 太陽の暈（夜は消える）\n    float a1 = saturate(0.30 * pow(su, 28.0) + 0.10 * pow(su, 5.0)) * (1.0 - N);\n    C = C * (1.0 - a1) + float3(1.9, 1.20, 0.86) * a1;\n    A = A * (1.0 - a1) + a1;\n    // 高い雲（筋 = 1 方向へ伸びた雑音・地平へ向かって詰まる）\n    float2 p = d.xy / (z + 0.10);\n    float2 pr = float2(p.x * 0.80 + p.y * 0.60, -p.x * 0.60 + p.y * 0.80);\n    float f = S.fbm(float2(pr.x * 0.55, pr.y * 0.95) + Tm * float2(0.0020, 0.0006));\n    float f2 = S.fbm(float2(pr.x * 1.3, pr.y * 2.1) + 31.7);\n    float cov = smoothstep(0.64 - 0.10 * Cir, 0.88 - 0.06 * Cir, f + 0.18 * (f2 - 0.5));\n    float a2 = cov * smoothstep(0.06, 0.24, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.48 * saturate(Cir) * lerp(1.0, saturate(NgB.z), N);\n    float3 cc = lerp(float3(0.50, 0.44, 0.74), float3(1.50, 0.95, 0.82), pow(su, 2.5)) * (0.80 + 0.45 * f2);\n    cc += float3(1.5, 1.0, 0.8) * (pow(su, 10.0) * (1.0 - cov));\n    // 夜の高い雲 = 暗い菫の影絵・夕日の側の下面だけ残照\n    cc = lerp(cc, lerp(float3(0.050, 0.048, 0.120), float3(0.95, 0.40, 0.26) * saturate(NgA.z), pow(su, 3.0)) * (0.80 + 0.45 * f2), N);\n    C = C * (1.0 - a2) + cc * a2;\n    A = A * (1.0 - a2) + a2;\n    // 霞の筋（地平のすぐ上の水平の帯）\n    float2 dn = d.xy / max(length(d.xy), 1e-4);\n    float hz = lerp(S.fbm(float2(dn.x * 2.2, z * 9.0) + 7.7), S.fbm(float2(dn.y * 2.2 + 13.0, z * 9.0) + 3.1), dn.x * dn.x);\n    float a3 = smoothstep(0.45, 0.80, hz) * smoothstep(0.0, 0.03, z) * (1.0 - smoothstep(0.08, 0.22, z)) * 0.26 * saturate(Cir);\n    float3 hc = lerp(float3(0.64, 0.55, 0.84), float3(1.55, 1.02, 0.84), pow(su, 2.0));\n    hc = lerp(hc, lerp(float3(0.090, 0.080, 0.210), float3(1.20, 0.52, 0.28) * saturate(NgA.z), pow(su, 2.0)), N);\n    C = C * (1.0 - a3) + hc * a3;\n    A = A * (1.0 - a3) + a3;\n}\nreturn float4(C / max(A, 1e-3) * K, A);\n",
+      "Description": "LBSky",
+      "id": "MaterialExpressionCustom_0",
+      "in": [
+       {
+        "pin": "Pw",
+        "src": {
+         "cls": "WorldPosition",
+         "id": "MaterialExpressionWorldPosition_0"
+        }
+       },
+       {
+        "pin": "CamP",
+        "src": {
+         "cls": "CameraPositionWS",
+         "id": "MaterialExpressionCameraPositionWS_0"
+        }
+       },
+       {
+        "pin": "SunD",
+        "src": {
+         "cls": "SkyAtmosphereLightDirection",
+         "id": "MaterialExpressionSkyAtmosphereLightDirection_0"
+        }
+       },
+       {
+        "pin": "Tm",
+        "src": {
+         "cls": "Time",
+         "Period": 0.0,
+         "id": "MaterialExpressionTime_0"
+        }
+       },
+       {
+        "pin": "K",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBSkyK",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_0"
+        }
+       },
+       {
+        "pin": "Cir",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBCirrus",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_1"
+        }
+       },
+       {
+        "pin": "StarK",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBStarK",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_2"
+        }
+       },
+       {
+        "pin": "NgA",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "NgA",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_3"
+        }
+       },
+       {
+        "pin": "NgB",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "NgB",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_4"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_OPACITY": {
+   "cls": "ComponentMask",
+   "R": false,
+   "G": false,
+   "B": false,
+   "A": true,
+   "id": "MaterialExpressionComponentMask_1",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "Custom",
+      "Code": "\nstruct FSky\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);\n    }\n    float fbm(float2 p)\n    {\n        float a = 0.5; float s = 0.0;\n        for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 17.3; a *= 0.5; }\n        return s / 0.9375;\n    }\n};\nFSky S;\nfloat3 d = normalize(Pw - CamP);\nfloat z = d.z;\nfloat3 sd = normalize(SunD);\nfloat su = saturate(dot(d, sd));\n// 🔴 夜（docs/80 §13.21）: NgA = (夜 0〜1・星 0〜1・地平の残照の強さ・天の川の強さ) / NgB = (空の色の尺・青緑の量・高い雲の残り・きらめく星の強さ)。NgA.x = 0 = 前の式と同じ値\nfloat N = saturate(NgA.x);\nfloat NS = saturate(NgA.y);\nfloat3 C = float3(0.0, 0.0, 0.0);\nfloat A = 0.0;\nif (N > 0.001 && z > -0.12)\n{\n    // 夜の空の色 = 地平の帯（夕日の側だけ残照の橙・ほかは菫）→ 青緑（夕日の側）→ 天頂の濃い藍\n    float zz = saturate(z);\n    float2 dh = d.xy / max(length(d.xy), 1e-4);\n    float2 sh = sd.xy / max(length(sd.xy), 1e-4);\n    float az = saturate(dot(dh, sh) * 0.5 + 0.5);\n    float w3 = az * az * az;\n    float3 zen = float3(0.020, 0.024, 0.085);\n    float3 midc = lerp(float3(0.040, 0.050, 0.150), float3(0.030, 0.115, 0.215), w3 * saturate(NgB.y));\n    float3 hor = lerp(float3(0.075, 0.065, 0.190), float3(1.30, 0.50, 0.22), saturate(w3 * NgA.z));\n    float3 G = lerp(lerp(hor, midc, smoothstep(0.0, 0.26, zz)), zen, smoothstep(0.14, 0.66, zz));\n    float aG = N * 0.94;\n    C = G * NgB.x * aG;\n    A = aG;\n}\nif (z > 0.0)\n{\n    // 星（夕暮れ = 天頂と東 = 太陽から遠い側だけ / 夜 = 地平の近くまで・数が増える・瞬く）\n    float3 q = d * 230.0;\n    float3 ci = floor(q);\n    float3 cf = frac(q) - 0.5;\n    float h = frac(sin(dot(ci, float3(127.1, 311.7, 74.7))) * 43758.5453);\n    float hb = frac(h * 917.3);\n    float st = step(lerp(0.9962, 0.9870, NS), h) * saturate(1.0 - length(cf) / (0.16 + 0.22 * hb));\n    float tw = lerp(1.0, 0.84 + 0.16 * sin(Tm * (1.7 + 2.3 * hb) + h * 911.0), NS);\n    float vis = lerp(saturate((z - 0.10) / 0.35) * saturate(1.0 - 1.5 * su), saturate((z - 0.015) / 0.16) * saturate(1.0 - 0.85 * pow(su, 6.0)), NS);\n    float a0 = saturate(st * (0.4 + 1.6 * hb) * vis * StarK * tw);\n    float3 sc0 = lerp(float3(0.86, 0.88, 1.0), lerp(float3(0.74, 0.84, 1.0), float3(1.0, 0.90, 0.78), step(0.72, frac(h * 311.7))), NS);\n    C = C * (1.0 - a0) + sc0 * 3.0 * a0;\n    A = A * (1.0 - a0) + a0;\n    if (NS > 0.001)\n    {\n        // 天の川（南北の地平を通り、天頂から東へ 25° 傾いた大円の帯）: 明るい雲 + 芯の暗い筋 + 帯の中は細かい星が増える\n        float3 MWN = float3(0.906, 0.0, -0.423);\n        float bd = dot(d, MWN);\n        float la = atan2(d.y, d.x * 0.423 + d.z * 0.906);\n        float band = exp(-(bd * bd) / 0.0320);\n        float horz = saturate((z - 0.02) / 0.22);\n        float mw = 0.0;\n        // 🔴 軽さ（2026-11-26・同じ試合の A-B-A = 夜 − 夕暮れ +0.99 ms）: 天の川の雑音（fbm 3 つ = 12 回の雑音）は帯の中の画素だけで計算する（空の 8 割は帯の外）・色の雑音は 2 回の雑音へ\n        if (band * NgA.w > 0.02)\n        {\n            float n1 = S.fbm(float2(la * 3.1 + 3.1, bd * 7.0 + 1.7));\n            float n2 = 0.62 * S.vn(float2(la * 7.3 + 9.2, bd * 15.0 + 4.4)) + 0.38 * S.vn(float2(la * 15.1 + 2.2, bd * 31.0 + 8.4));\n            float lane = smoothstep(0.50, 0.78, 0.62 * S.vn(float2(la * 5.2 + 21.3, bd * 22.0 + 2.9)) + 0.38 * S.vn(float2(la * 10.7 + 3.3, bd * 45.0 + 6.1))) * exp(-(bd * bd) / 0.0040);\n            mw = band * (0.30 + 0.70 * smoothstep(0.30, 0.72, n1)) * (1.0 - 0.65 * lane);\n            float aM = saturate(mw * NgA.w * NS * horz) * 0.55;\n            float3 mwc = lerp(float3(0.20, 0.25, 0.58), float3(0.52, 0.28, 0.58), n2);\n            C += mwc * aM * 1.25;\n            A = A + aM * (1.0 - A);\n        }\n        // 細かい星（数を増やす層）\n        float3 q2 = d * 380.0;\n        float3 ci2 = floor(q2);\n        float3 cf2 = frac(q2) - 0.5;\n        float h2 = frac(sin(dot(ci2, float3(269.5, 183.3, 246.1))) * 43758.5453);\n        float hb2 = frac(h2 * 517.3);\n        float st2 = step(lerp(0.9905, 0.9620, saturate(mw * NgA.w)), h2) * saturate(1.0 - length(cf2) / (0.15 + 0.17 * hb2));\n        float a02 = saturate(st2 * (0.22 + 0.60 * hb2) * horz * NS * StarK);\n        C = C * (1.0 - a02) + float3(0.82, 0.88, 1.0) * 2.2 * a02;\n        A = A * (1.0 - a02) + a02;\n        // きらめく星（まばら・十字の光条 = 空に対して水平と垂直）\n        float3 q3 = d * 34.0;\n        float3 ci3 = floor(q3);\n        float h3 = frac(sin(dot(ci3, float3(41.3, 289.1, 157.7))) * 43758.5453);\n        if (h3 > 0.972)\n        {\n            float3 jit = float3(frac(h3 * 91.7), frac(h3 * 517.9), frac(h3 * 233.3)) * 0.4 - 0.2;\n            float3 e = q3 - (ci3 + 0.5 + jit);\n            float3 tu = normalize(cross(float3(0.0, 0.0, 1.0), d) + float3(1e-4, 0.0, 0.0));\n            float3 tv = cross(d, tu);\n            float ex = dot(e, tu);\n            float ey = dot(e, tv);\n            float rr = length(float2(ex, ey));\n            float core = saturate(1.0 - rr / 0.045);\n            float arm = max(saturate(1.0 - abs(ex) / 0.30) * saturate(1.0 - abs(ey) / 0.014), saturate(1.0 - abs(ey) / 0.30) * saturate(1.0 - abs(ex) / 0.014));\n            float tw3 = 0.80 + 0.20 * sin(Tm * (1.1 + 1.9 * frac(h3 * 77.7)) + h3 * 400.0);\n            float a3s = saturate((core * core * 1.2 + arm * arm * 0.55) * horz * NS * NgB.w * tw3);\n            C = C * (1.0 - a3s) + float3(0.92, 0.96, 1.0) * 3.4 * a3s;\n            A = A * (1.0 - a3s) + a3s;\n        }\n    }\n    // 太陽の暈（夜は消える）\n    float a1 = saturate(0.30 * pow(su, 28.0) + 0.10 * pow(su, 5.0)) * (1.0 - N);\n    C = C * (1.0 - a1) + float3(1.9, 1.20, 0.86) * a1;\n    A = A * (1.0 - a1) + a1;\n    // 高い雲（筋 = 1 方向へ伸びた雑音・地平へ向かって詰まる）\n    float2 p = d.xy / (z + 0.10);\n    float2 pr = float2(p.x * 0.80 + p.y * 0.60, -p.x * 0.60 + p.y * 0.80);\n    float f = S.fbm(float2(pr.x * 0.55, pr.y * 0.95) + Tm * float2(0.0020, 0.0006));\n    float f2 = S.fbm(float2(pr.x * 1.3, pr.y * 2.1) + 31.7);\n    float cov = smoothstep(0.64 - 0.10 * Cir, 0.88 - 0.06 * Cir, f + 0.18 * (f2 - 0.5));\n    float a2 = cov * smoothstep(0.06, 0.24, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.48 * saturate(Cir) * lerp(1.0, saturate(NgB.z), N);\n    float3 cc = lerp(float3(0.50, 0.44, 0.74), float3(1.50, 0.95, 0.82), pow(su, 2.5)) * (0.80 + 0.45 * f2);\n    cc += float3(1.5, 1.0, 0.8) * (pow(su, 10.0) * (1.0 - cov));\n    // 夜の高い雲 = 暗い菫の影絵・夕日の側の下面だけ残照\n    cc = lerp(cc, lerp(float3(0.050, 0.048, 0.120), float3(0.95, 0.40, 0.26) * saturate(NgA.z), pow(su, 3.0)) * (0.80 + 0.45 * f2), N);\n    C = C * (1.0 - a2) + cc * a2;\n    A = A * (1.0 - a2) + a2;\n    // 霞の筋（地平のすぐ上の水平の帯）\n    float2 dn = d.xy / max(length(d.xy), 1e-4);\n    float hz = lerp(S.fbm(float2(dn.x * 2.2, z * 9.0) + 7.7), S.fbm(float2(dn.y * 2.2 + 13.0, z * 9.0) + 3.1), dn.x * dn.x);\n    float a3 = smoothstep(0.45, 0.80, hz) * smoothstep(0.0, 0.03, z) * (1.0 - smoothstep(0.08, 0.22, z)) * 0.26 * saturate(Cir);\n    float3 hc = lerp(float3(0.64, 0.55, 0.84), float3(1.55, 1.02, 0.84), pow(su, 2.0));\n    hc = lerp(hc, lerp(float3(0.090, 0.080, 0.210), float3(1.20, 0.52, 0.28) * saturate(NgA.z), pow(su, 2.0)), N);\n    C = C * (1.0 - a3) + hc * a3;\n    A = A * (1.0 - a3) + a3;\n}\nreturn float4(C / max(A, 1e-3) * K, A);\n",
+      "Description": "LBSky",
+      "id": "MaterialExpressionCustom_0",
+      "in": [
+       {
+        "pin": "Pw",
+        "src": {
+         "cls": "WorldPosition",
+         "id": "MaterialExpressionWorldPosition_0"
+        }
+       },
+       {
+        "pin": "CamP",
+        "src": {
+         "cls": "CameraPositionWS",
+         "id": "MaterialExpressionCameraPositionWS_0"
+        }
+       },
+       {
+        "pin": "SunD",
+        "src": {
+         "cls": "SkyAtmosphereLightDirection",
+         "id": "MaterialExpressionSkyAtmosphereLightDirection_0"
+        }
+       },
+       {
+        "pin": "Tm",
+        "src": {
+         "cls": "Time",
+         "Period": 0.0,
+         "id": "MaterialExpressionTime_0"
+        }
+       },
+       {
+        "pin": "K",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBSkyK",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_0"
+        }
+       },
+       {
+        "pin": "Cir",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBCirrus",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_1"
+        }
+       },
+       {
+        "pin": "StarK",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBStarK",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_2"
+        }
+       },
+       {
+        "pin": "NgA",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "NgA",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_3"
+        }
+       },
+       {
+        "pin": "NgB",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "NgB",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_4"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

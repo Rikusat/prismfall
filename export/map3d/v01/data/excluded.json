@@ -7,9 +7,9 @@
    "instead": "—"
   },
   {
-   "what": "空の球 SM_SkySphere（材 M_SimpleSkyDome）",
+   "what": "空の球 SM_SkySphere（材 M_SimpleSkyDome）と空の層の球 SKYLB（材 M_CCK_halo_b_SKYLB・星と天の川の弧と地平の帯）",
    "why": "空は画で渡す",
-   "instead": "sky/<時刻>/sky_*.exr",
+   "instead": "sky/<時刻>/sky_*.exr（🔴 v01 は SKYLB を入れずに撮っていた = 夜の空がほぼ黒 → v01b で撮り直した）",
    "transform_ue": {
     "loc": [
      0.0,
@@ -61,9 +61,9 @@
    "instead": "—"
   },
   {
-   "what": "PV 用の水と滝（xgear.CCPv 1 のときだけ置く）・霧の層 MIST・立体の雲 VolumetricCloud",
+   "what": "PV 用の水と滝（xgear.CCPv 1 のときだけ置く）・PV の霧 MIST（M_CCK_halo_b_MIST・隠れている）・立体の雲 VolumetricCloud",
    "why": "試合では置かない・隠れている",
-   "instead": "—"
+   "instead": "—（盤面の下の霧の板 3 枚 MISTSEA_0/1/2 は試合で見えている = v01b で scene/L11_mist に入れた。v01 では漏れていた）"
   },
   {
    "what": "材の動き（雲海の流れ・結晶の脈・縁の光の Fresnel・時刻で変わる MPC）",

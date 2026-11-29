@@ -1,6 +1,6 @@
 # 材の表（ハローベイスン v01）
 
-- 全部の材 86 個の数 = `materials.json`・作りの全部（ノード・定数・HLSL）= `graphs/<材>.json`・元の絵 = `textures/`。
+- 全部の材 90 個の数 = `materials.json`・作りの全部（ノード・定数・HLSL）= `graphs/<材>.json`・元の絵 = `textures/`。
 - 読み方: **○** glTF で足りる / **△** 近い（少し足す）/ **×** glTF では落ちる（下の作りで組み直す）。glTF の材は UE の書き出しの「Simple」（材を平らな板に焼いた絵）。
 - 色はすべて線形（sRGB の 8 ビットではない）。発光の強さは UE の数（露出 −0.75〜−1.97 EV のもとでの値）。
 
@@ -34,9 +34,13 @@ HLSL『GemSolve』= 1 本ずつの凸の多面体を画素ごとに解き、屈�
 
 定数の色・粗さ・金属（縁が Fresnel で淡く光る物あり）。glTF でほぼそのまま。
 
-### — 空（空の球・軽い雲の球）（2 個）
+### — 空（空の球・空の層の球 SKYLB・軽い雲の球）（3 個）
 
-glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。
+glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL『CCSkyCloud』（MPC_XGearCCSky の CloudA/B/C・CloudLit・CloudShade）。空の層の球 SKYLB（半径 300 m × 倍率 60000 = 中心 = 原点の大きな球・半透明）= HLSL『LBSky』= 星・天の川の弧・地平の帯・巻雲（MPC の LBSkyK・LBStarK・LBCirrus・NgA/NgB）。🔴 v01 の全周の画は SKYLB を入れずに撮っていた（夜の空がほぼ黒）→ v01b で撮り直した。
+
+### × 霧の層（盤面の下の霧の板 3 枚 MISTSEA_0/1/2）（3 個）
+
+光を受けない半透明の板（464 m 四方・高さ −9.3 / −8.7 / −8.1 m）。HLSL『CSea』（雲海と同じ式）を板ごとの定数（大きさ・濃さ）で使う = 世界の XY の値の雑音を時間で流し、CSeaLit と CSeaShade の間で混ぜ、不透明を雑音と縁の減衰で決める。glTF（L11_mist）の焼いた絵は 1 こまで、MISTSEA_2 は色の値だけ（不透明 0）。Blender なら: 雲海と同じ組み方（Noise → ColorRamp）を Emission + Transparent の Mix で、板の中心から外へ不透明を落とす。
 
 ## 2. 時刻ごとの MPC の値（材が読む共通の値・試合の時刻 0:00 朝 / 1:30 昼 / 3:00 夕焼け / 5:00 夜）
 
@@ -59,6 +63,9 @@ glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL
 | `CloudA` | 軽い雲 (量, 細かさ, 縁, 不透明) | (0.8, 2.4, 0.07) | (0, 2.4, 0.07) | (0.78, 2.4, 0.07) | (0, 2.4, 0.07) |
 | `CloudLit` | 軽い雲の明るい色 | (7.84, 7.84, 8.07) | (2.61, 2.49, 2.69) | (3.22, 1.07, 0.236) | (0.0589, 0.0555, 0.135) |
 | `CloudShade` | 軽い雲の暗い色 | (4.31, 4.62, 5.56) | (1.51, 1.41, 1.85) | (1.33, 0.514, 0.857) | (0.0336, 0.0336, 0.0841) |
+| `LBSkyK` | 空の層 SKYLB の濃さ | 0.25 | 1.0 | 1.0 | 1.0 |
+| `LBStarK` | 星の明るさ | 1.0 | 1.0 | 0.0 | 1.6 |
+| `LBCirrus` | 巻雲の量 | 0.15 | 1.0 | 1.0 | 1.0 |
 
 全部の MPC の値（25 点・15 秒ごと）= `../sky/sky_flow_samples.json` の `mpc_now`。
 
@@ -145,9 +152,13 @@ glTF に入れない。sky/ の全周の画（HDR）で渡す。軽い雲 = HLSL
 | `M_CCK_halo_b_KERB` | 定数の材 | ○ | ground | 定数 | — |
 | `M_CCK_halo_b_MARK` | 光の線と印 | ○ | markers | EmisK,LBLineK; 視線（CameraVector / Fresnel） | — |
 | `M_CCK_halo_b_MARK2` | 光の線と印 | ○ | markers | EmisK,LBLineK; 視線（CameraVector / Fresnel） | — |
+| `M_CCK_halo_b_MISTSEA_0` | 霧の層 | × | L11_mist | CSea,CSea; CSeaA,CSeaLit,CSeaShade,GemSunDir; 位置（WorldPosition）,時間（Time / Panner） | — |
+| `M_CCK_halo_b_MISTSEA_1` | 霧の層 | × | L11_mist | CSea,CSea; CSeaA,CSeaLit,CSeaShade,GemSunDir; 位置（WorldPosition）,時間（Time / Panner） | — |
+| `M_CCK_halo_b_MISTSEA_2` | 霧の層 | × | L11_mist | CSea,CSea; CSeaA,CSeaLit,CSeaShade,GemSunDir; 位置（WorldPosition）,時間（Time / Panner） | — |
 | `M_CCK_halo_b_PIER_LBS` | 石 | × | bridges,halo | LBStone,LBStone; 位置（WorldPosition）,法線（PixelNormalWS / VertexNormalWS） | — |
 | `M_CCK_halo_b_PLAZA_LB` | 床 | × | base（中立の石）,bridges,ground | LBFloor,LBFloor; LAFloorSunCut,LBFloorGain,LBFloorGrain,LBPuddleThr,LBStone,LBWetDark; 位置（WorldPosition）,法線（PixelNormalWS / VertexNormalWS） | — |
 | `M_CCK_halo_b_ROAD_LB` | 床 | × | ground | LBFloor,LBFloor; LAFloorSunCut,LBFloorGain,LBFloorGrain,LBPuddleThr,LBStone,LBWetDark; 位置（WorldPosition）,法線（PixelNormalWS / VertexNormalWS） | — |
+| `M_CCK_halo_b_SKYLB` | 空 | — |  | LBSky,LBSky; LBCirrus,LBSkyK,LBStarK,NgA,NgB; 位置（WorldPosition）,時間（Time / Panner）,視線（CameraVector / Fresnel） | — |
 | `M_CCK_halo_b_TRIM_LA` | 定数の材 | ○ | bridges,halo | EmisK; 視線（CameraVector / Fresnel） | — |
 | `M_CCK_halo_b_ZONE` | 光の線と印 | ○ | markers | EmisK,LBLineK | — |
 | `M_CC_SkyCloud` | 空 | — | sky（軽い雲の球） | CCSkyCloud,CCSkyCloud; CloudA,CloudB,CloudC,CloudLit,CloudShade; 位置（WorldPosition）,時間（Time / Panner）,視線（CameraVector / Fresnel） | — |

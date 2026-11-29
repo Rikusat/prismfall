@@ -1,0 +1,434 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_2.M_CCK_halo_b_MISTSEA_2",
+ "name": "M_CCK_halo_b_MISTSEA_2",
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_MISTSEA_2",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MISTSEA_2.M_CCK_halo_b_MISTSEA_2",
+  "blend": "<BlendMode.BLEND_TRANSLUCENT: 2>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "summary": {
+  "nodes": 38,
+  "hlsl": [
+   {
+    "desc": "CSea",
+    "inputs": null,
+    "chars": 1053
+   },
+   {
+    "desc": "CSea",
+    "inputs": null,
+    "chars": 1053
+   }
+  ],
+  "depends": [
+   "位置（WorldPosition）",
+   "時間（Time / Panner）"
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.CSeaA",
+   "MPC_XGearCCKit.CSeaLit",
+   "MPC_XGearCCKit.CSeaShade",
+   "MPC_XGearCCKit.GemSunDir"
+  ],
+  "const_scalars": [
+   1.1,
+   0.4,
+   0.35,
+   0.54,
+   6.0,
+   23200.0,
+   0.0012
+  ],
+  "const_colors": [
+   [
+    0.0,
+    0.0,
+    -810.0,
+    1.0
+   ]
+  ]
+ },
+ "used_textures": [],
+ "graph": {
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_0",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "ComponentMask",
+      "R": true,
+      "G": true,
+      "B": true,
+      "A": false,
+      "id": "MaterialExpressionComponentMask_1",
+      "in": [
+       {
+        "pin": "None",
+        "src": {
+         "cls": "Custom",
+         "Code": "\nstruct FCSea\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1.0, 0.0)), f.x), lerp(h2(i + float2(0.0, 1.0)), h2(i + float2(1.0, 1.0)), f.x), f.y);\n    }\n    float lo(float2 p) { return 0.57 * vn(p) + 0.29 * vn(p * 2.13 + 17.3); }\n};\nFCSea C;\nfloat2 p = Pw.xy * 0.01;\nfloat sc = max(A.x, 0.05);\nfloat2 w = float2(Tm * A.z, Tm * A.z * 0.55);\nfloat2 q = (p + w) / (260.0 * sc);\nfloat bl = C.lo(q);\nfloat b = bl + 0.14 * C.vn(q * 4.37 + 41.9);\nfloat2 sd = normalize(float2(Sun.x, -Sun.y) + 1e-5);\nfloat rel = saturate(0.5 + (bl - C.lo(q + sd * 0.10)) * A.y);      // 陰影は大きなうねりだけで決める（値の雑音 9 回 → 6 回 = w2 の重さ +0.06 ms への手当て）\nfloat d = C.vn((p + w * 1.7) / (34.0 * sc)) - 0.5;\nfloat h = saturate(b + d * 0.16 * A.w);\nfloat t = smoothstep(0.16, 0.94, 0.48 * h + 0.52 * rel);      // 広い立ち上がり = 柔らかい陰影（狭いと氷の板に見えた = b2）\nreturn float4(lerp(Shade.rgb, Lit.rgb, t), h);\n",
+         "Description": "CSea",
+         "id": "MaterialExpressionCustom_0",
+         "in": [
+          {
+           "pin": "Pw",
+           "src": {
+            "cls": "WorldPosition",
+            "id": "MaterialExpressionWorldPosition_0"
+           }
+          },
+          {
+           "pin": "Tm",
+           "src": {
+            "cls": "Time",
+            "Period": 0.0,
+            "id": "MaterialExpressionTime_0"
+           }
+          },
+          {
+           "pin": "A",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaA",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_0"
+           }
+          },
+          {
+           "pin": "Sun",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "GemSunDir",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_1"
+           }
+          },
+          {
+           "pin": "Lit",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaLit",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_2"
+           }
+          },
+          {
+           "pin": "Shade",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaShade",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_3"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant",
+      "R": 1.1,
+      "id": "MaterialExpressionConstant_0"
+     }
+    }
+   ]
+  },
+  "MP_OPACITY": {
+   "cls": "DepthFade",
+   "id": "MaterialExpressionDepthFade_0",
+   "in": [
+    {
+     "pin": "Opacity",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_5",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_3",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Add",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionAdd_0",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Constant",
+               "R": 0.4,
+               "id": "MaterialExpressionConstant_1"
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "ComponentMask",
+                  "R": false,
+                  "G": false,
+                  "B": false,
+                  "A": true,
+                  "id": "MaterialExpressionComponentMask_0",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "Custom",
+                     "Code": "\nstruct FCSea\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1.0, 0.0)), f.x), lerp(h2(i + float2(0.0, 1.0)), h2(i + float2(1.0, 1.0)), f.x), f.y);\n    }\n    float lo(float2 p) { return 0.57 * vn(p) + 0.29 * vn(p * 2.13 + 17.3); }\n};\nFCSea C;\nfloat2 p = Pw.xy * 0.01;\nfloat sc = max(A.x, 0.05);\nfloat2 w = float2(Tm * A.z, Tm * A.z * 0.55);\nfloat2 q = (p + w) / (260.0 * sc);\nfloat bl = C.lo(q);\nfloat b = bl + 0.14 * C.vn(q * 4.37 + 41.9);\nfloat2 sd = normalize(float2(Sun.x, -Sun.y) + 1e-5);\nfloat rel = saturate(0.5 + (bl - C.lo(q + sd * 0.10)) * A.y);      // 陰影は大きなうねりだけで決める（値の雑音 9 回 → 6 回 = w2 の重さ +0.06 ms への手当て）\nfloat d = C.vn((p + w * 1.7) / (34.0 * sc)) - 0.5;\nfloat h = saturate(b + d * 0.16 * A.w);\nfloat t = smoothstep(0.16, 0.94, 0.48 * h + 0.52 * rel);      // 広い立ち上がり = 柔らかい陰影（狭いと氷の板に見えた = b2）\nreturn float4(lerp(Shade.rgb, Lit.rgb, t), h);\n",
+                     "Description": "CSea",
+                     "id": "MaterialExpressionCustom_0",
+                     "in": [
+                      {
+                       "pin": "Pw",
+                       "src": {
+                        "cls": "WorldPosition",
+                        "id": "MaterialExpressionWorldPosition_0"
+                       }
+                      },
+                      {
+                       "pin": "Tm",
+                       "src": {
+                        "cls": "Time",
+                        "Period": 0.0,
+                        "id": "MaterialExpressionTime_0"
+                       }
+                      },
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "CollectionParameter",
+                        "ParameterName": "CSeaA",
+                        "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                        "Group": "None",
+                        "SortPriority": 32,
+                        "id": "MaterialExpressionCollectionParameter_0"
+                       }
+                      },
+                      {
+                       "pin": "Sun",
+                       "src": {
+                        "cls": "CollectionParameter",
+                        "ParameterName": "GemSunDir",
+                        "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                        "Group": "None",
+                        "SortPriority": 32,
+                        "id": "MaterialExpressionCollectionParameter_1"
+                       }
+                      },
+                      {
+                       "pin": "Lit",
+                       "src": {
+                        "cls": "CollectionParameter",
+                        "ParameterName": "CSeaLit",
+                        "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                        "Group": "None",
+                        "SortPriority": 32,
+                        "id": "MaterialExpressionCollectionParameter_2"
+                       }
+                      },
+                      {
+                       "pin": "Shade",
+                       "src": {
+                        "cls": "CollectionParameter",
+                        "ParameterName": "CSeaShade",
+                        "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                        "Group": "None",
+                        "SortPriority": 32,
+                        "id": "MaterialExpressionCollectionParameter_3"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 0.35,
+                  "id": "MaterialExpressionConstant_2"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Saturate",
+            "id": "MaterialExpressionSaturate_0",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_2",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "ref": "MaterialExpressionComponentMask_0"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.54,
+                     "id": "MaterialExpressionConstant_3"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 6.0,
+                  "id": "MaterialExpressionConstant_4"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Saturate",
+         "id": "MaterialExpressionSaturate_1",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_4",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Subtract",
+               "ConstA": 1.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionSubtract_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 23200.0,
+                  "id": "MaterialExpressionConstant_5"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Distance",
+                  "id": "MaterialExpressionDistance_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "WorldPosition",
+                     "id": "MaterialExpressionWorldPosition_1"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.0,
+                      0.0,
+                      -810.0,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_0"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Constant",
+               "R": 0.0012,
+               "id": "MaterialExpressionConstant_6"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
