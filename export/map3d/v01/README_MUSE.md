@@ -12,7 +12,7 @@
 2. World: Environment Texture に `sky/t0090_day/sky_t0090_day.exr`（昼）を、写し方は既定のまま。強さの目安 = `sky/blender_hints.json`。
 3. 太陽の灯: 回転と強さの目安 = `sky/blender_hints.json`（例 昼 = 回転 (0, −68°, 0)・強さ 3.0）。材を合わせるときは `materials/materials.md`。
 
-## 1. 中身の一覧（合わせて 530 ファイル・約 690 MB・どのファイルも 5 MiB 以下）
+## 1. 中身の一覧（合わせて 529 ファイル・732 MB = 698 MiB・いちばん大きいファイル 5,155,912 バイト = どれも 5 MiB 以下）
 
 | 場所 | 中身 | 大きさ |
 |---|---|---|
@@ -135,7 +135,8 @@
 
 - **Git LFS は使っていない。全部のファイルを 5 MiB 以下**に分けた（リポジトリの pre-commit = 5 MiB を越えるファイルを拒む も飛ばしていない）。
 - glTF の網のデータは `<層>_000.bin`, `_001.bin` … に 4 MiB ごとに分けた（glTF の buffers が複数になるだけ = 読み込みは自動）。
-- 枝の大きさ: 書き出しのファイル 約 690 MB（530）。GitHub へ足した量 = 報告と `MANIFEST.json` を見る。
+- 枝の大きさ（push の前に測った）: 書き出しのファイル **529 個・732 MB**（`MANIFEST.json`）/ 枝が main に足す git の物 **578 個・685.7 MB**（圧縮した後・途中で入れ替えた古い版の橋の層を含む = 今の版より少し多い）。main は重くしていない（main の書き出しの物 0）。
+- 取り出し方の例: `git clone --branch map3d-export --single-branch https://github.com/Rikusat/prismfall.git`（main の履歴 3.6 GB も付いてくる） / 書き出しだけなら GitHub の画面で `export/map3d/v01` を開く。
 
 ## 12. 作り方（v02 を作り直すとき）
 
