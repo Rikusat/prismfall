@@ -1,0 +1,318 @@
+{
+ "note": "結晶の材（UE = HLSL『GemSolve』）を Blender の Principled BSDF の欄へ当てた表（v01b）。色はすべて線形。発光は Blender で当てた値（露出 0・Filmic / High Contrast・sky/color_recipe.json の光と組で使う）。",
+ "materials": {
+  "field_lavender": [
+   "M_CCK_halo_b_CRYSTAL2"
+  ],
+  "core_white": [
+   "MID_M_CCK_halo_b_CORE2_0",
+   "MID_M_CCK_halo_b_SUBTREE_NW_T5_0",
+   "MID_M_CCK_halo_b_SUBTREE_SW_T5_0"
+  ]
+ },
+ "principled_match_game": {
+  "Base Color": [
+   0.02,
+   0.015,
+   0.035
+  ],
+  "Metallic": 0.0,
+  "Roughness": 0.6,
+  "Specular IOR Level": 0.0,
+  "Transmission Weight": 0.0,
+  "IOR": 1.55,
+  "Alpha": 1.0,
+  "Emission Color / Strength": {
+   "t0000_morning": {
+    "field_lavender": {
+     "color": [
+      0.5818,
+      0.4997,
+      1.0
+     ],
+     "strength": 0.907,
+     "rgb_linear_times_strength": [
+      0.5277,
+      0.4532,
+      0.907
+     ]
+    },
+    "core_white": {
+     "color": [
+      0.8538,
+      0.7918,
+      1.0
+     ],
+     "strength": 1.2394,
+     "rgb_linear_times_strength": [
+      1.0582,
+      0.9814,
+      1.2394
+     ]
+    }
+   },
+   "t0090_day": {
+    "field_lavender": {
+     "color": [
+      0.658,
+      0.4961,
+      1.0
+     ],
+     "strength": 0.824,
+     "rgb_linear_times_strength": [
+      0.5422,
+      0.4088,
+      0.824
+     ]
+    },
+    "core_white": {
+     "color": [
+      0.8634,
+      0.79,
+      1.0
+     ],
+     "strength": 1.2654,
+     "rgb_linear_times_strength": [
+      1.0925,
+      0.9997,
+      1.2654
+     ]
+    }
+   },
+   "t0180_sunset": {
+    "field_lavender": {
+     "color": [
+      0.6168,
+      0.4203,
+      1.0
+     ],
+     "strength": 0.8844,
+     "rgb_linear_times_strength": [
+      0.5455,
+      0.3717,
+      0.8844
+     ]
+    },
+    "core_white": {
+     "color": [
+      0.8735,
+      0.784,
+      1.0
+     ],
+     "strength": 1.2723,
+     "rgb_linear_times_strength": [
+      1.1114,
+      0.9975,
+      1.2723
+     ]
+    }
+   },
+   "t0300_night": {
+    "field_lavender": {
+     "color": [
+      0.591,
+      0.4417,
+      1.0
+     ],
+     "strength": 0.4702,
+     "rgb_linear_times_strength": [
+      0.2779,
+      0.2077,
+      0.4702
+     ]
+    },
+    "core_white": {
+     "color": [
+      0.8488,
+      0.7855,
+      1.0
+     ],
+     "strength": 0.7954,
+     "rgb_linear_times_strength": [
+      0.6751,
+      0.6248,
+      0.7954
+     ]
+    }
+   }
+  }
+ },
+ "ue_source": {
+  "surface": {
+   "BaseColor": [
+    0.02,
+    0.015,
+    0.035
+   ],
+   "Metallic": 0,
+   "Specular": 0,
+   "Roughness": 0.6
+  },
+  "emissive": "GemSolve(...) × Par2.x × lerp(Lo2.w, 1, rich) × EmisK",
+  "ior": 1.55,
+  "dispersion_ior_rgb": [
+   1.538,
+   1.55,
+   1.564
+  ],
+  "surface_F0": 0.0465,
+  "flat_color": [
+   0.62,
+   0.52,
+   0.8
+  ],
+  "tint_lerp": [
+   [
+    0.48,
+    0.27,
+    1.0
+   ],
+   [
+    0.62,
+    0.24,
+    1.0
+   ]
+  ],
+  "rim": "(0.92, 0.88, 1.0) × GemLo3.w(0.8) × (1 − cosθ)³",
+  "core_glow_color_neutral": [
+   0.936,
+   0.957,
+   1.0
+  ],
+  "emis_k_by_time": {
+   "t0000_morning": 4.0653,
+   "t0090_day": 1.7452,
+   "t0180_sunset": 2.2243,
+   "t0300_night": 1.7452
+  }
+ },
+ "glass_alternative": {
+  "Transmission Weight": 1.0,
+  "IOR": 1.55,
+  "Roughness": 0.05,
+  "Base Color": "藤色 = (0.55, 0.26, 1.0)（Tint の中ほど）/ 白 = (0.94, 0.96, 1.0)",
+  "note": "本物の透け（後ろの物が映る）= ゲームの見えとは違う。ゲームは不透明で、中は発光の式が描く"
+ },
+ "measured": {
+  "t0000_morning": {
+   "crys": {
+    "game_mean_srgb8": [
+     184.1,
+     173.8,
+     210.1
+    ],
+    "blender_mean_srgb8": [
+     184.6,
+     175.7,
+     211.2
+    ],
+    "mean_abs_diff_per_255": 9.41,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     217.0,
+     214.2,
+     224.2
+    ],
+    "blender_mean_srgb8": [
+     218.6,
+     215.5,
+     225.2
+    ],
+    "mean_abs_diff_per_255": 9.46,
+    "pixels": 119057
+   }
+  },
+  "t0090_day": {
+   "crys": {
+    "game_mean_srgb8": [
+     184.6,
+     165.1,
+     204.3
+    ],
+    "blender_mean_srgb8": [
+     184.2,
+     165.3,
+     204.3
+    ],
+    "mean_abs_diff_per_255": 9.99,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     218.1,
+     214.5,
+     224.1
+    ],
+    "blender_mean_srgb8": [
+     219.6,
+     215.7,
+     225.1
+    ],
+    "mean_abs_diff_per_255": 9.23,
+    "pixels": 119057
+   }
+  },
+  "t0180_sunset": {
+   "crys": {
+    "game_mean_srgb8": [
+     186.2,
+     156.7,
+     204.5
+    ],
+    "blender_mean_srgb8": [
+     186.3,
+     156.7,
+     204.7
+    ],
+    "mean_abs_diff_per_255": 11.46,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     218.8,
+     213.9,
+     223.6
+    ],
+    "blender_mean_srgb8": [
+     220.3,
+     215.3,
+     224.7
+    ],
+    "mean_abs_diff_per_255": 9.45,
+    "pixels": 119057
+   }
+  },
+  "t0300_night": {
+   "crys": {
+    "game_mean_srgb8": [
+     132.5,
+     113.6,
+     166.5
+    ],
+    "blender_mean_srgb8": [
+     136.4,
+     115.5,
+     171.8
+    ],
+    "mean_abs_diff_per_255": 22.43,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     197.4,
+     193.4,
+     206.5
+    ],
+    "blender_mean_srgb8": [
+     199.0,
+     194.7,
+     207.6
+    ],
+    "mean_abs_diff_per_255": 13.96,
+    "pixels": 119057
+   }
+  }
+ }
+}

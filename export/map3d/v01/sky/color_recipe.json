@@ -1,0 +1,566 @@
+{
+ "note": "Blender で UE の見えに寄せる値（v01b・CC が Blender 5.1 で試して当てた）。光ごとに描いた画（Eevee）を、ゲームの見本の画 ref_game_*（5 か所 × 4 時刻）に最小二乗で合わせた。色はすべて線形。強さは Blender の単位（露出 0 のとき）。🔴 合う程度 = fit_error_mean_per_255（画素の RGB の差の平均 / 255）。",
+ "color_management": {
+  "view_transform": "Filmic",
+  "look": "High Contrast",
+  "exposure": 0.0,
+  "gamma": 1.0,
+  "display_device": "sRGB"
+ },
+ "compositor": {
+  "saturation": 1.1,
+  "saturation_node": "Color Correction の Master の Saturation（輝度を保って色を広げる = UE の ColorSaturation と同じ式）",
+  "vignette_a": 0.3,
+  "vignette_formula": "掛ける数 = 1 / (1 + a·r²)²・r² = x² + (y·高さ/幅)²・x, y = 画面の中心から端まで −1〜1（UE の cos⁴ の周辺減光と同じ形）",
+  "vignette_image": "sky/vignette_a030_1600x900.png（Non-Color で読む・掛ける）",
+  "order": "Render Layers → [Glare の Bloom] → Color Correction（彩度）→ Mix（Multiply・周辺減光の絵）→ 出口（UE の順 = 場面 + Bloom → 周辺減光 → 色の調整 → トーンの曲線）",
+  "bloom_variants": {
+   "bloom_soft": {
+    "Threshold": 1.0,
+    "Strength": 0.2,
+    "Size": 0.6,
+    "Smoothness": 0.3
+   },
+   "bloom_ue": {
+    "Threshold": 0.8,
+    "Strength": 0.45,
+    "Size": 0.75,
+    "Smoothness": 0.3
+   }
+  }
+ },
+ "sun_angle_deg": 0.7357,
+ "tiles": {
+  "plaza_arena_color": "materials/tiles/floor_plaza_arena_color.png",
+  "road_color": "materials/tiles/floor_road_color.png",
+  "roughness": "materials/tiles/floor_roughness.png",
+  "tile_m": 12.0,
+  "mapping": "世界の位置（Geometry の Position）× 1/12 → 繰り返し"
+ },
+ "crystal_surface": {
+  "Base Color": [
+   0.02,
+   0.015,
+   0.035
+  ],
+  "Metallic": 0.0,
+  "Roughness": 0.6,
+  "Specular IOR Level": 0.0
+ },
+ "glow_material_keys": [
+  "GLOW_",
+  "_MARK",
+  "_ZONE",
+  "ISL_"
+ ],
+ "emission_groups": {
+  "glow": "光の線と印（材の名に GLOW_ / _MARK / _ZONE / ISL_）の Emission Strength に掛ける",
+  "aemis": "ほかの glTF の材の Emission Strength（資産の縁の光と灯を平らに焼いた絵）に掛ける = 0 は消す",
+  "unlit": "雲海と霧の層（unlit の板）の Emission / Background の Strength に掛ける"
+ },
+ "lamp_note": "夜だけ。glTF の点光源 40（L10_lights）を Blender が読んだ Power（W）に掛ける。朝・昼・夕焼けは消す（ゲームでも灯は 3:45 から点く）",
+ "times": {
+  "t0000_morning": {
+   "match_time": null,
+   "world": {
+    "image": "sky/t0000_morning/sky_t0000_morning.exr",
+    "strength_lighting": 0.2215,
+    "strength_camera": 0.2236
+   },
+   "sun": {
+    "strength_W_m2": 16.539,
+    "color_linear": [
+     1.0,
+     0.89627,
+     0.76052
+    ],
+    "rotation_euler_deg": [
+     0.0,
+     -52.0,
+     0.0
+    ]
+   },
+   "emission_multipliers": {
+    "glow": 0.5313,
+    "aemis": 0.5302,
+    "unlit": 0.8296
+   },
+   "lamp_multiplier": 0.0,
+   "crystal_field_emission": {
+    "color": [
+     0.5818,
+     0.4997,
+     1.0
+    ],
+    "strength": 0.907,
+    "rgb_linear_times_strength": [
+     0.5277,
+     0.4532,
+     0.907
+    ]
+   },
+   "crystal_core_emission": {
+    "color": [
+     0.8538,
+     0.7918,
+     1.0
+    ],
+    "strength": 1.2394,
+    "rgb_linear_times_strength": [
+     1.0582,
+     0.9814,
+     1.2394
+    ]
+   },
+   "fit_error_mean_per_255": {
+    "all": 9.73,
+    "sky": 4.16,
+    "floor": 12.02,
+    "crys": 9.49,
+    "core": 9.45,
+    "sea": 13.74,
+    "glow": 2.38,
+    "other": 12.66
+   },
+   "fit_error_v01_hints_standard": 36.25,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0090_day": {
+   "match_time": null,
+   "world": {
+    "image": "sky/t0090_day/sky_t0090_day.exr",
+    "strength_lighting": 0.9183,
+    "strength_camera": 0.5593
+   },
+   "sun": {
+    "strength_W_m2": 12.262,
+    "color_linear": [
+     1.0,
+     0.6376,
+     0.41789
+    ],
+    "rotation_euler_deg": [
+     0.0,
+     -68.0,
+     0.0
+    ]
+   },
+   "emission_multipliers": {
+    "glow": 0.5067,
+    "aemis": 0.0,
+    "unlit": 0.6233
+   },
+   "lamp_multiplier": 0.0,
+   "crystal_field_emission": {
+    "color": [
+     0.658,
+     0.4961,
+     1.0
+    ],
+    "strength": 0.824,
+    "rgb_linear_times_strength": [
+     0.5422,
+     0.4088,
+     0.824
+    ]
+   },
+   "crystal_core_emission": {
+    "color": [
+     0.8634,
+     0.79,
+     1.0
+    ],
+    "strength": 1.2654,
+    "rgb_linear_times_strength": [
+     1.0925,
+     0.9997,
+     1.2654
+    ]
+   },
+   "fit_error_mean_per_255": {
+    "all": 9.6,
+    "sky": 2.35,
+    "floor": 23.26,
+    "crys": 10.02,
+    "core": 9.23,
+    "sea": 9.98,
+    "glow": 4.32,
+    "other": 13.51
+   },
+   "fit_error_v01_hints_standard": 51.66,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0180_sunset": {
+   "match_time": null,
+   "world": {
+    "image": "sky/t0180_sunset/sky_t0180_sunset.exr",
+    "strength_lighting": 0.371,
+    "strength_camera": 0.4442
+   },
+   "sun": {
+    "strength_W_m2": 27.178,
+    "color_linear": [
+     1.0,
+     0.30054,
+     0.08022
+    ],
+    "rotation_euler_deg": [
+     0.0,
+     -74.0,
+     0.0
+    ]
+   },
+   "emission_multipliers": {
+    "glow": 0.5044,
+    "aemis": 0.0,
+    "unlit": 0.5349
+   },
+   "lamp_multiplier": 0.0,
+   "crystal_field_emission": {
+    "color": [
+     0.6168,
+     0.4203,
+     1.0
+    ],
+    "strength": 0.8844,
+    "rgb_linear_times_strength": [
+     0.5455,
+     0.3717,
+     0.8844
+    ]
+   },
+   "crystal_core_emission": {
+    "color": [
+     0.8735,
+     0.784,
+     1.0
+    ],
+    "strength": 1.2723,
+    "rgb_linear_times_strength": [
+     1.1114,
+     0.9975,
+     1.2723
+    ]
+   },
+   "fit_error_mean_per_255": {
+    "all": 17.06,
+    "sky": 9.01,
+    "floor": 33.03,
+    "crys": 11.49,
+    "core": 9.44,
+    "sea": 19.04,
+    "glow": 4.75,
+    "other": 21.69
+   },
+   "fit_error_v01_hints_standard": 34.63,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0300_night": {
+   "match_time": null,
+   "world": {
+    "image": "sky/t0300_night/sky_t0300_night.exr",
+    "strength_lighting": 1.9134,
+    "strength_camera": 0.6231
+   },
+   "sun": {
+    "strength_W_m2": 0.42,
+    "color_linear": [
+     0.78354,
+     0.7991,
+     1.0
+    ],
+    "rotation_euler_deg": [
+     0.0,
+     -78.0,
+     0.0
+    ]
+   },
+   "emission_multipliers": {
+    "glow": 0.4129,
+    "aemis": 1.3439,
+    "unlit": 0.0922
+   },
+   "lamp_multiplier": 173.71,
+   "crystal_field_emission": {
+    "color": [
+     0.591,
+     0.4417,
+     1.0
+    ],
+    "strength": 0.4702,
+    "rgb_linear_times_strength": [
+     0.2779,
+     0.2077,
+     0.4702
+    ]
+   },
+   "crystal_core_emission": {
+    "color": [
+     0.8488,
+     0.7855,
+     1.0
+    ],
+    "strength": 0.7954,
+    "rgb_linear_times_strength": [
+     0.6751,
+     0.6248,
+     0.7954
+    ]
+   },
+   "fit_error_mean_per_255": {
+    "all": 11.08,
+    "sky": 4.19,
+    "floor": 23.89,
+    "crys": 22.2,
+    "core": 13.94,
+    "sea": 10.64,
+    "glow": 9.38,
+    "other": 14.38
+   },
+   "fit_error_v01_hints_standard": 76.36,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  }
+ },
+ "alternatives": {
+  "ACES 2.0 / None": {
+   "saturation": 1.2,
+   "vignette_a": 0.3,
+   "fit_error_mean_per_255": {
+    "t0000_morning": 9.98,
+    "t0090_day": 10.1,
+    "t0180_sunset": 17.24,
+    "t0300_night": 11.37
+   },
+   "per_time": {
+    "t0000_morning": {
+     "weights": {
+      "world": 0.4631,
+      "sun": 44.9951,
+      "glow": 1.4952,
+      "aemis": 0.0001,
+      "unlit": 1.9679,
+      "crysF": 94.6613,
+      "crysC": 0.0002,
+      "lamp": 0.0,
+      "bg": 0.513
+     },
+     "crystal_field_rgb": [
+      1.2289,
+      0.9923,
+      2.1216
+     ],
+     "crystal_core_rgb": [
+      2.8612,
+      2.5519,
+      3.645
+     ]
+    },
+    "t0090_day": {
+     "weights": {
+      "world": 1.8871,
+      "sun": 30.8138,
+      "glow": 1.3883,
+      "aemis": 0.0001,
+      "unlit": 1.4238,
+      "crysF": 0.5419,
+      "crysC": 0.0001,
+      "lamp": 0.0,
+      "bg": 1.1936
+     },
+     "crystal_field_rgb": [
+      1.8205,
+      0.3682,
+      10.5622
+     ],
+     "crystal_core_rgb": [
+      2.982,
+      2.6115,
+      3.7051
+     ]
+    },
+    "t0180_sunset": {
+     "weights": {
+      "world": 0.6952,
+      "sun": 54.2057,
+      "glow": 1.3925,
+      "aemis": 0.0001,
+      "unlit": 1.1855,
+      "crysF": 0.0002,
+      "crysC": 0.0061,
+      "lamp": 0.0,
+      "bg": 0.8873
+     },
+     "crystal_field_rgb": [
+      1.2873,
+      0.7848,
+      1.9562
+     ],
+     "crystal_core_rgb": [
+      3.0635,
+      2.5932,
+      3.7048
+     ]
+    },
+    "t0300_night": {
+     "weights": {
+      "world": 3.5141,
+      "sun": 0.8664,
+      "glow": 1.0798,
+      "aemis": 2.4588,
+      "unlit": 0.1597,
+      "crysF": 3.3771,
+      "crysC": 0.087,
+      "lamp": 350.4777,
+      "bg": 1.1538
+     },
+     "crystal_field_rgb": [
+      0.5835,
+      0.4033,
+      0.9845
+     ],
+     "crystal_core_rgb": [
+      1.6872,
+      1.5101,
+      2.1557
+     ]
+    }
+   }
+  },
+  "AgX / AgX - Medium High Contrast": {
+   "saturation": 1.2,
+   "vignette_a": 0.3,
+   "fit_error_mean_per_255": {
+    "t0000_morning": 9.66,
+    "t0090_day": 9.86,
+    "t0180_sunset": 17.78,
+    "t0300_night": 11.96
+   },
+   "per_time": {
+    "t0000_morning": {
+     "weights": {
+      "world": 0.2517,
+      "sun": 22.6828,
+      "glow": 0.7531,
+      "aemis": 0.5059,
+      "unlit": 1.0113,
+      "crysF": 0.356,
+      "crysC": 0.3078,
+      "lamp": 0.0,
+      "bg": 0.2703
+     },
+     "crystal_field_rgb": [
+      0.6696,
+      0.4637,
+      1.1116
+     ],
+     "crystal_core_rgb": [
+      1.5256,
+      1.3497,
+      1.7899
+     ]
+    },
+    "t0090_day": {
+     "weights": {
+      "world": 1.0407,
+      "sun": 15.592,
+      "glow": 0.7157,
+      "aemis": 0.0001,
+      "unlit": 0.7318,
+      "crysF": 15.4272,
+      "crysC": 35.1981,
+      "lamp": 0.0,
+      "bg": 0.6397
+     },
+     "crystal_field_rgb": [
+      0.6965,
+      0.4046,
+      1.009
+     ],
+     "crystal_core_rgb": [
+      1.5816,
+      1.3806,
+      1.8281
+     ]
+    },
+    "t0180_sunset": {
+     "weights": {
+      "world": 0.4128,
+      "sun": 31.5081,
+      "glow": 0.7146,
+      "aemis": 0.0001,
+      "unlit": 0.6194,
+      "crysF": 417.2766,
+      "crysC": 0.0002,
+      "lamp": 0.0,
+      "bg": 0.4937
+     },
+     "crystal_field_rgb": [
+      0.709,
+      0.34,
+      1.0562
+     ],
+     "crystal_core_rgb": [
+      1.6117,
+      1.3715,
+      1.8321
+     ]
+    },
+    "t0300_night": {
+     "weights": {
+      "world": 2.1071,
+      "sun": 0.483,
+      "glow": 0.5829,
+      "aemis": 1.4958,
+      "unlit": 0.1039,
+      "crysF": 381.995,
+      "crysC": 56.3428,
+      "lamp": 202.3445,
+      "bg": 0.6959
+     },
+     "crystal_field_rgb": [
+      0.3313,
+      0.2002,
+      0.5202
+     ],
+     "crystal_core_rgb": [
+      0.8923,
+      0.784,
+      1.0585
+     ]
+    }
+   }
+  }
+ }
+}

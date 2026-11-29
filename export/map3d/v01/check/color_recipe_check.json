@@ -1,0 +1,259 @@
+{
+ "note": "Blender 5.1（Eevee・800×450）で sky/color_recipe.json の手順どおりに組んで描いた画と、ゲームの見本の画（ref_game_* を 800×450 へ縮めた）の画素の差。差 = RGB の差の絶対値の平均 / 255（0 = 同じ）。類 = Blender の物の色の面で分けた（床・結晶ほか）。",
+ "recipe": {
+  "view_transform": "Filmic",
+  "look": "High Contrast",
+  "saturation": 1.1,
+  "vignette_a": 0.3
+ },
+ "per_time": {
+  "t0000_morning": {
+   "all": 9.68,
+   "by_class": {
+    "sky": 4.25,
+    "floor": 11.72,
+    "crys": 9.41,
+    "core": 9.46,
+    "sea": 13.62,
+    "glow": 2.36,
+    "other": 12.55
+   },
+   "recipe_vs_fit_prediction": 0.78,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0090_day": {
+   "all": 9.48,
+   "by_class": {
+    "sky": 2.39,
+    "floor": 22.76,
+    "crys": 9.99,
+    "core": 9.23,
+    "sea": 9.76,
+    "glow": 4.23,
+    "other": 13.33
+   },
+   "recipe_vs_fit_prediction": 0.72,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0180_sunset": {
+   "all": 16.78,
+   "by_class": {
+    "sky": 8.81,
+    "floor": 32.37,
+    "crys": 11.46,
+    "core": 9.45,
+    "sea": 18.78,
+    "glow": 4.66,
+    "other": 21.32
+   },
+   "recipe_vs_fit_prediction": 1.05,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  },
+  "t0300_night": {
+   "all": 11.18,
+   "by_class": {
+    "sky": 4.13,
+    "floor": 24.32,
+    "crys": 22.43,
+    "core": 13.96,
+    "sea": 10.49,
+    "glow": 9.2,
+    "other": 14.82
+   },
+   "recipe_vs_fit_prediction": 1.78,
+   "pixel_share": {
+    "sky": 0.338,
+    "floor": 0.107,
+    "crys": 0.008,
+    "core": 0.066,
+    "sea": 0.244,
+    "glow": 0.002,
+    "other": 0.236
+   }
+  }
+ },
+ "bloom_test": {
+  "none": {
+   "t0000_morning": 9.68,
+   "t0090_day": 9.48,
+   "t0180_sunset": 16.78
+  },
+  "bloom_soft": {
+   "t0000_morning": 10.13,
+   "t0090_day": 9.61,
+   "t0180_sunset": 17.04
+  },
+  "bloom_ue": {
+   "t0000_morning": 12.19,
+   "t0090_day": 10.16,
+   "t0180_sunset": 17.89
+  },
+  "note": "朝・昼・夕焼けで比べた（夜の Bloom の組は手順を直す前の版で描いたので比べに入れない）。設定 = sky/color_recipe.json の compositor.bloom_variants"
+ },
+ "alternatives_fit": {
+  "ACES 2.0 / None": {
+   "t0000_morning": 9.98,
+   "t0090_day": 10.1,
+   "t0180_sunset": 17.24,
+   "t0300_night": 11.37
+  },
+  "AgX / AgX - Medium High Contrast": {
+   "t0000_morning": 9.66,
+   "t0090_day": 9.86,
+   "t0180_sunset": 17.78,
+   "t0300_night": 11.96
+  }
+ },
+ "v01_hints_standard_fit": {
+  "t0000_morning": 36.25,
+  "t0090_day": 51.66,
+  "t0180_sunset": 34.63,
+  "t0300_night": 76.36
+ },
+ "crystals": {
+  "t0000_morning": {
+   "crys": {
+    "game_mean_srgb8": [
+     184.1,
+     173.8,
+     210.1
+    ],
+    "blender_mean_srgb8": [
+     184.6,
+     175.7,
+     211.2
+    ],
+    "mean_abs_diff_per_255": 9.41,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     217.0,
+     214.2,
+     224.2
+    ],
+    "blender_mean_srgb8": [
+     218.6,
+     215.5,
+     225.2
+    ],
+    "mean_abs_diff_per_255": 9.46,
+    "pixels": 119057
+   }
+  },
+  "t0090_day": {
+   "crys": {
+    "game_mean_srgb8": [
+     184.6,
+     165.1,
+     204.3
+    ],
+    "blender_mean_srgb8": [
+     184.2,
+     165.3,
+     204.3
+    ],
+    "mean_abs_diff_per_255": 9.99,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     218.1,
+     214.5,
+     224.1
+    ],
+    "blender_mean_srgb8": [
+     219.6,
+     215.7,
+     225.1
+    ],
+    "mean_abs_diff_per_255": 9.23,
+    "pixels": 119057
+   }
+  },
+  "t0180_sunset": {
+   "crys": {
+    "game_mean_srgb8": [
+     186.2,
+     156.7,
+     204.5
+    ],
+    "blender_mean_srgb8": [
+     186.3,
+     156.7,
+     204.7
+    ],
+    "mean_abs_diff_per_255": 11.46,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     218.8,
+     213.9,
+     223.6
+    ],
+    "blender_mean_srgb8": [
+     220.3,
+     215.3,
+     224.7
+    ],
+    "mean_abs_diff_per_255": 9.45,
+    "pixels": 119057
+   }
+  },
+  "t0300_night": {
+   "crys": {
+    "game_mean_srgb8": [
+     132.5,
+     113.6,
+     166.5
+    ],
+    "blender_mean_srgb8": [
+     136.4,
+     115.5,
+     171.8
+    ],
+    "mean_abs_diff_per_255": 22.43,
+    "pixels": 14375
+   },
+   "core": {
+    "game_mean_srgb8": [
+     197.4,
+     193.4,
+     206.5
+    ],
+    "blender_mean_srgb8": [
+     199.0,
+     194.7,
+     207.6
+    ],
+    "mean_abs_diff_per_255": 13.96,
+    "pixels": 119057
+   }
+  }
+ }
+}

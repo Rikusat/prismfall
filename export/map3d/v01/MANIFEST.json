@@ -1,19 +1,19 @@
 {
 "version": "v01",
-"files": 585,
-"bytes": 779892314,
+"files": 604,
+"bytes": 781622665,
 "max_file_bytes": 5155912,
 "limit_bytes": 5242880,
 "rows": [
 {
 "path": "NOTES_CC.md",
-"bytes": 10684,
-"sha256": "129a2037d7e8b636b28fd13d171e847fd049a644947025e61a5b7cd4e751fdff"
+"bytes": 12553,
+"sha256": "e5ff7a956dc3d79b54fefbe8e24a557ee01c47355b4dd51ab18b845617a87eda"
 },
 {
 "path": "README_MUSE.md",
-"bytes": 17395,
-"sha256": "72a71af3eabd98faf717d90ea59dcbd1cd927a88c7c5df3b2d0697604cf4b708"
+"bytes": 32656,
+"sha256": "cfe729dd56640df328f511feb2a50bbd12eeb45518419ff7aaf3949db5fdb5e0"
 },
 {
 "path": "check/camera_match.json",
@@ -59,6 +59,36 @@
 "path": "check/check_table.md",
 "bytes": 4262,
 "sha256": "b34b9a59346926d181f2e44801f7ffcc45bc026bd1eb541f8040360912449c20"
+},
+{
+"path": "check/color_recipe.md",
+"bytes": 2658,
+"sha256": "25702c12b2935d94ce0a710533192bd4022e88fe9a880da38a8301e3ec6280e2"
+},
+{
+"path": "check/color_recipe_check.json",
+"bytes": 5008,
+"sha256": "04d818b58d43d5fdd4467b7e9dd859105ee6a29b227386115003fa356508044c"
+},
+{
+"path": "check/color_recipe_t0000_morning.jpg",
+"bytes": 277263,
+"sha256": "65083f55847f2ac65a6db09de41f27acf692eb156456031d2220962c6bff8b2a"
+},
+{
+"path": "check/color_recipe_t0090_day.jpg",
+"bytes": 257218,
+"sha256": "48f180912e58d7acea46f08e40b8a1bbd6f056d6e4b89aa3ab9d8949314118aa"
+},
+{
+"path": "check/color_recipe_t0180_sunset.jpg",
+"bytes": 331400,
+"sha256": "cfb7d3a3dea76c8657a3de4d3232ab45d279396fae41fe64d77bca271050edbd"
+},
+{
+"path": "check/color_recipe_t0300_night.jpg",
+"bytes": 254580,
+"sha256": "a249664b1d6e09ca3e7278d1256adf08a74959874b796aef8255c2f394ed5413"
 },
 {
 "path": "check/compare_topdown.png",
@@ -139,6 +169,16 @@
 "path": "data/placements_L90_markers.json",
 "bytes": 10803,
 "sha256": "6db32cf9421a3f0b6e24de135cf833b07c20180fa354c3f5abaa8a2db3f9a385"
+},
+{
+"path": "materials/crystals_principled.json",
+"bytes": 5595,
+"sha256": "2d57cecdf81d77ba1b18ce2a37f6adc4ddfa5b3a3588df77f59faaf3cdcec3f8"
+},
+{
+"path": "materials/crystals_principled.md",
+"bytes": 4494,
+"sha256": "2a65011763e29b8f28a983ca95108507a2bd36b8e758407c822f9d0c41096af2"
 },
 {
 "path": "materials/graphs/MID_M_CCK_halo_b_CORE2_0.json",
@@ -2456,6 +2496,11 @@
 "sha256": "f921dcb80d2f41b805487d2731501a2a8ffa6f9cce24d1821007865a2d6dfead"
 },
 {
+"path": "sky/color_recipe.json",
+"bytes": 11937,
+"sha256": "98d044b43a2d08e6eb90fbebccb57b178569579fbd1a960875c0571baffaabfb"
+},
+{
 "path": "sky/ref_cameras.gltf",
 "bytes": 2333,
 "sha256": "71de7e81aa0c50ffe15b91b7c56e17b065b787902fee53020e65cb277914af51"
@@ -2736,9 +2781,19 @@
 "sha256": "a0e35914f9701908035deebd6a7c72550e9f67602dbf44dc39411d70a8c4d58c"
 },
 {
+"path": "sky/vignette_a030_1600x900.png",
+"bytes": 475974,
+"sha256": "8288424c151f8197884df4b07b55ee9a3f6c5a72c87748a7911170f9924ae8e4"
+},
+{
 "path": "tools/bl_cam_match.py",
 "bytes": 2443,
 "sha256": "92b2900052c78c79e9796f1d939f6207b6f654b894a2675a46ced761229f789c"
+},
+{
+"path": "tools/bl_color_test.py",
+"bytes": 11233,
+"sha256": "9d5b0c7cb5265fe192c94a291ee3e5e0c72c6ef0afa2a0fc026323281ad0d08a"
 },
 {
 "path": "tools/bl_equirect_test.py",
@@ -2749,6 +2804,16 @@
 "path": "tools/bl_import_test.py",
 "bytes": 1694,
 "sha256": "1318358b2ba40c82a0588d168247658fc16fbf78d8ece70360ba917efbe55cb7"
+},
+{
+"path": "tools/bl_recipe_test.py",
+"bytes": 10598,
+"sha256": "0b22b0670c8d7d4fb362fe09295948026b73b6d86bfa015ba6bd661e400b778a"
+},
+{
+"path": "tools/bl_vt_lut.py",
+"bytes": 3526,
+"sha256": "6bd0922a565e44d3df8fc2c101a061e78bf1c9d56d56581db022a11e18bb2e4a"
 },
 {
 "path": "tools/bridge_rig.py",
@@ -2766,9 +2831,29 @@
 "sha256": "afcf35c7f3ef8605dff1e6a6bb90e372813476745f9c86a522e2115b9768c6f5"
 },
 {
+"path": "tools/build_v01b.py",
+"bytes": 15789,
+"sha256": "0c973afa4338bfa8abcd09034cb12cc9956cc00b8ea2e9449f919135c64a0e57"
+},
+{
 "path": "tools/cam_match_check.py",
 "bytes": 2952,
 "sha256": "5edbd8bcf85923d880558430c654c9fe67dea8063b6aaeb0db734eff2987f88f"
+},
+{
+"path": "tools/compare_recipe.py",
+"bytes": 2283,
+"sha256": "3d170dde020b6bc229366645a9802b2f2f56f70cfac9cde3dd7e5a5c9d62bc14"
+},
+{
+"path": "tools/fit_blender.py",
+"bytes": 16145,
+"sha256": "954044013083c4f0f7971349f0a82842adc2d360f72675ba218a2346373d2a59"
+},
+{
+"path": "tools/fit_tone5.py",
+"bytes": 2144,
+"sha256": "8966af7c290781cce5a471d67c54cf086ca3db71ca49ebb6c55c5fd3bef4ae2a"
 },
 {
 "path": "tools/gltf_post.py",
@@ -2851,6 +2936,11 @@
 "sha256": "9e66756944ebe4d6356105e83fb67a26de641d2743e107723d7b2fbffbf661e3"
 },
 {
+"path": "tools/make_recipe.py",
+"bytes": 6118,
+"sha256": "5382c871c8833c52d4b811da08705ea8aa9c9226193d56e4fed9807637f933e7"
+},
+{
 "path": "tools/merge_scene.py",
 "bytes": 4937,
 "sha256": "77f647dd57890c87b1e30805c49e152a2b84209ea615b354e1c9fb411d020157"
@@ -2859,6 +2949,11 @@
 "path": "tools/post_textures.py",
 "bytes": 3994,
 "sha256": "d965ddc4f12b63eb0b6e76ae0a6e572232eacfdd8a361ecca6efc941aa08033d"
+},
+{
+"path": "tools/readme_v01b.py",
+"bytes": 19258,
+"sha256": "15ca7fd64ed2a0ab212433e4c3d5a8a6c08d56b6fa1234bb4b21c0e1820ba384"
 },
 {
 "path": "tools/ref_cameras.py",
