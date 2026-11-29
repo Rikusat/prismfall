@@ -1,0 +1,50 @@
+{
+ "note": "Blender（ref_cameras.json の数・sensor_fit HORIZONTAL）で描いた Workbench の輪郭 ↔ ゲームの本物の画（昼）の輪郭。800×450 で、ずらし ±12 画素の相関。best が (0, 0) = カメラの位置・向き・画角が合っている",
+ "views": {
+  "aerial_v3": {
+   "corr_at_0": 0.4427,
+   "best": {
+    "corr": 0.4427,
+    "dx_px_at_800": 0,
+    "dy_px_at_800": 0
+   },
+   "corr_median_shift_ge6px": 0.2108
+  },
+  "core_low": {
+   "corr_at_0": 0.4929,
+   "best": {
+    "corr": 0.4929,
+    "dx_px_at_800": 0,
+    "dy_px_at_800": 0
+   },
+   "corr_median_shift_ge6px": 0.2297
+  },
+  "halo_road_lookup": {
+   "corr_at_0": 0.3963,
+   "best": {
+    "corr": 0.3963,
+    "dx_px_at_800": 0,
+    "dy_px_at_800": 0
+   },
+   "corr_median_shift_ge6px": 0.0975
+  },
+  "island_aerial": {
+   "corr_at_0": 0.4167,
+   "best": {
+    "corr": 0.4167,
+    "dx_px_at_800": 0,
+    "dy_px_at_800": 0
+   },
+   "corr_median_shift_ge6px": 0.1577
+  },
+  "bridge_near": {
+   "corr_at_0": 0.7636,
+   "best": {
+    "corr": 0.7636,
+    "dx_px_at_800": 0,
+    "dy_px_at_800": 0
+   },
+   "corr_median_shift_ge6px": 0.3347
+  }
+ }
+}

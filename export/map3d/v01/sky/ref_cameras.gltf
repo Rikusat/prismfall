@@ -1,0 +1,148 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "X-GEAR map3d ref_cameras.py（見本の画のカメラ・v01b）"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "ref_cameras",
+   "nodes": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "REFCAM_aerial_v3",
+   "camera": 0,
+   "translation": [
+    -180.0,
+    150.0,
+    390.0
+   ],
+   "rotation": [
+    -0.1274813,
+    -0.2128983,
+    -0.0280286,
+    0.9683167
+   ]
+  },
+  {
+   "name": "REFCAM_core_low",
+   "camera": 1,
+   "translation": [
+    0.0,
+    12.0,
+    120.0
+   ],
+   "rotation": [
+    -0.026177,
+    0.0,
+    0.0,
+    0.9996573
+   ]
+  },
+  {
+   "name": "REFCAM_halo_road_lookup",
+   "camera": 2,
+   "translation": [
+    0.0,
+    1.8,
+    98.0
+   ],
+   "rotation": [
+    0.1305263,
+    0.0,
+    0.0,
+    0.9914449
+   ]
+  },
+  {
+   "name": "REFCAM_island_aerial",
+   "camera": 3,
+   "translation": [
+    0.0,
+    170.0,
+    260.0
+   ],
+   "rotation": [
+    -0.258819,
+    -0.0,
+    0.0,
+    0.9659258
+   ]
+  },
+  {
+   "name": "REFCAM_bridge_near",
+   "camera": 4,
+   "translation": [
+    118.0,
+    3.0,
+    160.0
+   ],
+   "rotation": [
+    0.2190164,
+    -0.3365539,
+    0.0807994,
+    0.912269
+   ]
+  }
+ ],
+ "cameras": [
+  {
+   "type": "perspective",
+   "name": "aerial_v3",
+   "perspective": {
+    "yfov": 0.814931328402727,
+    "aspectRatio": 1.7777777777777777,
+    "znear": 0.1,
+    "zfar": 20000.0
+   }
+  },
+  {
+   "type": "perspective",
+   "name": "core_low",
+   "perspective": {
+    "yfov": 0.7504158558301224,
+    "aspectRatio": 1.7777777777777777,
+    "znear": 0.1,
+    "zfar": 20000.0
+   }
+  },
+  {
+   "type": "perspective",
+   "name": "halo_road_lookup",
+   "perspective": {
+    "yfov": 0.814931328402727,
+    "aspectRatio": 1.7777777777777777,
+    "znear": 0.1,
+    "zfar": 20000.0
+   }
+  },
+  {
+   "type": "perspective",
+   "name": "island_aerial",
+   "perspective": {
+    "yfov": 0.814931328402727,
+    "aspectRatio": 1.7777777777777777,
+    "znear": 0.1,
+    "zfar": 20000.0
+   }
+  },
+  {
+   "type": "perspective",
+   "name": "bridge_near",
+   "perspective": {
+    "yfov": 0.814931328402727,
+    "aspectRatio": 1.7777777777777777,
+    "znear": 0.1,
+    "zfar": 20000.0
+   }
+  }
+ ]
+}

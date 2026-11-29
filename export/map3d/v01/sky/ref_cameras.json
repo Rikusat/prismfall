@@ -1,0 +1,511 @@
+{
+ "note": "見本の画（sky/<時刻>/ref_game_<名前>_<時刻>.png）を撮ったカメラ（v01b）。ゲームの本物の画（CameraActor + HighResShot・HUD なし・1600×900）。UE の数は UE の中で読んだカメラの部品の世界の変換。Blender の数 = 取り込んだ後の世界（盤面の m・x 東・y 北・z 上）で、カメラの sensor_fit = HORIZONTAL・sensor_width 36 mm・lens_mm を入れれば同じ画角。glTF = ref_cameras.gltf（カメラだけの glTF・Blender で取り込める）",
+ "fov_rule": "画は 16:9。UE のカメラの FOV の値 = 水平の画角（測った: 同じ位置と向きの撮る部品の画〔水平 75°〕とゲームの画が縮尺 1.0 で重なる）。縦の画角 = 2·atan(tan(水平/2)·9/16)",
+ "views": {
+  "aerial_v3": {
+   "note": "v01 の見本（配置ファイルの框 v3 = 南西の空中から島を見る）",
+   "images": {
+    "t0000_morning": "sky/t0000_morning/ref_game_aerial_v3_t0000_morning.png",
+    "t0090_day": "sky/t0090_day/ref_game_aerial_v3_t0090_day.png",
+    "t0180_sunset": "sky/t0180_sunset/ref_game_aerial_v3_t0180_sunset.png",
+    "t0300_night": "sky/t0300_night/ref_game_aerial_v3_t0300_night.png"
+   },
+   "image_px": [
+    1600,
+    900
+   ],
+   "aspect": 1.777778,
+   "hfov_deg": 75.0,
+   "vfov_deg": 46.6921,
+   "ue": {
+    "location_cm": [
+     -18000.0,
+     39000.0,
+     15000.0
+    ],
+    "rotation_pitch_yaw_roll_deg": [
+     -15.0,
+     -65.2,
+     -0.0
+    ],
+    "quat_xyzw": [
+     0.0703237,
+     0.1099621,
+     -0.5341615,
+     0.8352451
+    ],
+    "camera_fov_deg": 75.0,
+    "forward": [
+     0.40516,
+     -0.876846,
+     -0.258819
+    ],
+    "up": [
+     0.108562,
+     -0.23495,
+     0.965926
+    ],
+    "note": "CameraActor の CameraComponent（縦横の比の固定 なし・画 1600×900・HUD なし・HighResShot）"
+   },
+   "board_m": {
+    "location": [
+     -180.0,
+     -390.0,
+     150.0
+    ],
+    "yaw_deg": 65.2,
+    "pitch_deg": -15.0
+   },
+   "gltf": {
+    "translation_m": [
+     -180.0,
+     150.0,
+     390.0
+    ],
+    "rotation_xyzw": [
+     -0.1274813,
+     -0.2128983,
+     -0.0280286,
+     0.9683167
+    ],
+    "yfov_rad": 0.8149313,
+    "aspectRatio": 1.777778
+   },
+   "blender": {
+    "location_m": [
+     -180.0,
+     -390.0,
+     150.0
+    ],
+    "rotation_euler_xyz_deg": [
+     75.0,
+     -0.0,
+     -24.8
+    ],
+    "rotation_quaternion_wxyz": [
+     0.7748462,
+     0.5945604,
+     -0.1307226,
+     -0.170361
+    ],
+    "sensor_fit": "HORIZONTAL",
+    "sensor_width_mm": 36.0,
+    "lens_mm": 23.4581,
+    "angle_x_deg": 75.0,
+    "resolution": [
+     1600,
+     900
+    ],
+    "look_at_m": [
+     -139.484,
+     -302.315,
+     124.118
+    ]
+   }
+  },
+  "core_low": {
+   "note": "v01 の見本（南の道の上 12 m からコアと光の輪を見る）",
+   "images": {
+    "t0000_morning": "sky/t0000_morning/ref_game_core_low_t0000_morning.png",
+    "t0090_day": "sky/t0090_day/ref_game_core_low_t0090_day.png",
+    "t0180_sunset": "sky/t0180_sunset/ref_game_core_low_t0180_sunset.png",
+    "t0300_night": "sky/t0300_night/ref_game_core_low_t0300_night.png"
+   },
+   "image_px": [
+    1600,
+    900
+   ],
+   "aspect": 1.777778,
+   "hfov_deg": 70.0,
+   "vfov_deg": 42.9957,
+   "ue": {
+    "location_cm": [
+     0.0,
+     12000.0,
+     1200.0
+    ],
+    "rotation_pitch_yaw_roll_deg": [
+     -3.0,
+     -90.0,
+     -0.0
+    ],
+    "quat_xyzw": [
+     0.0185099,
+     0.0185099,
+     -0.7068645,
+     0.7068645
+    ],
+    "camera_fov_deg": 70.0,
+    "forward": [
+     -0.0,
+     -0.99863,
+     -0.052336
+    ],
+    "up": [
+     0.0,
+     -0.052336,
+     0.99863
+    ],
+    "note": "CameraActor の CameraComponent（縦横の比の固定 なし・画 1600×900・HUD なし・HighResShot）"
+   },
+   "board_m": {
+    "location": [
+     0.0,
+     -120.0,
+     12.0
+    ],
+    "yaw_deg": 90.0,
+    "pitch_deg": -3.0
+   },
+   "gltf": {
+    "translation_m": [
+     0.0,
+     12.0,
+     120.0
+    ],
+    "rotation_xyzw": [
+     -0.026177,
+     0.0,
+     0.0,
+     0.9996573
+    ],
+    "yfov_rad": 0.7504159,
+    "aspectRatio": 1.777778
+   },
+   "blender": {
+    "location_m": [
+     0.0,
+     -120.0,
+     12.0
+    ],
+    "rotation_euler_xyz_deg": [
+     87.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quaternion_wxyz": [
+     0.7253744,
+     0.6883546,
+     0.0,
+     0.0
+    ],
+    "sensor_fit": "HORIZONTAL",
+    "sensor_width_mm": 36.0,
+    "lens_mm": 25.7067,
+    "angle_x_deg": 70.0,
+    "resolution": [
+     1600,
+     900
+    ],
+    "look_at_m": [
+     -0.0,
+     -20.137,
+     6.766
+    ]
+   }
+  },
+  "halo_road_lookup": {
+   "note": "v01b: ハロー前の道の見上げ（南の道・ハローの輪から 20 m 外・目の高さ 1.8 m・15° 見上げる）",
+   "images": {
+    "t0000_morning": "sky/t0000_morning/ref_game_halo_road_lookup_t0000_morning.png",
+    "t0090_day": "sky/t0090_day/ref_game_halo_road_lookup_t0090_day.png",
+    "t0180_sunset": "sky/t0180_sunset/ref_game_halo_road_lookup_t0180_sunset.png",
+    "t0300_night": "sky/t0300_night/ref_game_halo_road_lookup_t0300_night.png"
+   },
+   "image_px": [
+    1600,
+    900
+   ],
+   "aspect": 1.777778,
+   "hfov_deg": 75.0,
+   "vfov_deg": 46.6921,
+   "ue": {
+    "location_cm": [
+     0.0,
+     9800.0,
+     180.0
+    ],
+    "rotation_pitch_yaw_roll_deg": [
+     15.0,
+     -90.0,
+     0.0
+    ],
+    "quat_xyzw": [
+     -0.092296,
+     -0.092296,
+     -0.7010574,
+     0.7010574
+    ],
+    "camera_fov_deg": 75.0,
+    "forward": [
+     -0.0,
+     -0.965926,
+     0.258819
+    ],
+    "up": [
+     0.0,
+     0.258819,
+     0.965926
+    ],
+    "note": "CameraActor の CameraComponent（縦横の比の固定 なし・画 1600×900・HUD なし・HighResShot）"
+   },
+   "board_m": {
+    "location": [
+     0.0,
+     -98.0,
+     1.8
+    ],
+    "yaw_deg": 90.0,
+    "pitch_deg": 15.0
+   },
+   "gltf": {
+    "translation_m": [
+     0.0,
+     1.8,
+     98.0
+    ],
+    "rotation_xyzw": [
+     0.1305263,
+     0.0,
+     0.0,
+     0.9914449
+    ],
+    "yfov_rad": 0.8149313,
+    "aspectRatio": 1.777778
+   },
+   "blender": {
+    "location_m": [
+     0.0,
+     -98.0,
+     1.8
+    ],
+    "rotation_euler_xyz_deg": [
+     105.0,
+     -0.0,
+     0.0
+    ],
+    "rotation_quaternion_wxyz": [
+     0.6087614,
+     0.7933534,
+     0.0,
+     0.0
+    ],
+    "sensor_fit": "HORIZONTAL",
+    "sensor_width_mm": 36.0,
+    "lens_mm": 23.4581,
+    "angle_x_deg": 75.0,
+    "resolution": [
+     1600,
+     900
+    ],
+    "look_at_m": [
+     -0.0,
+     -1.407,
+     27.682
+    ]
+   }
+  },
+  "island_aerial": {
+   "note": "v01b: 島の上空（南の上空 170 m から島の全体を 30° 見下ろす）",
+   "images": {
+    "t0000_morning": "sky/t0000_morning/ref_game_island_aerial_t0000_morning.png",
+    "t0090_day": "sky/t0090_day/ref_game_island_aerial_t0090_day.png",
+    "t0180_sunset": "sky/t0180_sunset/ref_game_island_aerial_t0180_sunset.png",
+    "t0300_night": "sky/t0300_night/ref_game_island_aerial_t0300_night.png"
+   },
+   "image_px": [
+    1600,
+    900
+   ],
+   "aspect": 1.777778,
+   "hfov_deg": 75.0,
+   "vfov_deg": 46.6921,
+   "ue": {
+    "location_cm": [
+     0.0,
+     26000.0,
+     17000.0
+    ],
+    "rotation_pitch_yaw_roll_deg": [
+     -30.0,
+     -90.0,
+     0.0
+    ],
+    "quat_xyzw": [
+     0.1830127,
+     0.1830127,
+     -0.6830127,
+     0.6830127
+    ],
+    "camera_fov_deg": 75.0,
+    "forward": [
+     0.0,
+     -0.866025,
+     -0.5
+    ],
+    "up": [
+     0.0,
+     -0.5,
+     0.866025
+    ],
+    "note": "CameraActor の CameraComponent（縦横の比の固定 なし・画 1600×900・HUD なし・HighResShot）"
+   },
+   "board_m": {
+    "location": [
+     0.0,
+     -260.0,
+     170.0
+    ],
+    "yaw_deg": 90.0,
+    "pitch_deg": -30.0
+   },
+   "gltf": {
+    "translation_m": [
+     0.0,
+     170.0,
+     260.0
+    ],
+    "rotation_xyzw": [
+     -0.258819,
+     -0.0,
+     0.0,
+     0.9659258
+    ],
+    "yfov_rad": 0.8149313,
+    "aspectRatio": 1.777778
+   },
+   "blender": {
+    "location_m": [
+     0.0,
+     -260.0,
+     170.0
+    ],
+    "rotation_euler_xyz_deg": [
+     60.0,
+     -0.0,
+     -0.0
+    ],
+    "rotation_quaternion_wxyz": [
+     0.8660254,
+     0.5,
+     -0.0,
+     -0.0
+    ],
+    "sensor_fit": "HORIZONTAL",
+    "sensor_width_mm": 36.0,
+    "lens_mm": 23.4581,
+    "angle_x_deg": 75.0,
+    "resolution": [
+     1600,
+     900
+    ],
+    "look_at_m": [
+     0.0,
+     -173.397,
+     120.0
+    ]
+   }
+  },
+  "bridge_near": {
+   "note": "v01b: 可動橋の近く（南東の外の輪の道から、立った SE の橋と塔を 27° 見上げる）",
+   "images": {
+    "t0000_morning": "sky/t0000_morning/ref_game_bridge_near_t0000_morning.png",
+    "t0090_day": "sky/t0090_day/ref_game_bridge_near_t0090_day.png",
+    "t0180_sunset": "sky/t0180_sunset/ref_game_bridge_near_t0180_sunset.png",
+    "t0300_night": "sky/t0300_night/ref_game_bridge_near_t0300_night.png"
+   },
+   "image_px": [
+    1600,
+    900
+   ],
+   "aspect": 1.777778,
+   "hfov_deg": 75.0,
+   "vfov_deg": 46.6921,
+   "ue": {
+    "location_cm": [
+     11800.0,
+     16000.0,
+     300.0
+    ],
+    "rotation_pitch_yaw_roll_deg": [
+     27.0,
+     -49.5,
+     0.0
+    ],
+    "quat_xyzw": [
+     -0.0977342,
+     -0.2120018,
+     -0.4070921,
+     0.8830511
+    ],
+    "camera_fov_deg": 75.0,
+    "forward": [
+     0.578663,
+     -0.677527,
+     0.45399
+    ],
+    "up": [
+     -0.294843,
+     0.345217,
+     0.891007
+    ],
+    "note": "CameraActor の CameraComponent（縦横の比の固定 なし・画 1600×900・HUD なし・HighResShot）"
+   },
+   "board_m": {
+    "location": [
+     118.0,
+     -160.0,
+     3.0
+    ],
+    "yaw_deg": 49.5,
+    "pitch_deg": 27.0
+   },
+   "gltf": {
+    "translation_m": [
+     118.0,
+     3.0,
+     160.0
+    ],
+    "rotation_xyzw": [
+     0.2190164,
+     -0.3365539,
+     0.0807994,
+     0.912269
+    ],
+    "yfov_rad": 0.8149313,
+    "aspectRatio": 1.777778
+   },
+   "blender": {
+    "location_m": [
+     118.0,
+     -160.0,
+     3.0
+    ],
+    "rotation_euler_xyz_deg": [
+     117.0,
+     0.0,
+     -40.5
+    ],
+    "rotation_quaternion_wxyz": [
+     0.4902036,
+     0.7999396,
+     -0.2951133,
+     -0.1808457
+    ],
+    "sensor_fit": "HORIZONTAL",
+    "sensor_width_mm": 36.0,
+    "lens_mm": 23.4581,
+    "angle_x_deg": 75.0,
+    "resolution": [
+     1600,
+     900
+    ],
+    "look_at_m": [
+     175.866,
+     -92.247,
+     48.399
+    ]
+   }
+  }
+ }
+}
