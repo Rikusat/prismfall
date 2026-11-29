@@ -1,0 +1,153 @@
+{
+ "note": "真上の正射影（UE の撮る部品・試合の中・空の時刻 = 昼 90 秒・霧と大気は切った）。画の上 = 北（盤面 +y）・右 = 東（盤面 +x）・中心 = コア（盤面 0, 0）",
+ "source": {
+  "rotation_ue": {
+   "pitch": -90.0,
+   "yaw": -90.0,
+   "roll": 0.0
+  },
+  "image_up": "北（盤面 +y・UE −Y）",
+  "image_right": "東（盤面 +x・UE +X）",
+  "center_board_m": [
+   0.0,
+   0.0
+  ],
+  "camera_z_m": 300.0,
+  "flags_off": [
+   "Fog",
+   "VolumetricFog",
+   "Atmosphere"
+  ],
+  "hidden": [
+   "StaticMeshActor_0"
+  ],
+  "sky_t_sec": 90,
+  "frames": {
+   "top_basecolor_500m.png": {
+    "px": 4096,
+    "width_m": 500.0
+   },
+   "top_game_500m.png": {
+    "px": 2048,
+    "width_m": 500.0
+   },
+   "top_game_1800m.png": {
+    "px": 2048,
+    "width_m": 1800.0
+   }
+  }
+ },
+ "images": {
+  "top_basecolor_500m.png": {
+   "split": 2,
+   "tiles": [
+    {
+     "file": "topdown/top_basecolor_500m_r0_c0.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": -250.0,
+      "x_max": 0.0,
+      "y_min": 0.0,
+      "y_max": 250.0
+     },
+     "m_per_px": 0.12207,
+     "bytes": 2413545
+    },
+    {
+     "file": "topdown/top_basecolor_500m_r0_c1.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": 0.0,
+      "x_max": 250.0,
+      "y_min": 0.0,
+      "y_max": 250.0
+     },
+     "m_per_px": 0.12207,
+     "bytes": 2476972
+    },
+    {
+     "file": "topdown/top_basecolor_500m_r1_c0.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": -250.0,
+      "x_max": 0.0,
+      "y_min": -250.0,
+      "y_max": 0.0
+     },
+     "m_per_px": 0.12207,
+     "bytes": 2460051
+    },
+    {
+     "file": "topdown/top_basecolor_500m_r1_c1.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": 0.0,
+      "x_max": 250.0,
+      "y_min": -250.0,
+      "y_max": 0.0
+     },
+     "m_per_px": 0.12207,
+     "bytes": 2425003
+    }
+   ],
+   "width_m": 500.0,
+   "source_px": 4096
+  },
+  "top_game_500m.png": {
+   "split": 1,
+   "tiles": [
+    {
+     "file": "topdown/top_game_500m.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": -250.0,
+      "x_max": 250.0,
+      "y_min": -250.0,
+      "y_max": 250.0
+     },
+     "m_per_px": 0.24414,
+     "bytes": 4809960
+    }
+   ],
+   "width_m": 500.0,
+   "source_px": 2048
+  },
+  "top_game_1800m.png": {
+   "split": 1,
+   "tiles": [
+    {
+     "file": "topdown/top_game_1800m.png",
+     "px": [
+      2048,
+      2048
+     ],
+     "board_m": {
+      "x_min": -900.0,
+      "x_max": 900.0,
+      "y_min": -900.0,
+      "y_max": 900.0
+     },
+     "m_per_px": 0.87891,
+     "bytes": 3254405
+    }
+   ],
+   "width_m": 1800.0,
+   "source_px": 2048
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "t0000_morning": {
+  "clouds_rel_diff": 0.16103,
+  "cloud_cover_mean": 0.2498,
+  "sun_check": {
+   "brightest_px": [
+    1,
+    296
+   ],
+   "brightest_dir_ue": [
+    -0.7893,
+    -0.0036,
+    0.614
+   ],
+   "sun_dir_ue": [
+    -0.788,
+    -0.0,
+    0.6157
+   ],
+   "angle_err_deg": 0.24,
+   "sun_elevation_deg": 38.0
+  },
+  "files": {
+   "clouds_t0000_morning_look.png": 1375399,
+   "clouds_t0000_morning_premult.exr": 1706341,
+   "sky_t0000_morning.exr": 1769648,
+   "sky_t0000_morning_look.png": 1074514,
+   "sky_t0000_morning_noclouds.exr": 1002410
+  }
+ },
+ "t0090_day": {
+  "clouds_rel_diff": 0.0,
+  "sun_check": {
+   "brightest_px": [
+    0,
+    385
+   ],
+   "brightest_dir_ue": [
+    -0.9256,
+    -0.0014,
+    0.3784
+   ],
+   "sun_dir_ue": [
+    -0.9272,
+    -0.0,
+    0.3746
+   ],
+   "angle_err_deg": 0.25,
+   "sun_elevation_deg": 22.0
+  },
+  "files": {
+   "sky_t0090_day.exr": 982619,
+   "sky_t0090_day_look.png": 951908
+  }
+ },
+ "t0180_sunset": {
+  "clouds_rel_diff": 0.15615,
+  "cloud_cover_mean": 0.2268,
+  "sun_check": {
+   "brightest_px": [
+    2046,
+    421
+   ],
+   "brightest_dir_ue": [
+    -0.9617,
+    0.0044,
+    0.2741
+   ],
+   "sun_dir_ue": [
+    -0.9613,
+    -0.0,
+    0.2756
+   ],
+   "angle_err_deg": 0.27,
+   "sun_elevation_deg": 16.0
+  },
+  "files": {
+   "clouds_t0180_sunset_look.png": 1566292,
+   "clouds_t0180_sunset_premult.exr": 1760445,
+   "sky_t0180_sunset.exr": 1868632,
+   "sky_t0180_sunset_look.png": 1315085,
+   "sky_t0180_sunset_noclouds.exr": 1060444
+  }
+ },
+ "t0300_night": {
+  "clouds_rel_diff": 0.0,
+  "sun_check": {
+   "brightest_px": [
+    0,
+    512
+   ],
+   "brightest_dir_ue": [
+    -1.0,
+    -0.0015,
+    -0.0015
+   ],
+   "sun_dir_ue": [
+    -0.9781,
+    -0.0,
+    0.2079
+   ],
+   "angle_err_deg": 12.09,
+   "sun_elevation_deg": 12.0
+  },
+  "files": {
+   "sky_t0300_night.exr": 862843,
+   "sky_t0300_night_look.png": 796700
+  }
+ }
+}
