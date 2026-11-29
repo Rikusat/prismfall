@@ -1,0 +1,196 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MARK2.M_CCK_halo_b_MARK2",
+ "name": "M_CCK_halo_b_MARK2",
+ "layers": [
+  "markers"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_MARK2",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_MARK2.M_CCK_halo_b_MARK2",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 14,
+  "const_colors": [
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   [
+    1.936,
+    1.98,
+    2.068,
+    1.0
+   ],
+   [
+    2.9,
+    2.9,
+    2.9,
+    1.0
+   ],
+   [
+    0.21,
+    0.165,
+    0.3,
+    1.0
+   ]
+  ],
+  "const_scalars": [
+   0.0,
+   0.4,
+   0.6
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.EmisK",
+   "MPC_XGearCCKit.LBLineK"
+  ],
+  "depends": [
+   "視線（CameraVector / Fresnel）"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Constant3Vector",
+   "Constant": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "MaterialExpressionConstant3Vector_0"
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_1"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_2"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.6,
+   "id": "MaterialExpressionConstant_0"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_2",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_1",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_0",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             1.936,
+             1.98,
+             2.068,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_1"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "EmisK",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "LinearInterpolate",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "ConstAlpha": 0.5,
+         "id": "MaterialExpressionLinearInterpolate_0",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             2.9,
+             2.9,
+             2.9,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_2"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             0.21,
+             0.165,
+             0.3,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_3"
+           }
+          },
+          {
+           "pin": "Alpha",
+           "src": {
+            "cls": "Fresnel",
+            "Exponent": 0.6,
+            "BaseReflectFraction": 0.0,
+            "id": "MaterialExpressionFresnel_0"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "CollectionParameter",
+      "ParameterName": "LBLineK",
+      "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+      "Group": "None",
+      "SortPriority": 32,
+      "id": "MaterialExpressionCollectionParameter_1"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,2645 @@
+{
+ "note": "点光源 40（UE の生の数）。glTF = scene/L10_lights（KHR_lights_punctual・夜の値で書き出した）。時刻ごとの強さ = by_time（UE の単位 = intensity_units）。ランタンの灯 8 は試合の 3:45 ごろ点き始め 4:15 で点き切る（sky/sky_flow_samples.json の point_lights）。太陽・空の光は sky/<時刻>/look_values.json",
+ "lights": [
+  {
+   "name": "PointLight_0",
+   "gltf_node": "CCK_LBROOT_00",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -21050.6,
+    19047.5,
+    -2290.525
+   ],
+   "loc_blender_m": [
+    -210.506,
+    -190.475,
+    -22.905
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 607.6982,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_1",
+   "gltf_node": "CCK_LBROOT_01",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -21050.6,
+    -19047.5,
+    -2290.525
+   ],
+   "loc_blender_m": [
+    -210.506,
+    190.475,
+    -22.905
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 607.6982,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_2",
+   "gltf_node": "CCK_LBROOT_02",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    21050.6,
+    19047.5,
+    -2290.525
+   ],
+   "loc_blender_m": [
+    210.506,
+    -190.475,
+    -22.905
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 607.6982,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_3",
+   "gltf_node": "CCK_LBROOT_03",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    21050.6,
+    -19047.5,
+    -2290.525
+   ],
+   "loc_blender_m": [
+    210.506,
+    190.475,
+    -22.905
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 759.6227,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 607.6982,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 5716.7002,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_4",
+   "gltf_node": "CCK_LBROOT_04",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -11272.3,
+    22923.3,
+    -2410.785
+   ],
+   "loc_blender_m": [
+    -112.723,
+    -229.233,
+    -24.108
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 457.6117,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_5",
+   "gltf_node": "CCK_LBROOT_05",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -11272.3,
+    -22923.3,
+    -2410.785
+   ],
+   "loc_blender_m": [
+    -112.723,
+    229.233,
+    -24.108
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 457.6117,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_6",
+   "gltf_node": "CCK_LBROOT_06",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    11272.3,
+    22923.3,
+    -2410.785
+   ],
+   "loc_blender_m": [
+    112.723,
+    -229.233,
+    -24.108
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 457.6117,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_7",
+   "gltf_node": "CCK_LBROOT_07",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    11272.3,
+    -22923.3,
+    -2410.785
+   ],
+   "loc_blender_m": [
+    112.723,
+    229.233,
+    -24.108
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 572.0146,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 457.6117,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4960.7798,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_8",
+   "gltf_node": "CCK_LBROOT_08",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7922.5,
+    24321.6,
+    -2428.6
+   ],
+   "loc_blender_m": [
+    -79.225,
+    -243.216,
+    -24.286
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 437.1855,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_9",
+   "gltf_node": "CCK_LBROOT_09",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7922.5,
+    -24321.6,
+    -2428.6
+   ],
+   "loc_blender_m": [
+    -79.225,
+    243.216,
+    -24.286
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 437.1855,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_10",
+   "gltf_node": "CCK_LBROOT_10",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    7922.5,
+    24321.6,
+    -2428.6
+   ],
+   "loc_blender_m": [
+    79.225,
+    -243.216,
+    -24.286
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 437.1855,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_11",
+   "gltf_node": "CCK_LBROOT_11",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    7922.5,
+    -24321.6,
+    -2428.6
+   ],
+   "loc_blender_m": [
+    79.225,
+    243.216,
+    -24.286
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 546.4818,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 437.1855,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4848.7998,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_12",
+   "gltf_node": "CCK_LBROOT_12",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7200.0,
+    15000.0,
+    -665.0
+   ],
+   "loc_blender_m": [
+    -72.0,
+    -150.0,
+    -6.65
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 396.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_13",
+   "gltf_node": "CCK_LBROOT_13",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7200.0,
+    -15000.0,
+    -665.0
+   ],
+   "loc_blender_m": [
+    -72.0,
+    150.0,
+    -6.65
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 396.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_14",
+   "gltf_node": "CCK_LBROOT_14",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    7200.0,
+    15000.0,
+    -665.0
+   ],
+   "loc_blender_m": [
+    72.0,
+    -150.0,
+    -6.65
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 396.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_15",
+   "gltf_node": "CCK_LBROOT_15",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    7200.0,
+    -15000.0,
+    -665.0
+   ],
+   "loc_blender_m": [
+    72.0,
+    150.0,
+    -6.65
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 496.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 396.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4620.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_16",
+   "gltf_node": "CCK_LBROOT_16",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -9800.0,
+    12200.0,
+    -700.0
+   ],
+   "loc_blender_m": [
+    -98.0,
+    -122.0,
+    -7.0
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 360.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_17",
+   "gltf_node": "CCK_LBROOT_17",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -9800.0,
+    -12200.0,
+    -700.0
+   ],
+   "loc_blender_m": [
+    -98.0,
+    122.0,
+    -7.0
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 360.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_18",
+   "gltf_node": "CCK_LBROOT_18",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    9800.0,
+    12200.0,
+    -700.0
+   ],
+   "loc_blender_m": [
+    98.0,
+    -122.0,
+    -7.0
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 360.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_19",
+   "gltf_node": "CCK_LBROOT_19",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    9800.0,
+    -12200.0,
+    -700.0
+   ],
+   "loc_blender_m": [
+    98.0,
+    122.0,
+    -7.0
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 450.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 360.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4400.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_20",
+   "gltf_node": "CCK_LBROOT_20",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -8637.8,
+    9736.1,
+    -735.0
+   ],
+   "loc_blender_m": [
+    -86.378,
+    -97.361,
+    -7.35
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 324.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_21",
+   "gltf_node": "CCK_LBROOT_21",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -8637.8,
+    -9736.1,
+    -735.0
+   ],
+   "loc_blender_m": [
+    -86.378,
+    97.361,
+    -7.35
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 324.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_22",
+   "gltf_node": "CCK_LBROOT_22",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    8637.8,
+    9736.1,
+    -735.0
+   ],
+   "loc_blender_m": [
+    86.378,
+    -97.361,
+    -7.35
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 324.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_23",
+   "gltf_node": "CCK_LBROOT_23",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    8637.8,
+    -9736.1,
+    -735.0
+   ],
+   "loc_blender_m": [
+    86.378,
+    97.361,
+    -7.35
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 406.125,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 324.9,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 4180.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_24",
+   "gltf_node": "CCK_LBROOT_24",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7083.9,
+    11290.0,
+    -770.0
+   ],
+   "loc_blender_m": [
+    -70.839,
+    -112.9,
+    -7.7
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 291.6,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_25",
+   "gltf_node": "CCK_LBROOT_25",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -7083.9,
+    -11290.0,
+    -770.0
+   ],
+   "loc_blender_m": [
+    -70.839,
+    112.9,
+    -7.7
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 291.6,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_26",
+   "gltf_node": "CCK_LBROOT_26",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -5200.0,
+    17800.0,
+    -770.0
+   ],
+   "loc_blender_m": [
+    -52.0,
+    -178.0,
+    -7.7
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 291.6,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_27",
+   "gltf_node": "CCK_LBROOT_27",
+   "kind": "CCK_LB_ROOTLIGHT",
+   "kind_ja": "結晶の根元の藤色の光",
+   "loc_ue_cm": [
+    -5200.0,
+    -17800.0,
+    -770.0
+   ],
+   "loc_blender_m": [
+    -52.0,
+    178.0,
+    -7.7
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 364.5,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 291.6,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      150,
+      110,
+      255,
+      255
+     ],
+     "radius_cm": 3960.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_28",
+   "gltf_node": "CCK_LANTERNLIGHT_00",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    4138.31,
+    -6428.94,
+    868.49
+   ],
+   "loc_blender_m": [
+    41.383,
+    64.289,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_29",
+   "gltf_node": "CCK_LANTERNLIGHT_01",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    212.84,
+    -7975.34,
+    868.49
+   ],
+   "loc_blender_m": [
+    2.128,
+    79.753,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_30",
+   "gltf_node": "CCK_LANTERNLIGHT_02",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    -4138.2,
+    -6428.78,
+    868.49
+   ],
+   "loc_blender_m": [
+    -41.382,
+    64.288,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_31",
+   "gltf_node": "CCK_LANTERNLIGHT_03",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    -7965.09,
+    458.91,
+    868.49
+   ],
+   "loc_blender_m": [
+    -79.651,
+    -4.589,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_32",
+   "gltf_node": "CCK_LANTERNLIGHT_04",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    -4138.31,
+    6428.94,
+    868.49
+   ],
+   "loc_blender_m": [
+    -41.383,
+    -64.289,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_33",
+   "gltf_node": "CCK_LANTERNLIGHT_05",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    -212.84,
+    7975.34,
+    868.49
+   ],
+   "loc_blender_m": [
+    -2.128,
+    -79.753,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_34",
+   "gltf_node": "CCK_LANTERNLIGHT_06",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    4138.2,
+    6428.78,
+    868.49
+   ],
+   "loc_blender_m": [
+    41.382,
+    -64.288,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_35",
+   "gltf_node": "CCK_LANTERNLIGHT_07",
+   "kind": "CCK_LANTERN_LIGHT",
+   "kind_ja": "琥珀のランタンの灯（夜に点く）",
+   "loc_ue_cm": [
+    7965.09,
+    -458.91,
+    868.49
+   ],
+   "loc_blender_m": [
+    79.651,
+    4.589,
+    8.685
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0090_day": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0180_sunset": {
+     "intensity": 0.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": false
+    },
+    "t0300_night": {
+     "intensity": 260.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      255,
+      176,
+      92,
+      255
+     ],
+     "radius_cm": 1500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_36",
+   "gltf_node": "CCK_LBCORE_0",
+   "kind": "CCK_LB_CORELIGHT",
+   "kind_ja": "コアの白い光",
+   "loc_ue_cm": [
+    3000.0,
+    0.0,
+    810.0
+   ],
+   "loc_blender_m": [
+    30.0,
+    -0.0,
+    8.1
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 4500.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_37",
+   "gltf_node": "CCK_LBCORE_1",
+   "kind": "CCK_LB_CORELIGHT",
+   "kind_ja": "コアの白い光",
+   "loc_ue_cm": [
+    -3000.0,
+    0.0,
+    810.0
+   ],
+   "loc_blender_m": [
+    -30.0,
+    -0.0,
+    8.1
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 4500.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_38",
+   "gltf_node": "CCK_LBCORE_2",
+   "kind": "CCK_LB_CORELIGHT",
+   "kind_ja": "コアの白い光",
+   "loc_ue_cm": [
+    0.0,
+    -3000.0,
+    810.0
+   ],
+   "loc_blender_m": [
+    0.0,
+    30.0,
+    8.1
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 4500.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    }
+   }
+  },
+  {
+   "name": "PointLight_39",
+   "gltf_node": "CCK_LBCORE_3",
+   "kind": "CCK_LB_CORELIGHT",
+   "kind_ja": "コアの白い光",
+   "loc_ue_cm": [
+    0.0,
+    3000.0,
+    810.0
+   ],
+   "loc_blender_m": [
+    0.0,
+    -30.0,
+    8.1
+   ],
+   "by_time": {
+    "t0000_morning": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0090_day": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0180_sunset": {
+     "intensity": 10000.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    },
+    "t0300_night": {
+     "intensity": 4500.0,
+     "units": "<LightUnits.CANDELAS: 1>",
+     "color_srgb8": [
+      241,
+      243,
+      248,
+      255
+     ],
+     "radius_cm": 7500.0,
+     "visible": true
+    }
+   }
+  }
+ ]
+}

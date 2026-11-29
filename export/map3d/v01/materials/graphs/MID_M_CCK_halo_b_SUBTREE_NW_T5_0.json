@@ -1,0 +1,1498 @@
+{
+ "path": "/Game/XGear/Maps/XGear_CCK_HaloB.XGear_CCK_HaloB:PersistentLevel.XGearCCBoardView_0.MID_M_CCK_halo_b_SUBTREE_NW_T5_0",
+ "name": "MID_M_CCK_halo_b_SUBTREE_NW_T5_0",
+ "layers": [
+  "crystals"
+ ],
+ "info": {
+  "cls": "MaterialInstanceDynamic",
+  "name": "MID_M_CCK_halo_b_SUBTREE_NW_T5_0",
+  "parent": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SUBTREE_NW_T5.M_CCK_halo_b_SUBTREE_NW_T5",
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_SUBTREE_NW_T5.M_CCK_halo_b_SUBTREE_NW_T5",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "scalars": {
+   "State": 0.0,
+   "PulseHold": -1.0,
+   "GlowOn": 1.0,
+   "GlowSite": -1.0,
+   "GlowHold": 0.0,
+   "GlowWobbleF": 0.2778,
+   "GlowTip": 1.6,
+   "HeartRad": 21.9903
+  },
+  "vectors": {
+   "GlowMid": [
+    0.936,
+    0.957,
+    1.0,
+    1.0
+   ],
+   "GlowA": [
+    0.936,
+    0.957,
+    1.0,
+    1.0
+   ],
+   "GlowB": [
+    0.936,
+    0.957,
+    1.0,
+    1.0
+   ],
+   "GlowPar": [
+    1.15,
+    0.0,
+    0.8,
+    1.0
+   ],
+   "HeartPos": [
+    -12652.2988,
+    -10269.7598,
+    1248.8202,
+    1.0
+   ]
+  }
+ },
+ "used_textures": [
+  "ERR TypeError(\"MaterialEditingLibrary: Failed to convert parameter 'material' when calling function 'MaterialEditingLibrary.GetUsedTextures' on 'Default__MaterialEditingLibrary'\\n  TypeError: NativizeProperty: Cannot nativize 'MaterialInstanceDynamic' as 'Material' (ObjectProperty)\\n    TypeError: NativizeObject: Cannot nativize 'MaterialInstanceDynamic' as 'Object' (allowed Class type: 'Material')\")"
+ ],
+ "summary": {
+  "nodes": 122,
+  "const_colors": [
+   [
+    0.02,
+    0.015,
+    0.035,
+    1.0
+   ],
+   [
+    0.88,
+    0.9,
+    0.94,
+    1.0
+   ],
+   [
+    0.1,
+    0.35,
+    1.0,
+    1.0
+   ],
+   [
+    1.0,
+    0.1,
+    0.25,
+    1.0
+   ],
+   [
+    0.05,
+    1.0,
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "const_scalars": [
+   0.0,
+   0.0,
+   0.6,
+   0.5,
+   0.5,
+   1000.0,
+   1.0,
+   2.0,
+   2.0,
+   -1.0,
+   0.0,
+   1.0,
+   2.0,
+   0.5,
+   0.5,
+   0.5,
+   0.3,
+   2.5,
+   3.0,
+   2.0,
+   1000.0,
+   1.0,
+   3.0
+  ],
+  "hlsl": [
+   {
+    "desc": "GemSolve",
+    "inputs": null,
+    "chars": 10962
+   },
+   {
+    "desc": "GlowMixSel",
+    "inputs": null,
+    "chars": 129
+   }
+  ],
+  "depends": [
+   "UV",
+   "位置（WorldPosition）",
+   "時間（Time / Panner）",
+   "視線（CameraVector / Fresnel）"
+  ],
+  "params": {
+   "GlowA": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "GlowMid": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "GlowWobbleF": 0.4167,
+   "GlowHold": -1.0,
+   "GlowSite": -1.0,
+   "GlowB": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "GlowOn": 0.0,
+   "GlowPar": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "GlowTip": 1.0,
+   "HeartPos": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "HeartRad": 0.0,
+   "State": 0.0,
+   "PulseHold": -1.0
+  },
+  "mpc": [
+   "MPC_XGearCCKit.EmisK",
+   "MPC_XGearCCKit.GemHi",
+   "MPC_XGearCCKit.GemLo",
+   "MPC_XGearCCKit.GemLo2",
+   "MPC_XGearCCKit.GemLo3",
+   "MPC_XGearCCKit.GemPar",
+   "MPC_XGearCCKit.GemPar2",
+   "MPC_XGearCCKit.GemSunCol",
+   "MPC_XGearCCKit.GemSunDir",
+   "MPC_XGearCCKit.GlowMix"
+  ],
+  "textures": [
+   "/Game/XGear/CC/Kit/halo_b/_CRYSTAB/CRYSTAB.CRYSTAB"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Constant3Vector",
+   "Constant": [
+    0.02,
+    0.015,
+    0.035,
+    1.0
+   ],
+   "id": "MaterialExpressionConstant3Vector_3"
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_22"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_21"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.6,
+   "id": "MaterialExpressionConstant_20"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_16",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Custom",
+      "Code": "\nstruct FGem\n{\n    float h3(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }\n    float vn(float3 p)\n    {\n        float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        float a = h3(i), b = h3(i + float3(1, 0, 0)), c = h3(i + float3(0, 1, 0)), d = h3(i + float3(1, 1, 0));\n        float e = h3(i + float3(0, 0, 1)), g = h3(i + float3(1, 0, 1)), h = h3(i + float3(0, 1, 1)), k = h3(i + float3(1, 1, 1));\n        return lerp(lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y), lerp(lerp(e, g, f.x), lerp(h, k, f.x), f.y), f.z);\n    }\n    float lb(float3 d, float3 dir, float deg)\n    {\n        float q = acos(clamp(dot(d, dir), -1.0, 1.0)) * 57.29578 / deg;\n        return exp(-q * q);\n    }\n    float3 env(float3 d, float3 sd, float3 sc, float k)\n    {\n        if (k < 0.5) { return float3(0.62, 0.52, 0.80); }\n        float z = d.z;\n        float3 sky = (z < 0.14) ? lerp(float3(1.35, 0.86, 1.02), float3(0.42, 0.30, 0.70), saturate(z / 0.14))\n                                : lerp(float3(0.42, 0.30, 0.70), float3(0.055, 0.04, 0.17), pow(saturate((z - 0.14) / 0.5), 0.7));\n        float3 low = lerp(float3(0.50, 0.42, 0.74), float3(0.028, 0.022, 0.065), saturate(-z / 0.10));\n        float3 col = (z >= 0.0) ? sky : low;\n        col += sc * (70.0 * lb(d, sd, 2.6) + 5.0 * lb(d, sd, 15.0));\n        float3 dm = float3(d.x, abs(d.y), d.z);\n        col += float3(0.45, 1.25, 1.9) * (2.4 * lb(dm, float3(0.8548, 0.3520, 0.3821), 10.0));\n        col += float3(1.1, 0.75, 1.9) * (2.0 * lb(dm, float3(0.1466, 0.5374, 0.8305), 9.0));\n        col += float3(1.9, 0.6, 1.5) * (1.8 * lb(dm, float3(-0.4659, 0.8282, 0.3106), 8.0));\n        return col;\n    }\n};\nFGem G;\nfloat3 Rel = -float3(UV0.x, UV0.y, UV1.x);\nint row = (int)floor(UV1.y + 0.5);\nfloat dbg = Par.w;\nif (dbg > 1.5) { row += 1; }\nfloat3 V = normalize(float3(-CamV.x, CamV.y, -CamV.z));\nfloat3 sd = normalize(SunDir.xyz);\nfloat3 sc = SunCol.xyz;\nfloat kEnv = Par.z;\nfloat4 i16 = Tab.Load(int3(16, row, 0));\nfloat4 i17 = Tab.Load(int3(17, row, 0));\nfloat4 i18 = Tab.Load(int3(18, row, 0));\nint np = (int)(i18.x * 16.0 + 0.5);\nint ns = (int)(i18.y * 16.0 + 0.5);\nfloat3 ax = normalize(i16.xyz * 2.0 - 1.0);\nfloat s = max(i16.w * 8.0, 0.01);\nfloat L = max(i17.x * 64.0, 0.01);\nfloat seed = i17.y * 255.0;\nfloat rich = (Lo2.z >= 0.0) ? saturate(Lo2.z) : i18.w;\nfloat kDens = lerp(Lo.x, Hi.x, rich);\nfloat kLayer = lerp(Lo.y, Hi.y, rich);\nfloat kSat = lerp(Lo.z, Hi.z, rich);\nfloat kMilk = lerp(Lo.w, Hi.w, rich);\nfloat kGloss = lerp(Lo2.x, 1.0, rich);\nfloat kGlit = lerp(Lo2.y, 1.0, rich);\nfloat kScat = Lo3.x;\nfloat3 FlatC = float3(0.62, 0.52, 0.80);\nfloat pw = length(fwidth(Rel));\nfloat zl = dot(Rel, ax) / s;\nfloat fzl = fwidth(zl);\nfloat4 Pl[16];\nfloat d1 = 1e9; float d2 = 1e9; int j1 = 0; int j2 = 0;\nfor (int i = 0; i < 16; i++)\n{\n    float4 t = Tab.Load(int3(i, row, 0));\n    float3 n = normalize(t.xyz * 2.0 - 1.0);\n    Pl[i] = float4(n, t.w * 64.0);\n    if (i < np)\n    {\n        float dist = abs(Pl[i].w - dot(n, Rel));\n        if (dist < d1) { d2 = d1; j2 = j1; d1 = dist; j1 = i; }\n        else if (dist < d2) { d2 = dist; j2 = i; }\n    }\n}\nif (dbg > 0.5) { return float3(saturate(d1 / 0.02), (np >= 7 && np <= 16) ? 0.0 : 1.0, 0.25); }\nfloat3 n0 = Pl[j1].xyz;\nfloat3 Nf = n0;\nfloat wgt = 0.0;\nif (Par2.z > 0.5)\n{\n    if (j1 < ns)\n    {\n        float ph = seed * 0.37;\n        float lam = 0.21;\n        float fade = saturate(1.0 - fzl / (0.5 * lam));\n        float gn = 0.35 + 0.65 * abs(sin(j1 * 2.399 + ph));\n        float w = (0.012 * sin(6.28318 * zl / lam + ph) + 0.009 * sin(6.28318 * zl / (lam * 2.3) + 1.7 * ph)) * gn * fade;\n        Nf = normalize(n0 + w * ax);\n    }\n    float bw = 0.045 * s;\n    wgt = saturate(1.0 - d2 / max(bw, pw)) * 0.5 * sqrt(saturate(bw / max(pw, 1e-4)));\n    Nf = normalize(Nf + wgt * Pl[j2].xyz);\n}\nfloat cosv = saturate(-dot(V, Nf));\nfloat F0 = 0.0465;\nfloat Fr = F0 + (1.0 - F0) * pow(1.0 - cosv, 5.0);\nfloat3 col = Fr * lerp(FlatC, G.env(V + 2.0 * cosv * Nf, sd, sc, kEnv), kGloss);\ncol *= max(Par2.z, 1.0);      // 表の反射の倍率（GemSurf ≥ 1 = 面のきらめきを強く・濃さを落とした分を補う）\ncol += float3(0.92, 0.88, 1.0) * (Lo3.w * pow(1.0 - cosv, 3.0));      // 縁の光（輪郭と面の縁が明るい = ガラスの縁）\nif (Par.y > 0.5 && kEnv > 0.5)\n{\n    float cs = 0.0125 * exp2(ceil(log2(max(1.0, 2.0 * pw / 0.0125))));      // 升 = 画面で 2〜4 画素（下限 1.25cm）= 近くても遠くても同じ密度で瞬く\n    float3 cell = floor(Rel / cs) + seed;\n    float r1 = G.h3(cell + 3.1) * 2.0 - 1.0;\n    float r2 = G.h3(cell + 17.7) * 2.0 - 1.0;\n    float r3 = G.h3(cell + 41.3);\n    float3 t1 = normalize(cross(n0, ax) + 1e-6);\n    float3 t2 = cross(n0, t1);\n    float3 nm = normalize(Nf + Lo3.y * (r1 * t1 + r2 * t2));\n    float cm = saturate(-dot(V, nm));\n    float q = acos(clamp(dot(V + 2.0 * cm * nm, sd), -1.0, 1.0)) * 57.29578 / max(Lo3.z, 0.2);\n    col += sc * (60.0 * kGlit * exp(-q * q) * step(0.2, r3));\n    col += sc * (9.0 * kGlit * pow(saturate(dot(Nf, normalize(sd - V))), 900.0) * step(0.02, wgt));\n}\nfloat eta = 1.0 / 1.55;\nfloat kk = 1.0 - eta * eta * (1.0 - cosv * cosv);\nfloat3 T = normalize(eta * V + (eta * cosv - sqrt(max(kk, 0.0))) * Nf);\nfloat3 thr = float3(1.0, 1.0, 1.0) * (1.0 - Fr);\nfloat3 acc = float3(0.0, 0.0, 0.0);\nfloat3 Pc = Rel - 1e-3 * n0;\nfloat alive = 1.0;\nfloat3 tn3 = Tint.rgb / max(max(Tint.r, max(Tint.g, Tint.b)), 1e-3);\nfloat3 Absorb = (0.6 * (1.0 - tn3) + Cfg.x) * kDens;\nfloat gm = Glow.a;\nfloat3 gc = Glow.rgb;\nfloat3 CoreCol = (gm > 0.5) ? gc * Glow2.x : lerp(float3(1.0, 1.0, 1.0), tn3, 0.25) * 1.15;\nfloat3 MilkCol = lerp(float3(1.0, 1.0, 1.0), tn3, 0.2) * 0.95;\nint nb = (int)(Par.x + 0.5);\nfor (int b = 0; b < 4; b++)\n{\n    if (b < nb && alive > 0.5)\n    {\n        float tt = 1e9; int jj = 0;\n        for (int i2 = 0; i2 < 16; i2++)\n        {\n            if (i2 < np)\n            {\n                float den = dot(T, Pl[i2].xyz);\n                if (den > 1e-6)\n                {\n                    float tq = (Pl[i2].w - dot(Pc, Pl[i2].xyz)) / den;\n                    if (tq < tt) { tt = tq; jj = i2; }\n                }\n            }\n        }\n        tt = clamp(tt, 0.0, 200.0);\n        float3 Pn = Pc + tt * T;\n        float tn = tt / s;\n        acc += thr * lerp(FlatC, tn3, 0.5 + 0.5 * kLayer) * (kScat * (1.0 - exp(-0.55 * tn)));\n        if (gm > 0.5) { acc += thr * gc * (Glow2.y * (1.0 - exp(-0.55 * tn))); }\n        thr *= exp(-Absorb * tn);\n        float b_ = dot(T, ax);\n        float d_ = dot(T, Pc);\n        float e_ = dot(Pc, ax);\n        float sc_ = clamp((b_ * e_ - d_) / max(1.0 - b_ * b_, 1e-6), 0.0, tt);\n        float3 Pm = Pc + sc_ * T;\n        float axt = clamp(dot(Pm, ax), -0.3 * s, 0.92 * L);\n        float dm_ = length(Pm - axt * ax) / s;\n        float core = exp(-(dm_ / 0.22) * (dm_ / 0.22)) * (0.25 + 0.75 * (1.0 - saturate(axt / L))) * Par2.w;\n        acc += thr * CoreCol * (core * 0.55);\n        float3 Pmid = (Pc + Pn) * 0.5;\n        float zm = saturate(dot(Pmid, ax) / L);\n        float dens = saturate(0.9 - 3.6 * zm) * (0.25 + 0.75 * G.vn(Pmid / s * 2.3 + seed * 7.0)) * kMilk;\n        float am = 1.0 - exp(-1.7 * dens * tn);\n        acc += thr * MilkCol * (am * 0.55);\n        thr *= (1.0 - am);\n        if (Par2.y > 0.5 && b < 2)\n        {\n            for (int vi = 0; vi < 3; vi++)\n            {\n                float3 vnn = normalize(float3(sin(seed * 1.7 + vi * 2.1), cos(seed * 0.9 + vi * 1.3), 0.35 * sin(seed + vi)));\n                float vd = dot(ax * (L * (0.25 + 0.22 * vi)), vnn);\n                float dn = dot(T, vnn);\n                float tv = (vd - dot(Pc, vnn)) / (abs(dn) > 1e-5 ? dn : 1e-5);\n                if (tv > 0.0 && tv < tt)\n                {\n                    float3 Pv = Pc + tv * T;\n                    float msk = saturate(G.vn(Pv / s * 3.1 + vi * 11.0 + seed) * 2.4 - 1.0);\n                    acc += thr * (msk * 0.22) * lerp(FlatC, G.env(normalize(T - 2.0 * dn * vnn), sd, sc, kEnv), kLayer);\n                    thr *= (1.0 - 0.25 * msk * kLayer);\n                }\n            }\n        }\n        float3 nrm = Pl[jj].xyz;\n        float cosi = saturate(dot(T, nrm));\n        if (i18.z > 0.5 && jj == np - 1)\n        {\n            acc += thr * lerp(FlatC * 0.80, tn3 * (0.75 * 0.55), kLayer);      // 根元（埋めた端）= 下限では淡い（濃い青の帯が出ていた）\n            alive = 0.0;\n        }\n        else\n        {\n            float sin2 = 1.55 * 1.55 * (1.0 - cosi * cosi);\n            float Fi = 1.0;\n            if (sin2 < 1.0)\n            {\n                float cost = sqrt(max(1.0 - sin2, 0.0));\n                float rs = (1.55 * cosi - cost) / max(1.55 * cosi + cost, 1e-6);\n                float rp = (cosi - 1.55 * cost) / max(cosi + 1.55 * cost, 1e-6);\n                Fi = 0.5 * (rs * rs + rp * rp);\n                float3 o;\n                if (b == 0)\n                {\n                    float nn_[3] = { 1.538, 1.55, 1.564 };\n                    float oc[3];\n                    for (int ch = 0; ch < 3; ch++)\n                    {\n                        float s2 = nn_[ch] * nn_[ch] * (1.0 - cosi * cosi);\n                        float ct = sqrt(max(1.0 - s2, 0.0));\n                        float3 E = normalize(nn_[ch] * T + (ct - nn_[ch] * cosi) * nrm);\n                        float3 ev = G.env(E, sd, sc, kEnv);\n                        oc[ch] = (ch == 0) ? ev.r : ((ch == 1) ? ev.g : ev.b);\n                    }\n                    o = float3(oc[0], oc[1], oc[2]);\n                }\n                else\n                {\n                    o = G.env(normalize(1.55 * T + (cost - 1.55 * cosi) * nrm), sd, sc, kEnv);\n                }\n                acc += thr * (1.0 - Fi) * lerp(FlatC, o, kLayer);\n            }\n            thr *= Fi;\n            T = normalize(T - 2.0 * cosi * nrm);\n            Pc = Pn - 1e-3 * nrm;\n        }\n    }\n}\nacc += thr * lerp(FlatC * 0.60, tn3 * 0.3, kLayer) * alive;\nfloat3 outc = col + acc;\noutc = lerp(float3(1.0, 1.0, 1.0) * dot(outc, float3(0.2126, 0.7152, 0.0722)), outc, kSat);\nif (Cfg.w > 0.0)\n{\n    float hg;\n    float hk = 1.0;\n    if (Heart.y > 0.5)\n    {\n        float rr = length(Pw.xy) * 0.01;\n        hg = saturate(1.0 - abs(rr - Heart.y) / max(Heart.z, 0.1));\n        hk = Heart.w;\n    }\n    else\n    {\n        float3 Cb = float3(CamP.x, -CamP.y, CamP.z) * 0.01;\n        float dl = abs(Cb.x * V.y - Cb.y * V.x) / max(length(V.xy), 0.05);\n        hg = saturate(1.0 - dl / Cfg.y);\n    }\n    float hf = 1.0 - 0.55 * saturate((Pw.z * 0.01 - Cfg.z) / max(Heart.x, 1.0));\n    float3 hc = (gm > 0.5) ? gc * Glow2.z : tn3;\n    if (gm > 0.5) { hf = pow(saturate(1.0 - (Pw.z * 0.01 - Cfg.z) / max(Heart.x, 1.0)), max(Glow2.w, 0.01)); }      // 内側の光 = 上（先）ほど白く残す\n    outc += hc * ((1.0 - Fr) * hg * hg * hf * Cfg.w * hk * 0.6 * (0.15 + 0.85 * G.h3(float3(j1, seed, 1.0))));\n}\nif (gm > 0.5 && HPos.w > 0.0)\n{\n    float hd = length(Pw - HPos.xyz) * 0.01 / HPos.w;\n    float hg2 = saturate(1.0 - hd);\n    outc += gc * ((1.0 - Fr) * hg2 * hg2 * Glow2.z * (0.35 + 0.65 * G.h3(float3(j1, seed, 1.0))));\n}\nreturn outc * (Par2.x * lerp(Lo2.w, 1.0, rich));\n",
+      "Description": "GemSolve",
+      "id": "MaterialExpressionCustom_0",
+      "in": [
+       {
+        "pin": "UV0",
+        "src": {
+         "cls": "TextureCoordinate",
+         "CoordinateIndex": 0,
+         "UTiling": 1.0,
+         "VTiling": 1.0,
+         "id": "MaterialExpressionTextureCoordinate_0"
+        }
+       },
+       {
+        "pin": "UV1",
+        "src": {
+         "cls": "TextureCoordinate",
+         "CoordinateIndex": 1,
+         "UTiling": 1.0,
+         "VTiling": 1.0,
+         "id": "MaterialExpressionTextureCoordinate_1"
+        }
+       },
+       {
+        "pin": "Glow",
+        "src": {
+         "cls": "AppendVector",
+         "id": "MaterialExpressionAppendVector_0",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "LinearInterpolate",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "ConstAlpha": 0.5,
+            "id": "MaterialExpressionLinearInterpolate_4",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "LinearInterpolate",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "ConstAlpha": 0.5,
+               "id": "MaterialExpressionLinearInterpolate_3",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "VectorParameter",
+                  "DefaultValue": [
+                   1.0,
+                   1.0,
+                   1.0,
+                   1.0
+                  ],
+                  "ParameterName": "GlowA",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionVectorParameter_0"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "VectorParameter",
+                  "DefaultValue": [
+                   1.0,
+                   1.0,
+                   1.0,
+                   1.0
+                  ],
+                  "ParameterName": "GlowMid",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionVectorParameter_3"
+                 }
+                },
+                {
+                 "pin": "Alpha",
+                 "src": {
+                  "cls": "Saturate",
+                  "id": "MaterialExpressionSaturate_9",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_14",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "Custom",
+                        "Code": "float mm = Old; if (Site > -0.5 && Gh < 0.0) { mm = (Site < 0.5) ? Mix.x : ((Site < 1.5) ? Mix.y : Mix.z); } return saturate(mm);",
+                        "Description": "GlowMixSel",
+                        "id": "MaterialExpressionCustom_1",
+                        "in": [
+                         {
+                          "pin": "Old",
+                          "src": {
+                           "cls": "LinearInterpolate",
+                           "ConstA": 0.0,
+                           "ConstB": 1.0,
+                           "ConstAlpha": 0.5,
+                           "id": "MaterialExpressionLinearInterpolate_2",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "cls": "Add",
+                              "ConstA": 0.0,
+                              "ConstB": 1.0,
+                              "id": "MaterialExpressionAdd_5",
+                              "in": [
+                               {
+                                "pin": "A",
+                                "src": {
+                                 "cls": "Multiply",
+                                 "ConstA": 0.0,
+                                 "ConstB": 1.0,
+                                 "id": "MaterialExpressionMultiply_12",
+                                 "in": [
+                                  {
+                                   "pin": "A",
+                                   "src": {
+                                    "cls": "Sine",
+                                    "Period": 1.0,
+                                    "id": "MaterialExpressionSine_1",
+                                    "in": [
+                                     {
+                                      "pin": "None",
+                                      "src": {
+                                       "cls": "Multiply",
+                                       "ConstA": 0.0,
+                                       "ConstB": 1.0,
+                                       "id": "MaterialExpressionMultiply_11",
+                                       "in": [
+                                        {
+                                         "pin": "A",
+                                         "src": {
+                                          "cls": "Time",
+                                          "Period": 0.0,
+                                          "id": "MaterialExpressionTime_1"
+                                         }
+                                        },
+                                        {
+                                         "pin": "B",
+                                         "src": {
+                                          "cls": "ScalarParameter",
+                                          "DefaultValue": 0.4167,
+                                          "ParameterName": "GlowWobbleF",
+                                          "Group": "None",
+                                          "SortPriority": 32,
+                                          "id": "MaterialExpressionScalarParameter_4"
+                                         }
+                                        }
+                                       ]
+                                      }
+                                     }
+                                    ]
+                                   }
+                                  },
+                                  {
+                                   "pin": "B",
+                                   "src": {
+                                    "cls": "Constant",
+                                    "R": 0.5,
+                                    "id": "MaterialExpressionConstant_13"
+                                   }
+                                  }
+                                 ]
+                                }
+                               },
+                               {
+                                "pin": "B",
+                                "src": {
+                                 "cls": "Constant",
+                                 "R": 0.5,
+                                 "id": "MaterialExpressionConstant_14"
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "Saturate",
+                              "id": "MaterialExpressionSaturate_8",
+                              "in": [
+                               {
+                                "pin": "None",
+                                "src": {
+                                 "cls": "ScalarParameter",
+                                 "DefaultValue": -1.0,
+                                 "ParameterName": "GlowHold",
+                                 "Group": "None",
+                                 "SortPriority": 32,
+                                 "id": "MaterialExpressionScalarParameter_3"
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            {
+                             "pin": "Alpha",
+                             "src": {
+                              "cls": "Saturate",
+                              "id": "MaterialExpressionSaturate_7",
+                              "in": [
+                               {
+                                "pin": "None",
+                                "src": {
+                                 "cls": "Add",
+                                 "ConstA": 0.0,
+                                 "ConstB": 1.0,
+                                 "id": "MaterialExpressionAdd_6",
+                                 "in": [
+                                  {
+                                   "pin": "A",
+                                   "src": {
+                                    "cls": "Multiply",
+                                    "ConstA": 0.0,
+                                    "ConstB": 1.0,
+                                    "id": "MaterialExpressionMultiply_13",
+                                    "in": [
+                                     {
+                                      "pin": "A",
+                                      "src": {
+                                       "ref": "MaterialExpressionScalarParameter_3"
+                                      }
+                                     },
+                                     {
+                                      "pin": "B",
+                                      "src": {
+                                       "cls": "Constant",
+                                       "R": 1000.0,
+                                       "id": "MaterialExpressionConstant_15"
+                                      }
+                                     }
+                                    ]
+                                   }
+                                  },
+                                  {
+                                   "pin": "B",
+                                   "src": {
+                                    "cls": "Constant",
+                                    "R": 1.0,
+                                    "id": "MaterialExpressionConstant_16"
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         {
+                          "pin": "Site",
+                          "src": {
+                           "cls": "ScalarParameter",
+                           "DefaultValue": -1.0,
+                           "ParameterName": "GlowSite",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionScalarParameter_5"
+                          }
+                         },
+                         {
+                          "pin": "Gh",
+                          "src": {
+                           "ref": "MaterialExpressionScalarParameter_3"
+                          }
+                         },
+                         {
+                          "pin": "Mix",
+                          "src": {
+                           "cls": "CollectionParameter",
+                           "ParameterName": "GlowMix",
+                           "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionCollectionParameter_0"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 2.0,
+                        "id": "MaterialExpressionConstant_17"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "VectorParameter",
+               "DefaultValue": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+               ],
+               "ParameterName": "GlowB",
+               "Group": "None",
+               "SortPriority": 32,
+               "id": "MaterialExpressionVectorParameter_1"
+              }
+             },
+             {
+              "pin": "Alpha",
+              "src": {
+               "cls": "Saturate",
+               "id": "MaterialExpressionSaturate_10",
+               "in": [
+                {
+                 "pin": "None",
+                 "src": {
+                  "cls": "Add",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionAdd_7",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_15",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "ref": "MaterialExpressionCustom_1"
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 2.0,
+                        "id": "MaterialExpressionConstant_18"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": -1.0,
+                     "id": "MaterialExpressionConstant_19"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "ScalarParameter",
+            "DefaultValue": 0.0,
+            "ParameterName": "GlowOn",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionScalarParameter_2"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "Glow2",
+        "src": {
+         "cls": "AppendVector",
+         "id": "MaterialExpressionAppendVector_1",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "VectorParameter",
+            "DefaultValue": [
+             0.0,
+             0.0,
+             0.0,
+             1.0
+            ],
+            "ParameterName": "GlowPar",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionVectorParameter_2"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "ScalarParameter",
+            "DefaultValue": 1.0,
+            "ParameterName": "GlowTip",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionScalarParameter_6"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "HPos",
+        "src": {
+         "cls": "AppendVector",
+         "id": "MaterialExpressionAppendVector_2",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "VectorParameter",
+            "DefaultValue": [
+             0.0,
+             0.0,
+             0.0,
+             1.0
+            ],
+            "ParameterName": "HeartPos",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionVectorParameter_4"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "ScalarParameter",
+            "DefaultValue": 0.0,
+            "ParameterName": "HeartRad",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionScalarParameter_7"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "CamV",
+        "src": {
+         "cls": "CameraVectorWS",
+         "id": "MaterialExpressionCameraVectorWS_0"
+        }
+       },
+       {
+        "pin": "Pw",
+        "src": {
+         "cls": "WorldPosition",
+         "id": "MaterialExpressionWorldPosition_0"
+        }
+       },
+       {
+        "pin": "CamP",
+        "src": {
+         "cls": "CameraPositionWS",
+         "id": "MaterialExpressionCameraPositionWS_0"
+        }
+       },
+       {
+        "pin": "Tab",
+        "src": {
+         "cls": "TextureObject",
+         "Texture": "/Game/XGear/CC/Kit/halo_b/_CRYSTAB/CRYSTAB.CRYSTAB",
+         "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: 6>",
+         "id": "MaterialExpressionTextureObject_0"
+        }
+       },
+       {
+        "pin": "SunDir",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemSunDir",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_1"
+        }
+       },
+       {
+        "pin": "SunCol",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemSunCol",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_2"
+        }
+       },
+       {
+        "pin": "Tint",
+        "src": {
+         "cls": "Add",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionAdd_4",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Add",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionAdd_3",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Add",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionAdd_2",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_7",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.88,
+                      0.9,
+                      0.94,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_2"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Saturate",
+                     "id": "MaterialExpressionSaturate_0",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "OneMinus",
+                        "id": "MaterialExpressionOneMinus_0",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "cls": "Abs",
+                           "id": "MaterialExpressionAbs_0",
+                           "in": [
+                            {
+                             "pin": "None",
+                             "src": {
+                              "cls": "Subtract",
+                              "ConstA": 1.0,
+                              "ConstB": 1.0,
+                              "id": "MaterialExpressionSubtract_0",
+                              "in": [
+                               {
+                                "pin": "A",
+                                "src": {
+                                 "cls": "ScalarParameter",
+                                 "DefaultValue": 0.0,
+                                 "ParameterName": "State",
+                                 "Group": "None",
+                                 "SortPriority": 32,
+                                 "id": "MaterialExpressionScalarParameter_0"
+                                }
+                               },
+                               {
+                                "pin": "B",
+                                "src": {
+                                 "cls": "Constant",
+                                 "R": 0.0,
+                                 "id": "MaterialExpressionConstant_0"
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_8",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.1,
+                      0.35,
+                      1.0,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_0"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Saturate",
+                     "id": "MaterialExpressionSaturate_1",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "OneMinus",
+                        "id": "MaterialExpressionOneMinus_1",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "cls": "Abs",
+                           "id": "MaterialExpressionAbs_1",
+                           "in": [
+                            {
+                             "pin": "None",
+                             "src": {
+                              "cls": "Subtract",
+                              "ConstA": 1.0,
+                              "ConstB": 1.0,
+                              "id": "MaterialExpressionSubtract_1",
+                              "in": [
+                               {
+                                "pin": "A",
+                                "src": {
+                                 "ref": "MaterialExpressionScalarParameter_0"
+                                }
+                               },
+                               {
+                                "pin": "B",
+                                "src": {
+                                 "cls": "Constant",
+                                 "R": 1.0,
+                                 "id": "MaterialExpressionConstant_1"
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_9",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Constant3Vector",
+                  "Constant": [
+                   1.0,
+                   0.1,
+                   0.25,
+                   1.0
+                  ],
+                  "id": "MaterialExpressionConstant3Vector_1"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Saturate",
+                  "id": "MaterialExpressionSaturate_2",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "OneMinus",
+                     "id": "MaterialExpressionOneMinus_2",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "Abs",
+                        "id": "MaterialExpressionAbs_2",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "cls": "Subtract",
+                           "ConstA": 1.0,
+                           "ConstB": 1.0,
+                           "id": "MaterialExpressionSubtract_2",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "ref": "MaterialExpressionScalarParameter_0"
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "Constant",
+                              "R": 2.0,
+                              "id": "MaterialExpressionConstant_2"
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_10",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "LinearInterpolate",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "ConstAlpha": 0.5,
+               "id": "MaterialExpressionLinearInterpolate_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "ref": "MaterialExpressionConstant3Vector_0"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "ref": "MaterialExpressionConstant3Vector_1"
+                 }
+                },
+                {
+                 "pin": "Alpha",
+                 "src": {
+                  "cls": "LinearInterpolate",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "ConstAlpha": 0.5,
+                  "id": "MaterialExpressionLinearInterpolate_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_5",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "Multiply",
+                        "ConstA": 0.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionMultiply_3",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "Saturate",
+                           "id": "MaterialExpressionSaturate_4",
+                           "in": [
+                            {
+                             "pin": "None",
+                             "src": {
+                              "cls": "Multiply",
+                              "ConstA": 0.0,
+                              "ConstB": 1.0,
+                              "id": "MaterialExpressionMultiply_2",
+                              "in": [
+                               {
+                                "pin": "A",
+                                "src": {
+                                 "cls": "Subtract",
+                                 "ConstA": 1.0,
+                                 "ConstB": 1.0,
+                                 "id": "MaterialExpressionSubtract_4",
+                                 "in": [
+                                  {
+                                   "pin": "A",
+                                   "src": {
+                                    "cls": "Add",
+                                    "ConstA": 0.0,
+                                    "ConstB": 1.0,
+                                    "id": "MaterialExpressionAdd_0",
+                                    "in": [
+                                     {
+                                      "pin": "A",
+                                      "src": {
+                                       "cls": "Multiply",
+                                       "ConstA": 0.0,
+                                       "ConstB": 1.0,
+                                       "id": "MaterialExpressionMultiply_1",
+                                       "in": [
+                                        {
+                                         "pin": "A",
+                                         "src": {
+                                          "cls": "Sine",
+                                          "Period": 1.0,
+                                          "id": "MaterialExpressionSine_0",
+                                          "in": [
+                                           {
+                                            "pin": "None",
+                                            "src": {
+                                             "cls": "Multiply",
+                                             "ConstA": 0.0,
+                                             "ConstB": 1.0,
+                                             "id": "MaterialExpressionMultiply_0",
+                                             "in": [
+                                              {
+                                               "pin": "A",
+                                               "src": {
+                                                "cls": "Time",
+                                                "Period": 0.0,
+                                                "id": "MaterialExpressionTime_0"
+                                               }
+                                              },
+                                              {
+                                               "pin": "B",
+                                               "src": {
+                                                "cls": "Constant",
+                                                "R": 0.5,
+                                                "id": "MaterialExpressionConstant_4"
+                                               }
+                                              }
+                                             ]
+                                            }
+                                           }
+                                          ]
+                                         }
+                                        },
+                                        {
+                                         "pin": "B",
+                                         "src": {
+                                          "cls": "Constant",
+                                          "R": 0.5,
+                                          "id": "MaterialExpressionConstant_5"
+                                         }
+                                        }
+                                       ]
+                                      }
+                                     },
+                                     {
+                                      "pin": "B",
+                                      "src": {
+                                       "cls": "Constant",
+                                       "R": 0.5,
+                                       "id": "MaterialExpressionConstant_6"
+                                      }
+                                     }
+                                    ]
+                                   }
+                                  },
+                                  {
+                                   "pin": "B",
+                                   "src": {
+                                    "cls": "Constant",
+                                    "R": 0.3,
+                                    "id": "MaterialExpressionConstant_7"
+                                   }
+                                  }
+                                 ]
+                                }
+                               },
+                               {
+                                "pin": "B",
+                                "src": {
+                                 "cls": "Constant",
+                                 "R": 2.5,
+                                 "id": "MaterialExpressionConstant_8"
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "ref": "MaterialExpressionSaturate_4"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Subtract",
+                        "ConstA": 1.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionSubtract_5",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 3.0,
+                           "id": "MaterialExpressionConstant_9"
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "Multiply",
+                           "ConstA": 0.0,
+                           "ConstB": 1.0,
+                           "id": "MaterialExpressionMultiply_4",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "ref": "MaterialExpressionSaturate_4"
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "Constant",
+                              "R": 2.0,
+                              "id": "MaterialExpressionConstant_10"
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Saturate",
+                     "id": "MaterialExpressionSaturate_6",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "ScalarParameter",
+                        "DefaultValue": -1.0,
+                        "ParameterName": "PulseHold",
+                        "Group": "None",
+                        "SortPriority": 32,
+                        "id": "MaterialExpressionScalarParameter_1"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "Alpha",
+                    "src": {
+                     "cls": "Saturate",
+                     "id": "MaterialExpressionSaturate_5",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "Add",
+                        "ConstA": 0.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionAdd_1",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "Multiply",
+                           "ConstA": 0.0,
+                           "ConstB": 1.0,
+                           "id": "MaterialExpressionMultiply_6",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "ref": "MaterialExpressionScalarParameter_1"
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "Constant",
+                              "R": 1000.0,
+                              "id": "MaterialExpressionConstant_11"
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 1.0,
+                           "id": "MaterialExpressionConstant_12"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Saturate",
+               "id": "MaterialExpressionSaturate_3",
+               "in": [
+                {
+                 "pin": "None",
+                 "src": {
+                  "cls": "OneMinus",
+                  "id": "MaterialExpressionOneMinus_3",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "Abs",
+                     "id": "MaterialExpressionAbs_3",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "Subtract",
+                        "ConstA": 1.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionSubtract_3",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "ref": "MaterialExpressionScalarParameter_0"
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 3.0,
+                           "id": "MaterialExpressionConstant_3"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "Par",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemPar",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_3"
+        }
+       },
+       {
+        "pin": "Par2",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemPar2",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_4"
+        }
+       },
+       {
+        "pin": "Lo",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemLo",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_5"
+        }
+       },
+       {
+        "pin": "Lo2",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemLo2",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_6"
+        }
+       },
+       {
+        "pin": "Lo3",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemLo3",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_7"
+        }
+       },
+       {
+        "pin": "Hi",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "GemHi",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_8"
+        }
+       },
+       {
+        "pin": "Cfg",
+        "src": {
+         "cls": "Constant4Vector",
+         "Constant": [
+          0.05,
+          1.0,
+          0.0,
+          0.0
+         ],
+         "id": "MaterialExpressionConstant4Vector_0"
+        }
+       },
+       {
+        "pin": "Heart",
+        "src": {
+         "cls": "Constant4Vector",
+         "Constant": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+         ],
+         "id": "MaterialExpressionConstant4Vector_1"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "CollectionParameter",
+      "ParameterName": "EmisK",
+      "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+      "Group": "None",
+      "SortPriority": 32,
+      "id": "MaterialExpressionCollectionParameter_9"
+     }
+    }
+   ]
+  }
+ }
+}

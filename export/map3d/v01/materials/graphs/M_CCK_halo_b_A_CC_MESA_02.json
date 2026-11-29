@@ -1,0 +1,603 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_MESA_02.M_CCK_halo_b_A_CC_MESA_02",
+ "name": "M_CCK_halo_b_A_CC_MESA_02",
+ "layers": [
+  "far"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_A_CC_MESA_02",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_MESA_02.M_CCK_halo_b_A_CC_MESA_02",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [
+  "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df.NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df",
+  "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/Color_f2863719-ca46-47d7-87c0-2d9efdede5df.Color_f2863719-ca46-47d7-87c0-2d9efdede5df",
+  "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/ORM_f2863719-ca46-47d7-87c0-2d9efdede5df.ORM_f2863719-ca46-47d7-87c0-2d9efdede5df"
+ ],
+ "summary": {
+  "nodes": 51,
+  "const_scalars": [
+   0.3229,
+   2.2108,
+   0.5,
+   0.55,
+   2.2222,
+   0.0,
+   0.4,
+   0.95
+  ],
+  "textures": [
+   "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/Color_f2863719-ca46-47d7-87c0-2d9efdede5df.Color_f2863719-ca46-47d7-87c0-2d9efdede5df",
+   "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df.NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df",
+   "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/ORM_f2863719-ca46-47d7-87c0-2d9efdede5df.ORM_f2863719-ca46-47d7-87c0-2d9efdede5df"
+  ],
+  "const_colors": [
+   [
+    0.2126,
+    0.7152,
+    0.0722,
+    1.0
+   ],
+   [
+    1.053,
+    0.9601,
+    1.2389,
+    1.0
+   ],
+   [
+    0.5,
+    0.46,
+    0.62,
+    1.0
+   ]
+  ],
+  "depends": [
+   "位置（WorldPosition）",
+   "時間（Time / Panner）",
+   "法線（PixelNormalWS / VertexNormalWS）"
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.CSeaA",
+   "MPC_XGearCCKit.CSeaLit",
+   "MPC_XGearCCKit.CSeaRoot",
+   "MPC_XGearCCKit.CSeaShade",
+   "MPC_XGearCCKit.LBDust"
+  ],
+  "hlsl": [
+   {
+    "desc": "CSeaRoot",
+    "inputs": null,
+    "chars": 135
+   },
+   {
+    "desc": "CSeaLite",
+    "inputs": null,
+    "chars": 633
+   },
+   {
+    "desc": "CSeaLite",
+    "inputs": null,
+    "chars": 633
+   },
+   {
+    "desc": "CSeaRoot",
+    "inputs": null,
+    "chars": 135
+   }
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_6",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "LinearInterpolate",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "ConstAlpha": 0.5,
+      "id": "MaterialExpressionLinearInterpolate_1",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_2",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "LinearInterpolate",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "ConstAlpha": 0.5,
+            "id": "MaterialExpressionLinearInterpolate_0",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Constant",
+               "R": 0.3229,
+               "id": "MaterialExpressionConstant_1"
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "DotProduct",
+                  "id": "MaterialExpressionDotProduct_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "ComponentMask",
+                     "R": true,
+                     "G": true,
+                     "B": true,
+                     "A": false,
+                     "id": "MaterialExpressionComponentMask_0",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "TextureSample",
+                        "Texture": "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/Color_f2863719-ca46-47d7-87c0-2d9efdede5df.Color_f2863719-ca46-47d7-87c0-2d9efdede5df",
+                        "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+                        "ConstCoordinate": 0,
+                        "id": "MaterialExpressionTextureSample_0"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_1"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.2108,
+                  "id": "MaterialExpressionConstant_0"
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "Alpha",
+              "src": {
+               "cls": "Constant",
+               "R": 0.5,
+               "id": "MaterialExpressionConstant_2"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             1.053,
+             0.9601,
+             1.2389,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_2"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.5,
+          0.46,
+          0.62,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_3"
+        }
+       },
+       {
+        "pin": "Alpha",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_5",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_4",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Saturate",
+               "id": "MaterialExpressionSaturate_0",
+               "in": [
+                {
+                 "pin": "None",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_3",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Subtract",
+                     "ConstA": 1.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionSubtract_0",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "ComponentMask",
+                        "R": false,
+                        "G": false,
+                        "B": true,
+                        "A": false,
+                        "id": "MaterialExpressionComponentMask_1",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "cls": "PixelNormalWS",
+                           "id": "MaterialExpressionPixelNormalWS_0"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 0.55,
+                        "id": "MaterialExpressionConstant_3"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 2.2222,
+                     "id": "MaterialExpressionConstant_4"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "ref": "MaterialExpressionSaturate_0"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "LBDust",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_0"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "OneMinus",
+      "id": "MaterialExpressionOneMinus_0",
+      "in": [
+       {
+        "pin": "None",
+        "src": {
+         "cls": "Custom",
+         "Code": "\nfloat z = Pw.z * 0.01;\nfloat zc = Root.x + Root.z * (Sea.a - 0.5) * 2.0;\nreturn saturate(1.0 - (z - zc) / max(Root.y, 0.1)) * Root.w;\n",
+         "Description": "CSeaRoot",
+         "id": "MaterialExpressionCustom_1",
+         "in": [
+          {
+           "pin": "Pw",
+           "src": {
+            "cls": "WorldPosition",
+            "id": "MaterialExpressionWorldPosition_1"
+           }
+          },
+          {
+           "pin": "Sea",
+           "src": {
+            "cls": "Custom",
+            "Code": "\nfloat2 q = Pw.xy * 0.01 / (260.0 * max(A.x, 0.05)) + float2(Tm * A.z, Tm * A.z * 0.55) / (260.0 * max(A.x, 0.05));\nfloat2 f = frac(q); f = f * f * (3.0 - 2.0 * f);\nfloat2 i = floor(q);\nfloat a0 = frac(sin(dot(i, float2(127.1, 311.7))) * 43758.5453);\nfloat a1 = frac(sin(dot(i + float2(1.0, 0.0), float2(127.1, 311.7))) * 43758.5453);\nfloat a2 = frac(sin(dot(i + float2(0.0, 1.0), float2(127.1, 311.7))) * 43758.5453);\nfloat a3 = frac(sin(dot(i + float2(1.0, 1.0), float2(127.1, 311.7))) * 43758.5453);\nfloat h = lerp(lerp(a0, a1, f.x), lerp(a2, a3, f.x), f.y);\nreturn float4(lerp(Shade.rgb, Lit.rgb, smoothstep(0.16, 0.94, h)), h);\n",
+            "Description": "CSeaLite",
+            "id": "MaterialExpressionCustom_0",
+            "in": [
+             {
+              "pin": "Pw",
+              "src": {
+               "cls": "WorldPosition",
+               "id": "MaterialExpressionWorldPosition_0"
+              }
+             },
+             {
+              "pin": "Tm",
+              "src": {
+               "cls": "Time",
+               "Period": 0.0,
+               "id": "MaterialExpressionTime_0"
+              }
+             },
+             {
+              "pin": "A",
+              "src": {
+               "cls": "CollectionParameter",
+               "ParameterName": "CSeaA",
+               "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+               "Group": "None",
+               "SortPriority": 32,
+               "id": "MaterialExpressionCollectionParameter_1"
+              }
+             },
+             {
+              "pin": "Lit",
+              "src": {
+               "cls": "CollectionParameter",
+               "ParameterName": "CSeaLit",
+               "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+               "Group": "None",
+               "SortPriority": 32,
+               "id": "MaterialExpressionCollectionParameter_2"
+              }
+             },
+             {
+              "pin": "Shade",
+              "src": {
+               "cls": "CollectionParameter",
+               "ParameterName": "CSeaShade",
+               "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+               "Group": "None",
+               "SortPriority": 32,
+               "id": "MaterialExpressionCollectionParameter_3"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "Root",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaRoot",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_4"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_6"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_7"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.95,
+   "id": "MaterialExpressionConstant_5"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_7",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "ComponentMask",
+      "R": true,
+      "G": true,
+      "B": true,
+      "A": false,
+      "id": "MaterialExpressionComponentMask_2",
+      "in": [
+       {
+        "pin": "None",
+        "src": {
+         "cls": "Custom",
+         "Code": "\nfloat2 q = Pw.xy * 0.01 / (260.0 * max(A.x, 0.05)) + float2(Tm * A.z, Tm * A.z * 0.55) / (260.0 * max(A.x, 0.05));\nfloat2 f = frac(q); f = f * f * (3.0 - 2.0 * f);\nfloat2 i = floor(q);\nfloat a0 = frac(sin(dot(i, float2(127.1, 311.7))) * 43758.5453);\nfloat a1 = frac(sin(dot(i + float2(1.0, 0.0), float2(127.1, 311.7))) * 43758.5453);\nfloat a2 = frac(sin(dot(i + float2(0.0, 1.0), float2(127.1, 311.7))) * 43758.5453);\nfloat a3 = frac(sin(dot(i + float2(1.0, 1.0), float2(127.1, 311.7))) * 43758.5453);\nfloat h = lerp(lerp(a0, a1, f.x), lerp(a2, a3, f.x), f.y);\nreturn float4(lerp(Shade.rgb, Lit.rgb, smoothstep(0.16, 0.94, h)), h);\n",
+         "Description": "CSeaLite",
+         "id": "MaterialExpressionCustom_0",
+         "in": [
+          {
+           "pin": "Pw",
+           "src": {
+            "cls": "WorldPosition",
+            "id": "MaterialExpressionWorldPosition_0"
+           }
+          },
+          {
+           "pin": "Tm",
+           "src": {
+            "cls": "Time",
+            "Period": 0.0,
+            "id": "MaterialExpressionTime_0"
+           }
+          },
+          {
+           "pin": "A",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaA",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_1"
+           }
+          },
+          {
+           "pin": "Lit",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaLit",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_2"
+           }
+          },
+          {
+           "pin": "Shade",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "CSeaShade",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_3"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Custom",
+      "Code": "\nfloat z = Pw.z * 0.01;\nfloat zc = Root.x + Root.z * (Sea.a - 0.5) * 2.0;\nreturn saturate(1.0 - (z - zc) / max(Root.y, 0.1)) * Root.w;\n",
+      "Description": "CSeaRoot",
+      "id": "MaterialExpressionCustom_1",
+      "in": [
+       {
+        "pin": "Pw",
+        "src": {
+         "cls": "WorldPosition",
+         "id": "MaterialExpressionWorldPosition_1"
+        }
+       },
+       {
+        "pin": "Sea",
+        "src": {
+         "ref": "MaterialExpressionCustom_0"
+        }
+       },
+       {
+        "pin": "Root",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "CSeaRoot",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_4"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_NORMAL": {
+   "cls": "TextureSample",
+   "Texture": "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df.NormalGL_f2863719-ca46-47d7-87c0-2d9efdede5df",
+   "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+   "ConstCoordinate": 0,
+   "id": "MaterialExpressionTextureSample_2"
+  },
+  "MP_AMBIENT_OCCLUSION": {
+   "cls": "ComponentMask",
+   "R": true,
+   "G": false,
+   "B": false,
+   "A": false,
+   "id": "MaterialExpressionComponentMask_3",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "TextureSample",
+      "Texture": "/Game/XGear/CC/KitAssets/CC_MESA_02/CC_MESA_02_ai/Textures/ORM_f2863719-ca46-47d7-87c0-2d9efdede5df.ORM_f2863719-ca46-47d7-87c0-2d9efdede5df",
+      "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: 6>",
+      "ConstCoordinate": 0,
+      "id": "MaterialExpressionTextureSample_1"
+     }
+    }
+   ]
+  }
+ }
+}

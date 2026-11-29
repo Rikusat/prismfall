@@ -1,0 +1,59 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_KERB.M_CCK_halo_b_KERB",
+ "name": "M_CCK_halo_b_KERB",
+ "layers": [
+  "ground"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_KERB",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_KERB.M_CCK_halo_b_KERB",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 4,
+  "const_colors": [
+   [
+    0.46,
+    0.44,
+    0.52,
+    1.0
+   ]
+  ],
+  "const_scalars": [
+   0.0,
+   0.4,
+   0.6
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Constant3Vector",
+   "Constant": [
+    0.46,
+    0.44,
+    0.52,
+    1.0
+   ],
+   "id": "MaterialExpressionConstant3Vector_0"
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_1"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_2"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.6,
+   "id": "MaterialExpressionConstant_0"
+  }
+ }
+}

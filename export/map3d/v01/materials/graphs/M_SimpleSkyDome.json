@@ -1,0 +1,43 @@
+{
+ "path": "/Engine/EngineSky/M_SimpleSkyDome.M_SimpleSkyDome",
+ "name": "M_SimpleSkyDome",
+ "layers": [
+  "sky（空の球）"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_SimpleSkyDome",
+  "parent": null,
+  "base": "/Engine/EngineSky/M_SimpleSkyDome.M_SimpleSkyDome",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 3
+ },
+ "graph": {
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Add",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionAdd_0",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "SkyAtmosphereViewLuminance",
+      "id": "MaterialExpressionSkyAtmosphereViewLuminance_0"
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "SkyAtmosphereLightDiskLuminance",
+      "id": "MaterialExpressionSkyAtmosphereLightDiskLuminance_0"
+     }
+    }
+   ]
+  }
+ }
+}

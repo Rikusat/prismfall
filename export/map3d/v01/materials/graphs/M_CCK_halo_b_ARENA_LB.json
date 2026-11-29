@@ -1,0 +1,843 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_ARENA_LB.M_CCK_halo_b_ARENA_LB",
+ "name": "M_CCK_halo_b_ARENA_LB",
+ "layers": [
+  "ground"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_ARENA_LB",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_ARENA_LB.M_CCK_halo_b_ARENA_LB",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 73,
+  "const_colors": [
+   [
+    0.1205,
+    0.1358,
+    0.2191,
+    1.0
+   ]
+  ],
+  "const_scalars": [
+   0.94,
+   2.0,
+   3.0,
+   0.018,
+   0.12,
+   1.0,
+   1.0,
+   0.55,
+   0.0,
+   0.5,
+   1.0,
+   0.8192,
+   6.2895,
+   3.0,
+   2.0,
+   0.35,
+   0.5,
+   2.0,
+   3.0,
+   0.018,
+   0.1,
+   0.2,
+   0.7
+  ],
+  "hlsl": [
+   {
+    "desc": "LBFloor",
+    "inputs": null,
+    "chars": 3561
+   },
+   {
+    "desc": "LBFloor",
+    "inputs": null,
+    "chars": 3561
+   }
+  ],
+  "depends": [
+   "位置（WorldPosition）",
+   "法線（PixelNormalWS / VertexNormalWS）"
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.LAFloorSunCut",
+   "MPC_XGearCCKit.LBFloorGain",
+   "MPC_XGearCCKit.LBFloorGrain",
+   "MPC_XGearCCKit.LBPuddleThr",
+   "MPC_XGearCCKit.LBStone",
+   "MPC_XGearCCKit.LBWetDark"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_5",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_4",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.1205,
+          0.1358,
+          0.2191,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_0"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_3",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_2",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Add",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionAdd_0",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 0.94,
+                  "id": "MaterialExpressionConstant_3"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_1",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "ComponentMask",
+                     "R": true,
+                     "G": false,
+                     "B": false,
+                     "A": false,
+                     "id": "MaterialExpressionComponentMask_0",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "Custom",
+                        "Code": "\nfloat2 p = float2(Pw.x, -Pw.y) * 0.01;\nfloat pw = length(fwidth(p));\nfloat r = length(p);\nfloat band = floor(r / BandM);\nfloat rm = (band + 0.5) * BandM;\nfloat n = max(6.0, floor(6.28318 * rm / SlabM + 0.5));\nfloat u = (atan2(p.y, p.x) / 6.28318 + 0.5) * n + 0.5 * fmod(band, 2.0);\nfloat k = fmod(floor(u), n);\nfloat fu = frac(u);\nfloat dt = min(fu, 1.0 - fu) * (6.28318 * max(r, 0.5) / n);\nfloat fr_ = frac(r / BandM);\nfloat dr = min(fr_, 1.0 - fr_) * BandM;\nfloat w = max(JointM, 0.75 * pw);\nfloat joint = saturate(1.0 - min(dt, dr) / w) * saturate(JointM / w);\nfloat h = frac(sin(band * 127.1 + k * 311.7) * 43758.5453);\nfloat2 q1 = p / 7.0;\nfloat2 q2 = p / 2.7 + 13.1;\nfloat2 i1 = floor(q1); float2 f1 = frac(q1); f1 = f1 * f1 * (3.0 - 2.0 * f1);\nfloat2 i2 = floor(q2); float2 f2 = frac(q2); f2 = f2 * f2 * (3.0 - 2.0 * f2);\n#define H2(v) frac(sin((v).x * 127.1 + (v).y * 311.7) * 43758.5453)\nfloat n1 = lerp(lerp(H2(i1), H2(i1 + float2(1, 0)), f1.x), lerp(H2(i1 + float2(0, 1)), H2(i1 + float2(1, 1)), f1.x), f1.y);\nfloat n2 = lerp(lerp(H2(i2), H2(i2 + float2(1, 0)), f2.x), lerp(H2(i2 + float2(0, 1)), H2(i2 + float2(1, 1)), f2.x), f2.y);\nfloat2 q3 = p / 0.45 + 31.7;\nfloat2 q4 = p / 0.11 + 7.3;\nfloat2 i3 = floor(q3); float2 f3 = frac(q3); f3 = f3 * f3 * (3.0 - 2.0 * f3);\nfloat2 i4 = floor(q4); float2 f4 = frac(q4); f4 = f4 * f4 * (3.0 - 2.0 * f4);\nfloat g1 = lerp(lerp(H2(i3), H2(i3 + float2(1, 0)), f3.x), lerp(H2(i3 + float2(0, 1)), H2(i3 + float2(1, 1)), f3.x), f3.y);\nfloat g2 = lerp(lerp(H2(i4), H2(i4 + float2(1, 0)), f4.x), lerp(H2(i4 + float2(0, 1)), H2(i4 + float2(1, 1)), f4.x), f4.y);\n#undef H2\nfloat pn = 0.65 * n1 + 0.35 * n2;\n// 石の肌理: 大きな斑（7m・2.7m）・中の斑（0.45m）・細かな粒（0.11m・遠くでは消す）・目地の際の汚れ（22cm の帯）・板の中央の摩耗（明るい）\nfloat band2 = floor(r / (0.5 * BandM));\nfloat rm2 = (band2 + 0.5) * 0.5 * BandM;\nfloat n2s = max(12.0, 2.0 * n);\nfloat u2 = (atan2(p.y, p.x) / 6.28318 + 0.5) * n2s + 0.5 * fmod(band2, 2.0) + 0.25 * fmod(band, 2.0);\nfloat fu2 = frac(u2);\nfloat dt2 = min(fu2, 1.0 - fu2) * (6.28318 * max(r, 0.5) / n2s);\nfloat fr2 = frac(r / (0.5 * BandM));\nfloat dr2 = min(fr2, 1.0 - fr2) * 0.5 * BandM;\nfloat w2 = max(0.6 * JointM, 0.75 * pw);\nfloat joint2 = saturate(1.0 - min(dt2, dr2) / w2) * saturate(0.6 * JointM / w2);\njoint = max(joint, 0.45 * joint2 * saturate(Grain));\nh = h + 0.35 * saturate(Grain) * (frac(sin(band2 * 57.3 + floor(u2) * 131.9) * 43758.5453) - 0.5);\nfloat dj_ = min(dt, dr);\nfloat dirt = saturate(1.0 - dj_ / 0.22);\nfloat wear = saturate(dj_ / 0.9);\nfloat det = 1.1 * (pn - 0.5) + 0.8 * (g1 - 0.5) + 0.6 * (g2 - 0.5) * saturate(0.11 / max(2.0 * pw, 1e-4)) - 0.9 * dirt * dirt + 0.25 * wear;\nh = h + Grain * det;\nfloat pud = smoothstep(Thr - 0.04, Thr + 0.04, pn);\nfloat side = step(abs(Nw.z), 0.5) * step(0.5, Stone);\n\nfloat3 Pm = Pw * 0.01;\nfloat pwm = length(fwidth(Pm));\nfloat2 rd_ = normalize(Pm.xy + 1e-4);\nfloat rr_ = length(Pm.xy);\nfloat radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));\nfloat um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);\nfloat rowm = floor(Pm.z / 0.55);\nfloat uu = um / 1.25 + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);\nfloat blk = floor(uu);\nfloat fzm = frac(Pm.z / 0.55);\nfloat fum = frac(uu);\nfloat djm = min(min(fzm, 1.0 - fzm) * 0.55, min(fum, 1.0 - fum) * 1.25);\nfloat wjm = max(0.016, 0.75 * pwm);\nfloat jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);\nfloat hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);\nif (side > 0.5) { h = hm; joint = jm; pud = 0.0; }\nreturn float4(h, joint, pud, side);\n",
+                        "Description": "LBFloor",
+                        "id": "MaterialExpressionCustom_0",
+                        "in": [
+                         {
+                          "pin": "Pw",
+                          "src": {
+                           "cls": "WorldPosition",
+                           "id": "MaterialExpressionWorldPosition_0"
+                          }
+                         },
+                         {
+                          "pin": "BandM",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 2.0,
+                           "id": "MaterialExpressionConstant_0"
+                          }
+                         },
+                         {
+                          "pin": "SlabM",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 3.0,
+                           "id": "MaterialExpressionConstant_1"
+                          }
+                         },
+                         {
+                          "pin": "JointM",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 0.018,
+                           "id": "MaterialExpressionConstant_2"
+                          }
+                         },
+                         {
+                          "pin": "Thr",
+                          "src": {
+                           "cls": "CollectionParameter",
+                           "ParameterName": "LBPuddleThr",
+                           "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionCollectionParameter_0"
+                          }
+                         },
+                         {
+                          "pin": "Nw",
+                          "src": {
+                           "cls": "VertexNormalWS",
+                           "id": "MaterialExpressionVertexNormalWS_0"
+                          }
+                         },
+                         {
+                          "pin": "Stone",
+                          "src": {
+                           "cls": "CollectionParameter",
+                           "ParameterName": "LBStone",
+                           "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionCollectionParameter_1"
+                          }
+                         },
+                         {
+                          "pin": "Grain",
+                          "src": {
+                           "cls": "CollectionParameter",
+                           "ParameterName": "LBFloorGrain",
+                           "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionCollectionParameter_2"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.12,
+                     "id": "MaterialExpressionConstant_4"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "LinearInterpolate",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "ConstAlpha": 0.5,
+               "id": "MaterialExpressionLinearInterpolate_0",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 1.0,
+                  "id": "MaterialExpressionConstant_5"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "CollectionParameter",
+                  "ParameterName": "LBWetDark",
+                  "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionCollectionParameter_3"
+                 }
+                },
+                {
+                 "pin": "Alpha",
+                 "src": {
+                  "cls": "ComponentMask",
+                  "R": false,
+                  "G": false,
+                  "B": true,
+                  "A": false,
+                  "id": "MaterialExpressionComponentMask_2",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "ref": "MaterialExpressionCustom_0"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "LinearInterpolate",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "ConstAlpha": 0.5,
+            "id": "MaterialExpressionLinearInterpolate_1",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Constant",
+               "R": 1.0,
+               "id": "MaterialExpressionConstant_6"
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Constant",
+               "R": 0.55,
+               "id": "MaterialExpressionConstant_7"
+              }
+             },
+             {
+              "pin": "Alpha",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_0",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "ComponentMask",
+                  "R": false,
+                  "G": true,
+                  "B": false,
+                  "A": false,
+                  "id": "MaterialExpressionComponentMask_1",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "ref": "MaterialExpressionCustom_0"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "OneMinus",
+                  "id": "MaterialExpressionOneMinus_0",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "ref": "MaterialExpressionComponentMask_2"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "CollectionParameter",
+      "ParameterName": "LBFloorGain",
+      "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+      "Group": "None",
+      "SortPriority": 32,
+      "id": "MaterialExpressionCollectionParameter_4"
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_13"
+  },
+  "MP_SPECULAR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_10",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Constant",
+      "R": 0.5,
+      "id": "MaterialExpressionConstant_18"
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "LinearInterpolate",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "ConstAlpha": 0.5,
+      "id": "MaterialExpressionLinearInterpolate_6",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Constant",
+         "R": 1.0,
+         "id": "MaterialExpressionConstant_19"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LAFloorSunCut",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_5"
+        }
+       },
+       {
+        "pin": "Alpha",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_9",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_7",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Saturate",
+               "id": "MaterialExpressionSaturate_0",
+               "in": [
+                {
+                 "pin": "None",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_6",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Subtract",
+                     "ConstA": 1.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionSubtract_0",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "DotProduct",
+                        "id": "MaterialExpressionDotProduct_0",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "ReflectionVectorWS",
+                           "id": "MaterialExpressionReflectionVectorWS_0"
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "SkyAtmosphereLightDirection",
+                           "id": "MaterialExpressionSkyAtmosphereLightDirection_0"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 0.8192,
+                        "id": "MaterialExpressionConstant_14"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 6.2895,
+                     "id": "MaterialExpressionConstant_15"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "ref": "MaterialExpressionSaturate_0"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Subtract",
+            "ConstA": 1.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionSubtract_1",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Constant",
+               "R": 3.0,
+               "id": "MaterialExpressionConstant_16"
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_8",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "ref": "MaterialExpressionSaturate_0"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.0,
+                  "id": "MaterialExpressionConstant_17"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_ROUGHNESS": {
+   "cls": "LinearInterpolate",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "ConstAlpha": 0.5,
+   "id": "MaterialExpressionLinearInterpolate_5",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "LinearInterpolate",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "ConstAlpha": 0.5,
+      "id": "MaterialExpressionLinearInterpolate_4",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "LinearInterpolate",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "ConstAlpha": 0.5,
+         "id": "MaterialExpressionLinearInterpolate_2",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Constant",
+            "R": 0.35,
+            "id": "MaterialExpressionConstant_8"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Constant",
+            "R": 0.5,
+            "id": "MaterialExpressionConstant_9"
+           }
+          },
+          {
+           "pin": "Alpha",
+           "src": {
+            "cls": "ComponentMask",
+            "R": true,
+            "G": false,
+            "B": false,
+            "A": false,
+            "id": "MaterialExpressionComponentMask_0",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Custom",
+               "Code": "\nfloat2 p = float2(Pw.x, -Pw.y) * 0.01;\nfloat pw = length(fwidth(p));\nfloat r = length(p);\nfloat band = floor(r / BandM);\nfloat rm = (band + 0.5) * BandM;\nfloat n = max(6.0, floor(6.28318 * rm / SlabM + 0.5));\nfloat u = (atan2(p.y, p.x) / 6.28318 + 0.5) * n + 0.5 * fmod(band, 2.0);\nfloat k = fmod(floor(u), n);\nfloat fu = frac(u);\nfloat dt = min(fu, 1.0 - fu) * (6.28318 * max(r, 0.5) / n);\nfloat fr_ = frac(r / BandM);\nfloat dr = min(fr_, 1.0 - fr_) * BandM;\nfloat w = max(JointM, 0.75 * pw);\nfloat joint = saturate(1.0 - min(dt, dr) / w) * saturate(JointM / w);\nfloat h = frac(sin(band * 127.1 + k * 311.7) * 43758.5453);\nfloat2 q1 = p / 7.0;\nfloat2 q2 = p / 2.7 + 13.1;\nfloat2 i1 = floor(q1); float2 f1 = frac(q1); f1 = f1 * f1 * (3.0 - 2.0 * f1);\nfloat2 i2 = floor(q2); float2 f2 = frac(q2); f2 = f2 * f2 * (3.0 - 2.0 * f2);\n#define H2(v) frac(sin((v).x * 127.1 + (v).y * 311.7) * 43758.5453)\nfloat n1 = lerp(lerp(H2(i1), H2(i1 + float2(1, 0)), f1.x), lerp(H2(i1 + float2(0, 1)), H2(i1 + float2(1, 1)), f1.x), f1.y);\nfloat n2 = lerp(lerp(H2(i2), H2(i2 + float2(1, 0)), f2.x), lerp(H2(i2 + float2(0, 1)), H2(i2 + float2(1, 1)), f2.x), f2.y);\nfloat2 q3 = p / 0.45 + 31.7;\nfloat2 q4 = p / 0.11 + 7.3;\nfloat2 i3 = floor(q3); float2 f3 = frac(q3); f3 = f3 * f3 * (3.0 - 2.0 * f3);\nfloat2 i4 = floor(q4); float2 f4 = frac(q4); f4 = f4 * f4 * (3.0 - 2.0 * f4);\nfloat g1 = lerp(lerp(H2(i3), H2(i3 + float2(1, 0)), f3.x), lerp(H2(i3 + float2(0, 1)), H2(i3 + float2(1, 1)), f3.x), f3.y);\nfloat g2 = lerp(lerp(H2(i4), H2(i4 + float2(1, 0)), f4.x), lerp(H2(i4 + float2(0, 1)), H2(i4 + float2(1, 1)), f4.x), f4.y);\n#undef H2\nfloat pn = 0.65 * n1 + 0.35 * n2;\n// 石の肌理: 大きな斑（7m・2.7m）・中の斑（0.45m）・細かな粒（0.11m・遠くでは消す）・目地の際の汚れ（22cm の帯）・板の中央の摩耗（明るい）\nfloat band2 = floor(r / (0.5 * BandM));\nfloat rm2 = (band2 + 0.5) * 0.5 * BandM;\nfloat n2s = max(12.0, 2.0 * n);\nfloat u2 = (atan2(p.y, p.x) / 6.28318 + 0.5) * n2s + 0.5 * fmod(band2, 2.0) + 0.25 * fmod(band, 2.0);\nfloat fu2 = frac(u2);\nfloat dt2 = min(fu2, 1.0 - fu2) * (6.28318 * max(r, 0.5) / n2s);\nfloat fr2 = frac(r / (0.5 * BandM));\nfloat dr2 = min(fr2, 1.0 - fr2) * 0.5 * BandM;\nfloat w2 = max(0.6 * JointM, 0.75 * pw);\nfloat joint2 = saturate(1.0 - min(dt2, dr2) / w2) * saturate(0.6 * JointM / w2);\njoint = max(joint, 0.45 * joint2 * saturate(Grain));\nh = h + 0.35 * saturate(Grain) * (frac(sin(band2 * 57.3 + floor(u2) * 131.9) * 43758.5453) - 0.5);\nfloat dj_ = min(dt, dr);\nfloat dirt = saturate(1.0 - dj_ / 0.22);\nfloat wear = saturate(dj_ / 0.9);\nfloat det = 1.1 * (pn - 0.5) + 0.8 * (g1 - 0.5) + 0.6 * (g2 - 0.5) * saturate(0.11 / max(2.0 * pw, 1e-4)) - 0.9 * dirt * dirt + 0.25 * wear;\nh = h + Grain * det;\nfloat pud = smoothstep(Thr - 0.04, Thr + 0.04, pn);\nfloat side = step(abs(Nw.z), 0.5) * step(0.5, Stone);\n\nfloat3 Pm = Pw * 0.01;\nfloat pwm = length(fwidth(Pm));\nfloat2 rd_ = normalize(Pm.xy + 1e-4);\nfloat rr_ = length(Pm.xy);\nfloat radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));\nfloat um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);\nfloat rowm = floor(Pm.z / 0.55);\nfloat uu = um / 1.25 + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);\nfloat blk = floor(uu);\nfloat fzm = frac(Pm.z / 0.55);\nfloat fum = frac(uu);\nfloat djm = min(min(fzm, 1.0 - fzm) * 0.55, min(fum, 1.0 - fum) * 1.25);\nfloat wjm = max(0.016, 0.75 * pwm);\nfloat jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);\nfloat hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);\nif (side > 0.5) { h = hm; joint = jm; pud = 0.0; }\nreturn float4(h, joint, pud, side);\n",
+               "Description": "LBFloor",
+               "id": "MaterialExpressionCustom_0",
+               "in": [
+                {
+                 "pin": "Pw",
+                 "src": {
+                  "cls": "WorldPosition",
+                  "id": "MaterialExpressionWorldPosition_0"
+                 }
+                },
+                {
+                 "pin": "BandM",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.0,
+                  "id": "MaterialExpressionConstant_0"
+                 }
+                },
+                {
+                 "pin": "SlabM",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 3.0,
+                  "id": "MaterialExpressionConstant_1"
+                 }
+                },
+                {
+                 "pin": "JointM",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 0.018,
+                  "id": "MaterialExpressionConstant_2"
+                 }
+                },
+                {
+                 "pin": "Thr",
+                 "src": {
+                  "cls": "CollectionParameter",
+                  "ParameterName": "LBPuddleThr",
+                  "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionCollectionParameter_0"
+                 }
+                },
+                {
+                 "pin": "Nw",
+                 "src": {
+                  "cls": "VertexNormalWS",
+                  "id": "MaterialExpressionVertexNormalWS_0"
+                 }
+                },
+                {
+                 "pin": "Stone",
+                 "src": {
+                  "cls": "CollectionParameter",
+                  "ParameterName": "LBStone",
+                  "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionCollectionParameter_1"
+                 }
+                },
+                {
+                 "pin": "Grain",
+                 "src": {
+                  "cls": "CollectionParameter",
+                  "ParameterName": "LBFloorGrain",
+                  "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionCollectionParameter_2"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "LinearInterpolate",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "ConstAlpha": 0.5,
+         "id": "MaterialExpressionLinearInterpolate_3",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Constant",
+            "R": 0.1,
+            "id": "MaterialExpressionConstant_10"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Constant",
+            "R": 0.2,
+            "id": "MaterialExpressionConstant_11"
+           }
+          },
+          {
+           "pin": "Alpha",
+           "src": {
+            "ref": "MaterialExpressionComponentMask_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "Alpha",
+        "src": {
+         "cls": "ComponentMask",
+         "R": false,
+         "G": false,
+         "B": true,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_2",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "ref": "MaterialExpressionCustom_0"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant",
+      "R": 0.7,
+      "id": "MaterialExpressionConstant_12"
+     }
+    },
+    {
+     "pin": "Alpha",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "ComponentMask",
+         "R": false,
+         "G": true,
+         "B": false,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_1",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "ref": "MaterialExpressionCustom_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "OneMinus",
+         "id": "MaterialExpressionOneMinus_0",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "ref": "MaterialExpressionComponentMask_2"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

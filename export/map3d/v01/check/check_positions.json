@@ -1,0 +1,68 @@
+{
+ "L01_ground": {
+  "matched": 105,
+  "ue_items": 105,
+  "max_err_cm": 0.002,
+  "mean_err_cm": 0.0004
+ },
+ "L02_halo": {
+  "matched": 459,
+  "ue_items": 459,
+  "max_err_cm": 0.002,
+  "mean_err_cm": 0.0004
+ },
+ "L03_crystals": {
+  "matched": 5,
+  "ue_items": 5,
+  "max_err_cm": 0.0,
+  "mean_err_cm": 0.0
+ },
+ "L04_bridges_static": {
+  "matched": 35,
+  "ue_items": 35,
+  "max_err_cm": 0.002,
+  "mean_err_cm": 0.0008
+ },
+ "L05_bridges_standing": {
+  "matched": 506,
+  "ue_items": 506,
+  "max_err_cm": 0.002,
+  "mean_err_cm": 0.0009
+ },
+ "L06_bridges_fallen": {
+  "matched": 498,
+  "ue_items": 498,
+  "max_err_cm": 0.002,
+  "mean_err_cm": 0.0004
+ },
+ "L07_rim": {
+  "matched": 403,
+  "ue_items": 403,
+  "max_err_cm": 0.003,
+  "mean_err_cm": 0.0007
+ },
+ "L08_far": {
+  "matched": 23,
+  "ue_items": 23,
+  "max_err_cm": 0.023,
+  "mean_err_cm": 0.0101
+ },
+ "L09_cloudsea": {
+  "matched": 1,
+  "ue_items": 1,
+  "max_err_cm": 0.0,
+  "mean_err_cm": 0.0
+ },
+ "L10_lights": {
+  "matched": 40,
+  "ue_items": 40,
+  "max_err_cm": 0.001,
+  "mean_err_cm": 0.0005
+ },
+ "L90_markers": {
+  "matched": 13,
+  "ue_items": 13,
+  "max_err_cm": 0.0,
+  "mean_err_cm": 0.0
+ }
+}

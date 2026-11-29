@@ -1,0 +1,675 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_RIMROCK_06.M_CCK_halo_b_A_CC_RIMROCK_06",
+ "name": "M_CCK_halo_b_A_CC_RIMROCK_06",
+ "layers": [
+  "rim"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_A_CC_RIMROCK_06",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_RIMROCK_06.M_CCK_halo_b_A_CC_RIMROCK_06",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [
+  "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed.NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed",
+  "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/Color_dea08471-e2ef-4093-8c58-beb8583d56ed.Color_dea08471-e2ef-4093-8c58-beb8583d56ed",
+  "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/ORM_dea08471-e2ef-4093-8c58-beb8583d56ed.ORM_dea08471-e2ef-4093-8c58-beb8583d56ed"
+ ],
+ "summary": {
+  "nodes": 54,
+  "textures": [
+   "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/Color_dea08471-e2ef-4093-8c58-beb8583d56ed.Color_dea08471-e2ef-4093-8c58-beb8583d56ed",
+   "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed.NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed",
+   "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/ORM_dea08471-e2ef-4093-8c58-beb8583d56ed.ORM_dea08471-e2ef-4093-8c58-beb8583d56ed"
+  ],
+  "const_scalars": [
+   4.1143,
+   4.1143,
+   4.1143,
+   0.03,
+   11.1111,
+   0.55,
+   2.2222,
+   0.0,
+   0.4,
+   0.9
+  ],
+  "const_colors": [
+   [
+    0.2126,
+    0.7152,
+    0.0722,
+    1.0
+   ],
+   [
+    1.0742,
+    0.9668,
+    1.1101,
+    1.0
+   ],
+   [
+    0.2126,
+    0.7152,
+    0.0722,
+    1.0
+   ],
+   [
+    0.5,
+    0.46,
+    0.62,
+    1.0
+   ]
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.LBDust",
+   "MPC_XGearCCKit.MossMix",
+   "MPC_XGearCCKit.MossSat",
+   "MPC_XGearCCKit.MossTint",
+   "MPC_XGearCCKit.MossVal",
+   "MPC_XGearCCKit.RockTint"
+  ],
+  "depends": [
+   "法線（PixelNormalWS / VertexNormalWS）"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "LinearInterpolate",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "ConstAlpha": 0.5,
+   "id": "MaterialExpressionLinearInterpolate_2",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "LinearInterpolate",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "ConstAlpha": 0.5,
+      "id": "MaterialExpressionLinearInterpolate_1",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "LinearInterpolate",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "ConstAlpha": 0.5,
+         "id": "MaterialExpressionLinearInterpolate_0",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_3",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "ComponentMask",
+               "R": true,
+               "G": true,
+               "B": true,
+               "A": false,
+               "id": "MaterialExpressionComponentMask_0",
+               "in": [
+                {
+                 "pin": "None",
+                 "src": {
+                  "cls": "TextureSample",
+                  "Texture": "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/Color_dea08471-e2ef-4093-8c58-beb8583d56ed.Color_dea08471-e2ef-4093-8c58-beb8583d56ed",
+                  "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+                  "ConstCoordinate": 0,
+                  "id": "MaterialExpressionTextureSample_0"
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Constant",
+               "R": 4.1143,
+               "id": "MaterialExpressionConstant_1"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_2",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "DotProduct",
+                  "id": "MaterialExpressionDotProduct_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "ref": "MaterialExpressionComponentMask_0"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_1"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 4.1143,
+                  "id": "MaterialExpressionConstant_0"
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Constant3Vector",
+               "Constant": [
+                1.0742,
+                0.9668,
+                1.1101,
+                1.0
+               ],
+               "id": "MaterialExpressionConstant3Vector_2"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "Alpha",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "RockTint",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_9",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Add",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionAdd_0",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_6",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "DotProduct",
+                  "id": "MaterialExpressionDotProduct_1",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "ref": "MaterialExpressionComponentMask_0"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant3Vector",
+                     "Constant": [
+                      0.2126,
+                      0.7152,
+                      0.0722,
+                      1.0
+                     ],
+                     "id": "MaterialExpressionConstant3Vector_3"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 4.1143,
+                  "id": "MaterialExpressionConstant_4"
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_8",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_2",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_7",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "ref": "MaterialExpressionMultiply_6"
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "ComponentMask",
+                        "R": true,
+                        "G": true,
+                        "B": true,
+                        "A": false,
+                        "id": "MaterialExpressionComponentMask_3",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "cls": "CollectionParameter",
+                           "ParameterName": "MossTint",
+                           "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                           "Group": "None",
+                           "SortPriority": 32,
+                           "id": "MaterialExpressionCollectionParameter_2"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "ref": "MaterialExpressionMultiply_6"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "CollectionParameter",
+                  "ParameterName": "MossSat",
+                  "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+                  "Group": "None",
+                  "SortPriority": 32,
+                  "id": "MaterialExpressionCollectionParameter_3"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "MossVal",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_4"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "Alpha",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_5",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Saturate",
+            "id": "MaterialExpressionSaturate_0",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_4",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_1",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "Subtract",
+                     "ConstA": 1.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionSubtract_0",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "ComponentMask",
+                        "R": true,
+                        "G": false,
+                        "B": false,
+                        "A": false,
+                        "id": "MaterialExpressionComponentMask_1",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "ref": "MaterialExpressionComponentMask_0"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "ComponentMask",
+                        "R": false,
+                        "G": false,
+                        "B": true,
+                        "A": false,
+                        "id": "MaterialExpressionComponentMask_2",
+                        "in": [
+                         {
+                          "pin": "None",
+                          "src": {
+                           "ref": "MaterialExpressionComponentMask_0"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.03,
+                     "id": "MaterialExpressionConstant_2"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 11.1111,
+                  "id": "MaterialExpressionConstant_3"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "CollectionParameter",
+            "ParameterName": "MossMix",
+            "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+            "Group": "None",
+            "SortPriority": 32,
+            "id": "MaterialExpressionCollectionParameter_1"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant3Vector",
+      "Constant": [
+       0.5,
+       0.46,
+       0.62,
+       1.0
+      ],
+      "id": "MaterialExpressionConstant3Vector_4"
+     }
+    },
+    {
+     "pin": "Alpha",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_12",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_11",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Saturate",
+            "id": "MaterialExpressionSaturate_1",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_10",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_3",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "ComponentMask",
+                     "R": false,
+                     "G": false,
+                     "B": true,
+                     "A": false,
+                     "id": "MaterialExpressionComponentMask_4",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "PixelNormalWS",
+                        "id": "MaterialExpressionPixelNormalWS_0"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.55,
+                     "id": "MaterialExpressionConstant_5"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.2222,
+                  "id": "MaterialExpressionConstant_6"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "ref": "MaterialExpressionSaturate_1"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBDust",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_5"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_8"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_9"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.9,
+   "id": "MaterialExpressionConstant_7"
+  },
+  "MP_NORMAL": {
+   "cls": "TextureSample",
+   "Texture": "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed.NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed",
+   "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+   "ConstCoordinate": 0,
+   "id": "MaterialExpressionTextureSample_2"
+  },
+  "MP_AMBIENT_OCCLUSION": {
+   "cls": "ComponentMask",
+   "R": true,
+   "G": false,
+   "B": false,
+   "A": false,
+   "id": "MaterialExpressionComponentMask_5",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "TextureSample",
+      "Texture": "/Game/XGear/CC/KitAssets/CC_RIMROCK_06/CC_RIMROCK_06_ai/Textures/ORM_dea08471-e2ef-4093-8c58-beb8583d56ed.ORM_dea08471-e2ef-4093-8c58-beb8583d56ed",
+      "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: 6>",
+      "ConstCoordinate": 0,
+      "id": "MaterialExpressionTextureSample_1"
+     }
+    }
+   ]
+  }
+ }
+}

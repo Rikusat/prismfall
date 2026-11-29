@@ -1,0 +1,334 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA.M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA",
+ "name": "M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA",
+ "layers": [
+  "halo"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA.M_CCK_halo_b_A_CC_HALO_PILLAR_01_STR_LA",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [
+  "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734.NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+  "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/Color_053e13ed-7738-4ee7-adbf-c3bc409b4734.Color_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+  "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734.ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734"
+ ],
+ "summary": {
+  "nodes": 27,
+  "textures": [
+   "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/Color_053e13ed-7738-4ee7-adbf-c3bc409b4734.Color_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+   "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734.NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+   "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734.ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734"
+  ],
+  "const_colors": [
+   [
+    1.7353,
+    1.9128,
+    2.4159,
+    1.0
+   ],
+   [
+    0.5,
+    0.46,
+    0.62,
+    1.0
+   ],
+   [
+    0.135,
+    0.108,
+    0.3,
+    1.0
+   ]
+  ],
+  "depends": [
+   "法線（PixelNormalWS / VertexNormalWS）",
+   "視線（CameraVector / Fresnel）"
+  ],
+  "const_scalars": [
+   0.55,
+   2.2222,
+   0.35,
+   0.4,
+   0.42
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.EmisK",
+   "MPC_XGearCCKit.LBDust"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "LinearInterpolate",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "ConstAlpha": 0.5,
+   "id": "MaterialExpressionLinearInterpolate_0",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "ComponentMask",
+         "R": true,
+         "G": true,
+         "B": true,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_0",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "cls": "TextureSample",
+            "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/Color_053e13ed-7738-4ee7-adbf-c3bc409b4734.Color_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+            "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+            "ConstCoordinate": 0,
+            "id": "MaterialExpressionTextureSample_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          1.7353,
+          1.9128,
+          2.4159,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_0"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant3Vector",
+      "Constant": [
+       0.5,
+       0.46,
+       0.62,
+       1.0
+      ],
+      "id": "MaterialExpressionConstant3Vector_1"
+     }
+    },
+    {
+     "pin": "Alpha",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_3",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_2",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Saturate",
+            "id": "MaterialExpressionSaturate_0",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "ComponentMask",
+                     "R": false,
+                     "G": false,
+                     "B": true,
+                     "A": false,
+                     "id": "MaterialExpressionComponentMask_1",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "PixelNormalWS",
+                        "id": "MaterialExpressionPixelNormalWS_0"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.55,
+                     "id": "MaterialExpressionConstant_0"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.2222,
+                  "id": "MaterialExpressionConstant_1"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "ref": "MaterialExpressionSaturate_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBDust",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.35,
+   "id": "MaterialExpressionConstant_3"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_4"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.42,
+   "id": "MaterialExpressionConstant_2"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_5",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_4",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Fresnel",
+         "Exponent": 4.0,
+         "BaseReflectFraction": 0.04,
+         "id": "MaterialExpressionFresnel_0"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.135,
+          0.108,
+          0.3,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_2"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "CollectionParameter",
+      "ParameterName": "EmisK",
+      "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+      "Group": "None",
+      "SortPriority": 32,
+      "id": "MaterialExpressionCollectionParameter_1"
+     }
+    }
+   ]
+  },
+  "MP_NORMAL": {
+   "cls": "TextureSample",
+   "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734.NormalGL_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+   "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+   "ConstCoordinate": 0,
+   "id": "MaterialExpressionTextureSample_2"
+  },
+  "MP_AMBIENT_OCCLUSION": {
+   "cls": "ComponentMask",
+   "R": true,
+   "G": false,
+   "B": false,
+   "A": false,
+   "id": "MaterialExpressionComponentMask_2",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "TextureSample",
+      "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_PILLAR_01_STR/CC_HALO_PILLAR_01_STR_ai/Textures/ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734.ORM_053e13ed-7738-4ee7-adbf-c3bc409b4734",
+      "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: 6>",
+      "ConstCoordinate": 0,
+      "id": "MaterialExpressionTextureSample_1"
+     }
+    }
+   ]
+  }
+ }
+}

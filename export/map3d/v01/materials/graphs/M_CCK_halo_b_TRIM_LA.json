@@ -1,0 +1,124 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_TRIM_LA.M_CCK_halo_b_TRIM_LA",
+ "name": "M_CCK_halo_b_TRIM_LA",
+ "layers": [
+  "bridges",
+  "halo"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_TRIM_LA",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_TRIM_LA.M_CCK_halo_b_TRIM_LA",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 9,
+  "const_colors": [
+   [
+    0.3717,
+    0.3717,
+    0.4646,
+    1.0
+   ],
+   [
+    0.135,
+    0.108,
+    0.3,
+    1.0
+   ]
+  ],
+  "const_scalars": [
+   0.35,
+   0.4,
+   0.42
+  ],
+  "depends": [
+   "視線（CameraVector / Fresnel）"
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.EmisK"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Constant3Vector",
+   "Constant": [
+    0.3717,
+    0.3717,
+    0.4646,
+    1.0
+   ],
+   "id": "MaterialExpressionConstant3Vector_0"
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.35,
+   "id": "MaterialExpressionConstant_1"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_2"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.42,
+   "id": "MaterialExpressionConstant_0"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_1",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Fresnel",
+         "Exponent": 4.0,
+         "BaseReflectFraction": 0.04,
+         "id": "MaterialExpressionFresnel_0"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.135,
+          0.108,
+          0.3,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_1"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "CollectionParameter",
+      "ParameterName": "EmisK",
+      "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+      "Group": "None",
+      "SortPriority": 32,
+      "id": "MaterialExpressionCollectionParameter_0"
+     }
+    }
+   ]
+  }
+ }
+}

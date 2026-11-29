@@ -1,0 +1,707 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA.M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA",
+ "name": "M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA",
+ "layers": [
+  "halo"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA.M_CCK_halo_b_A_CC_HALO_LANTERN_01_LA",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [
+  "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498.NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+  "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/Color_db440cb0-ac7c-4fe0-a4aa-823b16080498.Color_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+  "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498.ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498"
+ ],
+ "summary": {
+  "nodes": 58,
+  "textures": [
+   "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/Color_db440cb0-ac7c-4fe0-a4aa-823b16080498.Color_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+   "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498.NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+   "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498.ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498"
+  ],
+  "const_colors": [
+   [
+    0.6907,
+    0.9204,
+    1.2522,
+    1.0
+   ],
+   [
+    0.5,
+    0.46,
+    0.62,
+    1.0
+   ],
+   [
+    0.135,
+    0.108,
+    0.3,
+    1.0
+   ],
+   [
+    9.0,
+    5.04,
+    1.53,
+    1.0
+   ],
+   [
+    0.2126,
+    0.7152,
+    0.0722,
+    1.0
+   ]
+  ],
+  "depends": [
+   "法線（PixelNormalWS / VertexNormalWS）",
+   "視線（CameraVector / Fresnel）"
+  ],
+  "const_scalars": [
+   0.55,
+   2.2222,
+   0.35,
+   0.4,
+   0.42,
+   0.085,
+   13.0,
+   0.012,
+   28.0,
+   0.45,
+   2.6
+  ],
+  "mpc": [
+   "MPC_XGearCCKit.EmisK",
+   "MPC_XGearCCKit.LBDust",
+   "MPC_XGearCCKit.NgC"
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "LinearInterpolate",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "ConstAlpha": 0.5,
+   "id": "MaterialExpressionLinearInterpolate_0",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "ComponentMask",
+         "R": true,
+         "G": true,
+         "B": true,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_0",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "cls": "TextureSample",
+            "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/Color_db440cb0-ac7c-4fe0-a4aa-823b16080498.Color_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+            "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+            "ConstCoordinate": 0,
+            "id": "MaterialExpressionTextureSample_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.6907,
+          0.9204,
+          1.2522,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_0"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant3Vector",
+      "Constant": [
+       0.5,
+       0.46,
+       0.62,
+       1.0
+      ],
+      "id": "MaterialExpressionConstant3Vector_1"
+     }
+    },
+    {
+     "pin": "Alpha",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_3",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_2",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Saturate",
+            "id": "MaterialExpressionSaturate_0",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_1",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Subtract",
+                  "ConstA": 1.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionSubtract_0",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "cls": "ComponentMask",
+                     "R": false,
+                     "G": false,
+                     "B": true,
+                     "A": false,
+                     "id": "MaterialExpressionComponentMask_1",
+                     "in": [
+                      {
+                       "pin": "None",
+                       "src": {
+                        "cls": "PixelNormalWS",
+                        "id": "MaterialExpressionPixelNormalWS_0"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 0.55,
+                     "id": "MaterialExpressionConstant_0"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 2.2222,
+                  "id": "MaterialExpressionConstant_1"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "ref": "MaterialExpressionSaturate_0"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "LBDust",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_0"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.35,
+   "id": "MaterialExpressionConstant_9"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_10"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "Constant",
+   "R": 0.42,
+   "id": "MaterialExpressionConstant_8"
+  },
+  "MP_EMISSIVE_COLOR": {
+   "cls": "Add",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionAdd_1",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_13",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_12",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Fresnel",
+            "Exponent": 4.0,
+            "BaseReflectFraction": 0.04,
+            "id": "MaterialExpressionFresnel_0"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             0.135,
+             0.108,
+             0.3,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_4"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "CollectionParameter",
+         "ParameterName": "EmisK",
+         "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+         "Group": "None",
+         "SortPriority": 32,
+         "id": "MaterialExpressionCollectionParameter_2"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_11",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_10",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "Constant3Vector",
+            "Constant": [
+             9.0,
+             5.04,
+             1.53,
+             1.0
+            ],
+            "id": "MaterialExpressionConstant3Vector_3"
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "Multiply",
+            "ConstA": 0.0,
+            "ConstB": 1.0,
+            "id": "MaterialExpressionMultiply_9",
+            "in": [
+             {
+              "pin": "A",
+              "src": {
+               "cls": "Multiply",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionMultiply_6",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Saturate",
+                  "id": "MaterialExpressionSaturate_1",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_4",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "Subtract",
+                        "ConstA": 1.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionSubtract_1",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "DotProduct",
+                           "id": "MaterialExpressionDotProduct_0",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "cls": "ComponentMask",
+                              "R": true,
+                              "G": true,
+                              "B": true,
+                              "A": false,
+                              "id": "MaterialExpressionComponentMask_0",
+                              "in": [
+                               {
+                                "pin": "None",
+                                "src": {
+                                 "cls": "TextureSample",
+                                 "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/Color_db440cb0-ac7c-4fe0-a4aa-823b16080498.Color_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+                                 "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_COLOR: 0>",
+                                 "ConstCoordinate": 0,
+                                 "id": "MaterialExpressionTextureSample_0"
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "Constant3Vector",
+                              "Constant": [
+                               0.2126,
+                               0.7152,
+                               0.0722,
+                               1.0
+                              ],
+                              "id": "MaterialExpressionConstant3Vector_2"
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 0.085,
+                           "id": "MaterialExpressionConstant_2"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 13.0,
+                        "id": "MaterialExpressionConstant_3"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Saturate",
+                  "id": "MaterialExpressionSaturate_2",
+                  "in": [
+                   {
+                    "pin": "None",
+                    "src": {
+                     "cls": "Multiply",
+                     "ConstA": 0.0,
+                     "ConstB": 1.0,
+                     "id": "MaterialExpressionMultiply_5",
+                     "in": [
+                      {
+                       "pin": "A",
+                       "src": {
+                        "cls": "Subtract",
+                        "ConstA": 1.0,
+                        "ConstB": 1.0,
+                        "id": "MaterialExpressionSubtract_3",
+                        "in": [
+                         {
+                          "pin": "A",
+                          "src": {
+                           "cls": "Subtract",
+                           "ConstA": 1.0,
+                           "ConstB": 1.0,
+                           "id": "MaterialExpressionSubtract_2",
+                           "in": [
+                            {
+                             "pin": "A",
+                             "src": {
+                              "cls": "ComponentMask",
+                              "R": true,
+                              "G": false,
+                              "B": false,
+                              "A": false,
+                              "id": "MaterialExpressionComponentMask_2",
+                              "in": [
+                               {
+                                "pin": "None",
+                                "src": {
+                                 "ref": "MaterialExpressionComponentMask_0"
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            {
+                             "pin": "B",
+                             "src": {
+                              "cls": "ComponentMask",
+                              "R": false,
+                              "G": false,
+                              "B": true,
+                              "A": false,
+                              "id": "MaterialExpressionComponentMask_3",
+                              "in": [
+                               {
+                                "pin": "None",
+                                "src": {
+                                 "ref": "MaterialExpressionComponentMask_0"
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         {
+                          "pin": "B",
+                          "src": {
+                           "cls": "Constant",
+                           "R": 0.012,
+                           "id": "MaterialExpressionConstant_4"
+                          }
+                         }
+                        ]
+                       }
+                      },
+                      {
+                       "pin": "B",
+                       "src": {
+                        "cls": "Constant",
+                        "R": 28.0,
+                        "id": "MaterialExpressionConstant_5"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "pin": "B",
+              "src": {
+               "cls": "Add",
+               "ConstA": 0.0,
+               "ConstB": 1.0,
+               "id": "MaterialExpressionAdd_0",
+               "in": [
+                {
+                 "pin": "A",
+                 "src": {
+                  "cls": "Constant",
+                  "R": 0.45,
+                  "id": "MaterialExpressionConstant_6"
+                 }
+                },
+                {
+                 "pin": "B",
+                 "src": {
+                  "cls": "Multiply",
+                  "ConstA": 0.0,
+                  "ConstB": 1.0,
+                  "id": "MaterialExpressionMultiply_8",
+                  "in": [
+                   {
+                    "pin": "A",
+                    "src": {
+                     "ref": "MaterialExpressionDotProduct_0"
+                    }
+                   },
+                   {
+                    "pin": "B",
+                    "src": {
+                     "cls": "Constant",
+                     "R": 2.6,
+                     "id": "MaterialExpressionConstant_7"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Multiply",
+         "ConstA": 0.0,
+         "ConstB": 1.0,
+         "id": "MaterialExpressionMultiply_7",
+         "in": [
+          {
+           "pin": "A",
+           "src": {
+            "cls": "ComponentMask",
+            "R": true,
+            "G": false,
+            "B": false,
+            "A": false,
+            "id": "MaterialExpressionComponentMask_4",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "cls": "CollectionParameter",
+               "ParameterName": "NgC",
+               "Collection": "/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit",
+               "Group": "None",
+               "SortPriority": 32,
+               "id": "MaterialExpressionCollectionParameter_1"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "pin": "B",
+           "src": {
+            "cls": "ComponentMask",
+            "R": false,
+            "G": true,
+            "B": false,
+            "A": false,
+            "id": "MaterialExpressionComponentMask_5",
+            "in": [
+             {
+              "pin": "None",
+              "src": {
+               "ref": "MaterialExpressionCollectionParameter_1"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_NORMAL": {
+   "cls": "TextureSample",
+   "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498.NormalGL_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+   "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_NORMAL: 3>",
+   "ConstCoordinate": 0,
+   "id": "MaterialExpressionTextureSample_2"
+  },
+  "MP_AMBIENT_OCCLUSION": {
+   "cls": "ComponentMask",
+   "R": true,
+   "G": false,
+   "B": false,
+   "A": false,
+   "id": "MaterialExpressionComponentMask_6",
+   "in": [
+    {
+     "pin": "None",
+     "src": {
+      "cls": "TextureSample",
+      "Texture": "/Game/XGear/CC/KitAssets/CC_HALO_LANTERN_01/CC_HALO_LANTERN_01_ai/Textures/ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498.ORM_db440cb0-ac7c-4fe0-a4aa-823b16080498",
+      "SamplerType": "<MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR: 6>",
+      "ConstCoordinate": 0,
+      "id": "MaterialExpressionTextureSample_1"
+     }
+    }
+   ]
+  }
+ }
+}

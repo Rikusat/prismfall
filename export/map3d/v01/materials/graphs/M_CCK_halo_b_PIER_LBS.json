@@ -1,0 +1,298 @@
+{
+ "path": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_PIER_LBS.M_CCK_halo_b_PIER_LBS",
+ "name": "M_CCK_halo_b_PIER_LBS",
+ "layers": [
+  "bridges",
+  "halo"
+ ],
+ "info": {
+  "cls": "Material",
+  "name": "M_CCK_halo_b_PIER_LBS",
+  "parent": null,
+  "base": "/Game/XGear/CC/KitMaterials/M_CCK_halo_b_PIER_LBS.M_CCK_halo_b_PIER_LBS",
+  "blend": "<BlendMode.BLEND_OPAQUE: 0>",
+  "material_domain": "<MaterialDomain.MD_SURFACE: 0>"
+ },
+ "used_textures": [],
+ "summary": {
+  "nodes": 26,
+  "const_colors": [
+   [
+    0.4,
+    0.38,
+    0.45,
+    1.0
+   ]
+  ],
+  "hlsl": [
+   {
+    "desc": "LBStone",
+    "inputs": null,
+    "chars": 1985
+   },
+   {
+    "desc": "LBStone",
+    "inputs": null,
+    "chars": 1985
+   }
+  ],
+  "depends": [
+   "位置（WorldPosition）",
+   "法線（PixelNormalWS / VertexNormalWS）"
+  ],
+  "const_scalars": [
+   0.0,
+   0.55,
+   1.25,
+   1.0,
+   0.55,
+   0.0,
+   0.4,
+   0.7,
+   0.95,
+   0.0,
+   0.55,
+   1.25
+  ]
+ },
+ "graph": {
+  "MP_BASE_COLOR": {
+   "cls": "Multiply",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "id": "MaterialExpressionMultiply_1",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Multiply",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "id": "MaterialExpressionMultiply_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Constant3Vector",
+         "Constant": [
+          0.4,
+          0.38,
+          0.45,
+          1.0
+         ],
+         "id": "MaterialExpressionConstant3Vector_0"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "ComponentMask",
+         "R": true,
+         "G": false,
+         "B": false,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_0",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "cls": "Custom",
+            "Code": "\nstruct FSt\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);\n    }\n};\nFSt S;\n\nfloat3 Pm = Pw * 0.01;\nfloat pwm = length(fwidth(Pm));\nfloat2 rd_ = normalize(Pm.xy + 1e-4);\nfloat rr_ = length(Pm.xy);\nfloat radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));\nfloat um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);\nfloat rowm = floor(Pm.z / CourseM);\nfloat uu = um / BlockM + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);\nfloat blk = floor(uu);\nfloat fzm = frac(Pm.z / CourseM);\nfloat fum = frac(uu);\nfloat djm = min(min(fzm, 1.0 - fzm) * CourseM, min(fum, 1.0 - fum) * BlockM);\nfloat wjm = max(0.016, 0.75 * pwm);\nfloat jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);\nfloat hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);\nfloat top = saturate((Nw.z - 0.70) / 0.2);\nif (Mode < 0.5)\n{\n    // 石積み（橋脚）: 段 CourseM・石の幅 BlockM・石ごとの明暗・目地\n    return float4(1.0 + 0.30 * (hm - 0.5), jm * (1.0 - top), top, 0.0);\n}\n// 岩の層（台地・崖）: 水平の層（起伏でうねる）・層ごとの明暗・層の下端の影の線・縦の浸食の筋・上の面は埃\nfloat w1 = S.vn(Pm.xy / 45.0) * 3.0 + S.vn(Pm.xy / 11.0) * 0.9;\nfloat v = (Pm.z + w1) / CourseM;\nfloat rw = floor(v);\nfloat f = frac(v);\nfloat hr = frac(sin(rw * 78.233) * 43758.5453);\nfloat th = lerp(0.05, 0.12, frac(hr * 7.31));\nfloat fade = saturate(CourseM * 0.10 / max(pwm, 1e-3));\nfloat ledge = smoothstep(th, 0.0, f) * fade;\nfloat fine = 0.5 + 0.5 * sin(v * 25.13 + 3.0 * S.vn(Pm.xy / 6.0));\nfloat streak = S.vn(float2(atan2(Pm.y, Pm.x) * rr_ / 5.0, Pm.z / 18.0));\nfloat val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (streak - 0.5);\nval = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);\nreturn float4(val, ledge * (1.0 - top), top, 0.0);\n",
+            "Description": "LBStone",
+            "id": "MaterialExpressionCustom_0",
+            "in": [
+             {
+              "pin": "Pw",
+              "src": {
+               "cls": "WorldPosition",
+               "id": "MaterialExpressionWorldPosition_0"
+              }
+             },
+             {
+              "pin": "Nw",
+              "src": {
+               "cls": "VertexNormalWS",
+               "id": "MaterialExpressionVertexNormalWS_0"
+              }
+             },
+             {
+              "pin": "Mode",
+              "src": {
+               "cls": "Constant",
+               "R": 0.0,
+               "id": "MaterialExpressionConstant_0"
+              }
+             },
+             {
+              "pin": "CourseM",
+              "src": {
+               "cls": "Constant",
+               "R": 0.55,
+               "id": "MaterialExpressionConstant_1"
+              }
+             },
+             {
+              "pin": "BlockM",
+              "src": {
+               "cls": "Constant",
+               "R": 1.25,
+               "id": "MaterialExpressionConstant_2"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "LinearInterpolate",
+      "ConstA": 0.0,
+      "ConstB": 1.0,
+      "ConstAlpha": 0.5,
+      "id": "MaterialExpressionLinearInterpolate_0",
+      "in": [
+       {
+        "pin": "A",
+        "src": {
+         "cls": "Constant",
+         "R": 1.0,
+         "id": "MaterialExpressionConstant_3"
+        }
+       },
+       {
+        "pin": "B",
+        "src": {
+         "cls": "Constant",
+         "R": 0.55,
+         "id": "MaterialExpressionConstant_4"
+        }
+       },
+       {
+        "pin": "Alpha",
+        "src": {
+         "cls": "ComponentMask",
+         "R": false,
+         "G": true,
+         "B": false,
+         "A": false,
+         "id": "MaterialExpressionComponentMask_1",
+         "in": [
+          {
+           "pin": "None",
+           "src": {
+            "ref": "MaterialExpressionCustom_0"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "MP_METALLIC": {
+   "cls": "Constant",
+   "R": 0.0,
+   "id": "MaterialExpressionConstant_7"
+  },
+  "MP_SPECULAR": {
+   "cls": "Constant",
+   "R": 0.4,
+   "id": "MaterialExpressionConstant_8"
+  },
+  "MP_ROUGHNESS": {
+   "cls": "LinearInterpolate",
+   "ConstA": 0.0,
+   "ConstB": 1.0,
+   "ConstAlpha": 0.5,
+   "id": "MaterialExpressionLinearInterpolate_1",
+   "in": [
+    {
+     "pin": "A",
+     "src": {
+      "cls": "Constant",
+      "R": 0.7,
+      "id": "MaterialExpressionConstant_5"
+     }
+    },
+    {
+     "pin": "B",
+     "src": {
+      "cls": "Constant",
+      "R": 0.95,
+      "id": "MaterialExpressionConstant_6"
+     }
+    },
+    {
+     "pin": "Alpha",
+     "src": {
+      "cls": "ComponentMask",
+      "R": false,
+      "G": true,
+      "B": false,
+      "A": false,
+      "id": "MaterialExpressionComponentMask_1",
+      "in": [
+       {
+        "pin": "None",
+        "src": {
+         "cls": "Custom",
+         "Code": "\nstruct FSt\n{\n    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float vn(float2 p)\n    {\n        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);\n    }\n};\nFSt S;\n\nfloat3 Pm = Pw * 0.01;\nfloat pwm = length(fwidth(Pm));\nfloat2 rd_ = normalize(Pm.xy + 1e-4);\nfloat rr_ = length(Pm.xy);\nfloat radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));\nfloat um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);\nfloat rowm = floor(Pm.z / CourseM);\nfloat uu = um / BlockM + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);\nfloat blk = floor(uu);\nfloat fzm = frac(Pm.z / CourseM);\nfloat fum = frac(uu);\nfloat djm = min(min(fzm, 1.0 - fzm) * CourseM, min(fum, 1.0 - fum) * BlockM);\nfloat wjm = max(0.016, 0.75 * pwm);\nfloat jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);\nfloat hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);\nfloat top = saturate((Nw.z - 0.70) / 0.2);\nif (Mode < 0.5)\n{\n    // 石積み（橋脚）: 段 CourseM・石の幅 BlockM・石ごとの明暗・目地\n    return float4(1.0 + 0.30 * (hm - 0.5), jm * (1.0 - top), top, 0.0);\n}\n// 岩の層（台地・崖）: 水平の層（起伏でうねる）・層ごとの明暗・層の下端の影の線・縦の浸食の筋・上の面は埃\nfloat w1 = S.vn(Pm.xy / 45.0) * 3.0 + S.vn(Pm.xy / 11.0) * 0.9;\nfloat v = (Pm.z + w1) / CourseM;\nfloat rw = floor(v);\nfloat f = frac(v);\nfloat hr = frac(sin(rw * 78.233) * 43758.5453);\nfloat th = lerp(0.05, 0.12, frac(hr * 7.31));\nfloat fade = saturate(CourseM * 0.10 / max(pwm, 1e-3));\nfloat ledge = smoothstep(th, 0.0, f) * fade;\nfloat fine = 0.5 + 0.5 * sin(v * 25.13 + 3.0 * S.vn(Pm.xy / 6.0));\nfloat streak = S.vn(float2(atan2(Pm.y, Pm.x) * rr_ / 5.0, Pm.z / 18.0));\nfloat val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (streak - 0.5);\nval = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);\nreturn float4(val, ledge * (1.0 - top), top, 0.0);\n",
+         "Description": "LBStone",
+         "id": "MaterialExpressionCustom_0",
+         "in": [
+          {
+           "pin": "Pw",
+           "src": {
+            "cls": "WorldPosition",
+            "id": "MaterialExpressionWorldPosition_0"
+           }
+          },
+          {
+           "pin": "Nw",
+           "src": {
+            "cls": "VertexNormalWS",
+            "id": "MaterialExpressionVertexNormalWS_0"
+           }
+          },
+          {
+           "pin": "Mode",
+           "src": {
+            "cls": "Constant",
+            "R": 0.0,
+            "id": "MaterialExpressionConstant_0"
+           }
+          },
+          {
+           "pin": "CourseM",
+           "src": {
+            "cls": "Constant",
+            "R": 0.55,
+            "id": "MaterialExpressionConstant_1"
+           }
+          },
+          {
+           "pin": "BlockM",
+           "src": {
+            "cls": "Constant",
+            "R": 1.25,
+            "id": "MaterialExpressionConstant_2"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
