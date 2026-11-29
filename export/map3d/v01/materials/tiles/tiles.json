@@ -1,0 +1,171 @@
+{
+ "note": "tiles.py — 位置で描く材（UE の HLSL）を、継ぎ目の無い繰り返しの絵（タイル）へ写す（v01b）。UE なし・numpy。\nもとの式 = materials/graphs/M_CCK_halo_b_PLAZA_LB.json（LBFloor）・M_CCK_halo_b_PIER_LBS.json / CLIFF_LBS.json（LBStone）。MPC の値は試合の時刻で変わらない（測った）。\n🔴 ゲームの床は同心の輪（コアのまわりの帯）に石板を並べる。タイルは同じ寸法で輪を「まっすぐに伸ばした」形 = 帯 2.0 m（輪の向き）× 石板 3.0 m（輪に沿う向き）。\n🔴 繰り返すために、雑音の格子の大きさだけタイルに合わせて少し丸めた（例 7 m → 6 m）。丸めた値は tiles.json に書く。\n🔴 UE の床と石は法線の絵を使っていない（平ら）。法線のタイルは目地を少し凹ませた目安（Blender の Normal Map の強さ 0 = ゲームと同じ）。",
+ "mpc_constants": {
+  "LBFloorGain": 1.2,
+  "LBFloorGrain": 1.6,
+  "LBPuddleThr": 0.5884,
+  "LBWetDark": 0.86,
+  "LBStone": 1.0
+ },
+ "floor": {
+  "tile_m": [
+   12.0,
+   12.0
+  ],
+  "m_per_px": 0.005859,
+  "joint": {
+   "band_m": 2.0,
+   "slab_m": 3.0,
+   "joint_width_m": 0.018,
+   "fine_band_m": 1.0,
+   "fine_slab_m": 1.5,
+   "fine_joint_width_m": 0.010799999999999999
+  },
+  "noise_cells_m": {
+   "7→": 6.0,
+   "2.7→": 3.0,
+   "0.45→": 0.4444,
+   "0.11→": 0.1101
+  },
+  "puddle_cover": 0.1088,
+  "files": {
+   "floor_plaza_arena_color.png": {
+    "file": "materials/tiles/floor_plaza_arena_color.png",
+    "px": [
+     2048,
+     2048
+    ],
+    "bytes": 978815,
+    "base_color_linear": [
+     0.1205,
+     0.1358,
+     0.2191
+    ]
+   },
+   "floor_road_color.png": {
+    "file": "materials/tiles/floor_road_color.png",
+    "px": [
+     2048,
+     2048
+    ],
+    "bytes": 1070785,
+    "base_color_linear": [
+     0.1702,
+     0.1919,
+     0.3094
+    ]
+   },
+   "floor_roughness.png": {
+    "file": "materials/tiles/floor_roughness.png",
+    "px": [
+     2048,
+     2048
+    ],
+    "bytes": 751633
+   },
+   "floor_normal.png": {
+    "file": "materials/tiles/floor_normal.png",
+    "px": [
+     2048,
+     2048
+    ],
+    "bytes": 225093
+   },
+   "floor_value.png": {
+    "file": "materials/tiles/floor_value.png",
+    "px": [
+     2048,
+     2048
+    ],
+    "bytes": 580107
+   }
+  },
+  "value_png_scale": "floor_value.png = 明るさの倍率 / 2（線形・8 ビット）。色 = 元の色（線形）× 2 × floor_value"
+ },
+ "masonry_pier": {
+  "tile_m": [
+   5.0,
+   4.4
+  ],
+  "m_per_px": 0.002441,
+  "joint": {
+   "course_m": 0.55,
+   "block_m": 1.25,
+   "joint_width_m": 0.016,
+   "row_offset": "段ごとに 0.5 石 + 0.37 × 乱数 石 ずらす"
+  },
+  "files": {
+   "masonry_pier_color.png": {
+    "file": "materials/tiles/masonry_pier_color.png",
+    "px": [
+     2048,
+     1802
+    ],
+    "bytes": 17475,
+    "base_color_linear": [
+     0.4,
+     0.38,
+     0.45
+    ]
+   },
+   "masonry_pier_roughness.png": {
+    "file": "materials/tiles/masonry_pier_roughness.png",
+    "px": [
+     2048,
+     1802
+    ],
+    "bytes": 7332
+   },
+   "masonry_pier_normal.png": {
+    "file": "materials/tiles/masonry_pier_normal.png",
+    "px": [
+     2048,
+     1802
+    ],
+    "bytes": 19431
+   }
+  }
+ },
+ "cliff": {
+  "tile_m": [
+   12.0,
+   9.6
+  ],
+  "m_per_px": 0.005859,
+  "layers": {
+   "course_m": 2.4,
+   "undulation": "11 m のうねり ±0.9 m（12 m に丸めた）・45 m のうねり ±3 m は入れていない"
+  },
+  "files": {
+   "cliff_layers_color.png": {
+    "file": "materials/tiles/cliff_layers_color.png",
+    "px": [
+     2048,
+     1638
+    ],
+    "bytes": 104070,
+    "base_color_linear": [
+     0.36,
+     0.33,
+     0.39
+    ]
+   },
+   "cliff_layers_roughness.png": {
+    "file": "materials/tiles/cliff_layers_roughness.png",
+    "px": [
+     2048,
+     1638
+    ],
+    "bytes": 5645
+   },
+   "cliff_layers_normal.png": {
+    "file": "materials/tiles/cliff_layers_normal.png",
+    "px": [
+     2048,
+     1638
+    ],
+    "bytes": 16462
+   }
+  }
+ }
+}
