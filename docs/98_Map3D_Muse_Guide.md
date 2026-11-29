@@ -11,10 +11,12 @@
 | 層 | 中身 | GitHub に在るか |
 |---|---|---|
 | ① 配置のデータと組み立ての道具 | 配置ファイル `data/cc_halo_b.txt`・組み立ての Python(`tools/ue/` の content の工程・`cc_stage9.py` など)| ✅ 在る |
-| ② 3D の部品 | `assets/ai_models/core_conquest/<群>/*.glb`(3D AI Studio で作った物)| ✅ 在る(ただし一部は「棚」にあるだけで使っていない)|
+| ② 3D の部品 | `assets/ai_models/core_conquest/<群>/*.glb`(3D AI Studio で作った物)| ❌ 無い(git で追跡していない = Ric の PC のディスクの上だけ・docs/13 §16 の決まり)→ 書き出しの glTF と `materials/textures/` が代わり(訂正 2026-11-29・CC の指摘)|
 | ③ UE を動かして初めてできる物 | UE の中で作った材(石・結晶・雲海・床・ガラス)・C++ が試合の中で置く物(結晶の多く・ランタン・コアの光の輪・空の流れ・霧)・切り替えビットで既定が決まる部品 | ❌ 無い(`C:\UE\XGear5` の Content と C++ の実行の結果)|
 
-→ ③ を CC が UE から書き出して、枝 `map3d-export` に置く(Ric 2026-11-29)。**Muse は ① と ② から組み直すより、③ の書き出し(シーン丸ごとの glTF)を正として読み込む方が速く、確実。**
+→ ② と ③ を CC が UE から書き出して、枝 `map3d-export` に置く(Ric 2026-11-29)。**Muse は ① から組み直すより、書き出し(枝 `map3d-export` の `export/map3d/v01/scene/scene_all.gltf` = 1 回読めば全部が入る)を正として読み込む。最初に読むのは `export/map3d/v01/README_MUSE.md`。**
+
+🔴 取り方: この枝は大きい(git の圧縮の後で約 686 MB)。`git clone -b map3d-export --single-branch https://github.com/Rikusat/prismfall.git` のように、この枝だけを取る。main だけ要る人も `--single-branch` で取ると、この枝の重さを持ってこない。
 
 ## 1. 動画 XGEAR_MAP3D_v01 と今のゲームの違い(ディレクターが 8 枚で見た事)
 
