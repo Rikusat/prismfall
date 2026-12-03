@@ -1,6 +1,8 @@
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
+#include "Engine/Engine.h"
+#include "XGearCCGameState.h"
 #include "XGearPlatform.h"   // 設定の画面の「画面の揺れ」
 #include "XGearCCPawn.h"
 #include "XGearCCWall.h"
@@ -44,6 +46,15 @@ namespace
 	FAutoConsoleVariableRef CVarOutlinePx(TEXT("xgear.CCOutlinePx"), GOutlinePx, TEXT("CC 新しい輪郭線の太さ（1600 幅の画素・既定 2.2）"));
 	float GOutlineGlow = 4.5f;
 	FAutoConsoleVariableRef CVarOutlineGlow(TEXT("xgear.CCOutlineGlow"), GOutlineGlow, TEXT("CC 新しい輪郭線の明るさ（既定 4.5）"));
+	// 重さの確かめ（同じランの A-B-A）: 試合の時計で N 秒ごとに、命令 A と命令 B を入れ替えて流す（[CC-FX-PERF] に入れ替えた時刻）
+	float GFxABSec = 0.f;
+	FAutoConsoleVariableRef CVarFxABSec(TEXT("xgear.CCFxABSec"), GFxABSec, TEXT("CC P1 VFX の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCFxABCmdA ↔ xgear.CCFxABCmdB を流す（同じランの A-B-A）。既定 0"));
+	FString GFxABCmdA = TEXT("xgear.CCFxSet 0"), GFxABCmdB = TEXT("xgear.CCFxSet 1");
+	FAutoConsoleVariableRef CVarFxABCmdA(TEXT("xgear.CCFxABCmdA"), GFxABCmdA, TEXT("CC P1 VFX の重さの確かめ: 相 A の命令（| 区切り・空白は _ でも書ける）"));
+	FAutoConsoleVariableRef CVarFxABCmdB(TEXT("xgear.CCFxABCmdB"), GFxABCmdB, TEXT("CC P1 VFX の重さの確かめ: 相 B の命令（| 区切り・空白は _ でも書ける）"));
+	int32 GFxABFlip = 0;
+	FAutoConsoleVariableRef CVarFxABFlip(TEXT("xgear.CCFxABFlip"), GFxABFlip, TEXT("CC P1 VFX の重さの確かめ: 1 = 相の順を逆に（B から始める）"));
+	int32 FxABPhaseSeen = -1;
 	int32 GFeelNum = 1;
 	FAutoConsoleVariableRef CVarFeelNum(TEXT("xgear.CCFeelNum"), GFeelNum,
 		TEXT("CC 当てた数字の出方（xgear.CCFeel のビット 8 が入の間）: 1 = 既定 = 出る動き 0.12 秒・全体 0.5 秒前後・連射は足し上げ / 2 = 文字どおり = 全体 0.15 秒 / 0 = 前（1.2 秒）"));
@@ -306,6 +317,22 @@ void Preload(UWorld* W)
 void Tick(UWorld* W, float Dt)
 {
 	if (!W || !XGearCCVfx::On(W)) { return; }
+	if (GFxABSec > 0.f)
+	{
+		if (const AXGearCCGameState* GSab = AXGearCCGameState::Get(W))
+		{
+			const float El = GSab->Elapsed();
+			const int32 Ph = (int32(FMath::FloorToFloat(FMath::Max(El, 0.f) / GFxABSec)) + (GFxABFlip != 0 ? 1 : 0)) % 2;
+			if (El > 0.f && Ph != FxABPhaseSeen)
+			{
+				FxABPhaseSeen = Ph;
+				TArray<FString> Cmds;
+				(Ph == 0 ? GFxABCmdA : GFxABCmdB).Replace(TEXT("_"), TEXT(" ")).ParseIntoArray(Cmds, TEXT("|"), true);
+				for (const FString& C : Cmds) { if (GEngine) { GEngine->Exec(W, *C); } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FX-PERF] 試合の時計 %.1f 秒・世界の時刻 %.3f → 相 %d（%s）"), El, W->GetTimeSeconds(), Ph, *(Ph == 0 ? GFxABCmdA : GFxABCmdB));
+			}
+		}
+	}
 	for (int32 i = Follows.Num() - 1; i >= 0; --i)
 	{
 		FFollow& F = Follows[i];
