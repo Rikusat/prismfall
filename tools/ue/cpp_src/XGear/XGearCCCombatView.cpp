@@ -708,7 +708,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 					}
 				}
-				if (bSk8 && Fd.Kind == 5)
+				if (bSk8 && !bS2v && Fd.Kind == 5)   // 第 2 段では出さない（前の線の見え = 白い四角の欠片に写った。衝撃と波の見えは Sk_Impact / Sk_Pulse）
 				{
 					// p252 ④: ゲートインパクト（r 14 m）とジャミングパルス（r 16 m）を描き分ける。区画の長さ 0.45 秒の中で広がる
 					const bool bPulse = FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f);
