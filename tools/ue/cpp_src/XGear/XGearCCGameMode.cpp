@@ -1668,6 +1668,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 				Tp = GetWorld()->LineTraceSingleByObjectType(Hf, P0 + Up * 200.f, P0 - Up * 900.f, ObjF, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxFireFloor), false)) ? FVector(Hf.ImpactPoint) - Up * 6.f : (P0 - Up * 70.f);
 			}
 			Sh->RigAimPt = Tp;
+			Sh->FireCredit = 10.f;   // リグ: ロールを替えた直後でも最初の 1 発が出る（撃つ間隔の溜めを満たす = z1 で重砲が出なかった）
 			Sh->RigSkillMask |= 16;
 			Sh->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.05f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 撃つ機体 %s（役 %d）・的 %s（%.0f m）・%.2f 秒 押す"), *What, *Sh->GetName(), Sh->RoleIdx, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f, Sh->RigSkillUntil - GetWorld()->GetTimeSeconds());
