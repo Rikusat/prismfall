@@ -336,15 +336,15 @@ def v3(r, g, b):
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
     "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
-    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=7.0, GC=18.0, DK=0.45), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.5, GC=18.0, DK=0.60), team=True, seed="world"),
-    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=6.0, GC=14.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=6.0, GC=15.0, DK=0.45), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.0, GC=15.0, DK=0.60), team=True, seed="world"),
+    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=5.0, GC=12.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=9.0, GC=20.0, DK=0.35), team=True, seed="world"),   # 撃破
+    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=6.0, GC=15.0, DK=0.35), team=True, seed="world"),   # 撃破
     "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
-    "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破の溜め
+    "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.0, GC=15.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
     "MarkTeam":  dict(code=sub(MARK.replace("COLD", "(F.sat(Team) * 0.16 + float3(0.02, 0.0, 0.04))").replace("HOTC", "lerp(F.sat(Team) * 7.0, float3(9.0, 9.0, 9.0), 0.45)"), SPK=11.0), team=True, seed="world"),   # 撃破の跡（倒れたチームの色）
@@ -354,12 +354,12 @@ MATS = {
     "SparkC":   dict(code=sub(SPARK.replace("F.sat(Team)", "float3(0.66, 0.72, 1.0)"), GB=4.0, GC=12.0), team=False, seed="none"),   # 結晶の火花（白 → 薄い菫）
     "SparkW":   dict(code=sub(SPARK.replace("F.sat(Team)", "float3(1.0, 0.86, 0.62)"), GB=4.0, GC=12.0), team=False, seed="none"),   # 金属の火花（機体・石）= 白熱 → 琥珀
     # 砲口の舌
-    "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.5, GC=14.0), team=True, seed="none"),
+    "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.0, GC=12.0), team=True, seed="none"),
     # 塵（世界の光を受ける）
     "DustStone": dict(code=sub(DUST, DCOL=v3(0.80, 0.78, 0.84), DOP=0.34), team=False, seed="world", lit=True),
     "DustDark":  dict(code=sub(DUST, DCOL=v3(0.42, 0.38, 0.52), DOP=0.30), team=False, seed="world", lit=True),
     # 守りの面の波紋
-    "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=11.0), team=True, seed="world"),
+    "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=6.0), team=True, seed="world"),
     # 弾の姿
     "TrPulse":  dict(code=sub(TR_PULSE, GB=2.6, GC=7.5), team=True, seed="none"),
     "TrHeavy":  dict(code=sub(TR_HEAVY, GB=3.2, GC=7.0), team=True, seed="none"),
@@ -369,4 +369,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v12"
+VER = "x1-v14"
