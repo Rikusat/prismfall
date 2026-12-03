@@ -1,5 +1,6 @@
 // XGearCCWall — 結晶の壁（完成フェーズ 段 4 波 2）。設計と配る物 = XGearCCWall.h の頭。
 #include "XGearCCWall.h"
+#include "XGearCCFx2.h"   // 第 2 段の見えの口
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -447,7 +448,9 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		if (Ph != WaveLookPh)
 		{
 			WaveLookPh = Ph;
-			for (UMaterialInstanceDynamic* M : Mids) { if (M) { M->SetScalarParameterValue(TEXT("OpacityMul"), Ph == 2 ? 0.32f : 0.20f); M->SetScalarParameterValue(TEXT("EmissiveMul"), Ph == 2 ? 2.4f : 3.6f); } }
+			// P1 VFX 第 2 段: 進む壁の面を薄く・暗く（相手の画面で、迫る壁が画面じゅうを白く霞ませた = 向こうの機体が読めない）。縁の線はそのまま
+			const bool bS2 = XGearCCFx2::On(GetWorld(), 2);
+			for (UMaterialInstanceDynamic* M : Mids) { if (M) { M->SetScalarParameterValue(TEXT("OpacityMul"), Ph == 2 ? (bS2 ? 0.22f : 0.32f) : (bS2 ? 0.10f : 0.20f)); M->SetScalarParameterValue(TEXT("EmissiveMul"), Ph == 2 ? (bS2 ? 1.5f : 2.4f) : (bS2 ? 1.6f : 3.6f)); } }
 		}
 	}
 	for (int32 i = 0; i < NodeN; ++i)
