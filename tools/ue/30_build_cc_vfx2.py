@@ -157,6 +157,11 @@ def make_fx(key, d, team):
     cu = custom(m, XS["PRELUDE"] + " " + d["code"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["UV", "Rt", "Sd", "Team", "Lin", "Tm"], -1100, 100, f"X1{key}")
     link(tc, "", cu, "UV", name); link(rt, "", cu, "Rt", name); link(sd, "", cu, "Sd", name); link(tm, "", cu, "Team", name); link(lin, "", cu, "Lin", name); link(tt, "", cu, "Tm", name)
     rgb = mask(m, cu, True, -700, 40, name)
+    if d.get("cap"):
+        # 色みを保つ上限: いちばん明るい成分を cap に収める（色の比はそのまま）= 露出の補正の後も白へ抜けない（第 2 段・昼の撮影で赤が薄桃・青が白に見えた）
+        cp = custom(m, "float mx = max(C.r, max(C.g, C.b)); return C * min(1.0, %.3f / max(mx, 0.001));" % float(d["cap"]), unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["C"], -500, 40, f"X1Cap{key}")
+        link(rgb, "", cp, "C", name)
+        rgb = cp
     al = near_fade(m, mask(m, cu, False, -700, 220, name), name)
     if lit:
         if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
