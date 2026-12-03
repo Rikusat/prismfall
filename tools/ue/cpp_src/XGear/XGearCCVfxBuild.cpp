@@ -998,6 +998,7 @@ namespace
 	FEm X1Quad(const TCHAR* Mat, float SizeCm, float Life, float Delay = 0.f, float LiftCm = 3.f)
 	{
 		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = Mat; E.Mesh = TEXT("SM_X1_Quad"); E.MeshScale = FVector(1.0, 1.0, 1.0);
+		E.bLocal = true;   // 部品の座標 = 板の向きが効果の向き（面の法線）に付く（世界の座標だと板が立ったままだった = 下見 p1）
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
 		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),
 		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), SizeCm / 100.f), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), SizeCm / 100.f),

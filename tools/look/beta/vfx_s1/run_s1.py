@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""P1 VFX 第 1 段: 枚を撮る（1 本 = 1 ジョブ・同じランの中で版を切り替える = 前と後は同じ瞬間）。
+   框のリグ（xgear.CCRig 8）の状態の命令から、製品の道（xgear.CCVfxDo = 撃つ・倒す）を起こし、起こしてから決めた秒の後に撮る。
+   状態の前に「待つだけ」の状態を挟む（前の状態の余韻を次の枚に混ぜない）。
+
+   py -3 -X utf8 tools/look/beta/vfx_s1/run_s1.py <出力 dir> --looks old,new[,neg] --set <場面の組> [--frames ra] [--sky <秒>] [--dist 18] [--extra "cvar 値|…"]
+   場面の組（--set）: probe / hit / muzzle / kill / hurt / all … 下の SETS。場面 = (名前, 命令, 起こしてから撮るまでの秒)
+   出力: frame_*.png・states.txt（B<k> = 版:場面）・XGear5.log・done.txt"""
+import argparse
+import glob
+import os
+import shutil
+import subprocess
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+SHOTS = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chase/-15.5/-165.3/0.05/113.8/-8/88"
+BASE = "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCFxShard 1|xgear.CCFxExpAuto 1|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2"
+LOOKS = {
+    "old": BASE + "|xgear.CCFxSet 0|xgear.CCFxNeg 0",
+    "new": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 63",
+    "neg": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFeel 0",
+    "nofeel": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 0",
+    "nolight": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 47",
+}
+D = "xgear.CCVfxDo "
+
+
+def seq(name, cmd, ts):
+    return [("%s%03d" % (name, int(round(t * 1000))), cmd, t) for t in ts]
+
+
+SETS = {
+    # 技術の下見: 面に沿う板 2 通り・カメラへ向く板と塵・速度に沿う板（年齢 0.3 / 1.2 秒 = 0.25）
+    "probe": [("pq", D + "probe:Quad", 0.30), ("pf", D + "probe:Face", 0.30), ("pc", D + "probe:Card", 0.30), ("pd", D + "probe:Dir", 0.30),
+              ("pq2", D + "probe:Quad", 0.80), ("pc2", D + "probe:Card", 0.80), ("pd2", D + "probe:Dir", 0.80)],
+    # 着弾: 機体（軽い・重い）・床（石）= 18 m の飛ぶ時間 パルス砲 0.106 秒・重砲 0.164 秒・ニードル 0.095 秒
+    "hit": seq("hp", D + "shot:0:foe", [0.12, 0.15, 0.19, 0.26]) + seq("hh", D + "shot:1:foe", [0.18, 0.21, 0.26, 0.36, 0.60])
+           + seq("fp", D + "shot:0:floor:12", [0.09, 0.13, 0.20, 0.40]) + seq("fh", D + "shot:1:floor:12", [0.13, 0.17, 0.25, 0.45, 0.90]),
+    "hit5": [(n, D + "shot:%d:foe" % w, t) for w, n, t in ((0, "w0", 0.14), (1, "w1", 0.20), (2, "w2", 0.13), (3, "w3", 0.25), (4, "w4", 0.12))]
+            + [(n, D + "shot:%d:floor:12" % w, t) for w, n, t in ((0, "g0", 0.11), (1, "g1", 0.16), (2, "g2", 0.10), (3, "g3", 0.18), (4, "g4", 0.09))],
+    # 発射の光と弾の姿: 自機が撃った直後（弾は 0.03 秒で 3〜6 m 先）
+    "muzzle": [(n, D + "shot:%d:foe" % w, t) for w, n in ((0, "m0"), (1, "m1"), (2, "m2"), (3, "m3"), (4, "m4")) for t in (0.03,)]
+              + seq("mh", D + "shot:1:foe", [0.02, 0.06, 0.10, 0.16]) + seq("mf", D + "foeshot:1:me", [0.03, 0.08])
+              + [("vo", D + "volley", 0.06), ("vf", D + "volleyfoe", 0.06)],
+    # 撃破: 溜め → 砕ける → 余韻
+    "kill": seq("kf", D + "killfoe", [0.03, 0.08, 0.15, 0.30, 0.50, 0.80, 1.20, 2.00]) + seq("ka", D + "killally", [0.08, 0.30, 0.80]),
+    # 自分が撃たれる（揺れ・のけぞり）
+    "hurt": seq("fm", D + "foeshot:1:me", [0.18, 0.22, 0.28, 0.40]) + seq("fq", D + "foeshot:0:me", [0.13, 0.17, 0.24]),
+}
+SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--looks", default="old,new")
+    ap.add_argument("--set", default="first")
+    ap.add_argument("--only", default="")
+    ap.add_argument("--frames", default="ra")
+    ap.add_argument("--ready", default="--skip-content --skip-build")
+    ap.add_argument("--sec", type=int, default=0)
+    ap.add_argument("--dist", default="18")
+    ap.add_argument("--sky", default="90")          # 空の時刻を止める秒（0 朝・90 昼・180 夕焼け・300 夜）
+    ap.add_argument("--extra", default="")          # どの版にも足す命令（"|" 区切り）
+    ap.add_argument("--hud", default="0")
+    a = ap.parse_args()
+    scenes = []
+    for s in a.set.split(","):
+        scenes += SETS[s]
+    if a.only:
+        scenes = [s for s in scenes if any(s[0].startswith(p) for p in a.only.split(","))]
+    A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
+    B, states = [], ["A:x"]
+    prev_kill = True
+    for lk in a.looks.split(","):
+        lc = LOOKS[lk] + ("|" + a.extra if a.extra else "")
+        for name, cmd, t in scenes:
+            wait = 6.5 if prev_kill else 2.6
+            B.append("%s|xgear.CCFrameABSettleOnce %.1f" % (lc, wait)); states.append("%s:wait_%s" % (lk, name))
+            prev_kill = "kill" in cmd
+            B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (lc, cmd, t)); states.append("%s:%s" % (lk, name))
+    os.makedirs(a.out, exist_ok=True)
+    if os.path.exists(os.path.join(a.out, "done.txt")):
+        os.remove(os.path.join(a.out, "done.txt"))
+    open(os.path.join(a.out, "states.txt"), "w", encoding="utf-8").write(",".join(states))
+    for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
+        os.remove(f)
+    nfr = len(a.frames.split(":"))
+    nk = sum(1 for s in scenes if "kill" in s[1]) * len(a.looks.split(","))
+    sec = a.sec or int(70 + nfr * (len(B) * 2.6 + nk * 4.5 + 10))
+    extra = ("xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud %s, xgear.CCSkyT %s, xgear.CCFrameABSettle 1.0, "
+             "xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.hud, a.sky, FR, a.frames, A, "||".join(B)))
+    env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
+    cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
+          ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", "0", "--exec-extra", extra]
+    with open(os.path.join(a.out, "ready.txt"), "wb") as fh:
+        rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=REPO)
+    n = 0
+    for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
+        shutil.copy(f, a.out); n += 1
+    shutil.copy(r"C:\UE\XGear5\Saved\Logs\XGear5.log", os.path.join(a.out, "XGear5.log"))
+    want = nfr * (len(B) + 2)
+    open(os.path.join(a.out, "done.txt"), "w", encoding="utf-8").write("rc=%d 枚 %d / %d（状態 %d × 框 %d）秒の枠 %d" % (rc, n, want, len(B), nfr, sec))
+    print(open(os.path.join(a.out, "done.txt"), encoding="utf-8").read())
+    return 0 if n == want else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
