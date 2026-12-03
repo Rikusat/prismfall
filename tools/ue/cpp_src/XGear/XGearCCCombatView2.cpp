@@ -61,12 +61,12 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	const FTransform Bt = Victim->Body->GetComponentTransform();
 	G->SetWorldTransform(Bt);
 	G->SetVisibility(true);
-	static const float Dur[3] = { 0.12f, 0.15f, 0.24f }, Rad[3] = { 70.f, 115.f, 230.f };   // r1: 12 m 先で「機体は光も変わらない」→ 広く・少し長く
+	static const float Dur[3] = { 0.12f, 0.15f, 0.24f }, Rad[3] = { 60.f, 95.f, 150.f };   // r1: 12 m 先で「機体は光も変わらない」→ 広く・少し長く（230 は機体じゅうを白く覆った = r2 の下見 cu）
 	const int32 Wt = FMath::Clamp(Weight, 0, 2);
 	FGlow Gl;
 	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt]; Gl.Rad = Rad[Wt];
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
-	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.80f, 0.55f));
+	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
 	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad);
 	Gm->SetScalarParameterValue(TEXT("T"), 0.f);
 	Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(HitW.X), float(HitW.Y), float(HitW.Z), 0.f));

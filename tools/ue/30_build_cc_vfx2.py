@@ -108,8 +108,8 @@ def new_mat(name):
     return m, path
 
 
-def near_fade(m, al, name, near=120.0, span=420.0):
-    """カメラの近くで薄れる（前からの決まり = 1.2 m より近い所は 0・5.4 m から先は 1）"""
+def near_fade(m, al, name, near=70.0, span=150.0):
+    """カメラの近くで薄れる（0.7 m より近い所は 0・2.2 m から先は 1）。前 = 1.2 m〜5.4 m は、自機の砲口（カメラから 約 5 m）の光と自機への着弾をほぼ消していた（r2 の下見 zm・cu）"""
     pd = ex(m, unreal.MaterialExpressionPixelDepth, -700, 420)
     k_near = ex(m, unreal.MaterialExpressionConstant, -700, 500); k_near.set_editor_property("r", near)
     k_span = ex(m, unreal.MaterialExpressionConstant, -700, 580); k_span.set_editor_property("r", span)
@@ -237,11 +237,11 @@ HULLGLOW_HLSL = (
     " float cool = saturate((T - 0.20) / 0.80); cool = cool * cool;"
     " float R = (0.30 + 0.70 * grow) * (1.0 - 0.75 * cool);"
     " float n = frac(sin(dot(floor(Wp * 0.14), float3(12.9898, 78.233, 37.719))) * 43758.5453);"
-    " float core = 1.0 - smoothstep(0.0, R * 0.42, d);"
-    " float halo = 1.0 - smoothstep(R * 0.42, R, d + (n - 0.5) * 0.22);"
+    " float core = 1.0 - smoothstep(0.0, R * 0.30, d);"
+    " float halo = 1.0 - smoothstep(R * 0.30, R, d + (n - 0.5) * 0.22);"
     " float heat = 1.0 - cool;"
     " float3 col = lerp(Col * 4.5 * (0.7 + 0.5 * n), float3(1.0, 1.0, 1.0) * 18.0, saturate(core * heat * 1.2));"
-    " float a = saturate(core * heat * 1.25 + halo * heat * 0.50 * (0.55 + 0.45 * n));"
+    " float a = saturate(core * heat * 1.25 + halo * halo * heat * 0.42 * (0.55 + 0.45 * n));"
     " return float4(col, a);")
 
 

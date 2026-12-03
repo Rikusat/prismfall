@@ -11,10 +11,15 @@ import sys
 from PIL import Image, ImageDraw
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+# 切り出し（画面の比 x0,y0,x1,y1）。--crops v2 = ラウンド 2 から（敵の機体を中心に、ほぼ等倍の画素で）
 CROPS = {"zh": "0.14,0.12,0.64,0.60", "zp": "0.14,0.12,0.64,0.60", "zf": "0.36,0.24,0.92,0.76", "zk": "0.08,0.04,0.72,0.64", "zm": "0.15,0.15,0.85,0.95",
          "zu": "0.12,0.08,0.88,0.98", "zw": "0.22,0.08,0.78,0.62", "zb": "0.22,0.08,0.78,0.62", "zx": "0.02,0.06,0.98,0.90",
          "nh": "0.14,0.12,0.64,0.60", "nk": "0.08,0.04,0.72,0.64", "mk": "0.08,0.04,0.72,0.64", "mp": "0.14,0.12,0.64,0.60",
          "ch": "0.10,0.10,0.74,0.70", "cu": "0.12,0.08,0.88,0.98"}
+CROPS2 = {"zh": "0.216,0.27,0.536,0.61", "zp": "0.216,0.27,0.536,0.61", "nh": "0.216,0.27,0.536,0.61", "mp": "0.216,0.27,0.536,0.61",
+          "zk": "0.14,0.12,0.62,0.63", "nk": "0.14,0.12,0.62,0.63", "mk": "0.14,0.12,0.62,0.63", "ch": "0.14,0.22,0.54,0.645",
+          "cu": "0.22,0.28,0.78,0.875", "zu": "0.22,0.28,0.78,0.875", "zm": "0.20,0.30,0.80,0.94", "zf": "0.40,0.26,0.88,0.77",
+          "zw": "0.26,0.12,0.74,0.63", "zb": "0.26,0.12,0.74,0.63", "zx": "0.02,0.06,0.98,0.90"}
 
 
 def main():
@@ -30,6 +35,7 @@ def main():
     ap.add_argument("--frame", default="ra")
     ap.add_argument("--name-prefix", default="")
     ap.add_argument("--label", type=int, default=1)
+    ap.add_argument("--crops", default="v1")
     a = ap.parse_args()
     st = open(os.path.join(a.dir, "states.txt"), encoding="utf-8").read().split(",")
     log = open(os.path.join(a.dir, "XGear5.log"), encoding="utf-8", errors="replace").read()
@@ -50,7 +56,7 @@ def main():
         fs = [(i, g[0]) for i, g in fs if g][::a.every]
         if len(fs) < 2:
             continue
-        crop = [float(v) for v in (a.crop or CROPS.get(name[:2], "0.1,0.1,0.9,0.9")).split(",")]
+        crop = [float(v) for v in (a.crop or (CROPS2 if a.crops == "v2" else CROPS).get(name[:2], "0.1,0.1,0.9,0.9")).split(",")]
         cells = []
         for i, f in fs:
             im = Image.open(f).convert("RGB")
