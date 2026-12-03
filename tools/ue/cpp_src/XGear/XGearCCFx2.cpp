@@ -272,8 +272,10 @@ void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 Local
 void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load2(*(FString(TEXT("Probe_")) + Name), true);
-	UNiagaraSystem* S2 = Load2(*(FString(TEXT("Probe_")) + Name), false);
+	const bool bRaw = Name.StartsWith(TEXT("="));   // "=名前" = 見本の頭（Probe_）を付けずに、その効果をそのまま出す
+	const FString Key = bRaw ? Name.Mid(1) : (FString(TEXT("Probe_")) + Name);
+	UNiagaraSystem* S = Load2(*Key, true);
+	UNiagaraSystem* S2 = Load2(*Key, false);
 	UNiagaraComponent* C1 = SpawnAt(W, S, FloorPos + FloorN * 4.f, FloorN.Rotation(), 2);
 	UNiagaraComponent* C2 = SpawnAt(W, S2, WallPos, WallN.Rotation(), 2);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 見本 %s: 床 %s・縦の面 %s"), *Name, C1 ? TEXT("出した") : TEXT("🔴 出せない"), C2 ? TEXT("出した") : TEXT("🔴 出せない"));

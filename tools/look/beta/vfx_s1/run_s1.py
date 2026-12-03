@@ -89,6 +89,7 @@ SETS["crit2"] = [("zm", D + "shot:1:foe", 0.0, "", 7, 2, "90", 12), ("zx", D + "
                  ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12)]
 # 動かない場面（輪郭の 3 つの形を同じ瞬間で比べる・重さの A-B-A）: 何も起こさずに 1 枚
 SETS["still"] = [("st", "xgear.CCFxNeg 0", 0.50)]
+SETS["pmz"] = [("pm", D + "probe:=Muzzle_Heavy", 0.0, "", 6, 1), ("po", D + "probe:=MuzzleO_Heavy", 0.0, "", 6, 1), ("pw", D + "probe:=MuzzleW_Heavy", 0.0, "", 6, 1), ("pk", D + "probe:=Kill_Charge", 0.0, "", 6, 1)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

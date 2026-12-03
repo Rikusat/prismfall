@@ -1080,6 +1080,7 @@ namespace
 		Muz(TEXT("Muzzle_"), 1.f);
 		Muz(TEXT("MuzzleO_"), 0.8f);   // カメラから 12 m より近い砲口（自機を後ろから見る）= 半分
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
+		Muz(TEXT("MuzzleW_"), 0.8f);   // 比べ: 世界の座標のまま（部品の座標の版が描かれない = r2 の下見）
 		// ---- 弾の姿（速さ = 主射撃の表・寿命 = 射程 ÷ 速さ × 1.6）----
 		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 50.f, 430.f) });
 		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 96.f, 580.f) });
