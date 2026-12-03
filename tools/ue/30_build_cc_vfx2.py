@@ -230,22 +230,18 @@ def make_sliver():
 
 
 HULLGLOW_HLSL = (
-    # 機体の当たった所の光（機体の写しに掛ける）: Wp = 画素の世界の位置・Hit = 当たった点（世界）・Rad = 半径 cm・T = 0〜1（C++ が進める）・Col = 撃った側の色・N・V
-    #   当たった点から切り子の割れ目の光が広がり（減速）、点へ引きながら冷める。機体の縁（視線に沿う面）だけ薄く色が乗る
+    # 機体の当たった所の光（機体の写しに掛ける）: Wp = 画素の世界の位置・Hit = 当たった点（世界）・Rad = 半径 cm・T = 0〜1（C++ が進める）・Col = 熱い色・N・V
+    #   当たった点が白熱し、むらのある熱の縁が減速して広がり、点へ引きながら冷める。機体じゅうを覆わない（c8: 格子の線が機体全体に出て網目に見えた）
     "float d = length(Wp - Hit) / max(Rad, 1.0);"
-    " float grow = 1.0 - pow(1.0 - saturate(T / 0.30), 3.0);"
-    " float cool = saturate((T - 0.25) / 0.75); cool = cool * cool;"
-    " float R = (0.25 + 0.75 * grow) * (1.0 - 0.70 * cool);"
-    " float3 q = Wp * 0.085;"
-    " float cell = frac(sin(dot(floor(q), float3(12.9898, 78.233, 37.719))) * 43758.5453);"
-    " float3 fq = abs(frac(q) - 0.5); float edge = smoothstep(0.34, 0.48, max(fq.x, max(fq.y, fq.z)));"
-    " float inR = 1.0 - smoothstep(R * 0.55, R, d + (cell - 0.5) * 0.25);"
-    " float core = 1.0 - smoothstep(0.0, R * 0.38, d);"
-    " float fres = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 2.5);"
-    " float3 t3 = Col * Col * Col; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
-    " float heat = (1.0 - cool);"
-    " float3 col = lerp(sat * 5.0 * (0.6 + 0.6 * cell), float3(1.0, 1.0, 1.0) * 16.0, saturate(core * heat * 1.2 + edge * inR * heat * 0.6));"
-    " float a = saturate(inR * (0.35 + 0.65 * edge) * heat * 1.4 + core * heat + fres * inR * 0.4);"
+    " float grow = 1.0 - pow(1.0 - saturate(T / 0.25), 3.0);"
+    " float cool = saturate((T - 0.20) / 0.80); cool = cool * cool;"
+    " float R = (0.30 + 0.70 * grow) * (1.0 - 0.75 * cool);"
+    " float n = frac(sin(dot(floor(Wp * 0.14), float3(12.9898, 78.233, 37.719))) * 43758.5453);"
+    " float core = 1.0 - smoothstep(0.0, R * 0.42, d);"
+    " float halo = 1.0 - smoothstep(R * 0.42, R, d + (n - 0.5) * 0.22);"
+    " float heat = 1.0 - cool;"
+    " float3 col = lerp(Col * 4.5 * (0.7 + 0.5 * n), float3(1.0, 1.0, 1.0) * 18.0, saturate(core * heat * 1.2));"
+    " float a = saturate(core * heat * 1.25 + halo * heat * 0.50 * (0.55 + 0.45 * n));"
     " return float4(col, a);")
 
 

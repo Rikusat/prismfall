@@ -1636,6 +1636,42 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			if (Foe && Foe->Hull) { UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグの証人: 敵の船体の箱 = 当たり %d（0 無し・1 問い合わせだけ・3 両方）・物の種類 %d・半分の大きさ (%.0f, %.0f, %.0f) cm・チーム %d（撃つ側 %d）"), int32(Foe->Hull->GetCollisionEnabled()), int32(Foe->Hull->GetCollisionObjectType()), Foe->Hull->GetScaledBoxExtent().X, Foe->Hull->GetScaledBoxExtent().Y, Foe->Hull->GetScaledBoxExtent().Z, Foe->Team, Sh->Team); }
 		}
 	}
+	if ((What.StartsWith(TEXT("fire:")) || What.StartsWith(TEXT("foefire:"))) && Rules)
+	{
+		// P1 VFX 第 1 段: 本物の主射撃（規則の道）。fire:<役 0〜4>:<foe | ally | floor | fwd>[:<押す秒>]・foefire:<役>:<me | ally>[:<押す秒>]
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const bool bFoeSh = What.StartsWith(TEXT("foefire:"));
+		AXGearCCPawn* Sh = bFoeSh ? Foe : Me;
+		const FString Tg = Fd.IsValidIndex(2) ? Fd[2].ToLower() : FString(bFoeSh ? TEXT("me") : TEXT("foe"));
+		if (Sh && !Sh->bDead)
+		{
+			if (Fd.IsValidIndex(1)) { const int32 Rr = FMath::Clamp(FCString::Atoi(*Fd[1]), 0, XGearCC::RoleCount() - 1); if (Rr != Sh->RoleIdx) { Sh->ApplyRole(Rr); Rules->OnRoleChanged(Sh); } }
+			FVector Tp = Me->GetActorLocation() + Fw * 9000.f + Up * 60.f;
+			if (Tg == TEXT("foe") && Foe) { Tp = Foe->GetActorLocation(); }
+			else if (Tg == TEXT("ally") && Ally) { Tp = Ally->GetActorLocation(); }
+			else if (Tg == TEXT("me")) { Tp = Me->GetActorLocation(); }
+			else if (Tg == TEXT("floor"))
+			{
+				const FVector P0 = Me->GetActorLocation() + Fw * 1200.f + Rt * 300.f;
+				FCollisionObjectQueryParams ObjF;
+				ObjF.AddObjectTypesToQuery(ECC_WorldStatic);
+				FHitResult Hf;
+				Tp = GetWorld()->LineTraceSingleByObjectType(Hf, P0 + Up * 200.f, P0 - Up * 900.f, ObjF, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxFireFloor), false)) ? FVector(Hf.ImpactPoint) - Up * 6.f : (P0 - Up * 70.f);
+			}
+			Sh->RigAimPt = Tp;
+			Sh->RigSkillMask |= 16;
+			Sh->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.05f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 撃つ機体 %s（役 %d）・的 %s（%.0f m）・%.2f 秒 押す"), *What, *Sh->GetName(), Sh->RoleIdx, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f, Sh->RigSkillUntil - GetWorld()->GetTimeSeconds());
+		}
+	}
+	if (What == TEXT("breakwall"))
+	{
+		// P1 VFX 第 1 段: 在る結晶の壁の真ん中の節を割る（撮るリグ・節のビットを落とすだけ = 見えの側が割れたのを見つける道の確かめ）
+		int32 Nw = 0;
+		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It) { if (It->Mask & 4) { It->Mask &= ~uint8(4); ++Nw; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ breakwall: 真ん中の節を割った壁 %d 枚"), Nw);
+	}
 	if (What.StartsWith(TEXT("probe:")))
 	{
 		// P1 VFX 第 1 段（技術の下見）: 見本の効果を、自機の前の床と、カメラへ向いた縦の面に 1 つずつ

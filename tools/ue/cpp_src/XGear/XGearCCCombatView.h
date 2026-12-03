@@ -87,7 +87,10 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlowMids;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GlowMat;
 	bool bFx2Loaded = false;
-	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0;
+	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0, NBreakWall = 0, NBreakCanopy = 0;
+	TMap<TWeakObjectPtr<class AXGearCCWall>, uint8> WallMaskSeen;   // 壁の節のビット（前のフレーム）= 割れた節を見つける
+	struct FCanopy { FVector Pos = FVector::ZeroVector; float R = 9.f, End = 0.f; int32 Team = 0; };
+	TMap<uint32, FCanopy> CanopySeen;                              // 見えている天蓋（寿命の前に消えた = 割れた）
 	float Fx2LogT = -99.f;
 	void TickFx2(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）

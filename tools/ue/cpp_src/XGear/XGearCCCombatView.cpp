@@ -308,7 +308,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						if (Surf == XGearCCFx2::Hull) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }
 					}
 				}
-				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, P ? FVector(-T.Dir) : FVector(Hit.ImpactNormal), T.Team, Ltv, T.Weapon, Surf, ShTeam); }
+				const bool bMineHit = P && P->IsLocallyControlled() && P->IsPlayerControlled();   // 自機への当たり = カメラの近く → 軽い版まで（重さは揺れとのけぞりが運ぶ）
+				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, P ? FVector(-T.Dir) : FVector(Hit.ImpactNormal), T.Team, Ltv, T.Weapon, Surf, ShTeam, bMineHit ? 1 : 2); }
 			}
 			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else

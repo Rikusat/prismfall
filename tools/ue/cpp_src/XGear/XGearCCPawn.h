@@ -212,6 +212,7 @@ public:
 
 	// ---- 操縦の口（リグ・あとの bot）。bRigDriven の間は入力を読まない ----
 	bool bRigDriven = false;
+	FVector RigAimPt = FVector::ZeroVector;   // P1 VFX の撮るリグ: 本物の主射撃で狙う点（RigSkillMask の 16）
 	int32 RigSkillMask = 0;          // p252: 撮るリグ（xgear.CCVfxDo skill:…）が押すスキルの鍵（1 Q / 2 E / 4 F / 8 右クリック）。複製しない
 	float RigSkillUntil = -1.f;      //        押し終わる世界の時刻
 	bool bRigBoostLatch = false;    // 🔴 C-4H: リグのブーストの押しっぱなし（GameMode の RigWantBoost が書く）

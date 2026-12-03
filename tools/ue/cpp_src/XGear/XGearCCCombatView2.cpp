@@ -5,6 +5,10 @@
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
 #include "XGearCCPawn.h"
+#include "XGearCCWall.h"
+#include "XGearCCGameState.h"
+#include "XGearCCTuning.h"
+#include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -56,7 +60,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	const FTransform Bt = Victim->Body->GetComponentTransform();
 	G->SetWorldTransform(Bt);
 	G->SetVisibility(true);
-	static const float Dur[3] = { 0.10f, 0.14f, 0.22f }, Rad[3] = { 70.f, 120.f, 240.f };
+	static const float Dur[3] = { 0.10f, 0.13f, 0.20f }, Rad[3] = { 45.f, 75.f, 140.f };
 	const int32 Wt = FMath::Clamp(Weight, 0, 2);
 	FGlow Gl;
 	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt]; Gl.Rad = Rad[Wt];
@@ -92,6 +96,43 @@ void AXGearCCCombatView::TickFx2(float Dt)
 		XGearCCFx2::KillBurst(W, KillPend[i].Floor, KillPend[i].VTeam, KillPend[i].LTeam);
 		KillPend.RemoveAtSwap(i);
 	}
+	// 壁の節が割れた（全員に届く節のビットが落ちた・固まった後・寿命の前）/ 天蓋が割れた（区画が寿命の前に消えた）= 重い一撃の効果（見えだけ）
+	if (const AXGearCCGameState* GSb = AXGearCCGameState::Get(W))
+	{
+		const float NowS = GSb->Now();
+		const int32 Ltb = XGearCCCfg::LocalTeam(W);
+		for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+		{
+			AXGearCCWall* Wl = *It;
+			uint8* Prev = WallMaskSeen.Find(Wl);
+			if (!Prev) { WallMaskSeen.Add(Wl, Wl->Mask); continue; }
+			const uint8 Lost = uint8(*Prev & ~Wl->Mask);
+			*Prev = Wl->Mask;
+			if (Lost == 0 || NowS < Wl->SolidTime || NowS > Wl->EndTime - 0.05f) { continue; }
+			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+			{
+				if ((Lost & (1 << i)) == 0) { continue; }
+				const FVector Np = Wl->GetActorLocation() + Wl->GetActorRightVector() * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f) + FVector(0.f, 0.f, XGearCC::Skill::WallHeightM * 50.f);
+				XGearCCFx2::Shatter(W, Np, Wl->GetActorForwardVector(), int32(Wl->Team), Ltb, 0);
+				++NBreakWall;
+			}
+		}
+		for (auto It = WallMaskSeen.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+		TSet<uint32> Live;
+		for (const FXGearCCField& Fd : GSb->Fields)
+		{
+			if (Fd.Kind != 3) { continue; }
+			const uint32 Key = HashCombine(GetTypeHash(FIntVector(FVector(Fd.Pos) * 0.1)), GetTypeHash(FMath::RoundToInt(Fd.EndTime * 10.f)));
+			Live.Add(Key);
+			if (!CanopySeen.Contains(Key)) { FCanopy C; C.Pos = FVector(Fd.Pos); C.R = Fd.R; C.Team = int32(Fd.Team); C.End = Fd.EndTime; CanopySeen.Add(Key, C); }
+		}
+		for (auto It = CanopySeen.CreateIterator(); It; ++It)
+		{
+			if (Live.Contains(It.Key())) { continue; }
+			if (NowS < It.Value().End - 0.20f) { XGearCCFx2::Shatter(W, It.Value().Pos + FVector(0.f, 0.f, 60.f), FVector::UpVector, It.Value().Team, Ltb, 1); ++NBreakCanopy; }
+			It.RemoveCurrent();
+		}
+	}
 	// 当たった所の光: 機体に付いて動く・止まっている間は進めない
 	for (int32 i = Glows.Num() - 1; i >= 0; --i)
 	{
@@ -112,7 +153,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 	if (Now - Fx2LogT >= 10.f)
 	{
 		Fx2LogT = Now;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 機体: 当たった所の光 %d 回（連射の間引き %d・いま %d・器 %d / 8）｜ 撃破の見せ場 %d 回（溜めを待っている %d）｜ 残骸の部品 いま %d"),
-		       NGlow, NGlowGate, Glows.Num(), GlowPool.Num(), NKill2, KillPend.Num(), Chunks.Num());
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 機体: 当たった所の光 %d 回（連射の間引き %d・いま %d・器 %d / 8）｜ 撃破の見せ場 %d 回（溜めを待っている %d）｜ 残骸の部品 いま %d ｜ 割れた: 壁の節 %d・天蓋 %d"),
+		       NGlow, NGlowGate, Glows.Num(), GlowPool.Num(), NKill2, KillPend.Num(), Chunks.Num(), NBreakWall, NBreakCanopy);
 	}
 }

@@ -2809,6 +2809,15 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (RigSkillMask & 4) { Move->bSkillF = bRigOn; }
 		if (RigSkillMask & 8) { Move->bSkillAlt = bRigOn; }
 		if (bRigDriven) { Move->FireYawDeg = float(GetActorRotation().Yaw); Move->FirePitchDeg = -3.f; }   // 狙う向き = 機体の向き・少し下（床を指す技）
+		if (RigSkillMask & 16)
+		{
+			// P1 VFX の撮るリグ: 本物の主射撃（入力の欄を書くだけ = 弾・当たり・ダメージ・知らせは規則の道を通る）。砲口から的への向き
+			Move->bFire = bRigOn;
+			FVector Dr = (RigAimPt - GetActorLocation()).GetSafeNormal();
+			for (int32 It = 0; It < 3; ++It) { Dr = (RigAimPt - MuzzleWorld(Dr)).GetSafeNormal(); }
+			const FRotator Rr = Dr.Rotation();
+			Move->FireYawDeg = float(Rr.Yaw); Move->FirePitchDeg = float(Rr.Pitch);
+		}
 		if (!bRigOn) { RigSkillMask = 0; }
 	}
 #endif

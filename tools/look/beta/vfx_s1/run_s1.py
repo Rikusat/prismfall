@@ -52,6 +52,13 @@ SETS = {
     # 自分が撃たれる（揺れ・のけぞり）
     "hurt": seq("fm", D + "foeshot:1:me", [0.18, 0.22, 0.28, 0.40]) + seq("fq", D + "foeshot:0:me", [0.13, 0.17, 0.24]),
 }
+# 本物の弾（規則の道 = ダメージ・知らせ・止まり・揺れ・数字が全部通る）。fire:<役>:<的>・foefire:<役>:<的>
+SETS["real"] = seq("rh", D + "fire:1:foe", [0.12, 0.15, 0.19, 0.26, 0.40]) + seq("rp", D + "fire:0:foe:0.5", [0.12, 0.25, 0.40, 0.70]) \
+               + seq("rm", D + "foefire:1:me", [0.10, 0.13, 0.17, 0.24, 0.40]) + seq("rq", D + "foefire:0:me:0.5", [0.15, 0.30, 0.55])
+# 守りの面: 結晶の壁（自機の前 9 m）に撃つ・真ん中の節を割る / 敵のディフェンダーのバリアに撃つ
+SETS["shield"] = seq("sw", D + "wall:9:3|" + D + "shot:0:fwd", [0.10, 0.14, 0.22]) + seq("sh", D + "wall:9:3|" + D + "shot:1:fwd", [0.14, 0.18, 0.28]) \
+                 + seq("sb", D + "wall:9:3|" + D + "breakwall", [0.05, 0.12, 0.25, 0.50, 0.90]) \
+                 + seq("sr", D + "foeskill:alt:1:2.5|" + D + "shot:0:foe", [0.40, 0.44, 0.52])
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

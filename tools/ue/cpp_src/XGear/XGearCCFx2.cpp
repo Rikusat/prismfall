@@ -204,12 +204,13 @@ UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir
 	return C;
 }
 
-void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam)
+void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam, int32 WeightCap)
 {
 	if (!On(W)) { return; }
 	static const TCHAR* SurfK[4] = { TEXT("Stone"), TEXT("Crys"), TEXT("Hull"), TEXT("Shield") };
 	static const TCHAR* WtK[3] = { TEXT("S"), TEXT("L"), TEXT("H") };
-	const int32 Wt = Weight(Weapon);
+	const int32 Wt0 = Weight(Weapon);
+	const int32 Wt = FMath::Min(Wt0, FMath::Clamp(WeightCap, 0, 2));
 	Surf = FMath::Clamp(Surf, 0, 3);
 	++NSurf[Surf];
 	if (Surf != Hull && Wt < 2 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
@@ -219,7 +220,15 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
 	}
-	if (Wt == 2) { XGearCCFeel::NearBlast(W, Pos, 16.f, 0.55f); }
+	if (Wt0 == 2) { XGearCCFeel::NearBlast(W, Pos, 16.f, 0.55f); }
+}
+
+void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTeam, int32 LocalTeam, int32 Kind)
+{
+	if (!On(W)) { return; }
+	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
+	SpawnAt(W, Load2(Kind == 1 ? TEXT("Break_Canopy") : TEXT("Break_Wall"), OwnerTeam == LocalTeam), Pos, N.Rotation(), 3);
+	XGearCCFeel::NearBlast(W, Pos, Kind == 1 ? 26.f : 18.f, Kind == 1 ? 0.7f : 0.5f);
 }
 
 void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam)
@@ -246,7 +255,7 @@ void Preload(UWorld* W)
 	int32 N = 0;
 	static const TCHAR* Wk[5] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
 	static const TCHAR* Hk[] = { TEXT("Hit_Stone_S"), TEXT("Hit_Stone_L"), TEXT("Hit_Stone_H"), TEXT("Hit_Crys_S"), TEXT("Hit_Crys_L"), TEXT("Hit_Crys_H"), TEXT("Hit_Hull_S"), TEXT("Hit_Hull_L"), TEXT("Hit_Hull_H"),
-	                             TEXT("Hit_Shield_S"), TEXT("Hit_Shield_L"), TEXT("Hit_Shield_H"), TEXT("Ripple_S"), TEXT("Ripple_L"), TEXT("Ripple_H"), TEXT("Kill_Burst") };
+	                             TEXT("Hit_Shield_S"), TEXT("Hit_Shield_L"), TEXT("Hit_Shield_H"), TEXT("Ripple_S"), TEXT("Ripple_L"), TEXT("Ripple_H"), TEXT("Kill_Burst"), TEXT("Break_Wall"), TEXT("Break_Canopy") };
 	for (int32 t = 0; t < 2; ++t)
 	{
 		for (const TCHAR* K : Wk)

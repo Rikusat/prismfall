@@ -1128,6 +1128,15 @@ namespace
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
 		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.f) });
+		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕ける ----
+		Add(TEXT("Break_Wall"),   { X1Card(TEXT("BurstH"), 1, 300.f, 340.f, 0.16f, 0.17f), X1Card(TEXT("BurstC@N"), 3, 140.f, 260.f, 0.16f, 0.24f, 90.f, 0.02f),
+		                             X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), SlivSc, 22, 0.7f, 1.4f, 500.f, 1500.f, 85.f, 0.30f, 0.90f, -980.f, 0.5f, 0.02f),
+		                             X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 85.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f),
+		                             X1Puff(TEXT("DustStone@N"), 3, 200.f, 320.f, 0.70f, 1.10f, 60.f, 30.f, 110.f, 40.f, 0.05f) });
+		Add(TEXT("Break_Canopy"), { X1Card(TEXT("BurstK"), 1, 700.f, 760.f, 0.24f, 0.26f), X1Quad(TEXT("RingK"), 1860.f, 0.60f, 0.f, 8.f),
+		                             X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), SlivSc, 36, 0.9f, 1.7f, 700.f, 2000.f, 88.f, 0.35f, 1.00f, -980.f, 0.5f, 0.02f),
+		                             X1Sparks(TEXT("Spark"), 20, 0.26f, 0.60f, 1200.f, 3400.f, 88.f, 10.f, 30.f, 22.f, 110.f, -500.f, 0.02f),
+		                             X1Puff(TEXT("DustStone@N"), 4, 300.f, 460.f, 0.90f, 1.30f, 300.f, 30.f, 110.f, 40.f, 0.05f) });
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
 		{
 			TArray<FSysDef> More;
