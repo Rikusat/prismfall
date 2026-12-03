@@ -20,11 +20,12 @@ FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chas
 BASE = "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCFxShard 1|xgear.CCFxExpAuto 1|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2"
 # 版の命令は短く（起動の引数の長さの上限 = 状態が 100 を越えると 3 万字に届く）。共通の口（BASE）は A の命令に書く = B の各状態の前に流れる
 LOOKS = {
-    "old": "xgear.CCFxSet 0|xgear.CCFxNeg 0|xgear.CCFeel 63",
-    "new": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 63",
-    "neg": "xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFeel 0",
-    "nofeel": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 0",
-    "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 47",
+    "old": "xgear.CCFxSet 0|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "new": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "neg": "xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "over": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 1|xgear.CCFeel 63",
+    "nofeel": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
 
@@ -66,6 +67,14 @@ SETS["shield"] = [(n, c, t, D + "wall:9:6") for n, c, t in seq("sw", D + "shot:0
 SETS["strip"] = [("zh", D + "fire:1:foe", 0.04, "", 14, 0), ("zp", D + "fire:0:foe:0.45", 0.04, "", 16, 0), ("zf", D + "shot:1:floor:12", 0.04, "", 14, 0),
                  ("zk", D + "killfoe", 0.02, "", 18, 5), ("zm", D + "shot:1:foe", 0.0, "", 8, 0), ("zu", D + "foefire:1:me", 0.04, "", 14, 0),
                  ("zw", D + "shot:1:fwd", 0.04, D + "wall:9:6", 12, 0), ("zb", D + "breakwall", 0.02, D + "wall:9:6", 14, 2)]
+# 批評の材料（docs/93 §3・controls.md）: 同じ場面のコマ送りを版ごとに 1 本のランで。7 つ目 = 空の時刻（90 昼 / 300 夜 / 0 朝）
+#   zm 発射の光と弾 / zx 撃ち合い（5 つの武器が両方から）/ zh 重砲 → 機体 / zp パルス砲の連射 → 機体 / zf 重砲 → 石の床 / zw 重砲 → 守りの壁 / zk 撃破 / zb 壁の節が割れる / zu 自分が重砲で撃たれる
+SETS["crit"] = [("zm", D + "shot:1:foe", 0.0, "", 5, 1, "90"), ("zx", D + "volley|" + D + "volleyfoe|" + D + "shot:1:foe|" + D + "foeshot:0:me", 0.03, "", 10, 1, "90"),
+                ("zh", D + "fire:1:foe", 0.06, "", 10, 1, "90"), ("zp", D + "fire:0:foe:0.40", 0.05, "", 10, 1, "90"), ("zf", D + "shot:1:floor:12", 0.06, "", 9, 1, "90"),
+                ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:6", 8, 1, "90"), ("zk", D + "killfoe", 0.02, "", 14, 7, "90"), ("zb", D + "breakwall", 0.02, D + "wall:9:6", 9, 2, "90"),
+                ("zu", D + "foefire:1:me", 0.06, "", 9, 1, "90"),
+                ("nh", D + "fire:1:foe", 0.06, "", 10, 1, "300"), ("nk", D + "killfoe", 0.02, "", 14, 7, "300"),
+                ("mk", D + "killfoe", 0.02, "", 14, 7, "0"), ("mp", D + "fire:0:foe:0.40", 0.05, "", 10, 1, "0")]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 
@@ -103,11 +112,12 @@ def main():
             name, cmd, t = sc[0], sc[1], sc[2]
             pre = ("|" + sc[3]) if len(sc) > 3 and sc[3] else ""   # 待つだけの状態で流す命令（壁を先に立てる など）
             nb, gap = (sc[4], sc[5]) if len(sc) > 5 else (1, 0)
+            sky = "|xgear.CCSkyT %s" % sc[6] if len(sc) > 6 else ""   # その場面の空の時刻（待つ状態と場面の両方に書く = 口は残る）
             n_shots += nb + 1
             wait = 6.5 if prev_kill else 2.6
-            B.append("%s|xgear.CCVfxDo place%s|xgear.CCFrameABSettleOnce %.1f" % (lc, pre, wait)); states.append("%s:wait_%s" % (lk, name))
+            B.append("%s%s|xgear.CCVfxDo place%s|xgear.CCFrameABSettleOnce %.1f" % (lc, sky, pre, wait)); states.append("%s:wait_%s" % (lk, name))
             prev_kill = "kill" in cmd
-            B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f%s" % (lc, cmd, t, ("|xgear.CCFrameBurst %d|xgear.CCFrameBurstGap %d" % (nb, gap)) if nb > 1 else "")); states.append("%s:%s" % (lk, name))
+            B.append("%s%s|%s|xgear.CCFrameABSettleOnce %.2f%s" % (lc, sky, cmd, t, ("|xgear.CCFrameBurst %d|xgear.CCFrameBurstGap %d" % (nb, gap)) if nb > 1 else "")); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
     if os.path.exists(os.path.join(a.out, "done.txt")):
         os.remove(os.path.join(a.out, "done.txt"))
