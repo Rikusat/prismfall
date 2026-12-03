@@ -642,7 +642,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
-				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 2.6f; C.A = 0.70f; }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
+				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 1.5f; C.A = 0.50f; }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
 				if (Fd.Kind == 6)
 				{
 					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
@@ -681,14 +681,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					C.A = 0.5f + 0.4f * Kt;
 				}
 				if (bS2v && Fd.Kind == 5) { C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * 3.0f; C.A = 0.85f; }
-				if (bS2v && Fd.Kind == 4) { const float Kt2 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f); C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * (1.8f + 2.2f * Kt2); C.A = 0.6f + 0.3f * Kt2; }
+				if (bS2v && Fd.Kind == 4) { const float Kt2 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f); C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * (1.1f + 1.3f * Kt2); C.A = 0.45f + 0.3f * Kt2; }
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
 				if (Fd.Kind == 4)
 				{
 					// 落ちてくる先の細い光の線（床の点から真上へ）
 					const FVector U0 = Ct + FVector(0.f, 0.f, 30.f), U1 = Ct + FVector(0.f, 0.f, 6000.f);
 					const FVector SdU = FVector::CrossProduct(FVector::UpVector, (CamP - U0).GetSafeNormal()).GetSafeNormal() * 10.f;
-					Quad(U0, U1, SdU, C, C);
+					Quad(U0, U1, bS2v ? SdU * 0.4f : SdU, C, C);   // 第 2 段: 細く（自機に落ちる時、画面の真ん中の太い棒に写った）
 				}
 				if (Fd.Kind == 3)
 				{
@@ -787,9 +787,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const float Pl = 0.80f + 0.20f * FMath::Sin(Tw8 * 2.4f + float(k) * 1.7f);
 						const FVector Dv(FMath::Cos(A), FMath::Sin(A), 0.f), Tg(-FMath::Sin(A), FMath::Cos(A), 0.f);
 						const FVector B0 = Ct + Dv * (Fd.R * 100.f);
-						const float Hc = (70.f + 170.f * Hh) * Pl * GrowK;
-						const FLinearColor Sc0(C.R, C.G, C.B, FMath::Min(C.A + 0.2f, 0.95f)), Sc1(C.R * 0.25f, C.G * 0.25f, C.B * 0.25f, 0.f);
-						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (9.f + 9.f * Hh), Tg * 1.2f, Sc0, Sc1);
+						const float Nk = FMath::Clamp((float(FVector::Dist(CamP, B0)) - 600.f) / 800.f, 0.f, 1.f);   // カメラのすぐ横の刃は巨大な板に写った（確かめの画）= 6 m より近い刃は描かない・14 m から先は全部
+						if (Nk <= 0.01f) { continue; }
+						const float Hc = (50.f + 120.f * Hh) * Pl * GrowK;
+						const FLinearColor Sc0(C.R * 1.3f, C.G * 1.3f, C.B * 1.3f, FMath::Min(C.A + 0.3f, 0.95f) * Nk), Sc1(C.R * 0.3f, C.G * 0.3f, C.B * 0.3f, 0.f);
+						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (6.f + 7.f * Hh), Tg * 1.0f, Sc0, Sc1);
 					}
 				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
