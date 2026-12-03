@@ -1,6 +1,7 @@
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
+#include "XGearPlatform.h"   // 設定の画面の「画面の揺れ」
 #include "XGearCCPawn.h"
 #include "XGearCCWall.h"
 #include "XGearCCCombatView.h"
@@ -438,7 +439,7 @@ void Pose(const AXGearCCPawn* P, float Dt, FRotator& OutRot, float& OutZ)
 
 void Shake(UWorld* W, const FVector& DirW, float Amp01, const TCHAR* Why)
 {
-	if (!W || (Bits(W) & 4) == 0 || GFeelShake <= 0.f || Amp01 <= 0.f) { return; }
+	if (!W || (Bits(W) & 4) == 0 || GFeelShake * XGearSettings().ShakeAmount <= 0.f || Amp01 <= 0.f) { return; }
 	FFeelShake S;
 	S.Dir = FVector(DirW.X, DirW.Y, 0.0).GetSafeNormal();
 	if (S.Dir.IsNearlyZero()) { S.Dir = FVector::ForwardVector; }
@@ -486,7 +487,7 @@ void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
 	PrevHP = Me->HP;
 	// 揺れ = 低く重い（7 Hz・0.11 秒で減る・0.4 秒で終わる）。カメラの「見えに足す分」だけ = 部品の向き（撃つ向きの元）は変えない
 	FRotator Rot = FRotator::ZeroRotator; FVector Loc = FVector::ZeroVector;
-	if ((B & 4) != 0 && GFeelShake > 0.f)
+	if ((B & 4) != 0 && GFeelShake * XGearSettings().ShakeAmount > 0.f)
 	{
 		const FTransform Ct = Cam->GetComponentTransform();
 		for (int32 i = Shakes.Num() - 1; i >= 0; --i)
@@ -496,7 +497,7 @@ void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
 			if (S.T >= 0.40f) { Shakes.RemoveAt(i); continue; }
 			const float Env = FMath::Exp(-S.T / 0.11f) * FMath::Cos(2.f * PI * 7.f * S.T);
 			const FVector Dc = Ct.InverseTransformVectorNoScale(S.Dir);
-			const float A = S.Amp * FMath::Clamp(GFeelShake, 0.f, 1.f) * Env;
+			const float A = S.Amp * FMath::Clamp(GFeelShake * XGearSettings().ShakeAmount, 0.f, 1.f) * Env;   // 設定の画面の「画面の揺れ」が掛かる
 			Rot.Yaw += float(Dc.Y) * 0.55f * A; Rot.Pitch += 0.30f * A; Rot.Roll += float(Dc.Y) * 0.35f * A;
 			Loc += Dc * (3.0f * A);
 		}

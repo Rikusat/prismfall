@@ -277,11 +277,11 @@ void SettingsButton(int32 Which)
 }
 
 // ════ 🔴 Ric 2026-11-24（指示 9）: CC のタイトルの「設定」の画面の行（音量は − / + で 10% ずつ・端で止まる = 回らない）════
-int32 SettingsRowCount() { return 7; }
+int32 SettingsRowCount() { return 8; }
 FString SettingsRowName(int32 Row)
 {
-	static const TCHAR* N[7] = { TEXT("照準の感度"), TEXT("自由アングルの感度"), TEXT("自由アングル（Shift）"), TEXT("離したとき"), TEXT("全体の音量"), TEXT("効果の音量"), TEXT("知らせの音量") };
-	return N[FMath::Clamp(Row, 0, 6)];
+	static const TCHAR* N[8] = { TEXT("照準の感度"), TEXT("自由アングルの感度"), TEXT("自由アングル（Shift）"), TEXT("離したとき"), TEXT("全体の音量"), TEXT("効果の音量"), TEXT("知らせの音量"), TEXT("画面の揺れ") };   // 8 行目 = P1 VFX（撃たれた時・爆発の近く・重い一撃の揺れ。0% = 揺れない）
+	return N[FMath::Clamp(Row, 0, 7)];
 }
 FString SettingsRowValue(int32 Row)
 {
@@ -299,6 +299,7 @@ FString SettingsRowValue(int32 Row)
 	case 4: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.MasterVolume, 0.f, 1.f) * 100.f);
 	case 5: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.SfxVolume, 0.f, 1.f) * 100.f);
 	case 6: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.CueVolume, 0.f, 1.f) * 100.f);
+	case 7: return FString::Printf(TEXT("%.0f%%"), FMath::Clamp(S.ShakeAmount, 0.f, 1.f) * 100.f);
 	default: return FString();
 	}
 }
@@ -315,6 +316,7 @@ void SettingsRowStep(int32 Row, int32 Dir)
 	case 4: S.MasterVolume = Vol(S.MasterVolume); break;
 	case 5: S.SfxVolume = Vol(S.SfxVolume); break;
 	case 6: S.CueVolume = Vol(S.CueVolume); break;
+	case 7: S.ShakeAmount = Vol(S.ShakeAmount); break;
 	default: return;
 	}
 	ApplySettings(TEXT("設定の画面で変えた（保存は画面を出るとき）"));

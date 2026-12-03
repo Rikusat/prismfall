@@ -184,6 +184,7 @@ public:
 			else if (K == TEXT("freeLookReturn")) { Out.FreeLookReturn = FCString::Atoi(*V); }
 			else if (K == TEXT("sfxVolume")) { Out.SfxVolume = FCString::Atof(*V); }
 			else if (K == TEXT("cueVolume")) { Out.CueVolume = FCString::Atof(*V); }
+			else if (K == TEXT("shakeAmount")) { Out.ShakeAmount = FMath::Clamp(FCString::Atof(*V), 0.f, 1.f); }
 			else if (K == TEXT("botLevelAlly")) { Out.BotLevelAlly = FMath::Clamp(FCString::Atoi(*V), 0, 2); }
 			else if (K == TEXT("botLevelFoe")) { Out.BotLevelFoe = FMath::Clamp(FCString::Atoi(*V), 0, 2); }
 		}
@@ -204,6 +205,7 @@ public:
 			+ FString::Printf(TEXT("freeLookReturn=%d"), In.FreeLookReturn) + NL
 			+ FString::Printf(TEXT("sfxVolume=%.3f"), In.SfxVolume) + NL
 			+ FString::Printf(TEXT("cueVolume=%.3f"), In.CueVolume) + NL
+			+ FString::Printf(TEXT("shakeAmount=%.3f"), In.ShakeAmount) + NL
 			+ FString::Printf(TEXT("botLevelAlly=%d"), In.BotLevelAlly) + NL
 			+ FString::Printf(TEXT("botLevelFoe=%d"), In.BotLevelFoe) + NL;
 		return FFileHelper::SaveStringToFile(Text, *Path());

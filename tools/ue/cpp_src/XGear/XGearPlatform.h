@@ -102,6 +102,7 @@ struct FXGearSettings
 	int32 FreeLookReturn = -1;    // 0 = すぐ / 1 = なめらか / 2 = 船体がその向きへ向き直る（xgear.CCFreeLookReturn）
 	float SfxVolume = 1.f;        // 効果（全体 MasterVolume が掛かる）
 	float CueVolume = 1.f;        // 知らせ（全体 MasterVolume が掛かる）
+	float ShakeAmount = 1.f;      // P1 VFX（docs/78 §5z-8 ⑥）: 画面の揺れの強さ 0〜1（0 = 揺れない）。xgear.CCFeelShake に掛かる
 	// 🔴 docs/93 P0-3（Ric 2026-11-22）: bot の強さ（ロール選択の画面で選ぶ）。0 = 弱い / 1 = 普通（既定）/ 2 = 強い
 	int32 BotLevelAlly = 1;       // 味方の bot
 	int32 BotLevelFoe = 1;        // 相手の bot
