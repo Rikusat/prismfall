@@ -304,6 +304,19 @@ TR_ARC = (   # 折れ線の短い火花（稲妻の形）
     " return float4(col, saturate(body * 2.2));"
 )
 
+TR_HEAD = (   # 弾の頭（カメラへ向く板・弾と一緒に飛ぶ）: 縦に長い結晶の菱形 + 細い芯。後ろから見ても形が読める（r4: 長い尾の絵が後ろから潰れて丸い房に見えた）
+    "float2 p = (UV - 0.5) * 2.0;"
+    " float d = abs(p.x) * HW + abs(p.y) * 1.02;"
+    " float body = 1.0 - smoothstep(0.78, 0.84, d);"
+    " float rim = body * smoothstep(0.50, 0.78, d);"
+    " float core = 1.0 - smoothstep(0.0, 0.42, abs(p.x) * HW * 1.6 + abs(p.y) * 1.25);"
+    " float fct = 0.75 + 0.25 * step(0.0, p.x * p.y);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * fct, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.3));"
+    " col = lerp(col, sat * 0.22 + float3(0.01, 0.0, 0.03), rim * 0.85);"
+    " return float4(col, saturate(body * (0.80 + 0.20 * core)));"
+)
+
 
 def sub(code, **kw):
     """式の中の大文字の名前（NGON・GB…）を数に置き換える。float3 は 'float3(r, g, b)' の文字列で渡す"""
@@ -323,13 +336,13 @@ def v3(r, g, b):
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
     "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
-    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.34, SPW=0.085, GB=6.0, GC=16.0, DK=0.40), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=6.0, SPK=6.0, CORE=0.19, SPW=0.11, GB=6.0, GC=18.0, DK=0.60), team=True, seed="world"),
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=7.0, GC=18.0, DK=0.45), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.5, GC=18.0, DK=0.60), team=True, seed="world"),
     "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=6.0, GC=14.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=11.0, CORE=0.13, SPW=0.10, GB=6.5, GC=18.0, DK=0.20), team=True, seed="world"),   # 撃破
+    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=9.0, GC=20.0, DK=0.35), team=True, seed="world"),   # 撃破
     "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
     "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
@@ -343,8 +356,8 @@ MATS = {
     # 砲口の舌
     "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.5, GC=14.0), team=True, seed="none"),
     # 塵（世界の光を受ける）
-    "DustStone": dict(code=sub(DUST, DCOL=v3(0.46, 0.44, 0.50), DOP=0.60), team=False, seed="world", lit=True),
-    "DustDark":  dict(code=sub(DUST, DCOL=v3(0.13, 0.10, 0.20), DOP=0.50), team=False, seed="world", lit=True),
+    "DustStone": dict(code=sub(DUST, DCOL=v3(0.80, 0.78, 0.84), DOP=0.34), team=False, seed="world", lit=True),
+    "DustDark":  dict(code=sub(DUST, DCOL=v3(0.42, 0.38, 0.52), DOP=0.30), team=False, seed="world", lit=True),
     # 守りの面の波紋
     "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=11.0), team=True, seed="world"),
     # 弾の姿
@@ -353,5 +366,7 @@ MATS = {
     "TrNeedle": dict(code=sub(TR_NEEDLE, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
+    "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
+    "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v11"
+VER = "x1-v12"

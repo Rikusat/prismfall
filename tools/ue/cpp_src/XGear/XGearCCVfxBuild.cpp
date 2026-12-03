@@ -385,6 +385,7 @@ namespace
 					Sp->Material = Mat;
 					if (E.PivotV >= 0.f) { Sp->PivotInUVSpace = FVector2D(0.5, E.PivotV); }
 					if (E.Face == 1) { Sp->FacingMode = ENiagaraSpriteFacingMode::CustomFacingVector; Sp->Alignment = ENiagaraSpriteAlignment::CustomAlignment; }
+					if (E.Face == 3) { Sp->FacingMode = ENiagaraSpriteFacingMode::FaceCamera; Sp->Alignment = ENiagaraSpriteAlignment::Unaligned; }   // 弾の頭: 飛ぶ向きへ寝かせない（カメラへ向く板のまま飛ぶ）
 					++NR;
 				}
 				else if (UNiagaraRibbonRendererProperties* Rb = Cast<UNiagaraRibbonRendererProperties>(R))
@@ -1057,6 +1058,8 @@ namespace
 		return X1Stagger(E, Delay);
 	}
 	FEm X1Tracer(const TCHAR* Mat, float SpeedCmS, float Life, float WidthCm, float LenCm) { FEm E = TracerSprite(SpeedCmS, Life, WidthCm, LenCm); E.Mat = Mat; return E; }
+	// 弾の頭（カメラへ向く板・弾と同じ速さで飛ぶ）。幅 × 高さ cm
+	FEm X1Head(const TCHAR* Mat, float SpeedCmS, float Life, float WCm, float HCm) { FEm E = TracerSprite(SpeedCmS, Life, WCm, HCm); E.Mat = Mat; E.Face = 3; E.PivotV = 0.5f; return E; }
 
 	TArray<FSysDef> Table2()
 	{
@@ -1089,10 +1092,10 @@ namespace
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
 		Muz(TEXT("MuzzleW_"), 0.8f);   // 比べ: 世界の座標のまま（部品の座標の版が描かれない = r2 の下見）
 		// ---- 弾の姿（速さ = 主射撃の表・寿命 = 射程 ÷ 速さ × 1.6）----
-		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 38.f, 560.f) });
-		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 66.f, 760.f) });
-		Add(TEXT("Tracer_Needle"), { X1Tracer(TEXT("TrNeedle"), 19000.f, 0.84f, 27.f, 900.f) });
-		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 52.f, 460.f) });
+		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 30.f, 560.f), X1Head(TEXT("TrHead"), 17000.f, 1.04f, 30.f, 46.f) });
+		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 52.f, 760.f), X1Head(TEXT("TrHeadW"), 11000.f, 1.31f, 70.f, 88.f) });
+		Add(TEXT("Tracer_Needle"), { X1Tracer(TEXT("TrNeedle"), 19000.f, 0.84f, 22.f, 900.f), X1Head(TEXT("TrHead"), 19000.f, 0.84f, 18.f, 34.f) });
+		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 46.f, 460.f), X1Head(TEXT("TrHead"), 9000.f, 0.14f, 34.f, 50.f) });
 		Add(TEXT("Tracer_Arc"),    { X1Tracer(TEXT("TrArc"), 22000.f, 0.33f, 46.f, 240.f) });
 		// ---- 着弾: 面（石・結晶・機体・守りの面）× 重さ（S = ニードルと散弾の 1 粒・L = パルス砲とダート・H = 重砲）----
 		//   主 = 閃光（チームの色・80〜150 ms）/ 副 = 火花・欠片・塵（面の素材の色）/ 地 = 面に貼る光の跡・漂う塵
@@ -1104,7 +1107,7 @@ namespace
 		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("BurstH"), 1, 330.f, 380.f, 0.16f, 0.17f), X1Quad(TEXT("RingH"), 470.f, 0.30f, 0.f, 5.f),
 		                           X1Sparks(TEXT("SparkW@N"), 16, 0.28f, 0.60f, 900.f, 3000.f, 80.f, 8.f, 36.f, 14.f, 100.f, -700.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.46f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 14, 0.70f, 1.30f, 450.f, 1300.f, 70.f, 0.14f, 0.34f, -2400.f, 0.22f, 0.04f),
-		                           X1Quad(TEXT("MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("DustStone@N"), 4, 220.f, 360.f, 0.90f, 1.30f, 60.f, 30.f, 110.f, 50.f, 0.05f) });
+		                           X1Quad(TEXT("MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("DustStone@N"), 3, 180.f, 300.f, 0.80f, 1.20f, 60.f, 40.f, 130.f, 60.f, 0.05f) });
 		Add(TEXT("Hit_Crys_S"),  { X1Card(TEXT("BurstL"), 1, 54.f, 66.f, 0.09f, 0.10f), X1Sparks(TEXT("SparkC@N"), 3, 0.12f, 0.22f, 700.f, 1700.f, 55.f, 5.f, 18.f, 8.f, 40.f, -600.f, 0.02f), X1Quad(TEXT("MarkCrys@N"), 70.f, 0.45f) });
 		Add(TEXT("Hit_Crys_L"),  { X1Card(TEXT("BurstL"), 1, 92.f, 116.f, 0.12f, 0.13f), X1Card(TEXT("BurstC@N"), 2, 60.f, 110.f, 0.14f, 0.20f, 26.f, 0.02f),
 		                           X1Sparks(TEXT("SparkC@N"), 6, 0.14f, 0.28f, 800.f, 2000.f, 60.f, 5.f, 24.f, 9.f, 56.f, -600.f, 0.02f),
@@ -1118,7 +1121,8 @@ namespace
 		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("BurstHull"), 1, 136.f, 190.f, 0.12f, 0.13f, 11.f), X1Sparks(TEXT("SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
 		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -2400.f, 0.22f, 0.03f) });
-		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstHull"), 1, 240.f, 270.f, 0.14f, 0.15f), X1Card(TEXT("BurstHull"), 1, 100.f, 150.f, 0.11f, 0.14f, 50.f, 0.04f),
+		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstH"), 1, 250.f, 280.f, 0.14f, 0.15f), X1Card(TEXT("BurstHull"), 1, 100.f, 150.f, 0.11f, 0.14f, 50.f, 0.04f),
+		                           X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 7, 0.30f, 0.55f, 400.f, 1100.f, 75.f, 0.16f, 0.40f, -1500.f, 0.9f, 0.02f),
 		                           X1Sparks(TEXT("SparkW@N"), 10, 0.16f, 0.34f, 800.f, 2000.f, 85.f, 5.f, 26.f, 8.f, 70.f, -900.f, 0.02f), X1Sparks(TEXT("Spark"), 14, 0.18f, 0.38f, 900.f, 2200.f, 75.f, 7.f, 28.f, 12.f, 74.f, -700.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -2400.f, 0.22f, 0.04f),
 		                           X1Card(TEXT("BurstC@N"), 2, 50.f, 90.f, 0.14f, 0.20f, 60.f, 0.10f, 0.8f) });
@@ -1132,6 +1136,7 @@ namespace
 		// ---- 撃破（600〜1200 ms の見せ場）: 砕ける瞬間（C++ が溜めの 60 ms の後に出す）→ 余韻 ----
 		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 980.f, 1060.f, 0.30f, 0.32f), X1Card(TEXT("BurstC@N"), 5, 60.f, 130.f, 0.16f, 0.26f, 170.f, 0.30f, 0.8f), X1Card(TEXT("BurstC@N"), 3, 50.f, 100.f, 0.16f, 0.24f, 150.f, 0.55f, 0.8f),
 		                          X1Puff(TEXT("DustDark@N"), 2, 160.f, 240.f, 0.90f, 1.30f, 80.f, 30.f, 90.f, 110.f, 0.30f),
+		                          X1Card(TEXT("BurstL"), 4, 50.f, 110.f, 0.20f, 0.34f, 150.f, 0.42f, 0.85f), X1Card(TEXT("BurstL"), 3, 40.f, 90.f, 0.20f, 0.30f, 130.f, 0.70f, 0.85f),
 		                          X1Sparks(TEXT("Spark"), 14, 0.22f, 0.55f, 900.f, 2600.f, 150.f, 9.f, 18.f, 20.f, 64.f, -700.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 10, 0.20f, 0.46f, 800.f, 2400.f, 150.f, 7.f, 18.f, 13.f, 54.f, -900.f, 0.03f),
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 26, 0.6f, 1.0f, 500.f, 1500.f, 80.f, 0.40f, 1.05f, -1500.f, 0.9f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
