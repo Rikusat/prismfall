@@ -86,6 +86,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GlowPool;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlowMids;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GlowMat;
+	UPROPERTY() TObjectPtr<UStaticMesh> X1ShardMesh;                    // P1 VFX: 薄い三角の欠片（撃破の残骸に混ぜる）
+	UPROPERTY() TObjectPtr<UMaterialInterface> X1ShardA;
+	UPROPERTY() TObjectPtr<UMaterialInterface> X1ShardF;
 	bool bFx2Loaded = false;
 	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0, NBreakWall = 0, NBreakCanopy = 0;
 	TMap<TWeakObjectPtr<class AXGearCCWall>, uint8> WallMaskSeen;   // 壁の節のビット（前のフレーム）= 割れた節を見つける

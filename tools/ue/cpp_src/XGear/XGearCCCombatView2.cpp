@@ -68,6 +68,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
 	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
 	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad);
+	{ static const float RimK[3] = { 0.35f, 0.60f, 1.0f }; Gm->SetScalarParameterValue(TEXT("Rim"), RimK[Wt]); }   // 機体の縁の白熱（r2: 撃たれた機体が何も起きていないように見える）
 	Gm->SetScalarParameterValue(TEXT("T"), 0.f);
 	Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(HitW.X), float(HitW.Y), float(HitW.Z), 0.f));
 	Glows.Add(Gl);
@@ -87,6 +88,9 @@ void AXGearCCCombatView::TickFx2(float Dt)
 		XGearCCFx2::Preload(W);
 		LoadP3Assets();
 		GlowMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X1_HullGlow.M_X1_HullGlow"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X1ShardMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX2/SM_X1_Shard.SM_X1_Shard"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X1ShardA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X1_Shard_A.M_X1_Shard_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X1ShardF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X1_Shard_F.M_X1_Shard_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!GlowMat) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 当たった所の光の材が無い（M_X1_HullGlow）= 機体は光らない・content の工程 30 を回す")); }
 	}
 	// 撃破: 溜めが済んだら砕ける

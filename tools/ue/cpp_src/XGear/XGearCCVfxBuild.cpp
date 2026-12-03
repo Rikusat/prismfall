@@ -413,6 +413,13 @@ namespace
 			if (NR == 0) { Line = FString::Printf(TEXT("🔴 %s: 材を替える描き手が無い（%s）"), *Name, *E.Template); return false; }
 		}
 		if (NMiss > 0) { Line = FString::Printf(TEXT("🔴 %s: 欄が当たらない %d 個:%s"), *Name, NMiss, *Miss); return false; }
+		if (GXgSysPre == TEXT("NS_X1_") && !Name.Contains(TEXT("Tracer_")))
+		{
+			// 🔴 固定の境界: 面に貼る板（輪・跡・波紋）は粒が 1 つで、境界が面のすぐ上の点になる = 面に隠れたと判定されて描かれない回が在った（r2: 同じ版の 2 本の撮影で、壁の波紋が片方だけ写らなかった）
+			const float Rb = (Name.Contains(TEXT("Kill_")) || Name.Contains(TEXT("Break_"))) ? 1800.f : 1200.f;
+			Sys->bFixedBounds = true;
+			Sys->SetFixedBounds(FBox(FVector(-Rb), FVector(Rb)));
+		}
 		Sys->RequestCompile(true);
 		Sys->WaitForCompilationComplete(true, false);
 		const bool bOk = Sys->IsValid();
@@ -1070,22 +1077,22 @@ namespace
 		auto Muz = [&](const TCHAR* Name, float K)
 		{
 			const FString P = Name;
-			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 124.f, 146.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 220.f, 250.f, 0.14f, 0.15f),
+			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 78.f, 92.f, 0.08f, 0.09f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 132.f, 152.f, 0.10f, 0.11f),
 			                             X1Sparks(TEXT("Spark"), 7, 0.10f, 0.22f, 1200.f, 2800.f, 22.f, 9.f, 20.f * K, 14.f, 48.f * K, 0.f, 0.03f), X1Puff(TEXT("DustDark@N"), 2, 70.f * K, 110.f * K, 0.30f, 0.40f, 12.f, 40.f, 110.f, 20.f, 0.04f) });
-			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 80.f, 94.f, 0.10f, 0.10f) });
-			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Tongue(TEXT("Tongue"), 2, 0.11f, 82.f, 16.f * K, 64.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 100.f, 118.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Arc")),    { X1Tongue(TEXT("Tongue"), 7, 0.11f, 60.f, 20.f * K, 96.f * K), X1Card(TEXT("BurstMz"), 1, 136.f, 160.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 6, 0.06f, 0.13f, 1600.f, 3000.f, 30.f, 6.f, 12.f * K, 9.f, 26.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 56.f, 66.f, 0.08f, 0.08f) });
+			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Tongue(TEXT("Tongue"), 2, 0.11f, 82.f, 16.f * K, 64.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 70.f, 84.f, 0.08f, 0.09f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Arc")),    { X1Tongue(TEXT("Tongue"), 7, 0.11f, 60.f, 20.f * K, 96.f * K), X1Card(TEXT("BurstMz"), 1, 90.f, 106.f, 0.08f, 0.09f), X1Sparks(TEXT("Spark"), 6, 0.06f, 0.13f, 1600.f, 3000.f, 30.f, 6.f, 12.f * K, 9.f, 26.f * K, 0.f, 0.02f) });
 		};
 		Muz(TEXT("Muzzle_"), 1.f);
 		Muz(TEXT("MuzzleO_"), 0.8f);   // カメラから 12 m より近い砲口（自機を後ろから見る）= 半分
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
 		Muz(TEXT("MuzzleW_"), 0.8f);   // 比べ: 世界の座標のまま（部品の座標の版が描かれない = r2 の下見）
 		// ---- 弾の姿（速さ = 主射撃の表・寿命 = 射程 ÷ 速さ × 1.6）----
-		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 50.f, 430.f) });
-		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 96.f, 580.f) });
+		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 46.f, 720.f) });
+		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 92.f, 1050.f) });
 		Add(TEXT("Tracer_Needle"), { X1Tracer(TEXT("TrNeedle"), 19000.f, 0.84f, 27.f, 900.f) });
-		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 52.f, 360.f) });
+		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 52.f, 460.f) });
 		Add(TEXT("Tracer_Arc"),    { X1Tracer(TEXT("TrArc"), 22000.f, 0.33f, 46.f, 240.f) });
 		// ---- 着弾: 面（石・結晶・機体・守りの面）× 重さ（S = ニードルと散弾の 1 粒・L = パルス砲とダート・H = 重砲）----
 		//   主 = 閃光（チームの色・80〜150 ms）/ 副 = 火花・欠片・塵（面の素材の色）/ 地 = 面に貼る光の跡・漂う塵
@@ -1111,21 +1118,22 @@ namespace
 		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("BurstHull"), 1, 156.f, 184.f, 0.12f, 0.13f), X1Sparks(TEXT("SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
 		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -2400.f, 0.22f, 0.03f) });
-		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstHull"), 1, 320.f, 360.f, 0.15f, 0.16f), X1Card(TEXT("BurstHull"), 2, 110.f, 190.f, 0.11f, 0.15f, 55.f, 0.035f),
+		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstHull"), 1, 240.f, 270.f, 0.14f, 0.15f), X1Card(TEXT("BurstHull"), 1, 100.f, 150.f, 0.11f, 0.14f, 50.f, 0.04f),
 		                           X1Sparks(TEXT("SparkW@N"), 22, 0.24f, 0.56f, 1000.f, 3400.f, 85.f, 8.f, 36.f, 14.f, 110.f, -600.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.44f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -2400.f, 0.22f, 0.04f),
-		                           X1Puff(TEXT("DustDark@N"), 3, 160.f, 260.f, 0.60f, 0.90f, 40.f, 30.f, 110.f, 60.f, 0.05f) });
+		                           X1Puff(TEXT("DustDark@N"), 2, 100.f, 160.f, 0.50f, 0.80f, 40.f, 40.f, 130.f, 80.f, 0.08f) });
 		// 守りの面（ディフェンダーの壁・天蓋・バリア）: 閃光は撃った側の色・波紋は守りの面の持ち主の色（別の効果で出す）
 		Add(TEXT("Hit_Shield_S"), { X1Card(TEXT("BurstL"), 1, 50.f, 62.f, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 2, 0.10f, 0.18f, 600.f, 1400.f, 70.f, 5.f, 16.f, 8.f, 34.f, 0.f, 0.02f) });
 		Add(TEXT("Hit_Shield_L"), { X1Card(TEXT("BurstL"), 1, 84.f, 104.f, 0.11f, 0.12f), X1Sparks(TEXT("Spark"), 5, 0.12f, 0.24f, 700.f, 1700.f, 75.f, 6.f, 20.f, 9.f, 46.f, 0.f, 0.02f) });
 		Add(TEXT("Hit_Shield_H"), { X1Card(TEXT("BurstH"), 1, 280.f, 320.f, 0.14f, 0.15f), X1Sparks(TEXT("Spark"), 14, 0.18f, 0.40f, 900.f, 2600.f, 80.f, 8.f, 30.f, 13.f, 80.f, 0.f, 0.02f) });
-		Add(TEXT("Ripple_S"), { X1Quad(TEXT("Ripple"), 150.f, 0.34f, 0.f, 4.f) });
-		Add(TEXT("Ripple_L"), { X1Quad(TEXT("Ripple"), 240.f, 0.42f, 0.f, 4.f) });
-		Add(TEXT("Ripple_H"), { X1Quad(TEXT("Ripple"), 520.f, 0.55f, 0.f, 4.f) });
+		Add(TEXT("Ripple_S"), { X1Quad(TEXT("Ripple"), 130.f, 0.26f, 0.f, 4.f) });
+		Add(TEXT("Ripple_L"), { X1Quad(TEXT("Ripple"), 200.f, 0.30f, 0.f, 4.f) });
+		Add(TEXT("Ripple_H"), { X1Quad(TEXT("Ripple"), 380.f, 0.36f, 0.f, 4.f) });
 		// ---- 撃破（600〜1200 ms の見せ場）: 砕ける瞬間（C++ が溜めの 60 ms の後に出す）→ 余韻 ----
-		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 980.f, 1060.f, 0.30f, 0.32f), X1Quad(TEXT("RingK"), 800.f, 0.40f, 0.f, 6.f),
+		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 980.f, 1060.f, 0.30f, 0.32f), X1Card(TEXT("BurstC@N"), 5, 60.f, 130.f, 0.16f, 0.26f, 170.f, 0.30f, 0.8f), X1Card(TEXT("BurstC@N"), 3, 50.f, 100.f, 0.16f, 0.24f, 150.f, 0.55f, 0.8f),
+		                          X1Puff(TEXT("DustDark@N"), 2, 160.f, 240.f, 0.90f, 1.30f, 80.f, 30.f, 90.f, 110.f, 0.30f),
 		                          X1Sparks(TEXT("Spark"), 14, 0.22f, 0.55f, 900.f, 2600.f, 150.f, 9.f, 18.f, 20.f, 64.f, -700.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 10, 0.20f, 0.46f, 800.f, 2400.f, 150.f, 7.f, 18.f, 13.f, 54.f, -900.f, 0.03f),
-		                          X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), KSliv, 24, 0.7f, 1.3f, 450.f, 1250.f, 80.f, 0.22f, 0.62f, -2400.f, 0.18f, 0.02f),
+		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 26, 0.7f, 1.3f, 450.f, 1250.f, 80.f, 0.22f, 0.62f, -2400.f, 0.18f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
@@ -1133,11 +1141,11 @@ namespace
 		Add(TEXT("Kill_Charge"), { X1Card(TEXT("Charge"), 1, 400.f, 430.f, 0.09f, 0.09f) });   // 溜め（90 ms）: 光の刃が中心へ吸い込まれる
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕ける ----
 		Add(TEXT("Break_Wall"),   { X1Card(TEXT("BurstH"), 1, 300.f, 340.f, 0.16f, 0.17f), X1Card(TEXT("BurstC@N"), 3, 140.f, 260.f, 0.16f, 0.24f, 90.f, 0.02f),
-		                             X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), KSliv, 22, 0.7f, 1.4f, 500.f, 1500.f, 85.f, 0.30f, 0.90f, -2400.f, 0.18f, 0.02f),
+		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 22, 0.7f, 1.4f, 500.f, 1500.f, 85.f, 0.30f, 0.90f, -2400.f, 0.18f, 0.02f),
 		                             X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 85.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f),
 		                             X1Puff(TEXT("DustStone@N"), 3, 200.f, 320.f, 0.70f, 1.10f, 60.f, 30.f, 110.f, 40.f, 0.05f) });
 		Add(TEXT("Break_Canopy"), { X1Card(TEXT("BurstK"), 1, 700.f, 760.f, 0.24f, 0.26f), X1Quad(TEXT("RingK"), 1860.f, 0.60f, 0.f, 8.f),
-		                             X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), KSliv, 36, 0.9f, 1.7f, 700.f, 2000.f, 88.f, 0.35f, 1.00f, -2400.f, 0.18f, 0.02f),
+		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 36, 0.9f, 1.7f, 700.f, 2000.f, 88.f, 0.35f, 1.00f, -2400.f, 0.18f, 0.02f),
 		                             X1Sparks(TEXT("Spark"), 20, 0.26f, 0.60f, 1200.f, 3400.f, 88.f, 10.f, 30.f, 22.f, 110.f, -500.f, 0.02f),
 		                             X1Puff(TEXT("DustStone@N"), 4, 300.f, 460.f, 0.90f, 1.30f, 300.f, 30.f, 110.f, 40.f, 0.05f) });
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
@@ -1155,13 +1163,13 @@ namespace
 	}
 
 	// 面に沿う板（100 × 100 cm・法線 = +X・UV 0〜1）
-	bool XgBuildQuad(FString& Line)
+	bool XgBuildFlat(FString& Line, const TCHAR* InName, const FVector3f* P)
 	{
-		const FString Name = TEXT("SM_X1_Quad");
+		const FString Name = InName;
 		const FString Path = FString(TEXT("/Game/XGear/VFX2/")) + Name;
 		if (UStaticMesh* Old = LoadObject<UStaticMesh>(nullptr, *(Path + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
-			if (Old->GetNumTriangles(0) == 2) { Line = TEXT("✅ SM_X1_Quad: 面 2（在る物を使った = 建て直さない）"); return true; }
+			if (Old->GetNumTriangles(0) == 2) { Line = FString::Printf(TEXT("✅ %s: 面 2（在る物を使った = 建て直さない）"), *Name); return true; }
 		}
 		UPackage* Pkg = CreatePackage(*Path);
 		UStaticMesh* SM = NewObject<UStaticMesh>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
@@ -1173,7 +1181,6 @@ namespace
 		TVertexInstanceAttributesRef<FVector2f> Uv = At.GetVertexInstanceUVs();
 		const FPolygonGroupID PG = MD.CreatePolygonGroup();
 		At.GetPolygonGroupMaterialSlotNames()[PG] = TEXT("Quad");
-		const FVector3f P[4] = { FVector3f(0.f, -50.f, -50.f), FVector3f(0.f, 50.f, -50.f), FVector3f(0.f, 50.f, 50.f), FVector3f(0.f, -50.f, 50.f) };
 		const FVector2f U[4] = { FVector2f(0.f, 1.f), FVector2f(1.f, 1.f), FVector2f(1.f, 0.f), FVector2f(0.f, 0.f) };
 		auto Tri = [&](int32 a, int32 b, int32 c)
 		{
@@ -1200,8 +1207,19 @@ namespace
 		SM->bGenerateMeshDistanceField = false;
 		FAssetRegistryModule::AssetCreated(SM);
 		Pkg->MarkPackageDirty();
-		Line = FString::Printf(TEXT("%s SM_X1_Quad: 面 %d"), bOk ? TEXT("✅") : TEXT("🔴"), SM->GetNumTriangles(0));
+		Line = FString::Printf(TEXT("%s %s: 面 %d"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, SM->GetNumTriangles(0));
 		return bOk;
+	}
+	bool XgBuildQuad(FString& Line)
+	{
+		const FVector3f P[4] = { FVector3f(0.f, -50.f, -50.f), FVector3f(0.f, 50.f, -50.f), FVector3f(0.f, 50.f, 50.f), FVector3f(0.f, -50.f, 50.f) };
+		return XgBuildFlat(Line, TEXT("SM_X1_Quad"), P);
+	}
+	// 薄い三角の欠片（細長い不ぞろいの四辺形 = 鋭い剥片・長さ 100 cm・幅 約 26 cm・両面は材で）
+	bool XgBuildShard(FString& Line)
+	{
+		const FVector3f P[4] = { FVector3f(0.f, -9.f, -50.f), FVector3f(0.f, 15.f, -14.f), FVector3f(0.f, 3.f, 50.f), FVector3f(0.f, -11.f, 6.f) };
+		return XgBuildFlat(Line, TEXT("SM_X1_Shard"), P);
 	}
 }
 
@@ -1216,6 +1234,11 @@ FString UXGearCCVfxBuild::BuildSet2()
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
 		Rep += Line + TEXT("\n");
 		if (!bOk) { ++NNg; }
+		FString Line2;
+		const bool bOk2 = XgBuildShard(Line2);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line2);
+		Rep += Line2 + TEXT("\n");
+		if (!bOk2) { ++NNg; }
 	}
 	for (const FSysDef& D : Table2())
 	{

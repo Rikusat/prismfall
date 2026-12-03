@@ -229,6 +229,43 @@ def make_sliver():
     return path
 
 
+SHARD_HLSL = (
+    # 薄い三角の欠片（倒れた機体・割れた壁の持ち主のチームの色）: 透ける面 + 細く明るい縁 + 向きで光る面（r2: 前の六角の板は太い縁取りの不透明な塊 = おもちゃの宝石に見えた）
+    "float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
+    " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V))); float fres = pow(1.0 - ndv, 2.0);"
+    " float ed = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));"
+    " float edge = 1.0 - smoothstep(0.015, 0.06, ed);"
+    " float3 L = normalize(float3(-0.55, 0.60, 0.40)); float g = pow(abs(dot(n, L)), 10.0);"
+    " float3 col = sat * (1.6 + 2.2 * fres) + float3(1.0, 1.0, 1.0) * (6.0 * g);"
+    " col = lerp(col, lerp(sat * 5.0, float3(1.0, 1.0, 1.0) * 7.0, 0.35), edge);"
+    " float a = saturate(0.26 + 0.40 * fres + 0.55 * edge + g);"
+    " return float4(col, a);")
+
+
+def make_shard(team):
+    name = "M_X1_Shard_" + team
+    m, path = new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
+    cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1300, 120)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, 240)
+    tm = team_node(m, team, -1300, 360)
+    cu = custom(m, SHARD_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["N", "V", "UV", "Team"], -900, 100, "X1Shard")
+    link(nw, "", cu, "N", name); link(cv, "", cu, "V", name); link(tc, "", cu, "UV", name); link(tm, "", cu, "Team", name)
+    rgb = mask(m, cu, True, -600, 40, name)
+    al = mask(m, cu, False, -600, 220, name)
+    if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
 HULLGLOW_HLSL = (
     # 機体の当たった所の光（機体の写しに掛ける）: Wp = 画素の世界の位置・Hit = 当たった点（世界）・Rad = 半径 cm・T = 0〜1（C++ が進める）・Col = 熱い色・N・V
     #   当たった点が白熱し、むらのある熱の縁が減速して広がり、点へ引きながら冷める。機体じゅうを覆わない（c8: 格子の線が機体全体に出て網目に見えた）
@@ -242,6 +279,12 @@ HULLGLOW_HLSL = (
     " float heat = 1.0 - cool;"
     " float3 col = lerp(Col * 4.5 * (0.7 + 0.5 * n), float3(1.0, 1.0, 1.0) * 18.0, saturate(core * heat * 1.2));"
     " float a = saturate(core * heat * 1.25 + halo * halo * heat * 0.42 * (0.55 + 0.45 * n));"
+    # 機体の縁の白熱（Rim 0〜1）: 当たった瞬間に、機体の輪郭（カメラに対して傾いた面）が白く光ってすぐ引く = どこから見ても「受けた」が分かる。面は塗らない（r1: 全身の白い影絵は仮の表示に見えた）
+    " float fr = pow(1.0 - abs(dot(normalize(N), normalize(V))), 2.4);"
+    " float rk = 1.0 - saturate(T / 0.50); rk = rk * rk * Rim;"
+    " float side = saturate(1.25 - d * 0.55);"
+    " col = lerp(col, float3(1.0, 0.97, 0.92) * 16.0, saturate(fr * rk * 1.6));"
+    " a = max(a, saturate(fr * rk * 1.5 * (0.45 + 0.55 * side)));"
     " return float4(col, a);")
 
 
@@ -260,7 +303,9 @@ def make_hullglow():
     cm = mask(m, col, True, -1300, 480, name)
     nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1500, 640)
     cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1500, 720)
-    cu = custom(m, HULLGLOW_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["Wp", "Hit", "Rad", "T", "Col", "N", "V"], -1000, 100, "X1HullGlow")
+    cu = custom(m, HULLGLOW_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["Wp", "Hit", "Rad", "T", "Col", "N", "V", "Rim"], -1000, 100, "X1HullGlow")
+    rimp = ex(m, unreal.MaterialExpressionScalarParameter, -1300, 900); rimp.set_editor_property("parameter_name", "Rim"); rimp.set_editor_property("default_value", 0.0)
+    link(rimp, "", cu, "Rim", name)
     link(wp, "", cu, "Wp", name); link(hm, "", cu, "Hit", name); link(rad, "", cu, "Rad", name); link(tp, "", cu, "T", name); link(cm, "", cu, "Col", name)
     link(nw, "", cu, "N", name); link(cv, "", cu, "V", name)
     rgb = mask(m, cu, True, -600, 40, name)
@@ -334,6 +379,7 @@ def main():
     mats.append(make_chip("Chip", (0.30, 0.29, 0.33), 0.85, 0.0))
     mats.append(make_chip("ChipM", (0.10, 0.10, 0.12), 0.45, 0.8))
     mats.append(make_sliver())
+    mats.append(make_shard("A")); mats.append(make_shard("F"))   # 薄い三角の欠片（チームの色）
     mats.append(make_hullglow())
     mats.append(make_outline())   # 機体だけのチームの色の輪郭線（docs/78 §5z-8 ②）
     unreal.log_warning(f"[CC-VFXB2] 材 {len(mats)} 個・消した古い効果 {n_del}")

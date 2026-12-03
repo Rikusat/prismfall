@@ -36,7 +36,7 @@ BURST = (
     " float r = length(p);"
     " float rot = Sd * 6.2831853;"
     " float a = atan2(p.y, p.x) + rot;"
-    " float grow = F.eb(t / 0.22, 1.1, Lin);"
+    " float grow = 0.45 + 0.55 * F.eb(t / 0.16, 1.1, Lin);"
     " float life = 1.0 - F.ei((t - 0.22) / 0.78, Lin);"
     " float fk = a / 6.2831853 * SPK;"
     " float k = floor(fk + 0.5);"
@@ -51,7 +51,7 @@ BURST = (
     " float edge = inb * smoothstep(0.50, 0.92, 1.0 - blade);"
     " float body = inb * (0.50 + 0.50 * pow(tip, 1.3));"
     " float flashK = 1.0 - F.eo((t - 0.04) / 0.34, Lin);"
-    " float coreR = CORE * F.eo(t / 0.05, Lin) * (0.24 + 0.76 * flashK) * (0.25 + 0.75 * life);"
+    " float coreR = CORE * (0.55 + 0.45 * F.eo(t / 0.05, Lin)) * (0.24 + 0.76 * flashK) * (0.25 + 0.75 * life);"
     " float pc = F.ng(p, NGON, rot);"
     " float core = 1.0 - smoothstep(coreR * 0.80, coreR, pc);"
     " float cin = saturate(1.0 - pc / max(coreR, 0.001));"
@@ -222,7 +222,7 @@ RIPPLE = (
     " float2 cc = (g - gv) / CELLS;"
     " float hd = max(abs(gv.x), dot(abs(gv), float2(0.5, 0.8660254)));"
     " float edge = smoothstep(0.36, 0.47, hd);"
-    " float R = 0.06 + 0.86 * F.eb(t / 0.75, 0.6, Lin);"
+    " float R = 0.10 + 0.82 * F.eb(t / 0.42, 0.6, Lin);"
     " float dc = length(cc);"
     " float wave = 1.0 - smoothstep(0.0, 0.20, abs(dc - R));"
     " float trail = (1.0 - smoothstep(0.0, R, dc)) * (1.0 - F.ei(t / 0.6, Lin)) * 0.35;"
@@ -319,9 +319,9 @@ def v3(r, g, b):
 #   lit = 世界の光を受ける半透明（塵）。それ以外は光を受けない半透明（発光）。
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
-    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.30, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
+    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
     "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.34, SPW=0.085, GB=6.0, GC=16.0, DK=0.40), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=6.0, CORE=0.26, SPW=0.11, GB=6.0, GC=18.0, DK=0.60), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=6.0, SPK=6.0, CORE=0.19, SPW=0.11, GB=6.0, GC=18.0, DK=0.60), team=True, seed="world"),
     "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=6.0, GC=14.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
@@ -351,4 +351,4 @@ MATS = {
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
 }
-VER = "x1-v9"
+VER = "x1-v10"

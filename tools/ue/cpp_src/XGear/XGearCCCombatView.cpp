@@ -1232,9 +1232,10 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			UStaticMeshComponent* C = TakeComp(ChunkPool, Ci, 28);
 			if (!C) { break; }
 			const bool bGlass = XGearCCCfg::FxShard() != 0 && WreckMesh2 && WreckGlassA && WreckGlassF;   // p251: 薄い半透明の剥片
-			C->SetStaticMesh(bGlass ? WreckMesh2.Get() : WreckMesh.Get());
+			const bool bX1 = HoldSec > 0.f && bGlass && X1ShardMesh && X1ShardA && X1ShardF;   // P1 VFX: 新しい撃破 = 薄い三角の欠片（前の六角の板は太い縁取りの塊に見えた = r2）
+			C->SetStaticMesh(bX1 ? X1ShardMesh.Get() : (bGlass ? WreckMesh2.Get() : WreckMesh.Get()));
 			C->SetOverlayMaterial(nullptr);
-			C->SetMaterial(0, bGlass ? (Victim->Team == LocalTeam ? WreckGlassA.Get() : WreckGlassF.Get()) : (Victim->Team == LocalTeam ? WreckMatA.Get() : WreckMatF.Get()));
+			C->SetMaterial(0, bX1 ? (Victim->Team == LocalTeam ? X1ShardA.Get() : X1ShardF.Get()) : (bGlass ? (Victim->Team == LocalTeam ? WreckGlassA.Get() : WreckGlassF.Get()) : (Victim->Team == LocalTeam ? WreckMatA.Get() : WreckMatF.Get())));
 			FChunk Ck;
 			Ck.Comp = Ci;
 			const float Ang = (float(k) + Rs.FRandRange(-0.35f, 0.35f)) * (2.f * PI / 7.f);
@@ -1246,7 +1247,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Scale = Rs.FRandRange(1.0f, 1.9f);
 			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
-			if (bGlass) { Ck.Scale3 = HoldSec > 0.f ? FVector(Ck.Scale * 2.6f, Ck.Scale * 0.62f, Ck.Scale) : FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍（P1 VFX: 細長く = 楕円の円盤に見えない）
+			if (bGlass) { Ck.Scale3 = bX1 ? FVector(Ck.Scale * 0.55f) : (HoldSec > 0.f ? FVector(Ck.Scale * 2.6f, Ck.Scale * 0.62f, Ck.Scale) : FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale)); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍（P1 VFX: 細長く = 楕円の円盤に見えない）
 			Ck.Delay = HoldSec; Ck.bEase = HoldSec > 0.f;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 			C->SetWorldScale3D(HoldSec > 0.f ? FVector(0.001) : (bGlass ? Ck.Scale3 : FVector(Ck.Scale)));   // 溜めの間は見せない（部品を返さない = 見えのまま極小）
