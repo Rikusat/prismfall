@@ -43,13 +43,13 @@ BURST = (
     " float hk = F.h1(k + Sd * 31.0);"
     " float hw = F.h1(k * 1.7 + Sd * 13.0);"
     " float la = abs(fk - k) * 6.2831853 / SPK;"
-    " float len = (0.34 + 0.64 * hk) * grow * (0.12 + 0.88 * life);"
+    " float len = (0.22 + 0.76 * hk * hk) * grow * (0.12 + 0.88 * life);"
     " float tip = saturate(1.0 - r / max(len, 0.001));"
     " float w = min(SPW * (0.60 + 0.80 * hw) * tip / max(r, 0.02), 3.14159 / SPK);"
     " float blade = saturate(1.0 - la / max(w, 0.0001));"
-    " float inb = step(r, len) * step(la, w);"
+    " float inb = step(r, len) * step(la, w) * smoothstep(HOL * 0.55, HOL + 0.0001, r);"
     " float edge = inb * smoothstep(0.50, 0.92, 1.0 - blade);"
-    " float body = inb * (0.50 + 0.50 * pow(tip, 1.3));"
+    " float body = inb * (BOP + (1.0 - BOP) * pow(tip, 1.3));"
     " float flashK = 1.0 - F.eo((t - 0.04) / 0.34, Lin);"
     " float coreR = CORE * (0.55 + 0.45 * F.eo(t / 0.05, Lin)) * (0.24 + 0.76 * flashK) * (0.25 + 0.75 * life);"
     " float pc = F.ng(p, NGON, rot);"
@@ -226,7 +226,7 @@ RIPPLE = (
     " float shr = 0.50 - 0.34 * F.ei((t - 0.35) / 0.65, Lin);"
     " float edge = smoothstep(shr - 0.11, shr, hd) * step(hd, shr + 0.02);"
     " float R = 0.04 + 0.90 * F.eo(t / 0.90, Lin);"
-    " float dc = length(cc);"
+    " float dc = max(abs(cc.x), dot(abs(cc), float2(0.5, 0.8660254))) * 1.12;"
     " float wave = 1.0 - smoothstep(0.0, 0.20, abs(dc - R));"
     " float trail = (1.0 - smoothstep(0.0, R, dc)) * (1.0 - F.ei(t / 0.6, Lin)) * 0.35;"
     " float fadeo = 1.0 - smoothstep(0.80, 0.98, length(p));"
@@ -260,7 +260,7 @@ TR_HEAVY = (   # 太い弾体: 六角の頭 + 熱い芯 + 尾に流れる山形�
     " float headw = saturate(y / 0.07) * (1.0 - smoothstep(0.16, 0.30, y) * 0.45);"
     " float wd = max(headw * pow(saturate(1.0 - y), 0.55), 0.001);"
     " float body = saturate(1.0 - v / wd);"
-    " float chev = step(0.55, frac((y + v * 0.22) * 7.0 - Tm * 9.0)) * step(0.22, y);"
+    " float chev = 1.0;"
     " float core = pow(body, 5.0) * saturate(1.0 - y * 3.0);"
     " float3 sat = F.sat(Team);"
     " float3 col = lerp(sat * GB * (0.55 + 0.45 * chev), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.2));"
@@ -335,15 +335,15 @@ def v3(r, g, b):
 #   lit = 世界の光を受ける半透明（塵）。それ以外は光を受けない半透明（発光）。
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
-    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
-    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=7.0, GC=18.0, DK=0.45), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.5, GC=18.0, DK=0.60), team=True, seed="world"),
-    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=6.0, GC=14.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.16, SPW=0.10, GB=3.2, GC=8.0, DK=0.35, HOL=0.0, BOP=0.80), team=True, seed="world"),
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.10, SPW=0.085, GB=3.4, GC=9.0, DK=0.10, HOL=0.15, BOP=0.80), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=6.0, SPK=6.0, CORE=0.07, SPW=0.115, GB=3.4, GC=9.0, DK=0.10, HOL=0.13, BOP=0.85), team=True, seed="world"),
+    "BurstMz":  dict(code=sub(BURST, NGON=3.0, SPK=3.0, CORE=0.09, SPW=0.075, GB=3.2, GC=8.0, DK=0.0, HOL=0.0, BOP=0.85), team=True, seed="none"),   # 砲口（動く機体に付く = 種なし）= 鋭い 3 枚刃
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=9.0, GC=20.0, DK=0.35), team=True, seed="world"),   # 撃破
-    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
+    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.11, SPW=0.085, GB=3.6, GC=10.0, DK=0.25, HOL=0.0, BOP=0.92), team=True, seed="world"),   # 撃破
+    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.20, SPW=0.15, GB=3.4, GC=9.0, DK=0.25, HOL=0.0, BOP=0.75), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
     "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
@@ -369,4 +369,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v12"
+VER = "x1-v13"
