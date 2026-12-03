@@ -75,6 +75,15 @@ SETS["crit"] = [("zm", D + "shot:1:foe", 0.0, "", 5, 1, "90"), ("zx", D + "volle
                 ("zu", D + "foefire:1:me", 0.06, "", 9, 1, "90"),
                 ("nh", D + "fire:1:foe", 0.06, "", 10, 1, "300"), ("nk", D + "killfoe", 0.02, "", 14, 7, "300"),
                 ("mk", D + "killfoe", 0.02, "", 14, 7, "0"), ("mp", D + "fire:0:foe:0.40", 0.05, "", 10, 1, "0")]
+# ラウンド 2 からの組（r1 の穴を塞いだ）: 8 つ目 = 敵までの距離 m（無ければ --dist）。壁の場面は最後（壁が後の場面を隠した = r1 の昼の撃破）・壁の寿命 12 秒（撃破の後の待ち 6.5 秒で消えた = r1 の割れ）。
+#   --hud 1 で撮る（数字と撃たれた向きの印が写る）。ch / cu = 近い 7 m（のけぞり・沈みが見える距離）。
+SETS["crit2"] = [("zm", D + "shot:1:foe", 0.0, "", 7, 2, "90", 12), ("zx", D + "volley|" + D + "volleyfoe|" + D + "shot:1:foe|" + D + "foeshot:0:me", 0.03, "", 10, 2, "90", 12),
+                 ("zh", D + "fire:1:foe", 0.06, "", 12, 2, "90", 12), ("zp", D + "fire:0:foe:0.40", 0.05, "", 12, 2, "90", 12), ("zf", D + "shot:1:floor:12", 0.06, "", 12, 2, "90", 12),
+                 ("ch", D + "fire:1:foe", 0.03, "", 12, 1, "90", 7), ("cu", D + "foefire:1:me", 0.03, "", 12, 1, "90", 7),
+                 ("zk", D + "killfoe", 0.02, "", 14, 7, "90", 12), ("zu", D + "foefire:1:me", 0.06, "", 10, 2, "90", 12),
+                 ("nh", D + "fire:1:foe", 0.06, "", 12, 2, "300", 12), ("nk", D + "killfoe", 0.02, "", 14, 7, "300", 12),
+                 ("mk", D + "killfoe", 0.02, "", 14, 7, "0", 12), ("mp", D + "fire:0:foe:0.40", 0.05, "", 12, 2, "0", 12),
+                 ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 
@@ -113,6 +122,8 @@ def main():
             pre = ("|" + sc[3]) if len(sc) > 3 and sc[3] else ""   # 待つだけの状態で流す命令（壁を先に立てる など）
             nb, gap = (sc[4], sc[5]) if len(sc) > 5 else (1, 0)
             sky = "|xgear.CCSkyT %s" % sc[6] if len(sc) > 6 else ""   # その場面の空の時刻（待つ状態と場面の両方に書く = 口は残る）
+            if len(sc) > 7:
+                sky += "|xgear.CCVfxRigDistM %s" % sc[7]   # その場面の敵までの距離（place の前に効く = 待つ状態に書く）
             n_shots += nb + 1
             wait = 6.5 if prev_kill else 2.6
             B.append("%s%s|xgear.CCVfxDo place%s|xgear.CCFrameABSettleOnce %.1f" % (lc, sky, pre, wait)); states.append("%s:wait_%s" % (lk, name))

@@ -1246,7 +1246,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Scale = Rs.FRandRange(1.0f, 1.9f);
 			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
-			if (bGlass) { Ck.Scale3 = FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍
+			if (bGlass) { Ck.Scale3 = HoldSec > 0.f ? FVector(Ck.Scale * 2.6f, Ck.Scale * 0.62f, Ck.Scale) : FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍（P1 VFX: 細長く = 楕円の円盤に見えない）
 			Ck.Delay = HoldSec; Ck.bEase = HoldSec > 0.f;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 			C->SetWorldScale3D(HoldSec > 0.f ? FVector(0.001) : (bGlass ? Ck.Scale3 : FVector(Ck.Scale)));   // 溜めの間は見せない（部品を返さない = 見えのまま極小）
@@ -1278,7 +1278,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		const float Half = K.bPart ? K.HalfCm : (K.bWide ? 3.f : 11.f) * K.Scale;   // p251b: 薄い剥片は厚さ 5 cm   // 寝た欠片の半分の厚み（p237: 部品 = 箱のいちばん薄い向き）
 		if (!K.bRest)
 		{
-			K.Vel.Z -= 980.f * Dt;
+			K.Vel.Z -= (K.bEase ? 2400.f : 980.f) * Dt;   // P1 VFX: 新しい撃破の欠片は重く落ちる（r1: 1 秒たっても宙に浮いていた）
 			K.Pos += K.Vel * Dt;
 			K.Rot += K.Spin * Dt;
 			if (K.bFloor && K.Pos.Z <= K.FloorZ + Half)

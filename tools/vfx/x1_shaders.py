@@ -64,6 +64,9 @@ BURST = (
     " col = lerp(col, float3(1.0, 1.0, 1.0) * GC, hot);"
     " col = lerp(col, lerp(sat * GB * 2.0, float3(1.0, 1.0, 1.0) * GC * 0.55, 0.5), edge * 0.85 * (0.3 + 0.7 * life));"
     " float al = saturate(max(body * 1.2, core) + edge * 0.45);"
+    " float halo = (1.0 - smoothstep(coreR * 0.8, coreR * 2.6 + 0.06, r)) * DK * (0.25 + 0.75 * life);"
+    " col = lerp(sat * 0.05 + float3(0.01, 0.0, 0.02), col, saturate(al * 4.0));"
+    " al = max(al, halo);"
     " return float4(col, al);"
 )
 
@@ -73,24 +76,53 @@ RING = (
     " float2 p = (UV - 0.5) * 2.0;"
     " float rot = Sd * 6.2831853;"
     " float a = atan2(p.y, p.x) + rot;"
+    " float fa = a / 6.2831853 * NGON + 100.0;"
+    " float fi = floor(fa);"
+    " float fh = F.h1(fi + Sd * 3.0);"
+    " float fh2 = F.h1(fi * 1.7 + Sd * 11.0);"
     " float pc = F.ng(p, NGON, rot);"
-    " float R = (0.10 + 0.84 * F.eo(t / 0.70, Lin));"
-    " float th = lerp(THICK, THICK * 0.25, F.ei(t, Lin));"
+    " float R = (0.12 + 0.66 * F.eo(t / 0.36, Lin) + 0.08 * t) * (0.84 + 0.16 * fh);"
+    " float die = 0.50 + 0.48 * fh2;"
+    " float alive = saturate((die - t) / 0.16);"
+    " float th = THICK * (0.40 + 1.00 * fh2) * (1.0 - 0.55 * F.ei(t, Lin)) * alive;"
     " float dd = pc - R;"
-    " float rim = 1.0 - smoothstep(th * 0.10, th * 0.38, abs(dd));"
-    " float trail = step(dd, 0.0) * saturate(1.0 + dd / (th * 3.2));"
-    " trail = trail * trail;"
-    " float nz = F.vn(float2(a * 4.0 + Sd * 9.0, 1.7 + Sd * 5.0));"
-    " float brk = smoothstep(t * 1.25 - 0.30, t * 1.25 - 0.12, nz);"
-    " float fct = F.h1(floor(a / 6.2831853 * NGON * 2.0) + Sd * 3.0);"
-    " float fade = 1.0 - F.ei((t - 0.35) / 0.65, Lin);"
-    " float body = trail * brk * (0.35 + 0.65 * fct) * (0.35 + 0.65 * fade);"
-    " float crack = saturate(1.0 - abs(frac(a / 6.2831853 * NGON) - 0.5) * 2.0 / 0.045) * step(pc, R) * step(R * 0.25, pc) * (1.0 - F.eo(t / 0.55, Lin));"
-    " float m = max(max(rim * brk, body), crack * 0.7);"
-    " float hot = saturate(rim * brk * (0.45 + 0.55 * fade) + crack * 0.5);"
+    " float rim = 1.0 - smoothstep(th * 0.10, th * 0.40 + 0.0005, abs(dd));"
+    " float trail = step(dd, 0.0) * saturate(1.0 + dd / (th * 3.6 + 0.0005));"
+    " trail = trail * trail * alive;"
+    " float gw = 0.03 + 0.16 * F.ei(t, Lin);"
+    " float gapm = smoothstep(gw * 0.5, gw, 0.5 - abs(frac(fa) - 0.5));"
+    " float fade = 1.0 - F.ei((t - 0.30) / 0.70, Lin);"
+    " float body = trail * (0.30 + 0.70 * fh) * (0.30 + 0.70 * fade);"
+    " float m = max(rim * step(0.001, th), body) * gapm;"
+    " float hot = saturate(rim * (0.40 + 0.60 * fade)) * gapm;"
     " float3 sat = F.sat(Team);"
-    " float3 col = lerp(sat * GB * (0.55 + 0.75 * fct), lerp(sat * GB * 2.2, float3(1.0, 1.0, 1.0) * GC, 0.40), hot);"
-    " float al = saturate(max(rim * brk, body * 1.5) + crack * 0.6);"
+    " float3 col = lerp(sat * GB * (0.50 + 0.80 * fh), lerp(sat * GB * 2.2, float3(1.0, 1.0, 1.0) * GC, 0.45), hot);"
+    " float al = saturate(max(rim * step(0.001, th), body * 1.4)) * gapm;"
+    " return float4(col, al);"
+)
+
+# ---- 撃破の溜め: 光の刃が外から中心へ加速して吸い込まれ、中心が白熱する（溜め → 動きの「溜め」）。カメラへ向く板 ----
+CHARGE = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float r = length(p);"
+    " float rot = Sd * 6.2831853;"
+    " float a = atan2(p.y, p.x) + rot;"
+    " float fk = a / 6.2831853 * SPK;"
+    " float k = floor(fk + 0.5);"
+    " float hk = F.h1(k + Sd * 31.0);"
+    " float la = abs(fk - k) * 6.2831853 / SPK;"
+    " float pull = F.ei(t, Lin);"
+    " float r0 = lerp(0.92, 0.08, pull) * (0.80 + 0.20 * hk);"
+    " float len = 0.52 * (0.45 + 0.55 * hk) * (1.0 - 0.55 * pull);"
+    " float seg = step(r0, r) * step(r, r0 + len);"
+    " float tip = saturate((r - r0) / max(len, 0.001));"
+    " float w = SPW * (1.0 - tip) / max(r, 0.05);"
+    " float blade = saturate(1.0 - la / max(w, 0.0001)) * seg;"
+    " float core = (1.0 - smoothstep(0.0, 0.07 + 0.11 * pull, F.ng(p, 6.0, rot))) * pull * pull;"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core + blade * (1.0 - tip) * 0.6));"
+    " float al = saturate(blade * 1.6 + core);"
     " return float4(col, al);"
 )
 
@@ -287,15 +319,16 @@ def v3(r, g, b):
 #   lit = 世界の光を受ける半透明（塵）。それ以外は光を受けない半透明（発光）。
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
-    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.30, SPW=0.10, GB=5.5, GC=14.0), team=True, seed="world"),
-    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.34, SPW=0.085, GB=6.0, GC=16.0), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=6.0, CORE=0.24, SPW=0.10, GB=6.0, GC=18.0), team=True, seed="world"),
-    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.20, SPW=0.11, GB=5.5, GC=13.0), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.30, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.34, SPW=0.085, GB=6.0, GC=16.0, DK=0.40), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=6.0, CORE=0.26, SPW=0.11, GB=6.0, GC=18.0, DK=0.60), team=True, seed="world"),
+    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.20, SPW=0.11, GB=5.5, GC=13.0, DK=0.35), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
-    "RingH":    dict(code=sub(RING, NGON=7.0, THICK=0.10, GB=5.5, GC=12.0), team=True, seed="world"),
-    "RingK":    dict(code=sub(RING, NGON=8.0, THICK=0.17, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=10.0, CORE=0.36, SPW=0.095, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破
-    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
+    "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
+    "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
+    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=10.0, CORE=0.36, SPW=0.095, GB=6.5, GC=18.0, DK=0.30), team=True, seed="world"),   # 撃破
+    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
+    "Charge":   dict(code=sub(CHARGE, SPK=9.0, SPW=0.16, GB=6.0, GC=18.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
     "MarkTeam":  dict(code=sub(MARK.replace("COLD", "(F.sat(Team) * 0.16 + float3(0.02, 0.0, 0.04))").replace("HOTC", "lerp(F.sat(Team) * 7.0, float3(9.0, 9.0, 9.0), 0.45)"), SPK=11.0), team=True, seed="world"),   # 撃破の跡（倒れたチームの色）
@@ -318,4 +351,4 @@ MATS = {
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
 }
-VER = "x1-v7"
+VER = "x1-v8"

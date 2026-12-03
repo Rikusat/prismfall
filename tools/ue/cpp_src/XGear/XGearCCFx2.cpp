@@ -31,8 +31,8 @@ namespace
 	float GFeelShake = 1.f;
 	FAutoConsoleVariableRef CVarFeelShake(TEXT("xgear.CCFeelShake"), GFeelShake,
 		TEXT("CC 画面の揺れの強さ 0〜1（0 = 揺れない・設定の画面の行）。揺れるのは被弾・近くの爆発・自分の重い一撃だけ（ブーストと移動では揺れない）"));
-	float GLightCd = 130.f;   // 380 は床に青い光の溜まりが出来た（撮影 c9）→ 130
-	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 130・影なし・同時 4 つまで）"));
+	float GLightCd = 80.f;   // 380 は床に青い光の溜まりが出来た（撮影 c9）→ 130 → r1 の批評「形の無いにじみ」→ 80
+	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 80・影なし・同時 4 つまで）"));
 	int32 GFxOver = 0;
 	FAutoConsoleVariableRef CVarFxOver(TEXT("xgear.CCFxOver"), GFxOver,
 		TEXT("CC P1 VFX の物差し: 1 = 予算を外した上の版（着弾は 1 段 重い版を重ねる・撃破は 2 つ重ねる・点光源は全部の機体に 16 個まで・上限なし）。既定 0"), ECVF_Cheat);
@@ -202,7 +202,7 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 	if ((bOwn || GFxOver != 0) && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
 	{
 		static const float K[5] = { 0.7f, 1.6f, 0.5f, 0.8f, 1.0f };
-		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 320.f, 0.05f);
+		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 260.f, 0.05f);
 	}
 }
 
@@ -248,6 +248,12 @@ void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTe
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, Load2(Kind == 1 ? TEXT("Break_Canopy") : TEXT("Break_Wall"), OwnerTeam == LocalTeam), Pos, N.Rotation(), 3);
 	XGearCCFeel::NearBlast(W, Pos, Kind == 1 ? 26.f : 18.f, Kind == 1 ? 0.7f : 0.5f);
+}
+
+void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
+{
+	if (!On(W) || GFxNeg != 0) { return; }
+	SpawnAt(W, Load2(TEXT("Kill_Charge"), VictimTeam == LocalTeam), Pos, FRotator::ZeroRotator, 4);
 }
 
 void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam)
@@ -342,8 +348,8 @@ namespace
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FFeelPose> Poses;
 	struct FFeelShake { FVector Dir = FVector::ForwardVector; float Amp = 0.f, T = 0.f; };
 	TArray<FFeelShake> Shakes;
-	const float PoseW = 26.f;            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
-	const float PoseMaxDeg = 6.f, PoseMaxSinkCm = 12.f;
+	const float PoseW = 20.f;            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
+	const float PoseMaxDeg = 10.f, PoseMaxSinkCm = 16.f;   // r1: 6°・12 cm は 12 m 先で見えなかった
 	int32 NFlinch = 0, NRecoil = 0, NStop = 0, NStopLight = 0, NShake[4] = { 0, 0, 0, 0 }, NShakeGap = 0;
 	float MaxDegSeen = 0.f, MaxSinkSeen = 0.f, MaxShakeDeg = 0.f;
 	float FeelLogT = -99.f;
@@ -371,10 +377,10 @@ void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 	FVector L = Victim->GetActorTransform().InverseTransformVectorNoScale(ShotDir);
 	L.Z = 0.f;
 	if (!L.Normalize()) { return; }
-	const float A = FMath::Lerp(1.1f, 5.0f, FMath::Clamp(W01, 0.f, 1.f));
+	const float A = FMath::Lerp(1.6f, 9.0f, FMath::Clamp(W01, 0.f, 1.f));
 	FFeelPose& S = Poses.FindOrAdd(Victim);
 	if (S.StopT > 0.f) { return; }   // 止まっている間は足さない
-	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(1.2f, 8.f, FMath::Clamp(W01, 0.f, 1.f)));
+	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(2.0f, 13.f, FMath::Clamp(W01, 0.f, 1.f)));
 	++NFlinch;
 }
 

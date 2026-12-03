@@ -1678,7 +1678,14 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	{
 		// P1 VFX 第 1 段: 在る結晶の壁の真ん中の節を割る（撮るリグ・節のビットを落とすだけ = 見えの側が割れたのを見つける道の確かめ）
 		int32 Nw = 0;
-		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It) { if (It->Mask & 4) { It->Mask &= ~uint8(4); ++Nw; } }
+		// 網の道具（N-1）: 節の欄はここで直に書かない = 壁の自分の口（DamageNode・サーバーだけ・相手のチームの弾として）で削る
+		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
+		{
+			TInlineComponentArray<UBoxComponent*> Bs(*It);
+			bool bBroke = false;
+			if (Bs.Num() > 0) { It->DamageNode(Bs[Bs.Num() / 2], 1.0e6f, 1 - It->Team, bBroke); }
+			if (bBroke) { ++Nw; }
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ breakwall: 真ん中の節を割った壁 %d 枚"), Nw);
 	}
 	if (What.StartsWith(TEXT("probe:")))

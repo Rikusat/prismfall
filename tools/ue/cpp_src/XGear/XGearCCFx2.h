@@ -31,6 +31,7 @@ namespace XGearCCFx2
 	// 着弾。Team = 撃った側 / ShieldTeam = 守りの面の持ち主（Surf == Shield のときだけ読む）
 	void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam, int32 WeightCap = 2);
 	void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTeam, int32 LocalTeam, int32 Kind);   // 割れた: 0 = 壁の節 / 1 = 天蓋（重い一撃）
+	void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam);   // 撃破の溜め（光が吸い込まれる・90 ms）
 	void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam);
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）

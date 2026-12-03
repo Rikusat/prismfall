@@ -23,8 +23,9 @@ void AXGearCCCombatView::AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam)
 	LoadWreckAssets();
 	LoadP3Assets();   // 機体が割れた部品（素材つきの版の効果は読まない）
 	const FVector Ctr = Victim->GetActorLocation();
-	const float Hold = (XGearCCFeel::Bits(W) & 2) != 0 ? 0.06f : 0.02f;   // 止まりの口が切 = 溜めをほぼ無しに
+	const float Hold = (XGearCCFeel::Bits(W) & 2) != 0 ? 0.09f : 0.02f;   // 止まりの口が切 = 溜めをほぼ無しに（r1: 60 ms の溜めは誰にも見えなかった → 90 ms + 吸い込まれる光）
 	AddWreckAt(Victim, LocalTeam, Ctr, Hold);
+	if (Hold > 0.05f) { XGearCCFx2::KillCharge(W, Ctr + FVector(0.f, 0.f, 30.f), Victim->Team, LocalTeam); }
 	FCollisionObjectQueryParams Obj;
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	FHitResult Fh;
@@ -60,7 +61,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	const FTransform Bt = Victim->Body->GetComponentTransform();
 	G->SetWorldTransform(Bt);
 	G->SetVisibility(true);
-	static const float Dur[3] = { 0.10f, 0.13f, 0.20f }, Rad[3] = { 45.f, 75.f, 140.f };
+	static const float Dur[3] = { 0.12f, 0.15f, 0.24f }, Rad[3] = { 70.f, 115.f, 230.f };   // r1: 12 m 先で「機体は光も変わらない」→ 広く・少し長く
 	const int32 Wt = FMath::Clamp(Weight, 0, 2);
 	FGlow Gl;
 	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt]; Gl.Rad = Rad[Wt];
