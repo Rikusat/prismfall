@@ -278,6 +278,44 @@ def make_hullglow():
     return path
 
 
+OUTLINE_WPO_HLSL = (
+    # 新しい輪郭線: 機体と同じ形の殻の「裏の面」だけを描き、法線の向きへ押し出す = 機体の外周にだけ色の線が出る（面は塗らない）。
+    #   太さ = 画面でほぼ同じ画素（遠いほど世界では太く）: 1 画素 = 距離 × 0.00121（画角 88°・幅 1600）。1.2〜12 cm に収める
+    "float d = length(Cp - Wp); float t = clamp(d * ThPx * 0.00121, 1.2, 12.0); return normalize(N) * t;")
+
+
+def make_outline():
+    name = "M_X1_Outline"
+    m, path = new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    col = ex(m, unreal.MaterialExpressionVectorParameter, -1300, 0); col.set_editor_property("parameter_name", "TeamColor"); col.set_editor_property("default_value", unreal.LinearColor(0.2, 0.55, 1.0, 1.0))
+    cm = mask(m, col, True, -1100, 0, name)
+    glow = ex(m, unreal.MaterialExpressionScalarParameter, -1300, 160); glow.set_editor_property("parameter_name", "Glow"); glow.set_editor_property("default_value", 4.5)
+    cc = custom(m, "float3 t3 = C * C * C; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); return sat * G;", unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["C", "G"], -900, 60, "X1OutlineCol")
+    link(cm, "", cc, "C", name); link(glow, "", cc, "G", name)
+    if not mel.connect_material_property(cc, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    # 裏の面だけ（表の面は抜く）
+    ts = ex(m, unreal.MaterialExpressionTwoSidedSign, -900, 300)
+    om = custom(m, "return (S < 0.0) ? 1.0 : 0.0;", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["S"], -700, 300, "X1OutlineBack")
+    link(ts, "", om, "S", name)
+    if not mel.connect_material_property(om, "", unreal.MaterialProperty.MP_OPACITY_MASK):
+        raise RuntimeError(f"🔴 {name}: 抜きの出力がつながらない")
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 480)
+    wp = ex(m, unreal.MaterialExpressionWorldPosition, -1300, 560)
+    cp = ex(m, unreal.MaterialExpressionCameraPositionWS, -1300, 640)
+    th = ex(m, unreal.MaterialExpressionScalarParameter, -1300, 720); th.set_editor_property("parameter_name", "ThPx"); th.set_editor_property("default_value", 2.2)
+    wo = custom(m, OUTLINE_WPO_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Wp", "Cp", "ThPx"], -900, 540, "X1OutlineWpo")
+    link(nw, "", wo, "N", name); link(wp, "", wo, "Wp", name); link(cp, "", wo, "Cp", name); link(th, "", wo, "ThPx", name)
+    if not mel.connect_material_property(wo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+        raise RuntimeError(f"🔴 {name}: 押し出しの出力がつながらない")
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
 def main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} START ===")
     if not eal.does_directory_exist(DIR):
@@ -297,6 +335,7 @@ def main():
     mats.append(make_chip("ChipM", (0.10, 0.10, 0.12), 0.45, 0.8))
     mats.append(make_sliver())
     mats.append(make_hullglow())
+    mats.append(make_outline())   # 機体だけのチームの色の輪郭線（docs/78 §5z-8 ②）
     unreal.log_warning(f"[CC-VFXB2] 材 {len(mats)} 個・消した古い効果 {n_del}")
     rep = unreal.XGearCCVfxBuild.build_set2()
     head = rep.split("\n")[0]

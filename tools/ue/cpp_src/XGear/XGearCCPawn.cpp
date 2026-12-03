@@ -514,11 +514,48 @@ void AXGearCCPawn::ApplyTeamLook()
 	bTeamRimOn = WantTeamRim();
 	bTeamTintOn = (XGearCCCfg::FxP1() & 4) != 0;
 	TintKeySeen = XGearCCTintKey();   // p226（監査 L-1）: 材が無くても鍵は書く = 毎フレーム塗り直さない
+	// P1 VFX（docs/78 §5z-8 ②）: 輪郭の形。0 = 何も無し / 1 = 今の色の殻（下の前からの道）/ 2 = 新しい輪郭線（外周だけ・面は塗らない）
+	const int32 Ol = XGearCCFx2::Outline(GetWorld());
+	OutlineSeen = Ol; OutlineKeySeen = XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow();
+	if (Ol == 2 && Body && GetNetMode() != NM_DedicatedServer)
+	{
+		static TWeakObjectPtr<UMaterialInterface> OlMat;
+		if (!OlMat.IsValid()) { OlMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X1_Outline.M_X1_Outline"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+		if (OlMat.IsValid())
+		{
+			const bool bMineO = IsLocallyControlled() && IsPlayerControlled();
+			if (!OutlineMID || OutlineMID->Parent != OlMat.Get()) { OutlineMID = UMaterialInstanceDynamic::Create(OlMat.Get(), this); }
+			OutlineMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
+			OutlineMID->SetScalarParameterValue(TEXT("Glow"), XGearCCFx2::OutlineGlow() * XGearCCVfx::ExpK(GetWorld()) * (bMineO ? 0.6f : 1.f));
+			OutlineMID->SetScalarParameterValue(TEXT("ThPx"), XGearCCFx2::OutlinePx() * (bMineO ? 0.7f : 1.f));
+			if (!TeamShell)
+			{
+				TeamShell = NewObject<UStaticMeshComponent>(this);
+				TeamShell->SetupAttachment(Body);
+				TeamShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				TeamShell->SetGenerateOverlapEvents(false);
+				TeamShell->SetCastShadow(false);
+				TeamShell->SetCanEverAffectNavigation(false);
+				TeamShell->RegisterComponent();
+			}
+			TeamShell->SetForceDisableNanite(true);   // 輪郭線の材（裏の面だけ・外へ押し出す）は Nanite で描けない
+			if (TeamShell->GetStaticMesh() != Body->GetStaticMesh()) { TeamShell->SetStaticMesh(Body->GetStaticMesh()); }
+			for (int32 mi = 0; mi < TeamShell->GetNumMaterials(); ++mi) { TeamShell->SetMaterial(mi, OutlineMID); }
+			TeamShell->SetVisibility(Body->IsVisible());
+			Body->SetOverlayMaterial(nullptr);
+			static int32 OlLogN = 0;
+			if (OlLogN < 12) { ++OlLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 新しい輪郭線を付けた %s（xgear.CCOutline 2・太さ %.1f px・明るさ %.1f）"), *GetName(), XGearCCFx2::OutlinePx(), XGearCCFx2::OutlineGlow()); }
+			return;
+		}
+		static bool bOlWarned = false;
+		if (!bOlWarned) { bOlWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-LOOK] 🔴 輪郭線の材が無い（M_X1_Outline）= 今の色の殻で出す・content の工程 30 を回す")); }
+	}
+	if (TeamShell) { TeamShell->SetForceDisableNanite(false); }
 	if (Body && GetNetMode() != NM_DedicatedServer)
 	{
-		UMaterialInterface* Tint = (bTeamRimOn && bTeamTintOn) ? XGearCCTeamTintMat() : nullptr;   // p219: 色の膜（半透明）。無ければ前の縁の光
+		UMaterialInterface* Tint = (bTeamRimOn && bTeamTintOn && Ol != 0) ? XGearCCTeamTintMat() : nullptr;   // p219: 色の膜（半透明）。無ければ前の縁の光（xgear.CCOutline 0 = 何も付けない）
 		const bool bMine = IsLocallyControlled() && IsPlayerControlled();   // p226（監査 L-4）: 人が操る手元の機体だけ（bot と分身は同じ道）
-		UMaterialInterface* Rim = Tint ? Tint : ((bTeamRimOn && !bMine) ? XGearCCTeamRimMat() : nullptr);
+		UMaterialInterface* Rim = Tint ? Tint : ((bTeamRimOn && !bMine && Ol != 0) ? XGearCCTeamRimMat() : nullptr);
 		if (Rim)
 		{
 			if (!TeamRimMID || TeamRimMID->Parent != Rim) { TeamRimMID = UMaterialInstanceDynamic::Create(Rim, this); }
@@ -2950,7 +2987,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	}
 	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
 	                     || (TeamShell && bTeamTintOn && bTeamRimOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh())   // p226（監査 L-3）
-	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey())
+	                     || OutlineSeen != XGearCCFx2::Outline(GetWorld()) || (OutlineSeen == 2 && OutlineKeySeen != XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	if (Cam && IsLocallyControlled() && IsPlayerControlled()) { XGearCCFeel::CameraTick(this, Cam, DeltaSeconds); }   // P1 VFX 手触り: 画面の揺れ（カメラの見えに足すだけ = 撃つ向きは変えない）
 	TickAllySil();   // p228: 壁越しの味方の影（胴体を隠す口・縁の光の塗り直しの後）
 	TickAltLook(DeltaSeconds);   // 🔴 docs/78 §5t: 透明・スコープの見え（縁の光の塗り直しの後 = 毎フレーム当て直す）

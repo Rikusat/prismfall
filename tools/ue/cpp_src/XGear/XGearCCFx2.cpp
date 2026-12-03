@@ -36,6 +36,13 @@ namespace
 	int32 GFxOver = 0;
 	FAutoConsoleVariableRef CVarFxOver(TEXT("xgear.CCFxOver"), GFxOver,
 		TEXT("CC P1 VFX の物差し: 1 = 予算を外した上の版（着弾は 1 段 重い版を重ねる・撃破は 2 つ重ねる・点光源は全部の機体に 16 個まで・上限なし）。既定 0"), ECVF_Cheat);
+	int32 GOutline = 1;
+	FAutoConsoleVariableRef CVarOutline(TEXT("xgear.CCOutline"), GOutline,
+		TEXT("CC 機体だけのチームの色の輪郭（docs/78 §5z-8 ②・xgear.CCFxSet ≥ 1 の間）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線（機体の外周だけ・面は塗らない）"));
+	float GOutlinePx = 2.2f;
+	FAutoConsoleVariableRef CVarOutlinePx(TEXT("xgear.CCOutlinePx"), GOutlinePx, TEXT("CC 新しい輪郭線の太さ（1600 幅の画素・既定 2.2）"));
+	float GOutlineGlow = 4.5f;
+	FAutoConsoleVariableRef CVarOutlineGlow(TEXT("xgear.CCOutlineGlow"), GOutlineGlow, TEXT("CC 新しい輪郭線の明るさ（既定 4.5）"));
 	int32 GFeelNum = 1;
 	FAutoConsoleVariableRef CVarFeelNum(TEXT("xgear.CCFeelNum"), GFeelNum,
 		TEXT("CC 当てた数字の出方（xgear.CCFeel のビット 8 が入の間）: 1 = 既定 = 出る動き 0.12 秒・全体 0.5 秒前後・連射は足し上げ / 2 = 文字どおり = 全体 0.15 秒 / 0 = 前（1.2 秒）"));
@@ -146,6 +153,9 @@ namespace XGearCCFx2
 {
 int32 Set() { return GFxSet; }
 bool Neg() { return GFxNeg != 0; }
+int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0, 2) : 1; }
+float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
+float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
 bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
 int32 Weight(int32 Weapon) { static const int32 Wt[5] = { 1, 2, 0, 1, 0 }; return Wt[FMath::Clamp(Weapon, 0, 4)]; }
 

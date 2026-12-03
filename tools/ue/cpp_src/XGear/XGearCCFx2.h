@@ -21,6 +21,9 @@ namespace XGearCCFx2
 	int32 Set();                                   // xgear.CCFxSet
 	bool On(const UWorld* W, int32 Stage = 1);     // 新しい効果を出すか（Set() >= Stage・描く所だけ）
 	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）
+	int32 Outline(const UWorld* W);                // 機体の輪郭（xgear.CCOutline）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線。Set() == 0 の間は 1
+	float OutlinePx();                             // 新しい輪郭線の太さ（画素・1600 幅で）
+	float OutlineGlow();                           // 新しい輪郭線の明るさ
 	int32 Weight(int32 Weapon);                    // 0 = S（ニードル・散弾の 1 粒）/ 1 = L（パルス砲・ダート）/ 2 = H（重砲）
 	int32 SurfaceOf(const FHitResult& H);          // 当たった物の素材（部品の類の札から・機体 = Hull・ディフェンダーの壁 = Shield）
 	void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, bool bOwn);
