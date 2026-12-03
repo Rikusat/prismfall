@@ -1156,21 +1156,21 @@ namespace
 		// ════ 第 2 段: スキルと奥の手（出した瞬間・docs/78 §5z-9）。形の言葉は第 1 段と同じ（刃の閃光・割れる輪・六角の波・薄い欠片）。半径は規則の数（XGearCCTuning.h）に合わせて作る ════
 		const FVector Sh1(1.0, 1.0, 1.0);
 		// 区画（床に貼る板 = 効果の前の軸が上）
-		Add(TEXT("Sk_Heal"),    { X1Card(TEXT("Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Quad(TEXT("RingS"), 2800.f, 0.55f, 0.07f, 6.f), X1Tongue(TEXT("TongueS"), 7, 0.40f, 14.f, 34.f, 420.f, 0.04f), X1Card(TEXT("BurstC@N"), 10, 60.f, 130.f, 0.22f, 0.40f, 1100.f, 0.06f, 0.9f), X1Card(TEXT("BurstL"), 1, 260.f, 300.f, 0.16f, 0.18f) });   // リカバリーフィールド（半径 14 m）
-		Add(TEXT("Sk_Anchor"),  { X1Card(TEXT("Charge"), 1, 280.f, 300.f, 0.08f, 0.08f), X1Quad(TEXT("RingS"), 3200.f, 0.50f, 0.07f, 6.f), X1Tongue(TEXT("TongueS"), 9, 0.34f, 26.f, 64.f, 560.f, 0.08f), X1Card(TEXT("BurstS"), 1, 300.f, 340.f, 0.16f, 0.18f, 0.f, 0.07f),
+		Add(TEXT("Sk_Heal"),    { X1Card(TEXT("Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Quad(TEXT("RingT"), 2800.f, 0.55f, 0.07f, 6.f), X1Tongue(TEXT("TongueS"), 7, 0.40f, 14.f, 34.f, 420.f, 0.04f), X1Card(TEXT("BurstC@N"), 10, 60.f, 130.f, 0.22f, 0.40f, 1100.f, 0.06f, 0.9f), X1Card(TEXT("BurstL"), 1, 260.f, 300.f, 0.16f, 0.18f) });   // リカバリーフィールド（半径 14 m）
+		Add(TEXT("Sk_Anchor"),  { X1Card(TEXT("Charge"), 1, 280.f, 300.f, 0.08f, 0.08f), X1Quad(TEXT("RingT"), 3200.f, 0.50f, 0.07f, 6.f), X1Tongue(TEXT("TongueS"), 9, 0.34f, 26.f, 64.f, 560.f, 0.08f), X1Card(TEXT("BurstS"), 1, 300.f, 340.f, 0.16f, 0.18f, 0.f, 0.07f),
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 14, 0.5f, 0.9f, 300.f, 900.f, 30.f, 0.40f, 0.90f, -2400.f, 0.3f, 0.03f) });   // アンカーフィールド（16 m）= 杭が刺さる
-		Add(TEXT("Sk_Canopy"),  { X1Card(TEXT("Charge"), 1, 260.f, 280.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 8, 0.30f, 50.f, 50.f, 460.f, 0.04f), X1Quad(TEXT("RingS"), 1800.f, 0.45f, 0.04f, 6.f), X1Card(TEXT("BurstC@N"), 6, 80.f, 160.f, 0.18f, 0.30f, 700.f, 0.05f, 0.9f) });   // 結晶の天蓋（9 m）
-		Add(TEXT("Sk_Ray_Mark"), { X1Quad(TEXT("RingS"), 1500.f, 0.60f, 0.f, 6.f), X1Quad(TEXT("RingS"), 1500.f, 0.50f, 0.95f, 6.f) });   // サテライトレイの前触れ（7 m・1.5 秒の溜めの頭と終わり際の吸い込み）
+		Add(TEXT("Sk_Canopy"),  { X1Card(TEXT("Charge"), 1, 260.f, 280.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 10, 0.30f, 76.f, 44.f, 300.f, 0.04f), X1Quad(TEXT("RingT"), 1800.f, 0.45f, 0.04f, 6.f), X1Card(TEXT("BurstC@N"), 6, 80.f, 160.f, 0.18f, 0.30f, 700.f, 0.05f, 0.9f) });   // 結晶の天蓋（9 m）
+		Add(TEXT("Sk_Ray_Mark"), { X1Quad(TEXT("RingT"), 1500.f, 0.60f, 0.f, 6.f), X1Quad(TEXT("RingT"), 1500.f, 0.50f, 0.95f, 6.f) });   // サテライトレイの前触れ（7 m・1.5 秒の溜めの頭と終わり際の吸い込み）
 		Add(TEXT("Sk_Ray_Strike"), { X1Tongue(TEXT("TongueS"), 1, 0.30f, 0.f, 260.f, 5200.f), X1Tongue(TEXT("TongueS"), 3, 0.24f, 3.f, 90.f, 3600.f, 0.03f), X1Tongue(TEXT("TongueS"), 10, 0.26f, 66.f, 70.f, 600.f, 0.03f), X1Card(TEXT("BurstS"), 1, 460.f, 520.f, 0.24f, 0.26f),
-		                             X1Quad(TEXT("RingS"), 1700.f, 0.45f, 0.02f, 6.f), X1Quad(TEXT("MarkStone@N"), 520.f, 1.60f, 0.f),
+		                             X1Quad(TEXT("RingT"), 1700.f, 0.45f, 0.02f, 6.f), X1Quad(TEXT("MarkStone@N"), 520.f, 1.60f, 0.f),
 		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 32, 0.45f, 0.8f, 700.f, 2200.f, 80.f, 0.35f, 0.85f, -1500.f, 0.9f, 0.03f),
 		                             X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 16, 0.7f, 1.3f, 500.f, 1500.f, 70.f, 0.16f, 0.36f, -2400.f, 0.22f, 0.04f),
 		                             X1Sparks(TEXT("Spark"), 20, 0.24f, 0.56f, 1000.f, 3000.f, 80.f, 9.f, 30.f, 18.f, 90.f, -600.f, 0.02f), X1Puff(TEXT("DustStone@N"), 4, 260.f, 420.f, 0.90f, 1.30f, 200.f, 30.f, 120.f, 60.f, 0.06f),
 		                             X1Card(TEXT("BurstL"), 5, 60.f, 130.f, 0.20f, 0.34f, 420.f, 0.45f, 0.85f) });
-		Add(TEXT("Sk_Impact"),  { X1Card(TEXT("Charge"), 1, 300.f, 320.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 12, 0.28f, 62.f, 72.f, 640.f, 0.07f), X1Quad(TEXT("RingS"), 2800.f, 0.48f, 0.07f, 6.f), X1Card(TEXT("BurstS"), 1, 340.f, 380.f, 0.20f, 0.22f, 0.f, 0.07f),
+		Add(TEXT("Sk_Impact"),  { X1Card(TEXT("Charge"), 1, 300.f, 320.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 14, 0.28f, 78.f, 60.f, 380.f, 0.07f), X1Quad(TEXT("RingT"), 2800.f, 0.48f, 0.07f, 6.f), X1Card(TEXT("BurstS"), 1, 340.f, 380.f, 0.20f, 0.22f, 0.f, 0.07f),
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 30, 0.35f, 0.65f, 900.f, 2400.f, 84.f, 0.30f, 0.75f, -1500.f, 0.9f, 0.08f),
 		                          X1Sparks(TEXT("Spark"), 22, 0.22f, 0.50f, 1200.f, 3200.f, 88.f, 9.f, 28.f, 18.f, 90.f, -500.f, 0.08f), X1Puff(TEXT("DustStone@N"), 5, 240.f, 380.f, 0.80f, 1.20f, 500.f, 30.f, 110.f, 50.f, 0.10f) });   // ゲートインパクト（14 m）
-		Add(TEXT("Sk_Pulse"),   { X1Card(TEXT("Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 12, 0.22f, 84.f, 36.f, 360.f, 0.08f), X1Quad(TEXT("RingS"), 3200.f, 0.55f, 0.08f, 6.f), X1Quad(TEXT("RingS"), 1700.f, 0.45f, 0.18f, 6.f), X1Card(TEXT("BurstS"), 1, 260.f, 300.f, 0.14f, 0.16f, 0.f, 0.07f), X1Sparks(TEXT("SparkC@N"), 16, 0.18f, 0.40f, 1200.f, 3200.f, 88.f, 6.f, 30.f, 10.f, 80.f, 0.f, 0.02f) });   // ジャミングパルス（16 m）
+		Add(TEXT("Sk_Pulse"),   { X1Card(TEXT("Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Tongue(TEXT("TongueS"), 12, 0.22f, 84.f, 36.f, 360.f, 0.08f), X1Quad(TEXT("RingT"), 3200.f, 0.55f, 0.08f, 6.f), X1Quad(TEXT("RingT"), 1700.f, 0.45f, 0.18f, 6.f), X1Card(TEXT("BurstS"), 1, 260.f, 300.f, 0.14f, 0.16f, 0.f, 0.07f), X1Sparks(TEXT("SparkC@N"), 16, 0.18f, 0.40f, 1200.f, 3200.f, 88.f, 6.f, 30.f, 10.f, 80.f, 0.f, 0.02f) });   // ジャミングパルス（16 m）
 		Add(TEXT("Sk_Road"),    { X1Sparks(TEXT("Spark"), 30, 0.30f, 0.62f, 3600.f, 7200.f, 7.f, 10.f, 60.f, 20.f, 240.f, 0.f, 0.02f), X1Card(TEXT("BurstS"), 1, 240.f, 280.f, 0.14f, 0.16f) });   // 道（長さ 32 m）= 筋が道の向きへ走る
 		// 壁（効果の前の軸 = 壁の向き）: 床から結晶が突き上がる
 		Add(TEXT("Sk_Wall"),    { X1Tongue(TEXT("TongueS"), 8, 0.30f, 24.f, 84.f, 540.f, 0.36f), X1Card(TEXT("BurstC@N"), 5, 120.f, 240.f, 0.18f, 0.28f, 500.f, 0.36f, 0.9f), X1Card(TEXT("BurstS"), 1, 420.f, 460.f, 0.18f, 0.20f, 0.f, 0.36f),
@@ -1190,11 +1190,11 @@ namespace
 		Add(TEXT("Sk_Dash"),    { X1Card(TEXT("BurstS"), 1, 260.f, 300.f, 0.12f, 0.14f), X1Sparks(TEXT("Spark"), 14, 0.16f, 0.32f, 1400.f, 3200.f, 9.f, 6.f, 40.f, 10.f, 110.f, 0.f, 0.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 10, 0.35f, 0.6f, 600.f, 1600.f, 30.f, 0.30f, 0.70f, -1500.f, 0.9f, 0.02f) });   // ブレードラッシュ = 出だしの所から進む向きへ刃の筋
 		Add(TEXT("Sk_Drone"),   { X1Card(TEXT("BurstS"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Tongue(TEXT("TongueS"), 5, 0.18f, 80.f, 22.f, 200.f), X1Sparks(TEXT("Spark"), 6, 0.10f, 0.20f, 500.f, 1200.f, 180.f, 5.f, 14.f, 8.f, 30.f, 0.f, 0.02f) });
 		Add(TEXT("Sk_Drone_Bite"), { X1Card(TEXT("BurstS"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Tongue(TEXT("TongueS"), 6, 0.18f, 70.f, 24.f, 240.f), X1Sparks(TEXT("SparkW@N"), 8, 0.12f, 0.26f, 700.f, 1800.f, 85.f, 5.f, 20.f, 8.f, 50.f, -900.f, 0.02f) });
-		Add(TEXT("Sk_Split"),   { X1Card(TEXT("BurstS"), 1, 200.f, 230.f, 0.12f, 0.14f), X1Tongue(TEXT("TongueS"), 6, 0.20f, 80.f, 28.f, 260.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 8, 0.30f, 0.5f, 300.f, 800.f, 180.f, 0.20f, 0.50f, -1500.f, 0.9f, 0.02f) });   // 分身が現れた（本物にも分身にも同じ物を出す = 見分けにならない）
+		Add(TEXT("Sk_Split"),   { X1Card(TEXT("BurstS"), 1, 280.f, 320.f, 0.14f, 0.16f), X1Tongue(TEXT("TongueS"), 9, 0.24f, 80.f, 34.f, 360.f), X1Quad(TEXT("RingS"), 520.f, 0.30f, 0.f, 6.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 14, 0.35f, 0.6f, 300.f, 900.f, 180.f, 0.25f, 0.60f, -1500.f, 0.9f, 0.02f) });   // 分身が現れた（本物にも分身にも同じ物を出す = 見分けにならない）
 		// 区画が続く間の脈（0.9 秒ごとに 1 回・半径の内に小さい光が立つ）
-		Add(TEXT("Sk_Zone_Heal"),   { X1Card(TEXT("BurstL"), 7, 40.f, 90.f, 0.26f, 0.42f, 1000.f, 0.f, 0.9f), X1Quad(TEXT("RingS"), 2800.f, 0.50f, 0.f, 6.f) });
-		Add(TEXT("Sk_Zone_Anchor"), { X1Tongue(TEXT("TongueS"), 5, 0.26f, 20.f, 40.f, 300.f), X1Quad(TEXT("RingS"), 3200.f, 0.50f, 0.f, 6.f) });
-		Add(TEXT("Sk_Zone_Canopy"), { X1Card(TEXT("BurstC@N"), 5, 50.f, 110.f, 0.22f, 0.36f, 700.f, 0.f, 0.9f), X1Quad(TEXT("RingS"), 1800.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Zone_Heal"),   { X1Card(TEXT("BurstL"), 7, 40.f, 90.f, 0.26f, 0.42f, 1000.f, 0.f, 0.9f), X1Quad(TEXT("RingT"), 2800.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Zone_Anchor"), { X1Tongue(TEXT("TongueS"), 5, 0.26f, 20.f, 40.f, 300.f), X1Quad(TEXT("RingT"), 3200.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Zone_Canopy"), { X1Card(TEXT("BurstC@N"), 5, 50.f, 110.f, 0.22f, 0.36f, 700.f, 0.f, 0.9f), X1Quad(TEXT("RingT"), 1800.f, 0.50f, 0.f, 6.f) });
 		Add(TEXT("Sk_Pop"),     { X1Card(TEXT("BurstC@N"), 4, 80.f, 170.f, 0.14f, 0.24f, 60.f, 0.f, 0.9f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 14, 0.45f, 0.8f, 350.f, 1000.f, 180.f, 0.30f, 0.80f, -1500.f, 0.9f, 0.02f) });   // 影分身が割れた（倒れずに消えた機体）
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
 		{
