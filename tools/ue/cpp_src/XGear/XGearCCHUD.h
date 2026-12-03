@@ -48,6 +48,7 @@ private:
 	void LookFrameBegin(bool bList);
 	void LookFrameEnd();
 	void LookTextAt(float X, float Y, const FString& S, const FLinearColor& Col, float Scale, int32 Align);
+	bool LookHitNum(class AXGearCCPawn* Me, float X, float Y, float H, bool bPlate);   // P1 VFX 手触り: 当てた数字の新しい出方（弾けて定位置へ → 読む間 → 縮みながら上へ消える）。前の出方なら false
 	float LookTextW(const FString& S, float Scale);
 	float LookTextH(float Scale);
 	void LookNameAt(float X, float Y, const FString& S, const FLinearColor& Col);   // p228: 名札の字（細い書体・名札だけの大きさ・中央ぞろえ）

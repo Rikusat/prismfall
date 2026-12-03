@@ -2115,7 +2115,9 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 	HitPopT = 0.f;
 	HitFlashT = 0.25f;
 	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
-	HitNumT = 1.2f;
+	HitLastDmg = Damage;
+	{ const int32 Nm = XGearCCFeel::NumMode(GetWorld()); HitNumLife = (Nm == 1) ? 0.50f : (Nm == 2) ? 0.15f : 1.2f; }   // P1 VFX: 数字の長さ（docs/78 §5z-9 ②）
+	HitNumT = HitNumLife;
 	if (bKill) { KillFlashT = 2.5f; }
 }
 

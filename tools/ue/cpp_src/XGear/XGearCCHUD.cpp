@@ -496,10 +496,13 @@ void AXGearCCHUD::DrawHUD()
 							if (Hs3->X > 1.3f && !bLookHitAtTarget)
 							{
 								bLookHitAtTarget = true;
+								if (!LookHitNum(Me, FMath::Min(Sp.X + R * 1.8f, W * 0.94f), Sp.Y - R * 1.6f, H, false))   // P1 VFX 手触り: 新しい出方（相手の横）。前の出方なら下
+								{
 								const FString HsN = FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum));
 								float XhN = Sp.X + R * 1.8f;
 								if (LookIsGlass5()) { XhN = FMath::Min(XhN, W * 0.994f - LookTextW(HsN, 2.4f * H / 900.f)); }   // 🔴 §5v-3: 画面の右の端で切れない
 								LookTextAt(XhN, Sp.Y - R * 1.2f, HsN, FLinearColor(1.f, 0.93f, 0.5f, FMath::Min(1.f, Me->HitNumT * 2.f)), 2.4f * H / 900.f, 0);
+								}
 							}
 						}
 					}
@@ -701,6 +704,7 @@ void AXGearCCHUD::DrawHUD()
 						double TWn = 0.0, THn = 0.0;
 						Canvas->StrLen(F, Hn, TWn, THn);
 						if (LookIsList() && bLookHitAtTarget) { }   // 相手の横に出した
+						else if (LookIsList() && LookHitNum(Me, Cx + H * 0.036f, Cy - H * 0.078f, H, true)) { }   // P1 VFX 手触り: 新しい出方（照準の右上）
 						else if (LookIsList())
 						{
 							LookTileAt(Cx + H * 0.030f, Cy - H * 0.074f, LookTextW(Hn, Sn) + H * 0.018f, LookTextH(Sn) + H * 0.006f, FLinearColor(0.02f, 0.03f, 0.06f, 0.55f * An), true);

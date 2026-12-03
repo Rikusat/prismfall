@@ -4,6 +4,7 @@
 //   1 と 2 は同じ並びの関数を通る。違いは描く先: 1 = Canvas へ直に / 2 = 描く一覧（板・字・線）へ足して UXGearCCHudWidget が描く（切り子の板の材・にじまない字・計器）。
 //   🔴 読む値は前と同じ器（配られた試合の状態・持ち主だけの計器・味方だけの器）。置く場所は docs/89 §7.1 のまま。寸法は画面の比（docs/64）。
 #include "XGearCCHUD.h"
+#include "XGearCCFx2.h"   // P1 VFX 手触り: 当てた数字の出方
 #include "XGearCCHudWidget.h"
 #include "XGearCCGameState.h"
 #include "XGearCCBoard.h"
@@ -736,6 +737,32 @@ void AXGearCCHUD::LookNameAt(float X, float Y, const FString& S, const FLinearCo
 	It.Scale = FVector2D(Px / KPx, Px / KPx);
 	It.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 	Canvas->DrawItem(It);
+}
+// P1 VFX 手触り（docs/78 §5z-9 ②・docs/93 §5）: 当てた数字。出る動き = 0.12 秒で大きい姿から定位置の大きさへ（減速）・連射は足し上げ・
+//   最後の 0.14 秒で縮みながら上へ消える（加速）。大事な変化を透明度だけで見せない = 大きさと位置も動く。書体 = 大きな数字（Kanit）
+bool AXGearCCHUD::LookHitNum(AXGearCCPawn* Me, float X, float Y, float H, bool bPlate)
+{
+	const int32 Nm = Me ? XGearCCFeel::NumMode(GetWorld()) : 0;
+	if (Nm == 0 || !Me || Me->HitNumT <= 0.f) { return false; }
+	const float PopSec = (Nm == 2) ? 0.08f : 0.12f, OutSec = (Nm == 2) ? 0.05f : 0.14f;
+	const float Up = FMath::Clamp(Me->HitPopT / PopSec, 0.f, 1.f);
+	const float Pop = FMath::Pow(1.f - Up, 3.f);                                   // 1 → 0（減速）
+	const float Ou = 1.f - FMath::Clamp(Me->HitNumT / OutSec, 0.f, 1.f);
+	const float Out = Ou * Ou;                                                    // 0 → 1（加速）
+	const bool bBig = Me->HitLastDmg >= 100.f;                                    // 重い一撃は一回り大きく
+	const float Px = H * (bBig ? 0.046f : 0.037f) * (1.f + 0.50f * Pop) * (1.f - 0.30f * Out);
+	const float Yy = Y - H * 0.010f * Pop - H * 0.014f * Out;
+	const FLinearColor Col(1.f, bBig ? 0.86f : 0.93f, bBig ? 0.36f : 0.50f, 1.f - Out);
+	const FString S = FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum));
+	if (GL)
+	{
+		FXGearCCHudText T;
+		T.Pos = FVector2f(X, Yy); T.S = S; T.Px = Px; T.Col = Col; T.Align = 0; T.Face = 3;
+		GL->Texts.Add(T);
+		return true;
+	}
+	LText(Canvas, XGearCCCfg::HudFontOfSet(XGearCCCfg::HudFontSet(), 3), X, Yy, S, Col, Px / KPx, 0);
+	return true;
 }
 float AXGearCCHUD::LookTextW(const FString& S, float Scale) { return LTextW(Canvas, XGearCCCfg::HudFont(), S, Scale); }
 float AXGearCCHUD::LookTextH(float Scale) { return LTextH(Canvas, XGearCCCfg::HudFont(), Scale); }

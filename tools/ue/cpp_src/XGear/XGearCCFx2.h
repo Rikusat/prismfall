@@ -37,6 +37,7 @@ namespace XGearCCFx2
 namespace XGearCCFeel
 {
 	int32 Bits(const UWorld* W);                   // xgear.CCFeel（Set() == 0 の間は 0）
+	int32 NumMode(const UWorld* W);                // 当てた数字の出方（xgear.CCFeelNum・ビット 8 が切なら 0 = 前）
 	// 被弾の軽い反応: ShotDir = 弾の進む向き（世界）・W01 = 重さ 0〜1。見ている全員の画面で（手元の見せ弾が当たった時）
 	void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01);
 	void Recoil(const AXGearCCPawn* Shooter, int32 Weapon);

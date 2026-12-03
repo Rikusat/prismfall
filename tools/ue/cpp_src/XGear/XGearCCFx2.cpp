@@ -33,6 +33,9 @@ namespace
 		TEXT("CC 画面の揺れの強さ 0〜1（0 = 揺れない・設定の画面の行）。揺れるのは被弾・近くの爆発・自分の重い一撃だけ（ブーストと移動では揺れない）"));
 	float GLightCd = 380.f;
 	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 380・影なし・同時 4 つまで）"));
+	int32 GFeelNum = 1;
+	FAutoConsoleVariableRef CVarFeelNum(TEXT("xgear.CCFeelNum"), GFeelNum,
+		TEXT("CC 当てた数字の出方（xgear.CCFeel のビット 8 が入の間）: 1 = 既定 = 出る動き 0.12 秒・全体 0.5 秒前後・連射は足し上げ / 2 = 文字どおり = 全体 0.15 秒 / 0 = 前（1.2 秒）"));
 	int32 GMaxLive2 = 96;
 	FAutoConsoleVariableRef CVarMaxLive2(TEXT("xgear.CCFx2MaxLive"), GMaxLive2, TEXT("CC 新しい効果: 同時に生きている部品の上限（越えたら小さい当たりから出さない・既定 96）"));
 
@@ -92,6 +95,10 @@ namespace
 		static const TCHAR* K[5] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
 		return K[FMath::Clamp(Weapon, 0, 4)];
 	}
+
+	// ---- 砲口の光は撃った機体を追う（機体に付けない: 付けると機体の外形が変わり、外形から決まるカメラの根が動いた = 撮影 c7）----
+	struct FFollow { TWeakObjectPtr<UNiagaraComponent> C; TWeakObjectPtr<const AXGearCCPawn> P; FVector LocalPos = FVector::ZeroVector; FQuat LocalRot = FQuat::Identity; float Left = 0.f; };
+	TArray<FFollow> Follows;
 
 	// ---- 自分の弾の点光源（同時 4 つ・影なし・0.045 秒で消える）----
 	struct FFlashLight { TWeakObjectPtr<UPointLightComponent> L; float T = 1.f, Dur = 0.045f, Cd = 0.f; };
@@ -169,11 +176,15 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 	if (S)
 	{
 		// 撃った機体に付ける（粒は機体と一緒に動く = 速く走っていても砲口から離れない）
-		USceneComponent* At = (Shooter && Shooter->GetRootComponent()) ? Shooter->GetRootComponent() : nullptr;
-		UNiagaraComponent* C = At
-			? UNiagaraFunctionLibrary::SpawnSystemAttached(S, At, NAME_None, Pos, Dir.Rotation(), EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true)
-			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), true, true, ENCPoolMethod::AutoRelease, true);
+		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), true, true, ENCPoolMethod::AutoRelease, true);
 		if (C) { ++NSp[0]; } else { ++NNull2; }
+		if (C && Shooter)
+		{
+			const FTransform Rt = Shooter->GetActorTransform();
+			FFollow F; F.C = C; F.P = Shooter; F.LocalPos = Rt.InverseTransformPosition(Pos); F.LocalRot = Rt.InverseTransformRotation(Dir.Rotation().Quaternion()); F.Left = 0.22f;
+			if (Follows.Num() >= 24) { Follows.RemoveAt(0); }
+			Follows.Add(F);
+		}
 	}
 	if (bOwn && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
 	{
@@ -252,6 +263,16 @@ void Preload(UWorld* W)
 void Tick(UWorld* W, float Dt)
 {
 	if (!W || !XGearCCVfx::On(W)) { return; }
+	for (int32 i = Follows.Num() - 1; i >= 0; --i)
+	{
+		FFollow& F = Follows[i];
+		F.Left -= Dt;
+		UNiagaraComponent* C = F.C.Get();
+		const AXGearCCPawn* P = F.P.Get();
+		if (!C || !P || F.Left <= 0.f || !C->IsActive()) { Follows.RemoveAtSwap(i); continue; }
+		const FTransform Rt = P->GetActorTransform();
+		C->SetWorldLocationAndRotation(Rt.TransformPosition(F.LocalPos), Rt.TransformRotation(F.LocalRot));
+	}
 	// 自分の弾の点光源: 減速して消える（0.045 秒）
 	for (FFlashLight& F : Lights)
 	{
@@ -308,6 +329,7 @@ namespace
 namespace XGearCCFeel
 {
 int32 Bits(const UWorld* W) { return (GFxSet >= 1 && XGearCCVfx::On(W)) ? GFeel : 0; }
+int32 NumMode(const UWorld* W) { return (Bits(W) & 8) != 0 ? FMath::Clamp(GFeelNum, 0, 2) : 0; }
 
 void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 {
