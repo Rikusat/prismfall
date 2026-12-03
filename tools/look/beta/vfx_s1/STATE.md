@@ -8,6 +8,10 @@
 
 - [S0] 2026-12-03 段 0 = 済み（棚卸しの報告・判定 = 7 つとも CC の推し）。
 - [S1-0] 2026-12-03 基準を固定（`CRITERIA.md`・線 = 中央値 8.0・7.0 未満なし）。コードはまだ変えていない。
+- [S1-1] 2026-12-03 土台ができた（最後に通ったビルド = v1_build7・コミット済み）。口 `xgear.CCFxSet`（既定 1）・`xgear.CCFeel`・`xgear.CCFeelShake`・`xgear.CCFxNeg`・`xgear.CCFxLightCd` = 実装済み。数字（`xgear.CCFeelNum`）と輪郭線（`xgear.CCOutline`）= 未。
+  - 技術の下見の結果: ① 年齢で動く材 = 板でもメッシュの粒でも動いた ② 絵のある粒 = 式で描く形 + 粒ごとの種（世界に止まる粒は位置から）③ 面に沿う板 = メッシュの粒 1 枚 + 「速度の向きへ向ける」+ 雛形の「最初の向き（乱数）」を切る（切らないと撮るたびに寝たり立ったりした）④ 雛形のエミッタは板を年齢で縮め・薄くする部品を持つ = 組む道具で切る（`FEm.Off`・`FNiagaraStackGraphUtilities::SetModuleIsEnabled`）⑤ 帯（リボン）= 試していない（弾は速度に沿う板で作る・曲がるダートは 0.07 秒ごとに出し直す前の作りのまま）。
+  - 撮るリグの罠: ランの頭では敵の船体に弾が当たらず素通りする（1 回 倒して起こすと当たる = `run_s1.py --prime 1` が既定）/ 場面の状態で `place` しない（機体が 1.2 m 落ちる間に撃って外れる = 待つだけの状態で置く）/ 状態が 100 を越えると起動の引数が長すぎて 1 秒で落ちる（版の命令を短く）。
+  - 回し方: ビルド + 工程 30 = `bash tools/look/beta/board/run_ready.sh <名前> --skip-pull --content 30 --no-launch --kill`（約 5 分）→ 撮る = `py -3 -X utf8 tools/look/beta/vfx_s1/run_s1.py C:/xgear_tools/vfx_s1/<名前> --looks old,new --set <組>` → 並べる = `sheet.py`。式の下見（UE なし）= `py -3 -X utf8 tools/vfx/x1_preview.py <名前,…>`。
 
 ## 次の手
 
