@@ -114,7 +114,7 @@ CHARGE = (
     " float la = abs(fk - k) * 6.2831853 / SPK;"
     " float pull = F.ei(t, Lin);"
     " float r0 = lerp(0.92, 0.08, pull) * (0.80 + 0.20 * hk);"
-    " float len = 0.52 * (0.45 + 0.55 * hk) * (1.0 - 0.55 * pull);"
+    " float len = 0.62 * (0.55 + 0.45 * hk) * (1.0 - 0.45 * pull);"
     " float seg = step(r0, r) * step(r, r0 + len);"
     " float tip = saturate((r - r0) / max(len, 0.001));"
     " float w = SPW * (1.0 - tip) / max(r, 0.05);"
@@ -322,13 +322,13 @@ MATS = {
     "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.30, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
     "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.34, SPW=0.085, GB=6.0, GC=16.0, DK=0.40), team=True, seed="world"),
     "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=6.0, CORE=0.26, SPW=0.11, GB=6.0, GC=18.0, DK=0.60), team=True, seed="world"),
-    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.20, SPW=0.11, GB=5.5, GC=13.0, DK=0.35), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=6.0, GC=14.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
     "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=10.0, CORE=0.36, SPW=0.095, GB=6.5, GC=18.0, DK=0.30), team=True, seed="world"),   # 撃破
     "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
-    "Charge":   dict(code=sub(CHARGE, SPK=9.0, SPW=0.16, GB=6.0, GC=18.0), team=True, seed="world"),   # 撃破の溜め
+    "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
     "MarkTeam":  dict(code=sub(MARK.replace("COLD", "(F.sat(Team) * 0.16 + float3(0.02, 0.0, 0.04))").replace("HOTC", "lerp(F.sat(Team) * 7.0, float3(9.0, 9.0, 9.0), 0.45)"), SPK=11.0), team=True, seed="world"),   # 撃破の跡（倒れたチームの色）
@@ -351,4 +351,4 @@ MATS = {
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
 }
-VER = "x1-v8"
+VER = "x1-v9"

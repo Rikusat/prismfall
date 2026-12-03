@@ -1070,12 +1070,12 @@ namespace
 		auto Muz = [&](const TCHAR* Name, float K)
 		{
 			const FString P = Name;
-			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Card(TEXT("BurstMz"), 1, 62.f * K, 74.f * K, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 4, 0.13f, 78.f, 34.f * K, 120.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 150.f * K, 170.f * K, 0.13f, 0.14f),
+			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 124.f, 146.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 290.f, 330.f, 0.14f, 0.15f),
 			                             X1Sparks(TEXT("Spark"), 7, 0.10f, 0.22f, 1200.f, 2800.f, 22.f, 9.f, 20.f * K, 14.f, 48.f * K, 0.f, 0.03f), X1Puff(TEXT("DustDark@N"), 2, 70.f * K, 110.f * K, 0.30f, 0.40f, 12.f, 40.f, 110.f, 20.f, 0.04f) });
-			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 40.f * K, 48.f * K, 0.08f, 0.09f) });
-			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Card(TEXT("BurstMz"), 1, 50.f * K, 60.f * K, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Arc")),    { X1Tongue(TEXT("Tongue"), 7, 0.11f, 32.f, 20.f * K, 96.f * K), X1Card(TEXT("BurstMz"), 1, 70.f * K, 84.f * K, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 6, 0.06f, 0.13f, 1600.f, 3000.f, 30.f, 6.f, 12.f * K, 9.f, 26.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 80.f, 94.f, 0.10f, 0.10f) });
+			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Tongue(TEXT("Tongue"), 2, 0.11f, 82.f, 16.f * K, 64.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 100.f, 118.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Arc")),    { X1Tongue(TEXT("Tongue"), 7, 0.11f, 60.f, 20.f * K, 96.f * K), X1Card(TEXT("BurstMz"), 1, 136.f, 160.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 6, 0.06f, 0.13f, 1600.f, 3000.f, 30.f, 6.f, 12.f * K, 9.f, 26.f * K, 0.f, 0.02f) });
 		};
 		Muz(TEXT("Muzzle_"), 1.f);
 		Muz(TEXT("MuzzleO_"), 0.8f);   // カメラから 12 m より近い砲口（自機を後ろから見る）= 半分
@@ -1130,7 +1130,7 @@ namespace
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
 		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.f) });
-		Add(TEXT("Kill_Charge"), { X1Card(TEXT("Charge"), 1, 620.f, 660.f, 0.09f, 0.09f) });   // 溜め（90 ms）: 光の刃が中心へ吸い込まれる
+		Add(TEXT("Kill_Charge"), { X1Card(TEXT("Charge"), 1, 400.f, 430.f, 0.09f, 0.09f) });   // 溜め（90 ms）: 光の刃が中心へ吸い込まれる
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕ける ----
 		Add(TEXT("Break_Wall"),   { X1Card(TEXT("BurstH"), 1, 300.f, 340.f, 0.16f, 0.17f), X1Card(TEXT("BurstC@N"), 3, 140.f, 260.f, 0.16f, 0.24f, 90.f, 0.02f),
 		                             X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), KSliv, 22, 0.7f, 1.4f, 500.f, 1500.f, 85.f, 0.30f, 0.90f, -2400.f, 0.18f, 0.02f),
