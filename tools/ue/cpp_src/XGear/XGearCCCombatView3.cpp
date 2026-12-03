@@ -2,7 +2,8 @@
 //   🔴 見えだけ・網に足す物 0: 読むのは、どの機械にも今 届いている物の変わり目だけ
 //      （区画 Fields が増えた・壁とドローンのアクタが現れた・機体の全員向けの欄 AltBits / StatusBits / BeamAlly / BeamFoe が変わった・機体が倒れずに消えた）。
 //   🔴 敵の機体に付く物は、見通しの門（XGearCCVfx::FoeSeen）と透明の門（IsLookGone）を通す。区画・壁は全員に見えている物 = 門は要らない。
-//   🔴 影分身: 出した瞬間の効果は出さない（本物と分身の見分けになる）。消えた瞬間（倒れずにアクタが消えた）だけ出す = 消えた事はもう全員に見えている。
+//   🔴 影分身: 現れた瞬間は、新しい機体にも、すぐ横（4 m）の同じチームの機体にも、同じ効果を 1 回ずつ出す（片方だけに出すと本物と分身の見分けになる）。
+//      どちらの側も見通しの門を通す・新しい機体が見えていない時はどちらにも出さない（網の監査 第 2 段 破-1）。消えた瞬間（倒れずにアクタが消えた）も出す = 消えた事はもう全員に見えている。
 //   溜め（予備の動き）: 規則が溜めを持つ物（壁の 0.4 秒・レイの 1.5 秒・道の 0.25 秒）は、その間の見えを足す。持たない物は、効果の最初の 80 ms を溜めに使う（規則は変えない）。
 #include "XGearCCCombatView.h"
 #include "XGearCCFx2.h"
@@ -84,6 +85,10 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		FSkZone& Z = SkZones[i];
 		if (NowS >= Z.End - 0.3f) { SkZones.RemoveAtSwap(i); continue; }
 		if (NowS < Z.Next) { continue; }
+		// 区画が早く消えた（天蓋が割れた・掃除）= もう無い区画の脈を出さない（網の監査 第 2 段 直-1 = 盤面が読める）
+		bool bLive = false;
+		for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == Z.Kind && FMath::Abs(Fd.EndTime - Z.End) < 0.06f && FVector::DistSquared2D(FVector(Fd.Pos), Z.Pos) < FMath::Square(60.0)) { bLive = true; break; } }
+		if (!bLive) { SkZones.RemoveAtSwap(i); continue; }
 		Z.Next = NowS + 0.9f;
 		XGearCCFx2::Skill(W, Z.Kind == 1 ? TEXT("Sk_Zone_Heal") : Z.Kind == 2 ? TEXT("Sk_Zone_Anchor") : TEXT("Sk_Zone_Canopy"), Z.Pos, UpRot, Z.bAlly, 21);
 	}
@@ -131,6 +136,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		if (!S)
 		{
 			// 分身が現れた瞬間: 新しく見えた機体のすぐ横（4 m）に同じチームの機体が居る = 分かれた。新しい機体にも、横の機体にも同じ効果（本物と分身の見分けにならない）。試合の頭の 3 秒は数えない
+			float SplitT = -9.f;
 			if (SkStartT >= 0.f && W->GetTimeSeconds() - SkStartT > 3.f && !P->bDead && !P->IsLookGone())
 			{
 				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
@@ -139,12 +145,13 @@ void AXGearCCCombatView::TickFx3(float Dt)
 					if (O == P || O->Team != P->Team || O->bDead || O->IsLookGone() || FVector::DistSquared(O->GetActorLocation(), P->GetActorLocation()) > FMath::Square(400.0)) { continue; }
 					if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { break; }
 					XGearCCFx2::Skill(W, TEXT("Sk_Split"), P->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, P->Team == Lt, 22);
+					SplitT = W->GetTimeSeconds();   // 機体ごとに 1 回（後から現れた隣の分身が、この機体にもう 1 回出さない）
 					FSkSeen* So = SkSeen.Find(O);
-					if (So && W->GetTimeSeconds() - So->SplitAt > 0.5f) { So->SplitAt = W->GetTimeSeconds(); XGearCCFx2::Skill(W, TEXT("Sk_Split"), O->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, O->Team == Lt, 22); }
+					if (So && W->GetTimeSeconds() - So->SplitAt > 0.5f && (O->Team == Lt || XGearCCVfx::FoeSeen(W, O, Lt))) { So->SplitAt = W->GetTimeSeconds(); XGearCCFx2::Skill(W, TEXT("Sk_Split"), O->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, O->Team == Lt, 22); }
 					break;
 				}
 			}
-			FSkSeen N; N.Alt = P->AltBits; N.Status = P->StatusBits; N.bFly = bFly; N.BeamA = P->BeamAlly; N.BeamF = P->BeamFoe; N.LastPos = P->GetActorLocation(); N.Team = P->Team; N.bDown = P->bDead; N.Yaw = P->GetActorRotation().Yaw;
+			FSkSeen N; N.Alt = P->AltBits; N.Status = P->StatusBits; N.bFly = bFly; N.BeamA = P->BeamAlly; N.BeamF = P->BeamFoe; N.LastPos = P->GetActorLocation(); N.Team = P->Team; N.bDown = P->bDead; N.Yaw = P->GetActorRotation().Yaw; N.SplitAt = SplitT;
 			SkSeen.Add(P, N);
 			continue;
 		}
