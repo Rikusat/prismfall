@@ -789,9 +789,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector B0 = Ct + Dv * (Fd.R * 100.f);
 						const float Nk = FMath::Clamp((float(FVector::Dist(CamP, B0)) - 350.f) / 600.f, 0.f, 1.f);   // カメラのすぐ横の刃は巨大な板に写った（確かめの画）= 3.5 m より近い刃は描かない・9.5 m から先は全部
 						if (Nk <= 0.01f) { continue; }
-						const float Hc = (50.f + 120.f * Hh) * Pl * GrowK;
+						const float Hc = (90.f + 190.f * Hh) * Pl * GrowK;   // r5: 縮めた画（390 px）で写らなかった = 太く高く
 						const FLinearColor Sc0(C.R * 1.3f, C.G * 1.3f, C.B * 1.3f, FMath::Min(C.A + 0.3f, 0.95f) * Nk), Sc1(C.R * 0.3f, C.G * 0.3f, C.B * 0.3f, 0.f);
-						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (6.f + 7.f * Hh), Tg * 1.0f, Sc0, Sc1);
+						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (14.f + 16.f * Hh), Tg * 1.5f, Sc0, Sc1);
 					}
 				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);

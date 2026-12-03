@@ -1178,7 +1178,7 @@ namespace
 		                          X1Sparks(TEXT("SparkC@N"), 12, 0.16f, 0.36f, 300.f, 900.f, 88.f, 5.f, 20.f, 9.f, 50.f, 0.f, 0.02f) });   // 0〜0.36 秒 = 床に細かい火花（溜め）→ 突き上がる
 		// 機体に付く物（カメラへ向く板が主）
 		Add(TEXT("Sk_Barrier"), { X1Card(TEXT("BurstL"), 1, 200.f, 230.f, 0.12f, 0.14f), X1Sparks(TEXT("Spark"), 8, 0.12f, 0.26f, 500.f, 1400.f, 88.f, 5.f, 18.f, 9.f, 44.f, 0.f, 0.02f) });
-		Add(TEXT("Sk_Cloak"),   { X1Card(TEXT("BurstS"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Card(TEXT("BurstC@N"), 5, 40.f, 110.f, 0.14f, 0.26f, 90.f, 0.f, 0.9f), X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 8, 0.30f, 0.55f, 200.f, 600.f, 180.f, 0.06f, 0.14f, -600.f, 0.5f, 0.02f) });
+		Add(TEXT("Sk_Cloak"),   { X1Quad(TEXT("RingS"), 460.f, 0.30f, 0.f, 60.f), X1Card(TEXT("BurstC@N"), 5, 40.f, 110.f, 0.14f, 0.26f, 90.f, 0.f, 0.9f), X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 8, 0.30f, 0.55f, 200.f, 600.f, 180.f, 0.06f, 0.14f, -600.f, 0.5f, 0.02f) });
 		Add(TEXT("Sk_Break"),   { X1Card(TEXT("BurstHull"), 1, 200.f, 230.f, 0.12f, 0.14f), X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 9, 0.5f, 0.9f, 350.f, 1000.f, 180.f, 0.06f, 0.14f, -2400.f, 0.22f, 0.03f),
 		                          X1Sparks(TEXT("SparkW@N"), 10, 0.16f, 0.34f, 800.f, 2000.f, 180.f, 5.f, 24.f, 8.f, 60.f, -900.f, 0.02f) });   // アーマーブレイクが付いた = 装甲が欠ける
 		Add(TEXT("Sk_Stun"),    { X1Card(TEXT("BurstL"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Sparks(TEXT("SparkW@N"), 12, 0.10f, 0.22f, 900.f, 2400.f, 180.f, 4.f, 30.f, 6.f, 90.f, 0.f, 0.02f) });
@@ -1187,16 +1187,16 @@ namespace
 		Add(TEXT("Sk_Fly_Up"),  { X1Quad(TEXT("RingS"), 620.f, 0.36f, 0.f, 6.f), X1Puff(TEXT("DustStone@N"), 6, 140.f, 260.f, 0.60f, 0.90f, 160.f, 60.f, 200.f, -60.f), X1Sparks(TEXT("Spark"), 14, 0.16f, 0.34f, 500.f, 1500.f, 80.f, 6.f, 22.f, 10.f, 54.f, -900.f, 0.02f), X1Puff(TEXT("DustStone@N"), 3, 160.f, 260.f, 0.60f, 0.90f, 120.f, 30.f, 100.f, 40.f, 0.03f) });
 		Add(TEXT("Sk_Fly_Land"), { X1Quad(TEXT("RingS"), 760.f, 0.36f, 0.f, 6.f), X1Tongue(TEXT("TongueS"), 8, 0.22f, 72.f, 44.f, 320.f), X1Quad(TEXT("MarkStone@N"), 300.f, 0.90f, 0.f), X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.5f, 0.9f, 300.f, 900.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.02f),
 		                           X1Puff(TEXT("DustStone@N"), 4, 200.f, 320.f, 0.70f, 1.10f, 160.f, 30.f, 100.f, 40.f, 0.03f) });
-		Add(TEXT("Sk_Dash"),    { X1Card(TEXT("BurstS"), 1, 260.f, 300.f, 0.12f, 0.14f), X1Sparks(TEXT("Spark"), 14, 0.16f, 0.32f, 1400.f, 3200.f, 9.f, 6.f, 40.f, 10.f, 110.f, 0.f, 0.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 10, 0.35f, 0.6f, 600.f, 1600.f, 30.f, 0.30f, 0.70f, -1500.f, 0.9f, 0.02f) });   // ブレードラッシュ = 出だしの所から進む向きへ刃の筋
-		Add(TEXT("Sk_Drone"),   { X1Card(TEXT("BurstS"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Quad(TEXT("RingS"), 320.f, 0.26f, 0.f, 0.f), X1Sparks(TEXT("Spark"), 6, 0.10f, 0.20f, 500.f, 1200.f, 180.f, 5.f, 14.f, 8.f, 30.f, 0.f, 0.02f) });
+		Add(TEXT("Sk_Dash"),    { X1Card(TEXT("BurstS"), 1, 260.f, 300.f, 0.12f, 0.14f), X1Tongue(TEXT("TongueS"), 7, 0.32f, 14.f, 46.f, 760.f), X1Sparks(TEXT("Spark"), 14, 0.16f, 0.32f, 1400.f, 3200.f, 9.f, 6.f, 40.f, 10.f, 110.f, 0.f, 0.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 10, 0.35f, 0.6f, 600.f, 1600.f, 30.f, 0.30f, 0.70f, -1500.f, 0.9f, 0.02f) });   // ブレードラッシュ = 出だしの所から進む向きへ刃の筋
+		Add(TEXT("Sk_Drone"),   { X1Quad(TEXT("RingS"), 440.f, 0.28f, 0.f, 0.f), X1Sparks(TEXT("Spark"), 6, 0.10f, 0.20f, 500.f, 1200.f, 180.f, 5.f, 14.f, 8.f, 30.f, 0.f, 0.02f) });
 		Add(TEXT("Sk_Drone_Bite"), { X1Card(TEXT("BurstS"), 1, 170.f, 200.f, 0.12f, 0.14f), X1Tongue(TEXT("TongueS"), 6, 0.18f, 70.f, 24.f, 240.f), X1Sparks(TEXT("SparkW@N"), 8, 0.12f, 0.26f, 700.f, 1800.f, 85.f, 5.f, 20.f, 8.f, 50.f, -900.f, 0.02f) });
-		Add(TEXT("Sk_Split"),   { X1Card(TEXT("BurstS"), 1, 280.f, 320.f, 0.14f, 0.16f), X1Quad(TEXT("RingS"), 520.f, 0.30f, 0.f, 6.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 22, 0.35f, 0.6f, 300.f, 900.f, 180.f, 0.25f, 0.60f, -1500.f, 0.9f, 0.02f) });   // 分身が現れた（本物にも分身にも同じ物を出す = 見分けにならない）
+		Add(TEXT("Sk_Split"),   { X1Card(TEXT("BurstC@N"), 4, 90.f, 180.f, 0.14f, 0.24f, 120.f), X1Quad(TEXT("RingS"), 620.f, 0.32f, 0.f, 6.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 22, 0.35f, 0.6f, 300.f, 900.f, 180.f, 0.25f, 0.60f, -1500.f, 0.9f, 0.02f) });   // 分身が現れた（本物にも分身にも同じ物を出す = 見分けにならない）
 		// 区画が続く間の脈（0.9 秒ごとに 1 回・半径の内に小さい光が立つ）
-		Add(TEXT("Sk_Zone_Heal"),   { X1Puff(TEXT("BurstS"), 12, 26.f, 56.f, 0.8f, 1.3f, 1200.f, 80.f, 200.f, 140.f), X1Quad(TEXT("RingT"), 2800.f, 0.50f, 0.f, 6.f) });
-		Add(TEXT("Sk_Zone_Anchor"), { X1Tongue(TEXT("TongueS"), 5, 0.26f, 20.f, 40.f, 300.f), X1Puff(TEXT("BurstS"), 12, 22.f, 46.f, 0.8f, 1.2f, 1400.f, 40.f, 120.f, -320.f), X1Quad(TEXT("RingT"), 3200.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Zone_Heal"),   { X1Puff(TEXT("BurstS"), 16, 70.f, 150.f, 0.8f, 1.3f, 1200.f, 80.f, 200.f, 140.f), X1Quad(TEXT("RingT"), 2800.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Zone_Anchor"), { X1Tongue(TEXT("TongueS"), 5, 0.26f, 20.f, 40.f, 300.f), X1Puff(TEXT("BurstS"), 16, 70.f, 150.f, 0.8f, 1.2f, 1400.f, 40.f, 120.f, -320.f), X1Quad(TEXT("RingT"), 3200.f, 0.50f, 0.f, 6.f) });
 		Add(TEXT("Sk_Zone_Canopy"), { X1Card(TEXT("BurstC@N"), 5, 50.f, 110.f, 0.22f, 0.36f, 700.f, 0.f, 0.9f), X1Quad(TEXT("RingT"), 1800.f, 0.50f, 0.f, 6.f) });
-		Add(TEXT("Sk_Wall_End"), { X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 26, 0.5f, 0.9f, 150.f, 600.f, 180.f, 0.30f, 0.70f, -1500.f, 0.9f), X1Card(TEXT("BurstC@N"), 6, 100.f, 220.f, 0.20f, 0.34f, 500.f),
-		                           X1Puff(TEXT("DustStone@N"), 6, 160.f, 320.f, 0.7f, 1.1f, 400.f, 20.f, 80.f, -40.f) });   // 壁が時間で消える = 崩れて落ちる（ぷつりと消えない）
+		Add(TEXT("Sk_Wall_End"), { X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 34, 0.6f, 1.1f, 200.f, 800.f, 180.f, 0.80f, 1.70f, -1500.f, 0.9f), X1Card(TEXT("BurstS"), 1, 560.f, 620.f, 0.20f, 0.22f), X1Card(TEXT("BurstC@N"), 8, 160.f, 340.f, 0.22f, 0.38f, 500.f),
+		                           X1Puff(TEXT("DustStone@N"), 8, 300.f, 600.f, 0.9f, 1.4f, 400.f, 20.f, 80.f, -40.f) });   // 壁が時間で消える = 崩れて落ちる（ぷつりと消えない）
 		// ════ 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい。チームの色 = 持ち主・勝った側が読める物だけ / 場そのものの光 = 琥珀（@N）════
 		Add(TEXT("Fd_Capture"), { X1Card(TEXT("Charge"), 1, 360.f, 400.f, 0.10f, 0.10f), X1Tongue(TEXT("TongueS"), 16, 0.55f, 24.f, 70.f, 900.f, 0.10f), X1Tongue(TEXT("TongueS"), 10, 0.40f, 70.f, 50.f, 420.f, 0.16f),
 		                          X1Quad(TEXT("RingT"), 2600.f, 0.60f, 0.10f, 6.f), X1Card(TEXT("BurstS"), 1, 520.f, 580.f, 0.22f, 0.24f, 0.f, 0.10f),
