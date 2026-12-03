@@ -25,6 +25,9 @@ LOOKS = {
     "neg": "xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
     "over": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 1|xgear.CCFeel 63",
     "nofeel": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "ol0": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 0",
+    "ol1": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 1",
+    "ol2": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 2",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
@@ -84,6 +87,8 @@ SETS["crit2"] = [("zm", D + "shot:1:foe", 0.0, "", 7, 2, "90", 12), ("zx", D + "
                  ("nh", D + "fire:1:foe", 0.06, "", 12, 2, "300", 12), ("nk", D + "killfoe", 0.02, "", 14, 7, "300", 12),
                  ("mk", D + "killfoe", 0.02, "", 14, 7, "0", 12), ("mp", D + "fire:0:foe:0.40", 0.05, "", 12, 2, "0", 12),
                  ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12)]
+# 動かない場面（輪郭の 3 つの形を同じ瞬間で比べる・重さの A-B-A）: 何も起こさずに 1 枚
+SETS["still"] = [("st", "xgear.CCFxNeg 0", 0.50)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

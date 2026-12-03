@@ -517,7 +517,7 @@ void AXGearCCPawn::ApplyTeamLook()
 	// P1 VFX（docs/78 §5z-8 ②）: 輪郭の形。0 = 何も無し / 1 = 今の色の殻（下の前からの道）/ 2 = 新しい輪郭線（外周だけ・面は塗らない）
 	const int32 Ol = XGearCCFx2::Outline(GetWorld());
 	OutlineSeen = Ol; OutlineKeySeen = XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow();
-	if (Ol == 2 && Body && GetNetMode() != NM_DedicatedServer)
+	if (Ol == 2 && bTeamRimOn && Body && GetNetMode() != NM_DedicatedServer)   // 前の形と同じ門（縁の光の口が切 = 出さない）
 	{
 		static TWeakObjectPtr<UMaterialInterface> OlMat;
 		if (!OlMat.IsValid()) { OlMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X1_Outline.M_X1_Outline"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
