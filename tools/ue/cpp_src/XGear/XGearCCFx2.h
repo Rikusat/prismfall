@@ -35,6 +35,8 @@ namespace XGearCCFx2
 	void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam);
 	// 第 2 段: スキルの効果を 1 つ出す（名前 = Sk_*・色 = 味方の色か敵の色・Slot = 計器の番号 0〜23）
 	void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
+	// 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい（xgear.CCFxSet ≥ 3 の間だけ）。Slot = 計器の番号 0〜11
+	void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）
 	void Tick(UWorld* W, float Dt);                // 自分の弾の点光源・材の表（Lin）・[CC-FX2] の行

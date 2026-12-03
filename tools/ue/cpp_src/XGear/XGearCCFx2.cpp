@@ -64,6 +64,8 @@ namespace
 	int32 NSp[5] = { 0, 0, 0, 0, 0 };   // 砲口・弾・着弾・波紋・撃破
 	int32 NSk[24] = { 0 };              // 第 2 段: スキルの効果（Slot ごと）
 	float LastLogSk = -99.f;
+	int32 NFd[12] = { 0 };              // 第 3 段: 場の効果（Slot ごと）
+	float LastLogFd = -99.f;
 	int32 NNull2 = 0, NCap2 = 0, NMiss2 = 0, NLight = 0, NLightSkip = 0;
 	int32 NSurf[4] = { 0, 0, 0, 0 };
 	int32 NNoCls = 0;
@@ -277,6 +279,21 @@ void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 		FString L;
 		for (int32 i = 0; i < 23; ++i) { if (NSk[i] > 0) { L += FString::Printf(TEXT(" %s %d"), Nm[i], NSk[i]); } }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] スキルの効果（xgear.CCFxSet %d）: %s"), GFxSet, L.IsEmpty() ? TEXT("まだ 0") : *L);
+	}
+}
+
+void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot)
+{
+	if (!On(W, 3)) { return; }
+	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NFd[FMath::Clamp(Slot, 0, 11)]; --NSp[4]; }
+	const float T = W->GetTimeSeconds();
+	if (T - LastLogFd >= 10.f)
+	{
+		LastLogFd = T;
+		static const TCHAR* Nm[12] = { TEXT("制圧した"), TEXT("中立に戻った"), TEXT("制圧の進み"), TEXT("争い"), TEXT("得点の節目"), TEXT("リードの入れ替わり"), TEXT("橋が倒れ切った"), TEXT("橋の軋み"), TEXT("復帰"), TEXT("出撃"), TEXT("決着"), TEXT("場の粒") };
+		FString L;
+		for (int32 i = 0; i < 12; ++i) { if (NFd[i] > 0) { L += FString::Printf(TEXT(" %s %d"), Nm[i], NFd[i]); } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 場の効果（xgear.CCFxSet %d）: %s"), GFxSet, L.IsEmpty() ? TEXT("まだ 0") : *L);
 	}
 }
 

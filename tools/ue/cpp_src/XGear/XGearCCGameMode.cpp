@@ -68,6 +68,9 @@
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"   // 🔴 2026-11-24: CC のマップの読み直し（ReloadCC）
 
+static float GXGearCCEndHoldSec = 2.2f;
+static FAutoConsoleVariableRef CVarXGearCCEndHoldSec(TEXT("xgear.CCEndHoldSec"), GXGearCCEndHoldSec, TEXT("CC 決着の見せ場の間（秒・既定 2.2）= 試合が終わってからリザルトへ移るまで。xgear.CCFxSet ≥ 3 の間だけ効く・0 = すぐ（前のまま）"));
+
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
@@ -2041,7 +2044,8 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (bFlowRigTab && (FlowShotMask & 16) == 0 && E >= 8.6f) { FlowShotMask |= 16; FlowShot(TEXT("flow_5_tab")); }
 			if (bFlowRigTab && !bFlowRigTabUp && E >= 9.f) { bFlowRigTabUp = true; KeyInject(EKeys::Tab, false); }
 		}
-		if (GSf && GSf->Phase == EXGearCCPhase::Ended)
+		// P1 VFX 第 3 段: 決着の見せ場の間（手元の導線だけ・サーバーの相には触らない）。xgear.CCFxSet ≥ 3 の間だけ xgear.CCEndHoldSec 秒 待ってからリザルトへ
+		if (GSf && GSf->Phase == EXGearCCPhase::Ended && (!XGearCCFx2::On(GetWorld(), 3) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= GXGearCCEndHoldSec))
 		{
 			FlowT = 0.f;
 			SetStage(EStage::Result, TEXT("試合が終わった"));

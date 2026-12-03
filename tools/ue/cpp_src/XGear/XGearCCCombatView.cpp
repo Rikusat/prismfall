@@ -563,7 +563,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = A->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 					const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
-					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (9.f + 3.f * FMath::Sin(Tm * 9.f));
+					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (bS2v ? (3.0f + 0.8f * FMath::Sin(Tm * 9.f)) : (9.f + 3.f * FMath::Sin(Tm * 9.f)));
 					if (bSk8)
 					{
 						// p252 ⑥: 出し手の足元の緑の輪 + 相手の上の「＋」（docs/89 §4.3）
@@ -609,7 +609,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = F->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 					const bool bStunned = (F->StatusBits & 1) != 0;
-					const FLinearColor Am = FLinearColor(1.f, 0.72f, 0.25f, 1.f) * (bStunned ? 16.f : 8.f);
+					const FLinearColor Am = FLinearColor(1.f, 0.62f, 0.12f, 1.f) * (bS2v ? (bStunned ? 4.6f : 2.8f) : (bStunned ? 16.f : 8.f));
 					const FVector Side = FVector::CrossProduct((P2 - P0).GetSafeNormal(), (CamP - P2).GetSafeNormal()).GetSafeNormal()
 					                     * FMath::Min(bStunned ? 12.f : 7.f, bFx ? FMath::Max(1.5f, float(FMath::PointDistToSegment(CamP, P0, P2)) * 0.007f) : 100.f);
 					if (bSk8)
@@ -642,7 +642,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
-				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 1.5f; C.A = 0.50f; }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
+				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 1.5f; C.A = 0.50f * (0.78f + 0.22f * FMath::Sin(W->GetTimeSeconds() * 3.1f)); }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
 				if (Fd.Kind == 6)
 				{
 					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
@@ -846,12 +846,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (FVector::DistSquared(A0, B0) < FMath::Square(80.f)) { continue; }
 				const FVector Ax = (B0 - A0).GetSafeNormal();
 				const FVector RtV = FVector::CrossProduct(UpV, Ax).GetSafeNormal();
-				FLinearColor Cm = FLinearColor(Tc.R * 0.7f + 0.3f, Tc.G * 0.7f + 0.3f, Tc.B * 0.7f + 0.3f, 1.f) * (11.f * (1.f - K));
+				FLinearColor Cm = bS2v ? FLinearColor(Tc.R, Tc.G, Tc.B, 1.f) * (2.8f * (1.f - K)) : FLinearColor(Tc.R * 0.7f + 0.3f, Tc.G * 0.7f + 0.3f, Tc.B * 0.7f + 0.3f, 1.f) * (11.f * (1.f - K));
 				Cm.A = 0.85f * (1.f - K);
 				const FLinearColor C0(Cm.R * 0.15f, Cm.G * 0.15f, Cm.B * 0.15f, 0.f);
-				QuadT(A0, B0, RtV * 4.f, RtV * 46.f, C0, Cm);    // 床と平行の刃（機体の側が太い）
-				QuadT(A0, B0, UpV * 2.f, UpV * 34.f, C0, Cm);    // 縦の刃
-				for (int32 s = -1; s <= 1; s += 2)
+				if (!bS2v) { QuadT(A0, B0, RtV * 4.f, RtV * 46.f, C0, Cm); }   // 床と平行の刃（機体の側が太い）。第 2 段では出さない = カメラの横を通ると画面の 1/4 を板が埋めた
+				QuadT(A0, B0, UpV * 2.f, UpV * (bS2v ? 26.f : 34.f), C0, Cm);    // 縦の刃
+				for (int32 s = -1; s <= 1 && !bS2v; s += 2)
 				{
 					const FLinearColor Cs(Cm.R * 0.55f, Cm.G * 0.55f, Cm.B * 0.55f, Cm.A * 0.7f);
 					Quad(A0 + RtV * (float(s) * 88.f) + Ax * 140.f, B0 + RtV * (float(s) * 88.f) - Ax * 70.f, UpV * 3.f, C0, Cs);   // 脇の速度の線
@@ -927,8 +927,20 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector BL = Cn - Hw + Fo, BR = Cn + Hw + Fo;
 						const FVector Apex = Cn + Hw * Sh + Fo + Uh * 0.985f;
 						const FVector MidP = Cn + Hw * (Sh * 0.5f) + Fo + Uh * 0.55f;
-						LineF(BL + Uh * 0.18f, MidP); LineF(BR + Uh * 0.30f, MidP); LineF(MidP, Apex);   // Λ 形の稜
-						LineF(BL + Uh * 0.80f, Apex); LineF(BR + Uh * 0.72f, Apex);                   // 頂の山
+						if (bS2v)
+						{
+							// 第 2 段 r4: 線の檻に見えた → 節ごとに三角の結晶の面（下が濃く、頂が明るい）+ 脇の低い結晶 + 稜の線 2 本
+							const FLinearColor Fa(Cf.R * 0.50f, Cf.G * 0.50f, Cf.B * 0.50f, 0.26f), Fb(Cf.R * 1.25f, Cf.G * 1.25f, Cf.B * 1.25f, 0.70f);
+							const float Sg = (Sh >= 0.f) ? -1.f : 1.f;
+							QuadT(Cn + Fo + Uh * 0.02f, Apex, Hw * 0.98f, FVector::ZeroVector, Fa, Fb);
+							QuadT(Cn + Hw * (0.48f * Sg) + Fo + Uh * 0.02f, Cn + Hw * (0.56f * Sg) + Fo + Uh * (0.50f + 0.4f * FMath::Abs(Sh)), Hw * 0.46f, FVector::ZeroVector, Fa, Fb);
+							LineF(BL + Uh * 0.02f, Apex); LineF(BR + Uh * 0.02f, Apex);
+						}
+						else
+						{
+							LineF(BL + Uh * 0.18f, MidP); LineF(BR + Uh * 0.30f, MidP); LineF(MidP, Apex);   // Λ 形の稜
+							LineF(BL + Uh * 0.80f, Apex); LineF(BR + Uh * 0.72f, Apex);                   // 頂の山
+						}
 					}
 				}
 			}
@@ -958,7 +970,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FVector Cn2 = Wl->GetActorLocation() + AXGearCCWall::NodeOffsetCm(i, float(Wl->GetActorRotation().Yaw)) + FVector(0.f, 0.f, 4.f);
 				const FVector P00 = Cn2 - Hw2 - Ht2, P01 = Cn2 + Hw2 - Ht2, P11 = Cn2 + Hw2 + Ht2, P10 = Cn2 - Hw2 + Ht2;
 				Line(P00, P01, Cw2); Line(P01, P11, Cw2); Line(P11, P10, Cw2); Line(P10, P00, Cw2);
-				if (Gk > 0.f)
+				if (Gk > 0.f && !bS2v)   // 第 2 段: 箱の枠（上の四角と縦の 4 本）は描かない = 床の枠と結晶の面で読む
 				{
 					Line(P00 + Up2, P01 + Up2, Cw2); Line(P01 + Up2, P11 + Up2, Cw2); Line(P11 + Up2, P10 + Up2, Cw2); Line(P10 + Up2, P00 + Up2, Cw2);
 					Line(P00, P00 + Up2, Cw2); Line(P01, P01 + Up2, Cw2); Line(P11, P11 + Up2, Cw2); Line(P10, P10 + Up2, Cw2);

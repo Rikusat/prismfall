@@ -34,7 +34,7 @@ namespace
 void AXGearCCCombatView::TickFx3(float Dt)
 {
 	UWorld* W = GetWorld();
-	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); SkZones.Reset(); } SkStartT = -1.f; return; }
+	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); SkZones.Reset(); } SkWallAt.Reset(); SkStartT = -1.f; return; }
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 	if (!GS) { return; }
 	const float NowS = GS->Now();
@@ -108,12 +108,20 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	for (TActorIterator<AXGearCCWall> It(W); It; ++It)
 	{
 		AXGearCCWall* Wl = *It;
+		{ FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl); Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = int32(Wl->Mask); }
 		if (SkWalls.Contains(Wl)) { continue; }
 		SkWalls.Add(Wl);
 		if (NowS > Wl->SolidTime + 1.0f) { continue; }   // 途中から見えた壁（遅れて入った）には出さない
 		XGearCCFx2::Skill(W, TEXT("Sk_Wall"), FloorUnder(W, Wl->GetActorLocation()) + FVector(0.f, 0.f, 6.f), FRotator(0.f, Wl->GetActorRotation().Yaw, 0.f), int32(Wl->Team) == Lt, 8);
 	}
 	for (auto It = SkWalls.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } }
+	for (auto It = SkWallAt.CreateIterator(); It; ++It)
+	{
+		if (It.Key().IsValid()) { continue; }
+		// 壁が消えた（時間切れ・最後の節が割れた）= 残っていた節が在れば、崩れて落ちる効果（r3: 枠がぷつりと消えた）
+		if (It.Value().Left != 0) { XGearCCFx2::Skill(W, TEXT("Sk_Wall_End"), FloorUnder(W, It.Value().Pos) + FVector(0.f, 0.f, 120.f), FRotator(0.f, It.Value().Yaw, 0.f), It.Value().Team == Lt, 8); }
+		It.RemoveCurrent();
+	}
 
 	// ---- ドローン（現れた・張り付いた）----
 	for (TActorIterator<AXGearCCDrone> It(W); It; ++It)

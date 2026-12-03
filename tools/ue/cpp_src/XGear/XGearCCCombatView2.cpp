@@ -82,6 +82,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 	XGearCCFx2::Tick(W, Dt);
 	XGearCCFeel::LogStat(W, 10.f);
 	TickFx3(Dt);   // 第 2 段（スキル）: xgear.CCFxSet ≥ 2 の間だけ動く
+	TickFx4(Dt);   // 第 3 段（場）: xgear.CCFxSet ≥ 3 の間だけ動く
 	if (!XGearCCFx2::On(W)) { return; }
 	if (!bFx2Loaded)
 	{

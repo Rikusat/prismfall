@@ -242,9 +242,9 @@ SHARD_HLSL = (
     " float ed = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));"
     " float edge = 1.0 - smoothstep(0.015, 0.06, ed);"
     " float3 L = normalize(float3(-0.55, 0.60, 0.40)); float g = pow(abs(dot(n, L)), 10.0);"
-    " float3 col = sat * (2.4 + 2.2 * fres) + float3(1.0, 1.0, 1.0) * (6.0 * g);"
-    " col = lerp(col, lerp(sat * 5.0, float3(1.0, 1.0, 1.0) * 7.0, 0.35), edge);"
-    " float a = saturate(0.50 + 0.35 * fres + 0.50 * edge + g);"
+    " float3 col = sat * (2.4 + 2.2 * fres) + float3(1.0, 1.0, 1.0) * (2.4 * g);"
+    " col = lerp(col, lerp(sat * 5.0, float3(1.0, 1.0, 1.0) * 7.0, 0.20), edge);"
+    " float a = saturate(0.34 + 0.35 * fres + 0.50 * edge + 0.6 * g);"
     " return float4(col, a);")
 
 

@@ -101,6 +101,8 @@ private:
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FSkSeen> SkSeen;
 	TSet<uint32> SkFields;
 	TSet<TWeakObjectPtr<class AXGearCCWall>> SkWalls;
+	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
+	TMap<TWeakObjectPtr<class AXGearCCWall>, FSkWallAt> SkWallAt;   // 消えた時の崩れの効果に使う（最後に見た位置）
 	TMap<TWeakObjectPtr<class AXGearCCDrone>, bool> SkDrones;
 	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; };
 	TArray<FSkRay> SkRays;
@@ -108,6 +110,16 @@ private:
 	TArray<FSkZone> SkZones;   // 続いている区画（回復・アンカー・天蓋）= 0.9 秒ごとの脈
 	float SkStartT = -1.f;
 	void TickFx3(float Dt);
+	// 第 3 段（場）: 全員に届く欄の変わり目を手元で拾う（網に足す物 0）
+	bool FdInit = false;
+	TArray<FVector> FdSites;                 // 0 = コア・1〜2 = 副拠点（頂の位置）
+	int8 FdOwner[3] = { -1, -1, -1 };
+	float FdCapNext[3] = { 0.f, 0.f, 0.f }, FdContestNext = 0.f, FdCreakNext = 0.f, FdMoteNext = 0.f;
+	int32 FdStep[2] = { 0, 0 }, FdLead = -1;
+	uint8 FdPhase = 0;
+	TArray<float> FdBridge;                  // 橋ごとの前の姿（1 = 立っている・0 = 倒れ切った）
+	TMap<TWeakObjectPtr<class AXGearCCPawn>, bool> FdDead;
+	void TickFx4(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
 	TSet<uint32> VfxSeenFields;

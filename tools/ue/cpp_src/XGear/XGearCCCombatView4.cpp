@@ -1,0 +1,176 @@
+// XGearCCCombatView4 — P1 VFX 第 3 段（docs/78 §5z-9）: 場の効果（xgear.CCFxSet ≥ 3）。
+//   制圧の光・得点の合図・跳ね橋・復帰と出撃・決着・場の息づかい。
+//   🔴 見えだけ・網に足す物 0: 読むのは、どの機械にも今 届いている物の変わり目だけ
+//      （GameState の CoreOwner / SubOwner / CapTeam / Progress / bCoreContested / ScoreA・B / Phase / Winner / BridgeFallTime・機体の bDead・橋の今の角）。
+//   🔴 色: 持ち主・勝った側が読める物（制圧した・進み・得点・復帰・決着）= そのチームの色。場そのものの光（中立に戻った・争い・橋・漂う粒）= 琥珀と石の色（青と赤を使わない）。
+//   🔴 敵の機体に付く物（復帰・出撃）は、見通しの門（XGearCCVfx::FoeSeen）と透明の門（IsLookGone）を通す。拠点・橋は全員に見えている物 = 門は要らない。
+#include "XGearCCCombatView.h"
+#include "XGearCCFx2.h"
+#include "XGearCCVfx.h"
+#include "XGearCCCfg.h"
+#include "XGearCCPawn.h"
+#include "XGearCCBoard.h"
+#include "XGearCCExt.h"
+#include "XGearCCGameState.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+namespace
+{
+	// 盤面の XY の真上から下へ引いて、最初に当たる面（拠点の結晶の頂・床）
+	FVector TopAt(UWorld* W, const FVector2D& WorldXY, float FromCm = 9000.f, float ToCm = -4000.f)
+	{
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult H;
+		const FVector A(WorldXY.X, WorldXY.Y, FromCm), B(WorldXY.X, WorldXY.Y, ToCm);
+		if (W->LineTraceSingleByObjectType(H, A, B, Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCFx4Top), false))) { return FVector(H.ImpactPoint); }
+		return FVector(WorldXY.X, WorldXY.Y, 0.f);
+	}
+	const FRotator UpRot4(90.f, 0.f, 0.f);
+}
+
+void AXGearCCCombatView::TickFx4(float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W || !XGearCCFx2::On(W, 3)) { FdInit = false; return; }
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+	if (!GS || !Bd) { return; }
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	const float Now = W->GetTimeSeconds();
+	const int8 Own[3] = { GS->CoreOwner, GS->SubOwner0, GS->SubOwner1 };
+	const int8 Cap[3] = { GS->CoreCapTeam, GS->SubCapTeam0, GS->SubCapTeam1 };
+	const float Prog[3] = { GS->CoreProgress, GS->SubProgress0, GS->SubProgress1 };
+	const int32 StA = FMath::FloorToInt(GS->ScoreA / 50.f), StB = FMath::FloorToInt(GS->ScoreB / 50.f);
+
+	if (!FdInit)
+	{
+		// 最初の刻み: 今の状態を覚えるだけ（途中から見始めた時に、済んだ出来事を出さない）
+		FdInit = true;
+		FdSites.Reset();
+		FVector2D Core = FVector2D::ZeroVector;
+		TArray<FVector2D> Subs;
+		for (const FXGearCCSite& S : Bd->Sites)
+		{
+			if (S.Kind == TEXT("core")) { Core = S.P; }
+			else if (S.Kind == TEXT("sub") && Subs.Num() < 2) { Subs.Add(S.P); }
+		}
+		const FVector Cw = UXGearCCBoard::MapToWorld(Core);
+		FdSites.Add(TopAt(W, FVector2D(Cw.X, Cw.Y)));
+		for (const FVector2D& Sp : Subs) { const FVector Sw = UXGearCCBoard::MapToWorld(Sp); FdSites.Add(TopAt(W, FVector2D(Sw.X, Sw.Y))); }
+		for (int32 i = 0; i < 3; ++i) { FdOwner[i] = Own[i]; FdCapNext[i] = 0.f; }
+		FdStep[0] = StA; FdStep[1] = StB;
+		FdLead = (GS->ScoreA > GS->ScoreB + 0.5f) ? 0 : ((GS->ScoreB > GS->ScoreA + 0.5f) ? 1 : -1);
+		FdPhase = uint8(GS->Phase);
+		FdBridge.Reset();
+		FdDead.Reset();
+		FdMoteNext = Now + 1.f;
+		return;
+	}
+
+	// ---- 1. 制圧（取った・中立に戻った・進んでいる・争っている）----
+	for (int32 i = 0; i < FdSites.Num() && i < 3; ++i)
+	{
+		const FVector P = FdSites[i] + FVector(0.f, 0.f, 10.f);
+		if (Own[i] != FdOwner[i])
+		{
+			if (Own[i] >= 0) { XGearCCFx2::Field(W, TEXT("Fd_Capture"), P, UpRot4, int32(Own[i]) == Lt, 0); }
+			else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), P, UpRot4, true, 1); }
+			FdOwner[i] = Own[i];
+		}
+		if (Cap[i] >= 0 && Now >= FdCapNext[i])
+		{
+			FdCapNext[i] = Now + FMath::Lerp(0.90f, 0.40f, FMath::Clamp(Prog[i], 0.f, 1.f));   // 進むほど間が詰まる（等間隔にしない）
+			XGearCCFx2::Field(W, TEXT("Fd_CapTick"), P, UpRot4, int32(Cap[i]) == Lt, 2);
+		}
+	}
+	if (GS->bCoreContested && FdSites.Num() > 0 && Now >= FdContestNext)
+	{
+		FdContestNext = Now + 0.6f;
+		XGearCCFx2::Field(W, TEXT("Fd_Contest"), FdSites[0] + FVector(0.f, 0.f, 10.f), UpRot4, true, 3);
+	}
+
+	// ---- 2. 得点の節目（50 P ごと）・リードの入れ替わり ----
+	if (FdSites.Num() > 0)
+	{
+		const FVector Pc = FdSites[0] + FVector(0.f, 0.f, 40.f);
+		if (StA > FdStep[0]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 0, 4); }
+		if (StB > FdStep[1]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 1, 4); }
+		FdStep[0] = StA; FdStep[1] = StB;
+		const int32 Lead = (GS->ScoreA > GS->ScoreB + 0.5f) ? 0 : ((GS->ScoreB > GS->ScoreA + 0.5f) ? 1 : FdLead);
+		if (Lead != FdLead)
+		{
+			if (FdLead >= 0 && GS->Phase != EXGearCCPhase::PreMatch && GS->Phase != EXGearCCPhase::Ended) { XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pc, UpRot4, Lead == Lt, 5); }
+			FdLead = Lead;
+		}
+	}
+
+	// ---- 3. 跳ね橋（倒れている間の軋み・倒れ切った瞬間の塵）----
+	{
+		const int32 Nb = XGearCCExt::NumBridges();
+		if (FdBridge.Num() != Nb) { FdBridge.Init(-1.f, Nb); }
+		bool bCreak = false;
+		for (int32 b = 0; b < Nb; ++b)
+		{
+			const float Up = XGearCCExt::BridgeUpFrac(b);
+			if (Up < 0.f) { continue; }
+			const float Prev = FdBridge[b];
+			FdBridge[b] = Up;
+			if (Prev < 0.f) { continue; }
+			FVector2D Piv, Dir; float LenCm = 0.f, HalfW = 0.f;
+			if (!XGearCCExt::BridgeFallFrame(b, Piv, Dir, LenCm, HalfW)) { continue; }
+			if (Prev > 0.02f && Up <= 0.02f)
+			{
+				// 倒れ切った: 先と真ん中に塵（石の重さ = 長く残る）
+				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), TopAt(W, Piv + Dir * (LenCm * 0.92f)) + FVector(0.f, 0.f, 12.f), UpRot4, true, 6);
+				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), TopAt(W, Piv + Dir * (LenCm * 0.45f)) + FVector(0.f, 0.f, 12.f), UpRot4, true, 6);
+			}
+			else if (Up > 0.02f && Up < Prev - 0.0001f && Now >= FdCreakNext)
+			{
+				// 倒れている間: 軸の所から塵と火花が落ちる
+				bCreak = true;
+				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Creak"), TopAt(W, Piv + Dir * 60.f) + FVector(0.f, 0.f, 220.f), UpRot4, true, 7);
+			}
+		}
+		if (bCreak) { FdCreakNext = Now + 1.1f; }
+	}
+
+	// ---- 4. 復帰（倒れていた機体が戻った）・出撃（秒読みが終わった）----
+	const bool bSortie = FdPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing;
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		bool* Was = FdDead.Find(P);
+		const bool bBack = Was && *Was && !P->bDead;
+		if (!Was) { FdDead.Add(P, P->bDead); } else { *Was = P->bDead; }
+		if (!(bBack || bSortie) || P->bDead || P->IsLookGone()) { continue; }
+		if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { continue; }
+		const FVector Fl = TopAt(W, FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), float(P->GetActorLocation().Z) + 60.f, float(P->GetActorLocation().Z) - 600.f);
+		XGearCCFx2::Field(W, TEXT("Fd_Respawn"), Fl + FVector(0.f, 0.f, 6.f), UpRot4, P->Team == Lt, bBack ? 8 : 9);
+	}
+	for (auto It = FdDead.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+
+	// ---- 5. 決着（勝った側の色・コアの上）----
+	if (GS->Phase == EXGearCCPhase::Ended && FdPhase != uint8(EXGearCCPhase::Ended) && FdSites.Num() > 0)
+	{
+		const FVector Pe = FdSites[0] + FVector(0.f, 0.f, 10.f);
+		if (GS->Winner == 0 || GS->Winner == 1) { XGearCCFx2::Field(W, TEXT("Fd_End"), Pe, UpRot4, int32(GS->Winner) == Lt, 10); }
+		else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pe, UpRot4, true, 10); }
+	}
+	FdPhase = uint8(GS->Phase);
+
+	// ---- 6. 場の息づかい（拠点の上に漂う琥珀の粒・1.6 秒ごと・カメラから 140 m の内だけ）----
+	if (Now >= FdMoteNext)
+	{
+		FdMoteNext = Now + 1.6f;
+		FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
+		if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+		for (const FVector& S : FdSites)
+		{
+			if (FVector::DistSquared(S, CamP) > FMath::Square(14000.0)) { continue; }
+			XGearCCFx2::Field(W, TEXT("Fd_Mote"), S + FVector(0.f, 0.f, 260.f), UpRot4, true, 11);
+		}
+	}
+}
