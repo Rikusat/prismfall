@@ -63,6 +63,8 @@ BURST = (
     " float hot = saturate(core * smoothstep(0.30, 0.70, cin) + pow(tip, 6.0) * inb * 0.7) * (0.35 + 0.65 * life);"
     " col = lerp(col, float3(1.0, 1.0, 1.0) * GC, hot);"
     " col = lerp(col, lerp(sat * GB * 2.0, float3(1.0, 1.0, 1.0) * GC * 0.55, 0.5), edge * 0.85 * (0.3 + 0.7 * life));"
+    " float ridge = pow(blade, 3.0) * inb * (0.25 + 0.75 * tip) * (0.3 + 0.7 * life);"
+    " col = lerp(col, lerp(sat * GB * 2.4, float3(1.0, 1.0, 1.0) * GC, 0.55), saturate(ridge * 0.75));"
     " float al = saturate(max(body * 1.2, core) + edge * 0.45);"
     " float halo = (1.0 - smoothstep(coreR * 0.8, coreR * 2.6 + 0.06, r)) * DK * (0.25 + 0.75 * life);"
     " col = lerp(sat * 0.05 + float3(0.01, 0.0, 0.02), col, saturate(al * 4.0));"
@@ -221,15 +223,16 @@ RIPPLE = (
     " float2 gv = lerp(gb, ga, pick);"
     " float2 cc = (g - gv) / CELLS;"
     " float hd = max(abs(gv.x), dot(abs(gv), float2(0.5, 0.8660254)));"
-    " float edge = smoothstep(0.36, 0.47, hd);"
-    " float R = 0.10 + 0.82 * F.eb(t / 0.42, 0.6, Lin);"
+    " float shr = 0.50 - 0.34 * F.ei((t - 0.35) / 0.65, Lin);"
+    " float edge = smoothstep(shr - 0.11, shr, hd) * step(hd, shr + 0.02);"
+    " float R = 0.04 + 0.90 * F.eo(t / 0.90, Lin);"
     " float dc = length(cc);"
     " float wave = 1.0 - smoothstep(0.0, 0.20, abs(dc - R));"
     " float trail = (1.0 - smoothstep(0.0, R, dc)) * (1.0 - F.ei(t / 0.6, Lin)) * 0.35;"
     " float fadeo = 1.0 - smoothstep(0.80, 0.98, length(p));"
     " float life = 1.0 - F.ei((t - 0.45) / 0.55, Lin);"
     " float cell = (wave + trail) * life * fadeo;"
-    " float m = cell * (0.28 + 0.72 * edge);"
+    " float m = cell * (0.22 * step(hd, shr) + 0.78 * edge);"
     " float3 sat = F.sat(Team);"
     " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(wave * edge * life) * 0.55);"
     " float al = saturate(m * 2.4);"
@@ -326,7 +329,7 @@ MATS = {
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=10.0, CORE=0.36, SPW=0.095, GB=6.5, GC=18.0, DK=0.30), team=True, seed="world"),   # 撃破
+    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=11.0, CORE=0.13, SPW=0.10, GB=6.5, GC=18.0, DK=0.20), team=True, seed="world"),   # 撃破
     "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
     "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破の溜め
     # 面の光の跡（素材の色）
@@ -351,4 +354,4 @@ MATS = {
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
 }
-VER = "x1-v10"
+VER = "x1-v11"

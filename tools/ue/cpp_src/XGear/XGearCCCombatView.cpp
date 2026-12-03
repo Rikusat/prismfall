@@ -1197,7 +1197,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 				if (const UStaticMeshSocket* Sk = Pm->FindSocket(FName(TEXT("MechOrigin")))) { Off = -Sk->RelativeLocation; }   // 機体の原点から見た部品の重心
 				C->SetStaticMesh(Pm);
 				for (int32 m = 0; m < C->GetNumMaterials(); ++m) { C->SetMaterial(m, Victim->Body->GetMaterial(0)); }
-				C->SetOverlayMaterial(Victim->TeamRimMID);   // p246: 倒れた機体の色の殻を部品にも（どちらのチームが倒れたかが残る・部品は Nanite でない = 重ね描きが描かれる）
+				C->SetOverlayMaterial(Victim->TeamRimMID ? Victim->TeamRimMID.Get() : Victim->OutlineMID.Get());   // P1 VFX: 新しい輪郭線の既定では色の殻が無い = 輪郭線の材を重ねる（r3: 残骸が黒い塊でどちらのチームか読めない）   // p246: 倒れた機体の色の殻を部品にも（どちらのチームが倒れたかが残る・部品は Nanite でない = 重ね描きが描かれる）
 				FChunk Ck;
 				Ck.Comp = Ci;
 				Ck.bPart = true;

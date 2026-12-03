@@ -1089,8 +1089,8 @@ namespace
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
 		Muz(TEXT("MuzzleW_"), 0.8f);   // 比べ: 世界の座標のまま（部品の座標の版が描かれない = r2 の下見）
 		// ---- 弾の姿（速さ = 主射撃の表・寿命 = 射程 ÷ 速さ × 1.6）----
-		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 46.f, 720.f) });
-		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 92.f, 1050.f) });
+		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 38.f, 560.f) });
+		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 66.f, 760.f) });
 		Add(TEXT("Tracer_Needle"), { X1Tracer(TEXT("TrNeedle"), 19000.f, 0.84f, 27.f, 900.f) });
 		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 52.f, 460.f) });
 		Add(TEXT("Tracer_Arc"),    { X1Tracer(TEXT("TrArc"), 22000.f, 0.33f, 46.f, 240.f) });
@@ -1114,14 +1114,14 @@ namespace
 		                           X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 75.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f), X1Sparks(TEXT("Spark"), 8, 0.20f, 0.40f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 16, 0.60f, 1.10f, 500.f, 1500.f, 70.f, 0.10f, 0.26f, -2400.f, 0.18f, 0.03f),
 		                           X1Quad(TEXT("MarkCrys@N"), 330.f, 0.90f) });
-		Add(TEXT("Hit_Hull_S"),  { X1Card(TEXT("BurstHull"), 1, 108.f, 128.f, 0.10f, 0.11f), X1Sparks(TEXT("SparkW@N"), 4, 0.12f, 0.24f, 900.f, 2200.f, 60.f, 5.f, 20.f, 8.f, 46.f, -700.f, 0.02f) });
-		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("BurstHull"), 1, 156.f, 184.f, 0.12f, 0.13f), X1Sparks(TEXT("SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
+		Add(TEXT("Hit_Hull_S"),  { X1Card(TEXT("BurstHull"), 1, 92.f, 132.f, 0.10f, 0.11f, 9.f), X1Sparks(TEXT("SparkW@N"), 4, 0.12f, 0.24f, 900.f, 2200.f, 60.f, 5.f, 20.f, 8.f, 46.f, -700.f, 0.02f) });
+		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("BurstHull"), 1, 136.f, 190.f, 0.12f, 0.13f, 11.f), X1Sparks(TEXT("SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
 		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -2400.f, 0.22f, 0.03f) });
 		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstHull"), 1, 240.f, 270.f, 0.14f, 0.15f), X1Card(TEXT("BurstHull"), 1, 100.f, 150.f, 0.11f, 0.14f, 50.f, 0.04f),
-		                           X1Sparks(TEXT("SparkW@N"), 22, 0.24f, 0.56f, 1000.f, 3400.f, 85.f, 8.f, 36.f, 14.f, 110.f, -600.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.44f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
+		                           X1Sparks(TEXT("SparkW@N"), 10, 0.16f, 0.34f, 800.f, 2000.f, 85.f, 5.f, 26.f, 8.f, 70.f, -900.f, 0.02f), X1Sparks(TEXT("Spark"), 14, 0.18f, 0.38f, 900.f, 2200.f, 75.f, 7.f, 28.f, 12.f, 74.f, -700.f, 0.03f),
 		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -2400.f, 0.22f, 0.04f),
-		                           X1Puff(TEXT("DustDark@N"), 2, 100.f, 160.f, 0.50f, 0.80f, 40.f, 40.f, 130.f, 80.f, 0.08f) });
+		                           X1Card(TEXT("BurstC@N"), 2, 50.f, 90.f, 0.14f, 0.20f, 60.f, 0.10f, 0.8f) });
 		// 守りの面（ディフェンダーの壁・天蓋・バリア）: 閃光は撃った側の色・波紋は守りの面の持ち主の色（別の効果で出す）
 		Add(TEXT("Hit_Shield_S"), { X1Card(TEXT("BurstL"), 1, 50.f, 62.f, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 2, 0.10f, 0.18f, 600.f, 1400.f, 70.f, 5.f, 16.f, 8.f, 34.f, 0.f, 0.02f) });
 		Add(TEXT("Hit_Shield_L"), { X1Card(TEXT("BurstL"), 1, 84.f, 104.f, 0.11f, 0.12f), X1Sparks(TEXT("Spark"), 5, 0.12f, 0.24f, 700.f, 1700.f, 75.f, 6.f, 20.f, 9.f, 46.f, 0.f, 0.02f) });
@@ -1136,14 +1136,14 @@ namespace
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 26, 0.6f, 1.0f, 500.f, 1500.f, 80.f, 0.40f, 1.05f, -1500.f, 0.9f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
-		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
+		                          X1Sparks(TEXT("Spark"), 16, 0.80f, 1.40f, 90.f, 320.f, 70.f, 9.f, 26.f, 15.f, 46.f, 170.f, 0.16f),
 		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.f) });
 		Add(TEXT("Kill_Charge"), { X1Card(TEXT("Charge"), 1, 400.f, 430.f, 0.09f, 0.09f) });   // 溜め（90 ms）: 光の刃が中心へ吸い込まれる
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕ける ----
 		Add(TEXT("Break_Wall"),   { X1Card(TEXT("BurstH"), 1, 300.f, 340.f, 0.16f, 0.17f), X1Card(TEXT("BurstC@N"), 3, 140.f, 260.f, 0.16f, 0.24f, 90.f, 0.02f),
 		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 22, 0.6f, 1.0f, 500.f, 1500.f, 85.f, 0.45f, 1.10f, -1500.f, 0.9f, 0.02f),
 		                             X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 85.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f),
-		                             X1Puff(TEXT("DustStone@N"), 3, 200.f, 320.f, 0.70f, 1.10f, 60.f, 30.f, 110.f, 40.f, 0.05f) });
+		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 12, 0.5f, 0.9f, 250.f, 800.f, 88.f, 0.25f, 0.60f, -1500.f, 0.9f, 0.06f) });
 		Add(TEXT("Break_Canopy"), { X1Card(TEXT("BurstK"), 1, 700.f, 760.f, 0.24f, 0.26f), X1Quad(TEXT("RingK"), 1860.f, 0.60f, 0.f, 8.f),
 		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 36, 0.7f, 1.2f, 700.f, 2000.f, 88.f, 0.50f, 1.30f, -1500.f, 0.9f, 0.02f),
 		                             X1Sparks(TEXT("Spark"), 20, 0.26f, 0.60f, 1200.f, 3400.f, 88.f, 10.f, 30.f, 22.f, 110.f, -500.f, 0.02f),

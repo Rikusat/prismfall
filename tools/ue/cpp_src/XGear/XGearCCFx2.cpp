@@ -378,7 +378,7 @@ namespace
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FFeelPose> Poses;
 	struct FFeelShake { FVector Dir = FVector::ForwardVector; float Amp = 0.f, T = 0.f; };
 	TArray<FFeelShake> Shakes;
-	const float PoseW = 20.f;            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
+	const float PoseW = 17.f;   // r3: のけぞりが 1 コマで出て固まり、ぷつりと戻って見えた（上限に張り付いていた）= 山を低く・戻りを少し長く            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
 	const float PoseMaxDeg = 10.f, PoseMaxSinkCm = 16.f;   // r1: 6°・12 cm は 12 m 先で見えなかった
 	int32 NFlinch = 0, NRecoil = 0, NStop = 0, NStopLight = 0, NShake[4] = { 0, 0, 0, 0 }, NShakeGap = 0;
 	float MaxDegSeen = 0.f, MaxSinkSeen = 0.f, MaxShakeDeg = 0.f;
@@ -407,10 +407,10 @@ void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 	FVector L = Victim->GetActorTransform().InverseTransformVectorNoScale(ShotDir);
 	L.Z = 0.f;
 	if (!L.Normalize()) { return; }
-	const float A = FMath::Lerp(1.6f, 9.0f, FMath::Clamp(W01, 0.f, 1.f));
+	const float A = FMath::Lerp(1.4f, 7.0f, FMath::Clamp(W01, 0.f, 1.f));
 	FFeelPose& S = Poses.FindOrAdd(Victim);
 	if (S.StopT > 0.f) { return; }   // 止まっている間は足さない
-	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(2.0f, 13.f, FMath::Clamp(W01, 0.f, 1.f)));
+	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f)));
 	++NFlinch;
 }
 
