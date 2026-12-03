@@ -1071,7 +1071,7 @@ namespace
 		{
 			const FString P = Name;
 			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 124.f, 146.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 290.f, 330.f, 0.14f, 0.15f),
+			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 220.f, 250.f, 0.14f, 0.15f),
 			                             X1Sparks(TEXT("Spark"), 7, 0.10f, 0.22f, 1200.f, 2800.f, 22.f, 9.f, 20.f * K, 14.f, 48.f * K, 0.f, 0.03f), X1Puff(TEXT("DustDark@N"), 2, 70.f * K, 110.f * K, 0.30f, 0.40f, 12.f, 40.f, 110.f, 20.f, 0.04f) });
 			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 80.f, 94.f, 0.10f, 0.10f) });
 			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Tongue(TEXT("Tongue"), 2, 0.11f, 82.f, 16.f * K, 64.f * K, 0.01f), X1Card(TEXT("BurstMz"), 1, 100.f, 118.f, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });

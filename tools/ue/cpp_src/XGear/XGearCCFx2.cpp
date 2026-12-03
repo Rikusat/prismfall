@@ -36,9 +36,9 @@ namespace
 	int32 GFxOver = 0;
 	FAutoConsoleVariableRef CVarFxOver(TEXT("xgear.CCFxOver"), GFxOver,
 		TEXT("CC P1 VFX の物差し: 1 = 予算を外した上の版（着弾は 1 段 重い版を重ねる・撃破は 2 つ重ねる・点光源は全部の機体に 16 個まで・上限なし）。既定 0"), ECVF_Cheat);
-	int32 GOutline = 1;
+	int32 GOutline = 2;   // CC の推し = 新しい輪郭線（機体の色を残したまま外周だけ色が付く・撮影 ol1）。1 = 今の色の殻へ戻す
 	FAutoConsoleVariableRef CVarOutline(TEXT("xgear.CCOutline"), GOutline,
-		TEXT("CC 機体だけのチームの色の輪郭（docs/78 §5z-8 ②・xgear.CCFxSet ≥ 1 の間）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線（機体の外周だけ・面は塗らない）"));
+		TEXT("CC 機体だけのチームの色の輪郭（docs/78 §5z-8 ②・xgear.CCFxSet ≥ 1 の間）: 0 = 無し / 1 = 今の色の殻 / 2 = 新しい輪郭線（既定・機体の外周だけ・面は塗らない）"));
 	float GOutlinePx = 2.2f;
 	FAutoConsoleVariableRef CVarOutlinePx(TEXT("xgear.CCOutlinePx"), GOutlinePx, TEXT("CC 新しい輪郭線の太さ（1600 幅の画素・既定 2.2）"));
 	float GOutlineGlow = 4.5f;
