@@ -347,6 +347,7 @@ MATS = {
     "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.0, GC=15.0), team=True, seed="world"),   # 撃破の溜め
     # 第 2 段（スキル）: 濃い色の版 = チームの色が白へ抜けない明るさ・刃は不透明に近い（明るい床と白い結晶の前で読める）
     "BurstS":   dict(code=sub(BURST, NGON=6.0, SPK=9.0, CORE=0.11, SPW=0.10, GB=2.8, GC=9.0, DK=0.20, HOL=0.0, BOP=0.92), team=True, seed="world", cap=1.7),
+    "TongueS":  dict(code=sub(TONGUE, RIBS=2.0, GB=2.8, GC=8.0), team=True, seed="none", cap=1.7),   # 縦に立つ結晶の刃（速度に沿う板 = どの向きからも見える）
     "RingS":    dict(code=sub(RING, NGON=12.0, THICK=0.20, GB=2.8, GC=8.0), team=True, seed="world", cap=1.7),
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
@@ -372,4 +373,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v16"
+VER = "x1-v17"

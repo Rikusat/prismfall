@@ -260,8 +260,11 @@ def make_shard(team):
     cu = custom(m, SHARD_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["N", "V", "UV", "Team"], -900, 100, "X1Shard")
     link(nw, "", cu, "N", name); link(cv, "", cu, "V", name); link(tc, "", cu, "UV", name); link(tm, "", cu, "Team", name)
     rgb = mask(m, cu, True, -600, 40, name)
-    al = mask(m, cu, False, -600, 220, name)
-    if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    # 色みを保つ上限（昼の露出の補正で薄桃・白へ抜けない）+ カメラの近くで薄れる（近くの欠片が画面を覆う板になった = 第 2 段の下見）
+    cp = custom(m, "float mx = max(C.r, max(C.g, C.b)); return C * min(1.0, 2.0 / max(mx, 0.001));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["C"], -400, 40, "X1CapShard")
+    link(rgb, "", cp, "C", name)
+    al = near_fade(m, mask(m, cu, False, -600, 220, name), name, near=90.0, span=260.0)
+    if not mel.connect_material_property(times_expk(m, cp, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
