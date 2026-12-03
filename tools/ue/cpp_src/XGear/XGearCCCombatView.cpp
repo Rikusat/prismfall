@@ -309,7 +309,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					}
 				}
 				const bool bMineHit = P && P->IsLocallyControlled() && P->IsPlayerControlled();   // 自機への当たり = カメラの近く → 軽い版まで（重さは揺れとのけぞりが運ぶ）
-				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, P ? FVector(-T.Dir) : FVector(Hit.ImpactNormal), T.Team, Ltv, T.Weapon, Surf, ShTeam, bMineHit ? 1 : 2); }
+				FVector HitN = P ? FVector(-T.Dir) : FVector(Hit.ImpactNormal);
+				if (const AXGearCCWall* Wn = Cast<AXGearCCWall>(Hit.GetActor()))
+				{
+					// 🔴 壁の面の向きは壁から読む（当たりの法線は、弾の 1 歩が壁の中から始まった回に上や横を向いた = 面に貼る波紋が寝て見えない回が在った: 同じ版の 2 本の撮影で片方だけ写らない = r2・r4）
+					const FVector Fw = Wn->GetActorForwardVector();
+					HitN = (FVector::DotProduct(Fw, FVector(-T.Dir)) >= 0.0) ? Fw : -Fw;
+				}
+				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, bMineHit ? 1 : 2); }
 			}
 			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
