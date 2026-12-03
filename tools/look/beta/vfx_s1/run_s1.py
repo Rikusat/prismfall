@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--sky", default="90")          # 空の時刻を止める秒（0 朝・90 昼・180 夕焼け・300 夜）
     ap.add_argument("--extra", default="")          # どの版にも足す命令（"|" 区切り）
     ap.add_argument("--hud", default="0")
+    ap.add_argument("--prime", type=int, default=1)
     a = ap.parse_args()
     scenes = []
     for s in a.set.split(","):
@@ -76,6 +77,9 @@ def main():
         scenes = [s for s in scenes if any(s[0].startswith(p) for p in a.only.split(","))]
     A = BASE + "|xgear.CCRole 0|xgear.CCVfxRigDistM %s" % a.dist   # 🔴 place は「待つだけ」の状態に書く（場面の状態で置き直すと、機体が 1 m 落ちている間に撃って外れた = c1 の 1 本目）
     B, states = [], ["A:x"]
+    if a.prime:   # 最初に 1 回 倒して起こす（c4・c5: ランの頭では敵の船体に弾が当たらず素通りした・倒して起こした後は当たった = c1〜c3）
+        B.append("xgear.CCVfxDo place|xgear.CCFrameABSettleOnce 2.0"); states.append("x:wait_prime0")
+        B.append("xgear.CCVfxDo killfoe|xgear.CCVfxDo killally|xgear.CCFrameABSettleOnce 0.5"); states.append("x:wait_prime1")
     prev_kill = True
     for lk in a.looks.split(","):
         lc = LOOKS[lk] + ("|" + a.extra if a.extra else "")

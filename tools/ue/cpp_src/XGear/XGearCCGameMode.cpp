@@ -1633,6 +1633,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			const bool bHs = GetWorld()->LineTraceSingleByObjectType(Hs, M0, M0 + D * 12000.f, ObjS, Qs);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 武器 %d・的 %s（%.0f m）｜ 砲口 z %+.0f cm（機体の中心から）・的 z %+.0f cm ｜ 線の最初の当たり = %s（%.1f m）"), *What, Wn, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f,
 			       float(M0.Z - Sh->GetActorLocation().Z), float(Tp.Z - Sh->GetActorLocation().Z), bHs && Hs.GetActor() ? *Hs.GetActor()->GetName() : TEXT("無し"), bHs ? float(Hs.Distance) / 100.f : 0.f);
+			if (Foe && Foe->Hull) { UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグの証人: 敵の船体の箱 = 当たり %d（0 無し・1 問い合わせだけ・3 両方）・物の種類 %d・半分の大きさ (%.0f, %.0f, %.0f) cm・チーム %d（撃つ側 %d）"), int32(Foe->Hull->GetCollisionEnabled()), int32(Foe->Hull->GetCollisionObjectType()), Foe->Hull->GetScaledBoxExtent().X, Foe->Hull->GetScaledBoxExtent().Y, Foe->Hull->GetScaledBoxExtent().Z, Foe->Team, Sh->Team); }
 		}
 	}
 	if (What.StartsWith(TEXT("probe:")))

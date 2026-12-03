@@ -1031,7 +1031,7 @@ namespace
 	{
 		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = Mat; E.Mesh = TEXT("SM_X1_Quad"); E.MeshScale = FVector(1.0, 1.0, 1.0);
 		E.bLocal = true;   // 部品の座標 = 板の向きが効果の向き（面の法線）に付く（世界の座標だと板が立ったままだった = 下見 p1）
-		E.Off = { TEXT("ScaleMeshSize"), TEXT("ScaleColor"), TEXT("UpdateMeshOrientation") };
+		E.Off = { TEXT("ScaleMeshSize"), TEXT("ScaleColor"), TEXT("UpdateMeshOrientation"), TEXT("InitialMeshOrientation") };   // 下見 c5: 雛形の「最初の向き」は粒ごとに乱数 = 同じ見本が撮るたびに寝たり立ったりした
 		E.Face = 2;   // 板の +X を粒の速度の向き（= 効果の前の軸 = 面の法線）へ。下見 c3: 部品の座標にしただけでは板が立ったままだった
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
 		         OF(TEXT("RandomRangeFloat.Minimum"), 4.f), OF(TEXT("RandomRangeFloat.Maximum"), 4.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),   // 速さ 4 cm/s = 板の向きを決めるためだけ（下）
