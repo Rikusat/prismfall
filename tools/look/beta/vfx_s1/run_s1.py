@@ -30,6 +30,9 @@ LOOKS = {
     "ol2": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 2",
     "s2": "xgear.CCFxSet 2|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
     "s2neg": "xgear.CCFxSet 2|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "s3": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",        # 第 3 段（場）
+    "s3old": "xgear.CCFxSet 2|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",     # 第 3 段の「前」= 第 2 段まで（場の効果なし）
+    "s3neg": "xgear.CCFxSet 3|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
@@ -105,6 +108,17 @@ SETS["sk"] = [("aq", D + "foeskill:q:0", 0.03, "", 12, 4, "90", 16), ("af", D + 
               ("oa", D + "foeskill:alt:3:2.0", 0.03, "", 14, 10, "90", 12),
               ("jq", D + "foeskill:q:4", 0.03, "", 10, 4, "90", 9), ("je", D + "foeskill:e:4", 0.03, "", 12, 5, "90", 12), ("jf", D + "foeskill:f:4", 0.03, "", 12, 6, "90", 9),
               ("ja", D + "foeskill:alt:4:1.2", 0.03, "", 14, 10, "90", 9)]
+# 第 3 段（場）: 自機を拠点・橋・出撃点の前へ置いて（待つ状態の me:）、本物の規則の道（制圧のリグ・復帰・橋）か、確かめの口（得点・リード・決着）で起こす
+CORE = "xgear.CCRigCapShow 0|" + D + "me:-7.5:-62:90:-1.4"
+SETS["fd"] = [("ca", "xgear.CCCoreNeutSec 1|xgear.CCCoreCapSec 2.5|xgear.CCRigCapShow 1", 0.50, CORE, 30, 14, "90", 12),
+              ("cb", "xgear.CCCoreNeutSec 1|xgear.CCCoreCapSec 2.5|xgear.CCRigCapShow 2", 0.50, CORE, 30, 14, "90", 12),
+              ("cr", "xgear.CCCoreNeutSec 1.5|xgear.CCCoreCapSec 2.5|xgear.CCRigCapShow 3", 0.50, CORE, 36, 16, "90", 12),
+              ("sc", "xgear.CCFxFieldTest 4", 0.03, CORE, 12, 8, "90", 12), ("ld", "xgear.CCFxFieldTest 5", 0.03, CORE, 12, 6, "90", 12),
+              ("ea", "xgear.CCFxFieldTest 6", 0.03, CORE, 18, 9, "90", 12), ("eb", "xgear.CCFxFieldTest 7", 0.03, CORE, 18, 9, "180", 12),
+              ("su", "xgear.CCFxFieldTest 11", 0.03, "xgear.CCRigCapShow 0|" + D + "me:-126.42:-122.94:88.6", 16, 8, "90", 12),
+              ("rs", "xgear.CCRespawnSec 1.5|" + D + "killally", 1.00, "xgear.CCRigCapShow 0|" + D + "me:12:-176:203", 16, 6, "90", 12),
+              ("br", "xgear.CCBridgeSec 3|xgear.CCBridge 2", 0.30, "xgear.CCRigCapShow 0|xgear.CCBridge 3|" + D + "me:169.56:-118.73:145", 34, 14, "90", 12),
+              ("mo", "xgear.CCRigCapShow 0", 0.50, CORE, 8, 30, "300", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

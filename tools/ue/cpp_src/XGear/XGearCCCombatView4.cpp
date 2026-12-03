@@ -16,6 +16,12 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
+#if !UE_BUILD_SHIPPING
+// 撮る・確かめる口: 場の効果を 1 つだけ出す（規則は動かさない）。十の位 = 拠点（0 コア・1〜2 副拠点）・一の位 = 1 取った（味方）/ 2 取った（相手）/ 3 中立に戻った / 4 得点の節目 / 5 リードの入れ替わり / 6 決着（味方の勝ち）/ 7 決着（相手の勝ち）/ 8 制圧の進み / 9 争い
+static int32 GXGearCCFxFieldTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCFxFieldTest(TEXT("xgear.CCFxFieldTest"), GXGearCCFxFieldTest, TEXT("CC 場の効果を 1 つだけ出す（確かめ用・出したら 0 に戻る）。十の位 = 拠点・一の位 = 種類（1〜9）"), ECVF_Cheat);
+#endif
+
 namespace
 {
 	// 盤面の XY の真上から下へ引いて、最初に当たる面（拠点の結晶の頂・床）
@@ -69,6 +75,29 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		FdMoteNext = Now + 1.f;
 		return;
 	}
+
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCFxFieldTest != 0 && FdSites.Num() > 0)
+	{
+		const int32 Tt = GXGearCCFxFieldTest;
+		GXGearCCFxFieldTest = 0;
+		const FVector Pt = FdSites[FMath::Clamp(Tt / 10, 0, FdSites.Num() - 1)] + FVector(0.f, 0.f, 10.f);
+		switch (Tt % 10)
+		{
+		case 1: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, true, 0); break;
+		case 2: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, false, 0); break;
+		case 3: XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pt, UpRot4, true, 1); break;
+		case 4: XGearCCFx2::Field(W, TEXT("Fd_Score"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 4); break;
+		case 5: XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 5); break;
+		case 6: XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, true, 10); break;
+		case 7: XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, false, 10); break;
+		case 8: XGearCCFx2::Field(W, TEXT("Fd_CapTick"), Pt, UpRot4, true, 2); break;
+		case 9: XGearCCFx2::Field(W, TEXT("Fd_Contest"), Pt, UpRot4, true, 3); break;
+		default: break;
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 場の効果の確かめの口: %d（拠点 %d・頂 z %.0f cm）"), Tt, Tt / 10, Pt.Z);
+	}
+#endif
 
 	// ---- 1. 制圧（取った・中立に戻った・進んでいる・争っている）----
 	for (int32 i = 0; i < FdSites.Num() && i < 3; ++i)
