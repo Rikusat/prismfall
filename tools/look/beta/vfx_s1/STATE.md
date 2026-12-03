@@ -26,12 +26,17 @@
 - [S1-5] 2026-12-04 未明: **第 1 段を閉じた**（報告 = `REPORT_vfx_s1.md`・網の監査 = `tools/look/cc_final/net_audit_vfx_s1.md`）。批評 5 ラウンド = 今 5.75 / 前 4.25 / 陰性 4.00 / お手本 7.50・線 8.0 に届かず・r4 と r5 で上がり 0 = 止める決まりで第 2 段へ。ゲート（v1_build25）= 同じ種・導線 43 / 43・形 A・出荷・盤面 B（最低 87.0 fps）・網の道具・UI のはみ出し = 全部 ✅。重さ = 揺れの内。
 - [S2-0] 2026-12-04: 第 2 段の土台を入れた（最後に通ったビルド = v2_build1）。`xgear.CCFxSet 2` = スキルの出した瞬間の効果（`XGearCCCombatView3.cpp`・効果 `NS_X1_Sk_*` 22 種）。スキルの当たりの知らせ = サーバーの口 `xgear.CCSkillHitMsg`（既定 1・今在る ClientHit を ブレードラッシュ・ゲートインパクト・ドローン・サテライトレイ から送る）。🔴 既定の `xgear.CCFxSet` はまだ 1（第 2 段の批評とゲートが済んだら 2 へ）。🔴 第 2 段のゲート・網の監査役はまだ。
 
+- [S2-1] 2026-12-04 朝: 第 2 段の批評 r1〜r4 済み・r5 を起こした（最後に通ったビルド = v2_build14・コミット済み）。点（今 / 前 / 陰性）= r1 3.81 / 2.12 / 2.88・r2 4.12 / 2.50 / 3.25・r3 4.62 / 2.12 / 4.00・r4 4.19 / 2.06 / 3.50。r2 = 小さい回・r3 = 伸びた（読みやすさ +1.5）・r4 = 小さい回の 1 回目。基準 = `CRITERIA_s2.md`・記録 = `controls.md`・材料 = `C:/xgear_tools/vfx_s1/crit/s2r<N>/`・撮影 = `s2r3_old`・`s2r3_neg`（前と陰性は r3 から同じ枚）・`s2r<N>_new`。
+  - 網の監査（第 2 段）= 済み・直し済み（`tools/look/cc_final/net_audit_vfx_s2.md`）。ゲート（同じ種・導線・形 A・出荷・盤面 B・網の道具・UI のはみ出し）と重さ（`p_fx.sh` で FxSet 1 ↔ 2）は**まだ**。
+  - 第 3 段の土台はもう入っている（`xgear.CCFxSet 3` の時だけ動く）: `XGearCCCombatView4.cpp`（`TickFx4`）・`XGearCCFx2::Field`・表 `Fd_*`（12 個）・琥珀の中立の材（TongueG・RingG・BurstG）・決着の見せ場の間 `xgear.CCEndHoldSec`（既定 2.2・手元の導線だけ）・リグ `xgear.CCVfxDo me:<x>:<y>:<向き>[:<z>]`・確かめの口 `xgear.CCFxFieldTest`・場面の組 `run_s1.py --set fd`（版 s3 / s3old / s3neg）・頁 `crit_prep.py --pages s3`。🔴 まだ 1 度も撮っていない（自機を置く座標 `me:-7.5:-62:90:-1.4` に床が在るか・`xgear.CCBridge 2` がリグで効くかは未確認）。
+  - 出来事: C: が満杯になった（撮影のたびに `Saved/Screenshots/XGearAuto/_archive` が 約 0.8 GB 増える）。Ric の許可（2026-12-04）で 2026-11-30 までの 37.5 GB を消した。空き 39 GB。
+
 ## 次の手
 
-1. 第 2 段の最初の撮影: `py -3 -X utf8 tools/look/beta/vfx_s1/run_s1.py C:/xgear_tools/vfx_s1/s2_a --looks s2 --set sk --fixed 120 --hud 1` → `strip.py … --crops v2` で場面ごとに見る（どのスキルが出ているか = ログの `[CC-FX2] スキルの効果`）。出ない場面はリグ（`skill:` / `foeskill:`）の再使用・向きを疑う。
-2. 第 2 段の批評（3 ラウンド以上・版 = 前 `old` / 今 `s2` / 陰性 `s2neg`・頁 = `crit_prep.py --pages s2`）→ 敵役 → 網の監査役（スキルの当たりの知らせ = 網の振る舞いが変わる）→ ゲート → 既定を `xgear.CCFxSet 2` へ → `REPORT_vfx_s2.md`。
-3. 第 3 段（場 = コアと副拠点の制圧の光・得点の合図・跳ね橋・リスポーンと出撃・決着・場の息づかい）→ 最後に全体の敵対レビューと重さの測り直し → `REPORT_vfx_final.md`。
-4. 最後の段へ持ち越した確かめ: 壁の波紋の直しの 2 本目・当てた数字が出ている瞬間のはみ出し・朝昼夕夜の読みやすさの表・配る版（pak）に VFX2 が入っているか・白飛びの画素・親の機械での `xgear.CCFxSet 0 / 1` の同じ種。
+1. 第 2 段 r5 の点を開く（`crit_score.py --round s2r5`）→ `controls.md` に書く。r5 も小さい回なら（r4 と 2 回続き）理由を書いて第 2 段を閉じる。伸びていれば r6。
+2. 第 2 段の締め: 敵役 1 人（「なぜ安く見えるか」・直しは同じ形の比べで前より良い時だけ残す）→ ゲート（`gate_p3a.sh det|flow|forma|ship <tag>`・盤面 B `gate_job.sh cck 1 <name>`・網の道具・UI のはみ出し）→ 重さ（`p_fx.sh`・順を逆にした 2 本）→ 形 A でスキルの当たりの知らせ（`xgear.CCSkillHitMsg 1 / 0`）の証拠 → 既定を `xgear.CCFxSet 2` へ → `REPORT_vfx_s2.md` → この STATE に境の記録 → コミット。
+3. 第 3 段: `--set fd` を 1 度撮って場面を直す → 基準 `CRITERIA_s3.md`（場: 制圧の光・得点の合図・橋・復帰と出撃・決着・場の息づかい・4 つの空で読める・場の光に青と赤を使わない）→ 批評 3 ラウンド以上 → 敵役 → 網の監査（View4・GameMode の決着の間）→ ゲート → 既定 `xgear.CCFxSet 3`。本物の道の証人 = 導線のゲートのログの `[CC-FX2] 場の効果` の行（制圧した・得点の節目・復帰・出撃・決着・橋）。
+4. 締め: ゲーム全体の敵対レビュー（撃ち合いの場面を合わせた枚）・重さの測り直し・持ち越しの確かめ（壁の波紋の再確認・4 つの空の読みやすさ・pak に VFX2 が入っているか・設定の「画面の揺れ」の行の UI のはみ出し）・HANDOFF / RUNBOOK の行 → `REPORT_vfx_final.md`（ブランチ = main）。
 
 ## 口の名前（決めた物・作ったら ✅ を付ける）
 
