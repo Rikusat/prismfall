@@ -2148,6 +2148,7 @@ void AXGearCCPawn::MultiFire_Implementation(FVector_NetQuantize Origin, FVector_
 void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, bool bKill)
 {
 	++SrvHits;
+	++HitSeq;
 	XGearCCFeel::Confirm(this, Target, Damage, bKill);   // P1 VFX 手触り: 重い一撃の止まりと揺れ・合図のフレームの記録（見えだけ）
 	HitPopT = 0.f;
 	HitFlashT = 0.25f;

@@ -288,6 +288,7 @@ public:
 	FVector2D FallPostXY = FVector2D::ZeroVector;
 	FString LastFallVerdict;          // 直近の着地の判定
 	float LandSinkZ = 0.f, LandSinkV = 0.f, LandSinkMin = 0.f;   // 🔴 段 3: 着地の沈み（胴体だけ・cm）
+	uint32 HitSeq = 0;   // P1 VFX（C-360）: 当たりの知らせ（ClientHit）が届いた回数 = HUD が当てた音を同じフレームで鳴らす（複製しない）
 	int32 OutlineSeen = -1; float OutlineKeySeen = -1.f;         // P1 VFX: 輪郭の形（xgear.CCOutline）を当てた値
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> OutlineMID;   // 新しい輪郭線の材（殻の部品に掛ける）
 	FQuat FeelBaseQ = FQuat::Identity; bool bFeelWas = false;    // P1 VFX 手触り: のけぞりを足す前の、見た目の根の基の姿勢

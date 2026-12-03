@@ -277,7 +277,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
 			if (T.bSndOwn && !P) { XGearCCSound::NoteOwnSurfaceHit(W, Hit.ImpactPoint); }   // 音の第 2 段: 自機の弾が機体でない面で止まった（機体に当たった音はサーバーの当たりで別に鳴る = ここでは鳴らさない）
 			const bool bFx2h = XGearCCFx2::On(W);
-			if (T.bSndOwn && P && !P->bDead) { XGearCCFeel::Mark(TEXT("hit"), TEXT("light")); }   // C-360: 手元の見せ弾が相手に当たったコマ
+			if (T.bSndOwn && P && !P->bDead) { XGearCCFeel::Mark(TEXT("hit"), bFx2h ? TEXT("burst") : TEXT("light")); }   // C-360: 手元の見せ弾が相手に当たったコマ（新しい効果では「着弾の閃光」= 手元の予測。機体の光は当たりの知らせの瞬間 = XGearCCFeel::Confirm）
 			if (P && !P->bDead && !bFx2h && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
 			FFlash F;
 			F.Pos = Hit.ImpactPoint;
@@ -305,7 +305,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						static const float Wf[3] = { 0.12f, 0.34f, 1.0f };
 						const int32 Wt = XGearCCFx2::Weight(T.Weapon);
 						XGearCCFeel::Flinch(P, T.Dir, Wf[Wt] * (Surf == XGearCCFx2::Shield ? 0.4f : 1.f));
-						if (Surf == XGearCCFx2::Hull) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }
+						if (Surf == XGearCCFx2::Hull && !T.bSndOwn) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }   // 人が操る手元の機体の弾 = 機体の光は当たりの知らせの瞬間に出す（音・印・数字と同じフレーム = C-360）
 					}
 				}
 				const bool bMineHit = P && P->IsLocallyControlled() && P->IsPlayerControlled();   // 自機への当たり = カメラの近く → 軽い版まで（重さは揺れとのけぞりが運ぶ）

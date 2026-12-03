@@ -565,6 +565,17 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	if (!Me->IsLocallyControlled() || !Me->IsPlayerControlled()) { ++NConfirmOther; return; }
 	// 重い一撃 = 撃破・重砲の直撃（docs/78 §5z-9 ①）。連射の 1 発ずつには掛けない
 	const bool bHeavy = bKill || (Me->RoleIdx == 1 && Damage >= 100.f);
+	// C-360: 機体の光（縁の白熱 + 当たった所の光）= 当たりの知らせの瞬間（音・印・数字と同じフレーム）。当たった点は知らせに無い = 相手の、こちらを向いた側
+	if (Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
+	{
+		if (AXGearCCCombatView* CVc = AXGearCCCombatView::Get(W))
+		{
+			const FVector Tc = Target->GetActorLocation();
+			const FVector Toward = (Me->GetActorLocation() - Tc).GetSafeNormal2D();
+			CVc->AddHullGlow(Target, Tc + Toward * 45.f + FVector(0.f, 0.f, 12.f), Me->Team, bHeavy ? 2 : (Damage >= 60.f ? 1 : 0));
+			Mark(TEXT("hit"), TEXT("light"));
+		}
+	}
 	if (!bHeavy) { ++NStopLight; return; }
 	if (Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
 	{
@@ -598,10 +609,10 @@ void LogStat(const UWorld* W, float EveryS)
 		const TArray<uint64>* Snd = Marks.Find(FString(Ev) + TEXT("|sound"));
 		if (!Snd || Snd->Num() == 0) { continue; }
 		FString Line;
-		for (const TCHAR* Ch : { TEXT("mark"), TEXT("light") })
+		for (const TCHAR* Ch : { TEXT("mark"), TEXT("light"), TEXT("burst") })
 		{
 			const TArray<uint64>* Oth = Marks.Find(FString(Ev) + TEXT("|") + Ch);
-			if (!Oth || Oth->Num() == 0) { Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 相手の合図 0"), Ch); continue; }
+			if (!Oth || Oth->Num() == 0) { if (FCString::Strcmp(Ch, TEXT("burst")) != 0) { Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 相手の合図 0"), Ch); } continue; }
 			int32 D0 = 0, D1 = 0, D2 = 0, DFar = 0; int64 Sum = 0; int32 MaxD = 0;
 			for (const uint64 Fs : *Snd)
 			{

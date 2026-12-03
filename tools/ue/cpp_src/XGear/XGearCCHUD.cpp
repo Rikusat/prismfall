@@ -1216,7 +1216,23 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	// ---- 自機 ----
 	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); }
 	SndPrevHP = Me->HP;
-	if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+	if (XGearCCFeel::Bits(GetWorld()) != 0)
+	{
+		// P1 VFX（C-360）: 当てた音 = 当たりの知らせ（ClientHit）が届いたフレーム = 印・数字・機体の光と同じ。知らせの無いダメージ（スキル）は、数の欄が増えてから 0.10 秒 待って鳴らす
+		const bool bStat = SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f;
+		if (Me->HitSeq != SndHitSeq)
+		{
+			SndHitSeq = Me->HitSeq; SndHitSeqT = Now; SndHitPendT = -1.f;
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+		}
+		else if (bStat && Now - SndHitSeqT > 0.25f && SndHitPendT < 0.f) { SndHitPendT = Now; }
+		if (SndHitPendT >= 0.f && Now - SndHitPendT >= 0.10f)
+		{
+			SndHitPendT = -1.f;
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+		}
+	}
+	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
 	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	SndPrevKills = Me->CCStats.Kills;
