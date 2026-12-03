@@ -26,6 +26,8 @@ HALO = "/Game/XGear/Maps/XGear_CCK_HaloB"
 MARK = "; 🔴 tools/ue/pkg_config.py --cc-only（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）"
 MARK_A = "; 🔴 tools/ue/pkg_config.py --cook-audio（docs/59 C-359 = C++ が文字列で読む音の資産を必ず Cook する）"
 AUDIO_DIRS = ["/Game/XGear/Audio/CC", "/Game/XGear/Audio/CC2", "/Game/XGear/Audio/CC3"]   # 🔴 CC3 = 音の第 3 段（2026-11-29）
+MARK_V = "; 🔴 tools/ue/pkg_config.py --cook-vfx（docs/59 C-359 = C++ が文字列で読む効果の資産を必ず Cook する・P1 VFX 2026-12-03）"
+VFX_DIRS = ["/Game/XGear/VFX", "/Game/XGear/VFX2"]   # VFX = 前の効果（NS_CC_*）・VFX2 = P1 VFX の新しい効果（NS_X1_*・材・メッシュ）
 
 
 def read(p):
@@ -46,6 +48,8 @@ def show():
     print("[PKG-CFG] Cook のマップ（MapsToCook）= %s" % (", ".join(maps) if maps else "指定なし（= 起動のマップとそこから辿れる物だけ）"))
     dirs = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', g, re.M)
     print("[PKG-CFG] 必ず Cook する置き場（DirectoriesToAlwaysCook）= %s" % (", ".join(dirs) if dirs else "指定なし"))
+    missv = [d for d in VFX_DIRS if d not in dirs]
+    print("[PKG-CFG] CC の効果の置き場 %s" % ("✅ 2 つとも一覧に在る" if not missv else "🔴 一覧に無い: %s（--cook-vfx で足す = 無いと配る版に効果が入らない恐れ）" % ", ".join(missv)))
     miss = [d for d in AUDIO_DIRS if d not in dirs]
     print("[PKG-CFG] CC の音の置き場 %s" % ("✅ 2 つとも一覧に在る" if not miss else "🔴 一覧に無い: %s（--cook-audio で足す = 無いと配る版は前のコード合成で鳴る）" % ", ".join(miss)))
     print("[PKG-CFG] 控え: %s / %s" % ("在る" if os.path.exists(ENGINE + ".pre_cc_only") else "無い", "在る" if os.path.exists(GAME + ".pre_cc_only") else "無い"))
@@ -78,17 +82,17 @@ def cc_only():
     return show()
 
 
-def cook_audio():
-    b = GAME + ".pre_cook_audio"
+def cook_dirs(dirs, mark, tag):
+    b = GAME + ".pre_cook_" + tag
     if not os.path.exists(b):
         shutil.copy2(GAME, b)
         print("[PKG-CFG] 控えを取った: %s" % b)
     g = read(GAME)
     sec = "[/Script/UnrealEd.ProjectPackagingSettings]"
-    want = ['+DirectoriesToAlwaysCook=(Path="%s")' % d for d in AUDIO_DIRS]
+    want = ['+DirectoriesToAlwaysCook=(Path="%s")' % d for d in dirs]
     add = [w for w in want if w not in g]
     if add:
-        blk = ("" if MARK_A in g else MARK_A + "\n") + "\n".join(add)
+        blk = ("" if mark in g else mark + "\n") + "\n".join(add)
         if sec in g:
             g = g.replace(sec, sec + "\n" + blk, 1)
         else:
@@ -98,6 +102,14 @@ def cook_audio():
     else:
         print("[PKG-CFG] もう在る（何も書いていない）")
     return show()
+
+
+def cook_audio():
+    return cook_dirs(AUDIO_DIRS, MARK_A, "audio")
+
+
+def cook_vfx():
+    return cook_dirs(VFX_DIRS, MARK_V, "vfx")
 
 
 def restore():
@@ -122,6 +134,7 @@ def main():
     g.add_argument("--cc-only", action="store_true")
     g.add_argument("--restore", action="store_true")
     g.add_argument("--cook-audio", action="store_true")
+    g.add_argument("--cook-vfx", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -129,6 +142,8 @@ def main():
         return cc_only()
     if a.cook_audio:
         return cook_audio()
+    if a.cook_vfx:
+        return cook_vfx()
     return restore()
 
 
