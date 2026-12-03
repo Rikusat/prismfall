@@ -35,7 +35,7 @@ def seq(name, cmd, ts):
 
 SETS = {
     # 技術の下見: 面に沿う板 2 通り・カメラへ向く板と塵・速度に沿う板（年齢 0.3 / 1.2 秒 = 0.25）
-    "probe2": [("pq", D + "probe:Quad", 0.30), ("pi", D + "probe:QuadI", 0.30), ("pc", D + "probe:Card", 0.30), ("pd", D + "probe:Dir", 0.30)],
+    "probe2": [("pq", D + "probe:Quad", 0.30), ("p2", D + "probe:Q2", 0.30), ("p3", D + "probe:Q3", 0.30), ("p4", D + "probe:Q4", 0.30), ("pi", D + "probe:QuadI", 0.30), ("pc", D + "probe:Card", 0.30), ("pd", D + "probe:Dir", 0.30)],
     "probe": [("pq", D + "probe:Quad", 0.30), ("pf", D + "probe:Face", 0.30), ("pc", D + "probe:Card", 0.30), ("pd", D + "probe:Dir", 0.30),
               ("pq2", D + "probe:Quad", 0.80), ("pc2", D + "probe:Card", 0.80), ("pd2", D + "probe:Dir", 0.80)],
     # 着弾: 機体（軽い・重い）・床（石）= 18 m の飛ぶ時間 パルス砲 0.106 秒・重砲 0.164 秒・ニードル 0.095 秒

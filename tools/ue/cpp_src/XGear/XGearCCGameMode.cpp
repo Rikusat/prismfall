@@ -1623,7 +1623,16 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			FVector D = (Tp - Sh->GetActorLocation()).GetSafeNormal();
 			for (int32 It = 0; It < 3; ++It) { D = (Tp - Sh->MuzzleWorld(D)).GetSafeNormal(); }
 			CV->AddShot(Sh, Sh->MuzzleWorld(D), D, Wn);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 武器 %d・的 %s（%.0f m）"), *What, Wn, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f);
+			// 証人: 砲口からその向きへ線を引いて、最初に当たる物（味方の機体と撃った本人は見せ弾と同じく除く）
+			FCollisionObjectQueryParams ObjS;
+			ObjS.AddObjectTypesToQuery(ECC_WorldStatic); ObjS.AddObjectTypesToQuery(ECC_WorldDynamic); ObjS.AddObjectTypesToQuery(ECC_Pawn);
+			FCollisionQueryParams Qs(SCENE_QUERY_STAT(XGearCCVfxShotWit), false);
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Team == Sh->Team) { Qs.AddIgnoredActor(*It); } }
+			FHitResult Hs;
+			const FVector M0 = Sh->MuzzleWorld(D);
+			const bool bHs = GetWorld()->LineTraceSingleByObjectType(Hs, M0, M0 + D * 12000.f, ObjS, Qs);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 武器 %d・的 %s（%.0f m）｜ 砲口 z %+.0f cm（機体の中心から）・的 z %+.0f cm ｜ 線の最初の当たり = %s（%.1f m）"), *What, Wn, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f,
+			       float(M0.Z - Sh->GetActorLocation().Z), float(Tp.Z - Sh->GetActorLocation().Z), bHs && Hs.GetActor() ? *Hs.GetActor()->GetName() : TEXT("無し"), bHs ? float(Hs.Distance) / 100.f : 0.f);
 		}
 	}
 	if (What.StartsWith(TEXT("probe:")))

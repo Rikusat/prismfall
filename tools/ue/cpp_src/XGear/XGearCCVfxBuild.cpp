@@ -1059,6 +1059,9 @@ namespace
 		// ---- 技術の下見（最初のビルド）: 面に沿う板 2 通り・年齢で動く材・帯 ----
 		Add(TEXT("Probe_Quad"),  { X1Quad(TEXT("RingH"), 300.f, 1.2f), X1Quad(TEXT("MarkStone@N"), 200.f, 1.2f, 0.f, 6.f) });
 		{ FSysDef D; D.Name = TEXT("Probe_Face"); FEm E = X1Card(TEXT("RingH"), 1, 300.f, 300.f, 1.2f, 1.2f); E.Face = 1; D.Ems = { E }; T.Add(MoveTemp(D)); }
+		{ FSysDef D; D.Name = TEXT("Probe_Q2"); D.Ems = { X1Quad(TEXT("RingH"), 300.f, 1.2f, 0.03f) }; T.Add(MoveTemp(D)); }   // 速度の向き + 遅れ
+		{ FSysDef D; D.Name = TEXT("Probe_Q3"); FEm E = X1Quad(TEXT("RingH"), 300.f, 1.2f); E.Face = 0; D.Ems = { E }; T.Add(MoveTemp(D)); }   // 既定の向き・遅れなし
+		{ FSysDef D; D.Name = TEXT("Probe_Q4"); FEm E = X1Quad(TEXT("RingH"), 300.f, 1.2f, 0.03f); E.Face = 0; D.Ems = { E }; T.Add(MoveTemp(D)); }   // 既定の向き + 遅れ
 		{ FSysDef D; D.Name = TEXT("Probe_QuadI"); FEm E = X1Quad(TEXT("RingH"), 300.f, 1.2f); E.Face = 0; E.Off.Add(TEXT("InitialMeshOrientation")); D.Ems = { E }; T.Add(MoveTemp(D)); }   // 比べ: 向きの部品を切って既定の向き
 		Add(TEXT("Probe_Card"),  { X1Card(TEXT("BurstH"), 1, 300.f, 300.f, 1.2f, 1.2f), X1Puff(TEXT("DustStone@N"), 3, 160.f, 260.f, 1.2f, 1.2f, 60.f, 20.f, 60.f, 30.f) });
 		Add(TEXT("Probe_Dir"),   { X1Tongue(TEXT("Tongue"), 3, 1.2f, 25.f, 60.f, 240.f), X1Sparks(TEXT("Spark"), 8, 0.8f, 1.2f, 300.f, 900.f, 50.f, 10.f, 40.f, 16.f, 90.f, -300.f) });
@@ -1089,7 +1092,7 @@ namespace
 		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 1900.f, 50.f, 6.f, 22.f, 10.f, 50.f, -500.f, 0.02f),
 		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 4, 0.50f, 0.90f, 250.f, 650.f, 60.f, 0.05f, 0.11f, -980.f, 0.6f, 0.03f),
 		                           X1Quad(TEXT("MarkStone@N"), 124.f, 0.75f), X1Puff(TEXT("DustStone@N"), 2, 90.f, 150.f, 0.55f, 0.80f, 16.f, 20.f, 70.f, 40.f, 0.03f) });
-		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("BurstH"), 1, 330.f, 380.f, 0.16f, 0.17f), X1Quad(TEXT("RingH"), 740.f, 0.42f, 0.02f, 5.f),
+		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("BurstH"), 1, 330.f, 380.f, 0.16f, 0.17f), X1Quad(TEXT("RingH"), 740.f, 0.42f, 0.f, 5.f),
 		                           X1Sparks(TEXT("SparkW@N"), 16, 0.28f, 0.60f, 900.f, 3000.f, 80.f, 8.f, 36.f, 14.f, 100.f, -700.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.46f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 12, 0.70f, 1.30f, 450.f, 1300.f, 70.f, 0.08f, 0.20f, -980.f, 0.6f, 0.04f),
 		                           X1Quad(TEXT("MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("DustStone@N"), 4, 220.f, 360.f, 0.90f, 1.30f, 60.f, 30.f, 110.f, 50.f, 0.05f) });
@@ -1098,7 +1101,7 @@ namespace
 		                           X1Sparks(TEXT("SparkC@N"), 6, 0.14f, 0.28f, 800.f, 2000.f, 60.f, 5.f, 24.f, 9.f, 56.f, -600.f, 0.02f),
 		                           X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 6, 0.40f, 0.75f, 350.f, 900.f, 65.f, 0.07f, 0.16f, -980.f, 0.5f, 0.02f),
 		                           X1Quad(TEXT("MarkCrys@N"), 130.f, 0.65f) });
-		Add(TEXT("Hit_Crys_H"),  { X1Card(TEXT("BurstH"), 1, 310.f, 350.f, 0.15f, 0.16f), X1Quad(TEXT("RingH"), 740.f, 0.38f, 0.02f, 5.f), X1Card(TEXT("BurstC@N"), 5, 120.f, 240.f, 0.16f, 0.26f, 110.f, 0.02f),
+		Add(TEXT("Hit_Crys_H"),  { X1Card(TEXT("BurstH"), 1, 310.f, 350.f, 0.15f, 0.16f), X1Quad(TEXT("RingH"), 740.f, 0.38f, 0.f, 5.f), X1Card(TEXT("BurstC@N"), 5, 120.f, 240.f, 0.16f, 0.26f, 110.f, 0.02f),
 		                           X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 75.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f), X1Sparks(TEXT("Spark"), 8, 0.20f, 0.40f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 16, 0.60f, 1.10f, 500.f, 1500.f, 70.f, 0.10f, 0.26f, -980.f, 0.5f, 0.03f),
 		                           X1Quad(TEXT("MarkCrys@N"), 330.f, 0.90f) });
@@ -1118,13 +1121,13 @@ namespace
 		Add(TEXT("Ripple_L"), { X1Quad(TEXT("Ripple"), 240.f, 0.42f, 0.f, 4.f) });
 		Add(TEXT("Ripple_H"), { X1Quad(TEXT("Ripple"), 520.f, 0.55f, 0.f, 4.f) });
 		// ---- 撃破（600〜1200 ms の見せ場）: 砕ける瞬間（C++ が溜めの 60 ms の後に出す）→ 余韻 ----
-		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 760.f, 820.f, 0.30f, 0.32f), X1Quad(TEXT("RingK"), 960.f, 0.56f, 0.03f, 6.f),
+		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 760.f, 820.f, 0.30f, 0.32f), X1Quad(TEXT("RingK"), 960.f, 0.56f, 0.f, 6.f),
 		                          X1Sparks(TEXT("Spark"), 22, 0.30f, 0.70f, 1200.f, 3600.f, 150.f, 10.f, 30.f, 26.f, 120.f, -500.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 14, 0.26f, 0.60f, 1000.f, 3200.f, 150.f, 8.f, 30.f, 16.f, 100.f, -700.f, 0.03f),
 		                          X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), SlivSc, 18, 1.0f, 1.8f, 500.f, 1500.f, 75.f, 0.30f, 0.80f, -980.f, 0.6f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -980.f, 0.6f, 0.04f),
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
-		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.04f) });
+		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.f) });
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
 		{
 			TArray<FSysDef> More;
