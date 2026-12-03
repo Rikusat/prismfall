@@ -451,7 +451,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			// P1 VFX 第 2 段: 進む壁の面を薄く・暗く（相手の画面で、迫る壁が画面じゅうを白く霞ませた = 向こうの機体が読めない）。縁の線はそのまま
 			const bool bS2 = XGearCCFx2::On(GetWorld(), 2);
 			// r1: 薄くしすぎて相手の壁の本体が写らなかった → 少し戻す
-			for (UMaterialInstanceDynamic* M : Mids) { if (M) { M->SetScalarParameterValue(TEXT("OpacityMul"), Ph == 2 ? (bS2 ? 0.28f : 0.32f) : (bS2 ? 0.16f : 0.20f)); M->SetScalarParameterValue(TEXT("EmissiveMul"), Ph == 2 ? (bS2 ? 2.0f : 2.4f) : (bS2 ? 2.4f : 3.6f)); } }
+			for (UMaterialInstanceDynamic* M : Mids) { if (M) { M->SetScalarParameterValue(TEXT("OpacityMul"), Ph == 2 ? (bS2 ? 0.24f : 0.32f) : (bS2 ? 0.11f : 0.20f)); M->SetScalarParameterValue(TEXT("EmissiveMul"), Ph == 2 ? (bS2 ? 1.7f : 2.4f) : (bS2 ? 1.7f : 3.6f)); } }
 		}
 	}
 	for (int32 i = 0; i < NodeN; ++i)

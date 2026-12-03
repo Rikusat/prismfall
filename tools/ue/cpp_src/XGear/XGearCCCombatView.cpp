@@ -380,6 +380,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		return C.Value;
 	};
 	// ════ p252: スキルごとの効果（xgear.CCFxP1 のビット 8）。読むのは、このクライアントが今 受け取っている物だけ（機体の位置・区画・味方の印）════
+	const bool bS2v = XGearCCFx2::On(W, 2);   // P1 VFX 第 2 段: 前からの線の見えを、チームの色みが残る明るさへ（× 7〜12 は昼の露出で白い線に写った = 誰の技か読めない）
 	const bool bSk8 = ((XGearCCCfg::FxP1() & 8) != 0 || XGearCCFx2::On(W, 2)) && XGearCCVfx::On(W);   // P1 VFX 第 2 段: 前に作ったスキルごとの線の見え（ビット 8・既定は切だった）を、第 2 段では入れる
 	if (bSk8)
 	{
@@ -641,6 +642,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
+				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 2.6f; C.A = 0.70f; }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
 				if (Fd.Kind == 6)
 				{
 					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
@@ -678,6 +680,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					C = FLinearColor(1.f, 0.28f, 0.18f, 1.f) * (4.f + 10.f * Kt);
 					C.A = 0.5f + 0.4f * Kt;
 				}
+				if (bS2v && Fd.Kind == 5) { C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * 3.0f; C.A = 0.85f; }
+				if (bS2v && Fd.Kind == 4) { const float Kt2 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f); C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * (1.8f + 2.2f * Kt2); C.A = 0.6f + 0.3f * Kt2; }
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
 				if (Fd.Kind == 4)
 				{
@@ -768,6 +772,26 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 					}
 				}
+				if (bS2v && Fd.Kind >= 1 && Fd.Kind <= 4)
+				{
+					// P1 VFX 第 2 段 r3: 範囲の縁に立つ短い結晶の刃（追いカメラの低い視点では、床の帯は地平の線 1 本にしか見えなかった = 範囲の端が読めない）。
+					// 続く間ずっと在る・ゆっくり脈打つ・終わりの 0.5 秒で縮む（透明度だけで消えない）。レイの前触れは、着弾が近づくほど伸びる
+					const int32 Ns = (Fd.Kind == 4) ? 18 : 36;
+					const float Tw8 = W->GetTimeSeconds();
+					const float EndK = FMath::Clamp((Fd.EndTime - GSv->Now()) / 0.5f, 0.f, 1.f);
+					const float GrowK = (Fd.Kind == 4) ? (0.25f + 0.75f * FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f)) : EndK * (2.f - EndK);
+					for (int32 k = 0; k < Ns; ++k)
+					{
+						const float A = 6.2831853f * (float(k) + 0.5f) / float(Ns);
+						const float Hh = FMath::Frac(FMath::Abs(FMath::Sin(float(k) * 12.9898f + float(Fd.Pos.X) * 0.0131f) * 43758.5453f));
+						const float Pl = 0.80f + 0.20f * FMath::Sin(Tw8 * 2.4f + float(k) * 1.7f);
+						const FVector Dv(FMath::Cos(A), FMath::Sin(A), 0.f), Tg(-FMath::Sin(A), FMath::Cos(A), 0.f);
+						const FVector B0 = Ct + Dv * (Fd.R * 100.f);
+						const float Hc = (70.f + 170.f * Hh) * Pl * GrowK;
+						const FLinearColor Sc0(C.R, C.G, C.B, FMath::Min(C.A + 0.2f, 0.95f)), Sc1(C.R * 0.25f, C.G * 0.25f, C.B * 0.25f, 0.f);
+						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (9.f + 9.f * Hh), Tg * 1.2f, Sc0, Sc1);
+					}
+				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
 				for (int32 k = 1; k <= 48; ++k)
 				{
@@ -787,9 +811,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		const FVector C0 = Bp->GetActorLocation() + Fw * (Alt::BarrierAheadM * 100.f) + FVector(0.f, 0.f, 30.f);
 		const float Hw = Alt::BarrierWM * 50.f, Hh = Alt::BarrierHM * 50.f;
 		const FLinearColor Tb = XGearCCCfg::TeamColor(Bp->Team, LocalTeam);
-		FLinearColor Face = FLinearColor(Tb.R * 0.6f + 0.4f, Tb.G * 0.6f + 0.4f, Tb.B * 0.6f + 0.4f, 1.f) * 2.5f;
+		FLinearColor Face = bS2v ? FLinearColor(Tb.R, Tb.G, Tb.B, 1.f) * 1.6f : FLinearColor(Tb.R * 0.6f + 0.4f, Tb.G * 0.6f + 0.4f, Tb.B * 0.6f + 0.4f, 1.f) * 2.5f;
 		Face.A = 0.18f;
-		FLinearColor Edge = FLinearColor(Tb.R * 0.5f + 0.5f, Tb.G * 0.5f + 0.5f, Tb.B * 0.5f + 0.5f, 1.f) * 9.f;
+		FLinearColor Edge = bS2v ? FLinearColor(Tb.R, Tb.G, Tb.B, 1.f) * 3.0f : FLinearColor(Tb.R * 0.5f + 0.5f, Tb.G * 0.5f + 0.5f, Tb.B * 0.5f + 0.5f, 1.f) * 9.f;
 		Edge.A = 0.85f;
 		// 面 = 真ん中の四角 + 左右の三角（六角）
 		Quad(C0 - UpB * Hh, C0 + UpB * Hh, Rt * (Hw * 0.55f), Face, Face);
@@ -813,6 +837,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			const float K = FMath::Clamp(Fx.T / FMath::Max(Fx.Dur, 0.01f), 0.f, 1.f);
 			const FLinearColor Tc = XGearCCCfg::TeamColor(Fx.Team, LocalTeam);
+			if (Fx.Kind == 1 && bS2v) { continue; }   // 第 2 段: 突進の前の跡（床と平行の大きい刃）は出さない = カメラの横を通ると画面の 1/4 を桃色の板が埋めた。突進の見えは Sk_Dash
 			if (Fx.Kind == 1)
 			{
 				const FVector A0 = Fx.Pos + FVector(0.f, 0.f, 55.f), B0 = Fx.Pos2 + FVector(0.f, 0.f, 55.f);
@@ -880,7 +905,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const float Gk = FMath::Clamp((Now8 - (Wl->SolidTime - Skill::WallGrowSec)) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);
 				if (Gk <= 0.02f) { continue; }
 				const FLinearColor Tw = XGearCCCfg::TeamColor(Wl->Team, LocalTeam);
-				const FLinearColor Cf = FLinearColor(Tw.R * 0.6f + 0.4f, Tw.G * 0.6f + 0.4f, Tw.B * 0.6f + 0.4f, 1.f) * 4.5f;
+				const FLinearColor Cf = bS2v ? FLinearColor(Tw.R, Tw.G, Tw.B, 1.f) * 2.6f : FLinearColor(Tw.R * 0.6f + 0.4f, Tw.G * 0.6f + 0.4f, Tw.B * 0.6f + 0.4f, 1.f) * 4.5f;
 				const float Yr = FMath::DegreesToRadians(float(Wl->GetActorRotation().Yaw));
 				const FVector Rt2(-FMath::Sin(Yr), FMath::Cos(Yr), 0.f), Fw2(FMath::Cos(Yr), FMath::Sin(Yr), 0.f);
 				const FVector Hw = Rt2 * (Skill::WallNodeWM * 50.f), Ht = Fw2 * (Skill::WallThickM * 50.f), Uh(0.f, 0.f, Skill::WallHeightM * 100.f * Gk);
@@ -921,7 +946,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			const float Gk = FMath::Clamp((NowW - (Wl->SolidTime - Skill::WallGrowSec)) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);
 			const FLinearColor Tw = XGearCCCfg::TeamColor(Wl->Team, LocalTeam);
-			const FLinearColor Cw2 = FLinearColor(Tw.R * 0.7f + 0.3f, Tw.G * 0.7f + 0.3f, Tw.B * 0.7f + 0.3f, 1.f) * 7.f;
+			const FLinearColor Cw2 = bS2v ? FLinearColor(Tw.R, Tw.G, Tw.B, 1.f) * 3.0f : FLinearColor(Tw.R * 0.7f + 0.3f, Tw.G * 0.7f + 0.3f, Tw.B * 0.7f + 0.3f, 1.f) * 7.f;
 			const float Yr2 = FMath::DegreesToRadians(float(Wl->GetActorRotation().Yaw));
 			const FVector Rt2(-FMath::Sin(Yr2), FMath::Cos(Yr2), 0.f), Fw2(FMath::Cos(Yr2), FMath::Sin(Yr2), 0.f);
 			const FVector Hw2 = Rt2 * (Skill::WallNodeWM * 50.f), Ht2 = Fw2 * (Skill::WallThickM * 50.f), Up2(0.f, 0.f, FMath::Max(4.f, Skill::WallHeightM * 100.f * Gk));
@@ -1025,7 +1050,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	for (const AXGearCCDrone* Dr : DronesV)
 	{
 		const FLinearColor Td = XGearCCCfg::TeamColor(Dr->Team, LocalTeam);
-		const FLinearColor Cd = FLinearColor(Td.R * 0.6f + 0.4f, Td.G * 0.6f + 0.4f, Td.B * 0.6f + 0.4f, 1.f) * (Dr->bAttached ? 12.f : 7.f);
+		const FLinearColor Cd = bS2v ? FLinearColor(Td.R, Td.G, Td.B, 1.f) * (Dr->bAttached ? 3.4f : 2.6f) : FLinearColor(Td.R * 0.6f + 0.4f, Td.G * 0.6f + 0.4f, Td.B * 0.6f + 0.4f, 1.f) * (Dr->bAttached ? 12.f : 7.f);
 		const FVector Dp = Dr->GetActorLocation();
 		const float Rd = 55.f;
 		const FVector Ax[3] = { FVector(Rd, 0.f, 0.f), FVector(0.f, Rd, 0.f), FVector(0.f, 0.f, Rd) };
