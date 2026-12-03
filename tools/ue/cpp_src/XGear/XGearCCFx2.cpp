@@ -273,9 +273,9 @@ void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 	{
 		LastLogSk = T;
 		static const TCHAR* Nm[24] = { TEXT("回復"), TEXT("アンカー"), TEXT("天蓋"), TEXT("レイの印"), TEXT("インパクト"), TEXT("パルス"), TEXT("道"), TEXT("レイの着弾"), TEXT("壁"), TEXT("ドローン"), TEXT("張り付き"), TEXT("バリア"),
-			TEXT("透明"), TEXT("破甲"), TEXT("麻痺"), TEXT("封印"), TEXT("ビーム"), TEXT("離陸"), TEXT("着地"), TEXT("ラッシュ"), TEXT("消えた機体"), TEXT("-"), TEXT("-"), TEXT("-") };
+			TEXT("透明"), TEXT("破甲"), TEXT("麻痺"), TEXT("封印"), TEXT("ビーム"), TEXT("離陸"), TEXT("着地"), TEXT("ラッシュ"), TEXT("消えた機体"), TEXT("区画の脈"), TEXT("分かれた"), TEXT("-") };
 		FString L;
-		for (int32 i = 0; i < 21; ++i) { if (NSk[i] > 0) { L += FString::Printf(TEXT(" %s %d"), Nm[i], NSk[i]); } }
+		for (int32 i = 0; i < 23; ++i) { if (NSk[i] > 0) { L += FString::Printf(TEXT(" %s %d"), Nm[i], NSk[i]); } }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] スキルの効果（xgear.CCFxSet %d）: %s"), GFxSet, L.IsEmpty() ? TEXT("まだ 0") : *L);
 	}
 }

@@ -97,13 +97,16 @@ private:
 	float Fx2LogT = -99.f;
 	void TickFx2(float Dt);
 	// ---- P1 VFX 第 2 段（スキルの出した瞬間の効果・XGearCCCombatView3.cpp）: 全員に届く物の変わり目を覚える ----
-	struct FSkSeen { uint8 Alt = 0, Status = 0; bool bFly = false, bDown = false, bSeen = false; TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector LastPos = FVector::ZeroVector, DashFrom = FVector::ZeroVector; int32 Team = 0; float Yaw = 0.f, DashWin = 0.f, DashAt = -9.f, SeenT = 9.f; };
+	struct FSkSeen { uint8 Alt = 0, Status = 0; bool bFly = false, bDown = false, bSeen = false; TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector LastPos = FVector::ZeroVector, DashFrom = FVector::ZeroVector; int32 Team = 0; float Yaw = 0.f, DashWin = 0.f, DashAt = -9.f, SeenT = 9.f, SplitAt = -9.f; };
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FSkSeen> SkSeen;
 	TSet<uint32> SkFields;
 	TSet<TWeakObjectPtr<class AXGearCCWall>> SkWalls;
 	TMap<TWeakObjectPtr<class AXGearCCDrone>, bool> SkDrones;
 	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; };
 	TArray<FSkRay> SkRays;
+	struct FSkZone { FVector Pos = FVector::ZeroVector; float End = 0.f, Next = 0.f; uint8 Kind = 0; bool bAlly = false; };
+	TArray<FSkZone> SkZones;   // 続いている区画（回復・アンカー・天蓋）= 0.9 秒ごとの脈
+	float SkStartT = -1.f;
 	void TickFx3(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;

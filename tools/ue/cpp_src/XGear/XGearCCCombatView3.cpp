@@ -33,11 +33,12 @@ namespace
 void AXGearCCCombatView::TickFx3(float Dt)
 {
 	UWorld* W = GetWorld();
-	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); } return; }
+	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); SkZones.Reset(); } SkStartT = -1.f; return; }
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 	if (!GS) { return; }
 	const float NowS = GS->Now();
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	if (SkStartT < 0.f) { SkStartT = W->GetTimeSeconds(); }
 	using namespace XGearCC;
 
 	// ---- 区画（全員に届く）: 出た瞬間に 1 回 ----
@@ -54,6 +55,11 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		case 1: XGearCCFx2::Skill(W, TEXT("Sk_Heal"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 0); break;
 		case 2: XGearCCFx2::Skill(W, TEXT("Sk_Anchor"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 1); break;
 		case 3: XGearCCFx2::Skill(W, TEXT("Sk_Canopy"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 2); break;
+		default: break;
+		}
+		if (Fd.Kind >= 1 && Fd.Kind <= 3) { FSkZone Z; Z.Pos = FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f); Z.End = Fd.EndTime; Z.Next = NowS + 0.9f; Z.Kind = Fd.Kind; Z.bAlly = bAlly; SkZones.Add(Z); }
+		switch (Fd.Kind)
+		{
 		case 4:
 		{
 			// サテライトレイ = 前触れ（規則の溜め 1.5 秒）→ 着弾。着弾は区画の終わりの時刻に出す
@@ -72,6 +78,15 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		}
 	}
 	if (SkFields.Num() > 1024) { SkFields.Reset(); for (const FXGearCCField& Fd : GS->Fields) { SkFields.Add(HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind))); } }
+	// 続いている区画の脈（r1: 出た瞬間の後に、続いている間の見えが無い）
+	for (int32 i = SkZones.Num() - 1; i >= 0; --i)
+	{
+		FSkZone& Z = SkZones[i];
+		if (NowS >= Z.End - 0.3f) { SkZones.RemoveAtSwap(i); continue; }
+		if (NowS < Z.Next) { continue; }
+		Z.Next = NowS + 0.9f;
+		XGearCCFx2::Skill(W, Z.Kind == 1 ? TEXT("Sk_Zone_Heal") : Z.Kind == 2 ? TEXT("Sk_Zone_Anchor") : TEXT("Sk_Zone_Canopy"), Z.Pos, UpRot, Z.bAlly, 21);
+	}
 	// レイの着弾（重い一撃）
 	for (int32 i = SkRays.Num() - 1; i >= 0; --i)
 	{
@@ -115,6 +130,20 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		const bool bFly = P->Move && P->Move->bFlying;
 		if (!S)
 		{
+			// 分身が現れた瞬間: 新しく見えた機体のすぐ横（4 m）に同じチームの機体が居る = 分かれた。新しい機体にも、横の機体にも同じ効果（本物と分身の見分けにならない）。試合の頭の 3 秒は数えない
+			if (SkStartT >= 0.f && W->GetTimeSeconds() - SkStartT > 3.f && !P->bDead && !P->IsLookGone())
+			{
+				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
+				{
+					AXGearCCPawn* O = *Jt;
+					if (O == P || O->Team != P->Team || O->bDead || O->IsLookGone() || FVector::DistSquared(O->GetActorLocation(), P->GetActorLocation()) > FMath::Square(400.0)) { continue; }
+					if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { break; }
+					XGearCCFx2::Skill(W, TEXT("Sk_Split"), P->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, P->Team == Lt, 22);
+					FSkSeen* So = SkSeen.Find(O);
+					if (So && W->GetTimeSeconds() - So->SplitAt > 0.5f) { So->SplitAt = W->GetTimeSeconds(); XGearCCFx2::Skill(W, TEXT("Sk_Split"), O->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, O->Team == Lt, 22); }
+					break;
+				}
+			}
 			FSkSeen N; N.Alt = P->AltBits; N.Status = P->StatusBits; N.bFly = bFly; N.BeamA = P->BeamAlly; N.BeamF = P->BeamFoe; N.LastPos = P->GetActorLocation(); N.Team = P->Team; N.bDown = P->bDead; N.Yaw = P->GetActorRotation().Yaw;
 			SkSeen.Add(P, N);
 			continue;
