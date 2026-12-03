@@ -67,6 +67,7 @@ def main():
     ap.add_argument("--w", type=int, default=300)
     ap.add_argument("--cols", type=int, default=7)
     ap.add_argument("--crops", default="v1")
+    ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--root", default="C:/xgear_tools/vfx_s1/crit")
     ap.add_argument("--key", default="C:/xgear_tools/vfx_s1_keys")
     ap.add_argument("--criteria", default=os.path.join(HERE, "CRITERIA.md"))
@@ -80,7 +81,7 @@ def main():
         if os.path.isdir(sd):
             shutil.rmtree(sd)
         look = open(os.path.join(d, "states.txt"), encoding="utf-8").read().split(",")[-1].split(":")[0]
-        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "strip.py"), d, sd, "--look", look, "--w", str(a.w), "--cols", str(a.cols), "--crops", a.crops], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "strip.py"), d, sd, "--look", look, "--w", str(a.w), "--cols", str(a.cols), "--crops", a.crops, "--every", str(a.every)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             print(r.stdout, r.stderr); return 1
         pages[ver] = []
