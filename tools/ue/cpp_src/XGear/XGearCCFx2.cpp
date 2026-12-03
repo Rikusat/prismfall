@@ -317,6 +317,7 @@ void Preload(UWorld* W)
 void Tick(UWorld* W, float Dt)
 {
 	if (!W || !XGearCCVfx::On(W)) { return; }
+#if !UE_BUILD_SHIPPING
 	if (GFxABSec > 0.f)
 	{
 		if (const AXGearCCGameState* GSab = AXGearCCGameState::Get(W))
@@ -333,6 +334,7 @@ void Tick(UWorld* W, float Dt)
 			}
 		}
 	}
+#endif
 	for (int32 i = Follows.Num() - 1; i >= 0; --i)
 	{
 		FFollow& F = Follows[i];
@@ -374,12 +376,14 @@ void Tick(UWorld* W, float Dt)
 // ════ 手触り（見えだけ）════
 namespace
 {
-	struct FFeelPose { float P = 0.f, R = 0.f, Z = 0.f, Vp = 0.f, Vr = 0.f, Vz = 0.f, StopT = 0.f; };
+	struct FFeelPose { float P = 0.f, R = 0.f, Z = 0.f, Vp = 0.f, Vr = 0.f, Vz = 0.f, StopT = 0.f; float KickAt = -9.f; };   // KickAt = 最後にのけぞりを足した世界の時刻（同じ 1 発で 2 回 足さない）
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FFeelPose> Poses;
 	struct FFeelShake { FVector Dir = FVector::ForwardVector; float Amp = 0.f, T = 0.f; };
 	TArray<FFeelShake> Shakes;
 	const float PoseW = 17.f;   // r3: のけぞりが 1 コマで出て固まり、ぷつりと戻って見えた（上限に張り付いていた）= 山を低く・戻りを少し長く            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
 	const float PoseMaxDeg = 10.f, PoseMaxSinkCm = 16.f;   // r1: 6°・12 cm は 12 m 先で見えなかった
+	int32 NFlinchDup = 0;
+	int32 NConfirmOther = 0;
 	int32 NFlinch = 0, NRecoil = 0, NStop = 0, NStopLight = 0, NShake[4] = { 0, 0, 0, 0 }, NShakeGap = 0;
 	float MaxDegSeen = 0.f, MaxSinkSeen = 0.f, MaxShakeDeg = 0.f;
 	float FeelLogT = -99.f;
@@ -409,8 +413,16 @@ void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 	if (!L.Normalize()) { return; }
 	const float A = FMath::Lerp(1.4f, 7.0f, FMath::Clamp(W01, 0.f, 1.f));
 	FFeelPose& S = Poses.FindOrAdd(Victim);
-	if (S.StopT > 0.f) { return; }   // 止まっている間は足さない
-	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f)));
+	const float NowK = Victim->GetWorld()->GetTimeSeconds();
+	if (NowK - S.KickAt < 0.12f) { ++NFlinchDup; return; }   // 同じ 1 発の 2 つの合図（見せ弾の当たり + サーバーの当たりの知らせ）で 2 回 足さない（前 = 2 回 足して上限に張り付いた・遅れのある網では往復ぶん離れて 2 回 揺れる）
+	S.KickAt = NowK;
+	const float Sk = FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f));
+	if (S.StopT > 0.f)
+	{
+		// 止まっている間に届いた = 山の姿へ直に（止まりが解けたら戻る）
+		S.P = FMath::Clamp(S.P - float(L.X) * A, -PoseMaxDeg, PoseMaxDeg); S.R = FMath::Clamp(S.R + float(L.Y) * A, -PoseMaxDeg, PoseMaxDeg); S.Z = FMath::Clamp(S.Z - Sk, -PoseMaxSinkCm, 3.f);
+	}
+	else { Kick(S, -float(L.X) * A, float(L.Y) * A, Sk); }
 	++NFlinch;
 }
 
@@ -549,6 +561,8 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	if (bKill) { Mark(TEXT("kill"), TEXT("mark")); }
 	const int32 B = Bits(W);
 	if (B == 0) { return; }
+	// 🔴 人が操る手元の機体の当たりだけ（1 台で回す試合・親の機械では、bot の当たりの知らせもこの機械で走る = 前は bot の重い一撃で自分の画面が揺れ、相手が止まった。離れたクライアントでは起きない = 機械で見えが違った）
+	if (!Me->IsLocallyControlled() || !Me->IsPlayerControlled()) { ++NConfirmOther; return; }
 	// 重い一撃 = 撃破・重砲の直撃（docs/78 §5z-9 ①）。連射の 1 発ずつには掛けない
 	const bool bHeavy = bKill || (Me->RoleIdx == 1 && Damage >= 100.f);
 	if (!bHeavy) { ++NStopLight; return; }
@@ -575,8 +589,8 @@ void LogStat(const UWorld* W, float EveryS)
 	const float T = W->GetTimeSeconds();
 	if (T - FeelLogT < EveryS) { return; }
 	FeelLogT = T;
-	UE_LOG(LogTemp, Warning, TEXT("[CC-FEEL] xgear.CCFeel %d（xgear.CCFxSet %d）: のけぞり %d・反動 %d・止まり %d（重くない当たりで掛けなかった %d）｜ 揺れ: 被弾 %d・近くの爆発 %d・自分の重い一撃 %d・ほか %d（軽い被弾を間引いた %d）｜ 姿勢の最大 %.2f°・沈み %.1f cm（上限 %.0f°・%.0f cm）・揺れの最大 %.2f°・強さ %.2f"),
-	       GFeel, GFxSet, NFlinch, NRecoil, NStop, NStopLight, NShake[0], NShake[1], NShake[2], NShake[3], NShakeGap, MaxDegSeen, MaxSinkSeen, PoseMaxDeg, PoseMaxSinkCm, MaxShakeDeg, GFeelShake);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FEEL] xgear.CCFeel %d（xgear.CCFxSet %d）: のけぞり %d（同じ 1 発の 2 つ目を捨てた %d）・反動 %d・止まり %d（重くない当たりで掛けなかった %d・人が操る手元の機体でない当たりの知らせ %d）｜ 揺れ: 被弾 %d・近くの爆発 %d・自分の重い一撃 %d・ほか %d（軽い被弾を間引いた %d）｜ 姿勢の最大 %.2f°・沈み %.1f cm（上限 %.0f°・%.0f cm）・揺れの最大 %.2f°・強さ %.2f"),
+	       GFeel, GFxSet, NFlinch, NFlinchDup, NRecoil, NStop, NStopLight, NConfirmOther, NShake[0], NShake[1], NShake[2], NShake[3], NShakeGap, MaxDegSeen, MaxSinkSeen, PoseMaxDeg, PoseMaxSinkCm, MaxShakeDeg, GFeelShake);
 	// 合図のフレームの差（音を基準に、いちばん近い相手の合図まで）
 	static const TCHAR* Evs[] = { TEXT("hit"), TEXT("kill"), TEXT("hurt"), TEXT("shot") };
 	for (const TCHAR* Ev : Evs)
