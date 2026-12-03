@@ -380,7 +380,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		return C.Value;
 	};
 	// ════ p252: スキルごとの効果（xgear.CCFxP1 のビット 8）。読むのは、このクライアントが今 受け取っている物だけ（機体の位置・区画・味方の印）════
-	const bool bSk8 = (XGearCCCfg::FxP1() & 8) != 0 && XGearCCVfx::On(W);
+	const bool bSk8 = ((XGearCCCfg::FxP1() & 8) != 0 || XGearCCFx2::On(W, 2)) && XGearCCVfx::On(W);   // P1 VFX 第 2 段: 前に作ったスキルごとの線の見え（ビット 8・既定は切だった）を、第 2 段では入れる
 	if (bSk8)
 	{
 		// ① ブレードラッシュ: 位置の差から速さを読む（0.12 秒の窓 = 30 /s で届く他機の姿でも 1 フレームの跳ねで誤らない）
@@ -448,7 +448,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					FSkillFx Fx = It.Value(); Fx.T = 0.f;
 					SkillFx.Add(Fx);
-					XGearCCVfx::Hit(W, Fx.Pos, FVector::UpVector, Fx.Team, LocalTeamEarly, 1, false, Fx.R);   // 当たりの欠片（重い弾の当たりの系 = 新しい資産なし）
+					if (!XGearCCFx2::On(W, 2)) { XGearCCVfx::Hit(W, Fx.Pos, FVector::UpVector, Fx.Team, LocalTeamEarly, 1, false, Fx.R); }   // 当たりの欠片（重い弾の当たりの系）。第 2 段では新しい着弾（Sk_Ray_Strike）が出る = 重ねない
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKFX] サテライトレイの着弾: (%.0f, %.0f) r %.1f m（終わりの時刻から %.2f 秒）"), Fx.Pos.X, Fx.Pos.Y, Fx.R, GSv->Now() - EndT);
 				}
 				It.RemoveCurrent();

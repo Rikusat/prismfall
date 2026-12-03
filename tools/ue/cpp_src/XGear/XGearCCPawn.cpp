@@ -2847,6 +2847,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (RigSkillMask & 4) { Move->bSkillF = bRigOn; }
 		if (RigSkillMask & 8) { Move->bSkillAlt = bRigOn; }
 		if (bRigDriven) { Move->FireYawDeg = float(GetActorRotation().Yaw); Move->FirePitchDeg = -3.f; }   // 狙う向き = 機体の向き・少し下（床を指す技）
+		if (bRigAimSkill && (RigSkillMask & 15) != 0) { const FRotator Ra = (RigAimPt - GetActorLocation()).Rotation(); Move->FireYawDeg = float(Ra.Yaw); Move->FirePitchDeg = float(Ra.Pitch); }   // P1 VFX 第 2 段のリグ: 的を狙う技（麻痺のビーム・ドローン・レイ）
 		if (RigSkillMask & 16)
 		{
 			// P1 VFX の撮るリグ: 本物の主射撃（入力の欄を書くだけ = 弾・当たり・ダメージ・知らせは規則の道を通る）。砲口から的への向き

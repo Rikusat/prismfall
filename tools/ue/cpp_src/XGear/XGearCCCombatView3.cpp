@@ -156,7 +156,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 				if (S->DashWin >= 0.12f)
 				{
 					const float Sp = float(FVector::Dist2D(Pos, S->DashFrom)) / FMath::Max(S->DashWin, 0.01f) / 100.f;
-					if (Sp > 45.f && NowS - S->DashAt > 0.6f && Seen())
+					if (P->RoleIdx == 0 && Sp > 45.f && Sp < 110.f && NowS - S->DashAt > 0.6f && Seen())   // アサルトだけ・速すぎる動き（置き直し・復帰）は数えない
 					{
 						S->DashAt = NowS;
 						const FVector Dir = (Pos - S->DashFrom).GetSafeNormal2D();

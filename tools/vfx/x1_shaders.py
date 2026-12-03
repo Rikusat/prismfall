@@ -47,9 +47,9 @@ BURST = (
     " float tip = saturate(1.0 - r / max(len, 0.001));"
     " float w = min(SPW * (0.60 + 0.80 * hw) * tip / max(r, 0.02), 3.14159 / SPK);"
     " float blade = saturate(1.0 - la / max(w, 0.0001));"
-    " float inb = step(r, len) * step(la, w);"
+    " float inb = step(r, len) * step(la, w) * smoothstep(HOL * 0.55, HOL + 0.0001, r);"
     " float edge = inb * smoothstep(0.50, 0.92, 1.0 - blade);"
-    " float body = inb * (0.50 + 0.50 * pow(tip, 1.3));"
+    " float body = inb * (BOP + (1.0 - BOP) * pow(tip, 1.3));"
     " float flashK = 1.0 - F.eo((t - 0.04) / 0.34, Lin);"
     " float coreR = CORE * (0.55 + 0.45 * F.eo(t / 0.05, Lin)) * (0.24 + 0.76 * flashK) * (0.25 + 0.75 * life);"
     " float pc = F.ng(p, NGON, rot);"
@@ -335,16 +335,19 @@ def v3(r, g, b):
 #   lit = 世界の光を受ける半透明（塵）。それ以外は光を受けない半透明（発光）。
 MATS = {
     # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
-    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50), team=True, seed="world"),
-    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=6.0, GC=15.0, DK=0.45), team=True, seed="world"),
-    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.0, GC=15.0, DK=0.60), team=True, seed="world"),
-    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=5.0, GC=12.0, DK=0.30), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.22, SPW=0.10, GB=5.5, GC=14.0, DK=0.50, HOL=0.0, BOP=0.50), team=True, seed="world"),
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.24, SPW=0.085, GB=6.0, GC=15.0, DK=0.45, HOL=0.0, BOP=0.50), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.15, SPW=0.12, GB=6.0, GC=15.0, DK=0.60, HOL=0.0, BOP=0.50), team=True, seed="world"),
+    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=5.0, CORE=0.15, SPW=0.085, GB=5.0, GC=12.0, DK=0.30, HOL=0.0, BOP=0.50), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=9.0, THICK=0.085, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=11.0, THICK=0.13, GB=6.5, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=6.0, GC=15.0, DK=0.35), team=True, seed="world"),   # 撃破
-    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
+    "BurstK":   dict(code=sub(BURST, NGON=6.0, SPK=12.0, CORE=0.13, SPW=0.085, GB=6.0, GC=15.0, DK=0.35, HOL=0.0, BOP=0.50), team=True, seed="world"),   # 撃破
+    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.26, SPW=0.15, GB=4.5, GC=13.0, DK=0.35, HOL=0.0, BOP=0.50), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
     "Charge":   dict(code=sub(CHARGE, SPK=14.0, SPW=0.085, GB=6.0, GC=15.0), team=True, seed="world"),   # 撃破の溜め
+    # 第 2 段（スキル）: 濃い色の版 = チームの色が白へ抜けない明るさ・刃は不透明に近い（明るい床と白い結晶の前で読める）
+    "BurstS":   dict(code=sub(BURST, NGON=6.0, SPK=9.0, CORE=0.11, SPW=0.10, GB=2.8, GC=9.0, DK=0.20, HOL=0.0, BOP=0.90), team=True, seed="world"),
+    "RingS":    dict(code=sub(RING, NGON=12.0, THICK=0.20, GB=2.8, GC=8.0), team=True, seed="world"),
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
     "MarkTeam":  dict(code=sub(MARK.replace("COLD", "(F.sat(Team) * 0.16 + float3(0.02, 0.0, 0.04))").replace("HOTC", "lerp(F.sat(Team) * 7.0, float3(9.0, 9.0, 9.0), 0.45)"), SPK=11.0), team=True, seed="world"),   # 撃破の跡（倒れたチームの色）
@@ -369,4 +372,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v14"
+VER = "x1-v15"

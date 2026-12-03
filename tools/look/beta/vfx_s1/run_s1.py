@@ -91,7 +91,7 @@ SETS["crit2"] = [("zm", D + "shot:1:foe", 0.02, "", 7, 2, "90", 12), ("zx", D + 
                  ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12)]
 # 動かない場面（輪郭の 3 つの形を同じ瞬間で比べる・重さの A-B-A）: 何も起こさずに 1 枚
 SETS["still"] = [("st", "xgear.CCFxNeg 0", 0.50)]
-SETS["pmz"] = [("pm", D + "probe:=Muzzle_Heavy", 0.0, "", 6, 1), ("po", D + "probe:=MuzzleO_Heavy", 0.0, "", 6, 1), ("pw", D + "probe:=MuzzleW_Heavy", 0.0, "", 6, 1), ("pk", D + "probe:=Kill_Charge", 0.0, "", 6, 1)]
+SETS["pmz"] = [("pm", D + "probe:=Sk_Impact", 0.03, "", 8, 4), ("po", D + "probe:=Sk_Ray_Strike", 0.03, "", 8, 4), ("pw", D + "probe:=Sk_Wall", 0.03, "", 8, 8), ("pk", D + "probe:=Sk_Anchor", 0.03, "", 8, 4)]
 # 第 2 段（スキルと奥の手）: (名前, 命令, 最初の 1 枚までの秒, 待つ状態の命令, 枚数, 余分に待つフレーム, 空の時刻, 距離 m)。
 #   名前の 1 字目 = ロール（a アサルト / d ディフェンダー / s サポート / o オペレーター / j ジャマー）・2 字目 = 鍵（q / e / f / a = 右クリック）・x = 自分の視点。
 #   foeskill = 敵のダミーが使う（相手の視点で読めるか）/ skill = 自機が使う。

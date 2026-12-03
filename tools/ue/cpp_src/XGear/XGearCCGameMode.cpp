@@ -1738,6 +1738,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Foe->Sk.EN = 100.f;
 		Foe->Sk.CloakLockUntil = 0.f;
 		Foe->Sk.bAltNeedRelease = false;
+		Foe->RigAimPt = Me->GetActorLocation(); Foe->bRigAimSkill = true;   // P1 VFX 第 2 段: 敵のダミーは自機を狙って使う（前 = 機体の向きのまま = 「照準の先に敵が居ない」）
 		Foe->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
 		Foe->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ foeskill: 敵 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Foe->GetName(), *Kq, Foe->RoleIdx, Foe->RigSkillUntil - GetWorld()->GetTimeSeconds());
