@@ -280,11 +280,11 @@ HULLGLOW_HLSL = (
     " float3 col = lerp(Col * 4.5 * (0.7 + 0.5 * n), float3(1.0, 1.0, 1.0) * 18.0, saturate(core * heat * 1.2));"
     " float a = saturate(core * heat * 1.25 + halo * halo * heat * 0.42 * (0.55 + 0.45 * n));"
     # 機体の縁の白熱（Rim 0〜1）: 当たった瞬間に、機体の輪郭（カメラに対して傾いた面）が白く光ってすぐ引く = どこから見ても「受けた」が分かる。面は塗らない（r1: 全身の白い影絵は仮の表示に見えた）
-    " float fr = pow(1.0 - abs(dot(normalize(N), normalize(V))), 2.4);"
-    " float rk = 1.0 - saturate(T / 0.50); rk = rk * rk * Rim;"
+    " float fr = pow(1.0 - abs(dot(normalize(N), normalize(V))), 4.5);"
+    " float rk = 1.0 - saturate(T / 0.34); rk = rk * rk * Rim;"
     " float side = saturate(1.25 - d * 0.55);"
-    " col = lerp(col, float3(1.0, 0.97, 0.92) * 16.0, saturate(fr * rk * 1.6));"
-    " a = max(a, saturate(fr * rk * 1.5 * (0.45 + 0.55 * side)));"
+    " col = lerp(col, float3(1.0, 0.97, 0.92) * 14.0, saturate(fr * rk * 1.3));"
+    " a = max(a, saturate(fr * rk * 1.1 * (0.30 + 0.70 * side)));"
     " return float4(col, a);")
 
 

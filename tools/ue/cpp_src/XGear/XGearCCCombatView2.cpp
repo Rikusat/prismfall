@@ -68,7 +68,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
 	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
 	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad);
-	{ static const float RimK[3] = { 0.35f, 0.60f, 1.0f }; Gm->SetScalarParameterValue(TEXT("Rim"), RimK[Wt]); }   // 機体の縁の白熱（r2: 撃たれた機体が何も起きていないように見える）
+	{ static const float RimK[3] = { 0.30f, 0.50f, 0.85f }; Gm->SetScalarParameterValue(TEXT("Rim"), RimK[Wt]); }   // 機体の縁の白熱（r2: 撃たれた機体が何も起きていないように見える）
 	Gm->SetScalarParameterValue(TEXT("T"), 0.f);
 	Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(HitW.X), float(HitW.Y), float(HitW.Z), 0.f));
 	Glows.Add(Gl);

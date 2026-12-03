@@ -1133,7 +1133,7 @@ namespace
 		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 980.f, 1060.f, 0.30f, 0.32f), X1Card(TEXT("BurstC@N"), 5, 60.f, 130.f, 0.16f, 0.26f, 170.f, 0.30f, 0.8f), X1Card(TEXT("BurstC@N"), 3, 50.f, 100.f, 0.16f, 0.24f, 150.f, 0.55f, 0.8f),
 		                          X1Puff(TEXT("DustDark@N"), 2, 160.f, 240.f, 0.90f, 1.30f, 80.f, 30.f, 90.f, 110.f, 0.30f),
 		                          X1Sparks(TEXT("Spark"), 14, 0.22f, 0.55f, 900.f, 2600.f, 150.f, 9.f, 18.f, 20.f, 64.f, -700.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 10, 0.20f, 0.46f, 800.f, 2400.f, 150.f, 7.f, 18.f, 13.f, 54.f, -900.f, 0.03f),
-		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 26, 0.7f, 1.3f, 450.f, 1250.f, 80.f, 0.22f, 0.62f, -2400.f, 0.18f, 0.02f),
+		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 26, 0.6f, 1.0f, 500.f, 1500.f, 80.f, 0.40f, 1.05f, -1500.f, 0.9f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
 		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
@@ -1141,11 +1141,11 @@ namespace
 		Add(TEXT("Kill_Charge"), { X1Card(TEXT("Charge"), 1, 400.f, 430.f, 0.09f, 0.09f) });   // 溜め（90 ms）: 光の刃が中心へ吸い込まれる
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕ける ----
 		Add(TEXT("Break_Wall"),   { X1Card(TEXT("BurstH"), 1, 300.f, 340.f, 0.16f, 0.17f), X1Card(TEXT("BurstC@N"), 3, 140.f, 260.f, 0.16f, 0.24f, 90.f, 0.02f),
-		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 22, 0.7f, 1.4f, 500.f, 1500.f, 85.f, 0.30f, 0.90f, -2400.f, 0.18f, 0.02f),
+		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 22, 0.6f, 1.0f, 500.f, 1500.f, 85.f, 0.45f, 1.10f, -1500.f, 0.9f, 0.02f),
 		                             X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 85.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f),
 		                             X1Puff(TEXT("DustStone@N"), 3, 200.f, 320.f, 0.70f, 1.10f, 60.f, 30.f, 110.f, 40.f, 0.05f) });
 		Add(TEXT("Break_Canopy"), { X1Card(TEXT("BurstK"), 1, 700.f, 760.f, 0.24f, 0.26f), X1Quad(TEXT("RingK"), 1860.f, 0.60f, 0.f, 8.f),
-		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 36, 0.9f, 1.7f, 700.f, 2000.f, 88.f, 0.35f, 1.00f, -2400.f, 0.18f, 0.02f),
+		                             X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), FVector(1.0, 1.0, 1.0), 36, 0.7f, 1.2f, 700.f, 2000.f, 88.f, 0.50f, 1.30f, -1500.f, 0.9f, 0.02f),
 		                             X1Sparks(TEXT("Spark"), 20, 0.26f, 0.60f, 1200.f, 3400.f, 88.f, 10.f, 30.f, 22.f, 110.f, -500.f, 0.02f),
 		                             X1Puff(TEXT("DustStone@N"), 4, 300.f, 460.f, 0.90f, 1.30f, 300.f, 30.f, 110.f, 40.f, 0.05f) });
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
