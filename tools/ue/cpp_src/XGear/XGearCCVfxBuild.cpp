@@ -403,6 +403,7 @@ namespace
 					if (Mr->Meshes.Num() == 0) { Mr->Meshes.AddDefaulted(); }
 					Mr->Meshes[0].Mesh = Sm;
 					Mr->Meshes[0].Scale = !E.MeshScale.IsZero() ? E.MeshScale : (E.Mesh.IsEmpty() ? FVector(1.0, 1.0, 1.0) : FVector(1.5, 1.0, 1.0));   // p251b: 薄い剥片 = 幅を 1.5 倍（34 cm）
+					if (E.Face == 2) { Mr->FacingMode = ENiagaraMeshFacingMode::Velocity; }
 					Mr->bOverrideMaterials = true;
 					Mr->OverrideMaterials.SetNum(1);
 					Mr->OverrideMaterials[0].ExplicitMat = Mat;
@@ -1031,8 +1032,9 @@ namespace
 		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = Mat; E.Mesh = TEXT("SM_X1_Quad"); E.MeshScale = FVector(1.0, 1.0, 1.0);
 		E.bLocal = true;   // 部品の座標 = 板の向きが効果の向き（面の法線）に付く（世界の座標だと板が立ったままだった = 下見 p1）
 		E.Off = { TEXT("ScaleMeshSize"), TEXT("ScaleColor"), TEXT("UpdateMeshOrientation") };
+		E.Face = 2;   // 板の +X を粒の速度の向き（= 効果の前の軸 = 面の法線）へ。下見 c3: 部品の座標にしただけでは板が立ったままだった
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
-		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),
+		         OF(TEXT("RandomRangeFloat.Minimum"), 4.f), OF(TEXT("RandomRangeFloat.Maximum"), 4.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),   // 速さ 4 cm/s = 板の向きを決めるためだけ（下）
 		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), SizeCm / 100.f), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), SizeCm / 100.f),
 		         O3(TEXT("InitializeParticle.Position Offset"), LiftCm, 0.f, 0.f),
 		         O3(TEXT("AddVelocity.Cone Axis"), 1.f, 0.f, 0.f), O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("Drag.Drag"), 0.f),
@@ -1057,6 +1059,7 @@ namespace
 		// ---- 技術の下見（最初のビルド）: 面に沿う板 2 通り・年齢で動く材・帯 ----
 		Add(TEXT("Probe_Quad"),  { X1Quad(TEXT("RingH"), 300.f, 1.2f), X1Quad(TEXT("MarkStone@N"), 200.f, 1.2f, 0.f, 6.f) });
 		{ FSysDef D; D.Name = TEXT("Probe_Face"); FEm E = X1Card(TEXT("RingH"), 1, 300.f, 300.f, 1.2f, 1.2f); E.Face = 1; D.Ems = { E }; T.Add(MoveTemp(D)); }
+		{ FSysDef D; D.Name = TEXT("Probe_QuadI"); FEm E = X1Quad(TEXT("RingH"), 300.f, 1.2f); E.Face = 0; E.Off.Add(TEXT("InitialMeshOrientation")); D.Ems = { E }; T.Add(MoveTemp(D)); }   // 比べ: 向きの部品を切って既定の向き
 		Add(TEXT("Probe_Card"),  { X1Card(TEXT("BurstH"), 1, 300.f, 300.f, 1.2f, 1.2f), X1Puff(TEXT("DustStone@N"), 3, 160.f, 260.f, 1.2f, 1.2f, 60.f, 20.f, 60.f, 30.f) });
 		Add(TEXT("Probe_Dir"),   { X1Tongue(TEXT("Tongue"), 3, 1.2f, 25.f, 60.f, 240.f), X1Sparks(TEXT("Spark"), 8, 0.8f, 1.2f, 300.f, 900.f, 50.f, 10.f, 40.f, 16.f, 90.f, -300.f) });
 		// ---- 発射の光（100〜180 ms）: 舌 + 小さい十字 + 火花。武器ごとに本数・長さ・開き ----
@@ -1119,7 +1122,7 @@ namespace
 		                          X1Sparks(TEXT("Spark"), 22, 0.30f, 0.70f, 1200.f, 3600.f, 150.f, 10.f, 30.f, 26.f, 120.f, -500.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 14, 0.26f, 0.60f, 1000.f, 3200.f, 150.f, 8.f, 30.f, 16.f, 100.f, -700.f, 0.03f),
 		                          X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), SlivSc, 18, 1.0f, 1.8f, 500.f, 1500.f, 75.f, 0.30f, 0.80f, -980.f, 0.6f, 0.02f),
 		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -980.f, 0.6f, 0.04f),
-		                          X1Puff(TEXT("DustDark@N"), 5, 300.f, 520.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
+		                          X1Puff(TEXT("DustDark@N"), 3, 300.f, 480.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
 		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.04f) });
 		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----

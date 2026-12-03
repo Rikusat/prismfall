@@ -45,12 +45,13 @@ BURST = (
     " float la = abs(fk - k);"
     " float len = (0.34 + 0.64 * hk) * grow * (0.12 + 0.88 * life);"
     " float tip = saturate(1.0 - r / max(len, 0.001));"
-    " float w = (0.20 + 0.28 * hw) * SPW * (0.18 + 0.82 * tip);"
+    " float w = (0.30 + 0.20 * hw) * SPW * (0.30 + 0.70 * tip);"
     " float blade = saturate(1.0 - la / max(w, 0.0001));"
     " float inb = step(r, len) * step(la, w);"
     " float edge = inb * smoothstep(0.50, 0.92, 1.0 - blade);"
     " float body = inb * (0.50 + 0.50 * pow(tip, 1.3));"
-    " float coreR = CORE * 0.62 * grow * (0.08 + 0.92 * life);"
+    " float flashK = 1.0 - F.eo((t - 0.04) / 0.34, Lin);"
+    " float coreR = CORE * F.eo(t / 0.05, Lin) * (0.24 + 0.76 * flashK) * (0.25 + 0.75 * life);"
     " float pc = F.ng(p, NGON, rot);"
     " float core = 1.0 - smoothstep(coreR * 0.80, coreR, pc);"
     " float cin = saturate(1.0 - pc / max(coreR, 0.001));"
@@ -293,7 +294,7 @@ MATS = {
     # 衝撃の輪
     "RingH":    dict(code=sub(RING, NGON=7.0, THICK=0.10, GB=5.5, GC=12.0), team=True, seed="world"),
     "RingK":    dict(code=sub(RING, NGON=8.0, THICK=0.12, GB=6.0, GC=14.0), team=True, seed="world"),
-    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=13.0, CORE=0.36, SPW=1.0, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破
+    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=9.0, CORE=0.40, SPW=1.0, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破
     "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.30, SPW=1.0, GB=4.5, GC=13.0), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
     # 面の光の跡（素材の色）
     "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
@@ -307,7 +308,7 @@ MATS = {
     "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.5, GC=14.0), team=True, seed="none"),
     # 塵（世界の光を受ける）
     "DustStone": dict(code=sub(DUST, DCOL=v3(0.46, 0.44, 0.50), DOP=0.60), team=False, seed="world", lit=True),
-    "DustDark":  dict(code=sub(DUST, DCOL=v3(0.10, 0.08, 0.14), DOP=0.70), team=False, seed="world", lit=True),
+    "DustDark":  dict(code=sub(DUST, DCOL=v3(0.13, 0.10, 0.20), DOP=0.50), team=False, seed="world", lit=True),
     # 守りの面の波紋
     "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=11.0), team=True, seed="world"),
     # 弾の姿
@@ -317,4 +318,4 @@ MATS = {
     "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
     "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
 }
-VER = "x1-v4"
+VER = "x1-v5"
