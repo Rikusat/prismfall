@@ -162,7 +162,8 @@ def make_fx(key, d, team):
         cp = custom(m, "float mx = max(C.r, max(C.g, C.b)); return C * min(1.0, %.3f / max(mx, 0.001));" % float(d["cap"]), unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["C"], -500, 40, f"X1Cap{key}")
         link(rgb, "", cp, "C", name)
         rgb = cp
-    al = near_fade(m, mask(m, cu, False, -700, 220, name), name)
+    nf = d.get("nf") or (70.0, 150.0)   # カメラの近くで薄れる距離（cm）= 材ごとに替えられる（縦の刃は自分の画面で照準にかぶった = 遠めから薄く）
+    al = near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1]))
     if lit:
         if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
             raise RuntimeError(f"🔴 {name}: 基の色がつながらない")
