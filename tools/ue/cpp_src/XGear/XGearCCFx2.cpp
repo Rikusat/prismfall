@@ -62,6 +62,8 @@ namespace
 	FAutoConsoleVariableRef CVarMaxLive2(TEXT("xgear.CCFx2MaxLive"), GMaxLive2, TEXT("CC 新しい効果: 同時に生きている部品の上限（越えたら小さい当たりから出さない・既定 96）"));
 
 	int32 NSp[5] = { 0, 0, 0, 0, 0 };   // 砲口・弾・着弾・波紋・撃破
+	int32 NSk[24] = { 0 };              // 第 2 段: スキルの効果（Slot ごと）
+	float LastLogSk = -99.f;
 	int32 NNull2 = 0, NCap2 = 0, NMiss2 = 0, NLight = 0, NLightSkip = 0;
 	int32 NSurf[4] = { 0, 0, 0, 0 };
 	int32 NNoCls = 0;
@@ -262,6 +264,22 @@ void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTe
 	XGearCCFeel::NearBlast(W, Pos, Kind == 1 ? 26.f : 18.f, Kind == 1 ? 0.7f : 0.5f);
 }
 
+void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot)
+{
+	if (!On(W, 2)) { return; }
+	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
+	const float T = W->GetTimeSeconds();
+	if (T - LastLogSk >= 10.f)
+	{
+		LastLogSk = T;
+		static const TCHAR* Nm[24] = { TEXT("回復"), TEXT("アンカー"), TEXT("天蓋"), TEXT("レイの印"), TEXT("インパクト"), TEXT("パルス"), TEXT("道"), TEXT("レイの着弾"), TEXT("壁"), TEXT("ドローン"), TEXT("張り付き"), TEXT("バリア"),
+			TEXT("透明"), TEXT("破甲"), TEXT("麻痺"), TEXT("封印"), TEXT("ビーム"), TEXT("離陸"), TEXT("着地"), TEXT("ラッシュ"), TEXT("消えた機体"), TEXT("-"), TEXT("-"), TEXT("-") };
+		FString L;
+		for (int32 i = 0; i < 21; ++i) { if (NSk[i] > 0) { L += FString::Printf(TEXT(" %s %d"), Nm[i], NSk[i]); } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] スキルの効果（xgear.CCFxSet %d）: %s"), GFxSet, L.IsEmpty() ? TEXT("まだ 0") : *L);
+	}
+}
+
 void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W) || GFxNeg != 0) { return; }
@@ -342,6 +360,7 @@ void Tick(UWorld* W, float Dt)
 		UNiagaraComponent* C = F.C.Get();
 		const AXGearCCPawn* P = F.P.Get();
 		if (!C || !P || F.Left <= 0.f || !C->IsActive()) { Follows.RemoveAtSwap(i); continue; }
+		if (P->IsLookGone()) { Follows.RemoveAtSwap(i); continue; }   // 🔴 監査（第 1 段）: 描かない機体（敵の透明・倒れた）の動きを光でなぞらない = 撃った点に置いたまま
 		const FTransform Rt = P->GetActorTransform();
 		C->SetWorldLocationAndRotation(Rt.TransformPosition(F.LocalPos), Rt.TransformRotation(F.LocalRot));
 	}
@@ -414,7 +433,7 @@ void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 	const float A = FMath::Lerp(1.4f, 7.0f, FMath::Clamp(W01, 0.f, 1.f));
 	FFeelPose& S = Poses.FindOrAdd(Victim);
 	const float NowK = Victim->GetWorld()->GetTimeSeconds();
-	if (NowK - S.KickAt < 0.12f) { ++NFlinchDup; return; }   // 同じ 1 発の 2 つの合図（見せ弾の当たり + サーバーの当たりの知らせ）で 2 回 足さない（前 = 2 回 足して上限に張り付いた・遅れのある網では往復ぶん離れて 2 回 揺れる）
+	if (NowK - S.KickAt < 0.30f) { ++NFlinchDup; return; }   // 監査: 遅れの在る網では、見せ弾の当たりと知らせが 0.12 秒より離れる = 0.30 秒   // 同じ 1 発の 2 つの合図（見せ弾の当たり + サーバーの当たりの知らせ）で 2 回 足さない（前 = 2 回 足して上限に張り付いた・遅れのある網では往復ぶん離れて 2 回 揺れる）
 	S.KickAt = NowK;
 	const float Sk = FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f));
 	if (S.StopT > 0.f)
@@ -557,6 +576,7 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 {
 	if (!Me) { return; }
 	UWorld* W = Me->GetWorld();
+	if (!XGearCCVfx::On(W)) { return; }   // 監査: 描かない機械（専用サーバー）では計器の合図も作らない
 	Mark(TEXT("hit"), TEXT("mark"));
 	if (bKill) { Mark(TEXT("kill"), TEXT("mark")); }
 	const int32 B = Bits(W);
@@ -564,9 +584,10 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	// 🔴 人が操る手元の機体の当たりだけ（1 台で回す試合・親の機械では、bot の当たりの知らせもこの機械で走る = 前は bot の重い一撃で自分の画面が揺れ、相手が止まった。離れたクライアントでは起きない = 機械で見えが違った）
 	if (!Me->IsLocallyControlled() || !Me->IsPlayerControlled()) { ++NConfirmOther; return; }
 	// 重い一撃 = 撃破・重砲の直撃（docs/78 §5z-9 ①）。連射の 1 発ずつには掛けない
-	const bool bHeavy = bKill || (Me->RoleIdx == 1 && Damage >= 100.f);
+	// 第 2 段: スキルの当たり（ブレードラッシュ 120・ゲートインパクト 150・サテライトレイ 140〜350）も同じ決まり = 1 つの知らせで 100 以上。主射撃で 100 を越えるのは重砲の直撃だけ（152）
+	const bool bHeavy = bKill || Damage >= 100.f;
 	// C-360: 機体の光（縁の白熱 + 当たった所の光）= 当たりの知らせの瞬間（音・印・数字と同じフレーム）。当たった点は知らせに無い = 相手の、こちらを向いた側
-	if (Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
+	if (!bKill && Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))   // 撃破の知らせでは出さない（親の機械ではもう倒れている = 離れた側とそろえる。撃破は撃破の見せ場が出る）
 	{
 		if (AXGearCCCombatView* CVc = AXGearCCCombatView::Get(W))
 		{
@@ -577,7 +598,7 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 		}
 	}
 	if (!bHeavy) { ++NStopLight; return; }
-	if (Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
+	if (!bKill && Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
 	{
 		Flinch(Target, Target->GetActorLocation() - Me->GetActorLocation(), 1.f);
 		Stop(Target, 0.055f);
@@ -600,6 +621,7 @@ void LogStat(const UWorld* W, float EveryS)
 	const float T = W->GetTimeSeconds();
 	if (T - FeelLogT < EveryS) { return; }
 	FeelLogT = T;
+	for (auto ItP = Poses.CreateIterator(); ItP; ++ItP) { if (!ItP.Key().IsValid()) { ItP.RemoveCurrent(); } }   // 監査: のけぞり中に消えた機体（割れた分身）の行を掃く
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FEEL] xgear.CCFeel %d（xgear.CCFxSet %d）: のけぞり %d（同じ 1 発の 2 つ目を捨てた %d）・反動 %d・止まり %d（重くない当たりで掛けなかった %d・人が操る手元の機体でない当たりの知らせ %d）｜ 揺れ: 被弾 %d・近くの爆発 %d・自分の重い一撃 %d・ほか %d（軽い被弾を間引いた %d）｜ 姿勢の最大 %.2f°・沈み %.1f cm（上限 %.0f°・%.0f cm）・揺れの最大 %.2f°・強さ %.2f"),
 	       GFeel, GFxSet, NFlinch, NFlinchDup, NRecoil, NStop, NStopLight, NConfirmOther, NShake[0], NShake[1], NShake[2], NShake[3], NShakeGap, MaxDegSeen, MaxSinkSeen, PoseMaxDeg, PoseMaxSinkCm, MaxShakeDeg, GFeelShake);
 	// 合図のフレームの差（音を基準に、いちばん近い相手の合図まで）

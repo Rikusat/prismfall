@@ -1,0 +1,182 @@
+// XGearCCCombatView3 — P1 VFX 第 2 段（docs/78 §5z-9）: スキルと奥の手の「出した瞬間」の効果（xgear.CCFxSet ≥ 2）。
+//   🔴 見えだけ・網に足す物 0: 読むのは、どの機械にも今 届いている物の変わり目だけ
+//      （区画 Fields が増えた・壁とドローンのアクタが現れた・機体の全員向けの欄 AltBits / StatusBits / BeamAlly / BeamFoe が変わった・機体が倒れずに消えた）。
+//   🔴 敵の機体に付く物は、見通しの門（XGearCCVfx::FoeSeen）と透明の門（IsLookGone）を通す。区画・壁は全員に見えている物 = 門は要らない。
+//   🔴 影分身: 出した瞬間の効果は出さない（本物と分身の見分けになる）。消えた瞬間（倒れずにアクタが消えた）だけ出す = 消えた事はもう全員に見えている。
+//   溜め（予備の動き）: 規則が溜めを持つ物（壁の 0.4 秒・レイの 1.5 秒・道の 0.25 秒）は、その間の見えを足す。持たない物は、効果の最初の 80 ms を溜めに使う（規則は変えない）。
+#include "XGearCCCombatView.h"
+#include "XGearCCFx2.h"
+#include "XGearCCVfx.h"
+#include "XGearCCCfg.h"
+#include "XGearCCPawn.h"
+#include "XGearCCMovement.h"
+#include "XGearCCWall.h"
+#include "XGearCCDrone.h"
+#include "XGearCCGameState.h"
+#include "XGearCCTuning.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+
+namespace
+{
+	FVector FloorUnder(UWorld* W, const FVector& P, float UpCm = 80.f, float DownCm = 600.f)
+	{
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult H;
+		if (W->LineTraceSingleByObjectType(H, P + FVector(0.f, 0.f, UpCm), P - FVector(0.f, 0.f, DownCm), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCFx3Floor), false))) { return FVector(H.ImpactPoint); }
+		return P - FVector(0.f, 0.f, 40.f);
+	}
+	const FRotator UpRot(90.f, 0.f, 0.f);   // 面に貼る板・上へ噴く物の向き（効果の前の軸 = 上）
+}
+
+void AXGearCCCombatView::TickFx3(float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); } return; }
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	if (!GS) { return; }
+	const float NowS = GS->Now();
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	using namespace XGearCC;
+
+	// ---- 区画（全員に届く）: 出た瞬間に 1 回 ----
+	for (const FXGearCCField& Fd : GS->Fields)
+	{
+		const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		if (SkFields.Contains(Key)) { continue; }
+		SkFields.Add(Key);
+		if (NowS >= Fd.EndTime) { continue; }
+		const bool bAlly = int32(Fd.Team) == Lt;
+		const FVector P0 = FVector(Fd.Pos);
+		switch (Fd.Kind)
+		{
+		case 1: XGearCCFx2::Skill(W, TEXT("Sk_Heal"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 0); break;
+		case 2: XGearCCFx2::Skill(W, TEXT("Sk_Anchor"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 1); break;
+		case 3: XGearCCFx2::Skill(W, TEXT("Sk_Canopy"), FloorUnder(W, P0) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, 2); break;
+		case 4:
+		{
+			// サテライトレイ = 前触れ（規則の溜め 1.5 秒）→ 着弾。着弾は区画の終わりの時刻に出す
+			XGearCCFx2::Skill(W, TEXT("Sk_Ray_Mark"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 3);
+			FSkRay Ry; Ry.Pos = FloorUnder(W, P0); Ry.End = Fd.EndTime; Ry.bAlly = bAlly;
+			SkRays.Add(Ry);
+			break;
+		}
+		case 5:
+			// 同じ種類 5 = ゲートインパクト（半径 14 m）とジャミングパルス（16 m）= 半径で見分ける（前の見えと同じ決まり）
+			if (FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f)) { XGearCCFx2::Skill(W, TEXT("Sk_Pulse"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 5); }
+			else { XGearCCFx2::Skill(W, TEXT("Sk_Impact"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 4); XGearCCFeel::NearBlast(W, P0, 30.f, 0.6f); }
+			break;
+		case 6: XGearCCFx2::Skill(W, TEXT("Sk_Road"), FloorUnder(W, P0) + FVector(0.f, 0.f, 30.f), FRotator(0.f, Fd.Yaw, 0.f), bAlly, 6); break;
+		default: break;
+		}
+	}
+	if (SkFields.Num() > 1024) { SkFields.Reset(); for (const FXGearCCField& Fd : GS->Fields) { SkFields.Add(HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind))); } }
+	// レイの着弾（重い一撃）
+	for (int32 i = SkRays.Num() - 1; i >= 0; --i)
+	{
+		if (NowS < SkRays[i].End) { continue; }
+		if (NowS < SkRays[i].End + 0.5f)
+		{
+			XGearCCFx2::Skill(W, TEXT("Sk_Ray_Strike"), SkRays[i].Pos + FVector(0.f, 0.f, 6.f), UpRot, SkRays[i].bAlly, 7);
+			XGearCCFeel::NearBlast(W, SkRays[i].Pos, 40.f, 0.9f);
+		}
+		SkRays.RemoveAtSwap(i);
+	}
+
+	// ---- 壁（アクタが現れた瞬間 = 規則の溜め 0.4 秒の頭）----
+	for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+	{
+		AXGearCCWall* Wl = *It;
+		if (SkWalls.Contains(Wl)) { continue; }
+		SkWalls.Add(Wl);
+		if (NowS > Wl->SolidTime + 1.0f) { continue; }   // 途中から見えた壁（遅れて入った）には出さない
+		XGearCCFx2::Skill(W, TEXT("Sk_Wall"), FloorUnder(W, Wl->GetActorLocation()) + FVector(0.f, 0.f, 6.f), FRotator(0.f, Wl->GetActorRotation().Yaw, 0.f), int32(Wl->Team) == Lt, 8);
+	}
+	for (auto It = SkWalls.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } }
+
+	// ---- ドローン（現れた・張り付いた）----
+	for (TActorIterator<AXGearCCDrone> It(W); It; ++It)
+	{
+		AXGearCCDrone* D = *It;
+		bool* Was = SkDrones.Find(D);
+		const bool bAlly = int32(D->Team) == Lt;
+		if (!Was) { SkDrones.Add(D, D->bAttached); XGearCCFx2::Skill(W, TEXT("Sk_Drone"), D->GetActorLocation(), FRotator::ZeroRotator, bAlly, 9); continue; }
+		if (D->bAttached && !*Was) { XGearCCFx2::Skill(W, TEXT("Sk_Drone_Bite"), D->GetActorLocation() - FVector(0.f, 0.f, 120.f), UpRot, bAlly, 10); }
+		*Was = D->bAttached;
+	}
+	for (auto It = SkDrones.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+
+	// ---- 機体の全員向けの欄の変わり目 ----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		FSkSeen* S = SkSeen.Find(P);
+		const bool bFly = P->Move && P->Move->bFlying;
+		if (!S)
+		{
+			FSkSeen N; N.Alt = P->AltBits; N.Status = P->StatusBits; N.bFly = bFly; N.BeamA = P->BeamAlly; N.BeamF = P->BeamFoe; N.LastPos = P->GetActorLocation(); N.Team = P->Team; N.bDown = P->bDead; N.Yaw = P->GetActorRotation().Yaw;
+			SkSeen.Add(P, N);
+			continue;
+		}
+		const bool bAlly = P->Team == Lt;
+		const FVector Pos = P->GetActorLocation();
+		const bool bGone = P->bDead || P->IsLookGone();
+		// 敵の機体に付く物 = 見通しの門（味方と自機はそのまま）
+		auto Seen = [&]() { return bAlly || XGearCCVfx::FoeSeen(W, P, Lt); };
+		const uint8 AltUp = uint8(P->AltBits & ~S->Alt), AltDn = uint8(S->Alt & ~P->AltBits);
+		const uint8 StUp = uint8(P->StatusBits & ~S->Status);
+		if (!P->bDead)
+		{
+			// バリア（AltBits 2）: 張った瞬間 = 前に面が立つ
+			if ((AltUp & 2) && !P->IsLookGone() && Seen())
+			{
+				const float Yb = float(P->AltYaw8) * 360.f / 256.f;
+				XGearCCFx2::Skill(W, TEXT("Sk_Barrier"), Pos + FRotator(0.f, Yb, 0.f).Vector() * (Alt::BarrierAheadM * 100.f) + FVector(0.f, 0.f, 40.f), FRotator(0.f, Yb, 0.f), bAlly, 11);
+			}
+			// 透明（AltBits 1）: 消える瞬間 / 現れる瞬間（敵は、消える前に見えていた時だけ・現れた後に見えている時だけ）
+			if ((AltUp & 1) && (bAlly || S->bSeen)) { XGearCCFx2::Skill(W, TEXT("Sk_Cloak"), Pos + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, bAlly, 12); }
+			if ((AltDn & 1) && Seen()) { XGearCCFx2::Skill(W, TEXT("Sk_Cloak"), Pos + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, bAlly, 12); }
+			if (!bGone)
+			{
+				// 状態が付いた瞬間（当てられた側の機体に）: 1 麻痺 / 4 封印 / 8 破甲。色 = 付けた側のチーム（= 当てられた機体の相手）
+				if (StUp != 0 && Seen())
+				{
+					if (StUp & 8) { XGearCCFx2::Skill(W, TEXT("Sk_Break"), Pos + FVector(0.f, 0.f, 40.f), FRotator::ZeroRotator, !bAlly, 13); }
+					if (StUp & 1) { XGearCCFx2::Skill(W, TEXT("Sk_Stun"), Pos + FVector(0.f, 0.f, 50.f), FRotator::ZeroRotator, !bAlly, 14); }
+					if (StUp & 4) { XGearCCFx2::Skill(W, TEXT("Sk_Seal"), Pos + FVector(0.f, 0.f, 50.f), FRotator::ZeroRotator, !bAlly, 15); }
+				}
+				// ビームの出し始め（リペア / スタン）
+				if (P->BeamAlly && S->BeamA.Get() != P->BeamAlly && Seen()) { XGearCCFx2::Skill(W, TEXT("Sk_Beam"), Pos + FVector(0.f, 0.f, 50.f), (P->BeamAlly->GetActorLocation() - Pos).Rotation(), bAlly, 16); }
+				if (P->BeamFoe && S->BeamF.Get() != P->BeamFoe && Seen()) { XGearCCFx2::Skill(W, TEXT("Sk_Beam"), Pos + FVector(0.f, 0.f, 50.f), (P->BeamFoe->GetActorLocation() - Pos).Rotation(), bAlly, 16); }
+				// 飛行: 離陸 / 着地
+				if (bFly != S->bFly && Seen()) { XGearCCFx2::Skill(W, bFly ? TEXT("Sk_Fly_Up") : TEXT("Sk_Fly_Land"), FloorUnder(W, Pos, 80.f, 2400.f) + FVector(0.f, 0.f, 6.f), UpRot, bAlly, bFly ? 17 : 18); }
+				// ブレードラッシュ: 位置の差の速さから読む（前の見えと同じ決まり = 0.12 秒の窓で 45 m/s を越えた）
+				S->DashWin += Dt;
+				if (S->DashWin >= 0.12f)
+				{
+					const float Sp = float(FVector::Dist2D(Pos, S->DashFrom)) / FMath::Max(S->DashWin, 0.01f) / 100.f;
+					if (Sp > 45.f && NowS - S->DashAt > 0.6f && Seen())
+					{
+						S->DashAt = NowS;
+						const FVector Dir = (Pos - S->DashFrom).GetSafeNormal2D();
+						XGearCCFx2::Skill(W, TEXT("Sk_Dash"), FloorUnder(W, S->DashFrom) + FVector(0.f, 0.f, 40.f), Dir.Rotation(), bAlly, 19);
+					}
+					S->DashWin = 0.f; S->DashFrom = Pos;
+				}
+			}
+		}
+		// 見えていたか（消えた瞬間の効果の門）= 0.2 秒ごと（毎フレーム 見通しの線を引かない）
+		S->SeenT += Dt;
+		if (S->SeenT >= 0.2f) { S->SeenT = 0.f; S->bSeen = !bGone && (bAlly || XGearCCVfx::FoeSeen(W, P, Lt)); }
+		S->Alt = P->AltBits; S->Status = P->StatusBits; S->bFly = bFly; S->BeamA = P->BeamAlly; S->BeamF = P->BeamFoe; S->LastPos = Pos; S->Team = P->Team; S->bDown = P->bDead; S->Yaw = P->GetActorRotation().Yaw;
+	}
+	// 倒れずに消えた機体（影分身が割れた・人が抜けた）= 消えた所に割れる効果。消えた事は全員に見えている = 見分けにならない
+	for (auto It = SkSeen.CreateIterator(); It; ++It)
+	{
+		if (It.Key().IsValid()) { continue; }
+		const FSkSeen& S = It.Value();
+		if (!S.bDown && S.bSeen) { XGearCCFx2::Skill(W, TEXT("Sk_Pop"), S.LastPos + FVector(0.f, 0.f, 30.f), FRotator(0.f, S.Yaw, 0.f), S.Team == Lt, 20); }
+		It.RemoveCurrent();
+	}
+}

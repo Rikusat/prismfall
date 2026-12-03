@@ -20,6 +20,11 @@ static int32 GXGearCCSeenBits = 2;
 static FAutoConsoleVariableRef CVarXGearCCSeenBits(TEXT("xgear.CCSeenBits"), GXGearCCSeenBits,
 	TEXT("CC β P2（サーバー）: 自分が見られている = NetSkill.SeenBits（持ち主だけ）を配る。0 = 配らない / 1 = 印（スキャン・影分身を撃った）とドローン（前の既定）/ 2 = ドローンだけ（既定・Ric 2026-11-24 = 漏れ 0）"), ECVF_Cheat);
 static bool XGearCCSeenBitsOn() { return GXGearCCSeenBits != 0; }
+// P1 VFX 第 2 段（docs/78 §5z-9）: スキルの当たりの知らせ（持ち主へ・今在る ClientHit）。0 = 前（スキルの当たりに印と数字が出ない）
+static int32 GXGearCCSkillHitMsg = 1;
+static FAutoConsoleVariableRef CVarXGearCCSkillHitMsg(TEXT("xgear.CCSkillHitMsg"), GXGearCCSkillHitMsg,
+	TEXT("CC スキル（ブレードラッシュ・ゲートインパクト・ドローン・サテライトレイ）の当たりを、撃った持ち主へ知らせる（1 = 既定・0 = 前 = 知らせない）。サーバーが読む"));
+static bool XGearCCSkillHitMsg() { return GXGearCCSkillHitMsg != 0; }
 static bool XGearCCSeenMarkOn() { return GXGearCCSeenBits == 1; }   // 印のビット（1）を配るのは「両方」の時だけ
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
@@ -463,6 +468,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			K.DashHit.Add(E);
 			++DashHits;
 			const float Dm = ApplyDamage(E, Skill::DashDamage, P, TEXT("ブレードラッシュ"));
+			if (Dm > 0.f && XGearCCSkillHitMsg()) { P->ClientHit(E, Dm, E->bDead); }   // P1 VFX 第 2 段: スキルの当たりにも印と数字（主射撃と同じ知らせ・撃った持ち主だけ）
 			if (!IsValid(E) || E->IsActorBeingDestroyed()) { continue; }   // 影分身は割れた
 			const float Side = (Dd.X * To.Y - Dd.Y * To.X) >= 0.f ? 1.f : -1.f;   // 相手が進む向きの左 = 左へ押す
 			if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（CanHarm を通った味方 = 陰性対照のときだけ）
@@ -498,7 +504,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			const FVector To = E->GetActorLocation() - Here;
 			if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::ImpactRM * 100.f) { continue; }
 			if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（陰性対照のときだけ）
-			ApplyDamage(E, Skill::ImpactDamage, P, TEXT("ゲートインパクト"));
+			{ const float DmI = ApplyDamage(E, Skill::ImpactDamage, P, TEXT("ゲートインパクト")); if (DmI > 0.f && XGearCCSkillHitMsg()) { P->ClientHit(E, DmI, E->bDead); } }
 			if (IsValid(E) && !E->IsActorBeingDestroyed() && !E->bDead) { E->Move->AddPush(FVector2D(To.X, To.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
 			++N; ++ImpactHits;
 		}
@@ -1118,7 +1124,15 @@ void UXGearCCRules::TickDrones(float Dt)
 			D->SetActorLocation(Tg->GetActorLocation() + FVector(0.f, 0.f, 200.f));
 			if (!Tg->bIsDecoy) { if (AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(int32(D->Team), 0, 1)].Get()) { Ts->ServerMark(Tg, Now() + 0.5f, false); } }   // 🔴 監査 C-11: 分身には印を付けない（割るだけ）
 			SetHitSource(D->GetActorLocation());   // 🔴 監査 段 6 b C-4: 当たりの源 = ドローン
-			ApplyDamage(Tg, Skill::DroneDps * Dt, D->Owner0.Get(), TEXT("ドローン"));
+			{
+				const float DmD = ApplyDamage(Tg, Skill::DroneDps * Dt, D->Owner0.Get(), TEXT("ドローン"));
+				D->HitAcc += DmD; D->HitAccT += Dt;
+				if (D->HitAccT >= 0.5f)
+				{
+					if (D->HitAcc > 0.f && XGearCCSkillHitMsg()) { if (AXGearCCPawn* OwD = D->Owner0.Get()) { OwD->ClientHit(Tg, D->HitAcc, Tg->bDead); } }
+					D->HitAcc = 0.f; D->HitAccT = 0.f;
+				}
+			}
 			if (D->AttachT >= Skill::DroneAttachSec) { End = TEXT("張り付きの終わり"); }
 		}
 		if (End)
@@ -1801,6 +1815,7 @@ void UXGearCCRules::TickSkills(float Dt)
 					const float Dm = ApplyDamage(T2, Skill::RayDamage * FMath::Lerp(1.f, Skill::RayEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("サテライトレイ"));
 					if (Dm > 0.f)
 					{
+						if (Ow && XGearCCSkillHitMsg()) { Ow->ClientHit(T2, Dm, T2->bDead); }   // P1 VFX 第 2 段
 						++NHit; ++RayHits;
 						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイが当たった %s（中心から %.2f m・%.1f）"), MatchT(), *T2->GetName(), D2, Dm);
 					}

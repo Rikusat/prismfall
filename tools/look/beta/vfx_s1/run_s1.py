@@ -28,6 +28,8 @@ LOOKS = {
     "ol0": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 0",
     "ol1": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 1",
     "ol2": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCOutline 2",
+    "s2": "xgear.CCFxSet 2|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "s2neg": "xgear.CCFxSet 2|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
@@ -90,6 +92,19 @@ SETS["crit2"] = [("zm", D + "shot:1:foe", 0.02, "", 7, 2, "90", 12), ("zx", D + 
 # 動かない場面（輪郭の 3 つの形を同じ瞬間で比べる・重さの A-B-A）: 何も起こさずに 1 枚
 SETS["still"] = [("st", "xgear.CCFxNeg 0", 0.50)]
 SETS["pmz"] = [("pm", D + "probe:=Muzzle_Heavy", 0.0, "", 6, 1), ("po", D + "probe:=MuzzleO_Heavy", 0.0, "", 6, 1), ("pw", D + "probe:=MuzzleW_Heavy", 0.0, "", 6, 1), ("pk", D + "probe:=Kill_Charge", 0.0, "", 6, 1)]
+# 第 2 段（スキルと奥の手）: (名前, 命令, 最初の 1 枚までの秒, 待つ状態の命令, 枚数, 余分に待つフレーム, 空の時刻, 距離 m)。
+#   名前の 1 字目 = ロール（a アサルト / d ディフェンダー / s サポート / o オペレーター / j ジャマー）・2 字目 = 鍵（q / e / f / a = 右クリック）・x = 自分の視点。
+#   foeskill = 敵のダミーが使う（相手の視点で読めるか）/ skill = 自機が使う。
+SETS["sk"] = [("aq", D + "foeskill:q:0", 0.03, "", 12, 4, "90", 16), ("af", D + "foeskill:f:0", 0.03, "", 14, 4, "90", 12), ("ax", D + "skill:f:0", 0.03, "", 14, 4, "90", 12),
+              ("ae", D + "foeskill:e:0|" + D + "foefire:0:me:0.5", 0.10, "", 12, 4, "90", 9),
+              ("dq", D + "foeskill:q:1", 0.03, "", 16, 8, "90", 16), ("dx", D + "skill:q:1", 0.03, "", 16, 8, "90", 12), ("de", D + "skill:e:1", 0.03, "", 12, 5, "90", 12),
+              ("df", D + "foeskill:f:1", 0.03, "", 12, 5, "90", 12), ("da", D + "foeskill:alt:1:1.5", 0.03, "", 10, 3, "90", 9),
+              ("sq", D + "skill:q:2:1.0", 0.03, "", 10, 4, "90", 12), ("se", D + "foeskill:e:2:1.4", 0.30, "", 14, 8, "90", 9), ("sf", D + "skill:f:2", 0.03, "", 12, 5, "90", 12),
+              ("sa", D + "skill:alt:2", 0.03, "", 12, 5, "90", 12),
+              ("oq", D + "skill:q:3", 0.03, "", 12, 6, "90", 12), ("oe", D + "foeskill:e:3", 0.03, "", 14, 10, "90", 12), ("of", D + "foeskill:f:3", 0.60, "", 18, 8, "90", 12),
+              ("oa", D + "foeskill:alt:3:2.0", 0.03, "", 14, 10, "90", 12),
+              ("jq", D + "foeskill:q:4", 0.03, "", 10, 4, "90", 9), ("je", D + "foeskill:e:4", 0.03, "", 12, 5, "90", 12), ("jf", D + "foeskill:f:4", 0.03, "", 12, 6, "90", 9),
+              ("ja", D + "foeskill:alt:4:1.2", 0.03, "", 14, 10, "90", 9)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

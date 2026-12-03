@@ -24,6 +24,7 @@ public:
 	TWeakObjectPtr<AXGearCCPawn> Owner0, Target;
 	float HP = 150.f;
 	float ChaseT = 0.f, AttachT = 0.f;
+	float HitAcc = 0.f, HitAccT = 0.f;   // P1 VFX 第 2 段: 当たりの知らせ（持ち主へ）を 0.5 秒ごとにまとめて送る（サーバーだけ・複製しない）
 
 	UPROPERTY() TObjectPtr<USphereComponent> Ball;
 };
