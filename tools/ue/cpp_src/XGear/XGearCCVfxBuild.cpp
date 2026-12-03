@@ -25,6 +25,10 @@
 #include "AssetCompilingManager.h"   // p236d: 資産のコンパイルを流し切る
 #include "RenderingThread.h"          // p236d: 描画の命令を流し切る
 #include "XGearCCTuning.h"             // p236: ロールの表
+#include "NiagaraScriptSource.h"       // P1 VFX 第 1 段: 雛形の部品（大きさ・色を年齢で変える）を切る
+#include "NiagaraGraph.h"
+#include "NiagaraNodeFunctionCall.h"
+#include "ViewModels/Stack/NiagaraStackGraphUtilities.h"
 
 namespace
 {
@@ -111,7 +115,7 @@ namespace
 	FOv OI(const TCHAR* K, int32 A) { FOv O; O.Key = K; O.Type = 1; O.A = float(A); return O; }
 	FOv O2(const TCHAR* K, float A, float B) { FOv O; O.Key = K; O.Type = 2; O.A = A; O.B = B; return O; }
 	FOv O3(const TCHAR* K, float A, float B, float C) { FOv O; O.Key = K; O.Type = 3; O.A = A; O.B = B; O.C = C; return O; }
-	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; FString Mesh; int32 Face = 0; FVector MeshScale = FVector::ZeroVector; bool bLocal = false; };   // Face 1 = 面に沿う板（決まった向き）・MeshScale ≠ 0 = メッシュの粒の倍率（P1 VFX 第 1 段）
+	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; FString Mesh; int32 Face = 0; FVector MeshScale = FVector::ZeroVector; bool bLocal = false; TArray<FString> Off; };   // Off = 切る部品の名前（雛形の「年齢で縮む・薄れる」を外す = 動きは材の中で持つ）   // Face 1 = 面に沿う板（決まった向き）・MeshScale ≠ 0 = メッシュの粒の倍率（P1 VFX 第 1 段）
 	FString GXgDir = TEXT("/Game/XGear/VFX/"), GXgSysPre = TEXT("NS_CC_"), GXgMatPre = TEXT("M_CC_Vfx_");   // P1 VFX 第 1 段: 第 2 の表（BuildSet2）の間だけ /Game/XGear/VFX2・NS_X1_・M_X1_   // Mesh = メッシュの粒の形（空 = SM_CC_VfxShard）   // PivotV ≥ 0 = 粒の絵の軸（長さの向きの 0〜1）= 弾の筋を粒の後ろへ伸ばす
 	struct FSysDef { FString Name; TArray<FEm> Ems; bool bNeutral = false; FLinearColor Col = FLinearColor::White; };   // bNeutral = チームの色を掛けない（粒の色 Col を書く）
 
@@ -329,6 +333,30 @@ namespace
 				Dt->bLocalSpace = false;
 			}
 			if (E.bLocal) { Dt->bLocalSpace = true; }   // P1 VFX 第 1 段: 砲口の光 = 撃った機体と一緒に動く
+			if (E.Off.Num() > 0)
+			{
+				// 雛形の部品を切る（下見 c2: 雛形は板を年齢で縮めていた = 閃光が小さく・等速に縮んだ）。名前は雛形ごとに 1 回ログへ出す
+				int32 NOff = 0;
+				FString Names;
+				if (UNiagaraScriptSource* Src = Cast<UNiagaraScriptSource>(Dt->GraphSource))
+				{
+					if (Src->NodeGraph)
+					{
+						TArray<UNiagaraNodeFunctionCall*> Fns;
+						Src->NodeGraph->GetNodesOfClass<UNiagaraNodeFunctionCall>(Fns);
+						for (UNiagaraNodeFunctionCall* Fn : Fns)
+						{
+							if (!Fn) { continue; }
+							const FString Nm = Fn->GetFunctionName();
+							Names += TEXT(" ") + Nm;
+							if (E.Off.Contains(Nm)) { FNiagaraStackGraphUtilities::SetModuleIsEnabled(*Fn, false); ++NOff; }
+						}
+					}
+				}
+				static TSet<FString> Logged;
+				if (!Logged.Contains(E.Template)) { Logged.Add(E.Template); UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] 雛形 %s の部品:%s"), *E.Template, *Names); }
+				if (NOff == 0) { Line = FString::Printf(TEXT("🔴 %s: 切る部品が 1 つも当たらない（%s・在る部品:%s）"), *Name, *E.Template, *Names); return false; }
+			}
 			const FString Pre = TEXT("Constants.") + Hd->GetName().ToString() + TEXT(".");
 			TArray<UNiagaraScript*> Scripts = { Dt->SpawnScriptProps.Script, Dt->UpdateScriptProps.Script, Dt->EmitterSpawnScriptProps.Script, Dt->EmitterUpdateScriptProps.Script,
 			                                    Sys->GetSystemSpawnScript(), Sys->GetSystemUpdateScript() };
@@ -967,6 +995,7 @@ namespace
 		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f),
 		         OF(TEXT("InitializeParticle.Uniform Sprite Size Min"), S0), OF(TEXT("InitializeParticle.Uniform Sprite Size Max"), S1),
 		         OF(TEXT("ShapeLocation.Sphere Radius"), Rad), O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f) };
+		E.Off = { TEXT("ScaleSpriteSize"), TEXT("ScaleColor") };
 		return X1Stagger(E, Delay, Prob);
 	}
 	// ゆっくり動く板（塵）= 同じ雛形に速さと上向きの力
@@ -979,6 +1008,7 @@ namespace
 	FEm X1Sparks(const TCHAR* Mat, int32 N, float L0, float L1, float V0, float V1, float Cone, float W0, float H0, float W1, float H1, float Gz, float Delay = 0.f)
 	{
 		FEm E = Sparks(N, L0, L1, V0, V1, Cone, W0, H0, W1, H1, Gz); E.Mat = Mat;
+		E.Off = { TEXT("ScaleSpriteSize"), TEXT("ScaleColor") };
 		return X1Stagger(E, Delay);
 	}
 	// 砲口の光の舌（速度に沿う板・砲口から前へ伸びる = 絵の軸を粒の位置に）。速さは向きを決めるためだけ = 大きさは速さで変えない
@@ -992,6 +1022,7 @@ namespace
 		         O2(TEXT("ScaleSpriteSizeBySpeed.Min Scale Factor"), 1.f, 1.f), O2(TEXT("ScaleSpriteSizeBySpeed.Max Scale Factor"), 1.f, 1.f),
 		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("EmitterState.Loop Duration"), Life + 0.05f) };
 		E.PivotV = 1.f;
+		E.Off = { TEXT("ScaleSpriteSize"), TEXT("ScaleColor"), TEXT("ScaleSpriteSizeBySpeed") };
 		return X1Stagger(E, Delay);
 	}
 	// 面に沿う板（メッシュの粒 1 枚・効果の前の軸 = 面の法線）= 光の跡・衝撃の輪・波紋
@@ -999,6 +1030,7 @@ namespace
 	{
 		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = Mat; E.Mesh = TEXT("SM_X1_Quad"); E.MeshScale = FVector(1.0, 1.0, 1.0);
 		E.bLocal = true;   // 部品の座標 = 板の向きが効果の向き（面の法線）に付く（世界の座標だと板が立ったままだった = 下見 p1）
+		E.Off = { TEXT("ScaleMeshSize"), TEXT("ScaleColor"), TEXT("UpdateMeshOrientation") };
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
 		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),
 		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), SizeCm / 100.f), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), SizeCm / 100.f),

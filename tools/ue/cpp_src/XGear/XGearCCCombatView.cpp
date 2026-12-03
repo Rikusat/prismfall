@@ -1167,6 +1167,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			G->SetWorldTransform(Bt);
 			G->SetVisibility(true);
 			FGhost Gh; Gh.Comp = Gi; Gh.T = 0.f; Gh.Scale0 = Bt.GetScale3D();
+			G->SetForceDisableNanite(HoldSec > 0.f);   // 溜めの写し = Nanite を外す（写しの材は Nanite で描けず、既定の材で描かれていた = c2 のログ）。前の版（HoldSec 0）は前のまま
 			if (HoldSec > 0.f) { Gh.Life = HoldSec; Gh.Grow = -0.035f; }   // P1 VFX 第 1 段: 溜め = 白熱した姿が 60 ms 止まり、少し縮む（その後に砕ける）
 			Ghosts.Add(Gh);
 			bGhost = true;

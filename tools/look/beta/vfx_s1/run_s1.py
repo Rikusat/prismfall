@@ -18,12 +18,13 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SHOTS = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chase/-15.5/-165.3/0.05/113.8/-8/88"
 BASE = "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCFxShard 1|xgear.CCFxExpAuto 1|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2"
+# 版の命令は短く（起動の引数の長さの上限 = 状態が 100 を越えると 3 万字に届く）。共通の口（BASE）は A の命令に書く = B の各状態の前に流れる
 LOOKS = {
-    "old": BASE + "|xgear.CCFxSet 0|xgear.CCFxNeg 0",
-    "new": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 63",
-    "neg": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFeel 0",
-    "nofeel": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 0",
-    "nolight": BASE + "|xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 47",
+    "old": "xgear.CCFxSet 0|xgear.CCFxNeg 0|xgear.CCFeel 63",
+    "new": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 63",
+    "neg": "xgear.CCFxSet 1|xgear.CCFxNeg 1|xgear.CCFeel 0",
+    "nofeel": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 0",
+    "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
 
@@ -72,14 +73,14 @@ def main():
         scenes += SETS[s]
     if a.only:
         scenes = [s for s in scenes if any(s[0].startswith(p) for p in a.only.split(","))]
-    A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
+    A = BASE + "|xgear.CCRole 0|xgear.CCVfxRigDistM %s" % a.dist   # 🔴 place は「待つだけ」の状態に書く（場面の状態で置き直すと、機体が 1 m 落ちている間に撃って外れた = c1 の 1 本目）
     B, states = [], ["A:x"]
     prev_kill = True
     for lk in a.looks.split(","):
         lc = LOOKS[lk] + ("|" + a.extra if a.extra else "")
         for name, cmd, t in scenes:
             wait = 6.5 if prev_kill else 2.6
-            B.append("%s|xgear.CCFrameABSettleOnce %.1f" % (lc, wait)); states.append("%s:wait_%s" % (lk, name))
+            B.append("%s|xgear.CCVfxDo place|xgear.CCFrameABSettleOnce %.1f" % (lc, wait)); states.append("%s:wait_%s" % (lk, name))
             prev_kill = "kill" in cmd
             B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (lc, cmd, t)); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
@@ -94,6 +95,8 @@ def main():
     extra = ("xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud %s, xgear.CCSkyT %s, xgear.CCFrameABSettle 1.0, "
              "xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.hud, a.sky, FR, a.frames, A, "||".join(B)))
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
+    print("引数の長さ", len(extra))
+    assert len(extra) < 28000, "起動の引数が長すぎる（場面を分ける）: %d" % len(extra)
     cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
           ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", "0", "--exec-extra", extra]
     with open(os.path.join(a.out, "ready.txt"), "wb") as fh:

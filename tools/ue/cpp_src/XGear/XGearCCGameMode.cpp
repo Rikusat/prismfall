@@ -1606,12 +1606,22 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		if (Sh && !Sh->bDead)
 		{
 			FVector Tp = Sh->GetActorLocation() + Sh->GetActorForwardVector() * (Dm * M2Cm);
-			if (Tg == TEXT("foe") && Foe) { Tp = Foe->GetActorLocation() + Up * 20.f; }
-			else if (Tg == TEXT("ally") && Ally) { Tp = Ally->GetActorLocation() + Up * 20.f; }
-			else if (Tg == TEXT("me")) { Tp = Me->GetActorLocation() + Up * 20.f; }
-			else if (Tg == TEXT("floor")) { Tp = Me->GetActorLocation() + Fw * (Dm * M2Cm) + Rt * 150.f - Up * 400.f; }
+			if (Tg == TEXT("foe") && Foe) { Tp = Foe->GetActorLocation(); }
+			else if (Tg == TEXT("ally") && Ally) { Tp = Ally->GetActorLocation(); }
+			else if (Tg == TEXT("me")) { Tp = Me->GetActorLocation(); }
+			else if (Tg == TEXT("floor"))
+			{
+				// 床の点 = 自機の前 Dm m・右 3 m の真下（c2: 斜め下を狙うと自機のすぐ前の床に当たって、自機の陰に隠れた）
+				const FVector P0 = Me->GetActorLocation() + Fw * (Dm * M2Cm) + Rt * 300.f;
+				FCollisionObjectQueryParams ObjF;
+				ObjF.AddObjectTypesToQuery(ECC_WorldStatic);
+				FHitResult Hf;
+				Tp = GetWorld()->LineTraceSingleByObjectType(Hf, P0 + Up * 200.f, P0 - Up * 900.f, ObjF, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxShotFloor), false)) ? FVector(Hf.ImpactPoint) - Up * 6.f : (P0 - Up * 70.f);
+			}
 			else if (Tg == TEXT("fwd")) { Tp = Me->GetActorLocation() + Fw * 9000.f + Up * 60.f; }
-			const FVector D = (Tp - Sh->GetActorLocation()).GetSafeNormal();
+			// 砲口は船体の中心より上 = 砲口から的への向きで撃つ（c2: 中心からの向きで撃つと、薄い船体の上を通り過ぎた）
+			FVector D = (Tp - Sh->GetActorLocation()).GetSafeNormal();
+			for (int32 It = 0; It < 3; ++It) { D = (Tp - Sh->MuzzleWorld(D)).GetSafeNormal(); }
 			CV->AddShot(Sh, Sh->MuzzleWorld(D), D, Wn);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 武器 %d・的 %s（%.0f m）"), *What, Wn, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f);
 		}
