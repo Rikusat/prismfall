@@ -1105,7 +1105,7 @@ namespace
 		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 4, 0.50f, 0.90f, 250.f, 650.f, 60.f, 0.05f, 0.11f, -2400.f, 0.22f, 0.03f),
 		                           X1Quad(TEXT("MarkStone@N"), 124.f, 0.75f), X1Puff(TEXT("DustStone@N"), 2, 90.f, 150.f, 0.55f, 0.80f, 16.f, 20.f, 70.f, 40.f, 0.03f) });
 		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("BurstH"), 1, 330.f, 380.f, 0.16f, 0.17f), X1Quad(TEXT("RingH"), 470.f, 0.30f, 0.f, 5.f),
-		                           X1Sparks(TEXT("SparkW@N"), 5, 0.18f, 0.36f, 500.f, 1400.f, 80.f, 6.f, 24.f, 10.f, 60.f, -1200.f, 0.02f), X1Sparks(TEXT("Spark"), 7, 0.18f, 0.36f, 600.f, 1600.f, 72.f, 7.f, 26.f, 12.f, 66.f, -900.f, 0.03f),
+		                           X1Sparks(TEXT("SparkW@N"), 16, 0.28f, 0.60f, 900.f, 3000.f, 80.f, 8.f, 36.f, 14.f, 100.f, -700.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.46f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 14, 0.70f, 1.30f, 450.f, 1300.f, 70.f, 0.14f, 0.34f, -2400.f, 0.22f, 0.04f),
 		                           X1Quad(TEXT("MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("DustStone@N"), 3, 180.f, 300.f, 0.80f, 1.20f, 60.f, 40.f, 130.f, 60.f, 0.05f) });
 		Add(TEXT("Hit_Crys_S"),  { X1Card(TEXT("BurstL"), 1, 54.f, 66.f, 0.09f, 0.10f), X1Sparks(TEXT("SparkC@N"), 3, 0.12f, 0.22f, 700.f, 1700.f, 55.f, 5.f, 18.f, 8.f, 40.f, -600.f, 0.02f), X1Quad(TEXT("MarkCrys@N"), 70.f, 0.45f) });
