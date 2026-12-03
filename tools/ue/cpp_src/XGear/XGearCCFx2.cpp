@@ -113,7 +113,7 @@ namespace
 			L->SetUsingAbsoluteLocation(true);
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetCastShadows(false);
-			L->SetIntensityUnits(ELightUnits::Candela);
+			L->SetIntensityUnits(ELightUnits::Candelas);
 			L->bUseInverseSquaredFalloff = true;
 			L->SetSourceRadius(8.f);
 			L->SetVisibility(false);

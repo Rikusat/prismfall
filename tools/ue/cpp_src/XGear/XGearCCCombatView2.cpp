@@ -49,10 +49,10 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	if (!G || Gi < 0) { return; }
 	while (GlowMids.Num() <= Gi) { GlowMids.Add(nullptr); }
 	if (!GlowMids[Gi]) { GlowMids[Gi] = UMaterialInstanceDynamic::Create(GlowMat, this); G->SetForceDisableNanite(true); }
-	UMaterialInstanceDynamic* Mid = GlowMids[Gi];
-	if (!Mid) { return; }
+	UMaterialInstanceDynamic* Gm = GlowMids[Gi];
+	if (!Gm) { return; }
 	G->SetStaticMesh(Victim->Body->GetStaticMesh());
-	for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, Mid); }
+	for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, Gm); }
 	const FTransform Bt = Victim->Body->GetComponentTransform();
 	G->SetWorldTransform(Bt);
 	G->SetVisibility(true);
@@ -61,10 +61,10 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	FGlow Gl;
 	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt]; Gl.Rad = Rad[Wt];
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
-	Mid->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.80f, 0.55f));
-	Mid->SetScalarParameterValue(TEXT("Rad"), Gl.Rad);
-	Mid->SetScalarParameterValue(TEXT("T"), 0.f);
-	Mid->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(HitW.X), float(HitW.Y), float(HitW.Z), 0.f));
+	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.80f, 0.55f));
+	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad);
+	Gm->SetScalarParameterValue(TEXT("T"), 0.f);
+	Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(HitW.X), float(HitW.Y), float(HitW.Z), 0.f));
 	Glows.Add(Gl);
 	++NGlow;
 }
@@ -97,16 +97,16 @@ void AXGearCCCombatView::TickFx2(float Dt)
 	{
 		FGlow& G = Glows[i];
 		UStaticMeshComponent* C = GlowPool.IsValidIndex(G.Comp) ? GlowPool[G.Comp].Get() : nullptr;
-		UMaterialInstanceDynamic* Mid = GlowMids.IsValidIndex(G.Comp) ? GlowMids[G.Comp].Get() : nullptr;
+		UMaterialInstanceDynamic* Gm = GlowMids.IsValidIndex(G.Comp) ? GlowMids[G.Comp].Get() : nullptr;
 		const AXGearCCPawn* P = G.P.Get();
-		const bool bGone = !C || !Mid || !P || !P->Body || P->bDead || P->IsLookGone();
+		const bool bGone = !C || !Gm || !P || !P->Body || P->bDead || P->IsLookGone();
 		if (!bGone && !XGearCCFeel::Stopped(P)) { G.T += Dt; }
 		if (bGone || G.T >= G.Dur) { if (C) { C->SetVisibility(false); } Glows.RemoveAtSwap(i); continue; }
 		const FTransform Bt = P->Body->GetComponentTransform();
 		C->SetWorldTransform(Bt);
 		const FVector Hw = Bt.TransformPosition(G.HitLocal);
-		Mid->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(Hw.X), float(Hw.Y), float(Hw.Z), 0.f));
-		Mid->SetScalarParameterValue(TEXT("T"), FMath::Clamp(G.T / FMath::Max(G.Dur, 0.01f), 0.f, 1.f));
+		Gm->SetVectorParameterValue(TEXT("Hit"), FLinearColor(float(Hw.X), float(Hw.Y), float(Hw.Z), 0.f));
+		Gm->SetScalarParameterValue(TEXT("T"), FMath::Clamp(G.T / FMath::Max(G.Dur, 0.01f), 0.f, 1.f));
 	}
 	const float Now = W->GetTimeSeconds();
 	if (Now - Fx2LogT >= 10.f)
