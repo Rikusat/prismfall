@@ -31,8 +31,11 @@ namespace
 	float GFeelShake = 1.f;
 	FAutoConsoleVariableRef CVarFeelShake(TEXT("xgear.CCFeelShake"), GFeelShake,
 		TEXT("CC 画面の揺れの強さ 0〜1（0 = 揺れない・設定の画面の行）。揺れるのは被弾・近くの爆発・自分の重い一撃だけ（ブーストと移動では揺れない）"));
-	float GLightCd = 380.f;
-	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 380・影なし・同時 4 つまで）"));
+	float GLightCd = 130.f;   // 380 は床に青い光の溜まりが出来た（撮影 c9）→ 130
+	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 130・影なし・同時 4 つまで）"));
+	int32 GFxOver = 0;
+	FAutoConsoleVariableRef CVarFxOver(TEXT("xgear.CCFxOver"), GFxOver,
+		TEXT("CC P1 VFX の物差し: 1 = 予算を外した上の版（着弾は 1 段 重い版を重ねる・撃破は 2 つ重ねる・点光源は全部の機体に 16 個まで・上限なし）。既定 0"), ECVF_Cheat);
 	int32 GFeelNum = 1;
 	FAutoConsoleVariableRef CVarFeelNum(TEXT("xgear.CCFeelNum"), GFeelNum,
 		TEXT("CC 当てた数字の出方（xgear.CCFeel のビット 8 が入の間）: 1 = 既定 = 出る動き 0.12 秒・全体 0.5 秒前後・連射は足し上げ / 2 = 文字どおり = 全体 0.15 秒 / 0 = 前（1.2 秒）"));
@@ -114,7 +117,7 @@ namespace
 		for (FFlashLight& F : Lights) { if (F.L.IsValid() && F.T >= F.Dur) { Slot = &F; break; } }
 		if (!Slot)
 		{
-			if (Lights.Num() >= 4) { ++NLightSkip; return; }   // 同時 4 つまで（docs/96 §2-A）
+			if (Lights.Num() >= (GFxOver != 0 ? 16 : 4)) { ++NLightSkip; return; }   // 同時 4 つまで（docs/96 §2-A）
 			UPointLightComponent* L = NewObject<UPointLightComponent>(CV);
 			L->SetupAttachment(CV->GetRootComponent());
 			L->SetUsingAbsoluteLocation(true);
@@ -186,10 +189,10 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 			Follows.Add(F);
 		}
 	}
-	if (bOwn && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
+	if ((bOwn || GFxOver != 0) && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
 	{
 		static const float K[5] = { 0.7f, 1.6f, 0.5f, 0.8f, 1.0f };
-		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)], 450.f, 0.05f);
+		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 320.f, 0.05f);
 	}
 }
 
@@ -213,12 +216,18 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	const int32 Wt = FMath::Min(Wt0, FMath::Clamp(WeightCap, 0, 2));
 	Surf = FMath::Clamp(Surf, 0, 3);
 	++NSurf[Surf];
-	if (Surf != Hull && Wt < 2 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
+	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
 	if (Surf == Shield && GFxNeg == 0)
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
+	}
+	if (GFxOver != 0 && GFxNeg == 0)
+	{
+		// 予算を外した上の版: 1 段 重い版を少しずらして重ねる + 着弾の光
+		SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[FMath::Min(Wt + 1, 2)]), Team == LocalTeam), Pos + N * 10.f, (N.Rotation() + FRotator(0.f, 0.f, 37.f)), 2);
+		FlashLight(W, Pos + N * 30.f, XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * 4.f, 600.f, 0.09f);
 	}
 	if (Wt0 == 2) { XGearCCFeel::NearBlast(W, Pos, 16.f, 0.55f); }
 }
@@ -235,6 +244,12 @@ void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 Local
 {
 	if (!On(W)) { return; }
 	SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 8.f), FRotator(90.f, 0.f, 0.f), 4);
+	if (GFxOver != 0 && GFxNeg == 0)
+	{
+		SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 60.f), FRotator(90.f, 40.f, 0.f), 4);
+		SpawnAt(W, Load2(TEXT("Break_Wall"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), 4);
+		FlashLight(W, FloorPos + FVector(0.f, 0.f, 120.f), XGearCCCfg::TeamColor(VictimTeam, LocalTeam), GLightCd * 8.f, 1200.f, 0.16f);
+	}
 	XGearCCFeel::NearBlast(W, FloorPos, 22.f, 0.8f);
 }
 

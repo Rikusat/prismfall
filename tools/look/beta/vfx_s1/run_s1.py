@@ -57,8 +57,15 @@ SETS["real"] = seq("rh", D + "fire:1:foe", [0.12, 0.15, 0.19, 0.26, 0.40]) + seq
                + seq("rm", D + "foefire:1:me", [0.10, 0.13, 0.17, 0.24, 0.40]) + seq("rq", D + "foefire:0:me:0.5", [0.15, 0.30, 0.55])
 # 守りの面: 結晶の壁（自機の前 9 m）に撃つ・真ん中の節を割る / 敵のディフェンダーのバリアに撃つ
 SETS["shield"] = seq("sw", D + "wall:9:3|" + D + "shot:0:fwd", [0.10, 0.14, 0.22]) + seq("sh", D + "wall:9:3|" + D + "shot:1:fwd", [0.14, 0.18, 0.28]) \
-                 + seq("sb", D + "wall:9:3|" + D + "breakwall", [0.05, 0.12, 0.25, 0.50, 0.90]) \
+                 + [(n, c, t, D + "wall:9:6") for n, c, t in seq("sb", D + "breakwall", [0.05, 0.12, 0.25, 0.50, 0.90])] \
                  + seq("sr", D + "foeskill:alt:1:2.5|" + D + "shot:0:foe", [0.40, 0.44, 0.52])
+# 守りの面は壁を「待つだけ」の状態で先に立てる（同じ状態で立てて撃つと、パルス砲は壁が固まる前に通り抜けた = c10）
+SETS["shield"] = [(n, c, t, D + "wall:9:6") for n, c, t in seq("sw", D + "shot:0:fwd", [0.08, 0.12, 0.20]) + seq("sh", D + "shot:1:fwd", [0.10, 0.14, 0.24]) + seq("sb", D + "breakwall", [0.05, 0.12, 0.25, 0.50, 0.90])] \
+                 + seq("sr", D + "foeskill:alt:1:2.5|" + D + "shot:0:foe", [0.40, 0.44, 0.52])
+# コマ送り（同じ 1 回の出来事を連写する）: (名前, 命令, 最初の 1 枚までの秒, 待つ状態の命令, 枚数, 1 枚ごとに余分に待つフレーム)。--fixed 120 と一緒に使う
+SETS["strip"] = [("zh", D + "fire:1:foe", 0.04, "", 14, 0), ("zp", D + "fire:0:foe:0.45", 0.04, "", 16, 0), ("zf", D + "shot:1:floor:12", 0.04, "", 14, 0),
+                 ("zk", D + "killfoe", 0.02, "", 18, 5), ("zm", D + "shot:1:foe", 0.0, "", 8, 0), ("zu", D + "foefire:1:me", 0.04, "", 14, 0),
+                 ("zw", D + "shot:1:fwd", 0.04, D + "wall:9:6", 12, 0), ("zb", D + "breakwall", 0.02, D + "wall:9:6", 14, 2)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 
@@ -76,25 +83,31 @@ def main():
     ap.add_argument("--extra", default="")          # どの版にも足す命令（"|" 区切り）
     ap.add_argument("--hud", default="0")
     ap.add_argument("--prime", type=int, default=1)
+    ap.add_argument("--fixed", type=int, default=0)   # 固定の刻み（コマ/秒）= コマ送りの連写で使う（1 フレーム = 1 / N 秒）
     a = ap.parse_args()
     scenes = []
     for s in a.set.split(","):
         scenes += SETS[s]
     if a.only:
-        scenes = [s for s in scenes if any(s[0].startswith(p) for p in a.only.split(","))]
+        scenes = [sc for sc in scenes if any(sc[0].startswith(q) for q in a.only.split(","))]
     A = BASE + "|xgear.CCRole 0|xgear.CCVfxRigDistM %s" % a.dist   # 🔴 place は「待つだけ」の状態に書く（場面の状態で置き直すと、機体が 1 m 落ちている間に撃って外れた = c1 の 1 本目）
     B, states = [], ["A:x"]
+    n_shots = 2 + (2 if a.prime else 0)
     if a.prime:   # 最初に 1 回 倒して起こす（c4・c5: ランの頭では敵の船体に弾が当たらず素通りした・倒して起こした後は当たった = c1〜c3）
         B.append("xgear.CCVfxDo place|xgear.CCFrameABSettleOnce 2.0"); states.append("x:wait_prime0")
         B.append("xgear.CCVfxDo killfoe|xgear.CCVfxDo killally|xgear.CCFrameABSettleOnce 0.5"); states.append("x:wait_prime1")
     prev_kill = True
     for lk in a.looks.split(","):
         lc = LOOKS[lk] + ("|" + a.extra if a.extra else "")
-        for name, cmd, t in scenes:
+        for sc in scenes:
+            name, cmd, t = sc[0], sc[1], sc[2]
+            pre = ("|" + sc[3]) if len(sc) > 3 and sc[3] else ""   # 待つだけの状態で流す命令（壁を先に立てる など）
+            nb, gap = (sc[4], sc[5]) if len(sc) > 5 else (1, 0)
+            n_shots += nb + 1
             wait = 6.5 if prev_kill else 2.6
-            B.append("%s|xgear.CCVfxDo place|xgear.CCFrameABSettleOnce %.1f" % (lc, wait)); states.append("%s:wait_%s" % (lk, name))
+            B.append("%s|xgear.CCVfxDo place%s|xgear.CCFrameABSettleOnce %.1f" % (lc, pre, wait)); states.append("%s:wait_%s" % (lk, name))
             prev_kill = "kill" in cmd
-            B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (lc, cmd, t)); states.append("%s:%s" % (lk, name))
+            B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f%s" % (lc, cmd, t, ("|xgear.CCFrameBurst %d|xgear.CCFrameBurstGap %d" % (nb, gap)) if nb > 1 else "")); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
     if os.path.exists(os.path.join(a.out, "done.txt")):
         os.remove(os.path.join(a.out, "done.txt"))
@@ -102,11 +115,14 @@ def main():
     for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
         os.remove(f)
     nfr = len(a.frames.split(":"))
-    nk = sum(1 for s in scenes if "kill" in s[1]) * len(a.looks.split(","))
-    sec = a.sec or int(70 + nfr * (len(B) * 2.6 + nk * 4.5 + 10))
-    extra = ("xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud %s, xgear.CCSkyT %s, xgear.CCFrameABSettle 1.0, "
-             "xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.hud, a.sky, FR, a.frames, A, "||".join(B)))
+    nk = sum(1 for sc in scenes if "kill" in sc[1]) * len(a.looks.split(","))
+    sec = a.sec or int(70 + nfr * (len(B) * 2.6 + nk * 4.5 + 10 + n_shots * 0.25))
+    extra = ("xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud %s, xgear.CCFrameUi %s, xgear.CCSkyT %s, xgear.CCFrameABSettle 1.0, "
+             "xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.hud, a.hud, a.sky, FR, a.frames, A, "||".join(B)))
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
+    if a.fixed > 0:
+        env.update(XGEAR_FILM="1", XGEAR_FILM_RES="1600x900", XGEAR_FILM_ARGS="-UseFixedTimeStep -FPS=%d" % a.fixed)
+        sec = int(sec * 2.5)   # 固定の刻みは実時間より遅く進む
     print("引数の長さ", len(extra))
     assert len(extra) < 28000, "起動の引数が長すぎる（場面を分ける）: %d" % len(extra)
     cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
@@ -117,7 +133,7 @@ def main():
     for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
         shutil.copy(f, a.out); n += 1
     shutil.copy(r"C:\UE\XGear5\Saved\Logs\XGear5.log", os.path.join(a.out, "XGear5.log"))
-    want = nfr * (len(B) + 2)
+    want = nfr * n_shots
     open(os.path.join(a.out, "done.txt"), "w", encoding="utf-8").write("rc=%d 枚 %d / %d（状態 %d × 框 %d）秒の枠 %d" % (rc, n, want, len(B), nfr, sec))
     print(open(os.path.join(a.out, "done.txt"), encoding="utf-8").read())
     return 0 if n == want else 1

@@ -127,6 +127,14 @@ static FAutoConsoleVariableRef CVarXGearCCVfxRigDistM(TEXT("xgear.CCVfxRigDistM"
 static float GXGearCCFrameABSettleOnce = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCFrameABSettleOnce(TEXT("xgear.CCFrameABSettleOnce"), GXGearCCFrameABSettleOnce,
 	TEXT("CC 框の A/B: その状態だけの、切り替えてから撮るまでの待ち（秒）。状態の命令の中に書く（次の状態へ移ると −1 = xgear.CCFrameABSettle へ戻る）"));
+// P1 VFX（docs/78 §5z-8）: 框の A/B の連写 = その状態で、最初の 1 枚の後に続けて撮る（同じ 1 回の出来事のコマ送り）。固定の刻みのラン（-UseFixedTimeStep）で使う
+static int32 GXGearCCFrameBurst = 1;
+static FAutoConsoleVariableRef CVarXGearCCFrameBurst(TEXT("xgear.CCFrameBurst"), GXGearCCFrameBurst,
+	TEXT("CC 框の A/B: その状態で撮る枚数（既定 1・状態の命令の中に書く・次の状態へ移ると 1 へ戻る）。2 枚目から名前に _kNN が付く"));
+static int32 GXGearCCFrameBurstGap = 0;
+static FAutoConsoleVariableRef CVarXGearCCFrameBurstGap(TEXT("xgear.CCFrameBurstGap"), GXGearCCFrameBurstGap,
+	TEXT("CC 框の A/B の連写: 1 枚ごとに余分に待つフレームの数（既定 0 = 撮れたらすぐ次）"));
+static int32 GXgBurstIdx = 0, GXgBurstWait = 0;
 static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCVfxDo(TEXT("xgear.CCVfxDo"),
 	TEXT("CC docs/93 P1 の撮るリグ: place（敵と味方の機体を自機の前に置く・起こす）/ killfoe / killally（製品の道で倒す）/ volley / volleyfoe（製品の道で主射撃 5 種を 1 発ずつ）"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
@@ -1735,6 +1743,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 void AXGearCCGameMode::RunAbCmds(bool bA, int32 BState)
 {
 	GXGearCCFrameABSettleOnce = -1.f;   // docs/93 P1: 状態ごとの待ちは、その状態の命令が書く
+	GXGearCCFrameBurst = 1; GXGearCCFrameBurstGap = 0; GXgBurstIdx = 0; GXgBurstWait = 0;
 	// C-2N-B: B は || で複数の状態（A → B1 → B2 … → A2）。B の各状態の前に A を流す = 状態どうしが混ざらない（切り分けは 1 つずつ）
 	TArray<FString> States;
 	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
@@ -3632,6 +3641,17 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 		{
 			if (FScreenshotRequest::IsScreenshotRequested()) { return; }
 			if (++ShotPendingFrames < 2) { return; }
+			if (bAB && FrameAbIdx > 0 && GXgBurstIdx + 1 < GXGearCCFrameBurst)
+			{
+				// 連写: 状態を進めずに次の 1 枚（余分に待つフレームの後）
+				if (GXgBurstWait < GXGearCCFrameBurstGap) { ++GXgBurstWait; return; }
+				GXgBurstWait = 0; ++GXgBurstIdx;
+				ShotPendingFrames = 0;
+				const FString BFile = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/XGearAuto/frame_%02d_%s%s_k%02d.png"), FrameIdx, *F.Name, *AbSfx, GXgBurstIdx);
+				FScreenshotRequest::RequestScreenshot(BFile, /*bInShowUI=*/(GXGearCCFrameUi != 0), /*bAddFilenameSuffix=*/false);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-BURST] %s%s k=%d ｜ 状態の命令から %.4f 秒（世界の時刻 %.4f）"), *F.Name, *AbSfx, GXgBurstIdx, RigT, GetWorld()->GetTimeSeconds());
+				return;
+			}
 			ShotPendingFrames = -1;
 			if (bAB && FrameAbIdx < NB + 1)
 			{
@@ -3658,6 +3678,7 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 			const FString File = FPaths::ProjectSavedDir()
 				/ FString::Printf(TEXT("Screenshots/XGearAuto/frame_%02d_%s%s.png"), FrameIdx, *F.Name, bAB ? *AbSfx : TEXT(""));
 			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/(GXGearCCFrameUi != 0), /*bAddFilenameSuffix=*/false);
+			if (bAB && GXGearCCFrameBurst > 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-BURST] %s%s k=0 ｜ 状態の命令から %.4f 秒（世界の時刻 %.4f）"), *F.Name, *AbSfx, RigT, GetWorld()->GetTimeSeconds()); }
 			XGearPerf::NoteArtifact(TEXT("框の撮影"), 0.8f);
 			int32 VX = 0, VY = 0;
 			PC->GetViewportSize(VX, VY);
