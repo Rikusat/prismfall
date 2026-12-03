@@ -1,0 +1,515 @@
+#include "XGearCCFx2.h"
+#include "XGearCCVfx.h"
+#include "XGearCCCfg.h"
+#include "XGearCCPawn.h"
+#include "XGearCCWall.h"
+#include "XGearCCCombatView.h"
+#include "XGearCCTuning.h"
+#include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
+
+namespace
+{
+	int32 GFxSet = 1;
+	FAutoConsoleVariableRef CVarFxSet(TEXT("xgear.CCFxSet"), GFxSet,
+		TEXT("CC P1 VFX（docs/78 §5z-9）: 効果の版。0 = 前の VFX のまま（手触りなし）/ 1 = 第 1 段まで（戦いの芯）/ 2 = 第 2 段まで（スキル）/ 3 = 全部（場）"));
+	int32 GFxNeg = 0;
+	FAutoConsoleVariableRef CVarFxNeg(TEXT("xgear.CCFxNeg"), GFxNeg,
+		TEXT("CC P1 VFX の物差し: 1 = わざと崩した版（主の層だけ・緩急を等速に）。既定 0"), ECVF_Cheat);
+	int32 GFeel = 63;
+	FAutoConsoleVariableRef CVarFeel(TEXT("xgear.CCFeel"), GFeel,
+		TEXT("CC 手触り（見えだけ・xgear.CCFxSet ≥ 1 の間）: ビット 1 のけぞりと沈み / 2 重い一撃の止まり / 4 画面の揺れ / 8 数字の新しい出方 / 16 自分の弾の点光源 / 32 撃った反動。既定 63・0 = 全部切"));
+	float GFeelShake = 1.f;
+	FAutoConsoleVariableRef CVarFeelShake(TEXT("xgear.CCFeelShake"), GFeelShake,
+		TEXT("CC 画面の揺れの強さ 0〜1（0 = 揺れない・設定の画面の行）。揺れるのは被弾・近くの爆発・自分の重い一撃だけ（ブーストと移動では揺れない）"));
+	float GLightCd = 380.f;
+	FAutoConsoleVariableRef CVarLightCd(TEXT("xgear.CCFxLightCd"), GLightCd, TEXT("CC 自分の弾の点光源の強さ（カンデラ・既定 380・影なし・同時 4 つまで）"));
+	int32 GMaxLive2 = 96;
+	FAutoConsoleVariableRef CVarMaxLive2(TEXT("xgear.CCFx2MaxLive"), GMaxLive2, TEXT("CC 新しい効果: 同時に生きている部品の上限（越えたら小さい当たりから出さない・既定 96）"));
+
+	int32 NSp[5] = { 0, 0, 0, 0, 0 };   // 砲口・弾・着弾・波紋・撃破
+	int32 NNull2 = 0, NCap2 = 0, NMiss2 = 0, NLight = 0, NLightSkip = 0;
+	int32 NSurf[4] = { 0, 0, 0, 0 };
+	int32 NNoCls = 0;
+	TMap<FString, int32> ClsCount;
+	TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Cache2;
+	TSet<FString> Missing2;
+	float LastLog2 = -99.f;
+	int32 LinPushed = -1;
+
+	UNiagaraSystem* Load2(const TCHAR* Name, bool bAlly)
+	{
+		const FString Key = FString::Printf(TEXT("NS_X1_%s%s_%s"), Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""), bAlly ? TEXT("A") : TEXT("F"));
+		if (const TWeakObjectPtr<UNiagaraSystem>* F = Cache2.Find(Key)) { if (F->IsValid()) { return F->Get(); } }
+		UNiagaraSystem* S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!S && GFxNeg != 0)
+		{
+			// 崩した版が無い効果（層が 1 つだけ）= そのままの版
+			const FString Key0 = FString::Printf(TEXT("NS_X1_%s_%s"), Name, bAlly ? TEXT("A") : TEXT("F"));
+			S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *Key0, *Key0), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		if (!S)
+		{
+			if (!Missing2.Contains(Key)) { Missing2.Add(Key); ++NMiss2; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 効果の資産が無い: %s（tools/ue/30_build_cc_vfx2.py が作る）"), *Key); }
+			return nullptr;
+		}
+		S->AddToRoot();
+		Cache2.Add(Key, S);
+		return S;
+	}
+
+	int32 Live2(const UWorld* W)
+	{
+		static uint64 Frame = 0; static int32 Cached = 0; static TWeakObjectPtr<const UWorld> Wc;
+		if (Frame == GFrameCounter && Wc.Get() == W) { return Cached; }
+		Frame = GFrameCounter; Wc = W;
+		int32 N = 0;
+		for (TObjectIterator<UNiagaraComponent> It; It; ++It) { if (It->GetWorld() == W && It->IsActive()) { ++N; } }
+		Cached = N;
+		return N;
+	}
+
+	UNiagaraComponent* SpawnAt(UWorld* W, UNiagaraSystem* S, const FVector& Pos, const FRotator& Rot, int32 Kind)
+	{
+		if (!S) { return nullptr; }
+		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Rot, FVector(1.f), /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true);
+		if (!C) { ++NNull2; return nullptr; }
+		++NSp[FMath::Clamp(Kind, 0, 4)];
+		return C;
+	}
+
+	const TCHAR* WKey(int32 Weapon)
+	{
+		static const TCHAR* K[5] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
+		return K[FMath::Clamp(Weapon, 0, 4)];
+	}
+
+	// ---- 自分の弾の点光源（同時 4 つ・影なし・0.045 秒で消える）----
+	struct FFlashLight { TWeakObjectPtr<UPointLightComponent> L; float T = 1.f, Dur = 0.045f, Cd = 0.f; };
+	TArray<FFlashLight> Lights;
+	TWeakObjectPtr<UWorld> LightsWorld;
+
+	void FlashLight(UWorld* W, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm, float Dur)
+	{
+		if (LightsWorld.Get() != W) { Lights.Reset(); LightsWorld = W; }
+		AXGearCCCombatView* CV = AXGearCCCombatView::Get(W);
+		if (!CV) { return; }
+		FFlashLight* Slot = nullptr;
+		for (FFlashLight& F : Lights) { if (F.L.IsValid() && F.T >= F.Dur) { Slot = &F; break; } }
+		if (!Slot)
+		{
+			if (Lights.Num() >= 4) { ++NLightSkip; return; }   // 同時 4 つまで（docs/96 §2-A）
+			UPointLightComponent* L = NewObject<UPointLightComponent>(CV);
+			L->SetupAttachment(CV->GetRootComponent());
+			L->SetUsingAbsoluteLocation(true);
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetCastShadows(false);
+			L->SetIntensityUnits(ELightUnits::Candela);
+			L->bUseInverseSquaredFalloff = true;
+			L->SetSourceRadius(8.f);
+			L->SetVisibility(false);
+			L->RegisterComponent();
+			FFlashLight Nf; Nf.L = L;
+			Slot = &Lights[Lights.Add(Nf)];
+		}
+		UPointLightComponent* L = Slot->L.Get();
+		L->SetWorldLocation(Pos);
+		L->SetLightColor(Col);
+		L->SetAttenuationRadius(RadiusCm);
+		L->SetIntensity(Cd);
+		L->SetVisibility(true);
+		Slot->T = 0.f; Slot->Dur = Dur; Slot->Cd = Cd;
+		++NLight;
+	}
+}
+
+namespace XGearCCFx2
+{
+int32 Set() { return GFxSet; }
+bool Neg() { return GFxNeg != 0; }
+bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
+int32 Weight(int32 Weapon) { static const int32 Wt[5] = { 1, 2, 0, 1, 0 }; return Wt[FMath::Clamp(Weapon, 0, 4)]; }
+
+int32 SurfaceOf(const FHitResult& H)
+{
+	const AActor* A = H.GetActor();
+	if (!A) { return Stone; }
+	if (Cast<AXGearCCPawn>(A)) { return Hull; }
+	if (Cast<AXGearCCWall>(A)) { return Shield; }
+	static TMap<TWeakObjectPtr<const AActor>, uint8> SurfCache;
+	if (const uint8* F = SurfCache.Find(A)) { return int32(*F); }
+	FString Cls;
+	for (const FName& T : A->Tags) { const FString S = T.ToString(); if (S.StartsWith(TEXT("CCK_CLS_"))) { Cls = S.RightChop(8); break; } }
+	if (Cls.IsEmpty()) { ++NNoCls; } else { ClsCount.FindOrAdd(Cls) += 1; }
+	const int32 Surf = (Cls.Contains(TEXT("CRYS")) || Cls == TEXT("CORE") || Cls.Contains(TEXT("SUBTREE")) || Cls.Contains(TEXT("GEM")) || Cls.Contains(TEXT("GLOW"))) ? Crystal : Stone;
+	if (SurfCache.Num() > 4096) { SurfCache.Reset(); }
+	SurfCache.Add(A, uint8(Surf));
+	return Surf;
+}
+
+void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, bool bOwn)
+{
+	if (!On(W)) { return; }
+	bool bNear = false;
+	if (const APlayerController* PC = W->GetFirstPlayerController())
+	{
+		FVector Cp; FRotator Cr; PC->GetPlayerViewPoint(Cp, Cr);
+		bNear = FVector::DistSquared(Cp, Pos) < FMath::Square(1200.0);
+	}
+	UNiagaraSystem* S = Load2(*FString::Printf(TEXT("%s_%s"), bNear ? TEXT("MuzzleO") : TEXT("Muzzle"), WKey(Weapon)), Team == LocalTeam);
+	if (S)
+	{
+		// 撃った機体に付ける（粒は機体と一緒に動く = 速く走っていても砲口から離れない）
+		USceneComponent* At = (Shooter && Shooter->GetRootComponent()) ? Shooter->GetRootComponent() : nullptr;
+		UNiagaraComponent* C = At
+			? UNiagaraFunctionLibrary::SpawnSystemAttached(S, At, NAME_None, Pos, Dir.Rotation(), EAttachLocation::KeepWorldPosition, /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true)
+			: UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), true, true, ENCPoolMethod::AutoRelease, true);
+		if (C) { ++NSp[0]; } else { ++NNull2; }
+	}
+	if (bOwn && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
+	{
+		static const float K[5] = { 0.7f, 1.6f, 0.5f, 0.8f, 1.0f };
+		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)], 450.f, 0.05f);
+	}
+}
+
+UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
+{
+	if (!On(W)) { return nullptr; }
+	UNiagaraSystem* S = Load2(*FString::Printf(TEXT("Tracer_%s"), WKey(Weapon)), Team == LocalTeam);
+	if (!S) { return nullptr; }
+	UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), /*bAutoDestroy=*/false, /*bAutoActivate=*/true, ENCPoolMethod::ManualRelease, /*bPreCullCheck=*/true);
+	if (!C) { ++NNull2; return nullptr; }
+	++NSp[1];
+	return C;
+}
+
+void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam)
+{
+	if (!On(W)) { return; }
+	static const TCHAR* SurfK[4] = { TEXT("Stone"), TEXT("Crys"), TEXT("Hull"), TEXT("Shield") };
+	static const TCHAR* WtK[3] = { TEXT("S"), TEXT("L"), TEXT("H") };
+	const int32 Wt = Weight(Weapon);
+	Surf = FMath::Clamp(Surf, 0, 3);
+	++NSurf[Surf];
+	if (Surf != Hull && Wt < 2 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
+	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
+	SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
+	if (Surf == Shield && GFxNeg == 0)
+	{
+		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
+	}
+	if (Wt == 2) { XGearCCFeel::NearBlast(W, Pos, 16.f, 0.55f); }
+}
+
+void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam)
+{
+	if (!On(W)) { return; }
+	SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 8.f), FRotator(90.f, 0.f, 0.f), 4);
+	XGearCCFeel::NearBlast(W, FloorPos, 22.f, 0.8f);
+}
+
+void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN)
+{
+	if (!On(W)) { return; }
+	UNiagaraSystem* S = Load2(*(FString(TEXT("Probe_")) + Name), true);
+	UNiagaraSystem* S2 = Load2(*(FString(TEXT("Probe_")) + Name), false);
+	UNiagaraComponent* C1 = SpawnAt(W, S, FloorPos + FloorN * 4.f, FloorN.Rotation(), 2);
+	UNiagaraComponent* C2 = SpawnAt(W, S2, WallPos, WallN.Rotation(), 2);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 見本 %s: 床 %s・縦の面 %s"), *Name, C1 ? TEXT("出した") : TEXT("🔴 出せない"), C2 ? TEXT("出した") : TEXT("🔴 出せない"));
+}
+
+void Preload(UWorld* W)
+{
+	if (!On(W)) { return; }
+	const double T0 = FPlatformTime::Seconds();
+	int32 N = 0;
+	static const TCHAR* Wk[5] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
+	static const TCHAR* Hk[] = { TEXT("Hit_Stone_S"), TEXT("Hit_Stone_L"), TEXT("Hit_Stone_H"), TEXT("Hit_Crys_S"), TEXT("Hit_Crys_L"), TEXT("Hit_Crys_H"), TEXT("Hit_Hull_S"), TEXT("Hit_Hull_L"), TEXT("Hit_Hull_H"),
+	                             TEXT("Hit_Shield_S"), TEXT("Hit_Shield_L"), TEXT("Hit_Shield_H"), TEXT("Ripple_S"), TEXT("Ripple_L"), TEXT("Ripple_H"), TEXT("Kill_Burst") };
+	for (int32 t = 0; t < 2; ++t)
+	{
+		for (const TCHAR* K : Wk)
+		{
+			if (Load2(*FString::Printf(TEXT("Muzzle_%s"), K), t == 0)) { ++N; }
+			if (Load2(*FString::Printf(TEXT("MuzzleO_%s"), K), t == 0)) { ++N; }
+			if (Load2(*FString::Printf(TEXT("Tracer_%s"), K), t == 0)) { ++N; }
+		}
+		for (const TCHAR* K : Hk) { if (Load2(K, t == 0)) { ++N; } }
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み: 効果の系 %d 個（無い %d 種）・%.0f ms ｜ xgear.CCFxSet %d・xgear.CCFeel %d・崩した版 %d"), N, NMiss2, (FPlatformTime::Seconds() - T0) * 1000.0, GFxSet, GFeel, GFxNeg);
+}
+
+void Tick(UWorld* W, float Dt)
+{
+	if (!W || !XGearCCVfx::On(W)) { return; }
+	// 自分の弾の点光源: 減速して消える（0.045 秒）
+	for (FFlashLight& F : Lights)
+	{
+		UPointLightComponent* L = F.L.Get();
+		if (!L || F.T >= F.Dur) { continue; }
+		F.T += Dt;
+		const float U = FMath::Clamp(F.T / FMath::Max(F.Dur, 0.001f), 0.f, 1.f);
+		if (U >= 1.f) { L->SetVisibility(false); }
+		else { L->SetIntensity(F.Cd * FMath::Square(1.f - U)); }
+	}
+	// 材の表: 崩した版の間だけ緩急を等速に
+	if (LinPushed != GFxNeg)
+	{
+		static TWeakObjectPtr<UMaterialParameterCollection> Mpc;
+		if (!Mpc.IsValid()) { Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/VFX/MPC_XGearCCVfx.MPC_XGearCCVfx"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+		if (Mpc.IsValid()) { UKismetMaterialLibrary::SetScalarParameterValue(W, Mpc.Get(), TEXT("Lin"), GFxNeg != 0 ? 1.f : 0.f); LinPushed = GFxNeg; }
+	}
+	const float T = W->GetTimeSeconds();
+	if (T - LastLog2 < 10.f || GFxSet < 1) { return; }
+	LastLog2 = T;
+	FString Cl;
+	for (const TPair<FString, int32>& P : ClsCount) { Cl += FString::Printf(TEXT(" %s %d"), *P.Key, P.Value); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 出した: 砲口 %d・弾 %d・着弾 %d・波紋 %d・撃破 %d ｜ 着弾の面: 石 %d・結晶 %d・機体 %d・守りの面 %d ｜ 出せなかった（null）%d・上限で見送った %d・資産が無い %d 種 ｜ 点光源 %d 回（上限で見送った %d・生きている器 %d / 4）｜ いま生きている部品 %d（上限 %d）"),
+	       NSp[0], NSp[1], NSp[2], NSp[3], NSp[4], NSurf[0], NSurf[1], NSurf[2], NSurf[3], NNull2, NCap2, NMiss2, NLight, NLightSkip, Lights.Num(), Live2(W), GMaxLive2);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 当たった部品の類（最初の 1 回ずつ）:%s ｜ 類の札が無い部品 %d"), Cl.IsEmpty() ? TEXT(" —") : *Cl, NNoCls);
+}
+}
+
+// ════ 手触り（見えだけ）════
+namespace
+{
+	struct FFeelPose { float P = 0.f, R = 0.f, Z = 0.f, Vp = 0.f, Vr = 0.f, Vz = 0.f, StopT = 0.f; };
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, FFeelPose> Poses;
+	struct FFeelShake { FVector Dir = FVector::ForwardVector; float Amp = 0.f, T = 0.f; };
+	TArray<FFeelShake> Shakes;
+	const float PoseW = 26.f;            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
+	const float PoseMaxDeg = 6.f, PoseMaxSinkCm = 12.f;
+	int32 NFlinch = 0, NRecoil = 0, NStop = 0, NStopLight = 0, NShake[4] = { 0, 0, 0, 0 }, NShakeGap = 0;
+	float MaxDegSeen = 0.f, MaxSinkSeen = 0.f, MaxShakeDeg = 0.f;
+	float FeelLogT = -99.f;
+	// 合図のフレーム（C-360）
+	struct FMk { uint64 F = 0; };
+	TMap<FString, TArray<uint64>> Marks;       // "ev|ch" → フレームの列（最後の 256）
+	TMap<FString, uint64> MarkTotal;
+
+	void Kick(FFeelPose& S, float Pdeg, float Rdeg, float SinkCm)
+	{
+		// 臨界減衰の衝撃応答の山 = v0 / (ω e) → 山の高さから初速を決める
+		const float K = PoseW * 2.7182818f;
+		S.Vp += Pdeg * K; S.Vr += Rdeg * K; S.Vz -= SinkCm * K;
+	}
+}
+
+namespace XGearCCFeel
+{
+int32 Bits(const UWorld* W) { return (GFxSet >= 1 && XGearCCVfx::On(W)) ? GFeel : 0; }
+
+void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
+{
+	if (!Victim || (Bits(Victim->GetWorld()) & 1) == 0) { return; }
+	FVector L = Victim->GetActorTransform().InverseTransformVectorNoScale(ShotDir);
+	L.Z = 0.f;
+	if (!L.Normalize()) { return; }
+	const float A = FMath::Lerp(1.1f, 5.0f, FMath::Clamp(W01, 0.f, 1.f));
+	FFeelPose& S = Poses.FindOrAdd(Victim);
+	if (S.StopT > 0.f) { return; }   // 止まっている間は足さない
+	Kick(S, -float(L.X) * A, float(L.Y) * A, FMath::Lerp(1.2f, 8.f, FMath::Clamp(W01, 0.f, 1.f)));
+	++NFlinch;
+}
+
+void Recoil(const AXGearCCPawn* Shooter, int32 Weapon)
+{
+	if (!Shooter || (Bits(Shooter->GetWorld()) & 32) == 0) { return; }
+	static const float Deg[5] = { 0.30f, 2.4f, 0.22f, 0.9f, 1.3f }, Sink[5] = { 0.5f, 4.5f, 0.3f, 1.4f, 2.2f };
+	const int32 Wi = FMath::Clamp(Weapon, 0, 4);
+	FFeelPose& S = Poses.FindOrAdd(Shooter);
+	if (S.StopT > 0.f) { return; }
+	Kick(S, Deg[Wi], 0.f, Sink[Wi]);   // 機首が上がり、足回りが沈む
+	++NRecoil;
+}
+
+void Stop(const AXGearCCPawn* Victim, float Sec)
+{
+	if (!Victim || (Bits(Victim->GetWorld()) & 2) == 0) { return; }
+	FFeelPose& S = Poses.FindOrAdd(Victim);
+	// 止まる瞬間 = のけぞりの山の姿（速さを山の高さへ移して止める）
+	const float K = 1.f / (PoseW * 2.7182818f);
+	S.P = FMath::Clamp(S.P + S.Vp * K, -PoseMaxDeg, PoseMaxDeg); S.R = FMath::Clamp(S.R + S.Vr * K, -PoseMaxDeg, PoseMaxDeg); S.Z = FMath::Clamp(S.Z + S.Vz * K, -PoseMaxSinkCm, 3.f);
+	S.Vp = S.Vr = S.Vz = 0.f;
+	S.StopT = FMath::Clamp(Sec, 0.04f, 0.07f);   // docs/93 §5: 40〜70 ms
+	++NStop;
+}
+
+bool Stopped(const AXGearCCPawn* P)
+{
+	const FFeelPose* S = Poses.Find(P);
+	return S && S->StopT > 0.f;
+}
+
+void Pose(const AXGearCCPawn* P, float Dt, FRotator& OutRot, float& OutZ)
+{
+	OutRot = FRotator::ZeroRotator; OutZ = 0.f;
+	FFeelPose* S = Poses.Find(P);
+	if (!S) { return; }
+	if ((Bits(P ? P->GetWorld() : nullptr) & (1 | 2 | 32)) == 0) { Poses.Remove(P); return; }
+	Dt = FMath::Clamp(Dt, 0.f, 0.05f);
+	if (S->StopT > 0.f) { S->StopT -= Dt; }
+	else
+	{
+		// 臨界減衰の厳密な 1 歩: x' = (x + (v + ωx)dt) e^(−ωdt)・v' = (v − (v + ωx)ω dt) e^(−ωdt)
+		const float E = FMath::Exp(-PoseW * Dt);
+		auto Step = [&](float& X, float& V) { const float C = V + PoseW * X; const float Xn = (X + C * Dt) * E; V = (V - C * PoseW * Dt) * E; X = Xn; };
+		Step(S->P, S->Vp); Step(S->R, S->Vr); Step(S->Z, S->Vz);
+	}
+	S->P = FMath::Clamp(S->P, -PoseMaxDeg, PoseMaxDeg); S->R = FMath::Clamp(S->R, -PoseMaxDeg, PoseMaxDeg); S->Z = FMath::Clamp(S->Z, -PoseMaxSinkCm, 3.f);
+	MaxDegSeen = FMath::Max3(MaxDegSeen, FMath::Abs(S->P), FMath::Abs(S->R)); MaxSinkSeen = FMath::Max(MaxSinkSeen, -S->Z);
+	OutRot = FRotator(S->P, 0.f, S->R); OutZ = S->Z;
+	if (S->StopT <= 0.f && FMath::Abs(S->P) < 0.01f && FMath::Abs(S->R) < 0.01f && FMath::Abs(S->Z) < 0.01f && FMath::Abs(S->Vp) < 0.5f && FMath::Abs(S->Vr) < 0.5f && FMath::Abs(S->Vz) < 0.5f) { Poses.Remove(P); }
+}
+
+void Shake(UWorld* W, const FVector& DirW, float Amp01, const TCHAR* Why)
+{
+	if (!W || (Bits(W) & 4) == 0 || GFeelShake <= 0.f || Amp01 <= 0.f) { return; }
+	FFeelShake S;
+	S.Dir = FVector(DirW.X, DirW.Y, 0.0).GetSafeNormal();
+	if (S.Dir.IsNearlyZero()) { S.Dir = FVector::ForwardVector; }
+	S.Amp = FMath::Clamp(Amp01, 0.f, 1.f);
+	if (Shakes.Num() >= 4) { Shakes.RemoveAt(0); }
+	Shakes.Add(S);
+	const int32 Ki = (Why && Why[0] == TEXT('h')) ? 0 : (Why && Why[0] == TEXT('b')) ? 1 : (Why && Why[0] == TEXT('o')) ? 2 : 3;   // hurt / blast / own
+	++NShake[Ki];
+}
+
+void NearBlast(UWorld* W, const FVector& Pos, float ReachM, float Amp01)
+{
+	if (!W || (Bits(W) & 4) == 0) { return; }
+	const APlayerController* PC = W->GetFirstPlayerController();
+	if (!PC) { return; }
+	FVector Cp; FRotator Cr; PC->GetPlayerViewPoint(Cp, Cr);
+	const float D = float(FVector::Dist(Cp, Pos)) / 100.f;
+	if (D >= ReachM) { return; }
+	const float K = FMath::Square(1.f - D / FMath::Max(ReachM, 0.1f));
+	Shake(W, Cp - Pos, Amp01 * K, TEXT("blast"));
+}
+
+void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
+{
+	if (!Me || !Cam) { return; }
+	UWorld* W = Me->GetWorld();
+	static TWeakObjectPtr<const AXGearCCPawn> Prev; static float PrevHP = -1.f, LastSmallT = -9.f; static bool bHadOffset = false;
+	const int32 B = Bits(W);
+	if (Prev.Get() != Me) { Prev = Me; PrevHP = Me->HP; Shakes.Reset(); }
+	// 自機の被弾（持ち主だけに届く HP の減り）→ 方向つきの揺れ。向き = 持ち主だけに届く被弾の向きの点から自機へ
+	if (PrevHP >= 0.f && Me->HP < PrevHP - 0.5f && !Me->bDead && Me->MaxHP > 0.f)
+	{
+		const float Frac = (PrevHP - Me->HP) / Me->MaxHP;
+		const float Now = W->GetTimeSeconds();
+		const bool bBig = Frac >= 0.08f;
+		Mark(TEXT("hurt"), TEXT("light"));
+		if (bBig || Now - LastSmallT >= 0.30f)   // 細かい震えにしない: 軽い被弾は 0.3 秒に 1 回まで
+		{
+			if (!bBig) { LastSmallT = Now; }
+			FVector Dir = Me->GetActorLocation() - FVector(Me->HitFrom.Origin);
+			Shake(W, Dir, bBig ? FMath::Clamp(0.45f + Frac * 3.f, 0.45f, 1.f) : 0.22f, TEXT("hurt"));
+		}
+		else { ++NShakeGap; }
+	}
+	PrevHP = Me->HP;
+	// 揺れ = 低く重い（7 Hz・0.11 秒で減る・0.4 秒で終わる）。カメラの「見えに足す分」だけ = 部品の向き（撃つ向きの元）は変えない
+	FRotator Rot = FRotator::ZeroRotator; FVector Loc = FVector::ZeroVector;
+	if ((B & 4) != 0 && GFeelShake > 0.f)
+	{
+		const FTransform Ct = Cam->GetComponentTransform();
+		for (int32 i = Shakes.Num() - 1; i >= 0; --i)
+		{
+			FFeelShake& S = Shakes[i];
+			S.T += Dt;
+			if (S.T >= 0.40f) { Shakes.RemoveAt(i); continue; }
+			const float Env = FMath::Exp(-S.T / 0.11f) * FMath::Cos(2.f * PI * 7.f * S.T);
+			const FVector Dc = Ct.InverseTransformVectorNoScale(S.Dir);
+			const float A = S.Amp * FMath::Clamp(GFeelShake, 0.f, 1.f) * Env;
+			Rot.Yaw += float(Dc.Y) * 0.55f * A; Rot.Pitch += 0.30f * A; Rot.Roll += float(Dc.Y) * 0.35f * A;
+			Loc += Dc * (3.0f * A);
+		}
+	}
+	else { Shakes.Reset(); }
+	const bool bAny = !Rot.IsNearlyZero(0.0005f) || !Loc.IsNearlyZero(0.001f);
+	if (bAny)
+	{
+		Cam->ClearAdditiveOffset();
+		Cam->AddAdditiveOffset(FTransform(Rot, Loc), 0.f);
+		bHadOffset = true;
+		MaxShakeDeg = FMath::Max3(MaxShakeDeg, FMath::Abs(float(Rot.Yaw)), FMath::Abs(float(Rot.Pitch)));
+	}
+	else if (bHadOffset) { Cam->ClearAdditiveOffset(); bHadOffset = false; }
+}
+
+void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
+{
+	if (!Me) { return; }
+	UWorld* W = Me->GetWorld();
+	Mark(TEXT("hit"), TEXT("mark"));
+	if (bKill) { Mark(TEXT("kill"), TEXT("mark")); }
+	const int32 B = Bits(W);
+	if (B == 0) { return; }
+	// 重い一撃 = 撃破・重砲の直撃（docs/78 §5z-9 ①）。連射の 1 発ずつには掛けない
+	const bool bHeavy = bKill || (Me->RoleIdx == 1 && Damage >= 100.f);
+	if (!bHeavy) { ++NStopLight; return; }
+	if (Target && !Target->bDead && !Target->IsLookGone() && XGearCCVfx::FoeSeen(W, Target, Me->Team))
+	{
+		Flinch(Target, Target->GetActorLocation() - Me->GetActorLocation(), 1.f);
+		Stop(Target, 0.055f);
+	}
+	Shake(W, Me->GetActorForwardVector() * -1.0, bKill ? 0.40f : 0.30f, TEXT("own"));
+}
+
+void Mark(const TCHAR* Ev, const TCHAR* Ch)
+{
+	const FString K = FString(Ev) + TEXT("|") + Ch;
+	TArray<uint64>& A = Marks.FindOrAdd(K);
+	if (A.Num() >= 256) { A.RemoveAt(0, 64); }
+	A.Add(GFrameCounter);
+	MarkTotal.FindOrAdd(K) += 1;
+}
+
+void LogStat(const UWorld* W, float EveryS)
+{
+	if (!W || !XGearCCVfx::On(W)) { return; }
+	const float T = W->GetTimeSeconds();
+	if (T - FeelLogT < EveryS) { return; }
+	FeelLogT = T;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FEEL] xgear.CCFeel %d（xgear.CCFxSet %d）: のけぞり %d・反動 %d・止まり %d（重くない当たりで掛けなかった %d）｜ 揺れ: 被弾 %d・近くの爆発 %d・自分の重い一撃 %d・ほか %d（軽い被弾を間引いた %d）｜ 姿勢の最大 %.2f°・沈み %.1f cm（上限 %.0f°・%.0f cm）・揺れの最大 %.2f°・強さ %.2f"),
+	       GFeel, GFxSet, NFlinch, NRecoil, NStop, NStopLight, NShake[0], NShake[1], NShake[2], NShake[3], NShakeGap, MaxDegSeen, MaxSinkSeen, PoseMaxDeg, PoseMaxSinkCm, MaxShakeDeg, GFeelShake);
+	// 合図のフレームの差（音を基準に、いちばん近い相手の合図まで）
+	static const TCHAR* Evs[] = { TEXT("hit"), TEXT("kill"), TEXT("hurt"), TEXT("shot") };
+	for (const TCHAR* Ev : Evs)
+	{
+		const TArray<uint64>* Snd = Marks.Find(FString(Ev) + TEXT("|sound"));
+		if (!Snd || Snd->Num() == 0) { continue; }
+		FString Line;
+		for (const TCHAR* Ch : { TEXT("mark"), TEXT("light") })
+		{
+			const TArray<uint64>* Oth = Marks.Find(FString(Ev) + TEXT("|") + Ch);
+			if (!Oth || Oth->Num() == 0) { Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 相手の合図 0"), Ch); continue; }
+			int32 D0 = 0, D1 = 0, D2 = 0, DFar = 0; int64 Sum = 0; int32 MaxD = 0;
+			for (const uint64 Fs : *Snd)
+			{
+				int64 Best = INT64_MAX;
+				for (const uint64 Fo : *Oth) { const int64 D = int64(Fo) - int64(Fs); if (FMath::Abs(D) < FMath::Abs(Best)) { Best = D; } }
+				const int32 Ad = int32(FMath::Min<int64>(FMath::Abs(Best), 9999));
+				if (Ad > 20) { ++DFar; continue; }
+				if (Ad == 0) { ++D0; } else if (Ad == 1) { ++D1; } else { ++D2; }
+				Sum += Best; MaxD = FMath::Max(MaxD, Ad);
+			}
+			const int32 Nn = D0 + D1 + D2;
+			Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 同じコマ %d・±1 コマ %d・±2 コマ以上 %d（最大 %d・平均 %+.2f = 相手 − 音）・相手なし %d"), Ch, D0, D1, D2, MaxD, Nn > 0 ? double(Sum) / double(Nn) : 0.0, DFar);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SYNC] %s（音 %d 回）%s"), Ev, Snd->Num(), *Line);
+	}
+}
+}

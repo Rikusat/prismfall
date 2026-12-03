@@ -13,6 +13,7 @@
 #include "Engine/StaticMeshSocket.h"   // p237: 部品の機体の原点
 #include "XGearCCExt.h"   // 🔴 段 6: 倒れてくる先の外形
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音（自機の弾）
+#include "XGearCCFx2.h"    // P1 VFX 第 1 段（docs/78 §5z-8）
 #include "ProceduralMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -73,7 +74,10 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base = BaseDir.Rotation();
 	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
-	if (Shooter && XGearCCVfx::On(GetWorld())) { XGearCCVfx::Muzzle(GetWorld(), Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, 0.f); }   // 🔴 段 6 c: 砲口の光
+	const bool bFx2 = XGearCCFx2::On(GetWorld());
+	if (bSndOwn) { XGearCCFeel::Mark(TEXT("shot"), TEXT("sound")); XGearCCFeel::Mark(TEXT("shot"), TEXT("light")); }   // 同じ呼び出し = 同じコマ（証人）
+	if (Shooter && bFx2) { XGearCCFx2::Muzzle(GetWorld(), Shooter, Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, bSndOwn); XGearCCFeel::Recoil(Shooter, WI); }
+	else if (Shooter && XGearCCVfx::On(GetWorld())) { XGearCCVfx::Muzzle(GetWorld(), Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, 0.f); }   // 🔴 段 6 c: 砲口の光
 	for (int32 i = 0; i < W.Count; ++i)
 	{
 		FTracer T;
@@ -85,7 +89,8 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 		T.bLocalOwn = bLocal;
 		T.bSndOwn = bSndOwn;
 		T.Shooter = Shooter;
-		T.Fx = XGearCCVfx::TracerBegin(GetWorld(), T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(GetWorld()), WI);   // docs/93 P1 ②（口が切 = nullptr）
+		T.Fx = bFx2 ? XGearCCFx2::TracerBegin(GetWorld(), T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(GetWorld()), WI)
+		            : XGearCCVfx::TracerBegin(GetWorld(), T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(GetWorld()), WI);   // docs/93 P1 ②（口が切 = nullptr）
 		Tracers.Add(T);
 		if (bLocal) { ++LocalShots; }
 	}
@@ -180,6 +185,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	}
 	if (bWreckLoaded && !bP3Loaded && (XGearCCCfg::FxP1() & 16) != 0 && XGearCCVfx::On(W)) { LoadP3Assets(); }   // p248: 16 の位が入になった時だけ（試合の頭でも・部屋で入れた時でも）
 	TickWreck(DeltaSeconds);   // docs/93 P1 ①
+	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
 	if (!Mid)
 	{
 		// 🔴 段 4: CC の材（21_build_cc_view_emissive.py）。前の M_XG_VertexEmissive は発光のピンが繋がっていなかった = 帯も見せ弾も黒い面だった
@@ -224,7 +230,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			// docs/93 P1 ②（p205）: 誘導の弾は曲がる = 筋（真っすぐ飛ぶ粒）を 0.07 秒ごとに今の位置・今の向きで出し直す
 			T.FxAge += DeltaSeconds;
-			if (T.FxAge >= 0.07f) { XGearCCVfx::TracerEnd(W, T.Fx.Get()); T.Fx = XGearCCVfx::TracerBegin(W, T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon); T.FxAge = 0.f; }
+			if (T.FxAge >= 0.07f) { XGearCCVfx::TracerEnd(W, T.Fx.Get()); T.Fx = XGearCCFx2::On(W) ? XGearCCFx2::TracerBegin(W, T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon) : XGearCCVfx::TracerBegin(W, T.Pos, T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon); T.FxAge = 0.f; }
 		}
 		const float Step = Wp.SpeedMps * 100.f * DeltaSeconds;
 		const FVector A = T.Pos, B = T.Pos + T.Dir * Step;
@@ -235,6 +241,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		// 🔴 段 4 波 2: 見せ弾も、敵の天蓋の面で止まる（サーバーと同じ式）
 		FVector B2 = B;
 		bool bCanopy = false;
+		FVector CanopyC = FVector::ZeroVector; int32 CanopyTeam = 0;
 		if (const AXGearCCGameState* GSc = AXGearCCGameState::Get(W))
 		{
 			for (const FXGearCCField& Fd : GSc->Fields)
@@ -249,13 +256,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const float Disc = Bq * Bq - Aq * Cq;
 				if (Aq < 1.f || Disc < 0.f) { continue; }
 				const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
-				if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; bCanopy = true; }
+				if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; bCanopy = true; CanopyC = Cc; CanopyTeam = int32(Fd.Team); }
 			}
 		}
 		if (!W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q) && bCanopy)
 		{
 			FFlash Fc;
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
+			if (XGearCCFx2::On(W)) { XGearCCFx2::Impact(W, B2, (B2 - CanopyC).GetSafeNormal(), T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, XGearCCFx2::Shield, CanopyTeam); } else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
 			Flashes.Add(Fc);
 				if (T.bSndOwn) { XGearCCSound::NoteOwnSurfaceHit(W, B2); }   // 音の第 2 段: 自機の弾が敵の天蓋の面で止まった = 面に当たった（見えだけ）
@@ -268,11 +276,41 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
 			if (T.bSndOwn && !P) { XGearCCSound::NoteOwnSurfaceHit(W, Hit.ImpactPoint); }   // 音の第 2 段: 自機の弾が機体でない面で止まった（機体に当たった音はサーバーの当たりで別に鳴る = ここでは鳴らさない）
-			if (P && !P->bDead && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
+			const bool bFx2h = XGearCCFx2::On(W);
+			if (T.bSndOwn && P && !P->bDead) { XGearCCFeel::Mark(TEXT("hit"), TEXT("light")); }   // C-360: 手元の見せ弾が相手に当たったコマ
+			if (P && !P->bDead && !bFx2h && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
 			FFlash F;
 			F.Pos = Hit.ImpactPoint;
 			F.Team = T.Team;
 			F.R = (Wp.SplashRM > 0.f) ? Wp.SplashRM * 100.f : (P ? 70.f : 40.f);
+			if (bFx2h)
+			{
+				// P1 VFX 第 1 段: 当たった物の素材で着弾を変える。機体 = 見通しの門と透明の門の内側だけ（見えない敵の位置を光で教えない = 基準 M18）
+				const int32 Ltv = XGearCCCfg::LocalTeam(W);
+				int32 Surf = XGearCCFx2::SurfaceOf(Hit), ShTeam = 0;
+				bool bShow = true;
+				if (const AXGearCCWall* Wl = Cast<AXGearCCWall>(Hit.GetActor())) { ShTeam = int32(Wl->Team); }
+				if (P)
+				{
+					bShow = !P->bDead && !P->IsLookGone() && XGearCCVfx::HitFlashGate(W, P, Ltv);
+					if (bShow && (P->AltBits & 2) != 0)
+					{
+						// ディフェンダーのバリア（全員に届く旗と向き）: 弾の来た向きが照準の向き ±55° の内 = 守りの面の波紋（サーバーの式と同じ読み・見えだけ）
+						FVector Dv = A - P->GetActorLocation(); Dv.Z = 0.0;
+						const float Yd = FMath::RadiansToDegrees(FMath::Atan2(float(Dv.Y), float(Dv.X)));
+						if (FMath::Abs(FMath::FindDeltaAngleDegrees(float(P->AltYaw8) * 360.f / 256.f, Yd)) <= XGearCC::Alt::BarrierHalfDeg) { Surf = XGearCCFx2::Shield; ShTeam = P->Team; }
+					}
+					if (bShow)
+					{
+						static const float Wf[3] = { 0.12f, 0.34f, 1.0f };
+						const int32 Wt = XGearCCFx2::Weight(T.Weapon);
+						XGearCCFeel::Flinch(P, T.Dir, Wf[Wt] * (Surf == XGearCCFx2::Shield ? 0.4f : 1.f));
+						if (Surf == XGearCCFx2::Hull) { AddHullGlow(P, Hit.ImpactPoint, T.Team, Wt); }
+					}
+				}
+				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, P ? FVector(-T.Dir) : FVector(Hit.ImpactNormal), T.Team, Ltv, T.Weapon, Surf, ShTeam); }
+			}
+			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
 			Flashes.Add(F);
 			bGone = true;
@@ -1086,7 +1124,7 @@ void AXGearCCCombatView::LoadP3Assets()
 	{
 		bP3Loaded = true;
 		const double T0p = FPlatformTime::Seconds();
-		XGearCCVfx::PreloadP3(GetWorld());
+		if ((XGearCCCfg::FxP1() & 16) != 0) { XGearCCVfx::PreloadP3(GetWorld()); }
 		// p237: 機体が割れた部品（content 22 の UXGearCCVfxBuild::BuildAssets が作る・ロールごとに 7 個）
 		PartMeshes.Reset();
 		PartRoleFirst.Reset();
@@ -1106,7 +1144,7 @@ void AXGearCCCombatView::LoadP3Assets()
 	}
 }
 
-void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam, const FVector& Ctr)
+void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam, const FVector& Ctr, float HoldSec)
 {
 	UWorld* W = GetWorld();
 	if (!W || !Victim) { return; }
@@ -1129,6 +1167,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			G->SetWorldTransform(Bt);
 			G->SetVisibility(true);
 			FGhost Gh; Gh.Comp = Gi; Gh.T = 0.f; Gh.Scale0 = Bt.GetScale3D();
+			if (HoldSec > 0.f) { Gh.Life = HoldSec; Gh.Grow = -0.035f; }   // P1 VFX 第 1 段: 溜め = 白熱した姿が 60 ms 止まり、少し縮む（その後に砕ける）
 			Ghosts.Add(Gh);
 			bGhost = true;
 		}
@@ -1137,7 +1176,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 	int32 NChunks = 0;
 	// p237（xgear.CCFxP1 のビット 16）: その機体が割れた部品 7 個 = 機体の材のまま・元の位置から外へ飛ぶ・床に残る
 	bool bParts = false;
-	if ((XGearCCCfg::FxP1() & 16) != 0 && Victim->Body && Victim->Body->GetStaticMesh() && Victim->RoleIdx >= 0 && PartRoleFirst.IsValidIndex(Victim->RoleIdx + 1))
+	if (((XGearCCCfg::FxP1() & 16) != 0 || HoldSec > 0.f) && Victim->Body && Victim->Body->GetStaticMesh() && Victim->RoleIdx >= 0 && PartRoleFirst.IsValidIndex(Victim->RoleIdx + 1))
 	{
 		const int32 P0 = PartRoleFirst[Victim->RoleIdx], P1 = PartRoleFirst[Victim->RoleIdx + 1];
 		if (P1 - P0 >= 3)
@@ -1173,6 +1212,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 				Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 				const FVector Ex = Pm->GetBounds().BoxExtent * Ck.Scale3;
 				Ck.HalfCm = float(FMath::Max(4.0, FMath::Min3(Ex.X, Ex.Y, Ex.Z)));
+				Ck.Delay = HoldSec; Ck.bEase = HoldSec > 0.f;
 				C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 				C->SetWorldScale3D(Ck.Scale3);
 				C->SetVisibility(true);
@@ -1205,8 +1245,9 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 			if (bGlass) { Ck.Scale3 = FVector(Ck.Scale * 1.5f, Ck.Scale, Ck.Scale); Ck.bWide = true; }   // p251b: 薄い剥片 = 幅を 1.5 倍
+			Ck.Delay = HoldSec; Ck.bEase = HoldSec > 0.f;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
-			C->SetWorldScale3D(bGlass ? Ck.Scale3 : FVector(Ck.Scale));
+			C->SetWorldScale3D(HoldSec > 0.f ? FVector(0.001) : (bGlass ? Ck.Scale3 : FVector(Ck.Scale)));   // 溜めの間は見せない（部品を返さない = 見えのまま極小）
 			C->SetVisibility(true);
 			Chunks.Add(Ck);
 			++NChunks;
@@ -1229,6 +1270,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 	{
 		FChunk& K = Chunks[i];
 		UStaticMeshComponent* C = ChunkPool.IsValidIndex(K.Comp) ? ChunkPool[K.Comp].Get() : nullptr;
+		if (C && K.Delay > 0.f) { K.Delay -= Dt; continue; }   // P1 VFX 第 1 段: 溜めの間は元の位置のまま
 		K.T += Dt;
 		if (!C || K.T >= K.Life) { if (C) { C->SetVisibility(false); } Chunks.RemoveAtSwap(i); continue; }
 		const float Half = K.bPart ? K.HalfCm : (K.bWide ? 3.f : 11.f) * K.Scale;   // p251b: 薄い剥片は厚さ 5 cm   // 寝た欠片の半分の厚み（p237: 部品 = 箱のいちばん薄い向き）
@@ -1252,7 +1294,8 @@ void AXGearCCCombatView::TickWreck(float Dt)
 				}
 			}
 		}
-		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
+		const float Fade0 = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
+		const float Fade = K.bEase ? (1.f - FMath::Square(1.f - Fade0)) : Fade0;   // P1 VFX 第 1 段: 消える = 加速（等速に縮まない）
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
 		C->SetWorldScale3D((K.bPart || K.bWide) ? K.Scale3 * Fade : FVector(K.Scale * Fade));
 	}

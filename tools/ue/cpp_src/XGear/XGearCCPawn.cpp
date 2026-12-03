@@ -1,5 +1,6 @@
 #include "XGearCCPawn.h"
 #include "XGearCCVfx.h"   // 段 6 c: 撃破の効果
+#include "XGearCCFx2.h"  // P1 VFX + 手触り（docs/78 §5z-8）
 #include "GameFramework/PlayerState.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段（ロール選択とリザルトの間は止める）
 #include "XGearCCExt.h"
@@ -2110,6 +2111,8 @@ void AXGearCCPawn::MultiFire_Implementation(FVector_NetQuantize Origin, FVector_
 void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, bool bKill)
 {
 	++SrvHits;
+	XGearCCFeel::Confirm(this, Target, Damage, bKill);   // P1 VFX 手触り: 重い一撃の止まりと揺れ・合図のフレームの記録（見えだけ）
+	HitPopT = 0.f;
 	HitFlashT = 0.25f;
 	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
 	HitNumT = 1.2f;
@@ -2691,6 +2694,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (IsLocallyControlled() && IsPlayerControlled()) { AXGearCCCombatView::Get(GetWorld()); }
 	if (bLookApplied && IsLocallyControlled() != bLookLocalSeen) { ApplyTeamLook(); }   // 持ち主が届いた・外れた = 灯を塗り直す
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
+	HitPopT += DeltaSeconds;
 	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
 	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
@@ -2914,12 +2918,29 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			LandSinkMin = FMath::Min(LandSinkMin, LandSinkZ);
 			if (FMath::Abs(LandSinkZ) < 0.05f && FMath::Abs(LandSinkV) < 1.f) { LandSinkZ = 0.f; LandSinkV = 0.f; }
 		}
+		// P1 VFX 手触り（docs/78 §5z-8）: 被弾ののけぞり・足回りの沈み・撃った反動 = 見た目の根だけ（当たりの箱・位置・カメラの根は動かさない）
+		FRotator FeelRot = FRotator::ZeroRotator; float FeelZ = 0.f;
+		XGearCCFeel::Pose(this, DeltaSeconds, FeelRot, FeelZ);
+		const bool bFeelNow = !FeelRot.IsNearlyZero(1e-4) || FMath::Abs(FeelZ) > 1e-3f;
+		if (bFeelNow || bFeelWas)
+		{
+			// 床に沿う傾きの追従（前と同じ Slerp）は「基の姿勢」で続け、のけぞりはその上に足す（追従の遅れで鈍らせない）
+			if (!bFeelWas) { FeelBaseQ = CurQ; }
+			FeelBaseQ = FQuat::Slerp(FeelBaseQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f));
+			TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ + FeelZ));
+			TiltRoot->SetRelativeRotation(FeelBaseQ * FeelRot.Quaternion());
+		}
+		else
+		{
 		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
+		}
+		bFeelWas = bFeelNow;
 	}
 	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
 	                     || (TeamShell && bTeamTintOn && bTeamRimOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh())   // p226（監査 L-3）
 	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	if (Cam && IsLocallyControlled() && IsPlayerControlled()) { XGearCCFeel::CameraTick(this, Cam, DeltaSeconds); }   // P1 VFX 手触り: 画面の揺れ（カメラの見えに足すだけ = 撃つ向きは変えない）
 	TickAllySil();   // p228: 壁越しの味方の影（胴体を隠す口・縁の光の塗り直しの後）
 	TickAltLook(DeltaSeconds);   // 🔴 docs/78 §5t: 透明・スコープの見え（縁の光の塗り直しの後 = 毎フレーム当て直す）
 	TickSlopeStats(DeltaSeconds);

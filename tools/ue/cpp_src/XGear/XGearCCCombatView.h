@@ -25,7 +25,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	static AXGearCCCombatView* Get(UWorld* W);   // 無ければ生む（描かないサーバーでは生まない = nullptr）
 	void AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon);
-	void AddWreck(const AXGearCCPawn* Victim, int32 LocalTeam);   // docs/93 P1 ①: 倒れた姿の白い写し + 床に残る残骸（見えだけ・当たり無し・影無し）
+	void AddWreck(const AXGearCCPawn* Victim, int32 LocalTeam);
+	void AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam);   // P1 VFX 第 1 段: 撃破の見せ場（溜め 60 ms → 砕ける → 余韻）
+	void AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight);   // 当たった所の光（機体の写しに掛ける・機体に付いて動く）   // docs/93 P1 ①: 倒れた姿の白い写し + 床に残る残骸（見えだけ・当たり無し・影無し）
 	int64 LocalShots = 0, LocalHits = 0;         // 手元の自機の見せ弾: 撃った数・敵の機体に当たって見えた数（T3）
 
 private:
@@ -41,7 +43,7 @@ private:
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
 	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
 	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false;
-	                bool bPart = false; float HalfCm = 11.f; FVector Scale3 = FVector::OneVector; bool bWide = false; };   // bWide = p251b: 薄い剥片（幅 × 1.5・Scale3 で拡縮）   // p237: 機体の部品（寝かせない・厚みは部品の箱から・拡縮は機体と同じ）
+	                bool bPart = false; float HalfCm = 11.f; FVector Scale3 = FVector::OneVector; bool bWide = false; float Delay = 0.f; bool bEase = false; };   // bWide = p251b: 薄い剥片（幅 × 1.5・Scale3 で拡縮）   // p237: 機体の部品（寝かせない・厚みは部品の箱から・拡縮は機体と同じ）
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
 	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; float Life = 0.2f, Grow = 0.22f; };
@@ -74,7 +76,20 @@ private:
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);
 	void LoadWreckAssets();   // 器の最初の Tick で読む（撃破の瞬間に読むと、最初の 1 回だけ既定の材で写る）
-	void AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam, const FVector& Ctr);
+	void AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam, const FVector& Ctr, float HoldSec = 0.f);
+	// ---- P1 VFX 第 1 段（docs/78 §5z-8）----
+	struct FKillPend { FVector Floor = FVector::ZeroVector; int32 VTeam = 0, LTeam = 0; float T = 0.f; };
+	TArray<FKillPend> KillPend;
+	struct FGlow { int32 Comp = -1; TWeakObjectPtr<const AXGearCCPawn> P; FVector HitLocal = FVector::ZeroVector; float T = 0.f, Dur = 0.14f, Rad = 120.f; };
+	TArray<FGlow> Glows;
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, float> GlowNext;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GlowPool;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlowMids;
+	UPROPERTY() TObjectPtr<UMaterialInterface> GlowMat;
+	bool bFx2Loaded = false;
+	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0;
+	float Fx2LogT = -99.f;
+	void TickFx2(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
 	TSet<uint32> VfxSeenFields;

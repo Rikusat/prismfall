@@ -86,6 +86,7 @@ INPUTS = {
     "21_build_cc_view_emissive.py": ["tools/ue/21_build_cc_view_emissive.py"],
     # 🔴 段 6 c: Niagara の効果（入力 = スクリプト自身 + 効果の表を持つ C++ = 表を変えたら必ず作り直す）/ 段 6 b: HUD の UI 用の材
     "22_build_cc_vfx.py": ["tools/ue/22_build_cc_vfx.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
+    "30_build_cc_vfx2.py": ["tools/ue/30_build_cc_vfx2.py", "tools/vfx/x1_shaders.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],   # P1 VFX（docs/78 §5z-8）
     "23_build_cc_ui.py": ["tools/ue/23_build_cc_ui.py"],
     # 🔴 β P2（docs/94）: Ric の UI の部品 = 整えた生成物（ready が xgear_ui_prep.py を前に回す）とスクリプト自身。原本を差し替えたら必ず取り込み直す
     "25_import_cc_ui_parts.py": ["assets/ui/core_conquest/_game/*", "tools/ue/25_import_cc_ui_parts.py"],
@@ -155,6 +156,7 @@ ARTIFACTS = {
     "19_build_look_la.py": ["Look/*.uasset"],
     "21_build_cc_view_emissive.py": ["Materials/M_XG_CCViewEmissive.uasset"],
     "22_build_cc_vfx.py": ["VFX/*.uasset"],
+    "30_build_cc_vfx2.py": ["VFX2/*.uasset"],
     "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
     "25_import_cc_ui_parts.py": ["UI/CC/*.uasset"],
     "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset", "Materials/M_CC_AllySil.uasset"],   # p228: 壁越しの味方の影の材   # p226: 色の殻の材（欠けると色分けが出ない）

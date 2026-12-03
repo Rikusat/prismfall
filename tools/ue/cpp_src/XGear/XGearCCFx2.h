@@ -1,0 +1,55 @@
+// XGearCCFx2 — P1 VFX + 手触り（docs/78 §5z-8・§5z-9・Ric 2026-12-03）の新しい効果の層と、手触り（見えだけ）。
+//
+//   🔴 見えだけ（docs/96 §1・N-7）: 当たり・ダメージ・状態・機体の位置と当たりの箱・撃つ向きは決めない・変えない。試合の結果（[CC-DIGEST]）を変えない。
+//   🔴 専用サーバーでは出さない（XGearCCVfx::On を通す）。乱数は試合の乱数と別（FRandomStream・Niagara の中）。
+//   🔴 網に足す物 0: 読むのは、そのクライアントに今 届いている物だけ（手元の見せ弾・ClientHit・持ち主だけの HP と被弾の向き・全員向けの旗）。
+//   切り替え = xgear.CCFxSet（0 = 前の VFX のまま / 1 = 第 1 段まで / 2 = 第 2 段まで / 3 = 全部）・手触り = xgear.CCFeel（ビット）。
+//   資産 = /Game/XGear/VFX2 の NS_X1_*・M_X1_*（tools/ue/30_build_cc_vfx2.py・式 = tools/vfx/x1_shaders.py）。
+#pragma once
+
+#include "CoreMinimal.h"
+
+class AXGearCCPawn;
+class UCameraComponent;
+class UNiagaraComponent;
+class UWorld;
+struct FHitResult;
+
+namespace XGearCCFx2
+{
+	enum ESurf { Stone = 0, Crystal = 1, Hull = 2, Shield = 3 };
+	int32 Set();                                   // xgear.CCFxSet
+	bool On(const UWorld* W, int32 Stage = 1);     // 新しい効果を出すか（Set() >= Stage・描く所だけ）
+	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）
+	int32 Weight(int32 Weapon);                    // 0 = S（ニードル・散弾の 1 粒）/ 1 = L（パルス砲・ダート）/ 2 = H（重砲）
+	int32 SurfaceOf(const FHitResult& H);          // 当たった物の素材（部品の類の札から・機体 = Hull・ディフェンダーの壁 = Shield）
+	void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, bool bOwn);
+	UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon);
+	// 着弾。Team = 撃った側 / ShieldTeam = 守りの面の持ち主（Surf == Shield のときだけ読む）
+	void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam);
+	void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam);
+	void Preload(UWorld* W);
+	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）
+	void Tick(UWorld* W, float Dt);                // 自分の弾の点光源・材の表（Lin）・[CC-FX2] の行
+}
+
+// 手触り（機体の見た目の根とカメラの見えの最後の段だけ）
+namespace XGearCCFeel
+{
+	int32 Bits(const UWorld* W);                   // xgear.CCFeel（Set() == 0 の間は 0）
+	// 被弾の軽い反応: ShotDir = 弾の進む向き（世界）・W01 = 重さ 0〜1。見ている全員の画面で（手元の見せ弾が当たった時）
+	void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01);
+	void Recoil(const AXGearCCPawn* Shooter, int32 Weapon);
+	void Stop(const AXGearCCPawn* Victim, float Sec);          // 重い一撃: 姿勢と当たった所の光だけ Sec 秒 止める（世界の時間は動いたまま）
+	bool Stopped(const AXGearCCPawn* P);
+	// 機体の Tick が呼ぶ: 見た目の根へ足す回転（°）と沈み（cm）。上限 = のけぞり 6°・沈み 12 cm（基準 M13）
+	void Pose(const AXGearCCPawn* P, float Dt, FRotator& OutRot, float& OutZ);
+	// 画面の揺れ（方向つき）。DirW = 押す向き（世界・水平）・Amp01 = 強さ 0〜1。ブーストと移動からは呼ばない
+	void Shake(UWorld* W, const FVector& DirW, float Amp01, const TCHAR* Why);
+	void NearBlast(UWorld* W, const FVector& Pos, float ReachM, float Amp01);   // 近くの爆発（カメラからの距離で弱まる）
+	void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt);         // 自機だけ: 被弾を読む（HP の減り + 被弾の向き）・揺れをカメラの見えへ足す
+	void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill);   // サーバーの当たりの知らせ（撃った本人）
+	// 音と光の合図のフレームを記録して差を数える（C-360・基準 M3）。Ev = hit / kill / shot / hurt・Ch = light / mark / sound
+	void Mark(const TCHAR* Ev, const TCHAR* Ch);
+	void LogStat(const UWorld* W, float EveryS);
+}

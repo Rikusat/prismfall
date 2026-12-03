@@ -1,0 +1,322 @@
+"""
+30_build_cc_vfx2 — P1 VFX（docs/78 §5z-8・§5z-9・Ric 2026-12-03）の新しい効果の材と効果を作る。
+
+作る物（全部 /Game/XGear/VFX2・git には入れない = 毎回ここから作る。前の /Game/XGear/VFX は触らない）:
+  ① 材 M_X1_<名前>_<A|F|N> … 式の真実源 = リポジトリの tools/vfx/x1_shaders.py（動きの曲線は材の中 = 粒の年齢で動く）。
+  ② メッシュの粒の材 M_X1_Chip_N（石のかけら）・M_X1_ChipM_N（機体のかけら）・M_X1_Sliver_N（結晶の薄い剥片）。
+  ③ 機体の当たった所の光の材 M_X1_HullGlow（C++ が機体の写しに掛ける・値は部品ごと）。
+  ④ 効果 NS_X1_<名前>_<A|F|N> … C++ の UXGearCCVfxBuild.build_set2()（エディタだけ）が雛形のエミッタから組む。
+材の表（MPC_XGearCCVfx）は前の物を使い、無い欄（Lin）だけ足す。
+
+🔴 0 件の ✅ を出さない: 1 つでも作れなければ例外で落とす。🔴 冪等ではない（毎回 作り直す）。
+"""
+import runpy
+
+import unreal
+
+REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
+XS = runpy.run_path(REPO + r"\tools\vfx\x1_shaders.py")
+DIR = "/Game/XGear/VFX2"
+MPC_PATH = "/Game/XGear/VFX/MPC_XGearCCVfx"
+
+at = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+MPC = None
+
+
+def ex(m, cls, x, y):
+    e = mel.create_material_expression(m, cls, x, y)
+    if e is None:
+        raise RuntimeError(f"🔴 式を作れない: {cls}")
+    return e
+
+
+def link(a, pin, b, name, what):
+    if not mel.connect_material_expressions(a, pin, b, name):
+        raise RuntimeError(f"🔴 {what}: {pin!r} → {name!r} がつながらない")
+
+
+def ensure_mpc():
+    """前の材の表を使う。無い欄だけ足す（在る欄の ID を変えない）"""
+    global MPC
+    MPC = eal.load_asset(MPC_PATH) if eal.does_asset_exist(MPC_PATH) else None
+    if MPC is None:
+        raise RuntimeError(f"🔴 材の表 {MPC_PATH} が無い（content の工程 22 を先に）")
+    ss = list(MPC.get_editor_property("scalar_parameters") or [])
+    have = {str(v.get_editor_property("parameter_name")) for v in ss}
+    added = []
+    for nm, dv in (("ExpK", 1.0), ("Lin", 0.0)):
+        if nm in have:
+            continue
+        sp = unreal.CollectionScalarParameter()
+        sp.set_editor_property("parameter_name", nm)
+        sp.set_editor_property("default_value", dv)
+        ss.append(sp)
+        added.append(nm)
+    if added:
+        MPC.set_editor_property("scalar_parameters", ss)
+        eal.save_asset(MPC_PATH)
+    unreal.log_warning(f"[CC-VFXB2] 材の表: 在った欄 {sorted(have)}・足した {added}")
+
+
+def mpc_scalar(m, name, x, y):
+    cp = ex(m, unreal.MaterialExpressionCollectionParameter, x, y)
+    cp.set_editor_property("collection", MPC)
+    cp.set_editor_property("parameter_name", name)
+    return cp
+
+
+def team_node(m, team, x, y):
+    cp = ex(m, unreal.MaterialExpressionCollectionParameter, x, y)
+    cp.set_editor_property("collection", MPC)
+    cp.set_editor_property("parameter_name", "TeamAlly" if team == "A" else "TeamFoe")
+    mk = ex(m, unreal.MaterialExpressionComponentMask, x + 200, y)
+    mk.set_editor_property("r", True); mk.set_editor_property("g", True); mk.set_editor_property("b", True); mk.set_editor_property("a", False)
+    link(cp, "", mk, "", "team")
+    return mk
+
+
+def custom(m, code, out_type, names, x, y, desc):
+    cu = ex(m, unreal.MaterialExpressionCustom, x, y)
+    cu.set_editor_property("code", code)
+    cu.set_editor_property("output_type", out_type)
+    cu.set_editor_property("description", desc)
+    ins = []
+    for nm in names:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    return cu
+
+
+def mask(m, src, rgb, x, y, name):
+    mk = ex(m, unreal.MaterialExpressionComponentMask, x, y)
+    mk.set_editor_property("r", rgb); mk.set_editor_property("g", rgb); mk.set_editor_property("b", rgb); mk.set_editor_property("a", not rgb)
+    link(src, "", mk, "", name)
+    return mk
+
+
+def new_mat(name):
+    path = f"{DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if m is None:
+        raise RuntimeError(f"🔴 材を作れない: {name}")
+    return m, path
+
+
+def near_fade(m, al, name, near=120.0, span=420.0):
+    """カメラの近くで薄れる（前からの決まり = 1.2 m より近い所は 0・5.4 m から先は 1）"""
+    pd = ex(m, unreal.MaterialExpressionPixelDepth, -700, 420)
+    k_near = ex(m, unreal.MaterialExpressionConstant, -700, 500); k_near.set_editor_property("r", near)
+    k_span = ex(m, unreal.MaterialExpressionConstant, -700, 580); k_span.set_editor_property("r", span)
+    sub = ex(m, unreal.MaterialExpressionSubtract, -520, 420); link(pd, "", sub, "A", name); link(k_near, "", sub, "B", name)
+    div = ex(m, unreal.MaterialExpressionDivide, -360, 420); link(sub, "", div, "A", name); link(k_span, "", div, "B", name)
+    fade = ex(m, unreal.MaterialExpressionSaturate, -200, 420); link(div, "", fade, "", name)
+    a2 = ex(m, unreal.MaterialExpressionMultiply, -40, 220); link(al, "", a2, "A", name); link(fade, "", a2, "B", name)
+    return a2
+
+
+def times_expk(m, src, name):
+    mu = ex(m, unreal.MaterialExpressionMultiply, 480, 860)
+    link(src, "", mu, "A", name)
+    link(mpc_scalar(m, "ExpK", 300, 900), "", mu, "B", name)
+    return mu
+
+
+SEED_HLSL = "float3 q = floor(Pp * 0.37); return frac(sin(dot(q, float3(12.9898, 78.233, 37.719))) * 43758.5453);"
+
+
+def make_fx(key, d, team):
+    """粒の材（板・面に沿う板）: 式が色と不透明度を決める。入力 = UV・Rt・Sd・Team・Lin・Tm"""
+    name = f"M_X1_{key}_{team}"
+    m, path = new_mat(name)
+    lit = bool(d.get("lit"))
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT if lit else unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    if lit:
+        m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1500, 0)
+    rt = ex(m, unreal.MaterialExpressionParticleRelativeTime, -1500, 120)
+    if d.get("seed") == "world":
+        pp = ex(m, unreal.MaterialExpressionParticlePositionWS, -1700, 240)
+        sd = custom(m, SEED_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Pp"], -1500, 240, "X1Seed")
+        link(pp, "", sd, "Pp", name)
+    else:
+        sd = ex(m, unreal.MaterialExpressionConstant, -1500, 240); sd.set_editor_property("r", 0.37)
+    if team in ("A", "F"):
+        tm = team_node(m, team, -1700, 400)
+    else:
+        tm = ex(m, unreal.MaterialExpressionConstant3Vector, -1500, 400); tm.set_editor_property("constant", unreal.LinearColor(0.8, 0.8, 0.85, 1.0))
+    lin = mpc_scalar(m, "Lin", -1500, 560)
+    tt = ex(m, unreal.MaterialExpressionTime, -1500, 680)
+    cu = custom(m, XS["PRELUDE"] + " " + d["code"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["UV", "Rt", "Sd", "Team", "Lin", "Tm"], -1100, 100, f"X1{key}")
+    link(tc, "", cu, "UV", name); link(rt, "", cu, "Rt", name); link(sd, "", cu, "Sd", name); link(tm, "", cu, "Team", name); link(lin, "", cu, "Lin", name); link(tt, "", cu, "Tm", name)
+    rgb = mask(m, cu, True, -700, 40, name)
+    al = near_fade(m, mask(m, cu, False, -700, 220, name), name)
+    if lit:
+        if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
+            raise RuntimeError(f"🔴 {name}: 基の色がつながらない")
+        ro = ex(m, unreal.MaterialExpressionConstant, 300, 700); ro.set_editor_property("r", 0.9)
+        mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    else:
+        if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+            raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES):
+        mel.set_material_usage(m, use)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+def make_chip(key, col, rough, metal):
+    """石・機体のかけら（メッシュの粒）: 世界の光を受ける不透明の材 = 世界に属して見える"""
+    name = f"M_X1_{key}_N"
+    m, path = new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    m.set_editor_property("two_sided", True)
+    c = ex(m, unreal.MaterialExpressionConstant3Vector, -600, 0); c.set_editor_property("constant", unreal.LinearColor(col[0], col[1], col[2], 1.0))
+    r = ex(m, unreal.MaterialExpressionConstant, -600, 160); r.set_editor_property("r", rough)
+    me = ex(m, unreal.MaterialExpressionConstant, -600, 240); me.set_editor_property("r", metal)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(me, "", unreal.MaterialProperty.MP_METALLIC)
+    mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+SLIVER_HLSL = (
+    # 結晶の薄い剥片（チームの色ではない = 盤面の結晶の色）: 真ん中が透けて、縁の帯が濃い。N = 法線・V = カメラへの向き・UV.x = 縁 0 → 中 1
+    "float3 cr = float3(0.62, 0.66, 1.0);"
+    " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V))); float fres = pow(1.0 - ndv, 2.2);"
+    " float e1 = 1.0 - smoothstep(0.05, 0.11, UV.x); float e2 = 1.0 - smoothstep(0.30, 0.44, UV.x);"
+    " float3 L = normalize(float3(-0.55, 0.60, 0.40)); float g = pow(abs(dot(n, L)), 14.0);"
+    " float3 col = lerp(cr * 2.0, cr * 3.2, e2); col = lerp(col, cr * 0.40 + float3(0.02, 0.01, 0.10), e1);"
+    " col += cr * (2.0 * fres) + float3(1.0, 1.0, 1.0) * (7.0 * g);"
+    " float a = saturate(0.30 + 0.60 * e2 + 0.35 * fres + g);"
+    " return float4(col, a);")
+
+
+def make_sliver():
+    name = "M_X1_Sliver_N"
+    m, path = new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
+    cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1300, 120)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, 240)
+    cu = custom(m, SLIVER_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["N", "V", "UV"], -900, 100, "X1Sliver")
+    link(nw, "", cu, "N", name); link(cv, "", cu, "V", name); link(tc, "", cu, "UV", name)
+    rgb = mask(m, cu, True, -600, 40, name)
+    al = mask(m, cu, False, -600, 220, name)
+    if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+HULLGLOW_HLSL = (
+    # 機体の当たった所の光（機体の写しに掛ける）: Wp = 画素の世界の位置・Hit = 当たった点（世界）・Rad = 半径 cm・T = 0〜1（C++ が進める）・Col = 撃った側の色・N・V
+    #   当たった点から切り子の割れ目の光が広がり（減速）、点へ引きながら冷める。機体の縁（視線に沿う面）だけ薄く色が乗る
+    "float d = length(Wp - Hit) / max(Rad, 1.0);"
+    " float grow = 1.0 - pow(1.0 - saturate(T / 0.30), 3.0);"
+    " float cool = saturate((T - 0.25) / 0.75); cool = cool * cool;"
+    " float R = (0.25 + 0.75 * grow) * (1.0 - 0.70 * cool);"
+    " float3 q = Wp * 0.085;"
+    " float cell = frac(sin(dot(floor(q), float3(12.9898, 78.233, 37.719))) * 43758.5453);"
+    " float3 fq = abs(frac(q) - 0.5); float edge = smoothstep(0.34, 0.48, max(fq.x, max(fq.y, fq.z)));"
+    " float inR = 1.0 - smoothstep(R * 0.55, R, d + (cell - 0.5) * 0.25);"
+    " float core = 1.0 - smoothstep(0.0, R * 0.38, d);"
+    " float fres = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 2.5);"
+    " float3 t3 = Col * Col * Col; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
+    " float heat = (1.0 - cool);"
+    " float3 col = lerp(sat * 5.0 * (0.6 + 0.6 * cell), float3(1.0, 1.0, 1.0) * 16.0, saturate(core * heat * 1.2 + edge * inR * heat * 0.6));"
+    " float a = saturate(inR * (0.35 + 0.65 * edge) * heat * 1.4 + core * heat + fres * inR * 0.4);"
+    " return float4(col, a);")
+
+
+def make_hullglow():
+    name = "M_X1_HullGlow"
+    m, path = new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", False)
+    wp = ex(m, unreal.MaterialExpressionWorldPosition, -1500, 0)
+    hit = ex(m, unreal.MaterialExpressionVectorParameter, -1500, 160); hit.set_editor_property("parameter_name", "Hit"); hit.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    hm = mask(m, hit, True, -1300, 160, name)
+    rad = ex(m, unreal.MaterialExpressionScalarParameter, -1500, 320); rad.set_editor_property("parameter_name", "Rad"); rad.set_editor_property("default_value", 120.0)
+    tp = ex(m, unreal.MaterialExpressionScalarParameter, -1500, 400); tp.set_editor_property("parameter_name", "T"); tp.set_editor_property("default_value", 1.0)
+    col = ex(m, unreal.MaterialExpressionVectorParameter, -1500, 480); col.set_editor_property("parameter_name", "Col"); col.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    cm = mask(m, col, True, -1300, 480, name)
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1500, 640)
+    cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1500, 720)
+    cu = custom(m, HULLGLOW_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["Wp", "Hit", "Rad", "T", "Col", "N", "V"], -1000, 100, "X1HullGlow")
+    link(wp, "", cu, "Wp", name); link(hm, "", cu, "Hit", name); link(rad, "", cu, "Rad", name); link(tp, "", cu, "T", name); link(cm, "", cu, "Col", name)
+    link(nw, "", cu, "N", name); link(cv, "", cu, "V", name)
+    rgb = mask(m, cu, True, -600, 40, name)
+    al = mask(m, cu, False, -600, 220, name)
+    if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    # 機体の面から少し外へ押し出す（面と重なって欠けない）
+    k = ex(m, unreal.MaterialExpressionConstant, -600, 700); k.set_editor_property("r", 1.2)
+    wpo = ex(m, unreal.MaterialExpressionMultiply, -400, 660); link(nw, "", wpo, "A", name); link(k, "", wpo, "B", name)
+    mel.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+def main():
+    unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} START ===")
+    if not eal.does_directory_exist(DIR):
+        eal.make_directory(DIR)
+    n_del = 0
+    for p in eal.list_assets(DIR, recursive=False, include_folder=False):
+        nm = p.split("/")[-1].split(".")[0]
+        if nm.startswith("NS_X1_"):
+            eal.delete_asset(p.split(".")[0])
+            n_del += 1
+    ensure_mpc()
+    mats = []
+    for key, d in XS["MATS"].items():
+        for team in (("A", "F") if d.get("team") else ("N",)):
+            mats.append(make_fx(key, d, team))
+    mats.append(make_chip("Chip", (0.30, 0.29, 0.33), 0.85, 0.0))
+    mats.append(make_chip("ChipM", (0.10, 0.10, 0.12), 0.45, 0.8))
+    mats.append(make_sliver())
+    mats.append(make_hullglow())
+    unreal.log_warning(f"[CC-VFXB2] 材 {len(mats)} 個・消した古い効果 {n_del}")
+    rep = unreal.XGearCCVfxBuild.build_set2()
+    head = rep.split("\n")[0]
+    n_bad = 0
+    for ln in rep.split("\n"):
+        if ln.strip():
+            unreal.log_warning(f"[CC-VFXB2] {ln}")
+            n_bad += 1 if "🔴" in ln else 0
+    if not head.startswith("OK"):
+        raise RuntimeError(f"🔴 効果を組めなかった: {head}（🔴 の行 {n_bad}）")
+    if not eal.save_directory(DIR, only_if_is_dirty=False, recursive=True):
+        raise RuntimeError("🔴 /Game/XGear/VFX2 を保存できない")
+    n_sys = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/NS_X1_" in p])
+    if n_sys == 0:
+        raise RuntimeError("🔴 保存した効果が 0 個")
+    unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} END（正常終了・保存済み・材 {len(mats)}・効果 {n_sys}）===")
+
+
+main()

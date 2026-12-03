@@ -1,5 +1,6 @@
 #include "XGearCCHUD.h"
 #include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
+#include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
 #include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
@@ -1209,11 +1210,11 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		bSndPrevUltFull = Sk.Ult >= 100;
 	}
 	// ---- 自機 ----
-	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; }
+	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); }
 	SndPrevHP = Me->HP;
-	if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; }
+	if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
-	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); }
+	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	SndPrevKills = Me->CCStats.Kills;
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
 	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した

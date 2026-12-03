@@ -1,0 +1,316 @@
+# -*- coding: utf-8 -*-
+"""P1 VFX（docs/78 §5z-8・§5z-9）: 新しい効果の材の式（HLSL の小さい部分集合）。真実源はこのファイル 1 つ。
+   読む所 = ① tools/ue/30_build_cc_vfx2.py（UE の中で材を作る）② tools/vfx/x1_preview.py（UE なしで形と動きを下見する）。
+
+   式の決まり（下見の道具が Python に写すため）:
+     - 1 つの文に宣言は 1 つ（float a = …;）。型は float / float2 / float3 / float4 だけ。
+     - 三項演算子・for・if は使わない（lerp・step・smoothstep で書く）。
+     - 助けの関数は F.xxx（下の PRELUDE の struct XF = 下見の道具の class XF と同じ中身）。
+     - 入力: UV（0〜1）・Rt（粒の年齢 0〜1）・Sd（粒ごとの種 0〜1）・Team（チームの色）・Lin（1 = 緩急を等速にする = わざと崩した版）・Tm（世界の時刻 秒）。
+     - 戻り: float4(発光の色, 不透明度)。
+   動きの決まり（xgear-vfx-motion-rules）: 現れる = 減速（F.eo）/ 消える = 加速（F.ei）/ 光 = 行き過ぎ 3〜5%（F.eb）/ 石と結晶 = 行き過ぎ 0。
+   大事な変化を透明度だけで見せない = 形（半径・長さ・幅）が年齢で動く。
+"""
+
+PRELUDE = (
+    "struct XF {"
+    " float h1(float n) { return frac(sin(n * 127.1) * 43758.5453); }"
+    " float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }"
+    " float vn(float2 p) { float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
+    "  float a = h2(i); float b = h2(i + float2(1.0, 0.0)); float c = h2(i + float2(0.0, 1.0)); float d = h2(i + float2(1.0, 1.0));"
+    "  return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y); }"
+    " float eo(float t, float lin) { float s = saturate(t); float u = 1.0 - s; return lerp(1.0 - u * u * u, s, lin); }"
+    " float ei(float t, float lin) { float s = saturate(t); return lerp(s * s, s, lin); }"
+    " float eb(float t, float k, float lin) { float s = saturate(t); float u = s - 1.0; return lerp(1.0 + (k + 1.0) * u * u * u + k * u * u, s, lin); }"
+    " float ng(float2 p, float n, float rot) { float a = atan2(p.y, p.x) + rot; float seg = 6.2831853 / n; float b = fmod(a + 100.0 * seg, seg) - seg * 0.5; return length(p) * cos(b); }"
+    " float3 sat(float3 t) { float3 t3 = t * t * t; return t3 / max(max(t3.x, t3.y), max(t3.z, 0.001)); }"
+    "};"
+    " XF F;"
+)
+
+# ---- 主の閃光: 切り子の芯（多角形）+ 長さの不ぞろいな光条。カメラへ向く板・粒ごとに回る ----
+#   NGON 芯の角の数 / SPK 光条の本数 / CORE 芯の半径 / SPW 光条の幅 / GB 帯の明るさ / GC 芯の明るさ
+BURST = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float r = length(p);"
+    " float rot = Sd * 6.2831853;"
+    " float a = atan2(p.y, p.x) + rot;"
+    " float grow = F.eb(t / 0.22, 1.1, Lin);"
+    " float life = 1.0 - F.ei((t - 0.22) / 0.78, Lin);"
+    " float pc = F.ng(p, NGON, rot);"
+    " float coreR = CORE * grow * (0.08 + 0.92 * life);"
+    " float core = 1.0 - smoothstep(coreR * 0.86, coreR, pc);"
+    " float cin = saturate(1.0 - pc / max(coreR, 0.001));"
+    " float fct = F.h1(floor(a / 6.2831853 * NGON) + Sd * 5.0);"
+    " float fk = a / 6.2831853 * SPK;"
+    " float k = floor(fk + 0.5);"
+    " float hk = F.h1(k + Sd * 31.0);"
+    " float la = abs(fk - k);"
+    " float len = (0.42 + 0.58 * hk) * grow * (0.10 + 0.90 * life) * 0.98;"
+    " float w = SPW * saturate(1.0 - r / max(len, 0.001));"
+    " float spike = saturate(1.0 - la / max(w, 0.0001)) * step(r, len) * step(0.18, hk);"
+    " float m = max(core, spike * 0.92);"
+    " float hotc = smoothstep(0.30, 0.75, cin) * core;"
+    " float hots = spike * saturate(1.0 - r / max(len * 0.50, 0.001));"
+    " float hot = saturate(max(hotc, hots)) * (0.30 + 0.70 * life);"
+    " float3 sat = F.sat(Team);"
+    " float3 band = sat * GB * (0.70 + 0.60 * fct);"
+    " float3 col = lerp(band, float3(1.0, 1.0, 1.0) * GC, hot);"
+    " float rim = max(core * (1.0 - smoothstep(0.0, 0.16, cin)), spike * (1.0 - smoothstep(0.0, 0.5, saturate(1.0 - la / max(w, 0.0001)))));"
+    " col = lerp(col, sat * 0.22 + float3(0.02, 0.0, 0.05), saturate(rim * 1.2));"
+    " float al = saturate(m * 2.2);"
+    " return float4(col, al);"
+)
+
+# ---- 衝撃の輪: 多角形の輪が減速して広がり、細くなりながら欠けていく（結晶の割れ）。面に沿う板かカメラへ向く板 ----
+RING = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float rot = Sd * 6.2831853;"
+    " float a = atan2(p.y, p.x) + rot;"
+    " float pc = F.ng(p, NGON, rot);"
+    " float R = (0.10 + 0.84 * F.eo(t / 0.70, Lin));"
+    " float th = lerp(THICK, THICK * 0.15, F.ei(t, Lin));"
+    " float dd = abs(pc - R);"
+    " float band = 1.0 - smoothstep(th * 0.70, th, dd);"
+    " float edge = (1.0 - smoothstep(0.0, th * 0.30, abs(pc - R - th * 0.55))) * step(R, pc);"
+    " float nz = F.vn(float2(a * 4.0 + Sd * 9.0, 1.7 + Sd * 5.0));"
+    " float brk = smoothstep(t * 1.25 - 0.30, t * 1.25 - 0.12, nz);"
+    " float fct = F.h1(floor(a / 6.2831853 * NGON) + Sd * 3.0);"
+    " float inner = (1.0 - smoothstep(R * 0.75, R, pc)) * (1.0 - F.eo(t / 0.40, Lin)) * (0.25 + 0.35 * fct);"
+    " float crack = saturate(1.0 - abs(frac(a / 6.2831853 * NGON) - 0.5) * 2.0 / 0.05) * step(pc, R) * step(R * 0.30, pc) * (1.0 - F.eo(t / 0.55, Lin));"
+    " float m = max(band * brk, max(inner, crack * 0.8));"
+    " float hot = saturate(edge * brk * (1.0 - F.ei(t / 0.6, Lin)) + crack * 0.6);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * (0.75 + 0.5 * fct), float3(1.0, 1.0, 1.0) * GC, hot);"
+    " col = lerp(sat * 0.26 + float3(0.02, 0.0, 0.06), col, saturate(max(band * brk * smoothstep(0.0, 0.5, 1.0 - dd / max(th, 0.001)), max(crack, hot))));"
+    " float al = saturate(m * 1.6);"
+    " return float4(col, al);"
+)
+
+# ---- 面に貼る光の跡: 当たった所から走る割れ目が白熱して、中心へ引きながら冷める。COLD = 冷めた色・HOTC = 熱い色（面の素材の色 = チームの色ではない）----
+MARK = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float r = length(p);"
+    " float rot = Sd * 6.2831853;"
+    " float a = atan2(p.y, p.x) + rot;"
+    " float fk = a / 6.2831853 * SPK;"
+    " float k = floor(fk + 0.5);"
+    " float hk = F.h1(k + Sd * 17.0);"
+    " float wob = (F.vn(float2(r * 9.0, k * 3.1 + Sd * 7.0)) - 0.5) * 0.30;"
+    " float la = abs(fk - k + wob);"
+    " float reach = F.eo(t / 0.10, Lin) * (1.0 - 0.75 * F.ei((t - 0.20) / 0.80, Lin));"
+    " float len = (0.30 + 0.68 * hk) * reach;"
+    " float w = 0.11 * saturate(1.0 - r / max(len, 0.001)) + 0.016;"
+    " float crk = saturate(1.0 - la / w) * step(r, len);"
+    " float pit = 1.0 - smoothstep(0.0, 0.18 * reach + 0.02, r);"
+    " float m = max(crk, pit);"
+    " float heat = (1.0 - F.ei(t / 0.85, Lin)) * saturate(1.0 - r / max(len * 1.1, 0.001) * 0.7);"
+    " float inside = smoothstep(0.45, 0.85, m);"
+    " float3 col = lerp(COLD, HOTC, saturate(inside * heat * heat * 1.4));"
+    " float al = saturate(m * 1.8) * saturate(heat * 3.0 + 0.10) * saturate((1.0 - t) * 6.0);"
+    " return float4(col, al);"
+)
+
+# ---- 火花の筋: 速度に沿う板。y = 長さ（0 = 頭・1 = 尾）。白熱 → チームの色 → 暗い色へ冷め、尾が頭へ引いて短くなる ----
+SPARK = (
+    "float t = saturate(Rt);"
+    " float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float keep = 1.0 - 0.70 * F.ei(t, Lin);"
+    " float yy = y / max(keep, 0.001);"
+    " float taper = saturate(1.0 - yy);"
+    " float head = smoothstep(0.0, 0.10, y);"
+    " float wd = max(pow(taper, 0.7) * head * (1.0 - 0.5 * t), 0.001);"
+    " float body = saturate(1.0 - v / wd) * step(yy, 1.0);"
+    " float core = pow(body, 3.0) * pow(taper, 1.5);"
+    " float temp = F.eo(t / 0.55, Lin);"
+    " float3 sat = F.sat(Team);"
+    " float3 hotc = lerp(float3(1.0, 1.0, 1.0) * GC, sat * GB * 1.6, temp);"
+    " float3 col = lerp(sat * GB * (1.0 - 0.6 * temp), hotc, saturate(core * 1.5));"
+    " float al = saturate(body * 1.8);"
+    " return float4(col, al);"
+)
+
+# ---- 砲口の光の舌: 速度に沿う板（y = 0 が砲口・1 が先）。行き過ぎて伸び、砲口へ引きながら細る ----
+TONGUE = (
+    "float t = saturate(Rt);"
+    " float y = saturate(1.0 - UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float ext = F.eb(t / 0.28, 1.4, Lin) * (1.0 - 0.80 * F.ei((t - 0.30) / 0.70, Lin));"
+    " float yy = y / max(ext, 0.001);"
+    " float prof = pow(saturate(yy), 0.45) * pow(saturate(1.0 - yy), 0.8) * 1.9;"
+    " float wd = max(prof * (1.0 - 0.45 * t), 0.001);"
+    " float body = saturate(1.0 - v / wd) * step(yy, 1.0);"
+    " float core = pow(body, 2.4) * saturate(1.0 - yy * 1.25) * (1.0 - 0.6 * t);"
+    " float rib = 0.5 + 0.5 * step(0.5, frac(yy * RIBS - t * 2.0));"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * rib, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.6));"
+    " col = lerp(sat * 0.30 + float3(0.03, 0.0, 0.06), col, smoothstep(0.10, 0.45, body));"
+    " float al = saturate(body * 1.9);"
+    " return float4(col, al);"
+)
+
+# ---- 石の塵: むらのある塊が減速して膨らみ、内側から食われて消える（煙 = 長さ × 2・行き過ぎ 0）。光らない（世界の光を受ける材で使う）----
+DUST = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float cs = cos(Sd * 6.2831853);"
+    " float sn = sin(Sd * 6.2831853);"
+    " float2 q = float2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);"
+    " float r = length(q * float2(1.0, 1.35));"
+    " float Rg = 0.25 + 0.70 * F.eo(t / 0.60, Lin);"
+    " float n1 = F.vn(q * 2.6 + Sd * 13.0);"
+    " float n2 = F.vn(q * 6.5 - Sd * 7.0 + float2(0.0, t * 0.8));"
+    " float dens = saturate(1.0 - r / Rg) * 0.9 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.8;"
+    " float th = lerp(0.10, 0.95, F.ei((t - 0.10) / 0.90, Lin));"
+    " float m = smoothstep(th, th + 0.22, dens);"
+    " float shade = 0.55 + 0.45 * saturate(0.5 - q.y * 0.6 + (n2 - 0.5));"
+    " float3 col = DCOL * shade;"
+    " return float4(col, m * DOP);"
+)
+
+# ---- 守りの面の波紋（ディフェンダーの壁・天蓋・バリア）: 六角の格子が、当たった点から広がる輪の所だけ光る ----
+RIPPLE = (
+    "float t = saturate(Rt);"
+    " float2 p = (UV - 0.5) * 2.0;"
+    " float2 g = p * CELLS;"
+    " float2 h1 = float2(1.0, 1.7320508);"
+    " float2 ga = fmod(g + h1 * 50.0, h1) - h1 * 0.5;"
+    " float2 gb = fmod(g + h1 * 50.5, h1) - h1 * 0.5;"
+    " float pick = step(dot(ga, ga), dot(gb, gb));"
+    " float2 gv = lerp(gb, ga, pick);"
+    " float2 cc = (g - gv) / CELLS;"
+    " float hd = max(abs(gv.x), dot(abs(gv), float2(0.5, 0.8660254)));"
+    " float edge = smoothstep(0.36, 0.47, hd);"
+    " float R = 0.06 + 0.86 * F.eb(t / 0.75, 0.6, Lin);"
+    " float dc = length(cc);"
+    " float wave = 1.0 - smoothstep(0.0, 0.20, abs(dc - R));"
+    " float trail = (1.0 - smoothstep(0.0, R, dc)) * (1.0 - F.ei(t / 0.6, Lin)) * 0.35;"
+    " float fadeo = 1.0 - smoothstep(0.80, 0.98, length(p));"
+    " float life = 1.0 - F.ei((t - 0.45) / 0.55, Lin);"
+    " float cell = (wave + trail) * life * fadeo;"
+    " float m = cell * (0.28 + 0.72 * edge);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(wave * edge * life) * 0.55);"
+    " float al = saturate(m * 2.4);"
+    " return float4(col, al);"
+)
+
+# ---- 弾の姿 5 つ（速度に沿う板・y = 0 が頭・1 が尾）----
+TR_PULSE = (   # 短い槍: 菱形の明るい頭 + 細る尾 + 頭の両脇の短い刃
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float headw = saturate(y / 0.10) * saturate(1.0 - (y - 0.10) / 0.20);"
+    " float tailw = 0.42 * pow(saturate(1.0 - y), 1.6) * step(0.10, y);"
+    " float wd = max(max(headw, tailw), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float fin = saturate(1.0 - abs(v - 0.62 - y * 0.6) / 0.10) * saturate(1.0 - abs(y - 0.20) / 0.14);"
+    " float core = pow(body, 2.0) * saturate(1.0 - y * 2.2);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
+    " col = lerp(sat * 0.28, col, smoothstep(0.10, 0.40, max(body, fin * 0.8)));"
+    " return float4(col, saturate(max(body, fin * 0.7) * 1.8));"
+)
+TR_HEAVY = (   # 太い弾体: 六角の頭 + 熱い芯 + 尾に流れる山形の帯（屈折の尾）
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float headw = saturate(y / 0.07) * (1.0 - smoothstep(0.16, 0.30, y) * 0.45);"
+    " float wd = max(headw * pow(saturate(1.0 - y), 0.55), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float chev = step(0.55, frac((y + v * 0.22) * 7.0 - Tm * 9.0)) * step(0.22, y);"
+    " float core = pow(body, 1.8) * saturate(1.0 - y * 1.6);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * (0.55 + 0.45 * chev), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
+    " col = lerp(sat * 0.26, col, smoothstep(0.08, 0.34, body));"
+    " return float4(col, saturate(body * 2.0) * (1.0 - 0.35 * (1.0 - chev) * step(0.5, y)));"
+)
+TR_NEEDLE = (   # 髪の毛ほどの線: 頭の光の粒 + 等間隔の小さい光の節
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float bead = saturate(1.0 - abs(frac(y * 6.0) - 0.5) / 0.10) * step(0.08, y);"
+    " float wd = max(0.20 * pow(saturate(1.0 - y), 0.5) + 0.75 * saturate(1.0 - y / 0.05) + 0.22 * bead * (1.0 - y), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float core = pow(body, 2.0) * saturate(1.0 - y * 1.3 + bead * 0.5);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.6));"
+    " return float4(col, saturate(body * 2.2) * saturate(1.0 - y * 0.7));"
+)
+TR_DART = (   # 矢じり: 三角の頭 + 2 枚の羽 + 細い尾
+    "float y = saturate(UV.y);"
+    " float v = abs(UV.x - 0.5) * 2.0;"
+    " float headw = saturate(y / 0.22) * step(y, 0.22);"
+    " float shaft = 0.16 * step(0.20, y) * pow(saturate(1.0 - y), 0.8);"
+    " float wingw = saturate((y - 0.30) / 0.16) * step(y, 0.46) * 0.75;"
+    " float wd = max(max(headw, shaft), max(wingw, 0.001));"
+    " float body = saturate(1.0 - v / wd);"
+    " float core = pow(body, 2.0) * saturate(1.0 - y * 2.0);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
+    " col = lerp(sat * 0.28, col, smoothstep(0.10, 0.40, body));"
+    " return float4(col, saturate(body * 2.0));"
+)
+TR_ARC = (   # 折れ線の短い火花（稲妻の形）
+    "float y = saturate(UV.y);"
+    " float zz = (F.vn(float2(y * 9.0, floor(Tm * 40.0) * 1.7)) - 0.5) * 0.9 * saturate(y * 4.0) * saturate((1.0 - y) * 3.0);"
+    " float v = abs(UV.x - 0.5 - zz * 0.5) * 2.0;"
+    " float wd = max(0.34 * pow(saturate(1.0 - y), 0.6) * saturate(y / 0.06 + 0.3), 0.001);"
+    " float body = saturate(1.0 - v / wd);"
+    " float core = pow(body, 2.0);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.3) * saturate(1.0 - y * 0.8));"
+    " return float4(col, saturate(body * 2.2));"
+)
+
+
+def sub(code, **kw):
+    """式の中の大文字の名前（NGON・GB…）を数に置き換える。float3 は 'float3(r, g, b)' の文字列で渡す"""
+    out = code
+    for k in sorted(kw, key=len, reverse=True):
+        v = kw[k]
+        out = out.replace(k, v if isinstance(v, str) else ("%.4f" % v))
+    return out
+
+
+def v3(r, g, b):
+    return "float3(%.3f, %.3f, %.3f)" % (r, g, b)
+
+
+# 材の一覧: 名前 → 式・使い道（sprite / mesh）・チームの色を読むか（team = A / F の 2 つ作る・False = 中立 N の 1 つ）・seed（world = 粒の位置から / none = 0.37 固定）
+#   lit = 世界の光を受ける半透明（塵）。それ以外は光を受けない半透明（発光）。
+MATS = {
+    # 主の閃光（当たり）: 軽い・重い・機体（鋭い 4 本）
+    "BurstL":   dict(code=sub(BURST, NGON=6.0, SPK=7.0, CORE=0.34, SPW=0.20, GB=5.5, GC=14.0), team=True, seed="world"),
+    "BurstH":   dict(code=sub(BURST, NGON=7.0, SPK=11.0, CORE=0.40, SPW=0.17, GB=6.0, GC=16.0), team=True, seed="world"),
+    "BurstHull": dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.26, SPW=0.26, GB=6.0, GC=18.0), team=True, seed="world"),
+    "BurstMz":  dict(code=sub(BURST, NGON=4.0, SPK=4.0, CORE=0.22, SPW=0.22, GB=5.5, GC=13.0), team=True, seed="none"),   # 砲口の十字（動く機体に付く = 種なし）
+    # 衝撃の輪
+    "RingH":    dict(code=sub(RING, NGON=7.0, THICK=0.10, GB=5.5, GC=12.0), team=True, seed="world"),
+    "RingK":    dict(code=sub(RING, NGON=8.0, THICK=0.12, GB=6.0, GC=14.0), team=True, seed="world"),
+    "BurstK":   dict(code=sub(BURST, NGON=8.0, SPK=13.0, CORE=0.36, SPW=0.16, GB=6.5, GC=18.0), team=True, seed="world"),   # 撃破
+    "BurstC":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(0.62, 0.66, 1.0)"), NGON=3.0, SPK=3.0, CORE=0.30, SPW=0.30, GB=4.5, GC=13.0), team=False, seed="world"),   # 結晶の欠けた面の光（薄い菫）
+    # 面の光の跡（素材の色）
+    "MarkStone": dict(code=sub(MARK, SPK=7.0, COLD=v3(0.10, 0.06, 0.05), HOTC=v3(9.0, 7.5, 5.2)), team=False, seed="world"),
+    "MarkTeam":  dict(code=sub(MARK.replace("COLD", "(F.sat(Team) * 0.16 + float3(0.02, 0.0, 0.04))").replace("HOTC", "lerp(F.sat(Team) * 7.0, float3(9.0, 9.0, 9.0), 0.45)"), SPK=11.0), team=True, seed="world"),   # 撃破の跡（倒れたチームの色）
+    "MarkCrys":  dict(code=sub(MARK, SPK=9.0, COLD=v3(0.10, 0.08, 0.30), HOTC=v3(8.0, 8.4, 11.0)), team=False, seed="world"),
+    # 火花
+    "Spark":    dict(code=sub(SPARK, GB=5.0, GC=13.0), team=True, seed="none"),
+    "SparkC":   dict(code=sub(SPARK.replace("F.sat(Team)", "float3(0.66, 0.72, 1.0)"), GB=4.0, GC=12.0), team=False, seed="none"),   # 結晶の火花（白 → 薄い菫）
+    "SparkW":   dict(code=sub(SPARK.replace("F.sat(Team)", "float3(1.0, 0.86, 0.62)"), GB=4.0, GC=12.0), team=False, seed="none"),   # 金属の火花（機体・石）= 白熱 → 琥珀
+    # 砲口の舌
+    "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.5, GC=14.0), team=True, seed="none"),
+    # 塵（世界の光を受ける）
+    "DustStone": dict(code=sub(DUST, DCOL=v3(0.46, 0.44, 0.50), DOP=0.60), team=False, seed="world", lit=True),
+    "DustDark":  dict(code=sub(DUST, DCOL=v3(0.10, 0.08, 0.14), DOP=0.70), team=False, seed="world", lit=True),
+    # 守りの面の波紋
+    "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=11.0), team=True, seed="world"),
+    # 弾の姿
+    "TrPulse":  dict(code=sub(TR_PULSE, GB=2.6, GC=7.5), team=True, seed="none"),
+    "TrHeavy":  dict(code=sub(TR_HEAVY, GB=2.8, GC=8.5), team=True, seed="none"),
+    "TrNeedle": dict(code=sub(TR_NEEDLE, GB=2.6, GC=7.0), team=True, seed="none"),
+    "TrDart":   dict(code=sub(TR_DART, GB=2.6, GC=7.0), team=True, seed="none"),
+    "TrArc":    dict(code=sub(TR_ARC, GB=3.0, GC=8.0), team=True, seed="none"),
+}
+VER = "x1-v2"

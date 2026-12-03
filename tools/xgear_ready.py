@@ -81,6 +81,7 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "19_build_look_la.py",   # L-A ビット 2: LUT（PRISMFALL の列と共通）
               "21_build_cc_view_emissive.py",  # 完成フェーズ 段 4: 見えの器（見せ弾・帯・区画）の材（CC の列だけ）
               "22_build_cc_vfx.py",            # 🔴 段 6 c（docs/92 §6）: Niagara の効果の材と効果（C++ の XGearCCVfxBuild が雛形から組む = ビルドの後に走る）
+              "30_build_cc_vfx2.py",           # 🔴 P1 VFX（docs/78 §5z-8）: 新しい効果の材と効果 /Game/XGear/VFX2（22 の後 = 材の表と欠片のメッシュが在ってから・式 = tools/vfx/x1_shaders.py）
               "23_build_cc_ui.py",             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
               "25_import_cc_ui_parts.py",      # 🔴 β P2（docs/94）: Ric の UI の部品のテクスチャ + 紋章とスキルの枠の材（入力 = tools/ui/xgear_ui_prep.py の生成物）
               "24_build_cc_team_rim.py",       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）

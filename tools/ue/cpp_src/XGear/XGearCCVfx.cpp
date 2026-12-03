@@ -4,6 +4,7 @@
 #include "XGearCCTeamState.h"   // 段 7: 印つき
 #include "XGearCCGameState.h"
 #include "XGearCCCombatView.h"   // docs/93 P1: 残骸と白い写し（見せ弾の器が持つ）
+#include "XGearCCFx2.h"          // P1 VFX 第 1 段
 #include "Components/BoxComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -454,6 +455,8 @@ void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 		if (!bSeen && GKillLos != 0) { ++KillFoeSkippedN; return; }
 		if (!bSeen) { ++KillFoeHiddenShownN; }
 	}
+	XGearCCFeel::Mark(TEXT("kill"), TEXT("light"));   // C-360: 撃破の効果を出したコマ
+	if (XGearCCFx2::On(W)) { if (AXGearCCCombatView* CV2 = AXGearCCCombatView::Get(W)) { CV2->AddKill2(Victim, LocalTeam); } return; }   // P1 VFX 第 1 段: 撃破の見せ場（溜め → 砕ける → 余韻）
 	Kill(W, Victim->GetActorLocation(), Victim->Team, LocalTeam);
 	// docs/93 P1 ①: 倒れた姿の白い写しと、床に残る残骸（上の見通しの門の内側 = 見通しの無い敵の位置を教えない）
 	if (XGearCCCfg::FxP1() & 1) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(W)) { CV->AddWreck(Victim, LocalTeam); } }

@@ -16,6 +16,7 @@
 #include "XGearCCCombatView.h"   // docs/93 P1: 撮るリグ（見せ弾の口）
 #include "XGearCCWall.h"         // p230: 撮るリグの結晶の壁（名札・味方の影の枚）
 #include "XGearCCPawn.h"
+#include "XGearCCFx2.h"   // P1 VFX 第 1 段: 撮るリグ
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
 #include "XGearCCFilm.h"          // β 橋と撮影: 紹介映像の UE 撮影の口（撮影用・xgear.CCFilm が空の間は何もしない）
@@ -1593,6 +1594,38 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 	}
 #if !UE_BUILD_SHIPPING   // 監査 3 巡目 L-11: リグの枝は出荷の版に入れない
+	if ((What.StartsWith(TEXT("shot:")) || What.StartsWith(TEXT("foeshot:"))) && CV)
+	{
+		// P1 VFX 第 1 段: 1 つの武器を 1 つの的へ（製品の道 = 見せ弾の器）。shot:<武器 0〜4>:<foe | ally | floor | fwd | me>[:<m>]・foeshot = 敵が撃つ
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		AXGearCCPawn* Sh = What.StartsWith(TEXT("foeshot:")) ? Foe : Me;
+		const int32 Wn = Fd.IsValidIndex(1) ? FMath::Clamp(FCString::Atoi(*Fd[1]), 0, 4) : 0;
+		const FString Tg = Fd.IsValidIndex(2) ? Fd[2].ToLower() : FString(TEXT("foe"));
+		const float Dm = Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 14.f;
+		if (Sh && !Sh->bDead)
+		{
+			FVector Tp = Sh->GetActorLocation() + Sh->GetActorForwardVector() * (Dm * M2Cm);
+			if (Tg == TEXT("foe") && Foe) { Tp = Foe->GetActorLocation() + Up * 20.f; }
+			else if (Tg == TEXT("ally") && Ally) { Tp = Ally->GetActorLocation() + Up * 20.f; }
+			else if (Tg == TEXT("me")) { Tp = Me->GetActorLocation() + Up * 20.f; }
+			else if (Tg == TEXT("floor")) { Tp = Me->GetActorLocation() + Fw * (Dm * M2Cm) + Rt * 150.f - Up * 400.f; }
+			else if (Tg == TEXT("fwd")) { Tp = Me->GetActorLocation() + Fw * 9000.f + Up * 60.f; }
+			const FVector D = (Tp - Sh->GetActorLocation()).GetSafeNormal();
+			CV->AddShot(Sh, Sh->MuzzleWorld(D), D, Wn);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 武器 %d・的 %s（%.0f m）"), *What, Wn, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f);
+		}
+	}
+	if (What.StartsWith(TEXT("probe:")))
+	{
+		// P1 VFX 第 1 段（技術の下見）: 見本の効果を、自機の前の床と、カメラへ向いた縦の面に 1 つずつ
+		FCollisionObjectQueryParams ObjP;
+		ObjP.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult Hp;
+		const FVector P0 = Me->GetActorLocation() + Fw * 900.f;
+		const FVector Fl = GetWorld()->LineTraceSingleByObjectType(Hp, P0 + Up * 300.f, P0 - Up * 900.f, ObjP, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxProbe), false)) ? FVector(Hp.ImpactPoint) : (P0 - Up * 80.f);
+		XGearCCFx2::Probe(GetWorld(), What.RightChop(6), Fl - Rt * 260.f, FVector::UpVector, Fl + Rt * 260.f + Up * 220.f, -Fw);
+	}
 	if (What.StartsWith(TEXT("skill:")))
 	{
 		// p252: スキルを起こす = 自機の入力の欄をリグが押す（製品の入力の道）。skill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]

@@ -20,5 +20,7 @@ public:
 	// /Game/XGear/VFX/NS_CC_* を作って保存する。返り値 = 作った数（失敗 = −1）。Report = 1 行ずつの結果
 	// p236: 効果の素材（爆発のコマ送りの絵・弾の尾の絵・機体が割れた部品）を /Game/XGear/VFX に作る。材を作る前に呼ぶ。1 行目 =「OK …」か「NG …」
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAssets();
+	// P1 VFX 第 1 段（docs/78 §5z-8）: 第 2 の表 = /Game/XGear/VFX2 の NS_X1_*（tools/ue/30_build_cc_vfx2.py が材を作った後に呼ぶ・前の表は触らない）
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildSet2();
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAll();   // 1 行目 =「OK 作った n・落ちた 0」か「NG …」・保存は呼んだ側（content のスクリプト）
 };

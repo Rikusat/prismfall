@@ -287,6 +287,8 @@ public:
 	FVector2D FallPostXY = FVector2D::ZeroVector;
 	FString LastFallVerdict;          // 直近の着地の判定
 	float LandSinkZ = 0.f, LandSinkV = 0.f, LandSinkMin = 0.f;   // 🔴 段 3: 着地の沈み（胴体だけ・cm）
+	FQuat FeelBaseQ = FQuat::Identity; bool bFeelWas = false;    // P1 VFX 手触り: のけぞりを足す前の、見た目の根の基の姿勢
+	float HitPopT = 9.f;                                         // P1 VFX 手触り: 最後に当てた知らせからの秒（数字の出る動き）
 	int32 LandSinkSeen = 0;
 	int32 FallUnwedgeSeen = 0;
 	int32 FallSlideSeen = 0;   // 🔴 段 3 の追い: [CC-FALL] 挟まりから口の中心へ滑らせた

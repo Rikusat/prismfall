@@ -111,7 +111,8 @@ namespace
 	FOv OI(const TCHAR* K, int32 A) { FOv O; O.Key = K; O.Type = 1; O.A = float(A); return O; }
 	FOv O2(const TCHAR* K, float A, float B) { FOv O; O.Key = K; O.Type = 2; O.A = A; O.B = B; return O; }
 	FOv O3(const TCHAR* K, float A, float B, float C) { FOv O; O.Key = K; O.Type = 3; O.A = A; O.B = B; O.C = C; return O; }
-	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; FString Mesh; };   // Mesh = メッシュの粒の形（空 = SM_CC_VfxShard）   // PivotV ≥ 0 = 粒の絵の軸（長さの向きの 0〜1）= 弾の筋を粒の後ろへ伸ばす
+	struct FEm { FString Template, Mat; TArray<FOv> Ov; float PivotV = -1.f; FString Mesh; int32 Face = 0; FVector MeshScale = FVector::ZeroVector; bool bLocal = false; };   // Face 1 = 面に沿う板（決まった向き）・MeshScale ≠ 0 = メッシュの粒の倍率（P1 VFX 第 1 段）
+	FString GXgDir = TEXT("/Game/XGear/VFX/"), GXgSysPre = TEXT("NS_CC_"), GXgMatPre = TEXT("M_CC_Vfx_");   // P1 VFX 第 1 段: 第 2 の表（BuildSet2）の間だけ /Game/XGear/VFX2・NS_X1_・M_X1_   // Mesh = メッシュの粒の形（空 = SM_CC_VfxShard）   // PivotV ≥ 0 = 粒の絵の軸（長さの向きの 0〜1）= 弾の筋を粒の後ろへ伸ばす
 	struct FSysDef { FString Name; TArray<FEm> Ems; bool bNeutral = false; FLinearColor Col = FLinearColor::White; };   // bNeutral = チームの色を掛けない（粒の色 Col を書く）
 
 	// 筋（火花）= DirectionalBurst + 材「筋」
@@ -305,8 +306,8 @@ namespace
 
 	bool BuildOne(const FSysDef& D, const TCHAR* Team, FString& Line)
 	{
-		const FString Name = FString::Printf(TEXT("NS_CC_%s_%s"), *D.Name, Team);
-		const FString PkgName = TEXT("/Game/XGear/VFX/") + Name;
+		const FString Name = FString::Printf(TEXT("%s%s_%s"), *GXgSysPre, *D.Name, Team);
+		const FString PkgName = GXgDir + Name;
 		UPackage* Pkg = CreatePackage(*PkgName);
 		UNiagaraSystem* Sys = NewObject<UNiagaraSystem>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
 		UNiagaraSystemFactoryNew::InitializeSystem(Sys, true);
@@ -327,6 +328,7 @@ namespace
 				UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s: 帯のエミッタの座標 = %s → 世界"), *Name, Dt->bLocalSpace ? TEXT("部品（局所）") : TEXT("世界"));
 				Dt->bLocalSpace = false;
 			}
+			if (E.bLocal) { Dt->bLocalSpace = true; }   // P1 VFX 第 1 段: 砲口の光 = 撃った機体と一緒に動く
 			const FString Pre = TEXT("Constants.") + Hd->GetName().ToString() + TEXT(".");
 			TArray<UNiagaraScript*> Scripts = { Dt->SpawnScriptProps.Script, Dt->UpdateScriptProps.Script, Dt->EmitterSpawnScriptProps.Script, Dt->EmitterUpdateScriptProps.Script,
 			                                    Sys->GetSystemSpawnScript(), Sys->GetSystemUpdateScript() };
@@ -339,7 +341,12 @@ namespace
 				if (N > 0) { ++NSet; } else { ++NMiss; Miss += FString::Printf(TEXT(" %s%s"), *Pre, *O.Key); }
 			}
 			// 描き手の材（/Game/XGear/VFX/M_CC_Vfx_<形>_<A|F>）
-			const FString MatPath = FString::Printf(TEXT("/Game/XGear/VFX/M_CC_Vfx_%s_%s.M_CC_Vfx_%s_%s"), *E.Mat, Team, *E.Mat, Team);
+			// P1 VFX 第 1 段: "名前@N" = 中立の材・"#フルの名前" = 前の置き場の材（チームの後ろだけ足す）
+			FString MatBase = E.Mat; const TCHAR* MatTeam = Team; FString MatDir = GXgDir, MatPre = GXgMatPre;
+			if (MatBase.EndsWith(TEXT("@N"))) { MatBase.LeftChopInline(2); MatTeam = TEXT("N"); }
+			if (MatBase.StartsWith(TEXT("#"))) { MatBase.RightChopInline(1); MatDir = TEXT("/Game/XGear/VFX/"); MatPre = TEXT(""); if (FCString::Strcmp(MatTeam, TEXT("N")) == 0) { MatTeam = TEXT("A"); } }
+			const FString MatName = FString::Printf(TEXT("%s%s_%s"), *MatPre, *MatBase, MatTeam);
+			const FString MatPath = MatDir + MatName + TEXT(".") + MatName;
 			UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MatPath);
 			if (!Mat) { Line = FString::Printf(TEXT("🔴 %s: 材が無い %s"), *Name, *MatPath); return false; }
 			int32 NR = 0;
@@ -349,6 +356,7 @@ namespace
 				{
 					Sp->Material = Mat;
 					if (E.PivotV >= 0.f) { Sp->PivotInUVSpace = FVector2D(0.5, E.PivotV); }
+					if (E.Face == 1) { Sp->FacingMode = ENiagaraSpriteFacingMode::CustomFacingVector; Sp->Alignment = ENiagaraSpriteAlignment::CustomAlignment; }
 					++NR;
 				}
 				else if (UNiagaraRibbonRendererProperties* Rb = Cast<UNiagaraRibbonRendererProperties>(R))
@@ -361,11 +369,12 @@ namespace
 				else if (UNiagaraMeshRendererProperties* Mr = Cast<UNiagaraMeshRendererProperties>(R))
 				{
 					const FString MeshName = E.Mesh.IsEmpty() ? FString(TEXT("SM_CC_VfxShard")) : E.Mesh;   // p251
-					UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *MeshName, *MeshName));
+					UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, *(GXgDir + MeshName + TEXT(".") + MeshName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (!Sm) { Sm = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *MeshName, *MeshName)); }
 					if (!Sm) { Line = FString::Printf(TEXT("🔴 %s: 欠片のメッシュ %s が無い"), *Name, *MeshName); return false; }
 					if (Mr->Meshes.Num() == 0) { Mr->Meshes.AddDefaulted(); }
 					Mr->Meshes[0].Mesh = Sm;
-					Mr->Meshes[0].Scale = E.Mesh.IsEmpty() ? FVector(1.0, 1.0, 1.0) : FVector(1.5, 1.0, 1.0);   // p251b: 薄い剥片 = 幅を 1.5 倍（34 cm）
+					Mr->Meshes[0].Scale = !E.MeshScale.IsZero() ? E.MeshScale : (E.Mesh.IsEmpty() ? FVector(1.0, 1.0, 1.0) : FVector(1.5, 1.0, 1.0));   // p251b: 薄い剥片 = 幅を 1.5 倍（34 cm）
 					Mr->bOverrideMaterials = true;
 					Mr->OverrideMaterials.SetNum(1);
 					Mr->OverrideMaterials[0].ExplicitMat = Mat;
@@ -938,10 +947,251 @@ FString UXGearCCVfxBuild::BuildAll()
 	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 && NOk > 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
 }
 
+
+// ════ P1 VFX 第 1 段（docs/78 §5z-8・§5z-9・Ric 2026-12-03）: 第 2 の表 = /Game/XGear/VFX2 の NS_X1_*（前の表 /Game/XGear/VFX は触らない）════
+//   動きの曲線は材の中（粒の年齢）で持つ = ここは「いつ・どこへ・何枚」だけ。材 = tools/vfx/x1_shaders.py → tools/ue/30_build_cc_vfx2.py。
+//   材の名前の後ろの "@N" = 中立の材（チームの色を読まない）。"#" で始まる材 = 前の置き場の材をそのまま使う（フルの名前）。
+namespace
+{
+	FEm X1Stagger(FEm E, float Delay, float Prob = 1.f)
+	{
+		if (Delay > 0.f) { E.Ov.Add(OF(TEXT("SpawnBurst_Instantaneous.Spawn Time"), Delay)); for (FOv& O : E.Ov) { if (O.Key == TEXT("EmitterState.Loop Duration")) { O.A += Delay; } } }
+		if (Prob < 1.f) { E.Ov.Add(OF(TEXT("SpawnBurst_Instantaneous.Spawn Probability"), Prob)); }
+		return E;
+	}
+	// 止まった板（カメラへ向く・粒ごとに回る）= OmnidirectionalBurst を速さ 0 で使う
+	FEm X1Card(const TCHAR* Mat, int32 N, float S0, float S1, float L0, float L1, float Rad = 0.f, float Delay = 0.f, float Prob = 1.f)
+	{
+		FEm E; E.Template = TEXT("OmnidirectionalBurst"); E.Mat = Mat;
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
+		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f),
+		         OF(TEXT("InitializeParticle.Uniform Sprite Size Min"), S0), OF(TEXT("InitializeParticle.Uniform Sprite Size Max"), S1),
+		         OF(TEXT("ShapeLocation.Sphere Radius"), Rad), O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f) };
+		return X1Stagger(E, Delay, Prob);
+	}
+	// ゆっくり動く板（塵）= 同じ雛形に速さと上向きの力
+	FEm X1Puff(const TCHAR* Mat, int32 N, float S0, float S1, float L0, float L1, float Rad, float V0, float V1, float Gz, float Delay = 0.f)
+	{
+		FEm E = X1Card(Mat, N, S0, S1, L0, L1, Rad);
+		for (FOv& O : E.Ov) { if (O.Key == TEXT("RandomRangeFloat.Minimum")) { O.A = V0; } else if (O.Key == TEXT("RandomRangeFloat.Maximum")) { O.A = V1; } else if (O.Key == TEXT("GravityForce.Gravity")) { O.C = Gz; } }
+		return X1Stagger(E, Delay);
+	}
+	FEm X1Sparks(const TCHAR* Mat, int32 N, float L0, float L1, float V0, float V1, float Cone, float W0, float H0, float W1, float H1, float Gz, float Delay = 0.f)
+	{
+		FEm E = Sparks(N, L0, L1, V0, V1, Cone, W0, H0, W1, H1, Gz); E.Mat = Mat;
+		return X1Stagger(E, Delay);
+	}
+	// 砲口の光の舌（速度に沿う板・砲口から前へ伸びる = 絵の軸を粒の位置に）。速さは向きを決めるためだけ = 大きさは速さで変えない
+	FEm X1Tongue(const TCHAR* Mat, int32 N, float Life, float Cone, float W, float Len, float Delay = 0.f)
+	{
+		FEm E; E.Template = TEXT("DirectionalBurst"); E.Mat = Mat;
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), Life * 0.85f), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
+		         OF(TEXT("RandomRangeFloat001.Minimum"), 60.f), OF(TEXT("RandomRangeFloat001.Maximum"), 60.f), OF(TEXT("AddVelocity.Cone Angle"), FMath::Max(Cone, 0.01f)),
+		         OF(TEXT("AddVelocity.Speed Falloff From Cone Axis"), 0.f),
+		         O2(TEXT("InitializeParticle.Sprite Size Min"), W * 0.85f, Len * 0.80f), O2(TEXT("InitializeParticle.Sprite Size Max"), W, Len),
+		         O2(TEXT("ScaleSpriteSizeBySpeed.Min Scale Factor"), 1.f, 1.f), O2(TEXT("ScaleSpriteSizeBySpeed.Max Scale Factor"), 1.f, 1.f),
+		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("EmitterState.Loop Duration"), Life + 0.05f) };
+		E.PivotV = 1.f;
+		return X1Stagger(E, Delay);
+	}
+	// 面に沿う板（メッシュの粒 1 枚・効果の前の軸 = 面の法線）= 光の跡・衝撃の輪・波紋
+	FEm X1Quad(const TCHAR* Mat, float SizeCm, float Life, float Delay = 0.f, float LiftCm = 3.f)
+	{
+		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = Mat; E.Mesh = TEXT("SM_X1_Quad"); E.MeshScale = FVector(1.0, 1.0, 1.0);
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
+		         OF(TEXT("RandomRangeFloat.Minimum"), 0.f), OF(TEXT("RandomRangeFloat.Maximum"), 0.f), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),
+		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), SizeCm / 100.f), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), SizeCm / 100.f),
+		         O3(TEXT("InitializeParticle.Position Offset"), LiftCm, 0.f, 0.f),
+		         O3(TEXT("AddVelocity.Cone Axis"), 1.f, 0.f, 0.f), O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("Drag.Drag"), 0.f),
+		         O3(TEXT("RandomRangeVector.Minimum"), 0.f, 0.f, 0.f), O3(TEXT("RandomRangeVector.Maximum"), 0.f, 0.f, 0.f),
+		         O3(TEXT("InitialMeshOrientation.Rotation"), 0.f, 0.f, 0.f), OF(TEXT("UpdateMeshOrientation.Rotation Rate"), 0.f),
+		         OF(TEXT("EmitterState.Loop Duration"), Life + 0.05f) };
+		return X1Stagger(E, Delay);
+	}
+	FEm X1Mesh(const TCHAR* Mat, const TCHAR* Mesh, const FVector& Sc, int32 N, float L0, float L1, float V0, float V1, float Cone, float S0, float S1, float Gz, float Drag, float Delay = 0.f)
+	{
+		FEm E = MeshShards(N, L0, L1, V0, V1, Cone, S0, S1, Gz, Drag); E.Mat = Mat; E.Mesh = Mesh; E.MeshScale = Sc;
+		return X1Stagger(E, Delay);
+	}
+	FEm X1Tracer(const TCHAR* Mat, float SpeedCmS, float Life, float WidthCm, float LenCm) { FEm E = TracerSprite(SpeedCmS, Life, WidthCm, LenCm); E.Mat = Mat; return E; }
+
+	TArray<FSysDef> Table2()
+	{
+		TArray<FSysDef> T;
+		auto Add = [&](const TCHAR* Name, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); T.Add(MoveTemp(D)); };
+		const FVector ChipSc(1.5, 1.2, 0.55), SlivSc(1.5, 1.0, 1.0);
+		const TCHAR* GlassT = TEXT("#M_CC_Vfx_ShardGlass");   // チームの色の薄い剥片（前の置き場の材）
+		// ---- 技術の下見（最初のビルド）: 面に沿う板 2 通り・年齢で動く材・帯 ----
+		Add(TEXT("Probe_Quad"),  { X1Quad(TEXT("RingH"), 300.f, 1.2f), X1Quad(TEXT("MarkStone@N"), 200.f, 1.2f, 0.f, 6.f) });
+		{ FSysDef D; D.Name = TEXT("Probe_Face"); FEm E = X1Card(TEXT("RingH"), 1, 300.f, 300.f, 1.2f, 1.2f); E.Face = 1; D.Ems = { E }; T.Add(MoveTemp(D)); }
+		Add(TEXT("Probe_Card"),  { X1Card(TEXT("BurstH"), 1, 300.f, 300.f, 1.2f, 1.2f), X1Puff(TEXT("DustStone@N"), 3, 160.f, 260.f, 1.2f, 1.2f, 60.f, 20.f, 60.f, 30.f) });
+		Add(TEXT("Probe_Dir"),   { X1Tongue(TEXT("Tongue"), 3, 1.2f, 25.f, 60.f, 240.f), X1Sparks(TEXT("Spark"), 8, 0.8f, 1.2f, 300.f, 900.f, 50.f, 10.f, 40.f, 16.f, 90.f, -300.f) });
+		// ---- 発射の光（100〜180 ms）: 舌 + 小さい十字 + 火花。武器ごとに本数・長さ・開き ----
+		auto Muz = [&](const TCHAR* Name, float K)
+		{
+			const FString P = Name;
+			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Card(TEXT("BurstMz"), 1, 62.f * K, 74.f * K, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("Tongue"), 4, 0.13f, 78.f, 34.f * K, 120.f * K, 0.02f), X1Card(TEXT("BurstMz"), 1, 150.f * K, 170.f * K, 0.13f, 0.14f),
+			                             X1Sparks(TEXT("Spark"), 7, 0.10f, 0.22f, 1200.f, 2800.f, 22.f, 9.f, 20.f * K, 14.f, 48.f * K, 0.f, 0.03f), X1Puff(TEXT("DustDark@N"), 2, 70.f * K, 110.f * K, 0.30f, 0.40f, 12.f, 40.f, 110.f, 20.f, 0.04f) });
+			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("BurstMz"), 1, 40.f * K, 48.f * K, 0.08f, 0.09f) });
+			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Card(TEXT("BurstMz"), 1, 50.f * K, 60.f * K, 0.10f, 0.11f), X1Sparks(TEXT("Spark"), 3, 0.08f, 0.14f, 700.f, 1300.f, 34.f, 6.f, 12.f * K, 9.f, 24.f * K, 0.f, 0.02f) });
+			Add(*(P + TEXT("Arc")),    { X1Tongue(TEXT("Tongue"), 7, 0.11f, 32.f, 20.f * K, 96.f * K), X1Card(TEXT("BurstMz"), 1, 70.f * K, 84.f * K, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 6, 0.06f, 0.13f, 1600.f, 3000.f, 30.f, 6.f, 12.f * K, 9.f, 26.f * K, 0.f, 0.02f) });
+		};
+		Muz(TEXT("Muzzle_"), 1.f);
+		Muz(TEXT("MuzzleO_"), 0.5f);   // カメラから 12 m より近い砲口（自機を後ろから見る）= 半分
+		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
+		// ---- 弾の姿（速さ = 主射撃の表・寿命 = 射程 ÷ 速さ × 1.6）----
+		Add(TEXT("Tracer_Pulse"),  { X1Tracer(TEXT("TrPulse"), 17000.f, 1.04f, 34.f, 330.f) });
+		Add(TEXT("Tracer_Heavy"),  { X1Tracer(TEXT("TrHeavy"), 11000.f, 1.31f, 58.f, 430.f) });
+		Add(TEXT("Tracer_Needle"), { X1Tracer(TEXT("TrNeedle"), 19000.f, 0.84f, 20.f, 820.f) });
+		Add(TEXT("Tracer_Dart"),   { X1Tracer(TEXT("TrDart"), 9000.f, 0.14f, 34.f, 300.f) });
+		Add(TEXT("Tracer_Arc"),    { X1Tracer(TEXT("TrArc"), 22000.f, 0.33f, 34.f, 190.f) });
+		// ---- 着弾: 面（石・結晶・機体・守りの面）× 重さ（S = ニードルと散弾の 1 粒・L = パルス砲とダート・H = 重砲）----
+		//   主 = 閃光（チームの色・80〜150 ms）/ 副 = 火花・欠片・塵（面の素材の色）/ 地 = 面に貼る光の跡・漂う塵
+		Add(TEXT("Hit_Stone_S"), { X1Card(TEXT("BurstL"), 1, 58.f, 72.f, 0.10f, 0.11f), X1Sparks(TEXT("SparkW@N"), 3, 0.14f, 0.26f, 600.f, 1500.f, 60.f, 5.f, 18.f, 8.f, 40.f, -900.f, 0.02f), X1Quad(TEXT("MarkStone@N"), 64.f, 0.50f) });
+		Add(TEXT("Hit_Stone_L"), { X1Card(TEXT("BurstL"), 1, 100.f, 126.f, 0.13f, 0.14f), X1Sparks(TEXT("SparkW@N"), 7, 0.18f, 0.34f, 600.f, 1700.f, 65.f, 5.f, 26.f, 9.f, 60.f, -900.f, 0.02f),
+		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 1900.f, 50.f, 6.f, 22.f, 10.f, 50.f, -500.f, 0.02f),
+		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 4, 0.50f, 0.90f, 250.f, 650.f, 60.f, 0.05f, 0.11f, -980.f, 0.6f, 0.03f),
+		                           X1Quad(TEXT("MarkStone@N"), 124.f, 0.75f), X1Puff(TEXT("DustStone@N"), 2, 90.f, 150.f, 0.55f, 0.80f, 16.f, 20.f, 70.f, 40.f, 0.03f) });
+		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("BurstH"), 1, 330.f, 380.f, 0.16f, 0.17f), X1Quad(TEXT("RingH"), 740.f, 0.42f, 0.02f, 5.f),
+		                           X1Sparks(TEXT("SparkW@N"), 16, 0.28f, 0.60f, 900.f, 3000.f, 80.f, 8.f, 36.f, 14.f, 100.f, -700.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.46f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
+		                           X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 12, 0.70f, 1.30f, 450.f, 1300.f, 70.f, 0.08f, 0.20f, -980.f, 0.6f, 0.04f),
+		                           X1Quad(TEXT("MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("DustStone@N"), 4, 220.f, 360.f, 0.90f, 1.30f, 60.f, 30.f, 110.f, 50.f, 0.05f) });
+		Add(TEXT("Hit_Crys_S"),  { X1Card(TEXT("BurstL"), 1, 54.f, 66.f, 0.09f, 0.10f), X1Sparks(TEXT("SparkC@N"), 3, 0.12f, 0.22f, 700.f, 1700.f, 55.f, 5.f, 18.f, 8.f, 40.f, -600.f, 0.02f), X1Quad(TEXT("MarkCrys@N"), 70.f, 0.45f) });
+		Add(TEXT("Hit_Crys_L"),  { X1Card(TEXT("BurstL"), 1, 92.f, 116.f, 0.12f, 0.13f), X1Card(TEXT("BurstC@N"), 2, 60.f, 110.f, 0.14f, 0.20f, 26.f, 0.02f),
+		                           X1Sparks(TEXT("SparkC@N"), 6, 0.14f, 0.28f, 800.f, 2000.f, 60.f, 5.f, 24.f, 9.f, 56.f, -600.f, 0.02f),
+		                           X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 6, 0.40f, 0.75f, 350.f, 900.f, 65.f, 0.07f, 0.16f, -980.f, 0.5f, 0.02f),
+		                           X1Quad(TEXT("MarkCrys@N"), 130.f, 0.65f) });
+		Add(TEXT("Hit_Crys_H"),  { X1Card(TEXT("BurstH"), 1, 310.f, 350.f, 0.15f, 0.16f), X1Quad(TEXT("RingH"), 740.f, 0.38f, 0.02f, 5.f), X1Card(TEXT("BurstC@N"), 5, 120.f, 240.f, 0.16f, 0.26f, 110.f, 0.02f),
+		                           X1Sparks(TEXT("SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 75.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f), X1Sparks(TEXT("Spark"), 8, 0.20f, 0.40f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
+		                           X1Mesh(TEXT("Sliver@N"), TEXT("SM_CC_VfxShard2"), SlivSc, 16, 0.60f, 1.10f, 500.f, 1500.f, 70.f, 0.10f, 0.26f, -980.f, 0.5f, 0.03f),
+		                           X1Quad(TEXT("MarkCrys@N"), 330.f, 0.90f) });
+		Add(TEXT("Hit_Hull_S"),  { X1Card(TEXT("BurstHull"), 1, 64.f, 78.f, 0.09f, 0.10f), X1Sparks(TEXT("SparkW@N"), 4, 0.12f, 0.24f, 900.f, 2200.f, 60.f, 5.f, 20.f, 8.f, 46.f, -700.f, 0.02f) });
+		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("BurstHull"), 1, 112.f, 136.f, 0.11f, 0.12f), X1Sparks(TEXT("SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
+		                           X1Sparks(TEXT("Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
+		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -980.f, 0.6f, 0.03f) });
+		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("BurstHull"), 1, 320.f, 360.f, 0.15f, 0.16f), X1Card(TEXT("RingH"), 1, 420.f, 460.f, 0.34f, 0.36f, 0.f, 0.02f),
+		                           X1Sparks(TEXT("SparkW@N"), 22, 0.24f, 0.56f, 1000.f, 3400.f, 85.f, 8.f, 36.f, 14.f, 110.f, -600.f, 0.02f), X1Sparks(TEXT("Spark"), 10, 0.22f, 0.44f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
+		                           X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -980.f, 0.6f, 0.04f),
+		                           X1Puff(TEXT("DustDark@N"), 3, 160.f, 260.f, 0.60f, 0.90f, 40.f, 30.f, 110.f, 60.f, 0.05f) });
+		// 守りの面（ディフェンダーの壁・天蓋・バリア）: 閃光は撃った側の色・波紋は守りの面の持ち主の色（別の効果で出す）
+		Add(TEXT("Hit_Shield_S"), { X1Card(TEXT("BurstL"), 1, 50.f, 62.f, 0.09f, 0.10f), X1Sparks(TEXT("Spark"), 2, 0.10f, 0.18f, 600.f, 1400.f, 70.f, 5.f, 16.f, 8.f, 34.f, 0.f, 0.02f) });
+		Add(TEXT("Hit_Shield_L"), { X1Card(TEXT("BurstL"), 1, 84.f, 104.f, 0.11f, 0.12f), X1Sparks(TEXT("Spark"), 5, 0.12f, 0.24f, 700.f, 1700.f, 75.f, 6.f, 20.f, 9.f, 46.f, 0.f, 0.02f) });
+		Add(TEXT("Hit_Shield_H"), { X1Card(TEXT("BurstH"), 1, 280.f, 320.f, 0.14f, 0.15f), X1Sparks(TEXT("Spark"), 14, 0.18f, 0.40f, 900.f, 2600.f, 80.f, 8.f, 30.f, 13.f, 80.f, 0.f, 0.02f) });
+		Add(TEXT("Ripple_S"), { X1Quad(TEXT("Ripple"), 150.f, 0.34f, 0.f, 4.f) });
+		Add(TEXT("Ripple_L"), { X1Quad(TEXT("Ripple"), 240.f, 0.42f, 0.f, 4.f) });
+		Add(TEXT("Ripple_H"), { X1Quad(TEXT("Ripple"), 520.f, 0.55f, 0.f, 4.f) });
+		// ---- 撃破（600〜1200 ms の見せ場）: 砕ける瞬間（C++ が溜めの 60 ms の後に出す）→ 余韻 ----
+		Add(TEXT("Kill_Burst"), { X1Card(TEXT("BurstK"), 1, 760.f, 820.f, 0.30f, 0.32f), X1Quad(TEXT("RingK"), 960.f, 0.56f, 0.03f, 6.f),
+		                          X1Sparks(TEXT("Spark"), 22, 0.30f, 0.70f, 1200.f, 3600.f, 150.f, 10.f, 30.f, 26.f, 120.f, -500.f, 0.02f), X1Sparks(TEXT("SparkW@N"), 14, 0.26f, 0.60f, 1000.f, 3200.f, 150.f, 8.f, 30.f, 16.f, 100.f, -700.f, 0.03f),
+		                          X1Mesh(GlassT, TEXT("SM_CC_VfxShard2"), SlivSc, 18, 1.0f, 1.8f, 500.f, 1500.f, 75.f, 0.30f, 0.80f, -980.f, 0.6f, 0.02f),
+		                          X1Mesh(TEXT("ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -980.f, 0.6f, 0.04f),
+		                          X1Puff(TEXT("DustDark@N"), 5, 300.f, 520.f, 0.90f, 1.40f, 110.f, 40.f, 140.f, 70.f, 0.06f),
+		                          X1Sparks(TEXT("Spark"), 12, 0.90f, 1.50f, 80.f, 300.f, 60.f, 8.f, 8.f, 14.f, 14.f, 150.f, 0.10f),
+		                          X1Quad(TEXT("MarkTeam"), 520.f, 1.20f, 0.04f) });
+		// ---- わざと崩した版（批評の物差し用・xgear.CCFxNeg 1）= 主の層だけ（副と地を抜く）。緩急は材の表の Lin = 1 で等速になる ----
+		{
+			TArray<FSysDef> More;
+			for (const FSysDef& D : T)
+			{
+				if (D.Name.StartsWith(TEXT("Probe_")) || D.Name.StartsWith(TEXT("Tracer_")) || D.Ems.Num() < 2) { continue; }
+				FSysDef G = D; G.Name = D.Name + TEXT("_Neg"); G.Ems.SetNum(1);
+				More.Add(MoveTemp(G));
+			}
+			T.Append(MoveTemp(More));
+		}
+		return T;
+	}
+
+	// 面に沿う板（100 × 100 cm・法線 = +X・UV 0〜1）
+	bool XgBuildQuad(FString& Line)
+	{
+		const FString Name = TEXT("SM_X1_Quad");
+		const FString Path = FString(TEXT("/Game/XGear/VFX2/")) + Name;
+		if (UStaticMesh* Old = LoadObject<UStaticMesh>(nullptr, *(Path + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			if (Old->GetNumTriangles(0) == 2) { Line = TEXT("✅ SM_X1_Quad: 面 2（在る物を使った = 建て直さない）"); return true; }
+		}
+		UPackage* Pkg = CreatePackage(*Path);
+		UStaticMesh* SM = NewObject<UStaticMesh>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
+		FMeshDescription MD;
+		FStaticMeshAttributes At(MD);
+		At.Register();
+		TVertexAttributesRef<FVector3f> Pos = At.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Nr = At.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> Uv = At.GetVertexInstanceUVs();
+		const FPolygonGroupID PG = MD.CreatePolygonGroup();
+		At.GetPolygonGroupMaterialSlotNames()[PG] = TEXT("Quad");
+		const FVector3f P[4] = { FVector3f(0.f, -50.f, -50.f), FVector3f(0.f, 50.f, -50.f), FVector3f(0.f, 50.f, 50.f), FVector3f(0.f, -50.f, 50.f) };
+		const FVector2f U[4] = { FVector2f(0.f, 1.f), FVector2f(1.f, 1.f), FVector2f(1.f, 0.f), FVector2f(0.f, 0.f) };
+		auto Tri = [&](int32 a, int32 b, int32 c)
+		{
+			TArray<FVertexInstanceID> Ids;
+			for (int32 i : { a, b, c })
+			{
+				const FVertexID V = MD.CreateVertex();
+				Pos[V] = P[i];
+				const FVertexInstanceID I = MD.CreateVertexInstance(V);
+				Nr[I] = FVector3f(1.f, 0.f, 0.f);
+				Uv.Set(I, 0, U[i]);
+				Ids.Add(I);
+			}
+			MD.CreatePolygon(PG, Ids);
+		};
+		Tri(0, 2, 1); Tri(0, 3, 2);
+		SM->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), TEXT("Quad")));
+		UStaticMesh::FBuildMeshDescriptionsParams Par;
+		Par.bBuildSimpleCollision = false;
+		Par.bFastBuild = false;
+		TArray<const FMeshDescription*> Arr;
+		Arr.Add(&MD);
+		const bool bOk = SM->BuildFromMeshDescriptions(Arr, Par);
+		SM->bGenerateMeshDistanceField = false;
+		FAssetRegistryModule::AssetCreated(SM);
+		Pkg->MarkPackageDirty();
+		Line = FString::Printf(TEXT("%s SM_X1_Quad: 面 %d"), bOk ? TEXT("✅") : TEXT("🔴"), SM->GetNumTriangles(0));
+		return bOk;
+	}
+}
+
+FString UXGearCCVfxBuild::BuildSet2()
+{
+	int32 NOk = 0, NNg = 0;
+	FString Rep;
+	GXgDir = TEXT("/Game/XGear/VFX2/"); GXgSysPre = TEXT("NS_X1_"); GXgMatPre = TEXT("M_X1_");
+	{
+		FString Line;
+		const bool bOk = XgBuildQuad(Line);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+		Rep += Line + TEXT("\n");
+		if (!bOk) { ++NNg; }
+	}
+	for (const FSysDef& D : Table2())
+	{
+		bool bTeamMat = false;
+		for (const FEm& E : D.Ems) { if (!E.Mat.EndsWith(TEXT("@N"))) { bTeamMat = true; } }
+		TArray<const TCHAR*> Teams;
+		if (bTeamMat) { Teams.Add(TEXT("A")); Teams.Add(TEXT("F")); } else { Teams.Add(TEXT("N")); }
+		for (const TCHAR* Team : Teams)
+		{
+			FString Line;
+			const bool bOk = BuildOne(D, Team, Line);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+			Rep += Line + TEXT("\n");
+			bOk ? ++NOk : ++NNg;
+		}
+	}
+	GXgDir = TEXT("/Game/XGear/VFX/"); GXgSysPre = TEXT("NS_CC_"); GXgMatPre = TEXT("M_CC_Vfx_");
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	FlushRenderingCommands();
+	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 && NOk > 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
+}
+
 #else   // 焼いたビルド = 空
 
 int32 UXGearCCVfxBuild::Dump() { return 0; }
 FString UXGearCCVfxBuild::BuildAssets() { return TEXT("NG エディタのビルドではない"); }
 FString UXGearCCVfxBuild::BuildAll() { return TEXT("NG エディタのビルドではない"); }
+FString UXGearCCVfxBuild::BuildSet2() { return TEXT("NG エディタのビルドではない"); }
 
 #endif
