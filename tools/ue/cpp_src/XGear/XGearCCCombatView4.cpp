@@ -275,9 +275,9 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		{
 			// 3 か所（前 9〜19 m・左右へ振る）= 1 点から湧いた塊に見せない。乱数は使わない（時刻で回す）
 			const FVector Fw = FRotator(0.f, CamR.Yaw, 0.f).Vector(), Rt(-Fw.Y, Fw.X, 0.f);
-			for (int32 m = 0; m < 3; ++m)
+			for (int32 m = 0; m < 2; ++m)
 			{
-				const float Ph = Now * 0.83f + float(m) * 2.094f;
+				const float Ph = Now * 0.83f + float(m) * 3.1416f;
 				const FVector Mp = CamP + Fw * (1400.f + 500.f * FMath::Sin(Ph * 1.7f)) + Rt * (900.f * FMath::Sin(Ph));
 				XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 60.f + 120.f * FMath::Cos(Ph * 1.3f)), UpRot4, true, 11);
 			}
@@ -285,7 +285,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		// 拠点のゆっくりした脈（3.6 秒ごと・カメラから 140 m の内の拠点）
 		if (Now >= FdBreathNext)
 		{
-			FdBreathNext = Now + 3.6f;
+			FdBreathNext = Now + 1.8f;   // r4: 3.6 秒ごとでは 2 秒の場面に 1 回も写らなかった
 			for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }
 		}
 	}
