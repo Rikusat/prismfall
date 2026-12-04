@@ -22,7 +22,7 @@
 
 namespace
 {
-	int32 GFxSet = 1;
+	int32 GFxSet = 2;   // 第 2 段を閉じた（2026-12-04）= 既定 2（スキルと奥の手）。1 = 第 1 段まで / 0 = 前 / 3 = 場
 	FAutoConsoleVariableRef CVarFxSet(TEXT("xgear.CCFxSet"), GFxSet,
 		TEXT("CC P1 VFX（docs/78 §5z-9）: 効果の版。0 = 前の VFX のまま（手触りなし）/ 1 = 第 1 段まで（戦いの芯）/ 2 = 第 2 段まで（スキル）/ 3 = 全部（場）"));
 	int32 GFxNeg = 0;
