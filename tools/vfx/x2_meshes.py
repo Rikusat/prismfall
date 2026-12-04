@@ -1,0 +1,385 @@
+# -*- coding: utf-8 -*-
+"""素材の回（docs/78 §5z-10・C-371）: 効果の専用のメッシュを手続きで起こす。真実源はこのファイル 1 つ（バイナリは git に入れない = 毎回ここから作る）。
+   読む所 = ① tools/ue/30_build_cc_vfx2.py（UE の中で StaticMesh にする = UXGearCCVfxBuild::BuildMesh）② tools/vfx/x2_mesh_preview.py（UE なしで形を下見する）。
+
+   単位 = cm。軸 = UE（X 前・Y 右・Z 上）。面の表 = 反時計回り（UE は左手系 = 裏返って見えたら TRI の順を逆に = 材は両面なので見えは変わらない）。
+   頂点 1 つ = 18 個の数:  位置 3・法線 3・UV0 2・UV1 2・UV2 2・UV3 2・色 4
+   材が読む決まり:
+     結晶の類（壁・欠片）: UV0.x / UV0.y / UV1.x = 三角形の 3 辺までの距離 cm（3 つのうち最小 = いちばん近い継ぎ目までの距離）・UV1.y = 面ごとの乱数・UV2 = 物の中の位置（-1〜1 / 0〜1）・UV3.x = 面の類・色 R = 乱数 2
+     六角の類（盾・天蓋）: UV0.x = 目の線の重み（外周 1 → 内側 0）・UV0.y = 目ごとの乱数・UV1 = 面の上の位置（-1〜1）・UV2 = 目の中心 xy・UV3 = (目の中心 z, 中心からの順番 0〜1)
+     帯・筒・輪: UV0 = (長さ / 周り 0〜1, 幅 / 高さ 0〜1)
+"""
+import math
+import random
+
+STRIDE = 18
+
+
+def _n(v):
+    l = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) or 1.0
+    return (v[0] / l, v[1] / l, v[2] / l)
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _len(a):
+    return math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+
+
+class Mesh:
+    def __init__(self):
+        self.v = []   # 18 個ずつ
+        self.t = []
+
+    def vert(self, p, n, uv0=(0, 0), uv1=(0, 0), uv2=(0, 0), uv3=(0, 0), col=(1, 1, 1, 1)):
+        self.v.extend([p[0], p[1], p[2], n[0], n[1], n[2], uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1], uv3[0], uv3[1], col[0], col[1], col[2], col[3]])
+        return len(self.v) // STRIDE - 1
+
+    def tri(self, a, b, c):
+        self.t.extend([a, b, c])
+
+    def facet(self, A, B, C, rnd, uv2f, kind=1.0, rnd2=0.5, flip=False):
+        """結晶の面 1 枚（頂点は面ごとに別 = 平らな陰・3 辺までの距離を UV に持つ）。uv2f(p) = 物の中の位置"""
+        if flip:
+            B, C = C, B
+        nrm = _n(_cross(_sub(B, A), _sub(C, A)))
+        ar2 = _len(_cross(_sub(B, A), _sub(C, A)))   # 面積 × 2
+        hA = ar2 / max(_len(_sub(C, B)), 1e-6)
+        hB = ar2 / max(_len(_sub(C, A)), 1e-6)
+        hC = ar2 / max(_len(_sub(B, A)), 1e-6)
+        ia = self.vert(A, nrm, (hA, 0.0), (0.0, rnd), uv2f(A), (kind, rnd2), (rnd2, 0, 0, 1))
+        ib = self.vert(B, nrm, (0.0, hB), (0.0, rnd), uv2f(B), (kind, rnd2), (rnd2, 0, 0, 1))
+        ic = self.vert(C, nrm, (0.0, 0.0), (hC, rnd), uv2f(C), (kind, rnd2), (rnd2, 0, 0, 1))
+        self.tri(ia, ib, ic)
+
+    def bounds(self):
+        xs = self.v[0::STRIDE]; ys = self.v[1::STRIDE]; zs = self.v[2::STRIDE]
+        return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+
+# ════ ディフェンダーの膜（右クリック）= 六角の蜂の巣の目が並ぶ、丸く張り出した盾 ════
+#   球の面の一部（半径 SH_R・機体の中心から）。左右 = 照準の向き ±55°（当たりの角 = XGearCC::Alt::BarrierHalfDeg と同じ）。上下 = -16°〜+50°。
+#   目 = 頂点が上を向く六角（縦の辺が左右）。外形 = 目の中心が角の丸い枠の内に在る物だけ = 縁が蜂の巣の形のぎざぎざ（参照の左の物）。
+SH_R = 260.0
+SH_YAW = 55.0
+SH_E0, SH_E1 = -16.0, 50.0
+SH_CELL = 9.4          # 目の中心から頂点まで（°）
+SH_INSET = 0.84        # 目の内側の六角（外周との間 = 線）
+SH_BULGE = 2.0         # 目の真ん中を外へ押す cm（目ごとに浅い切り子）
+
+
+def _sph(a_deg, e_deg, r):
+    a = math.radians(a_deg); e = math.radians(e_deg)
+    return (r * math.cos(e) * math.cos(a), r * math.cos(e) * math.sin(a), r * math.sin(e))
+
+
+def hex_shield(seed=11):
+    rng = random.Random(seed)
+    m = Mesh()
+    ec = (SH_E0 + SH_E1) * 0.5
+    eh = (SH_E1 - SH_E0) * 0.5
+    w = SH_CELL * math.sqrt(3.0)      # 横の間隔
+    hrow = SH_CELL * 1.5              # 縦の間隔
+    cells = []
+    nrow = int(math.ceil(eh * 2 / hrow)) + 2
+    ncol = int(math.ceil(SH_YAW * 2 / w)) + 2
+    for r in range(-nrow, nrow + 1):
+        for c in range(-ncol, ncol + 1):
+            a = (c + (0.5 if (r & 1) else 0.0)) * w
+            e = ec + r * hrow
+            # 角の丸い枠（超楕円）の内
+            if (abs(a) / (SH_YAW + 1.0)) ** 3.4 + (abs(e - ec) / (eh + 2.0)) ** 3.4 > 1.0:
+                continue
+            cells.append((a, e))
+    dmax = max(math.hypot(a / SH_YAW, (e - ec) / eh) for a, e in cells)
+    for a, e in cells:
+        C = _sph(a, e, SH_R + SH_BULGE)
+        nrm = _n(C)
+        rnd = rng.random(); rnd2 = rng.random()
+        order = math.hypot(a / SH_YAW, (e - ec) / eh) / dmax
+        cen_xy = (C[0], C[1]); cen_z = (C[2], order)
+        outer, inner = [], []
+        for k in range(6):
+            ang = math.radians(90.0 + 60.0 * k)
+            # 緯度が上がると経度の 1° が短くなる = 目の形が潰れないよう、経度の側を 1 / cos で広げる
+            da = SH_CELL * math.cos(ang) / max(math.cos(math.radians(e)), 0.35)
+            de = SH_CELL * math.sin(ang)
+            outer.append(_sph(a + da, e + de, SH_R))
+            inner.append(_sph(a + da * SH_INSET, e + de * SH_INSET, SH_R + SH_BULGE * 0.4))
+
+        def uv1(p):
+            aa = math.degrees(math.atan2(p[1], p[0])); ee = math.degrees(math.asin(max(-1.0, min(1.0, p[2] / _len(p)))))
+            return (aa / SH_YAW, (ee - ec) / eh)
+
+        ic = m.vert(C, nrm, (0.0, rnd), uv1(C), cen_xy, cen_z, (rnd2, 0, 0, 1))
+        io = [m.vert(p, nrm, (1.0, rnd), uv1(p), cen_xy, cen_z, (rnd2, 0, 0, 1)) for p in outer]
+        ii = [m.vert(p, nrm, (0.0, rnd), uv1(p), cen_xy, cen_z, (rnd2, 0, 0, 1)) for p in inner]
+        for k in range(6):
+            k2 = (k + 1) % 6
+            m.tri(ic, ii[k], ii[k2])
+            m.tri(ii[k], io[k], io[k2])
+            m.tri(ii[k], io[k2], ii[k2])
+    return m, dict(cells=len(cells))
+
+
+# ════ ディフェンダーの波状の壁（Q）= 三角の切り子の結晶の板が並ぶ壁・継ぎ目が白く光る・上の縁がぎざぎざ ════
+#   壁の全体（節 5 枚 = 幅 14 m）を 1 つの三角の網で起こしてから、節の境で 5 つに切る = 隣の節と継ぎ目がつながる。
+#   当たりの箱 = 節 1 枚 2.8 × 1.2 × 5.0 m（XGearCC::Skill::WallNodeWM / WallThickM / WallHeightM）。見えは箱の内に収める（上の縁の山 = 5.0 m・谷 = 4.35 m まで）。
+#   節の原点 = 節の中心・床の高さ（X = 厚み・Y = 幅・Z = 高さ）。
+WL_NODE_W, WL_THICK, WL_H = 280.0, 120.0, 500.0
+WL_NODES = 5
+WL_COLS_PER_NODE = 3      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m）
+WL_ROWS = 5               # 横の段（最後の段 = 上の縁）
+WL_TOP_LO, WL_TOP_HI = 435.0, 500.0
+
+
+def crystal_wall(seed=5):
+    rng = random.Random(seed)
+    ncol = WL_NODES * WL_COLS_PER_NODE + 1
+    half = WL_NODES * WL_NODE_W * 0.5
+    dy = WL_NODE_W / WL_COLS_PER_NODE
+    # 格子の点（前の面・後ろの面）: y は節の境の列では動かさない
+    pts_f, pts_b = [], []
+    for c in range(ncol):
+        on_border = (c % WL_COLS_PER_NODE) == 0
+        col_f, col_b = [], []
+        peak = (c % 2) == 0   # 上の縁: 山と谷を交互に
+        for r in range(WL_ROWS + 1):
+            y = -half + c * dy + (0.0 if on_border else rng.uniform(-0.22, 0.22) * dy)
+            if r == 0:
+                z = 0.0
+            elif r == WL_ROWS:
+                z = (WL_TOP_HI - rng.uniform(0.0, 14.0)) if peak else (WL_TOP_LO + rng.uniform(0.0, 22.0))
+            else:
+                z = (WL_TOP_LO - 8.0) * r / WL_ROWS + rng.uniform(-0.20, 0.20) * (WL_TOP_LO / WL_ROWS)
+            # 厚み: 床で厚く、上へ細る（結晶の峰）。面ごとの出入り（切り子の起伏）
+            tk = (WL_THICK * 0.5 - 6.0) * (1.0 - 0.52 * (z / WL_H) ** 1.5)
+            xf = tk - rng.uniform(2.0, 20.0) * (0.35 if r in (0, WL_ROWS) else 1.0)
+            xb = -(tk - rng.uniform(2.0, 20.0) * (0.35 if r in (0, WL_ROWS) else 1.0))
+            yb = y if on_border else y + rng.uniform(-0.12, 0.12) * dy
+            zb = z if r in (0,) else (z + (0.0 if r == WL_ROWS else rng.uniform(-12.0, 12.0)))
+            col_f.append((xf, y, z)); col_b.append((xb, yb, zb))
+        pts_f.append(col_f); pts_b.append(col_b)
+    nodes = []
+    for nd in range(WL_NODES):
+        m = Mesh()
+        y0 = -half + nd * WL_NODE_W + WL_NODE_W * 0.5   # 節の中心
+
+        def loc(p):
+            return (p[0], p[1] - y0, p[2])
+
+        def uv2f(p, _y0=y0):
+            return ((p[1] + _y0) / half, p[2] / WL_H)
+
+        c0 = nd * WL_COLS_PER_NODE
+        for ci in range(c0, c0 + WL_COLS_PER_NODE):
+            for r in range(WL_ROWS):
+                for side, P in ((1, pts_f), (0, pts_b)):
+                    a, b, c, d = loc(P[ci][r]), loc(P[ci + 1][r]), loc(P[ci + 1][r + 1]), loc(P[ci][r + 1])
+                    diag = ((ci + r) % 2) == 0
+                    fl = (side == 0)
+                    if diag:
+                        m.facet(a, b, c, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
+                        m.facet(a, c, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
+                    else:
+                        m.facet(a, b, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
+                        m.facet(b, c, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
+            # 上の縁（前と後ろの頂をつなぐ峰の面）
+            a, b = loc(pts_f[ci][WL_ROWS]), loc(pts_f[ci + 1][WL_ROWS])
+            c, d = loc(pts_b[ci + 1][WL_ROWS]), loc(pts_b[ci][WL_ROWS])
+            m.facet(a, c, b, rng.random(), uv2f, 0.5, rng.random())
+            m.facet(a, d, c, rng.random(), uv2f, 0.5, rng.random())
+        # 節の両端の面（1 節だけ残っても閉じて見える）
+        for ci, fl in ((c0, False), (c0 + WL_COLS_PER_NODE, True)):
+            for r in range(WL_ROWS):
+                a, b, c, d = loc(pts_b[ci][r]), loc(pts_f[ci][r]), loc(pts_f[ci][r + 1]), loc(pts_b[ci][r + 1])
+                m.facet(a, b, c, rng.random(), uv2f, 0.5, rng.random(), flip=fl)
+                m.facet(a, c, d, rng.random(), uv2f, 0.5, rng.random(), flip=fl)
+        nodes.append(m)
+    return nodes
+
+
+# ════ 結晶の欠片（細長い両錐の結晶・長さ 100 cm・X が長い軸）= 割れた壁・撃破・着弾の破片 ════
+def crystal_shard(seed, nside=5, length=100.0, rad=15.0, taper=0.42):
+    rng = random.Random(seed)
+    m = Mesh()
+    ring_a, ring_b = [], []
+    xa = -length * 0.5 + length * taper * rng.uniform(0.75, 1.1)
+    xb = length * 0.5 - length * taper * rng.uniform(0.35, 0.7)
+    for k in range(nside):
+        ang = 2 * math.pi * (k + rng.uniform(-0.18, 0.18)) / nside
+        ra = rad * rng.uniform(0.7, 1.15); rb = rad * rng.uniform(0.55, 1.0)
+        ring_a.append((xa + rng.uniform(-6, 6), ra * math.cos(ang), ra * math.sin(ang) * 0.62))
+        ring_b.append((xb + rng.uniform(-6, 6), rb * math.cos(ang), rb * math.sin(ang) * 0.62))
+    tip_a = (-length * 0.5, rng.uniform(-3, 3), rng.uniform(-2, 2))
+    tip_b = (length * 0.5, rng.uniform(-4, 4), rng.uniform(-2, 2))
+
+    def uv2f(p):
+        return (p[0] / (length * 0.5), 0.5)
+
+    for k in range(nside):
+        k2 = (k + 1) % nside
+        m.facet(tip_a, ring_a[k2], ring_a[k], rng.random(), uv2f, 1.0, rng.random())
+        m.facet(ring_a[k], ring_a[k2], ring_b[k2], rng.random(), uv2f, 1.0, rng.random())
+        m.facet(ring_a[k], ring_b[k2], ring_b[k], rng.random(), uv2f, 1.0, rng.random())
+        m.facet(tip_b, ring_b[k], ring_b[k2], rng.random(), uv2f, 1.0, rng.random())
+    return m
+
+
+# ════ 帯（細かく割った 1 枚の帯・X = 長さ 0〜100・Y = 幅 ±50）。材がカメラへ向け、波打たせる ════
+def ribbon(nseg=32, cross=False):
+    m = Mesh()
+    planes = [(0.0, 1.0, 0.0)] + ([(0.0, 0.0, 1.0)] if cross else [])
+    for pi, ax in enumerate(planes):
+        rows = []
+        for i in range(nseg + 1):
+            u = i / nseg
+            x = 100.0 * u
+            nrm = (0.0, 0.0, 1.0) if pi == 0 else (0.0, 1.0, 0.0)
+            a = m.vert((x, -50.0 * ax[1], -50.0 * ax[2]), nrm, (u, 0.0), (float(pi), 0.0))
+            b = m.vert((x, 50.0 * ax[1], 50.0 * ax[2]), nrm, (u, 1.0), (float(pi), 0.0))
+            rows.append((a, b))
+        for i in range(nseg):
+            a, b = rows[i]; c, d = rows[i + 1]
+            m.tri(a, c, b); m.tri(b, c, d)
+    return m
+
+
+# ════ 筒（半径 100・高さ 100・上下は開く）= 光の柱・区画の縁の幕。UV0 = (周り 0〜1, 高さ 0〜1) ════
+def tube(nseg=48, nh=6, r_top=1.0):
+    m = Mesh()
+    rows = []
+    for j in range(nh + 1):
+        v = j / nh
+        rr = 100.0 * (1.0 + (r_top - 1.0) * v)
+        row = []
+        for i in range(nseg + 1):
+            u = i / nseg
+            a = 2 * math.pi * u
+            p = (rr * math.cos(a), rr * math.sin(a), 100.0 * v)
+            row.append(m.vert(p, (math.cos(a), math.sin(a), 0.0), (u, v), (0.0, 0.0)))
+        rows.append(row)
+    for j in range(nh):
+        for i in range(nseg):
+            a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]
+            m.tri(a, b, c); m.tri(a, c, d)
+    return m
+
+
+# ════ 輪（床に寝る帯・外の半径 100・内の半径 r_in × 100）。UV0 = (周り 0〜1, 内 0 → 外 1) ════
+def ring(nseg=64, r_in=0.72, nr=3):
+    m = Mesh()
+    rows = []
+    for j in range(nr + 1):
+        v = j / nr
+        rr = 100.0 * (r_in + (1.0 - r_in) * v)
+        row = []
+        for i in range(nseg + 1):
+            u = i / nseg
+            a = 2 * math.pi * u
+            row.append(m.vert((rr * math.cos(a), rr * math.sin(a), 0.0), (0.0, 0.0, 1.0), (u, v), (0.0, 0.0)))
+        rows.append(row)
+    for j in range(nr):
+        for i in range(nseg):
+            a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]
+            m.tri(a, b, c); m.tri(a, c, d)
+    return m
+
+
+# ════ 六角の天蓋（半球・半径 100）= 測地の球の双対（六角の目 + 少しの五角）。ディフェンダーの E ════
+def _icosphere(level):
+    t = (1.0 + math.sqrt(5.0)) / 2.0
+    vs = [_n(p) for p in [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
+    fs = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+          (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(level):
+        cache = {}
+
+        def mid(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in cache:
+                cache[k] = len(vs)
+                vs.append(_n(((vs[a][0] + vs[b][0]) / 2, (vs[a][1] + vs[b][1]) / 2, (vs[a][2] + vs[b][2]) / 2)))
+            return cache[k]
+
+        nf = []
+        for a, b, c in fs:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            nf += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        fs = nf
+    return vs, fs
+
+
+def hex_dome(level=3, z_min=0.04, seed=3, inset=0.86):
+    rng = random.Random(seed)
+    vs, fs = _icosphere(level)
+    # 傾ける（真上に五角の目を置かない）
+    ca, sa = math.cos(0.5536), math.sin(0.5536)
+    vs = [(v[0], v[1] * ca - v[2] * sa, v[1] * sa + v[2] * ca) for v in vs]
+    cen = [_n(((vs[a][0] + vs[b][0] + vs[c][0]) / 3, (vs[a][1] + vs[b][1] + vs[c][1]) / 3, (vs[a][2] + vs[b][2] + vs[c][2]) / 3)) for a, b, c in fs]
+    around = {}
+    for fi, f in enumerate(fs):
+        for v in f:
+            around.setdefault(v, []).append(fi)
+    m = Mesh()
+    ncell = 0
+    for vi, flist in around.items():
+        C = vs[vi]
+        if C[2] < z_min:
+            continue
+        # 目の頂点（周りの面の中心）を C の周りの角度の順に並べる
+        ref = _n(_cross(C, (0.0, 0.0, 1.0) if abs(C[2]) < 0.95 else (1.0, 0.0, 0.0)))
+        ref2 = _cross(C, ref)
+        pts = sorted([cen[fi] for fi in flist], key=lambda p: math.atan2(p[0] * ref2[0] + p[1] * ref2[1] + p[2] * ref2[2], p[0] * ref[0] + p[1] * ref[1] + p[2] * ref[2]))
+        rnd = rng.random(); rnd2 = rng.random()
+        Cp = (C[0] * 100.0, C[1] * 100.0, C[2] * 100.0)
+        order = 1.0 - C[2]    # 天辺から裾へ
+        cen_xy = (Cp[0], Cp[1]); cen_z = (Cp[2], order)
+        uv1 = (math.atan2(C[1], C[0]) / math.pi, C[2])
+        ic = m.vert(Cp, C, (0.0, rnd), uv1, cen_xy, cen_z, (rnd2, 0, 0, 1))
+        io, ii = [], []
+        for p in pts:
+            po = (p[0] * 100.0, p[1] * 100.0, max(p[2], 0.0) * 100.0)
+            pi_ = tuple(Cp[k] + (po[k] - Cp[k]) * inset for k in range(3))
+            io.append(m.vert(po, C, (1.0, rnd), uv1, cen_xy, cen_z, (rnd2, 0, 0, 1)))
+            ii.append(m.vert(pi_, C, (0.0, rnd), uv1, cen_xy, cen_z, (rnd2, 0, 0, 1)))
+        n = len(pts)
+        for k in range(n):
+            k2 = (k + 1) % n
+            m.tri(ic, ii[k], ii[k2]); m.tri(ii[k], io[k], io[k2]); m.tri(ii[k], io[k2], ii[k2])
+        ncell += 1
+    return m, dict(cells=ncell)
+
+
+def build_all():
+    """名前 → Mesh。名前は資産の名前（SM_X2_<名前>）"""
+    out = {}
+    sh, info = hex_shield()
+    out["HexShield"] = sh
+    for i, nd in enumerate(crystal_wall()):
+        out["Wall_%d" % i] = nd
+    for i in range(4):
+        out["Crystal_%d" % i] = crystal_shard(101 + i * 7, nside=(5 if i % 2 == 0 else 4), rad=(15.0 if i < 2 else 22.0), taper=(0.42 if i < 2 else 0.30))
+    out["Ribbon"] = ribbon(32, False)
+    out["RibbonX"] = ribbon(24, True)
+    out["Tube"] = tube(48, 6, 1.0)
+    out["Cone"] = tube(48, 6, 0.55)
+    out["Ring"] = ring(64, 0.72, 3)
+    out["RingThin"] = ring(64, 0.93, 2)
+    dm, info2 = hex_dome()
+    out["HexDome"] = dm
+    return out
+
+
+if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")
+    for k, m in build_all().items():
+        lo, hi = m.bounds()
+        print("%-12s 頂点 %5d・三角 %5d・境界 (%.0f, %.0f, %.0f)〜(%.0f, %.0f, %.0f)" % (k, len(m.v) // STRIDE, len(m.t) // 3, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
