@@ -156,7 +156,7 @@ CRYSTAL_WALL = (
     " float rays = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 5.0, z * 0.22 + Tm * 0.03)).b * pow(1.0 - saturate(z * 1.6), 2.0);"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 3.2, z * 1.4) + V.xy * 0.06 + float2(0.0, Tm * 0.02));"
     " float inner = nz.g * 0.55 + nz.a * 0.9;"
-    " float nearK = lerp(0.08, 1.0, saturate((Pd - 450.0) / 1500.0));"
+    " float nearK = lerp(0.10, 1.0, saturate((Pd - 250.0) / 550.0));"
     " float faceA = (0.50 + 0.18 * rnd + 0.25 * fres + 0.20 * gl + 0.24 * baseGlow + 0.30 * rays + 0.08 * inner) * lerp(1.0, 0.45, capk) * nearK;"
     " float3 faceC = sat * (1.15 + 0.9 * rnd + 1.6 * gl + 1.6 * baseGlow + 0.8 * topGlow) + " + WHITE + " * (0.9 * gl * rnd2 + 0.5 * inner * rnd + 2.2 * rays + 1.2 * baseGlow * baseGlow);"
     " faceC = faceC * min(1.0, 1.15 / max(max(faceC.r, faceC.g), max(faceC.b, 0.001)));"
@@ -169,7 +169,7 @@ CRYSTAL_WALL = (
     # 進む間（Phase 0）= 薄く・下から上へ光の帯が流れる。固まった瞬間（Flash 1 → 0）= 継ぎ目が白く閃く
     " float mv = 1.0 - saturate(Phase);"
     " float sweep = pow(saturate(1.0 - abs(frac(z * 1.5 - Tm * 1.4) - 0.5) * 2.6), 2.0);"
-    " al = al * lerp(1.0, 0.55 + 0.35 * sweep, mv);"
+    " al = al * lerp(1.0, 0.22 + 0.33 * sweep, mv);"
     " col = col + sat * (1.4 * sweep * mv);"
     " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
     " al = saturate(al + Flash * 0.30);"
@@ -317,7 +317,7 @@ CURTAIN = (
     " float dash = step(0.5, frac(a * P0 * 2.0 + Tm * P1));"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
     " float al = saturate(base * (0.35 + 0.85 * streak) * 1.15 + rim * (0.70 + 0.30 * dash)) * Col.a * P2 * (0.55 + 0.45 * ndv);"
-    " float3 col = lerp(Col.rgb * (1.6 + 1.4 * streak), " + WHITE + " * 3.2, rim * 0.5);"
+    " float3 col = lerp(Col.rgb * (1.7 + 1.4 * streak), " + WHITE + " * 3.2, rim * 0.16);"
     " return float4(col, al);"
 )
 # ---- 床の輪（SM_X2_Ring / RingThin・UV = 周り, 内 0 → 外 1）: P0 = 周りの山形の数 / P1 = 山形の流れる速さ（+ = 外へ・− = 内へ）/ P2 = 濃さ / P3 = 山形の濃さ 0〜1
@@ -331,7 +331,7 @@ FLOOR_RING = (
     " float n = Texture2DSample(Noise, NoiseSampler, float2(a * P0 * 0.5, r * 0.6 + Tm * 0.07)).r;"
     " float fill = FILL * (0.35 + 0.65 * r * r);"
     " float al = saturate(fill + arrow * P3 * (0.35 + 0.45 * r) * (0.7 + 0.5 * n) + outer * OUTK + inner) * Col.a * P2;"
-    " float3 col = lerp(Col.rgb * (1.5 + 0.9 * n + 1.2 * arrow * P3), " + WHITE + " * 3.2, outc * 0.6 * OUTK);"
+    " float3 col = lerp(Col.rgb * (1.7 + 0.9 * n + 1.2 * arrow * P3), " + WHITE + " * 3.2, outc * 0.16 * OUTK);"
     " return float4(col, al);"
 )
 # ---- 道（SM_X2_Ribbon を床に寝かせる・カメラへ向けない）: P0 = 長さ cm / P1 = 山形の流れる速さ / P2 = 濃さ / P3 = 未使用
@@ -438,7 +438,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v17"
+VER = "x2-v18"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

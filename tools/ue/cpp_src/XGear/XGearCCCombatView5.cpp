@@ -361,7 +361,7 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 	UWorld* W = GetWorld();
 	TArray<XGearCCFx2::FFieldEv> Evs;
 	XGearCCFx2::TakeFieldEvents(Evs);
-	if (!W || !XGearCCFx2::On2(W, 2) || !X2Ready()) { X2Timed.Reset(); return; }
+	if (!W || !XGearCCFx2::On2(W, 2) || XGearCCFx2::Neg() || !X2Ready()) { X2Timed.Reset(); return; }
 	const bool bFieldOn = XGearCCFx2::On2(W, 3);
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
 	const FLinearColor Amber(1.f, 0.74f, 0.36f, 1.f);
@@ -381,15 +381,11 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 			const float Rm = Ev.R > 1.f ? Ev.R : 12.f;
 			if (N == TEXT("Sk_Impact"))
 			{
-				X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P, FVector(1.5f), FVector(Rm), 0.50f, Tc, 40.f, 2.0f, 0.6f, 0.07f);
-				X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(1.5f, 3.0f), V3(Rm, 0.5f), 0.55f, Tc, 20.f, 0.5f, 0.f, 0.07f);
 				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(Rm * 0.55f), FVector(Rm), 0.90f, Tc, 36.f, 0.f, 0.f, 0.26f);
 			}
 			else if (N == TEXT("Sk_Pulse"))
 			{
-				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(1.f), FVector(Rm), 0.55f, Tc, 48.f, 0.f, 0.f, 0.07f);
-				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(1.f), FVector(Rm * 0.8f), 0.55f, Tc, 36.f, 0.f, 0.f, 0.19f);
-				X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(1.f, 1.6f), V3(Rm, 0.3f), 0.60f, Tc, 28.f, 0.5f, 0.f, 0.07f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(Rm * 0.6f), FVector(Rm), 0.80f, FLinearColor(0.72f, 0.52f, 1.f, 1.f), 36.f, 0.f, 0.f, 0.30f);
 			}
 			else if (N == TEXT("Sk_Dash"))
 			{
