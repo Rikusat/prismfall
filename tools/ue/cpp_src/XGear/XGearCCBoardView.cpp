@@ -1,3 +1,5 @@
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCBoardView.h"
 #include "XGearCCFx2.h"
 #include "XGearCCCfg.h"
@@ -267,6 +269,7 @@ void AXGearCCBoardView::SetSelfDrive()
 
 void AXGearCCBoardView::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_BoardView_Tick);
 	Super::Tick(DeltaSeconds);
 	if (!bSelfDrive) { return; }
 	if (!bSelfInit)

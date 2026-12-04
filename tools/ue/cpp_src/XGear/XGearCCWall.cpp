@@ -1,4 +1,6 @@
 // XGearCCWall — 結晶の壁（完成フェーズ 段 4 波 2）。設計と配る物 = XGearCCWall.h の頭。
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCWall.h"
 #include "XGearCCFx2.h"   // 第 2 段の見えの口
 #include "XGearCCGameState.h"
@@ -272,6 +274,7 @@ float AXGearCCWall::DamageNode(const UPrimitiveComponent* Comp, float Amount, in
 
 void AXGearCCWall::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Wall_Tick);
 	Super::Tick(DeltaSeconds);
 	UWorld* W = GetWorld();
 	if (!W) { return; }

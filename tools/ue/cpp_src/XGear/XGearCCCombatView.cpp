@@ -1,3 +1,5 @@
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCCombatView.h"
 #include "XGearCCVfx.h"   // 🔴 段 6 c: Niagara の効果の層
 #include "Components/BoxComponent.h"
@@ -102,6 +104,7 @@ static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), G
 
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
 	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
 	XGearCCVfx::StageTick(GetWorld(), DeltaSeconds);
 	if (XGearCCVfx::On(GetWorld()))
@@ -1106,7 +1109,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	Mesh->CreateMeshSection_LinearColor(0, V, Tri, Nrm, UV, Col, Tan, false);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_MeshSection); Mesh->CreateMeshSection_LinearColor(0, V, Tri, Nrm, UV, Col, Tan, false); }
 	if (Mid) { Mesh->SetMaterial(0, Mid); }
 	bHadGeom = true;
 }
@@ -1310,6 +1313,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 
 void AXGearCCCombatView::TickWreck(float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_TickWreck);
 	for (int32 i = Ghosts.Num() - 1; i >= 0; --i)
 	{
 		FGhost& G = Ghosts[i];
@@ -1357,6 +1361,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 //   敵 = 見通しの門（XGearCCVfx::FoeSeen）の内側・機体ごとに 0.12 秒に 1 回（連射で光りっぱなしにしない）。
 void AXGearCCCombatView::AddHitFlash(const AXGearCCPawn* Victim)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_AddHitFlash);
 	UWorld* W = GetWorld();
 	if (!W || !Victim || !WhiteMat || !Victim->Body || !Victim->Body->GetStaticMesh()) { return; }
 	const float Now = W->GetTimeSeconds();

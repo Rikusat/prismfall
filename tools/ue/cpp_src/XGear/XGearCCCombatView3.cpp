@@ -5,6 +5,8 @@
 //   🔴 影分身: 現れた瞬間は、新しい機体にも、すぐ横（4 m）の同じチームの機体にも、同じ効果を 1 回ずつ出す（片方だけに出すと本物と分身の見分けになる）。
 //      どちらの側も見通しの門を通す・新しい機体が見えていない時はどちらにも出さない（網の監査 第 2 段 破-1）。消えた瞬間（倒れずにアクタが消えた）も出す = 消えた事はもう全員に見えている。
 //   溜め（予備の動き）: 規則が溜めを持つ物（壁の 0.4 秒・レイの 1.5 秒・道の 0.25 秒）は、その間の見えを足す。持たない物は、効果の最初の 80 ms を溜めに使う（規則は変えない）。
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCCombatView.h"
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
@@ -33,6 +35,7 @@ namespace
 
 void AXGearCCCombatView::TickFx3(float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_TickFx3);
 	UWorld* W = GetWorld();
 	if (!W || !XGearCCFx2::On(W, 2)) { if (SkSeen.Num() > 0) { SkSeen.Reset(); SkFields.Reset(); SkWalls.Reset(); SkDrones.Reset(); SkRays.Reset(); SkZones.Reset(); } SkWallAt.Reset(); SkStartT = -1.f; return; }
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);

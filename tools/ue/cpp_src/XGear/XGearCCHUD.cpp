@@ -1,3 +1,5 @@
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCHUD.h"
 #include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
 #include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
@@ -65,6 +67,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudSeqVar(TEXT("xgear.CCHudSeqVar"), G
 
 void AXGearCCHUD::DrawHUD()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_HUD_DrawHUD);
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
 	if (!GXGearCCHudSeq.IsEmpty())

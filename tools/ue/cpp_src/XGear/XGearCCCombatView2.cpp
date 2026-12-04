@@ -1,5 +1,7 @@
 // XGearCCCombatView2 — P1 VFX 第 1 段（docs/78 §5z-8・§5z-9）: 撃破の見せ場・当たった所の光（見せ弾の器の続き）。
 //   🔴 見えだけ（当たり無し・影無し・複製なし）。敵の機体に付く物は、呼ぶ側が見通しの門と透明の門を通してから呼ぶ。
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCCombatView.h"
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
@@ -18,6 +20,7 @@
 // 撃破 = 溜め（倒れた姿が白熱して 60 ms 止まり、少し縮む）→ 砕ける（閃光・輪・機体の部品・薄い剥片）→ 余韻（塵・昇る火の粉・床の光の跡・残骸）
 void AXGearCCCombatView::AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_AddKill2);
 	UWorld* W = GetWorld();
 	if (!W || !Victim) { return; }
 	LoadWreckAssets();
@@ -40,6 +43,7 @@ void AXGearCCCombatView::AddKill2(const AXGearCCPawn* Victim, int32 LocalTeam)
 // 当たった所の光: 機体と同じ形の写し（半透明）に、当たった点から広がって冷める光の材を掛ける。機体に付いて動く。重い一撃で止まっている間は光も止まる
 void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& HitW, int32 ShooterTeam, int32 Weight)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_AddHullGlow);
 	UWorld* W = GetWorld();
 	if (!W || !Victim || !Victim->Body || !Victim->Body->GetStaticMesh() || XGearCCFx2::Neg()) { return; }
 	if (!bFx2Loaded) { return; }
@@ -77,6 +81,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 
 void AXGearCCCombatView::TickFx2(float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_TickFx2);
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	XGearCCFx2::Tick(W, Dt);

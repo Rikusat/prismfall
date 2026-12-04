@@ -1,3 +1,5 @@
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
@@ -55,6 +57,9 @@ namespace
 	int32 GFxABFlip = 0;
 	FAutoConsoleVariableRef CVarFxABFlip(TEXT("xgear.CCFxABFlip"), GFxABFlip, TEXT("CC P1 VFX の重さの確かめ: 1 = 相の順を逆に（B から始める）"));
 	int32 FxABPhaseSeen = -1;
+	FString FxABRegion;          // 今 開いている trace の区間の名前（Insights・重さの名指し）
+	float FxABRegionAt = -1.f;   // 次の区間を開く試合の時計
+	int32 FxABRegionN = 0;
 	int32 GFeelNum = 1;
 	FAutoConsoleVariableRef CVarFeelNum(TEXT("xgear.CCFeelNum"), GFeelNum,
 		TEXT("CC 当てた数字の出方（xgear.CCFeel のビット 8 が入の間）: 1 = 既定 = 出る動き 0.12 秒・全体 0.5 秒前後・連射は足し上げ / 2 = 文字どおり = 全体 0.15 秒 / 0 = 前（1.2 秒）"));
@@ -206,6 +211,7 @@ int32 SurfaceOf(const FHitResult& H)
 
 void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, bool bOwn)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Muzzle);
 	if (!On(W)) { return; }
 	bool bNear = false;
 	if (const APlayerController* PC = W->GetFirstPlayerController())
@@ -236,6 +242,7 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 
 UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_TracerBegin);
 	if (!On(W)) { return nullptr; }
 	UNiagaraSystem* S = Load2(*FString::Printf(TEXT("Tracer_%s"), WKey(Weapon)), Team == LocalTeam);
 	if (!S) { return nullptr; }
@@ -247,6 +254,7 @@ UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir
 
 void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, int32 Surf, int32 ShieldTeam, int32 WeightCap)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Impact);
 	if (!On(W)) { return; }
 	static const TCHAR* SurfK[4] = { TEXT("Stone"), TEXT("Crys"), TEXT("Hull"), TEXT("Shield") };
 	static const TCHAR* WtK[3] = { TEXT("S"), TEXT("L"), TEXT("H") };
@@ -272,6 +280,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 
 void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTeam, int32 LocalTeam, int32 Kind)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Shatter);
 	if (!On(W)) { return; }
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, Load2(Kind == 1 ? TEXT("Break_Canopy") : TEXT("Break_Wall"), OwnerTeam == LocalTeam), Pos, N.Rotation(), 3);
@@ -280,6 +289,7 @@ void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTe
 
 void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Skill);
 	if (!On(W, 2)) { return; }
 	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
@@ -296,6 +306,7 @@ void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 
 void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Field);
 	if (!On(W, 3)) { return; }
 	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NFd[FMath::Clamp(Slot, 0, 11)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
@@ -317,6 +328,7 @@ void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam
 
 void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_KillBurst);
 	if (!On(W)) { return; }
 	SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 8.f), FRotator(90.f, 0.f, 0.f), 4);
 	if (GFxOver != 0 && GFxNeg == 0)
@@ -363,6 +375,7 @@ void Preload(UWorld* W)
 
 void Tick(UWorld* W, float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Tick);
 	if (!W || !XGearCCVfx::On(W)) { return; }
 #if !UE_BUILD_SHIPPING
 	if (GFxABSec > 0.f)
@@ -371,8 +384,15 @@ void Tick(UWorld* W, float Dt)
 		{
 			const float El = GSab->Elapsed();
 			const int32 Ph = (int32(FMath::FloorToFloat(FMath::Max(El, 0.f) / GFxABSec)) + (GFxABFlip != 0 ? 1 : 0)) % 2;
+			if (FxABRegionAt >= 0.f && El >= FxABRegionAt && FxABRegion.IsEmpty())
+			{
+				FxABRegion = FString::Printf(TEXT("FXP%d_%02d"), FxABPhaseSeen, FxABRegionN++);
+				TRACE_BEGIN_REGION(*FxABRegion);
+			}
 			if (El > 0.f && Ph != FxABPhaseSeen)
 			{
+				if (!FxABRegion.IsEmpty()) { TRACE_END_REGION(*FxABRegion); FxABRegion.Reset(); }
+				FxABRegionAt = El + 8.f;
 				FxABPhaseSeen = Ph;
 				TArray<FString> Cmds;
 				(Ph == 0 ? GFxABCmdA : GFxABCmdB).Replace(TEXT("_"), TEXT(" ")).ParseIntoArray(Cmds, TEXT("|"), true);
@@ -455,6 +475,7 @@ int32 NumMode(const UWorld* W) { return (Bits(W) & 8) != 0 ? FMath::Clamp(GFeelN
 
 void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Feel_Flinch);
 	if (!Victim || (Bits(Victim->GetWorld()) & 1) == 0) { return; }
 	FVector L = Victim->GetActorTransform().InverseTransformVectorNoScale(ShotDir);
 	L.Z = 0.f;
@@ -505,6 +526,7 @@ bool Stopped(const AXGearCCPawn* P)
 
 void Pose(const AXGearCCPawn* P, float Dt, FRotator& OutRot, float& OutZ)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Feel_Pose);
 	OutRot = FRotator::ZeroRotator; OutZ = 0.f;
 	FFeelPose* S = Poses.Find(P);
 	if (!S) { return; }
@@ -551,6 +573,7 @@ void NearBlast(UWorld* W, const FVector& Pos, float ReachM, float Amp01)
 
 void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Feel_CameraTick);
 	if (!Me || !Cam) { return; }
 	UWorld* W = Me->GetWorld();
 	static TWeakObjectPtr<const AXGearCCPawn> Prev; static float PrevHP = -1.f, LastSmallT = -9.f; static bool bHadOffset = false;
@@ -603,6 +626,7 @@ void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
 
 void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Feel_Confirm);
 	if (!Me) { return; }
 	UWorld* W = Me->GetWorld();
 	if (!XGearCCVfx::On(W)) { return; }   // 監査: 描かない機械（専用サーバー）では計器の合図も作らない
@@ -646,6 +670,7 @@ void Mark(const TCHAR* Ev, const TCHAR* Ch)
 
 void LogStat(const UWorld* W, float EveryS)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Feel_LogStat);
 	if (!W || !XGearCCVfx::On(W)) { return; }
 	const float T = W->GetTimeSeconds();
 	if (T - FeelLogT < EveryS) { return; }

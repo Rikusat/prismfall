@@ -1,3 +1,5 @@
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCPawn.h"
 #include "XGearCCVfx.h"   // 段 6 c: 撃破の効果
 #include "XGearCCFx2.h"  // P1 VFX + 手触り（docs/78 §5z-8）
@@ -487,6 +489,7 @@ void AXGearCCPawn::ApplyCameraCfg()
 
 void AXGearCCPawn::ApplyTeamLook()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_ApplyTeamLook);
 	// 🔴 完成フェーズ 段 1 ④-1: 色は手元の自機のチームに対する相対色（XGearCCCfg::LocalTeam = 最初のローカルのコントローラーの機体の Team・居なければ 0）
 	const FLinearColor Col = bHasColorOverride ? ColorOverride : XGearCCCfg::TeamColor(Team, XGearCCCfg::LocalTeam(GetWorld()));
 	LATeamCol = Col;
@@ -1207,6 +1210,7 @@ float AXGearCCPawn::ScopeSensK() const
 
 void AXGearCCPawn::TickAltLook(float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_TickAltLook);
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_DedicatedServer || !Body) { return; }
 	const AXGearCCGameState* GSa = AXGearCCGameState::Get(W);
@@ -2505,6 +2509,7 @@ void AXGearCCPawn::TickNet(float Dt)
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_Tick);
 	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
 	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= GXGearCCRoleReqAt)
 	{

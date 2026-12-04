@@ -4,6 +4,8 @@
 //      （GameState の CoreOwner / SubOwner / CapTeam / Progress / bCoreContested / ScoreA・B / Phase / Winner / BridgeFallTime・機体の bDead・橋の今の角）。
 //   🔴 色: 持ち主・勝った側が読める物（制圧した・進み・得点・復帰・決着）= そのチームの色。場そのものの光（中立に戻った・争い・橋・漂う粒）= 琥珀と石の色（青と赤を使わない）。
 //   🔴 敵の機体に付く物（復帰・出撃）は、見通しの門（XGearCCVfx::FoeSeen）と透明の門（IsLookGone）を通す。拠点・橋は全員に見えている物 = 門は要らない。
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCCombatView.h"
 #include "XGearCCFx2.h"
 #include "XGearCCVfx.h"
@@ -39,6 +41,7 @@ namespace
 
 void AXGearCCCombatView::TickFx4(float Dt)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_TickFx4);
 	UWorld* W = GetWorld();
 	if (!W || !XGearCCFx2::On(W, 3)) { FdInit = false; FdInitT = -1.f; return; }
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
