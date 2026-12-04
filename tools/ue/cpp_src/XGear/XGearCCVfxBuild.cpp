@@ -420,7 +420,7 @@ namespace
 			const float Rb = (Name.Contains(TEXT("Kill_")) || Name.Contains(TEXT("Break_"))) ? 1800.f : 1200.f;
 			Sys->bFixedBounds = true;
 			// 場の効果（Fd_）= 拠点の結晶の陰から上へ伸びる = 境界を広く・高く（陰に入った根元だけで丸ごと消されない）
-			if (Name.Contains(TEXT("Fd_"))) { Sys->SetFixedBounds(FBox(FVector(-7000.f, -7000.f, -500.f), FVector(7000.f, 7000.f, Name.Contains(TEXT("Fd_End")) ? 30000.f : 9000.f))); }
+			if (Name.Contains(TEXT("Fd_"))) { Sys->SetFixedBounds(FBox(FVector(-9000.f, -9000.f, -500.f), FVector(9000.f, 9000.f, 30000.f))); }
 			else { Sys->SetFixedBounds(FBox(FVector(-Rb), FVector(Rb))); }
 		}
 		Sys->RequestCompile(true);
@@ -1197,6 +1197,37 @@ namespace
 		Add(TEXT("Sk_Zone_Heal"),   { X1Puff(TEXT("BurstS"), 16, 70.f, 150.f, 0.8f, 1.3f, 1200.f, 80.f, 200.f, 140.f), X1Quad(TEXT("RingT"), 2800.f, 0.50f, 0.f, 6.f) });
 		Add(TEXT("Sk_Zone_Anchor"), { X1Tongue(TEXT("TongueS"), 5, 0.26f, 20.f, 40.f, 300.f), X1Puff(TEXT("BurstS"), 16, 70.f, 150.f, 0.8f, 1.2f, 1400.f, 40.f, 120.f, -320.f), X1Quad(TEXT("RingT"), 3200.f, 0.50f, 0.f, 6.f) });
 		Add(TEXT("Sk_Zone_Canopy"), { X1Card(TEXT("BurstC@N"), 5, 50.f, 110.f, 0.22f, 0.36f, 700.f, 0.f, 0.9f), X1Quad(TEXT("RingT"), 1800.f, 0.50f, 0.f, 6.f) });
+		Add(TEXT("Sk_Wall_End"), { X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 34, 0.6f, 1.1f, 200.f, 800.f, 180.f, 0.80f, 1.70f, -1500.f, 0.9f), X1Card(TEXT("BurstS"), 1, 560.f, 620.f, 0.20f, 0.22f), X1Card(TEXT("BurstC@N"), 8, 160.f, 340.f, 0.22f, 0.38f, 500.f),
+		                           X1Puff(TEXT("DustStone@N"), 8, 300.f, 600.f, 0.9f, 1.4f, 400.f, 20.f, 80.f, -40.f) });   // 壁が時間で消える = 崩れて落ちる（ぷつりと消えない）
+		// ════ 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい。チームの色 = 持ち主・勝った側が読める物だけ / 場そのものの光 = 琥珀（@N）════
+		//   大きさ = 場の物（コアの結晶の輪は直径 80 m 級・60 m 離れて見る）に合わせる。1 度目の撮影: 9 m の刃は 60 m 先で数画素だった
+		//   🔴 刃の板（TongueS）は、見える刃が板の長さの 2 割ほど（残りは先の細り）= 長さは見せたい高さの 4〜5 倍で書く（確かめ = run_s1.py --set fdp）
+		Add(TEXT("Fd_Capture"), { X1Card(TEXT("Charge"), 1, 900.f, 1000.f, 0.12f, 0.12f), X1Tongue(TEXT("TongueS"), 1, 0.85f, 0.f, 6000.f, 20000.f, 0.12f), X1Tongue(TEXT("TongueS"), 24, 0.65f, 30.f, 700.f, 11000.f, 0.12f),
+		                          X1Tongue(TEXT("TongueS"), 14, 0.48f, 70.f, 420.f, 5000.f, 0.20f), X1Quad(TEXT("RingT"), 7600.f, 0.70f, 0.12f, 6.f), X1Card(TEXT("BurstS"), 1, 2200.f, 2500.f, 0.26f, 0.28f, 0.f, 0.12f),
+		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 36, 0.7f, 1.2f, 1200.f, 3400.f, 60.f, 1.60f, 3.40f, -1500.f, 0.9f, 0.14f) });   // 拠点を取った（頂・遠くからの合図・持ち主の色）
+		Add(TEXT("Fd_Zone"),    { X1Puff(TEXT("BurstS"), 34, 90.f, 210.f, 0.9f, 1.5f, 1700.f, 300.f, 800.f, 220.f), X1Puff(TEXT("BurstS"), 20, 60.f, 140.f, 0.7f, 1.2f, 900.f, 400.f, 1000.f, 260.f, 0.10f),
+		                          X1Quad(TEXT("RingT"), 4200.f, 0.70f, 0.f, 6.f) });   // 拠点を取った（区画の床から昇る粒 = 中に居る人の周り・持ち主の色）
+		Add(TEXT("Fd_ZoneTick"), { X1Puff(TEXT("BurstS"), 9, 60.f, 130.f, 0.7f, 1.1f, 1500.f, 200.f, 500.f, 160.f) });   // 制圧が進んでいる（区画の床の粒）
+		Add(TEXT("Fd_Lost"),    { X1Tongue(TEXT("TongueG@N"), 1, 0.70f, 0.f, 4000.f, 14000.f), X1Tongue(TEXT("TongueG@N"), 14, 0.55f, 70.f, 420.f, 5000.f), X1Quad(TEXT("RingG@N"), 6400.f, 0.65f, 0.f, 6.f),
+		                          X1Puff(TEXT("DustStone@N"), 10, 500.f, 1000.f, 0.9f, 1.5f, 900.f, 80.f, 240.f, 60.f) });   // 中立に戻った（琥珀）
+		Add(TEXT("Fd_ZoneLost"), { X1Puff(TEXT("BurstG@N"), 26, 80.f, 180.f, 0.9f, 1.4f, 1700.f, 60.f, 200.f, -260.f), X1Puff(TEXT("DustStone@N"), 8, 300.f, 600.f, 0.9f, 1.4f, 1400.f, 40.f, 120.f, 20.f) });   // 中立に戻った（区画の粒が琥珀で沈む）
+		Add(TEXT("Fd_CapTick"), { X1Tongue(TEXT("TongueS"), 7, 0.36f, 26.f, 300.f, 3600.f), X1Card(TEXT("BurstS"), 1, 700.f, 800.f, 0.14f, 0.16f) });   // 制圧が進んでいる（頂・進むほど間が詰まる）
+		Add(TEXT("Fd_Contest"), { X1Sparks(TEXT("SparkW@N"), 20, 0.30f, 0.60f, 1400.f, 3600.f, 70.f, 14.f, 110.f, 24.f, 260.f, -900.f), X1Card(TEXT("BurstC@N"), 4, 200.f, 380.f, 0.16f, 0.26f, 400.f) });   // 争っている
+		Add(TEXT("Fd_Score"),   { X1Tongue(TEXT("TongueS"), 1, 0.50f, 0.f, 3000.f, 12000.f), X1Puff(TEXT("BurstS"), 10, 160.f, 340.f, 0.8f, 1.2f, 900.f, 500.f, 1200.f, 400.f), X1Tongue(TEXT("TongueS"), 5, 0.36f, 16.f, 300.f, 4200.f, 0.04f) });   // 得点の節目（50 P ごと・コアの光の柱が 1 回）
+		Add(TEXT("Fd_Lead"),    { X1Card(TEXT("Charge"), 1, 800.f, 900.f, 0.10f, 0.10f), X1Tongue(TEXT("TongueS"), 1, 0.80f, 0.f, 5000.f, 20000.f, 0.10f), X1Quad(TEXT("RingT"), 6000.f, 0.60f, 0.10f, 6.f),
+		                          X1Tongue(TEXT("TongueS"), 14, 0.50f, 34.f, 500.f, 8000.f, 0.14f), X1Card(TEXT("BurstS"), 1, 1600.f, 1800.f, 0.22f, 0.24f, 0.f, 0.10f) });   // リードが入れ替わった（得点の節目より太く長い柱 + 輪）
+		Add(TEXT("Fd_Bridge_Land"), { X1Puff(TEXT("DustDark@N"), 14, 600.f, 1300.f, 1.1f, 1.9f, 700.f, 120.f, 420.f, 60.f), X1Puff(TEXT("DustStone@N"), 10, 500.f, 1000.f, 1.0f, 1.6f, 600.f, 80.f, 300.f, 40.f, 0.05f),
+		                              X1Sparks(TEXT("SparkW@N"), 30, 0.35f, 0.70f, 900.f, 2600.f, 80.f, 16.f, 120.f, 28.f, 300.f, -1400.f), X1Card(TEXT("BurstC@N"), 3, 300.f, 600.f, 0.14f, 0.22f, 200.f),
+		                              X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 16, 0.7f, 1.2f, 500.f, 1500.f, 70.f, 0.30f, 0.70f, -2400.f, 0.22f, 0.02f) });   // 橋が倒れ切った（石の重さ = 濃い塵が長く残る・火花・石のかけら）
+		Add(TEXT("Fd_Bridge_Creak"), { X1Puff(TEXT("DustDark@N"), 5, 260.f, 520.f, 0.9f, 1.4f, 260.f, 10.f, 60.f, -300.f), X1Sparks(TEXT("SparkW@N"), 10, 0.30f, 0.55f, 200.f, 800.f, 40.f, 12.f, 80.f, 20.f, 180.f, -1200.f) });   // 倒れている間の軋み
+		Add(TEXT("Fd_Respawn"), { X1Quad(TEXT("RingS"), 1100.f, 0.42f, 0.f, 6.f), X1Tongue(TEXT("TongueS"), 1, 0.50f, 0.f, 900.f, 5000.f), X1Tongue(TEXT("TongueS"), 12, 0.42f, 24.f, 200.f, 2600.f),
+		                          X1Card(TEXT("BurstS"), 1, 560.f, 640.f, 0.18f, 0.20f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 14, 0.4f, 0.7f, 300.f, 900.f, 70.f, 0.45f, 0.95f, -1500.f, 0.9f, 0.04f) });   // 復帰・出撃（機体が現れる刻みに光の柱 = 遅れを置かない）
+		Add(TEXT("Fd_End"),     { X1Card(TEXT("Charge"), 1, 1600.f, 1800.f, 0.16f, 0.16f), X1Tongue(TEXT("TongueS"), 1, 1.10f, 0.f, 12000.f, 30000.f, 0.16f), X1Tongue(TEXT("TongueS"), 26, 0.95f, 34.f, 900.f, 16000.f, 0.22f),
+		                          X1Tongue(TEXT("TongueS"), 16, 0.70f, 74.f, 600.f, 8000.f, 0.34f), X1Quad(TEXT("RingT"), 14000.f, 1.00f, 0.16f, 6.f), X1Quad(TEXT("RingT"), 9000.f, 0.90f, 0.38f, 6.f),
+		                          X1Card(TEXT("BurstS"), 1, 4200.f, 4600.f, 0.34f, 0.36f, 0.f, 0.16f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 60, 0.8f, 1.4f, 1400.f, 4600.f, 70.f, 2.00f, 4.20f, -1500.f, 0.9f, 0.22f) });   // 決着（勝った側の色・見せ場 0.9〜1.2 秒）
+		Add(TEXT("Fd_ZoneEnd"), { X1Card(TEXT("Charge"), 1, 500.f, 560.f, 0.14f, 0.14f), X1Puff(TEXT("BurstS"), 40, 110.f, 260.f, 1.0f, 1.6f, 1900.f, 400.f, 1100.f, 300.f, 0.16f), X1Tongue(TEXT("TongueS"), 14, 0.85f, 66.f, 180.f, 2800.f, 0.18f),
+		                          X1Quad(TEXT("RingT"), 4600.f, 0.90f, 0.16f, 6.f), X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 30, 0.8f, 1.3f, 500.f, 1500.f, 80.f, 0.50f, 1.10f, -1500.f, 0.9f, 0.20f) });   // 決着（自分の居る所の周り = どこに居ても決着が分かる・低く外向き = 照準を覆わない）
+		Add(TEXT("Fd_Mote"),    { X1Puff(TEXT("BurstG@N"), 14, 26.f, 64.f, 2.5f, 4.0f, 1800.f, 20.f, 70.f, 30.f) });   // 場の息づかい（拠点の近くで、自分の周りに漂う琥珀の粒）
 		Add(TEXT("Sk_Wall_End"), { X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 34, 0.6f, 1.1f, 200.f, 800.f, 180.f, 0.80f, 1.70f, -1500.f, 0.9f), X1Card(TEXT("BurstS"), 1, 560.f, 620.f, 0.20f, 0.22f), X1Card(TEXT("BurstC@N"), 8, 160.f, 340.f, 0.22f, 0.38f, 500.f),
 		                           X1Puff(TEXT("DustStone@N"), 8, 300.f, 600.f, 0.9f, 1.4f, 400.f, 20.f, 80.f, -40.f) });   // 壁が時間で消える = 崩れて落ちる（ぷつりと消えない）
 		// ════ 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい。チームの色 = 持ち主・勝った側が読める物だけ / 場そのものの光 = 琥珀（@N）════

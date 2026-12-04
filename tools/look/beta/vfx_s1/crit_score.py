@@ -22,10 +22,10 @@ def parse(txt):
             continue
         if cur is None:
             continue
-        m = re.match(r"\s*(F[1-8])\s*[:：]\s*([0-9.]+|見えない)", line)
+        m = re.match(r"\s*([FG][1-8])\s*[:：]\s*([0-9.]+|見えない)", line)   # 第 3 段の基準は G1〜G8
         if m:
-            out[cur]["s"][m.group(1)] = None if m.group(2) == "見えない" else float(m.group(2))
-            out[cur].setdefault("why", {})[m.group(1)] = line.strip()
+            out[cur]["s"]["F" + m.group(1)[1]] = None if m.group(2) == "見えない" else float(m.group(2))
+            out[cur].setdefault("why", {})["F" + m.group(1)[1]] = line.strip()
             continue
         if re.match(r"\s*点検\s*[:：]", line):
             out[cur]["chk"] = line.strip()

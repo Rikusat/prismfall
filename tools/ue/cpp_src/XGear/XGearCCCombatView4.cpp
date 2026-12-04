@@ -98,7 +98,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, (Tt % 10) == 6, 10);
 			FVector CamE = FVector::ZeroVector; FRotator RotE = FRotator::ZeroRotator;
 			if (APlayerController* PCe = W->GetFirstPlayerController()) { PCe->GetPlayerViewPoint(CamE, RotE); }
-			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 1400.f;
+			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 2000.f;
 			XGearCCFx2::Field(W, TEXT("Fd_ZoneEnd"), TopAt(W, FVector2D(Fe.X, Fe.Y), float(CamE.Z) + 100.f, float(CamE.Z) - 1500.f) + FVector(0.f, 0.f, 30.f), UpRot4, (Tt % 10) == 6, 10);
 			break;
 		}
@@ -137,7 +137,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	// ---- 2. 得点の節目（50 P ごと）・リードの入れ替わり ----
 	if (FdSites.Num() > 0)
 	{
-		const FVector Pc = FdSites[0] + FVector(0.f, 0.f, 40.f);
+		const FVector Pc = FdSites[0] + FVector(0.f, 0.f, 10.f);
 		if (StA > FdStep[0]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 0, 4); }
 		if (StB > FdStep[1]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 1, 4); }
 		FdStep[0] = StA; FdStep[1] = StB;
@@ -167,7 +167,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			{
 				// 倒れ切った: 先と真ん中に塵（石の重さ = 長く残る）
 				// 高さ = 倒れ切った葉の下面（真上から引くと、橋の上の門や塔の頂に当たった = 2 度目の撮影で塵が空に出た）
-				for (const float Ak : { 0.92f, 0.45f })
+				for (const float Ak : { 0.94f, 0.62f, 0.30f })
 				{
 					const FVector2D Xy = Piv + Dir * (LenCm * Ak);
 					const float Lz = XGearCCExt::BridgeLeafZCm(b, LenCm * Ak, 0.f);
@@ -212,7 +212,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			// 自分の居る所の周りにも（コアが見えない所に居ても決着が分かる）= カメラの前 14 m の床
 			FVector CamE = FVector::ZeroVector; FRotator RotE = FRotator::ZeroRotator;
 			if (APlayerController* PCe = W->GetFirstPlayerController()) { PCe->GetPlayerViewPoint(CamE, RotE); }
-			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 1400.f;
+			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 2000.f;
 			XGearCCFx2::Field(W, TEXT("Fd_ZoneEnd"), TopAt(W, FVector2D(Fe.X, Fe.Y), float(CamE.Z) + 100.f, float(CamE.Z) - 1500.f) + FVector(0.f, 0.f, 30.f), UpRot4, int32(GS->Winner) == Lt, 10);
 		}
 		else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pe, UpRot4, true, 10); }
@@ -225,10 +225,13 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		FdMoteNext = Now + 1.6f;
 		FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 		if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
-		for (const FVector& S : FdFloor)
+		// 拠点から 110 m の内に居る時、自分の前 12 m の辺りに漂う（拠点の真上に置いた粒は、60 m 先で 1〜2 画素だった = r1 で写らなかった）
+		bool bNearSite = false;
+		for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
+		if (bNearSite)
 		{
-			if (FVector::DistSquared(S, CamP) > FMath::Square(14000.0)) { continue; }
-			XGearCCFx2::Field(W, TEXT("Fd_Mote"), S + FVector(0.f, 0.f, 320.f), UpRot4, true, 11);
+			const FVector Mp = CamP + FRotator(0.f, CamR.Yaw, 0.f).Vector() * 1200.f;
+			XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z + 60.f), UpRot4, true, 11);
 		}
 	}
 }
