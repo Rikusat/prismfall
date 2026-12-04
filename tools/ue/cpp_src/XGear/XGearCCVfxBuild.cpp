@@ -1591,13 +1591,13 @@ namespace
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
 		// ---- スキルと奥の手（xgear.CCFxSet ≥ 5）: 出た瞬間。コマ送りの破裂（濃い色）+ 結晶の欠片のメッシュ + コマ送りの塵。前の回の立つ刃（TongueS）と輪は残す ----
 		Add(TEXT("Sk_Impact"),  { X1Card(TEXT("^Charge"), 1, 300.f, 320.f, 0.08f, 0.08f), X1Card(TEXT("FbBurstS"), 1, 520.f, 580.f, 0.32f, 0.34f, 0.f, 0.07f), X1Tongue(TEXT("^TongueS"), 14, 0.28f, 78.f, 60.f, 380.f, 0.07f),
-		                          X1Quad(TEXT("^RingT"), 2800.f, 0.48f, 0.07f, 6.f), Cry(TEXT("Crystal"), 2, 14, 0.5f, 0.9f, 500.f, 1400.f, 85.f, 0.30f, 0.80f, -1500.f, 0.6f, 0.07f),
+		                          X1Quad(TEXT("^RingT"), 2800.f, 0.48f, 0.07f, 6.f), Cry(TEXT("Crystal"), 2, 16, 0.5f, 0.9f, 500.f, 1400.f, 85.f, 0.18f, 0.44f, -1500.f, 0.6f, 0.07f),
 		                          X1Puff(TEXT("FbDustD@N"), 6, 200.f, 340.f, 0.9f, 1.4f, 300.f, 60.f, 160.f, 40.f, 0.08f), X1Sparks(TEXT("^Spark"), 18, 0.20f, 0.45f, 1200.f, 3200.f, 85.f, 7.f, 30.f, 12.f, 90.f, -300.f, 0.07f) });
 		Add(TEXT("Sk_Pulse"),   { X1Card(TEXT("^Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Card(TEXT("FbBurstS"), 1, 380.f, 430.f, 0.24f, 0.26f, 0.f, 0.07f), X1Sparks(TEXT("^Spark"), 26, 0.20f, 0.45f, 1800.f, 4200.f, 88.f, 6.f, 40.f, 10.f, 120.f, 0.f, 0.08f),
 		                          X1Quad(TEXT("^RingT"), 3200.f, 0.55f, 0.08f, 6.f), X1Quad(TEXT("^RingT"), 1700.f, 0.45f, 0.18f, 6.f), X1Sparks(TEXT("^SparkC@N"), 16, 0.18f, 0.40f, 1200.f, 3200.f, 88.f, 6.f, 30.f, 10.f, 80.f, 0.f, 0.02f) });
 		Add(TEXT("Sk_Ray_Strike"), { X1Tongue(TEXT("^TongueS"), 1, 0.30f, 0.f, 260.f, 5200.f), X1Card(TEXT("FbBurstS"), 1, 760.f, 860.f, 0.36f, 0.38f), X1Tongue(TEXT("^TongueS"), 3, 0.24f, 3.f, 90.f, 3600.f, 0.03f),
 		                             X1Tongue(TEXT("^TongueS"), 10, 0.26f, 66.f, 70.f, 600.f, 0.03f), X1Quad(TEXT("^RingT"), 1500.f, 0.50f, 0.f, 6.f),
-		                             Cry(TEXT("Crystal"), 2, 16, 0.6f, 1.1f, 600.f, 1800.f, 80.f, 0.40f, 1.00f, -1500.f, 0.6f, 0.03f), Cry(TEXT("Crystal"), 0, 12, 0.5f, 0.9f, 700.f, 2000.f, 85.f, 0.20f, 0.50f, -1500.f, 0.6f, 0.03f),
+		                             Cry(TEXT("Crystal"), 2, 14, 0.6f, 1.1f, 600.f, 1800.f, 80.f, 0.20f, 0.46f, -1500.f, 0.6f, 0.03f), Cry(TEXT("Crystal"), 0, 16, 0.5f, 0.9f, 700.f, 2000.f, 85.f, 0.12f, 0.30f, -1500.f, 0.6f, 0.03f),
 		                             X1Puff(TEXT("FbDustD@N"), 6, 300.f, 520.f, 1.0f, 1.6f, 260.f, 60.f, 180.f, 50.f, 0.05f), X1Sparks(TEXT("^Spark"), 24, 0.22f, 0.50f, 1400.f, 3800.f, 85.f, 8.f, 34.f, 14.f, 100.f, -400.f, 0.02f) });
 		Add(TEXT("Sk_Wall"),    { X1Card(TEXT("FbBurstS"), 1, 440.f, 500.f, 0.22f, 0.24f), Cry(TEXT("Crystal"), 0, 12, 0.5f, 0.9f, 300.f, 900.f, 35.f, 0.20f, 0.55f, -1100.f, 0.5f, 0.02f),
 		                          X1Puff(TEXT("FbDust@N"), 6, 160.f, 280.f, 0.8f, 1.2f, 520.f, 30.f, 110.f, 40.f, 0.03f), X1Sparks(TEXT("^Spark"), 14, 0.16f, 0.36f, 600.f, 1800.f, 40.f, 6.f, 24.f, 10.f, 60.f, -300.f, 0.02f) });

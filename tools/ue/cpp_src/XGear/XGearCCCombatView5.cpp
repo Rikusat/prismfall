@@ -142,7 +142,7 @@ bool AXGearCCCombatView::X2Ready()
 {
 	if (X2ReadyState == 0)
 	{
-		static const TCHAR* Ms[] = { TEXT("Ribbon"), TEXT("Tube"), TEXT("Ring"), TEXT("RingThin"), TEXT("Disc"), TEXT("HexDome"), TEXT("Crystal_2") };
+		static const TCHAR* Ms[] = { TEXT("Ribbon"), TEXT("Tube"), TEXT("Ring"), TEXT("RingThin"), TEXT("RingMid"), TEXT("Disc"), TEXT("HexDome"), TEXT("Crystal_2") };
 		static const TCHAR* Mt[] = { TEXT("Beam_N"), TEXT("Curtain_N"), TEXT("FloorRing_N"), TEXT("FloorDisc_N"), TEXT("Road_N"), TEXT("Column_N"), TEXT("CrystalS_N"), TEXT("HexShield_A"), TEXT("HexShield_F") };
 		bool bOk = true;
 		for (const TCHAR* N : Ms) { bOk = (X2LoadMesh(N) != nullptr) && bOk; }
@@ -273,14 +273,14 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 		{
 			// 回復の区画（緑）: 床の輪（外へゆっくり流れる山形）+ 縁の低い光の幕
 			const FLinearColor Gc(0.10f, 1.f, 0.32f, 1.f);
-			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Gc, 36.f, 0.25f, K, 0.55f);
+			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Gc, 48.f, 0.25f, K, 0.55f);
 			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.8f * InK)), Gc, 10.f, 0.20f, K, 0.f);
 			X2Draw(K0 | 3, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.75f), 18.f, 0.30f, K, 0.6f);   // 区画の中 = 外へゆっくり流れる山形
 			break;
 		}
 		case 2:
 			// アンカー（置いた側の色）: 内へ引く山形が走る床の輪 + 低い幕
-			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Tc, 28.f, -0.9f, K, 1.f);
+			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Tc, 44.f, -0.9f, K, 1.f);
 			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.2f * InK)), Tc, 12.f, -0.4f, K * 0.9f, 0.f);
 			X2Draw(K0 | 3, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 22.f, -1.1f, K, 1.f);   // 区画の中 = 中心へ引く山形
 			break;
@@ -300,9 +300,9 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 		{
 			// サテライトレイの前触れ（規則の溜め 1.5 秒）: 床の輪 + 中心へ縮む輪 + 空から降りる細い柱（着弾が近いほど太く明るい）
 			const float Kt = FMath::Clamp(1.f - (Fd.EndTime - NowS) / Skill::RayWindupSec, 0.f, 1.f);
-			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 24.f, -1.6f, 0.65f + 0.35f * Kt, 1.f);
+			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 32.f, -1.6f, 0.65f + 0.35f * Kt, 1.f);
 			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 3.f), FVector(Rs * (1.f - 0.80f * FMath::Frac(Tw * (0.8f + 1.4f * Kt))))), Tc, 24.f, 0.f, 0.45f + 0.55f * Kt, 0.f);
-			X2Draw(K0 | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.35f + 0.90f * Kt, 0.35f + 0.90f * Kt, 60.f)), Tc, 10.f, -2.5f, 0.50f + 0.50f * Kt, 0.f);
+			X2Draw(K0 | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.30f + 0.50f * Kt, 0.30f + 0.50f * Kt, 60.f)), Tc, 10.f, -2.5f, 0.50f + 0.50f * Kt, 0.6f);
 			X2Draw(K0 | 4, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.5f + 0.5f * Kt), 16.f, -1.8f, 1.f, 1.f);
 			break;
 		}
@@ -313,7 +313,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			const float K5 = FMath::Clamp(1.f - (Fd.EndTime - NowS) / 0.45f, 0.f, 1.f);
 			const float Rr = Fd.R * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5)));
 			const FLinearColor Cc = bPulse ? FLinearColor(0.72f, 0.52f, 1.f, 1.f) : Tc;
-			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rr)), Cc, 40.f, 2.0f, 1.f - 0.6f * K5, 0.6f);
+			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rr)), Cc, 56.f, 2.0f, 1.f - 0.6f * K5, 0.6f);
 			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rr, Rr, bPulse ? 0.9f : 2.0f)), Cc, bPulse ? 40.f : 14.f, 0.f, 1.f - K5, 0.f);
 			break;
 		}

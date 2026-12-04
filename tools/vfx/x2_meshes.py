@@ -434,6 +434,7 @@ def build_all():
     out["Ring"] = ring(64, 0.72, 3)
     out["RingThin"] = ring(64, 0.93, 2)
     out["Disc"] = ring(64, 0.10, 8)
+    out["RingMid"] = ring(64, 0.88, 2)   # 区画の縁の帯（半径の 12%）: 0.72 の帯は足元で床を 1 色に覆った
     dm, info2 = hex_dome()
     out["HexDome"] = dm
     return out

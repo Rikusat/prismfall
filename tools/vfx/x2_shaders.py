@@ -113,6 +113,7 @@ HEX_SHELL = (
     " float faceA = (0.34 + 0.22 * fres + 0.06 * nz.r + 0.12 * band + 0.14 * pulse + 0.10 * (1.0 - hd * 2.0)) * OwnK;"
     " float lineA = lines * (0.78 + 0.22 * flick) * (0.50 + 0.50 * OwnK);"
     " float3 faceC = sat * (1.05 + 1.1 * fres + 1.0 * band + 1.5 * pulse + 0.35 * rnd);"
+    " faceC = faceC * min(1.0, 1.25 / max(max(faceC.r, faceC.g), max(faceC.b, 0.001)));"
     " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, saturate(max(core, rimc) * 0.85));"
     " float3 col = lerp(faceC, lineC, lines);"
     " float al = lerp(faceA, lineA, lines);"
@@ -142,11 +143,11 @@ CRYSTAL_WALL = (
     " float3 n = normalize(N);"
     " float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 2.0);"
-    " float px = max(Pd * 0.0009, 0.6);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
+    " float px = max(Pd * 0.0013, 0.7);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
     " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
     " float seamk = step(0.7, kind);"                 # 継ぎ目の線 = 前の面と峰だけ（後ろの面と節の境の面は面だけ = どちらから見ても線は 1 組）
     " float seam = (1.0 - smoothstep(px * 0.9, px * 2.2, d)) * seamk;"
-    " float halo = (1.0 - smoothstep(px * 2.0, px * 5.0 + 3.5, d)) * seamk;"
+    " float halo = (1.0 - smoothstep(px * 2.0, px * 8.0 + 6.0, d)) * seamk;"
     # 面: 面ごとの明るさ・決まった向きで光る面・足元の光・上の縁・中の割れ目ときらめき
     " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
     " float gl = pow(saturate(dot(n, L) * 0.5 + 0.5), 5.0);"
@@ -155,12 +156,13 @@ CRYSTAL_WALL = (
     " float rays = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 5.0, z * 0.22 + Tm * 0.03)).b * pow(1.0 - saturate(z * 1.6), 2.0);"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 3.2, z * 1.4) + V.xy * 0.06 + float2(0.0, Tm * 0.02));"
     " float inner = nz.g * 0.55 + nz.a * 0.9;"
-    " float nearK = lerp(0.30, 1.0, saturate((Pd - 300.0) / 1100.0));"
-    " float faceA = (0.40 + 0.18 * rnd + 0.25 * fres + 0.20 * gl + 0.24 * baseGlow + 0.30 * rays + 0.08 * inner) * lerp(1.0, 0.45, capk) * nearK;"
+    " float nearK = lerp(0.08, 1.0, saturate((Pd - 450.0) / 1500.0));"
+    " float faceA = (0.50 + 0.18 * rnd + 0.25 * fres + 0.20 * gl + 0.24 * baseGlow + 0.30 * rays + 0.08 * inner) * lerp(1.0, 0.45, capk) * nearK;"
     " float3 faceC = sat * (1.15 + 0.9 * rnd + 1.6 * gl + 1.6 * baseGlow + 0.8 * topGlow) + " + WHITE + " * (0.9 * gl * rnd2 + 0.5 * inner * rnd + 2.2 * rays + 1.2 * baseGlow * baseGlow);"
+    " faceC = faceC * min(1.0, 1.15 / max(max(faceC.r, faceC.g), max(faceC.b, 0.001)));"
     " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
-    " float3 col = lerp(faceC, seamC, max(seam, halo * 0.55));"
-    " float al = max(faceA, max(seam * 0.95, halo * 0.5));"
+    " float3 col = lerp(faceC, seamC, max(seam, halo * 0.70));"
+    " float al = max(faceA, max(seam * 0.97, halo * 0.62));"
     # 向こう側の面は薄く（線が二重に見えてうるさい = 下見）
     " col = col * lerp(1.0, 0.55, back);"
     " al = al * lerp(1.0, 0.35, back);"
@@ -424,7 +426,7 @@ MATS.update({
     "FloorDisc": dict(code=sub(FLOOR_RING, RADK=9.0, FILL=0.03, OUTK=0.0, INK=0.0, AW0=0.70, ARK=0.34, ZIG=0.5), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "FloorRing": dict(code=sub(FLOOR_RING, RADK=2.2, FILL=0.14, OUTK=0.80, INK=0.6, AW0=0.50, ARK=0.8, ZIG=1.2), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Road": dict(code=ROAD, inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
-    "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
+    "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(450.0, 1100.0)),
     "CrystalS": dict(code=CRYSTAL_S, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 160.0)),
     # スキルの出た瞬間のコマ送り（昼の露出で白へ抜けない濃さ = 前の回の BurstS と同じ上限 1.7）
     "FbBurstS": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=2.8, GC=5.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle", cap=1.7),
@@ -436,7 +438,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v14"
+VER = "x2-v16"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
