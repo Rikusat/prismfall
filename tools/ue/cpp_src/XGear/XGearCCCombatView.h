@@ -113,6 +113,7 @@ private:
 	// 第 3 段（場）: 全員に届く欄の変わり目を手元で拾う（網に足す物 0）
 	bool FdInit = false;
 	TArray<FVector> FdSites;                 // 0 = コア・1〜2 = 副拠点（頂の位置）
+	TArray<FVector> FdFloor;                 // 同じ並び・区画の床の位置（中に居る人の周りに出す物）
 	int8 FdOwner[3] = { -1, -1, -1 };
 	float FdCapNext[3] = { 0.f, 0.f, 0.f }, FdContestNext = 0.f, FdCreakNext = 0.f, FdMoteNext = 0.f;
 	int32 FdStep[2] = { 0, 0 }, FdLead = -1;

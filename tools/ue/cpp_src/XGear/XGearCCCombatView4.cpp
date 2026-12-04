@@ -56,6 +56,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		// 最初の刻み: 今の状態を覚えるだけ（途中から見始めた時に、済んだ出来事を出さない）
 		FdInit = true;
 		FdSites.Reset();
+		FdFloor.Reset();
 		FVector2D Core = FVector2D::ZeroVector;
 		TArray<FVector2D> Subs;
 		for (const FXGearCCSite& S : Bd->Sites)
@@ -64,8 +65,10 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			else if (S.Kind == TEXT("sub") && Subs.Num() < 2) { Subs.Add(S.P); }
 		}
 		const FVector Cw = UXGearCCBoard::MapToWorld(Core);
+		// 頂 = 真ん中の真上から最初に当たる面（遠くからの合図）/ 床 = 真ん中から 9 m 横の床（区画の中・真ん中の結晶を避ける）
 		FdSites.Add(TopAt(W, FVector2D(Cw.X, Cw.Y)));
-		for (const FVector2D& Sp : Subs) { const FVector Sw = UXGearCCBoard::MapToWorld(Sp); FdSites.Add(TopAt(W, FVector2D(Sw.X, Sw.Y))); }
+		FdFloor.Add(TopAt(W, FVector2D(Cw.X, Cw.Y - 900.f)));
+		for (const FVector2D& Sp : Subs) { const FVector Sw = UXGearCCBoard::MapToWorld(Sp); FdSites.Add(TopAt(W, FVector2D(Sw.X, Sw.Y))); FdFloor.Add(TopAt(W, FVector2D(Sw.X, Sw.Y - 900.f))); }
 		for (int32 i = 0; i < 3; ++i) { FdOwner[i] = Own[i]; FdCapNext[i] = 0.f; }
 		FdStep[0] = StA; FdStep[1] = StB;
 		FdLead = (GS->ScoreA > GS->ScoreB + 0.5f) ? 0 : ((GS->ScoreB > GS->ScoreA + 0.5f) ? 1 : -1);
@@ -82,15 +85,23 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		const int32 Tt = GXGearCCFxFieldTest;
 		GXGearCCFxFieldTest = 0;
 		const FVector Pt = FdSites[FMath::Clamp(Tt / 10, 0, FdSites.Num() - 1)] + FVector(0.f, 0.f, 10.f);
+		const FVector Pfl = FdFloor[FMath::Clamp(Tt / 10, 0, FdFloor.Num() - 1)] + FVector(0.f, 0.f, 40.f);
 		switch (Tt % 10)
 		{
-		case 1: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, true, 0); break;
-		case 2: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, false, 0); break;
-		case 3: XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pt, UpRot4, true, 1); break;
+		case 1: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, true, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pfl, UpRot4, true, 0); break;
+		case 2: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, false, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pfl, UpRot4, false, 0); break;
+		case 3: XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pt, UpRot4, true, 1); XGearCCFx2::Field(W, TEXT("Fd_ZoneLost"), Pfl, UpRot4, true, 1); break;
 		case 4: XGearCCFx2::Field(W, TEXT("Fd_Score"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 4); break;
 		case 5: XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 5); break;
-		case 6: XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, true, 10); break;
-		case 7: XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, false, 10); break;
+		case 6: case 7:
+		{
+			XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, (Tt % 10) == 6, 10);
+			FVector CamE = FVector::ZeroVector; FRotator RotE = FRotator::ZeroRotator;
+			if (APlayerController* PCe = W->GetFirstPlayerController()) { PCe->GetPlayerViewPoint(CamE, RotE); }
+			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 1400.f;
+			XGearCCFx2::Field(W, TEXT("Fd_ZoneEnd"), TopAt(W, FVector2D(Fe.X, Fe.Y), float(CamE.Z) + 100.f, float(CamE.Z) - 1500.f) + FVector(0.f, 0.f, 30.f), UpRot4, (Tt % 10) == 6, 10);
+			break;
+		}
 		case 8: XGearCCFx2::Field(W, TEXT("Fd_CapTick"), Pt, UpRot4, true, 2); break;
 		case 9: XGearCCFx2::Field(W, TEXT("Fd_Contest"), Pt, UpRot4, true, 3); break;
 		default: break;
@@ -105,14 +116,16 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		const FVector P = FdSites[i] + FVector(0.f, 0.f, 10.f);
 		if (Own[i] != FdOwner[i])
 		{
-			if (Own[i] >= 0) { XGearCCFx2::Field(W, TEXT("Fd_Capture"), P, UpRot4, int32(Own[i]) == Lt, 0); }
-			else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), P, UpRot4, true, 1); }
+			const FVector Pf = FdFloor[i] + FVector(0.f, 0.f, 40.f);
+			if (Own[i] >= 0) { XGearCCFx2::Field(W, TEXT("Fd_Capture"), P, UpRot4, int32(Own[i]) == Lt, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pf, UpRot4, int32(Own[i]) == Lt, 0); }
+			else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), P, UpRot4, true, 1); XGearCCFx2::Field(W, TEXT("Fd_ZoneLost"), Pf, UpRot4, true, 1); }
 			FdOwner[i] = Own[i];
 		}
 		if (Cap[i] >= 0 && Now >= FdCapNext[i])
 		{
 			FdCapNext[i] = Now + FMath::Lerp(0.90f, 0.40f, FMath::Clamp(Prog[i], 0.f, 1.f));   // 進むほど間が詰まる（等間隔にしない）
 			XGearCCFx2::Field(W, TEXT("Fd_CapTick"), P, UpRot4, int32(Cap[i]) == Lt, 2);
+			XGearCCFx2::Field(W, TEXT("Fd_ZoneTick"), FdFloor[i] + FVector(0.f, 0.f, 40.f), UpRot4, int32(Cap[i]) == Lt, 2);
 		}
 	}
 	if (GS->bCoreContested && FdSites.Num() > 0 && Now >= FdContestNext)
@@ -153,14 +166,22 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			if (Prev > 0.02f && Up <= 0.02f)
 			{
 				// 倒れ切った: 先と真ん中に塵（石の重さ = 長く残る）
-				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), TopAt(W, Piv + Dir * (LenCm * 0.92f)) + FVector(0.f, 0.f, 12.f), UpRot4, true, 6);
-				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), TopAt(W, Piv + Dir * (LenCm * 0.45f)) + FVector(0.f, 0.f, 12.f), UpRot4, true, 6);
+				// 高さ = 倒れ切った葉の下面（真上から引くと、橋の上の門や塔の頂に当たった = 2 度目の撮影で塵が空に出た）
+				for (const float Ak : { 0.92f, 0.45f })
+				{
+					const FVector2D Xy = Piv + Dir * (LenCm * Ak);
+					const float Lz = XGearCCExt::BridgeLeafZCm(b, LenCm * Ak, 0.f);
+					const FVector Pb = (Lz < 1.0e6f) ? FVector(Xy.X, Xy.Y, Lz + 90.f) : (TopAt(W, Xy) + FVector(0.f, 0.f, 12.f));
+					XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), Pb, UpRot4, true, 6);
+				}
 			}
 			else if (Up > 0.02f && Up < Prev - 0.0001f && Now >= FdCreakNext)
 			{
 				// 倒れている間: 軸の所から塵と火花が落ちる
 				bCreak = true;
-				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Creak"), TopAt(W, Piv + Dir * 60.f) + FVector(0.f, 0.f, 220.f), UpRot4, true, 7);
+				const float Cz = XGearCCExt::BridgeLeafZCm(b, 60.f, 0.f);
+				const FVector2D Cxy = Piv + Dir * 60.f;
+				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Creak"), (Cz < 1.0e6f) ? FVector(Cxy.X, Cxy.Y, Cz + 260.f) : (TopAt(W, Cxy) + FVector(0.f, 0.f, 220.f)), UpRot4, true, 7);
 			}
 		}
 		if (bCreak) { FdCreakNext = Now + 1.1f; }
@@ -185,7 +206,15 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	if (GS->Phase == EXGearCCPhase::Ended && FdPhase != uint8(EXGearCCPhase::Ended) && FdSites.Num() > 0)
 	{
 		const FVector Pe = FdSites[0] + FVector(0.f, 0.f, 10.f);
-		if (GS->Winner == 0 || GS->Winner == 1) { XGearCCFx2::Field(W, TEXT("Fd_End"), Pe, UpRot4, int32(GS->Winner) == Lt, 10); }
+		if (GS->Winner == 0 || GS->Winner == 1)
+		{
+			XGearCCFx2::Field(W, TEXT("Fd_End"), Pe, UpRot4, int32(GS->Winner) == Lt, 10);
+			// 自分の居る所の周りにも（コアが見えない所に居ても決着が分かる）= カメラの前 14 m の床
+			FVector CamE = FVector::ZeroVector; FRotator RotE = FRotator::ZeroRotator;
+			if (APlayerController* PCe = W->GetFirstPlayerController()) { PCe->GetPlayerViewPoint(CamE, RotE); }
+			const FVector Fe = CamE + FRotator(0.f, RotE.Yaw, 0.f).Vector() * 1400.f;
+			XGearCCFx2::Field(W, TEXT("Fd_ZoneEnd"), TopAt(W, FVector2D(Fe.X, Fe.Y), float(CamE.Z) + 100.f, float(CamE.Z) - 1500.f) + FVector(0.f, 0.f, 30.f), UpRot4, int32(GS->Winner) == Lt, 10);
+		}
 		else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pe, UpRot4, true, 10); }
 	}
 	FdPhase = uint8(GS->Phase);
@@ -196,10 +225,10 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		FdMoteNext = Now + 1.6f;
 		FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 		if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
-		for (const FVector& S : FdSites)
+		for (const FVector& S : FdFloor)
 		{
 			if (FVector::DistSquared(S, CamP) > FMath::Square(14000.0)) { continue; }
-			XGearCCFx2::Field(W, TEXT("Fd_Mote"), S + FVector(0.f, 0.f, 260.f), UpRot4, true, 11);
+			XGearCCFx2::Field(W, TEXT("Fd_Mote"), S + FVector(0.f, 0.f, 320.f), UpRot4, true, 11);
 		}
 	}
 }

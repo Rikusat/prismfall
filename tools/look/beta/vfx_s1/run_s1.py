@@ -119,6 +119,7 @@ SETS["fd"] = [("ca", "xgear.CCCoreNeutSec 1|xgear.CCCoreCapSec 2.5|xgear.CCRigCa
               ("rs", "xgear.CCRespawnSec 1.5|" + D + "killally", 1.00, "xgear.CCRigCapShow 0|" + D + "me:6:-174:225", 16, 6, "90", 12),
               ("br", "xgear.CCBridgeSec 3|xgear.CCRigBridge 1", 0.30, "xgear.CCRigCapShow 0|xgear.CCRigBridge 2|" + D + "me:169.56:-118.73:145", 34, 14, "90", 12),
               ("mo", "xgear.CCRigCapShow 0", 0.50, CORE, 8, 30, "300", 12)]
+SETS["fdp"] = [("pe", D + "probe:=Fd_End", 0.03, "", 14, 9, "90", 12), ("pc", D + "probe:=Fd_Capture", 0.03, "", 12, 8, "90", 12)]   # 場の効果を自機の前の床で単独に出す（大きさの確かめ）
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 
