@@ -103,6 +103,27 @@ private:
 	int32 X2ShieldLoad = 0, NX2ShieldUp = 0;
 	float X2LogT = -99.f;
 	bool TickX2Shields(float Dt, const TArray<const class AXGearCCPawn*>& BarrierV);   // 戻り = 新しい盾で描いた（前の六角の板を描かない）
+	// 素材の回・第 2 段: メッシュで描く効果（その フレームに置いた物だけ見える・置かれなくなった物は次のフレームの頭で消える）
+	struct FX2Inst { int32 Comp = -1; uint32 Frame = 0; };
+	TMap<uint64, FX2Inst> X2Insts;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> X2Pool;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X2PoolMids;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X2PoolMat;
+	UPROPERTY() TMap<FName, TObjectPtr<UStaticMesh>> X2MeshCache;
+	UPROPERTY() TMap<FName, TObjectPtr<UMaterialInterface>> X2MatCache;
+	TSet<FName> X2Missing;
+	uint32 X2Frame = 1;
+	int32 X2ReadyState = 0, NX2Draw = 0, NX2Full = 0;
+	struct FX2Seen { float T0 = 0.f; float FloorZ = 0.f; };
+	TMap<uint32, FX2Seen> X2FieldSeen;   // 区画ごとの「初めて見た世界の時刻」と床の高さ
+	UStaticMesh* X2LoadMesh(const TCHAR* Name);
+	UMaterialInterface* X2LoadMat(const TCHAR* Name);
+	UMaterialInstanceDynamic* X2Draw(uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0 = 1.f, float P1 = 0.f, float P2 = 1.f, float P3 = 0.f);
+	void X2End();
+	bool X2Ready();
+	void DrawX2Fields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP);
+	void DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm);
+	void DrawX2Drone(const class AXGearCCDrone* D, int32 LocalTeam);
 	// 素材の回（重さの名指し）: このフレームの機体・壁・ドローンの一覧（Tick の頭で 1 回だけ引く・同じ Tick の中でだけ使う）
 	TArray<class AXGearCCPawn*> FrPawns;
 	TArray<class AXGearCCWall*> FrWalls;

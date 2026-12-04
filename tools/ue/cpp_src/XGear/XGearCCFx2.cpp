@@ -52,6 +52,8 @@ namespace
 	float GOutlineGlow = 4.5f;
 	FAutoConsoleVariableRef CVarOutlineGlow(TEXT("xgear.CCOutlineGlow"), GOutlineGlow, TEXT("CC 新しい輪郭線の明るさ（既定 4.5）"));
 	// 重さの確かめ（同じランの A-B-A）: 試合の時計で N 秒ごとに、命令 A と命令 B を入れ替えて流す（[CC-FX-PERF] に入れ替えた時刻）
+	int32 GFxStun2 = 0;
+	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
 	int32 GFxPreAll = 1;
 	FAutoConsoleVariableRef CVarFxPreAll(TEXT("xgear.CCFxPreAll"), GFxPreAll, TEXT("CC P1 VFX: 1 = スキルと場の効果も試合の頭で先に読む（既定・初めて出す瞬間の引っかかりを無くす）/ 0 = 前（出す時に読む）"), ECVF_Default);
 	float GFxABSec = 0.f;
@@ -206,6 +208,7 @@ namespace XGearCCFx2
 {
 int32 Set() { return GFxSet; }
 bool Neg() { return GFxNeg != 0; }
+int32 Stun2() { return GFxStun2; }
 int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0, 2) : 1; }
 float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }

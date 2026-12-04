@@ -157,6 +157,8 @@ SETS["def"] = [("da", D + "foeskill:alt:1:3.0", 0.03, "", 12, 3, "90", 9), ("dh"
                ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12),
                ("nw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "300", 12), ("na", D + "foeskill:alt:1:3.0", 0.03, "", 10, 3, "300", 9),
                ("mw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "0", 12)]
+# 素材の回・最初の確かめ: ディフェンダーの 2 つ + 戦いの芯の主な場面（重砲 → 機体 / 連射 → 機体 / 重砲 → 床 / 撃破 / 近く）
+SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

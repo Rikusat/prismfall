@@ -8,6 +8,9 @@
 #include "XGearCCFx2.h"
 #include "XGearCCCfg.h"
 #include "XGearCCPawn.h"
+#include "XGearCCDrone.h"
+#include "XGearCCGameState.h"
+#include "XGearCCTuning.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -108,4 +111,225 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回: 六角の盾 いま %d 枚・張った %d 回・器 %d / 10"), X2Shields.Num(), NX2ShieldUp, X2ShieldPool.Num());
 	}
 	return true;
+}
+
+// ════ 第 2 段: メッシュで描く効果（X2Draw）════
+UStaticMesh* AXGearCCCombatView::X2LoadMesh(const TCHAR* Name)
+{
+	const FName Nm(Name);
+	if (TObjectPtr<UStaticMesh>* F = X2MeshCache.Find(Nm)) { return F->Get(); }
+	if (X2Missing.Contains(Nm)) { return nullptr; }
+	const FString Pn = FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_%s.SM_X2_%s"), Name, Name);
+	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!M) { X2Missing.Add(Nm); UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 素材の回のメッシュが無い: SM_X2_%s（content の工程 30）"), Name); return nullptr; }
+	X2MeshCache.Add(Nm, M);
+	return M;
+}
+
+UMaterialInterface* AXGearCCCombatView::X2LoadMat(const TCHAR* Name)
+{
+	const FName Nm(*(FString(TEXT("M:")) + Name));
+	if (TObjectPtr<UMaterialInterface>* F = X2MatCache.Find(Nm)) { return F->Get(); }
+	if (X2Missing.Contains(Nm)) { return nullptr; }
+	const FString Pn = FString::Printf(TEXT("/Game/XGear/VFX2/M_X2_%s.M_X2_%s"), Name, Name);
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!M) { X2Missing.Add(Nm); UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 素材の回の材が無い: M_X2_%s（content の工程 30）"), Name); return nullptr; }
+	X2MatCache.Add(Nm, M);
+	return M;
+}
+
+bool AXGearCCCombatView::X2Ready()
+{
+	if (X2ReadyState == 0)
+	{
+		static const TCHAR* Ms[] = { TEXT("Ribbon"), TEXT("Tube"), TEXT("Ring"), TEXT("RingThin"), TEXT("HexDome"), TEXT("Crystal_2") };
+		static const TCHAR* Mt[] = { TEXT("Beam_N"), TEXT("Curtain_N"), TEXT("FloorRing_N"), TEXT("Road_N"), TEXT("Column_N"), TEXT("CrystalS_N"), TEXT("HexShield_A"), TEXT("HexShield_F") };
+		bool bOk = true;
+		for (const TCHAR* N : Ms) { bOk = (X2LoadMesh(N) != nullptr) && bOk; }
+		for (const TCHAR* N : Mt) { bOk = (X2LoadMat(N) != nullptr) && bOk; }
+		X2ReadyState = bOk ? 1 : -1;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段のメッシュの効果の資産: %s（メッシュ %d・材 %d）"), bOk ? TEXT("読めた") : TEXT("🔴 足りない = 前の線で描く"), X2MeshCache.Num(), X2MatCache.Num());
+	}
+	return X2ReadyState > 0;
+}
+
+UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* MeshN, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3)
+{
+	UStaticMesh* Sm = X2LoadMesh(MeshN);
+	UMaterialInterface* Mat = X2LoadMat(MatN);
+	if (!Sm || !Mat) { return nullptr; }
+	FX2Inst* I = X2Insts.Find(Key);
+	if (!I)
+	{
+		int32 Ci = -1;
+		UStaticMeshComponent* Cn = TakeComp(X2Pool, Ci, 72);
+		if (!Cn || Ci < 0) { ++NX2Full; return nullptr; }
+		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
+		Cn->SetVisibility(true);
+		I = &X2Insts.Add(Key);
+		I->Comp = Ci;
+	}
+	UStaticMeshComponent* C = X2Pool[I->Comp];
+	if (!C) { return nullptr; }
+	if (C->GetStaticMesh() != Sm) { C->SetStaticMesh(Sm); }
+	if (!X2PoolMids[I->Comp] || X2PoolMat[I->Comp] != Mat)
+	{
+		X2PoolMids[I->Comp] = UMaterialInstanceDynamic::Create(Mat, this);
+		X2PoolMat[I->Comp] = Mat;
+		C->SetMaterial(0, X2PoolMids[I->Comp]);
+	}
+	C->SetWorldTransform(T);
+	I->Frame = X2Frame;
+	UMaterialInstanceDynamic* M = X2PoolMids[I->Comp];
+	if (M)
+	{
+		M->SetVectorParameterValue(TEXT("Col"), Col);
+		M->SetScalarParameterValue(TEXT("P0"), P0);
+		M->SetScalarParameterValue(TEXT("P1"), P1);
+		M->SetScalarParameterValue(TEXT("P2"), P2);
+		M->SetScalarParameterValue(TEXT("P3"), P3);
+	}
+	++NX2Draw;
+	return M;
+}
+
+void AXGearCCCombatView::X2End()
+{
+	if (X2Insts.Num() > 0)
+	{
+		for (auto It = X2Insts.CreateIterator(); It; ++It)
+		{
+			if (It.Value().Frame == X2Frame) { continue; }
+			if (X2Pool.IsValidIndex(It.Value().Comp) && X2Pool[It.Value().Comp]) { X2Pool[It.Value().Comp]->SetVisibility(false); }
+			It.RemoveCurrent();
+		}
+	}
+	++X2Frame;
+}
+
+// 帯: A → B。幅 cm・Mode 0 = 流れる 2 本の縒り（回復）/ 1 = 稲妻・Power 0〜1・ArcCm = 真ん中のふくらみ（上へ）
+void AXGearCCCombatView::DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm)
+{
+	const FVector D = B - A;
+	const float Len = float(D.Size());
+	if (Len < 30.f) { return; }
+	X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, WidthCm / 100.f, 1.f)), Col, Len, Mode, Power, ArcCm);
+}
+
+void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
+{
+	UWorld* W = GetWorld();
+	if (!W || !D) { return; }
+	const FLinearColor Tc = XGearCCCfg::TeamColor(D->Team, LocalTeam);
+	const float Tm = W->GetTimeSeconds();
+	const float K = D->bAttached ? 1.25f : 1.f;
+	const FVector P = D->GetActorLocation() + FVector(0.f, 0.f, 6.f * FMath::Sin(Tm * 3.1f));
+	const uint64 K0 = uint64(GetTypeHash(D)) << 8;
+	// 胴 = 立てた結晶（ゆっくり回る）+ 傾いて回る輪 2 本（張り付いている間は速く・大きく）
+	X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(0.95f * K, 1.25f * K, 1.25f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+	const float Sp = D->bAttached ? 300.f : 140.f;
+	X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(28.f, Tm * Sp, 0.f), P, FVector(0.62f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 6.f, 0.f, 1.f, 0.f);
+	X2Draw(K0 | 3, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(-34.f, -Tm * Sp * 0.7f + 60.f, 0.f), P, FVector(0.46f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.8f), 4.f, 0.f, 1.f, 0.f);
+}
+
+void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X2Fields);
+	UWorld* W = GetWorld();
+	if (!W || !GS) { return; }
+	using namespace XGearCC;
+	const float NowS = GS->Now(), Tw = W->GetTimeSeconds();
+	const FRotator R0 = FRotator::ZeroRotator;
+	for (const FXGearCCField& Fd : GS->Fields)
+	{
+		if (NowS >= Fd.EndTime) { continue; }
+		const uint32 Fk = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		FX2Seen* Sn = X2FieldSeen.Find(Fk);
+		if (!Sn)
+		{
+			if (X2FieldSeen.Num() > 256) { X2FieldSeen.Reset(); }
+			FX2Seen N;
+			N.T0 = Tw;
+			N.FloorZ = float(Fd.Pos.Z) - 40.f;
+			FCollisionObjectQueryParams Obj;
+			Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+			FHitResult H;
+			const FVector P0 = FVector(Fd.Pos);
+			if (W->LineTraceSingleByObjectType(H, P0 + FVector(0.f, 0.f, 80.f), P0 - FVector(0.f, 0.f, 600.f), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX2Floor), false))) { N.FloorZ = float(H.ImpactPoint.Z); }
+			Sn = &X2FieldSeen.Add(Fk, N);
+		}
+		const float In = FMath::Clamp((Tw - Sn->T0) / 0.30f, 0.f, 1.f);
+		const float InK = 1.f - FMath::Pow(1.f - In, 3.f);                                   // 現れる = 減速
+		const float OutK = FMath::Clamp((Fd.EndTime - NowS) / 0.40f, 0.f, 1.f);              // 消える
+		const float K = InK * OutK;
+		const FLinearColor Tc0 = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
+		const FLinearColor Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
+		const FVector Ct(Fd.Pos.X, Fd.Pos.Y, Sn->FloorZ + 5.f);
+		const float Rs = Fd.R;   // m = 輪・筒の倍率（メッシュの半径 = 1 m）
+		const uint64 K0 = uint64(Fk) << 8;
+		switch (Fd.Kind)
+		{
+		case 1:
+		{
+			// 回復の区画（緑）: 床の輪（外へゆっくり流れる山形）+ 縁の低い光の幕
+			const FLinearColor Gc(0.10f, 1.f, 0.32f, 1.f);
+			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Gc, 36.f, 0.25f, K, 0.55f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.3f * InK)), Gc, 10.f, 0.20f, K * 0.85f, 0.f);
+			break;
+		}
+		case 2:
+			// アンカー（置いた側の色）: 内へ引く山形が走る床の輪 + 低い幕
+			X2Draw(K0 | 1, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Tc, 28.f, -0.9f, K, 1.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.8f * InK)), Tc, 12.f, -0.4f, K * 0.7f, 0.f);
+			break;
+		case 3:
+		{
+			// 天蓋 = 六角の目の半球（ディフェンダーの膜と同じ言葉）。カメラが中に居る間は面と線を薄く
+			const bool bIn = FVector::DistSquared(CamP, Ct) < FMath::Square(double(Fd.R) * 100.0);
+			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 1, TEXT("HexDome"), (Fd.Team == LocalTeam) ? TEXT("HexShield_A") : TEXT("HexShield_F"), FTransform(R0, Ct, FVector(Rs)), Tc))
+			{
+				Md->SetScalarParameterValue(TEXT("Open"), K);
+				Md->SetScalarParameterValue(TEXT("OwnK"), bIn ? 0.40f : 0.85f);
+			}
+			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 30.f, 0.f, K, 0.f);
+			break;
+		}
+		case 4:
+		{
+			// サテライトレイの前触れ（規則の溜め 1.5 秒）: 床の輪 + 中心へ縮む輪 + 空から降りる細い柱（着弾が近いほど太く明るい）
+			const float Kt = FMath::Clamp(1.f - (Fd.EndTime - NowS) / Skill::RayWindupSec, 0.f, 1.f);
+			X2Draw(K0 | 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 24.f, -1.6f, 0.55f + 0.45f * Kt, 0.8f);
+			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 3.f), FVector(Rs * (1.f - 0.80f * FMath::Frac(Tw * (0.8f + 1.4f * Kt))))), Tc, 24.f, 0.f, 0.30f + 0.70f * Kt, 0.f);
+			X2Draw(K0 | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.16f + 0.50f * Kt, 0.16f + 0.50f * Kt, 60.f)), Tc, 10.f, -2.5f, 0.35f + 0.65f * Kt, 0.f);
+			break;
+		}
+		case 5:
+		{
+			// 衝撃（ゲートインパクト 14 m）/ 妨害の波（ジャミングパルス 16 m = 紫）: 0.45 秒で広がる輪 + 輪に立つ幕
+			const bool bPulse = FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f);
+			const float K5 = FMath::Clamp(1.f - (Fd.EndTime - NowS) / 0.45f, 0.f, 1.f);
+			const float Rr = Fd.R * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5)));
+			const FLinearColor Cc = bPulse ? FLinearColor(0.72f, 0.52f, 1.f, 1.f) : Tc;
+			X2Draw(K0 | 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rr)), Cc, 40.f, 0.f, 1.f - 0.6f * K5, 0.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rr, Rr, bPulse ? 0.5f : 1.1f)), Cc, bPulse ? 40.f : 14.f, 0.f, 0.9f * (1.f - K5), 0.f);
+			break;
+		}
+		case 6:
+		{
+			// 追い風の道: 床に寝る帯（進む向きへ山形が流れる・両端の線）。効き始める前は薄く・遅く
+			const bool bLive = NowS >= Fd.StartTime;
+			const float Lr = Fd.Len * 100.f;
+			X2Draw(K0 | 1, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Tc, Lr, bLive ? 1.4f : 0.3f, (bLive ? 1.f : 0.45f) * OutK, 0.f);
+			break;
+		}
+		default: break;
+		}
+	}
+	const float Now = W->GetTimeSeconds();
+	static float LastLog = -99.f;
+	if (Now - LastLog >= 10.f || Now < LastLog)
+	{
+		LastLog = Now;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / 72（満杯で出せなかった %d）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), NX2Full);
+	}
 }

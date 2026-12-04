@@ -465,6 +465,14 @@ def x2_input(m, nm, x, y, d, team, name):
         return e
     if nm == "Lin":
         return mpc_scalar(m, "Lin", x, y)
+    if nm in ("Ox", "Oy"):
+        # 部品の前の軸（+X）・横の軸（+Y）を世界へ（長さ = 部品の倍率）= 壁のどちら側から見ているか・帯をカメラへ向ける幅
+        c = ex(m, unreal.MaterialExpressionConstant3Vector, x - 220, y); c.set_editor_property("constant", unreal.LinearColor(1.0, 0.0, 0.0, 0.0) if nm == "Ox" else unreal.LinearColor(0.0, 1.0, 0.0, 0.0))
+        tr = ex(m, unreal.MaterialExpressionTransform, x, y)
+        tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+        tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        link(c, "", tr, "", name)
+        return tr
     cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
            "Ts": unreal.MaterialExpressionTwoSidedSign, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
     if cls is None:

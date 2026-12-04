@@ -133,13 +133,13 @@ def make_burst(seed, nblade, ring, heavy):
     ang += rs.uniform(-0.12, 0.12, nblade)
     ln = 0.42 + 0.50 * rs.rand(nblade) ** 0.8
     wd = (0.050 + 0.060 * rs.rand(nblade)) * (1.25 if heavy else 1.0)
-    die = 0.55 + 0.40 * rs.rand(nblade)          # 刃ごとの消える時刻
+    die = 0.34 + 0.30 * rs.rand(nblade)          # 刃ごとの消える時刻（2 巡目: 終わりまで残ると、縮む薄い星の札に見えた = 早く欠けて、欠片と火の粉だけ残る）
     spin = rs.uniform(-0.10, 0.10, nblade)
     nemb = 46 if heavy else 30
     ea = rs.rand(nemb) * 2 * math.pi; ev = 0.45 + 0.55 * rs.rand(nemb); es = 0.010 + 0.016 * rs.rand(nemb); ed = 0.45 + 0.5 * rs.rand(nemb); eph = rs.rand(nemb) * 6.28
     # 欠片（刃の先からちぎれて飛ぶ小さい三角）
-    nsh = 16 if heavy else 9
-    sa = rs.rand(nsh) * 2 * math.pi; sv = 0.55 + 0.4 * rs.rand(nsh); ss = 0.035 + 0.04 * rs.rand(nsh); srot = rs.rand(nsh) * 6.28; sw = rs.uniform(2.0, 7.0, nsh) * rs.choice([-1, 1], nsh)
+    nsh = 26 if heavy else 14
+    sa = rs.rand(nsh) * 2 * math.pi; sv = 0.45 + 0.55 * rs.rand(nsh); ss = 0.030 + 0.050 * rs.rand(nsh); srot = rs.rand(nsh) * 6.28; sw = rs.uniform(2.0, 7.0, nsh) * rs.choice([-1, 1], nsh)
 
     def fn(px, py, t):
         r = np.sqrt(px * px + py * py) + 1e-6
@@ -151,10 +151,10 @@ def make_burst(seed, nblade, ring, heavy):
         for k in range(nblade):
             a = ang[k] + spin[k] * t
             dth = np.arctan2(np.sin(th - a), np.cos(th - a))
-            life = np.clip((die[k] - t) / 0.30, 0, 1)
+            life = np.clip((die[k] - t) / 0.22, 0, 1)
             L = ln[k] * (grow + 0.22 * _eo(t / 0.9)) * (0.80 + 0.20 * life)
             # 刃 = 根元が太く先が鋭い。根元から食われていく（時間で根元の欠けが外へ進む）
-            bt = np.clip((t - 0.14) / 0.86, 0, 1)
+            bt = np.clip((t - 0.10) / 0.50, 0, 1)
             base = ln[k] * (0.04 + 0.98 * bt * bt * (3.0 - 2.0 * bt))
             along = np.clip((r - base) / np.maximum(L - base, 1e-3), 0, 1)
             inb = (r >= base) & (r <= L)
@@ -164,7 +164,7 @@ def make_burst(seed, nblade, ring, heavy):
             # 縁の欠け（雑音で食う）
             b = b * np.clip((nz + 0.25 - 0.9 * _ei((t - 0.25) / 0.75) + 0.5 * (1 - along)) * 3.0, 0, 1)
             b = np.where(b > 0, np.clip(b * 2.2, 0, 1), 0)
-            body = np.maximum(body, b * (0.55 + 0.45 * life))
+            body = np.maximum(body, b * life ** 0.5)
             heat = np.maximum(heat, b * np.clip(1.0 - t / (0.30 + 0.25 * ln[k]), 0, 1) * (0.35 + 0.65 * (1 - along) ** 0.6))
         # 芯の白熱（多角の光・すぐ縮む）
         fl = 1.0 - _eo((t - 0.02) / 0.30)

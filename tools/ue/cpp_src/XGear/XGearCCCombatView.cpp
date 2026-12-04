@@ -105,6 +105,7 @@ static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), G
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
+	X2End();   // 素材の回: 前のフレームに置かれなかったメッシュの効果を消す
 	FrPawns.Reset(); FrWalls.Reset(); FrDrones.Reset();
 	if (UWorld* Wf = GetWorld())
 	{
@@ -390,6 +391,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	for (AXGearCCPawn* Bt : FrPawns) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsLookGone()) { BarrierV.Add(Bt); } }
 	if (BarrierV.Num() > 0) { bSkillGeom = true; }
 	const bool bX2Sh = TickX2Shields(DeltaSeconds, BarrierV);   // 素材の回: 六角の盾のメッシュ（出した = 下の前の板は描かない）
+	const bool bX2Sk = XGearCCFx2::On2(W, 2) && X2Ready();   // 素材の回・第 2 段: 区画・ビーム・道・ドローンをメッシュで描く（資産が無ければ前の線のまま）
 	const bool bX2Wall = XGearCCFx2::On2(W, 2);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
@@ -614,8 +616,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 							Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
 						}
 					}
+					if (bX2Sk) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), 110.f, 0.f, 1.f, 0.18f * float(FVector::Dist(P0, P2))); }   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
-					for (int32 k = 1; k <= 12; ++k)
+					for (int32 k = 1; !bX2Sk && k <= 12; ++k)
 					{
 						const float U = float(k) / 12.f;
 						const FVector Cur = FMath::Lerp(FMath::Lerp(P0, P1, U), FMath::Lerp(P1, P2, U), U);
@@ -640,6 +643,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FLinearColor Am = FLinearColor(1.f, 0.62f, 0.12f, 1.f) * (bS2v ? (bStunned ? 4.6f : 2.8f) : (bStunned ? 16.f : 8.f));
 					const FVector Side = FVector::CrossProduct((P2 - P0).GetSafeNormal(), (CamP - P2).GetSafeNormal()).GetSafeNormal()
 					                     * FMath::Min(bStunned ? 12.f : 7.f, bFx ? FMath::Max(1.5f, float(FMath::PointDistToSegment(CamP, P0, P2)) * 0.007f) : 100.f);
+					const bool bStun2 = bX2Sk && XGearCCFx2::Stun2() != 0;
+					if (bStun2) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 2, P0, P2, FLinearColor(1.f, 0.62f, 0.12f, 1.f), bStunned ? 170.f : 120.f, 1.f, bStunned ? 1.f : 0.5f, 0.f); }
+					else
 					if (bSk8)
 					{
 						// p252 ⑦: 稲妻の折れ線（麻痺で振れが大きい・1/24 秒ごとに形が変わる）
@@ -663,8 +669,10 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		// 区画 = 床の輪（回復 = 緑）。面を塗らない = 線だけ（軽さ）
 		if (GSv)
 		{
+			if (bX2Sk) { DrawX2Fields(GSv, LocalTeam, CamP); }   // 素材の回: 区画（回復・アンカー・天蓋・レイの前触れ・衝撃・道）はメッシュで描く
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
+				if (bX2Sk) { break; }
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
@@ -1094,6 +1102,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 段 4 波 3: 追尾ドローン = 菱形の骨（チームの色・張り付いている間は明るい）
 	for (const AXGearCCDrone* Dr : DronesV)
 	{
+		if (bX2Sk) { DrawX2Drone(Dr, LocalTeam); continue; }
 		const FLinearColor Td = XGearCCCfg::TeamColor(Dr->Team, LocalTeam);
 		const FLinearColor Cd = bS2v ? FLinearColor(Td.R, Td.G, Td.B, 1.f) * (Dr->bAttached ? 3.4f : 2.6f) : FLinearColor(Td.R * 0.6f + 0.4f, Td.G * 0.6f + 0.4f, Td.B * 0.6f + 0.4f, 1.f) * (Dr->bAttached ? 12.f : 7.f);
 		const FVector Dp = Dr->GetActorLocation();

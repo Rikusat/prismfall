@@ -134,8 +134,8 @@ def hex_shield(seed=11):
 #   節の原点 = 節の中心・床の高さ（X = 厚み・Y = 幅・Z = 高さ）。
 WL_NODE_W, WL_THICK, WL_H = 280.0, 120.0, 500.0
 WL_NODES = 5
-WL_COLS_PER_NODE = 3      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m）
-WL_ROWS = 4               # 横の段（最後の段 = 上の縁）
+WL_COLS_PER_NODE = 3      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m = 参照の密度。「線の網」に見えた原因は面の薄さと、向こう側の面の線の重なりだった = 3 巡目）
+WL_ROWS = 5               # 横の段（最後の段 = 上の縁）
 WL_TOP_LO, WL_TOP_HI = 435.0, 500.0
 
 
@@ -151,13 +151,13 @@ def crystal_wall(seed=5):
         col_f, col_b = [], []
         peak = (c % 2) == 0   # 上の縁: 山と谷を交互に
         for r in range(WL_ROWS + 1):
-            y = -half + c * dy + (0.0 if on_border else rng.uniform(-0.22, 0.22) * dy)
+            y = -half + c * dy + (0.0 if on_border else rng.uniform(-0.24, 0.24) * dy)
             if r == 0:
                 z = 0.0
             elif r == WL_ROWS:
                 z = (WL_TOP_HI - rng.uniform(0.0, 14.0)) if peak else (WL_TOP_LO + rng.uniform(0.0, 22.0))
             else:
-                z = (WL_TOP_LO - 8.0) * r / WL_ROWS + rng.uniform(-0.20, 0.20) * (WL_TOP_LO / WL_ROWS)
+                z = (WL_TOP_LO - 8.0) * r / WL_ROWS + rng.uniform(-0.22, 0.22) * (WL_TOP_LO / WL_ROWS)
             # 厚み: 床で厚く、上へ細る（結晶の峰）。面ごとの出入り（切り子の起伏）
             tk = (WL_THICK * 0.5 - 6.0) * (1.0 - 0.52 * (z / WL_H) ** 1.5)
             xf = tk - rng.uniform(2.0, 20.0) * (0.35 if r in (0, WL_ROWS) else 1.0)
@@ -166,6 +166,7 @@ def crystal_wall(seed=5):
             zb = z if r in (0,) else (z + (0.0 if r == WL_ROWS else rng.uniform(-12.0, 12.0)))
             col_f.append((xf, y, z)); col_b.append((xb, yb, zb))
         pts_f.append(col_f); pts_b.append(col_b)
+    _diag = {(c, r): (rng.random() < 0.5) for c in range(ncol) for r in range(WL_ROWS)}   # 対角線の向きは不ぞろいに（前と後ろの面で同じ）
     nodes = []
     for nd in range(WL_NODES):
         m = Mesh()
@@ -182,7 +183,7 @@ def crystal_wall(seed=5):
             for r in range(WL_ROWS):
                 for side, P in ((1, pts_f), (0, pts_b)):
                     a, b, c, d = loc(P[ci][r]), loc(P[ci + 1][r]), loc(P[ci + 1][r + 1]), loc(P[ci][r + 1])
-                    diag = ((ci + r) % 2) == 0
+                    diag = _diag[(ci, r)]
                     fl = (side == 0)
                     if diag:
                         m.facet(a, b, c, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
