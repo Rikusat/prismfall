@@ -143,13 +143,13 @@ CRYSTAL_WALL = (
     " float3 n = normalize(N);"
     " float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 2.0);"
-    " float px = max(Pd * 0.0019, 1.1);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
+    " float px = max(Pd * 0.0015, 1.0);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
     " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
     " float seamk = step(0.7, kind);"                 # 継ぎ目の線 = 前の面と峰だけ（後ろの面と節の境の面は面だけ = どちらから見ても線は 1 組）
     " float seam = (1.0 - smoothstep(px * 1.4, px * 3.4, d)) * seamk;"
-    " float halo = (1.0 - smoothstep(px * 3.0, px * 12.0 + 9.0, d)) * seamk;"
+    " float halo = (1.0 - smoothstep(px * 3.0, px * 8.5 + 6.0, d)) * seamk;"
     " float vd = min(max(UV.x, UV.y), min(max(UV.y, UV1.x), max(UV.x, UV1.x)));"
-    " float star = (1.0 - smoothstep(px * 2.5, px * 11.0 + 8.0, vd)) * seamk;"
+    " float star = (1.0 - smoothstep(px * 2.5, px * 8.0 + 6.0, vd)) * seamk;"
     # 面: 面ごとの明るさ・決まった向きで光る面・足元の光・上の縁・中の割れ目ときらめき
     " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
     " float gl = pow(saturate(dot(n, L) * 0.5 + 0.5), 5.0);"
@@ -452,7 +452,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v24"
+VER = "x2-v25"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
