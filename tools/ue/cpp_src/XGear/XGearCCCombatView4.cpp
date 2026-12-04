@@ -220,6 +220,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 
 	// ---- 4. 復帰（倒れていた機体が戻った）・出撃（秒読みが終わった）----
 	const bool bSortie = FdPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing;
+	int32 NSortieAdd = 0;
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
 		AXGearCCPawn* P = *It;
@@ -231,6 +232,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		//    → 0.22 秒後に、その時の位置・透明・見通しで決めて出す（1 台・親でも同じ道 = 機械で見えを分けない）
 		FFdBack Bk; Bk.P = P; Bk.At = Now + (bBack ? 0.14f : 0.f);   // クライアントの他機の姿の遅れ = 0.1 秒（0.22 秒は「現れた後の飾り」に見えた = r2） Bk.Slot = bBack ? 8 : 9;
 		FdBack.Add(Bk);
+		if (!bBack) { ++NSortieAdd; }
 	}
 	for (int32 i = FdBack.Num() - 1; i >= 0; --i)
 	{
@@ -259,6 +261,12 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			XGearCCFx2::Field(W, TEXT("Fd_ZoneEnd"), TopAt(W, FVector2D(Fe.X, Fe.Y), float(CamE.Z) + 100.f, float(CamE.Z) - 1500.f) + FVector(0.f, 0.f, 30.f), UpRot4, int32(GS->Winner) == Lt, 10);
 		}
 		else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pe, UpRot4, true, 10); }
+	}
+	if (FdPhase != uint8(GS->Phase))
+	{
+		// 証人の行（相の変わり目ごとに 1 行）= 本物の試合で出撃と決着の効果の枝を通ったか
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 場: 相 %d → %d ｜ 出撃の効果の予約 %d 機・決着 %s（勝ち %d）"), int32(FdPhase), int32(GS->Phase), NSortieAdd,
+		       (GS->Phase == EXGearCCPhase::Ended) ? TEXT("出した") : TEXT("-"), int32(GS->Winner));
 	}
 	FdPhase = uint8(GS->Phase);
 
