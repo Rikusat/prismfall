@@ -165,8 +165,10 @@ CRYSTAL_WALL = (
     " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
     " float3 col = lerp(faceC, seamC, max(seam, halo * 0.70));"
     " col = lerp(col, " + WHITE + " * (GC * 1.25), star * 0.9);"
-    " float lineK = lerp(0.30, 1.0, saturate((Pd - 200.0) / 600.0));"
+    " float lineK = lerp(0.12, 1.0, saturate((Pd - 300.0) / 900.0));"
     " float al = max(faceA, max(max(seam * 0.97, halo * 0.62), star) * lineK);"
+    " float foot = pow(1.0 - saturate(z * 5.0), 2.0) * (1.0 - capk);"
+    " al = max(al, foot * 0.62);"
     # 向こう側の面は薄く（線が二重に見えてうるさい = 下見）
     " col = col * lerp(1.0, 0.55, back);"
     " al = al * lerp(1.0, 0.18, back);"
@@ -449,7 +451,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v22"
+VER = "x2-v23"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
