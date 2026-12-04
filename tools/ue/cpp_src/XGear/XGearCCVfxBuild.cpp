@@ -1528,7 +1528,7 @@ namespace
 		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("FbBurst"), 1, 124.f, 150.f, 0.18f, 0.20f, 11.f), X1Sparks(TEXT("^SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
 		                           X1Sparks(TEXT("^Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -2400.f, 0.22f, 0.03f) });
-		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("FbBurstH"), 1, 250.f, 280.f, 0.28f, 0.30f), X1Card(TEXT("FbBurst"), 1, 110.f, 150.f, 0.18f, 0.22f, 50.f, 0.04f),
+		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("FbBurstH"), 1, 200.f, 230.f, 0.26f, 0.28f), X1Card(TEXT("FbBurst"), 1, 100.f, 130.f, 0.18f, 0.22f, 50.f, 0.04f),
 		                           Cry(TEXT("Crystal"), 1, 7, 0.30f, 0.55f, 400.f, 1100.f, 75.f, 0.18f, 0.42f, -1500.f, 0.9f, 0.02f),
 		                           X1Sparks(TEXT("^SparkW@N"), 10, 0.16f, 0.34f, 800.f, 2000.f, 85.f, 5.f, 26.f, 8.f, 70.f, -900.f, 0.02f), X1Sparks(TEXT("^Spark"), 14, 0.18f, 0.38f, 900.f, 2200.f, 75.f, 7.f, 28.f, 12.f, 74.f, -700.f, 0.03f),
 		                           X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -2400.f, 0.22f, 0.04f) });
@@ -1545,10 +1545,11 @@ namespace
 		                          X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
 		                          X1Puff(TEXT("FbDustD@N"), 6, 300.f, 520.f, 1.20f, 1.90f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("^Spark"), 16, 0.80f, 1.40f, 90.f, 320.f, 70.f, 9.f, 26.f, 15.f, 46.f, 170.f, 0.16f),
-		                          X1Quad(TEXT("^MarkTeam"), 520.f, 1.20f, 0.f) });
+		                          X1Quad(TEXT("^MarkTeam"), 520.f, 1.20f, 0.f), X1Puff(TEXT("Glint"), 16, 50.f, 120.f, 0.9f, 1.6f, 220.f, 40.f, 160.f, 60.f, 0.20f),
+		                          Cry(TEXT("Crystal"), 0, 8, 1.1f, 1.7f, 120.f, 380.f, 60.f, 0.14f, 0.30f, -60.f, 0.6f, 0.22f) });
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕けて飛ぶ（壁の切り子と同じ欠片）----
-		Add(TEXT("Break_Wall"),   { X1Card(TEXT("FbBurstH"), 1, 380.f, 440.f, 0.30f, 0.32f), Cry(TEXT("Crystal"), 2, 10, 0.7f, 1.2f, 400.f, 1300.f, 80.f, 0.50f, 1.30f, -1700.f, 0.6f, 0.02f),
-		                            Cry(TEXT("Crystal"), 3, 8, 0.7f, 1.2f, 300.f, 1000.f, 85.f, 0.40f, 1.00f, -1700.f, 0.6f, 0.03f), Cry(TEXT("Crystal"), 0, 10, 0.5f, 0.9f, 500.f, 1500.f, 85.f, 0.20f, 0.50f, -1700.f, 0.6f, 0.02f),
+		Add(TEXT("Break_Wall"),   { X1Card(TEXT("FbBurstH"), 1, 380.f, 440.f, 0.30f, 0.32f), Cry(TEXT("Crystal"), 2, 12, 0.9f, 1.5f, 300.f, 1000.f, 80.f, 0.70f, 1.50f, -900.f, 0.5f, 0.02f),
+		                            Cry(TEXT("Crystal"), 3, 10, 0.9f, 1.5f, 250.f, 800.f, 85.f, 0.60f, 1.30f, -900.f, 0.5f, 0.03f), Cry(TEXT("Crystal"), 0, 12, 0.7f, 1.1f, 400.f, 1300.f, 85.f, 0.30f, 0.70f, -1100.f, 0.5f, 0.02f), X1Puff(TEXT("Glint"), 10, 60.f, 130.f, 0.5f, 0.9f, 200.f, 100.f, 400.f, -200.f, 0.04f),
 		                            X1Sparks(TEXT("^Spark"), 12, 0.20f, 0.45f, 800.f, 2400.f, 85.f, 8.f, 26.f, 13.f, 70.f, -500.f, 0.02f) });
 		Add(TEXT("Break_Canopy"), { X1Card(TEXT("FbBurstH"), 1, 700.f, 800.f, 0.40f, 0.44f), Cry(TEXT("Crystal"), 2, 16, 0.8f, 1.4f, 500.f, 1700.f, 150.f, 0.50f, 1.40f, -1500.f, 0.6f, 0.02f),
 		                            Cry(TEXT("Crystal"), 1, 16, 0.7f, 1.2f, 600.f, 1900.f, 150.f, 0.30f, 0.80f, -1500.f, 0.6f, 0.03f),
@@ -1567,17 +1568,17 @@ namespace
 			E.Ov.Add(OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 40000.f));
 			return E;
 		};
-		Add(TEXT("Tracer_Pulse"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.80, 1.5, 1.5), 17000.f, 1.04f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-5.2, 0.34, 0.34), 17000.f, 1.04f) });
-		Add(TEXT("Tracer_Heavy"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_1"), FVector(1.25, 1.9, 1.9), 11000.f, 1.31f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-7.0, 0.80, 0.80), 11000.f, 1.31f) });
-		Add(TEXT("Tracer_Needle"), { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.70, 0.8, 0.8), 19000.f, 0.84f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-8.0, 0.16, 0.16), 19000.f, 0.84f) });
-		Add(TEXT("Tracer_Dart"),   { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.65, 2.0, 1.0), 9000.f, 0.14f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-3.6, 0.40, 0.40), 9000.f, 0.14f) });
+		Add(TEXT("Tracer_Pulse"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.90, 1.0, 1.0), 17000.f, 1.04f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-6.0, 0.13, 0.13), 17000.f, 1.04f) });
+		Add(TEXT("Tracer_Heavy"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_1"), FVector(1.40, 1.25, 1.25), 11000.f, 1.31f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-8.5, 0.26, 0.26), 11000.f, 1.31f) });
+		Add(TEXT("Tracer_Needle"), { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.70, 0.6, 0.6), 19000.f, 0.84f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-9.0, 0.07, 0.07), 19000.f, 0.84f) });
+		Add(TEXT("Tracer_Dart"),   { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.65, 1.6, 0.8), 9000.f, 0.14f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-3.6, 0.16, 0.16), 9000.f, 0.14f) });
 		// ---- 発射の光: 前の回の舌と十字 + 砲口の小さい破裂（コマ送り）。重い砲は塵も ----
 		auto Muz = [&](const TCHAR* Name, float K)
 		{
 			const FString P = Name;
-			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("^Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("^Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("FbBurst"), 1, 96.f * K, 112.f * K, 0.10f, 0.11f),
+			Add(*(P + TEXT("Pulse")),  { X1Tongue(TEXT("^Tongue"), 2, 0.11f, 7.f, 26.f * K, 120.f * K), X1Tongue(TEXT("^Tongue"), 2, 0.10f, 82.f, 16.f * K, 70.f * K, 0.01f), X1Card(TEXT("FbBurst"), 1, 120.f * K, 140.f * K, 0.10f, 0.11f),
 			                             X1Sparks(TEXT("^Spark"), 2, 0.06f, 0.11f, 1400.f, 2400.f, 9.f, 6.f, 14.f * K, 9.f, 28.f * K, 0.f, 0.02f) });
-			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("^Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("^Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("FbBurstH"), 1, 190.f * K, 220.f * K, 0.15f, 0.16f),
+			Add(*(P + TEXT("Heavy")),  { X1Tongue(TEXT("^Tongue"), 1, 0.16f, 0.f, 78.f * K, 250.f * K), X1Tongue(TEXT("^Tongue"), 6, 0.14f, 84.f, 40.f * K, 170.f * K, 0.02f), X1Card(TEXT("FbBurstH"), 1, 270.f * K, 310.f * K, 0.15f, 0.16f), X1Puff(TEXT("Glint"), 5, 40.f * K, 90.f * K, 0.14f, 0.24f, 40.f, 200.f, 700.f, 0.f),
 			                             X1Sparks(TEXT("^Spark"), 7, 0.10f, 0.22f, 1200.f, 2800.f, 22.f, 9.f, 20.f * K, 14.f, 48.f * K, 0.f, 0.03f), X1Puff(TEXT("FbDust@N"), 2, 80.f * K, 120.f * K, 0.35f, 0.50f, 12.f, 40.f, 110.f, 20.f, 0.04f) });
 			Add(*(P + TEXT("Needle")), { X1Tongue(TEXT("^Tongue"), 1, 0.10f, 0.f, 15.f * K, 210.f * K), X1Card(TEXT("FbBurst"), 1, 66.f * K, 78.f * K, 0.09f, 0.09f) });
 			Add(*(P + TEXT("Dart")),   { X1Tongue(TEXT("^Tongue"), 3, 0.13f, 20.f, 22.f * K, 86.f * K), X1Tongue(TEXT("^Tongue"), 2, 0.11f, 82.f, 16.f * K, 64.f * K, 0.01f), X1Card(TEXT("FbBurst"), 1, 86.f * K, 100.f * K, 0.10f, 0.11f),
@@ -1614,6 +1615,42 @@ namespace
 		Add(TEXT("Sk_Fly_Up"),  { X1Quad(TEXT("^RingS"), 620.f, 0.36f, 0.f, 6.f), X1Puff(TEXT("FbDust@N"), 8, 160.f, 300.f, 0.7f, 1.1f, 160.f, 60.f, 200.f, -60.f), X1Sparks(TEXT("^Spark"), 14, 0.16f, 0.34f, 500.f, 1500.f, 80.f, 6.f, 22.f, 10.f, 54.f, -900.f, 0.02f) });
 		Add(TEXT("Sk_Fly_Land"), { X1Quad(TEXT("^RingS"), 760.f, 0.36f, 0.f, 6.f), X1Tongue(TEXT("^TongueS"), 8, 0.22f, 72.f, 44.f, 320.f), X1Quad(TEXT("^MarkStone@N"), 300.f, 0.90f, 0.f),
 		                           X1Mesh(TEXT("^Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.5f, 0.9f, 300.f, 900.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.02f), X1Puff(TEXT("FbDust@N"), 8, 180.f, 320.f, 0.8f, 1.2f, 200.f, 50.f, 160.f, 30.f, 0.03f) });
+		// ---- 場（xgear.CCFxSet ≥ 6）: 前の回の場の効果（Fd_*）を写して替える ----
+		//   星形の粒（BurstF / BurstG）→ きらめきの絵の粒（Glint / GlintG・大きさ 0.55 倍）/ 面に貼る輪の板（RingF / RingG）= 外す（輪は床の輪のメッシュが描く = XGearCCCombatView5）
+		//   そのほかの層（光の刃・塵・火花）= 前の回の材のまま（"^"）。持ち主の色の出来事には、結晶の欠片がゆっくり昇る層を足す
+		for (const FSysDef& D0 : Table2())
+		{
+			if (!D0.Name.StartsWith(TEXT("Fd_")) || D0.Name.EndsWith(TEXT("_Neg"))) { continue; }
+			FSysDef D;
+			D.Name = D0.Name;
+			bool bTeam = false;
+			for (const FEm& E0 : D0.Ems)
+			{
+				FEm E = E0;
+				const bool bN = E.Mat.EndsWith(TEXT("@N"));
+				const FString Base = bN ? E.Mat.LeftChop(2) : E.Mat;
+				if (Base == TEXT("RingF") || Base == TEXT("RingG")) { continue; }
+				if (Base == TEXT("BurstF") || Base == TEXT("BurstG"))
+				{
+					E.Mat = (Base == TEXT("BurstF")) ? TEXT("Glint") : TEXT("GlintG@N");
+					for (FOv& O : E.Ov) { if (O.Key.Contains(TEXT("Uniform Sprite Size"))) { O.A *= 0.55f; } }
+				}
+				else if (!E.Mat.StartsWith(TEXT("#"))) { E.Mat = FString(TEXT("^")) + E.Mat; }
+				if (!bN) { bTeam = true; }
+				D.Ems.Add(E);
+			}
+			if (D.Name == TEXT("Fd_Capture") || D.Name == TEXT("Fd_End") || D.Name == TEXT("Fd_Lead") || D.Name == TEXT("Fd_Respawn"))
+			{
+				const bool bBig = D.Name == TEXT("Fd_End");
+				D.Ems.Add(Cry(TEXT("Crystal"), 0, bBig ? 30 : 16, 1.2f, 2.0f, 300.f, 900.f, 40.f, 0.20f, 0.50f, -120.f, 0.5f, 0.12f));
+				D.Ems.Add(Cry(TEXT("Crystal"), 3, bBig ? 16 : 8, 1.0f, 1.8f, 400.f, 1100.f, 55.f, 0.16f, 0.36f, -160.f, 0.5f, 0.16f));
+			}
+			if (D.Name == TEXT("Fd_Lost") || D.Name == TEXT("Fd_ZoneLost")) { D.Ems.Add(Cry(TEXT("CrystalG@N"), 1, 12, 1.0f, 1.6f, 100.f, 400.f, 80.f, 0.16f, 0.40f, -500.f, 0.4f, 0.05f)); }
+			if (D.Name == TEXT("Fd_Bridge_Land")) { D.Ems.Add(X1Puff(TEXT("FbDustD@N"), 12, 500.f, 1000.f, 1.2f, 2.0f, 700.f, 100.f, 380.f, 50.f, 0.03f)); }
+			if (D.Name == TEXT("Fd_Bridge_Creak")) { D.Ems.Add(X1Puff(TEXT("FbDustD@N"), 5, 240.f, 480.f, 0.9f, 1.4f, 300.f, 10.f, 60.f, -260.f, 0.02f)); }
+			if (D.Ems.Num() == 0) { continue; }
+			T.Add(MoveTemp(D));
+		}
 		// 崩した版（批評の物差し）= 最初の層だけ（前の回の表と同じ決まり）
 		{
 			TArray<FSysDef> More;

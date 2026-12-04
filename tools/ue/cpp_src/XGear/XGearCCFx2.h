@@ -42,6 +42,9 @@ namespace XGearCCFx2
 	void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
 	// 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい（xgear.CCFxSet ≥ 3 の間だけ）。Slot = 計器の番号 0〜11
 	void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
+	// 素材の回・第 3 段: 場の出来事（Field が呼ばれた名前・所・色）を並べる = 戦いの見えの器がメッシュの層（柱・幕・輪）を足す
+	struct FFieldEv { FName Name; FVector Pos = FVector::ZeroVector; bool bAlly = false; };
+	void TakeFieldEvents(TArray<FFieldEv>& Out);
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）
 	void Tick(UWorld* W, float Dt);                // 自分の弾の点光源・材の表（Lin）・[CC-FX2] の行

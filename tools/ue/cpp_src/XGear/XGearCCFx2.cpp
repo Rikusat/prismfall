@@ -87,6 +87,7 @@ namespace
 	float LastLog2 = -99.f;
 	int32 LinPushed = -1;
 
+	TArray<XGearCCFx2::FFieldEv> FieldEvQ;   // 素材の回・第 3 段: 場の出来事の列（1 フレームぶん）
 	int32 NX2Use = 0, NX2Fall = 0;   // 素材の回: 新しい版の効果を出した数・無くて前の回の効果で出した数
 	// Pre = 効果の名前の頭（NS_X1_ = 前の回 / NS_X2_ = 素材の回）。素材の回の効果が無い = 知らせずに nullptr（呼んだ側が前の回の効果を読む）
 	UNiagaraSystem* Load2P(const TCHAR* Pre, const TCHAR* Name, bool bAlly)
@@ -357,6 +358,7 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Field);
 	if (!On(W, 3)) { return; }
 	if (SpawnAt(W, LoadS(W, 3, Name, bAllyColor), Pos, Rot, 4)) { ++NFd[FMath::Clamp(Slot, 0, 11)]; --NSp[4]; }
+	if (GFxSet >= 6 && FieldEvQ.Num() < 64) { FFieldEv Ev; Ev.Name = FName(Name); Ev.Pos = Pos; Ev.bAlly = bAllyColor; FieldEvQ.Add(Ev); }
 	const float T = W->GetTimeSeconds();
 	if (T - LastLogFd >= 10.f)
 	{
@@ -367,6 +369,8 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 場の効果（xgear.CCFxSet %d）: %s"), GFxSet, L.IsEmpty() ? TEXT("まだ 0") : *L);
 	}
 }
+
+void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ.Reset(); }
 
 void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {

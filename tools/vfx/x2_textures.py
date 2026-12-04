@@ -171,8 +171,8 @@ def make_burst(seed, nblade, ring, heavy):
             heat = np.maximum(heat, np.clip(prof * 1.6 - 0.5, 0, 1) * er * np.clip(1.0 - t / 0.20, 0, 1) * np.clip(1.0 - along * 2.4, 0, 1))
         # 芯の白熱（多角の光・すぐ縮む）
         fl = 1.0 - _eo((t - 0.02) / 0.30)
-        cr = (0.24 if heavy else 0.19) * (0.5 + 0.5 * _eo(t / 0.05)) * (0.18 + 0.82 * fl)
-        seg = 2 * math.pi / (7 if heavy else 6)
+        cr = (0.15 if heavy else 0.12) * (0.5 + 0.5 * _eo(t / 0.05)) * (0.18 + 0.82 * fl)
+        seg = 2 * math.pi / 4   # r2: 丸い白い玉に見えた = 小さい菱形
         pc = r * np.cos(np.mod(th + 100 * seg + 0.3, seg) - seg / 2)
         core = np.clip(1.0 - (pc - cr * 0.78) / (cr * 0.22 + 1e-3), 0, 1)
         body = np.maximum(body, core * (0.3 + 0.7 * fl))
@@ -306,7 +306,7 @@ def tex_glint(N=256, grid=4, seed=9):
 TEXS = {
     "Noise": lambda: tex_noise(512),
     "Burst": lambda: _frames(8, 128, make_burst(21, 9, False, False)),
-    "BurstH": lambda: _frames(8, 128, make_burst(33, 15, True, True)),
+    "BurstH": lambda: _frames(8, 128, make_burst(33, 15, False, True)),   # r2: 割れた輪は「手で引いた弧」に見えた = 外す
     "Dust": lambda: _frames(8, 128, make_dust(5)),
     "Arc": lambda: tex_arc(),
     "Glint": lambda: tex_glint(),

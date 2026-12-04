@@ -83,6 +83,55 @@ HEX_SHIELD_WPO = (
     " return (Lp - C) * (s - 1.0) - nl * (dent * 7.0 + (1.0 - s) * 18.0);"
 )
 
+# ════ ディフェンダーの膜・殻（SM_X2_HexShell）: 六角の目は UV から描く（平らな辺が上下）・外形に明るい縁の線・面はしっかり青い ════
+HEX_SHELL = (
+    "float rho = UV1.x;"
+    " float2 g = float2(UV.y, UV.x) * 0.5773503;"                # 目の座標（平らな辺が上下 = 軸を入れ替える）。0.577 = 目の中心の間隔 √3 × 半径 に合わせる
+    " float2 h1 = float2(1.0, 1.7320508);"
+    " float2 ga = fmod(g + h1 * 50.0, h1) - h1 * 0.5;"
+    " float2 gb = fmod(g + h1 * 50.5, h1) - h1 * 0.5;"
+    " float pick = step(dot(ga, ga), dot(gb, gb));"
+    " float2 gv = lerp(gb, ga, pick);"
+    " float2 cc = g - gv;"
+    " float hd = max(abs(gv.x), dot(abs(gv), float2(0.5, 0.8660254)));"   # 0 = 目の真ん中・0.5 = 目の線の上
+    " float rnd = frac(sin(dot(cc, float2(127.1, 311.7))) * 43758.5453);"
+    " float order = saturate(length(cc) / 4.2);"
+    " float3 sat = F.sat(Team);"
+    " float ndv = abs(dot(normalize(N), normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.0);"
+    " float lnk = smoothstep(0.415, 0.470, hd);"                # 目の線
+    " float core = smoothstep(0.455, 0.492, hd);"
+    " float rim = smoothstep(0.90, 0.975, rho);"                # 外形の明るい縁
+    " float rimc = smoothstep(0.955, 0.995, rho);"
+    " float4 nz = Texture2DSample(Noise, NoiseSampler, UV * float2(0.045, 0.060) + float2(Tm * 0.021, -Tm * 0.034));"
+    " float band = pow(saturate(1.0 - abs(frac(UV.y * 0.085 - UV.x * 0.035 - Tm * 0.33) - 0.5) * 2.4), 3.0);"
+    " float flick = 0.80 + 0.20 * sin(Tm * 2.7 + rnd * 43.0);"
+    " float pulse = pow(saturate(sin(Tm * 1.3 + rnd * 6.2831853) * 0.5 + 0.5), 7.0);"
+    " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
+    " float hf = max(max(G.flash(Wp, Hit0, Tm, 120.0), G.flash(Wp, Hit1, Tm, 120.0)), max(G.flash(Wp, Hit2, Tm, 120.0), G.flash(Wp, Hit3, Tm, 120.0)));"
+    " float lines = max(lnk, rim);"
+    " float faceA = (0.34 + 0.22 * fres + 0.06 * nz.r + 0.12 * band + 0.14 * pulse + 0.10 * (1.0 - hd * 2.0)) * OwnK;"
+    " float lineA = lines * (0.78 + 0.22 * flick) * (0.50 + 0.50 * OwnK);"
+    " float3 faceC = sat * (1.05 + 1.1 * fres + 1.0 * band + 1.5 * pulse + 0.35 * rnd);"
+    " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, saturate(max(core, rimc) * 0.85));"
+    " float3 col = lerp(faceC, lineC, lines);"
+    " float al = lerp(faceA, lineA, lines);"
+    " col = lerp(col, " + WHITE + " * (GC * 1.35), saturate(hr * (0.30 + 0.70 * lines) + hf * 0.85));"
+    " al = saturate(al + hr * (0.22 + 0.65 * lines) + hf * 0.60);"
+    # 開く: 目が中心から外へ順に灯る（灯った瞬間は白く閃く）。縁の線は最後に閉じる
+    " float k = saturate(Open * 1.7 - order * 0.7);"
+    " float born = saturate(1.0 - abs(k - 0.5) * 2.6) * step(Open, 0.999);"
+    " col = lerp(col, " + WHITE + " * GC, born * 0.75);"
+    " al = saturate(al + born * 0.4) * smoothstep(0.0, 0.25, k) * lerp(1.0, smoothstep(0.55, 1.0, Open), rim);"
+    " return float4(col, al);"
+)
+HEX_SHELL_WPO = (
+    "float3 nl = normalize(float3(UV2.x, UV2.y, UV3.x));"
+    " float dent = max(max(G.ring(Wp, Hit0, Tm, 380.0, 70.0), G.ring(Wp, Hit1, Tm, 380.0, 70.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 70.0), G.ring(Wp, Hit3, Tm, 380.0, 70.0)));"
+    " float s = F.eb(saturate(Open), 1.4, 0.0);"                 # 張る = 殻が少し小さい所から行き過ぎて戻る
+    " return Lp * (0.90 + 0.10 * s - 1.0) - nl * dent * 7.0;"
+)
+
 # ════ ディフェンダーの波状の壁（切り子の結晶の板）════
 CRYSTAL_WALL = (
     "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y; float kind = UV3.x; float rnd2 = UV3.y; float z = UV2.y;"
@@ -95,20 +144,20 @@ CRYSTAL_WALL = (
     " float fres = pow(1.0 - ndv, 2.0);"
     " float px = max(Pd * 0.0009, 0.6);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
     " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
-    " float seam = (1.0 - smoothstep(px * 0.9, px * 2.2, d)) * (1.0 - capk);"
-    " float halo = (1.0 - smoothstep(px * 2.0, px * 5.0 + 3.5, d)) * (1.0 - capk);"
-    " seam = seam * (1.0 - back);"
-    " halo = halo * (1.0 - back);"
+    " float seamk = step(0.7, kind);"                 # 継ぎ目の線 = 前の面と峰だけ（後ろの面と節の境の面は面だけ = どちらから見ても線は 1 組）
+    " float seam = (1.0 - smoothstep(px * 0.9, px * 2.2, d)) * seamk;"
+    " float halo = (1.0 - smoothstep(px * 2.0, px * 5.0 + 3.5, d)) * seamk;"
     # 面: 面ごとの明るさ・決まった向きで光る面・足元の光・上の縁・中の割れ目ときらめき
     " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
     " float gl = pow(saturate(dot(n, L) * 0.5 + 0.5), 5.0);"
     " float baseGlow = pow(1.0 - saturate(z * 2.2), 2.0);"
     " float topGlow = smoothstep(0.78, 1.0, z);"
+    " float rays = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 5.0, z * 0.22 + Tm * 0.03)).b * pow(1.0 - saturate(z * 1.6), 2.0);"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 3.2, z * 1.4) + V.xy * 0.06 + float2(0.0, Tm * 0.02));"
     " float inner = nz.g * 0.55 + nz.a * 0.9;"
     " float nearK = lerp(0.30, 1.0, saturate((Pd - 300.0) / 1100.0));"
-    " float faceA = (0.40 + 0.18 * rnd + 0.25 * fres + 0.20 * gl + 0.14 * baseGlow + 0.08 * inner) * lerp(1.0, 0.45, capk) * nearK;"
-    " float3 faceC = sat * (1.15 + 0.9 * rnd + 1.6 * gl + 1.2 * baseGlow + 0.8 * topGlow) + " + WHITE + " * (0.9 * gl * rnd2 + 0.5 * inner * rnd);"
+    " float faceA = (0.40 + 0.18 * rnd + 0.25 * fres + 0.20 * gl + 0.24 * baseGlow + 0.30 * rays + 0.08 * inner) * lerp(1.0, 0.45, capk) * nearK;"
+    " float3 faceC = sat * (1.15 + 0.9 * rnd + 1.6 * gl + 1.6 * baseGlow + 0.8 * topGlow) + " + WHITE + " * (0.9 * gl * rnd2 + 0.5 * inner * rnd + 2.2 * rays + 1.2 * baseGlow * baseGlow);"
     " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
     " float3 col = lerp(faceC, seamC, max(seam, halo * 0.55));"
     " float al = max(faceA, max(seam * 0.95, halo * 0.5));"
@@ -125,8 +174,8 @@ CRYSTAL_WALL = (
     # 被弾
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, 130.0), G.flash(Wp, Hit1, Tm, 130.0)), max(G.flash(Wp, Hit2, Tm, 130.0), G.flash(Wp, Hit3, Tm, 130.0)));"
-    " col = lerp(col, " + WHITE + " * (GC * 1.3), saturate(hr * (0.15 + 0.85 * max(seam, halo)) + hf * 0.8));"
-    " al = saturate(al + hr * (0.10 + 0.60 * max(seam, halo)) + hf * 0.55);"
+    " col = lerp(col, lerp(sat * GB * 1.8, " + WHITE + " * GC, 0.35 + 0.65 * max(seam, halo)), saturate(hr * (0.45 + 0.35 * rnd + 0.40 * max(seam, halo)) + hf * 0.8));"
+    " al = saturate(al + hr * (0.26 + 0.40 * max(seam, halo)) + hf * 0.55);"
     # 生える（Grow 0 → 1）: 床から上へ・生えている境が白く光る
     " float g = Grow * 1.08;"
     " float cut = step(z, g);"
@@ -151,7 +200,7 @@ CRYSTAL = (
     " float3 col = sat * (0.9 + 1.2 * rnd + 1.8 * gl + 1.2 * fres) + " + WHITE + " * (1.4 * gl);"
     " col = lerp(col, lerp(sat * GB, " + WHITE + " * GC, 0.55), seam);"
     " col = lerp(col, " + WHITE + " * GC, hot * 0.6);"
-    " float al = saturate(0.14 + 0.34 * fres + 0.50 * gl + seam * 0.85);"
+    " float al = saturate(0.22 + 0.34 * fres + 0.50 * gl + seam * 0.90 + hot * 0.35);"
     " al = al * (1.0 - F.ei((t - 0.62) / 0.38, Lin));"
     " return float4(col, al);"
 )
@@ -170,7 +219,11 @@ FB_BURST = (
     " float3 col = lerp(sat * 0.42, sat * GB * (0.50 + 0.80 * a.g), smoothstep(0.08, 0.30, a.g));"
     " col = lerp(col, lerp(sat * GB * 1.6, " + WHITE + " * GC, 0.75), smoothstep(0.20, 0.80, a.r));"
     " col = lerp(col, lerp(sat * GB * 2.0, " + WHITE + " * GC, 0.6), saturate(a.b * 1.6));"
-    " return float4(col, saturate(a.a * 1.2) * inside);"
+    # 面は透かす（r2: 1 色の不透明な切り抜きに見えた）= 縁の暗い線は濃く・面は半透明で軸と白熱の所だけ濃い
+    " float rimk = 1.0 - smoothstep(0.06, 0.20, a.g);"
+    " float alk = lerp(0.42 + 0.50 * a.g, 0.92, rimk);"
+    " alk = max(alk, saturate(a.r * 1.5 + a.b * 2.0));"
+    " return float4(col, saturate(a.a * 1.2) * alk * inside);"
 )
 
 # ════ 絵のコマ送りの塵（世界の光を受ける）════
@@ -208,6 +261,9 @@ MATS = {
     "HexShield": dict(code=sub(HEX_SHIELD, GB=3.0, GC=3.6), inputs=["UV", "UV1", "UV3", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
                       params={"Open": 1.0, "OwnK": 1.0}, vparams=dict(HITS),
                       wpo=HEX_SHIELD_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
+    "HexShell": dict(code=sub(HEX_SHELL, GB=3.0, GC=3.8), inputs=["UV", "UV1", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
+                     params={"Open": 1.0, "OwnK": 1.0}, vparams=dict(HITS),
+                     wpo=HEX_SHELL_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
     "CrystalWall": dict(code=sub(CRYSTAL_WALL, GB=2.4, GC=3.6), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Wp", "Tm", "Team", "Ox", "Pd"], tex=["Noise"],
                         params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0}, vparams=dict(HITS), team=True, usage="mesh", nf=(80.0, 320.0)),
     "Crystal": dict(code=sub(CRYSTAL, SATC=TEAMSAT, GB=2.4, GC=3.6), inputs=["UV", "UV1", "N", "V", "Rt", "Team", "Lin"], team=True, usage="particle", cap=2.4, nf=(90.0, 260.0)),
@@ -321,8 +377,8 @@ BOLT = (
     " float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 1.6);"
     " float seam = 1.0 - smoothstep(0.4, 1.4, d);"
-    " float hot = pow(ndv, 2.5);"                                      # カメラへ向いた面 = 中の白熱が透ける
-    " float3 col = lerp(sat * GB * (0.9 + 0.6 * rnd), " + WHITE + " * GC, saturate(hot * 0.85 + seam * 0.6));"
+    " float hot = pow(ndv, 6.0);"                                      # カメラへ真っすぐ向いた面だけ白熱が透ける（r2: 全体が白い塊に見えた）
+    " float3 col = lerp(sat * GB * (0.8 + 0.7 * rnd), " + WHITE + " * GC, saturate(hot * 0.45 + seam * 0.75));"
     " col = col + sat * (1.8 * fres);"
     " float al = saturate(0.62 + 0.30 * fres + seam * 0.4);"
     " return float4(col, al);"
@@ -341,6 +397,23 @@ TRAIL = (
     " float al = saturate(streak * 1.5 + core) * smoothstep(0.0, 0.04, u);"
     " return float4(col, al);"
 )
+# ---- きらめきの粒（絵 Glint = 16 種の形・粒ごとに形と向きが違う・瞬く）: 場の昇る粒・漂う粒（前の回 = 式で描いた同じ星形の札）
+GLINT = (
+    "float t = saturate(Rt);"
+    " float idx = floor(frac(Sd * 17.31) * 16.0);"
+    " float2 c = float2(fmod(idx, 4.0), floor(idx / 4.0));"
+    " float a0 = Sd * 6.2831853;"
+    " float2 p = UV - 0.5;"
+    " float grow = (0.35 + 0.65 * F.eo(t / 0.22, Lin)) * (1.0 - 0.55 * F.ei((t - 0.55) / 0.45, Lin));"
+    " float2 q = float2(p.x * cos(a0) - p.y * sin(a0), p.x * sin(a0) + p.y * cos(a0)) / max(grow, 0.05) + 0.5;"
+    " float inside = step(0.02, q.x) * step(q.x, 0.98) * step(0.02, q.y) * step(q.y, 0.98);"
+    " float4 a = Texture2DSample(Glint, GlintSampler, (c + saturate(q)) / 4.0);"
+    " float tw = 0.62 + 0.38 * sin(Tm * 9.0 + Sd * 40.0);"
+    " float life = 1.0 - F.ei((t - 0.60) / 0.40, Lin);"
+    " float3 sat = SATC;"
+    " float3 col = lerp(sat * GB, " + WHITE + " * GC, pow(saturate(a.r), 2.2));"
+    " return float4(col, saturate(a.r * 1.5) * tw * life * inside);"
+)
 COLP = {"Col": (1.0, 1.0, 1.0, 1.0)}
 P4 = {"P0": 1.0, "P1": 0.0, "P2": 1.0, "P3": 0.0}
 MATS.update({
@@ -355,9 +428,12 @@ MATS.update({
     # 弾の姿（メッシュの粒）
     "Bolt": dict(code=sub(BOLT, GB=3.2, GC=9.0), inputs=["UV", "UV1", "N", "V", "Team"], team=True, usage="particle", nf=(60.0, 140.0)),
     "Trail": dict(code=sub(TRAIL, GB=3.0, GC=8.0, TLEN=1.6), inputs=["UV", "UV1", "Tm", "Team"], tex=["Noise"], team=True, usage="particle", nf=(60.0, 140.0)),
+    "Glint": dict(code=sub(GLINT, SATC=TEAMSAT, GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Team", "Lin", "Tm"], tex=["Glint"], team=True, seed="world", usage="particle", cap=1.3, nf=(350.0, 450.0)),
+    "GlintG": dict(code=sub(GLINT, SATC=v3(1.0, 0.74, 0.36), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0)),
+    "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v7"
+VER = "x2-v11"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

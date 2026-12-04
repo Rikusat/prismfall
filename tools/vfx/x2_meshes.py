@@ -128,80 +128,136 @@ def hex_shield(seed=11):
     return m, dict(cells=len(cells))
 
 
+# ════ ディフェンダーの膜・2 つ目の作り（参照を拡大して見直した）= なめらかな殻。目（六角）は材が UV から描く = 外形のなめらかな曲線で目が切れる ════
+#   外形 = 角の丸い枠（超楕円）。中心から縁へ輪を重ねた格子。UV0 = 目の座標（左右の角度 ÷ 目の大きさ, 上下の角度 ÷ 目の大きさ）・UV1 = (中心 0 → 縁 1, 周りの向き 0〜1)
+SHL_R = 240.0
+SHL_CELL = 9.5       # 目の中心から頂点まで（°）
+SHL_N = 3.2          # 枠の丸さ（2 = 楕円・大きいほど四角い）
+
+
+def hex_shell(nring=12, nseg=72):
+    m = Mesh()
+    ec = (SH_E0 + SH_E1) * 0.5
+    eh = (SH_E1 - SH_E0) * 0.5
+    ah = SH_YAW + 2.0
+
+    def bound(phi):
+        c, sn = math.cos(phi), math.sin(phi)
+        k = (abs(c) ** SHL_N + abs(sn) ** SHL_N) ** (-1.0 / SHL_N)
+        return ah * k * c, eh * k * sn
+
+    def vtx(rho, i):
+        phi = 2 * math.pi * i / nseg
+        ba, be = bound(phi)
+        a = ba * rho; e = ec + be * rho
+        p = _sph(a, e, SHL_R)
+        return m.vert(p, _n(p), (a / SHL_CELL, (e - ec) / SHL_CELL), (rho, i / nseg), (p[0], p[1]), (p[2], rho), (0, 0, 0, 1))
+
+    rows = []
+    for j in range(nring + 1):
+        rho = (j / nring) ** 0.85
+        rows.append([vtx(rho, i) for i in range(nseg + 1)] if j > 0 else [vtx(0.0, 0)] * (nseg + 1))
+    for j in range(nring):
+        for i in range(nseg):
+            a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]
+            if j > 0:
+                m.tri(a, b, c)
+            m.tri(a, c, d)
+    return m
+
+
 # ════ ディフェンダーの波状の壁（Q）= 三角の切り子の結晶の板が並ぶ壁・継ぎ目が白く光る・上の縁がぎざぎざ ════
 #   壁の全体（節 5 枚 = 幅 14 m）を 1 つの三角の網で起こしてから、節の境で 5 つに切る = 隣の節と継ぎ目がつながる。
 #   当たりの箱 = 節 1 枚 2.8 × 1.2 × 5.0 m（XGearCC::Skill::WallNodeWM / WallThickM / WallHeightM）。見えは箱の内に収める（上の縁の山 = 5.0 m・谷 = 4.35 m まで）。
 #   節の原点 = 節の中心・床の高さ（X = 厚み・Y = 幅・Z = 高さ）。
 WL_NODE_W, WL_THICK, WL_H = 280.0, 120.0, 500.0
 WL_NODES = 5
-WL_COLS_PER_NODE = 3      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m = 参照の密度。「線の網」に見えた原因は面の薄さと、向こう側の面の線の重なりだった = 3 巡目）
-WL_ROWS = 5               # 横の段（最後の段 = 上の縁）
+WL_COLS_PER_NODE = 2      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m = 参照の密度。「線の網」に見えた原因は面の薄さと、向こう側の面の線の重なりだった = 3 巡目）
+WL_ROWS = 2               # 横の段（最後の段 = 上の縁）
 WL_TOP_LO, WL_TOP_HI = 435.0, 500.0
 
 
 def crystal_wall(seed=5):
+    """節ごとに、段ごとに半分ずれた三角の列（偶数の段 = 列の境に点・奇数の段 = 列の真ん中に点 + 節の両端）。節の境の点は隣の節と同じ（y は動かさない・z と厚みは境の番号で決める）"""
     rng = random.Random(seed)
-    ncol = WL_NODES * WL_COLS_PER_NODE + 1
     half = WL_NODES * WL_NODE_W * 0.5
     dy = WL_NODE_W / WL_COLS_PER_NODE
-    # 格子の点（前の面・後ろの面）: y は節の境の列では動かさない
-    pts_f, pts_b = [], []
-    for c in range(ncol):
-        on_border = (c % WL_COLS_PER_NODE) == 0
-        col_f, col_b = [], []
-        peak = (c % 2) == 0   # 上の縁: 山と谷を交互に
-        for r in range(WL_ROWS + 1):
-            y = -half + c * dy + (0.0 if on_border else rng.uniform(-0.24, 0.24) * dy)
-            if r == 0:
-                z = 0.0
-            elif r == WL_ROWS:
-                z = (WL_TOP_HI - rng.uniform(0.0, 14.0)) if peak else (WL_TOP_LO + rng.uniform(0.0, 22.0))
-            else:
-                z = (WL_TOP_LO - 8.0) * r / WL_ROWS + rng.uniform(-0.22, 0.22) * (WL_TOP_LO / WL_ROWS)
-            # 厚み: 床で厚く、上へ細る（結晶の峰）。面ごとの出入り（切り子の起伏）
-            tk = (WL_THICK * 0.5 - 6.0) * (1.0 - 0.52 * (z / WL_H) ** 1.5)
-            xf = tk - rng.uniform(2.0, 20.0) * (0.35 if r in (0, WL_ROWS) else 1.0)
-            xb = -(tk - rng.uniform(2.0, 20.0) * (0.35 if r in (0, WL_ROWS) else 1.0))
-            yb = y if on_border else y + rng.uniform(-0.12, 0.12) * dy
-            zb = z if r in (0,) else (z + (0.0 if r == WL_ROWS else rng.uniform(-12.0, 12.0)))
-            col_f.append((xf, y, z)); col_b.append((xb, yb, zb))
-        pts_f.append(col_f); pts_b.append(col_b)
-    _diag = {(c, r): (rng.random() < 0.5) for c in range(ncol) for r in range(WL_ROWS)}   # 対角線の向きは不ぞろいに（前と後ろの面で同じ）
+    nb = WL_NODES + 1
+
+    def zrow(r, jit):
+        if r == 0:
+            return 0.0
+        if r == WL_ROWS:
+            return None
+        return (WL_TOP_LO - 6.0) * r / WL_ROWS + jit * (WL_TOP_LO / WL_ROWS)
+
+    def mk(y, r, peak, on_border, rr):
+        """点 1 つ（前の面・後ろの面）"""
+        z = zrow(r, rr.uniform(-0.13, 0.13))
+        if z is None:
+            z = (WL_TOP_HI - rr.uniform(0.0, 12.0)) if peak else (WL_TOP_LO + rr.uniform(0.0, 20.0))
+        yy = y if (on_border or r in (0,)) else y + rr.uniform(-0.16, 0.16) * dy
+        tk = (WL_THICK * 0.5 - 6.0) * (1.0 - 0.52 * (z / WL_H) ** 1.5)
+        k = 0.35 if r in (0, WL_ROWS) else 1.0
+        xf = tk - rr.uniform(2.0, 20.0) * k
+        xb = -(tk - rr.uniform(2.0, 20.0) * k)
+        return (xf, yy, z), (xb, yy, z)
+
+    # 節の境の点（段ごと・隣の節と共有）
+    border = [[mk(-half + b * WL_NODE_W, r, (b + r) % 2 == 0, True, rng) for r in range(WL_ROWS + 1)] for b in range(nb)]
     nodes = []
     for nd in range(WL_NODES):
+        y0 = -half + nd * WL_NODE_W
+        yc = y0 + WL_NODE_W * 0.5
+        rows = []
+        for r in range(WL_ROWS + 1):
+            pts = [border[nd][r]]
+            if r % 2 == 0:
+                for c in range(1, WL_COLS_PER_NODE):
+                    pts.append(mk(y0 + c * dy, r, (c + nd) % 2 == 0, False, rng))
+            else:
+                for c in range(WL_COLS_PER_NODE):
+                    pts.append(mk(y0 + (c + 0.5) * dy, r, (c + nd) % 2 == 1, False, rng))
+            pts.append(border[nd + 1][r])
+            rows.append(pts)
         m = Mesh()
-        y0 = -half + nd * WL_NODE_W + WL_NODE_W * 0.5   # 節の中心
 
-        def loc(p):
-            return (p[0], p[1] - y0, p[2])
+        def loc(q, _yc=yc):
+            return (q[0], q[1] - _yc, q[2])
 
-        def uv2f(p, _y0=y0):
-            return ((p[1] + _y0) / half, p[2] / WL_H)
+        def uv2f(q, _yc=yc):
+            return ((q[1] + _yc) / half, q[2] / WL_H)
 
-        c0 = nd * WL_COLS_PER_NODE
-        for ci in range(c0, c0 + WL_COLS_PER_NODE):
-            for r in range(WL_ROWS):
-                for side, P in ((1, pts_f), (0, pts_b)):
-                    a, b, c, d = loc(P[ci][r]), loc(P[ci + 1][r]), loc(P[ci + 1][r + 1]), loc(P[ci][r + 1])
-                    diag = _diag[(ci, r)]
-                    fl = (side == 0)
-                    if diag:
-                        m.facet(a, b, c, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
-                        m.facet(a, c, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
+        for r in range(WL_ROWS):
+            lo, hi = rows[r], rows[r + 1]
+            a = b = 0
+            # 2 つの段を y の順に縫い合わせる
+            while a < len(lo) - 1 or b < len(hi) - 1:
+                take_lo = (b >= len(hi) - 1) or (a < len(lo) - 1 and lo[a + 1][0][1] <= hi[b + 1][0][1])
+                for side in (1, 0):
+                    if take_lo:
+                        A, B, C = lo[a][1 - side], lo[a + 1][1 - side], hi[b][1 - side]
                     else:
-                        m.facet(a, b, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
-                        m.facet(b, c, d, rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=fl)
-            # 上の縁（前と後ろの頂をつなぐ峰の面）
-            a, b = loc(pts_f[ci][WL_ROWS]), loc(pts_f[ci + 1][WL_ROWS])
-            c, d = loc(pts_b[ci + 1][WL_ROWS]), loc(pts_b[ci][WL_ROWS])
-            m.facet(a, c, b, rng.random(), uv2f, 0.5, rng.random())
-            m.facet(a, d, c, rng.random(), uv2f, 0.5, rng.random())
-        # 節の両端の面（1 節だけ残っても閉じて見える）
-        for ci, fl in ((c0, False), (c0 + WL_COLS_PER_NODE, True)):
+                        A, B, C = lo[a][1 - side], hi[b + 1][1 - side], hi[b][1 - side]
+                    m.facet(loc(A), loc(B), loc(C), rng.random(), uv2f, 1.0 if side else 0.0, rng.random(), flip=(side == 0))
+                if take_lo:
+                    a += 1
+                else:
+                    b += 1
+        # 上の縁（前と後ろの頂をつなぐ峰の面 = 類 0.75）
+        top = rows[WL_ROWS]
+        for k in range(len(top) - 1):
+            a, b = loc(top[k][0]), loc(top[k + 1][0])
+            c, d = loc(top[k + 1][1]), loc(top[k][1])
+            m.facet(a, c, b, rng.random(), uv2f, 0.75, rng.random())
+            m.facet(a, d, c, rng.random(), uv2f, 0.75, rng.random())
+        # 節の両端の面（1 節だけ残っても閉じて見える・類 0.25 = 継ぎ目の線を出さない）
+        for bi, fl in ((nd, False), (nd + 1, True)):
             for r in range(WL_ROWS):
-                a, b, c, d = loc(pts_b[ci][r]), loc(pts_f[ci][r]), loc(pts_f[ci][r + 1]), loc(pts_b[ci][r + 1])
-                m.facet(a, b, c, rng.random(), uv2f, 0.5, rng.random(), flip=fl)
-                m.facet(a, c, d, rng.random(), uv2f, 0.5, rng.random(), flip=fl)
+                a, b = loc(border[bi][r][1]), loc(border[bi][r][0])
+                c, d = loc(border[bi][r + 1][0]), loc(border[bi][r + 1][1])
+                m.facet(a, b, c, rng.random(), uv2f, 0.25, rng.random(), flip=fl)
+                m.facet(a, c, d, rng.random(), uv2f, 0.25, rng.random(), flip=fl)
         nodes.append(m)
     return nodes
 
@@ -363,6 +419,7 @@ def build_all():
     out = {}
     sh, info = hex_shield()
     out["HexShield"] = sh
+    out["HexShell"] = hex_shell()
     for i, nd in enumerate(crystal_wall()):
         out["Wall_%d" % i] = nd
     for i in range(4):

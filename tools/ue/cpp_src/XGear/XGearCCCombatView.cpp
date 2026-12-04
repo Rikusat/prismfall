@@ -196,6 +196,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	if (bWreckLoaded && !bP3Loaded && (XGearCCCfg::FxP1() & 16) != 0 && XGearCCVfx::On(W)) { LoadP3Assets(); }   // p248: 16 の位が入になった時だけ（試合の頭でも・部屋で入れた時でも）
 	TickWreck(DeltaSeconds);   // docs/93 P1 ①
 	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
+	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
 	if (!Mid)
 	{
 		// 🔴 段 4: CC の材（21_build_cc_view_emissive.py）。前の M_XG_VertexEmissive は発光のピンが繋がっていなかった = 帯も見せ弾も黒い面だった
@@ -331,11 +332,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					if (P && Surf == XGearCCFx2::Shield)
 					{
-						// 素材の回: 膜 = 機体の中心の球（半径 207 cm = tools/vfx/x2_meshes.py の SH_R + 目のふくらみ）。弾の道を当たった点から来た向きへ戻り、球と交わる点 = 盾の上の当たった所
+						// 素材の回: 膜 = 機体の中心の球（半径 240 cm = tools/vfx/x2_meshes.py の SHL_R）。弾の道を当たった点から来た向きへ戻り、球と交わる点 = 盾の上の当たった所
 						const FVector Cs = P->GetActorLocation() + FVector(0.f, 0.f, 30.f);
 						const FVector Dn = FVector(T.Dir).GetSafeNormal();
 						const FVector Oc = FVector(Hit.ImpactPoint) - Cs;
-						const double Bq = FVector::DotProduct(Oc, Dn), Cq = Oc.SizeSquared() - 207.0 * 207.0;
+						const double Bq = FVector::DotProduct(Oc, Dn), Cq = Oc.SizeSquared() - 240.0 * 240.0;
 						const double Disc = Bq * Bq - Cq;
 						if (Disc > 0.0) { const double Sq = Bq + FMath::Sqrt(Disc); if (Sq > 0.0 && Sq < 700.0) { HitPos = FVector(Hit.ImpactPoint) - Dn * Sq; } }
 						HitN = -Dn;

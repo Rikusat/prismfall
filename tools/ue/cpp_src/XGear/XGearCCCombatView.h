@@ -116,6 +116,13 @@ private:
 	int32 X2ReadyState = 0, NX2Draw = 0, NX2Full = 0;
 	struct FX2Seen { float T0 = 0.f; float FloorZ = 0.f; };
 	TMap<uint32, FX2Seen> X2FieldSeen;   // 区画ごとの「初めて見た世界の時刻」と床の高さ
+	// 素材の回・第 3 段: 時間つきのメッシュの層（場の出来事 = 光の柱・広がる幕・床の輪）
+	struct FX2Timed { uint64 Key = 0; const TCHAR* Mesh = nullptr; const TCHAR* Mat = nullptr; FVector Pos = FVector::ZeroVector, S0 = FVector::OneVector, S1 = FVector::OneVector; float T0 = 0.f, Dur = 1.f, P0 = 1.f, P1 = 0.f, P3 = 0.f, InK = 0.12f, OutK = 0.45f; FLinearColor Col = FLinearColor::White; };
+	TArray<FX2Timed> X2Timed;
+	uint64 X2TimedSeq = 1;
+	int32 NX2Ev = 0;
+	void X2Add(const TCHAR* Mesh, const TCHAR* Mat, const FVector& Pos, const FVector& S0, const FVector& S1, float Dur, const FLinearColor& Col, float P0, float P1, float P3, float Delay = 0.f, float InK = 0.12f, float OutK = 0.45f);
+	void TickX2Field(float Dt);
 	UStaticMesh* X2LoadMesh(const TCHAR* Name);
 	UMaterialInterface* X2LoadMat(const TCHAR* Name);
 	UMaterialInstanceDynamic* X2Draw(uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0 = 1.f, float P1 = 0.f, float P2 = 1.f, float P3 = 0.f);

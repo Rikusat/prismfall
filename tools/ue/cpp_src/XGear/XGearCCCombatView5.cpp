@@ -1,7 +1,7 @@
 // XGearCCCombatView5 — 素材の回（docs/78 §5z-10・C-371）: 専用のメッシュで出す効果（xgear.CCFxSet ≥ 5）。
 //   🔴 見えだけ・網に足す物 0: 読むのは全員に届いている欄（AltBits・AltYaw8）と、手元の見せ弾の当たり。当たり・ダメージ・機体の動きは変えない。
 //   ディフェンダーの膜（右クリック）= 六角の蜂の巣の目が並ぶ、丸く張り出した盾（SM_X2_HexShield・M_X2_HexShield_A / _F）。
-//     形 = 機体の中心の球の一部（半径 2.05 m・弦 3.4 m = 前の板の幅）・左右は照準の向き ±55° = サーバーが当たりを 70% 減らす角（XGearCC::Alt::BarrierHalfDeg）と同じ = 見え = 判定。
+//     形 = 機体の中心の球の一部（半径 2.4 m・弦 3.9 m）のなめらかな殻（SM_X2_HexShell・目は材が描く）・左右は照準の向き ±55° = サーバーが当たりを 70% 減らす角（XGearCC::Alt::BarrierHalfDeg）と同じ = 見え = 判定。
 //     張る = 目が中心から外へ順に組み上がる（0.30 秒・行き過ぎて戻る）/ 解く = 外から中心へ縮んで消える（0.16 秒）/ 被弾 = 当たった点から波紋が走る（材）。
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "XGearCCCombatView.h"
@@ -33,9 +33,9 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 	}
 	if (X2ShieldLoad == 0)
 	{
-		X2ShieldMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX2/SM_X2_HexShield.SM_X2_HexShield"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		X2ShieldMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShield_A.M_X2_HexShield_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		X2ShieldMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShield_F.M_X2_HexShield_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X2ShieldMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX2/SM_X2_HexShell.SM_X2_HexShell"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X2ShieldMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_A.M_X2_HexShell_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X2ShieldMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_F.M_X2_HexShell_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		X2ShieldLoad = (X2ShieldMesh && X2ShieldMatA && X2ShieldMatF) ? 1 : -1;
 		if (X2ShieldLoad < 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 六角の盾の資産が無い（SM_X2_HexShield %d・M_X2_HexShield_A %d・_F %d）= 前の板で出す・content の工程 30 を回す"), X2ShieldMesh ? 1 : 0, X2ShieldMatA ? 1 : 0, X2ShieldMatF ? 1 : 0); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 六角の盾の資産を読んだ（面 %d）"), X2ShieldMesh->GetNumTriangles(0)); }
@@ -93,7 +93,7 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		if (M)
 		{
 			M->SetScalarParameterValue(TEXT("Open"), S.Open);
-			M->SetScalarParameterValue(TEXT("OwnK"), S.bOwn ? 0.55f : 1.f);   // 持ち主の画面 = 盾ごしに敵と照準を読む = 面も線も薄く
+			M->SetScalarParameterValue(TEXT("OwnK"), S.bOwn ? 0.42f : 1.f);   // 持ち主の画面 = 盾ごしに敵と照準を読む = 面も線も薄く
 			FLinearColor H[4];
 			const uint32 Ser = XGearCCFx2::ShieldHits(P, H);
 			if (Ser != S.HitSerial)
@@ -331,5 +331,95 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	{
 		LastLog = Now;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 素材の回・第 2 段: メッシュの効果 いま %d 個・置いた延べ %d・器 %d / 72（満杯で出せなかった %d）"), X2Insts.Num(), NX2Draw, X2Pool.Num(), NX2Full);
+	}
+}
+
+// ════ 第 3 段（場）: 場の出来事のメッシュの層（xgear.CCFxSet ≥ 6）════
+void AXGearCCCombatView::X2Add(const TCHAR* MeshN, const TCHAR* MatN, const FVector& Pos, const FVector& S0, const FVector& S1, float Dur, const FLinearColor& Col, float P0, float P1, float P3, float Delay, float InK, float OutK)
+{
+	UWorld* W = GetWorld();
+	if (!W || X2Timed.Num() >= 40) { return; }
+	FX2Timed T;
+	T.Key = (uint64(0x7E) << 56) | (X2TimedSeq++ << 4);
+	T.Mesh = MeshN; T.Mat = MatN; T.Pos = Pos; T.S0 = S0; T.S1 = S1; T.T0 = W->GetTimeSeconds() + Delay; T.Dur = Dur; T.Col = Col; T.P0 = P0; T.P1 = P1; T.P3 = P3; T.InK = InK; T.OutK = OutK;
+	X2Timed.Add(T);
+}
+
+void AXGearCCCombatView::TickX2Field(float Dt)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X2Field);
+	UWorld* W = GetWorld();
+	TArray<XGearCCFx2::FFieldEv> Evs;
+	XGearCCFx2::TakeFieldEvents(Evs);
+	if (!W || !XGearCCFx2::On2(W, 3) || !X2Ready()) { X2Timed.Reset(); return; }
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	const FLinearColor Amber(1.f, 0.74f, 0.36f, 1.f);
+	auto V3 = [](float R, float H) { return FVector(R, R, H); };
+	for (const XGearCCFx2::FFieldEv& Ev : Evs)
+	{
+		const FLinearColor Tc0 = XGearCCCfg::TeamColor(Ev.bAlly ? Lt : 1 - Lt, Lt);
+		const FLinearColor Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
+		const FVector P = Ev.Pos;
+		const FString N = Ev.Name.ToString();
+		++NX2Ev;
+		// 柱 = Tube（半径 m・高さ m）/ 幕 = Tube（低い）/ 輪 = Ring・RingThin（半径 m）。現れる = 減速して広がる・消える = 細りながら薄れる
+		if (N == TEXT("Fd_Capture"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(2.6f, 6.f), V3(1.3f, 60.f), 1.5f, Tc, 10.f, 3.0f, 0.f, 0.10f);
+			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(5.f, 2.2f), V3(24.f, 0.6f), 1.0f, Tc, 16.f, 0.5f, 0.f, 0.12f);
+			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(5.f), FVector(26.f), 1.1f, Tc, 40.f, 1.2f, 0.8f, 0.12f);
+		}
+		else if (N == TEXT("Fd_Lost"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(20.f, 1.6f), V3(8.f, 0.2f), 0.9f, Amber, 16.f, -0.5f, 0.f);
+			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(22.f), FVector(9.f), 0.9f, Amber, 40.f, -1.2f, 0.8f);
+		}
+		else if (N == TEXT("Fd_CapTick")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(3.f), FVector(9.f), 0.55f, Tc, 20.f, 0.f, 0.f); }
+		else if (N == TEXT("Fd_Contest"))
+		{
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(6.f), FVector(11.f), 0.35f, Amber, 24.f, 0.f, 0.f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 8.f), FVector(4.f), FVector(8.f), 0.35f, Amber, 18.f, 0.f, 0.f, 0.12f);
+		}
+		else if (N == TEXT("Fd_Score"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(0.9f, 4.f), V3(0.5f, 26.f), 0.8f, Tc, 8.f, 3.5f, 0.f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(2.f), FVector(8.f), 0.6f, Tc, 20.f, 0.f, 0.f);
+		}
+		else if (N == TEXT("Fd_Lead"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.5f, 6.f), V3(0.8f, 45.f), 1.1f, Tc, 10.f, 3.0f, 0.f, 0.10f);
+			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(4.f, 1.4f), V3(18.f, 0.4f), 0.9f, Tc, 14.f, 0.5f, 0.f, 0.10f);
+			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(4.f), FVector(20.f), 0.9f, Tc, 36.f, 1.2f, 0.8f, 0.10f);
+		}
+		else if (N == TEXT("Fd_Respawn"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.9f, 2.f), V3(0.9f, 16.f), 0.8f, Tc, 6.f, 3.0f, 1.f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(1.f), FVector(5.f), 0.6f, Tc, 16.f, 0.f, 0.f);
+		}
+		else if (N == TEXT("Fd_End"))
+		{
+			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(6.5f, 10.f), V3(3.5f, 90.f), 2.2f, Tc, 12.f, 3.0f, 0.f, 0.16f);
+			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(8.f, 3.f), V3(40.f, 0.8f), 1.6f, Tc, 20.f, 0.5f, 0.f, 0.16f);
+			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(6.f, 2.f), V3(30.f, 0.6f), 1.6f, Tc, 16.f, 0.5f, 0.f, 0.46f);
+			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(8.f), FVector(44.f), 1.8f, Tc, 48.f, 1.2f, 0.8f, 0.16f);
+		}
+		else if (N == TEXT("Fd_Breath")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(8.f), FVector(26.f), 1.8f, FLinearColor(Amber.R, Amber.G, Amber.B, 0.55f), 40.f, 0.f, 0.f, 0.f, 0.2f, 0.6f); }
+		else if (N == TEXT("Fd_Zone") || N == TEXT("Fd_ZoneEnd") || N == TEXT("Fd_NearCap") || N == TEXT("Fd_NearScore") || N == TEXT("Fd_NearLead"))
+		{
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(2.f), FVector(N == TEXT("Fd_ZoneEnd") ? 14.f : 8.f), 0.7f, Tc, 20.f, 0.f, 0.f);
+			if (N == TEXT("Fd_NearLead") || N == TEXT("Fd_ZoneEnd")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(1.5f), FVector(6.f), 0.6f, Tc, 16.f, 0.f, 0.f, 0.16f); }
+		}
+		else if (N == TEXT("Fd_ZoneLost") || N == TEXT("Fd_NearLost")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(8.f), FVector(3.f), 0.7f, Amber, 20.f, 0.f, 0.f); }
+	}
+	const float Now = W->GetTimeSeconds();
+	for (int32 i = X2Timed.Num() - 1; i >= 0; --i)
+	{
+		const FX2Timed& T = X2Timed[i];
+		const float K = (Now - T.T0) / FMath::Max(T.Dur, 0.01f);
+		if (K >= 1.f) { X2Timed.RemoveAtSwap(i); continue; }
+		if (K < 0.f) { continue; }
+		const float E = 1.f - FMath::Pow(1.f - K, 3.f);                                       // 広がる = 減速
+		const float Fade = FMath::Clamp(K / FMath::Max(T.InK, 0.01f), 0.f, 1.f) * FMath::Square(FMath::Clamp((1.f - K) / FMath::Max(T.OutK, 0.01f), 0.f, 1.f));
+		X2Draw(T.Key, T.Mesh, T.Mat, FTransform(FRotator::ZeroRotator, T.Pos, FMath::Lerp(T.S0, T.S1, E)), T.Col, T.P0, T.P1, Fade, T.P3);
 	}
 }
