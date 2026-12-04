@@ -229,7 +229,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		if (!(bBack || bSortie) || P->bDead) { continue; }
 		// 🔴 戻った刻みには出さない（網の監査 第 3 段 直-1）: 離れたクライアントでは、ほかの機体の姿は 0.1 秒 遅れて置かれる = 戻った刻みの位置は「倒れた所」。
 		//    → 0.22 秒後に、その時の位置・透明・見通しで決めて出す（1 台・親でも同じ道 = 機械で見えを分けない）
-		FFdBack Bk; Bk.P = P; Bk.At = Now + (bBack ? 0.22f : 0.f); Bk.Slot = bBack ? 8 : 9;
+		FFdBack Bk; Bk.P = P; Bk.At = Now + (bBack ? 0.14f : 0.f);   // クライアントの他機の姿の遅れ = 0.1 秒（0.22 秒は「現れた後の飾り」に見えた = r2） Bk.Slot = bBack ? 8 : 9;
 		FdBack.Add(Bk);
 	}
 	for (int32 i = FdBack.Num() - 1; i >= 0; --i)
@@ -265,7 +265,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	// ---- 6. 場の息づかい（拠点の上に漂う琥珀の粒・1.6 秒ごと・カメラから 140 m の内だけ）----
 	if (Now >= FdMoteNext)
 	{
-		FdMoteNext = Now + 1.6f;
+		FdMoteNext = Now + 1.2f;
 		FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 		if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
 		// 拠点から 110 m の内に居る時、自分の前 12 m の辺りに漂う（拠点の真上に置いた粒は、60 m 先で 1〜2 画素だった = r1 で写らなかった）
@@ -273,8 +273,14 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
 		if (bNearSite)
 		{
-			const FVector Mp = CamP + FRotator(0.f, CamR.Yaw, 0.f).Vector() * 1200.f;
-			XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z + 60.f), UpRot4, true, 11);
+			const FVector Mp = CamP + FRotator(0.f, CamR.Yaw, 0.f).Vector() * 1400.f;
+			XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 40.f), UpRot4, true, 11);
+		}
+		// 拠点のゆっくりした脈（3.6 秒ごと・カメラから 140 m の内の拠点）
+		if (Now >= FdBreathNext)
+		{
+			FdBreathNext = Now + 3.6f;
+			for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }
 		}
 	}
 }
