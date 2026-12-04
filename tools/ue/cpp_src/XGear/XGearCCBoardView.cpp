@@ -535,9 +535,9 @@ FLinearColor AXGearCCBoardView::CoreColor() const
 
 // 締め（P1 VFX・ゲーム全体の敵役の 1 番）: 夜、コアを染める灯が広場の床と壁を持ち主の色 1 色で塗り、同じ色の効果が沈む → 夜の倍率にもう 1 つ掛ける口。
 //   第 3 段の効果が入っている時（xgear.CCFxSet 3）だけ効く = xgear.CCFxSet 2 以下は前のまま。結晶そのものの色・床の線・輪は変えない
-static float GXGearCCFxDyeNightK = 1.0f;
+static float GXGearCCFxDyeNightK = 0.16f;   // 比べ（finf2・2026-12-04）= 3 人とも 0.16 が上（+0.25 / +0.12 / +0.06・読みやすさ +0.5）→ 既定。1 = 前のまま
 static FAutoConsoleVariableRef CVarXGearCCFxDyeNightK(TEXT("xgear.CCFxDyeNightK"), GXGearCCFxDyeNightK,
-	TEXT("CC 夜のコアを染める灯の倍率（P1 VFX の締め）: 1 = 前のまま（夜の倍率 0.45 だけ）/ 0.16 = 床と壁の染まりを弱く（結晶の色と床の線は同じ）。xgear.CCFxSet 3 の時だけ効く"), ECVF_Default);
+	TEXT("CC 夜のコアを染める灯の倍率（P1 VFX の締め）: 0.16 = 既定 = 床と壁の染まりを弱く（結晶の色と床の線は同じ）/ 1 = 前のまま（夜の倍率 0.45 だけ）。xgear.CCFxSet 3 の時だけ効く"), ECVF_Default);
 static float XGearCCDyeNightK(UWorld* W) { return XGearCCFx2::On(W, 3) ? FMath::Clamp(GXGearCCFxDyeNightK, 0.f, 4.f) : 1.f; }
 
 float AXGearCCBoardView::CoreCd() const { return (GXGearCCCoreCd > 0.f) ? GXGearCCCoreCd : CoreLightLm; }
