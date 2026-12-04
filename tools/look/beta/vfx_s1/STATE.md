@@ -36,11 +36,11 @@
 - [S3-1] 2026-12-04 13:15: 第 3 段 r1 済み（今 2.62 / 前 1.69 / 陰性 2.06・基準 `CRITERIA_s3.md`）・r2 を起こした（最後に通ったビルド = v3_build6・コミット済み）。網の監査（第 3 段）= 済み・直し済み（`tools/look/cc_final/net_audit_vfx_s3.md`）。撮影 = `C:/xgear_tools/vfx_s1/s3r1_old`・`s3r1_neg`（前と陰性は r1 の枚を使い続ける）・`s3r2_new`。材料 = `crit/s3r2`。既定はまだ `xgear.CCFxSet 2`。
   - 🔴 学び: 効果の表（`XGearCCVfxBuild.cpp`）の場の塊は 1 つだけ。差し替える時は見出しの行 〜 `Sk_Pop` の行の前を丸ごと書き直し、名前の行が 1 つだけかを数える（build1〜5 は 4 つ重なっていて、最初の版の大きさで撮っていた）。
 
+- [S3-2] 2026-12-04 16:20: **第 3 段を閉じた**（報告 = `REPORT_vfx_s3.md`・最後のビルド = v3_build12・既定 `xgear.CCFxSet 3`）。批評 5 ラウンド（今 = 2.62 / 4.00 / 5.00 / 4.44 / 4.50・r4 と r5 が小さい回）+ 敵役 1 人（1 手を入れて比べで残した）。ゲート全部 ✅（同じ種・導線 43 / 43・形 A・出荷・盤面 B 最小 86.0 fps・網の道具・UI の部品と画面）。重さ = 第 2 段から −0.26 ms（ぶれの内）。
+
 ## 次の手
 
-1. 第 3 段 r2 の点を開く（`crit_score.py --round s3r2`・軸は G1〜G8 = 表では F1〜F8 の列）→ `controls.md` に書く → 直して r3（最低 3 ラウンド）。小さい回が 2 回続いたら理由を書いて閉じる。
-2. 第 3 段の締め: 敵役 1 人 → 既定を `xgear.CCFxSet 3` へ → ゲート（`gate_p3a.sh det|flow|forma|ship s3c`・盤面 B `gate_job.sh cck 1 vfx_s3_cck`・網の道具・UI のはみ出しの画面の段）→ 形 A のクライアントのログの `[CC-FX2] 場の効果` の行（証人）→ 重さ（`p_fx.sh s3w_a xgear.CCFxSet_2 xgear.CCFxSet_3 0` と逆の順）→ `REPORT_vfx_s3.md` → この STATE に境の記録。
-3. 締め: ゲーム全体の敵対レビュー（撃ち合い + スキル + 場を合わせた枚）・重さの測り直し・持ち越しの確かめ・HANDOFF / RUNBOOK の行 → `REPORT_vfx_final.md`（ブランチ = main）。
+1. 締め: ゲーム全体の敵対レビュー（撃ち合い + スキル + 場を合わせた枚 = 記憶の無い敵役 1 人）→ 重さの測り直し（`p_fx.sh fin_a xgear.CCFxSet_0 xgear.CCFxSet_3 0` と逆の順）→ 持ち越しの確かめ（pak に VFX2 が入っているか・設定の「画面の揺れ」の行）→ HANDOFF / RUNBOOK の行 → `REPORT_vfx_final.md`（ブランチ = main）。
 
 ## 口の名前（決めた物・作ったら ✅ を付ける）
 
