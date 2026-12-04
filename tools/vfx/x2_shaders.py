@@ -110,7 +110,7 @@ HEX_SHELL = (
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, 120.0), G.flash(Wp, Hit1, Tm, 120.0)), max(G.flash(Wp, Hit2, Tm, 120.0), G.flash(Wp, Hit3, Tm, 120.0)));"
     " float lines = max(lnk, rim);"
-    " float faceA = (0.44 + 0.20 * fres + 0.06 * nz.r + 0.12 * band + 0.14 * pulse + 0.10 * (1.0 - hd * 2.0) + 0.16 * smoothstep(0.55, 1.0, rho)) * OwnK;"
+    " float faceA = (0.36 + 0.22 * fres + 0.06 * nz.r + 0.12 * band + 0.14 * pulse + 0.10 * (1.0 - hd * 2.0) + 0.10 * smoothstep(0.55, 1.0, rho)) * OwnK;"
     " float lineA = lines * (0.78 + 0.22 * flick) * (0.50 + 0.50 * OwnK);"
     " float3 faceC = sat * (1.05 + 1.1 * fres + 1.0 * band + 1.5 * pulse + 0.35 * rnd);"
     " faceC = faceC * min(1.0, 1.25 / max(max(faceC.r, faceC.g), max(faceC.b, 0.001)));"
@@ -145,7 +145,7 @@ CRYSTAL_WALL = (
     " float fres = pow(1.0 - ndv, 2.0);"
     " float px = max(Pd * 0.0015, 1.0);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
     " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
-    " float seamk = step(0.7, kind);"                 # 継ぎ目の線 = 前の面と峰だけ（後ろの面と節の境の面は面だけ = どちらから見ても線は 1 組）
+    " float seamk = saturate((isf + isb) * (1.0 - back) + step(abs(kind - 0.75), 0.1));"   # 継ぎ目の線 = カメラに近い側の面と峰（向こう側の面と節の境の面は面だけ = どちらから見ても線は 1 組）
     " float seam = (1.0 - smoothstep(px * 1.4, px * 3.4, d)) * seamk;"
     " float halo = (1.0 - smoothstep(px * 3.0, px * 8.5 + 6.0, d)) * seamk;"
     " float vd = min(max(UV.x, UV.y), min(max(UV.y, UV1.x), max(UV.x, UV1.x)));"
@@ -320,7 +320,9 @@ CURTAIN = (
     " float ta = a * max(P0, 1.0) + 0.13;"
     " float tooth = abs(frac(ta) - 0.5) * 2.0;"                                        # 0 = 歯の真ん中・1 = 歯の境
     " float hrnd = frac(sin(floor(ta) * 12.9898) * 43758.5453);"
-    " float toothH = (0.38 + 0.62 * hrnd) * (1.0 - tooth);"
+    " float ex = lerp(1.0, 2.4, saturate(P3)) * lerp(1.0, 0.25, saturate(P3 - 1.0)) * lerp(1.0, 8.0, saturate(P3 - 2.0));"
+    " float toothH = lerp(0.38, 0.70, saturate(P3 - 1.0) * (1.0 - saturate(P3 - 2.0))) * (1.0 + 0.62 / 0.38 * hrnd * (1.0 - 0.6 * saturate(P3 - 1.0) * (1.0 - saturate(P3 - 2.0)))) * pow(1.0 - tooth, ex);"
+    " toothH = min(toothH, 1.0) * lerp(1.0, 0.75 + 0.25 * sin(Tm * 9.0 + floor(ta) * 1.7), saturate(P3 - 2.0));"
     " float inside = step(h, toothH);"
     " float edge = (1.0 - smoothstep(0.0, 0.05 + 0.04 * (1.0 - tooth), toothH - h)) * inside;"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(a * P0 * 0.5, h * 0.5 - Tm * 0.25));"
@@ -452,7 +454,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v25"
+VER = "x2-v26"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

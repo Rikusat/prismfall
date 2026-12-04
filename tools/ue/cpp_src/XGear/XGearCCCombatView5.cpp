@@ -281,14 +281,14 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			// 回復の区画（緑）: 床の輪（外へゆっくり流れる山形）+ 縁の低い光の幕
 			const FLinearColor Gc(0.10f, 1.f, 0.32f, 1.f);
 			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Gc, 48.f, 0.25f, K, 0.55f);
-			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.6f * InK)), Gc, float(FMath::RoundToInt(6.2832f * Rs / 1.3f)), 0.20f, K, 0.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.6f * InK)), Gc, float(FMath::RoundToInt(6.2832f * Rs / 0.9f)), 0.20f, K, 1.f);
 			X2Draw(K0 | 3, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.75f), 18.f, 0.30f, K, 0.6f);   // 区画の中 = 外へゆっくり流れる山形
 			break;
 		}
 		case 2:
 			// アンカー（置いた側の色）: 内へ引く山形が走る床の輪 + 低い幕
 			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.9f + 0.1f * InK))), Tc, 44.f, -0.9f, K, 1.f);
-			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.5f * InK)), Tc, float(FMath::RoundToInt(6.2832f * Rs / 1.2f)), -0.4f, K * 0.9f, 0.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.5f * InK)), Tc, float(FMath::RoundToInt(6.2832f * Rs / 1.8f)), -0.4f, K * 0.9f, 2.f);
 			X2Draw(K0 | 3, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 22.f, -1.1f, K, 1.f);   // 区画の中 = 中心へ引く山形
 			break;
 		case 3:
@@ -311,7 +311,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 3.f), FVector(Rs * (1.f - 0.80f * FMath::Frac(Tw * (0.8f + 1.4f * Kt))))), Tc, 24.f, 0.f, 0.45f + 0.55f * Kt, 0.f);
 			X2Draw(K0 | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.30f + 0.50f * Kt, 0.30f + 0.50f * Kt, 60.f)), Tc, 10.f, -2.5f, 0.50f + 0.50f * Kt, 0.6f);
 			X2Draw(K0 | 4, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.5f + 0.5f * Kt), 16.f, -1.8f, 1.f, 1.f);
-			X2Draw(K0 | 5, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.6f + 1.4f * Kt)), Tc, float(FMath::RoundToInt(6.2832f * Rs / 1.2f)), -0.6f, 0.55f + 0.45f * Kt, 0.f);
+			X2Draw(K0 | 5, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.6f + 1.4f * Kt)), Tc, float(FMath::RoundToInt(6.2832f * Rs / 0.8f)), -0.6f, 0.55f + 0.45f * Kt, 3.f);
 			break;
 		}
 		case 5:
