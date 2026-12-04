@@ -20,6 +20,10 @@ namespace XGearCCFx2
 	enum ESurf { Stone = 0, Crystal = 1, Hull = 2, Shield = 3 };
 	int32 Set();                                   // xgear.CCFxSet
 	bool On(const UWorld* W, int32 Stage = 1);     // 新しい効果を出すか（Set() >= Stage・描く所だけ）
+	bool On2(const UWorld* W, int32 Stage);        // 素材の回（docs/78 §5z-10）の版を出すか: Set() >= 3 + Stage（1 = 戦いの芯 → 4 / 2 = スキルと奥の手 → 5 / 3 = 場 → 6）
+	// 守りの面（ディフェンダーの膜・壁）の被弾: 持ち主と当たった点を覚える = 盾と壁の材が、面の上に走る波紋を描く（見えだけ・C-369）
+	void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos);
+	uint32 ShieldHits(const AActor* Owner, FLinearColor Out[4]);   // 戻り = 通し番号（変わった時だけ材へ書く）。Out = RGB 世界の位置 cm・A 世界の時刻 秒
 	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）
 	int32 Outline(const UWorld* W);                // 機体の輪郭（xgear.CCOutline）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線。Set() == 0 の間は 1
 	float OutlinePx();                             // 新しい輪郭線の太さ（画素・1600 幅で）

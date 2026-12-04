@@ -26,7 +26,10 @@ namespace
 {
 	int32 GFxSet = 3;   // 第 3 段を閉じた（2026-12-04）= 既定 3（戦いの芯 + スキルと奥の手 + 場）。2 = 第 2 段まで / 1 = 第 1 段まで / 0 = 前
 	FAutoConsoleVariableRef CVarFxSet(TEXT("xgear.CCFxSet"), GFxSet,
-		TEXT("CC P1 VFX（docs/78 §5z-9）: 効果の版。0 = 前の VFX のまま（手触りなし）/ 1 = 第 1 段まで（戦いの芯）/ 2 = 第 2 段まで（スキル）/ 3 = 全部（場）"));
+		TEXT("CC P1 VFX（docs/78 §5z-9・§5z-10）: 効果の版。0 = 前の VFX のまま（手触りなし）/ 1 = 第 1 段まで（戦いの芯）/ 2 = 第 2 段まで（スキル）/ 3 = 全部（場）= 前の回 ｜ 素材の回: 4 = 戦いの芯の作り直し / 5 = + スキルと奥の手 / 6 = + 場"));
+	struct FShieldRing { FLinearColor H[4]; int32 Next = 0; uint32 Serial = 0; };
+	TMap<TWeakObjectPtr<const AActor>, FShieldRing> ShieldRings;   // 素材の回: 守りの面の被弾（持ち主ごとに新しい 4 つ）
+	int32 NShieldHit = 0;
 	int32 GFxNeg = 0;
 	FAutoConsoleVariableRef CVarFxNeg(TEXT("xgear.CCFxNeg"), GFxNeg,
 		TEXT("CC P1 VFX の物差し: 1 = わざと崩した版（主の層だけ・緩急を等速に）。既定 0"), ECVF_Cheat);
@@ -192,6 +195,31 @@ int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0
 float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
 bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
+bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVfx::On(W); }
+
+void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
+{
+	if (!W || !Owner) { return; }
+	FShieldRing* Rg = ShieldRings.Find(Owner);
+	if (!Rg)
+	{
+		if (ShieldRings.Num() > 48) { for (auto It = ShieldRings.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } } }
+		Rg = &ShieldRings.Add(Owner);
+		for (FLinearColor& H : Rg->H) { H = FLinearColor(0.f, 0.f, 0.f, -99.f); }
+	}
+	Rg->H[Rg->Next] = FLinearColor(float(Pos.X), float(Pos.Y), float(Pos.Z), W->GetTimeSeconds());
+	Rg->Next = (Rg->Next + 1) % 4;
+	++Rg->Serial;
+	++NShieldHit;
+}
+
+uint32 ShieldHits(const AActor* Owner, FLinearColor Out[4])
+{
+	const FShieldRing* Rg = Owner ? ShieldRings.Find(Owner) : nullptr;
+	for (int32 i = 0; i < 4; ++i) { Out[i] = Rg ? Rg->H[i] : FLinearColor(0.f, 0.f, 0.f, -99.f); }
+	return Rg ? Rg->Serial : 0u;
+}
+
 int32 Weight(int32 Weapon) { static const int32 Wt[5] = { 1, 2, 0, 1, 0 }; return Wt[FMath::Clamp(Weapon, 0, 4)]; }
 
 int32 SurfaceOf(const FHitResult& H)
@@ -267,7 +295,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
-	if (Surf == Shield && GFxNeg == 0)
+	if (Surf == Shield && GFxNeg == 0 && !On2(W, 2))
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
 	}

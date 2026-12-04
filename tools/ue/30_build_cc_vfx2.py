@@ -382,6 +382,202 @@ def make_outline():
     return path
 
 
+# ════ 素材の回（docs/78 §5z-10・C-371）: 絵（T_X2_*）・専用のメッシュ（SM_X2_*）・新しい材（M_X2_*）・第 3 の表（NS_X2_*）════
+#   前の回の資産（NS_X1_*・M_X1_*）は上の main が今までどおり作る（1 行も変えていない）。ここは足すだけ。
+#   🔴 環境の口 XG_X2_ONLY=1 = 前の回の資産を作り直さない（在る物をそのまま使う = 素材の回の繰り返しを速く）。在るかは数で確かめる。
+import os
+import subprocess
+
+X2S = runpy.run_path(REPO + r"\tools\vfx\x2_shaders.py")
+X2M = runpy.run_path(REPO + r"\tools\vfx\x2_meshes.py")
+TEXDIR = r"C:\xgear_tools\vfx_x2\tex"
+X2_TEX = {"Noise": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False)}   # 名前 → (U を繰り返す, V を繰り返す)
+
+
+def x2_textures():
+    """外の Python（numpy）で絵を描いてから取り込む。描けない・取り込めない = 例外（無ければ飛ばして続ける、はしない）"""
+    r = subprocess.run(["py", "-3", "-X", "utf8", REPO + r"\tools\vfx\x2_textures.py", TEXDIR], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"🔴 絵を描けない（x2_textures.py rc={r.returncode}）: {(r.stdout or '')[-300:]} {(r.stderr or '')[-600:]}")
+    tasks = []
+    for nm in X2_TEX:
+        fn = TEXDIR + "\\T_X2_" + nm + ".png"
+        if not os.path.exists(fn):
+            raise RuntimeError(f"🔴 絵が無い: {fn}")
+        t = unreal.AssetImportTask()
+        t.set_editor_property("filename", fn)
+        t.set_editor_property("destination_path", DIR)
+        t.set_editor_property("destination_name", "T_X2_" + nm)
+        t.set_editor_property("automated", True)
+        t.set_editor_property("replace_existing", True)
+        t.set_editor_property("save", False)
+        tasks.append(t)
+    at.import_asset_tasks(tasks)
+    out = []
+    for nm, (wu, wv) in X2_TEX.items():
+        path = f"{DIR}/T_X2_{nm}"
+        tex = eal.load_asset(path)
+        if tex is None:
+            raise RuntimeError(f"🔴 絵を取り込めない: {path}")
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)
+        tex.set_editor_property("never_stream", True)
+        tex.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if wu else unreal.TextureAddress.TA_CLAMP)
+        tex.set_editor_property("address_y", unreal.TextureAddress.TA_WRAP if wv else unreal.TextureAddress.TA_CLAMP)
+        eal.save_asset(path)
+        unreal.log_warning(f"[CC-VFXB2] 絵 T_X2_{nm}: {tex.blueprint_get_size_x()} × {tex.blueprint_get_size_y()}")
+        out.append(path)
+    return out
+
+
+def x2_meshes():
+    n = 0
+    for nm, mesh in X2M["build_all"]().items():
+        line = unreal.XGearCCVfxBuild.build_mesh("SM_X2_" + nm, [float(x) for x in mesh.v], [int(x) for x in mesh.t])
+        unreal.log_warning(f"[CC-VFXB2] {line}")
+        if not line.startswith("✅"):
+            raise RuntimeError(f"🔴 メッシュを建てられない: {line}")
+        n += 1
+    return n
+
+
+def x2_input(m, nm, x, y, d, team, name):
+    """式の入力の名前 → 材のノード"""
+    if nm in ("UV", "UV1", "UV2", "UV3"):
+        e = ex(m, unreal.MaterialExpressionTextureCoordinate, x, y)
+        e.set_editor_property("coordinate_index", 0 if nm == "UV" else int(nm[2]))
+        return e
+    if nm == "Rt":
+        return ex(m, unreal.MaterialExpressionParticleRelativeTime, x, y)
+    if nm == "Sd":
+        if d.get("seed") == "world":
+            pp = ex(m, unreal.MaterialExpressionParticlePositionWS, x - 200, y)
+            sd = custom(m, SEED_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Pp"], x, y, "X2Seed")
+            link(pp, "", sd, "Pp", name)
+            return sd
+        e = ex(m, unreal.MaterialExpressionConstant, x, y); e.set_editor_property("r", 0.37)
+        return e
+    if nm == "Team":
+        if team in ("A", "F"):
+            return team_node(m, team, x - 200, y)
+        e = ex(m, unreal.MaterialExpressionConstant3Vector, x, y); e.set_editor_property("constant", unreal.LinearColor(0.8, 0.8, 0.85, 1.0))
+        return e
+    if nm == "Lin":
+        return mpc_scalar(m, "Lin", x, y)
+    cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
+           "Ts": unreal.MaterialExpressionTwoSidedSign, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
+    if cls is None:
+        raise RuntimeError(f"🔴 {name}: 知らない入力 {nm}")
+    return ex(m, cls, x, y)
+
+
+def x2_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
+    """式のノード 1 つ: 入力 + 数の口 + 4 つ組の口 + 絵"""
+    names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + list(d.get("tex", []) if out_type == unreal.CustomMaterialOutputType.CMOT_FLOAT4 else [])
+    cu = custom(m, XS["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
+    yy = y - 400
+    for nm in inputs:
+        link(x2_input(m, nm, x - 500, yy, d, team, name), "", cu, nm, name); yy += 110
+    for nm, dv in d.get("params", {}).items():
+        e = ex(m, unreal.MaterialExpressionScalarParameter, x - 500, yy); e.set_editor_property("parameter_name", nm); e.set_editor_property("default_value", float(dv))
+        link(e, "", cu, nm, name); yy += 90
+    for nm, dv in d.get("vparams", {}).items():
+        e = ex(m, unreal.MaterialExpressionVectorParameter, x - 800, yy); e.set_editor_property("parameter_name", nm)
+        e.set_editor_property("default_value", unreal.LinearColor(float(dv[0]), float(dv[1]), float(dv[2]), float(dv[3])))
+        ap = ex(m, unreal.MaterialExpressionAppendVector, x - 500, yy)
+        link(e, "", ap, "A", name); link(e, "A", ap, "B", name)   # 色の 3 つ + 4 つ目（A）= 4 つ組
+        link(ap, "", cu, nm, name); yy += 130
+    if out_type == unreal.CustomMaterialOutputType.CMOT_FLOAT4:
+        for nm in d.get("tex", []):
+            tex = eal.load_asset(f"{DIR}/T_X2_{nm}")
+            if tex is None:
+                raise RuntimeError(f"🔴 {name}: 絵 T_X2_{nm} が無い")
+            e = ex(m, unreal.MaterialExpressionTextureObject, x - 500, yy)
+            e.set_editor_property("texture", tex)
+            e.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+            link(e, "", cu, nm, name); yy += 130
+    return cu
+
+
+def make_x2(key, d, team):
+    name = f"M_X2_{key}_{team}"
+    m, path = new_mat(name)
+    lit = bool(d.get("lit"))
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT if lit else unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    if lit:
+        m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    cu = x2_custom(m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X2{key}", X2S["PRELUDE2"])
+    rgb = mask(m, cu, True, -700, 40, name)
+    if d.get("cap"):
+        cp = custom(m, "float mx = max(C.r, max(C.g, C.b)); return C * min(1.0, %.3f / max(mx, 0.001));" % float(d["cap"]), unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["C"], -500, 40, f"X2Cap{key}")
+        link(rgb, "", cp, "C", name)
+        rgb = cp
+    nf = d.get("nf") or (70.0, 150.0)
+    al = near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1]))
+    if lit:
+        if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
+            raise RuntimeError(f"🔴 {name}: 基の色がつながらない")
+        ro = ex(m, unreal.MaterialExpressionConstant, 300, 700); ro.set_editor_property("r", 0.9)
+        mel.connect_material_property(ro, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    else:
+        if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+            raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    if d.get("wpo"):
+        wo = x2_custom(m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X2Wpo{key}", X2S["PRELUDE2_VS"])
+        src = wo
+        if d.get("wpo_local"):
+            tr = ex(m, unreal.MaterialExpressionTransform, -600, 1500)
+            tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+            tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+            link(wo, "", tr, "", name)
+            src = tr
+        if not mel.connect_material_property(src, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+            raise RuntimeError(f"🔴 {name}: 押し出しの出力がつながらない")
+    if d.get("usage") == "particle":
+        for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES):
+            mel.set_material_usage(m, use)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+def x2_main():
+    unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} START ===")
+    n_del = 0
+    for p in eal.list_assets(DIR, recursive=False, include_folder=False):
+        nm = p.split("/")[-1].split(".")[0]
+        if nm.startswith("NS_X2_"):
+            eal.delete_asset(p.split(".")[0])
+            n_del += 1
+    texs = x2_textures()
+    n_mesh = x2_meshes()
+    mats = []
+    for key, d in X2S["MATS"].items():
+        for team in (("A", "F") if d.get("team") else ("N",)):
+            mats.append(make_x2(key, d, team))
+    unreal.log_warning(f"[CC-VFXB2] 素材の回: 絵 {len(texs)}・メッシュ {n_mesh}・材 {len(mats)}・消した古い効果 {n_del}")
+    rep = unreal.XGearCCVfxBuild.build_set3()
+    head = rep.split("\n")[0]
+    n_bad = 0
+    for ln in rep.split("\n"):
+        if ln.strip():
+            unreal.log_warning(f"[CC-VFXB2] {ln}")
+            n_bad += 1 if "🔴" in ln else 0
+    if not head.startswith("OK"):
+        raise RuntimeError(f"🔴 素材の回の効果を組めなかった: {head}（🔴 の行 {n_bad}）")
+    if not eal.save_directory(DIR, only_if_is_dirty=False, recursive=True):
+        raise RuntimeError("🔴 /Game/XGear/VFX2 を保存できない")
+    n_sys = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/NS_X2_" in p])
+    n_sm = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/SM_X2_" in p])
+    unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} END（正常終了・保存済み・絵 {len(texs)}・メッシュ {n_sm}・材 {len(mats)}・効果 {n_sys}）===")
+
+
+
 def main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} START ===")
     if not eal.does_directory_exist(DIR):
@@ -421,4 +617,12 @@ def main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 {XS['VER']} END（正常終了・保存済み・材 {len(mats)}・効果 {n_sys}）===")
 
 
-main()
+if os.environ.get("XG_X2_ONLY", "") == "1":
+    _n1 = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/NS_X1_" in p])
+    if _n1 < 300:
+        raise RuntimeError(f"🔴 XG_X2_ONLY=1 だが前の回の効果が {_n1} 個しか無い（口を外して全部作る）")
+    ensure_mpc()
+    unreal.log_warning(f"[CC-VFXB2] XG_X2_ONLY=1: 前の回の資産は作り直さない（在る効果 {_n1} 個をそのまま使う）")
+else:
+    main()
+x2_main()

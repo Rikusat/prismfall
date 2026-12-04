@@ -325,7 +325,24 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FVector Fw = Wn->GetActorForwardVector();
 					HitN = (FVector::DotProduct(Fw, FVector(-T.Dir)) >= 0.0) ? Fw : -Fw;
 				}
-				if (bShow) { XGearCCFx2::Impact(W, Hit.ImpactPoint, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, bMineHit ? 1 : 2); }
+				FVector HitPos = Hit.ImpactPoint;
+				if (bShow && XGearCCFx2::On2(W, 2))
+				{
+					if (P && Surf == XGearCCFx2::Shield)
+					{
+						// 素材の回: 膜 = 機体の中心の球（半径 262 cm）。弾の道を当たった点から来た向きへ戻り、球と交わる点 = 盾の上の当たった所
+						const FVector Cs = P->GetActorLocation() + FVector(0.f, 0.f, 30.f);
+						const FVector Dn = FVector(T.Dir).GetSafeNormal();
+						const FVector Oc = FVector(Hit.ImpactPoint) - Cs;
+						const double Bq = FVector::DotProduct(Oc, Dn), Cq = Oc.SizeSquared() - 262.0 * 262.0;
+						const double Disc = Bq * Bq - Cq;
+						if (Disc > 0.0) { const double Sq = Bq + FMath::Sqrt(Disc); if (Sq > 0.0 && Sq < 700.0) { HitPos = FVector(Hit.ImpactPoint) - Dn * Sq; } }
+						HitN = -Dn;
+						XGearCCFx2::ShieldHit(W, P, HitPos);
+					}
+					else if (const AXGearCCWall* Wh = Cast<AXGearCCWall>(Hit.GetActor())) { XGearCCFx2::ShieldHit(W, Wh, Hit.ImpactPoint); }
+				}
+				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, bMineHit ? 1 : 2); }
 			}
 			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
@@ -372,6 +389,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TArray<const AXGearCCPawn*> BarrierV;
 	for (AXGearCCPawn* Bt : FrPawns) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsLookGone()) { BarrierV.Add(Bt); } }
 	if (BarrierV.Num() > 0) { bSkillGeom = true; }
+	const bool bX2Sh = TickX2Shields(DeltaSeconds, BarrierV);   // 素材の回: 六角の盾のメッシュ（出した = 下の前の板は描かない）
+	const bool bX2Wall = XGearCCFx2::On2(W, 2);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
 	{
@@ -819,6 +838,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// ════ 🔴 docs/78 §5t: ディフェンダーのバリア（仮の見え = 磨きは Fable）= 照準の向きの前に立つ六角の板（チームの色の縁 + 薄い面）════
 	for (const AXGearCCPawn* Bp : BarrierV)
 	{
+		if (bX2Sh) { break; }
 		const float Yaw = float(Bp->AltYaw8) * 360.f / 256.f;
 		const FVector Fw = FRotator(0.f, Yaw, 0.f).Vector(), Rt(-Fw.Y, Fw.X, 0.f), UpB(0.f, 0.f, 1.f);
 		const FVector C0 = Bp->GetActorLocation() + Fw * (Alt::BarrierAheadM * 100.f) + FVector(0.f, 0.f, 30.f);
@@ -909,7 +929,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			}
 		}
 		// ⑧ 結晶の壁: 節ごとの切り子の線（表と裏に Λ 形の稜 + 頂の山）。箱の大きさは変えない
-		if (WallsV.Num() > 0)
+		if (WallsV.Num() > 0 && !bX2Wall)
 		{
 			const AXGearCCGameState* GSw8 = AXGearCCGameState::Get(W);
 			const float Now8 = GSw8 ? GSw8->Now() : W->GetTimeSeconds();
@@ -958,7 +978,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 段 4 波 2: 結晶の壁の縁（置いた側の色の線）。前触れの間 = 床の枠だけ・生える 0.6 秒 = 下から伸びる
-	if (WallsV.Num() > 0)
+	if (WallsV.Num() > 0 && !bX2Wall)
 	{
 		const AXGearCCGameState* GSw = AXGearCCGameState::Get(W);
 		const float NowW = GSw ? GSw->Now() : W->GetTimeSeconds();

@@ -414,7 +414,7 @@ namespace
 			if (NR == 0) { Line = FString::Printf(TEXT("🔴 %s: 材を替える描き手が無い（%s）"), *Name, *E.Template); return false; }
 		}
 		if (NMiss > 0) { Line = FString::Printf(TEXT("🔴 %s: 欄が当たらない %d 個:%s"), *Name, NMiss, *Miss); return false; }
-		if (GXgSysPre == TEXT("NS_X1_") && !Name.Contains(TEXT("Tracer_")))
+		if ((GXgSysPre == TEXT("NS_X1_") || GXgSysPre == TEXT("NS_X2_")) && !Name.Contains(TEXT("Tracer_")))
 		{
 			// 🔴 固定の境界: 面に貼る板（輪・跡・波紋）は粒が 1 つで、境界が面のすぐ上の点になる = 面に隠れたと判定されて描かれない回が在った（r2: 同じ版の 2 本の撮影で、壁の波紋が片方だけ写らなかった）
 			const float Rb = (Name.Contains(TEXT("Kill_")) || Name.Contains(TEXT("Break_"))) ? 1800.f : 1200.f;
@@ -1358,11 +1358,153 @@ FString UXGearCCVfxBuild::BuildSet2()
 	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 && NOk > 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
 }
 
+
+// ════ 素材の回（docs/78 §5z-10・C-371）: 専用のメッシュ・第 3 の表（NS_X2_*）════
+FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Verts, const TArray<int32>& Tris)
+{
+	const int32 Stride = 18;
+	if (Name.IsEmpty() || Verts.Num() == 0 || Verts.Num() % Stride != 0 || Tris.Num() == 0 || Tris.Num() % 3 != 0)
+	{
+		return FString::Printf(TEXT("🔴 %s: 数が合わない（頂点の数 %d・番号 %d）"), *Name, Verts.Num(), Tris.Num());
+	}
+	const int32 NV = Verts.Num() / Stride;
+	for (int32 I : Tris) { if (I < 0 || I >= NV) { return FString::Printf(TEXT("🔴 %s: 番号 %d が頂点の数 %d の外"), *Name, I, NV); } }
+	const FString Path = FString(TEXT("/Game/XGear/VFX2/")) + Name;
+	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *(Path + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UPackage* Pkg = CreatePackage(*Path);
+	if (!SM) { SM = FindObject<UStaticMesh>(Pkg, *Name); }
+	const bool bWas = SM != nullptr;
+	if (SM) { SM->ReleaseResources(); SM->ReleaseResourcesFence.Wait(); SM->GetStaticMaterials().Reset(); }   // p236c と同じ: 在る物は描画の資源を放して待ってから建て直す
+	else { SM = NewObject<UStaticMesh>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional); }
+	FMeshDescription MD;
+	FStaticMeshAttributes At(MD);
+	At.Register();
+	TVertexAttributesRef<FVector3f> Pos = At.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Nr = At.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> Uv = At.GetVertexInstanceUVs();
+	TVertexInstanceAttributesRef<FVector4f> Cl = At.GetVertexInstanceColors();
+	Uv.SetNumChannels(4);
+	const FPolygonGroupID PG = MD.CreatePolygonGroup();
+	At.GetPolygonGroupMaterialSlotNames()[PG] = TEXT("Fx");
+	TArray<FVertexID> Vid;
+	Vid.Reserve(NV);
+	FBox3f Bx(ForceInit);
+	for (int32 i = 0; i < NV; ++i)
+	{
+		const float* F = &Verts[i * Stride];
+		const FVertexID V = MD.CreateVertex();
+		Pos[V] = FVector3f(F[0], F[1], F[2]);
+		Bx += Pos[V];
+		Vid.Add(V);
+	}
+	int32 NTri = 0;
+	for (int32 t = 0; t + 2 < Tris.Num(); t += 3)
+	{
+		TArray<FVertexInstanceID> Ids;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const int32 vi = Tris[t + k];
+			const float* F = &Verts[vi * Stride];
+			const FVertexInstanceID I = MD.CreateVertexInstance(Vid[vi]);
+			Nr[I] = FVector3f(F[3], F[4], F[5]).GetSafeNormal();
+			for (int32 c = 0; c < 4; ++c) { Uv.Set(I, c, FVector2f(F[6 + c * 2], F[7 + c * 2])); }
+			Cl[I] = FVector4f(F[14], F[15], F[16], F[17]);
+			Ids.Add(I);
+		}
+		// 面積 0 の三角は入れない
+		if (FVector3f::CrossProduct(Pos[Vid[Tris[t + 1]]] - Pos[Vid[Tris[t]]], Pos[Vid[Tris[t + 2]]] - Pos[Vid[Tris[t]]]).SizeSquared() < 1e-8f) { continue; }
+		MD.CreatePolygon(PG, Ids);
+		++NTri;
+	}
+	SM->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), TEXT("Fx")));
+	// 渡した法線と UV をそのまま使う（既定は法線を計算し直し、UV1 にライトマップの UV を作る = 材が読む欄が壊れる）
+	SM->SetNumSourceModels(1);
+	auto Settings = [&]()
+	{
+		FMeshBuildSettings& BS = SM->GetSourceModel(0).BuildSettings;
+		BS.bRecomputeNormals = false; BS.bRecomputeTangents = true; BS.bGenerateLightmapUVs = false; BS.bRemoveDegenerates = false;
+		BS.bUseFullPrecisionUVs = true; BS.bUseHighPrecisionTangentBasis = false;
+	};
+	Settings();
+	UStaticMesh::FBuildMeshDescriptionsParams Par;
+	Par.bBuildSimpleCollision = false;
+	Par.bFastBuild = false;
+	{ UStaticMesh::FBuildMeshDescriptionsLODParams LP; LP.bUseFullPrecisionUVs = true; Par.PerLODOverrides.Add(LP); }
+	TArray<const FMeshDescription*> Arr;
+	Arr.Add(&MD);
+	bool bOk = SM->BuildFromMeshDescriptions(Arr, Par);
+	{
+		const FMeshBuildSettings& BS = SM->GetSourceModel(0).BuildSettings;
+		if (BS.bRecomputeNormals || BS.bGenerateLightmapUVs) { Settings(); SM->Build(true); }   // 建てる間に既定へ戻された = 決まりを入れ直して建て直す
+	}
+	SM->bGenerateMeshDistanceField = false;
+	SM->NeverStream = true;
+	if (!bWas) { FAssetRegistryModule::AssetCreated(SM); }
+	Pkg->MarkPackageDirty();
+	const int32 TriOut = SM->GetNumTriangles(0);
+	const int32 NUv = SM->GetNumUVChannels(0);
+	int32 NCol = 0;
+	if (SM->GetRenderData() && SM->GetRenderData()->LODResources.Num() > 0) { NCol = SM->GetRenderData()->LODResources[0].VertexBuffers.ColorVertexBuffer.GetNumVertices(); }
+	const FBoxSphereBounds B = SM->GetBounds();
+	bOk = bOk && TriOut == NTri && NUv >= 4;
+	return FString::Printf(TEXT("%s %s: 頂点 %d・面 %d（建った面 %d）・UV %d 組・色つき頂点 %d・境界 (%.0f, %.0f, %.0f)〜(%.0f, %.0f, %.0f)%s"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, NV, NTri, TriOut, NUv, NCol,
+	                       B.Origin.X - B.BoxExtent.X, B.Origin.Y - B.BoxExtent.Y, B.Origin.Z - B.BoxExtent.Z, B.Origin.X + B.BoxExtent.X, B.Origin.Y + B.BoxExtent.Y, B.Origin.Z + B.BoxExtent.Z, bWas ? TEXT("・建て直した") : TEXT(""));
+}
+
+namespace
+{
+	// 第 3 の表（素材の回）: 絵のコマ送りの粒・専用のメッシュの粒。材 = tools/vfx/x2_shaders.py（名前の頭 M_X2_）・メッシュ = SM_X2_*
+	TArray<FSysDef> Table3();
+}
+
+FString UXGearCCVfxBuild::BuildSet3()
+{
+	int32 NOk = 0, NNg = 0;
+	FString Rep;
+	GXgDir = TEXT("/Game/XGear/VFX2/"); GXgSysPre = TEXT("NS_X2_"); GXgMatPre = TEXT("M_X2_");
+	for (const FSysDef& D : Table3())
+	{
+		bool bTeamMat = false;
+		for (const FEm& E : D.Ems) { if (!E.Mat.EndsWith(TEXT("@N"))) { bTeamMat = true; } }
+		TArray<const TCHAR*> Teams;
+		if (bTeamMat) { Teams.Add(TEXT("A")); Teams.Add(TEXT("F")); } else { Teams.Add(TEXT("N")); }
+		for (const TCHAR* Team : Teams)
+		{
+			FString Line;
+			const bool bOk = BuildOne(D, Team, Line);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+			Rep += Line + TEXT("\n");
+			bOk ? ++NOk : ++NNg;
+		}
+	}
+	GXgDir = TEXT("/Game/XGear/VFX/"); GXgSysPre = TEXT("NS_CC_"); GXgMatPre = TEXT("M_CC_Vfx_");
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	FlushRenderingCommands();
+	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
+}
+
+namespace
+{
+	TArray<FSysDef> Table3()
+	{
+		TArray<FSysDef> T;
+		auto Add = [&](const TCHAR* Name, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); T.Add(MoveTemp(D)); };
+		// ---- 技術の下見（最初のビルド）: コマ送りの粒・結晶の欠片のメッシュ ----
+		Add(TEXT("Probe_Burst"), { X1Card(TEXT("FbBurst"), 1, 260.f, 260.f, 0.9f, 0.9f) });
+		Add(TEXT("Probe_BurstH"), { X1Card(TEXT("FbBurstH"), 1, 320.f, 320.f, 1.1f, 1.1f) });
+		Add(TEXT("Probe_Dust"), { X1Puff(TEXT("FbDust@N"), 3, 180.f, 260.f, 1.4f, 1.8f, 30.f, 20.f, 60.f, 30.f) });
+		Add(TEXT("Probe_Shard"), { X1Mesh(TEXT("Crystal"), TEXT("SM_X2_Crystal_0"), FVector(1.0, 1.0, 1.0), 8, 0.9f, 1.4f, 300.f, 700.f, 60.f, 0.5f, 1.1f, -900.f, 0.6f) });
+		return T;
+	}
+}
+
 #else   // 焼いたビルド = 空
 
 int32 UXGearCCVfxBuild::Dump() { return 0; }
 FString UXGearCCVfxBuild::BuildAssets() { return TEXT("NG エディタのビルドではない"); }
 FString UXGearCCVfxBuild::BuildAll() { return TEXT("NG エディタのビルドではない"); }
 FString UXGearCCVfxBuild::BuildSet2() { return TEXT("NG エディタのビルドではない"); }
+FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Verts, const TArray<int32>& Tris) { return TEXT("NG エディタのビルドではない"); }
+FString UXGearCCVfxBuild::BuildSet3() { return TEXT("NG エディタのビルドではない"); }
 
 #endif

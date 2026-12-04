@@ -444,6 +444,74 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	if (bView)
+	{
+		// 素材の回: 切り子の結晶の板へ替える / 前の見えへ戻す（xgear.CCFxSet を試合の途中で替えても付いてくる）
+		const int32 WantX2 = XGearCCFx2::On2(W, 2) ? 1 : 0;
+		const int32 AllyNow = (int32(Team) == XGearCCCfg::LocalTeam(W)) ? 1 : 0;
+		if (WantX2 != X2Look || (X2Look == 1 && AllyNow != X2Ally))
+		{
+			bool bOk = false;
+			if (WantX2 == 1)
+			{
+				UMaterialInterface* Mt = LoadObject<UMaterialInterface>(nullptr, AllyNow ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_A.M_X2_CrystalWall_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_F.M_X2_CrystalWall_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				UStaticMesh* Ms[NodeN] = { nullptr, nullptr, nullptr, nullptr, nullptr };
+				bOk = Mt != nullptr;
+				for (int32 i = 0; i < NodeN; ++i)
+				{
+					const FString Pn = FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i);
+					Ms[i] = LoadObject<UStaticMesh>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet);
+					bOk = bOk && Ms[i] != nullptr;
+				}
+				if (bOk)
+				{
+					if (!CubeMesh && Slabs.Num() > 0 && Slabs[0]) { CubeMesh = Slabs[0]->GetStaticMesh(); }
+					X2Mids.Reset();
+					for (int32 i = 0; i < NodeN; ++i)
+					{
+						Slabs[i]->SetStaticMesh(Ms[i]);
+						X2Mids.Add(Slabs[i]->CreateAndSetMaterialInstanceDynamicFromMaterial(0, Mt));
+						Slabs[i]->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+						Slabs[i]->SetRelativeLocation(FVector(0.f, float(i - 2) * Skill::WallNodeWM * 100.f, 0.f));   // 節の板の原点 = 節の中心・床の高さ
+					}
+				}
+				else if (!bX2Warned) { bX2Warned = true; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 切り子の壁の資産が無い（SM_X2_Wall_0〜4・M_X2_CrystalWall）= 前の見えで出す・content の工程 30 を回す")); }
+			}
+			if (!bOk && X2Look == 1)
+			{
+				for (int32 i = 0; i < NodeN; ++i)
+				{
+					if (CubeMesh) { Slabs[i]->SetStaticMesh(CubeMesh); }
+					Slabs[i]->SetMaterial(0, Mids.IsValidIndex(i) ? Mids[i].Get() : nullptr);
+				}
+				X2Mids.Reset();
+			}
+			X2Look = bOk ? 1 : 0;
+			X2Ally = AllyNow;
+			X2HitSerial = MAX_uint32;
+			X2PhSeen = -1;
+		}
+		if (X2Look == 1)
+		{
+			// 進む間 = 0（薄く・光の帯が流れる）/ 止まってから固まるまで = 1 / 固まった = 2。固まった瞬間に継ぎ目が白く閃く（0.35 秒）
+			const int32 Ph = (!bWave || bSolid) ? 2 : ((WaveStopCm >= 0.f) ? 1 : 0);
+			if (X2PhSeen >= 0 && X2PhSeen != 2 && Ph == 2) { X2Flash = 1.f; }
+			X2PhSeen = Ph;
+			X2Flash = FMath::Max(0.f, X2Flash - DeltaSeconds / 0.35f);
+			FLinearColor H[4];
+			const uint32 Ser = XGearCCFx2::ShieldHits(this, H);
+			static const TCHAR* Hn[4] = { TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3") };
+			for (UMaterialInstanceDynamic* M : X2Mids)
+			{
+				if (!M) { continue; }
+				M->SetScalarParameterValue(TEXT("Phase"), float(Ph));
+				M->SetScalarParameterValue(TEXT("Grow"), GrowK);
+				M->SetScalarParameterValue(TEXT("Flash"), X2Flash * X2Flash);
+				if (Ser != X2HitSerial) { for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], H[k]); } }
+			}
+			X2HitSerial = Ser;
+		}
+	}
 	if (bView && bWave)
 	{
 		// 🔴 §5t の見え（仮 = 磨きは Fable）: 進む間は薄く明るい波・固まったら前の壁の濃さ
@@ -470,9 +538,12 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		{
 			// 見え: 前触れの間 = 床の薄い板（線）/ 生える 0.6 秒 = 下から伸びる / 割れた節は消す
 			Slabs[i]->SetVisibility(bAlive);
+			if (X2Look != 1)
+			{
 			const float Hk = FMath::Max(0.02f, GrowK);
 			Slabs[i]->SetRelativeScale3D(FVector(Skill::WallThickM * 0.9f, Skill::WallNodeWM * 0.96f, Skill::WallHeightM * Hk));
 			Slabs[i]->SetRelativeLocation(FVector(0.f, float(i - 2) * Skill::WallNodeWM * 100.f, Skill::WallHeightM * 50.f * Hk));
+			}
 		}
 	}
 }

@@ -91,6 +91,18 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> X1ShardF;
 	bool bFx2Loaded = false;
 	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0, NBreakWall = 0, NBreakCanopy = 0;
+	// 素材の回（docs/78 §5z-10）: ディフェンダーの膜 = 六角の盾のメッシュ（xgear.CCFxSet ≥ 5・XGearCCCombatView5.cpp）
+	struct FX2Shield { TWeakObjectPtr<const class AXGearCCPawn> P; int32 Comp = -1; float Open = 0.f, Yaw = 0.f; FVector Loc = FVector::ZeroVector; bool bAlly = false, bOwn = false, bSeen = false; uint32 HitSerial = 0; };
+	TArray<FX2Shield> X2Shields;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> X2ShieldPool;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X2ShieldMids;
+	UPROPERTY() TObjectPtr<UStaticMesh> X2ShieldMesh;
+	UPROPERTY() TObjectPtr<UMaterialInterface> X2ShieldMatA;
+	UPROPERTY() TObjectPtr<UMaterialInterface> X2ShieldMatF;
+	TArray<int8> X2ShieldMidTeam;
+	int32 X2ShieldLoad = 0, NX2ShieldUp = 0;
+	float X2LogT = -99.f;
+	bool TickX2Shields(float Dt, const TArray<const class AXGearCCPawn*>& BarrierV);   // 戻り = 新しい盾で描いた（前の六角の板を描かない）
 	// 素材の回（重さの名指し）: このフレームの機体・壁・ドローンの一覧（Tick の頭で 1 回だけ引く・同じ Tick の中でだけ使う）
 	TArray<class AXGearCCPawn*> FrPawns;
 	TArray<class AXGearCCWall*> FrWalls;

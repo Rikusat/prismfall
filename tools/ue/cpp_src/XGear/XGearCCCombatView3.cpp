@@ -179,7 +179,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		if (!P->bDead)
 		{
 			// バリア（AltBits 2）: 張った瞬間 = 前に面が立つ
-			if ((AltUp & 2) && !P->IsLookGone() && Seen())
+			if ((AltUp & 2) && !P->IsLookGone() && !XGearCCFx2::On2(W, 2) && Seen())
 			{
 				const float Yb = float(P->AltYaw8) * 360.f / 256.f;
 				XGearCCFx2::Skill(W, TEXT("Sk_Barrier"), Pos + FRotator(0.f, Yb, 0.f).Vector() * (Alt::BarrierAheadM * 100.f) + FVector(0.f, 0.f, 40.f), FRotator(0.f, Yb, 0.f), bAlly, 11);

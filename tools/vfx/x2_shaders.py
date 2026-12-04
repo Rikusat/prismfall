@@ -1,0 +1,253 @@
+# -*- coding: utf-8 -*-
+"""素材の回（docs/78 §5z-10・C-371）: 新しい素材（絵のコマ送り・専用のメッシュ）を使う材の式。真実源はこのファイル 1 つ。
+   前の回の式（tools/vfx/x1_shaders.py）は 1 行も変えない（批評に混ぜる「前」が変わらない）= 助けの関数（PRELUDE の struct XF）だけ読んで使う。
+   読む所 = tools/ue/30_build_cc_vfx2.py（UE の中で材 M_X2_<名前>_<A|F|N> を作る）。
+   確かめ（UE なし）= py -3 -X utf8 tools/vfx/x2_shaders.py --check   … 式を全部 fxc（Windows の HLSL のコンパイラ）に通す = 書き間違いを content の工程（10 分）の前に見つける。
+
+   式の入力（名前で決まる・使う物だけ inputs に書く）:
+     UV / UV1 / UV2 / UV3 = メッシュの UV の組 0〜3（板の粒は UV だけ）    Rt = 粒の年齢 0〜1    Sd = 粒ごとの種 0〜1（seed="world" = 粒の位置から）
+     Team = チームの色（材の表の TeamAlly / TeamFoe・N は白っぽい灰）   Lin = 1 で緩急を等速に（わざと崩した版）   Tm = 世界の時刻 秒
+     N = 頂点の法線（世界）  V = カメラへの向き（世界）  Wp = 画素（頂点）の世界の位置  Ts = 表 +1 / 裏 −1  Pd = カメラからの奥行き cm  Lp = 頂点の部品の中の位置（wpo だけ）
+     params = {名前: 既定}（数 1 つ・実行時に C++ が MID で動かす）  vparams = {名前: (x, y, z, w)}（4 つ組）  tex = [絵の名前…]（式の中では <名前> と <名前>Sampler）
+   戻り: code = float4(発光の色, 不透明度)・wpo = float3（部品の中の向きの押し出し cm = wpo_local / 世界の向き）
+"""
+import os
+import runpy
+import subprocess
+import sys
+import tempfile
+
+_X1 = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "x1_shaders.py"))
+PRELUDE = _X1["PRELUDE"]   # struct XF（h1・h2・vn・eo・ei・eb・ng・sat）= 前の回と同じ物
+
+# 被弾の波紋（当たった点 Hit.xyz・当たった時刻 Hit.w から、面の上を輪が走る）と、コマ送りの絵の読み方
+PRELUDE2 = (
+    "struct XG {"
+    " float eo(float t) { float s = saturate(t); float u = 1.0 - s; return 1.0 - u * u * u; }"
+    " float ei(float t) { float s = saturate(t); return s * s; }"
+    # 輪: 半径 = 40 + reach × 減速・幅 wid・0.65 秒で消える
+    " float ring(float3 wp, float4 h, float tm, float reach, float wid) { float age = tm - h.w; float d = length(wp - h.xyz); float R = 40.0 + reach * eo(age / 0.50);"
+    "  return (1.0 - smoothstep(0.0, wid, abs(d - R))) * (1.0 - ei(age / 0.65)) * step(0.0, age) * step(age, 0.65); }"
+    # 当たった点の白熱（0.22 秒）
+    " float flash(float3 wp, float4 h, float tm, float rad) { float age = tm - h.w; float d = length(wp - h.xyz); return (1.0 - smoothstep(0.0, rad, d)) * (1.0 - saturate(age / 0.22)) * step(0.0, age); }"
+    # コマ送り（grid × grid・前後のコマを混ぜる）
+    " float4 fb(Texture2D t, SamplerState s, float2 uv, float rt, float grid) { float n = grid * grid; float f = saturate(rt) * (n - 1.0); float f0 = floor(f); float f1 = min(f0 + 1.0, n - 1.0); float k = f - f0;"
+    "  float2 c0 = float2(fmod(f0, grid), floor(f0 / grid)); float2 c1 = float2(fmod(f1, grid), floor(f1 / grid)); float2 u = saturate(uv);"
+    "  return lerp(Texture2DSample(t, s, (c0 + u) / grid), Texture2DSample(t, s, (c1 + u) / grid), k); }"
+    "};"
+    " XG G;"
+)
+# 頂点の側（wpo）で使う版 = 絵を読む関数（fb）を抜いた物（頂点の側では絵の読み方が違う）
+PRELUDE2_VS = PRELUDE2[:PRELUDE2.index(" float4 fb(")] + "};" + " XG G;"
+
+WHITE = "float3(1.0, 1.0, 1.0)"
+
+# ════ ディフェンダーの膜（六角の盾）════
+HEX_SHIELD = (
+    "float lw = UV.x; float rnd = UV.y; float order = UV3.y;"
+    " float3 sat = F.sat(Team);"
+    " float ndv = abs(dot(normalize(N), normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.2);"
+    # 目の線: 外周へ向かって明るい。芯は白い
+    " float lnk = smoothstep(0.22, 0.74, lw);"
+    " float core = smoothstep(0.66, 0.96, lw);"
+    # 面: 薄い色 + 縁の反り返り + 斜めに流れる光の帯 + たまに光る目 + むら
+    " float4 nz = Texture2DSample(Noise, NoiseSampler, UV1 * float2(0.55, 0.42) + float2(Tm * 0.021, -Tm * 0.034));"
+    " float band = pow(saturate(1.0 - abs(frac(UV1.y * 0.5 - UV1.x * 0.22 - Tm * 0.33) - 0.5) * 2.4), 3.0);"
+    " float flick = 0.78 + 0.22 * sin(Tm * 2.7 + rnd * 43.0);"
+    " float pulse = pow(saturate(sin(Tm * 1.3 + rnd * 6.2831853) * 0.5 + 0.5), 7.0);"
+    # 被弾（4 つまで）: 輪が走る所の線が白く燃え、当たった点の目が明るむ
+    " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
+    " float hf = max(max(G.flash(Wp, Hit0, Tm, 120.0), G.flash(Wp, Hit1, Tm, 120.0)), max(G.flash(Wp, Hit2, Tm, 120.0), G.flash(Wp, Hit3, Tm, 120.0)));"
+    " float faceA = (0.050 + 0.17 * fres + 0.05 * nz.r + 0.10 * band + 0.10 * pulse) * OwnK;"
+    " float lineA = lnk * (0.50 + 0.50 * flick) * (0.40 + 0.60 * OwnK);"
+    " float3 faceC = sat * (1.0 + 1.5 * fres + 1.2 * band + 1.6 * pulse);"
+    " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, core * 0.85);"
+    " float3 col = lerp(faceC, lineC, lnk);"
+    " float al = lerp(faceA, lineA, lnk);"
+    " col = lerp(col, " + WHITE + " * (GC * 1.35), saturate(hr * (0.30 + 0.70 * lnk) + hf * 0.85));"
+    " al = saturate(al + hr * (0.22 + 0.65 * lnk) + hf * 0.60);"
+    # 開く: 目が中心から外へ順に出る（大きさは wpo）。出た瞬間の目は白く閃く
+    " float k = saturate(Open * 1.6 - order * 0.6);"
+    " float born = saturate(1.0 - abs(k - 0.55) * 3.0) * step(Open, 0.999);"
+    " col = lerp(col, " + WHITE + " * GC, born * 0.7);"
+    " al = saturate(al + born * 0.35) * step(0.02, k);"
+    " return float4(col, al);"
+)
+HEX_SHIELD_WPO = (
+    "float3 C = float3(UV2.x, UV2.y, UV3.x); float order = UV3.y;"
+    " float k = saturate(Open * 1.6 - order * 0.6);"
+    " float s = F.eb(k, 1.6, 0.0);"
+    " float3 nl = normalize(C);"
+    " float dent = max(max(G.ring(Wp, Hit0, Tm, 380.0, 70.0), G.ring(Wp, Hit1, Tm, 380.0, 70.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 70.0), G.ring(Wp, Hit3, Tm, 380.0, 70.0)));"
+    " return (Lp - C) * (s - 1.0) - nl * (dent * 7.0 + (1.0 - s) * 18.0);"
+)
+
+# ════ ディフェンダーの波状の壁（切り子の結晶の板）════
+CRYSTAL_WALL = (
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y; float kind = UV3.x; float rnd2 = UV3.y; float z = UV2.y;"
+    " float back = step(Ts, 0.0);"                       # 裏から見えている面 = 向こう側の面
+    " float3 sat = F.sat(Team);"
+    " float3 n = normalize(N) * lerp(1.0, -1.0, back);"
+    " float ndv = abs(dot(n, normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.0);"
+    " float px = max(Pd * 0.0012, 0.7);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
+    " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
+    " float seam = (1.0 - smoothstep(px * 0.9, px * 2.2, d)) * (1.0 - capk);"
+    " float halo = (1.0 - smoothstep(px * 2.0, px * 9.0 + 6.0, d)) * (1.0 - capk);"
+    # 面: 面ごとの明るさ・決まった向きで光る面・足元の光・上の縁・中の割れ目ときらめき
+    " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
+    " float gl = pow(saturate(dot(n, L) * 0.5 + 0.5), 5.0);"
+    " float baseGlow = pow(1.0 - saturate(z * 2.2), 2.0);"
+    " float topGlow = smoothstep(0.78, 1.0, z);"
+    " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV2.x * 3.2, z * 1.4) + V.xy * 0.06 + float2(0.0, Tm * 0.02));"
+    " float inner = nz.g * 0.55 + nz.a * 0.9;"
+    " float faceA = (0.15 + 0.20 * rnd + 0.30 * fres + 0.22 * gl + 0.16 * baseGlow + 0.10 * inner) * lerp(1.0, 0.45, capk);"
+    " float3 faceC = sat * (0.70 + 0.9 * rnd + 1.6 * gl + 1.2 * baseGlow + 0.8 * topGlow) + " + WHITE + " * (0.9 * gl * rnd2 + 0.6 * inner * rnd);"
+    " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
+    " float3 col = lerp(faceC, seamC, max(seam, halo * 0.55));"
+    " float al = max(faceA, max(seam * 0.95, halo * 0.5));"
+    # 向こう側の面は薄く（線が二重に見えてうるさい = 下見）
+    " col = col * lerp(1.0, 0.50, back);"
+    " al = al * lerp(1.0, 0.30, back);"
+    # 進む間（Phase 0）= 薄く・下から上へ光の帯が流れる。固まった瞬間（Flash 1 → 0）= 継ぎ目が白く閃く
+    " float mv = 1.0 - saturate(Phase);"
+    " float sweep = pow(saturate(1.0 - abs(frac(z * 1.5 - Tm * 1.4) - 0.5) * 2.6), 2.0);"
+    " al = al * lerp(1.0, 0.50 + 0.40 * sweep, mv);"
+    " col = col + sat * (1.4 * sweep * mv);"
+    " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
+    " al = saturate(al + Flash * 0.30);"
+    # 被弾
+    " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
+    " float hf = max(max(G.flash(Wp, Hit0, Tm, 130.0), G.flash(Wp, Hit1, Tm, 130.0)), max(G.flash(Wp, Hit2, Tm, 130.0), G.flash(Wp, Hit3, Tm, 130.0)));"
+    " col = lerp(col, " + WHITE + " * (GC * 1.3), saturate(hr * (0.25 + 0.75 * max(seam, halo)) + hf * 0.8));"
+    " al = saturate(al + hr * (0.18 + 0.60 * max(seam, halo)) + hf * 0.55);"
+    # 生える（Grow 0 → 1）: 床から上へ・生えている境が白く光る
+    " float g = Grow * 1.08;"
+    " float cut = step(z, g);"
+    " float front = (1.0 - smoothstep(0.0, 0.07, g - z)) * cut * step(Grow, 0.999);"
+    " col = lerp(col, " + WHITE + " * GC, front);"
+    " al = saturate(al + front) * cut;"
+    " return float4(col, al);"
+)
+
+# ════ 結晶の欠片（メッシュの粒）: 透ける面 + 白い稜 + 向きで光る面。年齢の終わりに稜から消える ════
+CRYSTAL = (
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y;"
+    " float3 sat = SATC;"
+    " float3 n = normalize(N);"
+    " float ndv = abs(dot(n, normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.0);"
+    " float seam = 1.0 - smoothstep(0.5, 1.7, d);"
+    " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
+    " float gl = pow(saturate(abs(dot(n, L))), 6.0);"
+    " float t = saturate(Rt);"
+    " float hot = 1.0 - F.eo(t / 0.35, Lin);"            # 割れた直後は白熱
+    " float3 col = sat * (0.9 + 1.2 * rnd + 1.8 * gl + 1.2 * fres) + " + WHITE + " * (1.4 * gl);"
+    " col = lerp(col, lerp(sat * GB, " + WHITE + " * GC, 0.55), seam);"
+    " col = lerp(col, " + WHITE + " * GC, hot * 0.6);"
+    " float al = saturate(0.30 + 0.30 * fres + 0.45 * gl + seam * 0.70);"
+    " al = al * (1.0 - F.ei((t - 0.62) / 0.38, Lin));"
+    " return float4(col, al);"
+)
+
+# ════ 絵のコマ送りの破裂（板・カメラへ向く・粒ごとに回る）════
+FB_BURST = (
+    "float t = lerp(1.0 - pow(1.0 - saturate(Rt), 1.45), saturate(Rt), Lin);"
+    " float a0 = Sd * 6.2831853;"
+    " float2 p = UV - 0.5;"
+    " p.x = p.x * lerp(1.0, -1.0, step(0.5, frac(Sd * 7.31)));"
+    " float2 q = float2(p.x * cos(a0) - p.y * sin(a0), p.x * sin(a0) + p.y * cos(a0)) * ZOOM + 0.5;"
+    " float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);"
+    " float4 a = G.fb(FBTEX, FBTEXSampler, q, t, 8.0);"
+    " float3 sat = SATC;"
+    " float3 col = lerp(sat * GB * (0.30 + 0.70 * a.g), " + WHITE + " * GC, pow(saturate(a.r), 1.25));"
+    " col = lerp(col, lerp(sat * GB * 2.0, " + WHITE + " * GC, 0.6), saturate(a.b * 1.6));"
+    " return float4(col, saturate(a.a * 1.2) * inside);"
+)
+
+# ════ 絵のコマ送りの塵（世界の光を受ける）════
+FB_DUST = (
+    "float t = lerp(1.0 - pow(1.0 - saturate(Rt), 1.6), saturate(Rt), Lin);"
+    " float2 p = UV - 0.5;"
+    " p.x = p.x * lerp(1.0, -1.0, step(0.5, frac(Sd * 7.31)));"
+    " float2 q = p * (0.90 + 0.25 * frac(Sd * 3.7)) + 0.5;"
+    " float4 a = G.fb(Dust, DustSampler, q, t, 8.0);"
+    " float lit = 0.42 + 0.70 * a.g + 0.12 * (a.b - 0.5) * lerp(1.0, -1.0, step(0.5, frac(Sd * 7.31)));"
+    " float3 col = DCOL * lit;"
+    " return float4(col, a.a * DOP);"
+)
+
+
+def sub(code, **kw):
+    out = code
+    for k in sorted(kw, key=len, reverse=True):
+        v = kw[k]
+        out = out.replace(k, v if isinstance(v, str) else ("%.4f" % v))
+    return out
+
+
+def v3(r, g, b):
+    return "float3(%.3f, %.3f, %.3f)" % (r, g, b)
+
+
+TEAMSAT = "F.sat(Team)"
+HITS = {"Hit0": (0.0, 0.0, 0.0, -99.0), "Hit1": (0.0, 0.0, 0.0, -99.0), "Hit2": (0.0, 0.0, 0.0, -99.0), "Hit3": (0.0, 0.0, 0.0, -99.0)}
+
+# 材の一覧: 名前 → dict
+#   code・inputs（式が読む名前）・team（True = A と F の 2 つ / False = N の 1 つ）・seed（"world" / "none"）・tex（絵）・params・vparams
+#   wpo・wpo_inputs・wpo_local / lit（世界の光を受ける）/ cap（色みを保つ上限）/ nf（カメラの近くで薄れる 始まり・幅 cm）/ usage = "mesh"（部品に付ける材）| "particle"
+MATS = {
+    "HexShield": dict(code=sub(HEX_SHIELD, GB=2.6, GC=3.4), inputs=["UV", "UV1", "UV3", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
+                      params={"Open": 1.0, "OwnK": 1.0}, vparams=dict(HITS),
+                      wpo=HEX_SHIELD_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
+    "CrystalWall": dict(code=sub(CRYSTAL_WALL, GB=2.4, GC=3.6), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Wp", "Tm", "Team", "Ts", "Pd"], tex=["Noise"],
+                        params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0}, vparams=dict(HITS), team=True, usage="mesh", nf=(80.0, 320.0)),
+    "Crystal": dict(code=sub(CRYSTAL, SATC=TEAMSAT, GB=2.4, GC=3.6), inputs=["UV", "UV1", "N", "V", "Rt", "Team", "Lin"], team=True, usage="particle", cap=2.4, nf=(90.0, 260.0)),
+    "CrystalN": dict(code=sub(CRYSTAL, SATC=v3(0.62, 0.66, 1.0), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.4, nf=(90.0, 260.0)),
+    "FbBurst": dict(code=sub(FB_BURST, FBTEX="Burst", SATC=TEAMSAT, GB=4.2, GC=11.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["Burst"], team=True, seed="world", usage="particle"),
+    "FbBurstH": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=4.6, GC=12.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle"),
+    "FbDust": dict(code=sub(FB_DUST, DCOL=v3(0.80, 0.78, 0.84), DOP=0.55), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
+}
+VER = "x2-v1"
+
+# 式の入力の型（確かめ用）
+_TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
+          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4"}
+
+
+def check():
+    """式を全部 fxc に通す。落ちた物の名前と行を出す"""
+    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"
+    if not os.path.exists(fxc):
+        print("🔴 fxc が無い:", fxc); return 2
+    bad = 0
+    for key, d in MATS.items():
+        for part, code, ins in (("code", d["code"], d["inputs"]), ("wpo", d.get("wpo"), d.get("wpo_inputs"))):
+            if not code:
+                continue
+            args = ["%s %s" % (_TYPES[i], i) for i in ins]
+            args += ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]
+            decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in d.get("tex", []))
+            ret = "float4" if part == "code" else "float3"
+            src = ("#define Texture2DSample(T, S, UV) T.SampleLevel(S, UV, 0)\n" + decl + PRELUDE + "\n" + (PRELUDE2 if part == "code" else PRELUDE2_VS) + "\n"
+                   + "%s fn(%s)\n{\n%s\n}\n" % (ret, ", ".join(args), code.replace(";", ";\n"))
+                   + "float4 main(float4 p : SV_Position) : SV_Target { return float4(fn(%s)%s); }\n" % (", ".join("0" for _ in args), "" if part == "code" else ", 1"))
+            with tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii") as fh:
+                fh.write(src); path = fh.name
+            r = subprocess.run([fxc, "/nologo", "/T", "ps_5_0", "/E", "main", "/Fo", os.devnull, path], capture_output=True, text=True, encoding="cp932", errors="replace")
+            ok = r.returncode == 0
+            if not ok:
+                bad += 1
+                print("🔴 %s.%s\n%s" % (key, part, ((r.stdout or "") + (r.stderr or "")).replace(path, "<式>")[:1200]))
+            else:
+                print("✅ %s.%s" % (key, part))
+            os.unlink(path)
+    print("落ちた %d" % bad)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    if "--check" in sys.argv:
+        sys.exit(check())

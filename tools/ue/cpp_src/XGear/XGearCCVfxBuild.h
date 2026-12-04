@@ -22,5 +22,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAssets();
 	// P1 VFX 第 1 段（docs/78 §5z-8）: 第 2 の表 = /Game/XGear/VFX2 の NS_X1_*（tools/ue/30_build_cc_vfx2.py が材を作った後に呼ぶ・前の表は触らない）
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildSet2();
+	// 素材の回（docs/78 §5z-10）: 専用のメッシュを /Game/XGear/VFX2/<Name> に建てる。Verts = 頂点 1 つ 18 個（位置 3・法線 3・UV0〜3 各 2・色 4）・Tris = 番号 3 つずつ。
+	//   形の真実源 = tools/vfx/x2_meshes.py。在る物は描画の資源を放してから建て直す。返り値 = 1 行（✅ / 🔴・頂点・面・境界・UV の数 = 証人）
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildMesh(const FString& Name, const TArray<float>& Verts, const TArray<int32>& Tris);
+	// 素材の回: 第 3 の表 = /Game/XGear/VFX2 の NS_X2_*（材 M_X2_*・メッシュ SM_X2_*）。前の表（NS_X1_*）は触らない
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildSet3();
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAll();   // 1 行目 =「OK 作った n・落ちた 0」か「NG …」・保存は呼んだ側（content のスクリプト）
 };
