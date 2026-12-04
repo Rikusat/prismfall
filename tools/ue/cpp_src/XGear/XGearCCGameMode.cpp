@@ -1518,6 +1518,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: %s（前 %.0f m・右 %.0f m・塞ぐ物 %s）｜ 候補 %d・床の在る %d・1 本でも塞がれた %d（%s）・塞がれた本数の最大 %d ｜ カメラ (%.0f, %.0f, %.0f)・自機 (%.0f, %.0f, %.0f)"), *What, bFound ? TEXT("置いた") : TEXT("🔴 塞がれる所が見つからない"), BestF, BestR, *Blocker,
 		       NCand, NFloorOk, NAnyBlock, *AnyB, MaxBlock, CamL.X, CamL.Y, CamL.Z, Me->GetActorLocation().X, Me->GetActorLocation().Y, Me->GetActorLocation().Z);
 	}
+#if !UE_BUILD_SHIPPING   // 網の監査 第 3 段 直-2: 撮るリグは出荷の版に入れない
 	else if (What.StartsWith(TEXT("me:")))
 	{
 		// P1 VFX 第 3 段: me:<x>:<y>:<向き>[:<z>] = 自機を盤面の座標 m へ置く（向き = 盤面の角・東 0°）= 拠点・橋・出撃点を追いカメラで撮る
@@ -1530,6 +1531,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			Me->PlaceAtLevel(FVector2D(FCString::Atof(*Fd[1]), FCString::Atof(*Fd[2])), FCString::Atof(*Fd[3]), Fd.Num() >= 5 ? FCString::Atof(*Fd[4]) : 0.07f);
 		}
 	}
+#endif
 	else if (What.StartsWith(TEXT("xy:")))
 	{
 		// p234: xy:<ally|foe>:<x>:<y>[:<z>] = 盤面の座標 m へ置く（規則の道で起こす = place と同じ）。コアの内部は z −5.9
@@ -2057,7 +2059,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (bFlowRigTab && !bFlowRigTabUp && E >= 9.f) { bFlowRigTabUp = true; KeyInject(EKeys::Tab, false); }
 		}
 		// P1 VFX 第 3 段: 決着の見せ場の間（手元の導線だけ・サーバーの相には触らない）。xgear.CCFxSet ≥ 3 の間だけ xgear.CCEndHoldSec 秒 待ってからリザルトへ
-		if (GSf && GSf->Phase == EXGearCCPhase::Ended && (!XGearCCFx2::On(GetWorld(), 3) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= GXGearCCEndHoldSec))
+		if (GSf && GSf->Phase == EXGearCCPhase::Ended && (!XGearCCFx2::On(GetWorld(), 3) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= FMath::Clamp(GXGearCCEndHoldSec, 0.f, 6.f)))   // 上下の歯止め（大きい値でリザルトへ移らなくならない）
 		{
 			FlowT = 0.f;
 			SetStage(EStage::Result, TEXT("試合が終わった"));

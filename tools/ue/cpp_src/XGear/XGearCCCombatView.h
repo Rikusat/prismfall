@@ -120,6 +120,9 @@ private:
 	uint8 FdPhase = 0;
 	TArray<float> FdBridge;                  // 橋ごとの前の姿（1 = 立っている・0 = 倒れ切った）
 	TMap<TWeakObjectPtr<class AXGearCCPawn>, bool> FdDead;
+	struct FFdBack { TWeakObjectPtr<class AXGearCCPawn> P; float At = 0.f; int32 Slot = 8; };
+	TArray<FFdBack> FdBack;                  // 復帰・出撃の効果の予約（その時の位置と門で出す = 網の監査 第 3 段 直-1）
+	float FdInitT = -1.f;
 	void TickFx4(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;

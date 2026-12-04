@@ -78,6 +78,7 @@ namespace
 	UNiagaraSystem* Load2(const TCHAR* Name, bool bAlly)
 	{
 		const FString Key = FString::Printf(TEXT("NS_X1_%s%s_%s"), Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""), bAlly ? TEXT("A") : TEXT("F"));
+		if (Missing2.Contains(Key)) { return nullptr; }   // 無いと分かった資産を、呼ばれるたびに読み直さない（場の粒は 1.6 秒ごと）
 		if (const TWeakObjectPtr<UNiagaraSystem>* F = Cache2.Find(Key)) { if (F->IsValid()) { return F->Get(); } }
 		UNiagaraSystem* S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!S && GFxNeg != 0)

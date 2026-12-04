@@ -40,7 +40,7 @@ namespace
 void AXGearCCCombatView::TickFx4(float Dt)
 {
 	UWorld* W = GetWorld();
-	if (!W || !XGearCCFx2::On(W, 3)) { FdInit = false; return; }
+	if (!W || !XGearCCFx2::On(W, 3)) { FdInit = false; FdInitT = -1.f; return; }
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 	UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
 	if (!GS || !Bd) { return; }
@@ -53,6 +53,17 @@ void AXGearCCCombatView::TickFx4(float Dt)
 
 	if (!FdInit)
 	{
+		// 盤面の見え（当たりの在る床と結晶）が立つまで待つ = コアの真上から引いて何かに当たるまで（網の監査 第 3 段 判-B: クライアントで先に走ると、拠点の高さが試合じゅう 0 のままになる）。10 秒 待っても当たらなければ進む
+		if (FdInitT < 0.f) { FdInitT = Now; }
+		{
+			FVector2D C0 = FVector2D::ZeroVector;
+			for (const FXGearCCSite& S : Bd->Sites) { if (S.Kind == TEXT("core")) { C0 = S.P; break; } }
+			const FVector Cw0 = UXGearCCBoard::MapToWorld(C0);
+			FCollisionObjectQueryParams Obj0; Obj0.AddObjectTypesToQuery(ECC_WorldStatic);
+			FHitResult H0;
+			const bool bHit0 = W->LineTraceSingleByObjectType(H0, FVector(Cw0.X, Cw0.Y, 9000.f), FVector(Cw0.X, Cw0.Y, -4000.f), Obj0, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCFx4Init), false));
+			if (!bHit0 && Now - FdInitT < 10.f) { return; }
+		}
 		// 最初の刻み: 今の状態を覚えるだけ（途中から見始めた時に、済んだ出来事を出さない）
 		FdInit = true;
 		FdSites.Reset();
@@ -75,6 +86,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		FdPhase = uint8(GS->Phase);
 		FdBridge.Reset();
 		FdDead.Reset();
+		FdBack.Reset();
 		FdMoteNext = Now + 1.f;
 		return;
 	}
@@ -195,10 +207,22 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		bool* Was = FdDead.Find(P);
 		const bool bBack = Was && *Was && !P->bDead;
 		if (!Was) { FdDead.Add(P, P->bDead); } else { *Was = P->bDead; }
-		if (!(bBack || bSortie) || P->bDead || P->IsLookGone()) { continue; }
+		if (!(bBack || bSortie) || P->bDead) { continue; }
+		// 🔴 戻った刻みには出さない（網の監査 第 3 段 直-1）: 離れたクライアントでは、ほかの機体の姿は 0.1 秒 遅れて置かれる = 戻った刻みの位置は「倒れた所」。
+		//    → 0.22 秒後に、その時の位置・透明・見通しで決めて出す（1 台・親でも同じ道 = 機械で見えを分けない）
+		FFdBack Bk; Bk.P = P; Bk.At = Now + (bBack ? 0.22f : 0.f); Bk.Slot = bBack ? 8 : 9;
+		FdBack.Add(Bk);
+	}
+	for (int32 i = FdBack.Num() - 1; i >= 0; --i)
+	{
+		if (Now < FdBack[i].At) { continue; }
+		AXGearCCPawn* P = FdBack[i].P.Get();
+		const int32 Sl = FdBack[i].Slot;
+		FdBack.RemoveAtSwap(i);
+		if (!P || P->bDead || P->IsLookGone()) { continue; }
 		if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { continue; }
 		const FVector Fl = TopAt(W, FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), float(P->GetActorLocation().Z) + 60.f, float(P->GetActorLocation().Z) - 600.f);
-		XGearCCFx2::Field(W, TEXT("Fd_Respawn"), Fl + FVector(0.f, 0.f, 6.f), UpRot4, P->Team == Lt, bBack ? 8 : 9);
+		XGearCCFx2::Field(W, TEXT("Fd_Respawn"), Fl + FVector(0.f, 0.f, 6.f), UpRot4, P->Team == Lt, Sl);
 	}
 	for (auto It = FdDead.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 
