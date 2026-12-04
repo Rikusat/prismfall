@@ -226,7 +226,7 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 	const FVector P = D->GetActorLocation() + FVector(0.f, 0.f, 6.f * FMath::Sin(Tm * 3.1f));
 	const uint64 K0 = uint64(GetTypeHash(D)) << 8;
 	// 胴 = 立てた結晶（ゆっくり回る）+ 傾いて回る輪 2 本（張り付いている間は速く・大きく）
-	X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.5f * K, 2.0f * K, 2.0f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+	X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.1f * K, 1.6f * K, 1.6f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
 	const float Sp = D->bAttached ? 300.f : 140.f;
 	X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(28.f, Tm * Sp, 0.f), P, FVector(1.05f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 6.f, 0.f, 1.f, 0.f);
 	X2Draw(K0 | 3, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(-34.f, -Tm * Sp * 0.7f + 60.f, 0.f), P, FVector(0.78f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 4.f, 0.f, 1.f, 0.f);

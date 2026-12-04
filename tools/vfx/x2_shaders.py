@@ -321,8 +321,8 @@ CURTAIN = (
 # ---- 床の輪（SM_X2_Ring / RingThin・UV = 周り, 内 0 → 外 1）: P0 = 周りの山形の数 / P1 = 山形の流れる速さ（+ = 外へ・− = 内へ）/ P2 = 濃さ / P3 = 山形の濃さ 0〜1
 FLOOR_RING = (
     "float a = UV.x; float r = UV.y;"
-    " float f = frac(r * RADK - Tm * P1 + abs(frac(a * P0) - 0.5) * 1.5);"
-    " float arrow = smoothstep(0.45, 0.58, f) * (1.0 - smoothstep(0.80, 0.94, f));"
+    " float f = frac(r * RADK - Tm * P1 + abs(frac(a * P0) - 0.5) * ZIG);"
+    " float arrow = smoothstep(AW0, AW0 + 0.08, f) * (1.0 - smoothstep(0.84, 0.94, f)) * ARK;"
     " float outer = 1.0 - smoothstep(0.0, 0.22, 1.0 - r);"
     " float outc = 1.0 - smoothstep(0.0, 0.07, 1.0 - r);"
     " float inner = (1.0 - smoothstep(0.0, 0.06, r)) * INK;"
@@ -421,8 +421,8 @@ P4 = {"P0": 1.0, "P1": 0.0, "P2": 1.0, "P3": 0.0}
 MATS.update({
     "Beam": dict(code=BEAM, inputs=["UV", "Tm"], tex=["Noise", "Arc"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "Curtain": dict(code=CURTAIN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
-    "FloorDisc": dict(code=sub(FLOOR_RING, RADK=7.0, FILL=0.10, OUTK=0.0, INK=0.0), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
-    "FloorRing": dict(code=sub(FLOOR_RING, RADK=2.2, FILL=0.16, OUTK=0.80, INK=0.6), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "FloorDisc": dict(code=sub(FLOOR_RING, RADK=9.0, FILL=0.03, OUTK=0.0, INK=0.0, AW0=0.70, ARK=0.34, ZIG=0.5), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "FloorRing": dict(code=sub(FLOOR_RING, RADK=2.2, FILL=0.14, OUTK=0.80, INK=0.6, AW0=0.50, ARK=0.8, ZIG=1.2), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Road": dict(code=ROAD, inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
     "CrystalS": dict(code=CRYSTAL_S, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 160.0)),
@@ -436,7 +436,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v13"
+VER = "x2-v14"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
