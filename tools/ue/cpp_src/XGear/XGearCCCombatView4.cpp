@@ -77,9 +77,12 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		}
 		const FVector Cw = UXGearCCBoard::MapToWorld(Core);
 		// 頂 = 真ん中の真上から最初に当たる面（遠くからの合図）/ 床 = 真ん中から 9 m 横の床（区画の中・真ん中の結晶を避ける）
-		FdSites.Add(TopAt(W, FVector2D(Cw.X, Cw.Y)));
-		FdFloor.Add(TopAt(W, FVector2D(Cw.X, Cw.Y - 900.f)));
-		for (const FVector2D& Sp : Subs) { const FVector Sw = UXGearCCBoard::MapToWorld(Sp); FdSites.Add(TopAt(W, FVector2D(Sw.X, Sw.Y))); FdFloor.Add(TopAt(W, FVector2D(Sw.X, Sw.Y - 900.f))); }
+		// 🔴 r2 の下見: 真上から引いた「頂」は結晶のてっぺん（数十 m 上）= 追いカメラの視界の上の外で、得点とリードの光の柱が 1 つも写らなかった。
+		//    → 拠点の効果は床の高さ（盤面の基準 z = 0）から立ち上げる。区画の床 = 3 m の高さから下へ引く（中の層の床にも当たる）
+		FdSites.Add(FVector(Cw.X, Cw.Y, 0.f));
+		FdFloor.Add(TopAt(W, FVector2D(Cw.X, Cw.Y - 900.f), 300.f, -1200.f));
+		for (const FVector2D& Sp : Subs) { const FVector Sw = UXGearCCBoard::MapToWorld(Sp); FdSites.Add(FVector(Sw.X, Sw.Y, 0.f)); FdFloor.Add(TopAt(W, FVector2D(Sw.X, Sw.Y - 900.f), 300.f, -1200.f)); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 場の効果の拠点: %d 個・コアの床 z %.0f cm・副拠点の床 z %.0f / %.0f cm"), FdSites.Num(), FdFloor[0].Z, FdFloor.Num() > 1 ? FdFloor[1].Z : 0.0, FdFloor.Num() > 2 ? FdFloor[2].Z : 0.0);
 		for (int32 i = 0; i < 3; ++i) { FdOwner[i] = Own[i]; FdCapNext[i] = 0.f; }
 		FdStep[0] = StA; FdStep[1] = StB;
 		FdLead = (GS->ScoreA > GS->ScoreB + 0.5f) ? 0 : ((GS->ScoreB > GS->ScoreA + 0.5f) ? 1 : -1);
@@ -183,7 +186,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 				{
 					const FVector2D Xy = Piv + Dir * (LenCm * Ak);
 					const float Lz = XGearCCExt::BridgeLeafZCm(b, LenCm * Ak, 0.f);
-					const FVector Pb = (Lz < 1.0e6f) ? FVector(Xy.X, Xy.Y, Lz + 90.f) : (TopAt(W, Xy) + FVector(0.f, 0.f, 12.f));
+					const FVector Pb = (FMath::Abs(Lz) < 3000.f) ? FVector(Xy.X, Xy.Y, Lz + 90.f) : FVector(Xy.X, Xy.Y, 90.f);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 橋 %d が倒れ切った: 塵の位置 (%.0f, %.0f, %.0f) cm・葉の下面 z %.0f・長さ %.0f cm"), b, Pb.X, Pb.Y, Pb.Z, Lz, LenCm);
 					XGearCCFx2::Field(W, TEXT("Fd_Bridge_Land"), Pb, UpRot4, true, 6);
 				}
 			}
@@ -193,7 +197,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 				bCreak = true;
 				const float Cz = XGearCCExt::BridgeLeafZCm(b, 60.f, 0.f);
 				const FVector2D Cxy = Piv + Dir * 60.f;
-				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Creak"), (Cz < 1.0e6f) ? FVector(Cxy.X, Cxy.Y, Cz + 260.f) : (TopAt(W, Cxy) + FVector(0.f, 0.f, 220.f)), UpRot4, true, 7);
+				XGearCCFx2::Field(W, TEXT("Fd_Bridge_Creak"), (FMath::Abs(Cz) < 3000.f) ? FVector(Cxy.X, Cxy.Y, Cz + 260.f) : FVector(Cxy.X, Cxy.Y, 260.f), UpRot4, true, 7);
 			}
 		}
 		if (bCreak) { FdCreakNext = Now + 1.1f; }
