@@ -37,6 +37,10 @@ LOOKS = {
     "s3d0": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=2.5",
     "s3d1": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=1.0",
     "s3d2": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=0.4",
+    # 締め（F2）: 夜のコアを染める灯の倍率（xgear.CCFxDyeNightK・1 = 前）。口は残る = どの版にも値を書く
+    "s3n0": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCFxDyeNightK 1",
+    "s3n1": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCFxDyeNightK 0.16",
+    "s3nneg": "xgear.CCFxSet 3|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0|xgear.CCFxDyeNightK 1",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
@@ -127,6 +131,15 @@ SETS["fdp"] = [("ps", D + "probe:=Fd_Score", 0.03, "", 8, 8, "90", 30), ("pl", D
 # 締め: 夜・コアの広場の中（中心から 36 m）で、相手がコアを取った後の床と壁の色（染める灯の強さを振る確かめ）
 SETS["dy"] = [("dn", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 2", 3.0, "xgear.CCRigCapShow 0|" + D + "me:-7.5:-36:90:-1.4", 3, 30, "300", 12),
               ("dm", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 2", 3.0, "xgear.CCRigCapShow 0|" + D + "me:-7.5:-36:270:-1.4", 3, 30, "300", 12)]
+# 締め（F2 の比べ）: 夜・コアの広場の中（中心から 34 m・コアへ向く）の撃ち合い。持ち主は「置くだけの場面」（y0 = 相手 / w0 = 味方）で先に決め、後の場面はそのまま
+#   🔴 1 本目の置き方（-7.5:-36）は外側の結晶の板のすぐ横 = カメラが板に押されて画が崩れた → 板から離した
+PC = D + "me:6:-34:90:-1.4|" + D + "foe:9:-3|" + D + "ally:9:4"
+FIGHT = D + "volley|" + D + "volleyfoe|" + D + "shot:1:foe|" + D + "foeshot:0:me"
+SETS["dy2"] = [("y0", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 2", 4.5, "xgear.CCRigCapShow 0|" + PC, 2, 30, "300", 12),
+               ("yx", FIGHT, 0.03, PC, 10, 2, "300", 12), ("yk", D + "killfoe", 0.03, PC, 10, 4, "300", 12),
+               ("yh", D + "foeshot:1:me|" + D + "shot:0:foe", 0.10, PC, 8, 3, "300", 12), ("ys", D + "foeskill:f:0", 0.03, PC, 14, 4, "300", 12),
+               ("w0", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 1", 4.5, "xgear.CCRigCapShow 0|" + PC, 2, 30, "300", 12),
+               ("wx", FIGHT, 0.03, PC, 10, 2, "300", 12), ("wk", D + "killfoe", 0.03, PC, 10, 4, "300", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 
