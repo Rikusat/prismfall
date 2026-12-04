@@ -24,6 +24,7 @@ namespace XGearCCFx2
 	// 守りの面（ディフェンダーの膜・壁）の被弾: 持ち主と当たった点を覚える = 盾と壁の材が、面の上に走る波紋を描く（見えだけ・C-369）
 	void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos);
 	uint32 ShieldHits(const AActor* Owner, FLinearColor Out[4]);   // 戻り = 通し番号（変わった時だけ材へ書く）。Out = RGB 世界の位置 cm・A 世界の時刻 秒
+	int32 ShieldForm();                            // xgear.CCFxShieldForm: 0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（並べて比べる用）
 	int32 Stun2();                                 // xgear.CCFxStun2: 1 = スタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定 = Ric が良いと言った物）
 	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）
 	int32 Outline(const UWorld* W);                // 機体の輪郭（xgear.CCOutline）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線。Set() == 0 の間は 1
@@ -39,11 +40,11 @@ namespace XGearCCFx2
 	void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam);   // 撃破の溜め（光が吸い込まれる・90 ms）
 	void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam);
 	// 第 2 段: スキルの効果を 1 つ出す（名前 = Sk_*・色 = 味方の色か敵の色・Slot = 計器の番号 0〜23）
-	void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
+	void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot, float RadM = 0.f);
 	// 第 3 段（場）: 制圧・得点・橋・復帰と出撃・決着・場の息づかい（xgear.CCFxSet ≥ 3 の間だけ）。Slot = 計器の番号 0〜11
 	void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot);
 	// 素材の回・第 3 段: 場の出来事（Field が呼ばれた名前・所・色）を並べる = 戦いの見えの器がメッシュの層（柱・幕・輪）を足す
-	struct FFieldEv { FName Name; FVector Pos = FVector::ZeroVector; bool bAlly = false; };
+	struct FFieldEv { FName Name; FVector Pos = FVector::ZeroVector; bool bAlly = false; float R = 0.f; };   // R = 技の範囲の半径 m（衝撃・妨害の波）
 	void TakeFieldEvents(TArray<FFieldEv>& Out);
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）

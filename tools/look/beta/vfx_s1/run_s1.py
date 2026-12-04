@@ -57,6 +57,11 @@ def seq(name, cmd, ts):
     return [("%s%03d" % (name, int(round(t * 1000))), cmd, t) for t in ts]
 
 
+# Ric 2026-12-05: 盾の外形の口（0 = 前の版の外形の板 / 1 = 丸い殻）。リグの口は残る = 素材の回の版には必ず書く
+for _k in [k for k in LOOKS if k[:2] in ("m4", "m5", "m6")]:
+    LOOKS[_k] += "|xgear.CCFxShieldForm 0"
+LOOKS["m5r"] = LOOKS["m5"].replace("xgear.CCFxShieldForm 0", "xgear.CCFxShieldForm 1")
+
 SETS = {
     # 技術の下見: 面に沿う板 2 通り・カメラへ向く板と塵・速度に沿う板（年齢 0.3 / 1.2 秒 = 0.25）
     "probe2": [("pq", D + "probe:Quad", 0.30), ("p2", D + "probe:Q2", 0.30), ("p3", D + "probe:Q3", 0.30), ("p4", D + "probe:Q4", 0.30), ("pi", D + "probe:QuadI", 0.30), ("pc", D + "probe:Card", 0.30), ("pd", D + "probe:Dir", 0.30)],

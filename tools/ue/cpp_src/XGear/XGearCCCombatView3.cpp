@@ -75,8 +75,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		}
 		case 5:
 			// 同じ種類 5 = ゲートインパクト（半径 14 m）とジャミングパルス（16 m）= 半径で見分ける（前の見えと同じ決まり）
-			if (FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f)) { XGearCCFx2::Skill(W, TEXT("Sk_Pulse"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 5); }
-			else { XGearCCFx2::Skill(W, TEXT("Sk_Impact"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 4); XGearCCFeel::NearBlast(W, P0, 30.f, 0.6f); }
+			if (FMath::IsNearlyEqual(Fd.R, Skill::PulseRM, 0.5f)) { XGearCCFx2::Skill(W, TEXT("Sk_Pulse"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 5, Fd.R); }
+			else { XGearCCFx2::Skill(W, TEXT("Sk_Impact"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 4, Fd.R); XGearCCFeel::NearBlast(W, P0, 30.f, 0.6f); }
 			break;
 		case 6: XGearCCFx2::Skill(W, TEXT("Sk_Road"), FloorUnder(W, P0) + FVector(0.f, 0.f, 30.f), FRotator(0.f, Fd.Yaw, 0.f), bAlly, 6); break;
 		default: break;

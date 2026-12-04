@@ -97,6 +97,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> X2ShieldPool;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X2ShieldMids;
 	UPROPERTY() TObjectPtr<UStaticMesh> X2ShieldMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> X2ShieldPlate;   // Ric 2026-12-05: 前の版の外形の板（六角の目を敷く）
 	UPROPERTY() TObjectPtr<UMaterialInterface> X2ShieldMatA;
 	UPROPERTY() TObjectPtr<UMaterialInterface> X2ShieldMatF;
 	TArray<int8> X2ShieldMidTeam;

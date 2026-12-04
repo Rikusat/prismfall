@@ -166,6 +166,43 @@ def hex_shell(nring=12, nseg=72):
     return m
 
 
+# ════ ディフェンダーの六角の盾・板の形（Ric 2026-12-05: 外形は前の版の板のまま・その中に六角の目を敷く）════
+#   外形 = 前の版の板（XGearCCCombatView.cpp の Pt[6]）: 幅 3.4 m × 高さ 2.2 m（XGearCC::Alt::BarrierWM / BarrierHM）・上下の辺は幅の 0.55。
+#   原点 = 板の中心（機体の前 2.4 m・+30 cm = 置くのは UE の側）。X = 板の向き（平ら）・Y = 幅・Z = 高さ。
+#   UV0 = 目の座標（殻と同じ材 M_X2_HexShell を使う）・UV1 = (rho, phi)（rho 1 = 外形 → 縁は外形に沿って閉じる・縁で切れる目は切れたまま）。
+#   法線だけ外へ少し倒す = 面の照り（フレネル）が場所で変わる。形は平ら = 当たった点は板の面の上。
+PL_HW, PL_HH, PL_TOPK = 170.0, 110.0, 0.55
+PL_CELL = 26.0            # 目の平らな辺の間 = 約 45 cm（板の高さに 約 5 段 = 参照の密度）
+
+
+def hex_plate(nring=10, nedge=12):
+    m = Mesh()
+    pts = [(-PL_HW, 0.0), (-PL_HW * PL_TOPK, PL_HH), (PL_HW * PL_TOPK, PL_HH), (PL_HW, 0.0), (PL_HW * PL_TOPK, -PL_HH), (-PL_HW * PL_TOPK, -PL_HH)]
+    out = []
+    for k in range(6):
+        (y0, z0), (y1, z1) = pts[k], pts[(k + 1) % 6]
+        for j in range(nedge):
+            t = j / nedge
+            out.append((y0 + (y1 - y0) * t, z0 + (z1 - z0) * t))
+    nseg = len(out)
+
+    def vtx(rho, i):
+        y, z = out[i % nseg][0] * rho, out[i % nseg][1] * rho
+        return m.vert((0.0, y, z), _n((1.0, 0.55 * y / PL_HW, 0.55 * z / PL_HH)), (y / PL_CELL, z / PL_CELL), (rho, (i % nseg) / nseg), (1.0, 0.0), (0.0, rho), (0, 0, 0, 1))
+
+    rows = []
+    for j in range(nring + 1):
+        rho = (j / nring) ** 0.85
+        rows.append([vtx(rho, i) for i in range(nseg + 1)] if j > 0 else [vtx(0.0, 0)] * (nseg + 1))
+    for j in range(nring):
+        for i in range(nseg):
+            a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]
+            if j > 0:
+                m.tri(a, b, c)
+            m.tri(a, c, d)
+    return m
+
+
 # ════ ディフェンダーの波状の壁（Q）= 三角の切り子の結晶の板が並ぶ壁・継ぎ目が白く光る・上の縁がぎざぎざ ════
 #   壁の全体（節 5 枚 = 幅 14 m）を 1 つの三角の網で起こしてから、節の境で 5 つに切る = 隣の節と継ぎ目がつながる。
 #   当たりの箱 = 節 1 枚 2.8 × 1.2 × 5.0 m（XGearCC::Skill::WallNodeWM / WallThickM / WallHeightM）。見えは箱の内に収める（上の縁の山 = 5.0 m・谷 = 4.35 m まで）。
@@ -286,6 +323,23 @@ def crystal_shard(seed, nside=5, length=100.0, rad=15.0, taper=0.42):
         m.facet(ring_a[k], ring_a[k2], ring_b[k2], rng.random(), uv2f, 1.0, rng.random())
         m.facet(ring_a[k], ring_b[k2], ring_b[k], rng.random(), uv2f, 1.0, rng.random())
         m.facet(tip_b, ring_b[k], ring_b[k2], rng.random(), uv2f, 1.0, rng.random())
+    return m
+
+
+# ════ 弾の頭 = 鋭い菱形の紡錘（+X = 進む向き・頭は短く尖る・尾は長く細る・断面は横に広い菱形 = 後ろから見ても菱形）════
+def bolt_spindle():
+    m = Mesh()
+    ring = [(6.0, 9.0, 0.0), (6.0, 0.0, 5.0), (6.0, -9.0, 0.0), (6.0, 0.0, -5.0)]
+    nose, tail = (34.0, 0.0, 0.0), (-66.0, 0.0, 0.0)
+
+    def uv2f(pt):
+        return (pt[0] / 50.0, 0.5)
+
+    rn = [0.15, 0.85, 0.35, 0.65]
+    for k in range(4):
+        k2 = (k + 1) % 4
+        m.facet(tail, ring[k2], ring[k], rn[k], uv2f, 1.0, rn[k2])
+        m.facet(nose, ring[k], ring[k2], rn[k2], uv2f, 1.0, rn[k])
     return m
 
 
@@ -420,12 +474,14 @@ def build_all():
     sh, info = hex_shield()
     out["HexShield"] = sh
     out["HexShell"] = hex_shell()
+    out["HexPlate"] = hex_plate()
     for i, nd in enumerate(crystal_wall()):
         out["Wall_%d" % i] = nd
     for i in range(4):
         out["Crystal_%d" % i] = crystal_shard(101 + i * 7, nside=(5 if i % 2 == 0 else 4), rad=(15.0 if i < 2 else 22.0), taper=(0.42 if i < 2 else 0.30))
     # 弾の矢じり（X = 進む向き・先が尖り、後ろが短く切れた結晶）: 細い（パルス砲・ニードル・ダート）と太い（重砲）
     out["Bolt_0"] = crystal_shard(301, nside=4, length=100.0, rad=9.0, taper=0.46)
+    out["Bolt_2"] = bolt_spindle()
     out["Bolt_1"] = crystal_shard(307, nside=6, length=100.0, rad=17.0, taper=0.40)
     out["Ribbon"] = ribbon(32, False)
     out["RibbonX"] = ribbon(24, True)

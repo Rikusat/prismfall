@@ -34,11 +34,12 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 	if (X2ShieldLoad == 0)
 	{
 		X2ShieldMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX2/SM_X2_HexShell.SM_X2_HexShell"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		X2ShieldPlate = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX2/SM_X2_HexPlate.SM_X2_HexPlate"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		X2ShieldMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_A.M_X2_HexShell_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		X2ShieldMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_F.M_X2_HexShell_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		X2ShieldLoad = (X2ShieldMesh && X2ShieldMatA && X2ShieldMatF) ? 1 : -1;
+		X2ShieldLoad = (X2ShieldMesh && X2ShieldPlate && X2ShieldMatA && X2ShieldMatF) ? 1 : -1;
 		if (X2ShieldLoad < 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 六角の盾の資産が無い（SM_X2_HexShield %d・M_X2_HexShield_A %d・_F %d）= 前の板で出す・content の工程 30 を回す"), X2ShieldMesh ? 1 : 0, X2ShieldMatA ? 1 : 0, X2ShieldMatF ? 1 : 0); }
-		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 六角の盾の資産を読んだ（面 %d）"), X2ShieldMesh->GetNumTriangles(0)); }
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 六角の盾の資産を読んだ（板の面 %d・殻の面 %d・形 %d = 0 板 / 1 殻）"), X2ShieldPlate->GetNumTriangles(0), X2ShieldMesh->GetNumTriangles(0), XGearCCFx2::ShieldForm()); }
 	}
 	if (X2ShieldLoad < 0) { return false; }
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
@@ -89,7 +90,13 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 			S.HitSerial = MAX_uint32;
 		}
 		UMaterialInstanceDynamic* M = X2ShieldMids[S.Comp];
-		C->SetWorldLocationAndRotation(S.Loc, FRotator(0.f, S.Yaw, 0.f));
+		// Ric 2026-12-05: 外形 = 前の版の板（機体の前 BarrierAheadM・幅と高さ = BarrierWM × BarrierHM）。丸い殻（機体の中心）は比べる用
+		const bool bPlate = XGearCCFx2::ShieldForm() == 0;
+		UStaticMesh* WantMesh = bPlate ? X2ShieldPlate.Get() : X2ShieldMesh.Get();
+		if (C->GetStaticMesh() != WantMesh) { C->SetStaticMesh(WantMesh); }
+		const FRotator Rs(0.f, S.Yaw, 0.f);
+		C->SetWorldLocationAndRotation(bPlate ? S.Loc + Rs.Vector() * (XGearCC::Alt::BarrierAheadM * 100.f) : S.Loc, Rs);
+		C->SetWorldScale3D(bPlate ? FVector(1.f, XGearCC::Alt::BarrierWM / 3.4f, XGearCC::Alt::BarrierHM / 2.2f) : FVector(1.f));
 		if (M)
 		{
 			M->SetScalarParameterValue(TEXT("Open"), S.Open);
@@ -354,7 +361,8 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 	UWorld* W = GetWorld();
 	TArray<XGearCCFx2::FFieldEv> Evs;
 	XGearCCFx2::TakeFieldEvents(Evs);
-	if (!W || !XGearCCFx2::On2(W, 3) || !X2Ready()) { X2Timed.Reset(); return; }
+	if (!W || !XGearCCFx2::On2(W, 2) || !X2Ready()) { X2Timed.Reset(); return; }
+	const bool bFieldOn = XGearCCFx2::On2(W, 3);
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
 	const FLinearColor Amber(1.f, 0.74f, 0.36f, 1.f);
 	auto V3 = [](float R, float H) { return FVector(R, R, H); };
@@ -364,7 +372,49 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 		const FLinearColor Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
 		const FVector P = Ev.Pos;
 		const FString N = Ev.Name.ToString();
+		const bool bSkEv = N.StartsWith(TEXT("Sk_"));
+		if (!bSkEv && !bFieldOn) { continue; }
 		++NX2Ev;
+		if (bSkEv)
+		{
+			// 第 2 段: 技の出た瞬間のメッシュの層。範囲の在る技 = 範囲の端まで減速して広がる輪 + 端に立つ低い幕（読める = どこまで危ないか）
+			const float Rm = Ev.R > 1.f ? Ev.R : 12.f;
+			if (N == TEXT("Sk_Impact"))
+			{
+				X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P, FVector(1.5f), FVector(Rm), 0.50f, Tc, 40.f, 2.0f, 0.6f, 0.07f);
+				X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(1.5f, 3.0f), V3(Rm, 0.5f), 0.55f, Tc, 20.f, 0.5f, 0.f, 0.07f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(Rm * 0.55f), FVector(Rm), 0.90f, Tc, 36.f, 0.f, 0.f, 0.26f);
+			}
+			else if (N == TEXT("Sk_Pulse"))
+			{
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(1.f), FVector(Rm), 0.55f, Tc, 48.f, 0.f, 0.f, 0.07f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(1.f), FVector(Rm * 0.8f), 0.55f, Tc, 36.f, 0.f, 0.f, 0.19f);
+				X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(1.f, 1.6f), V3(Rm, 0.3f), 0.60f, Tc, 28.f, 0.5f, 0.f, 0.07f);
+			}
+			else if (N == TEXT("Sk_Dash"))
+			{
+				const FVector Pf = P - FVector(0.f, 0.f, 34.f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), Pf, FVector(1.2f), FVector(6.f), 0.36f, Tc, 18.f, 0.f, 0.f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), Pf, FVector(0.8f), FVector(3.6f), 0.36f, Tc, 12.f, 0.f, 0.f, 0.08f);
+			}
+			else if (N == TEXT("Sk_Fly_Up"))
+			{
+				X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.6f, 2.f), V3(0.6f, 16.f), 0.60f, Tc, 8.f, 3.5f, 0.f);
+				X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P, FVector(1.5f), FVector(7.f), 0.50f, Tc, 24.f, 1.2f, 0.6f);
+			}
+			else if (N == TEXT("Sk_Fly_Land"))
+			{
+				X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P, FVector(2.f), FVector(9.f), 0.50f, Tc, 28.f, 1.2f, 0.6f);
+				X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(2.f, 2.0f), V3(9.f, 0.3f), 0.50f, Tc, 16.f, 0.5f, 0.f);
+			}
+			else if (N == TEXT("Sk_Cloak"))
+			{
+				const FVector Pf = P - FVector(0.f, 0.f, 24.f);
+				X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), Pf, FVector(5.f), FVector(1.2f), 0.45f, Tc, 18.f, 0.f, 0.f);
+				X2Add(TEXT("Tube"), TEXT("Column_N"), Pf, V3(1.5f, 2.5f), V3(0.25f, 9.f), 0.45f, Tc, 6.f, 3.0f, 0.f);
+			}
+			continue;
+		}
 		// 柱 = Tube（半径 m・高さ m）/ 幕 = Tube（低い）/ 輪 = Ring・RingThin（半径 m）。現れる = 減速して広がる・消える = 細りながら薄れる
 		if (N == TEXT("Fd_Capture"))
 		{

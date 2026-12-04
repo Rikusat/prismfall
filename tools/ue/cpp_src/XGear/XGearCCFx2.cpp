@@ -53,6 +53,8 @@ namespace
 	FAutoConsoleVariableRef CVarOutlineGlow(TEXT("xgear.CCOutlineGlow"), GOutlineGlow, TEXT("CC 新しい輪郭線の明るさ（既定 4.5）"));
 	// 重さの確かめ（同じランの A-B-A）: 試合の時計で N 秒ごとに、命令 A と命令 B を入れ替えて流す（[CC-FX-PERF] に入れ替えた時刻）
 	int32 GFxStun2 = 0;
+	int32 GFxShieldForm = 0;
+	FAutoConsoleVariableRef CVarFxShieldForm(TEXT("xgear.CCFxShieldForm"), GFxShieldForm, TEXT("CC 素材の回: ディフェンダーのバリアの外形。0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（比べる用）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
 	int32 GFxPreAll = 1;
 	FAutoConsoleVariableRef CVarFxPreAll(TEXT("xgear.CCFxPreAll"), GFxPreAll, TEXT("CC P1 VFX: 1 = スキルと場の効果も試合の頭で先に読む（既定・初めて出す瞬間の引っかかりを無くす）/ 0 = 前（出す時に読む）"), ECVF_Default);
@@ -210,6 +212,7 @@ namespace XGearCCFx2
 int32 Set() { return GFxSet; }
 bool Neg() { return GFxNeg != 0; }
 int32 Stun2() { return GFxStun2; }
+int32 ShieldForm() { return GFxShieldForm; }
 int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0, 2) : 1; }
 float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
@@ -285,7 +288,7 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 	if ((bOwn || GFxOver != 0) && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
 	{
 		static const float K[5] = { 0.7f, 1.6f, 0.5f, 0.8f, 1.0f };
-		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 260.f, 0.05f);
+		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 260.f, On2(W, 1) ? 0.12f : 0.05f);   // 素材の回の敵役 11: 砲口の光が 1 コマで消えた → 0.12 秒（決まり 100〜180 ms）
 	}
 }
 
@@ -336,10 +339,11 @@ void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTe
 	XGearCCFeel::NearBlast(W, Pos, Kind == 1 ? 26.f : 18.f, Kind == 1 ? 0.7f : 0.5f);
 }
 
-void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot)
+void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor, int32 Slot, float RadM)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Skill);
 	if (!On(W, 2)) { return; }
+	if (GFxSet >= 5 && FieldEvQ.Num() < 64) { FFieldEv Ev; Ev.Name = FName(Name); Ev.Pos = Pos; Ev.bAlly = bAllyColor; Ev.R = RadM; FieldEvQ.Add(Ev); }   // 素材の回・第 2 段: 技の出来事もメッシュの層へ（輪・幕・柱）
 	if (SpawnAt(W, LoadS(W, 2, Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
 	if (T - LastLogSk >= 10.f)

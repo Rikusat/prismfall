@@ -338,7 +338,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector Oc = FVector(Hit.ImpactPoint) - Cs;
 						const double Bq = FVector::DotProduct(Oc, Dn), Cq = Oc.SizeSquared() - 240.0 * 240.0;
 						const double Disc = Bq * Bq - Cq;
-						if (Disc > 0.0) { const double Sq = Bq + FMath::Sqrt(Disc); if (Sq > 0.0 && Sq < 700.0) { HitPos = FVector(Hit.ImpactPoint) - Dn * Sq; } }
+						if (XGearCCFx2::ShieldForm() == 0)
+						{
+							// Ric 2026-12-05: 板の形 = 弾の道と板の面（機体の前 BarrierAheadM・法線 = 照準の向き）の交わる点
+							const FVector Fwp = FRotator(0.f, float(P->AltYaw8) * 360.f / 256.f, 0.f).Vector();
+							const double Den = FVector::DotProduct(Dn, Fwp);
+							if (FMath::Abs(Den) > 0.05) { const double Tq = FVector::DotProduct(Oc - Fwp * double(Alt::BarrierAheadM * 100.f), Fwp) / Den; if (Tq > 0.0 && Tq < 700.0) { HitPos = FVector(Hit.ImpactPoint) - Dn * Tq; } }
+						}
+						else if (Disc > 0.0) { const double Sq = Bq + FMath::Sqrt(Disc); if (Sq > 0.0 && Sq < 700.0) { HitPos = FVector(Hit.ImpactPoint) - Dn * Sq; } }
 						HitN = -Dn;
 						XGearCCFx2::ShieldHit(W, P, HitPos);
 					}
@@ -903,6 +910,15 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const float Ke = 1.f - FMath::Square(1.f - K);
 				const float Rr = Fx.R * 100.f * Ke;
 				const FVector Ct = Fx.Pos - FVector(0.f, 0.f, 30.f);
+				if (bX2Sk)
+				{
+					// 素材の回・第 2 段: 索敵の波 = 範囲まで減速して広がるメッシュの輪 2 本（前 = 欠けた白い線の輪が 1 コマ）
+					const uint64 Kq = (uint64(0x53) << 56) | (uint64(&Fx - SkillFx.GetData()) << 4);
+					const FLinearColor Tq(Tc.R, Tc.G, Tc.B, 1.f);
+					X2Draw(Kq | 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f)), Tq, 72.f, 0.f, FMath::Square(1.f - K), 0.f);
+					X2Draw(Kq | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr * 0.72f, 40.f) / 100.f)), Tq, 48.f, 0.f, 0.6f * FMath::Square(1.f - K), 0.f);
+					continue;
+				}
 				FLinearColor Cr = FLinearColor(Tc.R * 0.5f + 0.5f, Tc.G * 0.5f + 0.5f, Tc.B * 0.5f + 0.5f, 1.f) * (7.f * (1.f - K));
 				Cr.A = 0.75f * (1.f - K);
 				FVector Pv = Ct + FVector(Rr, 0.f, 0.f);

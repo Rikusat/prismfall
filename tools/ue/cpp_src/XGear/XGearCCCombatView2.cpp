@@ -68,7 +68,7 @@ void AXGearCCCombatView::AddHullGlow(const AXGearCCPawn* Victim, const FVector& 
 	static const float Dur[3] = { 0.12f, 0.15f, 0.24f }, Rad[3] = { 60.f, 95.f, 150.f };   // r1: 12 m 先で「機体は光も変わらない」→ 広く・少し長く（230 は機体じゅうを白く覆った = r2 の下見 cu）
 	const int32 Wt = FMath::Clamp(Weight, 0, 2);
 	FGlow Gl;
-	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt]; Gl.Rad = Rad[Wt];
+	Gl.Comp = Gi; Gl.P = Victim; Gl.HitLocal = Bt.InverseTransformPosition(HitW); Gl.Dur = Dur[Wt] * (XGearCCFx2::On2(W, 1) ? 0.62f : 1.f); Gl.Rad = Rad[Wt];   // 素材の回の敵役 5: 白い光が遅く長い（0.24 秒）→ 0.15 秒（決まり 80〜150 ms）
 	// 色 = 白熱 → 暖かい白（チームの色にしない: 前の版で「撃った側の色で光らせる」と敵味方を取り違えた = docs/92 §6.6）
 	Gm->SetVectorParameterValue(TEXT("Col"), FLinearColor(1.f, 0.90f, 0.82f));   // 暖かい白（前の 1.0 / 0.80 / 0.55 は青い機体の上でクリーム色に見えた）
 	Gm->SetScalarParameterValue(TEXT("Rad"), Gl.Rad * (XGearCCFx2::On2(W, 1) ? 1.15f : 1.f));

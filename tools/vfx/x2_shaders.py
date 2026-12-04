@@ -380,11 +380,11 @@ BOLT = (
     " float3 n = normalize(N);"
     " float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 1.6);"
-    " float seam = 1.0 - smoothstep(0.4, 1.4, d);"
+    " float seam = 1.0 - smoothstep(0.22, 0.80, d);"
     " float hot = 0.0 * ndv;"                                      # カメラへ真っすぐ向いた面だけ白熱が透ける（r2: 全体が白い塊に見えた）
-    " float3 col = lerp(sat * GB * (0.8 + 0.7 * rnd), " + WHITE + " * GC, saturate(hot + seam * 0.80));"
+    " float3 col = lerp(sat * GB * (0.45 + 1.0 * rnd), " + WHITE + " * GC, saturate(hot + seam * 0.85));"
     " col = col + sat * (1.8 * fres);"
-    " float al = saturate(0.62 + 0.30 * fres + seam * 0.4);"
+    " float al = saturate(0.86 + 0.14 * fres + seam * 0.4);"
     " return float4(col, al);"
 )
 # ---- 弾の尾（SM_X2_RibbonX = 十字に組んだ帯・どの向きからも見える・メッシュの粒）: 先が太く後ろへ細る・筋の雑音が後ろへ流れる
@@ -431,14 +431,14 @@ MATS.update({
     # スキルの出た瞬間のコマ送り（昼の露出で白へ抜けない濃さ = 前の回の BurstS と同じ上限 1.7）
     "FbBurstS": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=2.8, GC=5.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle", cap=1.7),
     # 弾の姿（メッシュの粒）
-    "Bolt": dict(code=sub(BOLT, GB=3.2, GC=9.0), inputs=["UV", "UV1", "N", "V", "Team"], team=True, usage="particle", nf=(60.0, 140.0)),
+    "Bolt": dict(code=sub(BOLT, GB=2.6, GC=7.0), inputs=["UV", "UV1", "N", "V", "Team"], team=True, usage="particle", nf=(60.0, 140.0)),
     "Trail": dict(code=sub(TRAIL, GB=3.0, GC=8.0, TLEN=1.6), inputs=["UV", "UV1", "Tm", "Team"], tex=["Noise"], team=True, usage="particle", nf=(60.0, 140.0)),
     "Glint": dict(code=sub(GLINT, SATC=TEAMSAT, GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Team", "Lin", "Tm"], tex=["Glint"], team=True, seed="world", usage="particle", cap=1.3, nf=(350.0, 450.0)),
     "GlintG": dict(code=sub(GLINT, SATC=v3(1.0, 0.74, 0.36), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0)),
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v16"
+VER = "x2-v17"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
