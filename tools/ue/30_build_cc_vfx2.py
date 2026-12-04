@@ -155,7 +155,19 @@ def make_fx(key, d, team):
     lin = mpc_scalar(m, "Lin", -1500, 560)
     tt = ex(m, unreal.MaterialExpressionTime, -1500, 680)
     cu = custom(m, XS["PRELUDE"] + " " + d["code"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, ["UV", "Rt", "Sd", "Team", "Lin", "Tm"], -1100, 100, f"X1{key}")
-    link(tc, "", cu, "UV", name); link(rt, "", cu, "Rt", name); link(sd, "", cu, "Sd", name); link(tm, "", cu, "Team", name); link(lin, "", cu, "Lin", name); link(tt, "", cu, "Tm", name)
+    uvn = tc
+    if d.get("acap"):
+        # 見かけの大きさの上限（締め・ゲーム全体の敵役の 2 番）: acap（cm）より近い粒は、UV を中心から広げて形を小さく描く = 近くで「大きい星の札」にならない
+        pd2 = ex(m, unreal.MaterialExpressionPixelDepth, -2100, -260)
+        kd = ex(m, unreal.MaterialExpressionConstant, -2100, -180); kd.set_editor_property("r", float(d["acap"]))
+        dv = ex(m, unreal.MaterialExpressionDivide, -1950, -260); link(kd, "", dv, "A", name); link(pd2, "", dv, "B", name)
+        one = ex(m, unreal.MaterialExpressionConstant, -1950, -160); one.set_editor_property("r", 1.0)
+        mx = ex(m, unreal.MaterialExpressionMax, -1800, -260); link(dv, "", mx, "A", name); link(one, "", mx, "B", name)
+        half = ex(m, unreal.MaterialExpressionConstant, -1800, -120); half.set_editor_property("r", 0.5)
+        su = ex(m, unreal.MaterialExpressionSubtract, -1650, -160); link(tc, "", su, "A", name); link(half, "", su, "B", name)
+        mu = ex(m, unreal.MaterialExpressionMultiply, -1500, -160); link(su, "", mu, "A", name); link(mx, "", mu, "B", name)
+        uvn = ex(m, unreal.MaterialExpressionAdd, -1350, -160); link(mu, "", uvn, "A", name); link(half, "", uvn, "B", name)
+    link(uvn, "", cu, "UV", name); link(rt, "", cu, "Rt", name); link(sd, "", cu, "Sd", name); link(tm, "", cu, "Team", name); link(lin, "", cu, "Lin", name); link(tt, "", cu, "Tm", name)
     rgb = mask(m, cu, True, -700, 40, name)
     if d.get("cap"):
         # 色みを保つ上限: いちばん明るい成分を cap に収める（色の比はそのまま）= 露出の補正の後も白へ抜けない（第 2 段・昼の撮影で赤が薄桃・青が白に見えた）

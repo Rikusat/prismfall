@@ -33,6 +33,10 @@ LOOKS = {
     "s3": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",        # 第 3 段（場）
     "s3old": "xgear.CCFxSet 2|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",     # 第 3 段の「前」= 第 2 段まで（場の効果なし）
     "s3neg": "xgear.CCFxSet 3|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
+    # 締め（ゲーム全体の敵役の 1 番）: コアを染める灯（L-B の灯・状態の色で床と壁を染める）の強さを振る。LBParam は残る = どの版にも値を書く
+    "s3d0": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=2.5",
+    "s3d1": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=1.0",
+    "s3d2": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.LBParam CoreLightK=0.4",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
 }
 D = "xgear.CCVfxDo "
@@ -120,6 +124,9 @@ SETS["fd"] = [("ca", "xgear.CCCoreNeutSec 1|xgear.CCCoreCapSec 2.5|xgear.CCRigCa
               ("br", "xgear.CCBridgeSec 3|xgear.CCRigBridge 1", 0.30, "xgear.CCRigCapShow 0|xgear.CCRigBridge 2|" + D + "me:169.56:-118.73:145", 34, 14, "90", 12),
               ("mo", "xgear.CCRigCapShow 0", 0.50, CORE, 8, 30, "300", 12)]
 SETS["fdp"] = [("ps", D + "probe:=Fd_Score", 0.03, "", 8, 8, "90", 30), ("pl", D + "probe:=Fd_Lead", 0.03, "", 10, 8, "90", 30), ("pb", D + "probe:=Fd_Bridge_Land", 0.03, "", 10, 12, "90", 30)]   # 場の効果を自機の前の床で単独に出す（大きさの確かめ）
+# 締め: 夜・コアの広場の中（中心から 36 m）で、相手がコアを取った後の床と壁の色（染める灯の強さを振る確かめ）
+SETS["dy"] = [("dn", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 2", 3.0, "xgear.CCRigCapShow 0|" + D + "me:-7.5:-36:90:-1.4", 3, 30, "300", 12),
+              ("dm", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 2", 3.0, "xgear.CCRigCapShow 0|" + D + "me:-7.5:-36:270:-1.4", 3, 30, "300", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

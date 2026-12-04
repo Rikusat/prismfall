@@ -1,4 +1,5 @@
 #include "XGearCCBoardView.h"
+#include "XGearCCFx2.h"
 #include "XGearCCCfg.h"
 #include "XGearCCBoard.h"
 #include "XGearGTProbe.h"
@@ -531,6 +532,13 @@ FLinearColor AXGearCCBoardView::CoreColor() const
 	// C-2: 下見の cvar だけ。C-3 で CoreState から決める
 	return (GXGearCCCoreOwner == 0 || GXGearCCCoreOwner == 1) ? TeamColor(GXGearCCCoreOwner) : Neutral;
 }
+
+// 締め（P1 VFX・ゲーム全体の敵役の 1 番）: 夜、コアを染める灯が広場の床と壁を持ち主の色 1 色で塗り、同じ色の効果が沈む → 夜の倍率にもう 1 つ掛ける口。
+//   第 3 段の効果が入っている時（xgear.CCFxSet 3）だけ効く = xgear.CCFxSet 2 以下は前のまま。結晶そのものの色・床の線・輪は変えない
+static float GXGearCCFxDyeNightK = 1.0f;
+static FAutoConsoleVariableRef CVarXGearCCFxDyeNightK(TEXT("xgear.CCFxDyeNightK"), GXGearCCFxDyeNightK,
+	TEXT("CC 夜のコアを染める灯の倍率（P1 VFX の締め）: 1 = 前のまま（夜の倍率 0.45 だけ）/ 0.16 = 床と壁の染まりを弱く（結晶の色と床の線は同じ）。xgear.CCFxSet 3 の時だけ効く"), ECVF_Default);
+static float XGearCCDyeNightK(UWorld* W) { return XGearCCFx2::On(W, 3) ? FMath::Clamp(GXGearCCFxDyeNightK, 0.f, 4.f) : 1.f; }
 
 float AXGearCCBoardView::CoreCd() const { return (GXGearCCCoreCd > 0.f) ? GXGearCCCoreCd : CoreLightLm; }
 
@@ -2747,7 +2755,7 @@ void AXGearCCBoardView::ApplyNight(float N)
 	// 🔴 コアを染める灯・結晶の根の灯（L-B・前から在る影なしの点光）= 夜は周りが暗い分、同じ強さだと床と結晶が状態の色に染まり切る（night_hudN: 赤がコアを持つと広場が濃いピンク）
 	//    → 夜だけ強さを掛ける（基 = ApplyKitLook が配った値 = 建てた値 × 倍率）。色は前のまま（状態の色）
 	{
-		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
+		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK) * XGearCCDyeNightK(GetWorld()), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
 		const float CoreK = XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK), RootK = XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK);
 		for (TActorIterator<APointLight> It(W); It; ++It)
 		{
@@ -3099,7 +3107,7 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	int32 NLamp = 0, NLampOn = 0;
 	if (N > 0.f || NightApplied > 0.f || bNightDirty)
 	{
-		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
+		const float CoreNK = FMath::Lerp(1.f, Pv(TEXT("NgCoreLightK"), NG::CoreLightK) * XGearCCDyeNightK(GetWorld()), N), RootNK = FMath::Lerp(1.f, Pv(TEXT("NgRootLightK"), NG::RootLightK), N);
 		const float CoreK = XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK), RootK = XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK);
 		for (TActorIterator<APointLight> It(W); It; ++It)
 		{

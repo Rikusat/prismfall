@@ -350,12 +350,12 @@ MATS = {
     "TongueS":  dict(code=sub(TONGUE, RIBS=2.0, GB=2.8, GC=8.0), team=True, seed="none", cap=1.7, nf=(350.0, 450.0)),   # 縦に立つ結晶の刃（速度に沿う板 = どの向きからも見える）
     # 第 3 段（場）: チームの色の濃い版（上限 1.3 = 夕方・桃色の結晶の前でも赤が赤に残る。第 2 段の材〔上限 1.7〕は変えない）
     "TongueF":  dict(code=sub(TONGUE, RIBS=2.0, GB=2.6, GC=6.0), team=True, seed="none", cap=1.3, nf=(350.0, 450.0)),
-    "BurstF":   dict(code=sub(BURST, NGON=6.0, SPK=9.0, CORE=0.11, SPW=0.10, GB=2.6, GC=7.0, DK=0.20, HOL=0.0, BOP=0.92), team=True, seed="world", cap=1.3),
+    "BurstF":   dict(code=sub(BURST, NGON=6.0, SPK=9.0, CORE=0.11, SPW=0.10, GB=2.6, GC=7.0, DK=0.20, HOL=0.0, BOP=0.92), team=True, seed="world", cap=1.3, acap=3000.0),
     "RingF":    dict(code=sub(RING, NGON=14.0, THICK=0.07, GB=2.8, GC=7.0), team=True, seed="world", cap=1.3, nf=(500.0, 700.0)),
     # 第 3 段（場）: 中立の琥珀（場の光に青と赤を使わない = docs/96 §1-4）
     "TongueG":  dict(code=sub(TONGUE.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), RIBS=2.0, GB=2.6, GC=7.0), team=False, seed="none", cap=1.6, nf=(350.0, 450.0)),
     "RingG":    dict(code=sub(RING.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), NGON=14.0, THICK=0.055, GB=2.8, GC=8.0), team=False, seed="world", cap=1.6, nf=(500.0, 700.0)),
-    "BurstG":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), NGON=4.0, SPK=4.0, CORE=0.20, SPW=0.12, GB=2.6, GC=7.0, DK=0.30, HOL=0.0, BOP=0.80), team=False, seed="world", cap=1.6),
+    "BurstG":   dict(code=sub(BURST.replace("F.sat(Team)", "float3(1.0, 0.74, 0.36)"), NGON=4.0, SPK=4.0, CORE=0.20, SPW=0.12, GB=2.6, GC=7.0, DK=0.30, HOL=0.0, BOP=0.80), team=False, seed="world", cap=1.6, acap=2000.0),
     "RingT":    dict(code=sub(RING, NGON=14.0, THICK=0.055, GB=3.0, GC=9.0), team=True, seed="world", cap=1.7, nf=(500.0, 700.0)),   # 細い輪（区画・衝撃の範囲の端）= 内側を塗らない
     "RingS":    dict(code=sub(RING, NGON=12.0, THICK=0.20, GB=2.8, GC=8.0), team=True, seed="world", cap=1.7, nf=(300.0, 500.0)),
     # 面の光の跡（素材の色）
@@ -383,4 +383,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v24"
+VER = "x1-v25"
