@@ -31,12 +31,13 @@
   - 第 3 段の土台はもう入っている（`xgear.CCFxSet 3` の時だけ動く）: `XGearCCCombatView4.cpp`（`TickFx4`）・`XGearCCFx2::Field`・表 `Fd_*`（12 個）・琥珀の中立の材（TongueG・RingG・BurstG）・決着の見せ場の間 `xgear.CCEndHoldSec`（既定 2.2・手元の導線だけ）・リグ `xgear.CCVfxDo me:<x>:<y>:<向き>[:<z>]`・確かめの口 `xgear.CCFxFieldTest`・場面の組 `run_s1.py --set fd`（版 s3 / s3old / s3neg）・頁 `crit_prep.py --pages s3`。🔴 まだ 1 度も撮っていない（自機を置く座標 `me:-7.5:-62:90:-1.4` に床が在るか・`xgear.CCBridge 2` がリグで効くかは未確認）。
   - 出来事: C: が満杯になった（撮影のたびに `Saved/Screenshots/XGearAuto/_archive` が 約 0.8 GB 増える）。Ric の許可（2026-12-04）で 2026-11-30 までの 37.5 GB を消した。空き 39 GB。
 
+- [S2-2] 2026-12-04 10:25: **第 2 段を閉じた**（報告 = `REPORT_vfx_s2.md`・最後のビルド = v2_build16・既定 `xgear.CCFxSet 2`）。批評 5 ラウンド（今 = 3.81 / 4.12 / 4.62 / 4.19 / 4.06・r4 と r5 が小さい回）+ 敵役 1 人（1 手を入れて比べで残した）。ゲート全部 ✅（同じ種・導線 43 / 43・形 A・出荷・盤面 B 最小 87.0 fps・網の道具・UI の部品）。重さ = 第 1 段から フレーム +0.29 ms（2 本の平均）。
+
 ## 次の手
 
-1. 第 2 段 r5 の点を開く（`crit_score.py --round s2r5`）→ `controls.md` に書く。r5 も小さい回なら（r4 と 2 回続き）理由を書いて第 2 段を閉じる。伸びていれば r6。
-2. 第 2 段の締め: 敵役 1 人（「なぜ安く見えるか」・直しは同じ形の比べで前より良い時だけ残す）→ ゲート（`gate_p3a.sh det|flow|forma|ship <tag>`・盤面 B `gate_job.sh cck 1 <name>`・網の道具・UI のはみ出し）→ 重さ（`p_fx.sh`・順を逆にした 2 本）→ 形 A でスキルの当たりの知らせ（`xgear.CCSkillHitMsg 1 / 0`）の証拠 → 既定を `xgear.CCFxSet 2` へ → `REPORT_vfx_s2.md` → この STATE に境の記録 → コミット。
-3. 第 3 段: `--set fd` を 1 度撮って場面を直す → 基準 `CRITERIA_s3.md`（場: 制圧の光・得点の合図・橋・復帰と出撃・決着・場の息づかい・4 つの空で読める・場の光に青と赤を使わない）→ 批評 3 ラウンド以上 → 敵役 → 網の監査（View4・GameMode の決着の間）→ ゲート → 既定 `xgear.CCFxSet 3`。本物の道の証人 = 導線のゲートのログの `[CC-FX2] 場の効果` の行（制圧した・得点の節目・復帰・出撃・決着・橋）。
-4. 締め: ゲーム全体の敵対レビュー（撃ち合いの場面を合わせた枚）・重さの測り直し・持ち越しの確かめ（壁の波紋の再確認・4 つの空の読みやすさ・pak に VFX2 が入っているか・設定の「画面の揺れ」の行の UI のはみ出し）・HANDOFF / RUNBOOK の行 → `REPORT_vfx_final.md`（ブランチ = main）。
+1. 第 3 段（場）: 土台はもう入っている（`TickFx4`・`Fd_*`・`xgear.CCFxSet 3` の時だけ動く）。まず `run_s1.py <out> --looks s3 --set fd --dist 12 --fixed 120 --hud 1` を 1 度撮って、場面（自機の置き場 `me:`・制圧のリグ・橋の口）が写るかを見て直す。
+2. 基準 = `CRITERIA_s3.md`（固定済み・G1〜G8）。版 = 今 `s3` / 前 `s3old`（= 第 2 段まで）/ 陰性 `s3neg`。頁 = `crit_prep.py --pages s3`。批評 3 ラウンド以上 → 敵役 → 網の監査（`XGearCCCombatView4.cpp`・GameMode の決着の間 `xgear.CCEndHoldSec`）→ ゲート → 重さ（FxSet 2 ↔ 3）→ 既定 `xgear.CCFxSet 3` → `REPORT_vfx_s3.md`。本物の道の証人 = 導線・形 A のログの `[CC-FX2] 場の効果` の行。
+3. 締め: ゲーム全体の敵対レビュー・重さの測り直し・持ち越しの確かめ（UI の画面の段のはみ出し・壁の波紋・4 つの空・pak）・HANDOFF / RUNBOOK の行 → `REPORT_vfx_final.md`（ブランチ = main）。
 
 ## 口の名前（決めた物・作ったら ✅ を付ける）
 
