@@ -7,4 +7,4 @@ N="$1"; shift
 rm -f "$S/$N.done"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py "$@" > "$S/$N.txt" 2>&1
 rc=$?
-echo "rc=$rc $(date +%H:%M:%S) 🔴=$(grep -a -c '🔴' "$S/$N.txt") PyErr=$(grep -a -c 'LogPython: Error' "$S/$N.txt")" > "$S/$N.done"
+echo "rc=$rc $(date +%H:%M:%S) 🔴=$(grep -a -c '🔴' "$S/$N.txt") PyErr=$(grep -a -c 'LogPython: Error' "$S/$N.txt") X2MatErr=$(grep -a 'Failed to compile Material' /c/UE/XGear5/Saved/Logs/XGear5.log 2>/dev/null | grep -a -c 'M_X2_')" > "$S/$N.done"

@@ -602,7 +602,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector Cf0 = P->GetActorLocation() - FVector(0.f, 0.f, 30.f);
 						FVector Pr = Cf0 + FVector(160.f, 0.f, 0.f);
 						const bool bRingOk = SkGate(P), bPlusOk = SkGate(A);   // 🔴 B-2: 敵の出し手の輪・敵の相手の「＋」は見通しの門の内
-						for (int32 k = 1; bRingOk && k <= 24; ++k)
+						if (bX2Sk && bRingOk) { X2Draw((uint64(GetTypeHash(P)) << 8) | 3, TEXT("Ring"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Cf0 - FVector(0.f, 0.f, 6.f), FVector(1.9f)), FLinearColor(0.10f, 1.f, 0.32f, 1.f), 12.f, 0.6f, 1.f, 0.7f); }
+						for (int32 k = 1; !bX2Sk && bRingOk && k <= 24; ++k)
 						{
 							const float Ang = 6.2831853f * float(k) / 24.f;
 							const FVector Cu = Cf0 + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 160.f;

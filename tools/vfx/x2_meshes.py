@@ -433,6 +433,7 @@ def build_all():
     out["Cone"] = tube(48, 6, 0.55)
     out["Ring"] = ring(64, 0.72, 3)
     out["RingThin"] = ring(64, 0.93, 2)
+    out["Disc"] = ring(64, 0.10, 8)
     dm, info2 = hex_dome()
     out["HexDome"] = dm
     return out

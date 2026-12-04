@@ -163,6 +163,9 @@ SETS["shape"] = [("ws", "xgear.CCFxOver 0", 1.2, D + "wall:24:14", 2, 30, "90", 
                  ("sf", D + "foeskill:alt:1:3.0", 1.2, "", 2, 30, "90", 7), ("sg", D + "foeskill:alt:1:3.0", 1.2, "", 2, 30, "300", 7)]
 # 素材の回・最初の確かめ: ディフェンダーの 2 つ + 戦いの芯の主な場面（重砲 → 機体 / 連射 → 機体 / 重砲 → 床 / 撃破 / 近く）
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
+# 素材の回・第 2 段と第 3 段の最初の確かめ（m2a = ディフェンダー + スキル / m3a = 場）
+SETS["m2a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx")] + [sc for sc in SETS["sk"] if sc[0] in ("af", "de", "df", "sq", "se", "sf", "sa", "oe", "of")]
+SETS["m3a"] = [sc for sc in SETS["fd"] if sc[0] in ("ca", "cr", "sc", "ld", "ea", "rs", "br", "mo")]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

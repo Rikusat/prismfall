@@ -196,7 +196,7 @@ CRYSTAL = (
     " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
     " float gl = pow(saturate(abs(dot(n, L))), 6.0);"
     " float t = saturate(Rt);"
-    " float hot = 1.0 - F.eo(t / 0.35, Lin);"            # 割れた直後は白熱
+    " float hot = 1.0 - F.eo(t / 0.50, Lin);"            # 割れた直後は白熱
     " float3 col = sat * (0.9 + 1.2 * rnd + 1.8 * gl + 1.2 * fres) + " + WHITE + " * (1.4 * gl);"
     " col = lerp(col, lerp(sat * GB, " + WHITE + " * GC, 0.55), seam);"
     " col = lerp(col, " + WHITE + " * GC, hot * 0.6);"
@@ -217,7 +217,7 @@ FB_BURST = (
     " float3 sat = SATC;"
     # 3 段: 暗い縁（明るい背景の前でも輪郭が残る）→ チームの色の面（軸へ向かって明るい・片側が暗い）→ 白熱の芯（根元だけ）
     " float3 col = lerp(sat * 0.42, sat * GB * (0.50 + 0.80 * a.g), smoothstep(0.08, 0.30, a.g));"
-    " col = lerp(col, lerp(sat * GB * 1.6, " + WHITE + " * GC, 0.75), smoothstep(0.20, 0.80, a.r));"
+    " col = lerp(col, lerp(sat * GB * 1.6, " + WHITE + " * GC, 0.60), smoothstep(0.25, 0.85, a.r));"
     " col = lerp(col, lerp(sat * GB * 2.0, " + WHITE + " * GC, 0.6), saturate(a.b * 1.6));"
     # 面は透かす（r2: 1 色の不透明な切り抜きに見えた）= 縁の暗い線は濃く・面は半透明で軸と白熱の所だけ濃い
     " float rimk = 1.0 - smoothstep(0.06, 0.20, a.g);"
@@ -299,7 +299,7 @@ BEAM = (
 )
 BEAM_WPO = (
     "float3 ax = normalize(Ox);"
-    " float3 side = normalize(cross(ax, normalize(V)));"
+    " float3 side = normalize(cross(ax, normalize(Cp - Wp)));"
     " float u = Lp.x / 100.0;"
     " float3 off = side * (Lp.y * length(Oy)) - Oy * Lp.y;"          # 元の幅の向きを消して、カメラへ向く幅へ
     " off = off + float3(0.0, 0.0, 1.0) * (sin(u * 3.14159265) * P3);"
@@ -314,20 +314,22 @@ CURTAIN = (
     " float rim = 1.0 - smoothstep(0.0, 0.07, h);"
     " float dash = step(0.5, frac(a * P0 * 2.0 + Tm * P1));"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float al = saturate(base * (0.22 + 0.78 * streak) * 0.75 + rim * (0.55 + 0.45 * dash)) * Col.a * P2 * (0.45 + 0.55 * ndv);"
-    " float3 col = lerp(Col.rgb * (1.2 + 1.3 * streak), " + WHITE + " * 3.0, rim * 0.5);"
+    " float al = saturate(base * (0.35 + 0.85 * streak) * 1.15 + rim * (0.70 + 0.30 * dash)) * Col.a * P2 * (0.55 + 0.45 * ndv);"
+    " float3 col = lerp(Col.rgb * (1.6 + 1.4 * streak), " + WHITE + " * 3.2, rim * 0.5);"
     " return float4(col, al);"
 )
 # ---- 床の輪（SM_X2_Ring / RingThin・UV = 周り, 内 0 → 外 1）: P0 = 周りの山形の数 / P1 = 山形の流れる速さ（+ = 外へ・− = 内へ）/ P2 = 濃さ / P3 = 山形の濃さ 0〜1
 FLOOR_RING = (
     "float a = UV.x; float r = UV.y;"
-    " float f = frac(r * 2.2 - Tm * P1 + abs(frac(a * P0) - 0.5) * 1.5);"
-    " float arrow = smoothstep(0.50, 0.62, f) * (1.0 - smoothstep(0.82, 0.94, f));"
-    " float outer = 1.0 - smoothstep(0.0, 0.10, 1.0 - r);"
-    " float inner = (1.0 - smoothstep(0.0, 0.05, r)) * 0.5;"
+    " float f = frac(r * RADK - Tm * P1 + abs(frac(a * P0) - 0.5) * 1.5);"
+    " float arrow = smoothstep(0.45, 0.58, f) * (1.0 - smoothstep(0.80, 0.94, f));"
+    " float outer = 1.0 - smoothstep(0.0, 0.22, 1.0 - r);"
+    " float outc = 1.0 - smoothstep(0.0, 0.07, 1.0 - r);"
+    " float inner = (1.0 - smoothstep(0.0, 0.06, r)) * INK;"
     " float n = Texture2DSample(Noise, NoiseSampler, float2(a * P0 * 0.5, r * 0.6 + Tm * 0.07)).r;"
-    " float al = saturate(arrow * P3 * (0.25 + 0.45 * r) * (0.6 + 0.6 * n) + outer * 0.90 + inner) * Col.a * P2;"
-    " float3 col = lerp(Col.rgb * (1.3 + 0.9 * n), " + WHITE + " * 3.0, outer * 0.45);"
+    " float fill = FILL * (0.35 + 0.65 * r * r);"
+    " float al = saturate(fill + arrow * P3 * (0.35 + 0.45 * r) * (0.7 + 0.5 * n) + outer * OUTK + inner) * Col.a * P2;"
+    " float3 col = lerp(Col.rgb * (1.5 + 0.9 * n + 1.2 * arrow * P3), " + WHITE + " * 3.2, outc * 0.6 * OUTK);"
     " return float4(col, al);"
 )
 # ---- 道（SM_X2_Ribbon を床に寝かせる・カメラへ向けない）: P0 = 長さ cm / P1 = 山形の流れる速さ / P2 = 濃さ / P3 = 未使用
@@ -335,10 +337,10 @@ ROAD = (
     "float u = UV.x * max(P0, 100.0) / 400.0; float v = abs(UV.y - 0.5) * 2.0;"
     " float f = frac(u - Tm * P1 - v * 0.45);"
     " float band = smoothstep(0.0, 0.08, f) * (1.0 - smoothstep(0.30, 0.42, f));"
-    " float edge = smoothstep(0.86, 0.93, v) * (1.0 - smoothstep(0.985, 1.0, v));"
+    " float edge = smoothstep(0.80, 0.90, v) * (1.0 - smoothstep(0.985, 1.0, v));"
     " float n = Texture2DSample(Noise, NoiseSampler, float2(u * 0.5 - Tm * 0.6, UV.y)).b;"
     " float ends = saturate(UV.x / 0.03) * saturate((1.0 - UV.x) / 0.03);"
-    " float al = saturate(band * (0.30 + 0.30 * n) * (1.0 - v * 0.6) + edge * 0.85 + n * 0.10) * ends * Col.a * P2;"
+    " float al = saturate(0.10 + band * (0.50 + 0.30 * n) * (1.0 - v * 0.5) + edge * 0.90 + n * 0.12) * ends * Col.a * P2;"
     " float3 col = lerp(Col.rgb * (1.3 + n), " + WHITE + " * 3.0, edge * 0.45);"
     " return float4(col, al);"
 )
@@ -350,7 +352,7 @@ COLUMN = (
     " float ndv = abs(dot(normalize(N), normalize(V)));"
     " float body = lerp(pow(ndv, 1.5), pow(1.0 - ndv, 1.5), P3);"
     " float fade = (1.0 - smoothstep(0.55, 1.0, h)) * smoothstep(0.0, 0.03, h);"
-    " float al = saturate(body * (0.35 + 0.65 * n) + n2 * 0.15) * fade * Col.a * P2;"
+    " float al = saturate(body * (0.60 + 0.65 * n) + n2 * 0.20) * fade * Col.a * P2;"
     " float3 col = lerp(Col.rgb * (1.2 + 1.5 * n), " + WHITE + " * 3.4, saturate(body * n * 0.9));"
     " return float4(col, al);"
 )
@@ -377,8 +379,8 @@ BOLT = (
     " float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 1.6);"
     " float seam = 1.0 - smoothstep(0.4, 1.4, d);"
-    " float hot = pow(ndv, 6.0);"                                      # カメラへ真っすぐ向いた面だけ白熱が透ける（r2: 全体が白い塊に見えた）
-    " float3 col = lerp(sat * GB * (0.8 + 0.7 * rnd), " + WHITE + " * GC, saturate(hot * 0.45 + seam * 0.75));"
+    " float hot = 0.0 * ndv;"                                      # カメラへ真っすぐ向いた面だけ白熱が透ける（r2: 全体が白い塊に見えた）
+    " float3 col = lerp(sat * GB * (0.8 + 0.7 * rnd), " + WHITE + " * GC, saturate(hot + seam * 0.80));"
     " col = col + sat * (1.8 * fres);"
     " float al = saturate(0.62 + 0.30 * fres + seam * 0.4);"
     " return float4(col, al);"
@@ -417,9 +419,10 @@ GLINT = (
 COLP = {"Col": (1.0, 1.0, 1.0, 1.0)}
 P4 = {"P0": 1.0, "P1": 0.0, "P2": 1.0, "P3": 0.0}
 MATS.update({
-    "Beam": dict(code=BEAM, inputs=["UV", "Tm"], tex=["Noise", "Arc"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "V"], team=False, usage="mesh", nf=(60.0, 140.0)),
+    "Beam": dict(code=BEAM, inputs=["UV", "Tm"], tex=["Noise", "Arc"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "Curtain": dict(code=CURTAIN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
-    "FloorRing": dict(code=FLOOR_RING, inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "FloorDisc": dict(code=sub(FLOOR_RING, RADK=7.0, FILL=0.10, OUTK=0.0, INK=0.0), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "FloorRing": dict(code=sub(FLOOR_RING, RADK=2.2, FILL=0.16, OUTK=0.80, INK=0.6), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Road": dict(code=ROAD, inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
     "CrystalS": dict(code=CRYSTAL_S, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 160.0)),
@@ -433,11 +436,11 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v11"
+VER = "x2-v13"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
-          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4"}
+          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4"}
 
 
 def check():

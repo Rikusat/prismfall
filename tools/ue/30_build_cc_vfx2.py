@@ -474,7 +474,7 @@ def x2_input(m, nm, x, y, d, team, name):
         link(c, "", tr, "", name)
         return tr
     cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
-           "Ts": unreal.MaterialExpressionTwoSidedSign, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
+           "Ts": unreal.MaterialExpressionTwoSidedSign, "Cp": unreal.MaterialExpressionCameraPositionWS, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
     if cls is None:
         raise RuntimeError(f"🔴 {name}: 知らない入力 {nm}")
     return ex(m, cls, x, y)
