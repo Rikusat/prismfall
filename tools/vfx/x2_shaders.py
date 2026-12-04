@@ -146,10 +146,10 @@ CRYSTAL_WALL = (
     " float px = max(Pd * 0.0019, 1.1);"                 # 遠くでも継ぎ目が 1 画素を切らない太さ cm
     " float capk = step(abs(kind - 0.25), 0.1);"         # 節の境の面 = 継ぎ目を出さない
     " float seamk = step(0.7, kind);"                 # 継ぎ目の線 = 前の面と峰だけ（後ろの面と節の境の面は面だけ = どちらから見ても線は 1 組）
-    " float seam = (1.0 - smoothstep(px * 0.9, px * 2.2, d)) * seamk;"
-    " float halo = (1.0 - smoothstep(px * 2.0, px * 8.0 + 6.0, d)) * seamk;"
+    " float seam = (1.0 - smoothstep(px * 1.4, px * 3.4, d)) * seamk;"
+    " float halo = (1.0 - smoothstep(px * 3.0, px * 12.0 + 9.0, d)) * seamk;"
     " float vd = min(max(UV.x, UV.y), min(max(UV.y, UV1.x), max(UV.x, UV1.x)));"
-    " float star = (1.0 - smoothstep(px * 1.5, px * 7.0 + 5.0, vd)) * seamk;"
+    " float star = (1.0 - smoothstep(px * 2.5, px * 11.0 + 8.0, vd)) * seamk;"
     # 面: 面ごとの明るさ・決まった向きで光る面・足元の光・上の縁・中の割れ目ときらめき
     " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
     " float gl = pow(saturate(dot(n, L) * 0.5 + 0.5), 5.0);"
@@ -165,14 +165,15 @@ CRYSTAL_WALL = (
     " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
     " float3 col = lerp(faceC, seamC, max(seam, halo * 0.70));"
     " col = lerp(col, " + WHITE + " * (GC * 1.25), star * 0.9);"
-    " float al = max(faceA, max(max(seam * 0.97, halo * 0.62), star));"
+    " float lineK = lerp(0.30, 1.0, saturate((Pd - 200.0) / 600.0));"
+    " float al = max(faceA, max(max(seam * 0.97, halo * 0.62), star) * lineK);"
     # 向こう側の面は薄く（線が二重に見えてうるさい = 下見）
     " col = col * lerp(1.0, 0.55, back);"
     " al = al * lerp(1.0, 0.18, back);"
     # 進む間（Phase 0）= 薄く・下から上へ光の帯が流れる。固まった瞬間（Flash 1 → 0）= 継ぎ目が白く閃く
     " float mv = 1.0 - saturate(Phase);"
     " float sweep = pow(saturate(1.0 - abs(frac(z * 1.5 - Tm * 1.4) - 0.5) * 2.6), 2.0);"
-    " al = lerp(al, max(al * (0.10 + 0.22 * sweep), max(seam * 0.90, halo * 0.45)) * lerp(1.0, 0.16, smoothstep(0.15, 0.85, z)), mv);"
+    " al = lerp(al, max(faceA * (0.10 + 0.22 * sweep), max(seam * 0.42, halo * 0.16)) * lerp(1.0, 0.14, smoothstep(0.12, 0.80, z)), mv);"
     " col = col + sat * (1.4 * sweep * mv);"
     " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
     " al = saturate(al + Flash * 0.30);"
@@ -448,7 +449,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v20"
+VER = "x2-v22"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
