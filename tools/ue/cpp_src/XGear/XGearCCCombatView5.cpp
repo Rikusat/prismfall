@@ -21,7 +21,7 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X2Shields);
 	UWorld* W = GetWorld();
-	const bool bOn = W && XGearCCFx2::On2(W, 2);
+	const bool bOn = W && XGearCCFx2::On2(W, 1);
 	if (!bOn)
 	{
 		if (X2Shields.Num() > 0)

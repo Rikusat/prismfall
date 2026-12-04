@@ -144,7 +144,7 @@ def make_burst(seed, nblade, ring, heavy):
     def fn(px, py, t):
         r = np.sqrt(px * px + py * py) + 1e-6
         th = np.arctan2(py, px)
-        body = np.zeros_like(px); heat = np.zeros_like(px)
+        body = np.zeros_like(px); heat = np.zeros_like(px); edge = np.zeros_like(px)
         grow = 0.30 + 0.70 * _eo(t / 0.14)
         nz = fbm_free(px * 5.0 + 3.0, py * 5.0 - 2.0, 3, seed + 5)
         nz2 = fbm_free(px * 13.0, py * 13.0, 2, seed + 9)
@@ -160,12 +160,15 @@ def make_burst(seed, nblade, ring, heavy):
             inb = (r >= base) & (r <= L)
             w = wd[k] * (1.0 - along) ** 0.85 * (0.55 + 0.45 * life) + 0.004
             lat = np.abs(dth) * r
-            b = np.clip(1.0 - lat / w, 0, 1) * inb
+            prof = np.clip(1.0 - lat / w, 0, 1) * inb                      # 刃の断面: 軸 1 → 縁 0
             # 縁の欠け（雑音で食う）
-            b = b * np.clip((nz + 0.25 - 0.9 * _ei((t - 0.25) / 0.75) + 0.5 * (1 - along)) * 3.0, 0, 1)
-            b = np.where(b > 0, np.clip(b * 2.2, 0, 1), 0)
-            body = np.maximum(body, b * life ** 0.5)
-            heat = np.maximum(heat, b * np.clip(1.0 - t / (0.30 + 0.25 * ln[k]), 0, 1) * (0.35 + 0.65 * (1 - along) ** 0.6))
+            er = np.clip((nz + 0.25 - 0.9 * _ei((t - 0.25) / 0.75) + 0.5 * (1 - along)) * 3.0, 0, 1)
+            facet = np.where(dth > 0, 1.0, 0.70)                           # 面の割り: 軸の片側が暗い（結晶の 2 つの面）
+            lk = life ** 0.5
+            body = np.maximum(body, prof * er * facet * lk)
+            edge = np.maximum(edge, np.clip(prof * 7.0, 0, 1) * np.clip(er * 2.0, 0, 1) * np.clip(life * 4.0, 0, 1))
+            # 白熱 = 刃の根元の軸だけ・すぐ冷める（刃の全体を白くしない = 1 巡目は白い切り紙に見えた）
+            heat = np.maximum(heat, np.clip(prof * 1.6 - 0.5, 0, 1) * er * np.clip(1.0 - t / 0.20, 0, 1) * np.clip(1.0 - along * 2.4, 0, 1))
         # 芯の白熱（多角の光・すぐ縮む）
         fl = 1.0 - _eo((t - 0.02) / 0.30)
         cr = (0.24 if heavy else 0.19) * (0.5 + 0.5 * _eo(t / 0.05)) * (0.18 + 0.82 * fl)
@@ -173,7 +176,8 @@ def make_burst(seed, nblade, ring, heavy):
         pc = r * np.cos(np.mod(th + 100 * seg + 0.3, seg) - seg / 2)
         core = np.clip(1.0 - (pc - cr * 0.78) / (cr * 0.22 + 1e-3), 0, 1)
         body = np.maximum(body, core * (0.3 + 0.7 * fl))
-        heat = np.maximum(heat, core * np.clip(fl * 1.4, 0, 1))
+        edge = np.maximum(edge, np.clip(core * 5.0, 0, 1) * np.clip(fl * 4.0, 0, 1))
+        heat = np.maximum(heat, np.clip(core * 1.5 - 0.35, 0, 1) * np.clip(fl * 1.4, 0, 1))
         # 割れた輪
         if ring:
             R = 0.16 + 0.70 * _eo(t / 0.42) + 0.06 * t
@@ -181,7 +185,7 @@ def make_burst(seed, nblade, ring, heavy):
             gap = np.clip((fbm_free(np.cos(th) * 2.2 + 9.0, np.sin(th) * 2.2 + 4.0, 2, seed + 21) - 0.30 - 0.35 * t) * 6.0, 0, 1)
             rg = np.clip(1.0 - np.abs(r - R) / np.maximum(thick, 1e-3), 0, 1) * gap
             body = np.maximum(body, rg * 0.8)
-            heat = np.maximum(heat, rg * np.clip(1.0 - t / 0.5, 0, 1) * 0.6)
+            edge = np.maximum(edge, np.clip(rg * 4.0, 0, 1))
         # 欠片
         for k in range(nsh):
             tt = np.clip((t - 0.10) / 0.90, 0, 1)
@@ -192,8 +196,8 @@ def make_burst(seed, nblade, ring, heavy):
             s = ss[k] * (1.0 - 0.6 * _ei(tt)) * (1.0 if t > 0.10 else 0.0)
             tri = np.clip(1.0 - (np.abs(qx) * 2.4 + np.abs(qy) + np.maximum(qy, 0) * 1.6) / max(s, 1e-4), 0, 1)
             tri = np.clip(tri * 4.0, 0, 1) * np.clip((1.0 - tt) * 3.0, 0, 1)
-            body = np.maximum(body, tri * 0.85)
-            heat = np.maximum(heat, tri * 0.25 * (1 - tt))
+            body = np.maximum(body, tri * np.where(qx > 0, 0.85, 0.55))
+            edge = np.maximum(edge, tri)
         # 火の粉
         emb = np.zeros_like(px)
         for k in range(nemb):
@@ -203,7 +207,7 @@ def make_burst(seed, nblade, ring, heavy):
             d2 = (px - cx) ** 2 + (py - cy) ** 2
             tw = 0.6 + 0.4 * math.sin(eph[k] + t * 40.0)
             emb = np.maximum(emb, np.exp(-d2 / (es[k] * es[k])) * (1.0 - tt) ** 0.7 * tw)
-        alpha = np.clip(np.maximum(body, emb * 0.9), 0, 1)
+        alpha = np.clip(np.maximum(edge, emb * 0.9), 0, 1)
         alpha = alpha * np.clip(1.15 - r, 0, 1) ** 0.5
         return np.stack([np.clip(heat, 0, 1), np.clip(body, 0, 1), np.clip(emb, 0, 1), alpha], axis=-1)
 

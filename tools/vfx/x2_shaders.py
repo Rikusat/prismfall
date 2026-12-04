@@ -151,7 +151,7 @@ CRYSTAL = (
     " float3 col = sat * (0.9 + 1.2 * rnd + 1.8 * gl + 1.2 * fres) + " + WHITE + " * (1.4 * gl);"
     " col = lerp(col, lerp(sat * GB, " + WHITE + " * GC, 0.55), seam);"
     " col = lerp(col, " + WHITE + " * GC, hot * 0.6);"
-    " float al = saturate(0.30 + 0.30 * fres + 0.45 * gl + seam * 0.70);"
+    " float al = saturate(0.14 + 0.34 * fres + 0.50 * gl + seam * 0.85);"
     " al = al * (1.0 - F.ei((t - 0.62) / 0.38, Lin));"
     " return float4(col, al);"
 )
@@ -166,7 +166,9 @@ FB_BURST = (
     " float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);"
     " float4 a = G.fb(FBTEX, FBTEXSampler, q, t, 8.0);"
     " float3 sat = SATC;"
-    " float3 col = lerp(sat * GB * (0.30 + 0.70 * a.g), " + WHITE + " * GC, pow(saturate(a.r), 1.25));"
+    # 3 段: 暗い縁（明るい背景の前でも輪郭が残る）→ チームの色の面（軸へ向かって明るい・片側が暗い）→ 白熱の芯（根元だけ）
+    " float3 col = lerp(sat * 0.42, sat * GB * (0.50 + 0.80 * a.g), smoothstep(0.08, 0.30, a.g));"
+    " col = lerp(col, lerp(sat * GB * 1.6, " + WHITE + " * GC, 0.75), smoothstep(0.20, 0.80, a.r));"
     " col = lerp(col, lerp(sat * GB * 2.0, " + WHITE + " * GC, 0.6), saturate(a.b * 1.6));"
     " return float4(col, saturate(a.a * 1.2) * inside);"
 )
@@ -210,8 +212,8 @@ MATS = {
                         params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0}, vparams=dict(HITS), team=True, usage="mesh", nf=(80.0, 320.0)),
     "Crystal": dict(code=sub(CRYSTAL, SATC=TEAMSAT, GB=2.4, GC=3.6), inputs=["UV", "UV1", "N", "V", "Rt", "Team", "Lin"], team=True, usage="particle", cap=2.4, nf=(90.0, 260.0)),
     "CrystalN": dict(code=sub(CRYSTAL, SATC=v3(0.62, 0.66, 1.0), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.4, nf=(90.0, 260.0)),
-    "FbBurst": dict(code=sub(FB_BURST, FBTEX="Burst", SATC=TEAMSAT, GB=4.2, GC=11.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["Burst"], team=True, seed="world", usage="particle"),
-    "FbBurstH": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=4.6, GC=12.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle"),
+    "FbBurst": dict(code=sub(FB_BURST, FBTEX="Burst", SATC=TEAMSAT, GB=3.2, GC=6.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["Burst"], team=True, seed="world", usage="particle"),
+    "FbBurstH": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=3.4, GC=6.5, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle"),
     "FbDust": dict(code=sub(FB_DUST, DCOL=v3(0.80, 0.78, 0.84), DOP=0.55), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 }
 # ════ 第 2 段・第 3 段: メッシュで描く効果（C++ の X2Draw が毎フレーム置く）。色 = Col（RGB = 色・A = 強さ 0〜1）・P0〜P3 = 材ごとの数 ════
@@ -311,6 +313,34 @@ CRYSTAL_S = (
     " float al = saturate(0.42 + 0.30 * fres + 0.45 * gl + seam * 0.70) * Col.a;"
     " return float4(col, al);"
 )
+# ---- 弾の芯（結晶の矢じり・メッシュの粒）: 白熱した芯 + チームの色の面 + 白い稜。年齢で消えない（当たるまで飛ぶ）
+BOLT = (
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y;"
+    " float3 sat = F.sat(Team);"
+    " float3 n = normalize(N);"
+    " float ndv = abs(dot(n, normalize(V)));"
+    " float fres = pow(1.0 - ndv, 1.6);"
+    " float seam = 1.0 - smoothstep(0.4, 1.4, d);"
+    " float hot = pow(ndv, 2.5);"                                      # カメラへ向いた面 = 中の白熱が透ける
+    " float3 col = lerp(sat * GB * (0.9 + 0.6 * rnd), " + WHITE + " * GC, saturate(hot * 0.85 + seam * 0.6));"
+    " col = col + sat * (1.8 * fres);"
+    " float al = saturate(0.62 + 0.30 * fres + seam * 0.4);"
+    " return float4(col, al);"
+)
+# ---- 弾の尾（SM_X2_RibbonX = 十字に組んだ帯・どの向きからも見える・メッシュの粒）: 先が太く後ろへ細る・筋の雑音が後ろへ流れる
+TRAIL = (
+    "float u = UV.x; float v = abs(UV.y - 0.5) * 2.0;"
+    " float n = Texture2DSample(Noise, NoiseSampler, float2(u * TLEN + Tm * 3.2, UV.y * 0.6 + UV1.x * 0.37)).b;"
+    " float n2 = Texture2DSample(Noise, NoiseSampler, float2(u * TLEN * 2.3 + Tm * 5.1, UV.y * 0.9 + 0.5)).r;"
+    " float w = pow(saturate(1.0 - u), 0.75) * (0.55 + 0.45 * n2);"
+    " float body = saturate(1.0 - v / max(w, 0.001));"
+    " float core = pow(body, 3.0) * saturate(1.0 - u * 1.3);"
+    " float streak = body * (0.30 + 1.0 * n) * saturate(1.0 - u);"
+    " float3 sat = F.sat(Team);"
+    " float3 col = lerp(sat * GB * (0.55 + 0.9 * n), " + WHITE + " * GC, saturate(core * 1.5));"
+    " float al = saturate(streak * 1.5 + core) * smoothstep(0.0, 0.04, u);"
+    " return float4(col, al);"
+)
 COLP = {"Col": (1.0, 1.0, 1.0, 1.0)}
 P4 = {"P0": 1.0, "P1": 0.0, "P2": 1.0, "P3": 0.0}
 MATS.update({
@@ -321,10 +351,13 @@ MATS.update({
     "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
     "CrystalS": dict(code=CRYSTAL_S, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 160.0)),
     # スキルの出た瞬間のコマ送り（昼の露出で白へ抜けない濃さ = 前の回の BurstS と同じ上限 1.7）
-    "FbBurstS": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=2.8, GC=8.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle", cap=1.7),
+    "FbBurstS": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=2.8, GC=5.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle", cap=1.7),
+    # 弾の姿（メッシュの粒）
+    "Bolt": dict(code=sub(BOLT, GB=3.2, GC=9.0), inputs=["UV", "UV1", "N", "V", "Team"], team=True, usage="particle", nf=(60.0, 140.0)),
+    "Trail": dict(code=sub(TRAIL, GB=3.0, GC=8.0, TLEN=1.6), inputs=["UV", "UV1", "Tm", "Team"], tex=["Noise"], team=True, usage="particle", nf=(60.0, 140.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v5"
+VER = "x2-v7"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

@@ -313,7 +313,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, LoadS(W, 1, *FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
-	if (Surf == Shield && GFxNeg == 0 && !On2(W, 2))
+	if (Surf == Shield && GFxNeg == 0 && !On2(W, 1))
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
 	}
@@ -424,7 +424,7 @@ void Preload(UWorld* W)
 		int32 NX2 = 0;
 		for (int32 t = 0; t < 2; ++t)
 		{
-			for (const TCHAR* K : Wk) { if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("Muzzle_%s"), K), t == 0)) { ++NX2; } if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("MuzzleO_%s"), K), t == 0)) { ++NX2; } }
+			for (const TCHAR* K : Wk) { if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("Muzzle_%s"), K), t == 0)) { ++NX2; } if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("MuzzleO_%s"), K), t == 0)) { ++NX2; } if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("Tracer_%s"), K), t == 0)) { ++NX2; } }
 			for (const TCHAR* K : Hk) { if (Load2P(TEXT("NS_X2_"), K, t == 0)) { ++NX2; } }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み（素材の回・戦いの芯）: 新しい版の効果 %d 個"), NX2);

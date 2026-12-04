@@ -367,6 +367,9 @@ def build_all():
         out["Wall_%d" % i] = nd
     for i in range(4):
         out["Crystal_%d" % i] = crystal_shard(101 + i * 7, nside=(5 if i % 2 == 0 else 4), rad=(15.0 if i < 2 else 22.0), taper=(0.42 if i < 2 else 0.30))
+    # 弾の矢じり（X = 進む向き・先が尖り、後ろが短く切れた結晶）: 細い（パルス砲・ニードル・ダート）と太い（重砲）
+    out["Bolt_0"] = crystal_shard(301, nside=4, length=100.0, rad=9.0, taper=0.46)
+    out["Bolt_1"] = crystal_shard(307, nside=6, length=100.0, rad=17.0, taper=0.40)
     out["Ribbon"] = ribbon(32, False)
     out["RibbonX"] = ribbon(24, True)
     out["Tube"] = tube(48, 6, 1.0)

@@ -1511,24 +1511,24 @@ namespace
 		                           X1Sparks(TEXT("^Spark"), 4, 0.14f, 0.26f, 800.f, 1900.f, 50.f, 6.f, 22.f, 10.f, 50.f, -500.f, 0.02f),
 		                           X1Mesh(TEXT("^Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 4, 0.50f, 0.90f, 250.f, 650.f, 60.f, 0.05f, 0.11f, -2400.f, 0.22f, 0.03f),
 		                           X1Quad(TEXT("^MarkStone@N"), 124.f, 0.75f), X1Puff(TEXT("FbDust@N"), 2, 110.f, 170.f, 0.70f, 1.00f, 14.f, 20.f, 70.f, 40.f, 0.03f) });
-		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("FbBurstH"), 1, 430.f, 490.f, 0.32f, 0.34f), X1Quad(TEXT("^RingH"), 470.f, 0.30f, 0.f, 5.f),
+		Add(TEXT("Hit_Stone_H"), { X1Card(TEXT("FbBurstH"), 1, 380.f, 430.f, 0.32f, 0.34f),
 		                           X1Sparks(TEXT("^SparkW@N"), 16, 0.28f, 0.60f, 900.f, 3000.f, 80.f, 8.f, 36.f, 14.f, 100.f, -700.f, 0.02f), X1Sparks(TEXT("^Spark"), 10, 0.22f, 0.46f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("^Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 14, 0.70f, 1.30f, 450.f, 1300.f, 70.f, 0.14f, 0.34f, -2400.f, 0.22f, 0.04f),
-		                           X1Quad(TEXT("^MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("FbDust@N"), 4, 220.f, 360.f, 1.00f, 1.50f, 60.f, 40.f, 130.f, 60.f, 0.05f) });
+		                           X1Quad(TEXT("^MarkStone@N"), 330.f, 1.00f), X1Puff(TEXT("FbDust@N"), 7, 220.f, 380.f, 1.00f, 1.60f, 90.f, 40.f, 150.f, 60.f, 0.04f) });
 		Add(TEXT("Hit_Crys_S"),  { X1Card(TEXT("FbBurst"), 1, 80.f, 98.f, 0.15f, 0.17f), X1Sparks(TEXT("^SparkC@N"), 3, 0.12f, 0.22f, 700.f, 1700.f, 55.f, 5.f, 18.f, 8.f, 40.f, -600.f, 0.02f),
 		                           Cry(TEXT("CrystalN@N"), 0, 2, 0.35f, 0.60f, 300.f, 700.f, 60.f, 0.10f, 0.18f, -2200.f, 0.20f, 0.02f), X1Quad(TEXT("^MarkCrys@N"), 70.f, 0.45f) });
 		Add(TEXT("Hit_Crys_L"),  { X1Card(TEXT("FbBurst"), 1, 140.f, 172.f, 0.19f, 0.21f), X1Sparks(TEXT("^SparkC@N"), 6, 0.14f, 0.28f, 800.f, 2000.f, 60.f, 5.f, 24.f, 9.f, 56.f, -600.f, 0.02f),
 		                           Cry(TEXT("CrystalN@N"), 1, 4, 0.40f, 0.75f, 350.f, 900.f, 65.f, 0.14f, 0.30f, -2200.f, 0.18f, 0.02f), Cry(TEXT("CrystalN@N"), 2, 2, 0.45f, 0.80f, 300.f, 700.f, 60.f, 0.12f, 0.22f, -2200.f, 0.18f, 0.03f),
 		                           X1Quad(TEXT("^MarkCrys@N"), 130.f, 0.65f) });
-		Add(TEXT("Hit_Crys_H"),  { X1Card(TEXT("FbBurstH"), 1, 400.f, 460.f, 0.30f, 0.32f), X1Quad(TEXT("^RingH"), 470.f, 0.28f, 0.f, 5.f),
+		Add(TEXT("Hit_Crys_H"),  { X1Card(TEXT("FbBurstH"), 1, 360.f, 410.f, 0.30f, 0.32f),
 		                           X1Sparks(TEXT("^SparkC@N"), 14, 0.20f, 0.44f, 1000.f, 3000.f, 75.f, 7.f, 32.f, 12.f, 90.f, -500.f, 0.02f), X1Sparks(TEXT("^Spark"), 8, 0.20f, 0.40f, 1000.f, 2800.f, 70.f, 8.f, 30.f, 14.f, 80.f, -400.f, 0.03f),
 		                           Cry(TEXT("CrystalN@N"), 0, 8, 0.60f, 1.10f, 500.f, 1500.f, 70.f, 0.20f, 0.46f, -2200.f, 0.18f, 0.03f), Cry(TEXT("CrystalN@N"), 3, 8, 0.60f, 1.10f, 400.f, 1200.f, 75.f, 0.16f, 0.40f, -2200.f, 0.18f, 0.04f),
 		                           X1Quad(TEXT("^MarkCrys@N"), 330.f, 0.90f) });
-		Add(TEXT("Hit_Hull_S"),  { X1Card(TEXT("FbBurst"), 1, 110.f, 142.f, 0.14f, 0.16f, 9.f), X1Sparks(TEXT("^SparkW@N"), 4, 0.12f, 0.24f, 900.f, 2200.f, 60.f, 5.f, 20.f, 8.f, 46.f, -700.f, 0.02f) });
-		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("FbBurst"), 1, 170.f, 214.f, 0.18f, 0.20f, 11.f), X1Sparks(TEXT("^SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
+		Add(TEXT("Hit_Hull_S"),  { X1Card(TEXT("FbBurst"), 1, 84.f, 104.f, 0.14f, 0.16f, 9.f), X1Sparks(TEXT("^SparkW@N"), 4, 0.12f, 0.24f, 900.f, 2200.f, 60.f, 5.f, 20.f, 8.f, 46.f, -700.f, 0.02f) });
+		Add(TEXT("Hit_Hull_L"),  { X1Card(TEXT("FbBurst"), 1, 124.f, 150.f, 0.18f, 0.20f, 11.f), X1Sparks(TEXT("^SparkW@N"), 9, 0.16f, 0.32f, 900.f, 2400.f, 70.f, 6.f, 26.f, 10.f, 64.f, -700.f, 0.02f),
 		                           X1Sparks(TEXT("^Spark"), 4, 0.14f, 0.26f, 800.f, 2000.f, 50.f, 6.f, 22.f, 10.f, 50.f, -400.f, 0.03f),
 		                           X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 3, 0.45f, 0.80f, 300.f, 800.f, 60.f, 0.04f, 0.09f, -2400.f, 0.22f, 0.03f) });
-		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("FbBurstH"), 1, 340.f, 380.f, 0.28f, 0.30f), X1Card(TEXT("FbBurst"), 1, 150.f, 200.f, 0.18f, 0.22f, 50.f, 0.04f),
+		Add(TEXT("Hit_Hull_H"),  { X1Card(TEXT("FbBurstH"), 1, 250.f, 280.f, 0.28f, 0.30f), X1Card(TEXT("FbBurst"), 1, 110.f, 150.f, 0.18f, 0.22f, 50.f, 0.04f),
 		                           Cry(TEXT("Crystal"), 1, 7, 0.30f, 0.55f, 400.f, 1100.f, 75.f, 0.18f, 0.42f, -1500.f, 0.9f, 0.02f),
 		                           X1Sparks(TEXT("^SparkW@N"), 10, 0.16f, 0.34f, 800.f, 2000.f, 85.f, 5.f, 26.f, 8.f, 70.f, -900.f, 0.02f), X1Sparks(TEXT("^Spark"), 14, 0.18f, 0.38f, 900.f, 2200.f, 75.f, 7.f, 28.f, 12.f, 74.f, -700.f, 0.03f),
 		                           X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.60f, 1.10f, 450.f, 1300.f, 70.f, 0.06f, 0.15f, -2400.f, 0.22f, 0.04f) });
@@ -1538,21 +1538,39 @@ namespace
 		Add(TEXT("Hit_Shield_H"), { X1Card(TEXT("FbBurstH"), 1, 360.f, 410.f, 0.28f, 0.30f), X1Sparks(TEXT("^Spark"), 14, 0.18f, 0.40f, 900.f, 2600.f, 80.f, 8.f, 30.f, 13.f, 80.f, 0.f, 0.02f),
 		                            Cry(TEXT("Crystal"), 1, 8, 0.35f, 0.65f, 400.f, 1200.f, 75.f, 0.14f, 0.32f, -1500.f, 0.6f, 0.02f) });
 		// ---- 撃破: 砕ける瞬間（重い破裂 2 枚をずらして）→ 結晶の欠片が飛ぶ → 塵が昇る → 火の粉が残る ----
-		Add(TEXT("Kill_Burst"), { X1Card(TEXT("FbBurstH"), 1, 1100.f, 1200.f, 0.50f, 0.54f), X1Card(TEXT("FbBurstH"), 1, 640.f, 760.f, 0.40f, 0.46f, 40.f, 0.07f),
+		Add(TEXT("Kill_Burst"), { X1Card(TEXT("FbBurstH"), 1, 760.f, 840.f, 0.50f, 0.54f), X1Card(TEXT("FbBurstH"), 1, 460.f, 540.f, 0.40f, 0.46f, 40.f, 0.07f),
 		                          X1Card(TEXT("^BurstC@N"), 5, 60.f, 130.f, 0.16f, 0.26f, 170.f, 0.30f, 0.8f),
 		                          X1Sparks(TEXT("^Spark"), 14, 0.22f, 0.55f, 900.f, 2600.f, 150.f, 9.f, 18.f, 20.f, 64.f, -700.f, 0.02f), X1Sparks(TEXT("^SparkW@N"), 10, 0.20f, 0.46f, 800.f, 2400.f, 150.f, 7.f, 18.f, 13.f, 54.f, -900.f, 0.03f),
-		                          Cry(TEXT("Crystal"), 2, 12, 0.7f, 1.1f, 500.f, 1500.f, 80.f, 0.42f, 1.00f, -1500.f, 0.9f, 0.02f), Cry(TEXT("Crystal"), 1, 14, 0.6f, 1.0f, 600.f, 1700.f, 85.f, 0.30f, 0.80f, -1500.f, 0.9f, 0.03f),
+		                          Cry(TEXT("Crystal"), 2, 12, 0.7f, 1.1f, 500.f, 1500.f, 80.f, 0.26f, 0.60f, -1500.f, 0.9f, 0.02f), Cry(TEXT("Crystal"), 1, 16, 0.6f, 1.0f, 600.f, 1700.f, 85.f, 0.20f, 0.50f, -1500.f, 0.9f, 0.03f),
 		                          X1Mesh(TEXT("^ChipM@N"), TEXT("SM_CC_VfxShard"), ChipSc, 8, 0.9f, 1.5f, 450.f, 1300.f, 75.f, 0.10f, 0.24f, -2400.f, 0.22f, 0.04f),
-		                          X1Puff(TEXT("FbDust@N"), 5, 300.f, 520.f, 1.20f, 1.80f, 110.f, 40.f, 140.f, 70.f, 0.06f),
+		                          X1Puff(TEXT("FbDustD@N"), 6, 300.f, 520.f, 1.20f, 1.90f, 110.f, 40.f, 140.f, 70.f, 0.06f),
 		                          X1Sparks(TEXT("^Spark"), 16, 0.80f, 1.40f, 90.f, 320.f, 70.f, 9.f, 26.f, 15.f, 46.f, 170.f, 0.16f),
 		                          X1Quad(TEXT("^MarkTeam"), 520.f, 1.20f, 0.f) });
 		// ---- 割れた（重い一撃）: ディフェンダーの壁の節・天蓋 = 持ち主の色の結晶が砕けて飛ぶ（壁の切り子と同じ欠片）----
 		Add(TEXT("Break_Wall"),   { X1Card(TEXT("FbBurstH"), 1, 380.f, 440.f, 0.30f, 0.32f), Cry(TEXT("Crystal"), 2, 10, 0.7f, 1.2f, 400.f, 1300.f, 80.f, 0.50f, 1.30f, -1700.f, 0.6f, 0.02f),
 		                            Cry(TEXT("Crystal"), 3, 8, 0.7f, 1.2f, 300.f, 1000.f, 85.f, 0.40f, 1.00f, -1700.f, 0.6f, 0.03f), Cry(TEXT("Crystal"), 0, 10, 0.5f, 0.9f, 500.f, 1500.f, 85.f, 0.20f, 0.50f, -1700.f, 0.6f, 0.02f),
-		                            X1Sparks(TEXT("^Spark"), 12, 0.20f, 0.45f, 800.f, 2400.f, 85.f, 8.f, 26.f, 13.f, 70.f, -500.f, 0.02f), X1Quad(TEXT("^RingH"), 420.f, 0.30f, 0.f, 5.f) });
+		                            X1Sparks(TEXT("^Spark"), 12, 0.20f, 0.45f, 800.f, 2400.f, 85.f, 8.f, 26.f, 13.f, 70.f, -500.f, 0.02f) });
 		Add(TEXT("Break_Canopy"), { X1Card(TEXT("FbBurstH"), 1, 700.f, 800.f, 0.40f, 0.44f), Cry(TEXT("Crystal"), 2, 16, 0.8f, 1.4f, 500.f, 1700.f, 150.f, 0.50f, 1.40f, -1500.f, 0.6f, 0.02f),
 		                            Cry(TEXT("Crystal"), 1, 16, 0.7f, 1.2f, 600.f, 1900.f, 150.f, 0.30f, 0.80f, -1500.f, 0.6f, 0.03f),
-		                            X1Sparks(TEXT("^Spark"), 18, 0.24f, 0.55f, 900.f, 2800.f, 150.f, 8.f, 26.f, 14.f, 76.f, -500.f, 0.02f), X1Quad(TEXT("^RingK"), 900.f, 0.40f, 0.f, 5.f) });
+		                            X1Sparks(TEXT("^Spark"), 18, 0.24f, 0.55f, 900.f, 2800.f, 150.f, 8.f, 26.f, 14.f, 76.f, -500.f, 0.02f) });
+		// ---- 弾の姿（素材の回）: 結晶の矢じり（メッシュ）+ 十字に組んだ尾（筋が後ろへ流れる）。速さと寿命 = 前の回の表と同じ（主射撃の表）----
+		//   板の決まり（向きの部品を切る・粒の速度の向きへ = 効果の前の軸）を借りて、速さを弾の速さに。尾 = 幅の倍率を負に（後ろへ伸びる）
+		auto Bolt = [&](const TCHAR* Mat, const TCHAR* Mesh, const FVector& Sc, float Speed, float Life)
+		{
+			FEm E = X1Quad(Mat, 100.f, Life);
+			E.Mesh = Mesh; E.MeshScale = Sc;
+			for (FOv& O : E.Ov)
+			{
+				if (O.Key == TEXT("RandomRangeFloat.Minimum") || O.Key == TEXT("RandomRangeFloat.Maximum")) { O.A = Speed; }
+				if (O.Key == TEXT("InitializeParticle.Position Offset")) { O.A = 0.f; }
+			}
+			E.Ov.Add(OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 40000.f));
+			return E;
+		};
+		Add(TEXT("Tracer_Pulse"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.80, 1.5, 1.5), 17000.f, 1.04f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-5.2, 0.34, 0.34), 17000.f, 1.04f) });
+		Add(TEXT("Tracer_Heavy"),  { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_1"), FVector(1.25, 1.9, 1.9), 11000.f, 1.31f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-7.0, 0.80, 0.80), 11000.f, 1.31f) });
+		Add(TEXT("Tracer_Needle"), { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.70, 0.8, 0.8), 19000.f, 0.84f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-8.0, 0.16, 0.16), 19000.f, 0.84f) });
+		Add(TEXT("Tracer_Dart"),   { Bolt(TEXT("Bolt"), TEXT("SM_X2_Bolt_0"), FVector(0.65, 2.0, 1.0), 9000.f, 0.14f), Bolt(TEXT("Trail"), TEXT("SM_X2_RibbonX"), FVector(-3.6, 0.40, 0.40), 9000.f, 0.14f) });
 		// ---- 発射の光: 前の回の舌と十字 + 砲口の小さい破裂（コマ送り）。重い砲は塵も ----
 		auto Muz = [&](const TCHAR* Name, float K)
 		{
@@ -1601,7 +1619,7 @@ namespace
 			TArray<FSysDef> More;
 			for (const FSysDef& D : T)
 			{
-				if (D.Name.StartsWith(TEXT("Probe_")) || D.Ems.Num() < 2) { continue; }
+				if (D.Name.StartsWith(TEXT("Probe_")) || D.Name.StartsWith(TEXT("Tracer_")) || D.Ems.Num() < 2) { continue; }
 				FSysDef G = D; G.Name = D.Name + TEXT("_Neg"); G.Ems.SetNum(1);
 				More.Add(MoveTemp(G));
 			}
