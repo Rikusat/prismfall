@@ -61,6 +61,11 @@ def seq(name, cmd, ts):
 for _k in [k for k in LOOKS if k[:2] in ("m4", "m5", "m6")]:
     LOOKS[_k] += "|xgear.CCFxShieldForm 0"
 LOOKS["m5r"] = LOOKS["m5"].replace("xgear.CCFxShieldForm 0", "xgear.CCFxShieldForm 1")
+# C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
+for _k in list(LOOKS):
+    LOOKS[_k] += "|xgear.CCFxRipple 1"
+for _n, _b in (("rp4", "m4"), ("rp3", "s3")):
+    LOOKS[_n + "a"] = LOOKS[_b]; LOOKS[_n + "c"] = LOOKS[_b]; LOOKS[_n + "b"] = LOOKS[_b].replace("xgear.CCFxRipple 1", "xgear.CCFxRipple 0")
 
 SETS = {
     # 技術の下見: 面に沿う板 2 通り・カメラへ向く板と塵・速度に沿う板（年齢 0.3 / 1.2 秒 = 0.25）
@@ -167,6 +172,7 @@ SETS["shape"] = [("ws", "xgear.CCFxOver 0", 1.2, D + "wall:24:14", 2, 30, "90", 
                  ("ss", D + "skill:alt:1:3.0", 1.2, "", 2, 30, "90", 12), ("sn", D + "skill:alt:1:3.0", 1.2, "", 2, 30, "300", 12),
                  ("sf", D + "foeskill:alt:1:3.0", 1.2, "", 2, 30, "90", 7), ("sg", D + "foeskill:alt:1:3.0", 1.2, "", 2, 30, "300", 7)]
 # 素材の回・最初の確かめ: ディフェンダーの 2 つ + 戦いの芯の主な場面（重砲 → 機体 / 連射 → 機体 / 重砲 → 床 / 撃破 / 近く）
+SETS["rip"] = [sc for sc in SETS["crit2"] if sc[0] in ("zw",)] + [sc for sc in SETS["def"] if sc[0] in ("dh",)]
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
 # 素材の回・第 2 段と第 3 段の最初の確かめ（m2a = ディフェンダー + スキル / m3a = 場）
 SETS["m2a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx")] + [sc for sc in SETS["sk"] if sc[0] in ("af", "de", "df", "sq", "se", "sf", "sa", "oe", "of")]

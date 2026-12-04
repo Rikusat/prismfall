@@ -916,7 +916,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					// 素材の回・第 2 段: 索敵の波 = 範囲まで減速して広がるメッシュの輪 2 本（前 = 欠けた白い線の輪が 1 コマ）
 					const uint64 Kq = (uint64(0x53) << 56) | (uint64(&Fx - SkillFx.GetData()) << 4);
 					const FLinearColor Tq(Tc.R, Tc.G, Tc.B, 1.f);
-					X2Draw(Kq | 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f)), Tq, 72.f, 0.f, FMath::Square(1.f - K), 0.f);
+					X2Draw(Kq | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f)), Tq, 72.f, 2.5f, 1.f - K * K, 1.f);
 					X2Draw(Kq | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr * 0.72f, 40.f) / 100.f)), Tq, 48.f, 0.f, 0.6f * FMath::Square(1.f - K), 0.f);
 					continue;
 				}

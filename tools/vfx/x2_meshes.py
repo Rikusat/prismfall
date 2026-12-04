@@ -172,7 +172,7 @@ def hex_shell(nring=12, nseg=72):
 #   UV0 = 目の座標（殻と同じ材 M_X2_HexShell を使う）・UV1 = (rho, phi)（rho 1 = 外形 → 縁は外形に沿って閉じる・縁で切れる目は切れたまま）。
 #   法線だけ外へ少し倒す = 面の照り（フレネル）が場所で変わる。形は平ら = 当たった点は板の面の上。
 PL_HW, PL_HH, PL_TOPK = 170.0, 110.0, 0.55
-PL_CELL = 26.0            # 目の平らな辺の間 = 約 45 cm（板の高さに 約 5 段 = 参照の密度）
+PL_CELL = 30.0            # 目の平らな辺の間 = 約 45 cm（板の高さに 約 5 段 = 参照の密度）
 
 
 def hex_plate(nring=10, nedge=12):
@@ -210,8 +210,8 @@ def hex_plate(nring=10, nedge=12):
 WL_NODE_W, WL_THICK, WL_H = 280.0, 120.0, 500.0
 WL_NODES = 5
 WL_COLS_PER_NODE = 2      # 節 1 枚の中の縦の列の間（3 = 三角の幅 約 0.93 m = 参照の密度。「線の網」に見えた原因は面の薄さと、向こう側の面の線の重なりだった = 3 巡目）
-WL_ROWS = 2               # 横の段（最後の段 = 上の縁）
-WL_TOP_LO, WL_TOP_HI = 435.0, 500.0
+WL_ROWS = 3               # 横の段（最後の段 = 上の縁）
+WL_TOP_LO, WL_TOP_HI = 385.0, 500.0   # 形の束 1 回目: 上の縁が「ゆるい波」→ 谷を 4.35 → 3.85 m へ（山は 5.0 m = 当たりの箱の上の面）
 
 
 def crystal_wall(seed=5):
@@ -230,7 +230,7 @@ def crystal_wall(seed=5):
 
     def mk(y, r, peak, on_border, rr):
         """点 1 つ（前の面・後ろの面）"""
-        z = zrow(r, rr.uniform(-0.13, 0.13))
+        z = zrow(r, rr.uniform(-0.21, 0.21))
         if z is None:
             z = (WL_TOP_HI - rr.uniform(0.0, 12.0)) if peak else (WL_TOP_LO + rr.uniform(0.0, 20.0))
         yy = y if (on_border or r in (0,)) else y + rr.uniform(-0.16, 0.16) * dy

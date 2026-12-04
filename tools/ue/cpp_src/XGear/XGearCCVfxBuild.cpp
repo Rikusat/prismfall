@@ -1590,7 +1590,7 @@ namespace
 		Muz(TEXT("MuzzleO_"), 0.8f);
 		for (FSysDef& D : T) { if (D.Name.StartsWith(TEXT("Muzzle"))) { for (FEm& E : D.Ems) { E.bLocal = true; } } }
 		// ---- スキルと奥の手（xgear.CCFxSet ≥ 5）: 出た瞬間。コマ送りの破裂（濃い色）+ 結晶の欠片のメッシュ + コマ送りの塵。前の回の立つ刃（TongueS）と輪は残す ----
-		Add(TEXT("Sk_Impact"),  { X1Card(TEXT("^Charge"), 1, 300.f, 320.f, 0.08f, 0.08f), X1Card(TEXT("FbBurstS"), 1, 380.f, 430.f, 0.32f, 0.34f, 0.f, 0.07f), X1Tongue(TEXT("^TongueS"), 14, 0.28f, 78.f, 60.f, 380.f, 0.07f),
+		Add(TEXT("Sk_Impact"),  { X1Card(TEXT("^Charge"), 1, 300.f, 320.f, 0.08f, 0.08f), X1Card(TEXT("FbBurstS"), 1, 250.f, 290.f, 0.24f, 0.26f, 0.f, 0.07f), X1Tongue(TEXT("^TongueS"), 14, 0.28f, 78.f, 60.f, 380.f, 0.07f),
 		                          Cry(TEXT("Crystal"), 2, 16, 0.5f, 0.9f, 500.f, 1400.f, 85.f, 0.18f, 0.44f, -1500.f, 0.6f, 0.07f),
 		                          X1Puff(TEXT("Glint"), 10, 40.f, 90.f, 0.5f, 0.9f, 400.f, 200.f, 700.f, 0.f, 0.08f), X1Sparks(TEXT("^Spark"), 18, 0.20f, 0.45f, 1200.f, 3200.f, 85.f, 7.f, 30.f, 12.f, 90.f, -300.f, 0.07f) });
 		Add(TEXT("Sk_Pulse"),   { X1Card(TEXT("^Charge"), 1, 240.f, 260.f, 0.08f, 0.08f), X1Card(TEXT("FbBurstS"), 1, 380.f, 430.f, 0.24f, 0.26f, 0.f, 0.07f), X1Sparks(TEXT("^Spark"), 26, 0.20f, 0.45f, 1800.f, 4200.f, 88.f, 6.f, 40.f, 10.f, 120.f, 0.f, 0.08f),

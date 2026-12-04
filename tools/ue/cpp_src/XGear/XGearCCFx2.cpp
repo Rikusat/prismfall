@@ -54,6 +54,8 @@ namespace
 	// 重さの確かめ（同じランの A-B-A）: 試合の時計で N 秒ごとに、命令 A と命令 B を入れ替えて流す（[CC-FX-PERF] に入れ替えた時刻）
 	int32 GFxStun2 = 0;
 	int32 GFxShieldForm = 0;
+	int32 GFxRipple = 1;
+	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
 	FAutoConsoleVariableRef CVarFxShieldForm(TEXT("xgear.CCFxShieldForm"), GFxShieldForm, TEXT("CC 素材の回: ディフェンダーのバリアの外形。0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（比べる用）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
 	int32 GFxPreAll = 1;
@@ -221,7 +223,7 @@ bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVf
 
 void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
 {
-	if (!W || !Owner) { return; }
+	if (!W || !Owner || GFxRipple == 0) { return; }
 	FShieldRing* Rg = ShieldRings.Find(Owner);
 	if (!Rg)
 	{
@@ -317,7 +319,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, LoadS(W, 1, *FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
-	if (Surf == Shield && GFxNeg == 0 && !On2(W, 1))
+	if (Surf == Shield && GFxNeg == 0 && GFxRipple != 0 && !On2(W, 1))
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
 	}
