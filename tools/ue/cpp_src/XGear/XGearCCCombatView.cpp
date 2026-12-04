@@ -772,26 +772,28 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 					}
 				}
-				if (bS2v && Fd.Kind >= 1 && Fd.Kind <= 4)
+				if (bS2v && Fd.Kind >= 1 && Fd.Kind <= 5)   // 敵役の 1 手: 範囲の端 = 立つ結晶の欠片を主役に（衝撃と波 = 種類 5 も・広がる半径に沿う）
 				{
 					// P1 VFX 第 2 段 r3: 範囲の縁に立つ短い結晶の刃（追いカメラの低い視点では、床の帯は地平の線 1 本にしか見えなかった = 範囲の端が読めない）。
 					// 続く間ずっと在る・ゆっくり脈打つ・終わりの 0.5 秒で縮む（透明度だけで消えない）。レイの前触れは、着弾が近づくほど伸びる
-					const int32 Ns = (Fd.Kind == 4) ? 18 : 36;
+					const int32 Ns = (Fd.Kind == 4) ? 24 : 48;
+					const float K5s = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / 0.45f, 0.f, 1.f);
+					const float Rs = (Fd.Kind == 5) ? Fd.R * 100.f * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5s))) : Fd.R * 100.f;
 					const float Tw8 = W->GetTimeSeconds();
 					const float EndK = FMath::Clamp((Fd.EndTime - GSv->Now()) / 0.5f, 0.f, 1.f);
-					const float GrowK = (Fd.Kind == 4) ? (0.25f + 0.75f * FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f)) : EndK * (2.f - EndK);
+					const float GrowK = (Fd.Kind == 5) ? (0.35f + 0.65f * FMath::Sin(K5s * 3.14159265f)) : ((Fd.Kind == 4) ? (0.25f + 0.75f * FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f)) : EndK * (2.f - EndK));
 					for (int32 k = 0; k < Ns; ++k)
 					{
 						const float A = 6.2831853f * (float(k) + 0.5f) / float(Ns);
 						const float Hh = FMath::Frac(FMath::Abs(FMath::Sin(float(k) * 12.9898f + float(Fd.Pos.X) * 0.0131f) * 43758.5453f));
 						const float Pl = 0.80f + 0.20f * FMath::Sin(Tw8 * 2.4f + float(k) * 1.7f);
 						const FVector Dv(FMath::Cos(A), FMath::Sin(A), 0.f), Tg(-FMath::Sin(A), FMath::Cos(A), 0.f);
-						const FVector B0 = Ct + Dv * (Fd.R * 100.f);
+						const FVector B0 = Ct + Dv * Rs;
 						const float Nk = FMath::Clamp((float(FVector::Dist(CamP, B0)) - 350.f) / 600.f, 0.f, 1.f);   // カメラのすぐ横の刃は巨大な板に写った（確かめの画）= 3.5 m より近い刃は描かない・9.5 m から先は全部
 						if (Nk <= 0.01f) { continue; }
-						const float Hc = (90.f + 190.f * Hh) * Pl * GrowK;   // r5: 縮めた画（390 px）で写らなかった = 太く高く
+						const float Hc = (130.f + 240.f * Hh) * Pl * GrowK;   // r5・敵役: 縮めた画（390 px）で写らなかった = 太く高く
 						const FLinearColor Sc0(C.R * 1.3f, C.G * 1.3f, C.B * 1.3f, FMath::Min(C.A + 0.3f, 0.95f) * Nk), Sc1(C.R * 0.3f, C.G * 0.3f, C.B * 0.3f, 0.f);
-						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (14.f + 16.f * Hh), Tg * 1.5f, Sc0, Sc1);
+						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (22.f + 24.f * Hh), Tg * 2.0f, Sc0, Sc1);
 					}
 				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
@@ -799,7 +801,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					const float A = 6.2831853f * float(k) / 48.f;
 					const FVector Cur = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (Fd.R * 100.f);
-					Quad(Prev, Cur, FVector(0.f, 0.f, bS2v ? 22.f : 14.f), C, C);
+					Quad(Prev, Cur, FVector(0.f, 0.f, bS2v ? 7.f : 14.f), C, C);   // 第 2 段: 帯は細く（地平の線 1 本に見えた = 端は立つ欠片で読む）
 					Prev = Cur;
 				}
 			}
