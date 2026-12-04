@@ -1210,11 +1210,11 @@ namespace
 		                          X1Puff(TEXT("BurstF"), 26, 140.f, 320.f, 1.2f, 2.0f, 1600.f, 200.f, 600.f, 180.f, 0.30f) });   // 拠点を取った（持ち主の色・高い光の刃 + 刃の冠 + 輪 + 欠片 + 長く残る粒 = 余韻）
 		Add(TEXT("Fd_Lost"),    { X1Tongue(TEXT("TongueG@N"), 1, 0.70f, 0.f, 400.f, 7000.f), X1Tongue(TEXT("TongueG@N"), 14, 0.52f, 70.f, 150.f, 1500.f), X1Quad(TEXT("RingG@N"), 6400.f, 0.65f, 0.f, 6.f),
 		                          X1Puff(TEXT("DustStone@N"), 10, 360.f, 760.f, 0.9f, 1.5f, 900.f, 80.f, 240.f, 60.f) });   // 中立に戻った（琥珀）
-		Add(TEXT("Fd_CapTick"), { X1Tongue(TEXT("TongueF"), 7, 0.36f, 26.f, 110.f, 1200.f), X1Card(TEXT("BurstF"), 1, 600.f, 700.f, 0.14f, 0.16f) });   // 制圧が進んでいる（進むほど間が詰まる）
+		Add(TEXT("Fd_CapTick"), { X1Quad(TEXT("RingF"), 2600.f, 0.50f, 0.f, 6.f), X1Puff(TEXT("BurstF"), 8, 120.f, 260.f, 0.7f, 1.1f, 700.f, 300.f, 800.f, 240.f) });   // 制圧が進んでいる（進むほど間が詰まる）
 		Add(TEXT("Fd_Contest"), { X1Sparks(TEXT("SparkW@N"), 20, 0.30f, 0.60f, 1400.f, 3600.f, 70.f, 14.f, 110.f, 24.f, 260.f, -900.f), X1Card(TEXT("BurstC@N"), 4, 200.f, 380.f, 0.16f, 0.26f, 400.f) });   // 争っている
-		Add(TEXT("Fd_Score"),   { X1Tongue(TEXT("TongueF"), 1, 0.55f, 0.f, 600.f, 8000.f), X1Puff(TEXT("BurstF"), 10, 160.f, 340.f, 0.8f, 1.2f, 900.f, 500.f, 1200.f, 400.f), X1Tongue(TEXT("TongueF"), 5, 0.36f, 16.f, 120.f, 1600.f, 0.04f) });   // 得点の節目（コアの細い光の刃が 1 回）
+		Add(TEXT("Fd_Score"),   { X1Tongue(TEXT("TongueF"), 1, 0.55f, 0.f, 600.f, 8000.f), X1Puff(TEXT("BurstF"), 10, 160.f, 340.f, 0.8f, 1.2f, 900.f, 500.f, 1200.f, 400.f) });   // 得点の節目（コアの細い光の刃が 1 回）
 		Add(TEXT("Fd_Lead"),    { X1Card(TEXT("Charge"), 1, 800.f, 900.f, 0.10f, 0.10f), X1Tongue(TEXT("TongueF"), 1, 0.80f, 0.f, 600.f, 12000.f, 0.10f), X1Quad(TEXT("RingF"), 6000.f, 0.60f, 0.10f, 6.f),
-		                          X1Tongue(TEXT("TongueF"), 14, 0.50f, 34.f, 200.f, 3200.f, 0.14f) });   // リードが入れ替わった（得点の節目より太く長い + 輪）
+		                          X1Puff(TEXT("BurstF"), 24, 160.f, 340.f, 0.9f, 1.4f, 1200.f, 400.f, 1000.f, 300.f, 0.10f) });   // リードが入れ替わった（得点の節目より太く長い + 輪）
 		Add(TEXT("Fd_End"),     { X1Card(TEXT("Charge"), 1, 1600.f, 1800.f, 0.16f, 0.16f), X1Tongue(TEXT("TongueF"), 1, 1.20f, 0.f, 2000.f, 30000.f, 0.16f), X1Tongue(TEXT("TongueF"), 22, 0.95f, 36.f, 520.f, 6400.f, 0.22f),
 		                          X1Tongue(TEXT("TongueF"), 16, 0.75f, 74.f, 340.f, 3200.f, 0.34f), X1Quad(TEXT("RingF"), 9000.f, 1.00f, 0.16f, 6.f), X1Quad(TEXT("RingF"), 6000.f, 0.90f, 0.38f, 6.f),
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 60, 0.8f, 1.4f, 1200.f, 4200.f, 70.f, 1.40f, 3.00f, -1500.f, 0.9f, 0.22f),
@@ -1224,7 +1224,7 @@ namespace
 		                          X1Quad(TEXT("RingF"), 4200.f, 0.70f, 0.f, 6.f) });   // 拠点を取った（床から昇る粒・持ち主の色）
 		Add(TEXT("Fd_ZoneTick"), { X1Puff(TEXT("BurstF"), 9, 60.f, 130.f, 0.7f, 1.1f, 1500.f, 200.f, 500.f, 160.f) });   // 制圧が進んでいる（床の粒）
 		Add(TEXT("Fd_ZoneLost"), { X1Puff(TEXT("BurstG@N"), 26, 80.f, 180.f, 0.9f, 1.4f, 1700.f, 60.f, 200.f, -260.f), X1Puff(TEXT("DustStone@N"), 8, 300.f, 600.f, 0.9f, 1.4f, 1400.f, 40.f, 120.f, 20.f) });   // 中立に戻った（琥珀の粒が沈む）
-		Add(TEXT("Fd_Breath"),  { X1Quad(TEXT("RingG@N"), 5200.f, 1.80f, 0.f, 6.f), X1Tongue(TEXT("TongueG@N"), 9, 1.60f, 80.f, 260.f, 1800.f), X1Puff(TEXT("BurstG@N"), 14, 120.f, 280.f, 2.0f, 3.2f, 1500.f, 30.f, 110.f, 40.f) });   // 場の息づかい（拠点のゆっくりした脈 = 琥珀の輪が 1.8 秒かけて広がる + 昇る粒）
+		Add(TEXT("Fd_Breath"),  { X1Quad(TEXT("RingG@N"), 5200.f, 1.80f, 0.f, 6.f), X1Puff(TEXT("BurstG@N"), 14, 120.f, 280.f, 2.0f, 3.2f, 1500.f, 30.f, 110.f, 40.f) });   // 場の息づかい（拠点のゆっくりした脈 = 琥珀の輪が 1.8 秒かけて広がる + 昇る粒）
 		// -- 橋 --
 		Add(TEXT("Fd_Bridge_Land"), { X1Puff(TEXT("DustHeavy@N"), 16, 600.f, 1300.f, 1.1f, 1.9f, 700.f, 120.f, 420.f, 60.f), X1Puff(TEXT("DustDark@N"), 10, 500.f, 1000.f, 1.0f, 1.6f, 600.f, 80.f, 300.f, 40.f, 0.05f),
 		                              X1Sparks(TEXT("SparkW@N"), 30, 0.35f, 0.70f, 900.f, 2600.f, 80.f, 16.f, 120.f, 28.f, 300.f, -1400.f), X1Card(TEXT("BurstC@N"), 3, 300.f, 600.f, 0.14f, 0.22f, 200.f),
@@ -1232,12 +1232,12 @@ namespace
 		Add(TEXT("Fd_Bridge_Creak"), { X1Puff(TEXT("DustHeavy@N"), 8, 300.f, 620.f, 0.9f, 1.4f, 300.f, 10.f, 60.f, -300.f), X1Sparks(TEXT("SparkW@N"), 12, 0.30f, 0.55f, 200.f, 800.f, 40.f, 12.f, 80.f, 20.f, 180.f, -1200.f),
 		                               X1Mesh(TEXT("Chip@N"), TEXT("SM_CC_VfxShard"), ChipSc, 5, 0.6f, 1.0f, 100.f, 400.f, 180.f, 0.25f, 0.60f, -2400.f, 0.22f) });   // 倒れている間の軋み（塵・火花・落ちるかけら）
 		// -- 機体 --
-		Add(TEXT("Fd_Respawn"), { X1Quad(TEXT("RingF"), 1700.f, 0.50f, 0.f, 6.f), X1Tongue(TEXT("TongueF"), 1, 0.60f, 0.f, 300.f, 4500.f), X1Tongue(TEXT("TongueF"), 12, 0.46f, 24.f, 110.f, 1600.f),
+		Add(TEXT("Fd_Respawn"), { X1Quad(TEXT("RingF"), 1700.f, 0.50f, 0.f, 6.f), X1Quad(TEXT("RingF"), 1000.f, 0.40f, 0.10f, 6.f), X1Tongue(TEXT("TongueF"), 1, 0.60f, 0.f, 300.f, 4500.f),
 		                          X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 16, 0.5f, 0.8f, 400.f, 1100.f, 70.f, 0.50f, 1.10f, -1500.f, 0.9f, 0.04f),
 		                          X1Puff(TEXT("BurstF"), 14, 60.f, 140.f, 0.8f, 1.3f, 500.f, 200.f, 600.f, 200.f, 0.10f) });   // 復帰・出撃（光の刃 + 輪 + 欠片 + 昇る粒）
 		// -- 自分の近く（カメラの前 16〜20 m の床）= 拠点が遠い・見えない時にも、場の出来事が自分の周りで分かる。照準にかぶる札と短線の輪は置かない --
-		Add(TEXT("Fd_NearScore"), { X1Puff(TEXT("BurstF"), 16, 70.f, 150.f, 0.9f, 1.4f, 900.f, 300.f, 700.f, 240.f), X1Quad(TEXT("RingF"), 1700.f, 0.60f, 0.f, 6.f), X1Tongue(TEXT("TongueF"), 3, 0.40f, 20.f, 90.f, 900.f) });   // 得点の節目（昇る粒が 1 回）
-		Add(TEXT("Fd_NearLead"),  { X1Quad(TEXT("RingF"), 2400.f, 0.70f, 0.f, 6.f), X1Quad(TEXT("RingF"), 1600.f, 0.60f, 0.16f, 6.f), X1Tongue(TEXT("TongueF"), 8, 0.50f, 60.f, 110.f, 1200.f, 0.04f), X1Puff(TEXT("BurstF"), 32, 90.f, 200.f, 1.0f, 1.5f, 1100.f, 400.f, 900.f, 260.f, 0.06f),
+		Add(TEXT("Fd_NearScore"), { X1Puff(TEXT("BurstF"), 16, 70.f, 150.f, 0.9f, 1.4f, 900.f, 300.f, 700.f, 240.f), X1Quad(TEXT("RingF"), 1700.f, 0.60f, 0.f, 6.f) });   // 得点の節目（昇る粒が 1 回）
+		Add(TEXT("Fd_NearLead"),  { X1Quad(TEXT("RingF"), 2400.f, 0.70f, 0.f, 6.f), X1Quad(TEXT("RingF"), 1600.f, 0.60f, 0.16f, 6.f), X1Puff(TEXT("BurstF"), 32, 90.f, 200.f, 1.0f, 1.5f, 1100.f, 400.f, 900.f, 260.f, 0.06f),
 		                            X1Mesh(TEXT("Shard"), TEXT("SM_X1_Shard"), Sh1, 18, 0.7f, 1.1f, 400.f, 1200.f, 80.f, 0.40f, 0.90f, -1500.f, 0.9f, 0.08f) });   // リードが入れ替わった（輪 2 つ + 粒 + 欠片）
 		Add(TEXT("Fd_NearCap"),   { X1Quad(TEXT("RingF"), 1800.f, 0.60f, 0.f, 6.f), X1Puff(TEXT("BurstF"), 22, 80.f, 170.f, 0.9f, 1.4f, 1000.f, 300.f, 800.f, 240.f) });   // 遠くの拠点が取られた・取った（持ち主の色の粒が昇る）
 		Add(TEXT("Fd_NearLost"),  { X1Quad(TEXT("RingG@N"), 1800.f, 0.60f, 0.f, 6.f), X1Puff(TEXT("BurstG@N"), 22, 80.f, 170.f, 0.9f, 1.4f, 1000.f, 60.f, 200.f, -260.f) });   // 遠くの拠点が中立に戻った（琥珀の粒が沈む）
