@@ -366,6 +366,7 @@ MATS = {
     "Tongue":   dict(code=sub(TONGUE, RIBS=3.0, GB=5.0, GC=12.0), team=True, seed="none"),
     # 塵（世界の光を受ける）
     "DustStone": dict(code=sub(DUST, DCOL=v3(0.80, 0.78, 0.84), DOP=0.34), team=False, seed="world", lit=True),
+    "DustHeavy": dict(code=sub(DUST, DCOL=v3(0.30, 0.27, 0.34), DOP=0.62), team=False, seed="world", lit=True),   # 第 3 段: 橋が倒れ切った時の濃い塵（薄い石の色は石の橋に溶けた）
     "DustDark":  dict(code=sub(DUST, DCOL=v3(0.42, 0.38, 0.52), DOP=0.30), team=False, seed="world", lit=True),
     # 守りの面の波紋
     "Ripple":   dict(code=sub(RIPPLE, CELLS=5.0, GB=5.0, GC=6.0), team=True, seed="world"),
@@ -378,4 +379,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v21"
+VER = "x1-v22"

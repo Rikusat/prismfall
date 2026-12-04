@@ -94,6 +94,15 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		return;
 	}
 
+	// 自分の近くの床の点（カメラの前 16 m）= 拠点が遠い・見えない時にも、場の出来事が自分の周りで分かる
+	FVector CamN = FVector::ZeroVector; FRotator RotN = FRotator::ZeroRotator;
+	if (APlayerController* PCn = W->GetFirstPlayerController()) { PCn->GetPlayerViewPoint(CamN, RotN); }
+	auto NearPt = [&]() -> FVector
+	{
+		const FVector Fn = CamN + FRotator(0.f, RotN.Yaw, 0.f).Vector() * 1600.f;
+		return TopAt(W, FVector2D(Fn.X, Fn.Y), float(CamN.Z) + 100.f, float(CamN.Z) - 1500.f) + FVector(0.f, 0.f, 30.f);
+	};
+
 #if !UE_BUILD_SHIPPING
 	if (GXGearCCFxFieldTest != 0 && FdSites.Num() > 0)
 	{
@@ -106,8 +115,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		case 1: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, true, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pfl, UpRot4, true, 0); break;
 		case 2: XGearCCFx2::Field(W, TEXT("Fd_Capture"), Pt, UpRot4, false, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pfl, UpRot4, false, 0); break;
 		case 3: XGearCCFx2::Field(W, TEXT("Fd_Lost"), Pt, UpRot4, true, 1); XGearCCFx2::Field(W, TEXT("Fd_ZoneLost"), Pfl, UpRot4, true, 1); break;
-		case 4: XGearCCFx2::Field(W, TEXT("Fd_Score"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 4); break;
-		case 5: XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 5); break;
+		case 4: XGearCCFx2::Field(W, TEXT("Fd_Score"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 4); XGearCCFx2::Field(W, TEXT("Fd_NearScore"), NearPt(), UpRot4, true, 4); break;
+		case 5: XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pt + FVector(0.f, 0.f, 30.f), UpRot4, true, 5); XGearCCFx2::Field(W, TEXT("Fd_NearLead"), NearPt(), UpRot4, true, 5); break;
 		case 6: case 7:
 		{
 			XGearCCFx2::Field(W, TEXT("Fd_End"), Pt, UpRot4, (Tt % 10) == 6, 10);
@@ -134,6 +143,12 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			const FVector Pf = FdFloor[i] + FVector(0.f, 0.f, 40.f);
 			if (Own[i] >= 0) { XGearCCFx2::Field(W, TEXT("Fd_Capture"), P, UpRot4, int32(Own[i]) == Lt, 0); XGearCCFx2::Field(W, TEXT("Fd_Zone"), Pf, UpRot4, int32(Own[i]) == Lt, 0); }
 			else { XGearCCFx2::Field(W, TEXT("Fd_Lost"), P, UpRot4, true, 1); XGearCCFx2::Field(W, TEXT("Fd_ZoneLost"), Pf, UpRot4, true, 1); }
+			// 拠点から 30 m より遠くに居る時は、自分の周りにも（拠点の所の光は遠くからは小さい）
+			if (FVector::DistSquared2D(FdFloor[i], CamN) > FMath::Square(3000.0))
+			{
+				if (Own[i] >= 0) { XGearCCFx2::Field(W, TEXT("Fd_NearCap"), NearPt(), UpRot4, int32(Own[i]) == Lt, 0); }
+				else { XGearCCFx2::Field(W, TEXT("Fd_NearLost"), NearPt(), UpRot4, true, 1); }
+			}
 			FdOwner[i] = Own[i];
 		}
 		if (Cap[i] >= 0 && Now >= FdCapNext[i])
@@ -153,13 +168,13 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	if (FdSites.Num() > 0)
 	{
 		const FVector Pc = FdSites[0] + FVector(0.f, 0.f, 10.f);
-		if (StA > FdStep[0]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 0, 4); }
-		if (StB > FdStep[1]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 1, 4); }
+		if (StA > FdStep[0]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 0, 4); XGearCCFx2::Field(W, TEXT("Fd_NearScore"), NearPt(), UpRot4, Lt == 0, 4); }
+		if (StB > FdStep[1]) { XGearCCFx2::Field(W, TEXT("Fd_Score"), Pc, UpRot4, Lt == 1, 4); XGearCCFx2::Field(W, TEXT("Fd_NearScore"), NearPt(), UpRot4, Lt == 1, 4); }
 		FdStep[0] = StA; FdStep[1] = StB;
 		const int32 Lead = (GS->ScoreA > GS->ScoreB + 0.5f) ? 0 : ((GS->ScoreB > GS->ScoreA + 0.5f) ? 1 : FdLead);
 		if (Lead != FdLead)
 		{
-			if (FdLead >= 0 && GS->Phase != EXGearCCPhase::PreMatch && GS->Phase != EXGearCCPhase::Ended) { XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pc, UpRot4, Lead == Lt, 5); }
+			if (FdLead >= 0 && GS->Phase != EXGearCCPhase::PreMatch && GS->Phase != EXGearCCPhase::Ended) { XGearCCFx2::Field(W, TEXT("Fd_Lead"), Pc, UpRot4, Lead == Lt, 5); XGearCCFx2::Field(W, TEXT("Fd_NearLead"), NearPt(), UpRot4, Lead == Lt, 5); }
 			FdLead = Lead;
 		}
 	}
@@ -182,7 +197,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			{
 				// 倒れ切った: 先と真ん中に塵（石の重さ = 長く残る）
 				// 高さ = 倒れ切った葉の下面（真上から引くと、橋の上の門や塔の頂に当たった = 2 度目の撮影で塵が空に出た）
-				for (const float Ak : { 0.94f, 0.62f, 0.30f })
+				for (const float Ak : { 0.94f, 0.45f, 0.20f, 0.06f })   // 橋は長い（177 m）= 根元の近く（10 m・35 m）にも塵
 				{
 					const FVector2D Xy = Piv + Dir * (LenCm * Ak);
 					const float Lz = XGearCCExt::BridgeLeafZCm(b, LenCm * Ak, 0.f);
