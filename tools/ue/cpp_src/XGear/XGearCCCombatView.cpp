@@ -105,6 +105,13 @@ static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), G
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
+	FrPawns.Reset(); FrWalls.Reset(); FrDrones.Reset();
+	if (UWorld* Wf = GetWorld())
+	{
+		for (TActorIterator<AXGearCCPawn> It(Wf); It; ++It) { FrPawns.Add(*It); }
+		for (TActorIterator<AXGearCCWall> It(Wf); It; ++It) { FrWalls.Add(*It); }
+		for (TActorIterator<AXGearCCDrone> It(Wf); It; ++It) { FrDrones.Add(*It); }
+	}
 	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
 	XGearCCVfx::StageTick(GetWorld(), DeltaSeconds);
 	if (XGearCCVfx::On(GetWorld()))
@@ -113,9 +120,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		UWorld* Wv = GetWorld();
 		const float Tn = Wv->GetTimeSeconds();
 		const int32 Ltv = XGearCCCfg::LocalTeam(Wv);
-		for (TActorIterator<AXGearCCPawn> It(Wv); It; ++It)
+		for (AXGearCCPawn* Pv : FrPawns)
 		{
-			AXGearCCPawn* Pv = *It;
 			if (Pv->bDead || Pv->IsLookGone() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }   // 🔴 監査 β §5t 破-2: 透明は部品の隠し
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
@@ -201,7 +207,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	}
 	// ---- 進める（サーバーの弾と同じ式: 速さ・誘導・射程。味方の機体は通り抜ける）----
 	TArray<AActor*> TeamActors[2];
-	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { TeamActors[FMath::Clamp(It->Team, 0, 1)].Add(*It); }
+	for (AXGearCCPawn* Pf : FrPawns) { TeamActors[FMath::Clamp(Pf->Team, 0, 1)].Add(Pf); }
 	FCollisionObjectQueryParams Obj;
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
@@ -360,11 +366,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	const bool bWallPreview = MeV && MeV->Move && MeV->RoleIdx == 1 && MeV->Move->bSkillQ && !MeV->bDead && !(GSv && (GSv->Rule5t & 4) != 0);   // 🔴 §5t: 進む壁 = 下見は無い（押すと進む）
 	if (bWallPreview) { bSkillGeom = true; }
 	TArray<const AXGearCCWall*> WallsV;
-	for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt) { WallsV.Add(*Wt); }
+	for (AXGearCCWall* Wf2 : FrWalls) { WallsV.Add(Wf2); }
 	if (WallsV.Num() > 0) { bSkillGeom = true; }
 	// 🔴 docs/78 §5t: ディフェンダーのバリアの板（全員に見える欄 AltBits・AltYaw8 = 隠れている機体〔透明・倒れた〕には描かない）
 	TArray<const AXGearCCPawn*> BarrierV;
-	for (TActorIterator<AXGearCCPawn> Bt(W); Bt; ++Bt) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsLookGone()) { BarrierV.Add(*Bt); } }
+	for (AXGearCCPawn* Bt : FrPawns) { if ((Bt->AltBits & 2) != 0 && !Bt->bDead && !Bt->IsLookGone()) { BarrierV.Add(Bt); } }
 	if (BarrierV.Num() > 0) { bSkillGeom = true; }
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
@@ -469,7 +475,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	}
 	if (SkillFx.Num() > 0) { bSkillGeom = true; }
 	TArray<const AXGearCCDrone*> DronesV;
-	for (TActorIterator<AXGearCCDrone> Dt2(W); Dt2; ++Dt2) { DronesV.Add(*Dt2); }
+	for (AXGearCCDrone* Dt2 : FrDrones) { DronesV.Add(Dt2); }
 	if (DronesV.Num() > 0) { bSkillGeom = true; }
 	const AXGearCCTeamState* TsV = AXGearCCTeamState::Get(W, LocalTeamEarly);
 	if (TsV && TsV->Lands.Num() > 0) { bSkillGeom = true; }

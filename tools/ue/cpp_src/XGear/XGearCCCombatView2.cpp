@@ -113,9 +113,8 @@ void AXGearCCCombatView::TickFx2(float Dt)
 	{
 		const float NowS = GSb->Now();
 		const int32 Ltb = XGearCCCfg::LocalTeam(W);
-		for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+		for (AXGearCCWall* Wl : FrWalls)
 		{
-			AXGearCCWall* Wl = *It;
 			uint8* Prev = WallMaskSeen.Find(Wl);
 			if (!Prev) { WallMaskSeen.Add(Wl, Wl->Mask); continue; }
 			const uint8 Lost = uint8(*Prev & ~Wl->Mask);

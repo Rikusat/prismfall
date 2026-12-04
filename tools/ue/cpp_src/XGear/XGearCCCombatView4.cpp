@@ -231,9 +231,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	// ---- 4. 復帰（倒れていた機体が戻った）・出撃（秒読みが終わった）----
 	const bool bSortie = FdPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing;
 	int32 NSortieAdd = 0;
-	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	for (AXGearCCPawn* P : FrPawns)
 	{
-		AXGearCCPawn* P = *It;
 		bool* Was = FdDead.Find(P);
 		const bool bBack = Was && *Was && !P->bDead;
 		if (!Was) { FdDead.Add(P, P->bDead); } else { *Was = P->bDead; }

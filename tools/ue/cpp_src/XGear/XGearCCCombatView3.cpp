@@ -111,9 +111,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Walls");
 	// ---- 壁（アクタが現れた瞬間 = 規則の溜め 0.4 秒の頭）----
-	for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+	for (AXGearCCWall* Wl : FrWalls)
 	{
-		AXGearCCWall* Wl = *It;
 		{ FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl); Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = int32(Wl->Mask); }
 		if (SkWalls.Contains(Wl)) { continue; }
 		SkWalls.Add(Wl);
@@ -132,9 +131,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Drones");
 	// ---- ドローン（現れた・張り付いた）----
-	for (TActorIterator<AXGearCCDrone> It(W); It; ++It)
+	for (AXGearCCDrone* D : FrDrones)
 	{
-		AXGearCCDrone* D = *It;
 		bool* Was = SkDrones.Find(D);
 		const bool bAlly = int32(D->Team) == Lt;
 		if (!Was) { SkDrones.Add(D, D->bAttached); XGearCCFx2::Skill(W, TEXT("Sk_Drone"), D->GetActorLocation(), FRotator::ZeroRotator, bAlly, 9); continue; }
@@ -146,9 +144,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Pawns");
 	// ---- 機体の全員向けの欄の変わり目 ----
-	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	for (AXGearCCPawn* P : FrPawns)
 	{
-		AXGearCCPawn* P = *It;
 		FSkSeen* S = SkSeen.Find(P);
 		const bool bFly = P->Move && P->Move->bFlying;
 		if (!S)
@@ -157,9 +154,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 			float SplitT = -9.f;
 			if (SkStartT >= 0.f && W->GetTimeSeconds() - SkStartT > 3.f && !P->bDead && !P->IsLookGone())
 			{
-				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
+				for (AXGearCCPawn* O : FrPawns)
 				{
-					AXGearCCPawn* O = *Jt;
 					if (O == P || O->Team != P->Team || O->bDead || O->IsLookGone() || FVector::DistSquared(O->GetActorLocation(), P->GetActorLocation()) > FMath::Square(400.0)) { continue; }
 					if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { break; }
 					XGearCCFx2::Skill(W, TEXT("Sk_Split"), P->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, P->Team == Lt, 22);

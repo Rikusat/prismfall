@@ -91,6 +91,10 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> X1ShardF;
 	bool bFx2Loaded = false;
 	int32 NGlow = 0, NGlowGate = 0, NKill2 = 0, NBreakWall = 0, NBreakCanopy = 0;
+	// 素材の回（重さの名指し）: このフレームの機体・壁・ドローンの一覧（Tick の頭で 1 回だけ引く・同じ Tick の中でだけ使う）
+	TArray<class AXGearCCPawn*> FrPawns;
+	TArray<class AXGearCCWall*> FrWalls;
+	TArray<class AXGearCCDrone*> FrDrones;
 	TMap<TWeakObjectPtr<class AXGearCCWall>, uint8> WallMaskSeen;   // 壁の節のビット（前のフレーム）= 割れた節を見つける
 	struct FCanopy { FVector Pos = FVector::ZeroVector; float R = 9.f, End = 0.f; int32 Team = 0; };
 	TMap<uint32, FCanopy> CanopySeen;                              // 見えている天蓋（寿命の前に消えた = 割れた）
