@@ -461,9 +461,21 @@ namespace
 }
 #endif
 
+#if !UE_BUILD_SHIPPING
+// P1 VFX 第 3 段: 撮るリグ = 可動橋を本物の道（倒れ始めた時刻を配る）で倒す・立て直す。1 = 倒す / 2 = 立て直す（流したら 0 に戻る）
+static int32 GXGearCCRigBridge = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigBridge(TEXT("xgear.CCRigBridge"), GXGearCCRigBridge, TEXT("CC 撮るリグ: 可動橋を 1 = 倒す / 2 = 立て直す（倒れ始めた時刻を書く = 終盤と同じ道）"), ECVF_Cheat);
+#endif
+
 void UXGearCCRules::RigCapTick(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+	if (GXGearCCRigBridge != 0 && GS)
+	{
+		GS->BridgeFallTime = (GXGearCCRigBridge == 1) ? Now() : -1.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RIGCAP] 可動橋: %s"), GXGearCCRigBridge == 1 ? TEXT("倒す") : TEXT("立て直す"));
+		GXGearCCRigBridge = 0;
+	}
 	FXGearRigCap& R = GRigCap;
 	UWorld* W = GetWorld();
 	if (R.World.Get() != W) { R = FXGearRigCap(); R.World = W; }   // L-2: 前の世界の流しを持ち越さない

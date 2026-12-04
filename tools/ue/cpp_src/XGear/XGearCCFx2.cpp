@@ -88,6 +88,17 @@ namespace
 		}
 		if (!S)
 		{
+			// 中立の材だけの効果（場の光・塵・橋）= チームの版が無く、名前の終わりが _N（第 3 段の 1 度目の撮影: 中立に戻った・橋・場の粒が読めていなかった）
+			const FString KeyN = FString::Printf(TEXT("NS_X1_%s%s_N"), Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""));
+			S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *KeyN, *KeyN), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!S && GFxNeg != 0)
+			{
+				const FString KeyN0 = FString::Printf(TEXT("NS_X1_%s_N"), Name);
+				S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *KeyN0, *KeyN0), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			}
+		}
+		if (!S)
+		{
 			if (!Missing2.Contains(Key)) { Missing2.Add(Key); ++NMiss2; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 効果の資産が無い: %s（tools/ue/30_build_cc_vfx2.py が作る）"), *Key); }
 			return nullptr;
 		}

@@ -116,8 +116,8 @@ SETS["fd"] = [("ca", "xgear.CCCoreNeutSec 1|xgear.CCCoreCapSec 2.5|xgear.CCRigCa
               ("sc", "xgear.CCFxFieldTest 4", 0.03, CORE, 12, 8, "90", 12), ("ld", "xgear.CCFxFieldTest 5", 0.03, CORE, 12, 6, "90", 12),
               ("ea", "xgear.CCFxFieldTest 6", 0.03, CORE, 18, 9, "90", 12), ("eb", "xgear.CCFxFieldTest 7", 0.03, CORE, 18, 9, "180", 12),
               ("su", "xgear.CCFxFieldTest 11", 0.03, "xgear.CCRigCapShow 0|" + D + "me:-126.42:-122.94:88.6", 16, 8, "90", 12),
-              ("rs", "xgear.CCRespawnSec 1.5|" + D + "killally", 1.00, "xgear.CCRigCapShow 0|" + D + "me:12:-176:203", 16, 6, "90", 12),
-              ("br", "xgear.CCBridgeSec 3|xgear.CCBridge 2", 0.30, "xgear.CCRigCapShow 0|xgear.CCBridge 3|" + D + "me:169.56:-118.73:145", 34, 14, "90", 12),
+              ("rs", "xgear.CCRespawnSec 1.5|" + D + "killally", 1.00, "xgear.CCRigCapShow 0|" + D + "me:6:-174:225", 16, 6, "90", 12),
+              ("br", "xgear.CCBridgeSec 3|xgear.CCRigBridge 1", 0.30, "xgear.CCRigCapShow 0|xgear.CCRigBridge 2|" + D + "me:169.56:-118.73:145", 34, 14, "90", 12),
               ("mo", "xgear.CCRigCapShow 0", 0.50, CORE, 8, 30, "300", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
