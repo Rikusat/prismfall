@@ -383,4 +383,4 @@ MATS = {
     "TrHead":   dict(code=sub(TR_HEAD, HW=1.9, GB=4.0, GC=10.0), team=True, seed="none"),    # 弾の頭（細い菱形）
     "TrHeadW":  dict(code=sub(TR_HEAD, HW=1.25, GB=4.5, GC=11.0), team=True, seed="none"),   # 重い弾の頭（太い菱形）
 }
-VER = "x1-v23"
+VER = "x1-v24"

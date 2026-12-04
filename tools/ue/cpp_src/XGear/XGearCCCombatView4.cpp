@@ -273,8 +273,14 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
 		if (bNearSite)
 		{
-			const FVector Mp = CamP + FRotator(0.f, CamR.Yaw, 0.f).Vector() * 1400.f;
-			XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 40.f), UpRot4, true, 11);
+			// 3 か所（前 9〜19 m・左右へ振る）= 1 点から湧いた塊に見せない。乱数は使わない（時刻で回す）
+			const FVector Fw = FRotator(0.f, CamR.Yaw, 0.f).Vector(), Rt(-Fw.Y, Fw.X, 0.f);
+			for (int32 m = 0; m < 3; ++m)
+			{
+				const float Ph = Now * 0.83f + float(m) * 2.094f;
+				const FVector Mp = CamP + Fw * (1400.f + 500.f * FMath::Sin(Ph * 1.7f)) + Rt * (900.f * FMath::Sin(Ph));
+				XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 60.f + 120.f * FMath::Cos(Ph * 1.3f)), UpRot4, true, 11);
+			}
 		}
 		// 拠点のゆっくりした脈（3.6 秒ごと・カメラから 140 m の内の拠点）
 		if (Now >= FdBreathNext)
