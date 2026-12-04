@@ -13,7 +13,5 @@ rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/ue.log"
 sz=$(ls -la "$O/run.utrace" 2>/dev/null | awk '{print $5}')
 # 画面なしの Insights で、区間ごとのタイマーの表を書き出す（ゲームスレッドだけ）
-if [ -f "$O/run.utrace" ]; then
-  MSYS_NO_PATHCONV=1 "/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealInsights.exe" -OpenTraceFile="C:/xgear_tools/trace/$T/run.utrace" -AutoQuit -NoUI -ABSLOG="C:/xgear_tools/trace/$T/insights.log" -ExecOnAnalysisCompleteCmd="TimingInsights.ExportTimerStatistics C:/xgear_tools/trace/$T/st_{region}.csv -region=FXP* -threads=GameThread" > "$O/insights_out.txt" 2>&1
-fi
+[ -f "$O/run.utrace" ] && bash tools/look/beta/board/p_trace_export.sh "$T" > "$O/export.txt" 2>&1
 echo "rc=$rc $(date +%H:%M:%S) utrace ${sz:-0} bytes・区間の表 $(ls "$O"/st_*.csv 2>/dev/null | wc -l)" > "/c/xgear_tools/trace/$T.done"

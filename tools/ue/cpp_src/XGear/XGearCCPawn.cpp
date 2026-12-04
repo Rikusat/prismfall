@@ -222,6 +222,9 @@ static FAutoConsoleCommand CmdXGearCCCamApply(TEXT("xgear.CCCamApply"),
 
 static UStaticMesh* CCLoadMeshIn(const FString& Dir)
 {
+	// 素材の回（重さの名指し）: 同じ置き場の探しを覚える。前 = 機体が生まれるたび（復帰・影分身）に資産の一覧を引いていた（Insights: UAssetRegistryImpl::GetAssets の山 10 ms）
+	static TMap<FString, TWeakObjectPtr<UStaticMesh>> Seen;
+	if (const TWeakObjectPtr<UStaticMesh>* Hit = Seen.Find(Dir)) { if (Hit->IsValid()) { return Hit->Get(); } }
 	TArray<FAssetData> Found;
 	if (IAssetRegistry* AR = IAssetRegistry::Get())
 	{
@@ -231,7 +234,9 @@ static UStaticMesh* CCLoadMeshIn(const FString& Dir)
 	{
 		if (A.AssetClassPath.GetAssetName() == FName(TEXT("StaticMesh")))
 		{
-			return Cast<UStaticMesh>(A.GetAsset());
+			UStaticMesh* Sm = Cast<UStaticMesh>(A.GetAsset());
+			if (Sm) { Seen.Add(Dir, Sm); }
+			return Sm;
 		}
 	}
 	return nullptr;

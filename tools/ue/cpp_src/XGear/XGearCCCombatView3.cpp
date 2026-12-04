@@ -45,6 +45,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	if (SkStartT < 0.f) { SkStartT = W->GetTimeSeconds(); }
 	using namespace XGearCC;
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Fields");
 	// ---- 区画（全員に届く）: 出た瞬間に 1 回 ----
 	for (const FXGearCCField& Fd : GS->Fields)
 	{
@@ -107,6 +108,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		SkRays.RemoveAtSwap(i);
 	}
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Walls");
 	// ---- 壁（アクタが現れた瞬間 = 規則の溜め 0.4 秒の頭）----
 	for (TActorIterator<AXGearCCWall> It(W); It; ++It)
 	{
@@ -126,6 +129,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		It.RemoveCurrent();
 	}
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Drones");
 	// ---- ドローン（現れた・張り付いた）----
 	for (TActorIterator<AXGearCCDrone> It(W); It; ++It)
 	{
@@ -138,6 +143,8 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	}
 	for (auto It = SkDrones.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx3_Pawns");
 	// ---- 機体の全員向けの欄の変わり目 ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -218,6 +225,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		if (S->SeenT >= 0.2f) { S->SeenT = 0.f; S->bSeen = !bGone && (bAlly || XGearCCVfx::FoeSeen(W, P, Lt)); }
 		S->Alt = P->AltBits; S->Status = P->StatusBits; S->bFly = bFly; S->BeamA = P->BeamAlly; S->BeamF = P->BeamFoe; S->LastPos = Pos; S->Team = P->Team; S->bDown = P->bDead; S->Yaw = P->GetActorRotation().Yaw;
 	}
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 	// 倒れずに消えた機体（影分身が割れた・人が抜けた）= 消えた所に割れる効果。消えた事は全員に見えている = 見分けにならない
 	for (auto It = SkSeen.CreateIterator(); It; ++It)
 	{

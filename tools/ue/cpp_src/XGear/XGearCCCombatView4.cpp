@@ -137,6 +137,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	}
 #endif
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_Capture");
 	// ---- 1. 制圧（取った・中立に戻った・進んでいる・争っている）----
 	for (int32 i = 0; i < FdSites.Num() && i < 3; ++i)
 	{
@@ -167,6 +168,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		XGearCCFx2::Field(W, TEXT("Fd_Contest"), FdSites[0] + FVector(0.f, 0.f, 10.f), UpRot4, true, 3);
 	}
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_Score");
 	// ---- 2. 得点の節目（50 P ごと）・リードの入れ替わり ----
 	if (FdSites.Num() > 0)
 	{
@@ -182,6 +185,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		}
 	}
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_Bridge");
 	// ---- 3. 跳ね橋（倒れている間の軋み・倒れ切った瞬間の塵）----
 	{
 		const int32 Nb = XGearCCExt::NumBridges();
@@ -221,6 +226,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		if (bCreak) { FdCreakNext = Now + 1.1f; }
 	}
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_Pawns");
 	// ---- 4. 復帰（倒れていた機体が戻った）・出撃（秒読みが終わった）----
 	const bool bSortie = FdPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing;
 	int32 NSortieAdd = 0;
@@ -250,6 +257,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	}
 	for (auto It = FdDead.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_End");
 	// ---- 5. 決着（勝った側の色・コアの上）----
 	if (GS->Phase == EXGearCCPhase::Ended && FdPhase != uint8(EXGearCCPhase::Ended) && FdSites.Num() > 0)
 	{
@@ -273,6 +282,8 @@ void AXGearCCCombatView::TickFx4(float Dt)
 	}
 	FdPhase = uint8(GS->Phase);
 
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+	TRACE_CPUPROFILER_EVENT_MANUAL_START("XG_Fx4_Breath");
 	// ---- 6. 場の息づかい（拠点の上に漂う琥珀の粒・1.6 秒ごと・カメラから 140 m の内だけ）----
 	if (Now >= FdMoteNext)
 	{
@@ -300,4 +311,5 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }
 		}
 	}
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 }

@@ -49,6 +49,8 @@ namespace
 	float GOutlineGlow = 4.5f;
 	FAutoConsoleVariableRef CVarOutlineGlow(TEXT("xgear.CCOutlineGlow"), GOutlineGlow, TEXT("CC 新しい輪郭線の明るさ（既定 4.5）"));
 	// 重さの確かめ（同じランの A-B-A）: 試合の時計で N 秒ごとに、命令 A と命令 B を入れ替えて流す（[CC-FX-PERF] に入れ替えた時刻）
+	int32 GFxPreAll = 1;
+	FAutoConsoleVariableRef CVarFxPreAll(TEXT("xgear.CCFxPreAll"), GFxPreAll, TEXT("CC P1 VFX: 1 = スキルと場の効果も試合の頭で先に読む（既定・初めて出す瞬間の引っかかりを無くす）/ 0 = 前（出す時に読む）"), ECVF_Default);
 	float GFxABSec = 0.f;
 	FAutoConsoleVariableRef CVarFxABSec(TEXT("xgear.CCFxABSec"), GFxABSec, TEXT("CC P1 VFX の重さの確かめ: N > 0 = 試合の時計で N 秒ごとに xgear.CCFxABCmdA ↔ xgear.CCFxABCmdB を流す（同じランの A-B-A）。既定 0"));
 	FString GFxABCmdA = TEXT("xgear.CCFxSet 0"), GFxABCmdB = TEXT("xgear.CCFxSet 1");
@@ -369,6 +371,21 @@ void Preload(UWorld* W)
 			if (Load2(*FString::Printf(TEXT("Tracer_%s"), K), t == 0)) { ++N; }
 		}
 		for (const TCHAR* K : Hk) { if (Load2(K, t == 0)) { ++N; } }
+	}
+	// 素材の回（重さの名指し・2026-12-04）: スキル（第 2 段）と場（第 3 段）の効果も先に読む。前 = 初めて出す瞬間に同期の読み込みが走り、
+	//   1 回 50〜116 ms の引っかかり（Insights: XG_Fx2_Skill の山 61 ms・XG_Fx2_Field の山 62 ms）。見えは変わらない。切る口 = xgear.CCFxPreAll 0
+	if (GFxPreAll != 0)
+	{
+		static const TCHAR* Sk[] = { TEXT("Sk_Anchor"), TEXT("Sk_Barrier"), TEXT("Sk_Beam"), TEXT("Sk_Break"), TEXT("Sk_Canopy"), TEXT("Sk_Cloak"), TEXT("Sk_Dash"), TEXT("Sk_Drone"), TEXT("Sk_Drone_Bite"),
+			TEXT("Sk_Fly_Land"), TEXT("Sk_Fly_Up"), TEXT("Sk_Heal"), TEXT("Sk_Impact"), TEXT("Sk_Pop"), TEXT("Sk_Pulse"), TEXT("Sk_Ray_Mark"), TEXT("Sk_Ray_Strike"), TEXT("Sk_Road"), TEXT("Sk_Seal"), TEXT("Sk_Split"),
+			TEXT("Sk_Stun"), TEXT("Sk_Wall"), TEXT("Sk_Wall_End"), TEXT("Sk_Zone_Anchor"), TEXT("Sk_Zone_Canopy"), TEXT("Sk_Zone_Heal"), TEXT("Kill_Charge"),
+			TEXT("Fd_Breath"), TEXT("Fd_Bridge_Creak"), TEXT("Fd_Bridge_Land"), TEXT("Fd_CapTick"), TEXT("Fd_Capture"), TEXT("Fd_Contest"), TEXT("Fd_End"), TEXT("Fd_Lead"), TEXT("Fd_Lost"), TEXT("Fd_Mote"),
+			TEXT("Fd_NearCap"), TEXT("Fd_NearLead"), TEXT("Fd_NearLost"), TEXT("Fd_NearScore"), TEXT("Fd_Respawn"), TEXT("Fd_Score"), TEXT("Fd_Zone"), TEXT("Fd_ZoneEnd"), TEXT("Fd_ZoneLost"), TEXT("Fd_ZoneTick") };
+		const int32 NMiss0 = NMiss2;
+		int32 NPre = 0;
+		for (int32 t = 0; t < 2; ++t) { for (const TCHAR* K : Sk) { if (Load2(K, t == 0)) { ++N; ++NPre; } } }
+		// 先読みで「無い」と分かった名前（中立の版しか無い効果のチームの版など）は、無い物の数に入れない（出す時は中立の版を読む）
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み（スキルと場）: 読めた %d・無い名前 %d"), NPre, NMiss2 - NMiss0);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み: 効果の系 %d 個（無い %d 種）・%.0f ms ｜ xgear.CCFxSet %d・xgear.CCFeel %d・崩した版 %d"), N, NMiss2, (FPlatformTime::Seconds() - T0) * 1000.0, GFxSet, GFeel, GFxNeg);
 }
