@@ -85,37 +85,52 @@ namespace
 	float LastLog2 = -99.f;
 	int32 LinPushed = -1;
 
-	UNiagaraSystem* Load2(const TCHAR* Name, bool bAlly)
+	int32 NX2Use = 0, NX2Fall = 0;   // 素材の回: 新しい版の効果を出した数・無くて前の回の効果で出した数
+	// Pre = 効果の名前の頭（NS_X1_ = 前の回 / NS_X2_ = 素材の回）。素材の回の効果が無い = 知らせずに nullptr（呼んだ側が前の回の効果を読む）
+	UNiagaraSystem* Load2P(const TCHAR* Pre, const TCHAR* Name, bool bAlly)
 	{
-		const FString Key = FString::Printf(TEXT("NS_X1_%s%s_%s"), Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""), bAlly ? TEXT("A") : TEXT("F"));
+		const bool bX2 = FCString::Strcmp(Pre, TEXT("NS_X2_")) == 0;
+		const FString Key = FString::Printf(TEXT("%s%s%s_%s"), Pre, Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""), bAlly ? TEXT("A") : TEXT("F"));
 		if (Missing2.Contains(Key)) { return nullptr; }   // 無いと分かった資産を、呼ばれるたびに読み直さない（場の粒は 1.6 秒ごと）
 		if (const TWeakObjectPtr<UNiagaraSystem>* F = Cache2.Find(Key)) { if (F->IsValid()) { return F->Get(); } }
 		UNiagaraSystem* S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *Key, *Key), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!S && GFxNeg != 0)
 		{
 			// 崩した版が無い効果（層が 1 つだけ）= そのままの版
-			const FString Key0 = FString::Printf(TEXT("NS_X1_%s_%s"), Name, bAlly ? TEXT("A") : TEXT("F"));
+			const FString Key0 = FString::Printf(TEXT("%s%s_%s"), Pre, Name, bAlly ? TEXT("A") : TEXT("F"));
 			S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *Key0, *Key0), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		}
 		if (!S)
 		{
 			// 中立の材だけの効果（場の光・塵・橋）= チームの版が無く、名前の終わりが _N（第 3 段の 1 度目の撮影: 中立に戻った・橋・場の粒が読めていなかった）
-			const FString KeyN = FString::Printf(TEXT("NS_X1_%s%s_N"), Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""));
+			const FString KeyN = FString::Printf(TEXT("%s%s%s_N"), Pre, Name, GFxNeg != 0 ? TEXT("_Neg") : TEXT(""));
 			S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *KeyN, *KeyN), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (!S && GFxNeg != 0)
 			{
-				const FString KeyN0 = FString::Printf(TEXT("NS_X1_%s_N"), Name);
+				const FString KeyN0 = FString::Printf(TEXT("%s%s_N"), Pre, Name);
 				S = LoadObject<UNiagaraSystem>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), *KeyN0, *KeyN0), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			}
 		}
 		if (!S)
 		{
+			if (bX2) { Missing2.Add(Key); return nullptr; }
 			if (!Missing2.Contains(Key)) { Missing2.Add(Key); ++NMiss2; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 効果の資産が無い: %s（tools/ue/30_build_cc_vfx2.py が作る）"), *Key); }
 			return nullptr;
 		}
 		S->AddToRoot();
 		Cache2.Add(Key, S);
 		return S;
+	}
+	UNiagaraSystem* Load2(const TCHAR* Name, bool bAlly) { return Load2P(TEXT("NS_X1_"), Name, bAlly); }
+	// 素材の回: 段 Stage（1 = 戦いの芯 / 2 = スキルと奥の手 / 3 = 場）の新しい版が入なら NS_X2_ を・無ければ前の回の NS_X1_ を読む
+	UNiagaraSystem* LoadS(const UWorld* W, int32 Stage, const TCHAR* Name, bool bAlly)
+	{
+		if (GFxSet >= 3 + Stage)
+		{
+			if (UNiagaraSystem* S = Load2P(TEXT("NS_X2_"), Name, bAlly)) { ++NX2Use; return S; }
+			++NX2Fall;
+		}
+		return Load2(Name, bAlly);
 	}
 
 	int32 Live2(const UWorld* W)
@@ -249,7 +264,7 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 		FVector Cp; FRotator Cr; PC->GetPlayerViewPoint(Cp, Cr);
 		bNear = FVector::DistSquared(Cp, Pos) < FMath::Square(1200.0);
 	}
-	UNiagaraSystem* S = Load2(*FString::Printf(TEXT("%s_%s"), bNear ? TEXT("MuzzleO") : TEXT("Muzzle"), WKey(Weapon)), Team == LocalTeam);
+	UNiagaraSystem* S = LoadS(W, 1, *FString::Printf(TEXT("%s_%s"), bNear ? TEXT("MuzzleO") : TEXT("Muzzle"), WKey(Weapon)), Team == LocalTeam);
 	if (S)
 	{
 		// 撃った機体に付ける（粒は機体と一緒に動く = 速く走っていても砲口から離れない）
@@ -274,7 +289,7 @@ UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_TracerBegin);
 	if (!On(W)) { return nullptr; }
-	UNiagaraSystem* S = Load2(*FString::Printf(TEXT("Tracer_%s"), WKey(Weapon)), Team == LocalTeam);
+	UNiagaraSystem* S = LoadS(W, 1, *FString::Printf(TEXT("Tracer_%s"), WKey(Weapon)), Team == LocalTeam);
 	if (!S) { return nullptr; }
 	UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), /*bAutoDestroy=*/false, /*bAutoActivate=*/true, ENCPoolMethod::ManualRelease, /*bPreCullCheck=*/true);
 	if (!C) { ++NNull2; return nullptr; }
@@ -294,7 +309,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	++NSurf[Surf];
 	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
-	SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
+	SpawnAt(W, LoadS(W, 1, *FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
 	if (Surf == Shield && GFxNeg == 0 && !On2(W, 2))
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
@@ -302,7 +317,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	if (GFxOver != 0 && GFxNeg == 0)
 	{
 		// 予算を外した上の版: 1 段 重い版を少しずらして重ねる + 着弾の光
-		SpawnAt(W, Load2(*FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[FMath::Min(Wt + 1, 2)]), Team == LocalTeam), Pos + N * 10.f, (N.Rotation() + FRotator(0.f, 0.f, 37.f)), 2);
+		SpawnAt(W, LoadS(W, 1, *FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[FMath::Min(Wt + 1, 2)]), Team == LocalTeam), Pos + N * 10.f, (N.Rotation() + FRotator(0.f, 0.f, 37.f)), 2);
 		FlashLight(W, Pos + N * 30.f, XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * 4.f, 600.f, 0.09f);
 	}
 	if (Wt0 == 2) { XGearCCFeel::NearBlast(W, Pos, 16.f, 0.55f); }
@@ -313,7 +328,7 @@ void Shatter(UWorld* W, const FVector& Pos, const FVector& Normal, int32 OwnerTe
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Shatter);
 	if (!On(W)) { return; }
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
-	SpawnAt(W, Load2(Kind == 1 ? TEXT("Break_Canopy") : TEXT("Break_Wall"), OwnerTeam == LocalTeam), Pos, N.Rotation(), 3);
+	SpawnAt(W, LoadS(W, 1, Kind == 1 ? TEXT("Break_Canopy") : TEXT("Break_Wall"), OwnerTeam == LocalTeam), Pos, N.Rotation(), 3);
 	XGearCCFeel::NearBlast(W, Pos, Kind == 1 ? 26.f : 18.f, Kind == 1 ? 0.7f : 0.5f);
 }
 
@@ -321,7 +336,7 @@ void Skill(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Skill);
 	if (!On(W, 2)) { return; }
-	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
+	if (SpawnAt(W, LoadS(W, 2, Name, bAllyColor), Pos, Rot, 4)) { ++NSk[FMath::Clamp(Slot, 0, 23)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
 	if (T - LastLogSk >= 10.f)
 	{
@@ -338,7 +353,7 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Field);
 	if (!On(W, 3)) { return; }
-	if (SpawnAt(W, Load2(Name, bAllyColor), Pos, Rot, 4)) { ++NFd[FMath::Clamp(Slot, 0, 11)]; --NSp[4]; }
+	if (SpawnAt(W, LoadS(W, 3, Name, bAllyColor), Pos, Rot, 4)) { ++NFd[FMath::Clamp(Slot, 0, 11)]; --NSp[4]; }
 	const float T = W->GetTimeSeconds();
 	if (T - LastLogFd >= 10.f)
 	{
@@ -353,18 +368,18 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W) || GFxNeg != 0) { return; }
-	SpawnAt(W, Load2(TEXT("Kill_Charge"), VictimTeam == LocalTeam), Pos, FRotator::ZeroRotator, 4);
+	SpawnAt(W, LoadS(W, 1, TEXT("Kill_Charge"), VictimTeam == LocalTeam), Pos, FRotator::ZeroRotator, 4);
 }
 
 void KillBurst(UWorld* W, const FVector& FloorPos, int32 VictimTeam, int32 LocalTeam)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_KillBurst);
 	if (!On(W)) { return; }
-	SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 8.f), FRotator(90.f, 0.f, 0.f), 4);
+	SpawnAt(W, LoadS(W, 1, TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 8.f), FRotator(90.f, 0.f, 0.f), 4);
 	if (GFxOver != 0 && GFxNeg == 0)
 	{
-		SpawnAt(W, Load2(TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 60.f), FRotator(90.f, 40.f, 0.f), 4);
-		SpawnAt(W, Load2(TEXT("Break_Wall"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), 4);
+		SpawnAt(W, LoadS(W, 1, TEXT("Kill_Burst"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 60.f), FRotator(90.f, 40.f, 0.f), 4);
+		SpawnAt(W, LoadS(W, 1, TEXT("Break_Wall"), VictimTeam == LocalTeam), FloorPos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), 4);
 		FlashLight(W, FloorPos + FVector(0.f, 0.f, 120.f), XGearCCCfg::TeamColor(VictimTeam, LocalTeam), GLightCd * 8.f, 1200.f, 0.16f);
 	}
 	XGearCCFeel::NearBlast(W, FloorPos, 22.f, 0.8f);
@@ -375,8 +390,8 @@ void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVecto
 	if (!On(W)) { return; }
 	const bool bRaw = Name.StartsWith(TEXT("="));   // "=名前" = 見本の頭（Probe_）を付けずに、その効果をそのまま出す
 	const FString Key = bRaw ? Name.Mid(1) : (FString(TEXT("Probe_")) + Name);
-	UNiagaraSystem* S = Load2(*Key, true);
-	UNiagaraSystem* S2 = Load2(*Key, false);
+	UNiagaraSystem* S = LoadS(W, 1, *Key, true);
+	UNiagaraSystem* S2 = LoadS(W, 1, *Key, false);
 	UNiagaraComponent* C1 = SpawnAt(W, S, FloorPos + FloorN * 4.f, FloorN.Rotation(), 2);
 	UNiagaraComponent* C2 = SpawnAt(W, S2, WallPos, WallN.Rotation(), 2);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 見本 %s: 床 %s・縦の面 %s"), *Name, C1 ? TEXT("出した") : TEXT("🔴 出せない"), C2 ? TEXT("出した") : TEXT("🔴 出せない"));
@@ -399,6 +414,17 @@ void Preload(UWorld* W)
 			if (Load2(*FString::Printf(TEXT("Tracer_%s"), K), t == 0)) { ++N; }
 		}
 		for (const TCHAR* K : Hk) { if (Load2(K, t == 0)) { ++N; } }
+	}
+	// 素材の回: 新しい版（NS_X2_*）も同じ名前で先に読む（無い名前は前の回の効果で出す = 知らせない）
+	if (GFxSet >= 4)
+	{
+		int32 NX2 = 0;
+		for (int32 t = 0; t < 2; ++t)
+		{
+			for (const TCHAR* K : Wk) { if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("Muzzle_%s"), K), t == 0)) { ++NX2; } if (Load2P(TEXT("NS_X2_"), *FString::Printf(TEXT("MuzzleO_%s"), K), t == 0)) { ++NX2; } }
+			for (const TCHAR* K : Hk) { if (Load2P(TEXT("NS_X2_"), K, t == 0)) { ++NX2; } }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み（素材の回・戦いの芯）: 新しい版の効果 %d 個"), NX2);
 	}
 	// 素材の回（重さの名指し・2026-12-04）: スキル（第 2 段）と場（第 3 段）の効果も先に読む。前 = 初めて出す瞬間に同期の読み込みが走り、
 	//   1 回 50〜116 ms の引っかかり（Insights: XG_Fx2_Skill の山 61 ms・XG_Fx2_Field の山 62 ms）。見えは変わらない。切る口 = xgear.CCFxPreAll 0

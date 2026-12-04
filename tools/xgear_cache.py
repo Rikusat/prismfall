@@ -86,7 +86,8 @@ INPUTS = {
     "21_build_cc_view_emissive.py": ["tools/ue/21_build_cc_view_emissive.py"],
     # 🔴 段 6 c: Niagara の効果（入力 = スクリプト自身 + 効果の表を持つ C++ = 表を変えたら必ず作り直す）/ 段 6 b: HUD の UI 用の材
     "22_build_cc_vfx.py": ["tools/ue/22_build_cc_vfx.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
-    "30_build_cc_vfx2.py": ["tools/ue/30_build_cc_vfx2.py", "tools/vfx/x1_shaders.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],   # P1 VFX（docs/78 §5z-8）
+    "30_build_cc_vfx2.py": ["tools/ue/30_build_cc_vfx2.py", "tools/vfx/x1_shaders.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp",
+                            "tools/vfx/x2_shaders.py", "tools/vfx/x2_meshes.py", "tools/vfx/x2_textures.py"],   # 素材の回（docs/78 §5z-10）: 入力に足していなかった = 式を直したのに工程が飛ばされた（m1_c2）   # P1 VFX（docs/78 §5z-8）
     "23_build_cc_ui.py": ["tools/ue/23_build_cc_ui.py"],
     # 🔴 β P2（docs/94）: Ric の UI の部品 = 整えた生成物（ready が xgear_ui_prep.py を前に回す）とスクリプト自身。原本を差し替えたら必ず取り込み直す
     "25_import_cc_ui_parts.py": ["assets/ui/core_conquest/_game/*", "tools/ue/25_import_cc_ui_parts.py"],

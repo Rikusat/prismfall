@@ -1,7 +1,7 @@
 // XGearCCCombatView5 — 素材の回（docs/78 §5z-10・C-371）: 専用のメッシュで出す効果（xgear.CCFxSet ≥ 5）。
 //   🔴 見えだけ・網に足す物 0: 読むのは全員に届いている欄（AltBits・AltYaw8）と、手元の見せ弾の当たり。当たり・ダメージ・機体の動きは変えない。
 //   ディフェンダーの膜（右クリック）= 六角の蜂の巣の目が並ぶ、丸く張り出した盾（SM_X2_HexShield・M_X2_HexShield_A / _F）。
-//     形 = 機体の中心の球の一部（半径 2.6 m）・左右は照準の向き ±55° = サーバーが当たりを 70% 減らす角（XGearCC::Alt::BarrierHalfDeg）と同じ = 見え = 判定。
+//     形 = 機体の中心の球の一部（半径 2.05 m・弦 3.4 m = 前の板の幅）・左右は照準の向き ±55° = サーバーが当たりを 70% 減らす角（XGearCC::Alt::BarrierHalfDeg）と同じ = 見え = 判定。
 //     張る = 目が中心から外へ順に組み上がる（0.30 秒・行き過ぎて戻る）/ 解く = 外から中心へ縮んで消える（0.16 秒）/ 被弾 = 当たった点から波紋が走る（材）。
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "XGearCCCombatView.h"
@@ -90,7 +90,7 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		if (M)
 		{
 			M->SetScalarParameterValue(TEXT("Open"), S.Open);
-			M->SetScalarParameterValue(TEXT("OwnK"), S.bOwn ? 0.45f : 1.f);   // 持ち主の画面 = 盾ごしに敵と照準を読む = 面も線も薄く
+			M->SetScalarParameterValue(TEXT("OwnK"), S.bOwn ? 0.55f : 1.f);   // 持ち主の画面 = 盾ごしに敵と照準を読む = 面も線も薄く
 			FLinearColor H[4];
 			const uint32 Ser = XGearCCFx2::ShieldHits(P, H);
 			if (Ser != S.HitSerial)

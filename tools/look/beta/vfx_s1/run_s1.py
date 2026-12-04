@@ -42,6 +42,13 @@ LOOKS = {
     "s3n1": "xgear.CCFxSet 3|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63|xgear.CCFxDyeNightK 0.16",
     "s3nneg": "xgear.CCFxSet 3|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0|xgear.CCFxDyeNightK 1",
     "nolight": "xgear.CCFxSet 1|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 47",
+    # 素材の回（docs/78 §5z-10）: 4 = 戦いの芯の作り直し / 5 = + スキルと奥の手 / 6 = + 場。「前」= s3（前の回の全部）
+    "m4": "xgear.CCFxSet 4|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "m5": "xgear.CCFxSet 5|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "m6": "xgear.CCFxSet 6|xgear.CCFxNeg 0|xgear.CCFxOver 0|xgear.CCFeel 63",
+    "m4neg": "xgear.CCFxSet 4|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "m5neg": "xgear.CCFxSet 5|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
+    "m6neg": "xgear.CCFxSet 6|xgear.CCFxNeg 1|xgear.CCFxOver 0|xgear.CCFeel 0",
 }
 D = "xgear.CCVfxDo "
 
@@ -140,6 +147,16 @@ SETS["dy2"] = [("y0", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRi
                ("yh", D + "foeshot:1:me|" + D + "shot:0:foe", 0.10, PC, 8, 3, "300", 12), ("ys", D + "foeskill:f:0", 0.03, PC, 14, 4, "300", 12),
                ("w0", "xgear.CCCoreNeutSec 0.5|xgear.CCCoreCapSec 1.0|xgear.CCRigCapShow 1", 4.5, "xgear.CCRigCapShow 0|" + PC, 2, 30, "300", 12),
                ("wx", FIGHT, 0.03, PC, 10, 2, "300", 12), ("wk", D + "killfoe", 0.03, PC, 10, 4, "300", 12)]
+# 素材の回: ディフェンダーの 2 つ（膜 = 右クリック・壁 = Q）と被弾の波紋。待つ状態で先に張る / 立てる（pre）→ 場面で撃つ
+#   da 相手が膜を張る / dh 相手の膜へ重い 1 発 / dr 相手の膜へ連射 / do 自分が膜を張る / dp 自分の膜に重い 1 発を受ける
+#   dq 相手が壁を出す / dx 自分が壁を出す / zw 壁へ重い 1 発 / zb 壁の節が割れる / nw 夜の壁へ重い 1 発 / na 夜・相手が膜を張る / mw 朝の壁へ重い 1 発
+SETS["def"] = [("da", D + "foeskill:alt:1:3.0", 0.03, "", 12, 3, "90", 9), ("dh", D + "foeskill:alt:1:3.0|" + D + "fire:1:foe:1.3", 0.30, "", 12, 9, "90", 9),   # 張るのと撃つのを同じ状態で（待つ状態で張った膜は、場面の状態に入ると解けた = 1 巡目）
+               ("dr", D + "foeskill:alt:1:3.0|" + D + "fire:0:foe:0.9", 0.30, "", 12, 5, "90", 9),
+               ("do", D + "skill:alt:1:2.5", 0.03, "", 12, 3, "90", 12), ("dp", D + "skill:alt:1:3.0|" + D + "foefire:1:me:1.3", 0.30, "", 12, 9, "90", 12),
+               ("dq", D + "foeskill:q:1", 0.03, "", 16, 8, "90", 16), ("dx", D + "skill:q:1", 0.03, "", 16, 8, "90", 12),
+               ("zw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "90", 12), ("zb", D + "breakwall", 0.02, D + "wall:9:12", 12, 3, "90", 12),
+               ("nw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "300", 12), ("na", D + "foeskill:alt:1:3.0", 0.03, "", 10, 3, "300", 9),
+               ("mw", D + "shot:1:fwd", 0.05, D + "wall:9:12", 10, 2, "0", 12)]
 SETS["first"] = SETS["probe"] + SETS["hit5"] + SETS["kill"][:6] + SETS["muzzle"][:5]
 
 

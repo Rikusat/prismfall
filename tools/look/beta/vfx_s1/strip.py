@@ -29,6 +29,14 @@ for _k in ("af", "ax", "dq", "dx", "de", "df", "sf", "sa", "oq", "of", "je", "aq
 for _k in ("ae", "da", "sq", "se", "jq", "jf", "ja"):
     CROPS2[_k] = "0.10,0.14,0.74,0.80"
 
+# 素材の回（ディフェンダーの 2 つ）: 膜 = 機体の周り・壁 = 画面の全体
+for _k in ("dh", "dr", "na"):
+    CROPS2[_k] = "0.10,0.14,0.74,0.80"
+for _k in ("do", "dp"):
+    CROPS2[_k] = "0.10,0.20,0.90,0.98"
+for _k in ("nw", "mw"):
+    CROPS2[_k] = "0.26,0.12,0.74,0.63"
+
 
 def main():
     ap = argparse.ArgumentParser()
