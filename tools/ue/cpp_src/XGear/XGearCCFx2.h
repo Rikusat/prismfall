@@ -71,6 +71,7 @@ namespace XGearCCFeel
 	void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill);   // サーバーの当たりの知らせ（撃った本人）
 	// 音と光の合図のフレームを記録して差を数える（C-360・基準 M3）。Ev = hit / kill / shot / hurt・Ch = light / mark / sound
 	void Mark(const TCHAR* Ev, const TCHAR* Ch);
+	bool RigFire();   // xgear.CCFeelRigFire（試し用: 実の入力の道で主射撃を押し続ける）
 	bool KillSndAtNotice();   // xgear.CCFeelKillSnd（C-360: 撃破の音を知らせのコマで鳴らす）
 	void AimLog(const UWorld* W, const FVector& Dir);   // 手元の弾の向きと、そのフレームの画面の揺れ（xgear.CCFeelLog 1 の間だけ・基準 M8 の証人）
 	void LogStat(const UWorld* W, float EveryS);

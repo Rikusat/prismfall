@@ -2071,6 +2071,7 @@ void AXGearCCPawn::TickFireInput()
 			}
 		}
 	}
+	if (XGearCCFeel::RigFire()) { bWant = true; }   // 試し用（基準 M8）: 狙いは上のカメラの中心の線のまま = 実の入力の道
 	const FVector From = Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f);
 	const FRotator R = (Target - From).GetSafeNormal().Rotation();
 	Move->bFire = bWant && !bDead;
@@ -2163,7 +2164,7 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 	HitPopT = 0.f;
 	HitFlashT = 0.25f;
 	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
-	XGearCCFeel::Mark(TEXT("hit"), TEXT("num"));   // C-360: 数字を出したコマ（印・音・機体の光と同じ呼び出し）
+	if (IsLocallyControlled() && IsPlayerControlled()) { XGearCCFeel::Mark(TEXT("hit"), TEXT("num")); }   // C-360: 数字を出したコマ（印・音・機体の光と同じ呼び出し）
 	HitLastDmg = Damage;
 	{ const int32 Nm = XGearCCFeel::NumMode(GetWorld()); HitNumLife = (Nm == 1) ? 0.50f : (Nm == 2) ? 0.15f : 1.2f; }   // P1 VFX: 数字の長さ（docs/78 §5z-9 ②）
 	HitNumT = HitNumLife;

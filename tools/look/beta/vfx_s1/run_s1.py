@@ -67,7 +67,7 @@ for _k in list(LOOKS):
 LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
 # 締める回の口（のけぞりの倍率・計器・揺れ）: リグの口は残る = どの版にも既定を書く（場面の命令が後から上書きする）
 for _k in list(LOOKS):
-    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelShake 1" % ("2.0" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
+    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelRigFire 0|xgear.CCFeelShake 1" % ("2.0" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
 for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxRipple 1"
@@ -191,9 +191,12 @@ for _i, _k in enumerate(("1.0", "1.5", "2.0")):
 SETS["sync"] = [("y%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, "", 4, 6, "90", 12) for _i in range(6)] + [("yp", "xgear.CCFeelLog 1|" + D + "fire:0:foe:0.60", 0.05, "", 4, 6, "90", 12)] + [("yk%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, D + "foehp:100", 4, 6, "90", 12) for _i in range(4)]
 # 被弾の波紋（C-369）: 壁 1 枚を 60 秒残したまま、場面の命令で波紋の口を 入 → 切 → 入 → 切。盾は場面ごとに張り直す
 SETS["rip2"] = [("w%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "shot:1:fwd", 0.05, (D + "wall:9:60") if _i == 0 else "", 12, 2, "90", 12) for _i, _r in enumerate((1, 0, 1, 0))] \
-             + [("h%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "foeskill:alt:1:3.0|" + D + "fire:1:foe:1.3", 0.05, "", 12, 3, "90", 9) for _i, _r in enumerate((1, 0, 1, 0))]
-# 揺れと撃つ向き（基準 M8）: 自機は撃ち続ける（--force-attack 1）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
-SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|" % _v + D + "foefire:1:me", 0.03, "", 6, 4, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0"))]
+             + [("h%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "foeskill:alt:1:3.0|xgear.CCFeelLog 1|" + D + "fire:1:foe:1.6", 0.25, "", 30, 3, "90", 9) for _i, _r in enumerate((1, 0, 1, 0))]   # 🔴 1 発目は盾が張られる瞬間（白い出）に重なる（rs2）= 2 発目まで撮る（0.25〜1.25 秒）
+# 🔴 壁（60 秒残る）が間に在ると、盾と合図の場面の弾が壁で止まる（rs1 = 盾の場面が全部 壁の後ろ）= 壁と盾は別のランで撮る
+SETS["rip2w"] = [sc for sc in SETS["rip2"] if sc[0].startswith("w")]
+SETS["rip2h"] = [sc for sc in SETS["rip2"] if sc[0].startswith("h")]
+# 揺れと撃つ向き（基準 M8）: 自機は実の入力の道で撃ち続ける（xgear.CCFeelRigFire 1。🔴 --force-attack は PRISMFALL の口 = CC では撃たない）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
+SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|xgear.CCFeelRigFire 1|" % _v + D + "foefire:1:me", 0.03, "", 8, 9, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0", "1", "0"))]   # 1 場面 = 約 0.7 秒（揺れは 0.4 秒で終わる）
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
 # 素材の回・第 2 段と第 3 段の最初の確かめ（m2a = ディフェンダー + スキル / m3a = 場）
 SETS["m2a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx")] + [sc for sc in SETS["sk"] if sc[0] in ("af", "de", "df", "sq", "se", "sf", "sa", "oe", "of")]

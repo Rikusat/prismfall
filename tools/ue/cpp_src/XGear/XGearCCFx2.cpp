@@ -39,6 +39,8 @@ namespace
 	float GFeelPoseK = 2.f;   // 締める回（docs/78 §5z-12 判定 3）: 3 通りを撮って、撮る前に固定した線（tools/look/beta/vfx_m1/controls.md §3）で 2.0 を既定に
 	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強（既定）。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
 	int32 GFeelLog = 0;
+	int32 GFeelRigFire = 0;
+	FAutoConsoleVariableRef CVarFeelRigFire(TEXT("xgear.CCFeelRigFire"), GFeelRigFire, TEXT("CC 試し用（基準 M8）: 1 = 手元の自機が、実の入力の道（カメラの中心の線 → 砲口からの向き）で主射撃を押し続ける（既定 0・製品では使わない）"));
 	int32 GFeelKillSnd = 1;
 	FAutoConsoleVariableRef CVarFeelKillSnd(TEXT("xgear.CCFeelKillSnd"), GFeelKillSnd, TEXT("CC 撃破の音を鳴らすコマ（C-360）: 1 = 撃破の知らせ（ClientHit）が届いたコマ = 印・数字と同じ（知らせの無い撃破は、数の欄が増えてから 0.10 秒 待って鳴らす）/ 0 = 前のまま（数の欄が増えたコマ）"));
 	FAutoConsoleVariableRef CVarFeelLog(TEXT("xgear.CCFeelLog"), GFeelLog, TEXT("CC 手触りの計器: 1 = のけぞり 1 回ごとの行（[CC-FEEL] のけぞり）と、手元の弾の向きと画面の揺れの行（[CC-AIM]）を出す（既定 0）"));
@@ -729,8 +731,8 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	if (!Me) { return; }
 	UWorld* W = Me->GetWorld();
 	if (!XGearCCVfx::On(W)) { return; }   // 監査: 描かない機械（専用サーバー）では計器の合図も作らない
-	Mark(TEXT("hit"), TEXT("mark"));
-	if (bKill) { Mark(TEXT("kill"), TEXT("mark")); }
+	const bool bMineC = Me->IsLocallyControlled() && Me->IsPlayerControlled();
+	if (bMineC) { Mark(TEXT("hit"), TEXT("mark")); if (bKill) { Mark(TEXT("kill"), TEXT("mark")); } }   // 締める回: 計器は人が操る手元の機体の知らせだけ（1 台の試合では bot の知らせもこの機械で走る = 前は bot の当たりも印に数えていた）
 	const int32 B = Bits(W);
 	if (B == 0) { return; }
 	// 🔴 人が操る手元の機体の当たりだけ（1 台で回す試合・親の機械では、bot の当たりの知らせもこの機械で走る = 前は bot の重い一撃で自分の画面が揺れ、相手が止まった。離れたクライアントでは起きない = 機械で見えが違った）
@@ -759,6 +761,7 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 }
 
 bool KillSndAtNotice() { return GFeelKillSnd != 0; }
+bool RigFire() { return GFeelRigFire != 0; }
 
 void AimLog(const UWorld* W, const FVector& Dir)
 {
