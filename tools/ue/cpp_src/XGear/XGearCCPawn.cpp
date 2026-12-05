@@ -2850,6 +2850,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SetDrive(0.f, 0.f, true);   // 置いてあるだけの機体は動かない（bot は C-3）
 		}
 	}
+	else if (bMe && XGearCCFeel::RigFire()) { TickFireInput(); }   // 試し用（基準 M8）: 框のリグが自機を止めている間も、撃つ入力だけは実の道で読む（xgear.CCFeelRigFire 1 の間だけ）
 #if !UE_BUILD_SHIPPING
 	if (Move && RigSkillMask != 0)
 	{
