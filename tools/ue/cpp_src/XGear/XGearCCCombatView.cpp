@@ -328,7 +328,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					HitN = (FVector::DotProduct(Fw, FVector(-T.Dir)) >= 0.0) ? Fw : -Fw;
 				}
 				FVector HitPos = Hit.ImpactPoint;
-				if (bShow && XGearCCFx2::On2(W, 1))
+				if (bShow && XGearCCFx2::DefMesh(W))
 				{
 					if (P && Surf == XGearCCFx2::Shield)
 					{
@@ -401,7 +401,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	const bool bX2Sh = TickX2Shields(DeltaSeconds, BarrierV);   // 素材の回: 六角の盾のメッシュ（出した = 下の前の板は描かない）
 	const bool bX2Sk = XGearCCFx2::On2(W, 2) && !XGearCCFx2::Neg() && X2Ready();   // 崩した版（陰性対照）= メッシュの層を出さない
 	//   // 素材の回・第 2 段: 区画・ビーム・道・ドローンをメッシュで描く（資産が無ければ前の線のまま）
-	const bool bX2Wall = XGearCCFx2::On2(W, 1);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
+	const bool bX2Wall = XGearCCFx2::DefMesh(W);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
 	{

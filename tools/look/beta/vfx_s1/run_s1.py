@@ -61,6 +61,10 @@ def seq(name, cmd, ts):
 for _k in [k for k in LOOKS if k[:2] in ("m4", "m5", "m6")]:
     LOOKS[_k] += "|xgear.CCFxShieldForm 0"
 LOOKS["m5r"] = LOOKS["m5"].replace("xgear.CCFxShieldForm 0", "xgear.CCFxShieldForm 1")
+# 盾と壁のメッシュの口（xgear.CCFxDefMesh）: 素材の回の版（m4〜m6）= 1 / 前の回までの版 = 0（前の版は前の盾と壁で撮る）。既定の版そのもの = "def3"
+for _k in list(LOOKS):
+    LOOKS[_k] += "|xgear.CCFxDefMesh %d" % (1 if _k[:2] in ("m4", "m5", "m6") else 0)
+LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
 for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxRipple 1"

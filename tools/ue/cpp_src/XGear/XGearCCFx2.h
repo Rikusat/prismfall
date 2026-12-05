@@ -20,6 +20,7 @@ namespace XGearCCFx2
 	enum ESurf { Stone = 0, Crystal = 1, Hull = 2, Shield = 3 };
 	int32 Set();                                   // xgear.CCFxSet
 	bool On(const UWorld* W, int32 Stage = 1);     // 新しい効果を出すか（Set() >= Stage・描く所だけ）
+	bool DefMesh(const UWorld* W);                 // ディフェンダーの盾と壁を新しいメッシュで描くか: xgear.CCFxDefMesh 1（既定）= 効果が入（xgear.CCFxSet ≥ 1）なら出す / 0 = xgear.CCFxSet ≥ 4 の時だけ
 	bool On2(const UWorld* W, int32 Stage);        // 素材の回（docs/78 §5z-10）の版を出すか: Set() >= 3 + Stage（1 = 戦いの芯 → 4 / 2 = スキルと奥の手 → 5 / 3 = 場 → 6）
 	// 守りの面（ディフェンダーの膜・壁）の被弾: 持ち主と当たった点を覚える = 盾と壁の材が、面の上に走る波紋を描く（見えだけ・C-369）
 	void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos);

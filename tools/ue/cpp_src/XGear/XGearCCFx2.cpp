@@ -55,6 +55,8 @@ namespace
 	int32 GFxStun2 = 0;
 	int32 GFxShieldForm = 0;
 	int32 GFxRipple = 1;
+	int32 GFxDefMesh = 1;
+	FAutoConsoleVariableRef CVarFxDefMesh(TEXT("xgear.CCFxDefMesh"), GFxDefMesh, TEXT("CC 素材の回: ディフェンダーの盾（六角の目の板）と壁（切り子の結晶の板）。1 = 効果の版（xgear.CCFxSet）に依らず新しいメッシュで描く（既定 = Ric 2026-12-04・12-05 の依頼の 2 つ）/ 0 = xgear.CCFxSet 4 以上の時だけ（3 以下 = 前の回の板と三角）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
 	FAutoConsoleVariableRef CVarFxShieldForm(TEXT("xgear.CCFxShieldForm"), GFxShieldForm, TEXT("CC 素材の回: ディフェンダーのバリアの外形。0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（比べる用）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
@@ -220,6 +222,7 @@ float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
 bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
 bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVfx::On(W); }
+bool DefMesh(const UWorld* W) { return On2(W, 1) || (GFxDefMesh != 0 && On(W, 1)); }
 
 void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
 {
@@ -319,7 +322,7 @@ void Impact(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, in
 	if (Surf != Hull && Wt < 2 && GFxOver == 0 && Live2(W) >= GMaxLive2) { ++NCap2; return; }   // 上限: 面への小さい当たりから出さない（機体への当たりと重砲は出す）
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal.GetSafeNormal();
 	SpawnAt(W, LoadS(W, 1, *FString::Printf(TEXT("Hit_%s_%s"), SurfK[Surf], WtK[Wt]), Team == LocalTeam), Pos + N * 4.f, N.Rotation(), 2);
-	if (Surf == Shield && GFxNeg == 0 && GFxRipple != 0 && !On2(W, 1))
+	if (Surf == Shield && GFxNeg == 0 && GFxRipple != 0 && !DefMesh(W))
 	{
 		SpawnAt(W, Load2(*FString::Printf(TEXT("Ripple_%s"), WtK[Wt]), ShieldTeam == LocalTeam), Pos + N * 2.f, N.Rotation(), 3);
 	}

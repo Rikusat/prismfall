@@ -125,7 +125,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 				if ((Lost & (1 << i)) == 0) { continue; }
 				const FVector Np = Wl->GetActorLocation() + Wl->GetActorRightVector() * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f) + FVector(0.f, 0.f, XGearCC::Skill::WallHeightM * 50.f);
 				XGearCCFx2::Shatter(W, Np, Wl->GetActorForwardVector(), int32(Wl->Team), Ltb, 0);
-				if (XGearCCFx2::On2(W, 1)) { XGearCCFx2::ShieldHit(W, Wl, Np); }   // 素材の回: 割れた所から、残った節の面に波紋が走る
+				if (XGearCCFx2::DefMesh(W)) { XGearCCFx2::ShieldHit(W, Wl, Np); }   // 素材の回: 割れた所から、残った節の面に波紋が走る
 				++NBreakWall;
 			}
 		}

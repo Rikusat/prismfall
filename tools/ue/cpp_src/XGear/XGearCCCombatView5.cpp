@@ -21,7 +21,7 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X2Shields);
 	UWorld* W = GetWorld();
-	const bool bOn = W && XGearCCFx2::On2(W, 1);
+	const bool bOn = W && XGearCCFx2::DefMesh(W);
 	if (!bOn)
 	{
 		if (X2Shields.Num() > 0)
@@ -38,6 +38,8 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		X2ShieldMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_A.M_X2_HexShell_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		X2ShieldMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX2/M_X2_HexShell_F.M_X2_HexShell_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		X2ShieldLoad = (X2ShieldMesh && X2ShieldPlate && X2ShieldMatA && X2ShieldMatF) ? 1 : -1;
+		for (int32 i = 0; i < 5; ++i) { if (UObject* O = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i), nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }
+		for (const TCHAR* Mn : { TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_A.M_X2_CrystalWall_A"), TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_F.M_X2_CrystalWall_F") }) { if (UObject* O = LoadObject<UMaterialInterface>(nullptr, Mn, nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }   // 壁の資産 = 最初の壁で読むと止まる → 先に読んで持っておく
 		if (X2ShieldLoad < 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 六角の盾の資産が無い（SM_X2_HexShield %d・M_X2_HexShield_A %d・_F %d）= 前の板で出す・content の工程 30 を回す"), X2ShieldMesh ? 1 : 0, X2ShieldMatA ? 1 : 0, X2ShieldMatF ? 1 : 0); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 六角の盾の資産を読んだ（板の面 %d・殻の面 %d・形 %d = 0 板 / 1 殻）"), X2ShieldPlate->GetNumTriangles(0), X2ShieldMesh->GetNumTriangles(0), XGearCCFx2::ShieldForm()); }
 	}
@@ -414,15 +416,19 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 			continue;
 		}
 		// 柱 = Tube（半径 m・高さ m）/ 幕 = Tube（低い）/ 輪 = Ring・RingThin（半径 m）。現れる = 減速して広がる・消える = 細りながら薄れる
+		// 🔴 第 3 段 r1・r2: 光の柱（筒）は止めたコマで「縞の板・箱」に見えた・広がる歯の幕はカメラを横切った → 立つ物は広げない。
+		//    その場で生える細い刃の冠（Curtain_N・P3 = 1・半径は変えず高さだけ伸びる）+ 床を広がる細い帯（RingMid / RingThin）だけにする
+		auto Crown = [&](const FVector& At, float Rm, float Hm, float Dur, const FLinearColor& C, float Delay) { X2Add(TEXT("Tube"), TEXT("Curtain_N"), At, V3(Rm, Hm * 0.12f), V3(Rm * 1.12f, Hm), Dur, C, 12.f, 0.5f, 1.f, Delay, 0.10f, 0.45f); };
 		if (N == TEXT("Fd_Capture"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(2.6f, 6.f), V3(1.3f, 60.f), 1.5f, Tc, 10.f, 3.0f, 0.f, 0.10f);
-			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(5.f, 2.2f), V3(24.f, 0.6f), 1.0f, Tc, 16.f, 0.5f, 0.f, 0.12f);
+			Crown(P, 3.2f, 16.f, 1.4f, Tc, 0.10f);
+			Crown(P, 5.5f, 7.f, 1.2f, Tc, 0.22f);
 			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(5.f), FVector(26.f), 1.1f, Tc, 40.f, 1.2f, 0.8f, 0.12f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(4.f), FVector(18.f), 1.0f, Tc, 28.f, 0.f, 0.f, 0.30f);
 		}
 		else if (N == TEXT("Fd_Lost"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(20.f, 1.6f), V3(8.f, 0.2f), 0.9f, Amber, 16.f, -0.5f, 0.f);
+			Crown(P, 4.0f, 5.f, 0.9f, Amber, 0.f);
 			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(22.f), FVector(9.f), 0.9f, Amber, 40.f, -1.2f, 0.8f);
 		}
 		else if (N == TEXT("Fd_CapTick")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(3.f), FVector(9.f), 0.55f, Tc, 20.f, 0.f, 0.f); }
@@ -433,26 +439,28 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 		}
 		else if (N == TEXT("Fd_Score"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(0.9f, 4.f), V3(0.5f, 26.f), 0.8f, Tc, 8.f, 3.5f, 0.f);
-			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(2.f), FVector(8.f), 0.6f, Tc, 20.f, 0.f, 0.f);
+			Crown(P, 1.6f, 9.f, 0.8f, Tc, 0.f);
+			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(2.f), FVector(12.f), 0.7f, Tc, 24.f, 1.2f, 0.8f);
 		}
 		else if (N == TEXT("Fd_Lead"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.5f, 6.f), V3(0.8f, 45.f), 1.1f, Tc, 10.f, 3.0f, 0.f, 0.10f);
-			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(4.f, 1.4f), V3(18.f, 0.4f), 0.9f, Tc, 14.f, 0.5f, 0.f, 0.10f);
+			Crown(P, 2.4f, 14.f, 1.1f, Tc, 0.10f);
+			Crown(P, 4.2f, 6.f, 1.0f, Tc, 0.20f);
 			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(4.f), FVector(20.f), 0.9f, Tc, 36.f, 1.2f, 0.8f, 0.10f);
 		}
 		else if (N == TEXT("Fd_Respawn"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.9f, 2.f), V3(0.9f, 16.f), 0.8f, Tc, 6.f, 3.0f, 1.f);
+			Crown(P, 2.0f, 5.f, 0.8f, Tc, 0.f);
 			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(1.f), FVector(5.f), 0.6f, Tc, 16.f, 0.f, 0.f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(0.6f), FVector(3.2f), 0.6f, Tc, 12.f, 0.f, 0.f, 0.14f);
 		}
 		else if (N == TEXT("Fd_End"))
 		{
-			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(6.5f, 10.f), V3(3.5f, 90.f), 2.2f, Tc, 12.f, 3.0f, 0.f, 0.16f);
-			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(8.f, 3.f), V3(40.f, 0.8f), 1.6f, Tc, 20.f, 0.5f, 0.f, 0.16f);
-			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(6.f, 2.f), V3(30.f, 0.6f), 1.6f, Tc, 16.f, 0.5f, 0.f, 0.46f);
+			Crown(P, 5.0f, 34.f, 2.2f, Tc, 0.16f);
+			Crown(P, 8.5f, 16.f, 2.0f, Tc, 0.34f);
+			Crown(P, 12.f, 7.f, 1.8f, Tc, 0.52f);
 			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(8.f), FVector(44.f), 1.8f, Tc, 48.f, 1.2f, 0.8f, 0.16f);
+			X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(6.f), FVector(32.f), 1.8f, Tc, 36.f, 0.f, 0.f, 0.46f);
 		}
 		else if (N == TEXT("Fd_Breath")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(8.f), FVector(26.f), 1.8f, FLinearColor(Amber.R, Amber.G, Amber.B, 0.55f), 40.f, 0.f, 0.f, 0.f, 0.2f, 0.6f); }
 		else if (N == TEXT("Fd_Zone") || N == TEXT("Fd_ZoneEnd") || N == TEXT("Fd_NearCap") || N == TEXT("Fd_NearScore") || N == TEXT("Fd_NearLead"))

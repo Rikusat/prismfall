@@ -447,7 +447,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	if (bView)
 	{
 		// 素材の回: 切り子の結晶の板へ替える / 前の見えへ戻す（xgear.CCFxSet を試合の途中で替えても付いてくる）
-		const int32 WantX2 = XGearCCFx2::On2(W, 1) ? 1 : 0;
+		const int32 WantX2 = XGearCCFx2::DefMesh(W) ? 1 : 0;
 		const int32 AllyNow = (int32(Team) == XGearCCCfg::LocalTeam(W)) ? 1 : 0;
 		if (WantX2 != X2Look || (X2Look == 1 && AllyNow != X2Ally))
 		{
