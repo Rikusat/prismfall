@@ -102,6 +102,7 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		if (M)
 		{
 			M->SetScalarParameterValue(TEXT("Open"), S.Open);
+			M->SetScalarParameterValue(TEXT("HitMode"), float(XGearCCFx2::ShieldHitMode()));   // docs/78 §5z-13: 当たった時に面を白くするか
 			M->SetScalarParameterValue(TEXT("OwnK"), S.bOwn ? 0.42f : 1.f);   // 持ち主の画面 = 盾ごしに敵と照準を読む = 面も線も薄く
 			FLinearColor H[4];
 			const uint32 Ser = XGearCCFx2::ShieldHits(P, H);

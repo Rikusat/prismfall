@@ -65,6 +65,8 @@ namespace
 	int32 GFxStun2 = 0;
 	int32 GFxShieldForm = 0;
 	int32 GFxRipple = 1;
+	int32 GFxShieldHit = 0;
+	FAutoConsoleVariableRef CVarFxShieldHit(TEXT("xgear.CCFxShieldHit"), GFxShieldHit, TEXT("CC 盾（ディフェンダーの右クリック）に当たった時の光（docs/78 §5z-13・新しい盾 = xgear.CCFxDefMesh の時だけ）: 0 = 素材の回のまま（板の面も白く光る・重い当たりは大きい破裂）/ 1 = 面は白くしない（目の線と縁だけ光る）/ 2 = 1 + 盾に当たった破裂を軽い版に（後ろの相手が見え続ける）"));
 	int32 GFxDefMesh = 1;
 	FAutoConsoleVariableRef CVarFxDefMesh(TEXT("xgear.CCFxDefMesh"), GFxDefMesh, TEXT("CC 素材の回: ディフェンダーの盾（六角の目の板）と壁（切り子の結晶の板）。1 = 効果の版（xgear.CCFxSet）に依らず新しいメッシュで描く（既定 = Ric 2026-12-04・12-05 の依頼の 2 つ）/ 0 = xgear.CCFxSet 4 以上の時だけ（3 以下 = 前の回の板と三角）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
@@ -227,6 +229,7 @@ int32 Set() { return GFxSet; }
 bool Neg() { return GFxNeg != 0; }
 int32 Stun2() { return GFxStun2; }
 int32 ShieldForm() { return GFxShieldForm; }
+int32 ShieldHitMode() { return FMath::Clamp(GFxShieldHit, 0, 2); }
 int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0, 2) : 1; }
 float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }

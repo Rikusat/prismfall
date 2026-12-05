@@ -25,6 +25,7 @@ namespace XGearCCFx2
 	// 守りの面（ディフェンダーの膜・壁）の被弾: 持ち主と当たった点を覚える = 盾と壁の材が、面の上に走る波紋を描く（見えだけ・C-369）
 	void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos);
 	uint32 ShieldHits(const AActor* Owner, FLinearColor Out[4]);   // 戻り = 通し番号（変わった時だけ材へ書く）。Out = RGB 世界の位置 cm・A 世界の時刻 秒
+	int32 ShieldHitMode();                         // xgear.CCFxShieldHit: 盾に当たった時の光 0 = 素材の回のまま / 1 = 面は白くしない / 2 = 1 + 破裂を軽い版に（docs/78 §5z-13）
 	int32 ShieldForm();                            // xgear.CCFxShieldForm: 0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（並べて比べる用）
 	int32 Stun2();                                 // xgear.CCFxStun2: 1 = スタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定 = Ric が良いと言った物）
 	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）

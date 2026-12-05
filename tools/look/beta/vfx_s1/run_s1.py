@@ -67,7 +67,7 @@ for _k in list(LOOKS):
 LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
 # 締める回の口（のけぞりの倍率・計器・揺れ）: リグの口は残る = どの版にも既定を書く（場面の命令が後から上書きする）
 for _k in list(LOOKS):
-    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelRigFire 0|xgear.CCFxDefMiss 0|xgear.CCFeelShake 1" % ("1.5" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
+    LOOKS[_k] += "|xgear.CCFxShieldHit 0|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelRigFire 0|xgear.CCFxDefMiss 0|xgear.CCFeelShake 1" % ("1.5" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
 # 締める回: 盾と壁の新しい資産が無い事にした見え（陰性対照）= 前の見え（s3）と同じ作りに戻るか
 LOOKS["def3x"] = LOOKS["def3"].replace("xgear.CCFxDefMiss 0", "xgear.CCFxDefMiss 1")
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
@@ -199,6 +199,10 @@ SETS["flr"] = [("r%d" % _i, "xgear.CCFeelPoseK %s|xgear.CCFeelLog 1|" % _k + D +
 # 🔴 壁（60 秒残る）が間に在ると、盾と合図の場面の弾が壁で止まる（rs1 = 盾の場面が全部 壁の後ろ）= 壁と盾は別のランで撮る
 SETS["rip2w"] = [sc for sc in SETS["rip2"] if sc[0].startswith("w")]
 SETS["rip2h"] = [sc for sc in SETS["rip2"] if sc[0].startswith("h")]
+# 締める回の判定の後（docs/78 §5z-13 判定 5）: 盾に当たった時の光 = 今（口 0）・A（1）・B（2）と、波紋を切った対照（破裂 重い = 口 0・軽い = 口 2）を 2 周（同じラン）。
+#   場面の名前 = s<周><波紋><口>。2 発目（場面の頭から約 0.75 秒）を撮る = 0.55 秒から 16 コマ・4 刻みおき（1 コマ = 33 ms）
+SETS["shh"] = [("s%d%d%d" % (_j, _r, _m), "xgear.CCFxRipple %d|xgear.CCFxShieldHit %d|" % (_r, _m) + D + "foeskill:alt:1:3.0|xgear.CCFeelLog 1|" + D + "fire:1:foe:1.6", 0.55, "", 16, 3, "90", 9)
+               for _j in range(2) for (_r, _m) in ((0, 0), (1, 0), (1, 1), (1, 2), (0, 2))]
 # 揺れと撃つ向き（基準 M8）: 自機は実の入力の道で撃ち続ける（xgear.CCFeelRigFire 1。🔴 --force-attack は PRISMFALL の口 = CC では撃たない）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
 SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|xgear.CCFeelRigFire 1|" % _v + D + "foefire:1:me", 0.03, "", 8, 9, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0", "1", "0"))]   # 1 場面 = 約 0.7 秒（揺れは 0.4 秒で終わる）
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
