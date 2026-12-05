@@ -298,7 +298,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 1, TEXT("HexDome"), (Fd.Team == LocalTeam) ? TEXT("HexShield_A") : TEXT("HexShield_F"), FTransform(R0, Ct, FVector(Rs)), Tc))
 			{
 				Md->SetScalarParameterValue(TEXT("Open"), K);
-				Md->SetScalarParameterValue(TEXT("OwnK"), bIn ? 0.40f : 0.85f);
+				Md->SetScalarParameterValue(TEXT("OwnK"), bIn ? 0.22f : 0.85f);   // 中に居る間 = 線の網が画面の上半分に 2 秒掛かった → もっと薄く
 			}
 			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 30.f, 0.f, K, 0.f);
 			break;
@@ -322,7 +322,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			const float Rr = Fd.R * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5)));
 			const FLinearColor Cc = bPulse ? FLinearColor(0.72f, 0.52f, 1.f, 1.f) : Tc;
 			X2Draw(K0 | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rr)), Cc, 56.f, 2.0f, 1.f - 0.6f * K5, 0.6f);
-			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rr, Rr, bPulse ? 0.9f : 4.5f * (1.f - 0.6f * K5))), Cc, float(FMath::RoundToInt(6.2832f * FMath::Max(Rr, 1.f) / (bPulse ? 1.0f : 2.2f))), 0.f, 1.f - K5, 0.f);
+			X2Draw(K0 | 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(R0, Ct, FVector(Rr, Rr, bPulse ? 0.9f : 2.6f * (1.f - 0.5f * K5))), Cc, float(FMath::RoundToInt(6.2832f * FMath::Max(Rr, 1.f) / (bPulse ? 1.0f : 2.2f))), 0.f, 1.f - K5, 0.f);
 			break;
 		}
 		case 6:
@@ -353,6 +353,7 @@ void AXGearCCCombatView::X2Add(const TCHAR* MeshN, const TCHAR* MatN, const FVec
 	FX2Timed T;
 	T.Key = (uint64(0x7E) << 56) | (X2TimedSeq++ << 4);
 	T.Mesh = MeshN; T.Mat = MatN; T.Pos = Pos; T.S0 = S0; T.S1 = S1; T.T0 = W->GetTimeSeconds() + Delay; T.Dur = Dur; T.Col = Col; T.P0 = P0; T.P1 = P1; T.P3 = P3; T.InK = InK; T.OutK = OutK;
+	if (FCString::Strcmp(MatN, TEXT("Curtain_N")) == 0) { T.P0 = float(FMath::Max(6, FMath::RoundToInt(6.2832f * float(FMath::Max(S0.X, S1.X)) / 1.6f))); }   // 幕 = 結晶の歯の列: 歯の数は周りの長さから（歯の幅 約 1.6 m）
 	X2Timed.Add(T);
 }
 
@@ -417,12 +418,12 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 		{
 			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(2.6f, 6.f), V3(1.3f, 60.f), 1.5f, Tc, 10.f, 3.0f, 0.f, 0.10f);
 			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(5.f, 2.2f), V3(24.f, 0.6f), 1.0f, Tc, 16.f, 0.5f, 0.f, 0.12f);
-			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(5.f), FVector(26.f), 1.1f, Tc, 40.f, 1.2f, 0.8f, 0.12f);
+			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(5.f), FVector(26.f), 1.1f, Tc, 40.f, 1.2f, 0.8f, 0.12f);
 		}
 		else if (N == TEXT("Fd_Lost"))
 		{
 			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(20.f, 1.6f), V3(8.f, 0.2f), 0.9f, Amber, 16.f, -0.5f, 0.f);
-			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(22.f), FVector(9.f), 0.9f, Amber, 40.f, -1.2f, 0.8f);
+			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(22.f), FVector(9.f), 0.9f, Amber, 40.f, -1.2f, 0.8f);
 		}
 		else if (N == TEXT("Fd_CapTick")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(3.f), FVector(9.f), 0.55f, Tc, 20.f, 0.f, 0.f); }
 		else if (N == TEXT("Fd_Contest"))
@@ -439,7 +440,7 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 		{
 			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(1.5f, 6.f), V3(0.8f, 45.f), 1.1f, Tc, 10.f, 3.0f, 0.f, 0.10f);
 			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(4.f, 1.4f), V3(18.f, 0.4f), 0.9f, Tc, 14.f, 0.5f, 0.f, 0.10f);
-			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(4.f), FVector(20.f), 0.9f, Tc, 36.f, 1.2f, 0.8f, 0.10f);
+			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(4.f), FVector(20.f), 0.9f, Tc, 36.f, 1.2f, 0.8f, 0.10f);
 		}
 		else if (N == TEXT("Fd_Respawn"))
 		{
@@ -451,7 +452,7 @@ void AXGearCCCombatView::TickX2Field(float Dt)
 			X2Add(TEXT("Tube"), TEXT("Column_N"), P, V3(6.5f, 10.f), V3(3.5f, 90.f), 2.2f, Tc, 12.f, 3.0f, 0.f, 0.16f);
 			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(8.f, 3.f), V3(40.f, 0.8f), 1.6f, Tc, 20.f, 0.5f, 0.f, 0.16f);
 			X2Add(TEXT("Tube"), TEXT("Curtain_N"), P, V3(6.f, 2.f), V3(30.f, 0.6f), 1.6f, Tc, 16.f, 0.5f, 0.f, 0.46f);
-			X2Add(TEXT("Ring"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(8.f), FVector(44.f), 1.8f, Tc, 48.f, 1.2f, 0.8f, 0.16f);
+			X2Add(TEXT("RingMid"), TEXT("FloorRing_N"), P + FVector(0.f, 0.f, 6.f), FVector(8.f), FVector(44.f), 1.8f, Tc, 48.f, 1.2f, 0.8f, 0.16f);
 		}
 		else if (N == TEXT("Fd_Breath")) { X2Add(TEXT("RingThin"), TEXT("FloorRing_N"), P, FVector(8.f), FVector(26.f), 1.8f, FLinearColor(Amber.R, Amber.G, Amber.B, 0.55f), 40.f, 0.f, 0.f, 0.f, 0.2f, 0.6f); }
 		else if (N == TEXT("Fd_Zone") || N == TEXT("Fd_ZoneEnd") || N == TEXT("Fd_NearCap") || N == TEXT("Fd_NearScore") || N == TEXT("Fd_NearLead"))

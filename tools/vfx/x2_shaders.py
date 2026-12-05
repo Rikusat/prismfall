@@ -165,7 +165,7 @@ CRYSTAL_WALL = (
     " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, seam);"
     " float3 col = lerp(faceC, seamC, max(seam, halo * 0.70));"
     " col = lerp(col, " + WHITE + " * (GC * 1.25), star * 0.9);"
-    " float lineK = lerp(0.12, 1.0, saturate((Pd - 300.0) / 900.0));"
+    " float lineK = lerp(0.35, 1.0, saturate((Pd - 300.0) / 900.0));"
     " float al = max(faceA, max(max(seam * 0.97, halo * 0.62), star) * lineK);"
     " float foot = pow(1.0 - saturate(z * 5.0), 2.0) * (1.0 - capk);"
     " al = max(al, foot * 0.62);"
@@ -179,7 +179,7 @@ CRYSTAL_WALL = (
     " col = col + sat * (1.4 * sweep * mv);"
     " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
     " al = saturate(al + Flash * 0.30);"
-    " col = col * lerp(0.22, 1.0, saturate((Pd - 300.0) / 900.0)) * lerp(1.0, 0.35, mv);"
+    " col = col * lerp(0.45, 1.0, saturate((Pd - 300.0) / 900.0)) * lerp(1.0, 0.50, mv);"
     # 被弾
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, 130.0), G.flash(Wp, Hit1, Tm, 130.0)), max(G.flash(Wp, Hit2, Tm, 130.0), G.flash(Wp, Hit3, Tm, 130.0)));"
@@ -365,13 +365,13 @@ ROAD = (
 # ---- 柱（SM_X2_Tube を縦に伸ばす）: P0 = 高さの絵の回数 / P1 = 上へ流れる速さ / P2 = 濃さ / P3 = 0 芯が明るい光の柱・1 縁が明るい筒
 COLUMN = (
     "float h = UV.y; float a = UV.x;"
-    " float n = Texture2DSample(Noise, NoiseSampler, float2(a * 2.0 + Tm * 0.1, h * P0 - Tm * P1)).b;"
-    " float n2 = Texture2DSample(Noise, NoiseSampler, float2(a * 3.0, h * P0 * 0.5 - Tm * P1 * 1.7)).r;"
+    " float n = Texture2DSample(Noise, NoiseSampler, float2(h * 0.35 * max(P0, 1.0) * 0.1 - Tm * P1 * 0.22, a * 4.0)).b;"
+    " float n2 = Texture2DSample(Noise, NoiseSampler, float2(h * 0.6 - Tm * P1 * 0.35, a * 7.0 + 0.37)).b;"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float body = lerp(pow(ndv, 1.5), pow(1.0 - ndv, 1.5), P3);"
-    " float fade = (1.0 - smoothstep(0.55, 1.0, h)) * smoothstep(0.0, 0.03, h);"
-    " float al = saturate(body * (0.60 + 0.65 * n) + n2 * 0.20) * fade * Col.a * P2;"
-    " float3 col = lerp(Col.rgb * (1.2 + 1.5 * n), " + WHITE + " * 3.4, saturate(body * n * 0.9));"
+    " float body = lerp(pow(ndv, 2.2), pow(ndv, 0.8) * pow(1.0 - ndv, 0.8) * 2.0, saturate(P3));"
+    " float fade = pow(1.0 - h, 1.6) * smoothstep(0.0, 0.02, h);"
+    " float al = saturate(body * (0.25 + 0.85 * n * n2 * 2.0 + 0.35 * pow(1.0 - h, 6.0))) * fade * Col.a * P2;"
+    " float3 col = lerp(Col.rgb * (1.3 + 1.6 * n), " + WHITE + " * 3.4, saturate(body * n * n2 * 1.4 + 0.5 * pow(1.0 - h, 8.0)));"
     " return float4(col, al);"
 )
 # ---- 結晶の物（ドローンなど・年齢で消えない結晶）: 色 = Col
@@ -454,7 +454,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v26"
+VER = "x2-v28"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
