@@ -56,9 +56,22 @@
 | `xgear.CCFxRipple` | 1 = 波紋を出す（既定）/ 0 = 出さない | 画素の確かめ用 |
 | `xgear.CCFxPreAll` | 1 = 試合の始めに効果を全部読む（既定）/ 0 = 前 | 重さの直し |
 
-## 6. 発注表（画像 AI / 3D AI Studio でしか作れない物）
+## 6. 発注表（画像 AI / 3D AI Studio でしか作れない物 = 今は CC の代わりの作りで出している）
 
-未（敵役の「届かない物」から起こす: 機体ごとの割れた断面の模型・手描きのコマ送りの破裂・壁の結晶の板の彫り）
+置き場の決まり = 3D は `assets/ai_models/cc_vfx/<名前>/`（glb・原点と向きは下の表・docs/13 の検品）/ 絵は `assets/vfx_src/<名前>.png`（8 × 8 のコマ送り・2048 px・黒い背景・加算で使う）。届いたら `tools/vfx/x2_meshes.py`・`x2_textures.py` の同じ名前の物と差し替える（効果の表は変えない）。
+
+| # | 物 | 使う効果 | 大きさ・コマ数 | 今の代わりの作り | プロンプトの案 |
+|---|---|---|---|---|---|
+| 1 | 結晶の壁の板（3D）| ディフェンダーの Q の壁（節 5 枚）| 節 1 枚 = 幅 2.8 × 厚み 1.2 × 高さ 5.0 m・5 種・各 ≤ 3,000 tris・原点 = 節の中心の床・+X = 壁の表 | 三角 3 段の平たい切り子を式で起こした板（厚みの段が無い = 形の束の 2 番目の指摘）| "faceted translucent crystal wall slab, large triangular facets in 2-3 rows, jagged uneven top edge with sharp peaks, thick beveled edges, no base, game asset, untextured white, front view" |
+| 2 | 機体の割れた断面の模型（3D）| 撃破（Kill_Burst の後に残る残骸）| 機体ごとに 2〜3 片・各 ≤ 4,000 tris・機体の原点と向きのまま | 機体の網を 2 つに切った写し（敵役: 「同じ模型を切っただけ・断面が無い」）| "broken half of a sci-fi hover craft hull, exposed inner crystal core on the fracture face, jagged crystalline break surface, game asset, untextured" |
+| 3 | 結晶が砕けるコマ送り（絵）| 着弾（Hit_*）・撃破・壁の割れ | 8 × 8 = 64 コマ・2048 px・0.3 秒ぶん | numpy で描いた破裂（刃の形 + 芯）= 「平たい星の判」と言われ続けた | "sprite sheet 8x8, crystal shard burst explosion sequence, sharp angular glass fragments flying outward, white-hot core fading, black background, side view, hand-painted game VFX flipbook" |
+| 4 | 石の塵のコマ送り（絵）| 石の床の着弾・橋の倒れ切り | 8 × 8・2048 px・1.2 秒ぶん | numpy の塵（丸くぼけた茶色の塊と言われた）| "sprite sheet 8x8, stylized stone dust cloud puff with angular chips, pale blue-grey rock dust, rolling and dissipating, black background, game VFX flipbook" |
+| 5 | 範囲の縁の結晶の稜線（3D）| 回復の区画・足止めの区画・衝撃・空からの一撃の前触れ | 4 種（細く高い刃 / 低く太い塊 / 内へ倒れる杭 / 中心を向く矢尻）・1 つ 1.5 m 幅・各 ≤ 800 tris・原点 = 底の中心 | 筒に式で描いた歯の列（平たい = 「切り紙の三角」）| "low crystal ridge segment, cluster of sharp crystal spikes growing from the ground, varied heights, game asset modular piece, untextured" |
+| 6 | コアの根元の縁の帯（3D）| 制圧の進み・取った瞬間・中立・節目・決着（第 3 段の敵役の「いちばん効く 1 手」）| コアの床との境の輪郭に合わせた帯・1 本・≤ 2,000 tris | 作っていない（上中央の空中の小さい扇のまま = 届かなかった所）| 盤面のコアの glb から縁を起こす方が合う = 3D AI でなく Blender の仕事（発注より先に Ric の判断）|
+| 7 | 追尾ドローンの本体（3D）| オペレーターの E | 全長 1.2 m・≤ 3,000 tris・+X = 進む向き | 結晶の欠片 1 つ + 回る輪 2 本（「本体が読めない」）| "small hostile crystal drone, sharp angular body with a glowing core slit, two orbiting ring blades, game asset, untextured" |
+
+- 🔴 Megascans は使っていない。上の 7 つは無くても動く（今の版に代わりの作りが入っている）。
+- 効きの順（批評の指摘の数から）= 3（破裂の絵）→ 1（壁の板）→ 5（範囲の縁）→ 2（残骸）→ 6 → 4 → 7。
 
 ## 7. Ric が見る順 / Ric が決めること / 届かなかった所
 
