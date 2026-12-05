@@ -29,6 +29,9 @@ TIME = {"D": "xgear.CCNight 1|xgear.CCNightT 0|xgear.LBParam -", "E": "xgear.CCN
         "M": "xgear.CCNight 1|xgear.CCNightT 230|xgear.LBParam -"}
 MARKS = ["ZONE", "MARK", "GLOW_A", "GLOW_B", "GLOW_W"]
 LOOK = "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2|xgear.CCFxExpAuto 1|xgear.CCFxShard 1"
+# 素材の回: 効果の版を足して測る（XG_READ_LOOK_ADD="xgear.CCFxSet 6" = 新しい弾で朝の読みやすさを測る・空 = 既定のまま）
+if os.environ.get("XG_READ_LOOK_ADD"):
+    LOOK += "|" + os.environ["XG_READ_LOOK_ADD"]
 AWAY = "xgear.CCVfxDo foe:-40:-8|xgear.CCVfxDo ally:-40:8"
 HERE = "xgear.CCVfxDo foe:18:-3.5|xgear.CCVfxDo ally:18:5"
 
