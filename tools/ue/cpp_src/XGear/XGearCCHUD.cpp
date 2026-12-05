@@ -1244,16 +1244,19 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		if (Me->KillSeq != SndKillSeq)
 		{
 			SndKillSeq = Me->KillSeq; SndKillSeqT = Now;
-			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; } else { ++SndKillCredit; }   // 数の欄が先に届いていた = その撃破 / まだ = 後から届く数の欄 1 つぶんを鳴らさない
-			Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound"));
+			// 数の欄が先に届いて待っていた = その撃破（今 鳴らす）/ 待ち切れて（0.10 秒）もう鳴らした = 鳴らさない（監査 軽-3: 2 回 鳴らない）/ まだ = 今 鳴らし、後から届く数の欄 1 つぶんを鳴らさない
+			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			else if (Now - SndKillFallT < 0.60f) { SndKillFallT = -9.f; }
+			else { ++SndKillCredit; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 		}
 		if (KillUp > 0)
 		{
-			if (SndKillCredit > 0 && Now - SndKillSeqT < 0.60f) { SndKillCredit = FMath::Max(0, SndKillCredit - KillUp); }
-			else if (SndKillPendT < 0.f) { SndKillPendT = Now; }
+			const int32 Use = (Now - SndKillSeqT < 0.60f) ? FMath::Min(SndKillCredit, KillUp) : 0;   // 監査 軽-3: 知らせで鳴らした分だけ差し引く（同じ時に届いた、知らせの無い撃破は鳴らす）
+			SndKillCredit -= Use;
+			if (KillUp - Use > 0 && SndKillPendT < 0.f) { SndKillPendT = Now; }
 		}
 		if (SndKillCredit > 0 && Now - SndKillSeqT >= 0.60f) { SndKillCredit = 0; }
-		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; SndKillFallT = Now; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	}
 	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	SndPrevKills = Me->CCStats.Kills;

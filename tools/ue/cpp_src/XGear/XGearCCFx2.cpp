@@ -39,6 +39,8 @@ namespace
 	float GFeelPoseK = 2.f;   // 締める回（docs/78 §5z-12 判定 3）: 3 通りを撮って、撮る前に固定した線（tools/look/beta/vfx_m1/controls.md §3）で 2.0 を既定に
 	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強（既定）。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
 	int32 GFeelLog = 0;
+	int32 GFxDefMiss = 0;
+	FAutoConsoleVariableRef CVarFxDefMiss(TEXT("xgear.CCFxDefMiss"), GFxDefMiss, TEXT("CC 確かめ用: 1 = ディフェンダーの盾と壁の新しい資産が無いものとして扱う（= 前の見えへ戻る道の陰性対照）。既定 0"));
 	int32 GFeelRigFire = 0;
 	FAutoConsoleVariableRef CVarFeelRigFire(TEXT("xgear.CCFeelRigFire"), GFeelRigFire, TEXT("CC 試し用（基準 M8）: 1 = 手元の自機が、実の入力の道（カメラの中心の線 → 砲口からの向き）で主射撃を押し続ける（既定 0・製品では使わない）"));
 	int32 GFeelKillSnd = 1;
@@ -230,7 +232,24 @@ float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
 bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
 bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVfx::On(W); }
-bool DefMesh(const UWorld* W) { return On2(W, 1) || (GFxDefMesh != 0 && On(W, 1)); }
+// 締める回: 盾と壁の新しい資産（文字列で読む 11 個）が 1 つでも欠けていたら、盾と壁を前の見えで出す（壁の面と縁の線も前のまま）。
+//   前は、壁の資産が無いと壁だけ前の箱へ戻り、縁の線は「新しい壁が描く」として描かれなかった（docs/78 §5z-12 の残り 7）
+static bool X2DefAssetsOk()
+{
+	static int32 Ok = -1;
+	if (Ok < 0)
+	{
+		int32 Miss = 0; FString First;
+		auto Chk = [&](const FString& P) { if (!StaticLoadObject(UObject::StaticClass(), nullptr, *P, nullptr, LOAD_NoWarn | LOAD_Quiet)) { if (Miss++ == 0) { First = P; } } };
+		for (int32 i = 0; i < 5; ++i) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i)); }
+		for (const TCHAR* N : { TEXT("M_X2_CrystalWall_A"), TEXT("M_X2_CrystalWall_F"), TEXT("SM_X2_HexPlate"), TEXT("SM_X2_HexShell"), TEXT("M_X2_HexShell_A"), TEXT("M_X2_HexShell_F") }) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), N, N)); }
+		Ok = (Miss == 0) ? 1 : 0;
+		if (Miss > 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 盾と壁の新しい資産が 11 個のうち %d 個 無い（最初 = %s）= 盾と壁を前の見えで出す（壁の縁の線も前のまま）。content の工程 30 を回す・配る版なら pak に /Game/XGear/VFX2 が入っているかを見る"), Miss, *First); }
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 11 個 = 全部 在る（証人）")); }
+	}
+	return Ok == 1 && GFxDefMiss == 0;
+}
+bool DefMesh(const UWorld* W) { return (On2(W, 1) || (GFxDefMesh != 0 && On(W, 1))) && X2DefAssetsOk(); }
 
 void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
 {
@@ -761,7 +780,14 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 }
 
 bool KillSndAtNotice() { return GFeelKillSnd != 0; }
-bool RigFire() { return GFeelRigFire != 0; }
+bool RigFire()
+{
+#if UE_BUILD_SHIPPING
+	return false;   // 監査 軽-2: 試し用の口は出荷の版では効かない
+#else
+	return GFeelRigFire != 0;
+#endif
+}
 
 void AimLog(const UWorld* W, const FVector& Dir)
 {
@@ -819,3 +845,7 @@ void LogStat(const UWorld* W, float EveryS)
 	}
 }
 }
+
+// 監査 軽-4: まとめてコンパイルする束の後ろのファイルへ漏らさない
+#undef PoseMaxDeg
+#undef PoseMaxSinkCm
