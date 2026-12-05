@@ -50,6 +50,19 @@
   - 既定 = `xgear.CCFxSet 3` + `xgear.CCFxDefMesh 1`（盾と壁だけ新しいメッシュ）。
   - 開いたまま = C-369（波紋の画素）・C-360（音と見えの合わせ）・揺れ 0 の実走・新しい版の重さの名前ごとの内訳・配る版の pak の数。台帳 C-373〜C-375。
   - 次（Ric の判定の後）: REPORT §2 の 5 つ。発注表（§7）の物が届いたら `x2_meshes.py`・`x2_textures.py` の同じ名前の物と差し替えて測り直す。
+- [Z0] 2026-12-05 16:15: 🔴 **VFX を締める回（docs/78 §5z-12・Ric 2026-12-05 15:49）の途中で、Ric の指示で一時止めた**（Ric がほかのソフトを使う）。UE 0 個・runlock 空き・全部コミットして push 済み。
+  - 依頼の 6 つ: ① のけぞりと沈みの 3 通りの画 + 推しを既定に ② 発注表の上の 3 つを Ric が作れる形に ③ 残りの「Ric が決めること」2 つ（近くの相手の壁が画面に広がる・既定が新しい資産に依る）④ 持ち越しを閉じる（C-360・揺れ 0 の実走・壁への着弾の波紋）⑤ 台帳の音のキャッシュ 175 個の調べと推し（外すのは Ric の答えの後）⑥ `docs/99_VFX_Record.md`（docs/97 と同じ作り・99 は空いている）。止まる所 = `REPORT_vfx_close.md`。
+  - 済んだ事: ビルド **z1_c1**（コミット済み）= 口 `xgear.CCFeelPoseK`（のけぞりと沈みの倍率・既定はまだ 1.0）・計器 `xgear.CCFeelLog`（`[CC-FEEL] のけぞり 1 回` と `[CC-AIM]` の行）・合図のフレームに数字（`num`）・撮る組 `flinch`・`sync`・`rip2`・`shake`（`tools/look/beta/vfx_s1/run_s1.py`・`--force-attack` の引数も足した）。撮る前に固定した線 = `controls.md` §3。
+  - 済んだ撮影 1 本: `C:/xgear_tools/vfx_m1/flinch1`（見え `def3`・組 `flinch`・HUD あり・固定 120 コマ）= 状態 `f0h / f0c / f0u`（倍率 1.0）・`f1*`（1.5）・`f2*`（2.0）× 12 m の重い 1 発・7 m の重い 1 発・7 m で自機が受ける。証人 = ログに「のけぞり 1 回」9 行（山 7.0° / 10.5° / 14.0°・沈み 10 / 15 / 20 cm が 3 行ずつ）。**まだ画を見ていない・並べた画も作っていない**。
+  - 再開の順（どれも 1 本 = 1 ジョブ・前景で待つ）:
+    1. `flinch1` の枚を等倍で並べる（3 通り × 3 場面のコマの並び）→ 線（`controls.md` §3）で既定を選ぶ → `GFeelPoseK` の既定を替える。
+    2. `py -3 -X utf8 tools/look/beta/vfx_s1/run_s1.py C:/xgear_tools/vfx_m1/sync1 --looks def3 --set sync --dist 12 --fixed 120 --hud 1` → ログの `[CC-SYNC]` を読む。形 A のクライアントのログ（`C:/xgear_tools/board/gate_forma_m1fin2/client.log`）の `[CC-SYNC]` も読む。
+    3. `... rip2_1 --looks def3 --set rip2 --hud 0` → 等倍で 入 / 切 を並べて見る → 読めれば輪ごとの明るさで数える。
+    4. `... shake1 --looks def3 --set shake --hud 0 --force-attack 1` → `[CC-AIM]`（揺れの「入」で見えに足した分が 0 でない証人・撃つ向きが 入 / 切 で同じか）。設定の道 = `C:/UE/XGear5/Saved/XGearSettings_auto.txt` の `shakeAmount=0`（控えてから書き、終わったら戻す）。
+    5. 台帳の音のキャッシュ（`data/binary_ledger.json`・`assets/audio/cc/cache2/`・`tools/asset_ledger.py` と `tools/xgear_ready.py` の突き合わせの決まりを読む）→ 推しを書く。
+    6. 既定を替えた後のビルドで、既定の画（`--looks def3 --set defchk`）とゲートの全部（`gate_p3a.sh det|flow|forma|ship <札>`・`bash /c/xgear_tools/gate_job.sh cck 1 <名前>`・網の道具）。
+    7. 発注の 3 つ・残りの 2 つ・`docs/99_VFX_Record.md`・`REPORT_vfx_close.md`・HANDOFF・RUNBOOK → advisor → 報告。
+  - 再開に要る物の写し = `tools/look/beta/vfx_m1/resume/`（批評役と敵役の決まった文・この回のパッチの台本）。批評の鍵はリポジトリの外（`C:/xgear_tools/vfx_s1_keys/`）のまま。
 
 ## 次の手
 
