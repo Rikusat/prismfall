@@ -63,6 +63,12 @@
     6. 既定を替えた後のビルドで、既定の画（`--looks def3 --set defchk`）とゲートの全部（`gate_p3a.sh det|flow|forma|ship <札>`・`bash /c/xgear_tools/gate_job.sh cck 1 <名前>`・網の道具）。
     7. 発注の 3 つ・残りの 2 つ・`docs/99_VFX_Record.md`・`REPORT_vfx_close.md`・HANDOFF・RUNBOOK → advisor → 報告。
   - 再開に要る物の写し = `tools/look/beta/vfx_m1/resume/`（批評役と敵役の決まった文・この回のパッチの台本）。批評の鍵はリポジトリの外（`C:/xgear_tools/vfx_s1_keys/`）のまま。
+- [Z1] 2026-12-06 06:30: **VFX を締める回 = 通した・報告して待つ**。最後のビルド = **z1_c5**（C++ だけ・素材は m3_c17 のまま）。報告 = `REPORT_vfx_close.md`（Ric が決めること 5 つ）・締めの記録 = `docs/99_VFX_Record.md`・発注 = `ORDER_vfx_3.md`・測った数 = `controls.md` §3（撮る前の線）・§4（結果）。
+  - 既定を替えた物 = のけぞりと沈みの倍率 2.0（`xgear.CCFeelPoseK`）・撃破の音を知らせのコマへ（`xgear.CCFeelKillSnd 1`）・盾と壁の資産が欠けたら前の見えへ戻る（`XGearCCFx2::DefMesh`）。
+  - ゲート（z1_c5）= 同じ種 56 / 50 / 54・導線 43 / 43・形 A 3 / 3（2 本）・出荷・盤面 B 12 / 12 最小 87.0 fps・網の道具 34 / 34・UI 11 / 11・網の監査 = 通す（`tools/look/cc_final/net_audit_vfx_close.md`）。
+  - 閉じた = C-360・C-369・C-375。持ち越し = C-376（+ 前からの C-358・C-370・C-371・C-373・C-374）。
+  - 🔴 Ric の答えの後にやる事: 資産の台帳から音 175 個を外す（`tools/asset_ledger.py` の走査から `assets/audio` を除く → `--update`）。今は触っていない。
+  - 素材が届いたら = `ORDER_vfx_3.md` の受け入れの基準で測る → 口で切り替えられる形で組む → 並べた画と重さ。
 
 ## 次の手
 
