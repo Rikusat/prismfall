@@ -65,6 +65,9 @@ LOOKS["m5r"] = LOOKS["m5"].replace("xgear.CCFxShieldForm 0", "xgear.CCFxShieldFo
 for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxDefMesh %d" % (1 if _k[:2] in ("m4", "m5", "m6") else 0)
 LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
+# 締める回の口（のけぞりの倍率・計器・揺れ）: リグの口は残る = どの版にも既定を書く（場面の命令が後から上書きする）
+for _k in list(LOOKS):
+    LOOKS[_k] += "|xgear.CCFeelPoseK 1.0|xgear.CCFeelLog 0|xgear.CCFeelShake 1"
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
 for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxRipple 1"
@@ -179,6 +182,18 @@ SETS["shape"] = [("ws", "xgear.CCFxOver 0", 1.2, D + "wall:24:14", 2, 30, "90", 
 SETS["rip"] = [sc for sc in SETS["crit2"] if sc[0] in ("zw",)] + [sc for sc in SETS["def"] if sc[0] in ("dh",)]
 # 素材の回の締め: 今の既定（xgear.CCFxSet 3 + xgear.CCFxDefMesh 1 = 見え "def3"）で、盾・壁・壁への着弾・壁の割れ・盾への着弾・相手の進む壁
 SETS["defchk"] = [sc for sc in SETS["shape"] if sc[0] in ("ws", "sf", "ss")] + [sc for sc in SETS["crit2"] if sc[0] in ("zw", "zb")] + [sc for sc in SETS["def"] if sc[0] in ("dh",)] + [sc for sc in SETS["sk"] if sc[0] in ("dq", "dx")]
+# VFX を締める回: のけぞりと沈みの倍率 3 通り（今 1.0 / 中 1.5 / 強 2.0）× 12 m の重い 1 発・7 m の重い 1 発・7 m で自機が重い 1 発を受ける
+SETS["flinch"] = []
+for _i, _k in enumerate(("1.0", "1.5", "2.0")):
+    _p = "xgear.CCFeelPoseK %s|xgear.CCFeelLog 1|" % _k
+    SETS["flinch"] += [("f%dh" % _i, _p + D + "fire:1:foe", 0.06, "", 14, 1, "90", 12), ("f%dc" % _i, _p + D + "fire:1:foe", 0.03, "", 14, 1, "90", 7), ("f%du" % _i, _p + D + "foefire:1:me", 0.03, "", 14, 1, "90", 7)]
+# 合図のフレーム（C-360）: 1 発ずつ離した重い 1 発 6 回 + 連射 1 回 + 撃破 2 回（手元の機体が撃つ = 当たりの知らせが手元に届く道）
+SETS["sync"] = [("y%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, "", 4, 6, "90", 12) for _i in range(6)] + [("yp", D + "fire:0:foe:0.60", 0.05, "", 4, 6, "90", 12), ("yk", D + "killfoe", 0.02, "", 4, 6, "90", 12), ("yl", D + "killfoe", 0.02, "", 4, 6, "90", 12)]
+# 被弾の波紋（C-369）: 壁 1 枚を 60 秒残したまま、場面の命令で波紋の口を 入 → 切 → 入 → 切。盾は場面ごとに張り直す
+SETS["rip2"] = [("w%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "shot:1:fwd", 0.05, (D + "wall:9:60") if _i == 0 else "", 12, 2, "90", 12) for _i, _r in enumerate((1, 0, 1, 0))] \
+             + [("h%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "foeskill:alt:1:3.0|" + D + "fire:1:foe:1.3", 0.05, "", 12, 3, "90", 9) for _i, _r in enumerate((1, 0, 1, 0))]
+# 揺れと撃つ向き（基準 M8）: 自機は撃ち続ける（--force-attack 1）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
+SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|" % _v + D + "foefire:1:me", 0.03, "", 6, 4, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0"))]
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
 # 素材の回・第 2 段と第 3 段の最初の確かめ（m2a = ディフェンダー + スキル / m3a = 場）
 SETS["m2a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx")] + [sc for sc in SETS["sk"] if sc[0] in ("af", "de", "df", "sq", "se", "sf", "sa", "oe", "of")]
@@ -200,6 +215,7 @@ def main():
     ap.add_argument("--extra", default="")          # どの版にも足す命令（"|" 区切り）
     ap.add_argument("--hud", default="0")
     ap.add_argument("--prime", type=int, default=1)
+    ap.add_argument("--force-attack", default="0")   # 1 = 自機が撃ち続ける（実の入力の道）
     ap.add_argument("--fixed", type=int, default=0)   # 固定の刻み（コマ/秒）= コマ送りの連写で使う（1 フレーム = 1 / N 秒）
     a = ap.parse_args()
     scenes = []
@@ -246,7 +262,7 @@ def main():
     print("引数の長さ", len(extra))
     assert len(extra) < 28000, "起動の引数が長すぎる（場面を分ける）: %d" % len(extra)
     cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
-          ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", "0", "--exec-extra", extra]
+          ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", a.force_attack, "--exec-extra", extra]
     with open(os.path.join(a.out, "ready.txt"), "wb") as fh:
         rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=REPO)
     n = 0

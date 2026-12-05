@@ -77,7 +77,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	const FRotator Base = BaseDir.Rotation();
 	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
 	const bool bFx2 = XGearCCFx2::On(GetWorld());
-	if (bSndOwn) { XGearCCFeel::Mark(TEXT("shot"), TEXT("sound")); XGearCCFeel::Mark(TEXT("shot"), TEXT("light")); }   // 同じ呼び出し = 同じコマ（証人）
+	if (bSndOwn) { XGearCCFeel::Mark(TEXT("shot"), TEXT("sound")); XGearCCFeel::Mark(TEXT("shot"), TEXT("light")); XGearCCFeel::AimLog(GetWorld(), BaseDir); }   // 同じ呼び出し = 同じコマ（証人）
 	if (Shooter && bFx2) { XGearCCFx2::Muzzle(GetWorld(), Shooter, Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, bSndOwn); XGearCCFeel::Recoil(Shooter, WI); }
 	else if (Shooter && XGearCCVfx::On(GetWorld())) { XGearCCVfx::Muzzle(GetWorld(), Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, 0.f); }   // 🔴 段 6 c: 砲口の光
 	for (int32 i = 0; i < W.Count; ++i)

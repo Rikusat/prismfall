@@ -36,6 +36,10 @@ namespace
 	int32 GFeel = 63;
 	FAutoConsoleVariableRef CVarFeel(TEXT("xgear.CCFeel"), GFeel,
 		TEXT("CC 手触り（見えだけ・xgear.CCFxSet ≥ 1 の間）: ビット 1 のけぞりと沈み / 2 重い一撃の止まり / 4 画面の揺れ / 8 数字の新しい出方 / 16 自分の弾の点光源 / 32 撃った反動。既定 63・0 = 全部切"));
+	float GFeelPoseK = 1.f;
+	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
+	int32 GFeelLog = 0;
+	FAutoConsoleVariableRef CVarFeelLog(TEXT("xgear.CCFeelLog"), GFeelLog, TEXT("CC 手触りの計器: 1 = のけぞり 1 回ごとの行（[CC-FEEL] のけぞり）と、手元の弾の向きと画面の揺れの行（[CC-AIM]）を出す（既定 0）"));
 	float GFeelShake = 1.f;
 	FAutoConsoleVariableRef CVarFeelShake(TEXT("xgear.CCFeelShake"), GFeelShake,
 		TEXT("CC 画面の揺れの強さ 0〜1（0 = 揺れない・設定の画面の行）。揺れるのは被弾・近くの爆発・自分の重い一撃だけ（ブーストと移動では揺れない）"));
@@ -536,7 +540,11 @@ namespace
 	struct FFeelShake { FVector Dir = FVector::ForwardVector; float Amp = 0.f, T = 0.f; };
 	TArray<FFeelShake> Shakes;
 	const float PoseW = 17.f;   // r3: のけぞりが 1 コマで出て固まり、ぷつりと戻って見えた（上限に張り付いていた）= 山を低く・戻りを少し長く            // 戻りの速さ（臨界減衰 = 行き過ぎ 0）: 山は 1 / 26 = 38 ms・5% まで 約 180 ms
-	const float PoseMaxDeg = 10.f, PoseMaxSinkCm = 16.f;   // r1: 6°・12 cm は 12 m 先で見えなかった
+	const float PoseMaxDeg0 = 10.f, PoseMaxSinkCm0 = 16.f;   // r1: 6°・12 cm は 12 m 先で見えなかった
+	float PoseKNow() { return FMath::Clamp(GFeelPoseK, 0.f, 3.f); }
+	#define PoseMaxDeg (PoseMaxDeg0 * FMath::Max(PoseKNow(), 1.f))
+	#define PoseMaxSinkCm (PoseMaxSinkCm0 * FMath::Max(PoseKNow(), 1.f))
+	FRotator LastShakeRot = FRotator::ZeroRotator;   // 最後のフレームでカメラの見えに足した揺れ（[CC-AIM] の証人）
 	int32 NFlinchDup = 0;
 	int32 NConfirmOther = 0;
 	int32 NFlinch = 0, NRecoil = 0, NStop = 0, NStopLight = 0, NShake[4] = { 0, 0, 0, 0 }, NShakeGap = 0;
@@ -567,12 +575,13 @@ void Flinch(const AXGearCCPawn* Victim, const FVector& ShotDir, float W01)
 	FVector L = Victim->GetActorTransform().InverseTransformVectorNoScale(ShotDir);
 	L.Z = 0.f;
 	if (!L.Normalize()) { return; }
-	const float A = FMath::Lerp(1.4f, 7.0f, FMath::Clamp(W01, 0.f, 1.f));
+	const float A = FMath::Lerp(1.4f, 7.0f, FMath::Clamp(W01, 0.f, 1.f)) * PoseKNow();
 	FFeelPose& S = Poses.FindOrAdd(Victim);
 	const float NowK = Victim->GetWorld()->GetTimeSeconds();
 	if (NowK - S.KickAt < 0.30f) { ++NFlinchDup; return; }   // 監査: 遅れの在る網では、見せ弾の当たりと知らせが 0.12 秒より離れる = 0.30 秒   // 同じ 1 発の 2 つの合図（見せ弾の当たり + サーバーの当たりの知らせ）で 2 回 足さない（前 = 2 回 足して上限に張り付いた・遅れのある網では往復ぶん離れて 2 回 揺れる）
 	S.KickAt = NowK;
-	const float Sk = FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f));
+	const float Sk = FMath::Lerp(1.8f, 10.f, FMath::Clamp(W01, 0.f, 1.f)) * PoseKNow();
+	if (GFeelLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-FEEL] のけぞり 1 回: 山 %.1f°・沈み %.1f cm（倍率 %.2f・重さ %.2f・上限 %.0f°・%.0f cm）%s・フレーム %llu"), A, Sk, PoseKNow(), W01, PoseMaxDeg, PoseMaxSinkCm, (Victim->IsLocallyControlled() && Victim->IsPlayerControlled()) ? TEXT("自機") : TEXT("ほかの機体"), (unsigned long long)GFrameCounter); }
 	if (S.StopT > 0.f)
 	{
 		// 止まっている間に届いた = 山の姿へ直に（止まりが解けたら戻る）
@@ -705,10 +714,11 @@ void CameraTick(AXGearCCPawn* Me, UCameraComponent* Cam, float Dt)
 	{
 		Cam->ClearAdditiveOffset();
 		Cam->AddAdditiveOffset(FTransform(Rot, Loc), 0.f);
+		LastShakeRot = Rot;
 		bHadOffset = true;
 		MaxShakeDeg = FMath::Max3(MaxShakeDeg, FMath::Abs(float(Rot.Yaw)), FMath::Abs(float(Rot.Pitch)));
 	}
-	else if (bHadOffset) { Cam->ClearAdditiveOffset(); bHadOffset = false; }
+	else { LastShakeRot = FRotator::ZeroRotator; if (bHadOffset) { Cam->ClearAdditiveOffset(); bHadOffset = false; } }
 }
 
 void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
@@ -746,6 +756,14 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	Shake(W, Me->GetActorForwardVector() * -1.0, bKill ? 0.40f : 0.30f, TEXT("own"));
 }
 
+void AimLog(const UWorld* W, const FVector& Dir)
+{
+	if (GFeelLog == 0 || !W) { return; }
+	const FRotator Rd = Dir.Rotation();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 手元の弾の向き yaw %.4f pitch %.4f ｜ 画面の揺れ（見えに足した分）yaw %.4f pitch %.4f roll %.4f ｜ 揺れの口 %.2f × 設定 %.2f ｜ フレーム %llu"),
+	       Rd.Yaw, Rd.Pitch, LastShakeRot.Yaw, LastShakeRot.Pitch, LastShakeRot.Roll, GFeelShake, XGearSettings().ShakeAmount, (unsigned long long)GFrameCounter);
+}
+
 void Mark(const TCHAR* Ev, const TCHAR* Ch)
 {
 	const FString K = FString(Ev) + TEXT("|") + Ch;
@@ -772,10 +790,10 @@ void LogStat(const UWorld* W, float EveryS)
 		const TArray<uint64>* Snd = Marks.Find(FString(Ev) + TEXT("|sound"));
 		if (!Snd || Snd->Num() == 0) { continue; }
 		FString Line;
-		for (const TCHAR* Ch : { TEXT("mark"), TEXT("light"), TEXT("burst") })
+		for (const TCHAR* Ch : { TEXT("mark"), TEXT("num"), TEXT("light"), TEXT("burst") })
 		{
 			const TArray<uint64>* Oth = Marks.Find(FString(Ev) + TEXT("|") + Ch);
-			if (!Oth || Oth->Num() == 0) { if (FCString::Strcmp(Ch, TEXT("burst")) != 0) { Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 相手の合図 0"), Ch); } continue; }
+			if (!Oth || Oth->Num() == 0) { if (FCString::Strcmp(Ch, TEXT("burst")) != 0 && FCString::Strcmp(Ch, TEXT("num")) != 0) { Line += FString::Printf(TEXT(" ｜ 音 ↔ %s: 相手の合図 0"), Ch); } continue; }
 			int32 D0 = 0, D1 = 0, D2 = 0, DFar = 0; int64 Sum = 0; int32 MaxD = 0;
 			for (const uint64 Fs : *Snd)
 			{
