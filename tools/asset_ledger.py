@@ -68,7 +68,8 @@ LEDGER_ROOTS = [
     ("assets/crystals/ai3d", "build",  "ai_studio"),
     ("assets/ai_models",    "archive", "ai_studio"),
     ("assets/reference",    "archive", "irreplaceable"),
-    ("assets/fonts",        "build",   "font"),   # 🔴 docs/78 §5k-1・§5l: HUD の日本語の書体（無ければ止める = 置き場の書体が黙って既定へ戻らない）
+    ("assets/fonts",        "build",   "font"),
+    ("assets/vfx_src",      "archive", "vfx_order"),   # VFX の発注（Ric が画像 AI / 動画 AI で作る絵の元・docs/78 §5z-13・tools/look/beta/vfx_m1/ORDER_vfx_3.md）   # 🔴 docs/78 §5k-1・§5l: HUD の日本語の書体（無ければ止める = 置き場の書体が黙って既定へ戻らない）
 ]
 
 # 🔴 走査は **assets/ 全体**を見る。LEDGER_ROOTS は「分類」にだけ使う。
@@ -81,6 +82,12 @@ SCAN_ROOT = "assets"
 #   .blend / .blend1 = プレビュー用一時シーン（docs/13「出荷物ではない」/ 実測 2.6 GB）
 LEDGER_SKIP_SUFFIX = (".blend", ".blend1", ".pyc", ".tmp")
 LEDGER_SKIP_DIRS = ("__pycache__", ".git")
+# 🔴 走査から外す置き場（Ric 2026-12-06・docs/78 §5z-13 判定 4 = 「資産の台帳の音 175 個 = 外す」）:
+#    assets/audio = 音。ゲームに取り込む WAV は、音の表（data/audio/cc_sfx_manifest*.json）を xgear_ready の音の突き合わせ
+#    （tools/audio/xgear_sfx_cpp.py --check ほか）で別に見ている = 欠けたら止まる。ほかは書き出しの控え・作業の出力・候補・聴く用
+#    = 設計（data/audio/）と道具から何度でも同じ物が出る中間物。1 MiB で切ると同じフォルダの一部だけが載り（cache2 = 634 個のうち 73 個）、
+#    音のキャッシュが無い機械では起動のたびに ⚠ が 175 行出た（素材の回の締め f7030ccc で入った）。
+LEDGER_SKIP_PREFIX = ("assets/audio/",)
 
 # 台帳に載せる下限。これ未満の小物は git 側に残っている（= 台帳の対象外）
 LEDGER_MIN_BYTES = 1024 * 1024
@@ -96,6 +103,10 @@ RECOVER = {
     "ai_studio": (
         "3D AI Studio で再生成（元画像 = assets/source_images/ は git に在る。"
         "発注文 = docs/17）。手順 = docs/13 §16.3"
+    ),
+    "vfx_order": (
+        "Ric が画像 AI / 動画 AI で作り直す（物ごとの文・大きさ・受け入れの基準 = tools/look/beta/vfx_m1/ORDER_vfx_3.md）。"
+        "取り込んだ後の絵は UE の /Game/XGear/VFX2 に在る。CC が描いた代わり（tools/vfx/x2_textures.py）も在る = 欠けても前の絵で動く"
     ),
     "irreplaceable": (
         "🔴 再取得の当てが無い（Kling 生成物 / 実走録画）。Ric ローカル + 外部バックアップが唯一の保全。"
@@ -252,7 +263,7 @@ def scan_disk(tracked: set[str]) -> list[str]:
                 continue
             p = os.path.join(dirpath, fn)
             rp = rel(p)
-            if rp in tracked:
+            if rp in tracked or rp.startswith(LEDGER_SKIP_PREFIX):
                 continue
             try:
                 if os.path.getsize(p) < LEDGER_MIN_BYTES:
@@ -573,6 +584,26 @@ def cmd_selftest(args) -> int:
         fails.append("陰性対照6(--update が欠落を握り潰す) が発火しない") if not hit else None
         print("  ⑧ update の握り潰し … " + ("✅ 🔴 で拒否" if hit else "🔴 素通り"))
         shutil.move(keep + ".bak", keep)
+
+        # ---- ⑨ 走査から外した置き場（assets/audio）は拾わない（docs/78 §5z-13）/ ⑩ 外していない置き場は拾う（外し過ぎの陰性対照）----
+        snd = os.path.join(tmp, "assets", "audio", "cc", "cache2", "SELFTEST.wav")
+        os.makedirs(os.path.dirname(snd), exist_ok=True)
+        with io.open(snd, "wb") as fh:
+            fh.write(os.urandom(2 * 1024 * 1024))
+        rc, out = run_check()
+        hit = rc == 0 and "SELFTEST.wav" not in out
+        fails.append("⑨ assets/audio を拾った（走査から外せていない）") if not hit else None
+        print("  ⑨ 音の置き場 …… " + ("✅ 拾わない" if hit else "🔴 拾った"))
+        os.remove(snd)
+        vsrc = os.path.join(tmp, "assets", "vfx_src", "SELFTEST.png")
+        os.makedirs(os.path.dirname(vsrc), exist_ok=True)
+        with io.open(vsrc, "wb") as fh:
+            fh.write(os.urandom(2 * 1024 * 1024))
+        rc, out = run_check()
+        hit = "台帳未登録" in out and "SELFTEST.png" in out
+        fails.append("⑩ assets/vfx_src を拾わない（外し過ぎ）") if not hit else None
+        print("  ⑩ ほかの置き場 … " + ("✅ ⚠ が出た（拾う）" if hit else "🔴 出ない"))
+        os.remove(vsrc)
     finally:
         REPO, LEDGER = real_repo, real_ledger
         shutil.rmtree(tmp, ignore_errors=True)
@@ -582,7 +613,7 @@ def cmd_selftest(args) -> int:
         for f in fails:
             print("   - " + f)
         return 1
-    print("\n✅ 陰性対照 8/8 — 台帳の検査は「壊れたら鳴る」ことが証明された")
+    print("\n✅ 陰性対照 10/10 — 台帳の検査は「壊れたら鳴る」ことが証明された（⑨⑩ = 走査から外した置き場の確かめ）")
     return 0
 
 
