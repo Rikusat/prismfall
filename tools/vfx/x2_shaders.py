@@ -175,11 +175,13 @@ CRYSTAL_WALL = (
     # 進む間（Phase 0）= 薄く・下から上へ光の帯が流れる。固まった瞬間（Flash 1 → 0）= 継ぎ目が白く閃く
     " float mv = 1.0 - saturate(Phase);"
     " float sweep = pow(saturate(1.0 - abs(frac(z * 1.5 - Tm * 1.4) - 0.5) * 2.6), 2.0);"
-    " al = lerp(al, max(faceA * (0.10 + 0.22 * sweep), max(seam * 0.42, halo * 0.16)) * lerp(1.0, 0.14, smoothstep(0.12, 0.80, z)), mv);"
+    " float farK = saturate((Pd - 600.0) / 900.0);"
+    " float alMv = max(faceA * (0.10 + 0.22 * sweep), max(seam * 0.42, halo * 0.16)) * lerp(1.0, 0.14, smoothstep(0.12, 0.80, z));"
+    " al = lerp(al, lerp(alMv, al * (0.70 + 0.20 * sweep), farK), mv);"
     " col = col + sat * (1.4 * sweep * mv);"
     " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
     " al = saturate(al + Flash * 0.30);"
-    " col = lerp(sat * (GB * 0.55), col, lerp(0.30, 1.0, saturate((Pd - 300.0) / 900.0)) * lerp(1.0, 0.45, mv));"
+    " col = lerp(sat * (GB * 0.55), col, lerp(0.30, 1.0, saturate((Pd - 300.0) / 900.0)) * lerp(1.0, lerp(0.45, 0.90, farK), mv));"
     # 被弾
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, 130.0), G.flash(Wp, Hit1, Tm, 130.0)), max(G.flash(Wp, Hit2, Tm, 130.0), G.flash(Wp, Hit3, Tm, 130.0)));"
@@ -454,7 +456,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v29"
+VER = "x2-v30"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
