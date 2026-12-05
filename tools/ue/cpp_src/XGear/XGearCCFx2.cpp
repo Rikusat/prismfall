@@ -293,7 +293,7 @@ void Muzzle(UWorld* W, const AXGearCCPawn* Shooter, const FVector& Pos, const FV
 	if ((bOwn || GFxOver != 0) && (XGearCCFeel::Bits(W) & 16) != 0 && GFxNeg == 0)
 	{
 		static const float K[5] = { 0.7f, 1.6f, 0.5f, 0.8f, 1.0f };
-		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 260.f, On2(W, 1) ? 0.12f : 0.05f);   // 素材の回の敵役 11: 砲口の光が 1 コマで消えた → 0.12 秒（決まり 100〜180 ms）
+		FlashLight(W, Pos + Dir * 40.f + FVector(0.f, 0.f, 20.f), XGearCCCfg::TeamColor(Team, LocalTeam), GLightCd * K[FMath::Clamp(Weapon, 0, 4)] * (GFxOver != 0 ? 3.f : 1.f), 260.f, 0.05f);   // 🔴 素材の回の締め: 0.12 秒に伸ばすと、チームの色の光が床に 2 コマ広がった（全体の批評で 3 人とも「水色の霞」）= 青と赤を場の光に使わない線に触れる → 前の 0.05 秒へ戻した
 	}
 }
 

@@ -77,7 +77,7 @@ private:
 	bool bMatInit = false;
 	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;   // §5t: 進む間 / 固まった後の濃さ
 	int32 WaveLookPh = -1;
-	// 素材の回（docs/78 §5z-10）: 切り子の結晶の板（xgear.CCFxSet ≥ 5 の間だけ・見えだけ = 当たりの箱は変えない）
+	// 素材の回（docs/78 §5z-10）: 切り子の結晶の板（XGearCCFx2::DefMesh = xgear.CCFxDefMesh 1〔既定〕なら効果が入の間・0 なら xgear.CCFxSet ≥ 4 の間。見えだけ = 当たりの箱は変えない）
 	UPROPERTY() TObjectPtr<class UStaticMesh> CubeMesh;
 	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> X2Mids;
 	int32 X2Look = -1;          // -1 = まだ / 0 = 前の見え / 1 = 新しい板

@@ -1,4 +1,4 @@
-// XGearCCCombatView5 — 素材の回（docs/78 §5z-10・C-371）: 専用のメッシュで出す効果（xgear.CCFxSet ≥ 5）。
+// XGearCCCombatView5 — 素材の回（docs/78 §5z-10・C-371）: 専用のメッシュで出す効果（盾 = XGearCCFx2::DefMesh〔xgear.CCFxDefMesh 1 = 既定で入〕/ 区画・ビーム・ドローン = xgear.CCFxSet ≥ 5 / 場の出来事 = ≥ 6）。
 //   🔴 見えだけ・網に足す物 0: 読むのは全員に届いている欄（AltBits・AltYaw8）と、手元の見せ弾の当たり。当たり・ダメージ・機体の動きは変えない。
 //   ディフェンダーの膜（右クリック）= 六角の蜂の巣の目が並ぶ、丸く張り出した盾（SM_X2_HexShield・M_X2_HexShield_A / _F）。
 //     形 = 機体の中心の球の一部（半径 2.4 m・弦 3.9 m）のなめらかな殻（SM_X2_HexShell・目は材が描く）・左右は照準の向き ±55° = サーバーが当たりを 70% 減らす角（XGearCC::Alt::BarrierHalfDeg）と同じ = 見え = 判定。
