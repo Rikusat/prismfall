@@ -192,6 +192,8 @@ SETS["sync"] = [("y%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, "", 
 # 被弾の波紋（C-369）: 壁 1 枚を 60 秒残したまま、場面の命令で波紋の口を 入 → 切 → 入 → 切。盾は場面ごとに張り直す
 SETS["rip2"] = [("w%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "shot:1:fwd", 0.05, (D + "wall:9:60") if _i == 0 else "", 12, 2, "90", 12) for _i, _r in enumerate((1, 0, 1, 0))] \
              + [("h%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "foeskill:alt:1:3.0|xgear.CCFeelLog 1|" + D + "fire:1:foe:1.6", 0.25, "", 30, 3, "90", 9) for _i, _r in enumerate((1, 0, 1, 0))]   # 🔴 1 発目は盾が張られる瞬間（白い出）に重なる（rs2）= 2 発目まで撮る（0.25〜1.25 秒）
+# 連射を受け続ける自機ののけぞり（酔いやすさの欄の数）: 倍率 1.0 と 2.0 で、相手が連射を 1.2 秒 当て続ける
+SETS["flr"] = [("r%d" % _i, "xgear.CCFeelPoseK %s|xgear.CCFeelLog 1|" % _k + D + "foefire:0:me:1.2", 0.05, "", 14, 8, "90", 7) for _i, _k in enumerate(("1.0", "2.0"))]
 # 🔴 壁（60 秒残る）が間に在ると、盾と合図の場面の弾が壁で止まる（rs1 = 盾の場面が全部 壁の後ろ）= 壁と盾は別のランで撮る
 SETS["rip2w"] = [sc for sc in SETS["rip2"] if sc[0].startswith("w")]
 SETS["rip2h"] = [sc for sc in SETS["rip2"] if sc[0].startswith("h")]
