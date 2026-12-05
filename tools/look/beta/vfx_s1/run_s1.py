@@ -67,7 +67,7 @@ for _k in list(LOOKS):
 LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
 # 締める回の口（のけぞりの倍率・計器・揺れ）: リグの口は残る = どの版にも既定を書く（場面の命令が後から上書きする）
 for _k in list(LOOKS):
-    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelRigFire 0|xgear.CCFxDefMiss 0|xgear.CCFeelShake 1" % ("2.0" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
+    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelRigFire 0|xgear.CCFxDefMiss 0|xgear.CCFeelShake 1" % ("1.5" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
 # 締める回: 盾と壁の新しい資産が無い事にした見え（陰性対照）= 前の見え（s3）と同じ作りに戻るか
 LOOKS["def3x"] = LOOKS["def3"].replace("xgear.CCFxDefMiss 0", "xgear.CCFxDefMiss 1")
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切

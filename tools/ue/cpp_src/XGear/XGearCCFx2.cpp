@@ -36,8 +36,8 @@ namespace
 	int32 GFeel = 63;
 	FAutoConsoleVariableRef CVarFeel(TEXT("xgear.CCFeel"), GFeel,
 		TEXT("CC 手触り（見えだけ・xgear.CCFxSet ≥ 1 の間）: ビット 1 のけぞりと沈み / 2 重い一撃の止まり / 4 画面の揺れ / 8 数字の新しい出方 / 16 自分の弾の点光源 / 32 撃った反動。既定 63・0 = 全部切"));
-	float GFeelPoseK = 2.f;   // 締める回（docs/78 §5z-12 判定 3）: 3 通りを撮って、撮る前に固定した線（tools/look/beta/vfx_m1/controls.md §3）で 2.0 を既定に
-	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強（既定）。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
+	float GFeelPoseK = 1.5f;   // 締める回（docs/78 §5z-12 判定 3）: 3 通りを撮って 1.5 を既定に。🔴 最初は 2.0 にした = 線を腕 1.0 m で引いていた（機体の端までの腕は 0.86〜1.69 m）→ 実寸で引き直すと 2.0 は全ロールで線の外（tools/look/beta/vfx_m1/controls.md §4-1b）
+	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中（既定）/ 2.0 = 強。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
 	int32 GFeelLog = 0;
 	int32 GFxDefMiss = 0;
 	FAutoConsoleVariableRef CVarFxDefMiss(TEXT("xgear.CCFxDefMiss"), GFxDefMiss, TEXT("CC 確かめ用: 1 = ディフェンダーの盾と壁の新しい資産が無いものとして扱う（= 前の見えへ戻る道の陰性対照）。既定 0"));

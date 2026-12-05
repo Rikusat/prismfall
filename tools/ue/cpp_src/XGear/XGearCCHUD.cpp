@@ -1240,6 +1240,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())
 	{
 		// 締める回（C-360）: 撃破の音 = 撃破の知らせ（ClientHit の bKill）が届いたフレーム = 撃破の印と同じ。数の欄（複製）が先に届いた回は 0.10 秒まで知らせを待つ・知らせの無い撃破（スキル）は 0.10 秒 後に鳴らす
+		if (SndKillPawn.Get() != Me) { SndKillPawn = Me; SndKillSeq = Me->KillSeq; SndKillPendT = -1.f; SndKillCredit = 0; SndPrevKills = int32(Me->CCStats.Kills); }   // 機体が替わった（次の試合・観る相手）= 数をそろえ直す
 		const int32 KillUp = (SndPrevKills >= 0) ? FMath::Max(0, int32(Me->CCStats.Kills) - SndPrevKills) : 0;
 		if (Me->KillSeq != SndKillSeq)
 		{
