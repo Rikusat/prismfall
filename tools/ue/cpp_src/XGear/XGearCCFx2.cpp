@@ -66,7 +66,7 @@ namespace
 	int32 GFxShieldForm = 0;
 	int32 GFxRipple = 1;
 	int32 GFxShieldHit = 0;
-	FAutoConsoleVariableRef CVarFxShieldHit(TEXT("xgear.CCFxShieldHit"), GFxShieldHit, TEXT("CC 盾（ディフェンダーの右クリック）に当たった時の光（docs/78 §5z-13・新しい盾 = xgear.CCFxDefMesh の時だけ）: 0 = 素材の回のまま（板の面も白く光る・重い当たりは大きい破裂）/ 1 = 面は白くしない（目の線と縁だけ光る）/ 2 = 1 + 盾に当たった破裂を軽い版に（後ろの相手が見え続ける）"));
+	FAutoConsoleVariableRef CVarFxShieldHit(TEXT("xgear.CCFxShieldHit"), GFxShieldHit, TEXT("CC 盾（ディフェンダーの右クリック）に当たった時の光（docs/78 §5z-13・新しい盾 = xgear.CCFxDefMesh の時だけ）: 0 = 素材の回のまま（板の面も白く光る・重い当たりは大きい破裂）/ 1 = 面は光らせない（目の線と縁だけ・チームの色）+ 盾に当たった破裂 = 軽い版 / 2 = 1 + 破裂 = いちばん小さい版（後ろの相手が見え続ける）"));
 	int32 GFxDefMesh = 1;
 	FAutoConsoleVariableRef CVarFxDefMesh(TEXT("xgear.CCFxDefMesh"), GFxDefMesh, TEXT("CC 素材の回: ディフェンダーの盾（六角の目の板）と壁（切り子の結晶の板）。1 = 効果の版（xgear.CCFxSet）に依らず新しいメッシュで描く（既定 = Ric 2026-12-04・12-05 の依頼の 2 つ）/ 0 = xgear.CCFxSet 4 以上の時だけ（3 以下 = 前の回の板と三角）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));

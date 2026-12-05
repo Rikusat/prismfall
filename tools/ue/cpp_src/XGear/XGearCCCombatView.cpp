@@ -351,8 +351,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					}
 					else if (const AXGearCCWall* Wh = Cast<AXGearCCWall>(Hit.GetActor())) { XGearCCFx2::ShieldHit(W, Wh, Hit.ImpactPoint); }
 				}
-				const bool bBarrierLite = P && Surf == XGearCCFx2::Shield && XGearCCFx2::ShieldHitMode() >= 2 && XGearCCFx2::DefMesh(W);   // docs/78 §5z-13: 盾ごしの相手を破裂で隠さない（盾に当たった破裂 = 軽い版まで）
-				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, (bMineHit || bBarrierLite) ? 1 : 2); }
+				// docs/78 §5z-13: 盾ごしの相手を破裂で隠さない = 盾に当たった破裂の重さの上限（口 1 = 軽い版 / 2 = いちばん小さい版）。当たった点 = 相手の真ん中（controls.md §5-4）
+				const int32 Shm = (P && Surf == XGearCCFx2::Shield && XGearCCFx2::DefMesh(W)) ? XGearCCFx2::ShieldHitMode() : 0;
+				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, FMath::Min(bMineHit ? 1 : 2, Shm >= 2 ? 0 : (Shm >= 1 ? 1 : 2))); }
 			}
 			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else

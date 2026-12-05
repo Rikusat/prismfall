@@ -108,7 +108,8 @@ HEX_SHELL = (
     " float flick = 0.80 + 0.20 * sin(Tm * 2.7 + rnd * 43.0);"
     " float pulse = pow(saturate(sin(Tm * 1.3 + rnd * 6.2831853) * 0.5 + 0.5), 7.0);"
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
-    # 締める回の判定の後（docs/78 §5z-13 判定 5）: HitMode 0 = 素材の回のまま（面も白く光る）/ 1 以上 = 面は白くしない（目の線と縁だけ光る・白熱は半径 70 cm）
+    # 締める回の判定の後（docs/78 §5z-13 判定 5）: HitMode 0 = 素材の回のまま（面も白く光る）/ 1 以上 = 面は全く光らせない（目の線と縁だけ光る・白熱は半径 70 cm）
+    #   🔴 2 回目（controls.md §5-4）: 面に重み 0.12 を残すと、行き先が白 × 5.1（HDR）= 面が白っぽくなり後ろの相手を隠した → 面は 0・線の行き先もチームの色へ寄せて HDR を下げる
     " float hm = step(0.5, HitMode);"
     " float frad = lerp(120.0, 70.0, hm);"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, frad), G.flash(Wp, Hit1, Tm, frad)), max(G.flash(Wp, Hit2, Tm, frad), G.flash(Wp, Hit3, Tm, frad)));"
@@ -120,8 +121,9 @@ HEX_SHELL = (
     " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, saturate(max(core, rimc) * 0.85));"
     " float3 col = lerp(faceC, lineC, lines);"
     " float al = lerp(faceA, lineA, lines);"
-    " col = lerp(col, " + WHITE + " * (GC * 1.35), saturate(hr * lerp(0.30 + 0.70 * lines, 0.04 + 0.96 * lines, hm) + hf * lerp(0.85, 0.12 + 0.80 * lines, hm)));"
-    " al = saturate(al + hr * lerp(0.22 + 0.65 * lines, 0.02 + 0.85 * lines, hm) + hf * lerp(0.60, 0.05 + 0.55 * lines, hm));"
+    " float3 hot = lerp(" + WHITE + " * (GC * 1.35), lerp(sat * (GB * 1.4), " + WHITE + " * (GC * 0.8), 0.5), hm);"
+    " col = lerp(col, hot, saturate(hr * lerp(0.30 + 0.70 * lines, lines, hm) + hf * lerp(0.85, 0.90 * lines, hm)));"
+    " al = saturate(al + hr * lerp(0.22 + 0.65 * lines, 0.85 * lines, hm) + hf * lerp(0.60, 0.55 * lines, hm));"
     # 開く: 目が中心から外へ順に灯る（灯った瞬間は白く閃く）。縁の線は最後に閉じる
     " float k = saturate(Open * 1.7 - order * 0.7);"
     " float born = saturate(1.0 - abs(k - 0.5) * 2.6) * step(Open, 0.999);"
@@ -459,7 +461,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v31"
+VER = "x2-v32"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
