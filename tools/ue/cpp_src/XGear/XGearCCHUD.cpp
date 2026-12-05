@@ -1237,7 +1237,25 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	}
 	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
-	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())
+	{
+		// 締める回（C-360）: 撃破の音 = 撃破の知らせ（ClientHit の bKill）が届いたフレーム = 撃破の印と同じ。数の欄（複製）が先に届いた回は 0.10 秒まで知らせを待つ・知らせの無い撃破（スキル）は 0.10 秒 後に鳴らす
+		const int32 KillUp = (SndPrevKills >= 0) ? FMath::Max(0, int32(Me->CCStats.Kills) - SndPrevKills) : 0;
+		if (Me->KillSeq != SndKillSeq)
+		{
+			SndKillSeq = Me->KillSeq; SndKillSeqT = Now;
+			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; } else { ++SndKillCredit; }   // 数の欄が先に届いていた = その撃破 / まだ = 後から届く数の欄 1 つぶんを鳴らさない
+			Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound"));
+		}
+		if (KillUp > 0)
+		{
+			if (SndKillCredit > 0 && Now - SndKillSeqT < 0.60f) { SndKillCredit = FMath::Max(0, SndKillCredit - KillUp); }
+			else if (SndKillPendT < 0.f) { SndKillPendT = Now; }
+		}
+		if (SndKillCredit > 0 && Now - SndKillSeqT >= 0.60f) { SndKillCredit = 0; }
+		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+	}
+	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	SndPrevKills = Me->CCStats.Kills;
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
 	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した

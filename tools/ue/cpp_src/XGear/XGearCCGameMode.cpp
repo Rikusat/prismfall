@@ -1587,6 +1587,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
 	}
+	else if (What.StartsWith(TEXT("foehp:"))) { if (Foe && !Foe->bDead) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
 	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)

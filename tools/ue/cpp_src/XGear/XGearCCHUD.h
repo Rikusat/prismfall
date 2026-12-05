@@ -117,6 +117,7 @@ private:
 	FLinearColor LookBannerC = FLinearColor::White;
 	void DrawTabBoard(class AXGearCCPawn* Me);   // 🔴 docs/78 §5k-3: Tab の得点表（敵の行 = 撃破・アシスト・被撃破）
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
+	uint32 SndKillSeq = 0; float SndKillSeqT = -9.f, SndKillPendT = -1.f; int32 SndKillCredit = 0;   // 締める回（C-360）: 撃破の音 = 撃破の知らせの瞬間（数の欄が先に届いた回は 0.10 秒まで待つ）
 	uint32 SndHitSeq = 0; float SndHitSeqT = -9.f, SndHitPendT = -1.f;   // P1 VFX（C-360）: 当てた音 = 当たりの知らせの瞬間（数の欄が先に届いた回は 0.10 秒まで待つ）
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;
 	float SndBoostPlayT = -99.f;   // ブーストの音を最後に鳴らした時刻（xgear.CCSfxBoostGap）

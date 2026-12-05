@@ -67,7 +67,7 @@ for _k in list(LOOKS):
 LOOKS["def3"] = LOOKS["s3"].replace("xgear.CCFxDefMesh 0", "xgear.CCFxDefMesh 1")
 # 締める回の口（のけぞりの倍率・計器・揺れ）: リグの口は残る = どの版にも既定を書く（場面の命令が後から上書きする）
 for _k in list(LOOKS):
-    LOOKS[_k] += "|xgear.CCFeelPoseK 1.0|xgear.CCFeelLog 0|xgear.CCFeelShake 1"
+    LOOKS[_k] += "|xgear.CCFeelPoseK %s|xgear.CCFeelLog 0|xgear.CCFeelShake 1" % ("2.0" if _k in ("def3", "m4", "m5", "m6", "m5r", "m4neg", "m5neg", "m6neg") else "1.0")   # 前の版の見え = 前の倍率・今の見え = 今の既定
 # C-369 の画素の確かめ: 波紋の口（xgear.CCFxRipple）。リグの口は残る = どの版にも 1 を書く。rp*a / rp*c = 入（2 回 = 雑音の床）・rp*b = 切
 for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxRipple 1"
@@ -188,7 +188,7 @@ for _i, _k in enumerate(("1.0", "1.5", "2.0")):
     _p = "xgear.CCFeelPoseK %s|xgear.CCFeelLog 1|" % _k
     SETS["flinch"] += [("f%dh" % _i, _p + D + "fire:1:foe", 0.06, "", 14, 1, "90", 12), ("f%dc" % _i, _p + D + "fire:1:foe", 0.03, "", 14, 1, "90", 7), ("f%du" % _i, _p + D + "foefire:1:me", 0.03, "", 14, 1, "90", 7)]
 # 合図のフレーム（C-360）: 1 発ずつ離した重い 1 発 6 回 + 連射 1 回 + 撃破 2 回（手元の機体が撃つ = 当たりの知らせが手元に届く道）
-SETS["sync"] = [("y%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, "", 4, 6, "90", 12) for _i in range(6)] + [("yp", D + "fire:0:foe:0.60", 0.05, "", 4, 6, "90", 12), ("yk", D + "killfoe", 0.02, "", 4, 6, "90", 12), ("yl", D + "killfoe", 0.02, "", 4, 6, "90", 12)]
+SETS["sync"] = [("y%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, "", 4, 6, "90", 12) for _i in range(6)] + [("yp", "xgear.CCFeelLog 1|" + D + "fire:0:foe:0.60", 0.05, "", 4, 6, "90", 12)] + [("yk%d" % _i, "xgear.CCFeelLog 1|" + D + "fire:1:foe", 0.06, D + "foehp:100", 4, 6, "90", 12) for _i in range(4)]
 # 被弾の波紋（C-369）: 壁 1 枚を 60 秒残したまま、場面の命令で波紋の口を 入 → 切 → 入 → 切。盾は場面ごとに張り直す
 SETS["rip2"] = [("w%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "shot:1:fwd", 0.05, (D + "wall:9:60") if _i == 0 else "", 12, 2, "90", 12) for _i, _r in enumerate((1, 0, 1, 0))] \
              + [("h%d" % _i, "xgear.CCFxRipple %d|" % _r + D + "foeskill:alt:1:3.0|" + D + "fire:1:foe:1.3", 0.05, "", 12, 3, "90", 9) for _i, _r in enumerate((1, 0, 1, 0))]
@@ -216,6 +216,7 @@ def main():
     ap.add_argument("--hud", default="0")
     ap.add_argument("--prime", type=int, default=1)
     ap.add_argument("--force-attack", default="0")   # 1 = 自機が撃ち続ける（実の入力の道）
+    ap.add_argument("--ue-args", default="")        # UE の起動の引数に足す（設定のファイルを渡す -XGearSettingsFile=... など。--fixed と一緒に使う）
     ap.add_argument("--fixed", type=int, default=0)   # 固定の刻み（コマ/秒）= コマ送りの連写で使う（1 フレーム = 1 / N 秒）
     a = ap.parse_args()
     scenes = []
@@ -242,7 +243,7 @@ def main():
             n_shots += nb + 1
             wait = 6.5 if prev_kill else 2.6
             B.append("%s%s|xgear.CCVfxDo place%s|xgear.CCFrameABSettleOnce %.1f" % (lc, sky, pre, wait)); states.append("%s:wait_%s" % (lk, name))
-            prev_kill = "kill" in cmd
+            prev_kill = "kill" in cmd or "foehp" in pre   # foehp = 次の本物の 1 発で倒れる
             B.append("%s%s|%s|xgear.CCFrameABSettleOnce %.2f%s" % (lc, sky, cmd, t, ("|xgear.CCFrameBurst %d|xgear.CCFrameBurstGap %d" % (nb, gap)) if nb > 1 else "")); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
     if os.path.exists(os.path.join(a.out, "done.txt")):
@@ -257,7 +258,7 @@ def main():
              "xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (a.hud, a.hud, a.sky, FR, a.frames, A, "||".join(B)))
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
     if a.fixed > 0:
-        env.update(XGEAR_FILM="1", XGEAR_FILM_RES="1600x900", XGEAR_FILM_ARGS="-UseFixedTimeStep -FPS=%d" % a.fixed)
+        env.update(XGEAR_FILM="1", XGEAR_FILM_RES="1600x900", XGEAR_FILM_ARGS=("-UseFixedTimeStep -FPS=%d" % a.fixed) + ((" " + a.ue_args) if a.ue_args else ""))
         sec = int(sec * 2.5)   # 固定の刻みは実時間より遅く進む
     print("引数の長さ", len(extra))
     assert len(extra) < 28000, "起動の引数が長すぎる（場面を分ける）: %d" % len(extra)

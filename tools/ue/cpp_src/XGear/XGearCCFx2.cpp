@@ -36,9 +36,11 @@ namespace
 	int32 GFeel = 63;
 	FAutoConsoleVariableRef CVarFeel(TEXT("xgear.CCFeel"), GFeel,
 		TEXT("CC 手触り（見えだけ・xgear.CCFxSet ≥ 1 の間）: ビット 1 のけぞりと沈み / 2 重い一撃の止まり / 4 画面の揺れ / 8 数字の新しい出方 / 16 自分の弾の点光源 / 32 撃った反動。既定 63・0 = 全部切"));
-	float GFeelPoseK = 1.f;
-	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
+	float GFeelPoseK = 2.f;   // 締める回（docs/78 §5z-12 判定 3）: 3 通りを撮って、撮る前に固定した線（tools/look/beta/vfx_m1/controls.md §3）で 2.0 を既定に
+	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中 / 2.0 = 強（既定）。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
 	int32 GFeelLog = 0;
+	int32 GFeelKillSnd = 1;
+	FAutoConsoleVariableRef CVarFeelKillSnd(TEXT("xgear.CCFeelKillSnd"), GFeelKillSnd, TEXT("CC 撃破の音を鳴らすコマ（C-360）: 1 = 撃破の知らせ（ClientHit）が届いたコマ = 印・数字と同じ（知らせの無い撃破は、数の欄が増えてから 0.10 秒 待って鳴らす）/ 0 = 前のまま（数の欄が増えたコマ）"));
 	FAutoConsoleVariableRef CVarFeelLog(TEXT("xgear.CCFeelLog"), GFeelLog, TEXT("CC 手触りの計器: 1 = のけぞり 1 回ごとの行（[CC-FEEL] のけぞり）と、手元の弾の向きと画面の揺れの行（[CC-AIM]）を出す（既定 0）"));
 	float GFeelShake = 1.f;
 	FAutoConsoleVariableRef CVarFeelShake(TEXT("xgear.CCFeelShake"), GFeelShake,
@@ -756,6 +758,8 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 	Shake(W, Me->GetActorForwardVector() * -1.0, bKill ? 0.40f : 0.30f, TEXT("own"));
 }
 
+bool KillSndAtNotice() { return GFeelKillSnd != 0; }
+
 void AimLog(const UWorld* W, const FVector& Dir)
 {
 	if (GFeelLog == 0 || !W) { return; }
@@ -771,6 +775,7 @@ void Mark(const TCHAR* Ev, const TCHAR* Ch)
 	if (A.Num() >= 256) { A.RemoveAt(0, 64); }
 	A.Add(GFrameCounter);
 	MarkTotal.FindOrAdd(K) += 1;
+	if (GFeelLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-MARK] %s %s フレーム %llu"), Ev, Ch, (unsigned long long)GFrameCounter); }
 }
 
 void LogStat(const UWorld* W, float EveryS)
