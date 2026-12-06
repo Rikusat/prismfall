@@ -520,11 +520,12 @@ HULLFX = HULLH + (
     "  al = bands * 0.80 + sl * 0.35 + rim * 0.38;"
     "  col = lerp(Col.rgb * 2.4, float3(0.96, 0.92, 1.0) * 4.5, bands * 0.45);"
     " } else if (m < 4.5) {"
-    "  float b = H.h3(floor(Op / 30.0) + tq * 1.37);"
-    "  float on = step(0.78, b);"
-    "  float fine = H.h3(floor(Op / 10.0) + tq * 0.71);"
-    "  al = on * (0.50 + 0.50 * fine) + rim * 0.36 * (0.6 + 0.4 * H.h3(float3(tq, 7.0, 3.0)));"
-    "  col = lerp(Col.rgb * 2.6, float3(1.0, 1.0, 1.0) * 4.5, on * fine * 0.6);"
+    "  float sl = floor(Wp.z / 7.0); float fz = frac(Wp.z / 7.0);"   # 🔴 g1: 30 cm の塊は白い四角の板に写った = 横の細い裂け目（7 cm の帯が 1/24 秒ごとに入れ替わる）
+    "  float on = step(0.82, H.h3(float3(sl, tq * 1.37, 2.1)));"
+    "  float tear = on * smoothstep(0.0, 0.25, fz) * (1.0 - smoothstep(0.75, 1.0, fz));"
+    "  float jit = H.h3(float3(floor(Op.x / 25.0), sl, tq));"
+    "  al = tear * (0.55 + 0.45 * jit) + rim * 0.36 * (0.6 + 0.4 * H.h3(float3(tq, 7.0, 3.0)));"
+    "  col = lerp(Col.rgb * 2.6, float3(1.0, 1.0, 1.0) * 3.5, tear * jit * 0.4);"
     " } else if (m < 5.5) {"
     "  float3 c = frac(Op / 45.0); float3 e3 = 1.0 - smoothstep(0.0, 0.07, min(c, 1.0 - c));"
     "  float e = max(max(e3.x, e3.y), e3.z);"
@@ -537,7 +538,7 @@ HULLFX = HULLH + (
     " }"
     " return float4(col, saturate(al) * k);"
 )
-HULLFX_WPO = "return normalize(N) * (P1 > 5.5 ? 0.4 : 1.6);"   # 機体の面から少し外へ（面と重なって欠けない）
+HULLFX_WPO = "return normalize(N) * (P1 > 5.5 ? 0.5 : 5.0);"   # 機体の面から外へ。🔴 g1: 写しは Nanite の代わりの粗いメッシュ = 1.6 cm では本体の細かい面の内に沈んで隠れた → 5 cm
 # ---- 壁越しの輪郭（奥行きを見ない = 壁の向こうでも描く）: 縁 + 上から下へ走る走査の線。P2 = 強さ
 XRAY = (
     "float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
@@ -587,7 +588,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v35"
+VER = "x2-v36"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

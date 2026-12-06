@@ -92,6 +92,7 @@ void AXGearCCCombatView::GapCanopyHit(const FVector& Pos, const FVector& Center)
 void AXGearCCCombatView::GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center)
 {
 	if (!Md) { return; }
+	if (!XGearCCFx2::On2(GetWorld(), 2)) { float Cur = 1.f; Md->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("OwnK")), Cur); Md->SetScalarParameterValue(TEXT("OwnK"), FMath::Min(Cur, 0.32f)); }   // 中に居る間の 0.22 は残す   // 🔴 g1: 既定（xgear.CCFxSet 3）で六角の面が画面の 3 割近くを赤く覆った = 面を薄く（線と波紋が主）。xgear.CCFxSet 5 以上は素材の回のまま
 	const uint32 Ck = GetTypeHash(FIntVector(FMath::RoundToInt(Center.X / 50.0), FMath::RoundToInt(Center.Y / 50.0), FMath::RoundToInt(Center.Z / 50.0)));
 	static const TCHAR* Hn[4] = { TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3") };
 	if (const FGapCanopy* C = GapCanopies.Find(Ck)) { for (int32 k = 0; k < 4; ++k) { Md->SetVectorParameterValue(Hn[k], C->Hit[k]); } }
@@ -232,9 +233,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 4)
 				{
 					const float In = GEo((Tw - G.SealAt) / 0.28f);
-					const FVector Top = Pos + FVector(0.f, 0.f, 175.f);
-					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 80.f, 0.f), Top, FVector(1.35f + 1.0f * (1.f - In))), A1(CSeal, 1.f), 14.f, 0.f, 0.95f * In, 0.f);
-					X2Draw(GK(P, 7), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(9.f, -Tw * 115.f, 6.f), Top + FVector(0.f, 0.f, 22.f), FVector(0.95f + 0.6f * (1.f - In))), A1(CSeal, 0.9f), 10.f, 0.f, 0.80f * In, 0.f);
+					// 🔴 g1: 水平の輪はカメラとほぼ同じ高さ = 横からの細い線にしか写らなかった → カメラへ向けた輪（印）が、その面の中で回る
+					const FVector Top = Pos + FVector(0.f, 0.f, 150.f);
+					const FVector Tv = (CamP - Top).GetSafeNormal();
+					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 1.4f) * FaceZ(Tv).Quaternion(), Top, FVector(0.95f + 0.8f * (1.f - In))), A1(CSeal, 1.f), 14.f, 0.f, 0.95f * In, 0.f);
+					X2Draw(GK(P, 7), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, -Tw * 2.0f) * FaceZ(Tv).Quaternion(), Top + Tv * 10.f, FVector(0.62f + 0.5f * (1.f - In))), A1(CSeal, 0.9f), 10.f, 0.f, 0.80f * In, 0.f);
 					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSeal, 0.f, 3.f, 0.55f * In, 0.f);
 					if (Every(G.FxNext[4], 0.35f)) { XGearCCFx2::GapFx(W, TEXT("SealMote"), Top, GDown, true); }
 					++NGap[13];
@@ -801,7 +804,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (LockEnd > NowS + 0.05f && LockEnd - GapLockPrev > 0.5f) { XGearCCFx2::GapFx(W, TEXT("CloakBreak"), Mp + FVector(0.f, 0.f, 40.f), GUp, true); }
 			if (Rem > 0.f)
 			{
-				X2DrawSM(GK(Me, 67), Me->Body->GetStaticMesh(), TEXT("HullFx_N"), Me->Body->GetComponentTransform(), CSeal, 0.f, 4.f, 0.25f + 0.65f * Rem, 0.f);
+				X2DrawSM(GK(Me, 67), Me->Body->GetStaticMesh(), TEXT("HullFx_N"), Me->Body->GetComponentTransform(), CSeal, 0.f, 4.f, 0.18f + 0.50f * Rem, 0.f);   // 自機 = 追いカメラの近く = 弱く
 				X2Draw(GK(Me, 68), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 70.f, 0.f), MFeet, FVector(0.7f + 1.1f * Rem)), A1(CSeal, 1.f), 10.f, 0.6f, 0.85f, 0.f);
 				++NGap[36];
 			}
