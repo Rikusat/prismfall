@@ -840,14 +840,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 						for (int32 sd = 0; sd < 2; ++sd)
 						{
 							const FVector Sv = CamRt2 * (sd == 0 ? -1.f : 1.f);
-							const FVector Mid = FMath::Lerp(Dp, Hc, 0.40f) + Sv * (Rt * 0.75f + 45.f + 40.f * (1.f - Grip));
+							const FVector Elb = FMath::Lerp(Dp, Hc, 0.40f) + Sv * (Rt * 0.75f + 45.f + 40.f * (1.f - Grip));
 							const FVector Hand = Hc + Sv * (Rt * 0.55f) + FVector(0.f, 0.f, 5.f);
-							Strip(GK(D, 56 + sd * 2), Dp, Mid, A1(Tc, 1.f), 16.f, 2.f, 1.f);
-							Strip(GK(D, 57 + sd * 2), Mid, Hand, A1(Tc, 1.f), 16.f, 2.f, 1.f);
+							Strip(GK(D, 56 + sd * 2), Dp, Elb, A1(Tc, 1.f), 16.f, 2.f, 1.f);
+							Strip(GK(D, 57 + sd * 2), Elb, Hand, A1(Tc, 1.f), 16.f, 2.f, 1.f);
 							const FVector Tv = (CamP - Hand).GetSafeNormal();
 							X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 4.f) * FaceZ(Tv).Quaternion(), Hand + Tv * 25.f, FVector(0.24f + 0.08f * (1.f - Bu))), Tc, 6.f, 2.f, 0.95f, 0.f);
-							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Mid, GEi(Bu * 2.f)) : FMath::Lerp(Mid, Hand, GEi(Bu * 2.f - 1.f));
-							X2Draw(GK(D, 62 + sd), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(((Bu < 0.5f) ? (Mid - Dp) : (Hand - Mid)).Rotation(), Pk, FVector(0.34f, 0.40f, 0.40f)), A1(Tc, 1.f));
+							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Elb, GEi(Bu * 2.f)) : FMath::Lerp(Elb, Hand, GEi(Bu * 2.f - 1.f));
+							X2Draw(GK(D, 62 + sd), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(((Bu < 0.5f) ? (Elb - Dp) : (Hand - Elb)).Rotation(), Pk, FVector(0.34f, 0.40f, 0.40f)), A1(Tc, 1.f));
 						}
 						X2DrawSM(GK(D, 52), Tg->Body->GetStaticMesh(), TEXT("HullFx_N"), Tg->Body->GetComponentTransform(), Tc, 0.f, 6.f, 0.60f + 0.25f * FMath::Sin(Tw * 12.f), 0.f);
 						if (Every(Dg->BiteNext, 0.20f)) { XGearCCFx2::GapFx(W, TEXT("DroneBite"), Hc + CamRt2 * (Rt * 0.55f * ((GapRng.FRand() > 0.5f) ? 1.f : -1.f)), (Dp - Hc).Rotation(), bAllyD); }
