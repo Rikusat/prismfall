@@ -93,6 +93,21 @@ def main():
             nf = max(abs(float(lum(rgb(V[nm][0], k))[msk].mean() - lum(rgb(V[nm][1], k))[msk].mean())) for k in K)
             out["ring"]["%s %s" % (nm, rn)] = pk + [nf]
             print("   %-4s − %-6s 輪 %-7s px: 山 %+.1f / %+.1f ｜ 雑音の床 %.1f" % (nm, o, rn, pk[0], pk[1], nf))
+    # 参考（撮る前には無かった数え方・決めには使わない = controls.md §5-6）: 赤み = 当たる前に赤かった画素のうち「赤 − 緑青の大きい方 ≥ 40」（桃色も赤）/ 形の残り = 箱の明るさの、当たる前との相関
+    def hue(x):
+        return (x[..., 0] - np.maximum(x[..., 1], x[..., 2])) >= 40
+    def ncc(p, q):
+        p = p - p.mean(); q = q - q.mean()
+        return float((p * q).sum() / np.sqrt((p * p).sum() * (q * q).sum() + 1e-9))
+    print("参考（決めには使わない）= 赤み %%（桃色も赤）・形の残り（相関）k%02d〜k%02d" % (a.hitk, a.hitk + 4))
+    out["hue"], out["ncc"] = {}, {}
+    for nm, bs in V.items():
+        for j, b in enumerate(bs):
+            ref = rgb(b, a.ref)[y0:y1, x0:x1]; m0 = red(ref)
+            hv = [100.0 * (hue(rgb(b, k)[y0:y1, x0:x1]) & m0).sum() / max(int(m0.sum()), 1) for k in K[:5]]
+            nv = [ncc(lum(rgb(b, k)[y0:y1, x0:x1]), lum(ref)) for k in K[:5]]
+            out["hue"]["%s %d" % (nm, j + 1)] = hv; out["ncc"]["%s %d" % (nm, j + 1)] = nv
+            print("   %-6s %d 周目: 赤み %s ｜ 形 %s" % (nm, j + 1, " ".join("%3.0f" % v for v in hv), " ".join("%.2f" % v for v in nv)))
     json.dump(out, open(os.path.join(a.d, "z_shield.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
 
