@@ -737,13 +737,13 @@ v119 で実際に踏んだ。→ **`XG_REIMPORT_KEYS=GEAR_08,GEAR_09`** で対�
 | ツール | **`tools/asset_ledger.py`** |
 | 記録内容 | `bytes` / `sha256` / `head_sha256`・`tail_sha256`（先頭・末尾 1 MiB）/ `class`（build・archive）/ `recover`（復旧系統）/ `from`（どの raw から作ったか = manifest の `ai_source_file` を自動 join） |
 | 走査範囲 | 🔴 **`assets/` 全体**（追跡外 かつ 1 MiB 以上）。**根を列挙する方式にしない** — 新しい種別（**音資産・柱の変種・KEEPER/LANCER のモーション**）を別フォルダに置いた瞬間に台帳から漏れるため。分類が当たらないものは `recover: "unknown"` として**必ず載せ、⚠ で分類の追加を促す**（黙って既定の復旧手順を当てない） |
-| 走査から外す | `*.blend` / `*.blend1`（プレビュー用一時シーン = 出荷物ではない・実測 2.6 GB）/ `__pycache__` / `*.pyc` / `*.tmp` |
+| 走査から外す | `*.blend` / `*.blend1`（プレビュー用一時シーン = 出荷物ではない・実測 2.6 GB）/ `__pycache__` / `*.pyc` / `*.tmp` / 🔴 **`assets/audio/`**（Ric 2026-12-06 = docs/78 §5z-13 判定 4。ゲームに取り込む WAV は音の表 `data/audio/cc_sfx_manifest*.json` の突き合わせ〔`xgear_ready` の音の段・欠けたら止まる〕が別に守る。ほかは書き出しの控え・作業の出力・候補・聴く用 = 設計と道具から同じ物が出る中間物。台帳に載せていた 175 行は、音のキャッシュが無い機械で起動のたびに ⚠ を出した〔cache2 が無い = ⚠ 73〕→ 外した後 ⚠ 0）|
 
 ```
 py -3 tools/asset_ledger.py --update    台帳を作り直す（全 sha256 / 30 秒）
 py -3 tools/asset_ledger.py --check     突合（bytes + 先頭/末尾 1MiB / **1.3 秒**）
 py -3 tools/asset_ledger.py --check --deep   全 sha256 で突合
-py -3 tools/asset_ledger.py --selftest  陰性対照 8 本
+py -3 tools/asset_ledger.py --selftest  陰性対照 10 本（⑨ 音の置き場は拾わない / ⑩ ほかの置き場は拾う = 2026-12-06）
 ```
 
 **head+tail にした理由は速度だけではない**: glb は**先頭が JSON チャンク（conform が触るのはここ）**・
