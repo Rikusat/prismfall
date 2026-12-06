@@ -211,6 +211,19 @@ void AXGearCCCombatView::TickGap(float Dt)
 			Pv = Cu;
 		}
 	};
+	// 鎖 = A → B に密な結晶の節 N 個（向きは鎖に沿う）+ 間を通る細い光の帯（明るい背景でも節の濃い色で読める）。鍵 = Key + 0〜N（帯 = Key + N）
+	auto Chain = [&](uint64 Key, const FVector& A, const FVector& B, int32 N, float Size, const FLinearColor& C, float Al)
+	{
+		const FVector D = B - A;
+		if (D.SizeSquared() < 25.f) { return; }
+		const FRotator Rd = D.Rotation();
+		for (int32 k = 0; k < N; ++k)
+		{
+			const float U = (float(k) + 0.5f) / float(N);
+			X2Draw(Key + uint64(k), (k & 1) ? TEXT("Crystal_1") : TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(Rd.Pitch, Rd.Yaw, float(k) * 45.f), A + D * U, FVector(0.42f, 0.55f, 0.55f) * Size), A1(C, Al));
+		}
+		Strip(Key + uint64(N), A, B, A1(C, 0.8f * Al), 6.f * Size, 2.f, 1.f, 0.85f);
+	};
 	// 弾ける輪（Nrm = 0 ならカメラへ向く）: R0 → R1 m を Dur 秒で（減速して広がり、加速して消える）
 	auto Burst = [&](const FVector& At, const FVector& Nrm, float R0, float R1, float Dur, const FLinearColor& C)
 	{
@@ -365,7 +378,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Stk = Feet + Dv * Rs + FVector(0.f, 0.f, 8.f);
 						const FVector Hk = Pos + Dv * (Rh * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.3f);
 						X2Draw(GK(P, 104 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform((Hk - Stk).Rotation(), Stk, FVector(0.75f, 0.70f, 0.70f) * (Sz * (0.4f + 0.6f * In))), A1(CSeal, 1.f));
-						Strip(GK(P, 124 + k), Stk, Hk, A1(CSeal, 0.95f * In), 9.f * Sz, 2.f, 1.f, 0.85f);
+						Chain(GK(P, 130 + k * 4), Stk, Hk, 3, Sz, CSeal, In);   // r2 の下見: 光る帯は明るい背景で淡く溶けた = 結晶の節の鎖
 					}
 					if (Every(G.FxNext[4], 0.35f)) { XGearCCFx2::GapFx(W, TEXT("SealMote"), Top, GDown, true); }
 					if (NGap[13] == 0 || (NGap[13] % 30) == 0)
@@ -855,8 +868,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const FVector Sv = CamRt2 * (sd == 0 ? -1.f : 1.f);
 							const FVector Elb = FMath::Lerp(Dp, Hc, 0.40f) + Sv * (Rt * 0.75f + 45.f + 40.f * (1.f - Grip));
 							const FVector Hand = Hc + Sv * (Rt * 0.55f) + FVector(0.f, 0.f, 5.f);
-							DrawX2Beam(GK(D, 56 + sd * 2), Dp, Elb, A1(Tc, 1.f), 34.f, 1.f, 1.f, 0.f, 0.5f);   // r2 の下見: 帯（18 cm）は白い結晶の壁に溶けた = 稲妻の帯
-							DrawX2Beam(GK(D, 57 + sd * 2), Elb, Hand, A1(Tc, 1.f), 34.f, 1.f, 1.f, 0.f, 0.5f);
+							// r2 の下見: 帯・稲妻の帯は白い結晶の壁に溶けた = 結晶の節の鎖（ドローン → 肘 → 船体の脇）
+							const float Szd = FMath::Clamp(float(FVector::Dist(CamP, Hc)) / 800.f, 1.f, 2.4f);
+							Chain(GK(D, 64 + sd * 8), Dp, Elb, 3, Szd, Tc, 1.f);
+							Chain(GK(D, 68 + sd * 8), Elb, Hand, 2, Szd, Tc, 1.f);
 							const FVector Tv = (CamP - Hand).GetSafeNormal();
 							X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 4.f) * FaceZ(Tv).Quaternion(), Hand + Tv * 25.f, FVector(0.24f + 0.08f * (1.f - Bu))), Tc, 6.f, 2.f, 0.95f, 0.f);
 							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Elb, GEi(Bu * 2.f)) : FMath::Lerp(Elb, Hand, GEi(Bu * 2.f - 1.f));
