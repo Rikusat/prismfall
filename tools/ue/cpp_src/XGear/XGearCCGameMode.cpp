@@ -1709,6 +1709,16 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 		return;
 	}
+	if (What.StartsWith(TEXT("key:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: key:<q|e|f|alt>:<秒> = 自機の入力の欄を押すだけ（skill: と違い、置き直さない・再使用と EN を満たさない）= me: で置いた所のまま技を使う
+		TArray<FString> Fk;
+		What.ParseIntoArray(Fk, TEXT(":"), true);
+		const FString Kk = Fk.IsValidIndex(1) ? Fk[1].ToLower() : FString(TEXT("alt"));
+		Me->RigSkillMask = (Kk == TEXT("q")) ? 1 : (Kk == TEXT("e")) ? 2 : (Kk == TEXT("f")) ? 4 : 8;
+		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fk.IsValidIndex(2) ? FCString::Atof(*Fk[2]) : 0.30f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ key: 鍵 %s・%.2f 秒 押す（置き直さない）"), *Kk, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
+	}
 	if (What.StartsWith(TEXT("flyen:")) && Me->Move)
 	{
 		// 技の抜けを埋める回（撮るリグ）: 自機の飛行の EN を置く（EN が切れて着地を指す 5 秒 = G31 の状態を作る。規則の数は変えない）
