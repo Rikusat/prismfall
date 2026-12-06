@@ -792,14 +792,24 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (Me->RoleIdx == 3 && Me->Move && Me->Move->bFlying && Me->Move->FlyGraceT > 0.f && !Me->Move->bAutoLand)
 		{
 			const float Rem = FMath::Clamp(Me->Move->FlyGraceT / Skill::FlyGraceSec, 0.f, 1.f);
-			X2Draw(GK(Me, 64), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 60.f, 0.f), Mp - FVector(0.f, 0.f, 20.f), FVector(0.8f + 1.6f * Rem)), A1(CStun, 1.f), 12.f, -1.5f, 0.85f, 1.f);
+			// 🔴 g1 B5: 半径 2.4 m の輪は翼（±3 m）に隠れた = 翼の外から縮む輪（残りの秒）
+			X2Draw(GK(Me, 64), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 60.f, 0.f), Mp - FVector(0.f, 0.f, 30.f), FVector(3.2f + 2.6f * Rem)), A1(CStun, 1.f), 16.f, -1.5f, 0.9f, 1.f);
+			// 照準の先の床 = 降りられる所は琥珀・降りられない所（遠い・壁・床が無い）は灰（規則の点 = FlyDesignate・見えだけで決めない）
 			FVector2D Pt;
-			if (Me->Move->FlyDesignate(Mp, Pt))
+			const bool bOk = Me->Move->FlyDesignate(Mp, Pt);
+			FVector Lc = FVector::ZeroVector; bool bHave = false;
+			if (bOk) { float Fz = 0.f; FloorZ(FVector(Pt.X, Pt.Y, Mp.Z), 6000.f, Fz); Lc = FVector(Pt.X, Pt.Y, Fz + 6.f); bHave = true; }
+			else
 			{
-				float Fz = 0.f; FloorZ(FVector(Pt.X, Pt.Y, Mp.Z), 6000.f, Fz);
-				const FVector Lc(Pt.X, Pt.Y, Fz + 6.f);
-				X2Draw(GK(Me, 65), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, -Tw * 40.f, 0.f), Lc, FVector(2.2f + 0.2f * FMath::Sin(Tw * 9.f))), A1(CStun, 1.f), 16.f, -1.6f, 0.9f, 1.f);
-				X2Draw(GK(Me, 66), TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Lc, FVector(0.35f, 0.35f, 3.0f)), A1(CStun, 1.f), 6.f, 2.4f, 0.55f, 0.f);
+				FHitResult Ha;
+				const FVector Eye = Mp + FVector(0.f, 0.f, 30.f), Ad = FRotator(Me->Move->FirePitchDeg, Me->Move->FireYawDeg, 0.f).Vector();
+				if (W->LineTraceSingleByObjectType(Ha, Eye, Eye + Ad * 8000.f, ObjS, QS)) { Lc = FVector(Ha.ImpactPoint) + FVector(0.f, 0.f, 6.f); bHave = true; }
+			}
+			if (bHave)
+			{
+				const FLinearColor Cc = bOk ? A1(CStun, 1.f) : FLinearColor(0.62f, 0.60f, 0.58f, 0.8f);
+				X2Draw(GK(Me, 65), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, -Tw * 40.f, 0.f), Lc, FVector(2.2f + 0.2f * FMath::Sin(Tw * 9.f))), Cc, 16.f, -1.6f, bOk ? 0.95f : 0.6f, 1.f);
+				if (bOk) { X2Draw(GK(Me, 66), TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Lc, FVector(0.35f, 0.35f, 3.0f)), Cc, 6.f, 2.4f, 0.6f, 0.f); }
 			}
 			++NGap[31];
 		}
