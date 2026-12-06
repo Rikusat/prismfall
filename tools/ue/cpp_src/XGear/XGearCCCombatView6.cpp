@@ -372,10 +372,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 				++NGap[16];
 			}
 			// 押された筋（技の当たりの後 0.45 秒・押された向き = 位置の差）
-			if (Tw - G.StreakT < 0.45f && bVis && FVector::DistSquared2D(Pos, G.StreakFrom) > FMath::Square(80.f))
+			if (Tw - G.StreakT < 0.45f && bVis && !bOwn && FVector::DistSquared2D(Pos, G.StreakFrom) > FMath::Square(80.f))   // 🔴 g1: 自機の筋は追いカメラの前を横切る太い帯に写った = 自機には描かない
 			{
 				const FVector Bk = G.StreakFrom;
-				DrawX2Beam(GK(P, 17), FVector(Bk.X, Bk.Y, Pos.Z + 30.f), Pos + FVector(0.f, 0.f, 30.f), A1(FLinearColor(1.f, 0.92f, 0.82f, 1.f), 0.55f * (1.f - GEi((Tw - G.StreakT) / 0.45f))), 70.f, 0.f, 0.5f, 0.f);
+				DrawX2Beam(GK(P, 17), FVector(Bk.X, Bk.Y, Pos.Z + 30.f), Pos + FVector(0.f, 0.f, 30.f), A1(FLinearColor(1.f, 0.92f, 0.82f, 1.f), 0.55f * (1.f - GEi((Tw - G.StreakT) / 0.45f))), 40.f, 0.f, 0.5f, 0.f);
 			}
 			// ---- G30 飛んでいる間 = 機体の下へ吹く光の柱 + 下へ滑る輪 + 真下の床の影の輪（高さが読める）+ 低い時に床の塵 ----
 			const bool bFly = (P->RoleIdx == 3) && ((P->Move && P->Move->bFlying) || (HeightM > 2.6f && G.bFloor));
@@ -747,14 +747,15 @@ void AXGearCCCombatView::TickGap(float Dt)
 		{
 			const float Rem = (GapBreakUntil - Tw) / Skill::BreakBuffSec;
 			const float In = GEo((Skill::BreakBuffSec - (GapBreakUntil - Tw)) / 0.30f);
-			const FVector Ad = CamR.Vector();
-			const FVector Mz = Me->MuzzleWorld(Ad) + Ad * 40.f;
-			X2Draw(GK(Me, 60), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(FQuat(Ad, Tw * 2.5f) * FaceZ(Ad).Quaternion()), Mz, FVector((0.30f + 0.32f * Rem) * (1.6f - 0.6f * In))), A1(CBreak, 1.f), 8.f, 0.f, 0.9f * In * FMath::Min(1.f, Rem * 8.f), 0.f);
+			// 🔴 g1: 照準の向きの前へ置くと追いカメラから照準の周りに浮いて見えた = 機体の前（砲身の先）に、機体の向きへ
+			const FVector Ad = Me->GetActorForwardVector();
+			const FVector Mz = Mp + Ad * ((Me->Move ? Me->Move->PushRCm : 150.f) * 0.95f) + FVector(0.f, 0.f, 18.f);
+			X2Draw(GK(Me, 60), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(FQuat(Ad, Tw * 2.5f) * FaceZ(Ad).Quaternion()), Mz, FVector((0.26f + 0.18f * Rem) * (1.6f - 0.6f * In))), A1(CBreak, 1.f), 8.f, 0.f, 1.0f * In * FMath::Min(1.f, Rem * 8.f), 0.f);
 			const FVector Ax = FaceZ(Ad).Quaternion().GetAxisX(), Ay = FaceZ(Ad).Quaternion().GetAxisY();
 			for (int32 k = 0; k < 3; ++k)
 			{
 				const float An = Tw * 4.f + float(k) * 2.094f;
-				const FVector Cp = Mz + (Ax * FMath::Cos(An) + Ay * FMath::Sin(An)) * (26.f + 18.f * Rem);
+				const FVector Cp = Mz + (Ax * FMath::Cos(An) + Ay * FMath::Sin(An)) * (40.f + 14.f * Rem);
 				X2Draw(GK(Me, 61 + k), TEXT("Crystal_0"), TEXT("CrystalS_N"), FTransform(FRotator(An * 57.3f, An * 30.f, 0.f), Cp, FVector(0.22f)), A1(CBreak, 0.9f * In));
 			}
 		}
@@ -762,8 +763,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (Me->RoleIdx == 0)
 		{
 			const float Sv = Me->ScopeVis;
-			if (Sv > 0.05f && GapScopePrev <= 0.05f) { FGapFx Fx; Fx.Kind = GxScopeIn; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.18f; Fx.Col = Mc; AddFx(Fx); ++NGap[19]; }
-			if (Sv <= 0.05f && GapScopePrev > 0.05f) { FGapFx Fx; Fx.Kind = GxScopeOut; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.14f; Fx.Col = Mc; AddFx(Fx); }
+			// 🔴 g1: 0.05 で始めると主観の画が出そろう前（約 0.1 秒）に薄れていた = 構えの見えが半分を越えてから
+			if (Sv > 0.5f && GapScopePrev <= 0.5f) { FGapFx Fx; Fx.Kind = GxScopeIn; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.26f; Fx.Col = Mc; AddFx(Fx); ++NGap[19]; }
+			if (Sv <= 0.5f && GapScopePrev > 0.5f) { FGapFx Fx; Fx.Kind = GxScopeOut; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.16f; Fx.Col = Mc; AddFx(Fx); }
 			GapScopePrev = Sv;
 		}
 		// G31 オペレーター 着地を指す 5 秒 = 照準の先の着地の候補に琥珀の輪 + 自機の周りの縮む輪（残りの秒）
@@ -965,7 +967,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Dv = CamRt * FMath::Cos(An) + CamUp * FMath::Sin(An);
 						const float R0 = Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(27.f, 14.f, GEo(K))));
 						const float Ln = Dc * FMath::Tan(FMath::DegreesToRadians(5.f)) * (1.f - 0.4f * K);
-						DrawX2Beam(F.Key + k, Cc + Dv * R0, Cc + Dv * (R0 + Ln), A1(F.Col, 0.85f * (1.f - GEi(K))), 1.6f, 0.f, 1.f, 0.f);
+						DrawX2Beam(F.Key + k, Cc + Dv * R0, Cc + Dv * (R0 + Ln), A1(F.Col, 0.95f * (1.f - GEi(K))), 3.2f, 0.f, 1.f, 0.f);
 					}
 				}
 				else { X2Draw(F.Key, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FaceZ(-CamF), Cc, FVector(Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(13.f, 26.f, GEo(K)))) / 100.f)), F.Col, 16.f, 0.f, 0.7f * (1.f - GEi(K)), 0.f); }
