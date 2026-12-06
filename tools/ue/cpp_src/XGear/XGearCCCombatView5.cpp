@@ -341,7 +341,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			// 追い風の道: 床に寝る帯（進む向きへ山形が流れる・両端の線）。効き始める前は薄く・遅く
 			const bool bLive = NowS >= Fd.StartTime;
 			const float Lr = Fd.Len * 100.f;
-			X2Draw(K0 | 1, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Tc, Lr, bLive ? 1.4f : 0.3f, (bLive ? 1.f : 0.45f * (XGearCCFx2::Gap(W) ? FMath::Clamp((Tw - Sn->T0) / 0.25f, 0.f, 1.f) : 1.f)) * OutK, 0.f);   // G2: 効き始める前は描かれていく（光の頭 = XGearCCCombatView6.cpp）
+			X2Draw(K0 | 1, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Tc, Lr, bLive ? 1.4f : 0.3f, (bLive ? 1.f : 0.45f * (XGearCCFx2::Gap(W) ? FMath::Clamp((Tw - Sn->T0) / 0.25f, 0.f, 1.f) : 1.f)) * OutK * ((KindMask != 0xFFFFFFFFu) ? 1.6f : 1.f), 0.f);   // 技の抜けを埋める回 G3: 既定では濃く（明るい床で淡かった）   // G2: 効き始める前は描かれていく（光の頭 = XGearCCCombatView6.cpp）
 			break;
 		}
 		default: break;

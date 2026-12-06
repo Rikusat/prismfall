@@ -345,7 +345,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (bGone) { continue; }
 			// ---- G16 突進の間（0.35 秒）= 機体の残像（0.06 秒ごと・冷めて縮む）+ 床を擦る火花 + 床の短い筋。自分の突進は残像を出さない（追いカメラと機体の間に重なる）----
 			const float Spd = float(G.Vel.Size2D()) / 100.f;
-			if (P->RoleIdx == 0 && Spd > 45.f && Spd < 110.f && Tw - G.DashT > 0.6f)
+			if (G.LastT == Tw) { G.FastN = (Spd > 45.f && Spd < 110.f) ? G.FastN + 1 : 0; }   // 窓ごとに数える（🔴 g1 B2: 置き直し = 1 窓だけ速い = 突進と読み違えた）
+			if (P->RoleIdx == 0 && G.FastN >= 2 && Tw - G.DashT > 0.6f)
 			{
 				if (bVis) { G.DashT = Tw; G.DashFrom = Pos - G.Vel.GetSafeNormal2D() * 300.f; G.DashHit.Reset(); G.GhostNext = Tw; }
 			}
@@ -442,7 +443,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					// G2 溜め = 始まりの端から先へ走る光の頭（減速）
 					const float K = GEo((Tw - R.SeenT) / FMath::Max(Alt::RoadDelaySec, 0.05f));
-					X2Draw(GK(this, 0x100 | (Fk & 0xFF)), TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw + 90.f, 0.f), S0 + Dw * (Lr * K) - Pw * Hw, FVector(Hw * 2.f / 100.f, 0.9f, 1.f)), Tc, Hw * 2.f, 3.f, 1.f, 0.f);
+					Strip(GK(this, 0x100 | (Fk & 0xFF)), S0 + Dw * (Lr * K) - Pw * Hw + FVector(0.f, 0.f, 8.f), S0 + Dw * (Lr * K) + Pw * Hw + FVector(0.f, 0.f, 8.f), A1(Tc, 1.f - 0.3f * K), 46.f, 0.f, 1.f);   // 🔴 g1 B2: Road_N の帯は淡かった = 明るい帯の頭
+					Strip(GK(this, 0x200 | (Fk & 0xFF)), S0 + Dw * (Lr * K * 0.82f) - Pw * Hw + FVector(0.f, 0.f, 6.f), S0 + Dw * (Lr * K * 0.82f) + Pw * Hw + FVector(0.f, 0.f, 6.f), A1(Tc, 0.45f * (1.f - K)), 24.f, 0.f, 0.6f);
 					++NGap[2];
 				}
 				else if (NowS < Fd.EndTime)
@@ -470,7 +472,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Rt(-Mv.Y, Mv.X, 0.f);
 						if (P->Team == Fd.Team)
 						{
-							for (int32 s = -1; s <= 1; s += 2) { DrawX2Beam(GK(P, 30 + (s > 0 ? 1 : 0)), Pp + Rt * (95.f * float(s)) - Mv * 260.f + FVector(0.f, 0.f, 10.f), Pp + Rt * (80.f * float(s)) + Mv * 60.f + FVector(0.f, 0.f, 20.f), A1(Tc, 0.75f), 20.f, 0.f, 0.8f, 0.f); }
+							for (int32 s = -1; s <= 1; s += 2) { DrawX2Beam(GK(P, 30 + (s > 0 ? 1 : 0)), Pp + Rt * (95.f * float(s)) - Mv * 260.f + FVector(0.f, 0.f, 10.f), Pp + Rt * (80.f * float(s)) + Mv * 60.f + FVector(0.f, 0.f, 20.f), A1(Tc, 0.85f), 20.f, 0.f, 0.8f, 0.f, 0.6f); }
 							if (Every(Gp.FxNext[10], 0.14f)) { XGearCCFx2::GapFx(W, TEXT("RoadGlint"), Pp - Mv * 180.f + FVector(0.f, 0.f, 20.f), GUp, Fd.Team == Lt); }
 						}
 						else
@@ -860,7 +862,20 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const AXGearCCPawn* Q = Mk.Target;
 			if (!Q || Mk.TargetHP < 0 || Q->bDead || !Q->Body || !Q->Body->GetStaticMesh() || NowS >= Mk.EndTime) { continue; }
 			const float Rem = FMath::Clamp((Mk.EndTime - NowS) / 0.4f, 0.f, 1.f);
-			X2DrawSM(GK(Q, 70), Q->Body->GetStaticMesh(), TEXT("Xray_N"), Q->Body->GetComponentTransform(), A1(XGearCCCfg::TeamColor(Q->Team, Lt), 1.f), 0.f, 0.f, 0.85f * Rem, 0.f);
+			FGapPawn* Gq = GapP.Find(Q);
+			if (!Gq) { continue; }
+			if (Tw >= Gq->LosNext)
+			{
+				// 🔴 g1 B2: 見えている相手に掛けると赤が桃白にかすんだ = 見通しが無い時だけ（印の有る無しを見ない = FoeSeen の見通しの部分と同じ 3 点）
+				Gq->LosNext = Tw + 0.15f;
+				FHitResult Hl;
+				const float TopZ = Q->Hull ? FMath::Max(4.f, float(Q->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
+				Gq->bLos = false;
+				for (const float Zo : { 60.f, 0.f, TopZ }) { if (!W->LineTraceSingleByObjectType(Hl, CamP, Q->GetActorLocation() + FVector(0.f, 0.f, Zo), ObjS, QS)) { Gq->bLos = true; break; } }
+			}
+			Gq->XrayK = FMath::Clamp(Gq->XrayK + (Gq->bLos ? -Dt : Dt) / 0.2f, 0.f, 1.f);
+			if (Gq->XrayK <= 0.01f) { continue; }
+			X2DrawSM(GK(Q, 70), Q->Body->GetStaticMesh(), TEXT("Xray_N"), Q->Body->GetComponentTransform(), A1(XGearCCCfg::TeamColor(Q->Team, Lt), 1.f), 0.f, 0.f, 0.85f * Rem * GEo(Gq->XrayK), 0.f);
 			++NGap[33];
 		}
 	}
@@ -963,7 +978,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			case GxTick:
 			{
 				// スキャンの印の点 = 敵の位置に縦の細い線（減速して伸びる）+ 小さい輪
-				X2Draw(F.Key, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, F.A - FVector(0.f, 0.f, 40.f), FVector(0.22f, 0.22f, 3.2f * GEo(K / 0.3f))), F.Col, 6.f, 3.f, 0.9f * (1.f - GEi(K)), 0.f);
+				X2Draw(F.Key, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, F.A - FVector(0.f, 0.f, 40.f), FVector(0.38f, 0.38f, 4.2f * GEo(K / 0.3f))), F.Col, 6.f, 3.f, 1.0f * (1.f - GEi(K)), 0.f);
 				X2Draw(F.Key + 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, F.A - FVector(0.f, 0.f, 30.f), FVector(0.6f + 1.6f * GEo(K))), F.Col, 8.f, 0.f, 0.85f * (1.f - GEi(K)), 0.f);
 				break;
 			}

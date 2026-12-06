@@ -201,6 +201,8 @@ private:
 		float FxNext[12] = { 0.f };
 		float FloorZ = 0.f, FloorNext = 0.f; bool bFloor = false;
 		float StreakT = -9.f; FVector StreakFrom = FVector::ZeroVector;
+		int32 FastN = 0;                                   // 速い窓が続いた数（突進 = 2 つ以上）
+		float LosNext = 0.f, XrayK = 0.f; bool bLos = true;   // 壁越しの輪郭: 見通し（印を見ない）・出入りの濃さ
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）

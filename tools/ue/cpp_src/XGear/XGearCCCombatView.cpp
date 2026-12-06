@@ -929,6 +929,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FLinearColor Tq(Tc.R, Tc.G, Tc.B, 1.f);
 					X2Draw(Kq | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f)), Tq, 72.f, 2.5f, 1.f - K * K, 1.f);
 					X2Draw(Kq | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr * 0.72f, 40.f) / 100.f)), Tq, 48.f, 0.f, 0.6f * FMath::Square(1.f - K), 0.f);
+					if (bGapX2 && !bX2Sk)
+					{
+						// 技の抜けを埋める回 G4: 低い追いカメラからは床の輪が地平の線 1 本にしかならず、前の白い線より淡かった = 波の前に立つ低い光の幕（減速して広がり、低くなって消える）
+						const float Hm = 1.6f * (1.f - K) * (1.f - K);
+						if (Hm > 0.05f) { X2Draw(Kq | 3, TEXT("Tube"), TEXT("Curtain_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f, FMath::Max(Rr, 60.f) / 100.f, Hm)), Tq, float(FMath::Max(12, FMath::RoundToInt(6.2832f * FMath::Max(Rr, 60.f) / 100.f / 2.4f))), 1.6f, 0.95f * (1.f - K), 1.f); }
+					}
 					continue;
 				}
 				FLinearColor Cr = FLinearColor(Tc.R * 0.5f + 0.5f, Tc.G * 0.5f + 0.5f, Tc.B * 0.5f + 0.5f, 1.f) * (7.f * (1.f - K));
