@@ -75,6 +75,12 @@ for _k in list(LOOKS):
     LOOKS[_k] += "|xgear.CCFxRipple 1"
 for _n, _b in (("rp4", "m4"), ("rp3", "s3")):
     LOOKS[_n + "a"] = LOOKS[_b]; LOOKS[_n + "c"] = LOOKS[_b]; LOOKS[_n + "b"] = LOOKS[_b].replace("xgear.CCFxRipple 1", "xgear.CCFxRipple 0")
+# 技の抜けを埋める回（Ric 2026-12-06）: 口 xgear.CCFxGap（既定 1）。リグの口は残る = どの版にも書く。前の回までの版（s3・m4〜m6 ほか）= 0 = 前の見えのまま
+for _k in list(LOOKS):
+    LOOKS[_k] += "|xgear.CCFxGap %d" % (1 if _k == "def3" else 0)
+LOOKS["gap1"] = LOOKS["def3"]                                                   # 後 = 今の既定
+LOOKS["gap0"] = LOOKS["def3"].replace("xgear.CCFxGap 1", "xgear.CCFxGap 0")    # 前 = 一覧の時の見え（同じ既定で口だけ 0）
+LOOKS["gapneg"] = LOOKS["def3"].replace("xgear.CCFxNeg 0", "xgear.CCFxNeg 1").replace("xgear.CCFeel 63", "xgear.CCFeel 0")   # 崩した版（批評の陰性対照）
 
 SETS = {
     # 技術の下見: 面に沿う板 2 通り・カメラへ向く板と塵・速度に沿う板（年齢 0.3 / 1.2 秒 = 0.25）
@@ -208,6 +214,40 @@ SETS["shx"] = [("x%d%d" % (_r, _m), "xgear.CCFxRipple %d|xgear.CCFxShieldHit %d|
                for (_r, _m) in ((0, 0), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (0, 1))]
 # 揺れと撃つ向き（基準 M8）: 自機は実の入力の道で撃ち続ける（xgear.CCFeelRigFire 1。🔴 --force-attack は PRISMFALL の口 = CC では撃たない）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
 SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|xgear.CCFeelRigFire 1|" % _v + D + "foefire:1:me", 0.03, "", 8, 9, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0", "1", "0"))]   # 1 場面 = 約 0.7 秒（揺れは 0.4 秒で終わる）
+# 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の G1〜G36）: 前 = 見え "gap0"（xgear.CCFxGap 0）/ 後 = "gap1"（1）を同じランで。
+#   場面の名前 = g<番号>（その場面で主に見る件）。--fixed 30 で撮る（1 コマ = 33 ms・刻みおき = gap + 1 コマ）。after:<秒>:<命令> = 撮るリグの遅らせた命令
+_RD = D + "foe:12:0|" + D + "ally:7:1"   # 道の上に相手（12 m）と味方（7 m）
+SETS["gapA"] = [("g07", D + "skill:e:0|" + D + "fire:0:foe:1.4", 0.50, "", 6, 5, "90", 9),            # G7 破甲（相手）+ G17 自分の窓
+                ("g16", D + "foeskill:q:0", 0.03, "", 8, 1, "90", 16),                                 # G16 相手の突進 + G14 自機への技の当たり
+                ("g14", D + "foeskill:f:0", 0.05, "", 8, 2, "90", 16),                                 # G14 味方への衝撃（第三者の画面）+ G18 相手の側の制圧 × 2
+                ("g18", D + "skill:f:0", 0.30, "", 4, 14, "90", 12),                                   # G18 自分の側の制圧 × 2
+                ("g19", D + "skill:alt:0:1.0", 0.03, "", 6, 1, "90", 12),                              # G19 スコープ（構えた瞬間）
+                ("g08", D + "skill:f:1", 0.50, "", 4, 8, "90", 9),                                     # G8 アンカーの中の相手（減速）
+                ("g15", D + "foeskill:e:1|" + D + "fire:0:foe:1.0", 0.45, "", 6, 2, "90", 16),         # G15 相手の天蓋の波紋
+                ("g20", D + "fire:1:floor", 0.10, "", 6, 2, "90", 12),                                 # G20 重砲の爆風の範囲
+                ("g21", D + "skill:q:1", 0.35, "", 6, 3, "90", 9),                                     # G21 進む壁が相手を押す
+                ("g22", D + "skill:q:1|" + D + "after:0.55:breakwall:0|" + D + "after:0.65:breakwall:4", 0.55, "", 8, 2, "90", 14),   # G22 進む間に外の節が落ちる
+                ("g13", D + "skill:e:4", 0.35, "", 5, 8, "90", 9),                                     # G13 封印の間（相手）
+                ("g36", D + "skill:alt:4:2.0|" + D + "foefire:0:me:0.5", 0.45, "", 6, 5, "90", 9)]     # G36 透明になれない 3 秒（自分）
+SETS["gapB"] = [("g01", D + "skill:q:2:1.6", 0.40, "", 5, 8, "90", 12),                                # G1 リペアの帯 + G9 相手の「＋」
+                ("g23", D + "skill:q:2:1.0", 0.98, "", 5, 1, "90", 12),                                # G23 リペアが切れる
+                ("g10", D + "foeskill:e:2:2.6", 0.15, "", 8, 8, "90", 9),                              # G10 スタンの帯（溜め → 麻痺）+ G11 自機の麻痺
+                ("g11", D + "skill:e:2:2.8", 0.85, "", 5, 8, "90", 9),                                 # G11 相手の麻痺
+                ("g24", D + "skill:e:2:2.8", 2.25, "", 8, 2, "90", 9),                                 # G24 麻痺が切れる + G25 免疫の出 + G26 スタンが切れる
+                ("g25", D + "skill:e:2:2.8", 3.60, "", 2, 30, "90", 9),                                # G25 免疫の間
+                ("g27", D + "skill:f:2", 0.40, "", 4, 11, "90", 9),                                    # G27 回復の区画の中の味方
+                ("g02", D + "skill:alt:2", 0.02, _RD, 6, 1, "90", 12),                                 # G2 道が効き始める前
+                ("g03", D + "skill:alt:2", 0.60, _RD, 5, 8, "90", 12),                                 # G3 道が効いている間 + G28 道の上の機体
+                ("g29", D + "skill:alt:2", 5.80, _RD, 6, 2, "90", 12),                                 # G29 道が終わる
+                ("g04", D + "skill:q:3", 0.03, "", 8, 2, "90", 12),                                    # G4 スキャンの輪 + 印の点 + G33 輪郭
+                ("g33", D + "skill:q:3", 0.30, D + "hide:foe", 4, 8, "90", 12),                        # G33 壁越しの輪郭
+                ("g32", D + "skill:q:3", 0.10, D + "foe:150:0", 6, 4, "90", 12),                       # G32 スキャンで敵が 0（自分）
+                ("g05", D + "skill:e:3", 0.05, "", 8, 2, "90", 12),                                    # G5 ドローンが飛ぶ + G34 見つける + G6 張り付く
+                ("g06", D + "skill:e:3", 1.00, "", 4, 5, "90", 12),                                    # G6 張り付いている間
+                ("g35", D + "skill:e:3|" + D + "after:1.6:killfoe", 1.55, "", 5, 2, "90", 12),         # G35 ドローンが消える（相手が倒れた）
+                ("g30", D + "foeskill:alt:3:2.4", 0.60, "", 4, 8, "90", 14),                           # G30 相手が飛んでいる間
+                ("g12", D + "landplan:10", 0.05, "", 6, 5, "90", 12),                                  # G12 着地の予定（味方の器）
+                ("g31", D + "flyen:0", 0.15, D + "skill:alt:3:0.25", 5, 5, "90", 12)]                  # G31 着地を指す 5 秒（自分・飛んだまま EN を切らす）= 最後（飛んだまま次の場面へ行かない）
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]
 # 素材の回・第 2 段と第 3 段の最初の確かめ（m2a = ディフェンダー + スキル / m3a = 場）
 SETS["m2a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx")] + [sc for sc in SETS["sk"] if sc[0] in ("af", "de", "df", "sq", "se", "sf", "sa", "oe", "of")]

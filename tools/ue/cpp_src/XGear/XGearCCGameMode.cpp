@@ -13,6 +13,8 @@
 #include "XGearCCBoardView.h"   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
+#include "TimerManager.h"
+#include "XGearCCTeamState.h"
 #include "XGearCCCombatView.h"   // docs/93 P1: 撮るリグ（見せ弾の口）
 #include "XGearCCWall.h"         // p230: 撮るリグの結晶の壁（名札・味方の影の枚）
 #include "XGearCCPawn.h"
@@ -1693,6 +1695,56 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			Sh->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.05f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 撃つ機体 %s（役 %d）・的 %s（%.0f m）・%.2f 秒 押す"), *What, *Sh->GetName(), Sh->RoleIdx, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f, Sh->RigSkillUntil - GetWorld()->GetTimeSeconds());
 		}
+	}
+	if (What.StartsWith(TEXT("after:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: after:<秒>:<命令> = 秒の後に同じリグの命令を 1 回（壁が進んでいる間に節を割る・ドローンが張り付いた後に倒す など）
+		FString SecS, Cmd;
+		if (What.Mid(6).Split(TEXT(":"), &SecS, &Cmd))
+		{
+			FTimerHandle Th;
+			TWeakObjectPtr<AXGearCCGameMode> Wk(this);
+			GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Wk, Cmd]() { if (Wk.IsValid()) { Wk->VfxDo(Cmd); } }), FMath::Max(FCString::Atof(*SecS), 0.01f), false);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ after: %s 秒の後に %s"), *SecS, *Cmd);
+		}
+		return;
+	}
+	if (What.StartsWith(TEXT("flyen:")) && Me->Move)
+	{
+		// 技の抜けを埋める回（撮るリグ）: 自機の飛行の EN を置く（EN が切れて着地を指す 5 秒 = G31 の状態を作る。規則の数は変えない）
+		Me->Move->FlyEN = FMath::Clamp(FCString::Atof(*What.Mid(6)), 0.f, 100.f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ flyen: 自機の飛行の EN = %.1f（飛んでいる %d）"), Me->Move->FlyEN, Me->Move->bFlying ? 1 : 0);
+	}
+	if (What.StartsWith(TEXT("landplan:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: 自機の着地の予定を味方の器へ（前 <m> m の床・2.5 秒）= G12 の見えの道（味方の器 → 床の輪）を通す。着地の規則は使わない
+		const float Dm = FCString::Atof(*What.Mid(9));
+		AXGearCCTeamState* Ts = AXGearCCTeamState::Get(GetWorld(), Me->Team);
+		const AXGearCCGameState* GSl = AXGearCCGameState::Get(GetWorld());
+		FCollisionObjectQueryParams ObjL;
+		ObjL.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult Hl;
+		const FVector P0 = Me->GetActorLocation() + Fw * (Dm * M2Cm);
+		if (Ts && GSl && GetWorld()->LineTraceSingleByObjectType(Hl, P0 + Up * 400.f, P0 - Up * 2000.f, ObjL, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxLand), false)))
+		{
+			Ts->ServerLand(Me, FVector(Hl.ImpactPoint), GSl->Now() + 2.5f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ landplan: 自機の着地の予定 = 前 %.0f m の床（2.5 秒）"), Dm);
+		}
+		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ landplan: 味方の器 %d・床 = 無い"), Ts ? 1 : 0); }
+	}
+	if (What.StartsWith(TEXT("breakwall:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: 在る壁の節 i を割る（壁の自分の口 = DamageNode・進んでいる間なら G22 の「外の節が落ちる」と同じ見えの道 = 節のビットが落ちる）
+		const int32 Ni = FMath::Clamp(FCString::Atoi(*What.Mid(10)), 0, AXGearCCWall::NodeN - 1);
+		int32 Nw = 0;
+		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
+		{
+			TInlineComponentArray<UBoxComponent*> Bs(*It);
+			bool bBroke = false;
+			if (Bs.IsValidIndex(Ni)) { It->DamageNode(Bs[Ni], 1.0e6f, 1 - It->Team, bBroke); }
+			if (bBroke) { ++Nw; }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ breakwall:%d: 割った壁 %d 枚"), Ni, Nw);
 	}
 	if (What == TEXT("breakwall"))
 	{
