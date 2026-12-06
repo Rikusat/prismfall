@@ -538,7 +538,7 @@ HULLFX = HULLH + (
     " } else if (m < 3.5) {"
     "  float bands = smoothstep(0.78, 0.96, frac(Wp.z * 0.022 - Tm * 0.85));"
     "  float sl = smoothstep(0.84, 1.0, frac((Op.x + Op.z) * 0.020 + Tm * 0.6));"
-    "  al = bands * 0.85 + sl * 0.40 + rim * 0.45;"
+    "  al = bands * 0.85 + sl * 0.40 + rim * 0.22;"   # r3: 縁が「白っぽい膜」で敵の赤を褪せさせた
     "  col = lerp(Col.rgb * 1.6, float3(0.85, 0.70, 1.0) * 2.4, bands * 0.25);"
     " } else if (m < 4.5) {"
     "  float sl = floor(Wp.z / 7.0); float fz = frac(Wp.z / 7.0);"   # 🔴 g1: 30 cm の塊は白い四角の板に写った = 横の細い裂け目（7 cm の帯が 1/24 秒ごとに入れ替わる）
@@ -610,7 +610,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v41"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
+VER = "x2-v42"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

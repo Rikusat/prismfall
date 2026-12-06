@@ -609,7 +609,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (!P || P->bDead) { continue; }
 				if (const AXGearCCPawn* A = P->BeamAlly)
 				{
-					const float Hb = (bGapX2 && !bX2Sk) ? 40.f : 60.f;   // 技の抜けを埋める回 r2: + 60 cm の端は自機の上に浮いて「照準の十字から出る」に見えた（批評）= 船体の上面
+					const float Hb = (bGapX2 && !bX2Sk) ? 30.f : 60.f;   // 技の抜けを埋める回 r2: + 60 cm の端は自機の上に浮いて「照準の十字から出る」に見えた（批評）= 船体の上面
 					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, Hb), P2 = A->GetActorLocation() + FVector(0.f, 0.f, Hb);
 					const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
 					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (bS2v ? (3.0f + 0.8f * FMath::Sin(Tm * 9.f)) : (9.f + 3.f * FMath::Sin(Tm * 9.f)));
@@ -641,7 +641,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const bool bGapB = bGapX2 && !bX2Sk;
 						DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 100.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.30f : 0.f);
 						// 技の抜けを埋める回 r2: 「白い結晶の壁の前で溶ける・味方に降りて見えない」（批評）= 同じ弧の芯の一本（P1 = 2）
-						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.45f, 1.f, 0.55f, 1.f), 22.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.35f); }
+						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.45f, 1.f, 0.55f, 1.f), 36.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.6f); }   // r3: 芯を太く・色で（淡いミントのらせんが白い結晶に溶けた）
 					}   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
 					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
@@ -947,10 +947,10 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						if (Ag < 0.40f)
 						{
 								// 🔴 r2 の下見: 光の柱（Column_N）はカメラの近く 4.5 m で消える材 = 自機の柱は写らなかった → 出した機体の縁が閃く（0.3 秒）+ 床の輪を翼の外（3 m）から
-								if (const AXGearCCPawn* Sp = Fx.Pawn.Get())
+								if (const AXGearCCPawn* Sp = Fx.Pawn.Get(); Sp && !Sp->IsLocallyControlled())   // r3: 自機は押した瞬間に XGearCCCombatView6.cpp が出す（重ねない）
 								{
 									if (Sp->Body && Sp->Body->GetStaticMesh() && Ag < 0.30f) { X2DrawSM(Kq | 6, Sp->Body->GetStaticMesh(), TEXT("HullFx_N"), Sp->Body->GetComponentTransform(), Tq, 0.f, 6.f, 1.f - FMath::Square(Ag / 0.30f), 0.f); }
-									if (!Sp->IsLocallyControlled()) { X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f); }
+									{ X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f); }
 								}
 								const float Kn = FMath::Clamp(Ag / 0.35f, 0.f, 1.f);
 								X2Draw(Kq | 5, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 6.f), FVector(3.0f + 9.0f * (1.f - (1.f - Kn) * (1.f - Kn) * (1.f - Kn)))), Tq, 24.f, 3.f, 1.f - Kn * Kn, 1.f);

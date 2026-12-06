@@ -226,7 +226,7 @@ private:
 	float GapCapUntil[2] = { -9.f, -9.f };
 	struct FGapLand { float T0 = 0.f, FloorZ = 0.f, MoteNext = 0.f; FVector Pos = FVector::ZeroVector; };
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapLand> GapLands;
-	struct FGapPing { FVector Pos = FVector::ZeroVector; float At = 0.f; int32 Team = 0; };
+	struct FGapPing { FVector Pos = FVector::ZeroVector; float At = 0.f; int32 Team = 0; TWeakObjectPtr<const AXGearCCPawn> Who; };
 	TArray<FGapPing> GapPings;
 	float GapScanSeen = 0.f;
 	// 自分の画面だけ（持ち主だけに届く欄・手元の見え）
