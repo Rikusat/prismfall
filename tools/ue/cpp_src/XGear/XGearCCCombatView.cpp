@@ -941,7 +941,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						// 技の抜けを埋める回 G4: 低い追いカメラからは床の輪が地平の線 1 本にしかならず、前の白い線より淡かった = 波の前に立つ低い光の幕（減速して広がり、低くなって消える）
 						const float Hm = 1.6f * (1.f - K) * (1.f - K);
 						// r2: 歯の幕は「音の波形の図」に見えた（批評）= 縁の明るい柔らかい光の壁（Column_N）
-						if (Hm > 0.05f) { X2Draw(Kq | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f, FMath::Max(Rr, 60.f) / 100.f, Hm)), Tq, 4.f, 1.2f, 0.95f * (1.f - K), 1.f); }
+						(void)Hm;   // r3: 光の壁（Column_N）は写らなかった = 光の杭の輪（XGearCCCombatView6.cpp の ScanPickets）
 						// r2: 「自機からの発し・出どころが無い」（批評）= 出た所に立つ光の柱（0.4 秒）+ 近くで速く広がる輪（0.35 秒）
 						const float Ag = Fx.T;
 						if (Ag < 0.40f)
@@ -950,7 +950,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 								if (const AXGearCCPawn* Sp = Fx.Pawn.Get(); Sp && !Sp->IsLocallyControlled())   // r3: 自機は押した瞬間に XGearCCCombatView6.cpp が出す（重ねない）
 								{
 									if (Sp->Body && Sp->Body->GetStaticMesh() && Ag < 0.30f) { X2DrawSM(Kq | 6, Sp->Body->GetStaticMesh(), TEXT("HullFx_N"), Sp->Body->GetComponentTransform(), Tq, 0.f, 6.f, 1.f - FMath::Square(Ag / 0.30f), 0.f); }
-									{ X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f); }
+									{ }   // r3: 柱（Column_N）は写らなかった = 縁の閃き（Kq | 6）だけ
 								}
 								const float Kn = FMath::Clamp(Ag / 0.35f, 0.f, 1.f);
 								X2Draw(Kq | 5, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 6.f), FVector(3.0f + 9.0f * (1.f - (1.f - Kn) * (1.f - Kn) * (1.f - Kn)))), Tq, 24.f, 3.f, 1.f - Kn * Kn, 1.f);
