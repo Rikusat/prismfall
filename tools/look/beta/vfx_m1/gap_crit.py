@@ -46,10 +46,13 @@ GROUPS = {
           ("g35", "場面 6: ドローンが張り付いた相手が倒れ、ドローンが消える"),
           ("g30", "場面 7: 相手（赤・偵察）が飛び上がって飛んでいる"),
           ("g12", "場面 8: 自分（偵察）の着地の予定の場所（味方の画面だけに出る印）"),
-          ("g31b", "場面 9: 自分（偵察）が飛んでいる間に力が切れ、降りる場所を指す間")],
+          ("g31", "場面 9: 自分（偵察）が飛んでいる間に力が切れ、降りる場所を指す間")],
     "J": [("g13", "場面 1: 自分（手前・攪乱）が妨害の波を出し、相手（赤）が技を封じられる"),
           ("g36", "場面 2: 自分（攪乱）が透明になり、相手の弾に当たって透明が解け、しばらく透明になれない")],
 }
+
+
+ZOOM = {'g07': (0.05, 0.25, 0.45, 0.6), 'g16': (0.05, 0.2, 0.85, 0.9), 'g14': (0.3, 0.25, 0.75, 0.6), 'g18': (0.15, 0.45, 0.85, 0.95), 'g19': (0.15, 0.1, 0.85, 0.9), 'g08': (0.1, 0.25, 0.5, 0.6), 'g15': (0.0, 0.05, 0.6, 0.65), 'g20': (0.15, 0.3, 0.75, 0.75), 'g21': (0.1, 0.2, 0.75, 0.75), 'g22': (0.0, 0.1, 1.0, 0.8), 'g01': (0.3, 0.15, 0.85, 0.65), 'g23': (0.3, 0.15, 0.85, 0.65), 'g10': (0.1, 0.2, 0.8, 0.95), 'g11': (0.35, 0.25, 0.65, 0.55), 'g24': (0.35, 0.25, 0.65, 0.55), 'g25': (0.35, 0.25, 0.65, 0.55), 'g27': (0.15, 0.3, 0.9, 0.95), 'g02': (0.1, 0.3, 0.9, 0.95), 'g03': (0.1, 0.25, 0.9, 0.95), 'g29': (0.1, 0.25, 0.9, 0.95), 'g04': (0.0, 0.2, 1.0, 0.65), 'g33': (0.1, 0.2, 0.6, 0.6), 'g32': (0.0, 0.2, 1.0, 0.65), 'g05': (0.3, 0.15, 0.7, 0.6), 'g06': (0.35, 0.2, 0.65, 0.55), 'g35': (0.35, 0.2, 0.65, 0.55), 'g30': (0.0, 0.0, 0.6, 0.7), 'g12': (0.2, 0.3, 0.8, 0.8), 'g31': (0.0, 0.2, 1.0, 1.0), 'g13': (0.1, 0.2, 0.5, 0.6), 'g36': (0.15, 0.45, 0.85, 1.0)}   # 主な所の拡大の箱（画の割合）= 機体に掛かった状態の模様を批評役が読める大きさに
 
 
 def font(px):
@@ -80,7 +83,7 @@ def frames_for(srcs, look, sc):
     return []
 
 
-def page(fs, cap, sd, w, cols, crop, fnt, fnt2, fps=30.0):
+def page(fs, cap, sd, w, cols, crop, fnt, fnt2, fps=30.0, zoom=None):
     t0 = sd[2] if sd else 0.0
     gap = sd[5] if sd and len(sd) > 5 else 0
     ims = []
@@ -96,12 +99,31 @@ def page(fs, cap, sd, w, cols, crop, fnt, fnt2, fps=30.0):
         ims.append(im)
     if not ims:
         return None
+    zs = []
+    if zoom:
+        zx0, zy0, zx1, zy1 = zoom
+        for i, p in list(enumerate(fs[:8]))[1::2][:cols] or list(enumerate(fs[:1])):
+            im = Image.open(p).convert("RGB")
+            W, H = im.size
+            im = im.crop((int(W * zx0), int(H * zy0), int(W * zx1), int(H * zy1)))
+            im = im.resize((w, int(w * im.height / im.width)), Image.LANCZOS)
+            d = ImageDraw.Draw(im)
+            d.rectangle((0, 0, 86, 22), fill=(0, 0, 0))
+            d.text((4, 1), "%d ms" % int(round((t0 + i * (gap + 1) / fps) * 1000)), fill=(255, 255, 255), font=fnt2)
+            zs.append(im)
     ch = ims[0].height
     rows = (len(ims) + cols - 1) // cols
-    out = Image.new("RGB", (cols * w, 34 + rows * ch), (12, 12, 14))
-    ImageDraw.Draw(out).text((8, 5), cap + "（左上から右へ・各コマの左上 = 場面の頭からの ms）", fill=(240, 240, 240), font=fnt)
+    zh = max((z.height for z in zs), default=0)
+    out = Image.new("RGB", (cols * w, 34 + rows * ch + ((30 + zh) if zs else 0)), (12, 12, 14))
+    dr = ImageDraw.Draw(out)
+    dr.text((8, 5), cap + "（左上から右へ・各コマの左上 = 場面の頭からの ms）", fill=(240, 240, 240), font=fnt)
     for i, im in enumerate(ims):
         out.paste(im, ((i % cols) * w, 34 + (i // cols) * ch))
+    if zs:
+        y = 34 + rows * ch
+        dr.text((8, y + 5), "拡大（同じコマの主な所）", fill=(240, 220, 120), font=fnt)
+        for i, z in enumerate(zs):
+            out.paste(z, (i * w, y + 30))
     return out
 
 
@@ -130,7 +152,7 @@ def main():
             fs = frames_for(srcs, lk, sc)
             if not fs:
                 print("🔴 枚が無い:", lk, sc); return 1
-            pages[lk].append(page(fs, cap, sdef.get(sc), a.w, a.cols, crop, fnt, fnt2))
+            pages[lk].append(page(fs, cap, sdef.get(sc), a.w, a.cols, crop, fnt, fnt2, zoom=ZOOM.get(sc)))
     rdir = os.path.join(a.root, a.round)
     if os.path.isdir(rdir):
         shutil.rmtree(rdir)
