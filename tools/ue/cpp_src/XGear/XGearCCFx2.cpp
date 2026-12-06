@@ -66,7 +66,7 @@ namespace
 	int32 GFxShieldForm = 0;
 	int32 GFxRipple = 1;
 	int32 GFxShieldHit = 0;
-	FAutoConsoleVariableRef CVarFxShieldHit(TEXT("xgear.CCFxShieldHit"), GFxShieldHit, TEXT("CC 盾（ディフェンダーの右クリック）に当たった時の光（docs/78 §5z-13・新しい盾 = xgear.CCFxDefMesh の時だけ）: 0 = 素材の回のまま（板の面も白く光る・重い当たりは大きい破裂）/ 1〜5 = 候補（表 = XGearCCFx2.cpp の GShieldHitTbl・controls.md §5）"));
+	FAutoConsoleVariableRef CVarFxShieldHit(TEXT("xgear.CCFxShieldHit"), GFxShieldHit, TEXT("CC 盾（ディフェンダーの右クリック）に当たった時の光（docs/78 §5z-13・新しい盾 = xgear.CCFxDefMesh の時だけ）: 0 = 素材の回のまま（板の面も白く光る・重い当たりは大きい破裂）/ 1 = 線だけの輪 + 軽い破裂 / 2 = 面を弱く（相手の周りは光らせない）+ 軽い破裂（表 = GShieldHitTbl・tools/look/beta/vfx_m1/controls.md §5）"));
 	int32 GFxDefMesh = 1;
 	FAutoConsoleVariableRef CVarFxDefMesh(TEXT("xgear.CCFxDefMesh"), GFxDefMesh, TEXT("CC 素材の回: ディフェンダーの盾（六角の目の板）と壁（切り子の結晶の板）。1 = 効果の版（xgear.CCFxSet）に依らず新しいメッシュで描く（既定 = Ric 2026-12-04・12-05 の依頼の 2 つ）/ 0 = xgear.CCFxSet 4 以上の時だけ（3 以下 = 前の回の板と三角）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
@@ -232,12 +232,9 @@ int32 ShieldForm() { return GFxShieldForm; }
 // 盾に当たった時の光の表（docs/78 §5z-13 判定 5・controls.md §5）。0 = 素材の回のまま。材の数 = tools/vfx/x2_shaders.py の HEX_SHELL
 //   Face 面の光 / Line 線と縁の光 / Flash 当たった点の白熱 / Rad 白熱の半径 cm / Hot 光の行き先（白 × 3.8 × これ）/ Hole この半径 cm の内は面を光らせない / Cap 盾に当たった破裂の重さの上限（2 = 重い版まで・1 = 軽い版・0 = いちばん小さい版）
 static const XGearCCFx2::FShieldHitLook GShieldHitTbl[] = {
-	{ 1.0f, 1.f, 1.f, 120.f, 1.35f,   0.f, 2, TEXT("素材の回のまま（面も白く光る・重い破裂）") },
-	{ 0.0f, 1.f, 0.f, 120.f, 1.35f,   0.f, 1, TEXT("線だけの輪（面と白熱なし）+ 軽い破裂") },
-	{ 1.0f, 1.f, 0.f, 120.f, 1.35f,  80.f, 1, TEXT("面と線の輪・相手の周り 80 cm は面を光らせない + 軽い破裂") },
-	{ 1.0f, 1.f, 1.f,  45.f, 1.35f,  80.f, 1, TEXT("2 + 当たった点の線だけ白熱（半径 45 cm）") },
-	{ 0.6f, 1.f, 0.f, 120.f, 1.00f,  80.f, 1, TEXT("2 を弱く（面 0.6・白 × 3.8）") },
-	{ 1.0f, 1.f, 0.f, 120.f, 1.35f, 120.f, 1, TEXT("2 の穴を 120 cm に") },
+	{ 1.0f, 1.f, 1.f, 120.f, 1.35f,  0.f, 2, TEXT("今 = 素材の回のまま（面も白く光る・重い破裂）") },
+	{ 0.0f, 1.f, 0.f, 120.f, 1.35f,  0.f, 1, TEXT("線だけの輪（面と白熱なし）+ 軽い破裂") },
+	{ 0.6f, 1.f, 0.f, 120.f, 1.00f, 80.f, 1, TEXT("面を弱く（面 0.6・白 × 3.8・相手の周り 80 cm は面を光らせない）+ 軽い破裂") },
 };
 int32 ShieldHitMode() { return FMath::Clamp(GFxShieldHit, 0, int32(UE_ARRAY_COUNT(GShieldHitTbl)) - 1); }
 const FShieldHitLook& ShieldHitLook() { return GShieldHitTbl[ShieldHitMode()]; }
