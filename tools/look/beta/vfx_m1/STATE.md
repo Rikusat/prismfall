@@ -69,6 +69,10 @@
   - 閉じた = C-360・C-369・C-375。持ち越し = C-376（+ 前からの C-358・C-370・C-371・C-373・C-374）。
   - 🔴 Ric の答えの後にやる事: 資産の台帳から音 175 個を外す（`tools/asset_ledger.py` の走査から `assets/audio` を除く → `--update`）。今は触っていない。
   - 素材が届いたら = `ORDER_vfx_3.md` の受け入れの基準で測る → 口で切り替えられる形で組む → 並べた画と重さ。
+- [Z2] 2026-12-06 10:20: **判定の後（docs/78 §5z-13）= 通した・短い報告で止まる**。最後のビルド = **z2_c5**（材 x2-v33 = 盾に当たった時の光を 6 つの数に）。報告 = `REPORT_vfx_close.md` §12。
+  - 盾に当たった時の光 = 口 `xgear.CCFxShieldHit`（0 = 今 / 1 = 線だけの輪 + 軽い破裂 = 既定 / 2 = 面を弱く）。撮影 = `C:/xgear_tools/vfx_m1/shh3`（2 周）・道具 = `z_shield.py`・記録 = `controls.md` §5。
+  - 台帳 = 414 件（音 175 行を外した）・ORDER = ② → ① → ③・置き場 = `assets/ai_models/cc_vfx/`・`assets/vfx_src/`・受け入れ = `tools/vfx/vfx_order_accept.py`（12 / 12）。
+  - 追記の依頼 = `VFX_gap_list.md`（技の VFX の抜け・一覧だけ・直すのは Ric の答えの後）。
 
 ## 次の手
 
