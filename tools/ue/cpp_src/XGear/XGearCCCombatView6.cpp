@@ -772,7 +772,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector Ce = P->GetActorLocation() + FVector(0.f, 0.f, 20.f + float(k) * 50.f);
 					const FVector Cp = Ce + FVector(FMath::Cos(An), FMath::Sin(An), 0.f) * Rr;
 					const FVector Cq = Ce + FVector(FMath::Cos(An - 0.55f), FMath::Sin(An - 0.55f), 0.f) * Rr, Cr = Ce + FVector(FMath::Cos(An - 1.1f), FMath::Sin(An - 1.1f), 0.f) * Rr;
-					X2Draw(GK(P, 34 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An) + 90.f, 0.f), Cp, FVector(0.46f, 0.40f, 0.40f) * In), A1(Tc, Bl));
+					const float Szc = (P == Me) ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, Cp)) / 800.f, 1.f, 2.4f);
+					X2Draw(GK(P, 34 + k), TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An) + 90.f, 0.f), Cp, FVector(0.50f, 0.62f, 0.62f) * (In * Szc)), A1(Tc, Bl));   // r2: 細い針（Crystal_1・0.40）は写らなかった
 					Strip(GK(P, 36 + k * 2), Cq, Cp, A1(Tc, 0.75f * Bl * In), 12.f, 2.f, 1.f, 0.8f);
 					Strip(GK(P, 37 + k * 2), Cr, Cq, A1(Tc, 0.35f * Bl * In), 8.f, 2.f, 0.8f, 0.8f);
 				}
@@ -1292,7 +1293,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const float An = float(k) * PI * 0.5f + PI * 0.25f;
 						const FVector Dv = CamRt * FMath::Cos(An) + CamUp * FMath::Sin(An);
 						const float R0 = Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(24.f, 13.f, GEo(K / 0.45f))));
-						X2Draw(F.Key + k, TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform((-Dv).Rotation(), Cc + Dv * R0, FVector(0.11f, 0.075f, 0.075f)), A1(F.Col, 1.f - GEi(FMath::Clamp((K - 0.7f) / 0.3f, 0.f, 1.f))));
+						X2Draw(F.Key + k, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform((-Dv).Rotation(), Cc + Dv * R0, FVector(0.15f, 0.13f, 0.13f)), A1(F.Col, 1.f - GEi(FMath::Clamp((K - 0.7f) / 0.3f, 0.f, 1.f))));
 					}
 				}
 				else { X2Draw(F.Key, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FaceZ(-CamF), Cc, FVector(Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(13.f, 26.f, GEo(K)))) / 100.f)), F.Col, 16.f, 0.f, 0.7f * (1.f - GEi(K)), 0.f); }
