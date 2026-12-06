@@ -1807,7 +1807,10 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Me->Sk.EN = 100.f;
 		Me->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
 		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
+		// 技の抜けを埋める回（撮るリグ）: 5 つ目 = foe → 自機の技も相手の船体を狙って押す（麻痺のビームの円錐 12°・ドローンの円錐 15° = 撮る組の相手が外れた）。無ければ前どおり（機体の向き）
+		Me->bRigAimSkill = Fd.IsValidIndex(4) && Fd[4] == TEXT("foe") && Foe != nullptr;
+		if (Me->bRigAimSkill) { Me->RigAimPt = Foe->GetActorLocation() + FVector(0.f, 0.f, 20.f); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ skill: 鍵 %s・役 %d・%.2f 秒 押す（再使用・奥の手・EN を満たした）・狙い %s"), *Kq, Me->RoleIdx, Me->RigSkillUntil - GetWorld()->GetTimeSeconds(), Me->bRigAimSkill ? TEXT("相手") : TEXT("機体の向き"));
 	}
 	if (What.StartsWith(TEXT("foeskill:")) && Foe)
 	{
