@@ -408,7 +408,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 				if (G.bFloor)
 				{
-					X2Draw(GK(P, 21), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(1.1f + 0.06f * HeightM)), A1(Tc, 0.6f), 10.f, -0.4f, 0.55f, 0.6f);
+					// 🔴 g1 B3: 床の影の輪は明るい床で淡い楕円だった・機体は画面の上の外へ出る = 輪を濃く + 床から機体まで立つ細い光の線（高さと居場所が読める）
+					X2Draw(GK(P, 21), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(1.2f + 0.06f * HeightM)), A1(Tc, 0.95f), 10.f, -0.6f, 0.95f, 0.8f);
+					X2Draw(GK(P, 22), TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(0.10f, 0.10f, FMath::Max(HeightM - 1.0f, 0.2f))), A1(Tc, 0.8f), 4.f, -1.2f, 0.55f, 1.f);
 					if (HeightM < 8.f && Every(G.FxNext[9], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("FlyDust"), Feet, GUp, bAlly); }
 				}
 				++NGap[30];
@@ -974,6 +976,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const FLinearColor Cg = FMath::Lerp(F.Col, FLinearColor(0.62f, 0.60f, 0.58f, 1.f), GEo(K));
 				X2Draw(F.Key, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, F.A, FVector(FMath::Max(Skill::ScanRM * Ke, 0.6f))), Cg, 72.f, 2.5f, 1.f - K * K, 1.f);
 				X2Draw(F.Key + 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, F.A, FVector(FMath::Max(Skill::ScanRM * Ke * 0.72f, 0.4f))), Cg, 48.f, 0.f, 0.6f * FMath::Square(1.f - K), 0.f);
+				const float Hm = 1.6f * (1.f - K) * (1.f - K);   // 波の前の低い光の幕（スキャンの輪と同じ）
+				if (Hm > 0.05f) { const float Rw = FMath::Max(Skill::ScanRM * Ke, 0.6f); X2Draw(F.Key + 2, TEXT("Tube"), TEXT("Curtain_N"), FTransform(FRotator::ZeroRotator, F.A, FVector(Rw, Rw, Hm)), Cg, float(FMath::Max(12, FMath::RoundToInt(6.2832f * Rw / 2.4f))), 1.6f, 0.95f * (1.f - K), 1.f); }
 				break;
 			}
 			case GxTick:
