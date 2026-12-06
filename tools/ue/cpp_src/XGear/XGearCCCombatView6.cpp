@@ -664,7 +664,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					}
 				}
 			}
-			Dg->bAttached = D->bAttached;
+			Dg->bAtt = D->bAttached;   // 見えの控え（網の道具 N-1: 複製の欄と同じ名前で書かない）
 		}
 		// G35 消える = 結晶が縮んで砕ける（0.15 秒）+ 欠片ときらめき + 小さい輪
 		for (auto It = GapDrones.CreateIterator(); It; ++It)
@@ -685,13 +685,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (!Wl) { continue; }
 			FGapWall* Gw = GapWalls.Find(Wl);
 			const FVector Wp = Wl->GetActorLocation();
-			if (!Gw) { FGapWall N; N.Last = Wp; N.Mask = Wl->Mask; N.LastT = Tw; N.Team = Wl->Team; N.Yaw = Wl->GetActorRotation().Yaw; GapWalls.Add(Wl, N); continue; }
+			if (!Gw) { FGapWall N; N.Last = Wp; N.NodeBits = Wl->Mask; N.LastT = Tw; N.Team = Wl->Team; N.Yaw = Wl->GetActorRotation().Yaw; GapWalls.Add(Wl, N); continue; }
 			if (Tw - Gw->LastT >= 0.05f) { Gw->Vel = (Wp - Gw->Last) / FMath::Max(Tw - Gw->LastT, 0.001f); Gw->Last = Wp; Gw->LastT = Tw; }
 			const bool bMoving = Wl->bWave != 0 && Wl->WaveStopCm < 0.f && Gw->Vel.Size2D() > 200.f;
 			const float Yaw = Wl->GetActorRotation().Yaw;
 			const FVector Fw = FRotator(0.f, Yaw, 0.f).Vector(), Rt(-Fw.Y, Fw.X, 0.f);
 			// G22 外の節が落ちる（進む間 = 固まる前に節のビットが落ちた）= 節が傾きながら落ちる → 床で砕ける / 床が無ければ落ちながら薄れる
-			const uint8 Lost = uint8(Gw->Mask & ~Wl->Mask);
+			const uint8 Lost = uint8(Gw->NodeBits & ~Wl->Mask);
 			if (Lost != 0 && NowS < Wl->SolidTime)
 			{
 				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
@@ -706,7 +706,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					++NGap[22];
 				}
 			}
-			Gw->Mask = Wl->Mask;
+			Gw->NodeBits = Wl->Mask;
 			if (!bMoving) { continue; }
 			// G21 押された機体（壁の前の帯の内で、壁と一緒に動いている）= 当たる線の火花 + 壁の面の波紋 + 押された機体の後ろの床の筋
 			const FVector Mv = Gw->Vel.GetSafeNormal2D();

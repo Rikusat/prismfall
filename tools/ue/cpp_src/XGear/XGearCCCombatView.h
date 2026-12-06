@@ -210,9 +210,9 @@ private:
 	                TWeakObjectPtr<UStaticMesh> Mesh; FTransform X = FTransform::Identity; TWeakObjectPtr<const AXGearCCPawn> P; };
 	TArray<FGapFx> GapFxs;
 	uint64 GapSeq = 1;
-	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f; int32 Team = 0; bool bAttached = false, bLock = false; TArray<FVector> Trail; TArray<float> TrailT; };
+	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f; int32 Team = 0; bool bAtt = false, bLock = false; TArray<FVector> Trail; TArray<float> TrailT; };
 	TMap<TWeakObjectPtr<const class AXGearCCDrone>, FGapDrone> GapDrones;
-	struct FGapWall { FVector Last = FVector::ZeroVector; uint8 Mask = 0; float LastT = -1.f; FVector Vel = FVector::ZeroVector; float SparkNext = 0.f, RippleNext = 0.f; int32 Team = 0; float Yaw = 0.f; };
+	struct FGapWall { FVector Last = FVector::ZeroVector; uint8 NodeBits = 0; float LastT = -1.f; FVector Vel = FVector::ZeroVector; float SparkNext = 0.f, RippleNext = 0.f; int32 Team = 0; float Yaw = 0.f; };
 	TMap<TWeakObjectPtr<const class AXGearCCWall>, FGapWall> GapWalls;
 	struct FGapRoad { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Len = 0.f, R = 0.f, End = 0.f, Start = 0.f, GlintNext = 0.f, FloorZ = 0.f, SeenT = 0.f; int32 Team = 0; bool bDone = false; };
 	TMap<uint32, FGapRoad> GapRoads;

@@ -1719,12 +1719,6 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Me->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fk.IsValidIndex(2) ? FCString::Atof(*Fk[2]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ key: 鍵 %s・%.2f 秒 押す（置き直さない）"), *Kk, Me->RigSkillUntil - GetWorld()->GetTimeSeconds());
 	}
-	if (What.StartsWith(TEXT("flyen:")) && Me->Move)
-	{
-		// 技の抜けを埋める回（撮るリグ）: 自機の飛行の EN を置く（EN が切れて着地を指す 5 秒 = G31 の状態を作る。規則の数は変えない）
-		Me->Move->FlyEN = FMath::Clamp(FCString::Atof(*What.Mid(6)), 0.f, 100.f);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ flyen: 自機の飛行の EN = %.1f（飛んでいる %d）"), Me->Move->FlyEN, Me->Move->bFlying ? 1 : 0);
-	}
 	if (What.StartsWith(TEXT("landplan:")))
 	{
 		// 技の抜けを埋める回（撮るリグ）: 自機の着地の予定を味方の器へ（前 <m> m の床・2.5 秒）= G12 の見えの道（味方の器 → 床の輪）を通す。着地の規則は使わない
