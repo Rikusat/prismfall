@@ -870,11 +870,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 			case GxSnapA:
 			{
 				// 真ん中で切れて両端へ縮む（加速）
-				const FVector Mid = (F.A + F.B) * 0.5f;
+				const FVector Mp0 = (F.A + F.B) * 0.5f;
 				const float S = 1.f - GEi(K);
 				const bool bG = F.Kind == GxSnapG;
-				DrawX2Beam(F.Key, F.A, FMath::Lerp(F.A, Mid, S), A1(F.Col, 0.9f * (1.f - K)), bG ? 90.f : 60.f, bG ? 0.f : 1.f, 1.f, 0.f);
-				DrawX2Beam(F.Key + 1, F.B, FMath::Lerp(F.B, Mid, S), A1(F.Col, 0.9f * (1.f - K)), bG ? 90.f : 60.f, bG ? 0.f : 1.f, 1.f, 0.f);
+				DrawX2Beam(F.Key, F.A, FMath::Lerp(F.A, Mp0, S), A1(F.Col, 0.9f * (1.f - K)), bG ? 90.f : 60.f, bG ? 0.f : 1.f, 1.f, 0.f);
+				DrawX2Beam(F.Key + 1, F.B, FMath::Lerp(F.B, Mp0, S), A1(F.Col, 0.9f * (1.f - K)), bG ? 90.f : 60.f, bG ? 0.f : 1.f, 1.f, 0.f);
 				break;
 			}
 			case GxGhost:
