@@ -222,12 +222,14 @@ void AXGearCCCombatView::X2End()
 }
 
 // 帯: A → B。幅 cm・Mode 0 = 流れる 2 本の縒り（回復）/ 1 = 稲妻・Power 0〜1・ArcCm = 真ん中のふくらみ（上へ）
-void AXGearCCCombatView::DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm)
+UMaterialInstanceDynamic* AXGearCCCombatView::DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm, float Sat)
 {
 	const FVector D = B - A;
 	const float Len = float(D.Size());
-	if (Len < 30.f) { return; }
-	X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, WidthCm / 100.f, 1.f)), Col, Len, Mode, Power, ArcCm);
+	if (Len < 30.f) { return nullptr; }
+	UMaterialInstanceDynamic* M = X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, WidthCm / 100.f, 1.f)), Col, Len, Mode, Power, ArcCm);
+	if (M) { M->SetScalarParameterValue(TEXT("Sat"), Sat); }
+	return M;
 }
 
 void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
@@ -309,7 +311,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 				Md->SetScalarParameterValue(TEXT("OwnK"), bIn ? 0.22f : 0.85f);   // 中に居る間 = 線の網が画面の上半分に 2 秒掛かった → もっと薄く
 				GapApplyCanopy(Md, FVector(Fd.Pos));   // 技の抜けを埋める回 G15: 手元の見せ弾が面で止まった点 = 波紋
 			}
-			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 30.f, 0.f, K, 0.f);
+			if (KindMask == 0xFFFFFFFFu) { X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 30.f, 0.f, K, 0.f); }   // 技の抜けを埋める回: 既定の天蓋 = 前の線の見えの上に波紋の層だけ（床の輪は前の線が描く）
 			break;
 		}
 		case 4:

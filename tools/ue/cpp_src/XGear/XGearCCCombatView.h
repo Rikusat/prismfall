@@ -131,7 +131,7 @@ private:
 	void X2End();
 	bool X2Ready();
 	void DrawX2Fields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP, uint32 KindMask = 0xFFFFFFFFu);   // KindMask = 描く区画の種類（ビット = Kind）
-	void DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm);
+	UMaterialInstanceDynamic* DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm, float Sat = 0.f);   // Sat = 白みを減らす（技の抜けを埋める回・0 = 前のまま）
 	void DrawX2Drone(const class AXGearCCDrone* D, int32 LocalTeam);
 	// 素材の回（重さの名指し）: このフレームの機体・壁・ドローンの一覧（Tick の頭で 1 回だけ引く・同じ Tick の中でだけ使う）
 	TArray<class AXGearCCPawn*> FrPawns;

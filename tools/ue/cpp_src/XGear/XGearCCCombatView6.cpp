@@ -92,7 +92,10 @@ void AXGearCCCombatView::GapCanopyHit(const FVector& Pos, const FVector& Center)
 void AXGearCCCombatView::GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center)
 {
 	if (!Md) { return; }
-	if (!XGearCCFx2::On2(GetWorld(), 2)) { float Cur = 1.f; Md->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("OwnK")), Cur); Md->SetScalarParameterValue(TEXT("OwnK"), FMath::Min(Cur, 0.32f)); }   // 中に居る間の 0.22 は残す   // 🔴 g1: 既定（xgear.CCFxSet 3）で六角の面が画面の 3 割近くを赤く覆った = 面を薄く（線と波紋が主）。xgear.CCFxSet 5 以上は素材の回のまま
+	// 🔴 g1: 既定（xgear.CCFxSet 3）で六角の殻を描くと、面が画面の 3 割近くを赤く覆った = 既定は前の線の見えのまま。殻は「波紋だけの層」（面 0・線 0.2）。xgear.CCFxSet 5 以上は素材の回のまま
+	const bool bLayer = !XGearCCFx2::On2(GetWorld(), 2);
+	if (bLayer) { Md->SetScalarParameterValue(TEXT("OwnK"), 0.f); }
+	Md->SetScalarParameterValue(TEXT("LineK"), bLayer ? 0.2f : 1.f);   // 🔴 g1: 既定（xgear.CCFxSet 3）で六角の面が画面の 3 割近くを赤く覆った = 面を薄く（線と波紋が主）。xgear.CCFxSet 5 以上は素材の回のまま
 	const uint32 Ck = GetTypeHash(FIntVector(FMath::RoundToInt(Center.X / 50.0), FMath::RoundToInt(Center.Y / 50.0), FMath::RoundToInt(Center.Z / 50.0)));
 	static const TCHAR* Hn[4] = { TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3") };
 	if (const FGapCanopy* C = GapCanopies.Find(Ck)) { for (int32 k = 0; k < 4; ++k) { Md->SetVectorParameterValue(Hn[k], C->Hit[k]); } }
@@ -161,6 +164,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 	auto AddFx = [&](const FGapFx& F) { if (GapFxs.Num() < 96) { GapFxs.Add(F); } };
 	auto NewKey = [&]() { return GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)); };   // 効果ごとに 8 つ（中で +1〜+7 を使う）
 	auto FaceZ = [](const FVector& Dir) { return FRotationMatrix::MakeFromZ(Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal()).Rotator(); };
+	// 帯（DrawX2Beam は 30 cm より短いと描かない = スコープの筋が描かれなかった）= 短い帯もそのまま置く
+	auto Strip = [&](uint64 Key, const FVector& A, const FVector& B, const FLinearColor& C, float WCm, float Mode, float Pw)
+	{
+		const FVector D = B - A; const float L = float(D.Size());
+		if (L < 1.f) { return; }
+		X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(L / 100.f, WCm / 100.f, 1.f)), C, FMath::Max(L, 100.f), Mode, Pw, 0.f);
+	};
 
 	// ════ 機体ごと: 状態（G7 G8 G11 G13 G24 G25）・ビーム（G1 G9 G10 G23 G26）・突進（G16）・技の当たり（G14）・飛行（G30）・道の上（G28）・回復の区画の中（G27）・制圧 × 2（G18）════
 	{
@@ -203,10 +213,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 			{
 				const FTransform Bt = P->Body->GetComponentTransform();
 				UStaticMesh* Bm = P->Body->GetStaticMesh();
+				const float OwnK = bOwn ? 0.5f : 1.f;   // 🔴 g1: 自機は追いカメラの近く = 機体を状態の色で覆った（減速の水色）= 半分に
 				// G7 破甲 = 橙赤のひびの線が船体の面に広がる（0.25 秒で走る = 減速）+ 欠片がこぼれる + 昇る火の粉
 				if (St & 8)
 				{
-					X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, CBreak, 0.f, 0.f, 0.95f, GEo((Tw - G.BreakAt) / 0.25f));
+					X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, CBreak, 0.f, 0.f, 0.95f * OwnK, GEo((Tw - G.BreakAt) / 0.25f));
 					if (Every(G.FxNext[0], 0.45f)) { XGearCCFx2::GapFx(W, TEXT("BreakChip"), Pos + FVector(GapRng.FRandRange(-90.f, 90.f), GapRng.FRandRange(-90.f, 90.f), 50.f), GDown, true); }
 					if (Every(G.FxNext[1], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("BreakEmber"), Pos + FVector(0.f, 0.f, 40.f), GUp, true); }
 					++NGap[7];
@@ -215,7 +226,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 2)
 				{
 					const float In = GEo((Tw - G.SlowAt) / 0.30f);
-					X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.85f * In, 0.f);
+					X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.85f * In * OwnK, 0.f);
 					X2Draw(GK(P, 3), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(1.9f - 0.3f * In)), A1(CSlow, 0.85f), 14.f, -1.1f, 0.85f * In, 1.f);
 					if (Every(G.FxNext[2], 0.22f)) { XGearCCFx2::GapFx(W, TEXT("SlowDrip"), Pos + FVector(GapRng.FRandRange(-80.f, 80.f), GapRng.FRandRange(-80.f, 80.f), -10.f), GDown, true); }
 					++NGap[8];
@@ -224,7 +235,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 1)
 				{
 					const float Jit = 0.65f + 0.35f * GapRng.FRand();
-					X2DrawSM(GK(P, 4), Bm, TEXT("HullFx_N"), Bt, CStun, 0.f, 1.f, 1.f, 0.f);
+					X2DrawSM(GK(P, 4), Bm, TEXT("HullFx_N"), Bt, CStun, 0.f, 1.f, 1.f * OwnK, 0.f);
 					X2Draw(GK(P, 5), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 220.f, 0.f), Feet, FVector(1.6f + 0.15f * Jit)), A1(CStun, 1.f), 12.f, 3.f, 0.75f * Jit, 1.f);
 					if (Every(G.FxNext[3], 0.15f)) { const FVector Dv = FVector(GapRng.FRandRange(-1.f, 1.f), GapRng.FRandRange(-1.f, 1.f), GapRng.FRandRange(0.2f, 1.f)).GetSafeNormal(); XGearCCFx2::GapFx(W, TEXT("StunSpark"), Pos + Dv * 110.f, Dv.Rotation(), true); }
 					++NGap[11];
@@ -234,11 +245,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					const float In = GEo((Tw - G.SealAt) / 0.28f);
 					// 🔴 g1: 水平の輪はカメラとほぼ同じ高さ = 横からの細い線にしか写らなかった → カメラへ向けた輪（印）が、その面の中で回る
-					const FVector Top = Pos + FVector(0.f, 0.f, 150.f);
+					const FVector Top = Pos + FVector(0.f, 0.f, 115.f);   // 🔴 g1: 150 cm・0.95 m は相手から離れて大きく淡く写った = 近く・小さく・濃く
 					const FVector Tv = (CamP - Top).GetSafeNormal();
-					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 1.4f) * FaceZ(Tv).Quaternion(), Top, FVector(0.95f + 0.8f * (1.f - In))), A1(CSeal, 1.f), 14.f, 0.f, 0.95f * In, 0.f);
-					X2Draw(GK(P, 7), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, -Tw * 2.0f) * FaceZ(Tv).Quaternion(), Top + Tv * 10.f, FVector(0.62f + 0.5f * (1.f - In))), A1(CSeal, 0.9f), 10.f, 0.f, 0.80f * In, 0.f);
-					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSeal, 0.f, 3.f, 0.55f * In, 0.f);
+					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 1.4f) * FaceZ(Tv).Quaternion(), Top, FVector(0.66f + 0.6f * (1.f - In))), A1(CSeal, 1.f), 12.f, 0.f, 1.f * In, 0.f);
+					X2Draw(GK(P, 7), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, -Tw * 2.0f) * FaceZ(Tv).Quaternion(), Top + Tv * 10.f, FVector(0.42f + 0.4f * (1.f - In))), A1(CSeal, 1.f), 8.f, 0.f, 0.95f * In, 0.f);
+					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSeal, 0.f, 3.f, 0.55f * In * OwnK, 0.f);
 					if (Every(G.FxNext[4], 0.35f)) { XGearCCFx2::GapFx(W, TEXT("SealMote"), Top, GDown, true); }
 					++NGap[13];
 				}
@@ -248,7 +259,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Rem = (G.ImmuneUntil - Tw) / Skill::StunImmuneSec;
 					const float Age = Skill::StunImmuneSec - (G.ImmuneUntil - Tw);
 					const float K = 0.30f + 0.55f * (1.f - GEo(Age / 0.6f)) + 0.15f * Rem;
-					X2DrawSM(GK(P, 9), Bm, TEXT("HullFx_N"), Bt, CImmune, 0.f, 5.f, K * (0.35f + 0.65f * FMath::Min(1.f, Rem * 4.f)), 0.f);
+					X2DrawSM(GK(P, 9), Bm, TEXT("HullFx_N"), Bt, CImmune, 0.f, 5.f, K * (0.35f + 0.65f * FMath::Min(1.f, Rem * 4.f)) * OwnK, 0.f);
 					X2Draw(GK(P, 10), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, -Tw * 40.f, 0.f), Feet + FVector(0.f, 0.f, 2.f), FVector(1.25f + 0.35f * Rem)), A1(CImmune, 0.9f), 12.f, 0.f, 0.55f * FMath::Min(1.f, Rem * 4.f), 0.f);
 					++NGap[25];
 				}
@@ -285,7 +296,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (Every(G.FxNext[5], 0.16f))
 					{
 						const float U = GapRng.FRand();
-						const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
+						const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));   // 二次の曲線の制御点（頂 = 0.09 × 距離 = 帯の弧と同じ）
 						XGearCCFx2::GapFx(W, TEXT("HealMote"), FMath::Lerp(FMath::Lerp(P0, P1, U), FMath::Lerp(P1, P2, U), U), GUp, true);
 					}
 					++NGap[1];
@@ -314,7 +325,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Ch = bStunned ? 1.f : GEo((Tw - G.BeamFAt) / Skill::StunHoldSec);
 					const float Len = float(FVector::Dist(P0, P2));
 					const FVector Dir = (P2 - P0).GetSafeNormal();
-					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 0.30f + 0.30f * Ch), 50.f + 90.f * Ch, 1.f, 0.20f + 0.45f * Ch, 0.f);   // 地 = 琥珀の薄い光の鞘（溜めで太る）
+					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 0.30f + 0.30f * Ch), 50.f + 90.f * Ch, 1.f, 0.20f + 0.45f * Ch, 0.f, 0.5f);   // 地 = 琥珀の薄い光の鞘（溜めで太る）
 					const float Tq = FMath::FloorToFloat(Tw * 24.f);
 					for (int32 b = 0; b < 2; ++b)
 					{
@@ -342,7 +353,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			{
 				if (!bOwn && Tw >= G.GhostNext)
 				{
-					G.GhostNext = Tw + 0.06f;
+					G.GhostNext = Tw + 0.08f;
 					FGapFx Fx; Fx.Kind = GxGhost; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 0.26f; Fx.Mesh = P->Body->GetStaticMesh(); Fx.X = P->Body->GetComponentTransform(); Fx.Col = XGearCCCfg::TeamColor(P->Team, Lt); Fx.Col.A = 1.f;
 					AddFx(Fx);
 				}
@@ -626,7 +637,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			// G5 副 = 後ろへ流れる尾（0.25 秒前の位置から）/ 地 = こぼれるきらめき
 			Dg->Trail.Add(Dp); Dg->TrailT.Add(Tw);
 			while (Dg->TrailT.Num() > 2 && Tw - Dg->TrailT[0] > 0.25f) { Dg->Trail.RemoveAt(0); Dg->TrailT.RemoveAt(0); }
-			if (Dg->Trail.Num() >= 2 && FVector::DistSquared(Dg->Trail[0], Dp) > FMath::Square(60.f)) { DrawX2Beam(GK(D, 50), Dg->Trail[0], Dp, A1(Tc, 0.55f), 26.f, 0.f, 0.6f, 0.f); }
+			if (Dg->Trail.Num() >= 2 && FVector::DistSquared(Dg->Trail[0], Dp) > FMath::Square(60.f)) { DrawX2Beam(GK(D, 50), Dg->Trail[0], Dp, A1(Tc, 0.65f), 26.f, 0.f, 0.6f, 0.f, 0.5f); }
 			if (Every(Dg->MoteNext, 0.08f)) { XGearCCFx2::GapFx(W, TEXT("DroneMote"), Dp, GUp, bAllyD); }
 			++NGap[5];
 			// G6 張り付いている間 = 相手の船体へ噛む短い稲妻 + 火花 + 相手の船体の薄い光（チームの色の縁 = 位置を見せ続けている印）
@@ -888,7 +899,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (UStaticMesh* Gm = F.Mesh.Get())
 				{
 					FTransform X = F.X; X.SetScale3D(F.X.GetScale3D() * (1.f - 0.10f * GEo(K)));
-					X2DrawSM(F.Key, Gm, TEXT("HullFx_N"), X, F.Col, 0.f, 6.f, 0.60f * (1.f - GEi(K)), 0.f);
+					X2DrawSM(F.Key, Gm, TEXT("HullFx_N"), X, F.Col, 0.f, 6.f, 0.45f * (1.f - GEi(K)), 0.f);
 				}
 				break;
 			}
@@ -970,7 +981,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Dv = CamRt * FMath::Cos(An) + CamUp * FMath::Sin(An);
 						const float R0 = Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(27.f, 14.f, GEo(K))));
 						const float Ln = Dc * FMath::Tan(FMath::DegreesToRadians(5.f)) * (1.f - 0.4f * K);
-						DrawX2Beam(F.Key + k, Cc + Dv * R0, Cc + Dv * (R0 + Ln), A1(F.Col, 0.95f * (1.f - GEi(K))), 3.2f, 0.f, 1.f, 0.f);
+						Strip(F.Key + k, Cc + Dv * R0, Cc + Dv * (R0 + Ln), A1(F.Col, 0.95f * (1.f - GEi(K))), 3.2f, 0.f, 1.f);
 					}
 				}
 				else { X2Draw(F.Key, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FaceZ(-CamF), Cc, FVector(Dc * FMath::Tan(FMath::DegreesToRadians(FMath::Lerp(13.f, 26.f, GEo(K)))) / 100.f)), F.Col, 16.f, 0.f, 0.7f * (1.f - GEi(K)), 0.f); }

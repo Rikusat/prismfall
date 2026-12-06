@@ -635,7 +635,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 							Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
 						}
 					}
-					if (bX2Beam) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), 110.f, 0.f, 1.f, 0.18f * float(FVector::Dist(P0, P2))); }   // 素材の回: 2 本の縒りが流れる帯（弧）
+					if (bX2Beam) { const bool bGapB = bGapX2 && !bX2Sk; DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 80.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.55f : 0.f); }   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
 					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
 					{
@@ -693,7 +693,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				if (bX2Sk) { break; }
-				if (bGapX2 && (Fd.Kind == 6 || Fd.Kind == 3)) { continue; }   // 技の抜けを埋める回: 道と天蓋はメッシュで描いた
+				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);

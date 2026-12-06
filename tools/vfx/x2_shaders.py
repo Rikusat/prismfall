@@ -60,7 +60,7 @@ HEX_SHIELD = (
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
     " float hf = max(max(G.flash(Wp, Hit0, Tm, 120.0), G.flash(Wp, Hit1, Tm, 120.0)), max(G.flash(Wp, Hit2, Tm, 120.0), G.flash(Wp, Hit3, Tm, 120.0)));"
     " float faceA = (0.17 + 0.26 * fres + 0.06 * nz.r + 0.14 * band + 0.14 * pulse) * OwnK;"
-    " float lineA = lnk * (0.72 + 0.28 * flick) * (0.45 + 0.55 * OwnK);"
+    " float lineA = lnk * (0.72 + 0.28 * flick) * (0.45 + 0.55 * OwnK) * LineK;"   # LineK = 技の抜けを埋める回（既定の天蓋 = 波紋だけの薄い層・既定 1 = 前のまま）
     " float3 faceC = sat * (1.25 + 1.3 * fres + 1.2 * band + 1.6 * pulse);"
     " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, core * 0.85);"
     " float3 col = lerp(faceC, lineC, lnk);"
@@ -280,7 +280,7 @@ HITS = {"Hit0": (0.0, 0.0, 0.0, -99.0), "Hit1": (0.0, 0.0, 0.0, -99.0), "Hit2": 
 #   wpo・wpo_inputs・wpo_local / lit（世界の光を受ける）/ cap（色みを保つ上限）/ nf（カメラの近くで薄れる 始まり・幅 cm）/ usage = "mesh"（部品に付ける材）| "particle"
 MATS = {
     "HexShield": dict(code=sub(HEX_SHIELD, GB=3.0, GC=3.6), inputs=["UV", "UV1", "UV3", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
-                      params={"Open": 1.0, "OwnK": 1.0}, vparams=dict(HITS),
+                      params={"Open": 1.0, "OwnK": 1.0, "LineK": 1.0}, vparams=dict(HITS),
                       wpo=HEX_SHIELD_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
     "HexShell": dict(code=sub(HEX_SHELL, GB=3.0, GC=3.8), inputs=["UV", "UV1", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
                      params={"Open": 1.0, "OwnK": 1.0, "HitFace": 1.0, "HitLine": 1.0, "HitFlash": 1.0, "HitRad": 120.0, "HitHot": 1.35, "HitHole": 0.0}, vparams=dict(HITS),
@@ -314,7 +314,7 @@ BEAM = (
     " float stun = saturate(arc.r * 1.3 + arc.b * 0.9);"
     " float m = lerp(heal, stun, P1);"
     " float glow = lerp(sheath * 0.55, arc.g * 0.7, P1);"
-    " float3 col = lerp(Col.rgb * (1.4 + 1.2 * n2), " + WHITE + " * 3.6, saturate(m * (0.55 + 0.45 * P2)));"
+    " float3 col = lerp(Col.rgb * (1.4 + 1.2 * n2), " + WHITE + " * 3.6, saturate(m * (0.55 + 0.45 * P2)) * (1.0 - Sat));"   # Sat = 技の抜けを埋める回（既定の帯 = 白みを減らして明るい背景でも色で読む・0 = 前のまま）
     " float al = saturate(m + glow * (0.6 + 0.4 * n2)) * ends * Col.a;"
     " return float4(col * (0.8 + 0.5 * P2), al);"
 )
@@ -449,7 +449,7 @@ GLINT = (
 COLP = {"Col": (1.0, 1.0, 1.0, 1.0)}
 P4 = {"P0": 1.0, "P1": 0.0, "P2": 1.0, "P3": 0.0}
 MATS.update({
-    "Beam": dict(code=BEAM, inputs=["UV", "Tm"], tex=["Noise", "Arc"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
+    "Beam": dict(code=BEAM, inputs=["UV", "Tm"], tex=["Noise", "Arc"], params=dict(P4, Sat=0.0), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "Curtain": dict(code=CURTAIN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(120.0, 380.0)),
     "FloorDisc": dict(code=sub(FLOOR_RING, RADK=9.0, FILL=0.03, OUTK=0.0, INK=0.0, AW0=0.70, ARK=0.34, ZIG=0.5), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "FloorRing": dict(code=sub(FLOOR_RING, RADK=2.2, FILL=0.14, OUTK=0.80, INK=0.6, AW0=0.50, ARK=0.8, ZIG=1.2), inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
@@ -498,8 +498,8 @@ HULLFX = HULLH + (
     "  float edge = 1.0 - smoothstep(0.0, 0.11, d2 - d1);"
     "  float rr = P3 * 320.0; float reach = 1.0 - smoothstep(rr - 60.0, rr + 10.0, length(Op));"
     "  float br = 0.75 + 0.25 * sin(Tm * 5.0 + d1 * 9.0);"
-    "  al = (edge * (0.70 + 0.30 * br) + rim * 0.42) * reach;"
-    "  col = lerp(Col.rgb * 2.6, float3(1.0, 0.90, 0.78) * 5.5, edge * edge * 0.6) * br;"
+    "  al = (edge * (0.78 + 0.22 * br) + rim * 0.22) * reach;"
+    "  col = lerp(Col.rgb * 3.0, float3(1.0, 0.86, 0.70) * 5.0, edge * edge * 0.32) * br;"
     " } else if (m < 1.5) {"
     "  float3 p = Op * 0.0085 + float3(tq * 0.37, tq * 0.71, tq * 0.13);"
     "  float nn = H.vn3(p) * 0.62 + H.vn3(p * 2.07 + 3.1) * 0.28 + H.vn3(p * 4.3 + 7.7) * 0.10;"
@@ -533,7 +533,7 @@ HULLFX = HULLH + (
     "  col = Col.rgb * (1.7 + 1.6 * fres) + float3(1.0, 1.0, 1.0) * (fres * 1.4);"
     " } else {"
     "  float sc = 0.85 + 0.15 * sin(Wp.z * 0.22 + Tm * 38.0);"
-    "  al = (0.10 + 0.90 * fres) * sc;"
+    "  al = (0.20 + 0.80 * fres) * sc;"
     "  col = Col.rgb * (1.4 + 2.6 * fres) + float3(1.0, 1.0, 1.0) * (fres * 0.9);"
     " }"
     " return float4(col, saturate(al) * k);"
@@ -588,7 +588,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v36"
+VER = "x2-v38"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
