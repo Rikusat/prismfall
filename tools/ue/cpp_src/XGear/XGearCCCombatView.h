@@ -239,6 +239,6 @@ private:
 	int32 NGap[40] = { 0 };   // 計器: G<番号> ごとに出した回数（続く物は「描いたフレーム」）
 	float GapLogT = -99.f;
 	int32 GapFoeSeenN = 0, GapFoeHiddenN = 0, GapXrayCloakSkip = 0;
-	int32 GapOwnAtHit = 0, GapOwnAtMiss = 0;          // r4: 自機の印を画面の位置から置いた数 / 前の置き方に戻った数
+	int32 GapOwnAtHit = 0, GapOwnAtMiss = 0, GapGraceN = -1;   // r5: GapGraceN = 着地を指す 5 秒の灯の数（消えた瞬間の欠片）          // r4: 自機の印を画面の位置から置いた数 / 前の置き方に戻った数
 	FVector GapOwnOff[2] = { FVector::ZeroVector, FVector::ZeroVector }; bool bGapOwnOff = false;   // r4: 自機のビームの根元・自機に当たるビームの先（自機からの差）
 };
