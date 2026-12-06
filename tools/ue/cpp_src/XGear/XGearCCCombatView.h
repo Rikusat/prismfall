@@ -203,6 +203,8 @@ private:
 		float StreakT = -9.f; FVector StreakFrom = FVector::ZeroVector;
 		int32 FastN = 0;                                   // 速い窓が続いた数（突進 = 2 つ以上）
 		float LosNext = 0.f, XrayK = 0.f; bool bLos = true;   // 壁越しの輪郭: 見通し（印を見ない）・出入りの濃さ
+		uint8 PopBits = 0;                                  // r2: 状態が付いた瞬間（まだ見せていない = 見えた時に 1 回の弾け）
+		int32 ImmuneN = 3;                                  // r2: 免疫の欠片の残り（減った瞬間に小さい弾け）
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）
@@ -210,7 +212,7 @@ private:
 	                TWeakObjectPtr<UStaticMesh> Mesh; FTransform X = FTransform::Identity; TWeakObjectPtr<const AXGearCCPawn> P; };
 	TArray<FGapFx> GapFxs;
 	uint64 GapSeq = 1;
-	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f; int32 Team = 0; bool bAtt = false, bLock = false; TArray<FVector> Trail; TArray<float> TrailT; };
+	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f, AttT = -9.f; int32 Team = 0; bool bAtt = false, bLock = false, bBornFx = false; TArray<FVector> Trail; TArray<float> TrailT; };
 	TMap<TWeakObjectPtr<const class AXGearCCDrone>, FGapDrone> GapDrones;
 	struct FGapWall { FVector Last = FVector::ZeroVector; uint8 NodeBits = 0; float LastT = -1.f; FVector Vel = FVector::ZeroVector; float SparkNext = 0.f, RippleNext = 0.f; int32 Team = 0; float Yaw = 0.f; };
 	TMap<TWeakObjectPtr<const class AXGearCCWall>, FGapWall> GapWalls;
@@ -229,10 +231,10 @@ private:
 	float GapScanSeen = 0.f;
 	// 自分の画面だけ（持ち主だけに届く欄・手元の見え）
 	int32 GapUseE = -1, GapUseQ = -1, GapUseF = -1;
-	float GapBreakUntil = -9.f, GapUseFAt = -9.f, GapScopePrev = 0.f, GapLockPrev = 0.f, GapScanPendT = -9.f, GapScanMark0 = 0.f;
+	float GapBreakUntil = -9.f, GapUseFAt = -9.f, GapScopePrev = 0.f, GapLockPrev = 0.f, GapScanPendT = -9.f, GapScanMark0 = 0.f, GapFlySputNext = 0.f;
 	uint8 GapHitSerial = 0; bool bGapHitInit = false; FVector GapScanAt = FVector::ZeroVector;
 	FRandomStream GapRng = FRandomStream(4711);   // 見えだけの乱数（試合の乱数と別の流れ = docs/96 §1-3）
 	int32 NGap[40] = { 0 };   // 計器: G<番号> ごとに出した回数（続く物は「描いたフレーム」）
 	float GapLogT = -99.f;
-	int32 GapFoeSeenN = 0, GapFoeHiddenN = 0;
+	int32 GapFoeSeenN = 0, GapFoeHiddenN = 0, GapXrayCloakSkip = 0;
 };

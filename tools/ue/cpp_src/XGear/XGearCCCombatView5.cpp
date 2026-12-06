@@ -243,6 +243,19 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 	const FVector P = D->GetActorLocation() + FVector(0.f, 0.f, 6.f * FMath::Sin(Tm * 3.1f));
 	const uint64 K0 = uint64(GetTypeHash(D)) << 8;
 	// 胴 = 立てた結晶（ゆっくり回る）+ 傾いて回る輪 2 本（張り付いている間は速く・大きく）
+	if (XGearCCFx2::Gap(W) && !XGearCCFx2::On(W, 4))
+	{
+		// 🔴 技の抜けを埋める回 r2: 淡く透ける結晶は白い結晶の壁の前で溶けた（批評「淡い半透明の柱」）= 密な結晶の胴 + 周りを回る結晶 3 つ（羽の代わり）
+		X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.25f * K, 1.6f * K, 1.6f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+		const float Sp2 = D->bAttached ? 9.f : 5.f;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float An = Tm * Sp2 + float(k) * 2.094f;
+			const FVector Cp = P + FVector(FMath::Cos(An) * 55.f * K, FMath::Sin(An) * 55.f * K, 8.f * FMath::Sin(Tm * 4.f + float(k)));
+			X2Draw(K0 | (4 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An), 0.f), Cp, FVector(0.30f, 0.20f, 0.20f) * K), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+		}
+		return;
+	}
 	X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalS_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.5f * K, 2.1f * K, 2.1f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
 	const float Sp = D->bAttached ? 300.f : 140.f;
 	X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(28.f, Tm * Sp, 0.f), P, FVector(1.5f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 6.f, 0.f, 1.f, 0.f);

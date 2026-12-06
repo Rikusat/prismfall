@@ -512,7 +512,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		FXGearCCField Fd;
 		Fd.Pos = Here;
 		Fd.R = Skill::ImpactRM;
-		Fd.EndTime = Now() + 0.45f;
+		Fd.EndTime = Now() + Skill::ImpactFxSec;
 		Fd.Kind = 5;   // 衝撃の輪（見えだけ）
 		Fd.Team = int8(P->Team);
 		GS->Fields.Add(Fd);

@@ -82,6 +82,7 @@ namespace XGearCC
 		constexpr float DashPushMps = 24.f, DashPushSec = 0.4f;                    // 触れた敵を横へ（24 × 0.4 ÷ 2 = 4.8 m）
 		constexpr float BreakBuffSec = 6.f, BreakSec = 4.f, BreakK = 1.25f, BreakCdSec = 14.f;
 		constexpr float ImpactRM = 14.f, ImpactDamage = 150.f, ImpactPushM = 14.f, ImpactPushSec = 0.5f, ImpactCapSec = 6.f, ImpactCapK = 2.f;
+		constexpr float ImpactFxSec = 0.45f;   // 衝撃の輪の区画（見えだけ）の長さ = 区画の終わり − これ = 使った時刻（技の抜けを埋める回の監査 破-2: 見えが規則の時刻を出す）
 		constexpr float AssistSec = 8.f, TailwindK = 0.5f;
 		// ジャマー
 		constexpr float CloneSec = 6.f, CloneCdSec = 16.f, CloneMarkSec = 3.f, CloneSteer = 0.6f;

@@ -312,8 +312,9 @@ BEAM = (
     " float4 arc = Texture2DSample(Arc, ArcSampler, float2(frac(uu * 0.35 + row * 0.37), (row + saturate(UV.y)) / 8.0));"
     " float heal = saturate(max(max(c1, c2) * 0.9, core * 0.55) + bead);"
     " float stun = saturate(arc.r * 1.3 + arc.b * 0.9);"
-    " float m = lerp(heal, stun, P1);"
-    " float glow = lerp(sheath * 0.55, arc.g * 0.7, P1);"
+    " float solid = saturate(core * 1.1 + (1.0 - smoothstep(0.0, 0.60, abs(v))) * 0.50);"   # P1 = 2: 芯の明るい一本の帯（技の抜けを埋める回 r2: 縁の線・稲妻の芯）
+    " float m = (P1 < 1.5) ? lerp(heal, stun, saturate(P1)) : solid;"
+    " float glow = (P1 < 1.5) ? lerp(sheath * 0.55, arc.g * 0.7, saturate(P1)) : sheath * 0.30;"
     " float3 col = lerp(Col.rgb * (1.4 + 1.2 * n2), " + WHITE + " * 3.6, saturate(m * (0.55 + 0.45 * P2)) * (1.0 - Sat));"   # Sat = 技の抜けを埋める回（既定の帯 = 白みを減らして明るい背景でも色で読む・0 = 前のまま）
     " float al = saturate(m + glow * (0.6 + 0.4 * n2)) * ends * Col.a;"
     " return float4(col * (0.8 + 0.5 * P2), al);"
@@ -401,6 +402,23 @@ CRYSTAL_S = (
     " float al = saturate(0.42 + 0.30 * fres + 0.45 * gl + seam * 0.70) * Col.a;"
     " return float4(col, al);"
 )
+# ---- 密な結晶（技の抜けを埋める回 r2: 状態の欠片・ドローン・装甲の板）: 濃い色の面 + 明るい稜 + 縁 = 白い結晶の壁・明るい床の前でも形で読める
+#      （CrystalS は淡く透けて、白い背景で溶けた = 批評 1 ラウンド目「淡い半透明の箱」）
+CRYSTAL_D = (
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y;"
+    " float3 sat = Col.rgb;"
+    " float3 n = normalize(N);"
+    " float ndv = abs(dot(n, normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.0);"
+    " float seam = 1.0 - smoothstep(0.35, 1.3, d);"
+    " float3 L = normalize(float3(-0.45, 0.35, 0.82));"
+    " float gl = pow(saturate(abs(dot(n, L))), 8.0);"
+    " float face = 0.30 + 0.70 * rnd;"
+    " float3 col = sat * (0.42 * face + 1.1 * fres + 1.6 * gl) + " + WHITE + " * (0.7 * gl);"
+    " col = lerp(col, lerp(sat * 2.4, " + WHITE + " * 2.6, 0.30), seam);"
+    " float al = saturate(0.84 + 0.16 * fres + seam * 0.2) * Col.a;"
+    " return float4(col, al);"
+)
 # ---- 弾の芯（結晶の矢じり・メッシュの粒）: 白熱した芯 + チームの色の面 + 白い稜。年齢で消えない（当たるまで飛ぶ）
 BOLT = (
     "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y;"
@@ -456,6 +474,7 @@ MATS.update({
     "Road": dict(code=ROAD, inputs=["UV", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
     "Column": dict(code=COLUMN, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(450.0, 1100.0)),
     "CrystalS": dict(code=CRYSTAL_S, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 160.0)),
+    "CrystalD": dict(code=CRYSTAL_D, inputs=["UV", "UV1", "N", "V"], vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 120.0)),
     # スキルの出た瞬間のコマ送り（昼の露出で白へ抜けない濃さ = 前の回の BurstS と同じ上限 1.7）
     "FbBurstS": dict(code=sub(FB_BURST, FBTEX="BurstH", SATC=TEAMSAT, GB=2.8, GC=5.0, ZOOM=1.0), inputs=["UV", "Rt", "Sd", "Team", "Lin"], tex=["BurstH"], team=True, seed="world", usage="particle", cap=1.7),
     # 弾の姿（メッシュの粒）
@@ -495,42 +514,44 @@ HULLFX = HULLH + (
     "  float3 p = Op * 0.0145; float3 ip = floor(p); float3 fp = frac(p); float d1 = 8.0; float d2 = 8.0;"
     "  [loop] for (int zz = -1; zz <= 1; zz++) { for (int yy = -1; yy <= 1; yy++) { for (int xx = -1; xx <= 1; xx++) {"
     "   float3 g = float3(xx, yy, zz); float d = length(g + H.h33(ip + g) - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } } }"
-    "  float edge = 1.0 - smoothstep(0.0, 0.11, d2 - d1);"
+    "  float edge = 1.0 - smoothstep(0.0, 0.16, d2 - d1);"
     "  float rr = P3 * 320.0; float reach = 1.0 - smoothstep(rr - 60.0, rr + 10.0, length(Op));"
-    "  float br = 0.75 + 0.25 * sin(Tm * 5.0 + d1 * 9.0);"
-    "  al = (edge * (0.78 + 0.22 * br) + rim * 0.22) * reach;"
-    "  col = lerp(Col.rgb * 3.0, float3(1.0, 0.86, 0.70) * 5.0, edge * edge * 0.32) * br;"
+    "  float br = 0.80 + 0.20 * sin(Tm * 5.0 + d1 * 9.0);"
+    "  al = (edge * (0.85 + 0.15 * br) + rim * 0.30) * reach;"
+    # 🔴 r2: 色 × 3.0 と白 × 5.0 は明るい画で白く飛んだ（批評「色むら」「白い霜」）= 色を濃く・白は芯だけ
+    "  col = lerp(Col.rgb * 1.6, float3(1.0, 0.80, 0.55) * 2.6, edge * edge * 0.22) * br;"
     " } else if (m < 1.5) {"
     "  float3 p = Op * 0.0085 + float3(tq * 0.37, tq * 0.71, tq * 0.13);"
     "  float nn = H.vn3(p) * 0.62 + H.vn3(p * 2.07 + 3.1) * 0.28 + H.vn3(p * 4.3 + 7.7) * 0.10;"
-    "  float ln = 1.0 - smoothstep(0.0, 0.045, abs(nn - 0.5));"
-    "  float msk = smoothstep(0.36, 0.56, H.vn3(Op * 0.004 + float3(tq * 0.21, 1.3, tq * 0.17)));"
-    "  al = ln * msk * 1.1 + rim * 0.38 * (0.65 + 0.35 * H.h3(float3(tq, 1.0, 2.0)));"
-    "  col = lerp(Col.rgb * 3.0, float3(1.0, 0.95, 0.85) * 6.5, ln * ln * 0.7);"
+    "  float ln = 1.0 - smoothstep(0.0, 0.075, abs(nn - 0.5));"
+    "  float msk = smoothstep(0.30, 0.50, H.vn3(Op * 0.004 + float3(tq * 0.21, 1.3, tq * 0.17)));"
+    "  al = ln * msk * 1.15 + rim * 0.50 * (0.65 + 0.35 * H.h3(float3(tq, 1.0, 2.0)));"
+    "  col = lerp(Col.rgb * 1.6, float3(1.0, 0.82, 0.45) * 2.8, ln * ln * 0.30);"
     " } else if (m < 2.5) {"
     "  float2 c = Op.xy / 38.0; float2 ic = floor(c); float rnd = H.h3(float3(ic, 3.7));"
-    "  float colm = 1.0 - smoothstep(0.12, 0.24, length(frac(c) - 0.5 - (float2(rnd, frac(rnd * 7.3)) - 0.5) * 0.3));"
+    "  float colm = 1.0 - smoothstep(0.14, 0.26, length(frac(c) - 0.5 - (float2(rnd, frac(rnd * 7.3)) - 0.5) * 0.3));"
     "  float u = frac(Wp.z * 0.009 + Tm * (0.50 + 0.5 * rnd) + rnd * 7.0);"
     "  float st = pow(1.0 - smoothstep(0.0, 0.45, u), 1.6) * step(0.30, frac(rnd * 13.1));"
-    "  al = colm * st * 1.25 + rim * 0.48;"
-    "  col = lerp(Col.rgb * 2.4, float3(0.92, 0.98, 1.0) * 4.5, saturate(colm * st * (1.0 - u * 1.6)));"
+    "  al = colm * st * 1.25 + rim * 0.55;"
+    "  col = lerp(Col.rgb * 1.5, float3(0.70, 0.92, 1.0) * 2.4, saturate(colm * st * (1.0 - u * 1.6)) * 0.5);"
     " } else if (m < 3.5) {"
-    "  float bands = smoothstep(0.80, 0.97, frac(Wp.z * 0.022 - Tm * 0.85));"
-    "  float sl = smoothstep(0.86, 1.0, frac((Op.x + Op.z) * 0.020 + Tm * 0.6));"
-    "  al = bands * 0.80 + sl * 0.35 + rim * 0.38;"
-    "  col = lerp(Col.rgb * 2.4, float3(0.96, 0.92, 1.0) * 4.5, bands * 0.45);"
+    "  float bands = smoothstep(0.78, 0.96, frac(Wp.z * 0.022 - Tm * 0.85));"
+    "  float sl = smoothstep(0.84, 1.0, frac((Op.x + Op.z) * 0.020 + Tm * 0.6));"
+    "  al = bands * 0.85 + sl * 0.40 + rim * 0.45;"
+    "  col = lerp(Col.rgb * 1.6, float3(0.85, 0.70, 1.0) * 2.4, bands * 0.25);"
     " } else if (m < 4.5) {"
     "  float sl = floor(Wp.z / 7.0); float fz = frac(Wp.z / 7.0);"   # 🔴 g1: 30 cm の塊は白い四角の板に写った = 横の細い裂け目（7 cm の帯が 1/24 秒ごとに入れ替わる）
-    "  float on = step(0.82, H.h3(float3(sl, tq * 1.37, 2.1)));"
+    "  float on = step(0.78, H.h3(float3(sl, tq * 1.37, 2.1)));"
     "  float tear = on * smoothstep(0.0, 0.25, fz) * (1.0 - smoothstep(0.75, 1.0, fz));"
     "  float jit = H.h3(float3(floor(Op.x / 25.0), sl, tq));"
-    "  al = tear * (0.55 + 0.45 * jit) + rim * 0.36 * (0.6 + 0.4 * H.h3(float3(tq, 7.0, 3.0)));"
-    "  col = lerp(Col.rgb * 2.6, float3(1.0, 1.0, 1.0) * 3.5, tear * jit * 0.4);"
+    "  al = tear * (0.65 + 0.35 * jit) + rim * 0.42 * (0.6 + 0.4 * H.h3(float3(tq, 7.0, 3.0)));"
+    # 🔴 r2: 白い乳白の膜に見えた（批評「透明そのものに見える」）= 紫のまま・白を混ぜない
+    "  col = Col.rgb * (1.5 + 0.6 * tear * jit);"
     " } else if (m < 5.5) {"
-    "  float3 c = frac(Op / 45.0); float3 e3 = 1.0 - smoothstep(0.0, 0.07, min(c, 1.0 - c));"
+    "  float3 c = frac(Op / 45.0); float3 e3 = 1.0 - smoothstep(0.0, 0.09, min(c, 1.0 - c));"
     "  float e = max(max(e3.x, e3.y), e3.z);"
-    "  al = e * 0.34 + rim * 0.62;"
-    "  col = Col.rgb * (1.7 + 1.6 * fres) + float3(1.0, 1.0, 1.0) * (fres * 1.4);"
+    "  al = e * 0.45 + rim * 0.62;"
+    "  col = Col.rgb * (1.4 + 1.0 * fres) + float3(1.0, 1.0, 1.0) * (fres * 0.5);"
     " } else {"
     "  float sc = 0.85 + 0.15 * sin(Wp.z * 0.22 + Tm * 38.0);"
     "  al = (0.20 + 0.80 * fres) * sc;"
@@ -542,11 +563,11 @@ HULLFX_WPO = "return normalize(N) * (P1 > 5.5 ? 0.5 : 5.0);"   # 機体の面か
 # ---- 壁越しの輪郭（奥行きを見ない = 壁の向こうでも描く）: 縁 + 上から下へ走る走査の線。P2 = 強さ
 XRAY = (
     "float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
-    " float rim = pow(1.0 - ndv, 1.6);"
+    " float rim = smoothstep(0.45, 0.85, 1.0 - ndv);"   # 🔴 r2: pow の縁はぼけた桃色の染みに写った（批評）= 帯の切れた縁の線
     " float scan = smoothstep(0.90, 1.0, frac(Wp.z * 0.014 - Tm * 0.55));"
     " float k = saturate(P2) * Col.a;"
-    " float al = (0.05 + 0.72 * rim + 0.28 * scan) * k;"
-    " float3 col = Col.rgb * (1.3 + 2.2 * rim) + " + WHITE + " * (rim * rim * 1.1 + scan * 0.7);"
+    " float al = (0.18 + 0.82 * rim + 0.30 * scan) * k;"
+    " float3 col = Col.rgb * (0.9 + 1.2 * rim) + " + WHITE + " * (rim * 0.25 + scan * 0.35);"
     " return float4(col, saturate(al));"
 )
 # ---- 封印の斜線の輪（SM_X2_Ring・UV = 周り, 内 0 → 外 1）: P0 = 斜線の数 / P1 = 斜線の流れる速さ / P2 = 濃さ
@@ -588,7 +609,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v38"
+VER = "x2-v39"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

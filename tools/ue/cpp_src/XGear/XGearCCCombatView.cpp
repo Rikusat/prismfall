@@ -609,7 +609,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (!P || P->bDead) { continue; }
 				if (const AXGearCCPawn* A = P->BeamAlly)
 				{
-					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = A->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+					const float Hb = (bGapX2 && !bX2Sk) ? 40.f : 60.f;   // 技の抜けを埋める回 r2: + 60 cm の端は自機の上に浮いて「照準の十字から出る」に見えた（批評）= 船体の上面
+					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, Hb), P2 = A->GetActorLocation() + FVector(0.f, 0.f, Hb);
 					const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
 					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (bS2v ? (3.0f + 0.8f * FMath::Sin(Tm * 9.f)) : (9.f + 3.f * FMath::Sin(Tm * 9.f)));
 					if (bSk8)
@@ -619,7 +620,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector Cf0 = P->GetActorLocation() - FVector(0.f, 0.f, 30.f);
 						FVector Pr = Cf0 + FVector(160.f, 0.f, 0.f);
 						const bool bRingOk = SkGate(P), bPlusOk = SkGate(A);   // 🔴 B-2: 敵の出し手の輪・敵の相手の「＋」は見通しの門の内
-						if (bX2Beam && bRingOk) { X2Draw((uint64(GetTypeHash(P)) << 8) | 3, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Cf0 - FVector(0.f, 0.f, 6.f), FVector(1.7f)), FLinearColor(0.10f, 1.f, 0.32f, 0.8f), 14.f, 0.6f, 1.f, 0.5f); }
+						if (bX2Beam && bRingOk && !(bGapX2 && !bX2Sk)) { X2Draw((uint64(GetTypeHash(P)) << 8) | 3, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Cf0 - FVector(0.f, 0.f, 6.f), FVector(1.7f)), FLinearColor(0.10f, 1.f, 0.32f, 0.8f), 14.f, 0.6f, 1.f, 0.5f); }
 						for (int32 k = 1; !bX2Beam && bRingOk && k <= 24; ++k)
 						{
 							const float Ang = 6.2831853f * float(k) / 24.f;
@@ -635,7 +636,13 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 							Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
 						}
 					}
-					if (bX2Beam) { const bool bGapB = bGapX2 && !bX2Sk; DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 80.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.55f : 0.f); }   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
+					if (bX2Beam)
+					{
+						const bool bGapB = bGapX2 && !bX2Sk;
+						DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 100.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.30f : 0.f);
+						// 技の抜けを埋める回 r2: 「白い結晶の壁の前で溶ける・味方に降りて見えない」（批評）= 同じ弧の芯の一本（P1 = 2）
+						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.45f, 1.f, 0.55f, 1.f), 22.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.35f); }
+					}   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
 					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
 					{
@@ -665,7 +672,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const bool bStun2 = bX2Sk && XGearCCFx2::Stun2() != 0;
 					if (bStun2) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 2, P0, P2, FLinearColor(1.f, 0.62f, 0.12f, 1.f), bStunned ? 170.f : 120.f, 1.f, bStunned ? 1.f : 0.5f, 0.f); }
 					else
-					if (bSk8)
+					if (bSk8 && !(bGapX2 && !bX2Sk))   // 技の抜けを埋める回 r2: 細い折れ線 1 本は「デバッグの線」に見えた（批評）= 主は XGearCCCombatView6.cpp の稲妻の帯
 					{
 						// p252 ⑦: 稲妻の折れ線（麻痺で振れが大きい・1/24 秒ごとに形が変わる）
 						const FVector Dn = P2 - P0;
@@ -681,7 +688,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 							Pz = Cu;
 						}
 					}
-					else { Quad(P0, P2, Side, Am, Am); }
+					else if (!(bGapX2 && !bX2Sk)) { Quad(P0, P2, Side, Am, Am); }
 				}
 			}
 		}
@@ -933,7 +940,16 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					{
 						// 技の抜けを埋める回 G4: 低い追いカメラからは床の輪が地平の線 1 本にしかならず、前の白い線より淡かった = 波の前に立つ低い光の幕（減速して広がり、低くなって消える）
 						const float Hm = 1.6f * (1.f - K) * (1.f - K);
-						if (Hm > 0.05f) { X2Draw(Kq | 3, TEXT("Tube"), TEXT("Curtain_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f, FMath::Max(Rr, 60.f) / 100.f, Hm)), Tq, float(FMath::Max(12, FMath::RoundToInt(6.2832f * FMath::Max(Rr, 60.f) / 100.f / 2.4f))), 1.6f, 0.95f * (1.f - K), 1.f); }
+						// r2: 歯の幕は「音の波形の図」に見えた（批評）= 縁の明るい柔らかい光の壁（Column_N）
+						if (Hm > 0.05f) { X2Draw(Kq | 3, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f, FMath::Max(Rr, 60.f) / 100.f, Hm)), Tq, 4.f, 1.2f, 0.95f * (1.f - K), 1.f); }
+						// r2: 「自機からの発し・出どころが無い」（批評）= 出た所に立つ光の柱（0.4 秒）+ 近くで速く広がる輪（0.35 秒）
+						const float Ag = Fx.T;
+						if (Ag < 0.40f)
+						{
+							X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f);
+							const float Kn = FMath::Clamp(Ag / 0.35f, 0.f, 1.f);
+							X2Draw(Kq | 5, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 6.f), FVector(0.8f + 7.0f * (1.f - (1.f - Kn) * (1.f - Kn) * (1.f - Kn)))), Tq, 24.f, 3.f, 1.f - Kn * Kn, 1.f);
+						}
 					}
 					continue;
 				}
