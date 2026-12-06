@@ -472,7 +472,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					const AXGearCCPawn* P = Cast<AXGearCCPawn>(E);
 					if (!P || P->RoleIdx != 3 || P->bDead) { continue; }   // 監査 3 巡目 L-1: 分身の欄（サーバーだけ）は読まない
-					FSkillFx Fx; Fx.Kind = 2; Fx.Pos = P->GetActorLocation(); Fx.Team = P->Team; Fx.Dur = 0.80f; Fx.R = Skill::ScanRM;
+					FSkillFx Fx; Fx.Kind = 2; Fx.Pos = P->GetActorLocation(); Fx.Team = P->Team; Fx.Dur = 0.80f; Fx.R = Skill::ScanRM; Fx.Pawn = P;   // r2: 出した機体（縁の閃き）
 					SkillFx.Add(Fx);
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKFX] リコンスキャンの輪: %s から r %.0f m（味方の印の終わり %.1f → %.1f）"), *P->GetName(), Skill::ScanRM, ScanMarkEnd, MaxEnd);
 					break;
@@ -946,9 +946,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const float Ag = Fx.T;
 						if (Ag < 0.40f)
 						{
-							X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f);
-							const float Kn = FMath::Clamp(Ag / 0.35f, 0.f, 1.f);
-							X2Draw(Kq | 5, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 6.f), FVector(0.8f + 7.0f * (1.f - (1.f - Kn) * (1.f - Kn) * (1.f - Kn)))), Tq, 24.f, 3.f, 1.f - Kn * Kn, 1.f);
+								// 🔴 r2 の下見: 光の柱（Column_N）はカメラの近く 4.5 m で消える材 = 自機の柱は写らなかった → 出した機体の縁が閃く（0.3 秒）+ 床の輪を翼の外（3 m）から
+								if (const AXGearCCPawn* Sp = Fx.Pawn.Get())
+								{
+									if (Sp->Body && Sp->Body->GetStaticMesh() && Ag < 0.30f) { X2DrawSM(Kq | 6, Sp->Body->GetStaticMesh(), TEXT("HullFx_N"), Sp->Body->GetComponentTransform(), Tq, 0.f, 6.f, 1.f - FMath::Square(Ag / 0.30f), 0.f); }
+									if (!Sp->IsLocallyControlled()) { X2Draw(Kq | 4, TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(0.75f, 0.75f, FMath::Max(5.5f * (1.f - FMath::Square(1.f - FMath::Clamp(Ag / 0.12f, 0.f, 1.f))), 0.05f))), Tq, 4.f, 2.4f, 1.f - FMath::Square(Ag / 0.40f), 0.f); }
+								}
+								const float Kn = FMath::Clamp(Ag / 0.35f, 0.f, 1.f);
+								X2Draw(Kq | 5, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 6.f), FVector(3.0f + 9.0f * (1.f - (1.f - Kn) * (1.f - Kn) * (1.f - Kn)))), Tq, 24.f, 3.f, 1.f - Kn * Kn, 1.f);
 						}
 					}
 					continue;

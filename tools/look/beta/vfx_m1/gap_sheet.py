@@ -5,6 +5,7 @@
 import argparse
 import glob
 import os
+import re
 import runpy
 import sys
 
@@ -14,6 +15,29 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 RS = runpy.run_path(os.path.join(HERE, "..", "vfx_s1", "run_s1.py"), run_name="not_main")
 
+
+
+_BT = {}
+
+
+def burst_ms(p):
+    """枚の撮った時刻（場面の頭 = 状態の命令からの ms）を、撮影のログの [CC-BURST] の行から読む（無ければ None）
+       技の抜けを埋める回 r2: 計算（t0 + i × (gap + 1) / 30）は実際の間隔（gap + 2 コマ）と 1 コマずつずれていた"""
+    d = os.path.dirname(p)
+    if d not in _BT:
+        t = {}
+        lg = os.path.join(d, "XGear5.log")
+        if os.path.exists(lg):
+            for ln in open(lg, encoding="utf-8", errors="replace"):
+                m = re.search(r"\[CC-BURST\] ra_B(\d+) k=(\d+) .*?(\d+\.\d+) 秒", ln)
+                if m:
+                    t[(int(m.group(1)), int(m.group(2)))] = float(m.group(3))
+        _BT[d] = t
+    m = re.search(r"_ra_B(\d+)(?:_k(\d+))?\.png$", os.path.basename(p))
+    if not m:
+        return None
+    v = _BT[d].get((int(m.group(1)), int(m.group(2) or 0)))
+    return None if v is None else int(round(v * 1000))
 
 def font(sz):
     for f in (r"C:\Windows\Fonts\YuGothM.ttc", r"C:\Windows\Fonts\meiryo.ttc", r"C:\Windows\Fonts\msgothic.ttc"):
@@ -81,7 +105,8 @@ def main():
             for ci, p in enumerate(r):
                 im = Image.open(p).convert("RGB").crop((int(W * x0), int(H * y0), int(W * x1), int(H * y1))).resize((cw, chh), Image.LANCZOS)
                 out.paste(im, (LW + ci * cw, TH + ri * chh))
-                ms = int(round((t0 + ci * (gap + 1) / a.fps) * 1000))
+                bm = burst_ms(p)
+                ms = bm if bm is not None else int(round((t0 + ci * (gap + 1) / a.fps) * 1000))
                 dr.rectangle((LW + ci * cw, TH + ri * chh, LW + ci * cw + 70, TH + ri * chh + 22), fill=(0, 0, 0))
                 dr.text((LW + ci * cw + 4, TH + ri * chh + 2), "%d ms" % ms, fill=(255, 255, 255), font=f1)
         fn = os.path.join(a.out, "%s.jpg" % sc)

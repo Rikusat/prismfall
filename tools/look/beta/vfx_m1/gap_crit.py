@@ -7,6 +7,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import runpy
 import shutil
 import sys
@@ -55,6 +56,29 @@ GROUPS = {
 ZOOM = {'g07': (0.05, 0.25, 0.45, 0.6), 'g16': (0.05, 0.2, 0.85, 0.9), 'g14': (0.3, 0.25, 0.75, 0.6), 'g18': (0.15, 0.45, 0.85, 0.95), 'g19': (0.15, 0.1, 0.85, 0.9), 'g08': (0.1, 0.25, 0.5, 0.6), 'g15': (0.0, 0.05, 0.6, 0.65), 'g20': (0.15, 0.3, 0.75, 0.75), 'g21': (0.1, 0.2, 0.75, 0.75), 'g22': (0.0, 0.1, 1.0, 0.8), 'g01': (0.3, 0.15, 0.85, 0.65), 'g23': (0.3, 0.15, 0.85, 0.65), 'g10': (0.1, 0.2, 0.8, 0.95), 'g11': (0.35, 0.25, 0.65, 0.55), 'g24': (0.35, 0.25, 0.65, 0.55), 'g25': (0.35, 0.25, 0.65, 0.55), 'g27': (0.15, 0.3, 0.9, 0.95), 'g02': (0.1, 0.3, 0.9, 0.95), 'g03': (0.1, 0.25, 0.9, 0.95), 'g29': (0.1, 0.25, 0.9, 0.95), 'g04': (0.0, 0.2, 1.0, 0.65), 'g33': (0.1, 0.2, 0.6, 0.6), 'g32': (0.0, 0.2, 1.0, 0.65), 'g05': (0.3, 0.15, 0.7, 0.6), 'g06': (0.35, 0.2, 0.65, 0.55), 'g35': (0.35, 0.2, 0.65, 0.55), 'g30': (0.0, 0.0, 0.6, 0.7), 'g12': (0.2, 0.3, 0.8, 0.8), 'g31': (0.0, 0.2, 1.0, 1.0), 'g13': (0.1, 0.2, 0.5, 0.6), 'g36': (0.15, 0.45, 0.85, 1.0)}   # 主な所の拡大の箱（画の割合）= 機体に掛かった状態の模様を批評役が読める大きさに
 
 
+
+_BT = {}
+
+
+def burst_ms(p):
+    """枚の撮った時刻（場面の頭 = 状態の命令からの ms）を、撮影のログの [CC-BURST] の行から読む（無ければ None）
+       技の抜けを埋める回 r2: 計算（t0 + i × (gap + 1) / 30）は実際の間隔（gap + 2 コマ）と 1 コマずつずれていた"""
+    d = os.path.dirname(p)
+    if d not in _BT:
+        t = {}
+        lg = os.path.join(d, "XGear5.log")
+        if os.path.exists(lg):
+            for ln in open(lg, encoding="utf-8", errors="replace"):
+                m = re.search(r"\[CC-BURST\] ra_B(\d+) k=(\d+) .*?(\d+\.\d+) 秒", ln)
+                if m:
+                    t[(int(m.group(1)), int(m.group(2)))] = float(m.group(3))
+        _BT[d] = t
+    m = re.search(r"_ra_B(\d+)(?:_k(\d+))?\.png$", os.path.basename(p))
+    if not m:
+        return None
+    v = _BT[d].get((int(m.group(1)), int(m.group(2) or 0)))
+    return None if v is None else int(round(v * 1000))
+
 def font(px):
     for f in (r"C:\Windows\Fonts\meiryo.ttc", r"C:\Windows\Fonts\YuGothM.ttc", r"C:\Windows\Fonts\msgothic.ttc"):
         if os.path.exists(f):
@@ -95,7 +119,8 @@ def page(fs, cap, sd, w, cols, crop, fnt, fnt2, fps=30.0, zoom=None):
         im = im.resize((w, int(w * im.height / im.width)), Image.LANCZOS)
         d = ImageDraw.Draw(im)
         d.rectangle((0, 0, 86, 22), fill=(0, 0, 0))
-        d.text((4, 1), "%d ms" % int(round((t0 + i * (gap + 1) / fps) * 1000)), fill=(255, 255, 255), font=fnt2)
+        bm = burst_ms(p)
+        d.text((4, 1), "%d ms" % (bm if bm is not None else int(round((t0 + i * (gap + 1) / fps) * 1000))), fill=(255, 255, 255), font=fnt2)
         ims.append(im)
     if not ims:
         return None
@@ -109,7 +134,8 @@ def page(fs, cap, sd, w, cols, crop, fnt, fnt2, fps=30.0, zoom=None):
             im = im.resize((w, int(w * im.height / im.width)), Image.LANCZOS)
             d = ImageDraw.Draw(im)
             d.rectangle((0, 0, 86, 22), fill=(0, 0, 0))
-            d.text((4, 1), "%d ms" % int(round((t0 + i * (gap + 1) / fps) * 1000)), fill=(255, 255, 255), font=fnt2)
+            bm = burst_ms(p)
+            d.text((4, 1), "%d ms" % (bm if bm is not None else int(round((t0 + i * (gap + 1) / fps) * 1000))), fill=(255, 255, 255), font=fnt2)
             zs.append(im)
     ch = ims[0].height
     rows = (len(ims) + cols - 1) // cols

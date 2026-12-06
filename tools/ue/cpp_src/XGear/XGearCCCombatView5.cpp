@@ -251,8 +251,8 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 		for (int32 k = 0; k < 3; ++k)
 		{
 			const float An = Tm * Sp2 + float(k) * 2.094f;
-			const FVector Cp = P + FVector(FMath::Cos(An) * 55.f * K, FMath::Sin(An) * 55.f * K, 8.f * FMath::Sin(Tm * 4.f + float(k)));
-			X2Draw(K0 | (4 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An), 0.f), Cp, FVector(0.30f, 0.20f, 0.20f) * K), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+			const FVector Cp = P + FVector(FMath::Cos(An) * 70.f * K, FMath::Sin(An) * 70.f * K, 8.f * FMath::Sin(Tm * 4.f + float(k)));
+			X2Draw(K0 | (4 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An), 0.f), Cp, FVector(0.46f, 0.62f, 0.62f) * K), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));   // r2 の下見: 細い針は写らなかった
 		}
 		return;
 	}

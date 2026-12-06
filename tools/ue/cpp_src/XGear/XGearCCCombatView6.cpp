@@ -334,7 +334,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					for (int32 k = 0; k < 3 && !bOwn; ++k)
 					{
 						const float An = float(k) * 2.094f + Tw * 0.8f;
-						const FVector Cp = Pos + FVector(FMath::Cos(An) * (Rh * 0.6f), FMath::Sin(An) * (Rh * 0.6f), Ext.Z + 55.f) + FVector(GapRng.FRandRange(-4.f, 4.f), GapRng.FRandRange(-4.f, 4.f), GapRng.FRandRange(-4.f, 4.f));
+						const FVector Cp = Pos + FVector(FMath::Cos(An) * (Rh * 0.75f), FMath::Sin(An) * (Rh * 0.75f), Ext.Z + 25.f) + FVector(GapRng.FRandRange(-5.f, 5.f), GapRng.FRandRange(-5.f, 5.f), GapRng.FRandRange(-5.f, 5.f));   // r2 の下見: 頭上は HUD の印の列
 						X2Draw(GK(P, 100 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(GapRng.FRandRange(-30.f, 30.f), Tw * 200.f + float(k) * 120.f, 90.f), Cp, FVector(0.32f)), A1(CStun, 1.f));
 					}
 					if (Pop & 1) { Burst(Pos + FVector(0.f, 0.f, 40.f), FVector::ZeroVector, Rh / 100.f * 1.6f, Rh / 100.f * 0.7f, 0.25f, A1(CStun, 1.f)); }   // 付いた瞬間 = 外から締まる輪
@@ -348,8 +348,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 					// 🔴 g1: 水平の輪はカメラとほぼ同じ高さ = 横からの細い線にしか写らなかった → カメラへ向けた輪（印）が、その面の中で回る
 					const FVector Top = Pos + FVector(0.f, 0.f, 115.f);   // 🔴 g1: 150 cm・0.95 m は相手から離れて大きく淡く写った = 近く・小さく・濃く
 					const FVector Tv = (CamP - Top).GetSafeNormal();
-					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 1.4f) * FaceZ(Tv).Quaternion(), Top, FVector(0.66f + 0.6f * (1.f - In))), A1(CSeal, 1.f), 12.f, 0.f, 1.f * In, 0.f);
-					X2Draw(GK(P, 7), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, -Tw * 2.0f) * FaceZ(Tv).Quaternion(), Top + Tv * 10.f, FVector(0.42f + 0.4f * (1.f - In))), A1(CSeal, 1.f), 8.f, 0.f, 0.95f * In, 0.f);
+					// 🔴 r2 の下見: 頭上 115 cm の輪は相手の頭上の HUD の印の列に隠れた = 足元の斜線の輪 2 枚（逆に回る・付いた瞬間に外から締まる）
+					(void)Top; (void)Tv;
+					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 50.f, 0.f), Feet + FVector(0.f, 0.f, 3.f), FVector((Rh + 60.f) / 100.f * (1.f + 0.9f * (1.f - In)))), A1(CSeal, 1.f), 12.f, 0.4f, 1.f * In, 0.f);
+					X2Draw(GK(P, 7), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, -Tw * 80.f, 0.f), Feet + FVector(0.f, 0.f, 5.f), FVector((Rh + 25.f) / 100.f * (1.f + 0.9f * (1.f - In)))), A1(CSeal, 1.f), 8.f, -0.6f, 0.9f * In, 0.f);
 					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSeal, 0.f, 3.f, 0.55f * In * OwnK, 0.f);
 					for (int32 k = 0; k < 4 && !bOwn; ++k)
 					{
@@ -828,15 +830,27 @@ void AXGearCCCombatView::TickGap(float Dt)
 						//   ドローンは当たりの在る物（弾が当たる）= 本体は動かさない。帯を太く・帯を下る光の節（0.5 秒ごと = 噛む）・船体の縁を強く・当たっている所の輪
 						const FVector Hc = Tg->GetActorLocation() + FVector(0.f, 0.f, 30.f);
 						const FVector Hs = Hc + (Dp - Hc).GetSafeNormal() * 45.f;
-						if (Dg->AttT < 0.f) { Dg->AttT = Tw; Burst(Hs, FVector::ZeroVector, 1.4f, 0.35f, 0.22f, Tc); Shards(Hs, 4, 260.f, 0.20f, 0.45f, Tc); }
-						DrawX2Beam(GK(D, 51), Dp, Hs, A1(Tc, 1.f), 46.f, 1.f, 1.f, 0.f, 0.3f);
-						DrawX2Beam(GK(D, 53), Dp, Hs, A1(Tc, 0.35f), 120.f, 2.f, 0.6f, 0.f, 0.5f);
-						const float Bu = FMath::Frac((Tw - Dg->AttT) * 2.f);   // 帯を下る節（0.5 秒ごと・加速して船体へ）
-						X2Draw(GK(D, 54), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform((Hs - Dp).Rotation(), FMath::Lerp(Dp, Hs, GEi(Bu)), FVector(0.30f, 0.22f, 0.22f)), A1(Tc, 1.f - GEi((Bu - 0.85f) / 0.15f)));
-						X2DrawSM(GK(D, 52), Tg->Body->GetStaticMesh(), TEXT("HullFx_N"), Tg->Body->GetComponentTransform(), Tc, 0.f, 6.f, 0.55f + 0.25f * FMath::Sin(Tw * 12.f), 0.f);
-						const FVector Tv = (CamP - Hs).GetSafeNormal();
-						X2Draw(GK(D, 55), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 4.f) * FaceZ(Tv).Quaternion(), Hs + Tv * 20.f, FVector(0.32f + 0.10f * (1.f - Bu))), Tc, 6.f, 2.f, 0.95f, 0.f);
-						if (Every(Dg->BiteNext, 0.20f)) { XGearCCFx2::GapFx(W, TEXT("DroneBite"), Hs, (Dp - Hc).Rotation(), bAllyD); }
+						// 🔴 r2 の下見: 真っすぐ下の帯は相手の頭上の HUD の印の列（印・HP・三角・距離）にちょうど隠れた = 左右へふくらんで船体の脇を掴む爪 2 本
+						const FVector Te = Tg->Hull ? FVector(Tg->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
+						const float Rt = FMath::Max(Te.X, Te.Y);
+						const FVector CamRt2 = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y);
+						if (Dg->AttT < 0.f) { Dg->AttT = Tw; Shards(Hc, 4, 260.f, 0.20f, 0.45f, Tc); }
+						const float Bu = FMath::Frac((Tw - Dg->AttT) * 2.f);   // 爪を下る節（0.5 秒ごと・加速して船体へ = 噛む）
+						const float Grip = GEo((Tw - Dg->AttT) / 0.25f);       // 掴む（減速して閉じる）
+						for (int32 sd = 0; sd < 2; ++sd)
+						{
+							const FVector Sv = CamRt2 * (sd == 0 ? -1.f : 1.f);
+							const FVector Mid = FMath::Lerp(Dp, Hc, 0.40f) + Sv * (Rt * 0.75f + 45.f + 40.f * (1.f - Grip));
+							const FVector Hand = Hc + Sv * (Rt * 0.55f) + FVector(0.f, 0.f, 5.f);
+							Strip(GK(D, 56 + sd * 2), Dp, Mid, A1(Tc, 1.f), 16.f, 2.f, 1.f);
+							Strip(GK(D, 57 + sd * 2), Mid, Hand, A1(Tc, 1.f), 16.f, 2.f, 1.f);
+							const FVector Tv = (CamP - Hand).GetSafeNormal();
+							X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 4.f) * FaceZ(Tv).Quaternion(), Hand + Tv * 25.f, FVector(0.24f + 0.08f * (1.f - Bu))), Tc, 6.f, 2.f, 0.95f, 0.f);
+							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Mid, GEi(Bu * 2.f)) : FMath::Lerp(Mid, Hand, GEi(Bu * 2.f - 1.f));
+							X2Draw(GK(D, 62 + sd), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(((Bu < 0.5f) ? (Mid - Dp) : (Hand - Mid)).Rotation(), Pk, FVector(0.34f, 0.40f, 0.40f)), A1(Tc, 1.f));
+						}
+						X2DrawSM(GK(D, 52), Tg->Body->GetStaticMesh(), TEXT("HullFx_N"), Tg->Body->GetComponentTransform(), Tc, 0.f, 6.f, 0.60f + 0.25f * FMath::Sin(Tw * 12.f), 0.f);
+						if (Every(Dg->BiteNext, 0.20f)) { XGearCCFx2::GapFx(W, TEXT("DroneBite"), Hc + CamRt2 * (Rt * 0.55f * ((GapRng.FRand() > 0.5f) ? 1.f : -1.f)), (Dp - Hc).Rotation(), bAllyD); }
 						++NGap[6];
 					}
 				}
