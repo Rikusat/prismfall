@@ -415,7 +415,7 @@ CRYSTAL_D = (
     " float gl = pow(saturate(abs(dot(n, L))), 8.0);"
     " float face = 0.30 + 0.70 * rnd;"
     # 🔴 r2 の下見: 0.42 の面はこの画の露出で中間の明るさ = 淡いベージュ・淡い水色に写った = 面を暗く（色は濃く）・縁と稜で光らせる
-    " float3 col = sat * (0.06 + 0.16 * face + 1.2 * fres + 1.3 * gl) + " + WHITE + " * (0.35 * gl);"
+    " float3 col = sat * (0.12 + 0.24 * face + 1.3 * fres + 1.4 * gl) + " + WHITE + " * (0.35 * gl);"   # r2 の下見 2: 0.06〜0.22 は暗い影絵 = 濃い色の面へ
     " col = lerp(col, sat * 2.2 + " + WHITE + " * 0.35, seam * 0.9);"
     " float al = saturate(0.93 + 0.07 * fres) * Col.a;"
     " return float4(col, al);"
@@ -579,7 +579,7 @@ GLYPH = (
     " float slash = smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.30, 0.38, s));"
     " float edge = (1.0 - smoothstep(0.0, 0.10, r)) + (1.0 - smoothstep(0.0, 0.10, 1.0 - r));"
     " float al = saturate(band * (0.16 + 0.76 * slash) + edge * 0.85) * saturate(P2) * Col.a;"
-    " float3 col = lerp(Col.rgb * (1.6 + 1.3 * slash), " + WHITE + " * 3.2, saturate(edge * 0.45));"
+    " float3 col = lerp(Col.rgb * (1.4 + 1.0 * slash), " + WHITE + " * 2.6, saturate(edge * 0.25));"   # r2: 白が多く淡い卵色に写った
     " return float4(col, al);"
 )
 # ---- 「＋」の粒（絵 Plus = 2 × 2 の切り子の十字）: 回復。粒ごとに形が違う・少しだけ傾く・瞬く
@@ -610,7 +610,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v40"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
+VER = "x2-v41"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
