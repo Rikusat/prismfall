@@ -473,8 +473,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 							for (int32 sd = 0; sd < 2; ++sd)
 							{
 								const float Sg = (sd == 0) ? -1.f : 1.f;
-								const FVector Wa = OwnOn(0.5f + Sg * (0.32f + 0.05f * Hs(1.f + float(sd))), 0.38f + 0.04f * Hs(2.f + float(sd)), Pos + Yq.RotateVector(La));
-								const FVector Wb = OwnOn(0.5f + Sg * (0.17f + 0.04f * Hs(3.f + float(sd))), 0.28f + 0.04f * Hs(4.f + float(sd)), Pos + Yq.RotateVector(Lb));
+								const FVector Wa = OwnOn(0.5f + Sg * (0.22f + 0.04f * Hs(1.f + float(sd))), 0.38f + 0.04f * Hs(2.f + float(sd)), Pos + Yq.RotateVector(La));
+								const FVector Wb = OwnOn(0.5f + Sg * (0.11f + 0.03f * Hs(3.f + float(sd))), 0.28f + 0.04f * Hs(4.f + float(sd)), Pos + Yq.RotateVector(Lb));
 								Bolt(GK(P, 88 + sd * 4), Wa, Wb, FLinearColor(CStun.R * 0.80f, CStun.G * 0.62f, CStun.B * 0.5f, 1.f), 5.f, 3, 9.f, Tq + float(sd) * 3.1f, 0.85f);
 							}
 							continue;
@@ -925,11 +925,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float An = Tw * (bMeC ? 9.f : 6.5f) + float(k) * PI + float(GetTypeHash(P) % 7);
 					const float Rr2 = bMeC ? 18.f : Rr;   // r4c: 自機は小さく回る
 					// 🔴 r4: 自機の翼の先の 2 つは地平の左右の「水色の平たい板」に写った（批評 r3）= 画面の位置から（翼の上）
-					const FVector Ce = bMeC ? OwnOn((k == 0) ? 0.20f : 0.80f, 0.42f, P->GetActorLocation() + P->GetActorRightVector() * ((k == 0) ? -1.f : 1.f) * (ExC.Y + 30.f) - P->GetActorForwardVector() * (ExC.X * 0.2f) + FVector(0.f, 0.f, ExC.Z + 15.f))
+					const FVector Ce = bMeC ? OwnOn((k == 0) ? 0.32f : 0.68f, 0.40f, P->GetActorLocation() + P->GetActorRightVector() * ((k == 0) ? -1.f : 1.f) * (ExC.Y + 30.f) - P->GetActorForwardVector() * (ExC.X * 0.2f) + FVector(0.f, 0.f, ExC.Z + 15.f))
 					                        : (P->GetActorLocation() + FVector(0.f, 0.f, 20.f + float(k) * 50.f));
 					const FVector Cp = Ce + FVector(FMath::Cos(An), FMath::Sin(An), 0.f) * Rr2;
 					const FVector Cq = Ce + FVector(FMath::Cos(An - 0.55f), FMath::Sin(An - 0.55f), 0.f) * Rr2, Cr = Ce + FVector(FMath::Cos(An - 1.1f), FMath::Sin(An - 1.1f), 0.f) * Rr2;
-					const float Szc = (P == Me) ? OwnSz(Cp) : FMath::Clamp(float(FVector::Dist(CamP, Cp)) / 800.f, 1.f, 2.4f);   // r4b: 自機は距離で補う（近い所で大きな板になった）
+					const float Szc = (P == Me) ? 0.35f * OwnSz(Cp) : FMath::Clamp(float(FVector::Dist(CamP, Cp)) / 800.f, 1.f, 2.4f);   // r4b: 自機は距離で補う（近い所で大きな板になった）
 					X2Draw(GK(P, 34 + k), TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An) + 90.f, 0.f), Cp, FVector(0.50f, 0.62f, 0.62f) * (In * Szc)), FLinearColor(Tc.R * 1.1f, Tc.G * 1.1f, Tc.B * 1.1f, Bl));   // r2: 細い針は写らなかった / r3: 淡い = 明るく / r4: 明るすぎて減速の水色と紛れた = 濃いチームの色
 					Strip(GK(P, 36 + k * 2), Cq, Cp, A1(Tc, 0.75f * Bl * In), 12.f, 2.f, 1.f, 0.8f);
 					Strip(GK(P, 37 + k * 2), Cr, Cq, A1(Tc, 0.35f * Bl * In), 8.f, 2.f, 0.8f, 0.8f);
@@ -1225,7 +1225,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Need = float(Ord * 2 + (Sd > 0 ? 1 : 0)) + 1.f;   // この灯が残る残りの段
 					if (Fr6 < Need - 1.f) { continue; }
 					const float Bl = (Fr6 < Need) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
-					const FVector Lp2 = OwnOn(0.5f + float(Sd) * (0.22f + 0.10f * float(Ix)), 0.26f + 0.06f * float(Ix), Mp - Fw2 * (Ex2.X * 0.25f) + Rt2 * (float(Sd) * (Ex2.Y * (0.45f + 0.28f * float(Ix)))) + FVector(0.f, 0.f, Ex2.Z + 22.f));   // 🔴 r4: 地平の高さ = 遠くの橋の手すりに並ぶ金の菱形に写った（批評 r3）= 画面の位置から（翼の上）
+					const FVector Lp2 = OwnOn(0.5f + float(Sd) * (0.10f + 0.07f * float(Ix)), 0.28f + 0.05f * float(Ix), Mp - Fw2 * (Ex2.X * 0.25f) + Rt2 * (float(Sd) * (Ex2.Y * (0.45f + 0.28f * float(Ix)))) + FVector(0.f, 0.f, Ex2.Z + 22.f));   // 🔴 r4: 地平の高さ = 遠くの橋の手すりに並ぶ金の菱形に写った（批評 r3）= 画面の位置から（翼の上）
 					X2Draw(GK(Me, 69 + q), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 90.f + float(q) * 60.f, 0.f), Lp2, FVector(0.26f, 0.42f, 0.42f) * OwnSz(Lp2)), A1(CStun, Bl));   // r3: 近い翼で大きすぎた
 				}
 			}
@@ -1301,7 +1301,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const int32 Ord = (q == 1) ? 0 : ((q == 0) ? 2 : 1);   // 外（左右）から先に消え、真ん中が最後
 						if (Fr3 < float(Ord)) { continue; }
 						const float Bl = (Fr3 < float(Ord) + 1.f) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
-						const FVector Lp3 = OwnOn(0.5f + Lx[q] * 0.27f, (q == 1) ? 0.30f : 0.36f, Mp - Fw3 * (Ex3.X * 0.25f) + Rt3 * (Lx[q] * Ex3.Y * 0.62f) + FVector(0.f, 0.f, Ex3.Z + 22.f));   // 🔴 r4: 画面の位置から（照準の真上・味方の横に浮いた）
+						const FVector Lp3 = OwnOn(0.5f + Lx[q] * 0.17f, (q == 1) ? 0.30f : 0.36f, Mp - Fw3 * (Ex3.X * 0.25f) + Rt3 * (Lx[q] * Ex3.Y * 0.62f) + FVector(0.f, 0.f, Ex3.Z + 22.f));   // 🔴 r4: 画面の位置から（照準の真上・味方の横に浮いた）
 						Pins[q] = Lp3; bPin[q] = true;
 						X2Draw(GK(Me, 76 + q), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 90.f + float(q) * 60.f, 0.f), Lp3, FVector(0.30f, 0.48f, 0.48f) * OwnSz(Lp3)), A1(CSealK, Bl));
 					}
