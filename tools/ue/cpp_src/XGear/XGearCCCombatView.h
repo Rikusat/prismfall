@@ -205,6 +205,8 @@ private:
 		float LosNext = 0.f, XrayK = 0.f; bool bLos = true;   // 壁越しの輪郭: 見通し（印を見ない）・出入りの濃さ
 		uint8 PopBits = 0;                                  // r2: 状態が付いた瞬間（まだ見せていない = 見えた時に 1 回の弾け）
 		int32 ImmuneN = 3;                                  // r2: 免疫の欠片の残り（減った瞬間に小さい弾け）
+		FVector HPos[6] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };   // r4: 位置の履歴（0.05 秒ごと = 0.3 秒）
+		float HT[6] = { -9.f, -9.f, -9.f, -9.f, -9.f, -9.f }; int32 HI = 0;
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）
@@ -237,4 +239,6 @@ private:
 	int32 NGap[40] = { 0 };   // 計器: G<番号> ごとに出した回数（続く物は「描いたフレーム」）
 	float GapLogT = -99.f;
 	int32 GapFoeSeenN = 0, GapFoeHiddenN = 0, GapXrayCloakSkip = 0;
+	int32 GapOwnAtHit = 0, GapOwnAtMiss = 0;          // r4: 自機の印を画面の位置から置いた数 / 前の置き方に戻った数
+	FVector GapOwnOff[2] = { FVector::ZeroVector, FVector::ZeroVector }; bool bGapOwnOff = false;   // r4: 自機のビームの根元・自機に当たるビームの先（自機からの差）
 };

@@ -246,7 +246,7 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 	if (XGearCCFx2::Gap(W) && !XGearCCFx2::On(W, 4))
 	{
 		// 🔴 技の抜けを埋める回 r2: 淡く透ける結晶は白い結晶の壁の前で溶けた（批評「淡い半透明の柱」）= 密な結晶の胴 + 周りを回る結晶 3 つ（羽の代わり）
-		X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.25f * K, 1.6f * K, 1.6f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f));
+		X2Draw(K0 | 1, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tm * 90.f, 0.f), P, FVector(1.25f * K, 1.6f * K, 1.6f * K)), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, 1.f));   // r4: 淡い氷色で白い壁に溶けた（批評 r3）= 濃く
 		const float Sp2 = D->bAttached ? 9.f : 5.f;
 		for (int32 k = 0; k < 3; ++k)
 		{

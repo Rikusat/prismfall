@@ -610,7 +610,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (const AXGearCCPawn* A = P->BeamAlly)
 				{
 					const float Hb = (bGapX2 && !bX2Sk) ? 30.f : 60.f;   // 技の抜けを埋める回 r2: + 60 cm の端は自機の上に浮いて「照準の十字から出る」に見えた（批評）= 船体の上面
-					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, Hb), P2 = A->GetActorLocation() + FVector(0.f, 0.f, Hb);
+					// 🔴 技の抜けを埋める回 r4: 自機の端は「照準の点から出る・照準の点で終わる」に見えた（批評 r3）= 画面の位置から置いた自機の差（XGearCCCombatView6.cpp の OwnAt）
+					const APawn* MeB = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+					const bool bOwnOff = (bGapX2 && !bX2Sk) && bGapOwnOff;
+					const FVector P0 = (bOwnOff && P == MeB) ? P->GetActorLocation() + GapOwnOff[0] : P->GetActorLocation() + FVector(0.f, 0.f, Hb);
+					const FVector P2 = (bOwnOff && A == MeB) ? A->GetActorLocation() + GapOwnOff[1] : A->GetActorLocation() + FVector(0.f, 0.f, Hb);
 					const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
 					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (bS2v ? (3.0f + 0.8f * FMath::Sin(Tm * 9.f)) : (9.f + 3.f * FMath::Sin(Tm * 9.f)));
 					if (bSk8)
@@ -641,7 +645,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const bool bGapB = bGapX2 && !bX2Sk;
 						DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 100.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.30f : 0.f);
 						// 技の抜けを埋める回 r2: 「白い結晶の壁の前で溶ける・味方に降りて見えない」（批評）= 同じ弧の芯の一本（P1 = 2）
-						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.45f, 1.f, 0.55f, 1.f), 36.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.6f); }   // r3: 芯を太く・色で（淡いミントのらせんが白い結晶に溶けた）
+						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.22f, 0.85f, 0.34f, 1.f), 36.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.85f); }   // r4: 白っぽい薄緑の煙（批評 r3）= 濃い緑・白みを減らす   // r3: 芯を太く・色で（淡いミントのらせんが白い結晶に溶けた）
 					}   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
 					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
