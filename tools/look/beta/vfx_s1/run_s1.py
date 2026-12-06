@@ -315,7 +315,9 @@ def main():
         env.update(XGEAR_FILM="1", XGEAR_FILM_RES="1600x900", XGEAR_FILM_ARGS=("-UseFixedTimeStep -FPS=%d" % a.fixed) + ((" " + a.ue_args) if a.ue_args else ""))
         sec = int(sec * 2.5)   # 固定の刻みは実時間より遅く進む
     print("引数の長さ", len(extra))
-    assert len(extra) < 28000, "起動の引数が長すぎる（場面を分ける）: %d" % len(extra)
+    # 🔴 UE 5.7 の命令行の上限 = 16,384 字（Engine/Source/Runtime/Core/Public/Misc/CommandLine.h の MaxCommandLineSize）。越えると UE はログも書かずに 1 秒で抜ける
+    #    （2026-12-06 技の抜けを埋める回の gapA1 = 18,239 字で枚 0。前の検査の 28,000 は Windows の上限で、UE の上限ではなかった）。ほかの引数の分を残して 15,500 字まで
+    assert len(extra) < 15500, "起動の引数が長すぎる（UE の命令行の上限 16,384 字・--only で場面を分ける）: %d" % len(extra)
     cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
           ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", a.force_attack, "--exec-extra", extra]
     with open(os.path.join(a.out, "ready.txt"), "wb") as fh:
