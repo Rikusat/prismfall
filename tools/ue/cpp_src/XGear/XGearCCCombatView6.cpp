@@ -278,12 +278,35 @@ void AXGearCCCombatView::TickGap(float Dt)
 	const FVector OwnCF = CamR.Vector(), OwnCR = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y), OwnCU = FRotationMatrix(CamR).GetUnitAxis(EAxis::Z);
 	const float OwnTan = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(OwnFov, 30.f, 150.f) * 0.5f));
 	const float OwnAsp = (OwnVp.X > 1.f) ? float(OwnVp.Y / OwnVp.X) : 0.5625f;
+	auto OwnRay = [&](float Fx, float Fy) -> FVector { return (OwnCF + OwnCR * ((Fx * 2.f - 1.f) * OwnTan) + OwnCU * ((1.f - Fy * 2.f) * OwnTan * OwnAsp)).GetSafeNormal(); };
+	// r4c: 視線と自機の当たりの箱（向きの付いた箱）の交わる所（入る所）
+	auto OwnBox = [&](const FVector& D, FVector& Out) -> bool
+	{
+		if (!Me || !Me->Hull) { return false; }
+		const FTransform Ht = Me->Hull->GetComponentTransform();
+		const FVector Eb = FVector(Me->Hull->GetUnscaledBoxExtent());
+		const FVector Ol = Ht.InverseTransformPosition(CamP), Dl = Ht.InverseTransformVector(D);
+		float T0 = -1e9f, T1 = 1e9f;
+		for (int32 ax = 0; ax < 3; ++ax)
+		{
+			const float o = float(Ol[ax]), d = float(Dl[ax]), e = float(Eb[ax]);
+			if (FMath::Abs(d) < 1e-6f) { if (o < -e || o > e) { return false; } continue; }
+			float ta = (-e - o) / d, tb = (e - o) / d;
+			if (ta > tb) { Swap(ta, tb); }
+			T0 = FMath::Max(T0, ta); T1 = FMath::Min(T1, tb);
+			if (T0 > T1) { return false; }
+		}
+		if (T0 < 20.f) { return false; }
+		Out = CamP + D * (T0 - 8.f);
+		return true;
+	};
 	auto OwnAt = [&](float Fx, float Fy, const FVector& Fallback) -> FVector
 	{
 		if (!Me) { return Fallback; }
 		const FVector Ex = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
 		const float Zp = FMath::Min(float(Me->GetActorLocation().Z + Ex.Z * 0.55), float(CamP.Z) - 20.f);
-		const FVector D = (OwnCF + OwnCR * ((Fx * 2.f - 1.f) * OwnTan) + OwnCU * ((1.f - Fy * 2.f) * OwnTan * OwnAsp)).GetSafeNormal();
+		const FVector D = OwnRay(Fx, Fy);
+		{ FVector Hb; if (OwnBox(D, Hb)) { ++GapOwnAtHit; return Hb; } }
 		if (D.Z > -0.03f) { ++GapOwnAtMiss; return Fallback; }
 		const float T = (Zp - float(CamP.Z)) / float(D.Z);
 		if (T < 40.f || T > 1200.f) { ++GapOwnAtMiss; return Fallback; }
@@ -316,6 +339,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 	auto OwnOn = [&](float Ax, float Ay, const FVector& Fallback) -> FVector
 	{
 		if (!bOwnRect) { ++GapOwnAtMiss; return Fallback; }
+		// 範囲の隅は箱の外（何も無い所）= 当たるまで範囲の中心へ 25% ずつ寄せる
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const float Kf = 1.f - 0.25f * float(i);
+			FVector Hb;
+			if (OwnBox(OwnRay(FMath::Lerp(OwnX0, OwnX1, 0.5f + (Ax - 0.5f) * Kf), FMath::Lerp(OwnY0, OwnY1, 0.5f + (Ay - 0.5f) * Kf)), Hb)) { ++GapOwnAtHit; return Hb; }
+		}
 		return OwnAt(FMath::Lerp(OwnX0, OwnX1, Ax), FMath::Lerp(OwnY0, OwnY1, Ay), Fallback);
 	};
 	// 自機の印の大きさ = カメラからの距離で補う（2.6 m で 1・近いほど小さく）
@@ -893,7 +923,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const bool bMeC = (P == Me);
 					const FVector ExC = P->Hull ? FVector(P->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
 					const float An = Tw * (bMeC ? 9.f : 6.5f) + float(k) * PI + float(GetTypeHash(P) % 7);
-					const float Rr2 = bMeC ? 30.f : Rr;
+					const float Rr2 = bMeC ? 18.f : Rr;   // r4c: 自機は小さく回る
 					// 🔴 r4: 自機の翼の先の 2 つは地平の左右の「水色の平たい板」に写った（批評 r3）= 画面の位置から（翼の上）
 					const FVector Ce = bMeC ? OwnOn((k == 0) ? 0.20f : 0.80f, 0.42f, P->GetActorLocation() + P->GetActorRightVector() * ((k == 0) ? -1.f : 1.f) * (ExC.Y + 30.f) - P->GetActorForwardVector() * (ExC.X * 0.2f) + FVector(0.f, 0.f, ExC.Z + 15.f))
 					                        : (P->GetActorLocation() + FVector(0.f, 0.f, 20.f + float(k) * 50.f));
