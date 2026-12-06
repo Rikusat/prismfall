@@ -222,7 +222,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const float An = float(k) * (PI / 12.f) + 0.13f;
 			const FVector Bp = Ct + FVector(FMath::Cos(An) * RadCm, FMath::Sin(An) * RadCm, 0.f);
 			const float Szp = FMath::Clamp(float(FVector::Dist(CamP, Bp)) / 800.f, 1.f, 3.f);
-			Strip(Key0 + uint64(k), Bp, Bp + FVector(0.f, 0.f, Hp), A1(C, 0.95f * (1.f - K * K)), 16.f * Szp, 2.f, 1.f, 0.55f);
+			Strip(Key0 + uint64(k), Bp, Bp + FVector(0.f, 0.f, Hp), FLinearColor(C.R * 0.55f, C.G * 0.55f, C.B * 0.55f, 0.95f * (1.f - K * K)), 18.f * Szp, 2.f, 1.f, 0.85f);   // r3: 濃い色（明るい背景で淡く溶けた）
 		}
 	};
 	// 鎖 = A → B に密な結晶の節 N 個（向きは鎖に沿う）+ 間を通る細い光の帯（明るい背景でも節の濃い色で読める）。鍵 = Key + 0〜N（帯 = Key + N）
@@ -580,7 +580,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const bool bGrace = bOwn && P->Move && P->Move->FlyGraceT > 0.f && !P->Move->bAutoLand;   // G31: 自分の EN 切れ = 吹く光が琥珀にちらつく
 				const FLinearColor Tc = bGrace ? CStun : A1(XGearCCCfg::TeamColor(P->Team, Lt), 1.f);
 				const float Fl = bGrace ? (0.35f + 0.65f * float(GapRng.FRand() > 0.35f)) : (0.85f + 0.15f * FMath::Sin(Tw * 31.f));
-				Strip(GK(P, 18), Pos - FVector(0.f, 0.f, 25.f), Pos - FVector(0.f, 0.f, 25.f + 230.f + 25.f * Fl), A1(Tc, 0.95f * Fl), 70.f * Sz, 2.f, 1.f, 0.5f);   // r3: Column_N は写らなかった = 縦の光の帯
+				Strip(GK(P, 18), Pos - FVector(0.f, 0.f, 25.f), Pos - FVector(0.f, 0.f, 25.f + 230.f + 25.f * Fl), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, 0.95f * Fl), 70.f * Sz, 2.f, 1.f, 0.85f);   // r3: Column_N は写らなかった = 縦の光の帯（濃い色）
 				for (int32 r = 0; r < 2; ++r)
 				{
 					const float U = FMath::Frac(Tw * 2.2f + float(r) * 0.5f);
@@ -590,7 +590,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					// 🔴 g1 B3: 床の影の輪は明るい床で淡い楕円だった・機体は画面の上の外へ出る = 輪を濃く + 床から機体まで立つ細い光の線（高さと居場所が読める）
 					X2Draw(GK(P, 21), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(1.2f + 0.06f * HeightM)), A1(Tc, 0.95f), 10.f, -0.6f, 0.95f, 0.8f);
-					Strip(GK(P, 22), Feet, Feet + FVector(0.f, 0.f, FMath::Max(HeightM - 1.0f, 0.2f) * 100.f), A1(Tc, 0.8f), 12.f * Sz, 2.f, 0.9f, 0.6f);
+					Strip(GK(P, 22), Feet, Feet + FVector(0.f, 0.f, FMath::Max(HeightM - 1.0f, 0.2f) * 100.f), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, 0.85f), 14.f * Sz, 2.f, 0.9f, 0.85f);
 						if (HeightM < 8.f && Every(G.FxNext[9], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("FlyDust"), Feet, GUp, bAlly); }
 					}
 					if (!bOwn && NGap[30] % 30 == 0)
@@ -646,7 +646,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						{
 							const float Ac0 = FMath::Clamp(float(FVector::DotProduct(CamP - S0, Dw)) + 600.f, 0.f, Lr * 0.9f);   // r3: カメラの近く 6 m の内は描かない
 							const FVector E0 = S0 + Pw * (Hw * float(sd)) + Dw * Ac0 + FVector(0.f, 0.f, 6.f), E1 = S0 + Pw * (Hw * float(sd)) + Dw * Lr + FVector(0.f, 0.f, 6.f);
-							Strip(GK(this, 0x300 | (Fk & 0x7F) | (sd > 0 ? 0x80 : 0)), E0, E1, A1(Tc, 0.95f * Bl), 16.f, 2.f, 1.f, 0.7f);
+							Strip(GK(this, 0x300 | (Fk & 0x7F) | (sd > 0 ? 0x80 : 0)), E0, E1, FLinearColor(Tc.R * 0.7f, Tc.G * 0.7f, Tc.B * 0.7f, 0.95f * Bl), 18.f, 2.f, 1.f, 0.8f);
 						}
 					}
 					// G3 副 = 縁を走るきらめき / 地 = 帯の上を漂う粒
@@ -823,7 +823,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const FVector Lc(Lp.Pos.X, Lp.Pos.Y, L.FloorZ + 6.f);
 			X2Draw(GK(Who, 40), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, Tw * 25.f, 0.f), Lc, FVector(2.5f * (1.f + 0.6f * (1.f - In)))), Tc, 20.f, -1.4f, 0.85f * In, 1.f);
 			X2Draw(GK(Who, 41), TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(FRotator::ZeroRotator, Lc - FVector(0.f, 0.f, 2.f), FVector(1.15f + 0.12f * FMath::Sin(Tw * 6.f))), A1(Tc, 0.6f), 12.f, -1.0f, 0.75f * In, 0.8f);
-			Strip(GK(Who, 42), Lc, Lc + FVector(0.f, 0.f, 420.f * In), A1(Tc, 0.95f), 55.f, 2.f, 1.f, 0.55f);   // r3: Column_N は写らなかった（段の下でも柱の上が見える）
+			Strip(GK(Who, 42), Lc, Lc + FVector(0.f, 0.f, 420.f * In), FLinearColor(Tc.R * 0.6f, Tc.G * 0.6f, Tc.B * 0.6f, 0.95f), 55.f, 2.f, 1.f, 0.85f);   // r3: Column_N は写らなかった（段の下でも柱の上が見える）
 			// 副 = 機体から着地の点へ進む小さい輪の列（加速しながら寄る）
 			const FVector Wp = Who->GetActorLocation();
 			const float Dm = float(FVector::Dist(Wp, Lc));

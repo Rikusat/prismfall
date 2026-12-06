@@ -312,7 +312,7 @@ BEAM = (
     " float4 arc = Texture2DSample(Arc, ArcSampler, float2(frac(uu * 0.35 + row * 0.37), (row + saturate(UV.y)) / 8.0));"
     " float heal = saturate(max(max(c1, c2) * 0.9, core * 0.55) + bead);"
     " float stun = saturate(arc.r * 1.3 + arc.b * 0.9);"
-    " float solid = saturate(core * 1.1 + (1.0 - smoothstep(0.0, 0.60, abs(v))) * 0.50);"   # P1 = 2: 芯の明るい一本の帯（技の抜けを埋める回 r2: 縁の線・稲妻の芯）
+    " float solid = saturate(core * 1.1 + (1.0 - smoothstep(0.25, 0.80, abs(v))) * 0.85);"   # P1 = 2: 芯の明るい一本の帯（r2: 縁の線・稲妻の芯 / r3: 幅いっぱいに濃く = 明るい背景で淡いピンクに溶けた）
     " float m = (P1 < 1.5) ? lerp(heal, stun, saturate(P1)) : solid;"
     " float glow = (P1 < 1.5) ? lerp(sheath * 0.55, arc.g * 0.7, saturate(P1)) : sheath * 0.30;"
     " float3 col = lerp(Col.rgb * (1.4 + 1.2 * n2), " + WHITE + " * 3.6, saturate(m * (0.55 + 0.45 * P2)) * (1.0 - Sat));"   # Sat = 技の抜けを埋める回（既定の帯 = 白みを減らして明るい背景でも色で読む・0 = 前のまま）
@@ -610,7 +610,7 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v42"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
+VER = "x2-v43"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
