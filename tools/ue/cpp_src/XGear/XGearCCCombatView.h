@@ -130,7 +130,7 @@ private:
 	UMaterialInstanceDynamic* X2Draw(uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0 = 1.f, float P1 = 0.f, float P2 = 1.f, float P3 = 0.f);
 	void X2End();
 	bool X2Ready();
-	void DrawX2Fields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP);
+	void DrawX2Fields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP, uint32 KindMask = 0xFFFFFFFFu);   // KindMask = 描く区画の種類（ビット = Kind）
 	void DrawX2Beam(uint64 Key, const FVector& A, const FVector& B, const FLinearColor& Col, float WidthCm, float Mode, float Power, float ArcCm);
 	void DrawX2Drone(const class AXGearCCDrone* D, int32 LocalTeam);
 	// 素材の回（重さの名指し）: このフレームの機体・壁・ドローンの一覧（Tick の頭で 1 回だけ引く・同じ Tick の中でだけ使う）
@@ -179,4 +179,58 @@ private:
 	float VfxLosLogT = -99.f;
 	TArray<TArray<FVector>> BridgeMarkPts;   // 🔴 段 6（17 項の 17）: 倒れてくる先の床の印の点（橋ごと・1 回だけ作る）
 	bool bBridgeMarkBuilt = false, bBridgeMarkLogged = false;
+
+	// ════ 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp・tools/look/beta/vfx_m1/gap_design.md の G1〜G36）════
+	//   🔴 見えだけ・網に足す物 0: 読むのは届いている欄と、手元の見せ弾と、規則と同じ式（半径・高さ・チーム）。口 = xgear.CCFxGap（既定 1 / 0 = 一覧の時の見え）
+public:
+	void GapCanopyHit(const FVector& Pos, const FVector& Center);                       // G15: 手元の見せ弾が天蓋の面で止まった
+	void GapBlast(const FVector& Pos, const FVector& Normal, int32 Team, float RadM);   // G20: 爆風の在る弾の着弾（半径 m）
+	float GapTracerHitMeT = -9.f;                                                        // G14: 手元の見せ弾が自機に当たった時刻（技の当たりと見分ける）
+private:
+	void TickGap(float Dt);
+	UMaterialInstanceDynamic* X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3);
+	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
+	struct FGapPawn
+	{
+		bool bInit = false; uint8 Status = 0;
+		float BreakAt = -9.f, StunAt = -9.f, SealAt = -9.f, ImmuneUntil = -9.f, SlowAt = -9.f;
+		TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector BeamAEnd = FVector::ZeroVector, BeamFEnd = FVector::ZeroVector; float BeamFAt = -9.f, BeamAAt = -9.f;
+		FVector LastPos = FVector::ZeroVector, Vel = FVector::ZeroVector, DashFrom = FVector::ZeroVector; float LastT = -1.f;
+		float DashT = -9.f, GhostNext = 0.f; TArray<TWeakObjectPtr<const AXGearCCPawn>> DashHit;
+		float SeenNext = 0.f; bool bSeen = true;
+		float FxNext[12] = { 0.f };
+		float FloorZ = 0.f, FloorNext = 0.f; bool bFloor = false;
+		float StreakT = -9.f; FVector StreakFrom = FVector::ZeroVector;
+	};
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
+	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）
+	struct FGapFx { int32 Kind = 0; uint64 Key = 0; float T0 = 0.f, Dur = 0.3f; FVector A = FVector::ZeroVector, B = FVector::ZeroVector, C = FVector::ZeroVector; FLinearColor Col = FLinearColor::White; float F0 = 0.f, F1 = 0.f; int32 I0 = 0, Team = 0;
+	                TWeakObjectPtr<UStaticMesh> Mesh; FTransform X = FTransform::Identity; TWeakObjectPtr<const AXGearCCPawn> P; };
+	TArray<FGapFx> GapFxs;
+	uint64 GapSeq = 1;
+	struct FGapDrone { FVector Born = FVector::ZeroVector, Last = FVector::ZeroVector, Dir = FVector::ZeroVector; float BornT = 0.f, MoteNext = 0.f, BiteNext = 0.f; int32 Team = 0; bool bAttached = false, bLock = false; TArray<FVector> Trail; TArray<float> TrailT; };
+	TMap<TWeakObjectPtr<const class AXGearCCDrone>, FGapDrone> GapDrones;
+	struct FGapWall { FVector Last = FVector::ZeroVector; uint8 Mask = 0; float LastT = -1.f; FVector Vel = FVector::ZeroVector; float SparkNext = 0.f, RippleNext = 0.f; int32 Team = 0; float Yaw = 0.f; };
+	TMap<TWeakObjectPtr<const class AXGearCCWall>, FGapWall> GapWalls;
+	struct FGapRoad { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Len = 0.f, R = 0.f, End = 0.f, Start = 0.f, GlintNext = 0.f, FloorZ = 0.f, SeenT = 0.f; int32 Team = 0; bool bDone = false; };
+	TMap<uint32, FGapRoad> GapRoads;
+	struct FGapCanopy { FLinearColor Hit[4]; int32 Idx = 0; uint32 Serial = 0; };
+	TMap<uint32, FGapCanopy> GapCanopies;
+	TSet<uint32> GapFieldSeen;
+	struct FGapRay { FVector Pos = FVector::ZeroVector; float R = 7.f, End = 0.f; int32 Team = 0; };
+	TMap<uint32, FGapRay> GapRays;
+	float GapCapUntil[2] = { -9.f, -9.f };
+	struct FGapLand { float T0 = 0.f, FloorZ = 0.f, MoteNext = 0.f; FVector Pos = FVector::ZeroVector; };
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapLand> GapLands;
+	struct FGapPing { FVector Pos = FVector::ZeroVector; float At = 0.f; int32 Team = 0; };
+	TArray<FGapPing> GapPings;
+	float GapScanSeen = 0.f;
+	// 自分の画面だけ（持ち主だけに届く欄・手元の見え）
+	int32 GapUseE = -1, GapUseQ = -1, GapUseF = -1;
+	float GapBreakUntil = -9.f, GapUseFAt = -9.f, GapScopePrev = 0.f, GapLockPrev = 0.f, GapScanPendT = -9.f, GapScanMark0 = 0.f;
+	uint8 GapHitSerial = 0; bool bGapHitInit = false; FVector GapScanAt = FVector::ZeroVector;
+	FRandomStream GapRng = FRandomStream(4711);   // 見えだけの乱数（試合の乱数と別の流れ = docs/96 §1-3）
+	int32 NGap[40] = { 0 };   // 計器: G<番号> ごとに出した回数（続く物は「描いたフレーム」）
+	float GapLogT = -99.f;
+	int32 GapFoeSeenN = 0, GapFoeHiddenN = 0;
 };

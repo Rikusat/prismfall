@@ -391,7 +391,7 @@ import subprocess
 X2S = runpy.run_path(REPO + r"\tools\vfx\x2_shaders.py")
 X2M = runpy.run_path(REPO + r"\tools\vfx\x2_meshes.py")
 TEXDIR = r"C:\xgear_tools\vfx_x2\tex"
-X2_TEX = {"Noise": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False)}   # 名前 → (U を繰り返す, V を繰り返す)
+X2_TEX = {"Noise": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False)}   # Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
 
 
 def x2_textures():
@@ -473,6 +473,14 @@ def x2_input(m, nm, x, y, d, team, name):
         tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
         link(c, "", tr, "", name)
         return tr
+    if nm == "Op":
+        # 技の抜けを埋める回: 画素の部品の中の位置（世界 → 部品）= 機体の写しの模様が船体に付いて動く
+        wp = ex(m, unreal.MaterialExpressionWorldPosition, x - 220, y)
+        tp = ex(m, unreal.MaterialExpressionTransformPosition, x, y)
+        tp.set_editor_property("transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        tp.set_editor_property("transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        link(wp, "", tp, "", name)
+        return tp
     cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
            "Ts": unreal.MaterialExpressionTwoSidedSign, "Cp": unreal.MaterialExpressionCameraPositionWS, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
     if cls is None:
@@ -514,7 +522,9 @@ def make_x2(key, d, team):
     lit = bool(d.get("lit"))
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT if lit else unreal.MaterialShadingModel.MSM_UNLIT)
-    m.set_editor_property("two_sided", True)
+    m.set_editor_property("two_sided", not bool(d.get("onesided")))   # 技の抜けを埋める回: 機体の写し = 表の面だけ
+    if d.get("nodepth"):
+        m.set_editor_property("disable_depth_test", True)   # 壁越しの輪郭（奥行きを見ない）
     if lit:
         m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     cu = x2_custom(m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X2{key}", X2S["PRELUDE2"])

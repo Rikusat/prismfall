@@ -303,7 +303,38 @@ def tex_glint(N=256, grid=4, seed=9):
     return out
 
 
+def tex_plus(N=256, grid=2, seed=13):
+    """「＋」の粒（回復・技の抜けを埋める回）: 結晶の切り子の十字 4 種（腕の先へ細る・芯が明るい・薄い光の暈）"""
+    cell = N // grid
+    rs = np.random.RandomState(seed)
+    out = np.zeros((N, N, 4), np.float32)
+    ys, xs = np.mgrid[0:cell, 0:cell].astype(np.float32)
+    px = (xs + 0.5) / cell * 2 - 1; py = (ys + 0.5) / cell * 2 - 1
+    rr = np.sqrt(px * px + py * py)
+    for i in range(grid * grid):
+        L = 0.70 + 0.08 * rs.rand(); w = 0.20 + 0.04 * (i % 2)
+
+        def arm(a, b):
+            # 太さのそろった腕（星 = きらめきと見分ける）+ 先を面取りした端 + 縁の明るい線（結晶の切り子）
+            t = np.clip(np.abs(a) / L, 0, 1)
+            ww = w * (1 - 0.12 * t * t)
+            across = np.abs(b) / (ww + 1e-4)
+            tip = np.clip((L - np.abs(a)) / 0.10, 0, 1) * np.clip((L - np.abs(a) + ww * 0.6 - np.abs(b) * 0.6) / 0.06, 0, 1)
+            body = np.clip((1 - across) / 0.12, 0, 1)
+            rim = np.clip(1 - np.abs(across - 0.82) / 0.16, 0, 1) * 0.35
+            return np.clip(body * (0.70 + 0.30 * (1 - across)) + rim, 0, 1) * tip
+        sh = np.maximum(arm(px, py), arm(py, px))
+        facet = 0.78 + 0.22 * np.sign(px * py + 1e-6) * (i % 2 == 0)   # 切り子 = 4 つの象限で明るさが違う
+        core = np.clip(1 - rr / 0.30, 0, 1)
+        halo = np.clip(1 - rr / 0.95, 0, 1) ** 3 * 0.22
+        v = np.clip(np.maximum(sh ** 0.8 * facet, halo) + core * 0.35, 0, 1)
+        r, c = divmod(i, grid)
+        out[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = np.stack([v, v, v, v], axis=-1)
+    return out
+
+
 TEXS = {
+    "Plus": lambda: tex_plus(),
     "Noise": lambda: tex_noise(512),
     "Burst": lambda: _frames(8, 128, make_burst(21, 9, False, False)),
     "BurstH": lambda: _frames(8, 128, make_burst(33, 15, False, True)),   # r2: 割れた輪は「手で引いた弧」に見えた = 外す

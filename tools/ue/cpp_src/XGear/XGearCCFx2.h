@@ -50,6 +50,9 @@ namespace XGearCCFx2
 	// 素材の回・第 3 段: 場の出来事（Field が呼ばれた名前・所・色）を並べる = 戦いの見えの器がメッシュの層（柱・幕・輪）を足す
 	struct FFieldEv { FName Name; FVector Pos = FVector::ZeroVector; bool bAlly = false; float R = 0.f; };   // R = 技の範囲の半径 m（衝撃・妨害の波）
 	void TakeFieldEvents(TArray<FFieldEv>& Out);
+	// 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md）: xgear.CCFxGap 1（既定）・効果の版 2 以上・崩した版でない
+	bool Gap(const UWorld* W);
+	void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor);   // NS_X2_Gp_<Name>（色 = 味方 / 敵・中立の版だけの効果は _N）
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）
 	void Tick(UWorld* W, float Dt);                // 自分の弾の点光源・材の表（Lin）・[CC-FX2] の行

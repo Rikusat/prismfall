@@ -72,6 +72,11 @@ namespace
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
 	FAutoConsoleVariableRef CVarFxShieldForm(TEXT("xgear.CCFxShieldForm"), GFxShieldForm, TEXT("CC 素材の回: ディフェンダーのバリアの外形。0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（比べる用）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
+	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
+	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
+	TMap<FName, int32> GapCount;   // Gp_ の効果を出した数（名前ごと）
+	TSet<FName> GapMissLogged;
+	float LastLogGap = -99.f;
 	int32 GFxPreAll = 1;
 	FAutoConsoleVariableRef CVarFxPreAll(TEXT("xgear.CCFxPreAll"), GFxPreAll, TEXT("CC P1 VFX: 1 = スキルと場の効果も試合の頭で先に読む（既定・初めて出す瞬間の引っかかりを無くす）/ 0 = 前（出す時に読む）"), ECVF_Default);
 	float GFxABSec = 0.f;
@@ -419,6 +424,30 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 
 void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ.Reset(); }
 
+bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
+
+void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Gap);
+	if (!W || !Gap(W)) { return; }
+	const FString Key = FString::Printf(TEXT("Gp_%s"), Name);
+	UNiagaraSystem* S = Load2P(TEXT("NS_X2_"), *Key, bAllyColor);
+	if (!S)
+	{
+		if (!GapMissLogged.Contains(FName(*Key))) { GapMissLogged.Add(FName(*Key)); ++NMiss2; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 技の抜けを埋める回の効果が無い: NS_X2_%s（tools/ue/30_build_cc_vfx2.py の工程 30）"), *Key); }
+		return;
+	}
+	if (SpawnAt(W, S, Pos, Rot, 4)) { --NSp[4]; ++GapCount.FindOrAdd(FName(Name)); }
+	const float T = W->GetTimeSeconds();
+	if (T - LastLogGap >= 10.f)
+	{
+		LastLogGap = T;
+		FString L;
+		for (const TPair<FName, int32>& P : GapCount) { L += FString::Printf(TEXT(" %s %d"), *P.Key.ToString(), P.Value); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 技の抜けを埋める回の粒（xgear.CCFxGap %d）:%s"), GFxGap, L.IsEmpty() ? TEXT(" まだ 0") : *L);
+	}
+}
+
 void KillCharge(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W) || GFxNeg != 0) { return; }
@@ -492,6 +521,16 @@ void Preload(UWorld* W)
 		const int32 NMiss0 = NMiss2;
 		int32 NPre = 0;
 		for (int32 t = 0; t < 2; ++t) { for (const TCHAR* K : Sk) { if (Load2(K, t == 0)) { ++N; ++NPre; } } }
+		if (GFxGap != 0)
+		{
+			// 技の抜けを埋める回: Gp_ の効果も先に読む（初めて出す瞬間の引っかかりを無くす）
+			static const TCHAR* Gp[] = { TEXT("Gp_HealPlus"), TEXT("Gp_HealMote"), TEXT("Gp_StunSpark"), TEXT("Gp_StunRelease"), TEXT("Gp_BreakChip"), TEXT("Gp_BreakEmber"), TEXT("Gp_SlowDrip"), TEXT("Gp_SealMote"),
+				TEXT("Gp_SkillHit"), TEXT("Gp_DashSpark"), TEXT("Gp_BreakArm"), TEXT("Gp_BlastDust"), TEXT("Gp_PushSpark"), TEXT("Gp_BeamSnapG"), TEXT("Gp_BeamSnapA"), TEXT("Gp_RoadGlint"), TEXT("Gp_RoadEnd"),
+				TEXT("Gp_FlyDust"), TEXT("Gp_DronePop"), TEXT("Gp_DroneMote"), TEXT("Gp_DroneBite"), TEXT("Gp_CloakBreak"), TEXT("Gp_ScanPing"), TEXT("Gp_LandMote") };
+			int32 NGp = 0, NGpMiss = 0;
+			for (const TCHAR* K : Gp) { const bool b0 = Load2P(TEXT("NS_X2_"), K, true) != nullptr; const bool b1 = Load2P(TEXT("NS_X2_"), K, false) != nullptr; if (b0 || b1) { ++NGp; } else { ++NGpMiss; } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-GAP] 先読み（技の抜けを埋める回）: 効果 %d 種・無い %d 種（無い = 工程 30 を回す）"), NGp, NGpMiss);
+		}
 		// 先読みで「無い」と分かった名前（中立の版しか無い効果のチームの版など）は、無い物の数に入れない（出す時は中立の版を読む）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 先読み（スキルと場）: 読めた %d・無い名前 %d"), NPre, NMiss2 - NMiss0);
 	}

@@ -176,7 +176,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 	if (!I)
 	{
 		int32 Ci = -1;
-		UStaticMeshComponent* Cn = TakeComp(X2Pool, Ci, 72);
+		UStaticMeshComponent* Cn = TakeComp(X2Pool, Ci, 160);   // 技の抜けを埋める回: 72 → 160（状態・ビーム・区画の層が増えた）
 		if (!Cn || Ci < 0) { ++NX2Full; return nullptr; }
 		while (X2PoolMids.Num() <= Ci) { X2PoolMids.Add(nullptr); X2PoolMat.Add(nullptr); }
 		Cn->SetVisibility(true);
@@ -246,7 +246,7 @@ void AXGearCCCombatView::DrawX2Drone(const AXGearCCDrone* D, int32 LocalTeam)
 	X2Draw(K0 | 3, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(-34.f, -Tm * Sp * 0.7f + 60.f, 0.f), P, FVector(1.1f * K)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 4.f, 0.f, 1.f, 0.f);
 }
 
-void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP)
+void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP, uint32 KindMask)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X2Fields);
 	UWorld* W = GetWorld();
@@ -257,6 +257,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	for (const FXGearCCField& Fd : GS->Fields)
 	{
 		if (NowS >= Fd.EndTime) { continue; }
+		if (((KindMask >> uint32(Fd.Kind)) & 1u) == 0) { continue; }   // 技の抜けを埋める回: 既定では道と天蓋だけ
 		const uint32 Fk = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
 		FX2Seen* Sn = X2FieldSeen.Find(Fk);
 		if (!Sn)
@@ -306,6 +307,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			{
 				Md->SetScalarParameterValue(TEXT("Open"), K);
 				Md->SetScalarParameterValue(TEXT("OwnK"), bIn ? 0.22f : 0.85f);   // 中に居る間 = 線の網が画面の上半分に 2 秒掛かった → もっと薄く
+				GapApplyCanopy(Md, FVector(Fd.Pos));   // 技の抜けを埋める回 G15: 手元の見せ弾が面で止まった点 = 波紋
 			}
 			X2Draw(K0 | 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 30.f, 0.f, K, 0.f);
 			break;
@@ -337,7 +339,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 			// 追い風の道: 床に寝る帯（進む向きへ山形が流れる・両端の線）。効き始める前は薄く・遅く
 			const bool bLive = NowS >= Fd.StartTime;
 			const float Lr = Fd.Len * 100.f;
-			X2Draw(K0 | 1, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Tc, Lr, bLive ? 1.4f : 0.3f, (bLive ? 1.f : 0.45f) * OutK, 0.f);
+			X2Draw(K0 | 1, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Tc, Lr, bLive ? 1.4f : 0.3f, (bLive ? 1.f : 0.45f * (XGearCCFx2::Gap(W) ? FMath::Clamp((Tw - Sn->T0) / 0.25f, 0.f, 1.f) : 1.f)) * OutK, 0.f);   // G2: 効き始める前は描かれていく（光の頭 = XGearCCCombatView6.cpp）
 			break;
 		}
 		default: break;

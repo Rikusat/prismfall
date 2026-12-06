@@ -1651,12 +1651,42 @@ namespace
 			if (D.Ems.Num() == 0) { continue; }
 			T.Add(MoveTemp(D));
 		}
+		// ---- 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md）: 頭 Gp_ = XGearCCFx2::GapFx が出す（xgear.CCFxGap 1・効果の版 2 以上）----
+		//   効果の前の軸 = 呼ぶ側が決める（上へ = 縦の向き・面の法線・進む向き）。続く状態の物は呼ぶ側が間をおいて何度も出す（1 回 = 小さい束）
+		//   色 = docs/92 §2（回復 緑 H・封印 紫 P・減速 水色 B・破甲 橙赤 R・麻痺 琥珀 = 前の回の SparkW / TongueG / GlintG）。誰の技か = チームの色の物（@N の無い名前）
+		Add(TEXT("Gp_HealPlus"),   { X1Puff(TEXT("PlusH@N"), 3, 30.f, 46.f, 0.85f, 1.10f, 70.f, 20.f, 60.f, 150.f), X1Puff(TEXT("GlintH@N"), 3, 10.f, 18.f, 0.6f, 0.9f, 90.f, 30.f, 90.f, 120.f, 0.05f) });
+		Add(TEXT("Gp_HealMote"),   { X1Puff(TEXT("GlintH@N"), 3, 8.f, 15.f, 0.7f, 1.0f, 30.f, 10.f, 40.f, 80.f) });
+		Add(TEXT("Gp_StunSpark"),  { X1Sparks(TEXT("^SparkW@N"), 6, 0.10f, 0.22f, 300.f, 900.f, 70.f, 3.f, 14.f, 5.f, 30.f, -600.f) });
+		Add(TEXT("Gp_StunRelease"), { X1Sparks(TEXT("^SparkW@N"), 16, 0.16f, 0.32f, 600.f, 1600.f, 180.f, 4.f, 24.f, 7.f, 40.f, -500.f), X1Tongue(TEXT("^TongueG@N"), 8, 0.22f, 85.f, 26.f, 150.f),
+		                              X1Puff(TEXT("GlintG@N"), 5, 12.f, 22.f, 0.5f, 0.8f, 60.f, 40.f, 120.f, 40.f, 0.04f) });
+		Add(TEXT("Gp_BreakChip"),  { Cry(TEXT("CrystalR@N"), 0, 3, 0.5f, 0.8f, 80.f, 220.f, 60.f, 0.10f, 0.18f, -1400.f, 0.4f) });
+		Add(TEXT("Gp_BreakEmber"), { X1Sparks(TEXT("SparkR@N"), 4, 0.5f, 0.9f, 40.f, 120.f, 40.f, 3.f, 8.f, 5.f, 14.f, 180.f) });
+		Add(TEXT("Gp_SlowDrip"),   { X1Sparks(TEXT("SparkB@N"), 4, 0.35f, 0.55f, 60.f, 160.f, 25.f, 3.f, 16.f, 5.f, 28.f, -1600.f), X1Puff(TEXT("GlintB@N"), 2, 8.f, 14.f, 0.4f, 0.6f, 40.f, 10.f, 30.f, -300.f) });
+		Add(TEXT("Gp_SealMote"),   { X1Puff(TEXT("GlintP@N"), 4, 10.f, 20.f, 0.7f, 1.1f, 60.f, 10.f, 40.f, -60.f) });
+		Add(TEXT("Gp_SkillHit"),   { X1Card(TEXT("FbBurst"), 1, 150.f, 190.f, 0.16f, 0.18f), X1Sparks(TEXT("^Spark"), 10, 0.14f, 0.30f, 700.f, 2000.f, 75.f, 6.f, 22.f, 10.f, 60.f, -700.f, 0.02f),
+		                             Cry(TEXT("Crystal"), 1, 5, 0.30f, 0.55f, 400.f, 1100.f, 75.f, 0.12f, 0.30f, -1500.f, 0.6f, 0.02f) });
+		Add(TEXT("Gp_DashSpark"),  { X1Sparks(TEXT("^SparkW@N"), 5, 0.10f, 0.20f, 500.f, 1400.f, 35.f, 4.f, 16.f, 6.f, 34.f, -900.f) });
+		Add(TEXT("Gp_BreakArm"),   { X1Card(TEXT("^Charge"), 1, 160.f, 180.f, 0.12f, 0.12f), X1Sparks(TEXT("SparkR@N"), 8, 0.14f, 0.26f, 300.f, 800.f, 180.f, 3.f, 12.f, 5.f, 24.f, 0.f, 0.06f) });
+		Add(TEXT("Gp_BlastDust"),  { X1Puff(TEXT("FbDust@N"), 6, 120.f, 220.f, 0.6f, 0.9f, 300.f, 60.f, 160.f, 30.f) });
+		Add(TEXT("Gp_PushSpark"),  { X1Sparks(TEXT("^SparkW@N"), 6, 0.12f, 0.24f, 400.f, 1200.f, 60.f, 4.f, 18.f, 7.f, 36.f, -900.f), X1Puff(TEXT("FbDust@N"), 1, 90.f, 140.f, 0.5f, 0.7f, 20.f, 20.f, 60.f, 40.f) });
+		Add(TEXT("Gp_BeamSnapG"),  { X1Sparks(TEXT("SparkH@N"), 10, 0.14f, 0.28f, 500.f, 1400.f, 180.f, 4.f, 16.f, 6.f, 30.f, -400.f), X1Puff(TEXT("GlintH@N"), 5, 12.f, 24.f, 0.5f, 0.8f, 40.f, 30.f, 90.f, 60.f, 0.03f) });
+		Add(TEXT("Gp_BeamSnapA"),  { X1Sparks(TEXT("^SparkW@N"), 10, 0.14f, 0.28f, 500.f, 1400.f, 180.f, 4.f, 16.f, 6.f, 30.f, -400.f), X1Tongue(TEXT("^TongueG@N"), 4, 0.16f, 80.f, 18.f, 110.f) });
+		Add(TEXT("Gp_RoadGlint"),  { X1Puff(TEXT("Glint"), 2, 14.f, 24.f, 0.4f, 0.6f, 10.f, 20.f, 60.f, 40.f) });
+		Add(TEXT("Gp_RoadEnd"),    { X1Puff(TEXT("Glint"), 10, 14.f, 26.f, 0.6f, 0.9f, 200.f, 40.f, 120.f, 140.f) });
+		Add(TEXT("Gp_FlyDust"),    { X1Puff(TEXT("FbDust@N"), 3, 140.f, 240.f, 0.6f, 0.9f, 120.f, 80.f, 200.f, 20.f) });
+		Add(TEXT("Gp_DronePop"),   { X1Card(TEXT("FbBurst"), 1, 140.f, 170.f, 0.15f, 0.17f), Cry(TEXT("Crystal"), 2, 8, 0.35f, 0.60f, 300.f, 900.f, 180.f, 0.10f, 0.22f, -1500.f, 0.6f),
+		                             X1Puff(TEXT("Glint"), 6, 12.f, 24.f, 0.5f, 0.8f, 30.f, 60.f, 160.f, 30.f, 0.03f) });
+		Add(TEXT("Gp_DroneMote"),  { X1Puff(TEXT("Glint"), 1, 10.f, 16.f, 0.35f, 0.50f, 8.f, 10.f, 30.f, -20.f) });
+		Add(TEXT("Gp_DroneBite"),  { X1Sparks(TEXT("^SparkW@N"), 3, 0.08f, 0.16f, 300.f, 800.f, 70.f, 3.f, 12.f, 5.f, 22.f, -800.f) });
+		Add(TEXT("Gp_CloakBreak"), { X1Card(TEXT("^BurstC@N"), 3, 70.f, 140.f, 0.14f, 0.22f, 60.f), Cry(TEXT("CrystalP@N"), 1, 8, 0.4f, 0.7f, 300.f, 900.f, 180.f, 0.10f, 0.24f, -1500.f, 0.6f) });
+		Add(TEXT("Gp_ScanPing"),   { X1Puff(TEXT("Glint"), 3, 18.f, 34.f, 0.4f, 0.6f, 20.f, 30.f, 80.f, 60.f), X1Sparks(TEXT("^SparkC@N"), 4, 0.12f, 0.20f, 300.f, 700.f, 30.f, 3.f, 20.f, 5.f, 40.f, 0.f) });
+		Add(TEXT("Gp_LandMote"),   { X1Puff(TEXT("Glint"), 2, 12.f, 20.f, 0.6f, 0.9f, 150.f, 10.f, 40.f, 90.f) });
 		// 崩した版（批評の物差し）= 最初の層だけ（前の回の表と同じ決まり）
 		{
 			TArray<FSysDef> More;
 			for (const FSysDef& D : T)
 			{
-				if (D.Name.StartsWith(TEXT("Probe_")) || D.Name.StartsWith(TEXT("Tracer_")) || D.Ems.Num() < 2) { continue; }
+				if (D.Name.StartsWith(TEXT("Probe_")) || D.Name.StartsWith(TEXT("Tracer_")) || D.Name.StartsWith(TEXT("Gp_")) || D.Ems.Num() < 2) { continue; }   // Gp_ = 崩した版では出さない（呼ぶ側が止める）
 				FSysDef G = D; G.Name = D.Name + TEXT("_Neg"); G.Ems.SetNum(1);
 				More.Add(MoveTemp(G));
 			}

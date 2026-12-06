@@ -466,11 +466,129 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v33"
+# ════ 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md）════
+#   機体の写し（Body のメッシュ・Nanite を切る）に掛ける面の材 HullFx・壁越しの輪郭 Xray・封印の斜線の輪 Glyph・色の版の粒（docs/92 §2 の状態の色）・「＋」の粒
+#   Op = 画素の部品の中の位置 cm（機体が回っても模様が船体に付いて動く）
+HULLH = (
+    "struct XH {"
+    " float h3(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }"
+    " float vn3(float3 p) { float3 i = floor(p); float3 f = frac(p); f = f * f * (3.0 - 2.0 * f);"
+    "  float a = lerp(lerp(h3(i), h3(i + float3(1, 0, 0)), f.x), lerp(h3(i + float3(0, 1, 0)), h3(i + float3(1, 1, 0)), f.x), f.y);"
+    "  float b = lerp(lerp(h3(i + float3(0, 0, 1)), h3(i + float3(1, 0, 1)), f.x), lerp(h3(i + float3(0, 1, 1)), h3(i + float3(1, 1, 1)), f.x), f.y);"
+    "  return lerp(a, b, f.z); }"
+    " float3 h33(float3 p) { return frac(sin(float3(dot(p, float3(127.1, 311.7, 74.7)), dot(p, float3(269.5, 183.3, 246.1)), dot(p, float3(113.5, 271.9, 124.6)))) * 43758.5453); }"
+    "};"
+    " XH H;"
+)
+# ---- 機体の写しの面（P1 = 種類: 0 破甲のひび / 1 麻痺の稲妻 / 2 減速の垂れる筋 / 3 封印の走査 / 4 透明の乱れ / 5 免疫の膜 / 6 残像）
+#      P0 = 未使用 / P2 = 強さ 0〜1 / P3 = ひびの広がり 0〜1（種類 0）・色 = Col（A = 強さの掛け）
+HULLFX = HULLH + (
+    " float m = P1; float k = saturate(P2) * Col.a;"
+    " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
+    " float fres = pow(1.0 - ndv, 2.2);"
+    " float tq = floor(Tm * 24.0);"
+    " float3 col = Col.rgb; float al = 0.0;"
+    " if (m < 0.5) {"
+    "  float3 p = Op * 0.024; float3 ip = floor(p); float3 fp = frac(p); float d1 = 8.0; float d2 = 8.0;"
+    "  [loop] for (int zz = -1; zz <= 1; zz++) { for (int yy = -1; yy <= 1; yy++) { for (int xx = -1; xx <= 1; xx++) {"
+    "   float3 g = float3(xx, yy, zz); float d = length(g + H.h33(ip + g) - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } } }"
+    "  float edge = 1.0 - smoothstep(0.0, 0.075, d2 - d1);"
+    "  float rr = P3 * 300.0; float reach = 1.0 - smoothstep(rr - 40.0, rr + 10.0, length(Op));"
+    "  float br = 0.72 + 0.28 * sin(Tm * 5.0 + d1 * 9.0);"
+    "  al = (edge * (0.60 + 0.40 * br) + fres * 0.10) * reach;"
+    "  col = lerp(Col.rgb * 2.4, float3(1.0, 0.90, 0.78) * 5.0, edge * edge * 0.55) * br;"
+    " } else if (m < 1.5) {"
+    "  float3 p = Op * 0.017 + float3(tq * 0.37, tq * 0.71, tq * 0.13);"
+    "  float nn = H.vn3(p) * 0.62 + H.vn3(p * 2.07 + 3.1) * 0.28 + H.vn3(p * 4.3 + 7.7) * 0.10;"
+    "  float ln = 1.0 - smoothstep(0.0, 0.030, abs(nn - 0.5));"
+    "  float msk = smoothstep(0.42, 0.62, H.vn3(Op * 0.006 + float3(tq * 0.21, 1.3, tq * 0.17)));"
+    "  al = ln * msk + fres * 0.14;"
+    "  col = lerp(Col.rgb * 2.8, float3(1.0, 0.95, 0.85) * 6.0, ln * ln * 0.7);"
+    " } else if (m < 2.5) {"
+    "  float2 c = Op.xy / 15.0; float2 ic = floor(c); float rnd = H.h3(float3(ic, 3.7));"
+    "  float colm = 1.0 - smoothstep(0.06, 0.16, length(frac(c) - 0.5 - (float2(rnd, frac(rnd * 7.3)) - 0.5) * 0.4));"
+    "  float u = frac(Wp.z * 0.011 + Tm * (0.55 + 0.6 * rnd) + rnd * 7.0);"
+    "  float st = pow(1.0 - smoothstep(0.0, 0.40, u), 2.0) * step(0.35, frac(rnd * 13.1));"
+    "  al = colm * st * 1.2 + fres * 0.12;"
+    "  col = lerp(Col.rgb * 2.2, float3(0.92, 0.98, 1.0) * 4.0, saturate(colm * st * (1.0 - u * 2.0)));"
+    " } else if (m < 3.5) {"
+    "  float bands = smoothstep(0.82, 0.98, frac(Wp.z * 0.022 - Tm * 0.85));"
+    "  float sl = smoothstep(0.90, 1.0, frac((Op.x + Op.z) * 0.035 + Tm * 0.6));"
+    "  al = bands * 0.75 + sl * 0.20 + fres * 0.20;"
+    "  col = lerp(Col.rgb * 2.2, float3(0.96, 0.92, 1.0) * 4.0, bands * 0.45);"
+    " } else if (m < 4.5) {"
+    "  float b = H.h3(floor(Op / 13.0) + tq * 1.37);"
+    "  float on = step(0.80, b);"
+    "  float fine = H.h3(floor(Op / 4.0) + tq * 0.71);"
+    "  al = on * (0.45 + 0.55 * fine) + fres * 0.22;"
+    "  col = lerp(Col.rgb * 2.4, float3(1.0, 1.0, 1.0) * 4.5, on * fine * 0.6);"
+    " } else if (m < 5.5) {"
+    "  float3 c = frac(Op / 24.0); float3 e3 = 1.0 - smoothstep(0.0, 0.05, min(c, 1.0 - c));"
+    "  float e = max(max(e3.x, e3.y), e3.z);"
+    "  al = e * 0.30 + fres * 0.55;"
+    "  col = Col.rgb * (1.6 + 1.6 * fres) + float3(1.0, 1.0, 1.0) * (fres * 1.4);"
+    " } else {"
+    "  float sc = 0.85 + 0.15 * sin(Wp.z * 0.22 + Tm * 38.0);"
+    "  al = (0.08 + 0.92 * fres) * sc;"
+    "  col = Col.rgb * (1.4 + 2.6 * fres) + float3(1.0, 1.0, 1.0) * (fres * 0.9);"
+    " }"
+    " return float4(col, saturate(al) * k);"
+)
+HULLFX_WPO = "return normalize(N) * (P1 > 5.5 ? 0.4 : 1.6);"   # 機体の面から少し外へ（面と重なって欠けない）
+# ---- 壁越しの輪郭（奥行きを見ない = 壁の向こうでも描く）: 縁 + 上から下へ走る走査の線。P2 = 強さ
+XRAY = (
+    "float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
+    " float rim = pow(1.0 - ndv, 1.6);"
+    " float scan = smoothstep(0.90, 1.0, frac(Wp.z * 0.014 - Tm * 0.55));"
+    " float k = saturate(P2) * Col.a;"
+    " float al = (0.05 + 0.72 * rim + 0.28 * scan) * k;"
+    " float3 col = Col.rgb * (1.3 + 2.2 * rim) + " + WHITE + " * (rim * rim * 1.1 + scan * 0.7);"
+    " return float4(col, saturate(al));"
+)
+# ---- 封印の斜線の輪（SM_X2_Ring・UV = 周り, 内 0 → 外 1）: P0 = 斜線の数 / P1 = 斜線の流れる速さ / P2 = 濃さ
+GLYPH = (
+    "float a = UV.x; float r = UV.y;"
+    " float band = smoothstep(0.0, 0.12, r) * (1.0 - smoothstep(0.88, 1.0, r));"
+    " float s = frac(a * max(P0, 1.0) + r * 0.45 + Tm * P1);"
+    " float slash = smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.30, 0.38, s));"
+    " float edge = (1.0 - smoothstep(0.0, 0.10, r)) + (1.0 - smoothstep(0.0, 0.10, 1.0 - r));"
+    " float al = saturate(band * (0.16 + 0.76 * slash) + edge * 0.85) * saturate(P2) * Col.a;"
+    " float3 col = lerp(Col.rgb * (1.6 + 1.3 * slash), " + WHITE + " * 3.2, saturate(edge * 0.45));"
+    " return float4(col, al);"
+)
+# ---- 「＋」の粒（絵 Plus = 2 × 2 の切り子の十字）: 回復。粒ごとに形が違う・少しだけ傾く・瞬く
+PLUS = (
+    "float t = saturate(Rt);"
+    " float idx = floor(frac(Sd * 17.31) * 4.0);"
+    " float2 c = float2(fmod(idx, 2.0), floor(idx / 2.0));"
+    " float a0 = (Sd - 0.5) * 0.35;"
+    " float2 p = UV - 0.5;"
+    " float grow = (0.40 + 0.60 * F.eo(t / 0.25, Lin)) * (1.0 - 0.45 * F.ei((t - 0.60) / 0.40, Lin));"
+    " float2 q = float2(p.x * cos(a0) - p.y * sin(a0), p.x * sin(a0) + p.y * cos(a0)) / max(grow, 0.05) + 0.5;"
+    " float inside = step(0.02, q.x) * step(q.x, 0.98) * step(0.02, q.y) * step(q.y, 0.98);"
+    " float4 a = Texture2DSample(Plus, PlusSampler, (c + saturate(q)) / 2.0);"
+    " float tw = 0.75 + 0.25 * sin(Tm * 7.0 + Sd * 40.0);"
+    " float life = 1.0 - F.ei((t - 0.62) / 0.38, Lin);"
+    " float3 col = lerp(SATC * GB, " + WHITE + " * GC, pow(saturate(a.r), 2.4));"
+    " return float4(col, saturate(a.r * 1.4) * tw * life * inside);"
+)
+_SPARK = _X1["SPARK"]
+GAPC = {"H": (0.30, 1.0, 0.45), "P": (0.72, 0.52, 1.0), "B": (0.55, 0.85, 1.0), "R": (1.0, 0.52, 0.30)}   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
+MATS.update({
+    "HullFx": dict(code=HULLFX, inputs=["Wp", "N", "V", "Tm", "Op"], params=dict(P4), vparams=dict(COLP), wpo=HULLFX_WPO, wpo_inputs=["N"], team=False, usage="mesh", nf=(40.0, 90.0), onesided=True),
+    "Xray": dict(code=XRAY, inputs=["Wp", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 90.0), onesided=True, nodepth=True),
+    "Glyph": dict(code=GLYPH, inputs=["UV", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "PlusH": dict(code=sub(PLUS, SATC=v3(*GAPC["H"]), GB=2.6, GC=5.5), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Plus"], team=False, seed="world", usage="particle", cap=1.6, nf=(200.0, 300.0)),
+})
+for _k, _c in GAPC.items():
+    MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
+    MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
+    MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
+VER = "x2-v34"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
-          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4"}
+          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4", "Op": "float3"}
 
 
 def check():

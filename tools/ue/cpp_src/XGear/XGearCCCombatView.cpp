@@ -124,6 +124,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		for (AXGearCCPawn* Pv : FrPawns)
 		{
 			if (Pv->bDead || Pv->IsLookGone() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }   // 🔴 監査 β §5t 破-2: 透明は部品の隠し
+			if (XGearCCFx2::Gap(Wv)) { continue; }   // 技の抜けを埋める回（G7 G8 G11 G13）: 状態は機体の写しの面と輪で描く（XGearCCCombatView6.cpp）= 段 6 c の粒は出さない
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
@@ -197,6 +198,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TickWreck(DeltaSeconds);   // docs/93 P1 ①
 	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
 	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
+	TickGap(DeltaSeconds);       // 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp）
 	if (!Mid)
 	{
 		// 🔴 段 4: CC の材（21_build_cc_view_emissive.py）。前の M_XG_VertexEmissive は発光のピンが繋がっていなかった = 帯も見せ弾も黒い面だった
@@ -274,6 +276,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			FFlash Fc;
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
+			GapCanopyHit(B2, CanopyC);   // 技の抜けを埋める回 G15: 天蓋の面の波紋
 			if (XGearCCFx2::On(W)) { XGearCCFx2::Impact(W, B2, (B2 - CanopyC).GetSafeNormal(), T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, XGearCCFx2::Shield, CanopyTeam); } else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
 			Flashes.Add(Fc);
@@ -286,6 +289,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
+			if (P && P->IsLocallyControlled() && P->IsPlayerControlled()) { GapTracerHitMeT = W->GetTimeSeconds(); }   // 技の抜けを埋める回 G14: 自機への当たり = 見せ弾（技の当たりと見分ける）
 			if (T.bSndOwn && !P) { XGearCCSound::NoteOwnSurfaceHit(W, Hit.ImpactPoint); }   // 音の第 2 段: 自機の弾が機体でない面で止まった（機体に当たった音はサーバーの当たりで別に鳴る = ここでは鳴らさない）
 			const bool bFx2h = XGearCCFx2::On(W);
 			if (T.bSndOwn && P && !P->bDead) { XGearCCFeel::Mark(TEXT("hit"), bFx2h ? TEXT("burst") : TEXT("light")); }   // C-360: 手元の見せ弾が相手に当たったコマ（新しい効果では「着弾の閃光」= 手元の予測。機体の光は当たりの知らせの瞬間 = XGearCCFeel::Confirm）
@@ -354,6 +358,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				// docs/78 §5z-13: 盾ごしの相手を破裂で隠さない = 盾に当たった破裂の重さの上限（口 1 = 軽い版 / 2 = いちばん小さい版）。当たった点 = 相手の真ん中（controls.md §5-4）
 				const int32 ShCap = (P && Surf == XGearCCFx2::Shield && XGearCCFx2::DefMesh(W)) ? XGearCCFx2::ShieldHitLook().Cap : 2;
 				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, FMath::Min(bMineHit ? 1 : 2, ShCap)); }
+				if (bShow && Wp.SplashRM > 0.f) { GapBlast(Hit.ImpactPoint, Hit.ImpactNormal, T.Team, Wp.SplashRM); }   // 技の抜けを埋める回 G20: 爆風の範囲（規則の半径）
 			}
 			else
 			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
@@ -402,6 +407,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	if (BarrierV.Num() > 0) { bSkillGeom = true; }
 	const bool bX2Sh = TickX2Shields(DeltaSeconds, BarrierV);   // 素材の回: 六角の盾のメッシュ（出した = 下の前の板は描かない）
 	const bool bX2Sk = XGearCCFx2::On2(W, 2) && !XGearCCFx2::Neg() && X2Ready();   // 崩した版（陰性対照）= メッシュの層を出さない
+	const bool bGapX2 = XGearCCFx2::Gap(W) && X2Ready();   // 技の抜けを埋める回（Ric 2026-12-06）: G1〜G6（リペアの帯・道 2・スキャン・ドローン 2）は作ってあった新しい版を既定でも出す / xgear.CCFxGap 0 = 前の線
+	const bool bX2Beam = bX2Sk || bGapX2;
 	//   // 素材の回・第 2 段: 区画・ビーム・道・ドローンをメッシュで描く（資産が無ければ前の線のまま）
 	const bool bX2Wall = XGearCCFx2::DefMesh(W);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
@@ -612,8 +619,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const FVector Cf0 = P->GetActorLocation() - FVector(0.f, 0.f, 30.f);
 						FVector Pr = Cf0 + FVector(160.f, 0.f, 0.f);
 						const bool bRingOk = SkGate(P), bPlusOk = SkGate(A);   // 🔴 B-2: 敵の出し手の輪・敵の相手の「＋」は見通しの門の内
-						if (bX2Sk && bRingOk) { X2Draw((uint64(GetTypeHash(P)) << 8) | 3, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Cf0 - FVector(0.f, 0.f, 6.f), FVector(1.7f)), FLinearColor(0.10f, 1.f, 0.32f, 0.8f), 14.f, 0.6f, 1.f, 0.5f); }
-						for (int32 k = 1; !bX2Sk && bRingOk && k <= 24; ++k)
+						if (bX2Beam && bRingOk) { X2Draw((uint64(GetTypeHash(P)) << 8) | 3, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Cf0 - FVector(0.f, 0.f, 6.f), FVector(1.7f)), FLinearColor(0.10f, 1.f, 0.32f, 0.8f), 14.f, 0.6f, 1.f, 0.5f); }
+						for (int32 k = 1; !bX2Beam && bRingOk && k <= 24; ++k)
 						{
 							const float Ang = 6.2831853f * float(k) / 24.f;
 							const FVector Cu = Cf0 + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 160.f;
@@ -622,15 +629,15 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						}
 						const FVector CamRt = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y), CamUp = FRotationMatrix(CamR).GetUnitAxis(EAxis::Z);
 						const FVector Pc = A->GetActorLocation() + FVector(0.f, 0.f, 200.f + 10.f * FMath::Sin(Tm * 4.f));
-						if (bPlusOk)
+						if (bPlusOk && !bGapX2)   // 技の抜けを埋める回 G9: 相手の「＋」は昇る「＋」の粒と受ける輪（XGearCCCombatView6.cpp）
 						{
 							Quad(Pc - CamRt * 24.f, Pc + CamRt * 24.f, CamUp * 6.f, G, G);
 							Quad(Pc - CamUp * 24.f, Pc + CamUp * 24.f, CamRt * 6.f, G, G);
 						}
 					}
-					if (bX2Sk) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), 110.f, 0.f, 1.f, 0.18f * float(FVector::Dist(P0, P2))); }   // 素材の回: 2 本の縒りが流れる帯（弧）
+					if (bX2Beam) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), 110.f, 0.f, 1.f, 0.18f * float(FVector::Dist(P0, P2))); }   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
-					for (int32 k = 1; !bX2Sk && k <= 12; ++k)
+					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
 					{
 						const float U = float(k) / 12.f;
 						const FVector Cur = FMath::Lerp(FMath::Lerp(P0, P1, U), FMath::Lerp(P1, P2, U), U);
@@ -682,9 +689,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		if (GSv)
 		{
 			if (bX2Sk) { DrawX2Fields(GSv, LocalTeam, CamP); }   // 素材の回: 区画（回復・アンカー・天蓋・レイの前触れ・衝撃・道）はメッシュで描く
+			else if (bGapX2) { DrawX2Fields(GSv, LocalTeam, CamP, (1u << 6) | (1u << 3)); }   // 技の抜けを埋める回: 道（G2 G3）と天蓋（G15 の波紋の器）は既定でもメッシュで
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				if (bX2Sk) { break; }
+				if (bGapX2 && (Fd.Kind == 6 || Fd.Kind == 3)) { continue; }   // 技の抜けを埋める回: 道と天蓋はメッシュで描いた
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
@@ -913,9 +922,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const float Ke = 1.f - FMath::Square(1.f - K);
 				const float Rr = Fx.R * 100.f * Ke;
 				const FVector Ct = Fx.Pos - FVector(0.f, 0.f, 30.f);
-				if (bX2Sk)
+				if (bX2Sk || bGapX2)
 				{
-					// 素材の回・第 2 段: 索敵の波 = 範囲まで減速して広がるメッシュの輪 2 本（前 = 欠けた白い線の輪が 1 コマ）
+				// 素材の回・第 2 段: 索敵の波 = 範囲まで減速して広がるメッシュの輪 2 本（前 = 欠けた白い線の輪が 1 コマ）
 					const uint64 Kq = (uint64(0x53) << 56) | (uint64(&Fx - SkillFx.GetData()) << 4);
 					const FLinearColor Tq(Tc.R, Tc.G, Tc.B, 1.f);
 					X2Draw(Kq | 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct, FVector(FMath::Max(Rr, 60.f) / 100.f)), Tq, 72.f, 2.5f, 1.f - K * K, 1.f);
@@ -1099,9 +1108,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 段 4 波 3: 着地の予定（味方だけに届く器）= 床の輪 + 機体からの線
-	if (TsV)
+	if (TsV && !bGapX2)   // 技の抜けを埋める回 G12: 着地の予定は床の輪・円・柱・輪の列（XGearCCCombatView6.cpp）
 	{
-		for (const FXGearCCLandPlan& Lp : TsV->Lands)
+	for (const FXGearCCLandPlan& Lp : TsV->Lands)
 		{
 			if (!Lp.Who) { continue; }
 			FLinearColor Cl = FLinearColor(1.f, 1.f, 1.f, 1.f) * 6.f;
@@ -1123,7 +1132,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 段 4 波 3: 追尾ドローン = 菱形の骨（チームの色・張り付いている間は明るい）
 	for (const AXGearCCDrone* Dr : DronesV)
 	{
-		if (bX2Sk) { DrawX2Drone(Dr, LocalTeam); continue; }
+		if (bX2Sk || bGapX2) { DrawX2Drone(Dr, LocalTeam); continue; }   // 技の抜けを埋める回 G5 G6: 既定でも結晶のドローン
 		const FLinearColor Td = XGearCCCfg::TeamColor(Dr->Team, LocalTeam);
 		const FLinearColor Cd = bS2v ? FLinearColor(Td.R, Td.G, Td.B, 1.f) * (Dr->bAttached ? 3.4f : 2.6f) : FLinearColor(Td.R * 0.6f + 0.4f, Td.G * 0.6f + 0.4f, Td.B * 0.6f + 0.4f, 1.f) * (Dr->bAttached ? 12.f : 7.f);
 		const FVector Dp = Dr->GetActorLocation();
