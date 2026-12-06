@@ -38,6 +38,8 @@ namespace
 	const FLinearColor CSlowD(0.22f, 0.68f, 1.f, 1.f), CSealD(0.55f, 0.24f, 1.f, 1.f), CBreakH(1.8f, 0.92f, 0.50f, 1.f);
 	// 🔴 r4: 破甲の板・構えの欠片は「黄土・ベージュの札」に写った（批評 r3）= 濃い橙赤（密な結晶は濃い面 + 明るい稜で読む）
 	const FLinearColor CBreakP(1.25f, 0.30f, 0.08f, 1.f);
+	// 🔴 r4: 封印の鎖・楔は低いカメラから「横へ伸びる薄い紫の翼」に写った（g4_c1 の下見）= 濃い紫
+	const FLinearColor CSealK(0.42f, 0.10f, 0.95f, 1.f);
 	const FRotator GUp(90.f, 0.f, 0.f), GDown(-90.f, 0.f, 0.f);
 	uint64 GK(const void* Ptr, uint32 Slot) { return (uint64(0x47) << 56) | (uint64(GetTypeHash(Ptr)) << 12) | uint64(Slot & 0xFFF); }
 	FLinearColor A1(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }
@@ -438,7 +440,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector Tv = (CamP - Top).GetSafeNormal();
 					// 🔴 r2 の下見: 頭上 115 cm の輪は相手の頭上の HUD の印の列に隠れた = 足元の斜線の輪 2 枚（逆に回る・付いた瞬間に外から締まる）
 					(void)Top; (void)Tv;
-					const float Rs = (Rh + 70.f * Sz) * (1.f + 0.9f * (1.f - In));   // 足元の輪の半径 cm（付いた瞬間に外から締まる）
+					const float Rs = (Rh * 0.85f + 25.f * Sz) * (1.f + 0.9f * (1.f - In));   // 足元の輪の半径 cm（付いた瞬間に外から締まる）。r4: 船体の近く（2.7 m の鎖は横へ伸びる翼に写った）
 					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 50.f, 0.f), Feet + FVector(0.f, 0.f, 3.f), FVector(Rs / 100.f)), A1(CSeal, 1.f), 12.f, 0.4f, 1.f * In, 0.f);
 					X2Draw(GK(P, 7), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, -Tw * 80.f, 0.f), Feet + FVector(0.f, 0.f, 5.f), FVector((Rh + 25.f) / 100.f * (1.f + 0.9f * (1.f - In)))), A1(CSeal, 1.f), 8.f, -0.6f, 0.9f * In, 0.f);
 					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSealD, 0.f, 3.f, 0.25f * In * OwnK, 0.f);   // r4: 藤色が赤を桃紫に濁らせた（批評 r3）= 弱く
@@ -449,9 +451,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const float An = float(k) * 1.5708f + 0.4f + Tw * 0.87f;   // 輪と同じ速さで回る（50°/秒）
 						const FVector Dv(FMath::Cos(An), FMath::Sin(An), 0.f);
 						const FVector Stk = Feet + Dv * Rs + FVector(0.f, 0.f, 8.f);
-						const FVector Hk = Pos + Dv * (Rh * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.3f);
-						X2Draw(GK(P, 104 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform((Hk - Stk).Rotation(), Stk, FVector(0.85f, 0.95f, 0.95f) * (Sz * (0.4f + 0.6f * In))), A1(CSealD, 1.f));
-						Chain(GK(P, 130 + k * 4), Stk, Hk, 3, Sz * 1.6f, CSealD, In);   // r3: 鎖が「髪の毛ほど細い」（批評）= 節を大きく・濃い紫
+						const FVector Hk = Pos + Dv * (Rh * 0.55f) + FVector(0.f, 0.f, Ext.Z * 0.75f);   // r4: 船体の上の縁へ（鎖が立つ = 横に寝ない）
+						X2Draw(GK(P, 104 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform((Hk - Stk).Rotation(), Stk, FVector(0.60f, 0.70f, 0.70f) * (Sz * (0.4f + 0.6f * In))), A1(CSealK, 1.f));
+						Chain(GK(P, 130 + k * 4), Stk, Hk, 3, Sz * 1.35f, CSealK, In);   // r3: 鎖が「髪の毛ほど細い」（批評）= 節を大きく・濃い紫
 					}
 					if (Every(G.FxNext[4], 0.35f)) { XGearCCFx2::GapFx(W, TEXT("SealMote"), Top, GDown, true); }
 					++NGap[13];
@@ -1240,13 +1242,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const float Bl = (Fr3 < float(Ord) + 1.f) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
 						const FVector Lp3 = OwnAt(0.5f + Lx[q] * 0.16f, (q == 1) ? 0.66f : 0.69f, Mp - Fw3 * (Ex3.X * 0.25f) + Rt3 * (Lx[q] * Ex3.Y * 0.62f) + FVector(0.f, 0.f, Ex3.Z + 22.f));   // 🔴 r4: 画面の位置から（照準の真上・味方の横に浮いた）
 						Pins[q] = Lp3; bPin[q] = true;
-						X2Draw(GK(Me, 76 + q), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 90.f + float(q) * 60.f, 0.f), Lp3, FVector(0.30f, 0.48f, 0.48f)), A1(CSealD, Bl));
+						X2Draw(GK(Me, 76 + q), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 90.f + float(q) * 60.f, 0.f), Lp3, FVector(0.30f, 0.48f, 0.48f)), A1(CSealK, Bl));
 					}
 					const float Tq3 = FMath::FloorToFloat(Tw * 12.f);
 					for (int32 q = 0; q < 2; ++q)
 					{
 						const int32 Qa = (q == 0) ? 0 : 1, Qb = (q == 0) ? 1 : 2;
-						if (bPin[Qa] && bPin[Qb]) { Bolt(GK(Me, 168 + q * 4), Pins[Qa], Pins[Qb], FLinearColor(CSeal.R * 0.70f, CSeal.G * 0.55f, CSeal.B * 0.85f, 0.95f), 5.f, 3, 9.f, Tq3 + float(q) * 2.3f, 0.85f); }
+						if (bPin[Qa] && bPin[Qb] && FMath::Frac(Tw * 5.f + float(q) * 0.37f) < 0.6f) { Bolt(GK(Me, 168 + q * 4), Pins[Qa], Pins[Qb], FLinearColor(CSealK.R * 0.8f, CSealK.G * 0.8f, CSealK.B * 0.8f, 0.95f), 5.f, 4, 16.f, Tq3 + float(q) * 2.3f, 0.9f); }   // r4: 白っぽい横の線に見えた（下見）= ちらつく・大きく折れる・濃い紫
 					}
 				}   // 自機 = 追いカメラの近く = 弱く
 				X2Draw(GK(Me, 68), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 70.f, 0.f), MFeet, FVector(0.7f + 1.1f * Rem)), A1(CSeal, 1.f), 10.f, 0.6f, 0.85f, 0.f);
