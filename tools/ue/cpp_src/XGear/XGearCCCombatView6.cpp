@@ -185,11 +185,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 	auto NewKey = [&]() { return GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)); };   // 効果ごとに 8 つ（中で +1〜+7 を使う）
 	auto FaceZ = [](const FVector& Dir) { return FRotationMatrix::MakeFromZ(Dir.IsNearlyZero() ? FVector::UpVector : Dir.GetSafeNormal()).Rotator(); };
 	// 帯（DrawX2Beam は 30 cm より短いと描かない = スコープの筋が描かれなかった）= 短い帯もそのまま置く
-	auto Strip = [&](uint64 Key, const FVector& A, const FVector& B, const FLinearColor& C, float WCm, float Mode, float Pw)
+	// r2 の下見: 白み（Sat）を毎回渡す = 前は渡さず、帯の芯が白く飛んだ（ドローンの爪が白い結晶の壁に溶けた）+ 池の部品の前の使い手の Sat が残った
+	auto Strip = [&](uint64 Key, const FVector& A, const FVector& B, const FLinearColor& C, float WCm, float Mode, float Pw, float Sat = 0.f)
 	{
 		const FVector D = B - A; const float L = float(D.Size());
 		if (L < 1.f) { return; }
-		X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(L / 100.f, WCm / 100.f, 1.f)), C, FMath::Max(L, 100.f), Mode, Pw, 0.f);
+		if (UMaterialInstanceDynamic* Mx = X2Draw(Key, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(D.Rotation(), A, FVector(L / 100.f, WCm / 100.f, 1.f)), C, FMath::Max(L, 100.f), Mode, Pw, 0.f)) { Mx->SetScalarParameterValue(TEXT("Sat"), Sat); }
 	};
 	// ── r2（批評 1 ラウンド目: 遠くで「色むら」・線 1 本・ぷつりと消える）の部品 ──
 	// 稲妻 = A → B を N 個の折れ目で（振れ Amp cm・Seed ごとに形が替わる）。帯は芯の明るい一本（Beam の P1 = 2）
@@ -206,7 +207,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const float U = float(k) / float(N);
 			const float J = (k == N) ? 0.f : (FMath::Frac(FMath::Sin(float(k) * 12.9898f + Seed * 78.233f) * 43758.5f) - 0.5f) * 2.f * Amp;
 			const FVector Cu = A + D * U + Sd * J;
-			Strip(Key + uint64(k - 1), Pv, Cu, C, WCm, 2.f, 1.f);
+			Strip(Key + uint64(k - 1), Pv, Cu, C, WCm, 2.f, 1.f, 0.35f);
 			Pv = Cu;
 		}
 	};
@@ -361,6 +362,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 						X2Draw(GK(P, 104 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform((-Dv).Rotation(), Cp, FVector(0.60f, 0.48f, 0.48f) * (0.4f + 0.6f * In)), A1(CSeal, 1.f));
 					}
 					if (Every(G.FxNext[4], 0.35f)) { XGearCCFx2::GapFx(W, TEXT("SealMote"), Top, GDown, true); }
+					if (NGap[13] == 0 || (NGap[13] % 30) == 0)
+					{
+						FVector2D Sp(-1.f, -1.f);
+						if (APlayerController* PCd = W->GetFirstPlayerController()) { PCd->ProjectWorldLocationToScreen(Pos, Sp); }
+						UE_LOG(LogTemp, Warning, TEXT("[CC-GAP-DBG] G13 封印を描いた %s（自機 %d・チーム %d）位置 (%.0f, %.0f, %.0f)・画面 (%.0f, %.0f)・Rh %.0f・In %.2f"), *P->GetName(), bOwn ? 1 : 0, P->Team, Pos.X, Pos.Y, Pos.Z, Sp.X, Sp.Y, Rh, In);
+					}
 					++NGap[13];
 				}
 				// G25 免疫（5 秒）= 🔴 r2 白金の膜が閃いて冷める + 船体の周りを回る白金の欠片 3 つ（残りの秒で 1 つずつ消える = 長さが読める・消える前の 1 つが瞬く）
@@ -597,7 +604,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						for (int32 sd = -1; sd <= 1; sd += 2)
 						{
 							const FVector E0 = S0 + Pw * (Hw * float(sd)) + FVector(0.f, 0.f, 6.f), E1 = E0 + Dw * Lr;
-							Strip(GK(this, 0x300 | (Fk & 0x7F) | (sd > 0 ? 0x80 : 0)), E0, E1, A1(Tc, 0.95f * Bl), 16.f, 2.f, 1.f);
+							Strip(GK(this, 0x300 | (Fk & 0x7F) | (sd > 0 ? 0x80 : 0)), E0, E1, A1(Tc, 0.95f * Bl), 16.f, 2.f, 1.f, 0.7f);
 						}
 					}
 					// G3 副 = 縁を走るきらめき / 地 = 帯の上を漂う粒
@@ -741,8 +748,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector Cp = Ce + FVector(FMath::Cos(An), FMath::Sin(An), 0.f) * Rr;
 					const FVector Cq = Ce + FVector(FMath::Cos(An - 0.55f), FMath::Sin(An - 0.55f), 0.f) * Rr, Cr = Ce + FVector(FMath::Cos(An - 1.1f), FMath::Sin(An - 1.1f), 0.f) * Rr;
 					X2Draw(GK(P, 34 + k), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, FMath::RadiansToDegrees(An) + 90.f, 0.f), Cp, FVector(0.46f, 0.40f, 0.40f) * In), A1(Tc, Bl));
-					Strip(GK(P, 36 + k * 2), Cq, Cp, A1(Tc, 0.75f * Bl * In), 12.f, 2.f, 1.f);
-					Strip(GK(P, 37 + k * 2), Cr, Cq, A1(Tc, 0.35f * Bl * In), 8.f, 2.f, 0.8f);
+					Strip(GK(P, 36 + k * 2), Cq, Cp, A1(Tc, 0.75f * Bl * In), 12.f, 2.f, 1.f, 0.8f);
+					Strip(GK(P, 37 + k * 2), Cr, Cq, A1(Tc, 0.35f * Bl * In), 8.f, 2.f, 0.8f, 0.8f);
 				}
 				++NGap[18];
 			}
@@ -842,8 +849,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const FVector Sv = CamRt2 * (sd == 0 ? -1.f : 1.f);
 							const FVector Elb = FMath::Lerp(Dp, Hc, 0.40f) + Sv * (Rt * 0.75f + 45.f + 40.f * (1.f - Grip));
 							const FVector Hand = Hc + Sv * (Rt * 0.55f) + FVector(0.f, 0.f, 5.f);
-							Strip(GK(D, 56 + sd * 2), Dp, Elb, A1(Tc, 1.f), 16.f, 2.f, 1.f);
-							Strip(GK(D, 57 + sd * 2), Elb, Hand, A1(Tc, 1.f), 16.f, 2.f, 1.f);
+							Strip(GK(D, 56 + sd * 2), Dp, Elb, A1(Tc, 1.f), 18.f, 2.f, 1.f, 0.85f);
+							Strip(GK(D, 57 + sd * 2), Elb, Hand, A1(Tc, 1.f), 18.f, 2.f, 1.f, 0.85f);
 							const FVector Tv = (CamP - Hand).GetSafeNormal();
 							X2Draw(GK(D, 60 + sd), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FQuat(Tv, Tw * 4.f) * FaceZ(Tv).Quaternion(), Hand + Tv * 25.f, FVector(0.24f + 0.08f * (1.f - Bu))), Tc, 6.f, 2.f, 0.95f, 0.f);
 							const FVector Pk = (Bu < 0.5f) ? FMath::Lerp(Dp, Elb, GEi(Bu * 2.f)) : FMath::Lerp(Elb, Hand, GEi(Bu * 2.f - 1.f));
