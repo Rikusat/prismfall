@@ -215,6 +215,7 @@ public:
 	FVector RigAimPt = FVector::ZeroVector;   // P1 VFX の撮るリグ: 本物の主射撃で狙う点（RigSkillMask の 16）
 	int32 RigSkillMask = 0;          // p252: 撮るリグ（xgear.CCVfxDo skill:…）が押すスキルの鍵（1 Q / 2 E / 4 F / 8 右クリック）。複製しない
 	float RigSkillUntil = -1.f;      //        押し終わる世界の時刻
+	float RigPitchDeg = -3.f;        // 撮るリグ: 框のリグの狙いの上下（既定 −3°・aimpitch:<度> で替える = 着地を指す 5 秒の床の印を撮る）
 	bool bRigBoostLatch = false;    // 🔴 C-4H: リグのブーストの押しっぱなし（GameMode の RigWantBoost が書く）
 	void SetDrive(float Throttle, float Steer, bool bBrake, bool bBoost = false);
 

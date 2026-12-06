@@ -575,9 +575,15 @@ void AXGearCCCombatView::TickGap(float Dt)
 					// 🔴 g1 B3: 床の影の輪は明るい床で淡い楕円だった・機体は画面の上の外へ出る = 輪を濃く + 床から機体まで立つ細い光の線（高さと居場所が読める）
 					X2Draw(GK(P, 21), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(1.2f + 0.06f * HeightM)), A1(Tc, 0.95f), 10.f, -0.6f, 0.95f, 0.8f);
 					X2Draw(GK(P, 22), TEXT("Tube"), TEXT("Column_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(0.10f, 0.10f, FMath::Max(HeightM - 1.0f, 0.2f))), A1(Tc, 0.8f), 4.f, -1.2f, 0.55f, 1.f);
-					if (HeightM < 8.f && Every(G.FxNext[9], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("FlyDust"), Feet, GUp, bAlly); }
-				}
-				++NGap[30];
+						if (HeightM < 8.f && Every(G.FxNext[9], 0.30f)) { XGearCCFx2::GapFx(W, TEXT("FlyDust"), Feet, GUp, bAlly); }
+					}
+					if (!bOwn && NGap[30] % 30 == 0)
+					{
+						FVector2D Sp(-1.f, -1.f), Sf(-1.f, -1.f);
+						if (APlayerController* PCd = W->GetFirstPlayerController()) { PCd->ProjectWorldLocationToScreen(Pos, Sp); PCd->ProjectWorldLocationToScreen(Feet, Sf); }
+						UE_LOG(LogTemp, Warning, TEXT("[CC-GAP-DBG] G30 飛行 %s 高さ %.1f m・床 %d・画面 機体 (%.0f, %.0f) 床 (%.0f, %.0f)"), *P->GetName(), HeightM, G.bFloor ? 1 : 0, Sp.X, Sp.Y, Sf.X, Sf.Y);
+					}
+					++NGap[30];
 			}
 		}
 		for (auto It = GapP.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
@@ -802,6 +808,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 				X2Draw(GK(Who, 43 + k), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FaceZ(Dv), FMath::Lerp(Wp, Lc, GEi(U)), FVector(0.42f - 0.18f * U)), Tc, 6.f, 0.f, 0.75f * FMath::Sin(U * PI), 0.f);
 			}
 			if (Every(L.MoteNext, 0.5f)) { XGearCCFx2::GapFx(W, TEXT("LandMote"), Lc, GUp, true); }
+			if (NGap[12] % 30 == 0)
+			{
+				FVector2D Sp(-1.f, -1.f);
+				if (APlayerController* PCd = W->GetFirstPlayerController()) { PCd->ProjectWorldLocationToScreen(Lc, Sp); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-GAP-DBG] G12 着地の予定 %s → (%.0f, %.0f, %.0f)・床 %.0f・画面 (%.0f, %.0f)・In %.2f・機体から %.1f m"), *Who->GetName(), Lc.X, Lc.Y, Lc.Z, L.FloorZ, Sp.X, Sp.Y, In, Dm / 100.f);
+			}
 			++NGap[12];
 		}
 		for (auto It = GapLands.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); continue; } bool bAny = false; for (const FXGearCCLandPlan& Lp : Ts->Lands) { if (Lp.Who.Get() == It.Key().Get() && NowS < Lp.EndTime) { bAny = true; } } if (!bAny) { It.RemoveCurrent(); } }
@@ -1018,6 +1030,22 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (Me->RoleIdx == 3 && Me->Move && Me->Move->bFlying && Me->Move->FlyGraceT > 0.f && !Me->Move->bAutoLand)
 		{
 			const float Rem = FMath::Clamp(Me->Move->FlyGraceT / Skill::FlyGraceSec, 0.f, 1.f);
+			// 🔴 r2: 翼の上の琥珀の灯 6 つ（左右 3 つずつ・残りの秒で外側から 1 つずつ消える = あと何秒か読める・消える前の灯が瞬く）。追いカメラから翼は見える
+			{
+				const FVector Fw2 = Me->GetActorForwardVector(), Rt2 = Me->GetActorRightVector();
+				const FVector Ex2 = Me->Hull ? FVector(Me->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
+				const float Fr6 = Rem * 6.f;
+				for (int32 q = 0; q < 6; ++q)
+				{
+					const int32 Sd = (q < 3) ? -1 : 1, Ix = q % 3;   // 内 0 → 外 2
+					const int32 Ord = Ix;                              // 外から消える: 残り 6 → 0 で 外(2) → 内(0) の順
+					const float Need = float(Ord * 2 + (Sd > 0 ? 1 : 0)) + 1.f;   // この灯が残る残りの段
+					if (Fr6 < Need - 1.f) { continue; }
+					const float Bl = (Fr6 < Need) ? (0.3f + 0.7f * float(FMath::Frac(Tw * 7.f) > 0.5f)) : 1.f;
+					const FVector Lp2 = Mp - Fw2 * (Ex2.X * 0.25f) + Rt2 * (float(Sd) * (Ex2.Y * (0.45f + 0.28f * float(Ix)))) + FVector(0.f, 0.f, Ex2.Z + 22.f);
+					X2Draw(GK(Me, 69 + q), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 90.f + float(q) * 60.f, 0.f), Lp2, FVector(0.34f, 0.55f, 0.55f)), A1(CStun, Bl));
+				}
+			}
 			// 🔴 r2: 縮む輪は追いカメラから横の細い線にしか写らなかった（批評「何の印か読めない」）= 船体の後ろの下から琥珀の火花がこぼれ落ちる（吹く光が尽きた）
 			if (Every(GapFlySputNext, 0.09f)) { XGearCCFx2::GapFx(W, TEXT("StunSpark"), Mp + Me->GetActorForwardVector() * -90.f + Me->GetActorRightVector() * GapRng.FRandRange(-120.f, 120.f) - FVector(0.f, 0.f, 25.f), GDown, true); }
 			// 照準の先の床 = 降りられる所は琥珀・降りられない所（遠い・壁・床が無い）は灰（規則の点 = FlyDesignate・見えだけで決めない）

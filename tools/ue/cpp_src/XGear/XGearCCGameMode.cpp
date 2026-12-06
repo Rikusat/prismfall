@@ -1466,7 +1466,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		D->SetActorLocationAndRotation(Me->GetActorLocation() + Fw * (FwdM * M2Cm) + Rt * (RightM * M2Cm), FRotator(0.f, Me->GetActorRotation().Yaw + 180.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	};
 	AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld());
-	if (What == TEXT("place")) { Put(Foe, GXGearCCVfxRigDistM, -3.5f); Put(Ally, GXGearCCVfxRigDistM, 5.f); }
+	if (What == TEXT("place")) { Put(Foe, GXGearCCVfxRigDistM, -3.5f); Put(Ally, GXGearCCVfxRigDistM, 5.f); if (Me) { Me->RigPitchDeg = -3.f; } }   // 技の抜けを埋める回: 狙いの上下を既定へ戻す（場面ごと）
 	else if (What.StartsWith(TEXT("ally:")) || What.StartsWith(TEXT("foe:")))
 	{
 		// p230: 機体を自機の前 F m・右 R m へ（例 ally:14:0）= 名札と味方の影の枚
@@ -1735,6 +1735,12 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ landplan: 自機の着地の予定 = 前 %.0f m の床（2.5 秒）"), Dm);
 		}
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ landplan: 味方の器 %d・床 = 無い"), Ts ? 1 : 0); }
+	}
+	if (What.StartsWith(TEXT("aimpitch:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: 框のリグの狙いの上下（入力の欄を書くだけ = 前からの −3° と同じ道）
+		Me->RigPitchDeg = FMath::Clamp(FCString::Atof(*What.Mid(9)), -80.f, 30.f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ aimpitch: 狙いの上下 %.0f°"), Me->RigPitchDeg);
 	}
 	if (What.StartsWith(TEXT("breakwall:")))
 	{
