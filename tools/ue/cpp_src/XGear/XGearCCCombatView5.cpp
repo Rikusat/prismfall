@@ -193,6 +193,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2Draw(uint64 Key, const TCHAR* Me
 		C->SetMaterial(0, X2PoolMids[I->Comp]);
 	}
 	C->SetWorldTransform(T);
+	if (C->TranslucencySortPriority != 0) { C->SetTranslucentSortPriority(0); }   // 技の抜けを埋める回: 壁越しの輪郭（描く順 50）に使った部品を使い回した時に戻す
 	I->Frame = X2Frame;
 	UMaterialInstanceDynamic* M = X2PoolMids[I->Comp];
 	if (M)

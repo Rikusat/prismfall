@@ -38,7 +38,7 @@ namespace
 }
 
 // 機体の写し（Nanite を切った同じメッシュ）など、メッシュを直に渡して置く版の X2Draw
-UMaterialInstanceDynamic* AXGearCCCombatView::X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3)
+UMaterialInstanceDynamic* AXGearCCCombatView::X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri)
 {
 	UMaterialInterface* Mat = X2LoadMat(MatN);
 	if (!Sm || !Mat) { return nullptr; }
@@ -63,6 +63,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X2DrawSM(uint64 Key, UStaticMesh* 
 		for (int32 m = 0; m < C->GetNumMaterials(); ++m) { C->SetMaterial(m, X2PoolMids[I->Comp]); }
 	}
 	C->SetWorldTransform(T);
+	if (C->TranslucencySortPriority != SortPri) { C->SetTranslucentSortPriority(SortPri); }   // 🔴 g1 B4: 壁越しの輪郭が結晶の壁（半透明・手前）に塗られて消えた = 後に描く
 	I->Frame = X2Frame;
 	UMaterialInstanceDynamic* M = X2PoolMids[I->Comp];
 	if (M)
@@ -878,7 +879,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			}
 			Gq->XrayK = FMath::Clamp(Gq->XrayK + (Gq->bLos ? -Dt : Dt) / 0.2f, 0.f, 1.f);
 			if (Gq->XrayK <= 0.01f) { continue; }
-			X2DrawSM(GK(Q, 70), Q->Body->GetStaticMesh(), TEXT("Xray_N"), Q->Body->GetComponentTransform(), A1(XGearCCCfg::TeamColor(Q->Team, Lt), 1.f), 0.f, 0.f, 0.85f * Rem * GEo(Gq->XrayK), 0.f);
+			X2DrawSM(GK(Q, 70), Q->Body->GetStaticMesh(), TEXT("Xray_N"), Q->Body->GetComponentTransform(), A1(XGearCCCfg::TeamColor(Q->Team, Lt), 1.f), 0.f, 0.f, 0.95f * Rem * GEo(Gq->XrayK), 0.f, 50);
 			++NGap[33];
 		}
 	}
