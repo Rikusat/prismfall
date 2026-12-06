@@ -99,3 +99,8 @@ assets/audio/cc/work_*/
 assets/audio/cc/raw2_*/
 assets/audio/cc/work3_*/
 assets/audio/cc/new3_*/
+
+# --- VFX の発注の絵の元（docs/78 §5z-13・tools/look/beta/vfx_m1/ORDER_vfx_3.md）: 動画は git に入れない（1 MiB 以上は台帳 = asset_ledger の vfx_order が守る）---
+assets/vfx_src/*.mp4
+assets/vfx_src/*.mov
+assets/vfx_src/*.webm

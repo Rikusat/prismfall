@@ -203,6 +203,9 @@ SETS["rip2h"] = [sc for sc in SETS["rip2"] if sc[0].startswith("h")]
 #   場面の名前 = s<周><波紋><口>。2 発目（場面の頭から約 0.75 秒）を撮る = 0.55 秒から 16 コマ・4 刻みおき（1 コマ = 33 ms）
 SETS["shh"] = [("s%d%d%d" % (_j, _r, _m), "xgear.CCFxRipple %d|xgear.CCFxShieldHit %d|" % (_r, _m) + D + "foeskill:alt:1:3.0|xgear.CCFeelLog 1|" + D + "fire:1:foe:1.6", 0.55, "", 16, 3, "90", 9)
                for _j in range(2) for (_r, _m) in ((0, 0), (1, 0), (1, 1), (1, 2), (0, 2))]
+# 3 回目（controls.md §5-5）: 候補を 1 周で比べる = 切・重い破裂（口 0）/ 今（0）/ 口 1〜5 / 切・軽い破裂（口 1）
+SETS["shx"] = [("x%d%d" % (_r, _m), "xgear.CCFxRipple %d|xgear.CCFxShieldHit %d|" % (_r, _m) + D + "foeskill:alt:1:3.0|xgear.CCFeelLog 1|" + D + "fire:1:foe:1.6", 0.55, "", 16, 3, "90", 9)
+               for (_r, _m) in ((0, 0), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (0, 1))]
 # 揺れと撃つ向き（基準 M8）: 自機は実の入力の道で撃ち続ける（xgear.CCFeelRigFire 1。🔴 --force-attack は PRISMFALL の口 = CC では撃たない）・相手が重い 1 発を当ててくる。揺れの口 1 → 0 → 1
 SETS["shake"] = [("k%d" % _i, "xgear.CCFeelShake %s|xgear.CCFeelLog 1|xgear.CCFeelRigFire 1|" % _v + D + "foefire:1:me", 0.03, "", 8, 9, "90", 9) for _i, _v in enumerate(("1", "0", "1", "0", "1", "0"))]   # 1 場面 = 約 0.7 秒（揺れは 0.4 秒で終わる）
 SETS["m1a"] = [sc for sc in SETS["def"] if sc[0] in ("da", "dh", "do", "dq", "dx", "zw", "zb")] + [sc for sc in SETS["crit2"] if sc[0] in ("zh", "zp", "zf", "zk", "ch")]

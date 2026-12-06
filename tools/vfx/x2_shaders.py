@@ -108,11 +108,15 @@ HEX_SHELL = (
     " float flick = 0.80 + 0.20 * sin(Tm * 2.7 + rnd * 43.0);"
     " float pulse = pow(saturate(sin(Tm * 1.3 + rnd * 6.2831853) * 0.5 + 0.5), 7.0);"
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 380.0, 55.0), G.ring(Wp, Hit1, Tm, 380.0, 55.0)), max(G.ring(Wp, Hit2, Tm, 380.0, 55.0), G.ring(Wp, Hit3, Tm, 380.0, 55.0)));"
-    # 締める回の判定の後（docs/78 §5z-13 判定 5）: HitMode 0 = 素材の回のまま（面も白く光る）/ 1 以上 = 面は全く光らせない（目の線と縁だけ光る・白熱は半径 70 cm）
-    #   🔴 2 回目（controls.md §5-4）: 面に重み 0.12 を残すと、行き先が白 × 5.1（HDR）= 面が白っぽくなり後ろの相手を隠した → 面は 0・線の行き先もチームの色へ寄せて HDR を下げる
-    " float hm = step(0.5, HitMode);"
-    " float frad = lerp(120.0, 70.0, hm);"
-    " float hf = max(max(G.flash(Wp, Hit0, Tm, frad), G.flash(Wp, Hit1, Tm, frad)), max(G.flash(Wp, Hit2, Tm, frad), G.flash(Wp, Hit3, Tm, frad)));"
+    # 締める回の判定の後（docs/78 §5z-13 判定 5・controls.md §5）: 盾に当たった時の光 = 材の 6 つの数（C++ の表 xgear.CCFxShieldHit が書く）。
+    #   HitFace = 面の光の重み / HitLine = 目の線と縁の光の重み / HitFlash = 当たった点の白熱の重み / HitRad = 白熱の半径 cm / HitHot = 光の行き先（白 × GC × これ）/
+    #   HitHole = 当たった点から この半径 cm の内は面を光らせない（盾ごしの相手を隠さない）。既定 = 1・1・1・120・1.35・0 = 素材の回と同じ数。
+    " float hf = max(max(G.flash(Wp, Hit0, Tm, HitRad), G.flash(Wp, Hit1, Tm, HitRad)), max(G.flash(Wp, Hit2, Tm, HitRad), G.flash(Wp, Hit3, Tm, HitRad)));"
+    " float hon = step(1.0, HitHole);"
+    " float hole = min(min(lerp(1.0, smoothstep(HitHole * 0.6, HitHole + 1.0, length(Wp - Hit0.xyz)), hon * step(0.0, Tm - Hit0.w) * step(Tm - Hit0.w, 0.65)),"
+    "  lerp(1.0, smoothstep(HitHole * 0.6, HitHole + 1.0, length(Wp - Hit1.xyz)), hon * step(0.0, Tm - Hit1.w) * step(Tm - Hit1.w, 0.65))),"
+    "  min(lerp(1.0, smoothstep(HitHole * 0.6, HitHole + 1.0, length(Wp - Hit2.xyz)), hon * step(0.0, Tm - Hit2.w) * step(Tm - Hit2.w, 0.65)),"
+    "  lerp(1.0, smoothstep(HitHole * 0.6, HitHole + 1.0, length(Wp - Hit3.xyz)), hon * step(0.0, Tm - Hit3.w) * step(Tm - Hit3.w, 0.65))));"
     " float lines = max(lnk, rim);"
     " float faceA = (0.36 + 0.22 * fres + 0.06 * nz.r + 0.12 * band + 0.14 * pulse + 0.10 * (1.0 - hd * 2.0) + 0.10 * smoothstep(0.55, 1.0, rho)) * OwnK;"
     " float lineA = lines * (0.78 + 0.22 * flick) * (0.50 + 0.50 * OwnK);"
@@ -121,9 +125,10 @@ HEX_SHELL = (
     " float3 lineC = lerp(sat * GB, " + WHITE + " * GC, saturate(max(core, rimc) * 0.85));"
     " float3 col = lerp(faceC, lineC, lines);"
     " float al = lerp(faceA, lineA, lines);"
-    " float3 hot = lerp(" + WHITE + " * (GC * 1.35), lerp(sat * (GB * 1.4), " + WHITE + " * (GC * 0.8), 0.5), hm);"
-    " col = lerp(col, hot, saturate(hr * lerp(0.30 + 0.70 * lines, lines, hm) + hf * lerp(0.85, 0.90 * lines, hm)));"
-    " al = saturate(al + hr * lerp(0.22 + 0.65 * lines, 0.85 * lines, hm) + hf * lerp(0.60, 0.55 * lines, hm));"
+    " float fw = (1.0 - lines) * HitFace * hole;"
+    " float lw = lines * HitLine;"
+    " col = lerp(col, " + WHITE + " * (GC * HitHot), saturate(fw * (hr * 0.30 + hf * HitFlash * 0.85) + lw * (hr * 1.00 + hf * HitFlash * 0.85)));"
+    " al = saturate(al + fw * (hr * 0.22 + hf * HitFlash * 0.60) + lw * (hr * 0.87 + hf * HitFlash * 0.60));"
     # 開く: 目が中心から外へ順に灯る（灯った瞬間は白く閃く）。縁の線は最後に閉じる
     " float k = saturate(Open * 1.7 - order * 0.7);"
     " float born = saturate(1.0 - abs(k - 0.5) * 2.6) * step(Open, 0.999);"
@@ -278,7 +283,7 @@ MATS = {
                       params={"Open": 1.0, "OwnK": 1.0}, vparams=dict(HITS),
                       wpo=HEX_SHIELD_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
     "HexShell": dict(code=sub(HEX_SHELL, GB=3.0, GC=3.8), inputs=["UV", "UV1", "N", "V", "Wp", "Tm", "Team"], tex=["Noise"],
-                     params={"Open": 1.0, "OwnK": 1.0, "HitMode": 0.0}, vparams=dict(HITS),
+                     params={"Open": 1.0, "OwnK": 1.0, "HitFace": 1.0, "HitLine": 1.0, "HitFlash": 1.0, "HitRad": 120.0, "HitHot": 1.35, "HitHole": 0.0}, vparams=dict(HITS),
                      wpo=HEX_SHELL_WPO, wpo_inputs=["UV2", "UV3", "Lp", "Wp", "Tm"], wpo_local=True, team=True, usage="mesh", nf=(60.0, 160.0)),
     "CrystalWall": dict(code=sub(CRYSTAL_WALL, GB=2.4, GC=3.6), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Wp", "Tm", "Team", "Ox", "Pd"], tex=["Noise"],
                         params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0}, vparams=dict(HITS), team=True, usage="mesh", nf=(80.0, 320.0)),
@@ -461,7 +466,7 @@ MATS.update({
     "CrystalG": dict(code=sub(CRYSTAL, SATC=v3(1.0, 0.74, 0.36), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0)),
     "FbDustD": dict(code=sub(FB_DUST, DCOL=v3(0.36, 0.33, 0.42), DOP=0.60), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle", lit=True),
 })
-VER = "x2-v32"
+VER = "x2-v33"
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
