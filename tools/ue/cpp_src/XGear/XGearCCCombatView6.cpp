@@ -448,7 +448,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					const float In = GEo((Tw - G.SlowAt) / 0.30f);
 					X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.55f * In * OwnK, 0.f);   // r4: 「機体が白く褪せるだけ」（批評 r3）
-					for (int32 k = 0; k < 5; ++k)
+					// r5: 麻痺の間は減速の霜を出さない（麻痺で動けない間の減速は意味が無い・批評 r4「麻痺に水色の結晶片が混ざり、麻痺か減速か読めない」）
+					for (int32 k = 0; k < 5 && !(St & 1); ++k)
 					{
 						const float An = float(k) * 1.2566f + 0.3f;
 						const FVector Lo(FMath::Cos(An) * Ext.X * 0.80f, FMath::Sin(An) * Ext.Y * 0.80f, Ext.Z * 0.45f);   // r4: 下向きの霜は船体の陰（「下に水色がにじむだけ」）= 上の縁から外と上へ
