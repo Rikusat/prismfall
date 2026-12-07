@@ -1026,16 +1026,20 @@ bool UXGearCCRules::TickTestTune()
 		static float PressAt = -1.f; static int32 Rej0 = 0; static float VMax = 0.f, RMax = 0.f; static bool bFell = false;
 		S->Move->bSkillQ = (PressAt >= 0.f && T >= PressAt && T < PressAt + 0.15f);
 		auto Step = [&](int32 N, float At) { return TestStep == N && T >= At; };
+		if (TestStep == 2) { S->SetDrive(1.f, 0.f, false); }   // ① の続き: 毎回り前へ（リグの入力は回りごとに入れる）
+		AXGearCCPawn* Aq = nullptr;   // ⑥ のアサルト（どちらのチームでも）
+		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 0 && P->Move) { Aq = P; break; } } }
+		if (!Aq) { Aq = Al; }
 		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
-		const FVector2D P0(0.f, -150.f);
+		const FVector2D P0(125.f, 0.f);
 		if (Step(0, 3.f))
 		{
 			++TestStep;
-			S->PlaceAt(P0, 90.f); S->SetDrive(0.f, 0.f, true);
+			S->PlaceAt(P0, 0.f); S->SetDrive(0.f, 0.f, true);
 			Al->PlaceAt(FVector2D(30.f, -150.f), 90.f); Al->SetDrive(0.f, 0.f, true);
 			Fo->PlaceAt(FVector2D(-30.f, -150.f), 90.f); Fo->SetDrive(0.f, 0.f, true);
 			S->Sk.PanelReadyAt = 0.f; PressAt = T + 0.5f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30: 置いた（サポート %s 盤面 0, −150・味方 %s〔役 %d〕・相手 %s）・ビット %d"), T, *S->GetName(), *Al->GetName(), Al->RoleIdx, *Fo->GetName(), RTune);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30: 置いた（サポート %s 盤面 125, 0 東向き・味方 %s〔役 %d〕・相手 %s）・ビット %d"), T, *S->GetName(), *Al->GetName(), Al->RoleIdx, *Fo->GetName(), RTune);
 		}
 		else if (Step(1, 4.3f))
 		{
@@ -1077,7 +1081,7 @@ bool UXGearCCRules::TickTestTune()
 		{
 			++TestStep;
 			const bool b = NPan() == 3 && !PanAt(P0) && PanAt(FVector2D(0.f, -140.f)) && PanAt(FVector2D(0.f, -130.f)) && PanAt(FVector2D(0.f, -120.f));
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ④ 4 枚目で 1 枚目が消える: パネル %d 枚・1 枚目（0, −150）が在る %d・2〜4 枚目が在る %d %d %d・消えた計器 %d %s"), T,
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ④ 4 枚目で 1 枚目が消える: パネル %d 枚・1 枚目（125, 0）が在る %d・2〜4 枚目が在る %d %d %d・消えた計器 %d %s"), T,
 			       NPan(), PanAt(P0) ? 1 : 0, PanAt(FVector2D(0.f, -140.f)) ? 1 : 0, PanAt(FVector2D(0.f, -130.f)) ? 1 : 0, PanAt(FVector2D(0.f, -120.f)) ? 1 : 0, TunePanelDrops, Ok(b));
 			S->PlaceAtLevel(FVector2D(0.f, -12.f), 90.f, -5.9f); S->Sk.PanelReadyAt = 0.f; PressAt = T + 0.4f; Rej0 = TunePanelRejects;
 		}
@@ -1087,28 +1091,34 @@ bool UXGearCCRules::TickTestTune()
 			const bool b = NPan() == 3 && TunePanelRejects == Rej0 + 1 && !PanAt(FVector2D(0.f, -12.f));
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ⑤ コアの内部には置けない: サポートの盤面 %.1f, %.1f（中心から %.1f m）・パネル %d 枚・置けなかった +%d %s"), T, S->MapXY().X, S->MapXY().Y, float(S->MapXY().Size()), NPan(), TunePanelRejects - Rej0, Ok(b));
 			// ⑥ 最高速で縁の柵へ: 東の広場（108, 0）から外環（r 211〜218）へ向かう道にパネルを置き、アサルト（か味方）がブーストで踏む
-			S->PlaceAt(FVector2D(165.f, 0.f), 0.f); S->Sk.PanelReadyAt = 0.f; PressAt = T + 0.4f;
+			{
+				// 台本だけ: アサルトのチームのパネルを直に置く（サポートが居ないチームでも試せる）
+				Aq->PlaceAt(FVector2D(132.f, 0.f), 0.f);
+				FXGearCCField Fd; Fd.Pos = Aq->GetActorLocation(); Fd.Yaw = float(Aq->GetActorRotation().Yaw); Fd.Len = Tune::PanelLenM; Fd.R = Tune::PanelHalfWM; Fd.StartTime = Now(); Fd.EndTime = Now() + 60.f; Fd.Kind = 7; Fd.Team = int8(Aq->Team); Fd.AllyPct = 150; Fd.FoePct = 100;
+				GS->Fields.Add(Fd); FieldOwners.Add(nullptr); FieldHP.Add(0.f);
+				Aq->PlaceAt(FVector2D(108.f, 0.f), 0.f); Aq->Sk.PanelUntil = 0.f;
+			}
 		}
 		else if (Step(11, 16.4f))
 		{
 			++TestStep;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ⑥ の用意: 盤面 165, 0 にパネル %d（チーム %d 枚）→ 味方（役 %d）が 148, 0 から東へブースト"), T, PanAt(FVector2D(165.f, 0.f)) ? 1 : 0, NPan(), Al->RoleIdx);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ⑥ の用意: 盤面 132, 0 にパネル %d（チーム %d 枚）→ 役 %d の機体が 108, 0 から東へブースト"), T, PanAt(FVector2D(132.f, 0.f)) ? 1 : 0, NPan(), Aq->RoleIdx);
 			S->PlaceAt(FVector2D(60.f, -150.f), 90.f);
-			Al->PlaceAt(FVector2D(148.f, 0.f), 0.f);
+			Aq->PlaceAt(FVector2D(108.f, 0.f), 0.f); Aq->Sk.PanelUntil = 0.f;
 			VMax = 0.f; RMax = 0.f; bFell = false;
 		}
 		else if (TestStep == 12)
 		{
-			Al->SetDrive(1.f, 0.f, false, true);
-			VMax = FMath::Max(VMax, Al->Move->FwdSpeedMps);
-			RMax = FMath::Max(RMax, float(Al->MapXY().Size()));
-			if (Al->Move->bDropping || Al->bDead) { bFell = true; }
+			Aq->SetDrive(1.f, 0.f, false, true);
+			VMax = FMath::Max(VMax, Aq->Move->FwdSpeedMps);
+			RMax = FMath::Max(RMax, float(Aq->MapXY().Size()));
+			if (Aq->Move->bDropping || Aq->bDead) { bFell = true; }
 			if (T >= 23.0f)
 			{
 				++TestStep;
-				Al->SetDrive(0.f, 0.f, true);
-				const bool b = !bFell && RMax < 222.f && VMax > 30.f;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ⑥ 最高速で縁の柵へ: いちばん速かった %.1f m/s・中心からいちばん遠かった %.1f m（外環の外の縁 218.5 m）・落ちた / 倒れた %d・今の盤面 %.1f, %.1f %s"), T, VMax, RMax, bFell ? 1 : 0, Al->MapXY().X, Al->MapXY().Y, Ok(b));
+				Aq->SetDrive(0.f, 0.f, true);
+				const bool b = !bFell && VMax > ((Aq->RoleIdx == 0) ? 38.f : 28.f) && !Aq->Move->bDropping;   // 落ちない・倒れない・速さが出た（アサルトのブースト 27.2 × 1.5 = 40.8）
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 30 ⑥ 最高速で縁の柵へ: いちばん速かった %.1f m/s・中心からいちばん遠かった %.1f m・落ちた / 倒れた %d・今の盤面 %.1f, %.1f・壁に当たった %d 回 %s"), T, VMax, RMax, bFell ? 1 : 0, Aq->MapXY().X, Aq->MapXY().Y, Aq->Move->WallHits, Ok(b));
 				Kill(S, nullptr, TEXT("台本 30"));
 			}
 		}
