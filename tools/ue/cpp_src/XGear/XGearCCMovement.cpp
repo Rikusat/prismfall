@@ -302,6 +302,16 @@ bool UXGearCCMovement::FlyRingBlocked(const FVector2D& P) const
 	return FMath::Min(Ang, 90.f - Ang) > FlyRingHalfDeg;
 }
 
+bool UXGearCCMovement::FlyRingOnPath(const FVector2D& A, const FVector2D& B) const
+{
+	// 🔴 監査 2 軽い 1: 自動の着地の点へ向かう道が帯を横切ると、帯の縁で入力なしのまま止まる（最長 8 秒）= 横切る点は選ばない。1 m 刻み・始点は数えない（縁に戻された直後の丸めを拾わない）
+	if (!bFlyTune) { return false; }
+	const float L = float(FVector2D::Distance(A, B));
+	const int32 N = FMath::Clamp(FMath::CeilToInt(L / 100.f), 1, 200);
+	for (int32 i = 1; i <= N; ++i) { if (FlyRingBlocked(FMath::Lerp(A, B, float(i) / float(N)))) { return true; } }
+	return false;
+}
+
 static bool XGearCCFlyWalkActor(const AActor* A)
 {
 	// 走れる面の類（建材の表の walk_classes）= 床の線が当たった物の印で見分ける
@@ -340,6 +350,19 @@ bool UXGearCCMovement::FlyWalkFloor(const FVector& P, float YawDeg, int32 MinHit
 	return true;
 }
 
+// 🔴 監査 2 破-1: 降りる柱で数える物 = 盤面の物だけ（両側が同じ地図・同じ建て方から持つ）。追尾ドローン（サーバーが毎回り置く・クライアントには遅れて届く）・
+//    カメラの柱（手元の見えの cvar で有効 / 無効・機体は止めない）・スキルの壁（配られてから建つ）は数えない = 前の確かめ（梁の箱だけ）と同じ線
+static bool XGearCCFlyColBlocker(const FHitResult& H)
+{
+	const AActor* A = H.GetActor();
+	if (!A) { return true; }
+	if (XGearCCFlyWalkActor(A)) { return false; }
+	if (A->ActorHasTag(TEXT("CC_HALOCOL"))) { return true; }
+	if (A->ActorHasTag(TEXT("CCK_CAMPILLAR")) || A->ActorHasTag(TEXT("CCWall"))) { return false; }
+	if (A->ActorHasTag(TEXT("CC_KIT"))) { return true; }
+	return !(H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable);   // 盤面の印の無い動く物（追尾ドローンなど）は数えない
+}
+
 bool UXGearCCMovement::FlyColumnBlocked(const FVector& P, float InFloorZCm, float MarginCm) const
 {
 	// 降りる柱（今の高さ → 床 + 浮き + 半高）を、機体の足跡がどの向きでも入る箱で掃く。走れる面でない物（遮蔽の当たりだけの箱・柵・台座・梁の箱・壁）が在れば「降りられない」。
@@ -356,7 +379,7 @@ bool UXGearCCMovement::FlyColumnBlocked(const FVector& P, float InFloorZCm, floa
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyCol), false, GetOwner());
 	TArray<FHitResult> Hits;
 	W->SweepMultiByObjectType(Hits, P, FVector(P.X, P.Y, EndZ), FQuat::Identity, Obj, FCollisionShape::MakeBox(FVector(Rh, Rh, HalfHeightCm)), Q);
-	for (const FHitResult& H : Hits) { if (!XGearCCFlyWalkActor(H.GetActor())) { return true; } }
+	for (const FHitResult& H : Hits) { if (XGearCCFlyColBlocker(H)) { return true; } }
 	return false;
 }
 
@@ -374,6 +397,7 @@ bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) c
 			if (!FlyWalkFloor(P + FVector(OffT[i][0], OffT[i][1], 0.f), YawDeg, 5, Zo) || FMath::Abs(Zo - Zc) > 60.f) { return false; }
 		}
 		if (FlyColumnBlocked(P, Zc, FlyBeamMarginCm)) { return false; }
+		if (XGearCCExt::HatchAt(FVector2D(P.X / 100.f, -P.Y / 100.f), 2.5f) >= 0) { return false; }   // 🔴 監査 2 判断できない 2: 落とし口（外接円 + 2.5 m）の上へは降りない（前は 45 m の円が覆っていた）
 		OutZ = Zc;
 		return true;
 	}
@@ -395,6 +419,7 @@ bool UXGearCCMovement::FlyPointAllowed(const FVector2D& P) const
 {
 	// 降りに行ってよい点: コアの円の外・盤面の境界の内・敵の拠点の区画の外
 	if (bFlyTune && FlyRingBlocked(P)) { return false; }   // 🔴 docs/78 §5z-16: 結晶の輪の帯（入口の外）へは降りに行かない
+	if (bFlyTune && XGearCCExt::HatchAt(FVector2D(P.X / 100.f, -P.Y / 100.f), 2.5f) >= 0) { return false; }   // 🔴 監査 2: 落とし口の上へは降りに行かない
 	if (bNoFlyOn && FVector2D::DistSquared(P, NoFlyCm) < NoFlyRCm * NoFlyRCm) { return false; }
 	if (bBoundsOn && (P.X < BoundsMinCm.X || P.X > BoundsMaxCm.X || P.Y < BoundsMinCm.Y || P.Y > BoundsMaxCm.Y)) { return false; }
 	if (XGearCCExt::InBridgeFall(P, 300.f)) { return false; }   // 橋（倒れてくる先・橋の上）へは降りに行かない
@@ -422,13 +447,13 @@ bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
 	const FVector2D Pt(H.ImpactPoint.X, H.ImpactPoint.Y);
 	if (FVector2D::Distance(Pt, FVector2D(From.X, From.Y)) > XGearCC::Skill::FlyDesignateM * 100.f) { return false; }
 	float Zc = 0.f;
-	if (FlyPointAllowed(Pt) && FlyClearAt(FVector(Pt.X, Pt.Y, From.Z), 0.f, Zc)) { Out = Pt; return true; }
+	if (FlyPointAllowed(Pt) && !FlyRingOnPath(FVector2D(From.X, From.Y), Pt) && FlyClearAt(FVector(Pt.X, Pt.Y, From.Z), 0.f, Zc)) { Out = Pt; return true; }
 	for (int32 k = 0; k < 8; ++k)
 	{
 		const float A = 6.2831853f * float(k) / 8.f;
 		const FVector2D Q2(Pt.X + FMath::Cos(A) * 400.f, Pt.Y + FMath::Sin(A) * 400.f);
 		if (FVector2D::Distance(Q2, FVector2D(From.X, From.Y)) > XGearCC::Skill::FlyDesignateM * 100.f) { continue; }
-		if (FlyPointAllowed(Q2) && FlyClearAt(FVector(Q2.X, Q2.Y, From.Z), 0.f, Zc)) { Out = Q2; return true; }
+		if (FlyPointAllowed(Q2) && !FlyRingOnPath(FVector2D(From.X, From.Y), Q2) && FlyClearAt(FVector(Q2.X, Q2.Y, From.Z), 0.f, Zc)) { Out = Q2; return true; }
 	}
 	return false;
 }
@@ -444,6 +469,7 @@ bool UXGearCCMovement::FlyFindLanding(const FVector& From, FVector2D& Out) const
 			const FVector P(From.X + FMath::Cos(A) * float(r) * 500.f, From.Y + FMath::Sin(A) * float(r) * 500.f, From.Z);
 			if (!FlyPointAllowed(FVector2D(P.X, P.Y))) { continue; }
 			if (XGearCCFlyBeamOnPath(GetWorld(), GetOwner(), From, FVector2D(P.X, P.Y), HalfHeightCm)) { continue; }   // 🔴 監査役の「判断できない 2」: 今の高さの水平の道が梁の箱を横切る点は選ばない
+			if (FlyRingOnPath(FVector2D(From.X, From.Y), FVector2D(P.X, P.Y))) { continue; }   // 🔴 監査 2 軽い 1: 道が輪の帯を横切る点は選ばない
 			float Z = 0.f;
 			if (FlyClearAt(P, 0.f, Z)) { Out = FVector2D(P.X, P.Y); return true; }
 		}
@@ -1534,7 +1560,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			if (!bFlying)
 			{
-				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping && !bSilence) { bFlying = true; bAutoLand = false; bFlyDesc = false; bFlyGraced = false; FlyAutoT = 0.f; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
+				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping && !bSilence && !(bFlyTune && FlyRingBlocked(FVector2D(Cur.X, Cur.Y))))   /* 🔴 監査 2 判断できない 3: 輪の帯（入口の外）の中では飛び始められない */ { bFlying = true; bAutoLand = false; bFlyDesc = false; bFlyGraced = false; FlyAutoT = 0.f; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
 			}
 			else if (FlyGraceT > 0.f && !bAutoLand)
 			{

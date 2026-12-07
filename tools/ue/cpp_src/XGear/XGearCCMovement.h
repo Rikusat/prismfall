@@ -172,6 +172,7 @@ public:
 	int32 FlyRingStops = 0;                    // 証人: 輪の帯で止めた刻み
 	float FlyHeightAtCm(const FVector& P) const;                                   // その位置の飛ぶ高さ（床から）
 	bool FlyRingBlocked(const FVector2D& P) const;                                // 輪の帯の中で、入口の外
+	bool FlyRingOnPath(const FVector2D& A, const FVector2D& B) const;            // A → B の水平の道が輪の帯（入口の外）を横切る（ビット 4 の間だけ）
 	bool FlyWalkFloor(const FVector& P, float YawDeg, int32 MinHit, float& OutZ) const;   // 足元 3 × 3 点のうち「走れる面」の数が MinHit 以上
 	bool FlyColumnBlocked(const FVector& P, float InFloorZCm, float MarginCm) const;      // 降りる柱に、走れる面でない物
 	bool FlyClearAt(const FVector& P, float YawDeg, float& OutZ) const;   // 余白の在る床（縁と柵から離れた、降りてよい所）

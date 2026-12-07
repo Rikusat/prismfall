@@ -563,7 +563,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.MirageUntil = Of->Sk.MirageUntil;
 	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
 	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
-	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; }   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
+	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	D->SetDrive(1.f, Steer, false);
@@ -1522,7 +1522,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	if (!W) { return; }
 	EnsureTeamStates();
 	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t（サーバーの cvar = 規則が読む・手元へは GameState で配る）
-	RTune = XGearCCCfg::Tune() & 255;   // 🔴 docs/78 §5z-15
+	RTune = XGearCCCfg::Tune() & 255; { const UXGearCCBoard* Bk = UXGearCCBoard::Get(GetWorld()); if (!(Bk && Bk->IsKitBoard())) { RTune &= ~4; } }   /* 🔴 監査 2 軽い 3: 低空飛行は新盤面だけ（盤面 A = 前の飛行のまま）*/   // 🔴 docs/78 §5z-15
 	{ const uint16 R16 = uint16((R5t & 255) | ((RTune & 255) << 8)); if (GS && GS->Rule5t != R16) { GS->Rule5t = R16; } }
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickTeamHP();
