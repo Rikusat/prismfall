@@ -1513,7 +1513,7 @@ bool UXGearCCRules::TickTestTune()
 			if ((TestStep % 2) == 1 && T >= At)
 			{
 				++TestStep;
-				for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (AXGearCCPawn* D = Dw.Get()) { if (D->DecoyOf.Get() == J) { D->DecoyEndTime = 0.f; } } }   // 前の場所の分身を片づける
+				EndDecoysOf(J);   // 前の場所の分身を片づける
 				J->PlaceAt(Spots[k], (Spots[k].Y >= 0.f) ? 180.f : 180.f);
 				J->Sk.CloneReadyAt = 0.f; PressQ = T + 0.6f;
 			}
@@ -1537,7 +1537,7 @@ bool UXGearCCRules::TickTestTune()
 		{
 			++TestStep;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 36 ① まとめ: 分身 %d 体のうち 本体より 1 m 以上 高い・低い = %d ｜ 生まれる場所を変えた +%d・見つからず +%d %s"), T, NSeen, NBadZ, TuneDecoySpotMoves - Mv0, TuneDecoySpotFails - Fl0, Ok(NSeen >= 8 && NBadZ == 0));
-			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (AXGearCCPawn* D = Dw.Get()) { if (D->DecoyOf.Get() == J) { D->DecoyEndTime = 0.f; } } }
+			EndDecoysOf(J);
 		}
 		else if (TestStep == 10 && T >= 16.5f)
 		{
@@ -1568,7 +1568,7 @@ bool UXGearCCRules::TickTestTune()
 			const bool bPat = (RTune & 128) != 0 && (XGearCCCfg::TuneB() & 2) != 0;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 36 ② 本体は止まったまま（速さ %.1f m/s・盤面の向き 0°）: 分身 %d 体 =%s ｜ 巡回で進んだ +%.0f m %s"), T, J->Move->FwdSpeedMps, n, *Rows, TunePatrolM - Pm0,
 			       Ok(n == 2 && (bPat ? MinMove >= 12.f : MinMove < 3.f)));
-			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (AXGearCCPawn* D = Dw.Get()) { if (D->DecoyOf.Get() == J) { D->DecoyEndTime = 0.f; } } }
+			EndDecoysOf(J);
 		}
 		else if (TestStep == 13 && T >= 23.0f)
 		{

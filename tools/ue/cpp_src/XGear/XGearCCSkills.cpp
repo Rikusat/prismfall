@@ -856,6 +856,11 @@ bool UXGearCCRules::DecoySpotOk(const AXGearCCPawn* Of, const FVector& Loc) cons
 	return true;
 }
 
+void UXGearCCRules::EndDecoysOf(const AXGearCCPawn* Of)
+{
+	for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (AXGearCCPawn* D = Dw.Get()) { if (D->DecoyOf.Get() == Of) { D->DecoyEndTime = 0.f; } } }
+}
+
 void UXGearCCRules::TickDecoys()
 {
 	for (int32 i = DecoyList.Num() - 1; i >= 0; --i)
