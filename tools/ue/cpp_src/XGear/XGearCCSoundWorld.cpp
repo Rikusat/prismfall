@@ -21,6 +21,7 @@ using XGearCCSound::FOld;
 namespace
 {
 	TSet<uint32> GSeenFields;
+	float GBarrWarnT = -100.f;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告の音を最後に鳴らした時刻（9 発ぶんを重ねない）
 	struct FRayPend { FVector Pos = FVector::ZeroVector; float EndTime = 0.f; };
 	TMap<uint32, FRayPend> GRays;
 	struct FWallSeen { bool bInit = false; uint8 SeenMask = 0; bool bSolidDone = false; float SeenEnd = 0.f; FVector Pos = FVector::ZeroVector; };   // 🔴 音の側の写し（読むだけ）= 網の欄（Mask・EndTime）と名前を分ける（網の監査 N-1 が写しへの代入を「書いた」と読まないように）
@@ -114,8 +115,8 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			case 4:
 			{
 				// 🔴 溜めの始まり = 終わりの時刻 − 1.5 秒（コードの溜め）。遅れて届いた分は音の途中から鳴らす = 着弾の時刻に溜めの終わりが合う
-				const float Late = FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
-				if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
+				const bool bBarS = Fd.StartTime > 0.f;   /* 🔴 docs/78 §5z-15: 衛星攻撃の 1 発 */ const float Late = bBarS ? FMath::Clamp(SNow - Fd.StartTime, 0.f, 1.0f) : FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
+				if (bBarS) { if (SNow - GBarrWarnT > 1.2f || SNow < GBarrWarnT) { GBarrWarnT = SNow; Play(EId::RayWarn, 0.8f, &P, FOld::None(), Late); ++GNField; } } else if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
 				GRays.Add(Key, { P, Fd.EndTime });
 				break;
 			}

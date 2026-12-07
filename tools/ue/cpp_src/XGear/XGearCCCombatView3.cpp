@@ -69,7 +69,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		{
 			// サテライトレイ = 前触れ（規則の溜め 1.5 秒）→ 着弾。着弾は区画の終わりの時刻に出す
 			XGearCCFx2::Skill(W, TEXT("Sk_Ray_Mark"), FloorUnder(W, P0) + FVector(0.f, 0.f, 8.f), UpRot, bAlly, 3);
-			FSkRay Ry; Ry.Pos = FloorUnder(W, P0); Ry.End = Fd.EndTime; Ry.bAlly = bAlly;
+			FSkRay Ry; Ry.Pos = FloorUnder(W, P0); Ry.End = Fd.EndTime; Ry.bAlly = bAlly; Ry.Shake = (Fd.StartTime > 0.f) ? 0.35f : 1.f;   // 🔴 docs/78 §5z-15: 衛星攻撃は 9 発 = 1 発の揺れを小さく
 			SkRays.Add(Ry);
 			break;
 		}
@@ -103,7 +103,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		if (NowS < SkRays[i].End + 0.5f)
 		{
 			XGearCCFx2::Skill(W, TEXT("Sk_Ray_Strike"), SkRays[i].Pos + FVector(0.f, 0.f, 6.f), UpRot, SkRays[i].bAlly, 7);
-			XGearCCFeel::NearBlast(W, SkRays[i].Pos, 40.f, 0.9f);
+			XGearCCFeel::NearBlast(W, SkRays[i].Pos, 40.f, 0.9f * SkRays[i].Shake);
 		}
 		SkRays.RemoveAtSwap(i);
 	}

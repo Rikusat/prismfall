@@ -150,7 +150,7 @@ private:
 	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
 	TMap<TWeakObjectPtr<class AXGearCCWall>, FSkWallAt> SkWallAt;   // 消えた時の崩れの効果に使う（最後に見た位置）
 	TMap<TWeakObjectPtr<class AXGearCCDrone>, bool> SkDrones;
-	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; };
+	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; float Shake = 1.f; };   // Shake = 着弾の画面の揺れの倍率（衛星攻撃の 1 発は小さく）
 	TArray<FSkRay> SkRays;
 	struct FSkZone { FVector Pos = FVector::ZeroVector; float End = 0.f, Next = 0.f; uint8 Kind = 0; bool bAlly = false; };
 	TArray<FSkZone> SkZones;   // 続いている区画（回復・アンカー・天蓋）= 0.9 秒ごとの脈

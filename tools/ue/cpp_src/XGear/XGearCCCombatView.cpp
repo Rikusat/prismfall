@@ -708,6 +708,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bX2Sk) { break; }
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
+				const float Dur4 = (Fd.StartTime > 0.f) ? FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f) : Skill::RayWindupSec;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告は自分の長さを持つ（StartTime > 0）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
@@ -771,12 +772,19 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (Fd.Kind == 4)
 				{
 					// サテライトレイの前触れ = 赤い輪。着弾が近づくほど明るい
-					const float Kt = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f);
+					const float Kt = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Dur4, 0.f, 1.f);
 					C = FLinearColor(1.f, 0.28f, 0.18f, 1.f) * (4.f + 10.f * Kt);
 					C.A = 0.5f + 0.4f * Kt;
 				}
 				if (bS2v && Fd.Kind == 5) { C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * 3.0f; C.A = 0.85f; }
-				if (bS2v && Fd.Kind == 4) { const float Kt2 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f); C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * (1.1f + 1.3f * Kt2); C.A = 0.45f + 0.3f * Kt2; }
+				if (bS2v && Fd.Kind == 4) { const float Kt2 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Dur4, 0.f, 1.f); C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * (1.1f + 1.3f * Kt2); C.A = 0.45f + 0.3f * Kt2; }
+				if (bS2v && Fd.Kind == 4 && Fd.StartTime > 0.f)
+				{
+					// 🔴 docs/78 §5z-15・§5z-16（仮の見え）: 衛星攻撃の予告 = 自分に効く物（相手のチームの物）は赤・味方の物は自チームの色で薄く
+					const float Kt3 = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Dur4, 0.f, 1.f);
+					if (int32(Fd.Team) != LocalTeam) { C = FLinearColor(1.f, 0.22f, 0.14f, 1.f) * (1.4f + 1.6f * Kt3); C.A = 0.55f + 0.35f * Kt3; }
+					else { C = FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f) * 0.9f; C.A = 0.22f; }
+				}
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
 				if (Fd.Kind == 4)
 				{
@@ -876,7 +884,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const float Rs = (Fd.Kind == 5) ? Fd.R * 100.f * (0.25f + 0.75f * (1.f - FMath::Square(1.f - K5s))) : Fd.R * 100.f;
 					const float Tw8 = W->GetTimeSeconds();
 					const float EndK = FMath::Clamp((Fd.EndTime - GSv->Now()) / 0.5f, 0.f, 1.f);
-					const float GrowK = (Fd.Kind == 5) ? (0.35f + 0.65f * FMath::Sin(K5s * 3.14159265f)) : ((Fd.Kind == 4) ? (0.25f + 0.75f * FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f)) : EndK * (2.f - EndK));
+					const float GrowK = (Fd.Kind == 5) ? (0.35f + 0.65f * FMath::Sin(K5s * 3.14159265f)) : ((Fd.Kind == 4) ? (0.25f + 0.75f * FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Dur4, 0.f, 1.f)) : EndK * (2.f - EndK));
 					for (int32 k = 0; k < Ns; ++k)
 					{
 						const float A = 6.2831853f * (float(k) + 0.5f) / float(Ns);
@@ -889,6 +897,20 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 						const float Hc = (130.f + 240.f * Hh) * Pl * GrowK;   // r5・敵役: 縮めた画（390 px）で写らなかった = 太く高く
 						const FLinearColor Sc0(C.R * 1.3f, C.G * 1.3f, C.B * 1.3f, FMath::Min(C.A + 0.3f, 0.95f) * Nk), Sc1(C.R * 0.3f, C.G * 0.3f, C.B * 0.3f, 0.f);
 						QuadT(B0, B0 + FVector(0.f, 0.f, Hc) - Dv * (14.f * Hh), Tg * (22.f + 24.f * Hh), Tg * 2.0f, Sc0, Sc1);
+					}
+				}
+				if (Fd.Kind == 4 && Fd.StartTime > 0.f)
+				{
+					// 🔴 docs/78 §5z-15（仮の見え）: 内へ締まる輪 = 着弾の瞬間に中心で閉じる（あと何秒かが形で読める）
+					const float Kc = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Dur4, 0.f, 1.f);
+					const float Ri = Fd.R * 100.f * (1.f - Kc * Kc);
+					FVector Pv = Ct + FVector(Ri, 0.f, 0.f);
+					for (int32 k = 1; k <= 32; ++k)
+					{
+						const float A = 6.2831853f * float(k) / 32.f;
+						const FVector Cu = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Ri;
+						Quad(Pv, Cu, FVector(0.f, 0.f, 7.f), C, C);
+						Pv = Cu;
 					}
 				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);

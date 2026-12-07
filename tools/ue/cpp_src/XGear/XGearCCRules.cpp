@@ -1130,6 +1130,56 @@ bool UXGearCCRules::TickTestTune()
 		}
 		return true;
 	}
+	if (GXGearCCRuleTest == 31 && InPlay())
+	{
+		// 台本 31（docs/78 §5z-15・衛星攻撃）: O = オペレーターの bot・F1 = 相手（止まったまま）・F2 = 相手（東へ走り続ける）
+		AXGearCCPawn* O = nullptr; AXGearCCPawn* F1 = nullptr; AXGearCCPawn* F2 = nullptr;
+		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 3 && P->Move) { O = P; break; } } }
+		if (O) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Team != O->Team && P->Move) { if (!F1) { F1 = P; } else if (!F2) { F2 = P; } } } } }
+		if (!O || !F1 || !F2)
+		{
+			if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 31: オペレーターの bot と相手 2 機がそろわない = 何も測っていない")); }
+			return true;
+		}
+		const float T = GS->Elapsed();
+		static float PressAt = -1.f, Hp1 = 0.f, Hp2 = 0.f; static int32 No0 = 0, St0 = 0, Hit0 = 0;
+		O->Move->bSkillF = (PressAt >= 0.f && T >= PressAt && T < PressAt + 0.15f);
+		O->Move->bSkillQ = false; O->Move->bSkillE = false; O->Move->bSkillAlt = false;
+		O->SetDrive(0.f, 0.f, true); F1->SetDrive(0.f, 0.f, true);
+		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
+		auto N4 = [&]() { int32 N = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 4) { ++N; } } return N; };
+		if (TestStep == 0 && T >= 3.f)
+		{
+			++TestStep;
+			O->PlaceAt(FVector2D(95.f, 0.f), 0.f); F1->PlaceAt(FVector2D(125.f, 0.f), 0.f); F2->PlaceAt(FVector2D(112.f, 0.f), 0.f);
+			F2->SetDrive(0.f, 0.f, true);
+			O->Sk.Ult = 100.f; PressAt = T + 0.5f; No0 = TuneBarrageNoTarget;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 31: 置いた（オペレーター %s・相手 %s〔止まる〕・%s〔走る〕）・ビット %d・印なしで F を押す"), T, *O->GetName(), *F1->GetName(), *F2->GetName(), RTune);
+		}
+		else if (TestStep == 1 && T >= 4.5f)
+		{
+			++TestStep;
+			const bool b = TuneBarrageNoTarget == No0 + 1 && O->Sk.Ult >= 100.f && N4() == 0 && TuneBarrageCasts == 0;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 31 ① 対象 0 = 使えない: 使えなかった +%d・たまり %.0f・予告の区画 %d・使った %d %s"), T, TuneBarrageNoTarget - No0, O->Sk.Ult, N4(), TuneBarrageCasts, Ok(b));
+			MarkFor(O->Team, F1, 12.f, true); MarkFor(O->Team, F2, 12.f, true);
+			Hp1 = F1->HP; Hp2 = F2->HP; St0 = TuneBarrageStrikes; Hit0 = TuneBarrageHits;
+			PressAt = T + 0.5f;
+		}
+		else if (TestStep == 2)
+		{
+			if (T >= 5.0f) { F2->SetDrive(1.f, 0.f, false); } else { F2->SetDrive(0.f, 0.f, true); }
+			if (T >= 11.5f)
+			{
+				++TestStep;
+				F2->SetDrive(0.f, 0.f, true);
+				const int32 Ns = TuneBarrageStrikes - St0;
+				const bool b = TuneBarrageCasts == 1 && O->Sk.Ult < 30.f && Ns == Tune::BarrageN && (Hp1 - F1->HP) >= Tune::BarrageDamage * 2.f && N4() == 0;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 31 ② 印を付けて F: 使った %d・たまり %.0f・予告 %d 発（表 %d）・当たった +%d・続けざまで外した %d ｜ 止まっていた相手が受けた %.0f・走っていた相手が受けた %.0f（速さ %.1f m/s）・残っている予告 %d %s"), T,
+				       TuneBarrageCasts, O->Sk.Ult, Ns, Tune::BarrageN, TuneBarrageHits - Hit0, TuneBarrageGapSkips, Hp1 - F1->HP, Hp2 - F2->HP, F2->Move->FwdSpeedMps, N4(), Ok(b));
+			}
+		}
+		return true;
+	}
 	return false;
 }
 

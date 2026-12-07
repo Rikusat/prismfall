@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCHUD.h"
+#include "XGearCCDrone.h"   // 🔴 docs/78 §5z-15: 衛星攻撃の対象（自チームのドローン）
 #include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
 #include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
 #include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
@@ -47,6 +48,16 @@ static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMa
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
 	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"), ECVF_Cheat);
+// 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
+bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
+{
+	if (const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Team))
+	{
+		for (const FXGearCCMark& M : Ts->Marks) { if (M.Target && !M.Target->bDead && Now < M.EndTime) { return true; } }
+	}
+	for (TActorIterator<AXGearCCDrone> It(W); It; ++It) { if (int32(It->Team) == Team) { return true; } }
+	return false;
+}
 static int32 GXGearCCHudAllyHP = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudAllyHP(TEXT("xgear.CCHudAllyHP"), GXGearCCHudAllyHP,
 	TEXT("CC docs/78 §5z-15（Ric 2026-12-07）: 味方の体力の棒を機体の上の札の所に出す。1 = 既定 = サポートに乗っている人にだけ / 2 = 全員 / 0 = 出さない（前の見え）。60 m の内は壁越しでも棒だけ出す。読む値 = 味方だけに届いている体力（TeamState::AllyHP）"));
@@ -1399,7 +1410,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			{
 				bool bDeny = bLocked;
 				float Rem = 0.f;   // 再使用の残り（秒）= 明け際の押しは、サーバーの「使った」が届くまで待つ
-				if (k == 2) { bDeny |= Sk.Ult < 100; }
+				if (k == 2) { bDeny |= Sk.Ult < 100; if (Me->RoleIdx == 3 && GsTune && (GsTune->TuneBits() & 8) != 0 && !XGearCCHudBarrageTarget(GetWorld(), Me->Team, SNow)) { bDeny = true; } }   // 🔴 docs/78 §5z-15: 対象なし = 使えない
 				else if (Me->RoleIdx == 1 && k == 0) { bDeny |= Sk.Charges == 0; }
 				else if (Me->RoleIdx == 2 && !(bT32s && k == 0)) { bDeny |= Sk.EN < 5; }   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル = 下の再使用の枝で決める
 				else if (Me->RoleIdx != 0 || k != 0) { Rem = (k == 0 ? Sk.ReadyQ : Sk.ReadyE) - SNow; bDeny |= Rem > 0.05f; }

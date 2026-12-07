@@ -52,6 +52,7 @@ struct FXGearCCSkillState
 	float RoadReadyAt = 0.f;                  // サポート: 道の再使用が明ける時刻
 	float PanelReadyAt = 0.f;                 // 🔴 docs/78 §5z-15: サポート: 加速パネルの再使用が明ける時刻
 	float PanelUntil = 0.f;                   // 🔴 docs/78 §5z-15: 加速パネルを踏んだ加速の終わり（どの役も・分身も）
+	float BarrageHitAt = -100.f;             // 🔴 docs/78 §5z-15: 衛星攻撃が最後に当たった時刻（同じ相手へ 0.6 秒に 1 回まで）
 	float BarrierYaw = 0.f;                   // ディフェンダー: バリアの向き（世界のヨー）
 	double BarrierAbsorbed = 0.0;             // 計器: バリアが減らしたダメージ
 	int32 BarrierHits = 0;

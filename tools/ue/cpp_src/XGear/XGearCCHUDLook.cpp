@@ -1688,6 +1688,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const bool bAlt5 = G5t && (G5t->Rule5t & 1) != 0;   // 🔴 docs/78 §5t: 右クリックの技 = 4 枠目（お手本の 4 枠の幅 = 横 0.302〜0.534）
 		const int32 NSl = bAlt5 ? 4 : 3;
 		const bool bT32h = G5t && (G5t->TuneBits() & 32) != 0;   // 🔴 docs/78 §5z-15: サポート = 右クリック リペアビーム・Q 加速パネル
+		extern bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now);
+		const bool bNoTgt = (FMath::Clamp(int32(Me->RoleIdx), 0, 4) == 3) && G5t && (G5t->TuneBits() & 8) != 0 && !Me->bDead && !XGearCCHudBarrageTarget(GetWorld(), Me->Team, Now);   // 🔴 docs/78 §5z-15: 衛星攻撃の対象なし
 		const float S = H * (G5 ? 0.080f : 0.100f), Pitch = W * (G5 ? (bAlt5 ? 0.058f : 0.078f) : (bAlt5 ? 0.096f : 0.112f)), Ys = H * (G5 ? 0.855f : 0.824f);   // 最初の版（0.088）は小さく画面の下で散って見えた / 🔴 見え 5 = お手本の 4 枠の幅（横 0.302〜0.534）に 3 枠 → §5t で 4 枠
 		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, 4);
 		for (int32 k = 0; k < NSl; ++k)
@@ -1719,7 +1721,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				MouseGlyph(Xc, Ky + Kw * 0.5f, Kw * 0.36f, bReadyA ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f), 1.4f);
 				continue;
 			}
-			const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100);
+			const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt);
 			FString Why;
 			bool bReady = false;
 			float CdK = 0.f;
@@ -1729,7 +1731,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (Me->bDead) { Why = TEXT(""); }
 			else if (Me->StatusBits & 4) { Why = TEXT("封印"); WhyC = StatCol[2]; WhyIcon = 2; }
 			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; WhyIcon = 0; }
-			else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || G5) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
+			else if (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) { Why = TEXT("—"); WhyC = FLinearColor(0.62f, 0.66f, 0.74f); }   /* 🔴 docs/78 §5z-15: たまりは満・対象なし = 使えない */ else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || G5) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
 			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
 			else
 			{
@@ -1746,7 +1748,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			float Sweep = -1.f;
 			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
 			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
-			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
+			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, Dim, Sweep, bUltReady ? 1.f : 0.f);

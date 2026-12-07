@@ -404,7 +404,16 @@ namespace
 			// E 追尾ドローン: 58 m の内の、狙いに乗っている敵
 			else if (Tg && Me.CdE <= 0.f && TgDist <= 58.f && AimOffDeg < 8.f) { Press(M.PE, M); }
 			// F サテライトレイ: 見えている敵の足元（1.5 秒の前触れの分、動く先を読む）
-			if (M.RayPhase == 0 && (Me.Ult >= 100.f || Me.bRayFree) && M.GapT <= 0.f && !Me.bInOwnBase)
+			// 🔴 docs/78 §5z-15: 衛星攻撃（ビット 8）= 対象はサーバーが決める（印の付いた敵・ドローンが追う敵）。bot は狙わない = 印の付いた敵が見えていれば押す
+			const bool bT8 = (W.BitsTune & 8) != 0;
+			if (bT8)
+			{
+				M.RayPhase = 0;
+				bool bMk = false;
+				for (const FFoe& F : V.Foes) { if (F.bMarked) { bMk = true; break; } }
+				if (Me.Ult >= 100.f && bMk && M.GapT <= 0.f && !Me.bInOwnBase) { Press(M.PF, M); }
+			}
+			if (!bT8 && M.RayPhase == 0 && (Me.Ult >= 100.f || Me.bRayFree) && M.GapT <= 0.f && !Me.bInOwnBase)
 			{
 				const FFoe* Bst = nullptr;
 				float BstS = 1e18f;

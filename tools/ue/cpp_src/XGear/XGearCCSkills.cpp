@@ -883,6 +883,118 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 	if (Ri == 4) { K.bCloakOn = K.bAltOn; }
 }
 
+// 🔴 docs/78 §5z-15・§5z-16: 衛星攻撃の対象 = 自チームの印が付いている敵（スキャン・ドローンの張り付き・分身を撃った印）+ 自チームのドローンが追っている敵。
+//    敵対の効果の口（CanHarm）を通る = 拠点の安全地帯の中の敵は対象にならない。並びは機体の番号の順（毎回同じ）
+void UXGearCCRules::BarrageTargets(const AXGearCCPawn* P, TArray<AXGearCCPawn*>& Out) const
+{
+	Out.Reset();
+	if (!P) { return; }
+	if (const AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get())
+	{
+		for (const FXGearCCMark& M : Ts->Marks)
+		{
+			AXGearCCPawn* C = M.Target;
+			if (C && !C->bDead && Now() < M.EndTime && CanHarm(P, C)) { Out.AddUnique(C); }
+		}
+	}
+	for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones)
+	{
+		const AXGearCCDrone* D = Dw.Get();
+		AXGearCCPawn* C = D ? D->Target.Get() : nullptr;
+		if (D && int32(D->Team) == P->Team && C && !C->bDead && CanHarm(P, C)) { Out.AddUnique(C); }
+	}
+	Out.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetUniqueID() < B.GetUniqueID(); });
+}
+
+void UXGearCCRules::StartBarrage(AXGearCCPawn* P)
+{
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	if (P->InOwnBaseZone()) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 衛星攻撃 %s → 出せない（自陣の拠点の区画の中）"), T, *P->GetName()); return; }
+	TArray<AXGearCCPawn*> Tg;
+	BarrageTargets(P, Tg);
+	if (Tg.Num() == 0)
+	{
+		++TuneBarrageNoTarget;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 衛星攻撃 %s → 使えない（対象が 0 = 印の付いた敵もドローンが追う敵も居ない・たまりは残る %.0f）"), T, *P->GetName(), K.Ult);
+		return;
+	}
+	const bool bEnd = (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime) && XGearCCCfg::OperatorEndgame() != 0;
+	K.Ult = 0.f;
+	FBarrage B;
+	B.Owner = P;
+	B.Team = P->Team;
+	B.Left = FMath::Clamp(FMath::RoundToInt(bEnd ? XGearCCCfg::AltP(TEXT("BarrageEndN"), float(Tune::BarrageEndN)) : XGearCCCfg::AltP(TEXT("BarrageN"), float(Tune::BarrageN))), 1, 24);
+	B.NextT = Now();
+	for (AXGearCCPawn* C : Tg) { B.LastPos.Add(C->GetActorLocation()); }
+	Barrages.Add(B);
+	++TuneBarrageCasts;
+	P->NetSkill.UseF += 1;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 衛星攻撃 %s（対象 %d 機・%d 発・予告 %.1f 秒・間 %.1f 秒%s）"), T, *P->GetName(), Tg.Num(), B.Left,
+	       XGearCCCfg::AltP(TEXT("BarrageWindupSec"), Tune::BarrageWindupSec), XGearCCCfg::AltP(TEXT("BarrageGapSec"), Tune::BarrageGapSec), bEnd ? TEXT("・終盤") : TEXT(""));
+}
+
+// 予告を 0.3 秒おきに 1 つずつ。同じ対象への偶数番（1・3・…発目）= その瞬間の位置 / 奇数番 = 進む向きへ先回り。対象が居なくなったら残りは最後に分かっていた位置へ
+void UXGearCCRules::TickBarrages()
+{
+	if (Barrages.Num() == 0 || !GS) { return; }
+	const float Gap = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageGapSec"), Tune::BarrageGapSec), 0.05f), Wind = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageWindupSec"), Tune::BarrageWindupSec), 0.2f);
+	const float Rm = XGearCCCfg::AltP(TEXT("BarrageRM"), Tune::BarrageRM), Lead = XGearCCCfg::AltP(TEXT("BarrageLeadSec"), Tune::BarrageLeadSec);
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCBarrageFloor), false);
+	for (int32 i = Barrages.Num() - 1; i >= 0; --i)
+	{
+		FBarrage& B = Barrages[i];
+		AXGearCCPawn* Ow = B.Owner.Get();
+		for (int32 Guard = 0; B.Left > 0 && Now() >= B.NextT && Guard < 4; ++Guard)
+		{
+			TArray<AXGearCCPawn*> Tg;
+			if (Ow) { BarrageTargets(Ow, Tg); }
+			FVector At = FVector::ZeroVector, Base = FVector::ZeroVector;
+			const TCHAR* How = TEXT("今の位置");
+			if (Tg.Num() > 0)
+			{
+				AXGearCCPawn* T = Tg[B.Fired % Tg.Num()];
+				int32& Cn = B.PerTarget.FindOrAdd(T->GetUniqueID());
+				Base = T->GetActorLocation();
+				At = Base;
+				if ((Cn % 2) == 1 && T->Move) { At += FVector(T->Move->Velocity.X, T->Move->Velocity.Y, 0.f) * Lead; How = TEXT("先回り"); }
+				++Cn;
+				B.LastPos.Reset();
+				for (AXGearCCPawn* C : Tg) { B.LastPos.Add(C->GetActorLocation()); }
+			}
+			else if (B.LastPos.Num() > 0) { At = B.LastPos[B.Fired % B.LastPos.Num()]; Base = At; How = TEXT("最後に分かっていた位置"); ++TuneBarrageLastPos; }
+			else { B.Left = 0; break; }
+			// 床へ下ろす（先回りの点に床が無ければ、対象の今の位置へ）
+			FHitResult H;
+			float FloorZ = float(Base.Z) - 60.f;
+			if (GetWorld()->LineTraceSingleByObjectType(H, At + FVector(0.f, 0.f, 200.f), At - FVector(0.f, 0.f, 3000.f), Obj, Q) && H.ImpactNormal.Z >= 0.5f) { FloorZ = float(H.ImpactPoint.Z); }
+			else
+			{
+				At = Base;
+				if (GetWorld()->LineTraceSingleByObjectType(H, At + FVector(0.f, 0.f, 200.f), At - FVector(0.f, 0.f, 3000.f), Obj, Q) && H.ImpactNormal.Z >= 0.5f) { FloorZ = float(H.ImpactPoint.Z); }
+			}
+			FXGearCCField Fd;
+			Fd.Pos = FVector(At.X, At.Y, FloorZ + 80.f);
+			Fd.R = Rm;
+			Fd.StartTime = Now();
+			Fd.EndTime = Now() + Wind;
+			Fd.Kind = 4;
+			Fd.Team = int8(B.Team);
+			GS->Fields.Add(Fd);
+			GS->ForceNetUpdate();
+			FieldOwners.Add(Ow);
+			FieldHP.Add(0.f);
+			++B.Fired; --B.Left; B.NextT += Gap;
+			++TuneBarrageStrikes;
+			const FVector2D Mp = UXGearCCBoard::WorldToMap(At);
+			if (TuneBarrageStrikes <= 120) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 衛星攻撃の予告 %d 発目（%s・盤面 %.1f, %.1f・対象 %d 機・着弾 t=%.2f）"), MatchT(), B.Fired, How, Mp.X, Mp.Y, Tg.Num(), MatchT() + Wind); }
+		}
+		if (B.Left <= 0) { Barrages.RemoveAt(i); }
+	}
+}
+
 // 🔴 docs/78 §5z-15・§5z-16: サポートの Q = 加速パネル。使った時に自分も加速（置いた場所の上に居る = TickPanels が同じ回りで踏んだ扱いにする）
 void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 {
@@ -990,6 +1102,7 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: ビット %d ｜ アサルトの 1 発 %.1f ｜ ディフェンダーの主射撃 = %s（%d 粒 × %.1f・間隔 %.2f 秒・半角 %.1f°・射程 %.0f m・減り %.0f m から × %.2f）・撃った %lld 回・機体に当たった粒 10 m 未満 %lld / 20 m 未満 %lld / 30 m 未満 %lld / その先 %lld・機体へのダメージ %.0f・壁と天蓋へ %.0f"),
 	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 }
 
 void UXGearCCRules::Log5t(const TCHAR* Why)
@@ -1185,7 +1298,8 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 	}
 	// ---- F サテライトレイ（奥の手・終盤は 2 発）----
 	const bool bFree = Now() < K.RayFreeUntil;
-	if (bCan && (Edge & 4) != 0 && (K.Ult >= 100.f || bFree))
+	if ((RTune & 8) != 0 && bCan && (Edge & 4) != 0 && K.Ult >= 100.f) { StartBarrage(P); }   // 🔴 docs/78 §5z-15: 衛星攻撃（対象が 0 なら使えない・たまりは残る）
+	if ((RTune & 8) == 0 && bCan && (Edge & 4) != 0 && (K.Ult >= 100.f || bFree))
 	{
 		FVector Pt = FVector::ZeroVector;
 		if (P->InOwnBaseZone()) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイ %s → 出せない（自陣の拠点の区画の中）"), T, *P->GetName()); }
@@ -1301,6 +1415,7 @@ void UXGearCCRules::ClearSkillView()
 	DecoyList.Reset();
 	Drones.Reset();
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(1.0e9f); } }
+	Barrages.Reset();
 	FieldOwners.Reset();
 	FieldHP.Reset();
 }
@@ -1920,6 +2035,8 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (Fd.Kind == 4)
 			{
 				// サテライトレイ: 前触れの終わり = 中心 350・縁 40%（敵対の効果の口を通る = 拠点の安全地帯の中には効かない）
+				const bool bBar = Fd.StartTime > 0.f;   // 🔴 docs/78 §5z-15: 衛星攻撃の 1 発（予告の始まりの時刻つき）
+				const float BarDmg = XGearCCCfg::AltP(TEXT("BarrageDamage"), Tune::BarrageDamage), BarGap = XGearCCCfg::AltP(TEXT("BarrageHitGapSec"), Tune::BarrageHitGapSec);
 				AXGearCCPawn* Ow = FieldOwners.IsValidIndex(i) ? FieldOwners[i].Get() : nullptr;
 				int32 NHit = 0;
 				for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
@@ -1928,12 +2045,14 @@ void UXGearCCRules::TickSkills(float Dt)
 					if (T2->bDead || int32(Fd.Team) == T2->Team) { continue; }
 					const FVector Dd = T2->GetActorLocation() - FVector(Fd.Pos);
 					const float D2 = float(Dd.Size2D()) / 100.f;
-					if (D2 > Fd.R || FMath::Abs(Dd.Z) > 600.f) { continue; }
+					if (D2 > Fd.R || FMath::Abs(Dd.Z) > (bBar ? Tune::BarrageTopM * 100.f : 600.f)) { continue; }
+					if (bBar && Now() - T2->Sk.BarrageHitAt < BarGap - 0.05f) { ++TuneBarrageGapSkips; continue; }   // 同じ相手へ続けざまに入れない
 					SetHitSource(FVector(Fd.Pos));   // 🔴 監査 段 6 b C-4: 当たりの源 = レイの中心
-					const float Dm = ApplyDamage(T2, Skill::RayDamage * FMath::Lerp(1.f, Skill::RayEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("サテライトレイ"));
+					const float Dm = bBar ? ApplyDamage(T2, BarDmg * FMath::Lerp(1.f, Tune::BarrageEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("衛星攻撃")) : ApplyDamage(T2, Skill::RayDamage * FMath::Lerp(1.f, Skill::RayEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("サテライトレイ"));
 					if (Dm > 0.f)
 					{
 						if (Ow && XGearCCSkillHitMsg()) { Ow->ClientHit(T2, Dm, T2->bDead); }   // P1 VFX 第 2 段
+						if (bBar) { T2->Sk.BarrageHitAt = Now(); ++TuneBarrageHits; }
 						++NHit; ++RayHits;
 						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイが当たった %s（中心から %.2f m・%.1f）"), MatchT(), *T2->GetName(), D2, Dm);
 					}
@@ -1955,6 +2074,7 @@ void UXGearCCRules::TickSkills(float Dt)
 			}
 		}
 	}
+	TickBarrages();   // 🔴 docs/78 §5z-15: 衛星攻撃の予告を順に出す
 	TickPanels();   // 🔴 docs/78 §5z-15: 加速パネルを踏んだ味方
 	const float PanelKNow = XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK);
 	// ---- 4. 集めた効果を、運動の状態（両側で同じ刻みを踏む）と、見えの欄と、持ち主の計器へ ----

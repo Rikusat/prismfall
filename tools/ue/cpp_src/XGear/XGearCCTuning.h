@@ -187,6 +187,13 @@ namespace XGearCC
 		constexpr float PanelTopM = 2.5f;                              // パネルの高さから上下この内の機体だけが踏める（飛んでいる機体は踏めない）
 		constexpr float PanelCoreRM = 31.f;                            // コアの内部（この半径の内）には置けない（Ric 2026-12-07）
 		constexpr float PanelLifeSec = 36000.f;                        // 試合の終わりまで残る（区画の終わりの時刻 = 置いた時刻 + これ）
+		// オペレーターの奥の手 = 衛星攻撃（ビット 8）。上書き: BarrageN・BarrageEndN・BarrageDamage・BarrageRM・BarrageWindupSec・BarrageGapSec・BarrageHitGapSec・BarrageLeadSec
+		constexpr int32 BarrageN = 9, BarrageEndN = 12;                // 着弾の数（終盤 = 12）
+		constexpr float BarrageGapSec = 0.3f, BarrageWindupSec = 1.3f; // 予告を 0.3 秒おきに 1 つ → 各 1.3 秒後に着弾
+		constexpr float BarrageRM = 5.f, BarrageDamage = 280.f, BarrageEdgeK = 0.5f;   // 1 発: 半径・中心のダメージ・縁の倍率
+		constexpr float BarrageHitGapSec = 0.6f;                       // 同じ相手には この秒に 1 回まで
+		constexpr float BarrageLeadSec = 0.9f;                         // 同じ対象への 2・4・… 発目 = 進む向きへ先回り（速度 × この秒）
+		constexpr float BarrageTopM = 15.f;                            // 予告の床から上この高さまでの機体に当たる（飛んでいる機体も）
 	}
 	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）
 	inline const FWeapon& WeaponRow(int32 Role, int32 TuneBits)

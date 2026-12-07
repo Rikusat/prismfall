@@ -119,6 +119,20 @@ private:
 	void TryPlacePanel(AXGearCCPawn* P, bool bCan);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（区画の種類 7）
 	void TickPanels();                                // 踏んだ味方（と分身）に加速
 	int32 TunePanelsMade = 0, TunePanelRejects = 0, TunePanelSteps = 0, TunePanelDrops = 0;   // 計器: 置いた・置けなかった・踏まれた回数・4 枚目で消えた
+	// 🔴 docs/78 §5z-15: 衛星攻撃（オペレーターの奥の手・ビット 8）= 撃っている最中の束（サーバーだけ = 対象の一覧は配らない）
+	struct FBarrage
+	{
+		TWeakObjectPtr<AXGearCCPawn> Owner;
+		int32 Team = 0, Left = 0, Fired = 0;
+		float NextT = 0.f;
+		TArray<FVector> LastPos;          // 最後に分かっていた対象の位置（対象が居なくなったらここへ落とす）
+		TMap<uint32, int32> PerTarget;    // 対象ごとの発数（偶数番 = 今の位置・奇数番 = 先回り）
+	};
+	TArray<FBarrage> Barrages;
+	void BarrageTargets(const AXGearCCPawn* P, TArray<AXGearCCPawn*>& Out) const;
+	void StartBarrage(AXGearCCPawn* P);
+	void TickBarrages();
+	int32 TuneBarrageCasts = 0, TuneBarrageNoTarget = 0, TuneBarrageStrikes = 0, TuneBarrageHits = 0, TuneBarrageGapSkips = 0, TuneBarrageLastPos = 0;   // 計器
 	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
 	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒
 	int32 AltLogN = 0;                               // [CC-ALT] の 1 回ごとの行の数（上限 = 多すぎる束のログを抑える）
