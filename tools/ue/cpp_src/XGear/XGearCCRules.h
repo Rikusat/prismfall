@@ -112,6 +112,7 @@ private:
 	void FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const FVector& Origin);   // 本体が撃つと分身も撃つ
 	void Log5t(const TCHAR* Why);
 	int32 R5t = 0;                                   // xgear.CC5t（この回りの値・GameState::Rule5t へ写す）
+	int32 RTune = 0;                                 // 🔴 docs/78 §5z-15: xgear.CCTune（この回りの値・GameState::Rule5t の上の 8 ビットへ写す）
 	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
 	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒
 	int32 AltLogN = 0;                               // [CC-ALT] の 1 回ごとの行の数（上限 = 多すぎる束のログを抑える）
@@ -124,6 +125,7 @@ private:
 	TSet<TWeakObjectPtr<class AXGearCCWall>> WaveSeen;
 public:
 	int32 Bits5t() const { return R5t; }
+	int32 BitsTune() const { return RTune; }
 private:
 	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
 	void TickTeamHP();           // 🔴 docs/78 §5i-3: 味方の器へ味方の HP と印の付いた敵の HP を書く・当てた敵の HP の送り残しを送る
@@ -181,6 +183,7 @@ private:
 	// 🔴 敵対の効果の口（ダメージ・減速・麻痺・封印・押し出し…の全部が通る）: 誤射なし・自分の物で自分は傷つかない・拠点の安全地帯（中へ効かない・中から効かせない）
 	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
 	int32 RuleTestMode() const;
+	bool TickTestTune();         // 🔴 docs/78 §5z-16: 段 1 の台本（28〜）
 	static int32 FFTestMode();   // 🔴 誤射の試し（陰性対照・xgear.CCFFTest）: 1 = 誤射の守りを外す。既定 0
 	// 🔴 段 5 の前 ①（17 項の 6・docs/89 §13.2）: 誤射なしの計器。試合の全部で数える（台本も無人の試合も同じ行 [CC-FF]）
 	double FFDamage = 0.0, FoeDamage = 0.0;      // 味方と自分に入ったダメージ（0 のはず）/ 敵に入ったダメージ（陽性対照）

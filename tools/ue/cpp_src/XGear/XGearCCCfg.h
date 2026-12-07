@@ -61,6 +61,7 @@ namespace XGearCCCfg
 
 	// ---- 🔴 docs/78 §5t（Ric 2026-11-24）: 右クリックのアビリティ・ジャマーの強化・進む壁（サーバーの規則が読む = 手元の見えは GameState::Rule5t を読む）----
 	int32 Skill5t();                    // xgear.CC5t（ビット 1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う・既定 15・0 = b272 の振る舞い）
+	int32 Tune();                       // 🔴 docs/78 §5z-15: xgear.CCTune（機体とスキルの調整のビット・0 = 前の仕様）
 	float AltP(const TCHAR* Key, float Def);   // xgear.CC5tP の "名前=値" の上書き（無ければ Def = XGearCC::Alt の表の値）
 	FString AltPLine();                 // 今の上書きの一覧（記録の行）
 

@@ -109,7 +109,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	Out.bEndgame = GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime;
 	Out.bOvertime = GS->Phase == EXGearCCPhase::Overtime;
 	Out.ScoreMine = GS->Score(Team);
-	Out.Bits5t = GS->Rule5t;   // 🔴 docs/78 §5t（全員に配られた規則のビット）
+	Out.Bits5t = uint8(GS->Rule5t & 255); Out.BitsTune = GS->TuneBits();   // 🔴 docs/78 §5t（全員に配られた規則のビット）
 	Out.ScopeNoiseK = XGearCCCfg::AltP(TEXT("ScopeBotNoiseK"), Alt::ScopeBotNoiseK);
 	Out.ScoreFoe = GS->Score(1 - Team);
 	Out.Target = GS->TargetScore;

@@ -1219,7 +1219,7 @@ void AXGearCCPawn::TickAltLook(float Dt)
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_DedicatedServer || !Body) { return; }
 	const AXGearCCGameState* GSa = AXGearCCGameState::Get(W);
-	const uint8 R5 = GSa ? GSa->Rule5t : 0;
+	const uint8 R5 = GSa ? uint8(GSa->Rule5t & 255) : 0;
 	const bool bMine = IsLocallyControlled() && IsPlayerControlled();
 	// スコープ（手元の自機・アサルト）: 右クリックを押している間。EN が 0 になったら離すまで入らない（サーバーの規則と同じ決まり）
 	if (bMine && Move)

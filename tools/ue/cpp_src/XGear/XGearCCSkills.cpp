@@ -1194,7 +1194,8 @@ void UXGearCCRules::TickSkills(float Dt)
 	if (!W) { return; }
 	EnsureTeamStates();
 	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t（サーバーの cvar = 規則が読む・手元へは GameState で配る）
-	if (GS && GS->Rule5t != uint8(R5t)) { GS->Rule5t = uint8(R5t); }
+	RTune = XGearCCCfg::Tune() & 255;   // 🔴 docs/78 §5z-15
+	{ const uint16 R16 = uint16((R5t & 255) | ((RTune & 255) << 8)); if (GS && GS->Rule5t != R16) { GS->Rule5t = R16; } }
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickTeamHP();
 	FFLogT += Dt;
