@@ -1193,6 +1193,12 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
+	{
+		// 飛行の証人（全機の和）: 飛び始めた・降りた・自動の着地をやめた・引っ掛かりから戻した・輪の帯で止めた刻み
+		int32 Fs = 0, Fl = 0, Fg = 0, Fu = 0, Fr = 0;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move) { Fs += It->Move->FlyStarts; Fl += It->Move->FlyLands; Fg += It->Move->FlyAutoGiveUps; Fu += It->Move->FlyUnstucks; Fr += It->Move->FlyRingStops; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 飛行 飛び始めた %d・降りた %d・自動の着地をやめた %d・引っ掛かりから戻した %d・輪の帯で止めた刻み %d"), Why, Fs, Fl, Fg, Fu, Fr);
+	}
 }
 
 void UXGearCCRules::Log5t(const TCHAR* Why)
