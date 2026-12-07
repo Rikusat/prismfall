@@ -553,14 +553,37 @@ HULLFX = HULLH + (
     "  float e = max(max(e3.x, e3.y), e3.z);"
     "  al = e * 0.45 + rim * 0.62;"
     "  col = Col.rgb * (1.4 + 1.0 * fres) + float3(1.0, 1.0, 1.0) * (fres * 0.5);"
-    " } else {"
+    " } else if (m < 6.5) {"
     "  float sc = 0.85 + 0.15 * sin(Wp.z * 0.22 + Tm * 38.0);"
     "  al = (0.20 + 0.80 * fres) * sc;"
     "  col = Col.rgb * (1.2 + 1.5 * fres) + float3(1.0, 1.0, 1.0) * (fres * 0.25);"
+    # 🔴 段 2（docs/78 §5z-15・§5z-17）: 7 = 突進の金の殻（機首 → 尾へ流れる筋）/ 8 = アーマーブレイクの構えの紫の炎（下 → 上へ舐める）/ 9 = 破甲の割れ目（色を付けない・白い芯）
+    " } else if (m < 7.5) {"
+    "  float2 c = Op.yz / 15.0; float rnd = H.h3(float3(floor(c), 5.1));"
+    "  float u = frac(Op.x * 0.0042 + Tm * 3.4 + rnd * 9.0);"
+    "  float st = pow(1.0 - u, 3.0) * step(0.30, rnd);"
+    "  float lane = 1.0 - smoothstep(0.22, 0.48, abs(frac(c.x) - 0.5));"
+    "  al = st * lane * 0.95 + rim * 0.80 + fres * 0.22;"
+    "  col = lerp(Col.rgb * (1.5 + 0.8 * fres), float3(1.0, 0.97, 0.86) * 2.8, saturate(st * lane * 0.55 + rim * 0.12));"
+    " } else if (m < 8.5) {"
+    "  float f1 = H.vn3(float3(Op.xy * 0.018, Wp.z * 0.028 - Tm * 1.9)); float f2 = H.vn3(float3(Op.xy * 0.041 + 3.3, Wp.z * 0.060 - Tm * 3.1));"
+    "  float fl = saturate(f1 * 0.65 + f2 * 0.45);"
+    "  float lick = smoothstep(0.52, 0.78, fl);"
+    "  float pu = 0.85 + 0.15 * sin(Tm * 4.2);"
+    "  al = (rim * (0.70 + 0.30 * fl) + lick * 0.55 + fres * 0.20) * pu;"
+    "  col = lerp(Col.rgb * (1.3 + 1.0 * fl), float3(1.0, 0.72, 1.0) * 2.6, saturate(lick * 0.35 + rim * 0.10));"
+    " } else {"
+    "  float3 p = Op * 0.0125; float3 ip = floor(p); float3 fp = frac(p); float d1 = 8.0; float d2 = 8.0;"
+    "  [loop] for (int zz = -1; zz <= 1; zz++) { for (int yy = -1; yy <= 1; yy++) { for (int xx = -1; xx <= 1; xx++) {"
+    "   float3 g = float3(xx, yy, zz); float d = length(g + H.h33(ip + g) - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } } }"
+    "  float edge = 1.0 - smoothstep(0.0, 0.11, d2 - d1);"
+    "  float rr = P3 * 320.0; float reach = 1.0 - smoothstep(rr - 60.0, rr + 10.0, length(Op));"
+    "  al = (edge * 0.90 + rim * 0.10) * reach;"
+    "  col = lerp(Col.rgb * 1.25, float3(1.0, 1.0, 1.0) * 2.4, edge * edge * 0.45);"
     " }"
     " return float4(col, saturate(al) * k);"
 )
-HULLFX_WPO = "return normalize(N) * (P1 > 5.5 ? 0.5 : 5.0);"   # 機体の面から外へ。🔴 g1: 写しは Nanite の代わりの粗いメッシュ = 1.6 cm では本体の細かい面の内に沈んで隠れた → 5 cm
+HULLFX_WPO = "return normalize(N) * (P1 > 6.5 ? (P1 > 7.5 ? (P1 > 8.5 ? 5.0 : 9.0) : 6.5) : (P1 > 5.5 ? 0.5 : 5.0));"   # 機体の面から外へ。🔴 g1: 写しは Nanite の代わりの粗いメッシュ = 1.6 cm では本体の細かい面の内に沈んで隠れた → 5 cm
 # ---- 壁越しの輪郭（奥行きを見ない = 壁の向こうでも描く）: 縁 + 上から下へ走る走査の線。P2 = 強さ
 XRAY = (
     "float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
@@ -610,11 +633,74 @@ for _k, _c in GAPC.items():
     MATS["Spark" + _k] = dict(code=sub(_SPARK.replace("F.sat(Team)", v3(*_c)), GB=4.0, GC=12.0), inputs=["UV", "Rt", "Lin"], team=False, seed="none", usage="particle")
     MATS["Glint" + _k] = dict(code=sub(GLINT, SATC=v3(*_c), GB=2.6, GC=6.0), inputs=["UV", "Rt", "Sd", "Lin", "Tm"], tex=["Glint"], team=False, seed="world", usage="particle", cap=1.6, nf=(350.0, 450.0))
     MATS["Crystal" + _k] = dict(code=sub(CRYSTAL, SATC=v3(*_c), GB=2.2, GC=3.4), inputs=["UV", "UV1", "N", "V", "Rt", "Lin"], team=False, usage="particle", cap=2.0, nf=(200.0, 400.0))
-VER = "x2-v43"   # r2: 密な結晶 CrystalD・機体の写しの色を濃く（白く飛ばない）・帯の P1 = 2（芯の一本）・壁越しの輪郭の縁を線に
+# ════ 機体とスキルの調整・段 2（docs/78 §5z-15・§5z-17）════
+# ---- 防弾ドーム（SM_X2_DomeS = なめらかな半球・UV = 周り, 高さ・UV1 = 立体射影）: 目は材が描く（細かい目 + 大きい骨・参照 vfx_ref_defender_e_dome.png）
+#      P0 = 残りの HP 0〜1（減ると目が暗くなる）/ P1 = 展開 0〜1（地面の輪から上へ灯る）/ P2 = 濃さ / P3 = 中に居る（1 = 面と線を薄く）・Hit0〜3 = 被弾の輪
+DOME = (
+    "float h = saturate(UV.y); float2 sp = UV1;"
+    " float4 c1 = Texture2DSample(Cell, CellSampler, sp * 2.9 + float2(0.13, 0.57));"
+    " float4 c2 = Texture2DSample(Cell, CellSampler, sp * 0.74 + float2(0.71, 0.29));"
+    " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 3.0 + Tm * 0.02, h * 1.4 - Tm * 0.11));"
+    " float fine = c1.r; float rib = c2.g; float id = c1.b; float glow = c1.a;"
+    " float ndv = abs(dot(normalize(N), normalize(V))); float fres = pow(1.0 - ndv, 2.4);"
+    " float front = P1 * 1.12; float shown = 1.0 - smoothstep(front - 0.04, front, h);"
+    " float wave = (1.0 - smoothstep(0.0, 0.10, abs(h - front))) * step(P1, 0.999);"
+    " float flow = 0.62 + 0.38 * sin((h * 3.2 - Tm * 0.45) * 6.2831853 + id * 1.7);"
+    " float dead = step(P0 * 1.05, id * 0.55 + h * 0.5); float alive = 1.0 - 0.82 * dead;"
+    " float pulse = pow(saturate(sin(Tm * 1.1 + id * 43.0) * 0.5 + 0.5), 9.0);"
+    " float rim0 = 1.0 - smoothstep(0.0, 0.022, h); float rim1 = (1.0 - smoothstep(0.0, 0.14, h)) * 0.55; float rim2 = (1.0 - smoothstep(0.0, 0.012, abs(h - 0.075))) * 0.5;"
+    " float turb = nz.r * nz.b * (1.0 - smoothstep(0.15, 0.75, h));"
+    " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
+    " float ins = saturate(P3);"
+    " float lines = fine * (0.50 + 0.30 * flow) * alive * lerp(1.0, 0.55, ins) + rib * 0.85 * lerp(1.0, 0.60, ins);"
+    " float face = (0.035 + 0.10 * pulse * alive + 0.16 * turb + 0.05 * glow * flow) * lerp(1.0, 0.35, ins);"
+    " float al = (lines + face + fres * (0.30 + 0.25 * fine) * lerp(1.0, 0.30, ins) + rim0 + rim1 * (0.6 + 0.4 * nz.b) + rim2 + wave * 0.9 + hr * (0.5 + 0.5 * fine)) * shown;"
+    " al = saturate(al) * saturate(P2) * Col.a;"
+    " float white = saturate(rib * 0.20 + rim0 * 0.55 + wave * 0.5 + hr * 0.6 + fine * fres * 0.25);"
+    " float3 col = lerp(Col.rgb * (1.25 + 0.9 * fine * flow + 0.8 * turb + 1.0 * fres), " + WHITE + " * 3.0, white);"
+    " return float4(col, al);"
+)
+# ---- オーラの炎（SM_X2_Tube を機体の周りに置く・UV = 周り, 高さ）: 下の縁から舌の形の炎が上へ舐める
+#      P0 = 周りの舌の数（絵の回数）/ P1 = 上る速さ / P2 = 濃さ / P3 = 炎の高さ 0〜1（残りの秒で縮む）
+AURA = (
+    "float a = UV.x; float h = UV.y;"
+    " float4 n1 = Texture2DSample(Noise, NoiseSampler, float2(a * P0, h * 0.9 - Tm * P1));"
+    " float4 n2 = Texture2DSample(Noise, NoiseSampler, float2(a * P0 * 2.3 + 0.37, h * 1.7 - Tm * P1 * 1.6));"
+    " float tong = saturate(n1.r * 0.65 + n2.b * 0.55);"
+    " float cut = tong * saturate(P3) - h;"
+    " float body = smoothstep(0.0, 0.22, cut);"
+    " float edge = (1.0 - smoothstep(0.0, 0.10, abs(cut - 0.03))) * step(0.0, cut + 0.07);"
+    " float base = 1.0 - smoothstep(0.0, 0.10, h);"
+    " float ndv = abs(dot(normalize(N), normalize(V)));"
+    " float al = saturate(body * (0.20 + 0.35 * (1.0 - h)) + edge * 0.75 + base * 0.35) * saturate(P2) * Col.a * (0.45 + 0.55 * ndv);"
+    " float3 col = lerp(Col.rgb * (1.3 + 1.2 * tong), " + WHITE + " * 2.8, saturate(edge * 0.30 + base * 0.10));"
+    " return float4(col, al);"
+)
+# ---- スキャンの光の壁（SM_X2_Tube を広げる・UV = 周り, 高さ）: 透明な壁 + 上へ流れる走査線 + 縦の刻み + 物に触れた所の線（奥行きの差）
+#      P0 = 走査線の本数 / P1 = 周りの刻みの数 / P2 = 濃さ / P3 = 未使用
+SCANWALL = (
+    "float a = UV.x; float h = UV.y;"
+    " float ln = smoothstep(0.80, 0.94, frac(h * P0 - Tm * 1.2));"
+    " float tick = step(0.94, frac(a * P1));"
+    " float top = 1.0 - smoothstep(0.0, 0.05, 1.0 - h); float bot = 1.0 - smoothstep(0.0, 0.035, h);"
+    " float fadeh = pow(1.0 - h, 1.3);"
+    " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(a * P1 * 0.25, h * 0.7 - Tm * 0.3));"
+    " float touch = 1.0 - smoothstep(0.0, 55.0, abs(Sdp - Pd));"
+    " float ndv = abs(dot(normalize(N), normalize(V)));"
+    " float al = saturate(0.035 + ln * 0.20 * fadeh + tick * 0.10 * fadeh + nz.b * 0.06 * fadeh + bot * 0.85 + top * 0.30 + touch * 0.85) * saturate(P2) * Col.a * (0.35 + 0.65 * ndv);"
+    " float3 col = lerp(Col.rgb * (1.4 + 0.8 * ln), " + WHITE + " * 2.8, saturate(bot * 0.35 + touch * 0.55));"
+    " return float4(col, al);"
+)
+MATS.update({
+    "Dome": dict(code=DOME, inputs=["UV", "UV1", "N", "V", "Wp", "Tm"], tex=["Cell", "Noise"], params=dict(P4), vparams=dict(COLP, **HITS), team=False, usage="mesh", nf=(120.0, 420.0)),
+    "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
+    "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
+})
+VER = "x2-v44"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
-          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4", "Op": "float3"}
+          "N": "float3", "V": "float3", "Wp": "float3", "Ts": "float", "Ox": "float3", "Oy": "float3", "Cp": "float3", "Pd": "float", "Sdp": "float", "Lp": "float3", "Vc": "float4", "Pc": "float4", "Op": "float3"}
 
 
 def check():

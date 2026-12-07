@@ -70,6 +70,36 @@ def voronoi_edge(u, v, n, seed):
     return d2 - d1
 
 
+def voronoi_cell(u, v, n, seed):
+    """繰り返す細胞: 境までの距離（0 = 境の線の上）と、細胞ごとの乱数（0〜1）"""
+    rs = np.random.RandomState(seed)
+    px = rs.rand(n, n).astype(np.float32); py = rs.rand(n, n).astype(np.float32); pid = rs.rand(n, n).astype(np.float32)
+    x = u * n; y = v * n
+    xi = np.floor(x).astype(np.int64); yi = np.floor(y).astype(np.int64)
+    d1 = np.full(u.shape, 9.0, np.float32); d2 = np.full(u.shape, 9.0, np.float32); idr = np.zeros(u.shape, np.float32)
+    for oy in (-1, 0, 1):
+        for ox in (-1, 0, 1):
+            cx = (xi + ox) % n; cy = (yi + oy) % n
+            fx = (xi + ox) + px[cy, cx] - x; fy = (yi + oy) + py[cy, cx] - y
+            d = np.sqrt(fx * fx + fy * fy)
+            near = d < d1
+            d2 = np.where(near, d1, np.minimum(d2, d))
+            idr = np.where(near, pid[cy, cx], idr)
+            d1 = np.minimum(d1, d)
+    return d2 - d1, idr
+
+
+def tex_cell(N=512):
+    """段 2（防弾ドーム）: R = 細かい目の線（1 枚に 18 個）/ G = 大きい骨の線（1 枚に 5 個）/ B = 細かい目ごとの乱数 / A = 細かい目の縁の光（線から内へ薄れる）"""
+    v, u = np.mgrid[0:N, 0:N].astype(np.float32) / N
+    e1, id1 = voronoi_cell(u, v, 18, 21)
+    e2, _ = voronoi_cell(u, v, 5, 33)
+    r = np.clip(1.0 - e1 / 0.085, 0, 1) ** 1.3
+    g = np.clip(1.0 - e2 / 0.045, 0, 1) ** 1.2
+    a = np.clip(1.0 - e1 / 0.42, 0, 1) ** 2.0
+    return np.stack([r, g, id1, a], axis=-1)
+
+
 def tex_noise(N=512):
     v, u = np.mgrid[0:N, 0:N].astype(np.float32) / N
     r = fbm(u, v, 4, 5, 11)
@@ -336,6 +366,7 @@ def tex_plus(N=256, grid=2, seed=13):
 TEXS = {
     "Plus": lambda: tex_plus(),
     "Noise": lambda: tex_noise(512),
+    "Cell": lambda: tex_cell(512),   # 段 2: 防弾ドームの細胞の目
     "Burst": lambda: _frames(8, 128, make_burst(21, 9, False, False)),
     "BurstH": lambda: _frames(8, 128, make_burst(33, 15, False, True)),   # r2: 割れた輪は「手で引いた弧」に見えた = 外す
     "Dust": lambda: _frames(8, 128, make_dust(5)),

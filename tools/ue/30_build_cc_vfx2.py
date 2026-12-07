@@ -391,7 +391,7 @@ import subprocess
 X2S = runpy.run_path(REPO + r"\tools\vfx\x2_shaders.py")
 X2M = runpy.run_path(REPO + r"\tools\vfx\x2_meshes.py")
 TEXDIR = r"C:\xgear_tools\vfx_x2\tex"
-X2_TEX = {"Noise": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False)}   # Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
+X2_TEX = {"Noise": (True, True), "Cell": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False)}   # Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
 
 
 def x2_textures():
@@ -482,7 +482,7 @@ def x2_input(m, nm, x, y, d, team, name):
         link(wp, "", tp, "", name)
         return tp
     cls = {"Tm": unreal.MaterialExpressionTime, "N": unreal.MaterialExpressionVertexNormalWS, "V": unreal.MaterialExpressionCameraVectorWS, "Wp": unreal.MaterialExpressionWorldPosition,
-           "Ts": unreal.MaterialExpressionTwoSidedSign, "Cp": unreal.MaterialExpressionCameraPositionWS, "Pd": unreal.MaterialExpressionPixelDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
+           "Ts": unreal.MaterialExpressionTwoSidedSign, "Cp": unreal.MaterialExpressionCameraPositionWS, "Pd": unreal.MaterialExpressionPixelDepth, "Sdp": unreal.MaterialExpressionSceneDepth, "Lp": unreal.MaterialExpressionPreSkinnedPosition}.get(nm)
     if cls is None:
         raise RuntimeError(f"🔴 {name}: 知らない入力 {nm}")
     return ex(m, cls, x, y)

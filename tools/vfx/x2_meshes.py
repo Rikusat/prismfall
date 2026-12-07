@@ -468,6 +468,27 @@ def hex_dome(level=3, z_min=0.04, seed=3, inset=0.86):
     return m, dict(cells=ncell)
 
 
+# ════ なめらかな半球（半径 100・床 z = 0 〜 頂 z = 100）。UV0 = (周り 0〜1, 高さ 0 → 1)・UV1 = 立体射影（角を保つ = 目の形が歪まない・縁で半径 1）════
+#   段 2（docs/78 §5z-15）: 防弾ドームの目は材が描く（メッシュの目で描かない）
+def dome_smooth(nring=20, nseg=72):
+    m = Mesh()
+    rows = []
+    for j in range(nring + 1):
+        e = (math.pi / 2) * j / nring
+        cz = math.sin(e); cr = math.cos(e)
+        row = []
+        for i in range(nseg + 1):
+            a = 2 * math.pi * i / nseg
+            d = (cr * math.cos(a), cr * math.sin(a), cz)
+            row.append(m.vert((100.0 * d[0], 100.0 * d[1], 100.0 * d[2]), d, (i / nseg, cz), (d[0] / (1.0 + cz), d[1] / (1.0 + cz))))
+        rows.append(row)
+    for j in range(nring):
+        for i in range(nseg):
+            a, b, c, d = rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]
+            m.tri(a, b, c); m.tri(a, c, d)
+    return m
+
+
 def build_all():
     """名前 → Mesh。名前は資産の名前（SM_X2_<名前>）"""
     out = {}
@@ -493,6 +514,7 @@ def build_all():
     out["RingMid"] = ring(64, 0.88, 2)   # 区画の縁の帯（半径の 12%）: 0.72 の帯は足元で床を 1 色に覆った
     dm, info2 = hex_dome()
     out["HexDome"] = dm
+    out["DomeS"] = dome_smooth()   # 段 2: 防弾ドーム（目は材）
     return out
 
 
