@@ -16,6 +16,7 @@
 #include "XGearCCGameState.h"
 #include "XGearCCTeamState.h"
 #include "XGearCCTuning.h"
+#include "XGearCCBoard.h"
 #include "HAL/IConsoleManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/BoxComponent.h"
@@ -158,7 +159,7 @@ void AXGearCCCombatView::GapBlast(const FVector& Pos, const FVector& Normal, int
 	XGearCCFx2::GapFx(W, TEXT("SkillHit"), F.A + FVector(0.f, 0.f, 30.f), GUp, Team == XGearCCCfg::LocalTeam(W));
 	if (GapFxs.Num() < 96)
 	{
-		FGapFx S; S.Kind = GxShards; S.Key = GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)); S.T0 = F.T0; S.Dur = 1.10f; S.A = F.A + FVector(0.f, 0.f, 20.f); S.I0 = 8; S.F0 = 430.f; S.F1 = 0.44f; S.Col = FLinearColor(0.80f, 0.77f, 0.74f, 1.f);   // r4: 大きく・ゆっくり（重さ） S.Team = GapRng.RandHelper(1000);
+		FGapFx S; S.Kind = GxShards; S.Key = GK(this, 0x800 | ((GapSeq++ * 8) & 0x7F8)); S.T0 = F.T0; S.Dur = 1.10f; S.A = F.A + FVector(0.f, 0.f, 20.f); S.I0 = 8; S.F0 = 430.f; S.F1 = 0.44f; S.Col = FLinearColor(0.80f, 0.77f, 0.74f, 1.f); S.Team = GapRng.RandHelper(1000);   // r4: 大きく・ゆっくり（重さ）/ r5 監査: 種が行末のコメントの中に入っていた
 		GapFxs.Add(S);
 	}
 	++NGap[20];
@@ -363,6 +364,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	}
 
 	// r5 仕上げ: 自機から出すビームの根元の輪（GK 11 / 16）は追いカメラの近くで「丸い光の玉」に写った（批評 r5）= 自機では出さない・自機の霜は小さく
+	// r5 仕上げ 2: 自機から出す帯の根元はカメラの近くで「照準の真下に居座る光の塊」に写った（敵役）= 自機の帯は細く（麻痺 = ここ・回復 = XGearCCCombatView.cpp）
 	bool bBeamOnMe = false;   // r5: 相手のスタンの帯が自機に当たっている（自機の被弾の弾けを重ねない = 批評 r4「麻痺に水色の欠片が混ざる」）
 	// ════ 機体ごと: 状態（G7 G8 G11 G13 G24 G25）・ビーム（G1 G9 G10 G23 G26）・突進（G16）・技の当たり（G14）・飛行（G30）・道の上（G28）・回復の区画の中（G27）・制圧 × 2（G18）════
 	{
@@ -611,8 +613,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Len = float(FVector::Dist(P0, P2));
 					const FVector Dir = (P2 - P0).GetSafeNormal();
 					// 🔴 r2: 主 = 稲妻の帯（前の細い折れ線 1 本は「デバッグの線」に見えた = 既定では描かない・XGearCCCombatView.cpp）+ 地 = 琥珀の光の鞘（溜めで太る）
-					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 1.f), (46.f + 50.f * Ch) * ((F == Me) ? 0.30f : 1.f), 1.f, 0.70f + 0.30f * Ch, 0.f, 0.30f);
-					DrawX2Beam(GK(P, 17), P0, P2, A1(CStun, 0.22f + 0.22f * Ch), (120.f + 90.f * Ch) * ((F == Me) ? 0.25f : 1.f), 2.f, 0.6f, 0.f, 0.5f);
+					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 1.f), (46.f + 50.f * Ch) * ((F == Me) ? 0.30f : (bOwn ? 0.40f : 1.f)), 1.f, 0.70f + 0.30f * Ch, 0.f, 0.30f);
+					DrawX2Beam(GK(P, 17), P0, P2, A1(CStun, 0.22f + 0.22f * Ch), (120.f + 90.f * Ch) * ((F == Me) ? 0.25f : (bOwn ? 0.30f : 1.f)), 2.f, 0.6f, 0.f, 0.5f);
 					const float Tq = FMath::FloorToFloat(Tw * 24.f);
 					for (int32 b = 0; b < 2; ++b)
 					{
@@ -622,7 +624,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 						const FVector Root = P0 + Dir * (Len * (0.2f + 0.6f * H0));
 						const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal() * ((H1 > 0.5f) ? 1.f : -1.f);
 						const FVector Tip = Root + (Side * (0.7f + 0.3f * H1) + Dir * 0.4f + FVector(0.f, 0.f, 0.3f * (H0 - 0.5f))).GetSafeNormal() * (45.f + 70.f * Ch * H1);
-						DrawX2Beam(GK(P, 14 + b), Root, Tip, A1(CStun, 0.85f), (16.f + 10.f * Ch) * ((F == Me) ? 0.5f : 1.f), 1.f, 0.9f, 0.f);
+						DrawX2Beam(GK(P, 14 + b), Root, Tip, A1(CStun, 0.85f), (16.f + 10.f * Ch) * ((F == Me || bOwn) ? 0.5f : 1.f), 1.f, 0.9f, 0.f);
 					}
 					if (bVis && !bOwn) { X2Draw(GK(P, 16), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(FQuat(Dir, Tw * 6.f) * FaceZ(Dir).Quaternion()), P0 + Dir * 90.f, FVector(0.38f + 0.10f * Ch)), A1(CStun, 1.f), 6.f, 3.f, 0.6f + 0.4f * Ch, 1.f); }   // 🔴 監査 d: 出し手の輪は見通しの門の内
 					if (bFVis && Every(G.FxNext[7], bStunned ? 0.10f : 0.16f)) { XGearCCFx2::GapFx(W, TEXT("StunSpark"), P2 - Dir * 70.f, (-Dir).Rotation(), true); }
@@ -657,11 +659,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 				if (Every(G.FxNext[8], 0.05f)) { XGearCCFx2::GapFx(W, TEXT("DashSpark"), Feet + FVector(0.f, 0.f, 8.f), (-G.Vel.GetSafeNormal2D() + FVector(0.f, 0.f, 0.35f)).Rotation(), bAlly); }
 				// G14 突進の当たり（本人以外の画面）= 規則と同じ距離（押す半径の和 + 1 m・高さ 3 m）に入った相手へ 1 回
-				if (P->Move)   // r4: 自分の突進の当たりも（批評 r3「自機の衝突に火花も破片も無い」）
+				if (!bOwn && P->Move)   // 🔴 r5 監査 破-1（N-7・docs/86 §5b）: 自分の突進の当たりは手元の推しで先に出さない = サーバーの当たりの知らせ（ClientHit）が機体の光を出す（r4 で外した !bOwn を戻した）
 				{
 					for (AXGearCCPawn* Q : FrPawns)
 					{
-						if (!Q || Q == P || Q->Team == P->Team || Q->bDead || !Q->Move || G.DashHit.Contains(Q) || Q->InOwnBaseZone() || P->InOwnBaseZone()) { continue; }   // 🔴 監査 a: CanHarm の安全地帯
+						if (!Q || Q == P || Q == Me || Q->Team == P->Team || Q->bDead || !Q->Move || G.DashHit.Contains(Q) || Q->InOwnBaseZone() || P->InOwnBaseZone()) { continue; }   // 🔴 監査 a: CanHarm の安全地帯
 						const FVector To = Q->GetActorLocation() - Pos;
 						if (FMath::Abs(To.Z) > 300.f || To.Size2D() > P->Move->PushRCm + Q->Move->PushRCm + Skill::DashTouchM * 100.f) { continue; }
 						G.DashHit.Add(Q);
@@ -840,16 +842,20 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// ゲートインパクト: G18 その側の制圧 × 2（規則 = 6 秒）/ G14 範囲の内の相手（規則 = 半径の内・高さ ±6 m）への当たり
 				GapCapUntil[FMath::Clamp(int32(Fd.Team), 0, 1)] = Fd.EndTime - Skill::ImpactFxSec + Skill::ImpactCapSec;   // 🔴 監査 破-2: サーバーの時刻（使った時刻 + 6 秒）
 				const bool bMine = Me && Me->Team == int32(Fd.Team) && Me->RoleIdx == 0 && FVector::DistSquared2D(Me->GetActorLocation(), FVector(Fd.Pos)) < FMath::Square(250.f);
+				// 🔴 r5 監査 問い 2: 履歴の窓 = 使った時刻（区画の終わり − 見えの長さ = サーバーの時刻）からの経過 + 標本 1 つ（0.05 秒）/ 打つ側が自陣の拠点の中で使うと規則（CanHarm）は誰にも効かない = 見えも出さない
+				const float UseAge = FMath::Clamp(NowS - (Fd.EndTime - Skill::ImpactFxSec), 0.f, 1.0f);
+				bool bCasterBase = false;
+				if (const UXGearCCBoard* Bd = UXGearCCBoard::Get(W)) { const FVector2D Hp2 = UXGearCCBoard::WorldToMap(FVector(Fd.Pos)); for (const FXGearCCSite& Sb : Bd->Sites) { if (Sb.Kind == TEXT("base") && Sb.Team == int32(Fd.Team) && FVector2D::Distance(Hp2, Sb.P) <= BaseZoneRM) { bCasterBase = true; } } }
 				for (AXGearCCPawn* Q : FrPawns)
 				{
-					if (bMine || !Q || Q->bDead || Q->IsLookGone() || Q->Team == int32(Fd.Team) || Q->InOwnBaseZone()) { continue; }   // 🔴 監査 a: 打たれる側の安全地帯
+					if (bMine || bCasterBase || !Q || Q == Me || Q->bDead || Q->IsLookGone() || Q->Team == int32(Fd.Team) || Q->InOwnBaseZone()) { continue; }   // r5 監査: 自機は持ち主だけの被弾の知らせ（HitFrom）に任せる   // 🔴 監査 a: 打たれる側の安全地帯
 					const FVector To = Q->GetActorLocation() - FVector(Fd.Pos);
 					FGapPawn* GqP = GapP.Find(Q);
 					// 🔴 r4: 押し出された後の位置で判定すると半径の外 = 押された機体に当たりが出なかった（批評 r3「押し出された味方に当たりの印が無い」）= 0.35 秒の位置の履歴のどれかが内なら当たり
 					bool bInR = FMath::Abs(To.Z) <= 600.f && To.Size2D() <= Fd.R * 100.f;
 					for (int32 hk = 0; GqP && !bInR && hk < 6; ++hk)
 					{
-						if (GqP->HT[hk] < Tw - 0.35f) { continue; }
+						if (GqP->HT[hk] < Tw - UseAge - 0.05f) { continue; }
 						const FVector Th = GqP->HPos[hk] - FVector(Fd.Pos);
 						bInR = FMath::Abs(Th.Z) <= 600.f && Th.Size2D() <= Fd.R * 100.f;
 					}
@@ -876,7 +882,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			{
 				for (AXGearCCPawn* Q : FrPawns)
 				{
-					if (!Q || Q->bDead || Q->IsLookGone() || Q->Team == Ry.Team || Q->InOwnBaseZone()) { continue; }   // 🔴 監査 a: 打たれる側の安全地帯
+					if (!Q || Q == Me || Q->bDead || Q->IsLookGone() || Q->Team == Ry.Team || Q->InOwnBaseZone()) { continue; }   // 🔴 監査 a: 打たれる側の安全地帯
 					const FVector To = Q->GetActorLocation() - Ry.Pos;
 					if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Ry.R * 100.f) { continue; }
 					FGapPawn* GqP = GapP.Find(Q);
@@ -1276,7 +1282,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 		{
 			if (ScanMarkEnd <= GapScanMark0 + 0.01f)
 			{
-					FGapFx Fx; Fx.Kind = GxScanOwn; Fx.Key = NewKey(); Fx.T0 = Tw - 0.25f; Fx.Dur = 1.05f; Fx.A = GapScanAt - FVector(0.f, 0.f, 30.f); Fx.Col = Mc; AddFx(Fx);
+					FGapFx Fx; Fx.Kind = GxScanOwn; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 1.05f;   // r5 仕上げ: 0.25 秒前から始めると始めの 1 コマで輪が遠くへ飛んで写らなかった（等倍の確かめ）= 自機から広がる
+					{ const FVector Fz = OwnOn(0.5f, 0.30f, Mp + FVector(0.f, 0.f, 40.f)); Shards(Fz, 8, 200.f, 0.16f, 0.75f, FLinearColor(0.70f, 0.68f, 0.66f, 1.f)); }   // r5 仕上げ: 自機の上で灰の欠片がこぼれる（空振り）
+					 Fx.A = GapScanAt - FVector(0.f, 0.f, 30.f); Fx.Col = Mc; AddFx(Fx);
 					Burst(MFeet + FVector(0.f, 0.f, 4.f), FVector::UpVector, 2.0f, 5.0f, 0.45f, FLinearColor(0.70f, 0.68f, 0.66f, 1.f));   // r3: 空振り = 灰の小さな輪が翼の外で冷める
 				++NGap[32];
 			}

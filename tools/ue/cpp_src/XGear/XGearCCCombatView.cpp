@@ -643,9 +643,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					if (bX2Beam)
 					{
 						const bool bGapB = bGapX2 && !bX2Sk;
-						DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? 72.f : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.65f : 0.f);   // r5: 芯の無いもやの帯（批評 r4）= 細く・白みを減らす
+						DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 1, P0, P2, FLinearColor(0.10f, 1.f, 0.32f, 1.f), bGapB ? ((P == MeB) ? 44.f : 72.f) : 110.f, 0.f, 1.f, (bGapB ? 0.09f : 0.18f) * float(FVector::Dist(P0, P2)), bGapB ? 0.65f : 0.f);   // r5: 芯の無いもやの帯（批評 r4）= 細く・白みを減らす
 						// 技の抜けを埋める回 r2: 「白い結晶の壁の前で溶ける・味方に降りて見えない」（批評）= 同じ弧の芯の一本（P1 = 2）
-						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.22f, 0.85f, 0.34f, 1.f), 36.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.85f); }   // r4: 白っぽい薄緑の煙（批評 r3）= 濃い緑・白みを減らす   // r3: 芯を太く・色で（淡いミントのらせんが白い結晶に溶けた）
+						if (bGapB) { DrawX2Beam((uint64(GetTypeHash(P)) << 8) | 4, P0, P2, FLinearColor(0.22f, 0.85f, 0.34f, 1.f), (P == MeB) ? 22.f : 36.f, 2.f, 1.f, 0.09f * float(FVector::Dist(P0, P2)), 0.85f); }   // r4: 白っぽい薄緑の煙（批評 r3）= 濃い緑・白みを減らす   // r3: 芯を太く・色で（淡いミントのらせんが白い結晶に溶けた）
 					}   // 技の抜けを埋める回 G1: 既定では前の線と同じ弧の高さ・白みを減らす（明るい背景で淡く写った）   // 素材の回: 2 本の縒りが流れる帯（弧）
 					FVector Prev = P0;
 					for (int32 k = 1; !bX2Beam && k <= 12; ++k)
