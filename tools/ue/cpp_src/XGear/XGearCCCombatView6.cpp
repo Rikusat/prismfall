@@ -613,8 +613,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Len = float(FVector::Dist(P0, P2));
 					const FVector Dir = (P2 - P0).GetSafeNormal();
 					// 🔴 r2: 主 = 稲妻の帯（前の細い折れ線 1 本は「デバッグの線」に見えた = 既定では描かない・XGearCCCombatView.cpp）+ 地 = 琥珀の光の鞘（溜めで太る）
-					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 1.f), (46.f + 50.f * Ch) * ((F == Me) ? 0.30f : (bOwn ? 0.40f : 1.f)), 1.f, 0.70f + 0.30f * Ch, 0.f, 0.30f);
-					DrawX2Beam(GK(P, 17), P0, P2, A1(CStun, 0.22f + 0.22f * Ch), (120.f + 90.f * Ch) * ((F == Me) ? 0.25f : (bOwn ? 0.30f : 1.f)), 2.f, 0.6f, 0.f, 0.5f);
+					DrawX2Beam(GK(P, 13), P0, P2, A1(CStun, 1.f), (46.f + 50.f * Ch) * ((F == Me) ? 0.30f : (bOwn ? 0.30f : 1.f)), 1.f, 0.70f + 0.30f * Ch, 0.f, 0.30f);
+					if (!bOwn) { DrawX2Beam(GK(P, 17), P0, P2, A1(CStun, 0.22f + 0.22f * Ch), (120.f + 90.f * Ch) * ((F == Me) ? 0.25f : 1.f), 2.f, 0.6f, 0.f, 0.5f); }   // r5 仕上げ 3: 自分から出す時の鞘はカメラの近くで金の塊に写った（最後の撮影）= 出さない（溜めは相手と周りが読む物）
 					const float Tq = FMath::FloorToFloat(Tw * 24.f);
 					for (int32 b = 0; b < 2; ++b)
 					{
