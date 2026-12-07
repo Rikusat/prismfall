@@ -566,7 +566,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
-	D->SetDrive(1.f, Steer, false);
+	D->SetDrive(1.f, Steer, false, (RTune & 16) != 0 && Of->Move->bBoosting);   // 🔴 監査 2 破-2: 生まれた時から本体の点火を写す（最初の刻みで切れると、残量が線の下の時に点け直せない）
 	D->DecoySteer = Steer; D->DecoyAimYaw = float(Of->GetActorRotation().Yaw);   // 🔴 docs/78 §5z-15: 舵の偏り・狙いの始まり
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
