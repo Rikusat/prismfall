@@ -90,7 +90,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	{
 	case 0: Out.CdQ = Me->Move ? FMath::Max(0.f, Me->Move->DashCdT) : 0.f; Out.CdE = Left(K.BreakReadyAt); break;
 	case 1: Out.CdQ = (K.WallCharges > 0) ? 0.f : FMath::Max(0.f, K.WallRechargeT); Out.CdE = Left(K.CanopyReadyAt); break;
-	case 2: Out.CdQ = 0.f; Out.CdE = 0.f; break;
+	case 2: Out.CdQ = Left(K.PanelReadyAt);   /* 🔴 docs/78 §5z-15: サポートの Q = 加速パネルの再使用（前の仕様では 0 のまま） */ Out.CdE = 0.f; break;
 	case 3: Out.CdQ = Left(K.ScanReadyAt); Out.CdE = Left(K.DroneReadyAt); break;
 	default: Out.CdQ = Left(K.CloneReadyAt); Out.CdE = Left(K.PulseReadyAt); break;
 	}

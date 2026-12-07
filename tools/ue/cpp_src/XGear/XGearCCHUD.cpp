@@ -47,6 +47,10 @@ static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMa
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
 	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"), ECVF_Cheat);
+static int32 GXGearCCHudAllyHP = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudAllyHP(TEXT("xgear.CCHudAllyHP"), GXGearCCHudAllyHP,
+	TEXT("CC docs/78 §5z-15（Ric 2026-12-07）: 味方の体力の棒を機体の上の札の所に出す。1 = 既定 = サポートに乗っている人にだけ / 2 = 全員 / 0 = 出さない（前の見え）。60 m の内は壁越しでも棒だけ出す。読む値 = 味方だけに届いている体力（TeamState::AllyHP）"));
+static int32 GXGearCCHudAllyHPN = 0;   // 計器: 描いた棒の延べの数
 static int32 GXGearCCHudAllyLook = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudAllyLook(TEXT("xgear.CCHudAllyLook"), GXGearCCHudAllyLook,
 	TEXT("CC p228（Ric 2026-11-23・docs/78 §5p-3）: 味方の名札の見え。1 = 既定 = 見えている間は役の字と名前だけ（菱形・四角い囲い・HP の棒なし）・壁越しは HUD に何も描かない（機体の影 = xgear.CCAllySil）/ 0 = 前の見え。UMG の版（xgear.CCHudLook 2）だけ"));
@@ -406,7 +410,38 @@ void AXGearCCHUD::DrawHUD()
 					{
 						if (TsH && TsH->Decoys.Contains(Ot)) { ++LookAllyDecoyN; continue; }
 						const int32 LosA = (Ot->AllyLosN >= 0 && Ot->AllyLosFrame + 2 >= GFrameCounter) ? Ot->AllyLosN : XGearCCVfx::HullLosN(GetWorld(), Ot, CamP);
-						if (LosA <= 0) { ++LookAllyHiddenN; continue; }
+						// 🔴 docs/78 §5z-15（Ric 2026-12-07）: 味方の体力の棒（サポートに乗っている人にだけ・60 m の内は壁越しでも棒だけ）
+						const bool bHpShow = (GXGearCCHudAllyHP == 2) || (GXGearCCHudAllyHP == 1 && Me->RoleIdx == 2);
+						const float HpA = (bHpShow && TsH) ? float(TsH->FindHP(Ot)) : -1.f;
+						auto AllyHpBar = [&](float Bxc, float Byt)
+						{
+							if (HpA < 0.f || Ot->MaxHP <= 0.f) { return; }
+							const float Kh = FMath::Clamp(HpA / Ot->MaxHP, 0.f, 1.f);
+							const float Bw = H * 0.052f, Bh = H * 0.0065f, Bx = Bxc - Bw * 0.5f;
+							const FLinearColor Cf = (Kh > 0.5f) ? FLinearColor(0.90f, 0.96f, 1.f, 0.95f) : ((Kh > 0.25f) ? FLinearColor(1.f, 0.78f, 0.28f, 0.95f) : FLinearColor(1.f, 0.36f, 0.30f, 0.95f));
+							DrawRect(FLinearColor(0.f, 0.f, 0.03f, 0.60f), Bx - 1.f, Byt - 1.f, Bw + 2.f, Bh + 2.f);
+							DrawRect(Cf, Bx, Byt, Bw * Kh, Bh);
+							if (Kh <= 0.5f)
+							{
+								// 半分を切った味方 = 棒の横で「＋」が脈打つ（誰を治すかが読める）
+								const float Pk = 0.55f + 0.45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f);
+								const float Ps = Bh * 1.5f, Px = Bx + Bw + Ps * 1.2f, Py = Byt + Bh * 0.5f;
+								const FLinearColor Cg(0.35f, 0.95f, 0.55f, 0.55f + 0.40f * Pk);
+								DrawRect(Cg, Px - Ps, Py - Ps * 0.28f, Ps * 2.f, Ps * 0.56f);
+								DrawRect(Cg, Px - Ps * 0.28f, Py - Ps, Ps * 0.56f, Ps * 2.f);
+							}
+							++GXGearCCHudAllyHPN;
+						};
+						if (LosA <= 0)
+						{
+							++LookAllyHiddenN;
+							if (HpA >= 0.f && DistM <= 60.f)
+							{
+								const FVector SpH = Project(Top);
+								if (SpH.Z > 0.f && SpH.X >= 0.f && SpH.X <= W && SpH.Y >= 0.f && SpH.Y <= H) { AllyHpBar(float(SpH.X), float(SpH.Y)); }
+							}
+							continue;
+						}
 						const FVector SpA = Project(Top);
 						if (SpA.Z <= 0.f || SpA.X < 0.f || SpA.X > W || SpA.Y < 0.f || SpA.Y > H) { continue; }
 						float Xc = float(SpA.X), Yt = float(SpA.Y);
@@ -431,6 +466,7 @@ void AXGearCCHUD::DrawHUD()
 						const float YA = FMath::Max(Yt - NPxA * 1.45f, H * 0.01f);
 						if (LookIsGlass()) { LookTagAt(Xc, Yt, Ot->RoleIdx, (DistM > 45.f) ? FString() : Ot->NameTag, TcA); }   // 🔴 §5u-3: 役の字 → 紋章（チームの色）+ 名前（45 m の内だけ）
 						else if (LookNamePx() > 0.f) { LookNameAt(Xc, YA, NmA, TcA); } else { LookTextAt(Xc, YA, NmA, TcA, 1.7f * H / 1080.f, 1); }
+						AllyHpBar(Xc, Yt + H * 0.004f);   // 🔴 docs/78 §5z-15: 札のすぐ下（船体の上の辺との間）
 						++LookAllyNameN;
 						continue;
 					}
@@ -1275,6 +1311,8 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if (bUltFull && !bSndPrevUltFull && Me->MaxHP > 0.f) { Play(EId::UltReady, 1.f, nullptr, FOld::None()); }      // 新: 奥の手がたまった
 	bSndPrevUltFull = bUltFull;
 	// 自機のスキル（持ち主だけに届く NetSkill の「使った回数」の変わり目・アサルトの Q = 手元の突進の立ち上がり）
+	const AXGearCCGameState* GsTune = AXGearCCGameState::Get(GetWorld());
+	const bool bT32s = GsTune && (GsTune->TuneBits() & 32) != 0;   // 🔴 docs/78 §5z-15: サポートの鍵の付け替え（音も入れ替える・加速パネルの音は仮 = 道の音）
 	auto Skill = [&](int32 Slot)
 	{
 		switch (Me->RoleIdx)
@@ -1290,7 +1328,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			else { Own(EId::AnchorField, 1.f, FOld::As(EId::Impact, 0.8f)); }                      // 前 = 衝撃 × 0.8
 			break;
 		case 2:
-			if (Slot == 0) { Own(EId::BeamRepair, 1.f, FOld::Same()); }
+			if (Slot == 0) { if (bT32s) { Own(EId::Road, 1.f, FOld::None()); } else { Own(EId::BeamRepair, 1.f, FOld::Same()); } }
 			else if (Slot == 1) { Own(EId::BeamStun, 1.f, FOld::Same()); }
 			else { Own(EId::RecoveryField, 1.f, FOld::As(EId::BeamRepair)); }                      // 前 = リペア
 			break;
@@ -1328,7 +1366,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		{
 		case 0: if (Me->bScopeWant != bSndPrevScope) { Play(Me->bScopeWant ? EId::ScopeIn : EId::ScopeOut, 1.f, nullptr, FOld::None()); } break;
 		case 1: if (((Me->AltBits ^ SndPrevAlt) & 2) != 0) { Play((Me->AltBits & 2) ? EId::BarrierOn : EId::BarrierOff, 1.f, nullptr, FOld::None()); } break;
-		case 2: if (Sk.UseAlt != SndPrevUseAlt) { Own(EId::Road, 1.f, FOld::None()); } break;
+		case 2: if (Sk.UseAlt != SndPrevUseAlt) { if (bT32s) { Own(EId::BeamRepair, 1.f, FOld::Same()); } else { Own(EId::Road, 1.f, FOld::None()); } } break;
 		case 3:
 		{
 			const bool bFly = Me->Move && Me->Move->bFlying;
@@ -1363,7 +1401,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				float Rem = 0.f;   // 再使用の残り（秒）= 明け際の押しは、サーバーの「使った」が届くまで待つ
 				if (k == 2) { bDeny |= Sk.Ult < 100; }
 				else if (Me->RoleIdx == 1 && k == 0) { bDeny |= Sk.Charges == 0; }
-				else if (Me->RoleIdx == 2) { bDeny |= Sk.EN < 5; }
+				else if (Me->RoleIdx == 2 && !(bT32s && k == 0)) { bDeny |= Sk.EN < 5; }   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル = 下の再使用の枝で決める
 				else if (Me->RoleIdx != 0 || k != 0) { Rem = (k == 0 ? Sk.ReadyQ : Sk.ReadyE) - SNow; bDeny |= Rem > 0.05f; }
 				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）

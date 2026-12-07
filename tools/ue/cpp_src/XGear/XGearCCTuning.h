@@ -178,6 +178,15 @@ namespace XGearCC
 		constexpr float Pellet9FlatK = 0.30f, Pellet9InnerK = 0.45f;   // 9 粒の並び: 上下の平たさ・内の輪の半角の割合
 		constexpr float AssaultDamage = 32.f;   // アサルトの主射撃（ビット 2）: 1 発 35 → 32（上書き AsDamage）
 		constexpr float BotSgCloseM = 14.f;     // bot: 重散弾のディフェンダーは的がこれより遠ければ寄る（ビット 1 かつ 64）
+		// サポートの Q = 加速パネル（ビット 32・区画の種類 7）。上書き: PanelK・PanelSec・PanelCdSec・PanelKickMps
+		constexpr float PanelLenM = 6.f, PanelHalfWM = 3.f;            // 6 m × 6 m（向き = 置いた時の機首・枠の線 = 判定の形）
+		constexpr float PanelK = 1.5f, PanelSec = 3.f;                 // 踏んだ味方: 速さの頭打ち × 1.5 を 3 秒
+		constexpr float PanelKickMps = 14.f, PanelKickSec = 0.35f;     // 入りの蹴り = 機首の向きへ押す（今ある「外からの押し」の器）
+		constexpr float PanelCdSec = 120.f;                            // 再使用
+		constexpr int32 PanelMax = 3;                                  // チームで 3 枚まで（4 枚目で 1 枚目が消える）
+		constexpr float PanelTopM = 2.5f;                              // パネルの高さから上下この内の機体だけが踏める（飛んでいる機体は踏めない）
+		constexpr float PanelCoreRM = 31.f;                            // コアの内部（この半径の内）には置けない（Ric 2026-12-07）
+		constexpr float PanelLifeSec = 36000.f;                        // 試合の終わりまで残る（区画の終わりの時刻 = 置いた時刻 + これ）
 	}
 	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）
 	inline const FWeapon& WeaponRow(int32 Role, int32 TuneBits)

@@ -241,6 +241,7 @@ namespace
 		M.AltCdT = FMath::Max(0.f, M.AltCdT - Dt);
 		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f; return; }
 		const bool bAltB = (W.Bits5t & 9) == 9;   // 🔴 §5t: 右クリックの技が在る + bot が使う
+		const bool bT32 = (W.BitsTune & 32) != 0;   // 🔴 docs/78 §5z-15: サポート = 右クリック リペアビーム・Q 加速パネル（鍵の付け替えは bot のビット 64 に依らない = 回復が止まらない）
 		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		int32 NNear13 = 0, NNear16 = 0;
 		for (const FFoe& F : V.Foes) { const float D = Dist(F.Pos, Me.Pos); if (FMath::Abs(F.Z - Me.Z) < 5.f) { NNear13 += (D <= 13.f) ? 1 : 0; NNear16 += (D <= 15.f) ? 1 : 0; } }
@@ -361,16 +362,21 @@ namespace
 			{
 				M.StunHoldT -= Dt;
 				M.bHoldE = true; M.bHoldQ = false;
+				if (bT32) { M.bHoldAlt = false; }
 				if (!Tg || TgDist > 28.f || Me.EN <= 2.f || M.StunHoldT <= 0.f) { M.StunHoldT = 0.f; M.bHoldE = false; M.StunCdT = 6.f; }
 			}
 			else
 			{
 				M.bHoldE = false;
 				// Q リペアビーム: 押している間 繋がったまま（狙いは敵へ向けてよい）
+				if (bT32) { M.bHoldQ = false; M.bHoldAlt = (bNeed && Me.EN > (M.bHoldAlt ? 2.f : 25.f)); }   // 🔴 docs/78 §5z-15: リペアビーム = 右クリックを押し続ける
+				else
 				if (bNeed && Me.EN > (M.bHoldQ ? 2.f : 25.f)) { M.bHoldQ = true; } else { M.bHoldQ = false; }
 			}
 			// 🔴 §5t: 右クリック = マジックディメンション（追い風の道）。退いていて追われている = 追ってくる敵へ（敵は減速）/ 目的へ向かう途中で味方が近い = 進む先へ（味方は加速）
-			if (bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 70.f && !bNeed && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)   // on1: 味方が削れている間は直す方へ EN を残す
+			// 🔴 docs/78 §5z-15: Q = 加速パネル（bot が使うビット 64）。段 1 の最小 = 自陣の拠点から 30〜140 m・コアの内部の外で、再使用が明けていれば置く（置き場の決まりは段 4）
+			if (bT32 && (W.BitsTune & 64) != 0 && Me.CdQ <= 0.f && !Me.bInOwnBase && Me.Pos.Size() > W.ZoneRM + 6.f && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f && M.GapT <= 0.f && !M.bHoldE) { Press(M.PQ, M); }
+			if (!bT32 && bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 70.f && !bNeed && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)   // on1: 味方が削れている間は直す方へ EN を残す
 			{
 				const FFoe* Chaser = nullptr;
 				if (M.Objective == ORetreat) { for (const FFoe& F : V.Foes) { if (F.bLos && Dist(F.Pos, Me.Pos) <= 25.f) { Chaser = &F; break; } } }

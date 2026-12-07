@@ -150,14 +150,18 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	FXGearCCSkillState& K = P->Sk;
 	const float T = MatchT();
 	// ---- Q ★ リペアビーム: 押した瞬間に繋がる・押している間は照準を外しても繋がったまま ----
-	const bool bQDown = bCan && (Edge & 1) != 0 && K.EN > 0.f;   // 押した瞬間（刻みの中で留めた物 = 1 フレームに何刻み使っても落ちない）
-	const bool bQ = bCan && (P->Move->bSkillQ || bQDown) && K.EN > 0.f && (bQDown || K.BeamAlly.IsValid());
+	// 🔴 docs/78 §5z-15（xgear.CCTune のビット 32）: リペアビームの鍵 = 右クリック（中身はそのまま）・Q = 加速パネル
+	const bool bT32 = (RTune & 32) != 0;
+	const bool bBeamKey = bT32 ? P->Move->bSkillAlt : P->Move->bSkillQ;
+	const bool bBeamEdge = bT32 ? ((Edge & 8) != 0) : ((Edge & 1) != 0);
+	const bool bQDown = bCan && bBeamEdge && K.EN > 0.f;   // 押した瞬間（刻みの中で留めた物 = 1 フレームに何刻み使っても落ちない）
+	const bool bQ = bCan && (bBeamKey || bQDown) && K.EN > 0.f && (bQDown || K.BeamAlly.IsValid());
 	if (bQDown)
 	{
 		K.BeamAlly = PickByAim(P, true, Skill::RepairConeDeg, Skill::RepairRangeM, true);
 		K.BeamLosT = 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビーム %s → %s"), T, *P->GetName(), K.BeamAlly.IsValid() ? *K.BeamAlly->GetName() : TEXT("（繋ぐ相手が居ない）"));
-		P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
+		if (bT32) { P->NetSkill.UseAlt += 1; } else { P->NetSkill.UseQ += 1; }   // 🔴 段 6: 使った（手元の音）
 		if (!K.BeamAlly.IsValid())
 		{
 			// 繋げなかった理由（いちばん近い味方までの間隔と見通し）= 計器。HUD の「使えない理由」にも使う（段 6）
@@ -277,6 +281,8 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リカバリーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::RecoverFieldSec);
 		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
+	// ---- 🔴 docs/78 §5z-15: Q = 加速パネル（押した瞬間）----
+	if (bT32 && (Edge & 1) != 0) { TryPlacePanel(P, bCan); }
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
 }
@@ -821,6 +827,7 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 	if (Ri == 3) { return; }   // オペレーター = 飛行（運動の刻みの中・今のまま）
 	if (Ri == 2)
 	{
+		if ((RTune & 32) != 0) { return; }   // 🔴 docs/78 §5z-15: 右クリック = リペアビーム（TickSupport が持つ）= 道は出ない
 		// ---- サポート: マジックディメンション（追い風の道）= 押した瞬間 ----
 		if ((Edge & 8) == 0) { return; }
 		const float Cost = XGearCCCfg::AltP(TEXT("RoadEnCost"), Alt::RoadEnCost);
@@ -876,6 +883,105 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 	if (Ri == 4) { K.bCloakOn = K.bAltOn; }
 }
 
+// 🔴 docs/78 §5z-15・§5z-16: サポートの Q = 加速パネル。使った時に自分も加速（置いた場所の上に居る = TickPanels が同じ回りで踏んだ扱いにする）
+void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
+{
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	if (!bCan || !P->Move || !GS) { return; }
+	if (Now() < K.PanelReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PanelReadyAt - Now()); return; }
+	const FVector L = P->GetActorLocation();
+	const TCHAR* Why = nullptr;
+	if (P->Move->bDropping || P->Move->bFlying) { Why = TEXT("落下中・飛行中"); }
+	else if (P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
+	else if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { Why = TEXT("可動橋・橋の倒れる先"); }
+	else
+	{
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCPanelFloor), false, P);
+		if (!GetWorld()->LineTraceSingleByChannel(H, L, L - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q)) { Why = TEXT("下に床が無い"); }
+		else if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { Why = TEXT("動く物の上"); }
+	}
+	if (Why)
+	{
+		++TunePanelRejects;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 置けない（%s）"), T, *P->GetName(), Why);
+		return;
+	}
+	// チームで 3 枚まで = いちばん古い 1 枚が消える
+	int32 N = 0, Oldest = INDEX_NONE;
+	float OldT = 1e30f;
+	for (int32 i = 0; i < GS->Fields.Num(); ++i)
+	{
+		const FXGearCCField& Fo = GS->Fields[i];
+		if (Fo.Kind != 7 || int32(Fo.Team) != P->Team) { continue; }
+		++N;
+		if (Fo.StartTime < OldT) { OldT = Fo.StartTime; Oldest = i; }
+	}
+	if (N >= Tune::PanelMax && Oldest != INDEX_NONE)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル: %d 枚目 = いちばん古い 1 枚が消えた"), T, N + 1);
+		RemoveField(Oldest);
+		++TunePanelDrops;
+	}
+	FXGearCCField Fd;
+	Fd.Pos = L;
+	Fd.Yaw = float(P->GetActorRotation().Yaw);
+	Fd.Len = Tune::PanelLenM;
+	Fd.R = Tune::PanelHalfWM;
+	Fd.StartTime = Now();
+	Fd.EndTime = Now() + Tune::PanelLifeSec;
+	Fd.Kind = 7;
+	Fd.Team = int8(P->Team);
+	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK) * 100.f), 1, 250));
+	Fd.FoePct = 100;
+	GS->Fields.Add(Fd);
+	GS->ForceNetUpdate();
+	FieldOwners.Add(P);
+	FieldHP.Add(0.f);
+	K.PanelReadyAt = Now() + XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec);
+	++TunePanelsMade;
+	P->NetSkill.UseQ += 1;
+	const FVector2D Mp = P->MapXY();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, Fd.Yaw, Fd.Len, Fd.R * 2.f, FMath::Min(N + 1, Tune::PanelMax));
+}
+
+// 🔴 docs/78 §5z-15: 加速パネルを踏んだ味方（どの役も・分身も = 分身だけ加速しないと見分けが付く）。敵には何も起きない。飛んでいる・落ちている機体は踏めない
+void UXGearCCRules::TickPanels()
+{
+	if ((RTune & 32) == 0 || !GS) { return; }
+	bool bAny = false;
+	for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7) { bAny = true; break; } }
+	if (!bAny) { return; }
+	const float PSec = XGearCCCfg::AltP(TEXT("PanelSec"), Tune::PanelSec), KickV = XGearCCCfg::AltP(TEXT("PanelKickMps"), Tune::PanelKickMps);
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (!P->Move || P->bDead || P->MaxHP <= 0.f || P->Move->bFlying || P->Move->bDropping) { continue; }
+		const FVector L = P->GetActorLocation();
+		for (const FXGearCCField& Fd : GS->Fields)
+		{
+			if (Fd.Kind != 7 || int32(Fd.Team) != P->Team) { continue; }
+			const FVector D = L - FVector(Fd.Pos);
+			if (FMath::Abs(D.Z) > Tune::PanelTopM * 100.f) { continue; }
+			const float Yr = FMath::DegreesToRadians(Fd.Yaw), Cy = FMath::Cos(Yr), Sy = FMath::Sin(Yr);
+			const float Fx = float(D.X) * Cy + float(D.Y) * Sy, Fy = -float(D.X) * Sy + float(D.Y) * Cy;
+			if (FMath::Abs(Fx) > Fd.Len * 50.f || FMath::Abs(Fy) > Fd.R * 100.f) { continue; }
+			const bool bNew = Now() >= P->Sk.PanelUntil;
+			P->Sk.PanelUntil = Now() + PSec;
+			if (bNew)
+			{
+				++TunePanelSteps;
+				// 入りの蹴り = 機首の向きへ押す（今ある器・押された数の計器は進めない = 「押された」の見えを出さない）
+				const FVector2D Dn = FVector2D(P->GetActorForwardVector()).GetSafeNormal();
+				P->Move->ExtVX = float(Dn.X) * KickV * 100.f; P->Move->ExtVY = float(Dn.Y) * KickV * 100.f; P->Move->ExtT = Tune::PanelKickSec; P->Move->ExtT0 = Tune::PanelKickSec;
+				if (TunePanelSteps <= 60 && !P->bIsDecoy) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネルを踏んだ %s（速さの頭打ち × %.2f を %.1f 秒）"), MatchT(), *P->GetName(), float(Fd.AllyPct) / 100.f, PSec); }
+			}
+			break;
+		}
+	}
+}
+
 // 🔴 docs/78 §5z-15・§5z-16: 機体とスキルの調整の計器（試合の終わりに 1 行）
 void UXGearCCRules::LogTune(const TCHAR* Why)
 {
@@ -883,6 +989,7 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	const FWeapon& As = XGearCCCfg::WeaponOf(0, RTune);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: ビット %d ｜ アサルトの 1 発 %.1f ｜ ディフェンダーの主射撃 = %s（%d 粒 × %.1f・間隔 %.2f 秒・半角 %.1f°・射程 %.0f m・減り %.0f m から × %.2f）・撃った %lld 回・機体に当たった粒 10 m 未満 %lld / 20 m 未満 %lld / 30 m 未満 %lld / その先 %lld・機体へのダメージ %.0f・壁と天蓋へ %.0f"),
 	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 }
 
 void UXGearCCRules::Log5t(const TCHAR* Why)
@@ -1173,6 +1280,7 @@ void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 		P->Sk.WallCharges = Old.WallCharges; P->Sk.WallRechargeT = Old.WallRechargeT;
 		P->Sk.CanopyReadyAt = Old.CanopyReadyAt; P->Sk.ScanReadyAt = Old.ScanReadyAt; P->Sk.DroneReadyAt = Old.DroneReadyAt; P->Sk.BreakReadyAt = Old.BreakReadyAt;
 		P->Sk.CloneReadyAt = Old.CloneReadyAt; P->Sk.PulseReadyAt = Old.PulseReadyAt;
+		P->Sk.PanelReadyAt = Old.PanelReadyAt;   // 🔴 docs/78 §5z-15
 	}
 	P->StatusBits = 0;
 	P->AltBits = 0;   // 🔴 §5t
@@ -1847,6 +1955,8 @@ void UXGearCCRules::TickSkills(float Dt)
 			}
 		}
 	}
+	TickPanels();   // 🔴 docs/78 §5z-15: 加速パネルを踏んだ味方
+	const float PanelKNow = XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK);
 	// ---- 4. 集めた効果を、運動の状態（両側で同じ刻みを踏む）と、見えの欄と、持ち主の計器へ ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -1856,6 +1966,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? ((K.MirageK > 0.f) ? K.MirageK : Skill::MirageSpeedK) : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
+		if (Now() < K.PanelUntil) { P->Move->SpeedK = float(FMath::RoundToInt(P->Move->SpeedK * PanelKNow * 100.f)) / 100.f; }   // 🔴 docs/78 §5z-15: 加速パネル（枝で掛ける = 前の式は変えない）
 		K.bDmgBuff = K.bDmgBuffTick;
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);
@@ -1876,6 +1987,12 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (FMath::Abs(RespEnd - P->NetSkill.RespawnAt) > 0.08f) { P->NetSkill.RespawnAt = RespEnd; }
 		}
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
+		if (P->RoleIdx == 2 && (RTune & 32) != 0)   // 🔴 docs/78 §5z-15: サポート = 置いてあるチームのパネルの枚数（持ち主の計器）
+		{
+			int32 Np = 0;
+			for (const FXGearCCField& Fp : GS->Fields) { if (Fp.Kind == 7 && int32(Fp.Team) == P->Team) { ++Np; } }
+			P->NetSkill.Charges = uint8(Np);
+		}
 		{
 			// 🔴 docs/78 §5t: 透明（右クリック・ミラージュ）・バリアの見え（全員）と、持ち主の計器
 			uint8 Ab = 0;
@@ -1914,6 +2031,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		case 1: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = K.CanopyReadyAt; break;
 		case 3: P->NetSkill.ReadyQ = K.ScanReadyAt; P->NetSkill.ReadyE = K.DroneReadyAt; break;
 		case 4: P->NetSkill.ReadyQ = K.CloneReadyAt; P->NetSkill.ReadyE = K.PulseReadyAt; break;
+		case 2: P->NetSkill.ReadyQ = ((RTune & 32) != 0) ? K.PanelReadyAt : 0.f; P->NetSkill.ReadyE = 0.f; break;   // 🔴 docs/78 §5z-15: Q = 加速パネルの再使用
 		default: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = 0.f; break;
 		}
 	}

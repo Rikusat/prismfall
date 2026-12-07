@@ -116,6 +116,9 @@ private:
 	int64 TuneSgShots = 0, TuneSgHits[4] = { 0, 0, 0, 0 };   // 計器: 重散弾を撃った回数・機体に当たった粒（距離 10 m 未満 / 20 / 30 / それより先）
 	double TuneSgDamage = 0.0, TuneSgWallDamage = 0.0;       // 計器: 重散弾が機体に入れたダメージ・壁と天蓋に入れたダメージ
 	void LogTune(const TCHAR* Why);
+	void TryPlacePanel(AXGearCCPawn* P, bool bCan);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（区画の種類 7）
+	void TickPanels();                                // 踏んだ味方（と分身）に加速
+	int32 TunePanelsMade = 0, TunePanelRejects = 0, TunePanelSteps = 0, TunePanelDrops = 0;   // 計器: 置いた・置けなかった・踏まれた回数・4 枚目で消えた
 	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
 	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒
 	int32 AltLogN = 0;                               // [CC-ALT] の 1 回ごとの行の数（上限 = 多すぎる束のログを抑える）

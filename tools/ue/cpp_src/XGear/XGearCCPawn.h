@@ -50,6 +50,8 @@ struct FXGearCCSkillState
 	float MirageCloakUntil = 0.f;             // ジャマー: ミラージュの透明の終わり（ダメージでも解けない）
 	float MirageK = 0.f;                      // ミラージュの速さの倍率（0 = 前の表 Skill::MirageSpeedK）= 分身にも写す
 	float RoadReadyAt = 0.f;                  // サポート: 道の再使用が明ける時刻
+	float PanelReadyAt = 0.f;                 // 🔴 docs/78 §5z-15: サポート: 加速パネルの再使用が明ける時刻
+	float PanelUntil = 0.f;                   // 🔴 docs/78 §5z-15: 加速パネルを踏んだ加速の終わり（どの役も・分身も）
 	float BarrierYaw = 0.f;                   // ディフェンダー: バリアの向き（世界のヨー）
 	double BarrierAbsorbed = 0.0;             // 計器: バリアが減らしたダメージ
 	int32 BarrierHits = 0;

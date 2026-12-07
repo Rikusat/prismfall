@@ -1687,6 +1687,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const AXGearCCGameState* G5t = AXGearCCGameState::Get(GetWorld());
 		const bool bAlt5 = G5t && (G5t->Rule5t & 1) != 0;   // 🔴 docs/78 §5t: 右クリックの技 = 4 枠目（お手本の 4 枠の幅 = 横 0.302〜0.534）
 		const int32 NSl = bAlt5 ? 4 : 3;
+		const bool bT32h = G5t && (G5t->TuneBits() & 32) != 0;   // 🔴 docs/78 §5z-15: サポート = 右クリック リペアビーム・Q 加速パネル
 		const float S = H * (G5 ? 0.080f : 0.100f), Pitch = W * (G5 ? (bAlt5 ? 0.058f : 0.078f) : (bAlt5 ? 0.096f : 0.112f)), Ys = H * (G5 ? 0.855f : 0.824f);   // 最初の版（0.088）は小さく画面の下で散って見えた / 🔴 見え 5 = お手本の 4 枠の幅（横 0.302〜0.534）に 3 枠 → §5t で 4 枠
 		const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, 4);
 		for (int32 k = 0; k < NSl; ++k)
@@ -1696,11 +1697,11 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (k == 3)
 			{
 				// ---- 🔴 docs/78 §5t: 4 枠目 = 右クリックの技（使える = 明るい / 効いている = 光が回る / ジャマーの攻撃を受けた 3 秒 = 残り秒 / EN の足りない道 = 暗い）----
-				const bool bOn = Me->NetSkill.AltOn != 0 || (Ri == 3 && Me->Move && Me->Move->bFlying);
+				const bool bOn = Me->NetSkill.AltOn != 0 || (Ri == 3 && Me->Move && Me->Move->bFlying) || (Ri == 2 && bT32h && Me->BeamAlly != nullptr);
 				const float LockS = (Ri == 4) ? FMath::Max(0.f, Me->NetSkill.AltLockUntil - Now) : 0.f;
 				const float EnNow = (Ri == 3 && Me->Move) ? Me->Move->FlyEN : float(Me->NetSkill.EN);
-				const bool bReadyA = !Me->bDead && (Me->StatusBits & 5) == 0 && LockS <= 0.05f && (Ri == 2 ? (EnNow >= Alt::RoadEnCost && Me->NetSkill.AltReady <= Now) : EnNow > 1.f);
-				const FString ArtA = FString::Printf(TEXT("U%d"), Ri == 3 ? 46 : (Ri == 0 ? 47 : (Ri == 1 ? 48 : (Ri == 2 ? 49 : 50))));
+				const bool bReadyA = !Me->bDead && (Me->StatusBits & 5) == 0 && LockS <= 0.05f && ((Ri == 2 && !bT32h) ? (EnNow >= Alt::RoadEnCost && Me->NetSkill.AltReady <= Now) : EnNow > 1.f);
+				const FString ArtA = FString::Printf(TEXT("U%d"), Ri == 3 ? 46 : (Ri == 0 ? 47 : (Ri == 1 ? 48 : (Ri == 2 ? (bT32h ? 27 : 49) : 50))));   // 🔴 docs/78 §5z-15: サポートの右クリック = リペアビームの絵 U27
 				const bool bArtA = HasPart(*ArtA);
 				const float SweepA = bOn ? FMath::Fmod(Rt, 1.2f) / 1.2f * 1.6f - 0.3f : -1.f;
 				LSkill(Xs, Ys, S, bArtA ? FName(*ArtA) : NAME_None, bReadyA ? 0.f : FMath::Clamp(1.f - EnNow / 100.f, 0.f, 1.f), bReadyA ? 1.f : 0.f, 0.f, bReadyA ? 0.f : 0.55f, SweepA, 0.f);
@@ -1746,7 +1747,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
 			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
 			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
-			const FString ArtId = FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);
+			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, Dim, Sweep, bUltReady ? 1.f : 0.f);
 			if (!bArt)
@@ -1762,9 +1763,9 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				LTile(Canvas, Xc - Tw * 0.5f - W * 0.004f, Ys + S * 0.5f - Tht * 0.5f, Tw + W * 0.008f, Tht, FLinearColor(0.f, 0.f, 0.02f, 0.45f));
 				LText(Canvas, F, Xc, Ys + S * 0.5f - Tht * 0.5f, Why, WhyC, Sw, 1);
 			}
-			if (Me->RoleIdx == 1 && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
+			if (((Me->RoleIdx == 1) || (Me->RoleIdx == 2 && bT32h)) && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
 			{
-				const FString Cs = FString::Printf(TEXT("×%d"), int32(Me->NetSkill.Charges));
+				const FString Cs = (Me->RoleIdx == 2) ? FString::Printf(TEXT("%d/%d"), int32(Me->NetSkill.Charges), XGearCC::Tune::PanelMax) : FString::Printf(TEXT("×%d"), int32(Me->NetSkill.Charges));   // 🔴 docs/78 §5z-15: サポート = 置いてあるパネルの枚数
 				const float Bs = Sb * 0.95f, Bw2 = LTextW(Canvas, F, Cs, Bs) + W * 0.006f;
 				RectLog(TEXT("BADGE"), TEXT("cont"), Xs + S - Bw2 * 0.8f, Ys - H * 0.006f, Bw2, LTextH(Canvas, F, Bs));   // 枠の角に掛ける札（わざと枠から出る）= それ自身が入れ物
 				LPlate(Canvas, Xs + S - Bw2 * 0.8f, Ys - H * 0.006f, Bw2, LTextH(Canvas, F, Bs), FLinearColor(0.03f, 0.05f, 0.10f, 0.90f), FLinearColor(0.85f, 0.94f, 1.f, 0.8f), 0.30f);

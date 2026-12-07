@@ -713,6 +713,31 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
 				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 1.5f; C.A = 0.50f * (0.78f + 0.22f * FMath::Sin(W->GetTimeSeconds() * 3.1f)); }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
+				// 🔴 docs/78 §5z-15: 加速パネル（仮の見え = 段 2 で作る）= 四角の縁（判定の形）+ 前を指す山形 2 つ。置いた側の色・敵のパネルは薄く
+				if (Fd.Kind == 7)
+				{
+					const bool bMineP = int32(Fd.Team) == LocalTeam;
+					FLinearColor Cp = FLinearColor(Tcf.R * 0.8f + 0.1f, Tcf.G * 0.8f + 0.1f, Tcf.B * 0.8f + 0.1f, 1.f) * (bMineP ? 2.0f : 1.0f);
+					Cp.A = bMineP ? 0.60f : 0.28f;
+					const float Yp = FMath::DegreesToRadians(Fd.Yaw);
+					const FVector Dp(FMath::Cos(Yp), FMath::Sin(Yp), 0.f), Pp(-Dp.Y, Dp.X, 0.f);
+					const FVector Cn = FVector(Fd.Pos) - FVector(0.f, 0.f, 45.f);
+					const float Hl = Fd.Len * 50.f, Hwp = Fd.R * 100.f;
+					const FVector UpP(0.f, 0.f, 8.f);
+					Quad(Cn - Dp * Hl + Pp * Hwp, Cn + Dp * Hl + Pp * Hwp, UpP, Cp, Cp);
+					Quad(Cn - Dp * Hl - Pp * Hwp, Cn + Dp * Hl - Pp * Hwp, UpP, Cp, Cp);
+					Quad(Cn - Dp * Hl - Pp * Hwp, Cn - Dp * Hl + Pp * Hwp, UpP, Cp, Cp);
+					Quad(Cn + Dp * Hl - Pp * Hwp, Cn + Dp * Hl + Pp * Hwp, UpP, Cp, Cp);
+					const float Php = FMath::Frac(W->GetTimeSeconds() * 1.2f);
+					for (int32 c = 0; c < 2; ++c)
+					{
+						const float Ac = -Hl * 0.6f + Hl * 0.9f * FMath::Frac(Php + 0.5f * float(c));
+						const FVector Tip = Cn + Dp * (Ac + Hl * 0.35f);
+						Quad(Cn + Dp * Ac + Pp * (Hwp * 0.6f), Tip, UpP, Cp, Cp);
+						Quad(Cn + Dp * Ac - Pp * (Hwp * 0.6f), Tip, UpP, Cp, Cp);
+					}
+					continue;
+				}
 				if (Fd.Kind == 6)
 				{
 					// 🔴 docs/78 §5t: 追い風の道（仮の見え = 磨きは Fable）= 長方形の縁 + 進む向きへ流れる山形。置いた側の色・効き始める前は薄い
