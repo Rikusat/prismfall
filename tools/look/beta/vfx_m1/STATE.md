@@ -108,6 +108,9 @@
   - 未ビルドの直し（作業の木に在る・未コミット）: G32（輪を自機から広げる + 灰の欠片）・自機から出す帯を細く（麻痺 0.4・回復 44 / 22 cm）。
   - 網の監査役（6662a325..HEAD）を起こした = 返りを待っている。返ったら: ビルド g5_c5 → 撮り直し（r5S1d = g01 g23 g10 g11 g24・r5O1b = g04 g33 g32 g05 g06）→ 重さ（`p_trace.sh gp1 xgear.CCFxGap_0 xgear.CCFxGap_1 0` と `1`・`p_fx.sh gf1 … 0` と `1`）→ ゲート（det・flow・forma・ship・cck）→ REPORT・HANDOFF。
 
+- [G7] 2026-12-07 12:25: **技の抜けを埋める回 = 通した・報告して止まる**。最後のビルド = **g5_c6**（コミット済み）。報告 = `REPORT_vfx_gap_final.md`・網の監査 2 回目 = `tools/look/cc_final/net_audit_vfx_gap2.md`（破-1 N-7 を直した）・最後の敵役 = `gap_adv_final.md`・36 件の並べた画 = `C:/xgear_tools/vfx_m1/final_r5/`。ゲート（g5_c6）= 同じ種 56 / 50 / 54・導線 43 / 43・形 A 3 / 3・出荷・盤面 B 12 / 12 最小 87.0 fps・網の道具 ✅。重さ = +0.30 / +0.29 ms（trace）。RUNBOOK = BJ 群・docs/99 を今の既定に合わせた。
+  - 次: Ric の判定（REPORT §1 = 3 つ）を待つ。
+
 ## 次の手
 
 1. 素材の土台: `tools/vfx/x2_meshes.py`（済み = 盾・壁の節 5 種・欠片 4 種・帯・筒・輪・六角の天蓋）→ メッシュを建てる口（`UXGearCCVfxBuild::BuildMesh`）→ 絵（`tools/vfx/x2_textures.py`）→ 材（`tools/vfx/x2_shaders.py`）→ 工程 30。
