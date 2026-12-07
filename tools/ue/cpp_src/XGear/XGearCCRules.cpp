@@ -957,16 +957,16 @@ bool UXGearCCRules::TickTestTune()
 		if ((TestStep == 2 && T >= 8.f) || (TestStep == 4 && T >= 26.f))
 		{
 			++TestStep;
-			if (Bad28.Num() >= 2)
 			{
-				const FVector2D St = (TestStep == 3) ? Bad28[1] : (Bad28[1] + FVector2D(0.6f, -0.4f));   // 2 回目は出発点を少しずらす
+				// 🔴 直した後は走査で止まる点が 0 = 直す前に止まった出発点（t1_28b.log）から同じ姿で置く
+				const FVector2D Base28 = (Bad28.Num() >= 2) ? Bad28[1] : FVector2D(-100.f, 0.f);
+				const FVector2D St = (TestStep == 3) ? Base28 : (Base28 + FVector2D(0.6f, -0.4f));   // 2 回目は出発点を少しずらす
 				PlaceFlying(St, 0.f);
 				M->bFlyGraced = true; M->FlyGraceT = 0.05f;
 				St28 = -1; bStuckLogged = false; Pos1s = O->GetActorLocation(); Pos1sT = T; EnOutT = T;
 				TestStartCm = FVector(float(M->FlyAutoGiveUps), float(M->FlyLands), T);
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 28 再現 %d: 盤面 (%.1f, %.1f) の飛ぶ高さに EN 0・猶予を使った後の姿で置いた（着地の点は運動が自分で選ぶ）"), T, (TestStep == 3) ? 1 : 2, St.X, St.Y);
 			}
-			else { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 28 再現 %d: 走査で止まる点が 0 = 置かない"), T, (TestStep == 3) ? 1 : 2); }
 		}
 		if (TestStep == 3 || TestStep == 5)
 		{

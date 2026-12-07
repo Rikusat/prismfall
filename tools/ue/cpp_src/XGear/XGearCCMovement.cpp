@@ -336,7 +336,7 @@ bool UXGearCCMovement::FlyWalkFloor(const FVector& P, float YawDeg, int32 MinHit
 		}
 	}
 	if (N < MinHit) { return false; }
-	OutZ = (ZC > -1e8f) ? ZC : ZMax;
+	OutZ = ZMax;   // 足元でいちばん高い走れる面 = 船体の高さ（坂で高い側が刺さらない = 地上の床の読みと同じ）
 	return true;
 }
 
