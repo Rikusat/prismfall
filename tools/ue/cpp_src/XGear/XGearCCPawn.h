@@ -52,6 +52,7 @@ struct FXGearCCSkillState
 	float RoadReadyAt = 0.f;                  // サポート: 道の再使用が明ける時刻
 	float PanelReadyAt = 0.f;                 // 🔴 docs/78 §5z-15: サポート: 加速パネルの再使用が明ける時刻
 	float PanelUntil = 0.f;                   // 🔴 docs/78 §5z-15: 加速パネルを踏んだ加速の終わり（どの役も・分身も）
+	int32 PanStartsSeen = 0;                  // 🔴 docs/78 §5z-17: 運動が受けた「自分で置いた」の回数のうち、規則が区画にした所まで
 	float BarrageHitAt = -100.f;             // 🔴 docs/78 §5z-15: 衛星攻撃が最後に当たった時刻（同じ相手へ 0.6 秒に 1 回まで）
 	float BarrierYaw = 0.f;                   // ディフェンダー: バリアの向き（世界のヨー）
 	double BarrierAbsorbed = 0.0;             // 計器: バリアが減らしたダメージ
@@ -118,6 +119,7 @@ public:
 	TWeakObjectPtr<AXGearCCPawn> DecoyTarget;  // 今の的（自チームに見えている敵のうち、この分身から見通しが通るいちばん近い機体）
 	float DecoyPickT = 0.f, DecoyFireCredit = 0.f, DecoyAimYaw = 0.f, DecoyAimPitch = 0.f, DecoySeenT = 0.f;
 	float DecoyBornAt = 0.f;          // 出た時刻（サーバー）
+	float DecoyHeading = 0.f, DecoyProbeT = 0.f, DecoySide = 1.f; int32 DecoyTurnN = 0;   // 🔴 docs/78 §5z-17: 巡回する分身（進みたい向き・前を確かめる間・曲がる側・続けて曲がった数）
 	bool bDecoyRepChecked = false;    // 敵に届く欄の比べを済ませた（[CC-DECOY-REP]・監査 段 4 波 4 B-1）
 	bool bLookLocalSeen = false;      // 灯を塗った時の「この機械で操っている」（変わったら塗り直す = 監査 段 4 波 4 B-1 (d)）
 	// ---- 🔴 段 4: スキル ----

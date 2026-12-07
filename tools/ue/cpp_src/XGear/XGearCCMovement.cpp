@@ -885,6 +885,7 @@ namespace
 	{
 		if (S.ClkStep > 0) { B.ClkStep = S.ClkStep; }   // 🔴 監査 β §5t 破-1: 刻みの時計 = 正解の値
 		B.OwnStopClk = S.OwnStopClk; B.OwnStopT0 = S.OwnStopT0;   // 🔴 監査 β §5t 破-A: 自分の壁の止め = 正解の値（サーバーが退けた時に手元の予測を残さない）
+		B.PanT = S.PanT; B.PanCdT = S.PanCdT; B.PanOwnT = S.PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル = 正解の値（サーバーが退けた時に手元の予測を残さない）
 		B.Pos = S.Pos;
 		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
 		B.Quat = B.RelRot.Quaternion();
@@ -1125,7 +1126,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
 	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
 		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f))
-		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0);   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0)
+		&& (!bPanTune || (((Mine.PanT > 0.f) == (S.PanT > 0.f)) && FMath::Abs(Mine.PanT - S.PanT) < 0.06f && ((Mine.PanOwnT > 0.f) == (S.PanOwnT > 0.f)) && FMath::Abs(Mine.PanCdT - S.PanCdT) < 0.3f));   /* 🔴 docs/78 §5z-17: 加速パネルの予測が正解と違う = 踏み直す */   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -1154,7 +1156,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		| ((Mine.bFlying != ((S.Flags2 & 2) != 0) || Mine.bAutoLand != ((S.Flags2 & 4) != 0) || Mine.bFlyDesc != ((S.Flags2 & 8) != 0) || FMath::Abs(Mine.FlyEN - S.FlyEN) >= 1.5f) ? 8 : 0)
 		| ((Mine.bSilence != ((S.Flags2 & 16) != 0)) ? 16 : 0)
 		| ((FMath::Abs(Mine.ExtT - S.ExtT) >= 0.03f) ? 32 : 0)
-		| ((FMath::Abs(Mine.DashCdT - S.DashCdT) >= 0.06f || (Mine.DashT > 0.f) != (S.DashT > 0.f)) ? 64 : 0));
+		| ((FMath::Abs(Mine.DashCdT - S.DashCdT) >= 0.06f || (Mine.DashT > 0.f) != (S.DashT > 0.f)) ? 64 : 0)
+		| ((bPanTune && (((Mine.PanT > 0.f) != (S.PanT > 0.f)) || FMath::Abs(Mine.PanT - S.PanT) >= 0.06f || ((Mine.PanOwnT > 0.f) != (S.PanOwnT > 0.f)) || FMath::Abs(Mine.PanCdT - S.PanCdT) >= 0.3f)) ? 128 : 0));   /* 128 = 加速パネル */
 	for (int32 i = 1; i <= Idx; ++i) { Cz.PushPre += History[i].bPush ? 1 : 0; }                  // 前に合った番号（先頭）の後 → 照合の番号まで
 	for (int32 i = Idx + 1; i < History.Num(); ++i) { Cz.PushPost += History[i].bPush ? 1 : 0; }   // 照合の番号の後 → 今
 	for (int32 i = 0; i < NOthers; ++i)
@@ -1234,6 +1237,60 @@ FORCENOINLINE void UXGearCCMovement::NoteOwnWaveQ()
 		OwnStopT0 = WaveT0S[i];
 		++OwnStopPreds;
 	}
+}
+
+// 🔴 docs/78 §5z-17（ビット 128）: 加速パネルを刻みの中で決める = 手元の先読み（前 = サーバーの規則がフレームで決めて配る = 往復のたびに約 2 m 戻された）
+//    自分で置く = サポートの Q の押した瞬間（再使用が明けている・地上・動ける・麻痺と封印でない）→ その場所を仮のパネルとして踏む（PanOwnHoldS の間）。
+//       サーバーの規則は同じ刻みの位置（PanOwnX / Y / Yaw）に区画を置く = 配られた区画が手元に届く頃（PanArmS の後）から両側が同じ区画を読む
+//    踏む = 味方のパネルの上（地上）に居る刻みは残りを満に戻す。入った刻みに蹴り（今ある「外からの押し」の器・押されている最中は上書きしない）
+FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
+{
+	const FVector L0 = UpdatedComponent->GetComponentLocation();
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+	PanCdT = FMath::Max(0.f, PanCdT - Dt);
+	PanOwnT = FMath::Max(0.f, PanOwnT - Dt);
+	const bool bGround = !bFlying && !bDropping;
+	if (bPanRole && bSkillQ && !bPrevSkQ && PanCdT <= 0.f && bGround && !bFrozen && !bStun && !bSilence)
+	{
+		PanOwnX = float(L0.X); PanOwnY = float(L0.Y); PanOwnYaw = float(UpdatedComponent->GetComponentRotation().Yaw);
+		PanOwnT = PanOwnHoldS; PanCdT = PanCdIn;
+		++PanStarts;
+	}
+	bool bOn = false;
+	if (bGround)
+	{
+		if (PanOwnT > 0.f)
+		{
+			const float Yr = FMath::DegreesToRadians(PanOwnYaw), Cy = FMath::Cos(Yr), Sy = FMath::Sin(Yr);
+			const float Dx = float(L0.X) - PanOwnX, Dy = float(L0.Y) - PanOwnY;
+			bOn = FMath::Abs(Dx * Cy + Dy * Sy) <= PanOwnHalfLenCm && FMath::Abs(-Dx * Sy + Dy * Cy) <= PanOwnHalfWCm;
+		}
+		for (int32 i = 0; i < NPan && !bOn; ++i)
+		{
+			if (Tc < double(PanStartS[i]) + double(PanArmS)) { continue; }
+			if (FMath::Abs(float(L0.Z) - PanZCm[i]) > PanTopCm) { continue; }
+			const FVector2D Rel = FVector2D(L0.X, L0.Y) - PanCm[i];
+			const float A = float(FVector2D::DotProduct(Rel, PanDirW[i]));
+			const float Lt = float(FVector2D::DotProduct(Rel, FVector2D(-PanDirW[i].Y, PanDirW[i].X)));
+			bOn = FMath::Abs(A) <= PanHalfLenCm[i] && FMath::Abs(Lt) <= PanHalfWCm[i];
+		}
+	}
+	if (bOn)
+	{
+		if (PanT <= 0.f)
+		{
+			++PanEnters;
+			if (ExtT <= 0.f)
+			{
+				const FVector2D Fw = FVector2D(UpdatedComponent->GetForwardVector()).GetSafeNormal();
+				ExtVX = float(Fw.X) * PanKickCms; ExtVY = float(Fw.Y) * PanKickCms; ExtT = PanKickS; ExtT0 = PanKickS;
+			}
+		}
+		PanT = PanSecIn;
+	}
+	else { PanT = FMath::Max(0.f, PanT - Dt); }
+	if (PanT > 0.f) { ++PanSteps; return PanKIn; }
+	return 1.f;
 }
 
 FORCENOINLINE float UXGearCCMovement::RoadFactor()
@@ -1355,8 +1412,10 @@ void UXGearCCMovement::StepOnce(float Dt)
 	}
 	// 🔴 docs/78 §5t: 追い風の道（/fp:fast = 前の式の並びを変えない = 道が在るときだけ別の関数）
 	RoadKStep = (NRoad > 0 && UpdatedComponent) ? RoadFactor() : 1.f;
+	PanKStep = (bPanTune && UpdatedComponent) ? PanelFactor(Dt) : 1.f;   // 🔴 docs/78 §5z-17: 加速パネル（ビット 128 の時だけ別の関数 = 切の時は前の式のまま）
 	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f);
 	if (RoadKStep != 1.f) { SpeedKStep *= RoadKStep; }   // 🔴 /fp:fast = 前の式に掛け算を足さない（道の上の時だけ）
+	if (PanKStep != 1.f) { SpeedKStep *= PanKStep; }
 	const bool bNoBoostStep = bNoBoost || bInSlowField;
 	const bool bSkillStep = bStun || bNoBoostStep;
 	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }

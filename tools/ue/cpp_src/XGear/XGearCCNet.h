@@ -175,6 +175,9 @@ struct FXGearCCNetOwn
 	UPROPERTY() int32 ClkStep = 0;    // 🔴 監査 β §5t 破-1: この番号を踏んだサーバーの刻みの時計（× FixedDt = 秒）= 進む壁の押しの時刻（持ち主だけ）
 	UPROPERTY() int32 OwnStopClk = 0; // 🔴 監査 β §5t 破-A: 自分の壁を「もう一度 Q」で止めた刻みの時計（持ち主だけ・変わった時だけ届く）
 	UPROPERTY() float OwnStopT0 = -1.f;
+	UPROPERTY() float PanT = 0.f;     // 🔴 docs/78 §5z-17: 加速パネルの加速の残り（運動の状態・持ち主だけ）
+	UPROPERTY() float PanCdT = 0.f;   // 加速パネルの再使用の残り
+	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -216,4 +219,7 @@ struct FXGearCCNetState
 	UPROPERTY() int32 ClkStep = 0;    // 🔴 監査 β §5t 破-1: 刻みの時計（配らない形 = NetOwn から写す）
 	UPROPERTY() int32 OwnStopClk = 0;
 	UPROPERTY() float OwnStopT0 = -1.f;
+	UPROPERTY() float PanT = 0.f;     // 🔴 docs/78 §5z-17: 加速パネルの加速の残り（運動の状態・持ち主だけ）
+	UPROPERTY() float PanCdT = 0.f;   // 加速パネルの再使用の残り
+	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
 };

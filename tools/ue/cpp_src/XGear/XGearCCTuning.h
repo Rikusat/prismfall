@@ -203,6 +203,21 @@ namespace XGearCC
 		constexpr float FlyLowRM = 85.f, FlyLowBlendM = 12.f, FlyLowHeightM = 4.f;   // コアから 85 m の内 = 床 + 4 m・85 → 97 m の間で 12 m へなめらかに
 		constexpr float FlyRingInM = 30.5f, FlyRingOutM = 41.5f, FlyRingHalfDeg = 12.f;   // 結晶の輪の帯: 入口 4 つ（盤面の 0・90・180・270°）の ±12° の外では、飛んでいる機体は帯に入れない
 		constexpr float FlyAutoGiveUpSec = 3.f;                        // 自動の降下が着かない時に諦める秒（前 8）
+		// 🔴 docs/78 §5z-17（Ric 2026-12-08・ビット 128 = 実走の判定の直し）
+		// 加速パネル v2: 速さの頭打ち × 2.0（上書き PanelK）・コアの内部にも置ける・運動の刻みの中で決める（手元の先読み）
+		constexpr float PanelK2 = 2.0f;
+		constexpr float PanelArmSec = 0.30f;                           // 置いてからこの秒の後に踏める（配られた区画が手元に届くまでの間 = 両側で同じ刻みから効く）
+		constexpr float PanelOwnHoldSec = 0.50f;                       // 置いた本人だけ: この秒の間は「自分で置いた所」を仮のパネルとして踏む（上の待ちを埋める）
+		// 衛星攻撃 v2（xgear.CCTuneB のビット 1）: 予告 2.0 秒・r 6 m・16 発（終盤 20）・0.15 秒おき。対象ごとに 今の位置 → 先回り → 周りに散らす × 2 の順
+		constexpr int32 Barrage2N = 16, Barrage2EndN = 20;
+		constexpr float Barrage2GapSec = 0.15f, Barrage2WindupSec = 2.0f, Barrage2RM = 6.f;
+		constexpr float Barrage2LeadK = 0.9f, Barrage2LeadMaxM = 45.f;   // 先回り = 速度 × 予告の秒 × これ（この m まで）
+		constexpr float Barrage2ScMinM = 7.f, Barrage2ScMaxM = 16.f;     // 散らす輪の中心 = 対象から この間（乱数は使わない = 発の番号の黄金角）
+		constexpr float Barrage2MoveMps = 2.f;                          // これより遅い対象 = 止まっている（先回りの番も散らす）
+		// 巡回する分身（xgear.CCTuneB のビット 2）: 本体と別の向きへ自分で進む・壁と崖の前で向きを変える・見えている敵へ寄って撃つ
+		constexpr float PatrolOffDeg = 40.f, PatrolOffStepDeg = 16.f;  // 生まれた時の向き = 本体の向き ± (40° + 16° × (横の m − 3))
+		constexpr float PatrolProbeM = 9.f, PatrolProbeSec = 0.2f, PatrolTurnDeg = 55.f, PatrolSteerFullDeg = 35.f;
+		constexpr float PatrolNearK = 0.55f, PatrolOrbitDeg = 75.f;    // 的が射程 × これ より近い = 的の周りを回る
 	}
 	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）
 	inline const FWeapon& WeaponRow(int32 Role, int32 TuneBits)

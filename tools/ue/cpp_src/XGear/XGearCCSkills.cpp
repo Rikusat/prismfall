@@ -28,6 +28,7 @@ static bool XGearCCSkillHitMsg() { return GXGearCCSkillHitMsg != 0; }
 static bool XGearCCSeenMarkOn() { return GXGearCCSeenBits == 1; }   // 印のビット（1）を配るのは「両方」の時だけ
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
+#include "Engine/OverlapResult.h"   // 🔴 docs/78 §5z-17: 分身の生まれる場所の重なり
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -282,7 +283,8 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 	// ---- 🔴 docs/78 §5z-15: Q = 加速パネル（押した瞬間）----
-	if (bT32 && (Edge & 1) != 0) { TryPlacePanel(P, bCan); }
+	if (bT32 && (RTune & 128) != 0 && P->Move) { if (P->Move->PanStarts != K.PanStartsSeen) { K.PanStartsSeen = P->Move->PanStarts; TryPlacePanel(P, bCan); } K.PanelReadyAt = Now() + P->Move->PanCdT; }   /* 🔴 docs/78 §5z-17: 運動が刻みの中で受けた Q を区画にする・再使用の正 = 運動の状態 */
+	else if (bT32 && (Edge & 1) != 0) { TryPlacePanel(P, bCan); }
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
 }
@@ -543,7 +545,17 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	if (!W || !Of || !Of->Move) { return nullptr; }
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FVector Loc = Of->GetActorLocation() + Of->GetActorRightVector() * (SideM * 100.f);
+	FVector Loc = Of->GetActorLocation() + Of->GetActorRightVector() * (SideM * 100.f);
+	if ((RTune & 128) != 0 && !DecoySpotOk(Of, Loc))
+	{
+		// 🔴 docs/78 §5z-17: 生まれる場所を確かめる（前 = 本体の横 3 m に確かめなしで置く = 結晶の輪の中に生まれて上に押し出された）
+		const FVector Rt = Of->GetActorRightVector() * 100.f, Fw = Of->GetActorForwardVector() * 100.f, L0 = Of->GetActorLocation();
+		const FVector Cand[5] = { L0 + Rt * (SideM * 0.6f), L0 + Rt * SideM - Fw * 3.f, L0 + Rt * (SideM * 0.6f) - Fw * 3.f, L0 - Fw * 4.f, L0 - Fw * 1.5f };
+		bool bFound = false;
+		for (int32 c = 0; c < 5 && !bFound; ++c) { if (DecoySpotOk(Of, Cand[c])) { Loc = Cand[c]; bFound = true; } }
+		if (bFound) { ++TuneDecoySpotMoves; } else { Loc = L0; ++TuneDecoySpotFails; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身の生まれる場所を変えた（本体 %s の横 %.1f m は 床が違う・物に重なる・壁の向こう → %s）"), MatchT(), *Of->GetName(), SideM, bFound ? TEXT("別の候補") : TEXT("本体の位置"));
+	}
 	AXGearCCPawn* D = W->SpawnActor<AXGearCCPawn>(Of->GetClass(), Loc, Of->GetActorRotation(), SP);
 	if (!D) { return nullptr; }
 	// 🔴 敵のクライアントに届く欄は本体と同じ（チーム・ロール・機体の鍵・HP）。「分身である」はサーバーだけ
@@ -563,11 +575,14 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.MirageUntil = Of->Sk.MirageUntil;
 	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
 	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
+	if ((RTune & 128) != 0) { D->Sk.BreakBuffUntil = Of->Sk.BreakBuffUntil; if (D->Move && Of->Move) { D->Move->PanT = Of->Move->PanT; } }   // 🔴 docs/78 §5z-17: 構えのオーラ・パネルの加速の残り（運動の状態）も写す
 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	D->SetDrive(1.f, Steer, false, (RTune & 16) != 0 && Of->Move->bBoosting);   // 🔴 監査 2 破-2: 生まれた時から本体の点火を写す（最初の刻みで切れると、残量が線の下の時に点け直せない）
 	D->DecoySteer = Steer; D->DecoyAimYaw = float(Of->GetActorRotation().Yaw);   // 🔴 docs/78 §5z-15: 舵の偏り・狙いの始まり
+	D->DecoySide = (SideM >= 0.f) ? 1.f : -1.f;
+	D->DecoyHeading = FRotator::NormalizeAxis(float(Of->GetActorRotation().Yaw) + D->DecoySide * (Tune::PatrolOffDeg + Tune::PatrolOffStepDeg * FMath::Max(FMath::Abs(SideM) - 3.f, 0.f)));   // 🔴 docs/78 §5z-17: 巡回の向き = 本体と別の向き（外へ開く）
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
 	++DecoysMade;
@@ -680,8 +695,50 @@ void UXGearCCRules::LogDecoyRepSend(const TCHAR* Why)
 void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 {
 	if (!D || !Of || !D->Move || !Of->Move || D->bDead) { return; }
+	const bool bPatrol = (RTune & 128) != 0 && (XGearCCCfg::TuneB() & 2) != 0;
+	if (bPatrol)
+	{
+		// 🔴 docs/78 §5z-17（Ric「分身も動く・本体とは別の方向へ進み、近くの敵に自動で攻撃 = 巡回発見型」）: 自分で進む。的（自チームに見えている敵だけ）が在れば寄り、近ければ周りを回る。
+		//    的が無い時 = 進みたい向きへ進み、前に壁・崖・落とし口が在れば向きを変える。乱数は使わない
+		const FVector Dl = D->GetActorLocation();
+		float Want = D->DecoyHeading, ThrP = 1.f;
+		AXGearCCPawn* Tp = D->DecoyTarget.Get();
+		const bool bTg = Tp && !Tp->bDead && !Tp->IsActorBeingDestroyed();
+		if (bTg)
+		{
+			const FVector To = Tp->GetActorLocation() - Dl;
+			const float Br = FMath::RadiansToDegrees(FMath::Atan2(float(To.Y), float(To.X)));
+			const FWeapon& Wp = XGearCCCfg::WeaponOf(FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1), RTune);
+			if (float(To.Size2D()) > Wp.RangeM * 100.f * Tune::PatrolNearK) { Want = Br; }
+			else { Want = FRotator::NormalizeAxis(Br + D->DecoySide * Tune::PatrolOrbitDeg); ThrP = 0.7f; }
+			D->DecoyHeading = Want;   // 的を失ったら、その向きのまま巡回へ戻る
+		}
+		else
+		{
+			D->DecoyProbeT -= Dt;
+			if (D->DecoyProbeT <= 0.f)
+			{
+				D->DecoyProbeT = Tune::PatrolProbeSec;
+				if (DecoyPathBlocked(D, D->DecoyHeading))
+				{
+					D->DecoyHeading = FRotator::NormalizeAxis(D->DecoyHeading + D->DecoySide * Tune::PatrolTurnDeg);
+					++D->DecoyTurnN; ++TunePatrolTurns;
+					if ((D->DecoyTurnN % 4) == 3) { D->DecoySide = -D->DecoySide; }   // 同じ側へ 3 回 曲がっても塞がっている = 逆へ
+				}
+				else { D->DecoyTurnN = 0; }
+				Want = D->DecoyHeading;
+			}
+		}
+		const float Dy = FMath::FindDeltaAngleDegrees(float(D->GetActorRotation().Yaw), Want);
+		if (FMath::Abs(Dy) > 70.f) { ThrP = FMath::Min(ThrP, 0.45f); }
+		D->SetDrive(ThrP, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), false, false);
+		TunePatrolM += double(FMath::Abs(D->Move->FwdSpeedMps) * Dt);
+	}
+	else
+	{
 	const float Thr = (FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f);
-	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);   // 🔴 監査 1 破-3 (b): 鍵でなく、本体で効いている点火を写す（本体の計器が空なら分身も点火しない）
+	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);
+	}   // 🔴 監査 1 破-3 (b): 鍵でなく、本体で効いている点火を写す（本体の計器が空なら分身も点火しない）
 	const int32 WI = FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1);
 	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);
 	D->DecoyPickT -= Dt;
@@ -747,6 +804,56 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 		++CloneShots; ++TuneCloneAutoShots;
 	}
 	D->MultiFire(Od, Bd.Vector(), uint8(WI));
+}
+
+// 🔴 docs/78 §5z-17: 巡回する分身の前（PatrolProbeM）に、船体が当たる物・床の無い所・落とし口が在るか。船体そのものを掃く = 運動が止まる物と同じ物で止まる
+bool UXGearCCRules::DecoyPathBlocked(const AXGearCCPawn* D, float YawDeg) const
+{
+	UWorld* W = GetWorld();
+	if (!W || !D || !D->Hull) { return false; }
+	const FVector Dir = FRotator(0.f, YawDeg, 0.f).Vector();
+	const FVector A = D->GetActorLocation();
+	FComponentQueryParams Cq(SCENE_QUERY_STAT(XGearCCPatrolSweep), D);
+	TArray<FHitResult> Hits;
+	if (W->ComponentSweepMulti(Hits, D->Hull, A + FVector(0.f, 0.f, 10.f), A + FVector(0.f, 0.f, 10.f) + Dir * (Tune::PatrolProbeM * 100.f), FRotator(0.f, YawDeg, 0.f).Quaternion(), Cq))
+	{
+		for (const FHitResult& H : Hits) { if (H.bBlockingHit && FMath::Abs(H.ImpactNormal.Z) < 0.7f) { return true; } }
+	}
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCPatrolFloor), false, D);
+	FHitResult Hf;
+	const FVector F = A + Dir * (Tune::PatrolProbeM * 60.f);
+	if (!W->LineTraceSingleByObjectType(Hf, F + FVector(0.f, 0.f, 150.f), F - FVector(0.f, 0.f, 450.f), Obj, Q) || Hf.ImpactNormal.Z < 0.6f) { return true; }
+	if (XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(F), 1.f) >= 0 || XGearCCExt::InBridgeFall(FVector2D(F.X, F.Y), 300.f)) { return true; }
+	return false;
+}
+
+// 🔴 docs/78 §5z-17: 分身の生まれる場所 = 床が本体の床と同じ高さ（± 1.5 m）で平ら・船体が盤面の物に重ならない（機体どうしは数えない）・本体との間に壁が無い・落とし口の上でない
+bool UXGearCCRules::DecoySpotOk(const AXGearCCPawn* Of, const FVector& Loc) const
+{
+	UWorld* W = GetWorld();
+	if (!W || !Of) { return true; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCDecoySpot), false, Of);
+	FHitResult H0, H1;
+	const FVector L0 = Of->GetActorLocation();
+	if (!W->LineTraceSingleByObjectType(H0, L0 + FVector(0.f, 0.f, 50.f), L0 - FVector(0.f, 0.f, 600.f), Obj, Q)) { return true; }   // 本体の下に床が無い（落下中）= 確かめない
+	if (!W->LineTraceSingleByObjectType(H1, Loc + FVector(0.f, 0.f, 50.f), Loc - FVector(0.f, 0.f, 600.f), Obj, Q) || H1.ImpactNormal.Z < 0.7f) { return false; }
+	if (FMath::Abs(float(H1.ImpactPoint.Z - H0.ImpactPoint.Z)) > 150.f) { return false; }
+	if (Of->Hull)
+	{
+		TArray<FOverlapResult> Ov;
+		FComponentQueryParams Cq(SCENE_QUERY_STAT(XGearCCDecoySpotOv), Of);
+		if (W->ComponentOverlapMulti(Ov, Of->Hull, Loc, Of->Hull->GetComponentQuat(), Cq))
+		{
+			for (const FOverlapResult& O : Ov) { if (O.bBlockingHit && !Cast<AXGearCCPawn>(O.GetActor())) { return false; } }
+		}
+	}
+	if (W->LineTraceSingleByObjectType(H1, L0, Loc, Obj, Q)) { return false; }
+	if (XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(Loc), 1.f) >= 0) { return false; }
+	return true;
 }
 
 void UXGearCCRules::TickDecoys()
@@ -1006,22 +1113,25 @@ void UXGearCCRules::StartBarrage(AXGearCCPawn* P)
 	FBarrage B;
 	B.Owner = P;
 	B.Team = P->Team;
-	B.Left = FMath::Clamp(FMath::RoundToInt(bEnd ? XGearCCCfg::AltP(TEXT("BarrageEndN"), float(Tune::BarrageEndN)) : XGearCCCfg::AltP(TEXT("BarrageN"), float(Tune::BarrageN))), 1, 24);
+	const bool bV2 = (RTune & 128) != 0 && (XGearCCCfg::TuneB() & 1) != 0;   // 🔴 docs/78 §5z-17: 衛星攻撃 v2（予告 2 秒・散らす・数を多く）
+	B.Left = FMath::Clamp(FMath::RoundToInt(bEnd ? XGearCCCfg::AltP(TEXT("BarrageEndN"), float(bV2 ? Tune::Barrage2EndN : Tune::BarrageEndN)) : XGearCCCfg::AltP(TEXT("BarrageN"), float(bV2 ? Tune::Barrage2N : Tune::BarrageN))), 1, 24);
 	B.NextT = Now();
 	for (AXGearCCPawn* C : Tg) { B.LastPos.Add(C->GetActorLocation()); }
 	Barrages.Add(B);
 	++TuneBarrageCasts;
 	P->NetSkill.UseF += 1;
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 衛星攻撃 %s（対象 %d 機・%d 発・予告 %.1f 秒・間 %.1f 秒%s）"), T, *P->GetName(), Tg.Num(), B.Left,
-	       XGearCCCfg::AltP(TEXT("BarrageWindupSec"), Tune::BarrageWindupSec), XGearCCCfg::AltP(TEXT("BarrageGapSec"), Tune::BarrageGapSec), bEnd ? TEXT("・終盤") : TEXT(""));
+	       XGearCCCfg::AltP(TEXT("BarrageWindupSec"), bV2 ? Tune::Barrage2WindupSec : Tune::BarrageWindupSec), XGearCCCfg::AltP(TEXT("BarrageGapSec"), bV2 ? Tune::Barrage2GapSec : Tune::BarrageGapSec), bEnd ? TEXT("・終盤") : TEXT(""));
 }
 
 // 予告を 0.3 秒おきに 1 つずつ。同じ対象への偶数番（1・3・…発目）= その瞬間の位置 / 奇数番 = 進む向きへ先回り。対象が居なくなったら残りは最後に分かっていた位置へ
 void UXGearCCRules::TickBarrages()
 {
 	if (Barrages.Num() == 0 || !GS) { return; }
-	const float Gap = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageGapSec"), Tune::BarrageGapSec), 0.05f), Wind = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageWindupSec"), Tune::BarrageWindupSec), 0.2f);
-	const float Rm = XGearCCCfg::AltP(TEXT("BarrageRM"), Tune::BarrageRM), Lead = XGearCCCfg::AltP(TEXT("BarrageLeadSec"), Tune::BarrageLeadSec);
+	const bool bV2 = (RTune & 128) != 0 && (XGearCCCfg::TuneB() & 1) != 0;   // 🔴 docs/78 §5z-17
+	const float Gap = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageGapSec"), bV2 ? Tune::Barrage2GapSec : Tune::BarrageGapSec), 0.05f), Wind = FMath::Max(XGearCCCfg::AltP(TEXT("BarrageWindupSec"), bV2 ? Tune::Barrage2WindupSec : Tune::BarrageWindupSec), 0.2f);
+	const float Rm = XGearCCCfg::AltP(TEXT("BarrageRM"), bV2 ? Tune::Barrage2RM : Tune::BarrageRM), Lead = XGearCCCfg::AltP(TEXT("BarrageLeadSec"), Tune::BarrageLeadSec);
+	const float LeadK2 = XGearCCCfg::AltP(TEXT("BarrageLeadK"), Tune::Barrage2LeadK), ScMin = XGearCCCfg::AltP(TEXT("BarrageScMinM"), Tune::Barrage2ScMinM), ScMax = XGearCCCfg::AltP(TEXT("BarrageScMaxM"), Tune::Barrage2ScMaxM);
 	FCollisionObjectQueryParams Obj;
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCBarrageFloor), false);
@@ -1041,7 +1151,24 @@ void UXGearCCRules::TickBarrages()
 				int32& Cn = B.PerTarget.FindOrAdd(T->GetUniqueID());
 				Base = T->GetActorLocation();
 				At = Base;
-				if ((Cn % 2) == 1 && T->Move) { At += FVector(T->Move->Velocity.X, T->Move->Velocity.Y, 0.f) * Lead; How = TEXT("先回り"); }
+				if (bV2)
+				{
+					// 🔴 docs/78 §5z-17: 対象ごとに 今の位置 → 先回り（速度 × 予告の秒）→ 周りに散らす × 2 の順。止まっている対象 = 先回りの番も散らす。乱数は使わない（発の番号の黄金角）
+					const FVector V2 = T->Move ? FVector(T->Move->Velocity.X, T->Move->Velocity.Y, 0.f) : FVector::ZeroVector;
+					const bool bMoving = V2.SizeSquared() > FMath::Square(Tune::Barrage2MoveMps * 100.f);
+					const int32 Ph = Cn % 4;
+					FVector Ld = V2 * (Wind * LeadK2);
+					if (Ld.SizeSquared() > FMath::Square(Tune::Barrage2LeadMaxM * 100.f)) { Ld = Ld.GetSafeNormal() * (Tune::Barrage2LeadMaxM * 100.f); }
+					if (Ph == 1 && bMoving) { At += Ld; How = TEXT("先回り"); ++TuneBarrageLead; }
+					else if (Ph >= 1)
+					{
+						const float An = FMath::DegreesToRadians(137.5f * float(B.Fired) + 53.f * float(T->GetUniqueID() % 7));
+						const float Rr = (ScMin + (ScMax - ScMin) * FMath::Frac(0.618034f * float(B.Fired + 1))) * 100.f;
+						At += (bMoving ? Ld * 0.5f : FVector::ZeroVector) + FVector(FMath::Cos(An) * Rr, FMath::Sin(An) * Rr, 0.f);
+						How = TEXT("散らす"); ++TuneBarrageScatter;
+					}
+				}
+				else if ((Cn % 2) == 1 && T->Move) { At += FVector(T->Move->Velocity.X, T->Move->Velocity.Y, 0.f) * Lead; How = TEXT("先回り"); }
 				++Cn;
 				B.LastPos.Reset();
 				for (AXGearCCPawn* C : Tg) { B.LastPos.Add(C->GetActorLocation()); }
@@ -1090,7 +1217,7 @@ void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float
 	Fd.EndTime = Now() + LifeSec;
 	Fd.Kind = 7;
 	Fd.Team = int8(Team);
-	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK) * 100.f), 1, 250));
+	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), ((RTune & 128) != 0) ? Tune::PanelK2 : Tune::PanelK) * 100.f), 1, 250));
 	Fd.FoePct = 100;
 	GS->Fields.Add(Fd);
 	GS->ForceNetUpdate();
@@ -1103,12 +1230,17 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 {
 	FXGearCCSkillState& K = P->Sk;
 	const float T = MatchT();
-	if (!bCan || !P->Move || !GS) { return; }
-	if (Now() < K.PanelReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PanelReadyAt - Now()); return; }
-	const FVector L = P->GetActorLocation();
+	if (!P->Move || !GS) { return; }
+	const bool bV2 = (RTune & 128) != 0;   // 🔴 docs/78 §5z-17: 運動が刻みの中で受けた（再使用・地上・動ける は運動が見た）・コアの内部にも置ける・置く所 = 押した刻みの位置
+	auto Cancel = [&]() { if (bV2) { P->Move->PanT = 0.f; P->Move->PanOwnT = 0.f; P->Move->PanCdT = 0.f; ++TunePanelCancels; } };   // 規則が退けた = 手元の予測を正解で取り消す
+	if (!bCan) { Cancel(); return; }
+	if (!bV2 && Now() < K.PanelReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PanelReadyAt - Now()); return; }
+	const FVector L = bV2 ? FVector(P->Move->PanOwnX, P->Move->PanOwnY, P->GetActorLocation().Z) : P->GetActorLocation();
+	const float PlYaw = bV2 ? P->Move->PanOwnYaw : float(P->GetActorRotation().Yaw);
 	const TCHAR* Why = nullptr;
-	if (P->Move->bDropping || P->Move->bFlying) { Why = TEXT("落下中・飛行中"); }
-	else if (P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
+	if (!bV2 && (P->Move->bDropping || P->Move->bFlying)) { Why = TEXT("落下中・飛行中"); }
+	else if (!bV2 && P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
+	else if (bV2 && XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { Why = TEXT("落とし口の上"); }
 	else if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { Why = TEXT("可動橋・橋の倒れる先"); }
 	else
 	{
@@ -1121,6 +1253,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	{
 		++TunePanelRejects;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 置けない（%s）"), T, *P->GetName(), Why);
+		Cancel();
 		return;
 	}
 	// チームで 3 枚まで = いちばん古い 1 枚が消える
@@ -1139,18 +1272,18 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 		RemoveField(Oldest);
 		++TunePanelDrops;
 	}
-	AddPanel(P->Team, L, float(P->GetActorRotation().Yaw), Tune::PanelLifeSec, P);
-	K.PanelReadyAt = Now() + XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec);
+	AddPanel(P->Team, L, PlYaw, Tune::PanelLifeSec, P);
+	K.PanelReadyAt = Now() + (bV2 ? P->Move->PanCdT : XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec));
 	++TunePanelsMade;
 	P->NetSkill.UseQ += 1;
 	const FVector2D Mp = P->MapXY();
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, float(P->GetActorRotation().Yaw), Tune::PanelLenM, Tune::PanelHalfWM * 2.f, FMath::Min(N + 1, Tune::PanelMax));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, PlYaw, Tune::PanelLenM, Tune::PanelHalfWM * 2.f, FMath::Min(N + 1, Tune::PanelMax));
 }
 
 // 🔴 docs/78 §5z-15: 加速パネルを踏んだ味方（どの役も・分身も = 分身だけ加速しないと見分けが付く）。敵には何も起きない。飛んでいる・落ちている機体は踏めない
 void UXGearCCRules::TickPanels()
 {
-	if ((RTune & 32) == 0 || !GS) { return; }
+	if ((RTune & 32) == 0 || (RTune & 128) != 0 || !GS) { return; }   // 🔴 docs/78 §5z-17: ビット 128 = 運動が刻みの中で決める（ここは段 1 の形）
 	bool bAny = false;
 	for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7) { bAny = true; break; } }
 	if (!bAny) { return; }
@@ -1193,6 +1326,8 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 実走の判定の直し（ビット 128 = %d・切り分け %d）｜ 加速パネル v2 規則が退けて取り消した %d ｜ 衛星攻撃 v2 先回り %d・散らした %d ｜ 巡回する分身 進んだ %.0f m・向きを変えた %d 回 ｜ 分身の生まれる場所 変えた %d・見つからず本体の位置 %d"),
+	       Why, (RTune & 128) ? 1 : 0, XGearCCCfg::TuneB(), TunePanelCancels, TuneBarrageLead, TuneBarrageScatter, TunePatrolM, TunePatrolTurns, TuneDecoySpotMoves, TuneDecoySpotFails);
 	{
 		// 飛行の証人（全機の和）: 飛び始めた・降りた・自動の着地をやめた・引っ掛かりから戻した・輪の帯で止めた刻み
 		int32 Fs = 0, Fl = 0, Fg = 0, Fu = 0, Fr = 0;
@@ -1496,7 +1631,7 @@ void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 	P->AltBits = 0;   // 🔴 §5t
 	P->BeamAlly = nullptr;
 	P->BeamFoe = nullptr;
-	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; P->Move->bSilence = false; P->Move->ExtT = 0.f; P->Move->DashT = 0.f; }
+	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; P->Move->bSilence = false; P->Move->ExtT = 0.f; P->Move->DashT = 0.f; P->Move->PanT = 0.f; P->Move->PanOwnT = 0.f; P->Sk.PanStartsSeen = P->Move->PanStarts; }   /* 🔴 docs/78 §5z-17: 加速の残りは消す・再使用（運動の状態）は持ち越す */
 }
 
 void UXGearCCRules::ClearSkillView()
@@ -2182,10 +2317,11 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? ((K.MirageK > 0.f) ? K.MirageK : Skill::MirageSpeedK) : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
-		if (Now() < K.PanelUntil) { P->Move->SpeedK = float(FMath::RoundToInt(FMath::Min(P->Move->SpeedK * PanelKNow, 2.55f) * 100.f)) / 100.f; }   // 🔴 docs/78 §5z-15: 加速パネル（枝で掛ける = 前の式は変えない）
+		if ((RTune & 128) == 0 && Now() < K.PanelUntil) { P->Move->SpeedK = float(FMath::RoundToInt(FMath::Min(P->Move->SpeedK * PanelKNow, 2.55f) * 100.f)) / 100.f; }   // 🔴 docs/78 §5z-15: 加速パネル（枝で掛ける = 前の式は変えない）
 		K.bDmgBuff = K.bDmgBuffTick;
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
-		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);
+		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0)
+			| (((RTune & 128) != 0 && Now() < K.BreakBuffUntil && !P->bDead) ? 16 : 0) | (((RTune & 128) != 0 && P->Move->PanT > 0.f && !P->bDead) ? 32 : 0);   /* 🔴 docs/78 §5z-17: 16 = アーマーブレイクの構え（使った本人のオーラ）/ 32 = 加速パネルの加速中（見えだけ）*/
 		P->BeamAlly = K.BeamAlly.Get();
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));

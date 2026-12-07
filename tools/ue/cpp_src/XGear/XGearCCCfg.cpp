@@ -512,9 +512,13 @@ static FAutoConsoleVariableRef CVarXGearCC5t(TEXT("xgear.CC5t"), GXGearCC5t,
 	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う / 16 = 進む壁が自陣の拠点の区画の中の機体も押す（既定 切 = 拠点は守られる・監査 β §5t 判-3 の CC の推し）。32 = 姿を消したジャマーが E（ジャミングパルス）を使うと右クリックの透明が解ける（docs/78 §5z-4 ③・ミラージュの透明は解けない・bot は逃げの透明の間 E を控える）。既定 47・15 = §5z-4 ③ の前（同じ種の試合が z_det_g と同じ）・0 = b272 の振る舞い（z_det_h と同じ）"));
 // 🔴 docs/78 §5z-15・§5z-16（Ric 2026-12-07）: 機体とスキルの調整の口（サーバー）。0 = 今の仕様（同じ種の試合が前の基準と文字まで同じ）
 //    1 ディフェンダーの重散弾 / 2 アサルトの威力 / 4 低空飛行と着地 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot が使う
-static int32 GXGearCCTune = 127;   // 🔴 段 1a: 1 重散弾 + 2 アサルトの威力 / 段 1b: 32 サポートの付け替えと加速パネル / 段 1c: 8 衛星攻撃 / 段 1d: 16 ジャマーの分身 / 段 1e: 4 低空飛行と着地 / 64 bot が使う（段 1 の閉じ = 全部入）
+static int32 GXGearCCTune = 255;   /* 🔴 docs/78 §5z-17: 128 = 実走の判定の直し（加速パネル v2・衛星攻撃 v2・巡回する分身）。127 = 段 1 の形 */   // 🔴 段 1a: 1 重散弾 + 2 アサルトの威力 / 段 1b: 32 サポートの付け替えと加速パネル / 段 1c: 8 衛星攻撃 / 段 1d: 16 ジャマーの分身 / 段 1e: 4 低空飛行と着地 / 64 bot が使う（段 1 の閉じ = 全部入）
 static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTune,
 	TEXT("CC docs/78 §5z-15: 機体とスキルの調整（サーバー・ビットの和）。1 = ディフェンダーの主射撃を重散弾に / 2 = アサルトの主射撃の威力 35 → 32 / 4 = オペレーターの低空飛行と着地の直し / 8 = オペレーターの奥の手 = 衛星攻撃 / 16 = ジャマーの分身（真似る・自律で撃つ）と奥の手の間の主射撃の止め / 32 = サポートの鍵の付け替えと加速パネル / 64 = bot が新しい仕組みを使う。0 = 前の仕様"));
+// 🔴 docs/78 §5z-17: 実走の判定の直しの中の切り分け（サーバーだけ・xgear.CCTune のビット 128 が入の時だけ効く）。1 = 衛星攻撃 v2 / 2 = 巡回する分身
+static int32 GXGearCCTuneB = 3;
+static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCTuneB,
+	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身。既定 3"), ECVF_Cheat);
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
@@ -524,6 +528,7 @@ static FString GAltPSrc;
 static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
+int32 TuneB() { return GXGearCCTuneB; }
 float AltP(const TCHAR* Key, float Def)
 {
 	if (GAltPSrc != GXGearCC5tP)

@@ -1942,6 +1942,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.DashT = NetOwn.DashT; NetState.DashCdT = NetOwn.DashCdT; NetState.DashDirX = NetOwn.DashDirX; NetState.DashDirY = NetOwn.DashDirY;
 	NetState.ClkStep = NetOwn.ClkStep;   // 🔴 監査 β §5t 破-1
 	NetState.OwnStopClk = NetOwn.OwnStopClk; NetState.OwnStopT0 = NetOwn.OwnStopT0;   // 🔴 監査 β §5t 破-A
+	NetState.PanT = NetOwn.PanT; NetState.PanCdT = NetOwn.PanCdT; NetState.PanOwnT = NetOwn.PanOwnT;   // 🔴 docs/78 §5z-17
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -2286,6 +2287,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.Serial = Move->PlaceSerial;
 		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
 		NetState.OwnStopClk = Move->OwnStopClk; NetState.OwnStopT0 = Move->OwnStopT0;   // 🔴 監査 β §5t 破-A
+		NetState.PanT = Move->PanT; NetState.PanCdT = Move->PanCdT; NetState.PanOwnT = Move->PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル（持ち主だけ）
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
 		if (NetPoseWait >= 1.f / 30.f - 1e-4f)
@@ -2302,6 +2304,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.DashT = NetState.DashT; NetOwn.DashCdT = NetState.DashCdT; NetOwn.DashDirX = NetState.DashDirX; NetOwn.DashDirY = NetState.DashDirY;
 		NetOwn.ClkStep = NetState.ClkStep;
 		NetOwn.OwnStopClk = NetState.OwnStopClk; NetOwn.OwnStopT0 = NetState.OwnStopT0;
+		NetOwn.PanT = NetState.PanT; NetOwn.PanCdT = NetState.PanCdT; NetOwn.PanOwnT = NetState.PanOwnT;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -2670,6 +2673,22 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	{
 		Move->NRoad = 0;
 		Move->NWave = 0;
+		// 🔴 docs/78 §5z-17（ビット 128）: 加速パネル（区画の種類 7・味方の物）を運動へ入れる = 刻みの中で両側が同じ判定をする。数は機体が入れる（運動は cvar を読まない）
+		{
+			const int32 TbP = XGearCCCfg::TuneOf(GetWorld());
+			Move->bPanTune = (TbP & 128) != 0 && (TbP & 32) != 0;
+			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f);
+			Move->NPan = 0;
+			if (Move->bPanTune)
+			{
+				Move->PanKIn = XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK2);
+				Move->PanSecIn = XGearCCCfg::AltP(TEXT("PanelSec"), Tune::PanelSec);
+				Move->PanKickCms = XGearCCCfg::AltP(TEXT("PanelKickMps"), Tune::PanelKickMps) * 100.f; Move->PanKickS = Tune::PanelKickSec;
+				Move->PanCdIn = XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec);
+				Move->PanArmS = Tune::PanelArmSec; Move->PanOwnHoldS = Tune::PanelOwnHoldSec; Move->PanTopCm = Tune::PanelTopM * 100.f;
+				Move->PanOwnHalfLenCm = Tune::PanelLenM * 50.f; Move->PanOwnHalfWCm = Tune::PanelHalfWM * 100.f;
+			}
+		}
 		const AXGearCCGameState* GSr = AXGearCCGameState::Get(GetWorld());
 		Move->ClkNowS = GSr ? GSr->Now() + NetLeadSec() : -1.f;   // 🔴 監査 β §5t 破-1: 刻みの時計の手掛かり（サーバー = 合わせ直しの基準 / 自機 = 正解が来る前の最初の値）
 		if (GSr && !bDead)
@@ -2691,6 +2710,22 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->RoadK[i] = K;
 				Move->RoadStartS[i] = Fd.StartTime;
 				Move->RoadEndS[i] = Fd.EndTime;
+			}
+			if (Move->bPanTune)
+			{
+				for (const FXGearCCField& Fd : GSr->Fields)
+				{
+					if (Fd.Kind != 7 || int32(Fd.Team) != Team || Move->NPan >= 4) { continue; }
+					const float Yr = FMath::DegreesToRadians(Fd.Yaw);
+					const int32 i = Move->NPan++;
+					Move->PanCm[i] = FVector2D(Fd.Pos.X, Fd.Pos.Y);
+					Move->PanDirW[i] = FVector2D(FMath::Cos(Yr), FMath::Sin(Yr));
+					Move->PanHalfLenCm[i] = Fd.Len * 50.f;
+					Move->PanHalfWCm[i] = Fd.R * 100.f;
+					Move->PanZCm[i] = float(Fd.Pos.Z);
+					Move->PanStartS[i] = Fd.StartTime;
+					if (i == 0) { Move->PanKIn = float(Fd.AllyPct) / 100.f; }   // 配られた倍率（サーバーの上書きが手元へ届く道）
+				}
 			}
 			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。
 			//    判定は運動の刻みの中（WavePush = 位置で毎刻み）。前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
