@@ -1207,11 +1207,11 @@ bool UXGearCCRules::TickTestTune()
 		if (TestStep == 0 && T >= 3.f)
 		{
 			++TestStep;
-			J->PlaceAt(FVector2D(95.f, 0.f), 0.f); E1->PlaceAt(FVector2D(116.f, 0.f), 180.f);
+			J->PlaceAt(FVector2D(125.f, 0.f), 0.f); E1->PlaceAt(FVector2D(146.f, 0.f), 180.f);
 			J->SetDrive(0.f, 0.f, true);
 			J->Sk.CloneReadyAt = 0.f; PressQ = T + 1.0f;   // 1 秒待つ = 相手が「見えている敵」の器に入る（0.25 秒ごと）
 			Hp0 = E1->HP; Auto0 = TuneCloneAutoShots;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32: 置いた（ジャマー %s 盤面 95, 0・相手 %s〔役 %d〕21 m 先）・ビット %d"), T, *J->GetName(), *E1->GetName(), E1->RoleIdx, RTune);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32: 置いた（ジャマー %s 盤面 125, 0・相手 %s〔役 %d〕21 m 先）・ビット %d"), T, *J->GetName(), *E1->GetName(), E1->RoleIdx, RTune);
 		}
 		else if (TestStep == 1)
 		{
@@ -1225,13 +1225,13 @@ bool UXGearCCRules::TickTestTune()
 			++TestStep;
 			const int64 dA = TuneCloneAutoShots - Auto0;
 			const bool b = dA > 0 && (Hp0 - E1->HP) > 0.f && VDecoyRun > 4.f && VDecoyStop >= 0.f && VDecoyStop < 3.f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ① Q の分身（本体は撃っていない）: 自律で撃った %lld 粒・相手が受けた %.0f ｜ 真似る: 本体が進む間の分身の速さ %.1f m/s・本体が止まった後 %.1f m/s（−1 = 分身がもう居ない）%s"), T, dA, Hp0 - E1->HP, VDecoyRun, VDecoyStop, Ok(b));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ① Q の分身（本体は撃っていない）: 自律で撃った %lld 粒・相手が受けた %.0f ｜ 真似る: 本体が進む間の分身の速さ %.1f m/s・本体が止まった後 %.1f m/s（−1 = 分身がもう居ない）%s ｜ 計器: 自チームに見えている敵 %d・分身が的を持った %d 回"), T, dA, Hp0 - E1->HP, VDecoyRun, VDecoyStop, Ok(b), TeamSt[FMath::Clamp(J->Team, 0, 1)].IsValid() ? TeamSt[FMath::Clamp(J->Team, 0, 1)]->Spotted.Num() : -1, TuneCloneTargets);
 		}
 		else if (TestStep == 3 && T >= 14.5f)
 		{
 			// Q の分身（6 秒）が消えた後に奥の手
 			++TestStep;
-			J->PlaceAt(FVector2D(95.f, 0.f), 0.f); J->SetDrive(0.f, 0.f, true);
+			J->PlaceAt(FVector2D(125.f, 0.f), 0.f); J->SetDrive(0.f, 0.f, true);
 			J->Sk.Ult = 100.f; PressF = T + 0.3f;
 			Hp0 = E1->HP; Auto0 = TuneCloneAutoShots; NoFire0 = TuneMirageNoFireTicks; Mir0 = MirageCasts;
 		}
@@ -1252,7 +1252,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 6 && T >= 23.0f)
 		{
 			++TestStep;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ③ 奥の手が終わった後（射撃は押したまま）: 本体が撃った %d（1 = 撃てる）・透明 %d %s"), T, (J->LastFireT > LastFire0) ? 1 : 0, int32(J->AltBits & 1), Ok(J->LastFireT > LastFire0 && (J->AltBits & 1) == 0));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ③ 奥の手が終わった後（射撃は押したまま）: 本体が撃った %d（1 = 撃てる）・透明 %d %s ｜ 計器: 射撃の入力 %d・麻痺 %d・動けない %d・撃つ間隔の溜まり %.2f・拠点の中 %d"), T, (J->LastFireT > LastFire0) ? 1 : 0, int32(J->AltBits & 1), Ok(J->LastFireT > LastFire0 && (J->AltBits & 1) == 0), J->Move->bFire ? 1 : 0, J->Move->bStun ? 1 : 0, J->Move->bFrozen ? 1 : 0, J->FireCredit, J->InOwnBaseZone() ? 1 : 0);
 		}
 		return true;
 	}
