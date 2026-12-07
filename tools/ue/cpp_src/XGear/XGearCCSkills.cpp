@@ -1149,6 +1149,7 @@ void UXGearCCRules::TickBarrages()
 			TArray<AXGearCCPawn*> Tg;
 			if (Ow) { BarrageTargets(Ow, Tg); }
 			FVector At = FVector::ZeroVector, Base = FVector::ZeroVector;
+			FVector ScC = FVector::ZeroVector; float ScAn = 0.f, ScR = 0.f; bool bScat = false;   // 🔴 docs/78 §5z-17: 散らす点（床が無ければ角と半径を変えて探す）
 			const TCHAR* How = TEXT("今の位置");
 			if (Tg.Num() > 0)
 			{
@@ -1169,7 +1170,8 @@ void UXGearCCRules::TickBarrages()
 					{
 						const float An = FMath::DegreesToRadians(137.5f * float(B.Fired) + 53.f * float(T->GetUniqueID() % 7));
 						const float Rr = (ScMin + (ScMax - ScMin) * FMath::Frac(0.618034f * float(B.Fired + 1))) * 100.f;
-						At += (bMoving ? Ld * 0.5f : FVector::ZeroVector) + FVector(FMath::Cos(An) * Rr, FMath::Sin(An) * Rr, 0.f);
+						ScC = At + (bMoving ? Ld * 0.5f : FVector::ZeroVector); ScAn = An; ScR = Rr; bScat = true;
+						At = ScC + FVector(FMath::Cos(An) * Rr, FMath::Sin(An) * Rr, 0.f);
 						How = TEXT("散らす"); ++TuneBarrageScatter;
 					}
 				}
@@ -1186,8 +1188,19 @@ void UXGearCCRules::TickBarrages()
 			if (GetWorld()->LineTraceSingleByObjectType(H, At + FVector(0.f, 0.f, 200.f), At - FVector(0.f, 0.f, 3000.f), Obj, Q) && H.ImpactNormal.Z >= 0.5f) { FloorZ = float(H.ImpactPoint.Z); }
 			else
 			{
+				bool bRe = false;
+				for (int32 r = 1; bScat && r <= 5 && !bRe; ++r)
+				{
+					const float An2 = ScAn + 2.39996f * float(r), R2 = ScR * (1.f - 0.12f * float(r));
+					const FVector C2 = ScC + FVector(FMath::Cos(An2) * R2, FMath::Sin(An2) * R2, 0.f);
+					if (GetWorld()->LineTraceSingleByObjectType(H, C2 + FVector(0.f, 0.f, 200.f), C2 - FVector(0.f, 0.f, 3000.f), Obj, Q) && H.ImpactNormal.Z >= 0.5f) { At = C2; FloorZ = float(H.ImpactPoint.Z); bRe = true; ++TuneBarrageScRetry; }
+				}
+				if (!bRe)
+				{
+				if (bScat) { ++TuneBarrageScFail; }
 				At = Base;
 				if (GetWorld()->LineTraceSingleByObjectType(H, At + FVector(0.f, 0.f, 200.f), At - FVector(0.f, 0.f, 3000.f), Obj, Q) && H.ImpactNormal.Z >= 0.5f) { FloorZ = float(H.ImpactPoint.Z); }
+				}
 			}
 			FXGearCCField Fd;
 			Fd.Pos = FVector(At.X, At.Y, FloorZ + 80.f);
@@ -1331,8 +1344,8 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 実走の判定の直し（ビット 128 = %d・切り分け %d）｜ 加速パネル v2 規則が退けて取り消した %d ｜ 衛星攻撃 v2 先回り %d・散らした %d ｜ 巡回する分身 進んだ %.0f m・向きを変えた %d 回 ｜ 分身の生まれる場所 変えた %d・見つからず本体の位置 %d"),
-	       Why, (RTune & 128) ? 1 : 0, XGearCCCfg::TuneB(), TunePanelCancels, TuneBarrageLead, TuneBarrageScatter, TunePatrolM, TunePatrolTurns, TuneDecoySpotMoves, TuneDecoySpotFails);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 実走の判定の直し（ビット 128 = %d・切り分け %d）｜ 加速パネル v2 規則が退けて取り消した %d ｜ 衛星攻撃 v2 先回り %d・散らした %d（床が無く探し直した %d・見つからず対象の位置へ %d）｜ 巡回する分身 進んだ %.0f m・向きを変えた %d 回 ｜ 分身の生まれる場所 変えた %d・見つからず本体の位置 %d"),
+	       Why, (RTune & 128) ? 1 : 0, XGearCCCfg::TuneB(), TunePanelCancels, TuneBarrageLead, TuneBarrageScatter, TuneBarrageScRetry, TuneBarrageScFail, TunePatrolM, TunePatrolTurns, TuneDecoySpotMoves, TuneDecoySpotFails);
 	{
 		// 飛行の証人（全機の和）: 飛び始めた・降りた・自動の着地をやめた・引っ掛かりから戻した・輪の帯で止めた刻み
 		int32 Fs = 0, Fl = 0, Fg = 0, Fu = 0, Fr = 0;

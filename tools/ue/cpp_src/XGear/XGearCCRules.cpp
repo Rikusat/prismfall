@@ -1631,7 +1631,7 @@ bool UXGearCCRules::TickTestTune()
 		{
 			S->SetDrive(1.f, 0.f, false);
 			VMax = FMath::Max(VMax, S->Move->FwdSpeedMps);
-			if (T >= 7.3f)
+			if (T >= 8.4f)
 			{
 				++TestStep;
 				const bool b = VMax >= VBase * (S->Move->PanKIn - 0.25f) && S->Move->PanT <= 0.f;
@@ -1644,7 +1644,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 3)
 		{
 			S->SetDrive(0.f, 0.f, true); Al->SetDrive(1.f, 0.f, false);
-			if (T >= 10.0f)
+			if (T >= 11.1f)
 			{
 				++TestStep;
 				const bool b = Al->Move->PanEnters == En0 + 1;
@@ -1656,7 +1656,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 4)
 		{
 			S->SetDrive(0.f, 0.f, true); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(1.f, 0.f, false);
-			if (T >= 12.7f)
+			if (T >= 13.8f)
 			{
 				++TestStep;
 				const bool b = Fo->Move->PanEnters == En0 && Fo->Move->PanT <= 0.f && (Fo->StatusBits & 32) == 0;
@@ -1672,7 +1672,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 5)
 		{
 			S->SetDrive(0.f, 0.f, true); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
-			if (T >= 14.5f)
+			if (T >= 15.6f)
 			{
 				++TestStep;
 				const bool b = S->Move->PanStarts == St0 + 1 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0 && S->Move->PanT <= 0.f && S->Move->PanCdT <= 0.f;
@@ -1698,18 +1698,21 @@ bool UXGearCCRules::TickTestTune()
 		O->Move->bSkillF = (PressAt >= 0.f && T >= PressAt && T < PressAt + 0.15f);
 		O->Move->bSkillQ = false; O->Move->bSkillE = false; O->Move->bSkillAlt = false;
 		O->SetDrive(0.f, 0.f, true); F1->SetDrive(0.f, 0.f, true);
-		F1->HP = FMath::Max(F1->HP, 300.f); F2->HP = FMath::Max(F2->HP, 300.f);
+		static float Last1 = 0.f, Last2 = 0.f, Acc1 = 0.f, Acc2 = 0.f; static int32 NHit1 = 0, NHit2 = 0;
+		if (TestStep == 1) { if (F1->HP < Last1 - 1.f) { Acc1 += Last1 - F1->HP; ++NHit1; } if (F2->HP < Last2 - 1.f) { Acc2 += Last2 - F2->HP; ++NHit2; } }
+		F1->HP = FMath::Max(F1->HP, 400.f); F2->HP = FMath::Max(F2->HP, 400.f);
+		Last1 = F1->HP; Last2 = F2->HP;
 		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
 		auto N4 = [&]() { int32 N = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 4) { ++N; } } return N; };
 		if (TestStep == 0 && T >= 3.f)
 		{
 			++TestStep;
-			O->PlaceAt(FVector2D(95.f, 0.f), 0.f); F1->PlaceAt(FVector2D(125.f, 0.f), 0.f); F2->PlaceAt(FVector2D(112.f, 0.f), 0.f);
+			O->PlaceAt(FVector2D(95.f, 0.f), 0.f); F1->PlaceAt(FVector2D(125.f, 0.f), 0.f); F2->PlaceAt(FVector2D(112.f, 4.5f), 0.f);
 			F2->SetDrive(0.f, 0.f, true);
 			O->Sk.Ult = 100.f;
 			MarkFor(O->Team, F1, 14.f, true); MarkFor(O->Team, F2, 14.f, true);
 			F1->HP = F1->MaxHP; F2->HP = F2->MaxHP; Hp1 = F1->HP; Hp2 = F2->HP; St0 = TuneBarrageStrikes; Hit0 = TuneBarrageHits; Ld0 = TuneBarrageLead; Sc0 = TuneBarrageScatter;
-			PressAt = T + 1.5f; CastT = -1.f; FirstHitT = -1.f; FirstRingT = -1.f; MaxLive = 0; RSeen = 0.f;
+			PressAt = T + 1.5f; CastT = -1.f; FirstHitT = -1.f; FirstRingT = -1.f; MaxLive = 0; RSeen = 0.f; Acc1 = 0.f; Acc2 = 0.f; NHit1 = 0; NHit2 = 0; Last1 = F1->HP; Last2 = F2->HP;
 			Bmin = FVector2D(1e9f, 1e9f); Bmax = FVector2D(-1e9f, -1e9f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 38: 置いた（オペレーター %s・相手 %s〔止まる・HP %.0f〕・%s〔4.5 秒から東へ走る・HP %.0f〕）・ビット %d・切り分け %d"), T, *O->GetName(), *F1->GetName(), Hp1, *F2->GetName(), Hp2, RTune, XGearCCCfg::TuneB());
 		}
@@ -1736,10 +1739,10 @@ bool UXGearCCRules::TickTestTune()
 				const int32 Ns = TuneBarrageStrikes - St0;
 				const bool bV2 = (RTune & 128) != 0 && (XGearCCCfg::TuneB() & 1) != 0;
 				const float Wait = FirstHitT - FirstRingT;
-				const bool b = TuneBarrageCasts == 1 && N4() == 0 && (bV2 ? (Ns == Tune::Barrage2N && Wait > 1.85f && Wait < 2.25f && (Hp1 - F1->HP) >= Tune::BarrageDamage * 2.f - 1.f && (Bmax - Bmin).GetMax() >= 20.f && TuneBarrageScatter > Sc0)
+				const bool b = TuneBarrageCasts == 1 && N4() == 0 && (bV2 ? (Ns == Tune::Barrage2N && Wait > 1.85f && Wait < 2.25f && NHit1 >= 2 && Acc1 >= Tune::BarrageDamage * 2.f - 1.f && (Bmax - Bmin).GetMax() >= 20.f && TuneBarrageScatter > Sc0)
 				                                                          : (Ns == Tune::BarrageN && Wait > 1.15f && Wait < 1.55f));
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 38 印を付けて F: 予告 %d 発（今の位置 %d・先回り %d・散らした %d）・輪の半径 %.1f m・同時に出ていた輪の最大 %d・輪の中心の広がり 東西 %.1f m × 南北 %.1f m ｜ 最初の輪 → 最初の着弾 %.2f 秒 ｜ 当たった +%d・続けざまで外した %d ｜ 止まっていた相手が受けた %.0f・走っていた相手が受けた %.0f（速さ %.1f m/s）・残っている予告 %d %s"), T,
-				       Ns, Ns - (TuneBarrageLead - Ld0) - (TuneBarrageScatter - Sc0), TuneBarrageLead - Ld0, TuneBarrageScatter - Sc0, RSeen, MaxLive, Bmax.X - Bmin.X, Bmax.Y - Bmin.Y, Wait, TuneBarrageHits - Hit0, TuneBarrageGapSkips, Hp1 - F1->HP, Hp2 - F2->HP, F2->Move->FwdSpeedMps, N4(), Ok(b));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 38 印を付けて F: 予告 %d 発（今の位置 %d・先回り %d・散らした %d）・輪の半径 %.1f m・同時に出ていた輪の最大 %d・輪の中心の広がり 東西 %.1f m × 南北 %.1f m ｜ 最初の輪 → 最初の着弾 %.2f 秒 ｜ 当たった +%d・続けざまで外した %d ｜ 止まっていた相手が受けた %.0f（%d 回）・走っていた相手が受けた %.0f（%d 回・速さ %.1f m/s）・残っている予告 %d %s"), T,
+				       Ns, Ns - (TuneBarrageLead - Ld0) - (TuneBarrageScatter - Sc0), TuneBarrageLead - Ld0, TuneBarrageScatter - Sc0, RSeen, MaxLive, Bmax.X - Bmin.X, Bmax.Y - Bmin.Y, Wait, TuneBarrageHits - Hit0, TuneBarrageGapSkips, Acc1, NHit1, Acc2, NHit2, F2->Move->FwdSpeedMps, N4(), Ok(b));
 			}
 		}
 		return true;

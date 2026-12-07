@@ -138,7 +138,7 @@ private:
 	bool DecoySpotOk(const AXGearCCPawn* Of, const FVector& Loc) const;  // 🔴 docs/78 §5z-17: 分身の生まれる場所（床が本体と同じ高さ・物に重ならない・本体との間に壁が無い）
 	void EndDecoysOf(const AXGearCCPawn* Of);   // 台本の口: この本体の分身を次の回りで片づける（分身の欄を書くのは XGearCCSkills.cpp だけ = 網の線 N-1）
 	int32 TunePatrolTurns = 0, TuneDecoySpotMoves = 0, TuneDecoySpotFails = 0, TunePanelCancels = 0; double TunePatrolM = 0.0;   // 計器: 巡回で向きを変えた・生まれる場所を変えた・見つからなかった・パネルを退けて取り消した・巡回で進んだ m
-	int32 TuneBarrageScatter = 0, TuneBarrageLead = 0;   // 計器: 衛星攻撃 v2 の散らした発・先回りの発
+	int32 TuneBarrageScatter = 0, TuneBarrageLead = 0, TuneBarrageScRetry = 0, TuneBarrageScFail = 0;   // 計器: 衛星攻撃 v2 の散らした発・先回りの発
 	int64 TuneCloneAutoShots = 0; int32 TuneCloneTargets = 0, TuneMirageNoFireTicks = 0, TuneMirageAltOnTicks = 0;   // + 監査 1: ミラージュの間に右クリックの透明が入っていた回り（0 であるべき）   // 計器: 自律で撃った粒・的を持った回数・奥の手の間に本体の射撃を止めた回り
 	int32 TuneBarrageCasts = 0, TuneBarrageNoTarget = 0, TuneBarrageStrikes = 0, TuneBarrageHits = 0, TuneBarrageGapSkips = 0, TuneBarrageLastPos = 0;   // 計器
 	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
