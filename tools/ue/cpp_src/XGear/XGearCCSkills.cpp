@@ -565,6 +565,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	D->SetDrive(1.f, Steer, false);
+	D->DecoySteer = Steer; D->DecoyAimYaw = float(Of->GetActorRotation().Yaw);   // 🔴 docs/78 §5z-15: 舵の偏り・狙いの始まり
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
 	++DecoysMade;
@@ -670,6 +671,82 @@ void UXGearCCRules::LogDecoyRepSend(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] 送る直前（毎回り）%s: 比べた回数 %d・名札の欄の違い = %s"), Why, DecoyRepSendN, Rows.IsEmpty() ? TEXT("—") : *Rows);
 }
 
+// 🔴 docs/78 §5z-15・§5z-16（ビット 16）: 分身の動きと射撃。全部サーバーの決め（配る物は前と同じ = 姿と「撃った」の出来事だけ = 敵から見て本物と同じ）
+//    動き = 本体の入力を写す（スロットル・ブレーキ・ブースト）+ 舵 = 本体の向きの変わる速さ + 分身ごとの偏り
+//    撃つ = 自チームに見えている敵（味方だけの器 Spotted = 地図に出ている敵と同じ）のうち、この分身から見通しが通り射程の内でいちばん近い機体を自分で狙う。
+//         🔴 見えていない敵は狙わない = 分身の向きで隠れた敵の位置を教えない。乱数は使わない（揺れ = 時刻と機体の番号の波）
+void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
+{
+	if (!D || !Of || !D->Move || !Of->Move || D->bDead) { return; }
+	const float Thr = (FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f);
+	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoost);
+	const int32 WI = FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1);
+	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);
+	D->DecoyPickT -= Dt;
+	if (D->DecoyPickT <= 0.f)
+	{
+		D->DecoyPickT = Tune::ClonePickSec;
+		AXGearCCPawn* Best = nullptr;
+		float BestD = W.RangeM * 100.f;
+		if (const AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(Of->Team, 0, 1)].Get())
+		{
+			for (const TObjectPtr<AXGearCCPawn>& Cp : Ts->Spotted)
+			{
+				AXGearCCPawn* C = Cp.Get();
+				if (!C || C->bDead || C->IsActorBeingDestroyed() || !CanHarm(Of, C)) { continue; }
+				const float Dd = float(FVector::Dist(EyeOf(C), EyeOf(D)));
+				if (Dd >= BestD || !HasLos(GetWorld(), D, C)) { continue; }
+				Best = C; BestD = Dd;
+			}
+		}
+		if (Best != D->DecoyTarget.Get()) { D->DecoyTarget = Best; D->DecoySeenT = 0.f; if (Best) { ++TuneCloneTargets; } }
+	}
+	AXGearCCPawn* Tg = D->DecoyTarget.Get();
+	if (!Tg || Tg->bDead || Tg->IsActorBeingDestroyed())
+	{
+		D->DecoyTarget = nullptr;
+		D->DecoyFireCredit = FMath::Min(D->DecoyFireCredit + Dt, W.Interval);
+		return;
+	}
+	D->DecoySeenT += Dt;
+	const FVector From = EyeOf(D);
+	const float Dist0 = float(FVector::Dist(EyeOf(Tg), From));
+	const FVector Vel = Tg->Move ? FVector(Tg->Move->Velocity) : FVector::ZeroVector;
+	const FVector Aim = EyeOf(Tg) + Vel * (Dist0 / FMath::Max(W.SpeedMps * 100.f, 1.f) * Tune::CloneLeadK);
+	FRotator Want = (Aim - From).Rotation();
+	const float Ph = Now() * 2.3f + float(D->GetUniqueID() % 97);
+	Want.Yaw += Tune::CloneAimNoiseDeg * FMath::Sin(Ph);
+	Want.Pitch += 0.5f * Tune::CloneAimNoiseDeg * FMath::Sin(Ph * 1.37f);
+	D->DecoyAimYaw = FMath::FixedTurn(D->DecoyAimYaw, float(Want.Yaw), Tune::CloneAimDps * Dt);
+	D->DecoyAimPitch = FMath::FInterpConstantTo(D->DecoyAimPitch, float(Want.Pitch), Dt, Tune::CloneAimDps);
+	const float Off = FMath::Abs(FRotator::NormalizeAxis(float(Want.Yaw) - D->DecoyAimYaw));
+	const float Tol = FMath::Max(2.5f, FMath::RadiansToDegrees(FMath::Atan(220.f / FMath::Max(Dist0, 1.f))) + Tune::CloneAimNoiseDeg);
+	const bool bCanFire = D->DecoySeenT >= Tune::CloneSeeSec && Off <= Tol && Dist0 <= W.RangeM * 100.f && !D->InOwnBaseZone();
+	D->DecoyFireCredit = bCanFire ? (D->DecoyFireCredit + Dt) : FMath::Min(D->DecoyFireCredit + Dt, W.Interval);
+	if (!bCanFire || D->DecoyFireCredit < W.Interval) { return; }
+	D->DecoyFireCredit -= W.Interval;
+	const FRotator Bd(D->DecoyAimPitch, D->DecoyAimYaw, 0.f);
+	const FVector Od = D->MuzzleWorld(Bd.Vector());
+	if (D->MuzzleBlocked(Od)) { return; }
+	const float K = D->bDecoyUlt ? XGearCCCfg::AltP(TEXT("CloneUltShotK"), Tune::CloneUltShotK) : XGearCCCfg::AltP(TEXT("CloneShotK"), Alt::CloneShotK);
+	D->LastFireT = Now();
+	for (int32 i = 0; i < W.Count; ++i)
+	{
+		FProj Pr;
+		Pr.Owner = Of;
+		Pr.Team = Of->Team;
+		Pr.Weapon = WI;
+		Pr.Pos = Od;
+		Pr.Dir = PelletDir(W, i, Bd);
+		Pr.Dir0 = Pr.Dir;
+		Pr.DmgK = K;
+		Pr.bNoRewind = true;
+		Projs.Add(Pr);
+		++CloneShots; ++TuneCloneAutoShots;
+	}
+	D->MultiFire(Od, Bd.Vector(), uint8(WI));
+}
+
 void UXGearCCRules::TickDecoys()
 {
 	for (int32 i = DecoyList.Num() - 1; i >= 0; --i)
@@ -688,6 +765,7 @@ void UXGearCCRules::TickDecoys()
 		else
 		{
 			if (!D->bDecoyRepChecked && Now() - D->DecoyBornAt >= 0.3f) { D->bDecoyRepChecked = true; CompareDecoyRep(D, Of); }
+			if ((RTune & 16) != 0) { DecoyAct(D, Of, GetWorld()->GetDeltaSeconds()); }   // 🔴 docs/78 §5z-15: 真似る・自律で撃つ
 		}   // 出て 0.3 秒後（姿の欄が埋まった後）に 1 回
 	}
 	// 味方に見える分身の一覧（味方だけに配る器）
@@ -781,7 +859,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 		{
 			const float Sg = (i % 2 == 0) ? 1.f : -1.f;
 			const float Rk = float(i / 2);
-			SpawnDecoy(P, Sg * Skill::CloneSteer * (0.20f + 0.35f * Rk), Sg * (3.f + 2.5f * Rk));   // 左右へ広がる扇（舵も外へ）
+			if (AXGearCCPawn* Du = SpawnDecoy(P, Sg * Skill::CloneSteer * (0.20f + 0.35f * Rk), Sg * (3.f + 2.5f * Rk))) { Du->bDecoyUlt = true; }   // 左右へ広がる扇（舵も外へ）
 		}
 		++MirageCasts;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（本体の分身 %d 体・%.1f 秒 透明・速さ × %.2f）"), T, *P->GetName(), Nc, Ms, K.MirageK);
@@ -1103,6 +1181,7 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks);
 }
 
 void UXGearCCRules::Log5t(const TCHAR* Why)

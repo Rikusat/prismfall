@@ -112,6 +112,11 @@ public:
 	bool bIsDecoy = false;
 	float DecoyEndTime = 0.f;
 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
+	// 🔴 docs/78 §5z-15（ビット 16）: 分身の動きと自律の射撃（サーバーだけ・配らない）
+	float DecoySteer = 0.f;                    // 生まれた時の舵の偏り（本体の舵に足す）
+	bool bDecoyUlt = false;                    // 奥の手の分身（弾 × 0.6）
+	TWeakObjectPtr<AXGearCCPawn> DecoyTarget;  // 今の的（自チームに見えている敵のうち、この分身から見通しが通るいちばん近い機体）
+	float DecoyPickT = 0.f, DecoyFireCredit = 0.f, DecoyAimYaw = 0.f, DecoyAimPitch = 0.f, DecoySeenT = 0.f;
 	float DecoyBornAt = 0.f;          // 出た時刻（サーバー）
 	bool bDecoyRepChecked = false;    // 敵に届く欄の比べを済ませた（[CC-DECOY-REP]・監査 段 4 波 4 B-1）
 	bool bLookLocalSeen = false;      // 灯を塗った時の「この機械で操っている」（変わったら塗り直す = 監査 段 4 波 4 B-1 (d)）

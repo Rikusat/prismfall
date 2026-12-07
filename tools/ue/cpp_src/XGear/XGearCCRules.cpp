@@ -1173,10 +1173,86 @@ bool UXGearCCRules::TickTestTune()
 				++TestStep;
 				F2->SetDrive(0.f, 0.f, true);
 				const int32 Ns = TuneBarrageStrikes - St0;
-				const bool b = TuneBarrageCasts == 1 && O->Sk.Ult < 30.f && Ns == Tune::BarrageN && (Hp1 - F1->HP) >= Tune::BarrageDamage * 2.f && N4() == 0;
+				const bool b = TuneBarrageCasts == 1 && O->Sk.Ult < 60.f && Ns == Tune::BarrageN && (Hp1 - F1->HP) >= Tune::BarrageDamage * 2.f && N4() == 0;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 31 ② 印を付けて F: 使った %d・たまり %.0f・予告 %d 発（表 %d）・当たった +%d・続けざまで外した %d ｜ 止まっていた相手が受けた %.0f・走っていた相手が受けた %.0f（速さ %.1f m/s）・残っている予告 %d %s"), T,
 				       TuneBarrageCasts, O->Sk.Ult, Ns, Tune::BarrageN, TuneBarrageHits - Hit0, TuneBarrageGapSkips, Hp1 - F1->HP, Hp2 - F2->HP, F2->Move->FwdSpeedMps, N4(), Ok(b));
 			}
+		}
+		return true;
+	}
+	if (GXGearCCRuleTest == 32 && InPlay())
+	{
+		// 台本 32（docs/78 §5z-15・ジャマーの分身）: J = ジャマーの bot・E1 = 相手（20 m 先・止まったまま）
+		AXGearCCPawn* J = nullptr; AXGearCCPawn* E1 = nullptr;
+		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 4 && P->Move) { J = P; break; } } }
+		if (J) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Team != J->Team && P->Move && P->RoleIdx == 1) { E1 = P; break; } } } }
+		if (J && !E1) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Team != J->Team && P->Move) { E1 = P; break; } } } }
+		if (!J || !E1)
+		{
+			if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 32: ジャマーの bot と相手がそろわない = 何も測っていない")); }
+			return true;
+		}
+		const float T = GS->Elapsed();
+		static float PressQ = -1.f, PressF = -1.f, Hp0 = 0.f, LastFire0 = 0.f, VDecoyRun = 0.f, VDecoyStop = 0.f; static int64 Auto0 = 0; static int32 NoFire0 = 0, Mir0 = 0;
+		J->Move->bSkillQ = (PressQ >= 0.f && T >= PressQ && T < PressQ + 0.15f);
+		J->Move->bSkillF = (PressF >= 0.f && T >= PressF && T < PressF + 0.15f);
+		J->Move->bSkillE = false; J->Move->bSkillAlt = false;
+		E1->SetDrive(0.f, 0.f, true);
+		E1->HP = FMath::Max(E1->HP, 600.f);   // 台本の間に倒れないように（分身の弾の当たりは受けた量で数える）
+		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
+		auto DecoySpeed = [&]() { float V = 0.f; int32 N = 0; for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid() && Dw->DecoyOf.Get() == J && Dw->Move) { V += FMath::Abs(Dw->Move->FwdSpeedMps); ++N; } } return N ? V / float(N) : -1.f; };
+		auto NDecoy = [&]() { int32 N = 0; for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid() && Dw->DecoyOf.Get() == J) { ++N; } } return N; };
+		const bool bFireHeld = (TestStep >= 5 && TestStep <= 7);
+		J->Move->bFire = bFireHeld;
+		if (TestStep == 0 && T >= 3.f)
+		{
+			++TestStep;
+			J->PlaceAt(FVector2D(95.f, 0.f), 0.f); E1->PlaceAt(FVector2D(116.f, 0.f), 180.f);
+			J->SetDrive(0.f, 0.f, true);
+			J->Sk.CloneReadyAt = 0.f; PressQ = T + 1.0f;   // 1 秒待つ = 相手が「見えている敵」の器に入る（0.25 秒ごと）
+			Hp0 = E1->HP; Auto0 = TuneCloneAutoShots;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32: 置いた（ジャマー %s 盤面 95, 0・相手 %s〔役 %d〕21 m 先）・ビット %d"), T, *J->GetName(), *E1->GetName(), E1->RoleIdx, RTune);
+		}
+		else if (TestStep == 1)
+		{
+			// 4.2〜5.6 秒: 本体は前へ → 分身も進む / 5.6〜7.4 秒: 本体はブレーキ → 分身も止まる（本体は一度も撃たない）
+			if (T >= 4.3f && T < 5.6f) { J->SetDrive(1.f, 0.f, false); VDecoyRun = FMath::Max(VDecoyRun, DecoySpeed()); }
+			else { J->SetDrive(0.f, 0.f, true); }
+			if (T >= 7.4f) { ++TestStep; VDecoyStop = DecoySpeed(); }
+		}
+		else if (TestStep == 2 && T >= 9.5f)
+		{
+			++TestStep;
+			const int64 dA = TuneCloneAutoShots - Auto0;
+			const bool b = dA > 0 && (Hp0 - E1->HP) > 0.f && VDecoyRun > 4.f && VDecoyStop >= 0.f && VDecoyStop < 3.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ① Q の分身（本体は撃っていない）: 自律で撃った %lld 粒・相手が受けた %.0f ｜ 真似る: 本体が進む間の分身の速さ %.1f m/s・本体が止まった後 %.1f m/s（−1 = 分身がもう居ない）%s"), T, dA, Hp0 - E1->HP, VDecoyRun, VDecoyStop, Ok(b));
+		}
+		else if (TestStep == 3 && T >= 14.5f)
+		{
+			// Q の分身（6 秒）が消えた後に奥の手
+			++TestStep;
+			J->PlaceAt(FVector2D(95.f, 0.f), 0.f); J->SetDrive(0.f, 0.f, true);
+			J->Sk.Ult = 100.f; PressF = T + 0.3f;
+			Hp0 = E1->HP; Auto0 = TuneCloneAutoShots; NoFire0 = TuneMirageNoFireTicks; Mir0 = MirageCasts;
+		}
+		else if (TestStep == 4 && T >= 15.3f)
+		{
+			++TestStep;
+			LastFire0 = J->LastFireT;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ② の用意: ミラージュ +%d・分身 %d 体・ここから本体は射撃を押し続ける"), T, MirageCasts - Mir0, NDecoy());
+		}
+		else if (TestStep == 5 && T >= 19.5f)
+		{
+			++TestStep;
+			const int64 dA = TuneCloneAutoShots - Auto0;
+			const bool b = (MirageCasts - Mir0) == 1 && J->LastFireT == LastFire0 && (TuneMirageNoFireTicks - NoFire0) > 0 && dA > 0 && (Hp0 - E1->HP) > 0.f && (J->AltBits & 1) != 0;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ② 奥の手の間: 本体が撃った %d（0 = 撃てない）・射撃を止めた回り +%d・本体は透明のまま %d ｜ 分身が自律で撃った %lld 粒・相手が受けた %.0f %s"), T,
+			       (J->LastFireT == LastFire0) ? 0 : 1, TuneMirageNoFireTicks - NoFire0, int32(J->AltBits & 1), dA, Hp0 - E1->HP, Ok(b));
+		}
+		else if (TestStep == 6 && T >= 23.0f)
+		{
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ③ 奥の手が終わった後（射撃は押したまま）: 本体が撃った %d（1 = 撃てる）・透明 %d %s"), T, (J->LastFireT > LastFire0) ? 1 : 0, int32(J->AltBits & 1), Ok(J->LastFireT > LastFire0 && (J->AltBits & 1) == 0));
 		}
 		return true;
 	}

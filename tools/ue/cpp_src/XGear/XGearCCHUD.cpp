@@ -1644,6 +1644,14 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 			Dot(Me->MapXY(), 3.f * Sc, FLinearColor::White);
 		}
 	}
+	// 🔴 docs/78 §5z-15（仮の見え）: ジャマーの奥の手の間 = 主射撃を撃てない = 照準の下に短い棒 2 本
+	if (Me && Me->RoleIdx == 4 && !Me->bDead && (XGearCCCfg::TuneOf(GetWorld()) & 16) != 0 && (Me->AltBits & 1) != 0 && Me->NetSkill.AltOn == 0)
+	{
+		const float Cw = float(Canvas->SizeX), Ch = float(Canvas->SizeY);
+		const FLinearColor Cn(1.f, 0.66f, 0.90f, 0.85f);
+		DrawRect(Cn, Cw * 0.5f - Ch * 0.022f, Ch * 0.5f + Ch * 0.030f, Ch * 0.016f, Ch * 0.004f);
+		DrawRect(Cn, Cw * 0.5f + Ch * 0.006f, Ch * 0.5f + Ch * 0.030f, Ch * 0.016f, Ch * 0.004f);
+	}
 	// ---- 照準の周り: 被弾の向き（持ち主だけの HitFrom・1 秒）----
 	const FVector2D Cn(W * 0.5f, H * 0.5f);
 	if (!bHitSerialInit) { bHitSerialInit = true; HitSerialSeen = Me->HitFrom.Serial; }

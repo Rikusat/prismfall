@@ -2367,7 +2367,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			if (bDead || Move->bFrozen || MaxHP <= 0.f) { LocalFireCredit = 0.f; }
 			else
 			{
-				const bool bCanFire = Move->bFire && !Move->bStun && !InOwnBaseZone();   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
+				const bool bMirNoFire = (RoleIdx == 4) && (XGearCCCfg::TuneOf(GetWorld()) & 16) != 0 && (AltBits & 1) != 0 && NetSkill.AltOn == 0;   /* 🔴 docs/78 §5z-15: 奥の手の間（透明・右クリックは効いていない）= 手元でも撃たない（サーバーと同じ） */ const bool bCanFire = Move->bFire && !Move->bStun && !InOwnBaseZone() && !bMirNoFire;   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
 				LocalFireCredit = bCanFire ? (LocalFireCredit + Dt) : FMath::Min(LocalFireCredit + Dt, Wp.Interval);
 				for (int32 Guard = 0; bCanFire && LocalFireCredit >= Wp.Interval && Guard < 4; ++Guard)
 				{

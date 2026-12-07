@@ -68,6 +68,7 @@ void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const 
 	{
 		AXGearCCPawn* D = Dw.Get();
 		if (!D || D->DecoyOf.Get() != P || D->IsActorBeingDestroyed() || D->bDead || !D->Move) { continue; }
+		if ((RTune & 16) != 0 && D->DecoyTarget.IsValid()) { continue; }   // 🔴 docs/78 §5z-15: 自分の的を持つ分身は自分で撃つ（本体に合わせて撃つのは的が無い分身だけ）
 		FVector Dir = AimPt - D->GetActorLocation();
 		if (!Dir.Normalize()) { continue; }
 		const FVector Od = D->MuzzleWorld(Dir);
@@ -83,7 +84,7 @@ void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const 
 			Pr.Pos = Od;
 			Pr.Dir = PelletDir(W, i, Bd);
 			Pr.Dir0 = Pr.Dir;
-			Pr.DmgK = K;
+			Pr.DmgK = ((RTune & 16) != 0 && D->bDecoyUlt) ? XGearCCCfg::AltP(TEXT("CloneUltShotK"), Tune::CloneUltShotK) : K;   // 🔴 docs/78 §5z-15: 奥の手の分身 × 0.6
 			Pr.bNoRewind = true;
 			Projs.Add(Pr);
 			++CloneShots;
@@ -174,7 +175,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		if (P->bDead || !P->Move || P->Move->bFrozen) { P->FireCredit = 0.f; continue; }
 		const FWeapon& Wp = XGearCCCfg::WeaponOf(P->RoleIdx, RTune);
 		// 🔴 監査 D-1: 押している間は余りを持ち越す（前は撃つたびに 0 に切っていた = 間隔がサーバーの回りの倍数に切り上がり 8 /s が 7.45 /s）。離している間は 1 発ぶんまで溜める
-		const bool bCan = P->Move->bFire && !P->Move->bStun && !P->InOwnBaseZone();   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
+		const bool bMirNoFire = (RTune & 16) != 0 && P->RoleIdx == 4 && !P->bIsDecoy && Now() < P->Sk.MirageCloakUntil;   /* 🔴 docs/78 §5z-15: 奥の手の間 本体は主射撃を撃てない（E は使える） */ if (bMirNoFire && P->Move->bFire) { ++TuneMirageNoFireTicks; } const bool bCan = P->Move->bFire && !P->Move->bStun && !P->InOwnBaseZone() && !bMirNoFire;   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
 		P->FireCredit = bCan ? (P->FireCredit + Dt) : FMath::Min(P->FireCredit + Dt, Wp.Interval);
 		for (int32 Guard = 0; bCan && P->FireCredit >= Wp.Interval && Guard < 4; ++Guard)
 		{
