@@ -102,6 +102,12 @@
   - 批評 4 ラウンド目 = 組 `crit/gr4*`（割り当て c1 = gap1,gapneg,gap0 / c2 = gapneg,gap0,gap1）・批評役 10 人を起こした。
   - 次: 点 → 止める決まり ③ を読む → 敵役 1 人（`gap_adv.py --rounds gr4A,…`・紙 `resume/adv_gap.txt`）→ 重さ（`p_trace.sh gp1 xgear.CCFxGap_0 xgear.CCFxGap_1 0` と順を逆に 1・`p_fx.sh`）→ ゲート → 監査役 → REPORT。
 
+- [G6] 2026-12-07 10:40 頃: 批評 4・5 ラウンド目 = `gap_r45_findings.md`（r5 今 A 4.19・S 4.53・O 3.16 / D 3.41・J 4.16 は r4 で止めた / 止める決まり ③ = D・S・O・J は止まり、A は 5 ラウンドで閉じた）。最後の敵役 = `gap_adv_final.md`。
+  - r5 の直し = ビルド g5_c2〜g5_c4（コミット 64e54760〜）。🔴 撮影 r5O2・r5J が丸ごと暗く写った（明るさ 37 / 150）= 偵察の批評役 2 人と敵役を止めて撮り直し（r5O2b・r5J2・r5S1c）。🔴 C: の空き 933 MB → 自分の採点済みの撮影 PNG を JPG へ（25.9 → 6.7 GB）+ 確かめ用 3 つを削除 = 14 GB。
+  - 36 件の目の確かめ = `C:/xgear_tools/vfx_m1/final_r5/`（場面ごとの前 / 後・`_zoom_*.jpg` = 弱い物の等倍）。読める 26・弱い 9・G32（空振りのスキャン）は写っていなかった → 直した（未ビルド）。
+  - 未ビルドの直し（作業の木に在る・未コミット）: G32（輪を自機から広げる + 灰の欠片）・自機から出す帯を細く（麻痺 0.4・回復 44 / 22 cm）。
+  - 網の監査役（6662a325..HEAD）を起こした = 返りを待っている。返ったら: ビルド g5_c5 → 撮り直し（r5S1d = g01 g23 g10 g11 g24・r5O1b = g04 g33 g32 g05 g06）→ 重さ（`p_trace.sh gp1 xgear.CCFxGap_0 xgear.CCFxGap_1 0` と `1`・`p_fx.sh gf1 … 0` と `1`）→ ゲート（det・flow・forma・ship・cck）→ REPORT・HANDOFF。
+
 ## 次の手
 
 1. 素材の土台: `tools/vfx/x2_meshes.py`（済み = 盾・壁の節 5 種・欠片 4 種・帯・筒・輪・六角の天蓋）→ メッシュを建てる口（`UXGearCCVfxBuild::BuildMesh`）→ 絵（`tools/vfx/x2_textures.py`）→ 材（`tools/vfx/x2_shaders.py`）→ 工程 30。
