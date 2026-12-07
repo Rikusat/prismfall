@@ -199,6 +199,10 @@ namespace XGearCC
 		constexpr float ClonePickSec = 0.5f, CloneSeeSec = 0.3f;       // 的を選び直す間隔・的を見てから撃ち始めるまで
 		constexpr float CloneAimDps = 200.f, CloneAimNoiseDeg = 1.8f, CloneLeadK = 0.85f;   // 狙いを回す速さ・揺れ・偏差（bot の「普通」と同じ数）
 		constexpr float CloneYawRefDps = 150.f;                        // 本体の向きの変わる速さ ÷ これ = 分身の舵（+ 分身ごとの偏り）
+		// オペレーターの低空飛行と着地（ビット 4）。数は機体が運動へ入れる（運動は cvar を読まない = 両側で同じ定数）
+		constexpr float FlyLowRM = 85.f, FlyLowBlendM = 12.f, FlyLowHeightM = 4.f;   // コアから 85 m の内 = 床 + 4 m・85 → 97 m の間で 12 m へなめらかに
+		constexpr float FlyRingInM = 30.5f, FlyRingOutM = 41.5f, FlyRingHalfDeg = 12.f;   // 結晶の輪の帯: 入口 4 つ（盤面の 0・90・180・270°）の ±12° の外では、飛んでいる機体は帯に入れない
+		constexpr float FlyAutoGiveUpSec = 3.f;                        // 自動の降下が着かない時に諦める秒（前 8）
 	}
 	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）
 	inline const FWeapon& WeaponRow(int32 Role, int32 TuneBits)

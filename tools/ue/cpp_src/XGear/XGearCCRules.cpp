@@ -1094,8 +1094,7 @@ bool UXGearCCRules::TickTestTune()
 			{
 				// 台本だけ: アサルトのチームのパネルを直に置く（サポートが居ないチームでも試せる）
 				Aq->PlaceAt(FVector2D(132.f, 0.f), 0.f);
-				FXGearCCField Fd; Fd.Pos = Aq->GetActorLocation(); Fd.Yaw = float(Aq->GetActorRotation().Yaw); Fd.Len = Tune::PanelLenM; Fd.R = Tune::PanelHalfWM; Fd.StartTime = Now(); Fd.EndTime = Now() + 60.f; Fd.Kind = 7; Fd.Team = int8(Aq->Team); Fd.AllyPct = 150; Fd.FoePct = 100;
-				GS->Fields.Add(Fd); FieldOwners.Add(nullptr); FieldHP.Add(0.f);
+				AddPanel(Aq->Team, Aq->GetActorLocation(), float(Aq->GetActorRotation().Yaw), 60.f, nullptr);
 				Aq->PlaceAt(FVector2D(108.f, 0.f), 0.f); Aq->Sk.PanelUntil = 0.f;
 			}
 		}
@@ -1196,7 +1195,7 @@ bool UXGearCCRules::TickTestTune()
 		static float PressQ = -1.f, PressF = -1.f, Hp0 = 0.f, LastFire0 = 0.f, VDecoyRun = 0.f, VDecoyStop = 0.f; static int64 Auto0 = 0; static int32 NoFire0 = 0, Mir0 = 0;
 		J->Move->bSkillQ = (PressQ >= 0.f && T >= PressQ && T < PressQ + 0.15f);
 		J->Move->bSkillF = (PressF >= 0.f && T >= PressF && T < PressF + 0.15f);
-		J->Move->bSkillE = false; J->Move->bSkillAlt = false;
+		J->Move->bSkillE = false; J->Move->bSkillAlt = (TestStep == 5);   // ② の間は右クリックも押し続ける（監査 1 = ミラージュの間は入らない）
 		E1->SetDrive(0.f, 0.f, true);
 		E1->HP = FMath::Max(E1->HP, 600.f);   // 台本の間に倒れないように（分身の弾の当たりは受けた量で数える）
 		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
@@ -1248,11 +1247,121 @@ bool UXGearCCRules::TickTestTune()
 			const bool b = (MirageCasts - Mir0) == 1 && J->LastFireT == LastFire0 && (TuneMirageNoFireTicks - NoFire0) > 0 && dA > 0 && (Hp0 - E1->HP) > 0.f && (J->AltBits & 1) != 0;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ② 奥の手の間: 本体が撃った %d（0 = 撃てない）・射撃を止めた回り +%d・本体は透明のまま %d ｜ 分身が自律で撃った %lld 粒・相手が受けた %.0f %s"), T,
 			       (J->LastFireT == LastFire0) ? 0 : 1, TuneMirageNoFireTicks - NoFire0, int32(J->AltBits & 1), dA, Hp0 - E1->HP, Ok(b));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] 台本 32 ② 右クリックを押し続けた: 奥の手の間に右クリックの透明が入った回り %d（0 = 入らない）・持ち主に配る「右クリックが効いている」%d・EN %.0f %s"), TuneMirageAltOnTicks, int32(J->NetSkill.AltOn), J->Sk.EN, Ok(TuneMirageAltOnTicks == 0 && J->NetSkill.AltOn == 0));
 		}
 		else if (TestStep == 6 && T >= 23.0f)
 		{
 			++TestStep;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ③ 奥の手が終わった後（射撃は押したまま）: 本体が撃った %d（1 = 撃てる）・透明 %d %s ｜ 計器: 射撃の入力 %d・麻痺 %d・動けない %d・撃つ間隔の溜まり %.2f・拠点の中 %d"), T, (J->LastFireT > LastFire0) ? 1 : 0, int32(J->AltBits & 1), Ok(J->LastFireT > LastFire0 && (J->AltBits & 1) == 0), J->Move->bFire ? 1 : 0, J->Move->bStun ? 1 : 0, J->Move->bFrozen ? 1 : 0, J->FireCredit, J->InOwnBaseZone() ? 1 : 0);
+		}
+		else if (TestStep == 7 && T >= 30.0f)
+		{
+			// ④ 監査 1 破-3: パネルを踏んだ直後（加速の残り 3 秒）+ ブーストの計器が空で鍵を押したまま → Q。分身と本体の速さの倍率・点火が同じか
+			++TestStep;
+			J->PlaceAt(FVector2D(125.f, 0.f), 0.f);
+			J->Sk.PanelUntil = Now() + 3.f; J->Move->BoostMeter = 0.f;
+			J->Sk.CloneReadyAt = 0.f; PressQ = T + 0.2f;
+		}
+		else if (TestStep == 8)
+		{
+			J->Move->BoostMeter = 0.f;
+			J->SetDrive(1.f, 0.f, false, true);
+			if (T >= 31.6f)
+			{
+				++TestStep;
+				float Ks = 0.f; int32 Nd = 0, Nb = 0;
+				for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid() && Dw->DecoyOf.Get() == J && Dw->Move) { Ks += Dw->Move->SpeedK; ++Nd; if (Dw->Move->bBoosting) { ++Nb; } } }
+				const float Kd = Nd ? Ks / float(Nd) : -1.f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 32 ④ パネルの加速の間 + 計器が空で Q: 本体の速さの倍率 %.2f・分身 %d 体の倍率の平均 %.2f ｜ 本体の点火 %d・点火している分身 %d %s"), T, J->Move->SpeedK, Nd, Kd, J->Move->bBoosting ? 1 : 0, Nb,
+				       Ok(Nd == 2 && FMath::IsNearlyEqual(Kd, J->Move->SpeedK, 0.011f) && J->Move->SpeedK > 1.4f && !J->Move->bBoosting && Nb == 0));
+				J->SetDrive(0.f, 0.f, true);
+			}
+		}
+		return true;
+	}
+	if (GXGearCCRuleTest == 33 && InPlay())
+	{
+		// 台本 33（docs/78 §5z-15・§5z-16・低空飛行）: O = オペレーターの bot
+		//   ① 東の道（110, 0）から西へ飛ぶ: 97 → 85 m で高さ 12 → 4 m・ハローの梁（r 75〜82 m）の下を通る・東の入口（0°）から内部へ入る（飛行禁止の押し戻し 0）
+		//   ② 輪の帯の規則: 点の表（帯の中 × 入口の外 = 止める / 入口の内・帯の外 = 止めない）+ 東側のすき間の方位（35°）へ外から飛ぶ → 輪の外の縁 41.5 m で止まる
+		//   ③ 内部（前の飛行禁止の円の中）で飛び始めて、降りる
+		AXGearCCPawn* O = nullptr;
+		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 3 && P->Move) { O = P; break; } } }
+		if (!O)
+		{
+			if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 33: オペレーターの bot が居ない = 何も測っていない")); }
+			return true;
+		}
+		const float T = GS->Elapsed();
+		UXGearCCMovement* M = O->Move;
+		static float AltAt = -1.f, HAt[6] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f }, RMin = 1e9f; static int32 NoFly0 = 0, Ring0 = 0, Lands0 = 0, Starts0 = 0; static bool bInFly = false;
+		M->bSkillAlt = (AltAt >= 0.f && T >= AltAt && T < AltAt + 0.1f);
+		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
+		const float Rm = float(O->MapXY().Size());
+		const float Hm = (float(O->GetActorLocation().Z) - M->FlyBaseZCm - M->HoverCm() - M->HalfHeightCm) / 100.f;   // 船底の、基準の床からの高さ
+		if (TestStep == 0 && T >= 3.f)
+		{
+			++TestStep;
+			O->PlaceAt(FVector2D(112.f, 0.f), 180.f); O->SetDrive(0.f, 0.f, true);
+			AltAt = T + 0.3f; NoFly0 = M->FlyNoFlyHits; Ring0 = M->FlyRingStops;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 33 ①: 盤面 112, 0 から西へ飛ぶ（ビット %d・低空 %d）"), T, RTune, M->bFlyTune ? 1 : 0);
+		}
+		else if (TestStep == 1)
+		{
+			M->FlyEN = 100.f;
+			if (T >= 4.5f) { O->SetDrive(1.f, 0.f, false); } else { O->SetDrive(0.f, 0.f, true); }
+			static const float Rs[6] = { 105.f, 91.f, 78.f, 60.f, 36.f, 20.f };
+			for (int32 k = 0; k < 6; ++k) { if (HAt[k] < 0.f && M->bFlying && Rm <= Rs[k]) { HAt[k] = Hm; } }
+			if (M->bFlying && Rm < 28.f) { bInFly = true; }
+			if (T >= 16.f)
+			{
+				++TestStep;
+				O->SetDrive(0.f, 0.f, true);
+				const bool b = M->bFlyTune && HAt[0] > 10.5f && HAt[2] > 3.f && HAt[2] < 5.2f && HAt[3] > 3.f && HAt[3] < 5.2f && bInFly && M->FlyNoFlyHits == NoFly0;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 33 ① 高さ（船底・基準の床から）: 105 m で %.1f・91 m で %.1f・78 m（梁の下）で %.1f・60 m で %.1f・36 m（輪）で %.1f・20 m（内部）で %.1f m ｜ 飛んだまま内部へ入った %d・飛行禁止の押し戻し +%d・輪で止めた +%d・今の中心からの距離 %.1f m %s"), T,
+				       HAt[0], HAt[1], HAt[2], HAt[3], HAt[4], HAt[5], bInFly ? 1 : 0, M->FlyNoFlyHits - NoFly0, M->FlyRingStops - Ring0, Rm, Ok(b));
+				// ② 点の表
+				auto Bl = [&](float R, float Deg) { const float A = FMath::DegreesToRadians(Deg); const FVector Wp = UXGearCCBoard::MapToWorld(FVector2D(R * FMath::Cos(A), R * FMath::Sin(A)), 0.f); return M->FlyRingBlocked(FVector2D(Wp.X, Wp.Y)) ? 1 : 0; };
+				const int32 B1 = Bl(36.f, 35.f), B2 = Bl(36.f, 325.f), B3 = Bl(36.f, 5.f), B4 = Bl(36.f, 95.f), B5 = Bl(36.f, 180.f), B6 = Bl(50.f, 35.f), B7 = Bl(25.f, 35.f), B8 = Bl(36.f, 135.f);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] 台本 33 ② 輪の帯の表（1 = 止める）: 36 m・35° %d / 36 m・325° %d / 36 m・135° %d ｜ 入口: 36 m・5° %d / 95° %d / 180° %d ｜ 帯の外: 50 m・35° %d / 25 m・35° %d %s"),
+				       B1, B2, B8, B3, B4, B5, B6, B7, Ok(B1 == 1 && B2 == 1 && B8 == 1 && B3 == 0 && B4 == 0 && B5 == 0 && B6 == 0 && B7 == 0));
+				// ② 動き: 35° の方位の 47 m（輪の外）へ、飛んだ姿で置いて中心へ向かう
+				const float A35 = FMath::DegreesToRadians(35.f);
+				const FVector Wp = UXGearCCBoard::MapToWorld(FVector2D(47.f * FMath::Cos(A35), 47.f * FMath::Sin(A35)), 450.f);
+				O->SetActorLocationAndRotation(Wp, FRotator(0.f, UXGearCCBoard::MapYawToWorld(215.f), 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+				M->StopNow();
+				M->bFlying = true; M->bAutoLand = false; M->bFlyDesc = false; M->bFlyGraced = false; M->FlyGraceT = 0.f; M->bDropping = false;
+				M->FlyBaseZCm = float(Wp.Z) - M->FlyLowHCm - M->HoverCm() - M->HalfHeightCm;
+				RMin = 1e9f; Ring0 = M->FlyRingStops;
+			}
+		}
+		else if (TestStep == 2)
+		{
+			M->FlyEN = 100.f;
+			O->SetDrive(1.f, 0.f, false);
+			RMin = FMath::Min(RMin, Rm);
+			if (T >= 20.f)
+			{
+				++TestStep;
+				O->SetDrive(0.f, 0.f, true);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 33 ② 35° のすき間へ外から飛ぶ: 中心にいちばん近づいた %.1f m（輪の外の縁 %.1f m で止まる）・輪で止めた刻み +%d・機体の高さ z %.2f m %s"), T, RMin, M->FlyRingOutCm / 100.f, M->FlyRingStops - Ring0,
+				       float(O->GetActorLocation().Z) / 100.f, Ok(RMin >= M->FlyRingOutCm / 100.f - 0.3f && M->FlyRingStops > Ring0));
+				// ③ 内部で飛び始める
+				M->bFlying = false; M->bAutoLand = false; M->bFlyDesc = false; M->FlyGraceT = 0.f;
+				O->PlaceAtLevel(FVector2D(0.f, -22.f), 90.f, -5.9f);
+				Starts0 = M->FlyStarts; Lands0 = M->FlyLands; AltAt = T + 0.5f;
+			}
+		}
+		else if (TestStep == 3 && T >= 22.5f)
+		{
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 33 ③ 内部（中心から %.1f m）で飛び始める: 飛んでいる %d・始めた +%d・船底の高さ %.1f m %s"), T, Rm, M->bFlying ? 1 : 0, M->FlyStarts - Starts0, Hm, Ok(M->bFlying && M->FlyStarts == Starts0 + 1 && Hm > 3.f && Hm < 5.2f));
+			AltAt = T + 0.3f;   // もう一度 右クリック = 降りる
+		}
+		else if (TestStep == 4 && T >= 26.f)
+		{
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 33 ③ 内部で降りる: 飛んでいる %d・降りた +%d・やめた %d・戻した %d %s"), T, M->bFlying ? 1 : 0, M->FlyLands - Lands0, M->FlyAutoGiveUps, M->FlyUnstucks, Ok(!M->bFlying && M->FlyLands == Lands0 + 1));
 		}
 		return true;
 	}

@@ -562,6 +562,8 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Sk.ArmorBreakUntil = Of->Sk.ArmorBreakUntil;
 	D->Sk.MirageUntil = Of->Sk.MirageUntil;
 	D->Sk.MirageK = Of->Sk.MirageK;   // 🔴 §5t: 新しいミラージュの速さ（分身も本体と同じ速さで動く）
+	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
+	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; }   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	D->SetDrive(1.f, Steer, false);
@@ -679,7 +681,7 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 {
 	if (!D || !Of || !D->Move || !Of->Move || D->bDead) { return; }
 	const float Thr = (FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f);
-	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoost);
+	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);   // 🔴 監査 1 破-3 (b): 鍵でなく、本体で効いている点火を写す（本体の計器が空なら分身も点火しない）
 	const int32 WI = FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1);
 	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);
 	D->DecoyPickT -= Dt;
@@ -940,9 +942,10 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 	// ---- 押している間の技（アサルト スコープ・ディフェンダー バリア・ジャマー 透明）----
 	const float Rate = (Ri == 0) ? XGearCCCfg::AltP(TEXT("ScopeEnPerSec"), Alt::ScopeEnPerSec) : ((Ri == 1) ? XGearCCCfg::AltP(TEXT("BarrierEnPerSec"), Alt::BarrierEnPerSec) : XGearCCCfg::AltP(TEXT("CloakEnPerSec"), Alt::CloakEnPerSec));
 	const bool bLocked = (Ri == 4) && Now() < K.CloakLockUntil;
+	const bool bMirAlt = (RTune & 16) != 0 && Ri == 4 && Now() < K.MirageCloakUntil;   // 🔴 監査 1: 奥の手の間は右クリックの透明を入れない（もう透明・EN も減らさない）= 手元の射撃の止め（AltBits & 1 かつ AltOn 0）がサーバーと合う
 	const bool bOk = bWas ? bCanCont : bCan;
 	static const TCHAR* Nm[5] = { TEXT("スコープ"), TEXT("バリア"), TEXT("道"), TEXT("飛行"), TEXT("透明") };
-	if (bHeld && !K.bAltNeedRelease && bOk && K.EN > 0.f && !bLocked)
+	if (bHeld && !K.bAltNeedRelease && bOk && K.EN > 0.f && !bLocked && !bMirAlt)
 	{
 		K.bAltOn = true;
 		K.EN = FMath::Max(0.f, K.EN - Rate * Dt);
@@ -957,6 +960,7 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 		LogAlt(*FString::Printf(TEXT("%s 切（%s）"), Nm[Ri], !bHeld ? TEXT("離した") : (K.EN <= 0.f ? TEXT("EN 切れ") : (!bOk ? TEXT("麻痺・撃破・動けない") : TEXT("透明になれない")))));
 	}
 	else if (bHeld && (Edge & 8) != 0 && bLocked) { LogAlt(TEXT("透明 → なれない（攻撃を受けて 3 秒）")); }
+	if (Ri == 4 && Now() < K.MirageCloakUntil && K.bAltOn) { ++TuneMirageAltOnTicks; }   // 計器（監査 1）
 	if (Ri == 1) { K.BarrierYaw = P->Move->SkAimYawDeg; }
 	if (Ri == 4) { K.bCloakOn = K.bAltOn; }
 }
@@ -979,7 +983,7 @@ void UXGearCCRules::BarrageTargets(const AXGearCCPawn* P, TArray<AXGearCCPawn*>&
 	{
 		const AXGearCCDrone* D = Dw.Get();
 		AXGearCCPawn* C = D ? D->Target.Get() : nullptr;
-		if (D && int32(D->Team) == P->Team && C && !C->bDead && CanHarm(P, C)) { Out.AddUnique(C); }
+		if (D && int32(D->Team) == P->Team && C && !C->bDead && CanHarm(P, C) && !(C->IsCloaked() && !Out.Contains(C)))   /* 🔴 監査 1 帰結 2（推し）: 透明で印の無い敵は対象にしない = 予告で位置を出さない（印の付いた敵は上の枝でもう入っている）*/ { Out.AddUnique(C); }
 	}
 	Out.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetUniqueID() < B.GetUniqueID(); });
 }
@@ -1073,6 +1077,27 @@ void UXGearCCRules::TickBarrages()
 	}
 }
 
+// 🔴 docs/78 §5z-15: 加速パネル（区画の種類 7）を 1 枚足す。区画の連れの並び（FieldOwners・FieldHP）も一緒に足す = 書く所はこのファイルだけ（網の線 N-1）
+void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner)
+{
+	if (!GS) { return; }
+	FXGearCCField Fd;
+	Fd.Pos = Pos;
+	Fd.Yaw = YawDeg;
+	Fd.Len = Tune::PanelLenM;
+	Fd.R = Tune::PanelHalfWM;
+	Fd.StartTime = Now();
+	Fd.EndTime = Now() + LifeSec;
+	Fd.Kind = 7;
+	Fd.Team = int8(Team);
+	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK) * 100.f), 1, 250));
+	Fd.FoePct = 100;
+	GS->Fields.Add(Fd);
+	GS->ForceNetUpdate();
+	FieldOwners.Add(Owner);
+	FieldHP.Add(0.f);
+}
+
 // 🔴 docs/78 §5z-15・§5z-16: サポートの Q = 加速パネル。使った時に自分も加速（置いた場所の上に居る = TickPanels が同じ回りで踏んだ扱いにする）
 void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 {
@@ -1114,26 +1139,12 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 		RemoveField(Oldest);
 		++TunePanelDrops;
 	}
-	FXGearCCField Fd;
-	Fd.Pos = L;
-	Fd.Yaw = float(P->GetActorRotation().Yaw);
-	Fd.Len = Tune::PanelLenM;
-	Fd.R = Tune::PanelHalfWM;
-	Fd.StartTime = Now();
-	Fd.EndTime = Now() + Tune::PanelLifeSec;
-	Fd.Kind = 7;
-	Fd.Team = int8(P->Team);
-	Fd.AllyPct = uint8(FMath::Clamp(FMath::RoundToInt(XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK) * 100.f), 1, 250));
-	Fd.FoePct = 100;
-	GS->Fields.Add(Fd);
-	GS->ForceNetUpdate();
-	FieldOwners.Add(P);
-	FieldHP.Add(0.f);
+	AddPanel(P->Team, L, float(P->GetActorRotation().Yaw), Tune::PanelLifeSec, P);
 	K.PanelReadyAt = Now() + XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec);
 	++TunePanelsMade;
 	P->NetSkill.UseQ += 1;
 	const FVector2D Mp = P->MapXY();
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, Fd.Yaw, Fd.Len, Fd.R * 2.f, FMath::Min(N + 1, Tune::PanelMax));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, float(P->GetActorRotation().Yaw), Tune::PanelLenM, Tune::PanelHalfWM * 2.f, FMath::Min(N + 1, Tune::PanelMax));
 }
 
 // 🔴 docs/78 §5z-15: 加速パネルを踏んだ味方（どの役も・分身も = 分身だけ加速しないと見分けが付く）。敵には何も起きない。飛んでいる・落ちている機体は踏めない
@@ -1164,7 +1175,7 @@ void UXGearCCRules::TickPanels()
 				++TunePanelSteps;
 				// 入りの蹴り = 機首の向きへ押す（今ある器・押された数の計器は進めない = 「押された」の見えを出さない）
 				const FVector2D Dn = FVector2D(P->GetActorForwardVector()).GetSafeNormal();
-				P->Move->ExtVX = float(Dn.X) * KickV * 100.f; P->Move->ExtVY = float(Dn.Y) * KickV * 100.f; P->Move->ExtT = Tune::PanelKickSec; P->Move->ExtT0 = Tune::PanelKickSec;
+				if (P->Move->ExtT <= 0.f) { P->Move->ExtVX = float(Dn.X) * KickV * 100.f; P->Move->ExtVY = float(Dn.Y) * KickV * 100.f; P->Move->ExtT = Tune::PanelKickSec; P->Move->ExtT0 = Tune::PanelKickSec; }   // 監査 1: 押されている最中の押しは上書きしない
 				if (TunePanelSteps <= 60 && !P->bIsDecoy) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネルを踏んだ %s（速さの頭打ち × %.2f を %.1f 秒）"), MatchT(), *P->GetName(), float(Fd.AllyPct) / 100.f, PSec); }
 			}
 			break;
@@ -1181,7 +1192,7 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
 }
 
 void UXGearCCRules::Log5t(const TCHAR* Why)
@@ -2165,7 +2176,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? ((K.MirageK > 0.f) ? K.MirageK : Skill::MirageSpeedK) : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
-		if (Now() < K.PanelUntil) { P->Move->SpeedK = float(FMath::RoundToInt(P->Move->SpeedK * PanelKNow * 100.f)) / 100.f; }   // 🔴 docs/78 §5z-15: 加速パネル（枝で掛ける = 前の式は変えない）
+		if (Now() < K.PanelUntil) { P->Move->SpeedK = float(FMath::RoundToInt(FMath::Min(P->Move->SpeedK * PanelKNow, 2.55f) * 100.f)) / 100.f; }   // 🔴 docs/78 §5z-15: 加速パネル（枝で掛ける = 前の式は変えない）
 		K.bDmgBuff = K.bDmgBuffTick;
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);

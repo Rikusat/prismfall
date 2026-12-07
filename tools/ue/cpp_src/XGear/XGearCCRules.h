@@ -118,6 +118,7 @@ private:
 	void LogTune(const TCHAR* Why);
 	void TryPlacePanel(AXGearCCPawn* P, bool bCan);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（区画の種類 7）
 	void TickPanels();                                // 踏んだ味方（と分身）に加速
+	void AddPanel(int32 Team, const FVector& Pos, float YawDeg, float LifeSec, AXGearCCPawn* Owner);   // 区画の種類 7 を 1 枚足す（区画の連れの並びも一緒に = 書くのは XGearCCSkills.cpp だけ）
 	int32 TunePanelsMade = 0, TunePanelRejects = 0, TunePanelSteps = 0, TunePanelDrops = 0;   // 計器: 置いた・置けなかった・踏まれた回数・4 枚目で消えた
 	// 🔴 docs/78 §5z-15: 衛星攻撃（オペレーターの奥の手・ビット 8）= 撃っている最中の束（サーバーだけ = 対象の一覧は配らない）
 	struct FBarrage
@@ -133,7 +134,7 @@ private:
 	void StartBarrage(AXGearCCPawn* P);
 	void TickBarrages();
 	void DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt);   // 🔴 docs/78 §5z-15（ビット 16）: 分身 = 動きは本体を真似る・撃つのは自律
-	int64 TuneCloneAutoShots = 0; int32 TuneCloneTargets = 0, TuneMirageNoFireTicks = 0;   // 計器: 自律で撃った粒・的を持った回数・奥の手の間に本体の射撃を止めた回り
+	int64 TuneCloneAutoShots = 0; int32 TuneCloneTargets = 0, TuneMirageNoFireTicks = 0, TuneMirageAltOnTicks = 0;   // + 監査 1: ミラージュの間に右クリックの透明が入っていた回り（0 であるべき）   // 計器: 自律で撃った粒・的を持った回数・奥の手の間に本体の射撃を止めた回り
 	int32 TuneBarrageCasts = 0, TuneBarrageNoTarget = 0, TuneBarrageStrikes = 0, TuneBarrageHits = 0, TuneBarrageGapSkips = 0, TuneBarrageLastPos = 0;   // 計器
 	int32 AltStarts[5] = { 0, 0, 0, 0, 0 };          // 計器: 右クリックの技を始めた回数（役ごと）
 	float AltSec[5] = { 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 効いていた秒

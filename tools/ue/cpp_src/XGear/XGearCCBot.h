@@ -96,7 +96,7 @@ namespace XGearCCBot
 		int32 NRes = 0;
 		FVector2D ResXY[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };   // 修理点（docs/89 §2）
 		TArray<FWallSeg, TInlineAllocator<4>> Walls;
-		TArray<FFieldV, TInlineAllocator<8>> Zones;
+		TArray<FFieldV, TInlineAllocator<24>> Zones;
 	};
 
 	struct FView

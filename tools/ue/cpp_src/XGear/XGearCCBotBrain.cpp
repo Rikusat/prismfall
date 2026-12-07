@@ -453,13 +453,14 @@ namespace
 					const FVector2D To = (Wl.A + Wl.B) * 0.5f - Me.Pos;
 					if (To.Size() <= 20.f && FVector2D::DotProduct(To.GetSafeNormal(), Fwd) > 0.7f) { bWallAhead = true; }
 				}
-				const bool bWant = !Me.bInOwnBase && Me.Pos.Size() > 52.f && ((M.Objective == ORetreat && Me.HurtAgo < 2.f) || bWallAhead);
+				const bool bT4 = (W.BitsTune & 4) != 0;   // 🔴 docs/78 §5z-15: 低空飛行（コアの近くでも飛べる・低空の区域では壁を越えられない）
+				const bool bWant = !Me.bInOwnBase && Me.Pos.Size() > (bT4 ? 0.f : 52.f) && ((M.Objective == ORetreat && Me.HurtAgo < 2.f) || (bWallAhead && (!bT4 || Me.Pos.Size() > 97.f)));
 				if (!Me.bAir && bWant && Me.FlyEn >= 60.f && M.FlyCdT <= 0.f) { if (Press(M.PAlt, M)) { M.FlyT = 0.f; } }
 				else if (Me.bAir)
 				{
 					M.FlyT += Dt;
 					// 降りる: 用が済んだ（2 秒 飛んだ後）・EN が 25 を切る・コアへ近づいた
-					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEn < 25.f || Me.Pos.Size() < 50.f) { if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
+					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEn < 25.f || (!bT4 && Me.Pos.Size() < 50.f)) { if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
 				}
 			}
 			break;

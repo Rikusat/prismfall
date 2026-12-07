@@ -1937,7 +1937,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.Flags = NetOwn.Flags;
 	NetState.Flags2 = NetOwn.Flags2;
 	NetState.SpeedPct = NetOwn.SpeedPct;
-	NetState.FlyBaseZ = NetOwn.FlyBaseZ; NetState.FlyEN = NetOwn.FlyEN; NetState.FlyGraceT = NetOwn.FlyGraceT; NetState.LandX = NetOwn.LandX; NetState.LandY = NetOwn.LandY;
+	NetState.FlyBaseZ = NetOwn.FlyBaseZ; NetState.FlyEN = NetOwn.FlyEN; NetState.FlyGraceT = NetOwn.FlyGraceT; NetState.LandX = NetOwn.LandX; NetState.LandY = NetOwn.LandY; NetState.FlyAutoT = NetOwn.FlyAutoT;
 	NetState.ExtVX = NetOwn.ExtVX; NetState.ExtVY = NetOwn.ExtVY; NetState.ExtT = NetOwn.ExtT; NetState.ExtT0 = NetOwn.ExtT0;
 	NetState.DashT = NetOwn.DashT; NetState.DashCdT = NetOwn.DashCdT; NetState.DashDirX = NetOwn.DashDirX; NetState.DashDirY = NetOwn.DashDirY;
 	NetState.ClkStep = NetOwn.ClkStep;   // 🔴 監査 β §5t 破-1
@@ -2281,7 +2281,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0) | (Move->bSilence ? 16 : 0);
 		NetState.ExtVX = Move->ExtVX; NetState.ExtVY = Move->ExtVY; NetState.ExtT = Move->ExtT; NetState.ExtT0 = Move->ExtT0;
 		NetState.DashT = Move->DashT; NetState.DashCdT = Move->DashCdT; NetState.DashDirX = Move->DashDirX; NetState.DashDirY = Move->DashDirY;
-		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm;
+		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm; NetState.FlyAutoT = Move->FlyAutoT;
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
 		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
@@ -2297,7 +2297,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.Flags = NetState.Flags;
 		NetOwn.Flags2 = NetState.Flags2;
 		NetOwn.SpeedPct = NetState.SpeedPct;
-		NetOwn.FlyBaseZ = NetState.FlyBaseZ; NetOwn.FlyEN = NetState.FlyEN; NetOwn.FlyGraceT = NetState.FlyGraceT; NetOwn.LandX = NetState.LandX; NetOwn.LandY = NetState.LandY;
+		NetOwn.FlyBaseZ = NetState.FlyBaseZ; NetOwn.FlyEN = NetState.FlyEN; NetOwn.FlyGraceT = NetState.FlyGraceT; NetOwn.LandX = NetState.LandX; NetOwn.LandY = NetState.LandY; NetOwn.FlyAutoT = NetState.FlyAutoT;
 		NetOwn.ExtVX = NetState.ExtVX; NetOwn.ExtVY = NetState.ExtVY; NetOwn.ExtT = NetState.ExtT; NetOwn.ExtT0 = NetState.ExtT0;
 		NetOwn.DashT = NetState.DashT; NetOwn.DashCdT = NetState.DashCdT; NetOwn.DashDirX = NetState.DashDirX; NetOwn.DashDirY = NetState.DashDirY;
 		NetOwn.ClkStep = NetState.ClkStep;
@@ -2630,9 +2630,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	{
 		Move->bFlightRole = (RoleIdx == 3) && (MaxHP > 0.f);
 		Move->bDashRole = (RoleIdx == 0) && (MaxHP > 0.f);
-		Move->bNoFlyOn = true;
+		Move->bFlyTune = (XGearCCCfg::TuneOf(GetWorld()) & 4) != 0;   /* 🔴 docs/78 §5z-15: 配られたビット（両側で同じ）*/ Move->bNoFlyOn = !Move->bFlyTune;   // 低空飛行 = 飛行禁止の円をやめる
 		Move->NoFlyCm = FVector2D::ZeroVector;   // コアの中心 = 盤面の原点
 		Move->NoFlyRCm = Skill::FlyNoFlyRM * 100.f;
+		Move->FlyLowRCm = Tune::FlyLowRM * 100.f; Move->FlyLowBlendCm = Tune::FlyLowBlendM * 100.f; Move->FlyLowHCm = Tune::FlyLowHeightM * 100.f;
+		Move->FlyRingInCm = Tune::FlyRingInM * 100.f; Move->FlyRingOutCm = Tune::FlyRingOutM * 100.f; Move->FlyRingHalfDeg = Tune::FlyRingHalfDeg; Move->FlyGiveUpSec = Tune::FlyAutoGiveUpSec;
 		if (const UXGearCCBoard* Bf = UXGearCCBoard::Get(GetWorld()))
 		{
 			// 盤面の境界（param bounds・m）→ 世界（x × 100・y × −100）。5 m 内側

@@ -162,6 +162,7 @@ struct FXGearCCNetOwn
 	UPROPERTY() float FlyGraceT = 0.f;
 	UPROPERTY() float LandX = 0.f;
 	UPROPERTY() float LandY = 0.f;
+	UPROPERTY() float FlyAutoT = 0.f;   // 🔴 docs/78 §5z-15（前の監査の宿題 = docs/83 §13.15）: 自動の着地の秒（持ち主だけ = 踏み直しの土台に入る）
 	// 🔴 段 4 波 4: 外からの押し・突進（Flags2 の 16 = 封印）
 	UPROPERTY() float ExtVX = 0.f;
 	UPROPERTY() float ExtVY = 0.f;
@@ -201,6 +202,7 @@ struct FXGearCCNetState
 	UPROPERTY() float FlyGraceT = 0.f;
 	UPROPERTY() float LandX = 0.f;
 	UPROPERTY() float LandY = 0.f;
+	UPROPERTY() float FlyAutoT = 0.f;
 	// 🔴 段 4 波 4: 外からの押し・突進（Flags2 の 16 = 封印）
 	UPROPERTY() float ExtVX = 0.f;
 	UPROPERTY() float ExtVY = 0.f;

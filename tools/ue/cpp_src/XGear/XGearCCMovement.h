@@ -164,6 +164,16 @@ public:
 	bool bFlyFloor = false;                    // 最後の刻みで下に床が在った（計器）
 	float FlyStuckT = 0.f;                     // 飛んでいないのに「落下中・支えられている」が続いた秒（状態の欄）
 	int32 FlyUnstucks = 0;                     // 引っ掛かりから飛行へ戻した数（証人）
+	// 🔴 docs/78 §5z-15・§5z-16（xgear.CCTune のビット 4）: 低空飛行と着地の直し。機体が配られたビットから入れる（運動は cvar を読まない）
+	bool bFlyTune = false;
+	float FlyLowRCm = 8500.f, FlyLowBlendCm = 1200.f, FlyLowHCm = 400.f;   // コアからこの内 = 低空・この幅で高空へ・低空の高さ
+	float FlyRingInCm = 3050.f, FlyRingOutCm = 4150.f, FlyRingHalfDeg = 12.f;   // 結晶の輪の帯と入口の半角
+	float FlyGiveUpSec = 3.f;
+	int32 FlyRingStops = 0;                    // 証人: 輪の帯で止めた刻み
+	float FlyHeightAtCm(const FVector& P) const;                                   // その位置の飛ぶ高さ（床から）
+	bool FlyRingBlocked(const FVector2D& P) const;                                // 輪の帯の中で、入口の外
+	bool FlyWalkFloor(const FVector& P, float YawDeg, int32 MinHit, float& OutZ) const;   // 足元 3 × 3 点のうち「走れる面」の数が MinHit 以上
+	bool FlyColumnBlocked(const FVector& P, float InFloorZCm, float MarginCm) const;      // 降りる柱に、走れる面でない物
 	bool FlyClearAt(const FVector& P, float YawDeg, float& OutZ) const;   // 余白の在る床（縁と柵から離れた、降りてよい所）
 	int32 FlyStarts = 0, FlyLands = 0, FlyDesignates = 0, FlyAutoFinds = 0, FlyNoFlyHits = 0;   // 証人（累計）
 	bool FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ) const;   // 真下の「降りられる床」= 地上の運動と同じ読み（足元 3 × 3 点のうち 5 点以上）
