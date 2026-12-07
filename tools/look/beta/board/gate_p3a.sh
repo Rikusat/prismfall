@@ -39,7 +39,9 @@ case "$K" in
     rc=$? ;;
   det)
     if [ -d "/c/xgear_tools/s5/batch/b_det_${T}" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}off" ] || [ -d "/c/xgear_tools/s5/batch/b_det_${T}s2" ]; then echo "🔴 札 ${T} のランがもう在る（b_det_${T}）= 回さずに在る結果を読んでしまう。別の札で回す" > "$O.txt"; echo "rc=8 $(date +%H:%M:%S)" > "$O.done"; exit 8; fi
-    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
+    # 🔴 機体とスキルの調整（2026-12-07・docs/78 §5z-15・§5z-16・xgear.CCTune）: det = 「前の仕様に戻した時、前の基準と文字まで同じ」の 3 本（xgear.CCTune 0 を足す）。
+    #    既定（調整あり）の新しい基準は detn（z_det_j = 種 1・z_det_k = 種 2）
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "xgear.CCTune 0" --max-min 12 > "$O.txt" 2>&1
     rc=$?
     # 🔴 β P2（2026-11-24）: 基準を z_det_b へ（C-354 で坂の周回が 1 m 動いた = bot の道の網が変わった = z_det_a とは最初の行から違って当然）。
     #    z_det_b = b_det_p2a（同じビルドの 2 本 b_det_p2a・b_det_p2b が 50 / 50 行 同じ = 決定論の証人）。z_det_a は控えとして残す
@@ -57,7 +59,7 @@ case "$K" in
     #    z_det_e・z_det_f は控えとして残す（design_c2p.PENCILS = True で建て直せば戻る）。🔴 札の使い回しに注意: b_det_<札> が在ると回さずに在る結果を読む（p1 は 11-22 の物が在った）
     py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_g/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?))
-    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}off" --seeds 1 --comps 0 --exec "xgear.CCTune 0, xgear.CC5t 0" --max-min 12 >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_h/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}off/s001_c0/server.log" >> "$O.txt" 2>&1
     rc=$((rc + $?))
@@ -65,9 +67,21 @@ case "$K" in
     #    種 1 の試合（z_det_g）では透明のまま E を使う場面が 1 回も起きない = 既定 47 でも 切 15 でも z_det_g と 56 / 56 行 同じ（b_det_y1・b_det_y3・b_det_y3r15）= 種 1 だけでは規則を見ていない。
     #    → 種 2 の既定の 1 本を基準 z_det_i に足した（b_y3w の種 2 = E で解けた 1・bot が逃げの透明の間に E を控えた決めの回り 167・透明から E を押した 1）。
     #    決定論の証人 = 種 2 の既定 2 本（b_y3w ↔ b_det_y3s2b）が 54 / 54 行 同じ。規則を切った種 2（b_det_y3s2r15 = xgear.CC5t 15）は結果の行が違う（ジャマーの E 15 回 ↔ 12 回・10 秒ごとの 53 行は同じ）。
-    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}s2" --seeds 2 --comps 0 --exec "" --max-min 12 >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}s2" --seeds 2 --comps 0 --exec "xgear.CCTune 0" --max-min 12 >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_i/s002_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}s2/s002_c0/server.log" --label "種 2（規則 ③ が働く試合）" >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
+  detn)
+    # 🔴 機体とスキルの調整（2026-12-07）: 既定（xgear.CCTune = 全部入）の同じ種の基準 = z_det_j（種 1）・z_det_k（種 2）。
+    #    決定論の証人 = 段 1 の最後のビルドの 2 本ずつが全行同じ（STATE [T1-*]）。帰属 = 同じビルドで xgear.CCTune 0 が z_det_g・h・i と同じ（det）
+    if [ -d "/c/xgear_tools/s5/batch/b_detn_${T}" ] || [ -d "/c/xgear_tools/s5/batch/b_detn_${T}s2" ]; then echo "🔴 札 ${T} のランがもう在る（b_detn_${T}）= 札を替える" > "$O.txt"; echo "rc=8 $(date +%H:%M:%S)" > "$O.done"; exit 8; fi
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_detn_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
+    rc=$?
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_j/s001_c0/server.log "C:/xgear_tools/s5/batch/b_detn_${T}/s001_c0/server.log" --label "既定（調整あり）種 1" >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_detn_${T}s2" --seeds 2 --comps 0 --exec "" --max-min 12 >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_k/s002_c0/server.log "C:/xgear_tools/s5/batch/b_detn_${T}s2/s002_c0/server.log" --label "既定（調整あり）種 2" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
