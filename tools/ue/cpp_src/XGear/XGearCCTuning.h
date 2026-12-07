@@ -160,6 +160,7 @@ namespace XGearCC
 		float HomingDegPerSec, HomingConeDeg;   // 誘導: 1 秒に曲がれる角・発射の向きからの内
 		float FalloffFromM, FalloffK;    // この距離から射程までで、ダメージが FalloffK 倍へ減る（0 = 減らない）
 		float TracerWidthM, TracerSec, TracerGlow;   // 見せ弾の太さ m・尾の長さ（秒ぶん）・光の強さ
+		bool bFalloffAll = false;        // 🔴 docs/78 §5z-15: 距離の減りを壁・天蓋・ドローンにも掛ける（重散弾 = 遠い粒は何に当たっても弱い。前からの武器は機体への直撃だけ）
 	};
 	inline const FWeapon Weapons[] = {
 		{ TEXT("パルス砲"),   1.f / 8.f,  35.f, 1, 0.f, 170.f, 110.f, 0.f,  0.f,  0.f,  0.f,  0.f, 1.f,  0.40f, 0.022f, 30.f },
@@ -168,12 +169,37 @@ namespace XGearCC
 		{ TEXT("誘導ダート"), 1.0f,       48.f, 3, 3.f,  90.f, 120.f, 0.f,  0.f,  70.f, 25.f, 0.f, 1.f,  0.50f, 0.040f, 30.f },
 		{ TEXT("アーク散弾"), 0.5f,       14.f, 6, 4.f, 220.f,  45.f, 0.f,  0.f,  0.f,  0.f, 25.f, 0.4f, 0.24f, 0.014f, 24.f },
 	};
-	// 散り方（サーバーの弾と見せ弾が同じ式）: 1 つ = 向きそのまま / 3 つ = 左右の扇 / それより多い = 輪
+	// 🔴 docs/78 §5z-15・§5z-16（Ric 2026-12-07）: 機体とスキルの調整の数。xgear.CCTune のビットで効く（0 = 上の表のまま）。数の上書き = xgear.CC5tP（名前は各行の注）
+	namespace Tune
+	{
+		// ディフェンダーの主射撃 = 重散弾（ビット 1）: 9 粒（中心 1 + 内の輪 3 + 外の輪 5）× 26・0.9 秒・半角 5°・12 m まで満額 → 42 m で × 0.3・爆風なし
+		//   上書き: SgDamage・SgInterval・SgSpreadDeg・SgSpeedMps・SgRangeM・SgFalloffFromM・SgFalloffK（間隔・広がり・弾速・射程は手元の見せ弾も読む = 形 A ではサーバーとクライアントの両方に入れる）
+		inline const FWeapon Shotgun = { TEXT("重散弾"), 0.9f, 26.f, 9, 5.f, 160.f, 42.f, 0.f, 0.f, 0.f, 0.f, 12.f, 0.3f, 0.34f, 0.016f, 30.f, true };
+		constexpr float Pellet9FlatK = 0.30f, Pellet9InnerK = 0.45f;   // 9 粒の並び: 上下の平たさ・内の輪の半角の割合
+		constexpr float AssaultDamage = 32.f;   // アサルトの主射撃（ビット 2）: 1 発 35 → 32（上書き AsDamage）
+		constexpr float BotSgCloseM = 14.f;     // bot: 重散弾のディフェンダーは的がこれより遠ければ寄る（ビット 1 かつ 64）
+	}
+	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）
+	inline const FWeapon& WeaponRow(int32 Role, int32 TuneBits)
+	{
+		const int32 R = (Role < 0) ? 0 : ((Role > 4) ? 4 : Role);
+		return (R == 1 && (TuneBits & 1) != 0) ? Tune::Shotgun : Weapons[R];
+	}
+	// 散り方（サーバーの弾と見せ弾が同じ式）: 1 つ = 向きそのまま / 3 つ = 左右の扇 / 9 つ = 中心 1 + 内の輪 3 + 外の輪 5 / それより多い = 輪
 	constexpr float PelletFlatK = 0.25f;   // PELLET-FLAT: ring squashed vertically (1 = round ring as before). Hulls are flat (0.84 m tall): with a round 4 deg ring only 2 of 6 pellets could hit beyond ~7 m
 	inline FVector PelletDir(const FWeapon& W, int32 i, const FRotator& Base)
 	{
 		if (W.Count <= 1 || W.SpreadDeg <= 0.f) { return Base.Vector(); }
 		if (W.Count == 3) { return FRotator(Base.Pitch, Base.Yaw + W.SpreadDeg * float(i - 1), 0.f).Vector(); }
+		if (W.Count == 9)
+		{
+			// 🔴 docs/78 §5z-15: 重散弾。0 = 中心 / 1〜3 = 内の輪（半角 × 0.45・真上から）/ 4〜8 = 外の輪
+			if (i == 0) { return Base.Vector(); }
+			const bool bIn = (i <= 3);
+			const float A9 = bIn ? (6.2831853f * float(i - 1) / 3.f + 1.5707963f) : (6.2831853f * float(i - 4) / 5.f);
+			const float S9 = W.SpreadDeg * (bIn ? Tune::Pellet9InnerK : 1.f);
+			return FRotator(Base.Pitch + S9 * Tune::Pellet9FlatK * FMath::Sin(A9), Base.Yaw + S9 * FMath::Cos(A9), 0.f).Vector();
+		}
 		const float A = 6.2831853f * float(i) / float(W.Count);
 		return FRotator(Base.Pitch + W.SpreadDeg * PelletFlatK * FMath::Sin(A), Base.Yaw + W.SpreadDeg * FMath::Cos(A), 0.f).Vector();
 	}

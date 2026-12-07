@@ -236,6 +236,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 	LogFF(TEXT("試合の終わり"));
 	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
+	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
 }

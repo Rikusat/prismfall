@@ -73,7 +73,9 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 		else { XGearCCSound::NoteOtherShot(); }
 	}
 	const int32 WI = FMath::Clamp(Weapon, 0, RoleCount() - 1);
-	const FWeapon& W = Weapons[WI];
+	const int32 TuneV = XGearCCCfg::TuneOf(GetWorld());   // 🔴 docs/78 §5z-15: 配られたビット（武器の行）
+	XGearCCFx2::SetTune(TuneV);
+	const FWeapon& W = XGearCCCfg::WeaponOf(WI, TuneV);
 	const FRotator Base = BaseDir.Rotation();
 	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
 	const bool bFx2 = XGearCCFx2::On(GetWorld());
@@ -219,7 +221,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	for (int32 i = Tracers.Num() - 1; i >= 0; --i)
 	{
 		FTracer& T = Tracers[i];
-		const FWeapon& Wp = Weapons[T.Weapon];
+		const FWeapon& Wp = XGearCCCfg::WeaponOf(T.Weapon, XGearCCCfg::TuneOf(W));
 		if (Wp.HomingDegPerSec > 0.f)
 		{
 			float BestCos = FMath::Cos(FMath::DegreesToRadians(Wp.HomingConeDeg));
@@ -559,7 +561,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	};
 	for (const FTracer& T : Tracers)
 	{
-		const FWeapon& Wp = Weapons[T.Weapon];
+		const FWeapon& Wp = XGearCCCfg::WeaponOf(T.Weapon, XGearCCCfg::TuneOf(GetWorld()));
 		const FLinearColor Tc = XGearCCCfg::TeamColor(T.Team, LocalTeam);
 		const FLinearColor Head = FLinearColor(Tc.R * 0.5f + 0.5f, Tc.G * 0.5f + 0.5f, Tc.B * 0.5f + 0.5f, 1.f) * Wp.TracerGlow;   // 先は白に寄せる（芯）
 		const FLinearColor Tail = FLinearColor(Tc.R, Tc.G, Tc.B, 1.f) * (Wp.TracerGlow * 0.15f);

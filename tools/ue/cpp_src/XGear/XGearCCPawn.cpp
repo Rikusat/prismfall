@@ -2056,7 +2056,7 @@ void AXGearCCPawn::TickFireInput()
 	if (XGearCCSimStat::NetAutoFire())
 	{
 		// 試し（T3）: いちばん近い敵（射程の内）の中心を自動で狙って撃つ
-		const float Range = Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].RangeM * 100.f;
+		const float Range = XGearCCCfg::WeaponOf(RoleIdx, XGearCCCfg::TuneOf(GetWorld())).RangeM * 100.f;
 		float Best = Range;
 		bWant = false;
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
@@ -2067,7 +2067,7 @@ void AXGearCCPawn::TickFireInput()
 			{
 				Best = D; Target = It->GetActorLocation(); bWant = true;
 				// 🔴 段 5（動く的の T3）: 届いた速度 × 弾が届くまでの秒 だけ先を狙う
-				if (XGearCCSimStat::NetAutoFireMode() >= 2) { Target += It->NetPose.Vel * (D / FMath::Max(Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].SpeedMps * 100.f, 1.f)); }
+				if (XGearCCSimStat::NetAutoFireMode() >= 2) { Target += It->NetPose.Vel * (D / FMath::Max(XGearCCCfg::WeaponOf(RoleIdx, XGearCCCfg::TuneOf(GetWorld())).SpeedMps * 100.f, 1.f)); }
 			}
 		}
 	}
@@ -2363,7 +2363,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		}
 		// 🔴 段 3: 自分の見せ弾は手元で先に出す（サーバーと同じ間隔の式。当たりとダメージはサーバーが決める）
 		{
-			const FWeapon& Wp = Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)];
+			const FWeapon& Wp = XGearCCCfg::WeaponOf(RoleIdx, XGearCCCfg::TuneOf(GetWorld()));   // 🔴 docs/78 §5z-15: サーバーと同じ行（撃つ間隔）
 			if (bDead || Move->bFrozen || MaxHP <= 0.f) { LocalFireCredit = 0.f; }
 			else
 			{

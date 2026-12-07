@@ -555,7 +555,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	if (M.Objective >= 0 && M.Objective < ONum) { M.ObjSec[M.Objective] += Dt; }
 
 	// ---- 的（先に選ぶ = 巡回の向きとスキルが使う）----
-	const FWeapon& Wp = Weapons[FMath::Clamp(Me.Role, 0, RoleCount() - 1)];
+	const FWeapon& Wp = WeaponRow(Me.Role, V.W.BitsTune);   // 🔴 docs/78 §5z-15: 行はビットで選ぶ（0 = 前の表）
 	const FFoe* Tg = Me.bInOwnBase ? nullptr : PickTarget(V, P, M, Wp.RangeM, Dt);
 	if (Me.bInOwnBase) { M.TargetId = -1; M.TargetSeenT = 0.f; }
 	const float TgDist = Tg ? Dist(Tg->Pos, Me.Pos) : 1e9f;
@@ -570,7 +570,8 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	FVector2D LocalTo = Me.Pos;
 	const int32 Own = OwnSubIdx(W), Foe = 1 - Own;
 	// 交戦の間合い: ジャマー（散弾 25 m）とアサルトは寄る・オペレーターとサポートは離れる
-	const int32 Prefer = !Tg ? 0 : ((Me.Role == 4 || Me.Role == 0) ? ((TgDist > 18.f) ? -1 : 0) : ((Me.Role == 3 || Me.Role == 2) ? ((TgDist < 30.f) ? 1 : 0) : 0));
+	int32 Prefer = !Tg ? 0 : ((Me.Role == 4 || Me.Role == 0) ? ((TgDist > 18.f) ? -1 : 0) : ((Me.Role == 3 || Me.Role == 2) ? ((TgDist < 30.f) ? 1 : 0) : 0));
+	if (Tg && Me.Role == 1 && (V.W.BitsTune & 65) == 65 && TgDist > Tune::BotSgCloseM) { Prefer = -1; }   // 🔴 docs/78 §5z-15: 重散弾のディフェンダーは寄る（bot が使うビット 64）
 	const FVector2D PrefRef = Tg ? Tg->Pos : Me.Pos;
 	switch (M.Objective)
 	{

@@ -5,6 +5,7 @@
 #include "XGearCCTuning.h"   // 段 7: BalanceDamageK
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
+#include "XGearCCGameState.h"   // 🔴 docs/78 §5z-15: TuneOf
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -511,7 +512,7 @@ static FAutoConsoleVariableRef CVarXGearCC5t(TEXT("xgear.CC5t"), GXGearCC5t,
 	TEXT("CC docs/78 §5t: ビット 1 = 右クリックのアビリティ（アサルト スコープ・ディフェンダー バリア・サポート マジックディメンション・ジャマー 透明）/ 2 = ジャマーの強化（分身も撃つ・ミラージュ = 本体の分身 6 体 + 加速して透明）/ 4 = ディフェンダーの Q = 進む壁 / 8 = bot が新しい技を使う / 16 = 進む壁が自陣の拠点の区画の中の機体も押す（既定 切 = 拠点は守られる・監査 β §5t 判-3 の CC の推し）。32 = 姿を消したジャマーが E（ジャミングパルス）を使うと右クリックの透明が解ける（docs/78 §5z-4 ③・ミラージュの透明は解けない・bot は逃げの透明の間 E を控える）。既定 47・15 = §5z-4 ③ の前（同じ種の試合が z_det_g と同じ）・0 = b272 の振る舞い（z_det_h と同じ）"));
 // 🔴 docs/78 §5z-15・§5z-16（Ric 2026-12-07）: 機体とスキルの調整の口（サーバー）。0 = 今の仕様（同じ種の試合が前の基準と文字まで同じ）
 //    1 ディフェンダーの重散弾 / 2 アサルトの威力 / 4 低空飛行と着地 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot が使う
-static int32 GXGearCCTune = 0;
+static int32 GXGearCCTune = 3;   // 🔴 段 1a: 1 重散弾 + 2 アサルトの威力
 static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTune,
 	TEXT("CC docs/78 §5z-15: 機体とスキルの調整（サーバー・ビットの和）。1 = ディフェンダーの主射撃を重散弾に / 2 = アサルトの主射撃の威力 35 → 32 / 4 = オペレーターの低空飛行と着地の直し / 8 = オペレーターの奥の手 = 衛星攻撃 / 16 = ジャマーの分身（真似る・自律で撃つ）と奥の手の間の主射撃の止め / 32 = サポートの鍵の付け替えと加速パネル / 64 = bot が新しい仕組みを使う。0 = 前の仕様"));
 static FString GXGearCC5tP;
@@ -542,6 +543,35 @@ float AltP(const TCHAR* Key, float Def)
 	}
 	if (const float* V = GAltP.Find(Key)) { return *V; }
 	return Def;
+}
+// 🔴 docs/78 §5z-15: 全員に配られた調整のビット（手元の見えが読む）
+int32 TuneOf(const UWorld* W) { const AXGearCCGameState* G = AXGearCCGameState::Get(W); return G ? int32(G->TuneBits()) : 0; }
+// 🔴 docs/78 §5z-15・§5z-16: 役とビットから武器の行。調整の行は xgear.CC5tP で上書きできる（Ric「数は口で替えられるようにする」）
+const XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits)
+{
+	using namespace XGearCC;
+	const int32 R = FMath::Clamp(Role, 0, RoleCount() - 1);
+	const bool bSg = (R == 1 && (TuneBits & 1) != 0), bAs = (R == 0 && (TuneBits & 2) != 0);
+	if (!bSg && !bAs) { return Weapons[R]; }
+	static FWeapon Sg, As;
+	static FString Src;
+	static bool bInit = false;
+	if (!bInit || Src != GXGearCC5tP)
+	{
+		bInit = true;
+		Src = GXGearCC5tP;
+		Sg = Tune::Shotgun;
+		Sg.Damage = AltP(TEXT("SgDamage"), Sg.Damage);
+		Sg.Interval = FMath::Max(AltP(TEXT("SgInterval"), Sg.Interval), 0.05f);
+		Sg.SpreadDeg = AltP(TEXT("SgSpreadDeg"), Sg.SpreadDeg);
+		Sg.SpeedMps = FMath::Max(AltP(TEXT("SgSpeedMps"), Sg.SpeedMps), 10.f);
+		Sg.RangeM = FMath::Max(AltP(TEXT("SgRangeM"), Sg.RangeM), 5.f);
+		Sg.FalloffFromM = AltP(TEXT("SgFalloffFromM"), Sg.FalloffFromM);
+		Sg.FalloffK = AltP(TEXT("SgFalloffK"), Sg.FalloffK);
+		As = Weapons[0];
+		As.Damage = AltP(TEXT("AsDamage"), Tune::AssaultDamage);
+	}
+	return bSg ? Sg : As;
 }
 FString AltPLine()
 {

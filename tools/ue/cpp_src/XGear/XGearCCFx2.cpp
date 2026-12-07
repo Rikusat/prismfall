@@ -290,7 +290,9 @@ uint32 ShieldHits(const AActor* Owner, FLinearColor Out[4])
 	return Rg ? Rg->Serial : 0u;
 }
 
-int32 Weight(int32 Weapon) { static const int32 Wt[5] = { 1, 2, 0, 1, 0 }; return Wt[FMath::Clamp(Weapon, 0, 4)]; }
+static int32 GFxTune = 0;
+void SetTune(int32 Bits) { GFxTune = Bits; }   // 🔴 docs/78 §5z-15: 配られた調整のビット（見えの重さの表が読む）
+int32 Weight(int32 Weapon) { static const int32 Wt[5] = { 1, 2, 0, 1, 0 }; if (Weapon == 1 && (GFxTune & 1) != 0) { return 0; } return Wt[FMath::Clamp(Weapon, 0, 4)]; }   // 重散弾の 1 粒 = S（重砲 = H のままだと 9 粒が全部 重い当たりになる）
 
 int32 SurfaceOf(const FHitResult& H)
 {

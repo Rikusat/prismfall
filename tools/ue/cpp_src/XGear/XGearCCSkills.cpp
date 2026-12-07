@@ -876,6 +876,15 @@ void UXGearCCRules::TickAlt(AXGearCCPawn* P, float Dt, bool bCan, bool bCanCont,
 	if (Ri == 4) { K.bCloakOn = K.bAltOn; }
 }
 
+// 🔴 docs/78 §5z-15・§5z-16: 機体とスキルの調整の計器（試合の終わりに 1 行）
+void UXGearCCRules::LogTune(const TCHAR* Why)
+{
+	const FWeapon& Sg = XGearCCCfg::WeaponOf(1, RTune);
+	const FWeapon& As = XGearCCCfg::WeaponOf(0, RTune);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: ビット %d ｜ アサルトの 1 発 %.1f ｜ ディフェンダーの主射撃 = %s（%d 粒 × %.1f・間隔 %.2f 秒・半角 %.1f°・射程 %.0f m・減り %.0f m から × %.2f）・撃った %lld 回・機体に当たった粒 10 m 未満 %lld / 20 m 未満 %lld / 30 m 未満 %lld / その先 %lld・機体へのダメージ %.0f・壁と天蓋へ %.0f"),
+	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
+}
+
 void UXGearCCRules::Log5t(const TCHAR* Why)
 {
 	// 🔴 §5t の計器（記録の行だけ）= 束の道具 tools/net/xgear_bot_batch.py が「alt5t」として拾う

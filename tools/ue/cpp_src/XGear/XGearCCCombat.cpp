@@ -18,7 +18,7 @@ using namespace XGearCC;
 void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 {
 	const int32 WI = FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1);
-	const FWeapon& W = Weapons[WI];
+	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);   // 🔴 docs/78 §5z-15: 行はビットで選ぶ（0 = 前の表）
 	const FRotator Base(P->Move->FirePitchDeg, P->Move->FireYawDeg, 0.f);
 	const FVector Origin = P->MuzzleWorld(Base.Vector());
 	if (P->MuzzleBlocked(Origin)) { return; }   // 🔴 砲口が壁の向こう = その発は出ない（壁越しに撃てない）
@@ -44,6 +44,7 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 		Projs.Add(Pr);
 		++ShotsFired;
 	}
+	if (W.bFalloffAll) { ++TuneSgShots; }   // 🔴 docs/78 §5z-15 の計器
 	P->MultiFire(Origin, Base.Vector(), uint8(WI));   // 見せ弾（全員・Unreliable）。散り方は表から両側で同じ式（PelletDir）
 	if ((R5t & 2) != 0 && P->RoleIdx == 4 && !P->bIsDecoy) { FireDecoyShots(P, Base, Origin); }   // 🔴 docs/78 §5t: 本体が撃つと分身も撃つ
 }
@@ -53,7 +54,7 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const FVector& Origin)
 {
 	const int32 WI = FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1);
-	const FWeapon& W = Weapons[WI];
+	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);
 	FCollisionObjectQueryParams Obj;
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	Obj.AddObjectTypesToQuery(ECC_Pawn);
@@ -96,13 +97,18 @@ void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const 
 //   xgear.CCBalance 1 = この表（既定は下の値を見る）/ 0 = 倍率なし（段 5 の数のまま）。🔴 bot で測った偏り = Ric が遊んでから直す数。
 //   🔴 監査 段 7 a L-2: 表 = XGearCCTuning.h の BalanceDamageK・切り替え = XGearCCCfg（xgear.CCBalance）・ロール選択の火力の棒も同じ倍率を読む
 static float BalDmgK(int32 Weapon) { return XGearCCCfg::BalDmgK(Weapon); }
+// 🔴 docs/78 §5z-15: 距離の減り（機体への直撃と同じ式）。重散弾（bFalloffAll）は壁・天蓋・ドローンにも掛ける
+static float XGearCCFalloffK(const FWeapon& Wp, float DistM)
+{
+	return (Wp.FalloffFromM > 0.f && DistM > Wp.FalloffFromM) ? FMath::Lerp(1.f, Wp.FalloffK, FMath::Clamp((DistM - Wp.FalloffFromM) / FMath::Max(Wp.RangeM - Wp.FalloffFromM, 0.1f), 0.f, 1.f)) : 1.f;
+}
 static int32 GXGearCCSkipDying = 1;
 static FAutoConsoleVariableRef CVarXGearCCSkipDying(TEXT("xgear.CCSkipDying"), GXGearCCSkipDying,
 	TEXT("CC 監査 段 7 a L-3: 同じ回りで消えた機体（分身）を、誘導の的・巻き戻しの箱から外す。1 = 既定 / 0 = 前の作り（陰性対照）"));
 
 void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct)
 {
-	const FWeapon& W = Weapons[Pr.Weapon];
+	const FWeapon& W = XGearCCCfg::WeaponOf(Pr.Weapon, RTune);
 	if (W.SplashRM <= 0.f) { return; }
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 	{
@@ -166,7 +172,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		AXGearCCPawn* P = *It;
 		TeamActors[FMath::Clamp(P->Team, 0, 1)].Add(P);
 		if (P->bDead || !P->Move || P->Move->bFrozen) { P->FireCredit = 0.f; continue; }
-		const FWeapon& Wp = Weapons[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
+		const FWeapon& Wp = XGearCCCfg::WeaponOf(P->RoleIdx, RTune);
 		// 🔴 監査 D-1: 押している間は余りを持ち越す（前は撃つたびに 0 に切っていた = 間隔がサーバーの回りの倍数に切り上がり 8 /s が 7.45 /s）。離している間は 1 発ぶんまで溜める
 		const bool bCan = P->Move->bFire && !P->Move->bStun && !P->InOwnBaseZone();   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
 		P->FireCredit = bCan ? (P->FireCredit + Dt) : FMath::Min(P->FireCredit + Dt, Wp.Interval);
@@ -200,7 +206,7 @@ void UXGearCCRules::TickCombat(float Dt)
 	for (int32 i = Projs.Num() - 1; i >= 0; --i)
 	{
 		FProj& Pr = Projs[i];
-		const FWeapon& Wp = Weapons[Pr.Weapon];
+		const FWeapon& Wp = XGearCCCfg::WeaponOf(Pr.Weapon, RTune);
 		const float RewSec = Pr.bNoRewind ? 0.f : RewindSecOf(Pr.Owner.Get(), Pr.Weapon);   // 🔴 §5t: 分身の弾は巻き戻さない
 		if (Wp.HomingDegPerSec > 0.f)
 		{
@@ -302,6 +308,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime) && XGearCCCfg::OperatorEndgame() != 0) ? Skill::OverloadK : 1.f;
 				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
 				float Amt = Wp.Damage * K * OverK * BalDmgK(Pr.Weapon);
+				if (Wp.bFalloffAll) { ++TuneSgHits[(Dist < 10.f) ? 0 : ((Dist < 20.f) ? 1 : ((Dist < 30.f) ? 2 : 3))]; TuneSgDamage += Amt; }   // 🔴 docs/78 §5z-15 の計器（当たった距離の帯）
 				if (Pr.DmgK != 1.f) { Amt *= Pr.DmgK; }   // 🔴 §5t: 分身の弾（/fp:fast = 前の式に掛け算を足さない）
 				const float D = ApplyDamage(T, Amt, Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
@@ -317,6 +324,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				// 🔴 段 4 波 3: 追尾ドローン（敵の弾だけ削る・HP 150）
 				if (int32(Dr->Team) != Pr.Team)
 				{
+					if (Wp.bFalloffAll) { Dr->HP -= Wp.Damage * BalDmgK(Pr.Weapon) * XGearCCFalloffK(Wp, Pr.Travel + float(FVector::Dist(A, Hit.ImpactPoint)) / 100.f); } else
 					Dr->HP -= (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon);   // 段 7 L-2: 主射撃のダメージ全部に同じ倍率
 					if (Dr->HP <= 0.f)
 					{
@@ -330,7 +338,9 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				// 🔴 段 4 波 2: 結晶の壁の節（敵の弾だけ削る・味方の弾は止まるだけ）
 				bool bBroke = false;
-				const float Dw = Wl->DamageNode(Hit.GetComponent(), (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon), Pr.Team, bBroke);
+				const float Dw = Wp.bFalloffAll ? Wl->DamageNode(Hit.GetComponent(), Wp.Damage * BalDmgK(Pr.Weapon) * XGearCCFalloffK(Wp, Pr.Travel + float(FVector::Dist(A, Hit.ImpactPoint)) / 100.f), Pr.Team, bBroke)
+				                 : Wl->DamageNode(Hit.GetComponent(), (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon), Pr.Team, bBroke);
+				if (Wp.bFalloffAll && Dw > 0.f) { TuneSgWallDamage += Dw; }
 				if (Dw > 0.f) { ++WallHits; WallDamage += Dw; }
 				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
@@ -342,6 +352,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			++CanopyHits;
 			if (FieldHP.IsValidIndex(CanopyIdx))
 			{
+				if (Wp.bFalloffAll) { const float Dc = Wp.Damage * BalDmgK(Pr.Weapon) * XGearCCFalloffK(Wp, Pr.Travel); FieldHP[CanopyIdx] -= Dc; TuneSgWallDamage += Dc; } else
 				FieldHP[CanopyIdx] -= (Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon);
 				if (FieldHP[CanopyIdx] <= 0.f)
 				{
