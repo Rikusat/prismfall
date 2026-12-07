@@ -1161,7 +1161,7 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 
 報告 = `tools/look/beta/tune1/REPORT_tune1_stage1.md`（Ric が決めること = §1）・仕様 = docs/89 §15。🔴 **見えと音は仮**（線と輪・今ある音の使い回し。本番の VFX は段 2・音は段 3）。
 見る場所 = **CORE CONQUEST の bot の試合**（ロール選択で役を選ぶ）。前の仕様へ戻す = サーバーの `xgear.CCTune 0`（全部）/ ビットを引く（1 重散弾・2 アサルト・4 低空飛行・8 衛星攻撃・16 ジャマー・32 サポート・64 bot。例 `xgear.CCTune 123` = 低空飛行だけ切る）。
-再使用を短くして試す = `xgear.CC5tP "PanelCdSec=10"`。重散弾の数を替える = `xgear.CC5tP "SgDamage=22;SgInterval=1.0"`（名前 = docs/89 §15）。味方の体力の棒 = `xgear.CCHudAllyHP`（1 サポートだけ / 2 全員 / 0 出さない）。
+再使用を短くして試す = `xgear.CC5tP PanelCdSec=10`。重散弾の数を替える = `xgear.CC5tP SgDamage=22;SgInterval=1.0`（引用符なし・区切りは `;`・名前 = docs/89 §15）。味方の体力の棒 = `xgear.CCHudAllyHP`（1 サポートだけ / 2 全員 / 0 出さない）。
 
 | # | 場所 | 操作・口 | 何を見れば合否が決まるか |
 |---|---|---|---|
