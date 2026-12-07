@@ -1446,7 +1446,8 @@ bool UXGearCCRules::TickTestTune()
 		AXGearCCPawn* Hu = nullptr; AXGearCCPawn* As = nullptr; AXGearCCPawn* Fo = nullptr;
 		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (P->IsPlayerControlled() && P->Move) { Hu = P; break; } } }
 		if (Hu && Hu->RoleIdx == 0) { As = Hu; }
-		if (Hu) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move) { if (!As && P->Team == Hu->Team && P->RoleIdx == 0) { As = P; } else if (!Fo && P->Team != Hu->Team) { Fo = P; } } } } }
+		if (Hu && !As) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move && P->RoleIdx == 0) { As = P; break; } } } }
+		if (As) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move && P != As && P->Team != As->Team) { Fo = P; break; } } } }
 		if (!Hu || !As || !Fo)
 		{
 			if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 35: 人の機体・アサルト・相手がそろわない = 何も測っていない")); }
@@ -1455,7 +1456,7 @@ bool UXGearCCRules::TickTestTune()
 		const float T = GS->Elapsed();
 		As->Move->bSkillE = (T >= 8.0f && T < 8.15f);
 		As->Move->bSkillQ = false; As->Move->bSkillF = false; As->Move->bSkillAlt = false;
-		As->Move->bFire = (T >= 10.0f && T < 12.0f);
+		if (As != Hu) { As->Move->bFire = (T >= 10.0f && T < 12.0f); }   // 人 = xgear.CCFeelRigFire 1（撃ち続ける）
 		As->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
 		if (Hu != As) { Hu->SetDrive(0.f, 0.f, true); }
 		Fo->HP = FMath::Max(Fo->HP, 600.f);
@@ -1467,7 +1468,7 @@ bool UXGearCCRules::TickTestTune()
 		if (TestStep == 0 && T >= 3.f)
 		{
 			++TestStep;
-			As->PlaceAt(FVector2D(108.f, 0.f), 0.f); Fo->PlaceAt(FVector2D(122.f, 0.f), 180.f);
+			As->PlaceAt(FVector2D(108.f, 0.f), 0.f); Fo->PlaceAt(FVector2D((Hu == As) ? 117.f : 122.f, 0.f), 180.f);
 			if (Hu != As) { Hu->PlaceAt(FVector2D(115.f, -13.f), 90.f); }
 			As->Sk.BreakReadyAt = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 35: 置いた（アサルト %s%s 盤面 108, 0・相手 %s〔役 %d〕14 m 先）・ビット %d ｜ 8.0 秒 = E・10〜12 秒 = 撃つ"), T, *As->GetName(), (Hu == As) ? TEXT("〔人〕") : TEXT("〔bot・人は横から見る〕"), *Fo->GetName(), Fo->RoleIdx, RTune);
