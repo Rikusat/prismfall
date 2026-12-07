@@ -41,6 +41,12 @@
 
 網に触る変更のたび（docs/86 §10）: 監査役 → 上のゲート。判定 ④ に触ったとき: **seen**（既定で印のビットが持ち主へ届かない）/ **seen_pos**（サーバーに xgear.CCSeenBits 1 = 陽性対照で届く）= 各 1.7 分（102 秒）。
 
+🔴 2026-12-08（機体とスキルの調整・段 1・docs/78 §5z-15・§5z-16・`xgear.CCTune`）: 同じ種のゲートを 2 つに分けた（上の表の det の行の「z_det_d・z_det_c・50 行」は古い = 今は下）。
+- **det** = 前の仕様に戻した時の 3 本（約 7 分）: `xgear.CCTune 0` ↔ `z_det_g`（56 行）/ `xgear.CCTune 0, xgear.CC5t 0` ↔ `z_det_h`（50 行）/ 種 2 の `xgear.CCTune 0` ↔ `z_det_i`（54 行）。= 調整を切れば前と文字まで同じ。
+- **detn** = 既定（`xgear.CCTune 127`）の 2 本（約 5 分）: 種 1 ↔ `z_det_j` / 種 2 ↔ `z_det_k`（`bash tools/look/beta/board/gate_p3a.sh detn <札>`）。決定論の証人 = 段 1 の最後のビルドの 2 本ずつが全行同じ（`tools/look/beta/tune1/STATE.md`）。
+- 機体の動きに触った時（この回 = オペレーターの飛行の枝）= 盤面 A も回す（`XGEAR_GATE_RETIRED_OK=1 bash /c/xgear_tools/gate_job.sh cc 1 <名前>`・docs/78 §5y-4）。
+- 台本（`SHOTS=2 bash tools/look/cc_final/run_meas.sh <名前> <秒> "xgear.CCMatch 1, xgear.CCRuleTest <番号>, xgear.CCPreSec 4"`）: 28 着地（50 秒）/ 29 結晶の輪の走査（34 秒）/ 30 加速パネル（44 秒）/ 31 衛星攻撃（32 秒）/ 32 ジャマーの分身（52 秒）/ 33 低空飛行（46 秒）→ `C:/xgear_tools/meas/<名前>.log` の `[CC-SKILL] 台本 <番号>` の行が全部 ✅。
+
 ## 止めた（道具は消さない）
 
 | ゲート | 何を確かめていたか | 1 回の時間 | 戻すとき |
