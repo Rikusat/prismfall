@@ -516,9 +516,9 @@ static int32 GXGearCCTune = 255;   /* 🔴 docs/78 §5z-17: 128 = 実走の判�
 static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTune,
 	TEXT("CC docs/78 §5z-15: 機体とスキルの調整（サーバー・ビットの和）。1 = ディフェンダーの主射撃を重散弾に / 2 = アサルトの主射撃の威力 35 → 32 / 4 = オペレーターの低空飛行と着地の直し / 8 = オペレーターの奥の手 = 衛星攻撃 / 16 = ジャマーの分身（真似る・自律で撃つ）と奥の手の間の主射撃の止め / 32 = サポートの鍵の付け替えと加速パネル / 64 = bot が新しい仕組みを使う。0 = 前の仕様"));
 // 🔴 docs/78 §5z-17: 実走の判定の直しの中の切り分け（サーバーだけ・xgear.CCTune のビット 128 が入の時だけ効く）。1 = 衛星攻撃 v2 / 2 = 巡回する分身
-static int32 GXGearCCTuneB = 7;   /* 🔴 tune2: 4 = ジャマーの分身の撃つ量 + 0.15（3 = tune1 の最後の形）*/
+static int32 GXGearCCTuneB = 15;   /* 🔴 tune2: 4 = ジャマーの分身の撃つ量 + 0.15（3 = tune1 の最後の形）/ tune3: 8 = 分身の再使用 16 → 12 秒（7 = tune2 の最後の形）*/
 static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCTuneB,
-	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身 / 4 = ジャマーの分身の撃つ量 + 0.15（tune2）。既定 7"), ECVF_Cheat);
+	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身 / 4 = ジャマーの分身の撃つ量 + 0.15（tune2）/ 8 = ジャマーの分身の再使用 16 → 12 秒（tune3）。既定 15"), ECVF_Cheat);
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
@@ -529,6 +529,12 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
+// 🔴 tune3: 分身（E）の再使用の秒。ビットが切 = 前の定数そのまま（同じ種の一致を崩さない）。数の上書き = xgear.CC5tP CloneCdSec=
+float CloneCdSecOf(int32 TuneBits)
+{
+	if ((TuneBits & 128) != 0 && (GXGearCCTuneB & 8) != 0) { return AltP(TEXT("CloneCdSec"), XGearCC::Tune::CloneCdSecShort); }
+	return XGearCC::Skill::CloneCdSec;
+}
 // 🔴 tune2: 分身の弾の倍率（本物 × これ）。ビットが切 = 前の式と同じ値（+ 0 = 同じ種の一致を崩さない）。数の上書き = xgear.CC5tP CloneShotK= / CloneUltShotK=
 float CloneShotKOf(int32 TuneBits, bool bUlt)
 {

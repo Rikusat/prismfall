@@ -80,6 +80,7 @@ namespace XGearCCCfg
 	bool NetFirstHold();                // 🔴 tune2: 最初の入力が届くまで番号を進めない（xgear.CCNetFirstHold・既定 1・サーバーだけが読む）
 	int32 NetWarmFrames();              // 🔴 tune2: 自機の予測を始める前の「落ち着いたフレーム」の数（xgear.CCNetWarmFrames・既定 20・手元だけが読む）
 	float CloneShotKOf(int32 TuneBits, bool bUlt);   // 🔴 tune2: 分身の弾の倍率（xgear.CCTuneB のビット 4 で + 0.15）
+	float CloneCdSecOf(int32 TuneBits);   // 🔴 tune3: 分身（E）の再使用の秒（xgear.CCTuneB のビット 8 で 16 → 12）
 	int32 HudDenyFx();                  // 🔴 tune2: 置けない Q の合図（xgear.CCHudDenyFx・0 無し / 1 置けない Q だけ / 2 「使えない」の音の時は全部）
 	float HudDenyHold();               // 確かめ（tune2）: 揺れを止めて描く進み（出荷の版では -1）
 	bool RigPanelReject();              // 試しの口（tune2）

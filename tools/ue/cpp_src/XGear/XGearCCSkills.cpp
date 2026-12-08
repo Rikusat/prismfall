@@ -907,7 +907,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			const float Sg = (P->Move->Steer >= 0.f) ? -1.f : 1.f;   // 本体の舵と反対へ
 			SpawnDecoy(P, 0.f, 3.f);
 			SpawnDecoy(P, Sg * Skill::CloneSteer, -3.f);
-			K.CloneReadyAt = Now() + Skill::CloneCdSec;
+			K.CloneReadyAt = Now() + XGearCCCfg::CloneCdSecOf(RTune);   // 🔴 tune3: 16 → 12 秒（口が切 = 前の定数）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身 %s（2 体・%.0f 秒）"), T, *P->GetName(), Skill::CloneSec);
 			P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 		}

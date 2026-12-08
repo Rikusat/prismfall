@@ -198,6 +198,8 @@ namespace XGearCC
 		constexpr float CloneUltShotK = 0.6f;                          // 奥の手の分身の弾 = 本物 × 0.6（通常の分身 × 0.5 より少し高い）
 		// 🔴 tune2（docs/78 §5z-19・Ric「ジャマーを 1 つだけ上げて比べる」）: 分身の撃つ量を 1 段上げる = 通常 0.5 → 0.65・奥の手 0.6 → 0.75（本物より弱い、は残す）。xgear.CCTuneB のビット 4
 		constexpr float CloneShotUp = 0.15f;
+		// 🔴 tune3（docs/78 §5z-20・Ric 2026-12-09 04:39）: 分身（E）の再使用 16 → 12 秒。xgear.CCTuneB のビット 8
+		constexpr float CloneCdSecShort = 12.f;
 		constexpr float ClonePickSec = 0.5f, CloneSeeSec = 0.3f;       // 的を選び直す間隔・的を見てから撃ち始めるまで
 		constexpr float CloneAimDps = 200.f, CloneAimNoiseDeg = 1.8f, CloneLeadK = 0.85f;   // 狙いを回す速さ・揺れ・偏差（bot の「普通」と同じ数）
 		constexpr float CloneYawRefDps = 150.f;                        // 本体の向きの変わる速さ ÷ これ = 分身の舵（+ 分身ごとの偏り）
