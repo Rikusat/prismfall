@@ -15,6 +15,10 @@ MAN = os.path.join(REPO, "data", "audio", "cc_voice_manifest.json")
 WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "撃破のボイス: 朝と昼（試合の 0:00〜3:00）", "kill", "kill_day", (700, 770), (-99, -3)),
         ("XGEAR_kill_FrameDown_v2_TC_R1", 1, "撃破のボイス: 夕焼け（3:00〜5:00）", "kill", "kill_sunset", (700, 770), (-99, -3)),
         ("XGEAR_kill_FrameDown_v2_TA_R1", 2, "撃破のボイス: 夜（5:00〜・終盤）", "kill", "kill_night", (700, 770), (-99, -3)),
+        # 🔴 Ric 2026-12-09 07:36〜07:41（docs/78 §5z-22）: 連続キルの声（空で切り替えない・5 キル目からは 4 キルの声）
+        ("XGEAR_kill_x2_TwoFramesDown_K2A_1", 3, "連続キルの声: 2 キル（Two frames down.）", "kill", "kill_x2", (850, 1050), (-99, -3)),
+        ("XGEAR_kill_x3_ThreeFramesDown_K3A_2", 4, "連続キルの声: 3 キル（Three frames down!）", "kill", "kill_x3", (850, 1050), (-99, -3)),
+        ("XGEAR_kill_x4_FourFramesDown_K4C_2", 5, "連続キルの声: 4 キルから（Four frames down!）", "kill", "kill_x4", (850, 1050), (-99, -3)),
         ("XGEAR_sfx_defender_shotgun_fire_2", 0, "効果音: ディフェンダーのショットガンの発射", "sfx", "shotgun", None, (-9, -3)),
         ("XGEAR_sfx_hit_confirm_2", 0, "効果音: 自分の弾が当たった確定音（Ric の追記の名前は _1・置かれたのは _2）", "sfx", "hit", None, (-9, -3)),
         ("XGEAR_sfx_operator_strike_warning_1", 0, "効果音: 衛星攻撃の予告（2.0 秒）", "sfx", "bar_warn", (1900, 2050), (-9, -3)),
