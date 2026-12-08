@@ -155,6 +155,7 @@ namespace XGearCCBot
 	{
 		FRandomStream Rng;
 		float Clock = 0.f;                      // 試合の時間の積み上げ（頭が進める）
+		int32 DodgeN = 0, PanelStepN = 0;         // 🔴 docs/78 §5z-17 段 4: 予告の輪から出た回り・パネルへ寄った回り（計器）
 		// 目的（0.5 秒ごとに選ぶ）
 		float DecideT = 0.f;
 		float W[7] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f };   // 機体ごとの個性（種から ±10%）

@@ -375,7 +375,7 @@ namespace
 			}
 			// 🔴 §5t: 右クリック = マジックディメンション（追い風の道）。退いていて追われている = 追ってくる敵へ（敵は減速）/ 目的へ向かう途中で味方が近い = 進む先へ（味方は加速）
 			// 🔴 docs/78 §5z-15: Q = 加速パネル（bot が使うビット 64）。段 1 の最小 = 自陣の拠点から 30〜140 m・コアの内部の外で、再使用が明けていれば置く（置き場の決まりは段 4）
-			if (bT32 && (W.BitsTune & 64) != 0 && Me.CdQ <= 0.f && !Me.bInOwnBase && Me.Pos.Size() > W.ZoneRM + 6.f && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f && M.GapT <= 0.f && !M.bHoldE) { Press(M.PQ, M); }
+			if (bT32 && (W.BitsTune & 64) != 0 && Me.CdQ <= 0.f && !Me.bInOwnBase && ((W.BitsTune & 128) != 0 || Me.Pos.Size() > W.ZoneRM + 6.f) && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f && M.GapT <= 0.f && !M.bHoldE) { Press(M.PQ, M); }
 			if (!bT32 && bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 70.f && !bNeed && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)   // on1: 味方が削れている間は直す方へ EN を残す
 			{
 				const FFoe* Chaser = nullptr;
@@ -454,13 +454,13 @@ namespace
 					if (To.Size() <= 20.f && FVector2D::DotProduct(To.GetSafeNormal(), Fwd) > 0.7f) { bWallAhead = true; }
 				}
 				const bool bT4 = (W.BitsTune & 4) != 0;   // 🔴 docs/78 §5z-15: 低空飛行（コアの近くでも飛べる・低空の区域では壁を越えられない）
-				const bool bWant = !Me.bInOwnBase && Me.Pos.Size() > (bT4 ? 0.f : 52.f) && ((M.Objective == ORetreat && Me.HurtAgo < 2.f) || (bWallAhead && (!bT4 || Me.Pos.Size() > 97.f)));
+				const bool bWant = !Me.bInOwnBase && Me.Pos.Size() > (bT4 ? (((W.BitsTune & 128) != 0) ? 85.f : 0.f) : 52.f) && ((M.Objective == ORetreat && Me.HurtAgo < 2.f) || (bWallAhead && (!bT4 || Me.Pos.Size() > 97.f)));
 				if (!Me.bAir && bWant && Me.FlyEn >= 60.f && M.FlyCdT <= 0.f) { if (Press(M.PAlt, M)) { M.FlyT = 0.f; } }
 				else if (Me.bAir)
 				{
 					M.FlyT += Dt;
 					// 降りる: 用が済んだ（2 秒 飛んだ後）・EN が 25 を切る・コアへ近づいた
-					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEn < 25.f || (!bT4 && Me.Pos.Size() < 50.f)) { if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
+					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEn < 25.f || (!bT4 && Me.Pos.Size() < 50.f) || (bT4 && (W.BitsTune & 128) != 0 && Me.Pos.Size() < 80.f && M.FlyT >= 1.f)) {   /* 🔴 段 4: 低空の区域（85 m の内）へ飛んだまま入らない = 床 + 4 m は的になるだけ */ if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
 				}
 			}
 			break;
@@ -697,6 +697,42 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		if (M.Path.Num() == 0 && W.Walls.Num() > 0 && !Me.bOnLeaf) { Out.Throttle = 0.f; Out.Steer = 0.f; Out.bBrake = true; Out.bBoost = false; bHold = true; M.BlockedSec += Dt; }
 	}
 
+	// 🔴 docs/78 §5z-17 段 4（bot が使うビット 64 かつ 128）: 写しの区画（全員に配られた物）だけを読む
+	if ((W.BitsTune & 192) == 192 && !Me.bStunned && !Me.bDropping && !Me.bAir)
+	{
+		// 敵の衛星攻撃の予告の輪（区画 4・相手の物・着弾まで 2.2 秒の内）の中に居る = 輪の外へ（重なっていれば合わせた向き）
+		FVector2D Push = FVector2D::ZeroVector;
+		for (const FFieldV& Zn : W.Zones)
+		{
+			if (Zn.Kind != 4 || Zn.bMine || Zn.EndIn > 2.2f) { continue; }
+			const FVector2D Dz = Me.Pos - Zn.Pos;
+			const float Dl = float(Dz.Size());
+			if (Dl < Zn.R + 2.f) { Push += ((Dl > 0.3f) ? Dz / Dl : FVector2D(FMath::Cos(FMath::DegreesToRadians(Me.YawDeg)), FMath::Sin(FMath::DegreesToRadians(Me.YawDeg)))) * (Zn.R + 2.f - Dl); }
+		}
+		if (!Push.IsNearlyZero())
+		{
+			float ErrD = 0.f;
+			DriveTo(Me, Me.Pos + Push.GetSafeNormal() * 12.f, Out, ErrD);
+			Out.bBrake = false; Out.bBoost = Me.BoostMeter > 0.2f && FMath::Abs(ErrD) < 40.f;
+			bHold = false; ++M.DodgeN;
+		}
+		else if (!bHold && Out.Throttle > 0.5f)
+		{
+			// 味方の加速パネル（区画 7）が行く向きの前 14 m の内・左右 5 m の内に在る = 踏んで行く（少し寄るだけ = 道を外れない）
+			const FVector2D Fw(FMath::Cos(FMath::DegreesToRadians(Me.YawDeg)), FMath::Sin(FMath::DegreesToRadians(Me.YawDeg)));
+			for (const FFieldV& Zn : W.Zones)
+			{
+				if (Zn.Kind != 7 || !Zn.bMine) { continue; }
+				const FVector2D Dz = Zn.Pos - Me.Pos;
+				const float Al = float(FVector2D::DotProduct(Dz, Fw)), Sd = FMath::Abs(float(FVector2D::CrossProduct(Fw, Dz)));
+				if (Al < 3.f || Al > 14.f || Sd > 5.f || Sd < 1.f) { continue; }
+				float ErrP = 0.f;
+				DriveTo(Me, Zn.Pos, Out, ErrP);
+				++M.PanelStepN;
+				break;
+			}
+		}
+	}
 	// ---- 動けない: 進みたいのに 2 秒 1 m/s 未満 = 1 秒 後退して舵を逆へ → 道を取り直す ----
 	if (M.ReverseT > 0.f)
 	{
