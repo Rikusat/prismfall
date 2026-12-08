@@ -410,6 +410,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	const bool bX2Sh = TickX2Shields(DeltaSeconds, BarrierV);   // 素材の回: 六角の盾のメッシュ（出した = 下の前の板は描かない）
 	const bool bX2Sk = XGearCCFx2::On2(W, 2) && !XGearCCFx2::Neg() && X2Ready();   // 崩した版（陰性対照）= メッシュの層を出さない
 	const bool bGapX2 = XGearCCFx2::Gap(W) && X2Ready();   // 技の抜けを埋める回（Ric 2026-12-06）: G1〜G6（リペアの帯・道 2・スキャン・ドローン 2）は作ってあった新しい版を既定でも出す / xgear.CCFxGap 0 = 前の線
+	const bool bTnF = bGapX2 && XGearCCFx2::TuneLook(W) && TuneReady();   // 🔴 docs/78 §5z-15・§5z-17 段 2: 回復フィールド・防弾ドーム・衛星攻撃の予告・加速パネルは XGearCCCombatView7.cpp が描く
 	const bool bX2Beam = bX2Sk || bGapX2;
 	//   // 素材の回・第 2 段: 区画・ビーム・道・ドローンをメッシュで描く（資産が無ければ前の線のまま）
 	const bool bX2Wall = XGearCCFx2::DefMesh(W);                 // 素材の回: 壁 = 切り子の結晶の板（XGearCCWall が描く）= 前の面と縁の線は描かない
@@ -702,12 +703,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		if (GSv)
 		{
 			if (bX2Sk) { DrawX2Fields(GSv, LocalTeam, CamP); }   // 素材の回: 区画（回復・アンカー・天蓋・レイの前触れ・衝撃・道）はメッシュで描く
-			else if (bGapX2) { DrawX2Fields(GSv, LocalTeam, CamP, (1u << 6) | (1u << 3)); }   // 技の抜けを埋める回: 道（G2 G3）と天蓋（G15 の波紋の器）は既定でもメッシュで
+			else if (bGapX2) { DrawX2Fields(GSv, LocalTeam, CamP, (1u << 6) | (bTnF ? 0u : (1u << 3))); }
+			if (bTnF && !bX2Sk) { DrawTuneFields(GSv, LocalTeam, CamP); }   // 技の抜けを埋める回: 道（G2 G3）と天蓋（G15 の波紋の器）は既定でもメッシュで
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				if (bX2Sk) { break; }
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
+				if (bTnF && (Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || (Fd.Kind == 4 && Fd.StartTime > 0.f))) { continue; }   // 🔴 段 2: 新しい見えが描く
 				const float Dur4 = (Fd.StartTime > 0.f) ? FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f) : Skill::RayWindupSec;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告は自分の長さを持つ（StartTime > 0）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);

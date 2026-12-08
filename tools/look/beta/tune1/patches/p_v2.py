@@ -312,8 +312,8 @@ BLOCK = r'''if (bTn && bVis)
 			const float Rr = float(Pr.Size());
 			if (Rr > 100.f)
 			{
-				const float Mid = (Tune::FlyRingInM + Tune::FlyRingOutM) * 50.f;
-				const float Rc = (Rr > Mid) ? Rr - 220.f : Rr + 220.f;   // 帯の側へ 2.2 m
+				const float RingMidCm = (Tune::FlyRingInM + Tune::FlyRingOutM) * 50.f;
+				const float Rc = (Rr > RingMidCm) ? Rr - 220.f : Rr + 220.f;   // 帯の側へ 2.2 m
 				const float A0 = FMath::Atan2(float(Pr.Y), float(Pr.X));
 				const float Kf = 1.f - GEi(Ra / 0.6f);
 				for (int32 j = -4; j <= 4; ++j)

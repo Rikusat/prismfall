@@ -1,0 +1,158 @@
+// XGearCCCombatView7 — 機体とスキルの調整・段 2（docs/78 §5z-15・§5z-17・Ric 2026-12-07・08）: 区画の見え。口 = xgear.CCFxTune（既定 1）
+//   回復フィールド（黄緑のまま・真ん中の上にチームの色の結晶体・光の糸 6 本 = 残りの秒）/ 防弾ドーム（細かい柄 = 材が描く・地面の輪）/
+//   衛星攻撃の予告（外の輪 = 当たりの半径・内へ締まる輪 = あと何秒・自分に効く物は赤）/ 加速パネル（前へ流れる山形・四隅の結晶）
+//   🔴 見えだけ: 読むのは配られた区画（GS->Fields）と手元の時刻だけ。規則・当たり・bot に触らない。描かないサーバーでは呼ばれない（戦いの見えの器ごと無い）
+#include "XGearCCCombatView.h"
+#include "XGearCCGameState.h"
+#include "XGearCCPawn.h"
+#include "XGearCCCfg.h"
+#include "XGearCCFx2.h"
+#include "XGearCCTuning.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/World.h"
+
+namespace
+{
+	float TEo(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }   // 減速（現れる）
+	float TEi(float t) { t = FMath::Clamp(t, 0.f, 1.f); return t * t; }                                     // 加速（消える）
+}
+
+bool AXGearCCCombatView::TuneReady()
+{
+	if (TuneReadyState == 0)
+	{
+		const bool bOk = X2LoadMesh(TEXT("DomeS")) && X2LoadMat(TEXT("Dome_N")) && X2LoadMat(TEXT("Aura_N")) && X2LoadMat(TEXT("ScanWall_N"));
+		TuneReadyState = bOk ? 1 : -1;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNEFX] 段 2 の資産（網 DomeS・材 Dome / Aura / ScanWall）: %s"), bOk ? TEXT("読めた") : TEXT("🔴 足りない = 段 1 までの見えで描く"));
+	}
+	return TuneReadyState > 0;
+}
+
+void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_TuneFields);
+	UWorld* W = GetWorld();
+	if (!W || !GS) { return; }
+	using namespace XGearCC;
+	const float NowS = GS->Now(), Tw = W->GetTimeSeconds();
+	const FRotator R0 = FRotator::ZeroRotator;
+	for (const FXGearCCField& Fd : GS->Fields)
+	{
+		if (NowS >= Fd.EndTime) { continue; }
+		const bool bBar = (Fd.Kind == 4 && Fd.StartTime > 0.f);
+		if (!(Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || bBar)) { continue; }
+		const uint32 Fk = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		FX2Seen* Sn = X2FieldSeen.Find(Fk);
+		if (!Sn)
+		{
+			if (X2FieldSeen.Num() > 256) { X2FieldSeen.Reset(); }
+			FX2Seen N;
+			N.T0 = Tw;
+			N.FloorZ = float(Fd.Pos.Z) - 40.f;
+			FCollisionObjectQueryParams Obj;
+			Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+			FHitResult H;
+			const FVector P0 = FVector(Fd.Pos);
+			if (W->LineTraceSingleByObjectType(H, P0 + FVector(0.f, 0.f, 80.f), P0 - FVector(0.f, 0.f, 600.f), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCTuneFloor), false))) { N.FloorZ = float(H.ImpactPoint.Z); }
+			Sn = &X2FieldSeen.Add(Fk, N);
+		}
+		const float Age = Tw - Sn->T0;
+		const float InK = TEo(Age / 0.30f);                                                  // 現れる = 減速
+		const float OutK = FMath::Clamp((Fd.EndTime - NowS) / 0.40f, 0.f, 1.f);              // 消える
+		const float K = InK * OutK;
+		const FLinearColor Tc0 = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
+		const FLinearColor Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
+		const FVector Ct(Fd.Pos.X, Fd.Pos.Y, Sn->FloorZ + 5.f);
+		const float Rs = Fd.R;   // m（網の半径 = 1 m）
+		const uint64 K0 = uint64(Fk) << 8;
+		const bool bMine = int32(Fd.Team) == LocalTeam;
+		if (Fd.Kind == 1)
+		{
+			// ---- 回復フィールド（黄緑のまま）: 主 = 真ん中の上に浮くチームの色の結晶体（誰の区画か）/ 副 = 結晶体から縁の 6 点へ降りる光の糸（残りの秒で 1 本ずつ消える）+ 留めの結晶 / 地 = 縁の低い炎の幕・床の山形 ----
+			const FLinearColor Gc(0.10f, 1.f, 0.32f, 1.f);
+			const float Life = FMath::Max(Skill::RecoverFieldSec, 0.1f), Rem = Fd.EndTime - NowS;
+			X2Draw(K0 | 16, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
+			X2Draw(K0 | 17, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.75f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.85f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
+			X2Draw(K0 | 18, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.55f), 14.f, 0.22f, K, 0.45f);
+			const float EndC = FMath::Clamp(Rem / 0.5f, 0.f, 1.f);
+			const float Cs = (0.30f + 0.70f * InK) * EndC * (2.f - EndC);
+			const FVector Top = Ct + FVector(0.f, 0.f, 520.f + 14.f * FMath::Sin(Tw * 1.3f));
+			const float Spin = Tw * 26.f;
+			// 味方 = 細く背の高い両錐（◇）/ 相手 = 低く幅の広い逆さの結晶（▽）= 色を抜いても形で分かる
+			if (bMine) { X2Draw(K0 | 19, TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Spin, 0.f), Top, FVector(2.3f, 4.6f, 4.6f) * Cs), Tc); }
+			else { X2Draw(K0 | 19, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(-90.f, Spin, 0.f), Top, FVector(1.5f, 4.4f, 4.4f) * Cs), Tc); }
+			X2Draw(K0 | 20, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, -Spin * 1.6f, 0.f), Top - FVector(0.f, 0.f, 6.f), FVector(1.5f * Cs)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 6.f, 0.f, K, 0.f);   // 結晶体の腰の輪（チームの色）
+			const int32 NTh = FMath::Clamp(FMath::CeilToInt(Rem / Life * 6.f), 0, 6);
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const float An = FMath::DegreesToRadians(60.f * float(k) + 15.f);
+				const FVector Dv(FMath::Cos(An), FMath::Sin(An), 0.f);
+				const FVector Rim = Ct + Dv * (Rs * 100.f);
+				const bool bOn = k < NTh;
+				X2Draw(K0 | uint64(24 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, 60.f * float(k), 0.f), Rim + FVector(0.f, 0.f, 38.f), FVector(0.85f, 1.5f, 1.5f) * InK * (bOn ? 1.f : 0.55f)), bOn ? Gc : FLinearColor(0.32f, 0.42f, 0.36f, 0.8f));
+				if (bOn) { DrawX2Beam(K0 | uint64(32 + k), Top - FVector(0.f, 0.f, 90.f * Cs), Rim + FVector(0.f, 0.f, 75.f), FLinearColor(Gc.R, Gc.G, Gc.B, 0.70f * K), 8.f, 2.f, 1.f, 0.f, 0.55f); }
+			}
+			++NTn[6];
+		}
+		else if (Fd.Kind == 3)
+		{
+			// ---- 防弾ドーム: 目は材が描く（細かい目 + 大きい骨）。展開 0.4 秒 = 地面の輪から上へ灯る・終わりの 1 秒 = 目が上から消える・中に居る間は面と線を薄く ----
+			const bool bIn = FVector::DistSquared(CamP, Ct) < FMath::Square(double(Fd.R) * 100.0);
+			const float Dep = TEo(Age / 0.40f);
+			const float RemK = FMath::Clamp((Fd.EndTime - NowS) / 1.0f, 0.f, 1.f);
+			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 16, TEXT("DomeS"), TEXT("Dome_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 0.30f + 0.70f * RemK, Dep, OutK, bIn ? 1.f : 0.f))
+			{
+				GapApplyCanopy(Md, FVector(Fd.Pos));   // 被弾の輪（手元の見せ弾が面で止まった点）
+			}
+			X2Draw(K0 | 17, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 1.f), FVector(Rs * (0.90f + 0.10f * Dep))), Tc, 30.f, 0.f, K, 0.f);
+			X2Draw(K0 | 18, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * 1.07f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f), 30.f, 0.5f, K * 0.6f, 0.4f);
+			++NTn[7];
+		}
+		else if (bBar)
+		{
+			// ---- 衛星攻撃の予告（2 秒）: 外の輪 = 当たりの半径そのもの（動かない）/ 内へ締まる輪 = 着弾の瞬間に中心で閉じる（あと何秒かが形で読める）/ 自分に効く物（相手の物）= 赤 + 内向きの山形 + 回る刻み + 空から降りる細い線・味方の物 = 自チームの色で細く薄く ----
+			const float Dur = FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f);
+			const float Kc = FMath::Clamp(1.f - (Fd.EndTime - NowS) / Dur, 0.f, 1.f);
+			const bool bFoe = !bMine;
+			const FLinearColor Cw = bFoe ? FLinearColor(1.f, 0.20f, 0.12f, 1.f) : FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f);
+			const float Ap = bFoe ? (0.70f + 0.30f * Kc) : 0.32f;
+			const float InR = TEo(Age / 0.18f);
+			X2Draw(K0 | 16, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (1.18f - 0.18f * InR))), Cw, 24.f, bFoe ? -1.4f : 0.f, Ap * InR, bFoe ? 1.f : 0.f);
+			X2Draw(K0 | 17, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 3.f), FVector(FMath::Max(Rs * (1.f - Kc * Kc), 0.15f))), Cw, 16.f, 0.f, Ap * InR, 0.f);
+			if (bFoe)
+			{
+				X2Draw(K0 | 18, TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 35.f, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Rs * 0.985f)), Cw, 4.f, 0.f, 0.90f * InR, 0.f);
+				X2Draw(K0 | 19, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.10f + 0.10f * Kc, 0.10f + 0.10f * Kc, 45.f)), Cw, 10.f, -3.0f, (0.28f + 0.55f * Kc) * InR, 0.f);
+			}
+			++NTn[8];
+		}
+		else if (Fd.Kind == 7)
+		{
+			// ---- 加速パネル（6 × 6 m）: 面 = 前へ流れる山形（置いてから 0.3 秒で速くなる = 踏める）+ 両脇の線（判定の形）+ 四隅の留めの結晶。相手のパネルは薄く ----
+			const float Lr = Fd.Len * 100.f, Hw = Fd.R * 100.f;
+			const float Arm = FMath::Clamp((NowS - Fd.StartTime) / Tune::PanelArmSec, 0.f, 1.f);
+			const FLinearColor Cp = bMine ? Tc : FLinearColor(Tc.R, Tc.G, Tc.B, 0.40f);
+			const float Yr = FMath::DegreesToRadians(Fd.Yaw);
+			const FVector Dp(FMath::Cos(Yr), FMath::Sin(Yr), 0.f), Pp(-Dp.Y, Dp.X, 0.f);
+			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cp, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? 1.6f : 0.55f) * K, 0.f);
+			for (int32 c = 0; c < 4; ++c)
+			{
+				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
+				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, 28.f), FVector(0.62f, 1.1f, 1.1f) * InK * (bMine ? 1.f : 0.7f)), Cp);
+			}
+			if (bMine && Arm >= 1.f)
+			{
+				// 前の縁の低い光（加速の向き = こちらへ抜ける）
+				X2Draw(K0 | 17, TEXT("Ribbon"), TEXT("Beam_N"), FTransform(FRotator(0.f, Fd.Yaw + 90.f, 0.f), Ct + Dp * (Lr * 0.5f) - Pp * Hw + FVector(0.f, 0.f, 6.f), FVector(Hw * 2.f / 100.f, 0.22f, 1.f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.75f * K), Hw * 2.f, 2.f, 1.f, 0.f);
+			}
+			++NTn[9];
+		}
+	}
+	static float LastLog = -99.f;
+	if (Tw - LastLog >= 10.f || Tw < LastLog)
+	{
+		LastLog = Tw;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNEFX] 段 2 の見え（xgear.CCFxTune 1）描いた回り: 突進の金 %d・構えの紫 %d・加速中 %d・低空の切り替え %d・分身の巡回 %d・輪の幕 %d ｜ 回復 %d・ドーム %d・予告 %d・パネル %d ｜ 光の壁 %d・破甲の割れ目 %d"),
+		       NTn[0], NTn[1], NTn[2], NTn[3], NTn[4], NTn[5], NTn[6], NTn[7], NTn[8], NTn[9], NTn[10], NTn[11]);
+	}
+}

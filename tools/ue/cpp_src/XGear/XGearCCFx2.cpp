@@ -74,6 +74,8 @@ namespace
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
+	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
+	FAutoConsoleVariableRef CVarFxTuneLook(TEXT("xgear.CCFxTune"), GFxTuneLook, TEXT("CC docs/78 §5z-15・§5z-17 段 2（Ric 2026-12-07・08）: 1 = 新しい見え（回復フィールドの結晶体・アサルトの Q 金 / E 紫のオーラ・防弾ドームの細かい柄・スキャンの光の壁・衛星攻撃の予告・加速パネル・低空への切り替え ほか）/ 0 = 段 1 までの見え。既定 1（xgear.CCFxGap が 1 の間だけ）"), ECVF_Cheat);
 	TMap<FName, int32> GapCount;   // Gp_ の効果を出した数（名前ごと）
 	TSet<FName> GapMissLogged;
 	float LastLogGap = -99.f;
@@ -427,6 +429,7 @@ void Field(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot
 void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ.Reset(); }
 
 bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
+bool TuneLook(const UWorld* W) { return GFxTuneLook != 0 && Gap(W); }
 
 void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor)
 {

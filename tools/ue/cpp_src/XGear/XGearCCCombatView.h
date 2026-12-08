@@ -188,6 +188,11 @@ public:
 	float GapTracerHitMeT = -9.f;                                                        // G14: 手元の見せ弾が自機に当たった時刻（技の当たりと見分ける）
 private:
 	void TickGap(float Dt);
+	// 🔴 docs/78 §5z-15・§5z-17 段 2（xgear.CCFxTune）: 区画の見え（XGearCCCombatView7.cpp）
+	void DrawTuneFields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP);
+	bool TuneReady();              // 段 2 の資産（網 DomeS・材 Dome / Aura / ScanWall）が読めたか（読めなければ段 1 までの見えのまま）
+	int32 TuneReadyState = 0;
+	int32 NTn[12] = { 0 };          // 計器: 描いた回り（0 突進の金・1 構えの紫・2 加速中・3 低空の切り替え・4 分身の巡回・5 輪の幕・6 回復・7 ドーム・8 予告・9 パネル・10 光の壁・11 破甲）
 	UMaterialInstanceDynamic* X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri = 0);   // SortPri = 半透明の描く順（壁越しの輪郭 = 結晶の壁の後に描く）
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn
@@ -202,6 +207,7 @@ private:
 		float FloorZ = 0.f, FloorNext = 0.f; bool bFloor = false;
 		float StreakT = -9.f; FVector StreakFrom = FVector::ZeroVector;
 		int32 FastN = 0;                                   // 速い窓が続いた数（突進 = 2 つ以上）
+		bool bTnDash = false; float TnDashAt = -9.f, TnDashEnd = -9.f, TnAuraAt = -9.f, TnHcT = 0.f, TnRingAt = -9.f; int32 TnHc = -1, TnRingStops = 0; float TnNext[4] = { 0.f, 0.f, 0.f, 0.f };   // 🔴 段 2（xgear.CCFxTune）
 		float LosNext = 0.f, XrayK = 0.f; bool bLos = true;   // 壁越しの輪郭: 見通し（印を見ない）・出入りの濃さ
 		uint8 PopBits = 0;                                  // r2: 状態が付いた瞬間（まだ見せていない = 見えた時に 1 回の弾け）
 		int32 ImmuneN = 3;                                  // r2: 免疫の欠片の残り（減った瞬間に小さい弾け）
