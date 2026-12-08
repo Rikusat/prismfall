@@ -104,3 +104,10 @@
 - 音を触った時に足す確かめ: 取り込み `--content 31` を 2 回（2 回目 = 同じで触らない 15）/ 受け入れ `py -3 -I -X utf8 tools/audio/xgear_voice_check.py` / 響きの録音 `bash /c/xgear_tools/tune1/vo_rec.sh <札>` → `py -3 -I -X utf8 tools/audio/xgear_voice_fxcheck.py <rec.wav> <ue.log>`（乾いた段 −120 dB・山びこと残響が「出ている」）/ 試合の終わりの行 `[CC-SPACE]`（耳元で鳴った音 = 環境だけ）・`[CC-VOICE]`・`[CC-ELEVEN]`・`[CC-SOUND-WORLD] 確定音と撃破の音の位置の門`（門の外なのに相手の位置から = 0・陰性対照 `xgear.CCSfxFoeGateOff 1` で 0 より多い）。
 - 釣り合いの束 = `bash tools/look/beta/skill5t/run_k3.sh <名前> "<命令>"`（1 本 ≤ 18 分 = 10 試合・続きから）→ `py -3 -X utf8 tools/look/beta/tune1/t1k_table.py <前> <後>`・コアの中の計器 = `tools/look/beta/tune1/t1c_core.py`。
 
+
+🔴 2026-12-09（tune2・docs/78 §5z-19・報告 `tools/look/beta/tune2/REPORT_tune2.md` §8）:
+- 既定 = `xgear.CCTune 255`・`xgear.CCTuneB 7`（ビット 4 = ジャマーの分身の撃つ量 + 0.15）。同じ種は 4 組: `xgear.CCTune 0` ↔ `z_det_g`（56 行）/ `xgear.CCTune 127` ↔ `z_det_j`（50 行）/ **tune1 の最後の形** `xgear.CCTuneB 3` ↔ `z_det_l`（種 1）・`z_det_m`（種 2）/ **今の既定** ↔ `z_det_n`（種 1・50 行）・`z_det_o`（種 2・56 行）。1 本 = `bash tools/look/beta/tune2/det_seed.sh <名前> <種> "<命令>" <基準>`。
+- 最後のビルド t2_e: 同じ種 6 本 ✅・導線 43 / 43・形 A 3 / 3（クライアントの戻し 1 回・出撃の直後 0）・出荷のコンパイル 成功・盤面 B 12 / 12（最小 87.0 fps）・盤面 A 14 / 14（最小 131.0 fps）・網の道具 ✅（陰性対照 34 / 34）。
+- 形 A の戻しを数える = `py -3 -X utf8 tools/look/beta/tune2/t2_corr.py <組>=<フォルダ>,… [--rows]`（札と証拠で 9 つに分ける・`--selftest`）。1 本 = `bash C:/xgear_tools/tune2/fa.sh <名前> "<サーバー>" "<クライアント>" [秒]`（ゲートと同じ引数・環境 `LAG`・`LOSS`）。線 = 既定で「出だし 0・頭 10 秒の内 0」。
+- HUD の枠の揺れを触った時: `bash C:/xgear_tools/tune2/deny_shot.sh <札> "xgear.CCShotEvery 1000"` → `py -3 -X utf8 tools/look/beta/tune2/t2_deny_px.py C:/xgear_tools/tune2/<札>`（陰性対照の枚 `dn_n` が近い帯で落ちる事・直した枚が 0）。
+- 🔴 導線のゲートの台本は、前の枚（`flow_*.png`）を消さない形に直した（始まりの印より新しい枚だけを写す = Ric 2026-12-08「台本が消してよいのは、その回の台本が作った物だけ」）。
