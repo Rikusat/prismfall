@@ -46,7 +46,7 @@ namespace
 	const float GBedBase[4] = { 0.30f, 0.30f, 0.34f, 0.34f };
 	// 場所に置く音の種類: 0 = 縁と落とし口（A2）/ 1 = 可動橋（A3）/ 2 = 結晶（A5）
 	struct FKind { int32 Wave; int32 Slots; float NearM, FarM, Base; const TCHAR* Label; };
-	const FKind GKind[3] = { { WEdge, 3, 4.f, 30.f, 0.45f, TEXT("縁") }, { WBridge, 2, 8.f, 55.f, 0.50f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.38f, TEXT("結晶") } };
+	const FKind GKind[3] = { { WEdge, 3, 2.f, 16.f, 0.50f, TEXT("縁") }, { WBridge, 2, 6.f, 45.f, 0.50f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.38f, TEXT("結晶") } };
 	constexpr int32 NBed = 4, NSlot = 7, NComp = NBed + NSlot;   // 部品の並び = 土台 4 + 場所 7（縁 3・橋 2・結晶 2）
 	const int32 GSlotKind[NSlot] = { 0, 0, 0, 1, 1, 2, 2 };
 
@@ -146,7 +146,7 @@ namespace
 			{
 				FVector2D Pv, Dir; float L = 0.f, Hw = 0.f;
 				if (!XGearCCExt::BridgeFallFrame(i, Pv, Dir, L, Hw)) { continue; }
-				for (const float A : { 0.15f, 0.5f, 0.85f }) { AddEm(FVector(Pv.X, Pv.Y, 0.f), 1, FString::Printf(TEXT("橋 %d の %.0f%%"), i, A * 100.f), i, A); GEm.Last().P = BridgePos(GEm.Last()); GEm.Last().bOutCore = true; }
+				for (const float A : { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f }) { AddEm(FVector(Pv.X, Pv.Y, 0.f), 1, FString::Printf(TEXT("橋 %d の %.0f%%"), i, A * 100.f), i, A); GEm.Last().P = BridgePos(GEm.Last()); GEm.Last().bOutCore = true; }
 			}
 			// 範囲 = 歩ける範囲（配置ファイルの param bounds・walk_* 行）。無ければ盤面の箱（1 回目は盤面の箱だけ読んで、南北 ±120 m の外を探していなかった）
 			const bool bWalk = B->WalkMin.X < B->WalkMax.X && B->WalkMin.Y < B->WalkMax.Y;
@@ -172,7 +172,7 @@ namespace
 			}
 			GBuildMs += (FPlatformTime::Seconds() - T0) * 1000.0;
 			if (GGridI < GGridNX * GGridNY) { return; }
-			// 縁 = 床の在る升で、4 つの隣のどれかに床が無い（盤面の外は「無い」）。18 m より近い物は 1 つにする（先に置いた落とし口も数える）
+			// 縁 = 床の在る升で、4 つの隣のどれかに床が無い（盤面の外は「無い」）。9 m より近い物は 1 つにする（先に置いた落とし口も数える）
 			const double T1 = FPlatformTime::Seconds();
 			auto Has = [&](int32 X, int32 Y) { return X >= 0 && Y >= 0 && X < GGridNX && Y < GGridNY && GGridZ[Y * GGridNX + X] > -1.e8f; };
 			int32 NEdgeCell = 0, NFloor = 0;
@@ -190,7 +190,7 @@ namespace
 					++NEdgeCell;
 					const FVector Pw = UXGearCCBoard::MapToWorld(FVector2D(GGridX0 + X * GridM, GGridY0 + Y * GridM), GGridZ[Y * GGridNX + X] + 100.f);
 					bool bNear = false;
-					for (const FVector& A : Acc) { if (FVector::DistSquared(A, Pw) < FMath::Square(1800.0)) { bNear = true; break; } }
+					for (const FVector& A : Acc) { if (FVector::DistSquared(A, Pw) < FMath::Square(900.0)) { bNear = true; break; } }
 					if (bNear) { continue; }
 					Acc.Add(Pw);
 					const FVector2D Mp = UXGearCCBoard::WorldToMap(Pw);
@@ -209,7 +209,7 @@ namespace
 			GBuild = 2;
 			int32 Nk[3] = { 0, 0, 0 }, NIn = 0;
 			for (const FEm& E : GEm) { ++Nk[E.Kind]; if (!E.bOutCore) { ++NIn; } }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 3 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d （床の無い側が 12 m 以上 続く所）→ 18 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 3 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d （床の無い側が 12 m 以上 続く所）→ 9 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
 			       Nk[0], XGearCCExt::NumHatches(), Nk[1], XGearCCExt::NumBridges(), Nk[2], GCoreRCm / 100.f, NIn, GridM, GGridNX, GGridNY, NFloor, NEdgeCell, Nk[0] - XGearCCExt::NumHatches(), GTraces, GBuildMs, FPlatformTime::Seconds() - GBuildT0);
 			FString Row;
 			for (int32 i = 0; i < GEm.Num(); ++i)
@@ -217,7 +217,7 @@ namespace
 				const FEm& E = GEm[i];
 				const FVector2D Mp = UXGearCCBoard::WorldToMap(E.P);
 				Row += FString::Printf(TEXT("%s%d:%s(%.0f,%.0f,%.0f)p%.3f"), Row.IsEmpty() ? TEXT("") : TEXT(" | "), i, GKind[E.Kind].Label, Mp.X, Mp.Y, E.P.Z / 100.f, E.Pitch);
-				if ((i % 12) == 11 || i == GEm.Num() - 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 点（盤面 x, y m・高さ m・音程）: %s"), *Row); Row.Reset(); }
+				if ((i % 16) == 15 || i == GEm.Num() - 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 点（盤面 x, y m・高さ m・音程）: %s"), *Row); Row.Reset(); }
 			}
 		}
 	}

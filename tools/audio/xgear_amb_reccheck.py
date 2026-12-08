@@ -82,8 +82,9 @@ def main():
         print("|---|---|---:|---:|---:|---:|---:|---:|---:|---|")
         for t, k, nm, pos in rows:
             t0 = (t - t_rec).total_seconds()
-            s = stat(seg(a, sr, t0 + 2.5, t0 + 5.5), sr)
-            near = [x for x in amb if 2.0 <= (x[0] - t).total_seconds() <= 6.0]
+            w0 = 4.5 if k >= 5 else 2.5   # コアの外 = コアを出る頃に制圧のアナウンス（高台の山びこ + 残響 約 4 秒）が入り得る = 窓を後ろへ
+            s = stat(seg(a, sr, t0 + w0, t0 + w0 + 3.0), sr)
+            near = [x for x in amb if 2.0 <= (x[0] - t).total_seconds() <= (8.0 if k >= 5 else 6.0)]
             st = near[-1][1] if near else ""
             st = re.sub(r" ｜ 累計.*$", "", st)[:150]
             if s is None:
