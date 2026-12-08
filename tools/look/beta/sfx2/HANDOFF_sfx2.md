@@ -70,6 +70,7 @@
                          → py -3 -X utf8 tools/audio/xgear_sfx_abcheck2.py C:/xgear_tools/meas/<名前>.log <録音の WAV> --md …
                        8 分の試合（裏で起こして前景で wait_job.py）: run_meas.sh <名前> 515 "xgear.CCMatch 1, xgear.CCPreSec 4, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotPlayer 1, xgear.CCSoundLog 1, xgear.CCSfxRec 495"
                          → py -3 -X utf8 tools/audio/xgear_sfx_recstat2.py <ログ> <録音> --log2 C:/xgear_tools/meas/sfx_m8.log --wav2 C:/UE/XGear5/Saved/XGearAuto/sfx_rec_20261128_110018.wav --md …
+                         🔴 2026-12-08: 相手の録音（`sfx_rec_20261128_110018.wav`）は無い（CC の台本が消した・取り直さない = Ric 2026-12-08 21:59・docs/78 §5z-19）= `--log2`・`--wav2` を外して 1 組で回すか、並べたい時は相手を録り直す。
 ```
 
 - 計器の自己検査: `xgear_sfx_weight.py --selftest`・`xgear_sfx_judge2.py --selftest`・`xgear_sfx_burst2.py --selftest`。
