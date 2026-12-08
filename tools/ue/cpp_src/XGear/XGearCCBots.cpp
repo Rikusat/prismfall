@@ -305,6 +305,12 @@ void UXGearCCBots::Tick(float Dt)
 		B.Mem.bDummy = GXGearCCBotDummy != 0;
 		if (GXGearCCBotFreeze == P->Team || (GXGearCCBotDummy != 0 && P->Team == HumanTeam)) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
+		{
+			// 🔴 段 4 の計器（数えるだけ）: 予告の輪から出ようとした直後（1.5 秒の内）に落ち始めた回数
+			if (B.Mem.DodgeN != B.Mem.DodgeSeen) { B.Mem.DodgeSeen = B.Mem.DodgeN; B.Mem.DodgeAgo = 0.f; } else { B.Mem.DodgeAgo += Dt; }
+			if (B.Mem.FallSeen < 0) { B.Mem.FallSeen = P->Move->FallStarts; }
+			if (P->Move->FallStarts != B.Mem.FallSeen) { B.Mem.FallSeen = P->Move->FallStarts; ++B.Mem.FallAllN; if (B.Mem.DodgeAgo < 1.5f) { ++B.Mem.DodgeFallN; } }
+		}
 		if (GXGearCCBotDummy != 0) { B.Cmd.bFire = false; B.Cmd.bQ = false; B.Cmd.bE = false; B.Cmd.bF = false; B.Cmd.bAlt = false; B.Cmd.WantRole = -1; }
 		if (B.Mem.Objective != Obj0 && (B.Mem.Objective == OBridge || Obj0 == OBridge) && ObjLogged < 120)
 		{
@@ -472,9 +478,9 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 	}
 	{
 		// 🔴 docs/78 §5z-17 段 4 の計器: bot が新しい仕組みを使った回り（頭の記憶の和・数えるだけ）
-		int64 Dg = 0, Ps = 0; int32 NDg = 0, NPs = 0;
-		for (const FBot& B : Bots) { Dg += B.Mem.DodgeN; Ps += B.Mem.PanelStepN; NDg += (B.Mem.DodgeN > 0) ? 1 : 0; NPs += (B.Mem.PanelStepN > 0) ? 1 : 0; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-TUNE] 試合の終わり: 敵の予告の輪から出ようとした回り %lld（%d 機）・味方の加速パネルへ寄った回り %lld（%d 機）"), Dg, NDg, Ps, NPs);
+		int64 Dg = 0, Ps = 0; int32 NDg = 0, NPs = 0, NFallD = 0, NFallA = 0;
+		for (const FBot& B : Bots) { Dg += B.Mem.DodgeN; Ps += B.Mem.PanelStepN; NDg += (B.Mem.DodgeN > 0) ? 1 : 0; NPs += (B.Mem.PanelStepN > 0) ? 1 : 0; NFallD += B.Mem.DodgeFallN; NFallA += B.Mem.FallAllN; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-TUNE] 試合の終わり: 敵の予告の輪から出ようとした回り %lld（%d 機）・味方の加速パネルへ寄った回り %lld（%d 機）｜ 落ち始めた %d 回・うち輪から出ようとした直後 1.5 秒の内 %d 回"), Dg, NDg, Ps, NPs, NFallA, NFallD);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 敵の HP の読み（自分が当てた直後 2 秒）: 読んだ %lld 回・そのうち届いた数と違った %lld 回 ｜ 陰性対照 xgear.CCBotEyeHpLive %d"), EyeHpReads, EyeHpDiffs, GXGearCCBotEyeHpLive);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);

@@ -7,6 +7,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCCfg.h"   // 段 7: 数の調整の倍率
+#include "XGearCCBoard.h"   // 段 4 の計器: コアの区域の半径
 #include "XGearCCWall.h"
 #include "XGearCCDrone.h"
 #include "Components/BoxComponent.h"
@@ -310,6 +311,14 @@ void UXGearCCRules::TickCombat(float Dt)
 				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
 				float Amt = Wp.Damage * K * OverK * BalDmgK(Pr.Weapon);
 				if (Wp.bFalloffAll) { ++TuneSgHits[(Dist < 10.f) ? 0 : ((Dist < 20.f) ? 1 : ((Dist < 30.f) ? 2 : 3))]; TuneSgDamage += Amt; }   // 🔴 docs/78 §5z-15 の計器（当たった距離の帯）
+				{
+					// 🔴 docs/78 §5z-17 段 4 の計器（数えるだけ）: コアの区域の中に居る相手への主射撃
+					const UXGearCCBoard* Bz = UXGearCCBoard::Get(GetWorld());
+					const bool bInCore = Bz && T->MapXY().Size() <= Bz->ZoneRM;
+					const int32 Ro = (Pr.Owner.IsValid() && Pr.DmgK == 1.f) ? FMath::Clamp(int32(Pr.Owner->RoleIdx), 0, 4) : -1;
+					if (Ro >= 0) { TuneWpnDmg[Ro] += Amt; if (bInCore) { TuneCoreDmg[Ro] += Amt; } }
+					if (Wp.bFalloffAll && bInCore) { ++TuneSgCoreHits[(Dist < 10.f) ? 0 : 1]; TuneSgCoreDamage += Amt; }
+				}
 				if (Pr.DmgK != 1.f) { Amt *= Pr.DmgK; }   // 🔴 §5t: 分身の弾（/fp:fast = 前の式に掛け算を足さない）
 				const float D = ApplyDamage(T, Amt, Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)

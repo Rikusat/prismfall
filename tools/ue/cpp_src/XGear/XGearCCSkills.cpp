@@ -1342,6 +1342,8 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	const FWeapon& As = XGearCCCfg::WeaponOf(0, RTune);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: ビット %d ｜ アサルトの 1 発 %.1f ｜ ディフェンダーの主射撃 = %s（%d 粒 × %.1f・間隔 %.2f 秒・半角 %.1f°・射程 %.0f m・減り %.0f m から × %.2f）・撃った %lld 回・機体に当たった粒 10 m 未満 %lld / 20 m 未満 %lld / 30 m 未満 %lld / その先 %lld・機体へのダメージ %.0f・壁と天蓋へ %.0f"),
 	       Why, RTune, As.Damage, Sg.Name, Sg.Count, Sg.Damage, Sg.Interval, Sg.SpreadDeg, Sg.RangeM, Sg.FalloffFromM, Sg.FalloffK, TuneSgShots, TuneSgHits[0], TuneSgHits[1], TuneSgHits[2], TuneSgHits[3], TuneSgDamage, TuneSgWallDamage);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: コアの区域の中の相手への主射撃のダメージ（役ごと・分身の弾は除く）= アサルト %.0f / ディフェンダー %.0f / サポート %.0f / オペレーター %.0f / ジャマー %.0f ｜ 全部の場所 = %.0f / %.0f / %.0f / %.0f / %.0f ｜ 重散弾がコアの中の相手に当てた粒 10 m 未満 %lld・その先 %lld・ダメージ %.0f"),
+	       Why, TuneCoreDmg[0], TuneCoreDmg[1], TuneCoreDmg[2], TuneCoreDmg[3], TuneCoreDmg[4], TuneWpnDmg[0], TuneWpnDmg[1], TuneWpnDmg[2], TuneWpnDmg[3], TuneWpnDmg[4], TuneSgCoreHits[0], TuneSgCoreHits[1], TuneSgCoreDamage);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);

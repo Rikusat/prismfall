@@ -115,6 +115,8 @@ private:
 	int32 RTune = 0;                                 // 🔴 docs/78 §5z-15: xgear.CCTune（この回りの値・GameState::Rule5t の上の 8 ビットへ写す）
 	int64 TuneSgShots = 0, TuneSgHits[4] = { 0, 0, 0, 0 };   // 計器: 重散弾を撃った回数・機体に当たった粒（距離 10 m 未満 / 20 / 30 / それより先）
 	double TuneSgDamage = 0.0, TuneSgWallDamage = 0.0;       // 計器: 重散弾が機体に入れたダメージ・壁と天蓋に入れたダメージ
+	double TuneWpnDmg[5] = { 0.0, 0.0, 0.0, 0.0, 0.0 }, TuneCoreDmg[5] = { 0.0, 0.0, 0.0, 0.0, 0.0 };   // 計器: 主射撃が機体に入れたダメージ（役ごと・分身の弾は除く）・うち相手がコアの区域の中
+	int64 TuneSgCoreHits[2] = { 0, 0 }; double TuneSgCoreDamage = 0.0;                                   // 計器: 重散弾がコアの区域の中の相手に当てた粒（10 m 未満 / その先）とダメージ
 	void LogTune(const TCHAR* Why);
 	void TryPlacePanel(AXGearCCPawn* P, bool bCan);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（区画の種類 7）
 	void TickPanels();                                // 踏んだ味方（と分身）に加速
