@@ -11,7 +11,22 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIR = os.path.join(REPO, "assets", "audio", "cc", "voice")
 MAN = os.path.join(REPO, "data", "audio", "cc_voice_manifest.json")
 # 役（0 = 朝と昼 / 1 = 夕焼け / 2 = 夜）= Ric 2026-12-08 の追記
-WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "朝と昼（試合の 0:00〜3:00）"), ("XGEAR_kill_FrameDown_v2_TC_R1", 1, "夕焼け（3:00〜5:00）"), ("XGEAR_kill_FrameDown_v2_TA_R1", 2, "夜（5:00〜・終盤）")]
+# 役: kind = kill（撃破のボイス・slot 0 朝と昼 / 1 夕焼け / 2 夜）/ sfx（効果音）/ vo（試合のアナウンス）。key = C++ が読む鍵。len = 長さの線 ms（None = 見ない）・pk = 頭の線 dBFS（下, 上）
+WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "撃破のボイス: 朝と昼（試合の 0:00〜3:00）", "kill", "kill_day", (700, 770), (-99, -3)),
+        ("XGEAR_kill_FrameDown_v2_TC_R1", 1, "撃破のボイス: 夕焼け（3:00〜5:00）", "kill", "kill_sunset", (700, 770), (-99, -3)),
+        ("XGEAR_kill_FrameDown_v2_TA_R1", 2, "撃破のボイス: 夜（5:00〜・終盤）", "kill", "kill_night", (700, 770), (-99, -3)),
+        ("XGEAR_sfx_defender_shotgun_fire_2", 0, "効果音: ディフェンダーのショットガンの発射", "sfx", "shotgun", None, (-9, -3)),
+        ("XGEAR_sfx_hit_confirm_2", 0, "効果音: 自分の弾が当たった確定音（Ric の追記の名前は _1・置かれたのは _2）", "sfx", "hit", None, (-9, -3)),
+        ("XGEAR_sfx_operator_strike_warning_1", 0, "効果音: 衛星攻撃の予告（2.0 秒）", "sfx", "bar_warn", (1900, 2050), (-9, -3)),
+        ("XGEAR_sfx_operator_strike_impact_1", 0, "効果音: 衛星攻撃の着弾", "sfx", "bar_land", None, (-9, -3)),
+        ("XGEAR_sfx_support_speedpad_deploy_1", 0, "効果音: 加速パネルを置いた", "sfx", "pan_place", None, (-9, -3)),
+        ("XGEAR_sfx_support_speedpad_boost_2", 0, "効果音: 加速パネルで加速した", "sfx", "pan_boost", None, (-9, -3)),
+        ("XGEAR_vo_match_start_CombatEngaged_2", 0, "アナウンス: 試合開始", "vo", "vo_start", None, (-99, -1)),
+        ("XGEAR_vo_core_secured_CoreSecured_2", 0, "アナウンス: 自分のチームがコアを取った", "vo", "vo_core_up", None, (-99, -1)),
+        ("XGEAR_vo_core_lost_CoreLost_1", 0, "アナウンス: 自分のチームがコアを取られた", "vo", "vo_core_down", None, (-99, -1)),
+        ("XGEAR_vo_one_minute_OneMinuteRemaining_2", 0, "アナウンス: 残り 1 分", "vo", "vo_1min", None, (-99, -1)),
+        ("XGEAR_vo_victory_MissionCompleteVictory_1", 0, "アナウンス: 勝利", "vo", "vo_win", None, (-99, -1)),
+        ("XGEAR_vo_defeat_MissionFailedDefeat_1", 0, "アナウンス: 敗北", "vo", "vo_lose", None, (-99, -1))]
 
 def db(x):
     return 20.0 * math.log10(x) if x > 0 else -120.0
@@ -45,28 +60,28 @@ def measure(path):
 
 def main():
     rows = []
-    for name, slot, when in WANT:
+    for name, slot, when, kind, key, wlen, wpk in WANT:
         p = os.path.join(DIR, name + ".wav")
         if not os.path.isfile(p):
-            print("🔴 無い: assets/audio/cc/voice/%s.wav（%s）" % (name, when)); rows.append({"name": name, "slot": slot, "when": when, "file": name + ".wav", "sha256": None}); continue
+            print("🔴 無い: assets/audio/cc/voice/%s.wav（%s）" % (name, when)); rows.append({"name": name, "slot": slot, "when": when, "kind": kind, "key": key, "file": name + ".wav", "sha256": None}); continue
         m = measure(p)
         sha = hashlib.sha256(open(p, "rb").read()).hexdigest()
         ok_fmt = m["sr"] == 48000 and m["bits"] == 16 and m["ch"] == 1
-        ok_len = 700.0 <= m["ms"] <= 770.0
-        ok_pk = m.get("peak_db", 0) <= -3.0
+        ok_len = (wlen is None) or (wlen[0] <= m["ms"] <= wlen[1])
+        ok_pk = wpk[0] <= m.get("peak_db", 0) <= wpk[1]
         ok_edge = m.get("first_db", 0) <= -50 and m.get("last_db", 0) <= -50
         print("%s %s ｜ %d Hz / %d bit / %d ch %s ｜ 長さ %.1f ms %s ｜ 頭 %.2f dBFS %s・RMS %.1f dB ｜ 頭の無音 %.1f ms・尻の無音 %.1f ms ｜ 最初の標本 %.1f dB・最後の標本 %.1f dB %s ｜ 直流 %.5f ｜ 隣の標本の跳びの最大 %.3f（%.1f ms の所）｜ %d バイト" % (
-            "✅" if (ok_fmt and ok_len and ok_pk and ok_edge) else "⚠", name, m["sr"], m["bits"], m["ch"], "✅" if ok_fmt else "🔴", m["ms"], "✅" if ok_len else "⚠（0.70〜0.77 秒の外）",
-            m.get("peak_db", 0), "✅" if ok_pk else "⚠（−3 dBFS より大きい）", m.get("rms_db", 0), m.get("lead_silence_ms", 0), m.get("tail_silence_ms", 0),
+            "✅" if (ok_fmt and ok_len and ok_pk and ok_edge) else "⚠", name, m["sr"], m["bits"], m["ch"], "✅" if ok_fmt else "🔴", m["ms"], ("✅" if wlen else "") if ok_len else "⚠（線 %d〜%d ms の外）" % wlen,
+            m.get("peak_db", 0), "✅" if ok_pk else "⚠（線 %d〜%d dBFS の外）" % wpk, m.get("rms_db", 0), m.get("lead_silence_ms", 0), m.get("tail_silence_ms", 0),
             m.get("first_db", 0), m.get("last_db", 0), "✅" if ok_edge else "⚠（0 から始まらない / 終わらない = プチの元）", m.get("dc", 0), m.get("max_jump", 0), m.get("max_jump_ms", 0), os.path.getsize(p)))
-        rows.append(dict({"name": name, "slot": slot, "when": when, "file": name + ".wav", "sha256": sha, "bytes": os.path.getsize(p)}, **m))
+        rows.append(dict({"name": name, "slot": slot, "when": when, "kind": kind, "key": key, "file": name + ".wav", "sha256": sha, "bytes": os.path.getsize(p)}, **m))
     if "--mix" in sys.argv:
         kp = sys.argv[sys.argv.index("--mix") + 1]
         _, _, ksr, _, k = read(kp)
         gains = [1.0, 0.71, 0.5]
-        for name, slot, when in WANT:
+        for name, slot, when, kind, key, wlen, wpk in WANT:
             p = os.path.join(DIR, name + ".wav")
-            if not os.path.isfile(p): continue
+            if not os.path.isfile(p) or kind != "kill": continue
             _, _, sr, _, v = read(p)
             kk = k
             if sr != ksr:   # 直線の補間で声の標本化へ合わせる（頭の目安には足りる）
@@ -83,8 +98,8 @@ def main():
             kpk = db(max(abs(x) for x in k)); krms = db(math.sqrt(sum(x * x for x in k) / len(k)))
             print("  重ね %s + %s（撃破の音だけ = 頭 %.2f dBFS・RMS %.1f dB・%.0f ms）: %s" % (name[-8:], os.path.basename(kp), kpk, krms, 1000.0 * len(k) / ksr, " / ".join(out)))
     if "--write" in sys.argv:
-        doc = {"what": "Ric が用意した声・アナウンスの原本（撃破のボイスアナウンス・docs/78 §5z-18・Ric 2026-12-08）",
-               "source": "ElevenLabs（有料のプラン = 商用に使える）で作った声 + 確定音・軽い加工（Ric）", "voice": "XGEAR AURA-01 Robotic", "made": "2026-12-08", "placed": "2026-12-08 15:37（Ric）",
+        doc = {"what": "Ric が用意した音の原本（撃破のボイス 3・効果音 6・試合のアナウンス 6・docs/78 §5z-18・Ric 2026-12-08）",
+               "source": "ElevenLabs（有料のプラン = 商用に使える）で作った声 + 確定音・軽い加工（Ric）", "voice": "XGEAR AURA-01 Robotic", "made": "2026-12-08", "placed": "2026-12-08 15:37（撃破のボイス 3）・16:16〜16:20（効果音 6・アナウンス 6）= Ric",
                "dir": "assets/audio/cc/voice", "ue_dir": "/Game/XGear/Audio/Voice", "sounds": rows}
         json.dump(doc, open(MAN, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
         print("書いた:", os.path.relpath(MAN, REPO))
