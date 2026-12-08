@@ -1300,6 +1300,13 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	}
 	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
+	// 🔴 docs/78 §5z-18: 撃破の音 + 撃破の声（撃破した本人 = 手元で操る自機の時だけ・声が鳴る時は撃破の音を少し下げる）。音の空間 = 当たった相手の位置から
+	auto KillSnd = [&]()
+	{
+		const bool bMine = Me->IsLocallyControlled() || Me == GetOwningPawn();
+		Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAt);
+		if (bMine) { XGearCCSound::Announce(XGearCCSound::EVo::Kill); }
+	};
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())
 	{
 		// 締める回（C-360）: 撃破の音 = 撃破の知らせ（ClientHit の bKill）が届いたフレーム = 撃破の印と同じ。数の欄（複製）が先に届いた回は 0.10 秒まで知らせを待つ・知らせの無い撃破（スキル）は 0.10 秒 後に鳴らす
@@ -1309,9 +1316,9 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		{
 			SndKillSeq = Me->KillSeq; SndKillSeqT = Now;
 			// 数の欄が先に届いて待っていた = その撃破（今 鳴らす）/ 待ち切れて（0.10 秒）もう鳴らした = 鳴らさない（監査 軽-3: 2 回 鳴らない）/ まだ = 今 鳴らし、後から届く数の欄 1 つぶんを鳴らさない
-			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 			else if (Now - SndKillFallT < 0.60f) { SndKillFallT = -9.f; }
-			else { ++SndKillCredit; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			else { ++SndKillCredit; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 		}
 		if (KillUp > 0)
 		{
@@ -1320,9 +1327,9 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (KillUp - Use > 0 && SndKillPendT < 0.f) { SndKillPendT = Now; }
 		}
 		if (SndKillCredit > 0 && Now - SndKillSeqT >= 0.60f) { SndKillCredit = 0; }
-		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; SndKillFallT = Now; Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; SndKillFallT = Now; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	}
-	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
 	SndPrevKills = Me->CCStats.Kills;
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
 	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した
@@ -1494,11 +1501,12 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
 		{
 			const bool bNeu = GS->CoreOwner < 0 && (NeuMode == 2 || (NeuMode == 1 && SndPrevCore != Mine));
-			if (GS->CoreOwner == Mine) { Play(EId::CapTaken); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_taken")); }
+			if (GS->CoreOwner == Mine) { XGearCCSound::Announce(XGearCCSound::EVo::CoreUp); Play(EId::CapTaken); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_taken")); }
 			else if (bNeu) { Play(EId::CapNeutral, (NeuMode == 2 && SndPrevCore == Mine) ? 1.f : 0.85f, nullptr, FOld::None()); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_neutral")); }
 			else if (SndPrevCore == Mine || GS->CoreOwner >= 0) { Play(EId::CapLost); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_lost")); }
 			else { CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("鳴らさない")); }
 		}
+		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore && SndPrevCore == Mine) { XGearCCSound::Announce(XGearCCSound::EVo::CoreDown); }   // 🔴 声: 自分のチームのコアを取られた（中立へ戻された時も）
 		SndPrevCore = GS->CoreOwner;
 		const int8 SubNow[2] = { GS->SubOwner0, GS->SubOwner1 };
 		for (int32 k = 0; k < 2; ++k)
@@ -1526,7 +1534,14 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (N != SndPrevCount && N >= 1 && N <= 5) { Play(EId::Countdown); }
 			SndPrevCount = N;
 		}
-		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing) { Play(EId::Countdown, 1.3f); }
+		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing) { Play(EId::Countdown, 1.3f); XGearCCSound::Announce(XGearCCSound::EVo::Start); }   // 🔴 声: 試合開始
+		{
+			// 🔴 声: 残り 1 分（1 試合に 1 回・延長では鳴らさない）
+			static bool bVoOneMin = false;
+			if (GS->Phase == EXGearCCPhase::PreMatch) { bVoOneMin = false; }
+			const float Left = GS->MatchLengthSec - GS->Elapsed();
+			if (!bVoOneMin && GS->MatchStartTime >= 0.f && GS->MatchLengthSec > 90.f && Left <= 60.f && Left > 50.f && GS->Phase != EXGearCCPhase::Ended && GS->Phase != EXGearCCPhase::Overtime && GS->Phase != EXGearCCPhase::PreMatch) { bVoOneMin = true; XGearCCSound::Announce(XGearCCSound::EVo::OneMin); }
+		}
 		if (GS->Phase == EXGearCCPhase::Overtime && SndPrevPhase != uint8(EXGearCCPhase::Overtime) && SndPrevPhase != 255) { Play(EId::Overtime, 1.f, nullptr, FOld::None()); }   // 新: 延長に入った
 		if (!bSndEnded && GS->Phase == EXGearCCPhase::Ended)
 		{
@@ -1534,7 +1549,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			const bool bDraw = (GS->Winner != Mine && GS->Winner != 1 - Mine);
 			Play(EId::MatchEnd, 1.f, nullptr, FOld::None());   // 新: 決着の 1 打（勝敗の音は表の頭 0.7 秒の後）
 			if (bDraw) { Play(EId::Draw, 1.f, nullptr, FOld::As(EId::Lose, 0.6f)); }   // 前 = 負けの音 × 0.6
-			else { Play(GS->Winner == Mine ? EId::Win : EId::Lose); }
+			else { Play(GS->Winner == Mine ? EId::Win : EId::Lose); XGearCCSound::Announce(GS->Winner == Mine ? XGearCCSound::EVo::Win : XGearCCSound::EVo::Lose); }   // 🔴 声: 勝利・敗北
 			SndEndLogAt = Now + 2.5f;   // 最後の音を出し切ってから数える
 		}
 		SndPrevPhase = uint8(GS->Phase);

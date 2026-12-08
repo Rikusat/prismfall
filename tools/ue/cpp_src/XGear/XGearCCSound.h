@@ -64,6 +64,9 @@ namespace XGearCCSound
 	bool TuneSfx();                   // 🔴 docs/78 §5z-15・§5z-17 段 3: xgear.CCSfxTune（新しい音 8 つ・第 3 段の間だけ）
 	bool ElevenOn();                  // 🔴 Ric 2026-12-08: xgear.CCSfxEleven（ElevenLabs の効果音 6 本・第 3 段の間だけ）
 	bool SpaceOn();                   // 🔴 Ric 2026-12-08 16:29: xgear.CCSfxSpace（音の空間 = 鳴らす物の位置から）
+	enum class EVo : uint8 { Kill, Start, CoreUp, CoreDown, OneMin, Win, Lose };   // 🔴 docs/78 §5z-18: 声（撃破・試合のアナウンス）
+	void Announce(EVo V);             // 声を頼む（順番待ち・重ねない・大事な順）。撃破 = 撃破した本人の手元だけが呼ぶ
+	float KillVoiceDuck();            // 撃破の声が今 鳴る時の、今の撃破の音の倍率（xgear.CCVoiceKillDuck・鳴らない時は 1）
 	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
 	int32 CapNeutralMode();           // xgear.CCSfxCapNeutral の値（1 = 相手の側 → 中立だけ中立の音・2 = どちらの側からも〔第 1 ラウンド〕・0 = 第 2 段）
@@ -128,6 +131,13 @@ public:
 	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> ConcEleven;  // 同時の数（予告 3・着弾 4）
 	UPROPERTY() TObjectPtr<USoundAttenuation> SpaceAtt;            // 🔴 音の空間: 左右に振るだけ（距離で減らさない = 減りは手計算）
 	bool bLoadedEleven = false;
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Voice;              // 🔴 声 9 本（0〜2 = 撃破 朝と昼 / 夕焼け / 夜・3 試合開始・4 コアを取った・5 取られた・6 残り 1 分・7 勝利・8 敗北・無い = nullptr）
+	UPROPERTY() TObjectPtr<UAudioComponent> VoiceComp;             // 鳴っている声（同時に 1 つ）
+	UPROPERTY() TObjectPtr<class USoundSubmix> SubHigh;            // 高台の残響への送り先
+	UPROPERTY() TObjectPtr<class USoundSubmix> SubRoom;            // 自分の周りの短い残響への送り先
+	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevHigh;
+	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevRoom;
+	bool bLoadedVoice = false;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;
