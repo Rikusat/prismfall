@@ -11,7 +11,7 @@
   進み 0.12・0.37: 決めた形の内で変わった画素 > 0（証人）・近い帯で変わった画素 = 0（はみ出し無し）
   陰性対照（四角の被せ）: 近い帯で変わった画素 > 0（= 道具が はみ出しを名指しで落とせる）
   無し ↔ 無し 2: 決めた形の内と近い帯で 0
-  遠い所 = 近い帯の外に居座る画素（進みの枚の 3 枚以上で同じ場所・4 画素以上の塊）= 0。遠い所の数そのものは世界の揺れ = 判定に使わない（数は出す）
+  遠い所 = 近い帯の外に居座る画素（進みの枚の 3 枚以上で同じ場所・4 画素以上の塊・HUD の状態が同じ枚どうしで揺れる不安定な画素は除く）= 0。遠い所の数そのものは世界の揺れ = 判定に使わない（数は出す）
 """
 import glob, io, os, re, sys
 import numpy as np
@@ -67,6 +67,7 @@ def main():
     bad = 0
     n = 0
     stay = None
+    nun = 0
     for pa in sorted(glob.glob(os.path.join(d, "dn_a_*.png"))):
         mom = os.path.basename(pa)[len("dn_a_"):-4]
         ps = {k: os.path.join(d, "dn_%s_%s.png" % (k, mom)) for k in ("a", "a2", "h", "b", "c", "n")}
@@ -91,12 +92,20 @@ def main():
         near[max(0, int((y - g) * ky)):int((y + h + w * 0.6 + 3) * ky) + 1, max(0, int((x - g) * kx)):int((x + w + g) * kx) + 1] = True
         band = near & ~shape
         far = ~near
+        # 不安定な画素 = HUD の状態が同じ枚（待ちの 3 枚・無し・無し 2）どうしで値が揺れる所（世界が止まり切っていない = 自機の光など）を、周り 2 画素ごと遠い所の数から除く（数は出す）
+        same = [A, A2] + [load(q) for q in (os.path.join(d, "dn_w%d_%s.png" % (i, mom)) for i in (1, 2)) if os.path.exists(q)]
+        unst = np.zeros((H, W), bool)
+        for i in range(len(same)):
+            for j in range(i + 1, len(same)):
+                unst |= changed(same[i], same[j])
+        unst = dil(unst, 2, 2)
         r = {}
         for k, X in (("b", B), ("c", C), ("n", N)):
             ch = changed(X, A) & changed(X, A2)
             r[k] = (int((ch & shape).sum()), int((ch & band).sum()), int((ch & far).sum()))
             if k != "n":
-                stay = (ch & far).astype(np.int32) if stay is None else stay + (ch & far)
+                stay = (ch & far & ~unst).astype(np.int32) if stay is None else stay + (ch & far & ~unst)
+                nun += int((ch & far & unst).sum())
         ng = changed(A, A2)
         r["0"] = (int((ng & shape).sum()), int((ng & band).sum()))
         ok = (r["b"][0] > 0 and r["c"][0] > 0 and r["b"][1] == 0 and r["c"][1] == 0 and r["n"][1] > 0 and r["0"][0] == 0 and r["0"][1] == 0 and int(foot.sum()) > 0)
@@ -115,7 +124,7 @@ def main():
             L.append("- 🔴 遠い所に居座る画素 %d 個 ｜ x %d〜%d・y %d〜%d" % (nstay, xs.min(), xs.max(), ys.min(), ys.max()))
             bad += 1
     L.append("")
-    L.append("- 瞬間 %d・🔴 %d ｜ 線: 進みの枚 = 決めた形の内 > 0・近い帯 0 ／ 陰性対照（四角の被せ）= 近い帯 > 0 ／ 無しどうし = 0 ／ 遠い所に居座る画素 0（今 %d 個）。遠い所の数 = 世界の揺れ（時間を止めても枚ごとに別の画素が揺れる）= 判定に使わない" % (n, bad, nstay))
+    L.append("- 瞬間 %d・🔴 %d ｜ 線: 進みの枚 = 決めた形の内 > 0・近い帯 0 ／ 陰性対照（四角の被せ）= 近い帯 > 0 ／ 無しどうし = 0 ／ 遠い所に居座る画素 0（今 %d 個・不安定な画素として除いた 延べ %d）。遠い所の数 = 世界の揺れ（時間を止めても枚ごとに別の画素が揺れる）= 判定に使わない" % (n, bad, nstay, nun))
     t = "\n".join(L)
     print(t)
     if md:
