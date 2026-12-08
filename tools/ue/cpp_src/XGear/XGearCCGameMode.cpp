@@ -1027,7 +1027,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				};
 				if (Lp->bDead && !bShotPrevDead) { ShotEvDue = -1.f; Arm(1, TEXT("dead"), 0.8f, 2); }
 				else if (Lp->KillFlashT > 0.f && ShotPrevKill <= 0.f) { Arm(2, TEXT("kill"), 0.15f, 4); }   // 段 7: 撃破の枚を 4 つまで（bot が操る自機は照準とカメラが別 = 撃破の半分が画面の外。印が相手の位置に出た撃破を選べるように）
-				else if (Lp->StatusBits != 0 && ShotPrevStatus == 0) { Arm(3, TEXT("status"), 0.4f, 3); }
+				else if ((Lp->StatusBits & 15) != 0 && ShotPrevStatus == 0) { Arm(3, TEXT("status"), 0.4f, 3); }
 				else if (Lp->HitFrom.Serial != ShotPrevSerial && !Lp->bDead) { Arm(0, TEXT("hit"), 0.25f, 3); }
 				else if (Gs2->Fields.Num() > ShotPrevFields) { Arm(5, TEXT("skill"), 0.12f, 3); }       // 区画のスキルが出た瞬間
 				else if (Lp->LastFireT != ShotPrevFire && !Lp->bDead) { Arm(4, TEXT("fire"), 0.03f, 4); }   // 撃っている瞬間（砲口の光・弾の筋が枚に入る）

@@ -360,7 +360,7 @@ void AXGearCCHUD::DrawHUD()
 				{
 					Mid(0.56f, Me->Move->bAutoLand ? FString(TEXT("着地へ向かっている")) : FString::Printf(TEXT("着地の場所を照準で指す（右クリック）  %.1f"), Me->Move->FlyGraceT), FLinearColor(1.f, 0.9f, 0.4f));
 				}
-				if (Me->StatusBits != 0 && !bV2)
+				if ((Me->StatusBits & 15) != 0 && !bV2)
 				{
 					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印 ") : TEXT("")) + FString((Me->StatusBits & 8) ? TEXT("破甲") : TEXT("")),
 					    FLinearColor(1.f, 0.72f, 0.25f));

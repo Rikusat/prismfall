@@ -885,7 +885,7 @@ namespace
 	{
 		if (S.ClkStep > 0) { B.ClkStep = S.ClkStep; }   // 🔴 監査 β §5t 破-1: 刻みの時計 = 正解の値
 		B.OwnStopClk = S.OwnStopClk; B.OwnStopT0 = S.OwnStopT0;   // 🔴 監査 β §5t 破-A: 自分の壁の止め = 正解の値（サーバーが退けた時に手元の予測を残さない）
-		B.PanT = S.PanT; B.PanCdT = S.PanCdT; B.PanOwnT = S.PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル = 正解の値（サーバーが退けた時に手元の予測を残さない）
+		B.PanT = S.PanT; if (FMath::Abs(B.PanCdT - S.PanCdT) >= 0.3f) { B.PanCdT = S.PanCdT; }   /* 監査 5 軽い 2: 配る値は 0.25 秒刻み = 線の内なら手元の控えを残す */ B.PanOwnT = S.PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル = 正解の値（サーバーが退けた時に手元の予測を残さない）
 		B.Pos = S.Pos;
 		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
 		B.Quat = B.RelRot.Quaternion();
@@ -1256,7 +1256,7 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	{
 		PanOwnX = float(L0.X); PanOwnY = float(L0.Y); PanOwnYaw = float(UpdatedComponent->GetComponentRotation().Yaw);
 		PanOwnT = PanOwnHoldS; PanCdT = PanCdIn;
-		bPanOwnNew = (PanT <= 0.f);
+		PanPrevT = PanT;
 		++PanStarts;
 	}
 	bool bOn = false;
