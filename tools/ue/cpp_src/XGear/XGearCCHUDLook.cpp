@@ -1698,6 +1698,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 赤い被せ = 透明度だけで見せない）
 			float DenyU = -1.f;
 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
+			if (k == 0 && XGearCCCfg::HudDenyHold() >= 0.f) { DenyU = FMath::Clamp(XGearCCCfg::HudDenyHold(), 0.f, 0.999f); }   // 確かめ: 止めた姿（画素の差を撮る）
 			const float Xc = Xc0 + ((DenyU >= 0.f) ? S * 0.07f * FMath::Sin(DenyU * 12.566f) * FMath::Square(1.f - DenyU) : 0.f), Xs = Xc - S * 0.5f;
 			FInPlate IpSk;   // 🔴 監査（Ric 2026-11-25 の 4）: 枠の中の秒・印・キーの字 = 板の中（枠 U51 とキーの小札 U88 そのものは自分の群）
 			if (k == 3)

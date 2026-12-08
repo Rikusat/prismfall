@@ -620,6 +620,13 @@ static int32 GXGearCCHudDenyFx = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
 int32 HudDenyFx() { return GXGearCCHudDenyFx; }
 #if !UE_BUILD_SHIPPING
+static float GXGearCCHudDenyHold = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCHudDenyHold(TEXT("xgear.CCHudDenyHold"), GXGearCCHudDenyHold, TEXT("CC 確かめ（tune2）: Q の枠の「押せなかった」揺れを、この進み（0〜1）の姿で止めて描く（-1 = 切 = 既定）。画素の差を撮る用"));
+float HudDenyHold() { return GXGearCCHudDenyHold; }
+#else
+float HudDenyHold() { return -1.f; }
+#endif
+#if !UE_BUILD_SHIPPING
 static int32 GXGearCCRigPanelReject = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue)"), ECVF_Cheat);
 bool RigPanelReject() { return GXGearCCRigPanelReject != 0; }
