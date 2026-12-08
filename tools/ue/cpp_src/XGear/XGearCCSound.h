@@ -68,6 +68,7 @@ namespace XGearCCSound
 	void Announce(EVo V);             // 声を頼む（順番待ち・重ねない・大事な順）。撃破 = 撃破した本人の手元だけが呼ぶ
 	float KillVoiceDuck();            // 撃破の声が今 鳴る時の、今の撃破の音の倍率（xgear.CCVoiceKillDuck・鳴らない時は 1）
 	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
+	bool HitPosGate(UWorld* W, const AXGearCCPawn* Target, const AXGearCCPawn* Me);   // 🔴 監査 8: 確定音・撃破の音を相手の位置から鳴らしてよいか（機体の光と同じ門・数も数える）
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
 	int32 CapNeutralMode();           // xgear.CCSfxCapNeutral の値（1 = 相手の側 → 中立だけ中立の音・2 = どちらの側からも〔第 1 ラウンド〕・0 = 第 2 段）
 	float Rand01();                    // 音の専用の乱数（試合の乱数と別 = 同じ種の試合の一致を崩さない）

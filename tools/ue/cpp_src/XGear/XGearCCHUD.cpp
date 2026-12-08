@@ -1279,7 +1279,16 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	}
 	// ---- 自機 ----
 	// 🔴 音の空間: 当てた確定音・撃破の音 = 当たった相手の位置から（知らせで届いた相手・0.3 秒の内。無ければ自機の位置）
-	const FVector* HitAt = (XGearCCSound::SpaceOn() && W->GetTimeSeconds() - Me->LastHitPosT < 0.3f) ? &Me->LastHitPos : nullptr;
+	FVector HitPosV = FVector::ZeroVector;
+	// 🔴 監査 8: 相手の位置を使うのは、機体の光と同じ門（透明でない・見通しか印）の内だけ。門の外・相手が手元に無い = 自機の位置（鳴らす時にだけ門を見る = 数える）
+	auto HitAtNow = [&]() -> const FVector*
+	{
+		if (!XGearCCSound::SpaceOn() || W->GetTimeSeconds() - Me->LastHitPosT >= 0.3f) { return nullptr; }
+		const AXGearCCPawn* Tg = Me->LastHitTarget.Get();
+		if (!XGearCCSound::HitPosGate(W, Tg, Me)) { return nullptr; }
+		HitPosV = Tg->GetActorLocation();
+		return &HitPosV;
+	};
 	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); }
 	SndPrevHP = Me->HP;
 	if (XGearCCFeel::Bits(GetWorld()) != 0)
@@ -1289,22 +1298,22 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		if (Me->HitSeq != SndHitSeq)
 		{
 			SndHitSeq = Me->HitSeq; SndHitSeqT = Now; SndHitPendT = -1.f;
-			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAtNow()); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 		}
 		else if (bStat && Now - SndHitSeqT > 0.25f && SndHitPendT < 0.f) { SndHitPendT = Now; }
 		if (SndHitPendT >= 0.f && Now - SndHitPendT >= 0.10f)
 		{
 			SndHitPendT = -1.f;
-			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAtNow()); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 		}
 	}
-	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAtNow()); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
 	// 🔴 docs/78 §5z-18: 撃破の音 + 撃破の声（撃破した本人 = 手元で操る自機の時だけ・声が鳴る時は撃破の音を少し下げる）。音の空間 = 当たった相手の位置から
 	auto KillSnd = [&]()
 	{
 		const bool bMine = Me->IsLocallyControlled() || Me == GetOwningPawn();
-		Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAt);
+		Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow());
 		if (bMine) { XGearCCSound::Announce(XGearCCSound::EVo::Kill); }
 	};
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())

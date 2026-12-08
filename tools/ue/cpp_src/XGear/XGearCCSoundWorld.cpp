@@ -55,6 +55,7 @@ namespace
 		++GFoeBlockedSkipped;
 		return false;
 	}
+		int32 GHitPosIn = 0, GHitPosOutPlayed = 0, GHitPosOutHull = 0, GHitPosNoTarget = 0;   // 監査 8: 確定音と撃破の音の位置の門
 	TArray<FSpawn> GSpawns;
 	double GMirageCool = -99.0, GLastNow = -1.0;
 	bool bGFirst = true;
@@ -330,7 +331,20 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 鳴らした = 区画 %d・壁 %d・橋 %d（軋み %d）・灯 %d・突進 %d・ミラージュ %d ｜ 灯 = 見つけた %d・点いている %d・点いた変わり目 %d（その時のいちばん近い灯 %.0f m・25 m より遠いと鳴らさない）・そばの灯までの今の距離 %.0f m"),
 		       Now, GNField, GNWall, GNBridge, GNCreak, GNLamp, GNRush, GNMirage, GLamps.Num(), NLit, GNLampLitEdges, GLampEdgeNearest < 1e8f ? GLampEdgeNearest : -1.f, NearLit < 1e8f ? NearLit : -1.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 敵の機体から読む音（突進・ミラージュ）の見通しの門: 見えていて鳴らした %d・塞がれていて見送った %d・塞がれていたのに鳴らした %d（0 であるべき・陰性対照 xgear.CCSfxFoeGateOff 1 で 0 より多い）"), Now, GFoeSeenPlayed, GFoeBlockedSkipped, GFoeBlockedPlayed);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-WORLD] t=%.0f 確定音と撃破の音の位置の門（機体の光と同じ = 透明でない・見通しか印）: 門の内で相手の位置から %d・門の外で自機の位置から %d・相手が手元に無くて自機から %d・門の外なのに相手の位置から鳴らした %d（0 であるべき・陰性対照 xgear.CCSfxFoeGateOff 1 で 0 より多い）"), Now, GHitPosIn, GHitPosOutHull, GHitPosNoTarget, GHitPosOutPlayed);
 	}
+			
 	if (GKnown.Num() > 256) { for (auto It = GKnown.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } } }
 	for (auto It = GRush.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+}
+
+// 🔴 監査 8（N-10・N-12）: 確定音・撃破の音を相手の位置から鳴らしてよいか = 機体の光（XGearCCFx2 の当たりの光）と同じ門。倒れた相手は透明を見ない（撃破の見せ場が出ている）
+bool XGearCCSound::HitPosGate(UWorld* W, const AXGearCCPawn* Target, const AXGearCCPawn* Me)
+{
+	if (!Target || !Me) { ++GHitPosNoTarget; return false; }
+	const bool bIn = (Target->bDead || !Target->IsLookGone()) && XGearCCVfx::FoeSeen(W, Target, Me->Team);
+	if (bIn) { ++GHitPosIn; return true; }
+	if (GXGearCCSfxFoeGateOff != 0) { ++GHitPosOutPlayed; return true; }
+	++GHitPosOutHull;
+	return false;
 }

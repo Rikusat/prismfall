@@ -302,7 +302,7 @@ public:
 	bool bRigAimSkill = false;   // 撮るリグ: スキルの鍵を押す間、狙いを RigAimPt へ向ける（敵のダミーが自機を狙う）
 	uint32 KillSeq = 0;   // 締める回（C-360）: 撃破の知らせ（ClientHit の bKill）が届いた回数 = HUD が撃破の音を同じフレームで鳴らす（複製しない）
 	uint32 HitSeq = 0;   // P1 VFX（C-360）: 当たりの知らせ（ClientHit）が届いた回数 = HUD が当てた音を同じフレームで鳴らす（複製しない）
-	FVector LastHitPos = FVector::ZeroVector; float LastHitPosT = -100.f;   // 🔴 音の空間: 当たりの知らせの相手の位置（手元に在る機体だけ・複製しない）= 確定音を当たった相手の位置から鳴らす
+	TWeakObjectPtr<AXGearCCPawn> LastHitTarget; float LastHitPosT = -100.f;   // 🔴 音の空間: 当たりの知らせの相手の位置（手元に在る機体だけ・複製しない）= 確定音を当たった相手の位置から鳴らす
 	int32 OutlineSeen = -1; float OutlineKeySeen = -1.f;         // P1 VFX: 輪郭の形（xgear.CCOutline）を当てた値
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> OutlineMID;   // 新しい輪郭線の材（殻の部品に掛ける）
 	FQuat FeelBaseQ = FQuat::Identity; bool bFeelWas = false;    // P1 VFX 手触り: のけぞりを足す前の、見た目の根の基の姿勢

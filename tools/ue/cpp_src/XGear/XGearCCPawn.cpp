@@ -2160,7 +2160,7 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 {
 	++SrvHits;
 	++HitSeq;
-	if (Target && GetWorld()) { LastHitPos = Target->GetActorLocation(); LastHitPosT = GetWorld()->GetTimeSeconds(); }   // 🔴 音の空間（手元に居る相手だけ）
+	if (GetWorld()) { LastHitTarget = Target; LastHitPosT = GetWorld()->GetTimeSeconds(); }   // 🔴 音の空間（手元に居る相手だけ）
 	if (bKill) { ++KillSeq; }
 	XGearCCFeel::Confirm(this, Target, Damage, bKill);   // P1 VFX 手触り: 重い一撃の止まりと揺れ・合図のフレームの記録（見えだけ）
 	HitPopT = 0.f;
