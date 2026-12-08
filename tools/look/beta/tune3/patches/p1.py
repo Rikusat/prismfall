@@ -167,7 +167,7 @@ blk = r'''	if (GXGearCCRuleTest == 54 && InPlay())
 		return true;
 	}
 '''
-s = tp.ins_before(s, "if (GXGearCCRuleTest == 37 && InPlay())", blk.rstrip("\n").split("\n"), rel=-99)
+s = tp.ins_before(s, "if (GXGearCCRuleTest == 37 && InPlay())", [(l[1:] if l.startswith("\t") else l) for l in blk.rstrip("\n").split("\n")])
 tp.save(n, s)
 tp.commit()
 print("p1 OK")
