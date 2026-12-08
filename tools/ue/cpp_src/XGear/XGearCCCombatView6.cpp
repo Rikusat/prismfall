@@ -44,7 +44,7 @@ namespace
 	// 🔴 r5: 着地を指す 5 秒の翼の灯は「麻痺の琥珀と同じ色」に読まれた（批評 r4）= 白銀
 	const FLinearColor CEnergy(0.92f, 0.93f, 0.97f, 1.f);
 	// 🔴 docs/78 §5z-15・§5z-17 段 2: 突進の金（白金寄り・麻痺の琥珀より白い）/ 構えの紫（赤紫寄り・封印の青い紫と分ける）/ 破甲の割れ目（色を付けない = 白に近い薄紫）
-	const FLinearColor CGoldA(1.f, 0.68f, 0.14f, 1.f), CAuraP(0.40f, 0.13f, 1.f, 1.f), CBreakW(0.90f, 0.88f, 1.f, 1.f);
+	const FLinearColor CGoldA(1.f, 0.68f, 0.14f, 1.f), CAuraP(0.30f, 0.09f, 1.f, 1.f), CBreakW(0.90f, 0.88f, 1.f, 1.f);
 	const FRotator GUp(90.f, 0.f, 0.f), GDown(-90.f, 0.f, 0.f);
 	uint64 GK(const void* Ptr, uint32 Slot) { return (uint64(0x47) << 56) | (uint64(GetTypeHash(Ptr)) << 12) | uint64(Slot & 0xFFF); }
 	FLinearColor A1(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }

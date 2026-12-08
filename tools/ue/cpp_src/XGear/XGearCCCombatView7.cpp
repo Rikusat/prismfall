@@ -89,8 +89,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				const FVector Dv(FMath::Cos(An), FMath::Sin(An), 0.f);
 				const FVector Rim = Ct + Dv * (Rs * 100.f);
 				const bool bOn = k < NTh;
-				X2Draw(K0 | uint64(24 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, 60.f * float(k), 0.f), Rim + FVector(0.f, 0.f, 38.f), FVector(1.0f, 1.25f, 1.25f) * InK * (bOn ? 1.f : 0.6f)), bOn ? FLinearColor(0.42f, 1.f, 0.58f, 1.f) : FLinearColor(0.32f, 0.42f, 0.36f, 0.8f));
-				if (bOn) { X2Draw(K0 | uint64(40 + k), TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Rim, FVector(0.55f, 0.55f, 1.9f * InK)), Gc, 2.f, 1.1f, 0.9f * K, 1.f); }   // 批評 r1: 残りの秒が読めない = 点いている留めに炎（6 → 0）
+				X2Draw(K0 | uint64(24 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, 60.f * float(k), 0.f), Rim + FVector(0.f, 0.f, bOn ? 85.f : 26.f), FVector(bOn ? 1.9f : 0.6f, bOn ? 1.15f : 0.8f, bOn ? 1.15f : 0.8f) * InK), bOn ? FLinearColor(0.42f, 1.f, 0.58f, 1.f) : FLinearColor(0.32f, 0.42f, 0.36f, 0.8f));
 				if (bOn) { DrawX2Beam(K0 | uint64(32 + k), Top - FVector(0.f, 0.f, 90.f * Cs), Rim + FVector(0.f, 0.f, 75.f), FLinearColor(Gc.R, Gc.G, Gc.B, 0.90f * K), 16.f, 2.f, 1.f, 140.f, 0.55f); }
 			}
 			++NTn[6];
