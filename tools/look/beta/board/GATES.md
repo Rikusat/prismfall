@@ -97,3 +97,10 @@
 - **前と同じ見えで比べる物**（はみ出しの監査・前後の画素の差・框のリグ・撮影の台本）= 今までどおり `xgear.CCNightT 0`（昼に固定 = 前の「夕暮れに固定」）・`xgear.CCNightT 300`（前の夜）。`xgear.CCNightT ≥ 0` の間は流れない。試合の外は昼のまま。
 - **空の値に触ったとき**: 読み戻し = 台本 `chk_sky_keys` → `sky_dump_cmp.py`（控え `data/look/cc_look_flow_m / d / s / n.txt`・昼と「流れを切った状態 off」は `cc_look_dusk.txt` と 0 行）/ 撮影の再現 = `chk_sky_film` ↔ `4-15_ue_v02_*`（0.000%）/ 滑らかさ = 台本 `sky_real`（実速・早回しは使えない）→ `sky_smooth.py sky_real --step 24`（陰性対照 = `sky_real_neg` + `--expect-bad`）/ 重さ = `s_cap.sh sms <名前>` → `sky_ms.py` / 光の公平 = `s_cap.sh smir <名前>`（北半分 − 南半分の L*・陽性対照 = 朝の 1 組）/ 読みやすさ = `run_night_read.py <dir> --times D,m,s,c,n --sky "m=0;s=180;c=240;n=300"`（状態は 46 まで = 時刻 5 つ・値を振る = `p=0+名前=値:…`）+ `s_cap.sh sline <名前>` → `night_read.py <dir> --lines … --line-map "m=8,a=9,s=10,b=11,c=12,n=13,p=14"`（`--names` の名前に `=` を入れない）。
 - 軽い雲の資産（`M_CC_SkyCloud`・`MPC_XGearCCSky`）は普通の content の工程に入っていない = `bash tools/look/beta/board/sky_assets.sh`。
+
+🔴 2026-12-08（機体とスキルの調整の締め + 音の一新・docs/78 §5z-17 + 追記・報告 `tools/look/beta/tune1/REPORT_tune1_final.md` §9-3）:
+- 既定 = `xgear.CCTune 255`。同じ種は 3 組: **前の仕様** `xgear.CCTune 0` ↔ `z_det_g`（56 行）/ **段 1 の形** `xgear.CCTune 127` ↔ `z_det_j`（50 行）/ **今の既定** ↔ `z_det_l`（種 1・50 行）・`z_det_m`（種 2・50 行）。回し方 = `bash tools/look/beta/tune1/det_seed.sh <名前> <種> "<足す命令>" <比べる基準>`（名前は使い回さない）。
+- 最後のビルド snd_c2: 同じ種 5 本 ✅・導線 43 / 43・形 A 3 / 3・出荷のコンパイル 成功・盤面 B 12 / 12（最小 86.0 fps）・盤面 A 14 / 14（最小 131.0 fps）・網の道具 ✅（陰性対照 34 / 34）。
+- 音を触った時に足す確かめ: 取り込み `--content 31` を 2 回（2 回目 = 同じで触らない 15）/ 受け入れ `py -3 -I -X utf8 tools/audio/xgear_voice_check.py` / 響きの録音 `bash /c/xgear_tools/tune1/vo_rec.sh <札>` → `py -3 -I -X utf8 tools/audio/xgear_voice_fxcheck.py <rec.wav> <ue.log>`（乾いた段 −120 dB・山びこと残響が「出ている」）/ 試合の終わりの行 `[CC-SPACE]`（耳元で鳴った音 = 環境だけ）・`[CC-VOICE]`・`[CC-ELEVEN]`・`[CC-SOUND-WORLD] 確定音と撃破の音の位置の門`（門の外なのに相手の位置から = 0・陰性対照 `xgear.CCSfxFoeGateOff 1` で 0 より多い）。
+- 釣り合いの束 = `bash tools/look/beta/skill5t/run_k3.sh <名前> "<命令>"`（1 本 ≤ 18 分 = 10 試合・続きから）→ `py -3 -X utf8 tools/look/beta/tune1/t1k_table.py <前> <後>`・コアの中の計器 = `tools/look/beta/tune1/t1c_core.py`。
+
