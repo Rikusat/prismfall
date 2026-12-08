@@ -111,6 +111,12 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				Md->SetScalarParameterValue(TEXT("Q0"), bT3 ? 1.f : 0.f);
 				Md->SetScalarParameterValue(TEXT("Q1"), (XGearCCFx2::DomePhHold() >= 0.f) ? XGearCCFx2::DomePhHold() : Age);
 				Md->SetScalarParameterValue(TEXT("Q2"), XGearCCFx2::DomeBoltHold());
+				{
+					// 稲妻の筋の太さ・稲妻の濃さ・切り替えで細くする量・稲妻の出る面のしきい（数はここ = 材を建て直さずに合わせられる）
+					float Dq[4] = { Tune::DomeBoltWidth, Tune::DomeBoltGain, Tune::DomeSwapThin, Tune::DomeBoltArea };
+					XGearCCFx2::DomeQ(Dq);
+					Md->SetScalarParameterValue(TEXT("Q3"), Dq[0]); Md->SetScalarParameterValue(TEXT("Q4"), Dq[1]); Md->SetScalarParameterValue(TEXT("Q5"), Dq[2]); Md->SetScalarParameterValue(TEXT("Q6"), Dq[3]);
+				}
 				if (XGearCCFx2::DomeHitHold()) { const FVector Hp = Ct + (CamP - Ct).GetSafeNormal() * (Rs * 100.f); Md->SetVectorParameterValue(TEXT("Hit0"), FLinearColor(float(Hp.X), float(Hp.Y), float(Hp.Z), W->GetTimeSeconds() - 0.03f)); }   // 確かめ: カメラの側の面に当たりを置き続ける
 				if (bT3) { ++NTn3[0]; }
 			}

@@ -216,6 +216,8 @@ namespace XGearCC
 		// 🔴 tune3（docs/78 §5z-20・Ric 2026-12-09）: 加速を短く = 踏んだ瞬間が最大（× PanelK2）・減速の形で 1.2 秒で元へ（前 = × 2.0 のまま 降りてから 3.0 秒 + ゆるい戻り）。口 = xgear.CC5tP PanelShape= / PanelSec= / PanelBleed=
 		constexpr float PanelSecShort = 1.2f;                          // 新しい形の長さ 秒（踏んでから元の速さへ戻るまで）
 		constexpr float PanelShortBleedMps2 = 40.f;                    // 新しい形: 下がっていく頭打ちに速さが付いて行く速さ m/s²（頭打ちの下がり方の最大 = 15 × 2 ÷ 1.2 = 25 m/s² より大きく）
+		// 🔴 tune3（docs/78 §5z-20）: 防弾ドームの見えの数（材の欄 Q3〜Q6・見えだけ）
+		constexpr float DomeBoltWidth = 0.05f, DomeBoltGain = 1.2f, DomeSwapThin = 0.35f, DomeBoltArea = 0.45f;   // 稲妻の筋の太さ・濃さ / 柄の切り替えで細くする量 / 稲妻の出る面のしきい（小さいほど広い）
 		// 衛星攻撃 v2（xgear.CCTuneB のビット 1）: 予告 2.0 秒・r 6 m・16 発（終盤 20）・0.15 秒おき。対象ごとに 今の位置 → 先回り → 周りに散らす × 2 の順
 		constexpr int32 Barrage2N = 16, Barrage2EndN = 20;
 		constexpr float Barrage2GapSec = 0.15f, Barrage2WindupSec = 2.0f, Barrage2RM = 6.f;

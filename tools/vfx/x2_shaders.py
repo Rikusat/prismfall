@@ -644,6 +644,7 @@ DOME = (
     "float h = saturate(UV.y); float2 sp = UV1;"
     # 🔴 tune3（docs/78 §5z-20）: 柄 3 種（向き 0°・60°・120° / 間隔 × 1.0・0.78・1.30 / 太さ = 指数 1.0・0.7・1.6）を、2.3 秒ごとに最後の 0.5 秒で溶かして替える。
     #    消える柄は少し滑って細くなり、現れる柄は細い所から太くなる（透明度だけにしない）。Q0 = 口（0 = 前の 1 種だけ）・Q1 = 区画の年齢 秒
+    #    v50: Q3 = 稲妻の筋の太さ・Q4 = 稲妻の濃さ・Q5 = 切り替えで細くする量・Q6 = 稲妻の出る面のしきい（C++ が配る = 材を建て直さずに合わせられる）
     " float on3 = step(0.5, Q0); float ph = on3 * Q1 / 2.3; float fr = frac(ph); float k0 = fmod(floor(ph), 3.0); float k1 = fmod(k0 + 1.0, 3.0);"
     " float w = on3 * smoothstep(1.0 - 0.5 / 2.3, 1.0, fr);"
     " float m0a = step(0.5, k0) * step(k0, 1.5); float m0b = step(1.5, k0); float m1a = step(0.5, k1) * step(k1, 1.5); float m1b = step(1.5, k1);"
@@ -657,7 +658,7 @@ DOME = (
     " float4 c1b = Texture2DSample(Cell, CellSampler, spB * 1.05 + float2(0.13, 0.57));"
     " float4 c2b = Texture2DSample(Cell, CellSampler, spB * 0.74 + float2(0.71, 0.29));"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 3.0 + Tm * 0.02, h * 1.4 - Tm * 0.11));"
-    " float thA = 0.55 * w; float thB = 0.55 * (1.0 - w);"
+    " float thA = Q5 * w; float thB = Q5 * (1.0 - w);"
     " float fineA = pow(saturate((c1.r - thA) / max(1.0 - thA, 0.05)), e0); float fineB = pow(saturate((c1b.r - thB) / max(1.0 - thB, 0.05)), e1);"
     " float ribA = saturate((c2.g - thA) / max(1.0 - thA, 0.05)); float ribB = saturate((c2b.g - thB) / max(1.0 - thB, 0.05));"
     " float fine = lerp(fineA, fineB, w); float rib = lerp(ribA, ribB, w); float id = lerp(c1.b, c1b.b, step(0.5, w)); float glow = lerp(c1.a, c1b.a, w);"
@@ -666,8 +667,9 @@ DOME = (
     " float gate = on3 * (1.0 - smoothstep(0.10, 0.32, tl)) * (0.55 + 0.45 * step(0.5, frac(tl * 11.0)));"
     " float2 lu = float2(UV.x * 2.0 + rnd * 3.7, h * 1.6 + rnd * 5.3);"
     " float ln1 = Texture2DSample(Noise, NoiseSampler, lu).r; float ln2 = Texture2DSample(Noise, NoiseSampler, lu * 2.7 + float2(0.31, 0.17)).b;"
-    " float fil = 1.0 - smoothstep(0.0, 0.028, abs(ln1 + ln2 * 0.35 - 0.62));"
-    " float reg = 1.0 - smoothstep(0.10, 0.17, abs(frac(UV.x - rnd) - 0.5));"
+    " float lv = abs(ln1 + ln2 * 0.35 - 0.62);"
+    " float fil = saturate((1.0 - smoothstep(0.0, Q3, lv)) + 0.30 * (1.0 - smoothstep(0.0, Q3 * 4.0, lv)));"
+    " float reg = smoothstep(Q6, Q6 + 0.12, nz.g) * (1.0 - smoothstep(0.10, 0.30, abs(frac(UV.x - rnd) - 0.5)));"
     " float bolt = fil * reg * gate * smoothstep(0.03, 0.10, h) * (1.0 - smoothstep(0.86, 0.97, h));"
     # 当たった所の白い光（右クリックのバリアと同じ要領・0.15 秒・半径 1.4 m）
     " float hfl = on3 * max(max(G.flash2(Wp, Hit0, Tm, 140.0, 0.15), G.flash2(Wp, Hit1, Tm, 140.0, 0.15)), max(G.flash2(Wp, Hit2, Tm, 140.0, 0.15), G.flash2(Wp, Hit3, Tm, 140.0, 0.15)));"
@@ -683,9 +685,9 @@ DOME = (
     " float ins = saturate(P3);"
     " float lines = fine * (0.72 + 0.28 * flow) * alive * lerp(1.0, 0.55, ins) + rib * 1.0 * lerp(1.0, 0.60, ins);"
     " float face = (0.012 + 0.07 * pulse * alive + 0.07 * turb + 0.03 * glow * flow) * lerp(1.0, 0.35, ins);"
-    " float al = (lines + face + fres * (0.16 + 0.30 * fine) * lerp(1.0, 0.30, ins) + rim0 + rim1 * (0.6 + 0.4 * nz.b) + rim2 + wave * 0.9 + hr * (0.5 + 0.5 * fine) + bolt * 0.85 * lerp(1.0, 0.45, ins) + hfl * 0.9) * shown;"
+    " float al = (lines + face + fres * (0.16 + 0.30 * fine) * lerp(1.0, 0.30, ins) + rim0 + rim1 * (0.6 + 0.4 * nz.b) + rim2 + wave * 0.9 + hr * (0.5 + 0.5 * fine) + bolt * Q4 * lerp(1.0, 0.45, ins) + hfl * 0.9) * shown;"
     " al = saturate(al) * saturate(P2) * Col.a;"
-    " float white = saturate(rib * 0.20 + rim0 * 0.55 + wave * 0.5 + hr * 0.6 + fine * fres * 0.25 + bolt * 0.9 + hfl);"
+    " float white = saturate(rib * 0.20 + rim0 * 0.55 + wave * 0.5 + hr * 0.6 + fine * fres * 0.25 + bolt * Q4 + hfl);"
     " float3 col = lerp(Col.rgb * (1.0 + 0.7 * fine * flow + 0.5 * turb + 0.6 * fres), " + WHITE + " * 3.0, white * 0.8);"
     " return float4(col, al);"
 )
@@ -721,11 +723,11 @@ SCANWALL = (
     " return float4(col, al);"
 )
 MATS.update({
-    "Dome": dict(code=DOME, inputs=["UV", "UV1", "N", "V", "Wp", "Tm"], tex=["Cell", "Noise"], params=dict(P4, Q0=0.0, Q1=0.0, Q2=-1.0), vparams=dict(COLP, **HITS), team=False, usage="mesh", nf=(120.0, 420.0)),
+    "Dome": dict(code=DOME, inputs=["UV", "UV1", "N", "V", "Wp", "Tm"], tex=["Cell", "Noise"], params=dict(P4, Q0=0.0, Q1=0.0, Q2=-1.0, Q3=0.05, Q4=1.2, Q5=0.35, Q6=0.45), vparams=dict(COLP, **HITS), team=False, usage="mesh", nf=(120.0, 420.0)),
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v49"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v50"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

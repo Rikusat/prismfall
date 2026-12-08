@@ -566,6 +566,19 @@ def make_x2(key, d, team):
 
 def x2_main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} START ===")
+    # 🔴 tune3: XG_X2_MATS=名前,名前 = その材だけを建て直す（絵・メッシュ・効果は在る物のまま）。全部の建て直しは約 28 分 = 式を 1 つ直すたびに待てない
+    only = [k for k in os.environ.get("XG_X2_MATS", "").split(",") if k.strip()]
+    if only:
+        mats = []
+        for key in only:
+            if key not in X2S["MATS"]:
+                raise RuntimeError(f"🔴 XG_X2_MATS: 材の名前が表に無い: {key}")
+            d = X2S["MATS"][key]
+            for team in (("A", "F") if d.get("team") else ("N",)):
+                mats.append(make_x2(key, d, team))
+        unreal.log_warning(f"[CC-VFXB2] 素材の回: XG_X2_MATS = {only} の材 {len(mats)} 個だけを建て直した（ほかは在る物のまま）")
+        unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} END（正常終了・保存済み・材 {len(mats)}・XG_X2_MATS）===")
+        return
     n_del = 0
     for p in eal.list_assets(DIR, recursive=False, include_folder=False):
         nm = p.split("/")[-1].split(".")[0]

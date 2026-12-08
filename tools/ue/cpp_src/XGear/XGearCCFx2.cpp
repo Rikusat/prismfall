@@ -82,7 +82,8 @@ namespace
 	int32 GFxPanelLook = 2;
 	FAutoConsoleVariableRef CVarFxPanelLook(TEXT("xgear.CCFxPanelLook"), GFxPanelLook, TEXT("CC docs/78 §5z-20（tune3）: 加速パネル（味方の物）の見えの案。0 = 前 / 1 = 案 A（縁を太く明るく・前と後ろの縁・矢を大きく）/ 2 = 案 B（案 A + 四隅に立ち上がる光の柱）。xgear.CCFxTune3 が入の時だけ"));
 	#if !UE_BUILD_SHIPPING
-	float GFxDomePh = -1.f, GFxDomeBolt = -1.f; int32 GFxDomeHit = 0;
+	float GFxDomePh = -1.f, GFxDomeBolt = -1.f; int32 GFxDomeHit = 0; FString GFxDomeQ;
+	FAutoConsoleVariableRef CVarFxDomeQ(TEXT("xgear.CCFxDomeQ"), GFxDomeQ, TEXT("CC 確かめ（tune3）: 防弾ドームの材の欄を置く = 稲妻の筋の太さ/稲妻の濃さ/切り替えで細くする量/稲妻の出る面のしきい（/ 区切り・空 = 既定）"), ECVF_Cheat);
 	FAutoConsoleVariableRef CVarFxDomePh(TEXT("xgear.CCFxDomePh"), GFxDomePh, TEXT("CC 確かめ（tune3）: 防弾ドームの柄の進みをこの秒で止める（-1 = 切）。2.3 秒で 1 柄・最後の 0.5 秒が切り替え"), ECVF_Cheat);
 	FAutoConsoleVariableRef CVarFxDomeBolt(TEXT("xgear.CCFxDomeBolt"), GFxDomeBolt, TEXT("CC 確かめ（tune3）: 防弾ドームの稲妻の時刻をこの秒で止める（-1 = 切）。1.9 秒の周期の頭 0.3 秒に走る"), ECVF_Cheat);
 	FAutoConsoleVariableRef CVarFxDomeHit(TEXT("xgear.CCFxDomeHit"), GFxDomeHit, TEXT("CC 確かめ（tune3）: 1 = 防弾ドームのカメラの側の面に、当たりを置き続ける（白い光を止めて撮る）"), ECVF_Cheat);
@@ -446,10 +447,12 @@ bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
 int32 PanelLook(const UWorld* W) { return Tune3Look(W) ? FMath::Clamp(GFxPanelLook, 0, 2) : 0; }
 #if !UE_BUILD_SHIPPING
 float DomePhHold() { return GFxDomePh; }
+void DomeQ(float Out[4]) { if (GFxDomeQ.IsEmpty()) { return; } TArray<FString> Ps; GFxDomeQ.ParseIntoArray(Ps, TEXT("/"), true); for (int32 i = 0; i < 4 && i < Ps.Num(); ++i) { Out[i] = FCString::Atof(*Ps[i]); } }
 float DomeBoltHold() { return GFxDomeBolt; }
 bool DomeHitHold() { return GFxDomeHit != 0; }
 #else
 float DomePhHold() { return -1.f; }
+void DomeQ(float Out[4]) { }
 float DomeBoltHold() { return -1.f; }
 bool DomeHitHold() { return false; }
 #endif

@@ -57,6 +57,7 @@ namespace XGearCCFx2
 	bool Tune3Look(const UWorld* W);  // 🔴 tune3（docs/78 §5z-20）: xgear.CCFxTune3（ドームの柄の切り替え・稲妻・当たりの光・加速パネルの視認性・0 = tune1 の見え）
 	int32 PanelLook(const UWorld* W); // 加速パネルの見えの案（0 前 / 1 案 A / 2 案 B）
 	float DomePhHold(); float DomeBoltHold(); bool DomeHitHold();   // 確かめ用（出荷の版では切）
+	void DomeQ(float Out[4]);         // 確かめ用: ドームの材の欄 Q3〜Q6 の上書き（出荷の版では何もしない）
 	void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor);   // NS_X2_Gp_<Name>（色 = 味方 / 敵・中立の版だけの効果は _N）
 	void Preload(UWorld* W);
 	void Probe(UWorld* W, const FString& Name, const FVector& FloorPos, const FVector& FloorN, const FVector& WallPos, const FVector& WallN);   // 撮るリグ（技術の下見）
