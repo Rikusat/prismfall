@@ -1914,7 +1914,7 @@ bool UXGearCCRules::TickTestTune()
 			case 18: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;
 			case 19: B[0] = Bot(2, false); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;   // 台本 59: 敵のパネル（味方だけの見えは出ない）
 			case 20: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(97.f, 0.f), 0.f); break;   // 台本 60: 味方のパネルの手前（乗る人の目 = 柱と縁が前を塞がないか）
-			case 21: B[0] = Bot(-1, false); if (B[0]) { B[0]->PlaceAt(FVector2D(45.f, 12.f), 180.f); } Hu->PlaceAt(FVector2D(60.f, 0.f), 0.f); break;   // 台本 61: 環境音の聴く順（外の bot = コアの外から撃つ役）
+			case 21: B[0] = Bot(1, false); B[1] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(45.f, 12.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { float Zb = 0.f; if (B[1]->InteriorFloorZM(Zb)) { B[1]->PlaceAtLevel(FVector2D(10.f, 6.f), 0.f, Zb); } else { B[1]->PlaceAt(FVector2D(10.f, 6.f), 0.f); } B[1]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(60.f, 0.f), 0.f); break;   // 台本 61: 環境音の聴く順（外の bot = コアの外から撃つ役）
 			default: break;
 			}
 			for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move && !Used.Contains(P)) { P->PlaceAt(FVector2D(-150.f + 6.f * float(Used.Num() % 5), (P->Team == Hu->Team) ? 40.f : -40.f), 0.f); Used.Add(P); } } }
@@ -1957,19 +1957,15 @@ bool UXGearCCRules::TickTestTune()
 					{
 						Nm = (K61 == 1) ? TEXT("島の縁") : ((K61 == 2) ? TEXT("可動橋") : TEXT("サブ拠点の結晶"));
 						bOk = XGearCCSoundAmb::NearestPoint(K61 - 1, From, Pw);
-						if (bOk) { Hu->PlaceAt(UXGearCCBoard::WorldToMap(Pw) + ((K61 == 3) ? FVector2D(5.f, 0.f) : FVector2D::ZeroVector), 0.f); }
+						if (bOk) { Hu->PlaceAtLevel(UXGearCCBoard::WorldToMap(Pw) + ((K61 == 3) ? FVector2D(5.f, 0.f) : FVector2D::ZeroVector), 0.f, float(Pw.Z) / 100.f - 1.5f); }   // 点の高さを手掛かりに床を探す（上から探すと、立った橋の葉の天辺に乗った）
 					}
 					else if (K61 == 4) { Nm = TEXT("コアの中（0, 0）"); float ZF = 0.f; if (Hu->InteriorFloorZM(ZF)) { Hu->PlaceAtLevel(FVector2D(0.f, 0.f), 0.f, ZF); } else { Hu->PlaceAt(FVector2D(0.f, 0.f), 0.f); } }
 					else { Nm = TEXT("コアの外（45, 0）"); Hu->PlaceAt(FVector2D(45.f, 0.f), 0.f); }
 					const FVector2D Mh = UXGearCCBoard::WorldToMap(Hu->GetActorLocation());
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 61: %d = %s へ置いた（盤面 %.1f, %.1f・高さ %.1f m）%s"), T, K61, Nm, Mh.X, Mh.Y, float(Hu->GetActorLocation().Z) / 100.f, bOk ? TEXT("") : TEXT(" 🔴 場所の音の点が無い（置き終わっていない）"));
 				}
-				if (B[0] && B[0]->Move)
-				{
-					B[0]->Move->bFire = (T >= 26.f && T < 40.f);
-					const FRotator Rf = (UXGearCCBoard::MapToWorld(FVector2D(0.f, 0.f), float(B[0]->GetActorLocation().Z)) - B[0]->GetActorLocation()).Rotation();
-					B[0]->Move->FireYawDeg = float(Rf.Yaw); B[0]->Move->FirePitchDeg = 0.f;
-				}
+				Press(B[0], 1, 30.0f);   // コアの外（45, 12）の守り手のドーム = 人がコアの中に居る間 = 外から届く音（削る側の証人）
+				Press(B[1], 0, 31.0f);   // コアの中（10, 6）の味方のサポートの加速パネル = コアの中の音（削らない側の証人）
 				break;
 			}
 			default: break;

@@ -13,6 +13,8 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 // 🔴 中の物は XGearCCSoundAmb の内の無名の箱に置く（まとめてコンパイルされても、ほかのファイルの同じ名前とぶつからない）
 namespace XGearCCSoundAmb
@@ -34,7 +36,7 @@ namespace
 	float GCoreOutGain = 0.6f;
 	FAutoConsoleVariableRef CVarCoreOutGain(TEXT("xgear.CCSfxAmbCoreOutGain"), GCoreOutGain, TEXT("CC 環境音: コアの中に居る間の、外の場所の音の音量の倍率（既定 0.6）"));
 	int32 GAmbLog = 0;
-	FAutoConsoleVariableRef CVarAmbLog(TEXT("xgear.CCSfxAmbLog"), GAmbLog, TEXT("CC 環境音: 1 = [CC-AMB] の状態の行を 2 秒ごとに（既定 0 = 10 秒ごと）"));
+	FAutoConsoleVariableRef CVarAmbLog(TEXT("xgear.CCSfxAmbLog"), GAmbLog, TEXT("CC 環境音: 1 = [CC-AMB] の状態の行を 2 秒ごとに（既定 0 = 10 秒ごと）/ 2 = 1 + 床の格子を Saved/XGearAuto/amb_grid.txt に書き出す（図の元）"));
 
 	// 音の並び（表 data/audio/cc_amb_manifest.json と同じ名前）
 	enum { WBedDay, WBedNight, WCoreA, WCoreB, WEdge, WBridge, WCrystal, WCount };
@@ -44,12 +46,13 @@ namespace
 	const float GBedBase[4] = { 0.30f, 0.30f, 0.34f, 0.34f };
 	// 場所に置く音の種類: 0 = 縁と落とし口（A2）/ 1 = 可動橋（A3）/ 2 = 結晶（A5）
 	struct FKind { int32 Wave; int32 Slots; float NearM, FarM, Base; const TCHAR* Label; };
-	const FKind GKind[3] = { { WEdge, 3, 5.f, 42.f, 0.42f, TEXT("縁") }, { WBridge, 2, 8.f, 55.f, 0.50f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.38f, TEXT("結晶") } };
+	const FKind GKind[3] = { { WEdge, 3, 4.f, 30.f, 0.45f, TEXT("縁") }, { WBridge, 2, 8.f, 55.f, 0.50f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.38f, TEXT("結晶") } };
 	constexpr int32 NBed = 4, NSlot = 7, NComp = NBed + NSlot;   // 部品の並び = 土台 4 + 場所 7（縁 3・橋 2・結晶 2）
 	const int32 GSlotKind[NSlot] = { 0, 0, 0, 1, 1, 2, 2 };
 
 	struct FEm { FVector P = FVector::ZeroVector; int32 Kind = 0; float Pitch = 1.f; int32 Bridge = -1; float Along = 0.f; bool bOutCore = true; FString Name; };
 	TArray<FEm> GEm;
+	FVector BridgePos(const FEm& E);
 	struct FSlot { int32 Em = -1; float Cur = 0.f; float Dist = 0.f; };
 	FSlot GSlot[NSlot];
 	int32 GChosen[3][3] = { { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 } };   // 種類ごとの、今 選ばれている点（近い順）
@@ -143,11 +146,14 @@ namespace
 			{
 				FVector2D Pv, Dir; float L = 0.f, Hw = 0.f;
 				if (!XGearCCExt::BridgeFallFrame(i, Pv, Dir, L, Hw)) { continue; }
-				for (const float A : { 0.2f, 0.5f, 0.8f }) { AddEm(FVector(Pv.X, Pv.Y, 0.f), 1, FString::Printf(TEXT("橋 %d の %.0f%%"), i, A * 100.f), i, A); }
+				for (const float A : { 0.15f, 0.5f, 0.85f }) { AddEm(FVector(Pv.X, Pv.Y, 0.f), 1, FString::Printf(TEXT("橋 %d の %.0f%%"), i, A * 100.f), i, A); GEm.Last().P = BridgePos(GEm.Last()); GEm.Last().bOutCore = true; }
 			}
-			GGridX0 = B->BoundsMin.X; GGridY0 = B->BoundsMin.Y;
-			GGridNX = FMath::Max(1, FMath::CeilToInt((B->BoundsMax.X - B->BoundsMin.X) / GridM) + 1);
-			GGridNY = FMath::Max(1, FMath::CeilToInt((B->BoundsMax.Y - B->BoundsMin.Y) / GridM) + 1);
+			// 範囲 = 歩ける範囲（配置ファイルの param bounds・walk_* 行）。無ければ盤面の箱（1 回目は盤面の箱だけ読んで、南北 ±120 m の外を探していなかった）
+			const bool bWalk = B->WalkMin.X < B->WalkMax.X && B->WalkMin.Y < B->WalkMax.Y;
+			const FVector2D Mn = bWalk ? B->WalkMin : B->BoundsMin, Mx = bWalk ? B->WalkMax : B->BoundsMax;
+			GGridX0 = Mn.X; GGridY0 = Mn.Y;
+			GGridNX = FMath::Max(1, FMath::CeilToInt((Mx.X - Mn.X) / GridM) + 1);
+			GGridNY = FMath::Max(1, FMath::CeilToInt((Mx.Y - Mn.Y) / GridM) + 1);
 			GGridZ.Init(-1.e9f, GGridNX * GGridNY);
 			GGridI = 0;
 			GBuild = 1;
@@ -166,7 +172,7 @@ namespace
 			}
 			GBuildMs += (FPlatformTime::Seconds() - T0) * 1000.0;
 			if (GGridI < GGridNX * GGridNY) { return; }
-			// 縁 = 床の在る升で、4 つの隣のどれかに床が無い（盤面の外は「無い」）。14 m より近い物は 1 つにする（先に置いた落とし口も数える）
+			// 縁 = 床の在る升で、4 つの隣のどれかに床が無い（盤面の外は「無い」）。18 m より近い物は 1 つにする（先に置いた落とし口も数える）
 			const double T1 = FPlatformTime::Seconds();
 			auto Has = [&](int32 X, int32 Y) { return X >= 0 && Y >= 0 && X < GGridNX && Y < GGridNY && GGridZ[Y * GGridNX + X] > -1.e8f; };
 			int32 NEdgeCell = 0, NFloor = 0;
@@ -178,11 +184,13 @@ namespace
 				{
 					if (!Has(X, Y)) { continue; }
 					++NFloor;
-					if (Has(X - 1, Y) && Has(X + 1, Y) && Has(X, Y - 1) && Has(X, Y + 1)) { continue; }
+					// 縁 = 4 つの向きのどれかで、床の無い升が 2 つ（12 m）以上 続く。1 升だけの隙間（細い溝・柱の間）は縁にしない = どこでも鳴る音にしない
+					const bool bVoid = (!Has(X - 1, Y) && !Has(X - 2, Y)) || (!Has(X + 1, Y) && !Has(X + 2, Y)) || (!Has(X, Y - 1) && !Has(X, Y - 2)) || (!Has(X, Y + 1) && !Has(X, Y + 2));
+					if (!bVoid) { continue; }
 					++NEdgeCell;
 					const FVector Pw = UXGearCCBoard::MapToWorld(FVector2D(GGridX0 + X * GridM, GGridY0 + Y * GridM), GGridZ[Y * GGridNX + X] + 100.f);
 					bool bNear = false;
-					for (const FVector& A : Acc) { if (FVector::DistSquared(A, Pw) < FMath::Square(1400.0)) { bNear = true; break; } }
+					for (const FVector& A : Acc) { if (FVector::DistSquared(A, Pw) < FMath::Square(1800.0)) { bNear = true; break; } }
 					if (bNear) { continue; }
 					Acc.Add(Pw);
 					const FVector2D Mp = UXGearCCBoard::WorldToMap(Pw);
@@ -190,11 +198,18 @@ namespace
 				}
 			}
 			GBuildMs += (FPlatformTime::Seconds() - T1) * 1000.0;
+			if (GAmbLog >= 2)
+			{
+				// 図の元: 床の格子を字で書き出す（# = 床・. = 無い。1 行 = 南から北・1 字 = 西から東・6 m）
+				FString Txt = FString::Printf(TEXT("x0 %.1f y0 %.1f step %.1f nx %d ny %d\n"), GGridX0, GGridY0, GridM, GGridNX, GGridNY);
+				for (int32 Y = 0; Y < GGridNY; ++Y) { for (int32 X = 0; X < GGridNX; ++X) { Txt += Has(X, Y) ? TEXT("#") : TEXT("."); } Txt += TEXT("\n"); }
+				FFileHelper::SaveStringToFile(Txt, *(FPaths::ProjectSavedDir() / TEXT("XGearAuto/amb_grid.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+			}
 			GGridZ.Empty();
 			GBuild = 2;
 			int32 Nk[3] = { 0, 0, 0 }, NIn = 0;
 			for (const FEm& E : GEm) { ++Nk[E.Kind]; if (!E.bOutCore) { ++NIn; } }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 3 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d → 14 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 3 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d （床の無い側が 12 m 以上 続く所）→ 18 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
 			       Nk[0], XGearCCExt::NumHatches(), Nk[1], XGearCCExt::NumBridges(), Nk[2], GCoreRCm / 100.f, NIn, GridM, GGridNX, GGridNY, NFloor, NEdgeCell, Nk[0] - XGearCCExt::NumHatches(), GTraces, GBuildMs, FPlatformTime::Seconds() - GBuildT0);
 			FString Row;
 			for (int32 i = 0; i < GEm.Num(); ++i)
@@ -207,16 +222,14 @@ namespace
 		}
 	}
 
-	/** 橋の点の今の位置（葉の今の角）*/
+	/** 橋の点の位置 = 倒れた時に葉が渡る線に沿って（軸の点 → 先）・葉の上面の 1.5 m 上。
+	    🔴 橋が立っている間も同じ所に置く（1 回目は葉と一緒に立てた = 高さ 16〜66 m の空中で鳴った = 地上で聞こえない）= 立っている間は谷の上を抜ける風・倒れた後は橋の上の風 */
 	FVector BridgePos(const FEm& E)
 	{
 		FVector2D Pv, Dir; float L = 0.f, Hw = 0.f;
 		if (!XGearCCExt::BridgeFallFrame(E.Bridge, Pv, Dir, L, Hw)) { return E.P; }
-		const float Z0 = XGearCCExt::BridgeLeafZCm(E.Bridge, 0.f, 0.f), Z1 = XGearCCExt::BridgeLeafZCm(E.Bridge, L, 0.f);
-		const float Ll = FMath::Sqrt(L * L + (Z1 - Z0) * (Z1 - Z0));
-		const float Th = FMath::Atan2(Z1 - Z0, L) + FMath::DegreesToRadians(FMath::Max(0.f, XGearCCExt::BridgeAngleDeg(E.Bridge)));
-		const float Sd = E.Along * Ll;
-		return FVector(Pv.X + Dir.X * FMath::Cos(Th) * Sd, Pv.Y + Dir.Y * FMath::Cos(Th) * Sd, Z0 + FMath::Sin(Th) * Sd + 150.f);
+		const float Sd = E.Along * L;
+		return FVector(Pv.X + Dir.X * Sd, Pv.Y + Dir.Y * Sd, XGearCCExt::BridgeLeafZCm(E.Bridge, Sd, 0.f) + 150.f);
 	}
 
 	void StopComp(UXGearCCSfxSynth* S, int32 Ci)
@@ -253,7 +266,7 @@ bool NearestPoint(int32 Kind, const FVector& From, FVector& Out)
 	for (const FEm& E : GEm)
 	{
 		if (E.Kind != Kind || (Kind == 0 && E.Name.StartsWith(TEXT("落とし口")))) { continue; }
-		const FVector P = (Kind == 1) ? BridgePos(E) : E.P;
+		const FVector P = E.P;
 		const float D = float(FVector::DistSquared(P, From));
 		if (D < Best) { Best = D; Out = P; bGot = true; }
 	}
@@ -330,7 +343,6 @@ void Tick(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn, 
 				{
 					FEm& E = GEm[i];
 					if (E.Kind != Kd) { continue; }
-					if (Kd == 1) { E.P = BridgePos(E); }
 					const float D = float(FVector::Dist(E.P, L));
 					if (D > GKind[Kd].FarM * 100.f) { continue; }
 					for (int32 a = 0; a < K; ++a)
@@ -356,7 +368,8 @@ void Tick(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn, 
 			}
 		}
 	}
-	const float LpHz = FMath::Exp(FMath::Lerp(FMath::Loge(20000.f), FMath::Loge(FMath::Clamp(GCoreLpHz, 300.f, 20000.f)), GCore));
+	// 場所の音（風・結晶の鳴り）は低い音が主（重心 550〜700 Hz・2.2 kHz から上は 0.3%）= 一発の音と同じ 2200 Hz で切っても変わらない → その 0.4 倍（既定 880 Hz）で切る
+	const float LpHz = FMath::Exp(FMath::Lerp(FMath::Loge(20000.f), FMath::Loge(FMath::Clamp(GCoreLpHz * 0.4f, 200.f, 20000.f)), GCore));
 	for (int32 k = 0; k < NSlot; ++k)
 	{
 		FSlot& Sl = GSlot[k];
@@ -389,7 +402,6 @@ void Tick(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn, 
 			C->Play(XGearCCSound::Rand01() * FMath::Max(0.f, Wv->Duration - 0.2f));   // 始まる位置をずらす（同じ音が並んでも揃わない）
 			++NStarts;
 		}
-		else if (E.Kind == 1) { C->SetWorldLocation(E.P); }   // 橋 = 葉と一緒に動く
 		const float OutK = E.bOutCore ? FMath::Lerp(1.f, FMath::Clamp(GCoreOutGain, 0.f, 1.f), GCore) : 1.f;
 		C->SetVolumeMultiplier(FMath::Max(0.0001f, Sl.Cur * Kn.Base * OutK * FMath::Max(0.f, GPlaceGain) * MasterVol));
 		const bool bLp = E.bOutCore && LpHz < 19000.f;
