@@ -1881,7 +1881,7 @@ bool UXGearCCRules::TickTestTune()
 		{
 			// 撮影は 0.7 秒より細かく撮れない = 速い場面の間だけ時間を 1/4 に（撮る道具 cap.sh が同じ表で時刻を換える）
 			const bool bSlow = TestStep >= 1 && ((Sc == 3 && T >= 11.9f && T < 13.0f) || (Sc == 4 && T >= 4.95f && T < 6.6f) || ((Sc == 5 || Sc == 6) && T >= 6.8f && T < 7.8f) || (Sc == 7 && T >= 4.9f && T < 5.6f) || ((Sc == 11 || Sc == 12) && T >= 4.95f && T < 6.2f));
-			if (AWorldSettings* Ws = GetWorld()->GetWorldSettings()) { Ws->SetTimeDilation(bSlow ? 0.25f : 1.f); }
+			if (Sc < 15) { if (AWorldSettings* Ws = GetWorld()->GetWorldSettings()) { Ws->SetTimeDilation(bSlow ? 0.25f : 1.f); } }   // 🔴 tune3: 場面 15〜18 は時間の伸び縮みに触らない（撮る口 11・12 が時間を止める）
 		}
 		auto Press = [&](AXGearCCPawn* P, int32 Key, float At) { if (!P || !P->Move) { return; } const bool b = T >= At && T < At + 0.15f; if (Key == 0) { P->Move->bSkillQ = b; } else if (Key == 1) { P->Move->bSkillE = b; } else if (Key == 2) { P->Move->bSkillF = b; } else { P->Move->bSkillAlt = b; } };
 		auto Hold = [&](AXGearCCPawn* P) { if (P) { P->SetDrive(0.f, 0.f, true); P->HP = FMath::Max(P->HP, P->MaxHP * 0.6f); } };
