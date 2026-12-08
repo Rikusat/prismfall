@@ -160,11 +160,5 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			++NTn[9];
 		}
 	}
-	static float LastLog = -99.f;
-	if (Tw - LastLog >= 10.f || Tw < LastLog)
-	{
-		LastLog = Tw;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNEFX] 段 2 の見え（xgear.CCFxTune 1）描いた回り: 突進の金 %d・構えの紫 %d・加速中 %d・低空の切り替え %d・分身の巡回 %d・輪の幕 %d ｜ 回復 %d・ドーム %d・予告 %d・パネル %d ｜ 光の壁 %d・破甲の割れ目 %d"),
-		       NTn[0], NTn[1], NTn[2], NTn[3], NTn[4], NTn[5], NTn[6], NTn[7], NTn[8], NTn[9], NTn[10], NTn[11]);
-	}
+
 }
