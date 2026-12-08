@@ -1081,7 +1081,12 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 	CaptureState(B);
 	const bool bMineDropping = B.bDropping;
 	const float PanCdBefore = B.PanCdT;   // 計器（監査 6）
+	// 🔴 監査 6 破（N-4）: B は「今」= まだ認められていない入力を踏んだ後。再使用の土台は、届いた番号の時の控えから採る（線 0.3 秒の内の時だけ。無ければ届いた値）
+	float PanCdAck = S.PanCdT;
+	bool bPanAck = false;
+	for (const FCCSaved& H : History) { if (H.Seq == S.Seq) { if (FMath::Abs(H.After.PanCdT - S.PanCdT) < 0.3f) { PanCdAck = H.After.PanCdT; bPanAck = true; } break; } }
 	CCApplyNet(B, S);
+	B.PanCdT = PanCdAck;
 	const float PanCdBase = B.PanCdT;
 	RestoreState(B);
 	AdoptNetFall(bMineDropping, S);
@@ -1113,7 +1118,7 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 		if (PanSnapN <= 40)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-PAN] 跳び %d: 再使用の残り 手元の前 %.3f・届いた %.3f（番号 %u）・土台 %.3f（%s）・踏み直し %d 刻み = %.3f 秒・後 %.3f ｜ 前 − 後 = %+.3f 秒"),
-			       PanSnapN, PanCdBefore, S.PanCdT, uint32(S.Seq), PanCdBase, FMath::IsNearlyEqual(PanCdBase, S.PanCdT, 0.0005f) ? TEXT("届いた値") : TEXT("手元の控え"), Rest.Num(), Rest.Num() * Dt, PanCdT, PanCdBefore - PanCdT);
+			       PanSnapN, PanCdBefore, S.PanCdT, uint32(S.Seq), PanCdBase, bPanAck ? TEXT("届いた番号の控え") : TEXT("届いた値"), Rest.Num(), Rest.Num() * Dt, PanCdT, PanCdBefore - PanCdT);
 		}
 	}
 	SimAccum = 0.f;
