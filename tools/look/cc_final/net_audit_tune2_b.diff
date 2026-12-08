@@ -1,0 +1,220 @@
+diff --git a/data/cc_net_registry.json b/data/cc_net_registry.json
+index 48b6263d..a0b2de01 100644
+--- a/data/cc_net_registry.json
++++ b/data/cc_net_registry.json
+@@ -20,7 +20,7 @@
+    "dir": "Server",
+    "reliable": false,
+    "rate": "60 包み /s（新しい分 + 前の包みの新しい分の全部〔最大 6〕・1 包み 16 入力まで）",
+-   "checks": "1 包み 16 入力まで（越えたら包みごと退ける = [CC-NET-REJECT]）・番号は増える方だけ（重なりと、当て推量で済ませた番号は捨てる）・値は型で範囲の内（int8・uint16・uint8。舵と前後は刻みが ±1 に切る）・サーバーは 1 刻みに 1 つ使う ｜ 速い側: 列の上限 12（越えた分は古い方から捨てて番号を飛ばす）・追い付き（1 刻みに 2 つ）は 1 刻みの枠に 1 つまで・待った貸し（上限 12）か、遅い時計の許し（1 秒に 1 つ・上限 2）が在るときだけ ｜ 遅い側: 列が空でも待てるのは続けて 6 刻み（貸しと許しの合計）・貸しは 12 刻み（0.1 秒）まで・貸しが上限の間は、遅い時計の許し（1 秒に 1 つ・貯め 2 まで・追い付きと同じ財布）が残っていれば 1 刻み待つ（p250・xgear.CCNetWaitAllow 既定 1・Cheat。許しで待った分は貸しに数えない = 追い付きで返らない）= 機体の刻みがサーバーの刻みより少なくなる量は 12 + 経過秒 まで（率 0.83%）= 待てなければ前の入力で踏んで番号も進める（30 刻みまで → 入力なし）・始まりの溜め（4 つ）は 1 秒で打ち切り・番号の抜けは前の入力で埋める（30 刻みまで → 残りは飛ばす） ｜ まだ無い確かめ: 1 秒あたりの包みの数（列の上限が代わり） ｜ 射撃のビットと撃つ向き（ヨー uint16・ピッチ int16 = ±90° に切る）は入力に乗る。撃つ間隔はサーバーの時計（表の間隔）= 連打しても増えない ｜ スキルのビット（Q・E・F・右クリック）は入力に乗る。発動の可否（EN・奥の手・封印・麻痺・撃破・動けない・射程・見通し）は全部サーバー（XGearCCSkills.cpp） ｜ 包みは差分の形（FXGearCCNetInputPack: 数 5 ビット = 17 以上は退ける・「前と同じ」1 ビット・省くのは「照準へ舵が切の狙う向き」と「射撃もスキルも無い入力の撃つ向き」= サーバーの刻みが読まない欄だけ。スキルの向きは刻みの中で留めた欄 SkAimYawDeg・SkAimPitchDeg を規則が読む） ｜ 離した瞬間も刻みが留める（SkillEdge の 16〜128）。ディフェンダー: 壁 = 回数（2 回分・12 秒）・置き場はサーバーの FindPlace（照準の向きから 8〜35 m に切る・床が在る・節ごとの床と段差・動く物の上は不可）・向きは刻みが留めた SkAimYawDeg / SkAimPitchDeg・縦横は刻みが数えた bSkOptV ｜ 天蓋 = 再使用 20 秒（サーバーの時刻）｜ アンカーフィールド = 奥の手 100・自陣の拠点の区画の中からは出せない ｜ オペレーター: スキャン = 再使用 18 秒 ｜ ドローン = 再使用 16 秒・相手はサーバーが選ぶ ｜ レイ = 奥の手 100（終盤は 6 秒の間もう 1 発）・照準の先 80 m 以内の床 ｜ 飛行（オペレーター）= 右クリックの押した瞬間を刻みの中で数える（入る条件 = 役・EN・コアから 45 m の外・落下中でない）。着地の指定は刻みの中の線でサーバーが確かめる（40 m・床が在る・コアの円の外・動く物と壁の上は不可 = N-16） ｜ 飛行の着地の指定の確かめの順 = 狙った面（床・動く物と壁でない）→ 40 m → 余白（無ければ周り 4 m）→ 行ってよい点（コアの円・盤面の境界・敵の拠点の区画の外）。猶予は 1 回の飛行に 1 度・自動着地は 8 秒で探し直す ｜ 突進（アサルト）= Q の押した瞬間を刻みの中で数える（入る条件 = 役・再使用が明けている・動けない / 麻痺 / 封印 / 飛行でない）。距離と時間は表の数（クライアントは送らない）。触れた敵・ダメージ・押しはサーバーの規則 ｜ 壁は橋が倒れてくる先（葉の倒れた姿の足跡）にも置けない・飛行の着地点にも選べない（XGearCCExt::InBridgeFall = 盤面の表 + 葉の幅） ｜ 🔴 docs/78 §5z-15（xgear.CCTune）: サポート（ビット 32）= リペアビームの鍵は右クリック（押した瞬間 = SkillEdge の 8・中身の確かめは前のまま）・Q = 加速パネル（再使用 120 秒・封印 / 麻痺 / 撃破で不可・飛行中と落下中は不可・コアの内部 r 31 m は不可・橋の倒れる先は不可・下 4 m に床・動く物の上は不可・チームで 3 枚 = 4 枚目で古い 1 枚が消える・敵の拠点の区画には運動の押し戻しで入れない）｜ オペレーター（ビット 8）= 衛星攻撃: 奥の手 100・自陣の拠点の区画の中からは出せない・対象（自チームの印 + 自チームのドローンの的・CanHarm を通る・透明で印の無い敵は除く）が 0 なら退ける（たまりは残る）・対象と落とす点はサーバーが決める（照準を読まない）｜ ジャマー（ビット 16）= ミラージュの透明の間は主射撃のビットを捨てる（E は通す）・右クリックの透明は入れない｜ オペレーターの飛行（ビット 4・既定 入・新盤面だけ = 盤面 A ではサーバーが配るビットから 4 を引く）= 上の飛行の文のうち次が替わる: 飛び始めの条件から「コアから 45 m の外」が無くなる（役・EN・落下中でない・封印でない・結晶の輪の帯の中でない）／ 行ってよい点 = コアの円の条件は無い・代わりに結晶の輪の帯（中心から 30.5〜41.5 m・入口 4 つの ±12° の外）と落とし口（外接円 + 2.5 m）へは降りに行かない・道が輪の帯を横切る点は選ばない（盤面の境界・橋の倒れる先・敵の拠点の区画は前のまま）／ 自動の降下が着かない時の諦め 3 秒（向かう間の 8 秒は前のまま）／ 高さは位置の関数（コアから 85 m の内は床 + 4 m・85 → 97 m で 12 m へ）／ 飛んでいる機体は輪の帯に入れない（刻みの終わりに来た側の縁へ戻す）／ 飛行の床は走れる面だけ（印 CCK_CLS_ARENA・ROAD・PLAZA・BASE_A・BASE_B）／ 降りる柱（今の高さ → 床）に走れる面でない物が在る点へは降りない（数える物 = 梁の箱〔CC_HALOCOL〕・盤面の物〔印 CC_KIT〕・印の無い動かない物・アクタの無い当たり。数えない物 = 走れる面・カメラの柱〔CCK_CAMPILLAR〕・スキルの壁〔CCWall〕・印の無い動く物〔追尾ドローン〕。盤面の物には可動橋の葉と閂が入る = 終盤の入りから 20 秒の間は、葉の今の角と閂の今の当たりを読む〔刻みの時計ではない・形 A の証拠は未測定〕。落とし口〔外接円 + 2.5 m〕は「降りてよい床」からも除く）。全部 運動の刻みの中。ビット 4 を切ると上の飛行の文のとおり｜ 🔴 docs/78 §5z-17（ビット 128）加速パネル = 運動の刻みの中で決める: 自分で置く = Q の押した瞬間・サポートの役・再使用（状態 PanCdT）が明けている・地上（飛行中と落下中でない）・動ける・麻痺と封印でない → 押した刻みの位置と向きを状態に残す（サーバーの規則がその位置に区画を置く。規則の側の確かめ = 落とし口の上・可動橋と橋の倒れる先・下に床が無い・動く物の上・規則の bCan → 退けたら状態を戻す）／ 踏む = 味方のパネルの長方形の内・パネルの高さ ± 2.5 m・地上 → 残りを満に戻す・入った刻みに蹴り（押されている最中は蹴らない）／ 速さの頭打ち × 倍率は残りが在る刻みだけ。数（倍率・長さ・蹴り・再使用）は機体が運動へ入れる（サーバーの上書き xgear.CC5tP は、倍率だけ区画の AllyPct で手元へ届く。長さ・蹴り・再使用を上書きする時は形 A では両側に入れる）"
++   "checks": "1 包み 16 入力まで（越えたら包みごと退ける = [CC-NET-REJECT]）・番号は増える方だけ（重なりと、当て推量で済ませた番号は捨てる）・値は型で範囲の内（int8・uint16・uint8。舵と前後は刻みが ±1 に切る）・サーバーは 1 刻みに 1 つ使う ｜ 速い側: 列の上限 12（越えた分は古い方から捨てて番号を飛ばす）・追い付き（1 刻みに 2 つ）は 1 刻みの枠に 1 つまで・待った貸し（上限 12）か、遅い時計の許し（1 秒に 1 つ・上限 2）が在るときだけ ｜ 遅い側: 列が空でも待てるのは続けて 6 刻み（貸しと許しの合計）・貸しは 12 刻み（0.1 秒）まで・貸しが上限の間は、遅い時計の許し（1 秒に 1 つ・貯め 2 まで・追い付きと同じ財布）が残っていれば 1 刻み待つ（p250・xgear.CCNetWaitAllow 既定 1・Cheat。許しで待った分は貸しに数えない = 追い付きで返らない）= 機体の刻みがサーバーの刻みより少なくなる量は 12 + 経過秒 まで（率 0.83%）= 待てなければ前の入力で踏んで番号も進める（30 刻みまで → 入力なし）・始まりの溜め（4 つ）は 1 秒で打ち切り・番号の抜けは前の入力で埋める（30 刻みまで → 残りは飛ばす） ｜ まだ無い確かめ: 1 秒あたりの包みの数（列の上限が代わり） ｜ 射撃のビットと撃つ向き（ヨー uint16・ピッチ int16 = ±90° に切る）は入力に乗る。撃つ間隔はサーバーの時計（表の間隔）= 連打しても増えない ｜ スキルのビット（Q・E・F・右クリック）は入力に乗る。発動の可否（EN・奥の手・封印・麻痺・撃破・動けない・射程・見通し）は全部サーバー（XGearCCSkills.cpp） ｜ 包みは差分の形（FXGearCCNetInputPack: 数 5 ビット = 17 以上は退ける・「前と同じ」1 ビット・省くのは「照準へ舵が切の狙う向き」と「射撃もスキルも無い入力の撃つ向き」= サーバーの刻みが読まない欄だけ。スキルの向きは刻みの中で留めた欄 SkAimYawDeg・SkAimPitchDeg を規則が読む） ｜ 離した瞬間も刻みが留める（SkillEdge の 16〜128）。ディフェンダー: 壁 = 回数（2 回分・12 秒）・置き場はサーバーの FindPlace（照準の向きから 8〜35 m に切る・床が在る・節ごとの床と段差・動く物の上は不可）・向きは刻みが留めた SkAimYawDeg / SkAimPitchDeg・縦横は刻みが数えた bSkOptV ｜ 天蓋 = 再使用 20 秒（サーバーの時刻）｜ アンカーフィールド = 奥の手 100・自陣の拠点の区画の中からは出せない ｜ オペレーター: スキャン = 再使用 18 秒 ｜ ドローン = 再使用 16 秒・相手はサーバーが選ぶ ｜ レイ = 奥の手 100（終盤は 6 秒の間もう 1 発）・照準の先 80 m 以内の床 ｜ 飛行（オペレーター）= 右クリックの押した瞬間を刻みの中で数える（入る条件 = 役・EN・コアから 45 m の外・落下中でない）。着地の指定は刻みの中の線でサーバーが確かめる（40 m・床が在る・コアの円の外・動く物と壁の上は不可 = N-16） ｜ 飛行の着地の指定の確かめの順 = 狙った面（床・動く物と壁でない）→ 40 m → 余白（無ければ周り 4 m）→ 行ってよい点（コアの円・盤面の境界・敵の拠点の区画の外）。猶予は 1 回の飛行に 1 度・自動着地は 8 秒で探し直す ｜ 突進（アサルト）= Q の押した瞬間を刻みの中で数える（入る条件 = 役・再使用が明けている・動けない / 麻痺 / 封印 / 飛行でない）。距離と時間は表の数（クライアントは送らない）。触れた敵・ダメージ・押しはサーバーの規則 ｜ 壁は橋が倒れてくる先（葉の倒れた姿の足跡）にも置けない・飛行の着地点にも選べない（XGearCCExt::InBridgeFall = 盤面の表 + 葉の幅） ｜ 🔴 docs/78 §5z-15（xgear.CCTune）: サポート（ビット 32）= リペアビームの鍵は右クリック（押した瞬間 = SkillEdge の 8・中身の確かめは前のまま）・Q = 加速パネル（再使用 120 秒・封印 / 麻痺 / 撃破で不可・飛行中と落下中は不可・コアの内部 r 31 m は不可・橋の倒れる先は不可・下 4 m に床・動く物の上は不可・チームで 3 枚 = 4 枚目で古い 1 枚が消える・敵の拠点の区画には運動の押し戻しで入れない）｜ オペレーター（ビット 8）= 衛星攻撃: 奥の手 100・自陣の拠点の区画の中からは出せない・対象（自チームの印 + 自チームのドローンの的・CanHarm を通る・透明で印の無い敵は除く）が 0 なら退ける（たまりは残る）・対象と落とす点はサーバーが決める（照準を読まない）｜ ジャマー（ビット 16）= ミラージュの透明の間は主射撃のビットを捨てる（E は通す）・右クリックの透明は入れない｜ オペレーターの飛行（ビット 4・既定 入・新盤面だけ = 盤面 A ではサーバーが配るビットから 4 を引く）= 上の飛行の文のうち次が替わる: 飛び始めの条件から「コアから 45 m の外」が無くなる（役・EN・落下中でない・封印でない・結晶の輪の帯の中でない）／ 行ってよい点 = コアの円の条件は無い・代わりに結晶の輪の帯（中心から 30.5〜41.5 m・入口 4 つの ±12° の外）と落とし口（外接円 + 2.5 m）へは降りに行かない・道が輪の帯を横切る点は選ばない（盤面の境界・橋の倒れる先・敵の拠点の区画は前のまま）／ 自動の降下が着かない時の諦め 3 秒（向かう間の 8 秒は前のまま）／ 高さは位置の関数（コアから 85 m の内は床 + 4 m・85 → 97 m で 12 m へ）／ 飛んでいる機体は輪の帯に入れない（刻みの終わりに来た側の縁へ戻す）／ 飛行の床は走れる面だけ（印 CCK_CLS_ARENA・ROAD・PLAZA・BASE_A・BASE_B）／ 降りる柱（今の高さ → 床）に走れる面でない物が在る点へは降りない（数える物 = 梁の箱〔CC_HALOCOL〕・盤面の物〔印 CC_KIT〕・印の無い動かない物・アクタの無い当たり。数えない物 = 走れる面・カメラの柱〔CCK_CAMPILLAR〕・スキルの壁〔CCWall〕・印の無い動く物〔追尾ドローン〕。盤面の物には可動橋の葉と閂が入る = 終盤の入りから 20 秒の間は、葉の今の角と閂の今の当たりを読む〔刻みの時計ではない・形 A の証拠は未測定〕。落とし口〔外接円 + 2.5 m〕は「降りてよい床」からも除く）。全部 運動の刻みの中。ビット 4 を切ると上の飛行の文のとおり｜ 🔴 docs/78 §5z-17（ビット 128）加速パネル = 運動の刻みの中で決める: 自分で置く = Q の押した瞬間・サポートの役・再使用（状態 PanCdT）が明けている・地上（飛行中と落下中でない）・動ける・麻痺と封印でない → 押した刻みの位置と向きを状態に残す（サーバーの規則がその位置に区画を置く。規則の側の確かめ = 落とし口の上・可動橋と橋の倒れる先・下に床が無い・動く物の上・規則の bCan → 退けたら状態を戻す）／ 踏む = 味方のパネルの長方形の内・パネルの高さ ± 2.5 m・地上 → 残りを満に戻す・入った刻みに蹴り（押されている最中は蹴らない）／ 速さの頭打ち × 倍率は残りが在る刻みだけ。数（倍率・長さ・蹴り・再使用）は機体が運動へ入れる（サーバーの上書き xgear.CC5tP は、倍率だけ区画の AllyPct で手元へ届く。長さ・蹴り・再使用を上書きする時は形 A では両側に入れる）・🔴 tune2（docs/78 §5z-19・xgear.CCNetFirstHold 既定 1・Cheat・サーバーだけが読む = 機体が運動の欄 bNetFirstHold へ書く）: 離れた持ち主の最初の入力が 1 つも届いていない間（最後に使った番号 0・列が空）は、毎刻み 入力なしで踏む = 機体の時間はサーバーの時間のまま。貸し・遅い時計の許し・始まりの溜めの待ちは使わない・番号は 0 のまま（持ち主への正解は番号 0 = 手元は照合しない）・この間の長さに上限は無い（証人 = [CC-NETQ] 最初の入力が届いた … 最後に使った番号 0）。始まりの溜め（4 つ・1 秒で打ち切り）は最初の入力が届いた刻みから数える = その 1 回の待ち（最大 119 刻み・貸しに数えない）の始まりは持ち主の最初の入力の時刻で決まる（役が ServerRemote に替わるたびに 1 度だけ・それまで無入力である事が条件）。番号が 0 に戻るのは役の切り替え（ResetNet）だけ = 出撃・置き直しでは戻らない。0 = 前（当て推量で番号を 30 進め、最初の 30 個の入力を遅れとして捨てる）"
+   },
+   {
+    "name": "MultiFire",
+diff --git a/docs/86_CC_Network_Design.md b/docs/86_CC_Network_Design.md
+index 44f496f8..224f0f0f 100644
+--- a/docs/86_CC_Network_Design.md
++++ b/docs/86_CC_Network_Design.md
+@@ -55,7 +55,7 @@
+ | 役 | する事 | 数（設計の値）|
+ |---|---|---|
+ | 自機（クライアント）| 入力を作る → 手元で `Step` → 入力と結果を控える（1 秒分）→ 入力を送る | **120 /s の入力を 60 包み /s**（1 包みに新しい 2 つ + 前の 2 つ = 1 包みの欠けを次の包みが補う。§3b）|
+-| サーバー | 届いた入力を機体ごとの列に積み、**1 刻みに 1 つ**使って `Step`。列が空 = 踏まずに待つ（続けて 6 刻み・貸しは 12 刻み = 0.1 秒まで・🔴 p250 = 貸しが上限の間も、遅い時計の許し〔1 秒に 1 つ・貯め 2〕が残っていれば 1 刻み待つ = 待たせられる量は 12 刻み + 経過秒・率 0.83%）→ 後で 1 刻みに 2 つ使って追い付く（1 刻みの枠に 1 つ）→ 待てなければ前の入力で踏んで番号も進める（30 刻み = 0.25 秒まで → 入力なし）。細部と実測 = §3b。→ 持ち主へ正解（使った入力の番号つき・**持ち主だけ**）・全員へ姿（位置・向き・速度）| 30 /s（サーバーが 1/30 秒ごとに写す）|
++| サーバー | 届いた入力を機体ごとの列に積み、**1 刻みに 1 つ**使って `Step`。列が空 = 踏まずに待つ（続けて 6 刻み・貸しは 12 刻み = 0.1 秒まで・🔴 p250 = 貸しが上限の間も、遅い時計の許し〔1 秒に 1 つ・貯め 2〕が残っていれば 1 刻み待つ = 待たせられる量は 12 刻み + 経過秒・率 0.83%）→ 後で 1 刻みに 2 つ使って追い付く（1 刻みの枠に 1 つ）→ 待てなければ前の入力で踏んで番号も進める（30 刻み = 0.25 秒まで → 入力なし）。細部と実測 = §3b。→ 持ち主へ正解（使った入力の番号つき・**持ち主だけ**）・全員へ姿（位置・向き・速度）| 30 /s（サーバーが 1/30 秒ごとに写す） 🔴 tune2（docs/78 §5z-19）: 最初の入力が届く前は、入力なしで毎刻み踏み、番号は 0 のまま（`xgear.CCNetFirstHold 1`）|
+ | 自機の照合 | 正解と控えの差が 位置 5 cm か ヨー 0.5° を越えたら、正解へ置いて残りの入力をやり直す。**見えは 0.1 秒かけて寄せる**・3 m 超は即座に置く | |
+ | 他機（クライアント）| 届いた姿を 100 ms 遅らせて補間。届かない間は最長 0.25 秒だけ速度で先へ | |
+ 
+@@ -112,7 +112,7 @@
+ 
+   - 線（§12: 100 ms = 10 秒に 1 回以下・平均 10 cm 以下・30 cm 超 0）= 3 条件とも内。🔴 まだ測っていない場面: 落とし口の降下・壁際・舵いっぱい・機体どうしの押し合い（段 2 の残りと段 4）。
+   - 🔴 この表の甘い所: 自動操縦の入力は手元の位置から決まる = サーバーと同じ道をたどるので、欠けた入力を前の入力で埋めても当たりやすい。人の入力（急な切り返し）ではもっと外れる = 段 7 の Ric の実走と、台本 2（舵が刻みごとに変わる）の数で補う（台本 2・盤面 A・200 ms + 5% = 戻し 4 回・最大 8.2 cm。ただし機体は壁を擦っていた = 速さが低い）。
+-- **サーバーの入力の使い方（実装した形・T2 の途中で 3 回 直した）**: 1 刻みに入力を 1 つ（番号 Seq つき）。① 始まりは 4 つ溜まるまで踏まない ② 列が空 = **踏まずに待つ**（最大 6 刻み = 50 ms・待った数を貸しに数える）③ 列が 8 を越えて貸しか許しが在る = その刻みは 2 つ使って追い付く（🔴 訂正 = 貸しは時間では戻らない・上限 12。1 秒に 1 つ貯まるのは別の財布「遅い時計の許し」〔貯め 2〕= 水増しは最大 0.83%。p250 から、貸しが上限の間は同じ許しで 1 刻み待つ = docs/59 C-352）④ 6 刻み待っても来ない = 前の入力で踏んで番号も進める（遅れて届いた番号は捨てる・30 刻みまで）⑤ 番号の抜け（包みが続けて欠けた）= 前の入力で埋める ⑥ 列が 12 を越えた = 古い方から捨てて番号を飛ばす。クライアントは、1 包みに「新しい分 + 前の包みの新しい分の全部」を入れる（1 包み欠けても次で全部届く）。
++- **サーバーの入力の使い方（実装した形・T2 の途中で 3 回 直した）**: 1 刻みに入力を 1 つ（番号 Seq つき）。① 始まりは 4 つ溜まるまで踏まない ② 列が空 = **踏まずに待つ**（最大 6 刻み = 50 ms・待った数を貸しに数える）③ 列が 8 を越えて貸しか許しが在る = その刻みは 2 つ使って追い付く（🔴 訂正 = 貸しは時間では戻らない・上限 12。1 秒に 1 つ貯まるのは別の財布「遅い時計の許し」〔貯め 2〕= 水増しは最大 0.83%。p250 から、貸しが上限の間は同じ許しで 1 刻み待つ = docs/59 C-352）④ 6 刻み待っても来ない = 前の入力で踏んで番号も進める（遅れて届いた番号は捨てる・30 刻みまで）⑤ 番号の抜け（包みが続けて欠けた）= 前の入力で埋める ⑥ 列が 12 を越えた = 古い方から捨てて番号を飛ばす。クライアントは、1 包みに「新しい分 + 前の包みの新しい分の全部」を入れる（1 包み欠けても次で全部届く）。 🔴 tune2（docs/78 §5z-19）: ⓪ 最初の入力が届く前 = 入力なしで毎刻み踏む・番号は 0 のまま・貸しも溜めも使わない（xgear.CCNetFirstHold 1。前 = 当て推量で 30 進めて最初の 30 個を捨てた = 出撃の直後の戻し 53〜98 cm）。① の「4 つ溜まるまで踏まない（1 秒で打ち切り）」は最初の入力が届いた刻みから数える。クライアントの自機は、続けて 20 フレームが 50 ms 以内になってから予測を始める（xgear.CCNetWarmFrames 20・上限 5 秒・手元だけ）= その間サーバーは ⓪ で踏む。実測 = tools/look/beta/tune2/corr_b.md（形 A・往復 100 ms・前 4 本 = 出だしの戻し 1 本に 1 回 → 今 5 本 = 0 回）。
+   - 直す前の数（同じ 100 ms + 欠け 2%）: 入力が無い刻みに前の入力で 1 歩余計に進む作り = 戻し 10 秒に 5.7 回 → 待つ形 = 2.6 回（3 つ入りの包みが欠けると 1 つ永久に欠けていた）→ 全部重ねる形 = 0 回（ただし溢れと抜けの埋めがぶつかって列が 12 に張り付いた）→ 今の形 = 0 回・列の最大 6。
+ - T5 の線「サーバーの 1 刻み ≤ 8 ms」は **エンジンの 1 回（= 8 機 × 2 刻み + 規則 + bot）** の時間として読む（60 /s = 16.7 ms の半分）。
+ 
+@@ -213,7 +213,7 @@
+ ## 8. 不正への備え（この版で入れる分）
+ 
+ - サーバーはクライアントの位置・HP・点を受け取らない（受け取る口を作らない）。
+-- 入力の確かめ（段 2 の実装 = 台帳 `data/cc_net_registry.json` の `ServerMove` の `checks`）: 番号は増える方だけ・1 包み 16 入力まで・値は型で範囲の内・**1 刻みに 1 つしか使わない**（列の上限 12 = 1 秒に 120 を越えて送っても捨てられる。追い付きは待った貸しと 1 秒に 1 つの許しの分だけ = 水増しは平均 0.83%・一気には 1 刻みに 1 つ）・入力を止めて待たせられるのは 貸し 0.1 秒（12 刻み）+ 遅い時計の許し（1 秒に 1 つ・貯め 2 = 率 0.83%・p250。許しで待った分は追い付きで返らない = 累計は 12 + 経過秒 刻みまで）。前の版の「1 秒に 75 個」は 60 /s の頃の数 = 取り消し。射撃とスキルは**サーバーの時計**で間隔を見る（段 3・段 4）。
++- 入力の確かめ（段 2 の実装 = 台帳 `data/cc_net_registry.json` の `ServerMove` の `checks`）: 番号は増える方だけ・1 包み 16 入力まで・値は型で範囲の内・**1 刻みに 1 つしか使わない**（列の上限 12 = 1 秒に 120 を越えて送っても捨てられる。追い付きは待った貸しと 1 秒に 1 つの許しの分だけ = 水増しは平均 0.83%・一気には 1 刻みに 1 つ）・入力を止めて待たせられるのは 貸し 0.1 秒（12 刻み）+ 遅い時計の許し（1 秒に 1 つ・貯め 2 = 率 0.83%・p250。許しで待った分は追い付きで返らない = 累計は 12 + 経過秒 刻みまで）。前の版の「1 秒に 75 個」は 60 /s の頃の数 = 取り消し。射撃とスキルは**サーバーの時計**で間隔を見る（段 3・段 4）。 🔴 tune2（docs/78 §5z-19）: 最初の入力が届くまでは番号 0 のまま入力なしで踏む（上限なし・貸しと溜めの待ちは使わない）= 台帳の `ServerMove` の `checks` の末尾。
+ - 依頼の確かめ: ロールの変更は復帰の待ちか拠点の中だけ・チームの変更は試合前だけ。
+ - 退けた物は `[CC-NET-REJECT]` に数える（ゲートの陰性対照が読む）。
+ - 🔴 リッスンの親は不正できる（docs/85）= この版の限界として残す。
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+index d3ed8a4e..535d827b 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+@@ -617,7 +617,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFra
+ int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
+ // 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
+ static int32 GXGearCCHudDenyFx = 1;
+-static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
++static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部 / 3 = 陰性対照（四角の赤い被せも描く = 枠の形の外に出る・確かめ用）"));
+ int32 HudDenyFx() { return GXGearCCHudDenyFx; }
+ #if !UE_BUILD_SHIPPING
+ static float GXGearCCHudDenyHold = -1.f;
+diff --git a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+index e0c58c5c..fa80d310 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+@@ -916,7 +916,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
+ 			if (ShotMode == 10)
+ 			{
+ 				static const FShotItem T10[] = { { TEXT("dn_w0"), TEXT("") }, { TEXT("dn_w1"), TEXT("") }, { TEXT("dn_w2"), TEXT("") }, { TEXT("dn_a"), TEXT("") },
+-					{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") }, { TEXT("dn_a2"), TEXT("") } };
++					{ TEXT("dn_h"), TEXT("xgear.CCHudPartHide=6464") },   // Q の枠の群（枠 256・キーの小札 64・字 2048・中身 4096）を隠した = 決めた形（枠の実際の輪郭）を枚から採る
++		{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") },
++		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudDenyFx=3") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
++		{ TEXT("dn_a2"), TEXT("") } };
+ 				for (const FShotItem& It : T10) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+ 			}
+ 			const int32 Nb = Items.Num();
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+index 3fc2605d..b76f7e3e 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+@@ -9,6 +9,7 @@
+ #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
+ #include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
+ #include "XGearCCExt.h"
++#include "GameFramework/PlayerState.h"
+ #include "XGearCCMovement.h"
+ #include "XGearCCPawn.h"
+ #include "XGearCCTeamState.h"   // 段 4 波 3: 見えている敵の印（味方だけに届く）
+@@ -1452,7 +1453,10 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+ 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
+ 				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
+ 				{
+-					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + 0.45f; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
++					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
++					const float PingS = Me->GetPlayerState() ? Me->GetPlayerState()->GetPingInMilliseconds() * 0.001f : 0.f;
++					PanWaitS = FMath::Clamp(FMath::Max(0.45f, PingS + 0.35f), 0.45f, 1.5f);
++					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + PanWaitS; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
+ 				}
+ 			}
+ 			bSndPrevKey[k] = Keys[k];
+@@ -1464,6 +1468,8 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+ 			}
+ 		}
+ 		// 🔴 tune2: 置けない Q の合図（1 回の押しに 1 回）。音 = 今ある「使えない」の音（自機から）・見え = スキルの枠の揺れ（HUDLook）
++		// 🔴 監査 tune2_a 軽い 4: 期限（待つ秒 + 0.6 秒）を過ぎた確かめは鳴らさずに捨てる = 押した直後に倒されて、復帰した時に遅れて鳴る事が無い
++		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f) { PanChkStage = 0; ++PanDropped; }
+ 		if (PanChkStage != 0)
+ 		{
+ 			auto PanCue = [&](bool bLocal)
+@@ -1476,10 +1482,10 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+ 				{
+ 					++PanCueLogged;
+ 					const FVector Lq = Me->GetActorLocation();
+-					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d ｜ 今の欄: 地上 %d（飛行 %d・降下 %d）・動けない %d・麻痺 %d・封印 %d・再使用の残り %.2f 秒・落とし口 %d・橋の倒れる先 %d ｜ 押してから %.2f 秒"),
++					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d ｜ 今の欄: 地上 %d（飛行 %d・降下 %d）・動けない %d・麻痺 %d・封印 %d・再使用の残り %.2f 秒・落とし口 %d・橋の倒れる先 %d ｜ 押してから %.2f 秒（サーバーを待つ秒 %.2f・捨てた確かめ %d）"),
+ 					       bLocal ? TEXT("手元の運動が受けなかった") : TEXT("サーバーの規則が退けた"), PanQPress, PanDenyLocal, PanDenySrv, PanOk,
+ 					       (!Me->Move->bFlying && !Me->Move->bDropping) ? 1 : 0, Me->Move->bFlying ? 1 : 0, Me->Move->bDropping ? 1 : 0, Me->Move->bFrozen ? 1 : 0, Me->Move->bStun ? 1 : 0, Me->Move->bSilence ? 1 : 0, Me->Move->PanCdT,
+-					       XGearCCExt::HatchAt(FVector2D(Lq.X / 100.f, -Lq.Y / 100.f), 0.f), XGearCCExt::InBridgeFall(FVector2D(Lq.X, Lq.Y), 300.f) ? 1 : 0, Now - (PanChkAt - 0.06f));
++					       XGearCCExt::HatchAt(FVector2D(Lq.X / 100.f, -Lq.Y / 100.f), 0.f), XGearCCExt::InBridgeFall(FVector2D(Lq.X, Lq.Y), 300.f) ? 1 : 0, Now - (PanChkAt - 0.06f), PanWaitS, PanDropped);
+ 				}
+ 			};
+ 			if (UseNow[0] != PanChkUse)
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUD.h b/tools/ue/cpp_src/XGear/XGearCCHUD.h
+index b4a27b2c..3c7ddd58 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUD.h
++++ b/tools/ue/cpp_src/XGear/XGearCCHUD.h
+@@ -139,7 +139,8 @@ private:
+ 	int32 PanChkStage = 0;                          // 0 = 無し / 1 = 手元の運動が受けたかを待つ / 2 = サーバーが置いたかを待つ
+ 	float PanChkAt = -1.f, PanChkAt2 = -1.f;
+ 	int32 PanChkStarts = 0, PanChkUse = 0, HudPrevPanStarts = 0;
+-	int32 PanQPress = 0, PanDenyLocal = 0, PanDenySrv = 0, PanOk = 0, PanCueLogged = 0;   // 証人
++	int32 PanQPress = 0, PanDenyLocal = 0, PanDenySrv = 0, PanOk = 0, PanCueLogged = 0, PanDropped = 0;   // 証人（PanDropped = 期限で捨てた確かめ）
++	float PanWaitS = 0.45f;   // サーバーが置いたかを待つ秒（往復の遅れで伸ばす）
+ 	int32 SndPrevHover = 0;
+ 	float SndMirageT = -9.f;
+ };
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+index 6e31b204..98ef0f91 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+@@ -1700,6 +1700,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
+ 			if (k == 0 && XGearCCCfg::HudDenyHold() >= 0.f) { DenyU = FMath::Clamp(XGearCCCfg::HudDenyHold(), 0.f, 0.999f); }   // 確かめ: 止めた姿（画素の差を撮る）
+ 			const float Xc = Xc0 + ((DenyU >= 0.f) ? S * 0.07f * FMath::Sin(DenyU * 12.566f) * FMath::Square(1.f - DenyU) : 0.f), Xs = Xc - S * 0.5f;
++			const float DenyDim = (DenyU >= 0.f) ? 0.60f * FMath::Square(1.f - DenyU) : 0.f;   // 🔴 監査 tune2_a 破-1: 枠の材の「暗くする」の欄 = 枠の形の内だけが一瞬 暗くなる（四角の板を重ねない）
+ 			FInPlate IpSk;   // 🔴 監査（Ric 2026-11-25 の 4）: 枠の中の秒・印・キーの字 = 板の中（枠 U51 とキーの小札 U88 そのものは自分の群）
+ 			if (k == 3)
+ 			{
+@@ -1756,8 +1757,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
+ 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
+ 			const bool bArt = HasPart(*ArtId);
+-			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, Dim, Sweep, bUltReady ? 1.f : 0.f);
+-			if (DenyU >= 0.f) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 🔴 tune2: 押せなかった
++			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
++			if (DenyU >= 0.f && XGearCCCfg::HudDenyFx() == 3) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る = 既定では描かない）
+ 			if (!bArt)
+ 			{
+ 				const FLinearColor Ic = bUltReady ? FLinearColor(1.f, 0.92f, 0.5f) : (bReady ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f));
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+index 51764324..44742d34 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+@@ -955,8 +955,8 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
+ 	{
+ 		// p248（C-352 の計器）: 最初の入力が届いた時、サーバーが当て推量でどこまで先へ進んでいたか（番号 ≤ 最後に使った番号 の入力は遅れとして捨てる）
+ 		bFirstInSeen = true;
+-		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s: 最初の入力が届いた = 番号 %u ｜ その時: 最後に使った番号 %u（= 当て推量で先へ進んだ刻み）・待った貸し %d / %d・始まりの溜めを待った刻み %d・くり返した刻み %lld・待った刻み %lld"),
+-		       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), In.Seq, AckSeq, SkipDebt, CCNetQueueMax, RebufferWait, NetStarve, NetSkip);
++		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s: 最初の入力が届いた = 番号 %u ｜ その時: 最後に使った番号 %u（= 当て推量で先へ進んだ刻み）・待った貸し %d / %d・始まりの溜めを待った刻み %d・くり返した刻み %lld・待った刻み %lld ｜ 最初の入力を待って入力なしで踏んだ刻み %lld（くり返した刻みの内）"),
++		       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), In.Seq, AckSeq, SkipDebt, CCNetQueueMax, RebufferWait, NetStarve, NetSkip, NetFirstHold);
+ 	}
+ 	if (InQueue.Num() > CCNetQueueMax)
+ 	{
+diff --git a/tools/ue/cpp_src/XGear/XGearCCRules.cpp b/tools/ue/cpp_src/XGear/XGearCCRules.cpp
+index 6bc6d9e9..7f9134a0 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCRules.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCRules.cpp
+@@ -456,8 +456,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
+ #if !UE_BUILD_SHIPPING
+ // 試しの口（tune2・docs/78 §5z-19 の 5）: 試合の N 秒目に、人が操る機体を規則の撃破の道で倒す = 「倒されている間に決着した時の声」の証人
+ static float GXGearCCRigKillHumanAt = 0.f;
+-static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): kill player-controlled pawns once at this match second (0 = off)"), ECVF_Cheat);
+-static bool GXGearCCRigKillHumanDone = false;
++static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): from this match second on, keep player-controlled pawns dead (kill again on every respawn; 0 = off)"), ECVF_Cheat);
+ // p253r: 撮るリグ = 制圧の場面を本物の規則の道で起こす（数えた機体の数だけを差し替える）
+ static int32 GXGearCCRigCapShow = 0;
+ static FAutoConsoleVariableRef CVarXGearCCRigCapShow(TEXT("xgear.CCRigCapShow"), GXGearCCRigCapShow,
+@@ -2527,7 +2526,6 @@ void UXGearCCRules::Tick(float Dt)
+ 	#if !UE_BUILD_SHIPPING
+ 	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
+ 	{
+-		GXGearCCRigKillHumanDone = true;
+ 		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を倒す（xgear.CCRigKillHumanAt）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
+ 	}
+ 	#endif
+diff --git a/tools/ue/cpp_src/XGear/XGearCCSound.cpp b/tools/ue/cpp_src/XGear/XGearCCSound.cpp
+index ac7a4cfe..17ad3394 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCSound.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCSound.cpp
+@@ -51,6 +51,10 @@ static FAutoConsoleVariableRef CVarXGearCCSfxElevenGain(TEXT("xgear.CCSfxElevenG
+ // 🔴 tune2（docs/78 §5z-19・引き戻しの原因 = 試合の頭の長いフレーム）: ElevenLabs の効果音と声の資産を、最初に鳴らす時でなく音の最初の回りで先に読む（1 = 既定 / 0 = 前 = 最初に鳴らす時に読む）
+ static int32 GXGearCCSfxPreload = 1;
+ static FAutoConsoleVariableRef CVarXGearCCSfxPreload(TEXT("xgear.CCSfxPreload"), GXGearCCSfxPreload, TEXT("CC 音: 1 = ElevenLabs の効果音と声の資産を先に読む（既定）/ 0 = 最初に鳴らす時に読む（前）"));
++#if !UE_BUILD_SHIPPING
++static int32 GXGearCCRigVoNoHull = 0;
++static FAutoConsoleVariableRef CVarXGearCCRigVoNoHull(TEXT("xgear.CCRigVoNoHull"), GXGearCCRigVoNoHull, TEXT("CC test rig (tune2): 1 = treat the own hull as missing when a voice plays (witness for the camera-front branch)"), ECVF_Cheat);
++#endif
+ static int32 GXGearCCSfxSpace = 1;
+ static FAutoConsoleVariableRef CVarXGearCCSfxSpace(TEXT("xgear.CCSfxSpace"), GXGearCCSfxSpace, TEXT("CC docs/78 §5z-18（音の空間）: 1 = 音を鳴らす物の位置から（左右に振る・自分の音は自機の位置・耳元はスコープ展開だけ）（既定）/ 0 = 前（位置で左右に振らない・自分の音は耳元）"));
+ static float GXGearCCSfxHitFloor = 0.5f;
+@@ -1622,7 +1626,10 @@ namespace
+ 		// 🔴 tune2（docs/78 §5z-19 の 5）: 自分の出来事の声（撃破・勝敗）= 自機から。自機が無い・自機がカメラから 30 m より遠い時は、カメラの見ている先（6 m 前）から短い残響付きで（前 = 自機が無いと耳元）
+ 		FVector CamP = L, CamF = FVector::ForwardVector;
+ 		if (APlayerController* PCv = W->GetFirstPlayerController()) { if (PCv->PlayerCameraManager) { CamP = PCv->PlayerCameraManager->GetCameraLocation(); CamF = PCv->PlayerCameraManager->GetCameraRotation().Vector(); } }
+-		const bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
++		bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
++#if !UE_BUILD_SHIPPING
++		if (GXGearCCRigVoNoHull != 0) { bHull = false; }   // 試しの口（監査 tune2_a 判-4）: 「自機が無い」の枝を通す
++#endif
+ 		int32 How = 3;   // 0 高台 / 1 自機 / 2 カメラの前 / 3 耳元
+ 		FVector Src = CamP;
+ 		if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHigh) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, HighPos, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 0; Src = HighPos; }
