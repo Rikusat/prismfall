@@ -171,14 +171,14 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			// 🔴 tune3（docs/78 §5z-20・Ric「設置されていることが分かるように視認性を上げてください」）: 案 A = 面の視認性の段 + 辺と矢を強く / 案 B = 案 A + 四隅に立ち上がる光の柱。味方の物だけ（相手の物は薄いまま）
 			const int32 PLk = bMine ? XGearCCFx2::PanelLook(W) : 0;
 			if (PLk > 0) { ++NTn3[PLk]; }
-			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.0f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);
+			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.6f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);
 			for (int32 c = 0; c < 4; ++c)
 			{
 				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
-				if (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.42f, 0.42f, 3.4f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 3.f, 1.4f, (0.55f + 0.45f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 3.4 m・近くでは材が消える = 乗っている時に視界を塞がない）
+				if (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.55f, 0.55f, 5.0f * InK)), FLinearColor(Tc.R * 2.6f, Tc.G * 2.6f, Tc.B * 2.6f, 1.f), 3.f, 1.4f, (1.0f + 0.8f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 5 m・チームの色を強く = 遠くの霞の中でも色が残る・近くでは材が消える = 乗っている時に視界を塞がない）
 				else
 				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), bMine ? TEXT("CrystalS_N") : TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, bMine ? 70.f : 28.f), FVector(bMine ? 1.9f : 0.7f, 1.2f, 1.2f) * InK), Cp);
-				if (bMine) { DrawX2Beam(K0 | uint64(24 + c), Cn + FVector(0.f, 0.f, 4.f), Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? -1.f : 1.f) * Hw) + FVector(0.f, 0.f, 4.f), FLinearColor(Cp.R, Cp.G, Cp.B, ((PLk > 0) ? 1.f : 0.85f) * K), (PLk > 0) ? 24.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }   // 批評 r1: どれが 1 枚か分からない = 前と後ろの辺の線（判定の形）   // 下見: 床の面は斜めから見えない = 四隅に光の柱
+				if (bMine) { DrawX2Beam(K0 | uint64(24 + c), Cn + FVector(0.f, 0.f, 4.f), Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? -1.f : 1.f) * Hw) + FVector(0.f, 0.f, 4.f), (PLk > 0) ? FLinearColor(Cp.R * 2.2f, Cp.G * 2.2f, Cp.B * 2.2f, K) : FLinearColor(Cp.R, Cp.G, Cp.B, 0.85f * K), (PLk > 0) ? 34.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }   // 批評 r1: どれが 1 枚か分からない = 前と後ろの辺の線（判定の形）   // 下見: 床の面は斜めから見えない = 四隅に光の柱
 			}
 			if (bMine)
 			{

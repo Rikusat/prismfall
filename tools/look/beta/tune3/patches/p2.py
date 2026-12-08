@@ -61,13 +61,13 @@ s = tp.rep(s, "\t\t\tX2Draw(K0 | 16, TEXT(\"Ribbon\"), TEXT(\"Road_N\"), FTransf
            "\t\t\t// 🔴 tune3（docs/78 §5z-20・Ric「設置されていることが分かるように視認性を上げてください」）: 案 A = 面の視認性の段 + 辺と矢を強く / 案 B = 案 A + 四隅に立ち上がる光の柱。味方の物だけ（相手の物は薄いまま）\n"
            "\t\t\tconst int32 PLk = bMine ? XGearCCFx2::PanelLook(W) : 0;\n"
            "\t\t\tif (PLk > 0) { ++NTn3[PLk]; }\n"
-           "\t\t\tX2Draw(K0 | 16, TEXT(\"Ribbon\"), TEXT(\"Road_N\"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.0f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);\n")
+           "\t\t\tX2Draw(K0 | 16, TEXT(\"Ribbon\"), TEXT(\"Road_N\"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.6f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);\n")
 s = tp.rep(s, "\t\t\t\tX2Draw(K0 | uint64(20 + c), TEXT(\"Crystal_0\"), bMine ? TEXT(\"CrystalS_N\") : TEXT(\"CrystalD_N\"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, bMine ? 70.f : 28.f), FVector(bMine ? 1.9f : 0.7f, 1.2f, 1.2f) * InK), Cp);\n",
-           "\t\t\t\tif (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT(\"Tube\"), TEXT(\"Column_N\"), FTransform(R0, Cn, FVector(0.42f, 0.42f, 3.4f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 3.f, 1.4f, (0.55f + 0.45f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 3.4 m・近くでは材が消える = 乗っている時に視界を塞がない）\n"
+           "\t\t\t\tif (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT(\"Tube\"), TEXT(\"Column_N\"), FTransform(R0, Cn, FVector(0.55f, 0.55f, 5.0f * InK)), FLinearColor(Tc.R * 2.6f, Tc.G * 2.6f, Tc.B * 2.6f, 1.f), 3.f, 1.4f, (1.0f + 0.8f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 5 m・チームの色を強く = 遠くの霞の中でも色が残る・近くでは材が消える = 乗っている時に視界を塞がない）\n"
            "\t\t\t\telse\n"
            "\t\t\t\tX2Draw(K0 | uint64(20 + c), TEXT(\"Crystal_0\"), bMine ? TEXT(\"CrystalS_N\") : TEXT(\"CrystalD_N\"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, bMine ? 70.f : 28.f), FVector(bMine ? 1.9f : 0.7f, 1.2f, 1.2f) * InK), Cp);\n")
 s = tp.rep(s, "FLinearColor(Cp.R, Cp.G, Cp.B, 0.85f * K), 14.f, 2.f, 1.f, 0.f, 0.4f); }",
-           "FLinearColor(Cp.R, Cp.G, Cp.B, ((PLk > 0) ? 1.f : 0.85f) * K), (PLk > 0) ? 24.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }")
+           "(PLk > 0) ? FLinearColor(Cp.R * 2.2f, Cp.G * 2.2f, Cp.B * 2.2f, K) : FLinearColor(Cp.R, Cp.G, Cp.B, 0.85f * K), (PLk > 0) ? 34.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }")
 s = tp.rep(s, "FVector(1.8f, 1.9f, 1.9f) * (0.35f + 0.65f * Fa) * InK), FLinearColor(Cf.R, Cf.G, Cf.B, 0.95f));",
            "FVector(1.8f, 1.9f, 1.9f) * (0.35f + 0.65f * Fa) * InK * ((PLk > 0) ? 1.35f : 1.f)), FLinearColor(Cf.R, Cf.G, Cf.B, 0.95f));")
 tp.save(n, s)
@@ -93,10 +93,10 @@ s = tp.load(n)
 s = tp.rep(s, "if (GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52 && InPlay())", "if (((GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52) || (GXGearCCRuleTest >= 55 && GXGearCCRuleTest <= 58)) && InPlay())")
 s = tp.rep(s, "\t\t\tcase 12: B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(108.f, 0.f), 0.f); if (B[1]) { B[1]->PlaceAt(FVector2D(117.f, 0.f), 180.f); } break;\n",
            "\t\t\tcase 12: B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(108.f, 0.f), 0.f); if (B[1]) { B[1]->PlaceAt(FVector2D(117.f, 0.f), 180.f); } break;\n"
-           "\t\t\t// 🔴 tune3（docs/78 §5z-20）の場面: 15 = 相手のドームを外から・味方のアサルトが撃つ / 16 = 味方のドームを中から・相手のアサルトが外から撃つ / 17 = 味方の加速パネルを 60 m 先から / 18 = 味方の加速パネルを 25 m 先の横から\n"
+           "\t\t\t// 🔴 tune3（docs/78 §5z-20）の場面: 15 = 相手のドームを外から・味方のアサルトが撃つ / 16 = 味方のドームを中から・相手のアサルトが外から撃つ / 17 = 味方の加速パネルを 56 m 先から / 18 = 味方の加速パネルを 25 m 先の横から\n"
            "\t\t\tcase 15: B[0] = Bot(1, false); B[1] = Bot(0, true); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(104.f, -5.f), 0.f); } Hu->PlaceAt(FVector2D(100.f, 0.f), 0.f); break;   /* 人は盤面 x 100 より東（x 98 の辺りに壁が在る = 96 では壁しか写らなかった）*/\n"
            "\t\t\tcase 16: B[0] = Bot(1, true); B[1] = Bot(0, false); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(132.f, -3.f), 180.f); } Hu->PlaceAt(FVector2D(112.f, 2.f), 0.f); break;\n"
-           "\t\t\tcase 17: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(60.f, 0.f), 180.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(120.f, 0.f), 180.f); break;\n"
+           "\t\t\tcase 17: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(40.f, 0.f), 180.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(96.f, 0.f), 180.f); break;   /* 56 m 先（人を x 120 に置くと、x 98 の辺りの壁に隠れた）*/\n"
            "\t\t\tcase 18: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;\n")
 s = tp.rep(s, "\t\t\tcase 11: if (B[0]) { B[0]->Move->bFire = (T >= 5.0f && T < 8.0f); } break;\n",
            "\t\t\tcase 11: if (B[0]) { B[0]->Move->bFire = (T >= 5.0f && T < 8.0f); } break;\n"

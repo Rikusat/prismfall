@@ -1905,10 +1905,10 @@ bool UXGearCCRules::TickTestTune()
 			case 10: B[0] = Bot(3, true); Hu->PlaceAt(FVector2D(100.f, -15.f), 90.f);   /* 横から（前 = 壁の前で正面 = 切り替えが写らなかった）*/ if (B[0]) { B[0]->PlaceAt(FVector2D(120.f, 2.f), 180.f); } break;
 			case 11: B[0] = Bot(1, true); B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(113.f, -12.f), 90.f); if (B[0]) { B[0]->PlaceAt(FVector2D(107.f, 0.f), 0.f); } if (B[1]) { B[1]->PlaceAt(FVector2D(119.f, 0.f), 180.f); } break;
 			case 12: B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(108.f, 0.f), 0.f); if (B[1]) { B[1]->PlaceAt(FVector2D(117.f, 0.f), 180.f); } break;
-			// 🔴 tune3（docs/78 §5z-20）の場面: 15 = 相手のドームを外から・味方のアサルトが撃つ / 16 = 味方のドームを中から・相手のアサルトが外から撃つ / 17 = 味方の加速パネルを 60 m 先から / 18 = 味方の加速パネルを 25 m 先の横から
+			// 🔴 tune3（docs/78 §5z-20）の場面: 15 = 相手のドームを外から・味方のアサルトが撃つ / 16 = 味方のドームを中から・相手のアサルトが外から撃つ / 17 = 味方の加速パネルを 56 m 先から / 18 = 味方の加速パネルを 25 m 先の横から
 			case 15: B[0] = Bot(1, false); B[1] = Bot(0, true); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(104.f, -5.f), 0.f); } Hu->PlaceAt(FVector2D(100.f, 0.f), 0.f); break;   /* 人は盤面 x 100 より東（x 98 の辺りに壁が在る = 96 では壁しか写らなかった）*/
 			case 16: B[0] = Bot(1, true); B[1] = Bot(0, false); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(132.f, -3.f), 180.f); } Hu->PlaceAt(FVector2D(112.f, 2.f), 0.f); break;
-			case 17: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(60.f, 0.f), 180.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(120.f, 0.f), 180.f); break;
+			case 17: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(40.f, 0.f), 180.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(96.f, 0.f), 180.f); break;   /* 56 m 先（人を x 120 に置くと、x 98 の辺りの壁に隠れた）*/
 			case 18: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;
 			default: break;
 			}
