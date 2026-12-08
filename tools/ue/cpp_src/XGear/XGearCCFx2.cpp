@@ -1,6 +1,9 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCFx2.h"
+#include "RHI.h"
+#include "RHIStats.h"
+#include "Kismet/GameplayStatics.h"
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
 #include "Engine/Engine.h"
@@ -98,6 +101,10 @@ namespace
 	FString GFxABCmdA = TEXT("xgear.CCFxSet 0"), GFxABCmdB = TEXT("xgear.CCFxSet 1");
 	FAutoConsoleVariableRef CVarFxABCmdA(TEXT("xgear.CCFxABCmdA"), GFxABCmdA, TEXT("CC P1 VFX の重さの確かめ: 相 A の命令（| 区切り・空白は _ でも書ける）"));
 	FAutoConsoleVariableRef CVarFxABCmdB(TEXT("xgear.CCFxABCmdB"), GFxABCmdB, TEXT("CC P1 VFX の重さの確かめ: 相 B の命令（| 区切り・空白は _ でも書ける）"));
+	int32 GFxABFrames = 0; float GFxABAt = 8.f;
+	FAutoConsoleVariableRef CVarFxABFrames(TEXT("xgear.CCFxABFrames"), GFxABFrames, TEXT("CC 重さの確かめ（tune3）: N > 0 = xgear.CCFxABAt 秒に時間を止め、N フレームごとに命令 A ↔ B を 12 相 切り替えて、相ごとの 1 フレームの時間を行に出す"));
+	FAutoConsoleVariableRef CVarFxABAt(TEXT("xgear.CCFxABAt"), GFxABAt, TEXT("CC 重さの確かめ（tune3）: 時間を止める試合の秒"));
+	int32 FxAFStep = -1, FxAFPh = 0, FxAFN = 0; double FxAFSum = 0.0, FxAFGpu = 0.0, FxAFMax = 0.0, FxAFLast = 0.0;
 	int32 GFxABFlip = 0;
 	FAutoConsoleVariableRef CVarFxABFlip(TEXT("xgear.CCFxABFlip"), GFxABFlip, TEXT("CC P1 VFX の重さの確かめ: 1 = 相の順を逆に（B から始める）"));
 	int32 FxABPhaseSeen = -1;
@@ -573,6 +580,34 @@ void Tick(UWorld* W, float Dt)
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Tick);
 	if (!W || !XGearCCVfx::On(W)) { return; }
 #if !UE_BUILD_SHIPPING
+	if (GFxABFrames > 0 && FxAFStep < 12)
+	{
+		const AXGearCCGameState* GSaf = AXGearCCGameState::Get(W);
+		const double NowR = FPlatformTime::Seconds();
+		auto Apply = [&](int32 Ph)
+		{
+			TArray<FString> Cmds;
+			(((Ph + (GFxABFlip != 0 ? 1 : 0)) % 2 == 0) ? GFxABCmdA : GFxABCmdB).Replace(TEXT("_"), TEXT(" ")).ParseIntoArray(Cmds, TEXT("|"), true);
+			for (const FString& C : Cmds) { if (GEngine) { GEngine->Exec(W, *C); } }
+		};
+		if (FxAFStep < 0)
+		{
+			if (GSaf && GSaf->Elapsed() >= GFxABAt) { UGameplayStatics::SetGlobalTimeDilation(W, 0.0001f); FxAFStep = 0; FxAFPh = 0; FxAFN = 0; FxAFSum = 0.0; FxAFGpu = 0.0; FxAFMax = 0.0; FxAFLast = NowR; Apply(0); UE_LOG(LogTemp, Warning, TEXT("[CC-FX-PERF] 止めた瞬間の重さ: 試合の時計 %.2f 秒で時間を止めた・%d フレーム × 12 相（A = %s ｜ B = %s・順 %d）"), GSaf->Elapsed(), GFxABFrames, *GFxABCmdA, *GFxABCmdB, GFxABFlip); }
+		}
+		else
+		{
+			const double Ms = (NowR - FxAFLast) * 1000.0; FxAFLast = NowR;
+			++FxAFN;
+			if (FxAFN > 20) { FxAFSum += Ms; FxAFGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); FxAFMax = FMath::Max(FxAFMax, Ms); }   // 切り替えた直後の 20 フレームは数えない
+			if (FxAFN >= GFxABFrames + 20)
+			{
+				const int32 Nn = FMath::Max(FxAFN - 20, 1);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FX-PERF] 止めた瞬間の重さ 相 %d（%s）: %d フレーム・1 フレーム 平均 %.3f ms・最大 %.2f ms・GPU 平均 %.3f ms"), FxAFStep, ((FxAFStep + (GFxABFlip != 0 ? 1 : 0)) % 2 == 0) ? TEXT("A") : TEXT("B"), Nn, FxAFSum / Nn, FxAFMax, FxAFGpu / Nn);
+				++FxAFStep; FxAFN = 0; FxAFSum = 0.0; FxAFGpu = 0.0; FxAFMax = 0.0;
+				if (FxAFStep < 12) { Apply(FxAFStep); } else { UGameplayStatics::SetGlobalTimeDilation(W, 1.f); UE_LOG(LogTemp, Warning, TEXT("[CC-FX-PERF] 止めた瞬間の重さ: 12 相 済んだ = 時間を戻した")); }
+			}
+		}
+	}
 	if (GFxABSec > 0.f)
 	{
 		if (const AXGearCCGameState* GSab = AXGearCCGameState::Get(W))
