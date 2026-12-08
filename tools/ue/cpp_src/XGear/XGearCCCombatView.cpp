@@ -51,7 +51,7 @@ AXGearCCCombatView* AXGearCCCombatView::Get(UWorld* W)
 
 void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon)
 {
-	// 🔴 段 6: 仮の音 = 自機の弾だけ（人が操る機体 = bot の弾では鳴らない・音は状態を運ぶ = 定位しない）
+	// 🔴 段 6: 仮の音 = 自機の弾だけ（人が操る機体 = bot の弾では鳴らない・前の決まり = 定位しない。🔴 2026-12-08 = 音の空間で自機の位置から鳴る = docs/97 §8b）
 	if (Shooter && XGearCCSound::LogOn())
 	{
 		const bool bMine = !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();

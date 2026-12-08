@@ -1414,7 +1414,7 @@ void XGearCCSound::NoteOwnSurfaceHit(UWorld* W, const FVector& At)
 	if (Now - GSndSurfLastT < double(FMath::Max(0.f, GXGearCCSfxSurfGap))) { ++GEvSurfGapSkip; return; }   // 散弾の 6 粒が同じ面に当たっても 1 回
 	GSndSurfLastT = Now;
 	if (GXGearCCSfxNewEv == 0) { ++GEvOff; return; }
-	Play(EId::HitSurface, 1.f, &At, FOld::None());   // 位置つき = 距離で小さくするだけ（左右に振らない）
+	Play(EId::HitSurface, 1.f, &At, FOld::None());   // 位置つき = 距離で小さくする + 音の空間（xgear.CCSfxSpace 1）では左右に振る
 	++GEvSurf;
 }
 

@@ -8,7 +8,7 @@
 //      第 1 段の資産と鳴り方は上書きしない。口 2 で第 2 段の資産が無い音は第 1 段の資産で鳴る（黙って無音にしない）。第 2 段だけの音（名前の表の末尾 5 個）は口 1・0 では鳴らさない。
 //      新しい出来事 3 つ（溜めの唸り・放電の尾・面に当たった）= 口 2 の時だけ・手元の見えだけ（弾の出る刻み・規則・網に触らない）。陰性対照 = xgear.CCSfxNewEv 0。
 //   🔴 名前の表 = XGearCCSoundGen.h（生成物 = tools/audio/xgear_sfx_cpp.py）。前の 33 個の並びは前の合成の表 GR[] と同じ（添字が変わらない）。
-//   🔴 音は「状態」を運ぶ（docs/29 S1）= 左右に振らない（2D）。位置のある音は距離で小さくするだけ（xgear.CCSfxPan 1 = 振る版・試し）。
+//   🔴 音は「状態」を運ぶ（docs/29 S1）= 左右に振らない（2D）〔🔴 2026-12-08 から既定は音の空間 xgear.CCSfxSpace 1 = 鳴らす物の位置から・docs/97 §8b。この行は xgear.CCSfxSpace 0 の時の鳴り方〕。位置のある音は距離で小さくするだけ（xgear.CCSfxPan 1 = 振る版・試し）。
 //   🔴 鳴らす時刻 = 試合のコードの出来事（Ric 追記 05:59 の A）。頭の遅らせ・長さ・溜めは設計の表（head_ms・len_ms・windup_ms）。
 //   🔴 描かないサーバーでは鳴らさない・音の資産も読まない。揺らしの乱数は試合の乱数と別（同じ種の試合の一致を崩さない）。
 #pragma once
@@ -72,7 +72,7 @@ namespace XGearCCSound
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
 	int32 CapNeutralMode();           // xgear.CCSfxCapNeutral の値（1 = 相手の側 → 中立だけ中立の音・2 = どちらの側からも〔第 1 ラウンド〕・0 = 第 2 段）
 	float Rand01();                    // 音の専用の乱数（試合の乱数と別 = 同じ種の試合の一致を崩さない）
-	/** 鳴らす。At = 位置のある音（距離で小さくする・左右に振らない）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
+	/** 鳴らす。At = 位置のある音（距離で小さくする・音の空間では左右に振る）。StartSec = 音の途中から（溜めの音の遅れて届いた分）。*/
 	float CapTickRise();   // xgear.CCSfxCapTickRise（半音 / 10%）
 	float BoostGap();      // xgear.CCSfxBoostGap（秒）
 	void Play(EId Id, float Gain = 1.f, const FVector* At = nullptr, FOld Old = FOld::Same(), float StartSec = 0.f, float PitchMul = 1.f);   // PitchMul = 揺らしに掛ける高さ（制圧の刻みを進みで上げる = 敵対役の指摘）
