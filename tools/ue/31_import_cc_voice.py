@@ -108,3 +108,4 @@ if miss:
     raise RuntimeError("[VOICE-IMPORT] 🔴 読み戻しが合わない: %s" % miss)
 unreal.log_warning("[VOICE-IMPORT] %s 声 %d 本（新しく %d・入れ直し %d・同じで触らない %d）・表に無くて消した %d %s ｜ 未着 %d 本 %s（未着 = 鳴らさないだけ・在る音で代わりに鳴らす）" % (
     "✅" if items else "⚠ 取り込んだ声が 0 本", len(items), n_new, n_re, n_same, len(gone), gone, len(pending), pending))
+unreal.log_warning("=== 31_import_cc_voice %s END（正常終了・保存済み）===" % VER)
