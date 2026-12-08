@@ -1309,6 +1309,33 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 			bOn = FMath::Abs(A) <= PanHalfLenCm[i] && FMath::Abs(Lt) <= PanHalfWCm[i];
 		}
 	}
+	bPanEnterStep = false;
+	if (bPanShort)
+	{
+		// 🔴 tune3（docs/78 §5z-20）: 踏んだ瞬間が最大・減速の形で戻る。上に居ても満に戻さない。残りが半分を切ってから踏めば満へ戻る
+		if (bOn && PanT <= PanSecIn * 0.5f)
+		{
+			if (PanT <= 0.f)
+			{
+				++PanEnters;
+				if (ExtT <= 0.f)
+				{
+					const FVector2D FwS = FVector2D(UpdatedComponent->GetForwardVector()).GetSafeNormal();
+					ExtVX = float(FwS.X) * PanKickCms; ExtVY = float(FwS.Y) * PanKickCms; ExtT = PanKickS; ExtT0 = PanKickS;
+				}
+			}
+			PanT = PanSecIn;
+			bPanEnterStep = true;
+		}
+		else { PanT = FMath::Max(0.f, PanT - Dt); }
+		if (PanT > 0.f)
+		{
+			++PanSteps;
+			const float Us = PanT / FMath::Max(PanSecIn, 0.05f);
+			return 1.f + (PanKIn - 1.f) * Us * Us;
+		}
+		return 1.f;
+	}
 	if (bOn)
 	{
 		if (PanT <= 0.f)
@@ -1325,6 +1352,17 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	else { PanT = FMath::Max(0.f, PanT - Dt); }
 	if (PanT > 0.f) { ++PanSteps; return PanKIn; }
 	return 1.f;
+}
+
+// 🔴 tune3（docs/78 §5z-20）: 加速パネルの新しい形の速さ。踏んだ刻み = 前へ押している機体の速さを、その場で目標（頭打ち × スロットル）まで上げる。
+//    その後 = 目標（下がっていく頭打ち）より速ければ PanBleedIn で下げる（前の「ゆるく戻る」6 m/s² に足す = 余韻を残さない）
+FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, float ThrK, float Dt)
+{
+	const bool bEnter = bPanEnterStep;
+	bPanEnterStep = false;
+	if (ThrK <= 0.f || Target <= 0.f || VF <= 0.f) { return; }
+	if (bEnter) { if (VF < Target) { VF = Target; ++PanSnaps; } return; }
+	if (VF > Target) { VF = FMath::Max(Target, VF - PanBleedIn * Dt); }
 }
 
 FORCENOINLINE float UXGearCCMovement::RoadFactor()
@@ -1548,6 +1586,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			Rate = BrakeAccMps2;                // 逆向きへ入れた・目標より速い = 止める側
 		}
 		VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
+		if (bPanShort && PanT > 0.f) { PanShortApply(VF, Target, T, Dt); }   // 🔴 tune3（docs/78 §5z-20）: 別の関数（前の式の並びを変えない）
 
 		// ---- 横すべり ----
 		VR *= FMath::Exp(-Grip() * Dt);

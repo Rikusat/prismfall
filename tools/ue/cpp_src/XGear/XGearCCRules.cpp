@@ -1596,6 +1596,77 @@ bool UXGearCCRules::TickTestTune()
 		}
 		return true;
 	}
+	if (GXGearCCRuleTest == 54 && InPlay())
+	{
+		// 台本 54（tune3 段 1・docs/78 §5z-20）: 加速パネルを踏んだ味方の速さの跡。S = サポートの bot が盤面 (90, 0) で西向きに Q → 退く。
+		//   Al = 味方が 14 m 東から西へ全開で走って踏む → そのまま西へまっすぐ。踏んでから 7 秒の速さを 0.1 秒ごとに出し、最後に 最高・戻るまでの秒・余分に進んだ距離 を出す
+		AXGearCCPawn* S = nullptr; AXGearCCPawn* Al = nullptr;
+		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 2 && P->Move) { S = P; break; } } }
+		if (S) { for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P != S && P->Move && P->Team == S->Team && P->RoleIdx != 3 && !Al) { Al = P; } } } }
+		if (!S || !Al)
+		{
+			if (TestSlot != -54) { TestSlot = -54; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 54: サポートの bot と味方がそろわない = 何も測っていない")); }
+			return true;
+		}
+		const float T = GS->Elapsed();
+		static float PressQ = -1.f, TEnter = -1.f, VRef = 0.f, VPrev = 0.f, VIn = 0.f, VPeak = 0.f, TPeak = 0.f, TBack = -1.f, Extra = 0.f, TLast = 0.f, NextRow = 0.f;
+		static int32 En0 = 0; static FVector2D P0;
+		S->Move->bSkillQ = (PressQ >= 0.f && T >= PressQ && T < PressQ + 0.15f);
+		S->Move->bSkillE = false; S->Move->bSkillF = false; S->Move->bSkillAlt = false; S->Move->bFire = false;
+		Al->Move->bSkillQ = false; Al->Move->bSkillE = false; Al->Move->bSkillF = false; Al->Move->bSkillAlt = false; Al->Move->bFire = false;
+		if (TestStep == 0 && T >= 3.f)
+		{
+			++TestStep;
+			S->PlaceAt(FVector2D(90.f, 0.f), 180.f); Al->PlaceAt(FVector2D(60.f, 30.f), 0.f);
+			S->Move->PanCdT = 0.f; PressQ = T + 1.0f; VRef = Al->Move->VMaxMps;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 54: サポート %s を盤面 (90, 0) 西向きに置いた・踏む役 %s〔役 %d・表の最高速 %.1f m/s〕｜ 形 %d・長さ %.2f 秒・倍率 %.2f・付いて行く速さ %.0f m/s²"),
+			       T, *S->GetName(), *Al->GetName(), Al->RoleIdx, VRef, Al->Move->bPanShort ? 1 : 0, Al->Move->PanSecIn, Al->Move->PanKIn, Al->Move->PanBleedIn);
+		}
+		else if (TestStep == 1)
+		{
+			S->SetDrive(0.f, 0.f, true); Al->SetDrive(0.f, 0.f, true);
+			if (T >= 5.0f)
+			{
+				++TestStep;
+				P0 = FVector2D(S->Move->PanOwnX / 100.f, -S->Move->PanOwnY / 100.f);
+				S->PlaceAt(FVector2D(60.f, 60.f), 0.f);
+				Al->PlaceAt(P0 + FVector2D(14.f, 0.f), 180.f); En0 = Al->Move->PanEnters; TEnter = -1.f; VPrev = 0.f; TLast = T;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 54: パネル（盤面 %.1f, %.1f）・踏む役を 14 m 東に置いた"), T, P0.X, P0.Y);
+			}
+		}
+		else if (TestStep == 2)
+		{
+			S->SetDrive(0.f, 0.f, true); Al->SetDrive(1.f, 0.f, false);
+			const float V = Al->Move->FwdSpeedMps, DtT = FMath::Max(0.f, T - TLast);
+			TLast = T;
+			if (TEnter < 0.f)
+			{
+				if (Al->Move->PanEnters > En0) { TEnter = T; VIn = VPrev; VPeak = V; TPeak = 0.f; TBack = -1.f; Extra = 0.f; NextRow = 0.f; }
+				else if (T >= 5.0f + 6.f) { ++TestStep; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 54: 6 秒 走っても踏まなかった = 何も測っていない")); }
+				VPrev = V;
+			}
+			if (TEnter >= 0.f)
+			{
+				const float Ts = T - TEnter;
+				if (V > VPeak) { VPeak = V; TPeak = Ts; }
+				Extra += FMath::Max(0.f, V - VRef) * DtT;
+				if (TBack < 0.f && Ts > 0.10f && V <= VRef * 1.05f) { TBack = Ts; }
+				if (Ts >= NextRow)
+				{
+					NextRow += 0.1f;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 台本 54 跡 +%.2f 秒 v=%.1f m/s・加速の残り %.2f 秒・盤面 x %.1f"), Ts, V, Al->Move->PanT, Al->MapXY().X);
+				}
+				if (Ts >= 7.f)
+				{
+					++TestStep;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 台本 54 まとめ: 形 %d・長さ %.2f 秒 ｜ 踏む直前 %.1f m/s（表の最高速 %.1f）・最高 %.1f m/s（踏んでから %.2f 秒）・表の最高速の 5%% の内へ戻るまで %.2f 秒・表の最高速より余分に進んだ %.1f m ｜ 踏んだ +%d・速さを上げた刻み %d"),
+					       Al->Move->bPanShort ? 1 : 0, Al->Move->PanSecIn, VIn, VRef, VPeak, TPeak, TBack, Extra, Al->Move->PanEnters - En0, Al->Move->PanSnaps);
+				}
+			}
+		}
+		else { S->SetDrive(0.f, 0.f, true); Al->SetDrive(0.f, 0.f, true); }
+		return true;
+	}
 	if (GXGearCCRuleTest == 37 && InPlay())
 	{
 		// 台本 37（docs/78 §5z-17・加速パネル v2）: S = サポートの bot・Al = 味方・Fo = 相手。① コアの内部で Q（走りながら）② 速さ ③ 味方が踏む ④ 相手が踏む ⑤ 落とし口の上 = 規則が退けて取り消す

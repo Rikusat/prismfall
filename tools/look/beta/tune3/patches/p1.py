@@ -29,7 +29,7 @@ s = tp.ins_after(s, "float PanT = 0.f, PanCdT = 0.f, PanOwnT = 0.f, PanOwnX = 0.
     "int32 PanSnaps = 0;                // 踏んだ刻みに速さを頭打ちまで上げた回数（証人）",
 ])
 s = tp.ins_after(s, "float PanelFactor(float Dt);", [
-    "void PanShortApply(float& VF, float Target, float Throttle, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）",
+    "void PanShortApply(float& VF, float Target, float ThrK, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）",
 ])
 tp.save(n, s)
 
@@ -69,11 +69,11 @@ s = tp.rep(s, old, new)
 s = tp.ins_before(s, "FORCENOINLINE float UXGearCCMovement::RoadFactor()", [
     "// 🔴 tune3（docs/78 §5z-20）: 加速パネルの新しい形の速さ。踏んだ刻み = 前へ押している機体の速さを、その場で目標（頭打ち × スロットル）まで上げる。",
     "//    その後 = 目標（下がっていく頭打ち）より速ければ PanBleedIn で下げる（前の「ゆるく戻る」6 m/s² に足す = 余韻を残さない）",
-    "FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, float Throttle, float Dt)",
+    "FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, float ThrK, float Dt)",
     "{",
     "\tconst bool bEnter = bPanEnterStep;",
     "\tbPanEnterStep = false;",
-    "\tif (Throttle <= 0.f || Target <= 0.f || VF <= 0.f) { return; }",
+    "\tif (ThrK <= 0.f || Target <= 0.f || VF <= 0.f) { return; }",
     "\tif (bEnter) { if (VF < Target) { VF = Target; ++PanSnaps; } return; }",
     "\tif (VF > Target) { VF = FMath::Max(Target, VF - PanBleedIn * Dt); }",
     "}",

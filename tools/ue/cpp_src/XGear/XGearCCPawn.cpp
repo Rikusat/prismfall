@@ -2689,7 +2689,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			if (Move->bPanTune)
 			{
 				Move->PanKIn = XGearCCCfg::AltP(TEXT("PanelK"), Tune::PanelK2);
-				Move->PanSecIn = XGearCCCfg::AltP(TEXT("PanelSec"), Tune::PanelSec);
+				Move->bPanShort = XGearCCCfg::AltP(TEXT("PanelShape"), 1.f) > 0.5f;   // 🔴 tune3（docs/78 §5z-20）: 1 = 踏んだ瞬間が最大・減速の形で戻る（既定）/ 0 = 前
+				Move->PanSecIn = XGearCCCfg::AltP(TEXT("PanelSec"), Move->bPanShort ? Tune::PanelSecShort : Tune::PanelSec);
+				Move->PanBleedIn = FMath::Max(XGearCCCfg::AltP(TEXT("PanelBleed"), Tune::PanelShortBleedMps2), 6.f);
 				Move->PanKickCms = XGearCCCfg::AltP(TEXT("PanelKickMps"), Tune::PanelKickMps) * 100.f; Move->PanKickS = Tune::PanelKickSec;
 				Move->PanCdIn = XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec);
 				Move->PanArmS = Tune::PanelArmSec; Move->PanOwnHoldS = Tune::PanelOwnHoldSec; Move->PanTopCm = Tune::PanelTopM * 100.f;

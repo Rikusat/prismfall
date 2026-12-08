@@ -96,6 +96,11 @@ public:
 	float PanStartS[4] = { 0.f, 0.f, 0.f, 0.f };   // 置いた時刻（配られた値）+ PanArmS の後から踏める（刻みの時計で読む）
 	float PanKIn = 2.f, PanSecIn = 3.f, PanKickCms = 1400.f, PanKickS = 0.35f, PanCdIn = 120.f, PanArmS = 0.3f, PanOwnHoldS = 0.5f, PanTopCm = 250.f, PanOwnHalfLenCm = 300.f, PanOwnHalfWCm = 300.f;
 	float PanT = 0.f, PanCdT = 0.f, PanOwnT = 0.f, PanOwnX = 0.f, PanOwnY = 0.f, PanOwnYaw = 0.f;   // 状態の欄
+	// 🔴 tune3（docs/78 §5z-20）: 加速の新しい形（機体が設定の表から書く・状態の欄は増やさない = 残り PanT と長さ PanSecIn から決まる）
+	bool bPanShort = false;            // 新しい形（踏んだ瞬間が最大・減速の形で戻る）
+	float PanBleedIn = 40.f;           // 頭打ちに付いて行く速さ m/s²
+	bool bPanEnterStep = false;        // この刻みで踏んだ（刻みの中だけの印・状態ではない = 踏み直しでも同じ刻みで立つ）
+	int32 PanSnaps = 0;                // 踏んだ刻みに速さを頭打ちまで上げた回数（証人）
 	float PanPrevT = 0.f;         // 状態の欄: 最後の「自分で置く」の直前の加速の残り = 規則が退けた時にこの値へ戻す（0 = この押しが加速を始めた = 蹴りも消す）
 	float PanKStep = 1.f;          // 最後の刻みのパネルの倍率（計器）
 	int32 PanStarts = 0;           // 自分で置いた回数（サーバーの規則がこれを見て区画を置く・証人）
@@ -425,6 +430,7 @@ private:
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
 	float RoadFactor();            // 🔴 docs/78 §5t: 追い風の道の倍率（StepOnce の外）
 	float PanelFactor(float Dt);  // 🔴 docs/78 §5z-17: 加速パネル（自分で置く・踏む・蹴り・残り）を 1 刻み進めて倍率を返す
+	void PanShortApply(float& VF, float Target, float ThrK, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）
 	void WavePush(const FVector& Cur, FVector& Delta, float Dt);   // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の外 = /fp:fast で前の式の並びを変えない）
 	void ConsumeServerInput();     // 🔴 段 2: サーバーが 1 刻みに入力を 1 つだけ使う
 	int32 ServerPlan();            // 0 = この刻みは踏まない（待つ）/ 1 = 踏む / 2 = 踏んで、もう 1 つ追い付く
