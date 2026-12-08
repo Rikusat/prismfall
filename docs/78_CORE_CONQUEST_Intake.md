@@ -952,3 +952,21 @@ concept/ref/CORE_CONQUEST/                                   ← Ric 配置済�
 - ジャマー: 分身は合格。ただし今は向き直るだけで移動していない → **分身も動く**。本体とは別の方向へ進み、近くの敵に自動で攻撃する = **巡回発見型**。
 - 段 1 の報告の 6 つ = Ric の返事なし → ディレクターの推しで進める(加速パネルの引き戻しは段 2 の頭で直す / 予告で本人に印が分かるのはそのまま / 分身は見えていない敵を撃たない / 東側の見えない縁は止まった時だけ薄い光の幕 / 降りる先 3 m はそのまま = 飛行は合格 / 監査役の点検表の 1 行は直してよい)。
 - ディレクターの読み(未承認): 加速の強さは × 1.5 → × 2.0 から始めて口で替えられるように(決めるのは Ric の目)。
+
+## 5z-18. 🔴 音の一新(Ric 2026-12-08 14:37)
+
+- 原文の要旨:「サウンドを一新することにしまして、現在の音をすべて、ElevenLabs 作成であったり、他のサイトであったりの音声を当てたい」。さらに新しい音 = **撃破の時のボイスアナウンス**から作る。特徴 =「機械的で、かつ、あんま派手すぎない」「気持ちいい音を優先」。
+- → docs/78 §5z-3(Lumina で全部作り直す)を改める: 今後の音の出どころ = ElevenLabs と他のサイト。Lumina の音は消さずに残す(切り替えの口)。
+- 守る線: 外のサイトの音は、商用で配れる許諾の物だけ(ElevenLabs は商用に使える契約で作る・他のサイトは許諾を確かめて記録する)。他のゲームのアナウンスの言い回しや声を写さない。
+- 撃破のアナウンス(2026-12-08・ディレクターが ElevenLabs を操作): 仕様書 = Ric が GPT で作った X-GEAR_Kill_Announcement_Sound_Design.md(言葉 = 「Frame down.」・声 = 女性の戦術 AI・確定音 = Mechanical Lock・確定音 0 ms → 声 +80 ms)。Ric「もっとロボットのような音声が良いです。声の抑揚などは合格です。ロボット変声器に通したような音声にしてください。」→ 声を作り直し、ライブラリに「XGEAR AURA-01 Robotic」で保存(Voice Design v4)。読み上げ = Eleven v4(この声が v4 で作られたため・仕様書の v2 から変えた)。確定音 = Sound Effects v3・0.5 秒・Prompt Influence 65%。重ねた物 4 通り + 部品 = XGEAR_kill_announce.zip(48 kHz・16 bit・mono WAV・全体 1.07〜1.13 秒・頭 -5.3〜-6.1 dBFS)。どの組にするかは Ric の耳。
+- 🔴 撃破のアナウンス = **XGEAR_kill_FrameDown_mix_1.wav に決定**(Ric 2026-12-08 15:09)。鳴らし方の案(仕様書 §7): 撃破した本人にだけ・2D・サーバーで確定した撃破で鳴らす・同時に 1 つ・次まで 0.8 秒あける・音量はゲームの設定で替えられる。
+- 🔴 撃破のアナウンスの差し替え(Ric 2026-12-08 15:22): ElevenLabs のボイスリミックス = 「声がダミ声になっただけで前の方がマシ」「声がゆっくりすぎます」→ 速さ最大(1.2)で読み直し + 後から掛けるロボットの加工(段の音程・ボコーダー・リング変調・ビットクラッシュ)を 3 段 × 3 テイク。Ric「TB-R1 が一番ましです。ロボット声のアプローチは全て失敗していました(R2〜)。ノイズが強いです。元のままでよいのでこれを採用します。」→ **採用 = XGEAR_kill_FrameDown_v2_TB_R1.wav**(声 0.69 秒・全体 0.77 秒・mix_1 の代わり)。
+  - 教え: 機械らしさを後から強く足す加工は、雑音が増えて失敗する。声の速さと短さは効く。
+- 追記(Ric 2026-12-08 15:24):「TA-R1 も併せて採用します、バリエーションとして使用してください」→ 撃破のアナウンス = **XGEAR_kill_FrameDown_v2_TB_R1.wav と XGEAR_kill_FrameDown_v2_TA_R1.wav の 2 本**を撃破のたびに入れ替えて鳴らす。
+- 🔴 撃破のアナウンスを 3 本に(Ric 2026-12-08 15:27・前の「交互に鳴らす」を改める):「TC-R1 も採用します。TA-TB-TC の順に緊迫感が違うため、試合時間に併せてアナウンスを変更する仕様にします。TC が終盤向けです。」→ 切り替えの時刻 = **空の流れに合わせる**(一問一答): 朝と昼 = XGEAR_kill_FrameDown_v2_TA_R1.wav / 夕焼け = XGEAR_kill_FrameDown_v2_TB_R1.wav / 夜 = XGEAR_kill_FrameDown_v2_TC_R1.wav。
+- 訂正(Ric 2026-12-08 15:30):「間違えました。TB-TC-TA の順でした。」→ **朝と昼 = TB_R1 / 夕焼け = TC_R1 / 夜(終盤)= TA_R1**。前の行の割り当ては取り消し。
+- 音の一新・第 1 束(Ric 2026-12-08 15:55・ElevenLabs Sound Effects v3・向き = 重い低音の土台 + 精密な機械の縁): ディフェンダーのショットガンの発射 = **XGEAR_sfx_defender_shotgun_fire_2.wav** / 当てた時の確定音 = **XGEAR_sfx_hit_confirm_1.wav**(zip = XGEAR_sfx_batch1.zip)。
+- 音の一新・第 2 束(Ric 2026-12-08 16:02): 衛星攻撃の予告 = **XGEAR_sfx_operator_strike_warning_1.wav** / 着弾 = **XGEAR_sfx_operator_strike_impact_1.wav** / 加速パネルを置く = **XGEAR_sfx_support_speedpad_deploy_1.wav** / 加速パネルで加速 = **XGEAR_sfx_support_speedpad_boost_2.wav**(zip = XGEAR_sfx_batch2.zip)。
+- 試合のアナウンス(Ric 2026-12-08 16:13・声 = XGEAR AURA-01 Robotic・Multilingual v2・速さ 1.2・加工なし): 試合開始 = **XGEAR_vo_match_start_CombatEngaged_2.wav** / コアを取った = **XGEAR_vo_core_secured_CoreSecured_2.wav** / コアを取られた = **XGEAR_vo_core_lost_CoreLost_1.wav** / 残り 1 分 = **XGEAR_vo_one_minute_OneMinuteRemaining_2.wav** / 勝利 = **XGEAR_vo_victory_MissionCompleteVictory_1.wav** / 敗北 = **XGEAR_vo_defeat_MissionFailedDefeat_1.wav**(zip = XGEAR_vo_match.zip)。
+- 🔴 音の空間の決まり(Ric 2026-12-08 16:29・音の全体に効く):「TPS 視点のサラウンド感を意識した音作りにしたいです。FPS ではないので射撃でも耳元で鳴るようなことはないようにしてください。耳元はアサルトのスコープ展開音以外は原則禁止です。」「試合アナウンスについては高台からアナウンスしているようなサラウンド感が良いです。(山びこ感)」「キル時や試合終了の勝敗アナウンスは主観での出来事なので高台ではなくてよいですが、耳元での鳴りではなくリバーブ感を付け足してください。」
+  - → 前の追記の「2D で鳴らす」(当てた時の確定音・予告を狙われた本人・加速した本人・撃破のアナウンス)を改める。耳元(頭の中で鳴る 2D)はアサルトのスコープ展開の音だけ。
