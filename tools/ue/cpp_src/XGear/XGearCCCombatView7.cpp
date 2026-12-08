@@ -175,7 +175,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			for (int32 c = 0; c < 4; ++c)
 			{
 				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
-				if (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.55f, 0.55f, 5.0f * InK)), FLinearColor(Tc.R * 2.6f, Tc.G * 2.6f, Tc.B * 2.6f, 1.f), 3.f, 1.4f, (1.0f + 0.8f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 5 m・チームの色を強く = 遠くの霞の中でも色が残る・近くでは材が消える = 乗っている時に視界を塞がない）
+				if (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.55f, 0.55f, 5.0f * InK)), FLinearColor(Tc.R * 1.3f, Tc.G * 1.3f, Tc.B * 1.3f, 1.f), 3.f, 1.4f, (1.4f + 0.6f * Arm) * K, 2.f); }   // 案 B: 立ち上がる光の柱（高さ 5 m・色を保つ柱 = 白へ寄せずに濃さで見せる。色を 2.6 倍にした版は、明るい床の前で白っぽく薄かった）
 				else
 				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), bMine ? TEXT("CrystalS_N") : TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, bMine ? 70.f : 28.f), FVector(bMine ? 1.9f : 0.7f, 1.2f, 1.2f) * InK), Cp);
 				if (bMine) { DrawX2Beam(K0 | uint64(24 + c), Cn + FVector(0.f, 0.f, 4.f), Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? -1.f : 1.f) * Hw) + FVector(0.f, 0.f, 4.f), (PLk > 0) ? FLinearColor(Cp.R * 2.2f, Cp.G * 2.2f, Cp.B * 2.2f, K) : FLinearColor(Cp.R, Cp.G, Cp.B, 0.85f * K), (PLk > 0) ? 34.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }   // 批評 r1: どれが 1 枚か分からない = 前と後ろの辺の線（判定の形）   // 下見: 床の面は斜めから見えない = 四隅に光の柱

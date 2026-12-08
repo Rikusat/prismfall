@@ -382,16 +382,18 @@ ROAD = (
     " float3 col = lerp(Col.rgb * (1.3 + n) * (1.0 + 0.5 * vis), " + WHITE + " * 3.0, saturate(edge * 0.45 + endE * 0.45));"
     " return float4(col, al);"
 )
-# ---- 柱（SM_X2_Tube を縦に伸ばす）: P0 = 高さの絵の回数 / P1 = 上へ流れる速さ / P2 = 濃さ / P3 = 0 芯が明るい光の柱・1 縁が明るい筒
+# ---- 柱（SM_X2_Tube を縦に伸ばす）: P0 = 高さの絵の回数 / P1 = 上へ流れる速さ / P2 = 濃さ / P3 = 0 芯が明るい光の柱・1 縁が明るい筒・2 色を保つ柱（tune3）
 COLUMN = (
     "float h = UV.y; float a = UV.x;"
     " float n = Texture2DSample(Noise, NoiseSampler, float2(h * 0.35 * max(P0, 1.0) * 0.1 - Tm * P1 * 0.22, a * 4.0)).b;"
     " float n2 = Texture2DSample(Noise, NoiseSampler, float2(h * 0.6 - Tm * P1 * 0.35, a * 7.0 + 0.37)).b;"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float body = lerp(pow(ndv, 2.2), pow(ndv, 0.8) * pow(1.0 - ndv, 0.8) * 2.0, saturate(P3));"
-    " float fade = pow(1.0 - h, 1.6) * smoothstep(0.0, 0.02, h);"
-    " float al = saturate(body * (0.25 + 0.85 * n * n2 * 2.0 + 0.35 * pow(1.0 - h, 6.0))) * fade * Col.a * P2;"
-    " float3 col = lerp(Col.rgb * (1.3 + 1.6 * n), " + WHITE + " * 3.4, saturate(body * n * n2 * 1.4 + 0.5 * pow(1.0 - h, 8.0)));"
+    " float keep = step(1.5, P3);"   # v54（tune3）: P3 = 2 = 色を保つ柱（白へ寄せない・濃さで見せる = 明るい床と霞の前でもチームの色が残る）。P3 ≤ 1 は前の式のまま
+    " float body = lerp(pow(ndv, 2.2), pow(ndv, 0.8) * pow(1.0 - ndv, 0.8) * 2.0, saturate(P3) * (1.0 - keep));"
+    " float fade = pow(1.0 - h, lerp(1.6, 0.9, keep)) * smoothstep(0.0, 0.02, h);"
+    " float al = saturate(body * (0.25 + 0.85 * n * n2 * 2.0 + 0.35 * pow(1.0 - h, 6.0)) + keep * 0.45 * (0.4 + 0.6 * n)) * fade * Col.a * P2;"
+    " float3 colw = lerp(Col.rgb * (1.3 + 1.6 * n), " + WHITE + " * 3.4, saturate(body * n * n2 * 1.4 + 0.5 * pow(1.0 - h, 8.0)));"
+    " float3 col = lerp(colw, Col.rgb * (0.8 + 0.6 * n), keep);"
     " return float4(col, al);"
 )
 # ---- 結晶の物（ドローンなど・年齢で消えない結晶）: 色 = Col
@@ -730,7 +732,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v53"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v54"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
