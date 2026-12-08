@@ -603,6 +603,11 @@ static int32 GXGearCCNetFirstHold = 1;
 static FAutoConsoleVariableRef CVarXGearCCNetFirstHold(TEXT("xgear.CCNetFirstHold"), GXGearCCNetFirstHold,
 	TEXT("CC net (tune2): before the first input of a remote owner arrives, step with no input and keep the sequence at 0 (1 = default / 0 = previous = guess 30 ahead)"), ECVF_Cheat);
 bool NetFirstHold() { return GXGearCCNetFirstHold != 0; }
+// 🔴 tune2（docs/78 §5z-19）: クライアントの自機の予測を始める前に、続けてこの数のフレームが 50 ms 以内であること（既定 20・0 = 前 = 待たない・上限 5 秒）
+static int32 GXGearCCNetWarmFrames = 20;
+static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFrames"), GXGearCCNetWarmFrames,
+	TEXT("CC net (tune2): the owning client starts predicting only after this many consecutive frames <= 50 ms (default 20 / 0 = previous = no wait; capped at 5 s)"));
+int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
 #if !UE_BUILD_SHIPPING
 // 試しの口（tune2・引き戻しの候補を切る）: サーバーが速さの倍率（遅い区画・自己修復の加速・奥の手の加速）を機体に配らない
 static int32 GXGearCCRigSpeedK1 = 0;

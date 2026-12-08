@@ -2240,8 +2240,13 @@ void AXGearCCPawn::TickNet(float Dt)
 				{
 					for (TActorIterator<AXGearCCBoardView> It(GetWorld()); It; ++It) { if (It->bSelfInit) { bViewReady = true; } }
 				}
-				if (bViewReady && ConfigSerial > 0 && bNetStateSeen)
+				// 🔴 tune2（docs/78 §5z-19）: 予測を始めるのは、手元のフレームが落ち着いてから（入った直後の長いフレームの間に入力を作り始めない）
+				const bool bNetGate0 = bViewReady && ConfigSerial > 0 && bNetStateSeen;
+				if (bNetGate0) { NetWarmWaitS += Dt; NetWarmFrames = (Dt <= 0.05f) ? NetWarmFrames + 1 : 0; }
+				const int32 WarmNeed = XGearCCCfg::NetWarmFrames();
+				if (bNetGate0 && (WarmNeed <= 0 || NetWarmFrames >= WarmNeed || NetWarmWaitS >= 5.f))
 				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の予測の前の待ち（xgear.CCNetWarmFrames %d）: 待った %.2f 秒・続けて短かったフレーム %d%s"), WarmNeed, NetWarmWaitS, NetWarmFrames, (WarmNeed > 0 && NetWarmFrames < WarmNeed) ? TEXT(" 🔴 上限の 5 秒で始めた") : TEXT(""));
 					// 🔴 当たり（盤面の見えの最初の適用）と箱（ロール）が決まってから予測を始める。始まりの姿 = サーバーの姿
 					bNetReady = true;
 					SeenPlaceSerial = NetState.Serial;

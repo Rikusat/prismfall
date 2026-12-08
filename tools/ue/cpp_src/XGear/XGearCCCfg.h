@@ -78,6 +78,7 @@ namespace XGearCCCfg
 	int32 HudLook();                    // 🔴 段 6 b: 試合の HUD の見え（xgear.CCHudLook・既定 1 / 0 = 前の見え）
 	bool NetWaitAllow();                // p250c: 入力の列が空で貸しが上限のとき、遅い時計の許しで待つ（xgear.CCNetWaitAllow・既定 1・サーバーだけが読む）
 	bool NetFirstHold();                // 🔴 tune2: 最初の入力が届くまで番号を進めない（xgear.CCNetFirstHold・既定 1・サーバーだけが読む）
+	int32 NetWarmFrames();              // 🔴 tune2: 自機の予測を始める前の「落ち着いたフレーム」の数（xgear.CCNetWarmFrames・既定 20・手元だけが読む）
 	bool RigSpeedK1();                  // 試しの口（tune2）: 速さの倍率を配らない（出荷の版では偽）
 	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）
 	int32 FxP1();                       // docs/93 P1: 効果のビット（xgear.CCFxP1・既定 7・1 倒れる絵 / 2 弾の筋・当たり・砲口 / 4 機体の色分け / 8 スキル = 8 は予約 / 16 素材つきの版〔爆発のコマ送り・弾の尾・機体の部品〕= 既定は切）

@@ -191,6 +191,7 @@ public:
 	TArray<FCCSnap> Snaps;            // 届いた姿（他機の補間）
 	TArray<FXGearCCNetInput> SentTail;
 	bool bNetStateSeen = false, bViewReady = false, bNetScriptOn = false, bParityDone = false;
+	int32 NetWarmFrames = 0; float NetWarmWaitS = 0.f;   // 🔴 tune2: 予測を始める前の、続けて短かったフレームの数・待った秒（手元だけ）
 	uint8 SeenPlaceSerial = 0;
 	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f, NetPoseWait = 1.f;
 	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0, NetOver16 = 0;
