@@ -138,8 +138,12 @@ public:
 	UPROPERTY() TObjectPtr<class USoundSubmix> SubRoom;            // 自分の周りの短い残響への送り先
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevHigh;
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevRoom;
+	UPROPERTY() TObjectPtr<class USoundSubmix> SubKill;            // 🔴 docs/78 §5z-22: 撃破の声の響き（段 1〜3）の送り先。段 0 = 前の SubRoom のまま
+	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevKill;
 	bool bLoadedVoice = false;
 	bool bPreloadDone = false;   // 🔴 tune2: 音の資産を先に読んだ
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> AmbWaves;           // 🔴 環境音の一新（docs/78 §5z-21）: 7 本（土台 2・コアの中 2・場所の音 3）・無い = nullptr
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> AmbComps;      // 部品（土台 4 + 場所 7 = 縁 3・橋 2・結晶 2）
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

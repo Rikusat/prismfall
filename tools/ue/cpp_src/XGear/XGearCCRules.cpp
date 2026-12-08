@@ -2,6 +2,7 @@
 #include "XGearCCCfg.h"   // 段 7: xgear.CCBalance の値を記録の行に
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"     // 台本 33 ④: 落とし口の表
+#include "XGearCCSoundAmb.h"   // 台本 61（環境音の確かめ）= 場所の音の点を読むだけ
 #include "GameFramework/WorldSettings.h"   // 台本 40〜52: 速い場面を撮る間だけ時間を 1/4 に
 #include "UnrealClient.h"                 // 台本 40〜52: 試合の秒で撮る（FScreenshotRequest）
 static FString GXGearCCTestShots;
@@ -1844,7 +1845,7 @@ bool UXGearCCRules::TickTestTune()
 		}
 		return true;
 	}
-	if (((GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52) || (GXGearCCRuleTest >= 55 && GXGearCCRuleTest <= 60)) && InPlay())
+	if (((GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52) || (GXGearCCRuleTest >= 55 && GXGearCCRuleTest <= 61)) && InPlay())
 	{
 		// 台本 40〜52（docs/78 §5z-15・§5z-17 段 2 の見えを撮る場面）
 		AXGearCCPawn* Hu = nullptr;
@@ -1913,6 +1914,7 @@ bool UXGearCCRules::TickTestTune()
 			case 18: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;
 			case 19: B[0] = Bot(2, false); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;   // 台本 59: 敵のパネル（味方だけの見えは出ない）
 			case 20: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(97.f, 0.f), 0.f); break;   // 台本 60: 味方のパネルの手前（乗る人の目 = 柱と縁が前を塞がないか）
+			case 21: B[0] = Bot(-1, false); if (B[0]) { B[0]->PlaceAt(FVector2D(45.f, 12.f), 180.f); } Hu->PlaceAt(FVector2D(60.f, 0.f), 0.f); break;   // 台本 61: 環境音の聴く順（外の bot = コアの外から撃つ役）
 			default: break;
 			}
 			for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move && !Used.Contains(P)) { P->PlaceAt(FVector2D(-150.f + 6.f * float(Used.Num() % 5), (P->Team == Hu->Team) ? 40.f : -40.f), 0.f); Used.Add(P); } } }
@@ -1938,6 +1940,38 @@ bool UXGearCCRules::TickTestTune()
 			case 11: if (B[0]) { B[0]->Move->bFire = (T >= 5.0f && T < 8.0f); } break;
 			case 15: case 16: Press(B[0], 1, 5.0f); if (B[1] && B[0]) { B[1]->Move->bFire = (T >= 6.5f && T < 13.0f); const FRotator Rf = (B[0]->GetActorLocation() - B[1]->GetActorLocation()).Rotation(); B[1]->Move->FireYawDeg = float(Rf.Yaw); B[1]->Move->FirePitchDeg = float(Rf.Pitch); } break;   // 狙う向き = ドームの持ち主へ（置かないと弾が出なかった）
 			case 17: case 18: case 19: case 20: Press(B[0], 0, 5.0f); if (B[0] && T >= 5.6f && T < 6.4f) { B[0]->SetDrive(1.f, 0.f, false); } break;
+			case 21:
+			{
+				// 台本 61: 場 → 島の縁 → 可動橋 → サブ拠点の結晶 → コアの中 → コアの外（6 秒ずつ）。場所の音の点は環境音の部品が置いた物を読む
+				static const float At61[6] = { 4.f, 10.f, 16.f, 22.f, 28.f, 34.f };
+				const int32 K61 = TestStep - 1;
+				if (K61 >= 0 && K61 < 6 && T >= At61[K61])
+				{
+					++TestStep;
+					FVector Pw = FVector::ZeroVector;
+					const FVector From = Hu->GetActorLocation();
+					const TCHAR* Nm = TEXT("場（60, 0）");
+					bool bOk = true;
+					if (K61 == 0) { Hu->PlaceAt(FVector2D(60.f, 0.f), 0.f); }
+					else if (K61 <= 3)
+					{
+						Nm = (K61 == 1) ? TEXT("島の縁") : ((K61 == 2) ? TEXT("可動橋") : TEXT("サブ拠点の結晶"));
+						bOk = XGearCCSoundAmb::NearestPoint(K61 - 1, From, Pw);
+						if (bOk) { Hu->PlaceAt(UXGearCCBoard::WorldToMap(Pw) + ((K61 == 3) ? FVector2D(5.f, 0.f) : FVector2D::ZeroVector), 0.f); }
+					}
+					else if (K61 == 4) { Nm = TEXT("コアの中（0, 0）"); float ZF = 0.f; if (Hu->InteriorFloorZM(ZF)) { Hu->PlaceAtLevel(FVector2D(0.f, 0.f), 0.f, ZF); } else { Hu->PlaceAt(FVector2D(0.f, 0.f), 0.f); } }
+					else { Nm = TEXT("コアの外（45, 0）"); Hu->PlaceAt(FVector2D(45.f, 0.f), 0.f); }
+					const FVector2D Mh = UXGearCCBoard::WorldToMap(Hu->GetActorLocation());
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 61: %d = %s へ置いた（盤面 %.1f, %.1f・高さ %.1f m）%s"), T, K61, Nm, Mh.X, Mh.Y, float(Hu->GetActorLocation().Z) / 100.f, bOk ? TEXT("") : TEXT(" 🔴 場所の音の点が無い（置き終わっていない）"));
+				}
+				if (B[0] && B[0]->Move)
+				{
+					B[0]->Move->bFire = (T >= 26.f && T < 40.f);
+					const FRotator Rf = (UXGearCCBoard::MapToWorld(FVector2D(0.f, 0.f), float(B[0]->GetActorLocation().Z)) - B[0]->GetActorLocation()).Rotation();
+					B[0]->Move->FireYawDeg = float(Rf.Yaw); B[0]->Move->FirePitchDeg = 0.f;
+				}
+				break;
+			}
 			default: break;
 			}
 		}
