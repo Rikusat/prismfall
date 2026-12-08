@@ -5,7 +5,7 @@ from PIL import Image
 d = "C:/xgear_tools/tune1/cap/" + sys.argv[1]
 crop = tuple(int(x) for x in sys.argv[2].split(",")) if len(sys.argv) > 2 and sys.argv[2] else (0, 0, 1600, 900)
 cols = int(sys.argv[3]) if len(sys.argv) > 3 else 2
-fs = sorted(glob.glob(d + "/shot_*.png"))
+fs = sorted(glob.glob(d + "/tn_*.png"))
 w = 1200 // cols
 h = int(w * (crop[3] - crop[1]) / (crop[2] - crop[0]))
 ims = [Image.open(f).convert("RGB").crop(crop).resize((w, h)) for f in fs]

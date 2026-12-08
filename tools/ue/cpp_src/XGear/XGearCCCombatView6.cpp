@@ -651,7 +651,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// ---- アサルトの Q = 金のオーラを纏って突進: 溜め（縁が締まる 0.06 秒）→ 殻 + 後ろへ流れる金の炎の尾 → 余韻（0.3 秒で冷める・欠片）----
 				if (P->RoleIdx == 0)
 				{
-					const bool bDashNow = (bOwn && P->Move) ? (P->Move->DashT > 0.f) : (Tw - G.DashT < 0.40f);
+					const bool bDashNow = (P->Move && (bOwn || P->HasAuthority())) ? (P->Move->DashT > 0.f) : (Tw - G.DashT < 0.40f);   // 運動の状態が手元に在る機体（自機・親の画面の全機）= 突進の残りそのもの / ほかは速さから（0.1 秒ほど遅れる）
 					if (bDashNow && !G.bTnDash) { G.TnDashAt = Tw; }
 					if (!bDashNow && G.bTnDash) { G.TnDashEnd = Tw; if (!bOwn) { Shards(Pos + FVector(0.f, 0.f, Ext.Z), 5, 380.f, 0.20f, 0.50f, CGoldA); } }
 					G.bTnDash = bDashNow;
@@ -659,11 +659,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (bDashNow || DashOut > 0.01f)
 					{
 						const float Kd = bDashNow ? GEo((Tw - G.TnDashAt) / 0.06f) : DashOut;
-						X2DrawSM(GK(P, 120), Bm7, TEXT("HullFx_N"), Bt7, CGoldA, 0.f, 7.f, 0.95f * Kd * OwnK7, 0.f);
+						X2DrawSM(GK(P, 200), Bm7, TEXT("HullFx_N"), Bt7, CGoldA, 0.f, 7.f, 0.95f * Kd * OwnK7, 0.f);
 						if (!bOwn)
 						{
 							const FVector Vd = G.Vel.GetSafeNormal2D().IsNearlyZero() ? P->GetActorForwardVector() : G.Vel.GetSafeNormal2D();
-							X2Draw(GK(P, 121), TEXT("Cone"), TEXT("Aura_N"), FTransform(FaceZ(-Vd), Pos - Vd * (Ext.X * 0.2f), FVector(Rm7 * 0.9f, Rm7 * 0.9f, 4.5f * Kd)), CGoldA, 3.f, 2.5f, 0.85f * Kd, 1.f);
+							X2Draw(GK(P, 201), TEXT("Cone"), TEXT("Aura_N"), FTransform(FaceZ(-Vd), Pos - Vd * (Ext.X * 0.2f), FVector(Rm7 * 0.9f, Rm7 * 0.9f, 4.5f * Kd)), CGoldA, 3.f, 2.5f, 0.85f * Kd, 1.f);
 						}
 						++NTn[0];
 					}
@@ -674,8 +674,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					const float Ea = Tw - G.TnAuraAt;
 					const float InA = GEo(Ea / 0.30f), EndA = FMath::Clamp((Skill::BreakBuffSec - Ea) / 1.0f, 0.f, 1.f);
-					X2DrawSM(GK(P, 122), Bm7, TEXT("HullFx_N"), Bt7, CAuraP, 0.f, 8.f, 0.85f * InA * OwnK7, 0.f);
-					X2Draw(GK(P, 123), TEXT("Tube"), TEXT("Aura_N"), FTransform(FRotator(0.f, float(P->GetActorRotation().Yaw), 0.f), Pos - FVector(0.f, 0.f, Ext.Z), FVector(Ext.X * 0.0118f, Ext.Y * 0.0118f, (bOwn ? 0.9f : 2.1f) * InA)), CAuraP, 5.f, 0.9f, (bOwn ? 0.45f : 1.f) * InA, 0.25f + 0.75f * EndA);
+					X2DrawSM(GK(P, 202), Bm7, TEXT("HullFx_N"), Bt7, CAuraP, 0.f, 8.f, 0.85f * InA * OwnK7, 0.f);
+					X2Draw(GK(P, 203), TEXT("Tube"), TEXT("Aura_N"), FTransform(FRotator(0.f, float(P->GetActorRotation().Yaw), 0.f), Pos - FVector(0.f, 0.f, Ext.Z), FVector(Ext.X * 0.0118f, Ext.Y * 0.0118f, (bOwn ? 0.9f : 2.1f) * InA)), CAuraP, 5.f, 0.9f, (bOwn ? 0.45f : 1.f) * InA, 0.25f + 0.75f * EndA);
 					if (!bOwn && Every(G.TnNext[0], 0.40f)) { Shards(Pos + FVector(GapRng.FRandRange(-80.f, 80.f), GapRng.FRandRange(-80.f, 80.f), Ext.Z), 1, 190.f, 0.13f, 0.55f, CAuraP); }
 					++NTn[1];
 				}
@@ -692,9 +692,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 						for (int32 s7 = 0; s7 < 2; ++s7)
 						{
 							const FVector A7 = Pos + Rt7 * ((s7 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.4f) - FVector(0.f, 0.f, Ext.Z * 0.3f);
-							Strip(GK(P, 124 + s7), A7, A7 - Vd * Len7, A1(Tc7, bOwn ? 0.45f : 0.85f), bOwn ? 9.f : 16.f, 2.f, 1.f, 0.5f);
+							Strip(GK(P, 204 + s7), A7, A7 - Vd * Len7, A1(Tc7, bOwn ? 0.45f : 0.85f), bOwn ? 9.f : 16.f, 2.f, 1.f, 0.5f);
 						}
-						if (!bOwn) { Strip(GK(P, 126), Feet - Vd * (Ext.X * 0.6f), Feet - Vd * (Ext.X * 0.6f + Len7 * 0.8f), A1(Tc7, 0.5f), 60.f, 2.f, 1.f, 0.6f); }
+						if (!bOwn) { Strip(GK(P, 206), Feet - Vd * (Ext.X * 0.6f), Feet - Vd * (Ext.X * 0.6f + Len7 * 0.8f), A1(Tc7, 0.5f), 60.f, 2.f, 1.f, 0.6f); }
 					}
 					++NTn[2];
 				}
@@ -709,14 +709,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 						else if (G.TnHc == 1 && Hc == 2 && bHeld) { Burst(Pos + FVector(0.f, 0.f, Ext.Z), FVector::UpVector, Rm7 * 0.5f, Rm7 * 2.0f, 0.35f, CEnergy); ++NTn[3]; }
 						G.TnHc = Hc; G.TnHcT = Tw;
 					}
-					if (Hc == 1) { X2Draw(GK(P, 127), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(Rm7 * (1.5f + 0.12f * FMath::Sin(Tw * 5.f)))), A1(CEnergy, bOwn ? 0.30f : 0.55f), 18.f, 1.6f, 1.f, 0.8f); }
+					if (Hc == 1) { X2Draw(GK(P, 207), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(Rm7 * (1.5f + 0.12f * FMath::Sin(Tw * 5.f)))), A1(CEnergy, bOwn ? 0.30f : 0.55f), 18.f, 1.6f, 1.f, 0.8f); }
 				}
 				// ---- 巡回する分身（味方にだけ = 味方だけに届く分身の一覧）: 前を左右に探る細い光 + 足元から広がる薄い輪（1.1 秒ごと）= 「探している」。相手の画面には何も足さない（見分けを教えない）----
 				if (bAlly && TsTn && TsTn->Decoys.Contains(P))
 				{
 					const float Yw = float(P->GetActorRotation().Yaw) + 28.f * FMath::Sin(Tw * 2.2f + float(GetTypeHash(P) % 7));
 					const FVector Sd7 = FRotator(0.f, Yw, 0.f).Vector();
-					Strip(GK(P, 128), Pos + Sd7 * Ext.X, Pos + Sd7 * (Ext.X + 900.f), A1(Tc7, 0.32f), 10.f, 2.f, 1.f, 0.6f);
+					Strip(GK(P, 208), Pos + Sd7 * Ext.X, Pos + Sd7 * (Ext.X + 900.f), A1(Tc7, 0.32f), 10.f, 2.f, 1.f, 0.6f);
 					if (Every(G.TnNext[1], 1.1f)) { Burst(Feet, FVector::UpVector, Rm7 * 0.4f, Rm7 * 2.6f, 0.50f, A1(Tc7, 0.55f)); }
 					++NTn[4];
 				}
@@ -739,7 +739,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							{
 								const float Aj = A0 + float(j) * 170.f / Rc;
 								const FVector Bj(FMath::Cos(Aj) * Rc, FMath::Sin(Aj) * Rc, G.FloorZ + 20.f);
-								Strip(GK(P, 130 + (j + 4)), Bj, Bj + FVector(0.f, 0.f, 620.f), A1(CEnergy, 0.50f * Kf * (1.f - FMath::Abs(float(j)) / 5.f)), 26.f, 2.f, 1.f, 0.7f);
+								Strip(GK(P, 210 + (j + 4)), Bj, Bj + FVector(0.f, 0.f, 620.f), A1(CEnergy, 0.50f * Kf * (1.f - FMath::Abs(float(j)) / 5.f)), 26.f, 2.f, 1.f, 0.7f);
 							}
 							++NTn[5];
 						}

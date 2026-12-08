@@ -687,7 +687,7 @@ SCANWALL = (
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(a * P1 * 0.25, h * 0.7 - Tm * 0.3));"
     " float touch = 1.0 - smoothstep(0.0, 55.0, abs(Sdp - Pd));"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float al = saturate(0.035 + ln * 0.20 * fadeh + tick * 0.10 * fadeh + nz.b * 0.06 * fadeh + bot * 0.85 + top * 0.30 + touch * 0.85) * saturate(P2) * Col.a * (0.35 + 0.65 * ndv);"
+    " float al = saturate(0.10 + ln * 0.50 * fadeh + tick * 0.28 * fadeh + nz.b * 0.16 * fadeh + bot * 0.95 + top * 0.60 + touch * 0.90) * saturate(P2) * Col.a * (0.55 + 0.45 * ndv);"
     " float3 col = lerp(Col.rgb * (1.4 + 0.8 * ln), " + WHITE + " * 2.8, saturate(bot * 0.35 + touch * 0.55));"
     " return float4(col, al);"
 )
@@ -696,7 +696,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v45"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
+VER = "x2-v46"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

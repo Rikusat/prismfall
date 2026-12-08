@@ -114,7 +114,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			const float Dur = FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f);
 			const float Kc = FMath::Clamp(1.f - (Fd.EndTime - NowS) / Dur, 0.f, 1.f);
 			const bool bFoe = !bMine;
-			const FLinearColor Cw = bFoe ? FLinearColor(1.f, 0.20f, 0.12f, 1.f) : FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f);
+			const FLinearColor Cw = bFoe ? FLinearColor(1.f, 0.07f, 0.05f, 1.f) : FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f);
 			const float Ap = bFoe ? (0.70f + 0.30f * Kc) : 0.32f;
 			const float InR = TEo(Age / 0.18f);
 			X2Draw(K0 | 16, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (1.18f - 0.18f * InR))), Cw, 24.f, bFoe ? -1.4f : 0.f, Ap * InR, bFoe ? 1.f : 0.f);
