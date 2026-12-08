@@ -41,6 +41,20 @@ def dil(m, rx, ry):
     return out
 
 
+def near_all(H, W, x, y, w, h, kx, ky):
+    m = np.zeros((H, W), bool)
+    g = w * 0.3 + 3.0
+    m[max(0, int((y - g) * ky)):int((y + h + w * 0.6 + 3) * ky) + 1, max(0, int((x - g) * kx)):int((x + w + g) * kx) + 1] = True
+    return m
+
+
+def blobs(st):
+    p3 = st >= 3
+    pad = np.pad(p3, 1).astype(np.int32)
+    nb = sum(pad[1 + dy:pad.shape[0] - 1 + dy, 1 + dx:pad.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)) - p3
+    return p3 & (nb >= 3)
+
+
 def rects(log):
     out = {}
     if not os.path.exists(log):
@@ -67,6 +81,9 @@ def main():
     bad = 0
     n = 0
     stay = None
+    stay2 = None
+    stay0 = None
+    cov = []
     nun = 0
     for pa in sorted(glob.glob(os.path.join(d, "dn_a_*.png"))):
         mom = os.path.basename(pa)[len("dn_a_"):-4]
@@ -99,12 +116,16 @@ def main():
             for j in range(i + 1, len(same)):
                 unst |= changed(same[i], same[j])
         unst = dil(unst, 2, 2)
+        unst2 = dil(changed(A, A2), 2, 2)   # 監査 tune2_b 判-D の 2: 無しの 2 枚だけで作った覆い（待ちの枚を使わない）
+        cov.append((mom, int((unst & ~near_all(H, W, x, y, w, h, kx, ky)).sum()), int((~near_all(H, W, x, y, w, h, kx, ky)).sum()), int((unst2 & ~near_all(H, W, x, y, w, h, kx, ky)).sum())))
         r = {}
         for k, X in (("b", B), ("c", C), ("n", N)):
             ch = changed(X, A) & changed(X, A2)
             r[k] = (int((ch & shape).sum()), int((ch & band).sum()), int((ch & far).sum()))
             if k != "n":
                 stay = (ch & far & ~unst).astype(np.int32) if stay is None else stay + (ch & far & ~unst)
+                stay2 = (ch & far & ~unst2).astype(np.int32) if stay2 is None else stay2 + (ch & far & ~unst2)
+                stay0 = (ch & far).astype(np.int32) if stay0 is None else stay0 + (ch & far)
                 nun += int((ch & far & unst).sum())
         ng = changed(A, A2)
         r["0"] = (int((ng & shape).sum()), int((ng & band).sum()))
@@ -123,6 +144,18 @@ def main():
             ys, xs = np.nonzero(blob)
             L.append("- 🔴 遠い所に居座る画素 %d 個 ｜ x %d〜%d・y %d〜%d" % (nstay, xs.min(), xs.max(), ys.min(), ys.max()))
             bad += 1
+    # 監査 tune2_b 判-D の 1〜3: 覆いの面積・無しの 2 枚だけの覆いでの数・除く前の居座る画素の範囲
+    for (mom, c1, tot, c2) in cov:
+        L.append("- 覆い（不安定な画素）%s: 遠い所 %d 画素のうち %d（%.2f%%）を除いた = 残り %.2f%% を確かめている ｜ 無しの 2 枚だけで作った覆い = %d（%.2f%%）" % (mom, tot, c1, 100.0 * c1 / max(1, tot), 100.0 - 100.0 * c1 / max(1, tot), c2, 100.0 * c2 / max(1, tot)))
+    if stay0 is not None:
+        b0 = blobs(stay0); b2 = blobs(stay2)
+        def rng(b):
+            if not b.sum():
+                return "0 個"
+            ys, xs = np.nonzero(b)
+            return "%d 個（x %d〜%d・y %d〜%d）" % (int(b.sum()), xs.min(), xs.max(), ys.min(), ys.max())
+        L.append("- 遠い所に居座る画素: 何も除かない = %s ／ 無しの 2 枚だけの覆いで除く = %s ／ 待ちの枚も入れた覆いで除く（判定に使う）= %d 個" % (rng(b0), rng(b2), nstay))
+    L.append("- 🔴 この道具が確かめていない物: 遠い所の陰性対照（わざと遠くへ描いた枚を落とす出力）は無い・撮った役はオペレーター（サポートの Q の枠には右上に回数の札が掛かる = その組み合わせの枚は無い）")
     L.append("")
     L.append("- 瞬間 %d・🔴 %d ｜ 線: 進みの枚 = 決めた形の内 > 0・近い帯 0 ／ 陰性対照（四角の被せ）= 近い帯 > 0 ／ 無しどうし = 0 ／ 遠い所に居座る画素 0（今 %d 個・不安定な画素として除いた 延べ %d）。遠い所の数 = 世界の揺れ（時間を止めても枚ごとに別の画素が揺れる）= 判定に使わない" % (n, bad, nstay, nun))
     t = "\n".join(L)
