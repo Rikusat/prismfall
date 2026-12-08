@@ -348,9 +348,10 @@ UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_TracerBegin);
 	if (!On(W)) { return nullptr; }
-	UNiagaraSystem* S = LoadS(W, 1, *FString::Printf(TEXT("Tracer_%s"), WKey(Weapon)), Team == LocalTeam);
+	const bool bSgT = (Weapon == 1 && (GFxTune & 1) != 0 && GFxTuneLook != 0);   // 🔴 docs/78 §5z-15 段 2・批評 r1: 重散弾の 9 粒が重砲の太い矢じり 9 本で「1 本の槍」に見えた = 粒の見せ弾（アーク散弾の系・少し大きく）
+	UNiagaraSystem* S = LoadS(W, 1, *FString::Printf(TEXT("Tracer_%s"), bSgT ? TEXT("Arc") : WKey(Weapon)), Team == LocalTeam);
 	if (!S) { return nullptr; }
-	UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), /*bAutoDestroy=*/false, /*bAutoActivate=*/true, ENCPoolMethod::ManualRelease, /*bPreCullCheck=*/true);
+	UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(bSgT ? 1.5f : 1.f), /*bAutoDestroy=*/false, /*bAutoActivate=*/true, ENCPoolMethod::ManualRelease, /*bPreCullCheck=*/true);
 	if (!C) { ++NNull2; return nullptr; }
 	++NSp[1];
 	return C;

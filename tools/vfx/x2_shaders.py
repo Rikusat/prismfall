@@ -563,7 +563,7 @@ HULLFX = HULLH + (
     "  float u = frac(Op.x * 0.0042 + Tm * 3.4 + rnd * 9.0);"
     "  float st = pow(1.0 - u, 3.0) * step(0.30, rnd);"
     "  float lane = 1.0 - smoothstep(0.22, 0.48, abs(frac(c.x) - 0.5));"
-    "  al = st * lane * 0.95 + rim * 0.80 + fres * 0.22;"
+    "  al = st * lane * 0.95 + rim * 0.80 + fres * 0.22 + 0.34;"
     "  col = lerp(Col.rgb * (1.5 + 0.8 * fres), float3(1.0, 0.97, 0.86) * 2.8, saturate(st * lane * 0.55 + rim * 0.12));"
     " } else if (m < 8.5) {"
     "  float f1 = H.vn3(float3(Op.xy * 0.018, Wp.z * 0.028 - Tm * 1.9)); float f2 = H.vn3(float3(Op.xy * 0.041 + 3.3, Wp.z * 0.060 - Tm * 3.1));"
@@ -652,12 +652,12 @@ DOME = (
     " float turb = nz.r * nz.b * (1.0 - smoothstep(0.15, 0.75, h));"
     " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
     " float ins = saturate(P3);"
-    " float lines = fine * (0.50 + 0.30 * flow) * alive * lerp(1.0, 0.55, ins) + rib * 0.85 * lerp(1.0, 0.60, ins);"
-    " float face = (0.035 + 0.10 * pulse * alive + 0.16 * turb + 0.05 * glow * flow) * lerp(1.0, 0.35, ins);"
-    " float al = (lines + face + fres * (0.30 + 0.25 * fine) * lerp(1.0, 0.30, ins) + rim0 + rim1 * (0.6 + 0.4 * nz.b) + rim2 + wave * 0.9 + hr * (0.5 + 0.5 * fine)) * shown;"
+    " float lines = fine * (0.72 + 0.28 * flow) * alive * lerp(1.0, 0.55, ins) + rib * 1.0 * lerp(1.0, 0.60, ins);"
+    " float face = (0.012 + 0.07 * pulse * alive + 0.07 * turb + 0.03 * glow * flow) * lerp(1.0, 0.35, ins);"
+    " float al = (lines + face + fres * (0.16 + 0.30 * fine) * lerp(1.0, 0.30, ins) + rim0 + rim1 * (0.6 + 0.4 * nz.b) + rim2 + wave * 0.9 + hr * (0.5 + 0.5 * fine)) * shown;"
     " al = saturate(al) * saturate(P2) * Col.a;"
     " float white = saturate(rib * 0.20 + rim0 * 0.55 + wave * 0.5 + hr * 0.6 + fine * fres * 0.25);"
-    " float3 col = lerp(Col.rgb * (1.25 + 0.9 * fine * flow + 0.8 * turb + 1.0 * fres), " + WHITE + " * 3.0, white);"
+    " float3 col = lerp(Col.rgb * (1.0 + 0.7 * fine * flow + 0.5 * turb + 0.6 * fres), " + WHITE + " * 3.0, white * 0.8);"
     " return float4(col, al);"
 )
 # ---- オーラの炎（SM_X2_Tube を機体の周りに置く・UV = 周り, 高さ）: 下の縁から舌の形の炎が上へ舐める
@@ -687,8 +687,8 @@ SCANWALL = (
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(a * P1 * 0.25, h * 0.7 - Tm * 0.3));"
     " float touch = 1.0 - smoothstep(0.0, 55.0, abs(Sdp - Pd));"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float al = saturate(0.10 + ln * 0.50 * fadeh + tick * 0.28 * fadeh + nz.b * 0.16 * fadeh + bot * 0.95 + top * 0.60 + touch * 0.90) * saturate(P2) * Col.a * (0.55 + 0.45 * ndv);"
-    " float3 col = lerp(Col.rgb * (1.4 + 0.8 * ln), " + WHITE + " * 2.8, saturate(bot * 0.35 + touch * 0.55));"
+    " float al = saturate(0.22 * (0.4 + 0.6 * fadeh) + ln * 0.60 * fadeh + tick * 0.30 * fadeh + nz.b * 0.18 * fadeh + bot * 0.95 + top * 0.75 + touch * 0.90) * saturate(P2) * Col.a * (0.55 + 0.45 * ndv);"
+    " float3 col = lerp(Col.rgb * (0.85 + 0.5 * nz.b), " + WHITE + " * 2.8, saturate(ln * 0.70 + tick * 0.4 + top * 0.6 + bot * 0.45 + touch * 0.60));"
     " return float4(col, al);"
 )
 MATS.update({
@@ -696,7 +696,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v46"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
+VER = "x2-v47"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

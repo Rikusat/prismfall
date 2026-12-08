@@ -44,7 +44,7 @@ namespace
 	// 🔴 r5: 着地を指す 5 秒の翼の灯は「麻痺の琥珀と同じ色」に読まれた（批評 r4）= 白銀
 	const FLinearColor CEnergy(0.92f, 0.93f, 0.97f, 1.f);
 	// 🔴 docs/78 §5z-15・§5z-17 段 2: 突進の金（白金寄り・麻痺の琥珀より白い）/ 構えの紫（赤紫寄り・封印の青い紫と分ける）/ 破甲の割れ目（色を付けない = 白に近い薄紫）
-	const FLinearColor CGoldA(1.f, 0.68f, 0.14f, 1.f), CAuraP(0.58f, 0.18f, 1.f, 1.f), CBreakW(0.90f, 0.88f, 1.f, 1.f);
+	const FLinearColor CGoldA(1.f, 0.68f, 0.14f, 1.f), CAuraP(0.40f, 0.13f, 1.f, 1.f), CBreakW(0.90f, 0.88f, 1.f, 1.f);
 	const FRotator GUp(90.f, 0.f, 0.f), GDown(-90.f, 0.f, 0.f);
 	uint64 GK(const void* Ptr, uint32 Slot) { return (uint64(0x47) << 56) | (uint64(GetTypeHash(Ptr)) << 12) | uint64(Slot & 0xFFF); }
 	FLinearColor A1(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }
@@ -445,7 +445,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Ag = Tw - G.BreakAt;
 					X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bTn ? 0.85f : 0.70f) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
 					if (bTn) { ++NTn[11]; }
-					if (!bOwn && !bTn)   // 🔴 段 2: 浮く橙の板 4 枚は出さない（Ric「相手が金色になる」）
+					if (!bOwn)   // 🔴 段 2: 浮く板は色を付けない（Ric「相手が金色になる」= 白に近い薄紫）
 					{
 						const float Pk = GEo(Ag / 0.35f);   // 剥がれる（減速）
 						for (int32 k = 0; k < 4; ++k)
@@ -453,7 +453,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 							const float An = float(k) * 1.5708f + 0.6f + 0.22f * FMath::Sin(Tw * 0.9f + float(k));
 							const FVector Lo(FMath::Cos(An) * (Ext.X * 0.86f + 16.f * Pk * Sz), FMath::Sin(An) * (Ext.Y * 0.92f + 16.f * Pk * Sz), Ext.Z * 0.55f + 10.f * Pk * Sz + 6.f * FMath::Sin(Tw * 2.1f + float(k) * 1.7f));   // r4: 船体の縁（機体を覆わない）   // r3: 船体に近く（照準の周りまで散った）
 							const FRotator Pr(25.f * FMath::Sin(Tw * 1.3f + float(k)), FMath::RadiansToDegrees(An) + float(P->GetActorRotation().Yaw) + 90.f, 35.f + 22.f * FMath::Sin(Tw * 1.7f + float(k) * 2.f));
-							X2Draw(GK(P, 80 + k), (k & 1) ? TEXT("Crystal_3") : TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(Pr, Pos + Yq.RotateVector(Lo), FVector(0.34f, 0.70f, 0.20f) * ((0.45f + 0.55f * Pk) * Sz)), CBreakP);   // r3: 熱い縁（ベージュの紙片に見えた）
+							X2Draw(GK(P, 80 + k), (k & 1) ? TEXT("Crystal_3") : TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(Pr, Pos + Yq.RotateVector(Lo), FVector(0.34f, 0.70f, 0.20f) * ((0.45f + 0.55f * Pk) * Sz)), bTn ? CBreakW : CBreakP);   // r3: 熱い縁（ベージュの紙片に見えた）
 						}
 					}
 					if (Pop & 8) { Shards(Pos + FVector(0.f, 0.f, Ext.Z + 20.f), 5, 300.f, 0.26f, 0.60f, bTn ? CBreakW : CBreakP); }
@@ -682,6 +682,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const FVector Bk = Pos - Vd * (Ext.X * 0.7f) + Rt8 * ((k < 2 ? -1.f : 1.f) * Ext.Y * (0.35f + 0.45f * float(k & 1))) + FVector(0.f, 0.f, Ext.Z * ((k & 1) ? 0.1f : 0.7f));
 					X2Draw(GK(P, 220 + k), (k & 1) ? TEXT("Crystal_0") : TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(Rb8.Pitch, Rb8.Yaw, float(k) * 45.f), Bk - Vd * (Lk * 50.f), FVector(Lk, 0.6f, 0.6f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, Kd));
 				}
+				Strip(GK(P, 226), Feet - Vd * (650.f * Kd), Feet, A1(CGoldA, 0.75f * Kd), 95.f, 2.f, 1.f, 0.35f);
 				for (int32 s8 = 0; s8 < 2; ++s8) { const FVector A8 = Pos + Rt8 * ((s8 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.3f); Strip(GK(P, 201 + s8 * 23), A8, A8 - Vd * (520.f * Kd), A1(CGoldA, 0.9f * Kd), 20.f, 2.f, 1.f, 0.35f); }
 						}
 						++NTn[0];
@@ -694,7 +695,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Ea = Tw - G.TnAuraAt;
 					const float InA = GEo(Ea / 0.30f), EndA = FMath::Clamp((Skill::BreakBuffSec - Ea) / 1.0f, 0.f, 1.f);
 					X2DrawSM(GK(P, 202), Bm7, TEXT("HullFx_N"), Bt7, CAuraP, 0.f, 8.f, 0.85f * InA * OwnK7, 0.f);
-					X2Draw(GK(P, 203), TEXT("Tube"), TEXT("Aura_N"), FTransform(FRotator(0.f, float(P->GetActorRotation().Yaw), 0.f), Pos - FVector(0.f, 0.f, Ext.Z), FVector(Ext.X * 0.0118f, Ext.Y * 0.0118f, (bOwn ? 0.9f : 2.1f) * InA)), CAuraP, 5.f, 0.9f, (bOwn ? 0.45f : 1.f) * InA, 0.25f + 0.75f * EndA);
+					for (int32 k = 0; k < 6; ++k)
+		{
+			const float An = FMath::DegreesToRadians(60.f * float(k) + 20.f) + Tw * 0.7f;
+			const float Lk = (bOwn ? 0.55f : 1.25f) * (0.45f + 0.55f * EndA) * (0.85f + 0.15f * FMath::Sin(Tw * 5.f + float(k) * 1.9f)) * InA;
+			const FVector Lo(FMath::Cos(An) * Ext.X * 1.02f, FMath::Sin(An) * Ext.Y * 1.02f, -Ext.Z * 0.3f + Lk * 42.f);
+			X2Draw(GK(P, 230 + k), (k & 1) ? TEXT("Crystal_1") : TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(80.f, float(P->GetActorRotation().Yaw) + FMath::RadiansToDegrees(An), 0.f), Pos + Yq.RotateVector(Lo), FVector(Lk, 0.50f, 0.50f)), FLinearColor(CAuraP.R, CAuraP.G, CAuraP.B, bOwn ? 0.7f : 1.f));
+		}
 					if (!bOwn && Every(G.TnNext[0], 0.40f)) { Shards(Pos + FVector(GapRng.FRandRange(-80.f, 80.f), GapRng.FRandRange(-80.f, 80.f), Ext.Z), 1, 190.f, 0.13f, 0.55f, CAuraP); }
 					++NTn[1];
 				}
@@ -707,13 +714,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (!Vd.IsNearlyZero() && Sp7 > 6.f)
 					{
 						const FVector Rt7 = FVector::CrossProduct(FVector::UpVector, Vd);
-						const float Len7 = FMath::Clamp(Sp7 * 0.16f, 1.2f, 5.5f) * 100.f;
+						const float Len7 = FMath::Clamp(Sp7 * 0.30f, 2.5f, 9.f) * 100.f;
 						for (int32 s7 = 0; s7 < 2; ++s7)
 						{
 							const FVector A7 = Pos + Rt7 * ((s7 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.4f) - FVector(0.f, 0.f, Ext.Z * 0.3f);
-							Strip(GK(P, 204 + s7), A7, A7 - Vd * Len7, A1(Tc7, bOwn ? 0.45f : 0.85f), bOwn ? 9.f : 16.f, 2.f, 1.f, 0.5f);
+							Strip(GK(P, 204 + s7), A7, A7 - Vd * Len7, A1(Tc7, bOwn ? 0.55f : 1.f), bOwn ? 12.f : 30.f, 2.f, 1.f, 0.35f);
 						}
-						if (!bOwn) { Strip(GK(P, 206), Feet - Vd * (Ext.X * 0.6f), Feet - Vd * (Ext.X * 0.6f + Len7 * 0.8f), A1(Tc7, 0.5f), 60.f, 2.f, 1.f, 0.6f); }
+						if (!bOwn) { Strip(GK(P, 206), Feet - Vd * (Ext.X * 0.6f), Feet - Vd * (Ext.X * 0.6f + Len7 * 0.8f), A1(Tc7, 0.7f), 110.f, 2.f, 1.f, 0.5f); }
 					}
 					++NTn[2];
 				}
@@ -738,6 +745,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					Strip(GK(P, 208), Pos + Sd7 * Ext.X, Pos + Sd7 * (Ext.X + 1200.f), A1(Tc7, 0.70f), 24.f, 2.f, 1.f, 0.5f);
 		Strip(GK(P, 209), Feet + Sd7 * Ext.X, Feet + Sd7 * (Ext.X + 1200.f), A1(Tc7, 0.45f), 70.f, 2.f, 1.f, 0.6f);
 					if (Every(G.TnNext[1], 0.9f)) { Burst(Feet, FVector::UpVector, Rm7 * 0.4f, Rm7 * 3.2f, 0.55f, A1(Tc7, 0.9f)); }
+		X2DrawSM(GK(P, 240), Bm7, TEXT("HullFx_N"), Bt7, FLinearColor(0.85f, 0.95f, 1.f, 1.f), 0.f, 6.f, 0.75f, 0.f);
+		X2Draw(GK(P, 241), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Tw * 120.f, 0.f), Pos + FVector(0.f, 0.f, Ext.Z + 130.f + 8.f * FMath::Sin(Tw * 3.f)), FVector(0.75f, 0.9f, 0.9f)), Tc7);
 					++NTn[4];
 				}
 				// ---- 結晶の輪の見えない縁（自分だけ）: 飛んでいて輪の帯に止められた時だけ、止められた所に薄い光の幕（0.6 秒で消える）----
@@ -1512,8 +1521,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Rw = FMath::Max(Fx.R * Ke, 3.f), Af = 1.f - GEi((Kp - 0.75f) / 0.25f);
 					const uint64 Kw = GK(&SkillFx, 0x200 + uint32(FMath::Min(int32(&Fx - SkillFx.GetData()), 3)) * 4);
 					const FLinearColor Cw7 = A1(XGearCCCfg::TeamColor(Fx.Team, Lt), 1.f);
-					X2Draw(Kw, TEXT("Tube"), TEXT("ScanWall_N"), FTransform(FRotator::ZeroRotator, Fx.Pos - FVector(0.f, 0.f, 60.f), FVector(Rw, Rw, 10.f)), FLinearColor(Cw7.R * 0.75f, Cw7.G * 0.75f, Cw7.B * 0.9f, 1.f), 5.f, float(FMath::Max(FMath::RoundToInt(6.2832f * Rw / 6.f), 8)), 1.f * Af, 0.f);
-					X2Draw(Kw + 1, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Fx.Pos - FVector(0.f, 0.f, 55.f), FVector(Rw * 0.985f)), Cw7, 72.f, 2.5f, 0.75f * Af, 0.6f);
+					X2Draw(Kw, TEXT("Tube"), TEXT("ScanWall_N"), FTransform(FRotator::ZeroRotator, Fx.Pos - FVector(0.f, 0.f, 60.f), FVector(Rw, Rw, 10.f)), FLinearColor(Cw7.R * 0.30f, Cw7.G * 0.42f, Cw7.B * 0.95f, 1.f), 5.f, float(FMath::Max(FMath::RoundToInt(6.2832f * Rw / 6.f), 8)), 1.f * Af, 0.f);
+					X2Draw(Kw + 1, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Fx.Pos - FVector(0.f, 0.f, 55.f), FVector(Rw * 0.985f)), Cw7, 72.f, 2.5f, 1.f * Af, 0.8f);
+					if (Fx.T <= Dt + 0.001f) { Burst(Fx.Pos - FVector(0.f, 0.f, 50.f), FVector::UpVector, 0.8f, 6.f, 0.50f, Cw7); }
 					X2Draw(Kw + 2, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Fx.Pos - FVector(0.f, 0.f, 55.f), FVector(FMath::Max(Rw * 0.80f, 0.5f))), A1(Cw7, 0.5f), 48.f, 0.f, 0.45f * Af * (1.f - Kp), 0.f);
 					++NTn[10];
 				}
@@ -1546,6 +1556,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 			}
 			XGearCCFx2::GapFx(W, TEXT("ScanPing"), GapPings[i].Pos + FVector(0.f, 0.f, 150.f), GUp, GapPings[i].Team == Lt);
+			if (bTn) { Burst(GapPings[i].Pos + FVector(0.f, 0.f, 60.f), FVector::ZeroVector, 0.6f, 3.4f, 0.45f, A1(XGearCCCfg::TeamColor(GapPings[i].Team, Lt), 1.f)); }   // 批評 r1: 印が付いた瞬間が読めない
 			++NGap[4];
 			GapPings.RemoveAtSwap(i);
 		}
