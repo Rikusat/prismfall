@@ -37,7 +37,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetAuto(TEXT("xgear.CCNetAuto"), GXGea
 int32 XGearCCSimStat::NetAutoLoop() { return GXGearCCNetAuto; }
 static float GXGearCCNetAutoPlaceSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoPlaceSec(TEXT("xgear.CCNetAutoPlaceSec"), GXGearCCNetAutoPlaceSec,
-	TEXT("CC 網の試し（監査 6）: N > 0 = サーバーが N 秒ごとに、人の機体（倒れていない・地上）をその場に置き直す = クライアントの跳び（SnapToNet）を起こす。既定 0"));
+	TEXT("CC 網の試し（監査 6）: N > 0 = サーバーが N 秒ごとに、人の機体（倒れていない）をその場に置き直す = クライアントの跳び（SnapToNet）を起こす。既定 0"));
 float XGearCCSimStat::NetAutoPlaceSec() { return GXGearCCNetAutoPlaceSec; }
 static int32 GXGearCCNetAutoFire = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoFire(TEXT("xgear.CCNetAutoFire"), GXGearCCNetAutoFire,

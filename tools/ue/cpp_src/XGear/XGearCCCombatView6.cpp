@@ -738,7 +738,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					}
 					if (Hc == 1) { X2Draw(GK(P, 207), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet, FVector(Rm7 * (1.5f + 0.12f * FMath::Sin(Tw * 5.f)))), A1(CEnergy, bOwn ? 0.30f : 0.55f), 18.f, 1.6f, 1.f, 0.8f); }
 				}
-				// ---- 巡回する分身（味方にだけ = 味方だけに届く分身の一覧）: 前を左右に探る細い光 + 足元から広がる薄い輪（1.1 秒ごと）= 「探している」。相手の画面には何も足さない（見分けを教えない）----
+				// ---- 巡回する分身（味方にだけ = 味方だけに届く分身の一覧）: 前を左右に探る細い光 + 足元から広がる薄い輪（0.9 秒ごと）= 「探している」。相手の画面には何も足さない（見分けを教えない）----
 				if (bAlly && TsTn && TsTn->Decoys.Contains(P))
 				{
 					const float Yw = float(P->GetActorRotation().Yaw) + 28.f * FMath::Sin(Tw * 2.2f + float(GetTypeHash(P) % 7));

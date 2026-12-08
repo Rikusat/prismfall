@@ -1828,7 +1828,7 @@ bool UXGearCCRules::TickTestTune()
 			case 6: B[0] = Bot(3, true); B[1] = Bot(-1, false); B[2] = Bot(-1, false); Hu->PlaceAt(FVector2D(98.f, 0.f), 0.f); if (B[0]) { B[0]->PlaceAt(FVector2D(92.f, 6.f), 0.f); B[0]->Sk.Ult = 100.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(122.f, 0.f), 180.f); if (B[0]) { MarkFor(B[0]->Team, B[1], 14.f, true); } } if (B[2]) { B[2]->PlaceAt(FVector2D(116.f, 6.f), 180.f); if (B[0]) { MarkFor(B[0]->Team, B[2], 14.f, true); } } break;
 			case 7: B[0] = Bot(2, true); B[1] = Bot(-1, true); B[2] = Bot(2, false); Hu->PlaceAt(FVector2D(112.f, -12.f), 90.f); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(92.f, 0.f), 0.f); } if (B[2]) { B[2]->PlaceAt(FVector2D(122.f, 6.f), 180.f); B[2]->Move->PanCdT = 0.f; } break;
 			case 8: case 9: B[0] = Bot(4, Sc == 8); Hu->PlaceAt(FVector2D(98.f, -7.f), 15.f); if (B[0]) { B[0]->PlaceAt(FVector2D(106.f, 0.f), 0.f); B[0]->Sk.CloneReadyAt = 0.f; } break;
-			case 10: B[0] = Bot(3, true); Hu->PlaceAt(FVector2D(101.f, 0.f), 180.f); if (B[0]) { B[0]->PlaceAt(FVector2D(120.f, 2.f), 180.f); } break;
+			case 10: B[0] = Bot(3, true); Hu->PlaceAt(FVector2D(100.f, -15.f), 90.f);   /* 横から（前 = 壁の前で正面 = 切り替えが写らなかった）*/ if (B[0]) { B[0]->PlaceAt(FVector2D(120.f, 2.f), 180.f); } break;
 			case 11: B[0] = Bot(1, true); B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(113.f, -12.f), 90.f); if (B[0]) { B[0]->PlaceAt(FVector2D(107.f, 0.f), 0.f); } if (B[1]) { B[1]->PlaceAt(FVector2D(119.f, 0.f), 180.f); } break;
 			case 12: B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(108.f, 0.f), 0.f); if (B[1]) { B[1]->PlaceAt(FVector2D(117.f, 0.f), 180.f); } break;
 			default: break;
