@@ -1450,7 +1450,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
-				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0)
+				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{
 					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + 0.45f; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
 				}
@@ -1472,7 +1472,15 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				DenyFxAt[0] = Now;
 				if (bLocal) { ++PanDenyLocal; } else { ++PanDenySrv; }
 				PanChkStage = 0;
-				if (PanCueLogged < 60) { ++PanCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d"), bLocal ? TEXT("手元の運動が受けなかった = 落とし口の上・橋の倒れる先・宙") : TEXT("サーバーの規則が退けた"), PanQPress, PanDenyLocal, PanDenySrv, PanOk); }
+				if (PanCueLogged < 60)
+				{
+					++PanCueLogged;
+					const FVector Lq = Me->GetActorLocation();
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d ｜ 今の欄: 地上 %d（飛行 %d・降下 %d）・動けない %d・麻痺 %d・封印 %d・再使用の残り %.2f 秒・落とし口 %d・橋の倒れる先 %d ｜ 押してから %.2f 秒"),
+					       bLocal ? TEXT("手元の運動が受けなかった") : TEXT("サーバーの規則が退けた"), PanQPress, PanDenyLocal, PanDenySrv, PanOk,
+					       (!Me->Move->bFlying && !Me->Move->bDropping) ? 1 : 0, Me->Move->bFlying ? 1 : 0, Me->Move->bDropping ? 1 : 0, Me->Move->bFrozen ? 1 : 0, Me->Move->bStun ? 1 : 0, Me->Move->bSilence ? 1 : 0, Me->Move->PanCdT,
+					       XGearCCExt::HatchAt(FVector2D(Lq.X / 100.f, -Lq.Y / 100.f), 0.f), XGearCCExt::InBridgeFall(FVector2D(Lq.X, Lq.Y), 300.f) ? 1 : 0, Now - (PanChkAt - 0.06f));
+				}
 			};
 			if (UseNow[0] != PanChkUse)
 			{
