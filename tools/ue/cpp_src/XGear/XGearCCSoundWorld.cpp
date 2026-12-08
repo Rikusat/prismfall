@@ -22,7 +22,7 @@ namespace
 {
 	TSet<uint32> GSeenFields;
 	float GBarrWarnT = -100.f;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告の音を最後に鳴らした時刻（9 発ぶんを重ねない）
-	struct FRayPend { FVector Pos = FVector::ZeroVector; float EndTime = 0.f; };
+	struct FRayPend { FVector Pos = FVector::ZeroVector; float EndTime = 0.f; bool bBar = false; };   // bBar = 衛星攻撃 v2（予告 2 秒）の輪 = 着弾の音が別
 	TMap<uint32, FRayPend> GRays;
 	struct FWallSeen { bool bInit = false; uint8 SeenMask = 0; bool bSolidDone = false; float SeenEnd = 0.f; FVector Pos = FVector::ZeroVector; };   // 🔴 音の側の写し（読むだけ）= 網の欄（Mask・EndTime）と名前を分ける（網の監査 N-1 が写しへの代入を「書いた」と読まないように）
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallSeen> GWalls;
@@ -108,6 +108,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			case 1: Field(EId::RecoveryField); break;
 			case 2: Field(EId::AnchorField); break;
 			case 3: Field(EId::Canopy); break;
+			case 7: if (XGearCCSound::TuneSfx()) { Play(EId::PanelPlace, 1.f, &P, FOld::None()); ++GNField; } break;   // 🔴 段 3: 加速パネルが置かれた（自分で置いた時も同じ音）
 			case 5:
 				// 🔴 種類 5 = ゲートインパクト（アサルト F・半径 14 m）とジャミングパルス（ジャマー E・半径 16 m）= 網の値に出し手は無い → 半径で分ける（前はどちらもインパクト = 大事な音が鳴り、自分の E では 2 つ鳴った = 監査の網の外の指摘）
 				if (Fd.R >= 0.5f * (XGearCC::Skill::ImpactRM + XGearCC::Skill::PulseRM)) { Field(EId::JamPulse); } else { Field(EId::Impact); }
@@ -115,9 +116,9 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			case 4:
 			{
 				// 🔴 溜めの始まり = 終わりの時刻 − 1.5 秒（コードの溜め）。遅れて届いた分は音の途中から鳴らす = 着弾の時刻に溜めの終わりが合う
-				const bool bBarS = Fd.StartTime > 0.f;   /* 🔴 docs/78 §5z-15: 衛星攻撃の 1 発 */ const float Late = bBarS ? FMath::Clamp(SNow - Fd.StartTime, 0.f, 1.0f) : FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
-				if (bBarS) { if (SNow - GBarrWarnT > 1.2f || SNow < GBarrWarnT) { GBarrWarnT = SNow; Play(EId::RayWarn, 0.8f, &P, FOld::None(), Late); ++GNField; } } else if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
-				GRays.Add(Key, { P, Fd.EndTime });
+				const bool bBarS = Fd.StartTime > 0.f; const bool bBar2 = bBarS && (Fd.EndTime - Fd.StartTime) >= 1.8f && XGearCCSound::TuneSfx();   /* 🔴 段 3: 予告 2 秒の輪 = 新しい予告と着弾の音 */   /* 🔴 docs/78 §5z-15: 衛星攻撃の 1 発 */ const float Late = bBarS ? FMath::Clamp(SNow - Fd.StartTime, 0.f, 1.0f) : FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
+				if (bBarS) { if (SNow - GBarrWarnT > 1.2f || SNow < GBarrWarnT) { GBarrWarnT = SNow; Play(bBar2 ? EId::BarrageWarn : EId::RayWarn, bBar2 ? 1.f : 0.8f, &P, FOld::None(), Late); ++GNField; } } else if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
+				GRays.Add(Key, { P, Fd.EndTime, bBar2 });
 				break;
 			}
 			default: break;   // 6 = 道（自機の道は HUD が鳴らす・他の機体の道は鳴らさない）
@@ -126,7 +127,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		for (auto It = GRays.CreateIterator(); It; ++It)
 		{
 			if (SNow < It.Value().EndTime) { continue; }
-			if (SNow - It.Value().EndTime < 0.6f) { Play(EId::RayLand, 1.f, &It.Value().Pos, FOld::None()); ++GNField; }   // 着弾 = 区画 4 の終わりの時刻（自機のレイもここ）
+			if (SNow - It.Value().EndTime < 0.6f) { Play(It.Value().bBar ? EId::BarrageLand : EId::RayLand, 1.f, &It.Value().Pos, FOld::None()); ++GNField; }   // 着弾 = 区画 4 の終わりの時刻（自機のレイもここ）
 			It.RemoveCurrent();
 		}
 	}

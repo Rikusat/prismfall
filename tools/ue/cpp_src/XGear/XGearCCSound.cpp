@@ -37,6 +37,8 @@ static int32 GXGearCCSoundLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundLog(TEXT("xgear.CCSoundLog"), GXGearCCSoundLog,
 	TEXT("CC: 1 = 鳴らすたびに [CC-SOUND-EV] の行を書く（時刻・名前・音量・ピッチ・距離 = 試合の重なりを混ぜ直す材料）。既定 0 = 試合の終わりにまとめて"));
 static int32 GXGearCCSfxSet = 3;
+static int32 GXGearCCSfxTune = 1;   // 🔴 docs/78 §5z-15・§5z-17 段 3: 機体とスキルの調整の新しい音
+static FAutoConsoleVariableRef CVarXGearCCSfxTune(TEXT("xgear.CCSfxTune"), GXGearCCSfxTune, TEXT("CC docs/78 §5z-15・§5z-17 段 3: 1 = 新しい音（重散弾・加速パネルを置く / 踏む・衛星攻撃の予告と着弾・巡回する分身・低空への切り替え）/ 0 = 段 1 の仮の音（重砲・サテライトレイの音）。第 3 段（xgear.CCSfxSet 3）の間だけ。既定 1"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCSfxSet(TEXT("xgear.CCSfxSet"), GXGearCCSfxSet,
 	TEXT("β 音: 3 = 第 3 段（残りの音 46 個 + 芯の練り直し = /Game/XGear/Audio/CC3・無い音は第 2 段 → 第 1 段の資産で鳴る・既定・Ric 2026-11-29）/ 2 = 第 2 段（芯の音 37 個 = CC2・前の既定と同じ鳴り方）/ 1 = 第 1 段の新しい音（Lumina SFX の WAV）/ 0 = 前の音（段 6 の合成 33 個）"));
 static int32 GXGearCCSfxPan = 0;
@@ -753,6 +755,7 @@ const TCHAR* XGearCCSound::Label(EId Id) { return GT[FMath::Clamp(int32(Id), 0, 
 int32 XGearCCSound::Category(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].Cat; }
 bool XGearCCSound::IsLoop(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].bLoop != 0; }
 bool XGearCCSound::IsNew() { return GXGearCCSfxSet != 0; }
+bool XGearCCSound::TuneSfx() { return GXGearCCSfxTune != 0 && GXGearCCSfxSet >= 3; }
 bool XGearCCSound::IsStage2() { return GXGearCCSfxSet >= 2; }
 bool XGearCCSound::IsStage3() { return GXGearCCSfxSet >= 3; }
 bool XGearCCSound::CapNeutralOn() { return GXGearCCSfxCapNeutral != 0; }

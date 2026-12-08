@@ -61,7 +61,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	const bool bSndOwn = Shooter && !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();   // 自機の弾（主射撃の音・音の第 2 段の出来事が同じ条件を読む）
 	if (bSndOwn)
 	{
-		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
+		XGearCCSound::Play((Shooter->RoleIdx == 1 && (XGearCCCfg::TuneOf(GetWorld()) & 1) != 0 && XGearCCSound::TuneSfx()) ? XGearCCSound::EId::ShotShotgun : XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));   // 🔴 段 3: 重散弾の音
 		// 🔴 音の第 2 段（口 2 の時だけ・見えだけ）: 撃ち始めの溜めの唸り = 前の自機の弾から間があいていたら同じ刻みに鳴らす（弾は待たせない）・撃ち終わりの尾は音の Tick が数える
 		XGearCCSound::NoteOwnShot(GetWorld(), Shooter, FMath::Clamp(int32(Shooter->RoleIdx), 0, 4), Weapon);
 	}

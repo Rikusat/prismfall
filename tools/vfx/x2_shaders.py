@@ -680,14 +680,14 @@ AURA = (
 #      P0 = 走査線の本数 / P1 = 周りの刻みの数 / P2 = 濃さ / P3 = 未使用
 SCANWALL = (
     "float a = UV.x; float h = UV.y;"
-    " float ln = smoothstep(0.80, 0.94, frac(h * P0 - Tm * 1.2));"
+    " float ln = smoothstep(0.66, 0.86, frac(h * P0 - Tm * 1.2));"
     " float tick = step(0.94, frac(a * P1));"
     " float top = 1.0 - smoothstep(0.0, 0.05, 1.0 - h); float bot = 1.0 - smoothstep(0.0, 0.035, h);"
     " float fadeh = pow(1.0 - h, 1.3);"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(a * P1 * 0.25, h * 0.7 - Tm * 0.3));"
     " float touch = 1.0 - smoothstep(0.0, 55.0, abs(Sdp - Pd));"
     " float ndv = abs(dot(normalize(N), normalize(V)));"
-    " float al = saturate(0.22 * (0.4 + 0.6 * fadeh) + ln * 0.60 * fadeh + tick * 0.30 * fadeh + nz.b * 0.18 * fadeh + bot * 0.95 + top * 0.75 + touch * 0.90) * saturate(P2) * Col.a * (0.55 + 0.45 * ndv);"
+    " float al = saturate(0.36 * (0.45 + 0.55 * fadeh) + ln * 0.70 * fadeh + tick * 0.30 * fadeh + nz.b * 0.18 * fadeh + bot * 0.95 + top * 0.75 + touch * 0.90) * saturate(P2) * Col.a * (0.55 + 0.45 * ndv);"
     " float3 col = lerp(Col.rgb * (0.85 + 0.5 * nz.b), " + WHITE + " * 2.8, saturate(ln * 0.70 + tick * 0.4 + top * 0.6 + bot * 0.45 + touch * 0.60));"
     " return float4(col, al);"
 )
@@ -696,7 +696,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v47"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
+VER = "x2-v48"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
