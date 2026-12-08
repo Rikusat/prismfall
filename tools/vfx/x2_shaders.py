@@ -31,7 +31,10 @@ PRELUDE2 = (
     # 当たった点の白熱（0.22 秒）
     " float flash(float3 wp, float4 h, float tm, float rad) { float age = tm - h.w; float d = length(wp - h.xyz); return (1.0 - smoothstep(0.0, rad, d)) * (1.0 - saturate(age / 0.22)) * step(0.0, age); }"
     # 当たった点の白熱（長さ dur 秒・加速で消える）= tune3: 防弾ドーム
-    " float flash2(float3 wp, float4 h, float tm, float rad, float dur) { float age = tm - h.w; float d = length(wp - h.xyz); return (1.0 - smoothstep(0.0, rad, d)) * (1.0 - ei(age / dur)) * step(0.0, age) * step(age, dur); }"
+    " float flash2(float3 wp, float4 h, float tm, float rad, float dur) { float age = tm - h.w; float u = saturate(age / dur); float eo = 1.0 - (1.0 - u) * (1.0 - u);"
+    "  float x = length(wp - h.xyz) / max(rad * (0.55 + 0.45 * eo), 1.0);"   # v53: 輪が減速しながら広がる（0.55 → 1.0 倍）。真ん中は薄く（0.30）・縁が主 = 撃っている相手を白で隠さない
+    "  float body = (1.0 - smoothstep(0.70, 1.0, x)) * 0.30; float rim = 1.0 - smoothstep(0.0, 0.20, abs(x - 0.82));"
+    "  return max(body, rim) * (1.0 - u * u) * step(0.0, age) * step(age, dur); }"
     # コマ送り（grid × grid・前後のコマを混ぜる）
     " float4 fb(Texture2D t, SamplerState s, float2 uv, float rt, float grid) { float n = grid * grid; float f = saturate(rt) * (n - 1.0); float f0 = floor(f); float f1 = min(f0 + 1.0, n - 1.0); float k = f - f0;"
     "  float2 c0 = float2(fmod(f0, grid), floor(f0 / grid)); float2 c1 = float2(fmod(f1, grid), floor(f1 / grid)); float2 u = saturate(uv);"
@@ -672,7 +675,7 @@ DOME = (
     " float reg = 1.0 - smoothstep(Q6, Q6 + 0.06, abs(frac(UV.x - rnd + 0.5) - 0.5));"   # 周りのうち rnd を真ん中に ± Q6（0.14 = 約 3 割）
     " float bolt = fil * reg * gate * smoothstep(0.03, 0.10, h) * (1.0 - smoothstep(0.86, 0.97, h));"
     # 当たった所の白い光（右クリックのバリアと同じ要領・0.15 秒・半径 1.4 m）
-    " float hfl = on3 * max(max(G.flash2(Wp, Hit0, Tm, 140.0, 0.15), G.flash2(Wp, Hit1, Tm, 140.0, 0.15)), max(G.flash2(Wp, Hit2, Tm, 140.0, 0.15), G.flash2(Wp, Hit3, Tm, 140.0, 0.15)));"
+    " float hfl = on3 * max(max(G.flash2(Wp, Hit0, Tm, 120.0, 0.13), G.flash2(Wp, Hit1, Tm, 120.0, 0.13)), max(G.flash2(Wp, Hit2, Tm, 120.0, 0.13), G.flash2(Wp, Hit3, Tm, 120.0, 0.13)));"
     " float ndv = abs(dot(normalize(N), normalize(V))); float fres = pow(1.0 - ndv, 2.4);"
     " float front = P1 * 1.12; float shown = 1.0 - smoothstep(front - 0.04, front, h);"
     " float wave = (1.0 - smoothstep(0.0, 0.10, abs(h - front))) * step(P1, 0.999);"
@@ -727,7 +730,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v52"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v53"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
