@@ -51,6 +51,10 @@ static FAutoConsoleVariableRef CVarXGearCCSfxElevenGain(TEXT("xgear.CCSfxElevenG
 // 🔴 tune2（docs/78 §5z-19・引き戻しの原因 = 試合の頭の長いフレーム）: ElevenLabs の効果音と声の資産を、最初に鳴らす時でなく音の最初の回りで先に読む（1 = 既定 / 0 = 前 = 最初に鳴らす時に読む）
 static int32 GXGearCCSfxPreload = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxPreload(TEXT("xgear.CCSfxPreload"), GXGearCCSfxPreload, TEXT("CC 音: 1 = ElevenLabs の効果音と声の資産を先に読む（既定）/ 0 = 最初に鳴らす時に読む（前）"));
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCRigVoNoHull = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigVoNoHull(TEXT("xgear.CCRigVoNoHull"), GXGearCCRigVoNoHull, TEXT("CC test rig (tune2): 1 = treat the own hull as missing when a voice plays (witness for the camera-front branch)"), ECVF_Cheat);
+#endif
 static int32 GXGearCCSfxSpace = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxSpace(TEXT("xgear.CCSfxSpace"), GXGearCCSfxSpace, TEXT("CC docs/78 §5z-18（音の空間）: 1 = 音を鳴らす物の位置から（左右に振る・自分の音は自機の位置・耳元はスコープ展開だけ）（既定）/ 0 = 前（位置で左右に振らない・自分の音は耳元）"));
 static float GXGearCCSfxHitFloor = 0.5f;
@@ -1622,7 +1626,10 @@ namespace
 		// 🔴 tune2（docs/78 §5z-19 の 5）: 自分の出来事の声（撃破・勝敗）= 自機から。自機が無い・自機がカメラから 30 m より遠い時は、カメラの見ている先（6 m 前）から短い残響付きで（前 = 自機が無いと耳元）
 		FVector CamP = L, CamF = FVector::ForwardVector;
 		if (APlayerController* PCv = W->GetFirstPlayerController()) { if (PCv->PlayerCameraManager) { CamP = PCv->PlayerCameraManager->GetCameraLocation(); CamF = PCv->PlayerCameraManager->GetCameraRotation().Vector(); } }
-		const bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
+		bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
+#if !UE_BUILD_SHIPPING
+		if (GXGearCCRigVoNoHull != 0) { bHull = false; }   // 試しの口（監査 tune2_a 判-4）: 「自機が無い」の枝を通す
+#endif
 		int32 How = 3;   // 0 高台 / 1 自機 / 2 カメラの前 / 3 耳元
 		FVector Src = CamP;
 		if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHigh) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, HighPos, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 0; Src = HighPos; }

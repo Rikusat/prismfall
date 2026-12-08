@@ -1700,6 +1700,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
 			if (k == 0 && XGearCCCfg::HudDenyHold() >= 0.f) { DenyU = FMath::Clamp(XGearCCCfg::HudDenyHold(), 0.f, 0.999f); }   // 確かめ: 止めた姿（画素の差を撮る）
 			const float Xc = Xc0 + ((DenyU >= 0.f) ? S * 0.07f * FMath::Sin(DenyU * 12.566f) * FMath::Square(1.f - DenyU) : 0.f), Xs = Xc - S * 0.5f;
+			const float DenyDim = (DenyU >= 0.f) ? 0.60f * FMath::Square(1.f - DenyU) : 0.f;   // 🔴 監査 tune2_a 破-1: 枠の材の「暗くする」の欄 = 枠の形の内だけが一瞬 暗くなる（四角の板を重ねない）
 			FInPlate IpSk;   // 🔴 監査（Ric 2026-11-25 の 4）: 枠の中の秒・印・キーの字 = 板の中（枠 U51 とキーの小札 U88 そのものは自分の群）
 			if (k == 3)
 			{
@@ -1756,8 +1757,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
-			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, Dim, Sweep, bUltReady ? 1.f : 0.f);
-			if (DenyU >= 0.f) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 🔴 tune2: 押せなかった
+			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
+			if (DenyU >= 0.f && XGearCCCfg::HudDenyFx() == 3) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る = 既定では描かない）
 			if (!bArt)
 			{
 				const FLinearColor Ic = bUltReady ? FLinearColor(1.f, 0.92f, 0.5f) : (bReady ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f));

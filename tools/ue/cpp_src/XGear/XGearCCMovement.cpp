@@ -955,8 +955,8 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
 	{
 		// p248（C-352 の計器）: 最初の入力が届いた時、サーバーが当て推量でどこまで先へ進んでいたか（番号 ≤ 最後に使った番号 の入力は遅れとして捨てる）
 		bFirstInSeen = true;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s: 最初の入力が届いた = 番号 %u ｜ その時: 最後に使った番号 %u（= 当て推量で先へ進んだ刻み）・待った貸し %d / %d・始まりの溜めを待った刻み %d・くり返した刻み %lld・待った刻み %lld"),
-		       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), In.Seq, AckSeq, SkipDebt, CCNetQueueMax, RebufferWait, NetStarve, NetSkip);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] サーバー %s: 最初の入力が届いた = 番号 %u ｜ その時: 最後に使った番号 %u（= 当て推量で先へ進んだ刻み）・待った貸し %d / %d・始まりの溜めを待った刻み %d・くり返した刻み %lld・待った刻み %lld ｜ 最初の入力を待って入力なしで踏んだ刻み %lld（くり返した刻みの内）"),
+		       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), In.Seq, AckSeq, SkipDebt, CCNetQueueMax, RebufferWait, NetStarve, NetSkip, NetFirstHold);
 	}
 	if (InQueue.Num() > CCNetQueueMax)
 	{

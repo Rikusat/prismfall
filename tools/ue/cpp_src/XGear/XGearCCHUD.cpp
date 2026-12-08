@@ -9,6 +9,7 @@
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
 #include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
 #include "XGearCCExt.h"
+#include "GameFramework/PlayerState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTeamState.h"   // 段 4 波 3: 見えている敵の印（味方だけに届く）
@@ -1452,7 +1453,10 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
 				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{
-					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + 0.45f; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
+					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
+					const float PingS = Me->GetPlayerState() ? Me->GetPlayerState()->GetPingInMilliseconds() * 0.001f : 0.f;
+					PanWaitS = FMath::Clamp(FMath::Max(0.45f, PingS + 0.35f), 0.45f, 1.5f);
+					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + PanWaitS; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
 				}
 			}
 			bSndPrevKey[k] = Keys[k];
@@ -1464,6 +1468,8 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			}
 		}
 		// 🔴 tune2: 置けない Q の合図（1 回の押しに 1 回）。音 = 今ある「使えない」の音（自機から）・見え = スキルの枠の揺れ（HUDLook）
+		// 🔴 監査 tune2_a 軽い 4: 期限（待つ秒 + 0.6 秒）を過ぎた確かめは鳴らさずに捨てる = 押した直後に倒されて、復帰した時に遅れて鳴る事が無い
+		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f) { PanChkStage = 0; ++PanDropped; }
 		if (PanChkStage != 0)
 		{
 			auto PanCue = [&](bool bLocal)
@@ -1476,10 +1482,10 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				{
 					++PanCueLogged;
 					const FVector Lq = Me->GetActorLocation();
-					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d ｜ 今の欄: 地上 %d（飛行 %d・降下 %d）・動けない %d・麻痺 %d・封印 %d・再使用の残り %.2f 秒・落とし口 %d・橋の倒れる先 %d ｜ 押してから %.2f 秒"),
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d ｜ 今の欄: 地上 %d（飛行 %d・降下 %d）・動けない %d・麻痺 %d・封印 %d・再使用の残り %.2f 秒・落とし口 %d・橋の倒れる先 %d ｜ 押してから %.2f 秒（サーバーを待つ秒 %.2f・捨てた確かめ %d）"),
 					       bLocal ? TEXT("手元の運動が受けなかった") : TEXT("サーバーの規則が退けた"), PanQPress, PanDenyLocal, PanDenySrv, PanOk,
 					       (!Me->Move->bFlying && !Me->Move->bDropping) ? 1 : 0, Me->Move->bFlying ? 1 : 0, Me->Move->bDropping ? 1 : 0, Me->Move->bFrozen ? 1 : 0, Me->Move->bStun ? 1 : 0, Me->Move->bSilence ? 1 : 0, Me->Move->PanCdT,
-					       XGearCCExt::HatchAt(FVector2D(Lq.X / 100.f, -Lq.Y / 100.f), 0.f), XGearCCExt::InBridgeFall(FVector2D(Lq.X, Lq.Y), 300.f) ? 1 : 0, Now - (PanChkAt - 0.06f));
+					       XGearCCExt::HatchAt(FVector2D(Lq.X / 100.f, -Lq.Y / 100.f), 0.f), XGearCCExt::InBridgeFall(FVector2D(Lq.X, Lq.Y), 300.f) ? 1 : 0, Now - (PanChkAt - 0.06f), PanWaitS, PanDropped);
 				}
 			};
 			if (UseNow[0] != PanChkUse)

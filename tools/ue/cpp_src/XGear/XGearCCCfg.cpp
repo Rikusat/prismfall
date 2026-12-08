@@ -617,7 +617,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFra
 int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
 // 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
 static int32 GXGearCCHudDenyFx = 1;
-static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
+static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部 / 3 = 陰性対照（四角の赤い被せも描く = 枠の形の外に出る・確かめ用）"));
 int32 HudDenyFx() { return GXGearCCHudDenyFx; }
 #if !UE_BUILD_SHIPPING
 static float GXGearCCHudDenyHold = -1.f;

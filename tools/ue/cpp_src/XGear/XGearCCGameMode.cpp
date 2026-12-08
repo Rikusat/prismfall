@@ -916,7 +916,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			if (ShotMode == 10)
 			{
 				static const FShotItem T10[] = { { TEXT("dn_w0"), TEXT("") }, { TEXT("dn_w1"), TEXT("") }, { TEXT("dn_w2"), TEXT("") }, { TEXT("dn_a"), TEXT("") },
-					{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") }, { TEXT("dn_a2"), TEXT("") } };
+					{ TEXT("dn_h"), TEXT("xgear.CCHudPartHide=6464") },   // Q の枠の群（枠 256・キーの小札 64・字 2048・中身 4096）を隠した = 決めた形（枠の実際の輪郭）を枚から採る
+		{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") },
+		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudDenyFx=3") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
+		{ TEXT("dn_a2"), TEXT("") } };
 				for (const FShotItem& It : T10) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
 			const int32 Nb = Items.Num();

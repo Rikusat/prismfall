@@ -456,8 +456,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 #if !UE_BUILD_SHIPPING
 // 試しの口（tune2・docs/78 §5z-19 の 5）: 試合の N 秒目に、人が操る機体を規則の撃破の道で倒す = 「倒されている間に決着した時の声」の証人
 static float GXGearCCRigKillHumanAt = 0.f;
-static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): kill player-controlled pawns once at this match second (0 = off)"), ECVF_Cheat);
-static bool GXGearCCRigKillHumanDone = false;
+static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): from this match second on, keep player-controlled pawns dead (kill again on every respawn; 0 = off)"), ECVF_Cheat);
 // p253r: 撮るリグ = 制圧の場面を本物の規則の道で起こす（数えた機体の数だけを差し替える）
 static int32 GXGearCCRigCapShow = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigCapShow(TEXT("xgear.CCRigCapShow"), GXGearCCRigCapShow,
@@ -2527,7 +2526,6 @@ void UXGearCCRules::Tick(float Dt)
 	#if !UE_BUILD_SHIPPING
 	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
 	{
-		GXGearCCRigKillHumanDone = true;
 		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を倒す（xgear.CCRigKillHumanAt）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
 	}
 	#endif
