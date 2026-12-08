@@ -1176,6 +1176,13 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 | BM11 | オペレーター / 受ける側 | 衛星攻撃 | 予告の音が輪の地点から（同時に 3 つまで）・2 秒後に着弾の音（同時に 4 つまで・高さが少し散る）。自分の足元の予告が足元から聞こえるか |
 | BM12 | どこでも | `xgear.CCSfxSpace 0` ↔ `1` | 前（全部が真ん中）と今（位置から）の聴き比べ |
 
+**BM6 の打ち方（撃破の声の聴き比べ）** — bot の試合の中でコンソールを開いて、下の 1 行を打って Enter。打った後の**次の撃破から**効く（試合をやり直さなくてよい）。
+
+- `xgear.CCVoiceSlot 0` … 朝と昼の声（`XGEAR_kill_FrameDown_v2_TB_R1`）
+- `xgear.CCVoiceSlot 1` … 夕焼けの声（`XGEAR_kill_FrameDown_v2_TC_R1`）
+- `xgear.CCVoiceSlot 2` … 夜（終盤）の声（`XGEAR_kill_FrameDown_v2_TA_R1`）
+- `xgear.CCVoiceSlot -1` … 既定へ戻す（空の流れで自動 = 試合の 3:00 から夕焼け・5:00 から夜）
+
 ## BL 群 — 機体とスキルの調整・実走の判定の直し + 段 2 VFX + 段 3 音 + 段 4 bot（docs/78 §5z-17・Ric 2026-12-08）**未判定（Fable 5.2 / 2026-12-08）**
 
 場所 = CORE CONQUEST の bot の試合（タイトル → 試合の用意）。報告 = `tools/look/beta/tune1/REPORT_tune1_final.md`・並べた画 = `tools/look/beta/tune1/img/cmp_*.jpg`。
