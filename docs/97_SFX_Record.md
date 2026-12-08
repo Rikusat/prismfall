@@ -9,6 +9,7 @@
 2. 設計 = `data/audio/cc_sfx_specs3.json`（断片 `data/audio/specs3_parts/*.json` = 真実源）・書き出し = `assets/audio/cc/new3/`（WAV は git の外 = 設計から何度でも同じ物が出る）・突合の表 = `data/audio/cc_sfx_manifest3.json`。
 3. 配る版の pak（Shipping）に第 3 段 84 / 84・第 2 段 53・第 1 段 74 が入る（`tools/look/beta/sfx3/final/ship_pak_cc3.txt`）。聴き比べの口は残す・既定は切（`xgear.CCSoundAB 0`）。
 4. **機体とスキルの調整の音（2026-12-08・docs/78 §5z-15・§5z-17）= 新しい音 8 つ**（第 3 段の末尾に足した・`xgear.CCSfxTune 1` = 既定 / 0 = その前の音）: `shot_shotgun`（重散弾・版 3）・`panel_place`・`panel_boost`・`barrage_warn`（予告 2 秒・詰まっていく 4 つの印）・`barrage_land`（版 2）・`decoy_scout`（味方の分身の探り・味方にだけ）・`fly_shift_down`・`fly_shift_up`。設計 = `data/audio/specs3_parts/tune1.json`（骨組み = `tools/audio/xgear_sfx_merge3.py` の NEW3 と ORDER の末尾）・判定 不合格 0（72 音）・UE 95 本。🔴 候補は 1 つずつ・批評の 3 体は回していない（Ric の耳で）= 報告 `tools/look/beta/tune1/REPORT_tune1_final.md`。
+5. **🔴 音を一新する（Ric 2026-12-08）= 今後の音は ElevenLabs ほかを Ric が用意して当てる**。Lumina の音は消さない（口で戻せる）。この日に入った物 = ElevenLabs の 15 本（撃破の声 3・効果音 6・試合のアナウンス 6）と、**音の空間の決まり（§8b）**。報告 = `tools/look/beta/tune1/REPORT_tune1_final.md` §6。
 
 ## 2. 経緯
 
@@ -185,6 +186,23 @@ UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull -
 12. **近い組を長さで離すと、別の音とぶつかる**（スコープ 切 = 225 ms は技の長さの線・400 ms はディフェンダーと飛ぶ・510 ms はブーストと減速）→ 同じ長さの帯の全部の音を 1 本の探しで一緒に測る。
 13. **口の値を「== 2」で比べると、次の段で黙って前の形に戻る**（締めで見つけた下げの倍率）→ 段の比べは「≥」で書く・試合の終わりの記録の行（`[CC-SOUND] 試合の終わり: … 下げる倍率`）で値を確かめる。
 14. 重さの A-B-A は順を逆にした 2 本で読む（フレームと GPU は順で動き、ゲームスレッドだけ同じ = それが本当の差）。
+
+## 8b. 🔴 音の空間の決まり（Ric 2026-12-08 16:29・全部の音に効く・docs/78 §5z-18）
+
+- **原則 = TPS のサラウンド**: 音は鳴らす物の位置から鳴らす（左右に振る・距離で減る）。自分の射撃・推進器・スキルも自分の機体の位置（カメラの少し前）から。FPS のように耳元で鳴らさない。
+- **耳元（2D）で鳴らしてよいのはアサルトのスコープ展開だけ**。今 耳元のまま残っている物 = 環境の床（朝・昼・夕・夜・風・結晶のきらめき = 位置が無い）とメニューの音（自機が居ない）= Ric の判定待ち。
+- 当てた確定音 = 当たった相手の位置（減り方をゆるく・下限 `xgear.CCSfxHitFloor`）/ 衛星攻撃の予告 = 予告の地点 / パネルの加速 = 加速した機体。
+- 試合のアナウンス（開始・コア・残り 1 分）= 高台から告げる声（山びこ 2〜3 回・間 250〜400 ms・広い屋外の長めの残響・左右に広く少し上から）。撃破と勝敗 = 自分の周りの空間（短めから中の残響・控えめ）。**WAV は加工しない** = 響きはゲームの中で作る。
+- 🔴 これは docs/29 S1（光 = 位置 / 音 = 状態・音で位置を特定させない）を CORE CONQUEST で置き換える。敵の機体から読む音は、見通しの門の内だけ（前からの決まりは残す）。
+- 作り（`XGearCCSound.cpp`）: 口 `xgear.CCSfxSpace`（1 = 既定・0 = 前）。左右に振るだけの減りの部品（`SpaceAtt` = 距離では減らさない）で鳴らし、**距離の減りは前の手計算（`Dg`）のまま** = 前の釣り合いと大事な音の下限を残す。位置の無い音 = `SpaceKind`（0 自機に付ける / 1 耳元 / 2 高台 = 盤面の中心の上 / 3 床）。握りを持つ音（放電の尾・被弾）は握りを残す。試合の終わりの行 `[CC-SPACE]` が「耳元で鳴った音」を名指しする（= 証人）。
+- 声（`xgear.CCVoice`）: 順番待ち（重ねない・勝敗 > 残り 1 分 > 開始・コア > 撃破）・山びこ = 同じ声を遅らせて鳴らし直す（`xgear.CCVoEcho*`）・残響 = 実行時に作ったサブミックスへの送り（`xgear.CCVoHighRev*`・`xgear.CCVoRoomRev*`）・`xgear.CCVoFx 0` = 乾いた声。試合の終わりの行 `[CC-VOICE]`。
+- ElevenLabs の効果音（`xgear.CCSfxEleven`）: 鳴らす所は名前の表のまま・波だけ替える（`GEleven` の表 = 音・倍率・高さの揺れ・同時の数）。原本 = `assets/audio/cc/voice/`（git に入れる）・表 `data/audio/cc_voice_manifest.json`（出どころ = ElevenLabs の有料のプラン〔商用可〕・作った日 2026-12-08・声 XGEAR AURA-01 Robotic）・受け入れ `tools/audio/xgear_voice_check.py`・取り込み content 31（`/Game/XGear/Audio/Voice`）。
+- **教え**:
+  - 実行時に作った残響の効果は「登録した」のログが出ても鳴っていない事がある = **出口の録音で確かめる**（`xgear.CCVoTest 1` + `xgear.CCSfxRec 28` → `tools/audio/xgear_voice_fxcheck.py`・乾いた段 = 陰性対照）。原因だった物 = `USubmixEffectReverbPreset` は実体が作られる時に `Settings`（UPROPERTY）を控えへ写す = `SetSettings` だけでは既定（`Gain` 0 = 無音）に戻る → `Preset->Settings` にも入れる。
+  - 切り分けは「送り方を 3 通り」を 1 本の録音で（部品からの送り / 波の送り / 波の出口をサブミックスに）= 音が届いているのに効果が出していない、を 1 回で名指せた。
+  - サブミックスはレベルの中の物にしない（登録でエンジンが AddToRoot する = マップの切り替えで世界を掴む）= 一時の包みを外側に。
+  - 左右は出るが、**前後はステレオとヘッドホンでは出ない**（標準の振り分け）。
+  - 新しい音の置き場は content の工程と資産の台帳が読まない場所に作る（`assets/audio/` は台帳の走査の外・工程 27〜29 は自分のフォルダだけ読む）= 実行中に置かれても止まらない。
 
 ## 9. やってはいけない事
 
