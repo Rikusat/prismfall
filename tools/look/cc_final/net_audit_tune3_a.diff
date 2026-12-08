@@ -1,0 +1,138 @@
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+index 535d827b..00bc8d0b 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+@@ -617,7 +617,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFra
+ int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
+ // 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
+ static int32 GXGearCCHudDenyFx = 1;
+-static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部 / 3 = 陰性対照（四角の赤い被せも描く = 枠の形の外に出る・確かめ用）"));
++static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
+ int32 HudDenyFx() { return GXGearCCHudDenyFx; }
+ #if !UE_BUILD_SHIPPING
+ static float GXGearCCHudDenyHold = -1.f;
+@@ -628,13 +628,15 @@ float HudDenyHold() { return -1.f; }
+ #endif
+ #if !UE_BUILD_SHIPPING
+ static int32 GXGearCCRigPanelReject = 0;
+-static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue)"), ECVF_Cheat);
++static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue) / 2 = also kill that pawn in the same tick (witness for the dropped check)"), ECVF_Cheat);
+ bool RigPanelReject() { return GXGearCCRigPanelReject != 0; }
++bool RigPanelRejectKill() { return GXGearCCRigPanelReject == 2; }
+ static float GXGearCCRigPlaceHatch = 0.f;
+ static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
+ float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
+ #else
+ bool RigPanelReject() { return false; }
++bool RigPanelRejectKill() { return false; }
+ float RigPlaceHatchSec() { return 0.f; }
+ #endif
+ #if !UE_BUILD_SHIPPING
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCfg.h b/tools/ue/cpp_src/XGear/XGearCCCfg.h
+index 01a836bb..b3ad9f00 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCfg.h
++++ b/tools/ue/cpp_src/XGear/XGearCCCfg.h
+@@ -80,9 +80,10 @@ namespace XGearCCCfg
+ 	bool NetFirstHold();                // 🔴 tune2: 最初の入力が届くまで番号を進めない（xgear.CCNetFirstHold・既定 1・サーバーだけが読む）
+ 	int32 NetWarmFrames();              // 🔴 tune2: 自機の予測を始める前の「落ち着いたフレーム」の数（xgear.CCNetWarmFrames・既定 20・手元だけが読む）
+ 	float CloneShotKOf(int32 TuneBits, bool bUlt);   // 🔴 tune2: 分身の弾の倍率（xgear.CCTuneB のビット 4 で + 0.15）
+-	int32 HudDenyFx();                  // 🔴 tune2: 置けない Q の合図（xgear.CCHudDenyFx・0 無し / 1 置けない Q だけ / 2 全部）
++	int32 HudDenyFx();                  // 🔴 tune2: 置けない Q の合図（xgear.CCHudDenyFx・0 無し / 1 置けない Q だけ / 2 「使えない」の音の時は全部）
+ 	float HudDenyHold();               // 確かめ（tune2）: 揺れを止めて描く進み（出荷の版では -1）
+ 	bool RigPanelReject();              // 試しの口（tune2）
++	bool RigPanelRejectKill();          // 試しの口（tune3 段 0）: 退けた刻みにその機体を倒す
+ 	float RigPlaceHatchSec();           // 試しの口（tune2）
+ 	bool RigSpeedK1();                  // 試しの口（tune2）: 速さの倍率を配らない（出荷の版では偽）
+ 	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）
+diff --git a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+index fa80d310..743a4186 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+@@ -912,13 +912,14 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
+ 			TArray<TPair<FString, FString>> Items;
+ 			if (ShotMode == 7 || ShotMode == 9) { for (const FShotItem& It : T7) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); } }
+ 			if (ShotMode == 8 || ShotMode == 9) { for (int32 i = 0; i < 6; ++i) { Items.Add(TPair<FString, FString>(T8Pre[i], T8Kv[i])); } }
+-			// 🔴 tune2: 口 10 = 置けない Q の合図（スキルの枠の揺れ）の画素の確かめ = 待ち 3・無し・進み 0.12・進み 0.37・無し（2 枚目）
++			// 🔴 tune2・tune3 段 0: 口 10 = 置けない Q の合図（スキルの枠の揺れ）の画素の確かめ = 待ち 3・無し・隠した・進み 0.12・進み 0.37・陰性対照 2 枚（近い = 四角の被せ / 遠い = 得点の帯の左の光）・無し（2 枚目）
+ 			if (ShotMode == 10)
+ 			{
+ 				static const FShotItem T10[] = { { TEXT("dn_w0"), TEXT("") }, { TEXT("dn_w1"), TEXT("") }, { TEXT("dn_w2"), TEXT("") }, { TEXT("dn_a"), TEXT("") },
+ 					{ TEXT("dn_h"), TEXT("xgear.CCHudPartHide=6464") },   // Q の枠の群（枠 256・キーの小札 64・字 2048・中身 4096）を隠した = 決めた形（枠の実際の輪郭）を枚から採る
+ 		{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") },
+-		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudDenyFx=3") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
++		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudAuditBad=8") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
++		{ TEXT("dn_f"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudAuditBad=2") },   // 遠い所の陰性対照（監査 tune2_b 判-D の 4）= 得点の帯の左の薄い光を足す = 読む道具が遠い所で落とす事を見る
+ 		{ TEXT("dn_a2"), TEXT("") } };
+ 				for (const FShotItem& It : T10) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+ 			}
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+index b76f7e3e..f577a53d 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+@@ -1450,7 +1450,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+ 				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
+ 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
+ 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
+-				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
++				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（0.45 秒 か 往復の遅れ + 0.35 秒 の大きい方）を見て、置けなければ合図
+ 				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
+ 				{
+ 					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
+@@ -1469,7 +1469,11 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+ 		}
+ 		// 🔴 tune2: 置けない Q の合図（1 回の押しに 1 回）。音 = 今ある「使えない」の音（自機から）・見え = スキルの枠の揺れ（HUDLook）
+ 		// 🔴 監査 tune2_a 軽い 4: 期限（待つ秒 + 0.6 秒）を過ぎた確かめは鳴らさずに捨てる = 押した直後に倒されて、復帰した時に遅れて鳴る事が無い
+-		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f) { PanChkStage = 0; ++PanDropped; }
++		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f)
++		{
++			PanChkStage = 0; ++PanDropped;
++			if (PanCueLogged < 60) { ++PanCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の確かめを捨てた（期限 = 待つ秒 + 0.6 秒を過ぎた・鳴らさない）｜ 押してから %.2f 秒 ｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d・捨てた %d"), Now - (PanChkAt - 0.06f), PanQPress, PanDenyLocal, PanDenySrv, PanOk, PanDropped); }   // 監査 tune2_b 軽い 6
++		}
+ 		if (PanChkStage != 0)
+ 		{
+ 			auto PanCue = [&](bool bLocal)
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+index 98ef0f91..33c94ea2 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+@@ -68,7 +68,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"
+ 	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕）"), ECVF_Cheat);
+ static int32 GXGearCCHudAuditBad = 0;
+ static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
+-	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字（監査が落とす事を見せる）"), ECVF_Cheat);
++	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）（監査が落とす事を見せる）"), ECVF_Cheat);
+ // 🔴 Ric 2026-11-25 の 4（はみ出しの監査で見つけた）: コアの見出し U83 の拠点の印と輪を板の高さに収める（前 = 輪の外の端が板の上下へ 1〜3 px 出ていた）
+ static int32 GXGearCCHudSiteFit = 1;
+ static FAutoConsoleVariableRef CVarXGearCCHudSiteFit(TEXT("xgear.CCHudSiteFit"), GXGearCCHudSiteFit,
+@@ -1695,7 +1695,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 		for (int32 k = 0; k < NSl; ++k)
+ 		{
+ 			const float Xc0 = G5 ? (bAlt5 ? W * 0.331f : W * 0.340f) + float(k) * Pitch : W * 0.5f + (float(k) - 0.5f * float(NSl - 1)) * Pitch;
+-			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 赤い被せ = 透明度だけで見せない）
++			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 枠の材の「暗くする」の欄 = 透明度だけで見せない・四角の板は重ねない）
+ 			float DenyU = -1.f;
+ 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
+ 			if (k == 0 && XGearCCCfg::HudDenyHold() >= 0.f) { DenyU = FMath::Clamp(XGearCCCfg::HudDenyHold(), 0.f, 0.999f); }   // 確かめ: 止めた姿（画素の差を撮る）
+@@ -1758,7 +1758,9 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
+ 			const bool bArt = HasPart(*ArtId);
+ 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
+-			if (DenyU >= 0.f && XGearCCCfg::HudDenyFx() == 3) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る = 既定では描かない）
++			#if !UE_BUILD_SHIPPING   // 監査 tune2_b 軽い 1: 陰性対照は監査の口（Cheat の印）へ移し、出荷の版に入れない
++			if (DenyU >= 0.f && (GXGearCCHudAuditBad & 8)) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る）
++#endif
+ 			if (!bArt)
+ 			{
+ 				const FLinearColor Ic = bUltReady ? FLinearColor(1.f, 0.92f, 0.5f) : (bReady ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f));
+diff --git a/tools/ue/cpp_src/XGear/XGearCCSkills.cpp b/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
+index 85807fcb..7a18e719 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
+@@ -1273,6 +1273,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
+ 		++TunePanelRejects;
+ 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 置けない（%s）"), T, *P->GetName(), Why);
+ 		Cancel();
++		if (XGearCCCfg::RigPanelRejectKill() && !P->bDead && P->IsPlayerControlled()) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 退けた刻みに %s を倒す（xgear.CCRigPanelReject 2）"), T, *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); }
+ 		return;
+ 	}
+ 	// チームで 3 枚まで = いちばん古い 1 枚が消える

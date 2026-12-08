@@ -81,6 +81,8 @@ def main():
     bad = 0
     n = 0
     stay = None
+    stayf = None
+    nfar = 0
     stay2 = None
     stay0 = None
     cov = []
@@ -127,6 +129,13 @@ def main():
                 stay2 = (ch & far & ~unst2).astype(np.int32) if stay2 is None else stay2 + (ch & far & ~unst2)
                 stay0 = (ch & far).astype(np.int32) if stay0 is None else stay0 + (ch & far)
                 nun += int((ch & far & unst).sum())
+        # 遠い所の陰性対照（監査 tune2_b 判-D の 4・在れば）: dn_f = 進み 0.12 + 得点の帯の左の薄い光。遠い所（不安定な画素を除く）で変わった画素を瞬間をまたいで重ねる
+        pf = os.path.join(d, "dn_f_%s.png" % mom)
+        if os.path.exists(pf):
+            Fx = load(pf)
+            chf = changed(Fx, A) & changed(Fx, A2) & far & ~unst
+            stayf = chf.astype(np.int32) if stayf is None else stayf + chf
+            nfar += 1
         ng = changed(A, A2)
         r["0"] = (int((ng & shape).sum()), int((ng & band).sum()))
         ok = (r["b"][0] > 0 and r["c"][0] > 0 and r["b"][1] == 0 and r["c"][1] == 0 and r["n"][1] > 0 and r["0"][0] == 0 and r["0"][1] == 0 and int(foot.sum()) > 0)
@@ -155,7 +164,17 @@ def main():
             ys, xs = np.nonzero(b)
             return "%d 個（x %d〜%d・y %d〜%d）" % (int(b.sum()), xs.min(), xs.max(), ys.min(), ys.max())
         L.append("- 遠い所に居座る画素: 何も除かない = %s ／ 無しの 2 枚だけの覆いで除く = %s ／ 待ちの枚も入れた覆いで除く（判定に使う）= %d 個" % (rng(b0), rng(b2), nstay))
-    L.append("- 🔴 この道具が確かめていない物: 遠い所の陰性対照（わざと遠くへ描いた枚を落とす出力）は無い・撮った役はオペレーター（サポートの Q の枠には右上に回数の札が掛かる = その組み合わせの枚は無い）")
+    if stayf is not None:
+        bf = blobs(stayf) if nfar >= 3 else (stayf >= nfar)
+        nf_ = int(bf.sum())
+        if nf_:
+            ys, xs = np.nonzero(bf)
+            L.append("- 遠い所の陰性対照（dn_f = 得点の帯の左に薄い光を足した枚・%d 瞬間）: 居座る画素 %d 個（x %d〜%d・y %d〜%d）= 道具が遠い所で落とす ✅" % (nfar, nf_, xs.min(), xs.max(), ys.min(), ys.max()))
+        else:
+            L.append("- 🔴 遠い所の陰性対照（dn_f）を道具が落とせていない（居座る画素 0）")
+            bad += 1
+    else:
+        L.append("- 🔴 遠い所の陰性対照の枚（dn_f）が無い = 遠い所の計器は証明されていない")
     L.append("")
     L.append("- 瞬間 %d・🔴 %d ｜ 線: 進みの枚 = 決めた形の内 > 0・近い帯 0 ／ 陰性対照（四角の被せ）= 近い帯 > 0 ／ 無しどうし = 0 ／ 遠い所に居座る画素 0（今 %d 個・不安定な画素として除いた 延べ %d）。遠い所の数 = 世界の揺れ（時間を止めても枚ごとに別の画素が揺れる）= 判定に使わない" % (n, bad, nstay, nun))
     t = "\n".join(L)
