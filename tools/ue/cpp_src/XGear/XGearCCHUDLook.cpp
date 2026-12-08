@@ -68,7 +68,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"
 	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕）"), ECVF_Cheat);
 static int32 GXGearCCHudAuditBad = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
-	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字（監査が落とす事を見せる）"), ECVF_Cheat);
+	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）（監査が落とす事を見せる）"), ECVF_Cheat);
 // 🔴 Ric 2026-11-25 の 4（はみ出しの監査で見つけた）: コアの見出し U83 の拠点の印と輪を板の高さに収める（前 = 輪の外の端が板の上下へ 1〜3 px 出ていた）
 static int32 GXGearCCHudSiteFit = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudSiteFit(TEXT("xgear.CCHudSiteFit"), GXGearCCHudSiteFit,
@@ -1695,7 +1695,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (int32 k = 0; k < NSl; ++k)
 		{
 			const float Xc0 = G5 ? (bAlt5 ? W * 0.331f : W * 0.340f) + float(k) * Pitch : W * 0.5f + (float(k) - 0.5f * float(NSl - 1)) * Pitch;
-			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 赤い被せ = 透明度だけで見せない）
+			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 枠の材の「暗くする」の欄 = 透明度だけで見せない・四角の板は重ねない）
 			float DenyU = -1.f;
 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
 			if (k == 0 && XGearCCCfg::HudDenyHold() >= 0.f) { DenyU = FMath::Clamp(XGearCCCfg::HudDenyHold(), 0.f, 0.999f); }   // 確かめ: 止めた姿（画素の差を撮る）
@@ -1758,7 +1758,9 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
-			if (DenyU >= 0.f && XGearCCCfg::HudDenyFx() == 3) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る = 既定では描かない）
+			#if !UE_BUILD_SHIPPING   // 監査 tune2_b 軽い 1: 陰性対照は監査の口（Cheat の印）へ移し、出荷の版に入れない
+			if (DenyU >= 0.f && (GXGearCCHudAuditBad & 8)) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る）
+#endif
 			if (!bArt)
 			{
 				const FLinearColor Ic = bUltReady ? FLinearColor(1.f, 0.92f, 0.5f) : (bReady ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f));

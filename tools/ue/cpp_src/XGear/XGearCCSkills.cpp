@@ -1273,6 +1273,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 		++TunePanelRejects;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 置けない（%s）"), T, *P->GetName(), Why);
 		Cancel();
+		if (XGearCCCfg::RigPanelRejectKill() && !P->bDead && P->IsPlayerControlled()) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 退けた刻みに %s を倒す（xgear.CCRigPanelReject 2）"), T, *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); }
 		return;
 	}
 	// チームで 3 枚まで = いちばん古い 1 枚が消える

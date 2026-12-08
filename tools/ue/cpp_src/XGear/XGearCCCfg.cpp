@@ -617,7 +617,7 @@ static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFra
 int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
 // 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
 static int32 GXGearCCHudDenyFx = 1;
-static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部 / 3 = 陰性対照（四角の赤い被せも描く = 枠の形の外に出る・確かめ用）"));
+static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
 int32 HudDenyFx() { return GXGearCCHudDenyFx; }
 #if !UE_BUILD_SHIPPING
 static float GXGearCCHudDenyHold = -1.f;
@@ -628,13 +628,15 @@ float HudDenyHold() { return -1.f; }
 #endif
 #if !UE_BUILD_SHIPPING
 static int32 GXGearCCRigPanelReject = 0;
-static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue)"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue) / 2 = also kill that pawn in the same tick (witness for the dropped check)"), ECVF_Cheat);
 bool RigPanelReject() { return GXGearCCRigPanelReject != 0; }
+bool RigPanelRejectKill() { return GXGearCCRigPanelReject == 2; }
 static float GXGearCCRigPlaceHatch = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
 float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
 #else
 bool RigPanelReject() { return false; }
+bool RigPanelRejectKill() { return false; }
 float RigPlaceHatchSec() { return 0.f; }
 #endif
 #if !UE_BUILD_SHIPPING

@@ -1450,7 +1450,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
-				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
+				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（0.45 秒 か 往復の遅れ + 0.35 秒 の大きい方）を見て、置けなければ合図
 				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{
 					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
@@ -1469,7 +1469,11 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		}
 		// 🔴 tune2: 置けない Q の合図（1 回の押しに 1 回）。音 = 今ある「使えない」の音（自機から）・見え = スキルの枠の揺れ（HUDLook）
 		// 🔴 監査 tune2_a 軽い 4: 期限（待つ秒 + 0.6 秒）を過ぎた確かめは鳴らさずに捨てる = 押した直後に倒されて、復帰した時に遅れて鳴る事が無い
-		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f) { PanChkStage = 0; ++PanDropped; }
+		if (PanChkStage != 0 && Now > PanChkAt2 + 0.6f)
+		{
+			PanChkStage = 0; ++PanDropped;
+			if (PanCueLogged < 60) { ++PanCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の確かめを捨てた（期限 = 待つ秒 + 0.6 秒を過ぎた・鳴らさない）｜ 押してから %.2f 秒 ｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d・捨てた %d"), Now - (PanChkAt - 0.06f), PanQPress, PanDenyLocal, PanDenySrv, PanOk, PanDropped); }   // 監査 tune2_b 軽い 6
+		}
 		if (PanChkStage != 0)
 		{
 			auto PanCue = [&](bool bLocal)

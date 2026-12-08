@@ -912,13 +912,14 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			TArray<TPair<FString, FString>> Items;
 			if (ShotMode == 7 || ShotMode == 9) { for (const FShotItem& It : T7) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); } }
 			if (ShotMode == 8 || ShotMode == 9) { for (int32 i = 0; i < 6; ++i) { Items.Add(TPair<FString, FString>(T8Pre[i], T8Kv[i])); } }
-			// 🔴 tune2: 口 10 = 置けない Q の合図（スキルの枠の揺れ）の画素の確かめ = 待ち 3・無し・進み 0.12・進み 0.37・無し（2 枚目）
+			// 🔴 tune2・tune3 段 0: 口 10 = 置けない Q の合図（スキルの枠の揺れ）の画素の確かめ = 待ち 3・無し・隠した・進み 0.12・進み 0.37・陰性対照 2 枚（近い = 四角の被せ / 遠い = 得点の帯の左の光）・無し（2 枚目）
 			if (ShotMode == 10)
 			{
 				static const FShotItem T10[] = { { TEXT("dn_w0"), TEXT("") }, { TEXT("dn_w1"), TEXT("") }, { TEXT("dn_w2"), TEXT("") }, { TEXT("dn_a"), TEXT("") },
 					{ TEXT("dn_h"), TEXT("xgear.CCHudPartHide=6464") },   // Q の枠の群（枠 256・キーの小札 64・字 2048・中身 4096）を隠した = 決めた形（枠の実際の輪郭）を枚から採る
 		{ TEXT("dn_b"), TEXT("xgear.CCHudDenyHold=0.12") }, { TEXT("dn_c"), TEXT("xgear.CCHudDenyHold=0.37") },
-		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudDenyFx=3") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
+		{ TEXT("dn_n"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudAuditBad=8") },   // 陰性対照 = 四角の赤い被せ（枠の形の外に出る）= 読む道具が名指しで落とす事を見る
+		{ TEXT("dn_f"), TEXT("xgear.CCHudDenyHold=0.12;xgear.CCHudAuditBad=2") },   // 遠い所の陰性対照（監査 tune2_b 判-D の 4）= 得点の帯の左の薄い光を足す = 読む道具が遠い所で落とす事を見る
 		{ TEXT("dn_a2"), TEXT("") } };
 				for (const FShotItem& It : T10) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
