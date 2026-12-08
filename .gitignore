@@ -95,6 +95,8 @@ assets/fonts/**/*.otf
 assets/audio/**/*.wav
 # 🔴 Ric が用意した声・アナウンスの原本（ElevenLabs ほか・作り直せない・5 MiB 未満）= git に入れる（Ric 2026-12-08）
 !assets/audio/cc/voice/*.wav
+# 🔴 Ric が用意した環境音の原本（ElevenLabs Sound Effects v3・7 本・各 5 MiB 未満）= git に入れる（Ric 2026-12-09）
+!assets/audio/cc/amb/*.wav
 
 # 音の第 2 段（2026-11-28）: 設計役の作業の出力（判定の md・json）= git に入れない（WAV と同じ置き場・設計の真実源は data/audio/specs2_parts/）
 assets/audio/cc/work_*/
