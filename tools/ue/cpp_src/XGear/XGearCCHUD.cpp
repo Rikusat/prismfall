@@ -1278,6 +1278,8 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		bSndPrevUltFull = Sk.Ult >= 100;
 	}
 	// ---- 自機 ----
+	// 🔴 音の空間: 当てた確定音・撃破の音 = 当たった相手の位置から（知らせで届いた相手・0.3 秒の内。無ければ自機の位置）
+	const FVector* HitAt = (XGearCCSound::SpaceOn() && W->GetTimeSeconds() - Me->LastHitPosT < 0.3f) ? &Me->LastHitPos : nullptr;
 	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); }
 	SndPrevHP = Me->HP;
 	if (XGearCCFeel::Bits(GetWorld()) != 0)
@@ -1287,16 +1289,16 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		if (Me->HitSeq != SndHitSeq)
 		{
 			SndHitSeq = Me->HitSeq; SndHitSeqT = Now; SndHitPendT = -1.f;
-			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 		}
 		else if (bStat && Now - SndHitSeqT > 0.25f && SndHitPendT < 0.f) { SndHitPendT = Now; }
 		if (SndHitPendT >= 0.f && Now - SndHitPendT >= 0.10f)
 		{
 			SndHitPendT = -1.f;
-			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+			if (Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 		}
 	}
-	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
+	else if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt, 1.f, HitAt); SndHitT = Now; XGearCCFeel::Mark(TEXT("hit"), TEXT("sound")); }
 	SndPrevDamage = Me->CCStats.Damage;
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())
 	{

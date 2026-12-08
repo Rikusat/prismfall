@@ -117,7 +117,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			{
 				// 🔴 溜めの始まり = 終わりの時刻 − 1.5 秒（コードの溜め）。遅れて届いた分は音の途中から鳴らす = 着弾の時刻に溜めの終わりが合う
 				const bool bBarS = Fd.StartTime > 0.f; const bool bBar2 = bBarS && (Fd.EndTime - Fd.StartTime) >= 1.8f && XGearCCSound::TuneSfx();   /* 🔴 段 3: 予告 2 秒の輪 = 新しい予告と着弾の音 */   /* 🔴 docs/78 §5z-15: 衛星攻撃の 1 発 */ const float Late = bBarS ? FMath::Clamp(SNow - Fd.StartTime, 0.f, 1.0f) : FMath::Clamp(SNow - (Fd.EndTime - XGearCC::Skill::RayWindupSec), 0.f, XGearCC::Skill::RayWindupSec - 0.1f);
-				if (bBarS) { if (SNow - GBarrWarnT > 1.2f || SNow < GBarrWarnT) { GBarrWarnT = SNow; Play(bBar2 ? EId::BarrageWarn : EId::RayWarn, bBar2 ? 1.f : 0.8f, &P, FOld::None(), Late); ++GNField; } } else if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
+				if (bBarS) { if ((bBar2 && XGearCCSound::ElevenOn()) || SNow - GBarrWarnT > 1.2f || SNow < GBarrWarnT) {   /* 🔴 ElevenLabs の予告 = 予告の地点ごと・同時に 3 つまで */ GBarrWarnT = SNow; Play(bBar2 ? EId::BarrageWarn : EId::RayWarn, bBar2 ? 1.f : 0.8f, &P, FOld::None(), Late); ++GNField; } } else if (SinceOwn(EId::RayWarn) > 1.5f) { Play(EId::RayWarn, 1.f, &P, FOld::None(), Late); ++GNField; }
 				GRays.Add(Key, { P, Fd.EndTime, bBar2 });
 				break;
 			}
@@ -264,7 +264,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 			GLampQ.Add({ L.Pos, double(Now) + 0.1 * GLampQ.Num() });   // 近い灯ごとに 0.1 秒ずつずらす（🔴 乱数は使わない = 試合の乱数に触れない）
 		}
 		L.bLit = bLit;
-		if (bLit) { NearLit = FMath::Min(NearLit, D); }
+		if (bLit) { if (D < NearLit) { XGearCCSound::SetLoopPos(EId::LanternLoop, L.Pos); } NearLit = FMath::Min(NearLit, D); }   /* 🔴 音の空間: 灯のループ = いちばん近い灯の位置から */
 	}
 	for (int32 k = 0; k < GLampQ.Num();)
 	{

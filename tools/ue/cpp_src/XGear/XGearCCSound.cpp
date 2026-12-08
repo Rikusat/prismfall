@@ -38,6 +38,14 @@ static FAutoConsoleVariableRef CVarXGearCCSoundLog(TEXT("xgear.CCSoundLog"), GXG
 	TEXT("CC: 1 = 鳴らすたびに [CC-SOUND-EV] の行を書く（時刻・名前・音量・ピッチ・距離 = 試合の重なりを混ぜ直す材料）。既定 0 = 試合の終わりにまとめて"));
 static int32 GXGearCCSfxSet = 3;
 static int32 GXGearCCSfxTune = 1;   // 🔴 docs/78 §5z-15・§5z-17 段 3: 機体とスキルの調整の新しい音
+static int32 GXGearCCSfxEleven = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxEleven(TEXT("xgear.CCSfxEleven"), GXGearCCSfxEleven, TEXT("CC docs/78 §5z-18: 1 = ElevenLabs の効果音 6 本（ショットガン・確定音・衛星攻撃の予告と着弾・加速パネルを置く / 加速）で鳴らす（既定）/ 0 = 前の音"));
+static float GXGearCCSfxElevenGain = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCSfxElevenGain(TEXT("xgear.CCSfxElevenGain"), GXGearCCSfxElevenGain, TEXT("CC docs/78 §5z-18: ElevenLabs の効果音の音量の倍率（音ごとの合わせの上に掛ける・既定 1.0）"));
+static int32 GXGearCCSfxSpace = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxSpace(TEXT("xgear.CCSfxSpace"), GXGearCCSfxSpace, TEXT("CC docs/78 §5z-18（音の空間）: 1 = 音を鳴らす物の位置から（左右に振る・自分の音は自機の位置・耳元はスコープ展開だけ）（既定）/ 0 = 前（位置で左右に振らない・自分の音は耳元）"));
+static float GXGearCCSfxHitFloor = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCSfxHitFloor(TEXT("xgear.CCSfxHitFloor"), GXGearCCSfxHitFloor, TEXT("CC 音の空間: 当てた確定音と撃破の音の、遠い時の音量の下限（15 m から 120 m で 1 → この値・既定 0.5）"));
 static FAutoConsoleVariableRef CVarXGearCCSfxTune(TEXT("xgear.CCSfxTune"), GXGearCCSfxTune, TEXT("CC docs/78 §5z-15・§5z-17 段 3: 1 = 新しい音（重散弾・加速パネルを置く / 踏む・衛星攻撃の予告と着弾・巡回する分身・低空への切り替え）/ 0 = 段 1 の仮の音（重砲・サテライトレイの音）。第 3 段（xgear.CCSfxSet 3）の間だけ。既定 1"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCSfxSet(TEXT("xgear.CCSfxSet"), GXGearCCSfxSet,
 	TEXT("β 音: 3 = 第 3 段（残りの音 46 個 + 芯の練り直し = /Game/XGear/Audio/CC3・無い音は第 2 段 → 第 1 段の資産で鳴る・既定・Ric 2026-11-29）/ 2 = 第 2 段（芯の音 37 個 = CC2・前の既定と同じ鳴り方）/ 1 = 第 1 段の新しい音（Lumina SFX の WAV）/ 0 = 前の音（段 6 の合成 33 個）"));
@@ -414,6 +422,17 @@ namespace
 		A->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Linear;
 		A->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
 		S->PanAtt = A;
+		{
+			// 🔴 音の空間: 左右に振るだけの部品（距離の減りは手計算の Dg = 前の釣り合いと大事な音の下限をそのまま）。近い音（自機 = カメラの 3 m 前）は振りを弱める
+			USoundAttenuation* A2 = NewObject<USoundAttenuation>(S);
+			A2->Attenuation.bAttenuate = false;
+			A2->Attenuation.bSpatialize = true;
+			A2->Attenuation.bAttenuateWithLPF = false;
+			A2->Attenuation.bEnableReverbSend = false;
+			A2->Attenuation.NonSpatializedRadiusStart = 700.f;
+			A2->Attenuation.NonSpatializedRadiusEnd = 150.f;
+			S->SpaceAtt = A2;
+		}
 		S->LoadMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 		int64 ResBytes = 0;
 		// 🔴 GetResourceSizeBytes を呼ばない（エディタの版では圧縮済みのデータを一斉に取りに行き、手元の控え〔DDC〕が間に合わない音でその場の作り直しが走って
@@ -600,6 +619,55 @@ namespace
 		return S->Waves2[i * MaxVar + Pick].Get();
 	}
 
+	// ════ 🔴 Ric 2026-12-08: ElevenLabs の効果音（鳴らす所は同じ・波だけ替える）。倍率 = 置き換える前の音の大きさ（いちばん大きい 0.3 秒の力）に合わせた初めの値 = Ric の耳で決める
+	struct FEleven { XGearCCSound::EId Id; const TCHAR* Name; float Gain; float PitchPct; int32 MaxConc; bool bPreventNew; };
+	const FEleven GEleven[6] = {
+		{ XGearCCSound::EId::ShotShotgun, TEXT("XGEAR_sfx_defender_shotgun_fire_2"), 0.72f, 0.f, 0, false },
+		{ XGearCCSound::EId::HitDealt, TEXT("XGEAR_sfx_hit_confirm_2"), 0.79f, 0.f, 0, false },
+		{ XGearCCSound::EId::BarrageWarn, TEXT("XGEAR_sfx_operator_strike_warning_1"), 2.0f, 0.f, 3, true },      // 同時に 3 つまで（鳴っている 3 つは切らない）
+		{ XGearCCSound::EId::BarrageLand, TEXT("XGEAR_sfx_operator_strike_impact_1"), 1.3f, 3.f, 4, false },      // 同時に 4 つまで・高さ ±3%
+		{ XGearCCSound::EId::PanelPlace, TEXT("XGEAR_sfx_support_speedpad_deploy_1"), 0.92f, 0.f, 0, false },
+		{ XGearCCSound::EId::PanelBoost, TEXT("XGEAR_sfx_support_speedpad_boost_2"), 0.45f, 0.f, 0, false },
+	};
+	int32 GElevenPlays[6] = { 0, 0, 0, 0, 0, 0 };
+	int32 ElevenIdx(int32 i) { for (int32 k = 0; k < 6; ++k) { if (int32(GEleven[k].Id) == i) { return k; } } return -1; }
+	void LoadEleven(UXGearCCSfxSynth* S)
+	{
+		if (!S || S->bLoadedEleven) { return; }
+		S->bLoadedEleven = true;
+		S->Eleven.SetNum(6); S->ConcEleven.SetNum(6);
+		int32 N = 0; FString Miss;
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const FString Pkg = FString::Printf(TEXT("/Game/XGear/Audio/Voice/%s"), GEleven[k].Name);
+			USoundWave* Wv = FPackageName::DoesPackageExist(Pkg) ? LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("%s.%s"), *Pkg, GEleven[k].Name)) : nullptr;
+			S->Eleven[k] = Wv;
+			if (Wv) { ++N; Wv->SoundClassObject = GT[int32(GEleven[k].Id)].bImp ? S->ClassImp.Get() : S->ClassRest.Get(); } else { Miss += FString::Printf(TEXT(" %s"), GEleven[k].Name); }
+			if (GEleven[k].MaxConc > 0)
+			{
+				USoundConcurrency* C = NewObject<USoundConcurrency>(S);
+				C->Concurrency.MaxCount = GEleven[k].MaxConc;
+				C->Concurrency.ResolutionRule = GEleven[k].bPreventNew ? EMaxConcurrentResolutionRule::PreventNew : EMaxConcurrentResolutionRule::StopOldest;
+				S->ConcEleven[k] = C;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ELEVEN] ElevenLabs の効果音の資産を読んだ: %d / 6%s"), N, N < 6 ? *FString::Printf(TEXT(" 🔴 無い =%s（無い音は前の音で鳴らす）"), *Miss) : TEXT(""));
+	}
+	// ════ 🔴 Ric 2026-12-08 16:29: 音の空間。位置の無い音の出どころ = 0 自機（自機に付ける）/ 1 耳元（スコープ展開だけ）/ 2 高台（盤面の中心の上 = 場の知らせ）/ 3 床（環境 = 位置が無い）
+	int32 SpaceKind(int32 i)
+	{
+		using XGearCCSound::EId;
+		const EId E = EId(i);
+		if (E == EId::ScopeIn || E == EId::ScopeOut) { return 1; }
+		if (E == EId::Countdown || E == EId::EndgameWarn || E == EId::Overtime || E == EId::MatchEnd || E == EId::Win || E == EId::Lose || E == EId::Draw
+		    || E == EId::CapTaken || E == EId::CapLost || E == EId::CapNeutral || E == EId::Bridge) { return 2; }
+		if (E == EId::AmbCrystal) { return 3; }
+		return 0;
+	}
+	uint8 GSpaceHow[256] = { 0 };   // 音ごとの鳴り方の記録（ビット 1 = 耳元 2D / 2 = 位置に置いた / 4 = 自機に付けた / 8 = 高台）
+	int32 GSpaceN[4] = { 0, 0, 0, 0 };
+	FVector GLoopPos[256];
+
 	int32 ActiveVoices(double Now)
 	{
 		for (int32 k = GActive.Num() - 1; k >= 0; --k) { if (GActive[k].End <= Now) { GActive.RemoveAtSwap(k); } }
@@ -637,15 +705,24 @@ namespace
 			if (T.bImp && DistM < Far && GXGearCCSfxImpFloor > 0.f) { Dg = FMath::Max(Dg, FMath::Clamp(GXGearCCSfxImpFloor, 0.f, 1.f)); }   // 大事な音は遠 m の内なら下限まで（敵の奥の手が遠くで消えない）
 			if (Dg < 0.02f) { ++GCulled; return false; }
 		}
+		if (At && Far <= 0.f && XGearCCSound::SpaceOn() && (i == int32(XGearCCSound::EId::HitDealt) || i == int32(XGearCCSound::EId::Kill)))
+		{
+			// 🔴 音の空間: 当てた確定音・撃破の音 = 当たった相手の位置から。減り方をゆるく（15 m → 120 m）・下限を持つ（遠くても聞こえる）
+			DistM = float(FVector::Dist(*At, XGearCCSound::ListenerPos(W, GMe.Get()))) / 100.f;
+			const float Fl = FMath::Clamp(GXGearCCSfxHitFloor, 0.f, 1.f);
+			Dg = 1.f - FMath::Clamp((DistM - 15.f) / 105.f, 0.f, 1.f) * (1.f - Fl);
+		}
 		if (i == int32(XGearCCSound::EId::HitTaken) && GXGearCCSfxHitMerge > 0.f && Now - GLastNearUlt < GXGearCCSfxHitMerge) { ++GMerged; return false; }   // 同じ原因 = 奥の手の音が当たったことを言っている
 		const int32 NAct = ActiveVoices(Now);
 		if (NAct >= GXGearCCSfxMaxVoices && T.Pri >= 3) { ++GDropped; return false; }
 		int32 Var2 = -1, Var3 = -1;
 		if (bHave3) { if (USoundWave* W3 = PickStage3(S, i, Var3)) { Wv = W3; } }   // 版を選ぶのは「鳴らす」と決まった後（見送った音で版の順を進めない）
 		else if (bHave2) { if (USoundWave* W2 = PickStage2(S, i, Var2)) { Wv = W2; } }
+		int32 El = -1;
+		if (XGearCCSound::ElevenOn()) { const int32 Ke = ElevenIdx(i); if (Ke >= 0) { LoadEleven(S); if (S->Eleven.IsValidIndex(Ke) && S->Eleven[Ke]) { Wv = S->Eleven[Ke].Get(); El = Ke; ++GElevenPlays[Ke]; } } }
 		const bool bUse3 = Var3 >= 0;
 		const bool bUse2 = !bUse3 && Var2 >= 0;
-		const float PitchPct = bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct), VolDb = bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb);
+		const float PitchPct = (El >= 0) ? GEleven[El].PitchPct : (bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct)), VolDb = (El >= 0) ? 0.f : (bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb));
 		const float Pitch = (1.f + GRng.FRandRange(-PitchPct, PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
@@ -654,9 +731,32 @@ namespace
 			Vj *= FMath::Pow(10.f, FMath::Min(0.f, GXGearCCSfxHitFastDb) / 20.f);   // 🔴 敵対役 2-3・2-4: 上限の速さの連打だけ（CRITERIA2 の速さには掛からない）
 			++GHitFast;
 		}
-		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain);
+		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain) * ((El >= 0) ? GEleven[El].Gain * FMath::Max(0.f, GXGearCCSfxElevenGain) : 1.f);
 		USoundConcurrency* C = S->Concs.IsValidIndex(i) ? S->Concs[i].Get() : nullptr;
-		if (GXGearCCSfxPan != 0 && At && Far > 0.f && S->PanAtt)
+		if (El >= 0 && S->ConcEleven.IsValidIndex(El) && S->ConcEleven[El]) { C = S->ConcEleven[El].Get(); }
+		// 🔴 音の空間（xgear.CCSfxSpace）: 位置のある音 = その位置 / 位置の無い音 = 自機に付ける（カメラの前 = 画面の少し前から）/ 場の知らせ = 高台 / 耳元 = スコープ展開・環境の床・自機が居ない時（メニュー）
+		int32 SpMode = 0;   // 0 = 耳元（2D）/ 1 = 位置に置く / 2 = 自機に付ける / 3 = 高台
+		FVector Sp = FVector::ZeroVector;
+		if (XGearCCSound::SpaceOn() && S->SpaceAtt)
+		{
+			const int32 Kd = SpaceKind(i);
+			AXGearCCPawn* Mp = GMe.Get();
+			if (At) { Sp = *At; SpMode = 1; }
+			else if (Kd == 0 && Mp && Mp->GetRootComponent()) { SpMode = 2; }
+			else if (Kd == 2) { Sp = FVector(0.f, 0.f, XGearCCSound::ListenerPos(W, Mp).Z + 4000.f); SpMode = 3; }
+		}
+		if (i >= 0 && i < 256) { GSpaceHow[i] |= uint8(SpMode == 0 ? 1 : (SpMode == 1 ? 2 : (SpMode == 2 ? 4 : 8))); }
+		++GSpaceN[SpMode];
+		if (SpMode != 0)
+		{
+			UAudioComponent* AC = (SpMode == 2)
+				? UGameplayStatics::SpawnSoundAttached(Wv, GMe->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Vol * Dg, Pitch, StartSec, S->SpaceAtt, C, true)
+				: UGameplayStatics::SpawnSoundAtLocation(W, Wv, Sp, FRotator::ZeroRotator, Vol * Dg, Pitch, StartSec, S->SpaceAtt, C, true);
+			// 握りを持つ音（放電の尾・被弾）は前と同じ扱い（撃ち直しで消す・後から来た大事な音に譲る）
+			if (i == int32(XGearCCSound::EId::ShotTailAssault) || i == int32(XGearCCSound::EId::ShotTailSupport)) { GTailComp = AC; GTailCompId = i; GTailStartT = Now; }
+			else if (i == int32(XGearCCSound::EId::HitTaken)) { GHitTakenComp = AC; GHitTakenT = Now; }
+		}
+		else if (GXGearCCSfxPan != 0 && At && Far > 0.f && S->PanAtt)
 		{
 			S->PanAtt->Attenuation.AttenuationShapeExtents = FVector(Near * 100.f, 0.f, 0.f);
 			S->PanAtt->Attenuation.FalloffDistance = FMath::Max(100.f, (Far - Near) * 100.f);
@@ -756,6 +856,8 @@ int32 XGearCCSound::Category(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd
 bool XGearCCSound::IsLoop(EId Id) { return GT[FMath::Clamp(int32(Id), 0, NSnd - 1)].bLoop != 0; }
 bool XGearCCSound::IsNew() { return GXGearCCSfxSet != 0; }
 bool XGearCCSound::TuneSfx() { return GXGearCCSfxTune != 0 && GXGearCCSfxSet >= 3; }
+bool XGearCCSound::ElevenOn() { return GXGearCCSfxEleven != 0 && GXGearCCSfxSet >= 3; }
+bool XGearCCSound::SpaceOn() { return GXGearCCSfxSpace != 0 && GXGearCCSfxSet != 0; }
 bool XGearCCSound::IsStage2() { return GXGearCCSfxSet >= 2; }
 bool XGearCCSound::IsStage3() { return GXGearCCSfxSet >= 3; }
 bool XGearCCSound::CapNeutralOn() { return GXGearCCSfxCapNeutral != 0; }
@@ -881,11 +983,17 @@ namespace
 			{
 				USoundWave* Wv = LoopWave(S, i);   // 🔴 音の第 3 段: 口ごとの資産（口 3 = 第 3 段 → 無ければ第 1 段）
 				if (C && Wv && C->Sound.Get() != Wv) { C->Stop(); C->SetSound(Wv); }   // 口が替わった = 波を替える（鳴り始めは下の Play = 頭を乱数）
+				if (C && !IsValid(C)) { C = nullptr; S->Loops[i] = nullptr; }   // 付けていた自機が消えた
+				const bool bSpLoop = XGearCCSound::SpaceOn() && S->SpaceAtt && (i == int32(EId::FlyLoop) || i == int32(EId::LanternLoop));
 				if (!C && Wv)
 				{
-					C = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false);
+					// 🔴 音の空間: 飛行のループ = 自機に付ける / 灯のループ = いちばん近い灯の位置（環境の床は位置が無い = 前のまま）
+					if (bSpLoop && i == int32(EId::FlyLoop) && Me && Me->GetRootComponent()) { C = UGameplayStatics::SpawnSoundAttached(Wv, Me->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, 0.0001f, 1.f, 0.f, S->SpaceAtt, nullptr, false); if (C) { ++GLoopStarts; ++GCount[i]; GSpaceHow[i] |= 4; } }
+					else if (bSpLoop && i == int32(EId::LanternLoop)) { C = UGameplayStatics::SpawnSoundAtLocation(W, Wv, GLoopPos[i], FRotator::ZeroRotator, 0.0001f, 1.f, 0.f, S->SpaceAtt, nullptr, false); if (C) { ++GLoopStarts; ++GCount[i]; GSpaceHow[i] |= 2; } }
+					else { C = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false); if (C) { GSpaceHow[i] |= 1; } }
 					if (C) { S->Loops[i] = C; }
 				}
+				if (C && bSpLoop && i == int32(EId::LanternLoop)) { C->SetWorldLocation(GLoopPos[i]); }
 				if (C)
 				{
 					if (!C->IsPlaying()) { C->Play(GRng.FRandRange(0.f, FMath::Max(0.f, Wv ? Wv->Duration - 0.1f : 0.f))); ++GLoopStarts; ++GCount[i]; }
@@ -1372,8 +1480,27 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	else { GCrysNext = -1.0; }
 }
 
+void XGearCCSound::SetLoopPos(EId Id, const FVector& P) { const int32 i = int32(Id); if (i >= 0 && i < 256) { GLoopPos[i] = P; } }
+
 void XGearCCSound::LogCounts(const TCHAR* Why)
 {
+	{
+		// 🔴 音の空間の証人: 音ごとの鳴り方（この回りに鳴った音だけ）。耳元（2D）で鳴った音を名指し = スコープ展開・環境の床・自機が居ない時のほかは 0 であるべき
+		FString Ear, Hull, High; int32 NAt = 0;
+		for (int32 i = 0; i < NSnd && i < 256; ++i)
+		{
+			if (GSpaceHow[i] & 1) { Ear += FString::Printf(TEXT(" %s"), GT[i].Name); }
+			if (GSpaceHow[i] & 4) { Hull += FString::Printf(TEXT(" %s"), GT[i].Name); }
+			if (GSpaceHow[i] & 8) { High += FString::Printf(TEXT(" %s"), GT[i].Name); }
+			if (GSpaceHow[i] & 2) { ++NAt; }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SPACE] %s: 音の空間（口 xgear.CCSfxSpace %d）｜ 鳴らした数 = 耳元 %d・位置 %d・自機 %d・高台 %d ｜ 耳元で鳴った音 =%s ｜ 自機から =%s ｜ 高台から =%s ｜ 位置から鳴った音の種類 %d"),
+		       Why, GXGearCCSfxSpace, GSpaceN[0], GSpaceN[1], GSpaceN[2], GSpaceN[3], Ear.IsEmpty() ? TEXT(" 無し") : *Ear.Left(500), Hull.IsEmpty() ? TEXT(" 無し") : *Hull.Left(700), High.IsEmpty() ? TEXT(" 無し") : *High.Left(300), NAt);
+		const UXGearCCSfxSynth* Se = GSink.Get();
+		int32 Ne = 0; if (Se) { for (int32 k = 0; k < Se->Eleven.Num(); ++k) { Ne += Se->Eleven[k] ? 1 : 0; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ELEVEN] %s: ElevenLabs の効果音（口 xgear.CCSfxEleven %d・倍率 %.2f）資産 %d / 6 ｜ 鳴らした = ショットガン %d・確定音 %d・予告 %d・着弾 %d・パネルを置く %d・パネルで加速 %d"),
+		       Why, GXGearCCSfxEleven, GXGearCCSfxElevenGain, Ne, GElevenPlays[0], GElevenPlays[1], GElevenPlays[2], GElevenPlays[3], GElevenPlays[4], GElevenPlays[5]);
+	}
 	int32 Tot = 0, Kinds = 0, TotOld = 0, KindsOld = 0;
 	FString Rows, RowsOld, Peaks;
 	UXGearCCSfxSynth* S = GSink.Get();

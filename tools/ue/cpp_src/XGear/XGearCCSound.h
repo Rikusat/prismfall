@@ -62,6 +62,9 @@ namespace XGearCCSound
 	bool IsStage2();                   // xgear.CCSfxSet >= 2（第 2 段）
 	bool IsStage3();                   // xgear.CCSfxSet >= 3（第 3 段 = 既定）
 	bool TuneSfx();                   // 🔴 docs/78 §5z-15・§5z-17 段 3: xgear.CCSfxTune（新しい音 8 つ・第 3 段の間だけ）
+	bool ElevenOn();                  // 🔴 Ric 2026-12-08: xgear.CCSfxEleven（ElevenLabs の効果音 6 本・第 3 段の間だけ）
+	bool SpaceOn();                   // 🔴 Ric 2026-12-08 16:29: xgear.CCSfxSpace（音の空間 = 鳴らす物の位置から）
+	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
 	int32 CapNeutralMode();           // xgear.CCSfxCapNeutral の値（1 = 相手の側 → 中立だけ中立の音・2 = どちらの側からも〔第 1 ラウンド〕・0 = 第 2 段）
 	float Rand01();                    // 音の専用の乱数（試合の乱数と別 = 同じ種の試合の一致を崩さない）
@@ -121,6 +124,10 @@ public:
 	bool bLoaded3 = false;                                          // 第 3 段の資産を読んだ（口 3・聴き比べ 6 の時に初めて読む）
 	double LoadMs3 = 0.0;
 	int32 NumLoaded3 = 0, NumMissing3 = 0, NumVar3 = 0, NumVarWant3 = 0;
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> Eleven;             // 🔴 ElevenLabs の効果音（6 本・無い = nullptr = 前の音で鳴る）
+	UPROPERTY() TArray<TObjectPtr<USoundConcurrency>> ConcEleven;  // 同時の数（予告 3・着弾 4）
+	UPROPERTY() TObjectPtr<USoundAttenuation> SpaceAtt;            // 🔴 音の空間: 左右に振るだけ（距離で減らさない = 減りは手計算）
+	bool bLoadedEleven = false;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;
