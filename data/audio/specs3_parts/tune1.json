@@ -1,0 +1,730 @@
+{
+ "group": "tune1",
+ "sounds": [
+  {
+   "name": "shot_shotgun",
+   "variants": 3,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "散弾銃の録音を芯に（版 b・c = 二連・屋内）: 頭の割れ + 54→48 Hz の胴 + 部屋の扉が閉まる低い打ちの録音〔1 半音下げ・200 Hz より下〕= 腹に残る重さ + 結晶の粒が散る録音〔2.2 kHz より上・25 ms 遅れ = 9 粒が散る〕+ 電気の弾け + 短い部屋",
+     "layers": [
+      {
+       "role": "core",
+       "src": "pump-shotgun",
+       "var": [
+        "double-barrel-shot",
+        "shotgun-indoor-report"
+       ],
+       "trim_ms": [
+        0,
+        400
+       ],
+       "hold_ms": 20,
+       "decay_ms": 95,
+       "gain_db": -2,
+       "fade_out_ms": 40,
+       "lpf": 5200
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 54,
+       "f1": 48,
+       "glide_ms": 60,
+       "decay_ms": 55,
+       "len_ms": 360,
+       "h2": 0.3,
+       "h3": 0.1,
+       "drive": 1.0,
+       "gain_db": -13,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "body",
+       "src": "room-door-slam",
+       "trim_ms": [
+        0,
+        400
+       ],
+       "lpf": 200,
+       "pitch_st": -1,
+       "hold_ms": 40,
+       "decay_ms": 130,
+       "fade_out_ms": 60,
+       "gain_db": -11
+      },
+      {
+       "role": "top",
+       "src": "arcade-glass-cluster-scattering",
+       "trim_ms": [
+        0,
+        300
+       ],
+       "hpf": 2200,
+       "decay_ms": 90,
+       "gain_db": -17,
+       "fade_out_ms": 40,
+       "off_ms": 25
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 900,
+       "band": [
+        2200,
+        7500
+       ],
+       "decay_ms": 60,
+       "len_ms": 170,
+       "gain_db": -13,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        1400,
+        5200
+       ],
+       "decay_ms": 50,
+       "len_ms": 150,
+       "gain_db": -15,
+       "fade_out_ms": 30
+      }
+     ],
+     "room": {
+      "t60_ms": 290.0,
+      "wet_db": -10.5,
+      "pre_ms": 10,
+      "hpf": 320,
+      "lpf": 4200
+     },
+     "bus": {
+      "harm_db": -17,
+      "len_ms": 430,
+      "gate_tail_ms": 40,
+      "drive": 0.9
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。散弾銃の録音を芯に・重砲（shot_defender）の胴の作りを継ぐ = 重い低音の機体感",
+   "open": ""
+  },
+  {
+   "name": "panel_place",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "エネルギーの器が座る録音を芯に（頭）→ 220→440 Hz の上がる唸り（0.3 秒 = 灯る）→ 結晶の非整数比の鳴り（1180 Hz）+ 結晶の小さな粒",
+     "layers": [
+      {
+       "role": "core",
+       "src": "energy-cell-seating",
+       "lpf": 6500,
+       "gain_db": 1.0
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 220,
+       "f1": 440,
+       "amp": "up",
+       "len_ms": 330,
+       "curve": 0.8,
+       "trem_hz": 9.0,
+       "trem_depth": 0.2,
+       "noise": 0.0,
+       "band": [
+        220,
+        1760
+       ],
+       "fade_in_ms": 30,
+       "fade_out_ms": 120,
+       "off_ms": 40,
+       "gain_db": -10.0
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 82,
+       "f1": 74,
+       "glide_ms": 40,
+       "decay_ms": 45,
+       "len_ms": 200,
+       "h2": 0.3,
+       "drive": 0.6,
+       "gain_db": -12
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1180,
+       "ratios": [
+        1.0,
+        1.52,
+        2.41,
+        3.1
+       ],
+       "decay_ms": 260,
+       "len_ms": 520,
+       "spread": 0.02,
+       "off_ms": 90,
+       "gain_db": -13
+      },
+      {
+       "role": "top",
+       "src": "crystal-pickup-tick",
+       "off_ms": 110,
+       "hpf": 1500,
+       "gain_db": -10
+      }
+     ],
+     "room": {
+      "t60_ms": 320,
+      "wet_db": -9,
+      "pre_ms": 8,
+      "hpf": 400,
+      "lpf": 6000
+     },
+     "bus": {
+      "harm_db": -14,
+      "len_ms": 620,
+      "gate_tail_ms": 60,
+      "drive": 0.4
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。器が座る接点 + 上がる唸り + 結晶の鳴り = 置かれて灯る",
+   "open": ""
+  },
+  {
+   "name": "panel_boost",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "点火の短い弾けの録音を芯に（頭）+ 70→110 Hz の短い胴（蹴り）+ 180→620 Hz の速く上がる唸り + 600〜3000 Hz の風の帯（60 ms で立ち 250 ms で消える）",
+     "layers": [
+      {
+       "role": "core",
+       "src": "arcade-missile-compact-ignition-snap",
+       "trim_ms": [
+        0,
+        450
+       ],
+       "hpf": 160,
+       "hold_ms": 30,
+       "decay_ms": 120,
+       "gain_db": -4,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 70,
+       "f1": 110,
+       "glide_ms": 120,
+       "decay_ms": 60,
+       "len_ms": 260,
+       "h2": 0.4,
+       "h3": 0.15,
+       "drive": 0.9,
+       "gain_db": -10,
+       "fade_out_ms": 30
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "f0": 180,
+       "f1": 620,
+       "amp": "up",
+       "len_ms": 420,
+       "curve": 0.6,
+       "trem_hz": 11.0,
+       "trem_depth": 0.15,
+       "noise": 0.15,
+       "band": [
+        180,
+        2400
+       ],
+       "fade_in_ms": 20,
+       "fade_out_ms": 160,
+       "gain_db": -11.0
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        600,
+        3000
+       ],
+       "attack_ms": 60,
+       "decay_ms": 250,
+       "len_ms": 520,
+       "gain_db": -12,
+       "fade_out_ms": 80
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 500,
+       "band": [
+        2500,
+        7000
+       ],
+       "decay_ms": 80,
+       "len_ms": 200,
+       "gain_db": -18,
+       "fade_out_ms": 30
+      }
+     ],
+     "bus": {
+      "harm_db": -14,
+      "len_ms": 600,
+      "gate_tail_ms": 60,
+      "drive": 0.6
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。点火の弾け + 速く上がる唸り + 風の帯 = 蹴り出される",
+   "open": ""
+  },
+  {
+   "name": "barrage_warn",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "落ちて来る砲弾の録音を芯に（0.3 秒かけて入る）+ 56→112 Hz の上がる唸り（脈つき）+ 詰まっていく 4 つの澄んだ印（1560 Hz・0 / 0.70 / 1.25 / 1.65 秒 = 着弾へ間が詰まる）+ 頭の明るい印（2〜5 kHz・500 ms）+ 終わりへ電気の弾け",
+     "layers": [
+      {
+       "role": "core",
+       "src": "incoming-artillery-game-cue-camera-pass-and-tail",
+       "gain_db": -6.0,
+       "trim_ms": [
+        0,
+        1900
+       ],
+       "fade_in_ms": 300,
+       "fade_out_ms": 30,
+       "off_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "whine",
+       "gain_db": -8.0,
+       "f0": 56,
+       "f1": 112,
+       "len_ms": 1980,
+       "curve": 1.3,
+       "trem_hz": 7,
+       "trem_depth": 0.35,
+       "amp": "up",
+       "fade_out_ms": 20
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1560,
+       "ratios": [
+        1.0,
+        2.0
+       ],
+       "decay_ms": 90,
+       "len_ms": 180,
+       "spread": 0.0,
+       "off_ms": 0,
+       "gain_db": -12
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1560,
+       "ratios": [
+        1.0,
+        2.0
+       ],
+       "decay_ms": 90,
+       "len_ms": 180,
+       "spread": 0.0,
+       "off_ms": 700,
+       "gain_db": -11
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1560,
+       "ratios": [
+        1.0,
+        2.0
+       ],
+       "decay_ms": 90,
+       "len_ms": 180,
+       "spread": 0.0,
+       "off_ms": 1250,
+       "gain_db": -10
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1750,
+       "ratios": [
+        1.0,
+        2.0
+       ],
+       "decay_ms": 90,
+       "len_ms": 180,
+       "spread": 0.0,
+       "off_ms": 1650,
+       "gain_db": -9
+      },
+      {
+       "role": "top",
+       "syn": "noise",
+       "band": [
+        2000,
+        5000
+       ],
+       "attack_ms": 5,
+       "decay_ms": 250,
+       "len_ms": 500,
+       "off_ms": 0,
+       "gain_db": -11.0,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "gain_db": -15.0,
+       "off_ms": 1200,
+       "rate": 160,
+       "band": [
+        2500,
+        6500
+       ],
+       "decay_ms": 3000,
+       "len_ms": 780,
+       "fade_in_ms": 300,
+       "fade_out_ms": 20
+      }
+     ],
+     "bus": {
+      "harm_db": -10,
+      "len_ms": 1980
+     },
+     "post": {
+      "ramp": true,
+      "ramp_start_db": -20,
+      "ramp_curve": 2.0,
+      "harsh_cut_db": 4,
+      "ramp_onset_ms": 80,
+      "ramp_onset_db": -7,
+      "shape_db": [
+       [
+        0,
+        0
+       ],
+       [
+        1860,
+        0
+       ],
+       [
+        1920,
+        -5
+       ],
+       [
+        2020,
+        -5
+       ]
+      ]
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。サテライトレイの前触れ（ray_warn）の作りを 2 秒へ + 詰まっていく 4 つの印 = あと何秒かが耳で読める",
+   "open": ""
+  },
+  {
+   "name": "barrage_land",
+   "variants": 2,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "落雷の録音の割れを芯に（版 b = 空の廊下の閃光の爆ぜ）= 頭の割れ + 60 Hz の一打（30 ms で消える）+ ガラスの面に当たって散る録音（1.5 kHz より上）+ 電気の弾け。16 発が 0.15 秒おきに続く = 1 発は 700 ms・尾を軽く",
+     "layers": [
+      {
+       "role": "core",
+       "src": "thunder-at-a-quarry-floor-sharp-clap-and-return",
+       "var": [
+        "flash-charge-explosion-empty-corridor"
+       ],
+       "trim_ms": [
+        14,
+        520
+       ],
+       "fade_in_ms": 2,
+       "gain_db": 1,
+       "decay_ms": 110,
+       "hold_ms": 70,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 60,
+       "f1": 56,
+       "glide_ms": 50,
+       "decay_ms": 30,
+       "h2": 0.7,
+       "h3": 0.4,
+       "drive": 1.2,
+       "len_ms": 320,
+       "gain_db": 4.5
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 205,
+       "f1": 200,
+       "glide_ms": 40,
+       "decay_ms": 35,
+       "h2": 0.4,
+       "h3": 0.2,
+       "drive": 1.0,
+       "len_ms": 260,
+       "gain_db": -4
+      },
+      {
+       "role": "top",
+       "src": "glass-guard-screen-hard-impact-and-scatter",
+       "off_ms": 8,
+       "hpf": 1500,
+       "gain_db": -6,
+       "decay_ms": 130,
+       "hold_ms": 110
+      },
+      {
+       "role": "top",
+       "syn": "crackle",
+       "rate": 900,
+       "band": [
+        1800,
+        7000
+       ],
+       "decay_ms": 80,
+       "len_ms": 300,
+       "gain_db": -8
+      }
+     ],
+     "room": {
+      "t60_ms": 380,
+      "wet_db": -9,
+      "pre_ms": 10,
+      "hpf": 300,
+      "lpf": 5000
+     },
+     "bus": {
+      "harm_db": -12,
+      "len_ms": 700,
+      "gate_tail_ms": 80,
+      "drive": 1.4
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。サテライトレイの着弾（ray_land）を短く軽く（16 発が続く）= 落雷の割れ + 60 Hz の一打 + ガラスの面が散る",
+   "open": ""
+  },
+  {
+   "name": "decoy_scout",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "ドローンが充電の接点に入る録音の頭を小さく + 柔らかい 2 つの点（1320 Hz → 110 ms 後に 1760 Hz・非整数比を少し）= 探っている。味方にだけ・小さく",
+     "layers": [
+      {
+       "role": "core",
+       "src": "drone-docked-charge-contact",
+       "trim_ms": [
+        0,
+        200
+       ],
+       "lpf": 5000,
+       "gain_db": -8.0,
+       "fade_out_ms": 60
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1320,
+       "ratios": [
+        1.0,
+        2.02,
+        3.1
+       ],
+       "decay_ms": 70,
+       "len_ms": 160,
+       "spread": 0.01,
+       "off_ms": 0,
+       "gain_db": -6
+      },
+      {
+       "role": "top",
+       "syn": "ring",
+       "f": 1760,
+       "ratios": [
+        1.0,
+        2.02,
+        3.1
+       ],
+       "decay_ms": 90,
+       "len_ms": 200,
+       "spread": 0.01,
+       "off_ms": 110,
+       "gain_db": -6
+      }
+     ],
+     "bus": {
+      "harm_db": -18,
+      "len_ms": 320,
+      "gate_tail_ms": 40,
+      "drive": 0.0
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。柔らかい 2 つの点（上がる）= 探っている・小さく",
+   "open": ""
+  },
+  {
+   "name": "fly_shift_down",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "520→210 Hz の下がる唸り（0.42 秒・脈つき）+ 300〜2400 Hz の風の帯（押し下げる空気）+ 終わりに 90 Hz の柔らかい座り",
+     "layers": [
+      {
+       "role": "core",
+       "syn": "whine",
+       "f0": 520,
+       "f1": 210,
+       "amp": "flat",
+       "len_ms": 430,
+       "curve": 0.7,
+       "trem_hz": 13.0,
+       "trem_depth": 0.25,
+       "noise": 0.12,
+       "band": [
+        200,
+        2400
+       ],
+       "fade_in_ms": 25,
+       "fade_out_ms": 140,
+       "gain_db": -6.0
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        300,
+        2400
+       ],
+       "attack_ms": 40,
+       "decay_ms": 260,
+       "len_ms": 460,
+       "gain_db": -10,
+       "fade_out_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 96,
+       "f1": 84,
+       "glide_ms": 60,
+       "decay_ms": 60,
+       "len_ms": 220,
+       "h2": 0.3,
+       "drive": 0.5,
+       "off_ms": 260,
+       "gain_db": -9
+      }
+     ],
+     "bus": {
+      "harm_db": -14,
+      "len_ms": 480,
+      "gate_tail_ms": 50,
+      "drive": 0.3
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。下がる唸り + 風の帯 = 沈む",
+   "open": ""
+  },
+  {
+   "name": "fly_shift_up",
+   "variants": 1,
+   "pick": "A",
+   "cands": {
+    "A": {
+     "intent": "210→520 Hz の上がる唸り（0.42 秒・脈つき）+ 300〜2400 Hz の風の帯 + 頭に 90 Hz の柔らかい蹴り",
+     "layers": [
+      {
+       "role": "core",
+       "syn": "whine",
+       "f0": 210,
+       "f1": 520,
+       "amp": "flat",
+       "len_ms": 430,
+       "curve": 0.7,
+       "trem_hz": 13.0,
+       "trem_depth": 0.25,
+       "noise": 0.12,
+       "band": [
+        200,
+        2400
+       ],
+       "fade_in_ms": 25,
+       "fade_out_ms": 140,
+       "gain_db": -6.0
+      },
+      {
+       "role": "body",
+       "syn": "noise",
+       "band": [
+        300,
+        2400
+       ],
+       "attack_ms": 40,
+       "decay_ms": 260,
+       "len_ms": 460,
+       "gain_db": -10,
+       "fade_out_ms": 80
+      },
+      {
+       "role": "body",
+       "syn": "sub",
+       "f0": 84,
+       "f1": 96,
+       "glide_ms": 60,
+       "decay_ms": 60,
+       "len_ms": 220,
+       "h2": 0.3,
+       "drive": 0.5,
+       "off_ms": 0,
+       "gain_db": -9
+      }
+     ],
+     "bus": {
+      "harm_db": -14,
+      "len_ms": 480,
+      "gate_tail_ms": 50,
+      "drive": 0.3
+     }
+    }
+   },
+   "pick_why": "（段 3）候補 1 つ。上がる唸り + 風の帯 = 浮き上がる",
+   "open": ""
+  }
+ ]
+}

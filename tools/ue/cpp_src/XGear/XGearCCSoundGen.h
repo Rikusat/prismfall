@@ -12,7 +12,7 @@
 #define XGEAR_CC_SOUND_STAGE1_COUNT 74
 #define XGEAR_CC_SOUND_STAGE2_COUNT 37
 #define XGEAR_CC_SOUND_STAGE2END_COUNT 79
-#define XGEAR_CC_SOUND_STAGE3_COUNT 64
+#define XGEAR_CC_SOUND_STAGE3_COUNT 72
 
 #define XGEAR_CC_SOUND_LIST(X) \
 	X(ShotAssault, "shot_assault", "主射撃（アサルト・パルス砲）", 0, 3, 0, 0.000f, 0.0f, 0.0f, 4.00f, 1.00f, 3, 0.130f, 0, 1.00f, 0, 1, 3, 4.00f, 1.00f, 0.190f, 1, 3, 4.00f, 1.00f, 0.190f) \
@@ -98,6 +98,14 @@
 	X(CapNeutral, "cap_neutral", "拠点が中立に戻った（どちらの持ち物でもない）", 1, 2, 0, 0.000f, 0.0f, 0.0f, 0.00f, 0.00f, 2, 0.700f, -1, 0.00f, 0, 0, 1, 0.00f, 0.00f, 0.700f, 1, 1, 0.00f, 0.00f, 0.700f) \
 	X(AmbWind, "amb_wind", "雲海の風（4 つの空の下に続く 1 本）", 0, 5, 1, 0.000f, 0.0f, 0.0f, 0.00f, 0.00f, 1, 0.000f, -1, 0.00f, 0, 0, 1, 0.00f, 0.00f, 0.000f, 1, 1, 0.00f, 0.00f, 0.000f) \
 	X(AmbCrystal, "amb_crystal", "結晶の鳴り（まばらな一発）", 0, 5, 0, 0.000f, 0.0f, 0.0f, 6.00f, 2.00f, 2, 1.360f, -1, 0.00f, 0, 0, 1, 6.00f, 2.00f, 1.360f, 1, 3, 6.00f, 2.00f, 1.360f) \
+	X(ShotShotgun, "shot_shotgun", "主射撃（ディフェンダー・重散弾）", 0, 3, 0, 0.000f, 0.0f, 0.0f, 3.00f, 0.80f, 2, 0.430f, -1, 0.00f, 0, 0, 1, 3.00f, 0.80f, 0.430f, 1, 3, 3.00f, 0.80f, 0.430f) \
+	X(PanelPlace, "panel_place", "加速パネルを置いた（サポート Q・距離）", 0, 2, 0, 0.000f, 6.0f, 60.0f, 2.00f, 0.50f, 2, 0.620f, -1, 0.00f, 0, 0, 1, 2.00f, 0.50f, 0.620f, 1, 1, 2.00f, 0.50f, 0.620f) \
+	X(PanelBoost, "panel_boost", "加速パネルを踏んだ = 加速の入り（距離）", 0, 3, 0, 0.000f, 6.0f, 60.0f, 3.00f, 0.80f, 3, 0.600f, -1, 0.00f, 0, 0, 1, 3.00f, 0.80f, 0.600f, 1, 1, 3.00f, 0.80f, 0.600f) \
+	X(BarrageWarn, "barrage_warn", "衛星攻撃の予告（2 秒・距離）", 0, 1, 0, 0.000f, 10.0f, 100.0f, 0.00f, 0.00f, 2, 1.980f, -1, 0.00f, 0, 0, 1, 0.00f, 0.00f, 1.980f, 1, 1, 0.00f, 0.00f, 1.980f) \
+	X(BarrageLand, "barrage_land", "衛星攻撃の着弾（距離・16 発が続く）", 0, 1, 0, 0.000f, 10.0f, 100.0f, 3.00f, 1.00f, 4, 0.700f, -1, 0.00f, 0, 0, 1, 3.00f, 1.00f, 0.700f, 1, 2, 3.00f, 1.00f, 0.700f) \
+	X(DecoyScout, "decoy_scout", "巡回する分身が探っている（味方にだけ・距離）", 0, 3, 0, 0.000f, 4.0f, 40.0f, 4.00f, 1.00f, 2, 0.320f, -1, 0.00f, 0, 0, 1, 4.00f, 1.00f, 0.320f, 1, 1, 4.00f, 1.00f, 0.320f) \
+	X(FlyShiftDown, "fly_shift_down", "飛行が低空へ切り替わった（距離）", 0, 2, 0, 0.000f, 8.0f, 80.0f, 2.00f, 0.50f, 2, 0.480f, -1, 0.00f, 0, 0, 1, 2.00f, 0.50f, 0.480f, 1, 1, 2.00f, 0.50f, 0.480f) \
+	X(FlyShiftUp, "fly_shift_up", "飛行が高空へ切り替わった（距離）", 0, 2, 0, 0.000f, 8.0f, 80.0f, 2.00f, 0.50f, 2, 0.480f, -1, 0.00f, 0, 0, 1, 2.00f, 0.50f, 0.480f, 1, 1, 2.00f, 0.50f, 0.480f) \
 
 #define XGEAR_CC_SOUND_LISTEN(X) \
 	X(HitTaken) \
@@ -279,6 +287,14 @@
 	X(Scan) \
 	X(Drone) \
 	X(BarrierOn) \
+	X(ShotShotgun) \
+	X(PanelPlace) \
+	X(PanelBoost) \
+	X(BarrageWarn) \
+	X(BarrageLand) \
+	X(DecoyScout) \
+	X(FlyShiftDown) \
+	X(FlyShiftUp) \
 
 #define XGEAR_CC_SKY_EQUAL_POWER 1
 #define XGEAR_CC_SKY_CRYSTAL_MIN_S 7.00f

@@ -549,6 +549,174 @@
     "space"
    ]
   },
+  "barrage_land": {
+   "credits": [
+    "Glass lid on.wav / BillyPalmer",
+    "Thunderclap / Fission9"
+   ],
+   "design_sha256": "6bfd7874cb31f4088bd425193ad3d83f243731c44323219e3ee94864e29d8301",
+   "files": [
+    {
+     "file": "barrage_land.wav",
+     "limit_db": -6.0,
+     "lufs": -17.76,
+     "ms": 655.1,
+     "peak_short_db": 0.07,
+     "sha256": "68d92d0af1a190648f7e76c2f93fef4f8a25c7d3ea8f5edf833694876fc217aa",
+     "tpeak_db": -3.0
+    },
+    {
+     "file": "barrage_land_b.wav",
+     "limit_db": -0.66,
+     "lufs": -17.03,
+     "ms": 617.5,
+     "peak_short_db": 0.0,
+     "sha256": "f1f0341437fea58caabbcc042c36869281969b41038cd894e1f8d52123506aec",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 21.9,
+     "kind": "rec",
+     "low_e_pct": 20.3,
+     "role": "core",
+     "src": "thunder-at-a-quarry-floor-sharp-clap-and-return"
+    },
+    {
+     "e_pct": 66.8,
+     "kind": "syn",
+     "low_e_pct": 71.3,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 10.0,
+     "kind": "syn",
+     "low_e_pct": 8.4,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "rec",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "glass-guard-screen-hard-impact-and-scatter"
+    },
+    {
+     "e_pct": 0.4,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crackle"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "thunder-at-a-quarry-floor-sharp-clap-and-return",
+    "glass-guard-screen-hard-impact-and-scatter"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "barrage_warn": {
+   "credits": [
+    "Whistling wind at marina / richwise"
+   ],
+   "design_sha256": "e4e0651727ba58b09ee6a50fe4fed12d5394a2c88ce3c0e7971b1f5818122c8f",
+   "files": [
+    {
+     "file": "barrage_warn.wav",
+     "limit_db": -2.3,
+     "lufs": -17.17,
+     "ms": 1980.1,
+     "peak_short_db": 0.0,
+     "sha256": "90bdd603e127deb9e54991db0a0b6a3b700428d0bdd9ae32b5164d232b0ea7cb",
+     "tpeak_db": -3.2
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 17.0,
+     "kind": "rec",
+     "low_e_pct": 14.9,
+     "role": "core",
+     "src": "incoming-artillery-game-cue-camera-pass-and-tail"
+    },
+    {
+     "e_pct": 67.7,
+     "kind": "syn",
+     "low_e_pct": 85.1,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 2.1,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 2.5,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 3.3,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 4.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 2.9,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "noise"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "crackle"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "incoming-artillery-game-cue-camera-pass-and-tail"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top",
+    "top"
+   ]
+  },
   "barrier_off": {
    "credits": [
     "CarDoor.ogg / egomassive"
@@ -1888,6 +2056,56 @@
     "space"
    ]
   },
+  "decoy_scout": {
+   "credits": [
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "d694f225c260e8b6bd1115823999cf3b2cc69d03879b770c9ffb5e6b7209dba4",
+   "files": [
+    {
+     "file": "decoy_scout.wav",
+     "limit_db": 0.0,
+     "lufs": -29.92,
+     "ms": 309.6,
+     "peak_short_db": 0.0,
+     "sha256": "264fc1076c517467174470cabfc402b6122924ee5c8afb61281dfa4b926d9a9c",
+     "tpeak_db": -14.71
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 7.8,
+     "kind": "rec",
+     "low_e_pct": 88.5,
+     "role": "core",
+     "src": "drone-docked-charge-contact"
+    },
+    {
+     "e_pct": 44.1,
+     "kind": "syn",
+     "low_e_pct": 11.5,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 48.0,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "ring"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "drone-docked-charge-contact"
+   ],
+   "roles": [
+    "core",
+    "top",
+    "top"
+   ]
+  },
   "draw": {
    "credits": [
     "Metal_Hatch_Small_Fumble_Close_01 / Rudmer_Rotteveel",
@@ -2407,6 +2625,98 @@
     "top",
     "top",
     "space"
+   ]
+  },
+  "fly_shift_down": {
+   "credits": [],
+   "design_sha256": "4e30c851f83b0fc97c10433d37323927cfab945790ca7edf3df70d0ee3abea02",
+   "files": [
+    {
+     "file": "fly_shift_down.wav",
+     "limit_db": 0.0,
+     "lufs": -23.94,
+     "ms": 480.0,
+     "peak_short_db": 0.0,
+     "sha256": "1efd2c06570fa93d63bcbd3a790eabcfcc8c4aa68cc796d9f8f02e7a9614ffa2",
+     "tpeak_db": -14.76
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 76.3,
+     "kind": "syn",
+     "low_e_pct": 48.0,
+     "role": "core",
+     "src": "whine"
+    },
+    {
+     "e_pct": 6.3,
+     "kind": "syn",
+     "low_e_pct": 0.4,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 17.4,
+     "kind": "syn",
+     "low_e_pct": 51.6,
+     "role": "body",
+     "src": "sub"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [],
+   "roles": [
+    "core",
+    "body",
+    "body"
+   ]
+  },
+  "fly_shift_up": {
+   "credits": [],
+   "design_sha256": "b2f99c934b7ee007091fa44b0dde9f98f2190cc498415528ce3469f130909a44",
+   "files": [
+    {
+     "file": "fly_shift_up.wav",
+     "limit_db": 0.0,
+     "lufs": -23.97,
+     "ms": 455.6,
+     "peak_short_db": 0.0,
+     "sha256": "4cc10baae43681b4070adb247e48e6ad4d2b58463feb08453a6cb4c154e1f872",
+     "tpeak_db": -14.02
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 76.4,
+     "kind": "syn",
+     "low_e_pct": 44.0,
+     "role": "core",
+     "src": "whine"
+    },
+    {
+     "e_pct": 7.9,
+     "kind": "syn",
+     "low_e_pct": -0.1,
+     "role": "body",
+     "src": "noise"
+    },
+    {
+     "e_pct": 15.8,
+     "kind": "syn",
+     "low_e_pct": 56.0,
+     "role": "body",
+     "src": "sub"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [],
+   "roles": [
+    "core",
+    "body",
+    "body"
    ]
   },
   "hit_dealt": {
@@ -3727,6 +4037,139 @@
     "space"
    ]
   },
+  "panel_boost": {
+   "credits": [
+    "Cannon Fires, Take 3, Quarter Speed, Debris / CHallSmith"
+   ],
+   "design_sha256": "62c72129088d53b45ba2b2265ed8e578f899c2c2292146004a4b354b390b3177",
+   "files": [
+    {
+     "file": "panel_boost.wav",
+     "limit_db": 0.0,
+     "lufs": -22.97,
+     "ms": 515.4,
+     "peak_short_db": 0.0,
+     "sha256": "7ccd710d4e687b17a5de896d4951658032b3d38b6167d7831b92c85abcc657ae",
+     "tpeak_db": -11.19
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 15.8,
+     "kind": "rec",
+     "low_e_pct": 6.3,
+     "role": "core",
+     "src": "arcade-missile-compact-ignition-snap"
+    },
+    {
+     "e_pct": 37.5,
+     "kind": "syn",
+     "low_e_pct": 88.2,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 39.1,
+     "kind": "syn",
+     "low_e_pct": 5.5,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 7.5,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "noise"
+    },
+    {
+     "e_pct": 0.2,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crackle"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "arcade-missile-compact-ignition-snap"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top"
+   ]
+  },
+  "panel_place": {
+   "credits": [
+    "Tapedeck open and closing / stecman"
+   ],
+   "design_sha256": "84e0d92d6aa736f03e8fa20aa3f5be86dbd64a4e0c77a85b7d41da2e05359ee7",
+   "files": [
+    {
+     "file": "panel_place.wav",
+     "limit_db": 0.0,
+     "lufs": -21.99,
+     "ms": 613.3,
+     "peak_short_db": 0.0,
+     "sha256": "95c6a73929d39cc089f77b130890de3bc412889a42832521caf9616bfa479708",
+     "tpeak_db": -4.79
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 17.2,
+     "kind": "rec",
+     "low_e_pct": 0.8,
+     "role": "core",
+     "src": "energy-cell-seating"
+    },
+    {
+     "e_pct": 49.0,
+     "kind": "syn",
+     "low_e_pct": 26.6,
+     "role": "body",
+     "src": "whine"
+    },
+    {
+     "e_pct": 16.7,
+     "kind": "syn",
+     "low_e_pct": 72.6,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 10.1,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "ring"
+    },
+    {
+     "e_pct": 7.0,
+     "kind": "lumina",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crystal-pickup-tick"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "energy-cell-seating"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "space"
+   ]
+  },
   "ray_land": {
    "credits": [
     "Firecracker Explosion / unfa",
@@ -4583,6 +5026,103 @@
     "closing-an-iron-stove-damper",
     "room-door-slam",
     "blacksmith-anvil-strike"
+   ],
+   "roles": [
+    "core",
+    "body",
+    "body",
+    "top",
+    "top",
+    "top",
+    "space"
+   ]
+  },
+  "shot_shotgun": {
+   "credits": [
+    "Door slamming / MonteFlorSounds",
+    "Two close range shots.wav / moosegravy",
+    "breaking glass / hifijohn"
+   ],
+   "design_sha256": "be43ff75afbc1ca004f44508547bdcdf7ca059c09d2fc7026519a64630e88b8a",
+   "files": [
+    {
+     "file": "shot_shotgun.wav",
+     "limit_db": 0.0,
+     "lufs": -21.93,
+     "ms": 419.2,
+     "peak_short_db": 0.0,
+     "sha256": "e7a7b0110b390bb77a8cbc1a4848fd4dd0a5bb167ca2d898316bae4edfd77d14",
+     "tpeak_db": -6.12
+    },
+    {
+     "file": "shot_shotgun_b.wav",
+     "limit_db": 0.0,
+     "lufs": -21.95,
+     "ms": 420.0,
+     "peak_short_db": 0.0,
+     "sha256": "5125e7b3598853681a5a6eff590f1e6d87b2c4e4a2b87e3836ddce8394e95ef2",
+     "tpeak_db": -6.32
+    },
+    {
+     "file": "shot_shotgun_c.wav",
+     "limit_db": 0.0,
+     "lufs": -21.94,
+     "ms": 413.1,
+     "peak_short_db": 0.0,
+     "sha256": "dd95b5c6f5b21d60c8c2c491e1e1cec9e73343645000d77d7154ee8e6dc96e92",
+     "tpeak_db": -7.0
+    }
+   ],
+   "layers": [
+    {
+     "e_pct": 17.9,
+     "kind": "rec",
+     "low_e_pct": -0.3,
+     "role": "core",
+     "src": "pump-shotgun"
+    },
+    {
+     "e_pct": 34.2,
+     "kind": "syn",
+     "low_e_pct": 43.4,
+     "role": "body",
+     "src": "sub"
+    },
+    {
+     "e_pct": 44.7,
+     "kind": "rec",
+     "low_e_pct": 56.8,
+     "role": "body",
+     "src": "room-door-slam"
+    },
+    {
+     "e_pct": 0.9,
+     "kind": "rec",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "arcade-glass-cluster-scattering"
+    },
+    {
+     "e_pct": 0.6,
+     "kind": "syn",
+     "low_e_pct": 0.0,
+     "role": "top",
+     "src": "crackle"
+    },
+    {
+     "e_pct": 1.6,
+     "kind": "syn",
+     "low_e_pct": -0.0,
+     "role": "top",
+     "src": "noise"
+    }
+   ],
+   "loop": false,
+   "pick": "A",
+   "recordings": [
+    "pump-shotgun",
+    "room-door-slam",
+    "arcade-glass-cluster-scattering"
    ],
    "roles": [
     "core",

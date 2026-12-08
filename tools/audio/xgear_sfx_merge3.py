@@ -42,7 +42,9 @@ ORDER = (["cap_lost"]
          + ["shot_assault", "shot_spin_assault", "shot_tail_assault", "shot_defender", "shot_support", "shot_spin_support", "shot_tail_support",
             "shot_operator", "shot_jammer", "decoy_shot", "hit_dealt", "hit_surface", "kill",
             "rush", "armor_break", "wall_push", "crystal_grow", "canopy", "jam_pulse", "decoy_out",
-            "beam_repair", "beam_stun", "scan", "drone", "scope_in", "barrier_on", "road", "fly_up", "cloak_on"])
+            "beam_repair", "beam_stun", "scan", "drone", "scope_in", "barrier_on", "road", "fly_up", "cloak_on"]
+         # 🔴 機体とスキルの調整・段 3（docs/78 §5z-15・§5z-17・Ric 2026-12-08）= 新しい出来事 8 つ（末尾 = 前の行の並びと添字を変えない）
+         + ["shot_shotgun", "panel_place", "panel_boost", "barrage_warn", "barrage_land", "decoy_scout", "fly_shift_down", "fly_shift_up"])
 NEW3 = {
     "bridge_creak": {"label": "可動橋が倒れている間の軋み（橋ごと・距離）", "cat": 0, "group": "world", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 900,
                      "event": "可動橋が倒れている 20 秒（BridgeUpFrac が 1 → 0）に橋ごとに一発ずつ（間 0.9〜2.5 秒 = 倒れる速さで詰まる・音の専用の乱数・橋の上の 0.2〜0.8 の所から）",
@@ -53,6 +55,32 @@ NEW3 = {
     "amb_wind": {"label": "雲海の風（4 つの空の下に続く 1 本）", "cat": 0, "group": "amb", "pri": 5, "head_ms": 0, "windup_ms": 0, "loop": True,
                  "event": "ずっと続くループ（大きさ = 空の時刻の重み sky_mix.wind_keys・0.4 秒でなめらかに・環境の口 xgear.CCSfxAmb）",
                  "jitter": {"pitch_pct": 0, "vol_db": 0.0}, "max_conc": 1, "lang": "none", "target_lufs": -40, "lpf_hz": 9000},
+    # 🔴 機体とスキルの調整・段 3（docs/78 §5z-15・§5z-17）
+    "shot_shotgun": {"label": "主射撃（ディフェンダー・重散弾）", "cat": 0, "group": "shot", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 430, "rate_hz": 1.1,
+                     "event": "自機の主射撃の 1 回が出た（重散弾 = 9 粒・0.9 秒おき・xgear.CCTune のビット 1 の間は重砲の音の代わり）",
+                     "jitter": {"pitch_pct": 3, "vol_db": 0.8}, "max_conc": 2, "lang": "none", "target_lufs": -22.0, "lpf_hz": 9000},
+    "panel_place": {"label": "加速パネルを置いた（サポート Q・距離）", "cat": 0, "group": "skill", "pri": 2, "head_ms": 0, "windup_ms": 0, "len_ms": 620,
+                    "event": "加速パネル（区画の種類 7）が増えた（置いた所から・自分で置いた時も同じ音）",
+                    "world": {"near_m": 6, "far_m": 60}, "jitter": {"pitch_pct": 2, "vol_db": 0.5}, "max_conc": 2, "lang": "crystal", "target_lufs": -22, "lpf_hz": 10000},
+    "panel_boost": {"label": "加速パネルを踏んだ = 加速の入り（距離）", "cat": 0, "group": "move", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 600,
+                    "event": "機体の旗 32（加速パネルの加速中）が立った（自機 = 2D・ほかの機体 = その位置から）",
+                    "world": {"near_m": 6, "far_m": 60}, "jitter": {"pitch_pct": 3, "vol_db": 0.8}, "max_conc": 3, "lang": "energy", "target_lufs": -23, "lpf_hz": 9000},
+    "barrage_warn": {"label": "衛星攻撃の予告（2 秒・距離）", "cat": 0, "group": "ult", "pri": 1, "head_ms": 0, "windup_ms": 2000, "len_ms": 1980,
+                     "event": "衛星攻撃の予告の輪（区画 4・StartTime > 0・予告 2.0 秒）が出た（1 回の奥の手で 16 個 = 1.2 秒に 1 回まで・輪の位置から・終わりで着弾）",
+                     "world": {"near_m": 10, "far_m": 100}, "jitter": {"pitch_pct": 0, "vol_db": 0.0}, "max_conc": 2, "lang": "none", "target_lufs": -17, "lpf_hz": 7500,
+                     "len_exception": "コードの予告 2.0 秒（Tune::Barrage2WindupSec）= 予告の長さはコードに合わせる"},
+    "barrage_land": {"label": "衛星攻撃の着弾（距離・16 発が続く）", "cat": 0, "group": "ult", "pri": 1, "head_ms": 0, "windup_ms": 0, "len_ms": 700,
+                     "event": "衛星攻撃の予告の輪の EndTime（着弾・0.15 秒おきに 16 発 = 同時に 4 つまで）",
+                     "world": {"near_m": 10, "far_m": 100}, "jitter": {"pitch_pct": 3, "vol_db": 1.0}, "max_conc": 4, "lang": "none", "target_lufs": -17, "lpf_hz": 8000},
+    "decoy_scout": {"label": "巡回する分身が探っている（味方にだけ・距離）", "cat": 0, "group": "skill", "pri": 3, "head_ms": 0, "windup_ms": 0, "len_ms": 320,
+                    "event": "味方の分身（味方だけに届く分身の一覧）が生まれてから 0.9 秒ごと（足元の輪と同じ刻み・相手の画面では鳴らない）",
+                    "world": {"near_m": 4, "far_m": 40}, "jitter": {"pitch_pct": 4, "vol_db": 1.0}, "max_conc": 2, "lang": "energy", "target_lufs": -30, "lpf_hz": 9000},
+    "fly_shift_down": {"label": "飛行が低空へ切り替わった（距離）", "cat": 0, "group": "state", "pri": 2, "head_ms": 0, "windup_ms": 0, "len_ms": 480,
+                       "event": "飛んでいる機体の高さが 高空（床 + 12 m）→ 低空（床 + 4 m）へ切り替わった（コアから 85〜97 m の帯を内へ）",
+                       "world": {"near_m": 8, "far_m": 80}, "jitter": {"pitch_pct": 2, "vol_db": 0.5}, "max_conc": 2, "lang": "energy", "target_lufs": -24, "lpf_hz": 8000},
+    "fly_shift_up": {"label": "飛行が高空へ切り替わった（距離）", "cat": 0, "group": "state", "pri": 2, "head_ms": 0, "windup_ms": 0, "len_ms": 480,
+                     "event": "飛んでいる機体の高さが 低空 → 高空へ切り替わった（帯を外へ）",
+                     "world": {"near_m": 8, "far_m": 80}, "jitter": {"pitch_pct": 2, "vol_db": 0.5}, "max_conc": 2, "lang": "energy", "target_lufs": -24, "lpf_hz": 8000},
     "amb_crystal": {"label": "結晶の鳴り（まばらな一発）", "cat": 0, "group": "amb", "pri": 5, "head_ms": 0, "windup_ms": 0, "len_ms": 1400,
                     "event": "環境の粒 = sky_mix.crystal_every_s 秒ごと（音の専用の乱数）に 1 回・2D・大きさ = 空の時刻の重み sky_mix.crystal_gain_keys・環境の口 xgear.CCSfxAmb",
                     "jitter": {"pitch_pct": 6, "vol_db": 2.0}, "max_conc": 2, "lang": "crystal", "target_lufs": -34, "lpf_hz": 12000},
