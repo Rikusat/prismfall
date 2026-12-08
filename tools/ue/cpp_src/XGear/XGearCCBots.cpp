@@ -470,6 +470,12 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		for (const FBot& B : Bots) { if (const AXGearCCPawn* P = B.P.Get()) { Held += B.Mem.NPulseHeld; FromCloak += B.Mem.NPulseFromCloak; HeldUlt += B.Mem.NPulseHeldUlt; Nj += (P->RoleIdx == 4) ? 1 : 0; } }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-5Z4] 試合の終わり: ジャマーの bot %d 機 ｜ 逃げの透明（HP < 45%%）の間に E を控えた決めの回り %d（うち奥の手が満 %d = 鎖の外なので F の枝へ落ちる）・透明から E を押した %d 回"), Nj, Held, HeldUlt, FromCloak);
 	}
+	{
+		// 🔴 docs/78 §5z-17 段 4 の計器: bot が新しい仕組みを使った回り（頭の記憶の和・数えるだけ）
+		int64 Dg = 0, Ps = 0; int32 NDg = 0, NPs = 0;
+		for (const FBot& B : Bots) { Dg += B.Mem.DodgeN; Ps += B.Mem.PanelStepN; NDg += (B.Mem.DodgeN > 0) ? 1 : 0; NPs += (B.Mem.PanelStepN > 0) ? 1 : 0; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-TUNE] 試合の終わり: 敵の予告の輪から出ようとした回り %lld（%d 機）・味方の加速パネルへ寄った回り %lld（%d 機）"), Dg, NDg, Ps, NPs);
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 敵の HP の読み（自分が当てた直後 2 秒）: 読んだ %lld 回・そのうち届いた数と違った %lld 回 ｜ 陰性対照 xgear.CCBotEyeHpLive %d"), EyeHpReads, EyeHpDiffs, GXGearCCBotEyeHpLive);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);
 	const int32 La = LevelFor(0), Lb = LevelFor(1);

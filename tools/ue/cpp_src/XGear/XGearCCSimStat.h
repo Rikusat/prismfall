@@ -22,6 +22,7 @@ namespace XGearCCSimStat
 	bool NetAutoFire();                  // xgear.CCNetAutoFire（1 = 自機がいちばん近い敵を自動で狙って撃つ = T3）
 	int32 NetAutoFireMode();             // 2 = 届いた速度で偏差を付けて撃つ（動く的の T3・段 5）
 	int32 NetAutoLoop();                 // xgear.CCNetAuto（0 = 切 / N = 周回の道 N 本目を追う自動操縦。T2 = 走っている機体の予測を測る）
+	float NetAutoPlaceSec();             // xgear.CCNetAutoPlaceSec（サーバー・N 秒ごとに人の機体をその場に置き直す = 跳びの試し・既定 0）
 	struct FStepScope                    // 1 刻みを挟む（CostOn のときだけ時刻を読む）
 	{
 		uint64 T0 = 0;

@@ -35,6 +35,10 @@ static int32 GXGearCCNetAuto = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAuto(TEXT("xgear.CCNetAuto"), GXGearCCNetAuto,
 	TEXT("CC 網の試し（完成フェーズ 段 2・T2）: N > 0 = クライアントの自機が盤面の周回の道 N 本目を自動で追う（サーバーにも同じ値 = 入ってきた機体を道の始めに置く）。既定 0"));
 int32 XGearCCSimStat::NetAutoLoop() { return GXGearCCNetAuto; }
+static float GXGearCCNetAutoPlaceSec = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCNetAutoPlaceSec(TEXT("xgear.CCNetAutoPlaceSec"), GXGearCCNetAutoPlaceSec,
+	TEXT("CC 網の試し（監査 6）: N > 0 = サーバーが N 秒ごとに、人の機体（倒れていない・地上）をその場に置き直す = クライアントの跳び（SnapToNet）を起こす。既定 0"));
+float XGearCCSimStat::NetAutoPlaceSec() { return GXGearCCNetAutoPlaceSec; }
 static int32 GXGearCCNetAutoFire = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoFire(TEXT("xgear.CCNetAutoFire"), GXGearCCNetAutoFire,
 	TEXT("CC 網の試し（完成フェーズ 段 3・T3）: 1 = 手元の自機が、射程の内のいちばん近い敵を自動で狙って撃つ。既定 0"));

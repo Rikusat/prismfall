@@ -641,6 +641,23 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		XGearCCExt::SetNetBridge(bNetBr, (bNetBr && GSb->BridgeFallTime >= 0.f) ? GSb->Now() - GSb->BridgeFallTime : -1.f);
 	}
 	XGearCCExt::Tick(GetWorld(), DeltaSeconds, Brd().Params);   // 🔴 C-2P: 可動橋の姿・宙に浮くレリック
+	if (HasAuthority() && XGearCCSimStat::NetAutoPlaceSec() > 0.f)
+	{
+		// 🔴 監査 6 の試しのリグ（既定 0 = 通らない）: 人の機体をその場に置き直す = クライアントが跳ぶ
+		static float PlaceAcc = 0.f; static int32 PlaceN = 0;
+		PlaceAcc += DeltaSeconds;
+		if (PlaceAcc >= XGearCCSimStat::NetAutoPlaceSec())
+		{
+			PlaceAcc = 0.f;
+			for (TActorIterator<AXGearCCPawn> Pt(GetWorld()); Pt; ++Pt)
+			{
+				if (Pt->bIsDecoy || Pt->bDead || !Pt->Move || !Cast<APlayerController>(Pt->GetController()) || Pt->IsLocallyControlled()) { continue; }
+				Pt->PlaceAt(UXGearCCBoard::WorldToMap(Pt->GetActorLocation()), -float(Pt->GetActorRotation().Yaw));
+				++PlaceN;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-NET-PAN] リグ: その場に置き直した %s（%d 回目）｜ サーバーの再使用の残り %.3f 秒"), *Pt->GetName(), PlaceN, Pt->Move->PanCdT);
+			}
+		}
+	}
 	PushStateToGameState();   // 🔴 ④-2: 見えが読む規則の真実を GameState へ写す（View は GameMode を読まない）
 	View->TickViewHide(DeltaSeconds);
 	// 🔴 C-2P: 空洞へ落ちた自機を出撃点へ戻す（計測リグの外だけ）。落ちる道 = 葉が立つときに葉の上に居た（確認部屋で xgear.CCBridge 0 / 3）。

@@ -96,6 +96,11 @@ def parse_log(path):
         for tag, key in (("[CC-FF] ", "ff"), ("[CC-BOT] 終わり", "bot_end"), ("[CC-BOT-EYE]", "eye"), ("[CC-BOT-SKILL]", "skills"), ("[CC-BOT-ROLE]", "roleswap"), ("[CC-SIDE]", "side"), ("[CC-RULE7]", "rule7"), ("[CC-JOBS]", "jobs"), ("[CC-5T]", "alt5t")):   # 🔴 docs/78 §5t の計器
             if tag in l and ("試合の終わり" in l or key != "ff"):
                 extra[key] = l[l.index(tag):].strip()[:1500]
+        # 🔴 docs/78 §5z-17 段 4: 機体とスキルの調整の計器（試合の終わりの [CC-TUNE] の全部の行・bot の行）
+        if "[CC-TUNE] " in l and "試合の終わり" in l:
+            extra.setdefault("tune", []).append(l[l.index("[CC-TUNE] "):].strip()[:900])
+        if "[CC-BOT-TUNE]" in l:
+            extra["bot_tune"] = l[l.index("[CC-BOT-TUNE]"):].strip()[:400]
     return (rec if rec else None), extra
 
 

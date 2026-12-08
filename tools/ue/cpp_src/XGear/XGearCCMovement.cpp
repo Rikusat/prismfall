@@ -1080,7 +1080,9 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 	FCCMoveState B;
 	CaptureState(B);
 	const bool bMineDropping = B.bDropping;
+	const float PanCdBefore = B.PanCdT;   // 計器（監査 6）
 	CCApplyNet(B, S);
+	const float PanCdBase = B.PanCdT;
 	RestoreState(B);
 	AdoptNetFall(bMineDropping, S);
 	History.Reset();
@@ -1104,6 +1106,16 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 	}
 	ApplyInput(Keep);
 	NetReplayed += Rest.Num();
+	if (PanCdBefore > 0.f || S.PanCdT > 0.f)
+	{
+		// 🔴 監査 6 の計器: 跳びの前と後で、手元の再使用の残りが変わらなければ合っている（踏み直しは同じ刻みを踏み直すだけ）。「前 − 後」が踏み直しの秒に近い = 同じ刻みを 2 度引いた
+		++PanSnapN;
+		if (PanSnapN <= 40)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-PAN] 跳び %d: 再使用の残り 手元の前 %.3f・届いた %.3f（番号 %u）・土台 %.3f（%s）・踏み直し %d 刻み = %.3f 秒・後 %.3f ｜ 前 − 後 = %+.3f 秒"),
+			       PanSnapN, PanCdBefore, S.PanCdT, uint32(S.Seq), PanCdBase, FMath::IsNearlyEqual(PanCdBase, S.PanCdT, 0.0005f) ? TEXT("届いた値") : TEXT("手元の控え"), Rest.Num(), Rest.Num() * Dt, PanCdT, PanCdBefore - PanCdT);
+		}
+	}
 	SimAccum = 0.f;
 	bSimPrevValid = false;
 }
