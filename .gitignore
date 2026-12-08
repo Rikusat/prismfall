@@ -93,6 +93,8 @@ assets/fonts/**/*.otf
 # Lumina SFX の利用条件は「書き出した音の束を効果音パックとして配る」ことを禁じている = 束をリポジトリに置かない。
 # 突合 = data/audio/cc_sfx_manifest.json（名前・sha256・大きさ）。欠けたら取り込みを止める（黙って飛ばさない）。
 assets/audio/**/*.wav
+# 🔴 Ric が用意した声・アナウンスの原本（ElevenLabs ほか・作り直せない・5 MiB 未満）= git に入れる（Ric 2026-12-08）
+!assets/audio/cc/voice/*.wav
 
 # 音の第 2 段（2026-11-28）: 設計役の作業の出力（判定の md・json）= git に入れない（WAV と同じ置き場・設計の真実源は data/audio/specs2_parts/）
 assets/audio/cc/work_*/
