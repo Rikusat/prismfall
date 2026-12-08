@@ -76,6 +76,17 @@ namespace
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
 	FAutoConsoleVariableRef CVarFxTuneLook(TEXT("xgear.CCFxTune"), GFxTuneLook, TEXT("CC docs/78 §5z-15・§5z-17 段 2（Ric 2026-12-07・08）: 1 = 新しい見え（回復フィールドの結晶体・アサルトの Q 金 / E 紫のオーラ・防弾ドームの細かい柄・スキャンの光の壁・衛星攻撃の予告・加速パネル・低空への切り替え ほか）/ 0 = 段 1 までの見え。既定 1（xgear.CCFxGap が 1 の間だけ）"), ECVF_Cheat);
+	// 🔴 tune3（docs/78 §5z-20・Ric 2026-12-09）: 防弾ドームの柄 3 種の切り替え・稲妻・当たった所の白い光 / 加速パネルの視認性
+	int32 GFxTune3 = 1;
+	FAutoConsoleVariableRef CVarFxTune3(TEXT("xgear.CCFxTune3"), GFxTune3, TEXT("CC docs/78 §5z-20（tune3）: 1 = 防弾ドームの柄 3 種の切り替え + 稲妻 + 当たった所の白い光・加速パネルの視認性（既定）/ 0 = tune1 の見え"));
+	int32 GFxPanelLook = 2;
+	FAutoConsoleVariableRef CVarFxPanelLook(TEXT("xgear.CCFxPanelLook"), GFxPanelLook, TEXT("CC docs/78 §5z-20（tune3）: 加速パネル（味方の物）の見えの案。0 = 前 / 1 = 案 A（縁を太く明るく・前と後ろの縁・矢を大きく）/ 2 = 案 B（案 A + 四隅に立ち上がる光の柱）。xgear.CCFxTune3 が入の時だけ"));
+	#if !UE_BUILD_SHIPPING
+	float GFxDomePh = -1.f, GFxDomeBolt = -1.f; int32 GFxDomeHit = 0;
+	FAutoConsoleVariableRef CVarFxDomePh(TEXT("xgear.CCFxDomePh"), GFxDomePh, TEXT("CC 確かめ（tune3）: 防弾ドームの柄の進みをこの秒で止める（-1 = 切）。2.3 秒で 1 柄・最後の 0.5 秒が切り替え"), ECVF_Cheat);
+	FAutoConsoleVariableRef CVarFxDomeBolt(TEXT("xgear.CCFxDomeBolt"), GFxDomeBolt, TEXT("CC 確かめ（tune3）: 防弾ドームの稲妻の時刻をこの秒で止める（-1 = 切）。1.9 秒の周期の頭 0.3 秒に走る"), ECVF_Cheat);
+	FAutoConsoleVariableRef CVarFxDomeHit(TEXT("xgear.CCFxDomeHit"), GFxDomeHit, TEXT("CC 確かめ（tune3）: 1 = 防弾ドームのカメラの側の面に、当たりを置き続ける（白い光を止めて撮る）"), ECVF_Cheat);
+	#endif
 	TMap<FName, int32> GapCount;   // Gp_ の効果を出した数（名前ごと）
 	TSet<FName> GapMissLogged;
 	float LastLogGap = -99.f;
@@ -431,6 +442,17 @@ void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ
 
 bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
 bool TuneLook(const UWorld* W) { return GFxTuneLook != 0 && Gap(W); }
+bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
+int32 PanelLook(const UWorld* W) { return Tune3Look(W) ? FMath::Clamp(GFxPanelLook, 0, 2) : 0; }
+#if !UE_BUILD_SHIPPING
+float DomePhHold() { return GFxDomePh; }
+float DomeBoltHold() { return GFxDomeBolt; }
+bool DomeHitHold() { return GFxDomeHit != 0; }
+#else
+float DomePhHold() { return -1.f; }
+float DomeBoltHold() { return -1.f; }
+bool DomeHitHold() { return false; }
+#endif
 
 void GapFx(UWorld* W, const TCHAR* Name, const FVector& Pos, const FRotator& Rot, bool bAllyColor)
 {

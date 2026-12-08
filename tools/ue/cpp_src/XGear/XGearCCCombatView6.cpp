@@ -189,6 +189,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (Tw - TnLastLog >= 10.f || Tw < TnLastLog)
 		{
 			TnLastLog = Tw;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-TUNEFX] tune3 の見え（xgear.CCFxTune3 %d・加速パネルの案 %d）描いた回り: ドームの柄の切り替え + 稲妻 + 当たりの光 %d・加速パネル 案 A %d・案 B %d"), XGearCCFx2::Tune3Look(GetWorld()) ? 1 : 0, XGearCCFx2::PanelLook(GetWorld()), NTn3[0], NTn3[1], NTn3[2]);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-TUNEFX] 段 2 の見え（xgear.CCFxTune 1）描いた回り: 突進の金 %d・構えの紫 %d・加速中 %d・低空の切り替え %d・分身の巡回 %d・輪の幕 %d ｜ 回復 %d・ドーム %d・予告 %d・パネル %d ｜ 光の壁 %d・破甲の割れ目 %d"),
 			       NTn[0], NTn[1], NTn[2], NTn[3], NTn[4], NTn[5], NTn[6], NTn[7], NTn[8], NTn[9], NTn[10], NTn[11]);
 		}

@@ -106,6 +106,13 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			if (UMaterialInstanceDynamic* Md = X2Draw(K0 | 16, TEXT("DomeS"), TEXT("Dome_N"), FTransform(R0, Ct, FVector(Rs)), Tc, 0.22f + 0.78f * RemK, Dep, OutK, bIn ? 1.f : 0.f))
 			{
 				GapApplyCanopy(Md, FVector(Fd.Pos));   // 被弾の輪（手元の見せ弾が面で止まった点）
+				// 🔴 tune3（docs/78 §5z-20）: 柄 3 種の切り替え・稲妻・当たった所の白い光 = 材が描く（Q0 口・Q1 区画の年齢・Q2 稲妻の時刻の止め）
+				const bool bT3 = XGearCCFx2::Tune3Look(W);
+				Md->SetScalarParameterValue(TEXT("Q0"), bT3 ? 1.f : 0.f);
+				Md->SetScalarParameterValue(TEXT("Q1"), (XGearCCFx2::DomePhHold() >= 0.f) ? XGearCCFx2::DomePhHold() : Age);
+				Md->SetScalarParameterValue(TEXT("Q2"), XGearCCFx2::DomeBoltHold());
+				if (XGearCCFx2::DomeHitHold()) { const FVector Hp = Ct + (CamP - Ct).GetSafeNormal() * (Rs * 100.f); Md->SetVectorParameterValue(TEXT("Hit0"), FLinearColor(float(Hp.X), float(Hp.Y), float(Hp.Z), W->GetTimeSeconds() - 0.03f)); }   // 確かめ: カメラの側の面に当たりを置き続ける
+				if (bT3) { ++NTn3[0]; }
 			}
 			X2Draw(K0 | 17, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct + FVector(0.f, 0.f, 1.f), FVector(Rs * (0.30f + 0.70f * Dep))), Tc, 30.f, 0.f, K, 0.f);
 			X2Draw(K0 | 18, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * 1.07f)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.45f), 30.f, 0.5f, K * 0.6f, 0.4f);
@@ -155,12 +162,17 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			const FLinearColor Cf = bMine ? FLinearColor(1.f, 0.95f, 0.82f, 1.f) : Cp;   // 批評 r2・敵役: 面の水色は減速の色と紛れる = 暖かい白の光（結晶と辺はチームの色）
 			const float Yr = FMath::DegreesToRadians(Fd.Yaw);
 			const FVector Dp(FMath::Cos(Yr), FMath::Sin(Yr), 0.f), Pp(-Dp.Y, Dp.X, 0.f);
-			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? 1.6f : 0.55f) * K, 0.f);
+			// 🔴 tune3（docs/78 §5z-20・Ric「設置されていることが分かるように視認性を上げてください」）: 案 A = 面の視認性の段 + 辺と矢を強く / 案 B = 案 A + 四隅に立ち上がる光の柱。味方の物だけ（相手の物は薄いまま）
+			const int32 PLk = bMine ? XGearCCFx2::PanelLook(W) : 0;
+			if (PLk > 0) { ++NTn3[PLk]; }
+			X2Draw(K0 | 16, TEXT("Ribbon"), TEXT("Road_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct - Dp * (Lr * 0.5f) + FVector(0.f, 0.f, 2.f), FVector(Lr / 100.f, Fd.R * 2.f, 1.f)), Cf, Lr, bMine ? (0.5f + 2.3f * Arm) : 0.3f, (bMine ? ((PLk > 0) ? 2.0f : 1.6f) : 0.55f) * K, (PLk > 0) ? 1.f : 0.f);
 			for (int32 c = 0; c < 4; ++c)
 			{
 				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
+				if (PLk == 2) { X2Draw(K0 | uint64(20 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.42f, 0.42f, 3.4f * InK)), FLinearColor(Tc.R, Tc.G, Tc.B, 1.f), 3.f, 1.4f, (0.55f + 0.45f * Arm) * K, 0.f); }   // 案 B: 立ち上がる光の柱（高さ 3.4 m・近くでは材が消える = 乗っている時に視界を塞がない）
+				else
 				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), bMine ? TEXT("CrystalS_N") : TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, bMine ? 70.f : 28.f), FVector(bMine ? 1.9f : 0.7f, 1.2f, 1.2f) * InK), Cp);
-				if (bMine) { DrawX2Beam(K0 | uint64(24 + c), Cn + FVector(0.f, 0.f, 4.f), Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? -1.f : 1.f) * Hw) + FVector(0.f, 0.f, 4.f), FLinearColor(Cp.R, Cp.G, Cp.B, 0.85f * K), 14.f, 2.f, 1.f, 0.f, 0.4f); }   // 批評 r1: どれが 1 枚か分からない = 前と後ろの辺の線（判定の形）   // 下見: 床の面は斜めから見えない = 四隅に光の柱
+				if (bMine) { DrawX2Beam(K0 | uint64(24 + c), Cn + FVector(0.f, 0.f, 4.f), Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? -1.f : 1.f) * Hw) + FVector(0.f, 0.f, 4.f), FLinearColor(Cp.R, Cp.G, Cp.B, ((PLk > 0) ? 1.f : 0.85f) * K), (PLk > 0) ? 24.f : 14.f, 2.f, 1.f, 0.f, 0.4f); }   // 批評 r1: どれが 1 枚か分からない = 前と後ろの辺の線（判定の形）   // 下見: 床の面は斜めから見えない = 四隅に光の柱
 			}
 			if (bMine)
 			{
@@ -169,7 +181,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				{
 					const float U = FMath::Frac(Tw * (0.35f + 0.55f * Arm) + float(a) / 3.f);
 					const float Fa = FMath::Sin(U * 3.14159265f);
-					X2Draw(K0 | uint64(28 + a), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + Dp * ((U - 0.5f) * Lr) + FVector(0.f, 0.f, 110.f), FVector(1.8f, 1.9f, 1.9f) * (0.35f + 0.65f * Fa) * InK), FLinearColor(Cf.R, Cf.G, Cf.B, 0.95f));
+					X2Draw(K0 | uint64(28 + a), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + Dp * ((U - 0.5f) * Lr) + FVector(0.f, 0.f, 110.f), FVector(1.8f, 1.9f, 1.9f) * (0.35f + 0.65f * Fa) * InK * ((PLk > 0) ? 1.35f : 1.f)), FLinearColor(Cf.R, Cf.G, Cf.B, 0.95f));
 				}
 			}
 			if (bMine && Arm >= 1.f)
