@@ -140,7 +140,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			{
 				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
 				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, 28.f), FVector(0.62f, 1.1f, 1.1f) * InK * (bMine ? 1.f : 0.7f)), Cp);
-				if (bMine) { X2Draw(K0 | uint64(24 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.07f, 0.07f, 1.9f * InK)), Cp, 4.f, 1.2f, 0.75f * K * (0.4f + 0.6f * Arm), 0.f); }   // 下見: 床の面は斜めから見えない = 四隅に光の柱
+				if (bMine) { X2Draw(K0 | uint64(24 + c), TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Cn, FVector(0.16f, 0.16f, 2.1f * InK)), Cp, 1.f, 1.4f, 0.95f * K * (0.4f + 0.6f * Arm), 1.f); }   // 下見: 床の面は斜めから見えない = 四隅に光の柱
 			}
 			if (bMine)
 			{

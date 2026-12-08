@@ -673,7 +673,16 @@ void AXGearCCCombatView::TickGap(float Dt)
 						if (!bOwn)
 						{
 							const FVector Vd = G.Vel.GetSafeNormal2D().IsNearlyZero() ? P->GetActorForwardVector() : G.Vel.GetSafeNormal2D();
-							X2Draw(GK(P, 201), TEXT("Cone"), TEXT("Aura_N"), FTransform(FaceZ(-Vd), Pos - Vd * (Ext.X * 0.2f), FVector(Rm7 * 0.55f, Rm7 * 0.55f, 6.0f * Kd)), CGoldA, 4.f, 5.0f, 1.f * Kd, 1.f);
+							// 下見: 円錐の炎は「薄い黄色の幕」に写った = 後ろへ伸びる金の結晶の筋 4 本（船体の後ろの四隅から）+ 翼の端の金の帯
+				const FVector Rt8 = FVector::CrossProduct(FVector::UpVector, Vd);
+				const FRotator Rb8 = (-Vd).Rotation();
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const float Lk = (2.2f + 1.4f * float(k & 1)) * Kd;
+					const FVector Bk = Pos - Vd * (Ext.X * 0.7f) + Rt8 * ((k < 2 ? -1.f : 1.f) * Ext.Y * (0.35f + 0.45f * float(k & 1))) + FVector(0.f, 0.f, Ext.Z * ((k & 1) ? 0.1f : 0.7f));
+					X2Draw(GK(P, 220 + k), (k & 1) ? TEXT("Crystal_0") : TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(Rb8.Pitch, Rb8.Yaw, float(k) * 45.f), Bk - Vd * (Lk * 50.f), FVector(Lk, 0.6f, 0.6f)), FLinearColor(CGoldA.R, CGoldA.G, CGoldA.B, Kd));
+				}
+				for (int32 s8 = 0; s8 < 2; ++s8) { const FVector A8 = Pos + Rt8 * ((s8 ? 1.f : -1.f) * Ext.Y * 0.95f) - Vd * (Ext.X * 0.3f); Strip(GK(P, 201 + s8 * 23), A8, A8 - Vd * (520.f * Kd), A1(CGoldA, 0.9f * Kd), 20.f, 2.f, 1.f, 0.35f); }
 						}
 						++NTn[0];
 					}
@@ -1475,8 +1484,15 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (!Sh.bOwn) { Shards(Sh.Pos + Sh.Dir * 120.f, 3, 520.f, 0.14f, 0.35f, Cs7); }
 		}
 		const float Kg = GEo(Ag / 0.05f), Ko = 1.f - GEi((Ag - 0.05f) / 0.11f);
-		const float Ln = (1.4f + 2.2f * Kg), Rd = (0.45f + 0.55f * Kg) * (Sh.bOwn ? 0.7f : 1.f);
-		X2Draw(GK(&TnShots, uint32(i) * 2u), TEXT("Cone"), TEXT("Column_N"), FTransform(FaceZ(-Sh.Dir), Sh.Pos + Sh.Dir * (Ln * 100.f + 30.f), FVector(Rd, Rd, Ln)), Cs7, 3.f, 6.f, (Sh.bOwn ? 0.45f : 0.9f) * Ko, 1.f);
+			// 下見: 炎の材を円錐に貼ると横から「薄い四角い膜」に写った = 扇に開く結晶の棘 7 本（鋭く出て 0.14 秒で縮む）
+	const FRotator Rd7 = Sh.Dir.Rotation();
+	for (int32 k = 0; k < 7; ++k)
+	{
+		const float Fy = (float(k) - 3.f) * 6.5f, Fp = ((k % 2) ? 2.5f : -1.5f);
+		const FRotator Rk(Rd7.Pitch + Fp, Rd7.Yaw + Fy, float(k) * 37.f);
+		const float Lk = (0.7f + 1.9f * Kg) * (1.f - 0.10f * FMath::Abs(float(k) - 3.f)) * (Sh.bOwn ? 0.7f : 1.f) * (0.35f + 0.65f * Ko);
+		X2Draw(GK(&TnShots, uint32(i) * 8u + uint32(k)), (k & 1) ? TEXT("Crystal_0") : TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(Rk, Sh.Pos + Rk.Vector() * (Lk * 50.f + 25.f), FVector(Lk, 0.55f, 0.55f)), FLinearColor(Cs7.R, Cs7.G, Cs7.B, (Sh.bOwn ? 0.6f : 1.f) * Ko));
+	}
 	}
 
 	// ════ スキャンの輪（G4）の足し = 輪が届いた敵に印の点（縦の線 + 小さい輪）: 輪の出た時刻と半径から、届く時刻を出しておく ════
