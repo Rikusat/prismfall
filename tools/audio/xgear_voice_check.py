@@ -1,0 +1,92 @@
+# -*- coding: utf-8 -*-
+"""Ric が用意した声・アナウンスの原本（assets/audio/cc/voice/）の受け入れ + 表（data/audio/cc_voice_manifest.json）。
+   見る物: 形式（48 kHz / 16 bit / mono）・長さ・頭（ピーク dBFS）・頭と尻の無音（−60 dBFS 未満の続き）・頭と尻の標本の大きさ（0 から始まらない = プチの元）・直流・
+           隣どうしの標本の跳び（最大・プチの目安）。
+   py -3 -I -X utf8 tools/audio/xgear_voice_check.py            # 受け入れの表を出す
+   py -3 -I -X utf8 tools/audio/xgear_voice_check.py --write    # 表（sha256・長さ・頭）を書く
+   py -3 -I -X utf8 tools/audio/xgear_voice_check.py --mix <撃破の音.wav>   # 撃破の音と同時に鳴らした時の頭と大きさ（重ねの確かめ）"""
+import array, hashlib, json, math, os, sys, wave
+sys.stdout.reconfigure(encoding="utf-8")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DIR = os.path.join(REPO, "assets", "audio", "cc", "voice")
+MAN = os.path.join(REPO, "data", "audio", "cc_voice_manifest.json")
+# 役（0 = 朝と昼 / 1 = 夕焼け / 2 = 夜）= Ric 2026-12-08 の追記
+WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "朝と昼（試合の 0:00〜3:00）"), ("XGEAR_kill_FrameDown_v2_TC_R1", 1, "夕焼け（3:00〜5:00）"), ("XGEAR_kill_FrameDown_v2_TA_R1", 2, "夜（5:00〜・終盤）")]
+
+def db(x):
+    return 20.0 * math.log10(x) if x > 0 else -120.0
+
+def read(path):
+    with wave.open(path, "rb") as w:
+        ch, sw, sr, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+        raw = w.readframes(n)
+    if sw != 2:
+        return ch, sw, sr, n, None
+    a = array.array("h"); a.frombytes(raw)
+    if ch > 1: a = a[::ch]
+    return ch, sw, sr, n, [x / 32768.0 for x in a]
+
+def measure(path):
+    ch, sw, sr, n, s = read(path)
+    r = {"ch": ch, "bits": sw * 8, "sr": sr, "ms": round(1000.0 * n / sr, 1)}
+    if s is None:
+        return r
+    pk = max(abs(x) for x in s)
+    th = 10 ** (-60 / 20.0)
+    lead = next((i for i, x in enumerate(s) if abs(x) >= th), len(s))
+    tail = next((i for i, x in enumerate(reversed(s)) if abs(x) >= th), len(s))
+    jump = max(abs(s[i] - s[i - 1]) for i in range(1, len(s)))
+    ji = max(range(1, len(s)), key=lambda i: abs(s[i] - s[i - 1]))
+    rms = math.sqrt(sum(x * x for x in s) / len(s))
+    r.update({"peak_db": round(db(pk), 2), "rms_db": round(db(rms), 2), "lead_silence_ms": round(1000.0 * lead / sr, 1), "tail_silence_ms": round(1000.0 * tail / sr, 1),
+              "first_db": round(db(abs(s[0])), 1), "last_db": round(db(abs(s[-1])), 1), "dc": round(sum(s) / len(s), 5),
+              "max_jump": round(jump, 3), "max_jump_ms": round(1000.0 * ji / sr, 1)})
+    return r
+
+def main():
+    rows = []
+    for name, slot, when in WANT:
+        p = os.path.join(DIR, name + ".wav")
+        if not os.path.isfile(p):
+            print("🔴 無い: assets/audio/cc/voice/%s.wav（%s）" % (name, when)); rows.append({"name": name, "slot": slot, "when": when, "file": name + ".wav", "sha256": None}); continue
+        m = measure(p)
+        sha = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        ok_fmt = m["sr"] == 48000 and m["bits"] == 16 and m["ch"] == 1
+        ok_len = 700.0 <= m["ms"] <= 770.0
+        ok_pk = m.get("peak_db", 0) <= -3.0
+        ok_edge = m.get("first_db", 0) <= -50 and m.get("last_db", 0) <= -50
+        print("%s %s ｜ %d Hz / %d bit / %d ch %s ｜ 長さ %.1f ms %s ｜ 頭 %.2f dBFS %s・RMS %.1f dB ｜ 頭の無音 %.1f ms・尻の無音 %.1f ms ｜ 最初の標本 %.1f dB・最後の標本 %.1f dB %s ｜ 直流 %.5f ｜ 隣の標本の跳びの最大 %.3f（%.1f ms の所）｜ %d バイト" % (
+            "✅" if (ok_fmt and ok_len and ok_pk and ok_edge) else "⚠", name, m["sr"], m["bits"], m["ch"], "✅" if ok_fmt else "🔴", m["ms"], "✅" if ok_len else "⚠（0.70〜0.77 秒の外）",
+            m.get("peak_db", 0), "✅" if ok_pk else "⚠（−3 dBFS より大きい）", m.get("rms_db", 0), m.get("lead_silence_ms", 0), m.get("tail_silence_ms", 0),
+            m.get("first_db", 0), m.get("last_db", 0), "✅" if ok_edge else "⚠（0 から始まらない / 終わらない = プチの元）", m.get("dc", 0), m.get("max_jump", 0), m.get("max_jump_ms", 0), os.path.getsize(p)))
+        rows.append(dict({"name": name, "slot": slot, "when": when, "file": name + ".wav", "sha256": sha, "bytes": os.path.getsize(p)}, **m))
+    if "--mix" in sys.argv:
+        kp = sys.argv[sys.argv.index("--mix") + 1]
+        _, _, ksr, _, k = read(kp)
+        gains = [1.0, 0.71, 0.5]
+        for name, slot, when in WANT:
+            p = os.path.join(DIR, name + ".wav")
+            if not os.path.isfile(p): continue
+            _, _, sr, _, v = read(p)
+            kk = k
+            if sr != ksr:   # 直線の補間で声の標本化へ合わせる（頭の目安には足りる）
+                n2 = int(len(k) * sr / ksr); kk = []
+                for i in range(n2):
+                    x = i * ksr / sr; j = int(x); f = x - j
+                    kk.append(k[j] * (1 - f) + (k[j + 1] if j + 1 < len(k) else 0.0) * f)
+            out = []
+            for g in gains:
+                n = max(len(v), len(kk))
+                mix = [(v[i] if i < len(v) else 0.0) + g * (kk[i] if i < len(kk) else 0.0) for i in range(n)]
+                w = int(0.2 * sr); e_v = sum(x * x for x in v[:w]); e_k = sum((g * x) ** 2 for x in kk[:w])
+                out.append("撃破の音 × %.2f → 重ねた頭 %.2f dBFS・最初の 0.2 秒の力 声 ÷ 撃破の音 = %+.1f dB" % (g, db(max(abs(x) for x in mix)), 10 * math.log10(e_v / e_k) if e_k > 0 and e_v > 0 else 0.0))
+            kpk = db(max(abs(x) for x in k)); krms = db(math.sqrt(sum(x * x for x in k) / len(k)))
+            print("  重ね %s + %s（撃破の音だけ = 頭 %.2f dBFS・RMS %.1f dB・%.0f ms）: %s" % (name[-8:], os.path.basename(kp), kpk, krms, 1000.0 * len(k) / ksr, " / ".join(out)))
+    if "--write" in sys.argv:
+        doc = {"what": "Ric が用意した声・アナウンスの原本（撃破のボイスアナウンス・docs/78 §5z-18・Ric 2026-12-08）",
+               "source": "ElevenLabs（有料のプラン = 商用に使える）で作った声 + 確定音・軽い加工（Ric）", "voice": "XGEAR AURA-01 Robotic", "made": "2026-12-08", "placed": "2026-12-08 15:37（Ric）",
+               "dir": "assets/audio/cc/voice", "ue_dir": "/Game/XGear/Audio/Voice", "sounds": rows}
+        json.dump(doc, open(MAN, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=1)
+        print("書いた:", os.path.relpath(MAN, REPO))
+
+main()
