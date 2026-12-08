@@ -787,7 +787,7 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 	const FRotator Bd(D->DecoyAimPitch, D->DecoyAimYaw, 0.f);
 	const FVector Od = D->MuzzleWorld(Bd.Vector());
 	if (D->MuzzleBlocked(Od)) { return; }
-	const float K = D->bDecoyUlt ? XGearCCCfg::AltP(TEXT("CloneUltShotK"), Tune::CloneUltShotK) : XGearCCCfg::AltP(TEXT("CloneShotK"), Alt::CloneShotK);
+	const float K = XGearCCCfg::CloneShotKOf(RTune, D->bDecoyUlt);   // 🔴 tune2
 	D->LastFireT = Now();
 	for (int32 i = 0; i < W.Count; ++i)
 	{
@@ -1258,7 +1258,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	const TCHAR* Why = nullptr;
 	if (!bV2 && (P->Move->bDropping || P->Move->bFlying)) { Why = TEXT("落下中・飛行中"); }
 	else if (!bV2 && P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
-	else if (bV2 && bTestPanelReject) { Why = TEXT("台本の口"); }
+	else if (bV2 && (bTestPanelReject || XGearCCCfg::RigPanelReject())) { Why = TEXT("台本の口"); }
 	else if (bV2 && XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { Why = TEXT("落とし口の上"); }
 	else if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { Why = TEXT("可動橋・橋の倒れる先"); }
 	else
@@ -2043,6 +2043,23 @@ void UXGearCCRules::TickSkills(float Dt)
 				Nm[t] = Ts->Marks.Num();
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 9: 両チームの器に印を付けた（A の器の印 %d・B の器の印 %d）"), MatchT(), Nm[0], Nm[1]);
+		}
+	}
+	// ---- 試しの口（tune2・xgear.CCRigPlaceHatch）: N 秒ごと（+ 0.30 秒）に、人の機体を落とし口 0 の上へ置く = 「置けない所で Q」の手元の合図の証人 ----
+	if (XGearCCCfg::RigPlaceHatchSec() > 0.f && InPlay() && XGearCCExt::NumHatches() > 0 && GS->Elapsed() >= 0.30f)
+	{
+		static int32 RigHatchPh = -1;
+		const int32 CycH = FMath::FloorToInt((GS->Elapsed() - 0.30f) / XGearCCCfg::RigPlaceHatchSec());
+		FVector2D Hc = FVector2D::ZeroVector; float HzT = 0.f, HzF = 0.f, HSz = 0.f;
+		if (CycH != RigHatchPh && XGearCCExt::GetHatch(0, Hc, HzT, HzF, HSz))
+		{
+			RigHatchPh = CycH;
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				if (!It->IsPlayerControlled() || It->bDead || !It->Move || It->MaxHP <= 0.f) { continue; }
+				It->PlaceAt(Hc, 0.f);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 試しの口: %s を落とし口 %s の上へ置いた（盤面 %.1f, %.1f・xgear.CCRigPlaceHatch）"), MatchT(), *It->GetName(), *XGearCCExt::HatchName(0), Hc.X, Hc.Y);
+			}
 		}
 	}
 	// ---- 試し（台本 12 = 形 A の飛行・空洞の上）: 30 秒ごとに、人の機体を周回の道の 1 点へ道の横向きに置く（手元は xgear.CCNetAutoSkill 4）----

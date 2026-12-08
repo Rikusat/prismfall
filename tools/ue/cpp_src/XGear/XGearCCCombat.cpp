@@ -64,7 +64,7 @@ void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const 
 	FHitResult H;
 	const FVector End = Origin + Base.Vector() * (W.RangeM * 100.f);
 	const FVector AimPt = GetWorld()->LineTraceSingleByObjectType(H, Origin, End, Obj, Q) ? FVector(H.ImpactPoint) : End;
-	const float K = XGearCCCfg::AltP(TEXT("CloneShotK"), Alt::CloneShotK);
+	const float K = XGearCCCfg::CloneShotKOf(RTune, false);   // 🔴 tune2
 	for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList)
 	{
 		AXGearCCPawn* D = Dw.Get();
@@ -85,7 +85,7 @@ void UXGearCCRules::FireDecoyShots(AXGearCCPawn* P, const FRotator& Base, const 
 			Pr.Pos = Od;
 			Pr.Dir = PelletDir(W, i, Bd);
 			Pr.Dir0 = Pr.Dir;
-			Pr.DmgK = ((RTune & 16) != 0 && D->bDecoyUlt) ? XGearCCCfg::AltP(TEXT("CloneUltShotK"), Tune::CloneUltShotK) : K;   // 🔴 docs/78 §5z-15: 奥の手の分身 × 0.6
+			Pr.DmgK = ((RTune & 16) != 0 && D->bDecoyUlt) ? XGearCCCfg::CloneShotKOf(RTune, true) : K;   // 🔴 docs/78 §5z-15: 奥の手の分身 × 0.6
 			Pr.bNoRewind = true;
 			Projs.Add(Pr);
 			++CloneShots;

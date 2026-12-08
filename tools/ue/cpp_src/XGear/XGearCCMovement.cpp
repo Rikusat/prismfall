@@ -1196,6 +1196,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		Cz.GapAckCm = FMath::Min(Cz.GapAckCm, float(FVector2D::Distance(FVector2D(S.Pos.X, S.Pos.Y), OtherCm[i])) - CzSum);
 	}
 	const int32 CzPush0 = PushSteps;
+	const int64 CzWave0 = WavePushSteps;   // 🔴 tune2
 	const FCCInput Keep = MakeInput();
 	TArray<FCCSaved> Rest;
 	for (int32 i = Idx + 1; i < History.Num(); ++i) { Rest.Add(History[i]); }
@@ -1237,6 +1238,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	if (OutShiftCm > 30.f) { ++NetCorrBig; }
 	// 🔴 p229: 札を決める（上が勝つ）。重なった証拠は Ev に全部残す
 	Cz.PushReplay = PushSteps - CzPush0; Cz.Replayed = Rest.Num(); Cz.ShiftCm = OutShiftCm;
+	Cz.WavePush = int32(WavePushSteps - CzWave0);
 	const bool bCzNear = Cz.GapNowCm < CzGapCm || Cz.GapAckCm < CzGapCm;
 	const bool bCzContact = Cz.PushPre > 0 || Cz.PushPost > 0 || Cz.PushReplay > 0 || bCzNear;
 	const bool bCzExt = Cz.ExtMine > 0.f || Cz.ExtSrv > 0.f;

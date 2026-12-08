@@ -2525,7 +2525,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickCombat(Dt);
 	RigCapTick(Dt);   // p253r
 	#if !UE_BUILD_SHIPPING
-	if (GXGearCCRigKillHumanAt > 0.f && !GXGearCCRigKillHumanDone && MatchT() >= GXGearCCRigKillHumanAt)
+	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
 	{
 		GXGearCCRigKillHumanDone = true;
 		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を倒す（xgear.CCRigKillHumanAt）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }

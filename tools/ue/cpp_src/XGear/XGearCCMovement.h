@@ -399,6 +399,7 @@ public:
 		float ErrZCm = 0.f;                     // 高さの差（控え − 正解）
 		uint32 PrevSeq = 0;                     // 前に合った番号
 		float ClockS = 0.f;                     // 予測の時計（CliDiagClock）
+		int32 WavePush = 0;                     // 🔴 tune2: 踏み直しの中で進む壁に押し出された刻み（相手か味方の壁が届いた = サーバーが決めた動き）
 	};
 	FCCCorrCause LastCause;              // 最後の戻しの札と証拠（機体が [CC-NETCAUSE] に出す）
 	int64 NetCauseN[5] = { 0, 0, 0, 0, 0 };              // 札ごとの回数（和 = NetCorr）

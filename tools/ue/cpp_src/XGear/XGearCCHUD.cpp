@@ -1449,15 +1449,40 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
+				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（450 ms 後）を見て、置けなければ合図
+				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0)
+				{
+					PanChkStage = 1; PanChkAt = Now + 0.06f; PanChkAt2 = Now + 0.45f; PanChkStarts = HudPrevPanStarts; PanChkUse = UseNow[0]; ++PanQPress;
+				}
 			}
 			bSndPrevKey[k] = Keys[k];
 			if (SndDenyAt[k] > 0.f && Now >= SndDenyAt[k])
 			{
 				const bool bUsed = (UseNow[k] != SndDenyUse[k]) || (k == 0 && Me->RoleIdx == 0 && DashNow > 0.f);
-				if (!bUsed) { Play(EId::UiDeny, 1.f, nullptr, FOld::None()); }
+				if (!bUsed) { Play(EId::UiDeny, 1.f, nullptr, FOld::None()); if (XGearCCCfg::HudDenyFx() >= 2) { DenyFxAt[k] = Now; } }
 				SndDenyAt[k] = -1.f;
 			}
 		}
+		// 🔴 tune2: 置けない Q の合図（1 回の押しに 1 回）。音 = 今ある「使えない」の音（自機から）・見え = スキルの枠の揺れ（HUDLook）
+		if (PanChkStage != 0)
+		{
+			auto PanCue = [&](bool bLocal)
+			{
+				Play(EId::UiDeny, 1.f, nullptr, FOld::None());
+				DenyFxAt[0] = Now;
+				if (bLocal) { ++PanDenyLocal; } else { ++PanDenySrv; }
+				PanChkStage = 0;
+				if (PanCueLogged < 60) { ++PanCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 置けない Q の合図（%s）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d"), bLocal ? TEXT("手元の運動が受けなかった = 落とし口の上・橋の倒れる先・宙") : TEXT("サーバーの規則が退けた"), PanQPress, PanDenyLocal, PanDenySrv, PanOk); }
+			};
+			if (UseNow[0] != PanChkUse)
+			{
+				++PanOk; PanChkStage = 0;
+				if (PanCueLogged < 60) { ++PanCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] Q の加速パネル: 置けた（合図なし）｜ 累計: 押した %d・合図 手元 %d・サーバー %d・置けた %d"), PanQPress, PanDenyLocal, PanDenySrv, PanOk); }
+			}
+			else if (PanChkStage == 1 && Now >= PanChkAt) { if (Me->Move->PanStarts == PanChkStarts) { PanCue(true); } else { PanChkStage = 2; } }
+			else if (PanChkStage == 2 && Now >= PanChkAt2) { PanCue(false); }
+		}
+		HudPrevPanStarts = Me->Move->PanStarts;
 	}
 	// ブースト（持ち主だけの計器が減り始めた）
 	const float Bm = Me->Move ? Me->Move->BoostMeter : Me->NetOwn.BoostMeter;   // 🔴 監査 段 6 C-2: 手元の運動（NetOwn は親 = Standalone では書かれない）

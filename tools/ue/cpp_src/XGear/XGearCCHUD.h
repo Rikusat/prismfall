@@ -134,6 +134,12 @@ private:
 	bool bSndPrevKey[3] = { false, false, false };
 	float SndDenyAt[3] = { -1.f, -1.f, -1.f };
 	int32 SndDenyUse[3] = { 0, 0, 0 };
+	// 🔴 tune2（docs/78 §5z-19）: 置けない所で Q（サポートの加速パネル）を押した時の合図。手元だけ・1 回の押しに 1 回
+	float DenyFxAt[3] = { -10.f, -10.f, -10.f };   // スキルの枠の揺れの始まり（世界の時計）
+	int32 PanChkStage = 0;                          // 0 = 無し / 1 = 手元の運動が受けたかを待つ / 2 = サーバーが置いたかを待つ
+	float PanChkAt = -1.f, PanChkAt2 = -1.f;
+	int32 PanChkStarts = 0, PanChkUse = 0, HudPrevPanStarts = 0;
+	int32 PanQPress = 0, PanDenyLocal = 0, PanDenySrv = 0, PanOk = 0, PanCueLogged = 0;   // 証人
 	int32 SndPrevHover = 0;
 	float SndMirageT = -9.f;
 };

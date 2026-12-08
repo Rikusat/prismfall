@@ -516,9 +516,9 @@ static int32 GXGearCCTune = 255;   /* 🔴 docs/78 §5z-17: 128 = 実走の判�
 static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTune,
 	TEXT("CC docs/78 §5z-15: 機体とスキルの調整（サーバー・ビットの和）。1 = ディフェンダーの主射撃を重散弾に / 2 = アサルトの主射撃の威力 35 → 32 / 4 = オペレーターの低空飛行と着地の直し / 8 = オペレーターの奥の手 = 衛星攻撃 / 16 = ジャマーの分身（真似る・自律で撃つ）と奥の手の間の主射撃の止め / 32 = サポートの鍵の付け替えと加速パネル / 64 = bot が新しい仕組みを使う。0 = 前の仕様"));
 // 🔴 docs/78 §5z-17: 実走の判定の直しの中の切り分け（サーバーだけ・xgear.CCTune のビット 128 が入の時だけ効く）。1 = 衛星攻撃 v2 / 2 = 巡回する分身
-static int32 GXGearCCTuneB = 3;
+static int32 GXGearCCTuneB = 7;   /* 🔴 tune2: 4 = ジャマーの分身の撃つ量 + 0.15（3 = tune1 の最後の形）*/
 static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCTuneB,
-	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身。既定 3"), ECVF_Cheat);
+	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身 / 4 = ジャマーの分身の撃つ量 + 0.15（tune2）。既定 7"), ECVF_Cheat);
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
@@ -529,6 +529,13 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
+// 🔴 tune2: 分身の弾の倍率（本物 × これ）。ビットが切 = 前の式と同じ値（+ 0 = 同じ種の一致を崩さない）。数の上書き = xgear.CC5tP CloneShotK= / CloneUltShotK=
+float CloneShotKOf(int32 TuneBits, bool bUlt)
+{
+	const float Up = ((TuneBits & 128) != 0 && (GXGearCCTuneB & 4) != 0) ? XGearCC::Tune::CloneShotUp : 0.f;
+	if (Up <= 0.f) { return bUlt ? AltP(TEXT("CloneUltShotK"), XGearCC::Tune::CloneUltShotK) : AltP(TEXT("CloneShotK"), XGearCC::Alt::CloneShotK); }
+	return bUlt ? AltP(TEXT("CloneUltShotK"), XGearCC::Tune::CloneUltShotK + Up) : AltP(TEXT("CloneShotK"), XGearCC::Alt::CloneShotK + Up);
+}
 float AltP(const TCHAR* Key, float Def)
 {
 	if (GAltPSrc != GXGearCC5tP)
@@ -608,6 +615,21 @@ static int32 GXGearCCNetWarmFrames = 20;
 static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFrames"), GXGearCCNetWarmFrames,
 	TEXT("CC net (tune2): the owning client starts predicting only after this many consecutive frames <= 50 ms (default 20 / 0 = previous = no wait; capped at 5 s)"));
 int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
+// 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
+static int32 GXGearCCHudDenyFx = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
+int32 HudDenyFx() { return GXGearCCHudDenyFx; }
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCRigPanelReject = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue)"), ECVF_Cheat);
+bool RigPanelReject() { return GXGearCCRigPanelReject != 0; }
+static float GXGearCCRigPlaceHatch = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
+float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
+#else
+bool RigPanelReject() { return false; }
+float RigPlaceHatchSec() { return 0.f; }
+#endif
 #if !UE_BUILD_SHIPPING
 // 試しの口（tune2・引き戻しの候補を切る）: サーバーが速さの倍率（遅い区画・自己修復の加速・奥の手の加速）を機体に配らない
 static int32 GXGearCCRigSpeedK1 = 0;

@@ -14,23 +14,24 @@
   切替他   = 札 切り替え の残り
   欠け     = 札 入力の欠け
   接触     = 札 接触 / 外力
+  壁       = 札 その他 で、踏み直しの中で進む壁に押し出された刻みが在る（wave= > 0・ビルド C から）
   止まり   = 札 その他 で、直前 HITCH_S 秒の内に 50 ms を越えたフレームが在る か 作らなかった入力が在る
   札なし   = 札 その他 の残り（証拠なし）
 頭 = 予測の時計 clk が HEAD_S 秒の内。
 """
 import io, os, re, sys
 
-HITCH_S = 1.5
+HITCH_S = 6.0   # 陽性対照（fa_h1 = わざと 150 ms 止める × 4）で、止めた後の小さい戻しが 5.67 秒後まで続いた（列の溜めが戻るまで = 台帳 C-352 の「1 窓 5 秒」）= 6 秒
 HEAD_S = 10.0
 NUM = r"(-?\d+(?:\.\d+)?)"
 RE_ROW = re.compile(r"\[CC-NETCAUSE\] 戻し t=" + NUM + r" 機体=(\S+) seq=(\d+) cm=" + NUM + r" 札=(\S+) err=" + NUM + r" yaw=" + NUM
-                    + r" rep=(\d+) sw=(\d+) .*? v=" + NUM + r" replay=(\d+) ev=(\d+)(?: hitch=" + NUM + "/" + NUM + r" drop=(-?\d+) spd=" + NUM + "/" + NUM + r" dz=" + NUM + r" prev=(\d+) clk=" + NUM + ")?")
+                    + r" rep=(\d+) sw=(\d+) .*? v=" + NUM + r" replay=(\d+) ev=(\d+)(?: hitch=" + NUM + "/" + NUM + r" drop=(-?\d+) spd=" + NUM + "/" + NUM + r" dz=" + NUM + r" prev=(\d+) clk=" + NUM + r"(?: wave=(\d+))?)?")
 RE_HITCH = re.compile(r"\[CC-NETQ\] 自機の長いフレーム (\d+): " + NUM + r" ms ｜ 予測の時計 " + NUM)
 RE_OWN = re.compile(r"\[CC-NET\] 自機 (\S+) ｜ .*?戻し (\d+) 回（")
 RE_DROP = re.compile(r"作らなかった入力 (\d+)")
 RE_FIRST = re.compile(r"最初の入力が届いた = 番号 (\d+) ｜ その時: 最後に使った番号 (\d+)")
 RE_LATE = re.compile(r"\[CC-NET\] サーバー .*?遅れて届いて捨てた (\d+)")
-KINDS = ["出だし", "決着", "速さ", "切替他", "欠け", "接触", "止まり", "札なし"]
+KINDS = ["出だし", "決着", "速さ", "切替他", "欠け", "接触", "壁", "止まり", "札なし"]
 
 
 def kind_of(r):
@@ -48,6 +49,8 @@ def kind_of(r):
         return "欠け"
     if r["tag"] in ("接触", "外力"):
         return "接触"
+    if r.get("wave", 0) > 0:
+        return "壁"
     if r["has_ext"] and (r["hitch_age"] <= HITCH_S or r["drop"] > 0):
         return "止まり"
     return "札なし"
@@ -66,7 +69,7 @@ def read_run(d):
             r = {"t": float(g[0]), "seq": int(g[2]), "cm": float(g[3]), "tag": g[4], "err": float(g[5]), "rep": int(g[7]), "sw": int(g[8]), "v": float(g[9]),
                  "has_ext": g[12] is not None}
             if r["has_ext"]:
-                r.update({"hitch_ms": float(g[12]), "hitch_age": float(g[13]), "drop": int(g[14]), "spd_m": float(g[15]), "spd_s": float(g[16]), "dz": float(g[17]), "prev": int(g[18]), "clk": float(g[19])})
+                r.update({"hitch_ms": float(g[12]), "hitch_age": float(g[13]), "drop": int(g[14]), "spd_m": float(g[15]), "spd_s": float(g[16]), "dz": float(g[17]), "prev": int(g[18]), "clk": float(g[19]), "wave": int(g[20]) if g[20] is not None else 0})
             else:
                 r.update({"hitch_ms": 0.0, "hitch_age": 99.0, "drop": 0, "spd_m": 1.0, "spd_s": 1.0, "dz": 0.0, "prev": -1, "clk": -1.0})
             r["kind"] = kind_of(r)
@@ -152,7 +155,10 @@ def selftest():
              ((300, 6.0, "その他", 0, 0, 20.0, 62, 0.40, 0, 280, 50.0), "止まり"),
              ((300, 6.0, "その他", 0, 0, 20.0, 62, 9.0, 3, 280, 50.0), "止まり"),
              ((300, 6.0, "その他", 0, 0, 20.0, 62, 9.0, 0, 280, 50.0), "札なし")]
-    bad = 0
+    wv = RE_ROW.search((base % (300, 700.0, "その他", 0, 0, 3.0, 0, 99, 0, 280, 50.0)) + " wave=5")
+    okw = wv is not None and wv.group(21) == "5" and kind_of({"seq": 300, "tag": "その他", "sw": 0, "v": 3.0, "has_ext": True, "hitch_age": 99.0, "drop": 0, "prev": 280, "wave": 5}) == "壁"
+    print("%s 進む壁の証拠つきの行 → 壁" % ("✅" if okw else "🔴"))
+    bad = 0 if okw else 1
     for args, want in cases:
         m = RE_ROW.search(base % args)
         g = m.groups()
