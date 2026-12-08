@@ -1694,6 +1694,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 1)
 		{
 			S->SetDrive(1.f, 0.f, false);
+			if (PressQ >= 0.f && T >= PressQ) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 🔴 tune3: 新しい形の山は踏んだ刻み = 押した時から数える
 			if (T >= 4.9f)
 			{
 				++TestStep;

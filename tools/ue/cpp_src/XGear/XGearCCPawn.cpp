@@ -2506,7 +2506,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s ｜ この窓: いちばん長いフレーム %.1f ms・50 ms を越えたフレーム %d ｜ 累計: 1 フレームの上限（12 刻み）を越えて作らなかった入力 %lld・わざと止めた %d 回"),
 			       *GetName(), Move->CliFrameMaxMs, Move->CliFrameOver50, Move->NetStepCapped, Move->CliHitchDone);
-						UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 自機 %s の加速パネル（累計・踏み直しの刻みも数える）: 踏んだ %d 回・加速していた刻み %d・踏んだ瞬間に速さを上げた %d 回 ｜ 形 %d（1 = 踏んだ瞬間が最大）・長さ %.2f 秒"),
+						UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 自機 %s の加速パネル（累計・踏み直しの刻みも数える）: 踏んだ %d 回・加速していた刻み %lld・踏んだ瞬間に速さを上げた %d 回 ｜ 形 %d（1 = 踏んだ瞬間が最大）・長さ %.2f 秒"),
 						       *GetName(), Move->PanEnters, Move->PanSteps, Move->PanSnaps, Move->bPanShort ? 1 : 0, Move->PanSecIn);
 			Move->ResetNetQWindow();
 			Move->NetCorrWinMaxCm = 0.f;

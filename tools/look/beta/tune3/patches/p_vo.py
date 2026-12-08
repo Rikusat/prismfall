@@ -136,12 +136,17 @@ s = tp.ins_before(s, "for (int32 k = 0; k < NVo; ++k) { Pl += FString::Printf(TE
     "UE_LOG(LogTemp, Warning, TEXT(\"[CC-VOICE] %s: 連続キル（口 xgear.CCVoKillChain %d・%.1f 秒の内・響きの段 %d・大きさのそろえ %d）数えた 1 キル %d・2 キル %d・3 キル %d・4 キルから %d ｜ 鳴っている撃破の声を切った %d・倒されて 1 へ戻した %d ｜ 今 %d\"),",
     "       Why, GXGearCCVoKillChain, GXGearCCVoKillChainSec, GXGearCCVoKillEcho, GXGearCCVoKillLevel, GVoChainHist[0], GVoChainHist[1], GVoChainHist[2], GVoChainHist[3], GVoCut, GVoChainDeath, GVoChainN);",
 ])
-# ---- 試しの口（Tick から）: 連続キルの声を順に / 響きの段を順に ----
+# ---- 試しの口（Tick から呼ぶ・定義は声の所 = 声の変数は Tick より下に在る）: 連続キルの声を順に / 響きの段を順に ----
+s = tp.rep(s, "namespace { void TickVoice(UWorld* W, UXGearCCSfxSynth* S); }", "namespace { void TickVoice(UWorld* W, UXGearCCSfxSynth* S); void TickVoKillTest(); }")
 s = tp.rep(s, "\tTickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち・山びこ\n",
     "\tTickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち・山びこ\n"
-    "\tif (GXGearCCVoKillTest != 0)\n"
+    "\tTickVoKillTest();   // 🔴 docs/78 §5z-22 の試し（xgear.CCVoKillTest）\n")
+s = tp.rep(s, "\t\tif (VoIsKill(Idx)) { GVoKillLast = Now; }\n\t\tVoPlayNow(W, S, Idx);\n\t}\n",
+    "\t\tif (VoIsKill(Idx)) { GVoKillLast = Now; }\n\t\tVoPlayNow(W, S, Idx);\n\t}\n"
+    "\t/** 🔴 docs/78 §5z-22 の試し（確認部屋で Ric が聴く）: 1 = 連続キルの声を順に / 2 = 1 キルの声を響きの段 0 → 3 で。頼む道は本物（Announce）と同じ */\n"
+    "\tvoid TickVoKillTest()\n"
     "\t{\n"
-    "\t\t// 🔴 docs/78 §5z-22 の試し（確認部屋で Ric が聴く）: 1 = 連続キルの声を順に / 2 = 1 キルの声を響きの段 0 → 3 で。頼む道は本物（Announce）と同じ\n"
+    "\t\tif (GXGearCCVoKillTest == 0) { GVoKtT0 = -1.0; return; }\n"
     "\t\tconst double NowK = FPlatformTime::Seconds();\n"
     "\t\tif (GVoKtT0 < 0.0) { GVoKtT0 = NowK + 1.0; GVoKtStep = 0; GVoChainN = 0; GVoKtEcho0 = GXGearCCVoKillEcho; }\n"
     "\t\tconst int32 Nk = (GXGearCCVoKillTest == 2) ? 4 : 5;\n"
@@ -151,7 +156,7 @@ s = tp.rep(s, "\tTickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち�
     "\t\t\tif (GXGearCCVoKillTest == 2) { GXGearCCVoKillEcho = St; GVoChainN = 0; }\n"
     "\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"[CC-VOICE] 連続キルの試し %d（%s）: %d 回目 = %s ｜ 始めから %.2f 秒\"), GXGearCCVoKillTest, GXGearCCVoKillTest == 2 ? TEXT(\"響きの段\") : TEXT(\"声を順に\"), St + 1,\n"
     "\t\t\t       GXGearCCVoKillTest == 2 ? *FString::Printf(TEXT(\"1 キルの声・響きの段 %d\"), St) : *FString::Printf(TEXT(\"%d キル目\"), St + 1), NowK - (GVoKtT0 - 1.0));\n"
-    "\t\t\tAnnounce(EVo::Kill);\n"
+    "\t\t\tXGearCCSound::Announce(XGearCCSound::EVo::Kill);\n"
     "\t\t}\n"
     "\t\telse if (GVoKtStep >= Nk && NowK >= GVoKtT0 + 2.5 * double(Nk))\n"
     "\t\t{\n"
@@ -159,8 +164,7 @@ s = tp.rep(s, "\tTickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち�
     "\t\t\tGXGearCCVoKillTest = 0; GVoKtT0 = -1.0; GVoChainN = 0;\n"
     "\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"[CC-VOICE] 連続キルの試し: 済んだ（口を 0 に戻した・響きの段 %d）\"), GXGearCCVoKillEcho);\n"
     "\t\t}\n"
-    "\t}\n"
-    "\telse { GVoKtT0 = -1.0; }\n")
+    "\t}\n")
 tp.save(n, s)
 tp.commit()
 print("p_vo OK")

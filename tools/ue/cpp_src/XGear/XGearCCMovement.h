@@ -101,6 +101,11 @@ public:
 	float PanBleedIn = 40.f;           // 頭打ちに付いて行く速さ m/s²
 	bool bPanEnterStep = false;        // この刻みで踏んだ（刻みの中だけの印・状態ではない = 踏み直しでも同じ刻みで立つ）
 	int32 PanSnaps = 0;                // 踏んだ刻みに速さを頭打ちまで上げた回数（証人）
+	// 🔴 監査 tune3_b 破-1: 踏んだ刻みに上げる前の速さと頭打ち（控え）。規則が退けた時に PanRejectUndo が戻す。状態の一覧には入れない = サーバーの規則が同じ回りに読むだけ（手元は読まない・踏み直しで狂っても使われない）
+	float PanUndoVF = 0.f, PanUndoEnv = 0.f;
+	int64 PanUndoStep = -1;            // 控えた時の刻みの数（SimSteps）。-1 = 控えなし
+	int32 PanUndos = 0;                // 戻した回数（証人）
+	void PanRejectUndo();              // 規則（サーバー）が呼ぶ: この押しが上げた速さと頭打ちを、上げる前へ戻す
 	float PanPrevT = 0.f;         // 状態の欄: 最後の「自分で置く」の直前の加速の残り = 規則が退けた時にこの値へ戻す（0 = この押しが加速を始めた = 蹴りも消す）
 	float PanKStep = 1.f;          // 最後の刻みのパネルの倍率（計器）
 	int32 PanStarts = 0;           // 自分で置いた回数（サーバーの規則がこれを見て区画を置く・証人）

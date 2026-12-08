@@ -580,7 +580,7 @@ void Tick(UWorld* W, float Dt)
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Fx2_Tick);
 	if (!W || !XGearCCVfx::On(W)) { return; }
 #if !UE_BUILD_SHIPPING
-	if (GFxABFrames > 0 && FxAFStep < 12)
+	if (GFxABFrames > 0 && FxAFStep < 12 && W->GetNetMode() == NM_Standalone)   // 監査 tune3_b 軽い 3: 時間を止める = 1 人の時だけ（撮る口と同じ扉）
 	{
 		const AXGearCCGameState* GSaf = AXGearCCGameState::Get(W);
 		const double NowR = FPlatformTime::Seconds();

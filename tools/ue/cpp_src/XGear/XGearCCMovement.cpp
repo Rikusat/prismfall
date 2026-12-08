@@ -1360,9 +1360,31 @@ FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, floa
 {
 	const bool bEnter = bPanEnterStep;
 	bPanEnterStep = false;
+	if (bEnter) { PanUndoStep = -1; }
 	if (ThrK <= 0.f || Target <= 0.f || VF <= 0.f) { return; }
-	if (bEnter) { if (VF < Target) { VF = Target; ++PanSnaps; } return; }
+	if (bEnter) { if (VF < Target) { PanUndoVF = VF; PanUndoEnv = EnvMps; PanUndoStep = SimSteps; VF = Target; ++PanSnaps; } return; }   // 🔴 監査 tune3_b 破-1: 上げる前を控える
 	if (VF > Target) { VF = FMath::Max(Target, VF - PanBleedIn * Dt); }
+}
+
+// 🔴 監査 tune3_b 破-1: 規則が退けた Q（押す前の残りが 0 = この押しが加速を始めた）= 踏んだ刻みに上げた速さと頭打ちを、上げる前へ戻す。
+//    前 = 加速の残りと蹴りだけ戻していた → 新しい形では 2 倍の速さが残った（台本 37 ⑥）。控えが古い（24 刻みより前）・無い = 何もしない
+FORCENOINLINE void UXGearCCMovement::PanRejectUndo()
+{
+	const int64 At = PanUndoStep;
+	PanUndoStep = -1;
+	if (!bPanShort || PanPrevT > 0.f || At < 0 || SimSteps - At > 24 || !UpdatedComponent) { return; }
+	const FRotator Rot(0.f, UpdatedComponent->GetComponentRotation().Yaw, 0.f);
+	const FVector Fwd = Rot.Vector(), Right = FRotationMatrix(Rot).GetUnitAxis(EAxis::Y);
+	const float VFn = float(FVector::DotProduct(Velocity, Fwd)) / 100.f, VRn = float(FVector::DotProduct(Velocity, Right)) / 100.f;
+	if (VFn > PanUndoVF)
+	{
+		const double Vz = Velocity.Z;
+		Velocity = (Fwd * PanUndoVF + Right * VRn) * 100.f;
+		Velocity.Z = Vz;
+		FwdSpeedMps = PanUndoVF;
+		++PanUndos;
+	}
+	EnvMps = FMath::Min(EnvMps, FMath::Max(PanUndoEnv, VMaxMps));
 }
 
 FORCENOINLINE float UXGearCCMovement::RoadFactor()
@@ -1586,7 +1608,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			Rate = BrakeAccMps2;                // 逆向きへ入れた・目標より速い = 止める側
 		}
 		VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
-		if (bPanShort && PanT > 0.f) { PanShortApply(VF, Target, T, Dt); }   // 🔴 tune3（docs/78 §5z-20）: 別の関数（前の式の並びを変えない）
+		if (bPanShort && bPanTune && PanT > 0.f) { PanShortApply(VF, Target, T, Dt); }   // 🔴 tune3（docs/78 §5z-20）: 別の関数（前の式の並びを変えない）
 
 		// ---- 横すべり ----
 		VR *= FMath::Exp(-Grip() * Dt);
