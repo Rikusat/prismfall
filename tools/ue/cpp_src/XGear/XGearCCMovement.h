@@ -362,6 +362,14 @@ public:
 	bool bNetWaitAllow = true;                        // p250c: 許しで待つ（設定の表 xgear.CCNetWaitAllow を、サーバーの機体が書く。運動は cvar を読まない = 監査 β P3b B-2）
 	bool bFirstInSeen = false;                        // 最初の入力が届いた（その時の進みを 1 行出す）
 	int32 CliFrameOver50 = 0, CliHitchDone = 0;       // 自機: 50 ms を越えたフレーム（窓）・わざと止めた回数
+	// 🔴 tune2（docs/78 §5z-19・引き戻しの原因）: 診断だけ。運動は読まない・複製しない。時計 = フレームの長さの和（壁の時計は読まない = N-3）
+	double CliDiagClock = 0.0;                        // 自機: 予測を刻んだフレームの長さの和 秒
+	double CliLastHitchAt = -100.0;                   // 自機: 最後に 50 ms を越えたフレームの時刻（CliDiagClock）
+	float CliLastHitchMs = 0.f;                       // 自機: その長さ ms
+	int32 CliHitchLogged = 0;                         // 自機: 長いフレームの行を出した数（上限 80）
+	int64 CliDropAtLastCorr = 0;                      // 自機: 前の戻しの時の「作らなかった入力」の累計
+	bool bNetFirstHold = true;                        // 🔴 tune2 の直し（設定の表 xgear.CCNetFirstHold を、サーバーの機体が書く）: 最初の入力が届くまで番号を進めない・溜めの待ちも始めない
+	int64 NetFirstHold = 0;                           // サーバー: 最初の入力を待って入力なしで踏んだ刻み（証人）
 	float CliFrameMaxMs = 0.f;                        // 自機: いちばん長いフレーム（窓）
 	void ResetNetQWindow() { QwN = QwSum = QwEmpty = QwGuess = QwSkip = QwLate = QwLateSum = 0; QwMin = 9999; QwMax = QwLateMax = QwGuessRunMax = 0; CliFrameOver50 = 0; CliFrameMaxMs = 0.f; }
 	int32 SkipRun = 0, SkipDebt = 0;                  // 続けて待った刻み・待った貸し（追い付ける数）
@@ -385,6 +393,12 @@ public:
 		int32 PushPre = 0, PushPost = 0, PushReplay = 0, Replayed = 0, Others = 0;
 		float ErrCm = 0.f, YawErrDeg = 0.f, ShiftCm = 0.f, ExtMine = 0.f, ExtSrv = 0.f, VelMps = 0.f;
 		float GapNowCm = 99999.f, GapAckCm = 99999.f;   // いちばん近い他機の船体までのすき間 cm（半径の和を引いた値・負 = 重なり・99999 = 相手の一覧が空）
+		float HitchMs = 0.f, HitchAgeS = 99.f;   // 🔴 tune2: 直前の長いフレーム（ms・何秒前か）= 手元の止まりの証拠
+		int32 DropIn = 0;                       // 前の戻しからの「作らなかった入力」
+		float SpdMine = 1.f, SpdSrv = 1.f;      // 速さの倍率（控え / 正解）
+		float ErrZCm = 0.f;                     // 高さの差（控え − 正解）
+		uint32 PrevSeq = 0;                     // 前に合った番号
+		float ClockS = 0.f;                     // 予測の時計（CliDiagClock）
 	};
 	FCCCorrCause LastCause;              // 最後の戻しの札と証拠（機体が [CC-NETCAUSE] に出す）
 	int64 NetCauseN[5] = { 0, 0, 0, 0, 0 };              // 札ごとの回数（和 = NetCorr）

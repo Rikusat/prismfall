@@ -638,7 +638,13 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		// p248（C-352 の計器）: 自機の長いフレーム（12 刻み = 0.1 秒を越えた分の入力は作られない = サーバーから見ると入力が止まる）
 		const float FrMs = DeltaTime * 1000.f;
 		CliFrameMaxMs = FMath::Max(CliFrameMaxMs, FrMs);
-		if (FrMs > 50.f) { ++CliFrameOver50; }
+		CliDiagClock += double(DeltaTime);
+		if (FrMs > 50.f)
+		{
+			++CliFrameOver50;
+			CliLastHitchAt = CliDiagClock; CliLastHitchMs = FrMs;   // 🔴 tune2: 戻しの行に「直前の長いフレーム」を出す
+			if (CliHitchLogged < 80) { ++CliHitchLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機の長いフレーム %d: %.0f ms ｜ 予測の時計 %.2f 秒・入力の番号 %u"), CliHitchLogged, FrMs, float(CliDiagClock), InSeq); }
+		}
 	}
 	const float Total = FMath::Min(DeltaTime, 0.25f);
 	const float Hz = SimHz();
@@ -991,7 +997,8 @@ void UXGearCCMovement::ConsumeServerInput()
 		return;
 	}
 	// 当て推量: 前の入力で踏み、番号も 1 つ進める（その番号が遅れて届いたら捨てる）。上限を越えたら入力なしで踏む（番号は進めない = 持ち主が戻ったら続きから）
-	if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
+	if (bNetFirstHold && AckSeq == 0) { ApplyInput(FCCInput()); }   // 🔴 tune2: 最初の入力の前 = 番号は 0 のまま
+	else if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
 	else { ApplyInput(FCCInput()); }
 	if (RepSince < 255) { ++RepSince; }
 	++NetStarve;
@@ -1012,6 +1019,9 @@ int32 UXGearCCMovement::ServerPlan()
 	const bool bWasExtra = bExtraStep;   // 直前の回が「追い付き」だった = この回は同じ刻みの枠の 2 つ目
 	bExtraStep = false;
 	if (!bWasExtra && ++ClockRegen >= 120) { ClockRegen = 0; if (ClockAllow < 2) { ++ClockAllow; } }
+	// 🔴 tune2（docs/78 §5z-19）: 最初の入力がまだ 1 つも届いていない = 入力なしで踏むだけ。番号を進めない（前 = 当て推量で 30 進めて、最初の 30 個の入力を「遅れ」として捨てた = 出撃の直後に毎回 40〜70 cm 戻した）・
+	//    溜めの待ち（1 秒）も貸しも使わない = 最初の入力が届いてから溜め直す
+	if (bNetFirstHold && AckSeq == 0 && InQueue.Num() == 0) { bGuess = true; ++NetFirstHold; return 1; }
 	if (bRebuffer)
 	{
 		if (InQueue.Num() < CCNetBufTarget && ++RebufferWait < 120) { return 0; }   // 始まり: 溜めの数に届くまで踏まない（上限 1 秒）
@@ -1167,6 +1177,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	FCCCorrCause Cz;
 	Cz.Seq = S.Seq; Cz.Rep = S.Rep; Cz.ErrCm = PosErr; Cz.YawErrDeg = YawErr; Cz.Others = NOthers;
 	Cz.ExtMine = Mine.ExtT; Cz.ExtSrv = S.ExtT; Cz.VelMps = float(S.Vel.Size()) * 0.01f;
+	Cz.HitchMs = CliLastHitchMs; Cz.HitchAgeS = float(CliDiagClock - CliLastHitchAt); Cz.DropIn = int32(NetStepCapped - CliDropAtLastCorr); CliDropAtLastCorr = NetStepCapped;   // 🔴 tune2（診断だけ）
+	Cz.SpdMine = Mine.SpeedK; Cz.SpdSrv = float(S.SpeedPct) / 100.f; Cz.ErrZCm = float(Mine.Pos.Z - S.Pos.Z); Cz.PrevSeq = History[0].Seq; Cz.ClockS = float(CliDiagClock);
 	Cz.Sw = uint8(((MineFlags != (S.Flags & (64 | 4 | 128))) ? 1 : 0)
 		| ((FMath::RoundToInt(Mine.SpeedK * 100.f) != int32(S.SpeedPct)) ? 2 : 0)
 		| ((Mine.bNoBoost != ((S.Flags2 & 1) != 0)) ? 4 : 0)

@@ -139,6 +139,7 @@ public:
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevHigh;
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevRoom;
 	bool bLoadedVoice = false;
+	bool bPreloadDone = false;   // 🔴 tune2: 音の資産を先に読んだ
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

@@ -1966,9 +1966,10 @@ void AXGearCCPawn::OnRep_NetOwn()
 				++Move->NetCauseLogged;
 				const UXGearCCMovement::FCCCorrCause& Cz = Move->LastCause;
 				const AXGearCCGameState* GSc = AXGearCCGameState::Get(GetWorld());
-				UE_LOG(LogTemp, Warning, TEXT("[CC-NETCAUSE] 戻し t=%.2f 機体=%s seq=%u cm=%.1f 札=%s err=%.1f yaw=%.2f rep=%d sw=%d push=%d/%d/%d gap=%.0f/%.0f others=%d ext=%.2f/%.2f v=%.1f replay=%d ev=%d"),
+				UE_LOG(LogTemp, Warning, TEXT("[CC-NETCAUSE] 戻し t=%.2f 機体=%s seq=%u cm=%.1f 札=%s err=%.1f yaw=%.2f rep=%d sw=%d push=%d/%d/%d gap=%.0f/%.0f others=%d ext=%.2f/%.2f v=%.1f replay=%d ev=%d hitch=%.0f/%.2f drop=%d spd=%.2f/%.2f dz=%.1f prev=%u clk=%.2f"),
 				       GSc ? GSc->Elapsed() : 0.f, *GetName(), Cz.Seq, Cz.ShiftCm, (Cz.Cause == 0) ? TEXT("切り替え") : ((Cz.Cause == 1) ? TEXT("入力の欠け") : ((Cz.Cause == 2) ? TEXT("接触") : ((Cz.Cause == 3) ? TEXT("外力") : TEXT("その他")))), Cz.ErrCm, Cz.YawErrDeg, int32(Cz.Rep), int32(Cz.Sw),
-				       Cz.PushPre, Cz.PushPost, Cz.PushReplay, Cz.GapNowCm, Cz.GapAckCm, Cz.Others, Cz.ExtMine, Cz.ExtSrv, Cz.VelMps, Cz.Replayed, int32(Cz.Ev));
+				       Cz.PushPre, Cz.PushPost, Cz.PushReplay, Cz.GapNowCm, Cz.GapAckCm, Cz.Others, Cz.ExtMine, Cz.ExtSrv, Cz.VelMps, Cz.Replayed, int32(Cz.Ev),
+				       Cz.HitchMs, Cz.HitchAgeS, Cz.DropIn, Cz.SpdMine, Cz.SpdSrv, Cz.ErrZCm, Cz.PrevSeq, Cz.ClockS);   // 🔴 tune2: 後ろに足した欄（道具 xgear_corr_cause.py は ev= までを読む）
 			}
 			// 🔴 段 4 波 4: 寄せる上限 3 m → 15 m。相手から押された（突進が触れた 4.8 m・ゲートインパクト 14 m）ときの戻しは 3〜9 m（形 A・遅れ 100 ms）= 一瞬で跳ばず、押されて滑るように見せる
 			VisOffset = (Shift < 1500.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 15 m 超は即座に置く
@@ -2263,7 +2264,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		if (Want == EM::ServerRemote) { Move->ResetNet(); }
 		Move->NetMode = Want;
 	}
-	if (Want == EM::ServerRemote) { Move->bNetWaitAllow = XGearCCCfg::NetWaitAllow(); }   // p250c: 口は設定の表・運動は欄だけ読む
+	if (Want == EM::ServerRemote) { Move->bNetWaitAllow = XGearCCCfg::NetWaitAllow(); Move->bNetFirstHold = XGearCCCfg::NetFirstHold(); }   // p250c: 口は設定の表・運動は欄だけ読む
 	NetAge += Dt;
 	// ---- サーバー: 姿を書く（複製は 30 /s）----
 	if (NM != NM_Client && NM != NM_Standalone)

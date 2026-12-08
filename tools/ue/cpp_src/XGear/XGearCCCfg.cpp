@@ -598,6 +598,19 @@ static int32 GXGearCCNetWaitAllow = 1;
 static FAutoConsoleVariableRef CVarXGearCCNetWaitAllow(TEXT("xgear.CCNetWaitAllow"), GXGearCCNetWaitAllow,
 	TEXT("CC net (C-352): when the input queue is empty and the wait debt is at its cap, wait one step if a slow-clock allowance is left (1 = default / 0 = previous = guess)"), ECVF_Cheat);
 bool NetWaitAllow() { return GXGearCCNetWaitAllow != 0; }
+// 🔴 tune2（docs/78 §5z-19）: 最初の入力が届くまで、サーバーは離れた持ち主の機体の番号を進めない（1 = 既定 / 0 = 前 = 当て推量で 30 進める）
+static int32 GXGearCCNetFirstHold = 1;
+static FAutoConsoleVariableRef CVarXGearCCNetFirstHold(TEXT("xgear.CCNetFirstHold"), GXGearCCNetFirstHold,
+	TEXT("CC net (tune2): before the first input of a remote owner arrives, step with no input and keep the sequence at 0 (1 = default / 0 = previous = guess 30 ahead)"), ECVF_Cheat);
+bool NetFirstHold() { return GXGearCCNetFirstHold != 0; }
+#if !UE_BUILD_SHIPPING
+// 試しの口（tune2・引き戻しの候補を切る）: サーバーが速さの倍率（遅い区画・自己修復の加速・奥の手の加速）を機体に配らない
+static int32 GXGearCCRigSpeedK1 = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigSpeedK1(TEXT("xgear.CCRigSpeedK1"), GXGearCCRigSpeedK1, TEXT("CC test rig (tune2): 1 = server never hands out a speed multiplier (cuts the speed-switch corrections)"), ECVF_Cheat);
+bool RigSpeedK1() { return GXGearCCRigSpeedK1 != 0; }
+#else
+bool RigSpeedK1() { return false; }
+#endif
 static int32 GXGearCCFxShard = 1;
 static FAutoConsoleVariableRef CVarXGearCCFxShard(TEXT("xgear.CCFxShard"), GXGearCCFxShard,
 	TEXT("CC p251（Ric 2026-11-23「破片は薄くして透明感」）: 破片の形。1 = 既定 = 薄い半透明の剥片（SM_CC_VfxShard2 + ShardGlass）/ 0 = 前 = 六角柱の不透明の破片"));

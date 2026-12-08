@@ -48,6 +48,9 @@ namespace { void TickVoice(UWorld* W, UXGearCCSfxSynth* S); }   // 声の順番�
 static FAutoConsoleVariableRef CVarXGearCCSfxEleven(TEXT("xgear.CCSfxEleven"), GXGearCCSfxEleven, TEXT("CC docs/78 §5z-18: 1 = ElevenLabs の効果音 6 本（ショットガン・確定音・衛星攻撃の予告と着弾・加速パネルを置く / 加速）で鳴らす（既定）/ 0 = 前の音"));
 static float GXGearCCSfxElevenGain = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCSfxElevenGain(TEXT("xgear.CCSfxElevenGain"), GXGearCCSfxElevenGain, TEXT("CC docs/78 §5z-18: ElevenLabs の効果音の音量の倍率（音ごとの合わせの上に掛ける・既定 1.0）"));
+// 🔴 tune2（docs/78 §5z-19・引き戻しの原因 = 試合の頭の長いフレーム）: ElevenLabs の効果音と声の資産を、最初に鳴らす時でなく音の最初の回りで先に読む（1 = 既定 / 0 = 前 = 最初に鳴らす時に読む）
+static int32 GXGearCCSfxPreload = 1;
+static FAutoConsoleVariableRef CVarXGearCCSfxPreload(TEXT("xgear.CCSfxPreload"), GXGearCCSfxPreload, TEXT("CC 音: 1 = ElevenLabs の効果音と声の資産を先に読む（既定）/ 0 = 最初に鳴らす時に読む（前）"));
 static int32 GXGearCCSfxSpace = 1;
 static FAutoConsoleVariableRef CVarXGearCCSfxSpace(TEXT("xgear.CCSfxSpace"), GXGearCCSfxSpace, TEXT("CC docs/78 §5z-18（音の空間）: 1 = 音を鳴らす物の位置から（左右に振る・自分の音は自機の位置・耳元はスコープ展開だけ）（既定）/ 0 = 前（位置で左右に振らない・自分の音は耳元）"));
 static float GXGearCCSfxHitFloor = 0.5f;
@@ -1546,6 +1549,7 @@ namespace
 	double GVoKillLast = -100.0, GVoEndT = -100.0, GVoTestT0 = -1.0;
 	int32 GVoTestStep = 0;
 	int32 GVoPlayed[9] = { 0 }, GVoAsked[9] = { 0 }, GVoKillWant[3] = { 0, 0, 0 }, GVoSub = 0, GVoSkipSame = 0, GVoSkipGap = 0, GVoDropWait = 0, GVoNone = 0, GVoOff = 0, GVoEchoPlayed = 0, GVoSendN = 0, GVoQMax = 0;
+	int32 GVoHow[4] = { 0, 0, 0, 0 }, GVoDeadN = 0, GVoHowLogged = 0;   // 🔴 tune2: 声の出どころの証人（高台・自機・カメラの前・耳元）・自機が倒れている間に鳴らした数
 	bool VoHas(const UXGearCCSfxSynth* S, int32 i) { return S && S->Voice.IsValidIndex(i) && S->Voice[i] && !(i < 3 && (GXGearCCVoiceMiss & (1 << i)) != 0); }
 	void LoadVoice(UXGearCCSfxSynth* S)
 	{
@@ -1615,9 +1619,24 @@ namespace
 		const FVector L = XGearCCSound::ListenerPos(W, Mp);
 		const FVector HighPos(0.f, 0.f, L.Z + 4000.f);   // 盤面の中心の上 = 高台
 		UAudioComponent* AC = nullptr;
-		if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHigh) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, HighPos, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); }
-		else if (XGearCCSound::SpaceOn() && S->SpaceAtt && Mp && Mp->GetRootComponent()) { AC = UGameplayStatics::SpawnSoundAttached(Wv, Mp->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); }
+		// 🔴 tune2（docs/78 §5z-19 の 5）: 自分の出来事の声（撃破・勝敗）= 自機から。自機が無い・自機がカメラから 30 m より遠い時は、カメラの見ている先（6 m 前）から短い残響付きで（前 = 自機が無いと耳元）
+		FVector CamP = L, CamF = FVector::ForwardVector;
+		if (APlayerController* PCv = W->GetFirstPlayerController()) { if (PCv->PlayerCameraManager) { CamP = PCv->PlayerCameraManager->GetCameraLocation(); CamF = PCv->PlayerCameraManager->GetCameraRotation().Vector(); } }
+		const bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
+		int32 How = 3;   // 0 高台 / 1 自機 / 2 カメラの前 / 3 耳元
+		FVector Src = CamP;
+		if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHigh) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, HighPos, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 0; Src = HighPos; }
+		else if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHull) { AC = UGameplayStatics::SpawnSoundAttached(Wv, Mp->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 1; Src = Mp->GetActorLocation(); }
+		else if (XGearCCSound::SpaceOn() && S->SpaceAtt) { Src = CamP + CamF * 600.f; AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, Src, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 2; }
 		else { AC = UGameplayStatics::SpawnSound2D(W, Wv, Vol, 1.f, 0.f, nullptr, false, true); }
+		++GVoHow[How]; if (Mp && Mp->bDead) { ++GVoDeadN; }
+		if (GVoHowLogged < 60)
+		{
+			++GVoHowLogged;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] 鳴らした %s ｜ 出どころ = %s ｜ 自機 %s（倒れている %d）｜ カメラ → 出どころ %.1f m・カメラ → 自機 %.1f m"), GVo[Idx].Label,
+			       How == 0 ? TEXT("高台") : (How == 1 ? TEXT("自機") : (How == 2 ? TEXT("カメラの前") : TEXT("耳元"))), Mp ? TEXT("在る") : TEXT("無い"), (Mp && Mp->bDead) ? 1 : 0,
+			       float(FVector::Dist(CamP, Src)) / 100.f, Mp ? float(FVector::Dist(CamP, Mp->GetActorLocation())) / 100.f : -1.f);
+		}
 		S->VoiceComp = AC;
 		GVoLastStart[Idx] = Now;
 		GVoEndT = Now + double(Wv->Duration);
@@ -1643,6 +1662,14 @@ namespace
 	void TickVoice(UWorld* W, UXGearCCSfxSynth* S)
 	{
 		if (!W || !S) { return; }
+		if (GXGearCCSfxPreload != 0 && !S->bPreloadDone)
+		{
+			S->bPreloadDone = true;
+			const double T0 = FPlatformTime::Seconds();
+			if (XGearCCSound::ElevenOn()) { LoadEleven(S); }
+			if (GXGearCCVoice != 0) { LoadVoice(S); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SFX] 音の資産を先に読んだ（xgear.CCSfxPreload 1）: ElevenLabs の効果音 %s・声 %s ｜ %.1f ms"), S->bLoadedEleven ? TEXT("読んだ") : TEXT("口が切"), S->bLoadedVoice ? TEXT("読んだ") : TEXT("口が切"), (FPlatformTime::Seconds() - T0) * 1000.0);
+		}
 		const double Now = FPlatformTime::Seconds();
 		for (int32 k = GVoEchoQ.Num() - 1; k >= 0; --k)
 		{
@@ -1765,6 +1792,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 		for (int32 k = 0; k < 9; ++k) { Pl += FString::Printf(TEXT(" %s %d/%d"), GVo[k].Label, GVoPlayed[k], GVoAsked[k]); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: 声（口 xgear.CCVoice %d・撃破 %d・響き %d・音量 × %.2f）資産 %d / 9 ｜ 鳴らした / 頼まれた =%s ｜ 撃破の時間帯 朝と昼 %d・夕焼け %d・夜 %d（代わりの声で %d）｜ 見送った = 同じ声が近い %d・撃破の間 %d・待ち切れ %d・声が無い %d・口で切った %d ｜ 山びこ %d 回・残響へ送った %d 回・待ちの最大 %d"),
 		       Why, GXGearCCVoice, GXGearCCVoiceKill, GXGearCCVoFx, GXGearCCVoiceVol, Nv, *Pl, GVoKillWant[0], GVoKillWant[1], GVoKillWant[2], GVoSub, GVoSkipSame, GVoSkipGap, GVoDropWait, GVoNone, GVoOff, GVoEchoPlayed, GVoSendN, GVoQMax);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: 声の出どころ = 高台 %d・自機 %d・カメラの前 %d・耳元 %d ｜ 自機が倒れている間に鳴らした %d"), Why, GVoHow[0], GVoHow[1], GVoHow[2], GVoHow[3], GVoDeadN);
 	}
 	{
 		// 🔴 音の空間の証人: 音ごとの鳴り方（この回りに鳴った音だけ）。耳元（2D）で鳴った音を名指し = スコープ展開・環境の床・自機が居ない時のほかは 0 であるべき
