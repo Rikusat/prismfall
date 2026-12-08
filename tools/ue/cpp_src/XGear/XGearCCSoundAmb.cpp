@@ -42,11 +42,12 @@ namespace
 	enum { WBedDay, WBedNight, WCoreA, WCoreB, WEdge, WBridge, WCrystal, WCount };
 	const TCHAR* GWName[WCount] = { TEXT("XGEAR_amb_A1_sky_bed_1"), TEXT("XGEAR_amb_A6_night_bed_3"), TEXT("XGEAR_amb_A4_core_interior_2"), TEXT("XGEAR_amb_A4_core_interior_3"),
 	                                TEXT("XGEAR_amb_A2_edge_updraft_1_L"), TEXT("XGEAR_amb_A3_bridge_wind_3_L"), TEXT("XGEAR_amb_A5_crystal_hum_3_L") };
-	// 音量の基（原本の実効 −18〜−20 dBFS）: 土台 = 戦いの音の下に敷く / 場所の音 = 一番近い時の大きさ
-	const float GBedBase[4] = { 0.30f, 0.30f, 0.34f, 0.34f };
+	// 音量の基（原本の実効 −18〜−20 dBFS）。🔴 録音で合わせた（2026-12-09・台本 61）: 土台 0.30 = 出口で −32 dBFS = 前の環境音（−46.7 dBFS）より 15 dB 大きく、技の音（−28〜−32）と並んだ → 0.12（出口で約 −40 dBFS = 前より約 7 dB 大きい）。
+	//    場所の音は計算より約 9 dB 小さく出た（基 0.5・一番近い時に出口で −37 dBFS）→ 0.70（約 −34 dBFS = 土台より約 6 dB 上）。コアの中 = 0.15（約 −38 dBFS）
+	const float GBedBase[4] = { 0.12f, 0.12f, 0.15f, 0.15f };
 	// 場所に置く音の種類: 0 = 縁と落とし口（A2）/ 1 = 可動橋（A3）/ 2 = 結晶（A5）
 	struct FKind { int32 Wave; int32 Slots; float NearM, FarM, Base; const TCHAR* Label; };
-	const FKind GKind[3] = { { WEdge, 3, 2.f, 16.f, 0.50f, TEXT("縁") }, { WBridge, 2, 6.f, 45.f, 0.50f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.38f, TEXT("結晶") } };
+	const FKind GKind[3] = { { WEdge, 3, 2.f, 16.f, 0.70f, TEXT("縁") }, { WBridge, 2, 6.f, 45.f, 0.70f, TEXT("橋") }, { WCrystal, 2, 4.f, 32.f, 0.70f, TEXT("結晶") } };
 	constexpr int32 NBed = 4, NSlot = 7, NComp = NBed + NSlot;   // 部品の並び = 土台 4 + 場所 7（縁 3・橋 2・結晶 2）
 	const int32 GSlotKind[NSlot] = { 0, 0, 0, 1, 1, 2, 2 };
 
