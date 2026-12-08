@@ -1461,6 +1461,24 @@ void AXGearCCCombatView::TickGap(float Dt)
 		}
 	}
 
+	// ════ 🔴 docs/78 §5z-15 段 2: 重散弾の砲口 = 溜め無し（撃った刻み）→ 扇に開く閃光の筒（0.14 秒・先へ伸びて消える）+ 撃つ向きに立つ衝撃の輪 + 前へ飛ぶ欠片（余韻）════
+	for (int32 i = TnShots.Num() - 1; i >= 0; --i)
+	{
+		FTnShot& Sh = TnShots[i];
+		const float Ag = Tw - Sh.T0;
+		if (!bTn || Ag > 0.16f || Ag < 0.f) { TnShots.RemoveAtSwap(i); continue; }
+		const FLinearColor Cs7 = A1(XGearCCCfg::TeamColor(Sh.Team, Lt), 1.f);
+		if (!Sh.bBorn)
+		{
+			Sh.bBorn = true;
+			Burst(Sh.Pos + Sh.Dir * 60.f, Sh.Dir, 0.25f, Sh.bOwn ? 1.0f : 1.6f, 0.18f, A1(Cs7, Sh.bOwn ? 0.6f : 1.f));
+			if (!Sh.bOwn) { Shards(Sh.Pos + Sh.Dir * 120.f, 3, 520.f, 0.14f, 0.35f, Cs7); }
+		}
+		const float Kg = GEo(Ag / 0.05f), Ko = 1.f - GEi((Ag - 0.05f) / 0.11f);
+		const float Ln = (1.4f + 2.2f * Kg), Rd = (0.45f + 0.55f * Kg) * (Sh.bOwn ? 0.7f : 1.f);
+		X2Draw(GK(&TnShots, uint32(i) * 2u), TEXT("Cone"), TEXT("Column_N"), FTransform(FaceZ(-Sh.Dir), Sh.Pos + Sh.Dir * (Ln * 100.f + 30.f), FVector(Rd, Rd, Ln)), Cs7, 3.f, 6.f, (Sh.bOwn ? 0.45f : 0.9f) * Ko, 1.f);
+	}
+
 	// ════ スキャンの輪（G4）の足し = 輪が届いた敵に印の点（縦の線 + 小さい輪）: 輪の出た時刻と半径から、届く時刻を出しておく ════
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(XG_Gap_Scan);

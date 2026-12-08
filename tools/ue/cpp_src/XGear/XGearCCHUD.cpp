@@ -431,7 +431,21 @@ void AXGearCCHUD::DrawHUD()
 							const float Bw = H * 0.052f, Bh = H * 0.0065f, Bx = Bxc - Bw * 0.5f;
 							const FLinearColor Cf = (Kh > 0.5f) ? FLinearColor(0.90f, 0.96f, 1.f, 0.95f) : ((Kh > 0.25f) ? FLinearColor(1.f, 0.78f, 0.28f, 0.95f) : FLinearColor(1.f, 0.36f, 0.30f, 0.95f));
 							DrawRect(FLinearColor(0.f, 0.f, 0.03f, 0.60f), Bx - 1.f, Byt - 1.f, Bw + 2.f, Bh + 2.f);
+							if (XGearCCFx2::TuneLook(GetWorld()))
+							{
+								// 🔴 docs/78 §5z-15 段 2: 減った分の白い残り（0.35 /s で追う = 今 削られた量が読める）+ 4 等分の刻み（残りの割合が読める）
+								static TMap<uint32, float> HpLag;
+								float& Lg = HpLag.FindOrAdd(Ot->GetUniqueID(), Kh);
+								Lg = FMath::Clamp(FMath::Max(Kh, Lg - GetWorld()->GetDeltaSeconds() * 0.35f), 0.f, 1.f);
+								if (HpLag.Num() > 64) { HpLag.Reset(); }
+								if (Lg > Kh + 0.004f) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.80f), Bx + Bw * Kh, Byt, Bw * (Lg - Kh), Bh); }
+								DrawRect(Cf, Bx, Byt, Bw * Kh, Bh);
+								for (int32 q = 1; q < 4; ++q) { DrawRect(FLinearColor(0.f, 0.f, 0.03f, 0.55f), Bx + Bw * 0.25f * float(q) - 0.5f, Byt, 1.f, Bh); }
+							}
+							else
+							{
 							DrawRect(Cf, Bx, Byt, Bw * Kh, Bh);
+							}
 							if (Kh <= 0.5f)
 							{
 								// 半分を切った味方 = 棒の横で「＋」が脈打つ（誰を治すかが読める）

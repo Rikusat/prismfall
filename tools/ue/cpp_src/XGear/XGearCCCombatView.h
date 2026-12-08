@@ -192,6 +192,8 @@ private:
 	void DrawTuneFields(const class AXGearCCGameState* GS, int32 LocalTeam, const FVector& CamP);
 	bool TuneReady();              // 段 2 の資産（網 DomeS・材 Dome / Aura / ScanWall）が読めたか（読めなければ段 1 までの見えのまま）
 	int32 TuneReadyState = 0;
+	struct FTnShot { FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector; int32 Team = 0; float T0 = 0.f; bool bOwn = false, bBorn = false; };
+	TArray<FTnShot> TnShots;       // 重散弾の砲口の閃光（AddShot が足し、TickGap が描いて 0.16 秒で消す）
 	int32 NTn[12] = { 0 };          // 計器: 描いた回り（0 突進の金・1 構えの紫・2 加速中・3 低空の切り替え・4 分身の巡回・5 輪の幕・6 回復・7 ドーム・8 予告・9 パネル・10 光の壁・11 破甲）
 	UMaterialInstanceDynamic* X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri = 0);   // SortPri = 半透明の描く順（壁越しの輪郭 = 結晶の壁の後に描く）
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);

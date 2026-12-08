@@ -76,6 +76,12 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	const int32 TuneV = XGearCCCfg::TuneOf(GetWorld());   // 🔴 docs/78 §5z-15: 配られたビット（武器の行）
 	XGearCCFx2::SetTune(TuneV);
 	const FWeapon& W = XGearCCCfg::WeaponOf(WI, TuneV);
+	if (Shooter && WI == 1 && (TuneV & 1) != 0 && XGearCCFx2::TuneLook(GetWorld()) && TnShots.Num() < 12)
+	{
+		// 🔴 docs/78 §5z-15 段 2: 重散弾の砲口（見えだけ・撃った出来事から）
+		FTnShot Ts7; Ts7.Pos = Origin; Ts7.Dir = BaseDir.GetSafeNormal(); Ts7.Team = Shooter->Team; Ts7.T0 = GetWorld()->GetTimeSeconds(); Ts7.bOwn = bSndOwn;
+		TnShots.Add(Ts7);
+	}
 	const FRotator Base = BaseDir.Rotation();
 	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
 	const bool bFx2 = XGearCCFx2::On(GetWorld());
