@@ -283,7 +283,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 	// ---- 🔴 docs/78 §5z-15: Q = 加速パネル（押した瞬間）----
-	if (bT32 && (RTune & 128) != 0 && P->Move) { if (P->Move->PanStarts != K.PanStartsSeen) { K.PanStartsSeen = P->Move->PanStarts; TryPlacePanel(P, bCan); } K.PanelReadyAt = Now() + P->Move->PanCdT; }   /* 🔴 docs/78 §5z-17: 運動が刻みの中で受けた Q を区画にする・再使用の正 = 運動の状態 */
+	if (bT32 && (RTune & 128) != 0 && P->Move) { if (P->Move->PanStarts != K.PanStartsSeen) { K.PanStartsSeen = P->Move->PanStarts; TryPlacePanel(P, bCan); } { const float Rq = (P->Move->PanCdT > 0.f) ? Now() + P->Move->PanCdT : 0.f; if ((Rq <= 0.f) ? (K.PanelReadyAt != 0.f) : (FMath::Abs(Rq - K.PanelReadyAt) > 0.08f)) { K.PanelReadyAt = Rq; } } }   /* 🔴 監査 4 破-2: 変わり目だけ書く（毎フレーム変えない）*/   /* 🔴 docs/78 §5z-17: 運動が刻みの中で受けた Q を区画にする・再使用の正 = 運動の状態 */
 	else if (bT32 && (Edge & 1) != 0) { TryPlacePanel(P, bCan); }
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
@@ -731,7 +731,7 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 		}
 		const float Dy = FMath::FindDeltaAngleDegrees(float(D->GetActorRotation().Yaw), Want);
 		if (FMath::Abs(Dy) > 70.f) { ThrP = FMath::Min(ThrP, 0.45f); }
-		D->SetDrive(ThrP, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), false, false);
+		D->SetDrive(ThrP, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), false, Of->Move->bBoosting);   // 🔴 監査 4 破-3: 点火 = 本体で効いている点火の写し（巡回の間 点火しないと、全員に届く点火の旗で本物と分かる）
 		TunePatrolM += double(FMath::Abs(D->Move->FwdSpeedMps) * Dt);
 	}
 	else
@@ -1250,7 +1250,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	const float T = MatchT();
 	if (!P->Move || !GS) { return; }
 	const bool bV2 = (RTune & 128) != 0;   // 🔴 docs/78 §5z-17: 運動が刻みの中で受けた（再使用・地上・動ける は運動が見た）・コアの内部にも置ける・置く所 = 押した刻みの位置
-	auto Cancel = [&]() { if (bV2) { P->Move->PanT = 0.f; P->Move->PanOwnT = 0.f; P->Move->PanCdT = 0.f; ++TunePanelCancels; } };   // 規則が退けた = 手元の予測を正解で取り消す
+	auto Cancel = [&]() { if (bV2) { if (P->Move->bPanOwnNew) { P->Move->PanT = 0.f; if (P->Move->ExtT > 0.f && FMath::IsNearlyEqual(P->Move->ExtT0, Tune::PanelKickSec, 0.001f)) { P->Move->ExtT = 0.f; } } P->Move->PanOwnT = 0.f; P->Move->PanCdT = Tune::PanelRejectCdSec; ++TunePanelCancels; } };   /* 🔴 監査 4 破-1: この押しが始めた加速と蹴りだけ消す・再使用は 1 秒（0 に戻さない）*/   // 規則が退けた = 手元の予測を正解で取り消す
 	if (!bCan) { Cancel(); return; }
 	if (!bV2 && Now() < K.PanelReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PanelReadyAt - Now()); return; }
 	const FVector L = bV2 ? FVector(P->Move->PanOwnX, P->Move->PanOwnY, P->GetActorLocation().Z) : P->GetActorLocation();
@@ -1258,6 +1258,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	const TCHAR* Why = nullptr;
 	if (!bV2 && (P->Move->bDropping || P->Move->bFlying)) { Why = TEXT("落下中・飛行中"); }
 	else if (!bV2 && P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
+	else if (bV2 && bTestPanelReject) { Why = TEXT("台本の口"); }
 	else if (bV2 && XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { Why = TEXT("落とし口の上"); }
 	else if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { Why = TEXT("可動橋・橋の倒れる先"); }
 	else
@@ -1344,6 +1345,11 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル 置いた %d・置けなかった %d・4 枚目で消えた %d・踏まれた %d 回"), Why, TunePanelsMade, TunePanelRejects, TunePanelDrops, TunePanelSteps);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
+	{
+		int64 PsS = 0, PsE = 0, PsT = 0;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move && !It->bIsDecoy) { PsS += It->Move->PanStarts; PsE += It->Move->PanEnters; PsT += It->Move->PanSteps; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル v2（運動の刻みの中）全機の和 = 自分で置いた %lld 回・加速が始まった %lld 回・加速していた刻み %lld"), Why, PsS, PsE, PsT);
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 実走の判定の直し（ビット 128 = %d・切り分け %d）｜ 加速パネル v2 規則が退けて取り消した %d ｜ 衛星攻撃 v2 先回り %d・散らした %d（床が無く探し直した %d・見つからず対象の位置へ %d）｜ 巡回する分身 進んだ %.0f m・向きを変えた %d 回 ｜ 分身の生まれる場所 変えた %d・見つからず本体の位置 %d"),
 	       Why, (RTune & 128) ? 1 : 0, XGearCCCfg::TuneB(), TunePanelCancels, TuneBarrageLead, TuneBarrageScatter, TuneBarrageScRetry, TuneBarrageScFail, TunePatrolM, TunePatrolTurns, TuneDecoySpotMoves, TuneDecoySpotFails);
 	{

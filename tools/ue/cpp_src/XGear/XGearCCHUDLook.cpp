@@ -1154,7 +1154,7 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	// ---- 状態（名前 + 残り秒）: 新しい見え = スキルの枠の上に短い札（自機を隠さない）/ 前 = 画面の中央下に行 ----
-	if (!Me->bDead && Me->StatusBits != 0)
+	if (!Me->bDead && (Me->StatusBits & 15) != 0)
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };
@@ -1824,7 +1824,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
 	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
-	if (!Me->bDead && (Me->StatusBits != 0 || Me->NetSkill.SeenBits != 0))
+	if (!Me->bDead && ((Me->StatusBits & 15) != 0 || Me->NetSkill.SeenBits != 0))
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };

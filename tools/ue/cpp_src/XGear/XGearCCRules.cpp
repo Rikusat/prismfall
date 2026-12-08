@@ -1675,9 +1675,27 @@ bool UXGearCCRules::TickTestTune()
 			if (T >= 15.6f)
 			{
 				++TestStep;
-				const bool b = S->Move->PanStarts == St0 + 1 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0 && S->Move->PanT <= 0.f && S->Move->PanCdT <= 0.f;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑤ 落とし口の上で Q: 運動が受けた +%d・規則が退けた +%d・取り消した +%d・置いた +%d・加速の残り %.2f・再使用の残り %.1f（0 = 返した）%s"), T,
-				       S->Move->PanStarts - St0, TunePanelRejects - Rej0, TunePanelCancels - Can0, TunePanelsMade - Made0, S->Move->PanT, S->Move->PanCdT, Ok(b));
+				const bool b = S->Move->PanStarts == St0 && TunePanelRejects == Rej0 && TunePanelsMade == Made0 && S->Move->PanT <= 0.f && S->Move->PanCdT <= 0.f && S->Move->ExtT <= 0.f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑤ 落とし口の上で Q（監査 4 破-1 = 運動が受けない）: 運動が受けた +%d・規則が退けた +%d・置いた +%d・加速の残り %.2f・蹴りの残り %.2f・再使用の残り %.1f %s"), T,
+				       S->Move->PanStarts - St0, TunePanelRejects - Rej0, TunePanelsMade - Made0, S->Move->PanT, S->Move->ExtT, S->Move->PanCdT, Ok(b));
+				// ⑥ 規則が退ける枝（台本の口）: 走りながら Q → 運動は受ける → 規則が退ける → この押しの加速と蹴りを消す・再使用 1 秒
+				S->PlaceAt(FVector2D(125.f, 0.f), 0.f);
+				S->Move->PanCdT = 0.f; PressQ = T + 1.2f; St0 = S->Move->PanStarts; Can0 = TunePanelCancels; Rej0 = TunePanelRejects; Made0 = TunePanelsMade; VMax = 0.f;
+				bTestPanelReject = true;
+			}
+		}
+		else if (TestStep == 6)
+		{
+			S->SetDrive(1.f, 0.f, false); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
+			if (T >= PressQ + 0.10f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }
+			if (T >= PressQ + 0.60f)
+			{
+				++TestStep;
+				bTestPanelReject = false;
+				const bool b = S->Move->PanStarts == St0 + 1 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0 && S->Move->PanT <= 0.f && S->Move->ExtT <= 0.f
+				               && S->Move->PanCdT > 0.2f && S->Move->PanCdT <= Tune::PanelRejectCdSec && VMax <= VBase * 1.05f && (S->StatusBits & 32) == 0;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑥ 規則が退けた Q（台本の口）: 運動が受けた +%d・規則が退けた +%d・取り消した +%d・置いた +%d・加速の残り %.2f・蹴りの残り %.2f・再使用の残り %.2f 秒（1 秒から減る）・押した後の最高 %.1f m/s（表 %.1f）%s"), T,
+				       S->Move->PanStarts - St0, TunePanelRejects - Rej0, TunePanelCancels - Can0, TunePanelsMade - Made0, S->Move->PanT, S->Move->ExtT, S->Move->PanCdT, VMax, VBase, Ok(b));
 			}
 		}
 		return true;

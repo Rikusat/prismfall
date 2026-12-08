@@ -208,6 +208,7 @@ namespace XGearCC
 		constexpr float PanelK2 = 2.0f;
 		constexpr float PanelArmSec = 0.30f;                           // 置いてからこの秒の後に踏める（配られた区画が手元に届くまでの間 = 両側で同じ刻みから効く）
 		constexpr float PanelOwnHoldSec = 0.50f;                       // 置いた本人だけ: この秒の間は「自分で置いた所」を仮のパネルとして踏む（上の待ちを埋める）
+		constexpr float PanelRejectCdSec = 1.0f;                       // 規則が退けた時の再使用（0 に戻すと、置けない所で押すたびに入りの蹴りだけ貰えた = 監査 4 破-1）
 		// 衛星攻撃 v2（xgear.CCTuneB のビット 1）: 予告 2.0 秒・r 6 m・16 発（終盤 20）・0.15 秒おき。対象ごとに 今の位置 → 先回り → 周りに散らす × 2 の順
 		constexpr int32 Barrage2N = 16, Barrage2EndN = 20;
 		constexpr float Barrage2GapSec = 0.15f, Barrage2WindupSec = 2.0f, Barrage2RM = 6.f;

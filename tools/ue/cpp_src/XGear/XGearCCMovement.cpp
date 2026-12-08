@@ -1250,10 +1250,13 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	PanCdT = FMath::Max(0.f, PanCdT - Dt);
 	PanOwnT = FMath::Max(0.f, PanOwnT - Dt);
 	const bool bGround = !bFlying && !bDropping;
-	if (bPanRole && bSkillQ && !bPrevSkQ && PanCdT <= 0.f && bGround && !bFrozen && !bStun && !bSilence)
+	// 🔴 監査 4 破-1: 置けない所のうち表だけで決まる物（落とし口の上・橋の倒れる先 = 両側で同じ表）は、ここで受けない（受けてから規則が退けると、入りの蹴りだけ残った）
+	if (bPanRole && bSkillQ && !bPrevSkQ && PanCdT <= 0.f && bGround && !bFrozen && !bStun && !bSilence
+	    && XGearCCExt::HatchAt(FVector2D(L0.X / 100.f, -L0.Y / 100.f), 0.f) < 0 && !XGearCCExt::InBridgeFall(FVector2D(L0.X, L0.Y), 300.f))
 	{
 		PanOwnX = float(L0.X); PanOwnY = float(L0.Y); PanOwnYaw = float(UpdatedComponent->GetComponentRotation().Yaw);
 		PanOwnT = PanOwnHoldS; PanCdT = PanCdIn;
+		bPanOwnNew = (PanT <= 0.f);
 		++PanStarts;
 	}
 	bool bOn = false;
