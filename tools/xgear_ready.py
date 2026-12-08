@@ -87,7 +87,8 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "24_build_cc_team_rim.py",       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
               "27_import_cc_sfx.py",           # 🔴 β 音の作り直し（Ric 2026-11-28）: 新しい効果音の WAV → /Game/XGear/Audio/CC（入力 = tools/audio/xgear_sfx_render.py の生成物）
               "28_import_cc_sfx2.py",          # 🔴 音の第 2 段（docs/78 §5z-4）: 芯の音 37 個（版つき）の WAV → /Game/XGear/Audio/CC2（入力 = tools/audio/xgear_sfx_render2.py の生成物・第 1 段は上書きしない）
-              "29_import_cc_sfx3.py"]          # 🔴 音の第 3 段（docs/78 §5z-5）: 残りの音 46 個 + 芯の練り直し（版つき・ループ）の WAV → /Game/XGear/Audio/CC3（入力 = tools/audio/xgear_sfx_render3.py の生成物・前の段は上書きしない）
+              "29_import_cc_sfx3.py",          # 🔴 音の第 3 段（docs/78 §5z-5）: 残りの音 46 個 + 芯の練り直し（版つき・ループ）の WAV → /Game/XGear/Audio/CC3（入力 = tools/audio/xgear_sfx_render3.py の生成物・前の段は上書きしない）
+              "31_import_cc_voice.py"]         # 🔴 Ric の音（ElevenLabs・docs/78 §5z-18）: 撃破の声 3・効果音 6・アナウンス 6 の原本 → /Game/XGear/Audio/Voice（入力 = assets/audio/cc/voice + data/audio/cc_voice_manifest.json）
 #            🔴 段 7（K10 の F 軸）: 24_build_cc_team_rim.py（機体のチームの縁の光）は p166 を当てるときに、ここへ足す（まだ一度も走らせていない = 起動を止めないように外してある）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"

@@ -96,6 +96,7 @@ INPUTS = {
     # 🔴 音の第 2 段（docs/78 §5z-4）: 芯の音 37 個の WAV（版つき）+ 突合の表 + 設計（版の数の出どころ）+ スクリプト自身
     "28_import_cc_sfx2.py": ["assets/audio/cc/new2/*.wav", "data/audio/cc_sfx_manifest2.json", "data/audio/cc_sfx_specs2.json", "tools/ue/28_import_cc_sfx2.py"],
     "29_import_cc_sfx3.py": ["assets/audio/cc/new3/*.wav", "data/audio/cc_sfx_manifest3.json", "data/audio/cc_sfx_specs3.json", "tools/ue/29_import_cc_sfx3.py"],   # 音の第 3 段
+    "31_import_cc_voice.py": ["assets/audio/cc/voice/*.wav", "data/audio/cc_voice_manifest.json", "tools/ue/31_import_cc_voice.py"],   # Ric の音（ElevenLabs）
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -164,6 +165,7 @@ ARTIFACTS = {
     "27_import_cc_sfx.py": ["Audio/CC/*.uasset"],   # β 音の作り直し: /Game/XGear/Audio/CC の SoundWave
     "28_import_cc_sfx2.py": ["Audio/CC2/*.uasset"],  # 音の第 2 段: /Game/XGear/Audio/CC2 の SoundWave（第 1 段の置き場とは別）
     "29_import_cc_sfx3.py": ["Audio/CC3/*.uasset"],  # 音の第 3 段: /Game/XGear/Audio/CC3 の SoundWave（前の段の置き場とは別）
+    "31_import_cc_voice.py": ["Audio/Voice/*.uasset"],  # Ric の音: /Game/XGear/Audio/Voice の SoundWave
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }
