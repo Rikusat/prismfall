@@ -1516,12 +1516,12 @@ static float GXGearCCVoEchoLpfHz = 3600.f;
 static FAutoConsoleVariableRef CVarXGearCCVoEchoLpfHz(TEXT("xgear.CCVoEchoLpfHz"), GXGearCCVoEchoLpfHz, TEXT("CC 音の空間: 山びこ 1 回目のこもり（低い音だけ通す境目 Hz・既定 3600・回ごとに × 0.62）"));
 static float GXGearCCVoEchoWideM = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCVoEchoWideM(TEXT("xgear.CCVoEchoWideM"), GXGearCCVoEchoWideM, TEXT("CC 音の空間: 山びこを左右へ振る幅 m（既定 60・左 → 右 → 左）"));
-static float GXGearCCVoHighRev = 0.35f;
-static FAutoConsoleVariableRef CVarXGearCCVoHighRev(TEXT("xgear.CCVoHighRev"), GXGearCCVoHighRev, TEXT("CC 音の空間: 高台の声の残響への送りの量（既定 0.35・0 = 無し）"));
+static float GXGearCCVoHighRev = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCVoHighRev(TEXT("xgear.CCVoHighRev"), GXGearCCVoHighRev, TEXT("CC 音の空間: 高台の声の残響への送りの量（既定 0.5・0 = 無し）"));
 static float GXGearCCVoHighRevSec = 3.8f;
 static FAutoConsoleVariableRef CVarXGearCCVoHighRevSec(TEXT("xgear.CCVoHighRevSec"), GXGearCCVoHighRevSec, TEXT("CC 音の空間: 高台の残響の長さ 秒（既定 3.8・次の起動から効く）"));
-static float GXGearCCVoRoomRev = 0.16f;
-static FAutoConsoleVariableRef CVarXGearCCVoRoomRev(TEXT("xgear.CCVoRoomRev"), GXGearCCVoRoomRev, TEXT("CC 音の空間: 撃破と勝敗の声の短い残響への送りの量（既定 0.16・0 = 無し）"));
+static float GXGearCCVoRoomRev = 0.5f;
+static FAutoConsoleVariableRef CVarXGearCCVoRoomRev(TEXT("xgear.CCVoRoomRev"), GXGearCCVoRoomRev, TEXT("CC 音の空間: 撃破と勝敗の声の短い残響への送りの量（既定 0.5・0 = 無し）"));
 static float GXGearCCVoRoomRevSec = 0.9f;
 static FAutoConsoleVariableRef CVarXGearCCVoRoomRevSec(TEXT("xgear.CCVoRoomRevSec"), GXGearCCVoRoomRevSec, TEXT("CC 音の空間: 撃破と勝敗の声の残響の長さ 秒（既定 0.9・次の起動から効く）"));
 namespace
@@ -1564,14 +1564,16 @@ namespace
 		FAudioDeviceManager* ADM = GEngine ? GEngine->GetAudioDeviceManager() : nullptr;
 		auto MakeSub = [&](const TCHAR* Nm, float DecaySec, float GainHF, TObjectPtr<USoundSubmix>& OutSub, TObjectPtr<USubmixEffectReverbPreset>& OutRev)
 		{
-			USubmixEffectReverbPreset* P = NewObject<USubmixEffectReverbPreset>(S);
+			USubmixEffectReverbPreset* P = NewObject<USubmixEffectReverbPreset>(GetTransientPackage());
 			FSubmixEffectReverbSettings St;
 			St.DecayTime = FMath::Clamp(DecaySec, 0.2f, 12.f);
 			St.GainHF = GainHF;
+			St.Gain = 1.0f;   // 🔴 既定は 0.0 = 残響の出力が 0（録音 vo_t1 で出口に出なかった）。録音で量を合わせて 1.0（vo_t4 = 0.32 では声より 28〜46 dB 下 = 小さすぎた）
 			St.WetLevel = 1.f;
 			St.DryLevel = 0.f;
+			P->Settings = St;   // 🔴 実体が作られる時にこの欄が控えへ写される（SetSettings だけでは既定に戻る = 録音 vo_t3）
 			P->SetSettings(St);
-			USoundSubmix* Sm = NewObject<USoundSubmix>(S, Nm);
+			USoundSubmix* Sm = NewObject<USoundSubmix>(GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), USoundSubmix::StaticClass(), Nm));   // 🔴 レベルの中の物にしない（登録で AddToRoot される）
 			Sm->SubmixEffectChain.Add(P);
 			if (ADM) { ADM->RegisterSoundSubmix(Sm); }
 			OutSub = Sm; OutRev = P;
@@ -1652,6 +1654,26 @@ namespace
 			UAudioComponent* AC = (XGearCCSound::SpaceOn() && S->SpaceAtt) ? UGameplayStatics::SpawnSoundAtLocation(W, Wv, E.Pos, FRotator::ZeroRotator, E.Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true)
 			                                                           : UGameplayStatics::SpawnSound2D(W, Wv, E.Vol, 1.f, 0.f, nullptr, false, true);
 			if (AC) { AC->SetLowPassFilterEnabled(true); AC->SetLowPassFilterFrequency(E.Hz); VoSend(S, AC, true, E.Send); ++GVoEchoPlayed; }
+		}
+		if (GXGearCCVoTest == 2)
+		{
+			LoadVoice(S);
+			if (GVoTestT0 < 0.0) { GVoTestT0 = Now + 2.0; GVoTestStep = 0; }
+			const int32 Want = int32((Now - GVoTestT0) / 4.0);
+			if (Now >= GVoTestT0 && GVoTestStep <= Want && GVoTestStep < 4 && VoHas(S, 3))
+			{
+				const int32 St = GVoTestStep++;
+				USoundWave* Wv = S->Voice[3].Get();
+				Wv->SoundSubmixSends.Reset();
+				Wv->SoundSubmixObject = nullptr;
+				if (St == 2) { FSoundSubmixSendInfo Si; Si.SoundSubmix = S->SubHigh.Get(); Si.SendLevel = 1.f; Wv->SoundSubmixSends.Add(Si); }
+				if (St == 3) { Wv->SoundSubmixObject = S->SubHigh.Get(); }
+				UAudioComponent* AC = UGameplayStatics::SpawnSound2D(W, Wv, 1.f, 1.f, 0.f, nullptr, false, true);
+				if (St == 1 && AC) { AC->SetSubmixSend(S->SubHigh.Get(), 1.f); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] 響きの確かめ 段 %d: 試合開始・%s ｜ 録音の時計 %.2f 秒"), St,
+				       St == 0 ? TEXT("乾いた") : (St == 1 ? TEXT("部品からの送り") : (St == 2 ? TEXT("波の送り") : TEXT("波の出口をサブミックスに"))), Now - (GVoTestT0 - 2.0));
+			}
+			return;
 		}
 		if (GXGearCCVoTest != 0)
 		{
