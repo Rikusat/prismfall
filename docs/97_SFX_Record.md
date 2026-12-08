@@ -8,6 +8,7 @@
 1. **既定 = 第 3 段**（`xgear.CCSfxSet 3`）= 64 音（版つき 84 本）を UE の `/Game/XGear/Audio/CC3` から鳴らす。名前の表 83 行のうち、残りの 19 音（芯のうち第 3 段で練らなかった音）は第 2 段の資産 `CC2` で鳴る（前の段へ落ちた数 0 = 8 分の試合）。
 2. 設計 = `data/audio/cc_sfx_specs3.json`（断片 `data/audio/specs3_parts/*.json` = 真実源）・書き出し = `assets/audio/cc/new3/`（WAV は git の外 = 設計から何度でも同じ物が出る）・突合の表 = `data/audio/cc_sfx_manifest3.json`。
 3. 配る版の pak（Shipping）に第 3 段 84 / 84・第 2 段 53・第 1 段 74 が入る（`tools/look/beta/sfx3/final/ship_pak_cc3.txt`）。聴き比べの口は残す・既定は切（`xgear.CCSoundAB 0`）。
+4. **機体とスキルの調整の音（2026-12-08・docs/78 §5z-15・§5z-17）= 新しい音 8 つ**（第 3 段の末尾に足した・`xgear.CCSfxTune 1` = 既定 / 0 = その前の音）: `shot_shotgun`（重散弾・版 3）・`panel_place`・`panel_boost`・`barrage_warn`（予告 2 秒・詰まっていく 4 つの印）・`barrage_land`（版 2）・`decoy_scout`（味方の分身の探り・味方にだけ）・`fly_shift_down`・`fly_shift_up`。設計 = `data/audio/specs3_parts/tune1.json`（骨組み = `tools/audio/xgear_sfx_merge3.py` の NEW3 と ORDER の末尾）・判定 不合格 0（72 音）・UE 95 本。🔴 候補は 1 つずつ・批評の 3 体は回していない（Ric の耳で）= 報告 `tools/look/beta/tune1/REPORT_tune1_final.md`。
 
 ## 2. 経緯
 
