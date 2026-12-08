@@ -1843,7 +1843,7 @@ bool UXGearCCRules::TickTestTune()
 		}
 		return true;
 	}
-	if (((GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52) || (GXGearCCRuleTest >= 55 && GXGearCCRuleTest <= 58)) && InPlay())
+	if (((GXGearCCRuleTest >= 40 && GXGearCCRuleTest <= 52) || (GXGearCCRuleTest >= 55 && GXGearCCRuleTest <= 60)) && InPlay())
 	{
 		// 台本 40〜52（docs/78 §5z-15・§5z-17 段 2 の見えを撮る場面）
 		AXGearCCPawn* Hu = nullptr;
@@ -1910,6 +1910,8 @@ bool UXGearCCRules::TickTestTune()
 			case 16: B[0] = Bot(1, true); B[1] = Bot(0, false); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(132.f, -3.f), 180.f); } Hu->PlaceAt(FVector2D(112.f, 2.f), 0.f); break;
 			case 17: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(40.f, 0.f), 180.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(96.f, 0.f), 180.f); break;   /* 56 m 先（人を x 120 に置くと、x 98 の辺りの壁に隠れた）*/
 			case 18: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;
+			case 19: B[0] = Bot(2, false); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(104.f, -25.f), 90.f); break;   // 台本 59: 敵のパネル（味方だけの見えは出ない）
+			case 20: B[0] = Bot(2, true); if (B[0]) { B[0]->PlaceAt(FVector2D(104.f, 0.f), 0.f); B[0]->Move->PanCdT = 0.f; } Hu->PlaceAt(FVector2D(97.f, 0.f), 0.f); break;   // 台本 60: 味方のパネルの手前（乗る人の目 = 柱と縁が前を塞がないか）
 			default: break;
 			}
 			for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->Move && !Used.Contains(P)) { P->PlaceAt(FVector2D(-150.f + 6.f * float(Used.Num() % 5), (P->Team == Hu->Team) ? 40.f : -40.f), 0.f); Used.Add(P); } } }
@@ -1934,7 +1936,7 @@ bool UXGearCCRules::TickTestTune()
 			case 10: if (B[0]) { Press(B[0], 3, 4.0f); if (T >= 5.0f && T < 11.0f) { B[0]->SetDrive(1.f, 0.f, false); } } break;
 			case 11: if (B[0]) { B[0]->Move->bFire = (T >= 5.0f && T < 8.0f); } break;
 			case 15: case 16: Press(B[0], 1, 5.0f); if (B[1] && B[0]) { B[1]->Move->bFire = (T >= 6.5f && T < 13.0f); const FRotator Rf = (B[0]->GetActorLocation() - B[1]->GetActorLocation()).Rotation(); B[1]->Move->FireYawDeg = float(Rf.Yaw); B[1]->Move->FirePitchDeg = float(Rf.Pitch); } break;   // 狙う向き = ドームの持ち主へ（置かないと弾が出なかった）
-			case 17: case 18: Press(B[0], 0, 5.0f); if (B[0] && T >= 5.6f && T < 6.4f) { B[0]->SetDrive(1.f, 0.f, false); } break;
+			case 17: case 18: case 19: case 20: Press(B[0], 0, 5.0f); if (B[0] && T >= 5.6f && T < 6.4f) { B[0]->SetDrive(1.f, 0.f, false); } break;
 			default: break;
 			}
 		}
