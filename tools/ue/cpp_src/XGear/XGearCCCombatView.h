@@ -196,6 +196,7 @@ private:
 	TArray<FTnShot> TnShots;       // 重散弾の砲口の閃光（AddShot が足し、TickGap が描いて 0.16 秒で消す）
 	int32 NTn[12] = { 0 };          // 計器: 描いた回り（0 突進の金・1 構えの紫・2 加速中・3 低空の切り替え・4 分身の巡回・5 輪の幕・6 回復・7 ドーム・8 予告・9 パネル・10 光の壁・11 破甲）
 	UMaterialInstanceDynamic* X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri = 0);   // SortPri = 半透明の描く順（壁越しの輪郭 = 結晶の壁の後に描く）
+	int32 NTn3Hit = 0;   // 🔴 tune3: ドームの面で止まった見せ弾の数（当たりの光の証人）
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn

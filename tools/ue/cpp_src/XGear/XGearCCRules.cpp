@@ -1933,7 +1933,7 @@ bool UXGearCCRules::TickTestTune()
 			case 8: case 9: Press(B[0], 0, 5.0f); break;
 			case 10: if (B[0]) { Press(B[0], 3, 4.0f); if (T >= 5.0f && T < 11.0f) { B[0]->SetDrive(1.f, 0.f, false); } } break;
 			case 11: if (B[0]) { B[0]->Move->bFire = (T >= 5.0f && T < 8.0f); } break;
-			case 15: case 16: Press(B[0], 1, 5.0f); if (B[1]) { B[1]->Move->bFire = (T >= 6.5f && T < 13.0f); } break;
+			case 15: case 16: Press(B[0], 1, 5.0f); if (B[1] && B[0]) { B[1]->Move->bFire = (T >= 6.5f && T < 13.0f); const FRotator Rf = (B[0]->GetActorLocation() - B[1]->GetActorLocation()).Rotation(); B[1]->Move->FireYawDeg = float(Rf.Yaw); B[1]->Move->FirePitchDeg = float(Rf.Pitch); } break;   // 狙う向き = ドームの持ち主へ（置かないと弾が出なかった）
 			case 17: case 18: Press(B[0], 0, 5.0f); if (B[0] && T >= 5.6f && T < 6.4f) { B[0]->SetDrive(1.f, 0.f, false); } break;
 			default: break;
 			}
