@@ -31,7 +31,7 @@ n = "XGearCCTuning.h"
 s = tp.load(n)
 s = tp.ins_after(s, "constexpr float PanelShortBleedMps2 = 40.f;", [
     "// 🔴 tune3（docs/78 §5z-20）: 防弾ドームの見えの数（材の欄 Q3〜Q6・見えだけ）",
-    "constexpr float DomeBoltWidth = 0.05f, DomeBoltGain = 1.2f, DomeSwapThin = 0.35f, DomeBoltArea = 0.45f;   // 稲妻の筋の太さ・濃さ / 柄の切り替えで細くする量 / 稲妻の出る面のしきい（小さいほど広い）",
+    "constexpr float DomeBoltWidth = 0.03f, DomeBoltGain = 2.2f, DomeSwapThin = 0.35f, DomeBoltArea = 0.14f;   // 稲妻の筋の太さ・濃さ / 柄の切り替えで細くする量 / 稲妻の出る幅（周りのうち ± これ = 0.14 で約 3 割）",
 ])
 tp.save(n, s)
 tp.commit()

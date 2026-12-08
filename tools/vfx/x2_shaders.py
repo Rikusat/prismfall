@@ -665,11 +665,11 @@ DOME = (
     # 稲妻（副の層）: 雑音の等高線 = 枝分かれする細い筋を、面の一部（周りの約 3 割）にだけ、1.9 秒に 1 回・0.3 秒だけ走らせる（ちらつく）。Q2 ≥ 0 = 稲妻の時刻を止める（確かめ用）
     " float bt = lerp(Q1, Q2, step(0.0, Q2)); float cyc = floor(bt / 1.9); float tl = bt - cyc * 1.9; float rnd = frac(sin(cyc * 12.9898 + 4.1) * 43758.5453);"
     " float gate = on3 * (1.0 - smoothstep(0.10, 0.32, tl)) * (0.55 + 0.45 * step(0.5, frac(tl * 11.0)));"
-    " float2 lu = float2(UV.x * 2.0 + rnd * 3.7, h * 1.6 + rnd * 5.3);"
-    " float ln1 = Texture2DSample(Noise, NoiseSampler, lu).r; float ln2 = Texture2DSample(Noise, NoiseSampler, lu * 2.7 + float2(0.31, 0.17)).b;"
-    " float lv = abs(ln1 + ln2 * 0.35 - 0.62);"
+    " float2 lu = float2(UV.x * 8.0 + rnd * 3.7, h * 1.3 + rnd * 5.3);"   # v52: 周りは高さの約 6 倍 長い = 周りの回数を上げて、筋が横に伸びないように（v51 は横に裂けた白い斑に見えた）
+    " float ln1 = Texture2DSample(Noise, NoiseSampler, lu).r; float ln2 = Texture2DSample(Noise, NoiseSampler, lu * 1.9 + float2(0.31, 0.17)).r;"
+    " float lv = abs(ln1 - ln2);"   # v51: 2 つの雑音が等しくなる線（絵の値の分布に依らずに必ず線が出る。v50 の「値 0.62 の等高線」は出なかった）
     " float fil = saturate((1.0 - smoothstep(0.0, Q3, lv)) + 0.30 * (1.0 - smoothstep(0.0, Q3 * 4.0, lv)));"
-    " float reg = smoothstep(Q6, Q6 + 0.12, nz.g) * (1.0 - smoothstep(0.10, 0.30, abs(frac(UV.x - rnd) - 0.5)));"
+    " float reg = 1.0 - smoothstep(Q6, Q6 + 0.06, abs(frac(UV.x - rnd + 0.5) - 0.5));"   # 周りのうち rnd を真ん中に ± Q6（0.14 = 約 3 割）
     " float bolt = fil * reg * gate * smoothstep(0.03, 0.10, h) * (1.0 - smoothstep(0.86, 0.97, h));"
     # 当たった所の白い光（右クリックのバリアと同じ要領・0.15 秒・半径 1.4 m）
     " float hfl = on3 * max(max(G.flash2(Wp, Hit0, Tm, 140.0, 0.15), G.flash2(Wp, Hit1, Tm, 140.0, 0.15)), max(G.flash2(Wp, Hit2, Tm, 140.0, 0.15), G.flash2(Wp, Hit3, Tm, 140.0, 0.15)));"
@@ -723,11 +723,11 @@ SCANWALL = (
     " return float4(col, al);"
 )
 MATS.update({
-    "Dome": dict(code=DOME, inputs=["UV", "UV1", "N", "V", "Wp", "Tm"], tex=["Cell", "Noise"], params=dict(P4, Q0=0.0, Q1=0.0, Q2=-1.0, Q3=0.05, Q4=1.2, Q5=0.35, Q6=0.45), vparams=dict(COLP, **HITS), team=False, usage="mesh", nf=(120.0, 420.0)),
+    "Dome": dict(code=DOME, inputs=["UV", "UV1", "N", "V", "Wp", "Tm"], tex=["Cell", "Noise"], params=dict(P4, Q0=0.0, Q1=0.0, Q2=-1.0, Q3=0.03, Q4=2.2, Q5=0.35, Q6=0.14), vparams=dict(COLP, **HITS), team=False, usage="mesh", nf=(120.0, 420.0)),
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v50"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+VER = "x2-v52"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
