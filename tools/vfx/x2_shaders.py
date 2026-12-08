@@ -638,7 +638,7 @@ for _k, _c in GAPC.items():
 #      P0 = 残りの HP 0〜1（減ると目が暗くなる）/ P1 = 展開 0〜1（地面の輪から上へ灯る）/ P2 = 濃さ / P3 = 中に居る（1 = 面と線を薄く）・Hit0〜3 = 被弾の輪
 DOME = (
     "float h = saturate(UV.y); float2 sp = UV1;"
-    " float4 c1 = Texture2DSample(Cell, CellSampler, sp * 2.9 + float2(0.13, 0.57));"
+    " float4 c1 = Texture2DSample(Cell, CellSampler, sp * 1.05 + float2(0.13, 0.57));"
     " float4 c2 = Texture2DSample(Cell, CellSampler, sp * 0.74 + float2(0.71, 0.29));"
     " float4 nz = Texture2DSample(Noise, NoiseSampler, float2(UV.x * 3.0 + Tm * 0.02, h * 1.4 - Tm * 0.11));"
     " float fine = c1.r; float rib = c2.g; float id = c1.b; float glow = c1.a;"
@@ -696,7 +696,7 @@ MATS.update({
     "Aura": dict(code=AURA, inputs=["UV", "N", "V", "Tm"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(50.0, 130.0)),
     "ScanWall": dict(code=SCANWALL, inputs=["UV", "N", "V", "Tm", "Pd", "Sdp"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(250.0, 700.0)),
 })
-VER = "x2-v44"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
+VER = "x2-v45"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

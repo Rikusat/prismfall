@@ -71,17 +71,17 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			// ---- 回復フィールド（黄緑のまま）: 主 = 真ん中の上に浮くチームの色の結晶体（誰の区画か）/ 副 = 結晶体から縁の 6 点へ降りる光の糸（残りの秒で 1 本ずつ消える）+ 留めの結晶 / 地 = 縁の低い炎の幕・床の山形 ----
 			const FLinearColor Gc(0.10f, 1.f, 0.32f, 1.f);
 			const float Life = FMath::Max(Skill::RecoverFieldSec, 0.1f), Rem = Fd.EndTime - NowS;
-			X2Draw(K0 | 16, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
-			X2Draw(K0 | 17, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct, FVector(Rs, Rs, 0.75f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.85f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
+			X2Draw(K0 | 16, TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(R0, Ct, FVector(Rs * (0.92f + 0.08f * InK))), Gc, 36.f, 0.25f, K, 0.45f);
+			X2Draw(K0 | 17, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct, FVector(Rs, Rs, 1.25f * InK)), FLinearColor(Gc.R, Gc.G, Gc.B, 1.f), float(FMath::RoundToInt(6.2832f * Rs / 3.2f)), 0.30f, K * 0.85f, 1.f);
 			X2Draw(K0 | 18, TEXT("Disc"), TEXT("FloorDisc_N"), FTransform(R0, Ct - FVector(0.f, 0.f, 2.f), FVector(Rs * 0.74f)), FLinearColor(Gc.R, Gc.G, Gc.B, 0.55f), 14.f, 0.22f, K, 0.45f);
 			const float EndC = FMath::Clamp(Rem / 0.5f, 0.f, 1.f);
 			const float Cs = (0.30f + 0.70f * InK) * EndC * (2.f - EndC);
-			const FVector Top = Ct + FVector(0.f, 0.f, 520.f + 14.f * FMath::Sin(Tw * 1.3f));
+			const FVector Top = Ct + FVector(0.f, 0.f, 440.f + 14.f * FMath::Sin(Tw * 1.3f));
 			const float Spin = Tw * 26.f;
 			// 味方 = 細く背の高い両錐（◇）/ 相手 = 低く幅の広い逆さの結晶（▽）= 色を抜いても形で分かる
-			if (bMine) { X2Draw(K0 | 19, TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Spin, 0.f), Top, FVector(2.3f, 4.6f, 4.6f) * Cs), Tc); }
-			else { X2Draw(K0 | 19, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(-90.f, Spin, 0.f), Top, FVector(1.5f, 4.4f, 4.4f) * Cs), Tc); }
-			X2Draw(K0 | 20, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, -Spin * 1.6f, 0.f), Top - FVector(0.f, 0.f, 6.f), FVector(1.5f * Cs)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 6.f, 0.f, K, 0.f);   // 結晶体の腰の輪（チームの色）
+			if (bMine) { X2Draw(K0 | 19, TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Spin, 0.f), Top, FVector(3.4f, 6.6f, 6.6f) * Cs), Tc); }
+			else { X2Draw(K0 | 19, TEXT("Crystal_2"), TEXT("CrystalD_N"), FTransform(FRotator(-90.f, Spin, 0.f), Top, FVector(2.2f, 6.6f, 6.6f) * Cs), Tc); }
+			X2Draw(K0 | 20, TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator(0.f, -Spin * 1.6f, 0.f), Top - FVector(0.f, 0.f, 6.f), FVector(2.3f * Cs)), FLinearColor(Tc.R, Tc.G, Tc.B, 0.9f), 6.f, 0.f, K, 0.f);   // 結晶体の腰の輪（チームの色）
 			const int32 NTh = FMath::Clamp(FMath::CeilToInt(Rem / Life * 6.f), 0, 6);
 			for (int32 k = 0; k < 6; ++k)
 			{
@@ -89,8 +89,8 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 				const FVector Dv(FMath::Cos(An), FMath::Sin(An), 0.f);
 				const FVector Rim = Ct + Dv * (Rs * 100.f);
 				const bool bOn = k < NTh;
-				X2Draw(K0 | uint64(24 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, 60.f * float(k), 0.f), Rim + FVector(0.f, 0.f, 38.f), FVector(0.85f, 1.5f, 1.5f) * InK * (bOn ? 1.f : 0.55f)), bOn ? Gc : FLinearColor(0.32f, 0.42f, 0.36f, 0.8f));
-				if (bOn) { DrawX2Beam(K0 | uint64(32 + k), Top - FVector(0.f, 0.f, 90.f * Cs), Rim + FVector(0.f, 0.f, 75.f), FLinearColor(Gc.R, Gc.G, Gc.B, 0.70f * K), 8.f, 2.f, 1.f, 0.f, 0.55f); }
+				X2Draw(K0 | uint64(24 + k), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, 60.f * float(k), 0.f), Rim + FVector(0.f, 0.f, 38.f), FVector(1.3f, 2.2f, 2.2f) * InK * (bOn ? 1.f : 0.55f)), bOn ? Gc : FLinearColor(0.32f, 0.42f, 0.36f, 0.8f));
+				if (bOn) { DrawX2Beam(K0 | uint64(32 + k), Top - FVector(0.f, 0.f, 90.f * Cs), Rim + FVector(0.f, 0.f, 75.f), FLinearColor(Gc.R, Gc.G, Gc.B, 0.90f * K), 18.f, 2.f, 1.f, 0.f, 0.55f); }
 			}
 			++NTn[6];
 		}
@@ -123,6 +123,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			{
 				X2Draw(K0 | 18, TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 35.f, 0.f), Ct + FVector(0.f, 0.f, 2.f), FVector(Rs * 0.985f)), Cw, 4.f, 0.f, 0.90f * InR, 0.f);
 				X2Draw(K0 | 19, TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Ct, FVector(0.10f + 0.10f * Kc, 0.10f + 0.10f * Kc, 45.f)), Cw, 10.f, -3.0f, (0.28f + 0.55f * Kc) * InR, 0.f);
+				X2Draw(K0 | 20, TEXT("Tube"), TEXT("Aura_N"), FTransform(R0, Ct, FVector(Rs, Rs, (0.35f + 0.85f * Kc) * InR)), Cw, float(FMath::RoundToInt(6.2832f * Rs / 2.4f)), 0.6f + 1.2f * Kc, 0.55f + 0.40f * Kc, 1.f);   // 下見: 低い追いカメラから床の輪は線 1 本 = 縁に低い炎の壁（着弾が近いほど高く速い）
 			}
 			++NTn[8];
 		}
@@ -139,6 +140,17 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 			{
 				const FVector Cn = Ct + Dp * (((c & 1) ? 0.5f : -0.5f) * Lr) + Pp * (((c & 2) ? 1.f : -1.f) * Hw);
 				X2Draw(K0 | uint64(20 + c), TEXT("Crystal_0"), TEXT("CrystalD_N"), FTransform(FRotator(90.f, Fd.Yaw + 45.f + 90.f * float(c), 0.f), Cn + FVector(0.f, 0.f, 28.f), FVector(0.62f, 1.1f, 1.1f) * InK * (bMine ? 1.f : 0.7f)), Cp);
+				if (bMine) { X2Draw(K0 | uint64(24 + c), TEXT("Tube"), TEXT("Column_N"), FTransform(R0, Cn, FVector(0.07f, 0.07f, 1.9f * InK)), Cp, 4.f, 1.2f, 0.75f * K * (0.4f + 0.6f * Arm), 0.f); }   // 下見: 床の面は斜めから見えない = 四隅に光の柱
+			}
+			if (bMine)
+			{
+				// 前へ流れる結晶の矢 3 つ（床から 1.1 m・パネルの後ろ → 前）= 加速の向きが横からも読める
+				for (int32 a = 0; a < 3; ++a)
+				{
+					const float U = FMath::Frac(Tw * (0.35f + 0.55f * Arm) + float(a) / 3.f);
+					const float Fa = FMath::Sin(U * 3.14159265f);
+					X2Draw(K0 | uint64(28 + a), TEXT("Crystal_1"), TEXT("CrystalD_N"), FTransform(FRotator(0.f, Fd.Yaw, 0.f), Ct + Dp * ((U - 0.5f) * Lr) + FVector(0.f, 0.f, 110.f), FVector(1.5f, 1.6f, 1.6f) * (0.35f + 0.65f * Fa) * InK), FLinearColor(Cp.R, Cp.G, Cp.B, 0.9f));
+				}
 			}
 			if (bMine && Arm >= 1.f)
 			{

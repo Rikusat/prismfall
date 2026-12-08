@@ -2,6 +2,7 @@
 #include "XGearCCCfg.h"   // 段 7: xgear.CCBalance の値を記録の行に
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"     // 台本 33 ④: 落とし口の表
+#include "GameFramework/WorldSettings.h"   // 台本 40〜52: 速い場面を撮る間だけ時間を 1/4 に
 #include "XGearCCTeamState.h"
 #include "XGearCCWall.h"
 #include "XGearCCDrone.h"
@@ -1789,6 +1790,11 @@ bool UXGearCCRules::TickTestTune()
 		};
 		const float T = GS->Elapsed();
 		const int32 Sc = GXGearCCRuleTest - 40;
+		{
+			// 撮影は 0.7 秒より細かく撮れない = 速い場面の間だけ時間を 1/4 に（撮る道具 cap.sh が同じ表で時刻を換える）
+			const bool bSlow = TestStep >= 1 && ((Sc == 3 && T >= 11.9f && T < 13.0f) || (Sc == 4 && T >= 4.95f && T < 6.6f) || ((Sc == 5 || Sc == 6) && T >= 6.8f && T < 7.8f) || (Sc == 7 && T >= 4.9f && T < 5.6f) || ((Sc == 11 || Sc == 12) && T >= 4.95f && T < 6.2f));
+			if (AWorldSettings* Ws = GetWorld()->GetWorldSettings()) { Ws->SetTimeDilation(bSlow ? 0.25f : 1.f); }
+		}
 		auto Press = [&](AXGearCCPawn* P, int32 Key, float At) { if (!P || !P->Move) { return; } const bool b = T >= At && T < At + 0.15f; if (Key == 0) { P->Move->bSkillQ = b; } else if (Key == 1) { P->Move->bSkillE = b; } else if (Key == 2) { P->Move->bSkillF = b; } else { P->Move->bSkillAlt = b; } };
 		auto Hold = [&](AXGearCCPawn* P) { if (P) { P->SetDrive(0.f, 0.f, true); P->HP = FMath::Max(P->HP, P->MaxHP * 0.6f); } };
 		static AXGearCCPawn* B[4] = { nullptr, nullptr, nullptr, nullptr };
@@ -1800,9 +1806,9 @@ bool UXGearCCRules::TickTestTune()
 			// 使わない bot は遠くへ（画に入らない・撃って来ない）
 			switch (Sc)
 			{
-			case 0: B[0] = Bot(2, true); B[1] = Bot(2, false); Hu->PlaceAt(FVector2D(98.f, 0.f), 0.f); if (B[0]) { B[0]->PlaceAt(FVector2D(114.f, 9.f), 0.f); B[0]->Sk.Ult = 100.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(128.f, -9.f), 180.f); B[1]->Sk.Ult = 100.f; } break;
+			case 0: B[0] = Bot(2, true); B[1] = Bot(2, false); Hu->PlaceAt(FVector2D(84.f, 0.f), 0.f); if (B[0]) { B[0]->PlaceAt(FVector2D(110.f, 9.f), 0.f); B[0]->Sk.Ult = 100.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(128.f, -9.f), 180.f); B[1]->Sk.Ult = 100.f; } break;
 			case 1: case 2: B[0] = Bot(1, false); if (B[0]) { B[0]->PlaceAt(FVector2D(116.f, 0.f), 180.f); B[0]->Sk.CanopyReadyAt = 0.f; } Hu->PlaceAt((Sc == 1) ? FVector2D(98.f, 0.f) : FVector2D(111.f, 2.f), 0.f); break;
-			case 3: B[0] = Bot(0, true); if (!B[0]) { B[0] = Bot(0, false); } B[1] = B[0] ? Bot(-1, B[0]->Team != Hu->Team) : nullptr; if (B[0]) { B[0]->PlaceAt(FVector2D(106.f, 0.f), 0.f); B[0]->Sk.BreakReadyAt = 0.f; B[0]->Move->DashCdT = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(120.f, 0.f), 180.f); } Hu->PlaceAt(FVector2D(113.f, -13.f), 90.f); break;
+			case 3: B[0] = Bot(0, true); if (!B[0]) { B[0] = Bot(0, false); } B[1] = B[0] ? Bot(-1, B[0]->Team != Hu->Team) : nullptr; if (B[0]) { B[0]->PlaceAt(FVector2D(106.f, 0.f), 0.f); B[0]->Sk.BreakReadyAt = 0.f; B[0]->Move->DashCdT = 0.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(120.f, 0.f), 180.f); } Hu->PlaceAt(FVector2D(112.f, -9.f), 90.f); break;
 			case 4: B[0] = Bot(-1, false); B[1] = Bot(-1, false); Hu->PlaceAt(FVector2D(100.f, 0.f), 0.f); Hu->Sk.ScanReadyAt = 0.f; if (B[0]) { B[0]->PlaceAt(FVector2D(122.f, 3.f), 180.f); } if (B[1]) { B[1]->PlaceAt(FVector2D(138.f, -4.f), 180.f); } break;
 			case 5: B[0] = Bot(3, false); B[1] = Bot(-1, true); Hu->PlaceAt(FVector2D(108.f, 0.f), 0.f); if (B[1]) { B[1]->PlaceAt(FVector2D(117.f, 5.f), 0.f); } if (B[0]) { B[0]->PlaceAt(FVector2D(150.f, 0.f), 180.f); B[0]->Sk.Ult = 100.f; MarkFor(B[0]->Team, Hu, 14.f, true); if (B[1]) { MarkFor(B[0]->Team, B[1], 14.f, true); } } break;
 			case 6: B[0] = Bot(3, true); B[1] = Bot(-1, false); B[2] = Bot(-1, false); Hu->PlaceAt(FVector2D(98.f, 0.f), 0.f); if (B[0]) { B[0]->PlaceAt(FVector2D(92.f, 6.f), 0.f); B[0]->Sk.Ult = 100.f; } if (B[1]) { B[1]->PlaceAt(FVector2D(122.f, 0.f), 180.f); if (B[0]) { MarkFor(B[0]->Team, B[1], 14.f, true); } } if (B[2]) { B[2]->PlaceAt(FVector2D(116.f, 6.f), 180.f); if (B[0]) { MarkFor(B[0]->Team, B[2], 14.f, true); } } break;
