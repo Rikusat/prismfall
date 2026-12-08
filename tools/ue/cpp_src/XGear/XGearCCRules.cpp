@@ -1598,7 +1598,7 @@ bool UXGearCCRules::TickTestTune()
 	}
 	if (GXGearCCRuleTest == 54 && InPlay())
 	{
-		// 台本 54（tune3 段 1・docs/78 §5z-20）: 加速パネルを踏んだ味方の速さの跡。S = サポートの bot が盤面 (90, 0) で西向きに Q → 退く。
+		// 台本 54（tune3 段 1・docs/78 §5z-20）: 加速パネルを踏んだ味方の速さの跡。S = サポートの bot が盤面 (60, 0) で西向きに Q → 退く（東の拠点の前 = x 100 の辺りは、待っている機体に当たって止まった）。
 		//   Al = 味方が 14 m 東から西へ全開で走って踏む → そのまま西へまっすぐ。踏んでから 7 秒の速さを 0.1 秒ごとに出し、最後に 最高・戻るまでの秒・余分に進んだ距離 を出す
 		AXGearCCPawn* S = nullptr; AXGearCCPawn* Al = nullptr;
 		for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (!P->IsPlayerControlled() && P->RoleIdx == 2 && P->Move) { S = P; break; } } }
@@ -1617,9 +1617,9 @@ bool UXGearCCRules::TickTestTune()
 		if (TestStep == 0 && T >= 3.f)
 		{
 			++TestStep;
-			S->PlaceAt(FVector2D(90.f, 0.f), 180.f); Al->PlaceAt(FVector2D(60.f, 30.f), 0.f);
+			S->PlaceAt(FVector2D(60.f, 0.f), 180.f); Al->PlaceAt(FVector2D(60.f, 30.f), 0.f);
 			S->Move->PanCdT = 0.f; PressQ = T + 1.0f; VRef = Al->Move->VMaxMps;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 54: サポート %s を盤面 (90, 0) 西向きに置いた・踏む役 %s〔役 %d・表の最高速 %.1f m/s〕｜ 形 %d・長さ %.2f 秒・倍率 %.2f・付いて行く速さ %.0f m/s²"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 54: サポート %s を盤面 (60, 0) 西向きに置いた・踏む役 %s〔役 %d・表の最高速 %.1f m/s〕｜ 形 %d・長さ %.2f 秒・倍率 %.2f・付いて行く速さ %.0f m/s²"),
 			       T, *S->GetName(), *Al->GetName(), Al->RoleIdx, VRef, Al->Move->bPanShort ? 1 : 0, Al->Move->PanSecIn, Al->Move->PanKIn, Al->Move->PanBleedIn);
 		}
 		else if (TestStep == 1)
@@ -1642,7 +1642,7 @@ bool UXGearCCRules::TickTestTune()
 			if (TEnter < 0.f)
 			{
 				if (Al->Move->PanEnters > En0) { TEnter = T; VIn = VPrev; VPeak = V; TPeak = 0.f; TBack = -1.f; Extra = 0.f; NextRow = 0.f; }
-				else if (T >= 5.0f + 6.f) { ++TestStep; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 54: 6 秒 走っても踏まなかった = 何も測っていない")); }
+				else if (T >= 5.0f + 6.f) { ++TestStep; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 54: 6 秒 走っても踏まなかった = 何も測っていない ｜ 踏む役 盤面 (%.1f, %.1f)・高さ %.1f m・速さ %.1f m/s・パネルの表 %d 枚・加速パネル v2 %d・動けない %d・倒れている %d"), Al->MapXY().X, Al->MapXY().Y, float(Al->GetActorLocation().Z) / 100.f, Al->Move->FwdSpeedMps, Al->Move->NPan, Al->Move->bPanTune ? 1 : 0, Al->Move->bFrozen ? 1 : 0, Al->bDead ? 1 : 0); }
 				VPrev = V;
 			}
 			if (TEnter >= 0.f)
