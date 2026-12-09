@@ -16,6 +16,7 @@
 #include "XGearCCDrone.h"
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
+#include "XGearCCTuning.h"   // 監査 i D-i1: F の透明の秒（Alt::MirageSec）= 表の値（定数だけ・UE の型は足さない）
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
@@ -184,7 +185,7 @@ namespace
 	int32 GModeNow = 1, GModeLogged = -1;
 	int32 GSilN[256] = {}, GSwpN[256] = {}, GSwpMiss = 0, GSilKept = 0;
 	int32 GOneN[NR] = {}, GLoopN[NR] = {}, GMissN = 0, GCulledN = 0, GSlotFull = 0;
-	int32 GFoeCloakPlayed = 0, GFoeCloakBlocked = 0, GFoeLoopBlocked = 0;
+	int32 GFoeCloakPlayed = 0, GFoeCloakBlocked = 0, GFoeLoopBlocked = 0, GCloakKindDrop = 0;
 	double GPerfSum = 0.0, GPerfMax = 0.0; int32 GPerfN = 0;
 	double GLogT = -99.0;
 	double GTestNext = -1.0; int32 GTestK = 0;
@@ -576,7 +577,7 @@ bool XGearCCSound::RoleSilence(int32 i)
 		const UXGearCCSfxSynth* S0 = XGearCCSound::Sink();
 		const UWorld* W0 = S0 ? S0->GetWorld() : nullptr;
 		const double Nw = W0 ? W0->GetTimeSeconds() : 0.0;
-		if (Nw - GLastLiftT < double(FMath::Max(0.f, GXGearCCRoleLiftGap))) { ++GLiftSkip; return true; }
+		if (Nw - GLastLiftT < double(FMath::Max(0.f, GXGearCCRoleLiftGap))) { ++GLiftSkip; UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 上昇の音を鳴らし直さなかった（前の上昇から %.2f 秒）"), Nw, Nw - GLastLiftT); return true; }
 		GLastLiftT = Nw;
 	}
 	if (M == 0 || i < 0 || i >= 256 || GRep[i] < 0) { return false; }
@@ -687,6 +688,14 @@ void XGearCCSound::ResetRole()
 	GSlots.Reset(); GFx.Reset(); GPrev.Reset(); GWallR.Reset(); GPend.Reset();
 	bGFirst = true; bGMembIn = false; bGMembPrev = false; GMembT = 0.0;
 	bGMfInit = false; GWarnNext = -1.0; bGUqInit = false; GScanT = -99.0; GScanMarkEnd = -1.f; bGFoundDone = true; bGMeZInit = false;
+	// 🔴 監査 i L-i1: 世界の時計は世界ごとに 0 から = 前の世界の時刻を持ち越さない（上昇の守り・バリアの間と数・ミラージュの湧き・30 秒の行）。消す前の値 = 証人の行（何も持ち越していない時は出さない）
+	if (GLastLiftT > -98.0 || GBlockRecent.Num() > 0 || GMirT[0] > -98.0 || GMirT[1] > -98.0 || GLogT > -98.0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 世界の始めに前の世界の時刻を消した: 上昇 %.1f・バリアの記録 %d（機体 %d）・ミラージュ %.1f / %.1f・30 秒の行 %.1f"), GLastLiftT, GBlockRecent.Num(), GBlockLast.Num(), GMirT[0], GMirT[1], GLogT);
+	}
+	GLastLiftT = -99.0; GBlockLast.Reset(); GBlockRecent.Reset();
+	GMirT[0] = -99.0; GMirT[1] = -99.0; GMirP[0] = FVector::ZeroVector; GMirP[1] = FVector::ZeroVector;
+	bGAlPrev = false; bGGracePrev = false; GMeRole.Reset(); GLogT = -99.0;
 	GTestNext = -1.0; GTestK = 0;
 }
 
@@ -790,6 +799,14 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		{
 			const int32 Tk = FMath::Clamp(int32(P->Team), 0, 1);
 			if (FMath::Abs(GMirT[Tk] - Pr.CloakT) < 1.0 && FVector::Dist(GMirP[Tk], Pp) < 2500.f) { Pr.CloakKind = 1; }
+		}
+		// 🔴 監査 i D-i1: F の透明は表の秒（Alt::MirageSec）で切れる。切れた刻みに右クリックを押したままなら右クリックの透明が続き、旗は 0 にならない（変わり目が無い）
+		//    → 透明の入りから F の秒 + 0.3 秒を過ぎても透明なら右クリックへ倒す（敵に聞こえる上限を小さい側へ。サーバーの口で F を長くしても先に倒れる）。
+		//    基準 = 旗の入り（切れと同じ道で届く = 早く倒れて、F の終わりに右クリックの音を一瞬出す事をしない）
+		if (bCloak && !bMe && Pr.CloakKind == 1 && Now - Pr.CloakT >= double(XGearCC::Alt::MirageSec) + 0.3)
+		{
+			Pr.CloakKind = 0; ++GCloakKindDrop;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 透明の見分け %s: F → 右クリック（透明の入りから %.2f 秒 = F の %.1f 秒 + 0.3 を過ぎても透明が続いた）"), Now, *P->GetName(), Now - Pr.CloakT, XGearCC::Alt::MirageSec);
 		}
 		Pr.bCloak = bCloak;
 		if (bCloak)
@@ -946,8 +963,8 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		int32 NSw = 0, NSi = 0, NOne = 0, NLoop = 0;
 		for (int32 i = 0; i < 256; ++i) { NSw += GSwpN[i]; NSi += GSilN[i]; }
 		for (int32 k = 0; k < NR; ++k) { NOne += GOneN[k]; NLoop += GLoopN[k]; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム・上昇を鳴らし直さなかった %d・バリアの音を間で %d・数で %d 見送った ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
-		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GLiftSkip, GBlockSkipGap, GBlockSkipMax, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム・上昇を鳴らし直さなかった %d・バリアの音を間で %d・数で %d 見送った ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d・F → 右クリックへ倒した %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
+		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GLiftSkip, GBlockSkipGap, GBlockSkipMax, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GCloakKindDrop, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
 	}
 }
 
