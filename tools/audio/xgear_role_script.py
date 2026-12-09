@@ -21,8 +21,9 @@ GEN = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearCCSoundGen.h")
 TARGET = ["ShotAssault", "ShotSpinAssault", "ShotTailAssault", "Rush", "ArmorBreak", "Impact",
           "ShotSupport", "ShotSpinSupport", "ShotTailSupport", "PanelPlace", "PanelBoost", "Road", "BeamStun", "Slowed", "Stunned", "RecoveryField",
           "ShotJammer", "DecoyShot", "JamPulse", "DecoyOut", "Mirage", "CloakOn", "CloakOff",
-          "ShotOperator", "Scan", "Drone", "Tracked", "WallPush", "Canopy", "AnchorField"]
-BLOCK = 22.0
+          "ShotOperator", "Scan", "Drone", "Tracked", "WallPush", "Canopy", "AnchorField",
+          "ScopeIn", "BarrierOn", "FlyUp", "FlyDown", "FlyLoop", "BeamRepair"]   # 🔴 3 つ目の追記（右クリック）
+BLOCK = 30.0   # 🔴 3 つ目の追記: 右クリックの後の手順（オペレーターの着地の点・味方の回復・相手のバリア）のために 22 → 30 秒
 # 自機を拠点の外へ（拠点の安全地帯の内 = 敵対の効果が掛からない = ビームがつながらない・CanHarm）。座標 = P1 VFX の框 ra（盤面の中ほど）
 ME = "me:-57.36:-81.92:55"
 MODES = [0, 2, 1]
@@ -63,19 +64,29 @@ def main():
                   "%.1f xgear.CCVfxDo foe:9:0" % (t + 7.6),   # E の前に敵を 9 m へ（サポートのビームの届く所・アンカー 16 m の内）
                   "%.1f xgear.CCVfxDo skill:e:%d:1.5:foe" % (t + 8.0, r),   # E = 相手を狙う（サポートのビームの円錐 12°・ドローン）
                   "%.1f xgear.CCVfxDo skill:f:%d:0.3%s" % (t + 12.0, r, ":foe" if r == 1 else ""),   # F = ディフェンダーだけ相手の足元（受けた機体）・サポートの F は自機の所（中に居る間）
-                  "%.1f xgear.CCVfxDo skill:alt:%d:2.5" % (t + 16.0, r)]
+                  "%.1f xgear.CCVfxDo skill:alt:%d:%s" % (t + 16.0, r, "0.2" if r == 3 else "2.5")]
+            # 🔴 3 つ目の追記（右クリック）: 役ごとの後の手順
+            if r == 1:
+                L += ["%.1f xgear.CCVfxDo foefire:0:me:1.2" % (t + 16.5)]   # バリアを張った間に相手が撃つ = バリアが弾を止めた音（撃たれる側）
+            if r == 2:
+                L += ["%.1f xgear.CCVfxDo ally:8:3" % (t + 19.8), "%.1f xgear.CCVfxDo allyskill:alt:2:2.5" % (t + 20.0)]   # 味方のサポートが自機を回復 = 回復される側
+            if r == 3:
+                L += ["%.1f xgear.CCVfxDo key:alt:0.2" % (t + 24.8)]   # 飛んで EN が切れた（約 8.3 秒）後の猶予の間に右クリック = 着地の点を指す → 自動で降りて着地
             t += BLOCK
     if a.foe:
         for m in MODES:
             L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo %s" % (t + 0.2, ME), "%.1f xgear.CCVfxDo foe:8:0" % (t + 0.3),
                   "%.1f xgear.CCVfxDo foeskill:e:2:1.5" % (t + 1.0),     # 敵のサポートのビームが自機へ（当てられた相手の位置 = 自機・ビームの間）
                   "%.1f xgear.CCVfxDo foeskill:f:1:0.3" % (t + 5.0),     # 敵のディフェンダーの F（自機の足元 = 受けた機体）
-                  "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの透明（8 m = 敵には小さめ）
+                  "%.1f xgear.CCVfxDo foe:5:0" % (t + 8.8), "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの右クリックの透明（5 m = 右クリックの音は敵に 8 m まで・−18 dB）
                   "%.1f xgear.CCVfxDo foe:30:0" % (t + 13.0),
                   "%.1f xgear.CCVfxDo foeskill:e:3:0.3" % (t + 13.3),    # 敵のドローンが自機へ（近い間の知らせ・張り付き = レーザー・飛ぶ音の向き）
                   "%.1f xgear.CCVfxDo %s" % (t + 17.6, ME), "%.1f xgear.CCVfxDo foe:10:0" % (t + 17.7),
                   "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 17.8),    # 敵のジャマーの分身（自機の前）
-                  "%.1f xgear.CCNetAutoFire 1" % (t + 18.4), "%.1f xgear.CCNetAutoFire 0" % (t + 21.4)]   # いちばん近い敵（= 分身もある）を撃つ = 分身を割った本人の音
+                  "%.1f xgear.CCNetAutoFire 1" % (t + 18.4), "%.1f xgear.CCNetAutoFire 0" % (t + 21.4),   # いちばん近い敵（= 分身もある）を撃つ = 分身を割った本人の音
+                  "%.1f xgear.CCVfxDo %s" % (t + 22.3, ME), "%.1f xgear.CCVfxDo foe:6:0" % (t + 22.5), "%.1f xgear.CCVfxDo foeskill:f:4:0.3" % (t + 22.7),   # 🔴 右クリックの追記: 敵のミラージュの透明（6 m）= F の透明の音（敵には小さく）
+                  "%.1f xgear.CCVfxDo %s" % (t + 26.0, ME), "%.1f xgear.CCVfxDo foe:9:0" % (t + 26.1), "%.1f xgear.CCVfxDo foeskill:alt:1:3.0" % (t + 26.2),   # 敵のバリア
+                  "%.1f xgear.CCFeelRigFire 1" % (t + 26.6), "%.1f xgear.CCFeelRigFire 0" % (t + 28.0)]   # 自機の弾が敵のバリアに止められる = バリアが弾を止めた音（撃つ側）
             t += BLOCK
     if a.gate:
         # 🔴 網の監査 g の N-13 の陰性対照: 撮るリグの popdecoy = 一番近い敵の分身を自機の名義で割る（規則の道 = PopDecoy の見通しの門）。
