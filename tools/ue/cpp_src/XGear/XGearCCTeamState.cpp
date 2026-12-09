@@ -79,7 +79,7 @@ void AXGearCCTeamState::ServerKillCallOn(bool bOn)
 {
 	if (!HasAuthority()) { return; }
 	const uint8 V = bOn ? 1 : 0;
-	if (KillCall.On != V) { KillCall.On = V; }
+	if (KillCall.On != V) { KillCall.On = V; ForceNetUpdate(); }   // 監査 tune4_b 無-2: 変わった時はすぐ配る（手元が前の印のまま待つ窓を短く）
 }
 
 void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)

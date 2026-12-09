@@ -24,7 +24,7 @@ RE_END = re.compile(r"\[CC-FLOW-RIG\] タイトルへ戻った = 台本は 2 巡
 RE_PRAC = re.compile(r"\[PRAC-STAGE\] 入室")
 RE_TEAM = re.compile(r"手元のチーム (\d)")
 RE_SRV = re.compile(r"\[CC-TUNE\] 試合の終わり: チームの連続の撃破（xgear\.CCVoKillTeam (\d).*?チーム A 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)（最大 (\d+)）｜ チーム B 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)")
-RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ（サーバーの印 (\d).*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+)・同じ回りにまとまって届いた撃破 (\d+) ｜ 自分の撃破 (\d+) 回の.*?1 秒の内に来なかった (\d+)")
+RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ（サーバーの印 (\d).*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+)・同じ回りにまとまって届いた撃破 (\d+)（うち味方名義で自分の撃破が入っていた (\d+)）・止まっていた間の知らせを飲んだ (\d+) ｜ 自分の撃破 (\d+) 回の.*?1 秒の内に来なかった (\d+)")
 RE_AMB = re.compile(r"\[CC-AMB\]")
 
 
@@ -52,14 +52,15 @@ def check(lines, quiet=False):
     sv = [m for m in (RE_SRV.search(l) for l in lines) if m]
     cl = [m for m in (RE_CLI.search(l) for l in lines) if m]
     R.append((len(sv) == 2 and len(cl) == 2 and my in (0, 1), "試合の終わりの数の行 = サーバー 2・手元 2（試合ごと）・手元のチームが読めた", "サーバー %d・手元 %d・手元のチーム %d" % (len(sv), len(cl), my)))
-    tot = own = dead = merged = 0
+    tot = own = dead = merged = ownin = 0
     for k in range(min(len(sv), len(cl))):
         g = [int(x) for x in sv[k].groups()]
         a, b = g[1:5], g[6:10]
         mine, foe = (a, b) if my == 0 else (b, a)
         c = [int(x) for x in cl[k].groups()]
-        on, heard, mg, miss = c[0], [c[1 + i] + c[5 + i] for i in range(4)], c[11], c[13]
-        okk = my in (0, 1) and g[0] == 1 and on == 1 and sum(heard) + mg == sum(mine) and c[10] == 0 and miss == 0
+        on, heard, mg, inally, stale, miss = c[0], [c[1 + i] + c[5 + i] for i in range(4)], c[11], c[12], c[13], c[15]
+        okk = my in (0, 1) and g[0] == 1 and on == 1 and sum(heard) + mg == sum(mine) and c[10] == 0 and miss == 0 and stale == 0
+        ownin += inally
         tot += sum(mine)
         own += sum(c[1:5])
         dead += c[9]
@@ -70,6 +71,7 @@ def check(lines, quiet=False):
     # 監査 tune4_a 判-2: 自分の撃破の枝・倒れている間・まとまった知らせの枝に証人（リグ xgear.CCRigKill2 が毎試合 通す）
     R.append((own >= 2, "証人: 自分の撃破で鳴らした型 ≥ 2（試合ごとに 1 回以上 = リグ）", "%d 回" % own))
     R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1（倒されている最中の味方にも鳴る）", "%d 回" % dead))
+    R.append((ownin >= 1, "証人: 味方名義のまとまった知らせに自分の撃破が入っていた ≥ 1（人の機体 → 味方の順で同じ刻み = 自分の撃破として 1 回 鳴らす）", "%d 回" % ownin))
     R.append((merged >= 1, "証人: 同じ回りにまとまって届いた撃破 ≥ 1（同じ刻みの 2 機 = 型は 1 回・二重に鳴らさない）", "%d 回" % merged))
     if not quiet:
         for ok, name, val in R:

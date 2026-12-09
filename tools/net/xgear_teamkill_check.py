@@ -19,7 +19,7 @@ import re
 import sys
 
 RE_SRV = re.compile(r"\[CC-TUNE\] 試合の終わり: チームの連続の撃破（xgear\.CCVoKillTeam (\d).*?チーム A 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)（最大 (\d+)）｜ チーム B 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)")
-RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ（サーバーの印 (\d).*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+)・同じ回りにまとまって届いた撃破 (\d+) ｜ 自分の撃破 (\d+) 回の、撃破の知らせ → チームの知らせの差 平均 (-?\d+) ms（(-?\d+)〜(-?\d+)）・チームの知らせが 1 秒の内に来なかった (\d+)")
+RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ（サーバーの印 (\d).*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+)・同じ回りにまとまって届いた撃破 (\d+)（うち味方名義で自分の撃破が入っていた (\d+)）・止まっていた間の知らせを飲んだ (\d+) ｜ 自分の撃破 (\d+) 回の、撃破の知らせ → チームの知らせの差 平均 (-?\d+) ms（(-?\d+)〜(-?\d+)）・チームの知らせが 1 秒の内に来なかった (\d+)")
 RE_OLD = re.compile(r"\[CC-VOICE\] 試合の終わり: 連続キル（.*?数えた 1 キル (\d+)・2 キル (\d+)・3 キル (\d+)・4 キルから (\d+)")
 RE_SYNC = re.compile(r"\[CC-SYNC\] kill（音 (\d+) 回） ｜ 音 ↔ mark: 同じコマ (\d+)・±1 コマ (\d+)・±2 コマ以上 (\d+)（最大 (\d+)・.*?相手なし (\d+)")
 RE_HPV = re.compile(r"\[CC-HPV\].*?敵の器から読めた (\d+)")
@@ -60,7 +60,7 @@ def main():
         g = [int(x) for x in ms.groups()]
         mine, foe = (g[1:5], g[6:10]) if my == 0 else (g[6:10], g[1:5])
         c = [int(x) for x in mc.groups()]
-        on, own, ally, dead, off, mg, nown, avg, lo, hi, miss = c[0], c[1:5], c[5:9], c[9], c[10], c[11], c[12], c[13], c[14], c[15], c[16]
+        on, own, ally, dead, off, mg, inally, stale, nown, avg, lo, hi, miss = c[0], c[1:5], c[5:9], c[9], c[10], c[11], c[12], c[13], c[14], c[15], c[16], c[17], c[18]
         heard = [own[i] + ally[i] for i in range(4)]
         oldh = [int(x) for x in mo.groups()]
         if old:
@@ -74,11 +74,14 @@ def main():
                       "手元 段ごと %s（自分 %s・味方 %s・まとまった %d）｜ サーバー 自分のチーム %s・相手 %s" % (heard, own, ally, mg, mine, foe)))
             R.append((sum(foe) >= 1 and sum(heard) + mg != sum(mine) + sum(foe), "証人: 敵のチームの撃破が 1 回以上在った（0 回 = 上の行は敵の分を確かめていない）", "敵のチーム %d 回" % sum(foe)))
             R.append((sum(oldh) == 0, "前の道（本人の数）で鳴らした 0（型の源は 1 つ）", "段ごと %s" % oldh))
+            # 監査 tune4_b 判-1: 「来なかった」は、撃破の知らせ（届かない事がある口）が落ちた・遅れた時に、音が正しくても +1 になりうる = 従の行（音の数は上の 2 行が主）
             R.append((miss == 0, "自分の撃破で、チームの知らせが 1 秒の内に来なかった 0", "%d" % miss))
+            R.append((stale == 0, "HUD が止まっていた間に飲んだ知らせ 0", "%d" % stale))
             if not noown:
                 R.append((nown >= 1 and sum(own) >= 1, "証人: 自分の撃破で鳴らした型 ≥ 1・差を測れた回数 ≥ 1", "型 %d・測れた %d 回" % (sum(own), nown)))
                 R.append((abs(avg) <= 20 and max(abs(lo), abs(hi)) <= 50, "撃破の知らせ → チームの知らせの差: 平均 ≤ 20 ms・最大 ≤ 50 ms（先に書いた線）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1", "%d 回" % dead))
+                R.append((inally >= 1, "証人: 味方名義のまとまった知らせに自分の撃破が入っていた ≥ 1（リグの段 4）", "%d 回" % inally))
         sy = last(cl, RE_SYNC)
         if sy and not old and not noown:
             y = [int(x) for x in sy.groups()]

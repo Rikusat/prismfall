@@ -72,6 +72,7 @@ namespace XGearCCSound
 	bool AnnounceTeamKill(int32 N, bool bSelf, bool bDead, int32 Merged);   // 返り = 型（金属音）を今 鳴らし始めた
 	void NoteTeamKillOwn(float LagMs, bool bMissed);   // 計器: 自分の撃破で、撃破の知らせとチームの知らせの時刻の差（ms）/ チームの知らせが 1 秒の内に来なかった（計器だけ・鳴らさない）
 	void SetTeamKillMode(bool bOn);                    // HUD が毎フレーム置く: チームの共有が効いている（器の印）= 自分が倒されても手元の数を戻さない
+	void NoteTeamKill(int32 Kind);                     // 計器: 0 = HUD が止まっていた間の知らせを飲んだ（鳴らさない）/ 1 = 味方名義のまとまった知らせに自分の撃破が入っていた
 	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
 	bool HitPosGate(UWorld* W, const AXGearCCPawn* Target, const AXGearCCPawn* Me);   // 🔴 監査 8: 確定音・撃破の音を相手の位置から鳴らしてよいか（機体の光と同じ門・数も数える）
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）

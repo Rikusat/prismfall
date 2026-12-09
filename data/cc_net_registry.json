@@ -455,7 +455,7 @@
   {
    "name": "AXGearCCTeamState::KillCall",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
-   "rate": "チームの誰かが敵を撃破したとき（ForceNetUpdate）",
+   "rate": "チームの誰かが敵を撃破したとき（ForceNetUpdate）。印 On はサーバーの口 xgear.CCVoKillTeam が変わったときだけ（変わった時もすぐ配る = ForceNetUpdate）",
    "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ（通し番号 Seq・チームの数 N・撃破した味方の機体 Killer・サーバーがチームの共有で配っている印 On）。書くのはサーバーの規則だけ（UXGearCCRules::TeamKillCall → ServerKillCall）。手元は通し番号の変わり目で撃破の音の型を鳴らす（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。口 xgear.CCVoKillTeam 0（サーバー）= 印 On が 0・知らせを書かない（前 = 本人だけ・手元の数。手元は印に従う）"
   },
   {
@@ -857,7 +857,7 @@
   },
   {
    "name": "チームの撃破の知らせ（KillCall）",
-   "pattern": "(^|[^\\w])KillCall(\\.(Seq|N|Killer|On))?\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "pattern": "(\\+\\+|--)\\s*[\\w>.\\-]*\\bKillCall(\\.(Seq|N|Killer|On))?\\b|(^|[^\\w])KillCall(\\.(Seq|N|Killer|On))?\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
    "allow_files": [
     "XGearCCTeamState\\.cpp"
    ]

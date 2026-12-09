@@ -1361,6 +1361,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		SndKcTickT = Now;
 		const bool bTeamOn = Kts && Kts->KillCall.On != 0;
 		XGearCCSound::SetTeamKillMode(bTeamOn);
+		if (bStale && bTeamOn && Kts == SndKcTs.Get() && SndKcSeq != 0 && Kts->KillCall.Seq != SndKcSeq) { XGearCCSound::NoteTeamKill(0); }   // 監査 tune4_b 軽-1: 飲んだ知らせを数える（計器）
 		if (Kts != SndKcTs.Get() || bStale || !bTeamOn) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCall.Seq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; }   // 初めて見えた器・止まっていた後・印が 0 = 今の番号から
 		else if (Kts->KillCall.Seq != SndKcSeq)
 		{
@@ -1370,6 +1371,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			const bool bPend = SndKcOwnPendT >= 0.f && Now - SndKcOwnPendT < 0.50f;
 			const bool bOwnIn = Kts->KillCall.Killer.Get() == Me || (Jump >= 2 && bPend);   // 自分の撃破が入っている（まとまった知らせの名義が味方でも、自分の撃破の知らせが来ていれば自分の撃破）
 			if (XGearCCSound::AnnounceTeamKill(int32(Kts->KillCall.N), bOwnIn, Me->bDead, Jump - 1) && bOwnIn) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			if (bOwnIn && Kts->KillCall.Killer.Get() != Me) { XGearCCSound::NoteTeamKill(1); }   // 計器: 味方名義のまとまりに自分の撃破が入っていた
 			if (bOwnIn)
 			{
 				if (SndKcOwnPendT >= 0.f) { XGearCCSound::NoteTeamKillOwn((Now - SndKcOwnPendT) * 1000.f, false); bSndKcNoted = true; }   // 撃破の知らせが先 → チームの知らせが後
