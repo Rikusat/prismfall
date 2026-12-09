@@ -6,7 +6,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "HAL/IConsoleManager.h"
-#include "XGearCCCfg.h"
 
 // 試し（陰性対照・サーバー・既定 0）: 1 = 器を全員に配る（敵のクライアントにも届く = 計器が漏れを見つけられる事を確かめる）
 static int32 GXGearCCTeamStateAll = 0;
@@ -21,13 +20,6 @@ AXGearCCTeamState::AXGearCCTeamState()
 	PrimaryActorTick.bCanEverTick = false;
 }
 
-void AXGearCCTeamState::BeginPlay()
-{
-	Super::BeginPlay();
-	// 🔴 tune4（docs/78 §5z-24）: チームの共有の印の初めの値 = サーバーの口 xgear.CCVoKillTeam。撃破のたびに規則（TeamKillCall）が読み直す
-	if (HasAuthority()) { KillCall.On = (XGearCCCfg::VoKillTeam() != 0) ? 1 : 0; }
-}
-
 void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -38,7 +30,6 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCTeamState, AllyHP);
 	DOREPLIFETIME(AXGearCCTeamState, AllyTabRows);
 	DOREPLIFETIME(AXGearCCTeamState, Spotted);
-	DOREPLIFETIME(AXGearCCTeamState, KillCall);
 }
 
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
@@ -72,22 +63,6 @@ void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime, bool bWi
 	M.EndTime = EndTime;
 	M.HpEndTime = bWithHP ? EndTime : 0.f;
 	Marks.Add(M);
-}
-
-void AXGearCCTeamState::ServerKillCall(AXGearCCPawn* Killer, int32 N)
-{
-	if (!HasAuthority()) { return; }
-	KillCall.Seq = uint8(KillCall.Seq + 1); if (KillCall.Seq == 0) { KillCall.Seq = 1; }   // 0 = まだ無い
-	KillCall.N = uint8(FMath::Clamp(N, 1, 255));
-	KillCall.Killer = Killer;
-	ForceNetUpdate();   // 撃破の知らせ（機体の持ち主への知らせ）と同じ回りに出す = 音が遅れない
-}
-
-void AXGearCCTeamState::ServerKillCallOn(bool bOn)
-{
-	if (!HasAuthority()) { return; }
-	const uint8 V = bOn ? 1 : 0;
-	if (KillCall.On != V) { KillCall.On = V; ForceNetUpdate(); }   // 監査 tune4_b 無-2: 変わった時はすぐ配る（手元が前の印のまま待つ窓を短く）
 }
 
 void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)
