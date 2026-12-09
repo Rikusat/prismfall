@@ -204,13 +204,6 @@ private:
 	void TickDrones(float Dt);
 	void EnsureTeamStates();
 	TWeakObjectPtr<AXGearCCTeamState> TeamSt[2];          // 味方だけに配る器（チームごと）
-	// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破（サーバーだけ）。数 = チームの最後の撃破から xgear.CCVoKillChainSec 秒の内なら +1・過ぎたら 1。撃破した本人が倒されても戻さない
-	int32 TeamKillN[2] = { 0, 0 };
-	float TeamKillLastT[2] = { -1.e9f, -1.e9f };
-	int32 TeamKillHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };   // 計器: 段ごとの回数（1・2・3・4 以上）
-	int32 TeamKillMaxN[2] = { 0, 0 };
-	int32 RigKill2Step = 0;
-	float RigLateAt = -1.f; bool bRigLateIsKill = false; TWeakObjectPtr<AXGearCCPawn> RigLateTgt, RigLateBy;   // 試しの口 xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
 	void RigKill2Tick();   // 試しの口 xgear.CCRigKill2
 	void TeamKillCall(AXGearCCPawn* From);
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
@@ -249,4 +242,12 @@ private:
 	bool InBase(int32 Team, const FVector2D& MapXY) const { return Team >= 0 && Team < 2 && bBase[Team] && FVector2D::Distance(MapXY, BaseXY[Team]) <= XGearCC::BaseZoneRM; }
 	bool InCore(const AXGearCCPawn* P) const;
 	float Now() const;
+	// 🔴 tune4: 足した欄はクラスの末尾に置く（前からある欄の位置を変えない = 同じ種の一致・/fp:fast の覚え書き）
+	// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破（サーバーだけ）。数 = チームの最後の撃破から xgear.CCVoKillChainSec 秒の内なら +1・過ぎたら 1。撃破した本人が倒されても戻さない
+	int32 TeamKillN[2] = { 0, 0 };
+	float TeamKillLastT[2] = { -1.e9f, -1.e9f };
+	int32 TeamKillHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };   // 計器: 段ごとの回数（1・2・3・4 以上）
+	int32 TeamKillMaxN[2] = { 0, 0 };
+	int32 RigKill2Step = 0;
+	float RigLateAt = -1.f; bool bRigLateIsKill = false; TWeakObjectPtr<AXGearCCPawn> RigLateTgt, RigLateBy;   // 試しの口 xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
 };

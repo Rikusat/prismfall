@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "HAL/IConsoleManager.h"
+#include "XGearCCCfg.h"
 
 // 試し（陰性対照・サーバー・既定 0）: 1 = 器を全員に配る（敵のクライアントにも届く = 計器が漏れを見つけられる事を確かめる）
 static int32 GXGearCCTeamStateAll = 0;
@@ -18,6 +19,13 @@ AXGearCCTeamState::AXGearCCTeamState()
 	bAlwaysRelevant = false;   // 🔴 全員には配らない（下の IsNetRelevantFor が決める）
 	SetNetUpdateFrequency(10.f);
 	PrimaryActorTick.bCanEverTick = false;
+}
+
+void AXGearCCTeamState::BeginPlay()
+{
+	Super::BeginPlay();
+	// 🔴 tune4（docs/78 §5z-24）: チームの共有の印の初めの値 = サーバーの口 xgear.CCVoKillTeam。撃破のたびに規則（TeamKillCall）が読み直す
+	if (HasAuthority()) { KillCall.On = (XGearCCCfg::VoKillTeam() != 0) ? 1 : 0; }
 }
 
 void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

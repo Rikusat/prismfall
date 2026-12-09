@@ -185,8 +185,6 @@ void UXGearCCRules::Begin()
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合の数（実際に使う）: %d 対 %d・試合 %.0f 秒・勝利 %.0f P・終盤 %.0f 秒 ｜ 配置ファイルの表示用の数（試合では使っていない）= players_per_team %s・session_sec %s・target_score %s"),
 		       Na, Nb, GS->MatchLengthSec, GS->TargetScore, GS->EndgameAtSec, *Prm(TEXT("players_per_team")), *Prm(TEXT("session_sec")), *Prm(TEXT("target_score")));
 	}
-	for (int32 t = 0; t < 2; ++t) { TeamKillN[t] = 0; TeamKillLastT[t] = -1.e9f; TeamKillMaxN[t] = 0; for (int32 k = 0; k < 4; ++k) { TeamKillHist[t][k] = 0; } }   // 監査 tune4_a 判-4: 試合ごとの数
-	RigKill2Step = 0;
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
 	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),
@@ -484,6 +482,7 @@ static FAutoConsoleVariableRef CVarXGearCCRigBridge(TEXT("xgear.CCRigBridge"), G
 void UXGearCCRules::RigCapTick(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+	RigKill2Tick();   // tune4: 試しの口 xgear.CCRigKill2（Tick には足さない = 同じ種の一致を守る。出荷の版では呼ばない）
 	if (GXGearCCRigBridge != 0 && GS)
 	{
 		GS->BridgeFallTime = (GXGearCCRigBridge == 1) ? Now() : -1.f;
@@ -2713,7 +2712,6 @@ void UXGearCCRules::Tick(float Dt)
 	TickSkills(Dt);
 	TickCombat(Dt);
 	RigCapTick(Dt);   // p253r
-	RigKill2Tick();    // tune4: 試しの口（出荷の版では何もしない）
 	#if !UE_BUILD_SHIPPING
 	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
 	{
@@ -2902,7 +2900,7 @@ void UXGearCCRules::TickSpotted()
 
 // ════ 🔴 段 5: bot の目と回す役が読む口（読むだけ）════
 // 試しの口 xgear.CCRigKill2 <秒>: 人の機体が同じ刻みに近い敵 2 機を倒す（規則の Kill を直に呼び、当たった知らせを主射撃と同じ順に送る = 人の機体は自陣の安全地帯に居て ApplyDamage は通らない）→ 段を続ける（監査 tune4_a 直-2・直-3 の再現・tune4_b 判-5 の証人）
-void UXGearCCRules::RigKill2Tick()
+FORCENOINLINE void UXGearCCRules::RigKill2Tick()
 {
 	// 段 0 = <秒> に人の機体が同じ刻みに 2 機 / 1 = +1.5 秒に人の機体が 1 機 / 2 = +3.0 秒に敵が人の機体を倒す / 3 = +4.0 秒に味方の bot が 1 機（人の機体は倒れている）
 	//    / 4 = +9.5 秒（敵が 2 機・人の機体が復帰してから）に 人の機体 → 味方の bot の順で同じ刻みに 1 機ずつ（器には味方名義の 1 つだけが載る = 番号の跳び 2）
@@ -2963,7 +2961,7 @@ void UXGearCCRules::RigKill2Tick()
 }
 
 // 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破を数えて、味方だけに配る器へ知らせを書く（敵のチームには届かない）
-void UXGearCCRules::TeamKillCall(AXGearCCPawn* From)
+FORCENOINLINE void UXGearCCRules::TeamKillCall(AXGearCCPawn* From)
 {
 	if (!From || From->Team < 0 || From->Team > 1) { return; }
 	const int32 T = From->Team;
@@ -2972,8 +2970,10 @@ void UXGearCCRules::TeamKillCall(AXGearCCPawn* From)
 	TeamKillN[T] = N; TeamKillLastT[T] = Tn;
 	++TeamKillHist[T][FMath::Min(N, 4) - 1];
 	TeamKillMaxN[T] = FMath::Max(TeamKillMaxN[T], N);
+	AXGearCCTeamState* Ts = TeamSt[T].Get();
+	if (Ts) { Ts->ServerKillCallOn(XGearCCCfg::VoKillTeam() != 0); }   // 印 = 器ができた時（BeginPlay）と撃破のたび（TickSkills の毎刻みには足さない）
 	if (XGearCCCfg::VoKillTeam() == 0) { return; }   // 前の形 = 知らせを配らない（手元が本人の数で鳴らす）
-	if (AXGearCCTeamState* Ts = TeamSt[T].Get()) { Ts->ServerKillCall(From, N); }
+	if (Ts) { Ts->ServerKillCall(From, N); }
 }
 
 AXGearCCTeamState* UXGearCCRules::TeamStateOf(int32 Team) const { return (Team >= 0 && Team < 2) ? TeamSt[Team].Get() : nullptr; }

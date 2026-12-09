@@ -56,6 +56,7 @@ public:
 	AXGearCCTeamState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const override;
+	virtual void BeginPlay() override;   // 🔴 tune4: サーバー = チームの共有の印 KillCall.On の初めの値（規則の毎刻みには足さない）
 
 	UPROPERTY(Replicated) int8 Team = -1;
 	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
