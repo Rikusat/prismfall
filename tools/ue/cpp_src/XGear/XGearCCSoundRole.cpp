@@ -522,9 +522,9 @@ bool XGearCCSound::RoleSkipRoad()
 uint8 XGearCCSound::RoleSeenMask()
 {
 	// 4 = ドローンに狙われて近い（新しい知らせ = 見られている音に数えない）/ 2 = 張り付いた（口 1・2 = レーザーのループが代わり = 止める）
-	if (RoleMode() == 0) { return uint8(~4u); }
-	if (RoleMode() == 1 && !Have(ER::OpELaser)) { return uint8(~4u); }
-	return uint8(~(4u | 2u));
+	if (RoleMode() == 0) { return uint8(0xFB); }                            // 4 を外す
+	if (RoleMode() == 1 && !Have(ER::OpELaser)) { return uint8(0xFB); }
+	return uint8(0xF9);                                                    // 4 と 2 を外す
 }
 
 float XGearCCSound::MixHz(float A, float B)
