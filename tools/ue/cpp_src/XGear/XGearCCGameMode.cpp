@@ -159,9 +159,6 @@ static FAutoConsoleVariableRef CVarXGearCCFlowRigPrac(TEXT("xgear.CCFlowRigPrac"
 static int32 GXGearCCFlowRigPracStep = 0;
 // 🔴 台本は 1 巡だけ（リザルトの 3 でマップを読み直すと GameMode が作り直される = 戻ってきたタイトルでは押さない）
 static bool GXGearCCFlowRigLooped = false;
-// 🔴 tune4 段 2（docs/78 §5z-24）: 導線の台本を N 巡（既定 1 = 前のまま）。2 = リザルト → タイトルへ戻った後、もう 1 回 プレイ → 試合 = 世界を読み直した後の 2 試合目まで通す
-static int32 GXGearCCFlowRigLoops = 1, GXGearCCFlowRigLoopN = 0;
-static FAutoConsoleVariableRef CVarXGearCCFlowRigLoops(TEXT("xgear.CCFlowRigLoops"), GXGearCCFlowRigLoops, TEXT("CC 導線の台本（xgear.CCFlowRig と一緒に）: 巡る回数（既定 1）。2 = タイトルへ戻った後にもう 1 試合（世界を読み直した後の試合 = 静的な印の作りが落ちる道）"));
 static void CCSetCvarInt(const TCHAR* Name, int32 V)
 {
 	if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(Name)) { Cv->Set(V, ECVF_SetByConsole); }
@@ -2063,21 +2060,8 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (GXGearCCFlowRig != 0 && FlowT >= 1.2f && (FlowShotMask & 32) == 0) { FlowShotMask |= 32; FlowShot(GXGearCCFlowRigLooped ? TEXT("flow_6_title_back") : TEXT("flow_0_title")); }
 		if (GXGearCCFlowRig != 0 && GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f)
 		{
-			if (GXGearCCFlowRigLoopN + 1 < GXGearCCFlowRigLoops)
-			{
-				++GXGearCCFlowRigLoopN; GXGearCCFlowRigLooped = false;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = %d 巡目へ（もう 1 試合 = 世界を読み直した後の試合・xgear.CCFlowRigLoops %d）"), GXGearCCFlowRigLoopN + 1, GXGearCCFlowRigLoops);
-			}
-			else if (GXGearCCFlowRigLoops > 1)
-			{
-				bFlowRigTitleDone = true;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = 台本は %d 巡で終わり（もう押さない）"), GXGearCCFlowRigLoops);
-			}
-			else
-			{
 			bFlowRigTitleDone = true;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] タイトルへ戻った = 台本は 1 巡で終わり（もう押さない）"));
-			}
 		}
 		// 🔴 2026-11-24 台本の寄り道: 最初のタイトルで 4（確認部屋）。部屋で Esc → 戻ったタイトル（GameMode は作り直し）で下の設定・プレイへ続ける
 		if (GXGearCCFlowRig != 0 && GXGearCCFlowRigPrac != 0 && GXGearCCFlowRigPracStep == 0 && !GXGearCCFlowRigLooped && !bFlowRigTitleDone && FlowT >= 2.f && FlowRigUpAt < 0.f)
@@ -2091,7 +2075,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		{
 			// 🔴 1 回に 1 つ（押したキーが離れるまで次を押さない = 前の版は 2 と Enter を続けて押し、設定が Enter で閉じた）。設定から戻ると下で武装し直す
 			bFlowRigTitleDone = true;
-			if (GXGearCCFlowRigSet != 0 && !bFlowRigSetDone && GXGearCCFlowRigLoopN == 0) { bFlowRigSetDone = true; RigPress(EKeys::Two, TEXT("2（設定）")); }   // 台本: 先に設定を通ってからプレイ
+			if (GXGearCCFlowRigSet != 0 && !bFlowRigSetDone) { bFlowRigSetDone = true; RigPress(EKeys::Two, TEXT("2（設定）")); }   // 台本: 先に設定を通ってからプレイ
 			else { RigPress(EKeys::Enter, TEXT("Enter（プレイ）")); }
 		}
 		const bool bDev = !UE_BUILD_SHIPPING;

@@ -63,8 +63,6 @@ namespace XGearCCCfg
 	int32 Skill5t();                    // xgear.CC5t（ビット 1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot が使う・既定 15・0 = b272 の振る舞い）
 	int32 Tune();                       // 🔴 docs/78 §5z-15: xgear.CCTune（機体とスキルの調整のビット・0 = 前の仕様）
 	int32 TuneB();                      // 🔴 docs/78 §5z-17: xgear.CCTuneB（1 衛星攻撃 v2 / 2 巡回する分身・サーバーだけ）
-	int32 VoKillTeam();                 // 🔴 tune4（docs/78 §5z-24）: xgear.CCVoKillTeam（1 = 撃破のアナウンスをチームで共有）
-	float KillChainSec();               // xgear.CCVoKillChainSec（連続の撃破と数える秒・サーバーの規則と手元の前の道の両方が読む）
 	int32 TuneOf(const class UWorld* W);   // 全員に配られたビット（GameState::Rule5t の上の 8 ビット）= 手元の見えが読む
 	const struct XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits);   // 役とビットから武器の行（xgear.CC5tP の上書きつき）
 	float AltP(const TCHAR* Key, float Def);   // xgear.CC5tP の "名前=値" の上書き（無ければ Def = XGearCC::Alt の表の値）
@@ -88,8 +86,6 @@ namespace XGearCCCfg
 	bool RigPanelReject();              // 試しの口（tune2）
 	bool RigPanelRejectKill();          // 試しの口（tune3 段 0）: 退けた刻みにその機体を倒す
 	bool RigPanelNoUndo();              // 試しの口（tune3）: 退けても速さを戻さない = 台本 37 ⑥〜⑧ の陰性対照（出荷の版では偽）
-	float RigKill2Sec();                // 試しの口（tune4）: 人の機体が同じ刻みに 2 機を倒す試合の秒（出荷の版では 0）
-	float RigKill2LagSec();             // 試しの口（tune4）: リグの段 1 の撃破の知らせをずらす秒（+ = 後に・− = 先に。出荷の版では 0）
 	float RigPlaceHatchSec();           // 試しの口（tune2）
 	bool RigSpeedK1();                  // 試しの口（tune2）: 速さの倍率を配らない（出荷の版では偽）
 	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）
