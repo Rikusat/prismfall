@@ -2418,9 +2418,10 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (!P->bDead && !P->bIsDecoy && XGearCCSeenBitsOn())   // 監査 β P2: 配る側で止める口（xgear.CCSeenBits 0 = 配らない = 戻す）
 			{
 				if (XGearCCSeenMarkOn()) { if (const AXGearCCTeamState* Tf = TeamSt[FMath::Clamp(1 - P->Team, 0, 1)].Get()) { if (Tf->IsMarked(P, Now())) { Seen |= 1; } } }   // 既定 2 = 印は配らない
-				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } }
+				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } else if (Dn && !Dn->bAttached && Dn->Target.Get() == P && XGearCCCfg::RoleDroneWarn() && FVector::DistSquared(Dn->GetActorLocation(), P->GetActorLocation()) < FMath::Square(XGearCCCfg::DroneWarnM() * 100.f)) { Seen |= 4; } }   /* 🔴 docs/78 §5z-26: 4 = ドローンに狙われて近い（持ち主だけ）*/
 			}
 			if (P->NetSkill.SeenBits != Seen) { P->NetSkill.SeenBits = Seen; }
+			if (P->NetSkill.MisfireSeq != P->MisfireN) { P->NetSkill.MisfireSeq = P->MisfireN; }   // 🔴 docs/78 §5z-26: 分身を割った本人への知らせ（持ち主だけ・変わり目だけ）
 		}
 		// 🔴 段 4 波 3: 着地の予定は味方だけに配る器へ（N-16）
 		if (P->Move->bAutoLand) { if (AXGearCCTeamState* Tl = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get()) { Tl->ServerLand(P, FVector(P->Move->LandXCm, P->Move->LandYCm, P->Move->FlyBaseZCm), Now() + 0.5f); } }

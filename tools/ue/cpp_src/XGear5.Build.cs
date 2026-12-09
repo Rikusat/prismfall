@@ -34,7 +34,7 @@ public class XGear5 : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Synthesis" });   // 🔴 docs/78 §5z-26: ドローンの向きの部品（Panner・StereoDelay = エンジンの既定で有効なプラグイン）
 		// 🔴 段 6 c: Niagara の効果を雛形から組む道具（XGearCCVfxBuild）= エディタのビルドだけ
 		if (Target.bBuildEditor)
 		{

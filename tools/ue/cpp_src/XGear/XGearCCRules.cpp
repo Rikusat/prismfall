@@ -279,6 +279,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 		if (GXGearCCDecoyPopHits > 1 && ++DecoyHitN.FindOrAdd(Target) < GXGearCCDecoyPopHits) { ++DecoySoakN; return 0.f; }
 		DecoyHitN.Remove(Target);
 		PopDecoy(Target, From);
+		if (From && XGearCCCfg::RoleMisfire() && Now() >= From->MisfireNextT) { ++From->MisfireN; From->MisfireNextT = Now() + XGearCCCfg::RoleMisfireCd(); }   // 🔴 docs/78 §5z-26: 分身を割った本人への知らせ（XGearCCSkills.cpp が持ち主だけの器へ写す）
 		return 0.f;
 	}   // 🔴 段 4 波 4: 影分身は 1 回当たると割れる（撃った敵に印）
 	if (Target->RoleIdx == 1 && int32(GS->CoreOwner) == Target->Team && InCore(Target)) { Amount *= Skill::GuardDamageK; }   // 🔴 段 4 波 2: 守りの構え

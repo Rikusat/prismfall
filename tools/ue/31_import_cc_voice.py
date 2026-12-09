@@ -35,13 +35,19 @@ def to_mono(src, dst, how):
     mv = memoryview(raw).cast("h")
     if how == "L":
         out = mv[0::2].tobytes()
+    elif how == "D":
+        import array
+        a = array.array("h", mv[0::2])
+        d = array.array("h", [0]) * (2 * len(a))
+        d[0::2] = a; d[1::2] = a
+        out = d.tobytes()
     else:
         import array
         a = array.array("h", mv[0::2]); b = array.array("h", mv[1::2])
         out = array.array("h", (int(round((x + y) / 2.0)) for x, y in zip(a, b))).tobytes()
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     o = wave.open(dst, "wb")
-    o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr); o.writeframes(out)
+    o.setnchannels(2 if how == "D" else 1); o.setsampwidth(2); o.setframerate(sr); o.writeframes(out)
     o.close()
 
 eal = unreal.EditorAssetLibrary
@@ -78,7 +84,7 @@ for r in rows:
         bad.append(name + ": WAV の中身が表と違う（置き直した = 受け入れをやり直す: xgear_voice_check.py --write）")
         continue
     mono = r.get("mono") or ""
-    items.append((name + ("_" + mono if mono in ("L", "M") else ""), wav, sha + mono))
+    items.append((name + ("_" + mono if mono in ("L", "M", "D") else ""), wav, sha + mono))
 if bad:
     raise RuntimeError("[VOICE-IMPORT] 🔴 表と WAV が合わない %d 件 = 止める: %s" % (len(bad), bad))
 
@@ -96,7 +102,7 @@ for aname, wav, sha in items:
     else:
         n_new += 1
     src = wav
-    if aname.endswith("_L") or aname.endswith("_M"):
+    if aname.endswith("_L") or aname.endswith("_M") or aname.endswith("_D"):
         src = os.path.join(TMP, aname + ".wav")
         to_mono(wav, src, aname[-1])
     t = unreal.AssetImportTask()
@@ -136,6 +142,8 @@ for aname, _, _ in items:
         miss.append(aname + "（ループでない）")
     elif (aname.endswith("_L") or aname.endswith("_M")) and int(a.get_editor_property("num_channels")) != 1:
         miss.append(aname + "（1 本でない）")
+    elif aname.endswith("_D") and int(a.get_editor_property("num_channels")) != 2:
+        miss.append(aname + "（2 ch でない）")
     elif a.get_editor_property("sound_asset_compression_type") != unreal.SoundAssetCompressionType.PCM:
         miss.append(aname + "（PCM でない）")
 if miss:

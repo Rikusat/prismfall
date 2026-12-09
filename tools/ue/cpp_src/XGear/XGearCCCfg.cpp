@@ -532,10 +532,22 @@ int32 TuneB() { return GXGearCCTuneB; }
 // 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
 static int32 GXGearCCVoKillTeam = 1;
 static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーが読む（手元は、サーバーが味方だけに配る器に載せる印に従う = 形 A ではサーバーに入れる）。試合の前に入れる（試合中に替えると、替えた後の、チームごとの最初の撃破 1 つが鳴らない・二重に鳴る事がある）"));
+static int32 GXGearCCRoleMisfire = 1;
+static FAutoConsoleVariableRef CVarXGearCCRoleMisfire(TEXT("xgear.CCRoleMisfire"), GXGearCCRoleMisfire, TEXT("CC docs/78 §5z-26: 1 = 敵がジャマーの分身を撃って割った時、撃った本人だけに知らせる（サーバーは持ち主だけの器に数を書く・手元は音を鳴らす・既定）/ 0 = 知らせない = 前"));
+static float GXGearCCRoleMisfireCd = 1.5f;
+static FAutoConsoleVariableRef CVarXGearCCRoleMisfireCd(TEXT("xgear.CCRoleMisfireCd"), GXGearCCRoleMisfireCd, TEXT("CC docs/78 §5z-26: 分身を割った知らせを同じ本人へ出す間隔 秒（既定 1.5 = ミラージュの 4 体を続けて割っても 1 回）"));
+static int32 GXGearCCRoleDroneWarn = 1;
+static FAutoConsoleVariableRef CVarXGearCCRoleDroneWarn(TEXT("xgear.CCRoleDroneWarn"), GXGearCCRoleDroneWarn, TEXT("CC docs/78 §5z-26: 1 = ドローンに狙われて近い本人へ知らせる（持ち主だけの SeenBits 4・既定）/ 0 = 前"));
+static float GXGearCCDroneWarnM = 25.f;
+static FAutoConsoleVariableRef CVarXGearCCDroneWarnM(TEXT("xgear.CCDroneWarnM"), GXGearCCDroneWarnM, TEXT("CC docs/78 §5z-26: ドローンが近いと数える距離 m（既定 25）"));
 static float GXGearCCVoKillChainSec = 10.f;
 static FAutoConsoleVariableRef CVarXGearCCVoKillChainSec(TEXT("xgear.CCVoKillChainSec"), GXGearCCVoKillChainSec, TEXT("CC docs/78 §5z-22・§5z-24: 前の撃破（チームの共有 = チームの最後の撃破）からこの秒の内に次を倒したら +1（既定 10）。過ぎたら 1 へ戻る"));
 int32 VoKillTeam() { return GXGearCCVoKillTeam; }
 float KillChainSec() { return FMath::Max(0.f, GXGearCCVoKillChainSec); }
+int32 RoleMisfire() { return GXGearCCRoleMisfire; }
+float RoleMisfireCd() { return FMath::Max(0.f, GXGearCCRoleMisfireCd); }
+int32 RoleDroneWarn() { return GXGearCCRoleDroneWarn; }
+float DroneWarnM() { return FMath::Max(0.f, GXGearCCDroneWarnM); }
 // 🔴 tune3: 分身（E）の再使用の秒。ビットが切 = 前の定数そのまま（同じ種の一致を崩さない）。数の上書き = xgear.CC5tP CloneCdSec=
 float CloneCdSecOf(int32 TuneBits)
 {

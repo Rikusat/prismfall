@@ -1390,7 +1390,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if ((Me->StatusBits & 2) && !(SndPrevStatus & 2)) { Play(EId::Slowed, 1.f, nullptr, FOld::None()); }        // 新: 減速
 	if ((Me->StatusBits & 8) && !(SndPrevStatus & 8)) { Play(EId::ArmorBroken, 1.f, nullptr, FOld::None()); }   // 新: 破甲を受けた
 	SndPrevStatus = Me->StatusBits;
-	if ((Sk.SeenBits & ~SndPrevSeen) != 0 && Me->MaxHP > 0.f) { Play(EId::Tracked, 1.f, nullptr, FOld::None()); }   // 新: 見られている（印 / ドローン）
+	if ((Sk.SeenBits & ~SndPrevSeen & XGearCCSound::RoleSeenMask()) != 0 && Me->MaxHP > 0.f) { Play(EId::Tracked, 1.f, nullptr, FOld::None()); }   // 新: 見られている（印 / ドローン）
 	SndPrevSeen = Sk.SeenBits;
 	const bool bUltFull = Sk.Ult >= 100;
 	if (bUltFull && !bSndPrevUltFull && Me->MaxHP > 0.f) { Play(EId::UltReady, 1.f, nullptr, FOld::None()); }      // 新: 奥の手がたまった
@@ -1413,7 +1413,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			else { Own(EId::AnchorField, 1.f, FOld::As(EId::Impact, 0.8f)); }                      // 前 = 衝撃 × 0.8
 			break;
 		case 2:
-			if (Slot == 0) { if (bT32s) { Own(EId::Road, 1.f, FOld::None()); } else { Own(EId::BeamRepair, 1.f, FOld::Same()); } }
+			if (Slot == 0) { if (bT32s) { if (!XGearCCSound::RoleSkipRoad()) { Own(EId::Road, 1.f, FOld::None()); } }   /* 🔴 docs/78 §5z-26: パネルを置く音 = 区画 7 の新しい音（パネルの位置）*/ else { Own(EId::BeamRepair, 1.f, FOld::Same()); } }
 			else if (Slot == 1) { Own(EId::BeamStun, 1.f, FOld::Same()); }
 			else { Own(EId::RecoveryField, 1.f, FOld::As(EId::BeamRepair)); }                      // 前 = リペア
 			break;

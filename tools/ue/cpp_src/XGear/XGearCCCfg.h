@@ -65,6 +65,10 @@ namespace XGearCCCfg
 	int32 TuneB();                      // 🔴 docs/78 §5z-17: xgear.CCTuneB（1 衛星攻撃 v2 / 2 巡回する分身・サーバーだけ）
 	int32 VoKillTeam();                 // 🔴 tune4（docs/78 §5z-24）: xgear.CCVoKillTeam（1 = 撃破のアナウンスをチームで共有）
 	float KillChainSec();               // xgear.CCVoKillChainSec（連続の撃破と数える秒・サーバーの規則と手元の前の道の両方が読む）
+	int32 RoleMisfire();                // 🔴 docs/78 §5z-26: xgear.CCRoleMisfire（1 = 分身を割った本人へ知らせる・サーバーは数を書く / 手元は鳴らす）
+	float RoleMisfireCd();              // xgear.CCRoleMisfireCd（同じ本人へ知らせる間隔 秒）
+	int32 RoleDroneWarn();              // xgear.CCRoleDroneWarn（1 = ドローンに狙われて近い本人の SeenBits 4 を書く）
+	float DroneWarnM();                 // xgear.CCDroneWarnM（近いと数える距離 m）
 	int32 TuneOf(const class UWorld* W);   // 全員に配られたビット（GameState::Rule5t の上の 8 ビット）= 手元の見えが読む
 	const struct XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits);   // 役とビットから武器の行（xgear.CC5tP の上書きつき）
 	float AltP(const TCHAR* Key, float Def);   // xgear.CC5tP の "名前=値" の上書き（無ければ Def = XGearCC::Alt の表の値）

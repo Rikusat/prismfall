@@ -133,6 +133,7 @@ public:
 	UPROPERTY(Replicated) uint8 AltBits = 0;
 	UPROPERTY(Replicated) uint8 AltYaw8 = 0;
 	bool IsCloaked() const { return (AltBits & 1) != 0; }
+	uint8 MisfireN = 0; float MisfireNextT = -1.f;   // 🔴 docs/78 §5z-26（サーバーだけ・複製しない）: 分身を割った回数 → NetSkill.MisfireSeq（持ち主だけ）・次に数えてよい時刻。Sk の外 = 復帰で 0 に戻らない（戻ると手元が「変わった」と読む）
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
 	float LastFireT = -1000.f;        // サーバーだけ（配らない）: 最後に弾を出した時刻 = 見える出来事（bot の目が読む・段 5）

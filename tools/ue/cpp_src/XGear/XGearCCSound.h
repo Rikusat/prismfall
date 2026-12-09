@@ -108,6 +108,20 @@ namespace XGearCCSound
 	void SetLoopWant(EId Id, float V);   // ループの欲しい大きさ 0〜1（灯 = 世界の出来事が書く）
 	void ResetWorld();
 	FVector ListenerPos(UWorld* W, const AXGearCCPawn* Me);
+	// ---- 🔴 ロール別の銃声とスキルの音（docs/78 §5z-26・tune4 の 2 つ目の追記・XGearCCSoundRole.cpp）----
+	int32 RoleMode();                  // xgear.CCRoleSfx（口 3 の時だけ・それ以外 = 0）: 0 前 / 1 新 / 2 無音（確かめ = 前も新も鳴らさない）
+	bool RoleSilence(int32 i);         // この名前の音（当て先の前の音）を今 止めるか（止めた数を数える）
+	USoundWave* RoleSwap(int32 i, float& OutGain, float& OutPitchPct, float& OutVolDb, int32& OutKey);   // 口 1 = 名前の表の波を替える（無い = nullptr = 前の波）
+	bool RoleSkipRoad();               // サポートの Q（加速パネル）の自機の道の音を止めるか
+	uint8 RoleSeenMask();              // 見られている音（Tracked）に数える SeenBits（4 = ドローンの接近はいつも外す・2 = 張り付きは口 1・2 で外す）
+	float RoleMembraneHz(const FVector& Src);   // ドームの膜（自機がドームの中 = 外の音の高い所を削る Hz・0 = 削らない）
+	float MixHz(float A, float B);     // 2 つの削りを合わせる（低い方 = 強い方・0 = 削らない）
+	void TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn);
+	void ResetRole();
+	void LogRole(const TCHAR* Why);
+	UXGearCCSfxSynth* Sink();          // 音の受け口（無い = nullptr）
+	float MasterGain();                // xgear.CCSfxGain
+	bool IsImp(EId Id);                // 大事な音（名前の表）
 }
 
 /** 音の受け口（HUD が持つ）。前の音 = 手続き型の合成（声 12 本）/ 新しい音の資産・同時の数の決め・ループの部品を UPROPERTY で持つ（GC から守る）。*/
@@ -158,6 +172,9 @@ public:
 	bool bPreloadDone = false;   // 🔴 tune2: 音の資産を先に読んだ
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> AmbWaves;           // 🔴 環境音の一新（docs/78 §5z-21）: 7 本（土台 2・コアの中 2・場所の音 3）・無い = nullptr
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> AmbComps;      // 部品（土台 4 + 場所 7 = 縁 3・橋 2・結晶 2）
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> RoleSfx;            // 🔴 docs/78 §5z-26: ロール別の音（XGearCCSoundRole.cpp の表の並び・無い = nullptr = 前の音のまま）
+	UPROPERTY() TArray<TObjectPtr<UObject>> RoleFx;                // ドローンの向きの部品（鎖・振り・遅れ = 実行時に作った物を GC から守る）
+	bool bLoadedRole = false;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

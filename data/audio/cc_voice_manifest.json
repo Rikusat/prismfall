@@ -1456,7 +1456,7 @@
    "file": "XGEAR_sfx_operator_E_drone_fly_loop_1.wav",
    "sha256": "4142def13f026a745b8ca95c165eecf943f20001deb62863c8a51e646607422e",
    "bytes": 576044,
-   "mono": "L",
+   "mono": "D",
    "ch": 2,
    "bits": 16,
    "sr": 48000,

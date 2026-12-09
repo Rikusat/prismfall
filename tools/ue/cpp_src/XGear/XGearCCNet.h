@@ -57,6 +57,9 @@ struct FXGearCCNetSkill
 	// 🔴 β P2（docs/94 U45・Ric 2026-11-23「自分が見られている事実は自分にだけ届けてよい」）: 自分が相手に見られている = 1 印（影分身を撃った・リコンスキャン）/ 2 追尾ドローンが張り付いている。
 	//    敵の器の中身（誰が・何秒）は配らない = 届くのはこの 2 ビットだけ。印の秒はジャマーの「薄い影」で半分になる（MarkFor）= ビットもその秒で消える
 	UPROPERTY() uint8 SeenBits = 0;
+	// 🔴 docs/78 §5z-26（tune4 の 2 つ目の追記・Ric「敵がジャマーの分身を撃った時 = 撃った敵の本人だけ」）: 分身を割った回数（8 ビットで回る・xgear.CCRoleMisfireCd 秒に 1 回まで）。
+	//    割れた分身は全員の画面から消える（撃破の列に出ない）= 「分身だった」は割れた時に誰にでも見える = この欄が足すのは「自分の弾が割った」だけ。SeenBits の 4 = ドローンに狙われて近い（持ち主だけ）
+	UPROPERTY() uint8 MisfireSeq = 0;
 	// 🔴 docs/78 §5t: 右クリックのアビリティ（持ち主だけ）。AltOn = いま効いている（スコープ・バリア・透明）/ AltLockUntil = 透明になれない終わり（攻撃を受けた 3 秒）/ AltReady = 道の再使用が明ける時刻
 	UPROPERTY() uint8 AltOn = 0;
 	UPROPERTY() float AltLockUntil = 0.f;
