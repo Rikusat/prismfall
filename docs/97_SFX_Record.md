@@ -206,6 +206,36 @@ UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull -
   - 左右は出るが、**前後はステレオとヘッドホンでは出ない**（標準の振り分け）。
   - 新しい音の置き場は content の工程と資産の台帳が読まない場所に作る（`assets/audio/` は台帳の走査の外・工程 27〜29 は自分のフォルダだけ読む）= 実行中に置かれても止まらない。
 
+## 8c. 🔴 環境音の一新（Ric 2026-12-09 05:35〜05:41・docs/78 §5z-21）
+
+- **原本** = `assets/audio/cc/amb/` の 7 本（ElevenLabs Sound Effects v3・Ric の有料プラン = 商用に使える・ループ用・48 kHz / 16 bit / ステレオ・1.9〜3.8 MB = git に入れる）。表 = `data/audio/cc_amb_manifest.json`（受け入れ = `tools/audio/xgear_amb_check.py --write`）・取り込み = content 32（`tools/ue/32_import_cc_amb.py` → `/Game/XGear/Audio/Amb`）。
+- **盤面は雲の上 = 鳥・虫・蛙・水の音は鳴らさない**。前の環境音（4 つの空のループ・雲海の風・結晶の粒）は口 `xgear.CCSfxAmbV2` 1（既定）の間 鳴らさない。資産とコードは残した = `xgear.CCSfxAmbV2 0` で前へ戻る。灯のループは物の音 = そのまま。
+- **作り（`XGearCCSoundAmb.cpp`）**:
+  - 土台（位置なし・ステレオのまま）= A1（昼）↔ A6（夜）。空の時刻が夜のキー（5:00）を越えたら `xgear.CCSfxAmbNightSec`（6 秒）で移す。
+  - コアの中（盤面の真ん中から zone_r = 31 m の内 = 制圧の数が入る範囲）= 土台 → A4-2（昼）/ A4-3（夜）へ `xgear.CCSfxAmbCoreSec`（0.75 秒）で。出たら戻す。A4-2 と A4-3 の切り替え = 空に合わせる（夜 = A4-3）。
+  - 場所の音（3D・**左の ch だけの 1 本**・左右に振るだけの部品 + 手計算の減り = §8b と同じ決まり）: A2 = 島の縁（床の無い側が 12 m 以上 続く際・6 m の格子で試合の始めに探す・9 m おき）と落とし口 / A3 = 可動橋（倒れた時に葉が渡る線に沿って 5 点 × 2 本・**立っている間も同じ所** = 谷の上を抜ける風）/ A5 = サブ拠点の結晶 2 つ。距離の減り（近い → 遠い・二乗）= 縁 2 → 16 m・橋 6 → 45 m・結晶 4 → 32 m。鳴らすのは近い物だけ（縁 3・橋 2・結晶 2）。始まる位置 = 乱数・音程 = 点ごとに ±3% の内。
+  - コアの中のこもらせ: 外の場所の音 = × `xgear.CCSfxAmbCoreOutGain`（0.6）+ 880 Hz から上を削る / コアの外から届く位置のある一発の音 = `xgear.CCSfxAmbCoreLpHz`（2200 Hz）から上を削る。自機の音・撃たれた音・当てた確定音・アナウンスは削らない。
+  - 大きさの口 = `xgear.CCSfxAmbBedGain`（土台とコアの中）・`xgear.CCSfxAmbPlaceGain`（場所の音）。状態の行 = `[CC-AMB]`（`xgear.CCSfxAmbLog 1` = 2 秒ごと・`2` = 床の格子を `Saved/XGearAuto/amb_grid.txt` に書き出す → 図 = `tools/audio/xgear_amb_map.py`）。
+- **左の ch だけにした訳**: 7 本の左右の相関は +0.23〜−0.21（低い帯は −0.60 まで）= 足して 1 本にすると 2.3〜3.8 dB 痩せる（表の `rms_sum_db`・`rms_left_db`）。原本は加工しない = 取り込みの時に写しを作る。
+- **数**（録音 = `tools/look/beta/tune3/amb_rec_day.md`・`amb_rec_night.md`・確かめの台本 = `xgear.CCRuleTest 61` + `xgear.CCSfxRec` → `tools/audio/xgear_amb_reccheck.py amb`）: 土台 = 出口で約 −40 dBFS（前の環境音 −46.7 dBFS より約 7 dB 大きい）・場所の音の一番近い時 = 約 −34 dBFS。置いた点 = 縁と落とし口 421・橋 10・結晶 2（図 = `assets/preview/CC/tune3/amb_map.png`）。重さ = 毎フレーム 0.010 ms・1 フレームの時間の差は揺れの内（−0.003 / −0.027 ms）・同時 6〜8 本。
+- **教え**:
+  - **場所の音は計算より約 9 dB 小さく出る**（1 本の音を左右に振る部品を通る）= 大きさは録音で合わせる。土台の 1 回目の値は技の音と並んだ（−32 dBFS）。
+  - **3 秒の窓の実効は、ループ自身の強弱（± 3 dB）で動く** = 場所どうしの差は、土台を切った録音（`xgear.CCSfxAmbBedGain 0`）で見る。試合開始・制圧のアナウンス（高台の山びこ + 残響 約 4 秒）が窓に入る。
+  - **「隣に床が無い升 = 縁」にすると、この盤面は床の升の半分が縁**（道の幅が 12〜30 m）= 床の無い側が 12 m 以上 + 距離の減りを短く（2 → 16 m）して、道の真ん中と縁で差が出るようにした。
+  - **ほかの機体の主射撃は鳴らさない作り**（docs/97 §8b・陰性対照の証人 `NoteOtherShot`）= 「外から撃たせて、こもるかを見る」確かめは何も数えない。技（ドーム・パネル）で証人を取る。
+  - 盤面の箱（`BoundsMin/Max`）は既定のまま（南北 ±120 m）= 設計の道具で建てた盤面の範囲は `WalkMin/Max`（`param bounds`）。
+
+## 8d. 🔴 連続キルの声・撃破の声の響き・撃破の音の型（Ric 2026-12-09 07:36〜08:24・docs/78 §5z-22・§5z-23）
+
+- **原本** = `assets/audio/cc/voice/`: 連続キルの声 3 本（ElevenLabs・声 = XGEAR AURA-01 Robotic・Multilingual v2・速さ 1.2）`XGEAR_kill_x2_TwoFramesDown_K2A_1`・`_x3_ThreeFramesDown_K3A_2`・`_x4_FourFramesDown_K4C_2` / 型の部品 12 本（ElevenLabs Sound Effects v3）`XGEAR_kill_sfx_x{1〜4}_metal`・`_celebrate_crystal`・`_celebrate_chord` / 見本 4 本 `XGEAR_kill_template_ref_x{1〜4}_dry`（ゲームでは鳴らさない = 取り込まない）。どれも Ric の有料プランで作成（商用に使える）。表 = `data/audio/cc_voice_manifest.json`（30 本）・取り込み = content 31。
+- **数え方**: 前の撃破から `xgear.CCVoKillChainSec`（10 秒）の内に次を倒したら +1。過ぎるか、自分が倒されたら 1 へ。1 = 今までの声（空で TB → TC → TA）/ 2・3 = 2 キル・3 キルの声 / 4 から = 4 キルの声。撃破した本人の手元だけ・サーバーで確定した撃破の知らせで数える。口 `xgear.CCVoKillChain` 0 = いつも 1 キルの声。
+- **型（`xgear.CCKillTpl` 1 = 既定）**: 0 秒 = 金属音 → `xgear.CCKillTplGapSec`（0.8 秒）後に 声 + 祝福の結晶 + 祝福の和音を同時に。次の撃破が来たら、前の型の残り（鳴っている部品・声・反響・まだ鳴らしていない後半）を 30 ms で切って、新しい数の型を 0 秒から。**型の間、自分の撃破の「撃破の音」（前の音 `kill`）は鳴らさない = 金属音が替わり**（ほかの機体の撃破の音は前のまま）。位置 = 声と同じ（自機から・自機が無い / 遠い = カメラの前）。音量は声と同じ道（設定の「知らせ」× `xgear.CCVoiceVol`）= 見本の比のまま。
+- **音量の比 = 見本を部品で解いた値**（残り −97 dB）: 金属音 1.000（0 ms）・声 1.000（800 ms）・結晶 0.377 / 0.492 / 0.516 / 0.523・和音 0.321 / 0.418 / 0.439 / 0.444（1〜4 キル）。声は原本のまま（`xgear.CCVoKillLevel` 0 = 既定。1 = 連続キルの声を 1 キルの声の大きさにそろえる × 0.80 / 0.74 / 0.58）。
+- **響きの段（`xgear.CCVoKillEcho`・既定 2・声・金属音・祝福に同じ・元の WAV は加工しない）**: 0 = 前（残響 0.9 秒・送り 0.5）/ 1 = 残響 1.5 秒・送り 1.0（+6 dB）/ 2 = 段 1 + 短い反響 2 回（間 150 ms・−12 / −18 dB・3.2 / 2.2 kHz から上を削る・左右 3 m）/ 3 = 残響 2.0 秒・送り 1.4 + 反響 2 回（間 160 ms・−10 / −16 dB）。送り先 = 専用のサブミックス（`CCVoiceKill`）= ほかの声の残響は変わらない。乾いた音はそのまま = 芯をぼやけさせない。
+- **確かめ**（`xgear.CCVoKillTest 1` + `xgear.CCSfxRec` + `xgear.CCVoFx 0` + `xgear.CCSfxAmb 0` → `tools/audio/xgear_killtpl_check.py`）: 1〜4 キル + 5 キル目の 5 回とも 声の間 789 ms（別のランは 811 ms = フレームの刻み）・比は見本と同じ・残り −97.7 dB。陰性対照（間 0.6 秒）= 5 / 5 回 落ちる。響きの段（`xgear.CCVoKillTest 2` → `xgear_amb_reccheck.py vo`）= 型の後の尾（1.9〜2.4 秒）が 段 0 −26.8 / 1 −19.7 / 2 −18.6 / 3 −16.4 dB。
+- **1 キルの声（TB / TC / TA）に確定の音は入っていない**（当てた確定音との相関 0.06・声の出だし 40 ms・頭の 150 ms は −27〜−30 dB の静かな入り）= 金属音と二重にならない = そのまま。
+- 試しの口 = `xgear.CCVoKillTest 1`（型を 3.5 秒おきに 1 → 2 → 3 → 4 → 4 キル）/ `2`（1 キルの型を響きの段 0 → 3 で）。済むと 0 に戻る。前へ戻す = `xgear.CCKillTpl 0, xgear.CCVoKillChain 0, xgear.CCVoKillEcho 0`。
+
 ## 9. やってはいけない事
 
 - 前の版の音を消す（第 1 段・第 2 段・前の合成は口で戻せる形のまま残す）。
