@@ -1682,7 +1682,7 @@ bool UXGearCCRules::TickTestTune()
 		const float T = GS->Elapsed();
 		static float PressQ = -1.f, VMax = 0.f, VBase = 0.f; static int32 St0 = 0, En0 = 0, Can0 = 0, Rej0 = 0, Made0 = 0; static FVector2D P0;
 		static float TEnter7 = -1.f, VPre7 = 0.f, T7 = 0.f; static int32 Snap0 = 0, Undo0 = 0;
-		static float TEnter8 = -1.f, VPre8 = 0.f, T8 = -1.f, Fps8 = 0.f;   // 🔴 監査 tune3_d 破-1c: ⑧ = 残りが半分をわずかに越える時の押し   // 🔴 監査 tune3_c 破-1b: ⑦ = 加速の残りが半分以下の時の押し
+		static float TEnter8 = -1.f, VPre8 = 0.f, T8 = -1.f, Fps8 = 0.f, VTr8 = 0.f;   // 🔴 監査 tune3_d 破-1c: ⑧ = 残りが半分をわずかに越える時の押し   // 🔴 監査 tune3_c 破-1b: ⑦ = 加速の残りが半分以下の時の押し
 		S->Move->bSkillQ = (PressQ >= 0.f && T >= PressQ && T < PressQ + 0.15f);
 		S->Move->bSkillE = false; S->Move->bSkillF = false; S->Move->bSkillAlt = false; S->Move->bFire = false;
 		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
@@ -1769,7 +1769,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 6)
 		{
 			S->SetDrive(1.f, 0.f, false); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
-			if (T >= PressQ + 0.03f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 監査 tune3_c 軽い 3: 押した直後から数える（前 = 0.10 秒後）
+			if (T >= PressQ && TunePanelCancels > Can0) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 規則が退けた後の最高（退ける前の 1 フレームは、運動が先に上げている = ⑧ の注）
 			if (T >= PressQ + 0.60f)
 			{
 				++TestStep;
@@ -1795,7 +1795,7 @@ bool UXGearCCRules::TickTestTune()
 				St0 = S->Move->PanStarts; Can0 = TunePanelCancels; Rej0 = TunePanelRejects; Made0 = TunePanelsMade; Snap0 = S->Move->PanSnaps; Undo0 = S->Move->PanUndos;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑦ 踏んで %.2f 秒後に Q を押す: 押す直前の速さ %.1f m/s・加速の残り %.2f 秒（長さ %.2f の半分以下か）"), T, T - TEnter7, VPre7, S->Move->PanT, S->Move->PanSecIn);
 			}
-			if (PressQ >= 0.f && T >= PressQ + 0.03f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }
+			if (PressQ >= 0.f && TunePanelCancels > Can0) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 規則が退けた後の最高
 			if ((PressQ >= 0.f && T >= PressQ + 0.60f) || T >= T7 + 8.f)
 			{
 				++TestStep;
@@ -1821,7 +1821,7 @@ bool UXGearCCRules::TickTestTune()
 			IConsoleVariable* CvFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
 			if (T8 < 0.f)
 			{
-				T8 = T; TEnter8 = -1.f; PressQ = -1.f;
+				T8 = T; TEnter8 = -1.f; PressQ = -1.f; VTr8 = 0.f;
 				S->PlaceAt(P0 + FVector2D(14.f, 0.f), 180.f); En0 = S->Move->PanEnters;
 				if (CvFps) { Fps8 = CvFps->GetFloat(); CvFps->Set(40.f, ECVF_SetByConsole); }
 			}
@@ -1834,7 +1834,8 @@ bool UXGearCCRules::TickTestTune()
 				St0 = S->Move->PanStarts; Can0 = TunePanelCancels; Rej0 = TunePanelRejects; Made0 = TunePanelsMade; Snap0 = S->Move->PanSnaps; Undo0 = S->Move->PanUndos;
 			}
 			if (PressQ >= 0.f && S->Move->PanStarts == St0) { S->Move->PanT = Pin8; S->Move->PanCdT = 0.f; VPre8 = S->Move->FwdSpeedMps; Snap0 = S->Move->PanSnaps; }   // Q が受けられる刻みまで、残りを置き続ける
-			else if (PressQ >= 0.f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }
+			else if (PressQ >= 0.f && TunePanelCancels > Can0) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 規則が退けた後の最高 = 線
+			else if (PressQ >= 0.f) { VTr8 = FMath::Max(VTr8, S->Move->FwdSpeedMps); }                            // 運動が受けてから規則が退けるまで（1 フレーム）の最高 = 行に出すだけ
 			if ((PressQ >= 0.f && T >= PressQ + 0.70f) || T >= T8 + 8.f)
 			{
 				++TestStep;
@@ -1843,9 +1844,9 @@ bool UXGearCCRules::TickTestTune()
 				const bool bRan8 = PressQ >= 0.f && S->Move->PanStarts == St0 + 1;
 				const bool b8 = bRan8 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0
 				                && S->Move->PanSnaps == Snap0 + 1 && S->Move->PanUndos == Undo0 + 1 && VMax <= VPre8 * 1.05f;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑧ 加速の残りが半分をわずかに越える時（%.4f 秒・半分 %.3f）に、規則が退けた Q: %s・規則が退けた +%d・取り消した +%d・置いた +%d・押した後に速さを上げた +%d（線 1 = 上げが起きた回だけ通す）・速さを戻した +%d（線 1）・押した後の最高 %.1f m/s（押す直前 %.1f・線 ≤ × 1.05）%s"), T,
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑧ 加速の残りが半分をわずかに越える時（%.4f 秒・半分 %.3f）に、規則が退けた Q: %s・規則が退けた +%d・取り消した +%d・置いた +%d・押した後に速さを上げた +%d（線 1 = 上げが起きた回だけ通す）・速さを戻した +%d（線 1）・退けた後の最高 %.1f m/s（押す直前 %.1f・線 ≤ × 1.05）・規則が退けるまでの 1 フレームの最高 %.1f m/s（運動が先に上げる = 線の外）%s"), T,
 				       Pin8, S->Move->PanSecIn * 0.5f, bRan8 ? TEXT("運動が受けた") : TEXT("🔴 パネルを踏めなかった / 受けなかった"), TunePanelRejects - Rej0, TunePanelCancels - Can0, TunePanelsMade - Made0,
-				       S->Move->PanSnaps - Snap0, S->Move->PanUndos - Undo0, VMax, VPre8, Ok(b8));
+				       S->Move->PanSnaps - Snap0, S->Move->PanUndos - Undo0, VMax, VPre8, VTr8, Ok(b8));
 			}
 		}
 		return true;

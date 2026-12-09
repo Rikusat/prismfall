@@ -1250,7 +1250,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	const float T = MatchT();
 	if (!P->Move || !GS) { return; }
 	const bool bV2 = (RTune & 128) != 0;   // 🔴 docs/78 §5z-17: 運動が刻みの中で受けた（再使用・地上・動ける は運動が見た）・コアの内部にも置ける・置く所 = 押した刻みの位置
-	auto Cancel = [&]() { if (bV2) { P->Move->PanRejectUndo();   /* 🔴 監査 tune3_b 破-1・tune3_c 破-1b: その押しの刻みが上げた速さと頭打ちも戻す */ P->Move->PanT = P->Move->PanPrevT; if (P->Move->PanPrevT <= 0.f && P->Move->ExtT > 0.f && FMath::IsNearlyEqual(P->Move->ExtT0, Tune::PanelKickSec, 0.001f)) { P->Move->ExtT = 0.f; }   /* 監査 5 軽い 1: 押す前の残りへ戻す */ P->Move->PanOwnT = 0.f; P->Move->PanCdT = Tune::PanelRejectCdSec; ++TunePanelCancels; } };   /* 🔴 監査 4 破-1: この押しが始めた加速と蹴りだけ消す・再使用は 1 秒（0 に戻さない）*/   // 規則が退けた = 手元の予測を正解で取り消す
+	auto Cancel = [&]() { if (bV2) { if (!XGearCCCfg::RigPanelNoUndo()) { P->Move->PanRejectUndo(); }   /* 🔴 監査 tune3_b 破-1・tune3_c 破-1b: その押しの刻みが上げた速さと頭打ちも戻す */ P->Move->PanT = P->Move->PanPrevT; if (P->Move->PanPrevT <= 0.f && P->Move->ExtT > 0.f && FMath::IsNearlyEqual(P->Move->ExtT0, Tune::PanelKickSec, 0.001f)) { P->Move->ExtT = 0.f; }   /* 監査 5 軽い 1: 押す前の残りへ戻す */ P->Move->PanOwnT = 0.f; P->Move->PanCdT = Tune::PanelRejectCdSec; ++TunePanelCancels; } };   /* 🔴 監査 4 破-1: この押しが始めた加速と蹴りだけ消す・再使用は 1 秒（0 に戻さない）*/   // 規則が退けた = 手元の予測を正解で取り消す
 	if (!bCan) { Cancel(); return; }
 	if (!bV2 && Now() < K.PanelReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PanelReadyAt - Now()); return; }
 	const FVector L = bV2 ? FVector(P->Move->PanOwnX, P->Move->PanOwnY, P->GetActorLocation().Z) : P->GetActorLocation();

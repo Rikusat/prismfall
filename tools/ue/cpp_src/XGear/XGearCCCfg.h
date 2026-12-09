@@ -85,6 +85,7 @@ namespace XGearCCCfg
 	float HudDenyHold();               // 確かめ（tune2）: 揺れを止めて描く進み（出荷の版では -1）
 	bool RigPanelReject();              // 試しの口（tune2）
 	bool RigPanelRejectKill();          // 試しの口（tune3 段 0）: 退けた刻みにその機体を倒す
+	bool RigPanelNoUndo();              // 試しの口（tune3）: 退けても速さを戻さない = 台本 37 ⑥〜⑧ の陰性対照（出荷の版では偽）
 	float RigPlaceHatchSec();           // 試しの口（tune2）
 	bool RigSpeedK1();                  // 試しの口（tune2）: 速さの倍率を配らない（出荷の版では偽）
 	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）

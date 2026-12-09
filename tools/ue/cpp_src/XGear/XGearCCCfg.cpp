@@ -637,12 +637,16 @@ static int32 GXGearCCRigPanelReject = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigPanelReject(TEXT("xgear.CCRigPanelReject"), GXGearCCRigPanelReject, TEXT("CC test rig (tune2): 1 = the rules reject every speed-pad placement (witness for the server-side reject cue) / 2 = also kill that pawn in the same tick (witness for the dropped check)"), ECVF_Cheat);
 bool RigPanelReject() { return GXGearCCRigPanelReject != 0; }
 bool RigPanelRejectKill() { return GXGearCCRigPanelReject == 2; }
+static int32 GXGearCCRigPanelNoUndo = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigPanelNoUndo(TEXT("xgear.CCRigPanelNoUndo"), GXGearCCRigPanelNoUndo, TEXT("CC test rig (tune3): 1 = a rejected speed-pad press does NOT restore the speed (negative control for rule test 37 steps 6-8). Not in shipping builds."), ECVF_Cheat);
+bool RigPanelNoUndo() { return GXGearCCRigPanelNoUndo != 0; }
 static float GXGearCCRigPlaceHatch = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
 float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
 #else
 bool RigPanelReject() { return false; }
 bool RigPanelRejectKill() { return false; }
+bool RigPanelNoUndo() { return false; }
 float RigPlaceHatchSec() { return 0.f; }
 #endif
 #if !UE_BUILD_SHIPPING
