@@ -307,6 +307,8 @@ namespace
 		X.Pn->Settings = Ps; X.Pn->SetSettings(Ps);
 		FSourceEffectChainEntry E1; E1.Preset = X.Pn; E1.bBypass = false; X.Ch->Chain.Add(E1);
 		FSourceEffectChainEntry E2; E2.Preset = X.Dl; E2.bBypass = false; X.Ch->Chain.Add(E2);
+		// 🔴 余韻の間 音源を生かす（既定 入）= ループの音源は余韻が終わったと数えられず、Stop と破棄の後も最後の音量で鳴り続けた（録音の確かめ B2: ドローンが消えた後 49 秒・GC まで）→ 切る
+		X.Ch->bPlayEffectChainTails = false;
 		S->RoleFx.Add(X.Pn); S->RoleFx.Add(X.Dl); S->RoleFx.Add(X.Ch);
 		X.bUsed = true;
 		return GFx.Add(X);
@@ -367,7 +369,7 @@ namespace
 			UAudioComponent* AC = F.AC.Get();
 			if ((F.Cur <= 0.001f && F.Want <= 0.f) || (F.bSpawned && !AC && F.Want <= 0.f))
 			{
-				if (AC) { AC->Stop(); AC->DestroyComponent(); }
+				if (AC) { AC->SetVolumeMultiplier(0.f); AC->Stop(); AC->DestroyComponent(); }   // 止める前に 0（向きの部品の余韻で残っても聞こえない）
 				if (GFx.IsValidIndex(F.Fx)) { GFx[F.Fx].bUsed = false; }
 				if (XGearCCSound::LogOn()) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f ループ 止め %s"), W->GetTimeSeconds(), GRT[int32(F.R)].Label); }
 				GSlots.RemoveAtSwap(k);
