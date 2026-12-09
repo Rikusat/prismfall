@@ -43,7 +43,16 @@ WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "撃破のボイス: 朝と昼（�
         ("XGEAR_vo_core_lost_CoreLost_1", 0, "アナウンス: 自分のチームがコアを取られた", "vo", "vo_core_down", None, (-99, -1)),
         ("XGEAR_vo_one_minute_OneMinuteRemaining_2", 0, "アナウンス: 残り 1 分", "vo", "vo_1min", None, (-99, -1)),
         ("XGEAR_vo_victory_MissionCompleteVictory_1", 0, "アナウンス: 勝利", "vo", "vo_win", None, (-99, -1)),
-        ("XGEAR_vo_defeat_MissionFailedDefeat_1", 0, "アナウンス: 敗北", "vo", "vo_lose", None, (-99, -1))]
+        ("XGEAR_vo_defeat_MissionFailedDefeat_1", 0, "アナウンス: 敗北", "vo", "vo_lose", None, (-99, -1)),
+        # 🔴 Ric 2026-12-09 14:40〜17:27（docs/78 §5z-25）: 試合の合図（ElevenLabs・Ric の有料プラン・48 kHz / 16 bit / mono・頭 −6 dBFS）。声 = ElevenLabs の既定の声 Brian（男性）を言葉ごとに切った物。
+        #    見本 XGEAR_countdown_ref_sequence_v2 は表に入れない（取り込まない = 間と音量の物差し）。v1 の XGEAR_countdown_ref_sequence は古い = 使わない（原本として置いてあるだけ）
+        ("XGEAR_vo_countdown_3_Three_Brian1", 3, "試合の合図: 秒読みの声 3（男性）", "cue", "cue_vo3", (400, 700), (-9, -3)),
+        ("XGEAR_vo_countdown_2_Two_Brian1", 2, "試合の合図: 秒読みの声 2（男性）", "cue", "cue_vo2", (400, 700), (-9, -3)),
+        ("XGEAR_vo_countdown_1_One_Brian1", 1, "試合の合図: 秒読みの声 1（男性）", "cue", "cue_vo1", (400, 700), (-9, -3)),
+        ("XGEAR_sfx_countdown_tick_B1_3", 0, "試合の合図: 秒読みの音（声と同時・× 0.550）", "cue", "cue_tick", (400, 700), (-9, -3)),
+        ("XGEAR_sfx_countdown_go_S0_4", 0, "試合の合図: 0 の合図（× 0.700）", "cue", "cue_go", (900, 1100), (-9, -3)),
+        ("XGEAR_vo_match_start_CombatEngaged_Brian_CB1", 0, "試合の合図: 試合開始の声（男性・0 の合図の 0.7 秒後）", "cue", "cue_start", (1000, 1500), (-9, -3)),
+        ("XGEAR_sfx_match_end_X2_3", 0, "試合の合図: 終了の音（決着の 1 打の替わり・3 秒・× 1.261）", "cue", "cue_end", (2900, 3100), (-9, -3))]
 
 def db(x):
     return 20.0 * math.log10(x) if x > 0 else -120.0

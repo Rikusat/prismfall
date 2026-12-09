@@ -45,7 +45,18 @@ static int32 GXGearCCSfxEleven = 1;
 static int32 GXGearCCVoTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCVoTest(TEXT("xgear.CCVoTest"), GXGearCCVoTest, TEXT("CC 声の響きの確かめ（録音のラン用）: 1 = 試合開始の声を 4 秒おきに 4 回（乾いた / 山びこだけ / 残響だけ / 両方）→ 撃破の声を 2 回（乾いた / 短い残響）。既定 0"));
 class UXGearCCSfxSynth;
-namespace { void TickVoice(UWorld* W, UXGearCCSfxSynth* S); void TickVoKillTest(); }   // 声の順番待ち（定義は下）
+// 🔴 docs/78 §5z-25（Ric 2026-12-09 14:40〜17:27）: 試合の合図
+static int32 GXGearCCMatchCue = 1;
+static FAutoConsoleVariableRef CVarXGearCCMatchCue(TEXT("xgear.CCMatchCue"), GXGearCCMatchCue, TEXT("CC docs/78 §5z-25: 1 = Ric の試合の合図（開始 = 3・2・1 の声 + 秒読みの音 → 0 の合図 → 0.7 秒後に開始の声〔男性〕・響き xgear.CCMatchCueEcho / 終了 = 決着の 1 打を Ric の終了の音へ → xgear.CCMatchEndVoSec 秒後に勝敗の声）= 既定 / 0 = 前（出撃の秒読み 5〜1 の音・0 の音・女性の開始の声〔高台の山びこ〕・決着の 1 打・勝敗の声は同時）"));
+static int32 GXGearCCMatchCueEcho = 2;
+static FAutoConsoleVariableRef CVarXGearCCMatchCueEcho(TEXT("xgear.CCMatchCueEcho"), GXGearCCMatchCueEcho, TEXT("CC docs/78 §5z-25: 秒読みの声・秒読みの音・0 の合図・開始の声の響きの段（0〜3・既定 2 = 撃破の声の段 2 と同じ）"));
+static float GXGearCCMatchEndVoSec = 1.5f;
+static FAutoConsoleVariableRef CVarXGearCCMatchEndVoSec(TEXT("xgear.CCMatchEndVoSec"), GXGearCCMatchEndVoSec, TEXT("CC docs/78 §5z-25: 終了の音から勝敗の声までの秒（既定 1.5 = 終了の音が最大から −20 dB まで静まる所）"));
+static int32 GXGearCCMatchCueTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCMatchCueTest(TEXT("xgear.CCMatchCueTest"), GXGearCCMatchCueTest, TEXT("CC 試し（docs/78 §5z-25）: 1 = 開始の合図を今から（3・2・1 → 0 の合図 → 開始の声）/ 2 = 終了の合図（終了の音 → 勝利の声）/ 3 = 終了の合図（終了の音 → 敗北の声）。済むと 0 に戻る"));
+static constexpr float GCueEndGain = 1.261f;   // 終了の音 = 前の決着の 1 打（第 3 段 match_end.wav）のいちばん大きい 0.3 秒の力にそろえた（+2.01 dB）
+class USoundWave;
+namespace { void TickVoice(UWorld* W, UXGearCCSfxSynth* S); void TickVoKillTest(); void TickMatchCueTest(); USoundWave* CueEndWave(UXGearCCSfxSynth* S); }   // 声の順番待ち・試しの口・終了の音（定義は下）
 static FAutoConsoleVariableRef CVarXGearCCSfxEleven(TEXT("xgear.CCSfxEleven"), GXGearCCSfxEleven, TEXT("CC docs/78 §5z-18: 1 = ElevenLabs の効果音 6 本（ショットガン・確定音・衛星攻撃の予告と着弾・加速パネルを置く / 加速）で鳴らす（既定）/ 0 = 前の音"));
 static float GXGearCCSfxElevenGain = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCSfxElevenGain(TEXT("xgear.CCSfxElevenGain"), GXGearCCSfxElevenGain, TEXT("CC docs/78 §5z-18: ElevenLabs の効果音の音量の倍率（音ごとの合わせの上に掛ける・既定 1.0）"));
@@ -734,9 +745,11 @@ namespace
 		else if (bHave2) { if (USoundWave* W2 = PickStage2(S, i, Var2)) { Wv = W2; } }
 		int32 El = -1;
 		if (XGearCCSound::ElevenOn()) { const int32 Ke = ElevenIdx(i); if (Ke >= 0) { LoadEleven(S); if (S->Eleven.IsValidIndex(Ke) && S->Eleven[Ke]) { Wv = S->Eleven[Ke].Get(); El = Ke; ++GElevenPlays[Ke]; } } }
-		const bool bUse3 = Var3 >= 0;
-		const bool bUse2 = !bUse3 && Var2 >= 0;
-		const float PitchPct = (El >= 0) ? GEleven[El].PitchPct : (bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct)), VolDb = (El >= 0) ? 0.f : (bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb));
+		bool bCue = false;   // 🔴 docs/78 §5z-25: 決着の 1 打 → Ric の終了の音（鳴らす所・響きは同じ・波だけ替える・倍率 = 前の 1 打のいちばん大きい 0.3 秒の力）
+		if (i == int32(XGearCCSound::EId::MatchEnd) && El < 0 && GXGearCCMatchCue != 0) { if (USoundWave* We = CueEndWave(S)) { Wv = We; bCue = true; } }
+		const bool bUse3 = !bCue && Var3 >= 0;
+		const bool bUse2 = !bCue && !bUse3 && Var2 >= 0;
+		const float PitchPct = (El >= 0) ? GEleven[El].PitchPct : (bCue ? 0.f : (bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct))), VolDb = (El >= 0 || bCue) ? 0.f : (bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb));
 		const float Pitch = (1.f + GRng.FRandRange(-PitchPct, PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
@@ -745,7 +758,7 @@ namespace
 			Vj *= FMath::Pow(10.f, FMath::Min(0.f, GXGearCCSfxHitFastDb) / 20.f);   // 🔴 敵対役 2-3・2-4: 上限の速さの連打だけ（CRITERIA2 の速さには掛からない）
 			++GHitFast;
 		}
-		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain) * ((El >= 0) ? GEleven[El].Gain * FMath::Max(0.f, GXGearCCSfxElevenGain) : 1.f);
+		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain) * ((El >= 0) ? GEleven[El].Gain * FMath::Max(0.f, GXGearCCSfxElevenGain) : (bCue ? GCueEndGain : 1.f));
 		USoundConcurrency* C = S->Concs.IsValidIndex(i) ? S->Concs[i].Get() : nullptr;
 		if (El >= 0 && S->ConcEleven.IsValidIndex(El) && S->ConcEleven[El]) { C = S->ConcEleven[El].Get(); }
 		// 🔴 音の空間（xgear.CCSfxSpace）: 位置のある音 = その位置 / 位置の無い音 = 自機に付ける（カメラの前 = 画面の少し前から）/ 場の知らせ = 高台 / 耳元 = スコープ展開・環境の床・自機が居ない時（メニュー）
@@ -1440,6 +1453,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	GMe = Me;
 	TickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち・山びこ
 	TickVoKillTest();   // 🔴 docs/78 §5z-22 の試し（xgear.CCVoKillTest）
+	TickMatchCueTest();   // 🔴 docs/78 §5z-25 の試し（xgear.CCMatchCueTest）
 	if (GXGearCCSfxABSec > 0)
 	{
 		// 重さの A-B-A（同じランの中）: 試合の時計で N 秒ごとに前 ↔ 新
@@ -1598,6 +1612,16 @@ namespace
 		TEXT("XGEAR_kill_sfx_x3_metal"), TEXT("XGEAR_kill_sfx_x3_celebrate_crystal"), TEXT("XGEAR_kill_sfx_x3_celebrate_chord"),
 		TEXT("XGEAR_kill_sfx_x4_metal"), TEXT("XGEAR_kill_sfx_x4_celebrate_crystal"), TEXT("XGEAR_kill_sfx_x4_celebrate_chord") };
 	const float GKillSfxGain[12] = { 1.000f, 0.377f, 0.321f, 1.000f, 0.492f, 0.418f, 1.000f, 0.516f, 0.439f, 1.000f, 0.523f, 0.444f };
+	// 🔴 docs/78 §5z-25: 試合の合図の部品（Ric 2026-12-09・ElevenLabs）。倍率 = 見本 XGEAR_countdown_ref_sequence_v2 を部品で解いた値（残り −76.6 dB）= 声 1.000・秒読みの音 0.550・0 の合図 0.700
+	const TCHAR* GCueName[7] = { TEXT("XGEAR_vo_countdown_3_Three_Brian1"), TEXT("XGEAR_vo_countdown_2_Two_Brian1"), TEXT("XGEAR_vo_countdown_1_One_Brian1"),
+		TEXT("XGEAR_sfx_countdown_tick_B1_3"), TEXT("XGEAR_sfx_countdown_go_S0_4"), TEXT("XGEAR_vo_match_start_CombatEngaged_Brian_CB1"), TEXT("XGEAR_sfx_match_end_X2_3") };
+	const TCHAR* GCueLabel[7] = { TEXT("秒読みの声 3"), TEXT("秒読みの声 2"), TEXT("秒読みの声 1"), TEXT("秒読みの音"), TEXT("0 の合図"), TEXT("開始の声"), TEXT("終了の音") };
+	const float GCueGain[6] = { 1.000f, 1.000f, 1.000f, 0.550f, 0.700f, 1.000f };
+	constexpr double GCueStartGapSec = 0.7;   // 0 の合図 → 開始の声（見本 = 700.0 ms）
+	int32 GCueHave = 0, GCuePlayed[7] = { 0, 0, 0, 0, 0, 0, 0 }, GCueGo[2] = { 0, 0 }, GCueLate = 0, GCueLogged = 0, GCueVoAfter = 0;   // GCueGo[0] = 時計で 0 / [1] = 相が替わった時に
+	double GCueStartDue = -1.0;   // 開始の声を鳴らす時刻（0 の合図の 0.7 秒後）
+	struct FVoDelay { XGearCCSound::EVo V = XGearCCSound::EVo::Win; double Due = -1.0; };
+	FVoDelay GVoDelay;   // 勝敗の声を後で頼む（終了の音の後）
 	struct FKillTplPend { double Due = -1.0; int32 VoIdx = -1; int32 K = 0; int32 Echo = -1; };   // Echo = この型の響きの段（−1 = 口 xgear.CCVoKillEcho）
 	FKillTplPend GKillTplPend;
 	TWeakObjectPtr<UAudioComponent> GKillTplComp[3];
@@ -1605,7 +1629,7 @@ namespace
 	// 🔴 tune4（docs/78 §5z-24）: 今 鳴らす型の響きの段（−1 = 口の値）・チームの知らせの計器（[0] = 自分の撃破 / [1] = 味方の撃破 × 段 1・2・3・4 以上）
 	int32 GVoKillEchoUse = -1, GVoTeamHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } }, GVoTeamOwnN = 0, GVoTeamOwnMiss = 0, GVoTeamMerged = 0, GVoTeamDead = 0, GVoTeamOff = 0;
 	bool GVoTeamMode = false;
-	int32 GVoTeamStale = 0, GVoTeamOwnInAlly = 0;
+	int32 GVoTeamStale = 0, GVoTeamOwnInAlly = 0, GVoTeamFlagOff = 0;
 	double GVoTeamLagSum = 0.0, GVoTeamLagMax = -1.e9, GVoTeamLagMin = 1.e9;
 	bool VoHas(const UXGearCCSfxSynth* S, int32 i) { return S && S->Voice.IsValidIndex(i) && S->Voice[i] && !(i < 3 && (GXGearCCVoiceMiss & (1 << i)) != 0); }
 	void LoadVoice(UXGearCCSfxSynth* S)
@@ -1651,6 +1675,15 @@ namespace
 			if (Wk) { Wk->SoundClassObject = S->ClassImp.Get(); ++GKillSfxHave; }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] 撃破の音の型の部品を読んだ: %d / 12%s"), GKillSfxHave, GKillSfxHave < 12 ? TEXT(" 🔴 欠けている = 型は鳴らさない（前の撃破の音 + 声で鳴る）") : TEXT(""));
+		S->CueSfx.SetNum(7); GCueHave = 0;
+		for (int32 i = 0; i < 7; ++i)
+		{
+			const FString Pkg = FString::Printf(TEXT("/Game/XGear/Audio/Voice/%s"), GCueName[i]);
+			USoundWave* Wc = FPackageName::DoesPackageExist(Pkg) ? LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("%s.%s"), *Pkg, GCueName[i])) : nullptr;
+			S->CueSfx[i] = Wc;
+			if (Wc) { Wc->SoundClassObject = (i == 6 && !GT[int32(XGearCCSound::EId::MatchEnd)].bImp) ? S->ClassRest.Get() : S->ClassImp.Get(); ++GCueHave; }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] 試合の合図の部品を読んだ: %d / 7%s"), GCueHave, GCueHave < 7 ? TEXT(" 🔴 欠けている = 欠けた所は前の音で鳴る（黙らない）") : TEXT(""));
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] 声の資産を読んだ: %d / 12%s ｜ 残響の送り先 = 高台（%.1f 秒）・自分の周り（%.1f 秒）・装置へ登録 %s"), N,
 		       N < NVo ? *FString::Printf(TEXT(" 🔴 無い =%s（無い撃破の声は在る声で代わりに・ほかは鳴らさない）"), *Miss) : TEXT(""), GXGearCCVoHighRevSec, GXGearCCVoRoomRevSec, ADM ? TEXT("した") : TEXT("🔴 できない（装置が無い）"));
 	}
@@ -1772,6 +1805,45 @@ namespace
 		if (GXGearCCVoFx != 0) { VoKillFx(W, S, AC, Wv, -1, Vol, Src, Now, 1.f); }
 		return AC;
 	}
+	/** 🔴 docs/78 §5z-25: 試合の合図の部品を、撃破の声と同じ所（自機から・自機が無い / 遠い = カメラの前）・撃破の声の響きの道（段 xgear.CCMatchCueEcho）で鳴らす */
+	UAudioComponent* CuePlay(UWorld* W, UXGearCCSfxSynth* S, int32 Ci, double Now)
+	{
+		USoundWave* Wv = (Ci >= 0 && Ci < 6 && S->CueSfx.IsValidIndex(Ci)) ? S->CueSfx[Ci].Get() : nullptr;
+		if (!Wv) { return nullptr; }
+		const float Vol = XGearCCCfg::Volume(1) * FMath::Max(0.f, GXGearCCVoiceVol) * FMath::Max(0.f, GXGearCCSfxGain) * GCueGain[Ci];   // 声と同じ音量の道 = 見本の比のまま
+		AXGearCCPawn* Mp = GMe.Get();
+		FVector CamP = XGearCCSound::ListenerPos(W, Mp), CamF = FVector::ForwardVector;
+		if (APlayerController* PCv = W->GetFirstPlayerController()) { if (PCv->PlayerCameraManager) { CamP = PCv->PlayerCameraManager->GetCameraLocation(); CamF = PCv->PlayerCameraManager->GetCameraRotation().Vector(); } }
+		const bool bHull = Mp && Mp->GetRootComponent() && FVector::Dist(CamP, Mp->GetActorLocation()) <= 3000.f;
+		UAudioComponent* AC = nullptr;
+		FVector Src = CamP;
+		int32 How = 3;
+		if (XGearCCSound::SpaceOn() && S->SpaceAtt && bHull) { AC = UGameplayStatics::SpawnSoundAttached(Wv, Mp->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 1; }
+		else if (XGearCCSound::SpaceOn() && S->SpaceAtt) { Src = CamP + CamF * 600.f; AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, Src, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); How = 2; }
+		else { AC = UGameplayStatics::SpawnSound2D(W, Wv, Vol, 1.f, 0.f, nullptr, false, true); }
+		if (GXGearCCVoFx != 0) { const int32 Old = GVoKillEchoUse; GVoKillEchoUse = FMath::Clamp(GXGearCCMatchCueEcho, 0, 3); VoKillFx(W, S, AC, Wv, -1, Vol, Src, Now, 1.f); GVoKillEchoUse = Old; }
+		++GCuePlayed[Ci];
+		if (GCueLogged < 40)
+		{
+			++GCueLogged;
+			const AXGearCCGameState* GSx = AXGearCCGameState::Get(W);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 鳴らした %s ｜ 倍率 %.3f・響きの段 %d ｜ 出どころ = %s ｜ 相 %d・出撃の秒読みの残り %.3f 秒"), GCueLabel[Ci], GCueGain[Ci], GXGearCCVoFx != 0 ? FMath::Clamp(GXGearCCMatchCueEcho, 0, 3) : -1,
+			       How == 1 ? TEXT("自機") : (How == 2 ? TEXT("カメラの前") : TEXT("耳元")), GSx ? int32(GSx->Phase) : -1, (GSx && GSx->PreEndTime > 0.f) ? GSx->PreEndTime - GSx->Now() : -99.f);
+		}
+		return AC;
+	}
+	USoundWave* CueEndWave(UXGearCCSfxSynth* S)
+	{
+		if (!S || GXGearCCMatchCue == 0) { return nullptr; }
+		LoadVoice(S);
+		USoundWave* We = S->CueSfx.IsValidIndex(6) ? S->CueSfx[6].Get() : nullptr;
+		if (We)
+		{
+			++GCuePlayed[6];
+			if (GCueLogged < 40) { ++GCueLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 鳴らした 終了の音 ｜ 倍率 %.3f（決着の 1 打の鳴らす所と響きのまま）"), GCueEndGain); }
+		}
+		return We;
+	}
 	/** 前の型の残り（鳴っている金属音・祝福・撃破の声・その反響・まだ鳴らしていない声と祝福）を切る */
 	void KillTplCutAll(UXGearCCSfxSynth* S, double Now)
 	{
@@ -1807,6 +1879,15 @@ namespace
 			GKillTplComp[2] = KillTplPlay(W, S, Pd.K * 3 + 2, Now);
 			if (VoHas(S, Pd.VoIdx)) { GVoQ.Add({ Pd.VoIdx, Now }); GVoQMax = FMath::Max(GVoQMax, GVoQ.Num()); }
 		}
+		if (GCueStartDue >= 0.0 && Now >= GCueStartDue)
+		{
+			// 🔴 docs/78 §5z-25: 0 の合図の 0.7 秒後 = 開始の声（男性）
+			if (Now - GCueStartDue > 0.05) { ++GCueLate; }
+			GCueStartDue = -1.0;
+			LoadVoice(S);
+			CuePlay(W, S, 5, Now);
+		}
+		if (GVoDelay.Due >= 0.0 && Now >= GVoDelay.Due) { const XGearCCSound::EVo Vd = GVoDelay.V; GVoDelay.Due = -1.0; XGearCCSound::Announce(Vd); }   // 🔴 docs/78 §5z-25: 終了の音の後の勝敗の声
 		if (const AXGearCCPawn* Mpc = GMe.Get()) { if (Mpc->bDead && GVoChainN > 0 && !GVoTeamMode) { GVoChainN = 0; ++GVoChainDeath; } }   // 🔴 docs/78 §5z-22: 自分が倒された = 連続キルの数を戻す
 		for (int32 k = GVoEchoQ.Num() - 1; k >= 0; --k)
 		{
@@ -1873,6 +1954,33 @@ namespace
 		VoPlayNow(W, S, Idx);
 	}
 	/** 🔴 docs/78 §5z-22 の試し（確認部屋で Ric が聴く）: 1 = 連続キルの声を順に / 2 = 1 キルの声を響きの段 0 → 3 で。頼む道は本物（Announce）と同じ */
+	/** 🔴 docs/78 §5z-25 の試し（xgear.CCMatchCueTest）: 1 = 開始の合図（3・2・1 → 0 → 開始の声）/ 2・3 = 終了の合図（終了の音 → 勝利 / 敗北の声）。済むと 0 に戻る */
+	void TickMatchCueTest()
+	{
+		static double T0 = -1.0; static int32 Step = 0;
+		if (GXGearCCMatchCueTest == 0) { T0 = -1.0; Step = 0; return; }
+		const double Now = FPlatformTime::Seconds();
+		if (T0 < 0.0) { T0 = Now + 1.0; Step = 0; UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 試し %d を始める"), GXGearCCMatchCueTest); }
+		if (GXGearCCMatchCueTest == 1)
+		{
+			if (!XGearCCSound::MatchCueOn()) { UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 試し 1: 口が切か部品が欠けている = 鳴らさない")); GXGearCCMatchCueTest = 0; return; }
+			if (Step <= 2 && Now >= T0 + double(Step)) { XGearCCSound::MatchCueCount(3 - Step); ++Step; }
+			else if (Step == 3 && Now >= T0 + 3.0) { XGearCCSound::MatchCueGo(2); ++Step; }
+			else if (Step == 4 && Now >= T0 + 5.5) { UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 試し 1: 済んだ（口を 0 に戻した）")); GXGearCCMatchCueTest = 0; T0 = -1.0; Step = 0; }
+		}
+		else
+		{
+			if (Step == 0 && Now >= T0)
+			{
+				const bool bWin = GXGearCCMatchCueTest == 2;
+				XGearCCSound::Play(XGearCCSound::EId::MatchEnd, 1.f, nullptr, XGearCCSound::FOld::None());
+				XGearCCSound::Play(bWin ? XGearCCSound::EId::Win : XGearCCSound::EId::Lose);
+				XGearCCSound::AnnounceAfter(bWin ? XGearCCSound::EVo::Win : XGearCCSound::EVo::Lose, XGearCCSound::MatchEndVoSec());
+				++Step;
+			}
+			else if (Step == 1 && Now >= T0 + 6.0) { UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 試し %d: 済んだ（口を 0 に戻した）"), GXGearCCMatchCueTest); GXGearCCMatchCueTest = 0; T0 = -1.0; Step = 0; }
+		}
+	}
 	void TickVoKillTest()
 	{
 		if (GXGearCCVoKillTest == 0) { GVoKtT0 = -1.0; return; }
@@ -1910,7 +2018,7 @@ void XGearCCSound::NoteTeamKillOwn(float LagMs, bool bMissed)
 // 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ = 型の全部（金属音 → 声 + 祝福）を、チームの数で鳴らす。鳴っている型は切って 0 秒から。
 //    位置 = 今の撃破の声と同じ（自機から・自機が無い / 遠い = カメラの前）。響きの段 = 自分の撃破 xgear.CCVoKillEcho / 味方の撃破 xgear.CCVoKillEchoAlly
 void XGearCCSound::SetTeamKillMode(bool bOn) { GVoTeamMode = bOn; }
-void XGearCCSound::NoteTeamKill(int32 Kind) { if (Kind == 0) { ++GVoTeamStale; } else { ++GVoTeamOwnInAlly; } }
+void XGearCCSound::NoteTeamKill(int32 Kind) { if (Kind == 0) { ++GVoTeamStale; } else if (Kind == 2) { ++GVoTeamFlagOff; } else { ++GVoTeamOwnInAlly; } }
 bool XGearCCSound::AnnounceTeamKill(int32 N, bool bSelf, bool bDead, int32 Merged)
 {
 	GVoTeamMerged += FMath::Max(0, Merged);   // 同じ回りにまとまって届いた撃破（器には後の 1 つだけ載る）= 型は 1 回・数は全部ぶん
@@ -1948,6 +2056,45 @@ bool XGearCCSound::AnnounceTeamKill(int32 N, bool bSelf, bool bDead, int32 Merge
 	GVoQMax = FMath::Max(GVoQMax, GVoQ.Num());
 	TickVoice(W, S);
 	return false;
+}
+bool XGearCCSound::MatchCueOn()
+{
+	UXGearCCSfxSynth* S = GSink.Get();
+	if (GXGearCCMatchCue == 0 || GXGearCCVoice == 0 || !S || !IsNew() || GXGearCCSoundAB != 0) { return false; }
+	LoadVoice(S);
+	for (int32 i = 0; i < 6; ++i) { if (!(S->CueSfx.IsValidIndex(i) && S->CueSfx[i])) { return false; } }   // 開始の部品が 1 つでも欠けている = 前の音で鳴らす（黙らない）
+	return true;
+}
+void XGearCCSound::MatchCueCount(int32 N)
+{
+	UXGearCCSfxSynth* S = GSink.Get();
+	UWorld* W = S ? S->GetWorld() : nullptr;
+	if (!S || !W || IsServer(W) || N < 1 || N > 3) { return; }
+	const double Now = FPlatformTime::Seconds();
+	CuePlay(W, S, 3 - N, Now);   // 秒読みの声（3 → 0・2 → 1・1 → 2）
+	CuePlay(W, S, 3, Now);       // 秒読みの音（同時・× 0.550）
+}
+void XGearCCSound::MatchCueGo(int32 How)
+{
+	UXGearCCSfxSynth* S = GSink.Get();
+	UWorld* W = S ? S->GetWorld() : nullptr;
+	if (!S || !W || IsServer(W)) { return; }
+	if (How >= 0 && How < 2) { ++GCueGo[How]; }
+	const double Now = FPlatformTime::Seconds();
+	CuePlay(W, S, 4, Now);   // 0 の合図（× 0.700）
+	GCueStartDue = Now + GCueStartGapSec;   // 開始の声 = 0.7 秒後（TickVoice）
+}
+void XGearCCSound::AnnounceAfter(EVo V, float Sec)
+{
+	if (Sec <= 0.f) { Announce(V); return; }
+	GVoDelay.V = V; GVoDelay.Due = FPlatformTime::Seconds() + double(Sec); ++GCueVoAfter;
+}
+float XGearCCSound::MatchEndVoSec()
+{
+	UXGearCCSfxSynth* S = GSink.Get();
+	if (GXGearCCMatchCue == 0 || !S || !IsNew()) { return 0.f; }
+	LoadVoice(S);
+	return (S->CueSfx.IsValidIndex(6) && S->CueSfx[6]) ? FMath::Max(0.f, GXGearCCMatchEndVoSec) : 0.f;   // 終了の音が無い = 前のとおり同時
 }
 bool XGearCCSound::KillTplOn()
 {
@@ -2052,12 +2199,15 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 		FString Pl;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: 連続キル（口 xgear.CCVoKillChain %d・%.1f 秒の内・響きの段 %d・大きさのそろえ %d）数えた 1 キル %d・2 キル %d・3 キル %d・4 キルから %d ｜ 鳴っている撃破の声を切った %d・倒されて 1 へ戻した %d ｜ 今 %d ｜ 撃破の音の型（口 xgear.CCKillTpl %d・間 %.2f 秒・部品 %d / 12）鳴らした 1 キル %d・2 キル %d・3 キル %d・4 キルから %d・前の型を切った %d・声と祝福が 50 ms より遅れた %d"),
 		       Why, GXGearCCVoKillChain, XGearCCCfg::KillChainSec(), GXGearCCVoKillEcho, GXGearCCVoKillLevel, GVoChainHist[0], GVoChainHist[1], GVoChainHist[2], GVoChainHist[3], GVoCut, GVoChainDeath, GVoChainN, GXGearCCKillTpl, GXGearCCKillTplGapSec, GKillSfxHave, GKillTplN[0], GKillTplN[1], GKillTplN[2], GKillTplN[3], GKillTplCut, GKillTplLate);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: チームの撃破の知らせ（サーバーの印 %d・味方の響きの段 %d）鳴らした型 = 自分の撃破 1: %d・2: %d・3: %d・4 以上: %d ｜ 味方の撃破 1: %d・2: %d・3: %d・4 以上: %d ｜ うち自分が倒れている間 %d・声の口が切で鳴らさず %d・同じ回りにまとまって届いた撃破 %d（うち味方名義で自分の撃破が入っていた %d）・止まっていた間の知らせを飲んだ %d ｜ 自分の撃破 %d 回の、撃破の知らせ → チームの知らせの差 平均 %.0f ms（%.0f〜%.0f）・チームの知らせが 1 秒の内に来なかった %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: チームの撃破の知らせ（サーバーの印 %d・味方の響きの段 %d）鳴らした型 = 自分の撃破 1: %d・2: %d・3: %d・4 以上: %d ｜ 味方の撃破 1: %d・2: %d・3: %d・4 以上: %d ｜ うち自分が倒れている間 %d・声の口が切で鳴らさず %d・同じ回りにまとまって届いた撃破 %d（うち味方名義で自分の撃破が入っていた %d）・止まっていた間の知らせを飲んだ %d ｜ 自分の撃破 %d 回の、撃破の知らせ → チームの知らせの差 平均 %.0f ms（%.0f〜%.0f）・チームの知らせが 1 秒の内に来なかった %d・印が 0 に替わって消した待ち %d"),
 		       Why, GVoTeamMode ? 1 : 0, GXGearCCVoKillEchoAlly, GVoTeamHist[0][0], GVoTeamHist[0][1], GVoTeamHist[0][2], GVoTeamHist[0][3], GVoTeamHist[1][0], GVoTeamHist[1][1], GVoTeamHist[1][2], GVoTeamHist[1][3], GVoTeamDead, GVoTeamOff, GVoTeamMerged, GVoTeamOwnInAlly, GVoTeamStale,
-		       GVoTeamOwnN, GVoTeamOwnN > 0 ? GVoTeamLagSum / GVoTeamOwnN : 0.0, GVoTeamOwnN > 0 ? GVoTeamLagMin : 0.0, GVoTeamOwnN > 0 ? GVoTeamLagMax : 0.0, GVoTeamOwnMiss);
+		       GVoTeamOwnN, GVoTeamOwnN > 0 ? GVoTeamLagSum / GVoTeamOwnN : 0.0, GVoTeamOwnN > 0 ? GVoTeamLagMin : 0.0, GVoTeamOwnN > 0 ? GVoTeamLagMax : 0.0, GVoTeamOwnMiss, GVoTeamFlagOff);
 		// 試合ごとの数にする（導線で 2 試合 続けた時に前の試合の数が混ざらない）
 		for (int32 a = 0; a < 2; ++a) { for (int32 b = 0; b < 4; ++b) { GVoTeamHist[a][b] = 0; } }
-		GVoTeamOwnN = 0; GVoTeamOwnMiss = 0; GVoTeamMerged = 0; GVoTeamStale = 0; GVoTeamOwnInAlly = 0; GVoTeamDead = 0; GVoTeamOff = 0; GVoTeamLagSum = 0.0; GVoTeamLagMax = -1.e9; GVoTeamLagMin = 1.e9;
+		GVoTeamOwnN = 0; GVoTeamOwnMiss = 0; GVoTeamMerged = 0; GVoTeamStale = 0; GVoTeamOwnInAlly = 0; GVoTeamFlagOff = 0; GVoTeamDead = 0; GVoTeamOff = 0; GVoTeamLagSum = 0.0; GVoTeamLagMax = -1.e9; GVoTeamLagMin = 1.e9;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: 試合の合図（口 xgear.CCMatchCue %d・部品 %d / 7・響きの段 %d・勝敗の声まで %.2f 秒）鳴らした = 秒読みの声 3 %d・2 %d・1 %d・秒読みの音 %d・0 の合図 %d（時計で %d・相が替わった時 %d）・開始の声 %d（50 ms より遅れた %d）・終了の音 %d・勝敗の声を後で頼んだ %d"),
+		       Why, GXGearCCMatchCue, GCueHave, GXGearCCMatchCueEcho, GXGearCCMatchEndVoSec, GCuePlayed[0], GCuePlayed[1], GCuePlayed[2], GCuePlayed[3], GCuePlayed[4], GCueGo[0], GCueGo[1], GCuePlayed[5], GCueLate, GCuePlayed[6], GCueVoAfter);
+		for (int32 k = 0; k < 7; ++k) { GCuePlayed[k] = 0; } GCueGo[0] = GCueGo[1] = 0; GCueLate = 0; GCueVoAfter = 0;
 		for (int32 k = 0; k < NVo; ++k) { Pl += FString::Printf(TEXT(" %s %d/%d"), GVo[k].Label, GVoPlayed[k], GVoAsked[k]); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VOICE] %s: 声（口 xgear.CCVoice %d・撃破 %d・響き %d・音量 × %.2f）資産 %d / 12 ｜ 鳴らした / 頼まれた =%s ｜ 撃破の時間帯 朝と昼 %d・夕焼け %d・夜 %d（代わりの声で %d）｜ 見送った = 同じ声が近い %d・撃破の間 %d・待ち切れ %d・声が無い %d・口で切った %d ｜ 山びこ %d 回・残響へ送った %d 回・待ちの最大 %d"),
 		       Why, GXGearCCVoice, GXGearCCVoiceKill, GXGearCCVoFx, GXGearCCVoiceVol, Nv, *Pl, GVoKillWant[0], GVoKillWant[1], GVoKillWant[2], GVoSub, GVoSkipSame, GVoSkipGap, GVoDropWait, GVoNone, GVoOff, GVoEchoPlayed, GVoSendN, GVoQMax);

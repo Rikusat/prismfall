@@ -1362,6 +1362,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		const bool bTeamOn = Kts && Kts->KillCallOn != 0;
 		XGearCCSound::SetTeamKillMode(bTeamOn);
 		if (bStale && bTeamOn && Kts == SndKcTs.Get() && SndKcSeq != 0 && Kts->KillCallSeq != SndKcSeq) { XGearCCSound::NoteTeamKill(0); }   // 監査 tune4_b 軽-1: 飲んだ知らせを数える（計器）
+		if (!bTeamOn && Kts && Kts == SndKcTs.Get() && SndKcOwnPendT >= 0.f) { XGearCCSound::NoteTeamKill(2); }   // 監査 tune4_e 軽-e3: 印が 0 に替わって待ちを消した（自分の撃破が鳴らない）
 		if (Kts != SndKcTs.Get() || bStale || !bTeamOn) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCallSeq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; }   // 初めて見えた器・止まっていた後・印が 0 = 今の番号から
 		else if (Kts->KillCallSeq != SndKcSeq)
 		{
@@ -1620,13 +1621,29 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			Play(EId::EndgameWarn);
 		}
 		if (!bSndBridge && GS->BridgeFallTime >= 0.f) { bSndBridge = true; Play(EId::Bridge); }
+		if (GS->Phase == EXGearCCPhase::PreMatch && SndPrevPhase != uint8(EXGearCCPhase::PreMatch)) { bSndCueGo = false; }
 		if (GS->Phase == EXGearCCPhase::PreMatch && GS->PreEndTime > 0.f)
 		{
-			const int32 N = FMath::CeilToInt(GS->PreEndTime - GS->Now());
-			if (N != SndPrevCount && N >= 1 && N <= 5) { Play(EId::Countdown); }
+			const float Left = GS->PreEndTime - GS->Now();
+			const int32 N = FMath::CeilToInt(Left);
+			if (XGearCCSound::MatchCueOn())
+			{
+				// 🔴 docs/78 §5z-25: 3・2・1（声 + 秒読みの音・1 秒おき）。途中から入った時 = 境から 0.25 秒より後の数は鳴らさない（次の境から）
+				if (N != SndPrevCount && N >= 1 && N <= 3 && Left > float(N) - 0.25f) { XGearCCSound::MatchCueCount(N); }
+				if (Left <= 0.f && !bSndCueGo) { bSndCueGo = true; XGearCCSound::MatchCueGo(0); UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 0 の合図 = 時計で（出撃の秒読みの残り %.3f 秒・相は まだ出撃前）"), Left); }
+			}
+			else if (N != SndPrevCount && N >= 1 && N <= 5) { Play(EId::Countdown); }
 			SndPrevCount = N;
 		}
-		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing) { Play(EId::Countdown, 1.3f); XGearCCSound::Announce(XGearCCSound::EVo::Start); }   // 🔴 声: 試合開始
+		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing)
+		{
+			if (XGearCCSound::MatchCueOn())
+			{
+				// 🔴 docs/78 §5z-25: 0 = 機体が動ける瞬間。時計で鳴らせなかった時（相の知らせが先に届いた・秒読みが短い）= 相が替わった時に
+				if (!bSndCueGo) { bSndCueGo = true; XGearCCSound::MatchCueGo(1); UE_LOG(LogTemp, Warning, TEXT("[CC-CUE] 0 の合図 = 相が替わった時に")); }
+			}
+			else { Play(EId::Countdown, 1.3f); XGearCCSound::Announce(XGearCCSound::EVo::Start); }   // 前: 0 の音 + 女性の開始の声（高台の山びこ）
+		}
 		{
 			// 🔴 声: 残り 1 分（1 試合に 1 回・延長では鳴らさない）
 			static bool bVoOneMin = false;
@@ -1641,7 +1658,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			const bool bDraw = (GS->Winner != Mine && GS->Winner != 1 - Mine);
 			Play(EId::MatchEnd, 1.f, nullptr, FOld::None());   // 新: 決着の 1 打（勝敗の音は表の頭 0.7 秒の後）
 			if (bDraw) { Play(EId::Draw, 1.f, nullptr, FOld::As(EId::Lose, 0.6f)); }   // 前 = 負けの音 × 0.6
-			else { Play(GS->Winner == Mine ? EId::Win : EId::Lose); XGearCCSound::Announce(GS->Winner == Mine ? XGearCCSound::EVo::Win : XGearCCSound::EVo::Lose); }   // 🔴 声: 勝利・敗北
+			else { Play(GS->Winner == Mine ? EId::Win : EId::Lose); XGearCCSound::AnnounceAfter(GS->Winner == Mine ? XGearCCSound::EVo::Win : XGearCCSound::EVo::Lose, XGearCCSound::MatchEndVoSec()); }   // 🔴 docs/78 §5z-25: 終了の音 → その後に勝敗の声（口が切・終了の音が無い = 前のとおり同時）   // 🔴 声: 勝利・敗北
 			SndEndLogAt = Now + 2.5f;   // 最後の音を出し切ってから数える
 		}
 		SndPrevPhase = uint8(GS->Phase);

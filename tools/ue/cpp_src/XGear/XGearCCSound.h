@@ -73,6 +73,12 @@ namespace XGearCCSound
 	void NoteTeamKillOwn(float LagMs, bool bMissed);   // 計器: 自分の撃破で、撃破の知らせとチームの知らせの時刻の差（ms）/ チームの知らせが 1 秒の内に来なかった（計器だけ・鳴らさない）
 	void SetTeamKillMode(bool bOn);                    // HUD が毎フレーム置く: チームの共有が効いている（器の印）= 自分が倒されても手元の数を戻さない
 	void NoteTeamKill(int32 Kind);                     // 計器: 0 = HUD が止まっていた間の知らせを飲んだ（鳴らさない）/ 1 = 味方名義のまとまった知らせに自分の撃破が入っていた
+	/** 🔴 docs/78 §5z-25（Ric 2026-12-09）: 試合の合図。MatchCueOn = 口 xgear.CCMatchCue が 1 で開始の部品 6 本が在る（無い = 前の音で鳴る = 黙らない） */
+	bool MatchCueOn();
+	void MatchCueCount(int32 N);       // 秒読み N（3・2・1）= 声と秒読みの音を同時に
+	void MatchCueGo(int32 How = 0);    // 0 = 機体が動ける瞬間 = 0 の合図（0.7 秒後に開始の声）。How = 0 時計で / 1 相が替わった時 / 2 試し
+	void AnnounceAfter(EVo V, float Sec);   // 声を Sec 秒後に頼む（0 以下 = 今）
+	float MatchEndVoSec();             // 終了の音から勝敗の声までの秒（終了の音が鳴らない時は 0 = 前のとおり同時）
 	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
 	bool HitPosGate(UWorld* W, const AXGearCCPawn* Target, const AXGearCCPawn* Me);   // 🔴 監査 8: 確定音・撃破の音を相手の位置から鳴らしてよいか（機体の光と同じ門・数も数える）
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
@@ -147,6 +153,7 @@ public:
 	UPROPERTY() TObjectPtr<class USoundSubmix> SubKill;            // 🔴 docs/78 §5z-22: 撃破の声の響き（段 1〜3）の送り先。段 0 = 前の SubRoom のまま
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevKill;
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> KillSfx;            // 🔴 docs/78 §5z-23: 撃破の音の型の部品 12 本 =（1〜4 キル）×（金属音・結晶・和音）・無い = nullptr
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> CueSfx;             // 🔴 docs/78 §5z-25: 試合の合図の部品 7 本（秒読みの声 3・2・1・秒読みの音・0 の合図・開始の声・終了の音）・無い = nullptr
 	bool bLoadedVoice = false;
 	bool bPreloadDone = false;   // 🔴 tune2: 音の資産を先に読んだ
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> AmbWaves;           // 🔴 環境音の一新（docs/78 §5z-21）: 7 本（土台 2・コアの中 2・場所の音 3）・無い = nullptr

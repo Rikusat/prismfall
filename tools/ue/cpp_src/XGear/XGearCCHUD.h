@@ -129,7 +129,7 @@ private:
 	int32 SndPrevKills = -1, SndPrevUlt = -1, SndPrevSegs = -1, SndPrevWalls = -1, SndPrevDecoys = -1, SndPrevCount = -1, SndTestIdx = 0;
 	uint8 SndPrevStatus = 0, SndPrevPhase = 255;
 	int8 SndPrevCore = -2, SndPrevSub[2] = { -2, -2 };
-	bool bSndPrevDead = false, bSndWarn = false, bSndBridge = false, bSndEnded = false;
+	bool bSndPrevDead = false, bSndWarn = false, bSndBridge = false, bSndEnded = false, bSndCueGo = false;   // CueGo = 🔴 docs/78 §5z-25: 0 の合図を鳴らした（時計で・相が替わった時の、先の方）
 	// 🔴 β 音の作り直し（2026-11-28）: 新しく拾う出来事の前の値
 	uint8 SndPrevAlt = 0, SndPrevSeen = 0, SndPrevUseAlt = 0;
 	bool bSndPrevScope = false, bSndPrevFly = false, bSndPrevGrace = false, bSndPrevUltFull = false, bSndInit2 = false;
