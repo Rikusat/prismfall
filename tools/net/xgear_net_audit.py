@@ -237,6 +237,8 @@ def selftest(reg):
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T18() { DOREPLIFETIME(AXGearCCGameState, AllyTabRows); }\n"),   # 味方の全部の欄を全員へ
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T35(AXGearCCTeamState* K) { K->KillCallN = 0; }\n"),   # 🔴 tune4: チームの撃破の知らせを手元が書く
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T36(AXGearCCTeamState* K) { ++K->KillCallSeq; }\n"),   # 🔴 tune4: 前置きの ++
+            ("n1_server_only_writes", "XGearCCTeamState.h", "\ninline void _T37(AXGearCCTeamState* K) { K->KillCallOn ^= 1; }\n"),   # 🔴 tune4 監査 e 軽-e1: ヘッダの中の書き込み・^=
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T38(AXGearCCTeamState* K) { K->KillCallSeq |= 1; }\n"),   # 🔴 tune4 監査 e 軽-e1: 複合の代入
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T19(AXGearCCGameState* G) { G->KillFeed.Reset(); }\n"),   # 🔴 段 6 ③
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T20() { DOREPLIFETIME(AXGearCCGameState, Spotted); }\n"),   # 見えている敵を全員へ
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T21(AXGearCCPawn* P) { P->HitFrom.Serial = 0; }\n"),

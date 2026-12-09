@@ -456,25 +456,25 @@
    "name": "AXGearCCTeamState::KillCallSeq",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "チームの誰かが敵を撃破したとき（ForceNetUpdate）",
-   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = 通し番号（撃破のたびに +1・1〜255 を回る・0 = まだ無い）。4 欄は同じアクタの同じ回りの配りに載る。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
+   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = 通し番号（撃破のたびに +1・1〜255 を回る・0 = まだ無い）。Seq・N・Killer は同じ刻みに書く = 欠けが無ければ同じ包み（欠けの送り直しより先に同じチームの次の撃破が届くと、変わらなかった欄は前の値のまま = 段〔自分 / 味方〕を取り違える事がある・二重と無音にはならない・前の複製では構造体の時も同じ = 監査 tune4_e (a)）。On は器ができた時と、撃破の刻みに口が変わっていた時だけ変わる。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
   },
   {
    "name": "AXGearCCTeamState::KillCallN",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "チームの誰かが敵を撃破したとき（ForceNetUpdate）",
-   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = チームの連続の数（1〜）。4 欄は同じアクタの同じ回りの配りに載る。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
+   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = チームの連続の数（1〜）。Seq・N・Killer は同じ刻みに書く = 欠けが無ければ同じ包み（欠けの送り直しより先に同じチームの次の撃破が届くと、変わらなかった欄は前の値のまま = 段〔自分 / 味方〕を取り違える事がある・二重と無音にはならない・前の複製では構造体の時も同じ = 監査 tune4_e (a)）。On は器ができた時と、撃破の刻みに口が変わっていた時だけ変わる。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
   },
   {
    "name": "AXGearCCTeamState::KillCallKiller",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "チームの誰かが敵を撃破したとき（ForceNetUpdate）",
-   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = 撃破した味方の機体（本物の機体の指し先 = 敵に届くと分身と本物の見分けになる）。4 欄は同じアクタの同じ回りの配りに載る。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
+   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = 撃破した味方の機体（本物の機体の指し先 = 敵に届くと分身と本物の見分けになる）。Seq・N・Killer は同じ刻みに書く = 欠けが無ければ同じ包み（欠けの送り直しより先に同じチームの次の撃破が届くと、変わらなかった欄は前の値のまま = 段〔自分 / 味方〕を取り違える事がある・二重と無音にはならない・前の複製では構造体の時も同じ = 監査 tune4_e (a)）。On は器ができた時と、撃破の刻みに口が変わっていた時だけ変わる。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
   },
   {
    "name": "AXGearCCTeamState::KillCallOn",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "器ができた時（BeginPlay）と撃破のたび（サーバーの口を読み直し、変わった時だけ書く・ForceNetUpdate）",
-   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = サーバーがチームの共有で配っている印（xgear.CCVoKillTeam）= 手元はこの印に従う。4 欄は同じアクタの同じ回りの配りに載る。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
+   "note": "🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせの 1 欄 = サーバーがチームの共有で配っている印（xgear.CCVoKillTeam）= 手元はこの印に従う。Seq・N・Killer は同じ刻みに書く = 欠けが無ければ同じ包み（欠けの送り直しより先に同じチームの次の撃破が届くと、変わらなかった欄は前の値のまま = 段〔自分 / 味方〕を取り違える事がある・二重と無音にはならない・前の複製では構造体の時も同じ = 監査 tune4_e (a)）。On は器ができた時と、撃破の刻みに口が変わっていた時だけ変わる。書くのはサーバーだけ（UXGearCCRules::TeamKillCall → XGearCCTeamState.cpp の ServerKillCall・ServerKillCallOn・BeginPlay）。手元は通し番号の変わり目で撃破の音の型を鳴らすだけ（音だけ = 試合の状態を変えない）。敵のクライアントにはアクタごと届かない（N-10）。🔴 USTRUCT にしない（型を 1 つ足すと UE のオブジェクトの通し番号がずれ、試合の計算の GetUniqueID() の余りが変わって同じ種の試合が変わる = tune4 の実験 x5）。"
   },
   {
    "name": "AXGearCCPawn::HitFrom",
@@ -875,10 +875,9 @@
   },
   {
    "name": "チームの撃破の知らせ（KillCall）",
-   "pattern": "(\\+\\+|--)\\s*[\\w>.\\-]*\\bKillCall(Seq|N|Killer|On)\\b|(^|[^\\w])KillCall(Seq|N|Killer|On)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "pattern": "^(?!.*\\bUPROPERTY\\b).*?(?:(\\+\\+|--)\\s*[\\w>.\\-]*\\bKillCall(Seq|N|Killer|On)\\b|(?:^|[^\\w])KillCall(Seq|N|Killer|On)\\s*(=[^=]|[-+*/|&^]=|\\+\\+|--))",
    "allow_files": [
-    "XGearCCTeamState\\.cpp",
-    "XGearCCTeamState\\.h"
+    "XGearCCTeamState\\.cpp"
    ]
   },
   {
