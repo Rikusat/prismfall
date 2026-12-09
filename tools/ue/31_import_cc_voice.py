@@ -84,7 +84,7 @@ for r in rows:
         bad.append(name + ": WAV の中身が表と違う（置き直した = 受け入れをやり直す: xgear_voice_check.py --write）")
         continue
     mono = r.get("mono") or ""
-    items.append((name + ("_" + mono if mono in ("L", "M", "D") else ""), wav, sha + mono))
+    items.append((name + ("_" + mono if mono in ("L", "M", "D", "S") else ""), wav, sha + mono))
 if bad:
     raise RuntimeError("[VOICE-IMPORT] 🔴 表と WAV が合わない %d 件 = 止める: %s" % (len(bad), bad))
 
@@ -102,7 +102,12 @@ for aname, wav, sha in items:
     else:
         n_new += 1
     src = wav
-    if aname.endswith("_L") or aname.endswith("_M") or aname.endswith("_D"):
+    if aname.endswith("_S"):
+        src = os.path.join(TMP, aname + ".wav")
+        os.makedirs(TMP, exist_ok=True)
+        import shutil
+        shutil.copyfile(wav, src)   # 🔴 S = ステレオのまま（名前だけ替えて取り込む = 原本は触らない）
+    elif aname.endswith("_L") or aname.endswith("_M") or aname.endswith("_D"):
         src = os.path.join(TMP, aname + ".wav")
         to_mono(wav, src, aname[-1])
     t = unreal.AssetImportTask()
@@ -142,7 +147,7 @@ for aname, _, _ in items:
         miss.append(aname + "（ループでない）")
     elif (aname.endswith("_L") or aname.endswith("_M")) and int(a.get_editor_property("num_channels")) != 1:
         miss.append(aname + "（1 本でない）")
-    elif aname.endswith("_D") and int(a.get_editor_property("num_channels")) != 2:
+    elif (aname.endswith("_D") or aname.endswith("_S")) and int(a.get_editor_property("num_channels")) != 2:
         miss.append(aname + "（2 ch でない）")
     elif a.get_editor_property("sound_asset_compression_type") != unreal.SoundAssetCompressionType.PCM:
         miss.append(aname + "（PCM でない）")

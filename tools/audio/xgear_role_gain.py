@@ -56,6 +56,16 @@ ROWS = [
     ("DeEEnter", "XGEAR_sfx_defender_E_dome_enter_4", "M", "new2/canopy", 1.0, -6.0, "new"),
     ("DeFSlam", "XGEAR_sfx_defender_F_ground_slam_4", "M", "new3/anchor_field", 1.0, 0.0, "swap"),
     ("DeFHit", "XGEAR_sfx_defender_F_heavy_damage_2", "M", "new3/slowed", 1.0, 0.0, "new"),
+    # 🔴 3 つ目の追記（docs/78 §5z-27）: 右クリック 9 本
+    ("AsScope", "XGEAR_sfx_assault_RMB_scope_deploy_4", "S", "new2/scope_in", 1.0, 0.0, "swap"),
+    ("DeBarrier", "XGEAR_sfx_defender_RMB_barrier_deploy_4", "M", "new3/barrier_on", 1.0, 0.0, "swap"),
+    ("DeBlock", "XGEAR_sfx_defender_RMB_barrier_block_4", "M", "new3/hit_surface", 1.0, 0.0, "new"),
+    ("OpLift", "XGEAR_sfx_operator_RMB_lift_4", "M", "new2/fly_up", 1.0, 0.0, "swap"),
+    ("OpFlight", "XGEAR_sfx_operator_RMB_flight_loop_3", "M", "new3/fly_loop", 1.0, 0.0, "new"),
+    ("OpMark", "XGEAR_sfx_operator_RMB_point_mark_2", "M", "new3/fly_low", 1.0, 0.0, "new"),
+    ("OpLand", "XGEAR_sfx_operator_RMB_land_1", "M", "new3/fly_down", 1.0, 0.0, "swap"),
+    ("JaInvis", "XGEAR_sfx_jammer_RMB_invisible_loop_4", "M", "new2/cloak_on", 1.0, -10.0, "new"),
+    ("SuHeal", "XGEAR_sfx_support_RMB_heal_spring_loop_3", "S", "new2/beam_repair", 1.0, -6.0, "new"),
 ]
 
 
@@ -69,6 +79,8 @@ def read_mono(path, how):
     a = struct.unpack("<%dh" % (n * ch), raw)
     if ch == 1:
         x = [v / 32768.0 for v in a]
+    elif how == "S":
+        x = [((a[i] * a[i] + a[i + 1] * a[i + 1]) / 2.0) ** 0.5 / 32768.0 for i in range(0, len(a), 2)]   # ステレオのまま = 左右の平均の力
     elif how in ("L", "D"):
         x = [a[i] / 32768.0 for i in range(0, len(a), 2)]
     else:
