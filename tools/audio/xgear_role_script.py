@@ -54,10 +54,11 @@ def main():
         for m in MODES:
             L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo place" % (t + 0.3),
                   "%.1f xgear.CCVfxDo fire:%d:floor:0.05" % (t + 0.6, r),   # 役を替える（床へ 0.05 秒 = サーバーの道の弾 = 手元の発砲音は鳴らない・右クリックはオペレーターの飛行を入れるので使わない）
-                  "%.1f xgear.CCNetAutoFire 1" % (t + 1.0), "%.1f xgear.CCNetAutoFire 0" % (t + 2.2),   # 射撃 = 手元の入力の道（撮るリグの fire: はサーバーの道 = 手元の発砲音を通らない）
+                  "%.1f xgear.CCFeelRigFire 1" % (t + 1.0), "%.1f xgear.CCFeelRigFire 0" % (t + 2.2),   # 射撃 = 手元の入力の道（撮るリグの fire: はサーバーの道 = 手元の発砲音を通らない・xgear.CCNetAutoFire はこのランで撃たなかった）
                   "%.1f xgear.CCVfxDo skill:q:%d:0.2" % (t + 4.0, r),
                   "%.1f xgear.CCVfxDo foe:9:0" % (t + 7.6),   # E の前に敵を 9 m へ（サポートのビームの届く所）
-                  "%.1f xgear.CCVfxDo skill:e:%d:1.5" % (t + 8.0, r), "%.1f xgear.CCVfxDo skill:f:%d:0.3" % (t + 12.0, r),
+                  "%.1f xgear.CCVfxDo skill:e:%d:1.5:foe" % (t + 8.0, r),   # E = 相手を狙う（サポートのビームの円錐 12°・ドローン）
+                  "%.1f xgear.CCVfxDo skill:f:%d:0.3%s" % (t + 12.0, r, ":foe" if r == 1 else ""),   # F = ディフェンダーだけ相手の足元（受けた機体）・サポートの F は自機の所（中に居る間）
                   "%.1f xgear.CCVfxDo skill:alt:%d:2.5" % (t + 16.0, r)]
             t += BLOCK
     if a.foe:
