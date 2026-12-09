@@ -37,6 +37,17 @@ struct FXGearCCLandPlan
 	UPROPERTY() float EndTime = 0.f;
 };
 
+/** 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ（味方だけ）。Seq = 通し番号（撃破のたびに +1・回る・0 は「まだ無い」）・N = チームの連続の数（1〜）・Killer = 撃破した味方の機体 */
+USTRUCT()
+struct FXGearCCKillCall
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Seq = 0;
+	UPROPERTY() uint8 N = 0;
+	UPROPERTY() TObjectPtr<AXGearCCPawn> Killer;
+	UPROPERTY() uint8 On = 0;   // 🔴 監査 tune4_a 軽-1: サーバーがチームの共有で配っている（xgear.CCVoKillTeam 1）= 手元はこの印に従う（手元の口は読まない）
+};
+
 UCLASS()
 class AXGearCCTeamState : public AInfo
 {
@@ -45,6 +56,7 @@ public:
 	AXGearCCTeamState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const override;
+	virtual void BeginPlay() override;   // 🔴 tune4: サーバー = チームの共有の印 KillCall.On の初めの値（規則の毎刻みには足さない）
 
 	UPROPERTY(Replicated) int8 Team = -1;
 	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
@@ -53,6 +65,7 @@ public:
 	UPROPERTY(Replicated) TArray<TObjectPtr<AXGearCCPawn>> Decoys;   // 味方の影分身（味方の画面では「分身」と分かる。敵には届かない）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> AllyTabRows;   // 🔴 docs/78 §5k-3: 味方の得点表（全部の欄・味方だけ = 敵のクライアントにはアクタごと届かない）
 	UPROPERTY(Replicated) TArray<FXGearCCTeamHP> AllyHP;     // 🔴 味方の HP（味方の画面の棒・docs/78 §5i-3）。敵のクライアントにはアクタごと届かない
+	UPROPERTY(Replicated) FXGearCCKillCall KillCall;        // 🔴 tune4: チームの連続の撃破の知らせ（味方の全員が型を鳴らす・敵のクライアントにはアクタごと届かない）
 
 	static AXGearCCTeamState* Get(const UWorld* W, int32 InTeam);   // 手元に届いている器（敵の物は届かない = nullptr）
 	bool IsMarked(const AXGearCCPawn* P, float Now) const;
@@ -61,6 +74,8 @@ public:
 	// ---- サーバーの側 ----
 	void ServerMark(AXGearCCPawn* Target, float EndTime, bool bWithHP);   // 印を付ける（在れば延ばす）。bWithHP = スキャンの印（HP を載せてよい）
 	void ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime);   // 着地の予定（在れば書き換える）
+	void ServerKillCall(AXGearCCPawn* Killer, int32 N);     // 🔴 tune4: 連続の撃破の知らせを書く（通し番号を進める・すぐ配る）
+	void ServerKillCallOn(bool bOn);                        // チームの共有の印（変わった時だけ書く）
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
 	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, float Now);   // 味方の HP と印の付いた敵の HP を書く（0 = 印に HP なし / 1 = スキャンの印だけ / 2 = 印の全部）
 };
