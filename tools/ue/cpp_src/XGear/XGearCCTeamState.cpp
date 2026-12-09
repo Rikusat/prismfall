@@ -25,7 +25,7 @@ void AXGearCCTeamState::BeginPlay()
 {
 	Super::BeginPlay();
 	// 🔴 tune4（docs/78 §5z-24）: チームの共有の印の初めの値 = サーバーの口 xgear.CCVoKillTeam。撃破のたびに規則（TeamKillCall）が読み直す
-	if (HasAuthority()) { KillCall.On = (XGearCCCfg::VoKillTeam() != 0) ? 1 : 0; }
+	if (HasAuthority()) { KillCallOn = (XGearCCCfg::VoKillTeam() != 0) ? 1 : 0; }
 }
 
 void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -38,7 +38,10 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCTeamState, AllyHP);
 	DOREPLIFETIME(AXGearCCTeamState, AllyTabRows);
 	DOREPLIFETIME(AXGearCCTeamState, Spotted);
-	DOREPLIFETIME(AXGearCCTeamState, KillCall);
+	DOREPLIFETIME(AXGearCCTeamState, KillCallSeq);
+	DOREPLIFETIME(AXGearCCTeamState, KillCallN);
+	DOREPLIFETIME(AXGearCCTeamState, KillCallKiller);
+	DOREPLIFETIME(AXGearCCTeamState, KillCallOn);
 }
 
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
@@ -77,9 +80,9 @@ void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime, bool bWi
 void AXGearCCTeamState::ServerKillCall(AXGearCCPawn* Killer, int32 N)
 {
 	if (!HasAuthority()) { return; }
-	KillCall.Seq = uint8(KillCall.Seq + 1); if (KillCall.Seq == 0) { KillCall.Seq = 1; }   // 0 = まだ無い
-	KillCall.N = uint8(FMath::Clamp(N, 1, 255));
-	KillCall.Killer = Killer;
+	KillCallSeq = uint8(KillCallSeq + 1); if (KillCallSeq == 0) { KillCallSeq = 1; }   // 0 = まだ無い
+	KillCallN = uint8(FMath::Clamp(N, 1, 255));
+	KillCallKiller = Killer;
 	ForceNetUpdate();   // 撃破の知らせ（機体の持ち主への知らせ）と同じ回りに出す = 音が遅れない
 }
 
@@ -87,7 +90,7 @@ void AXGearCCTeamState::ServerKillCallOn(bool bOn)
 {
 	if (!HasAuthority()) { return; }
 	const uint8 V = bOn ? 1 : 0;
-	if (KillCall.On != V) { KillCall.On = V; ForceNetUpdate(); }   // 監査 tune4_b 無-2: 変わった時はすぐ配る（手元が前の印のまま待つ窓を短く）
+	if (KillCallOn != V) { KillCallOn = V; ForceNetUpdate(); }   // 監査 tune4_b 無-2: 変わった時はすぐ配る（手元が前の印のまま待つ窓を短く）
 }
 
 void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)
