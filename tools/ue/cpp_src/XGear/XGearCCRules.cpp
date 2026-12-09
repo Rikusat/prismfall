@@ -1681,7 +1681,8 @@ bool UXGearCCRules::TickTestTune()
 		}
 		const float T = GS->Elapsed();
 		static float PressQ = -1.f, VMax = 0.f, VBase = 0.f; static int32 St0 = 0, En0 = 0, Can0 = 0, Rej0 = 0, Made0 = 0; static FVector2D P0;
-		static float TEnter7 = -1.f, VPre7 = 0.f, T7 = 0.f; static int32 Snap0 = 0, Undo0 = 0;   // 🔴 監査 tune3_c 破-1b: ⑦ = 加速の残りが半分以下の時の押し
+		static float TEnter7 = -1.f, VPre7 = 0.f, T7 = 0.f; static int32 Snap0 = 0, Undo0 = 0;
+		static float TEnter8 = -1.f, VPre8 = 0.f, T8 = -1.f, Fps8 = 0.f;   // 🔴 監査 tune3_d 破-1c: ⑧ = 残りが半分をわずかに越える時の押し   // 🔴 監査 tune3_c 破-1b: ⑦ = 加速の残りが半分以下の時の押し
 		S->Move->bSkillQ = (PressQ >= 0.f && T >= PressQ && T < PressQ + 0.15f);
 		S->Move->bSkillE = false; S->Move->bSkillF = false; S->Move->bSkillAlt = false; S->Move->bFire = false;
 		auto Ok = [](bool b) { return b ? TEXT("✅") : TEXT("🔴"); };
@@ -1810,6 +1811,41 @@ bool UXGearCCRules::TickTestTune()
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑦ 加速の残りが半分以下の時に、規則が退けた Q: %s・運動が受けた +%d・規則が退けた +%d・取り消した +%d・置いた +%d・踏んだ刻みに速さを上げた +%d（線 1 = 上げが起きた回だけ通す）・速さを戻した +%d（線 1）・押した後の最高 %.1f m/s（押す直前 %.1f・線 ≤ × 1.05）%s"), T,
 				       bRan ? TEXT("押した") : TEXT("🔴 パネルを踏めなかった = 押していない"), S->Move->PanStarts - St0, TunePanelRejects - Rej0, TunePanelCancels - Can0, TunePanelsMade - Made0,
 				       S->Move->PanSnaps - Snap0, S->Move->PanUndos - Undo0, VMax, VPre7, Ok(b));
+			}
+		}
+		else if (TestStep == 8)
+		{
+			// ⑧（監査 tune3_d 破-1c）: 在るパネルを踏む → 0.3 秒後に、加速の残りを「半分 + 半刻み」に置き続けて Q → Q を受けた刻みは踏み直しにならない
+			//    → 規則が読む前の次の刻みで「自分で置いた所」を踏み直して速さが上がる → 規則が退ける。1 フレームに 2 刻み以上 要る = この段の間だけ 40 fps
+			if (!S->Move->bPanShort) { ++TestStep; return true; }   // 前の形 = 測らない（⑦ と同じ）
+			IConsoleVariable* CvFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+			if (T8 < 0.f)
+			{
+				T8 = T; TEnter8 = -1.f; PressQ = -1.f;
+				S->PlaceAt(P0 + FVector2D(14.f, 0.f), 180.f); En0 = S->Move->PanEnters;
+				if (CvFps) { Fps8 = CvFps->GetFloat(); CvFps->Set(40.f, ECVF_SetByConsole); }
+			}
+			S->SetDrive(1.f, 0.f, false); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
+			if (TEnter8 < 0.f && S->Move->PanEnters > En0) { TEnter8 = T; }
+			const float Pin8 = S->Move->PanSecIn * 0.5f + 0.5f * ((S->Move->FixedDt > 0.f) ? S->Move->FixedDt : (1.f / 120.f));
+			if (TEnter8 >= 0.f && PressQ < 0.f && T >= TEnter8 + 0.3f)
+			{
+				S->Move->PanCdT = 0.f; PressQ = T; VMax = 0.f; bTestPanelReject = true;
+				St0 = S->Move->PanStarts; Can0 = TunePanelCancels; Rej0 = TunePanelRejects; Made0 = TunePanelsMade; Snap0 = S->Move->PanSnaps; Undo0 = S->Move->PanUndos;
+			}
+			if (PressQ >= 0.f && S->Move->PanStarts == St0) { S->Move->PanT = Pin8; S->Move->PanCdT = 0.f; VPre8 = S->Move->FwdSpeedMps; Snap0 = S->Move->PanSnaps; }   // Q が受けられる刻みまで、残りを置き続ける
+			else if (PressQ >= 0.f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }
+			if ((PressQ >= 0.f && T >= PressQ + 0.70f) || T >= T8 + 8.f)
+			{
+				++TestStep;
+				bTestPanelReject = false;
+				if (CvFps) { CvFps->Set(Fps8, ECVF_SetByConsole); }
+				const bool bRan8 = PressQ >= 0.f && S->Move->PanStarts == St0 + 1;
+				const bool b8 = bRan8 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0
+				                && S->Move->PanSnaps == Snap0 + 1 && S->Move->PanUndos == Undo0 + 1 && VMax <= VPre8 * 1.05f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑧ 加速の残りが半分をわずかに越える時（%.4f 秒・半分 %.3f）に、規則が退けた Q: %s・規則が退けた +%d・取り消した +%d・置いた +%d・押した後に速さを上げた +%d（線 1 = 上げが起きた回だけ通す）・速さを戻した +%d（線 1）・押した後の最高 %.1f m/s（押す直前 %.1f・線 ≤ × 1.05）%s"), T,
+				       Pin8, S->Move->PanSecIn * 0.5f, bRan8 ? TEXT("運動が受けた") : TEXT("🔴 パネルを踏めなかった / 受けなかった"), TunePanelRejects - Rej0, TunePanelCancels - Can0, TunePanelsMade - Made0,
+				       S->Move->PanSnaps - Snap0, S->Move->PanUndos - Undo0, VMax, VPre8, Ok(b8));
 			}
 		}
 		return true;

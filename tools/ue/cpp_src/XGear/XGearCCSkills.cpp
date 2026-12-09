@@ -1349,9 +1349,9 @@ void UXGearCCRules::LogTune(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 衛星攻撃 使った %d・対象なしで使えなかった %d・予告 %d 発（うち最後に分かっていた位置へ %d）・当たった %d・続けざまで外した %d"), Why, TuneBarrageCasts, TuneBarrageNoTarget, TuneBarrageStrikes, TuneBarrageLastPos, TuneBarrageHits, TuneBarrageGapSkips);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 分身 自律で撃った %lld 粒・的を持った %d 回 ｜ 奥の手の間に本体の射撃を止めた回り %d・奥の手の間に右クリックの透明が入った回り %d（0 であるべき）"), Why, TuneCloneAutoShots, TuneCloneTargets, TuneMirageNoFireTicks, TuneMirageAltOnTicks);
 	{
-		int64 PsS = 0, PsE = 0, PsT = 0;
-		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move && !It->bIsDecoy) { PsS += It->Move->PanStarts; PsE += It->Move->PanEnters; PsT += It->Move->PanSteps; } }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル v2（運動の刻みの中）全機の和 = 自分で置いた %lld 回・加速が始まった %lld 回・加速していた刻み %lld"), Why, PsS, PsE, PsT);
+		int64 PsS = 0, PsE = 0, PsT = 0, PsU = 0, PsN = 0;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Move && !It->bIsDecoy) { PsS += It->Move->PanStarts; PsE += It->Move->PanEnters; PsT += It->Move->PanSteps; PsU += It->Move->PanUndos; PsN += It->Move->PanSnaps; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 加速パネル v2（運動の刻みの中）全機の和 = 自分で置いた %lld 回・加速が始まった %lld 回・加速していた刻み %lld・踏んだ刻みに速さを上げた %lld 回・規則が退けて速さを戻した %lld 回"), Why, PsS, PsE, PsT, PsN, PsU);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] %s: 実走の判定の直し（ビット 128 = %d・切り分け %d）｜ 加速パネル v2 規則が退けて取り消した %d ｜ 衛星攻撃 v2 先回り %d・散らした %d（床が無く探し直した %d・見つからず対象の位置へ %d）｜ 巡回する分身 進んだ %.0f m・向きを変えた %d 回 ｜ 分身の生まれる場所 変えた %d・見つからず本体の位置 %d"),
 	       Why, (RTune & 128) ? 1 : 0, XGearCCCfg::TuneB(), TunePanelCancels, TuneBarrageLead, TuneBarrageScatter, TuneBarrageScRetry, TuneBarrageScFail, TunePatrolM, TunePatrolTurns, TuneDecoySpotMoves, TuneDecoySpotFails);
