@@ -310,6 +310,7 @@ void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)
 		{
 			C /= float(N);
 			GMirageCool = Now + 3.0;
+			XGearCCSound::NoteMirage(A.Team, C, Now);   // 🔴 3 つ目の追記: 透明を右クリックと F に分ける（ほかの機体）
 			const bool bOwn = Me && Me->Team == A.Team && SinceOwn(EId::Mirage) < 1.5f;
 			// 門: 敵のミラージュは、湧いた機体のどれか 1 つに見通しが在る時だけ鳴らす（数は 1 回として数える）
 			bool bGate = true;

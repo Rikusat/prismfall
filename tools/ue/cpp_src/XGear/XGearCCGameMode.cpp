@@ -1888,6 +1888,20 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		Foe->RigSkillMask = (Kq == TEXT("q")) ? 1 : (Kq == TEXT("e")) ? 2 : (Kq == TEXT("f")) ? 4 : 8;
 		Foe->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.30f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ foeskill: 敵 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Foe->GetName(), *Kq, Foe->RoleIdx, Foe->RigSkillUntil - GetWorld()->GetTimeSeconds());
+		}
+		if (What.StartsWith(TEXT("allyskill:")) && Ally)
+		{
+			// 🔴 tune4 の 3 つ目の追記（右クリックの音の確かめ）: リグの味方の機体にスキルを押させる（回復される側 = 味方のサポートのリペアビームが自機へ）。allyskill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]・狙い = 自機
+			TArray<FString> Fa;
+			What.ParseIntoArray(Fa, TEXT(":"), true);
+			const FString Ka = Fa.IsValidIndex(1) ? Fa[1].ToLower() : FString(TEXT("alt"));
+			if (Fa.IsValidIndex(2)) { const int32 Ra = FMath::Clamp(FCString::Atoi(*Fa[2]), 0, XGearCC::RoleCount() - 1); if (Ra != Ally->RoleIdx) { Ally->ApplyRole(Ra); if (Rules) { Rules->OnRoleChanged(Ally); } } }
+			Ally->Sk.Ult = 100.f;
+			Ally->Sk.EN = 100.f;
+			Ally->RigAimPt = Me->GetActorLocation() + FVector(0.f, 0.f, 20.f); Ally->bRigAimSkill = true;
+			Ally->RigSkillMask = (Ka == TEXT("q")) ? 1 : (Ka == TEXT("e")) ? 2 : (Ka == TEXT("f")) ? 4 : 8;
+			Ally->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fa.IsValidIndex(3) ? FCString::Atof(*Fa[3]) : 0.30f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ allyskill: 味方 %s・鍵 %s・役 %d・%.2f 秒 押す"), *Ally->GetName(), *Ka, Ally->RoleIdx, Ally->RigSkillUntil - GetWorld()->GetTimeSeconds());
 	}
 #endif
 	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }

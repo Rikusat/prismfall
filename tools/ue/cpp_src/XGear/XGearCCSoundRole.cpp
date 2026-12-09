@@ -72,6 +72,17 @@ namespace
 	FAutoConsoleVariableRef CVarDroneRearHz(TEXT("xgear.CCDroneRearHz"), GXGearCCDroneRearHz, TEXT("CC docs/78 §5z-26: 真後ろの時の削り Hz（既定 5500・前 = 削らない）"));
 	float GXGearCCRoleWarnSec = 2.0f;
 	FAutoConsoleVariableRef CVarRoleWarnSec(TEXT("xgear.CCRoleWarnSec"), GXGearCCRoleWarnSec, TEXT("CC docs/78 §5z-26: ドローンに狙われて近い間の知らせの間隔 秒（既定 2.0）"));
+	// 🔴 3 つ目の追記（docs/78 §5z-27）: 右クリックのインビジブルの間の音を敵に聞かせる距離・大きさ（相手には小さめ = 透明の意味を壊さない・上限はコードで固定・チートの口）
+	float GXGearCCRoleInvisFoeDb = -18.f;
+	FAutoConsoleVariableRef CVarRoleInvisFoeDb(TEXT("xgear.CCRoleInvisFoeDb"), GXGearCCRoleInvisFoeDb, TEXT("CC docs/78 §5z-27: 右クリックのインビジブルの間の音を敵が聞く時の差 dB（既定 −18・−18 より大きくできない）"), ECVF_Cheat);
+	float GXGearCCRoleInvisFoeM = 8.f;
+	FAutoConsoleVariableRef CVarRoleInvisFoeM(TEXT("xgear.CCRoleInvisFoeM"), GXGearCCRoleInvisFoeM, TEXT("CC docs/78 §5z-27: 右クリックのインビジブルの間の音が敵に届く距離 m（既定 8・8 より長くできない）"), ECVF_Cheat);
+	float GXGearCCRoleBlockGap = 0.25f;
+	FAutoConsoleVariableRef CVarRoleBlockGap(TEXT("xgear.CCRoleBlockGap"), GXGearCCRoleBlockGap, TEXT("CC docs/78 §5z-27: バリアが弾を止めた音の、同じバリアの間 秒（既定 0.25 = 連射でも 1 秒に 4 回まで）"));
+	int32 GXGearCCRoleBlockMax = 2;
+	FAutoConsoleVariableRef CVarRoleBlockMax(TEXT("xgear.CCRoleBlockMax"), GXGearCCRoleBlockMax, TEXT("CC docs/78 §5z-27: バリアが弾を止めた音を 0.5 秒の内に鳴らし始める数の上限（全部のバリア・既定 2）"));
+	float GXGearCCRoleLiftGap = 2.5f;
+	FAutoConsoleVariableRef CVarRoleLiftGap(TEXT("xgear.CCRoleLiftGap"), GXGearCCRoleLiftGap, TEXT("CC docs/78 §5z-27: 上昇の音を鳴らし直さない秒（既定 2.5・Ric「上昇の音が何度も鳴り直さないように」）"));
 	int32 GXGearCCRoleTest = 0;
 	FAutoConsoleVariableRef CVarRoleTest(TEXT("xgear.CCRoleTest"), GXGearCCRoleTest,
 		TEXT("CC 試し（陽性対照）: 1 = ロール別の音を表の順に 1.5 秒おきに 1 回ずつ（自機から・済むと 0 に戻る）"));
@@ -83,6 +94,7 @@ namespace
 		JaFire, JaDecoyShot, JaPulse, JaDecoy, JaMirage, JaCloak, JaMisfire, JaPulseAlt, JaDecoyAlt,
 		OpFire, OpQScan, OpQFound, OpEDeploy, OpEFly, OpELaser, OpEWarn,
 		DeQWall, DeEDeploy, DeEHum, DeEEnter, DeFSlam, DeFHit,
+		AsScope, DeBarrier, DeBlock, OpLift, OpFlight, OpMark, OpLand, JaInvis, SuHeal,   // 🔴 3 つ目の追記（docs/78 §5z-27）: 右クリック
 		Count
 	};
 	constexpr int32 NR = int32(ER::Count);
@@ -125,6 +137,16 @@ namespace
 		{ TEXT("XGEAR_sfx_defender_E_dome_enter_4_M"), 0.353f, 0.f, 0.f, EId::Canopy, 0.f, 0.f, TEXT("ディフェンダー E ドームに入った本人") },
 		{ TEXT("XGEAR_sfx_defender_F_ground_slam_4_M"), 2.000f, 0.f, 0.f, EId::AnchorField, 0.f, 0.f, TEXT("ディフェンダー F") },
 		{ TEXT("XGEAR_sfx_defender_F_heavy_damage_2_M"), 0.880f, 6.f, 50.f, EId::Slowed, 0.f, 0.f, TEXT("ディフェンダー F 受けた機体の位置") },
+		// 🔴 3 つ目の追記（docs/78 §5z-27）: 右クリック 9 本（S = ステレオのまま = 耳元のスコープ・自分の周りの回復のループ）。倍率 = tools/audio/xgear_role_gain.py（スコープ 2.25 → 頭打ち 2.0 = 前より 1.0 dB 小さい）
+		{ TEXT("XGEAR_sfx_assault_RMB_scope_deploy_4_S"), 2.000f, 0.f, 0.f, EId::ScopeIn, 0.f, 0.f, TEXT("アサルト 右クリック スコープを開いた（耳元）") },
+		{ TEXT("XGEAR_sfx_defender_RMB_barrier_deploy_4_M"), 0.540f, 0.f, 0.f, EId::BarrierOn, 0.f, 0.f, TEXT("ディフェンダー 右クリック バリアを張った") },
+		{ TEXT("XGEAR_sfx_defender_RMB_barrier_block_4_M"), 0.508f, 6.f, 50.f, EId::HitSurface, 0.f, 0.f, TEXT("ディフェンダー 右クリック バリアが弾を止めた") },
+		{ TEXT("XGEAR_sfx_operator_RMB_lift_4_M"), 0.764f, 0.f, 0.f, EId::FlyUp, 0.f, 0.f, TEXT("オペレーター 右クリック 飛んで上がり始めた") },
+		{ TEXT("XGEAR_sfx_operator_RMB_flight_loop_3_M"), 0.374f, 0.f, 0.f, EId::FlyLoop, 0.f, 0.f, TEXT("オペレーター 右クリック 飛んでいる間（ループ）") },
+		{ TEXT("XGEAR_sfx_operator_RMB_point_mark_2_M"), 0.826f, 0.f, 0.f, EId::FlyLow, 0.f, 0.f, TEXT("オペレーター 右クリック 着地の点を指した") },
+		{ TEXT("XGEAR_sfx_operator_RMB_land_1_M"), 1.046f, 0.f, 0.f, EId::FlyDown, 0.f, 0.f, TEXT("オペレーター 右クリック 着地した") },
+		{ TEXT("XGEAR_sfx_jammer_RMB_invisible_loop_4_M"), 0.150f, 3.f, 30.f, EId::CloakOn, 0.f, 0.f, TEXT("ジャマー 右クリック インビジブルの間（ループ）") },
+		{ TEXT("XGEAR_sfx_support_RMB_heal_spring_loop_3_S"), 0.436f, 0.f, 0.f, EId::BeamRepair, 0.f, 0.f, TEXT("サポート 右クリック 回復ビームの間（本人と回復される味方・ループ）") },
 	};
 
 	// 当て先の前の音: 置き換え（名前の表の波を替える = 口 1 で鳴らす所はそのまま）と、止めるだけ（新しい瞬間・ループが代わり）
@@ -135,14 +157,16 @@ namespace
 		{ EId::ShotJammer, ER::JaFire, ER::JaFire }, { EId::DecoyShot, ER::JaDecoyShot, ER::JaDecoyShot }, { EId::JamPulse, ER::JaPulse, ER::JaPulseAlt }, { EId::DecoyOut, ER::JaDecoy, ER::JaDecoyAlt }, { EId::Mirage, ER::JaMirage, ER::JaMirage },
 		{ EId::ShotOperator, ER::OpFire, ER::OpFire }, { EId::Scan, ER::OpQScan, ER::OpQScan }, { EId::Drone, ER::OpEDeploy, ER::OpEDeploy },
 		{ EId::Canopy, ER::DeEDeploy, ER::DeEDeploy }, { EId::AnchorField, ER::DeFSlam, ER::DeFSlam },
+		{ EId::ScopeIn, ER::AsScope, ER::AsScope }, { EId::BarrierOn, ER::DeBarrier, ER::DeBarrier }, { EId::FlyUp, ER::OpLift, ER::OpLift }, { EId::FlyDown, ER::OpLand, ER::OpLand },   // 🔴 右クリック
 	};
 	struct FSilRow { EId Id; ER R1; ER R2; };   // 止めるだけの前の音（代わりに鳴る新しい音 = この 2 つが在る時だけ止める）
 	const FSilRow GSil[] = {
 		{ EId::ShotSpinAssault, ER::AsFire, ER::AsFire }, { EId::ShotTailAssault, ER::AsFire, ER::AsFire },
 		{ EId::ShotSpinSupport, ER::SuFire, ER::SuFire }, { EId::ShotTailSupport, ER::SuFire, ER::SuFire },
 		{ EId::BeamStun, ER::SuEStatic, ER::SuEStatic }, { EId::Stunned, ER::SuETarget, ER::SuETarget }, { EId::Slowed, ER::SuETarget, ER::DeFHit },
-		{ EId::CloakOn, ER::JaCloak, ER::JaCloak }, { EId::CloakOff, ER::JaCloak, ER::JaCloak },
+		{ EId::CloakOn, ER::JaCloak, ER::JaInvis }, { EId::CloakOff, ER::JaCloak, ER::JaInvis },   // 🔴 3 つ目の追記: 透明 = 右クリック（インビジブル）と F（ミラージュ）の 2 本
 		{ EId::WallPush, ER::DeQWall, ER::DeQWall },
+		{ EId::BeamRepair, ER::SuHeal, ER::SuHeal },   // 🔴 右クリック: リペアビームの一発 = 当てている間のループが代わり
 	};
 	int8 GRep[256];     // −1 = 当て先でない / 0 = 置き換え / 1 = 止めるだけ
 	int8 GRepRow[256];  // GSwap・GSil の行
@@ -182,7 +206,7 @@ namespace
 	TArray<FFx> GFx;   // ドローンの向きの部品（受け口 S の RoleFx が GC から守る）
 	constexpr float GBaseMs = 0.66f;   // 左右の遅れの真ん中（左 = 基 × (1 + 比)・右 = 基 × (1 − 比)）
 
-	struct FPrev { uint8 SB = 0; TWeakObjectPtr<AXGearCCPawn> BF; bool bInit = false; };
+	struct FPrev { uint8 SB = 0; TWeakObjectPtr<AXGearCCPawn> BF; bool bInit = false; bool bCloak = false; int8 CloakKind = 0; double CloakT = -99.0; };   // CloakKind 0 = 右クリック（インビジブル）/ 1 = F（ミラージュ）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FPrev> GPrev;
 	struct FWallR { bool bInit = false; TWeakObjectPtr<UAudioComponent> AC; };
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallR> GWallR;
@@ -193,6 +217,14 @@ namespace
 	double GWarnNext = -1.0;
 	uint8 GUqPrev = 0; bool bGUqInit = false; double GScanT = -99.0; float GScanMarkEnd = -1.f; bool bGFoundDone = true;
 	float GMeZPrev = 0.f; bool bGMeZInit = false;
+	// 🔴 3 つ目の追記: 右クリック
+	double GMirT[2] = { -99.0, -99.0 }; FVector GMirP[2] = { FVector::ZeroVector, FVector::ZeroVector };   // チームごとの最後のミラージュの湧き（世界の出来事が書く）
+	TWeakObjectPtr<AXGearCCPawn> GMeRole;
+	TMap<TWeakObjectPtr<const AXGearCCPawn>, double> GBlockLast;
+	TArray<double> GBlockRecent;
+	int32 GBlockSkipGap = 0, GBlockSkipMax = 0, GLiftSkip = 0;
+	double GLastLiftT = -99.0;
+	bool bGAlPrev = false, bGGracePrev = false;
 	struct FPend { double Due; ER R; };
 	TArray<FPend> GPend;
 
@@ -228,7 +260,8 @@ namespace
 				// 置き換え = 前の名前の大事さのまま（大事な音の組）/ 新しい瞬間とループ = ほか全部の組（大事な音の下げを受ける）
 				const bool bSwapRow = (k != int32(ER::AsQFriction) && k != int32(ER::AsEBurn) && k != int32(ER::SuEStatic) && k != int32(ER::SuETarget) && k != int32(ER::SuFCalm) && k != int32(ER::JaCloak)
 				                       && k != int32(ER::JaMisfire) && k != int32(ER::OpQFound) && k != int32(ER::OpEFly) && k != int32(ER::OpELaser) && k != int32(ER::OpEWarn) && k != int32(ER::DeQWall)
-				                       && k != int32(ER::DeEHum) && k != int32(ER::DeEEnter) && k != int32(ER::DeFHit));
+				                       && k != int32(ER::DeEHum) && k != int32(ER::DeEEnter) && k != int32(ER::DeFHit)
+				                       && k != int32(ER::DeBlock) && k != int32(ER::OpFlight) && k != int32(ER::OpMark) && k != int32(ER::JaInvis) && k != int32(ER::SuHeal));
 				Wv->SoundClassObject = (bSwapRow && XGearCCSound::IsImp(GRT[k].Ref)) ? S->ClassImp.Get() : S->ClassRest.Get();
 			}
 			else { Miss += FString::Printf(TEXT(" %s"), GRT[k].Asset); }
@@ -402,6 +435,7 @@ namespace
 				else if (bSp && F.At.IsValid()) { AC = UGameplayStatics::SpawnSoundAttached(Wv, F.At.Get(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 0.0001f, 1.f, St, S->SpaceAtt, nullptr, false); }   // 🔴 付けた先（ドローン・機体）が消えたら止める（false のまま = 切り離されて鳴り続けた = 録音の確かめ B2・B3: ドローンが消えた後のレーザーのループが GC まで 46〜49 秒）
 				else if (bSp) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, F.Pos, FRotator::ZeroRotator, 0.0001f, 1.f, St, S->SpaceAtt, nullptr, false); }
 				else { AC = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false); if (AC) { AC->Play(St); } }
+				if (AC && F.R == ER::SuHeal) { AC->SetPitchMultiplier(1.f + (XGearCCSound::Rand01() * 2.f - 1.f) * 0.01f); }   // 🔴 3 つ目の追記: 繋ぎ直すたびに高さ ±1%（始める位置は乱数）
 				F.AC = AC;
 				F.bSpawned = true;
 				++GSpawnFrame;
@@ -536,6 +570,15 @@ bool XGearCCSound::RoleSilence(int32 i)
 {
 	InitRep();
 	const int32 M = RoleMode();
+	if (M == 1 && i == int32(EId::FlyUp) && Have(ER::OpLift))
+	{
+		// 🔴 Ric「建物に近づいて自動で低空になる時に、上昇の音が何度も鳴り直さないようにする」= 上昇の音は前の上昇から xgear.CCRoleLiftGap 秒の内は鳴らさない
+		const UXGearCCSfxSynth* S0 = XGearCCSound::Sink();
+		const UWorld* W0 = S0 ? S0->GetWorld() : nullptr;
+		const double Nw = W0 ? W0->GetTimeSeconds() : 0.0;
+		if (Nw - GLastLiftT < double(FMath::Max(0.f, GXGearCCRoleLiftGap))) { ++GLiftSkip; return true; }
+		GLastLiftT = Nw;
+	}
 	if (M == 0 || i < 0 || i >= 256 || GRep[i] < 0) { return false; }
 	if (M == 1)
 	{
@@ -590,6 +633,40 @@ uint8 XGearCCSound::RoleSeenMask()
 	return uint8(0xF9);                                                    // 4 と 2 を外す
 }
 
+bool XGearCCSound::RoleSilenceLoop(int32 i)
+{
+	// 🔴 3 つ目の追記: 前のループ（オペレーターの飛行 FlyLoop）= 口 1（新しい飛行のループが在る時）・2 で止める
+	const int32 M = RoleMode();
+	if (M == 0 || i != int32(EId::FlyLoop)) { return false; }
+	if (M == 1 && !Have(ER::OpFlight)) { return false; }
+	return true;
+}
+
+void XGearCCSound::NoteMirage(int32 Team, const FVector& C, double T)
+{
+	const int32 k = FMath::Clamp(Team, 0, 1);
+	GMirT[k] = T; GMirP[k] = C;
+}
+
+void XGearCCSound::RoleBarrierBlock(UWorld* W, const AXGearCCPawn* P, const FVector& At)
+{
+	// 🔴 3 つ目の追記（docs/78 §5z-27）: バリアが弾を止めた = 当たった位置から（見えている弾 = 見えの側の盾の当たりと同じ所で呼ぶ）。同じバリアは xgear.CCRoleBlockGap 秒の間・全部で 0.5 秒に xgear.CCRoleBlockMax 回まで
+	if (!W || IsServerW(W) || !P || RoleMode() != 1) { return; }
+	UXGearCCSfxSynth* S = XGearCCSound::Sink();
+	if (!S) { return; }
+	LoadRole(S);
+	const double Now = W->GetTimeSeconds();
+	double& Last = GBlockLast.FindOrAdd(P, -99.0);
+	if (Now - Last < double(FMath::Max(0.f, GXGearCCRoleBlockGap))) { ++GBlockSkipGap; return; }
+	int32 Live = 0;
+	for (const double T : GBlockRecent) { if (Now - T < 0.5) { ++Live; } }
+	if (Live >= FMath::Max(1, GXGearCCRoleBlockMax)) { ++GBlockSkipMax; return; }
+	Last = Now;
+	GBlockRecent.Add(Now);
+	if (GBlockRecent.Num() > 16) { GBlockRecent.RemoveAt(0); }
+	PlayRole(W, S, GMeRole.Get(), ER::DeBlock, &At, nullptr, 1.f, TEXT("バリアが弾を止めた"));
+}
+
 float XGearCCSound::MixHz(float A, float B)
 {
 	if (A > 0.f && B > 0.f) { return FMath::Min(A, B); }
@@ -630,9 +707,11 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		// 🔴 変わり目の記憶を捨てる = 新の口へ戻った最初のフレームは覚えるだけ（録音の確かめ C: 口 2 の間に割れた分身の知らせが、口 1 へ戻った後に遅れて鳴った）
 		bGFirst = true; GPrev.Reset(); GWallR.Reset();
 		bGMfInit = false; bGUqInit = false; GScanMarkEnd = -1.f; bGFoundDone = true; GWarnNext = -1.0; bGMeZInit = false; bGMembPrev = false;
+		bGAlPrev = false; bGGracePrev = false;   // 🔴 右クリック
 		return;
 	}
 	LoadRole(S);
+	GMeRole = Me;
 	const double T1 = FPlatformTime::Seconds();   // 重さ = 資産の読み込み（最初の 1 回）を除く
 	TickTest(W, S, Me);
 	const double Now = W->GetTimeSeconds();
@@ -665,6 +744,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 	GMembT = bGMembIn ? GMembT + Dt : 0.0;
 
 	// ---- 1. 機体ごと: 当てられた相手（サポート E）・アンカーを受けた機体（ディフェンダー F）・E の間・ビームの間・透明の間 ----
+	bool bHealed = false;   // 🔴 3 つ目の追記: 回復されている本人
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
 		AXGearCCPawn* P = *It;
@@ -702,18 +782,35 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 			else if (BF == Me || FoeOK(W, P, Me)) { Keep(KeyOf(ER::SuEStatic, P->GetUniqueID()), ER::SuEStatic, Pp, Root, DistK(Pp, Lp, GRT[int32(ER::SuEStatic)].NearM, GRT[int32(ER::SuEStatic)].FarM), false); }
 			else { ++GFoeLoopBlocked; }
 		}
-		if (P->IsCloaked())
+		// 🔴 3 つ目の追記（Ric 2026-12-09 の一問一答）: 透明 = 右クリック（インビジブル = RMB_invisible_loop_4）と F（ミラージュ = cloak_loop_2）。
+		//    自機 = 持ち主だけの AltOn（右クリック）で分かる / ほか = 透明の入りの 1.0 秒の内に同じチームのミラージュの湧き（25 m の内）が在れば F（網に新しく配る値は無い）
+		const bool bCloak = P->IsCloaked();
+		if (bCloak && !Pr.bCloak) { Pr.CloakKind = 0; Pr.CloakT = Now; }
+		if (bCloak && !bMe && Pr.CloakKind == 0 && Now - Pr.CloakT < 1.0)
 		{
-			const uint64 K = KeyOf(ER::JaCloak, P->GetUniqueID());
-			if (bMe) { Keep(K, ER::JaCloak, Pp, Root, 1.f, true); }
-			else if (bAlly) { Keep(K, ER::JaCloak, Pp, Root, DistK(Pp, Lp, GRT[int32(ER::JaCloak)].NearM, GRT[int32(ER::JaCloak)].FarM), false); }
+			const int32 Tk = FMath::Clamp(int32(P->Team), 0, 1);
+			if (FMath::Abs(GMirT[Tk] - Pr.CloakT) < 1.0 && FVector::Dist(GMirP[Tk], Pp) < 2500.f) { Pr.CloakKind = 1; }
+		}
+		Pr.bCloak = bCloak;
+		if (bCloak)
+		{
+			const bool bF = bMe ? (Me->NetSkill.AltOn == 0) : (Pr.CloakKind == 1);
+			const ER Rk = bF ? ER::JaCloak : ER::JaInvis;
+			const uint64 K = KeyOf(Rk, P->GetUniqueID());
+			if (bMe) { Keep(K, Rk, Pp, Root, 1.f, true); }
+			else if (bAlly) { Keep(K, Rk, Pp, Root, DistK(Pp, Lp, GRT[int32(Rk)].NearM, GRT[int32(Rk)].FarM), false); }
 			else if (GXGearCCRoleCloakFoe != 0 && Me && XGearCCVfx::FoeSeen(W, P, Me->Team))
 			{
-				const float Kf = DistK(Pp, Lp, 2.f, FMath::Clamp(GXGearCCRoleCloakFoeM, 2.5f, 15.f)) * FMath::Pow(10.f, FMath::Min(-12.f, GXGearCCRoleCloakFoeDb) / 20.f);   // 🔴 網の監査 f D-3: 上限をコードで固定（15 m・−12 dB）
-				if (Kf > 0.001f) { Keep(K, ER::JaCloak, Pp, Root, Kf, false); ++GFoeCloakPlayed; }
+				// 敵 = 見通しの内だけ・F = 15 m・−12 dB / 右クリック = 8 m・−18 dB（上限はコードで固定）
+				const float FoeM = bF ? FMath::Clamp(GXGearCCRoleCloakFoeM, 2.5f, 15.f) : FMath::Clamp(GXGearCCRoleInvisFoeM, 2.5f, 8.f);
+				const float FoeDb = bF ? FMath::Min(-12.f, GXGearCCRoleCloakFoeDb) : FMath::Min(-18.f, GXGearCCRoleInvisFoeDb);
+				const float Kf = DistK(Pp, Lp, 2.f, FoeM) * FMath::Pow(10.f, FoeDb / 20.f);
+				if (Kf > 0.001f) { Keep(K, Rk, Pp, Root, Kf, false); ++GFoeCloakPlayed; }
 			}
 			else { ++GFoeCloakBlocked; }
 		}
+		// 🔴 3 つ目の追記: 回復されている本人 = 味方のサポートのリペアビームの相手が自機
+		if (!bMe && bAlly && P->BeamAlly.Get() == Me && Me && !Me->bDead) { bHealed = true; }
 	}
 
 	// ---- 2. 区画: ドームのうなり（中に居る = 揺れ・大きめ）・回復の中（自機だけ）----
@@ -789,6 +886,18 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		{
 			Keep(KeyOf(ER::AsQFriction, 0), ER::AsQFriction, MeP, MeRoot, 1.f, true, false, 0.04f, 0.15f);
 		}
+		// 🔴 3 つ目の追記: 回復ビーム（右クリック）= 回復している本人と、回復されている味方の本人の両方（それぞれ自機の周り・入り 0.05 秒 = 素早く・出て 0.25 秒で消える）
+		const AXGearCCPawn* Ba = Me->BeamAlly.Get();
+		if ((Ba && !Ba->bDead) || bHealed) { Keep(KeyOf(ER::SuHeal, 0), ER::SuHeal, MeP, MeRoot, 1.f, true, false, 0.05f, 0.25f); }
+		// 🔴 3 つ目の追記: オペレーターの右クリック = 飛んでいる間のループ（自機の位置）・着地の点を指した（飛行の猶予の間に指した瞬間 = 自動の降下が入った）
+		if (Me->RoleIdx == 3 && Me->Move)
+		{
+			if (Me->Move->bFlying) { Keep(KeyOf(ER::OpFlight, 0), ER::OpFlight, MeP, MeRoot, 1.f, true, false, 0.15f, 0.30f); }
+			const bool bAl = Me->Move->bAutoLand && Me->Move->bFlying;
+			if (bAl && !bGAlPrev && bGGracePrev) { PlayRole(W, S, Me, ER::OpMark, nullptr, MeRoot, 1.f, TEXT("着地の点を指した")); }
+			bGAlPrev = bAl;
+			bGGracePrev = Me->Move->FlyGraceT > 0.f;
+		}
 		const uint8 Mf = Me->NetSkill.MisfireSeq;
 		if (bGMfInit && Mf != GMfPrev && XGearCCCfg::RoleMisfire()) { PlayRole(W, S, Me, ER::JaMisfire, nullptr, MeRoot, 1.f, TEXT("分身を撃った")); }
 		GMfPrev = Mf; bGMfInit = true;
@@ -837,8 +946,8 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		int32 NSw = 0, NSi = 0, NOne = 0, NLoop = 0;
 		for (int32 i = 0; i < 256; ++i) { NSw += GSwpN[i]; NSi += GSilN[i]; }
 		for (int32 k = 0; k < NR; ++k) { NOne += GOneN[k]; NLoop += GLoopN[k]; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
-		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム・上昇を鳴らし直さなかった %d・バリアの音を間で %d・数で %d 見送った ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
+		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GLiftSkip, GBlockSkipGap, GBlockSkipMax, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
 	}
 }
 

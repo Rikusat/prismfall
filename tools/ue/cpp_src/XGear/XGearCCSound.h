@@ -122,6 +122,9 @@ namespace XGearCCSound
 	UXGearCCSfxSynth* Sink();          // 音の受け口（無い = nullptr）
 	float MasterGain();                // xgear.CCSfxGain
 	bool IsImp(EId Id);                // 大事な音（名前の表）
+	bool RoleSilenceLoop(int32 i);     // 🔴 3 つ目の追記: 前のループ（飛行）を止めるか
+	void NoteMirage(int32 Team, const FVector& C, double T);   // 世界の出来事: ミラージュの湧き（透明を右クリックと F に分ける）
+	void RoleBarrierBlock(UWorld* W, const AXGearCCPawn* P, const FVector& At);   // 見えの側: バリアが弾を止めた（当たった位置）
 }
 
 /** 音の受け口（HUD が持つ）。前の音 = 手続き型の合成（声 12 本）/ 新しい音の資産・同時の数の決め・ループの部品を UPROPERTY で持つ（GC から守る）。*/

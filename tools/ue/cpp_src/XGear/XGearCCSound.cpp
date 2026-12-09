@@ -1011,6 +1011,7 @@ namespace
 		GLoopWant[int32(EId::AmbNight)] = Wt[3];
 		if (XGearCCSoundAmb::On()) { for (const EId Old : { EId::AmbWind, EId::AmbMorning, EId::AmbDay, EId::AmbSunset, EId::AmbNight }) { GLoopWant[int32(Old)] = 0.f; } }   // 🔴 環境音の一新: 前の環境音（鳥・虫・蛙・水を含む）は鳴らさない
 		GLoopWant[int32(EId::FlyLoop)] = (bOn && Me && Me->Move && Me->Move->bFlying && !Me->bDead) ? 1.f : 0.f;
+		if (XGearCCSound::RoleSilenceLoop(int32(EId::FlyLoop))) { GLoopWant[int32(EId::FlyLoop)] = 0.f; }   // 🔴 3 つ目の追記（docs/78 §5z-27）: 新しい飛行のループが代わり
 		if (!bOn || GXGearCCSfxAmb == 0) { GLoopWant[int32(EId::LanternLoop)] = 0.f; }
 		const double Now = W->GetTimeSeconds();
 		const float Duck = 1.f;   // 🔴 下げるのは SoundMix（ループも「ほか全部」の組）= ここでは掛けない（2 重にしない）

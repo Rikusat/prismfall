@@ -366,6 +366,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				// docs/78 §5z-13: 盾ごしの相手を破裂で隠さない = 盾に当たった破裂の重さの上限（口 1 = 軽い版 / 2 = いちばん小さい版）。当たった点 = 相手の真ん中（controls.md §5-4）
 				const int32 ShCap = (P && Surf == XGearCCFx2::Shield && XGearCCFx2::DefMesh(W)) ? XGearCCFx2::ShieldHitLook().Cap : 2;
 				if (bShow) { XGearCCFx2::Impact(W, HitPos, HitN, T.Team, Ltv, T.Weapon, Surf, ShTeam, FMath::Min(bMineHit ? 1 : 2, ShCap)); }
+				if (bShow && P && Surf == XGearCCFx2::Shield) { XGearCCSound::RoleBarrierBlock(W, P, HitPos); }   // 🔴 3 つ目の追記（docs/78 §5z-27）: バリアが弾を止めた音（当たった位置・見えている弾だけ）
 				if (bShow && Wp.SplashRM > 0.f) { GapBlast(Hit.ImpactPoint, Hit.ImpactNormal, T.Team, Wp.SplashRM); }   // 技の抜けを埋める回 G20: 爆風の範囲（規則の半径）
 			}
 			else
