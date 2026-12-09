@@ -1055,7 +1055,7 @@ namespace
 		if (GXGearCCSfxRec <= 0 || GRecState == 2) { return; }
 		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 		const double Now = W->GetTimeSeconds();
-		if (GRecState == 0 && ((GS && GS->Phase == EXGearCCPhase::Playing) || GXGearCCSoundAB != 0 || GXGearCCVoTest != 0))   // 聴き比べ = 始まりを待たずに録る
+		if (GRecState == 0 && ((GS && GS->Phase == EXGearCCPhase::Playing) || GXGearCCSoundAB != 0 || GXGearCCVoTest != 0 || GXGearCCMatchCueTest != 0))   // 聴き比べ・合図の試し = 始まりを待たずに録る（出撃の秒読みを録る）
 		{
 			UAudioMixerBlueprintLibrary::StartRecordingOutput(W, float(GXGearCCSfxRec));
 			GRecState = 1; GRecStart = Now; GRecStopAt = Now + GXGearCCSfxRec;
