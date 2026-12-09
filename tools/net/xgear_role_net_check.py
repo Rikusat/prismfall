@@ -22,7 +22,7 @@ import sys
 
 NET = re.compile(r"\[CC-ROLE-NET\] t=[\d.]+ 分身を割った本人 (\S+): (数えた|見送った).*累計 知らせた (\d+)・間隔の内 (\d+)・見えない割れ方で見送った (\d+)")
 WALL = re.compile(r"^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]")
-SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]|\[CC-ROLE\] 世界の始めに|\[CC-SOUND\] 世界の始めに|\[CC-SOUND-EV\]")   # 監査 j L-j2: 世界の始めの証人の行 2 つ（監査 i L-i1・j L-j3）/ 監査 k L-k6: 音の出来事の行（下げた・戻した を含む）
+SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]|\[CC-ROLE\] 世界の始めに|\[CC-SOUND\] 世界の始めに|\[CC-SOUND-EV\]|\[CC-SOUND-COST\]|\[CC-AMB\] コアの中の空気")   # 監査 j L-j2: 世界の始めの証人の行 2 つ（監査 i L-i1・j L-j3）/ 監査 k L-k6: 音の出来事の行（下げた・戻した を含む）
 
 
 def read(p):
@@ -96,7 +96,10 @@ def check(srv, cli, a, drop_one=False):
         m = re.search(r"札に出ないビット 4 だけ (\d+) フレーム", l)
         if m:
             bit4 = max(bit4, int(m.group(1)))
-    row(any("ロール別の音の資産を読んだ: 35 / 35" in l for l in cli), "⑤ クライアントのロール別の音の資産 35 / 35")
+    # 🔴 tune5: 前の線は「35 / 35」（右クリックの 9 本を足す前の数）の固定の字 = tune4 の 3 つ目の追記から 44 / 44 で 🔴 のままだった → 読んだ数 = 在るはずの数（欠け 0）・在るはずの数 ≥ 35（前の証拠 fa_role_mis・fa_role_warn2 のビルドは 35）
+    ld = [re.search(r"ロール別の音の資産を読んだ: (\d+) / (\d+)", l) for l in cli]
+    ld = [(int(m.group(1)), int(m.group(2))) for m in ld if m]
+    row(bool(ld) and all(x == y and y >= 35 for x, y in ld), "⑤ クライアントのロール別の音の資産 %s（読んだ = 在るはずの数 = 欠け 0・前の証拠のビルドは 35・右クリックの追記の後は 44）" % (" / ".join("%d / %d" % p for p in ld[:3]) if ld else "行なし"))
     if a.want in ("misfire", "both"):
         row(len(told_t) >= 1, "⑤ サーバーで人の機体の「知らせた」%d・間隔の内 %d・見送った %d" % (len(told_t), cdn, skip))
         # 壁の時計で組にする（サーバーの知らせた時刻 → 0.5 秒の内のクライアントの音・1 対 1）
