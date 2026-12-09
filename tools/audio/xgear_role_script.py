@@ -71,6 +71,7 @@ def main():
             if r == 2:
                 L += ["%.1f xgear.CCVfxDo ally:8:3" % (t + 19.8), "%.1f xgear.CCVfxDo allyskill:alt:2:2.5" % (t + 20.0)]   # 味方のサポートが自機を回復 = 回復される側
             if r == 3:
+                L.insert(len(L) - 1, "%.1f xgear.CCVfxDo wall:3:15" % (t + 15.9))   # 飛ぶ前に前 3 m へ壁 = 真下が降りてよい床でない → EN が切れると猶予（5 秒）
                 L += ["%.1f xgear.CCVfxDo key:alt:0.2" % (t + 24.8)]   # 飛んで EN が切れた（約 8.3 秒）後の猶予の間に右クリック = 着地の点を指す → 自動で降りて着地
             t += BLOCK
     if a.foe:
@@ -78,7 +79,7 @@ def main():
             L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo %s" % (t + 0.2, ME), "%.1f xgear.CCVfxDo foe:8:0" % (t + 0.3),
                   "%.1f xgear.CCVfxDo foeskill:e:2:1.5" % (t + 1.0),     # 敵のサポートのビームが自機へ（当てられた相手の位置 = 自機・ビームの間）
                   "%.1f xgear.CCVfxDo foeskill:f:1:0.3" % (t + 5.0),     # 敵のディフェンダーの F（自機の足元 = 受けた機体）
-                  "%.1f xgear.CCVfxDo foe:5:0" % (t + 8.8), "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの右クリックの透明（5 m = 右クリックの音は敵に 8 m まで・−18 dB）
+                  "%.1f xgear.CCVfxDo %s" % (t + 8.7, ME), "%.1f xgear.CCVfxDo foe:5:0" % (t + 8.8), "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの右クリックの透明（5 m = 右クリックの音は敵に 8 m まで・−18 dB）
                   "%.1f xgear.CCVfxDo foe:30:0" % (t + 13.0),
                   "%.1f xgear.CCVfxDo foeskill:e:3:0.3" % (t + 13.3),    # 敵のドローンが自機へ（近い間の知らせ・張り付き = レーザー・飛ぶ音の向き）
                   "%.1f xgear.CCVfxDo %s" % (t + 17.6, ME), "%.1f xgear.CCVfxDo foe:10:0" % (t + 17.7),
