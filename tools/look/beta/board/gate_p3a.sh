@@ -107,6 +107,13 @@ case "$K" in
     # 🔴 監査 β CC だけ 破-1（2026-11-24）: 2 本が繋がっただけで ✅ にしない = サーバーで試合が始まり、規則が動いたこと（陰性対照 = gate_forma_repro_front5）
     py -3 -X utf8 tools/net/xgear_forma_check.py "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
+  teamkill)
+    # 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有 = 形 A（往復 100 ms）+ リグ xgear.CCRigKill2 35（同じ刻みの 2 機・倒されている間の味方の撃破・味方名義のまとまり）。
+    #    比べる道具 = 手元が鳴らした型 + まとまった数 = サーバーの自分のチームの撃破・敵の撃破は鳴らない・前の道 0・差 ≤ 20 / 50 ms・音 ↔ 印・敵の器 0。XGEAR_GATE_EXTRA = サーバーに足す命令
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 200 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRigKill2 35${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
+    rc=$?
+    py -3 -X utf8 tools/net/xgear_teamkill_check.py "C:/xgear_tools/board/gate_${K}_${T}" ${XGEAR_TK_ARGS:-} >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
   seen|seen_pos)
     # 🔴 §5t の判定 ④（Ric 2026-11-24）: U45 = 追尾ドローンが張り付いた時だけ。既定 xgear.CCSeenBits 2 で印のビットが持ち主へ届かない（seen）/ 陽性対照 = サーバーに xgear.CCSeenBits 1（seen_pos）
     SB=""; EX=0; [ "$K" = "seen_pos" ] && SB=", xgear.CCSeenBits 1" && EX=1
