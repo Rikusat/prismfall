@@ -34,6 +34,9 @@
 #include "Misc/PackageName.h"
 #include "Misc/FileHelper.h"
 #include "Engine/Engine.h"
+#include "ProfilingDebugging/CsvProfiler.h"   // 🔴 tune5: ドローンの向きの部品の数（csvprofile XGearSnd/DroneFly・DroneBin = 音のスレッドの重さを部品の有り無しで分ける）
+
+CSV_DECLARE_CATEGORY_EXTERN(XGearSnd);
 
 namespace
 {
@@ -213,7 +216,8 @@ namespace
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallR> GWallR;
 	bool bGFirst = true;
 	bool bGMembIn = false, bGMembPrev = false; FVector GMembC = FVector::ZeroVector; float GMembR = 0.f; double GMembT = 0.0; uint32 GMembKey = 0;
-	int32 GMembEnter = 0, GMembApplied = 0;   // ドームに入った数・膜を掛けた音の数（一発は鳴らし始めに 1 回・ループは 1 フレームに 1 回）
+	int32 GMembEnter = 0, GMembApplied = 0;
+	bool bGMembFoe = false; int32 GMembEnterFoe = 0, GMembAppliedFoe = 0;   // 🔴 tune5（docs/78 §5z-28）: 敵のドームの膜の証人（入った・膜を掛けた音）   // ドームに入った数・膜を掛けた音の数（一発は鳴らし始めに 1 回・ループは 1 フレームに 1 回）
 	uint8 GMfPrev = 0; bool bGMfInit = false;
 	double GWarnNext = -1.0;
 	uint8 GUqPrev = 0; bool bGUqInit = false; double GScanT = -99.0; float GScanMarkEnd = -1.f; bool bGFoundDone = true;
@@ -680,6 +684,7 @@ float XGearCCSound::RoleMembraneHz(const FVector& Src)
 	if (FVector::Dist(Src, GMembC) <= GMembR) { return 0.f; }   // ドームの中の音 = 削らない
 	const float Wob = 1.f + FMath::Clamp(GXGearCCDomeWobble, 0.f, 0.5f) * FMath::Sin(float(GMembT) * 2.f * PI * 4.f);
 	++GMembApplied;
+	if (bGMembFoe) { ++GMembAppliedFoe; }
 	return FMath::Max(200.f, GXGearCCDomeHz * Wob);
 }
 
@@ -734,7 +739,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 
 	// ---- 0. ドームの膜（自機がドームの中）・入った瞬間の音 ----
 	bGMembIn = false;
-	bool bInAnyDome = false;
+	bool bInAnyDome = false, bFoeDome = false;
 	if (GS && Me && !Me->bDead)
 	{
 		for (const FXGearCCField& Fd : GS->Fields)
@@ -743,12 +748,13 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 			const FVector C(Fd.Pos);
 			if (FVector::Dist(MeP, C) >= Fd.R * 100.f) { continue; }
 			bInAnyDome = true;
+			bFoeDome = int32(Fd.Team) != int32(Me->Team);
 			if (GXGearCCDomeMuffle == 0 || (GXGearCCDomeMuffle == 2 && int32(Fd.Team) != int32(Me->Team))) { continue; }
-			bGMembIn = true; GMembC = C; GMembR = Fd.R * 100.f; GMembKey = FieldKeyR(Fd);
+			bGMembIn = true; bGMembFoe = bFoeDome; GMembC = C; GMembR = Fd.R * 100.f; GMembKey = FieldKeyR(Fd);
 			break;
 		}
 	}
-	if (bInAnyDome && !bGMembPrev && !bPrime && MeRoot) { PlayRole(W, S, Me, ER::DeEEnter, nullptr, MeRoot, 1.f, TEXT("ドームに入った")); ++GMembEnter; }
+	if (bInAnyDome && !bGMembPrev && !bPrime && MeRoot) { PlayRole(W, S, Me, ER::DeEEnter, nullptr, MeRoot, 1.f, TEXT("ドームに入った")); ++GMembEnter; if (bFoeDome) { ++GMembEnterFoe; } UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f ドームに入った = %s のドーム ｜ 膜 %s（口 xgear.CCDomeMuffle %d）"), Now, bFoeDome ? TEXT("敵") : TEXT("味方"), bGMembIn ? TEXT("掛ける") : TEXT("掛けない"), GXGearCCDomeMuffle); }
 	bGMembPrev = bInAnyDome;
 	GMembT = bGMembIn ? GMembT + Dt : 0.0;
 
@@ -954,6 +960,14 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 	UpdateSlots(W, S, Dt, Lp);
 	for (auto It = GPrev.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 
+	{
+		// 🔴 tune5（docs/78 §5z-28）: 音のスレッドの重さを、ドローンの向きの部品が鳴っているフレームと鳴っていないフレームで分ける（csvprofile の欄）
+		int32 NFly = 0, NBin = 0;
+		for (const FSlot& F : GSlots) { if (F.R == ER::OpEFly && F.AC.IsValid()) { ++NFly; NBin += F.bBin ? 1 : 0; } }
+		CSV_CUSTOM_STAT(XGearSnd, DroneFly, NFly, ECsvCustomStatOp::Set);
+		CSV_CUSTOM_STAT(XGearSnd, DroneBin, NBin, ECsvCustomStatOp::Set);
+		CSV_CUSTOM_STAT(XGearSnd, RoleLoops, GSlots.Num(), ECsvCustomStatOp::Set);
+	}
 	const double Ms = (FPlatformTime::Seconds() - T1) * 1000.0;   (void)T0;
 	GPerfSum += Ms; GPerfMax = FMath::Max(GPerfMax, Ms); ++GPerfN;
 	if (Ms > 0.5 && GHeavyLogged < 20) { ++GHeavyLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-PERF] t=%.3f 重い 1 フレーム %.3f ms ｜ このフレームに作った音の部品 %d・ループの枠 %d・向きの部品 %d"), Now, Ms, GSpawnFrame, GSlots.Num(), GFx.Num()); }
@@ -964,8 +978,8 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		int32 NSw = 0, NSi = 0, NOne = 0, NLoop = 0;
 		for (int32 i = 0; i < 256; ++i) { NSw += GSwpN[i]; NSi += GSilN[i]; }
 		for (int32 k = 0; k < NR; ++k) { NOne += GOneN[k]; NLoop += GLoopN[k]; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム・上昇を鳴らし直さなかった %d・バリアの音を間で %d・数で %d 見送った ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d・F → 右クリックへ倒した %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
-		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GLiftSkip, GBlockSkipGap, GBlockSkipMax, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GCloakKindDrop, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d・うち敵のドーム 入った %d・膜 %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム・上昇を鳴らし直さなかった %d・バリアの音を間で %d・数で %d 見送った ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d・F → 右クリックへ倒した %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
+		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GMembEnterFoe, GMembAppliedFoe, GFoeDroneBlocked, GBit4Only, GLiftSkip, GBlockSkipGap, GBlockSkipMax, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GCloakKindDrop, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
 	}
 }
 

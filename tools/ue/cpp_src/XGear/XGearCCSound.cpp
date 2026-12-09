@@ -32,6 +32,9 @@
 #include "HAL/PlatformTime.h"
 #include "Math/RandomStream.h"
 #include "InputCoreTypes.h"
+#include "ProfilingDebugging/CsvProfiler.h"   // 🔴 tune5: 音の重さの欄（csvprofile の XGearSnd = 手元のゲームスレッドの音の ms・ドローンの向きの部品の数）
+
+CSV_DEFINE_CATEGORY(XGearSnd, true);
 
 static int32 GXGearCCSoundTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCSoundTest(TEXT("xgear.CCSoundTest"), GXGearCCSoundTest,
@@ -909,6 +912,51 @@ void XGearCCSound::NoteOwn(EId Id) { const UXGearCCSfxSynth* S = GSink.Get(); co
 void XGearCCSound::SetLoopWant(EId Id, float V) { GLoopWant[FMath::Clamp(int32(Id), 0, NSnd - 1)] = FMath::Clamp(V, 0.f, 1.f); }
 float XGearCCSound::SinceOwn(EId Id) { const UXGearCCSfxSynth* S = GSink.Get(); const UWorld* W = S ? S->GetWorld() : nullptr; return W ? float(W->GetTimeSeconds() - GLastOwn[FMath::Clamp(int32(Id), 0, NSnd - 1)]) : 99.f; }
 
+// 🔴 tune5（docs/78 §5z-28「音の処理の重さ（ms）を測る」= tune4 の未測定）: 手元のゲームスレッドの音の全部 = HUD の TickSounds（出来事の拾い）+ XGearCCSound::Tick（声・世界の出来事・ループ・ロール・環境音）。
+//    1 フレームずつ測り、30 秒ごと（壁の時計）に [CC-SOUND-COST] の行・世界の合計は LogCounts の行。csvprofile では XGearSnd/GameMs の欄（フレームごと）。測る口は常に入（時計の読み 12 回 / フレーム）
+namespace
+{
+	double GSndCostTick = 0.0;                                         // このフレームの XGearCCSound::Tick の ms
+	double GSndCostPart[5] = { 0.0, 0.0, 0.0, 0.0, 0.0 };              // このフレームの内訳 ms: 0 声 / 1 世界の出来事 / 2 ループ / 3 ロール / 4 環境音
+	struct FSndCostScope { double& Out; uint64 C0; explicit FSndCostScope(double& O) : Out(O), C0(FPlatformTime::Cycles64()) {} ~FSndCostScope() { Out += FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - C0); } };
+	TArray<float> GSndCostWin;                                         // 窓のフレームごとの ms（全部）
+	double GSndCostWinPart[7] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };  // 窓の合計 ms: 0 出来事の拾い（HUD）/ 1 声 / 2 世界 / 3 ループ / 4 ロール / 5 環境音 / 6 Tick のほか
+	double GSndCostWinT0 = -1.0;
+	double GSndCostAllSum = 0.0, GSndCostAllMax = 0.0; int32 GSndCostAllN = 0, GSndCostAll05 = 0, GSndCostAll1 = 0;   // 世界ごと（SetSink で消す）
+	void SndCostLog(const TCHAR* Why, double Now)
+	{
+		const int32 N = GSndCostWin.Num();
+		if (N <= 0) { return; }
+		TArray<float> Srt = GSndCostWin;
+		Srt.Sort();
+		double Sum = 0.0; int32 N05 = 0, N1 = 0;
+		for (const float V : Srt) { Sum += V; N05 += (V > 0.5f) ? 1 : 0; N1 += (V > 1.f) ? 1 : 0; }
+		auto Q = [&](float P) { return Srt[FMath::Clamp(int32(P * float(N)), 0, N - 1)]; };
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-COST] %s: 手元のゲームスレッドの音の全部（窓 %.1f 秒・%d フレーム）= 平均 %.4f ms・中央 %.4f・99%% %.4f・最大 %.3f ms・0.5 ms を越えた %d・1 ms を越えた %d ｜ 内訳の平均 ms: 出来事の拾い（HUD）%.4f・声 %.4f・世界の出来事 %.4f・ループ %.4f・ロール %.4f・環境音 %.4f・そのほか %.4f"),
+		       Why, (GSndCostWinT0 > 0.0) ? Now - GSndCostWinT0 : 0.0, N, Sum / N, Q(0.5f), Q(0.99f), Srt.Last(), N05, N1,
+		       GSndCostWinPart[0] / N, GSndCostWinPart[1] / N, GSndCostWinPart[2] / N, GSndCostWinPart[3] / N, GSndCostWinPart[4] / N, GSndCostWinPart[5] / N, GSndCostWinPart[6] / N);
+		GSndCostWin.Reset();
+		for (double& X : GSndCostWinPart) { X = 0.0; }
+		GSndCostWinT0 = Now;
+	}
+}
+
+void XGearCCSound::NoteFrameCost(double Ms)
+{
+	const double Now = FPlatformTime::Seconds();
+	if (GSndCostWinT0 < 0.0) { GSndCostWinT0 = Now; }
+	const double PartSum = GSndCostPart[0] + GSndCostPart[1] + GSndCostPart[2] + GSndCostPart[3] + GSndCostPart[4];
+	GSndCostWin.Add(float(Ms));
+	GSndCostWinPart[0] += FMath::Max(0.0, Ms - GSndCostTick);
+	for (int32 k = 0; k < 5; ++k) { GSndCostWinPart[k + 1] += GSndCostPart[k]; }
+	GSndCostWinPart[6] += FMath::Max(0.0, GSndCostTick - PartSum);
+	GSndCostAllSum += Ms; GSndCostAllMax = FMath::Max(GSndCostAllMax, Ms); ++GSndCostAllN; GSndCostAll05 += (Ms > 0.5) ? 1 : 0; GSndCostAll1 += (Ms > 1.0) ? 1 : 0;
+	CSV_CUSTOM_STAT(XGearSnd, GameMs, float(Ms), ECsvCustomStatOp::Set);
+	GSndCostTick = 0.0;
+	for (double& X : GSndCostPart) { X = 0.0; }
+	if (Now - GSndCostWinT0 >= 30.0) { SndCostLog(TEXT("30 秒"), Now); }
+}
+
 void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 {
 	InitOnce();
@@ -930,7 +978,8 @@ void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 	GActive.Reset();
 	for (int32 i = 0; i < NSnd; ++i) { GLoopCur[i] = 0.f; GLoopWant[i] = 0.f; }
 	GRecState = 0; GRecStopAt = -1.0;
-	GSndShotLastT = -99.0; GSndBurstN = 0; GSndBurstRole = -1; GSndBurstPawn = nullptr; GSndSurfLastT = -99.0;   // 音の第 2 段: 連射の数え（世界が変わると時計が戻る）
+	GSndShotLastT = -99.0; GSndBurstN = 0; GSndBurstRole = -1; GSndBurstPawn = nullptr; GSndSurfLastT = -99.0;
+	GSndCostAllSum = 0.0; GSndCostAllMax = 0.0; GSndCostAllN = 0; GSndCostAll05 = 0; GSndCostAll1 = 0;   // 🔴 tune5: 音の重さの世界の合計（世界ごと）   // 音の第 2 段: 連射の数え（世界が変わると時計が戻る）
 	// 🔴 tune4 監査 j L-j3: 世界の時計は世界ごとに 0 から = 前の世界の時刻を持ち越さない（大事な音の下げの窓・近い奥の手〔同じ原因の被弾〕・放電の尾・音ごとの最後の時刻）。消す前の値 = 証人の行
 	if (GDuckUntil > -0.5 || GLastNearUlt > -98.0 || GTailStartT > -98.0)
 	{
@@ -1463,11 +1512,12 @@ void XGearCCSound::NoteOwnSurfaceHit(UWorld* W, const FVector& At)
 
 void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 {
+	FSndCostScope CostAll(GSndCostTick);   // 🔴 tune5: 音の重さ（この関数の全部・途中の return を含む）
 	InitOnce();
 	UXGearCCSfxSynth* S = GSink.Get();
 	if (!W || !S || IsServer(W)) { return; }
 	GMe = Me;
-	TickVoice(W, S);   // 🔴 docs/78 §5z-18: 声の順番待ち・山びこ
+	{ FSndCostScope Cp(GSndCostPart[0]); TickVoice(W, S); }   // 🔴 docs/78 §5z-18: 声の順番待ち・山びこ
 	TickVoKillTest();   // 🔴 docs/78 §5z-22 の試し（xgear.CCVoKillTest）
 	TickMatchCueTest();   // 🔴 docs/78 §5z-25 の試し（xgear.CCMatchCueTest）
 	if (GXGearCCSfxABSec > 0)
@@ -1517,12 +1567,12 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	TickShotTail(Now);   // 音の第 2 段: 撃ち終わりの放電の尾
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
 	const bool bWorld = Me != nullptr && !XGearCCFlow::IsMenu();
-	if (bWorld) { TickWorld(W, Me, float(Now)); }
-	TickLoops(W, S, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended));
-	TickRole(W, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended));   // 🔴 docs/78 §5z-26: ロール別の音（新しい瞬間・ループ・ドームの膜・ドローンの向き）
+	if (bWorld) { FSndCostScope Cp(GSndCostPart[1]); TickWorld(W, Me, float(Now)); }
+	{ FSndCostScope Cp(GSndCostPart[2]); TickLoops(W, S, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); }
+	{ FSndCostScope Cp(GSndCostPart[3]); TickRole(W, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); }   // 🔴 docs/78 §5z-26: ロール別の音（新しい瞬間・ループ・ドームの膜・ドローンの向き）
 	// 🔴 音の第 3 段: 環境の粒 = 結晶の鳴り（まばらな一発・2D・音の専用の乱数 = 試合の乱数に触れない・大きさ = 空の時刻の重み）
 	// 🔴 環境音の一新（docs/78 §5z-21）: 土台・コアの中・場所の音。前の環境の口 xgear.CCSfxAmb 0 = どちらも鳴らさない
-	XGearCCSoundAmb::Tick(W, S, Me, Dt, bWorld && IsNew() && GXGearCCSfxAmb != 0 && GXGearCCSoundAB == 0 && (!GS || GS->Phase != EXGearCCPhase::Ended), SkyT(W), XGearCCCfg::Volume(0) * FMath::Max(0.f, GXGearCCSfxGain));
+	{ FSndCostScope Cp(GSndCostPart[4]); XGearCCSoundAmb::Tick(W, S, Me, Dt, bWorld && IsNew() && GXGearCCSfxAmb != 0 && GXGearCCSoundAB == 0 && (!GS || GS->Phase != EXGearCCPhase::Ended), SkyT(W), XGearCCCfg::Volume(0) * FMath::Max(0.f, GXGearCCSfxGain)); }
 	if (IsStage3() && GXGearCCSfxAmb != 0 && GXGearCCSfxCrystal != 0 && !XGearCCSoundAmb::On() && bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended))
 	{
 		if (GCrysNext < 0.0) { GCrysNext = Now + GRng.FRandRange(XGEAR_CC_SKY_CRYSTAL_MIN_S, XGEAR_CC_SKY_CRYSTAL_MAX_S); }
@@ -2292,6 +2342,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 	       S ? S->NumLoaded : 0, NSnd1, S ? S->NumMissing : 0, GMissingPlays, S ? S->LoadMs : 0.0,
 	       GMaxVoices, GXGearCCSfxMaxVoices, GDropped, GCulled, GDelayed, GLoopStarts, GOldNone, GABMuted, GNoSink, GServer, GOtherShots);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 大事な音で ほか全部を下げた %d 回（下げる倍率 %.2f〔口 2 = xgear.CCSfxDuck2・口 1 / 0 = xgear.CCSfxDuck〕× %.2f 秒・音量 ≥ %.2f）"), Why, GDucks, XGearCCSfxDuckNow(), GXGearCCSfxDuckSec, GXGearCCSfxDuckMin);
+	if (GSndCostAllN > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-COST] %s: 手元のゲームスレッドの音の全部（この世界 %d フレーム）= 平均 %.4f ms・最大 %.3f ms・0.5 ms を越えた %d（%.2f%%）・1 ms を越えた %d"), Why, GSndCostAllN, GSndCostAllSum / GSndCostAllN, GSndCostAllMax, GSndCostAll05, 100.0 * double(GSndCostAll05) / double(GSndCostAllN), GSndCostAll1); }   // 🔴 tune5
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 同じ原因で鳴らさなかった被弾 %d 回（近い敵の奥の手から xgear.CCSfxHitMerge %.2f 秒の内）"), Why, GMerged, GXGearCCSfxHitMerge);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 新しい音ごと｜%s"), Why, *Rows);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 前の音ごと｜%s ｜ 前の合成の最大振幅｜%s"), Why, *RowsOld, *Peaks);

@@ -119,6 +119,7 @@ namespace XGearCCSound
 	void TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn);
 	void ResetRole();
 	void LogRole(const TCHAR* Why);
+	void NoteFrameCost(double Ms);     // 🔴 tune5（docs/78 §5z-28）: 手元のゲームスレッドの音の全部（HUD の TickSounds）の 1 フレームの ms = [CC-SOUND-COST]・csvprofile XGearSnd/GameMs
 	UXGearCCSfxSynth* Sink();          // 音の受け口（無い = nullptr）
 	float MasterGain();                // xgear.CCSfxGain
 	bool IsImp(EId Id);                // 大事な音（名前の表）

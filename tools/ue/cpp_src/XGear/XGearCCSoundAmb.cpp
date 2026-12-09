@@ -35,6 +35,11 @@ namespace
 	FAutoConsoleVariableRef CVarCoreLpHz(TEXT("xgear.CCSfxAmbCoreLpHz"), GCoreLpHz, TEXT("CC 環境音: コアの中に居る間、外の音の高い音を削る周波数 Hz（既定 2200・20000 以上 = 削らない）"));
 	float GCoreOutGain = 0.6f;
 	FAutoConsoleVariableRef CVarCoreOutGain(TEXT("xgear.CCSfxAmbCoreOutGain"), GCoreOutGain, TEXT("CC 環境音: コアの中に居る間の、外の場所の音の音量の倍率（既定 0.6）"));
+	// 🔴 tune5（docs/78 §5z-28・Ric 2026-12-10「コアの中の空気 A4-2・A4-3 = コアに入るたびに交互」）
+	int32 GCoreAlt = 1;
+	FAutoConsoleVariableRef CVarCoreAlt(TEXT("xgear.CCSfxAmbCoreAlt"), GCoreAlt, TEXT("CC 環境音（docs/78 §5z-28）: コアの中の空気 A4-2・A4-3 の選び方。1 = コアに入るたびに交互（既定・世界の始めの 1 回目は A4-2）/ 0 = 前（空に合わせる = 朝・昼・夕焼け A4-2・夜 A4-3）"));
+	float GCoreAltGapSec = 3.f;
+	FAutoConsoleVariableRef CVarCoreAltGap(TEXT("xgear.CCSfxAmbCoreAltGapSec"), GCoreAltGapSec, TEXT("CC 環境音（docs/78 §5z-28）: 交互の時、コアの外にこの秒より長く居てから入った時だけ次の 1 本へ替える（既定 3 = 縁で出入りを繰り返しても空気が跳ばない・0 = 入るたびに替える）"));
 	int32 GAmbLog = 0;
 	FAutoConsoleVariableRef CVarAmbLog(TEXT("xgear.CCSfxAmbLog"), GAmbLog, TEXT("CC 環境音: 1 = [CC-AMB] の状態の行を 2 秒ごとに（既定 0 = 10 秒ごと）/ 2 = 1 + 床の格子を Saved/XGearAuto/amb_grid.txt に書き出す（図の元）"));
 
@@ -61,6 +66,10 @@ namespace
 	float GNight = 0.f, GCore = 0.f;
 	bool bNightInit = false;
 	bool bInsideNow = false;
+	int32 GCoreSel = 0;          // 🔴 tune5: 交互の今の 1 本（0 = A4-2 / 1 = A4-3）
+	float GCoreSelW = 0.f;       // A4-2 → A4-3 の重ね替えの重み（0〜1・コアの外で消え切っている時はすぐ合わせる）
+	double GCoreOutT = -1.0;     // コアから出た時刻（壁の時計・-1 = この世界でまだ出ていない）
+	int32 NEnterWorld = 0, NAltFlip = 0, NAltKeep = 0;   // この世界の入りの数（世界ごと）・替えた・短く出ただけで替えなかった（累計）
 	FVector GCoreW = FVector::ZeroVector; float GCoreRCm = 3100.f;
 
 	// 作る段: 0 = まだ / 1 = 縁を探している（格子）/ 2 = 済み
@@ -260,6 +269,7 @@ void Reset(UXGearCCSfxSynth* S)
 	for (int32 a = 0; a < 3; ++a) { for (int32 b = 0; b < 3; ++b) { GChosen[a][b] = -1; } }
 	for (float& X : GBedCur) { X = 0.f; }
 	GNight = 0.f; GCore = 0.f; bNightInit = false; bInsideNow = false;
+	GCoreSel = 0; GCoreSelW = 0.f; GCoreOutT = -1.0; NEnterWorld = 0;   // 🔴 tune5: 世界の始めの 1 回目は A4-2（世界ごとに数え直す）
 	GBuild = 0; GEm.Reset(); GGridZ.Empty();
 }
 
@@ -287,8 +297,8 @@ void LogState(const TCHAR* Why)
 		++NPlay;
 		Sl += FString::Printf(TEXT(" %s#%d %.0f m ×%.2f"), GKind[GSlotKind[k]].Label, GSlot[k].Em, GSlot[k].Dist / 100.f, GSlot[k].Cur);
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] %s ｜ 口 %d ｜ 土台 昼 %.2f・夜 %.2f・コアの中 昼 %.2f・夜 %.2f（夜の重み %.2f・コアの重み %.2f・コアの中 %d）｜ 場所の音 %d 本:%s ｜ 累計: 鳴らし始め %d・付け替え %d・同時の最大 %d・コアに入った %d / 出た %d・外の一発を削った %d / 削らなかった %d ｜ 1 フレームの重さ 平均 %.4f ms・最大 %.3f ms（%d フレーム）"),
-	       Why, GAmbV2, GBedCur[0], GBedCur[1], GBedCur[2], GBedCur[3], GNight, GCore, bInsideNow ? 1 : 0, NPlay, Sl.IsEmpty() ? TEXT(" なし") : *Sl,
+	UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] %s ｜ 口 %d ｜ 土台 昼 %.2f・夜 %.2f・コアの中 A4-2 %.2f・A4-3 %.2f（夜の重み %.2f・コアの重み %.2f・コアの中 %d・中の空気 %s・交互 %d〔替えた %d・替えなかった %d〕）｜ 場所の音 %d 本:%s ｜ 累計: 鳴らし始め %d・付け替え %d・同時の最大 %d・コアに入った %d / 出た %d・外の一発を削った %d / 削らなかった %d ｜ 1 フレームの重さ 平均 %.4f ms・最大 %.3f ms（%d フレーム）"),
+	       Why, GAmbV2, GBedCur[0], GBedCur[1], GBedCur[2], GBedCur[3], GNight, GCore, bInsideNow ? 1 : 0, (GCoreAlt != 0) ? (GCoreSel == 0 ? TEXT("A4-2") : TEXT("A4-3")) : TEXT("空に合わせる"), GCoreAlt, NAltFlip, NAltKeep, NPlay, Sl.IsEmpty() ? TEXT(" なし") : *Sl,
 	       NStarts, NRebind, NMaxPlaying, NEnterCore, NExitCore, NMuffled, NNotMuffled, GTickN > 0 ? GTickMsSum / GTickN : 0.0, GTickMsMax, GTickN);
 	GTickMsSum = 0.0; GTickN = 0; GTickMsMax = 0.0;
 }
@@ -308,11 +318,35 @@ void Tick(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn, 
 	if (!bNightInit) { GNight = NightWant; bNightInit = true; }   // 始めは今の空に合わせる（夜に固定した確かめ = すぐ夜）
 	GNight = FMath::FInterpConstantTo(GNight, NightWant, Dt, 1.f / FMath::Max(0.05f, GNightSec));
 	const bool bInside = bWant && GBuild >= 1 && FVector::Dist2D(L, GCoreW) <= GCoreRCm;
-	if (bInside != bInsideNow) { bInsideNow = bInside; if (bInside) { ++NEnterCore; } else { ++NExitCore; } LogState(bInside ? TEXT("コアに入った") : TEXT("コアから出た")); }
+	if (bInside != bInsideNow)
+	{
+		bInsideNow = bInside;
+		if (bInside)
+		{
+			++NEnterCore; ++NEnterWorld;
+			// 🔴 tune5（docs/78 §5z-28）: 交互 = 入るたびに次の 1 本へ。世界の始めの 1 回目 = A4-2・外に居たのが xgear.CCSfxAmbCoreAltGapSec 秒より短い = 同じ 1 本のまま（縁の出入りで跳ばない）
+			const double OutSec = (GCoreOutT >= 0.0) ? Now - GCoreOutT : -1.0;
+			const TCHAR* How = TEXT("前の作り（空に合わせる）");
+			if (GCoreAlt != 0)
+			{
+				if (NEnterWorld == 1) { GCoreSel = 0; How = TEXT("この世界の 1 回目 = A4-2"); }
+				else if (OutSec >= double(FMath::Max(0.f, GCoreAltGapSec))) { GCoreSel ^= 1; ++NAltFlip; How = TEXT("交互 = 替えた"); }
+				else { ++NAltKeep; How = TEXT("短く出ただけ = 替えない"); }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] コアの中の空気 = %s ｜ %s（口 xgear.CCSfxAmbCoreAlt %d・この世界の入り %d 回目・外に居た %.1f 秒・替える境 %.1f 秒）"),
+			       (GCoreAlt != 0) ? (GCoreSel == 0 ? TEXT("A4-2") : TEXT("A4-3")) : (NightWant > 0.5f ? TEXT("A4-3（夜）") : TEXT("A4-2（朝・昼・夕焼け）")), How, GCoreAlt, NEnterWorld, OutSec, GCoreAltGapSec);
+		}
+		else { ++NExitCore; GCoreOutT = Now; }
+		LogState(bInside ? TEXT("コアに入った") : TEXT("コアから出た"));
+	}
 	GCore = FMath::FInterpConstantTo(GCore, bInside ? 1.f : 0.f, Dt, 1.f / FMath::Max(0.05f, GCoreSec));
+	// 🔴 tune5: 交互の重ね替え（コアの空気が消え切っている = すぐ合わせる / 中で替わった〔境 0 の時〕= コアの出入りと同じ秒で重ね替える）
+	if (GCore < 0.01f) { GCoreSelW = float(GCoreSel); }
+	else { GCoreSelW = FMath::FInterpConstantTo(GCoreSelW, float(GCoreSel), Dt, 1.f / FMath::Max(0.05f, GCoreSec)); }
+	const float Sc = FMath::Cos(GCoreSelW * HALF_PI), Ss = FMath::Sin(GCoreSelW * HALF_PI);
 	// 等しい力の重ね替え（無相関の 2 本の和が真ん中で沈まない）
 	const float Nc = FMath::Cos(GNight * HALF_PI), Ns = FMath::Sin(GNight * HALF_PI), Cc = FMath::Cos(GCore * HALF_PI), Cs = FMath::Sin(GCore * HALF_PI);
-	const float BedWant[NBed] = { Nc * Cc, Ns * Cc, Nc * Cs, Ns * Cs };
+	const float BedWant[NBed] = { Nc * Cc, Ns * Cc, ((GCoreAlt != 0) ? Sc : Nc) * Cs, ((GCoreAlt != 0) ? Ss : Ns) * Cs };   // 🔴 tune5: コアの中 = 交互の 1 本（口 0 = 前 = 空に合わせる）
 	int32 NPlaying = 0;
 	for (int32 i = 0; i < NBed; ++i)
 	{

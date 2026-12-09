@@ -164,7 +164,7 @@ void AXGearCCHUD::DrawHUD()
 	const bool bFlowGlass = XGearCCFlow::IsMenu();   // 2026-11-24: タイトル・試合の用意・設定も
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
 	bLookHitAtTarget = false;
-	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
+	{ const uint64 SndC0 = FPlatformTime::Cycles64(); TickSounds(Me); XGearCCSound::NoteFrameCost(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - SndC0)); }   // 🔴 段 6: 仮の音（docs/89 §9）/ 🔴 tune5: 音の処理の重さ（手元のゲームスレッド = [CC-SOUND-COST]）
 	DrawMatchExtras(Me);   // 🔴 段 6 ③
 	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
 	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
