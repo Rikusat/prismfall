@@ -1,0 +1,22 @@
+# 監査 j L-j3 の再現と確かめ（ログだけ）: 世界 1（出撃の秒読み 60 秒 = 世界の時刻 ≒ 試合の秒 + 60）で自分の F（大事な音 = ほか全部を下げる）と近い敵の F（近い奥の手）
+#   → 秒読み 3 秒・試合 60 秒に替えて同じ地図を開き直す → 世界 2（世界の時刻 ≒ 試合の秒 + 3）: 敵に撃たれる（被弾の音）→ 自分の F を 2 回（12 秒あける）→ 試合の終わりに数の行
+#   前の作りでは: 被弾 = 前の世界の近い奥の手（≒ 74）より前なので「同じ原因」と数えて鳴らない / 下げ = 1 回目の F で下げたまま前の世界の窓の終わり（≒ 75）まで戻らない = 2 回目の F は数えない
+2.0 xgear.CCRoleSfx 1
+4.0 xgear.CCVfxDo me:-57.36:-81.92:55
+4.1 xgear.CCVfxDo place
+4.4 xgear.CCVfxDo skill:f:0:0.3
+14.0 xgear.CCVfxDo me:-57.36:-81.92:55
+14.1 xgear.CCVfxDo foe:6:0
+14.3 xgear.CCVfxDo foeskill:f:0:0.3
+20.0 xgear.CCPreSec 3
+20.1 xgear.CCMatchSec 60
+20.2 xgear.CCEndgameSec 58
+20.5 open /Game/XGear/Maps/XGear_CCK_HaloB
+26.0 xgear.CCVfxDo me:-57.36:-81.92:55
+26.1 xgear.CCVfxDo place
+26.4 xgear.CCVfxDo foe:9:0
+26.6 xgear.CCVfxDo foefire:0:me:1.2
+34.0 xgear.CCVfxDo me:-57.36:-81.92:55
+34.3 xgear.CCVfxDo skill:f:0:0.3
+46.0 xgear.CCVfxDo me:-57.36:-81.92:55
+46.3 xgear.CCVfxDo skill:f:0:0.3
