@@ -12,7 +12,7 @@
     --old    = 前の形（サーバーに xgear.CCVoKillTeam 0）のラン: 手元の印 0・チームの型 0・前の道（連続キルの行）で鳴っている事
     --all    = 陰性対照のラン（サーバーに xgear.CCTeamStateAll 1 = 器を全員に配る）: 敵の器が読めた（計器が働く）+ それでも敵のチームの撃破は鳴らない
     --no-own = 自分の撃破の証人を求めない（リグなしの短いラン）
-    --lag-rig = 差の計器の陽性対照のラン（リグ xgear.CCRigKill2Lag ±0.2 = 撃破の知らせとチームの知らせを別のコマに届ける）: 差の線と 音 ↔ 印 の行は見ない
+    --lag-rig=+ / --lag-rig=- = 差の計器の陽性対照のラン（リグ xgear.CCRigKill2Lag +0.2 / −0.2 = 撃破の知らせを後に / 先に）: 差の向きと大きさを見る・差の線と 音 ↔ 印 の行は見ない
 """
 import io
 import os
@@ -47,7 +47,12 @@ def main():
         print(__doc__)
         return 2
     d = a[0]
-    old, alln, noown, lagrig = "--old" in a, "--all" in a, "--no-own" in a, "--lag-rig" in a
+    old, alln, noown = "--old" in a, "--all" in a, "--no-own" in a
+    lagrig = next((x for x in a if x.startswith("--lag-rig")), "")
+    lagsign = lagrig[len("--lag-rig="):] if lagrig.startswith("--lag-rig=") else ""
+    if lagrig and lagsign not in ("+", "-"):
+        print("[TEAMKILL-CHECK] 🔴 --lag-rig には向きを付ける（--lag-rig=+ = 撃破の知らせを後に / --lag-rig=- = 先に）")
+        return 2
     sv, cl = rd(os.path.join(d, "server.log")), rd(os.path.join(d, "client.log"))
     R = []
     R.append((len(sv) > 100 and len(cl) > 100, "サーバーと手元のログが在る", "%d 行・%d 行" % (len(sv), len(cl))))
@@ -81,7 +86,11 @@ def main():
             if not noown:
                 R.append((nown >= 1 and sum(own) >= 1, "証人: 自分の撃破で鳴らした型 ≥ 1・差を測れた回数 ≥ 1", "型 %d・測れた %d 回" % (sum(own), nown)))
                 if lagrig:
-                    R.append((60 <= max(abs(lo), abs(hi)) <= 350, "計器の陽性対照（リグ xgear.CCRigKill2Lag ±0.2）: 差の計器が 60〜350 ms を読んだ（0 しか読めない計器でない。知らせを後にした時は、数の欄の 0.10 秒の道が先に拾う = 約 −100 ms）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
+                    # 監査 tune4_d 軽-d2: 線 60 ms は fa_b2_lagp を見た後で 120 から下げた（撃破の知らせを後にしても、数の欄の 0.10 秒の道が先に拾う = −107 ms）。向きも見る
+                    if lagsign == "+":
+                        R.append((-350 <= lo <= -60, "計器の陽性対照（リグ xgear.CCRigKill2Lag +0.2 = 撃破の知らせを後に）: 差の計器が −60〜−350 ms を読んだ（負 = チームの知らせが先・0 しか読めない計器でない）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
+                    else:
+                        R.append((60 <= hi <= 350, "計器の陽性対照（リグ xgear.CCRigKill2Lag −0.2 = 撃破の知らせを先に）: 差の計器が +60〜+350 ms を読んだ（正 = 撃破の知らせが先・0 しか読めない計器でない）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 else:
                     R.append((abs(avg) <= 20 and max(abs(lo), abs(hi)) <= 50, "撃破の知らせ → チームの知らせの差: 平均 ≤ 20 ms・最大 ≤ 50 ms（先に書いた線）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1", "%d 回" % dead))

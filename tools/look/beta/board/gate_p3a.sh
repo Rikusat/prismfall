@@ -100,18 +100,22 @@ case "$K" in
     py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_k/s002_c0/server.log "C:/xgear_tools/s5/batch/b_detn_${T}s2/s002_c0/server.log" --label "既定（調整あり）種 2" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   forma)
+    mkdir -p "$O"; touch "$O.start"   # 監査 tune4_d 軽-d4: 札を使い回しても前の回のログを読まない（始まりの印より新しいログだけ）
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
       --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1" \
       --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
     rc=$?
     # 🔴 監査 β CC だけ 破-1（2026-11-24）: 2 本が繋がっただけで ✅ にしない = サーバーで試合が始まり、規則が動いたこと（陰性対照 = gate_forma_repro_front5）
+    for f in server.log client.log; do [ -f "$O/$f" ] && [ ! "$O/$f" -nt "$O.start" ] && { echo "🔴 $f が始まりの印より古い = 前の回のログ（この回は書いていない）" >> "$O.txt"; rc=$((rc + 1)); }; done
     py -3 -X utf8 tools/net/xgear_forma_check.py "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   teamkill)
     # 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有 = 形 A（往復 100 ms）+ リグ xgear.CCRigKill2 35（同じ刻みの 2 機・倒されている間の味方の撃破・味方名義のまとまり）。
     #    比べる道具 = 手元が鳴らした型 + まとまった数 = サーバーの自分のチームの撃破・敵の撃破は鳴らない・前の道 0・差 ≤ 20 / 50 ms・音 ↔ 印・敵の器 0。XGEAR_GATE_EXTRA = サーバーに足す命令
+    mkdir -p "$O"; touch "$O.start"   # 監査 tune4_d 軽-d4: 札を使い回しても前の回のログを読まない（始まりの印より新しいログだけ）
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 200 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRigKill2 35${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
     rc=$?
+    for f in server.log client.log; do [ -f "$O/$f" ] && [ ! "$O/$f" -nt "$O.start" ] && { echo "🔴 $f が始まりの印より古い = 前の回のログ（この回は書いていない）" >> "$O.txt"; rc=$((rc + 1)); }; done
     py -3 -X utf8 tools/net/xgear_teamkill_check.py "C:/xgear_tools/board/gate_${K}_${T}" ${XGEAR_TK_ARGS:-} >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   seen|seen_pos)
