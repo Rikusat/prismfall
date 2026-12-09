@@ -1314,7 +1314,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	auto KillSnd = [&]()
 	{
 		const bool bMine = Me->IsLocallyControlled() || Me == GetOwningPawn();
-		Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow());
+		if (!(bMine && XGearCCSound::KillTplOn())) { Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow()); }   // 🔴 docs/78 §5z-23: 型の間は金属音が替わり（二重にしない）
 		if (bMine) { XGearCCSound::Announce(XGearCCSound::EVo::Kill); }
 	};
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())

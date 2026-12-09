@@ -67,6 +67,7 @@ namespace XGearCCSound
 	enum class EVo : uint8 { Kill, Start, CoreUp, CoreDown, OneMin, Win, Lose };   // 🔴 docs/78 §5z-18: 声（撃破・試合のアナウンス）
 	void Announce(EVo V);             // 声を頼む（順番待ち・重ねない・大事な順）。撃破 = 撃破した本人の手元だけが呼ぶ
 	float KillVoiceDuck();            // 撃破の声が今 鳴る時の、今の撃破の音の倍率（xgear.CCVoiceKillDuck・鳴らない時は 1）
+	bool KillTplOn();                 // 🔴 docs/78 §5z-23: 撃破の音の型が鳴る（xgear.CCKillTpl・声と部品が在る）= 自分の撃破で「撃破の音」を鳴らさない（金属音が替わり）
 	void SetLoopPos(EId Id, const FVector& P);   // 位置のあるループ（灯）の今の位置
 	bool HitPosGate(UWorld* W, const AXGearCCPawn* Target, const AXGearCCPawn* Me);   // 🔴 監査 8: 確定音・撃破の音を相手の位置から鳴らしてよいか（機体の光と同じ門・数も数える）
 	bool CapNeutralOn();               // xgear.CCSfxCapNeutral != 0（第 3 段の「中立に戻る」の割り当て）
@@ -140,6 +141,7 @@ public:
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevRoom;
 	UPROPERTY() TObjectPtr<class USoundSubmix> SubKill;            // 🔴 docs/78 §5z-22: 撃破の声の響き（段 1〜3）の送り先。段 0 = 前の SubRoom のまま
 	UPROPERTY() TObjectPtr<class USubmixEffectReverbPreset> RevKill;
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> KillSfx;            // 🔴 docs/78 §5z-23: 撃破の音の型の部品 12 本 =（1〜4 キル）×（金属音・結晶・和音）・無い = nullptr
 	bool bLoadedVoice = false;
 	bool bPreloadDone = false;   // 🔴 tune2: 音の資産を先に読んだ
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> AmbWaves;           // 🔴 環境音の一新（docs/78 §5z-21）: 7 本（土台 2・コアの中 2・場所の音 3）・無い = nullptr
