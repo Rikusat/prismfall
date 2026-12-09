@@ -37,6 +37,17 @@ struct FXGearCCLandPlan
 	UPROPERTY() float EndTime = 0.f;
 };
 
+/** WIP 実験 x5: 使わない USTRUCT（オブジェクトの通し番号だけを 1 つずらす = 器の大きさは tune3 のまま） */
+USTRUCT()
+struct FXGearCCKillCall
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Seq = 0;
+	UPROPERTY() uint8 N = 0;
+	UPROPERTY() TObjectPtr<AXGearCCPawn> Killer;
+	UPROPERTY() uint8 On = 0;
+};
+
 UCLASS()
 class AXGearCCTeamState : public AInfo
 {
