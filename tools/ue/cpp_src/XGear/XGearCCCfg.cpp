@@ -647,6 +647,9 @@ bool RigPanelRejectKill() { return GXGearCCRigPanelReject == 2; }
 static int32 GXGearCCRigPanelNoUndo = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigPanelNoUndo(TEXT("xgear.CCRigPanelNoUndo"), GXGearCCRigPanelNoUndo, TEXT("CC test rig (tune3): 1 = a rejected speed-pad press does NOT restore the speed (negative control for rule test 37 steps 6-8). Not in shipping builds."), ECVF_Cheat);
 bool RigPanelNoUndo() { return GXGearCCRigPanelNoUndo != 0; }
+static float GXGearCCRigKill2 = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRigKill2(TEXT("xgear.CCRigKill2"), GXGearCCRigKill2, TEXT("CC test rig (tune4): at match second N the human pawn kills the 2 nearest enemies in the same tick (real damage path + hit notices), then 1 more 1.5 s later. Not in shipping builds."), ECVF_Cheat);
+float RigKill2Sec() { return GXGearCCRigKill2; }
 static float GXGearCCRigPlaceHatch = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
 float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
@@ -654,6 +657,7 @@ float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
 bool RigPanelReject() { return false; }
 bool RigPanelRejectKill() { return false; }
 bool RigPanelNoUndo() { return false; }
+float RigKill2Sec() { return 0.f; }
 float RigPlaceHatchSec() { return 0.f; }
 #endif
 #if !UE_BUILD_SHIPPING

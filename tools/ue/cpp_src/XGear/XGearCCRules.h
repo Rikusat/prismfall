@@ -209,6 +209,8 @@ private:
 	float TeamKillLastT[2] = { -1.e9f, -1.e9f };
 	int32 TeamKillHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };   // 計器: 段ごとの回数（1・2・3・4 以上）
 	int32 TeamKillMaxN[2] = { 0, 0 };
+	int32 RigKill2Step = 0;
+	void RigKill2Tick();   // 試しの口 xgear.CCRigKill2
 	void TeamKillCall(AXGearCCPawn* From);
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
 	int32 MarksMade = 0, RayHits = 0, RayCasts = 0, DronesDown = 0, DronesSent = 0;   // 証人（台本）

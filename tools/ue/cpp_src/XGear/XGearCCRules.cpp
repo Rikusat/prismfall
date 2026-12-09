@@ -2711,6 +2711,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickSkills(Dt);
 	TickCombat(Dt);
 	RigCapTick(Dt);   // p253r
+	RigKill2Tick();    // tune4: 試しの口（出荷の版では何もしない）
 	#if !UE_BUILD_SHIPPING
 	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
 	{
@@ -2898,6 +2899,32 @@ void UXGearCCRules::TickSpotted()
 }
 
 // ════ 🔴 段 5: bot の目と回す役が読む口（読むだけ）════
+// 試しの口 xgear.CCRigKill2 <秒>: 人の機体が同じ刻みに近い敵 2 機を倒す（本物の道 = ApplyDamage → Kill・当たった知らせつき）→ 1.5 秒後にもう 1 機（監査 tune4_a 直-2・直-3 の再現）
+void UXGearCCRules::RigKill2Tick()
+{
+	const float Sec = XGearCCCfg::RigKill2Sec();
+	if (Sec <= 0.f || RigKill2Step >= 2) { return; }
+	const float T = MatchT();
+	if (T < Sec + (RigKill2Step == 1 ? 1.5f : 0.f)) { return; }
+	AXGearCCPawn* H = nullptr;
+	for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (P->IsPlayerControlled()) { H = P; break; } } }
+	const int32 Want = (RigKill2Step == 0) ? 2 : 1;
+	++RigKill2Step;
+	if (!H) { UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2: 人の機体が無い"), T); return; }
+	TArray<AXGearCCPawn*> Fo;
+	for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (P->Team != H->Team && !P->bDead && P->MaxHP > 0.f) { Fo.Add(P); } } }
+	const FVector Hp = H->GetActorLocation();
+	Fo.Sort([&](const AXGearCCPawn& A, const AXGearCCPawn& B) { return FVector::DistSquared(A.GetActorLocation(), Hp) < FVector::DistSquared(B.GetActorLocation(), Hp); });
+	int32 Done = 0;
+	for (int32 i = 0; i < Want && i < Fo.Num(); ++i)
+	{
+		const float Dm = ApplyDamage(Fo[i], 100000.f, H, TEXT("リグ"));
+		H->ClientHit(Fo[i], Dm, Fo[i]->bDead);
+		if (Fo[i]->bDead) { ++Done; }
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2: 人の機体 %s（チーム %d）が同じ刻みに倒した %d 機（狙った %d・生きていた敵 %d）"), T, *H->GetName(), H->Team, Done, Want, Fo.Num());
+}
+
 // 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破を数えて、味方だけに配る器へ知らせを書く（敵のチームには届かない）
 void UXGearCCRules::TeamKillCall(AXGearCCPawn* From)
 {
