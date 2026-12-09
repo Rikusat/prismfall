@@ -1,0 +1,77 @@
+# -*- coding: utf-8 -*-
+"""xgear_role_script.py — ロール別の音（docs/78 §5z-26・tune4 の 2 つ目の追記）の録音の確かめの台本を書く。UE なし。
+
+  py -3 -I -X utf8 tools/audio/xgear_role_script.py <出力の台本> --roles 0,1,2 [--foe] [--start 6]
+
+台本の行 = 「<試合の秒> <命令>」（C++ の xgear.CCRoleScriptFile が試合の時計で打つ・出荷の版に無い）。
+  1 行目 = 当て先でない音を全部 0 にする（xgear.CCSfxP <名前>.vol=0,…）= 口 2（無音）の区間が録音で本当に無音かを見られる。
+  ロールごとに 口 0（前）→ 2（無音）→ 1（新）の 3 区間（22 秒ずつ）= 同じランの中で同じ操作を 3 回（撮るリグ xgear.CCVfxDo = 製品の入力の道）:
+    +0.0 口を替える / +0.3 敵と味方を前に置く / +1.0 射撃 1.2 秒 / +4.0 Q / +8.0 E（1.5 秒押す）/ +12.0 F / +16.0 右クリック 2.5 秒
+  --foe = 敵の側の当て先（敵の機体が自機へ: サポートのビーム・アンカー・透明・ドローン）を 3 区間。
+役の番号 = 0 アサルト / 1 ディフェンダー / 2 サポート / 3 オペレーター / 4 ジャマー（xgear.CCRole と同じ）。
+"""
+import argparse
+import os
+import re
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+GEN = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearCCSoundGen.h")
+# 当て先の前の音（名前の表）= 0 にしない（XGearCCSoundRole.cpp の GSwap・GSil と HUD の Road・Tracked）
+TARGET = ["ShotAssault", "ShotSpinAssault", "ShotTailAssault", "Rush", "ArmorBreak", "Impact",
+          "ShotSupport", "ShotSpinSupport", "ShotTailSupport", "PanelPlace", "PanelBoost", "Road", "BeamStun", "Slowed", "Stunned", "RecoveryField",
+          "ShotJammer", "DecoyShot", "JamPulse", "DecoyOut", "Mirage", "CloakOn", "CloakOff",
+          "ShotOperator", "Scan", "Drone", "Tracked", "WallPush", "Canopy", "AnchorField"]
+BLOCK = 22.0
+MODES = [0, 2, 1]
+
+
+def names():
+    t = open(GEN, encoding="utf-8").read()
+    m = re.search(r"#define XGEAR_CC_SOUND_LIST\(X\)(.*?)\n\n", t, re.S)
+    body = m.group(1) if m else t
+    return re.findall(r"X\((\w+),\s*\"([a-z0-9_]+)\"", body)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--roles", default="")
+    ap.add_argument("--foe", action="store_true")
+    ap.add_argument("--start", type=float, default=6.0)
+    a = ap.parse_args()
+    nm = names()
+    en = {e for e, _ in nm}
+    miss = [t for t in TARGET if t not in en]
+    if miss:
+        print("🔴 名前の表に無い当て先:", miss)
+        return 1
+    mute = ",".join("%s.vol=0" % s for e, s in nm if e not in TARGET)
+    L = ["# ロール別の音の確かめ（docs/78 §5z-26）= tools/audio/xgear_role_script.py が書いた", "0.3 xgear.CCSfxP %s" % mute]
+    t = a.start
+    roles = [int(x) for x in a.roles.split(",") if x.strip() != ""]
+    for r in roles:
+        for m in MODES:
+            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo place" % (t + 0.3),
+                  "%.1f xgear.CCVfxDo fire:%d:foe:1.2" % (t + 1.0, r), "%.1f xgear.CCVfxDo skill:q:%d:0.2" % (t + 4.0, r),
+                  "%.1f xgear.CCVfxDo skill:e:%d:1.5" % (t + 8.0, r), "%.1f xgear.CCVfxDo skill:f:%d:0.3" % (t + 12.0, r),
+                  "%.1f xgear.CCVfxDo skill:alt:%d:2.5" % (t + 16.0, r)]
+            t += BLOCK
+    if a.foe:
+        for m in MODES:
+            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo foe:8:0" % (t + 0.3),
+                  "%.1f xgear.CCVfxDo foeskill:e:2:1.5" % (t + 1.0),     # 敵のサポートのビームが自機へ（当てられた相手の位置 = 自機・ビームの間）
+                  "%.1f xgear.CCVfxDo foeskill:f:1:0.3" % (t + 5.0),     # 敵のディフェンダーの F（自機の足元 = 受けた機体）
+                  "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの透明（8 m = 敵には小さめ）
+                  "%.1f xgear.CCVfxDo foe:30:0" % (t + 13.0),
+                  "%.1f xgear.CCVfxDo foeskill:e:3:0.3" % (t + 13.3)]    # 敵のドローンが自機へ（近い間の知らせ・張り付き = レーザー・飛ぶ音の向き）
+            t += BLOCK
+    L.append("%.1f xgear.CCRoleSfx 1" % t)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    open(a.out, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
+    print("書いた: %s（%d 行・終わり 試合 %.1f 秒・0 にした名前 %d）" % (a.out, len(L), t, len(nm) - len(TARGET)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

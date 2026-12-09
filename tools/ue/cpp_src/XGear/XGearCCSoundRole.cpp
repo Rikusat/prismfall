@@ -31,6 +31,8 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/PackageName.h"
+#include "Misc/FileHelper.h"
+#include "Engine/Engine.h"
 
 namespace
 {
@@ -445,6 +447,51 @@ namespace
 		return false;
 	}
 
+#if !UE_BUILD_SHIPPING
+	// 🔴 試し（録音の確かめ・出荷の版に無い）: ファイルの行「<試合の秒> <命令>」を試合の時計で打つ（撮るリグ xgear.CCVfxDo のスキル・口の切り替えを同じランの中で）
+	FString GXGearCCRoleScriptFile;
+	FAutoConsoleVariableRef CVarRoleScriptFile(TEXT("xgear.CCRoleScriptFile"), GXGearCCRoleScriptFile,
+		TEXT("CC 試し（録音の確かめ・出荷の版に無い）: このファイルの行「<試合の秒> <命令>」を試合の時計で打つ（# で始まる行は読まない）"), ECVF_Cheat);
+	FString GScriptLoaded;
+	struct FScriptCmd { float T = 0.f; FString C; bool bDone = false; };
+	TArray<FScriptCmd> GScript;
+	void TickScript(UWorld* W)
+	{
+		if (GXGearCCRoleScriptFile != GScriptLoaded)
+		{
+			GScriptLoaded = GXGearCCRoleScriptFile;
+			GScript.Reset();
+			FString Txt;
+			if (!GScriptLoaded.IsEmpty() && FFileHelper::LoadFileToString(Txt, *GScriptLoaded))
+			{
+				TArray<FString> Lines;
+				Txt.ParseIntoArrayLines(Lines, true);
+				for (FString L : Lines)
+				{
+					L.TrimStartAndEndInline();
+					if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+					FString Ts, Cm;
+					if (!L.Split(TEXT(" "), &Ts, &Cm)) { continue; }
+					FScriptCmd C; C.T = FCString::Atof(*Ts); C.C = Cm.TrimStartAndEnd();
+					GScript.Add(C);
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-SCRIPT] 読んだ %d 行（%s）"), GScript.Num(), *GScriptLoaded);
+		}
+		if (GScript.Num() == 0 || !GEngine) { return; }
+		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+		if (!GS || GS->Phase != EXGearCCPhase::Playing) { return; }
+		const float E = GS->Elapsed();
+		for (FScriptCmd& C : GScript)
+		{
+			if (C.bDone || E < C.T) { continue; }
+			C.bDone = true;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-SCRIPT] t=%.3f 試合 %.2f 打つ: %s"), W->GetTimeSeconds(), E, *C.C);
+			GEngine->Exec(W, *C.C);
+		}
+	}
+#endif
+
 	void TickTest(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me)
 	{
 		if (GXGearCCRoleTest == 0) { GTestNext = -1.0; GTestK = 0; return; }
@@ -553,6 +600,9 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 {
 	if (!W || IsServerW(W)) { return; }
 	const double T0 = FPlatformTime::Seconds();
+#if !UE_BUILD_SHIPPING
+	TickScript(W);   // 試し（録音の確かめ）
+#endif
 	ModeTick(W);
 	UXGearCCSfxSynth* S = XGearCCSound::Sink();
 	const FVector Lp = XGearCCSound::ListenerPos(W, Me);
