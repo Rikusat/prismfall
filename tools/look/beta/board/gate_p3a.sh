@@ -31,7 +31,7 @@ case "$K" in
     #    tune3 = 音の部品の静的な印で 2 つ目の世界が落ちた（CC の確かめのランは全部 1 世界）。HUD・音・見えに部品を足したら、ほかの確かめより先にこれを回す。
     #    導線のゲート（flow）は前のまま（1 巡・枚の検査つき）。こちらは枚を見ない（2 巡目が同じ名前の枚を上書きする）。
     mkdir -p "$O"; touch "$O/.start"; : > "$O/flow.log"
-    py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 250 --shots 2 --force-attack 0 --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCFlowRigPrac 1, xgear.CCFlowRigLoops 2, xgear.CCMatchSec ${XGEAR_ENTRY_SEC:-70}, xgear.CCEndgameSec 25${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" > "$O.txt" 2>&1
+    py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 250 --shots 2 --force-attack 0 --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCFlowRigPrac 1, xgear.CCFlowRigLoops 2, xgear.CCRigKill2 12, xgear.CCMatchSec ${XGEAR_ENTRY_SEC:-70}, xgear.CCEndgameSec 25${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" > "$O.txt" 2>&1
     rc=$?
     # 🔴 UE が起きなかった時に、前のランのログを読まない（始まりの印より新しいログだけを写す）
     [ /c/UE/XGear5/Saved/Logs/XGear5.log -nt "$O/.start" ] && cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"

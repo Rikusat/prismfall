@@ -24,7 +24,7 @@ RE_END = re.compile(r"\[CC-FLOW-RIG\] タイトルへ戻った = 台本は 2 巡
 RE_PRAC = re.compile(r"\[PRAC-STAGE\] 入室")
 RE_TEAM = re.compile(r"手元のチーム (\d)")
 RE_SRV = re.compile(r"\[CC-TUNE\] 試合の終わり: チームの連続の撃破（xgear\.CCVoKillTeam (\d).*?チーム A 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)（最大 (\d+)）｜ チーム B 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+)")
-RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ.*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+) ｜.*?前の道で鳴らした (\d+)・その後に遅れて届いた（鳴らし直さず）(\d+)")
+RE_CLI = re.compile(r"\[CC-VOICE\] 試合の終わり: チームの撃破の知らせ（サーバーの印 (\d).*?自分の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ 味方の撃破 1: (\d+)・2: (\d+)・3: (\d+)・4 以上: (\d+) ｜ うち自分が倒れている間 (\d+)・声の口が切で鳴らさず (\d+)・同じ回りにまとまって届いた撃破 (\d+) ｜ 自分の撃破 (\d+) 回の.*?1 秒の内に来なかった (\d+)")
 RE_AMB = re.compile(r"\[CC-AMB\]")
 
 
@@ -52,19 +52,25 @@ def check(lines, quiet=False):
     sv = [m for m in (RE_SRV.search(l) for l in lines) if m]
     cl = [m for m in (RE_CLI.search(l) for l in lines) if m]
     R.append((len(sv) == 2 and len(cl) == 2 and my in (0, 1), "試合の終わりの数の行 = サーバー 2・手元 2（試合ごと）・手元のチームが読めた", "サーバー %d・手元 %d・手元のチーム %d" % (len(sv), len(cl), my)))
-    tot = 0
+    tot = own = dead = merged = 0
     for k in range(min(len(sv), len(cl))):
         g = [int(x) for x in sv[k].groups()]
         a, b = g[1:5], g[6:10]
         mine, foe = (a, b) if my == 0 else (b, a)
         c = [int(x) for x in cl[k].groups()]
-        heard = [c[i] + c[4 + i] for i in range(4)]
-        fb, late = c[10], c[11]
-        okk = my in (0, 1) and g[0] == 1 and sum(heard) + late == sum(mine) and c[9] == 0
+        on, heard, mg, miss = c[0], [c[1 + i] + c[5 + i] for i in range(4)], c[11], c[13]
+        okk = my in (0, 1) and g[0] == 1 and on == 1 and sum(heard) + mg == sum(mine) and c[10] == 0 and miss == 0
         tot += sum(mine)
-        R.append((okk, "試合 %d: 手元が鳴らした型（自分 + 味方）+ 遅れて鳴らし直さなかった数 = サーバーが数えた自分のチームの撃破（敵のチームの撃破は足さない）" % (k + 1),
-                  "手元 段ごと %s（前の道 %d・遅れ %d・倒れている間 %d）｜ サーバー 自分のチーム %s・相手のチーム %s" % (heard, fb, late, c[8], mine, foe)))
+        own += sum(c[1:5])
+        dead += c[9]
+        merged += mg
+        R.append((okk, "試合 %d: 手元が鳴らした型（自分 + 味方）+ 同じ回りにまとまった数 = サーバーが数えた自分のチームの撃破（敵のチームの撃破は足さない）・知らせが来なかった 0" % (k + 1),
+                  "手元 段ごと %s（自分の撃破 %s・まとまった %d・倒れている間 %d・来なかった %d）｜ サーバー 自分のチーム %s・相手のチーム %s" % (heard, c[1:5], mg, c[9], miss, mine, foe)))
     R.append((tot >= 1, "証人: 2 試合で自分のチームの撃破が 1 回以上（0 回 = 型の行は何も確かめていない）", "%d 回" % tot))
+    # 監査 tune4_a 判-2: 自分の撃破の枝・倒れている間・まとまった知らせの枝に証人（リグ xgear.CCRigKill2 が毎試合 通す）
+    R.append((own >= 2, "証人: 自分の撃破で鳴らした型 ≥ 2（試合ごとに 1 回以上 = リグ）", "%d 回" % own))
+    R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1（倒されている最中の味方にも鳴る）", "%d 回" % dead))
+    R.append((merged >= 1, "証人: 同じ回りにまとまって届いた撃破 ≥ 1（同じ刻みの 2 機 = 型は 1 回・二重に鳴らさない）", "%d 回" % merged))
     if not quiet:
         for ok, name, val in R:
             print("  %s %s ｜ %s" % ("✅" if ok else "❌", name, val))
