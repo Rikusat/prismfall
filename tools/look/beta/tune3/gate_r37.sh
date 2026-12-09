@@ -9,7 +9,7 @@ rm -f "$O.done"
 SHOTS=0 bash tools/look/cc_final/run_meas.sh "gate_r37_${T}" 50 "xgear.CCMatch 1, xgear.CCRuleTest 37, xgear.CCPreSec 4${EX:+, $EX}" > /dev/null 2>&1
 L="/c/xgear_tools/meas/gate_r37_${T}.log"
 grep -a -o "台本 37.*" "$L" > "$O.txt"   # 行を切らない（バイトで切ると字が壊れた = 監査 tune3_d 軽い 2）
-OK=$(grep -a -c "台本 37.*✅" "$L"); NG=$(grep -a -c "台本 37.*🔴" "$L")
+OK=$(grep -a -c "台本 37.*✅" "$L"); NG=$(LC_ALL=C grep -a -c "台本 37.*🔴" "$L")   # 🔴 この shell（ja_JP.UTF-8）の grep は 4 バイトの字（🔴）に当たらない = いつも 0 と数えた → バイトで数える
 # 線 = 既定（新しい形）は ①〜⑧ の 8 行・前の形（PanelShape=0）は ⑦・⑧ を測らない = 6 行
 WANT=8; case "$EX" in *PanelShape=0*) WANT=6 ;; esac
 if [ "$OK" = "$WANT" ] && [ "$NG" = "0" ]; then R="✅"; rc=0; else R="🔴"; rc=1; fi
