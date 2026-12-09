@@ -181,6 +181,17 @@ s = tp.sub_line(s, "CVarXGearCCVoKillTest(TEXT(\"xgear.CCVoKillTest\")", "2.5 �
 # 数の行
 s = tp.sub_line(s, "[CC-VOICE] %s: 連続キル（口 xgear.CCVoKillChain %d", "倒されて 1 へ戻した %d ｜ 今 %d\"),", "倒されて 1 へ戻した %d ｜ 今 %d ｜ 撃破の音の型（口 xgear.CCKillTpl %d・間 %.2f 秒・部品 %d / 12）鳴らした 1 キル %d・2 キル %d・3 キル %d・4 キルから %d・前の型を切った %d・声と祝福が 50 ms より遅れた %d\"),")
 s = tp.sub_line(s, "Why, GXGearCCVoKillChain, GXGearCCVoKillChainSec, GXGearCCVoKillEcho, GXGearCCVoKillLevel, GVoChainHist[0]", "GVoCut, GVoChainDeath, GVoChainN);", "GVoCut, GVoChainDeath, GVoChainN, GXGearCCKillTpl, GXGearCCKillTplGapSec, GKillSfxHave, GKillTplN[0], GKillTplN[1], GKillTplN[2], GKillTplN[3], GKillTplCut, GKillTplLate);")
+s = tp.rep(s, "		if (GXGearCCVoKillTest == 0) { GVoKtT0 = -1.0; return; }
+",
+    "		if (GXGearCCVoKillTest == 0) { GVoKtT0 = -1.0; return; }
+"
+    "		{
+			// 録音のラン（xgear.CCSfxRec）= 録り始めて 3 秒 経ってから始める（頭の回が録音の外・試合開始のアナウンスと重なるのを避ける）
+			const UXGearCCSfxSynth* Sk = GSink.Get();
+			const UWorld* Wk = Sk ? Sk->GetWorld() : nullptr;
+			if (GXGearCCSfxRec > 0 && (GRecState == 0 || !Wk || Wk->GetTimeSeconds() - GRecStart < 3.0)) { GVoKtT0 = -1.0; return; }
+		}
+")
 tp.save(n, s)
 tp.commit()
 print("p_kt OK")

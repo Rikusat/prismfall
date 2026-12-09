@@ -6,7 +6,7 @@
 
 時刻合わせ = ログの時刻（行の頭）: 「[CC-SOUND-REC] 録り始め」= 録音の 0 秒。
 amb: 「[CC-SKILL] … 台本 61: N = … へ置いた」の行から 2.5〜5.5 秒の窓（置いた直後の切り替えを避ける）。
-vo : 「[CC-VOICE] 連続キルの試し」の行から 声の間 0.05〜0.85 秒・尾の間 A 1.05〜1.45 秒・尾の間 B 1.45〜2.25 秒。
+vo : 「[CC-VOICE] 連続キルの試し」の行から 型の間 0.02〜1.80 秒（金属音 → 声 + 祝福）・尾の間 A 1.90〜2.40 秒・尾の間 B 2.40〜3.30 秒（回の間 = 3.5 秒）。
 """
 import datetime, io, re, sys, wave
 import numpy as np
@@ -91,15 +91,14 @@ def main():
                 print("| %d %s | %s | 🔴 録音の外 | | | | | | | %s |" % (k, nm, pos, st)); continue
             print("| %d %s | %s | %.1f | %.1f | %.1f | %+.1f | %.1f | %.0f | %+.2f | %s |" % (k, nm, pos, s["rms"], s["l"], s["r"], s["l"] - s["r"], s["hf"], s["cent"], s["corr"], st))
     else:
-        print("| 回 | 何を | 声の間 dB（0.05〜0.85 秒）| 尾 A（1.05〜1.45 秒）| 尾 B（1.45〜2.25 秒）| 尾 A − 声 | 尾 B − 声 | 前の床（−0.4〜−0.05 秒）|")
+        print("| 回 | 何を | 型の間 dB（0.02〜1.80 秒）| 尾 A（1.90〜2.40 秒）| 尾 B（2.40〜3.30 秒）| 尾 A − 型 | 尾 B − 型 | 前の床（−0.4〜−0.05 秒）|")
         print("|---|---|---:|---:|---:|---:|---:|---:|")
         for t, k, nm, _ in rows:
             t0 = (t - t_rec).total_seconds()
-            v, ta, tb, fl = (stat(seg(a, sr, t0 + x0, t0 + x1), sr) for x0, x1 in ((0.05, 0.85), (1.05, 1.45), (1.45, 2.25), (-0.4, -0.05)))
-            if not (v and ta and tb and fl):
+            v, ta, tb, fl = (stat(seg(a, sr, t0 + x0, t0 + x1), sr) for x0, x1 in ((0.02, 1.80), (1.90, 2.40), (2.40, 3.30), (-0.4, -0.05)))
+            if not (v and ta and tb and fl) or t0 < 0.5:
                 print("| %d | %s | 🔴 録音の外 | | | | | |" % (k, nm)); continue
             print("| %d | %s | %.1f | %.1f | %.1f | %+.1f | %+.1f | %.1f |" % (k, nm, v["rms"], ta["rms"], tb["rms"], ta["rms"] - v["rms"], tb["rms"] - v["rms"], fl["rms"]))
-
 
 if __name__ == "__main__":
     main()

@@ -1869,6 +1869,12 @@ namespace
 	void TickVoKillTest()
 	{
 		if (GXGearCCVoKillTest == 0) { GVoKtT0 = -1.0; return; }
+		{
+			// 録音のラン（xgear.CCSfxRec）= 録り始めて 3 秒 経ってから始める（頭の回が録音の外・試合開始のアナウンスと重なるのを避ける）
+			const UXGearCCSfxSynth* Sk = GSink.Get();
+			const UWorld* Wk = Sk ? Sk->GetWorld() : nullptr;
+			if (GXGearCCSfxRec > 0 && (GRecState == 0 || !Wk || Wk->GetTimeSeconds() - GRecStart < 3.0)) { GVoKtT0 = -1.0; return; }
+		}
 		const double NowK = FPlatformTime::Seconds();
 		if (GVoKtT0 < 0.0) { GVoKtT0 = NowK + 1.0; GVoKtStep = 0; GVoChainN = 0; GVoKtEcho0 = GXGearCCVoKillEcho; }
 		const int32 Nk = (GXGearCCVoKillTest == 2) ? 4 : 5;
