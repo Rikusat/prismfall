@@ -63,6 +63,21 @@ def audit(src, reg):
     F = load(src)
     B = reg.get("budgets", {})
     rows = []
+    # ---- 🔴 tune4 監査 g 軽-g3（N-12）: 台帳の文字の化け = 読んだ後の文字列に 0x20 未満の字（heredoc で \\b が後退の字に化け、正規表現の語の境が消えて見張りが黙った）
+    garbled = []
+
+    def _walk(o, path):
+        if isinstance(o, str):
+            if any(ord(c) < 0x20 and c not in "\n\r\t" for c in o):
+                garbled.append(path)
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                _walk(v, path + "." + str(k))
+        elif isinstance(o, list):
+            for j, v in enumerate(o):
+                _walk(v, "%s[%d]" % (path, j))
+    _walk(reg, "台帳")
+    rows.append({"key": "n12_registry_garbled", "rule": "N-12", "n": len(garbled), "limit": 0, "ok": not garbled, "what": "台帳の文字の化け（読んだ後の 0x20 未満の字 = heredoc の逆斜線など）", "where": garbled[:6]})
 
     def row(key, rule, n, where, what):
         lim = int(B.get(key, 0))
@@ -241,6 +256,7 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T38(AXGearCCTeamState* K) { K->KillCallSeq |= 1; }\n"),   # 🔴 tune4 監査 e 軽-e1: 複合の代入
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T39(AXGearCCPawn* P) { ++P->MisfireN; }\n"),   # 🔴 tune4 監査 f L-3: 分身を割った数を手元が書く（前置きの ++）
             ("n1_server_only_writes", "XGearCCSoundRole.cpp", "\nstatic void _T40(AXGearCCPawn* P) { P->MisfireNextT = 0.f; }\n"),   # 🔴 tune4 監査 f L-3: 次の時刻を手元が書く
+            ("n1_server_only_writes", "XGearCCPawn.cpp", "\nvoid AXGearCCPawn::_T41() { MisfireN = 3; }\n"),   # 🔴 tune4 監査 g 軽-g3: 機体の関数の中の素の書き込み
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T19(AXGearCCGameState* G) { G->KillFeed.Reset(); }\n"),   # 🔴 段 6 ③
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T20() { DOREPLIFETIME(AXGearCCGameState, Spotted); }\n"),   # 見えている敵を全員へ
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T21(AXGearCCPawn* P) { P->HitFrom.Serial = 0; }\n"),
@@ -282,7 +298,16 @@ def selftest(reg):
             hit = (not r["ok"]) and r["n"] == base[key] + 1
             allok = allok and hit
             print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", key, base[key], r["n"], "名指しした" if hit else "見逃した"))
-        print("[NET-AUDIT] 陰性対照 %s" % (("✅ %d / %d を名指しした" % (len(cases), len(cases))) if allok else "🔴 見逃しがある = 道具を信じない"))
+        # 🔴 tune4 監査 g 軽-g3: 台帳の文字の化けの陰性対照（読んだ台帳の写しの型に後退の字を 1 つ足す）
+        import copy
+        reg2 = copy.deepcopy(reg)
+        reg2["server_only_writes"][0]["pattern"] += chr(8)
+        rows, _i = audit(SRC, reg2)
+        r = next(x for x in rows if x["key"] == "n12_registry_garbled")
+        hit = (not r["ok"]) and r["n"] == base["n12_registry_garbled"] + 1
+        allok = allok and hit
+        print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", "n12_registry_garbled", base["n12_registry_garbled"], r["n"], "名指しした" if hit else "見逃した"))
+        print("[NET-AUDIT] 陰性対照 %s" % (("✅ %d / %d を名指しした" % (len(cases) + 1, len(cases) + 1)) if allok else "🔴 見逃しがある = 道具を信じない"))
         return allok
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

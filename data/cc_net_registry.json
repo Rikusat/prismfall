@@ -913,7 +913,7 @@
   },
   {
    "name": "分身を割った数（MisfireN・MisfireNextT = サーバーだけ・複製しない → 持ち主だけの NetSkill.MisfireSeq へ写す）",
-   "pattern": "(\\+\\+|--)\\s*[\\w>.\\-]*\\bMisfire(N|NextT)\\b|(->|\\.)Misfire(N|NextT)\\s*(=[^=]|[-+*/|&^]=|\\+\\+|--)",
+   "pattern": "^(?!.*\\buint8\\s+MisfireN\\b).*?(?:(\\+\\+|--)\\s*[\\w>.\\-]*\\bMisfire(N|NextT)\\b|(?:^|[^\\w])Misfire(N|NextT)\\s*(=[^=]|[-+*/|&^]=|\\+\\+|--))",
    "allow_files": [
     "XGearCCSkills\\.cpp"
    ]

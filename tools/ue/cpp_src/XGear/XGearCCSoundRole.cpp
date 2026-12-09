@@ -775,7 +775,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		AXGearCCDrone* Dn = *It;
 		if (!IsValid(Dn) || !Dn->GetRootComponent()) { continue; }
 		const FVector Dp = Dn->GetActorLocation();
-		if (Me && int32(Dn->Team) != int32(Me->Team) && !SeeFromCam(W, Dp, Me, Dn)) { ++GFoeDroneBlocked; continue; }   // 🔴 網の監査 f L-1: 敵のドローン = カメラからの見通しの内だけ（狙われた本人の知らせ = SeenBits 4 は壁越しのまま）
+		if (Me && int32(Dn->Team) != int32(Me->Team) && !((Me->NetSkill.SeenBits & 2) != 0 && FVector::Dist(Dp, MeP) < 400.f) && !SeeFromCam(W, Dp, Me, Dn))   /* 監査 g 軽-g2: 張り付かれた本人（ビット 2・4 m の内）は門の外 = 元から知っている */ { ++GFoeDroneBlocked; continue; }   // 🔴 網の監査 f L-1: 敵のドローン = カメラからの見通しの内だけ（狙われた本人の知らせ = SeenBits 4 は壁越しのまま）
 		Keep(KeyOf(ER::OpEFly, Dn->GetUniqueID()), ER::OpEFly, Dp, Dn->GetRootComponent(), DistK(Dp, Lp, GRT[int32(ER::OpEFly)].NearM, GRT[int32(ER::OpEFly)].FarM), false, true);
 		if (Dn->bAttached) { Keep(KeyOf(ER::OpELaser, Dn->GetUniqueID()), ER::OpELaser, Dp, Dn->GetRootComponent(), DistK(Dp, Lp, GRT[int32(ER::OpELaser)].NearM, GRT[int32(ER::OpELaser)].FarM), false); }
 	}

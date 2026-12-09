@@ -1644,6 +1644,16 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 #endif
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
+	#if !UE_BUILD_SHIPPING
+	else if (What == TEXT("popdecoy"))
+	{
+		// 🔴 tune4 の 2 つ目の追記（網の監査 g の N-13 の陰性対照）: 一番近い敵の分身を自機の名義で割る（規則の道 = ApplyDamage → PopDecoy の見通しの門 = 壁の向こうなら見送る）
+		AXGearCCPawn* Best = nullptr; float Bd = 1e12f;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { AXGearCCPawn* D = *It; if (D && D->bIsDecoy && !D->bDead && !D->IsActorBeingDestroyed() && D->Team != Me->Team) { const float Dd = float(FVector::DistSquared(D->GetActorLocation(), Me->GetActorLocation())); if (Dd < Bd) { Bd = Dd; Best = D; } } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ popdecoy: %s（%.1f m）"), Best ? *Best->GetName() : TEXT("分身が無い"), Best ? FMath::Sqrt(Bd) / 100.f : -1.f);
+		if (Rules && Best) { Rules->ApplyDamage(Best, 50.f, Me, TEXT("リグ")); }
+	}
+	#endif
 	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)
 	{

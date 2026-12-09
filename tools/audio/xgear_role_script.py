@@ -40,6 +40,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--roles", default="")
     ap.add_argument("--foe", action="store_true")
+    ap.add_argument("--gate", action="store_true")   # 見通しの区間（口 1・16 秒）: 前の分身を割る → 壁の向こうの分身を割る → 前の分身を割る
     ap.add_argument("--start", type=float, default=6.0)
     a = ap.parse_args()
     nm = names()
@@ -76,6 +77,17 @@ def main():
                   "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 17.8),    # 敵のジャマーの分身（自機の前）
                   "%.1f xgear.CCNetAutoFire 1" % (t + 18.4), "%.1f xgear.CCNetAutoFire 0" % (t + 21.4)]   # いちばん近い敵（= 分身もある）を撃つ = 分身を割った本人の音
             t += BLOCK
+    if a.gate:
+        # 🔴 網の監査 g の N-13 の陰性対照: 撮るリグの popdecoy = 一番近い敵の分身を自機の名義で割る（規則の道 = PopDecoy の見通しの門）
+        L += ["%.1f xgear.CCRoleSfx 1" % t, "%.1f xgear.CCVfxDo %s" % (t + 0.2, ME), "%.1f xgear.CCVfxDo foe:10:0" % (t + 0.3),
+              "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 0.5),
+              "%.1f xgear.CCVfxDo popdecoy" % (t + 1.5), "%.1f xgear.CCVfxDo popdecoy" % (t + 1.7),   # 見通しの内 = 数える（2 つ目は間隔の内）
+              "%.1f xgear.CCVfxDo %s" % (t + 3.0, ME), "%.1f xgear.CCVfxDo skill:q:1:0.2" % (t + 3.1),   # 自機の前へ壁（ディフェンダーの Q・最大 22 m）
+              "%.1f xgear.CCVfxDo foe:30:0" % (t + 5.5), "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 5.7),   # 壁の向こう 30 m に分身
+              "%.1f xgear.CCVfxDo popdecoy" % (t + 6.7),   # 見通しが無い = 見送る（音も鳴らない）
+              "%.1f xgear.CCVfxDo %s" % (t + 10.0, ME), "%.1f xgear.CCVfxDo foe:10:0" % (t + 10.1), "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 10.3),
+              "%.1f xgear.CCVfxDo popdecoy" % (t + 11.3), "%.1f xgear.CCVfxDo popdecoy" % (t + 11.5)]   # 壁が消えた後・見通しの内 = 数える
+        t += 16.0
     L.append("%.1f xgear.CCRoleSfx 1" % t)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     open(a.out, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")

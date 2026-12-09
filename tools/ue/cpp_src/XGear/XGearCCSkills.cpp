@@ -665,7 +665,7 @@ void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
 	if (By && !By->bIsDecoy && XGearCCCfg::RoleMisfire())
 	{
 		const AXGearCCTeamState* Tb = TeamSt[FMath::Clamp(int32(By->Team), 0, 1)].Get();
-		const bool bLos = HasLos(GetWorld(), By, Decoy), bMark = Tb && Tb->IsMarked(Decoy, Now());
+		const bool bLos = !By->bDead && HasLos(GetWorld(), By, Decoy), bMark = !By->bDead && Tb && Tb->IsMarked(Decoy, Now());   // 監査 g 軽-g1: 倒れた本人は見ていない（飛んでいる弾・前触れの間の衛星攻撃）
 		static int32 NMfCount = 0, NMfCd = 0, NMfSkip = 0;
 		if (!bLos && !bMark) { ++NMfSkip; }
 		else if (Now() < By->MisfireNextT) { ++NMfCd; }
