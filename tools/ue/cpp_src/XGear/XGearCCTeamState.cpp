@@ -75,6 +75,13 @@ void AXGearCCTeamState::ServerKillCall(AXGearCCPawn* Killer, int32 N)
 	ForceNetUpdate();   // 撃破の知らせ（機体の持ち主への知らせ）と同じ回りに出す = 音が遅れない
 }
 
+void AXGearCCTeamState::ServerKillCallOn(bool bOn)
+{
+	if (!HasAuthority()) { return; }
+	const uint8 V = bOn ? 1 : 0;
+	if (KillCall.On != V) { KillCall.On = V; }
+}
+
 void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)
 {
 	if (!HasAuthority() || !Who) { return; }

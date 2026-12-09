@@ -1317,10 +1317,11 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		const bool bTpl = bMine && XGearCCSound::KillTplOn();
 		if (!bTpl) { Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow()); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }   // 🔴 docs/78 §5z-23: 型の間は金属音が替わり（二重にしない）
 		if (!bMine) { return; }
-		if (XGearCCCfg::VoKillTeam() != 0 && SndKcTs.IsValid())
+		if (SndKcTs.IsValid() && SndKcTs->KillCall.On != 0)
 		{
-			// 🔴 tune4（docs/78 §5z-24）: チームの共有 = 型はチームの知らせ（下）が鳴らす = ここでは鳴らさない（二重にしない）。知らせが先に届いていたら済み・まだなら 0.35 秒まで待つ
-			if (Now - SndKcSelfT < 0.50f) { XGearCCSound::NoteTeamKillOwn(-(Now - SndKcSelfT) * 1000.f, false); SndKcSelfT = -9.f; }
+			// 🔴 tune4（docs/78 §5z-24・監査 tune4_a 直-2・直-3）: チームの共有の間、型を鳴らすのは器の通し番号の変わり目（下）だけ = ここは計器だけ（差の ms）。
+			//    前の版 = 0.35 秒 待って来なければ前の道で鳴らす作り → 同じ刻みの 2 機で 1 つ多い段を鳴らし直し、次の撃破が無音になった（再現済み）= 待ち切れで鳴らす道をやめた
+			if (Now - SndKcSelfT < 0.50f) { if (!bSndKcNoted) { bSndKcNoted = true; XGearCCSound::NoteTeamKillOwn(-(Now - SndKcSelfT) * 1000.f, false); } }
 			else if (SndKcOwnPendT < 0.f) { SndKcOwnPendT = Now; }
 			return;
 		}
@@ -1353,33 +1354,30 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	SndPrevKills = Me->CCStats.Kills;
 	{
 		// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ = 味方だけに配る器の通し番号が変わった → 型を鳴らす（自分の撃破 = 段 2 / 味方の撃破 = 段 3）。
-		//    Me = この画面の持ち主の機体（倒れている間も同じ機体）= 自分のチームの器だけを見る（敵の器は、ネットワークでは届かず、1 台の試合でも読まない）
-		AXGearCCTeamState* Kts = (XGearCCCfg::VoKillTeam() == 0) ? nullptr : ((SndKcTs.IsValid() && int32(SndKcTs->Team) == Me->Team) ? SndKcTs.Get() : AXGearCCTeamState::Get(GetWorld(), Me->Team));
-		if (Kts != SndKcTs.Get()) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCall.Seq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; SndKcFallT = -9.f; }   // 初めて見えた器（入った直後・チームが替わった）= 今の番号から（前の知らせを鳴らさない）
-		else if (Kts && Kts->KillCall.Seq != SndKcSeq)
+		//    Me = この画面の持ち主の機体（倒れている間も同じ機体）= 自分のチームの器だけを見る（敵の器は、ネットワークでは届かず、1 台の試合でも読まない）。
+		//    チームの共有が効いているか = サーバーが器に載せる印（KillCall.On）。器が無い・印が 0 = 前の道（上の KillSnd が本人の数で鳴らす）
+		AXGearCCTeamState* Kts = (SndKcTs.IsValid() && int32(SndKcTs->Team) == Me->Team) ? SndKcTs.Get() : AXGearCCTeamState::Get(GetWorld(), Me->Team);
+		const bool bStale = Now - SndKcTickT > 1.0f;   // 監査 tune4_a 軽-5: 1 秒より長く回っていなかった = その間の知らせは古い = 鳴らさない
+		SndKcTickT = Now;
+		const bool bTeamOn = Kts && Kts->KillCall.On != 0;
+		XGearCCSound::SetTeamKillMode(bTeamOn);
+		if (Kts != SndKcTs.Get() || bStale || !bTeamOn) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCall.Seq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; }   // 初めて見えた器・止まっていた後・印が 0 = 今の番号から
+		else if (Kts->KillCall.Seq != SndKcSeq)
 		{
+			// 番号は 1〜255 を回る（0 = まだ無い）。跳び = 同じ回りにまとまって届いた撃破の数（器には後の 1 つだけが載る）
+			const int32 Jump = (SndKcSeq == 0) ? int32(Kts->KillCall.Seq) : FMath::Max(1, ((int32(Kts->KillCall.Seq) - int32(SndKcSeq)) % 255 + 255) % 255);
 			SndKcSeq = Kts->KillCall.Seq;
-			const bool bSelf = Kts->KillCall.Killer.Get() == Me;
-			if (bSelf && Now - SndKcFallT < 3.0f) { SndKcFallT = -9.f; XGearCCSound::NoteTeamKillLate(); }   // 知らせが遅れて、前の道でもう鳴らした撃破 = 鳴らし直さない（二重にしない）
-			else
+			const bool bPend = SndKcOwnPendT >= 0.f && Now - SndKcOwnPendT < 0.50f;
+			const bool bOwnIn = Kts->KillCall.Killer.Get() == Me || (Jump >= 2 && bPend);   // 自分の撃破が入っている（まとまった知らせの名義が味方でも、自分の撃破の知らせが来ていれば自分の撃破）
+			if (XGearCCSound::AnnounceTeamKill(int32(Kts->KillCall.N), bOwnIn, Me->bDead, Jump - 1) && bOwnIn) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			if (bOwnIn)
 			{
-				if (XGearCCSound::AnnounceTeamKill(int32(Kts->KillCall.N), bSelf, Me->bDead) && bSelf) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
-				if (bSelf)
-				{
-					if (SndKcOwnPendT >= 0.f) { XGearCCSound::NoteTeamKillOwn((Now - SndKcOwnPendT) * 1000.f, false); }   // 撃破の知らせが先 → チームの知らせが後
-					else { SndKcSelfT = Now; }                                                                          // チームの知らせが先
-				}
+				if (SndKcOwnPendT >= 0.f) { XGearCCSound::NoteTeamKillOwn((Now - SndKcOwnPendT) * 1000.f, false); bSndKcNoted = true; }   // 撃破の知らせが先 → チームの知らせが後
+				else { bSndKcNoted = false; }                                                                                          // チームの知らせが先（差は KillSnd が書く）
+				SndKcSelfT = Now; SndKcOwnPendT = -1.f;
 			}
-			SndKcOwnPendT = -1.f;   // どの知らせでも待ちを解く（自分の撃破が味方の撃破と同じ回りで届くと、器には後の 1 つだけが載る = 前の道でもう 1 回 鳴らさない）
 		}
-		if (SndKcOwnPendT >= 0.f && Now - SndKcOwnPendT >= 0.35f)
-		{
-			// チームの知らせが来なかった（器が届いていない・落ちた）= 前の道（手元の数）で鳴らす = 黙って無音にしない
-			SndKcOwnPendT = -1.f; SndKcFallT = Now;
-			XGearCCSound::NoteTeamKillOwn(0.f, true);
-			if (XGearCCSound::KillTplOn()) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
-			XGearCCSound::Announce(XGearCCSound::EVo::Kill);
-		}
+		if (SndKcOwnPendT >= 0.f && Now - SndKcOwnPendT >= 1.0f) { SndKcOwnPendT = -1.f; XGearCCSound::NoteTeamKillOwn(0.f, true); }   // 計器だけ: 自分の撃破のチームの知らせが 1 秒の内に来なかった（鳴らさない = 遅れて届けばその時に鳴る）
 	}
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
 	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した

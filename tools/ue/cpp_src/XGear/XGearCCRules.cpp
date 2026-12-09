@@ -185,6 +185,8 @@ void UXGearCCRules::Begin()
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合の数（実際に使う）: %d 対 %d・試合 %.0f 秒・勝利 %.0f P・終盤 %.0f 秒 ｜ 配置ファイルの表示用の数（試合では使っていない）= players_per_team %s・session_sec %s・target_score %s"),
 		       Na, Nb, GS->MatchLengthSec, GS->TargetScore, GS->EndgameAtSec, *Prm(TEXT("players_per_team")), *Prm(TEXT("session_sec")), *Prm(TEXT("target_score")));
 	}
+	for (int32 t = 0; t < 2; ++t) { TeamKillN[t] = 0; TeamKillLastT[t] = -1.e9f; TeamKillMaxN[t] = 0; for (int32 k = 0; k < 4; ++k) { TeamKillHist[t][k] = 0; } }   // 監査 tune4_a 判-4: 試合ごとの数
+	RigKill2Step = 0;
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
 	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),
@@ -2902,27 +2904,45 @@ void UXGearCCRules::TickSpotted()
 // 試しの口 xgear.CCRigKill2 <秒>: 人の機体が同じ刻みに近い敵 2 機を倒す（本物の道 = ApplyDamage → Kill・当たった知らせつき）→ 1.5 秒後にもう 1 機（監査 tune4_a 直-2・直-3 の再現）
 void UXGearCCRules::RigKill2Tick()
 {
+	// 段 0 = <秒> に人の機体が同じ刻みに 2 機 / 1 = +1.5 秒に人の機体が 1 機 / 2 = +3.0 秒に敵が人の機体を倒す / 3 = +4.0 秒に味方の bot が 1 機（人の機体は倒れている）
 	const float Sec = XGearCCCfg::RigKill2Sec();
-	if (Sec <= 0.f || RigKill2Step >= 2) { return; }
+	if (Sec <= 0.f || RigKill2Step >= 4) { return; }
 	const float T = MatchT();
-	if (T < Sec + (RigKill2Step == 1 ? 1.5f : 0.f)) { return; }
+	static float T1 = 0.f;
+	static const float Off[4] = { 0.f, 1.5f, 3.0f, 4.0f };
+	if (T < ((RigKill2Step == 0) ? Sec : T1 + Off[RigKill2Step])) { return; }
 	AXGearCCPawn* H = nullptr;
 	for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (P->IsPlayerControlled()) { H = P; break; } } }
+	if (!H) { return; }
 	const int32 Want = (RigKill2Step == 0) ? 2 : 1;
-	++RigKill2Step;
-	if (!H) { UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2: 人の機体が無い"), T); return; }
 	TArray<AXGearCCPawn*> Fo;
-	for (const FHome& Hm : Homes) { if (AXGearCCPawn* P = Hm.P.Get()) { if (P->Team != H->Team && !P->bDead && P->MaxHP > 0.f) { Fo.Add(P); } } }
+	AXGearCCPawn* Al = nullptr;
+	for (const FHome& Hm : Homes)
+	{
+		AXGearCCPawn* P = Hm.P.Get();
+		if (!P || P->bDead || P->bIsDecoy || P->MaxHP <= 0.f) { continue; }
+		if (P->Team != H->Team) { Fo.Add(P); } else if (P != H && !Al) { Al = P; }
+	}
+	if (Fo.Num() < Want || (RigKill2Step == 3 && !Al)) { return; }   // 生きている相手がそろうまで待つ
+	const int32 Step = RigKill2Step++;
+	if (Step == 0) { T1 = T; }
 	const FVector Hp = H->GetActorLocation();
 	Fo.Sort([&](const AXGearCCPawn& A, const AXGearCCPawn& B) { return FVector::DistSquared(A.GetActorLocation(), Hp) < FVector::DistSquared(B.GetActorLocation(), Hp); });
+	if (Step == 2)
+	{
+		if (!H->bDead) { Kill(H, Fo[0], TEXT("リグ")); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2 段 2: 敵 %s が人の機体 %s を倒した（倒れている %d）"), T, *Fo[0]->GetName(), *H->GetName(), H->bDead ? 1 : 0);
+		return;
+	}
+	AXGearCCPawn* By = (Step == 3) ? Al : H;
 	int32 Done = 0;
 	for (int32 i = 0; i < Want && i < Fo.Num(); ++i)
 	{
-		const float Dm = ApplyDamage(Fo[i], 100000.f, H, TEXT("リグ"));
-		H->ClientHit(Fo[i], Dm, Fo[i]->bDead);
+		Kill(Fo[i], By, TEXT("リグ"));
+		By->ClientHit(Fo[i], 1.f, Fo[i]->bDead);
 		if (Fo[i]->bDead) { ++Done; }
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2: 人の機体 %s（チーム %d）が同じ刻みに倒した %d 機（狙った %d・生きていた敵 %d）"), T, *H->GetName(), H->Team, Done, Want, Fo.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2 段 %d: %s %s（チーム %d）が同じ刻みに倒した %d 機（狙った %d・生きていた敵 %d・人の機体は倒れている %d）"), T, Step, (Step == 3) ? TEXT("味方の bot") : TEXT("人の機体"), *By->GetName(), By->Team, Done, Want, Fo.Num(), H->bDead ? 1 : 0);
 }
 
 // 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破を数えて、味方だけに配る器へ知らせを書く（敵のチームには届かない）

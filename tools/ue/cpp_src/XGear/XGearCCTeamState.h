@@ -45,6 +45,7 @@ struct FXGearCCKillCall
 	UPROPERTY() uint8 Seq = 0;
 	UPROPERTY() uint8 N = 0;
 	UPROPERTY() TObjectPtr<AXGearCCPawn> Killer;
+	UPROPERTY() uint8 On = 0;   // 🔴 監査 tune4_a 軽-1: サーバーがチームの共有で配っている（xgear.CCVoKillTeam 1）= 手元はこの印に従う（手元の口は読まない）
 };
 
 UCLASS()
@@ -73,6 +74,7 @@ public:
 	void ServerMark(AXGearCCPawn* Target, float EndTime, bool bWithHP);   // 印を付ける（在れば延ばす）。bWithHP = スキャンの印（HP を載せてよい）
 	void ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime);   // 着地の予定（在れば書き換える）
 	void ServerKillCall(AXGearCCPawn* Killer, int32 N);     // 🔴 tune4: 連続の撃破の知らせを書く（通し番号を進める・すぐ配る）
+	void ServerKillCallOn(bool bOn);                        // チームの共有の印（変わった時だけ書く）
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
 	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, float Now);   // 味方の HP と印の付いた敵の HP を書く（0 = 印に HP なし / 1 = スキャンの印だけ / 2 = 印の全部）
 };

@@ -120,7 +120,7 @@ private:
 	TWeakObjectPtr<AXGearCCPawn> SndKillPawn;   // 締める回: 見ている機体が替わったコマでは撃破の音を鳴らさない（数をそろえ直すだけ）
 	uint32 SndKillSeq = 0; float SndKillSeqT = -9.f, SndKillPendT = -1.f, SndKillFallT = -9.f; int32 SndKillCredit = 0;   // 締める回（C-360）: 撃破の音 = 撃破の知らせの瞬間（数の欄が先に届いた回は 0.10 秒まで待つ）
 	// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ（味方だけに配る器の通し番号）。OwnPendT = 自分の撃破の知らせが届いてチームの知らせを待っている時刻・SelfT = 自分の撃破のチームの知らせが先に届いた時刻
-	TWeakObjectPtr<class AXGearCCTeamState> SndKcTs; uint8 SndKcSeq = 0; float SndKcOwnPendT = -1.f, SndKcSelfT = -9.f, SndKcFallT = -9.f;   // FallT = チームの知らせが来ず前の道で鳴らした時刻（遅れて届いた知らせで鳴らし直さない）
+	TWeakObjectPtr<class AXGearCCTeamState> SndKcTs; uint8 SndKcSeq = 0; float SndKcOwnPendT = -1.f, SndKcSelfT = -9.f, SndKcTickT = -9.f; bool bSndKcNoted = false;   // OwnPendT・SelfT・bNoted = 計器だけ（差の ms）。TickT = 前に回った時刻（長く止まった後の古い知らせを鳴らさない）
 	uint32 SndHitSeq = 0; float SndHitSeqT = -9.f, SndHitPendT = -1.f;   // P1 VFX（C-360）: 当てた音 = 当たりの知らせの瞬間（数の欄が先に届いた回は 0.10 秒まで待つ）
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;
 	float SndBoostPlayT = -99.f;   // ブーストの音を最後に鳴らした時刻（xgear.CCSfxBoostGap）

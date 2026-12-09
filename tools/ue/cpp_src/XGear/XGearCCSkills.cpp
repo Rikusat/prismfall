@@ -1686,6 +1686,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	EnsureTeamStates();
+	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerKillCallOn(XGearCCCfg::VoKillTeam() != 0); } }   // 🔴 tune4: チームの共有の印（手元はこれに従う）
 	R5t = XGearCCCfg::Skill5t() & 255;   // 🔴 docs/78 §5t（サーバーの cvar = 規則が読む・手元へは GameState で配る）
 	RTune = XGearCCCfg::Tune() & 255; { const UXGearCCBoard* Bk = UXGearCCBoard::Get(GetWorld()); if (!(Bk && Bk->IsKitBoard())) { RTune &= ~4; } }   /* 🔴 監査 2 軽い 3: 低空飛行は新盤面だけ（盤面 A = 前の飛行のまま）*/   // 🔴 docs/78 §5z-15
 	{ const uint16 R16 = uint16((R5t & 255) | ((RTune & 255) << 8)); if (GS && GS->Rule5t != R16) { GS->Rule5t = R16; } }
