@@ -1,0 +1,13 @@
+[2026.12.09-00.45.16:852][  0]LogLoad: Took 1.134007 seconds to LoadMap(/Game/XGear/Maps/XGear_CCK_HaloB)
+[2026.12.09-00.45.16:867][  0]LogTemp: Warning: [CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 91・口 xgear.CCSfxSet 3）
+[2026.12.09-00.45.17:680][  1]LogTemp: Warning: [CC-FLOW] 導線の外 → タイトル（起動（CC の入口））
+[2026.12.09-00.45.18:123][  1]LogTemp: Warning: [CC-FLOW] 世界の描画 = 止めた（背景 = 静止画）（タイトル）
+[2026.12.09-00.45.26:209][170]LogTemp: Warning: [CC-FLOW-RIG] 枚 ../../../../../../UE/XGear5/Saved/Screenshots/XGearAuto/flow_0_title.png（HUD 込み）
+[2026.12.09-00.45.27:010][642]LogTemp: Warning: [CC-FLOW-RIG] タイトル で 4（確認部屋） を実キーの口で押した
+[2026.12.09-00.45.27:013][643]LogTemp: Warning: [CC-FLOW] タイトルの 確認部屋（開発の版） → レベル再読込（/Game/XGear/Maps/XGear_CCK_HaloB ?game=/Script/XGear5.XGearCCGameMode）→ 到着 = 確認部屋
+[2026.12.09-00.45.28:108][644]LogTemp: Warning: [CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 91・口 xgear.CCSfxSet 3）
+[2026.12.09-00.45.28:247][644]LogWindows: Error: appError called: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:C:\Program Files\Epic Games\UE_5.7\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 1095] 
+Array index out of bounds: 0 into an array of size 0
+[2026.12.09-00.45.30:097][644]LogWindows: Error: === Critical error: ===
+[2026.12.09-00.45.30:097][644]LogWindows: Error: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:C:\Program Files\Epic Games\UE_5.7\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 1095] 
+[2026.12.09-00.45.30:097][644]LogWindows: Error: Array index out of bounds: 0 into an array of size 0

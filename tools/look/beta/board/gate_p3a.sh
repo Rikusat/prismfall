@@ -25,6 +25,22 @@ case "$K" in
     cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"; find /c/UE/XGear5/Saved/Screenshots/XGearAuto -maxdepth 1 -name "flow_*.png" -newer "$O/.start" -exec cp {} "$O/" \; 2>/dev/null
     py -3 -X utf8 tools/net/xgear_flow_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --bot-rig --shots "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
+  entry)
+    # 🔴 tune4 段 2（Ric 2026-12-09・docs/78 §5z-24）: 入口のゲート = 導線の台本を 2 巡（xgear.CCFlowRigLoops 2）。
+    #    起動のタイトル → 確認部屋 → タイトル → 設定 → 試合 1 → リザルト → タイトル → 試合 2 → リザルト → タイトル = 世界を 5 回 読む・前の試合の後の試合まで通す。
+    #    tune3 = 音の部品の静的な印で 2 つ目の世界が落ちた（CC の確かめのランは全部 1 世界）。HUD・音・見えに部品を足したら、ほかの確かめより先にこれを回す。
+    #    導線のゲート（flow）は前のまま（1 巡・枚の検査つき）。こちらは枚を見ない（2 巡目が同じ名前の枚を上書きする）。
+    mkdir -p "$O"; touch "$O/.start"; : > "$O/flow.log"
+    py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 250 --shots 2 --force-attack 0 --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCFlowRigPrac 1, xgear.CCFlowRigLoops 2, xgear.CCMatchSec ${XGEAR_ENTRY_SEC:-70}, xgear.CCEndgameSec 25${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" > "$O.txt" 2>&1
+    rc=$?
+    # 🔴 UE が起きなかった時に、前のランのログを読まない（始まりの印より新しいログだけを写す）
+    [ /c/UE/XGear5/Saved/Logs/XGear5.log -nt "$O/.start" ] && cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"
+    py -3 -X utf8 tools/net/xgear_entry_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_entry_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --neg >> "$O.txt" 2>&1
+    rc=$((rc + $?))
+    py -3 -X utf8 tools/net/xgear_entry_check.py tools/net/fixtures/entry_neg_tune3_crash.log --expect-fail 2>&1 | tail -1 >> "$O.txt"
+    rc=$((rc + ${PIPESTATUS[0]})) ;;
   flow_old)
     # 前の入口（PRISMFALL のタイトル → モード選択 → 盤面 B・2026-11-24 まで）。xgear.CCFront 0 で前の入口へ戻して回す（戻すとき用）
     mkdir -p "$O"; touch "$O/.start"   # 🔴 Ric 2026-12-08: 台本が消してよいのは、その回の台本が作った物だけ = 前の枚は消さず、始まりの印より新しい枚だけを写す
