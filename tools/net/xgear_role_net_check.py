@@ -22,7 +22,7 @@ import sys
 
 NET = re.compile(r"\[CC-ROLE-NET\] t=[\d.]+ 分身を割った本人 (\S+): (数えた|見送った).*累計 知らせた (\d+)・間隔の内 (\d+)・見えない割れ方で見送った (\d+)")
 WALL = re.compile(r"^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]")
-SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]")
+SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]|\[CC-ROLE\] 世界の始めに|\[CC-SOUND\] 世界の始めに")   # 監査 j L-j2: 世界の始めの証人の行 2 つ（監査 i L-i1・j L-j3）
 
 
 def read(p):
