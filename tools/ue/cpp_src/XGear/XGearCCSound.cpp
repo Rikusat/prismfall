@@ -850,7 +850,7 @@ namespace
 				if (S->DuckMix->SoundClassEffects.Num() > 0) { S->DuckMix->SoundClassEffects[0].VolumeAdjuster = FMath::Clamp(XGearCCSfxDuckNow(), 0.f, 1.f); }
 				UGameplayStatics::PushSoundMixModifier(W, S->DuckMix);
 				S->bDuckPushed = true;
-				++GDucks;
+				++GDucks; if (GXGearCCSoundLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f 大事な音（%s）でほか全部を下げた（窓の終わり %.2f）"), Now, T.Name, GDuckUntil); }   // 監査 j L-j3 の証人
 			}
 		}
 		if (GXGearCCSoundLog != 0)
@@ -931,6 +931,13 @@ void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 	for (int32 i = 0; i < NSnd; ++i) { GLoopCur[i] = 0.f; GLoopWant[i] = 0.f; }
 	GRecState = 0; GRecStopAt = -1.0;
 	GSndShotLastT = -99.0; GSndBurstN = 0; GSndBurstRole = -1; GSndBurstPawn = nullptr; GSndSurfLastT = -99.0;   // 音の第 2 段: 連射の数え（世界が変わると時計が戻る）
+	// 🔴 tune4 監査 j L-j3: 世界の時計は世界ごとに 0 から = 前の世界の時刻を持ち越さない（大事な音の下げの窓・近い奥の手〔同じ原因の被弾〕・放電の尾・音ごとの最後の時刻）。消す前の値 = 証人の行
+	if (GDuckUntil > -0.5 || GLastNearUlt > -98.0 || GTailStartT > -98.0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 世界の始めに前の世界の時刻を消した: 下げの窓の終わり %.1f・近い奥の手 %.1f・放電の尾 %.1f"), GDuckUntil, GLastNearUlt, GTailStartT);
+	}
+	GDuckUntil = -1.0; GLastNearUlt = -99.0; GTailStartT = -99.0;
+	for (int32 i = 0; i < NSnd; ++i) { GLastPlay[i] = -99.0; GLastOwn[i] = -99.0; }
 	ResetWorld();
 	ResetRole();   // 🔴 docs/78 §5z-26
 }
@@ -1496,7 +1503,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	TickAB(W, S);
 	if (GXGearCCSoundAB != 0) { GSndBurstN = 0; TickRole(W, Me, Dt, false); return; }
 	const double Now = W->GetTimeSeconds();
-	if (S->bDuckPushed && Now >= GDuckUntil && S->DuckMix) { UGameplayStatics::PopSoundMixModifier(W, S->DuckMix); S->bDuckPushed = false; }   // 大事な音の窓が終わった = 戻す（0.25 秒）
+	if (S->bDuckPushed && Now >= GDuckUntil && S->DuckMix) { UGameplayStatics::PopSoundMixModifier(W, S->DuckMix); S->bDuckPushed = false; if (GXGearCCSoundLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f 下げを戻した（窓の終わり %.2f）"), Now, GDuckUntil); } }   // 大事な音の窓が終わった = 戻す（0.25 秒）
 	for (int32 k = 0; k < GDelayedQ.Num();)
 	{
 		if (GDelayedQ[k].Due <= Now)

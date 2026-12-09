@@ -77,7 +77,7 @@ void XGearCCSound::ResetWorld()
 	for (bool& B : bGBridgeLanded) { B = false; }
 	for (int32 b = 0; b < 8; ++b) { GBridgeUpPrev[b] = -1.f; GCreakNext[b] = -1.0; }
 	GLamps.Reset(); GLampScanT = -99.0; GLampQ.Reset(); GRush.Reset(); GKnown.Reset(); GSpawns.Reset();
-	GMirageCool = -99.0; GLastNow = -1.0; bGFirst = true;
+	GMirageCool = -99.0; GLastNow = -1.0; bGFirst = true; GWorldLogT = -99.0;   // 監査 j L-j3: 30 秒の行の時刻も世界ごとに
 }
 
 void XGearCCSound::TickWorld(UWorld* W, AXGearCCPawn* Me, float Now)

@@ -803,10 +803,11 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		// 🔴 監査 i D-i1: F の透明は表の秒（Alt::MirageSec）で切れる。切れた刻みに右クリックを押したままなら右クリックの透明が続き、旗は 0 にならない（変わり目が無い）
 		//    → 透明の入りから F の秒 + 0.3 秒を過ぎても透明なら右クリックへ倒す（敵に聞こえる上限を小さい側へ。サーバーの口で F を長くしても先に倒れる）。
 		//    基準 = 旗の入り（切れと同じ道で届く = 早く倒れて、F の終わりに右クリックの音を一瞬出す事をしない）
-		if (bCloak && !bMe && Pr.CloakKind == 1 && Now - Pr.CloakT >= double(XGearCC::Alt::MirageSec) + 0.3)
+		const double MirS = (bCloak && !bMe && Pr.CloakKind == 1) ? FMath::Min(double(XGearCC::Alt::MirageSec), double(XGearCCCfg::AltP(TEXT("MirageSec"), XGearCC::Alt::MirageSec))) : 0.0;   // 監査 j L-j1: サーバーの数の口で F を短くした時も合わせる（手元の口では短くしかできない）
+		if (bCloak && !bMe && Pr.CloakKind == 1 && Now - Pr.CloakT >= MirS + 0.3)
 		{
 			Pr.CloakKind = 0; ++GCloakKindDrop;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 透明の見分け %s: F → 右クリック（透明の入りから %.2f 秒 = F の %.1f 秒 + 0.3 を過ぎても透明が続いた）"), Now, *P->GetName(), Now - Pr.CloakT, XGearCC::Alt::MirageSec);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 透明の見分け %s: F → 右クリック（透明の入りから %.2f 秒 = F の %.1f 秒 + 0.3 を過ぎても透明が続いた）"), Now, *P->GetName(), Now - Pr.CloakT, MirS);
 		}
 		Pr.bCloak = bCloak;
 		if (bCloak)
