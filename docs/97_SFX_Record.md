@@ -5,6 +5,8 @@
 
 ## 1. 今の状態（3 行）
 
+> 🔴 2026-12-09（tune3 の追記・docs/78 §5z-21〜23）: **環境音を一新した**（`xgear.CCSfxAmbV2 1` = 既定・前の環境音は鳴らさない = §8c）・**連続キルの声・撃破の声の響きの段・撃破の音の型**（`xgear.CCVoKillChain 1`・`xgear.CCVoKillEcho 2`・`xgear.CCKillTpl 1` = §8d）が既定に入った。報告 = `tools/look/beta/tune3/REPORT_tune3.md` §7。
+
 1. **既定 = 第 3 段**（`xgear.CCSfxSet 3`）= 64 音（版つき 84 本）を UE の `/Game/XGear/Audio/CC3` から鳴らす。名前の表 83 行のうち、残りの 19 音（芯のうち第 3 段で練らなかった音）は第 2 段の資産 `CC2` で鳴る（前の段へ落ちた数 0 = 8 分の試合）。
 2. 設計 = `data/audio/cc_sfx_specs3.json`（断片 `data/audio/specs3_parts/*.json` = 真実源）・書き出し = `assets/audio/cc/new3/`（WAV は git の外 = 設計から何度でも同じ物が出る）・突合の表 = `data/audio/cc_sfx_manifest3.json`。
 3. 配る版の pak（Shipping）に第 3 段 84 / 84・第 2 段 53・第 1 段 74 が入る（`tools/look/beta/sfx3/final/ship_pak_cc3.txt`）。聴き比べの口は残す・既定は切（`xgear.CCSoundAB 0`）。
@@ -104,6 +106,16 @@ UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull -
 | 名前 | 既定 | 前の形に戻す値 | 何のため |
 |---|---|---|---|
 | `xgear.CCSfxSet` | 3 | 2 / 1 / 0 | 版の切り替え（§4-5）|
+| `xgear.CCSfxAmbV2` | 1 | 0 | 🔴 環境音の一新（§8c）。0 = 前の環境音（4 つの空のループ・雲海の風・結晶の粒）|
+| `xgear.CCSfxAmbBedGain`・`xgear.CCSfxAmbPlaceGain` | 1・1 | — | 土台とコアの中 / 場所の音（縁・橋・結晶）の音量の倍率 |
+| `xgear.CCSfxAmbNightSec`・`xgear.CCSfxAmbCoreSec` | 6・0.75 | — | 夜の土台へ移す秒 / コアの出入りで切り替える秒 |
+| `xgear.CCSfxAmbCoreLpHz`・`xgear.CCSfxAmbCoreOutGain` | 2200・0.6 | 20000・1 | コアの中に居る間、外の音の高い音を削る周波数（場所の音はその 0.4 倍）/ 外の場所の音の倍率 |
+| `xgear.CCSfxAmbLog` | 0 | — | 1 = `[CC-AMB]` の状態の行を 2 秒ごと / 2 = + 床の格子を書き出す（図の元・書き出しは出荷の版に無い）|
+| `xgear.CCVoKillChain`・`xgear.CCVoKillChainSec` | 1・10 | 0 | 🔴 連続キルの声（§8d）/ 続きと数える秒 |
+| `xgear.CCVoKillEcho` | 2 | 0 | 撃破の声・金属音・祝福の響きの段 0〜3（0 = 前の残響）|
+| `xgear.CCVoKillLevel` | 0 | — | 1 = 連続キルの声の大きさを 1 キルの声にそろえる（× 0.80 / 0.74 / 0.58）|
+| `xgear.CCKillTpl`・`xgear.CCKillTplGapSec` | 1・0.8 | 0 | 🔴 撃破の音の型（0 秒 金属音 → 声 + 祝福）/ 金属音から声までの秒。0 = 前（撃破の音 + 声を同時に）|
+| `xgear.CCVoKillTest` | 0 | — | 試し: 1 = 型を 3.5 秒おきに 1 → 4 キル / 2 = 1 キルの型を響きの段 0 → 3（済むと 0 に戻る）|
 | `xgear.CCSoundAB` | 0 | — | 聴き比べ（§4-4）|
 | `xgear.CCSoundABAuto` | 0 | — | 1 = 鍵を待たずに全部（録音で数える CC のラン用）|
 | `xgear.CCSoundABAutoOff` | 1 | 0 | 部屋を移ると聴き比べを切る（Ric の無音の件）|
