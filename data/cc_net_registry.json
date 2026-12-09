@@ -312,7 +312,7 @@
    "name": "AXGearCCPawn::NetSkill",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "EN・奥の手・回数・再使用の明ける時刻・🔴 段 6: 使った回数 UseQ / UseE / UseF（uint8・8 ビットで回る・手元の音が変わり目を見る・14 の発動点 = XGearCCSkills.cpp。突進の Q と飛行は運動の状態で見る）。🔴 敵に配らない（N-10）・🔴 段 6 b: 状態の終わりのサーバーの時刻 StunUntil / SealUntil / BreakUntil（0 = 無い）と復帰の時刻 RespawnAt（−1 = 無い）= 書くのは XGearCCSkills.cpp の「4. 集めた効果を…」だけ・封印 / 麻痺 / 復帰は差が 0.08 秒を越えたとき・破甲は当たるたび。🔴 敵に配らない（N-10）・🔴 β P2（docs/94 U45・Ric 2026-11-23）: SeenBits（uint8・自分が相手に見られている = 1 印〔影分身を撃った・スキャン・ドローンも印を付ける〕/ 2 追尾ドローンが張り付いている）= 敵の器の印と張り付いたドローンから作る・変わり目だけ・書くのは同じ「4. 集めた効果を…」だけ。敵の器の中身（誰が・何秒）は配らない = 届くのは 2 ビットだけ。🔴 Ric 2026-11-24（§5t の判定 ④）: 既定 = 2 のビットだけを配る（xgear.CCSeenBits 2 = 追尾ドローンが張り付いた時だけ = 画面で見える物 = 漏れ 0）・1 のビット（印）は xgear.CCSeenBits 1 の時だけ・🔴 docs/78 §5t: AltOn（右クリックの技が効いている）/ AltLockUntil（ジャマーが攻撃を受けて透明になれない終わり）/ AltReady（サポートの道の再使用）/ UseAlt（使った回数）= 持ち主だけ（敵の EN・再使用は配らない = N-10）・🔴 docs/78 §5z-15（xgear.CCTune のビット 32・サポート）: ReadyQ = 加速パネルの再使用が明ける時刻 / Charges = 置いてあるチームのパネルの枚数 / UseQ = パネルを置いた・UseAlt = リペアビームを繋いだ（鍵の付け替え）。ビット 8（オペレーター）: UseF = 衛星攻撃を使った（対象 0 で退けた時は進まない）・🔴 docs/78 §5z-17（ビット 128）: サポートの ReadyQ = 運動の PanCdT から作る。変わり目だけ書く（差 0.08 秒超・明けている間は 0）= 毎フレーム変えない（監査 4 破-2）・🔴 tune4 の 2 つ目の追記（docs/78 §5z-26・Ric 2026-12-09 18:43〜19:28）: MisfireSeq（uint8・8 ビットで回る）= 敵のジャマーの分身を自分の弾で割った回数（撃った本人への音）。サーバーが PopDecoy の From（割った機体）に xgear.CCRoleMisfireCd 秒に 1 回まで数え（AXGearCCPawn::MisfireN = 複製しない）、XGearCCSkills.cpp の SeenBits の所で変わり目だけ写す。割れた分身は全員の画面から消える（撃破の列に出ない）= 「分身だった」は割れた時に誰にでも見える → この欄が足すのは「自分の弾が割った」だけ（N-10 の例外ではない）。SeenBits のビット 4 = 追尾ドローンに狙われていて xgear.CCDroneWarnM（25 m）の内（張り付く前・持ち主だけ・xgear.CCRoleDroneWarn 0 = 書かない）"
+   "note": "EN・奥の手・回数・再使用の明ける時刻・🔴 段 6: 使った回数 UseQ / UseE / UseF（uint8・8 ビットで回る・手元の音が変わり目を見る・14 の発動点 = XGearCCSkills.cpp。突進の Q と飛行は運動の状態で見る）。🔴 敵に配らない（N-10）・🔴 段 6 b: 状態の終わりのサーバーの時刻 StunUntil / SealUntil / BreakUntil（0 = 無い）と復帰の時刻 RespawnAt（−1 = 無い）= 書くのは XGearCCSkills.cpp の「4. 集めた効果を…」だけ・封印 / 麻痺 / 復帰は差が 0.08 秒を越えたとき・破甲は当たるたび。🔴 敵に配らない（N-10）・🔴 β P2（docs/94 U45・Ric 2026-11-23）: SeenBits（uint8・自分が相手に見られている = 1 印〔影分身を撃った・スキャン・ドローンも印を付ける〕/ 2 追尾ドローンが張り付いている）= 敵の器の印と張り付いたドローンから作る・変わり目だけ・書くのは同じ「4. 集めた効果を…」だけ。敵の器の中身（誰が・何秒）は配らない = 届くのは 2 ビットだけ。🔴 Ric 2026-11-24（§5t の判定 ④）: 既定 = 2 のビットだけを配る（xgear.CCSeenBits 2 = 追尾ドローンが張り付いた時だけ = 画面で見える物 = 漏れ 0）・1 のビット（印）は xgear.CCSeenBits 1 の時だけ・🔴 docs/78 §5t: AltOn（右クリックの技が効いている）/ AltLockUntil（ジャマーが攻撃を受けて透明になれない終わり）/ AltReady（サポートの道の再使用）/ UseAlt（使った回数）= 持ち主だけ（敵の EN・再使用は配らない = N-10）・🔴 docs/78 §5z-15（xgear.CCTune のビット 32・サポート）: ReadyQ = 加速パネルの再使用が明ける時刻 / Charges = 置いてあるチームのパネルの枚数 / UseQ = パネルを置いた・UseAlt = リペアビームを繋いだ（鍵の付け替え）。ビット 8（オペレーター）: UseF = 衛星攻撃を使った（対象 0 で退けた時は進まない）・🔴 docs/78 §5z-17（ビット 128）: サポートの ReadyQ = 運動の PanCdT から作る。変わり目だけ書く（差 0.08 秒超・明けている間は 0）= 毎フレーム変えない（監査 4 破-2）・🔴 tune4 の 2 つ目の追記（docs/78 §5z-26・Ric 2026-12-09 18:43〜19:28）: MisfireSeq（uint8・8 ビットで回る）= 敵のジャマーの分身を自分の弾で割った回数（撃った本人への音）。サーバーが割った機体に xgear.CCRoleMisfireCd 秒に 1 回まで数え（AXGearCCPawn::MisfireN = 複製しない）、XGearCCSkills.cpp の SeenBits の所で変わり目だけ写す。数えるのは XGearCCSkills.cpp の PopDecoy（割れ方は全部ここを通る）で、割った本人から分身へ見通しが在った時か、本人のチームの印が付いた分身だけ（網の監査 f D-1 = 爆風・ドローン・衛星攻撃で見えない所の分身を割った時は数えない）= 見ていれば元から読める事だけ → N-10 の例外ではない。SeenBits のビット 4 = 追尾ドローンに狙われていて xgear.CCDroneWarnM（25 m）の内（張り付く前・持ち主だけ・切るのは 27 m を越えた時 = 監査 f L-2・状態の札には出さない = 監査 f D-2・xgear.CCRoleDroneWarn 0 = 書かない）"
   },
   {
    "name": "AXGearCCGameState::Fields",
@@ -908,6 +908,13 @@
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "分身を割った数（MisfireN・MisfireNextT = サーバーだけ・複製しない → 持ち主だけの NetSkill.MisfireSeq へ写す）",
+   "pattern": "(\\+\\+|--)\\s*[\\w>.\\-]*\\bMisfire(N|NextT)\\b|(->|\\.)Misfire(N|NextT)\\s*(=[^=]|[-+*/|&^]=|\\+\\+|--)",
+   "allow_files": [
     "XGearCCSkills\\.cpp"
    ]
   }

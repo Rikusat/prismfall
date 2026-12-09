@@ -51,9 +51,9 @@ namespace
 	FAutoConsoleVariableRef CVarRoleCloakFoe(TEXT("xgear.CCRoleCloakFoe"), GXGearCCRoleCloakFoe,
 		TEXT("CC docs/78 §5z-26: 透明の間の音を敵にも小さく聞かせる（1 = 既定・Ric の文「相手には小さめ」= 見通しの内・xgear.CCRoleCloakFoeM の内・xgear.CCRoleCloakFoeDb）/ 0 = 自分と味方だけ"));
 	float GXGearCCRoleCloakFoeDb = -12.f;
-	FAutoConsoleVariableRef CVarRoleCloakFoeDb(TEXT("xgear.CCRoleCloakFoeDb"), GXGearCCRoleCloakFoeDb, TEXT("CC docs/78 §5z-26: 透明の間の音を敵が聞く時の差 dB（既定 −12）"));
+	FAutoConsoleVariableRef CVarRoleCloakFoeDb(TEXT("xgear.CCRoleCloakFoeDb"), GXGearCCRoleCloakFoeDb, TEXT("CC docs/78 §5z-26: 透明の間の音を敵が聞く時の差 dB（既定 −12・🔴 −12 より大きくできない = 網の監査 f D-3）"), ECVF_Cheat);
 	float GXGearCCRoleCloakFoeM = 15.f;
-	FAutoConsoleVariableRef CVarRoleCloakFoeM(TEXT("xgear.CCRoleCloakFoeM"), GXGearCCRoleCloakFoeM, TEXT("CC docs/78 §5z-26: 透明の間の音が敵に届く距離 m（既定 15・2 m の内は −12 dB のまま）"));
+	FAutoConsoleVariableRef CVarRoleCloakFoeM(TEXT("xgear.CCRoleCloakFoeM"), GXGearCCRoleCloakFoeM, TEXT("CC docs/78 §5z-26: 透明の間の音が敵に届く距離 m（既定 15・🔴 15 より長くできない = 網の監査 f D-3）"), ECVF_Cheat);
 	int32 GXGearCCDomeMuffle = 1;
 	FAutoConsoleVariableRef CVarDomeMuffle(TEXT("xgear.CCDomeMuffle"), GXGearCCDomeMuffle,
 		TEXT("CC docs/78 §5z-26: ドームの膜（自機がドームの中 = 外の音の高い所を削り、薄く揺らす）。1 = 味方と敵のドームで同じ（既定）/ 2 = 味方のドームだけ / 0 = 切る"));
@@ -197,6 +197,18 @@ namespace
 	TArray<FPend> GPend;
 
 	bool IsServerW(const UWorld* W) { return W && W->GetNetMode() == NM_DedicatedServer; }
+	int32 GFoeDroneBlocked = 0, GBit4Only = 0, GSpawnFrame = 0, GHeavyLogged = 0;
+	/** カメラから点へ、盤面の動かない物（WorldStatic）で塞がれていないか（網の監査 f L-1）*/
+	bool SeeFromCam(UWorld* W, const FVector& P, const AActor* Ign1, const AActor* Ign2)
+	{
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (!PC || !PC->PlayerCameraManager) { return true; }
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCRoleSee), false, Ign1);
+		if (Ign2) { Q.AddIgnoredActor(Ign2); }
+		return !W->LineTraceTestByObjectType(PC->PlayerCameraManager->GetCameraLocation(), P, Obj, Q);
+	}
 	int32 Cat(ER R) { return XGearCCSound::Category(GRT[int32(R)].Ref); }
 
 	void LoadRole(UXGearCCSfxSynth* S)
@@ -270,6 +282,7 @@ namespace
 		else { AC = UGameplayStatics::SpawnSound2D(W, Wv, Vol, 1.f, 0.f, nullptr, false, true); }
 		if (AC && bSp && !bOwn && (At || AttachTo)) { const float Hz = PosHz(Src); if (Hz > 0.f) { ApplyHz(AC, Hz); } }
 		++GOneN[int32(R)];
+		++GSpawnFrame;
 		if (XGearCCSound::LogOn())
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 一発 %s（%s）音量=%.3f 距離=%.1f %s"), W->GetTimeSeconds(), T.Label, T.Asset, Vol, DM, Why);
@@ -391,6 +404,7 @@ namespace
 				else { AC = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false); if (AC) { AC->Play(St); } }
 				F.AC = AC;
 				F.bSpawned = true;
+				++GSpawnFrame;
 				F.bBin = bBin;
 				++GLoopN[int32(F.R)];
 				if (XGearCCSound::LogOn()) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f ループ 始め %s（%s）%s"), W->GetTimeSeconds(), GRT[int32(F.R)].Label, GRT[int32(F.R)].Asset, bBin ? TEXT("向きの部品") : (F.bOwn ? TEXT("自機") : TEXT("位置"))); }
@@ -695,7 +709,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 			else if (bAlly) { Keep(K, ER::JaCloak, Pp, Root, DistK(Pp, Lp, GRT[int32(ER::JaCloak)].NearM, GRT[int32(ER::JaCloak)].FarM), false); }
 			else if (GXGearCCRoleCloakFoe != 0 && Me && XGearCCVfx::FoeSeen(W, P, Me->Team))
 			{
-				const float Kf = DistK(Pp, Lp, 2.f, FMath::Max(2.5f, GXGearCCRoleCloakFoeM)) * FMath::Pow(10.f, FMath::Min(0.f, GXGearCCRoleCloakFoeDb) / 20.f);
+				const float Kf = DistK(Pp, Lp, 2.f, FMath::Clamp(GXGearCCRoleCloakFoeM, 2.5f, 15.f)) * FMath::Pow(10.f, FMath::Min(-12.f, GXGearCCRoleCloakFoeDb) / 20.f);   // 🔴 網の監査 f D-3: 上限をコードで固定（15 m・−12 dB）
 				if (Kf > 0.001f) { Keep(K, ER::JaCloak, Pp, Root, Kf, false); ++GFoeCloakPlayed; }
 			}
 			else { ++GFoeCloakBlocked; }
@@ -761,6 +775,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		AXGearCCDrone* Dn = *It;
 		if (!IsValid(Dn) || !Dn->GetRootComponent()) { continue; }
 		const FVector Dp = Dn->GetActorLocation();
+		if (Me && int32(Dn->Team) != int32(Me->Team) && !SeeFromCam(W, Dp, Me, Dn)) { ++GFoeDroneBlocked; continue; }   // 🔴 網の監査 f L-1: 敵のドローン = カメラからの見通しの内だけ（狙われた本人の知らせ = SeenBits 4 は壁越しのまま）
 		Keep(KeyOf(ER::OpEFly, Dn->GetUniqueID()), ER::OpEFly, Dp, Dn->GetRootComponent(), DistK(Dp, Lp, GRT[int32(ER::OpEFly)].NearM, GRT[int32(ER::OpEFly)].FarM), false, true);
 		if (Dn->bAttached) { Keep(KeyOf(ER::OpELaser, Dn->GetUniqueID()), ER::OpELaser, Dp, Dn->GetRootComponent(), DistK(Dp, Lp, GRT[int32(ER::OpELaser)].NearM, GRT[int32(ER::OpELaser)].FarM), false); }
 	}
@@ -777,6 +792,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		const uint8 Mf = Me->NetSkill.MisfireSeq;
 		if (bGMfInit && Mf != GMfPrev && XGearCCCfg::RoleMisfire()) { PlayRole(W, S, Me, ER::JaMisfire, nullptr, MeRoot, 1.f, TEXT("分身を撃った")); }
 		GMfPrev = Mf; bGMfInit = true;
+		if ((Me->NetSkill.SeenBits & 4) != 0 && (Me->NetSkill.SeenBits & 3) == 0) { ++GBit4Only; }   // 網の監査 f D-2 の計器: 札に出ないビット 4 だけのフレーム
 		if ((Me->NetSkill.SeenBits & 4) != 0)
 		{
 			if (Now >= GWarnNext) { PlayRole(W, S, Me, ER::OpEWarn, nullptr, MeRoot, 1.f, TEXT("ドローンに狙われて近い")); GWarnNext = Now + FMath::Max(0.3f, GXGearCCRoleWarnSec); }
@@ -813,14 +829,16 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 
 	const double Ms = (FPlatformTime::Seconds() - T1) * 1000.0;   (void)T0;
 	GPerfSum += Ms; GPerfMax = FMath::Max(GPerfMax, Ms); ++GPerfN;
+	if (Ms > 0.5 && GHeavyLogged < 20) { ++GHeavyLogged; UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-PERF] t=%.3f 重い 1 フレーム %.3f ms ｜ このフレームに作った音の部品 %d・ループの枠 %d・向きの部品 %d"), Now, Ms, GSpawnFrame, GSlots.Num(), GFx.Num()); }
+	GSpawnFrame = 0;
 	if (Now - GLogT >= 30.0)
 	{
 		GLogT = Now;
 		int32 NSw = 0, NSi = 0, NOne = 0, NLoop = 0;
 		for (int32 i = 0; i < 256; ++i) { NSw += GSwpN[i]; NSi += GSilN[i]; }
 		for (int32 k = 0; k < NR; ++k) { NOne += GOneN[k]; NLoop += GLoopN[k]; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
-		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）・見通しの外の敵のドローン %d フレーム・札に出ないビット 4 だけ %d フレーム ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
+		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeDroneBlocked, GBit4Only, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
 	}
 }
 

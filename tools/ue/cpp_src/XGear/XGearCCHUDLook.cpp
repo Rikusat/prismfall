@@ -1833,7 +1833,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
 	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
-	if (!Me->bDead && ((Me->StatusBits & 15) != 0 || Me->NetSkill.SeenBits != 0))
+	// 🔴 網の監査 f D-2（tune4 の 2 つ目の追記）: 札はビット 1（印）・2（ドローンが張り付いた）だけ = 4（ドローンに狙われて近い・docs/78 §5z-26）は音だけ（札の文と中身が合わない・Ric の判定 ④ の外）
+	if (!Me->bDead && ((Me->StatusBits & 15) != 0 || (Me->NetSkill.SeenBits & 3) != 0))
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };
@@ -1842,7 +1843,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Me->StatusBits & 2) { Rows.Add({ FString(TEXT("減速・ビームか区画の内に居る間")), 1 }); }
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
-		if (Me->NetSkill.SeenBits != 0) { Rows.Add({ FString((Me->NetSkill.SeenBits & 2) ? TEXT("見られている・ドローン") : TEXT("見られている・位置が相手に")), 4 }); }
+		if ((Me->NetSkill.SeenBits & 3) != 0) { Rows.Add({ FString((Me->NetSkill.SeenBits & 2) ? TEXT("見られている・ドローン") : TEXT("見られている・位置が相手に")), 4 }); }
 		const FLinearColor SeenCol(1.0f, 0.66f, 0.90f);
 		auto KCol = [&](int32 Kd) { return Kd == 4 ? SeenCol : StatCol[Kd]; };
 		if (G4)
@@ -1854,7 +1855,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (Me->StatusBits & 2) { Its.Add({ 1, -1.f }); }
 			if (Me->StatusBits & 4) { Its.Add({ 2, Left(Me->NetSkill.SealUntil) }); }
 			if (Me->StatusBits & 8) { Its.Add({ 3, Left(Me->NetSkill.BreakUntil) }); }
-			if (Me->NetSkill.SeenBits != 0) { Its.Add({ 4, -1.f }); }
+			if ((Me->NetSkill.SeenBits & 3) != 0) { Its.Add({ 4, -1.f }); }
 			const float Ig = H * (G5 ? 0.030f : 0.034f), Sn = Sb * (G5 ? 1.15f : 1.35f), Gap = W * 0.010f, Pgh = H * (G5 ? 0.042f : 0.048f), Yg = H * (G5 ? 0.806f : 0.768f);   // 見え 5 = スキルの並びのすぐ上
 			TArray<float> Wg; TArray<FString> Ng; float Tg = 0.f;
 			for (const FIt& It : Its)

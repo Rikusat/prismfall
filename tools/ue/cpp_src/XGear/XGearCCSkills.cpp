@@ -660,6 +660,19 @@ void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
 	if (!Decoy || !Decoy->bIsDecoy || Decoy->IsActorBeingDestroyed()) { return; }
 	++DecoysPopped;
 	if (By) { MarkFor(Decoy->Team, By, Skill::CloneMarkSec); }   // 撃った敵に 3 秒の印（分身の側のチームに見える）
+	// 🔴 docs/78 §5z-26（tune4 の 2 つ目の追記）+ 網の監査 f D-1: 分身を割った本人への知らせ（持ち主だけの NetSkill.MisfireSeq へ写す）= 割った本人から分身へ見通しが在った時か、
+	//    本人のチームの印が付いた分身だけ（見ていれば元から読める事だけ = 爆風・ドローン・衛星攻撃で見えない所の分身を割っても知らせない）。割れ方は問わない（全部この関数を通る）
+	if (By && !By->bIsDecoy && XGearCCCfg::RoleMisfire())
+	{
+		const AXGearCCTeamState* Tb = TeamSt[FMath::Clamp(int32(By->Team), 0, 1)].Get();
+		const bool bLos = HasLos(GetWorld(), By, Decoy), bMark = Tb && Tb->IsMarked(Decoy, Now());
+		static int32 NMfCount = 0, NMfCd = 0, NMfSkip = 0;
+		if (!bLos && !bMark) { ++NMfSkip; }
+		else if (Now() < By->MisfireNextT) { ++NMfCd; }
+		else { ++By->MisfireN; By->MisfireNextT = Now() + XGearCCCfg::RoleMisfireCd(); ++NMfCount; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-NET] t=%.2f 分身を割った本人 %s: %s（見通し %d・印 %d）｜ 累計 知らせた %d・間隔の内 %d・見えない割れ方で見送った %d"), MatchT(), *By->GetName(),
+		       (!bLos && !bMark) ? TEXT("見送った") : TEXT("数えた"), bLos ? 1 : 0, bMark ? 1 : 0, NMfCount, NMfCd, NMfSkip);
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が割れた（%s の分身 ← %s）"), MatchT(), Decoy->DecoyOf.IsValid() ? *Decoy->DecoyOf->GetName() : TEXT("?"), By ? *By->GetName() : TEXT("—"));
 	Decoy->Destroy();
 	LogDecoyRepSend(TEXT("分身が割れた"));
@@ -2418,7 +2431,7 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (!P->bDead && !P->bIsDecoy && XGearCCSeenBitsOn())   // 監査 β P2: 配る側で止める口（xgear.CCSeenBits 0 = 配らない = 戻す）
 			{
 				if (XGearCCSeenMarkOn()) { if (const AXGearCCTeamState* Tf = TeamSt[FMath::Clamp(1 - P->Team, 0, 1)].Get()) { if (Tf->IsMarked(P, Now())) { Seen |= 1; } } }   // 既定 2 = 印は配らない
-				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } else if (Dn && !Dn->bAttached && Dn->Target.Get() == P && XGearCCCfg::RoleDroneWarn() && FVector::DistSquared(Dn->GetActorLocation(), P->GetActorLocation()) < FMath::Square(XGearCCCfg::DroneWarnM() * 100.f)) { Seen |= 4; } }   /* 🔴 docs/78 §5z-26: 4 = ドローンに狙われて近い（持ち主だけ）*/
+				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { const AXGearCCDrone* Dn = Dw.Get(); if (Dn && Dn->bAttached && Dn->Target.Get() == P) { Seen |= 2; } else if (Dn && !Dn->bAttached && Dn->Target.Get() == P && XGearCCCfg::RoleDroneWarn() && FVector::DistSquared(Dn->GetActorLocation(), P->GetActorLocation()) < FMath::Square((XGearCCCfg::DroneWarnM() + (((P->NetSkill.SeenBits & 4) != 0) ? 2.f : 0.f)) * 100.f)) { Seen |= 4; } }   /* 🔴 docs/78 §5z-26: 4 = ドローンに狙われて近い（持ち主だけ・入 25 m 未満 / 切 27 m 越え = 監査 f L-2）*/
 			}
 			if (P->NetSkill.SeenBits != Seen) { P->NetSkill.SeenBits = Seen; }
 			if (P->NetSkill.MisfireSeq != P->MisfireN) { P->NetSkill.MisfireSeq = P->MisfireN; }   // 🔴 docs/78 §5z-26: 分身を割った本人への知らせ（持ち主だけ・変わり目だけ）
