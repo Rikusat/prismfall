@@ -12,6 +12,7 @@
 import hashlib
 import json
 import os
+import wave
 import unreal
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
@@ -20,6 +21,28 @@ MAN = os.path.join(REPO, "data", "audio", "cc_voice_manifest.json")
 DST = "/Game/XGear/Audio/Voice"
 TAG = "XGearSrcSha"
 VER = "v1"
+# 🔴 tune4 の 2 つ目の追記（docs/78 §5z-26）: 表の mono = L（左の ch だけ）/ M（左右を足して 2 で割る）の行 = 作業の場所で 1 本を作り、<名前>_L / <名前>_M として取り込む（原本は触らない = 環境音の content 32 と同じ作り）
+TMP = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_intermediate_dir()), "XGearVoice")
+
+def to_mono(src, dst, how):
+    """ステレオの WAV を 1 本の WAV に（16 bit・L = 左の標本をそのまま / M = (L + R) / 2 を丸める）。"""
+    w = wave.open(src, "rb")
+    ch, sw, sr, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+    raw = w.readframes(n)
+    w.close()
+    if ch != 2 or sw != 2:
+        raise RuntimeError("[VOICE-IMPORT] 🔴 1 本にできない（%d ch・%d bit）: %s" % (ch, sw * 8, src))
+    mv = memoryview(raw).cast("h")
+    if how == "L":
+        out = mv[0::2].tobytes()
+    else:
+        import array
+        a = array.array("h", mv[0::2]); b = array.array("h", mv[1::2])
+        out = array.array("h", (int(round((x + y) / 2.0)) for x, y in zip(a, b))).tobytes()
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    o = wave.open(dst, "wb")
+    o.setnchannels(1); o.setsampwidth(2); o.setframerate(sr); o.writeframes(out)
+    o.close()
 
 eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -54,7 +77,8 @@ for r in rows:
     if got != sha:
         bad.append(name + ": WAV の中身が表と違う（置き直した = 受け入れをやり直す: xgear_voice_check.py --write）")
         continue
-    items.append((name, wav, sha))
+    mono = r.get("mono") or ""
+    items.append((name + ("_" + mono if mono in ("L", "M") else ""), wav, sha + mono))
 if bad:
     raise RuntimeError("[VOICE-IMPORT] 🔴 表と WAV が合わない %d 件 = 止める: %s" % (len(bad), bad))
 
@@ -71,8 +95,12 @@ for aname, wav, sha in items:
         n_re += 1
     else:
         n_new += 1
+    src = wav
+    if aname.endswith("_L") or aname.endswith("_M"):
+        src = os.path.join(TMP, aname + ".wav")
+        to_mono(wav, src, aname[-1])
     t = unreal.AssetImportTask()
-    t.filename = wav
+    t.filename = src
     t.destination_path = DST
     t.destination_name = aname
     t.automated = True
@@ -84,6 +112,8 @@ for aname, wav, sha in items:
         raise RuntimeError(f"[VOICE-IMPORT] 🔴 取り込めない: {aname}（{a}）")
     a.set_editor_property("sound_asset_compression_type", unreal.SoundAssetCompressionType.PCM)
     a.set_editor_property("loading_behavior", unreal.SoundWaveLoadingBehavior.FORCE_INLINE)
+    if "_loop_" in aname:
+        a.set_editor_property("looping", True)   # 🔴 tune4 の 2 つ目の追記: 名前に _loop_ = 輪で作った物（ループで鳴らす）
     eal.set_metadata_tag(a, TAG, mark)
     eal.save_loaded_asset(a)
 
@@ -102,6 +132,10 @@ for aname, _, _ in items:
     a = eal.load_asset(f"{DST}/{aname}")
     if not a or not isinstance(a, unreal.SoundWave):
         miss.append(aname)
+    elif "_loop_" in aname and not bool(a.get_editor_property("looping")):
+        miss.append(aname + "（ループでない）")
+    elif (aname.endswith("_L") or aname.endswith("_M")) and int(a.get_editor_property("num_channels")) != 1:
+        miss.append(aname + "（1 本でない）")
     elif a.get_editor_property("sound_asset_compression_type") != unreal.SoundAssetCompressionType.PCM:
         miss.append(aname + "（PCM でない）")
 if miss:

@@ -52,7 +52,44 @@ WANT = [("XGEAR_kill_FrameDown_v2_TB_R1", 0, "撃破のボイス: 朝と昼（�
         ("XGEAR_sfx_countdown_tick_B1_3", 0, "試合の合図: 秒読みの音（声と同時・× 0.550）", "cue", "cue_tick", (400, 700), (-9, -3)),
         ("XGEAR_sfx_countdown_go_S0_4", 0, "試合の合図: 0 の合図（× 0.700）", "cue", "cue_go", (900, 1100), (-9, -3)),
         ("XGEAR_vo_match_start_CombatEngaged_Brian_CB1", 0, "試合の合図: 試合開始の声（男性・0 の合図の 0.7 秒後）", "cue", "cue_start", (1000, 1500), (-9, -3)),
-        ("XGEAR_sfx_match_end_X2_3", 0, "試合の合図: 終了の音（決着の 1 打の替わり・3 秒・× 1.261）", "cue", "cue_end", (2900, 3100), (-9, -3))]
+        ("XGEAR_sfx_match_end_X2_3", 0, "試合の合図: 終了の音（決着の 1 打の替わり・3 秒・× 1.261）", "cue", "cue_end", (2900, 3100), (-9, -3)),
+        # 🔴 Ric 2026-12-09 18:43〜19:28（docs/78 §5z-26）: ロール別の銃声とスキルの音（ElevenLabs Sound Effects v3・Ric の有料プラン・48 kHz / 16 bit / ステレオ・頭 −6 dBFS・32 本）。
+        #    取り込みは 1 本にした物だけ（MONO の表 = L 左だけ / M 左右を足す）= 資産の名前 <名前>_L / <名前>_M
+        ("XGEAR_sfx_assault_fire_1", 0, "アサルト: 射撃（1 発ごとに音程 ±2%・音量 ±1 dB の揺らぎ）", "role", "role_assault_fire", None, (-9, -3)),
+        ("XGEAR_sfx_assault_Q_turbo_ignite_3", 0, "アサルト: Q 発動の瞬間", "role", "role_assault_q_ignite", None, (-9, -3)),
+        ("XGEAR_sfx_assault_Q_ground_friction_loop_3", 0, "アサルト: Q の間に地面を進んでいる時（ループ・小さめ −6 dB）", "role", "role_assault_q_friction", None, (-9, -3)),
+        ("XGEAR_sfx_assault_E_charge_2", 0, "アサルト: E 発動の瞬間", "role", "role_assault_e_charge", None, (-9, -3)),
+        ("XGEAR_sfx_assault_E_burn_loop_1", 0, "アサルト: E の間（ループ）", "role", "role_assault_e_burn", None, (-9, -3)),
+        ("XGEAR_sfx_assault_F_roar_glass_4", 0, "アサルト: F", "role", "role_assault_f_roar", None, (-9, -3)),
+        ("XGEAR_sfx_support_fire_4", 0, "サポート: 射撃（アサルトより軽く・遅い）", "role", "role_support_fire", None, (-9, -3)),
+        ("XGEAR_sfx_support_Q_panel_set_3", 0, "サポート: Q パネルを置く時（前の speedpad_deploy_1 の替わり）", "role", "role_support_q_set", None, (-9, -3)),
+        ("XGEAR_sfx_support_Q_panel_boost_2", 0, "サポート: Q 踏んで加速した時（前の speedpad_boost_2 の替わり）", "role", "role_support_q_boost", None, (-9, -3)),
+        ("XGEAR_sfx_support_E_static_loop_1", 0, "サポート: E 麻痺のビームを当てている間（ループ）", "role", "role_support_e_static", None, (-9, -3)),
+        ("XGEAR_sfx_support_E_target_short_3", 0, "サポート: E 当てられた相手の位置から", "role", "role_support_e_target", None, (-9, -3)),
+        ("XGEAR_sfx_support_F_field_open_4", 0, "サポート: F 回復フィールドを開いた時", "role", "role_support_f_open", None, (-9, -3)),
+        ("XGEAR_sfx_support_F_field_calm_loop_2", 0, "サポート: F 中に居る機体だけに居る間（ループ）", "role", "role_support_f_calm", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_fire_1", 0, "ジャマー: 射撃（軽め・遅め）", "role", "role_jammer_fire", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_Q_error_1", 0, "ジャマー: Q", "role", "role_jammer_q", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_E_robot_boot_3", 0, "ジャマー: E 分身", "role", "role_jammer_e", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_F_robots_boot_3", 0, "ジャマー: F", "role", "role_jammer_f", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_cloak_loop_2", 0, "ジャマー: 透明の間（透明の機体の位置から・相手には小さめ・ループ）", "role", "role_jammer_cloak", None, (-9, -3)),
+        ("XGEAR_sfx_jammer_clone_misfire_enemy_boot4_x2", 0, "ジャマー: 敵が分身を撃った時（撃った敵の本人だけ）", "role", "role_jammer_misfire", None, (-9, -3)),
+        ("XGEAR_sfx_operator_fire_mortar_2", 0, "オペレーター: 射撃（迫撃砲のポン）", "role", "role_operator_fire", None, (-9, -3)),
+        ("XGEAR_sfx_operator_Q_scan_ping_1", 0, "オペレーター: Q スキャンを始めた時", "role", "role_operator_q_scan", None, (-9, -3)),
+        ("XGEAR_sfx_operator_Q_target_found_ping_2", 0, "オペレーター: Q 敵を特定した時", "role", "role_operator_q_found", None, (-9, -3)),
+        ("XGEAR_sfx_operator_E_drone_deploy_4", 0, "オペレーター: E ドローンを出す時", "role", "role_operator_e_deploy", None, (-9, -3)),
+        ("XGEAR_sfx_operator_E_drone_fly_loop_1", 0, "オペレーター: E 飛んでいる間（ドローンの位置・向きで位相・ループ）", "role", "role_operator_e_fly", None, (-9, -3)),
+        ("XGEAR_sfx_operator_E_drone_laser_loop_1", 0, "オペレーター: E 敵に当てている間（ループ）", "role", "role_operator_e_laser", None, (-9, -3)),
+        ("XGEAR_sfx_operator_E_drone_warn_enemy_2", 0, "オペレーター: E 狙われた敵の本人だけ・ドローンが近づいた時", "role", "role_operator_e_warn", None, (-9, -3)),
+        ("XGEAR_sfx_defender_Q_rockwall_4", 0, "ディフェンダー: Q 壁が迫る間（壁の位置）", "role", "role_defender_q", None, (-9, -3)),
+        ("XGEAR_sfx_defender_E_dome_deploy_1", 0, "ディフェンダー: E ドームを張った時", "role", "role_defender_e_deploy", None, (-9, -3)),
+        ("XGEAR_sfx_defender_E_dome_hum_loop_3", 0, "ディフェンダー: E 張っている間（ドームの位置・ループ）", "role", "role_defender_e_hum", None, (-9, -3)),
+        ("XGEAR_sfx_defender_E_dome_enter_4", 0, "ディフェンダー: E 機体がドームに入った瞬間（その機体の本人）", "role", "role_defender_e_enter", None, (-9, -3)),
+        ("XGEAR_sfx_defender_F_ground_slam_4", 0, "ディフェンダー: F", "role", "role_defender_f_slam", None, (-9, -3)),
+        ("XGEAR_sfx_defender_F_heavy_damage_2", 0, "ディフェンダー: F を受けた機体の位置から", "role", "role_defender_f_hit", None, (-9, -3))]
+
+# 🔴 2 ch の原本を 1 本にして取り込む物（L = 左の ch だけ / M = 左右を足して 2 で割る）。足すと 1 dB より痩せる物は L（環境音と同じ確かめ）
+MONO = {"XGEAR_sfx_assault_fire_1": "M", "XGEAR_sfx_assault_Q_turbo_ignite_3": "M", "XGEAR_sfx_assault_Q_ground_friction_loop_3": "L", "XGEAR_sfx_assault_E_charge_2": "M", "XGEAR_sfx_assault_E_burn_loop_1": "M", "XGEAR_sfx_assault_F_roar_glass_4": "M", "XGEAR_sfx_support_fire_4": "M", "XGEAR_sfx_support_Q_panel_set_3": "L", "XGEAR_sfx_support_Q_panel_boost_2": "M", "XGEAR_sfx_support_E_static_loop_1": "M", "XGEAR_sfx_support_E_target_short_3": "M", "XGEAR_sfx_support_F_field_open_4": "M", "XGEAR_sfx_support_F_field_calm_loop_2": "M", "XGEAR_sfx_jammer_fire_1": "M", "XGEAR_sfx_jammer_Q_error_1": "M", "XGEAR_sfx_jammer_E_robot_boot_3": "L", "XGEAR_sfx_jammer_F_robots_boot_3": "M", "XGEAR_sfx_jammer_cloak_loop_2": "M", "XGEAR_sfx_jammer_clone_misfire_enemy_boot4_x2": "L", "XGEAR_sfx_operator_fire_mortar_2": "M", "XGEAR_sfx_operator_Q_scan_ping_1": "M", "XGEAR_sfx_operator_Q_target_found_ping_2": "M", "XGEAR_sfx_operator_E_drone_deploy_4": "M", "XGEAR_sfx_operator_E_drone_fly_loop_1": "L", "XGEAR_sfx_operator_E_drone_laser_loop_1": "L", "XGEAR_sfx_operator_E_drone_warn_enemy_2": "M", "XGEAR_sfx_defender_Q_rockwall_4": "M", "XGEAR_sfx_defender_E_dome_deploy_1": "M", "XGEAR_sfx_defender_E_dome_hum_loop_3": "M", "XGEAR_sfx_defender_E_dome_enter_4": "M", "XGEAR_sfx_defender_F_ground_slam_4": "M", "XGEAR_sfx_defender_F_heavy_damage_2": "M"}
 
 def db(x):
     return 20.0 * math.log10(x) if x > 0 else -120.0
@@ -92,7 +129,7 @@ def main():
             print("🔴 無い: assets/audio/cc/voice/%s.wav（%s）" % (name, when)); rows.append({"name": name, "slot": slot, "when": when, "kind": kind, "key": key, "file": name + ".wav", "sha256": None}); continue
         m = measure(p)
         sha = hashlib.sha256(open(p, "rb").read()).hexdigest()
-        ok_fmt = m["sr"] == 48000 and m["bits"] == 16 and m["ch"] == 1
+        ok_fmt = m["sr"] == 48000 and m["bits"] == 16 and (m["ch"] == 1 or (m["ch"] == 2 and name in MONO))   # 2 ch = 取り込みで 1 本にする物だけ
         ok_len = (wlen is None) or (wlen[0] <= m["ms"] <= wlen[1])
         ok_pk = wpk[0] <= m.get("peak_db", 0) <= wpk[1]
         ok_edge = m.get("first_db", 0) <= -50 and m.get("last_db", 0) <= -50
@@ -100,7 +137,7 @@ def main():
             "✅" if (ok_fmt and ok_len and ok_pk and ok_edge) else "⚠", name, m["sr"], m["bits"], m["ch"], "✅" if ok_fmt else "🔴", m["ms"], ("✅" if wlen else "") if ok_len else "⚠（線 %d〜%d ms の外）" % wlen,
             m.get("peak_db", 0), "✅" if ok_pk else "⚠（線 %d〜%d dBFS の外）" % wpk, m.get("rms_db", 0), m.get("lead_silence_ms", 0), m.get("tail_silence_ms", 0),
             m.get("first_db", 0), m.get("last_db", 0), "✅" if ok_edge else "⚠（0 から始まらない / 終わらない = プチの元）", m.get("dc", 0), m.get("max_jump", 0), m.get("max_jump_ms", 0), os.path.getsize(p)))
-        rows.append(dict({"name": name, "slot": slot, "when": when, "kind": kind, "key": key, "file": name + ".wav", "sha256": sha, "bytes": os.path.getsize(p)}, **m))
+        rows.append(dict({"name": name, "slot": slot, "when": when, "kind": kind, "key": key, "file": name + ".wav", "sha256": sha, "bytes": os.path.getsize(p), "mono": MONO.get(name, "")}, **m))
     if "--mix" in sys.argv:
         kp = sys.argv[sys.argv.index("--mix") + 1]
         _, _, ksr, _, k = read(kp)
