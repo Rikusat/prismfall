@@ -121,3 +121,11 @@
 - 🔴 **HUD・音・見えに新しい部品を足したら、導線のゲートを先に 1 回**（世界を 4 つ渡る = 静的な印の作りが落ちる。環境音の部品が 2 つ目の世界で空の配列を引いて落ちた = CC の 1 世界のランでは見つからなかった）。
 - 見えを触った時: 撮る口 `xgear.CCShotPair 11`（ドーム）・`12`（加速パネル）+ `xgear.CCShotEvery <秒>`・場面 `xgear.CCRuleTest 55`〜`60`・重さ `xgear.CCFxABFrames 200` → `tools/look/beta/tune3/t3_weigh.py`・その材だけ建て直す `XG_X2_ONLY=1 XG_X2_MATS=<名前,…>`（content 30）。
 - 🔴 `run_ready.sh` の「🔴=」は、この shell の grep が 4 バイトの字に当たらず、いつも 0 と出ていた = バイトで数える形に直した（EVO の登録簿の知らせ = 前から在る 8 行は数えない = 0 でない時は読む）。
+
+🔴 2026-12-10（tune4 + 追記 3 つ・docs/78 §5z-24〜27 予定・報告 `tools/look/beta/tune4/REPORT_tune4.md` §12）:
+- 既定 = tune3 と同じ（`xgear.CCTune 255`・`xgear.CCTuneB 15`）+ `xgear.CCVoKillTeam 1`（撃破のアナウンスをチームで共有）・`xgear.CCMatchCue 1`（試合の合図）・`xgear.CCRoleSfx 1`（ロール別と右クリックの音）。同じ種は tune3 の 8 組（`z_det_g`・`j`・`l`・`m`・`n`・`o`・`p`・`q`）のまま = tune4 は試合を変えない。🔴 C-381: UE の型（USTRUCT・UCLASS・UENUM・UFUNCTION）を 1 つ足すと同じ種がずれる = 網の器は平たい UPROPERTY で（docs/59 C-381）。
+- 最後のビルド t4_3d（コード ae5819c1）: 入口 16 / 16 + 陰性対照 2・導線 43 / 43・形 A 3 / 3・チームの撃破 15 / 15・同じ種 8 本 ✅・出荷のコンパイル 成功（注意 23 行 = 全部 tune4 より前の行）・盤面 B 12 / 12（最小 87.0 fps）・盤面 A 14 / 14（最小 131.0 fps）・網の道具 ✅（陰性対照 42 / 42）。
+- **入口のゲート（tune4 段 2）**: `bash tools/look/beta/board/gate_p3a.sh entry <札>` = 世界を 5 回読む（タイトル → 確認部屋 → タイトル → 設定 → 試合 1 → リザルト → タイトル → 試合 2 → リザルト → タイトル）→ `tools/net/xgear_entry_check.py`（16 行 + 陰性対照 2）。
+- **チームの撃破（形 A）**: `bash tools/look/beta/board/gate_p3a.sh teamkill <札>` → `tools/net/xgear_teamkill_check.py`（15 行・前の形 `--old`・知らせの順 `--lag-rig=+` / `-`）。
+- **ロール別・右クリックの音を触った時に足す**: 台本 `py -3 -I -X utf8 tools/audio/xgear_role_script.py <台本> --roles <役 0〜4> [--foe]` → 録音 `bash tools/look/beta/tune4/scripts/role_rec.sh <札> <台本> <秒>`（写し = `C:/xgear_tools/tune4/role_rec.sh`）→ `py -3 -I -X utf8 tools/audio/xgear_role_rec.py C:/xgear_tools/tune4/role_<札>`（口 0 → 2 → 1 を同じランの中で・口 2 の区間が録音で完全に 0・口 1 に前の当て先の音 0）/ 形 A = `py -3 -X utf8 tools/net/xgear_role_net_check.py <形 A のラン> --build-after "<ビルドの時刻>" --want misfire|warn`（④ = サーバーの音の側の行 0）。
+- 🔴 **世界をまたぐ音の静的な値を触った時に足す**: 同じ地図を `open` で開き直す台本（`tools/look/beta/tune4/scripts/role_Li1.txt`・`role_Lj3.txt`）をログだけの `bash tools/look/beta/tune4/scripts/role_log.sh <札> <台本> <秒> "xgear.CCPreSec 60"` で回し、世界 2 の音の行と証人の行 `世界の始めに前の世界の時刻を消した` を見る（CC の音の確かめは 1 プロセス 1 世界 = 世界の時刻の残りが出ない・入口のゲートは音を見ない）。
