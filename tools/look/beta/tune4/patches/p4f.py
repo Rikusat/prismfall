@@ -27,7 +27,7 @@ n = "XGearCCRules.cpp"
 s = tp.load(n)
 # ② Begin の戻し
 s = tp.del_line(s, "for (int32 t = 0; t < 2; ++t) { TeamKillN[t] = 0; TeamKillLastT[t] = -1.e9f; TeamKillMaxN[t] = 0;")
-s = tp.del_line(s, "\tRigKill2Step = 0;\n\tSetFrozenAll(true);".split("\n")[0].strip() if False else "RigKill2Step = 0;")
+s = tp.del_line(s, "RigKill2Step = 0;")   # Begin の 1 行（Rules.cpp に 1 つだけ = tp が確かめる）。当てた時の文は同じ意味の回りくどい形だった（2026-12-09 に読みやすく直した）
 # ③ Tick から抜いて RigCapTick の頭へ
 s = tp.del_line(s, "RigKill2Tick();    // tune4: 試しの口（出荷の版では何もしない）")
 s = tp.rep(s, "void UXGearCCRules::RigCapTick(float Dt)\n{\n#if !UE_BUILD_SHIPPING\n",
