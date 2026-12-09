@@ -87,7 +87,7 @@ def main():
                   "%.1f xgear.CCNetAutoFire 1" % (t + 18.4), "%.1f xgear.CCNetAutoFire 0" % (t + 21.4),   # いちばん近い敵（= 分身もある）を撃つ = 分身を割った本人の音
                   "%.1f xgear.CCVfxDo %s" % (t + 22.3, ME), "%.1f xgear.CCVfxDo foe:6:0" % (t + 22.5), "%.1f xgear.CCVfxDo foeskill:f:4:0.3" % (t + 22.7),   # 🔴 右クリックの追記: 敵のミラージュの透明（6 m）= F の透明の音（敵には小さく）
                   "%.1f xgear.CCVfxDo %s" % (t + 26.0, ME), "%.1f xgear.CCVfxDo foe:9:0" % (t + 26.1), "%.1f xgear.CCVfxDo foeskill:alt:1:3.0" % (t + 26.2),   # 敵のバリア
-                  "%.1f xgear.CCFeelRigFire 1" % (t + 26.6), "%.1f xgear.CCFeelRigFire 0" % (t + 28.0)]   # 自機の弾が敵のバリアに止められる = バリアが弾を止めた音（撃つ側）
+                  "%.1f xgear.CCNetAutoFire 1" % (t + 26.6), "%.1f xgear.CCNetAutoFire 0" % (t + 28.4)]   # 自機の弾が敵のバリアに止められる = バリアが弾を止めた音（撃つ側・いちばん近い敵を狙う口 = カメラの中心の口は相手に当たらなかった）
             t += BLOCK
     if a.gate:
         # 🔴 網の監査 g の N-13 の陰性対照: 撮るリグの popdecoy = 一番近い敵の分身を自機の名義で割る（規則の道 = PopDecoy の見通しの門）。
