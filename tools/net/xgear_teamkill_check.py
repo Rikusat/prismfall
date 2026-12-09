@@ -12,6 +12,7 @@
     --old    = 前の形（サーバーに xgear.CCVoKillTeam 0）のラン: 手元の印 0・チームの型 0・前の道（連続キルの行）で鳴っている事
     --all    = 陰性対照のラン（サーバーに xgear.CCTeamStateAll 1 = 器を全員に配る）: 敵の器が読めた（計器が働く）+ それでも敵のチームの撃破は鳴らない
     --no-own = 自分の撃破の証人を求めない（リグなしの短いラン）
+    --lag-rig = 差の計器の陽性対照のラン（リグ xgear.CCRigKill2Lag ±0.2 = 撃破の知らせとチームの知らせを別のコマに届ける）: 差の線と 音 ↔ 印 の行は見ない
 """
 import io
 import os
@@ -46,7 +47,7 @@ def main():
         print(__doc__)
         return 2
     d = a[0]
-    old, alln, noown = "--old" in a, "--all" in a, "--no-own" in a
+    old, alln, noown, lagrig = "--old" in a, "--all" in a, "--no-own" in a, "--lag-rig" in a
     sv, cl = rd(os.path.join(d, "server.log")), rd(os.path.join(d, "client.log"))
     R = []
     R.append((len(sv) > 100 and len(cl) > 100, "サーバーと手元のログが在る", "%d 行・%d 行" % (len(sv), len(cl))))
@@ -79,14 +80,17 @@ def main():
             R.append((stale == 0, "HUD が止まっていた間に飲んだ知らせ 0", "%d" % stale))
             if not noown:
                 R.append((nown >= 1 and sum(own) >= 1, "証人: 自分の撃破で鳴らした型 ≥ 1・差を測れた回数 ≥ 1", "型 %d・測れた %d 回" % (sum(own), nown)))
-                R.append((abs(avg) <= 20 and max(abs(lo), abs(hi)) <= 50, "撃破の知らせ → チームの知らせの差: 平均 ≤ 20 ms・最大 ≤ 50 ms（先に書いた線）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
+                if lagrig:
+                    R.append((120 <= max(abs(lo), abs(hi)) <= 350, "計器の陽性対照（リグ xgear.CCRigKill2Lag ±0.2）: 差の計器が 120〜350 ms を読んだ（0 しか読めない計器でない）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
+                else:
+                    R.append((abs(avg) <= 20 and max(abs(lo), abs(hi)) <= 50, "撃破の知らせ → チームの知らせの差: 平均 ≤ 20 ms・最大 ≤ 50 ms（先に書いた線）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1", "%d 回" % dead))
                 R.append((inally >= 1, "証人: 味方名義のまとまった知らせに自分の撃破が入っていた ≥ 1（リグの段 4）", "%d 回" % inally))
         sy = last(cl, RE_SYNC)
-        if sy and not old and not noown:
+        if sy and not old and not noown and not lagrig:
             y = [int(x) for x in sy.groups()]
             R.append((y[0] >= 1 and y[3] == 0, "音 ↔ 印（kill）: ±1 コマの内が全部（±2 コマ以上 0）", "音 %d 回・同じコマ %d・±1 コマ %d・±2 コマ以上 %d（最大 %d）・相手なし %d" % tuple(y)))
-        elif not old and not noown:
+        elif not old and not noown and not lagrig:
             R.append((False, "音 ↔ 印（kill）の行", "無い"))
     hp = [int(m.group(1)) for m in (RE_HPV.search(l) for l in cl) if m]
     if alln:

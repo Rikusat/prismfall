@@ -210,6 +210,7 @@ private:
 	int32 TeamKillHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };   // 計器: 段ごとの回数（1・2・3・4 以上）
 	int32 TeamKillMaxN[2] = { 0, 0 };
 	int32 RigKill2Step = 0;
+	float RigLateAt = -1.f; bool bRigLateIsKill = false; TWeakObjectPtr<AXGearCCPawn> RigLateTgt, RigLateBy;   // 試しの口 xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
 	void RigKill2Tick();   // 試しの口 xgear.CCRigKill2
 	void TeamKillCall(AXGearCCPawn* From);
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;

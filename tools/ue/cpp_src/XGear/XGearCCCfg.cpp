@@ -650,6 +650,9 @@ bool RigPanelNoUndo() { return GXGearCCRigPanelNoUndo != 0; }
 static float GXGearCCRigKill2 = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigKill2(TEXT("xgear.CCRigKill2"), GXGearCCRigKill2, TEXT("CC test rig (tune4): from match second N: the human pawn kills the 2 nearest enemies in the same tick (calls the rules' Kill directly + sends the hit notice like the main gun), +1.5 s 1 more, +3 s an enemy kills the human, +4 s an ally bot kills 1, +9.5 s human then ally bot kill 1 each in the same tick. Not in shipping builds."), ECVF_Cheat);
 float RigKill2Sec() { return GXGearCCRigKill2; }
+static float GXGearCCRigKill2Lag = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRigKill2Lag(TEXT("xgear.CCRigKill2Lag"), GXGearCCRigKill2Lag, TEXT("CC test rig (tune4, with xgear.CCRigKill2): in rig step 1, +N = send the kill notice N seconds AFTER the kill (team call arrives first) / -N = send the kill notice first and do the kill N seconds later. Not in shipping builds."), ECVF_Cheat);
+float RigKill2LagSec() { return GXGearCCRigKill2Lag; }
 static float GXGearCCRigPlaceHatch = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
 float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
@@ -658,6 +661,7 @@ bool RigPanelReject() { return false; }
 bool RigPanelRejectKill() { return false; }
 bool RigPanelNoUndo() { return false; }
 float RigKill2Sec() { return 0.f; }
+float RigKill2LagSec() { return 0.f; }
 float RigPlaceHatchSec() { return 0.f; }
 #endif
 #if !UE_BUILD_SHIPPING

@@ -2905,10 +2905,23 @@ void UXGearCCRules::TickSpotted()
 void UXGearCCRules::RigKill2Tick()
 {
 	// 段 0 = <秒> に人の機体が同じ刻みに 2 機 / 1 = +1.5 秒に人の機体が 1 機 / 2 = +3.0 秒に敵が人の機体を倒す / 3 = +4.0 秒に味方の bot が 1 機（人の機体は倒れている）
-	//    / 4 = +9.5 秒（敵が 2 機 復帰してから）に 人の機体 → 味方の bot の順で同じ刻みに 1 機ずつ（器には味方名義の 1 つだけが載る = 番号の跳び 2）
+	//    / 4 = +9.5 秒（敵が 2 機・人の機体が復帰してから）に 人の機体 → 味方の bot の順で同じ刻みに 1 機ずつ（器には味方名義の 1 つだけが載る = 番号の跳び 2）
 	const float Sec = XGearCCCfg::RigKill2Sec();
-	if (Sec <= 0.f || RigKill2Step >= 5) { return; }
+	if (Sec <= 0.f) { return; }
 	const float T = MatchT();
+	if (RigLateAt >= 0.f && T >= RigLateAt)
+	{
+		// xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
+		RigLateAt = -1.f;
+		AXGearCCPawn* Tg = RigLateTgt.Get(); AXGearCCPawn* Bh = RigLateBy.Get();
+		if (Tg && Bh)
+		{
+			if (bRigLateIsKill) { if (!Tg->bDead) { Kill(Tg, Bh, TEXT("リグ")); } }
+			else { Bh->ClientHit(Tg, 1.f, true); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2Lag: %s（%s → %s・倒れている %d）"), T, bRigLateIsKill ? TEXT("後からの撃破") : TEXT("後から送った撃破の知らせ"), *Bh->GetName(), *Tg->GetName(), Tg->bDead ? 1 : 0);
+		}
+	}
+	if (RigKill2Step >= 5) { return; }
 	static float T1 = 0.f;
 	static const float Off[5] = { 0.f, 1.5f, 3.0f, 4.0f, 9.5f };
 	if (T < ((RigKill2Step == 0) ? Sec : T1 + Off[RigKill2Step])) { return; }
@@ -2924,7 +2937,7 @@ void UXGearCCRules::RigKill2Tick()
 		if (!P || P->bDead || P->bIsDecoy || P->MaxHP <= 0.f) { continue; }
 		if (P->Team != H->Team) { Fo.Add(P); } else if (P != H && !Al) { Al = P; }
 	}
-	if (Fo.Num() < Want || (RigKill2Step >= 3 && !Al)) { return; }   // 生きている相手がそろうまで待つ
+	if (Fo.Num() < Want || (RigKill2Step >= 3 && !Al) || (RigKill2Step == 4 && H->bDead)) { return; }   // 生きている相手がそろうまで待つ
 	const int32 Step = RigKill2Step++;
 	if (Step == 0) { T1 = T; }
 	const FVector Hp = H->GetActorLocation();
@@ -2940,8 +2953,10 @@ void UXGearCCRules::RigKill2Tick()
 	for (int32 i = 0; i < Want && i < Fo.Num(); ++i)
 	{
 		if (Step == 4) { By = (i == 0) ? H : Al; }   // 人の機体 → 味方の bot の順
-		Kill(Fo[i], By, TEXT("リグ"));
-		By->ClientHit(Fo[i], 1.f, Fo[i]->bDead);
+		const float Lag = (Step == 1) ? XGearCCCfg::RigKill2LagSec() : 0.f;
+		if (Lag > 0.f) { Kill(Fo[i], By, TEXT("リグ")); RigLateAt = T + Lag; bRigLateIsKill = false; RigLateTgt = Fo[i]; RigLateBy = By; }            // 撃破の知らせを後に（チームの知らせが先に届く）
+		else if (Lag < 0.f) { By->ClientHit(Fo[i], 1.f, true); RigLateAt = T - Lag; bRigLateIsKill = true; RigLateTgt = Fo[i]; RigLateBy = By; ++Done; continue; }   // 撃破の知らせを先に（撃破 = チームの知らせは後）
+		else { Kill(Fo[i], By, TEXT("リグ")); By->ClientHit(Fo[i], 1.f, Fo[i]->bDead); }
 		if (Fo[i]->bDead) { ++Done; }
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f xgear.CCRigKill2 段 %d: %s %s（チーム %d）が同じ刻みに倒した %d 機（狙った %d・生きていた敵 %d・人の機体は倒れている %d）"), T, Step, (Step == 4) ? TEXT("人の機体 → 味方の bot") : ((Step == 3) ? TEXT("味方の bot") : TEXT("人の機体")), *By->GetName(), By->Team, Done, Want, Fo.Num(), H->bDead ? 1 : 0);
