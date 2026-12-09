@@ -217,7 +217,7 @@ UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull -
   - コアの中のこもらせ: 外の場所の音 = × `xgear.CCSfxAmbCoreOutGain`（0.6）+ 880 Hz から上を削る / コアの外から届く位置のある一発の音 = `xgear.CCSfxAmbCoreLpHz`（2200 Hz）から上を削る。自機の音・撃たれた音・当てた確定音・アナウンスは削らない。
   - 大きさの口 = `xgear.CCSfxAmbBedGain`（土台とコアの中）・`xgear.CCSfxAmbPlaceGain`（場所の音）。状態の行 = `[CC-AMB]`（`xgear.CCSfxAmbLog 1` = 2 秒ごと・`2` = 床の格子を `Saved/XGearAuto/amb_grid.txt` に書き出す → 図 = `tools/audio/xgear_amb_map.py`）。
 - **左の ch だけにした訳**: 7 本の左右の相関は +0.23〜−0.21（低い帯は −0.60 まで）= 足して 1 本にすると 2.3〜3.8 dB 痩せる（表の `rms_sum_db`・`rms_left_db`）。原本は加工しない = 取り込みの時に写しを作る。
-- **数**（録音 = `tools/look/beta/tune3/amb_rec_day.md`・`amb_rec_night.md`・確かめの台本 = `xgear.CCRuleTest 61` + `xgear.CCSfxRec` → `tools/audio/xgear_amb_reccheck.py amb`）: 土台 = 出口で約 −40 dBFS（前の環境音 −46.7 dBFS より約 7 dB 大きい）・場所の音の一番近い時 = 約 −34 dBFS。置いた点 = 縁と落とし口 421・橋 10・結晶 2（図 = `assets/preview/CC/tune3/amb_map.png`）。重さ = 毎フレーム 0.010 ms・1 フレームの時間の差は揺れの内（−0.003 / −0.027 ms）・同時 6〜8 本。
+- **数**（録音 = `tools/look/beta/tune3/amb_rec_day.md`・`amb_rec_night.md`・確かめの台本 = `xgear.CCRuleTest 61` + `xgear.CCSfxRec` → `tools/audio/xgear_amb_reccheck.py amb`）: 土台 = 出口で約 −40 dBFS（前の環境音 −46.7 dBFS より約 7 dB 大きい）・コアの中の空気 = 約 −37 dBFS・場所の音の一番近い時 = 約 −34 dBFS。置いた点 = 縁と落とし口 421・橋 10・結晶 2（図 = `assets/preview/CC/tune3/amb_map.png`）。重さ = 毎フレーム 0.010 ms・1 フレームの時間の差は揺れの内（−0.003 / −0.027 ms）・同時 6〜8 本。
 - **教え**:
   - **場所の音は計算より約 9 dB 小さく出る**（1 本の音を左右に振る部品を通る）= 大きさは録音で合わせる。土台の 1 回目の値は技の音と並んだ（−32 dBFS）。
   - **3 秒の窓の実効は、ループ自身の強弱（± 3 dB）で動く** = 場所どうしの差は、土台を切った録音（`xgear.CCSfxAmbBedGain 0`）で見る。試合開始・制圧のアナウンス（高台の山びこ + 残響 約 4 秒）が窓に入る。
