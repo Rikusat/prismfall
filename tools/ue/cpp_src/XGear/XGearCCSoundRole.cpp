@@ -613,6 +613,9 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 	{
 		bGMembIn = false;
 		FadeAll(W, S, Dt, Lp);
+		// 🔴 変わり目の記憶を捨てる = 新の口へ戻った最初のフレームは覚えるだけ（録音の確かめ C: 口 2 の間に割れた分身の知らせが、口 1 へ戻った後に遅れて鳴った）
+		bGFirst = true; GPrev.Reset(); GWallR.Reset();
+		bGMfInit = false; bGUqInit = false; GScanMarkEnd = -1.f; bGFoundDone = true; GWarnNext = -1.0; bGMeZInit = false; bGMembPrev = false;
 		return;
 	}
 	LoadRole(S);
