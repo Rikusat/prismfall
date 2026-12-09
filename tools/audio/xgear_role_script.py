@@ -23,6 +23,8 @@ TARGET = ["ShotAssault", "ShotSpinAssault", "ShotTailAssault", "Rush", "ArmorBre
           "ShotJammer", "DecoyShot", "JamPulse", "DecoyOut", "Mirage", "CloakOn", "CloakOff",
           "ShotOperator", "Scan", "Drone", "Tracked", "WallPush", "Canopy", "AnchorField"]
 BLOCK = 22.0
+# 自機を拠点の外へ（拠点の安全地帯の内 = 敵対の効果が掛からない = ビームがつながらない・CanHarm）。座標 = P1 VFX の框 ra（盤面の中ほど）
+ME = "me:-57.36:-81.92:55"
 MODES = [0, 2, 1]
 
 
@@ -52,8 +54,8 @@ def main():
     roles = [int(x) for x in a.roles.split(",") if x.strip() != ""]
     for r in roles:
         for m in MODES:
-            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo place" % (t + 0.3),
-                  "%.1f xgear.CCVfxDo fire:%d:floor:0.05" % (t + 0.6, r),   # 役を替える（床へ 0.05 秒 = サーバーの道の弾 = 手元の発砲音は鳴らない・右クリックはオペレーターの飛行を入れるので使わない）
+            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo %s" % (t + 0.2, ME), "%.1f xgear.CCVfxDo place" % (t + 0.3),
+                  "%.1f xgear.CCVfxDo skill:q:%d:0" % (t + 0.6, r),   # 役を替える（Q を 0 秒 = 何も起きない。fire: は撃つ欄を毎フレーム書き戻す = 射撃の口を消す・右クリックはオペレーターの飛行を入れる）
                   "%.1f xgear.CCFeelRigFire 1" % (t + 1.0), "%.1f xgear.CCFeelRigFire 0" % (t + 2.2),   # 射撃 = 手元の入力の道（撮るリグの fire: はサーバーの道 = 手元の発砲音を通らない・xgear.CCNetAutoFire はこのランで撃たなかった）
                   "%.1f xgear.CCVfxDo skill:q:%d:0.2" % (t + 4.0, r),
                   "%.1f xgear.CCVfxDo foe:9:0" % (t + 7.6),   # E の前に敵を 9 m へ（サポートのビームの届く所）
@@ -63,7 +65,7 @@ def main():
             t += BLOCK
     if a.foe:
         for m in MODES:
-            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo foe:8:0" % (t + 0.3),
+            L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo %s" % (t + 0.2, ME), "%.1f xgear.CCVfxDo foe:8:0" % (t + 0.3),
                   "%.1f xgear.CCVfxDo foeskill:e:2:1.5" % (t + 1.0),     # 敵のサポートのビームが自機へ（当てられた相手の位置 = 自機・ビームの間）
                   "%.1f xgear.CCVfxDo foeskill:f:1:0.3" % (t + 5.0),     # 敵のディフェンダーの F（自機の足元 = 受けた機体）
                   "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの透明（8 m = 敵には小さめ）
