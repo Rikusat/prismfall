@@ -1,0 +1,19 @@
+# 監査 i L-i1 の再現と確かめ（ログだけ）: 世界 1（出撃の秒読み 60 秒 = 世界の時刻 ≒ 試合の秒 + 60）で上昇とバリアの音 → 秒読みを 3 秒に戻して同じ地図を開き直す → 世界 2（世界の時刻 ≒ 試合の秒 + 3）で同じ操作
+#   世界 2 の上昇（世界の時刻 ≒ 29）は世界 1 の上昇（≒ 64）+ 2.5 より前 / 世界 2 のバリア（≒ 42）は世界 1 のバリアの記録（≒ 77）より前 = 前の作りでは鳴らない所
+2.0 xgear.CCRoleSfx 1
+4.0 xgear.CCVfxDo me:-57.36:-81.92:55
+4.1 xgear.CCVfxDo place
+4.4 xgear.CCVfxDo skill:alt:3:0.2
+16.0 xgear.CCVfxDo me:-57.36:-81.92:55
+16.1 xgear.CCVfxDo foe:9:0
+16.4 xgear.CCVfxDo skill:alt:1:2.5
+16.9 xgear.CCVfxDo foefire:0:me:1.2
+22.0 xgear.CCPreSec 3
+22.5 open /Game/XGear/Maps/XGear_CCK_HaloB
+26.0 xgear.CCVfxDo me:-57.36:-81.92:55
+26.1 xgear.CCVfxDo place
+26.4 xgear.CCVfxDo skill:alt:3:0.2
+38.0 xgear.CCVfxDo me:-57.36:-81.92:55
+38.1 xgear.CCVfxDo foe:9:0
+38.4 xgear.CCVfxDo skill:alt:1:2.5
+38.9 xgear.CCVfxDo foefire:0:me:1.2

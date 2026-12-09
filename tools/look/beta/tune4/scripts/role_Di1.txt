@@ -1,0 +1,13 @@
+# 監査 i D-i1 の再現と確かめ（ログだけ）: (a) 敵のジャマーの F（ミラージュ 6 秒）→ 右クリックを押したまま 6 秒の切れ目をまたぐ / (b) F だけ（切れ目の後に右クリックの音が出ない事）/ (c) 右クリックだけ
+2.0 xgear.CCRoleSfx 1
+4.0 xgear.CCVfxDo me:-57.36:-81.92:55
+4.1 xgear.CCVfxDo place
+4.4 xgear.CCVfxDo foe:6:0
+4.6 xgear.CCVfxDo foeskill:f:4:0.3
+5.1 xgear.CCVfxDo foeskill:alt:4:8
+24.0 xgear.CCVfxDo me:-57.36:-81.92:55
+24.1 xgear.CCVfxDo foe:6:0
+24.3 xgear.CCVfxDo foeskill:f:4:0.3
+44.0 xgear.CCVfxDo me:-57.36:-81.92:55
+44.1 xgear.CCVfxDo foe:6:0
+44.3 xgear.CCVfxDo foeskill:alt:4:3
