@@ -265,7 +265,7 @@ namespace
 		const float Vol = FMath::Max(0.f, Gain) * Dg * T.Gain * XGearCCCfg::Volume(Cat(R)) * XGearCCSound::MasterGain();
 		const bool bSp = XGearCCSound::SpaceOn() && S->SpaceAtt;
 		UAudioComponent* AC = nullptr;
-		if (bSp && AttachTo) { AC = UGameplayStatics::SpawnSoundAttached(Wv, AttachTo, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); }
+		if (bSp && AttachTo) { AC = UGameplayStatics::SpawnSoundAttached(Wv, AttachTo, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); }   // 付けた先（壁・機体）が消えたら止める
 		else if (bSp && At) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, *At, FRotator::ZeroRotator, Vol, 1.f, 0.f, S->SpaceAtt, nullptr, true); }
 		else { AC = UGameplayStatics::SpawnSound2D(W, Wv, Vol, 1.f, 0.f, nullptr, false, true); }
 		if (AC && bSp && !bOwn && (At || AttachTo)) { const float Hz = PosHz(Src); if (Hz > 0.f) { ApplyHz(AC, Hz); } }
@@ -386,7 +386,7 @@ namespace
 					AC = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false);
 					if (AC) { F.Fx = TakeFx(S); if (GFx.IsValidIndex(F.Fx)) { AC->SetSourceEffectChain(GFx[F.Fx].Ch); } AC->Play(St); }
 				}
-				else if (bSp && F.At.IsValid()) { AC = UGameplayStatics::SpawnSoundAttached(Wv, F.At.Get(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, 0.0001f, 1.f, St, S->SpaceAtt, nullptr, false); }
+				else if (bSp && F.At.IsValid()) { AC = UGameplayStatics::SpawnSoundAttached(Wv, F.At.Get(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 0.0001f, 1.f, St, S->SpaceAtt, nullptr, false); }   // 🔴 付けた先（ドローン・機体）が消えたら止める（false のまま = 切り離されて鳴り続けた = 録音の確かめ B2・B3: ドローンが消えた後のレーザーのループが GC まで 46〜49 秒）
 				else if (bSp) { AC = UGameplayStatics::SpawnSoundAtLocation(W, Wv, F.Pos, FRotator::ZeroRotator, 0.0001f, 1.f, St, S->SpaceAtt, nullptr, false); }
 				else { AC = UGameplayStatics::CreateSound2D(W, Wv, 0.0001f, 1.f, 0.f, nullptr, false, false); if (AC) { AC->Play(St); } }
 				F.AC = AC;
