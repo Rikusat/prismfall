@@ -134,7 +134,7 @@ UE へ            bash tools/look/beta/board/run_ready.sh <名前> --skip-pull -
 | `xgear.CCRoleInvisFoeM`・`xgear.CCRoleInvisFoeDb` | 8・−18 | — | 右クリックのインビジブルの間の音を敵に聞かせる距離 m・差 dB（見通しの内・上限はコードで固定 = 広げられない・チートの口）。敵に聞かせない = `xgear.CCRoleCloakFoe 0`（F の透明と共通）|
 | `xgear.CCRoleBlockGap`・`xgear.CCRoleBlockMax` | 0.25・2 | — | バリアが弾を止めた音 = 同じバリアの間 秒・全部のバリアで 0.5 秒に鳴らし始める数の上限 |
 | `xgear.CCRoleLiftGap` | 2.5 | 0 | オペレーターの上昇の音を鳴らし直さない秒（Ric「上昇の音が何度も鳴り直さないように」）|
-| `xgear.CCRoleTest` | 0 | — | 試し（陽性対照）: 1 = 32 本を表の順に 1.5 秒おきに 1 回ずつ（自機から・済むと 0 に戻る）。`xgear.CCRoleSfxCycle N` = N 秒ごとに口 0 → 2 → 1 / `xgear.CCRoleScriptFile` = 台本（出荷の版に無い）|
+| `xgear.CCRoleTest` | 0 | — | 試し（陽性対照）: 1 = 表の 44 行（2 つ目の追記 35 行〔分身の弾と主射撃で同じ原本・鍵の字の入れ替えの 2 行を含む〕+ 右クリック 9 行）を表の順に 1.5 秒おきに 1 回ずつ（自機から・ループは 1.4 秒で消す・済むと 0 に戻る）。`xgear.CCRoleSfxCycle N` = N 秒ごとに口 0 → 2 → 1 / `xgear.CCRoleScriptFile` = 台本（出荷の版に無い）|
 | `xgear.CCVoKillEcho` | 2 | 0 | 撃破の声・金属音・祝福の響きの段 0〜3（0 = 前の残響）|
 | `xgear.CCVoKillLevel` | 0 | — | 1 = 連続キルの声の大きさを 1 キルの声にそろえる（× 0.80 / 0.74 / 0.58）|
 | `xgear.CCKillTpl`・`xgear.CCKillTplGapSec` | 1・0.8 | 0 | 🔴 撃破の音の型（0 秒 金属音 → 声 + 祝福）/ 金属音から声までの秒。0 = 前（撃破の音 + 声を同時に）|
