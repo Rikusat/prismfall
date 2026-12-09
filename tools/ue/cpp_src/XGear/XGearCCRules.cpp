@@ -1768,7 +1768,7 @@ bool UXGearCCRules::TickTestTune()
 		else if (TestStep == 6)
 		{
 			S->SetDrive(1.f, 0.f, false); Al->SetDrive(0.f, 0.f, true); Fo->SetDrive(0.f, 0.f, true);
-			if (T >= PressQ + 0.10f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }
+			if (T >= PressQ + 0.03f) { VMax = FMath::Max(VMax, S->Move->FwdSpeedMps); }   // 監査 tune3_c 軽い 3: 押した直後から数える（前 = 0.10 秒後）
 			if (T >= PressQ + 0.60f)
 			{
 				++TestStep;
@@ -1800,6 +1800,11 @@ bool UXGearCCRules::TickTestTune()
 				++TestStep;
 				bTestPanelReject = false;
 				const bool bRan = PressQ >= 0.f;
+				if (!S->Move->bPanShort)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑦ = 測らない（前の形 xgear.CC5tP PanelShape=0 = 踏んだ刻みに速さを上げない・在るパネルの加速が続く = この線は新しい形だけ）"), T);
+					return true;
+				}
 				const bool b = bRan && S->Move->PanStarts == St0 + 1 && TunePanelRejects == Rej0 + 1 && TunePanelCancels == Can0 + 1 && TunePanelsMade == Made0
 				               && S->Move->PanSnaps == Snap0 + 1 && S->Move->PanUndos == Undo0 + 1 && VMax <= VPre7 * 1.05f;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 37 ⑦ 加速の残りが半分以下の時に、規則が退けた Q: %s・運動が受けた +%d・規則が退けた +%d・取り消した +%d・置いた +%d・踏んだ刻みに速さを上げた +%d（線 1 = 上げが起きた回だけ通す）・速さを戻した +%d（線 1）・押した後の最高 %.1f m/s（押す直前 %.1f・線 ≤ × 1.05）%s"), T,

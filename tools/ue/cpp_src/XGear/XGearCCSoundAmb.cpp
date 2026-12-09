@@ -72,15 +72,16 @@ namespace
 	TArray<float> GGridZ;   // 床の高さ cm（無い = -1e9）
 	double GBuildT0 = 0.0, GBuildMs = 0.0;
 	int32 GTraces = 0;
-	bool bLoaded = false; int32 NLoaded = 0;
+	int32 NLoaded = 0;
+	/** 🔴 監査 tune3_c: 受け口ごとに見る（静的な印 1 つだと、世界が替わって受け口が作り直された時に、空の配列を引いて落ちた = 導線のゲート）*/
+	bool Ready(const UXGearCCSfxSynth* S) { return S && S->AmbWaves.Num() == WCount && S->AmbComps.Num() == NComp; }
 	double GLogT = 0.0, GPickT = 0.0;
 	int32 NStarts = 0, NRebind = 0, NMaxPlaying = 0, NEnterCore = 0, NExitCore = 0, NMuffled = 0, NNotMuffled = 0;
 	double GTickMsSum = 0.0; int32 GTickN = 0; double GTickMsMax = 0.0;
 
 	void Load(UXGearCCSfxSynth* S)
 	{
-		if (!S || bLoaded) { return; }
-		bLoaded = true;
+		if (!S || Ready(S)) { return; }
 		S->AmbWaves.SetNum(WCount);
 		S->AmbComps.SetNum(NComp);
 		FString Miss;
@@ -142,7 +143,7 @@ namespace
 				FVector2D C; float Zt = 0.f, Zf = 0.f, Sz = 0.f;
 				if (XGearCCExt::GetHatch(i, C, Zt, Zf, Sz)) { AddEm(UXGearCCBoard::MapToWorld(C, Zt * 100.f), 0, FString::Printf(TEXT("落とし口 %s"), *XGearCCExt::HatchName(i))); }
 			}
-			// 可動橋 = 葉に沿って 3 点（位置は毎回 今の角から出す）
+			// 可動橋 = 倒れた時に葉が渡る線に沿って 5 点（固定 = 橋の今の角は読まない）
 			for (int32 i = 0; i < XGearCCExt::NumBridges(); ++i)
 			{
 				FVector2D Pv, Dir; float L = 0.f, Hw = 0.f;
@@ -199,6 +200,7 @@ namespace
 				}
 			}
 			GBuildMs += (FPlatformTime::Seconds() - T1) * 1000.0;
+#if !UE_BUILD_SHIPPING
 			if (GAmbLog >= 2)
 			{
 				// 図の元: 床の格子を字で書き出す（# = 床・. = 無い。1 行 = 南から北・1 字 = 西から東・6 m）
@@ -206,11 +208,12 @@ namespace
 				for (int32 Y = 0; Y < GGridNY; ++Y) { for (int32 X = 0; X < GGridNX; ++X) { Txt += Has(X, Y) ? TEXT("#") : TEXT("."); } Txt += TEXT("\n"); }
 				FFileHelper::SaveStringToFile(Txt, *(FPaths::ProjectSavedDir() / TEXT("XGearAuto/amb_grid.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 			}
+#endif
 			GGridZ.Empty();
 			GBuild = 2;
 			int32 Nk[3] = { 0, 0, 0 }, NIn = 0;
 			for (const FEm& E : GEm) { ++Nk[E.Kind]; if (!E.bOutCore) { ++NIn; } }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 3 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d （床の無い側が 12 m 以上 続く所）→ 9 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AMB] 場所の音を置いた: 縁と落とし口 %d（落とし口 %d）・橋 %d（%d 本 × 5 点）・結晶 %d ｜ コアの内（r %.0f m）に在る点 %d ｜ 探し方: 格子 %.0f m・%d × %d 升・床の在る升 %d・縁の升 %d （床の無い側が 12 m 以上 続く所）→ 9 m より近い物をまとめて %d 点 ｜ 床を探す線 %d 本・掛かった %.1f ms（%.1f 秒に分けた）"),
 			       Nk[0], XGearCCExt::NumHatches(), Nk[1], XGearCCExt::NumBridges(), Nk[2], GCoreRCm / 100.f, NIn, GridM, GGridNX, GGridNY, NFloor, NEdgeCell, Nk[0] - XGearCCExt::NumHatches(), GTraces, GBuildMs, FPlatformTime::Seconds() - GBuildT0);
 			FString Row;
 			for (int32 i = 0; i < GEm.Num(); ++i)
@@ -297,7 +300,7 @@ void Tick(UWorld* W, UXGearCCSfxSynth* S, AXGearCCPawn* Me, float Dt, bool bOn, 
 	if (GBuildWorld.Get() != W) { Reset(S); GBuildWorld = W; }
 	const bool bWant = bOn && GAmbV2 != 0;
 	if (bWant) { Load(S); if (GBuild < 2) { BuildStep(W); } }
-	if (!bLoaded) { return; }
+	if (!Ready(S)) { return; }   // 読んでいない受け口（口が切・音を出さない間）= 何もしない
 	const double Now = FPlatformTime::Seconds();
 	const FVector L = XGearCCSound::ListenerPos(W, Me);
 	// ---- 重み: 夜（空の時刻が夜のキーを越えた）・コアの中（盤面の真ん中から zone_r の内）----

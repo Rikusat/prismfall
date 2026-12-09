@@ -1312,6 +1312,10 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	bPanEnterStep = false;
 	if (bPanShort)
 	{
+		// 🔴 監査 tune3_c 破-1b: Q を受けた刻み（自分で置いた回数が変わった刻み）= 前の控えを必ず消す。控えを取るのはこの刻みに速さを上げた時だけ（PanShortApply）
+		bPanQStep = (PanStarts != PanUndoStartsSeen);
+		PanUndoStartsSeen = PanStarts;
+		if (bPanQStep) { PanUndoStep = -1; }
 		// 🔴 tune3（docs/78 §5z-20）: 踏んだ瞬間が最大・減速の形で戻る。上に居ても満に戻さない。残りが半分を切ってから踏めば満へ戻る
 		if (bOn && PanT <= PanSecIn * 0.5f)
 		{
@@ -1360,19 +1364,21 @@ FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, floa
 {
 	const bool bEnter = bPanEnterStep;
 	bPanEnterStep = false;
-	if (bEnter) { PanUndoStep = -1; }
+	const bool bQ = bPanQStep;
+	bPanQStep = false;
 	if (ThrK <= 0.f || Target <= 0.f || VF <= 0.f) { return; }
-	if (bEnter) { if (VF < Target) { PanUndoVF = VF; PanUndoEnv = EnvMps; PanUndoStep = SimSteps; VF = Target; ++PanSnaps; } return; }   // 🔴 監査 tune3_b 破-1: 上げる前を控える
+	if (bEnter) { if (VF < Target) { if (bQ) { PanUndoVF = VF; PanUndoEnv = EnvMps; PanUndoStep = SimSteps; } VF = Target; ++PanSnaps; } return; }   // 🔴 監査 tune3_b 破-1・tune3_c 破-1b: Q を受けた刻みに上げた時だけ、上げる前を控える（味方のパネルを踏んだ刻みの上げは控えない = 退けられる物でない）
 	if (VF > Target) { VF = FMath::Max(Target, VF - PanBleedIn * Dt); }
 }
 
-// 🔴 監査 tune3_b 破-1: 規則が退けた Q（押す前の残りが 0 = この押しが加速を始めた）= 踏んだ刻みに上げた速さと頭打ちを、上げる前へ戻す。
-//    前 = 加速の残りと蹴りだけ戻していた → 新しい形では 2 倍の速さが残った（台本 37 ⑥）。控えが古い（24 刻みより前）・無い = 何もしない
+// 🔴 監査 tune3_b 破-1・tune3_c 破-1b: 規則が退けた Q = その押しの刻みが上げた速さと頭打ちを、上げる前へ戻す（押す前の加速の残りが 0 でも、半分以下でも = 新しい形はどちらも掛け直して上げる）。
+//    前 = 加速の残りと蹴りだけ戻していた → 新しい形では 2 倍の速さが残った（台本 37 ⑥ = 29.5 m/s・⑦ = 29.2 m/s）。
+//    控えは Q を受けた刻みに必ず消し、その刻みに上げた時だけ取る = 在れば、今 退けられた押しの物（古い控えは残らない = 押す前の残りや刻みの数の門は要らない）
 FORCENOINLINE void UXGearCCMovement::PanRejectUndo()
 {
 	const int64 At = PanUndoStep;
 	PanUndoStep = -1;
-	if (!bPanShort || PanPrevT > 0.f || At < 0 || SimSteps - At > 24 || !UpdatedComponent) { return; }
+	if (!bPanShort || At < 0 || !UpdatedComponent) { return; }
 	const FRotator Rot(0.f, UpdatedComponent->GetComponentRotation().Yaw, 0.f);
 	const FVector Fwd = Rot.Vector(), Right = FRotationMatrix(Rot).GetUnitAxis(EAxis::Y);
 	const float VFn = float(FVector::DotProduct(Velocity, Fwd)) / 100.f, VRn = float(FVector::DotProduct(Velocity, Right)) / 100.f;
