@@ -1354,7 +1354,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	{
 		// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ = 味方だけに配る器の通し番号が変わった → 型を鳴らす（自分の撃破 = 段 2 / 味方の撃破 = 段 3）。
 		//    Me = この画面の持ち主の機体（倒れている間も同じ機体）= 自分のチームの器だけを見る（敵の器は、ネットワークでは届かず、1 台の試合でも読まない）
-		AXGearCCTeamState* Kts = (XGearCCCfg::VoKillTeam() != 0) ? AXGearCCTeamState::Get(GetWorld(), Me->Team) : nullptr;
+		AXGearCCTeamState* Kts = (XGearCCCfg::VoKillTeam() == 0) ? nullptr : ((SndKcTs.IsValid() && int32(SndKcTs->Team) == Me->Team) ? SndKcTs.Get() : AXGearCCTeamState::Get(GetWorld(), Me->Team));
 		if (Kts != SndKcTs.Get()) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCall.Seq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; SndKcFallT = -9.f; }   // 初めて見えた器（入った直後・チームが替わった）= 今の番号から（前の知らせを鳴らさない）
 		else if (Kts && Kts->KillCall.Seq != SndKcSeq)
 		{
