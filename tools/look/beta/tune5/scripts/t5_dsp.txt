@@ -1,0 +1,12 @@
+# tune5 段 2 の重さの測り: ドローンの向きの部品（左右の時間差・左右の振り = 音のスレッドの源のエフェクト）を 30 秒ごとに 入 → 切 → 入 …（同じランの A-B-A）
+#   部品は鳴り始めの時に決まる（鳴っている途中では替わらない）= 読む道具はフレームごとの欄 XGearSnd/DroneBin（部品つきで鳴っている数）・DroneFly（ドローンの飛ぶ音の数）で分ける
+30 xgear.CCDroneSpatial 0
+60 xgear.CCDroneSpatial 1
+90 xgear.CCDroneSpatial 0
+120 xgear.CCDroneSpatial 1
+150 xgear.CCDroneSpatial 0
+180 xgear.CCDroneSpatial 1
+210 xgear.CCDroneSpatial 0
+240 xgear.CCDroneSpatial 1
+270 xgear.CCDroneSpatial 0
+300 xgear.CCDroneSpatial 1
