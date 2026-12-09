@@ -81,7 +81,7 @@ def main():
             if not noown:
                 R.append((nown >= 1 and sum(own) >= 1, "証人: 自分の撃破で鳴らした型 ≥ 1・差を測れた回数 ≥ 1", "型 %d・測れた %d 回" % (sum(own), nown)))
                 if lagrig:
-                    R.append((120 <= max(abs(lo), abs(hi)) <= 350, "計器の陽性対照（リグ xgear.CCRigKill2Lag ±0.2）: 差の計器が 120〜350 ms を読んだ（0 しか読めない計器でない）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
+                    R.append((60 <= max(abs(lo), abs(hi)) <= 350, "計器の陽性対照（リグ xgear.CCRigKill2Lag ±0.2）: 差の計器が 60〜350 ms を読んだ（0 しか読めない計器でない。知らせを後にした時は、数の欄の 0.10 秒の道が先に拾う = 約 −100 ms）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 else:
                     R.append((abs(avg) <= 20 and max(abs(lo), abs(hi)) <= 50, "撃破の知らせ → チームの知らせの差: 平均 ≤ 20 ms・最大 ≤ 50 ms（先に書いた線）", "平均 %d ms（%d〜%d）・%d 回" % (avg, lo, hi, nown)))
                 R.append((dead >= 1, "証人: 自分が倒れている間に鳴らした型 ≥ 1", "%d 回" % dead))
