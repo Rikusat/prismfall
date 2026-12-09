@@ -483,6 +483,7 @@ void UXGearCCRules::RigCapTick(float Dt)
 {
 #if !UE_BUILD_SHIPPING
 	RigKill2Tick();   // tune4: 試しの口 xgear.CCRigKill2（Tick には足さない = 同じ種の一致を守る。出荷の版では呼ばない）
+	RigDroneTick();   // tune4 の 2 つ目の追記: 試しの口 xgear.CCRigDroneHuman（同じ所 = Tick に足さない）
 	if (GXGearCCRigBridge != 0 && GS)
 	{
 		GS->BridgeFallTime = (GXGearCCRigBridge == 1) ? Now() : -1.f;
@@ -2899,6 +2900,35 @@ void UXGearCCRules::TickSpotted()
 }
 
 // ════ 🔴 段 5: bot の目と回す役が読む口（読むだけ）════
+// 試しの口 xgear.CCRigDroneHuman <秒>（tune4 の 2 つ目の追記・網の監査 g の N-13 = 形 A でドローンに狙われた本人の知らせが届く証拠）:
+//   試合の秒 N から 15 秒ごとに、人の機体の敵のオペレーターの bot が人の機体へ追尾ドローンを出す（スキルのドローンと同じ欄 = Team・Owner0・Target・HP）
+FORCENOINLINE void UXGearCCRules::RigDroneTick()
+{
+	const float Sec = XGearCCCfg::RigDroneHumanSec();
+	if (Sec <= 0.f || !InPlay()) { return; }
+	const float T = MatchT();
+	if (T < Sec || T < RigDroneNextT) { return; }
+	RigDroneNextT = T + 15.f;
+	UWorld* W = GetWorld();
+	AXGearCCPawn* Hu = nullptr;
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (It->IsPlayerControlled() && !It->bDead && !It->bIsDecoy) { Hu = *It; break; } }
+	AXGearCCPawn* Op = nullptr;
+	if (Hu) { for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->IsPlayerControlled() && !It->bDead && !It->bIsDecoy && It->RoleIdx == 3 && It->Team != Hu->Team) { Op = *It; break; } } }
+	if (!Hu || !Op) { UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f ドローンを人の機体へ: %s"), T, !Hu ? TEXT("人の機体が居ない") : TEXT("敵のオペレーターの bot が居ない")); return; }
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AXGearCCDrone* Dr = W->SpawnActor<AXGearCCDrone>(AXGearCCDrone::StaticClass(), Op->GetActorLocation() + FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, SP))
+	{
+		Dr->Team = int8(Op->Team);
+		Dr->Owner0 = Op;
+		Dr->Target = Hu;
+		Dr->HP = XGearCC::Skill::DroneHP;
+		Drones.Add(Dr);
+		++DronesSent;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] t=%.2f ドローンを人の機体へ（%s → %s・%.1f m）"), T, *Op->GetName(), *Hu->GetName(), float(FVector::Dist(Op->GetActorLocation(), Hu->GetActorLocation())) / 100.f);
+	}
+}
+
 // 試しの口 xgear.CCRigKill2 <秒>: 人の機体が同じ刻みに近い敵 2 機を倒す（規則の Kill を直に呼び、当たった知らせを主射撃と同じ順に送る = 人の機体は自陣の安全地帯に居て ApplyDamage は通らない）→ 段を続ける（監査 tune4_a 直-2・直-3 の再現・tune4_b 判-5 の証人）
 FORCENOINLINE void UXGearCCRules::RigKill2Tick()
 {

@@ -94,6 +94,7 @@ namespace XGearCCCfg
 	bool RigPanelNoUndo();              // 試しの口（tune3）: 退けても速さを戻さない = 台本 37 ⑥〜⑧ の陰性対照（出荷の版では偽）
 	float RigKill2Sec();                // 試しの口（tune4）: 人の機体が同じ刻みに 2 機を倒す試合の秒（出荷の版では 0）
 	float RigKill2LagSec();             // 試しの口（tune4）: リグの段 1 の撃破の知らせをずらす秒（+ = 後に・− = 先に。出荷の版では 0）
+	float RigDroneHumanSec();           // 試しの口（tune4 の 2 つ目の追記・網の監査 g の N-13）: 敵のオペレーターの bot が人の機体へドローンを出し始める試合の秒（出荷の版 = 0）
 	float RigPlaceHatchSec();           // 試しの口（tune2）
 	bool RigSpeedK1();                  // 試しの口（tune2）: 速さの倍率を配らない（出荷の版では偽）
 	int32 FxShard();                    // p251: 破片の形（xgear.CCFxShard・1 = 既定 = 薄い半透明の剥片 / 0 = 前の六角柱の不透明の破片）

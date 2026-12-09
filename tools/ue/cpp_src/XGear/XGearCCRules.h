@@ -205,6 +205,8 @@ private:
 	void EnsureTeamStates();
 	TWeakObjectPtr<AXGearCCTeamState> TeamSt[2];          // 味方だけに配る器（チームごと）
 	void RigKill2Tick();   // 試しの口 xgear.CCRigKill2
+	void RigDroneTick();   // 試しの口 xgear.CCRigDroneHuman（tune4 の 2 つ目の追記・網の監査 g の N-13）
+	float RigDroneNextT = -1.f;
 	void TeamKillCall(AXGearCCPawn* From);
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
 	int32 MarksMade = 0, RayHits = 0, RayCasts = 0, DronesDown = 0, DronesSent = 0;   // 証人（台本）

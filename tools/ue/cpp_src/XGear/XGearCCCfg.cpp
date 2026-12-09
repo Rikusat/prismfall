@@ -665,6 +665,9 @@ float RigKill2Sec() { return GXGearCCRigKill2; }
 static float GXGearCCRigKill2Lag = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigKill2Lag(TEXT("xgear.CCRigKill2Lag"), GXGearCCRigKill2Lag, TEXT("CC test rig (tune4, with xgear.CCRigKill2): in rig step 1, +N = send the kill notice N seconds AFTER the kill (team call arrives first) / -N = send the kill notice first and do the kill N seconds later. Not in shipping builds."), ECVF_Cheat);
 float RigKill2LagSec() { return GXGearCCRigKill2Lag; }
+static float GXGearCCRigDroneHuman = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRigDroneHuman(TEXT("xgear.CCRigDroneHuman"), GXGearCCRigDroneHuman, TEXT("CC test rig (tune4 role sfx, net audit g N-13): from match second N, every 15 s an enemy operator bot sends a homing drone at the human pawn (target's owner-only SeenBits 4 then 2). 0 = off (default)"), ECVF_Cheat);
+float RigDroneHumanSec() { return GXGearCCRigDroneHuman; }
 static float GXGearCCRigPlaceHatch = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigPlaceHatch(TEXT("xgear.CCRigPlaceHatch"), GXGearCCRigPlaceHatch, TEXT("CC test rig (tune2): every N match seconds (+0.30 s) place player-controlled pawns on drop hatch 0 (0 = off)"), ECVF_Cheat);
 float RigPlaceHatchSec() { return GXGearCCRigPlaceHatch; }
@@ -674,6 +677,7 @@ bool RigPanelRejectKill() { return false; }
 bool RigPanelNoUndo() { return false; }
 float RigKill2Sec() { return 0.f; }
 float RigKill2LagSec() { return 0.f; }
+float RigDroneHumanSec() { return 0.f; }
 float RigPlaceHatchSec() { return 0.f; }
 #endif
 #if !UE_BUILD_SHIPPING
