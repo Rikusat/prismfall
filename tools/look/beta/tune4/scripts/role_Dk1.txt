@@ -1,0 +1,10 @@
+# 監査 k の判断できない 1 の確かめ（ログだけ）: 大事な音（自分の F = impact・下げの窓 0.5 秒）の窓の内に同じ地図を開き直す = 前の受け口の下げが押されたまま世界が替わる
+#   見る行: LogLoad の「not cleaned up」・落ちた事・世界 2 の下げた / 戻した（xgear.CCSoundLog 1）。陰性対照 = role_Dk0.txt（開き直しを 2 秒後）
+2.0 xgear.CCRoleSfx 1
+4.0 xgear.CCVfxDo me:-57.36:-81.92:55
+4.1 xgear.CCVfxDo place
+4.4 xgear.CCVfxDo skill:f:0:0.3
+4.5 open /Game/XGear/Maps/XGear_CCK_HaloB
+12.0 xgear.CCVfxDo me:-57.36:-81.92:55
+12.1 xgear.CCVfxDo place
+12.4 xgear.CCVfxDo skill:f:0:0.3

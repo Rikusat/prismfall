@@ -1,0 +1,9 @@
+# 監査 k の判断できない 1 の陰性対照（ログだけ）: role_Dk1.txt と同じで、開き直しを大事な音の 2 秒後（下げの窓 0.5 秒の外）にした物
+2.0 xgear.CCRoleSfx 1
+4.0 xgear.CCVfxDo me:-57.36:-81.92:55
+4.1 xgear.CCVfxDo place
+4.4 xgear.CCVfxDo skill:f:0:0.3
+6.5 open /Game/XGear/Maps/XGear_CCK_HaloB
+12.0 xgear.CCVfxDo me:-57.36:-81.92:55
+12.1 xgear.CCVfxDo place
+12.4 xgear.CCVfxDo skill:f:0:0.3
