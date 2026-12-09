@@ -30,6 +30,7 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCTeamState, AllyHP);
 	DOREPLIFETIME(AXGearCCTeamState, AllyTabRows);
 	DOREPLIFETIME(AXGearCCTeamState, Spotted);
+	DOREPLIFETIME(AXGearCCTeamState, KillCall);
 }
 
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
@@ -63,6 +64,15 @@ void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime, bool bWi
 	M.EndTime = EndTime;
 	M.HpEndTime = bWithHP ? EndTime : 0.f;
 	Marks.Add(M);
+}
+
+void AXGearCCTeamState::ServerKillCall(AXGearCCPawn* Killer, int32 N)
+{
+	if (!HasAuthority()) { return; }
+	KillCall.Seq = uint8(KillCall.Seq + 1); if (KillCall.Seq == 0) { KillCall.Seq = 1; }   // 0 = まだ無い
+	KillCall.N = uint8(FMath::Clamp(N, 1, 255));
+	KillCall.Killer = Killer;
+	ForceNetUpdate();   // 撃破の知らせ（機体の持ち主への知らせ）と同じ回りに出す = 音が遅れない
 }
 
 void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)

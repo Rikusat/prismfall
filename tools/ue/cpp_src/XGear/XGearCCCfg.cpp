@@ -529,6 +529,13 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
+// 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
+static int32 GXGearCCVoKillTeam = 1;
+static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーと手元の両方が読む = 形 A では両側に入れる"));
+static float GXGearCCVoKillChainSec = 10.f;
+static FAutoConsoleVariableRef CVarXGearCCVoKillChainSec(TEXT("xgear.CCVoKillChainSec"), GXGearCCVoKillChainSec, TEXT("CC docs/78 §5z-22・§5z-24: 前の撃破（チームの共有 = チームの最後の撃破）からこの秒の内に次を倒したら +1（既定 10）。過ぎたら 1 へ戻る"));
+int32 VoKillTeam() { return GXGearCCVoKillTeam; }
+float KillChainSec() { return FMath::Max(0.f, GXGearCCVoKillChainSec); }
 // 🔴 tune3: 分身（E）の再使用の秒。ビットが切 = 前の定数そのまま（同じ種の一致を崩さない）。数の上書き = xgear.CC5tP CloneCdSec=
 float CloneCdSecOf(int32 TuneBits)
 {

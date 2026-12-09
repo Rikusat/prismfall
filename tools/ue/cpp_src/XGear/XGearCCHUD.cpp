@@ -1314,8 +1314,18 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	auto KillSnd = [&]()
 	{
 		const bool bMine = Me->IsLocallyControlled() || Me == GetOwningPawn();
-		if (!(bMine && XGearCCSound::KillTplOn())) { Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow()); }   // 🔴 docs/78 §5z-23: 型の間は金属音が替わり（二重にしない）
-		if (bMine) { XGearCCSound::Announce(XGearCCSound::EVo::Kill); }
+		const bool bTpl = bMine && XGearCCSound::KillTplOn();
+		if (!bTpl) { Play(EId::Kill, bMine ? XGearCCSound::KillVoiceDuck() : 1.f, HitAtNow()); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }   // 🔴 docs/78 §5z-23: 型の間は金属音が替わり（二重にしない）
+		if (!bMine) { return; }
+		if (XGearCCCfg::VoKillTeam() != 0 && SndKcTs.IsValid())
+		{
+			// 🔴 tune4（docs/78 §5z-24）: チームの共有 = 型はチームの知らせ（下）が鳴らす = ここでは鳴らさない（二重にしない）。知らせが先に届いていたら済み・まだなら 0.35 秒まで待つ
+			if (Now - SndKcSelfT < 0.50f) { XGearCCSound::NoteTeamKillOwn(-(Now - SndKcSelfT) * 1000.f, false); SndKcSelfT = -9.f; }
+			else if (SndKcOwnPendT < 0.f) { SndKcOwnPendT = Now; }
+			return;
+		}
+		if (bTpl) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+		XGearCCSound::Announce(XGearCCSound::EVo::Kill);
 	};
 	if (XGearCCFeel::Bits(GetWorld()) != 0 && XGearCCFeel::KillSndAtNotice())
 	{
@@ -1326,9 +1336,9 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		{
 			SndKillSeq = Me->KillSeq; SndKillSeqT = Now;
 			// 数の欄が先に届いて待っていた = その撃破（今 鳴らす）/ 待ち切れて（0.10 秒）もう鳴らした = 鳴らさない（監査 軽-3: 2 回 鳴らない）/ まだ = 今 鳴らし、後から届く数の欄 1 つぶんを鳴らさない
-			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			if (SndKillPendT >= 0.f) { SndKillPendT = -1.f; KillSnd(); }
 			else if (Now - SndKillFallT < 0.60f) { SndKillFallT = -9.f; }
-			else { ++SndKillCredit; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			else { ++SndKillCredit; KillSnd(); }
 		}
 		if (KillUp > 0)
 		{
@@ -1337,10 +1347,40 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			if (KillUp - Use > 0 && SndKillPendT < 0.f) { SndKillPendT = Now; }
 		}
 		if (SndKillCredit > 0 && Now - SndKillSeqT >= 0.60f) { SndKillCredit = 0; }
-		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; SndKillFallT = Now; KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+		if (SndKillPendT >= 0.f && Now - SndKillPendT >= 0.10f) { SndKillPendT = -1.f; SndKillFallT = Now; KillSnd(); }
 	}
-	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { KillSnd(); XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+	else if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { KillSnd(); }
 	SndPrevKills = Me->CCStats.Kills;
+	{
+		// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破の知らせ = 味方だけに配る器の通し番号が変わった → 型を鳴らす（自分の撃破 = 段 2 / 味方の撃破 = 段 3）。
+		//    Me = この画面の持ち主の機体（倒れている間も同じ機体）= 自分のチームの器だけを見る（敵の器は、ネットワークでは届かず、1 台の試合でも読まない）
+		AXGearCCTeamState* Kts = (XGearCCCfg::VoKillTeam() != 0) ? AXGearCCTeamState::Get(GetWorld(), Me->Team) : nullptr;
+		if (Kts != SndKcTs.Get()) { SndKcTs = Kts; SndKcSeq = Kts ? Kts->KillCall.Seq : 0; SndKcOwnPendT = -1.f; SndKcSelfT = -9.f; SndKcFallT = -9.f; }   // 初めて見えた器（入った直後・チームが替わった）= 今の番号から（前の知らせを鳴らさない）
+		else if (Kts && Kts->KillCall.Seq != SndKcSeq)
+		{
+			SndKcSeq = Kts->KillCall.Seq;
+			const bool bSelf = Kts->KillCall.Killer.Get() == Me;
+			if (bSelf && Now - SndKcFallT < 3.0f) { SndKcFallT = -9.f; XGearCCSound::NoteTeamKillLate(); }   // 知らせが遅れて、前の道でもう鳴らした撃破 = 鳴らし直さない（二重にしない）
+			else
+			{
+				if (XGearCCSound::AnnounceTeamKill(int32(Kts->KillCall.N), bSelf, Me->bDead) && bSelf) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+				if (bSelf)
+				{
+					if (SndKcOwnPendT >= 0.f) { XGearCCSound::NoteTeamKillOwn((Now - SndKcOwnPendT) * 1000.f, false); }   // 撃破の知らせが先 → チームの知らせが後
+					else { SndKcSelfT = Now; }                                                                          // チームの知らせが先
+				}
+			}
+			SndKcOwnPendT = -1.f;   // どの知らせでも待ちを解く（自分の撃破が味方の撃破と同じ回りで届くと、器には後の 1 つだけが載る = 前の道でもう 1 回 鳴らさない）
+		}
+		if (SndKcOwnPendT >= 0.f && Now - SndKcOwnPendT >= 0.35f)
+		{
+			// チームの知らせが来なかった（器が届いていない・落ちた）= 前の道（手元の数）で鳴らす = 黙って無音にしない
+			SndKcOwnPendT = -1.f; SndKcFallT = Now;
+			XGearCCSound::NoteTeamKillOwn(0.f, true);
+			if (XGearCCSound::KillTplOn()) { XGearCCFeel::Mark(TEXT("kill"), TEXT("sound")); }
+			XGearCCSound::Announce(XGearCCSound::EVo::Kill);
+		}
+	}
 	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
 	if (bSndPrevDead && !Me->bDead && Me->MaxHP > 0.f) { Play(EId::Respawn, 1.f, nullptr, FOld::None()); }   // 新: 復帰した
 	bSndPrevDead = Me->bDead;

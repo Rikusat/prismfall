@@ -204,6 +204,12 @@ private:
 	void TickDrones(float Dt);
 	void EnsureTeamStates();
 	TWeakObjectPtr<AXGearCCTeamState> TeamSt[2];          // 味方だけに配る器（チームごと）
+	// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破（サーバーだけ）。数 = チームの最後の撃破から xgear.CCVoKillChainSec 秒の内なら +1・過ぎたら 1。撃破した本人が倒されても戻さない
+	int32 TeamKillN[2] = { 0, 0 };
+	float TeamKillLastT[2] = { -1.e9f, -1.e9f };
+	int32 TeamKillHist[2][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };   // 計器: 段ごとの回数（1・2・3・4 以上）
+	int32 TeamKillMaxN[2] = { 0, 0 };
+	void TeamKillCall(AXGearCCPawn* From);
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
 	int32 MarksMade = 0, RayHits = 0, RayCasts = 0, DronesDown = 0, DronesSent = 0;   // 証人（台本）
 	int32 WallsPlaced = 0;       // 証人（台本）

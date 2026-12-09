@@ -390,7 +390,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 		for (int32 i = 0; i < Target->Sk.HitBy.Num(); ++i) { AXGearCCPawn* Hb = Target->Sk.HitBy[i].Get(); if (Hb && Hb != From && Now() - Target->Sk.HitByT[i] <= Skill::AssistSec) { Cred.Add(Hb); } }
 		for (AXGearCCPawn* C : Cred) { if (C->RoleIdx == 0 && C->Move && !C->bDead) { C->Move->DashCdT *= Skill::TailwindK; ++Tailwinds; } }
 		// 🔴 段 6: 成績（撃破 = とどめ・アシスト = 8 秒以内に当てた味方・被撃破）
-		if (From && From->Team != Target->Team) { ++From->CCStats.Kills; }
+		if (From && From->Team != Target->Team) { ++From->CCStats.Kills; TeamKillCall(From); }
 		for (AXGearCCPawn* C : Cred) { if (C != From && C->Team != Target->Team) { ++C->CCStats.Assists; } }
 		++Target->CCStats.Deaths;
 	}
@@ -2898,6 +2898,20 @@ void UXGearCCRules::TickSpotted()
 }
 
 // ════ 🔴 段 5: bot の目と回す役が読む口（読むだけ）════
+// 🔴 tune4（docs/78 §5z-24）: チームの連続の撃破を数えて、味方だけに配る器へ知らせを書く（敵のチームには届かない）
+void UXGearCCRules::TeamKillCall(AXGearCCPawn* From)
+{
+	if (!From || From->Team < 0 || From->Team > 1) { return; }
+	const int32 T = From->Team;
+	const float Tn = Now();
+	const int32 N = (TeamKillN[T] > 0 && Tn - TeamKillLastT[T] <= XGearCCCfg::KillChainSec()) ? TeamKillN[T] + 1 : 1;
+	TeamKillN[T] = N; TeamKillLastT[T] = Tn;
+	++TeamKillHist[T][FMath::Min(N, 4) - 1];
+	TeamKillMaxN[T] = FMath::Max(TeamKillMaxN[T], N);
+	if (XGearCCCfg::VoKillTeam() == 0) { return; }   // 前の形 = 知らせを配らない（手元が本人の数で鳴らす）
+	if (AXGearCCTeamState* Ts = TeamSt[T].Get()) { Ts->ServerKillCall(From, N); }
+}
+
 AXGearCCTeamState* UXGearCCRules::TeamStateOf(int32 Team) const { return (Team >= 0 && Team < 2) ? TeamSt[Team].Get() : nullptr; }
 AXGearCCPawn* UXGearCCRules::HomePawn(int32 i) const { return Homes.IsValidIndex(i) ? Homes[i].P.Get() : nullptr; }
 float UXGearCCRules::RespawnInOf(const AXGearCCPawn* P) const
