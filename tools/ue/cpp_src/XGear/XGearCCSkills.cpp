@@ -1295,6 +1295,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	AddPanel(P->Team, L, PlYaw, Tune::PanelLifeSec, P);
 	K.PanelReadyAt = Now() + (bV2 ? P->Move->PanCdT : XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec));
 	++TunePanelsMade;
+	P->Move->PanUndoStep = -1;   // 監査 tune3_d 軽い 1: 置けた = この押しの控えは要らない（次の押しまで残さない）
 	P->NetSkill.UseQ += 1;
 	const FVector2D Mp = P->MapXY();
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル %s（盤面 %.1f, %.1f・向き %.0f°・%.0f × %.0f m・チームの枚数 %d）"), T, *P->GetName(), Mp.X, Mp.Y, PlYaw, Tune::PanelLenM, Tune::PanelHalfWM * 2.f, FMath::Min(N + 1, Tune::PanelMax));

@@ -105,8 +105,7 @@ public:
 	float PanUndoVF = 0.f, PanUndoEnv = 0.f;
 	int64 PanUndoStep = -1;            // 控えた時の刻みの数（SimSteps）。-1 = 控えなし
 	int32 PanUndos = 0;                // 戻した回数（証人）
-	int32 PanUndoStartsSeen = 0;       // 🔴 監査 tune3_c 破-1b: 控えを見た時の「自分で置いた回数」= 変わった刻み = Q を受けた刻み（状態の一覧には入れない = 控えと同じ扱い）
-	bool bPanQStep = false;            // この刻みに Q を受けた（刻みの中だけの印）
+	int32 PanUndoStartsSeen = 0;       // 🔴 監査 tune3_c 破-1b・tune3_d 破-1c: 控えを取った時の「自分で置いた回数」= 変わった刻み = Q を受けた刻み = その刻みの前の速さと頭打ちを必ず控える（状態の一覧には入れない = サーバーの規則だけが読む・次の Q の刻みか置けた時まで残る）
 	void PanRejectUndo();              // 規則（サーバー）が呼ぶ: この押しが上げた速さと頭打ちを、上げる前へ戻す
 	float PanPrevT = 0.f;         // 状態の欄: 最後の「自分で置く」の直前の加速の残り = 規則が退けた時にこの値へ戻す（0 = この押しが加速を始めた = 蹴りも消す）
 	float PanKStep = 1.f;          // 最後の刻みのパネルの倍率（計器）

@@ -1312,10 +1312,13 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	bPanEnterStep = false;
 	if (bPanShort)
 	{
-		// 🔴 監査 tune3_c 破-1b: Q を受けた刻み（自分で置いた回数が変わった刻み）= 前の控えを必ず消す。控えを取るのはこの刻みに速さを上げた時だけ（PanShortApply）
-		bPanQStep = (PanStarts != PanUndoStartsSeen);
-		PanUndoStartsSeen = PanStarts;
-		if (bPanQStep) { PanUndoStep = -1; }
+		// 🔴 監査 tune3_c 破-1b・tune3_d 破-1c: Q を受けた刻み（自分で置いた回数が変わった刻み）= この刻みの前の速さと頭打ちを必ず控える（上げたかどうかに依らない）。
+		//    規則が退けたら PanRejectUndo が今の速さをこの控え以下へ切る = 押した刻みの上げも、規則が読むまでの間に「自分で置いた所」を踏み直した上げも残らない
+		if (PanStarts != PanUndoStartsSeen)
+		{
+			PanUndoStartsSeen = PanStarts;
+			PanUndoVF = FwdSpeedMps; PanUndoEnv = EnvMps; PanUndoStep = SimSteps;   // FwdSpeedMps = 前の刻みの終わりの前向きの速さ（この刻みはまだ進めていない）
+		}
 		// 🔴 tune3（docs/78 §5z-20）: 踏んだ瞬間が最大・減速の形で戻る。上に居ても満に戻さない。残りが半分を切ってから踏めば満へ戻る
 		if (bOn && PanT <= PanSecIn * 0.5f)
 		{
@@ -1364,16 +1367,15 @@ FORCENOINLINE void UXGearCCMovement::PanShortApply(float& VF, float Target, floa
 {
 	const bool bEnter = bPanEnterStep;
 	bPanEnterStep = false;
-	const bool bQ = bPanQStep;
-	bPanQStep = false;
 	if (ThrK <= 0.f || Target <= 0.f || VF <= 0.f) { return; }
-	if (bEnter) { if (VF < Target) { if (bQ) { PanUndoVF = VF; PanUndoEnv = EnvMps; PanUndoStep = SimSteps; } VF = Target; ++PanSnaps; } return; }   // 🔴 監査 tune3_b 破-1・tune3_c 破-1b: Q を受けた刻みに上げた時だけ、上げる前を控える（味方のパネルを踏んだ刻みの上げは控えない = 退けられる物でない）
+	if (bEnter) { if (VF < Target) { VF = Target; ++PanSnaps; } return; }
 	if (VF > Target) { VF = FMath::Max(Target, VF - PanBleedIn * Dt); }
 }
 
 // 🔴 監査 tune3_b 破-1・tune3_c 破-1b: 規則が退けた Q = その押しの刻みが上げた速さと頭打ちを、上げる前へ戻す（押す前の加速の残りが 0 でも、半分以下でも = 新しい形はどちらも掛け直して上げる）。
 //    前 = 加速の残りと蹴りだけ戻していた → 新しい形では 2 倍の速さが残った（台本 37 ⑥ = 29.5 m/s・⑦ = 29.2 m/s）。
-//    控えは Q を受けた刻みに必ず消し、その刻みに上げた時だけ取る = 在れば、今 退けられた押しの物（古い控えは残らない = 押す前の残りや刻みの数の門は要らない）
+//    🔴 tune3_d 破-1c: 控えは Q を受けた刻みに必ず取る（その刻みの前の速さ）= 在れば、今 退けられた押しの物。戻し = 今の速さを控え以下へ切る（下げる向きだけ）=
+//    押した後の速さの増えは、どの刻み・どの枝で上がった物でも残らない（押した刻みから規則が読むまでの間の、普通の加速の数刻み分も切る = 退けた押しの側に得を残さない向き）
 FORCENOINLINE void UXGearCCMovement::PanRejectUndo()
 {
 	const int64 At = PanUndoStep;
