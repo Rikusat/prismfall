@@ -71,7 +71,10 @@ def main():
                   "%.1f xgear.CCVfxDo foeskill:f:1:0.3" % (t + 5.0),     # 敵のディフェンダーの F（自機の足元 = 受けた機体）
                   "%.1f xgear.CCVfxDo foeskill:alt:4:3.0" % (t + 9.0),   # 敵のジャマーの透明（8 m = 敵には小さめ）
                   "%.1f xgear.CCVfxDo foe:30:0" % (t + 13.0),
-                  "%.1f xgear.CCVfxDo foeskill:e:3:0.3" % (t + 13.3)]    # 敵のドローンが自機へ（近い間の知らせ・張り付き = レーザー・飛ぶ音の向き）
+                  "%.1f xgear.CCVfxDo foeskill:e:3:0.3" % (t + 13.3),    # 敵のドローンが自機へ（近い間の知らせ・張り付き = レーザー・飛ぶ音の向き）
+                  "%.1f xgear.CCVfxDo %s" % (t + 17.6, ME), "%.1f xgear.CCVfxDo foe:10:0" % (t + 17.7),
+                  "%.1f xgear.CCVfxDo foeskill:q:4:0.2" % (t + 17.8),    # 敵のジャマーの分身（自機の前）
+                  "%.1f xgear.CCNetAutoFire 1" % (t + 18.4), "%.1f xgear.CCNetAutoFire 0" % (t + 21.4)]   # いちばん近い敵（= 分身もある）を撃つ = 分身を割った本人の音
             t += BLOCK
     L.append("%.1f xgear.CCRoleSfx 1" % t)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

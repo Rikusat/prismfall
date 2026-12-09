@@ -188,7 +188,7 @@ namespace
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallR> GWallR;
 	bool bGFirst = true;
 	bool bGMembIn = false, bGMembPrev = false; FVector GMembC = FVector::ZeroVector; float GMembR = 0.f; double GMembT = 0.0; uint32 GMembKey = 0;
-	int32 GMembEnter = 0;
+	int32 GMembEnter = 0, GMembApplied = 0;   // ドームに入った数・膜を掛けた音の数（一発は鳴らし始めに 1 回・ループは 1 フレームに 1 回）
 	uint8 GMfPrev = 0; bool bGMfInit = false;
 	double GWarnNext = -1.0;
 	uint8 GUqPrev = 0; bool bGUqInit = false; double GScanT = -99.0; float GScanMarkEnd = -1.f; bool bGFoundDone = true;
@@ -587,6 +587,7 @@ float XGearCCSound::RoleMembraneHz(const FVector& Src)
 	if (!bGMembIn || GXGearCCDomeMuffle == 0 || RoleMode() != 1) { return 0.f; }
 	if (FVector::Dist(Src, GMembC) <= GMembR) { return 0.f; }   // ドームの中の音 = 削らない
 	const float Wob = 1.f + FMath::Clamp(GXGearCCDomeWobble, 0.f, 0.5f) * FMath::Sin(float(GMembT) * 2.f * PI * 4.f);
+	++GMembApplied;
 	return FMath::Max(200.f, GXGearCCDomeHz * Wob);
 }
 
@@ -615,6 +616,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		return;
 	}
 	LoadRole(S);
+	const double T1 = FPlatformTime::Seconds();   // 重さ = 資産の読み込み（最初の 1 回）を除く
 	TickTest(W, S, Me);
 	const double Now = W->GetTimeSeconds();
 	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
@@ -806,7 +808,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 	UpdateSlots(W, S, Dt, Lp);
 	for (auto It = GPrev.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
 
-	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	const double Ms = (FPlatformTime::Seconds() - T1) * 1000.0;   (void)T0;
 	GPerfSum += Ms; GPerfMax = FMath::Max(GPerfMax, Ms); ++GPerfN;
 	if (Now - GLogT >= 30.0)
 	{
@@ -814,8 +816,8 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		int32 NSw = 0, NSi = 0, NOne = 0, NLoop = 0;
 		for (int32 i = 0; i < 256; ++i) { NSw += GSwpN[i]; NSi += GSilN[i]; }
 		for (int32 k = 0; k < NR; ++k) { NOne += GOneN[k]; NLoop += GLoopN[k]; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d ｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
-		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] t=%.0f 口 %d ｜ 波を替えた %d・前の音を止めた %d・新しい一発 %d・ループ 始め %d（今 %d・向きの部品 %d）・ドームに入った %d（膜を掛けた %d）｜ 透明の音: 敵に小さく %d・見通しの外で鳴らさない %d・敵のループを門で見送った %d ｜ 重さ 平均 %.4f ms・最大 %.4f ms（%d フレーム）"),
+		       Now, RoleMode(), NSw, NSi, NOne, NLoop, GSlots.Num(), GFx.Num(), GMembEnter, GMembApplied, GFoeCloakPlayed, GFoeCloakBlocked, GFoeLoopBlocked, GPerfN > 0 ? GPerfSum / GPerfN : 0.0, GPerfMax, GPerfN);
 	}
 }
 
