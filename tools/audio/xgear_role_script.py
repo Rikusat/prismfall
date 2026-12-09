@@ -6,7 +6,7 @@
 台本の行 = 「<試合の秒> <命令>」（C++ の xgear.CCRoleScriptFile が試合の時計で打つ・出荷の版に無い）。
   1 行目 = 当て先でない音を全部 0 にする（xgear.CCSfxP <名前>.vol=0,…）= 口 2（無音）の区間が録音で本当に無音かを見られる。
   ロールごとに 口 0（前）→ 2（無音）→ 1（新）の 3 区間（22 秒ずつ）= 同じランの中で同じ操作を 3 回（撮るリグ xgear.CCVfxDo = 製品の入力の道）:
-    +0.0 口を替える / +0.3 敵と味方を前に置く / +1.0 射撃 1.2 秒 / +4.0 Q / +8.0 E（1.5 秒押す）/ +12.0 F / +16.0 右クリック 2.5 秒
+    +0.0 口を替える / +0.3 敵と味方を前に置く / +1.0 射撃 1.2 秒（xgear.CCNetAutoFire = 手元の入力の道）/ +4.0 Q / +7.6 敵を 9 m へ / +8.0 E（1.5 秒押す）/ +12.0 F / +16.0 右クリック 2.5 秒
   --foe = 敵の側の当て先（敵の機体が自機へ: サポートのビーム・アンカー・透明・ドローン）を 3 区間。
 役の番号 = 0 アサルト / 1 ディフェンダー / 2 サポート / 3 オペレーター / 4 ジャマー（xgear.CCRole と同じ）。
 """
@@ -53,7 +53,10 @@ def main():
     for r in roles:
         for m in MODES:
             L += ["%.1f xgear.CCRoleSfx %d" % (t, m), "%.1f xgear.CCVfxDo place" % (t + 0.3),
-                  "%.1f xgear.CCVfxDo fire:%d:foe:1.2" % (t + 1.0, r), "%.1f xgear.CCVfxDo skill:q:%d:0.2" % (t + 4.0, r),
+                  "%.1f xgear.CCVfxDo fire:%d:floor:0.05" % (t + 0.6, r),   # 役を替える（床へ 0.05 秒 = サーバーの道の弾 = 手元の発砲音は鳴らない・右クリックはオペレーターの飛行を入れるので使わない）
+                  "%.1f xgear.CCNetAutoFire 1" % (t + 1.0), "%.1f xgear.CCNetAutoFire 0" % (t + 2.2),   # 射撃 = 手元の入力の道（撮るリグの fire: はサーバーの道 = 手元の発砲音を通らない）
+                  "%.1f xgear.CCVfxDo skill:q:%d:0.2" % (t + 4.0, r),
+                  "%.1f xgear.CCVfxDo foe:9:0" % (t + 7.6),   # E の前に敵を 9 m へ（サポートのビームの届く所）
                   "%.1f xgear.CCVfxDo skill:e:%d:1.5" % (t + 8.0, r), "%.1f xgear.CCVfxDo skill:f:%d:0.3" % (t + 12.0, r),
                   "%.1f xgear.CCVfxDo skill:alt:%d:2.5" % (t + 16.0, r)]
             t += BLOCK
