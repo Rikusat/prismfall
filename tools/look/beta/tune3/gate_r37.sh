@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# tune3: 規則の台本 37（加速パネル v2 = ① コアの内部で Q ② 速さ ③ 味方が踏む ④ 相手が踏む ⑤ 落とし口の上で Q ⑥ 規則が退けた Q）を 1 本だけ回す（1 本 = 1 ジョブ）。
+#   監査 tune3_b 破-1（規則が退けた Q が速さの上げを残す）は、この台本をゲートに入れていなかったので気づけなかった = 加速パネル・規則の取り消しに触ったら回す。
+#   引数 1 = 札 / 2 = 足す命令（空 = 既定・例 "xgear.CC5tP PanelShape=0" = 前の形）。線 = ✅ 6 行・🔴 0 行。出力 = C:/xgear_tools/board/gate_r37_<札>.txt・終わりの印 = .done
+cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+T="${1:-t3}"; EX="$2"
+O="/c/xgear_tools/board/gate_r37_${T}"
+rm -f "$O.done"
+SHOTS=0 bash tools/look/cc_final/run_meas.sh "gate_r37_${T}" 40 "xgear.CCMatch 1, xgear.CCRuleTest 37, xgear.CCPreSec 4${EX:+, $EX}" > /dev/null 2>&1
+L="/c/xgear_tools/meas/gate_r37_${T}.log"
+grep -a "台本 37" "$L" | cut -c60-420 > "$O.txt"
+OK=$(grep -a -c "台本 37.*✅" "$L"); NG=$(grep -a -c "台本 37.*🔴" "$L")
+if [ "$OK" = "6" ] && [ "$NG" = "0" ]; then R="✅"; rc=0; else R="🔴"; rc=1; fi
+echo "$R 台本 37: ✅ $OK 行（線 6）・🔴 $NG 行（線 0）${EX:+ ｜ 足した命令 = $EX}" | tee -a "$O.txt"
+echo "rc=$rc $(date +%H:%M:%S)" > "$O.done"
+exit $rc
