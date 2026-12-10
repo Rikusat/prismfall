@@ -2138,10 +2138,10 @@ void AXGearCCBoardView::ApplyKitMaterials()
 				MID->SetScalarParameterValue(TEXT("NeonSite"), RSite);
 				MID->SetScalarParameterValue(TEXT("NeonHold"), bRWob ? GXGearCCGlowHold : -1.f);
 				MID->SetScalarParameterValue(TEXT("NeonWobF"), (bRWob && RSite < -0.5f) ? 1.f / FMath::Clamp(XGearLookLB::P(TEXT("GlowWobbleSec"), XGearTuning::LB::CC::GlowWobbleSec), 0.33f, 30.f) : 0.f);   // 🔴 下限 0.33 秒 = 1 秒に 3 回まで
-				MID->SetVectorParameterValue(TEXT("NeonShape"), FLinearColor(XGearLookLB::P(TEXT("NeonCoreK"), 14.f), XGearLookLB::P(TEXT("NeonHaloK"), 3.2f), XGearLookLB::P(TEXT("NeonTailK"), 0.9f), 1.f));
+				MID->SetVectorParameterValue(TEXT("NeonShape"), FLinearColor(XGearLookLB::P(TEXT("NeonCoreK"), 10.f), XGearLookLB::P(TEXT("NeonHaloK"), 3.2f), XGearLookLB::P(TEXT("NeonTailK"), 0.9f), 1.f));
 				MID->SetScalarParameterValue(TEXT("NeonHaloW"), XGearLookLB::P(TEXT("NeonHaloW"), 0.30f));
-				MID->SetScalarParameterValue(TEXT("NeonSheathK"), XGearLookLB::P(TEXT("NeonSheathK"), 9.f));     // 芯のすぐ外の濃い色の鞘（焼いた材には無い欄 = 効かないだけ）
-				MID->SetScalarParameterValue(TEXT("NeonSheathW"), XGearLookLB::P(TEXT("NeonSheathW"), 2.6f));
+				MID->SetScalarParameterValue(TEXT("NeonSheathK"), XGearLookLB::P(TEXT("NeonSheathK"), 12.f));     // 芯のすぐ外の濃い色の鞘（焼いた材には無い欄 = 効かないだけ）
+				MID->SetScalarParameterValue(TEXT("NeonSheathW"), XGearLookLB::P(TEXT("NeonSheathW"), 3.2f));
 				{
 					// 輪の寸法 = 部品の見えの範囲から（殻 = 輪の軸のまわりの管: 縦の半分 = 殻の半径・横の半分 = 輪の半径 + 殻の半径）。芯の半径 = 焼いた材の既定（設計の値）× 倍率
 					const FBoxSphereBounds Bd = C->Bounds;
@@ -2149,10 +2149,10 @@ void AXGearCCBoardView::ApplyKitMaterials()
 					FLinearColor Dim(ShellCm * 0.01f, ShellCm * 0.01f * 0.085f, 2.2f, 1.f);
 					FLinearColor BakedDim;
 					if (Baked && Baked->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("NeonDim")), BakedDim)) { Dim.G = BakedDim.G; Dim.B = BakedDim.B; if (!Shared) { Dim.R = BakedDim.R; } }
-					MID->SetVectorParameterValue(TEXT("NeonDim"), FLinearColor(Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.5f), XGearLookLB::P(TEXT("NeonTailP"), Dim.B), 1.f));
+					MID->SetVectorParameterValue(TEXT("NeonDim"), FLinearColor(Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.0f), XGearLookLB::P(TEXT("NeonTailP"), Dim.B), 1.f));
 					MID->SetVectorParameterValue(TEXT("NeonRC"), FLinearColor(float(Bd.Origin.X), float(Bd.Origin.Y), float(Bd.Origin.Z), 1.f));
 					MID->SetScalarParameterValue(TEXT("NeonR"), RingCm);
-					if (!bLiveOnlyPass) { UE_LOG(LogTemp, Warning, TEXT("[CC-RING] 殻 %s: 材 %s ｜ 輪の中心 (%.1f, %.1f, %.1f) m・半径 %.1f m・殻 %.2f m・芯 %.3f m（部品の見えの範囲から）"), *Cls, *Base->GetName(), Bd.Origin.X * 0.01, Bd.Origin.Y * 0.01, Bd.Origin.Z * 0.01, RingCm * 0.01f, Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.5f)); }
+					if (!bLiveOnlyPass) { UE_LOG(LogTemp, Warning, TEXT("[CC-RING] 殻 %s: 材 %s ｜ 輪の中心 (%.1f, %.1f, %.1f) m・半径 %.1f m・殻 %.2f m・芯 %.3f m（部品の見えの範囲から）"), *Cls, *Base->GetName(), Bd.Origin.X * 0.01, Bd.Origin.Y * 0.01, Bd.Origin.Z * 0.01, RingCm * 0.01f, Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.0f)); }
 				}
 				Use = MID;
 				++NNeon;
