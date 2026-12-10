@@ -85,7 +85,7 @@ float XGearCCDark::LevelVal(const TCHAR* Name)
 		{ TEXT("GradK"),  { 0.000f, 0.012f, 0.030f } },   // 空の層の色（夜の藍 → ほぼ黒）
 		{ TEXT("LumK"),   { 0.006f, 0.012f, 0.025f } },   // 大気の空の明るさ（見える空と、空の写しの両方）
 		{ TEXT("SunK"),   { 0.000f, 0.000f, 0.000f } },   // 鍵の光（月は無い）
-		{ TEXT("CoreLK"), { 0.60f,  0.70f,  0.80f  } },   // コアの染める灯
+		{ TEXT("CoreLK"), { 0.25f,  0.32f,  0.45f  } },   // コアの染める灯（暗闇の中は周りが暗い = 同じ強さだと床と機体が持ち主の色に染まり切る）
 	};
 	const int32 L = Level();
 	for (const FRow& R : Rows)

@@ -3590,6 +3590,7 @@ void AXGearCCBoardView::TickDark()
 		{
 			bBoltLit = false;
 			DarkFlashK = 1.f;
+			if (XGearLookLB::P(TEXT("DkLogEnv"), 0.f) > 0.5f) { UE_LOG(LogTemp, Log, TEXT("[CC-DARKENV] w=%.3f 稲光 -1 山 0 明るさ 0.0000 埋めの光の倍率 1.000"), W->GetTimeSeconds()); }
 			if (AActor* A = BoltActor.Get()) { A->SetActorHiddenInGame(true); }
 			if (KeyC && DarkKeyBase >= 0.f && GXGearCCKitSun < 0.f) { KeyC->SetIntensity(DarkKeyBase); }
 		}
@@ -3609,7 +3610,7 @@ void AXGearCCBoardView::TickDark()
 			const float AzUE = FMath::DegreesToRadians(UXGearCCBoard::MapYawToWorld(S.AzDeg));
 			KI->SetVectorParameterValue(FName(TEXT("BoltA")), FLinearColor(AzUE, S.Seed, Env, Pv(TEXT("DkMirror"), 1.f)));
 			KI->SetVectorParameterValue(FName(TEXT("BoltB")), FLinearColor(Pv(TEXT("DkBoltTop"), 0.34f), Pv(TEXT("DkBoltLean"), 0.30f), Pv(TEXT("DkBoltW"), 0.0022f), Pv(TEXT("DkBoltGlowW"), 0.012f)));
-			KI->SetVectorParameterValue(FName(TEXT("BoltC")), FLinearColor(Pv(TEXT("DkBoltK"), 26.f) * ExpK, Pv(TEXT("DkGlowK"), 0.9f) * ExpK, Pv(TEXT("DkCloudK"), 0.9f) * ExpK, Pv(TEXT("DkBranchK"), 0.8f)));
+			KI->SetVectorParameterValue(FName(TEXT("BoltC")), FLinearColor(Pv(TEXT("DkBoltK"), 26.f) * ExpK, Pv(TEXT("DkGlowK"), 0.9f) * ExpK, Pv(TEXT("DkCloudK"), 0.7f) * ExpK, Pv(TEXT("DkBranchK"), 0.8f)));
 			KI->SetVectorParameterValue(FName(TEXT("ColBlue")), FLinearColor(0.16f, 0.48f, 1.00f, 1.f));
 			KI->SetVectorParameterValue(FName(TEXT("ColRed")), FLinearColor(1.00f, 0.13f, 0.22f, 1.f));
 		}
@@ -3619,6 +3620,8 @@ void AXGearCCBoardView::TickDark()
 	DarkFlashK = 1.f + FMath::Clamp(Pv(TEXT("DkAmb"), 2.5f), 0.f, 6.f) * Env * FMath::Clamp(DarkNow, 0.f, 1.f);
 	if (KeyC && DarkKeyBase >= 0.f && GXGearCCKitSun < 0.f) { KeyC->SetIntensity(DarkKeyBase * DarkFlashK); }
 	bBoltLit = true;
+	// 測る口（既定は切）: xgear.LBParam DkLogEnv=1 = 稲光の明るさを毎フレーム記録する（点滅の数え = tools/look/beta/tune6/scripts/t6_flash_check.py）
+	if (Pv(TEXT("DkLogEnv"), 0.f) > 0.5f) { UE_LOG(LogTemp, Log, TEXT("[CC-DARKENV] w=%.3f 稲光 %d 山 %d 明るさ %.4f 埋めの光の倍率 %.3f"), W->GetTimeSeconds(), S.Index, Pulse, Env, DarkFlashK); }
 }
 
 void AXGearCCBoardView::ApplyCoreScale()
