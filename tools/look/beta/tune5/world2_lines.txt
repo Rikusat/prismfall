@@ -1,0 +1,8 @@
+[2026.12.09-22.41.25:413]LogLoad: LoadMap: /Game/XGear/Maps/XGear_CCK_HaloB?Name=Player
+[2026.12.09-22.41.26:616][CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 91・口 xgear.CCSfxSet 3）
+[2026.12.09-22.41.43:629][CC-AMB] コアの中の空気 = A4-2 ｜ この世界の 1 回目 = A4-2（口 xgear.CCSfxAmbCoreAlt 1・この世界の入り 1 回目・外に居た -1.0 秒・替える境 3.0 秒）
+[2026.12.09-22.41.50:631][CC-AMB] コアの中の空気 = A4-3 ｜ 交互 = 替えた（口 xgear.CCSfxAmbCoreAlt 1・この世界の入り 2 回目・外に居た 4.0 秒・替える境 3.0 秒）
+[2026.12.09-22.41.57:638][CC-AMB] コアの中の空気 = A4-2 ｜ 交互 = 替えた（口 xgear.CCSfxAmbCoreAlt 1・この世界の入り 3 回目・外に居た 4.0 秒・替える境 3.0 秒）
+[2026.12.09-22.42.00:135]LogLoad: LoadMap: /Game/XGear/Maps/XGear_CCK_HaloB
+[2026.12.09-22.42.01:360][CC-SOUND] 受け口を作った（HUD・2D・前の合成の声 12・名前の表 91・口 xgear.CCSfxSet 3）
+[2026.12.09-22.42.34:069][CC-AMB] コアの中の空気 = A4-2 ｜ この世界の 1 回目 = A4-2（口 xgear.CCSfxAmbCoreAlt 1・この世界の入り 1 回目・外に居た -1.0 秒・替える境 3.0 秒）
