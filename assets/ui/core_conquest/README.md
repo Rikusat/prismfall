@@ -16,3 +16,4 @@
 - 🔴 はみ出しと要らない光（Ric 2026-11-25）: `py -3 -X utf8 tools/ui/xgear_ui_bleed.py --parts`（部品の段 = 生成物の芯の外に不透明度が残っていないか・ぼかしの形が芯の内か）/ `--screen <枚の置き場>`（画面の段 = 撮る口 7 の枚）。
 - UE に入れる形へ整える = `py -3 -X utf8 tools/ui/xgear_ui_prep.py`（ready が content の前に回す）→ `_game/`（生成物・手で直さない）→ UE の content 25 が取り込む（表に無い部品の写しと取り込みは消す）。
 - 透過 PNG。透過にできないときは真っ黒の単色の背景（CC が抜く）。字と数字は絵に入れない。
+- 🔴 試合中の HUD の部品（Ric 2026-12-10・`XGEAR_HUD_match_parts_v2.zip`）: 置き場 = `hud_match/`（照準 `XGEAR_HUD_crosshair_{blue|red}_{役}.png` 10・印 `XGEAR_HUD_enemymark_{blue|red}_{役}.png` 10・体力の棒 `XGEAR_HUD_enemymark_hpbar_{blue|red}.png` 2・名前はそのまま）と `hud_match/_ref/`（置き方の見本 2 枚 = ゲームには入れない）。整える = 同じ `xgear_ui_prep.py`（群 hud_match・縮めない・照準は狙いの中心を板の真ん中へ）。印の部品は名前が enemymark だが、自分のパネルとキルログにも使う。口と確かめ = `tools/look/beta/tune5/REPORT_tune5_hud.md`。
