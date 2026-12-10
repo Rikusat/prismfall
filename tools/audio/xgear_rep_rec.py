@@ -5,11 +5,11 @@
 
 試しのラン（[CC-REP-TEST] の行がある = xgear.CCSfxRepTest）: 当て先 31 個 × 口 0（前）→ 2（無音）→ 1（新）。1 個ずつ:
   前の音 = [CC-SOUND-EV] の当て先の名前のうち、同じ刻みに [CC-REP-EV] 替えた が無い物 / 新 = [CC-REP-EV] 替えた・一発 capwarn / 止めた = [CC-REP-EV] 止めた。
-  録音 = 窓（鳴らした刻み +0.02 〜 +2.6 秒）の頭（dBFS）。波形の相関 = 窓の録音（左右を足した 1 本）と、新しい音（取り込んだ形）・前の音（第 3 段の原本・版 a/b/c の大きい方）の正規化した相互相関の頭。
-     音程を揺らす物（19・制圧の刻み・面に当たった・橋の軋み・前の被弾）は相関が下がる = 参考。
+  録音 = 窓（鳴らした刻み +0.02 〜 +2.6 秒）の頭（dBFS）。似ているか = 窓の録音（左右を足した 1 本）と、新しい音（取り込んだ形）・前の音（第 3 段の原本・版 a/b/c の近い方）の
+     包絡の相関（5 ms の RMS・ずらして一番合う所）と 10 のオクターブの帯の力の差（dB）。音程を動かす物（19・制圧の刻みの段 9・面に当たった・橋の軋み）は測らない。
   合否: 口 0 = 新 0・前 1 以上・録音 > −50 dBFS（19 = 前に無い新しい出来事 = 新 0・前 0・録音 ≤ −60）
         口 2 = 前 0・新 0・止めた 1 以上（19 は 0）・録音 ≤ −60 dBFS（無音）
-        口 1 = 前 0・新 1 以上（被弾 = 撃った機体の役の 1 本・可動橋の知らせ = コアの中か外の 1 本）・録音 > −50 dBFS・相関を測れた物は 新 > 前
+        口 1 = 前 0・新 1 以上（被弾 = 撃った機体の役の 1 本・可動橋の知らせ = コアの中か外の 1 本）・録音 > −50 dBFS・測れた物は 新の包絡 ≥ 0.85 かつ 帯の差 新 < 前
 本物の場面のラン（試しの行が無い）: 口の区間ごとに 数（替えた・止めた・19・被弾の役・ディフェンダーの見送り・可動橋の知らせ）と録音の頭・
   被弾の役の当たり = 台本の foefire の役（直前の行）と、替えた音の役。
 """
@@ -89,22 +89,47 @@ def read_wav(p, how="M"):
     return x, sr
 
 
-def ncc(rec, tpl):
-    """正規化した相互相関の頭（0〜1）。rec の中のどこかに tpl が在るほど 1 に近い。"""
-    if len(tpl) < 64 or len(rec) < len(tpl):
-        if len(rec) < 64:
-            return None
-        tpl = tpl[:len(rec)]
-    n = len(rec) + len(tpl)
-    nf = 1 << (n - 1).bit_length()
-    c = np.fft.irfft(np.fft.rfft(rec, nf) * np.conj(np.fft.rfft(tpl, nf)), nf)[:len(rec) - len(tpl) + 1]
-    e = np.concatenate(([0.0], np.cumsum(rec * rec)))
-    win = e[len(tpl):] - e[:-len(tpl)]
-    tn = math.sqrt(float(np.sum(tpl * tpl)))
-    den = np.sqrt(np.maximum(win, 1e-18)) * tn
-    v = np.abs(c) / den
-    v[win < 1e-10] = 0.0
-    return float(np.max(v)) if len(v) else None
+def _env(x, sr):
+    hop = int(0.005 * sr)
+    k = len(x) // hop
+    if k < 4:
+        return None
+    y = x[:k * hop].reshape(k, hop)
+    return np.sqrt(np.mean(y * y, axis=1) + 1e-18)
+
+
+def _bands(x, sr):
+    X = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
+    f = np.fft.rfftfreq(len(x), 1.0 / sr)
+    out = []
+    for lo in (31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000):
+        m = (f >= lo) & (f < lo * 2)
+        out.append(10 * math.log10(float(np.sum(X[m])) + 1e-18))
+    mx = max(out)
+    return np.array([v - mx for v in out])
+
+
+def envband(rec, tpl, sr=48000):
+    """(包絡の相関, 帯の力の差 dB)。包絡 = 5 ms の RMS をずらして一番合う所の相関 / 帯 = その所の録音と原本の 10 のオクターブの帯の力（頭を 0 dB にそろえた）の差の平均（−40 dB より下の帯は数えない）。
+    🔴 波形そのままの相関は使わない = 標本の細かいずれで高い音の多い物ほど落ちる（試し rep_test1 で 0.17 まで落ちた物も、包絡 0.99・帯の差 0.1 dB = 同じ音だった）。"""
+    er, et = _env(rec, sr), _env(tpl, sr)
+    if er is None or et is None or len(er) < len(et):
+        return None
+    best, lag = -2.0, 0
+    for k in range(0, len(er) - len(et) + 1):
+        seg = er[k:k + len(et)]
+        if np.std(seg) <= 0:
+            continue
+        c = float(np.corrcoef(seg, et)[0, 1])
+        if c > best:
+            best, lag = c, k
+    hop = int(0.005 * sr)
+    seg = rec[lag * hop: lag * hop + len(tpl)]
+    if len(seg) < len(tpl) // 2:
+        return None
+    br, bt = _bands(seg, sr), _bands(tpl, sr)
+    m = (bt > -40.0) | (br > -40.0)
+    return best, float(np.mean(np.abs(br[m] - bt[m]))) if np.any(m) else 99.0
 
 
 def old_tpl(name):
@@ -181,7 +206,7 @@ def main():
         tpl_new = {}
         tpl_old = {}
         rep_t = set((round(t, 3), nm) for t, k, nm, _ky, _a in rep if k == "替えた")
-        out.append("| # | 当て先 | 口 | 前 | 新（鳴らした音）| 止めた | 録音の頭 dBFS | 相関 新 / 前 | 判定 |")
+        out.append("| # | 当て先 | 口 | 前 | 新（鳴らした音）| 止めた | 録音の頭 dBFS | 包絡の相関・帯の差 dB 新 / 前 | 判定 |")
         out.append("|---|---|---|---|---|---|---|---|---|")
         for t, md_, k, label in tests:
             if k >= len(TI):
@@ -199,8 +224,10 @@ def main():
                     tpl_new[newf] = read_wav(os.path.join(VOICE, newf + ".wav"), how)[0]
                 if oldn not in tpl_old:
                     tpl_old[oldn] = old_tpl(oldn)
-                cn = ncc(s, tpl_new[newf])
-                co = max([v for v in (ncc(s, x) for x in tpl_old[oldn]) if v is not None] or [0.0])
+                s2 = seg(t - 0.05, t1)   # 似ているかの窓 = 頭の 50 ms 前から（+0.02 秒からだと音の立ち上がりが切れて包絡がずれる）
+                cn = envband(s2, tpl_new[newf], rsr)
+                cos = [v for v in (envband(s2, x, rsr) for x in tpl_old[oldn]) if v is not None]
+                co = min(cos, key=lambda v: v[1]) if cos else None
             why = []
             if md_ == 0:
                 if kind == 3:
@@ -210,7 +237,7 @@ def main():
                     if new: why.append("新が鳴った")
                     if not old: why.append("前が鳴らない")
                     if pk is None or pk <= LOUD_DB: why.append("録音が小さい")
-                    if cn is not None and co is not None and not (co > cn): why.append("相関 前 ≤ 新")
+                    if cn is not None and co is not None and not (co[1] < cn[1]): why.append("帯の差 前 ≥ 新")
             elif md_ == 2:
                 if old: why.append("前が鳴った")
                 if new: why.append("新が鳴った")
@@ -221,13 +248,13 @@ def main():
                 if not new: why.append("新が鳴らない")
                 elif kind in (1, 2) and not any(x[3] == key for x in new): why.append("違う 1 本（%s）" % ",".join(x[3] for x in new))
                 if pk is None or pk <= LOUD_DB: why.append("録音が小さい")
-                if cn is not None and co is not None and not (cn > co): why.append("相関 新 ≤ 前")
+                if cn is not None and co is not None and not (cn[1] < co[1] and cn[0] >= 0.85): why.append("新の包絡 %.2f・帯の差 新 %.1f / 前 %.1f dB" % (cn[0], cn[1], co[1]))
             ok = not why
             bad += 0 if ok else 1
             newtxt = ",".join("%s→%s" % (x[3], x[4].replace("XGEAR_sfx_", "")) if x[1] == "替えた" else "19 段 %s" % x[4] for x in new) or "—"
             out.append("| %d | %s | %d（%s）| %d | %s | %d | %s | %s | %s |" % (
                 k, label, md_, {0: "前", 1: "新", 2: "無音"}[md_], len(old), newtxt, len(sil), "%.1f" % pk if pk is not None else "—",
-                ("%.2f / %.2f" % (cn, co)) if cn is not None else "—", "✅" if ok else "🔴 " + "・".join(why)))
+                ("%.2f・%.1f / %.2f・%.1f" % (cn[0], cn[1], co[0], co[1])) if (cn is not None and co is not None) else "—", "✅" if ok else "🔴 " + "・".join(why)))
         per = {0: 0, 1: 0, 2: 0}
         for _t, m_, _k, _l in tests:
             per[m_] += 1
