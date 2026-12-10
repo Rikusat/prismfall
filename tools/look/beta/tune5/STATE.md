@@ -104,3 +104,18 @@
 - ゲート（最後のビルド t5_h3b = コード 4c760c25）: 形 A 3 / 3（クライアントのログ = 部品の印と棒・自分のパネルの印・キルログの印 > 0・サーバーの行 0）・入口 16 / 16・導線 44 / 44・チームの撃破 15 / 15・同じ種 p = z2_det_p と文字まで同じ・出荷のコンパイル 成功・盤面 B 12 / 12（最小 87.0 fps・HUD の前 85.0）・盤面 A 14 / 14（最小 131.0 fps）・網の道具 ✅。
 - 並べた画 = `hud/hud2_full.jpg`・`hud2_panel.jpg`・`hud2_feed.jpg`・`hud2_feed_right.jpg`・`hud2_skillrow.jpg`。RUNBOOK BP42〜BP46。報告 = `REPORT_tune5_hud.md`（追記 1 と 2 を一緒に）。持ち越し = docs/59 C-389。
 - この後 = Ric の答え（色の決め方・奥の手の見せ方・丸と雷の棒・満ちた合図・味方の列の印）を待って止まる。裏の記録は回したまま（`C:/xgear_tools/monitor/20261210_1502_bg/`）。
+
+## [T5-10] Ric の追記（2026-12-10 22:15）= 色の決まりの改め（実際のチームの色・docs/100 §7.1）+ 段 A の生きている項 + 段 0（ビルド t5_c1a → t5_c2a → t5_c3a → t5_c3b = 最後・コード 9470abca）
+
+- 色 = 実際のチームの色（中心の関数 `XGearCCCfg::TeamColor` が「青のチームの番号」と比べる）。青のチーム = 複製の変数 `AXGearCCGameState::BlueTeam`（1 バイト・全員・見えだけ）。決めるのはサーバーの GameMode（`XGearCCDecideBlue`・世界の始め = 試合ごと・実時間の時計のビット = 試合の種と FMath を使わない）。口 `xgear.CCTeamColor` 0 ランダム / 1 自チーム青 / 2 自チーム赤 / 3 今すぐ引き直す。相対色 = `xgear.CCTeamColorAbs 0`。
+- 🔴 道具が起こしたラン（`-XGearNoSavedSettings` か `-XGearSettingsFile=`）は引かない = 自チーム青（ゲートと枚の基準は今と同じ色）。製品の枝を道具のランで通す = 起動の引数 `-XGearColorRoll`（色が回ごとに変わる = 同じ種の比べ・枚の比べに使わない）。
+- 焼き込みの 3 類 = 盤面の State（`ColorTeam`）・焼いた線と床（青 = B の時に材 GLOW_A ↔ B・BASE_A ↔ B を入れ替える）・HUD の部品の版（`TeamIsBlue`）・得点の帯 U81（自チームが赤なら鏡 = `GLMirrorNext`）。塗り直し = `TickViewColors` の鍵・`TickBoardV2` の鍵・`XGearCCVfx::PushTeamColorsNow`。
+- 段 A の生きている項 = 味方の列と名札の印（`xgear.CCHudAllyMark`）・F の枠の金の縁（`xgear.CCHudUltPulse`）。
+- 網の監査 c1（直してから 1 = 鏡の旗の漏れ・判断できない 2）→ 直し c3a・c3b → c1b = 通す（`tools/look/cc_final/net_audit_tune5_c1.md`・`_c1b.md`）。道具の行 `n10_color_in_rules`（陰性対照 44 / 44）。
+- ゲート（t5_c3b）: 同じ種 8 / 8（`z2_det_*` と文字まで同じ）+ 自チーム赤の同じ種 2 / 2（p・o）・形 A 3 / 3 + 色の確かめ 4 / 4（`net/color_net_c3_red.txt`・道具 `tools/net/xgear_color_net_check.py`）・入口 16 / 16・導線 44 / 44・チーム撃破 15 / 15・出荷のコンパイル 成功・盤面 B 12 / 12（最小 86 fps）・盤面 A 14 / 14（最小 131 fps）・ランダムの枝 4 本 = B 3・A 1。
+- 画素: 鏡の旗の漏れ = 直す前 25,996 画素 → 0（`tools/ui/xgear_hud_mirror_leak.py`）・はみ出しの監査の画面の段（自チーム赤）= 試合の中 12 群 ❌ 0・導線 5 画面 ❌ 0。
+- 撮る道具（置き場の PNG を名前の型で消さない版）= `scripts/flow_color_shot.sh`・`scripts/glass_color_shot.sh`。1 本ずつの道具 = `scripts/det1.sh`・`gate1.sh`・`roll1.sh`（写し・動かす物は `C:/xgear_tools/tune5/`）。台本 = `t5_color.txt`・`t5_color2_win.txt`・`t5_leak.txt`。
+- 🔴 罠: (1) 色の場面の台本は自機が倒されると止まる（倒された後の行は走らない）。(2) サーバーだけの試合で `xgear.CCRoleScriptFile` の時刻の命令は走らない = 形 A の途中の切り替えは取れていない。(3) `xgear_net_run.py --server-args` は `=` でつなぐ（`--server-args=-XGearColorRoll`）。(4) 漏れの測りは画面の全部で数えると世界の揺れ（6〜7 万画素）に埋もれる = 見る板に絞る。(5) heredoc の逆斜線でまた差し込みが落ち、コミットの文が先走った（cbb722c9 → 5f3bebb0 で訂正）。
+- 取れていない物 = `REPORT_tune5_hud.md` §11.7。Ric が決めること = §11.3。RUNBOOK BP47〜BP54。
+- 段 0 = `tools/look/beta/tune5/DESIGN_redeem.md`（エナジーシールド・ハッシュ・レリック・Redeem・Gather の作りの設計・HUD の置き方と足りない部品 = 青と赤の両方の版・未決 10）。設計だけ。🔴 「前の文」は届いていない = docs/100 から起こした。
+- この後 = 段 0 を書き終えたので止まる（Ric の指定）。裏の記録は回したまま（`C:/xgear_tools/monitor/20261210_1502_bg/`）。
