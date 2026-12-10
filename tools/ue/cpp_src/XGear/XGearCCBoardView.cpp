@@ -225,6 +225,16 @@ static FAutoConsoleVariableRef CVarXGearCCSubWobble(TEXT("xgear.CCSubWobble"), G
 static int32 GXGearCCWobbleV2 = 1;
 static FAutoConsoleVariableRef CVarXGearCCWobbleV2(TEXT("xgear.CCWobbleV2"), GXGearCCWobbleV2,
 	TEXT("CC 制圧中の結晶の色の揺れ（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 1 = 既定 = 制圧を進めている間 揺れる（無制圧から = 白 ↔ 色 / 取り返し = 既制圧の色 → 紫 → 取り返す側の色・残りが減るほど速く）・外周の輪は持ち主の色だけ / 0 = 前（争奪の間だけ・一定の周期）"));
+static int32 GXGearCCCoreRing = 1;
+static FAutoConsoleVariableRef CVarXGearCCCoreRing(TEXT("xgear.CCCoreRing"), GXGearCCCoreRing,
+	TEXT("CC コアを囲む電光の輪（Ric 2026-12-11・docs/78 §5z-31）: 1 = 既定 = 持ち主と取り合いの進み（色の揺れ）を輪 2 本が出す・コアの結晶はいつも既定の色 / 0 = 前（結晶の内側の光が揺れ、外周の輪は持ち主の色だけ）。"
+	     "色 = 実際のチームの色（青 = 電光の青 #47a0fd / 赤 = xgear.CCRingRed）・誰も取っていない = 白い弱い光。値 = xgear.LBParam NeonCoreK / NeonHaloK / NeonTailK / NeonHaloW / NeonGain / NeonGainNight / NeonNeutK / NeonRedK"));
+static int32 GXGearCCRingRed = 0;
+static FAutoConsoleVariableRef CVarXGearCCRingRed(TEXT("xgear.CCRingRed"), GXGearCCRingRed,
+	TEXT("CC 電光の輪の赤の候補（Ric が目で決める）: 0 = #ff4a6a（案・桃寄りの赤）/ 1 = #ff3046（まっすぐな赤）/ 2 = #ff5a36（朱寄りの赤）。青は #47a0fd のまま"));
+static int32 GXGearCCRingSplit = 0;
+static FAutoConsoleVariableRef CVarXGearCCRingSplit(TEXT("xgear.CCRingSplit"), GXGearCCRingSplit,
+	TEXT("CC 電光の輪の出し方の案: 0 = 既定 = 輪 2 本とも同じ色で揺れる（結晶の時と同じ値）/ 1 = 案 = 頂の輪 A は元の色のまま・外の輪 B だけが取っている側の色へ揺れる（参照の画の 2 色の輪に近い）"));
 static int32 GXGearCCRidgeFar = 1;
 static FAutoConsoleVariableRef CVarXGearCCRidgeFar(TEXT("xgear.CCRidgeFar"), GXGearCCRidgeFar,
 	TEXT("CC 遠景の山（Ric 2026-11-23）: 1 = 既定 = 遠い山塊を外へ・低く（暗さは保つ）/ 0 = 前の置き方。値 = xgear.LBParam RidgeFarR（距離の倍率・1〜2.1）・RidgeFarZ（高さの倍率）・RidgeFarZ1・RidgeFarG2・RidgeFarG3"));
@@ -654,6 +664,17 @@ bool AXGearCCBoardView::ShowKitActor(const AActor* A) const
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
 	if (GXGearCCCanyon == 0 && A->Tags.Contains(FName(TEXT("CCK_CANYON")))) { return false; }   // 🔴 p227: 渓谷だけを切る口（ビットは近い台地と同じ）
+	{
+		// 🔴 tune6 段 2（docs/78 §5z-31）: コアを囲む電光の輪。ジオメトリ表示の間は殻を出さない（類の色の枚を前と同じに保つ）
+		const bool bNeonCls = A->Tags.Contains(FName(TEXT("CCK_CLS_NEON_A"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_NEON_B")));
+		const bool bOldRing = A->Tags.Contains(FName(TEXT("CCK_CLS_RINGA"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_MARK"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_MARK2")));
+		if (bNeonCls || bOldRing)
+		{
+			const bool bRing = CoreRingOn() && GXGearCCKitGeom == 0;
+			if (bNeonCls && !bRing) { return false; }
+			if (bOldRing && bRing) { return false; }
+		}
+	}
 	// 🔴 β（Ric 2026-11-25・docs/80 13.20 ①）: 遠景の山の影絵 = 遠い山塊の類（RIDGE1F・RIDGE2・RIDGE3）を出さない（xgear.CCRidgeHide 0 で前）。
 	//    類 RIDGE1（R1 + 手続きの台地）は近い台地の資産が切のときだけ出る前の見え = ここでは触らない
 	if (GXGearCCRidgeHide != 0 && !A->Tags.Contains(FName(TEXT("CCK_ASSET")))
@@ -1243,6 +1264,13 @@ int32 AXGearCCBoardView::CoreMarkEff() const
 
 AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
 {
+	// 🔴 tune6 段 2: 輪が入の間、結晶そのものはいつも既定の色（中立・揺れない）。持ち主と取り合いは輪が出す（RingCols）
+	if (CoreRingOn()) { FCCGlow N; N.A = N.B = N.Mid = FLinearColor(0.936f, 0.957f, 1.f); return N; }
+	return CoreGlowRaw();
+}
+
+AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlowRaw() const
+{
 	FCCGlow G;
 	G.A = G.B = G.Mid = FLinearColor(0.936f, 0.957f, 1.f);
 	if (GXGearCCWobbleV2 != 0 && GXGearCCMarkState <= 0)
@@ -1255,11 +1283,11 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
 	const int32 M = CoreMarkEff();
 	const int32 Local = XGearCCCfg::ColorTeam(GetWorld());   // 🔴 docs/100 §7.1: 青で描くチーム（State 1 = 焼いた青）
 	G.State = M;
-	if (M == 1) { G.A = G.B = GlowTeam(Local); }
-	else if (M == 2) { G.A = G.B = GlowTeam(1 - Local); }
+	if (M == 1) { G.A = G.B = GlowTeam(Local); G.TeamA = G.TeamB = Local; }
+	else if (M == 2) { G.A = G.B = GlowTeam(1 - Local); G.TeamA = G.TeamB = 1 - Local; }
 	else if (M == 3)
 	{
-		G.bWobble = true; G.A = GlowTeam(Local); G.B = GlowTeam(1 - Local);
+		G.bWobble = true; G.A = GlowTeam(Local); G.B = GlowTeam(1 - Local); G.TeamA = Local; G.TeamB = 1 - Local;
 		if (GXGearCCWobbleV2 != 0)
 		{
 			// p253: 見本の「争奪」= 取り返しの形（自分の側の色 → 紫 → 相手の色・基本の周期）
@@ -1279,6 +1307,7 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 OwnT, i
 	const int32 Local = XGearCCCfg::ColorTeam(GetWorld());   // 🔴 docs/100 §7.1: 青で描くチーム（State 1 = 焼いた青）
 	G.State = (OwnT < 0) ? 0 : ((OwnT == Local) ? 1 : 2);
 	G.A = G.B = G.Mid = (OwnT >= 0) ? GlowTeam(OwnT) : Neu;
+	G.TeamA = G.TeamB = OwnT;
 	G.bANeutral = (OwnT < 0);
 	if (CapT >= 0 && CapT != OwnT)
 	{
@@ -1286,11 +1315,13 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 OwnT, i
 		G.bWobble = true;
 		G.Site = Site;
 		G.B = GlowTeam(CapT);
+		G.TeamB = CapT;
 		const int32 From = (OwnT >= 0) ? OwnT : GlowTbFrom[FMath::Clamp(Site, 0, 2)];
 		if (From >= 0)
 		{
 			// 取り返し: 既制圧の色 → 紫 → 取り返す側の色
 			G.A = GlowTeam(From);
+			G.TeamA = From;
 			G.bANeutral = false;
 			G.bMidSet = true;
 			G.Mid = FLinearColor(XGearLookLB::P(TEXT("GlowMidR"), LBC::GlowMidR), XGearLookLB::P(TEXT("GlowMidG"), LBC::GlowMidG), XGearLookLB::P(TEXT("GlowMidB"), LBC::GlowMidB), 1.f);
@@ -1299,10 +1330,104 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 OwnT, i
 		{
 			// 無制圧から: 白 ↔ 制圧している側の色（間 = 2 色の真ん中）
 			G.A = Neu;
+			G.TeamA = -1;
 			G.bANeutral = true;   // 間の色は材へ渡す時に、明るさを合わせた白と色の真ん中で作る
 		}
 	}
 	return G;
+}
+
+// ════ tune6 段 2（Ric 2026-12-11・docs/78 §5z-31）: コアを囲む電光の輪 ════
+//   見えだけ。読むのは CoreGlowRaw（= 全員に配られている持ち主・取っている側）と、結晶の時と同じ混ぜ具合（TickGlowMix の場所 0）。新しい決まり・複製の値は足さない。
+bool AXGearCCBoardView::CoreRingOn() const
+{
+	if (GXGearCCCoreRing == 0 || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return false; }
+	if (NeonHave < 0)
+	{
+		NeonHave = 0;
+		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It) { if (It->Tags.Contains(FName(TEXT("CCK_CLS_NEON_B")))) { NeonHave = 1; break; } }
+		if (NeonHave == 0) { UE_LOG(LogTemp, Error, TEXT("[CC-RING] 🔴 電光の輪の殻（類 NEON_B）が盤面に無い = 前の輪と結晶の揺れのまま（content 18 を建て直す）")); }
+	}
+	return NeonHave == 1;
+}
+
+FLinearColor AXGearCCBoardView::RingTeamCol(int32 Team) const
+{
+	// 輪の光の色（線形・強さ込み）。青 = 電光の青 #47a0fd・赤 = その青と同じ強さの電光の赤（候補 3 つ）・誰も取っていない = 白い弱い光。実際のチームの色（docs/100 §7.1）
+	if (Team < 0) { const float K = XGearLookLB::P(TEXT("NeonNeutK"), 0.30f); return FLinearColor(0.93f * K, 0.96f * K, 1.f * K, 1.f); }
+	static const FColor NeonBlue(0x47, 0xA0, 0xFD);
+	static const FColor NeonRed[3] = { FColor(0xFF, 0x4A, 0x6A), FColor(0xFF, 0x30, 0x46), FColor(0xFF, 0x5A, 0x36) };
+	const bool bBlue = XGearCCCfg::TeamIsBlue(Team, XGearCCCfg::LocalTeam(GetWorld()));
+	FLinearColor C = bBlue ? FLinearColor(NeonBlue) : FLinearColor(NeonRed[FMath::Clamp(GXGearCCRingRed, 0, 2)]);   // sRGB → 線形
+	const float Mx = FMath::Max3(C.R, C.G, C.B);
+	const float K = (bBlue ? XGearLookLB::P(TEXT("NeonBlueK"), 1.f) : XGearLookLB::P(TEXT("NeonRedK"), 1.f)) / FMath::Max(Mx, 1e-3f);   // いちばん強い成分を 1 にならす = 青と赤が同じ強さ
+	return FLinearColor(C.R * K, C.G * K, C.B * K, 1.f);
+}
+
+void AXGearCCBoardView::RingCols(int32 Ring, FLinearColor& A, FLinearColor& Mid, FLinearColor& B, float& Site, bool& bWob) const
+{
+	// 輪の 3 色（元の色 → 間の色 → 取っている側の色）と、混ぜ具合を読む場所。結晶の内側の光と同じ読み（CoreGlowRaw）から。Ring 0 = 頂の輪 A / 1 = 外の輪 B
+	const FCCGlow G = CoreGlowRaw();
+	A = RingTeamCol(G.TeamA);
+	B = G.bWobble ? RingTeamCol(G.TeamB) : A;
+	if (G.bWobble && G.bMidSet)
+	{
+		// 取り返し = 元の持ち主の色 → 菫（電光）→ 取り返す側の色
+		const float K = XGearLookLB::P(TEXT("NeonMidK"), 1.f);
+		Mid = FLinearColor(0.42f * K, 0.20f * K, 1.f * K, 1.f);
+	}
+	else { Mid = FLinearColor((A.R + B.R) * 0.5f, (A.G + B.G) * 0.5f, (A.B + B.B) * 0.5f, 1.f); }
+	Site = G.bWobble ? float(G.Site) : -1.f;
+	bWob = G.bWobble;
+	if (GXGearCCRingSplit != 0 && Ring == 0) { B = Mid = A; Site = -1.f; bWob = false; }   // 案: 頂の輪は元の色のまま
+}
+
+float AXGearCCBoardView::RingNightK() const
+{
+	// 今の空の夜の重み（0 = 昼まで・1 = 夜）= 輪の強さを空の明るさに合わせる
+	if (bSkyFlowWas) { float Wt[4]; XGearCCSkyFlow::Weights(SkyApplied, Wt); return FMath::Clamp(Wt[3], 0.f, 1.f); }
+	return FMath::Clamp(NightApplied, 0.f, 1.f);
+}
+
+void AXGearCCBoardView::TickCoreRing()
+{
+	if (!CoreRingOn()) { return; }
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	// 強さ: 昼 → 夜で露出が上がる分を下げる（xgear.LBParam NeonGain × NeonGainDay / NeonGainNight）
+	const float Gain = XGearLookLB::P(TEXT("NeonGain"), 1.f) * FMath::Lerp(XGearLookLB::P(TEXT("NeonGainDay"), 1.f), XGearLookLB::P(TEXT("NeonGainNight"), 0.6f), RingNightK());
+	if (!FMath::IsNearlyEqual(Gain, RingGainLast, 1e-3f))
+	{
+		RingGainLast = Gain;
+		for (TPair<FString, TObjectPtr<UMaterialInstanceDynamic>>& KV : NeonMIDs) { if (KV.Value) { KV.Value->SetScalarParameterValue(TEXT("NeonGain"), Gain); } }
+	}
+	// 周りの床と結晶への淡い照り返し = 前から在るコアの染める灯（足さない）の色を、輪の今の色へ
+	FLinearColor A, Md, B;
+	float Site = -1.f;
+	bool bWob = false;
+	RingCols(1, A, Md, B, Site, bWob);
+	float Mm = 0.f;
+	if (bWob)
+	{
+		if (GXGearCCGlowHold >= 0.f) { Mm = FMath::Clamp(GXGearCCGlowHold, 0.f, 1.f); }
+		else if (Site > -0.5f) { Mm = FMath::Clamp(GlowMixNow[FMath::Clamp(FMath::RoundToInt(Site), 0, 2)], 0.f, 1.f); }
+		else { Mm = 0.5f - 0.5f * FMath::Cos(6.2831853f * float(W->GetTimeSeconds()) / FMath::Clamp(XGearLookLB::P(TEXT("GlowWobbleSec"), XGearTuning::LB::CC::GlowWobbleSec), 0.33f, 30.f)); }
+	}
+	const FLinearColor P0 = (Mm < 0.5f) ? A : Md, P1 = (Mm < 0.5f) ? Md : B;
+	const float U = (Mm < 0.5f) ? Mm * 2.f : Mm * 2.f - 1.f;
+	const FLinearColor C(FMath::Lerp(P0.R, P1.R, U), FMath::Lerp(P0.G, P1.G, U), FMath::Lerp(P0.B, P1.B, U), 1.f);
+	if (C.Equals(RingLightLast, 0.004f)) { return; }
+	RingLightLast = C;
+	if (!bCoreLightsRead)
+	{
+		bCoreLightsRead = true;
+		for (TActorIterator<APointLight> It(W); It; ++It) { if (It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT")))) { if (ULightComponent* LC = It->GetLightComponent()) { CoreLightsW.Add(LC); } } }
+	}
+	const float Mx = FMath::Max3(C.R, C.G, C.B);
+	// 灯の色 = 輪の色を白へ少し寄せる（照り返しは淡く・床と機体をチームの色で濃く染めない）
+	const float Wk = FMath::Clamp(XGearLookLB::P(TEXT("NeonLightWhite"), 0.35f), 0.f, 1.f);
+	const FLinearColor L = (Mx > 1e-4f) ? FLinearColor(FMath::Lerp(C.R / Mx, 1.f, Wk), FMath::Lerp(C.G / Mx, 1.f, Wk), FMath::Lerp(C.B / Mx, 1.f, Wk), 1.f) : FLinearColor::White;
+	for (const TWeakObjectPtr<ULightComponent>& Lw : CoreLightsW) { if (ULightComponent* LC = Lw.Get()) { LC->SetLightColor(L, /*bSRGB=*/false); } }
 }
 
 AXGearCCBoardView::FCCGlow AXGearCCBoardView::SubGlow(const FVector& WorldPos) const
@@ -1656,6 +1781,7 @@ void AXGearCCBoardView::TickBoardV2()
 {
 	if (!bFirstTickDone || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return; }
 	TickGlowMix();
+	TickCoreRing();   // 🔴 tune6 段 2: 輪の強さと照り返しの色
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	FString Live = TEXT("-");
@@ -1666,8 +1792,8 @@ void AXGearCCBoardView::TickBoardV2()
 			XGearCCCfg::ColorTeam(W) + (XGearCCCfg::TeamColorAbs() ? 10 : 0), (GS->CoreCapTeam != GS->CoreOwner) ? int32(GS->CoreCapTeam) : -1, GlowTbFrom[0] + 1, GlowTbFrom[1] + 1, GlowTbFrom[2] + 1);   // p253: コアの制圧している側・取り返しの覚え
 	}
 	const bool bSwapAB = XGearCCCfg::BoardSwapAB();   // 🔴 docs/100 §7.1: 青のチーム = B の試合 = 焼いた A = 青・B = 赤の線と床を入れ替えて当てる
-	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d|H%d|M%d"), BoardV2Eff() + (bSwapAB ? 1000000 : 0), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2,
-	                                    GXGearCCRidgeHide, GXGearCCMesaFar);   // 🔴 β（docs/80 13.20 ①④）: 遠景の山を隠す・近い台地を外へ
+	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d|H%d|M%d|N%d"), BoardV2Eff() + (bSwapAB ? 1000000 : 0), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2,
+	                                    GXGearCCRidgeHide, GXGearCCMesaFar, GXGearCCCoreRing * 100 + GXGearCCRingRed * 10 + GXGearCCRingSplit);   // 🔴 β（docs/80 13.20 ①④）+ tune6 段 2（電光の輪の口）: 遠景の山を隠す・近い台地を外へ
 	const bool bKey = (Key != LastBoardV2Key), bLive = (Live != LastLiveKey);
 	if (!bKey && !bLive) { return; }
 	LastBoardV2Key = Key;
@@ -1731,12 +1857,22 @@ void AXGearCCBoardView::TickBoardV2()
 		for (TActorIterator<APointLight> It(W); It; ++It)
 		{
 			if (!It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT")))) { continue; }
-			if (ULightComponent* LC = It->GetLightComponent()) { LC->SetLightColor(StateCol[FMath::Clamp(M, 0, 3)], /*bSRGB=*/true); }
+			if (ULightComponent* LC = It->GetLightComponent()) { if (CoreRingOn()) { RingLightLast = FLinearColor(-1.f, -1.f, -1.f); } else { LC->SetLightColor(StateCol[FMath::Clamp(M, 0, 3)], /*bSRGB=*/true); } }   // tune6 段 2: 輪が入 = TickCoreRing が輪の色を配る
 		}
 	}
 	const FCCGlow CG = CoreGlow();
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] 制圧の見え: コア %d（0 中立・1 自分の側・2 相手・3 争奪）%s ｜ 試合の鍵 %s ｜ 内側の光の色 A %.2f, %.2f, %.2f・B %.2f, %.2f, %.2f ｜ 確認部屋の見本 xgear.CCMarkState %d・xgear.CCIsleState %d ｜ 揺れを止める %.2f"),
 	       CG.State, CG.bWobble ? TEXT("（揺れる）") : TEXT(""), *Live, CG.A.R, CG.A.G, CG.A.B, CG.B.R, CG.B.G, CG.B.B, GXGearCCMarkState, GXGearCCIsleState, GXGearCCGlowHold);
+	if (CoreRingOn())
+	{
+		FLinearColor Ra, Rm, Rb;
+		float RSite = -1.f;
+		bool bRWob = false;
+		RingCols(1, Ra, Rm, Rb, RSite, bRWob);
+		const FCCGlow RG = CoreGlowRaw();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RING] 輪の色（結晶は既定の色のまま）: 元の色のチーム %d・取っている側 %d（−1 = 誰も取っていない）%s ｜ A %.2f, %.2f, %.2f → 間 %.2f, %.2f, %.2f → B %.2f, %.2f, %.2f ｜ 混ぜ具合の場所 %.0f ｜ 青で描くチーム %d"),
+		       RG.TeamA, RG.TeamB, bRWob ? TEXT("（揺れる）") : TEXT(""), Ra.R, Ra.G, Ra.B, Rm.R, Rm.G, Rm.B, Rb.R, Rb.G, Rb.B, RSite, XGearCCCfg::ColorTeam(W));
+	}
 }
 
 void AXGearCCBoardView::ApplyCloudFog()
@@ -1800,6 +1936,8 @@ void AXGearCCBoardView::ApplyKitMaterials()
 	int32 NRidgeSil = 0, NGlowCore = 0, NGlowTree = 0;
 	int32 NTreeBlue = 0, NTreeRed = 0, NTreeNeutral = 0, NTreeNoState = 0;   // 🔴 C-4H 段 7（D-5）: 樹の体の State
 	int32 NCore = 0;                    // C-2N-C: コアの動的な材を配った数
+	int32 NNeon = 0, NNeonShown = 0, NRingOld = 0, NRingOldShown = 0;   // tune6 段 2: 電光の輪の殻 / 前の輪（RINGA・MARK・MARK2）
+	const bool bRingOn = CoreRingOn();
 	int32 NLA = 0, NLAMiss = 0;         // L-A: 類の材の写しへ差し替えた数 / 写しが無い数
 	const bool bLAFloor = IsKitBoard() && XGearLookLA::On(XGearLookLA::Floor);
 	const bool bLAMat = IsKitBoard() && XGearLookLA::On(XGearLookLA::Mat);
@@ -1851,7 +1989,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		{
 			// p244: 試合の状態だけが変わった = 状態を読む類だけ回す（丸ごと配り直すとクライアントが一瞬止まり、入力がまとまって届いた）
 			const bool bStateCls = Cls == TEXT("MARK") || Cls == TEXT("MARK2") || Cls == TEXT("ZONE") || Cls == TEXT("CORE") || Cls == TEXT("CORE2")
-			                       || Cls.StartsWith(TEXT("ISL_")) || Cls.StartsWith(TEXT("SUBTREE_"));
+			                       || Cls.StartsWith(TEXT("ISL_")) || Cls.StartsWith(TEXT("SUBTREE_")) || Cls.StartsWith(TEXT("NEON_")) || Cls == TEXT("RINGA");   // tune6 段 2: 電光の輪
 			if (!bStateCls) { continue; }
 			++NLivePass;
 		}
@@ -1978,6 +2116,35 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NCrys; CrysMatName = N; } else { ++NCrysMiss; }
 		}
+		else if (Cls.StartsWith(TEXT("NEON_")))
+		{
+			// 🔴 tune6 段 2: 電光の輪の殻 = 色（3 点）・混ぜ具合の場所・形の値を動的な材へ。強さ（NeonGain）は TickCoreRing が空の明るさで配る
+			if (UMaterialInterface* Base = Orig.Num() > 0 ? Orig[0].Get() : nullptr)
+			{
+				TObjectPtr<UMaterialInstanceDynamic>& MID = NeonMIDs.FindOrAdd(Cls);
+				if (!MID || MID->Parent != Base) { MID = UMaterialInstanceDynamic::Create(Base, this); RingGainLast = -1.f; }
+				FLinearColor Ra, Rm, Rb;
+				float RSite = -1.f;
+				bool bRWob = false;
+				RingCols(Cls.EndsWith(TEXT("_A")) ? 0 : 1, Ra, Rm, Rb, RSite, bRWob);
+				MID->SetVectorParameterValue(TEXT("NeonA"), Ra);
+				MID->SetVectorParameterValue(TEXT("NeonMid"), Rm);
+				MID->SetVectorParameterValue(TEXT("NeonB"), Rb);
+				MID->SetScalarParameterValue(TEXT("NeonSite"), RSite);
+				MID->SetScalarParameterValue(TEXT("NeonHold"), bRWob ? GXGearCCGlowHold : -1.f);
+				MID->SetScalarParameterValue(TEXT("NeonWobF"), (bRWob && RSite < -0.5f) ? 1.f / FMath::Clamp(XGearLookLB::P(TEXT("GlowWobbleSec"), XGearTuning::LB::CC::GlowWobbleSec), 0.33f, 30.f) : 0.f);   // 🔴 下限 0.33 秒 = 1 秒に 3 回まで
+				MID->SetVectorParameterValue(TEXT("NeonShape"), FLinearColor(XGearLookLB::P(TEXT("NeonCoreK"), 14.f), XGearLookLB::P(TEXT("NeonHaloK"), 2.6f), XGearLookLB::P(TEXT("NeonTailK"), 0.55f), 1.f));
+				MID->SetScalarParameterValue(TEXT("NeonHaloW"), XGearLookLB::P(TEXT("NeonHaloW"), 0.22f));
+				FLinearColor Dim;
+				if (Base->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("NeonDim")), Dim))
+				{
+					// 殻と芯の半径 = 材の既定（設計の値）。芯の太さの倍率・裾の指数だけ口で振れる
+					MID->SetVectorParameterValue(TEXT("NeonDim"), FLinearColor(Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.f), XGearLookLB::P(TEXT("NeonTailP"), Dim.B), 1.f));
+				}
+				Use = MID;
+				++NNeon;
+			}
+		}
 		else if (Cls == TEXT("CORE") && BoardName)
 		{
 			// C-2N-C: コア = 状態の色を材のスカラ State へ（0 中立 = 無色 / 1 青 / 2 赤 / 3 争奪 = 2 色が脈打つ）。見せ方 = xgear.CCCoreLook（0 不透明 (b) / 1 半透明 (a)）
@@ -2008,7 +2175,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			{
 				TObjectPtr<UMaterialInstanceDynamic>& MID = CoreMIDs.FindOrAdd(Base);
 				if (!MID) { MID = UMaterialInstanceDynamic::Create(Base, this); }
-				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(GXGearCCMarkState));
+				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(bRingOn ? 0 : GXGearCCMarkState));   // tune6 段 2: 輪が入 = 結晶は既定の色
 				MID->SetScalarParameterValue(TEXT("PulseHold"), GXGearCCCorePulse);
 				// 🔴 L-A ビット 256（コアの作り直し (b2)）: 面の土台を下げ・縁と芯を上げる = 内側から光る（平均の明るさは上げない）。切れば 1 = C-2N-C の (b)
 				const bool bLACoreOn = IsKitBoard() && XGearLookLA::On(XGearLookLA::Core);
@@ -2033,9 +2200,9 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			{
 				TObjectPtr<UMaterialInstanceDynamic>& MID = GemMIDs.FindOrAdd(Base);
 				if (!MID) { MID = UMaterialInstanceDynamic::Create(Base, this); }
-				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(GXGearCCMarkState));
+				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(bRingOn ? 0 : GXGearCCMarkState));   // tune6 段 2: 輪が入 = 結晶は既定の色
 				MID->SetScalarParameterValue(TEXT("PulseHold"), GXGearCCCorePulse);
-				SetGlowParams(MID, CoreGlow(), MarkEff, false, FVector::ZeroVector, 0.f);   // 🔴 p227: 内側の光（ビット 8）か、前の作り（State）
+				SetGlowParams(MID, CoreGlow(), bRingOn ? 0 : MarkEff, false, FVector::ZeroVector, 0.f);   // 🔴 p227: 内側の光（ビット 8）か、前の作り（State）
 				++NGlowCore;
 				float BaseDef = -1.f;
 				bGemHasState = Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("State")), BaseDef)
@@ -2090,6 +2257,13 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		}
 		if (!Use) { ++NOrig; }
 		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }
+		if (Cls.StartsWith(TEXT("NEON_")) || Cls == TEXT("RINGA") || Cls == TEXT("MARK") || Cls == TEXT("MARK2"))
+		{
+			// 🔴 tune6 段 2: 電光の輪 ↔ 前の輪の出し分け（規則 = ShowKitActor の 1 か所）
+			const bool bShowR = ShowKitActor(*It);
+			It->SetActorHiddenInGame(!bShowR);
+			if (Cls.StartsWith(TEXT("NEON_"))) { NNeonShown += bShowR ? 1 : 0; } else { ++NRingOld; NRingOldShown += bShowR ? 1 : 0; }
+		}
 		const bool bGem2Actor = It->Tags.Contains(FName(TEXT("CCK_CRYS2")));
 		if (It->Tags.Contains(FName(TEXT("CCK_CRYS2_CLUSTER"))))
 		{
@@ -2123,6 +2297,8 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		(C->bAffectDistanceFieldLighting ? NSdfOn : NSdfOff) += 1;
 	}
 	if (bLiveOnlyPass) { return; }   // p244: まとめの行は丸ごと配った回だけ（状態だけの回の数は、制圧の見えの行に出す）
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RING] コアを囲む電光の輪 xgear.CCCoreRing %d = %s（赤の候補 xgear.CCRingRed %d・出し方 xgear.CCRingSplit %d）｜ 殻の材を配った %d 類・出している %d ｜ 前の輪（RINGA・MARK・MARK2）在る %d・出している %d ｜ コアの結晶の体と内側の光 = %s"),
+	       GXGearCCCoreRing, bRingOn ? TEXT("入") : TEXT("切"), GXGearCCRingRed, GXGearCCRingSplit, NNeon, NNeonShown, NRingOld, NRingOldShown, bRingOn ? TEXT("既定の色のまま（揺れない）") : TEXT("前の作り（状態の色・揺れる）"));
 	UE_LOG(LogTemp, Warning, TEXT("[CC-COREHEART] コアの結晶 v2 の芯の光（状態の色）: %s ｜ 輪の真ん中の半径 %.1fm（0 = 軸の柱 = 前の作り）・光の届く半径 %.1fm・強さ ×%.2f ｜ xgear.LBParam GemHeartMid= / GemHeartR= / GemHeartK="),
 	       bGemHasHeart ? TEXT("材に在る ✅") : TEXT("材に無い（軸の柱のまま）"), GemHeartMid, GemHeartR, GemHeartK);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),
@@ -2473,7 +2649,7 @@ void AXGearCCBoardView::ApplyKitLook()
 			const float K = bRoot ? XGearLookLB::P(TEXT("RootLightK"), XGearTuning::LB::CC::RootLightK) : XGearLookLB::P(TEXT("CoreLightK"), XGearTuning::LB::CC::CoreLightK);
 			LC->SetVisibility(bOn && K > 0.f);
 			LC->SetIntensity(LBLightBuilt[LC] * K);
-			if (bCoreL) { LC->SetLightColor(StateCol[FMath::Clamp(RingStateEff(), 0, 3)], /*bSRGB=*/true); }   // 🔴 p227: 確認部屋の cvar か、試合の状態（p253: 持ち主の色だけ）
+			if (bCoreL) { if (CoreRingOn()) { RingLightLast = FLinearColor(-1.f, -1.f, -1.f); } else { LC->SetLightColor(StateCol[FMath::Clamp(RingStateEff(), 0, 3)], /*bSRGB=*/true); } }   // 🔴 p227: 確認部屋の cvar か、試合の状態（p253: 持ち主の色だけ）
 			if (bRoot) { ++NRoot; NRootOn += LC->IsVisible() ? 1 : 0; } else { ++NCoreL; NCoreOn += LC->IsVisible() ? 1 : 0; }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[LB-LIGHTS] 結晶の根の灯 点灯 %d / 在る %d ｜ コアの染める灯 点灯 %d / 在る %d（状態 %d）｜ 太陽の接地の陰 %.3f（建てた値 %.3f）"),

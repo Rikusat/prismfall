@@ -113,6 +113,17 @@ PENCIL_NAMES = ("sub_mark", "relay_pylon", "sat_spire")
 LOWWALLS = False
 LOWWALL_NAMES = ("lane_cov", "sub_cov", "flank_cov", "isle_cov")      # 外す置き場の名前の頭
 LOWWALL_KEEP = ("core_cov",)                                           # 残す（コアの内部）
+# 🔴 tune6 段 2（Ric 2026-12-11 03:04・docs/78 §5z-31）: コアの結晶を囲む輪 2 本 = 電光の輪（ネオン管 = 細く白く飛んだ芯 + 色のにじみ）。
+#    輪 A（頂の上・半径 14 m）と輪 B（輪の外を巻く・半径 42 m・高さ 12 m）の位置と半径は前のまま。足す物 = 光のにじみを描く半透明の殻（類 NEON_A・NEON_B = 輪と同じ軸の太い管・当たり無し・影無し）。
+#    前の輪 A（白い管）は類 GLOW_W から類 RINGA へ分ける（形と色は前と同じ）= C++ が xgear.CCCoreRing で前の輪（RINGA・MARK・MARK2）と電光の輪（NEON_*）を出し分ける。
+#    NEON_RINGS = False で前の類の並び（輪 A = GLOW_W・殻なし）へ戻る（content 18）。値 = (殻の半径 m, 白い芯の半径 m)
+NEON_RINGS = True
+NEON_SHELL = {"A": (1.5, 0.14), "B": (2.4, 0.20)}
+if NEON_RINGS:
+    MATS["RINGA"] = dict(MATS["GLOW_W"], words="sky ring A above the crown apex: thin white emissive tube (the look before the neon rings; hidden in engine while the neon rings are on)")
+    for _n in ("A", "B"):
+        MATS["NEON_%s" % _n] = {"base": [0.0, 0.0, 0.0], "emis": [0.28, 0.63, 0.99], "ek": 1.0, "glow": None,
+                                "words": "neon ring %s around the core crystal: additive glow shell around the ring axis (white-hot thin core + coloured bleed; colour set in engine from the capture state)" % _n}
 MATS["CRYS_PED"] = dict(C.MATS["CLIFF"], words="square stone pedestal under a crystal cluster (procedural box; hidden in engine when the rough rock assets stand in its place)")
 for _n in ("NE", "SE"):
     MATS["BR_%s_LEAF" % _n] = dict(_STONE, words="movable bridge leaf: pale grey-violet stone deck, girders and harvest platform (drawn lowered; rotated in engine)")
@@ -137,6 +148,8 @@ for _n in ("NE", "SE"):
 for _n in ("SW", "NW"):
     CLASS_INFO["ISL_%s_MARK" % _n] = {"collide": False, "walk": False, "state_of": "isle_%s" % _n}
     CLASS_INFO["ISL_%s_ZONE" % _n] = {"collide": False, "walk": False, "state_of": "isle_%s" % _n}
+if NEON_RINGS:
+    CLASS_INFO["RINGA"] = {"collide": False, "walk": False, "no_shadow": True}
 
 
 def look_for(state, mark_mode):
@@ -789,7 +802,18 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     # 空の光の輪: A = 空洞の上（白）/ B = 輪の外を巻く低い輪（制圧の印・8 区画）
     ringA = (cm["apex"] + P["ringA"][2], P["ringA"][0], P["ringA"][1])
     ringB = (P["ringB"][2], P["ringB"][0], P["ringB"][1])
-    B.torus(0, 0, ringA[0], ringA[1], ringA[2], mat="GLOW_W")
+    neon_info = {}
+    if NEON_RINGS:
+        # 🔴 tune6 段 2: 前の輪 A = 自分の類（形は前と同じ）+ 電光の殻 2 本（輪の軸のまわりの太い管・12 角 = 殻の内接の半径 0.966）
+        mesh(B, "RINGA")
+        B.torus(0, 0, ringA[0], ringA[1], ringA[2], mat="RINGA")
+        for nm_, (z_, R_, _t) in (("A", ringA), ("B", ringB)):
+            sh_, co_ = NEON_SHELL[nm_]
+            torus_at(B, "NEON_%s" % nm_, 0.0, 0.0, z_, R_, sh_, seg=(120 if nm_ == "A" else 200), sides=12)
+            neon_info["NEON_%s" % nm_] = {"collide": False, "walk": False, "no_shadow": True,
+                                         "neon_ring": {"ring": nm_, "z": round(z_, 4), "R": R_, "shell": sh_, "core": co_, "tube_before": _t}}
+    else:
+        B.torus(0, 0, ringA[0], ringA[1], ringA[2], mat="GLOW_W")
     for k in range(8):
         C.torus_seg(B, "MARK" if k % 2 == 0 else "MARK2", ringB[0], ringB[1], ringB[2], 45.0 * k, 45.0 * (k + 1))
     # 床の光の線（制圧の印）: 内部の縁（輪の内の面の前）・輪の外の面の前・入口の敷居
@@ -818,7 +842,7 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     B.ext["bridges"].append(add_bridge(B, "NE", 360.0 - ba, "B"))
     B.look = look_for(state, mark_mode)
     B.canyon = dict(CANYON)      # 🔴 渓谷（cc_stage7 が読む）
-    B.class_info = CLASS_INFO
+    B.class_info = dict(CLASS_INFO, **neon_info)      # tune6 段 2: 電光の殻の寸法（輪の高さは頂の高さから決まる = ここで足す）
     B.raster()
     kerb = ring_kerbs(B)
     B.raster()

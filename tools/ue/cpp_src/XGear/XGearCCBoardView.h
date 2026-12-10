@@ -120,7 +120,7 @@ public:
 	void ApplyKitMaterials();
 	// 🔴 β の盤面の見えの直し（p227・xgear.CCBoardV2）: 雲海・山の影絵・渓谷・結晶の内側の光・試合の状態の配線・PV 用の水
 	struct FCCGlow { FLinearColor A = FLinearColor::White, B = FLinearColor::White; int32 State = 0; bool bWobble = false;
-	                 FLinearColor Mid = FLinearColor::White; int32 Site = -1; bool bANeutral = false; bool bMidSet = false; };   // p253: Mid = 間の色・Site = 混ぜ具合を読む場所（−1 = 時間の正弦）   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
+	                 FLinearColor Mid = FLinearColor::White; int32 Site = -1; bool bANeutral = false; bool bMidSet = false; int32 TeamA = -1, TeamB = -1; };   // p253: Mid = 間の色・Site = 混ぜ具合を読む場所（−1 = 時間の正弦）   // State 0 中立 / 1 自分の側 / 2 相手 / 3 争奪
 	void TickBoardV2();
 	// p253（Ric 2026-11-23・docs/78 §5r = docs/83 §13.11）: 制圧中の色の揺れ = 位相を積んで混ぜ具合を材の表へ（場所 0 コア・1 / 2 サブ拠点）
 	void TickGlowMix();
@@ -140,6 +140,19 @@ public:
 	void ApplyPv();
 	int32 CoreMarkEff() const;
 	FCCGlow CoreGlow() const;
+	// 🔴 tune6 段 2（docs/78 §5z-31）: コアを囲む電光の輪。CoreGlowRaw = 前の読み（持ち主・取り合いの 3 色）/ CoreGlow = 結晶へ配る物（輪が入の間は中立のまま）
+	FCCGlow CoreGlowRaw() const;
+	bool CoreRingOn() const;
+	FLinearColor RingTeamCol(int32 Team) const;
+	void RingCols(int32 Ring, FLinearColor& A, FLinearColor& Mid, FLinearColor& B, float& Site, bool& bWob) const;
+	float RingNightK() const;
+	void TickCoreRing();
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> NeonMIDs;   // 殻の類（NEON_A・NEON_B）ごとの動的な材
+	TArray<TWeakObjectPtr<class ULightComponent>> CoreLightsW;   // コアの染める灯（前から在る灯）
+	bool bCoreLightsRead = false;
+	mutable int32 NeonHave = -1;                                // 盤面に殻の類が在るか（−1 = まだ見ていない）
+	FLinearColor RingLightLast = FLinearColor(-1.f, -1.f, -1.f);
+	float RingGainLast = -1.f;
 	FCCGlow SubGlow(const FVector& WorldPos) const;
 	FLinearColor GlowTeam(int32 Team) const;
 	void SetGlowParams(class UMaterialInstanceDynamic* MID, const FCCGlow& G, int32 PrevState, bool bTree, const FVector& HeartPos, float HeartRadM) const;

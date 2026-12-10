@@ -554,7 +554,7 @@ def verify(B, res):
             dmin_s, nin = min(dmin_s, d_), nin + n_
         parts = []
         worst = 1e9
-        for cls in ("CORE", "CRYSTAL", "CORE2", "CRYSTAL2", "MARK", "MARK2", "GLOW_W", "GLOW_A", "GLOW_B"):
+        for cls in ("CORE", "CRYSTAL", "CORE2", "CRYSTAL2", "MARK", "MARK2", "GLOW_W", "GLOW_A", "GLOW_B", "RINGA"):      # tune6: 輪 A は類 RINGA へ分けた
             m = B.M.get(cls)
             if m is None or not len(m.I):
                 continue

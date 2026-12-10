@@ -894,6 +894,11 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                 classes[c]["movable"] = True
             if ci_.get("collide") or ci_.get("moves"):
                 classes[c]["nanite"] = False
+            if ci_.get("no_shadow"):
+                classes[c]["shadow"] = False               # 🔴 tune6 段 2: 光の輪の類（RINGA・NEON_*）= 影を落とさない（前の輪 A = GLOW_W と同じ）
+            if ci_.get("neon_ring"):
+                # 🔴 tune6 段 2: 電光の殻 = 半透明（加算）= Nanite にしない。寸法（輪の高さ・半径・殻と芯の半径）を 18 の材へ渡す
+                classes[c].update({"nanite": False, "neon_ring": dict(ci_["neon_ring"])})
         if c in ph_cls or (ci_ or {}).get("placeholder"):
             classes[c]["placeholder"] = True       # 🔴 C-2P: 仮の形 = 18 が縞の材とタグ CCK_PH を付ける
         if src:
