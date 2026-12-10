@@ -2063,7 +2063,8 @@ void AXGearCCHUD::LookKillPopAt(float Cx, float Cy, const FString& Victim, int32
 	const float Is = H * (G5 ? 0.034f : 0.040f), Pw = Is * 2.f + H * 0.040f, Ph = H * (G5 ? 0.048f : 0.056f);
 	LGlass(Cx - Pw * 0.5f, Cy - Ph * 0.5f, Pw, Ph, H * 0.010f, FLinearColor(1.f, 0.62f, 0.30f, 0.65f));
 	if (HasPart(TEXT("U65"))) { LIcon(Cx - Is * 0.55f, Cy, Is, TEXT("U65"), FLinearColor(1.f, 0.62f, 0.30f, 1.f), 0.90f, 1.f, 0.f, false, 1.f, 0.7f); }
-	if (Ro >= 0 && HasPart(RoleEmblem(Ro))) { LIcon(Cx + Is * 0.60f, Cy, Is * 0.9f, RoleEmblem(Ro), XGearCCCfg::TeamColor(VictimTeam, Mine), 0.55f, 0.8f, 0.f, false, 0.9f, 0.6f); }
+	if (GXGearCCHudFeedMark != 0 && XGearCCHudMarkAt(HudMarkPart(VictimTeam, Mine, Ro), Cx + Is * 0.60f, Cy, Is * 1.10f, 0.9f)) { ++GXGearCCHudP2N[1]; }   // 🔴 Ric 2026-12-10: 倒された側の印 = 部品の印
+	else if (Ro >= 0 && HasPart(RoleEmblem(Ro))) { LIcon(Cx + Is * 0.60f, Cy, Is * 0.9f, RoleEmblem(Ro), XGearCCCfg::TeamColor(VictimTeam, Mine), 0.55f, 0.8f, 0.f, false, 0.9f, 0.6f); }
 }
 
 void AXGearCCHUD::DrawGlassTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -2260,7 +2261,7 @@ int32 AXGearCCHUD::DrawGlassFeed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !(TsF && TsF->Decoys.Contains(*It)) && It->MaxHP > 0.f) { ++NAlF; } }   // 味方の列と同じ数え方
 		GXGearCCHudP2N[2] += Rows.Num();
 	}
-	const float Rh = H * (G5 ? 0.034f : 0.038f), Fw = W * (G5 ? 0.084f : 0.090f), Fx = bFeedL ? W * 0.004f : W * 0.992f - Fw, Fy = bFeedL ? H * (0.071f + 0.060f * float(NAlF)) : H * (G5 ? 0.060f : 0.012f), Fh = Rh * float(Rows.Num()) + H * 0.010f;   // 見え 5 = お手本の右上の札の高さから
+	const float Rh = H * (bFeedL ? 0.042f : (G5 ? 0.034f : 0.038f)), Fw = W * (bFeedL ? 0.100f : (G5 ? 0.084f : 0.090f)), Fx = bFeedL ? W * 0.004f : W * 0.992f - Fw, Fy = bFeedL ? H * (0.071f + 0.060f * float(NAlF)) : H * (G5 ? 0.060f : 0.012f), Fh = Rh * float(Rows.Num()) + H * 0.010f;   // 見え 5 = お手本の右上の札の高さから
 	LGlass(Fx, Fy, Fw, Fh, H * 0.010f);
 	FInPlate IpFeed;   // 🔴 監査: 撃破の列の中身
 	const float Es = Rh * 0.82f;

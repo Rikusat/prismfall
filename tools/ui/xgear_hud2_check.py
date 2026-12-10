@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+"""xgear_hud2_check.py — Ric の追記 2（2026-12-10 20:05）の HUD の枚を数で確かめる（UE なし・数秒）。
+
+  py -3 -X utf8 tools/ui/xgear_hud2_check.py <枚の dir>（hud_shot.sh の出力 = hm_p2_*.png・ue.log・台本 = scripts/t5_hud2.txt）
+
+箱 = ログの [CC-HUD-RECT] <枚の名前> id=… x= y= w= h=（枚ごとに HUD が出す・自機の板 U86・窓 WIN86・左上の札 TAB86・キルログのガラスの板 GLASS・丸の円 DISC89）。
+① 自分のパネルの印（U-1）: 「前」と「後」の差が、窓 WIN86 と札 TAB86 の箱（1 画素ふくらませる）の外・自機の板 U86 の箱の内に無い事。証人 = 窓の内の違う画素 > 0。
+② キルログ: 「後」の枚で、左のガラスの板（味方の列の下）が在り、その箱の 2 画素より外・16 画素の内に「前」と違う画素が無い事（印が板からはみ出していない）。
+   板は味方の列（U85 の箱）の下に在り重なっていない事。右上（前の置き場の箱）に「後」の枚でガラスの板が無い事。
+③ 口で前へ戻るか（同じランの A-B-A）: 前 1 ↔ 前 2 の自機の板の内の違う画素（小さい）と、前 1 ↔ 後（大きい）。
+④ 丸と右クリックの枠: 役ごとの「後」のログの行（丸の値 = EN・押していたフレーム > 0）。
+陰性対照 = ① と ② に、箱の外へ筋を足した写し。
+"""
+import glob
+import os
+import re
+import sys
+
+import numpy as np
+from PIL import Image
+
+
+def load(p):
+    return np.asarray(Image.open(p).convert("RGB")).astype(np.int32)
+
+
+def rects(lines):
+    out = {}
+    for l in lines:
+        m = re.search(r"\[CC-HUD-RECT\] (\S+) id=(\w+) kind=(\w+) x=(-?[\d.]+) y=(-?[\d.]+) w=([\d.]+) h=([\d.]+)", l)
+        if m:
+            out.setdefault(m.group(1), []).append((m.group(2), m.group(3), float(m.group(4)), float(m.group(5)), float(m.group(6)), float(m.group(7))))
+    return out
+
+
+def inbox(shape, x, y, w, h, g=0.0):
+    ys, xs = np.mgrid[0:shape[0], 0:shape[1]]
+    return (xs >= x - g) & (xs < x + w + g) & (ys >= y - g) & (ys < y + h + g)
+
+
+def main():
+    d = sys.argv[1]
+    lines = open(os.path.join(d, "ue.log"), encoding="utf-8", errors="replace").read().splitlines()
+    R = rects(lines)
+    bad = 0
+
+    def one(frame, rid, kind=None, pick=None):
+        c = [r for r in R.get(frame, []) if r[0] == rid and (kind is None or r[1] == kind)]
+        if pick:
+            c = [r for r in c if pick(r)]
+        return c[0] if c else None
+
+    A, B = "hm_p2_kill_a_before", "hm_p2_kill_b_after"
+    pa, pb = os.path.join(d, A + ".png"), os.path.join(d, B + ".png")
+    if not (os.path.exists(pa) and os.path.exists(pb)):
+        print("[HUD2-CHECK] 🔴 枚が無い（%s・%s）" % (A, B))
+        return 2
+    a, b = load(pa), load(pb)
+    H, W = a.shape[:2]
+    dab = np.abs(b - a).max(axis=2)
+    # ① 自分のパネル
+    u86, win, tab = one(B, "U86", "img"), one(B, "WIN86"), one(B, "TAB86")
+    if not (u86 and win and tab):
+        print("① 🔴 箱の行が無い（U86・WIN86・TAB86）")
+        bad += 1
+    else:
+        panel = inbox(a.shape, *u86[2:6])
+        inner = inbox(a.shape, *win[2:6], g=1) | inbox(a.shape, *tab[2:6], g=1)
+        n_out = int((dab[panel & ~inner] > 24).sum())
+        n_in = int((dab[inbox(a.shape, *win[2:6])] > 24).sum())
+        ok = n_out == 0 and n_in > 0
+        bad += 0 if ok else 1
+        print("① 自分のパネルの印: 窓と札の箱の外（自機の板の内）の違う画素 %d・窓の内の違う画素 %d（証人）→ %s" % (n_out, n_in, "✅" if ok else "🔴"))
+        d2 = dab.copy()
+        d2[int(win[3]) + 10:int(win[3]) + 19, int(win[2] + win[4]) + 6] = 90
+        n_neg = int((d2[panel & ~inner] > 24).sum())
+        print("   陰性対照（窓の右の外 6 画素に縦 9 画素の筋）: %d → %s" % (n_neg, "✅ 名指しした" if n_neg >= 9 else "🔴 見落とした"))
+        bad += 0 if n_neg >= 9 else 1
+    # ② キルログ
+    gl_b = one(B, "GLASS", "glass", pick=lambda r: r[2] < W * 0.3 and r[3] < H * 0.6)
+    gl_a = one(A, "GLASS", "glass", pick=lambda r: r[2] > W * 0.6 and r[3] < H * 0.3)
+    allies = [r for r in R.get(B, []) if r[0] == "U85" and r[1] == "five"]
+    if not gl_b or not gl_a:
+        print("② 🔴 キルログのガラスの板の箱が無い（後 = 左 %s・前 = 右上 %s）" % ("在る" if gl_b else "無い", "在る" if gl_a else "無い"))
+        bad += 1
+    else:
+        ring = inbox(a.shape, *gl_b[2:6], g=16) & ~inbox(a.shape, *gl_b[2:6], g=2)
+        n_out = int((dab[ring] > 24).sum())
+        n_in = int((dab[inbox(a.shape, *gl_b[2:6])] > 24).sum())
+        al_bot = max((r[3] + r[5]) for r in allies) if allies else 0.0
+        right_gone = one(B, "GLASS", "glass", pick=lambda r: r[2] > W * 0.6 and r[3] < H * 0.3) is None
+        ok = n_out == 0 and n_in > 0 and gl_b[3] >= al_bot and right_gone
+        bad += 0 if ok else 1
+        print("② キルログ: 後の板 = 左 x %.0f〜%.0f・y %.0f〜%.0f（味方の列の下の端 %.0f = %s）・板の 2 画素より外の違う画素 %d・板の内 %d（証人）・右上の板 %s（前の箱 x %.0f・y %.0f）→ %s" % (
+            gl_b[2], gl_b[2] + gl_b[4], gl_b[3], gl_b[3] + gl_b[5], al_bot, "重ならない" if gl_b[3] >= al_bot else "🔴 重なる", n_out, n_in,
+            "無い" if right_gone else "🔴 在る", gl_a[2], gl_a[3], "✅" if ok else "🔴"))
+        d2 = dab.copy()
+        yy = int(gl_b[3] + gl_b[5] / 2)
+        d2[yy - 4:yy + 5, int(gl_b[2] + gl_b[4]) + 8] = 90
+        n_neg = int((d2[ring] > 24).sum())
+        print("   陰性対照（板の右の外 8 画素に縦 9 画素の筋）: %d → %s" % (n_neg, "✅ 名指しした" if n_neg >= 9 else "🔴 見落とした"))
+        bad += 0 if n_neg >= 9 else 1
+    # ③ A-B-A
+    pd = os.path.join(d, "hm_p2_kill_d_before2.png")
+    if os.path.exists(pd) and u86:
+        a2 = load(pd)
+        left = inbox(a.shape, u86[2], u86[3], u86[4] * 0.45, u86[5])   # 自機の板の左の半分（窓と札 = HP の数と棒は試合で動く事がある）
+        n_aa = int((np.abs(a2 - a).max(axis=2)[left] > 24).sum())
+        n_ab = int((dab[left] > 24).sum())
+        ok = n_aa <= max(4, n_ab // 50) and n_ab >= 100
+        bad += 0 if ok else 1
+        print("③ 口で前へ戻るか（A-B-A・自機の板の左の半分の違う画素）: 前 1 ↔ 前 2 = %d・前 1 ↔ 後 = %d → %s" % (n_aa, n_ab, "✅" if ok else "🔴"))
+    else:
+        print("③ A-B-A の枚が無い（hm_p2_kill_d_before2.png）= 未測定")
+        bad += 1
+    # ④ 丸と押し込み（ログ）
+    logs = []
+    for l in lines:
+        m = re.search(r"\[CC-HUD\] 追記 2 の HUD（口: 自分の印 (\d)・キルログの印 (\d)・キルログ左 (\d)・丸 = 右クリック (\d)・押し込み (\d)）: 役 (\d)・丸の値 (\d+)%（EN (\d+)・奥の手 (\d+)）｜ この 10 秒: 自分のパネルの印（部品）(\d+)・キルログの印（部品）(\d+)・キルログの行（左）(\d+)・右クリックを押していたフレーム (\d+)", l)
+        if m:
+            logs.append([int(v) for v in m.groups()])
+    n_self = sum(r[9] for r in logs)
+    n_feed = sum(r[10] for r in logs)
+    n_press = sum(r[12] for r in logs)
+    ring_en = all(r[6] == r[7] or r[5] == 3 for r in logs if r[3] == 1)   # 丸 = EN（オペレーターは手元の飛行の EN = 欄の EN と違ってよい）
+    ok = len(logs) > 0 and n_self > 0 and n_feed > 0 and n_press > 0 and ring_en
+    bad += 0 if ok else 1
+    print("④ ログ（10 秒ごと %d 行）: 自分のパネルの印 %d フレーム・キルログの印 %d・右クリックを押していたフレーム %d・丸の値 = EN（口 1 の行で一致 %s）→ %s" % (
+        len(logs), n_self, n_feed, n_press, "はい" if ring_en else "🔴 いいえ", "✅" if ok else "🔴"))
+    print("[HUD2-CHECK] %s" % ("✅ 全部通った" if bad == 0 else "🔴 %d 行" % bad))
+    return 0 if bad == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

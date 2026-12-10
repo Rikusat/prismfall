@@ -28,6 +28,8 @@ def trio(t, name):
 # ① 敵を倒す（HP を 20 にして撃つ）→ キルログの行
 L += ["2.00 xgear.CCVfxDo foehp:20", "2.20 xgear.CCVfxDo fire:0:foe:1.0"]
 L += trio(4.2, "kill")
+# 口で前へ戻るか（同じランの A-B-A の 3 枚目）= もう一度 前（0）で撮って 1 へ戻す
+L += ["5.25 %s 0" % c for c in P2] + ["5.40 xgear.CCVfxDo png:hm_p2_kill_d_before2"] + ["5.55 %s 1" % c for c in P2]
 t = 6.5
 # ② 役ごとに右クリックを 3 秒押す → 1.4 秒後に撮る（押している間）
 for r, nm in enumerate(ROLES):

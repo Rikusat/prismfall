@@ -19,6 +19,17 @@
 4.80 xgear.CCHudTeamArt 2
 4.95 xgear.CCVfxDo png:hm_p2_kill_c_inv
 5.10 xgear.CCHudTeamArt 0
+5.25 xgear.CCHudSelfMark 0
+5.25 xgear.CCHudFeedMark 0
+5.25 xgear.CCHudFeedLeft 0
+5.25 xgear.CCHudRingAlt 0
+5.25 xgear.CCHudAltPress 0
+5.40 xgear.CCVfxDo png:hm_p2_kill_d_before2
+5.55 xgear.CCHudSelfMark 1
+5.55 xgear.CCHudFeedMark 1
+5.55 xgear.CCHudFeedLeft 1
+5.55 xgear.CCHudRingAlt 1
+5.55 xgear.CCHudAltPress 1
 6.50 xgear.CCVfxDo me:-57.36:-81.92:55
 6.70 xgear.CCVfxDo skill:alt:0:3.2
 8.10 xgear.CCHudSelfMark 0
