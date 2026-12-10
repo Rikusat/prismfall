@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "0ae82854c7c9898da9459012050ebb0c13ecc17d0bee1fb43d6e6248b01b8a95",
+ "input_digest": "172bc93cbad748f199cda02fc8b53a5678b9168a9bb83270062df5ff07ddb0bc",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -181,7 +181,7 @@
    "nanite": true,
    "shadow": false,
    "tag": "CC_KIT_BOARD",
-   "tris": 5920,
+   "tris": 4000,
    "file": "GLOW_W.glb",
    "uvs": 0
   },
@@ -1009,6 +1009,91 @@
    "mat_cls": "GLOW_W",
    "px": "PX",
    "slot_kind": "cover"
+  },
+  "RINGA": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.55,
+    0.85,
+    1.0
+   ],
+   "ek": 3.0,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1920,
+   "file": "RINGA.glb",
+   "uvs": 0
+  },
+  "NEON_A": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.28,
+    0.63,
+    0.99
+   ],
+   "ek": 1.0,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 2880,
+   "file": "NEON_A.glb",
+   "uvs": 0,
+   "neon_ring": {
+    "ring": "A",
+    "z": 36.9425,
+    "R": 14.0,
+    "shell": 1.5,
+    "core": 0.14,
+    "tube_before": 0.7
+   }
+  },
+  "NEON_B": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.28,
+    0.63,
+    0.99
+   ],
+   "ek": 1.0,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 4800,
+   "file": "NEON_B.glb",
+   "uvs": 0,
+   "neon_ring": {
+    "ring": "B",
+    "z": 12.0,
+    "R": 42.0,
+    "shell": 2.4,
+    "core": 0.2,
+    "tube_before": 1.2
+   }
   },
   "KERB": {
    "base": [
