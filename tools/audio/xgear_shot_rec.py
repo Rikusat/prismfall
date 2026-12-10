@@ -7,7 +7,7 @@
 撃った区間（Fire 1 〜 0 + 0.7 秒）ごとに:
   ログ = 自機の弾（[CC-SOUND-SHOT] 自機の弾 = 鳴らす）・鳴らした行（[CC-SOUND-EV] shot_* 音量 / [CC-ROLE-EV] 替えた shot_* → 資産 音量）・上限で落とした数は試合の終わりの行。
   録音 = 区間の頭（dBFS）・RMS・鳴らした刻みごとの「その後 0.25 秒の頭」の中央（1 発ずつ出ているか）。直前の静かな 1 秒（撃つ前）の頭 = 床。
-  判定 = 鳴らした行 ≥ 1 かつ 1 発ごとの頭の中央が 床 + 12 dB より上 = 出ている。鳴らした行があるのに録音が床のまま = 🔴 出口に出ていない。
+  判定 = 鳴らした行 ≥ 1 かつ（最初の 1 発の窓が鳴らした資産の原本と同じ音〔帯の差 ≤ 3 dB〕か、1 発ごとの頭の中央が 床 + 12 dB より上か、発ごとの上がりが 6 dB 以上）= 出ている。鳴らした行があるのに録音が床のまま = 🔴 出口に出ていない。
 """
 import math
 import os
@@ -17,6 +17,9 @@ import sys
 import wave
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import xgear_rep_rec as RR  # noqa: E402
 
 ROLE = {0: "アサルト", 1: "ディフェンダー", 2: "サポート", 3: "オペレーター", 4: "ジャマー"}
 
@@ -92,12 +95,22 @@ def main():
             rise = [db(float(np.max(np.abs(seg(e[0], e[0] + 0.25))))) - db(float(np.max(np.abs(seg(e[0] - 0.22, e[0] - 0.02))))) for e in ev]
             mrise = statistics.median(rise) if rise else None   # 1 発ごと: 鳴らした刻みの後 0.25 秒の頭 − 直前 0.2 秒の頭（本物の試合 = ほかの音が鳴っている中でも、その発で上がったかを見る）
             asset = ("%s（%.3f）" % (swp[0][2].replace("XGEAR_sfx_", ""), swp[0][3])) if swp else (("前の波 %s（%.3f）" % (ev[0][1], ev[0][2])) if ev else "—")
-            ok = bool(ev) and med is not None and med > -60.0 and (med > floor + 12.0 or (mrise is not None and mrise >= 6.0))
+            ident = None   # (包絡の相関, 帯の差 dB) = 最初の 1 発の窓が、鳴らした資産の原本と同じ音か
+            if swp:
+                m2 = re.match(r"(XGEAR_\w+)_([MLSD])$", swp[0][2])
+                src = os.path.join(RR.VOICE, m2.group(1) + ".wav") if m2 else ""
+                if m2 and os.path.isfile(src):
+                    tpl = RR.read_wav(src, m2.group(2))[0]
+                    gap = (ev[1][0] - ev[0][0]) if len(ev) > 1 else 9.0
+                    tpl = tpl[:int(min(len(tpl) / sr, max(0.08, gap - 0.01)) * sr)]   # 次の発が重なる前まで（連射 = 1 発ぶんだけ比べる）
+                    ident = RR.envband(seg(ev[0][0] - 0.03, ev[0][0] + len(tpl) / sr + 0.05), tpl, sr)
+            named = ident is not None and ident[1] <= 3.0
+            ok = bool(ev) and med is not None and med > -60.0 and (named or med > floor + 12.0 or (mrise is not None and mrise >= 6.0))
             if not ok:
                 bad += 1
             out.append("| %.1f〜%.1f | %s | %d・%d | %s | %d（分身の弾 %d）| %s | %.1f（%.1f / %.1f）| %s | %.1f | %s |" % (
                 t0, t1, ROLE.get(role, "?"), rep1, rolesfx, "出した" if decoy else "—", len(ev), len(dv), asset, pk, pkl, pkr,
-                (("%.1f（発ごとの上がり %+.1f dB）" % (med, mrise)) if med is not None else "—"), floor, "✅ 出ている" if ok else ("🔴 鳴らした行があるのに録音に出ていない" if ev else "🔴 鳴らした行が無い")))
+                (("%.1f（発ごとの上がり %+.1f dB%s）" % (med, mrise, ("・原本との比べ = 包絡 %.2f・帯の差 %.1f dB" % ident) if ident else "")) if med is not None else "—"), floor, "✅ 出ている" if ok else ("🔴 鳴らした行があるのに録音に出ていない" if ev else "🔴 鳴らした行が無い")))
             fire_on = None
     out.append("")
     out.append("[SHOT-REC] 区間 %d・🔴 %d" % (len(out) - 3, bad))
