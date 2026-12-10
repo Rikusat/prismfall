@@ -29,6 +29,7 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Texture2D.h"   // β P2: 部品のテクスチャ（役の印 = 右クリックの絵）
+#include "XGearCCHudPartsGen.h"   // Ric 2026-12-10: 試合中の HUD の部品の数（絵の箱・棒の芯）
 #include "RenderCore.h"         // β P2（測り）: GRenderThreadTime（xgear.CCHudSeq の段ごとの平均）
 #include "RHI.h"                // β P2（測り）: GGPUFrameTime
 
@@ -49,6 +50,45 @@ static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMa
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
 	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"), ECVF_Cheat);
+// ════ 🔴 Ric 2026-12-10（docs/94 §2.12）: 試合中の HUD の部品 = クロスヘア（自分のロール）と敵の印（相手のロール）+ 体力の棒 ════
+static int32 GXGearCCHudMatchParts = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudMatchParts(TEXT("xgear.CCHudMatchParts"), GXGearCCHudMatchParts,
+	TEXT("CC Ric 2026-12-10: 1 = 照準と敵の印を部品の絵で描く（既定・照準 = 自分のロールの形 / 敵の印 = 相手のロールの印 + 体力の棒）/ 0 = 前の線の形"));
+static int32 GXGearCCHudTeamArt = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudTeamArt(TEXT("xgear.CCHudTeamArt"), GXGearCCHudTeamArt,
+	TEXT("CC Ric 2026-12-10: 部品の色の決め方。0 = 画面の色の決まりに合わせる（既定・自分のチーム = 青の絵・相手 = 赤の絵 = 機体の光・括弧と同じ色）/ 1 = チームの番号で決める（A = 青の絵・B = 赤の絵）"));
+static float GXGearCCHudXhairK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCHudXhairK(TEXT("xgear.CCHudXhairK"), GXGearCCHudXhairK, TEXT("CC Ric 2026-12-10: 部品の照準の大きさの倍率（既定 1.0 = 板の一辺が画面の高さの 0.105）"));
+static float GXGearCCHudMarkK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCHudMarkK(TEXT("xgear.CCHudMarkK"), GXGearCCHudMarkK, TEXT("CC Ric 2026-12-10: 部品の敵の印の大きさの倍率（既定 1.0 = 絵の幅が画面の高さの 0.064〔40 m の内〕〜 0.038〔遠く〕）"));
+static int32 GXGearCCHudMatchN[4] = { 0, 0, 0, 0 };   // 記録: 部品の照準を描いたフレーム・部品の敵の印・部品の体力の棒・前の線の形の敵の印
+// 色の番号（0 = 青の絵 / 1 = 赤の絵）
+static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam) { return (GXGearCCHudTeamArt != 0) ? ((Team == 0) ? 0 : 1) : ((Team == LocalTeam) ? 0 : 1); }
+// 部品の絵（Kind 0 = 照準 HX / 1 = 敵の印 HM / 2 = 体力の棒 HB〔Role は見ない〕）。無い = 🔴 を 1 回出して nullptr（呼ぶ側は前の線の形で描く）
+static UTexture2D* XGearCCHudMatchTex(int32 Kind, int32 Col, int32 Role)
+{
+	static UTexture2D* Tex[3][2][5] = {};
+	static bool bTried[3][2][5] = {};
+	static bool bSaid = false;
+	static const TCHAR* const Pre[3] = { TEXT("HX"), TEXT("HM"), TEXT("HB") };
+	static const TCHAR* const RoleKey[5] = { TEXT("assault"), TEXT("defender"), TEXT("support"), TEXT("operator"), TEXT("jammer") };   // XGearCC::Roles の順
+	const int32 K = FMath::Clamp(Kind, 0, 2), C = FMath::Clamp(Col, 0, 1), R = (K == 2) ? 0 : FMath::Clamp(Role, 0, 4);
+	if (!bTried[K][C][R])
+	{
+		bTried[K][C][R] = true;
+		const FString Nm = (K == 2) ? FString::Printf(TEXT("%s_%s"), Pre[K], C == 0 ? TEXT("blue") : TEXT("red")) : FString::Printf(TEXT("%s_%s_%s"), Pre[K], C == 0 ? TEXT("blue") : TEXT("red"), RoleKey[R]);
+		Tex[K][C][R] = UXGearCCHudWidget::PartTex(FName(*Nm));
+		if (!Tex[K][C][R] && !bSaid) { bSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 試合中の HUD の部品が無い: T_CC_%s（tools/ue/25_import_cc_ui_parts.py が取り込む）→ この所は前の線の形で描く"), *Nm); }
+	}
+	return Tex[K][C][R];
+}
+static void XGearCCHudTexTile(UCanvas* C, UTexture2D* Tx, float X, float Y, float Wd, float Ht, float U0, float V0, float U1, float V1, const FLinearColor& Col)
+{
+	if (!C || !Tx || !Tx->GetResource() || Wd <= 0.f || Ht <= 0.f) { return; }
+	FCanvasTileItem Ti(FVector2D(X, Y), Tx->GetResource(), FVector2D(Wd, Ht), FVector2D(U0, V0), FVector2D(U1, V1), Col);
+	Ti.BlendMode = SE_BLEND_Translucent;
+	C->DrawItem(Ti);
+}
 // 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
 bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
 {
@@ -537,8 +577,31 @@ void AXGearCCHUD::DrawHUD()
 					const FLinearColor Tc = XGearCCCfg::TeamColor(Ot->Team, Me->Team) * (bDecoyAlly ? 0.45f : 1.f);
 					const float R = bV2 ? H * FMath::Clamp(0.017f * 40.f / FMath::Max(DistM, 20.f), 0.008f, 0.017f) : H * FMath::Clamp(0.011f * 40.f / FMath::Max(DistM, 20.f), 0.005f, 0.011f);
 					const float MkT = bV2 ? 4.f : 2.5f;
-					if (LookIsList())
+					// 🔴 Ric 2026-12-10（docs/94 §2.12）: 敵の印 = 部品（相手のロールの印つきの盾 + 体力の棒）。出る条件（透明・見通し・印・当てた 2 秒）と値の出どころは上と下のまま = 描く形だけ替える
+					//    影分身も本物と同じ絵（読むのは前と同じ Ot->RoleIdx・Ot->Team）。大きさ = 距離で変える（40 m の内 = 絵の幅 0.064 H・遠く = 0.038 H が下限）
+					UTexture2D* MkTex = (GXGearCCHudMatchParts != 0 && LookIsList() && LookIsGlass() && !bAlly) ? XGearCCHudMatchTex(1, XGearCCHudArtCol(Ot->Team, Me->Team), Ot->RoleIdx) : nullptr;
+					UTexture2D* MkBar = MkTex ? XGearCCHudMatchTex(2, XGearCCHudArtCol(Ot->Team, Me->Team), 0) : nullptr;
+					const int32 MkCi = XGearCCHudArtCol(Ot->Team, Me->Team), MkRi = FMath::Clamp(int32(Ot->RoleIdx), 0, 4);
+					const float MkW = H * FMath::Clamp(0.064f * 40.f / FMath::Max(DistM, 20.f), 0.038f, 0.064f) * FMath::Clamp(GXGearCCHudMarkK, 0.3f, 3.f);   // 絵の幅（画素）
+					const float MkBarS = MkW * 0.92f * 256.f / FMath::Max(1.f, XGearCCHudPartsGen::HB_Core[MkCi][2] - XGearCCHudPartsGen::HB_Core[MkCi][0]);   // 棒の板（256 × 64）の幅 = 芯の幅が絵の幅の 0.92
+					const float MkBarH = MkBarS * (XGearCCHudPartsGen::HB_Core[MkCi][3] - XGearCCHudPartsGen::HB_Core[MkCi][1]) / 256.f;   // 棒の芯の高さ
+					const float MkBarTop = float(Sp.Y) + R - MkBarH;   // 棒の芯の上の端（下の端 = 前の ▽ の下の端 = 括弧の上の辺のすぐ上）。棒が出ていない間も場所は空けておく = 印が上下に跳ねない
+					if (MkTex)
 					{
+						// 当てた直後（0.25 秒）= 印が 1.3 倍（前の「白く大きい菱形」の代わり = 当たった相手の側に出る手応え）
+						float MkPop = 1.f;
+						if (bV2) { if (const FVector2f* HsP = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot))) { if (HsP->X > 1.75f) { MkPop = 1.3f; } } }
+						const float* Bx4 = XGearCCHudPartsGen::HM_Box[MkCi][MkRi];
+						const float MkS = MkW * 256.f / FMath::Max(1.f, Bx4[2] - Bx4[0]);          // 印の板（256 四方）の一辺
+						const float ArtH = MkS * (Bx4[3] - Bx4[1]) / 256.f;
+						const float ArtCy = MkBarTop - H * 0.003f - ArtH * 0.5f;                  // 絵の真ん中（絵の下の先 = 棒の芯のすぐ上）
+						const float Sd = MkS * MkPop;
+						XGearCCHudTexTile(Canvas, MkTex, float(Sp.X) - Sd * (Bx4[0] + Bx4[2]) * 0.5f / 256.f, ArtCy - Sd * (Bx4[1] + Bx4[3]) * 0.5f / 256.f, Sd, Sd, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
+						++GXGearCCHudMatchN[1];
+					}
+					else if (LookIsList())
+					{
+						if (!bAlly) { ++GXGearCCHudMatchN[3]; }
 						// 🔴 批評役 3 ラウンド目: 相手 = 逆三角 ▽・味方 = 菱形 ◇（色を抜いても分かる = docs/92 §2）。暗い下線を先に引く（白い結晶の前でも立つ）
 						const FLinearColor Dk(0.f, 0.f, 0.02f, 0.75f);
 						for (int32 Pass = 0; Pass < 2; ++Pass)
@@ -572,7 +635,7 @@ void AXGearCCHUD::DrawHUD()
 							}
 						}
 					}
-					if (bV2 && !bAlly)
+					if (bV2 && !bAlly && !MkTex)
 					{
 						// 🔴 段 6 b: 当てた直後（0.25 秒）= 印が白く大きく（当たった相手の側に出る手応え）
 						if (const FVector2f* Hs2 = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot)))
@@ -599,7 +662,7 @@ void AXGearCCHUD::DrawHUD()
 					if (bV2 && BarHP < 0.f)
 					{
 						// 🔴 段 6 b: 役の字（役は機体の姿で全員に見える物 = 名札・HP と違って隠さない）
-						if (LookIsGlass()) { LookTagAt(Sp.X, Sp.Y - R - H * 0.004f, Ot->RoleIdx, FString(), Tc); }   // 🔴 §5u-3: 役の字 → 紋章（相手の色）
+						if (MkTex) { }   /* 部品の印に役の印が入っている = 紋章は出さない */ else if (LookIsGlass()) { LookTagAt(Sp.X, Sp.Y - R - H * 0.004f, Ot->RoleIdx, FString(), Tc); }   // 🔴 §5u-3: 役の字 → 紋章（相手の色）
 						else if (LookIsList()) { if (LookNamePx() > 0.f) { LookNameAt(Sp.X, Sp.Y - R - LookNamePx() * 1.45f - H * 0.004f, LookRoleGlyph(Ot->RoleIdx), Tc); }   // p228: 名札の字 = 細い書体・小さく
 						                     else { LookTextAt(Sp.X, Sp.Y - R - H * 0.038f, LookRoleGlyph(Ot->RoleIdx), Tc, 1.9f * H / 1080.f, 1); } } else {
 						FCanvasTextItem Gt(FVector2D(Sp.X, Sp.Y - R - H * 0.028f), FText::FromString(LookRoleGlyph(Ot->RoleIdx)), XGearCCCfg::HudFont(), Tc);
@@ -612,7 +675,7 @@ void AXGearCCHUD::DrawHUD()
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						if (LookIsGlass()) { LookTagAt(Sp.X, By - Bh * 1.2f, Ot->RoleIdx, (bAlly && DistM <= 45.f) ? Ot->NameTag : FString(), Tc); }   // 🔴 §5u-3: 紋章 + 名前は味方だけ（敵の名前は出さない）
+						if (MkTex) { } else if (LookIsGlass()) { LookTagAt(Sp.X, By - Bh * 1.2f, Ot->RoleIdx, (bAlly && DistM <= 45.f) ? Ot->NameTag : FString(), Tc); }   // 🔴 §5u-3: 紋章 + 名前は味方だけ（敵の名前は出さない）
 						else if (LookIsList()) { const FString NmE = (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						                     if (LookNamePx() > 0.f) { LookNameAt(Sp.X, By - Bh * 1.2f - LookNamePx() * 1.45f, NmE, Tc); }   // p228: 名札の字 = 細い書体・小さく
 						                     else { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.026f, NmE, Tc, 1.7f * H / 1080.f, 1); } } else {
@@ -622,8 +685,22 @@ void AXGearCCHUD::DrawHUD()
 						Nt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 						Canvas->DrawItem(Nt); }
 					}
+					if (MkTex && MkBar)
+					{
+						// 体力の棒 = 部品（満タンの絵を薄く下に敷き、塗りの割合の所まで左から切って重ねる）。値 = 上の BarHP（前と同じ出どころ）
+						const float* Cr = XGearCCHudPartsGen::HB_Core[MkCi];
+						const float Kb = FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f);
+						const float BX0 = float(Sp.X) - MkBarS * (Cr[0] + Cr[2]) * 0.5f / 256.f, BY0 = MkBarTop - MkBarS * Cr[1] / 256.f, BHt = MkBarS * 0.25f;
+						XGearCCHudTexTile(Canvas, MkBar, BX0, BY0, MkBarS, BHt, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.35f, 0.35f, 0.40f, 0.55f));
+						const float Ucut = (Cr[0] + (Cr[2] - Cr[0]) * Kb) / 256.f;
+						if (Kb > 0.f) { XGearCCHudTexTile(Canvas, MkBar, BX0, BY0, MkBarS * Ucut, BHt, 0.f, 0.f, Ucut, 1.f, FLinearColor::White); }
+						++GXGearCCHudMatchN[2];
+					}
+					else
+					{
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
+					}
 				}
 			}
 			// 🔴 p183（批評役 6 ラウンド目・A 軸）: コアの方向の印。コアの外に居る間、コアの位置（画面の外なら端）に小さい菱形と距離
@@ -885,7 +962,32 @@ void AXGearCCHUD::DrawHUD()
 			Canvas->DrawItem(Ln);
 		};
 		const float D4[4][4] = { { -G - L, 0.f, -G, 0.f }, { G, 0.f, G + L, 0.f }, { 0.f, -G - L, 0.f, -G }, { 0.f, G, 0.f, G + L } };
-		if (LookIsGlass5())
+		// 🔴 Ric 2026-12-10（docs/94 §2.12）: 照準 = 部品（自分のロールの形・色 = 自分のチーム）。位置は画面の中心のまま（狙いの決まり = 動かさない）。
+		//    絵の狙いの点は板の真ん中に在る（道具が 1 枚ずつ測って置いた）・一辺は偶数の画素 = 板の真ん中が中心の画素の境に乗る。当たりの印・右クリックの線・被弾の弧は前のまま（別の所で描く）
+		bool bPartX = false;
+		if (GXGearCCHudMatchParts != 0 && LookIsGlass5())
+		{
+			if (UTexture2D* TxX = XGearCCHudMatchTex(0, XGearCCHudArtCol(Me->Team, Me->Team), Me->RoleIdx))
+			{
+				const float Sx = 2.f * FMath::RoundToFloat(H * 0.105f * FMath::Clamp(GXGearCCHudXhairK, 0.3f, 3.f) * 0.5f);
+				XGearCCHudTexTile(Canvas, TxX, Cx - Sx * 0.5f, Cy - Sx * 0.5f, Sx, Sx, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.95f));
+				bPartX = true;
+				++GXGearCCHudMatchN[0];
+				// 記録（10 秒ごと・世界が替わると時刻が 0 へ戻る = 小さくなったら数え直す）
+				static double NextLog = 0.0;
+				const double NowL = GetWorld()->GetTimeSeconds();
+				if (NowL < NextLog - 11.0) { NextLog = 0.0; }
+				if (NowL >= NextLog)
+				{
+					NextLog = NowL + 10.0;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 試合中の HUD の部品（xgear.CCHudMatchParts %d・色の決め方 xgear.CCHudTeamArt %d）: 照準 = 役 %d・%s の絵・一辺 %.0f px（画面 %.0f × %.0f・中心 %.1f, %.1f）｜ この 10 秒: 照準 %d フレーム・敵の印 %d・体力の棒 %d・前の線の形の敵の印 %d"),
+						GXGearCCHudMatchParts, GXGearCCHudTeamArt, int32(Me->RoleIdx), XGearCCHudArtCol(Me->Team, Me->Team) == 0 ? TEXT("青") : TEXT("赤"), Sx, W, H, Cx, Cy, GXGearCCHudMatchN[0], GXGearCCHudMatchN[1], GXGearCCHudMatchN[2], GXGearCCHudMatchN[3]);
+					GXGearCCHudMatchN[0] = GXGearCCHudMatchN[1] = GXGearCCHudMatchN[2] = GXGearCCHudMatchN[3] = 0;
+				}
+			}
+		}
+		if (bPartX) { }
+		else if (LookIsGlass5())
 		{
 			// 🔴 見え 5（お手本の照準）= 細い輪 + 外へ 4 本の短い線（真ん中は空ける）。位置は画面の中心のまま（狙いの決まり = 動かさない）
 			const float Rr = H * 0.016f, T0 = H * 0.020f, T1 = H * 0.028f;
