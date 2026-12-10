@@ -1,0 +1,3 @@
+# docs/78 §5z-29 段 1: ロール別の音 44 本を 5 秒おきに 1 回ずつ（xgear.CCRoleTestGap 5 = 実験のビルド t5_f4x だけ）= 前の音の尾と重ねない
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+2.0 xgear.CCRoleTest 1

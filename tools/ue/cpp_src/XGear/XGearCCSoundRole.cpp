@@ -87,6 +87,8 @@ namespace
 	FAutoConsoleVariableRef CVarRoleBlockMax(TEXT("xgear.CCRoleBlockMax"), GXGearCCRoleBlockMax, TEXT("CC docs/78 §5z-27: バリアが弾を止めた音を 0.5 秒の内に鳴らし始める数の上限（全部のバリア・既定 2）"));
 	float GXGearCCRoleLiftGap = 2.5f;
 	FAutoConsoleVariableRef CVarRoleLiftGap(TEXT("xgear.CCRoleLiftGap"), GXGearCCRoleLiftGap, TEXT("CC docs/78 §5z-27: 上昇の音を鳴らし直さない秒（既定 2.5・Ric「上昇の音が何度も鳴り直さないように」）"));
+	float GXGearCCRoleTestGap = 1.5f;
+	FAutoConsoleVariableRef CVarRoleTestGap(TEXT("xgear.CCRoleTestGap"), GXGearCCRoleTestGap, TEXT("CC 試し: xgear.CCRoleTest の 1 本ごとの間（秒・既定 1.5）"));
 	int32 GXGearCCRoleTest = 0;
 	FAutoConsoleVariableRef CVarRoleTest(TEXT("xgear.CCRoleTest"), GXGearCCRoleTest,
 		TEXT("CC 試し（陽性対照）: 1 = ロール別の音を表の順に 1.5 秒おきに 1 回ずつ（自機から・済むと 0 に戻る）"));
@@ -553,7 +555,7 @@ namespace
 		const double Now = W->GetTimeSeconds();
 		if (GTestNext < 0.0) { GTestNext = Now + 0.5; GTestK = 0; }
 		if (Now < GTestNext) { return; }
-		GTestNext = Now + 1.5;
+		GTestNext = Now + double(FMath::Max(0.5f, GXGearCCRoleTestGap));
 		if (GTestK >= NR)
 		{
 			GXGearCCRoleTest = 0;
