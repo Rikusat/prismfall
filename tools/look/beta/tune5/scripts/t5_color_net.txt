@@ -1,0 +1,3 @@
+# 形 A の色の確かめ: サーバーで途中に色を替える（クライアントに変わり目が届くか）
+40.00 xgear.CCTeamColor 1
+70.00 xgear.CCTeamColor 3
