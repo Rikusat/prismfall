@@ -151,7 +151,14 @@ def main():
     lines = open(os.path.join(d, "ue.log"), encoding="utf-8", errors="replace").read().splitlines()
     rec0 = None
     tests, modes, rep, snd, cmds, misc = [], [], [], [], [], []
-    for l in lines:
+    sinks = 0
+    for i, l in enumerate(lines):
+        # 🔴 網の監査 r1b L-s3: 世界の時計は世界ごとに 0 から = 1 つ目の世界だけを読む（2 つ目の受け口の行 = 2 つ目の世界の始めで止める）
+        if "[CC-SOUND] 受け口を作った" in l:
+            sinks += 1
+            if sinks >= 2:
+                print("🔴 世界が 2 つ以上 = 2 つ目の世界の始め（ログの %d 行目）から読まない（この道具は 1 つの世界のランだけを読む）" % (i + 1))
+                break
         m = re.search(r"\[CC-SOUND-REC\] 録り始め t=([\d.]+)", l)
         if m and rec0 is None:
             rec0 = float(m.group(1))

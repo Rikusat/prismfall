@@ -379,7 +379,7 @@ USoundWave* XGearCCSound::Rep1Swap(int32 i, float& OutGain, float& OutPitchPct, 
 	{
 		Q = RqHitRow(GRqHitRole);
 		if (GRqHitRole < 0) { ++GRqHitNoRole; }
-		GRqHitRole = -1;   // 🔴 網の監査 r1 L-r3 (c): 使った役は戻す（被弾の音を鳴らすのは HUD と試しだけ = どちらも鳴らす直前に置く）
+		GRqHitRole = -1;   // 🔴 網の監査 r1 L-r3 (c): 使った役は戻す（被弾の音を鳴らす道 = HUD〔鳴らす直前に置く〕・試し xgear.CCSfxRepTest〔鳴らす直前に置く〕・名前の表の試し xgear.CCSoundTest〔置かない = アサルトの音・「役が分からない」+1 = 網の監査 r1b L-s2〕）
 	}
 	else if (i == int32(FRqEId::Bridge))
 	{
