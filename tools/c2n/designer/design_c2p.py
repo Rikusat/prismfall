@@ -104,6 +104,15 @@ PED_BOXES = ("shade_rock", "crys_rock")
 #    戻す = PENCILS = True にして content を建て直す（18 = 約 20 分）。走れる面・経路・場所の行は触らない（柱は走れる面の外 = 道の脇 1.1 m 以上）。
 PENCILS = False
 PENCIL_NAMES = ("sub_mark", "relay_pylon", "sat_spire")
+# 🔴 tune6（Ric 2026-12-11 03:04・03:24・docs/78 §5z-31）: 石積みの低い壁（遮蔽 = 置き場 cover・笠石の付いた低い壁）の撤去。
+#    Ric「走行の邪魔になるのと道路脇については接着が甘くチープ」。例外 =「コアクリスタル内部の複数の遮蔽物は残してください」= core_cov の 4 基は今のまま。
+#    外す = 中央レーン lane_cov1・lane_cov2（各 2）・サブ拠点 sub_cov（2）・側面 flank_cov（4）・中州 isle_cov（3 × 2）= 16 基。
+#    作らせない物 = 当たりの箱（B.solids）・手続きの見え（類 COVER の面取りの箱）・置き場 cover の記録（→ cc_stage2 の s2_cover・s3_cover の資産も出ない = どのビットでも戻らない）。
+#    土台（design_c2nc）は 1 文字も変えない。資産のファイル（CC_COVER_*・CC_WALL_FLUSH_*）は消さない。経路・場所・框の行は触らない（引き直さない）。
+#    戻す = LOWWALLS = True にして content を建て直す（17・18 = 約 20 分）。
+LOWWALLS = False
+LOWWALL_NAMES = ("lane_cov", "sub_cov", "flank_cov", "isle_cov")      # 外す置き場の名前の頭
+LOWWALL_KEEP = ("core_cov",)                                           # 残す（コアの内部）
 MATS["CRYS_PED"] = dict(C.MATS["CLIFF"], words="square stone pedestal under a crystal cluster (procedural box; hidden in engine when the rough rock assets stand in its place)")
 for _n in ("NE", "SE"):
     MATS["BR_%s_LEAF" % _n] = dict(_STONE, words="movable bridge leaf: pale grey-violet stone deck, girders and harvest platform (drawn lowered; rotated in engine)")
@@ -415,12 +424,16 @@ def add_island(B, name, ang, ent_ang, team):
     for k, da in enumerate((0.0, 120.0, -120.0)):
         a = back + da
         covs.append((cx + P["isl_cov_d"] * math.cos(math.radians(a)), cy + P["isl_cov_d"] * math.sin(math.radians(a)), (a + 90.0) % 360.0))
-    with B.slot("cover", key="CC_COVER_LOW_06", mode="collide_only"):
-        for k, (x, y, yaw) in enumerate(covs):
-            B.box("isle_cov_%s_%d" % (name, k), x, y, L_, T_, h_, yaw, Z_PLAZA, "COVER", mirror=False, solid=True)
-    with B.slot("cover", mode="render", record=False):
-        for (x, y, yaw) in covs:
-            CP.chamfered_box(B, x, y, L_, T_, h_, yaw, Z_PLAZA, "COVER", "GUNMETAL", "GLOW_W")
+    if LOWWALLS:
+        with B.slot("cover", key="CC_COVER_LOW_06", mode="collide_only"):
+            for k, (x, y, yaw) in enumerate(covs):
+                B.box("isle_cov_%s_%d" % (name, k), x, y, L_, T_, h_, yaw, Z_PLAZA, "COVER", mirror=False, solid=True)
+        with B.slot("cover", mode="render", record=False):
+            for (x, y, yaw) in covs:
+                CP.chamfered_box(B, x, y, L_, T_, h_, yaw, Z_PLAZA, "COVER", "GUNMETAL", "GLOW_W")
+    else:
+        # 🔴 tune6: 中州の遮蔽 3 基を作らせない（当たり・見え・置き場の記録とも）。置く予定だった位置は覚える（前と後の画・数の突き合わせ）
+        B.lowwall_cut = list(getattr(B, "lowwall_cut", [])) + ["isle_cov_%s_%d" % (name, k) for k in range(len(covs))]
     # レリックの台座（仮の形・当たり）+ 置き場の印（UE で RELIC_01 を置く）+ 光の輪
     mesh(B, "PH_SOLID")
     B.pillar("isle_ped_%s" % name, cx, cy, P["ped_r"], P["ped_h"], z=Z_PLAZA, sides=8, tip=0.0, mat="PH_SOLID", mirror=False, solid=True)
@@ -697,8 +710,14 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     # ---- 土台（design_c2nc.make）を、コアの輪 A と闘技場の遮蔽 8 を作らせずに呼ぶ。経路は引かせない（c2nb の覚え書きへ書かせない）
     o_torus, o_box, o_cb = K.Board.torus, K.Board.box, CP.chamfered_box
 
+    lowwall_cut, lowwall_cb = [], []
+
     def box_f(self, name, *a, **k):
         if str(name).startswith("plaza_cov"):
+            return None
+        if (not LOWWALLS) and str(name).startswith(LOWWALL_NAMES):
+            # 🔴 tune6: 土台の遮蔽（中央レーン・サブ拠点・側面）を作らせない。鏡映の写し（sym）の数だけ数える
+            lowwall_cut.extend([str(name) + s_ for s_ in {"xy": ("", "_mx", "_my", "_mxy"), "x": ("", "_mx"), "y": ("", "_my")}.get(k.get("sym"), ("",))])
             return None
         if PED_SPLIT and str(name) in PED_BOXES:
             # 🔴 β（docs/80 13.20 ③）: 結晶の台の箱 = 類 CRYS_PED（box の 8 番目の引数 mat。位置・寸法・solid は前のまま）
@@ -711,6 +730,9 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
 
     def cb_f(B_, cx, cy, L, T_, h, yaw, z, *a, **k):
         if abs(z - Z_ARENA) < 1e-9:
+            return None
+        if (not LOWWALLS) and a and a[0] == "COVER":
+            lowwall_cb.append((round(cx, 2), round(cy, 2)))      # 🔴 tune6: 土台の遮蔽の手続きの見え（面取りの箱・類 COVER）も作らせない
             return None
         return o_cb(B_, cx, cy, L, T_, h, yaw, z, *a, **k)
     K.Board.torus, K.Board.box, CP.chamfered_box = (lambda self, *a, **k: None), box_f, cb_f
@@ -738,6 +760,11 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     B.pencil_cut = list(pencil_cut)
     assert PENCILS or sorted(set(pencil_cut)) == sorted(PENCIL_NAMES), "🔴 β: 鉛筆型の標 3 種（%s）のうち作らせなかったのは %s = 土台の名前が変わった" % (PENCIL_NAMES, pencil_cut)
     assert PENCILS or not [s_["name"] for s_ in B.solids if s_["name"].startswith(PENCIL_NAMES)], "🔴 β: 鉛筆型の標の当たりが残っている"
+    lowwall_cut = sorted(set(lowwall_cut))      # 土台は盤面を 2 回組む（同じ名前が 2 回来る）= 名前で数える
+    lowwall_cb = sorted(set(lowwall_cb))
+    B.lowwall_cut = list(lowwall_cut)
+    assert LOWWALLS or (len(lowwall_cut) == 10 and len(lowwall_cb) == 4), "🔴 tune6: 土台の遮蔽 10 基（中央レーン 4・サブ拠点 2・側面 4）のうち作らせなかったのは %d 基（%s）・見えの箱の呼び出し %d（4 のはず）= 土台の名前が変わった" % (len(lowwall_cut), lowwall_cut, len(lowwall_cb))
+    assert LOWWALLS or not [s_["name"] for s_ in B.solids if s_["name"].startswith(LOWWALL_NAMES)], "🔴 tune6: 外したはずの遮蔽の当たりが残っている"
     B.rim_meta = dict(getattr(B, "rim_meta", None) or {}, rim_drop=RIM_DROP)      # p249: cc_slots が崖の底・遺跡の台を決める
     old = {"core": dict(B.c2nb["core"]), "core_tris": len(B.M["CORE"].I) // 3, "core_n": len(getattr(B.M["CORE"], "REC", []) or []),
            "r_in": B.c2nb["r_in"], "r_out": B.c2nb["r_out"], "ringA": B.c2nb["ringA"], "ringB": B.c2nb["ringB"], "walk": float((B._R["top"] > -1e8).sum())}
@@ -852,6 +879,10 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     if not quiet:
         for ln in lines:
             print(ln)
+    # 🔴 tune6: 遮蔽の撤去の確かめ（外した 16 基・残した 4 基 = コアの内部）
+    _cov_left = sorted(s_["name"] for s_ in B.solids if "_cov" in s_["name"])
+    assert LOWWALLS or (len(getattr(B, "lowwall_cut", [])) == 16 and len(_cov_left) == 4 and all(n_.startswith(LOWWALL_KEEP) for n_ in _cov_left)), "🔴 tune6: 遮蔽の撤去 = 外した %d 基（16 のはず）・残った当たり %s（core_cov の 4 基のはず）" % (len(getattr(B, "lowwall_cut", [])), _cov_left)
+    B.lowwall_keep = list(_cov_left)
     return B
 
 
@@ -1043,7 +1074,7 @@ def turn_table(a_in):
     rmax_corr = turn_arc_max((50.0 + ro) / 2 - ro)
     rmax_out = turn_arc_max(47.5 - ro)
     rmax_isle_in, rmax_isle_out = turn_arc_max(212.5 - 209.0), turn_arc_max(217.5 - 209.0)
-    a_isle = (math.pi * P["isl_R"] ** 2 - 3 * P["isl_cov"][0] * P["isl_cov"][1] - math.pi * P["ped_r"] ** 2)
+    a_isle = (math.pi * P["isl_R"] ** 2 - (3 if LOWWALLS else 0) * P["isl_cov"][0] * P["isl_cov"][1] - math.pi * P["ped_r"] ** 2)      # tune6: 中州の遮蔽を外した = 床の面積から引かない
     vmax = ROLES[0][1]
     L.append("[C2P-TURN] sizes vs turn radius R (today: R 11.6 m by the formula v / omega, measured 10.9-11.3; speeds 12.5 / 11 / 10 / 9 m/s = today's handling, to be re-measured when the handling changes)")
     L.append("[C2P-TURN] core interior r %.0f (floor %.0f m2 without covers): U-turn inside needs r >= 2R + 1 | entry w %.0f m: a 90 deg turn from the corridor lane fits up to R %.1f m (mid lane) / %.1f m (outer lane r 47.5); straight in from the N/S/E/W ramps = no turn | islet r %.0f: entry from the ring lane fits up to R %.1f (inner lane) / %.1f (outer lane)" % (
