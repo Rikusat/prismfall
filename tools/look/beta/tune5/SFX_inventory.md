@@ -4,7 +4,8 @@
 > 拾い方 = 音を鳴らすコードの全部（`XGearCCSound.cpp`・`XGearCCSoundRole.cpp`・`XGearCCSoundAmb.cpp`・`XGearCCSoundWorld.cpp`・`XGearCCHUD.cpp`・`XGearCCGameMode.cpp`・`XGearCCCombatView*.cpp`）を grep し、UE の資産（`/Game/XGear/Audio/CC`・`CC2`・`CC3`・`Voice`・`Amb`）と突き合わせた。「本当に鳴っている」は tune4 のランのログで確かめた（`gate_entry_t4_fin4` の試合の終わりの数・`role_Bfin`・`role_O2` の `[CC-SOUND-EV]`）。外殻（`XGearShell*`）と PRISMFALL の音（`XGearAudio`）は CORE CONQUEST では鳴らない。
 > **済** = docs/78 §5z-18〜27 で Ric が採用した ElevenLabs の音が当たっている物。それ以外は全部 **未**。
 
-- 鳴りうる音 = **67 行（場面ごと）= 済 26・未 41**。未のうち 40 は Lumina の音が鳴っている所、1 は今は何も鳴らない所（相手がこちらのコアを制圧している = Ric の「コアが取られそうなとき」）。
+- 🔴 **1 回目の差し替え（Ric 2026-12-10 09:58〜10:12・docs/78 §5z-28・docs/97 §8j）= 22 行を済にした → 済 48・未 19**（未 = 1〜5・13〜15・29・30・43〜45・52・53・55・58・63・64）。口 = `xgear.CCSfxRep1`（1 新・0 前・2 無音）。下の「済・未」は 1 回目の後の値（ファイル名の欄の「前 =」は口 0 で鳴る前の音）。
+- 鳴りうる音 = **67 行（場面ごと）= 済 26・未 41**（段 1 の時の数）。未のうち 40 は Lumina の音が鳴っている所、1 は今は何も鳴らない所（相手がこちらのコアを制圧している = Ric の「コアが取られそうなとき」）。
 - 🔴 Ric が挙げた 3 つ = **27 復帰した（リスポーン）**・**19 コアが取られそう**（今は音なし。味方が取りかけの刻み = 18 だけが鳴る）・**21 コアを取られた**（効果音は Lumina のまま・声 Core lost は済）。
 - UE の既定の音 = 0（使っていない）。仮の音（コードの合成 33 音）= 既定では鳴らない（表 3 の 13）。
 - 出どころ: **Lumina** = Lumina SFX で作った音（第 1〜3 段 = docs/97 §2）/ **ElevenLabs** = Ric の有料プランで作った音（docs/97 §8b〜8h）。
@@ -25,48 +26,48 @@
 | 6 | 出撃の秒読み 3・2・1（声と秒読みの音を同時に） | `XGEAR_vo_countdown_3_Three_Brian1`・`_2_Two_Brian1`・`_1_One_Brian1` + `XGEAR_sfx_countdown_tick_B1_3` | ElevenLabs | 全員 | 自機 + 響き 2 | 済 | `xgear.CCMatchCue` | — |
 | 7 | 0 の合図（機体が動ける瞬間） | `XGEAR_sfx_countdown_go_S0_4` | ElevenLabs | 全員 | 自機 + 響き 2 | 済 | `xgear.CCMatchCue` | — |
 | 8 | 開始の声（0 の 0.7 秒後） | `XGEAR_vo_match_start_CombatEngaged_Brian_CB1` | ElevenLabs | 全員 | 自機 + 響き 2 | 済 | `xgear.CCMatchCue` | — |
-| 9 | 終盤の予告（終盤の 20 秒前 = 4:40） | `endgame_warn`（CC3） | Lumina | 全員 | 高台 | 未 | — | 終盤が来る予告・1.0 秒・一発・低い金属のホーンが 2 回、2 回目が下がる（緊張が上がる） |
+| 9 | 終盤の予告（終盤の 20 秒前 = 4:40） | `XGEAR_sfx_endgame_warn_N09_1`（前 = `endgame_warn`（CC3）= 口 0） | ElevenLabs | 全員 | 高台 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 10 | 残り 1 分の声 | `XGEAR_vo_one_minute_OneMinuteRemaining_2` | ElevenLabs | 全員 | 高台の山びこ | 済 | `xgear.CCVoice` | — |
-| 11 | 延長に入った | `overtime`（CC3） | Lumina | 全員 | 高台 | 未 | — | 延長の告げ・1.1 秒・一発・上がる電子音 3 段 + 続く機械の唸り（まだ終わらない） |
+| 11 | 延長に入った | `XGEAR_sfx_overtime_N11_3`（前 = `overtime`） | ElevenLabs | 全員 | 高台 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 12 | 決着の瞬間 | `XGEAR_sfx_match_end_X2_3` | ElevenLabs | 全員 | 高台 | 済 | `xgear.CCMatchCue` | — |
 | 13 | 勝ちの効果音（決着の音と同時に頼み、頭 0.7 秒をあけて鳴る・勝利の声の前） | `win`（CC3） | Lumina | 勝った側 | 高台 | 未 | — | 勝ちの響き・1.4 秒・一発・明るい鋼の和音が上へ開いて伸びる（終了の音 X2-3 と勝利の声の間に収まる長さ・要らなければ鳴らさない案も） |
 | 14 | 負けの効果音（同上） | `lose`（CC3） | Lumina | 負けた側 | 高台 | 未 | — | 負けの響き・1.3 秒・一発・低い鋼の和音が下がって沈む |
 | 15 | 引き分けの効果音（引き分けの声は無い） | `draw`（CC3） | Lumina | 全員 | 高台 | 未 | — | 引き分けの響き・1.0 秒・一発・上がりも下がりもしない、宙に浮いた鋼の和音 |
 | 16 | 勝利・敗北の声（決着の音の 1.5 秒後） | `XGEAR_vo_victory_MissionCompleteVictory_1` / `XGEAR_vo_defeat_MissionFailedDefeat_1` | ElevenLabs | 勝敗で別 | 自機 + 短い残響 | 済 | `xgear.CCMatchEndVoSec` | — |
-| 17 | 可動橋が倒れ始めた（知らせ） | `bridge`（CC3） | Lumina | 全員 | 高台 | 未 | — | 橋が動く知らせ・1.4 秒・一発・遠い巨大な留め金が外れる「ガコン」+ 低い警告のホーン 1 回 |
+| 17 | 可動橋が倒れ始めた（知らせ） | `XGEAR_sfx_bridge_warn_N17_4`・聞く人の機体がコアの中 = `XGEAR_sfx_bridge_warn_in_core_N17_1`（片方だけ）（前 = `bridge`） | ElevenLabs | 全員 | 高台 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | | **C. 拠点（コア・サブ 2 つ）** | | | | | | | |
-| 18 | 味方が制圧を進めている（10% ごと・1 段ごとに半音上がる） | `cap_tick`（CC3） | Lumina | 自分のチーム | 自機 | 未 | `xgear.CCSfxCapTickRise` | 制圧の刻み・0.17 秒・一発（10 回まで続く・高さはゲームが 1 段ずつ上げる）・短く澄んだ結晶のチャイム 1 打 |
-| 19 | 🔴 相手がこちらのコアを制圧している（Ric の「コアが取られそうなとき」） | **音なし**（今は何も鳴らない） | — | （案）取られる側のチーム | 自機 | 未（新しく足す） | — | 取られそうの警告・0.4 秒・一発を相手の進み 10% ごとに（段ごとに少し速く・高く）・低く脈打つ 2 打（心拍のよう）+ 細い警告音 |
-| 20 | 拠点を取った（コア 1.0・サブ 0.7）+ 声（コアだけ） | `cap_taken`（CC3）+ 声 `XGEAR_vo_core_secured_CoreSecured_2` | 効果 Lumina・声 ElevenLabs | 取った側のチーム | 高台 | 効果は未・声は済 | — | 拠点を取った・0.7 秒・一発・結晶が組み上がってロックする「カシャーン」+ 明るい余韻 |
-| 21 | 🔴 拠点を取られた（コア 1.0・サブ 0.85 = こちらの拠点が中立に戻された時・相手が取った時）+ 声（コアだけ） | `cap_lost`（CC3）+ 声 `XGEAR_vo_core_lost_CoreLost_1` | 効果 Lumina・声 ElevenLabs | 取られた側のチーム | 高台 | 効果は未・声は済 | — | 拠点を取られた・0.9 秒・一発・結晶が砕けて沈む + 低い不協和の唸り（危機） |
-| 22 | 相手の拠点を中立に戻した | `cap_neutral`（CC3） | Lumina | 戻した側のチーム | 高台 | 未 | `xgear.CCSfxCapNeutral` | 中立に戻った・0.7 秒・一発・光が抜けていく下降のシュワー + 小さな結晶の欠け |
+| 18 | 味方が制圧を進めている（10% ごと・1 段ごとに半音上がる） | `XGEAR_sfx_cap_tick_N18_4`（1 段ごとに半音上げる仕組みはそのまま）（前 = `cap_tick`） | ElevenLabs | 自分のチーム | 自機 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxCapTickRise` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 19 | 🔴 相手がこちらのコアを制圧している（Ric の「コアが取られそうなとき」） | `XGEAR_sfx_core_capture_warn_N19_2`（新しく足した = 相手の進み 10% ごと・段ごとに 0.5 半音ずつ速く高く・取られた音の刻みは見送る） | ElevenLabs | 取られる側のチーム | 自機 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxCapWarnScope`・`CapWarnRise`・`CapWarnGain` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 20 | 拠点を取った（コア 1.0・サブ 0.7）+ 声（コアだけ） | `XGEAR_sfx_core_taken_N20_2` + 声 `XGEAR_vo_core_secured_CoreSecured_2`（前 = `cap_taken`） | ElevenLabs | 取った側のチーム | 高台 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 21 | 🔴 拠点を取られた（コア 1.0・サブ 0.85 = こちらの拠点が中立に戻された時・相手が取った時）+ 声（コアだけ） | `XGEAR_sfx_core_lost_N21_1` + 声 `XGEAR_vo_core_lost_CoreLost_1`（前 = `cap_lost`） | ElevenLabs | 取られた側のチーム | 高台 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 22 | 相手の拠点を中立に戻した | `XGEAR_sfx_core_neutral_D22b`（前 = `cap_neutral`） | ElevenLabs（加工 = N20-2 の逆再生 −5 半音） | 戻した側のチーム | 高台 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxCapNeutral` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | | **D. 自機の出来事** | | | | | | | |
-| 23 | 被弾した | `hit_taken`（CC3・版 3） | Lumina | 自分 | 自機 | 未 | `xgear.CCSfxHitMerge`・`HitYield`・`HitFast` | 被弾・0.25 秒・一発 × 版 3（連続で耳が疲れない）・装甲に弾が当たる重い金属の「ドッ」+ 短い電気のジジッ（当てた確定音と別物と分かる） |
+| 23 | 被弾した | 撃ってきた相手のロール = アサルト `XGEAR_sfx_hit_taken_from_assault_N23_1`・ディフェンダー `…_defender_N23_2`（散弾 1 発につき 1 回）・サポート `…_support_N23_3`・ジャマー `…_jammer_N23_4`（分身の弾も）・オペレーター `…_operator_N23op_2`（前 = `hit_taken` 版 3） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxHitDefGap`・`CCSfxHitMerge`・`HitYield`・`HitFast` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 24 | 当てた（確定音） | `XGEAR_sfx_hit_confirm_2` | ElevenLabs | 撃った本人 | 当たった相手の位置（見通しの内） | 済 | `xgear.CCSfxEleven` | — |
 | 25 | 撃破（自分・味方の撃破 = 型: 金属音 → 0.8 秒後に声 + 祝福） | `XGEAR_kill_sfx_x1〜x4_metal`・`_celebrate_crystal`・`_celebrate_chord` + 声 `XGEAR_kill_FrameDown_v2_TB_R1`・`_TC_R1`・`_TA_R1`・`XGEAR_kill_x2_TwoFramesDown_K2A_1`・`x3_ThreeFramesDown_K3A_2`・`x4_FourFramesDown_K4C_2` | ElevenLabs | 撃破した側のチーム | 自機 + 響き（自分 2・味方 3） | 済 | `xgear.CCKillTpl`・`xgear.CCVoKillTeam` | — |
-| 26 | 倒された（自分） | `killed`（CC3） | Lumina | 自分 | 自機 | 未 | — | 倒された・0.6 秒・一発・機体の芯が割れて回転が止まる、重い金属の崩れ + ガラスの砕け + 下がる唸り |
-| 27 | 🔴 復帰した（リスポーン） | `respawn`（CC3） | Lumina | 自分 | 自機 | 未 | — | 復帰・0.7 秒・一発・機体が起動して回転が立ち上がるジャイロの上昇音 + 結晶の光が灯る澄んだ響き |
+| 26 | 倒された（自分） | `XGEAR_sfx_killed_N26_2`（前 = `killed`） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 27 | 🔴 復帰した（リスポーン） | `XGEAR_sfx_respawn_N27_4`（前 = `respawn`） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 28 | 麻痺した・減速した（自機） | 前の `stunned`・`slowed` は止めた → 当てた技の音 `XGEAR_sfx_support_E_target_short_3_M`・`XGEAR_sfx_defender_F_heavy_damage_2_M` が受けた機体の位置で鳴る | ElevenLabs | 受けた本人と近く | その位置 | 済 | `xgear.CCRoleSfx` | — |
 | 29 | 封印された（ジャマーの E を受けた） | `sealed`（CC3） | Lumina | 自分 | 自機 | 未 | — | 封印・0.4 秒・一発・電子の錠がかかる「ガチッ」+ 力が抜けるノイズ（パルスの音 Q_error_1 とは別の、受けた側の音） |
 | 30 | 破甲を受けた（アサルトの E を受けた） | `armor_broken`（CC3） | Lumina | 自分 | 自機 | 未 | — | 破甲・0.35 秒・一発・装甲の板が剥がれる金属の裂け + 熱のジュッ |
-| 31 | 印が付いた（オペレーターの Q のスキャンで見つかった） | `tracked`（CC3） | Lumina | 自分 | 自機 | 未 | — | 見つかった・0.4 秒・一発・受ける側の低いソナーの 2 連 ping（OP_Q_ping2 の系統を低く・不安） |
+| 31 | 印が付いた（オペレーターの Q のスキャンで見つかった） | `XGEAR_sfx_tracked_D31a`（前 = `tracked`） | ElevenLabs（加工 = OP_Q_ping2 の −5 半音） | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 32 | ドローンに狙われて近い（2 秒おき） | `XGEAR_sfx_operator_E_drone_warn_enemy_2_M` | ElevenLabs | 狙われた本人 | 自機 | 済 | `xgear.CCRoleDroneWarn` | — |
 | 33 | 分身を撃った（2 倍速） | `XGEAR_sfx_jammer_clone_misfire_enemy_boot4_x2_L` | ElevenLabs | 撃った本人 | 自機 | 済 | `xgear.CCRoleMisfire` | — |
-| 34 | 奥の手（F）がたまった | `ult_ready`（CC3） | Lumina | 自分 | 自機 | 未 | — | 奥の手の準備・0.9 秒・一発・力が満ちて解放を待つ上昇の唸り + 澄んだ結晶の和音（期待感） |
-| 35 | ブースト（Shift） | `boost`（CC3） | Lumina | 自分 | 自機 | 未 | `xgear.CCSfxBoostGap` | ブースト・0.45 秒・一発（連打される）・推進器の短い噴射「シュッ」+ 風切り（疲れない） |
-| 36 | 使えない（再使用中・封印中・EN 切れ・Q のパネルが置けない） | `ui_deny`（CC3） | Lumina | 自分 | 自機 | 未 | — | 使えない・0.15 秒・一発・鈍く低い短い「ブッ」（不快すぎない） |
-| 37 | 自分の弾が面（壁・地面・敵のドーム）に当たった | `hit_surface`（CC3・版 3） | Lumina | 自分 | その位置 | 未 | `xgear.CCSfxSurfGap` | 面に当たった・0.23 秒・一発 × 版 3・石や結晶の面に弾が当たる乾いた「カッ」+ 小さな破片 |
+| 34 | 奥の手（F）がたまった | `XGEAR_sfx_ult_ready_N34_3`（前 = `ult_ready`） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 35 | ブースト（Shift） | `XGEAR_sfx_boost_N35_1`（前 = `boost`） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxBoostGap` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 36 | 使えない（再使用中・封印中・EN 切れ・Q のパネルが置けない） | `XGEAR_sfx_deny_N36_4`（前 = `ui_deny`） | ElevenLabs | 自分 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 37 | 自分の弾が面（壁・地面・敵のドーム）に当たった | `XGEAR_sfx_hit_surface_N37_4`（1 本・鳴らすたびに音程 ±3%）（前 = `hit_surface` 版 3） | ElevenLabs | 自分 | その位置 | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxSurfGap` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | | **E. ロール**（自分の技 = 自機から・ほかの機体の技 = その位置から） | | | | | | | |
 | 38 | アサルト 射撃・Q（点火・地面を進む間）・E（溜め・燃える間）・F | `XGEAR_sfx_assault_fire_1_M`・`Q_turbo_ignite_3_M` + `Q_ground_friction_loop_3_L`・`E_charge_2_M` + `E_burn_loop_1_M`・`F_roar_glass_4_M` | ElevenLabs | 射撃 = 本人・技 = 見通しの内の全員 | 自機・その位置 | 済 | `xgear.CCRoleSfx` | — |
 | 39 | アサルト 右クリック スコープを開く | `XGEAR_sfx_assault_RMB_scope_deploy_4_S` | ElevenLabs | 本人 | 耳元（唯一） | 済 | `xgear.CCRoleSfx` | — |
-| 40 | アサルト スコープを閉じる | `scope_out`（CC3） | Lumina | 本人 | 耳元 | 未 | — | スコープを畳む・0.3 秒・一発・開く音（R_AS_scope4）と対の、畳む短い機械音 |
+| 40 | アサルト スコープを閉じる | `XGEAR_sfx_assault_RMB_scope_close_D40a`（耳元・開く音と対）（前 = `scope_out`） | ElevenLabs（加工 = R_AS_scope4 の逆再生） | 本人 | 耳元 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 41 | ディフェンダー 射撃（重散弾） | `XGEAR_sfx_defender_shotgun_fire_2` | ElevenLabs | 本人 | 自機 | 済 | `xgear.CCSfxEleven` | — |
 | 42 | ディフェンダー Q（壁が迫る）・E（張る・張っている間・入った本人）・F（地ならし・受けた機体） | `XGEAR_sfx_defender_Q_rockwall_4_M`・`E_dome_deploy_1_M` + `E_dome_hum_loop_3_M` + `E_dome_enter_4_M`・`F_ground_slam_4_M` + `F_heavy_damage_2_M` | ElevenLabs | 全員（距離）・入った本人 | その位置・自機 | 済 | `xgear.CCRoleSfx`・`xgear.CCDomeMuffle` | — |
 | 43 | ディフェンダーの壁が止まって固まる | `crystal_grow`（CC2） | Lumina（第 2 段） | 全員 | その位置（60 m） | 未 | — | 壁が固まる・0.5 秒・一発・岩と結晶が締まる低い「ゴッ」+ 結晶の澄んだ締まり |
 | 44 | 壁の節が割れる（撃たれて） | `crystal_break`（CC3） | Lumina | 全員 | その位置（60 m） | 未 | — | 壁が割れる・0.45 秒・一発・岩の壁の一節が砕ける重い破砕 + 石の破片 |
 | 45 | 壁が寿命（8 秒）で崩れる | `wall_fade`（CC3） | Lumina | 全員 | その位置（45 m） | 未 | — | 壁が崩れる・0.6 秒・一発・岩がほどけて砂のように崩れ落ちる低い崩落 |
 | 46 | ディフェンダー 右クリック バリアを張る・弾を止める | `XGEAR_sfx_defender_RMB_barrier_deploy_4_M`・`RMB_barrier_block_4_M` | ElevenLabs | 本人・全員（見えている弾） | 自機・当たった位置 | 済 | `xgear.CCRoleBlockGap`・`BlockMax` | — |
-| 47 | ディフェンダー バリアを解く | `barrier_off`（CC3） | Lumina | 本人 | 自機 | 未 | — | バリアを解く・0.3 秒・一発・ライトセイバーを収める下降の「ヴゥン」（R_DF_saber4 の対） |
+| 47 | ディフェンダー バリアを解く | `XGEAR_sfx_defender_RMB_barrier_off_D47a`（前 = `barrier_off`） | ElevenLabs（加工 = R_DF_saber4 の逆再生 −4 半音） | 本人 | 自機 | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 48 | サポート 射撃・Q（パネルを置く・踏んで加速）・E（当てている間・当てられた相手）・F（開く・中に居る間） | `XGEAR_sfx_support_fire_4_M`・`Q_panel_set_3_L` + `Q_panel_boost_2_M`・`E_static_loop_1_M` + `E_target_short_3_M`・`F_field_open_4_M` + `F_field_calm_loop_2_M` | ElevenLabs | 本人・全員（距離） | 自機・その位置 | 済 | `xgear.CCRoleSfx` | — |
 | 49 | サポート 右クリック 回復ビーム（回復する本人と、回復される味方） | `XGEAR_sfx_support_RMB_heal_spring_loop_3_S` | ElevenLabs | 本人と回復される味方 | 自機の周り | 済 | `xgear.CCRoleSfx` | — |
 | 50 | ジャマー 射撃・味方の分身の弾・Q（分身）・E（パルス）・F（ミラージュ） | `XGEAR_sfx_jammer_fire_1_M`（分身の弾も）・`E_robot_boot_3_L`・`Q_error_1_M`・`F_robots_boot_3_M` | ElevenLabs | 本人・味方（分身の弾）・全員（距離） | 自機・その位置 | 済 | `xgear.CCRoleSfx`・`xgear.CCRoleJamSwap` | — |
@@ -78,11 +79,11 @@
 | 56 | オペレーター F の予告（2 秒）と着弾（16 発） | `XGEAR_sfx_operator_strike_warning_1`・`strike_impact_1` | ElevenLabs | 全員 | その地点（100 m） | 済 | `xgear.CCSfxEleven` | — |
 | 57 | オペレーター 右クリック 上昇・飛んでいる間・着地の点・着地 | `XGEAR_sfx_operator_RMB_lift_4_M`・`RMB_flight_loop_3_M`・`RMB_point_mark_2_M`・`RMB_land_1_M` | ElevenLabs | 本人 | 自機 | 済 | `xgear.CCRoleLiftGap` | — |
 | 58 | オペレーター EN が切れた（着地を指す時間に入った） | `fly_low`（CC3） | Lumina | 本人 | 自機 | 未 | — | EN 切れ・0.7 秒・一発・推進器の出力が落ちる下降の唸り + 短い警告の「ピッ」 |
-| 59 | 飛行が低空 ↔ 高空へ切り替わった（建物に近づいた・離れた） | `fly_shift_down`・`fly_shift_up`（CC3・tune1） | Lumina | 全員（自分は自機から） | その位置（80 m） | 未 | `xgear.CCSfxTune` | ギアの切り替え・0.5 秒 × 2 本・一発・エンジンの段が替わる「ヴォン」（下 = 低く・上 = 高く） |
+| 59 | 飛行が低空 ↔ 高空へ切り替わった（建物に近づいた・離れた） | `XGEAR_sfx_fly_shift_down_D59`・`XGEAR_sfx_fly_shift_up_D59`（前 = `fly_shift_down`・`fly_shift_up`） | ElevenLabs（加工 = R_OP_fly3 の音程を下げた / 上げた） | 全員（自分は自機から） | その位置（80 m） | **済（1 回目）** | `xgear.CCSfxRep1`・`xgear.CCSfxTune` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | | **F. 盤面** | | | | | | | |
-| 60 | 可動橋が倒れる動き | `bridge_fall`（CC3） | Lumina | 全員 | 橋の位置（300 m） | 未 | — | 橋が倒れ始める・2.3 秒・一発・巨大な石と鉄の橋が軋みながら傾く重い低音 |
-| 61 | 可動橋が倒れ切る | `bridge_land`（CC3） | Lumina | 全員 | 橋の位置（300 m） | 未 | — | 橋が着く・0.6 秒・一発・巨大な物が地に着く重い「ドーン」+ 石の破片（遠くまで届く低音） |
-| 62 | 橋が倒れている間の軋み（橋ごと・約 20 秒の間） | `bridge_creak`（CC3・版 3） | Lumina | 全員 | 橋の位置（220 m） | 未 | — | 軋み・0.5 秒・一発 × 版 3（ばらばらに鳴る）・鉄の蝶番と石がきしむ「ギギッ」 |
+| 60 | 可動橋が倒れる動き | `XGEAR_sfx_bridge_fall_N60_2`（前 = `bridge_fall`） | ElevenLabs | 全員 | 橋の位置（300 m） | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 61 | 可動橋が倒れ切る | `XGEAR_sfx_bridge_land_D61a`（前 = `bridge_land`） | ElevenLabs（加工 = DF_F_quake4 の −5 半音） | 全員 | 橋の位置（300 m） | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
+| 62 | 橋が倒れている間の軋み（橋ごと・約 20 秒の間） | `XGEAR_sfx_bridge_creak_D62_1`（1 本・鳴らすたびに音程 ±4%）（前 = `bridge_creak` 版 3） | ElevenLabs（加工 = N60-2 から切り出した 1 本） | 全員 | 橋の位置（220 m） | **済（1 回目）** | `xgear.CCSfxRep1` | —（1 回目 = Ric 2026-12-10 09:58〜10:12 の採用・docs/97 §8j）|
 | 63 | ランタンが点く（夜・25 m の内） | `lantern_on`（CC3） | Lumina | 近く | 灯の位置 | 未 | — | 灯が入る・0.8 秒・一発・古い灯に火が入る「ボッ」+ 結晶の光の澄んだ響き |
 | 64 | 灯のそば（12 m の内） | `lantern_loop`（CC3） | Lumina | 近く | 灯の位置 | 未 | `xgear.CCSfxAmb` | 灯の唸り・輪 10 秒・灯の低い唸りとかすかな火のゆらぎ（雲の上 = 虫や蛙は入れない） |
 | 65 | 環境の土台（昼 → 5:00 から 6 秒で夜へ） | `XGEAR_amb_A1_sky_bed_1`・`XGEAR_amb_A6_night_bed_3` | ElevenLabs | 全員 | 位置なし | 済 | `xgear.CCSfxAmbV2` | — |
@@ -114,6 +115,7 @@
 | 11 | 見本 `XGEAR_kill_template_ref_x1〜x4_dry`・`XGEAR_countdown_ref_sequence`・`_v2`（6） | ElevenLabs（Ric の見本） | 取り込まない物差し（倍率を解いた元） | — |
 | 12 | 前の段の資産 = 第 1 段 `/Game/XGear/Audio/CC`（74）・第 2 段 `CC2`（53） | Lumina | 第 3 段の資産が在る音は第 3 段で鳴る。第 3 段に無い 19 音は第 2 段で鳴る（今 鳴っているのは 43 の `crystal_grow` だけ・ほかは 1〜3 で替えたか止めた） | `xgear.CCSfxSet 2`・`1` |
 | 13 | 前の合成（コードの 33 音 = 段 6 の仮の音） | 仮（コードの合成） | 口 0 の時だけ・資産が欠けた時の代わり（今 = 欠け 0） | `xgear.CCSfxSet 0` |
+| 14 | 🔴 1 回目の差し替えで替えた前の音 22（`endgame_warn`・`overtime`・`bridge`・`cap_tick`・`cap_taken`・`cap_lost`・`cap_neutral`・`hit_taken`（版 3）・`killed`・`respawn`・`tracked`・`ult_ready`・`boost`・`ui_deny`・`hit_surface`（版 3）・`scope_out`・`barrier_off`・`fly_shift_down`・`fly_shift_up`・`bridge_fall`・`bridge_land`・`bridge_creak`（版 3））| Lumina（CC3）| 1 回目の差し替え（docs/78 §5z-28）で波を替えた（鳴らす所は前のまま）| `xgear.CCSfxRep1 0` |
 
 ## 差し替える時（作る音が決まった後）
 
