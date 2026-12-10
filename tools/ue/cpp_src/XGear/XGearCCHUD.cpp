@@ -564,7 +564,7 @@ void AXGearCCHUD::DrawHUD()
 						const FString NmA = (DistM > 45.f || Ot->NameTag.IsEmpty()) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						const FLinearColor TcA = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
 						const float YA = FMath::Max(Yt - NPxA * 1.45f, H * 0.01f);
-						if (LookIsGlass()) { LookTagAt(Xc, Yt, Ot->RoleIdx, (DistM > 45.f) ? FString() : Ot->NameTag, TcA); }   // 🔴 §5u-3: 役の字 → 紋章（チームの色）+ 名前（45 m の内だけ）
+						if (LookIsGlass()) { LookTagAt(Xc, Yt, Ot->RoleIdx, (DistM > 45.f) ? FString() : Ot->NameTag, TcA, int32(Ot->Team)); }   // 🔴 §5u-3: 役の字 → 紋章（チームの色）+ 名前（45 m の内だけ）
 						else if (LookNamePx() > 0.f) { LookNameAt(Xc, YA, NmA, TcA); } else { LookTextAt(Xc, YA, NmA, TcA, 1.7f * H / 1080.f, 1); }
 						AllyHpBar(Xc, Yt + H * 0.004f);   // 🔴 docs/78 §5z-15: 札のすぐ下（船体の上の辺との間）
 						++LookAllyNameN;
@@ -710,7 +710,7 @@ void AXGearCCHUD::DrawHUD()
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						if (MkTex) { } else if (LookIsGlass()) { LookTagAt(Sp.X, By - Bh * 1.2f, Ot->RoleIdx, (bAlly && DistM <= 45.f) ? Ot->NameTag : FString(), Tc); }   // 🔴 §5u-3: 紋章 + 名前は味方だけ（敵の名前は出さない）
+						if (MkTex) { } else if (LookIsGlass()) { LookTagAt(Sp.X, By - Bh * 1.2f, Ot->RoleIdx, (bAlly && DistM <= 45.f) ? Ot->NameTag : FString(), Tc, bAlly ? int32(Ot->Team) : -1); }   // 🔴 §5u-3: 紋章 + 名前は味方だけ（敵の名前は出さない）
 						else if (LookIsList()) { const FString NmE = (bAlly && DistM > 45.f) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						                     if (LookNamePx() > 0.f) { LookNameAt(Sp.X, By - Bh * 1.2f - LookNamePx() * 1.45f, NmE, Tc); }   // p228: 名札の字 = 細い書体・小さく
 						                     else { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.026f, NmE, Tc, 1.7f * H / 1080.f, 1); } } else {

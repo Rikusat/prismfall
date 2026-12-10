@@ -75,7 +75,7 @@ private:
 	void DrawGlassAllies(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	int32 DrawGlassFeed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawGlassEvent(int32 Kind, int32 A, int32 B, float Alpha, int32 Mine);
-	void LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name, const FLinearColor& Col);   // 機体の上の札 = 紋章（役）+ 名前（細い書体・空 = 紋章だけ）。Yb = 札の下の端
+	void LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name, const FLinearColor& Col, int32 MarkTeam = -1);   // MarkTeam ≥ 0（味方の札）= 役の印をひし形の部品の印で（docs/100 §7）   // 機体の上の札 = 紋章（役）+ 名前（細い書体・空 = 紋章だけ）。Yb = 札の下の端
 	bool LookIconAt(float Cx, float Cy, float S, const TCHAR* Id, const FLinearColor& Col, float TintK, float Alpha, bool bOver);   // 部品の印（無い = false）
 	void LookKillPopAt(float Cx, float Cy, const FString& Victim, int32 VictimTeam, int32 Mine);   // 撃破（中央下）= 砕けた結晶 + 倒した相手の紋章
 	TArray<FIntVector> EventK;          // §5u-3: 知らせの種類（EventQ と同じ並び）X = 種類・Y / Z = 値

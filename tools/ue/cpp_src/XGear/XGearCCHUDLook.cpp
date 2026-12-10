@@ -510,6 +510,11 @@ static int32 GXGearCCHudRingAlt = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudRingAlt(TEXT("xgear.CCHudRingAlt"), GXGearCCHudRingAlt, TEXT("CC Ric 2026-12-10: 1 = スキルの列の右の丸 = 右クリックの資源の残量 %（既定・奥の手の % は F の枠の真ん中へ）/ 0 = 丸 = 奥の手の進み（前）"));
 static int32 GXGearCCHudAltPress = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudAltPress(TEXT("xgear.CCHudAltPress"), GXGearCCHudAltPress, TEXT("CC Ric 2026-12-10: 1 = 右クリックを押している間、右クリックの枠が少し沈む（縮む + 暗く・既定）/ 0 = 前"));
+static int32 GXGearCCHudAllyMark = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudAllyMark(TEXT("xgear.CCHudAllyMark"), GXGearCCHudAllyMark, TEXT("CC docs/100 §7: 1 = 味方の列と味方の頭上の名札の印を、ひし形のロールの印（部品の印・自チームの色）で描く（既定）/ 0 = 前の印"));
+static int32 GXGearCCHudUltPulse = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudUltPulse(TEXT("xgear.CCHudUltPulse"), GXGearCCHudUltPulse, TEXT("CC docs/100 §7: 1 = 奥の手が満ちたら F の枠に金の縁の脈（既定）/ 0 = 無し（前）"));
+static int32 GXGearCCHudAllyN[3] = { 0, 0, 0 };   // 記録: 味方の列の印（部品）・味方の名札の印（部品）・奥の手の脈のフレーム
 static int32 GXGearCCHudP2N[4] = { 0, 0, 0, 0 };   // 記録: 自分のパネルの印（部品）・キルログの印（部品）・キルログの行（左）・右クリックを押していたフレーム
 // 部品の印を、中心 (Cx, Cy)・絵の幅 Wd で描く（板 256 四方の中の絵の幅 ≒ 203・絵の真ん中 = 板の真ん中）。返り = 描けたか
 static bool XGearCCHudMarkAt(FName Part, float Cx, float Cy, float Wd, float Alpha = 1.f)
@@ -1787,6 +1792,13 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
+			if (k == 2 && bUltReady && GXGearCCHudUltPulse != 0 && G5)
+			{
+				// 🔴 docs/100 §7（Ric 2026-12-10）: 奥の手が満ちた合図 = F の枠に金の縁の脈（丸が右クリックの残量になり、丸の金の脈が無くなった分）。脈 = sine（docs/92 の動きの決まり = 繰り返す脈）
+				const float PuU = 0.50f + 0.50f * FMath::Sin(Rt * 5.f);
+				LPlate(Canvas, Xs - S * 0.03f, Ys - S * 0.03f, S * 1.06f, S * 1.06f, FLinearColor(1.f, 0.85f, 0.40f, 0.f), FLinearColor(1.f, 0.85f, 0.40f, 0.35f + 0.65f * PuU), 0.30f);
+				++GXGearCCHudAllyN[2];
+			}
 			#if !UE_BUILD_SHIPPING   // 監査 tune2_b 軽い 1: 陰性対照は監査の口（Cheat の印）へ移し、出荷の版に入れない
 			if (DenyU >= 0.f && (GXGearCCHudAuditBad & 8)) { LTile(Canvas, Xs, Ys, S, S, FLinearColor(1.f, 0.22f, 0.18f, 0.38f * FMath::Square(1.f - DenyU))); }   // 陰性対照だけ（監査 tune2_a 破-1: 四角の被せは枠の八角の外に出る）
 #endif
@@ -1873,6 +1885,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 追記 2 の HUD（口: 自分の印 %d・キルログの印 %d・キルログ左 %d・丸 = 右クリック %d・押し込み %d）: 役 %d・丸の値 %d%%（EN %d・奥の手 %d）｜ この 10 秒: 自分のパネルの印（部品）%d・キルログの印（部品）%d・キルログの行（左）%d・右クリックを押していたフレーム %d"),
 					GXGearCCHudSelfMark, GXGearCCHudFeedMark, GXGearCCHudFeedLeft, GXGearCCHudRingAlt, GXGearCCHudAltPress, int32(Me->RoleIdx), Ult, int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult),
 					GXGearCCHudP2N[0], GXGearCCHudP2N[1], GXGearCCHudP2N[2], GXGearCCHudP2N[3]);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 色と味方の印（口: 実際の色 %d・味方の印 %d・奥の手の脈 %d）: 青で描くチーム = %s・自チーム = %s ｜ この 10 秒: 味方の列の印（部品）%d・味方の名札の印（部品）%d・奥の手の脈 %d フレーム"), XGearCCCfg::TeamColorAbs() ? 1 : 0, GXGearCCHudAllyMark, GXGearCCHudUltPulse, XGearCCCfg::BlueTeamNow() == 0 ? TEXT("A") : TEXT("B"), XGearCCCfg::TeamIsBlue(Me->Team, Me->Team) ? TEXT("青") : TEXT("赤"), GXGearCCHudAllyN[0], GXGearCCHudAllyN[1], GXGearCCHudAllyN[2]);
+				GXGearCCHudAllyN[0] = GXGearCCHudAllyN[1] = GXGearCCHudAllyN[2] = 0;
 				GXGearCCHudP2N[0] = GXGearCCHudP2N[1] = GXGearCCHudP2N[2] = GXGearCCHudP2N[3] = 0;
 			}
 		}
@@ -2033,7 +2047,7 @@ bool AXGearCCHUD::LookIconAt(float Cx, float Cy, float S, const TCHAR* Id, const
 	return true;
 }
 
-void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name, const FLinearColor& Col)
+void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name, const FLinearColor& Col, int32 MarkTeam)
 {
 	// 機体の上の札（§5u-3）= 紋章（役 = 字の代わり・チームの色）+ 名前（細い書体・空 = 紋章だけ）を横に並べる。Yb = 札の下の端
 	const float H = Canvas->ClipY;
@@ -2051,7 +2065,8 @@ void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name
 		}
 	}
 	const int32 Ri = FMath::Clamp(RoleI, 0, RoleCount() - 1);
-	if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + Es * 0.5f, Cy, Es, RoleEmblem(Ri), Col, 0.55f, 1.15f, 0.f, false, Col.A, 0.75f); }
+	if (GXGearCCHudAllyMark != 0 && MarkTeam >= 0 && XGearCCHudMarkAt(HudMarkPart(MarkTeam, XGearCCCfg::LocalTeam(GetWorld()), Ri), X0 + Es * 0.5f, Cy, Es * 1.30f, Col.A)) { ++GXGearCCHudAllyN[1]; }   // 🔴 docs/100 §7: 味方の名札の印 = ひし形の部品の印（自チームの色の版）
+	else if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + Es * 0.5f, Cy, Es, RoleEmblem(Ri), Col, 0.55f, 1.15f, 0.f, false, Col.A, 0.75f); }
 	else { LName(X0 + Es * 0.5f, Cy - Px * 0.65f, LookRoleGlyph(Ri), Col, Px, 1); }
 	if (!Name.IsEmpty()) { LName(X0 + Es + Gap, Cy - Px * 0.65f, Name, Col, Px, 0); }
 }
@@ -2181,7 +2196,8 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				FInPlate IpRow;   // 🔴 監査（Ric 2026-11-25 の 4）: 名前・体力の棒・倒れた印 = 行の板の中
 				const float Wx0 = Xr0 + U85_WinX0 * Ku, Wx1 = Xr0 + U85_WinX1 * Ku, Wy0 = Yr + Rh5 * U85_WinY0, Wy1 = Yr + Rh5 * U85_WinY1;
 				RectLog(TEXT("WIN85"), TEXT("win"), Wx0, Wy0, Wx1 - Wx0, Wy1 - Wy0);
-				if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f); }
+				if (GXGearCCHudAllyMark != 0 && !PartHidden(1024) && XGearCCHudMarkAt(HudMarkPart(A->Team, Mine, Ri), (Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 1.10f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }   // 🔴 docs/100 §7: 味方の列の印 = ひし形の部品の印
+				else if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f); }
 				const float Nx = Xr0 + U85_TextX0 * Ku + W * 0.002f, Nx1 = Xr0 + Wr - U85_TextIn * Ku;
 				LText(Canvas, XGearCCCfg::HudFont(), Nx, Yr + Rh5 * 0.06f, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f), Npx5 / KPx, 0);
 				const float By = Yr + Rh5 * 0.72f, Bh = H * 0.006f;
@@ -2195,7 +2211,8 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				continue;
 			}
 			LGlass(W * 0.006f, Yr, Fw5, Rh5, H * 0.006f, FLinearColor(CM.R, CM.G, CM.B, A->bDead ? 0.25f : 0.60f), 0.55f, false);   // 顔の窓
-			if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.006f + Fw5 * 0.5f, Yr + Rh5 * 0.5f, Rh5 * 0.86f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
+			if (GXGearCCHudAllyMark != 0 && XGearCCHudMarkAt(HudMarkPart(A->Team, Mine, Ri), W * 0.006f + Fw5 * 0.5f, Yr + Rh5 * 0.5f, Rh5 * 1.00f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
+			else if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.006f + Fw5 * 0.5f, Yr + Rh5 * 0.5f, Rh5 * 0.86f, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
 			const float Nx = W * 0.049f, Nx1 = W * 0.118f;
 			LText(Canvas, XGearCCCfg::HudFont(), Nx, Yr - H * 0.002f, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f), Npx5 / KPx, 0);
 			const float By = Yr + Rh5 * 0.80f, Bh = H * 0.006f;
@@ -2220,7 +2237,8 @@ void AXGearCCHUD::DrawGlassAllies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Yr = Y0 + H * 0.005f + Rh * float(i), Cy = Yr + Rh * 0.5f;
 		const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
 		const float Ex = X0 + H * 0.008f + Es * 0.5f;
-		if (HasPart(RoleEmblem(Ri))) { LIcon(Ex, Cy, Es, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.1f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
+		if (GXGearCCHudAllyMark != 0 && XGearCCHudMarkAt(HudMarkPart(A->Team, Mine, Ri), Ex, Cy, Es * 1.20f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
+		else if (HasPart(RoleEmblem(Ri))) { LIcon(Ex, Cy, Es, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.1f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
 		else { LName(Ex, Yr + Rh * 0.12f, LookRoleGlyph(Ri), FLinearColor::White, Npx, 1); }
 		const float Nx = Ex + Es * 0.5f + W * 0.005f, Nx1 = X0 + Aw - W * 0.008f;
 		// p266: 名前 = 斜めの SemiBold（細い Light は最も明るい結晶の前で弱かった = 板を濃くせず字を太く）
