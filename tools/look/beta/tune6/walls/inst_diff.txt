@@ -1,0 +1,38 @@
+置いた物: 前 2861 → 後 2786（消えた 75・増えた 0）
+  消えた: 種類 cover     資産 CC_COVER_LOW_06    12 個
+  消えた: 種類 cover     資産 CC_COVER_LOW_10    4 個
+  消えた: 種類 s2_cover  資産 CC_COVER_BOX_10B   20 個
+  消えた: 種類 s3_cover  資産 CC_COVER_BOX_10B   8 個
+  消えた: 種類 s3_cover  資産 CC_WALL_FLUSH_01   6 個
+  消えた: 種類 s3_cover  資産 CC_WALL_FLUSH_03   25 個
+  消えた物のうち、名前が外す置き場（lane_cov / sub_cov / flank_cov / isle_cov）でない物: 0 ✅
+  増えた物: 0 ✅
+  残った遮蔽: {('cover', 'CC_COVER_LOW_10'): 4, ('s2_cover', 'CC_COVER_BOX_10B'): 8, ('s3_cover', 'CC_WALL_FLUSH_01'): 6, ('s3_cover', 'CC_COVER_BOX_10B'): 4} ｜ 名前 ['core_cov', 'core_cov_mx', 'core_cov_mxy', 'core_cov_my'] ✅
+  両方に在って位置・向き・倍率が違う物: 0 ✅
+  fences: 同じ ✅
+  fence_loops: 同じ ✅
+  halo_col: 同じ ✅
+  lantern_lights: 同じ ✅
+  spawn_a: 同じ ✅
+  look: 同じ ✅
+  core: 同じ ✅
+  states: 同じ ✅
+  zone_r: 同じ ✅
+  zone_r_in: 同じ ✅
+  slot_kinds: 同じ ✅
+  default_mask: 同じ ✅
+  walk_classes: 同じ ✅
+  marker: 同じ ✅
+  s9: 同じ ✅
+  mist: 同じ ✅
+  fence_counts: 同じ ✅
+  類 COVER: 前 {'base': [0.42, 0.4, 0.48], 'rough': 0.55, 'metal': 0.0, 'emis': None, 'ek': None, 'collide': True, 'walk': False, 'nanite': False, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 200, 'uvs': 0, 'render': False}
+           後 {'base': [0.42, 0.4, 0.48], 'rough': 0.55, 'metal': 0.0, 'emis': None, 'ek': None, 'collide': True, 'walk': False, 'nanite': False, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 40, 'uvs': 0, 'render': False}
+  類 PX_COVER_COVER: 前 {'base': [0.42, 0.4, 0.48], 'rough': 0.55, 'metal': 0.0, 'emis': None, 'ek': None, 'collide': False, 'walk': False, 'nanite': True, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 200, 'uvs': 0, 'mat_cls': 'COVER', 'px': 'PX', 'slot_kind': 'cover'}
+                    後 {'base': [0.42, 0.4, 0.48], 'rough': 0.55, 'metal': 0.0, 'emis': None, 'ek': None, 'collide': False, 'walk': False, 'nanite': True, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 40, 'uvs': 0, 'mat_cls': 'COVER', 'px': 'PX', 'slot_kind': 'cover'}
+  類 PX_COVER_GLOW_W: 前 {'base': [0.0, 0.0, 0.0], 'rough': None, 'metal': None, 'emis': [0.55, 0.85, 1.0], 'ek': 3.0, 'collide': False, 'walk': False, 'nanite': True, 'shadow': False, 'tag': 'CC_KIT_BOARD', 'tris': 160, 'uvs': 0, 'mat_cls': 'GLOW_W', 'px': 'PX', 'slot_kind': 'cover'}
+                     後 {'base': [0.0, 0.0, 0.0], 'rough': None, 'metal': None, 'emis': [0.55, 0.85, 1.0], 'ek': 3.0, 'collide': False, 'walk': False, 'nanite': True, 'shadow': False, 'tag': 'CC_KIT_BOARD', 'tris': 32, 'uvs': 0, 'mat_cls': 'GLOW_W', 'px': 'PX', 'slot_kind': 'cover'}
+  類 PX_COVER_GUNMETAL: 前 {'base': [0.052, 0.058, 0.078], 'rough': 0.42, 'metal': 0.85, 'emis': None, 'ek': None, 'collide': False, 'walk': False, 'nanite': True, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 400, 'uvs': 0, 'mat_cls': 'GUNMETAL', 'px': 'PX', 'slot_kind': 'cover'}
+                       後 {'base': [0.052, 0.058, 0.078], 'rough': 0.42, 'metal': 0.85, 'emis': None, 'ek': None, 'collide': False, 'walk': False, 'nanite': True, 'shadow': True, 'tag': 'CC_KIT_BOARD', 'tris': 80, 'uvs': 0, 'mat_cls': 'GUNMETAL', 'px': 'PX', 'slot_kind': 'cover'}
+  違う類: ['COVER', 'PX_COVER_COVER', 'PX_COVER_GLOW_W', 'PX_COVER_GUNMETAL']（遮蔽の箱 = COVER・その縁 = TRIM / GUNMETAL・上の白い線 = GLOW_W のはず）
+  solids_on_walk_bad: 前 [] → 後 []

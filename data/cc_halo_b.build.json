@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "21b0b16fdf005c8bc484c84d74db6f3c6b19c0c195158dc6eba8dfb21b22ecd2",
+ "input_digest": "0ae82854c7c9898da9459012050ebb0c13ecc17d0bee1fb43d6e6248b01b8a95",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -137,7 +137,7 @@
    "nanite": false,
    "shadow": true,
    "tag": "CC_KIT_BOARD",
-   "tris": 200,
+   "tris": 40,
    "file": "COVER.glb",
    "uvs": 0,
    "render": false
@@ -580,76 +580,6 @@
    "px": "PXA",
    "slot_kind": "mist"
   },
-  "PX_COVER_COVER": {
-   "base": [
-    0.42,
-    0.4,
-    0.48
-   ],
-   "rough": 0.55,
-   "metal": 0.0,
-   "emis": null,
-   "ek": null,
-   "collide": false,
-   "walk": false,
-   "nanite": true,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 200,
-   "file": "PX_COVER_COVER.glb",
-   "uvs": 0,
-   "mat_cls": "COVER",
-   "px": "PX",
-   "slot_kind": "cover"
-  },
-  "PX_COVER_GUNMETAL": {
-   "base": [
-    0.052,
-    0.058,
-    0.078
-   ],
-   "rough": 0.42,
-   "metal": 0.85,
-   "emis": null,
-   "ek": null,
-   "collide": false,
-   "walk": false,
-   "nanite": true,
-   "shadow": true,
-   "tag": "CC_KIT_BOARD",
-   "tris": 400,
-   "file": "PX_COVER_GUNMETAL.glb",
-   "uvs": 0,
-   "mat_cls": "GUNMETAL",
-   "px": "PX",
-   "slot_kind": "cover"
-  },
-  "PX_COVER_GLOW_W": {
-   "base": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "rough": null,
-   "metal": null,
-   "emis": [
-    0.55,
-    0.85,
-    1.0
-   ],
-   "ek": 3.0,
-   "collide": false,
-   "walk": false,
-   "nanite": true,
-   "shadow": false,
-   "tag": "CC_KIT_BOARD",
-   "tris": 160,
-   "file": "PX_COVER_GLOW_W.glb",
-   "uvs": 0,
-   "mat_cls": "GLOW_W",
-   "px": "PX",
-   "slot_kind": "cover"
-  },
   "PX_BEAM_BRIDGE": {
    "base": [
     0.42,
@@ -1009,6 +939,76 @@
    "mat_cls": "ROCK",
    "px": "PX",
    "slot_kind": "rim_rock"
+  },
+  "PX_COVER_COVER": {
+   "base": [
+    0.42,
+    0.4,
+    0.48
+   ],
+   "rough": 0.55,
+   "metal": 0.0,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 40,
+   "file": "PX_COVER_COVER.glb",
+   "uvs": 0,
+   "mat_cls": "COVER",
+   "px": "PX",
+   "slot_kind": "cover"
+  },
+  "PX_COVER_GUNMETAL": {
+   "base": [
+    0.052,
+    0.058,
+    0.078
+   ],
+   "rough": 0.42,
+   "metal": 0.85,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 80,
+   "file": "PX_COVER_GUNMETAL.glb",
+   "uvs": 0,
+   "mat_cls": "GUNMETAL",
+   "px": "PX",
+   "slot_kind": "cover"
+  },
+  "PX_COVER_GLOW_W": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.55,
+    0.85,
+    1.0
+   ],
+   "ek": 3.0,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 32,
+   "file": "PX_COVER_GLOW_W.glb",
+   "uvs": 0,
+   "mat_cls": "GLOW_W",
+   "px": "PX",
+   "slot_kind": "cover"
   },
   "KERB": {
    "base": [
@@ -8637,18 +8637,6 @@
    "ek": 1.0,
    "mist": true
   },
-  "GUNMETAL": {
-   "base": [
-    0.052,
-    0.058,
-    0.078
-   ],
-   "rough": 0.42,
-   "metal": 0.85,
-   "emis": null,
-   "ek": null,
-   "mist": false
-  },
   "BRIDGE": {
    "base": [
     0.42,
@@ -8657,6 +8645,18 @@
    ],
    "rough": 0.6,
    "metal": 0.0,
+   "emis": null,
+   "ek": null,
+   "mist": false
+  },
+  "GUNMETAL": {
+   "base": [
+    0.052,
+    0.058,
+    0.078
+   ],
+   "rough": 0.42,
+   "metal": 0.85,
    "emis": null,
    "ek": null,
    "mist": false
@@ -14405,126 +14405,6 @@
  },
  "instances": [
   {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_10",
-   "name": "lane_cov1",
-   "x": 0,
-   "y": -146,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 10.22712,
-   "sy": 10.77538,
-   "sz": 5.37537
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_10",
-   "name": "lane_cov1_my",
-   "x": 0,
-   "y": 146,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 10.22712,
-   "sy": 10.77538,
-   "sz": 5.37537
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_10",
-   "name": "lane_cov2",
-   "x": 0,
-   "y": -78,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 10.22712,
-   "sy": 10.77538,
-   "sz": 5.37537
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_10",
-   "name": "lane_cov2_my",
-   "x": 0,
-   "y": 78,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 10.22712,
-   "sy": 10.77538,
-   "sz": 5.37537
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "sub_cov",
-   "x": -98.0,
-   "y": 0.0,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "sub_cov_mx",
-   "x": 98.0,
-   "y": 0.0,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "flank_cov",
-   "x": -43.38383,
-   "y": -120.52097,
-   "z": 0.05,
-   "yaw": 32.461,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "flank_cov_mx",
-   "x": 43.38383,
-   "y": -120.52097,
-   "z": 0.05,
-   "yaw": 147.539,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "flank_cov_my",
-   "x": -43.38383,
-   "y": 120.52097,
-   "z": 0.05,
-   "yaw": 327.539,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "flank_cov_mxy",
-   "x": 43.38383,
-   "y": 120.52097,
-   "z": 0.05,
-   "yaw": 212.461,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
    "kind": "halo_pier",
    "key": "CC_AQUEDUCT_PIER_01",
    "name": "halo_pier",
@@ -15075,78 +14955,6 @@
    "sx": 10.22712,
    "sy": 10.77538,
    "sz": 5.37537
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_SW_0",
-   "x": -126.22315,
-   "y": -114.94583,
-   "z": 0.069,
-   "yaw": 358.56525,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_SW_1",
-   "x": -114.4801,
-   "y": -95.73383,
-   "z": 0.069,
-   "yaw": 118.56525,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_SW_2",
-   "x": -136.9897,
-   "y": -95.17005,
-   "z": 0.069,
-   "yaw": 238.56525,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_NW_0",
-   "x": -126.22315,
-   "y": 114.94583,
-   "z": 0.069,
-   "yaw": 181.43475,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_NW_1",
-   "x": -136.9897,
-   "y": 95.17005,
-   "z": 0.069,
-   "yaw": 301.43475,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
-  },
-  {
-   "kind": "cover",
-   "key": "CC_COVER_LOW_06",
-   "name": "isle_cov_NW_2",
-   "x": -114.4801,
-   "y": 95.73383,
-   "z": 0.069,
-   "yaw": 61.43475,
-   "sx": 6.12252,
-   "sy": 5.1021,
-   "sz": 5.54288
   },
   {
    "kind": "rim_rock",
@@ -19945,498 +19753,6 @@
    "role": "giant"
   },
   {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_0",
-   "x": -2.52516,
-   "y": -146.00072,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_1",
-   "x": 2.52044,
-   "y": -146.00072,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_0",
-   "x": -2.52516,
-   "y": -146.00072,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_1",
-   "x": 2.52044,
-   "y": -146.00072,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_my_0",
-   "x": -2.52516,
-   "y": 145.99928,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_my_1",
-   "x": 2.52044,
-   "y": 145.99928,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_my_0",
-   "x": -2.52516,
-   "y": 145.99928,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov1_my_1",
-   "x": 2.52044,
-   "y": 145.99928,
-   "z": 0.05,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov2_0",
-   "x": -2.52516,
-   "y": -78.00072,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov2_1",
-   "x": 2.52044,
-   "y": -78.00072,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_0",
-   "x": -4.03195,
-   "y": -78.00266,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_1",
-   "x": -2.01607,
-   "y": -78.00266,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_2",
-   "x": -0.00019,
-   "y": -78.00266,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_3",
-   "x": 2.0157,
-   "y": -78.00266,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_4",
-   "x": 4.03158,
-   "y": -78.00266,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov2_my_0",
-   "x": -2.52516,
-   "y": 77.99928,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "lane_cov2_my_1",
-   "x": 2.52044,
-   "y": 77.99928,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_my_0",
-   "x": -4.03195,
-   "y": 77.99734,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_my_1",
-   "x": -2.01607,
-   "y": 77.99734,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_my_2",
-   "x": -0.00019,
-   "y": 77.99734,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_my_3",
-   "x": 2.0157,
-   "y": 77.99734,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "lane_cov2_my_4",
-   "x": 4.03158,
-   "y": 77.99734,
-   "z": -1.84318,
-   "yaw": 0.0,
-   "sx": 2.05568,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "sub_cov_0",
-   "x": -97.99928,
-   "y": -0.00286,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "sub_cov_0",
-   "x": -97.96854,
-   "y": -1.52856,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "sub_cov_1",
-   "x": -97.96854,
-   "y": 1.53424,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "sub_cov_mx_0",
-   "x": 98.00072,
-   "y": -0.00286,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "sub_cov_mx_0",
-   "x": 98.00266,
-   "y": -2.0268,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "sub_cov_mx_1",
-   "x": 98.00266,
-   "y": -0.00019,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "sub_cov_mx_2",
-   "x": 98.00266,
-   "y": 2.02642,
-   "z": 0.069,
-   "yaw": 90.0,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_0",
-   "x": -43.38586,
-   "y": -120.52312,
-   "z": 0.05,
-   "yaw": 32.461,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_0",
-   "x": -43.38586,
-   "y": -120.52312,
-   "z": 0.05,
-   "yaw": 32.461,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_mx_0",
-   "x": 43.38663,
-   "y": -120.5219,
-   "z": 0.05,
-   "yaw": 147.539,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mx_0",
-   "x": 45.09538,
-   "y": -121.60656,
-   "z": 0.05,
-   "yaw": 147.539,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mx_1",
-   "x": 43.38542,
-   "y": -120.51883,
-   "z": 0.05,
-   "yaw": 147.539,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mx_2",
-   "x": 41.67545,
-   "y": -119.4311,
-   "z": 0.05,
-   "yaw": 147.539,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_my_0",
-   "x": -43.38663,
-   "y": 120.5219,
-   "z": 0.05,
-   "yaw": 327.539,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_my_0",
-   "x": -43.38663,
-   "y": 120.5219,
-   "z": 0.05,
-   "yaw": 327.539,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "flank_cov_mxy_0",
-   "x": 43.38586,
-   "y": 120.52312,
-   "z": 0.05,
-   "yaw": 212.461,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mxy_0",
-   "x": 45.09253,
-   "y": 121.61105,
-   "z": 0.05,
-   "yaw": 212.461,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mxy_1",
-   "x": 43.38256,
-   "y": 120.52332,
-   "z": 0.05,
-   "yaw": 212.461,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "flank_cov_mxy_2",
-   "x": 41.6726,
-   "y": 119.43558,
-   "z": 0.05,
-   "yaw": 212.461,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
    "kind": "s2_parapet",
    "key": "CC_PARAPET_01",
    "name": "parapet_00_0",
@@ -21225,222 +20541,6 @@
    "z": -5.9,
    "yaw": 135.0,
    "sx": 5.16129,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_SW_0_0",
-   "x": -126.22602,
-   "y": -114.94648,
-   "z": 0.069,
-   "yaw": 358.56525,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_SW_0_0",
-   "x": -128.24937,
-   "y": -114.89774,
-   "z": 0.069,
-   "yaw": 358.56525,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_SW_0_1",
-   "x": -126.2234,
-   "y": -114.94848,
-   "z": 0.069,
-   "yaw": 358.56525,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_SW_0_2",
-   "x": -124.19742,
-   "y": -114.99922,
-   "z": 0.069,
-   "yaw": 358.56525,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_SW_1_0",
-   "x": -114.47809,
-   "y": -95.736,
-   "z": 0.069,
-   "yaw": 118.56525,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_SW_1_0",
-   "x": -114.47809,
-   "y": -95.736,
-   "z": 0.069,
-   "yaw": 118.56525,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_SW_2_0",
-   "x": -136.98882,
-   "y": -95.16723,
-   "z": 0.069,
-   "yaw": 238.56525,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "isle_cov_SW_2_0",
-   "x": -136.21936,
-   "y": -93.84942,
-   "z": 0.069,
-   "yaw": 238.56525,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "isle_cov_SW_2_1",
-   "x": -137.81669,
-   "y": -96.46271,
-   "z": 0.069,
-   "yaw": 238.56525,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_NW_0_0",
-   "x": -126.2203,
-   "y": 114.94662,
-   "z": 0.069,
-   "yaw": 181.43475,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_NW_0_0",
-   "x": -124.19705,
-   "y": 114.99923,
-   "z": 0.069,
-   "yaw": 181.43475,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_NW_0_1",
-   "x": -126.22303,
-   "y": 114.94849,
-   "z": 0.069,
-   "yaw": 181.43475,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_03",
-   "name": "isle_cov_NW_0_2",
-   "x": -128.249,
-   "y": 114.89775,
-   "z": 0.069,
-   "yaw": 181.43475,
-   "sx": 2.06662,
-   "sy": 2.47658,
-   "sz": 2.07055
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_NW_1_0",
-   "x": -136.9918,
-   "y": 95.17211,
-   "z": 0.069,
-   "yaw": 301.43475,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "isle_cov_NW_1_0",
-   "x": -137.81372,
-   "y": 96.45786,
-   "z": 0.069,
-   "yaw": 301.43475,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_WALL_FLUSH_01",
-   "name": "isle_cov_NW_1_1",
-   "x": -136.21639,
-   "y": 93.84457,
-   "z": 0.069,
-   "yaw": 301.43475,
-   "sx": 3.13165,
-   "sy": 4.23528,
-   "sz": 3.69542
-  },
-  {
-   "kind": "s2_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_NW_2_0",
-   "x": -114.48083,
-   "y": 95.73097,
-   "z": 0.069,
-   "yaw": 61.43475,
-   "sx": 6.25056,
-   "sy": 7.38547,
-   "sz": 5.56739
-  },
-  {
-   "kind": "s3_cover",
-   "key": "CC_COVER_BOX_10B",
-   "name": "isle_cov_NW_2_0",
-   "x": -114.48083,
-   "y": 95.73097,
-   "z": 0.069,
-   "yaw": 61.43475,
-   "sx": 6.25056,
    "sy": 7.38547,
    "sz": 5.56739
   },
@@ -52806,21 +51906,6 @@
     0.17961
    ]
   },
-  "CC_COVER_LOW_06": {
-   "cls": "COVER",
-   "base": [
-    0.42,
-    0.4,
-    0.48
-   ],
-   "rough": 0.55,
-   "metal": 0.0,
-   "tex_mean": [
-    0.2654,
-    0.21741,
-    0.38755
-   ]
-  },
   "CC_COVER_LOW_10": {
    "cls": "COVER",
    "base": [
@@ -53749,21 +52834,6 @@
     0.16164,
     0.21166
    ]
-  },
-  "CC_WALL_FLUSH_03": {
-   "cls": "COVER",
-   "base": [
-    0.42,
-    0.4,
-    0.48
-   ],
-   "rough": 0.55,
-   "metal": 0.0,
-   "tex_mean": [
-    0.22846,
-    0.17013,
-    0.29632
-   ]
   }
  },
  "slot_report": {
@@ -54244,7 +53314,6 @@
    "CC_CLIFF_01",
    "CC_CLIFF_02",
    "CC_CLIFF_03",
-   "CC_COVER_LOW_06",
    "CC_COVER_LOW_10",
    "CC_DEBRIS_01",
    "CC_DEBRIS_02",
@@ -54302,8 +53371,8 @@
    "RIDGE1F": 8192
   },
   "lines": [
-   "[S2-TOUCH] 触れる部品（ビット 128）: 腰壁 178 区画 → CC_WAISTWALL_01 + 短い区画 CC_WAISTWALL_02 24 個・計 1168 個（長さの倍率 0.80〜1.21）｜ 胸壁 24 区画 → CC_PARAPET_01 48 個（1.05〜1.05）｜ 遮蔽 20 基 → CC_COVER_BOX_10B 28 個（長さ 0.93〜1.12・厚み 1.33〜1.33）",
-   "[S3-COVER] 遮蔽の混ぜ（ビット 16384）: 20 基 = CC_COVER_BOX_10B 8 基 12 個（長さ 0.93〜1.12・厚み 1.33）・CC_WALL_FLUSH_01 5 基 12 個（長さ 0.85〜0.94・厚み 1.15）・CC_WALL_FLUSH_03 7 基 25 個（長さ 0.99〜1.00・厚み 1.20） ｜ 引き伸ばしは幅の内",
+   "[S2-TOUCH] 触れる部品（ビット 128）: 腰壁 178 区画 → CC_WAISTWALL_01 + 短い区画 CC_WAISTWALL_02 24 個・計 1168 個（長さの倍率 0.80〜1.21）｜ 胸壁 24 区画 → CC_PARAPET_01 48 個（1.05〜1.05）｜ 遮蔽 4 基 → CC_COVER_BOX_10B 8 個（長さ 0.93〜0.93・厚み 1.33〜1.33）",
+   "[S3-COVER] 遮蔽の混ぜ（ビット 16384）: 4 基 = CC_COVER_BOX_10B 2 基 4 個（長さ 0.93〜0.93・厚み 1.33）・CC_WALL_FLUSH_01 2 基 6 個（長さ 0.94〜0.94・厚み 1.15） ｜ 引き伸ばしは幅の内",
    "[S2-STRUCT] 触れない構造（ビット 256）: ハローの橋脚 16 本 = 基部 CC_AQUEDUCT_PIER_02（5.0 × 4.9 × 10.5m）+ 軸 CC_AQUEDUCT_PIER_03（3.9 × 3.5 × 13.5m）= 一様の倍率（引き伸ばし 1.00）",
    "[S8-PED] 結晶の台の荒い岩（四角い台の箱の代わり）（xgear.LB のビット 32768・当たり無し）: 16 個 = 衛星の台 8・陰の結晶列の台 8 ｜ 資産 CC_RIMROCK_07 8・CC_RIMROCK_02 8 ｜ 長さ 7.0〜8.7 m（一様の倍率 7.9〜9.1・高さの倍率 7.9〜12.0）｜ 頂 z -2.75〜-1.75・底 z -10.6〜-10.5（決まり ≤ -10.5）｜ 頂の 0.4m 下で岩が覆う結晶の軸 94〜100%（15〜26 本）",
    "    [S8-PED-ROW] s8_ped 陰の結晶列の台 (-25.0, -121.8) CC_RIMROCK_02 長さ 8.0 m・倍率 9.1 / 高さ 9.1・頂 -1.75・底 -10.6・向き 121°・覆う 100%（25 本）",
@@ -54357,19 +53426,19 @@
    "[S4-MESA] 近い台地の新しい割り当て（pairs・xgear.CCKitAsset のビット 8388608・xgear.LB のビット 8192・当たり無し・影なし）: 20 か所 = CC_MESA_01 4・CC_MESA_02 4・CC_MESA_03 8・CC_MESA_04 4 ｜ 前の割り当て（s3_mesa）から替わった台地 4（M0 象限 0・M2 象限 0・M0 象限 2・M2 象限 2）｜ 一様の倍率 110〜410（設計の半径に対して × 0.92〜1.12）｜ 頂 = 設計の頂との差 -1.2〜+0.0m ｜ 隣（方位の順）で同じ資産 0（うち向きも同じ 0）・鏡映の対で同じ資産と向き 0 ｜ 雲海の上に出る高さ ÷ 資産の高さ 43〜98%（うち CC_MESA_02 = 43〜50% = 残りは雲海の下）",
    "[S4-CPIER] 道の橋脚（xgear.CCKitAsset のビット 16777216・当たり無し・xgear.LB に依らない）: 箱 163 → 資産 173 個 = M01 41・M02 36・N01 48・N02 48 ｜ 側面 箱 20 → 20 個（横切る長さ 12.7〜13.0m・長さの倍率 0.87〜1.00） / 門の道 箱 8 → 8 個（横切る長さ 5.7〜8.1m・長さの倍率 1.00〜1.00） / 中州の入口の橋 箱 4 → 4 個（横切る長さ 5.7〜8.1m・長さの倍率 1.00〜1.00） / 中央レーン 箱 10 → 20 個（横切る長さ 23.0〜23.0m・長さの倍率 0.83〜0.83） / 外環 箱 84 → 84 個（横切る長さ 5.7〜8.2m・長さの倍率 1.00〜1.00） / 中環 箱 37 → 37 個（横切る長さ 12.7〜13.0m・長さの倍率 0.87〜1.00） ｜ 隣どうし（道に沿った順）で同じ資産 3（うち両方とも円盤の円筒の内 = 見えない 3）｜ 置いた後の頂点: 底の浮き 最大 0.000m・頂の刺さり 最大 0.000m・床の縁の外へ出た端 0 ｜ 手続きのまま残す箱 6（tb_apron_pier_NE・tb_apron_pier_SE・tb_tower_foot_NE_-1・tb_tower_foot_NE_1・tb_tower_foot_SE_-1・tb_tower_foot_SE_1）",
    "[S2-ROCK] 結晶の母岩（ビット 2048・当たり無し）: 70 個（群れ 80 のうち 地面の無い種類・霧の中 44・走れる面の 2m 以内 8 は置かない）",
-   "[S2-RULER] s2_cover: 測った 20 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅",
+   "[S2-RULER] s2_cover: 測った 4 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅",
    "[S2-RULER] s2_parapet: 測った 24 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.2cm・p95 の最大 +2.6cm・平均の最大 2.0cm（決まり ±10cm・平均 ≤ 5cm）✅",
    "[S2-RULER] s2_waist: 測った 44 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.1cm・p95 の最大 +1.8cm・平均の最大 1.6cm（決まり ±10cm・平均 ≤ 5cm）✅",
-   "[S2-RULER] s3_cover: 測った 20 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅"
+   "[S2-RULER] s3_cover: 測った 4 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅"
   ],
   "counts": {
    "s2_waist": 1168,
    "s2_parapet": 48,
-   "s2_cover": 28,
+   "s2_cover": 8,
    "s2_halo": 32,
    "s2_rock": 70,
    "s2_drum": 8,
-   "s3_cover": 49,
+   "s3_cover": 10,
    "s3_mesa": 20,
    "s4_mesa": 20,
    "s4_cpier": 173,
