@@ -119,6 +119,15 @@ namespace XGearCCSound
 	void TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn);
 	void ResetRole();
 	void LogRole(const TCHAR* Why);
+	// ---- 🔴 tune5 旧の音の差し替え 1 回目（docs/78 §5z-28・Ric 2026-12-10・XGearCCSoundRep.cpp）----
+	int32 Rep1Mode();                  // xgear.CCSfxRep1（口 3 の時だけ・それ以外 = 0）: 0 前 / 1 新 / 2 無音（確かめ = 前も新も鳴らさない）
+	bool Rep1Silence(int32 i);         // 口 2 = 当て先の前の音を止める（止めた数を数える）
+	USoundWave* Rep1Swap(int32 i, float& OutGain, float& OutPitchPct, int32& OutKey);   // 口 1 = 名前の表の波を替える（被弾 = 撃った機体の役・可動橋の知らせ = 聞く人がコアの中か・無い = nullptr = 前の波）
+	bool RepHitTaken(const AXGearCCPawn* Me);   // HUD が被弾の音を鳴らす直前: 撃った機体の役（HitFrom.FromRole）を置く。返り = 鳴らすか（ディフェンダーの散弾は 1 発につき 1 回）
+	const TCHAR* RepKey(int32 Key);    // 表の行の短い名（ログ）
+	void TickRep(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn);   // 口の切り替え・資産を先に読む・19（相手がこちらのコアを制圧している）・試し（xgear.CCSfxRepTest）
+	void ResetRep();
+	void LogRep(const TCHAR* Why);
 	void NoteFrameCost(double Ms);     // 🔴 tune5（docs/78 §5z-28）: 手元のゲームスレッドの音の全部（HUD の TickSounds）の 1 フレームの ms = [CC-SOUND-COST]・csvprofile XGearSnd/GameMs
 	UXGearCCSfxSynth* Sink();          // 音の受け口（無い = nullptr）
 	float MasterGain();                // xgear.CCSfxGain
@@ -179,6 +188,8 @@ public:
 	UPROPERTY() TArray<TObjectPtr<USoundWave>> RoleSfx;            // 🔴 docs/78 §5z-26: ロール別の音（XGearCCSoundRole.cpp の表の並び・無い = nullptr = 前の音のまま）
 	UPROPERTY() TArray<TObjectPtr<UObject>> RoleFx;                // ドローンの向きの部品（鎖・振り・遅れ = 実行時に作った物を GC から守る）
 	bool bLoadedRole = false;
+	UPROPERTY() TArray<TObjectPtr<USoundWave>> RepSfx;             // 🔴 tune5 旧の音の差し替え 1 回目（XGearCCSoundRep.cpp の表の並び・28 本・無い = nullptr = 前の音のまま）
+	bool bLoadedRep = false;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

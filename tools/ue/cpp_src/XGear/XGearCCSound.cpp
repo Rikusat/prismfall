@@ -749,12 +749,14 @@ namespace
 		int32 El = -1;
 		int32 Ro = -1; float RoG = 1.f, RoP = 0.f, RoV = 0.f;   // 🔴 docs/78 §5z-26: ロール別の音 = 名前の表の波だけ替える（鳴らす所・位置・大事さは前のまま）
 		if (USoundWave* Wr = XGearCCSound::RoleSwap(i, RoG, RoP, RoV, Ro)) { Wv = Wr; }
-		if (Ro < 0 && XGearCCSound::ElevenOn()) { const int32 Ke = ElevenIdx(i); if (Ke >= 0) { LoadEleven(S); if (S->Eleven.IsValidIndex(Ke) && S->Eleven[Ke]) { Wv = S->Eleven[Ke].Get(); El = Ke; ++GElevenPlays[Ke]; } } }
+		int32 Rq = -1; float RqG = 1.f, RqP = 0.f;   // 🔴 tune5 旧の音の差し替え 1 回目（docs/78 §5z-28）: 名前の表の波だけ替える（鳴らす所・位置・大事さは前のまま）
+		if (Ro < 0) { if (USoundWave* Wq = XGearCCSound::Rep1Swap(i, RqG, RqP, Rq)) { Wv = Wq; } }
+		if (Ro < 0 && Rq < 0 && XGearCCSound::ElevenOn()) { const int32 Ke = ElevenIdx(i); if (Ke >= 0) { LoadEleven(S); if (S->Eleven.IsValidIndex(Ke) && S->Eleven[Ke]) { Wv = S->Eleven[Ke].Get(); El = Ke; ++GElevenPlays[Ke]; } } }
 		bool bCue = false;   // 🔴 docs/78 §5z-25: 決着の 1 打 → Ric の終了の音（鳴らす所・響きは同じ・波だけ替える・倍率 = 前の 1 打のいちばん大きい 0.3 秒の力）
 		if (i == int32(XGearCCSound::EId::MatchEnd) && El < 0 && GXGearCCMatchCue != 0) { if (USoundWave* We = CueEndWave(S)) { Wv = We; bCue = true; } }
-		const bool bUse3 = !bCue && Ro < 0 && Var3 >= 0;
-		const bool bUse2 = !bCue && Ro < 0 && !bUse3 && Var2 >= 0;
-		const float PitchPct = (Ro >= 0) ? RoP : ((El >= 0) ? GEleven[El].PitchPct : (bCue ? 0.f : (bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct)))), VolDb = (Ro >= 0) ? RoV : ((El >= 0 || bCue) ? 0.f : (bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb)));
+		const bool bUse3 = !bCue && Ro < 0 && Rq < 0 && Var3 >= 0;
+		const bool bUse2 = !bCue && Ro < 0 && Rq < 0 && !bUse3 && Var2 >= 0;
+		const float PitchPct = (Ro >= 0) ? RoP : ((Rq >= 0) ? RqP : ((El >= 0) ? GEleven[El].PitchPct : (bCue ? 0.f : (bUse3 ? T.Pitch3 : (bUse2 ? T.Pitch2 : T.PitchPct))))), VolDb = (Ro >= 0) ? RoV : ((Rq >= 0) ? 0.f : ((El >= 0 || bCue) ? 0.f : (bUse3 ? T.Vol3 : (bUse2 ? T.Vol2 : T.VolDb))));
 		const float Pitch = (1.f + GRng.FRandRange(-PitchPct, PitchPct) / 100.f) * FMath::Clamp(PitchMul, 0.25f, 4.f);
 		float Vj = FMath::Pow(10.f, GRng.FRandRange(-VolDb, 0.f) / 20.f);
 		if (Now - GLastPlay[i] < 0.04) { Vj *= 0.6f; }   // 40 ms 以内の重なり = 下げる（同じ音の連打で大きさが跳ねない）
@@ -763,7 +765,7 @@ namespace
 			Vj *= FMath::Pow(10.f, FMath::Min(0.f, GXGearCCSfxHitFastDb) / 20.f);   // 🔴 敵対役 2-3・2-4: 上限の速さの連打だけ（CRITERIA2 の速さには掛からない）
 			++GHitFast;
 		}
-		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain) * ((Ro >= 0) ? RoG : ((El >= 0) ? GEleven[El].Gain * FMath::Max(0.f, GXGearCCSfxElevenGain) : (bCue ? GCueEndGain : 1.f)));
+		const float Vol = FMath::Max(0.f, Gain) * XGearCCCfg::Volume(T.Cat) * Vj * PV(i, TEXT("vol"), 1.f) * FMath::Max(0.f, GXGearCCSfxGain) * ((Ro >= 0) ? RoG : ((Rq >= 0) ? RqG : ((El >= 0) ? GEleven[El].Gain * FMath::Max(0.f, GXGearCCSfxElevenGain) : (bCue ? GCueEndGain : 1.f))));
 		USoundConcurrency* C = S->Concs.IsValidIndex(i) ? S->Concs[i].Get() : nullptr;
 		if (El >= 0 && S->ConcEleven.IsValidIndex(El) && S->ConcEleven[El]) { C = S->ConcEleven[El].Get(); }
 		// 🔴 音の空間（xgear.CCSfxSpace）: 位置のある音 = その位置 / 位置の無い音 = 自機に付ける（カメラの前 = 画面の少し前から）/ 場の知らせ = 高台 / 耳元 = スコープ展開・環境の床・自機が居ない時（メニュー）
@@ -840,7 +842,7 @@ namespace
 		if (bUse3) { ++GCount3[i]; ++GVarPlays3[FMath::Clamp(Var3, 0, MaxVar - 1)]; }
 		else
 		{
-			if (bWant3 && Ro < 0) { ++GCountFall3; }   // 口 3 で第 3 段の資産が無い = 前の段へ落ちた
+			if (bWant3 && Ro < 0 && Rq < 0) { ++GCountFall3; }   // 口 3 で第 3 段の資産が無い = 前の段へ落ちた
 			if (bUse2) { ++GCount2[i]; ++GVarPlays[FMath::Clamp(Var2, 0, MaxVar - 1)]; }
 			else if (bWant2 && !bWant3) { ++GCountFall[i]; }   // 口 2 で第 2 段の資産が無い = 第 1 段へ落ちた
 		}
@@ -859,6 +861,7 @@ namespace
 		if (GXGearCCSoundLog != 0)
 		{
 			if (Ro >= 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE-EV] t=%.3f 替えた %s → %s 音量=%.3f ピッチ=%.3f"), Now, T.Name, *Wv->GetName(), Vol * Dg, Pitch); }   // 🔴 docs/78 §5z-26
+			if (Rq >= 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-REP-EV] t=%.3f 替えた %s → %s（%s）音量=%.3f ピッチ=%.3f"), Now, T.Name, *Wv->GetName(), XGearCCSound::RepKey(Rq), Vol * Dg, Pitch); }   // 🔴 tune5 旧の音の差し替え 1 回目
 			// 🔴 書式は「新」まで変えない（tools/audio/xgear_sfx_remix.py・xgear_sfx_match.py の正規表現が読む）。口 2 の時だけ、行の後ろに「段=（鳴らした資産の段）版=（0 = a）」を足す
 			if (XGearCCSound::IsStage2())
 			{
@@ -989,6 +992,7 @@ void XGearCCSound::SetSink(UXGearCCSfxSynth* S)
 	for (int32 i = 0; i < NSnd; ++i) { GLastPlay[i] = -99.0; GLastOwn[i] = -99.0; }
 	ResetWorld();
 	ResetRole();   // 🔴 docs/78 §5z-26
+	ResetRep();   // 🔴 tune5 旧の音の差し替え 1 回目（世界の時刻・19 の棒）
 }
 
 void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float StartSec, float PitchMul)
@@ -1015,6 +1019,7 @@ void XGearCCSound::Play(EId Id, float Gain, const FVector* At, FOld Old, float S
 	if (!S || !W) { ++GNoSink; return; }
 	if (GT[i].bLoop) { return; }   // ループは一発の口で鳴らさない（TickLoops が持つ）
 	if (RoleSilence(i)) { return; }   // 🔴 docs/78 §5z-26（Ric「既定の音は無音にしてから差し替える」）: 当て先の前の音 = 口 1（新）・2（無音）で止める
+	if (Rep1Silence(i)) { return; }   // 🔴 tune5 旧の音の差し替え 1 回目（docs/78 §5z-28・Ric「既定の音は無音にしてから差し替える」）: 口 2 = 当て先の前の音を止める
 	ParseP();
 	LoadAll(S);
 	if (IsStage2()) { LoadAll2(S); }
@@ -1543,6 +1548,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 		GDelayedQ.Reset();
 		GSndBurstN = 0;
 		TickRole(W, Me, Dt, false);   // 🔴 docs/78 §5z-26: 前の口 = ロールの音を消す
+		TickRep(W, Me, Dt, false);   // 🔴 tune5: 口と 19 の棒の記録だけ（鳴らさない）
 		return;
 	}
 	ParseP();
@@ -1551,7 +1557,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	if (IsStage3() || GXGearCCSoundAB == 6) { LoadAll3(S); }   // 🔴 第 3 段の資産 = 口 3・聴き比べ 6 の時に初めて読む
 	TickRec(W);
 	TickAB(W, S);
-	if (GXGearCCSoundAB != 0) { GSndBurstN = 0; TickRole(W, Me, Dt, false); return; }
+	if (GXGearCCSoundAB != 0) { GSndBurstN = 0; TickRole(W, Me, Dt, false); TickRep(W, Me, Dt, false); return; }
 	const double Now = W->GetTimeSeconds();
 	if (S->bDuckPushed && Now >= GDuckUntil && S->DuckMix) { UGameplayStatics::PopSoundMixModifier(W, S->DuckMix); S->bDuckPushed = false; if (GXGearCCSoundLog != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-EV] t=%.3f 下げを戻した（窓の終わり %.2f）"), Now, GDuckUntil); } }   // 大事な音の窓が終わった = 戻す（0.25 秒）
 	for (int32 k = 0; k < GDelayedQ.Num();)
@@ -1569,7 +1575,7 @@ void XGearCCSound::Tick(UWorld* W, AXGearCCPawn* Me, float Dt)
 	const bool bWorld = Me != nullptr && !XGearCCFlow::IsMenu();
 	if (bWorld) { FSndCostScope Cp(GSndCostPart[1]); TickWorld(W, Me, float(Now)); }
 	{ FSndCostScope Cp(GSndCostPart[2]); TickLoops(W, S, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); }
-	{ FSndCostScope Cp(GSndCostPart[3]); TickRole(W, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); }   // 🔴 docs/78 §5z-26: ロール別の音（新しい瞬間・ループ・ドームの膜・ドローンの向き）
+	{ FSndCostScope Cp(GSndCostPart[3]); TickRole(W, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); TickRep(W, Me, Dt, bWorld && (!GS || GS->Phase != EXGearCCPhase::Ended)); }   /* 🔴 tune5: 旧の音の差し替え 1 回目（重さの内訳 = ロールの部分に入る）*/   // 🔴 docs/78 §5z-26: ロール別の音（新しい瞬間・ループ・ドームの膜・ドローンの向き）
 	// 🔴 音の第 3 段: 環境の粒 = 結晶の鳴り（まばらな一発・2D・音の専用の乱数 = 試合の乱数に触れない・大きさ = 空の時刻の重み）
 	// 🔴 環境音の一新（docs/78 §5z-21）: 土台・コアの中・場所の音。前の環境の口 xgear.CCSfxAmb 0 = どちらも鳴らさない
 	{ FSndCostScope Cp(GSndCostPart[4]); XGearCCSoundAmb::Tick(W, S, Me, Dt, bWorld && IsNew() && GXGearCCSfxAmb != 0 && GXGearCCSoundAB == 0 && (!GS || GS->Phase != EXGearCCPhase::Ended), SkyT(W), XGearCCCfg::Volume(0) * FMath::Max(0.f, GXGearCCSfxGain)); }
@@ -2262,6 +2268,7 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 {
 	XGearCCSoundAmb::LogState(Why);
 	LogRole(Why);   // 🔴 docs/78 §5z-26
+	LogRep(Why);   // 🔴 tune5 旧の音の差し替え 1 回目
 	{
 		const UXGearCCSfxSynth* Sv = GSink.Get();
 		int32 Nv = 0; if (Sv) { for (int32 k = 0; k < Sv->Voice.Num(); ++k) { Nv += Sv->Voice[k] ? 1 : 0; } }

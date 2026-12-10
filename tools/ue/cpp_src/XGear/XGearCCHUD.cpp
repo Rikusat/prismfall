@@ -1290,7 +1290,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		HitPosV = Tg->GetActorLocation();
 		return &HitPosV;
 	};
-	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); }
+	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { if (XGearCCSound::RepHitTaken(Me)) { Play(EId::HitTaken); XGearCCFeel::Mark(TEXT("hurt"), TEXT("sound")); } SndHurtT = Now; }   // 🔴 tune5（docs/78 §5z-28 の 23）: 被弾の音 = 撃ってきた相手のロール（持ち主だけの HitFrom.FromRole）・ディフェンダーの散弾は 1 発につき 1 回
 	SndPrevHP = Me->HP;
 	if (XGearCCFeel::Bits(GetWorld()) != 0)
 	{

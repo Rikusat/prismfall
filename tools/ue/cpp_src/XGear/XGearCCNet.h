@@ -119,6 +119,7 @@ struct FXGearCCHitFrom
 	GENERATED_BODY()
 	UPROPERTY() FVector_NetQuantize Origin = FVector::ZeroVector;   // 向きの点（サーバーで当たった時の向きの 30 m 先 = 監査 段 6 c C-1）
 	UPROPERTY() uint8 Serial = 0;   // 当たるたびに進む（8 ビットで回る）
+	UPROPERTY() uint8 FromRole = 255;   // 🔴 tune5（docs/78 §5z-28 の 23）: 撃った機体の役（0〜4・255 = まだ無い）= 手元の被弾の音を撃ってきた相手のロールで替える（持ち主だけ・Serial と同じ枝で書く）
 };
 
 // 🔴 監査 段 6 B-1: リザルトの個人の表の 1 行（規則が試合の終わりに 1 回 GameState へ書く・分身は入れない）

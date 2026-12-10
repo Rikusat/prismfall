@@ -339,6 +339,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 		if (Dv.SizeSquared() < FMath::Square(200.f)) { Dv = From->GetActorLocation() - Tl; Dv.Z = 0.f; SrcKind = TEXT("源が 2 m 未満 = 撃った機体"); }
 		Target->HitFrom.Origin = (GXGearCCHitSrcOld != 0) ? S0 : (Tl + Dv.GetSafeNormal() * 3000.f);
 		Target->HitFrom.Serial += 1;
+		Target->HitFrom.FromRole = uint8(FMath::Clamp(From->RoleIdx, 0, 254));   // 🔴 tune5（docs/78 §5z-28 の 23）: 撃った機体の役（分身の弾 = 分身もジャマーの役・役は全員に見える = 敵に配らない値でない）
 		Target->HitFromT = Now();
 		if (Now() - HitLogT >= 1.f)
 		{
