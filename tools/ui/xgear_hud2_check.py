@@ -9,6 +9,7 @@
    板は味方の列（U85 の箱）の下に在り重なっていない事。右上（前の置き場の箱）に「後」の枚でガラスの板が無い事。
 ③ 口で前へ戻るか（同じランの A-B-A）: 前 1 ↔ 前 2 の自機の板の内の違う画素（小さい）と、前 1 ↔ 後（大きい）。
 ④ 丸と右クリックの枠: 役ごとの「後」のログの行（丸の値 = EN・押していたフレーム > 0）。
+⑤ 中央の下の撃破の札の印のはみ出し。⑥ 右クリックの枠の押し込み（縁の帯の画素・役 5 つ・押していない場面の陰性対照）。
 陰性対照 = ① と ② に、箱の外へ筋を足した写し。
 """
 import glob
@@ -114,6 +115,46 @@ def main():
     else:
         print("③ A-B-A の枚が無い（hm_p2_kill_d_before2.png）= 未測定")
         bad += 1
+    # ⑤ 中央の下の撃破の札（倒された側の印 = 部品の印）: 札のガラスの板の箱の 2 画素より外・16 画素の内に、前と後で違う画素が無い事（網の監査 h2）
+    pop = one(B, "GLASS", "glass", pick=lambda r: W * 0.35 < r[2] < W * 0.60 and H * 0.55 < r[3] < H * 0.80 and r[4] < W * 0.12)
+    if not pop:
+        print("⑤ 撃破の札: 箱が無い（この枚の時刻には札が消えていた）= 未測定")
+        bad += 1
+    else:
+        ring = inbox(a.shape, *pop[2:6], g=16) & ~inbox(a.shape, *pop[2:6], g=2)
+        n_out = int((dab[ring] > 24).sum())
+        n_in = int((dab[inbox(a.shape, *pop[2:6])] > 24).sum())
+        ok = n_out == 0 and n_in > 0
+        bad += 0 if ok else 1
+        print("⑤ 中央の下の撃破の札（x %.0f〜%.0f・y %.0f〜%.0f）: 板の 2 画素より外の違う画素 %d・板の内 %d（証人）→ %s" % (pop[2], pop[2] + pop[4], pop[3], pop[3] + pop[5], n_out, n_in, "✅" if ok else "🔴"))
+        d2 = dab.copy()
+        yy = int(pop[3] + pop[5] / 2)
+        d2[yy - 4:yy + 5, int(pop[2] + pop[4]) + 8] = 90
+        n_neg = int((d2[ring] > 24).sum())
+        print("   陰性対照（板の右の外 8 画素に縦 9 画素の筋）: %d → %s" % (n_neg, "✅ 名指しした" if n_neg >= 9 else "🔴 見落とした"))
+        bad += 0 if n_neg >= 9 else 1
+    # ⑥ 右クリックの枠の押し込み（見えの機能 = 画素で）: 4 枠目の箱（押していない時の箱 = 敵を倒した枚の 4 つ目の U51）の外の縁の帯（箱の内の外側 3 画素 = 枠の縁が在る所）で、
+    #    押し込み 切（a）と 入（b）の違う画素 > 0（縮んだ = 縁が内へ動いた）。役 5 つとも。箱の外は枠の「使える光」が一緒に縮むので数だけ出す（合否に入れない）
+    sk = sorted([r for r in R.get(B, []) if r[0] == "U51" and r[1] == "skill"], key=lambda r: r[2])
+    if len(sk) < 4:
+        print("⑥ 右クリックの枠の箱が無い（U51 の 4 つ目）= 未測定")
+        bad += 1
+    else:
+        s4 = sk[3]
+        band = inbox(a.shape, *s4[2:6]) & ~inbox(a.shape, s4[2] + 3, s4[3] + 3, s4[4] - 6, s4[5] - 6)
+        outer = inbox(a.shape, *s4[2:6], g=10) & ~inbox(a.shape, *s4[2:6], g=1)
+        res = []
+        for pa2 in sorted(glob.glob(os.path.join(d, "hm_p2_alt_*_a_before.png"))):
+            nm = os.path.basename(pa2)[len("hm_p2_alt_"):-len("_a_before.png")]
+            x0, x1 = load(pa2), load(pa2.replace("a_before", "b_after"))
+            dd = np.abs(x1 - x0).max(axis=2)
+            res.append((nm, int((dd[band] > 24).sum()), int((dd[outer] > 24).sum())))
+        # 陰性対照 = 押していない場面（敵を倒した枚の前と後 = 右クリックを押していない）では、縁の帯が動かない
+        n0 = int((dab[band] > 24).sum())
+        ok = len(res) == 5 and all(r[1] >= 20 for r in res) and n0 < 20
+        bad += 0 if ok else 1
+        print("⑥ 右クリックの枠の押し込み（4 枠目の箱 x %.0f〜%.0f の縁の帯 3 画素で、押し込み 切 ↔ 入 の違う画素）: %s ｜ 陰性対照（押していない場面の同じ帯）%d → %s" % (
+            s4[2], s4[2] + s4[4], "・".join("%s %d（箱の外 %d）" % r for r in res), n0, "✅" if ok else "🔴"))
     # ④ 丸と押し込み（ログ）
     logs = []
     for l in lines:
