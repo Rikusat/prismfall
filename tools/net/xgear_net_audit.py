@@ -260,6 +260,7 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T19(AXGearCCGameState* G) { G->KillFeed.Reset(); }\n"),   # 🔴 段 6 ③
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T20() { DOREPLIFETIME(AXGearCCGameState, Spotted); }\n"),   # 見えている敵を全員へ
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T21(AXGearCCPawn* P) { P->HitFrom.Serial = 0; }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T42(AXGearCCPawn* P) { P->DetSerial = 7; }\n"),   # 🔴 C-381（監査 f1 L-f6）: 同じ種の番号を手元のファイルが書く
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T22(AXGearCCPawn* P) { P->RoleIdx = 4; }\n"),   # 🔴 監査 段 6 b: ロールの書き手
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
             # 🔴 段 5（N-6・N-17）: bot の公平

@@ -126,8 +126,13 @@ void XGearCCFlow::TickMenuFps(UWorld* W)
 	}
 	else if (bGMenuFpsOn)
 	{
-		Cv->SetWithCurrentPriority(GMenuFpsPrev);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] fps の上限: 戻した %.0f（%s へ = 試合の中・導線の外は上限を付けない）→ 効いている t.MaxFPS %.0f"), GMenuFpsPrev, StageName(GStage), Cv->GetFloat());
+		// 🔴 網の監査 f1 L-f5: 上限の間に t.MaxFPS が変えられていたら（コンソールなど）、その値を潰さない
+		if (FMath::Abs(Cv->GetFloat() - GMenuFpsSet) < 0.01f)
+		{
+			Cv->SetWithCurrentPriority(GMenuFpsPrev);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] fps の上限: 戻した %.0f（%s へ = 試合の中・導線の外は上限を付けない）→ 効いている t.MaxFPS %.0f"), GMenuFpsPrev, StageName(GStage), Cv->GetFloat());
+		}
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] fps の上限: 外した（%s へ・上限の間に t.MaxFPS が %.0f へ変えられていた = 触らない）"), StageName(GStage), Cv->GetFloat()); }
 		bGMenuFpsOn = false; GMenuFpsSet = 0.f;
 	}
 }

@@ -188,6 +188,12 @@ void UXGearCCRules::Begin()
 		       Na, Nb, GS->MatchLengthSec, GS->TargetScore, GS->EndgameAtSec, *Prm(TEXT("players_per_team")), *Prm(TEXT("session_sec")), *Prm(TEXT("target_score")));
 	}
 	SetFrozenAll(true);
+	{
+		// 🔴 C-381（網の監査 f1 L-f3）: 番号を振った証人（番号=名前/名札/チーム/役）= 同じプロセスの 2 試合目でも同じ並びかを見る
+		FString Dl;
+		for (const FHome& Hd : Homes) { if (const AXGearCCPawn* Hp = Hd.P.Get()) { Dl += FString::Printf(TEXT(" %d=%s/%s/%s/%d"), Hp->DetSerial, *Hp->GetName(), *Hp->NameTag, Hp->Team == 0 ? TEXT("A") : TEXT("B"), int32(Hp->RoleIdx)); } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-DET] 試合の始めの番号（%d 機）:%s"), Homes.Num(), *Dl);
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
 	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),
 	       Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 1; }).Num(), SubXY.Num(),
@@ -770,6 +776,7 @@ void UXGearCCRules::AdoptLateJoiners()
 		P->SetDead(false);
 		ResetSkill(P, false);
 		if (P->Move) { P->Move->bFrozen = !InPlay(); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-DET] 後から入った機体の番号: %d=%s/%s"), P->DetSerial, *P->GetName(), *P->NameTag);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 後から入った機体を載せた %s（チーム %s・%s・HP %.0f）"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"),
 		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, P->MaxHP);
 	}

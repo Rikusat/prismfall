@@ -1208,7 +1208,7 @@ void UXGearCCRules::TickBarrages()
 			if (Tg.Num() > 0)
 			{
 				AXGearCCPawn* T = Tg[B.Fired % Tg.Num()];
-				int32& Cn = B.PerTarget.FindOrAdd(T->GetUniqueID());
+				int32& Cn = B.PerTarget.FindOrAdd((GXGearCCDetSerial != 0 && T->DetSerial != 0) ? uint32(T->DetSerial) : T->GetUniqueID());   // 🔴 C-381（監査 f1 L-f4）: 鍵も試合の番号（通し番号は GC の後で使い回される）
 				Base = T->GetActorLocation();
 				At = Base;
 				if (bV2)
