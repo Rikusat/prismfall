@@ -119,6 +119,8 @@ namespace
 	int32 GRqSwpMiss = 0, GRqDefSkip = 0, GRqHitNoRole = 0, GRqBridgeIn = 0, GRqBridgeOut = 0;
 	int32 GRqWarnN = 0, GRqWarnSkipOwner = 0, GRqWarnSkipMode = 0, GRqWarnMiss = 0, GRqWarnRuns = 0;
 	double GRqLoadMs = -1.0;
+	double GRqTickSumUs = 0.0, GRqTickMaxUs = 0.0;   // TickRep 自身の 1 フレームの時間（µs・資産を読んだフレームを除く）
+	int64 GRqTickN = 0;
 	TWeakObjectPtr<AXGearCCPawn> GRqMe;
 	// 19: 相手の制圧の棒（XGearCCRules.cpp の CoreProgress = 中立化 4 秒 + 制圧 6 秒の 1 本・10% = 1 秒）
 	int32 GRqCwPrevTeam = -2, GRqCwPrevOwner = -2;
@@ -424,6 +426,8 @@ const TCHAR* XGearCCSound::RepKey(int32 Key) { return (Key >= 0 && Key < NRq) ? 
 void XGearCCSound::TickRep(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 {
 	if (!W) { return; }
+	const uint64 RqC0 = FPlatformTime::Cycles64();
+	const bool bRqWasLoaded = XGearCCSound::Sink() && XGearCCSound::Sink()->bLoadedRep;
 	RqInitMap();
 	GRqMe = Me;
 	UXGearCCSfxSynth* S = XGearCCSound::Sink();
@@ -431,6 +435,11 @@ void XGearCCSound::TickRep(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 	if (S && XGearCCSound::IsStage3() && GRqMode != 0) { RqLoad(S); }   // 新・無音の口の間 = 最初のフレームで全部読む（鳴らす時に読まない）
 	RqTickTest(W, S, Me);
 	if (Me) { RqTickCapWarn(W, S, Me, bOn); }
+	if (bRqWasLoaded || !(S && S->bLoadedRep))   // 資産を読んだフレーム（世界の始め 1 回）は数えない
+	{
+		const double Us = FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - RqC0) * 1000.0;
+		GRqTickSumUs += Us; GRqTickMaxUs = FMath::Max(GRqTickMaxUs, Us); ++GRqTickN;
+	}
 	const double Now = W->GetTimeSeconds();
 	if (Now - GRqLogT >= 30.0) { GRqLogT = Now; LogRep(TEXT("30 秒")); }
 }
@@ -456,7 +465,7 @@ void XGearCCSound::LogRep(const TCHAR* Why)
 	for (int32 k = 0; k < NRq; ++k) { if (GRqSwpN[k] > 0) { Sw += FString::Printf(TEXT(" %s %d"), GRqT[k].Key, GRqSwpN[k]); NSw += GRqSwpN[k]; } }
 	FString Sl;
 	for (int32 i = 0; i < 256; ++i) { if (GRqSilN[i] > 0) { Sl += FString::Printf(TEXT(" %s %d"), XGearCCSound::Name(FRqEId(i)), GRqSilN[i]); NSil += GRqSilN[i]; } }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-REP] %s: 口 xgear.CCSfxRep1 %d（今 %d）｜ 替えた %d（%s）｜ 止めた %d（%s）｜ 資産が無くて前の音 %d ｜ 19 = 相手の制圧 %d 回・鳴らした %d・持ち主が替わった刻みで見送り %d・口で見送り %d・資産なし %d ｜ 被弾 = 役が分からない %d・ディフェンダーの同じ散弾で見送り %d ｜ 可動橋の知らせ = コアの中 %d・外 %d ｜ 資産を読んだ %.1f ms"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-REP] %s: 口 xgear.CCSfxRep1 %d（今 %d）｜ 替えた %d（%s）｜ 止めた %d（%s）｜ 資産が無くて前の音 %d ｜ 19 = 相手の制圧 %d 回・鳴らした %d・持ち主が替わった刻みで見送り %d・口で見送り %d・資産なし %d ｜ 被弾 = 役が分からない %d・ディフェンダーの同じ散弾で見送り %d ｜ 可動橋の知らせ = コアの中 %d・外 %d ｜ 資産を読んだ %.1f ms ｜ TickRep 平均 %.2f µs・最大 %.1f µs（%lld フレーム・読んだフレームを除く）"),
 	       Why, GXGearCCSfxRep1, Rep1Mode(), NSw, Sw.IsEmpty() ? TEXT(" —") : *Sw, NSil, Sl.IsEmpty() ? TEXT(" —") : *Sl, GRqSwpMiss,
-	       GRqWarnRuns, GRqWarnN, GRqWarnSkipOwner, GRqWarnSkipMode, GRqWarnMiss, GRqHitNoRole, GRqDefSkip, GRqBridgeIn, GRqBridgeOut, GRqLoadMs);
+	       GRqWarnRuns, GRqWarnN, GRqWarnSkipOwner, GRqWarnSkipMode, GRqWarnMiss, GRqHitNoRole, GRqDefSkip, GRqBridgeIn, GRqBridgeOut, GRqLoadMs, GRqTickN > 0 ? GRqTickSumUs / double(GRqTickN) : 0.0, GRqTickMaxUs, GRqTickN);
 }
