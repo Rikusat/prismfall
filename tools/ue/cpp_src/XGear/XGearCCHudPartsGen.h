@@ -81,4 +81,10 @@ namespace XGearCCHudPartsGen
 	inline constexpr float U89_DiscR = 0.7600f;
 	inline constexpr float U89_RingIn = 0.7500f;
 	inline constexpr float U89_RingOut = 0.9700f;
+	// 試合中の HUD の部品（hud_match・[色 0 = blue / 1 = red][役 0〜4 = assault・defender・support・operator・jammer]）= 絵の箱 x0, y0, x1, y1（テクスチャの画素）
+	inline constexpr int HudMatch_N = 22;
+	inline constexpr float HX_Box[2][5][4] = { { { 18.f, 24.f, 237.f, 215.f }, { 26.f, 30.f, 231.f, 216.f }, { 38.f, 42.f, 217.f, 205.f }, { 38.f, 24.f, 217.f, 220.f }, { 21.f, 26.f, 233.f, 215.f } }, { { 20.f, 24.f, 237.f, 217.f }, { 32.f, 36.f, 225.f, 209.f }, { 42.f, 44.f, 214.f, 199.f }, { 41.f, 25.f, 215.f, 216.f }, { 23.f, 26.f, 233.f, 218.f } } };
+	inline constexpr float HM_Box[2][5][4] = { { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } }, { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } } };
+	inline constexpr float HB_Box[2][4] = { { 4.f, 10.f, 253.f, 55.f }, { 4.f, 10.f, 253.f, 55.f } };   // 体力の棒の絵の箱（256 × 64 の中）
+	inline constexpr float HB_Core[2][4] = { { 10.f, 20.f, 246.f, 44.f }, { 10.f, 20.f, 246.f, 44.f } };   // 棒の芯（不透明の所）= 塗りの割合を切る箱
 }

@@ -1018,6 +1018,714 @@
      "sha": "01b92860fbbb4b2a"
     }
    ]
+  },
+  {
+   "id": "HX_blue_assault",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_blue_assault.png",
+   "src_sha": "db5a95ab5922ce03",
+   "src_px": [
+    219,
+    191
+   ],
+   "edge_alpha": 0.106,
+   "center_src": [
+    109.5,
+    104.5
+   ],
+   "center_err": [
+    -0.5,
+    0.5
+   ],
+   "box": [
+    18,
+    24,
+    237,
+    215
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_blue_assault",
+     "w": 256,
+     "h": 256,
+     "kb": 55,
+     "sha": "b05d53d4fab78eb1"
+    }
+   ]
+  },
+  {
+   "id": "HM_blue_assault",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_blue_assault.png",
+   "src_sha": "51f6c1effc2e5a59",
+   "src_px": [
+    201,
+    158
+   ],
+   "edge_alpha": 0.086,
+   "box": [
+    28,
+    49,
+    229,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_blue_assault",
+     "w": 256,
+     "h": 256,
+     "kb": 68,
+     "sha": "ce29c5b20d765d07"
+    }
+   ]
+  },
+  {
+   "id": "HX_blue_defender",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_blue_defender.png",
+   "src_sha": "2c70af3263761f49",
+   "src_px": [
+    205,
+    186
+   ],
+   "edge_alpha": 0.031,
+   "center_src": [
+    102.5,
+    98.5
+   ],
+   "center_err": [
+    0.5,
+    0.5
+   ],
+   "box": [
+    26,
+    30,
+    231,
+    216
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_blue_defender",
+     "w": 256,
+     "h": 256,
+     "kb": 67,
+     "sha": "47ac55eca7385c2a"
+    }
+   ]
+  },
+  {
+   "id": "HM_blue_defender",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_blue_defender.png",
+   "src_sha": "cb98a765e0242b8b",
+   "src_px": [
+    204,
+    158
+   ],
+   "edge_alpha": 0.094,
+   "box": [
+    26,
+    49,
+    230,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_blue_defender",
+     "w": 256,
+     "h": 256,
+     "kb": 70,
+     "sha": "968f4e96e0c5ca05"
+    }
+   ]
+  },
+  {
+   "id": "HX_blue_support",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_blue_support.png",
+   "src_sha": "66e9f043c10a94fb",
+   "src_px": [
+    179,
+    163
+   ],
+   "edge_alpha": 0.012,
+   "center_src": [
+    89.5,
+    86.5
+   ],
+   "center_err": [
+    -0.5,
+    0.5
+   ],
+   "box": [
+    38,
+    42,
+    217,
+    205
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_blue_support",
+     "w": 256,
+     "h": 256,
+     "kb": 44,
+     "sha": "89469ff9e65b8389"
+    }
+   ]
+  },
+  {
+   "id": "HM_blue_support",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_blue_support.png",
+   "src_sha": "73888dd73a9e8224",
+   "src_px": [
+    201,
+    157
+   ],
+   "edge_alpha": 0.075,
+   "box": [
+    28,
+    50,
+    229,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_blue_support",
+     "w": 256,
+     "h": 256,
+     "kb": 68,
+     "sha": "267a5755b95f1b65"
+    }
+   ]
+  },
+  {
+   "id": "HX_blue_operator",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_blue_operator.png",
+   "src_sha": "c17efeae4aebdfd2",
+   "src_px": [
+    179,
+    196
+   ],
+   "edge_alpha": 0.047,
+   "center_src": [
+    89.5,
+    104.5
+   ],
+   "center_err": [
+    -0.5,
+    0.5
+   ],
+   "box": [
+    38,
+    24,
+    217,
+    220
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_blue_operator",
+     "w": 256,
+     "h": 256,
+     "kb": 61,
+     "sha": "9a9f583228b1bcd5"
+    }
+   ]
+  },
+  {
+   "id": "HM_blue_operator",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_blue_operator.png",
+   "src_sha": "6f6c7c1ebdc6cae5",
+   "src_px": [
+    205,
+    158
+   ],
+   "edge_alpha": 0.086,
+   "box": [
+    26,
+    49,
+    231,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_blue_operator",
+     "w": 256,
+     "h": 256,
+     "kb": 71,
+     "sha": "343ee1c07d34c337"
+    }
+   ]
+  },
+  {
+   "id": "HX_blue_jammer",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_blue_jammer.png",
+   "src_sha": "2c3b1a2a55f96be5",
+   "src_px": [
+    212,
+    189
+   ],
+   "edge_alpha": 0.067,
+   "center_src": [
+    107.0,
+    101.5
+   ],
+   "center_err": [
+    0.0,
+    -0.5
+   ],
+   "box": [
+    21,
+    26,
+    233,
+    215
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_blue_jammer",
+     "w": 256,
+     "h": 256,
+     "kb": 38,
+     "sha": "b0a4e0689f598c80"
+    }
+   ]
+  },
+  {
+   "id": "HM_blue_jammer",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_blue_jammer.png",
+   "src_sha": "aacc969fa49c3a23",
+   "src_px": [
+    208,
+    158
+   ],
+   "edge_alpha": 0.102,
+   "box": [
+    24,
+    49,
+    232,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_blue_jammer",
+     "w": 256,
+     "h": 256,
+     "kb": 73,
+     "sha": "0308d6fb1f0b8d27"
+    }
+   ]
+  },
+  {
+   "id": "HB_blue",
+   "kind": "hud_b",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_hpbar_blue.png",
+   "src_sha": "495ce8b60b437bfc",
+   "src_px": [
+    258,
+    45
+   ],
+   "edge_alpha": 0.071,
+   "core_box": [
+    10,
+    20,
+    246,
+    44
+   ],
+   "box": [
+    4,
+    10,
+    253,
+    55
+   ],
+   "files": [
+    {
+     "name": "T_CC_HB_blue",
+     "w": 256,
+     "h": 64,
+     "kb": 16,
+     "sha": "ee781b52098a2be5"
+    }
+   ]
+  },
+  {
+   "id": "HX_red_assault",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_red_assault.png",
+   "src_sha": "b190b37722548c6e",
+   "src_px": [
+    217,
+    193
+   ],
+   "edge_alpha": 0.078,
+   "center_src": [
+    108.5,
+    103.5
+   ],
+   "center_err": [
+    0.5,
+    -0.5
+   ],
+   "box": [
+    20,
+    24,
+    237,
+    217
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_red_assault",
+     "w": 256,
+     "h": 256,
+     "kb": 66,
+     "sha": "233135d131476e01"
+    }
+   ]
+  },
+  {
+   "id": "HM_red_assault",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_red_assault.png",
+   "src_sha": "4d4cdc5a28e06ab2",
+   "src_px": [
+    201,
+    158
+   ],
+   "edge_alpha": 0.086,
+   "box": [
+    28,
+    49,
+    229,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_red_assault",
+     "w": 256,
+     "h": 256,
+     "kb": 67,
+     "sha": "15888415a049ad8c"
+    }
+   ]
+  },
+  {
+   "id": "HX_red_defender",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_red_defender.png",
+   "src_sha": "bcede44fc81f365f",
+   "src_px": [
+    193,
+    173
+   ],
+   "edge_alpha": 0.157,
+   "center_src": [
+    96.5,
+    91.5
+   ],
+   "center_err": [
+    0.5,
+    -0.5
+   ],
+   "box": [
+    32,
+    36,
+    225,
+    209
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_red_defender",
+     "w": 256,
+     "h": 256,
+     "kb": 80,
+     "sha": "52ad0191ee0d4929"
+    }
+   ]
+  },
+  {
+   "id": "HM_red_defender",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_red_defender.png",
+   "src_sha": "52c8743ec3bdad94",
+   "src_px": [
+    204,
+    158
+   ],
+   "edge_alpha": 0.094,
+   "box": [
+    26,
+    49,
+    230,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_red_defender",
+     "w": 256,
+     "h": 256,
+     "kb": 69,
+     "sha": "1da5f448a8a5db45"
+    }
+   ]
+  },
+  {
+   "id": "HX_red_support",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_red_support.png",
+   "src_sha": "93352ad27a59dbd7",
+   "src_px": [
+    172,
+    155
+   ],
+   "edge_alpha": 0.404,
+   "center_src": [
+    86.0,
+    83.5
+   ],
+   "center_err": [
+    0.0,
+    -0.5
+   ],
+   "box": [
+    42,
+    44,
+    214,
+    199
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_red_support",
+     "w": 256,
+     "h": 256,
+     "kb": 49,
+     "sha": "2d1c170e6d43b7de"
+    }
+   ]
+  },
+  {
+   "id": "HM_red_support",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_red_support.png",
+   "src_sha": "b73f0712c08dab46",
+   "src_px": [
+    201,
+    157
+   ],
+   "edge_alpha": 0.075,
+   "box": [
+    28,
+    50,
+    229,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_red_support",
+     "w": 256,
+     "h": 256,
+     "kb": 67,
+     "sha": "90588cdef289e549"
+    }
+   ]
+  },
+  {
+   "id": "HX_red_operator",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_red_operator.png",
+   "src_sha": "b91d673ce17e07a9",
+   "src_px": [
+    174,
+    191
+   ],
+   "edge_alpha": 0.498,
+   "center_src": [
+    87.0,
+    103.0
+   ],
+   "center_err": [
+    0.0,
+    0.0
+   ],
+   "box": [
+    41,
+    25,
+    215,
+    216
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_red_operator",
+     "w": 256,
+     "h": 256,
+     "kb": 71,
+     "sha": "190a94aa8915223b"
+    }
+   ]
+  },
+  {
+   "id": "HM_red_operator",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_red_operator.png",
+   "src_sha": "3ac68b8df9fe0c0c",
+   "src_px": [
+    205,
+    158
+   ],
+   "edge_alpha": 0.086,
+   "box": [
+    26,
+    49,
+    231,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_red_operator",
+     "w": 256,
+     "h": 256,
+     "kb": 70,
+     "sha": "957482ad2cfd2ad0"
+    }
+   ]
+  },
+  {
+   "id": "HX_red_jammer",
+   "kind": "hud_x",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_crosshair_red_jammer.png",
+   "src_sha": "616ffae201188646",
+   "src_px": [
+    210,
+    192
+   ],
+   "edge_alpha": 0.047,
+   "center_src": [
+    105.0,
+    102.5
+   ],
+   "center_err": [
+    0.0,
+    0.5
+   ],
+   "box": [
+    23,
+    26,
+    233,
+    218
+   ],
+   "files": [
+    {
+     "name": "T_CC_HX_red_jammer",
+     "w": 256,
+     "h": 256,
+     "kb": 39,
+     "sha": "587b94912c42ab83"
+    }
+   ]
+  },
+  {
+   "id": "HM_red_jammer",
+   "kind": "hud_m",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_red_jammer.png",
+   "src_sha": "1955c74dd68e77f7",
+   "src_px": [
+    208,
+    158
+   ],
+   "edge_alpha": 0.102,
+   "box": [
+    24,
+    49,
+    232,
+    207
+   ],
+   "files": [
+    {
+     "name": "T_CC_HM_red_jammer",
+     "w": 256,
+     "h": 256,
+     "kb": 72,
+     "sha": "148f717f1a844e34"
+    }
+   ]
+  },
+  {
+   "id": "HB_red",
+   "kind": "hud_b",
+   "pot": true,
+   "hver": "h2",
+   "src": "assets/ui/core_conquest/hud_match/XGEAR_HUD_enemymark_hpbar_red.png",
+   "src_sha": "b6ac674a8f430da9",
+   "src_px": [
+    258,
+    45
+   ],
+   "edge_alpha": 0.071,
+   "core_box": [
+    10,
+    20,
+    246,
+    44
+   ],
+   "box": [
+    4,
+    10,
+    253,
+    55
+   ],
+   "files": [
+    {
+     "name": "T_CC_HB_red",
+     "w": 256,
+     "h": 64,
+     "kb": 16,
+     "sha": "053fb850a472d31a"
+    }
+   ]
   }
  ],
  "missing": [],
