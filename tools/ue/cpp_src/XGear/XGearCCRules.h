@@ -199,6 +199,7 @@ private:
 	void MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec, bool bWithHP = false);   // 見ている側のチームの器に印（bWithHP = スキャン = HP を載せてよい）
 	TArray<TWeakObjectPtr<AXGearCCPawn>> DecoyList;
 	int32 DecoysMade = 0, DecoysPopped = 0, Silenced = 0;   // 証人（台本）
+	int32 DetDecoySerial = 0;   // 🔴 C-381: 分身に振る番号（試合の始めに 0 へ・作るたびに +1）
 	float CapBoostUntil[2] = { 0.f, 0.f };   // ゲートインパクトの後 = 味方の制圧の速さ × 2 の終わりの時刻
 	int32 DashHits = 0, ImpactHits = 0, Tailwinds = 0;   // 証人（台本）
 	void TickDrones(float Dt);

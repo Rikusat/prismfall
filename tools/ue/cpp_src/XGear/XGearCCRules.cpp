@@ -135,6 +135,7 @@ void UXGearCCRules::Begin()
 	if (!W || !GS) { return; }
 	bOn = true;
 	Homes.Reset();
+	DetDecoySerial = 0;   // 🔴 C-381: 分身の番号は試合ごとに数え直す
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
 		AXGearCCPawn* P = *It;
@@ -143,6 +144,7 @@ void UXGearCCRules::Begin()
 		H.XY = P->MapXY();
 		H.Yaw = P->MapYawDeg();
 		Homes.Add(H);
+		P->DetSerial = Homes.Num();   // 🔴 C-381: 機体の番号 = 並べた順（1〜）
 		P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		P->HP = P->MaxHP;
 		P->SetDead(false);
@@ -762,6 +764,7 @@ void UXGearCCRules::AdoptLateJoiners()
 		H.XY = P->MapXY();
 		H.Yaw = P->MapYawDeg();
 		Homes.Add(H);
+		P->DetSerial = Homes.Num();   // 🔴 C-381: 機体の番号 = 並べた順（1〜）
 		P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		P->HP = P->MaxHP;
 		P->SetDead(false);

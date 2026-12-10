@@ -895,6 +895,16 @@
    ]
   },
   {
+   "name": "同じ種の番号（DetSerial・DetDecoySerial = サーバーだけ・複製しない = C-381）",
+   "pattern": "(->|\\.|^|[^\\w>.])Det(Decoy)?Serial\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*[\\w.>()\\-]*Det(Decoy)?Serial",
+   "allow_files": [
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp",
+    "XGearCCPawn\\.h",
+    "XGearCCRules\\.h"
+   ]
+  },
+  {
    "name": "被弾の向き（HitFrom）",
    "pattern": "(->|\\.|^|[^\\w>.])HitFrom(\\.\\w+)?\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*[\\w.>()\\-]*HitFrom\\.",
    "allow_files": [

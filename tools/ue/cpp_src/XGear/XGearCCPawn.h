@@ -111,6 +111,7 @@ public:
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
 	// ---- 🔴 段 4 波 4: 影分身（サーバーだけの欄 = 🔴 複製しない。敵のクライアントには他機と同じ欄だけが届く）----
 	bool bIsDecoy = false;
+	int32 DetSerial = 0;              // 🔴 C-381（docs/78 §5z-29）: 試合の中で決まる番号（サーバーだけ・複製しない）= 機体 = 試合の始めに並べた順 1〜 / 分身 = 作った順 1001〜 / 0 = 振っていない。UE の通し番号の代わりに試合の計算で使う
 	float DecoyEndTime = 0.f;
 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
 	// 🔴 docs/78 §5z-15（ビット 16）: 分身の動きと自律の射撃（サーバーだけ・配らない）

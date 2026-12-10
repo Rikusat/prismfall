@@ -40,6 +40,17 @@ using namespace XGearCC;
 
 // 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる。HP は docs/78 §5i-3 から敵に届かない）
 static int32 GXGearCCDecoyTell = 0;
+// 🔴 C-381（docs/78 §5z-29・Ric 2026-12-10）: 試合の計算に UE のオブジェクトの通し番号を使わない（型を 1 つ足すだけで同じ種の試合がずれた）。
+//    1 = 試合の中で決まる番号 DetSerial（既定）/ 0 = 前の作り（GetUniqueID）= 前の基準（z_det_g〜q）と突き合わせる用
+static int32 GXGearCCDetSerial = 1;
+static FAutoConsoleVariableRef CVarXGearCCDetSerial(TEXT("xgear.CCDetSerial"), GXGearCCDetSerial,
+	TEXT("CC C-381: 試合の計算の番号。1 = 試合の中で決まる番号（既定・機体 = 並べた順・分身 = 作った順）/ 0 = 前の作り（UE のオブジェクトの通し番号 = 型の数でずれる）"));
+static uint32 XGearCCDetNum(const AXGearCCPawn* P) { return (GXGearCCDetSerial != 0) ? uint32(P->DetSerial) : P->GetUniqueID(); }
+static bool XGearCCDetLess(const AXGearCCPawn& A, const AXGearCCPawn& B)
+{
+	if (GXGearCCDetSerial != 0 && A.DetSerial != B.DetSerial) { return A.DetSerial < B.DetSerial; }
+	return A.GetUniqueID() < B.GetUniqueID();   // 同じ番号（振っていない機体）・口 0 = 通し番号の大小（一様にずれても順は同じ）
+}
 static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
 	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）/ 2 = パルスが分身を飛ばす（直す前の作り = 監査 波 4 B-1 (e) の陰性対照）。既定 0"), ECVF_Cheat);
 
@@ -584,6 +595,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->DecoySide = (SideM >= 0.f) ? 1.f : -1.f;
 	D->DecoyHeading = FRotator::NormalizeAxis(float(Of->GetActorRotation().Yaw) + D->DecoySide * (Tune::PatrolOffDeg + Tune::PatrolOffStepDeg * FMath::Max(FMath::Abs(SideM) - 3.f, 0.f)));   // 🔴 docs/78 §5z-17: 巡回の向き = 本体と別の向き（外へ開く）
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
+	D->DetSerial = 1000 + (++DetDecoySerial);   // 🔴 C-381: 分身の番号 = 作った順（1001〜）
 	DecoyList.Add(D);
 	++DecoysMade;
 	return D;
@@ -815,7 +827,7 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 	const FVector Vel = Tg->Move ? FVector(Tg->Move->Velocity) : FVector::ZeroVector;
 	const FVector Aim = EyeOf(Tg) + Vel * (Dist0 / FMath::Max(W.SpeedMps * 100.f, 1.f) * Tune::CloneLeadK);
 	FRotator Want = (Aim - From).Rotation();
-	const float Ph = Now() * 2.3f + float(D->GetUniqueID() % 97);
+	const float Ph = Now() * 2.3f + float(XGearCCDetNum(D) % 97);
 	Want.Yaw += Tune::CloneAimNoiseDeg * FMath::Sin(Ph);
 	Want.Pitch += 0.5f * Tune::CloneAimNoiseDeg * FMath::Sin(Ph * 1.37f);
 	D->DecoyAimYaw = FMath::FixedTurn(D->DecoyAimYaw, float(Want.Yaw), Tune::CloneAimDps * Dt);
@@ -1139,7 +1151,7 @@ void UXGearCCRules::BarrageTargets(const AXGearCCPawn* P, TArray<AXGearCCPawn*>&
 		AXGearCCPawn* C = D ? D->Target.Get() : nullptr;
 		if (D && int32(D->Team) == P->Team && C && !C->bDead && CanHarm(P, C) && !(C->IsCloaked() && !Out.Contains(C)))   /* 🔴 監査 1 帰結 2（推し）: 透明で印の無い敵は対象にしない = 予告で位置を出さない（印の付いた敵は上の枝でもう入っている）*/ { Out.AddUnique(C); }
 	}
-	Out.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetUniqueID() < B.GetUniqueID(); });
+	Out.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return XGearCCDetLess(A, B); });   // 🔴 C-381
 }
 
 void UXGearCCRules::StartBarrage(AXGearCCPawn* P)
@@ -1210,7 +1222,7 @@ void UXGearCCRules::TickBarrages()
 					if (Ph == 1 && bMoving) { At += Ld; How = TEXT("先回り"); ++TuneBarrageLead; }
 					else if (Ph >= 1)
 					{
-						const float An = FMath::DegreesToRadians(137.5f * float(B.Fired) + 53.f * float(T->GetUniqueID() % 7));
+						const float An = FMath::DegreesToRadians(137.5f * float(B.Fired) + 53.f * float(XGearCCDetNum(T) % 7));
 						const float Rr = (ScMin + (ScMax - ScMin) * FMath::Frac(0.618034f * float(B.Fired + 1))) * 100.f;
 						ScC = At + (bMoving ? Ld * 0.5f : FVector::ZeroVector); ScAn = An; ScR = Rr; bScat = true;
 						At = ScC + FVector(FMath::Cos(An) * Rr, FMath::Sin(An) * Rr, 0.f);
@@ -1505,7 +1517,7 @@ void UXGearCCRules::TickTeamHP()
 			E.HP = FMath::Clamp(FMath::CeilToInt(FMath::Max(It->HP, 0.f)), 0, 32767);
 			L.Add(E);
 		}
-		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return A.Who->GetUniqueID() < B.Who->GetUniqueID(); });   // 並びを毎回同じにする
+		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return XGearCCDetLess(*A.Who, *B.Who); });   // 🔴 C-381   // 並びを毎回同じにする
 		Ts->ServerSetHP(L, GXGearCCMarkHP, Now());
 	}
 	// 当てた敵の HP の送り残し（同じ相手へ続けて当てている間 = 0.1 秒ごとに最後の値）
@@ -1876,7 +1888,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		{
 			TArray<AXGearCCPawn*> Np;
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->IsPlayerControlled() && !It->bDead && It->Move && It->MaxHP > 0.f && !It->IsActorBeingDestroyed()) { Np.Add(*It); } }
-			Np.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetUniqueID() < B.GetUniqueID(); });
+			Np.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return XGearCCDetLess(A, B); });   // 🔴 C-381
 			const int32 Cyc = FMath::FloorToInt(GS->Elapsed() / 3.f);
 			if (Cyc != TestPushCyc)
 			{
