@@ -1,6 +1,7 @@
 // XGearCCFlow — CORE CONQUEST の試合の導線。設計 = XGearCCFlow.h の頭。
 #include "XGearCCFlow.h"
 #include "HAL/IConsoleManager.h"
+#include "Engine/World.h"
 
 // 🔴 Ric 2026-11-24（指示 7・9）: 入口 = CC のタイトル（1 = 既定）/ 0 = 前の入口（PRISMFALL のタイトル → モード選択 → 盤面 → ロール選択）
 static int32 GXGearCCFront = 1;
@@ -91,4 +92,42 @@ bool XGearCCFlow::TakeRigClick(FVector2D& Out)
 	GRigClick = false;
 	Out = GRigClickAt;
 	return true;
+}
+
+// ════ 🔴 docs/78 §5z-29 段 2（Ric 2026-12-10）: 試合の外の画面にだけ fps の上限 ════
+//   タイトルなどは世界を描かず約 660 fps で回りっぱなしだった（GPU と CPU の 1 コアを使い切る）。試合の中（Live）・導線の外（確認部屋・リグ）は上限を付けない。
+static int32 GXGearCCMenuFps = 60;
+static FAutoConsoleVariableRef CVarXGearCCMenuFps(TEXT("xgear.CCMenuFps"), GXGearCCMenuFps,
+	TEXT("CC docs/78 §5z-29: 試合の外の画面（タイトル・試合の用意・設定・ロール選択・リザルト）の fps の上限。既定 60・0 = 付けない（前の作り = 上限なし）。試合の中は変えない"));
+namespace
+{
+	bool bGMenuFpsOn = false;      // いま上限を付けている
+	float GMenuFpsPrev = 0.f;      // 付ける前の t.MaxFPS（試合へ入る時に戻す値）
+	float GMenuFpsSet = 0.f;       // 付けた値
+}
+void XGearCCFlow::TickMenuFps(UWorld* W)
+{
+	if (!W || W->GetNetMode() == NM_DedicatedServer) { return; }   // 描かないサーバーでは触らない
+	IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+	if (!Cv) { return; }
+	const bool bWant = GXGearCCMenuFps > 0 && IsMenu();
+	if (bWant)
+	{
+		if (!bGMenuFpsOn) { GMenuFpsPrev = Cv->GetFloat(); }
+		// 前から低い上限が入っていれば、それより上げない
+		const float Want = (GMenuFpsPrev > 0.f) ? FMath::Min(GMenuFpsPrev, float(GXGearCCMenuFps)) : float(GXGearCCMenuFps);
+		if (!bGMenuFpsOn || FMath::Abs(GMenuFpsSet - Want) > 0.01f)
+		{
+			Cv->SetWithCurrentPriority(Want);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] fps の上限: 付けた %.0f（試合の外 = %s・口 xgear.CCMenuFps %d・前の t.MaxFPS %.0f）→ 効いている t.MaxFPS %.0f"),
+			       Want, StageName(GStage), GXGearCCMenuFps, GMenuFpsPrev, Cv->GetFloat());
+			bGMenuFpsOn = true; GMenuFpsSet = Want;
+		}
+	}
+	else if (bGMenuFpsOn)
+	{
+		Cv->SetWithCurrentPriority(GMenuFpsPrev);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] fps の上限: 戻した %.0f（%s へ = 試合の中・導線の外は上限を付けない）→ 効いている t.MaxFPS %.0f"), GMenuFpsPrev, StageName(GStage), Cv->GetFloat());
+		bGMenuFpsOn = false; GMenuFpsSet = 0.f;
+	}
 }

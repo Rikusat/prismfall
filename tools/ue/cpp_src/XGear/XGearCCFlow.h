@@ -24,6 +24,7 @@ namespace XGearCCFlow
 	int32 KeptRole();            // もう一度 = 同じロール（−1 = ロール選択から）。マップの読み直しをまたいで残る
 	void SetKeptRole(int32 R);
 	bool LeaveConfirm();         // 試合の途中で Esc =「タイトルへ戻る？」を出している
+	void TickMenuFps(class UWorld* W);   // 🔴 docs/78 §5z-29: 試合の外の画面だけ fps の上限（xgear.CCMenuFps・手元の HUD が毎フレーム呼ぶ）
 	void SetLeaveConfirm(bool b);
 	bool FlowSetMatch();         // 導線が xgear.CCMatch を立てた（導線の外の盤面へ着いたら戻す）
 	void SetFlowSetMatch(bool b);

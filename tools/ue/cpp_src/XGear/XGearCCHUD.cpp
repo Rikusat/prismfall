@@ -86,6 +86,7 @@ void AXGearCCHUD::DrawHUD()
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_HUD_DrawHUD);
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
+	XGearCCFlow::TickMenuFps(GetWorld());   // 🔴 docs/78 §5z-29 段 2: 試合の外の画面だけ fps の上限（手元だけ）
 	if (!GXGearCCHudSeq.IsEmpty())
 	{
 		static double SeqT0 = -1.0; static int32 SeqIdx = -1;

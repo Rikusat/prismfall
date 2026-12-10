@@ -218,6 +218,13 @@ def main():
         R.append((len(wo) >= 1 and len(wb) >= 1, "入口の画面の間は世界を描かない（止めた → ロール選択で戻した）", "止めた %d・戻した %d 回" % (len(wo), len(wb))))
         ms = [re.search(r"タイトルの間の重さ: frame_ms ([0-9.]+)（(\d+) フレームの平均）・game_ms ([0-9.]+)・render_ms ([0-9.]+)・gpu_ms ([0-9.]+) ｜ 世界の描画 (\S+)", l) for l in lines]
         ms = [m for m in ms if m]
+        # 🔴 docs/78 §5z-29 段 2: 試合の外の画面だけ fps の上限（付けたまま試合に入らない事 = 戻した時に効いている値が付ける前の値）
+        fon = [re.search(r"\[CC-FLOW\] fps の上限: 付けた (\d+)（試合の外 = \S+・口 xgear\.CCMenuFps (\d+)・前の t\.MaxFPS (\d+)）→ 効いている t\.MaxFPS (\d+)", l) for l in lines]
+        fon = [m for m in fon if m]
+        fof = [re.search(r"\[CC-FLOW\] fps の上限: 戻した (\d+)（.*）→ 効いている t\.MaxFPS (\d+)", l) for l in lines]
+        fof = [m for m in fof if m]
+        fok = bool(fon) and bool(fof) and all(m.group(1) == m.group(4) for m in fon) and all(m.group(1) == m.group(2) for m in fof) and all(m.group(1) == fon[0].group(3) for m in fof)
+        R.append((fok, "試合の外の画面だけ fps の上限（付けた → 試合へ入る時に前の値へ戻した）", ("付けた %d 回（%s）・戻した %d 回（効いている t.MaxFPS %s）" % (len(fon), fon[0].group(1), len(fof), fof[0].group(2))) if (fon and fof) else "行が無い（付けた %d・戻した %d）" % (len(fon), len(fof))))
         R.append((bool(ms), "タイトルの間の重さ（記録）", ("frame %s ms・game %s・render %s・gpu %s ms・世界の描画 %s" % (ms[0].group(1), ms[0].group(3), ms[0].group(4), ms[0].group(5), ms[0].group(6))) if ms else "未測定"))
         sv = [re.search(r"\[CC-FLOW\] 設定: 照準の感度 (\S+) → (\S+)", l) for l in lines]
         sv = [m for m in sv if m]
