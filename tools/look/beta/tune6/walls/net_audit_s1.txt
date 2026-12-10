@@ -1,0 +1,25 @@
+[NET-AUDIT] tools/ue/cpp_src/XGear ｜ CC のファイル 73・口 5・複製の変数 82
+  ✅ N-12      n12_registry_garbled         0（線 ≤ 0）台帳の文字の化け（読んだ後の 0x20 未満の字 = heredoc の逆斜線など）
+  ✅ N-2       n2_gm_reads                  0（線 ≤ 0）機体・HUD・運動が GameMode を読む所（クライアントには無い）
+  ✅ N-3       n3_move_reads_input          0（線 ≤ 0）運動の中で入力の機器・カメラを読む所
+  ✅ N-3       n3_move_reads_clock          0（線 ≤ 0）運動の中で手元の時刻を読む所
+  ✅ N-3       n3_move_random               0（線 ≤ 0）運動の中の乱数
+  ✅ N-3       n3_move_cvar_reads          63（線 ≤ 63）運動のファイルで cvar の変数に触る所（食い違うと壊れる = 表へ移す）
+  ✅ N-14      n14_move_local_branch        0（線 ≤ 0）運動を「自分の機体かどうか」で分ける枝
+  ✅ N-5       n5_ext_local_time            2（線 ≤ 2）動く盤面を手元の経過時間で進める所（サーバーの時刻の関数へ）
+  ✅ N-1       n1_random_any                0（線 ≤ 0）CC のコードの乱数（規則に使うならサーバーだけ・種を配る）
+  ✅ N-1       n10_color_in_rules           0（線 ≤ 0）規則・運動・bot のファイルがチームの色の決めを読む所（色は見えだけ = 0 であるべき）
+  ✅ N-8・N-12  n12_rpc_unregistered         0（線 ≤ 0）コードに在って台帳に無い口
+  ✅ N-12      n12_rpc_stale                0（線 ≤ 0）台帳に在ってコードに無い口
+  ✅ N-8       n8_server_rpc_no_checks      0（線 ≤ 0）サーバー向けの口で、台帳に「確かめ」が書かれていない物
+  ✅ N-12      n12_rep_unregistered         0（線 ≤ 0）コードに在って台帳に無い複製の変数
+  ✅ N-12      n12_rep_stale                0（線 ≤ 0）台帳に在ってコードに無い複製の変数
+  ✅ N-10・N-16 n10_team_only_leak           0（線 ≤ 0）敵に配らない名前が条件なしで複製されている
+  ✅ N-10・N-16 n10_team_only_actor          0（線 ≤ 0）味方だけに配るアクタの関係の守りが外れている
+  ✅ N-1       n1_server_only_writes        0（線 ≤ 0）サーバーだけが書く値を、許したファイルの外で書いている
+  ✅ N-17      n17_brain_knows_pawn         0（線 ≤ 0）bot の頭が機体・世界・規則のクラスに触る所・許可表に無いヘッダを読み込む所（写しだけを読む決まり）
+  ✅ N-3・N-17  n17_bot_clock_random         0（線 ≤ 0）bot のファイルで手元の時刻・種の無い乱数を読む所
+  ✅ N-17      n17_eye_foe_fields           0（線 ≤ 0）bot の目が、許可表に無い敵の欄を読む・印の外で敵を読む
+  ✅ N-17      n17_decoy_read_untagged      0（線 ≤ 0）bot のファイルで分身の真偽を、印（味方の分身を除く・計器）なしで読む
+  ✅ N-6       n6_bot_outside_server        0（線 ≤ 0）bot を回す役を作る・bot の入力を置く所が、規則の側と bot のファイルの外に在る
+[NET-AUDIT] ✅ 全部の行が線の内
