@@ -63,6 +63,8 @@ static float GXGearCCHudMarkK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCHudMarkK(TEXT("xgear.CCHudMarkK"), GXGearCCHudMarkK, TEXT("CC Ric 2026-12-10: 部品の敵の印の大きさの倍率（既定 1.0 = 絵の幅が画面の高さの 0.080〔40 m の内〕〜 0.050〔遠く〕）"));
 static float GXGearCCHudPartShadow = 0.80f;
 static FAutoConsoleVariableRef CVarXGearCCHudPartShadow(TEXT("xgear.CCHudPartShadow"), GXGearCCHudPartShadow, TEXT("CC Ric 2026-12-10: 部品の照準と敵の印の暗い下敷き（同じ絵を暗い一色で少し大きく先に描く = 明るい床の上で沈まない）の濃さ。既定 0.80・0 = 下敷きなし"));
+static int32 GXGearCCHudMarkLog = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudMarkLog(TEXT("xgear.CCHudMarkLog"), GXGearCCHudMarkLog, TEXT("CC 実験（はみ出しの測り）: 1 = 部品の敵の印の絵の箱と棒の絵の箱（画面の画素）を毎フレーム記録する"), ECVF_Cheat);
 static int32 GXGearCCHudMatchN[4] = { 0, 0, 0, 0 };   // 記録: 部品の照準を描いたフレーム・部品の敵の印・部品の体力の棒・前の線の形の敵の印
 static double GXGearCCHudMatchSec = 0.0;   // 記録（網の監査 h1 指摘 6）: 部品を Canvas へ渡す呼びに掛かった時間の和（ゲームスレッド・秒）
 // 色の番号（0 = 青の絵 / 1 = 赤の絵）
@@ -622,6 +624,16 @@ void AXGearCCHUD::DrawHUD()
 						const float Sd = MkS * MkPop;
 						XGearCCHudTexTileSh(Canvas, MkTex, float(Sp.X) - Sd * (Bx4[0] + Bx4[2]) * 0.5f / 256.f, ArtCy - Sd * (Bx4[1] + Bx4[3]) * 0.5f / 256.f, Sd, Sd, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, FMath::Max(1.5f, H / 540.f));
 						++GXGearCCHudMatchN[1];
+						if (GXGearCCHudMarkLog != 0)
+						{
+							const float TX = float(Sp.X) - Sd * (Bx4[0] + Bx4[2]) * 0.5f / 256.f, TY = ArtCy - Sd * (Bx4[1] + Bx4[3]) * 0.5f / 256.f;
+							const float* Hb = XGearCCHudPartsGen::HB_Box[MkCi];
+							const float* Hc = XGearCCHudPartsGen::HB_Core[MkCi];
+							const float BXm = float(Sp.X) - MkBarS * (Hc[0] + Hc[2]) * 0.5f / 256.f, BYm = MkBarTop - MkBarS * Hc[1] / 256.f;
+							UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の箱 t=%.3f 絵 %.1f %.1f %.1f %.1f 棒 %.1f %.1f %.1f %.1f 倍 %.2f 幅 %.1f 距離 %.1f"), GetWorld()->GetTimeSeconds(),
+								TX + Sd * Bx4[0] / 256.f, TY + Sd * Bx4[1] / 256.f, TX + Sd * Bx4[2] / 256.f, TY + Sd * Bx4[3] / 256.f,
+								BXm + MkBarS * Hb[0] / 256.f, BYm + MkBarS * Hb[1] / 256.f, BXm + MkBarS * Hb[2] / 256.f, BYm + MkBarS * Hb[3] / 256.f, MkPop, MkW, DistM);
+						}
 					}
 					else if (LookIsList())
 					{
