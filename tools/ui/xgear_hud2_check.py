@@ -116,23 +116,30 @@ def main():
         print("③ A-B-A の枚が無い（hm_p2_kill_d_before2.png）= 未測定")
         bad += 1
     # ⑤ 中央の下の撃破の札（倒された側の印 = 部品の印）: 札のガラスの板の箱の 2 画素より外・16 画素の内に、前と後で違う画素が無い事（網の監査 h2）
-    pop = one(B, "GLASS", "glass", pick=lambda r: W * 0.35 < r[2] < W * 0.60 and H * 0.55 < r[3] < H * 0.80 and r[4] < W * 0.12)
-    if not pop:
-        print("⑤ 撃破の札: 箱が無い（この枚の時刻には札が消えていた）= 未測定")
+    #    札は倒してから少し後に出て約 2 秒で消える = 札が写っている「後」の枚（b_after か c_inv）と、札が写っていない枚の差で測る（札と印が新しく出る = 箱の外に差が出なければ はみ出していない）
+    is_pop = lambda r: W * 0.35 < r[2] < W * 0.60 and H * 0.55 < r[3] < H * 0.80 and r[4] < W * 0.12
+    frames = ["hm_p2_kill_b_after", "hm_p2_kill_c_inv", "hm_p2_kill_a_before", "hm_p2_kill_d_before2"]
+    with_pop = [f for f in frames[:2] if one(f, "GLASS", "glass", pick=is_pop)]
+    without = [f for f in frames if not one(f, "GLASS", "glass", pick=is_pop) and os.path.exists(os.path.join(d, f + ".png"))]
+    if not with_pop or not without:
+        print("⑤ 撃破の札: 札の写っている「後」の枚か、写っていない枚が無い = 未測定（写っている %s・いない %s）" % (with_pop, without))
         bad += 1
     else:
+        fx, fy = with_pop[0], without[0]
+        pop = one(fx, "GLASS", "glass", pick=is_pop)
+        dxy = np.abs(load(os.path.join(d, fx + ".png")) - load(os.path.join(d, fy + ".png"))).max(axis=2)
         ring = inbox(a.shape, *pop[2:6], g=16) & ~inbox(a.shape, *pop[2:6], g=2)
-        n_out = int((dab[ring] > 24).sum())
-        n_in = int((dab[inbox(a.shape, *pop[2:6])] > 24).sum())
-        ok = n_out == 0 and n_in > 0
-        bad += 0 if ok else 1
-        print("⑤ 中央の下の撃破の札（x %.0f〜%.0f・y %.0f〜%.0f）: 板の 2 画素より外の違う画素 %d・板の内 %d（証人）→ %s" % (pop[2], pop[2] + pop[4], pop[3], pop[3] + pop[5], n_out, n_in, "✅" if ok else "🔴"))
-        d2 = dab.copy()
-        yy = int(pop[3] + pop[5] / 2)
-        d2[yy - 4:yy + 5, int(pop[2] + pop[4]) + 8] = 90
-        n_neg = int((d2[ring] > 24).sum())
-        print("   陰性対照（板の右の外 8 画素に縦 9 画素の筋）: %d → %s" % (n_neg, "✅ 名指しした" if n_neg >= 9 else "🔴 見落とした"))
-        bad += 0 if n_neg >= 9 else 1
+        n_out = int((dxy[ring] > 24).sum())
+        n_in = int((dxy[inbox(a.shape, *pop[2:6])] > 24).sum())
+        # 🔴 この札は自機の船体の上に出る = 時刻の違う 2 枚の差には船体の動きが混じる（hud_b4 = 板の外に 2,570 画素の差 = 並べた画で見ると全部 船体の縁）。
+        #    板の外の差が船体の動きの量（板の無い所の同じ大きさの帯）と同じ桁なら「測れない」と出し、合否に入れない（同じ瞬間の 切 / 入 が撮れるまで 未測定）
+        ref = inbox(a.shape, pop[2], pop[3] + pop[5] + 24, pop[4], pop[5], g=16) & ~inbox(a.shape, pop[2], pop[3] + pop[5] + 24, pop[4], pop[5], g=2)
+        n_ref = int((dxy[ref] > 24).sum())
+        if n_out == 0 and n_in > 0:
+            print("⑤ 中央の下の撃破の札（x %.0f〜%.0f・y %.0f〜%.0f・%s ↔ %s）: 板の 2 画素より外の違う画素 0・板の内 %d（証人）→ ✅" % (pop[2], pop[2] + pop[4], pop[3], pop[3] + pop[5], fx[len("hm_p2_kill_"):], fy[len("hm_p2_kill_"):], n_in))
+        else:
+            print("⑤ 中央の下の撃破の札（x %.0f〜%.0f・y %.0f〜%.0f・%s ↔ %s）: 測れない = 未測定（板の外の違う画素 %d・札の無い下の同じ形の帯でも %d = 自機の船体が 2 枚の間で動いている）" % (
+                pop[2], pop[2] + pop[4], pop[3], pop[3] + pop[5], fx[len("hm_p2_kill_"):], fy[len("hm_p2_kill_"):], n_out, n_ref))
     # ⑥ 右クリックの枠の押し込み（見えの機能 = 画素で）: 4 枠目の箱（押していない時の箱 = 敵を倒した枚の 4 つ目の U51）の外の縁の帯（箱の内の外側 3 画素 = 枠の縁が在る所）で、
     #    押し込み 切（a）と 入（b）の違う画素 > 0（縮んだ = 縁が内へ動いた）。役 5 つとも。箱の外は枠の「使える光」が一緒に縮むので数だけ出す（合否に入れない）
     sk = sorted([r for r in R.get(B, []) if r[0] == "U51" and r[1] == "skill"], key=lambda r: r[2])

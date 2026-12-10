@@ -27,8 +27,8 @@ def trio(t, name):
 
 
 # ① 敵を倒す（HP を 20 にして撃つ）→ キルログの行
-L += ["2.00 xgear.CCVfxDo foehp:20", "2.20 xgear.CCVfxDo fire:0:foe:1.0"]
-L += trio(4.2, "kill")
+L += ["2.00 xgear.CCVfxDo foehp:20", "2.20 xgear.CCVfxDo fire:0:foe:0.5"]
+L += trio(2.95, "kill")   # 倒した直後（中央の下の撃破の札は約 2 秒で消える = その間に前と後を撮る）
 # 口で前へ戻るか（同じランの A-B-A の 3 枚目）= もう一度 前（0）で撮って 1 へ戻す
 L += ["6.20 %s 0" % c for c in P2] + ["6.35 xgear.CCVfxDo png:hm_p2_kill_d_before2"] + ["6.80 %s 1" % c for c in P2]
 t = 7.5
