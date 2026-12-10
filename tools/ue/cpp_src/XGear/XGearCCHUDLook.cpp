@@ -497,6 +497,26 @@ const TCHAR* AXGearCCHUD::LookRoleGlyph(int32 R)
 // 🔴 Ric 2026-11-24（docs/94 §2.10 の後の判定）: 役の印 = 当面その役の右クリックの絵（icon_skill/new_ability/）。紋章（前の役の絵）は撤廃した。
 //    アサルト = U47（スコープ）・ディフェンダー = U48（バリア）・サポート = U49（追い風の道）・オペレーター = U46（飛行）・ジャマー = U50（透明）
 //    出す所 = 左上の味方の一覧・左下の自機の板と小札・機体の上の名札・撃破の列・倒された時の板・ロール選択の札（どれもこの 1 つの表を読む）
+// ════ 🔴 Ric 2026-12-10 20:05（追記 2）: 自分のパネルの印・キルログの印と置き場・丸 = 右クリックの残量・右クリックの押し込み ════
+static int32 GXGearCCHudSelfMark = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudSelfMark(TEXT("xgear.CCHudSelfMark"), GXGearCCHudSelfMark, TEXT("CC Ric 2026-12-10: 1 = 左下の自分のパネルのロールの印を部品の印（ひし形の枠 + 役の印）で描く（既定）/ 0 = 前の印"));
+static int32 GXGearCCHudFeedMark = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudFeedMark(TEXT("xgear.CCHudFeedMark"), GXGearCCHudFeedMark, TEXT("CC Ric 2026-12-10: 1 = キルログの倒した側・倒された側の印を部品の印で描く（既定）/ 0 = 前の印"));
+static int32 GXGearCCHudFeedLeft = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudFeedLeft(TEXT("xgear.CCHudFeedLeft"), GXGearCCHudFeedLeft, TEXT("CC Ric 2026-12-10: 1 = キルログを左の味方の列の下に出す（既定・右上を空ける）/ 0 = 右上（前）"));
+static int32 GXGearCCHudRingAlt = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudRingAlt(TEXT("xgear.CCHudRingAlt"), GXGearCCHudRingAlt, TEXT("CC Ric 2026-12-10: 1 = スキルの列の右の丸 = 右クリックの資源の残量 %（既定・奥の手の % は F の枠の真ん中へ）/ 0 = 丸 = 奥の手の進み（前）"));
+static int32 GXGearCCHudAltPress = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudAltPress(TEXT("xgear.CCHudAltPress"), GXGearCCHudAltPress, TEXT("CC Ric 2026-12-10: 1 = 右クリックを押している間、右クリックの枠が少し沈む（縮む + 暗く・既定）/ 0 = 前"));
+static int32 GXGearCCHudP2N[4] = { 0, 0, 0, 0 };   // 記録: 自分のパネルの印（部品）・キルログの印（部品）・キルログの行（左）・右クリックを押していたフレーム
+// 部品の印を、中心 (Cx, Cy)・絵の幅 Wd で描く（板 256 四方の中の絵の幅 ≒ 203・絵の真ん中 = 板の真ん中）。返り = 描けたか
+static bool XGearCCHudMarkAt(FName Part, float Cx, float Cy, float Wd, float Alpha = 1.f)
+{
+	if (Part.IsNone() || Wd <= 0.f) { return false; }
+	const float Sc = Wd * 256.f / 203.f;
+	LTex(Cx - Sc * 0.5f, Cy - Sc * 0.5f, Sc, Sc, *Part.ToString(), FLinearColor(1.f, 1.f, 1.f, Alpha));
+	return true;
+}
 const TCHAR* AXGearCCHUD::LookRoleMark(int32 R)
 {
 	static const TCHAR* M[5] = { TEXT("U47"), TEXT("U48"), TEXT("U49"), TEXT("U46"), TEXT("U50") };
@@ -1712,7 +1732,14 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const FString ArtA = FString::Printf(TEXT("U%d"), Ri == 3 ? 46 : (Ri == 0 ? 47 : (Ri == 1 ? 48 : (Ri == 2 ? (bT32h ? 27 : 49) : 50))));   // 🔴 docs/78 §5z-15: サポートの右クリック = リペアビームの絵 U27
 				const bool bArtA = HasPart(*ArtA);
 				const float SweepA = bOn ? FMath::Fmod(Rt, 1.2f) / 1.2f * 1.6f - 0.3f : -1.f;
-				LSkill(Xs, Ys, S, bArtA ? FName(*ArtA) : NAME_None, bReadyA ? 0.f : FMath::Clamp(1.f - EnNow / 100.f, 0.f, 1.f), bReadyA ? 1.f : 0.f, 0.f, bReadyA ? 0.f : 0.55f, SweepA, 0.f);
+				// 🔴 Ric 2026-12-10 20:05: 押している間 = 少し沈む（7% 縮む + 暗く）。押す = 100 ms で減速して沈む / 離す = 150 ms で戻る（docs/92 の動きの決まり = 小さな反応 80〜180 ms・等速にしない）
+				static float AltPressK = 0.f;
+				const bool bHeldA = GXGearCCHudAltPress != 0 && !Me->bDead && ((PlayerOwner && PlayerOwner->IsInputKeyDown(EKeys::RightMouseButton)) || ((Me->RigSkillMask & 8) != 0 && GetWorld()->GetTimeSeconds() < Me->RigSkillUntil));
+				AltPressK = FMath::Clamp(AltPressK + GetWorld()->GetDeltaSeconds() * (bHeldA ? 1.f / 0.10f : -1.f / 0.15f), 0.f, 1.f);
+				const float PeA = bHeldA ? 1.f - FMath::Square(1.f - AltPressK) : FMath::Square(AltPressK);
+				const float SpA = S * (1.f - 0.07f * PeA), OfA = (S - SpA) * 0.5f;
+				if (bHeldA) { ++GXGearCCHudP2N[3]; }
+				LSkill(Xs + OfA, Ys + OfA, SpA, bArtA ? FName(*ArtA) : NAME_None, bReadyA ? 0.f : FMath::Clamp(1.f - EnNow / 100.f, 0.f, 1.f), bReadyA ? 1.f : 0.f, 0.f, FMath::Max(bReadyA ? 0.f : 0.55f, 0.24f * PeA), SweepA, 0.f);
 				if (!bArtA) { AltGlyph(Ri, Xc, Ys + S * 0.5f, S * 0.27f, bOn ? FLinearColor(1.f, 0.95f, 0.75f) : (bReadyA ? FLinearColor(0.92f, 0.97f, 1.f) : FLinearColor(0.55f, 0.6f, 0.68f)), H / 450.f); }
 				if (LockS > 0.05f)
 				{
@@ -1737,7 +1764,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (Me->bDead) { Why = TEXT(""); }
 			else if (Me->StatusBits & 4) { Why = TEXT("封印"); WhyC = StatCol[2]; WhyIcon = 2; }
 			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; WhyIcon = 0; }
-			else if (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) { Why = TEXT("—"); WhyC = FLinearColor(0.62f, 0.66f, 0.74f); }   /* 🔴 docs/78 §5z-15: たまりは満・対象なし = 使えない */ else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || G5) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
+			else if (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) { Why = TEXT("—"); WhyC = FLinearColor(0.62f, 0.66f, 0.74f); }   /* 🔴 docs/78 §5z-15: たまりは満・対象なし = 使えない */ else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || (G5 && GXGearCCHudRingAlt == 0)) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
 			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
 			else
 			{
@@ -1803,8 +1830,11 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (G5 && !Me->bDead)
 	{
 		const float Cx5 = W * 0.570f, Cy5 = H * 0.895f, R5 = H * 0.040f;
-		const int32 Ult = FMath::Clamp(int32(Me->NetSkill.Ult), 0, 100);
-		const bool bUltOk = Ult >= 100;
+		// 🔴 Ric 2026-12-10 20:05: 丸 = 右クリックの資源の残量（EN・オペレーターは手元の飛行の EN = 右クリックの枠と同じ出どころ）。口 0 = 奥の手の進み（前）
+		const bool bRingAlt = GXGearCCHudRingAlt != 0;
+		const float EnRing = (Me->RoleIdx == 3 && Me->Move) ? Me->Move->FlyEN : float(Me->NetSkill.EN);
+		const int32 Ult = bRingAlt ? FMath::Clamp(FMath::RoundToInt(EnRing), 0, 100) : FMath::Clamp(int32(Me->NetSkill.Ult), 0, 100);
+		const bool bUltOk = !bRingAlt && Ult >= 100;
 		const bool bU89 = G6 && HasPart(TEXT("U89"));
 		float Ra = R5 * 0.84f;
 		if (bU89)
@@ -1830,6 +1860,20 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else { LArc(Cx5, Cy5, Ra, float(Ult) / 100.f, FLinearColor(0.45f, 0.85f, 1.f, 0.95f), 3.f); }
 		const float Sn5 = Sb * 1.20f;   // p272: 単位の % を付けた（最後の批評 =「70」に単位が無い）
 		LText(Canvas, F, Cx5, Cy5 - LTextH(Canvas, F, Sn5) * 0.50f, FString::Printf(TEXT("%d%%"), Ult), bUltOk ? FLinearColor(1.f, 0.88f, 0.45f) : FLinearColor::White, Sn5, 1);
+		{
+			// 記録（10 秒ごと・世界が替わると時刻が 0 へ戻る = 小さくなったら数え直す）
+			static double NextP2 = 0.0;
+			const double NowP2 = GetWorld()->GetTimeSeconds();
+			if (NowP2 < NextP2 - 11.0) { NextP2 = 0.0; }
+			if (NowP2 >= NextP2)
+			{
+				NextP2 = NowP2 + 10.0;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 追記 2 の HUD（口: 自分の印 %d・キルログの印 %d・キルログ左 %d・丸 = 右クリック %d・押し込み %d）: 役 %d・丸の値 %d%%（EN %d・奥の手 %d）｜ この 10 秒: 自分のパネルの印（部品）%d・キルログの印（部品）%d・キルログの行（左）%d・右クリックを押していたフレーム %d"),
+					GXGearCCHudSelfMark, GXGearCCHudFeedMark, GXGearCCHudFeedLeft, GXGearCCHudRingAlt, GXGearCCHudAltPress, int32(Me->RoleIdx), Ult, int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult),
+					GXGearCCHudP2N[0], GXGearCCHudP2N[1], GXGearCCHudP2N[2], GXGearCCHudP2N[3]);
+				GXGearCCHudP2N[0] = GXGearCCHudP2N[1] = GXGearCCHudP2N[2] = GXGearCCHudP2N[3] = 0;
+			}
+		}
 	}
 	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
 	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
@@ -2207,7 +2251,16 @@ int32 AXGearCCHUD::DrawGlassFeed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == Nm) { return int32(It->RoleIdx); } }
 		return -1;
 	};
-	const float Rh = H * (G5 ? 0.034f : 0.038f), Fw = W * (G5 ? 0.084f : 0.090f), Fx = W * 0.992f - Fw, Fy = H * (G5 ? 0.060f : 0.012f), Fh = Rh * float(Rows.Num()) + H * 0.010f;   // 見え 5 = お手本の右上の札の高さから
+	// 🔴 Ric 2026-12-10 20:05: 置き場 = 右上 → 左の味方の列の下（右上は後で入れる仕組みのために空ける）。味方の列（見え 5・6）= 0.067 H から 1 行 0.060 H・下の端 = 0.055 + 0.060 × 人数 → その 0.016 H 下から
+	const bool bFeedL = GXGearCCHudFeedLeft != 0 && G5;
+	int32 NAlF = 0;
+	if (bFeedL)
+	{
+		const AXGearCCTeamState* TsF = AXGearCCTeamState::Get(GetWorld(), Mine);
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !(TsF && TsF->Decoys.Contains(*It)) && It->MaxHP > 0.f) { ++NAlF; } }   // 味方の列と同じ数え方
+		GXGearCCHudP2N[2] += Rows.Num();
+	}
+	const float Rh = H * (G5 ? 0.034f : 0.038f), Fw = W * (G5 ? 0.084f : 0.090f), Fx = bFeedL ? W * 0.004f : W * 0.992f - Fw, Fy = bFeedL ? H * (0.071f + 0.060f * float(NAlF)) : H * (G5 ? 0.060f : 0.012f), Fh = Rh * float(Rows.Num()) + H * 0.010f;   // 見え 5 = お手本の右上の札の高さから
 	LGlass(Fx, Fy, Fw, Fh, H * 0.010f);
 	FInPlate IpFeed;   // 🔴 監査: 撃破の列の中身
 	const float Es = Rh * 0.82f;
@@ -2220,15 +2273,16 @@ int32 AXGearCCHUD::DrawGlassFeed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (K.Victim == Me->NameTag) { LTile(Canvas, Fx + H * 0.005f, Cy - Rh * 0.44f, Fw - H * 0.010f, Rh * 0.88f, FLinearColor(Hot.R, Hot.G, Hot.B, 0.22f)); }
 		const FLinearColor Kc = K.KillerTeam >= 0 ? XGearCCCfg::TeamColor(K.KillerTeam, Mine) : FLinearColor(0.85f, 0.87f, 0.92f, 1.f);
 		const FLinearColor Vc = XGearCCCfg::TeamColor(K.VictimTeam, Mine);
-		auto Emb = [&](float Cx, int32 Ro, const FLinearColor& C, float Br, float Al)
+		auto Emb = [&](float Cx, int32 Ro, const FLinearColor& C, float Br, float Al, int32 Tm)
 		{
+			if (GXGearCCHudFeedMark != 0 && XGearCCHudMarkAt(HudMarkPart(Tm, Mine, Ro), Cx, Cy, Es * 1.22f, Al)) { ++GXGearCCHudP2N[1]; return; }   // 🔴 Ric 2026-12-10: 部品の印（それぞれのチームの色）
 			if (Ro >= 0 && HasPart(RoleEmblem(Ro))) { LIcon(Cx, Cy, Es, RoleEmblem(Ro), C, 0.55f, Br, 0.f, false, Al, 0.5f); }
 			else { GlyphDiamond(Cx, Cy, Es * 0.35f, FLinearColor(C.R, C.G, C.B, Al), 2.f); }
 		};
-		Emb(Fx + Fw * 0.20f, RoleOf(K.Killer), Kc, 1.15f, 1.f);
+		Emb(Fx + Fw * 0.20f, RoleOf(K.Killer), Kc, 1.15f, 1.f, int32(K.KillerTeam));
 		if (HasPart(TEXT("U65"))) { LIcon(Fx + Fw * 0.50f, Cy, Es * 0.78f, TEXT("U65"), FLinearColor(1.f, 0.62f, 0.30f, 1.f), 0.90f, 1.f, 0.f, false, 1.f, 0.6f); }
 		else { LLine2(Fx + Fw * 0.46f, Cy - Es * 0.2f, Fx + Fw * 0.54f, Cy + Es * 0.2f, Amber, 2.f); LLine2(Fx + Fw * 0.54f, Cy - Es * 0.2f, Fx + Fw * 0.46f, Cy + Es * 0.2f, Amber, 2.f); }
-		Emb(Fx + Fw * 0.80f, RoleOf(K.Victim), Vc, 0.75f, 0.85f);
+		Emb(Fx + Fw * 0.80f, RoleOf(K.Victim), Vc, 0.75f, 0.85f, int32(K.VictimTeam));
 	}
 	return Rows.Num();
 }
@@ -2491,11 +2545,12 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		FInPlate IpWin;   // 🔴 監査: 窓と札の印 = 板の中（窓の中の印の群 = ビット 1024 にも入る）
 		const float Wx0 = Pxs + Pws * U86_Win[0], Wy0 = Pys + Phs * U86_Win[1], Wx1 = Pxs + Pws * U86_Win[2], Wy1 = Pys + Phs * U86_Win[3];
 		RectLog(TEXT("WIN86"), TEXT("win"), Wx0, Wy0, Wx1 - Wx0, Wy1 - Wy0);
-		if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, 1.2f); }
+		if (GXGearCCHudSelfMark != 0 && !PartHidden(1024) && XGearCCHudMarkAt(HudMarkPart(Mine, Mine, Ri), (Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.96f)) { ++GXGearCCHudP2N[0]; }   // 🔴 Ric 2026-12-10: 部品の印（自分のチームの色）
+		else if (HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { LIcon((Wx0 + Wx1) * 0.5f, (Wy0 + Wy1) * 0.5f, FMath::Min(Wx1 - Wx0, Wy1 - Wy0) * 0.94f, RoleEmblem(Ri), CM, 0.30f, 1.2f); }
 		// 左上の札 = 🔴 Ric が画で決める（xgear.CCHudTabMode: 0 = 役の印〔小さく・左寄せ〕= 既定 / 1 = 空 / 2 = HP の数）
 		const float Tx0 = Pxs + Pws * U86_Tab[0], Ty0 = Pys + Phs * U86_Tab[1], Tx1 = Pxs + Pws * U86_Tab[2], Ty1 = Pys + Phs * U86_Tab[3];
 		RectLog(TEXT("TAB86"), TEXT("win"), Tx0, Ty0, Tx1 - Tx0, Ty1 - Ty0);
-		if (GXGearCCHudTabMode == 0 && HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { const float Ts = (Ty1 - Ty0) * 0.96f; LIcon(Tx0 + Ts * 0.62f, (Ty0 + Ty1) * 0.5f, Ts, RoleEmblem(Ri), CM, 0.30f, 1.15f); }
+		if (GXGearCCHudTabMode == 0 && HasPart(RoleEmblem(Ri)) && !PartHidden(1024)) { const float Ts = (Ty1 - Ty0) * 0.96f; if (!(GXGearCCHudSelfMark != 0 && XGearCCHudMarkAt(HudMarkPart(Mine, Mine, Ri), Tx0 + Ts * 0.62f, (Ty0 + Ty1) * 0.5f, Ts * 1.15f))) { LIcon(Tx0 + Ts * 0.62f, (Ty0 + Ty1) * 0.5f, Ts, RoleEmblem(Ri), CM, 0.30f, 1.15f); } }
 		bHpInTab = GXGearCCHudTabMode == 2;
 		XrEnd = FMath::Min(XrEnd, Pxs + Pws * U86_Body[2] - W * 0.003f);
 	}
@@ -2504,12 +2559,12 @@ void AXGearCCHUD::DrawGlassSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 札（役）
 	// p270: 札 = 紋章の幅（b269 = お手本の幅 0.104 W に印 1 つで空に見えた = お手本の「アサルト」の字は消した分だけ縮める）
 	LGlass(W * 0.014f, H * 0.806f, W * 0.040f, H * 0.042f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.80f), 0.55f, true, FLinearColor(CM.R * 0.40f, CM.G * 0.40f, CM.B * 0.55f, 1.f));
-	if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.034f, H * 0.827f, H * 0.034f, RoleEmblem(Ri), CM, 0.30f, 1.15f, 0.f, false, 1.f, 0.5f); }
+	if (GXGearCCHudSelfMark != 0 && XGearCCHudMarkAt(HudMarkPart(Mine, Mine, Ri), W * 0.034f, H * 0.827f, H * 0.040f)) { } else if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.034f, H * 0.827f, H * 0.034f, RoleEmblem(Ri), CM, 0.30f, 1.15f, 0.f, false, 1.f, 0.5f); }
 	// 板
 	LGlass(W * 0.005f, H * 0.848f, W * 0.275f, H * 0.128f, H * 0.012f);
 	// 顔の窓
 	LGlass(W * 0.013f, H * 0.858f, W * 0.059f, H * 0.108f, H * 0.008f, FLinearColor(CM.R, CM.G, CM.B, 0.55f), 0.55f, false);
-	if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.0425f, H * 0.912f, H * 0.078f, RoleEmblem(Ri), CM, 0.30f, 1.2f, 0.f, false, 1.f, 0.5f); }
+	if (GXGearCCHudSelfMark != 0 && XGearCCHudMarkAt(HudMarkPart(Mine, Mine, Ri), W * 0.0425f, H * 0.912f, H * 0.090f)) { ++GXGearCCHudP2N[0]; } else if (HasPart(RoleEmblem(Ri))) { LIcon(W * 0.0425f, H * 0.912f, H * 0.078f, RoleEmblem(Ri), CM, 0.30f, 1.2f, 0.f, false, 1.f, 0.5f); }
 	}
 	// HP の数（右ぞろえ = お手本の「9,820 / 10,500」の所）
 	FInPlate IpSelf;   // 🔴 監査（Ric 2026-11-25 の 4）: 数・棒・印 = 自機の板の中（下の体力の少ない時の画面の縁の光だけは外 = FOutPlate）

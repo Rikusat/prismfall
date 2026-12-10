@@ -18,6 +18,7 @@ public:
 	virtual void DrawHUD() override;
 	static void RequestAreaLog(const FString& Tag);   // 🔴 β P2（§5v-2）: 次のフレームの UI の面積を名前つきで記録（撮る口が枚の名前で呼ぶ = GameMode から）
 	static const TCHAR* LookRoleMark(int32 R);        // 🔴 Ric 2026-11-24: 役の印の部品（= その役の右クリックの絵 U46〜U50・紋章は撤廃）
+	static FName HudMarkPart(int32 Team, int32 LocalTeam, int32 Role);   // 🔴 Ric 2026-12-10: 部品の印（ひし形の枠 + 役の印）の名前 HM_<色>_<役>。色 = xgear.CCHudTeamArt の決まり・無い / xgear.CCHudMatchParts 0 = NAME_None（呼ぶ側は前の印を描く）
 private:
 	void DrawFlowOverlay(class AXGearCCPawn* Me);   // 🔴 段 6: CORE CONQUEST の導線の画面（XGearCCFlow の段を読む）
 	// 🔴 段 6（docs/89 §7.2）: 中央上の知らせの行（2.5 秒ずつ順に）。配られた試合の状態の変わり目を手元で拾う

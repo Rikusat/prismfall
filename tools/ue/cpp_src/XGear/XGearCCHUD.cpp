@@ -111,6 +111,16 @@ static void XGearCCHudTexTileSh(UCanvas* C, UTexture2D* Tx, float X, float Y, fl
 	}
 	XGearCCHudTexTile(C, Tx, X, Y, Wd, Ht, U0, V0, U1, V1, Col);
 }
+// 🔴 Ric 2026-12-10 20:05（追記 2）: 部品の印の名前（自分のパネル・キルログ = XGearCCHUDLook.cpp が描く）。チームが分からない（−1）・部品が無い・口 0 = NAME_None
+FName AXGearCCHUD::HudMarkPart(int32 Team, int32 LocalTeam, int32 Role)
+{
+	if (GXGearCCHudMatchParts == 0 || Team < 0 || Role < 0) { return NAME_None; }
+	static const FName Nm[2][5] = {
+		{ FName(TEXT("HM_blue_assault")), FName(TEXT("HM_blue_defender")), FName(TEXT("HM_blue_support")), FName(TEXT("HM_blue_operator")), FName(TEXT("HM_blue_jammer")) },
+		{ FName(TEXT("HM_red_assault")), FName(TEXT("HM_red_defender")), FName(TEXT("HM_red_support")), FName(TEXT("HM_red_operator")), FName(TEXT("HM_red_jammer")) } };
+	const int32 C = XGearCCHudArtCol(Team, LocalTeam), R = FMath::Clamp(Role, 0, 4);
+	return XGearCCHudMatchTex(1, C, R) ? Nm[C][R] : NAME_None;
+}
 // 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
 bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
 {
