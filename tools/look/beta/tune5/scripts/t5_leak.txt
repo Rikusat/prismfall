@@ -1,0 +1,14 @@
+# 網の監査 c1（直してから）の再現と直しの確かめ: 自チーム赤で、得点の帯の群（xgear.CCHudPartHide のビット 1）を隠すと、鏡の旗が次の板へ漏れるか。枚 = hm_lk_<all | hide1 | hide0>
+0.50 xgear.CCSkyT 90
+0.60 xgear.CCFxSet 0
+1.20 xgear.CCTeamColor 2
+2.40 xgear.CCVfxDo png:hm_lk_all
+3.00 xgear.CCHudPartHide 1
+4.00 xgear.CCVfxDo png:hm_lk_hide1
+4.60 xgear.CCHudPartHide 0
+5.60 xgear.CCVfxDo png:hm_lk_hide0
+6.20 xgear.CCTeamColor 1
+7.20 xgear.CCVfxDo png:hm_lk_blue_all
+7.80 xgear.CCHudPartHide 1
+8.80 xgear.CCVfxDo png:hm_lk_blue_hide1
+9.40 xgear.CCHudPartHide 0

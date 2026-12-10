@@ -334,9 +334,19 @@ int32 AXGearCCGameMode::BlueCandIdx() const { return XGearCCCfg::BlueCandIdx(); 
 // ════ 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: どちらのチームが青かを決める（サーバーだけ・見えだけ・試合の中身は変えない）════
 static int32 GXGearCCTeamColor = 0;
 static FAutoConsoleVariableRef CVarXGearCCTeamColor(TEXT("xgear.CCTeamColor"), GXGearCCTeamColor,
-	TEXT("CC docs/100 §7.1: チームの色の決め方。0 = ランダム（既定・試合の始めに 1 回・半々）/ 1 = 自チーム青に固定 / 2 = 自チーム赤に固定（自チーム = サーバーの自機のチーム）。自動のランは 0 でも自チーム青（前と同じ色）。3 = 確かめ（口を 3 にした時に今すぐランダムを引く）"));
+	TEXT("CC docs/100 §7.1: チームの色の決め方。0 = ランダム（既定・試合の始めに 1 回・半々）/ 1 = 自チーム青に固定 / 2 = 自チーム赤に固定（自チーム = サーバーの自機のチーム）。道具のラン（-XGearNoSavedSettings か -XGearSettingsFile=）は 0 でも自チーム青（前と同じ色・-XGearColorRoll で引く）。3 = 今すぐランダムを引き直す（口を 3 にした時）"));
 static TWeakObjectPtr<UWorld> GXGearCCColorWorld;
 static int32 GXGearCCColorMatches = 0, GXGearCCColorLastMode = -99;
+// 🔴 試合の種から引かない・FMath の乱数も使わない = 実時間の時計の下のビット（同じ種の試合と盤面の数を変えない）。引く式はここ 1 つ（製品の枝と口 3 が同じ行を通る）
+static int32 XGearCCColorBit() { const uint64 Cy = FPlatformTime::Cycles64(); return int32(((Cy >> 5) ^ (Cy >> 13) ^ (Cy >> 23) ^ (Cy >> 37)) & 1ull); }
+// 道具が起こしたラン（-XGearNoSavedSettings か -XGearSettingsFile= = tools/xgear_ready.py・tools/net/xgear_net_run.py）は引かない = 自チーム青（ゲートと枚の基準を今と同じ色に）。
+//   Ric の起動と出荷の版はどちらの引数も無い = 引く。道具のランで製品の枝を通す口 = -XGearColorRoll
+static bool XGearCCColorNoRoll()
+{
+	FString P;
+	const bool bTool = FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) || FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P);
+	return bTool && !FParse::Param(FCommandLine::Get(), TEXT("XGearColorRoll"));
+}
 // bRoll = ランダムを引いてよい時（世界の始め・2 試合目からの試合の始め）。固定の口はいつでも当てる
 static void XGearCCDecideBlue(UWorld* W, int32 OwnTeam, bool bRoll, const TCHAR* Why)
 {
@@ -346,17 +356,11 @@ static void XGearCCDecideBlue(UWorld* W, int32 OwnTeam, bool bRoll, const TCHAR*
 	const TCHAR* How = TEXT("");
 	if (GXGearCCTeamColor == 1) { Want = OwnTeam; How = TEXT("自チーム青に固定"); }
 	else if (GXGearCCTeamColor == 2) { Want = 1 - OwnTeam; How = TEXT("自チーム赤に固定"); }
-	else if (GXGearCCTeamColor == 3) { const uint64 Cy3 = FPlatformTime::Cycles64(); Want = int32(((Cy3 >> 5) ^ (Cy3 >> 13) ^ (Cy3 >> 23) ^ (Cy3 >> 37)) & 1ull); How = TEXT("確かめの口 3 = 今すぐランダムを引いた（半々）"); }   // 網の監査 c1 N-13: ランダムの枝の証拠を取る口
+	else if (GXGearCCTeamColor == 3) { Want = XGearCCColorBit(); How = TEXT("口 3 = 今すぐランダムを引いた（半々）"); }   // 網の監査 c1 N-13・確認部屋で引き直す口
 	else if (bRoll)
 	{
-		if (XGearSettingsAutoRun()) { Want = OwnTeam; How = TEXT("自動のラン = 引かない = 自チーム青（前と同じ色）"); }
-		else
-		{
-			// 🔴 試合の種から引かない・FMath の乱数も使わない = 実時間の時計の下のビット（同じ種の試合と盤面の数を変えない）
-			const uint64 Cy = FPlatformTime::Cycles64();
-			Want = int32(((Cy >> 5) ^ (Cy >> 13) ^ (Cy >> 23) ^ (Cy >> 37)) & 1ull);
-			How = TEXT("ランダム（半々）");
-		}
+		if (XGearCCColorNoRoll()) { Want = OwnTeam; How = TEXT("道具のラン = 引かない = 自チーム青（前と同じ色）"); }
+		else { Want = XGearCCColorBit(); How = TEXT("ランダム（半々）"); }
 	}
 	if (Want < 0) { return; }
 	const bool bChg = int32(GS->BlueTeam) != Want;
