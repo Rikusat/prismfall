@@ -105,8 +105,8 @@ def audit(src, reg):
     n, w = count(F, list(F), r"FMath::(F?Rand|RandRange|VRand|SRand)")
     row("n1_random_any", "N-1", n, w, "CC のコードの乱数（規則に使うならサーバーだけ・種を配る）")
     # 🔴 docs/100 §7.1（網の監査 c1 軽い 2）: チームの色の決め（GameState::BlueTeam と手元の写し）は見えだけ = 規則・運動・bot のファイルが読んだら赤
-    n, w = count(F, ["XGearCCRules.cpp", "XGearCCSkills.cpp", "XGearCCCombat.cpp", "XGearCCMovement.cpp", "XGearCCBots.cpp", "XGearCCBotBrain.cpp", "XGearCCBotEye.cpp"],
-                 r"\bBlueTeam\b|\bTeamIsBlue\(|\bColorTeam\(|\bBoardSwapAB\(|\bBlueTeamNow\(|\bTeamColorAbs\(")
+    n, w = count(F, ["XGearCCRules.cpp", "XGearCCSkills.cpp", "XGearCCCombat.cpp", "XGearCCMovement.cpp", "XGearCCBots.cpp", "XGearCCBotBrain.cpp", "XGearCCBotEye.cpp", "XGearCCBotNav.cpp", "XGearCCTeamState.cpp"],
+                 r"\bBlueTeam\b|\bTeamIsBlue\(|\bColorTeam\(|\bBoardSwapAB\(|\bBlueTeamNow\(|\bTeamColorAbs\(|\bTeamColor\(")
     row("n10_color_in_rules", "N-1", n, w, "規則・運動・bot のファイルがチームの色の決めを読む所（色は見えだけ = 0 であるべき）")
 
     # ---- 口と複製の変数を列挙して台帳と突き合わせる（N-8・N-12）
