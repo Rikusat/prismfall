@@ -33,12 +33,18 @@ for r, nm in enumerate(ROLES):
           "%.2f xgear.CCVfxDo fire:%d:foe:0.5" % (t + 0.9, r)]            # 自機の役を替えて敵を撃つ
     L += trio(t + 1.9, "near_%d%s" % (r, nm))
     t += 4.0
-# 遠い敵（前 62 m）= 役はジャマー（最後の組のまま）とアサルトの 2 組
-for r, nm in ((4, "jammer"), (0, "assault")):
+# 遠い敵 = 前 45 m（ジャマー）と前 62 m（アサルト）
+for r, nm, dm in ((4, "jammer", 45), (0, "assault", 62)):
     L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t,
-          "%.2f xgear.CCVfxDo foe:62:0" % (t + 0.05),
+          "%.2f xgear.CCVfxDo foe:%d:0" % (t + 0.05, dm),
           "%.2f xgear.CCVfxDo foefire:%d:ally:0.05" % (t + 0.15, r),
           "%.2f xgear.CCVfxDo fire:%d:foe:0.8" % (t + 0.9, r)]
-    L += trio(t + 2.3, "far_%d%s" % (r, nm))
+    L += trio(t + 2.3, "far%d_%d%s" % (dm, r, nm))
     t += 4.5
+# 口で前へ戻るか（同じランの A-B-A）= 前（0）→ 後（1）→ 前（0）。近い敵・撃たない
+L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t, "%.2f xgear.CCVfxDo foe:14:-3" % (t + 0.05),
+      "%.2f xgear.CCHudMatchParts 0" % (t + 1.5), "%.2f xgear.CCVfxDo png:hm_aba_1_before" % (t + 1.65),
+      "%.2f xgear.CCHudMatchParts 1" % (t + 1.8), "%.2f xgear.CCVfxDo png:hm_aba_2_after" % (t + 1.95),
+      "%.2f xgear.CCHudMatchParts 0" % (t + 2.1), "%.2f xgear.CCVfxDo png:hm_aba_3_before" % (t + 2.25),
+      "%.2f xgear.CCHudMatchParts 1" % (t + 2.4)]
 print("\n".join(L))
