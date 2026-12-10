@@ -33,8 +33,8 @@ for r, nm in enumerate(ROLES):
           "%.2f xgear.CCVfxDo fire:%d:foe:0.5" % (t + 0.9, r)]            # 自機の役を替えて敵を撃つ
     L += trio(t + 1.9, "near_%d%s" % (r, nm))
     t += 4.0
-# 遠い敵 = 前 45 m・左 8 m（敵 = ジャマー）と前 62 m・右 10 m（敵 = ディフェンダー）。自機はアサルト（遠くまで届く）。コアの印（画面の真ん中の上）と重ならない所へ
-for r, nm, dm, rt in ((4, "jammer", 45, -8), (1, "defender", 62, 10)):
+# 遠い敵 = 前 45 m・左 4 m（敵 = ジャマー）と前 62 m・右 5 m（敵 = ディフェンダー）。自機はアサルト（遠くまで届く）。コアの印（画面の真ん中の上）と重ならない所へ
+for r, nm, dm, rt in ((4, "jammer", 45, -4), (1, "defender", 62, 5)):   # 🔴 左 8 m・右 10 m は別の段の上に載って見通しが切れた（前の印も出ない）= 同じ床の上へ
     L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t,
           "%.2f xgear.CCVfxDo foe:%d:%d" % (t + 0.05, dm, rt),
           "%.2f xgear.CCVfxDo foefire:%d:ally:0.05" % (t + 0.15, r),

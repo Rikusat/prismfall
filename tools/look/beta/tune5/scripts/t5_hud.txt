@@ -65,7 +65,7 @@
 22.65 xgear.CCVfxDo png:hm_near_4jammer_c_inv
 22.80 xgear.CCHudTeamArt 0
 24.00 xgear.CCVfxDo me:-57.36:-81.92:55
-24.05 xgear.CCVfxDo foe:45:-8
+24.05 xgear.CCVfxDo foe:45:-4
 24.15 xgear.CCVfxDo foefire:4:ally:0.05
 24.90 xgear.CCVfxDo fire:0:foe:0.9
 26.30 xgear.CCHudMatchParts 0
@@ -76,7 +76,7 @@
 27.05 xgear.CCVfxDo png:hm_far45_4jammer_c_inv
 27.20 xgear.CCHudTeamArt 0
 28.50 xgear.CCVfxDo me:-57.36:-81.92:55
-28.55 xgear.CCVfxDo foe:62:10
+28.55 xgear.CCVfxDo foe:62:5
 28.65 xgear.CCVfxDo foefire:1:ally:0.05
 29.40 xgear.CCVfxDo fire:0:foe:0.9
 30.80 xgear.CCHudMatchParts 0
