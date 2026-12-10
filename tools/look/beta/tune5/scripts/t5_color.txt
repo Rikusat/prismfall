@@ -7,6 +7,7 @@
 4.50 xgear.CCVfxDo me:-57.36:-81.92:55
 4.60 xgear.CCVfxDo foe:14:-3
 4.70 xgear.CCVfxDo ally:11:7
+4.90 xgear.CCVfxDo skill:alt:0:0.05
 5.20 xgear.CCVfxDo fire:0:foe:0.4
 6.00 xgear.CCTeamColor 1
 6.30 xgear.CCVfxDo fire:0:foe:0.3
