@@ -1395,7 +1395,7 @@ void AXGearCCBoardView::TickCoreRing()
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	// 強さ: 昼 → 夜で露出が上がる分を下げる（xgear.LBParam NeonGain × NeonGainDay / NeonGainNight）
-	const float Gain = XGearLookLB::P(TEXT("NeonGain"), 1.f) * FMath::Lerp(XGearLookLB::P(TEXT("NeonGainDay"), 1.f), XGearLookLB::P(TEXT("NeonGainNight"), 0.6f), RingNightK());
+	const float Gain = XGearLookLB::P(TEXT("NeonGain"), 1.f) * FMath::Lerp(XGearLookLB::P(TEXT("NeonGainDay"), 1.5f), XGearLookLB::P(TEXT("NeonGainNight"), 0.7f), RingNightK());
 	if (!FMath::IsNearlyEqual(Gain, RingGainLast, 1e-3f))
 	{
 		RingGainLast = Gain;
@@ -2119,7 +2119,12 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		else if (Cls.StartsWith(TEXT("NEON_")))
 		{
 			// 🔴 tune6 段 2: 電光の輪の殻 = 色（3 点）・混ぜ具合の場所・形の値を動的な材へ。強さ（NeonGain）は TickCoreRing が空の明るさで配る
-			if (UMaterialInterface* Base = Orig.Num() > 0 ? Orig[0].Get() : nullptr)
+			// 材 = 単独で作り直せる材（27_build_cc_dark.py）。無ければ 18 が焼いた材（輪の寸法を定数で持つ）のまま
+			UMaterialInterface* Baked = Orig.Num() > 0 ? Orig[0].Get() : nullptr;
+			UMaterialInterface* Shared = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/CC/Sky/M_CC_NeonRing.M_CC_NeonRing"));
+			static bool bNeonSharedSaid = false;
+			if (!Shared && !bNeonSharedSaid) { bNeonSharedSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-RING] 🔴 電光の輪の材 /Game/XGear/CC/Sky/M_CC_NeonRing が無い = 18 が焼いた材のまま（作る = bash tools/look/beta/tune6/scripts/dark_assets.sh）")); }
+			if (UMaterialInterface* Base = Shared ? Shared : Baked)
 			{
 				TObjectPtr<UMaterialInstanceDynamic>& MID = NeonMIDs.FindOrAdd(Cls);
 				if (!MID || MID->Parent != Base) { MID = UMaterialInstanceDynamic::Create(Base, this); RingGainLast = -1.f; }
@@ -2133,13 +2138,21 @@ void AXGearCCBoardView::ApplyKitMaterials()
 				MID->SetScalarParameterValue(TEXT("NeonSite"), RSite);
 				MID->SetScalarParameterValue(TEXT("NeonHold"), bRWob ? GXGearCCGlowHold : -1.f);
 				MID->SetScalarParameterValue(TEXT("NeonWobF"), (bRWob && RSite < -0.5f) ? 1.f / FMath::Clamp(XGearLookLB::P(TEXT("GlowWobbleSec"), XGearTuning::LB::CC::GlowWobbleSec), 0.33f, 30.f) : 0.f);   // 🔴 下限 0.33 秒 = 1 秒に 3 回まで
-				MID->SetVectorParameterValue(TEXT("NeonShape"), FLinearColor(XGearLookLB::P(TEXT("NeonCoreK"), 14.f), XGearLookLB::P(TEXT("NeonHaloK"), 2.6f), XGearLookLB::P(TEXT("NeonTailK"), 0.55f), 1.f));
-				MID->SetScalarParameterValue(TEXT("NeonHaloW"), XGearLookLB::P(TEXT("NeonHaloW"), 0.22f));
-				FLinearColor Dim;
-				if (Base->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("NeonDim")), Dim))
+				MID->SetVectorParameterValue(TEXT("NeonShape"), FLinearColor(XGearLookLB::P(TEXT("NeonCoreK"), 14.f), XGearLookLB::P(TEXT("NeonHaloK"), 3.2f), XGearLookLB::P(TEXT("NeonTailK"), 0.9f), 1.f));
+				MID->SetScalarParameterValue(TEXT("NeonHaloW"), XGearLookLB::P(TEXT("NeonHaloW"), 0.30f));
+				MID->SetScalarParameterValue(TEXT("NeonSheathK"), XGearLookLB::P(TEXT("NeonSheathK"), 9.f));     // 芯のすぐ外の濃い色の鞘（焼いた材には無い欄 = 効かないだけ）
+				MID->SetScalarParameterValue(TEXT("NeonSheathW"), XGearLookLB::P(TEXT("NeonSheathW"), 2.6f));
 				{
-					// 殻と芯の半径 = 材の既定（設計の値）。芯の太さの倍率・裾の指数だけ口で振れる
-					MID->SetVectorParameterValue(TEXT("NeonDim"), FLinearColor(Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.f), XGearLookLB::P(TEXT("NeonTailP"), Dim.B), 1.f));
+					// 輪の寸法 = 部品の見えの範囲から（殻 = 輪の軸のまわりの管: 縦の半分 = 殻の半径・横の半分 = 輪の半径 + 殻の半径）。芯の半径 = 焼いた材の既定（設計の値）× 倍率
+					const FBoxSphereBounds Bd = C->Bounds;
+					const float ShellCm = float(Bd.BoxExtent.Z), RingCm = float(Bd.BoxExtent.X) - ShellCm;
+					FLinearColor Dim(ShellCm * 0.01f, ShellCm * 0.01f * 0.085f, 2.2f, 1.f);
+					FLinearColor BakedDim;
+					if (Baked && Baked->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("NeonDim")), BakedDim)) { Dim.G = BakedDim.G; Dim.B = BakedDim.B; if (!Shared) { Dim.R = BakedDim.R; } }
+					MID->SetVectorParameterValue(TEXT("NeonDim"), FLinearColor(Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.5f), XGearLookLB::P(TEXT("NeonTailP"), Dim.B), 1.f));
+					MID->SetVectorParameterValue(TEXT("NeonRC"), FLinearColor(float(Bd.Origin.X), float(Bd.Origin.Y), float(Bd.Origin.Z), 1.f));
+					MID->SetScalarParameterValue(TEXT("NeonR"), RingCm);
+					if (!bLiveOnlyPass) { UE_LOG(LogTemp, Warning, TEXT("[CC-RING] 殻 %s: 材 %s ｜ 輪の中心 (%.1f, %.1f, %.1f) m・半径 %.1f m・殻 %.2f m・芯 %.3f m（部品の見えの範囲から）"), *Cls, *Base->GetName(), Bd.Origin.X * 0.01, Bd.Origin.Y * 0.01, Bd.Origin.Z * 0.01, RingCm * 0.01f, Dim.R, Dim.G * XGearLookLB::P(TEXT("NeonCoreW"), 1.5f)); }
 				}
 				Use = MID;
 				++NNeon;
