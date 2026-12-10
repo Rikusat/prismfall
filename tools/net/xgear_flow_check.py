@@ -224,7 +224,7 @@ def main():
         fof = [re.search(r"\[CC-FLOW\] fps の上限: 戻した (\d+)（.*）→ 効いている t\.MaxFPS (\d+)", l) for l in lines]
         fof = [m for m in fof if m]
         # 監査 f1 L-f6: 試合へ入った回数（ロール選択 → 試合）= 「試合 へ」戻した回数（1 回でも戻し損ねたら落ちる）
-        n_in = len([l for l in lines if "[CC-FLOW] ロール選択 → 試合" in l])
+        n_in = len([l for l in lines if "[CC-FLOW] ロール選択 → 試合（" in l])   # 監査 f1b L-b1: 括弧まで（「試合の用意」へ戻る行を拾わない）
         n_back = len([l for l in lines if re.search(r"\[CC-FLOW\] fps の上限: 戻した \d+（試合 へ", l)])
         fok = bool(fon) and bool(fof) and all(m.group(1) == m.group(4) for m in fon) and all(m.group(1) == m.group(2) for m in fof) and all(m.group(1) == fon[0].group(3) for m in fof) and n_in >= 1 and n_in == n_back
         R.append((fok, "試合の外の画面だけ fps の上限（付けた → 試合へ入る時に前の値へ戻した）", ("付けた %d 回（%s）・戻した %d 回（効いている t.MaxFPS %s）・試合へ入った %d 回 = 試合へ戻した %d 回" % (len(fon), fon[0].group(1), len(fof), fof[0].group(2), n_in, n_back)) if (fon and fof) else "行が無い（付けた %d・戻した %d）" % (len(fon), len(fof))))
