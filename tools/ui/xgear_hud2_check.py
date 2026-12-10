@@ -78,10 +78,9 @@ def main():
         bad += 0 if n_neg >= 9 else 1
     # ② キルログ
     gl_b = one(B, "GLASS", "glass", pick=lambda r: r[2] < W * 0.3 and r[3] < H * 0.6)
-    gl_a = one(A, "GLASS", "glass", pick=lambda r: r[2] > W * 0.6 and r[3] < H * 0.3)
     allies = [r for r in R.get(B, []) if r[0] == "U85" and r[1] == "five"]
-    if not gl_b or not gl_a:
-        print("② 🔴 キルログのガラスの板の箱が無い（後 = 左 %s・前 = 右上 %s）" % ("在る" if gl_b else "無い", "在る" if gl_a else "無い"))
+    if not gl_b:
+        print("② 🔴 キルログのガラスの板の箱が無い（後の枚の左）")
         bad += 1
     else:
         ring = inbox(a.shape, *gl_b[2:6], g=16) & ~inbox(a.shape, *gl_b[2:6], g=2)
@@ -89,11 +88,13 @@ def main():
         n_in = int((dab[inbox(a.shape, *gl_b[2:6])] > 24).sum())
         al_bot = max((r[3] + r[5]) for r in allies) if allies else 0.0
         right_gone = one(B, "GLASS", "glass", pick=lambda r: r[2] > W * 0.6 and r[3] < H * 0.3) is None
-        ok = n_out == 0 and n_in > 0 and gl_b[3] >= al_bot and right_gone
+        # 右上（前の置き場）: 前の枚には板が在り、後の枚には無い = その域の前と後の違う画素 > 0（箱の行は「後」の枚の物だけを使う = 「前」の枚の箱の行は 1 つ前の状態を写していた）
+        n_rt = int((dab[0:int(H * 0.30), int(W * 0.80):W] > 24).sum())
+        ok = n_out == 0 and n_in > 0 and gl_b[3] >= al_bot and right_gone and n_rt > 0
         bad += 0 if ok else 1
-        print("② キルログ: 後の板 = 左 x %.0f〜%.0f・y %.0f〜%.0f（味方の列の下の端 %.0f = %s）・板の 2 画素より外の違う画素 %d・板の内 %d（証人）・右上の板 %s（前の箱 x %.0f・y %.0f）→ %s" % (
+        print("② キルログ: 後の板 = 左 x %.0f〜%.0f・y %.0f〜%.0f（味方の列の下の端 %.0f = %s）・板の 2 画素より外の違う画素 %d・板の内 %d（証人）・右上 = 後の枚に板の箱 %s・前と後で違う画素 %d（前は右上に在った証人）→ %s" % (
             gl_b[2], gl_b[2] + gl_b[4], gl_b[3], gl_b[3] + gl_b[5], al_bot, "重ならない" if gl_b[3] >= al_bot else "🔴 重なる", n_out, n_in,
-            "無い" if right_gone else "🔴 在る", gl_a[2], gl_a[3], "✅" if ok else "🔴"))
+            "無い" if right_gone else "🔴 在る", n_rt, "✅" if ok else "🔴"))
         d2 = dab.copy()
         yy = int(gl_b[3] + gl_b[5] / 2)
         d2[yy - 4:yy + 5, int(gl_b[2] + gl_b[4]) + 8] = 90
