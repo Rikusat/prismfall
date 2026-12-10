@@ -33,18 +33,24 @@ for r, nm in enumerate(ROLES):
           "%.2f xgear.CCVfxDo fire:%d:foe:0.5" % (t + 0.9, r)]            # 自機の役を替えて敵を撃つ
     L += trio(t + 1.9, "near_%d%s" % (r, nm))
     t += 4.0
-# 遠い敵 = 前 45 m（ジャマー）と前 62 m（アサルト）
-for r, nm, dm in ((4, "jammer", 45), (0, "assault", 62)):
+# 遠い敵 = 前 45 m・左 8 m（敵 = ジャマー）と前 62 m・右 10 m（敵 = ディフェンダー）。自機はアサルト（遠くまで届く）。コアの印（画面の真ん中の上）と重ならない所へ
+for r, nm, dm, rt in ((4, "jammer", 45, -8), (1, "defender", 62, 10)):
     L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t,
-          "%.2f xgear.CCVfxDo foe:%d:0" % (t + 0.05, dm),
+          "%.2f xgear.CCVfxDo foe:%d:%d" % (t + 0.05, dm, rt),
           "%.2f xgear.CCVfxDo foefire:%d:ally:0.05" % (t + 0.15, r),
-          "%.2f xgear.CCVfxDo fire:%d:foe:0.8" % (t + 0.9, r)]
+          "%.2f xgear.CCVfxDo fire:0:foe:0.9" % (t + 0.9)]
     L += trio(t + 2.3, "far%d_%d%s" % (dm, r, nm))
     t += 4.5
-# 口で前へ戻るか（同じランの A-B-A）= 前（0）→ 後（1）→ 前（0）。近い敵・撃たない
-L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t, "%.2f xgear.CCVfxDo foe:14:-3" % (t + 0.05),
-      "%.2f xgear.CCHudMatchParts 0" % (t + 1.5), "%.2f xgear.CCVfxDo png:hm_aba_1_before" % (t + 1.65),
+# 照準の中心の確かめ用（狙いを上へ 28° = 自機の船体が照準の周りに入らない・敵は左へ外す・撃つのは役を替えるための 1 発だけ）
+L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t, "%.2f xgear.CCVfxDo foe:14:-14" % (t + 0.05), "%.2f xgear.CCVfxDo aimpitch:28" % (t + 0.1)]
+t += 0.5
+for r, nm in enumerate(ROLES):
+    L += ["%.2f xgear.CCVfxDo fire:%d:fwd:0.02" % (t, r)]
+    L += trio(t + 1.3, "cen_%d%s" % (r, nm))
+    t += 2.6
+# 口で前へ戻るか（同じランの A-B-A）= 前（0）→ 後（1）→ 前（0）。狙いは上のまま・撃たない
+L += ["%.2f xgear.CCHudMatchParts 0" % (t + 1.5), "%.2f xgear.CCVfxDo png:hm_aba_1_before" % (t + 1.65),
       "%.2f xgear.CCHudMatchParts 1" % (t + 1.8), "%.2f xgear.CCVfxDo png:hm_aba_2_after" % (t + 1.95),
       "%.2f xgear.CCHudMatchParts 0" % (t + 2.1), "%.2f xgear.CCVfxDo png:hm_aba_3_before" % (t + 2.25),
-      "%.2f xgear.CCHudMatchParts 1" % (t + 2.4)]
+      "%.2f xgear.CCHudMatchParts 1" % (t + 2.4), "%.2f xgear.CCVfxDo aimpitch:-3" % (t + 2.6)]
 print("\n".join(L))
