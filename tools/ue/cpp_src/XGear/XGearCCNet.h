@@ -112,14 +112,6 @@ struct FXGearCCKillRow
 	UPROPERTY() float Time = 0.f;   // サーバーの時刻
 };
 
-// 🔴 実験（C-381 の証拠・すぐ戻す）: 使わない USTRUCT を 1 つ足す = UE のオブジェクトの通し番号が全部ずれる
-USTRUCT()
-struct FXGearCCDetProbeX
-{
-	GENERATED_BODY()
-	UPROPERTY() int32 ProbeA = 0;
-};
-
 // 🔴 段 6 ③: 被弾の向き（持ち主だけ・機体の HitFrom）
 USTRUCT()
 struct FXGearCCHitFrom
