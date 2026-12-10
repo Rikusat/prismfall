@@ -46,8 +46,8 @@ L += ["%.2f xgear.CCVfxDo me:-57.36:-81.92:55" % t, "%.2f xgear.CCVfxDo foe:14:-
 t += 0.5
 for r, nm in enumerate(ROLES):
     L += ["%.2f xgear.CCVfxDo fire:%d:fwd:0.02" % (t, r)]
-    L += trio(t + 1.3, "cen_%d%s" % (r, nm))
-    t += 2.6
+    L += trio(t + 3.0, "cen_%d%s" % (r, nm))   # 🔴 撃ってから 3 秒待つ（ジャマーの遅い弾が 1.3 秒後も照準の近くに写り、はみ出しの測りに 8〜12 画素の偽の差を出した）
+    t += 4.3
 # 口で前へ戻るか（同じランの A-B-A）= 前（0）→ 後（1）→ 前（0）。狙いは上のまま・撃たない
 L += ["%.2f xgear.CCHudMatchParts 0" % (t + 1.5), "%.2f xgear.CCVfxDo png:hm_aba_1_before" % (t + 1.65),
       "%.2f xgear.CCHudMatchParts 1" % (t + 1.8), "%.2f xgear.CCVfxDo png:hm_aba_2_after" % (t + 1.95),
