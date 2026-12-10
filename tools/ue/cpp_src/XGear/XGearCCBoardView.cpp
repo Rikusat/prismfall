@@ -3476,7 +3476,7 @@ void AXGearCCBoardView::ApplyDark(float T)
 			if (KI->GetScalarParameterValue(FName(TEXT("LBSkyK")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("LBSkyK")), Sx * K(TEXT("LumK"))); }
 			if (KI->GetScalarParameterValue(FName(TEXT("LBCirrus")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), Sx * (1.f - D)); }
 			if (KI->GetScalarParameterValue(FName(TEXT("EmisK")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("EmisK")), Sx * K(TEXT("EmisK"))); }
-			if (KI->GetVectorParameterValue(FName(TEXT("GemPar2")), V)) { V.R *= K(TEXT("GemK")); KI->SetVectorParameterValue(FName(TEXT("GemPar2")), V); }
+			if (KI->GetVectorParameterValue(FName(TEXT("GemPar2")), V)) { V.R *= K(TEXT("GemK")); V.A *= K(TEXT("GemK")); KI->SetVectorParameterValue(FName(TEXT("GemPar2")), V); }   // R = 尺・A = 尺の下限
 			const float Ck = K(TEXT("CSeaK"));
 			if (KI->GetVectorParameterValue(FName(TEXT("CSeaLit")), V)) { KI->SetVectorParameterValue(FName(TEXT("CSeaLit")), FLinearColor(V.R * Ck, V.G * Ck, V.B * Ck, V.A)); }
 			if (KI->GetVectorParameterValue(FName(TEXT("CSeaShade")), V)) { KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), FLinearColor(V.R * Ck, V.G * Ck, V.B * Ck, V.A)); }
@@ -3488,10 +3488,11 @@ void AXGearCCBoardView::ApplyDark(float T)
 		const float CoreLK = K(TEXT("CoreLK"));
 		for (TActorIterator<APointLight> It(W); It; ++It)
 		{
-			const bool bCoreL = It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT"))), bLampL = It->Tags.Contains(FName(TEXT("CCK_LANTERN_LIGHT")));
+			const bool bCoreL = It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT"))), bLampL = It->Tags.Contains(FName(TEXT("CCK_LANTERN_LIGHT"))), bRootL = It->Tags.Contains(FName(TEXT("CCK_LB_ROOTLIGHT")));
 			ULightComponent* LC = It->GetLightComponent();
-			if (!LC || (!bCoreL && !bLampL)) { continue; }
+			if (!LC || (!bCoreL && !bLampL && !bRootL)) { continue; }
 			if (bCoreL) { LC->SetIntensity(LC->Intensity * CoreLK); continue; }
+			if (bRootL) { LC->SetIntensity(LC->Intensity * K(TEXT("RootLK"))); continue; }
 			LC->SetIntensity(LC->Intensity * LampF);
 			if (LampF <= 0.002f) { LC->SetVisibility(false); }
 			++NLamp;

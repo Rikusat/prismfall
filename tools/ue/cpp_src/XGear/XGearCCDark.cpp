@@ -85,6 +85,7 @@ float XGearCCDark::LevelVal(const TCHAR* Name)
 		{ TEXT("GradK"),  { 0.000f, 0.012f, 0.030f } },   // 空の層の色（夜の藍 → ほぼ黒）
 		{ TEXT("LumK"),   { 0.006f, 0.012f, 0.025f } },   // 大気の空の明るさ（見える空と、空の写しの両方）
 		{ TEXT("SunK"),   { 0.000f, 0.000f, 0.000f } },   // 鍵の光（月は無い）
+		{ TEXT("RootLK"), { 0.15f,  0.25f,  0.40f  } },   // 結晶の根の灯（コアの結晶を足元から照らす）
 		{ TEXT("CoreLK"), { 0.25f,  0.32f,  0.45f  } },   // コアの染める灯（暗闇の中は周りが暗い = 同じ強さだと床と機体が持ち主の色に染まり切る）
 	};
 	const int32 L = Level();
@@ -119,7 +120,7 @@ bool XGearCCDark::StrikeAt(float Tau, FStrike& Out, float& Env, int32& Pulse)
 		const float Dt = Tau - S.Tau0;
 		if (Dt < 0.f || Dt > 1.6f) { continue; }
 		// 方角: 8 つの向き + 揺れ（反対側にも同じ稲光 = どちらの拠点の側から見ても同じ）。入りの合図 = 東西（陣営の鏡映の軸の上）
-		S.AzDeg = S.bEntry ? 0.f : (float(int32(H01(uint32(K), 23u) * 8.f) % 8) * 45.f + (H01(uint32(K), 37u) * 2.f - 1.f) * 14.f);
+		S.AzDeg = S.bEntry ? 0.f : (float((K * 3) % 8) * 45.f + (H01(uint32(K), 37u) * 2.f - 1.f) * 14.f);   // 🔴 向きは 3 つ飛ばしで順に回す（混ぜた数で選ぶと最初の数回が同じ向きに偏った = 実走 match_dk_blue: 145°・134°・144°）
 		S.Strength = S.bEntry ? 1.f : (0.55f + 0.45f * H01(uint32(K), 41u));
 		S.Seed = H01(uint32(K), 53u) * 97.f;
 		S.Pulses = (S.bEntry || H01(uint32(K), 67u) > 0.45f) ? 2 : 1;
