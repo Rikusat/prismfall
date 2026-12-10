@@ -628,7 +628,7 @@ void AXGearCCBoardView::RefreshLooks()
 		It->ApplyTeamLook();
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[CC-COLOR] チーム色: 自分のチーム = %s (%.2f, %.2f, %.2f) / 相手 = 赤 (%.2f, %.2f, %.2f) / コアの灯 = %s")
+	       TEXT("[CC-COLOR] チーム色: 青で描くチーム = %s (%.2f, %.2f, %.2f) / もう一方 = 赤 (%.2f, %.2f, %.2f) / コアの灯 = %s")
 	       TEXT(" ｜ 灯の量: コア %.0fcd・拠点 %.0fcd・足元の灯 ×%.2f・前照灯 ×%.2f"),
 	       BlueCands[BlueCandIdx()].Name, BlueCands[BlueCandIdx()].C.R, BlueCands[BlueCandIdx()].C.G, BlueCands[BlueCandIdx()].C.B,
 	       Red.R, Red.G, Red.B,
@@ -1314,7 +1314,7 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SubGlow(const FVector& WorldPos) c
 	if (GXGearCCIsleState > 0)
 	{
 		// 確認部屋の見本: 1 両方青 / 2 両方赤 / 3 各中州をその側の色（設計の y < 0 = UE の Y > 0 = 南西 = 青）
-		const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && WorldPos.Y > 0.0);
+		const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && ((WorldPos.Y > 0.0) == (Local == 0)));   // 3 = 各中州をその側のチームの色（南西 = チーム A の側 = A が青なら青）= 網の監査 c1 軽い 6
 		G.State = bBlue ? 1 : 2;
 		G.A = G.B = GlowTeam(bBlue ? Local : 1 - Local);
 		return G;

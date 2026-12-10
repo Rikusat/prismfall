@@ -42,7 +42,7 @@ public:
 	EXGearCCCore CoreState = EXGearCCCore::Neutral;
 	float CaptureGauge = 0.f;         // 0..1（C-3）
 	int32 Score[2] = { 0, 0 };        // C-3
-	int32 PlayerTeam = 0;             // 自機のチーム（0 = A）。色は相対（自分のチーム = 青）
+	int32 PlayerTeam = 0;             // 自機のチーム（0 = A）。色 = 実際のチームの色（青のチームは GameState::BlueTeam・docs/100 §7.1）/ 口 xgear.CCTeamColorAbs 0 = 相対色（自分のチーム = 青）
 	FLinearColor TeamColor(int32 Team) const;
 	float GlowMul() const;            // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
 	float HeadMul() const;            // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）

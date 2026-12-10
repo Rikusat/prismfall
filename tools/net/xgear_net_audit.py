@@ -104,6 +104,10 @@ def audit(src, reg):
     row("n5_ext_local_time", "N-5", n, w, "動く盤面を手元の経過時間で進める所（サーバーの時刻の関数へ）")
     n, w = count(F, list(F), r"FMath::(F?Rand|RandRange|VRand|SRand)")
     row("n1_random_any", "N-1", n, w, "CC のコードの乱数（規則に使うならサーバーだけ・種を配る）")
+    # 🔴 docs/100 §7.1（網の監査 c1 軽い 2）: チームの色の決め（GameState::BlueTeam と手元の写し）は見えだけ = 規則・運動・bot のファイルが読んだら赤
+    n, w = count(F, ["XGearCCRules.cpp", "XGearCCSkills.cpp", "XGearCCCombat.cpp", "XGearCCMovement.cpp", "XGearCCBots.cpp", "XGearCCBotBrain.cpp", "XGearCCBotEye.cpp"],
+                 r"\bBlueTeam\b|\bTeamIsBlue\(|\bColorTeam\(|\bBoardSwapAB\(|\bBlueTeamNow\(|\bTeamColorAbs\(")
+    row("n10_color_in_rules", "N-1", n, w, "規則・運動・bot のファイルがチームの色の決めを読む所（色は見えだけ = 0 であるべき）")
 
     # ---- 口と複製の変数を列挙して台帳と突き合わせる（N-8・N-12）
     rpcs, reps = {}, {}
@@ -261,6 +265,7 @@ def selftest(reg):
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T20() { DOREPLIFETIME(AXGearCCGameState, Spotted); }\n"),   # 見えている敵を全員へ
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T21(AXGearCCPawn* P) { P->HitFrom.Serial = 0; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T42(AXGearCCPawn* P) { P->DetSerial = 7; }\n"),   # 🔴 C-381（監査 f1 L-f6）: 同じ種の番号を手元のファイルが書く
+            ("n10_color_in_rules", "XGearCCRules.cpp", "\nstatic bool _T43() { return XGearCCCfg::TeamIsBlue(0, 0); }\n"),   # 🔴 docs/100 §7.1: 規則が色の決めを読む
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T22(AXGearCCPawn* P) { P->RoleIdx = 4; }\n"),   # 🔴 監査 段 6 b: ロールの書き手
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
             # 🔴 段 5（N-6・N-17）: bot の公平

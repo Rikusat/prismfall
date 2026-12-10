@@ -56,7 +56,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudMatchParts(TEXT("xgear.CCHudMatchPa
 	TEXT("CC Ric 2026-12-10: 1 = 照準と敵の印を部品の絵で描く（既定・照準 = 自分のロールの形 / 敵の印 = 相手のロールの印 + 体力の棒）/ 0 = 前の線の形"));
 static int32 GXGearCCHudTeamArt = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudTeamArt(TEXT("xgear.CCHudTeamArt"), GXGearCCHudTeamArt,
-	TEXT("CC Ric 2026-12-10: 部品の色の決め方。0 = 画面の色の決まりに合わせる（既定・自分のチーム = 青の絵・相手 = 赤の絵 = 機体の光・括弧と同じ色）/ 1 = チームの番号で決める（A = 青の絵・B = 赤の絵）/ 2 = 確かめの口 = 絵だけ逆（自分 = 赤の絵・相手 = 青の絵）"), ECVF_Cheat);
+	TEXT("CC Ric 2026-12-10: 部品の色の決め方。0 = 画面の色の決まりに合わせる（既定・自分のチーム = 青の絵・相手 = 赤の絵 = 機体の光・括弧と同じ色）/ 1 = 相対色の絵（自分 = 青の絵・相手 = 赤の絵）/ 2 = 確かめの口 = 絵だけ逆（自分 = 赤の絵・相手 = 青の絵）"), ECVF_Cheat);
 static float GXGearCCHudXhairK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCHudXhairK(TEXT("xgear.CCHudXhairK"), GXGearCCHudXhairK, TEXT("CC Ric 2026-12-10: 部品の照準の大きさの倍率（既定 1.0 = 板の一辺が画面の高さの 0.105）"));
 static float GXGearCCHudMarkK = 1.f;
@@ -68,7 +68,7 @@ static double GXGearCCHudMatchSec = 0.0;   // 記録（網の監査 h1 指摘 6�
 // 色の番号（0 = 青の絵 / 1 = 赤の絵）
 static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam)
 {
-	if (GXGearCCHudTeamArt == 1) { return (Team == 0) ? 0 : 1; }   // チームの番号で決める（A = 青の絵・B = 赤の絵）
+	if (GXGearCCHudTeamArt == 1) { return (Team == LocalTeam) ? 0 : 1; }   // 相対色の絵（自分 = 青の絵・相手 = 赤の絵）= 網の監査 c1 軽い 6: 前の「A = 青の絵」の決め打ちをやめた
 	const int32 Rel = XGearCCCfg::TeamIsBlue(Team, LocalTeam) ? 0 : 1;   // 🔴 docs/100 §7.1: 画面の色の決まり（既定 = 実際のチームの色 = 青のチームなら青の絵 / 相対色の口 = 自分のチーム = 青）
 	return (GXGearCCHudTeamArt == 2) ? (1 - Rel) : Rel;          // 2 = 絵だけ逆（確かめの口 = 自分が赤チームの時の絵）
 }

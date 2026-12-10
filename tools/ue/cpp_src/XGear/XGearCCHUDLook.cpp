@@ -281,11 +281,11 @@ namespace
 	bool GLMirrorNext = false;   // 🔴 docs/100 §7.1: 次の LPart を左右の鏡で描く（得点の帯 U81 = 左が青・右が赤の絵 → 自チームが赤の時は左 = 赤）
 	void LPart(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, const float Box[4], float Alpha = 1.f, float Bright = 1.f, float InK = -1.f, float Grow = 1.f)
 	{
+		const bool bMir = GLMirrorNext; GLMirrorNext = false;   // 🔴 網の監査 c1（直してから）: 旗は頭で読んで消す（板を隠した時に次の板へ漏れた）
 		if (!GL || Wd <= 0.f || Hd <= 0.f || PartHidden(Bit)) { return; }
 		RectLog(Id, TEXT("img"), X, Y, Wd, Hd);
 		if (Grow != 1.f) { X -= Wd * (Grow - 1.f) * 0.5f; Y -= Hd * (Grow - 1.f) * 0.5f; Wd *= Grow; Hd *= Grow; }   // 監査の陰性対照だけ（記録の箱より大きく描く）
 		const float Sx = Wd / FMath::Max(0.001f, Box[2] - Box[0]), Sy = Hd / FMath::Max(0.001f, Box[3] - Box[1]);
-		const bool bMir = GLMirrorNext; GLMirrorNext = false;
 		FXGearCCHudPlate P; P.Pos = FVector2f(X - (bMir ? (1.f - Box[2]) : Box[0]) * Sx, Y - Box[1] * Sy); P.Size = FVector2f(Sx, Sy); P.Style = 7; P.Axis = -1; P.Tex = FName(Id); P.bMirrorX = bMir;
 		P.P0 = InK >= 0.f ? InK : GlassIn(); P.P1 = Bright; P.P2 = Alpha;
 		GL->Plates.Add(P);
@@ -1796,6 +1796,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			{
 				// 🔴 docs/100 §7（Ric 2026-12-10）: 奥の手が満ちた合図 = F の枠に金の縁の脈（丸が右クリックの残量になり、丸の金の脈が無くなった分）。脈 = sine（docs/92 の動きの決まり = 繰り返す脈）
 				const float PuU = 0.50f + 0.50f * FMath::Sin(Rt * 5.f);
+				RectLog(TEXT("ULTEDGE"), TEXT("cont"), Xs - S * 0.03f, Ys - S * 0.03f, S * 1.06f, S * 1.06f);   // 枠の外へ 3% 出る縁 = それ自身が入れ物（網の監査 c1 U-1）
 				LPlate(Canvas, Xs - S * 0.03f, Ys - S * 0.03f, S * 1.06f, S * 1.06f, FLinearColor(1.f, 0.85f, 0.40f, 0.f), FLinearColor(1.f, 0.85f, 0.40f, 0.35f + 0.65f * PuU), 0.30f);
 				++GXGearCCHudAllyN[2];
 			}

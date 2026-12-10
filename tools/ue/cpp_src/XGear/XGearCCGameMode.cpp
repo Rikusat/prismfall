@@ -334,7 +334,7 @@ int32 AXGearCCGameMode::BlueCandIdx() const { return XGearCCCfg::BlueCandIdx(); 
 // ════ 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: どちらのチームが青かを決める（サーバーだけ・見えだけ・試合の中身は変えない）════
 static int32 GXGearCCTeamColor = 0;
 static FAutoConsoleVariableRef CVarXGearCCTeamColor(TEXT("xgear.CCTeamColor"), GXGearCCTeamColor,
-	TEXT("CC docs/100 §7.1: チームの色の決め方。0 = ランダム（既定・試合の始めに 1 回・半々）/ 1 = 自チーム青に固定 / 2 = 自チーム赤に固定（自チーム = サーバーの自機のチーム）。自動のランは 0 でも自チーム青（前と同じ色）"));
+	TEXT("CC docs/100 §7.1: チームの色の決め方。0 = ランダム（既定・試合の始めに 1 回・半々）/ 1 = 自チーム青に固定 / 2 = 自チーム赤に固定（自チーム = サーバーの自機のチーム）。自動のランは 0 でも自チーム青（前と同じ色）。3 = 確かめ（口を 3 にした時に今すぐランダムを引く）"));
 static TWeakObjectPtr<UWorld> GXGearCCColorWorld;
 static int32 GXGearCCColorMatches = 0, GXGearCCColorLastMode = -99;
 // bRoll = ランダムを引いてよい時（世界の始め・2 試合目からの試合の始め）。固定の口はいつでも当てる
@@ -346,6 +346,7 @@ static void XGearCCDecideBlue(UWorld* W, int32 OwnTeam, bool bRoll, const TCHAR*
 	const TCHAR* How = TEXT("");
 	if (GXGearCCTeamColor == 1) { Want = OwnTeam; How = TEXT("自チーム青に固定"); }
 	else if (GXGearCCTeamColor == 2) { Want = 1 - OwnTeam; How = TEXT("自チーム赤に固定"); }
+	else if (GXGearCCTeamColor == 3) { const uint64 Cy3 = FPlatformTime::Cycles64(); Want = int32(((Cy3 >> 5) ^ (Cy3 >> 13) ^ (Cy3 >> 23) ^ (Cy3 >> 37)) & 1ull); How = TEXT("確かめの口 3 = 今すぐランダムを引いた（半々）"); }   // 網の監査 c1 N-13: ランダムの枝の証拠を取る口
 	else if (bRoll)
 	{
 		if (XGearSettingsAutoRun()) { Want = OwnTeam; How = TEXT("自動のラン = 引かない = 自チーム青（前と同じ色）"); }
