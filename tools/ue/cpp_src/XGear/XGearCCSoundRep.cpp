@@ -379,6 +379,7 @@ USoundWave* XGearCCSound::Rep1Swap(int32 i, float& OutGain, float& OutPitchPct, 
 	{
 		Q = RqHitRow(GRqHitRole);
 		if (GRqHitRole < 0) { ++GRqHitNoRole; }
+		GRqHitRole = -1;   // 🔴 網の監査 r1 L-r3 (c): 使った役は戻す（被弾の音を鳴らすのは HUD と試しだけ = どちらも鳴らす直前に置く）
 	}
 	else if (i == int32(FRqEId::Bridge))
 	{
@@ -454,6 +455,7 @@ void XGearCCSound::ResetRep()
 	GRqLastDefHitT = -99.0; GRqCwOwnerT = -99.0; GRqLogT = -99.0;
 	GRqCwPrevTeam = -2; GRqCwPrevOwner = -2; GRqCwPrevProg = 0.f; bGRqCwRun = false;
 	GRqHitRole = -1; GRqForceInCore = -1;
+	GRqModeLogged = -1;   // 🔴 網の監査 r1 L-r6: 世界 2 でも [CC-REP-MODE] の行を出す（録音の道具が区間を切る行）
 	GRqTestNext = -1.0; GRqTestK = 0; GRqTestPass = 0; GRqTestMode = -1;
 	GRqCoreRCm = -1.f; GRqCoreWorld.Reset();
 }

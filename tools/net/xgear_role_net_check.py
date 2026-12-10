@@ -22,7 +22,7 @@ import sys
 
 NET = re.compile(r"\[CC-ROLE-NET\] t=[\d.]+ 分身を割った本人 (\S+): (数えた|見送った).*累計 知らせた (\d+)・間隔の内 (\d+)・見えない割れ方で見送った (\d+)")
 WALL = re.compile(r"^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]")
-SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]|\[CC-ROLE\] 世界の始めに|\[CC-SOUND\] 世界の始めに|\[CC-SOUND-EV\]|\[CC-SOUND-COST\]|\[CC-AMB\] コアの中の空気|\[CC-REP\]|\[CC-REP-EV\]|\[CC-REP-MODE\]")   # 🔴 tune5 旧の音の差し替え 1 回目（docs/78 §5z-28）の行もサーバーで 0 / 監査 j L-j2: 世界の始めの証人の行 2 つ（監査 i L-i1・j L-j3）/ 監査 k L-k6: 音の出来事の行（下げた・戻した を含む）
+SND = re.compile(r"\[CC-ROLE\] t=\d+ 口|ロール別の音の資産を読んだ|\[CC-ROLE-EV\]|\[CC-ROLE-PERF\]|\[CC-ROLE\] 世界の始めに|\[CC-SOUND\] 世界の始めに|\[CC-SOUND-EV\]|\[CC-SOUND-COST\]|\[CC-AMB\] コアの中の空気|\[CC-REP(-[A-Z]+)?\]")   # 🔴 tune5 旧の音の差し替え 1 回目（docs/78 §5z-28）の行もサーバーで 0 / 監査 j L-j2: 世界の始めの証人の行 2 つ（監査 i L-i1・j L-j3）/ 監査 k L-k6: 音の出来事の行（下げた・戻した を含む）
 
 
 def read(p):

@@ -480,7 +480,7 @@
    "name": "AXGearCCPawn::HitFrom",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "当たるたび・10 回/秒まで（ドローンの張り付きの間も 10 回/秒）",
-   "note": "🔴 段 6 ③: 被弾の向き。🔴 監査 段 6 c C-1 = 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源 = 弾の来た所・爆風の中心・レイの中心・ドローン。源が水平 2 m 未満 = 撃った機体の向き）= 手元の自機が動いても弧の向きは変わらない。書くのは規則の ApplyDamage だけ（源は呼ぶ側が SetHitSource で置く）。陰性対照 xgear.CCHitSrcOld 1・🔴 tune5（docs/78 §5z-28 の 23・Ric 2026-12-10）: FromRole（uint8）= 撃った機体の役（0〜4・255 = まだ無い）= 持ち主の手元が被弾の音を撃ってきた相手のロールで替える。書くのは同じ ApplyDamage の同じ枝だけ（Serial と一緒・10 回/秒まで）。役は全員に見える欄（RoleIdx・機体の形・弾の見え）= 敵に配らない値ではない（N-10）・分身の弾 = 分身の役もジャマー（Configure で本体の写し）"
+   "note": "🔴 段 6 ③: 被弾の向き。🔴 監査 段 6 c C-1 = 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源 = 弾の来た所・爆風の中心・レイの中心・ドローン。源が水平 2 m 未満 = 撃った機体の向き）= 手元の自機が動いても弧の向きは変わらない。書くのは規則の ApplyDamage だけ（源は呼ぶ側が SetHitSource で置く）。陰性対照 xgear.CCHitSrcOld 1・🔴 tune5（docs/78 §5z-28 の 23・Ric 2026-12-10）: FromRole（uint8）= 撃った機体の役（0〜4・255 = まだ無い）= 持ち主の手元が被弾の音を撃ってきた相手のロールで替える。書くのは同じ ApplyDamage の同じ枝だけ（Serial と一緒・10 回/秒まで）。役は全員に見える欄（RoleIdx・機体の形・弾の見え）= 敵に配らない値ではない（N-10）・分身の弾 = 弾の持ち主は本物（XGearCCCombat.cpp の FireDecoyShots・XGearCCSkills.cpp の DecoyAct の Pr.Owner）= ApplyDamage の From も本物 = 本物の弾と同じ値（ジャマー）"
   },
   {
    "name": "AXGearCCGameState::Rule5t",
