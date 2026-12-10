@@ -153,6 +153,18 @@ public:
 	mutable int32 NeonHave = -1;                                // 盤面に殻の類が在るか（−1 = まだ見ていない）
 	FLinearColor RingLightLast = FLinearColor(-1.f, -1.f, -1.f);
 	float RingGainLast = -1.f;
+	// 🔴 tune6 段 3（docs/80 §13.24）: 終盤の暗闇と地平線の稲光（XGearCCDark.h）
+	void ApplyDark(float T);            // 空の流れが配った夜の値に暗闇の層を掛ける（ApplySkyFlow の最後）
+	void TickDark();                    // 毎フレーム: 稲光（空の球の材・空の光の一瞬の持ち上げ・音へ渡す口）
+	bool DarkClock(float& OutTau, float& OutSkyT) const;   // 稲光の時計（暗くなり始めからの実時間の秒）
+	void EnsureBoltSphere();
+	float DarkNow = 0.f;                // 今の暗闇の重み（0 = 掛かっていない）
+	float DarkSkyBase = -1.f;           // 暗闇を掛けた後の空の光の強さ（稲光の一瞬の持ち上げの基）
+	int32 DarkLogKey = -1;
+	int32 DarkPulseKey = -1;            // 音へ渡した最後の山（稲光の番号 × 4 + 山）
+	bool bBoltLit = false, bBoltTried = false;
+	float DarkFlashK = 1.f;             // 稲光の間の空の光の倍率（空の流れが配り直した回にも掛け直す = 10 Hz の瞬きを作らない）
+	TWeakObjectPtr<AActor> BoltActor;   // 稲光を描く空の球
 	FCCGlow SubGlow(const FVector& WorldPos) const;
 	FLinearColor GlowTeam(int32 Team) const;
 	void SetGlowParams(class UMaterialInstanceDynamic* MID, const FCCGlow& G, int32 PrevState, bool bTree, const FVector& HeartPos, float HeartRadM) const;

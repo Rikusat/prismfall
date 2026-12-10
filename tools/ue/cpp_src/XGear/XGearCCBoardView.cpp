@@ -16,6 +16,7 @@
 #include "XGearCCMorning.h"
 #include "XGearCCSunset.h"     // 🔴 空の流れ: 夕焼けの 1 組（docs/83 §13.18）
 #include "XGearCCSkyFlow.h"    // 🔴 空の流れ: 朝 → 昼 → 夕焼け → 夜（docs/80 §13.23）       // 朝の 1 組（docs/80 §13.22・docs/83 §13.17）= xgear.CCMorning（既定は切）
+#include "XGearCCDark.h"       // 🔴 tune6 段 3: 終盤の暗闇と地平線の稲光（docs/80 §13.24）
 #include "XGearTuning.h"          // L-A の値（XGearTuning::LA::CC）
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"               // 坂の周回（段 10）: 機体どうしの当たりだけを切る
@@ -328,6 +329,7 @@ void AXGearCCBoardView::InitView()
 void AXGearCCBoardView::BeginView()
 {
 	bFirstTickDone = true;
+	XGearCCDark::ResetWorld();   // tune6 段 3: 稲光の控え（静的な値）を世界の始めに消す
 	LastBlue = BlueCandIdx();
 	LastCoreOwner = GXGearCCCoreOwner;
 	RefreshLooks();
@@ -1395,7 +1397,8 @@ void AXGearCCBoardView::TickCoreRing()
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	// 強さ: 昼 → 夜で露出が上がる分を下げる（xgear.LBParam NeonGain × NeonGainDay / NeonGainNight）
-	const float Gain = XGearLookLB::P(TEXT("NeonGain"), 1.f) * FMath::Lerp(XGearLookLB::P(TEXT("NeonGainDay"), 1.5f), XGearLookLB::P(TEXT("NeonGainNight"), 0.7f), RingNightK());
+	const float Gain = XGearLookLB::P(TEXT("NeonGain"), 1.f) * FMath::Lerp(FMath::Lerp(XGearLookLB::P(TEXT("NeonGainDay"), 1.5f), XGearLookLB::P(TEXT("NeonGainNight"), 0.7f), RingNightK()),
+		XGearLookLB::P(TEXT("NeonGainDark"), 0.55f), FMath::Clamp(DarkNow, 0.f, 1.f));   // 段 3: 暗闇の中 = 周りが暗い分だけ下げる（白く飛ばさない）
 	if (!FMath::IsNearlyEqual(Gain, RingGainLast, 1e-3f))
 	{
 		RingGainLast = Gain;
@@ -1782,6 +1785,7 @@ void AXGearCCBoardView::TickBoardV2()
 	if (!bFirstTickDone || !IsKitBoard() || GetNetMode() == NM_DedicatedServer) { return; }
 	TickGlowMix();
 	TickCoreRing();   // 🔴 tune6 段 2: 輪の強さと照り返しの色
+	TickDark();       // 🔴 tune6 段 3: 稲光
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	FString Live = TEXT("-");
@@ -2822,7 +2826,7 @@ void AXGearCCBoardView::TickNight()
 		if (SkyFlowWant(SkyT))
 		{
 			if (NightLastKitAsset != GXGearCCKitAsset) { NightLastKitAsset = GXGearCCKitAsset; bNightDirty = true; }
-			const int32 CK = XGearCCSkyFlow::CvarKey() ^ (XGearLookLB::Generation() * 7919);
+			const int32 CK = XGearCCSkyFlow::CvarKey() ^ (XGearLookLB::Generation() * 7919) ^ (XGearCCDark::CvarKey() * 31);   // tune6 段 3: 暗闇の口
 			if (bNightDirty || !bSkyFlowWas || CK != SkyLastKey || FMath::Abs(SkyT - SkyApplied) >= 0.1f) { SkyLastKey = CK; bSkyFlowWas = true; ApplySkyFlow(SkyT); }   // 1 秒に 10 回（実走 s_ms2: 毎フレーム配るとゲームスレッド +0.1 ms。1 回の差は 1 秒差の 1 / 10 = 見えない）
 			return;
 		}
@@ -2833,6 +2837,7 @@ void AXGearCCBoardView::TickNight()
 			SkyApplied = -999.f;
 			SkySunElApplied = -999.f;
 			SetSkyCloud(0.f, FLinearColor::Black, FLinearColor::Black);   // 軽い雲の球を隠す（前の仕組みには無い物）
+			DarkNow = 0.f; DarkSkyBase = -1.f; DarkLogKey = -1;   // tune6 段 3: 暗闇の層も外れる（基の値を配り直す）
 			SkyLogStep = -99;
 			ApplyKitLook();
 			if (bNBCSea)
@@ -3094,6 +3099,11 @@ bool AXGearCCBoardView::SkyFlowWant(float& OutT) const
 	if (!XGearCCSkyFlow::On() || GXGearCCNight == 0 || GXGearCCNightT >= 0.f || !IsKitBoard() || XGearCCMorning::On()) { return false; }
 	const float Fx = XGearCCSkyFlow::FixedT(GetWorld());
 	if (Fx >= 0.f) { OutT = Fx; return true; }
+	{
+		// 🔴 tune6 段 3: 終盤の暗闇を確認部屋ですぐ見る口（xgear.CCDarkNow）。時刻の固定（xgear.CCSkyT）が先
+		const float Dn = XGearCCDark::On() ? XGearCCDark::NowT(GetWorld()) : -1.f;
+		if (Dn >= 0.f) { OutT = Dn; return true; }
+	}
 	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld()))
 	{
 		if (GS->MatchStartTime >= 0.f && GS->EndgameAtSec > 1.f) { OutT = GS->Elapsed() * NG::StdEndgameSec / GS->EndgameAtSec; return true; }
@@ -3350,6 +3360,8 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 			NLampOn += LC->IsVisible() ? 1 : 0;
 		}
 	}
+	// ---- 🔴 tune6 段 3: 終盤の暗闇（上で配った夜の値に、暗闇の重みで倍率を掛ける）
+	ApplyDark(T);
 	// ---- 証人の行 = 区間が変わったとき・30 秒の刻み・口と値が変わったとき（流れている間ずっとは出さない）
 	{
 		const float TD = XGearLookLB::P(TEXT("SfDayT"), XGearCCSkyFlow::DayT), TS = XGearLookLB::P(TEXT("SfSunsetT"), XGearCCSkyFlow::SunsetT), TN = XGearLookLB::P(TEXT("SfNightT"), XGearCCSkyFlow::NightT);
@@ -3371,6 +3383,222 @@ void AXGearCCBoardView::ApplySkyFlow(float T)
 	NightApplied = N;
 	SkyApplied = T;
 	bNightDirty = false;
+}
+
+// ════ tune6 段 3（Ric 2026-12-11・docs/80 §13.24）: 終盤の暗闇と地平線の稲光 ════
+void AXGearCCBoardView::ApplyDark(float T)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	// 🔴 空の流れの測る口（xgear.CCSkyHold）が入っている間は掛けない = 止めた部品に倍率が重なって掛かる
+	const float D = (XGearCCDark::On() && !XGearCCSkyFlow::Held(255)) ? XGearCCDark::Weight(T) : 0.f;
+	const float Prev = DarkNow;
+	DarkNow = D;
+	if (D <= 0.f)
+	{
+		DarkSkyBase = -1.f;
+		if (Prev > 0.f) { DarkLogKey = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-DARK] 暗闇を抜けた（流れの時刻 %.1f 秒）= 夜の値のまま ｜ %s"), T, *XGearCCDark::Describe()); }
+		return;
+	}
+	auto K = [D](const TCHAR* N) { return FMath::Lerp(1.f, XGearCCDark::LevelVal(N), D); };
+	float SunNow = -1.f, SkyNow = -1.f;
+	// 鍵の光 = 月は無い
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It)
+	{
+		if (UDirectionalLightComponent* Sc = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+		{
+			if (GXGearCCKitSun < 0.f) { Sc->SetIntensity(Sc->Intensity * K(TEXT("SunK"))); }
+			SunNow = Sc->Intensity;
+		}
+		break;
+	}
+	// 空の光 = 場の埋めの光（床と壁の輪郭がかろうじて読める量）
+	for (TActorIterator<ASkyLight> It(W); It; ++It)
+	{
+		if (USkyLightComponent* Sc = It->GetLightComponent())
+		{
+			if (GXGearCCKitSky < 0.f) { DarkSkyBase = Sc->Intensity * K(TEXT("SkyK")); Sc->SetIntensity(DarkSkyBase * (bBoltLit ? DarkFlashK : 1.f)); } else { DarkSkyBase = -1.f; }
+			SkyNow = Sc->Intensity;
+		}
+		break;
+	}
+	// 霧の色 = ほぼ黒・残照の側の色は消す
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* F = It->GetComponent())
+		{
+			const float Fk = K(TEXT("FogK"));
+			const FLinearColor In = F->FogInscatteringLuminance, Dir = F->DirectionalInscatteringLuminance;
+			F->SetFogInscatteringColor(FLinearColor(In.R * Fk, In.G * Fk, In.B * Fk, In.A));
+			F->SetDirectionalInscatteringColor(FLinearColor(Dir.R * (1.f - D), Dir.G * (1.f - D), Dir.B * (1.f - D), Dir.A));
+		}
+		break;
+	}
+	// 大気の空の明るさ
+	for (TActorIterator<ASkyAtmosphere> It(W); It; ++It)
+	{
+		if (USkyAtmosphereComponent* SA = It->GetComponent())
+		{
+			if (GXGearCCKitSkyLum < 0.f)
+			{
+				const float Lk = K(TEXT("LumK"));
+				const FLinearColor L0 = SA->SkyLuminanceFactor;
+				SA->SetSkyLuminanceFactor(FLinearColor(L0.R * Lk, L0.G * Lk, L0.B * Lk, L0.A));
+			}
+		}
+		break;
+	}
+	// 材の値: 星・天の川・残照・高い雲を消す / 空の層・雲海を落とす / 結晶の自分の光・発光の線を下げる / ランタンの珠
+	const int32 LampMode = XGearCCDark::LampMode();
+	const float LampF = (LampMode == 2) ? 1.f : ((LampMode == 0) ? (1.f - D) : K(TEXT("LampK")));
+	bool bMpcOk = false;
+	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+	{
+		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		{
+			FLinearColor V;
+			float Sx = 0.f;
+			if (KI->GetVectorParameterValue(FName(TEXT("NgA")), V)) { V.G *= (1.f - D); V.B *= (1.f - D); V.A *= (1.f - D); bMpcOk = KI->SetVectorParameterValue(FName(TEXT("NgA")), V); }
+			if (KI->GetVectorParameterValue(FName(TEXT("NgB")), V)) { V.R *= K(TEXT("GradK")); V.G *= (1.f - D); V.B *= (1.f - D); V.A *= (1.f - D); KI->SetVectorParameterValue(FName(TEXT("NgB")), V); }
+			if (KI->GetVectorParameterValue(FName(TEXT("NgC")), V)) { V.G *= LampF; KI->SetVectorParameterValue(FName(TEXT("NgC")), V); }
+			if (KI->GetScalarParameterValue(FName(TEXT("LBStarK")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("LBStarK")), Sx * (1.f - D)); }
+			if (KI->GetScalarParameterValue(FName(TEXT("LBSkyK")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("LBSkyK")), Sx * K(TEXT("LumK"))); }
+			if (KI->GetScalarParameterValue(FName(TEXT("LBCirrus")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), Sx * (1.f - D)); }
+			if (KI->GetScalarParameterValue(FName(TEXT("EmisK")), Sx)) { KI->SetScalarParameterValue(FName(TEXT("EmisK")), Sx * K(TEXT("EmisK"))); }
+			if (KI->GetVectorParameterValue(FName(TEXT("GemPar2")), V)) { V.R *= K(TEXT("GemK")); KI->SetVectorParameterValue(FName(TEXT("GemPar2")), V); }
+			const float Ck = K(TEXT("CSeaK"));
+			if (KI->GetVectorParameterValue(FName(TEXT("CSeaLit")), V)) { KI->SetVectorParameterValue(FName(TEXT("CSeaLit")), FLinearColor(V.R * Ck, V.G * Ck, V.B * Ck, V.A)); }
+			if (KI->GetVectorParameterValue(FName(TEXT("CSeaShade")), V)) { KI->SetVectorParameterValue(FName(TEXT("CSeaShade")), FLinearColor(V.R * Ck, V.G * Ck, V.B * Ck, V.A)); }
+		}
+	}
+	// 灯: ランタン（琥珀・弱めて灯す / 消す / 夜のまま）・コアの染める灯
+	int32 NLamp = 0, NLampOn = 0;
+	{
+		const float CoreLK = K(TEXT("CoreLK"));
+		for (TActorIterator<APointLight> It(W); It; ++It)
+		{
+			const bool bCoreL = It->Tags.Contains(FName(TEXT("CCK_LB_CORELIGHT"))), bLampL = It->Tags.Contains(FName(TEXT("CCK_LANTERN_LIGHT")));
+			ULightComponent* LC = It->GetLightComponent();
+			if (!LC || (!bCoreL && !bLampL)) { continue; }
+			if (bCoreL) { LC->SetIntensity(LC->Intensity * CoreLK); continue; }
+			LC->SetIntensity(LC->Intensity * LampF);
+			if (LampF <= 0.002f) { LC->SetVisibility(false); }
+			++NLamp;
+			NLampOn += LC->IsVisible() ? 1 : 0;
+		}
+	}
+	// 証人の行: 入り（重みが 0 を離れた時）・真っ暗になった時・口と段が変わった時
+	const int32 LK = (D >= 1.f ? 2 : 1) * 1000 + XGearCCDark::Level() * 100 + LampMode * 10 + (XGearCCDark::BoltOn() ? 1 : 0) + (XGearLookLB::Generation() % 97) * 10000;
+	if (LK != DarkLogKey)
+	{
+		DarkLogKey = LK;
+		const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-DARK] 終盤の暗闇 %s: 流れの時刻 %.1f 秒・重み %.3f ｜ 時計 %s（試合の経過 %.1f 秒・終盤の始まり %.0f 秒）｜ %s ｜ 読み戻し: 鍵の光 %.3f lx・空の光 %.4f（夜の × %.3f）・結晶の光 × %.2f・霧 × %.3f・雲海 × %.3f・発光 × %.2f・ランタン × %.2f（点灯 %d / %d）・星 0・材の表 %s"),
+		       D >= 1.f ? TEXT("真っ暗") : TEXT("入り（落としている途中）"), T, D,
+		       XGearCCSkyFlow::FixedT(W) >= 0.f ? TEXT("固定") : (XGearCCDark::NowT(W) >= 0.f ? TEXT("確認部屋の口 xgear.CCDarkNow") : TEXT("サーバーの試合の時計")), GS ? GS->Elapsed() : -1.f, GS ? GS->EndgameAtSec : -1.f,
+		       *XGearCCDark::Describe(), SunNow, SkyNow, K(TEXT("SkyK")), K(TEXT("GemK")), K(TEXT("FogK")), K(TEXT("CSeaK")), K(TEXT("EmisK")), LampF, NLampOn, NLamp, bMpcOk ? TEXT("✅") : TEXT("🔴 NgA が無い"));
+	}
+}
+
+bool AXGearCCBoardView::DarkClock(float& OutTau, float& OutSkyT) const
+{
+	// 稲光の時計 = 暗くなり始めからの実時間の秒（短い試合のリグで空の流れの時刻が速く進んでも、稲光の間は実時間のまま = 点滅の守り）
+	namespace NG = XGearTuning::LB::CC::NG;
+	const UWorld* W = GetWorld();
+	OutTau = -1.f;
+	if (!W || !SkyFlowWant(OutSkyT)) { return false; }
+	const float S0 = XGearCCDark::StartTEff();
+	if (OutSkyT < S0) { return false; }
+	if (XGearCCSkyFlow::FixedT(W) >= 0.f) { OutTau = float(W->GetTimeSeconds()); return true; }   // 時刻を固定 = 世界の時計（入りの合図は合わない）
+	if (XGearCCDark::NowT(W) >= 0.f) { OutTau = OutSkyT - S0; return true; }                    // 確認部屋の口 = 実時間で進む
+	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(W))
+	{
+		if (GS->MatchStartTime >= 0.f && GS->EndgameAtSec > 1.f) { OutTau = GS->Elapsed() - S0 * GS->EndgameAtSec / NG::StdEndgameSec; return OutTau >= 0.f; }
+	}
+	return false;
+}
+
+void AXGearCCBoardView::EnsureBoltSphere()
+{
+	if (BoltActor.IsValid() || bBoltTried) { return; }
+	bBoltTried = true;
+	UWorld* W = GetWorld();
+	UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/CC/Sky/M_CC_Lightning.M_CC_Lightning"));
+	UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/Sky/MPC_XGearCCDark.MPC_XGearCCDark"));
+	if (!W || !Sph || !M || !KM)
+	{
+		// 資産が無い = 黙って代わりを置かない（docs/13 §16.5）
+		UE_LOG(LogTemp, Error, TEXT("[CC-DARK] 🔴 稲光の資産が無い（球 %s・材 %s・MPC %s）= 稲光は出さない（暗闇だけ）。作る = bash tools/look/beta/tune6/scripts/dark_assets.sh"),
+		       Sph ? TEXT("✅") : TEXT("無い"), M ? TEXT("✅") : TEXT("無い"), KM ? TEXT("✅") : TEXT("無い"));
+		return;
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+	if (!A) { return; }
+	UStaticMeshComponent* C = A->GetStaticMeshComponent();
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Sph);
+	C->SetMaterial(0, M);
+	C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+	A->SetActorEnableCollision(false);
+	C->SetCastShadow(false);
+	C->bAffectDistanceFieldLighting = false;
+	C->SetTranslucentSortPriority(-98);   // 空の層（−100）・軽い雲（−99）の次・ほかの半透明（雲海・霧の層・結晶）より先 = 地平線の彼方
+	A->SetActorScale3D(FVector(58000.0));   // 半径 29 km（軽い雲の球 29.5 km のすぐ内側）
+	A->Tags.Add(FName(TEXT("CCK_BOLT")));
+	A->SetActorHiddenInGame(true);
+	BoltActor = A;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DARK] 稲光の空の球を置いた（半径 29 km・材 M_CC_Lightning・加算の半透明・盤面に色の灯は足さない）"));
+}
+
+void AXGearCCBoardView::TickDark()
+{
+	UWorld* W = GetWorld();
+	if (!W || !IsKitBoard()) { return; }
+	float Tau = -1.f, SkyT = -1.f, Env = 0.f;
+	int32 Pulse = 0;
+	XGearCCDark::FStrike S;
+	bool bHit = false;
+	if (XGearCCDark::On() && XGearCCDark::BoltOn() && bSkyFlowWas && DarkClock(Tau, SkyT)) { bHit = XGearCCDark::StrikeAt(Tau, S, Env, Pulse); }
+	USkyLightComponent* SkyC = nullptr;
+	if (bHit || bBoltLit) { for (TActorIterator<ASkyLight> It(W); It; ++It) { SkyC = It->GetLightComponent(); break; } }
+	if (!bHit || Env <= 0.001f)
+	{
+		if (bBoltLit)
+		{
+			bBoltLit = false;
+			DarkFlashK = 1.f;
+			if (AActor* A = BoltActor.Get()) { A->SetActorHiddenInGame(true); }
+			if (SkyC && DarkSkyBase > 0.f && GXGearCCKitSky < 0.f) { SkyC->SetIntensity(DarkSkyBase); }
+		}
+		return;
+	}
+	EnsureBoltSphere();
+	// 音へ渡す口（山が立った時に 1 回）
+	const int32 PK = S.Index * 4 + Pulse;
+	if (PK != DarkPulseKey) { DarkPulseKey = PK; XGearCCDark::NoteStrike(W, S, Pulse, SkyT); }
+	auto Pv = [](const TCHAR* Name, float Def) { return XGearLookLB::P(Name, Def); };
+	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/Sky/MPC_XGearCCDark.MPC_XGearCCDark")))
+	{
+		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		{
+			// 無灯火の材 = 露出の分を掛ける（軽い雲と同じ作法）
+			const float ExpK = FMath::Pow(2.f, -(NBEV + Pv(TEXT("NgEV"), XGearTuning::LB::CC::NG::EV)));
+			const float AzUE = FMath::DegreesToRadians(UXGearCCBoard::MapYawToWorld(S.AzDeg));
+			KI->SetVectorParameterValue(FName(TEXT("BoltA")), FLinearColor(AzUE, S.Seed, Env, Pv(TEXT("DkMirror"), 1.f)));
+			KI->SetVectorParameterValue(FName(TEXT("BoltB")), FLinearColor(Pv(TEXT("DkBoltTop"), 0.34f), Pv(TEXT("DkBoltLean"), 0.30f), Pv(TEXT("DkBoltW"), 0.0022f), Pv(TEXT("DkBoltGlowW"), 0.012f)));
+			KI->SetVectorParameterValue(FName(TEXT("BoltC")), FLinearColor(Pv(TEXT("DkBoltK"), 26.f) * ExpK, Pv(TEXT("DkGlowK"), 0.9f) * ExpK, Pv(TEXT("DkCloudK"), 1.3f) * ExpK, Pv(TEXT("DkBranchK"), 0.8f)));
+			KI->SetVectorParameterValue(FName(TEXT("ColBlue")), FLinearColor(0.16f, 0.48f, 1.00f, 1.f));
+			KI->SetVectorParameterValue(FName(TEXT("ColRed")), FLinearColor(1.00f, 0.13f, 0.22f, 1.f));
+		}
+	}
+	if (AActor* A = BoltActor.Get()) { if (A->IsHidden()) { A->SetActorHiddenInGame(false); } }
+	// 盤面の空の光を一瞬だけ・色なしで持ち上げる（輪郭が一瞬読める）。チームの色の灯は盤面に足さない
+	DarkFlashK = 1.f + FMath::Clamp(Pv(TEXT("DkAmb"), 0.6f), 0.f, 3.f) * Env * FMath::Clamp(DarkNow, 0.f, 1.f);
+	if (SkyC && DarkSkyBase > 0.f && GXGearCCKitSky < 0.f) { SkyC->SetIntensity(DarkSkyBase * DarkFlashK); }
+	bBoltLit = true;
 }
 
 void AXGearCCBoardView::ApplyCoreScale()
