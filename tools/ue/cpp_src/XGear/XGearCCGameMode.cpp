@@ -1841,6 +1841,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		const FVector Fl = GetWorld()->LineTraceSingleByObjectType(Hp, P0 + Up * 300.f, P0 - Up * 900.f, ObjP, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxProbe), false)) ? FVector(Hp.ImpactPoint) : (P0 - Up * 80.f);
 		XGearCCFx2::Probe(GetWorld(), What.RightChop(6), Fl - Rt * 260.f, FVector::UpVector, Fl + Rt * 260.f + Up * 220.f, -Fw);
 	}
+	if (What.StartsWith(TEXT("png:"))) { FlowShot(*What.RightChop(4)); return; }   // Ric 2026-12-10: 台本から HUD 込みの枚を名前つきで撮る（試合中の HUD の部品の前と後）
 	if (What.StartsWith(TEXT("skill:")))
 	{
 		// p252: スキルを起こす = 自機の入力の欄をリグが押す（製品の入力の道）。skill:<q|e|f|alt>[:<役 0〜4>[:<押す秒>]]

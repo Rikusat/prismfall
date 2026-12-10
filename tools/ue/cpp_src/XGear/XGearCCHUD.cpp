@@ -56,14 +56,19 @@ static FAutoConsoleVariableRef CVarXGearCCHudMatchParts(TEXT("xgear.CCHudMatchPa
 	TEXT("CC Ric 2026-12-10: 1 = 照準と敵の印を部品の絵で描く（既定・照準 = 自分のロールの形 / 敵の印 = 相手のロールの印 + 体力の棒）/ 0 = 前の線の形"));
 static int32 GXGearCCHudTeamArt = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudTeamArt(TEXT("xgear.CCHudTeamArt"), GXGearCCHudTeamArt,
-	TEXT("CC Ric 2026-12-10: 部品の色の決め方。0 = 画面の色の決まりに合わせる（既定・自分のチーム = 青の絵・相手 = 赤の絵 = 機体の光・括弧と同じ色）/ 1 = チームの番号で決める（A = 青の絵・B = 赤の絵）"));
+	TEXT("CC Ric 2026-12-10: 部品の色の決め方。0 = 画面の色の決まりに合わせる（既定・自分のチーム = 青の絵・相手 = 赤の絵 = 機体の光・括弧と同じ色）/ 1 = チームの番号で決める（A = 青の絵・B = 赤の絵）/ 2 = 確かめの口 = 絵だけ逆（自分 = 赤の絵・相手 = 青の絵）"));
 static float GXGearCCHudXhairK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCHudXhairK(TEXT("xgear.CCHudXhairK"), GXGearCCHudXhairK, TEXT("CC Ric 2026-12-10: 部品の照準の大きさの倍率（既定 1.0 = 板の一辺が画面の高さの 0.105）"));
 static float GXGearCCHudMarkK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCHudMarkK(TEXT("xgear.CCHudMarkK"), GXGearCCHudMarkK, TEXT("CC Ric 2026-12-10: 部品の敵の印の大きさの倍率（既定 1.0 = 絵の幅が画面の高さの 0.064〔40 m の内〕〜 0.038〔遠く〕）"));
 static int32 GXGearCCHudMatchN[4] = { 0, 0, 0, 0 };   // 記録: 部品の照準を描いたフレーム・部品の敵の印・部品の体力の棒・前の線の形の敵の印
 // 色の番号（0 = 青の絵 / 1 = 赤の絵）
-static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam) { return (GXGearCCHudTeamArt != 0) ? ((Team == 0) ? 0 : 1) : ((Team == LocalTeam) ? 0 : 1); }
+static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam)
+{
+	if (GXGearCCHudTeamArt == 1) { return (Team == 0) ? 0 : 1; }   // チームの番号で決める（A = 青の絵・B = 赤の絵）
+	const int32 Rel = (Team == LocalTeam) ? 0 : 1;               // 画面の色の決まり（自分のチーム = 青・相手 = 赤）
+	return (GXGearCCHudTeamArt == 2) ? (1 - Rel) : Rel;          // 2 = 絵だけ逆（確かめの口 = 自分が赤チームの時の絵）
+}
 // 部品の絵（Kind 0 = 照準 HX / 1 = 敵の印 HM / 2 = 体力の棒 HB〔Role は見ない〕）。無い = 🔴 を 1 回出して nullptr（呼ぶ側は前の線の形で描く）
 static UTexture2D* XGearCCHudMatchTex(int32 Kind, int32 Col, int32 Role)
 {
