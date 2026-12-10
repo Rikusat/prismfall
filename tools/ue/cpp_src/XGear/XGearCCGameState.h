@@ -62,6 +62,8 @@ public:
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> FinalRows;   // 🔴 監査 段 6 B-1: リザルトの個人の表（試合の終わりに 1 回・分身は入れない）
 	UPROPERTY(Replicated) TArray<FXGearCCField> Fields;    // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）
 	UPROPERTY(Replicated) uint16 Rule5t = 0;                // 🔴 docs/78 §5t: サーバーの xgear.CC5t（1 右クリック / 2 ジャマーの強化 / 4 進む壁 / 8 bot / 16 進む壁が自陣の拠点の中も押す / 32 透明のジャマーが E を使うと解ける = docs/78 §5z-4 ③・既定 47）の写し。書くのは規則だけ・手元の見え（スコープ・4 枠目・透明の見え）が読む
+	// 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: 青で描くチームの番号（0 = チーム A / 1 = チーム B）。サーバーが決めて全員に配る = 同じ試合の全員の画面で同じ色。見えだけ（規則は読まない）
+	UPROPERTY(Replicated) uint8 BlueTeam = 0;
 	// 🔴 docs/78 §5z-15: 上の 8 ビット = サーバーの xgear.CCTune（1 重散弾 / 2 アサルトの威力 / 4 低空飛行 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot）。下の 8 ビット = xgear.CC5t
 	uint8 TuneBits() const { return uint8(Rule5t >> 8); }
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数

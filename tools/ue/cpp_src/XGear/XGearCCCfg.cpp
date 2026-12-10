@@ -93,6 +93,11 @@ static FAutoConsoleVariableRef CVarXGearCCFreeLookNums(TEXT("xgear.CCFreeLookNum
 float GXGearCCFreeLookYaw = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCFreeLookYaw(TEXT("xgear.CCFreeLookYaw"), GXGearCCFreeLookYaw,
 	TEXT("CC C-4H 段 2: 自由アングルの左右の範囲（船首から）°（-1 = 既定 180 = 全方向 / 150 = 保持の組そのまま）"));
+// 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: 色の決まり。1 = 実際のチームの色（既定・青のチームはサーバーが決める）/ 0 = 相対色（前の作り）
+static int32 GXGearCCTeamColorAbs = 1;
+static FAutoConsoleVariableRef CVarXGearCCTeamColorAbs(TEXT("xgear.CCTeamColorAbs"), GXGearCCTeamColorAbs,
+	TEXT("CC docs/100 §7.1: 1 = 実際のチームの色（既定・どの人の画面でも 青チームの物は青・赤チームの物は赤）/ 0 = 相対色（前の作り = 自分のチーム = 青・相手 = 赤）"));
+static int32 GXGearCCBlueTeamNow = 0;   // 手元の写し（GameState::BlueTeam・0 = チーム A が青）
 float GXGearCCFreeLookTau = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCFreeLookTau(TEXT("xgear.CCFreeLookTau"), GXGearCCFreeLookTau,
 	TEXT("CC C-4H 段 2: なめらかに戻る時定数 s（-1 = 既定 0.12）"));
@@ -106,10 +111,24 @@ int32 BlueCandIdx()
 {
 	return FMath::Clamp(GXGearCCBlue < 0 ? BlueDefault : GXGearCCBlue, 0, BlueCandCount() - 1);
 }
+// 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: 実際のチームの色 = 青のチーム（サーバーが決めて配る）は青の候補・もう一方は赤。どの人の画面でも同じ。
+//    口 0 = 相対色（前の作り = 自分のチーム = 青の候補 / 相手 = 赤・REPORT_C1 §3.7・Ric 裁定 5）= 内容は消さずに残す
+bool TeamColorAbs() { return GXGearCCTeamColorAbs != 0; }
+int32 BlueTeamNow() { return GXGearCCBlueTeamNow; }
+bool TeamIsBlue(int32 Team, int32 LocalTeam) { return Team == ((GXGearCCTeamColorAbs != 0) ? GXGearCCBlueTeamNow : LocalTeam); }
+bool BoardSwapAB() { return GXGearCCTeamColorAbs != 0 && GXGearCCBlueTeamNow == 1; }
+void SyncBlueTeam(const UWorld* W)
+{
+	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(W)) { GXGearCCBlueTeamNow = (GS->BlueTeam != 0) ? 1 : 0; }
+}
+int32 ColorTeam(const UWorld* W)
+{
+	SyncBlueTeam(W);
+	return (GXGearCCTeamColorAbs != 0) ? GXGearCCBlueTeamNow : LocalTeam(W);
+}
 FLinearColor TeamColor(int32 Team, int32 LocalTeam)
 {
-	// 相対色: 自分のチーム = 青の候補 / 相手 = 赤（REPORT_C1 §3.7・Ric 裁定 5）
-	return (Team == LocalTeam) ? BlueCands[BlueCandIdx()].C : Red;
+	return TeamIsBlue(Team, LocalTeam) ? BlueCands[BlueCandIdx()].C : Red;
 }
 float GlowMul() { return FMath::Max(GXGearCCGlowMul, 0.f); }
 float HeadMul() { return FMath::Max(GXGearCCHeadMul, 0.f); }

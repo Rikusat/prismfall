@@ -278,13 +278,15 @@ namespace
 		LBlur(Id, Bit, X + Wd * R[0], Y + Hd * R[1], Wd * (R[2] - R[0]), Hd * (R[3] - R[1]), Rad);
 	}
 	// 伸ばさない板: 芯の箱 (X, Y, Wd, Hd)・Box = 芯の箱のテクスチャの UV（生成物）。InK < 0 = 既定の中の不透明度
+	bool GLMirrorNext = false;   // 🔴 docs/100 §7.1: 次の LPart を左右の鏡で描く（得点の帯 U81 = 左が青・右が赤の絵 → 自チームが赤の時は左 = 赤）
 	void LPart(const TCHAR* Id, int32 Bit, float X, float Y, float Wd, float Hd, const float Box[4], float Alpha = 1.f, float Bright = 1.f, float InK = -1.f, float Grow = 1.f)
 	{
 		if (!GL || Wd <= 0.f || Hd <= 0.f || PartHidden(Bit)) { return; }
 		RectLog(Id, TEXT("img"), X, Y, Wd, Hd);
 		if (Grow != 1.f) { X -= Wd * (Grow - 1.f) * 0.5f; Y -= Hd * (Grow - 1.f) * 0.5f; Wd *= Grow; Hd *= Grow; }   // 監査の陰性対照だけ（記録の箱より大きく描く）
 		const float Sx = Wd / FMath::Max(0.001f, Box[2] - Box[0]), Sy = Hd / FMath::Max(0.001f, Box[3] - Box[1]);
-		FXGearCCHudPlate P; P.Pos = FVector2f(X - Box[0] * Sx, Y - Box[1] * Sy); P.Size = FVector2f(Sx, Sy); P.Style = 7; P.Axis = -1; P.Tex = FName(Id);
+		const bool bMir = GLMirrorNext; GLMirrorNext = false;
+		FXGearCCHudPlate P; P.Pos = FVector2f(X - (bMir ? (1.f - Box[2]) : Box[0]) * Sx, Y - Box[1] * Sy); P.Size = FVector2f(Sx, Sy); P.Style = 7; P.Axis = -1; P.Tex = FName(Id); P.bMirrorX = bMir;
 		P.P0 = InK >= 0.f ? InK : GlassIn(); P.P1 = Bright; P.P2 = Alpha;
 		GL->Plates.Add(P);
 	}
@@ -2391,6 +2393,7 @@ void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		LBlurIn(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_BlurA, H * 0.004f);
 		LBlurIn(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_BlurB, H * 0.003f);
+		GLMirrorNext = !XGearCCCfg::TeamIsBlue(Mine, Mine);   // 🔴 docs/100 §7.1: 得点は自チームをいつも左・色は自チームの色 = 自チームが赤なら絵を鏡に（左 = 赤・右 = 青）
 		LPart(TEXT("U81"), 1, W * 0.330f, 0.f, W * 0.340f, Hb, U81_Box);
 		// 🔴 監査の陰性対照（ビット 2）: 帯の左の外 40〜95 px（決めた形 + 27 px の帯より遠い）に薄い光 = 「遠い光」を道具が落とすか（U81 の群 = ビット 1 で一緒に隠れる）
 		if ((GXGearCCHudAuditBad & 2) && !PartHidden(1)) { const float K9 = H / 900.f; LTile(Canvas, W * 0.330f - 95.f * K9, Hb * 0.10f, 55.f * K9, Hb * 0.70f, FLinearColor(1.f, 1.f, 1.f, 0.30f)); }

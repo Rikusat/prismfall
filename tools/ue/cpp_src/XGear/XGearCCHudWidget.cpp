@@ -223,7 +223,9 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			{
 				Br.DrawAs = ESlateBrushDrawType::Image;
 				Br.Margin = FMargin(0.f);
+				Br.Mirroring = P.bMirrorX ? ESlateBrushMirrorType::Horizontal : ESlateBrushMirrorType::NoMirror;   // docs/100 §7.1
 				FSlateDrawElement::MakeBox(Out, L, Pg, &Br, ESlateDrawEffect::None, FLinearColor::White);
+				Br.Mirroring = ESlateBrushMirrorType::NoMirror;
 			}
 			continue;
 		}

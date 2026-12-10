@@ -48,6 +48,7 @@
 #include "Materials/MaterialInstanceDynamic.h"   // C-2N-C: コアの状態（材のスカラ State）
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "XGearCCVfx.h"   // docs/100 §7.1: 効果の材の表（チームの色）を塗り直す
 
 using namespace XGearCC;
 
@@ -367,8 +368,18 @@ void AXGearCCBoardView::TickViewHide(float Dt)
 
 void AXGearCCBoardView::TickViewColors(float Dt)
 {
+	// 🔴 docs/100 §7.1: 青のチームの番号（サーバーが配る）を写す。変わったら 全機の色・拠点とコアの点光・効果の材の表を塗り直す
+	static int32 LastColorKey = -99;
+	const int32 ColorKey = XGearCCCfg::ColorTeam(GetWorld()) + (XGearCCCfg::TeamColorAbs() ? 10 : 0);
+	const bool bColorChg = (ColorKey != LastColorKey);
+	if (bColorChg)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの色を塗り直す: 青で描くチーム = %s（%s・前の鍵 %d → %d）"), XGearCCCfg::ColorTeam(GetWorld()) == 0 ? TEXT("A") : TEXT("B"), XGearCCCfg::TeamColorAbs() ? TEXT("実際の色") : TEXT("相対色"), LastColorKey, ColorKey);
+		LastColorKey = ColorKey;
+		XGearCCVfx::PushTeamColorsNow(GetWorld());
+	}
 	// ---- CFG が変わったら配る ----
-	if (LastBlue != BlueCandIdx() || LastCoreOwner != GXGearCCCoreOwner
+	if (bColorChg || LastBlue != BlueCandIdx() || LastCoreOwner != GXGearCCCoreOwner
 	    || LastCoreCd != CoreCd() || LastBaseCd != BaseCd() || LastGlowMul != GlowMul() || LastHeadMul != HeadMul())
 	{
 		LastBlue = BlueCandIdx();
@@ -1227,7 +1238,7 @@ int32 AXGearCCBoardView::CoreMarkEff() const
 	if (!GS || GS->MatchStartTime < 0.f) { return 0; }
 	if (GS->bCoreContested && GXGearCCWobbleV2 == 0) { return 3; }   // p253: 複合の色は出さない = 持ち主だけ
 	if (GS->CoreOwner < 0) { return 0; }
-	return (GS->CoreOwner == XGearCCCfg::LocalTeam(GetWorld())) ? 1 : 2;
+	return (GS->CoreOwner == XGearCCCfg::ColorTeam(GetWorld())) ? 1 : 2;   // 🔴 docs/100 §7.1: State 1 = 焼いた青 = 青で描くチーム
 }
 
 AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
@@ -1242,7 +1253,7 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::CoreGlow() const
 		return SiteGlow(0, int32(GSc->CoreOwner), int32(GSc->CoreCapTeam));
 	}
 	const int32 M = CoreMarkEff();
-	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
+	const int32 Local = XGearCCCfg::ColorTeam(GetWorld());   // 🔴 docs/100 §7.1: 青で描くチーム（State 1 = 焼いた青）
 	G.State = M;
 	if (M == 1) { G.A = G.B = GlowTeam(Local); }
 	else if (M == 2) { G.A = G.B = GlowTeam(1 - Local); }
@@ -1265,7 +1276,7 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SiteGlow(int32 Site, int32 OwnT, i
 	// p253（決まり 1・2・5）: 場所の内側の光の 3 色。A = 元の色・Mid = 間の色・B = 制圧している側の色
 	FCCGlow G;
 	const FLinearColor Neu(0.936f, 0.957f, 1.f);
-	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
+	const int32 Local = XGearCCCfg::ColorTeam(GetWorld());   // 🔴 docs/100 §7.1: 青で描くチーム（State 1 = 焼いた青）
 	G.State = (OwnT < 0) ? 0 : ((OwnT == Local) ? 1 : 2);
 	G.A = G.B = G.Mid = (OwnT >= 0) ? GlowTeam(OwnT) : Neu;
 	G.bANeutral = (OwnT < 0);
@@ -1299,7 +1310,7 @@ AXGearCCBoardView::FCCGlow AXGearCCBoardView::SubGlow(const FVector& WorldPos) c
 	FCCGlow G;
 	const FLinearColor Neu(0.936f, 0.957f, 1.f);
 	G.A = G.B = Neu;
-	const int32 Local = XGearCCCfg::LocalTeam(GetWorld());
+	const int32 Local = XGearCCCfg::ColorTeam(GetWorld());   // 🔴 docs/100 §7.1: 青で描くチーム（State 1 = 焼いた青）
 	if (GXGearCCIsleState > 0)
 	{
 		// 確認部屋の見本: 1 両方青 / 2 両方赤 / 3 各中州をその側の色（設計の y < 0 = UE の Y > 0 = 南西 = 青）
@@ -1652,9 +1663,10 @@ void AXGearCCBoardView::TickBoardV2()
 	{
 		Live = FString::Printf(TEXT("%d|%d|%d|%d|%d|%d|%d|L%d|C%d|T%d%d%d"), GS->MatchStartTime >= 0.f ? 1 : 0, int32(GS->CoreOwner), GS->bCoreContested ? 1 : 0, int32(GS->SubOwner0), int32(GS->SubOwner1),
 			(GS->SubCapTeam0 >= 0 && GS->SubCapTeam0 != GS->SubOwner0) ? int32(GS->SubCapTeam0) : -1, (GS->SubCapTeam1 >= 0 && GS->SubCapTeam1 != GS->SubOwner1) ? int32(GS->SubCapTeam1) : -1,
-			XGearCCCfg::LocalTeam(W), (GS->CoreCapTeam != GS->CoreOwner) ? int32(GS->CoreCapTeam) : -1, GlowTbFrom[0] + 1, GlowTbFrom[1] + 1, GlowTbFrom[2] + 1);   // p253: コアの制圧している側・取り返しの覚え
+			XGearCCCfg::ColorTeam(W) + (XGearCCCfg::TeamColorAbs() ? 10 : 0), (GS->CoreCapTeam != GS->CoreOwner) ? int32(GS->CoreCapTeam) : -1, GlowTbFrom[0] + 1, GlowTbFrom[1] + 1, GlowTbFrom[2] + 1);   // p253: コアの制圧している側・取り返しの覚え
 	}
-	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d|H%d|M%d"), BoardV2Eff(), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2,
+	const bool bSwapAB = XGearCCCfg::BoardSwapAB();   // 🔴 docs/100 §7.1: 青のチーム = B の試合 = 焼いた A = 青・B = 赤の線と床を入れ替えて当てる
+	const FString Key = FString::Printf(TEXT("%d|%d|%d|%.3f|%d|G%d|B%d|R%d|W%d|H%d|M%d"), BoardV2Eff() + (bSwapAB ? 1000000 : 0), GXGearCCCanyon, GXGearCCPv, GXGearCCGlowHold, GXGearCCSubWobble, LBGenNow, BlueCandIdx(), GXGearCCRidgeFar, GXGearCCWobbleV2,
 	                                    GXGearCCRidgeHide, GXGearCCMesaFar);   // 🔴 β（docs/80 13.20 ①④）: 遠景の山を隠す・近い台地を外へ
 	const bool bKey = (Key != LastBoardV2Key), bLive = (Live != LastLiveKey);
 	if (!bKey && !bLive) { return; }
@@ -1830,6 +1842,9 @@ void AXGearCCBoardView::ApplyKitMaterials()
 			if (TS.StartsWith(TEXT("CCK_CLS_"))) { Cls = TS.RightChop(8); break; }
 		}
 		if (Cls.IsEmpty()) { continue; }
+		// 🔴 docs/100 §7.1: チームの色を焼いた類（線 GLOW_A / B・床 BASE_A / B = A が青・B が赤）。青のチーム = B の試合は、相手の類の材を当てる（形と置き場はそのまま・色だけ入れ替わる）
+		const bool bTeamCls = Cls == TEXT("GLOW_A") || Cls == TEXT("GLOW_B") || Cls == TEXT("BASE_A") || Cls == TEXT("BASE_B");
+		const FString ClsT = (bTeamCls && XGearCCCfg::BoardSwapAB()) ? (Cls.LeftChop(1) + (Cls.EndsWith(TEXT("A")) ? TEXT("B") : TEXT("A"))) : Cls;
 		UStaticMeshComponent* C = It->GetStaticMeshComponent();
 		if (!C) { continue; }
 		if (bLiveOnlyPass)
@@ -1945,7 +1960,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		else if (BoardName && bLBFloor && !bAssetActor && (InList(Cls, LAFloorCls, 3) || Cls == TEXT("BASE_A") || Cls == TEXT("BASE_B")))
 		{
 			// 🔴 L-B ビット 16: 床 v2（磨いた石畳 + 水たまり）= 18 が作った写し M_CCK_<盤面>_<類>_LB。切れば L-A の床（下の枝）
-			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LB"), **BoardName, *Cls);
+			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LB"), **BoardName, *ClsT);   // docs/100 §7.1: 床 BASE_A / B は入れ替えた類の材
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NLBFloor; } else { ++NLAMiss; }
 		}
@@ -2064,6 +2079,14 @@ void AXGearCCBoardView::ApplyKitMaterials()
 				else if (St == 1) { ++NTreeBlue; } else if (St == 2) { ++NTreeRed; } else { ++NTreeNeutral; }
 				Use = MID;
 			}
+		}
+		if (!Use && bTeamCls && ClsT != Cls && BoardName)
+		{
+			// docs/100 §7.1: 入れ替えた類の元の材（M_CCK_<盤面>_<類>）。無ければ元の材のまま（🔴 を 1 回）
+			const FString Ns = FString::Printf(TEXT("M_CCK_%s_%s"), **BoardName, *ClsT);
+			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *Ns, *Ns));
+			static bool bSwapMissSaid = false;
+			if (!Use && !bSwapMissSaid) { bSwapMissSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-LOOK] 🔴 チームの色の入れ替えの材が無い: %s → この類は焼いた色のまま"), *Ns); }
 		}
 		if (!Use) { ++NOrig; }
 		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }

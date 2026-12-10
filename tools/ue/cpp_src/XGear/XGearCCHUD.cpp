@@ -69,7 +69,7 @@ static double GXGearCCHudMatchSec = 0.0;   // 記録（網の監査 h1 指摘 6�
 static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam)
 {
 	if (GXGearCCHudTeamArt == 1) { return (Team == 0) ? 0 : 1; }   // チームの番号で決める（A = 青の絵・B = 赤の絵）
-	const int32 Rel = (Team == LocalTeam) ? 0 : 1;               // 画面の色の決まり（自分のチーム = 青・相手 = 赤）
+	const int32 Rel = XGearCCCfg::TeamIsBlue(Team, LocalTeam) ? 0 : 1;   // 🔴 docs/100 §7.1: 画面の色の決まり（既定 = 実際のチームの色 = 青のチームなら青の絵 / 相対色の口 = 自分のチーム = 青）
 	return (GXGearCCHudTeamArt == 2) ? (1 - Rel) : Rel;          // 2 = 絵だけ逆（確かめの口 = 自分が赤チームの時の絵）
 }
 // 部品の絵（Kind 0 = 照準 HX / 1 = 敵の印 HM / 2 = 体力の棒 HB〔Role は見ない〕）。無い = 🔴 を 1 回出して nullptr（呼ぶ側は前の線の形で描く）
@@ -159,6 +159,7 @@ void AXGearCCHUD::DrawHUD()
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
 	XGearCCFlow::TickMenuFps(GetWorld());   // 🔴 docs/78 §5z-29 段 2: 試合の外の画面だけ fps の上限（手元だけ）
+	XGearCCCfg::SyncBlueTeam(GetWorld());   // 🔴 docs/100 §7.1: 青のチームの番号（サーバーが配る）を写す
 	if (!GXGearCCHudSeq.IsEmpty())
 	{
 		static double SeqT0 = -1.0; static int32 SeqIdx = -1;
@@ -947,7 +948,7 @@ void AXGearCCHUD::DrawHUD()
 	Put(FString::Printf(TEXT("役割 %s ｜ 速さ %.1f / %.1f m/s ｜ 舵 %.0f °/s ｜ 船体 %.2f × %.2f m"),
 	                    Roles[Me->RoleIdx].Name, Me->SpeedMps(), Me->Move->VMaxMps, Me->Move->YawRateDeg,
 	                    Me->HullLenM, Me->HullWidM), Txt);
-	Put(FString::Printf(TEXT("チーム色: 自分 = %s / 相手 = 赤"), BlueCands[XGearCCCfg::BlueCandIdx()].Name), Txt);
+	Put(FString::Printf(TEXT("チーム色（%s）: 青 = チーム %s〔%s〕/ 赤 = チーム %s ｜ 自チーム = %s ｜ 口 xgear.CCTeamColor（0 ランダム・1 自チーム青・2 自チーム赤）"), XGearCCCfg::TeamColorAbs() ? TEXT("実際の色") : TEXT("相対色"), XGearCCCfg::ColorTeam(GetWorld()) == 0 ? TEXT("A") : TEXT("B"), BlueCands[XGearCCCfg::BlueCandIdx()].Name, XGearCCCfg::ColorTeam(GetWorld()) == 0 ? TEXT("B") : TEXT("A"), XGearCCCfg::TeamIsBlue(Me->Team, Me->Team) ? TEXT("青") : TEXT("赤")), Txt);
 	// 🔴 C-4H: 挙動の組・エイムの組（確認部屋で乗り比べる）
 	{
 		const UXGearCCMovement* Mv = Me->Move;

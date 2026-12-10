@@ -101,6 +101,13 @@ namespace XGearCCCfg
 	int32 FxP1();                       // docs/93 P1: 効果のビット（xgear.CCFxP1・既定 7・1 倒れる絵 / 2 弾の筋・当たり・砲口 / 4 機体の色分け / 8 スキル = 8 は予約 / 16 素材つきの版〔爆発のコマ送り・弾の尾・機体の部品〕= 既定は切）
 	int32 FxLook();                     // 🔴 段 6 b: 帯・見せ弾・火花の見え（xgear.CCFxLook・既定 1 / 0 = 前）
 	FLinearColor TeamColor(int32 Team, int32 LocalTeam);   // 相対色: LocalTeam = 青の候補 / ほか = 赤
+	// 🔴 docs/100 §7.1（Ric 2026-12-10）: 実際のチームの色。青のチームの番号はサーバーが決めて GameState::BlueTeam で配る。手元は毎フレーム写す
+	bool TeamColorAbs();                                // xgear.CCTeamColorAbs（1 既定 = 実際の色 / 0 = 相対色 = 前の作り）
+	bool TeamIsBlue(int32 Team, int32 LocalTeam);       // このチームを青で描くか（実際の色 = 青のチームか / 相対色 = 自分のチームか）
+	int32 ColorTeam(const UWorld* W);                   // 青で描くチームの番号（実際の色 = サーバーの決めた青のチーム / 相対色 = 手元の自機のチーム）
+	void SyncBlueTeam(const UWorld* W);                 // GameState の BlueTeam を手元の写しへ（描く側が毎フレーム呼ぶ）
+	int32 BlueTeamNow();                                // 手元の写し（0 = チーム A が青 / 1 = チーム B が青）
+	bool BoardSwapAB();                                 // 焼いた A = 青・B = 赤の盤面の材を入れ替えて当てるか（実際の色で、青のチーム = B）
 	int32 LocalTeam(const UWorld* W);   // 最初のローカルのプレイヤーコントローラーの機体（AXGearCCPawn）の Team。居なければ 0
 }
 

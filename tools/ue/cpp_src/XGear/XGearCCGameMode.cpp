@@ -331,6 +331,39 @@ AXGearCCGameMode::AXGearCCGameMode()
 // ════ 真実源 ════
 int32 AXGearCCGameMode::BlueCandIdx() const { return XGearCCCfg::BlueCandIdx(); }
 
+// ════ 🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: どちらのチームが青かを決める（サーバーだけ・見えだけ・試合の中身は変えない）════
+static int32 GXGearCCTeamColor = 0;
+static FAutoConsoleVariableRef CVarXGearCCTeamColor(TEXT("xgear.CCTeamColor"), GXGearCCTeamColor,
+	TEXT("CC docs/100 §7.1: チームの色の決め方。0 = ランダム（既定・試合の始めに 1 回・半々）/ 1 = 自チーム青に固定 / 2 = 自チーム赤に固定（自チーム = サーバーの自機のチーム）。自動のランは 0 でも自チーム青（前と同じ色）"));
+static TWeakObjectPtr<UWorld> GXGearCCColorWorld;
+static int32 GXGearCCColorMatches = 0, GXGearCCColorLastMode = -99;
+// bRoll = ランダムを引いてよい時（世界の始め・2 試合目からの試合の始め）。固定の口はいつでも当てる
+static void XGearCCDecideBlue(UWorld* W, int32 OwnTeam, bool bRoll, const TCHAR* Why)
+{
+	AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	if (!W || !GS || W->GetNetMode() == NM_Client) { return; }
+	int32 Want = -1;
+	const TCHAR* How = TEXT("");
+	if (GXGearCCTeamColor == 1) { Want = OwnTeam; How = TEXT("自チーム青に固定"); }
+	else if (GXGearCCTeamColor == 2) { Want = 1 - OwnTeam; How = TEXT("自チーム赤に固定"); }
+	else if (bRoll)
+	{
+		if (XGearSettingsAutoRun()) { Want = OwnTeam; How = TEXT("自動のラン = 引かない = 自チーム青（前と同じ色）"); }
+		else
+		{
+			// 🔴 試合の種から引かない・FMath の乱数も使わない = 実時間の時計の下のビット（同じ種の試合と盤面の数を変えない）
+			const uint64 Cy = FPlatformTime::Cycles64();
+			Want = int32(((Cy >> 5) ^ (Cy >> 13) ^ (Cy >> 23) ^ (Cy >> 37)) & 1ull);
+			How = TEXT("ランダム（半々）");
+		}
+	}
+	if (Want < 0) { return; }
+	const bool bChg = int32(GS->BlueTeam) != Want;
+	GS->BlueTeam = uint8(Want);
+	XGearCCCfg::SyncBlueTeam(W);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] チームの色: 青 = チーム %s・赤 = チーム %s（%s・口 xgear.CCTeamColor %d・%s・自チーム = %s%s）"),
+		Want == 0 ? TEXT("A") : TEXT("B"), Want == 0 ? TEXT("B") : TEXT("A"), How, GXGearCCTeamColor, Why, OwnTeam == 0 ? TEXT("A") : TEXT("B"), bChg ? TEXT("・替わった") : TEXT(""));
+}
 FLinearColor AXGearCCGameMode::TeamColor(int32 Team) const { return XGearCCCfg::TeamColor(Team, PlayerTeam); }
 
 void AXGearCCGameMode::PushStateToGameState()
@@ -426,6 +459,9 @@ void AXGearCCGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	Brd().EnsureLayout();
+	// 🔴 docs/100 §7.1: 世界の始めに 1 回決める（1 試合目はこの色・2 試合目からは試合の始めに引き直す）
+	GXGearCCColorWorld = GetWorld(); GXGearCCColorMatches = 0; GXGearCCColorLastMode = GXGearCCTeamColor;
+	XGearCCDecideBlue(GetWorld(), PlayerTeam, true, TEXT("世界の始め"));
 	// 🔴 完成フェーズ 段 1 ④-2: 盤面の見え（拠点の点光・資産の出し入れ・材・光・霧）は AXGearCCBoardView。この段では生むのも呼ぶのも GameMode（1 フレームの中の順番を前と同じに保つ）
 	FActorSpawnParameters ViewSP;
 	ViewSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -631,6 +667,7 @@ void AXGearCCGameMode::FirstTick()
 void AXGearCCGameMode::Tick(float DeltaSeconds)
 {
 	XGEAR_GT_SCOPE("CCGameMode.Tick");
+	if (GXGearCCColorLastMode != GXGearCCTeamColor) { GXGearCCColorLastMode = GXGearCCTeamColor; XGearCCDecideBlue(GetWorld(), PlayerTeam, false, TEXT("口が替わった")); }   // 🔴 docs/100 §7.1
 	Super::Tick(DeltaSeconds);
 	if (!bFirstTickDone)
 	{
@@ -1131,7 +1168,12 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
 	if (UXGearCCRules::MatchWanted())
 	{
-		if (!Rules) { Rules = NewObject<UXGearCCRules>(this); Rules->Begin(); }
+		if (!Rules)
+		{
+			// 🔴 docs/100 §7.1: 試合の始め（同じ世界の 2 試合目からは引き直す = 毎試合ランダム。1 試合目は世界の始めに決めた色のまま = 画面の途中で色が替わらない）
+			if (GXGearCCColorWorld.Get() == GetWorld() && GXGearCCColorMatches++ > 0) { XGearCCDecideBlue(GetWorld(), PlayerTeam, true, TEXT("試合の始め")); }
+			Rules = NewObject<UXGearCCRules>(this); Rules->Begin();
+		}
 		// 🔴 段 5: bot（規則の前 = 入力を置いてから規則と運動が回る）。計測リグが動いている間は入れない（リグは機体を直に操る 1 台だけの形）
 		if (UXGearCCBots::Wanted() && RigStep < 0)
 		{

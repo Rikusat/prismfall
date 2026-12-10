@@ -27,6 +27,7 @@ struct FXGearCCHudPlate
 	FVector4f Margin = FVector4f(0.f, 0.f, 0.f, 0.f);   // Style 3: 9 スライスの余白（UV の L, T, R, B）
 	int32 Axis = 0;                           // Style 3: 0 = 横に伸ばす（高さは元の比）/ 1 = 縦に伸ばす（幅は元の比）
 	float Angle = 0.f;                        // Style 2・4: 回す角（ラジアン・時計回り）
+	bool bMirrorX = false;                    // Style 7（伸ばさない板）: 左右の鏡で描く（docs/100 §7.1 = 得点の帯）
 	float P0 = 0.f, P1 = 0.f, P2 = 0.f, P3 = 0.f;   // Style 4: P0 = 色の付け替えの強さ・P1 = 明るさ・P2 = 影（1 = 色 Tint の一色の形 = 明るい背景の上の縁取り）/ Style 5: P0 = 再使用の満ち・P1 = 使える・P2 = 使えた瞬間の光・P3 = 暗く（封印・麻痺）
 	bool SameLook(const FXGearCCHudPlate& O) const
 	{

@@ -483,6 +483,12 @@
    "note": "🔴 段 6 ③: 被弾の向き。🔴 監査 段 6 c C-1 = 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源 = 弾の来た所・爆風の中心・レイの中心・ドローン。源が水平 2 m 未満 = 撃った機体の向き）= 手元の自機が動いても弧の向きは変わらない。書くのは規則の ApplyDamage だけ（源は呼ぶ側が SetHitSource で置く）。陰性対照 xgear.CCHitSrcOld 1・🔴 tune5（docs/78 §5z-28 の 23・Ric 2026-12-10）: FromRole（uint8）= 撃った機体の役（0〜4・255 = まだ無い）= 持ち主の手元が被弾の音を撃ってきた相手のロールで替える。書くのは同じ ApplyDamage の同じ枝だけ（Serial と一緒・10 回/秒まで）。役は全員に見える欄（RoleIdx・機体の形・弾の見え）= 敵に配らない値ではない（N-10）・分身の弾 = 弾の持ち主は本物（XGearCCCombat.cpp の FireDecoyShots・XGearCCSkills.cpp の DecoyAct の Pr.Owner）= ApplyDamage の From も本物 = 本物の弾と同じ値（ジャマー）"
   },
   {
+   "name": "AXGearCCGameState::BlueTeam",
+   "to": "全員",
+   "rate": "変わったとき（世界の始めに 1 回・同じ世界の 2 試合目からは試合の始めに 1 回・口 xgear.CCTeamColor を替えた時）= 1 バイト",
+   "note": "🔴 docs/100 §7.1（Ric 2026-12-10 22:15）: 青で描くチームの番号（0 = チーム A / 1 = チーム B）。見えだけ = 規則・運動・bot は読まない（読むのは色を決める手元の関数 XGearCCCfg::SyncBlueTeam だけ）。決めるのはサーバーの GameMode（XGearCCDecideBlue・実時間の時計の下のビット = 試合の種と FMath の乱数を使わない・自動のランは自チーム青に固定）。全員に同じ値 = 敵に隠す物ではない（色の割り当て）"
+  },
+  {
    "name": "AXGearCCGameState::Rule5t",
    "to": "全員",
    "rate": "変わったとき・上限 10 /s（試合の頭に 1 回・サーバーの cvar を変えた時）",
@@ -892,6 +898,14 @@
    "pattern": "(->|\\.)Spotted\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])Spotted\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
    "allow_files": [
     "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "青のチームの番号（GameState::BlueTeam = docs/100 §7.1）",
+   "pattern": "(->|\\.)BlueTeam\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCGameState\\.h"
    ]
   },
   {

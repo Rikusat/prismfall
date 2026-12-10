@@ -157,6 +157,8 @@ namespace XGearCCVfx
 {
 float ExpK(UWorld* W) { return ExpKImpl(W); }   // p235: 効果の明るさの倍率（盤面の露出の偏りから）
 float ExpKLast() { return GExpKCached; }
+void ForceTeamColors() { LastMpc = -100.f; }   // 🔴 docs/100 §7.1
+void PushTeamColorsNow(UWorld* W) { if (W && On(W)) { LastMpc = -100.f; PushTeamColors(W); } }
 
 bool On(const UWorld* W)
 {
