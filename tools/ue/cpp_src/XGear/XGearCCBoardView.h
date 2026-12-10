@@ -159,7 +159,7 @@ public:
 	bool DarkClock(float& OutTau, float& OutSkyT) const;   // 稲光の時計（暗くなり始めからの実時間の秒）
 	void EnsureBoltSphere();
 	float DarkNow = 0.f;                // 今の暗闇の重み（0 = 掛かっていない）
-	float DarkSkyBase = -1.f;           // 暗闇を掛けた後の空の光の強さ（稲光の一瞬の持ち上げの基）
+	float DarkKeyBase = -1.f;           // 暗闇の中の埋めの光（真上から・色なし）の強さ（稲光の一瞬の持ち上げの基）
 	int32 DarkLogKey = -1;
 	int32 DarkPulseKey = -1;            // 音へ渡した最後の山（稲光の番号 × 4 + 山）
 	bool bBoltLit = false, bBoltTried = false;
