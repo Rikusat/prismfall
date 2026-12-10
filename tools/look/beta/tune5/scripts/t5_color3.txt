@@ -1,0 +1,11 @@
+# docs/100 §7.1 段 A の 4: 占領の棒の途中・コアの持ち主の灯（下見の口 xgear.CCCoreOwner）を、起動の時から色を決めた試合で撮る。枚 = hm_t3_<場面>
+0.50 xgear.CCSkyT 90
+1.00 xgear.CCVfxDo me:-125.90:-101.95:90
+2.60 xgear.CCVfxDo png:hm_t3_capmid
+4.20 xgear.CCVfxDo png:hm_t3_capmid2
+6.00 xgear.CCVfxDo me:-57.36:-81.92:55
+6.50 xgear.CCCoreOwner 0
+8.00 xgear.CCVfxDo png:hm_t3_core_a
+8.60 xgear.CCCoreOwner 1
+10.10 xgear.CCVfxDo png:hm_t3_core_b
+10.70 xgear.CCCoreOwner -1
