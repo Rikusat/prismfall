@@ -1,0 +1,16 @@
+# ジャマーの射撃の音: 製品の導線の本物の試合（bot 8 機）で、自機を拠点の外へ置いてから撃つ（拠点の区画の中からは撃てない）
+3.0 xgear.CCVfxDo me:-57.36:-81.92:55
+5.0 xgear.CCFeelRigFire 1
+9.0 xgear.CCFeelRigFire 0
+12.0 xgear.CCVfxDo me:-57.36:-81.92:55
+12.5 xgear.CCVfxDo skill:q:0:0
+14.0 xgear.CCFeelRigFire 1
+18.0 xgear.CCFeelRigFire 0
+21.0 xgear.CCVfxDo me:-57.36:-81.92:55
+21.5 xgear.CCVfxDo skill:q:4:0
+23.0 xgear.CCFeelRigFire 1
+27.0 xgear.CCFeelRigFire 0
+30.0 xgear.CCVfxDo me:-57.36:-81.92:55
+30.5 xgear.CCVfxDo skill:q:2:0
+32.0 xgear.CCFeelRigFire 1
+36.0 xgear.CCFeelRigFire 0

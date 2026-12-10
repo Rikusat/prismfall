@@ -1,0 +1,9 @@
+# docs/78 §5z-29: ロール別の音 44 本を 1 回ずつ（xgear.CCRoleTest）→ ジャマーが透明（右クリック）を押したまま撃つ → 透明を離した直後に撃つ
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+2.0 xgear.CCRoleTest 1
+74.0 xgear.CCVfxDo skill:q:4:0
+76.0 xgear.CCVfxDo skill:alt:4:4.0
+77.0 xgear.CCFeelRigFire 1
+80.0 xgear.CCFeelRigFire 0
+83.0 xgear.CCFeelRigFire 1
+86.0 xgear.CCFeelRigFire 0
