@@ -1,0 +1,5 @@
+# tune7 段 B: 長い助走で外環の縁へ（x = 165 から東の端 233.5 へ・Space）
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCVfxDo me:165:0:0
+1.3 xgear.CCProtoKeys space
+9.0 xgear.CCProtoKeys
