@@ -242,7 +242,7 @@ static float RoleCamUpFromCvar(int32 R)
 	if (GXGearCCCamUpAll >= 0.f) { return FMath::Clamp(GXGearCCCamUpAll, 0.f, 3.f); }               // 測る口
 	if (Vals.Num() == 0)
 	{
-		static const float PresetAll[5] = { 0.15f, 0.15f, 0.15f, 0.40f, 0.20f };   // 🔴 tune8: 全ロール（O・J = Ric が tune7 で見た値・A・D・S = 同じ決まりで枚から測った値）
+		static const float PresetAll[5] = { 0.15f, 0.35f, 0.30f, 0.40f, 0.20f };   // 🔴 tune8: 全ロール（O・J = Ric が tune7 で見た値・A・D・S = 枚で測って、照準の下の端から船体の上端までの空きをジャマーの +58 画素〔900p〕にそろえた値 = t8_cam_gap.py）
 		static const float PresetOJ[5] = { 0.f, 0.f, 0.f, 0.40f, 0.20f };          // tune7 の xgear.CCOpFix 1
 		if (R < 0 || R >= 5) { return 0.f; }
 		if (GXGearCCCamUpSet == 1) { return PresetAll[R]; }
