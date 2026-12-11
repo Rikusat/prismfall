@@ -476,6 +476,13 @@ void AXGearCCHUD::DrawHUD()
 					const FVector Top = Ot->GetActorLocation() + FVector(0.f, 0.f, bV2 ? 185.f : 230.f);
 					const float DistM = float(FVector::Dist(CamP, Top)) / 100.f;
 					if (DistM > 260.f) { continue; }
+					if (Me->bDead && XGearCCCfg::Hud3Live() && XGearCCCfg::Hud3RingClear() != 0)
+					{
+						// 🔴 tune7（批評）: 復帰待ちの輪（中心 = 画面の真ん中・高さ 447 / 900・半径 128 U）の中に写る機体の印・名札・棒は描かない = 残り秒の数字に重ならない
+						const FVector SpR = Project(Top);
+						const float Ur = H / 900.f, Dxr = float(SpR.X) - W * 0.5f, Dyr = float(SpR.Y) - 447.f * Ur, Rr = 128.f * Ur + H * 0.075f;
+						if (SpR.Z > 0.f && Dxr * Dxr + Dyr * Dyr < Rr * Rr) { continue; }
+					}
 					const bool bAlly = (Ot->Team == Me->Team);
 					// 🔴 段 4 波 3: 印の付いた敵（スキャン・ドローン = 味方だけに届く器）は、壁越しでも印と HP の棒を出す
 					const AXGearCCTeamState* TsH = AXGearCCTeamState::Get(GetWorld(), Me->Team);

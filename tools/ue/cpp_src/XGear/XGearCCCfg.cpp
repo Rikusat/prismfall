@@ -458,6 +458,8 @@ static int32 GXGearCCHudChibiTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudChibiTest(TEXT("xgear.CCHudChibiTest"), GXGearCCHudChibiTest, TEXT("CC 確かめ: 1 = デフォルメの画の代わりに試しの画（T_CC_HCT_<役> = 役の番号の数の白い丸・縁の市松）を出す = 受け口の位置と大きさを見る（既定 0）"));
 static int32 GXGearCCHud3Killer = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"), GXGearCCHud3Killer, TEXT("CC Ric 2026-12-11: 復帰の輪の印。1 = 既定 = 自分を倒した敵のロールの印（敵チームの色）を輪の上に離して出す・倒した相手が居ない時は出さない / 0 = 前 = 自分のロールの印を輪の上の端に重ねて出す"));
+static int32 GXGearCCHud3RingClear = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3RingClear(TEXT("xgear.CCHud3RingClear"), GXGearCCHud3RingClear, TEXT("CC tune7（批評 = 復帰の円の中で数字に敵の印が重なる）: 1 = 既定 = 復帰待ちの間、輪の中に写る機体の頭上の印・名札・体力の棒を描かない / 0 = 前 = 描く"));
 static bool GXGearCCHud3Live = false;
 int32 Hud3() { return GXGearCCHud3; }
 float Hud3Back() { return FMath::Clamp(GXGearCCHud3Back, 0.f, 1.f); }
@@ -471,6 +473,7 @@ int32 Hud3Fit() { return GXGearCCHud3Fit; }
 int32 HudChibi() { return GXGearCCHudChibi & 15; }
 int32 HudChibiTest() { return GXGearCCHudChibiTest; }
 int32 Hud3Killer() { return GXGearCCHud3Killer; }
+int32 Hud3RingClear() { return GXGearCCHud3RingClear; }
 void SetHud3Live(bool bLive) { GXGearCCHud3Live = bLive; }
 bool Hud3Live() { return GXGearCCHud3Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組

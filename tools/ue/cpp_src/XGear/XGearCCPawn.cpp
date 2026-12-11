@@ -1691,7 +1691,7 @@ float AXGearCCPawn::BodyRelYawDeg() const
 //   xgear.CCProto 1 = 入（既定 0 = 今の操作）。人が乗る手元の自機だけ（網の役 Local）。数の口は −1 = 組の値。組 = xgear.CCProtoSet 0 おとなしい / 1 既定 / 2 強い
 static int32 GXGearCCProto = 0;
 static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
-	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ"));
+	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・繋いできた人が居る時は効かない・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
 static int32 GXGearCCProtoSet = 1;
 static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 0 = おとなしい / 1 = 既定 / 2 = 強い（滑り・押す力・行き着く速さ・跳ね返りが変わる）。数の口（−1 でない物）が勝つ"));
 static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
@@ -1732,6 +1732,20 @@ namespace
 			static bool bWarned = false;
 			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンか親の自機だけ")); }
 			return false;
+		}
+		// 🔴 監査 tune7 破 1・破 2（N-14・N-10）: 繋いできた人（手元でない PlayerController）が 1 人でも居る世界では掛けない = 親だけ別の式で動かない・分身と本体の動きの差を人に配らない
+		if (const UWorld* Wp = P->GetWorld())
+		{
+			for (FConstPlayerControllerIterator It = Wp->GetPlayerControllerIterator(); It; ++It)
+			{
+				const APlayerController* Pc = It->Get();
+				if (Pc && !Pc->IsLocalController())
+				{
+					static bool bWarnedRemote = false;
+					if (!bWarnedRemote) { bWarnedRemote = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 繋いできた人が居る（手元でない PlayerController）= 操作の試作は効かない（今の操作のまま）。試作は 1 人（bot との試合・確認部屋）の時だけ")); }
+					return false;
+				}
+			}
 		}
 		return !P->Move->bBotIn && P->IsLocallyControlled() && P->IsPlayerControlled();
 	}
@@ -3031,7 +3045,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	//    資産の材（MI_XGear_<鍵>）の欄（絵・数・色）を動的な材へ写す = 見えは同じ。形が替わったら掛け直す。口を切る = 資産の材へ戻す。ほかの機体・サーバーには掛けない
 	{
 		const bool bHoleFix = (GXGearCCOpFix == 3 || GXGearCCOpFix == 4) && (RoleIdx == 3 || RoleIdx == 4);   // まとめの口 = オペレーターとジャマーだけ
-		const bool bHole = (GXGearCCHullHole != 0 || bHoleFix) && !bShipBlack && Body && Body->GetStaticMesh() && IsLocallyControlled() && IsPlayerControlled();
+		const bool bHole = (GXGearCCHullHole != 0 || bHoleFix) && !bShipBlack && !bDead && Body && Body->GetStaticMesh() && IsLocallyControlled() && IsPlayerControlled();   // 🔴 監査 tune7 軽い 4: 倒れている間は外す（破片が透かしの材を写さない）
 		if (bHole)
 		{
 			static TWeakObjectPtr<UMaterialInterface> GHole;
