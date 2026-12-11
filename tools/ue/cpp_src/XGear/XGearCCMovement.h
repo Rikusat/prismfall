@@ -442,7 +442,7 @@ public:
 		float BrakeK = 1.f;        // ブレーキ（Ctrl）= 組のブレーキ × これ
 		float CoastMps2 = 8.f;     // 目標より速い時に落ちる率 m/s²（Space を離した後・W を離した後）
 		float Bounce = 0.55f;      // 壁の跳ね返り（面へ向かう速さの何倍で戻るか・Space の間だけ）
-		float BounceMinMps = 1.5f; // これより遅い当たりは跳ね返らない（前の壁の応答）
+		float BounceMinMps = 4.f;   // これより遅い当たりは跳ね返らない（前の壁の応答 = 沿って滑る。1.5 では押し付けたまま小さく跳ね続けた）
 		float BounceCutS = 0.45f;  // 補助 1・4 の窓 秒
 		float ReturnK = 1.f;       // Shift を離した後 0.6 秒の舵の利きの倍率（向き直りの速さ）
 		float TurnK = 1.f;         // 舵の利きの倍率（試作の間ずっと）

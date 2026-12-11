@@ -1,0 +1,26 @@
+# tune7 段 B: 操作の試作を実キーの口で動かす台本 2（試合の秒）。出撃点 (0, -184)・北向き 90° から。場面ごとに置き直す
+0.5 xgear.CCProtoKeys
+# A 無操作（牛歩）→ B W → C 離す
+4.0 xgear.CCProtoKeys w
+8.0 xgear.CCProtoKeys
+# D Space でまっすぐ → 右へ 90° 向きを変える（滑る・ドリフト）
+11.0 xgear.CCVfxDo me:0:-184:90
+11.3 xgear.CCProtoKeys space
+14.3 xgear.CCProtoTurn 1125 0.5
+17.5 xgear.CCProtoKeys
+# E Space + Shift = 機体は直進・照準だけ左へ・撃つ → Shift を離す（向き直る）→ Ctrl
+18.5 xgear.CCVfxDo me:0:-184:90
+18.8 xgear.CCProtoKeys space
+21.0 xgear.CCProtoKeys space shift
+21.2 xgear.CCProtoTurn -1500 0.5
+21.8 xgear.CCProtoKeys space shift lmb
+23.0 xgear.CCProtoKeys space
+25.0 xgear.CCProtoKeys ctrl
+# F 出撃点から南（後ろ）へ Space = 壁か縁に当たる
+27.0 xgear.CCVfxDo me:0:-184:270
+27.3 xgear.CCProtoKeys space
+34.0 xgear.CCProtoKeys
+# G 斜めに縁へ
+35.0 xgear.CCVfxDo me:0:-184:215
+35.3 xgear.CCProtoKeys space
+42.0 xgear.CCProtoKeys
