@@ -1516,6 +1516,10 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 {
 	const FProtoCfg& P = Proto;
 	++ProtoSteps;
+	// 🔴 tune8: 今のブーストの計器（飛行中だけ使う）を、地上の試作の間に回復させる = 今の式の「離している時」と同じ。空にした後のロックも外す
+	bBoostLock = false;
+	BoostIdleT += Dt;
+	if (BoostIdleT >= BoostRegenDelay) { BoostMeter = FMath::Min(1.f, BoostMeter + Dt / FMath::Max(BoostRegenSec, 0.05f)); }
 	float VF = FVector::DotProduct(Velocity, Fwd) / M2Cm;
 	float VR = FVector::DotProduct(Velocity, Right) / M2Cm;
 	const float T = FMath::Clamp(Throttle, -1.f, 1.f);

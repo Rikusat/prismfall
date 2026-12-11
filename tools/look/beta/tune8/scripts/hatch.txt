@@ -1,0 +1,10 @@
+# tune8 段 B: 倒れた可動橋の葉の上（落とし口 SE#0 の 40 m 手前・確認部屋の落とし口の練習と同じ点）から、Space で落とし口へ
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCBridge 1
+4.0 xgear.CCVfxDo me:31.3:-25.0:321:18.33
+4.3 xgear.CCProtoKeys space
+9.5 xgear.CCProtoKeys
+# W だけ（今の速さ）でも同じ点から
+11.0 xgear.CCVfxDo me:31.3:-25.0:321:18.33
+11.3 xgear.CCProtoKeys w
+17.0 xgear.CCProtoKeys

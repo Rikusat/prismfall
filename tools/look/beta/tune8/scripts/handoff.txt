@@ -1,0 +1,27 @@
+# tune8 段 B: 最高速から別の状態へ移る場面（突進・口を切る・落とし口・右クリック = オペレーターは飛行の入り切り）
+0.5 xgear.CCProtoKeys
+# 1 最高速で Q（アサルト = 突進）
+2.0 xgear.CCVfxDo me:0:-184:90
+2.3 xgear.CCProtoKeys space
+5.3 xgear.CCProtoKeys space q
+5.6 xgear.CCProtoKeys space
+7.5 xgear.CCProtoKeys
+# 2 最高速で口を切る → 入れ直す（Space は押したまま）
+9.5 xgear.CCVfxDo me:0:-184:90
+9.8 xgear.CCProtoKeys space
+12.8 xgear.CCProto 0
+14.8 xgear.CCProto 1
+16.5 xgear.CCProtoKeys
+# 3 最高速で右クリック（オペレーター = 飛行へ入る → 2 秒飛ぶ → もう一度で降りる）
+18.5 xgear.CCVfxDo me:0:-184:90
+18.8 xgear.CCProtoKeys space
+21.8 xgear.CCProtoKeys space rmb
+22.1 xgear.CCProtoKeys space
+24.1 xgear.CCProtoKeys space rmb
+24.4 xgear.CCProtoKeys space
+26.5 xgear.CCProtoKeys
+# 4 倒れた可動橋の葉の上から、落とし口へ最高速で（確認部屋の落とし口の練習と同じ点）
+28.0 xgear.CCBridge 1
+30.5 xgear.CCVfxDo me:31.3:-25.0:321
+30.8 xgear.CCProtoKeys space
+35.5 xgear.CCProtoKeys
