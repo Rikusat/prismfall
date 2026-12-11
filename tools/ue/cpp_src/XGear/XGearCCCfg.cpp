@@ -430,27 +430,50 @@ static FAutoConsoleVariableRef CVarXGearCCHudFontSet(TEXT("xgear.CCHudFontSet"),
 static int32 GXGearCCHudFaceDy = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudFaceDy(TEXT("xgear.CCHudFaceDy"), GXGearCCHudFaceDy,
 	TEXT("CC: 書体ごとの字の縦の位置を書体 A（Tomorrow）にそろえる（1 = 既定 / 0 = そろえない = 書体の線のまま）"));
-int32 HudFontSet() { return FMath::Clamp(GXGearCCHudFontSet, 0, 7); }
+// 🔴 tune6 段 4（Ric 2026-12-11・docs/94 §2.14）: HUD の全刷新（HUD3）の口
+static int32 GXGearCCHud3 = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3(TEXT("xgear.CCHud3"), GXGearCCHud3,
+	TEXT("CC Ric 2026-12-11: 試合中の HUD。1 = 既定 = 全刷新（上の中央・味方の列・キルログ・自分のパネル・復帰待ちの輪 = HUD3 の部品 / 照準と印 = v5 / 字 = Chakra Petch 斜体）/ 0 = 前の HUD 全体"));
+static float GXGearCCHud3Back = 0.60f;
+static FAutoConsoleVariableRef CVarXGearCCHud3Back(TEXT("xgear.CCHud3Back"), GXGearCCHud3Back, TEXT("CC Ric 2026-12-11: HUD3 の枠の下に敷く暗い板の不透明度（既定 0.60・0 = 敷かない・1 = 濃い）"));
+static float GXGearCCHudDarkDim = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCHudDarkDim(TEXT("xgear.CCHudDarkDim"), GXGearCCHudDarkDim,
+	TEXT("CC Ric 2026-12-11: 終盤の暗闇の中で HUD（一覧で描く板・字・線）の明るさに掛ける数（既定 1.0 = 変えない・例 0.7。照準と敵の印は下げない）"));
+static float GXGearCCHudXhair5 = 0.35f;
+static FAutoConsoleVariableRef CVarXGearCCHudXhair5(TEXT("xgear.CCHudXhair5"), GXGearCCHudXhair5, TEXT("CC Ric 2026-12-11: 照準 v5 の大きさ = 画 256 × 256 に掛ける数（既定 0.35 = 1600 × 900 の画面で約 90 px・画面の高さに合わせて伸び縮み）"));
+static int32 GXGearCCHud3Ring = 0;
+static FAutoConsoleVariableRef CVarXGearCCHud3Ring(TEXT("xgear.CCHud3Ring"), GXGearCCHud3Ring, TEXT("CC Ric 2026-12-11: 復帰待ちの輪。0 = 既定 = 復帰に向けて上から時計回りに満ちる / 1 = 残りの分だけ光る（減っていく）"));
+static bool GXGearCCHud3Live = false;
+int32 Hud3() { return GXGearCCHud3; }
+float Hud3Back() { return FMath::Clamp(GXGearCCHud3Back, 0.f, 1.f); }
+float HudDarkDim() { return FMath::Clamp(GXGearCCHudDarkDim, 0.2f, 1.f); }
+float HudXhair5() { return FMath::Clamp(GXGearCCHudXhair5, 0.10f, 1.50f); }
+int32 Hud3Ring() { return GXGearCCHud3Ring; }
+void SetHud3Live(bool bLive) { GXGearCCHud3Live = bLive; }
+bool Hud3Live() { return GXGearCCHud3Live; }
+// 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組
+int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); return (GXGearCCHud3Live && S == 7) ? 8 : S; }
 float HudFaceDy(int32 Set, int32 Face)
 {
 	if (GXGearCCHudFaceDy == 0) { return 0.f; }
 	static const float Dy[7][3] = { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { -0.0105f, -0.0105f, -0.0105f }, { -0.018f, -0.019f, -0.0175f },
 	                                { -0.1505f, -0.1465f, -0.1465f }, { -0.0445f, -0.0445f, -0.0445f }, { -0.167f, -0.159f, -0.1705f } };
-	Set = FMath::Clamp(Set, 0, 7);
+	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
+	if (Set == 8) { return Dy[2][FMath::Min(Face, 2)]; }   // 組 8 = Chakra Petch（組 2 と同じ書体の線）
 	if (Set == 7) { return Face == 3 ? Dy[4][2] : Dy[5][Face]; }
 	return Dy[Set][FMath::Min(Face, 2)];
 }
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
-	Set = FMath::Clamp(Set, 0, 7);
+	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
 	// 🔴 Ric 2026-11-25（docs/78 §5z）: 組 7 = 字の種類 0〜2 は E（IBM Plex Sans Condensed + IBM Plex Sans JP）/ 3（大きな数字）は D の数字（Kanit 斜めの Bold）
 	if (Set == 7) { return Face == 3 ? HudFontOfSet(4, 2) : HudFontOfSet(5, Face); }
 	if (Face == 3) { Face = 2; }   // ほかの組の大きな数字 = その組の数字の字
 	if (Set == 0) { return Face == 1 ? HudFontLightBase() : HudFontBase(); }
-	static UFont* GSet[7][3] = {};
-	static bool bTried[7][3] = {};
+	static UFont* GSet[9][3] = {};
+	static bool bTried[9][3] = {};
 	if (GSet[Set][Face]) { return GSet[Set][Face]; }
 	UFont* Fallback = Face == 1 ? HudFontLightBase() : HudFontBase();
 	if (bTried[Set][Face]) { return Fallback; }
@@ -458,16 +481,18 @@ UFont* HudFontOfSet(int32 Set, int32 Face)
 	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
 	if (!Base) { return Fallback; }
 	// [組][字の種類] = 欧字 / 日本語（数字の字は欧字だけ = 数字は必ず欧字の書体で描く）
-	static const TCHAR* Lat[7][3] = { {}, { TEXT("Tomorrow-SemiBoldItalic.ttf"), TEXT("Tomorrow-Light.ttf"), TEXT("Tomorrow-BoldItalic.ttf") },
+	static const TCHAR* Lat[9][3] = { {}, { TEXT("Tomorrow-SemiBoldItalic.ttf"), TEXT("Tomorrow-Light.ttf"), TEXT("Tomorrow-BoldItalic.ttf") },
 	                                  { TEXT("ChakraPetch-SemiBoldItalic.ttf"), TEXT("ChakraPetch-Light.ttf"), TEXT("ChakraPetch-BoldItalic.ttf") },
 	                                  { TEXT("BarlowSemiCondensed-SemiBoldItalic.ttf"), TEXT("BarlowSemiCondensed-Light.ttf"), TEXT("BarlowSemiCondensed-BoldItalic.ttf") },
 	                                  { TEXT("Kanit-SemiBoldItalic.ttf"), TEXT("Kanit-Light.ttf"), TEXT("Kanit-BoldItalic.ttf") },
 	                                  { TEXT("IBMPlexSansCondensed-SemiBoldItalic.ttf"), TEXT("IBMPlexSansCondensed-Light.ttf"), TEXT("IBMPlexSansCondensed-BoldItalic.ttf") },
-	                                  { TEXT("TitilliumWeb-SemiBoldItalic.ttf"), TEXT("TitilliumWeb-Light.ttf"), TEXT("TitilliumWeb-BoldItalic.ttf") } };
-	static const TCHAR* Jp[7][2] = { {}, { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("ZenKakuGothicNew-Medium.ttf"), TEXT("ZenKakuGothicNew-Light.ttf") },
+	                                  { TEXT("TitilliumWeb-SemiBoldItalic.ttf"), TEXT("TitilliumWeb-Light.ttf"), TEXT("TitilliumWeb-BoldItalic.ttf") }, {},
+	                                  // 🔴 tune6 段 4（Ric 2026-12-11）: 組 8 = HUD3 = Chakra Petch 斜体（Ric の 4 本のうち 2 本・許諾 = SIL OFL 1.1 = docs/97）
+	                                  { TEXT("ChakraPetch-Italic-SemiBold.ttf"), TEXT("ChakraPetch-Italic-SemiBold.ttf"), TEXT("ChakraPetch-Italic-Bold.ttf") } };
+	static const TCHAR* Jp[9][2] = { {}, { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("ZenKakuGothicNew-Medium.ttf"), TEXT("ZenKakuGothicNew-Light.ttf") },
 	                                 { TEXT("BIZUDPGothic-Regular.ttf"), TEXT("BIZUDPGothic-Regular.ttf") },
 	                                 { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, { TEXT("IBMPlexSansJP-Medium.ttf"), TEXT("IBMPlexSansJP-Light.ttf") },
-	                                 { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") } };
+	                                 { TEXT("MPLUS1p-Medium.ttf"), TEXT("MPLUS1p-Light.ttf") }, {}, { TEXT("IBMPlexSansJP-Medium.ttf"), TEXT("IBMPlexSansJP-Light.ttf") } };
 	const FString Dir = FPaths::ProjectContentDir() / TEXT("XGearFonts") / TEXT("cand");
 	const FString L = Dir / Lat[Set][Face];
 	const FString J = Dir / Jp[Set][Face == 1 ? 1 : 0];

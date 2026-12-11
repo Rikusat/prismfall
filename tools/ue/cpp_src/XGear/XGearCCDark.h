@@ -60,6 +60,9 @@ namespace XGearCCDark
 	bool LastStrike(FHeard& Out);        // いちばん新しい稲光（まだ 1 つも無い = false）
 	int32 StrikeCount();                 // この世界で受けた山の数
 	void ResetWorld();                   // 世界の始めに控えを消す
+	// tune6 段 4: 今 画面に出ている暗闇の重み 0〜1（盤面の見えが毎フレーム置く・HUD の明るさの口 xgear.CCHudDarkDim が読む）
+	void SetShown(float W);
+	float Shown();
 
 	FString Describe();
 	int32 CvarKey();                     // 口が変わったかを見る数（配り直しの鍵）

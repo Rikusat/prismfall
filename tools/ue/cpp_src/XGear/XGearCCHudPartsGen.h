@@ -87,4 +87,12 @@ namespace XGearCCHudPartsGen
 	inline constexpr float HM_Box[2][5][4] = { { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } }, { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } } };
 	inline constexpr float HB_Box[2][4] = { { 4.f, 10.f, 253.f, 55.f }, { 4.f, 10.f, 253.f, 55.f } };   // 体力の棒の絵の箱（256 × 64 の中）
 	inline constexpr float HB_Core[2][4] = { { 10.f, 20.f, 246.f, 44.f }, { 10.f, 20.f, 246.f, 44.f } };   // 棒の芯（不透明の所）= 塗りの割合を切る箱
+	// 🔴 tune6 段 4a: 照準と印 v5（hud_match_v5）= ひし形の印と体力の棒の箱（並びは上と同じ）。照準は 256 四方の真ん中が狙う点 = 箱は使わない
+	inline constexpr int Hud5_N = 22;
+	inline constexpr float H5M_Box[2][5][4] = { { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } }, { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } } };
+	inline constexpr float H5B_Box[2][4] = { { 4.f, 10.f, 253.f, 55.f }, { 4.f, 10.f, 253.f, 55.f } };
+	inline constexpr float H5B_Core[2][4] = { { 10.f, 20.f, 246.f, 44.f }, { 10.f, 20.f, 246.f, 44.f } };
+	// 🔴 tune6 段 4b: HUD の全刷新の部品（hud3）の数・制圧の棒の溝（見本の中身を抜いた所・テクスチャの比 x0, y0, x1, y1）
+	inline constexpr int Hud3_N = 42;
+	inline constexpr float H3_CapGroove[4] = { 0.0562f, 0.3452f, 0.9455f, 0.6667f };
 }

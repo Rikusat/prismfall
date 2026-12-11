@@ -87,6 +87,13 @@ private:
 	bool LookEndPlateAt(int32 Win, float Cx, float Cy, float Wd, float& OutBottom);   // 🔴 見え 6（Ric 2026-11-25）: 決着の帯のガラスの板（U72 勝ち / U73 負け）
 	void DrawRefTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 上 = 得点の帯 + 拠点の印 + コアの制圧の棒（お手本の上中央）
 	void DrawGlassSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);  // 左下 = 枠を外したガラスの板（お手本の自機の板）
+	// 🔴 tune6 段 4（Ric 2026-12-11・docs/94 §2.14）: HUD の全刷新（HUD3 の部品）= 上の中央・味方の列・キルログ・自分のパネル・復帰待ちの輪
+	void DrawH3Top(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawH3Allies(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	int32 DrawH3Feed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawH3Self(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawH3Respawn(class AXGearCCPawn* Me, const class AXGearCCGameState* G, float RemR);
+	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
 	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）
 	int32 LookWorldIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 	int32 LookTagClampN = 0, LookTagCrossN = 0;   // §5v-3: 札が画面の端を越える所を内へ寄せた回数・寄せずに切れた回数（xgear.CCHudTagClamp 0 = 陰性対照）

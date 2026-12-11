@@ -174,8 +174,12 @@ bool XGearCCDark::LastStrike(FHeard& Out)
 
 int32 XGearCCDark::StrikeCount() { return GHeardN; }
 
+static float GXGearCCDarkShown = 0.f;
+void XGearCCDark::SetShown(float W) { GXGearCCDarkShown = FMath::Clamp(W, 0.f, 1.f); }
+float XGearCCDark::Shown() { return GXGearCCDarkShown; }
 void XGearCCDark::ResetWorld()
 {
+	GXGearCCDarkShown = 0.f;
 	bHeard = false;
 	GHeardN = 0;
 	GHeard = FHeard();

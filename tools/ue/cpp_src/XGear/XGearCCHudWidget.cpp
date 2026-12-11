@@ -59,7 +59,7 @@ namespace
 	}
 }
 
-void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 7); }   // 🔴 2026-11-25: 組 7 = Ric の割り当て（Kanit + IBM Plex）   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
+void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 8); }   // 🔴 2026-11-25: 組 7 = Ric の割り当て（Kanit + IBM Plex）   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
 bool UXGearCCHudWidget::BlurOn() { return GXGearCCHudBlur != 0 && GXGearCCHudBlurStr > 0.f; }
 int32 UXGearCCHudWidget::FontSet() { return GFontSet; }
 

@@ -72,23 +72,40 @@ static int32 XGearCCHudArtCol(int32 Team, int32 LocalTeam)
 	const int32 Rel = XGearCCCfg::TeamIsBlue(Team, LocalTeam) ? 0 : 1;   // 🔴 docs/100 §7.1: 画面の色の決まり（既定 = 実際のチームの色 = 青のチームなら青の絵 / 相対色の口 = 自分のチーム = 青）
 	return (GXGearCCHudTeamArt == 2) ? (1 - Rel) : Rel;          // 2 = 絵だけ逆（確かめの口 = 自分が赤チームの時の絵）
 }
+// 🔴 tune6 段 4a（Ric 2026-12-11・docs/94 §2.14）: 照準と印 v5 を使うか = HUD3 で描くフレーム + v5 の絵が在る（1 回だけ調べる・資産は世界をまたいで同じ）
+static bool XGearCCHudV5()
+{
+	static int32 Has = -1;
+	if (Has < 0)
+	{
+		Has = (UXGearCCHudWidget::PartTex(FName(TEXT("H5X_blue_assault"))) && UXGearCCHudWidget::PartTex(FName(TEXT("H5M_blue_assault"))) && UXGearCCHudWidget::PartTex(FName(TEXT("H5B_blue")))) ? 1 : 0;
+		if (Has == 0) { UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 照準と印 v5 の絵が無い（T_CC_H5X_ / H5M_ / H5B_ = tools/ue/25_import_cc_ui_parts.py が取り込む）→ v2 の絵で描く")); }
+	}
+	return Has == 1 && XGearCCCfg::Hud3Live();
+}
+// 印の絵の箱・棒の芯の箱（板の画素）= 版ごとの測りの数
+static const float* XGearCCHudMBox(int32 Ci, int32 Ri) { return XGearCCHudV5() ? XGearCCHudPartsGen::H5M_Box[Ci][Ri] : XGearCCHudPartsGen::HM_Box[Ci][Ri]; }
+static const float* XGearCCHudBCore(int32 Ci) { return XGearCCHudV5() ? XGearCCHudPartsGen::H5B_Core[Ci] : XGearCCHudPartsGen::HB_Core[Ci]; }
 // 部品の絵（Kind 0 = 照準 HX / 1 = 敵の印 HM / 2 = 体力の棒 HB〔Role は見ない〕）。無い = 🔴 を 1 回出して nullptr（呼ぶ側は前の線の形で描く）
 static UTexture2D* XGearCCHudMatchTex(int32 Kind, int32 Col, int32 Role)
 {
-	static UTexture2D* Tex[3][2][5] = {};
-	static bool bTried[3][2][5] = {};
+	// 🔴 tune6 段 4a（Ric 2026-12-11）: HUD3 の間は v5 の絵（T_CC_H5X_ / H5M_ / H5B_）。前の HUD（xgear.CCHud3 0）・v5 が無い = v2 の絵
+	static UTexture2D* Tex[2][3][2][5] = {};
+	static bool bTried[2][3][2][5] = {};
 	static bool bSaid = false;
-	static const TCHAR* const Pre[3] = { TEXT("HX"), TEXT("HM"), TEXT("HB") };
+	static const TCHAR* const PreV[2][3] = { { TEXT("HX"), TEXT("HM"), TEXT("HB") }, { TEXT("H5X"), TEXT("H5M"), TEXT("H5B") } };
+	const int32 V = XGearCCHudV5() ? 1 : 0;
+	const TCHAR* const* Pre = PreV[V];
 	static const TCHAR* const RoleKey[5] = { TEXT("assault"), TEXT("defender"), TEXT("support"), TEXT("operator"), TEXT("jammer") };   // XGearCC::Roles の順
 	const int32 K = FMath::Clamp(Kind, 0, 2), C = FMath::Clamp(Col, 0, 1), R = (K == 2) ? 0 : FMath::Clamp(Role, 0, 4);
-	if (!bTried[K][C][R])
+	if (!bTried[V][K][C][R])
 	{
-		bTried[K][C][R] = true;
+		bTried[V][K][C][R] = true;
 		const FString Nm = (K == 2) ? FString::Printf(TEXT("%s_%s"), Pre[K], C == 0 ? TEXT("blue") : TEXT("red")) : FString::Printf(TEXT("%s_%s_%s"), Pre[K], C == 0 ? TEXT("blue") : TEXT("red"), RoleKey[R]);
-		Tex[K][C][R] = UXGearCCHudWidget::PartTex(FName(*Nm));
-		if (!Tex[K][C][R] && !bSaid) { bSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 試合中の HUD の部品が無い: T_CC_%s（tools/ue/25_import_cc_ui_parts.py が取り込む）→ この所は前の線の形で描く"), *Nm); }
+		Tex[V][K][C][R] = UXGearCCHudWidget::PartTex(FName(*Nm));
+		if (!Tex[V][K][C][R] && !bSaid) { bSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-HUD] 🔴 試合中の HUD の部品が無い: T_CC_%s（tools/ue/25_import_cc_ui_parts.py が取り込む）→ この所は前の線の形で描く"), *Nm); }
 	}
-	return Tex[K][C][R];
+	return Tex[V][K][C][R];
 }
 static void XGearCCHudTexTile(UCanvas* C, UTexture2D* Tx, float X, float Y, float Wd, float Ht, float U0, float V0, float U1, float V1, const FLinearColor& Col)
 {
@@ -118,8 +135,11 @@ FName AXGearCCHUD::HudMarkPart(int32 Team, int32 LocalTeam, int32 Role)
 	static const FName Nm[2][5] = {
 		{ FName(TEXT("HM_blue_assault")), FName(TEXT("HM_blue_defender")), FName(TEXT("HM_blue_support")), FName(TEXT("HM_blue_operator")), FName(TEXT("HM_blue_jammer")) },
 		{ FName(TEXT("HM_red_assault")), FName(TEXT("HM_red_defender")), FName(TEXT("HM_red_support")), FName(TEXT("HM_red_operator")), FName(TEXT("HM_red_jammer")) } };
+	static const FName Nm5[2][5] = {
+		{ FName(TEXT("H5M_blue_assault")), FName(TEXT("H5M_blue_defender")), FName(TEXT("H5M_blue_support")), FName(TEXT("H5M_blue_operator")), FName(TEXT("H5M_blue_jammer")) },
+		{ FName(TEXT("H5M_red_assault")), FName(TEXT("H5M_red_defender")), FName(TEXT("H5M_red_support")), FName(TEXT("H5M_red_operator")), FName(TEXT("H5M_red_jammer")) } };
 	const int32 C = XGearCCHudArtCol(Team, LocalTeam), R = FMath::Clamp(Role, 0, 4);
-	return XGearCCHudMatchTex(1, C, R) ? Nm[C][R] : NAME_None;
+	return XGearCCHudMatchTex(1, C, R) ? (XGearCCHudV5() ? Nm5[C][R] : Nm[C][R]) : NAME_None;
 }
 // 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
 bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
@@ -617,16 +637,16 @@ void AXGearCCHUD::DrawHUD()
 					if (!MkBar) { MkTex = nullptr; }   // 網の監査 h1 指摘 1: 棒の絵が無い = 印も前の線の形へ丸ごと戻す（半分だけ部品にしない）
 					const int32 MkCi = XGearCCHudArtCol(Ot->Team, Me->Team), MkRi = FMath::Clamp(int32(Ot->RoleIdx), 0, 4);
 					const float MkW = H * FMath::Clamp(0.080f * 40.f / FMath::Max(DistM, 20.f), 0.050f, 0.080f) * FMath::Clamp(GXGearCCHudMarkK, 0.3f, 3.f);   // 絵の幅（画素）= 40 m の内 0.080 H・64 m から先 0.050 H（下限 = 役の印が読める大きさ）
-					const float MkBarS = MkW * 0.92f * 256.f / FMath::Max(1.f, XGearCCHudPartsGen::HB_Core[MkCi][2] - XGearCCHudPartsGen::HB_Core[MkCi][0]);   // 棒の板（256 × 64）の幅 = 芯の幅が絵の幅の 0.92
-					const float MkBarH = MkBarS * (XGearCCHudPartsGen::HB_Core[MkCi][3] - XGearCCHudPartsGen::HB_Core[MkCi][1]) / 256.f;   // 棒の芯の高さ
-					const float MkArtH = MkW * (XGearCCHudPartsGen::HM_Box[MkCi][MkRi][3] - XGearCCHudPartsGen::HM_Box[MkCi][MkRi][1]) / FMath::Max(1.f, XGearCCHudPartsGen::HM_Box[MkCi][MkRi][2] - XGearCCHudPartsGen::HM_Box[MkCi][MkRi][0]);   // 印の絵の高さ
+					const float MkBarS = MkW * 0.92f * 256.f / FMath::Max(1.f, XGearCCHudBCore(MkCi)[2] - XGearCCHudBCore(MkCi)[0]);   // 棒の板（256 × 64）の幅 = 芯の幅が絵の幅の 0.92
+					const float MkBarH = MkBarS * (XGearCCHudBCore(MkCi)[3] - XGearCCHudBCore(MkCi)[1]) / 256.f;   // 棒の芯の高さ
+					const float MkArtH = MkW * (XGearCCHudMBox(MkCi, MkRi)[3] - XGearCCHudMBox(MkCi, MkRi)[1]) / FMath::Max(1.f, XGearCCHudMBox(MkCi, MkRi)[2] - XGearCCHudMBox(MkCi, MkRi)[0]);   // 印の絵の高さ
 					const float MkBarTop = FMath::Max(float(Sp.Y) + R - MkBarH, MkArtH + H * 0.016f);   // 棒の芯の上の端（下の端 = 前の ▽ の下の端 = 括弧の上の辺のすぐ上）。棒が出ていない間も場所は空けておく = 印が上下に跳ねない。網の監査 h1 指摘 3: 画面の上の端の敵 = 絵の上が切れない所まで棒と印を一緒に下へ寄せる
 					if (MkTex)
 					{
 						// 当てた直後（0.25 秒）= 印が 1.3 倍（前の「白く大きい菱形」の代わり = 当たった相手の側に出る手応え）
 						float MkPop = 1.f;
 						if (bV2) { if (const FVector2f* HsP = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot))) { if (HsP->X > 1.75f) { MkPop = 1.3f; } } }
-						const float* Bx4 = XGearCCHudPartsGen::HM_Box[MkCi][MkRi];
+						const float* Bx4 = XGearCCHudMBox(MkCi, MkRi);
 						const float MkS = MkW * 256.f / FMath::Max(1.f, Bx4[2] - Bx4[0]);          // 印の板（256 四方）の一辺
 						const float ArtH = MkS * (Bx4[3] - Bx4[1]) / 256.f;
 						const float ArtCy = MkBarTop - H * 0.003f - ArtH * 0.5f;                  // 絵の真ん中（絵の下の先 = 棒の芯のすぐ上）
@@ -723,7 +743,7 @@ void AXGearCCHUD::DrawHUD()
 					if (MkTex && MkBar)
 					{
 						// 体力の棒 = 部品（満タンの絵を薄く下に敷き、塗りの割合の所まで左から切って重ねる）。値 = 上の BarHP（前と同じ出どころ）
-						const float* Cr = XGearCCHudPartsGen::HB_Core[MkCi];
+						const float* Cr = XGearCCHudBCore(MkCi);
 						const float Kb = FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f);
 						const float BX0 = float(Sp.X) - MkBarS * (Cr[0] + Cr[2]) * 0.5f / 256.f, BY0 = MkBarTop - MkBarS * Cr[1] / 256.f, BHt = MkBarS * 0.25f;
 						XGearCCHudTexTile(Canvas, MkBar, BX0 - 1.5f, BY0 - 1.5f, MkBarS + 3.f, BHt + 3.f, 0.f, 0.f, 1.f, 1.f, FLinearColor(0.f, 0.f, 0.03f, FMath::Clamp(GXGearCCHudPartShadow, 0.f, 1.f)));   // 暗い下敷き
@@ -905,7 +925,7 @@ void AXGearCCHUD::DrawHUD()
 						double TWk = 0.0, THk = 0.0;
 						Canvas->StrLen(F, Kn, TWk, THk);
 						if (LookIsList() && bLookKillAnchored) { }   // 🔴 段 7: 相手の位置に出した（2 度言わない）
-						else if (LookIsGlass()) { LookKillPopAt(Cx, H * 0.722f, Kv, Kvt, Me->Team); }   // 🔴 §5u-3: 砕けた結晶 + 倒した相手の紋章（字なし）
+						else if (LookIsGlass()) { if (!XGearCCCfg::Hud3Live()) { LookKillPopAt(Cx, H * 0.722f, Kv, Kvt, Me->Team); } }   // 🔴 tune6 段 4b: HUD3 = 中央の撃破の札は出さない（声と音は TickSounds = そのまま）/ 前の HUD =   // 🔴 §5u-3: 砕けた結晶 + 倒した相手の紋章（字なし）
 						else if (LookIsList())
 						{
 							const float Wk2 = LookTextW(Kn, Sk);
@@ -1005,7 +1025,8 @@ void AXGearCCHUD::DrawHUD()
 		{
 			if (UTexture2D* TxX = XGearCCHudMatchTex(0, XGearCCHudArtCol(Me->Team, Me->Team), Me->RoleIdx))
 			{
-				const float Sx = 2.f * FMath::RoundToFloat(H * 0.105f * FMath::Clamp(GXGearCCHudXhairK, 0.3f, 3.f) * 0.5f);
+				// 🔴 tune6 段 4a: v5 = 画 256 × 256 の真ん中が狙う点・大きさ = 画 × xgear.CCHudXhair5（既定 0.35 = 1600 × 900 で約 90 px）。一辺は偶数の画素
+				const float Sx = XGearCCHudV5() ? 2.f * FMath::RoundToFloat(256.f * XGearCCCfg::HudXhair5() * (H / 900.f) * 0.5f) : 2.f * FMath::RoundToFloat(H * 0.105f * FMath::Clamp(GXGearCCHudXhairK, 0.3f, 3.f) * 0.5f);
 				XGearCCHudTexTileSh(Canvas, TxX, Cx - Sx * 0.5f, Cy - Sx * 0.5f, Sx, Sx, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, FMath::Max(1.f, FMath::RoundToFloat(H / 720.f)));
 				bPartX = true;
 				++GXGearCCHudMatchN[0];

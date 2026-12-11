@@ -3397,6 +3397,7 @@ void AXGearCCBoardView::ApplyDark(float T)
 	const float D = (XGearCCDark::On() && !XGearCCSkyFlow::Held(255)) ? XGearCCDark::Weight(T) : 0.f;
 	const float Prev = DarkNow;
 	DarkNow = D;
+	XGearCCDark::SetShown(D);   // tune6 段 4: HUD の明るさの口が読む
 	if (D <= 0.f)
 	{
 		DarkKeyBase = -1.f;

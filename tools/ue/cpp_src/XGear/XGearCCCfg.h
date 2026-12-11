@@ -56,6 +56,14 @@ namespace XGearCCCfg
 	// 🔴 β P2（Ric 2026-11-24・docs/78 §5u-2）: 書体の組（見え 4 のとき HUD の字はすべてこれ = HudFont / HudFontLight もこれを返す）= xgear.CCHudFontSet（1 A・2 B・3 C・0 = 前の書体）。
 	//    Face 0 = 字（欧字 斜めの SemiBold + 日本語 Medium）/ 1 = 名札の細い字（欧字 Light + 日本語 Light）/ 2 = 数字（欧字 斜めの Bold だけ）。無い = 前の書体へ落ちる（1 回 🔴）
 	int32 HudFontSet();
+	// 🔴 tune6 段 4（Ric 2026-12-11・docs/94 §2.14）: HUD の全刷新（HUD3）
+	int32 Hud3();                       // xgear.CCHud3（1 = 既定 = 新しい HUD / 0 = 前の HUD 全体）
+	float Hud3Back();                   // xgear.CCHud3Back（枠の下に敷く暗い板の不透明度・既定 0.60）
+	float HudDarkDim();                 // xgear.CCHudDarkDim（終盤の暗闇の中で HUD の明るさに掛ける数・既定 1.0 = 変えない）
+	float HudXhair5();                  // xgear.CCHudXhair5（照準 v5 の大きさ = 画 256 に掛ける数・既定 0.35 = 1600 × 900 で約 90 px）
+	int32 Hud3Ring();                   // xgear.CCHud3Ring（復帰待ちの輪: 0 = 既定 = 復帰に向けて満ちる / 1 = 残りが減る）
+	void SetHud3Live(bool bLive);       // このフレームは HUD3 で描く（HUD がフレームの頭で置く）
+	bool Hud3Live();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
 	float HudFaceDy(int32 Set, int32 Face);             // 字の縦の位置を書体 A にそろえる（em・字の上の端に足す・xgear.CCHudFaceDy 0 = 0）
 
