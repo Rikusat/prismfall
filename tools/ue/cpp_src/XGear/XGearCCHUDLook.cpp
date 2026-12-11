@@ -2883,7 +2883,8 @@ void AXGearCCHUD::DrawFrontMenu(int32 StageIdx, AXGearCCPawn* Me)
 namespace
 {
 	// 枠の部品: 絵の左上 (X, Y)・絵の 1 画素 = S 画素。暗い板（在れば）を先に敷く
-	void H3Part(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false)
+	//   Bright < 1 = 枠の色だけ暗くする（倒れている間）= 下の暗い板は薄くしない（批評: 全体を半透明にすると白い床の上で乳白色に見えた）
+	void H3Part(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
 	{
 		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Id));
 		if (!Tx || S <= 0.f) { return; }
@@ -2891,7 +2892,20 @@ namespace
 		const FString Bk = FString(Id).EndsWith(TEXT("_m")) ? FString(Id).LeftChop(2) + TEXT("_back_m") : FString(Id) + TEXT("_back");
 		const float Ba = XGearCCCfg::Hud3Back();
 		if (Ba > 0.01f && HasPart(*Bk)) { LTex(X, Y, Wd, Hd, *Bk, FLinearColor(1.f, 1.f, 1.f, Alpha * Ba), 0.f, bOver); }
-		LTex(X, Y, Wd, Hd, Id, FLinearColor(1.f, 1.f, 1.f, Alpha), 0.f, bOver);
+		LTex(X, Y, Wd, Hd, Id, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver);
+	}
+	// 塗った円（下敷き）= 3 画素の横の帯を重ねずに並べる
+	void H3Disc(UCanvas* C, float Cx, float Cy, float R, const FLinearColor& Col)
+	{
+		if (R <= 2.f || Col.A <= 0.01f) { return; }
+		const float Step = 3.f;
+		for (float Y = FMath::FloorToFloat(Cy - R); Y < Cy + R; Y += Step)
+		{
+			const float Dy = (Y + Step * 0.5f) - Cy;
+			if (FMath::Abs(Dy) >= R) { continue; }
+			const float Hf = FMath::Sqrt(R * R - Dy * Dy);
+			LTile(C, FMath::RoundToFloat(Cx - Hf), Y, FMath::RoundToFloat(Hf * 2.f), Step, Col);
+		}
 	}
 	// 字: 縦の真ん中 Cy・em の画素 Px（字の下限 LookMinPx より小さくはならない）
 	float H3Text(UCanvas* C, float X, float Cy, const FString& S, const FLinearColor& Col, float Px, int32 Align = 0)
@@ -3047,9 +3061,9 @@ void AXGearCCHUD::DrawH3Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const AXGearCCPawn* A = Al[i];
 		int32 Hp = -1;
 		if (MyTs) { for (const FXGearCCTeamHP& R : MyTs->AllyHP) { if (R.Who == A) { Hp = R.HP; } } }
-		const float Y0 = 36.7f * U + Pitch * float(i), Al1 = A->bDead ? 0.55f : 1.f;
+		const float Y0 = 36.7f * U + Pitch * float(i);
 		const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
-		H3Part(TEXT("H3_ally_row"), X0, Y0, Sa, Al1);
+		H3Part(TEXT("H3_ally_row"), X0, Y0, Sa, 1.f, false, A->bDead ? 0.50f : 1.f);   // 倒れている行 = 枠の色だけ暗く
 		const float Mx = X0 + 66.f * Sa, My = Y0 + 65.f * Sa;
 		if (H3Mark(HudMarkPart(A->Team, Mine, Ri), Mx, My, 40.f * U, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 30.f * U, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
@@ -3128,7 +3142,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Al1 = bDead ? 0.50f : 1.f;
 	const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);
 	const float Sp = 1.05f * U, X0 = -1.f * U, Y0 = 691.f * U;
-	H3Part(TEXT("H3_player_panel"), X0, Y0, Sp, Al1);
+	H3Part(TEXT("H3_player_panel"), X0, Y0, Sp, 1.f, false, Al1);   // 倒れている間 = 枠の色だけ暗く（暗い板はそのまま）
 	const float Mx = X0 + 107.f * Sp, My = Y0 + 95.f * Sp;
 	if (H3Mark(HudMarkPart(Mine, Mine, Ri), Mx, My, 84.f * U, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 70.f * U, RoleEmblem(Ri), CM, 0.30f, bDead ? 0.5f : 1.2f); }
@@ -3143,7 +3157,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (!S2.IsEmpty()) { H3Text(Canvas, Rx, Yt + 1.f * U, S2, FLinearColor(Lab.R, Lab.G, Lab.B, 0.95f), 16.f * U, 2); }
 		H3Text(Canvas, Rx - W2, Yt - 1.f * U, S1, Num, 21.f * U, 2);
 		const float Tx = Lx - 22.f * St, Ty = Yb - 28.f * St;
-		LTex(Tx, Ty, 337.f * St, 55.f * St, TEXT("H3_bar_track"), FLinearColor(1.f, 1.f, 1.f, Al1));
+		LTex(Tx, Ty, 337.f * St, 55.f * St, TEXT("H3_bar_track"), FLinearColor(Al1, Al1, Al1, 1.f));
 		const float Fx = Tx + 27.f * St, Fw = 276.f * St, Fy = Ty + 22.f * St, Fh = 13.f * St, Sl = 7.6f * St;
 		if (Kg > Kf) { H3Bar(Canvas, Fx, Fy, Fw * Kg, Fh, Sl, FLinearColor(1.f, 1.f, 1.f, 0.30f)); }
 		H3Bar(Canvas, Fx, Fy, Fw * Kf, Fh, Sl, Fc);
@@ -3172,6 +3186,15 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 	if (Rem > LookRespawnTot) { LookRespawnTot = Rem; }
 	const bool bKnown = LookRespawnTot > 0.1f;   // 倒された最初のフレーム = 復帰の時刻がまだ届いていない（残りが負）= 数字と輪を出さない
 	const float K0 = bKnown ? FMath::Clamp(1.f - Rem / LookRespawnTot, 0.f, 1.f) : 0.f, Frac = !bKnown ? 0.f : (XGearCCCfg::Hud3Ring() == 1 ? 1.f - K0 : K0);
+	{
+		// 🔴 批評（明るい床の上で数字と輪が沈む）: 暗い下敷き = 輪の内側の暗い円 + 輪の下の暗い縁。濃さは枠の下の暗い板の口（xgear.CCHud3Back）に比例（0 = 敷かない）
+		const float Ba = XGearCCCfg::Hud3Back();
+		if (Ba > 0.01f)
+		{
+			H3Disc(Canvas, Cx, Cy, Rr - 2.f * U, FLinearColor(0.f, 0.01f, 0.04f, Ba * 0.62f));
+			H3Arc(Cx, Cy, Rr, 1.f, FLinearColor(0.f, 0.f, 0.02f, Ba * 0.80f), 13.f * U);
+		}
+	}
 	{
 		const float Sr = Rr / 119.f, Tw = 283.f * Sr, Th = 284.f * Sr;
 		LTex(Cx - 141.f * Sr, Cy - 141.f * Sr, Tw, Th, TEXT("H3_respawn_ring_track"));
