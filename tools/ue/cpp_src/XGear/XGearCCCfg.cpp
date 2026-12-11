@@ -456,6 +456,8 @@ static int32 GXGearCCHudChibi = 15;
 static FAutoConsoleVariableRef CVarXGearCCHudChibi(TEXT("xgear.CCHudChibi"), GXGearCCHudChibi, TEXT("CC Ric 2026-12-11: デフォルメの機体の画（T_CC_HC_<役>・1 ロール 1 枚）を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 味方の頭上の名札（既定 15 = 全部・0 = 全部 今のひし形の印）。画が無い役は今の印のまま"));
 static int32 GXGearCCHudChibiTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudChibiTest(TEXT("xgear.CCHudChibiTest"), GXGearCCHudChibiTest, TEXT("CC 確かめ: 1 = デフォルメの画の代わりに試しの画（T_CC_HCT_<役> = 役の番号の数の白い丸・縁の市松）を出す = 受け口の位置と大きさを見る（既定 0）"));
+static int32 GXGearCCHudChibiVer = 5;
+static FAutoConsoleVariableRef CVarXGearCCHudChibiVer(TEXT("xgear.CCHudChibiVer"), GXGearCCHudChibiVer, TEXT("CC Ric 2026-12-11 20:59: デフォルメの機体の画の版。5 = 既定 = v5（2 層 = 機体が枠をくぐる・T_CC_HC5B_ / HC5F_）/ 1 = v1（1 層・ひし形に切り出した画 T_CC_HC_）"));
 static int32 GXGearCCHud3Killer = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"), GXGearCCHud3Killer, TEXT("CC Ric 2026-12-11: 復帰の輪の印。1 = 既定 = 自分を倒した敵のロールの印（敵チームの色）を輪の上に離して出す・倒した相手が居ない時は出さない / 0 = 前 = 自分のロールの印を輪の上の端に重ねて出す"));
 static int32 GXGearCCHud3RingClear = 1;
@@ -472,6 +474,7 @@ int32 Hud3Panel() { return GXGearCCHud3Panel; }
 int32 Hud3Fit() { return GXGearCCHud3Fit; }
 int32 HudChibi() { return GXGearCCHudChibi & 15; }
 int32 HudChibiTest() { return GXGearCCHudChibiTest; }
+int32 HudChibiVer() { return GXGearCCHudChibiVer; }
 int32 Hud3Killer() { return GXGearCCHud3Killer; }
 int32 Hud3RingClear() { return GXGearCCHud3RingClear; }
 void SetHud3Live(bool bLive) { GXGearCCHud3Live = bLive; }

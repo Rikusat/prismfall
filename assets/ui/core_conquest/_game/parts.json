@@ -4270,6 +4270,276 @@
      "sha": "1ac41b46faa4256f"
     }
    ]
+  },
+  {
+   "id": "HC5B_assault",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_assault_base.png",
+   "src_sha": "c85cc8ca2c653454",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    92,
+    127,
+    419,
+    384
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5B_assault",
+     "w": 512,
+     "h": 512,
+     "kb": 181,
+     "sha": "3cf8fa7ec6c2c505"
+    }
+   ]
+  },
+  {
+   "id": "HC5F_assault",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_assault_front.png",
+   "src_sha": "ed5931ab9ca6bda7",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    92,
+    195,
+    343,
+    383
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5F_assault",
+     "w": 512,
+     "h": 512,
+     "kb": 151,
+     "sha": "b897c6e974cfbada"
+    }
+   ]
+  },
+  {
+   "id": "HC5B_defender",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_defender_base.png",
+   "src_sha": "fbd6d9ef0f95c83b",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    91,
+    97,
+    419,
+    384
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5B_defender",
+     "w": 512,
+     "h": 512,
+     "kb": 202,
+     "sha": "85cfca3a63fede99"
+    }
+   ]
+  },
+  {
+   "id": "HC5F_defender",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_defender_front.png",
+   "src_sha": "12b8b43889857457",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    91,
+    254,
+    419,
+    334
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5F_defender",
+     "w": 512,
+     "h": 512,
+     "kb": 145,
+     "sha": "c7ca3acf68f79261"
+    }
+   ]
+  },
+  {
+   "id": "HC5B_support",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_support_base.png",
+   "src_sha": "c2be705507deb703",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    94,
+    124,
+    419,
+    386
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5B_support",
+     "w": 512,
+     "h": 512,
+     "kb": 207,
+     "sha": "98a2dcf34744b003"
+    }
+   ]
+  },
+  {
+   "id": "HC5F_support",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_support_front.png",
+   "src_sha": "f6a5c02a0723fe97",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    94,
+    168,
+    357,
+    386
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5F_support",
+     "w": 512,
+     "h": 512,
+     "kb": 171,
+     "sha": "859f8e8df63e1d30"
+    }
+   ]
+  },
+  {
+   "id": "HC5B_operator",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_operator_base.png",
+   "src_sha": "f190add6012b97ba",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    95,
+    128,
+    419,
+    384
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5B_operator",
+     "w": 512,
+     "h": 512,
+     "kb": 166,
+     "sha": "ed4416bbc94d7985"
+    }
+   ]
+  },
+  {
+   "id": "HC5F_operator",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_operator_front.png",
+   "src_sha": "936ea27e3b449be5",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    194,
+    163,
+    419,
+    344
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5F_operator",
+     "w": 512,
+     "h": 512,
+     "kb": 130,
+     "sha": "e343ca5741f1e856"
+    }
+   ]
+  },
+  {
+   "id": "HC5B_jammer",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_jammer_base.png",
+   "src_sha": "673c0a81023ff0f5",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    95,
+    128,
+    417,
+    384
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5B_jammer",
+     "w": 512,
+     "h": 512,
+     "kb": 167,
+     "sha": "3222e2202d03b61c"
+    }
+   ]
+  },
+  {
+   "id": "HC5F_jammer",
+   "kind": "hc5",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/v5/XGEAR_HUD_chibi_jammer_front.png",
+   "src_sha": "4faf91e8c68259d8",
+   "src_px": [
+    384,
+    384
+   ],
+   "box": [
+    174,
+    207,
+    417,
+    380
+   ],
+   "files": [
+    {
+     "name": "T_CC_HC5F_jammer",
+     "w": 512,
+     "h": 512,
+     "kb": 132,
+     "sha": "9b08d444cf14afe3"
+    }
+   ]
   }
  ],
  "missing": [],

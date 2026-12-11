@@ -298,6 +298,23 @@ namespace
 	{
 		if (R > 0.5f) { LTex(Cx - R, Cy - R, R * 2.f, R * 2.f, Id, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver); }
 	}
+	// 🔴 デフォルメの機体 v5（Ric 2026-12-11 20:59）= 2 層。true = この場所は v5 で描く（口・場所のビット・その役の 2 層が在る）。試しの画の口が入の間は v1 の道（試しの画）
+	bool H3Chibi5(int32 Role, int32 Place, const TCHAR*& OutBase, const TCHAR*& OutFront)
+	{
+		static const TCHAR* Bs[5] = { TEXT("HC5B_assault"), TEXT("HC5B_defender"), TEXT("HC5B_support"), TEXT("HC5B_operator"), TEXT("HC5B_jammer") };
+		static const TCHAR* Fs[5] = { TEXT("HC5F_assault"), TEXT("HC5F_defender"), TEXT("HC5F_support"), TEXT("HC5F_operator"), TEXT("HC5F_jammer") };
+		const int32 N5 = XGearCCHudPartsGen::HudChibi5_N;
+		if (XGearCCCfg::HudChibiVer() != 5 || XGearCCCfg::HudChibiTest() != 0 || N5 <= 0 || (XGearCCCfg::HudChibi() & Place) == 0 || Role < 0) { return false; }
+		const int32 Ri = FMath::Clamp(Role, 0, 4);
+		if (!HasPart(Bs[Ri]) || !HasPart(Fs[Ri])) { return false; }
+		OutBase = Bs[Ri]; OutFront = Fs[Ri];
+		return true;
+	}
+	// v5 の 1 層を置く: 中心・ひし形の半分の対角 R（ひし形 = 画の半分 = 画は 4R 四方）
+	void H3Chibi5At(const TCHAR* Id, float Cx, float Cy, float R, float Alpha, float Bright = 1.f, bool bOver = false)
+	{
+		if (R > 0.5f) { LTex(Cx - R * 2.f, Cy - R * 2.f, R * 4.f, R * 4.f, Id, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver); }
+	}
 	// ════ 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）: ガラスの板の部品を描く手 ════
 	bool G6 = false;                 // このフレームは見え 6（ガラスの板の材が在るときだけ）
 	float GlassIn() { return FMath::Clamp(GXGearCCHudGlassIn, 0.05f, 1.f); }
@@ -2136,8 +2153,11 @@ void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name
 	}
 	const int32 Ri = FMath::Clamp(RoleI, 0, RoleCount() - 1);
 	// 🔴 tune7（Ric 2026-12-11 17:30）: 味方の頭上の名札 = デフォルメの機体の画 + チームの色の小さなひし形の枠（画が無い・xgear.CCHudChibi のビット 8 を切った = 下の今の印）
+	const TCHAR* C5bT = nullptr; const TCHAR* C5fT = nullptr;
+	const bool b5T = XGearCCCfg::Hud3Live() && MarkTeam >= 0 && H3Chibi5(Ri, 8, C5bT, C5fT);
 	const TCHAR* ChbT = (XGearCCCfg::Hud3Live() && MarkTeam >= 0) ? H3ChibiId(Ri, 8) : nullptr;
-	if (ChbT) { const float ThT = FMath::Max(1.5f, H * 0.0018f); H3ChibiAt(ChbT, X0 + Es * 0.5f, Cy, Es * 0.66f, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, Es * 0.66f + ThT * 0.5f, Col, ThT); ++GH3ChibiN[3]; }   // 枠の線の内側の縁 = 画の縁
+	if (b5T) { const float ThT = FMath::Max(1.5f, H * 0.0018f), R5 = Es * 0.66f; H3Chibi5At(C5bT, X0 + Es * 0.5f, Cy, R5, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, R5, Col, ThT); H3Chibi5At(C5fT, X0 + Es * 0.5f, Cy, R5, Col.A, 1.f, true); ++GH3ChibiN[3]; }   // 🔴 v5: 地 → 枠の線 → 機首の側（線の上の層）
+	else if (ChbT) { const float ThT = FMath::Max(1.5f, H * 0.0018f); H3ChibiAt(ChbT, X0 + Es * 0.5f, Cy, Es * 0.66f, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, Es * 0.66f + ThT * 0.5f, Col, ThT); ++GH3ChibiN[3]; }   // 枠の線の内側の縁 = 画の縁
 	else if (GXGearCCHudAllyMark != 0 && MarkTeam >= 0 && XGearCCHudMarkAt(HudMarkPart(MarkTeam, XGearCCCfg::LocalTeam(GetWorld()), Ri), X0 + Es * 0.5f, Cy, Es * 1.30f, Col.A)) { ++GXGearCCHudAllyN[1]; }   // 🔴 docs/100 §7: 味方の名札の印 = ひし形の部品の印（自チームの色の版）
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + Es * 0.5f, Cy, Es, RoleEmblem(Ri), Col, 0.55f, 1.15f, 0.f, false, Col.A, 0.75f); }
 	else { LName(X0 + Es * 0.5f, Cy - Px * 0.65f, LookRoleGlyph(Ri), Col, Px, 1); }
@@ -2929,16 +2949,27 @@ namespace
 {
 	// 枠の部品: 絵の左上 (X, Y)・絵の 1 画素 = S 画素。暗い板（在れば）を先に敷く
 	//   Bright < 1 = 枠の色だけ暗くする（倒れている間）= 下の暗い板は薄くしない（批評: 全体を半透明にすると白い床の上で乳白色に見えた）
-	void H3Part(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
+	void H3PartBack(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false)
 	{
-		const TCHAR* Fr = H3RedId(Id);   // 🔴 tune7: 枠の色 = 自チームの色（赤の版が在る枠だけ・暗い板は同じ物）
-		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Fr));
+		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(H3RedId(Id)));
 		if (!Tx || S <= 0.f) { return; }
 		const float Wd = float(Tx->GetSizeX()) * S, Hd = float(Tx->GetSizeY()) * S;
 		const FString Bk = FString(Id).EndsWith(TEXT("_m")) ? FString(Id).LeftChop(2) + TEXT("_back_m") : FString(Id) + TEXT("_back");
 		const float Ba = XGearCCCfg::Hud3Back();
 		if (Ba > 0.01f && HasPart(*Bk)) { LTex(X, Y, Wd, Hd, *Bk, FLinearColor(1.f, 1.f, 1.f, Alpha * Ba), 0.f, bOver); }
-		LTex(X, Y, Wd, Hd, Fr, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver);
+	}
+	void H3PartFrame(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
+	{
+		const TCHAR* Fr = H3RedId(Id);   // 🔴 tune7: 枠の色 = 自チームの色（赤の版が在る枠だけ・暗い板は同じ物）
+		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Fr));
+		if (!Tx || S <= 0.f) { return; }
+		LTex(X, Y, float(Tx->GetSizeX()) * S, float(Tx->GetSizeY()) * S, Fr, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver);
+	}
+	// 暗い板 → 枠の絵（デフォルメの機体 v5 の地は、この 2 つの間に挟む = H3PartBack → 地 → H3PartFrame → 機首の側）
+	void H3Part(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
+	{
+		H3PartBack(Id, X, Y, S, Alpha, bOver);
+		H3PartFrame(Id, X, Y, S, Alpha, bOver, Bright);
 	}
 	// 塗った円（下敷き）= 3 画素の横の帯を重ねずに並べる
 	void H3Disc(UCanvas* C, float Cx, float Cy, float R, const FLinearColor& Col)
@@ -3093,15 +3124,44 @@ void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (bEndg) { GlyphHourglass(Cx, Yc, Gr, Amber, 2.5f); }
 		else if (bOver) { const float Pu = 0.6f + 0.4f * FMath::Sin(Rt * 6.f); GlyphHourglass(Cx, Yc, Gr, FLinearColor(Hot.R, Hot.G, Hot.B, Pu), 2.5f); }
 	}
+	#if !UE_BUILD_SHIPPING
+	{
+		// 🔴 確かめの並べ（xgear.CCHudChibiSheet 1・出荷の版に無い）: 5 ロールのデフォルメの機体 v5 を、出す 4 か所の大きさ（自分のパネル・味方の列・名札・キルログ）で、
+		//   左 = 自チームの色の枠・右 = 相手チームの色の枠で並べる = アサルトとジャマーの見分け・小さい所の読みやすさを、今の場面の上で見る
+		static int32 GSheet = 0;
+		static FAutoConsoleVariableRef CVarSheet(TEXT("xgear.CCHudChibiSheet"), GSheet, TEXT("CC 確かめ: 1 = デフォルメの機体 v5 の 5 ロールを 4 つの大きさ・2 つの枠の色で画面に並べる（既定 0）"));
+		if (GSheet != 0)
+		{
+			const float Rs[4] = { XGearCCHudPartsGen::H3_PP2_Sock[2] * 1.05f * U, XGearCCHudPartsGen::H3_AR_Sock[2] * 0.635f * U, H * 0.026f * 0.66f, 12.f * U };
+			const float Ys[4] = { 300.f * U, 425.f * U, 495.f * U, 550.f * U };
+			for (int32 g = 0; g < 2; ++g)
+			{
+				const FLinearColor Cg = g == 0 ? CM : CT;
+				for (int32 r = 0; r < 5; ++r)
+				{
+					const TCHAR* Sb = nullptr; const TCHAR* Sf = nullptr;
+					if (!H3Chibi5(r, 15, Sb, Sf)) { continue; }
+					const float Xc = Cx + (g == 0 ? -545.f : 45.f) * U + float(r) * 112.f * U + 28.f * U;
+					for (int32 k = 0; k < 4; ++k)
+					{
+						H3Chibi5At(Sb, Xc, Ys[k], Rs[k], 1.f);
+						GlyphDiamond(Xc, Ys[k], Rs[k], Cg, FMath::Max(1.5f, (k == 0 ? 2.6f : 1.6f) * U));
+						H3Chibi5At(Sf, Xc, Ys[k], Rs[k], 1.f, 1.f, true);
+					}
+				}
+			}
+		}
+	}
+	#endif
 	if (Rt < LookH3LogT - 11.f) { LookH3LogT = -99.f; }   // 世界が替わると時刻が 0 へ戻る
 	if (Rt - LookH3LogT >= 10.f)
 	{
 		LookH3LogT = Rt;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 v1 %d・版 %d・v5 の役 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム"),
 		       XGearCCCfg::Hud3(), XGearCCCfg::Hud3Back(), UXGearCCHudWidget::FontSet(), XGearCCCfg::HudDarkDim(), XGearCCDark::Shown(), W, H, U,
 		       bMineBlue ? TEXT("青") : TEXT("赤"), bMineBlue ? TEXT("そのまま") : TEXT("鏡の絵"), Me->bDead ? 1 : 0,
 		       GH3Red ? TEXT("赤の版") : TEXT("青の版"), XGearCCCfg::Hud3TeamFrame(), XGearCCCfg::Hud3Hourglass(), XGearCCCfg::HudXhair5(), XGearCCCfg::Hud3Panel(), LookPanelRightPx, XGearCCCfg::Hud3Fit(),
-		       XGearCCCfg::HudChibi(), XGearCCCfg::HudChibiTest(), int32(XGearCCHudPartsGen::HudChibi_N), GH3ChibiN[0], GH3ChibiN[1], GH3ChibiN[2], GH3ChibiN[3], XGearCCCfg::Hud3Killer(), GH3KillerN);
+		       XGearCCCfg::HudChibi(), XGearCCCfg::HudChibiTest(), int32(XGearCCHudPartsGen::HudChibi_N), XGearCCCfg::HudChibiVer(), int32(XGearCCHudPartsGen::HudChibi5_N), GH3ChibiN[0], GH3ChibiN[1], GH3ChibiN[2], GH3ChibiN[3], XGearCCCfg::Hud3Killer(), GH3KillerN);
 		GH3ChibiN[0] = GH3ChibiN[1] = GH3ChibiN[2] = GH3ChibiN[3] = 0; GH3KillerN = 0;
 	}
 }
@@ -3124,13 +3184,19 @@ void AXGearCCHUD::DrawH3Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (MyTs) { for (const FXGearCCTeamHP& R : MyTs->AllyHP) { if (R.Who == A) { Hp = R.HP; } } }
 		const float Y0 = 36.7f * U + Pitch * float(i);
 		const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
-		H3Part(TEXT("H3_ally_row"), X0, Y0, Sa, 1.f, false, A->bDead ? 0.50f : 1.f);   // 倒れている行 = 枠の色だけ暗く
+		H3PartBack(TEXT("H3_ally_row"), X0, Y0, Sa);   // 🔴 v5: 暗い板 → 機体の地 → 枠の絵（受けの線）→ 機首の側。枠の絵は下で描く
 		// 🔴 tune7: 受けの中 = デフォルメの画（在れば・ビット 1）/ v5 の印を受けに当てはめる（xgear.CCHud3Fit 1）/ 前の置き方
 		const bool bFitA = XGearCCCfg::Hud3Fit() != 0;
 		const float* SkA = XGearCCHudPartsGen::H3_AR_Sock;
 		const float Mx = X0 + (bFitA ? SkA[0] : 66.f) * Sa, My = Y0 + (bFitA ? SkA[1] : 65.f) * Sa, Mr = SkA[2] * Sa;
 		const TCHAR* ChbA = H3ChibiId(Ri, 1);
-		if (ChbA) { H3ChibiAt(ChbA, Mx, My, Mr - 1.2f * Sa, A->bDead ? 0.50f : 1.f, A->bDead ? 0.60f : 1.f); ++GH3ChibiN[0]; }   // 受けの線の内側の縁まで（線は絵の縁の上）
+		const TCHAR* C5bA = nullptr; const TCHAR* C5fA = nullptr;
+		const bool b5A = H3Chibi5(Ri, 1, C5bA, C5fA);
+		const float AlA = A->bDead ? 0.55f : 1.f, BrA = A->bDead ? 0.55f : 1.f;
+		if (b5A) { H3Chibi5At(C5bA, Mx, My, Mr, AlA, BrA); }
+		H3PartFrame(TEXT("H3_ally_row"), X0, Y0, Sa, 1.f, false, A->bDead ? 0.50f : 1.f);   // 倒れている行 = 枠の色だけ暗く
+		if (b5A) { H3Chibi5At(C5fA, Mx, My, Mr, AlA, BrA); ++GH3ChibiN[0]; }
+		else if (ChbA) { H3ChibiAt(ChbA, Mx, My, Mr - 1.2f * Sa, A->bDead ? 0.50f : 1.f, A->bDead ? 0.60f : 1.f); ++GH3ChibiN[0]; }   // 受けの線の内側の縁まで（線は絵の縁の上）
 		else if (H3MarkFit(A->Team, Mine, Ri, Mx, My, (Mr - 3.f * Sa) * 0.92f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (H3Mark(HudMarkPart(A->Team, Mine, Ri), Mx, My, 40.f * U, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 30.f * U, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
@@ -3179,6 +3245,14 @@ int32 AXGearCCHUD::DrawH3Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		auto Emb = [&](float Xc, int32 Ro, int32 Tm, float Al1)
 		{
 			// 🔴 tune7: デフォルメの画（在れば・ビット 4）+ そのチームの色の小さなひし形の枠
+			const TCHAR* C5bK = nullptr; const TCHAR* C5fK = nullptr;
+			if (Tm >= 0 && Ro >= 0 && H3Chibi5(Ro, 4, C5bK, C5fK))
+			{
+				// 🔴 v5: 地 → そのチームの色のひし形の枠の線 → 機首の側（線の上の層）
+				const FLinearColor Ck5 = XGearCCCfg::TeamColor(Tm, Mine); const float ThK5 = FMath::Max(1.5f, 1.6f * U), R5 = 12.f * U;
+				H3Chibi5At(C5bK, Xc, Cy, R5, Al1); GlyphDiamond(Xc, Cy, R5, FLinearColor(Ck5.R, Ck5.G, Ck5.B, Al1), ThK5); H3Chibi5At(C5fK, Xc, Cy, R5, Al1, 1.f, true);
+				++GH3ChibiN[2]; return;
+			}
 			const TCHAR* ChbK = (Tm >= 0 && Ro >= 0) ? H3ChibiId(Ro, 4) : nullptr;
 			if (ChbK) { const FLinearColor Ck = XGearCCCfg::TeamColor(Tm, Mine); const float ThK = FMath::Max(1.5f, 1.6f * U); H3ChibiAt(ChbK, Xc, Cy, 12.f * U, Al1); GlyphDiamond(Xc, Cy, 12.f * U + ThK * 0.5f, FLinearColor(Ck.R, Ck.G, Ck.B, Al1), ThK); ++GH3ChibiN[2]; return; }   // 枠の線の内側の縁 = 画の縁
 			if (Tm >= 0 && Ro >= 0 && H3Mark(HudMarkPart(Tm, Mine, Ro), Xc, Cy, 22.f * U, Al1)) { ++GXGearCCHudP2N[1]; return; }
@@ -3218,6 +3292,12 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const bool bWide = XGearCCCfg::Hud3Panel() != 0 && XGearCCHudPartsGen::H3_PP2_N > 0 && HasPart(TEXT("H3_player_panel2"));
 	const bool bFitS = XGearCCCfg::Hud3Fit() != 0;
 	float PanelW = 395.f * Sp;
+	// 🔴 v5: 受けの中心と、デフォルメの機体の 2 層（枠の絵の前に地・後に機首の側を描くので、枠を描く前に決める）
+	const float* SkE = bWide ? XGearCCHudPartsGen::H3_PP2_Sock : XGearCCHudPartsGen::H3_PP_Sock;
+	const float MxE = X0 + ((bWide || bFitS) ? SkE[0] : 107.f) * Sp, MyE = Y0 + ((bWide || bFitS) ? SkE[1] : 95.f) * Sp, MrE = SkE[2] * Sp;
+	const TCHAR* C5bS = nullptr; const TCHAR* C5fS = nullptr;
+	const bool b5S = H3Chibi5(Ri, 2, C5bS, C5fS);
+	const float AlS = bDead ? 0.55f : 1.f, BrS = bDead ? 0.55f : 1.f;
 	if (bWide)
 	{
 		const bool bAlt5 = G && (G->Rule5t & 1) != 0;
@@ -3227,15 +3307,17 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		PanelW = (XrLine - X0) + (395.f - Frm[2]) * Sp;
 		const float Ba = XGearCCCfg::Hud3Back();
 		if (Ba > 0.01f && HasPart(TEXT("H3_player_panel_back"))) { LTex3(X0, Y0, PanelW, 194.f * Sp, TEXT("H3_player_panel_back"), 190.f, 65.f, FLinearColor(1.f, 1.f, 1.f, Ba)); }
+		if (b5S) { H3Chibi5At(C5bS, MxE, MyE, MrE, AlS, BrS); }
 		LTex3(X0, Y0, PanelW, 194.f * Sp, H3RedId(TEXT("H3_player_panel2")), 190.f, 65.f, FLinearColor(Al1, Al1, Al1, 1.f));   // 倒れている間 = 枠の色だけ暗く（暗い板はそのまま）
 	}
-	else { H3Part(TEXT("H3_player_panel"), X0, Y0, Sp, 1.f, false, Al1); }
+	else { H3PartBack(TEXT("H3_player_panel"), X0, Y0, Sp); if (b5S) { H3Chibi5At(C5bS, MxE, MyE, MrE, AlS, BrS); } H3PartFrame(TEXT("H3_player_panel"), X0, Y0, Sp, 1.f, false, Al1); }
 	const float XrLine = X0 + PanelW - (395.f - Frm[2]) * Sp;
 	LookPanelRightPx = XrLine;
 	const float* SkS = bWide ? XGearCCHudPartsGen::H3_PP2_Sock : XGearCCHudPartsGen::H3_PP_Sock;
 	const float Mx = X0 + ((bWide || bFitS) ? SkS[0] : 107.f) * Sp, My = Y0 + ((bWide || bFitS) ? SkS[1] : 95.f) * Sp, Mr = SkS[2] * Sp;
 	const TCHAR* ChbS = H3ChibiId(Ri, 2);
-	if (ChbS) { H3ChibiAt(ChbS, Mx, My, Mr - 1.5f * Sp, bDead ? 0.50f : 1.f, bDead ? 0.60f : 1.f); ++GH3ChibiN[1]; }   // 🔴 tune7: デフォルメの画（在れば・ビット 2）= 受けの枠の内側に頂点が付く
+	if (b5S) { H3Chibi5At(C5fS, Mx, My, Mr, AlS, BrS); ++GH3ChibiN[1]; }   // 🔴 v5: 機首の側 = 枠の絵の後
+	else if (ChbS) { H3ChibiAt(ChbS, Mx, My, Mr - 1.5f * Sp, bDead ? 0.50f : 1.f, bDead ? 0.60f : 1.f); ++GH3ChibiN[1]; }   // 🔴 tune7: デフォルメの画（在れば・ビット 2）= 受けの枠の内側に頂点が付く
 	else if (H3MarkFit(Mine, Mine, Ri, Mx, My, (Mr - 3.f * Sp) * 0.92f, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (H3Mark(HudMarkPart(Mine, Mine, Ri), Mx, My, 84.f * U, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 70.f * U, RoleEmblem(Ri), CM, 0.30f, bDead ? 0.5f : 1.2f); }
