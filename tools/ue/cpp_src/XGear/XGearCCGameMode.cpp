@@ -1249,7 +1249,23 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		// 台本を載せる機体 = 仮配置の 1 機目（居なければ自機）。600 刻み（5 秒）置いてから始める = 置いた直後の落ち着きを待つ
 		AXGearCCPawn* SP = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
 		if (XGearCCSimStat::ScriptMode() == 0) { LastScript = 0; }
-		else if (SP && SP->Move && SP->Move->SimSteps >= 600) { LastScript = XGearCCSimStat::ScriptMode(); SP->Move->BeginScript(); }
+		else if (SP && SP->Move && SP->Move->SimSteps >= 600)
+		{
+			LastScript = XGearCCSimStat::ScriptMode();
+#if !UE_BUILD_SHIPPING
+			{
+				// 🔴 tune8 3 回目の証人のリグ: 台本を決めた点から始める（xgear.CCScriptAt "x:y:向き"・空 = 前のまま）
+				const IConsoleVariable* CvAt = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCScriptAt"));
+				TArray<FString> Fa; (CvAt ? CvAt->GetString() : FString()).ParseIntoArray(Fa, TEXT(":"), true);
+				if (Fa.Num() >= 3)
+				{
+					SP->PlaceAt(FVector2D(FCString::Atof(*Fa[0]), FCString::Atof(*Fa[1])), FCString::Atof(*Fa[2]));
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] %s を台本の始めに (%s, %s) 向き %s° へ置いた（チーム %d）"), *SP->GetName(), *Fa[0], *Fa[1], *Fa[2], int32(SP->Team));
+				}
+			}
+#endif
+			SP->Move->BeginScript();
+		}
 	}
 }
 
