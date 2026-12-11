@@ -23,7 +23,7 @@ def main():
         crop = [float(v) for v in a[i + 1].split(",")]
         del a[i:i + 2]
     out, ncol, cw = a[0], int(a[1]), int(a[2])
-    items = [s.split("=", 1) for s in a[3:]]
+    items = [s.rsplit("=", 1) for s in a[3:]]      # 名札に「=」が入っていてもよい（枚のパスには入らない）
     F = font(max(13, cw // 34))
     lab = F.size + 10
     ims = []
