@@ -1771,8 +1771,8 @@ void AXGearCCPawn::TickProto(float Dt)
 		if (IsLocallyControlled() && bCCProtoKeysDirty)
 		{
 			bCCProtoKeysDirty = false;
-			static const TCHAR* Names[] = { TEXT("w"), TEXT("s"), TEXT("a"), TEXT("d"), TEXT("space"), TEXT("shift"), TEXT("ctrl"), TEXT("b"), TEXT("lmb") };
-			const FKey Keys[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::B, EKeys::LeftMouseButton };
+			static const TCHAR* Names[] = { TEXT("w"), TEXT("s"), TEXT("a"), TEXT("d"), TEXT("space"), TEXT("shift"), TEXT("ctrl"), TEXT("b"), TEXT("lmb"), TEXT("rmb"), TEXT("q"), TEXT("e"), TEXT("f") };
+			const FKey Keys[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::B, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::Q, EKeys::E, EKeys::F };
 			TArray<FString> Want;
 			GCCProtoKeysWant.ParseIntoArray(Want, TEXT(" "), true);
 			for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
@@ -1844,6 +1844,7 @@ void AXGearCCPawn::PollInput(float Dt)
 		T = XGearCCCfg::Hand().IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
 	const bool bBoostKey = PC->IsInputKeyDown(EKeys::SpaceBar);
+	if (bProtoMe && Move && Move->bFlying && FMath::IsNearlyZero(T) && bBoostKey && !bBr) { T = 1.f; }   // 🔴 tune7 段 B: 飛行中（前の式で踏む）= Space だけでも前へ進む（最低限の合わせ）
 	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
 	if (XGearCCCfg::Aim().Mode != 0)
 	{

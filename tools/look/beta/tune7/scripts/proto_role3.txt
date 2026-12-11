@@ -1,7 +1,10 @@
-# tune7 段 B: ロールの動きと試作の重なり（オペレーター = 飛行）。Space を押したまま飛ぶ → 降りる
+# tune7 段 B: ロールの動きと試作の重なり（オペレーター = 飛行 = 右クリックの押した瞬間）。Space を押したまま飛ぶ → 降りる
 0.5 xgear.CCProtoKeys
 2.0 xgear.CCProtoKeys space
-5.0 xgear.CCVfxDo key:alt:0.2
-11.0 xgear.CCVfxDo key:alt:0.2
+4.0 xgear.CCProtoKeys space rmb
+4.3 xgear.CCProtoKeys space
+8.0 xgear.CCProtoTurn 1125 0.5
+11.0 xgear.CCProtoKeys space rmb
+11.3 xgear.CCProtoKeys space
 17.0 xgear.CCProtoKeys
 19.0 xgear.CCProtoKeys ctrl
