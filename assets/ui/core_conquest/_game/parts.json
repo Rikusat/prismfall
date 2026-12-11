@@ -3992,6 +3992,146 @@
    ]
   },
   {
+   "id": "HC_assault",
+   "kind": "hc",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_assault.png",
+   "src_sha": "627998d400809be8",
+   "src_px": [
+    256,
+    256
+   ],
+   "box": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "cut_outside": 0,
+   "files": [
+    {
+     "name": "T_CC_HC_assault",
+     "w": 256,
+     "h": 256,
+     "kb": 120,
+     "sha": "bac43dad26ad8f8b"
+    }
+   ]
+  },
+  {
+   "id": "HC_defender",
+   "kind": "hc",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_defender.png",
+   "src_sha": "9435193a823dfc77",
+   "src_px": [
+    256,
+    256
+   ],
+   "box": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "cut_outside": 0,
+   "files": [
+    {
+     "name": "T_CC_HC_defender",
+     "w": 256,
+     "h": 256,
+     "kb": 118,
+     "sha": "ea870a7314a903d5"
+    }
+   ]
+  },
+  {
+   "id": "HC_support",
+   "kind": "hc",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_support.png",
+   "src_sha": "fa25a6ff6cbf50fd",
+   "src_px": [
+    256,
+    256
+   ],
+   "box": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "cut_outside": 0,
+   "files": [
+    {
+     "name": "T_CC_HC_support",
+     "w": 256,
+     "h": 256,
+     "kb": 117,
+     "sha": "9d4b32ccbdd891f0"
+    }
+   ]
+  },
+  {
+   "id": "HC_operator",
+   "kind": "hc",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_operator.png",
+   "src_sha": "587727e926538854",
+   "src_px": [
+    256,
+    256
+   ],
+   "box": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "cut_outside": 0,
+   "files": [
+    {
+     "name": "T_CC_HC_operator",
+     "w": 256,
+     "h": 256,
+     "kb": 110,
+     "sha": "e07dae8b1770781f"
+    }
+   ]
+  },
+  {
+   "id": "HC_jammer",
+   "kind": "hc",
+   "pot": true,
+   "hver": "hc1",
+   "src": "assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_jammer.png",
+   "src_sha": "abe134c68207a369",
+   "src_px": [
+    256,
+    256
+   ],
+   "box": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "cut_outside": 0,
+   "files": [
+    {
+     "name": "T_CC_HC_jammer",
+     "w": 256,
+     "h": 256,
+     "kb": 107,
+     "sha": "a9ae59163b89363e"
+    }
+   ]
+  },
+  {
    "id": "HCT_assault",
    "kind": "hc",
    "pot": true,

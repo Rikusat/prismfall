@@ -2137,7 +2137,7 @@ void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name
 	const int32 Ri = FMath::Clamp(RoleI, 0, RoleCount() - 1);
 	// 🔴 tune7（Ric 2026-12-11 17:30）: 味方の頭上の名札 = デフォルメの機体の画 + チームの色の小さなひし形の枠（画が無い・xgear.CCHudChibi のビット 8 を切った = 下の今の印）
 	const TCHAR* ChbT = (XGearCCCfg::Hud3Live() && MarkTeam >= 0) ? H3ChibiId(Ri, 8) : nullptr;
-	if (ChbT) { H3ChibiAt(ChbT, X0 + Es * 0.5f, Cy, Es * 0.60f, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, Es * 0.68f, Col, FMath::Max(1.5f, H * 0.0018f)); ++GH3ChibiN[3]; }
+	if (ChbT) { const float ThT = FMath::Max(1.5f, H * 0.0018f); H3ChibiAt(ChbT, X0 + Es * 0.5f, Cy, Es * 0.66f, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, Es * 0.66f + ThT * 0.5f, Col, ThT); ++GH3ChibiN[3]; }   // 枠の線の内側の縁 = 画の縁
 	else if (GXGearCCHudAllyMark != 0 && MarkTeam >= 0 && XGearCCHudMarkAt(HudMarkPart(MarkTeam, XGearCCCfg::LocalTeam(GetWorld()), Ri), X0 + Es * 0.5f, Cy, Es * 1.30f, Col.A)) { ++GXGearCCHudAllyN[1]; }   // 🔴 docs/100 §7: 味方の名札の印 = ひし形の部品の印（自チームの色の版）
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + Es * 0.5f, Cy, Es, RoleEmblem(Ri), Col, 0.55f, 1.15f, 0.f, false, Col.A, 0.75f); }
 	else { LName(X0 + Es * 0.5f, Cy - Px * 0.65f, LookRoleGlyph(Ri), Col, Px, 1); }
@@ -3130,7 +3130,7 @@ void AXGearCCHUD::DrawH3Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float* SkA = XGearCCHudPartsGen::H3_AR_Sock;
 		const float Mx = X0 + (bFitA ? SkA[0] : 66.f) * Sa, My = Y0 + (bFitA ? SkA[1] : 65.f) * Sa, Mr = SkA[2] * Sa;
 		const TCHAR* ChbA = H3ChibiId(Ri, 1);
-		if (ChbA) { H3ChibiAt(ChbA, Mx, My, Mr - 2.f * Sa, A->bDead ? 0.50f : 1.f, A->bDead ? 0.60f : 1.f); ++GH3ChibiN[0]; }
+		if (ChbA) { H3ChibiAt(ChbA, Mx, My, Mr - 1.2f * Sa, A->bDead ? 0.50f : 1.f, A->bDead ? 0.60f : 1.f); ++GH3ChibiN[0]; }   // 受けの線の内側の縁まで（線は絵の縁の上）
 		else if (H3MarkFit(A->Team, Mine, Ri, Mx, My, (Mr - 3.f * Sa) * 0.92f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (H3Mark(HudMarkPart(A->Team, Mine, Ri), Mx, My, 40.f * U, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 30.f * U, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
@@ -3180,7 +3180,7 @@ int32 AXGearCCHUD::DrawH3Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			// 🔴 tune7: デフォルメの画（在れば・ビット 4）+ そのチームの色の小さなひし形の枠
 			const TCHAR* ChbK = (Tm >= 0 && Ro >= 0) ? H3ChibiId(Ro, 4) : nullptr;
-			if (ChbK) { const FLinearColor Ck = XGearCCCfg::TeamColor(Tm, Mine); H3ChibiAt(ChbK, Xc, Cy, 11.f * U, Al1); GlyphDiamond(Xc, Cy, 12.5f * U, FLinearColor(Ck.R, Ck.G, Ck.B, Al1), FMath::Max(1.5f, 1.6f * U)); ++GH3ChibiN[2]; return; }
+			if (ChbK) { const FLinearColor Ck = XGearCCCfg::TeamColor(Tm, Mine); const float ThK = FMath::Max(1.5f, 1.6f * U); H3ChibiAt(ChbK, Xc, Cy, 12.f * U, Al1); GlyphDiamond(Xc, Cy, 12.f * U + ThK * 0.5f, FLinearColor(Ck.R, Ck.G, Ck.B, Al1), ThK); ++GH3ChibiN[2]; return; }   // 枠の線の内側の縁 = 画の縁
 			if (Tm >= 0 && Ro >= 0 && H3Mark(HudMarkPart(Tm, Mine, Ro), Xc, Cy, 22.f * U, Al1)) { ++GXGearCCHudP2N[1]; return; }
 			const FLinearColor C = Tm >= 0 ? XGearCCCfg::TeamColor(Tm, Mine) : FLinearColor(0.85f, 0.87f, 0.92f, 1.f);
 			GlyphDiamond(Xc, Cy, 8.f * U, FLinearColor(C.R, C.G, C.B, Al1), 2.f);
@@ -3235,7 +3235,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float* SkS = bWide ? XGearCCHudPartsGen::H3_PP2_Sock : XGearCCHudPartsGen::H3_PP_Sock;
 	const float Mx = X0 + ((bWide || bFitS) ? SkS[0] : 107.f) * Sp, My = Y0 + ((bWide || bFitS) ? SkS[1] : 95.f) * Sp, Mr = SkS[2] * Sp;
 	const TCHAR* ChbS = H3ChibiId(Ri, 2);
-	if (ChbS) { H3ChibiAt(ChbS, Mx, My, Mr - 2.5f * Sp, bDead ? 0.50f : 1.f, bDead ? 0.60f : 1.f); ++GH3ChibiN[1]; }   // 🔴 tune7: デフォルメの画（在れば・ビット 2）= 受けの枠の内側に頂点が付く
+	if (ChbS) { H3ChibiAt(ChbS, Mx, My, Mr - 1.5f * Sp, bDead ? 0.50f : 1.f, bDead ? 0.60f : 1.f); ++GH3ChibiN[1]; }   // 🔴 tune7: デフォルメの画（在れば・ビット 2）= 受けの枠の内側に頂点が付く
 	else if (H3MarkFit(Mine, Mine, Ri, Mx, My, (Mr - 3.f * Sp) * 0.92f, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (H3Mark(HudMarkPart(Mine, Mine, Ri), Mx, My, 84.f * U, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 70.f * U, RoleEmblem(Ri), CM, 0.30f, bDead ? 0.5f : 1.2f); }

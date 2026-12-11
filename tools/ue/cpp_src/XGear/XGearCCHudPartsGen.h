@@ -103,5 +103,5 @@ namespace XGearCCHudPartsGen
 	inline constexpr float H3_RS_Sock[3] = { 70.5f, 68.8f, 41.0f };
 	inline constexpr float H3_PP_Frame[4] = { 26.f, 33.f, 368.f, 158.f };   // 自分のパネルの枠の線（絵の画素 = 左・上・右・下）
 	inline constexpr int H3_PP2_N = 2;   // 受けを左へ寄せた写しの数（青・赤）
-	inline constexpr int HudChibi_N = 0, HudChibiTest_N = 5;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数
+	inline constexpr int HudChibi_N = 5, HudChibiTest_N = 5;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数
 }
