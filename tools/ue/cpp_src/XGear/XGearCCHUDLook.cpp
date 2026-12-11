@@ -2918,8 +2918,8 @@ namespace
 		if (!GL || Frac <= 0.002f) { return; }
 		if (Th > 3.f)
 		{
-			const int32 Ns = FMath::Max(2, FMath::CeilToInt(96.f * Frac));
-			const float Da = UE_TWO_PI * Frac / float(Ns), Ov = Da * 0.18f;
+			const int32 Ns = FMath::Max(2, FMath::CeilToInt(140.f * Frac));
+			const float Da = UE_TWO_PI * Frac / float(Ns), Ov = Da * 0.55f;   // 2 回目の枚: 0.18 では継ぎ目が粒に見えた = 重ねを増やす
 			for (int32 k = 0; k < Ns; ++k)
 			{
 				const float A0 = -UE_HALF_PI + Da * float(k) - (k > 0 ? Ov : 0.f), A1 = -UE_HALF_PI + Da * float(k + 1) + (k < Ns - 1 ? Ov : 0.f);

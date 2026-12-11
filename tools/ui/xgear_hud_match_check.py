@@ -49,13 +49,17 @@ def center_of_new(a, b, half=30):
 GAME = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "ui", "core_conquest", "_game"))
 
 
+V5 = False     # --v5 = 照準 v5（tune6 段 4a・T_CC_H5X_ の箱・大きさ = 画 × 0.35）
+XH5 = 0.35    # --xh5=<数> = xgear.CCHudXhair5 を変えて撮った時
+
+
 def bleed_of(a, b, box, streak=False):
     """照準の絵の形（板の中の絵の箱）の外に描かれた画素を数える（U-1 = はみ出し）。a = 前の枚・b = 後の枚・box = 絵の箱（256 四方の中の画素）。
     見る所 = 板（一辺 Sx）を 6 画素ふくらませた四角の内で、絵の箱を 4 画素ふくらませた四角の外（4 画素 = 暗い下敷きの広がり 1〜2 + 下へのずらし 1 + 補間 1）。
     🔴 中心より 6 画素から下は数えない（自機の船体が入り込み、枚ごとに動く = オペレーターとジャマーの船体は中心の下 10〜18 画素まで上がる）。返り = 外の画素の数・外の差の最大・絵の箱の辺のすぐ内の差の最大（上・左・右 = 原本の端で光が切れていると大きい）"""
     h, w = a.shape[:2]
     cx, cy = w // 2, h // 2
-    sx = 2 * int(round(h * 0.105 * 0.5))
+    sx = 2 * int(round(256 * XH5 * (h / 900.0) * 0.5)) if V5 else 2 * int(round(h * 0.105 * 0.5))   # v5 = 画 256 × xgear.CCHudXhair5（既定 0.35）× 画面の高さ ÷ 900
     k = sx / 256.0
     bx0, by0, bx1, by1 = (cx - sx / 2 + box[0] * k, cy - sx / 2 + box[1] * k, cx - sx / 2 + box[2] * k, cy - sx / 2 + box[3] * k)
     d = np.abs(b - a).max(axis=2)
@@ -75,6 +79,12 @@ def bleed_of(a, b, box, streak=False):
 
 
 def main():
+    global V5, XH5
+    if "--v5" in sys.argv:
+        V5 = True; sys.argv.remove("--v5")
+    for a in list(sys.argv):
+        if a.startswith("--xh5="):
+            XH5 = float(a[6:]); sys.argv.remove(a)
     d = sys.argv[1]
     bad = 0
     print("① 照準の中心（部品の絵の鏡映の軸 − 画面の中心・画素）")
@@ -124,7 +134,7 @@ def main():
         name = os.path.basename(pa)[len("hm_cen_"):-len("_a_before.png")]
         a = load(pa)
         for kind, col in (("b_after", "blue"), ("c_inv", "red")):
-            m = man.get("HX_%s_%s" % (col, name[1:]))
+            m = man.get(("H5X_%s_%s" if V5 else "HX_%s_%s") % (col, name[1:]))
             b = load(pa.replace("a_before", kind))
             n_out, mx_out, edge, n_px = bleed_of(a, b, m["box"])
             ok = n_out == 0
@@ -135,7 +145,7 @@ def main():
                 "✅" if ok else "🔴", name, "青" if col == "blue" else "赤", n_out, n_px, mx_out, edge, " ⚠ 原本の端で光が切れている（辺に段が見える）" if cut else ""))
     a0 = load(rows[0]); b0 = load(rows[0].replace("a_before", "b_after"))
     nm0 = os.path.basename(rows[0])[len("hm_cen_"):-len("_a_before.png")]
-    n_neg = bleed_of(a0, b0, man["HX_blue_%s" % nm0[1:]]["box"], streak=True)[0]
+    n_neg = bleed_of(a0, b0, man[("H5X_blue_%s" if V5 else "HX_blue_%s") % nm0[1:]]["box"], streak=True)[0]
     print("  陰性対照（絵の箱の外 6 画素に縦 9 画素の筋を足した写し）: 形の外の画素 %d → %s" % (n_neg, "✅ 名指しした" if n_neg >= 9 else "🔴 見落とした = 計器が甘い"))
     bad += 0 if n_neg >= 9 else 1
     if warn:
