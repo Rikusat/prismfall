@@ -443,6 +443,12 @@ void UXGearCCBots::LogDigest(const AXGearCCGameState* GS)
 		S += FString::Printf(TEXT(" %d:%.2f,%.2f,%.2f,%.3f,%.2f,%d"), i, L.X, L.Y, L.Z, P->GetActorRotation().Yaw, P->HP, P->bDead ? 1 : 0);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("%s"), *S);
+	// 🔴 tune8 3 回目（監査の証人）: 敵の拠点の区画の円へ押し戻された刻みの数（全機の合計）。同じ種の試合がこの行（運動の刻みの区画の所）を踏んだかの証人。別の札 = 比べる道具（[CC-DIGEST]・[CC-MATCH]）には入らない・読むだけ
+	{
+		int32 ZoneSum = 0, ZoneN = 0;
+		for (int32 i = 0; i < Rules->NumHomes(); ++i) { if (const AXGearCCPawn* Pz = Rules->HomePawn(i)) { if (Pz->Move && Pz->Move->ZoneHits > 0) { ZoneSum += Pz->Move->ZoneHits; ++ZoneN; } } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ZONE-WIT] t=%.2f 敵の拠点の区画の円へ押し戻された刻み 合計 %d（%d 機）"), GS->Elapsed(), ZoneSum, ZoneN);
+	}
 }
 
 void UXGearCCBots::LogResult(const AXGearCCGameState* GS)

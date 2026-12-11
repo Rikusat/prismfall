@@ -1837,7 +1837,11 @@ namespace
 	// 🔴 tune8 3 回目の測り: 直線の上の踏み車 = 盤面の y が y1 を越えたら y0 へ戻す（速度と向きはそのまま）= 25 秒 押し続けた時の速さの時間の流れを、平らな直線 80 m で測るため
 	FString GCCProtoWrap;
 	FAutoConsoleCommand CmdCCProtoWrap(TEXT("xgear.CCProtoWrap"), TEXT("CC 試作の測りのリグ: <y0> <y1> = 自機の盤面の y が y1 を越えたら y0 へ戻す（速度はそのまま・引数なし = 切）"),
-		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { GCCProtoWrap = (A.Num() >= 2) ? (A[0] + TEXT(":") + A[1]) : FString(); }));
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A)
+		{
+			GCCProtoWrap = (A.Num() >= 2) ? (A[0] + TEXT(":") + A[1]) : FString();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-WRAP] 測りの踏み車 = %s（試作が掛かっている自機だけ・盤面の y が 2 つ目を越えたら 1 つ目へ戻す）"), GCCProtoWrap.IsEmpty() ? TEXT("切") : *GCCProtoWrap);
+		}));
 	bool bCCProtoKeysDirty = false;
 	double GCCProtoTurnCps = 0.0;
 	float GCCProtoTurnLeft = 0.f;
@@ -1869,7 +1873,7 @@ void AXGearCCPawn::TickProto(float Dt)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] リグ: 実キーの口へ入れた = 「%s」"), *GCCProtoKeysWant);
 		}
-		if (IsLocallyControlled() && !GCCProtoWrap.IsEmpty())
+		if (IsLocallyControlled() && Move && Move->bProto && !GCCProtoWrap.IsEmpty())   // 🔴 試作が掛かっている機体だけ（口が切・bot が操る機体・スタンドアロンでない世界では働かない = 監査 軽い 3）
 		{
 			FString W0, W1;
 			if (GCCProtoWrap.Split(TEXT(":"), &W0, &W1))

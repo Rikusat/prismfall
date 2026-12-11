@@ -472,9 +472,10 @@ public:
 	float ProtoBounceT = 0.f, ProtoReturnT = 0.f;       // 跳ね返りの後の窓・Shift を離した後の窓（残り秒）
 	float ProtoBounceHeat = 0.f;                         // 補助 8: 続けて跳ね返った熱（跳ね返るたびに +1・1.5 秒で 1 減る）
 	float ProtoLastPushMps2 = 0.f, ProtoCapMps = 0.f;   // 計器（tune8）: 最後の刻みの押す力・今の速さの上限
-	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か・この刻みを試作の式で踏むか
+	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か
 	float ProtoPulseClk = 0.f;
-	bool bProtoPulse = false, bProtoStepThis = false;
+	bool bProtoPulse = false;
+	int64 ProtoStepMark = -1;   // この刻みを試作の式で踏んだ時の刻みの番号（SimSteps）。跳ね返りの側が「今の刻みと同じか」を見る = 宙・飛行の刻みで古い値が効かない
 	int32 ProtoPulses = 0, ProtoZoneBounces = 0;        // 計器: 周期の加速の回数・見えない壁で跳ね返った回数
 	// 計器: 最後の当たり（面へ 1 m/s より速い当たりだけ数える）= 通し番号・種類（0 壁 / 2 見えない壁）・当たる前の速さ・面へ向かう速さ・跳ね返ったか・Space を押していたか
 	int32 ProtoHitSerial = 0, ProtoHitKind = 0;
@@ -488,7 +489,7 @@ public:
 	void ProtoBoostFb(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8: 押す力が速さに応じて強くなるブースト（BoostMode 1）
 	void ProtoBoostPulse(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8 3 回目: 一定の押す力 + 周期の加速（BoostMode 2）
 	bool ProtoZoneBounce(float Nx, float Ny, float Vn);   // tune8 3 回目: 敵の拠点の手前の見えない壁で跳ね返す（true = 跳ね返した = 前の「内向きの速度を消す」を通らない）
-	bool ProtoBounce(const FVector& N2, float Into);     // 壁: Space の間だけ跳ね返す（true = 跳ね返した = 前の壁の応答を通らない）
+	bool ProtoBounce(const FVector& N2, float Into);     // 壁: 跳ね返す（組 0〜5 = Space の間だけ・組 6〜8 = Space なしでも。true = 跳ね返した = 前の壁の応答を通らない）
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 

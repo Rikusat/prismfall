@@ -20,6 +20,7 @@ RP = re.compile(r"\[CC-PROTO\] 速さ ([\-0-9.]+) m/s.*縁 (\d+)・降下 (\d+) 
 
 def read(p):
     segs, cur, place, lastwall = [], None, "", ""
+    read.prev_n, read.skipped = None, 0
     for l in io.open(p, encoding="utf-8", errors="replace"):
         m = RS.search(l)
         if m:
@@ -40,6 +41,10 @@ def read(p):
             continue
         m = RH.search(l)
         if m:
+            n_now = int(m.group(1))
+            if read.prev_n is not None and n_now > read.prev_n + 1:
+                read.skipped += n_now - read.prev_n - 1   # 1 フレームに 2 回以上 当たった = 行は最後の 1 つだけ（番号が跳ぶ）
+            read.prev_n = n_now
             kind = m.group(2)
             cur["hits"].append({"kind": kind, "what": lastwall if kind == "壁" else "区画の円", "v0": float(m.group(3)), "into": float(m.group(4)), "v1": float(m.group(5)), "b": m.group(6) == "1", "sp": m.group(7) == "1"})
             continue
@@ -69,7 +74,7 @@ def main():
             stop += 1 if st else 0
             print("| %s | %s | %s（%s）| %.1f | %.1f | %.0f° | %.1f | %s | %s | %d | %d |" % (s["place"], s["keys"], h["kind"], h["what"], h["v0"], h["into"], ang, h["v1"], "はい" if h["b"] else "いいえ",
                                                                                  "🔴 はい" if st else "いいえ", len(s["hits"]), s["drop1"] - (s["drop0"] or 0)))
-    print("最初の当たり %d 件・止まった %d 件" % (tot, stop))
+    print("最初の当たり %d 件・止まった %d 件 ｜ 行に出なかった当たり（1 フレームに 2 回以上 = 番号の跳び・最後のランの分）%d" % (tot, stop, read.skipped))
     return 0
 
 

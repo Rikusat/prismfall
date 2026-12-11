@@ -1509,7 +1509,7 @@ FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
 {
 	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript;
 	if (!bOk) { bProtoBoost = false; ProtoPulseClk = 0.f; bProtoPulse = false; }
-	bProtoStepThis = bOk;   // 🔴 tune8 3 回目: Space なしの跳ね返りの門（宙・飛行・突進の刻みでは偽）
+	ProtoStepMark = bOk ? SimSteps : -1;   // 🔴 tune8 3 回目: 跳ね返りの門 = 「この刻みを試作の式で踏んだ」の印（刻みの番号）。宙の刻みはここを通らない = 番号が古いまま = 跳ね返りの側で弾く
 	return bOk;
 }
 
@@ -1665,7 +1665,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
 // 🔴 tune8 3 回目: 敵の拠点の手前の見えない壁（区画の円の縁へ押し戻す所）でも跳ね返す。N = 区画の中心から外向き・Vn < 0 = 内向きの速さ（壁の Into と同じ向きの決まり）
 FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float Vn)
 {
-	const bool bLive = (bProtoBoost || (Proto.bBounceAlways && bProtoStepThis)) && !bDropping && !bFlying;
+	const bool bLive = (bProtoBoost || Proto.bBounceAlways) && ProtoStepMark == SimSteps && !bDropping && !bFlying && DashT <= 0.f;   // この刻みを試作の式で踏んだ時だけ（宙から着地した刻み・突進を始めた刻みは跳ね返さない = 監査 tune8 3 回目 軽い 1・2）
 	if (Vn < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 2; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Vn / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);
 	if (!Proto.bZoneBounce || !bLive || Vn >= -MinMps * M2Cm) { return false; }
@@ -1684,10 +1684,10 @@ FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float V
 
 FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 {
-	// 壁（縁の落下止めも）: Space で浮いている間だけ跳ね返る（Ric の答え）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
+	// 壁（縁の落下止めも）: 組 0〜5 = Space で浮いている間だけ跳ね返る（Ric の答え）・組 6〜8 = Space なしでも（Ric 2026-12-12）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);   // 補助 8: 続けて跳ね返るほど下限が上がる
-	// 🔴 tune8 3 回目: Space を押していなくても跳ね返る組（bBounceAlways）= この刻みを試作の式で踏んだ時（宙・飛行・突進の刻みは別）。組 0〜5 = 前のまま（Space の間だけ）
-	const bool bLive = (bProtoBoost || (Proto.bBounceAlways && bProtoStepThis)) && !bDropping && !bFlying;
+	// 🔴 tune8 3 回目: Space を押していなくても跳ね返る組（bBounceAlways）。組 0〜5 = Space の間だけ
+	const bool bLive = (bProtoBoost || Proto.bBounceAlways) && ProtoStepMark == SimSteps && !bDropping && !bFlying && DashT <= 0.f;   // この刻みを試作の式で踏んだ時だけ（宙から着地した刻み・突進を始めた刻みは跳ね返さない = 監査 tune8 3 回目 軽い 1・2）
 	if (Into < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 0; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Into / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
 	if (!bLive || Into >= -MinMps * M2Cm) { return false; }
 	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
@@ -2311,7 +2311,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			++FlyRingStops;
 		}
 	}
-	// 🔴 段 3（docs/89 §13.4-15）: 相手の拠点の区画には入れない = 刻みの終わりで区画の縁へ押し戻し、内向きの速度を消す（サーバーも予測も同じ式）
+	// 🔴 段 3（docs/89 §13.4-15）: 相手の拠点の区画には入れない = 刻みの終わりで区画の縁へ押し戻し、内向きの速度を消す（サーバーも予測も同じ式）。🔴 tune8 3 回目: 操作の試作が掛かっている機体だけ、押し戻した後に「消す」の代わりに跳ね返す
 	if (bZonesOn)
 	{
 		for (int32 Zi = 0; Zi < NEnemyBase && Zi < 2; ++Zi)
