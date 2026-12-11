@@ -1524,6 +1524,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	const bool bBoostNow = bBoost && !bBrake;
 	ProtoBounceT = FMath::Max(0.f, ProtoBounceT - Dt);
 	ProtoReturnT = FMath::Max(0.f, ProtoReturnT - Dt);
+	ProtoBounceHeat = FMath::Max(0.f, ProtoBounceHeat - Dt / 1.5f);
 	const bool bBounceWin = ProtoBounceT > 0.f;
 	if (bBoostNow)
 	{
@@ -1579,10 +1580,12 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 {
 	// 壁（縁の落下止めも）: Space で浮いている間だけ跳ね返る（Ric の答え）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
-	if (!bProtoBoost || Into >= -Proto.BounceMinMps * M2Cm || bDropping || bFlying) { return false; }
+	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);   // 補助 8: 続けて跳ね返るほど下限が上がる
+	if (!bProtoBoost || Into >= -MinMps * M2Cm || bDropping || bFlying) { return false; }
 	const float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
 	Velocity -= N2 * (Into * (1.f + E));
 	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
+	ProtoBounceHeat += 1.f;
 	ProtoLastBounceMps = -Into * E / M2Cm;
 	++ProtoBounces;
 	return true;

@@ -1,0 +1,6 @@
+# tune7 段 B: ロールの動きと試作の重なり（アサルト = 突進 Q・スコープ 右クリック）。Space を押したまま
+0.5 xgear.CCProtoKeys
+2.0 xgear.CCProtoKeys space
+5.0 xgear.CCVfxDo key:q:0.2
+8.0 xgear.CCVfxDo key:alt:2.0
+12.0 xgear.CCProtoKeys
