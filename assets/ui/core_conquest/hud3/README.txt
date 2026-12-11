@@ -1,4 +1,4 @@
-XGEAR_HUD3_parts_v1 (2026-12-11) - parts for the full HUD renewal (docs/94 section 2.14)
+XGEAR_HUD3_parts_v2 (2026-12-11) - parts for the full HUD renewal (docs/94 section 2.14)
 Made from the parts sheet generated with ChatGPT (chat "Hover Mech HUD Redesign", Ric approved the direction).
 Goal screens: concept/ref/CORE_CONQUEST/XGEAR_HUD3_goal_match_20261211.png and XGEAR_HUD3_goal_respawn_20261211.png.
 
@@ -34,3 +34,12 @@ Notes
 - Resolution = the sheet's own (about 1/1 at a 1600-1900 px wide screen). Scaling up past about 1.5x will soften the lines.
 - Stretchable frames (rows, strips, plates, panel) need 9-slice margins that keep the cut corners; the game decides the margins.
 - Crosshairs and role diamond marks are NOT in this pack: use XGEAR_HUD_match_parts_v5.zip.
+
+v2 (2026-12-11 16:50) - red-team versions added. parts/ and backs/ are unchanged from v1.
+parts_red/  (13) the frames and icons that carry the own-team colour, recoloured to the red-black of the v4 / v5 marks (hue 348-351). Same size, same position, same file name + "_red".
+  ally_row, killlog_row, player_panel, currency_plate, item_slot, item_slot_selected, cart_strip, keycap_selected, gather_strip, respawn_socket,
+  item_icon_shield_plus, item_icon_shield, item_icon_clock
+  Rule (Ric 2026-12-11): the HUD frames follow the OWN team colour. Own team blue -> parts/. Own team red -> parts_red/ (use the blue file where no red file exists).
+  No red file on purpose (neutral or fixed colour): bar_track, keycap, cart_icon, destroyed_glyph, hsh_coin, relic_icon, coremark_*, capture_bar, score_plate, bar_hp, bar_shield, respawn_ring_*.
+  backs/ are colourless: use the same backing for both teams.
+  Check image: ref/hud3_parts_red_check_20261211.jpg (blue / red on a dark scene, blue / red on a bright scene). Red frames on the bright pink floor separate less than blue ones: the dark backing matters more for the red team.
