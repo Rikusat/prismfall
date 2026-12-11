@@ -2911,11 +2911,23 @@ namespace
 			LTile(C, X + Sl * (1.f - Tm), Y + Hd * float(i) / float(N), Wd, Hd / float(N) + 0.35f, Col);
 		}
 	}
-	// 輪の弧（上から時計回りに Frac の分）= 折れ線 1 本（継ぎ目が出ない）
+	// 輪の弧（上から時計回りに Frac の分）。細い線 = 折れ線 1 本（継ぎ目が出ない）/ 太い線（3 画素より太い）= 短い線を少し重ねて並べる（Slate の太い折れ線は短い区間で消える = 1 回目の枚）
 	void H3Arc(float Cx, float Cy, float R, float Frac, const FLinearColor& Col, float Th)
 	{
 		Frac = FMath::Clamp(Frac, 0.f, 1.f);
 		if (!GL || Frac <= 0.002f) { return; }
+		if (Th > 3.f)
+		{
+			const int32 Ns = FMath::Max(2, FMath::CeilToInt(96.f * Frac));
+			const float Da = UE_TWO_PI * Frac / float(Ns), Ov = Da * 0.18f;
+			for (int32 k = 0; k < Ns; ++k)
+			{
+				const float A0 = -UE_HALF_PI + Da * float(k) - (k > 0 ? Ov : 0.f), A1 = -UE_HALF_PI + Da * float(k + 1) + (k < Ns - 1 ? Ov : 0.f);
+				FXGearCCHudLine Ln; Ln.A = FVector2f(Cx + FMath::Cos(A0) * R, Cy + FMath::Sin(A0) * R); Ln.B = FVector2f(Cx + FMath::Cos(A1) * R, Cy + FMath::Sin(A1) * R); Ln.Col = Col; Ln.Th = Th;
+				GL->Lines.Add(Ln);
+			}
+			return;
+		}
 		FXGearCCHudPoly Po; Po.Col = Col; Po.Th = Th;
 		const int32 N = FMath::Max(3, FMath::CeilToInt(120.f * Frac));
 		Po.Pts.Reserve(N + 1);
@@ -3158,7 +3170,8 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
 	const float Rem = FMath::Max(0.f, RemR);
 	if (Rem > LookRespawnTot) { LookRespawnTot = Rem; }
-	const float K0 = LookRespawnTot > 0.1f ? FMath::Clamp(1.f - Rem / LookRespawnTot, 0.f, 1.f) : 1.f, Frac = XGearCCCfg::Hud3Ring() == 1 ? 1.f - K0 : K0;
+	const bool bKnown = LookRespawnTot > 0.1f;   // 倒された最初のフレーム = 復帰の時刻がまだ届いていない（残りが負）= 数字と輪を出さない
+	const float K0 = bKnown ? FMath::Clamp(1.f - Rem / LookRespawnTot, 0.f, 1.f) : 0.f, Frac = !bKnown ? 0.f : (XGearCCCfg::Hud3Ring() == 1 ? 1.f - K0 : K0);
 	{
 		const float Sr = Rr / 119.f, Tw = 283.f * Sr, Th = 284.f * Sr;
 		LTex(Cx - 141.f * Sr, Cy - 141.f * Sr, Tw, Th, TEXT("H3_respawn_ring_track"));
@@ -3174,7 +3187,7 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 	}
 	{
 		FBigNum Bn;
-		H3Text(Canvas, Cx, Cy - 22.f * U, FString::Printf(TEXT("%d"), FMath::Max(0, FMath::CeilToInt(Rem))), FLinearColor::White, 104.f * U, 1);
+		if (bKnown) { H3Text(Canvas, Cx, Cy - 22.f * U, FString::Printf(TEXT("%d"), FMath::Max(0, FMath::CeilToInt(Rem))), FLinearColor::White, 104.f * U, 1); }
 	}
 	LLine(Canvas, Cx - 72.f * U, Cy + 40.f * U, Cx + 72.f * U, Cy + 40.f * U, FLinearColor(0.80f, 0.90f, 1.f, 0.55f), 1.5f);
 	H3Text(Canvas, Cx, Cy + 62.f * U, TEXT("RESPAWN"), H3Ice, 21.f * U, 1);

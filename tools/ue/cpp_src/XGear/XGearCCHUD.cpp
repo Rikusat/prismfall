@@ -1021,7 +1021,8 @@ void AXGearCCHUD::DrawHUD()
 		// 🔴 Ric 2026-12-10（docs/94 §2.12）: 照準 = 部品（自分のロールの形・色 = 自分のチーム）。位置は画面の中心のまま（狙いの決まり = 動かさない）。
 		//    絵の狙いの点は板の真ん中に在る（道具が 1 枚ずつ測って置いた）・一辺は偶数の画素 = 板の真ん中が中心の画素の境に乗る。当たりの印・右クリックの線・被弾の弧は前のまま（別の所で描く）
 		bool bPartX = false;
-		if (GXGearCCHudMatchParts != 0 && LookIsGlass5())
+		if (Me->bDead && XGearCCCfg::Hud3Live()) { bPartX = true; }   // 🔴 tune6 段 4b: 復帰待ちの間は照準を描かない（輪の中の数字に重なる・完成の画にも無い）/ 前の HUD = 前のまま
+		else if (GXGearCCHudMatchParts != 0 && LookIsGlass5())
 		{
 			if (UTexture2D* TxX = XGearCCHudMatchTex(0, XGearCCHudArtCol(Me->Team, Me->Team), Me->RoleIdx))
 			{
