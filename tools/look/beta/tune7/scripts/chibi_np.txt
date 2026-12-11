@@ -1,0 +1,16 @@
+# tune7 段 A-5: 味方の頭上の名札のデフォルメの画を撮る台本（試合の秒）。自機・敵 1・味方 1 を置く → 明るい場面 → 暗闇
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+1.0 xgear.CCVfxDo foe:14:-3
+1.1 xgear.CCVfxDo ally:11:7
+3.0 xgear.CCVfxDo png:hm_np_bright_near
+3.4 xgear.CCVfxDo ally:30:5
+5.0 xgear.CCVfxDo png:hm_np_bright_far
+5.4 xgear.CCHudChibi 7
+6.0 xgear.CCVfxDo png:hm_np_bright_far_v5
+6.3 xgear.CCHudChibi 15
+6.6 xgear.CCVfxDo ally:11:7
+7.0 xgear.CCDarkRigFast 1
+7.1 xgear.CCDarkNow 2
+16.0 xgear.CCVfxDo png:hm_np_dark_near
+16.4 xgear.CCVfxDo ally:30:5
+18.0 xgear.CCVfxDo png:hm_np_dark_far

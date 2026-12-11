@@ -20,7 +20,9 @@
 8.8 xgear.CCVfxDo png:hm_rv_05_fit0_chibi0
 9.0 xgear.CCHud3Fit 1
 9.5 xgear.CCVfxDo png:hm_rv_06_chibi0
-9.8 xgear.CCHudChibi 15
+9.8 xgear.CCHudChibi 3
+10.0 xgear.CCVfxDo png:hm_rv_06b_chibi3
+10.1 xgear.CCHudChibi 15
 10.2 xgear.CCHudChibiTest 1
 10.7 xgear.CCVfxDo png:hm_rv_07_chibitest1
 11.0 xgear.CCHudChibiTest 0

@@ -33,3 +33,20 @@
 49.3 xgear.CCProtoKeys space
 51.5 xgear.CCProtoTurn 800 0.5
 56.0 xgear.CCProtoKeys
+# J Space + Shift = 照準を真後ろの近く（約 170°）まで振って撃つ（撃てない角度が在るか = 弾の数を数える）
+57.0 xgear.CCVfxDo me:0:-184:90
+57.3 xgear.CCProtoKeys space
+59.0 xgear.CCProtoKeys space shift
+59.2 xgear.CCProtoTurn -1771 1.0
+60.5 xgear.CCProtoKeys space shift lmb
+62.5 xgear.CCProtoKeys space shift
+63.0 xgear.CCProtoKeys
+# K Space を押したまま Ctrl（ブレーキが勝つか）
+64.0 xgear.CCVfxDo me:0:-184:90
+64.3 xgear.CCProtoKeys space
+67.0 xgear.CCProtoKeys space ctrl
+69.0 xgear.CCProtoKeys
+# L 長い助走で外環の縁へ（x = 165 から東の端 233.5 へ）
+70.0 xgear.CCVfxDo me:165:0:0
+70.3 xgear.CCProtoKeys space
+77.0 xgear.CCProtoKeys

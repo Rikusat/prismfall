@@ -1,0 +1,22 @@
+# tune7 段 A: 復帰待ちの口 2 つ（倒した敵の印 xgear.CCHud3Killer・輪の中の印を描かない xgear.CCHud3RingClear）を、bot の試合の中で 30 秒ごとに順に切り替える（試合の秒）
+#   0〜30 = 既定（両方 1）/ 30〜60 = Killer 0 / 60〜90 = RingClear 0 / くり返し
+0.6 xgear.CCHud3Killer 1
+0.7 xgear.CCHud3RingClear 1
+30.0 xgear.CCHud3Killer 0
+60.0 xgear.CCHud3Killer 1
+60.1 xgear.CCHud3RingClear 0
+90.0 xgear.CCHud3Killer 1
+90.1 xgear.CCHud3RingClear 1
+120.0 xgear.CCHud3Killer 0
+150.0 xgear.CCHud3Killer 1
+150.1 xgear.CCHud3RingClear 0
+180.0 xgear.CCHud3Killer 1
+180.1 xgear.CCHud3RingClear 1
+210.0 xgear.CCHud3Killer 0
+240.0 xgear.CCHud3Killer 1
+240.1 xgear.CCHud3RingClear 0
+270.0 xgear.CCHud3Killer 1
+270.1 xgear.CCHud3RingClear 1
+300.0 xgear.CCHud3Killer 0
+330.0 xgear.CCHud3Killer 1
+330.1 xgear.CCHud3RingClear 0
