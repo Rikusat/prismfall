@@ -2932,6 +2932,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 			if (bHullHoleOn)
 			{
+				// 殻（輪郭線・色の膜 = 胴体と同じ形）は抜けた所から内側が見える = 透かしている間は隠す（胴体が隠れている間 = 透明・スコープ は触らない）
+				if (TeamShell && Body->IsVisible() && TeamShell->IsVisible()) { TeamShell->SetVisibility(false); bHullHoleShellHid = true; }
 				for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
 				{
 					if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)))
@@ -2950,6 +2952,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			if (Body) { Body->EmptyOverrideMaterials(); }
 			bHullHoleOn = false;
 			HullHoleMesh = nullptr;
+			if (bHullHoleShellHid) { bHullHoleShellHid = false; ApplyTeamLook(); }   // 殻の見えを掛け直す
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HULLHOLE] %s 胴体の材を資産の材へ戻した"), *GetName());
 		}
 	}

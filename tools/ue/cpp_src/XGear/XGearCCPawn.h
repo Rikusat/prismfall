@@ -288,6 +288,7 @@ public:
 	float AppliedCamK = 1.f;                         // 🔴 C-4H 段 9: いま掛かっているアームの倍率（変わったらカメラを置き直す）
 	float AppliedCamUp = 0.f;                        // 🔴 tune7 対策 ①: いま掛かっているロールの持ち上げ m（xgear.CCRoleCamUp・変わったらカメラを置き直す）
 	bool bHullHoleOn = false;                        // 🔴 tune7 対策 ③: 手元の自機の胴体に「照準の近くだけ透かす」材を掛けている（xgear.CCHullHole）
+	bool bHullHoleShellHid = false;                  // その間、輪郭線・色の膜の殻を隠している
 	TWeakObjectPtr<class UStaticMesh> HullHoleMesh;  // その時の形（替わったら掛け直す）
 	bool bShipHidden = false;                        // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide で胴体を隠している
 	bool bShipBlack = false;                         // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide 3 = 胴体を真っ黒の光らない材で描いている
