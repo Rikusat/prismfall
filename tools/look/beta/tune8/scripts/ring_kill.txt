@@ -1,0 +1,19 @@
+# tune8 段 A-2: 近くの敵に倒された事にして、復帰の輪の印と「輪の中の印を描かない」を同じランの中で切り替えて撮る
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+1.0 xgear.CCVfxDo foe:9:0.5
+1.1 xgear.CCVfxDo ally:12:4
+3.0 xgear.CCVfxDo png:hm_rk_00_alive
+3.4 xgear.CCVfxDo killme
+4.6 xgear.CCVfxDo png:hm_rk_01_default
+4.8 xgear.CCHud3RingClear 0
+5.3 xgear.CCVfxDo png:hm_rk_02_ringclear0
+5.5 xgear.CCHud3RingClear 1
+5.6 xgear.CCHud3Killer 1
+6.1 xgear.CCVfxDo png:hm_rk_03_killer1
+6.3 xgear.CCHud3Killer 0
+6.8 xgear.CCVfxDo png:hm_rk_04_killer0
+7.0 xgear.CCHud3Killer 2
+7.1 xgear.CCHudChibiVer 5
+7.6 xgear.CCVfxDo png:hm_rk_05_chibiver5
+7.8 xgear.CCHudChibiVer 6
+8.3 xgear.CCVfxDo png:hm_rk_06_default2
