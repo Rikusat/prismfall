@@ -1,0 +1,14 @@
+# tune8 段 B-3 の読み: Space を 25 秒 押したままにすると、ブーストは何回 入るか（今の操作 = 口は切 → 試作 = tune7 の強い組）。途中で 2 秒 撃つ
+0.5 xgear.CCProtoKeys
+2.0 xgear.CCVfxDo me:0:-184:90
+2.3 xgear.CCProtoKeys w d space
+12.0 xgear.CCProtoKeys w d space lmb
+14.0 xgear.CCProtoKeys w d space
+27.3 xgear.CCProtoKeys
+29.0 xgear.CCProto 1
+29.1 xgear.CCProtoSet 2
+30.0 xgear.CCVfxDo me:0:-184:90
+30.3 xgear.CCProtoKeys d space
+40.0 xgear.CCProtoKeys d space lmb
+42.0 xgear.CCProtoKeys d space
+55.3 xgear.CCProtoKeys
