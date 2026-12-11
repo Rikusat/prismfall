@@ -49,8 +49,8 @@ def center_of_new(a, b, half=30):
 GAME = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "ui", "core_conquest", "_game"))
 
 
-V5 = False     # --v5 = 照準 v5（tune6 段 4a・T_CC_H5X_ の箱・大きさ = 画 × 0.35）
-XH5 = 0.35    # --xh5=<数> = xgear.CCHudXhair5 を変えて撮った時
+V5 = False     # --v5 = 照準 v5（tune6 段 4a・T_CC_H5X_ の箱・大きさ = 画 × xgear.CCHudXhair5 = 既定 0.175〔tune7・前 0.35〕）
+XH5 = 0.175   # --xh5=<数> = xgear.CCHudXhair5 を変えて撮った時（既定 = ゲームの既定 0.175・tune7 で 0.35 から半分）
 
 
 def bleed_of(a, b, box, streak=False):
@@ -59,7 +59,7 @@ def bleed_of(a, b, box, streak=False):
     🔴 中心より 6 画素から下は数えない（自機の船体が入り込み、枚ごとに動く = オペレーターとジャマーの船体は中心の下 10〜18 画素まで上がる）。返り = 外の画素の数・外の差の最大・絵の箱の辺のすぐ内の差の最大（上・左・右 = 原本の端で光が切れていると大きい）"""
     h, w = a.shape[:2]
     cx, cy = w // 2, h // 2
-    sx = 2 * int(round(256 * XH5 * (h / 900.0) * 0.5)) if V5 else 2 * int(round(h * 0.105 * 0.5))   # v5 = 画 256 × xgear.CCHudXhair5（既定 0.35）× 画面の高さ ÷ 900
+    sx = 2 * int(round(256 * XH5 * (h / 900.0) * 0.5)) if V5 else 2 * int(round(h * 0.105 * 0.5))   # v5 = 画 256 × xgear.CCHudXhair5（既定 0.175）× 画面の高さ ÷ 900
     k = sx / 256.0
     bx0, by0, bx1, by1 = (cx - sx / 2 + box[0] * k, cy - sx / 2 + box[1] * k, cx - sx / 2 + box[2] * k, cy - sx / 2 + box[3] * k)
     d = np.abs(b - a).max(axis=2)

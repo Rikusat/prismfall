@@ -1498,6 +1498,96 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 	}
 }
 
+// ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作（xgear.CCProto・既定 切）════
+//   StepOnce の前の式には触らない（/fp:fast = 式の並びを変えない）。口が入で、人が乗る手元の自機（bProto = 機体が書く）の時だけ、下の別の関数で踏む。
+//   地上（Space なし）: 無操作 = 牛歩 IdleMps・W = 通常の最高速（役の最高速 × NormK）へ加速・S = 後退・Ctrl = ブレーキ。横すべりは役の組のグリップのまま = 今と同じ握り。
+//   ブースト（Space の間ずっと・残量なし）: 船体の向きへ一定の力で押され続ける（後ろから押す力）。抗力は速さに比例 = 行き着く速さ = 役の最高速 × BoostK。
+//     横すべりの収まりは SlideGrip（小さい）= 向きを変えても進む向きはすぐには変わらない（カーリング・ドリフト）。
+//   Shift（進行方向の固定 = 前から在る bHeadingLock）: 押している間 舵は 0。離した後 0.6 秒は舵の利き × ReturnK（向き直りの速さ）。
+//   麻痺・ブースト不可・敵のアンカーフィールドは StepOnce の頭で bBoost を落としてある = 地上の式になる。速さの倍率（SpeedK・道・パネル）は VMaxMps に掛かっている。
+FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
+{
+	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript;
+	if (!bOk) { bProtoBoost = false; }
+	return bOk;
+}
+
+FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const FVector& Fwd, const FVector& Right, FRotator& NewRot)
+{
+	const FProtoCfg& P = Proto;
+	++ProtoSteps;
+	float VF = FVector::DotProduct(Velocity, Fwd) / M2Cm;
+	float VR = FVector::DotProduct(Velocity, Right) / M2Cm;
+	const float T = FMath::Clamp(Throttle, -1.f, 1.f);
+	const float VNorm = VMaxMps * FMath::Clamp(P.NormK, 0.1f, 2.f);
+	const float VBoost = FMath::Max(1.f, VMaxMps * FMath::Clamp(P.BoostK, 0.2f, 3.f));
+	const bool bBoostNow = bBoost && !bBrake;
+	ProtoBounceT = FMath::Max(0.f, ProtoBounceT - Dt);
+	ProtoReturnT = FMath::Max(0.f, ProtoReturnT - Dt);
+	const bool bBounceWin = ProtoBounceT > 0.f;
+	if (bBoostNow)
+	{
+		++ProtoBoostSteps;
+		const float Thr = FMath::Max(0.f, P.ThrustMps2);
+		const float Drag = Thr / VBoost;                                  // 行き着く速さで釣り合う抗力 /s
+		float Push = Thr * ((T < -0.5f) ? -0.5f : 1.f);                   // S = 後ろへ弱く押す
+		if ((P.Assist & 1) != 0 && bBounceWin) { Push = 0.f; }            // 補助 1: 跳ね返った直後は押さない（壁へ押し戻さない = 向きを立て直す間）
+		VF += (Push - Drag * VF) * Dt;
+		float G = FMath::Max(0.f, P.SlideGrip) + Drag;
+		if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VBoost) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え
+		VR *= FMath::Exp(-G * Dt);
+	}
+	else
+	{
+		float Target, Rate;
+		if (bBrake) { Target = 0.f; Rate = BrakeAccMps2 * FMath::Max(0.1f, P.BrakeK); }
+		else if (T > 0.01f) { Target = T * VNorm; Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * FMath::Max(0.1f, P.AccK)); }
+		else if (T < -0.01f) { Target = T * VNorm * RevRatioK; Rate = (VF > 0.f) ? BrakeAccMps2 : AccMps2 * FMath::Max(0.1f, P.AccK); }
+		else { Target = FMath::Min(P.IdleMps, VNorm); Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * 0.5f); }   // 無操作 = 牛歩
+		VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
+		VR *= FMath::Exp(-Grip() * Dt);
+	}
+	const bool bFxWas = bBoosting;
+	bProtoBoost = bBoostNow;
+	bBoosting = bBoostNow && P.bBoostFx;
+	if (bBoosting && !bFxWas) { ++BoostStarts; }
+	if (bBoosting) { BoostUsedSec += Dt; }
+	EnvMps = FMath::Max(VMaxMps, FMath::Sqrt(VF * VF + VR * VR));        // 口を切った時に前の式が跳ばない
+	ProtoPeakSideMps = FMath::Max(ProtoPeakSideMps, FMath::Abs(VR));
+	// ---- 舵（前と同じ式 + 倍率）----
+	float WK = FMath::Clamp(P.TurnK, 0.1f, 4.f);
+	if (ProtoReturnT > 0.f) { WK *= FMath::Clamp(P.ReturnK, 0.1f, 4.f); }
+	if ((P.Assist & 4) != 0 && bBounceWin) { WK *= 1.5f; }                 // 補助 4: 跳ね返った直後は向きを立て直しやすく
+	const float WFull = DesignYawRateDeg(VF, bBrake) * WK;
+	float SteerEff = FMath::Clamp(Steer, -1.f, 1.f);
+	if (bAimSteer && !bHeadingLock && AimSteerFullDeg > 0.f)
+	{
+		SteerEff = FMath::Clamp(SteerEff + FMath::FindDeltaAngleDegrees(YawDeg, AimWorldYawDeg) / AimSteerFullDeg, -1.f, 1.f);
+	}
+	SteerOut = SteerEff;
+	const float WCmd = SteerEff * WFull * ((bBoostNow || VF >= -0.2f) ? 1.f : -1.f);   // 滑って後ろ向きに進んでいる間も、舵は照準の向きへ（逆に切らない）
+	if (bProtoPrevLock && !bHeadingLock) { ProtoReturnT = 0.6f; }
+	bProtoPrevLock = bHeadingLock;
+	if (bHeadingLock) { YawRateDeg = 0.f; }
+	else { YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag())); }
+	NewRot = FRotator(0.f, YawDeg + YawRateDeg * Dt, 0.f);
+	Velocity = (Fwd * VF + Right * VR) * M2Cm;
+	FwdSpeedMps = VF;
+	SideSpeedMps = VR;
+}
+
+FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
+{
+	// 壁（縁の落下止めも）: Space で浮いている間だけ跳ね返る（Ric の答え）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
+	if (!bProtoBoost || Into >= -Proto.BounceMinMps * M2Cm || bDropping || bFlying) { return false; }
+	const float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
+	Velocity -= N2 * (Into * (1.f + E));
+	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
+	ProtoLastBounceMps = -Into * E / M2Cm;
+	++ProtoBounces;
+	return true;
+}
+
 void UXGearCCMovement::StepOnce(float Dt)
 {
 	// 🔴 段 3: 動けない = この刻みの間だけ入力を捨ててブレーキ（サーバーも予測も同じ）。入力の欄そのものは書き潰さない = 刻みの終わりに戻す（監査 B-2:
@@ -1560,6 +1650,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		FwdSpeedMps = FVector::DotProduct(Velocity, Fwd) / M2Cm;
 		SideSpeedMps = FVector::DotProduct(Velocity, Right) / M2Cm;
 	}
+	else if (bProto && ProtoEnter()) { ProtoGround(Dt, Rot.Yaw, Fwd, Right, NewRot); }   // 🔴 tune7 段 B: 操作の試作（口が切 = bProto は偽 = 下の前の式そのまま）
 	else
 	{
 		// ---- 前後 ----
@@ -1964,7 +2055,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			LastHitSpeedMps = Velocity.Size2D() / M2Cm;
 			const float Into = FVector::DotProduct(Velocity, N2);
-			if (Into < 0.f)
+			if (bProto && ProtoBounce(N2, Into)) { }   // 🔴 tune7 段 B: Space の間の跳ね返り（口が切 = bProto は偽 = 下の前の応答そのまま）
+			else if (Into < 0.f)
 			{
 				const float Scrub = bEdge ? (GXGearCCEdgeScrub >= 0.f ? GXGearCCEdgeScrub : WallScrub) : WallScrub;
 				Velocity -= N2 * Into;

@@ -428,6 +428,37 @@ public:
 	static bool GroundFollowOn();  // xgear.CCGroundFollow（1 = 足元 3 × 3 点 / 0 = 真下 1 本）
 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
 
+	// ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作（xgear.CCProto・既定 切）。人が乗る手元の自機だけ = 機体が毎フレーム bProto と数を書く（運動は cvar を読まない）。
+	//    🔴 状態の一覧（XGEAR_CC_MOVE_FIELDS）には入れていない = 網の役 Local の時だけ動く（踏み直し・照合・複製が無い）。オンラインにする時は一覧と網の姿へ足す（報告の設計のメモ）
+	bool bProto = false;
+	struct FProtoCfg
+	{
+		float IdleMps = 1.5f;      // 無操作の牛歩の速さ m/s
+		float NormK = 0.70f;       // 通常（W）の最高速 = 役の最高速 × これ
+		float AccK = 1.f;          // W の加速 = 役の加速 × これ
+		float ThrustMps2 = 16.f;   // ブースト（Space）= 後ろから押す力 m/s²（船体の向きへ）
+		float BoostK = 1.15f;      // ブーストの行き着く速さ = 役の最高速 × これ（抗力 = 押す力 ÷ これ）
+		float SlideGrip = 1.2f;    // ブーストの間の横すべりの収まり /s（小さい = よく滑る・地上は役の組の値のまま）
+		float BrakeK = 1.f;        // ブレーキ（Ctrl）= 組のブレーキ × これ
+		float CoastMps2 = 8.f;     // 目標より速い時に落ちる率 m/s²（Space を離した後・W を離した後）
+		float Bounce = 0.55f;      // 壁の跳ね返り（面へ向かう速さの何倍で戻るか・Space の間だけ）
+		float BounceMinMps = 1.5f; // これより遅い当たりは跳ね返らない（前の壁の応答）
+		float BounceCutS = 0.45f;  // 補助 1・4 の窓 秒
+		float ReturnK = 1.f;       // Shift を離した後 0.6 秒の舵の利きの倍率（向き直りの速さ）
+		float TurnK = 1.f;         // 舵の利きの倍率（試作の間ずっと）
+		float SlideCapK = 0.85f;   // 補助 2: 横すべりがブーストの速さ × これ を超えたら収まりを 4 倍に
+		int32 Assist = 7;          // 補助のビット: 1 跳ね返った直後は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5
+		bool bBoostFx = true;      // Space の間 bBoosting を立てる = 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）をそのまま出す
+	};
+	FProtoCfg Proto;
+	bool bProtoBoost = false, bProtoPrevLock = false;   // Space で浮いている・前の刻みの Shift
+	float ProtoBounceT = 0.f, ProtoReturnT = 0.f;       // 跳ね返りの後の窓・Shift を離した後の窓（残り秒）
+	float ProtoLastBounceMps = 0.f, ProtoPeakSideMps = 0.f;   // 計器: 最後の跳ね返りで戻った速さ・横すべりの最大
+	int32 ProtoBounces = 0;                              // 計器: 跳ね返った回数
+	int64 ProtoSteps = 0, ProtoBoostSteps = 0;           // 計器: 試作の式で踏んだ刻み・そのうち Space の刻み
+	bool ProtoEnter();                                   // この刻みを試作の式で踏むか（踏まない場面 = 動けない・自動着地・飛行・降下・突進・組 0・bot・台本・Local でない）
+	void ProtoGround(float Dt, float YawDeg, const FVector& Fwd, const FVector& Right, FRotator& NewRot);
+	bool ProtoBounce(const FVector& N2, float Into);     // 壁: Space の間だけ跳ね返す（true = 跳ね返した = 前の壁の応答を通らない）
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 

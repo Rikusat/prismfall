@@ -1687,6 +1687,140 @@ float AXGearCCPawn::BodyRelYawDeg() const
 	return Body ? FRotator::NormalizeAxis(Body->GetRelativeRotation().Yaw - GearYawFixDeg) : 0.f;
 }
 
+// ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作の口と組 ════
+//   xgear.CCProto 1 = 入（既定 0 = 今の操作）。人が乗る手元の自機だけ（網の役 Local）。数の口は −1 = 組の値。組 = xgear.CCProtoSet 0 おとなしい / 1 既定 / 2 強い
+static int32 GXGearCCProto = 0;
+static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
+	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ"));
+static int32 GXGearCCProtoSet = 1;
+static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 0 = おとなしい / 1 = 既定 / 2 = 強い（滑り・押す力・行き着く速さ・跳ね返りが変わる）。数の口（−1 でない物）が勝つ"));
+static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
+static float GXGearCCProtoBrakeK = -1.f, GXGearCCProtoBounce = -1.f, GXGearCCProtoReturnK = -1.f, GXGearCCProtoTurnK = -1.f, GXGearCCProtoLift = -1.f, GXGearCCProtoCoast = -1.f;
+static int32 GXGearCCProtoAssist = -1, GXGearCCProtoBoostFx = 1, GXGearCCProtoLog = 1;
+static FAutoConsoleVariableRef CVarXGearCCProtoIdle(TEXT("xgear.CCProtoIdle"), GXGearCCProtoIdle, TEXT("CC 試作: 牛歩の速さ m/s（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoNormK(TEXT("xgear.CCProtoNormK"), GXGearCCProtoNormK, TEXT("CC 試作: 通常（W）の最高速 = 役の最高速 × これ（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoAccK(TEXT("xgear.CCProtoAccK"), GXGearCCProtoAccK, TEXT("CC 試作: W の加速 = 役の加速 × これ（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoThrust(TEXT("xgear.CCProtoThrust"), GXGearCCProtoThrust, TEXT("CC 試作: ブーストの押す力 m/s²（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBoostK(TEXT("xgear.CCProtoBoostK"), GXGearCCProtoBoostK, TEXT("CC 試作: ブーストの行き着く速さ = 役の最高速 × これ（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoSlide(TEXT("xgear.CCProtoSlide"), GXGearCCProtoSlide, TEXT("CC 試作: 滑りの強さ = ブーストの間の横すべりの収まり /s（小さい = よく滑る・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBrakeK(TEXT("xgear.CCProtoBrakeK"), GXGearCCProtoBrakeK, TEXT("CC 試作: ブレーキの効き = 組のブレーキ × これ（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBounce(TEXT("xgear.CCProtoBounce"), GXGearCCProtoBounce, TEXT("CC 試作: 跳ね返りの強さ 0〜1（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoReturnK(TEXT("xgear.CCProtoReturnK"), GXGearCCProtoReturnK, TEXT("CC 試作: Shift を離した後 0.6 秒の舵の利きの倍率 = 向き直りの速さ（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoTurnK(TEXT("xgear.CCProtoTurnK"), GXGearCCProtoTurnK, TEXT("CC 試作: 舵の利きの倍率（−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoLift(TEXT("xgear.CCProtoLift"), GXGearCCProtoLift, TEXT("CC 試作: ブーストの浮く高さ cm（見た目だけ = 当たり・カメラは動かない・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoCoast(TEXT("xgear.CCProtoCoast"), GXGearCCProtoCoast, TEXT("CC 試作: 目標より速い時に落ちる率 m/s²（Space・W を離した後・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組 = 7）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 0 = 出さない"));
+static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定）/ 0 = 出さない"));
+namespace
+{
+	struct FCCProtoSet { const TCHAR* Name; float Idle, NormK, AccK, Thrust, BoostK, Slide, BrakeK, Bounce, ReturnK, TurnK, LiftCm, Coast; int32 Assist; };
+	//                                         牛歩  通常  加速  押す   行き着く 滑り  ブレーキ 跳ね返り 向き直り 舵   浮き  落ちる率 補助
+	const FCCProtoSet GCCProtoSets[3] = {
+		{ TEXT("おとなしい"), 1.2f, 0.70f, 1.0f, 14.f, 1.05f, 3.0f, 1.0f, 0.35f, 1.0f, 1.0f, 8.f, 10.f, 7 },
+		{ TEXT("既定"),       1.5f, 0.70f, 1.0f, 16.f, 1.15f, 1.2f, 1.0f, 0.55f, 1.0f, 1.0f, 12.f, 8.f, 7 },
+		{ TEXT("強い"),       2.0f, 0.75f, 1.2f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 7 } };
+	float GCCProtoLiftCm = 12.f;
+	// 試作を掛ける機体か = 口が入・手元で人が操る・網の役 Local・bot が動かしていない
+	bool CCProtoWanted(const AXGearCCPawn* P)
+	{
+		if (GXGearCCProto == 0 || !P || !P->Move) { return false; }
+		if (P->Move->NetMode != UXGearCCMovement::ECCNetMode::Local)
+		{
+			static bool bWarned = false;
+			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンか親の自機だけ")); }
+			return false;
+		}
+		return !P->Move->bBotIn && P->IsLocallyControlled() && P->IsPlayerControlled();
+	}
+	void CCProtoFill(UXGearCCMovement::FProtoCfg& C)
+	{
+		const FCCProtoSet& S = GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 2)];
+		auto Pick = [](float Cv, float Dv) { return Cv >= 0.f ? Cv : Dv; };
+		C.IdleMps = Pick(GXGearCCProtoIdle, S.Idle); C.NormK = Pick(GXGearCCProtoNormK, S.NormK); C.AccK = Pick(GXGearCCProtoAccK, S.AccK);
+		C.ThrustMps2 = Pick(GXGearCCProtoThrust, S.Thrust); C.BoostK = Pick(GXGearCCProtoBoostK, S.BoostK); C.SlideGrip = Pick(GXGearCCProtoSlide, S.Slide);
+		C.BrakeK = Pick(GXGearCCProtoBrakeK, S.BrakeK); C.Bounce = Pick(GXGearCCProtoBounce, S.Bounce); C.ReturnK = Pick(GXGearCCProtoReturnK, S.ReturnK);
+		C.TurnK = Pick(GXGearCCProtoTurnK, S.TurnK); C.CoastMps2 = Pick(GXGearCCProtoCoast, S.Coast);
+		C.Assist = GXGearCCProtoAssist >= 0 ? GXGearCCProtoAssist : S.Assist;
+		C.bBoostFx = GXGearCCProtoBoostFx != 0;
+		GCCProtoLiftCm = Pick(GXGearCCProtoLift, S.LiftCm);
+	}
+#if !UE_BUILD_SHIPPING
+	// 撮るリグ（実キーの口 = PlayerController::InputKey）: xgear.CCProtoKeys "w space shift ctrl lmb s a d b"（空 = 全部離す）・xgear.CCProtoTurn <カウント/秒> <秒>（マウスの左右を入れ続ける = 照準を回す）
+	FString GCCProtoKeysWant;
+	bool bCCProtoKeysDirty = false;
+	double GCCProtoTurnCps = 0.0;
+	float GCCProtoTurnLeft = 0.f;
+	FAutoConsoleCommand CmdCCProtoKeys(TEXT("xgear.CCProtoKeys"), TEXT("CC 試作の撮るリグ: 押し続けるキーの一覧（w s a d space shift ctrl b lmb・空 = 全部離す）= 実キーの口へ入れる"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { GCCProtoKeysWant = FString::Join(A, TEXT(" ")).ToLower(); bCCProtoKeysDirty = true; }));
+	FAutoConsoleCommand CmdCCProtoTurn(TEXT("xgear.CCProtoTurn"), TEXT("CC 試作の撮るリグ: <カウント/秒> <秒> = マウスの左右のカウントを入れ続ける（正 = 右）"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { GCCProtoTurnCps = A.IsValidIndex(0) ? FCString::Atod(*A[0]) : 0.0; GCCProtoTurnLeft = A.IsValidIndex(1) ? FCString::Atof(*A[1]) : 0.f; }));
+#endif
+}
+
+// 🔴 tune7 段 B: 人が乗る手元の自機の毎フレーム（入力を読んだ後）= 撮るリグのキー・記録の行・見た目の浮き
+void AXGearCCPawn::TickProto(float Dt)
+{
+	const bool bOn = Move && Move->bProto;
+#if !UE_BUILD_SHIPPING
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (IsLocallyControlled() && bCCProtoKeysDirty)
+		{
+			bCCProtoKeysDirty = false;
+			static const TCHAR* Names[] = { TEXT("w"), TEXT("s"), TEXT("a"), TEXT("d"), TEXT("space"), TEXT("shift"), TEXT("ctrl"), TEXT("b"), TEXT("lmb") };
+			const FKey Keys[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::B, EKeys::LeftMouseButton };
+			TArray<FString> Want;
+			GCCProtoKeysWant.ParseIntoArray(Want, TEXT(" "), true);
+			for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
+			{
+				const bool bDown = Want.Contains(FString(Names[i]));
+				if (bDown != PC->IsInputKeyDown(Keys[i])) { PC->InputKey(FInputKeyParams(Keys[i], bDown ? IE_Pressed : IE_Released, bDown ? 1.0 : 0.0, false)); }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] リグ: 実キーの口へ入れた = 「%s」"), *GCCProtoKeysWant);
+		}
+		if (IsLocallyControlled() && GCCProtoTurnLeft > 0.f)
+		{
+			GCCProtoTurnLeft -= Dt;
+			PC->InputKey(FInputKeyParams(EKeys::MouseX, GCCProtoTurnCps * double(Dt), Dt, 1));
+		}
+	}
+#endif
+	// 見た目の浮き（胴体の根だけ = 当たりの箱・カメラは動かない）
+	const float LiftWant = (bOn && Move->bProtoBoost) ? GCCProtoLiftCm : 0.f;
+	ProtoLiftZ += (LiftWant - ProtoLiftZ) * (1.f - FMath::Exp(-Dt * 6.f));
+	if (FMath::Abs(ProtoLiftZ) < 0.01f && LiftWant == 0.f) { ProtoLiftZ = 0.f; }
+	if (bOn != bProtoWas)
+	{
+		bProtoWas = bOn;
+		const UXGearCCMovement::FProtoCfg& C = Move->Proto;
+		if (bOn)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
+			       GXGearCCProto, GXGearCCProtoSet, GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 2)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
+			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
+		}
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 切（今の操作へ戻った）: 試作の式で踏んだ刻み %lld・そのうち Space %lld・跳ね返り %d 回"), Move ? Move->ProtoSteps : 0, Move ? Move->ProtoBoostSteps : 0, Move ? Move->ProtoBounces : 0); }
+	}
+	if (bOn && GXGearCCProtoLog != 0)
+	{
+		ProtoLogT += Dt;
+		if (ProtoLogT >= 0.5f)
+		{
+			ProtoLogT = 0.f;
+			const APlayerController* PC = Cast<APlayerController>(GetController());
+			const FVector V = Move->Velocity;
+			const float Sp = V.Size2D() / M2Cm;
+			const float HullYaw = GetActorRotation().Yaw, VelYaw = (Sp > 0.3f) ? FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) : HullYaw;
+			const FVector2D Mp = MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 速さ %.2f m/s（前後 %.2f・横 %.2f）・船体の向き %.0f°・進む向き %.0f°（差 %.0f°）・照準 %.0f° ｜ W %d S %d Space %d Shift %d Ctrl %d ｜ 浮いている %d・固定 %d・跳ね返り %d 回（最後 %.1f m/s）・壁 %d・縁 %d・降下 %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m"),
+			       Sp, Move->FwdSpeedMps, Move->SideSpeedMps, HullYaw, VelYaw, FRotator::NormalizeAxis(VelYaw - HullYaw), FRotator::NormalizeAxis(HullYaw + AimYawOffDeg),
+			       (PC && PC->IsInputKeyDown(EKeys::W)) ? 1 : 0, (PC && PC->IsInputKeyDown(EKeys::S)) ? 1 : 0, Move->bBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->bBrake ? 1 : 0,
+			       Move->bProtoBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->ProtoBounces, Move->ProtoLastBounceMps, Move->WallHits, Move->EdgeHits, Move->DropCount, Mp.X, Mp.Y, GetActorLocation().Z / M2Cm);
+		}
+	}
+}
+
 void AXGearCCPawn::PollInput(float Dt)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -1699,8 +1833,10 @@ void AXGearCCPawn::PollInput(float Dt)
 	float St = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
 	// 🔴 C-4H 段 2（Ric 2026-11-17）: ブレーキ = B（前 = Alt・Space）/ ブースト = Space（前 = Shift）/ Shift = 自由アングル。
 	//    CORE CONQUEST の入力だけ（PRISMFALL の入力は別のクラス = 変えていない）
-	const bool bBr = PC->IsInputKeyDown(EKeys::B);
-	if (FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
+	// 🔴 tune7 段 B（操作の試作・xgear.CCProto 1 の間だけ）: ブレーキ = Ctrl（B は読まない）・牛歩は運動の中（スロットル 0 のまま渡す）。口が切 = 前のまま
+	const bool bProtoMe = CCProtoWanted(this);
+	const bool bBr = bProtoMe ? (PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl)) : PC->IsInputKeyDown(EKeys::B);
+	if (!bProtoMe && FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
 	{
 		T = XGearCCCfg::Hand().IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
@@ -1737,6 +1873,7 @@ void AXGearCCPawn::PollInput(float Dt)
 		// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
 	}
 	if (Move) { Move->bHeadingLock = bLock; }
+	if (Move) { Move->bProto = bProtoMe; if (bProtoMe) { CCProtoFill(Move->Proto); } }   // 🔴 tune7 段 B: 人が乗る手元の自機だけ（ほかの機体は Tick の頭で偽へ戻る）
 	SetDrive(T, St, bBr, bBoostKey);
 	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）。🔴 完成フェーズ 段 1: 変換は運動の刻みの中（docs/86 §3-2）= ここは狙う向きを渡すだけ
 	if (Move && !bLock && XGearCCCfg::Aim().Mode == 3 && XGearCCCfg::Aim().SteerDeg > 0.f)
@@ -2982,6 +3119,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	}
 	Arm->bEnableCameraRotationLag = bLag;
 	const bool bMe = IsLocallyControlled();   // 🔴 段 2: 手元で操縦している機体だけがキーを読む（サーバーの、遠くの持ち主の機体は届いた入力で動く）
+	if (Move) { Move->bProto = false; }   // 🔴 tune7 段 B: 試作の旗は、入力を読んだ人の機体だけが下の PollInput で立て直す（bot・分身・リグ・シェルの画面の間 = 偽のまま）
 	if (IsFrozenByShell())
 	{
 		SetDrive(0.f, 0.f, true);
@@ -3005,6 +3143,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		}
 	}
 	else if (bMe && XGearCCFeel::RigFire()) { TickFireInput(); }   // 試し用（基準 M8）: 框のリグが自機を止めている間も、撃つ入力だけは実の道で読む（xgear.CCFeelRigFire 1 の間だけ）
+	if (bMe || bProtoWas || ProtoLiftZ != 0.f) { TickProto(DeltaSeconds); }   // 🔴 tune7 段 B: 撮るリグのキー・記録の行・見た目の浮き（口が切で浮きも 0 = 何もしない）
 #if !UE_BUILD_SHIPPING
 	if (Move && RigSkillMask != 0)
 	{
@@ -3145,12 +3284,12 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			// 床に沿う傾きの追従（前と同じ Slerp）は「基の姿勢」で続け、のけぞりはその上に足す（追従の遅れで鈍らせない）
 			if (!bFeelWas) { FeelBaseQ = CurQ; }
 			FeelBaseQ = FQuat::Slerp(FeelBaseQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f));
-			TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ + FeelZ));
+			TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ + FeelZ + ProtoLiftZ));
 			TiltRoot->SetRelativeRotation(FeelBaseQ * FeelRot.Quaternion());
 		}
 		else
 		{
-		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
+		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ + ProtoLiftZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 		}
 		bFeelWas = bFeelNow;
