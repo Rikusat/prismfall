@@ -1,0 +1,16 @@
+# tune8 段 B-7: ロールごとの速さ（無操作 → W → 離す → Space だけ 4 秒 → W の後 Space）
+0.5 xgear.CCProtoKeys
+4.0 xgear.CCProtoKeys w
+8.0 xgear.CCProtoKeys
+11.0 xgear.CCVfxDo me:0:-184:90
+11.3 xgear.CCProtoKeys space
+15.3 xgear.CCProtoKeys
+17.0 xgear.CCVfxDo me:0:-184:90
+17.3 xgear.CCProtoKeys w
+20.3 xgear.CCProtoKeys w space
+23.0 xgear.CCProtoKeys
+# Space のまま向きを右へ 90°（滑り）
+24.5 xgear.CCVfxDo me:0:-184:90
+24.8 xgear.CCProtoKeys space
+27.3 xgear.CCProtoTurn 1125 0.5
+30.5 xgear.CCProtoKeys

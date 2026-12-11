@@ -1,0 +1,62 @@
+# tune8 段 B-6: 外環の縁 2（速い当たり 3 方角 = 助走 80 m・輪の上から外向き 8 方角・斜め 4 方角〔外向き + 55°〕）
+0.5 xgear.CCProtoKeys
+# 速い当たり 東
+2.0 xgear.CCVfxDo me:150:0:0
+2.3 xgear.CCProtoKeys space
+7.0 xgear.CCProtoKeys
+# 速い当たり 西
+8.0 xgear.CCVfxDo me:-150:0:180
+8.3 xgear.CCProtoKeys space
+13.0 xgear.CCProtoKeys
+# 速い当たり 南
+14.0 xgear.CCVfxDo me:0:-150:270
+14.3 xgear.CCProtoKeys space
+19.0 xgear.CCProtoKeys
+# 角度 30° まっすぐ
+20.0 xgear.CCVfxDo me:183.6:106.0:30
+20.3 xgear.CCProtoKeys space
+23.0 xgear.CCProtoKeys
+# 角度 60° まっすぐ
+23.6 xgear.CCVfxDo me:106.0:183.6:60
+23.9 xgear.CCProtoKeys space
+26.6 xgear.CCProtoKeys
+# 角度 120° まっすぐ
+27.2 xgear.CCVfxDo me:-106.0:183.6:120
+27.5 xgear.CCProtoKeys space
+30.2 xgear.CCProtoKeys
+# 角度 150° まっすぐ
+30.8 xgear.CCVfxDo me:-183.6:106.0:150
+31.1 xgear.CCProtoKeys space
+33.8 xgear.CCProtoKeys
+# 角度 210° まっすぐ
+34.4 xgear.CCVfxDo me:-183.6:-106.0:210
+34.7 xgear.CCProtoKeys space
+37.4 xgear.CCProtoKeys
+# 角度 240° まっすぐ
+38.0 xgear.CCVfxDo me:-106.0:-183.6:240
+38.3 xgear.CCProtoKeys space
+41.0 xgear.CCProtoKeys
+# 角度 300° まっすぐ
+41.6 xgear.CCVfxDo me:106.0:-183.6:300
+41.9 xgear.CCProtoKeys space
+44.6 xgear.CCProtoKeys
+# 角度 330° まっすぐ
+45.2 xgear.CCVfxDo me:183.6:-106.0:330
+45.5 xgear.CCProtoKeys space
+48.2 xgear.CCProtoKeys
+# 角度 30° 斜め（外向き + 55°）
+48.8 xgear.CCVfxDo me:183.6:106.0:85
+49.1 xgear.CCProtoKeys space
+53.3 xgear.CCProtoKeys
+# 角度 150° 斜め（外向き + 55°）
+54.0 xgear.CCVfxDo me:-183.6:106.0:205
+54.3 xgear.CCProtoKeys space
+58.5 xgear.CCProtoKeys
+# 角度 210° 斜め（外向き + 55°）
+59.2 xgear.CCVfxDo me:-183.6:-106.0:265
+59.5 xgear.CCProtoKeys space
+63.7 xgear.CCProtoKeys
+# 角度 330° 斜め（外向き + 55°）
+64.4 xgear.CCVfxDo me:183.6:-106.0:385
+64.7 xgear.CCProtoKeys space
+68.9 xgear.CCProtoKeys

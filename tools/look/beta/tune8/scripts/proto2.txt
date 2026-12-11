@@ -1,0 +1,44 @@
+# tune8 段 B: 操作の試作の 2 回目（組 3）を実キーの口で動かす台本
+0.5 xgear.CCProtoKeys
+# A 無操作（牛歩）→ B W → C 離す
+4.0 xgear.CCProtoKeys w
+8.0 xgear.CCProtoKeys
+# D 止まった所から Space だけ 4 秒
+11.0 xgear.CCVfxDo me:0:-184:90
+11.3 xgear.CCProtoKeys space
+15.3 xgear.CCProtoKeys
+# E W で最高速 → Space を足す（速い所からの伸び）
+17.0 xgear.CCVfxDo me:0:-184:90
+17.3 xgear.CCProtoKeys w
+20.0 xgear.CCProtoKeys w space
+22.5 xgear.CCProtoKeys
+# F Space のまま向きを右へ 90°（滑り）
+24.0 xgear.CCVfxDo me:0:-184:90
+24.3 xgear.CCProtoKeys space
+26.3 xgear.CCProtoTurn 1125 0.5
+29.5 xgear.CCProtoKeys
+# G Space → Ctrl（ブレーキ）
+31.0 xgear.CCVfxDo me:0:-184:90
+31.3 xgear.CCProtoKeys space
+33.8 xgear.CCProtoKeys space ctrl
+36.0 xgear.CCProtoKeys
+# H 東の縁へまっすぐ（助走 80 m）
+37.0 xgear.CCVfxDo me:150:0:0
+37.3 xgear.CCProtoKeys space
+42.5 xgear.CCProtoKeys
+# I 北の縁へ
+44.0 xgear.CCVfxDo me:0:150:90
+44.3 xgear.CCProtoKeys space
+49.5 xgear.CCProtoKeys
+# J 西の縁へ
+51.0 xgear.CCVfxDo me:-150:0:180
+51.3 xgear.CCProtoKeys space
+56.5 xgear.CCProtoKeys
+# K 南の縁へ
+58.0 xgear.CCVfxDo me:0:-150:270
+58.3 xgear.CCProtoKeys space
+63.5 xgear.CCProtoKeys
+# L 東の縁へ斜めに（滑りながら）
+65.0 xgear.CCVfxDo me:150:-100:40
+65.3 xgear.CCProtoKeys space
+71.0 xgear.CCProtoKeys

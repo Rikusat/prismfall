@@ -1,0 +1,50 @@
+# tune8 段 B-6: 外環の縁（東以外も）へ Space で当たる。半径 212 m の輪の上の点から、外向きにまっすぐ（r）と斜め（o = 外向き + 55°）
+0.5 xgear.CCProtoKeys
+# 角度 30° まっすぐ
+2.0 xgear.CCVfxDo me:183.6:106.0:30
+2.3 xgear.CCProtoKeys space
+5.3 xgear.CCProtoKeys
+# 角度 60° まっすぐ
+6.0 xgear.CCVfxDo me:106.0:183.6:60
+6.3 xgear.CCProtoKeys space
+9.3 xgear.CCProtoKeys
+# 角度 120° まっすぐ
+10.0 xgear.CCVfxDo me:-106.0:183.6:120
+10.3 xgear.CCProtoKeys space
+13.3 xgear.CCProtoKeys
+# 角度 150° まっすぐ
+14.0 xgear.CCVfxDo me:-183.6:106.0:150
+14.3 xgear.CCProtoKeys space
+17.3 xgear.CCProtoKeys
+# 角度 210° まっすぐ
+18.0 xgear.CCVfxDo me:-183.6:-106.0:210
+18.3 xgear.CCProtoKeys space
+21.3 xgear.CCProtoKeys
+# 角度 240° まっすぐ
+22.0 xgear.CCVfxDo me:-106.0:-183.6:240
+22.3 xgear.CCProtoKeys space
+25.3 xgear.CCProtoKeys
+# 角度 300° まっすぐ
+26.0 xgear.CCVfxDo me:106.0:-183.6:300
+26.3 xgear.CCProtoKeys space
+29.3 xgear.CCProtoKeys
+# 角度 330° まっすぐ
+30.0 xgear.CCVfxDo me:183.6:-106.0:330
+30.3 xgear.CCProtoKeys space
+33.3 xgear.CCProtoKeys
+# 角度 45° 斜め（外向き + 55°）
+34.0 xgear.CCVfxDo me:141.4:141.4:100
+34.3 xgear.CCProtoKeys space
+38.3 xgear.CCProtoKeys
+# 角度 135° 斜め（外向き + 55°）
+39.0 xgear.CCVfxDo me:-141.4:141.4:190
+39.3 xgear.CCProtoKeys space
+43.3 xgear.CCProtoKeys
+# 角度 225° 斜め（外向き + 55°）
+44.0 xgear.CCVfxDo me:-141.4:-141.4:280
+44.3 xgear.CCProtoKeys space
+48.3 xgear.CCProtoKeys
+# 角度 315° 斜め（外向き + 55°）
+49.0 xgear.CCVfxDo me:141.4:-141.4:370
+49.3 xgear.CCProtoKeys space
+53.3 xgear.CCProtoKeys
