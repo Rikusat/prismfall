@@ -439,16 +439,38 @@ static FAutoConsoleVariableRef CVarXGearCCHud3Back(TEXT("xgear.CCHud3Back"), GXG
 static float GXGearCCHudDarkDim = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCHudDarkDim(TEXT("xgear.CCHudDarkDim"), GXGearCCHudDarkDim,
 	TEXT("CC Ric 2026-12-11: 終盤の暗闇の中で HUD（一覧で描く板・字・線）の明るさに掛ける数（既定 1.0 = 変えない・例 0.7。照準と敵の印は下げない）"));
-static float GXGearCCHudXhair5 = 0.35f;
-static FAutoConsoleVariableRef CVarXGearCCHudXhair5(TEXT("xgear.CCHudXhair5"), GXGearCCHudXhair5, TEXT("CC Ric 2026-12-11: 照準 v5 の大きさ = 画 256 × 256 に掛ける数（既定 0.35 = 1600 × 900 の画面で約 90 px・画面の高さに合わせて伸び縮み）"));
+static float GXGearCCHudXhair5 = 0.175f;   // 🔴 tune7（Ric 2026-12-11 17:21「クロスヘアの大きさは全てのロールで 2 分の 1」）: 0.35 → 0.175
+static FAutoConsoleVariableRef CVarXGearCCHudXhair5(TEXT("xgear.CCHudXhair5"), GXGearCCHudXhair5, TEXT("CC Ric 2026-12-11: 照準 v5 の大きさ = 画 256 × 256 に掛ける数（既定 0.175 = 1600 × 900 の画面で約 45 px・前の既定 = 0.35・画面の高さに合わせて伸び縮み）"));
 static int32 GXGearCCHud3Ring = 0;
 static FAutoConsoleVariableRef CVarXGearCCHud3Ring(TEXT("xgear.CCHud3Ring"), GXGearCCHud3Ring, TEXT("CC Ric 2026-12-11: 復帰待ちの輪。0 = 既定 = 復帰に向けて上から時計回りに満ちる / 1 = 残りの分だけ光る（減っていく）"));
+// 🔴 tune7（Ric 2026-12-11 17:21・17:30・docs/94 §2.14 の末尾）: HUD の直しの口（どれも前へ戻せる）
+static int32 GXGearCCHud3TeamFrame = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3TeamFrame(TEXT("xgear.CCHud3TeamFrame"), GXGearCCHud3TeamFrame, TEXT("CC Ric 2026-12-11: HUD3 の枠の色。1 = 既定 = 自チームの色（自チームが赤 = 赤の版の部品・赤の版が無い部品は青のまま）/ 0 = 前 = いつも青の絵"));
+static int32 GXGearCCHud3Hourglass = 0;
+static FAutoConsoleVariableRef CVarXGearCCHud3Hourglass(TEXT("xgear.CCHud3Hourglass"), GXGearCCHud3Hourglass, TEXT("CC Ric 2026-12-11: 制圧の棒の下の、終盤までの時計（砂時計 + 残り）。0 = 既定 = 出さない / 1 = 前 = 出す"));
+static int32 GXGearCCHud3Panel = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3Panel(TEXT("xgear.CCHud3Panel"), GXGearCCHud3Panel, TEXT("CC Ric 2026-12-11: 左下の自分のパネル。1 = 既定 = ひし形の受けを左へ寄せ、板を Q のスキルの手前の余白まで右へ伸ばし、HP と SHIELD の棒を伸ばす / 0 = 前の形"));
+static int32 GXGearCCHud3Fit = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3Fit(TEXT("xgear.CCHud3Fit"), GXGearCCHud3Fit, TEXT("CC Ric 2026-12-11: ひし形の受けの中の印（v5）の置き方。1 = 既定 = 印の形がひし形にちょうど収まる中心と大きさで置く（絵から測った数）/ 0 = 前 = 絵の中心で置く"));
+static int32 GXGearCCHudChibi = 15;
+static FAutoConsoleVariableRef CVarXGearCCHudChibi(TEXT("xgear.CCHudChibi"), GXGearCCHudChibi, TEXT("CC Ric 2026-12-11: デフォルメの機体の画（T_CC_HC_<役>・1 ロール 1 枚）を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 味方の頭上の名札（既定 15 = 全部・0 = 全部 今のひし形の印）。画が無い役は今の印のまま"));
+static int32 GXGearCCHudChibiTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudChibiTest(TEXT("xgear.CCHudChibiTest"), GXGearCCHudChibiTest, TEXT("CC 確かめ: 1 = デフォルメの画の代わりに試しの画（T_CC_HCT_<役> = 役の番号の数の白い丸・縁の市松）を出す = 受け口の位置と大きさを見る（既定 0）"));
+static int32 GXGearCCHud3Killer = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"), GXGearCCHud3Killer, TEXT("CC Ric 2026-12-11: 復帰の輪の印。1 = 既定 = 自分を倒した敵のロールの印（敵チームの色）を輪の上に離して出す・倒した相手が居ない時は出さない / 0 = 前 = 自分のロールの印を輪の上の端に重ねて出す"));
 static bool GXGearCCHud3Live = false;
 int32 Hud3() { return GXGearCCHud3; }
 float Hud3Back() { return FMath::Clamp(GXGearCCHud3Back, 0.f, 1.f); }
 float HudDarkDim() { return FMath::Clamp(GXGearCCHudDarkDim, 0.2f, 1.f); }
 float HudXhair5() { return FMath::Clamp(GXGearCCHudXhair5, 0.10f, 1.50f); }
 int32 Hud3Ring() { return GXGearCCHud3Ring; }
+int32 Hud3TeamFrame() { return GXGearCCHud3TeamFrame; }
+int32 Hud3Hourglass() { return GXGearCCHud3Hourglass; }
+int32 Hud3Panel() { return GXGearCCHud3Panel; }
+int32 Hud3Fit() { return GXGearCCHud3Fit; }
+int32 HudChibi() { return GXGearCCHudChibi & 15; }
+int32 HudChibiTest() { return GXGearCCHudChibiTest; }
+int32 Hud3Killer() { return GXGearCCHud3Killer; }
 void SetHud3Live(bool bLive) { GXGearCCHud3Live = bLive; }
 bool Hud3Live() { return GXGearCCHud3Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組

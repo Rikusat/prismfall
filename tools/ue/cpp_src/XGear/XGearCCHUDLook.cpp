@@ -258,6 +258,46 @@ namespace
 		P.Tint = FLinearColor(Team.R, Team.G, Team.B, Alpha); P.P0 = TintK; P.P1 = Bright; P.Angle = Angle;
 		(bOver ? GL->Over : GL->Plates).Add(P);
 	}
+	// ════ 🔴 tune7（Ric 2026-12-11 17:21・docs/94 §2.14 の末尾）: HUD3 の直しの手 ════
+	bool GH3Red = false;            // このフレームは枠を赤の版で描く（自チームが赤で描かれる・xgear.CCHud3TeamFrame 1）= LookFrameBegin が決める
+	int32 GH3ChibiN[4] = { 0, 0, 0, 0 };   // 記録: デフォルメの画を描いた数（味方の列・自分のパネル・キルログ・名札）
+	int32 GH3KillerN = 0;           // 記録: 復帰の輪に「倒した敵の印」を描いたフレーム
+	// 赤の版が在る枠（hud3/parts_red/ のうちゲームが描く物）。在る名前だけを探す = 「部品が無い」の行を出さない
+	const TCHAR* H3RedId(const TCHAR* Id)
+	{
+		static const TCHAR* Pairs[][2] = { { TEXT("H3_ally_row"), TEXT("H3_ally_row_red") }, { TEXT("H3_killlog_row"), TEXT("H3_killlog_row_red") }, { TEXT("H3_player_panel"), TEXT("H3_player_panel_red") },
+		                                     { TEXT("H3_player_panel2"), TEXT("H3_player_panel2_red") }, { TEXT("H3_respawn_socket"), TEXT("H3_respawn_socket_red") } };
+		if (!GH3Red) { return Id; }
+		for (const auto& Pr : Pairs) { if (FCString::Strcmp(Id, Pr[0]) == 0) { return HasPart(Pr[1]) ? Pr[1] : Id; } }
+		return Id;
+	}
+	// 横に 3 つに割って真ん中だけ伸ばす絵: 左の端 CapL・右の端 CapR（絵の画素）は伸ばさない = 角の切り欠きを保つ。Hd = 描く高さ（倍率 = Hd ÷ 絵の高さ）
+	void LTex3(float X, float Y, float Wd, float Hd, const TCHAR* Id, float CapL, float CapR, const FLinearColor& Tint = FLinearColor::White, bool bOver = false)
+	{
+		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Id));
+		if (!GL || !Tx || Wd <= 0.f || Hd <= 0.f) { return; }
+		const float Tw = float(FMath::Max(1, Tx->GetSizeX()));
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 3; P.Axis = 0; P.Tex = FName(Id); P.Tint = Tint;
+		P.Margin = FVector4f(CapL / Tw, 0.f, CapR / Tw, 0.f);
+		(bOver ? GL->Over : GL->Plates).Add(P);
+	}
+	// デフォルメの機体の画（1 ロール 1 枚・256 × 256・ひし形に切り出し済み）。Place = 場所のビット（1 味方の列 / 2 自分のパネル / 4 キルログ / 8 味方の頭上の名札）。
+	//   返り = 部品の名前・nullptr = その場所は口で切ってある か その役の画が無い（呼ぶ側は今のひし形の印を出す）。画の数が 0 の組は探さない
+	const TCHAR* H3ChibiId(int32 Role, int32 Place)
+	{
+		static const TCHAR* Real[5] = { TEXT("HC_assault"), TEXT("HC_defender"), TEXT("HC_support"), TEXT("HC_operator"), TEXT("HC_jammer") };
+		static const TCHAR* Test[5] = { TEXT("HCT_assault"), TEXT("HCT_defender"), TEXT("HCT_support"), TEXT("HCT_operator"), TEXT("HCT_jammer") };
+		if ((XGearCCCfg::HudChibi() & Place) == 0 || Role < 0) { return nullptr; }
+		const int32 Ri = FMath::Clamp(Role, 0, 4), NReal = XGearCCHudPartsGen::HudChibi_N, NTest = XGearCCHudPartsGen::HudChibiTest_N;
+		if (XGearCCCfg::HudChibiTest() != 0 && NTest > 0 && HasPart(Test[Ri])) { return Test[Ri]; }
+		if (NReal > 0 && HasPart(Real[Ri])) { return Real[Ri]; }
+		return nullptr;
+	}
+	// デフォルメの画を置く: 中心・ひし形の半分の対角 R（画の頂点が (±R, 0)・(0, ±R) に来る）
+	void H3ChibiAt(const TCHAR* Id, float Cx, float Cy, float R, float Alpha, float Bright = 1.f, bool bOver = false)
+	{
+		if (R > 0.5f) { LTex(Cx - R, Cy - R, R * 2.f, R * 2.f, Id, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver); }
+	}
 	// ════ 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）: ガラスの板の部品を描く手 ════
 	bool G6 = false;                 // このフレームは見え 6（ガラスの板の材が在るときだけ）
 	float GlassIn() { return FMath::Clamp(GXGearCCHudGlassIn, 0.05f, 1.f); }
@@ -560,6 +600,7 @@ void AXGearCCHUD::LookFrameBegin(bool bList)
 		if (H3Parts < 0 && G6) { H3Parts = (HasPart(TEXT("H3_score_plate")) && HasPart(TEXT("H3_capture_bar")) && HasPart(TEXT("H3_ally_row")) && HasPart(TEXT("H3_player_panel")) && HasPart(TEXT("H3_respawn_ring_track"))) ? 1 : 0;
 			if (H3Parts == 0) { UE_LOG(LogTemp, Error, TEXT("[CC-HUD3] 🔴 HUD3 の部品が無い（T_CC_H3_* = tools/ue/25_import_cc_ui_parts.py が取り込む）→ 前の HUD で描く")); } }
 		XGearCCCfg::SetHud3Live(G6 && XGearCCCfg::Hud3() != 0 && H3Parts == 1 && Gh && Gh->Phase != EXGearCCPhase::Ended && Pm && Pm->MaxHP > 0.f && !XGearCCFlow::IsMenu());
+		GH3Red = XGearCCCfg::Hud3Live() && XGearCCCfg::Hud3TeamFrame() != 0 && Pm && !XGearCCCfg::TeamIsBlue(Pm->Team, Pm->Team);   // 🔴 tune7: 枠の色 = 自チームの色
 	}
 	UXGearCCHudWidget::SetFontSet(G4 ? XGearCCCfg::HudFontSet() : 0);
 }
@@ -1748,6 +1789,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (int32 k = 0; k < NSl; ++k)
 		{
 			const float Xc0 = G5 ? (bAlt5 ? W * 0.331f : W * 0.340f) + float(k) * Pitch : W * 0.5f + (float(k) - 0.5f * float(NSl - 1)) * Pitch;
+			if (k == 0) { LookSkillX0 = Xc0 - S * 0.5f; LookSkillGap = Pitch - S; }   // 🔴 tune7: 自分のパネルの右の端を決める（次のフレームが読む）
 			// 🔴 tune2（docs/78 §5z-19）: 押せなかった枠の小さな揺れ = 160 ms・左右に 2 往復して減速で止まる（位置 + 枠の材の「暗くする」の欄 = 透明度だけで見せない・四角の板は重ねない）
 			float DenyU = -1.f;
 			if (k < 3 && XGearCCCfg::HudDenyFx() != 0 && GetWorld()) { const float Ago = GetWorld()->GetTimeSeconds() - DenyFxAt[k]; if (Ago >= 0.f && Ago < 0.16f) { DenyU = Ago / 0.16f; } }
@@ -2093,7 +2135,10 @@ void AXGearCCHUD::LookTagAt(float Xc, float Yb, int32 RoleI, const FString& Name
 		}
 	}
 	const int32 Ri = FMath::Clamp(RoleI, 0, RoleCount() - 1);
-	if (GXGearCCHudAllyMark != 0 && MarkTeam >= 0 && XGearCCHudMarkAt(HudMarkPart(MarkTeam, XGearCCCfg::LocalTeam(GetWorld()), Ri), X0 + Es * 0.5f, Cy, Es * 1.30f, Col.A)) { ++GXGearCCHudAllyN[1]; }   // 🔴 docs/100 §7: 味方の名札の印 = ひし形の部品の印（自チームの色の版）
+	// 🔴 tune7（Ric 2026-12-11 17:30）: 味方の頭上の名札 = デフォルメの機体の画 + チームの色の小さなひし形の枠（画が無い・xgear.CCHudChibi のビット 8 を切った = 下の今の印）
+	const TCHAR* ChbT = (XGearCCCfg::Hud3Live() && MarkTeam >= 0) ? H3ChibiId(Ri, 8) : nullptr;
+	if (ChbT) { H3ChibiAt(ChbT, X0 + Es * 0.5f, Cy, Es * 0.60f, Col.A); GlyphDiamond(X0 + Es * 0.5f, Cy, Es * 0.68f, Col, FMath::Max(1.5f, H * 0.0018f)); ++GH3ChibiN[3]; }
+	else if (GXGearCCHudAllyMark != 0 && MarkTeam >= 0 && XGearCCHudMarkAt(HudMarkPart(MarkTeam, XGearCCCfg::LocalTeam(GetWorld()), Ri), X0 + Es * 0.5f, Cy, Es * 1.30f, Col.A)) { ++GXGearCCHudAllyN[1]; }   // 🔴 docs/100 §7: 味方の名札の印 = ひし形の部品の印（自チームの色の版）
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(X0 + Es * 0.5f, Cy, Es, RoleEmblem(Ri), Col, 0.55f, 1.15f, 0.f, false, Col.A, 0.75f); }
 	else { LName(X0 + Es * 0.5f, Cy - Px * 0.65f, LookRoleGlyph(Ri), Col, Px, 1); }
 	if (!Name.IsEmpty()) { LName(X0 + Es + Gap, Cy - Px * 0.65f, Name, Col, Px, 0); }
@@ -2886,13 +2931,14 @@ namespace
 	//   Bright < 1 = 枠の色だけ暗くする（倒れている間）= 下の暗い板は薄くしない（批評: 全体を半透明にすると白い床の上で乳白色に見えた）
 	void H3Part(const TCHAR* Id, float X, float Y, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
 	{
-		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Id));
+		const TCHAR* Fr = H3RedId(Id);   // 🔴 tune7: 枠の色 = 自チームの色（赤の版が在る枠だけ・暗い板は同じ物）
+		const UTexture2D* Tx = UXGearCCHudWidget::PartTex(FName(Fr));
 		if (!Tx || S <= 0.f) { return; }
 		const float Wd = float(Tx->GetSizeX()) * S, Hd = float(Tx->GetSizeY()) * S;
 		const FString Bk = FString(Id).EndsWith(TEXT("_m")) ? FString(Id).LeftChop(2) + TEXT("_back_m") : FString(Id) + TEXT("_back");
 		const float Ba = XGearCCCfg::Hud3Back();
 		if (Ba > 0.01f && HasPart(*Bk)) { LTex(X, Y, Wd, Hd, *Bk, FLinearColor(1.f, 1.f, 1.f, Alpha * Ba), 0.f, bOver); }
-		LTex(X, Y, Wd, Hd, Id, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver);
+		LTex(X, Y, Wd, Hd, Fr, FLinearColor(Bright, Bright, Bright, Alpha), 0.f, bOver);
 	}
 	// 塗った円（下敷き）= 3 画素の横の帯を重ねずに並べる
 	void H3Disc(UCanvas* C, float Cx, float Cy, float R, const FLinearColor& Col)
@@ -2954,6 +3000,18 @@ namespace
 		if (Part.IsNone() || Wd <= 0.f) { return false; }
 		const float Sc = Wd * 256.f / 203.f;
 		LTex(Cx - Sc * 0.5f, Cy - Sc * 0.5f, Sc, Sc, *Part.ToString(), FLinearColor(1.f, 1.f, 1.f, Alpha), 0.f, bOver);
+		return true;
+	}
+	// 🔴 tune7（Ric「左下のアイコンがずれている」）: v5 の印は逆三角の宝石の形 = 絵の中心で置くと、ひし形の受けの中で上へ寄って見える。
+	//   → 印の形がちょうど収まるひし形の中心と半径（生成物 H5M_Fit = 絵から測った数）を、受けの中心と内側の半径 R に合わせて置く。v5 の絵でない時 = false（呼ぶ側が前の置き方で描く）
+	bool H3MarkFit(int32 Team, int32 Mine, int32 Role, float Cx, float Cy, float R, float Alpha, bool bOver = false)
+	{
+		if (XGearCCCfg::Hud3Fit() == 0 || R <= 0.5f || Role < 0) { return false; }
+		const FName Part = AXGearCCHUD::HudMarkPart(Team, Mine, Role);
+		if (Part.IsNone() || !Part.ToString().StartsWith(TEXT("H5M_"))) { return false; }
+		const float* F = XGearCCHudPartsGen::H5M_Fit[XGearCCCfg::TeamIsBlue(Team, Mine) ? 0 : 1][FMath::Clamp(Role, 0, 4)];
+		const float Sc = R / FMath::Max(1.f, F[2]);   // 絵の 1 画素 = Sc 画素
+		LTex(Cx - F[0] * Sc, Cy - F[1] * Sc, 256.f * Sc, 256.f * Sc, *Part.ToString(), FLinearColor(1.f, 1.f, 1.f, Alpha), 0.f, bOver);
 		return true;
 	}
 	const FLinearColor H3Ice(0.86f, 0.93f, 1.f, 1.f);      // 字の色（名前・見出し）
@@ -3020,8 +3078,8 @@ void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H3Text(Canvas, X0 + 12.f * Sb2, Yp, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), Lift(CM, 0.35f), 22.f * U, 2);
 		H3Text(Canvas, X0 + 593.f * Sb2, Yp, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), Lift(CT, 0.35f), 22.f * U, 0);
 	}
-	// ④ 終盤までの時計（砂時計 + 残り）= 棒の下（前と同じ知らせ・板を作らない）。帯が出ている間は出さない
-	if (!bLookBannerOn)
+	// ④ 終盤までの時計（砂時計 + 残り）= 棒の下。🔴 tune7（Ric 2026-12-11 16:45「砂時計は外す」）: 既定は出さない（xgear.CCHud3Hourglass 1 = 前 = 出す）。帯が出ている間は出さない
+	if (!bLookBannerOn && XGearCCCfg::Hud3Hourglass() != 0)
 	{
 		const float ToEnd = G->EndgameAtSec - G->Elapsed(), Yc = 152.f * U, Gr = 7.f * U;
 		if (G->Phase == EXGearCCPhase::Playing && G->MatchStartTime >= 0.f && ToEnd > 0.f)
@@ -3039,9 +3097,12 @@ void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (Rt - LookH3LogT >= 10.f)
 	{
 		LookH3LogT = Rt;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム"),
 		       XGearCCCfg::Hud3(), XGearCCCfg::Hud3Back(), UXGearCCHudWidget::FontSet(), XGearCCCfg::HudDarkDim(), XGearCCDark::Shown(), W, H, U,
-		       bMineBlue ? TEXT("青") : TEXT("赤"), bMineBlue ? TEXT("そのまま") : TEXT("鏡の絵"), Me->bDead ? 1 : 0);
+		       bMineBlue ? TEXT("青") : TEXT("赤"), bMineBlue ? TEXT("そのまま") : TEXT("鏡の絵"), Me->bDead ? 1 : 0,
+		       GH3Red ? TEXT("赤の版") : TEXT("青の版"), XGearCCCfg::Hud3TeamFrame(), XGearCCCfg::Hud3Hourglass(), XGearCCCfg::HudXhair5(), XGearCCCfg::Hud3Panel(), LookPanelRightPx, XGearCCCfg::Hud3Fit(),
+		       XGearCCCfg::HudChibi(), XGearCCCfg::HudChibiTest(), int32(XGearCCHudPartsGen::HudChibi_N), GH3ChibiN[0], GH3ChibiN[1], GH3ChibiN[2], GH3ChibiN[3], XGearCCCfg::Hud3Killer(), GH3KillerN);
+		GH3ChibiN[0] = GH3ChibiN[1] = GH3ChibiN[2] = GH3ChibiN[3] = 0; GH3KillerN = 0;
 	}
 }
 
@@ -3064,8 +3125,14 @@ void AXGearCCHUD::DrawH3Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Y0 = 36.7f * U + Pitch * float(i);
 		const int32 Ri = FMath::Clamp(int32(A->RoleIdx), 0, RoleCount() - 1);
 		H3Part(TEXT("H3_ally_row"), X0, Y0, Sa, 1.f, false, A->bDead ? 0.50f : 1.f);   // 倒れている行 = 枠の色だけ暗く
-		const float Mx = X0 + 66.f * Sa, My = Y0 + 65.f * Sa;
-		if (H3Mark(HudMarkPart(A->Team, Mine, Ri), Mx, My, 40.f * U, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
+		// 🔴 tune7: 受けの中 = デフォルメの画（在れば・ビット 1）/ v5 の印を受けに当てはめる（xgear.CCHud3Fit 1）/ 前の置き方
+		const bool bFitA = XGearCCCfg::Hud3Fit() != 0;
+		const float* SkA = XGearCCHudPartsGen::H3_AR_Sock;
+		const float Mx = X0 + (bFitA ? SkA[0] : 66.f) * Sa, My = Y0 + (bFitA ? SkA[1] : 65.f) * Sa, Mr = SkA[2] * Sa;
+		const TCHAR* ChbA = H3ChibiId(Ri, 1);
+		if (ChbA) { H3ChibiAt(ChbA, Mx, My, Mr - 2.f * Sa, A->bDead ? 0.50f : 1.f, A->bDead ? 0.60f : 1.f); ++GH3ChibiN[0]; }
+		else if (H3MarkFit(A->Team, Mine, Ri, Mx, My, (Mr - 3.f * Sa) * 0.92f, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
+		else if (H3Mark(HudMarkPart(A->Team, Mine, Ri), Mx, My, 40.f * U, A->bDead ? 0.40f : 1.f)) { ++GXGearCCHudAllyN[0]; }
 		else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 30.f * U, RoleEmblem(Ri), CM, 0.30f, A->bDead ? 0.40f : 1.15f, 0.f, false, A->bDead ? 0.7f : 1.f, 0.5f); }
 		const float Nx = X0 + 128.f * Sa, Nx1 = X0 + 342.f * Sa;
 		H3Text(Canvas, Nx, Y0 + 53.f * Sa, A->NameTag, A->bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : H3Ice, 17.f * U, 0);
@@ -3111,6 +3178,9 @@ int32 AXGearCCHUD::DrawH3Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (K.Victim == Me->NameTag) { LTile(Canvas, X0 + 27.f * Sk, Cy - 15.f * U, 336.f * Sk, 30.f * U, FLinearColor(Hot.R, Hot.G, Hot.B, 0.16f)); }
 		auto Emb = [&](float Xc, int32 Ro, int32 Tm, float Al1)
 		{
+			// 🔴 tune7: デフォルメの画（在れば・ビット 4）+ そのチームの色の小さなひし形の枠
+			const TCHAR* ChbK = (Tm >= 0 && Ro >= 0) ? H3ChibiId(Ro, 4) : nullptr;
+			if (ChbK) { const FLinearColor Ck = XGearCCCfg::TeamColor(Tm, Mine); H3ChibiAt(ChbK, Xc, Cy, 11.f * U, Al1); GlyphDiamond(Xc, Cy, 12.5f * U, FLinearColor(Ck.R, Ck.G, Ck.B, Al1), FMath::Max(1.5f, 1.6f * U)); ++GH3ChibiN[2]; return; }
 			if (Tm >= 0 && Ro >= 0 && H3Mark(HudMarkPart(Tm, Mine, Ro), Xc, Cy, 22.f * U, Al1)) { ++GXGearCCHudP2N[1]; return; }
 			const FLinearColor C = Tm >= 0 ? XGearCCCfg::TeamColor(Tm, Mine) : FLinearColor(0.85f, 0.87f, 0.92f, 1.f);
 			GlyphDiamond(Xc, Cy, 8.f * U, FLinearColor(C.R, C.G, C.B, Al1), 2.f);
@@ -3138,17 +3208,42 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const int32 Mine = Me->Team;
 	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
 	const bool bDead = Me->bDead;
-	if (!bDead) { LookRespawnTot = 0.f; }
+	if (!bDead) { LookRespawnTot = 0.f; LookDeadT = -1.f; LookKillerDt = 99.f; LookKillerTeam = -1; LookKillerRole = -1; LookKillerName.Reset(); }
 	const float Al1 = bDead ? 0.50f : 1.f;
 	const int32 Ri = FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);
 	const float Sp = 1.05f * U, X0 = -1.f * U, Y0 = 691.f * U;
-	H3Part(TEXT("H3_player_panel"), X0, Y0, Sp, 1.f, false, Al1);   // 倒れている間 = 枠の色だけ暗く（暗い板はそのまま）
-	const float Mx = X0 + 107.f * Sp, My = Y0 + 95.f * Sp;
-	if (H3Mark(HudMarkPart(Mine, Mine, Ri), Mx, My, 84.f * U, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
+	// 🔴 tune7（Ric 2026-12-11 17:21）: 新しい形（xgear.CCHud3Panel 1）= ひし形の受けを左へ寄せた絵（T_CC_H3_player_panel2）を 3 つに割り、真ん中だけ伸ばして、
+	//   板の右の線を「Q のスキルの枠の左の端 − 枠どうしのすき間」まで伸ばす（角の切り欠き = 左右の端は伸ばさない）。空いた分 HP と SHIELD の棒を伸ばす。0 = 前の形
+	const float* Frm = XGearCCHudPartsGen::H3_PP_Frame;
+	const bool bWide = XGearCCCfg::Hud3Panel() != 0 && XGearCCHudPartsGen::H3_PP2_N > 0 && HasPart(TEXT("H3_player_panel2"));
+	const bool bFitS = XGearCCCfg::Hud3Fit() != 0;
+	float PanelW = 395.f * Sp;
+	if (bWide)
+	{
+		const bool bAlt5 = G && (G->Rule5t & 1) != 0;
+		const float Xq = LookSkillX0 > 0.f ? LookSkillX0 : (bAlt5 ? W * 0.331f : W * 0.340f) - H * 0.040f;        // スキルの列が前のフレームに置いた所（まだ無い = 同じ式）
+		const float Gq = LookSkillGap > 0.f ? LookSkillGap : W * (bAlt5 ? 0.058f : 0.078f) - H * 0.080f;
+		const float XrLine = FMath::Max(X0 + Frm[2] * Sp, Xq - Gq);   // 伸ばすだけ（狭い画面で縮めない）
+		PanelW = (XrLine - X0) + (395.f - Frm[2]) * Sp;
+		const float Ba = XGearCCCfg::Hud3Back();
+		if (Ba > 0.01f && HasPart(TEXT("H3_player_panel_back"))) { LTex3(X0, Y0, PanelW, 194.f * Sp, TEXT("H3_player_panel_back"), 190.f, 65.f, FLinearColor(1.f, 1.f, 1.f, Ba)); }
+		LTex3(X0, Y0, PanelW, 194.f * Sp, H3RedId(TEXT("H3_player_panel2")), 190.f, 65.f, FLinearColor(Al1, Al1, Al1, 1.f));   // 倒れている間 = 枠の色だけ暗く（暗い板はそのまま）
+	}
+	else { H3Part(TEXT("H3_player_panel"), X0, Y0, Sp, 1.f, false, Al1); }
+	const float XrLine = X0 + PanelW - (395.f - Frm[2]) * Sp;
+	LookPanelRightPx = XrLine;
+	const float* SkS = bWide ? XGearCCHudPartsGen::H3_PP2_Sock : XGearCCHudPartsGen::H3_PP_Sock;
+	const float Mx = X0 + ((bWide || bFitS) ? SkS[0] : 107.f) * Sp, My = Y0 + ((bWide || bFitS) ? SkS[1] : 95.f) * Sp, Mr = SkS[2] * Sp;
+	const TCHAR* ChbS = H3ChibiId(Ri, 2);
+	if (ChbS) { H3ChibiAt(ChbS, Mx, My, Mr - 2.5f * Sp, bDead ? 0.50f : 1.f, bDead ? 0.60f : 1.f); ++GH3ChibiN[1]; }   // 🔴 tune7: デフォルメの画（在れば・ビット 2）= 受けの枠の内側に頂点が付く
+	else if (H3MarkFit(Mine, Mine, Ri, Mx, My, (Mr - 3.f * Sp) * 0.92f, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
+	else if (H3Mark(HudMarkPart(Mine, Mine, Ri), Mx, My, 84.f * U, bDead ? 0.45f : 1.f)) { ++GXGearCCHudP2N[0]; }
 	else if (HasPart(RoleEmblem(Ri))) { LIcon(Mx, My, 70.f * U, RoleEmblem(Ri), CM, 0.30f, bDead ? 0.5f : 1.2f); }
 	const float K = bDead ? 0.f : FMath::Clamp(Me->HP / FMath::Max(1.f, Me->MaxHP), 0.f, 1.f);
 	LookHpGhost = (K >= LookHpGhost) ? K : FMath::Max(K, LookHpGhost - Dt * 0.6f);
-	const float Lx = X0 + 172.f * Sp, Rx = X0 + 352.f * Sp, St = (Rx - Lx) / 294.f;
+	// 棒: 新しい形 = 受けの右の頂点の少し右から、板の右の線の手前まで（太さは前のまま = 長さだけ伸ばす・棒の受け bar_track も 3 つに割って伸ばす）
+	const float Lx = bWide ? Mx + Mr + 22.f * Sp : X0 + 172.f * Sp, Rx = bWide ? XrLine - 16.f * Sp : X0 + 352.f * Sp, St = bWide ? (180.f * Sp / 294.f) : (Rx - Lx) / 294.f;
+	if (bWide) { const float Xd = Mx + Mr + 10.f * Sp; LLine(Canvas, Xd, Y0 + (Frm[1] + 26.f) * Sp, Xd, Y0 + (Frm[3] - 26.f) * Sp, FLinearColor(0.80f, 0.90f, 1.f, 0.34f * Al1), FMath::Max(1.f, 1.2f * U)); }   // 受けと棒の間の細い仕切り（完成の画）
 	const FLinearColor Lab = bDead ? FLinearColor(0.55f, 0.60f, 0.68f, 1.f) : H3Sub, Num = bDead ? FLinearColor(0.62f, 0.66f, 0.74f, 1.f) : (K > 0.25f ? FLinearColor::White : FLinearColor(1.f, 0.5f, 0.45f));
 	auto Row = [&](float Yt, float Yb, const TCHAR* Label, const FString& S1, const FString& S2, float Kf, float Kg, const FLinearColor& Fc)
 	{
@@ -3156,9 +3251,10 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float W2 = S2.IsEmpty() ? 0.f : H3TextW(Canvas, S2, 16.f * U);
 		if (!S2.IsEmpty()) { H3Text(Canvas, Rx, Yt + 1.f * U, S2, FLinearColor(Lab.R, Lab.G, Lab.B, 0.95f), 16.f * U, 2); }
 		H3Text(Canvas, Rx - W2, Yt - 1.f * U, S1, Num, 21.f * U, 2);
-		const float Tx = Lx - 22.f * St, Ty = Yb - 28.f * St;
-		LTex(Tx, Ty, 337.f * St, 55.f * St, TEXT("H3_bar_track"), FLinearColor(Al1, Al1, Al1, 1.f));
-		const float Fx = Tx + 27.f * St, Fw = 276.f * St, Fy = Ty + 22.f * St, Fh = 13.f * St, Sl = 7.6f * St;
+		const float Tx = Lx - 22.f * St, Ty = Yb - 28.f * St, Tw = (Rx - Lx) + 43.f * St;   // 棒の受けの絵 337 × 55 = 中身の溝 27〜303（前の形: Rx − Lx = 294 × St → 幅 337 × St = 前と同じ）
+		if (bWide) { LTex3(Tx, Ty, Tw, 55.f * St, TEXT("H3_bar_track"), 48.f, 48.f, FLinearColor(Al1, Al1, Al1, 1.f)); }
+		else { LTex(Tx, Ty, 337.f * St, 55.f * St, TEXT("H3_bar_track"), FLinearColor(Al1, Al1, Al1, 1.f)); }
+		const float Fx = Tx + 27.f * St, Fw = bWide ? Tw - 61.f * St : 276.f * St, Fy = Ty + 22.f * St, Fh = 13.f * St, Sl = 7.6f * St;
 		if (Kg > Kf) { H3Bar(Canvas, Fx, Fy, Fw * Kg, Fh, Sl, FLinearColor(1.f, 1.f, 1.f, 0.30f)); }
 		H3Bar(Canvas, Fx, Fy, Fw * Kf, Fh, Sl, Fc);
 	};
@@ -3202,6 +3298,37 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 	H3Arc(Cx, Cy, Rr, Frac, FLinearColor(CM.R, CM.G, CM.B, 0.22f), 11.f * U);
 	H3Arc(Cx, Cy, Rr, Frac, FLinearColor(Lift(CM, 0.15f).R, Lift(CM, 0.15f).G, Lift(CM, 0.15f).B, 0.98f), 5.f * U);
 	H3Arc(Cx, Cy, Rr, Frac, FLinearColor(1.f, 1.f, 1.f, 0.80f), 1.6f * U);
+	if (XGearCCCfg::Hud3Killer() != 0)
+	{
+		// 🔴 tune7（Ric 2026-12-11 17:30「自機アイコンではなく撃破された敵機体の新アイコンにすること」「表示をもう少し上にする（被らない）」）:
+		//   自分を倒した敵のロールの印（敵チームの色の v5 の印）を、輪の上に離して出す。倒した相手が居ない（落下など）・味方 = 出さない。
+		//   出どころ = キルログと同じ GameState の KillFeed（新しく配る値は無い）。倒された時刻にいちばん近い「倒されたのが自分の名前」の行を、倒されてから 1.5 秒の間だけ探して控える
+		//   = 行が 1 フレーム遅れて届いても拾う・復帰待ちが行の寿命より長くても消えない・後から来た同じ名前の行（自分の分身）に替わらない
+		const float NowK = G->Now();
+		if (LookDeadT < 0.f) { LookDeadT = NowK; LookKillerDt = 99.f; LookKillerTeam = -1; LookKillerRole = -1; LookKillerName.Reset(); }
+		if (NowK - LookDeadT <= 1.5f)
+		{
+			for (int32 i = G->KillFeed.Num() - 1; i >= 0; --i)
+			{
+				const FXGearCCKillRow& Kr = G->KillFeed[i];
+				const float Dk = FMath::Abs(Kr.Time - LookDeadT);
+				if (Kr.Victim == Me->NameTag && Dk <= 1.5f && Dk < LookKillerDt) { LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
+			}
+			if (LookKillerRole < 0 && LookKillerTeam >= 0 && LookKillerTeam != Mine)
+			{
+				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == LookKillerName && int32(It->Team) == LookKillerTeam) { LookKillerRole = int32(It->RoleIdx); break; } }
+			}
+		}
+		if (LookKillerRole >= 0 && LookKillerTeam >= 0 && LookKillerTeam != Mine)
+		{
+			const float* SkR = XGearCCHudPartsGen::H3_RS_Sock;
+			const float Ss = 0.85f * U, Sy = Cy - Rr - (SkR[2] + 14.f) * Ss - 8.f * U;   // 受けの下の頂点（にじみ込み）が、輪の外の縁から 8 U 離れる
+			H3Part(TEXT("H3_respawn_socket"), Cx - SkR[0] * Ss, Sy - SkR[1] * Ss, Ss, 1.f, true);
+			if (!H3MarkFit(LookKillerTeam, Mine, LookKillerRole, Cx, Sy, (SkR[2] - 3.f) * Ss * 0.92f, 1.f, true)) { H3Mark(HudMarkPart(LookKillerTeam, Mine, LookKillerRole), Cx, Sy, 58.f * U, 1.f, true); }
+			++GH3KillerN;
+		}
+	}
+	else
 	{
 		const float Ss = 0.85f * U, Sy = Cy - Rr;
 		H3Part(TEXT("H3_respawn_socket"), Cx - 70.7f * Ss, Sy - 69.2f * Ss, Ss, 1.f, true);

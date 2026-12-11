@@ -378,6 +378,10 @@ def write_gen_h(parts):
     for tm in HUD_TEAMS:
         rows5.append("{ " + ", ".join("{ " + ", ".join("%d.f" % v for v in h5.get("H5M_%s_%s" % (tm, r), {}).get("box", [0, 0, 0, 0])) + " }" for r in HUD_ROLES) + " }")
     L.append("\tinline constexpr float H5M_Box[2][5][4] = { %s };" % ", ".join(rows5))
+    rowsf = []
+    for tm in HUD_TEAMS:
+        rowsf.append("{ " + ", ".join("{ " + ", ".join("%.1ff" % v for v in h5.get("H5M_%s_%s" % (tm, r), {}).get("fit", [128.0, 128.0, 128.0])) + " }" for r in HUD_ROLES) + " }")
+    L.append("\tinline constexpr float H5M_Fit[2][5][3] = { %s };   // 🔴 tune7: ひし形の受けに当てはめる中心 x, y と半径（絵の画素・|dx| + |dy|）" % ", ".join(rowsf))
     L.append("\tinline constexpr float H5B_Box[2][4] = { %s };" % ", ".join("{ " + ", ".join("%d.f" % v for v in h5.get("H5B_%s" % tm, {}).get("box", [0, 0, 0, 0])) + " }" for tm in HUD_TEAMS))
     L.append("\tinline constexpr float H5B_Core[2][4] = { %s };" % ", ".join("{ " + ", ".join("%d.f" % v for v in h5.get("H5B_%s" % tm, {}).get("core_box", [0, 0, 0, 0])) + " }" for tm in HUD_TEAMS))
     h3 = {p["id"]: p for p in parts if p.get("kind") == "h3"}
@@ -385,6 +389,15 @@ def write_gen_h(parts):
     L.append("\tinline constexpr int Hud3_N = %d;" % len(h3))
     gv = h3.get("H3_capture_bar", {}).get("groove", [0.07, 0.4, 0.93, 0.6])
     L.append("\tinline constexpr float H3_CapGroove[4] = { %.4ff, %.4ff, %.4ff, %.4ff };" % tuple(gv))
+    # 🔴 tune7: ひし形の受けの中心と外側の半径（絵の画素 cx, cy, r）・自分のパネルの枠の線（左・上・右・下）・デフォルメの画の数
+    L.append("\t// 🔴 tune7: ひし形の受け（絵の画素 = 中心 x, y・外側の半径）= 絵から測った数。PP = 自分のパネル / PP2 = 受けを左へ寄せた写し / AR = 味方の行 / RS = 復帰の輪の上の受け")
+    for (nm, uid, dflt) in (("H3_PP_Sock", "H3_player_panel", [108.0, 96.2, 47.0]), ("H3_PP2_Sock", "H3_player_panel2", [88.0, 96.2, 47.0]),
+                            ("H3_AR_Sock", "H3_ally_row", [67.0, 64.5, 33.0]), ("H3_RS_Sock", "H3_respawn_socket", [70.5, 69.0, 40.8])):
+        L.append("\tinline constexpr float %s[3] = { %.1ff, %.1ff, %.1ff };" % ((nm,) + tuple(h3.get(uid, {}).get("sock", dflt))))
+    L.append("\tinline constexpr float H3_PP_Frame[4] = { %d.f, %d.f, %d.f, %d.f };   // 自分のパネルの枠の線（絵の画素 = 左・上・右・下）" % tuple(h3.get("H3_player_panel", {}).get("frame", [26, 33, 368, 158])))
+    L.append("\tinline constexpr int H3_PP2_N = %d;   // 受けを左へ寄せた写しの数（青・赤）" % len([1 for u in ("H3_player_panel2", "H3_player_panel2_red") if u in h3]))
+    hc = [p["id"] for p in parts if p.get("kind") == "hc"]
+    L.append("\tinline constexpr int HudChibi_N = %d, HudChibiTest_N = %d;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数" % (len([u for u in hc if u.startswith("HC_")]), len([u for u in hc if u.startswith("HCT_")])))
     L += ["}", ""]
     txt = "\n".join(L)
     old = io.open(GEN_H, encoding="utf-8").read() if os.path.exists(GEN_H) else None
@@ -572,9 +585,9 @@ def hud_match(olds, force):
 #        🔴 照準は 256 × 256・狙う点 = 画の中心 = 置き直さない（v2 の「狙いの中心を測って板へ置き直す」は使わない = 前の画は大きさがばらばらだった）
 #   HUD3 = assets/ui/core_conquest/hud3/parts・backs → T_CC_H3_<名前>（枠・棒・輪・印）。縮めない（幅 1600〜1920 の画面でほぼ等倍）
 HUD5_DIR = os.path.join(BASE, "hud_match_v5", "parts")
-HUD5_VER = "v5a"
+HUD5_VER = "v5b"
 HUD3_DIR = os.path.join(BASE, "hud3")
-HUD3_VER = "h3b"
+HUD3_VER = "h3e"
 
 
 def _alpha_box(a, thr=0.03):
@@ -625,6 +638,11 @@ def hud_v5(olds, force):
             meta["sym_x"] = round(float(_sym_center(core.sum(axis=0)) + 0.5), 2)
         elif kind == "m":
             img, box, _e = _hud_place(a, 256, 256)
+            # 🔴 tune7: ひし形の受けに当てはめる中心と半径（|dx| + |dy| の意味で絵がちょうど収まるひし形）= 斜めの座標 u = x + y・v = x − y の箱の真ん中
+            ys_, xs_ = np.nonzero(img[..., 3] > 0.35)
+            u_, v_ = xs_ + ys_, xs_ - ys_
+            uc, vc = (u_.min() + u_.max()) * 0.5, (v_.min() + v_.max()) * 0.5
+            meta["fit"] = [round(float((uc + vc) * 0.5), 1), round(float((uc - vc) * 0.5), 1), round(float(max(u_.max() - u_.min(), v_.max() - v_.min()) * 0.5), 1)]
         else:
             yb, xb = np.nonzero(al > 0.03)
             a = a[:, int(xb.min()):int(xb.max()) + 1]
@@ -644,12 +662,146 @@ def hud_v5(olds, force):
     return rows, lines
 
 
+PP_SHIFT = 20   # 🔴 tune7（Ric「菱形三角部分自体ももっと左に寄せてよい」）: 自分のパネルのひし形の受けを左へ寄せる画素（絵の画素・変えたら content 25 とビルド）
+
+
+def _runs(idx):
+    """並んだ番号の一覧 → 続きの区間 [(始め, 終わり)]"""
+    out = []
+    for v in idx:
+        v = int(v)
+        if out and v == out[-1][1] + 1:
+            out[-1][1] = v
+        else:
+            out.append([v, v])
+    return out
+
+
+def _h3_sock(a, thr=0.6):
+    """ひし形の受け（線の濃い所）の中心と、線の芯までの半径。返り = [cx, cy, r]（絵の画素）。
+    測り = 高さの真ん中の行で左右の頂点 → その真ん中の列で上下の頂点（枠の角の斜めの線・枠の上下の線を拾わない）"""
+    al = a[..., 3]
+    h, w = al.shape
+    if w > h * 2:      # 横長の枠（自分のパネル・味方の行）= 受けは左の側。真ん中の行の、枠の左の線の次の 2 つの区間 = 左右の頂点
+        rr = [r for r in _runs(np.nonzero(al[h // 2, :int(w * 0.5)] > thr)[0])]
+        rr = rr[1:] if len(rr) >= 3 else rr        # 先頭 = 枠の左の線
+        xl, xr = (rr[0][0] + rr[0][1]) * 0.5, (rr[-1][0] + rr[-1][1]) * 0.5
+    else:              # 受けだけの絵（復帰の輪の上）
+        rr = _runs(np.nonzero(al[h // 2, :] > thr)[0])
+        xl, xr = (rr[0][0] + rr[0][1]) * 0.5, (rr[-1][0] + rr[-1][1]) * 0.5
+    cx = (xl + xr) * 0.5
+    cr = _runs(np.nonzero(al[:, int(round(cx))] > thr)[0])
+    up = [r for r in cr if (r[0] + r[1]) * 0.5 < h * 0.5]
+    dn = [r for r in cr if (r[0] + r[1]) * 0.5 > h * 0.5]
+    yt, yb = (up[-1][0] + up[-1][1]) * 0.5, (dn[0][0] + dn[0][1]) * 0.5   # 真ん中にいちばん近い区間 = 頂点（枠の線とつながっていれば区間の真ん中）
+    cy = (yt + yb) * 0.5
+    return [round(float(cx), 1), round(float(cy), 1), round(float((xr - xl) * 0.5), 1)]
+
+
+def _h3_frame(a, thr=0.6):
+    """横長の枠の線の位置（絵の画素）= [左, 上, 右, 下]。左右 = 高さの真ん中の行・上下 = 幅の 62 % の列"""
+    al = a[..., 3]
+    h, w = al.shape
+    cols = np.nonzero(al[h // 2, :] > thr)[0]
+    rows = np.nonzero(al[:, int(w * 0.62)] > thr)[0]
+    up, dn = rows[rows < h // 2], rows[rows > h // 2]
+    return [int(cols.min()), int(round(float(up.mean()))), int(cols.max()), int(round(float(dn.mean())))]
+
+
+def _h3_pp2(a, shift):
+    """自分のパネルの絵から、ひし形の受け（線 + にじみ）を左へ shift 画素 寄せた絵を作る（行ごとの横の引き伸ばし）。枠の線は動かさない"""
+    cx, cy, r = _h3_sock(a)
+    fl, ft, fr, fb = _h3_frame(a)
+    h, w = a.shape[:2]
+    pm = a.copy()
+    pm[..., :3] *= pm[..., 3:4]                  # 不透明度を掛けた色で混ぜる（縁が黒ずまない）
+    out = pm.copy()
+    xs = np.arange(w, dtype=np.float64)
+    x2 = min(w * 0.60, cx + r + 70.0)            # ここから右は元のまま
+    cut_c = float(np.nonzero(a[ft, :, 3] > 0.6)[0].min() - fl)   # 角の切り欠きの大きさ（上の線の左の端 − 左の線）
+    moved = 0
+    for y in range(h):
+        k = min(max((y - (ft + 2)) / 7.0, 0.0), max((fb - 2 - y) / 7.0, 0.0))
+        k = max(0.0, min(1.0, k))
+        k = k * k * (3.0 - 2.0 * k)              # 上下の線の近く = なだらかに 0 へ
+        sh = shift * k
+        if sh < 0.01:
+            continue
+        xa = fl + max(0.0, cut_c - (y - ft), cut_c - (fb - y)) + 5.0   # この行の枠の線（左の線か角の斜めの線）の右 = 形から（線の濃さで探すと、枠の線が薄い行で受けの線を拾った）
+        half = max(0.0, r - abs(y - cy))          # この行の受けの半分の幅（頂点の外 = 0）
+        xl, xr = cx - half - 6.0, cx + half + 6.0
+        if xl - sh <= xa + 1.0:
+            xl = xa + 1.0 + sh                   # 詰める所が無い行 = 受けの左の縁から
+        # 写した後の x → 元の x（区分ごとに直線）
+        dst = [0.0, xa, xl - sh, xr - sh, x2, float(w - 1)]
+        src = [0.0, xa, xl, xr, x2, float(w - 1)]
+        sx = np.interp(xs, dst, src)
+        for c in range(4):
+            out[y, :, c] = np.interp(sx, xs, pm[y, :, c])
+        moved += int((np.abs(sx - xs) > 0.5).sum())
+    al = np.maximum(out[..., 3:4], 1e-6)
+    out[..., :3] = np.where(out[..., 3:4] > 1e-5, out[..., :3] / al, 0.0)
+    return np.clip(out, 0.0, 1.0), {"sock": [round(cx - shift, 1), cy, r], "from_x": cx, "moved": moved}
+
+
+CHIBI_DIR = os.path.join(BASE, "hud_chibi")
+CHIBI_VER = "hc1"
+
+
+def hud_chibi(olds, force):
+    """🔴 tune7（Ric 2026-12-11）: デフォルメの機体の画（1 ロール 1 枚・256 × 256・透過・ひし形に切り出し済み）の受け口。
+    置き場 = assets/ui/core_conquest/hud_chibi/XGEAR_HUD_chibi_<役>.png → T_CC_HC_<役>。無い役 = 行を作らない（ゲームは今のひし形の印を出す）。
+    試しの画（受け口の確かめだけ・xgear.CCHudChibiTest 1 の時だけ使う）= hud_chibi/_test/XGEAR_HUD_chibitest_<役>.png → T_CC_HCT_<役>。
+    ひし形（頂点 = 各辺の中点）の外に画素が在れば、ひし形で切って入れる（切った画素の数を印字）"""
+    rows, lines = [], []
+    for (pre, sub, stem) in (("HC", "", "XGEAR_HUD_chibi_"), ("HCT", "_test", "XGEAR_HUD_chibitest_")):
+        got, lack = [], []
+        for r in HUD_ROLES:
+            src = os.path.join(CHIBI_DIR, sub, stem + r + ".png") if sub else os.path.join(CHIBI_DIR, stem + r + ".png")
+            if not os.path.exists(src):
+                lack.append(r)
+                continue
+            uid = "%s_%s" % (pre, r)
+            hs = sha(src)[:16]
+            name = "T_CC_" + uid
+            outp = os.path.join(OUT, name + ".png")
+            o = olds.get(uid)
+            if o and not force and o.get("src_sha") == hs and o.get("hver") == CHIBI_VER and os.path.exists(outp) and sha(outp)[:16] == o["files"][0]["sha"]:
+                rows.append(o)
+                got.append(r)
+                continue
+            im = Image.open(src)
+            if im.mode != "RGBA":
+                raise ValueError("🔴 %s = 透過の PNG でない（%s）" % (os.path.basename(src), im.mode))
+            if im.size != (256, 256):
+                raise ValueError("🔴 %s = 256 × 256 でない（%d × %d）" % (os.path.basename(src), im.size[0], im.size[1]))
+            a = to_f(im)
+            yy, xx = np.mgrid[0:256, 0:256]
+            dd = np.abs(xx - 127.5) + np.abs(yy - 127.5)
+            mask = np.clip(128.5 - dd, 0.0, 1.0)                  # ひし形（頂点 = 各辺の中点）・縁は 1 画素でなだらかに
+            outside = int(((a[..., 3] > 0.05) & (dd > 130.0)).sum())
+            a = a.copy()
+            a[..., 3] = a[..., 3] * mask
+            img = bleed(a)
+            save_png(img, outp)
+            meta = {"id": uid, "kind": "hc", "pot": True, "hver": CHIBI_VER, "src": os.path.relpath(src, ROOT).replace(os.sep, "/"), "src_sha": hs,
+                    "src_px": [256, 256], "box": _alpha_box(a), "cut_outside": outside,
+                    "files": [{"name": name, "w": 256, "h": 256, "kb": os.path.getsize(outp) // 1024, "sha": sha(outp)[:16]}]}
+            rows.append(meta)
+            got.append(r)
+            if outside > 0:
+                lines.append("🔴 %s = ひし形の外に画素が %d 個 在った → ひし形で切って入れた" % (os.path.basename(src), outside))
+        what = "デフォルメの画" if pre == "HC" else "試しの画（受け口の確かめだけ）"
+        lines.append("%s: 在る %d / 5（%s）%s" % (what, len(got), " ".join(got) if got else "なし", ("・無い役 = 今のひし形の印を出す: " + " ".join(lack)) if lack and pre == "HC" else ""))
+    return rows, lines
+
+
 def hud3(olds, force):
     """HUD3 の部品（在れば）。返り = parts.json の行の一覧・印字する行の一覧"""
     if not os.path.isdir(os.path.join(HUD3_DIR, "parts")):
         return [], ["無い（assets/ui/core_conquest/hud3/parts/）= 前の HUD のまま"]
     want = []
-    for sub in ("parts", "backs"):
+    for sub in ("parts", "backs", "parts_red"):   # 🔴 tune7: parts_red/ = 自チームが赤の時の枠（名前の末尾 _red）
         d = os.path.join(HUD3_DIR, sub)
         if not os.path.isdir(d):
             continue
@@ -659,6 +811,8 @@ def hud3(olds, force):
                 want.append(("H3_" + nm, os.path.join(d, fn), ""))
                 if nm in ("score_plate", "score_plate_back"):
                     want.append(("H3_" + nm + "_m", os.path.join(d, fn), "mirror"))      # 自チームが赤 = 左が赤・右が青（docs/100 §7.1 = 自チームはいつも左）
+                if nm in ("player_panel", "player_panel_red"):
+                    want.append(("H3_player_panel2" + nm[len("player_panel"):], os.path.join(d, fn), "pp2"))   # 🔴 tune7: ひし形の受けを左へ寄せた写し
     rows, n_new, n_keep, notes = [], 0, 0, []
     for (uid, src, op) in want:
         hs = sha(src)[:16]
@@ -694,6 +848,14 @@ def hud3(olds, force):
             notes.append("制圧の棒の見本の中身を抜いた: %d 画素・溝の箱（比）= %s" % (n_cut, meta["groove"]))
         if op == "mirror":
             a = a[:, ::-1].copy()
+        if uid in ("H3_player_panel", "H3_ally_row", "H3_respawn_socket"):
+            meta["sock"] = _h3_sock(a)                      # ひし形の受けの中心と半径（絵から測る）
+        if uid == "H3_player_panel":
+            meta["frame"] = _h3_frame(a)                    # 枠の線（左・上・右・下）の位置
+        if op == "pp2":
+            a, info = _h3_pp2(a, PP_SHIFT)
+            meta["sock"] = info["sock"]
+            notes.append("自分のパネルの写し %s: ひし形の受けを左へ %d 画素（中心 %.1f → %.1f・動かした画素 %d）" % (uid, PP_SHIFT, info["from_x"], info["sock"][0], info["moved"]))
         meta["box"] = _alpha_box(a)
         img = bleed(a)
         save_png(img, outp)
@@ -858,6 +1020,8 @@ def run(force=False):
     parts += h5_rows
     h3_rows, h3_lines = hud3(olds, force)        # 🔴 tune6 段 4b: HUD の全刷新の部品
     parts += h3_rows
+    hc_rows, hc_lines = hud_chibi(olds, force)   # 🔴 tune7: デフォルメの機体の画の受け口
+    parts += hc_rows
     missing = sorted(u for u in list(SPEC) + list(GLASS) if u not in src)
     man = {"ver": VER, "parts": parts, "missing": missing,
            "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"}
@@ -880,6 +1044,8 @@ def run(force=False):
         print("[UI-PREP] 照準と印 v5 の部品: %s" % ln)
     for ln in h3_lines:
         print("[UI-PREP] HUD3 の部品: %s" % ln)
+    for ln in hc_lines:
+        print("[UI-PREP] デフォルメの機体の画: %s" % ln)
     for p in parts:
         if "cut_pct" in p:
             print("[UI-PREP] 薄い残りを切った %s: 芯から離れた画素 %.2f%%（不透明度の最大 %.3f）→ 不透明度 0%s" % (

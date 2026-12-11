@@ -94,6 +94,12 @@ private:
 	void DrawH3Self(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH3Respawn(class AXGearCCPawn* Me, const class AXGearCCGameState* G, float RemR);
 	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
+	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
+	float LookSkillX0 = -1.f, LookSkillGap = 0.f;
+	float LookPanelRightPx = 0.f;   // 記録: 自分のパネルの板の右の線の位置（画素）
+	float LookDeadT = -1.f, LookKillerDt = 99.f;
+	int32 LookKillerTeam = -1, LookKillerRole = -1;
+	FString LookKillerName;
 	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）
 	int32 LookWorldIdx[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 	int32 LookTagClampN = 0, LookTagCrossN = 0;   // §5v-3: 札が画面の端を越える所を内へ寄せた回数・寄せずに切れた回数（xgear.CCHudTagClamp 0 = 陰性対照）

@@ -90,9 +90,18 @@ namespace XGearCCHudPartsGen
 	// 🔴 tune6 段 4a: 照準と印 v5（hud_match_v5）= ひし形の印と体力の棒の箱（並びは上と同じ）。照準は 256 四方の真ん中が狙う点 = 箱は使わない
 	inline constexpr int Hud5_N = 22;
 	inline constexpr float H5M_Box[2][5][4] = { { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } }, { { 28.f, 49.f, 229.f, 207.f }, { 26.f, 49.f, 230.f, 207.f }, { 28.f, 50.f, 229.f, 207.f }, { 26.f, 49.f, 231.f, 207.f }, { 24.f, 49.f, 232.f, 207.f } } };
+	inline constexpr float H5M_Fit[2][5][3] = { { { 128.2f, 96.8f, 98.0f }, { 127.2f, 96.8f, 99.0f }, { 127.8f, 97.2f, 98.0f }, { 128.5f, 96.5f, 99.0f }, { 127.8f, 96.8f, 100.5f } }, { { 128.2f, 96.8f, 98.0f }, { 127.2f, 96.8f, 99.0f }, { 127.8f, 97.2f, 98.0f }, { 128.5f, 96.5f, 99.0f }, { 127.8f, 96.8f, 100.5f } } };   // 🔴 tune7: ひし形の受けに当てはめる中心 x, y と半径（絵の画素・|dx| + |dy|）
 	inline constexpr float H5B_Box[2][4] = { { 4.f, 10.f, 253.f, 55.f }, { 4.f, 10.f, 253.f, 55.f } };
 	inline constexpr float H5B_Core[2][4] = { { 10.f, 20.f, 246.f, 44.f }, { 10.f, 20.f, 246.f, 44.f } };
 	// 🔴 tune6 段 4b: HUD の全刷新の部品（hud3）の数・制圧の棒の溝（見本の中身を抜いた所・テクスチャの比 x0, y0, x1, y1）
-	inline constexpr int Hud3_N = 42;
+	inline constexpr int Hud3_N = 57;
 	inline constexpr float H3_CapGroove[4] = { 0.0562f, 0.3452f, 0.9455f, 0.6667f };
+	// 🔴 tune7: ひし形の受け（絵の画素 = 中心 x, y・外側の半径）= 絵から測った数。PP = 自分のパネル / PP2 = 受けを左へ寄せた写し / AR = 味方の行 / RS = 復帰の輪の上の受け
+	inline constexpr float H3_PP_Sock[3] = { 108.0f, 96.2f, 47.0f };
+	inline constexpr float H3_PP2_Sock[3] = { 88.0f, 96.2f, 47.0f };
+	inline constexpr float H3_AR_Sock[3] = { 67.0f, 64.5f, 33.0f };
+	inline constexpr float H3_RS_Sock[3] = { 70.5f, 68.8f, 41.0f };
+	inline constexpr float H3_PP_Frame[4] = { 26.f, 33.f, 368.f, 158.f };   // 自分のパネルの枠の線（絵の画素 = 左・上・右・下）
+	inline constexpr int H3_PP2_N = 2;   // 受けを左へ寄せた写しの数（青・赤）
+	inline constexpr int HudChibi_N = 0, HudChibiTest_N = 5;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数
 }

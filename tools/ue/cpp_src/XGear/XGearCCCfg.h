@@ -60,8 +60,15 @@ namespace XGearCCCfg
 	int32 Hud3();                       // xgear.CCHud3（1 = 既定 = 新しい HUD / 0 = 前の HUD 全体）
 	float Hud3Back();                   // xgear.CCHud3Back（枠の下に敷く暗い板の不透明度・既定 0.60）
 	float HudDarkDim();                 // xgear.CCHudDarkDim（終盤の暗闇の中で HUD の明るさに掛ける数・既定 1.0 = 変えない）
-	float HudXhair5();                  // xgear.CCHudXhair5（照準 v5 の大きさ = 画 256 に掛ける数・既定 0.35 = 1600 × 900 で約 90 px）
+	float HudXhair5();                  // xgear.CCHudXhair5（照準 v5 の大きさ = 画 256 に掛ける数・既定 0.175 = 1600 × 900 で約 45 px〔tune7・前 = 0.35〕）
 	int32 Hud3Ring();                   // xgear.CCHud3Ring（復帰待ちの輪: 0 = 既定 = 復帰に向けて満ちる / 1 = 残りが減る）
+	int32 Hud3TeamFrame();              // xgear.CCHud3TeamFrame（1 = 枠の色 = 自チームの色 / 0 = いつも青の絵）
+	int32 Hud3Hourglass();              // xgear.CCHud3Hourglass（0 = 終盤までの時計を出さない / 1 = 出す）
+	int32 Hud3Panel();                  // xgear.CCHud3Panel（1 = 左下のパネルを右へ伸ばす / 0 = 前の形）
+	int32 Hud3Fit();                    // xgear.CCHud3Fit（1 = 受けの中の印を、形がひし形に収まる中心と大きさで置く / 0 = 絵の中心）
+	int32 HudChibi();                   // xgear.CCHudChibi（デフォルメの画を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 名札）
+	int32 HudChibiTest();               // xgear.CCHudChibiTest（1 = 試しの画）
+	int32 Hud3Killer();                 // xgear.CCHud3Killer（1 = 復帰の輪の印 = 自分を倒した敵のロールの印 / 0 = 自分のロールの印）
 	void SetHud3Live(bool bLive);       // このフレームは HUD3 で描く（HUD がフレームの頭で置く）
 	bool Hud3Live();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
