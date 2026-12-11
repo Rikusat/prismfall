@@ -1,0 +1,31 @@
+# tune8 段 A-3: カメラを上げた後、画が落ち着くまでの秒を測る（上げ幅 0 → 0.4 を 3 秒目に入れ、1・2・3・5・8・12 秒後に撮る）
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCVfxDo me:0:-184:90
+1.3 xgear.CCHullHoleR0 5
+1.4 xgear.CCHullHoleR1 6
+1.5 xgear.CCCamUpAll 0
+3.0 xgear.CCCamUpAll 0.4
+4.0 xgear.CCVfxDo png:cm_1_a
+4.2 xgear.CCHullHole 1
+4.6 xgear.CCVfxDo png:cm_1_b
+4.7 xgear.CCHullHole 0
+5.0 xgear.CCVfxDo png:cm_2_a
+5.2 xgear.CCHullHole 1
+5.6 xgear.CCVfxDo png:cm_2_b
+5.7 xgear.CCHullHole 0
+6.0 xgear.CCVfxDo png:cm_3_a
+6.2 xgear.CCHullHole 1
+6.6 xgear.CCVfxDo png:cm_3_b
+6.7 xgear.CCHullHole 0
+8.0 xgear.CCVfxDo png:cm_4_a
+8.2 xgear.CCHullHole 1
+8.6 xgear.CCVfxDo png:cm_4_b
+8.7 xgear.CCHullHole 0
+11.0 xgear.CCVfxDo png:cm_5_a
+11.2 xgear.CCHullHole 1
+11.6 xgear.CCVfxDo png:cm_5_b
+11.7 xgear.CCHullHole 0
+15.0 xgear.CCVfxDo png:cm_6_a
+15.2 xgear.CCHullHole 1
+15.6 xgear.CCVfxDo png:cm_6_b
+15.7 xgear.CCHullHole 0

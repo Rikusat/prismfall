@@ -1,0 +1,21 @@
+# tune8 段 A-3: 上げた視点（既定）と H キーで入れ替えた前の視点を、同じ場面で撮る（実キーの口で H を押す）。_n = 自機を消した枚（船体の画素を取るための物）
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCVfxDo me:0:-184:90
+1.3 xgear.CCHullHoleR0 5
+1.4 xgear.CCHullHoleR1 6
+3.2 xgear.CCVfxDo png:cm_1_a
+3.4 xgear.CCHullHole 1
+4.1 xgear.CCVfxDo png:cm_1_b
+4.3 xgear.CCHullHole 0
+4.6 xgear.CCProtoKeys h
+4.9 xgear.CCProtoKeys
+6.6 xgear.CCVfxDo png:cm_0_a
+6.8 xgear.CCHullHole 1
+7.5 xgear.CCVfxDo png:cm_0_b
+7.7 xgear.CCHullHole 0
+8.0 xgear.CCProtoKeys h
+8.3 xgear.CCProtoKeys
+10.0 xgear.CCVfxDo png:cm_2_a
+10.2 xgear.CCHullHole 1
+10.9 xgear.CCVfxDo png:cm_2_b
+11.1 xgear.CCHullHole 0
