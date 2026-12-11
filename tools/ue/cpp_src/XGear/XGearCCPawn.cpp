@@ -1712,12 +1712,19 @@ float AXGearCCPawn::BodyRelYawDeg() const
 static int32 GXGearCCProto = 0;
 static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
 	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・繋いできた人が居る時は効かない・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
-static int32 GXGearCCProtoSet = 1;
-static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 0 = おとなしい / 1 = 既定 / 2 = 強い（滑り・押す力・行き着く速さ・跳ね返りが変わる）。数の口（−1 でない物）が勝つ"));
+static int32 GXGearCCProtoSet = 3;   // 🔴 tune8: 既定 = 組 3（tune8 の形）。1 = tune7 の既定
+static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 3 = 既定 = tune8（強い組の浮きと滑り + 今の操作の速さと加速 + ブーストの押す力が速さに応じて強くなる）/ 4 = tune8 おとなしい / 5 = tune8 強い / 0・1・2 = tune7 のおとなしい・既定・強い（1 行で tune7 の既定へ = 1）。数の口（−1 でない物）が勝つ"));
 static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
 static float GXGearCCProtoBrakeK = -1.f, GXGearCCProtoBounce = -1.f, GXGearCCProtoReturnK = -1.f, GXGearCCProtoTurnK = -1.f, GXGearCCProtoLift = -1.f, GXGearCCProtoCoast = -1.f;
 static int32 GXGearCCProtoAssist = -1, GXGearCCProtoBoostFx = 1, GXGearCCProtoLog = 1;
 static float GXGearCCProtoBounceMin = -1.f;
+static int32 GXGearCCProtoMode = -1;
+static float GXGearCCProtoFbBase = -1.f, GXGearCCProtoFbGain = -1.f, GXGearCCProtoCap = -1.f, GXGearCCProtoBounceMax = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCProtoMode(TEXT("xgear.CCProtoMode"), GXGearCCProtoMode, TEXT("CC 試作 tune8: ブーストの形（−1 = 組）: 1 = 押す力が速さに応じて強くなる + 速さの上限 / 0 = tune7（一定の押す力 − 抗力）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoFbBase(TEXT("xgear.CCProtoFbBase"), GXGearCCProtoFbBase, TEXT("CC 試作 tune8: ブーストの押す力の元 = 役の加速 × これ（止まっている時の押す力・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoFbGain(TEXT("xgear.CCProtoFbGain"), GXGearCCProtoFbGain, TEXT("CC 試作 tune8: 速いほど強くなる分 = 役の加速 × これ × 速さ ÷ 役の最高速（0 = 一定の押す力・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoCap(TEXT("xgear.CCProtoCap"), GXGearCCProtoCap, TEXT("CC 試作 tune8: 速さの上限 = 役の最高速 × これ（0 = 上限なし = 技術の天井 60 m/s・−1 = 組）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBounceMax(TEXT("xgear.CCProtoBounceMax"), GXGearCCProtoBounceMax, TEXT("CC 試作 tune8: 跳ね返りで戻る速さの上限 m/s（999 = 無し・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoBounceMin(TEXT("xgear.CCProtoBounceMin"), GXGearCCProtoBounceMin, TEXT("CC 試作: 跳ね返る当たりの速さの下限 m/s（面へ向かう速さ・これより遅い = 前の壁の応答・−1 = 4.0）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoIdle(TEXT("xgear.CCProtoIdle"), GXGearCCProtoIdle, TEXT("CC 試作: 牛歩の速さ m/s（−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoNormK(TEXT("xgear.CCProtoNormK"), GXGearCCProtoNormK, TEXT("CC 試作: 通常（W）の最高速 = 役の最高速 × これ（−1 = 組）"));
@@ -1736,12 +1743,17 @@ static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostF
 static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定・口が入の間だけ）/ 2 = 口が切でも出す（今の操作の速さを同じ行で測る）/ 0 = 出さない"));
 namespace
 {
-	struct FCCProtoSet { const TCHAR* Name; float Idle, NormK, AccK, Thrust, BoostK, Slide, BrakeK, Bounce, ReturnK, TurnK, LiftCm, Coast; int32 Assist; };
+	struct FCCProtoSet { const TCHAR* Name; float Idle, NormK, AccK, Thrust, BoostK, Slide, BrakeK, Bounce, ReturnK, TurnK, LiftCm, Coast; int32 Assist; int32 Mode; float FbBase, FbGain, CapK, BounceMax; };
 	//                                         牛歩  通常  加速  押す   行き着く 滑り  ブレーキ 跳ね返り 向き直り 舵   浮き  落ちる率 補助
-	const FCCProtoSet GCCProtoSets[3] = {
-		{ TEXT("おとなしい"), 1.2f, 0.70f, 1.0f, 14.f, 1.05f, 3.0f, 1.0f, 0.35f, 1.0f, 1.0f, 8.f, 10.f, 15 },
-		{ TEXT("既定"),       1.5f, 0.70f, 1.0f, 16.f, 1.15f, 1.2f, 1.0f, 0.55f, 1.0f, 1.0f, 12.f, 8.f, 15 },
-		{ TEXT("強い"),       2.0f, 0.75f, 1.2f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15 } };
+	//   🔴 tune8: 組 3〜5 = 強い組（組 2）の浮き・滑り・跳ね返り・落ちる率・向き直り・牛歩のまま + 通常の速さと加速 = 今の操作（× 1.0）+ ブーストの形 1（押す力 = 役の加速 × (元 + 伸び × 速さ ÷ 役の最高速)・上限 = 役の最高速 × 上限）
+	//                                                                                                                 形  元    伸び  上限  戻る速さの上限
+	const FCCProtoSet GCCProtoSets[6] = {
+		{ TEXT("tune7 おとなしい"), 1.2f, 0.70f, 1.0f, 14.f, 1.05f, 3.0f, 1.0f, 0.35f, 1.0f, 1.0f, 8.f, 10.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
+		{ TEXT("tune7 既定"),       1.5f, 0.70f, 1.0f, 16.f, 1.15f, 1.2f, 1.0f, 0.55f, 1.0f, 1.0f, 12.f, 8.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
+		{ TEXT("tune7 強い"),       2.0f, 0.75f, 1.2f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
+		{ TEXT("tune8 既定"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 0.50f, 1.8f, 16.f },
+		{ TEXT("tune8 おとなしい"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 0.25f, 1.5f, 16.f },
+		{ TEXT("tune8 強い"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 1.00f, 2.2f, 16.f } };
 	float GCCProtoLiftCm = 12.f;
 	// 試作を掛ける機体か = 口が入・手元で人が操る・網の役 Local・bot が動かしていない
 	bool CCProtoWanted(const AXGearCCPawn* P)
@@ -1773,7 +1785,7 @@ namespace
 	}
 	void CCProtoFill(UXGearCCMovement::FProtoCfg& C)
 	{
-		const FCCProtoSet& S = GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 2)];
+		const FCCProtoSet& S = GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 5)];
 		auto Pick = [](float Cv, float Dv) { return Cv >= 0.f ? Cv : Dv; };
 		C.IdleMps = Pick(GXGearCCProtoIdle, S.Idle); C.NormK = Pick(GXGearCCProtoNormK, S.NormK); C.AccK = Pick(GXGearCCProtoAccK, S.AccK);
 		C.ThrustMps2 = Pick(GXGearCCProtoThrust, S.Thrust); C.BoostK = Pick(GXGearCCProtoBoostK, S.BoostK); C.SlideGrip = Pick(GXGearCCProtoSlide, S.Slide);
@@ -1782,6 +1794,10 @@ namespace
 		C.Assist = GXGearCCProtoAssist >= 0 ? GXGearCCProtoAssist : S.Assist;
 		C.bBoostFx = GXGearCCProtoBoostFx != 0;
 		C.BounceMinMps = Pick(GXGearCCProtoBounceMin, 4.f);
+		// 🔴 tune8
+		C.BoostMode = GXGearCCProtoMode >= 0 ? GXGearCCProtoMode : S.Mode;
+		C.FbBaseK = Pick(GXGearCCProtoFbBase, S.FbBase); C.FbGain = Pick(GXGearCCProtoFbGain, S.FbGain); C.CapK = Pick(GXGearCCProtoCap, S.CapK);
+		C.BounceMaxMps = GXGearCCProtoBounceMax >= 0.f ? ((GXGearCCProtoBounceMax >= 998.f) ? -1.f : GXGearCCProtoBounceMax) : S.BounceMax;
 		GCCProtoLiftCm = Pick(GXGearCCProtoLift, S.LiftCm);
 	}
 #if !UE_BUILD_SHIPPING
@@ -1836,8 +1852,16 @@ void AXGearCCPawn::TickProto(float Dt)
 		if (bOn)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
-			       GXGearCCProto, GXGearCCProtoSet, GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 2)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
+			       GXGearCCProto, GXGearCCProtoSet, GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 5)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
+		}
+		if (bOn)
+		{
+			UXGearCCMovement::FProtoCfg C8; CCProtoFill(C8);
+			const float Cap8 = (C8.CapK > 0.01f) ? Move->VMaxMps * C8.CapK : FMath::Max(Move->VMaxMps, C8.CeilMps);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入の続き（tune8）: ブーストの形 %d（1 = 押す力が速さに応じて強くなる・0 = tune7）・押す力 = 役の加速 %.1f m/s² × (%.2f + %.2f × 速さ ÷ %.2f m/s) = 止まっている時 %.1f・役の最高速で %.1f・上限の 85%% で %.1f m/s² ｜ 速さの上限 %.2f m/s（役の最高速 × %.2f・0 = 上限なし = 天井 %.0f m/s）｜ 指数の時定数 %.2f 秒 ｜ 跳ね返りで戻る速さの上限 %.1f m/s（負 = 無し）"),
+			       C8.BoostMode, Move->AccMps2, C8.FbBaseK, C8.FbGain, Move->VMaxMps, Move->AccMps2 * C8.FbBaseK, Move->AccMps2 * (C8.FbBaseK + C8.FbGain), Move->AccMps2 * (C8.FbBaseK + C8.FbGain * 0.85f * Cap8 / FMath::Max(1.f, Move->VMaxMps)),
+			       Cap8, C8.CapK, C8.CeilMps, Move->VMaxMps / FMath::Max(0.01f, Move->AccMps2 * C8.FbGain), C8.BounceMaxMps);
 		}
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 切（今の操作へ戻った）: 試作の式で踏んだ刻み %lld・そのうち Space %lld・跳ね返り %d 回"), Move ? Move->ProtoSteps : 0, Move ? Move->ProtoBoostSteps : 0, Move ? Move->ProtoBounces : 0); }
 	}
@@ -1852,10 +1876,10 @@ void AXGearCCPawn::TickProto(float Dt)
 			const float Sp = V.Size2D() / M2Cm;
 			const float HullYaw = GetActorRotation().Yaw, VelYaw = (Sp > 0.3f) ? FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) : HullYaw;
 			const FVector2D Mp = MapXY();
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 速さ %.2f m/s（前後 %.2f・横 %.2f）・船体の向き %.0f°・進む向き %.0f°（差 %.0f°）・照準 %.0f° ｜ W %d S %d Space %d Shift %d Ctrl %d ｜ 浮いている %d・固定 %d・跳ね返り %d 回（最後 %.1f m/s）・壁 %d・縁 %d・降下 %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 速さ %.2f m/s（前後 %.2f・横 %.2f）・船体の向き %.0f°・進む向き %.0f°（差 %.0f°）・照準 %.0f° ｜ W %d S %d Space %d Shift %d Ctrl %d ｜ 浮いている %d・固定 %d・跳ね返り %d 回（最後 %.1f m/s）・壁 %d・縁 %d・降下 %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m ｜ 計器 %.2f・点火 %d・押す力 %.1f m/s²・上限 %.1f m/s"),
 			       Sp, Move->FwdSpeedMps, Move->SideSpeedMps, HullYaw, VelYaw, FRotator::NormalizeAxis(VelYaw - HullYaw), FRotator::NormalizeAxis(HullYaw + AimYawOffDeg),
 			       (PC && PC->IsInputKeyDown(EKeys::W)) ? 1 : 0, (PC && PC->IsInputKeyDown(EKeys::S)) ? 1 : 0, Move->bBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->bBrake ? 1 : 0,
-			       Move->bProtoBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->ProtoBounces, Move->ProtoLastBounceMps, Move->WallHits, Move->EdgeHits, Move->DropCount, Mp.X, Mp.Y, GetActorLocation().Z / M2Cm);
+			       Move->bProtoBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->ProtoBounces, Move->ProtoLastBounceMps, Move->WallHits, Move->EdgeHits, Move->DropCount, Mp.X, Mp.Y, GetActorLocation().Z / M2Cm, Move->BoostMeter, Move->BoostStarts, Move->bProtoBoost ? Move->ProtoLastPushMps2 : 0.f, Move->ProtoCapMps);
 		}
 	}
 }

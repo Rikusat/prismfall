@@ -1529,14 +1529,18 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	if (bBoostNow)
 	{
 		++ProtoBoostSteps;
-		const float Thr = FMath::Max(0.f, P.ThrustMps2);
-		const float Drag = Thr / VBoost;                                  // 行き着く速さで釣り合う抗力 /s
-		float Push = Thr * ((T < -0.5f) ? -0.5f : 1.f);                   // S = 後ろへ弱く押す
-		if ((P.Assist & 1) != 0 && bBounceWin) { Push = 0.f; }            // 補助 1: 跳ね返った直後は押さない（壁へ押し戻さない = 向きを立て直す間）
-		VF += (Push - Drag * VF) * Dt;
-		float G = FMath::Max(0.f, P.SlideGrip) + Drag;
-		if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VBoost) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え
-		VR *= FMath::Exp(-G * Dt);
+		if (P.BoostMode == 1) { ProtoBoostFb(Dt, T, bBounceWin, VF, VR); }   // 🔴 tune8: 押す力が速さに応じて強くなる（組 3〜5）。組 0〜2 = 下の tune7 の式のまま
+		else
+		{
+			const float Thr = FMath::Max(0.f, P.ThrustMps2);
+			const float Drag = Thr / VBoost;                                  // 行き着く速さで釣り合う抗力 /s
+			float Push = Thr * ((T < -0.5f) ? -0.5f : 1.f);                   // S = 後ろへ弱く押す
+			if ((P.Assist & 1) != 0 && bBounceWin) { Push = 0.f; }            // 補助 1: 跳ね返った直後は押さない（壁へ押し戻さない = 向きを立て直す間）
+			VF += (Push - Drag * VF) * Dt;
+			float G = FMath::Max(0.f, P.SlideGrip) + Drag;
+			if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VBoost) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え
+			VR *= FMath::Exp(-G * Dt);
+		}
 	}
 	else
 	{
@@ -1577,12 +1581,38 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	SideSpeedMps = VR;
 }
 
+// 🔴 tune8 段 B: ブーストの押す力が、その時の速さに応じて強くなる（Ric「早ければもっと早くという循環」）。
+//   押す力 = 役の加速 × (FbBaseK + FbGain × 速さ ÷ 役の最高速) = 速さに比例して増える → 速さは指数で伸びる（時定数 = 役の最高速 ÷ (役の加速 × FbGain) 秒）。
+//   抗力は置かない = 際限なく伸びる式 → 速さの上限（役の最高速 × CapK）の手前 15% で押す力をなめらかに 0 へ。上限なし（CapK ≤ 0）= 技術の天井 CeilMps。
+//   横すべりの収まりは tune7 と同じ決まり（SlideGrip + 組の押す力 ÷ 組の行き着く速さ）= 強い組の滑りの手触りをそのまま保つ。
+FORCENOINLINE void UXGearCCMovement::ProtoBoostFb(float Dt, float T, bool bBounceWin, float& VF, float& VR)
+{
+	const FProtoCfg& P = Proto;
+	const float VRef = FMath::Max(1.f, VMaxMps);
+	const float VCap = (P.CapK > 0.01f) ? VRef * P.CapK : FMath::Max(VRef, P.CeilMps);
+	const float Sp = FMath::Sqrt(VF * VF + VR * VR);
+	float A = AccMps2 * (FMath::Max(0.f, P.FbBaseK) + FMath::Max(0.f, P.FbGain) * Sp / VRef);
+	A *= FMath::Clamp((VCap - Sp) / FMath::Max(0.5f, 0.15f * VCap), 0.f, 1.f);              // 上限の手前 15% でなめらかに 0 へ
+	float Push = A * ((T < -0.5f) ? -0.5f : 1.f);                                          // S = 後ろへ弱く押す（tune7 と同じ）
+	if ((P.Assist & 1) != 0 && bBounceWin) { Push = 0.f; }                                 // 補助 1: 跳ね返った直後は押さない
+	VF += Push * Dt;
+	const float Sp2 = FMath::Sqrt(VF * VF + VR * VR);
+	if (Sp2 > VCap && Sp2 > 0.01f) { const float K = FMath::Max(VCap, Sp2 - P.CoastMps2 * Dt) / Sp2; VF *= K; VR *= K; }   // 上限より速い（加速パネル・上限を下げた直後）= 落ちる率で上限へ
+	const float Drag = FMath::Max(0.f, P.ThrustMps2) / FMath::Max(1.f, VRef * FMath::Clamp(P.BoostK, 0.2f, 3.f));
+	float G = FMath::Max(0.f, P.SlideGrip) + Drag;
+	if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VCap) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え（上限の速さに対して）
+	VR *= FMath::Exp(-G * Dt);
+	ProtoLastPushMps2 = Push;
+	ProtoCapMps = VCap;
+}
+
 FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 {
 	// 壁（縁の落下止めも）: Space で浮いている間だけ跳ね返る（Ric の答え）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);   // 補助 8: 続けて跳ね返るほど下限が上がる
 	if (!bProtoBoost || Into >= -MinMps * M2Cm || bDropping || bFlying) { return false; }
-	const float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
+	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
+	if (Proto.BounceMaxMps >= 0.f && -Into * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Into; }   // 🔴 tune8: 戻る速さの上限（速い当たりで強く跳ね返りすぎない）
 	Velocity -= N2 * (Into * (1.f + E));
 	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
 	ProtoBounceHeat += 1.f;
