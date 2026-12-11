@@ -1718,6 +1718,9 @@ static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoA
 static float GXGearCCProtoBrakeK = -1.f, GXGearCCProtoBounce = -1.f, GXGearCCProtoReturnK = -1.f, GXGearCCProtoTurnK = -1.f, GXGearCCProtoLift = -1.f, GXGearCCProtoCoast = -1.f;
 static int32 GXGearCCProtoAssist = -1, GXGearCCProtoBoostFx = 1, GXGearCCProtoLog = 1;
 static float GXGearCCProtoBounceMin = -1.f;
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"), TEXT(""), TEXT("CC 証人のリグ（tune8 3 回目）: 決まった入力の台本（xgear.CCScript）を始める刻みに、その機体を置く点 = x:y:向き（盤面の m と °・空 = 置かない）"));
+#endif
 static int32 GXGearCCProtoMode = -1;
 static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
 static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
@@ -2717,6 +2720,19 @@ void AXGearCCPawn::TickNet(float Dt)
 		if (!bNetScriptOn && XGearCCSimStat::ScriptMode() != 0 && Move->NetOwnSteps >= 600)
 		{
 			bNetScriptOn = true;
+#if !UE_BUILD_SHIPPING
+			{
+				// 🔴 tune8 3 回目の証人のリグ: 台本を決めた点から始める（xgear.CCScriptAt "x:y:向き"・空 = 前のまま）
+				static const auto* CvAt = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCScriptAt"));
+				const FString At = CvAt ? CvAt->GetString() : FString();
+				TArray<FString> Fa; At.ParseIntoArray(Fa, TEXT(":"), true);
+				if (Fa.Num() >= 3)
+				{
+					PlaceAt(FVector2D(FCString::Atof(*Fa[0]), FCString::Atof(*Fa[1])), FCString::Atof(*Fa[2]));
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] %s を台本の始めに (%s, %s) 向き %s° へ置いた"), *GetName(), *Fa[0], *Fa[1], *Fa[2]);
+				}
+			}
+#endif
 			Move->bScript = true;
 			Move->ScriptStep0 = Move->SimSteps;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から"), *GetName(), Move->NetOwnSteps);
