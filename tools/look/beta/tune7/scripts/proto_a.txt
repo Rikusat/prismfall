@@ -1,0 +1,13 @@
+# tune7 段 B: 操作の試作を実キーの口で動かす台本（試合の秒・xgear.CCRoleScriptFile）。出撃点からまっすぐ。
+0.5 xgear.CCProtoKeys
+5.0 xgear.CCProtoKeys w
+10.0 xgear.CCProtoKeys
+13.0 xgear.CCProtoKeys space
+19.0 xgear.CCProtoTurn 1125 0.5
+23.0 xgear.CCProtoKeys space shift
+23.2 xgear.CCProtoTurn -1500 0.5
+24.0 xgear.CCProtoKeys space shift lmb
+26.0 xgear.CCProtoKeys space
+29.0 xgear.CCProtoKeys ctrl
+32.0 xgear.CCProtoKeys space
+45.0 xgear.CCProtoKeys
