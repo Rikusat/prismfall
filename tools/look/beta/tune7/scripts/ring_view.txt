@@ -1,0 +1,19 @@
+# tune7 段 A-8: コアの輪と暗闇の目隠しの採点の枚を撮る = 自機をコアの見える所に置き直し続ける（bot が戦って輪の色が変わる）
+1.0 xgear.CCVfxDo me:0:-120:90
+9.0 xgear.CCVfxDo me:0:-120:90
+17.0 xgear.CCVfxDo me:0:-120:90
+25.0 xgear.CCVfxDo me:0:-120:90
+33.0 xgear.CCVfxDo me:0:-120:90
+41.0 xgear.CCVfxDo me:0:-120:90
+49.0 xgear.CCVfxDo me:0:-120:90
+57.0 xgear.CCVfxDo me:0:-120:90
+65.0 xgear.CCVfxDo me:0:-120:90
+73.0 xgear.CCVfxDo me:0:-120:90
+81.0 xgear.CCVfxDo me:0:-120:90
+89.0 xgear.CCVfxDo me:0:-120:90
+97.0 xgear.CCVfxDo me:0:-120:90
+105.0 xgear.CCVfxDo me:0:-120:90
+113.0 xgear.CCVfxDo me:0:-120:90
+121.0 xgear.CCVfxDo me:0:-120:90
+129.0 xgear.CCVfxDo me:0:-120:90
+137.0 xgear.CCVfxDo me:0:-120:90
