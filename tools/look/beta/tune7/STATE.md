@@ -100,9 +100,9 @@
 
 - 段 A・段 B のコードは全部コミット済み。デフォルメの機体 v5（2 層）= 既定（`xgear.CCHudChibiVer 5`）・v1 は残した。
 - 見つけて直した物: 起動の直後に 3 つに割って伸ばす描きの端が潰れる（ブラシが仮の 32 × 32 の絵の大きさを控える）= `patches/a8b_slice_fix.py`。
-- 最後のビルドの画: `hud/h3_goal_8c.jpg`・`chibi_places.jpg`・`chibi_5roles.jpg`・`chibi_assault_jammer.jpg`・`respawn_knobs.jpg`（`op_fix_compare.jpg` はビルド t7_a4 の枚のまま = その後 カメラと透かしのコードは触っていない）。
+- 最後のビルドの画: `hud/h3_goal_8c.jpg`・`chibi_places.jpg`・`chibi_5roles.jpg`・`chibi_assault_jammer.jpg`・`respawn_knobs.jpg`（`op_fix_compare.jpg` はビルド t7_a4 の枚のまま = その後 カメラと透かしのコードで変わったのは「倒れている間は透かしを外す」だけ）。
 - 最後のビルドのゲート（口は切）: 網の道具 ✅・同じ種 8 本（t7g_*）= z3 と同じ・入口 16 / 16・導線 44 / 44・形 A 3 / 3・チームの撃破 15 / 15・出荷のコンパイル 成功・盤面 B 12 / 12（最小 87.0 fps）・暗闇に固定 12 / 12（最小 86.0 fps）・盤面 A 14 / 14（最小 131.0 fps）。
-- 口ごとの戻りの画素 = ラン `hud_t7_rv2_red`・照準の中心 = ラン `hud_t7_v5d`（全部通った）・前の HUD = ラン `hud_t7_old4`（6 行中 5 行・1 行は板の 5 画素下の世界の画素 3 個）。
+- 口ごとの戻りの画素 = ラン `hud_t7_rv2_red`（道具 `scripts/t7_revert_uniq.py` = 全部 ✅）・照準の中心 = ラン `hud_t7_v5d`（全部通った）・前の HUD = ラン `hud_t7_old4`（6 行中 5 行・1 行は板の 5 画素下の世界の画素 3 個）。
 - 試作の本番のラン = `proto_f1`・`proto_f1l`（ビルド t7_f1 = 試作のコードは最後のビルドと同じ・その後の差分は HUD のファイルだけ）。
 - 網の監査: 1 回目 =「直してから」→ 直した（b7）→ 2 回目（最後の差分）= `tools/look/cc_final/net_audit_tune7.md` の末尾。
 - 報告 = `REPORT_tune7.md`・RUNBOOK BP72〜BP88。**Ric の判定待ち**。

@@ -167,7 +167,7 @@
 
 🔴 2026-12-11 夜（tune7 = docs/94 §2.14 の末尾・docs/78 §5z-33・報告 `tools/look/beta/tune7/REPORT_tune7.md`）:
 - 同じ種の基準は替わっていない（z3_det_*）。最後のビルド t7_f4 = 8 本（t7g_*）とも同じ。閉じのゲート = 報告 §D。
-- **試合中の HUD の口を足した・変えた時** = 同じランの中で口を 1 つずつ切り替えて、基準の枚との違う画素を箱ごとに数える: `bash tools/look/beta/tune5/scripts/hud_shot.sh <札> <絶対パス>/tools/look/beta/tune7/scripts/hud_revert.txt 34 "xgear.CCFxSet 0, xgear.CCTeamColor 2"` → `py -3 -X utf8 tools/look/beta/tune7/scripts/t7_revert_diff.py C:/xgear_tools/tune5/hud_<札>`（「基準へ戻した枚」の数 = 揺れの大きさ。狙った箱だけが それより 1 桁 大きい事）。
+- **試合中の HUD の口を足した・変えた時** = 同じランの中で口を 1 つずつ切り替えて、基準の枚との違う画素を箱ごとに数える: `bash tools/look/beta/tune5/scripts/hud_shot.sh <札> <絶対パス>/tools/look/beta/tune7/scripts/hud_revert.txt 34 "xgear.CCFxSet 0, xgear.CCTeamColor 2"` → `py -3 -X utf8 tools/look/beta/tune7/scripts/t7_revert_uniq.py C:/xgear_tools/tune5/hud_<札>`（口を切った枚を、その口だけが違う時刻の近い枚と比べる。★ の箱が物差しの 3 倍を越える事 = 道具が ✅ / 🔴 を出す。口を足したら道具の PAIRS と台本に 1 行ずつ足す）。🔴 基準の枚との差で数える `t7_revert_diff.py` は、後の枚ほど時計の字と世界の動きが積もる（上の中央の箱は戻した枚でも 2,000 前後）= 砂時計の口が物差しに埋もれた。
 - **照準 v5 の大きさを変えた時** = 前の道具 `tools/ui/xgear_hud_match_check.py --v5` は、前の線の照準より小さい大きさでは偽の赤を出す → `bash tools/look/beta/tune5/scripts/hud_shot.sh <札> <絶対パス>/tools/look/beta/tune5/scripts/t5_hud.txt 70 "xgear.CCFxSet 0"` → `py -3 -X utf8 tools/look/beta/tune7/scripts/t7_xhair_pair.py C:/xgear_tools/tune5/hud_<札> --xh5=<大きさ>`（青の絵の枚と赤の絵の枚の差で中心とはみ出しを測る・陰性対照つき）。
 - **前の HUD へ戻るか**（`xgear.CCHud3 0` + `tools/ui/xgear_hud2_check.py`）の ② キルログの行は、板の外 16 画素の帯の世界の画素（石の縁）の揺れで 1〜3 画素 出る事が在る（4 本中 2 本）= 🔴 が出たら、違う画素の位置を出して板から何画素 離れているかを見る（板の 5 画素下 = 世界）。
 - **3 つに割って伸ばす描き（HUD の板の種類 3）を足した時** = 撮影の台本のラン（起動してすぐ HUD を描く）で端が潰れていないかを枚で見る。bot の試合のランだけでは出ない（絵の読み込みが先に終わる）。
