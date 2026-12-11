@@ -112,6 +112,16 @@ def cook_vfx():
     return cook_dirs(VFX_DIRS, MARK_V, "vfx")
 
 
+# 🔴 tune6（2026-12-11）: 空の材の置き場（軽い雲 M_CC_SkyCloud・電光の輪 M_CC_NeonRing・稲光 M_CC_Lightning と値の入れ物）= C++ が文字列で読む = 一覧に無いと配る版に入らない。
+#    軽い雲（2026-11-28）の時から一覧に無かった = 配る版で軽い雲が出ていたかは未確認（パッケージの証人は取っていない）
+MARK_S = "; 🔴 tools/ue/pkg_config.py --cook-sky（C++ が文字列で読む空の材 = 軽い雲・電光の輪・稲光を必ず Cook する・tune6 2026-12-11）"
+SKY_DIRS = ["/Game/XGear/CC/Sky"]
+
+
+def cook_sky():
+    return cook_dirs(SKY_DIRS, MARK_S, "sky")
+
+
 def restore():
     n = 0
     for p in (ENGINE, GAME):
@@ -135,6 +145,7 @@ def main():
     g.add_argument("--restore", action="store_true")
     g.add_argument("--cook-audio", action="store_true")
     g.add_argument("--cook-vfx", action="store_true")
+    g.add_argument("--cook-sky", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -144,6 +155,8 @@ def main():
         return cook_audio()
     if a.cook_vfx:
         return cook_vfx()
+    if a.cook_sky:
+        return cook_sky()
     return restore()
 
 
