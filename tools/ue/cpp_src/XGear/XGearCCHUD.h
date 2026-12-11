@@ -97,7 +97,7 @@ private:
 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
 	float LookSkillX0 = -1.f, LookSkillGap = 0.f;
 	float LookPanelRightPx = 0.f;   // 記録: 自分のパネルの板の右の線の位置（画素）
-	float LookDeadT = -1.f, LookKillerDt = 99.f, LookRingDrawT = -99.f;   // LookRingDrawT = 復帰の輪を最後に描いた世界の秒（tune8・監査 tune7 軽い 7）
+	float LookDeadT = -1.f, LookKillerDt = 99.f, LookRingDrawT = -99.f;   // LookRingDrawT = 控えを取った倒れの復帰の時刻（これが変わったら別の倒れ = 控えを消す・tune8・監査 tune7 軽い 7 → tune8 軽い 5）
 	int32 LookKillerTeam = -1, LookKillerRole = -1;
 	FString LookKillerName;
 	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）

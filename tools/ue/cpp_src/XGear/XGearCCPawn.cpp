@@ -1711,7 +1711,7 @@ float AXGearCCPawn::BodyRelYawDeg() const
 //   xgear.CCProto 1 = 入（既定 0 = 今の操作）。人が乗る手元の自機だけ（網の役 Local）。数の口は −1 = 組の値。組 = xgear.CCProtoSet 0 おとなしい / 1 既定 / 2 強い
 static int32 GXGearCCProto = 0;
 static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
-	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・繋いできた人が居る時は効かない・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
+	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・スタンドアロンの世界で 1 人の時だけ効く（親・サーバー・クライアントの世界では効かない）・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
 static int32 GXGearCCProtoSet = 3;   // 🔴 tune8: 既定 = 組 3（tune8 の形）。1 = tune7 の既定
 static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 3 = 既定 = tune8（強い組の浮きと滑り + 今の操作の速さと加速 + ブーストの押す力が速さに応じて強くなる）/ 4 = tune8 おとなしい / 5 = tune8 強い / 0・1・2 = tune7 のおとなしい・既定・強い（1 行で tune7 の既定へ = 1）。数の口（−1 でない物）が勝つ"));
 static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
@@ -1760,11 +1760,19 @@ namespace
 	{
 		if (GXGearCCProto == 0 || !P || !P->Move) { return false; }
 		// 🔴 tune8（監査 tune7 軽い 6）: スタンドアロンの世界でだけ掛ける = 人が途中で入れる世界（親・サーバー・クライアント）では最初から掛けない（入ったフレームの境目・その時に生きている分身の食い違いが無くなる）
-		if (const UWorld* Ws = P->GetWorld()) { if (Ws->GetNetMode() != NM_Standalone) { return false; } }
+		if (const UWorld* Ws = P->GetWorld())
+		{
+			if (Ws->GetNetMode() != NM_Standalone)
+			{
+				static bool bWarnedNet = false;
+				if (!bWarnedNet) { bWarnedNet = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 スタンドアロンの世界でない（網の形 %d = 親・サーバー・クライアント）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンの世界で 1 人の時だけ"), int32(Ws->GetNetMode())); }
+				return false;
+			}
+		}
 		if (P->Move->NetMode != UXGearCCMovement::ECCNetMode::Local)
 		{
 			static bool bWarned = false;
-			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンか親の自機だけ")); }
+			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンの世界で 1 人の時だけ")); }
 			return false;
 		}
 		// 🔴 監査 tune7 破 1・破 2（N-14・N-10）: 繋いできた人（手元でない PlayerController）が 1 人でも居る世界では掛けない = 親だけ別の式で動かない・分身と本体の動きの差を人に配らない

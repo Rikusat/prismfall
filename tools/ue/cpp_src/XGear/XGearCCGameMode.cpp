@@ -4785,7 +4785,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 	case 5:   // H キー: 0.5 秒待って押す（1 フレーム）→ 次のフレームで離す → 1.2 秒待って測る
 		if (HatchT >= 0.5f && HatchT < 0.5f + Dt) { KeyInject(EKeys::G, true); }
 		else { KeyInject(EKeys::G, false); }
-		if (HatchT >= 1.7f) { Done(TEXT("H を押した")); XGearCCExt::SetBridgeCmd(1); return; }
+		if (HatchT >= 1.7f) { Done(TEXT("落とし口の練習のキー（G・仮）を押した")); XGearCCExt::SetBridgeCmd(1); return; }
 		return;
 	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
 	{

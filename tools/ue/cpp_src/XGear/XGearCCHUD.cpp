@@ -587,6 +587,12 @@ void AXGearCCHUD::DrawHUD()
 							}
 							if (bAllA && AX1 - AX0 < W * 0.6f) { Xc = (AX0 + AX1) * 0.5f; Yt = AY0 - H * 0.006f; }
 						}
+						if (Me->bDead && XGearCCCfg::Hud3Live() && XGearCCCfg::Hud3RingClear() != 0)
+						{
+							// 🔴 tune8（監査 tune8 軽い 6）: 船体の上へ置き直した味方の名札も、復帰待ちの輪の中では描かない（敵の印と同じ判定）
+							const float UrA = H / 900.f, DxA = Xc - W * 0.5f, DyA = Yt - 447.f * UrA, RrA = 128.f * UrA + H * 0.060f;
+							if (DxA * DxA + DyA * DyA < RrA * RrA) { continue; }
+						}
 						const float NPxA = (LookNamePx() > 0.f) ? LookNamePx() : H * 0.0205f;
 						const FString NmA = (DistM > 45.f || Ot->NameTag.IsEmpty()) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
 						const FLinearColor TcA = XGearCCCfg::TeamColor(Ot->Team, Me->Team);

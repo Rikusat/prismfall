@@ -69,7 +69,7 @@ namespace XGearCCCfg
 	int32 HudChibi();                   // xgear.CCHudChibi（デフォルメの画を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 名札）
 	int32 HudChibiTest();               // xgear.CCHudChibiTest（1 = 試しの画）
 	int32 HudChibiVer();                // xgear.CCHudChibiVer（6 = v6 の 2 層 = 既定 / 5 = v5 の 2 層 / 1 = v1 の 1 層）
-	int32 Hud3Killer();                 // xgear.CCHud3Killer（1 = 復帰の輪の印 = 自分を倒した敵のロールの印 / 0 = 自分のロールの印）
+	int32 Hud3Killer();                 // xgear.CCHud3Killer（2 = 既定 = 倒した敵のデフォルメの機体 + 倒した敵のチームの色の枠 / 1 = tune7 = 倒した敵のひし形の印 / 0 = その前 = 自分の印）
 	int32 Hud3RingClear();              // xgear.CCHud3RingClear（1 = 復帰待ちの間、輪の中に写る機体の印・名札・棒を描かない）
 	void SetHud3Live(bool bLive);       // このフレームは HUD3 で描く（HUD がフレームの頭で置く）
 	bool Hud3Live();
