@@ -1,0 +1,12 @@
+# tune8 3 回目: 無操作 → W → Space を 25 秒 押し続ける（平らな直線 80 m の踏み車の上）
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+1.0 xgear.CCVfxDo me:0:-180:90
+1.1 xgear.CCProtoWrap -178 -104
+# 無操作 3 秒 → W 5 秒 → 離す
+4.5 xgear.CCProtoKeys w
+9.5 xgear.CCProtoKeys
+# 止まった所（牛歩）から Space だけ 25 秒
+14.0 xgear.CCVfxDo me:0:-180:90
+16.0 xgear.CCProtoKeys space
+41.0 xgear.CCProtoKeys
