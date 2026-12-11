@@ -1,0 +1,122 @@
+{
+ "setA/vjp": {
+  "kind": "prev",
+  "what": "tune6 の HUD3・赤・明るい・試合中",
+  "src": "C:/xgear_tools/tune6/match_h3_red1/m_044.png"
+ },
+ "setA/gvq": {
+  "kind": "new",
+  "what": "青・明るい・試合中",
+  "src": "C:/xgear_tools/tune7/match_c_blue1/m_045.png"
+ },
+ "setA/gdn": {
+  "kind": "goal",
+  "what": "完成の画（試合中）= 陽性対照",
+  "src": "concept/ref/CORE_CONQUEST/XGEAR_HUD3_goal_match_20261211.png"
+ },
+ "setA/mqn": {
+  "kind": "new",
+  "what": "赤・暗闇・試合中",
+  "src": "C:/xgear_tools/tune7/match_c_red1/m_150.png"
+ },
+ "setA/cqm": {
+  "kind": "goal",
+  "what": "完成の画（復帰待ち）= 陽性対照",
+  "src": "concept/ref/CORE_CONQUEST/XGEAR_HUD3_goal_respawn_20261211.png"
+ },
+ "setA/nhg": {
+  "kind": "new",
+  "what": "赤・明るい・復帰待ち",
+  "src": "C:/xgear_tools/tune7/match_c_red1/m_020.png"
+ },
+ "setA/jzh": {
+  "kind": "old",
+  "what": "前の HUD（xgear.CCHud3 0）・青・明るい・試合中 = 陰性対照",
+  "src": "C:/xgear_tools/tune6/match_h3_blue3/m_042.png"
+ },
+ "setA/nvv": {
+  "kind": "prev",
+  "what": "tune6 の HUD3・青・明るい・試合中",
+  "src": "C:/xgear_tools/tune6/match_h3_blue3/m_034.png"
+ },
+ "setA/qsr": {
+  "kind": "new",
+  "what": "青・暗闇・復帰待ち",
+  "src": "C:/xgear_tools/tune7/match_c_blue1/m_198.png"
+ },
+ "setA/vjr": {
+  "kind": "prev",
+  "what": "tune6 の HUD3・青・明るい・復帰待ち",
+  "src": "C:/xgear_tools/tune6/match_h3_blue3/m_096.png"
+ },
+ "setA/pdw": {
+  "kind": "new",
+  "what": "青・明るい・復帰待ち",
+  "src": "C:/xgear_tools/tune7/match_c_blue1/m_020.png"
+ },
+ "setA/nvk": {
+  "kind": "new",
+  "what": "赤・明るい・試合中",
+  "src": "C:/xgear_tools/tune7/match_c_red1/m_045.png"
+ },
+ "setA/kvp": {
+  "kind": "new",
+  "what": "青・暗闇・試合中",
+  "src": "C:/xgear_tools/tune7/match_c_blue1/m_150.png"
+ },
+ "setA/mdn": {
+  "kind": "new",
+  "what": "赤・暗闇・復帰待ち",
+  "src": "C:/xgear_tools/tune7/match_c_red1/m_225.png"
+ },
+ "setB/psj": {
+  "kind": "dark_on",
+  "what": "暗闇 入",
+  "src": "C:/xgear_tools/tune7/match_dk_seq1/m_098.png"
+ },
+ "setB/tgs": {
+  "kind": "ring_on",
+  "what": "輪 入",
+  "src": "C:/xgear_tools/tune7/match_rg_seq1/m_084.png"
+ },
+ "setB/ydz": {
+  "kind": "dark_on",
+  "what": "暗闇 入",
+  "src": "C:/xgear_tools/tune7/match_dk_seq1/m_082.png"
+ },
+ "setB/hdm": {
+  "kind": "dark_off",
+  "what": "暗闇 切 = 陰性対照（前の終盤の見え）",
+  "src": "C:/xgear_tools/tune7/match_dk_seq1/m_058.png"
+ },
+ "setB/nmt": {
+  "kind": "dark_off",
+  "what": "暗闇 切 = 陰性対照",
+  "src": "C:/xgear_tools/tune7/match_dk_seq1/m_090.png"
+ },
+ "setB/kmk": {
+  "kind": "ring_off",
+  "what": "輪 切 = 陰性対照",
+  "src": "C:/xgear_tools/tune7/match_rg_seq1/m_066.png"
+ },
+ "setB/cwb": {
+  "kind": "ring_on",
+  "what": "輪 入",
+  "src": "C:/xgear_tools/tune7/match_rg_seq1/m_060.png"
+ },
+ "setB/kws": {
+  "kind": "ring_on",
+  "what": "輪 入",
+  "src": "C:/xgear_tools/tune7/match_rg_seq1/m_036.png"
+ },
+ "setB/rzx": {
+  "kind": "ring_off",
+  "what": "輪 切 = 陰性対照（前の見え = 結晶の色）",
+  "src": "C:/xgear_tools/tune7/match_rg_seq1/m_030.png"
+ },
+ "setB/jjp": {
+  "kind": "dark_on",
+  "what": "暗闇 入",
+  "src": "C:/xgear_tools/tune7/match_dk_seq1/m_066.png"
+ }
+}

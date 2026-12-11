@@ -73,3 +73,25 @@
 - その後 = 撮影 `match_c_blue1`（19:03:04 → 19:08:54・rc=0・`[SMOKE] end t=330s`・枚 128）= 走り切った。
 - 書きかけの資産 = git status に資産の差分なし。runlock（`C:\UE\XGear5\Saved\xgear_run.lock`）= 残っていない。UnrealEditor 0 個。
 - 取り直した物 = 無し（途中で終わったジョブが無い）。フリーズの見張りは動いている（mon.csv が伸びている）。
+
+## [T7-進み] 2026-12-11 19:55 の時点（圧縮の後はここから読む）
+
+済んだ物（コミット済み・最後のコミット c6922412 + この追記）:
+- 段 A のコード: A1 赤の枠・A2 砂時計を外す・A3 照準 0.175・A4 パネルを伸ばす（受けを左へ 20 画素寄せた写し + 3 つに割る）・印を受けに当てはめる・A5 デフォルメの受け口 + 本物の画 5 枚（`assets/ui/core_conquest/hud_chibi/`・content 25 済み）・A6 倒した敵の印・A7 対策 ①（xgear.CCRoleCamUp）③（xgear.CCHullHole・材 M_CC_HullHole = tools/ue/33_build_cc_hull_hole.py・UE の Content に在る・git と content の列の外）・まとめの口 xgear.CCOpFix。② は作っていない（弾は直線）。
+- 段 B のコード（ビルド t7_b6）: xgear.CCProto・3 つの組・補助 1/2/4/8・記録の行・撮るリグ（xgear.CCProtoKeys / CCProtoTurn）・飛行中の合わせ。
+- 測った物: 同じ種 2 本（t7a_p・t7a_g・ビルド t7_a5 = 試作のコード入り・口は切）= 基準と同じ / 試作のラン proto_e1（既定の組・全場面）・proto_old1（今の操作の速さ）・proto_set0・proto_set2・proto_role3c・proto_role0・proto_role3off（対照）・proto_ms1（重さ）/ 網の道具 ✅。
+- 批評: 基準 `critic/CRITERIA.md`・組 `critic/setA`・`setB`・生の返り `critic/scores_raw.md`（批評役 1・2）・鍵 `critic/key_after_scoring.json`。結果 = HUD: 完成の画 8.60・tune6 の HUD3 7.03・tune7 6.85・前の HUD 5.62（場面が違う = 差は言わない）/ 輪 入 6.50 < 切 6.98（持ち主の読みやすさ 5.0 対 8.25）/ 暗闇 入 5.98 < 切 7.40（見分けやすさ 5.0 対 7.75）= Ric の合格と食い違う → 既定は変えない・報告の頭に書く。
+- RUNBOOK BP72〜BP88（🔴 BP72 の画 `h3_goal_8c.jpg`・BP76 の画 `chibi_places.jpg` はまだ無い = 作る）。
+- Ric の追記 2 つ（デフォルメの画・19:00 の窓）= 済み（[T7-W]）。
+
+🔴 途中の物:
+- `patches/a5_ringclear.py` = 当てた（作業ツリー）・**まだビルドもコミットもしていない**（xgear.CCHud3RingClear = 復帰待ちの間、輪の中の機体の印を描かない）。
+- 走っている役 2 つ: 網の監査役（返り = `tools/look/cc_final/net_audit_tune7.md`）・欠け探しの役（返りは scores_raw.md の末尾へ写す）。役が走っている間は UE を回さない。
+
+残り（この順）:
+1. 役の返りを保存 → 監査の「直してから」が在れば計器で再現してから直す → a5 と一緒にビルド → コミット → 同じ種 2 本。
+2. 印の数を読む道具（xgear_hud2_check.py・形 A / 導線の読み手）が、デフォルメの画で 0 になった「部品の印の数」を線にしていないか grep（ゲートの前に）。
+3. 凍らせたビルドで撮り直す: 青と赤 × 明るい / 暗闇 × 試合中 / 復帰待ち → `hud/h3_goal_8c.jpg` / デフォルメの 4 か所（キルログと名札は等倍 + 拡大）→ `hud/chibi_places.jpg`（名札 = 台本で味方を置く）/ 口ごとの戻り（`scripts/hud_revert.txt` + CCHudChibi 3 の場合を足す・`t7_revert_diff.py`）/ RingClear と Killer を 1 本の bot の試合の台本で交互に / 照準の中心（hud_shot.sh + xgear_hud_match_check.py --v5）/ 前の HUD（xgear.CCHud3 0 + xgear_hud2_check.py）/ 2560 × 1440（`match_a_1440` は在る = 表は数で出した）。
+4. 試作の本番のランを凍らせたビルドで（proto_c.txt に 3 つ足す: Shift で照準を約 170° 振って撃つ数・長い助走で縁へ・Space の間に Ctrl）→ コマの並び `proto/proto_strip.jpg`。
+5. ゲート全部（口は切）: 網の道具・入口・導線・形 A・チームの撃破・出荷・同じ種 8 本・盤面 B 既定・暗闇に固定・盤面 A。
+6. 報告 `REPORT_tune7.md`（頭に「Ric が決めること」の表・「人の手での手触りは未確認」・批評の食い違い・② を作らなかった理由・見本の画 hud_goal_gather_20261210.png が無かった事・M_CC_HullHole は git と content の外・アサルト以外の速さは式から = 未測定・19:00 の窓の節・見張りの止め方）・下書き `REPORT_B_draft.md`・HANDOFF・GATES・記憶。見張りが動いているかを書く直前に見る。
