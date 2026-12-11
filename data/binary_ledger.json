@@ -54,8 +54,8 @@
    "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 414,
-  "total_bytes": 11310883196
+  "count": 417,
+  "total_bytes": 11314994127
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -3388,6 +3388,30 @@
    "tail_sha256": "a66c7a5515f895e26a395903670287438366b579ae35f25f951232c81477666c",
    "class": "archive",
    "recover": "irreplaceable"
+  },
+  "assets/ui/core_conquest/hud3/ref/XGEAR_HUD3_parts_sheet_src.png": {
+   "bytes": 1330073,
+   "sha256": "c1192211c470329c1569c17a0ce0b2cdc11c4538bfcea7243fa08bdd2d017ef3",
+   "head_sha256": "b9d62f1ec0466172f26180a0c042ab70b657fa6a8e09bb862134ab835362cbc2",
+   "tail_sha256": "6baece23472825d62793430bb917f93a99c01534b64d4a2cc8823442cdd8dcf4",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/ui/core_conquest/hud_match_v5/ref/hud3_crosshair_v5_ingame_compare_20261211.jpg": {
+   "bytes": 1345226,
+   "sha256": "4403201d7f19414bdc237d3665b24b19aebacdf4ff5f99815f1a1796286ad949",
+   "head_sha256": "e915efd5ce00ab5692a17bba6774e31e341f9f490ddffafca54dc60bfdddd11b",
+   "tail_sha256": "d1c8c0489ff068a39159e03c6d0882381eb358870ecef67b3ec7ee0dc976199e",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/ui/core_conquest/hud_match_v5/ref/hud3_icons_recolor_compare_v4_20261211.png": {
+   "bytes": 1435632,
+   "sha256": "461a134b9a7560790a3c30ede28c0b98f79277310b635db5608be46178ef17a3",
+   "head_sha256": "cb2f5860163c7099b85f5ab4c80bbb8c547461d4535fa33b106e8c63976dc0bb",
+   "tail_sha256": "cbd16877667f5cb3284df0b7d87ae2a5b1d394b24dd169ca8e19a24efd65a04d",
+   "class": "archive",
+   "recover": "unknown"
   }
  }
 }
