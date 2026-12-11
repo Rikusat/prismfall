@@ -1712,13 +1712,24 @@ float AXGearCCPawn::BodyRelYawDeg() const
 static int32 GXGearCCProto = 0;
 static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
 	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・スタンドアロンの世界で 1 人の時だけ効く（親・サーバー・クライアントの世界では効かない）・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
-static int32 GXGearCCProtoSet = 3;   // 🔴 tune8: 既定 = 組 3（tune8 の形）。1 = tune7 の既定
-static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 3 = 既定 = tune8（強い組の浮きと滑り + 今の操作の速さと加速 + ブーストの押す力が速さに応じて強くなる）/ 4 = tune8 おとなしい / 5 = tune8 強い / 0・1・2 = tune7 のおとなしい・既定・強い（1 行で tune7 の既定へ = 1）。数の口（−1 でない物）が勝つ"));
+static int32 GXGearCCProtoSet = 7;   // 🔴 tune8 3 回目: 既定 = 組 7（最高速 = 組 4 の 90%）。3 = tune8 の 2 回目の既定・1 = tune7 の既定
+static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 7 = 既定 = 3 回目（Space なしでも跳ね返る・戻る速さの上限なし・Space = 一定の押す力 + 周期の加速・最高速 = 組 4 の 90%）/ 6 = 同 100% / 8 = 同 80% / 3・4・5 = 2 回目（速いほど強く押す）の既定・おとなしい・強い / 0・1・2 = tune7 のおとなしい・既定・強い。数の口（−1 でない物）が勝つ"));
 static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
 static float GXGearCCProtoBrakeK = -1.f, GXGearCCProtoBounce = -1.f, GXGearCCProtoReturnK = -1.f, GXGearCCProtoTurnK = -1.f, GXGearCCProtoLift = -1.f, GXGearCCProtoCoast = -1.f;
 static int32 GXGearCCProtoAssist = -1, GXGearCCProtoBoostFx = 1, GXGearCCProtoLog = 1;
 static float GXGearCCProtoBounceMin = -1.f;
 static int32 GXGearCCProtoMode = -1;
+static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
+static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
+static FAutoConsoleVariableRef CVarXGearCCProtoPeriod(TEXT("xgear.CCProtoPeriod"), GXGearCCProtoPeriod, TEXT("CC 試作 3 回目: Space の周期の加速の周期 秒（−1 = 組 = 2.4・もう 1 つの候補 = 2.0）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoPulseSec(TEXT("xgear.CCProtoPulseSec"), GXGearCCProtoPulseSec, TEXT("CC 試作 3 回目: 周期の加速の長さ 秒（−1 = 組 = 0.25）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoPulseK(TEXT("xgear.CCProtoPulseK"), GXGearCCProtoPulseK, TEXT("CC 試作 3 回目: 周期の加速の強さ = 今の操作のブーストの加速 × これ（−1 = 組 = 1.0）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBaseAcc(TEXT("xgear.CCProtoBaseAcc"), GXGearCCProtoBaseAcc, TEXT("CC 試作 3 回目: Space の一定の押す力 = 役の加速 × これ（−1 = 組 = 0.16）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoCruise(TEXT("xgear.CCProtoCruise"), GXGearCCProtoCruise, TEXT("CC 試作 3 回目: 一定の押す力が届く速さ = 上限 × これ（−1 = 組 = 0.88・1.0 = 上限まで一定の押す力だけで届く）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoOverDec(TEXT("xgear.CCProtoOverDec"), GXGearCCProtoOverDec, TEXT("CC 試作 3 回目: 巡航より速い間に落ちる率 = 役の加速 × これ（−1 = 組 = 0.08）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBounceAlways(TEXT("xgear.CCProtoBounceAlways"), GXGearCCProtoBounceAlways, TEXT("CC 試作 3 回目: 1 = Space を押していなくても跳ね返る / 0 = Space の間だけ（tune7・2 回目）/ −1 = 組"));
+static FAutoConsoleVariableRef CVarXGearCCProtoZoneBounce(TEXT("xgear.CCProtoZoneBounce"), GXGearCCProtoZoneBounce, TEXT("CC 試作 3 回目: 1 = 敵の拠点の手前の見えない壁でも跳ね返る / 0 = 止まる（前）/ −1 = 組"));
+static FAutoConsoleVariableRef CVarXGearCCProtoLogSec(TEXT("xgear.CCProtoLogSec"), GXGearCCProtoLogSec, TEXT("CC 試作: 速さと状態の行 [CC-PROTO] の間隔 秒（既定 0.5・測りのランは 0.1）"));
 static float GXGearCCProtoFbBase = -1.f, GXGearCCProtoFbGain = -1.f, GXGearCCProtoCap = -1.f, GXGearCCProtoBounceMax = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCProtoMode(TEXT("xgear.CCProtoMode"), GXGearCCProtoMode, TEXT("CC 試作 tune8: ブーストの形（−1 = 組）: 1 = 押す力が速さに応じて強くなる + 速さの上限 / 0 = tune7（一定の押す力 − 抗力）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoFbBase(TEXT("xgear.CCProtoFbBase"), GXGearCCProtoFbBase, TEXT("CC 試作 tune8: ブーストの押す力の元 = 役の加速 × これ（止まっている時の押す力・−1 = 組）"));
@@ -1739,21 +1750,27 @@ static FAutoConsoleVariableRef CVarXGearCCProtoTurnK(TEXT("xgear.CCProtoTurnK"),
 static FAutoConsoleVariableRef CVarXGearCCProtoLift(TEXT("xgear.CCProtoLift"), GXGearCCProtoLift, TEXT("CC 試作: ブーストの浮く高さ cm（見た目だけ = 当たり・カメラは動かない・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoCoast(TEXT("xgear.CCProtoCoast"), GXGearCCProtoCoast, TEXT("CC 試作: 目標より速い時に落ちる率 m/s²（Space・W を離した後・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組 = 15）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5 / 8 続けて跳ね返るほど下限を上げる（押し付けたまま跳ね続けない）"));
-static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 0 = 出さない"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 周期の加速の間だけ出す（3 回目の組）/ 0 = 出さない"));
 static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定・口が入の間だけ）/ 2 = 口が切でも出す（今の操作の速さを同じ行で測る）/ 0 = 出さない"));
 namespace
 {
-	struct FCCProtoSet { const TCHAR* Name; float Idle, NormK, AccK, Thrust, BoostK, Slide, BrakeK, Bounce, ReturnK, TurnK, LiftCm, Coast; int32 Assist; int32 Mode; float FbBase, FbGain, CapK, BounceMax; };
+	struct FCCProtoSet { const TCHAR* Name; float Idle, NormK, AccK, Thrust, BoostK, Slide, BrakeK, Bounce, ReturnK, TurnK, LiftCm, Coast; int32 Assist; int32 Mode; float FbBase, FbGain, CapK, BounceMax; float BaseAcc, PulseSec, Period, Cruise, OverDec; int32 BounceAlways, ZoneBounce; };
 	//                                         牛歩  通常  加速  押す   行き着く 滑り  ブレーキ 跳ね返り 向き直り 舵   浮き  落ちる率 補助
 	//   🔴 tune8: 組 3〜5 = 強い組（組 2）の浮き・滑り・跳ね返り・落ちる率・向き直り・牛歩のまま + 通常の速さと加速 = 今の操作（× 1.0）+ ブーストの形 1（押す力 = 役の加速 × (元 + 伸び × 速さ ÷ 役の最高速)・上限 = 役の最高速 × 上限）
 	//                                                                                                                 形  元    伸び  上限  戻る速さの上限
-	const FCCProtoSet GCCProtoSets[6] = {
+	//   🔴 tune8 3 回目: 組 6〜8 = 組 4 の浮きと滑りのまま + ブーストの形 2（一定の押す力 + 周期の加速）+ Space なしでも跳ね返る + 見えない壁でも跳ね返る + 戻る速さの上限なし。最高速 = 組 4（× 1.5）の 100% / 90% / 80%
+	//      組 0〜5 の行の末尾（一定の押す力〜見えない壁）は書いていない = 0 = 使わない / 前のまま
+	const FCCProtoSet GCCProtoSets[9] = {
 		{ TEXT("tune7 おとなしい"), 1.2f, 0.70f, 1.0f, 14.f, 1.05f, 3.0f, 1.0f, 0.35f, 1.0f, 1.0f, 8.f, 10.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
 		{ TEXT("tune7 既定"),       1.5f, 0.70f, 1.0f, 16.f, 1.15f, 1.2f, 1.0f, 0.55f, 1.0f, 1.0f, 12.f, 8.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
 		{ TEXT("tune7 強い"),       2.0f, 0.75f, 1.2f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 0, 1.f, 0.5f, 1.8f, -1.f },
 		{ TEXT("tune8 既定"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 0.50f, 1.8f, 16.f },
 		{ TEXT("tune8 おとなしい"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 0.25f, 1.5f, 16.f },
-		{ TEXT("tune8 強い"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 1.00f, 2.2f, 16.f } };
+		{ TEXT("tune8 強い"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 1.00f, 2.2f, 16.f },
+		//                                                                                                                形 （元 伸び = 使わない）上限 戻る上限 ｜ 一定  脈の秒 周期  巡航   落ち   Space なし 見えない壁
+		{ TEXT("3 回目 100%"),      2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.50f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
+		{ TEXT("3 回目 90%（既定）"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.35f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
+		{ TEXT("3 回目 80%"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.20f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 } };
 	float GCCProtoLiftCm = 12.f;
 	// 試作を掛ける機体か = 口が入・手元で人が操る・網の役 Local・bot が動かしていない
 	bool CCProtoWanted(const AXGearCCPawn* P)
@@ -1793,7 +1810,7 @@ namespace
 	}
 	void CCProtoFill(UXGearCCMovement::FProtoCfg& C)
 	{
-		const FCCProtoSet& S = GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 5)];
+		const FCCProtoSet& S = GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 8)];
 		auto Pick = [](float Cv, float Dv) { return Cv >= 0.f ? Cv : Dv; };
 		C.IdleMps = Pick(GXGearCCProtoIdle, S.Idle); C.NormK = Pick(GXGearCCProtoNormK, S.NormK); C.AccK = Pick(GXGearCCProtoAccK, S.AccK);
 		C.ThrustMps2 = Pick(GXGearCCProtoThrust, S.Thrust); C.BoostK = Pick(GXGearCCProtoBoostK, S.BoostK); C.SlideGrip = Pick(GXGearCCProtoSlide, S.Slide);
@@ -1806,11 +1823,21 @@ namespace
 		C.BoostMode = GXGearCCProtoMode >= 0 ? GXGearCCProtoMode : S.Mode;
 		C.FbBaseK = Pick(GXGearCCProtoFbBase, S.FbBase); C.FbGain = Pick(GXGearCCProtoFbGain, S.FbGain); C.CapK = Pick(GXGearCCProtoCap, S.CapK);
 		C.BounceMaxMps = GXGearCCProtoBounceMax >= 0.f ? ((GXGearCCProtoBounceMax >= 998.f) ? -1.f : GXGearCCProtoBounceMax) : S.BounceMax;
+		// 🔴 tune8 3 回目
+		C.BaseAccK = Pick(GXGearCCProtoBaseAcc, S.BaseAcc); C.PulseSec = Pick(GXGearCCProtoPulseSec, S.PulseSec); C.PeriodSec = (GXGearCCProtoPeriod > 0.f) ? GXGearCCProtoPeriod : ((S.Period > 0.f) ? S.Period : 2.4f);
+		C.PulseK = Pick(GXGearCCProtoPulseK, 1.f); C.CruiseK = Pick(GXGearCCProtoCruise, (S.Cruise > 0.f) ? S.Cruise : 0.88f); C.OverDecK = Pick(GXGearCCProtoOverDec, S.OverDec);
+		C.bBounceAlways = (GXGearCCProtoBounceAlways >= 0) ? (GXGearCCProtoBounceAlways != 0) : (S.BounceAlways != 0);
+		C.bZoneBounce = (GXGearCCProtoZoneBounce >= 0) ? (GXGearCCProtoZoneBounce != 0) : (S.ZoneBounce != 0);
+		C.BoostFxMode = (GXGearCCProtoBoostFx == 2) ? 2 : 1;
 		GCCProtoLiftCm = Pick(GXGearCCProtoLift, S.LiftCm);
 	}
 #if !UE_BUILD_SHIPPING
 	// 撮るリグ（実キーの口 = PlayerController::InputKey）: xgear.CCProtoKeys "w space shift ctrl lmb s a d b"（空 = 全部離す）・xgear.CCProtoTurn <カウント/秒> <秒>（マウスの左右を入れ続ける = 照準を回す）
 	FString GCCProtoKeysWant;
+	// 🔴 tune8 3 回目の測り: 直線の上の踏み車 = 盤面の y が y1 を越えたら y0 へ戻す（速度と向きはそのまま）= 25 秒 押し続けた時の速さの時間の流れを、平らな直線 80 m で測るため
+	FString GCCProtoWrap;
+	FAutoConsoleCommand CmdCCProtoWrap(TEXT("xgear.CCProtoWrap"), TEXT("CC 試作の測りのリグ: <y0> <y1> = 自機の盤面の y が y1 を越えたら y0 へ戻す（速度はそのまま・引数なし = 切）"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { GCCProtoWrap = (A.Num() >= 2) ? (A[0] + TEXT(":") + A[1]) : FString(); }));
 	bool bCCProtoKeysDirty = false;
 	double GCCProtoTurnCps = 0.0;
 	float GCCProtoTurnLeft = 0.f;
@@ -1842,6 +1869,15 @@ void AXGearCCPawn::TickProto(float Dt)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] リグ: 実キーの口へ入れた = 「%s」"), *GCCProtoKeysWant);
 		}
+		if (IsLocallyControlled() && !GCCProtoWrap.IsEmpty())
+		{
+			FString W0, W1;
+			if (GCCProtoWrap.Split(TEXT(":"), &W0, &W1))
+			{
+				const float Y0 = FCString::Atof(*W0), Y1 = FCString::Atof(*W1);
+				if (Y1 > Y0 && MapXY().Y > Y1) { SetActorLocation(GetActorLocation() + FVector(0.f, (Y1 - Y0) * 100.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics); }   // 盤面の +y = 世界の −Y
+			}
+		}
 		if (IsLocallyControlled() && GCCProtoTurnLeft > 0.f)
 		{
 			GCCProtoTurnLeft -= Dt;
@@ -1860,7 +1896,7 @@ void AXGearCCPawn::TickProto(float Dt)
 		if (bOn)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
-			       GXGearCCProto, GXGearCCProtoSet, GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 5)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
+			       GXGearCCProto, GXGearCCProtoSet, GCCProtoSets[FMath::Clamp(GXGearCCProtoSet, 0, 8)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
 		}
 		if (bOn)
@@ -1871,12 +1907,37 @@ void AXGearCCPawn::TickProto(float Dt)
 			       C8.BoostMode, Move->AccMps2, C8.FbBaseK, C8.FbGain, Move->VMaxMps, Move->AccMps2 * C8.FbBaseK, Move->AccMps2 * (C8.FbBaseK + C8.FbGain), Move->AccMps2 * (C8.FbBaseK + C8.FbGain * 0.85f * Cap8 / FMath::Max(1.f, Move->VMaxMps)),
 			       Cap8, C8.CapK, C8.CeilMps, Move->VMaxMps / FMath::Max(0.01f, Move->AccMps2 * C8.FbGain), C8.BounceMaxMps);
 		}
+		if (bOn)
+		{
+			UXGearCCMovement::FProtoCfg C9; CCProtoFill(C9);
+			const float Cap9 = (C9.CapK > 0.01f) ? Move->VMaxMps * C9.CapK : FMath::Max(Move->VMaxMps, C9.CeilMps);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入の続き（3 回目）: ブーストの形 %d（2 = 一定の押す力 + 周期の加速）・一定の押す力 %.2f m/s²（役の加速 %.1f × %.2f・巡航 %.2f m/s = 上限 × %.2f まで）・周期 %.1f 秒ごとに %.2f 秒の加速 %.1f m/s²（今の操作のブーストの加速 = 役の加速 × %.2f・さらに × %.2f）・上限 %.2f m/s（役の最高速 × %.2f）・巡航より速い間に落ちる率 %.2f m/s² ｜ Space なしの跳ね返り %d・見えない壁の跳ね返り %d・戻る速さの上限 %.1f m/s（負 = 無し）・見えの出し方 %d"),
+			       C9.BoostMode, Move->AccMps2 * C9.BaseAccK, Move->AccMps2, C9.BaseAccK, Cap9 * C9.CruiseK, C9.CruiseK, C9.PeriodSec, C9.PulseSec, Move->AccMps2 * Move->BoostAccK * C9.PulseK, Move->BoostAccK, C9.PulseK,
+			       Cap9, C9.CapK, Move->AccMps2 * C9.OverDecK, C9.bBounceAlways ? 1 : 0, C9.bZoneBounce ? 1 : 0, C9.BounceMaxMps, C9.BoostFxMode);
+		}
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 切（今の操作へ戻った）: 試作の式で踏んだ刻み %lld・そのうち Space %lld・跳ね返り %d 回"), Move ? Move->ProtoSteps : 0, Move ? Move->ProtoBoostSteps : 0, Move ? Move->ProtoBounces : 0); }
+	}
+	if (bOn && Move && GXGearCCProtoLog != 0)
+	{
+		// 🔴 tune8 3 回目: 当たり 1 回ごとの行（面へ 1 m/s より速い当たり）と、周期の加速 1 回ごとの行
+		if (Move->ProtoHitSerial != ProtoHitSeen)
+		{
+			ProtoHitSeen = Move->ProtoHitSerial;
+			const FVector2D Mh = MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-HIT] n=%d 種類 %s ｜ 当たる前 %.2f m/s（面へ %.2f）→ 後 %.2f m/s ｜ 跳ね返った %d・Space %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m"),
+			       Move->ProtoHitSerial, Move->ProtoHitKind == 2 ? TEXT("見えない壁") : TEXT("壁"), Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->Velocity.Size2D() / M2Cm,
+			       Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Mh.X, Mh.Y, GetActorLocation().Z / M2Cm);
+		}
+		if (Move->ProtoPulses != ProtoPulseSeen)
+		{
+			ProtoPulseSeen = Move->ProtoPulses;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-PULSE] n=%d ｜ 速さ %.2f m/s・周期の時計 %.2f 秒"), Move->ProtoPulses, Move->Velocity.Size2D() / M2Cm, Move->ProtoPulseClk);
+		}
 	}
 	if ((bOn && GXGearCCProtoLog != 0) || (GXGearCCProtoLog == 2 && Move && IsLocallyControlled() && IsPlayerControlled() && !Move->bBotIn))
 	{
 		ProtoLogT += Dt;
-		if (ProtoLogT >= 0.5f)
+		if (ProtoLogT >= FMath::Max(0.05f, GXGearCCProtoLogSec))
 		{
 			ProtoLogT = 0.f;
 			const APlayerController* PC = Cast<APlayerController>(GetController());

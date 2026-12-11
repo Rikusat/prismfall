@@ -1,0 +1,21 @@
+# tune8 3 回目の調べ: 上限 16 m/s と 999 で、コアの中の遮蔽物と敵の拠点の見えない壁へ Space で当てる（今のビルド t8_f2・組 4）
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCWallLog 1
+# 1 遮蔽物（南西 = (-12, -12)）へ正面・上限 16
+2.0 xgear.CCVfxDo me:9:9:225:-5.9
+2.3 xgear.CCProtoKeys space
+6.0 xgear.CCProtoKeys
+# 2 同・上限 999
+7.0 xgear.CCProtoBounceMax 999
+7.5 xgear.CCVfxDo me:9:9:225:-5.9
+7.8 xgear.CCProtoKeys space
+11.5 xgear.CCProtoKeys
+# 3 見えない壁（敵の拠点 = 中心 (0, 196)）へ正面・上限 999
+12.5 xgear.CCVfxDo me:0:110:90
+12.8 xgear.CCProtoKeys space
+18.0 xgear.CCProtoKeys
+# 4 同・上限 16
+19.0 xgear.CCProtoBounceMax 16
+19.5 xgear.CCVfxDo me:0:110:90
+19.8 xgear.CCProtoKeys space
+25.0 xgear.CCProtoKeys

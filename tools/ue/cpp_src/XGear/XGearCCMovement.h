@@ -456,18 +456,38 @@ public:
 		float CapK = 1.8f;         // tune8: 速さの上限 = 役の最高速 × これ（手前 15% で押す力をなめらかに 0 へ）。≤ 0 = 上限なし = 技術の天井 CeilMps
 		float CeilMps = 60.f;      // tune8: 上限なしの時の技術の天井 m/s（盤面の差し渡し 467 m を 8 秒・当たりは連続の掃引 = 抜けないが、それより上は試していない）
 		float BounceMaxMps = -1.f; // tune8: 跳ね返りで戻る速さの上限 m/s（< 0 = 無し）
+		// 🔴 tune8 3 回目（Ric 2026-12-12「スペースキーは以前と変わらず一定加速、押し続けで定期的に加速周期あり」）= BoostMode 2
+		float BaseAccK = 0.16f;    // Space の一定の押す力 = 役の加速 × これ（どの速さでも同じ・巡航の速さまで）
+		float PulseSec = 0.25f;    // 周期の加速の長さ 秒（押した瞬間と、その後 PeriodSec ごと）
+		float PeriodSec = 2.4f;    // 周期 秒
+		float PulseK = 1.f;        // 周期の加速の強さ = 今の操作のブーストの加速（役の加速 × BoostAccK）× これ
+		float CruiseK = 0.88f;     // 一定の押す力が届く速さ = 上限 × これ（周期の加速が上限まで持ち上げる）
+		float OverDecK = 0.08f;    // 巡航より速い間に落ちる率 = 役の加速 × これ
+		int32 BoostFxMode = 1;     // 今のブーストの見え（画角 +8° ほか）: 1 = Space の間ずっと / 2 = 周期の加速の間だけ
+		bool bBounceAlways = false; // Space を押していなくても跳ね返る
+		bool bZoneBounce = false;   // 敵の拠点の手前の見えない壁でも跳ね返る
 	};
 	FProtoCfg Proto;
 	bool bProtoBoost = false, bProtoPrevLock = false;   // Space で浮いている・前の刻みの Shift
 	float ProtoBounceT = 0.f, ProtoReturnT = 0.f;       // 跳ね返りの後の窓・Shift を離した後の窓（残り秒）
 	float ProtoBounceHeat = 0.f;                         // 補助 8: 続けて跳ね返った熱（跳ね返るたびに +1・1.5 秒で 1 減る）
 	float ProtoLastPushMps2 = 0.f, ProtoCapMps = 0.f;   // 計器（tune8）: 最後の刻みの押す力・今の速さの上限
+	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か・この刻みを試作の式で踏むか
+	float ProtoPulseClk = 0.f;
+	bool bProtoPulse = false, bProtoStepThis = false;
+	int32 ProtoPulses = 0, ProtoZoneBounces = 0;        // 計器: 周期の加速の回数・見えない壁で跳ね返った回数
+	// 計器: 最後の当たり（面へ 1 m/s より速い当たりだけ数える）= 通し番号・種類（0 壁 / 2 見えない壁）・当たる前の速さ・面へ向かう速さ・跳ね返ったか・Space を押していたか
+	int32 ProtoHitSerial = 0, ProtoHitKind = 0;
+	float ProtoHitInMps = 0.f, ProtoHitIntoMps = 0.f;
+	bool bProtoHitBounced = false, bProtoHitSpace = false;
 	float ProtoLastBounceMps = 0.f, ProtoPeakSideMps = 0.f;   // 計器: 最後の跳ね返りで戻った速さ・横すべりの最大
 	int32 ProtoBounces = 0;                              // 計器: 跳ね返った回数
 	int64 ProtoSteps = 0, ProtoBoostSteps = 0;           // 計器: 試作の式で踏んだ刻み・そのうち Space の刻み
 	bool ProtoEnter();                                   // この刻みを試作の式で踏むか（踏まない場面 = 動けない・自動着地・飛行・降下・突進・組 0・bot・台本・Local でない）
 	void ProtoGround(float Dt, float YawDeg, const FVector& Fwd, const FVector& Right, FRotator& NewRot);
 	void ProtoBoostFb(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8: 押す力が速さに応じて強くなるブースト（BoostMode 1）
+	void ProtoBoostPulse(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8 3 回目: 一定の押す力 + 周期の加速（BoostMode 2）
+	bool ProtoZoneBounce(float Nx, float Ny, float Vn);   // tune8 3 回目: 敵の拠点の手前の見えない壁で跳ね返す（true = 跳ね返した = 前の「内向きの速度を消す」を通らない）
 	bool ProtoBounce(const FVector& N2, float Into);     // 壁: Space の間だけ跳ね返す（true = 跳ね返した = 前の壁の応答を通らない）
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）

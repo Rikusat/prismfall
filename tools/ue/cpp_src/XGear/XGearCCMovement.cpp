@@ -1508,7 +1508,8 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
 {
 	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript;
-	if (!bOk) { bProtoBoost = false; }
+	if (!bOk) { bProtoBoost = false; ProtoPulseClk = 0.f; bProtoPulse = false; }
+	bProtoStepThis = bOk;   // 🔴 tune8 3 回目: Space なしの跳ね返りの門（宙・飛行・突進の刻みでは偽）
 	return bOk;
 }
 
@@ -1533,7 +1534,8 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	if (bBoostNow)
 	{
 		++ProtoBoostSteps;
-		if (P.BoostMode == 1) { ProtoBoostFb(Dt, T, bBounceWin, VF, VR); }   // 🔴 tune8: 押す力が速さに応じて強くなる（組 3〜5）。組 0〜2 = 下の tune7 の式のまま
+		if (P.BoostMode == 2) { ProtoBoostPulse(Dt, T, bBounceWin, VF, VR); }   // 🔴 tune8 3 回目: 一定の押す力 + 周期の加速（組 6〜8）
+		else if (P.BoostMode == 1) { ProtoBoostFb(Dt, T, bBounceWin, VF, VR); }   // 🔴 tune8: 押す力が速さに応じて強くなる（組 3〜5）。組 0〜2 = 下の tune7 の式のまま
 		else
 		{
 			const float Thr = FMath::Max(0.f, P.ThrustMps2);
@@ -1553,12 +1555,23 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 		else if (T > 0.01f) { Target = T * VNorm; Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * FMath::Max(0.1f, P.AccK)); }
 		else if (T < -0.01f) { Target = T * VNorm * RevRatioK; Rate = (VF > 0.f) ? BrakeAccMps2 : AccMps2 * FMath::Max(0.1f, P.AccK); }
 		else { Target = FMath::Min(P.IdleMps, VNorm); Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * 0.5f); }   // 無操作 = 牛歩
-		VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
-		VR *= FMath::Exp(-Grip() * Dt);
+		ProtoPulseClk = 0.f; bProtoPulse = false;   // 🔴 tune8 3 回目: Space を離した = 周期を止める（次に押した瞬間が 1 回目）
+		if (P.bBounceAlways && bBounceWin && !bBrake)
+		{
+			// 🔴 tune8 3 回目: Space なしで跳ね返った直後の窓 = W も牛歩も掛けず、浮いている時と同じ収まりで流す（地上のグリップ 16 /s だと戻る速さが 0.06 秒で消える = 跳ね返って見えない）
+			const float DragW = FMath::Max(0.f, P.ThrustMps2) / FMath::Max(1.f, VMaxMps * FMath::Clamp(P.BoostK, 0.2f, 3.f));
+			const float KW = FMath::Exp(-(FMath::Max(0.f, P.SlideGrip) + DragW) * Dt);
+			VF *= KW; VR *= KW;
+		}
+		else
+		{
+			VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
+			VR *= FMath::Exp(-Grip() * Dt);
+		}
 	}
 	const bool bFxWas = bBoosting;
 	bProtoBoost = bBoostNow;
-	bBoosting = bBoostNow && P.bBoostFx;
+	bBoosting = bBoostNow && P.bBoostFx && (P.BoostFxMode != 2 || bProtoPulse);   // 🔴 tune8 3 回目: 見えの出し方 2 = 周期の加速の間だけ
 	if (bBoosting && !bFxWas) { ++BoostStarts; }
 	if (bBoosting) { BoostUsedSec += Dt; }
 	EnvMps = FMath::Max(VMaxMps, FMath::Sqrt(VF * VF + VR * VR));        // 口を切った時に前の式が跳ばない
@@ -1610,11 +1623,73 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostFb(float Dt, float T, bool bBounc
 	ProtoCapMps = VCap;
 }
 
+// 🔴 tune8 3 回目: Space = どの速さでも同じ強さの一定の押す力 + 周期ごとの短い加速（Ric「以前と変わらず一定加速、押し続けで定期的に加速周期あり」）。
+//   周期の加速 = 押した瞬間と、その後 PeriodSec ごとに PulseSec 秒だけ、今の操作のブーストと同じ強さ（役の加速 × BoostAccK）。上限（役の最高速 × CapK）まで持ち上げる。
+//   一定の押す力 = 役の加速 × BaseAccK。届くのは巡航の速さ（上限 × CruiseK）まで。巡航より速い間は 役の加速 × OverDecK でゆっくり落ちる = 上限に着いた後も周期ごとに「持ち上がって戻る」が続く。
+//   W を押している間は、通常の最高速までは W の加速（今の操作と同じ）も効く = 止まった所から W + Space は W より遅くならない。
+//   横すべりの収まりは組 3〜5 と同じ決まり（強い組の滑りの手触り）。
+FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBounceWin, float& VF, float& VR)
+{
+	const FProtoCfg& P = Proto;
+	const float VRef = FMath::Max(1.f, VMaxMps);
+	const float VCap = (P.CapK > 0.01f) ? VRef * P.CapK : FMath::Max(VRef, P.CeilMps);
+	const float VCruise = VCap * FMath::Clamp(P.CruiseK, 0.1f, 1.f);
+	const float Per = FMath::Max(0.2f, P.PeriodSec);
+	const bool bPulse = FMath::Fmod(ProtoPulseClk, Per) < FMath::Clamp(P.PulseSec, 0.f, Per);
+	if (bPulse && !bProtoPulse) { ++ProtoPulses; }
+	bProtoPulse = bPulse;
+	ProtoPulseClk += Dt;
+	const float Sp = FMath::Sqrt(VF * VF + VR * VR);
+	const float Lim = bPulse ? VCap : VCruise;
+	float Push = (Sp < Lim) ? (bPulse ? AccMps2 * BoostAccK * FMath::Max(0.f, P.PulseK) : AccMps2 * FMath::Max(0.f, P.BaseAccK)) : 0.f;
+	if (T > 0.01f && VF < VRef * FMath::Clamp(P.NormK, 0.1f, 2.f)) { Push = FMath::Max(Push, AccMps2 * FMath::Max(0.1f, P.AccK)); }   // W = 通常の最高速までは W の加速
+	if (T < -0.5f) { Push *= -0.5f; }                                                     // S = 後ろへ弱く押す（tune7 と同じ）
+	if ((P.Assist & 1) != 0 && bBounceWin) { Push = 0.f; }                                 // 補助 1: 跳ね返った直後は押さない
+	VF += Push * Dt;
+	const float Sp2 = FMath::Sqrt(VF * VF + VR * VR);
+	if (Sp2 > 0.01f)
+	{
+		float Want = Sp2;
+		if (Sp2 > VCap) { Want = (Sp <= VCap) ? VCap : FMath::Max(VCap, Sp2 - P.CoastMps2 * Dt); }                 // 上限は越えない（越えていた時は落ちる率で上限へ）
+		else if (!bPulse && Sp2 > VCruise) { Want = FMath::Max(VCruise, Sp2 - AccMps2 * FMath::Max(0.f, P.OverDecK) * Dt); }   // 巡航より速い間はゆっくり落ちる
+		if (Want != Sp2) { const float K = Want / Sp2; VF *= K; VR *= K; }
+	}
+	const float Drag = FMath::Max(0.f, P.ThrustMps2) / FMath::Max(1.f, VRef * FMath::Clamp(P.BoostK, 0.2f, 3.f));
+	float G = FMath::Max(0.f, P.SlideGrip) + Drag;
+	if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VCap) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え
+	VR *= FMath::Exp(-G * Dt);
+	ProtoLastPushMps2 = Push;
+	ProtoCapMps = VCap;
+}
+
+// 🔴 tune8 3 回目: 敵の拠点の手前の見えない壁（区画の円の縁へ押し戻す所）でも跳ね返す。N = 区画の中心から外向き・Vn < 0 = 内向きの速さ（壁の Into と同じ向きの決まり）
+FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float Vn)
+{
+	const bool bLive = (bProtoBoost || (Proto.bBounceAlways && bProtoStepThis)) && !bDropping && !bFlying;
+	if (Vn < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 2; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Vn / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
+	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);
+	if (!Proto.bZoneBounce || !bLive || Vn >= -MinMps * M2Cm) { return false; }
+	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
+	if (Proto.BounceMaxMps >= 0.f && -Vn * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Vn; }
+	Velocity.X -= Nx * Vn * (1.f + E);
+	Velocity.Y -= Ny * Vn * (1.f + E);
+	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
+	ProtoBounceHeat += 1.f;
+	ProtoLastBounceMps = -Vn * E / M2Cm;
+	++ProtoBounces;
+	++ProtoZoneBounces;
+	bProtoHitBounced = true;
+	return true;
+}
+
 FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 {
 	// 壁（縁の落下止めも）: Space で浮いている間だけ跳ね返る（Ric の答え）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);   // 補助 8: 続けて跳ね返るほど下限が上がる
-	if (!bProtoBoost || Into >= -MinMps * M2Cm || bDropping || bFlying) { return false; }
+	// 🔴 tune8 3 回目: Space を押していなくても跳ね返る組（bBounceAlways）= この刻みを試作の式で踏んだ時（宙・飛行・突進の刻みは別）。組 0〜5 = 前のまま（Space の間だけ）
+	const bool bLive = (bProtoBoost || (Proto.bBounceAlways && bProtoStepThis)) && !bDropping && !bFlying;
+	if (Into < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 0; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Into / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
+	if (!bLive || Into >= -MinMps * M2Cm) { return false; }
 	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
 	if (Proto.BounceMaxMps >= 0.f && -Into * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Into; }   // 🔴 tune8: 戻る速さの上限（速い当たりで強く跳ね返りすぎない）
 	Velocity -= N2 * (Into * (1.f + E));
@@ -1622,6 +1697,7 @@ FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 	ProtoBounceHeat += 1.f;
 	ProtoLastBounceMps = -Into * E / M2Cm;
 	++ProtoBounces;
+	bProtoHitBounced = true;
 	return true;
 }
 
@@ -2248,7 +2324,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 				const FVector2D N = D / Dist;
 				UpdatedComponent->SetWorldLocation(FVector(EnemyBaseCm[Zi].X + N.X * EnemyBaseRCm, EnemyBaseCm[Zi].Y + N.Y * EnemyBaseRCm, L.Z), false, nullptr, ETeleportType::TeleportPhysics);
 				const float Vn = Velocity.X * N.X + Velocity.Y * N.Y;
-				if (Vn < 0.f) { Velocity.X -= N.X * Vn; Velocity.Y -= N.Y * Vn; }
+				if (bProto && ProtoZoneBounce(N.X, N.Y, Vn)) { }   // 🔴 tune8 3 回目: 試作の跳ね返り（口が切 = bProto は偽 = 下の前の式そのまま）
+				else if (Vn < 0.f) { Velocity.X -= N.X * Vn; Velocity.Y -= N.Y * Vn; }
 				++ZoneHits;
 			}
 		}
