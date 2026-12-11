@@ -173,3 +173,13 @@
 - **3 つに割って伸ばす描き（HUD の板の種類 3）を足した時** = 撮影の台本のラン（起動してすぐ HUD を描く）で端が潰れていないかを枚で見る。bot の試合のランだけでは出ない（絵の読み込みが先に終わる）。
 - **運動の試作（`xgear.CCProto`）に触った時** = 口は切で同じ種 8 本 + 試作のラン `bash tools/look/beta/tune7/scripts/t7_proto_shot.sh <札> 0 <絶対パス>/tools/look/beta/tune7/scripts/proto_c.txt <秒> "xgear.CCProto 1" <間隔>` → `py -3 -X utf8 tools/look/beta/tune7/scripts/t7_proto_read.py C:/xgear_tools/tune7/proto_<札>`（速さ・横すべり・跳ね返り・降下の数の表）。形 A のゲートのログに `[CC-PROTO]` の行が 0 である事。
 - デフォルメの機体の画を替えた時 = RUNBOOK BP88 → 並べる台本 `tools/look/beta/tune7/scripts/chibi_np5.txt`（`xgear.CCHudChibiSheet 1`）。
+
+🔴 2026-12-12（tune8 = docs/94 の末尾・報告 `tools/look/beta/tune8/REPORT_tune8.md`）:
+- 🔴 **ビルドと UE のジョブの前にメモリの門**（Ric 2026-12-12 00:40）= `py -3 -X utf8 tools/look/beta/tune8/scripts/mem_gate.py <札>`（UE 0 個・空き ≥ 4,500 MB・コミットの余り ≥ 9,000 MB・C: ≥ 12 GB。破れたら起こさずに止まって報告）。撮るリグ `tune8/scripts/t8_proto_shot.sh`・`t8_match_shot.sh` は中で打つ。ジョブの間の空きは 2 GB を切る事が在る（tune7 15.9%・tune8 7.4% の秒）= ジョブの間の値は線にしない。
+- 同じ種の基準は替わっていない（z3_det_*）。最後のビルド t8_f2 = 8 本（t8f_*）とも同じ。閉じのゲート = 報告 §D。
+- **カメラの既定を変えた時**（`xgear.CCCamUpSet`・上げ幅）= 上げ幅ごとの「照準の下の端から船体の上端までの空き」を枚で測る: `bash tools/look/beta/tune8/scripts/t8_proto_shot.sh <札> <役> <絶対パス>/tools/look/beta/tune8/scripts/cam_meas.txt 34 "xgear.CCIdleFwd 0, xgear.CCFxSet 0" 10` → `py -3 -X utf8 tools/look/beta/tune8/scripts/t8_cam_gap.py C:/xgear_tools/tune8/proto_<札>`（自機を消した枚との差で船体の画素を取る・機体の浮き沈みで ±8 画素 揺れる）。H の切り替え = `view_h.txt`。画素の基準は、自機の後ろから撮る框（10 枚）が動く。
+- 🔴 **役の台本（xgear.CCRoleScriptFile）は HUD が回す** = 台本の中で `xgear.CCHud 0` を打つと、その後の行が読まれない。
+- **復帰の輪の印・輪の中の印を触った時** = 決まった場面で撮る: `bash tools/look/beta/tune5/scripts/hud_shot.sh <札> <絶対パス>/tools/look/beta/tune8/scripts/ring_kill.txt 26 "xgear.CCFxSet 0, xgear.CCTeamColor 1"`（撮るリグの命令 `killme` = 置いた敵が自機を倒した事にする）。bot の試合の枚だけでは、近い敵が輪の中に居る瞬間が写るとは限らない（tune7 はそれで見落とした）。
+- **画素の基準（`tools/xgear_cc_freeze.py`）**: `--register` は「見えの決まり」（白飛びの芯 ≤ 1.5% ほか）を満たさない枚を断る。2026-12-12 の時点で白飛びの芯 = 1.89%（カメラに依らない框でも 2.1〜2.2%）= 登録できていない（Ric が線を決める）。命令を 1 つ足して撮る = `py -3 -X utf8 tools/look/beta/tune8/scripts/freeze_cap_extra.py "<命令>"`（前の枚を上書きする = 先に別のフォルダへ写す）。
+- **運動の試作の組を足した時** = 口は切で同じ種 8 本 + 速さの表 `speed5.txt` → `t8_speed_table.py`・縁 `edges2.txt`・移る場面 `handoff.txt`・グラフ `t8_push_graph.py`（線 = 式の写し・丸 = 記録の行 = 丸が線に乗る事）。スタンドアロンでない世界の証人 = `bash tools/look/beta/tune8/scripts/net_proto_witness.sh <札>`。
+- 🔴 この shell の grep は 4 バイトの字（🔴 など）に当たらない = 行を数える・探す字に絵文字を入れない（数は Python で）。
