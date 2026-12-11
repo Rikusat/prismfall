@@ -1,0 +1,19 @@
+# tune7 段 A-5（v5）: 味方の頭上の名札と、5 ロールを並べた確かめの並べを撮る台本（試合の秒）。明るい場面 → 暗闇
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+1.0 xgear.CCVfxDo foe:14:-3
+1.1 xgear.CCVfxDo ally:11:7
+3.0 xgear.CCVfxDo png:hm_np_bright_near
+3.4 xgear.CCVfxDo ally:30:5
+5.0 xgear.CCVfxDo png:hm_np_bright_far
+5.3 xgear.CCHudChibiSheet 1
+5.9 xgear.CCVfxDo png:hm_sheet_bright
+6.2 xgear.CCHudChibiSheet 0
+6.6 xgear.CCVfxDo ally:11:7
+7.0 xgear.CCDarkRigFast 1
+7.1 xgear.CCDarkNow 2
+16.0 xgear.CCVfxDo png:hm_np_dark_near
+16.4 xgear.CCVfxDo ally:30:5
+18.0 xgear.CCVfxDo png:hm_np_dark_far
+18.3 xgear.CCHudChibiSheet 1
+18.9 xgear.CCVfxDo png:hm_sheet_dark
+19.2 xgear.CCHudChibiSheet 0

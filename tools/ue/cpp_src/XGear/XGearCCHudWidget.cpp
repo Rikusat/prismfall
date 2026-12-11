@@ -235,7 +235,10 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			UTexture2D* T = PartTex(P.Tex);
 			if (!T) { continue; }
 			FSlateBrush& Br = TexBrushes.FindOrAdd(P.Tex);
-			if (Br.GetResourceObject() != T) { Br = FSlateBrush(); Br.SetResourceObject(T); Br.ImageSize = FVector2D(T->GetSizeX(), T->GetSizeY()); }
+			// 🔴 tune7: 絵の大きさが前に見た値から変わったら、ブラシごと作り直す。起動の直後は絵が読み込みの途中（仮の 32 × 32）の事が在り、その時に作ったブラシは
+			//    描画の資源の控え（絵の大きさ込み）を持ち続ける = 3 つに割る描き（種類 3）の「伸ばさない端」が 12 分の 1 に潰れた（撮影の台本のランで出た・計器 [CC-HUD-DIAG3] で名指し）
+			const FVector2D TexNow(T->GetSizeX(), T->GetSizeY());
+			if (Br.GetResourceObject() != T || Br.ImageSize != TexNow) { Br = FSlateBrush(); Br.SetResourceObject(T); Br.ImageSize = TexNow; }
 			++LastPartDraws;
 			if (P.Style == 2)
 			{
