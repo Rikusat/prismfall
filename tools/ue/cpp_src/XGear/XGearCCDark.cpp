@@ -124,8 +124,8 @@ bool XGearCCDark::StrikeAt(float Tau, FStrike& Out, float& Env, int32& Pulse)
 		S.Strength = S.bEntry ? 1.f : (0.55f + 0.45f * H01(uint32(K), 41u));
 		S.Seed = H01(uint32(K), 53u) * 97.f;
 		S.Pulses = (S.bEntry || H01(uint32(K), 67u) > 0.45f) ? 2 : 1;
-		// 🔴 山と山の間 0.40 秒以上（1 秒に 3 回を超えない）。陰性対照だけ 0.12 秒
-		S.Gap = bFast ? 0.12f : (0.42f + 0.22f * H01(uint32(K), 71u));
+		// 🔴 山と山の間 0.46 秒以上（1 秒に 3 回を超えない）。陰性対照だけ 0.12 秒
+		S.Gap = bFast ? 0.12f : (0.46f + 0.22f * H01(uint32(K), 71u));
 		float E = 0.f;
 		int32 Pn = 0;
 		for (int32 p = 0; p < S.Pulses; ++p)

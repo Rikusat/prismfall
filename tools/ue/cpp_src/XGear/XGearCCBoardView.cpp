@@ -3591,11 +3591,25 @@ void AXGearCCBoardView::TickDark()
 		{
 			bBoltLit = false;
 			DarkFlashK = 1.f;
+			DarkEnvShown = 0.f;
 			if (XGearLookLB::P(TEXT("DkLogEnv"), 0.f) > 0.5f) { UE_LOG(LogTemp, Log, TEXT("[CC-DARKENV] w=%.3f 稲光 -1 山 0 明るさ 0.0000 埋めの光の倍率 1.000"), W->GetTimeSeconds()); }
 			if (AActor* A = BoltActor.Get()) { A->SetActorHiddenInGame(true); }
 			if (KeyC && DarkKeyBase >= 0.f && GXGearCCKitSun < 0.f) { KeyC->SetIntensity(DarkKeyBase); }
 		}
 		return;
+	}
+	{
+		// 🔴 点滅の守り（表示の側）: 明るさを上げるのは「同じ立ち上がりの続き（前に上げてから 0.1 秒以内）」か「前に上げてから 0.38 秒たった後」だけ。
+		//    フレームが飛んで前の山の表示が遅れても、表示の山どうしの間は 0.38 秒より詰まらない（実走 match_dk_red: 飛びの後に 0.33 秒）。陰性対照の口の間は掛けない
+		const double NowW = W->GetTimeSeconds();
+		if (Env > DarkEnvShown + 1e-4f)
+		{
+			const double Since = NowW - DarkRiseW;
+			if (!XGearCCDark::RigFast() && Since > 0.10 && Since < 0.38) { Env = DarkEnvShown; }   // まだ早い = 上げない（下がるのは止めない）
+			else { DarkRiseW = NowW; }
+		}
+		DarkEnvShown = Env;
+		if (Env <= 0.001f) { return; }
 	}
 	EnsureBoltSphere();
 	// 音へ渡す口（山が立った時に 1 回）

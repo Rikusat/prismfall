@@ -163,6 +163,8 @@ public:
 	int32 DarkLogKey = -1;
 	int32 DarkPulseKey = -1;            // 音へ渡した最後の山（稲光の番号 × 4 + 山）
 	bool bBoltLit = false, bBoltTried = false;
+	double DarkRiseW = -10.0;           // 稲光の明るさを最後に上げた世界の時刻（点滅の守り = 表示の側）
+	float DarkEnvShown = 0.f;           // 表示している稲光の明るさ
 	float DarkFlashK = 1.f;             // 稲光の間の空の光の倍率（空の流れが配り直した回にも掛け直す = 10 Hz の瞬きを作らない）
 	TWeakObjectPtr<AActor> BoltActor;   // 稲光を描く空の球
 	FCCGlow SubGlow(const FVector& WorldPos) const;
