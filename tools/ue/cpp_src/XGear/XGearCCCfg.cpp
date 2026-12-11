@@ -456,10 +456,10 @@ static int32 GXGearCCHudChibi = 15;
 static FAutoConsoleVariableRef CVarXGearCCHudChibi(TEXT("xgear.CCHudChibi"), GXGearCCHudChibi, TEXT("CC Ric 2026-12-11: デフォルメの機体の画（T_CC_HC_<役>・1 ロール 1 枚）を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 味方の頭上の名札（既定 15 = 全部・0 = 全部 今のひし形の印）。画が無い役は今の印のまま"));
 static int32 GXGearCCHudChibiTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudChibiTest(TEXT("xgear.CCHudChibiTest"), GXGearCCHudChibiTest, TEXT("CC 確かめ: 1 = デフォルメの画の代わりに試しの画（T_CC_HCT_<役> = 役の番号の数の白い丸・縁の市松）を出す = 受け口の位置と大きさを見る（既定 0）"));
-static int32 GXGearCCHudChibiVer = 5;
-static FAutoConsoleVariableRef CVarXGearCCHudChibiVer(TEXT("xgear.CCHudChibiVer"), GXGearCCHudChibiVer, TEXT("CC Ric 2026-12-11 20:59: デフォルメの機体の画の版。5 = 既定 = v5（2 層 = 機体が枠をくぐる・T_CC_HC5B_ / HC5F_）/ 1 = v1（1 層・ひし形に切り出した画 T_CC_HC_）"));
-static int32 GXGearCCHud3Killer = 1;
-static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"), GXGearCCHud3Killer, TEXT("CC Ric 2026-12-11: 復帰の輪の印。1 = 既定 = 自分を倒した敵のロールの印（敵チームの色）を輪の上に離して出す・倒した相手が居ない時は出さない / 0 = 前 = 自分のロールの印を輪の上の端に重ねて出す"));
+static int32 GXGearCCHudChibiVer = 6;   // 🔴 tune8（Ric 2026-12-12 00:34）: v6 = アサルトとジャマーの画の入れ替わりを直した物
+static FAutoConsoleVariableRef CVarXGearCCHudChibiVer(TEXT("xgear.CCHudChibiVer"), GXGearCCHudChibiVer, TEXT("CC Ric 2026-12-11 20:59: デフォルメの機体の画の版。6 = 既定 = v6（2 層・アサルトとジャマーの画を正しい役へ・T_CC_HC6B_ / HC6F_）/ 5 = v5（2 層・アサルトとジャマーが入れ替わっている・T_CC_HC5B_ / HC5F_）/ 1 = v1（1 層・ひし形に切り出した画 T_CC_HC_）"));
+static int32 GXGearCCHud3Killer = 2;   // 🔴 tune8（Ric 2026-12-12 00:34）
+static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"), GXGearCCHud3Killer, TEXT("CC Ric 2026-12-11: 復帰の輪の印。2 = 既定 = 自分を倒した敵のデフォルメの機体を、倒した敵のチームの色の枠で、輪の上の中央に出す（Ric 2026-12-12 00:34）・倒した相手が居ない時は出さない / 1 = tune7 = 倒した敵のロールのひし形の印（枠は自チームの色）/ 0 = その前 = 自分のロールの印を輪の上の端に重ねて出す"));
 static int32 GXGearCCHud3RingClear = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud3RingClear(TEXT("xgear.CCHud3RingClear"), GXGearCCHud3RingClear, TEXT("CC tune7（批評 = 復帰の円の中で数字に敵の印が重なる）: 1 = 既定 = 復帰待ちの間、輪の中に写る機体の頭上の印・名札・体力の棒を描かない / 0 = 前 = 描く"));
 static bool GXGearCCHud3Live = false;

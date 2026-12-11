@@ -2460,7 +2460,7 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 			if (Me && CCHatchKeySpot(HatchKeyPend, Sp, Yw, Zh))
 			{
 				Me->PlaceAtLevel(Sp, Yw, Zh);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] H 落とし口の練習: %s の手前（葉の車線・コアから 40m・台へ向く）へ置いた = (%.1f, %.1f) 高さ %.2fm ｜ 可動橋 = 倒れた姿"),
+				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] G（仮・tune8 = H は視点の切り替えへ）落とし口の練習: %s の手前（葉の車線・コアから 40m・台へ向く）へ置いた = (%.1f, %.1f) 高さ %.2fm ｜ 可動橋 = 倒れた姿"),
 				       *XGearCCExt::HatchName(HatchKeyPend), Sp.X, Sp.Y, Me->GetActorLocation().Z / M2Cm);
 			}
 			HatchKeyPend = -1;
@@ -2478,9 +2478,9 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 	}
 	// 🔴 C-4H: 7 = 乗り比べの組（挙動 + エイム）/ 8 = 挙動の組だけ / 9 = エイムの組だけ / 0 = エイムの感度の段
 	// 🔴 C-4H 段 2: 7 = 採用の組 ↔ 前（組 0）/ 8 = 挙動 2 ↔ 3 / 9 = エイムの組 / 0 = 感度の段 / T = 自由アングルの方式 / Y = 戻り方 / U = 自由アングルの数
-	// 🔴 C-4H 段 3: H = 落とし口の練習（橋を倒し、次の落とし口の手前の葉の車線へ置く・押すたびに次の口）
+	// 🔴 C-4H 段 3: 落とし口の練習（橋を倒し、次の落とし口の手前の葉の車線へ置く・押すたびに次の口）。🔴 tune8（Ric 2026-12-12 00:34「H で視点を切り替え」）: キー = H → G（仮）
 	static const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::R,
-	                             EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::T, EKeys::Y, EKeys::U, EKeys::H };
+	                             EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::T, EKeys::Y, EKeys::U, EKeys::G };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Keys); ++i)
 	{
 		const bool bDown = PC->IsInputKeyDown(Keys[i]);
@@ -2494,7 +2494,7 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 			if (NH == 0)
 			{
 				++HatchKeyNoop;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] H → 落とし口が無い盤面（何もしない・%d 回目）"), HatchKeyNoop);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] G（仮・tune8 = H は視点の切り替えへ）→ 落とし口が無い盤面（何もしない・%d 回目）"), HatchKeyNoop);
 			}
 			else
 			{
@@ -2502,7 +2502,7 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 				++HatchKeyIdx;
 				HatchKeyPendT = 0.4f;
 				XGearCCExt::SetBridgeCmd(1);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] H → 落とし口の練習: 可動橋を倒れた姿へ・0.4 秒後に %s の手前へ置く"), *XGearCCExt::HatchName(HatchKeyPend));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] G（仮・tune8 = H は視点の切り替えへ）→ 落とし口の練習: 可動橋を倒れた姿へ・0.4 秒後に %s の手前へ置く"), *XGearCCExt::HatchName(HatchKeyPend));
 			}
 			continue;
 		}
@@ -4780,8 +4780,8 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		break;
 	}
 	case 5:   // H キー: 0.5 秒待って押す（1 フレーム）→ 次のフレームで離す → 1.2 秒待って測る
-		if (HatchT >= 0.5f && HatchT < 0.5f + Dt) { KeyInject(EKeys::H, true); }
-		else { KeyInject(EKeys::H, false); }
+		if (HatchT >= 0.5f && HatchT < 0.5f + Dt) { KeyInject(EKeys::G, true); }
+		else { KeyInject(EKeys::G, false); }
 		if (HatchT >= 1.7f) { Done(TEXT("H を押した")); XGearCCExt::SetBridgeCmd(1); return; }
 		return;
 	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
@@ -4854,7 +4854,7 @@ void AXGearCCGameMode::TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 		{ TEXT("自由アングルの方式（T）"),  EKeys::T,        EKeys::Invalid, 0.3f, 0.3f, CHK_FLTOG,   11 },
 		{ TEXT("自由アングルの戻り方（Y）"), EKeys::Y,       EKeys::Invalid, 0.3f, 0.3f, CHK_FLRET,   12 },
 		{ TEXT("自由アングルの数（U）"),    EKeys::U,        EKeys::Invalid, 0.3f, 0.3f, CHK_FLNUM,   13 },
-		{ TEXT("落とし口の練習（H）"),      EKeys::H,        EKeys::Invalid, 0.3f, 0.6f, CHK_HATCHKEY, 14 },
+		{ TEXT("落とし口の練習（G・仮）"),      EKeys::G,        EKeys::Invalid, 0.3f, 0.6f, CHK_HATCHKEY, 14 },
 	};
 	const int32 NSteps = UE_ARRAY_COUNT(Steps);
 	if (RigPhase == 0)

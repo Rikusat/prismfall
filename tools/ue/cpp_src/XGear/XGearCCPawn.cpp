@@ -215,6 +215,16 @@ static FAutoConsoleVariableRef CVarXGearCCOpFix(TEXT("xgear.CCOpFix"), GXGearCCO
 static FString GXGearCCRoleCamUp;
 static FAutoConsoleVariableRef CVarXGearCCRoleCamUp(TEXT("xgear.CCRoleCamUp"), GXGearCCRoleCamUp,
 	TEXT("CC Ric 2026-12-11: ロールごとにカメラの注視点を上げる m = A:D:S:O:J（空 = 0 = 既定 = 前のまま・−1〜3）。例 0:0:0:0.4:0.2 = オペレーター 0.4 m・ジャマー 0.2 m"));
+// 🔴 tune8 段 A-3（Ric 2026-12-12 00:34）: カメラを上げた視点を全ロールの既定に。H キーで前の視点と入れ替える
+static int32 GXGearCCCamUpSet = 1;
+static FAutoConsoleVariableRef CVarXGearCCCamUpSet(TEXT("xgear.CCCamUpSet"), GXGearCCCamUpSet,
+	TEXT("CC Ric 2026-12-12: カメラを上げる組。1 = 既定 = 全ロール（A:D:S:O:J = 決めた組）/ 2 = オペレーター 0.40 m とジャマー 0.20 m だけ（tune7 の xgear.CCOpFix 1）/ 0 = 上げない（tune7 の既定）。細かい数 = xgear.CCRoleCamUp"));
+static int32 GXGearCCCamViewLow = 0;
+static FAutoConsoleVariableRef CVarXGearCCCamViewLow(TEXT("xgear.CCCamViewLow"), GXGearCCCamViewLow,
+	TEXT("CC Ric 2026-12-12: 1 = 前の視点（カメラを上げない）/ 0 = 既定 = 上げた視点。試合中と確認部屋の H キーが入れ替える"));
+static float GXGearCCCamUpAll = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCCamUpAll(TEXT("xgear.CCCamUpAll"), GXGearCCCamUpAll,
+	TEXT("CC tune8 測る口: ≥ 0 = 全ロールのカメラの注視点をこの m だけ上げる（組と xgear.CCRoleCamUp より先）/ −1 = 既定 = 使わない"));
 static float RoleCamUpFromCvar(int32 R)
 {
 	static FString Cached = TEXT("<init>");
@@ -228,7 +238,17 @@ static float RoleCamUpFromCvar(int32 R)
 		Cached.ParseIntoArray(Parts, Delims, 4, true);
 		for (const FString& S : Parts) { Vals.Add(FCString::Atof(*S)); }
 	}
-	if (Vals.Num() == 0 && (GXGearCCOpFix == 1 || GXGearCCOpFix == 4)) { static const float Preset[5] = { 0.f, 0.f, 0.f, 0.40f, 0.20f }; return (R >= 0 && R < 5) ? Preset[R] : 0.f; }   // まとめの口 = 決めた組
+	if (GXGearCCCamViewLow != 0) { return 0.f; }                                                   // 🔴 tune8: H キー = 前の視点（上げない）
+	if (GXGearCCCamUpAll >= 0.f) { return FMath::Clamp(GXGearCCCamUpAll, 0.f, 3.f); }               // 測る口
+	if (Vals.Num() == 0)
+	{
+		static const float PresetAll[5] = { 0.15f, 0.15f, 0.15f, 0.40f, 0.20f };   // 🔴 tune8: 全ロール（O・J = Ric が tune7 で見た値・A・D・S = 同じ決まりで枚から測った値）
+		static const float PresetOJ[5] = { 0.f, 0.f, 0.f, 0.40f, 0.20f };          // tune7 の xgear.CCOpFix 1
+		if (R < 0 || R >= 5) { return 0.f; }
+		if (GXGearCCCamUpSet == 1) { return PresetAll[R]; }
+		if (GXGearCCCamUpSet == 2 || GXGearCCOpFix == 1 || GXGearCCOpFix == 4) { return PresetOJ[R]; }
+		return 0.f;
+	}
 	return Vals.IsValidIndex(R) ? FMath::Clamp(Vals[R], -1.f, 3.f) : 0.f;
 }
 // 🔴 tune7 段 A-7 対策 ③: 照準の近くだけ自機を透かす（手元の自機の胴体だけ）
@@ -1727,6 +1747,8 @@ namespace
 	bool CCProtoWanted(const AXGearCCPawn* P)
 	{
 		if (GXGearCCProto == 0 || !P || !P->Move) { return false; }
+		// 🔴 tune8（監査 tune7 軽い 6）: スタンドアロンの世界でだけ掛ける = 人が途中で入れる世界（親・サーバー・クライアント）では最初から掛けない（入ったフレームの境目・その時に生きている分身の食い違いが無くなる）
+		if (const UWorld* Ws = P->GetWorld()) { if (Ws->GetNetMode() != NM_Standalone) { return false; } }
 		if (P->Move->NetMode != UXGearCCMovement::ECCNetMode::Local)
 		{
 			static bool bWarned = false;
@@ -1785,8 +1807,8 @@ void AXGearCCPawn::TickProto(float Dt)
 		if (IsLocallyControlled() && bCCProtoKeysDirty)
 		{
 			bCCProtoKeysDirty = false;
-			static const TCHAR* Names[] = { TEXT("w"), TEXT("s"), TEXT("a"), TEXT("d"), TEXT("space"), TEXT("shift"), TEXT("ctrl"), TEXT("b"), TEXT("lmb"), TEXT("rmb"), TEXT("q"), TEXT("e"), TEXT("f") };
-			const FKey Keys[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::B, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::Q, EKeys::E, EKeys::F };
+			static const TCHAR* Names[] = { TEXT("w"), TEXT("s"), TEXT("a"), TEXT("d"), TEXT("space"), TEXT("shift"), TEXT("ctrl"), TEXT("b"), TEXT("lmb"), TEXT("rmb"), TEXT("q"), TEXT("e"), TEXT("f"), TEXT("h") };
+			const FKey Keys[] = { EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::B, EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::Q, EKeys::E, EKeys::F, EKeys::H };
 			TArray<FString> Want;
 			GCCProtoKeysWant.ParseIntoArray(Want, TEXT(" "), true);
 			for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
@@ -1856,6 +1878,17 @@ void AXGearCCPawn::PollInput(float Dt)
 	if (!bProtoMe && FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
 	{
 		T = XGearCCCfg::Hand().IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
+	}
+	// 🔴 tune8 段 A-3: H = 視点の切り替え（上げた視点 ↔ 前の視点）。手元の見えだけ = 口 xgear.CCCamViewLow を入れ替える（カメラは下の Tick が値の違いを見て置き直す）
+	{
+		const bool bViewKey = PC->IsInputKeyDown(EKeys::H);
+		if (bViewKey && !bViewKeyPrev)
+		{
+			GXGearCCCamViewLow = (GXGearCCCamViewLow != 0) ? 0 : 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] H → 視点 = %s（xgear.CCCamViewLow %d・この役の上げ幅 %.2f m）"), GXGearCCCamViewLow != 0 ? TEXT("前（カメラを上げない）") : TEXT("上げた視点（既定）"),
+			       GXGearCCCamViewLow, RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)));
+		}
+		bViewKeyPrev = bViewKey;
 	}
 	const bool bBoostKey = PC->IsInputKeyDown(EKeys::SpaceBar);
 	if (bProtoMe && Move && Move->bFlying && FMath::IsNearlyZero(T) && bBoostKey && !bBr) { T = 1.f; }   // 🔴 tune7 段 B: 飛行中（前の式で踏む）= Space だけでも前へ進む（最低限の合わせ）

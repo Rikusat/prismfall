@@ -256,6 +256,7 @@ public:
 	bool bFreeLookWant = false;      // 入力の要求（押している間 = Shift / 切り替え = 押すたびに入れ替わる）
 	bool bFreeLookToggled = false;   // 切り替え式の状態
 	bool bShiftPrev = false;
+	bool bViewKeyPrev = false;   // tune8: H キー（視点の切り替え）の前のフレームの押し
 	float FreeLookYawW = 0.f;        // 自由アングルの視点（世界のヨー）
 	float FreeLookPitch = 0.f;       // 自由アングルの上下（基底のピッチからの差）
 	float FreeLookHull0 = 0.f;       // 入ったときの船体の向き（証人）

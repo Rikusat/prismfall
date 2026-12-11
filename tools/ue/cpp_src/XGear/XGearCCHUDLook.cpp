@@ -262,6 +262,7 @@ namespace
 	bool GH3Red = false;            // このフレームは枠を赤の版で描く（自チームが赤で描かれる・xgear.CCHud3TeamFrame 1）= LookFrameBegin が決める
 	int32 GH3ChibiN[4] = { 0, 0, 0, 0 };   // 記録: デフォルメの画を描いた数（味方の列・自分のパネル・キルログ・名札）
 	int32 GH3KillerN = 0;           // 記録: 復帰の輪に「倒した敵の印」を描いたフレーム
+	int32 GH3KillerChibiN = 0;      // 記録: そのうち、デフォルメの機体で描いたフレーム（tune8）
 	// 赤の版が在る枠（hud3/parts_red/ のうちゲームが描く物）。在る名前だけを探す = 「部品が無い」の行を出さない
 	const TCHAR* H3RedId(const TCHAR* Id)
 	{
@@ -301,13 +302,18 @@ namespace
 	// 🔴 デフォルメの機体 v5（Ric 2026-12-11 20:59）= 2 層。true = この場所は v5 で描く（口・場所のビット・その役の 2 層が在る）。試しの画の口が入の間は v1 の道（試しの画）
 	bool H3Chibi5(int32 Role, int32 Place, const TCHAR*& OutBase, const TCHAR*& OutFront)
 	{
-		static const TCHAR* Bs[5] = { TEXT("HC5B_assault"), TEXT("HC5B_defender"), TEXT("HC5B_support"), TEXT("HC5B_operator"), TEXT("HC5B_jammer") };
-		static const TCHAR* Fs[5] = { TEXT("HC5F_assault"), TEXT("HC5F_defender"), TEXT("HC5F_support"), TEXT("HC5F_operator"), TEXT("HC5F_jammer") };
-		const int32 N5 = XGearCCHudPartsGen::HudChibi5_N;
-		if (XGearCCCfg::HudChibiVer() != 5 || XGearCCCfg::HudChibiTest() != 0 || N5 <= 0 || (XGearCCCfg::HudChibi() & Place) == 0 || Role < 0) { return false; }
+		// 🔴 tune8（Ric 2026-12-12 00:34）: 版 6 = v6（アサルトとジャマーの画を正しい役へ）= 既定。版 5 = v5（入れ替わったまま = 前へ戻す口）。作りは同じ 2 層
+		static const TCHAR* Bs[2][5] = { { TEXT("HC5B_assault"), TEXT("HC5B_defender"), TEXT("HC5B_support"), TEXT("HC5B_operator"), TEXT("HC5B_jammer") },
+		                                  { TEXT("HC6B_assault"), TEXT("HC6B_defender"), TEXT("HC6B_support"), TEXT("HC6B_operator"), TEXT("HC6B_jammer") } };
+		static const TCHAR* Fs[2][5] = { { TEXT("HC5F_assault"), TEXT("HC5F_defender"), TEXT("HC5F_support"), TEXT("HC5F_operator"), TEXT("HC5F_jammer") },
+		                                  { TEXT("HC6F_assault"), TEXT("HC6F_defender"), TEXT("HC6F_support"), TEXT("HC6F_operator"), TEXT("HC6F_jammer") } };
+		const int32 Ver = XGearCCCfg::HudChibiVer();
+		const int32 Vi = (Ver == 6) ? 1 : 0;
+		const int32 N5 = (Ver == 6) ? int32(XGearCCHudPartsGen::HudChibi6_N) : int32(XGearCCHudPartsGen::HudChibi5_N);
+		if ((Ver != 5 && Ver != 6) || XGearCCCfg::HudChibiTest() != 0 || N5 <= 0 || (XGearCCCfg::HudChibi() & Place) == 0 || Role < 0) { return false; }
 		const int32 Ri = FMath::Clamp(Role, 0, 4);
-		if (!HasPart(Bs[Ri]) || !HasPart(Fs[Ri])) { return false; }
-		OutBase = Bs[Ri]; OutFront = Fs[Ri];
+		if (!HasPart(Bs[Vi][Ri]) || !HasPart(Fs[Vi][Ri])) { return false; }
+		OutBase = Bs[Vi][Ri]; OutFront = Fs[Vi][Ri];
 		return true;
 	}
 	// v5 の 1 層を置く: 中心・ひし形の半分の対角 R（ひし形 = 画の半分 = 画は 4R 四方）
@@ -3157,12 +3163,12 @@ void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (Rt - LookH3LogT >= 10.f)
 	{
 		LookH3LogT = Rt;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 v1 %d・版 %d・v5 の役 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 v1 %d・版 %d・v5 の役 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム（うちデフォルメの機体 %d）"),
 		       XGearCCCfg::Hud3(), XGearCCCfg::Hud3Back(), UXGearCCHudWidget::FontSet(), XGearCCCfg::HudDarkDim(), XGearCCDark::Shown(), W, H, U,
 		       bMineBlue ? TEXT("青") : TEXT("赤"), bMineBlue ? TEXT("そのまま") : TEXT("鏡の絵"), Me->bDead ? 1 : 0,
 		       GH3Red ? TEXT("赤の版") : TEXT("青の版"), XGearCCCfg::Hud3TeamFrame(), XGearCCCfg::Hud3Hourglass(), XGearCCCfg::HudXhair5(), XGearCCCfg::Hud3Panel(), LookPanelRightPx, XGearCCCfg::Hud3Fit(),
-		       XGearCCCfg::HudChibi(), XGearCCCfg::HudChibiTest(), int32(XGearCCHudPartsGen::HudChibi_N), XGearCCCfg::HudChibiVer(), int32(XGearCCHudPartsGen::HudChibi5_N), GH3ChibiN[0], GH3ChibiN[1], GH3ChibiN[2], GH3ChibiN[3], XGearCCCfg::Hud3Killer(), GH3KillerN);
-		GH3ChibiN[0] = GH3ChibiN[1] = GH3ChibiN[2] = GH3ChibiN[3] = 0; GH3KillerN = 0;
+		       XGearCCCfg::HudChibi(), XGearCCCfg::HudChibiTest(), int32(XGearCCHudPartsGen::HudChibi_N), XGearCCCfg::HudChibiVer(), (XGearCCCfg::HudChibiVer() == 6) ? int32(XGearCCHudPartsGen::HudChibi6_N) : int32(XGearCCHudPartsGen::HudChibi5_N), GH3ChibiN[0], GH3ChibiN[1], GH3ChibiN[2], GH3ChibiN[3], XGearCCCfg::Hud3Killer(), GH3KillerN, GH3KillerChibiN);
+		GH3ChibiN[0] = GH3ChibiN[1] = GH3ChibiN[2] = GH3ChibiN[3] = 0; GH3KillerN = 0; GH3KillerChibiN = 0;
 	}
 }
 
@@ -3385,8 +3391,12 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 		// 🔴 tune7（Ric 2026-12-11 17:30「自機アイコンではなく撃破された敵機体の新アイコンにすること」「表示をもう少し上にする（被らない）」）:
 		//   自分を倒した敵のロールの印（敵チームの色の v5 の印）を、輪の上に離して出す。倒した相手が居ない（落下など）・味方 = 出さない。
 		//   出どころ = キルログと同じ GameState の KillFeed（新しく配る値は無い）。倒された時刻にいちばん近い「倒されたのが自分の名前」の行を、倒されてから 1.5 秒の間だけ探して控える
-		//   = 行が 1 フレーム遅れて届いても拾う・復帰待ちが行の寿命より長くても消えない・後から来た同じ名前の行（自分の分身）に替わらない
+		//   = 行が 1 フレーム遅れて届いても拾う・復帰待ちが行の寿命より長くても消えない・後から来た同じ名前の行に替わらない（分身が割れても行は出ない = 規則の Kill の中だけ）
 		const float NowK = G->Now();
+		// 🔴 tune8（監査 tune7 軽い 7）: 輪を 0.5 秒より長く描いていなかった = 別の倒れ（生きている間ずっと HUD3 が描かれず、控えを消す枝を通らなかった時）= 控えを消す
+		const float RtK = GetWorld()->GetTimeSeconds();
+		if (RtK - LookRingDrawT > 0.5f) { LookDeadT = -1.f; }
+		LookRingDrawT = RtK;
 		if (LookDeadT < 0.f) { LookDeadT = NowK; LookKillerDt = 99.f; LookKillerTeam = -1; LookKillerRole = -1; LookKillerName.Reset(); }
 		if (NowK - LookDeadT <= 1.5f)
 		{
@@ -3405,8 +3415,19 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 		{
 			const float* SkR = XGearCCHudPartsGen::H3_RS_Sock;
 			const float Ss = 0.85f * U, Sy = Cy - Rr - (SkR[2] + 14.f) * Ss - 8.f * U;   // 受けの下の頂点（にじみ込み）が、輪の外の縁から 8 U 離れる
-			H3Part(TEXT("H3_respawn_socket"), Cx - SkR[0] * Ss, Sy - SkR[1] * Ss, Ss, 1.f, true);
-			if (!H3MarkFit(LookKillerTeam, Mine, LookKillerRole, Cx, Sy, (SkR[2] - 3.f) * Ss * 0.92f, 1.f, true)) { H3Mark(HudMarkPart(LookKillerTeam, Mine, LookKillerRole), Cx, Sy, 58.f * U, 1.f, true); }
+			// 🔴 tune8（Ric 2026-12-12 00:34「青のディフェンダーに倒されたのであれば青枠のディフェンダーが真ん中中央に映る、が正です。やっぱり新アイコンではなくデフォルメアイコンにしてよいです。」）:
+			//   口 2（既定）= 枠 = 倒した敵のチームの色（キルログと同じ道 = TeamIsBlue(倒した敵, 自分)）・中身 = 倒した敵のデフォルメの機体（今の版）。描く順 = 暗い板 → 地 → 枠 → 機首の側。口 1 = tune7（自チームの色の枠 + v5 のひし形の印）
+			const bool bK2 = XGearCCCfg::Hud3Killer() >= 2;
+			const bool bKeepRed = GH3Red;
+			if (bK2) { GH3Red = !XGearCCCfg::TeamIsBlue(LookKillerTeam, Mine); }
+			const TCHAR* K5b = nullptr; const TCHAR* K5f = nullptr;
+			const bool bK5 = bK2 && H3Chibi5(LookKillerRole, 15, K5b, K5f);
+			H3PartBack(TEXT("H3_respawn_socket"), Cx - SkR[0] * Ss, Sy - SkR[1] * Ss, Ss, 1.f, true);
+			if (bK5) { H3Chibi5At(K5b, Cx, Sy, SkR[2] * Ss, 1.f, 1.f, true); }
+			H3PartFrame(TEXT("H3_respawn_socket"), Cx - SkR[0] * Ss, Sy - SkR[1] * Ss, Ss, 1.f, true);
+			GH3Red = bKeepRed;
+			if (bK5) { H3Chibi5At(K5f, Cx, Sy, SkR[2] * Ss, 1.f, 1.f, true); ++GH3KillerChibiN; }
+			else if (!H3MarkFit(LookKillerTeam, Mine, LookKillerRole, Cx, Sy, (SkR[2] - 3.f) * Ss * 0.92f, 1.f, true)) { H3Mark(HudMarkPart(LookKillerTeam, Mine, LookKillerRole), Cx, Sy, 58.f * U, 1.f, true); }
 			++GH3KillerN;
 		}
 	}
