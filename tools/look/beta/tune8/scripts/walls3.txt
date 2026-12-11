@@ -1,0 +1,16 @@
+# tune8 3 回目: 跳ね返りの表の斜め 45° の 2 か所（壁 = 自陣の裏の柵 y = −220.7 へ斜め・見えない壁 = 敵の拠点の区画の円の南の端 (0, 170) へ斜め）
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+0.7 xgear.CCWallLog 1
+2.0 xgear.CCVfxDo me:25:-195.7:225
+2.4 xgear.CCProtoKeys space
+7.6 xgear.CCProtoKeys
+9.0 xgear.CCVfxDo me:25:-195.7:225
+9.4 xgear.CCProtoKeys w
+14.6 xgear.CCProtoKeys
+16.0 xgear.CCVfxDo me:-12:158:45
+16.4 xgear.CCProtoKeys space
+21.6 xgear.CCProtoKeys
+23.0 xgear.CCVfxDo me:-12:158:45
+23.4 xgear.CCProtoKeys w
+28.6 xgear.CCProtoKeys

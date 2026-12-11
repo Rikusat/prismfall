@@ -1,0 +1,9 @@
+# tune8 3 回目: 外環の縁へ最高速で（W + Space・助走 150 m）= 東・西
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+2.0 xgear.CCVfxDo me:80:0:0
+2.4 xgear.CCProtoKeys w space
+12.0 xgear.CCProtoKeys
+14.0 xgear.CCVfxDo me:-80:0:180
+14.4 xgear.CCProtoKeys w space
+24.0 xgear.CCProtoKeys

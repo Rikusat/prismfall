@@ -1,0 +1,52 @@
+# tune8 3 回目: 跳ね返りの表 = 壁（自陣の裏の壁）・遮蔽物（コアの中の南西）・見えない壁（敵の拠点 = 中心 (0, 196)・半径 26）× Space あり / なし（W）× 正面 / 斜め 45°
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+0.7 xgear.CCWallLog 1
+# 壁・正面・Space
+2.0 xgear.CCVfxDo me:0:-150:270
+2.4 xgear.CCProtoKeys space
+7.6 xgear.CCProtoKeys
+# 壁・正面・W
+9.0 xgear.CCVfxDo me:0:-150:270
+9.4 xgear.CCProtoKeys w
+14.6 xgear.CCProtoKeys
+# 壁・斜め・Space
+16.0 xgear.CCVfxDo me:30:-182:225
+16.4 xgear.CCProtoKeys space
+21.6 xgear.CCProtoKeys
+# 壁・斜め・W
+23.0 xgear.CCVfxDo me:30:-182:225
+23.4 xgear.CCProtoKeys w
+28.6 xgear.CCProtoKeys
+# 遮蔽物・正面・Space
+30.0 xgear.CCVfxDo me:9:9:225:-5.9
+30.4 xgear.CCProtoKeys space
+35.6 xgear.CCProtoKeys
+# 遮蔽物・正面・W
+37.0 xgear.CCVfxDo me:9:9:225:-5.9
+37.4 xgear.CCProtoKeys w
+42.6 xgear.CCProtoKeys
+# 遮蔽物・斜め・Space
+44.0 xgear.CCVfxDo me:9:-12:180:-5.9
+44.4 xgear.CCProtoKeys space
+49.6 xgear.CCProtoKeys
+# 遮蔽物・斜め・W
+51.0 xgear.CCVfxDo me:9:-12:180:-5.9
+51.4 xgear.CCProtoKeys w
+56.6 xgear.CCProtoKeys
+# 見えない壁・正面・Space
+58.0 xgear.CCVfxDo me:0:110:90
+58.4 xgear.CCProtoKeys space
+63.6 xgear.CCProtoKeys
+# 見えない壁・正面・W
+65.0 xgear.CCVfxDo me:0:110:90
+65.4 xgear.CCProtoKeys w
+70.6 xgear.CCProtoKeys
+# 見えない壁・斜め・Space
+72.0 xgear.CCVfxDo me:18.4:145:90
+72.4 xgear.CCProtoKeys space
+77.6 xgear.CCProtoKeys
+# 見えない壁・斜め・W
+79.0 xgear.CCVfxDo me:18.4:145:90
+79.4 xgear.CCProtoKeys w
+84.6 xgear.CCProtoKeys
