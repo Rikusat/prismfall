@@ -207,6 +207,40 @@ static float RoleCamKFromCvar(int32 R)
 	}
 	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
 }
+// 🔴 tune7 段 A-7 対策 ①（Ric 2026-12-11）: ロールごとにカメラの注視点を上げる口 = "A:D:S:O:J"（m・空 = 0 = 前のまま）。自機が画面の下へ下がり、照準（画面の真ん中）が船体から外れる。
+//    照準 = 画面の真ん中・撃つ向き = カメラの真ん中の線が当たった点へ砲口から = この関係は変わらない（カメラの位置だけ上がる）
+static int32 GXGearCCOpFix = 0;
+static FAutoConsoleVariableRef CVarXGearCCOpFix(TEXT("xgear.CCOpFix"), GXGearCCOpFix,
+	TEXT("CC Ric 2026-12-11: オペレーターとジャマーの「照準と自機の重なり」の対策を選ぶ。0 = 既定 = 何もしない / 1 = カメラを上げる（オペレーター 0.40 m・ジャマー 0.20 m）/ 3 = 照準の近くだけ自機を透かす / 4 = 1 と 3 の両方（2 = 空き）。細かい数 = xgear.CCRoleCamUp・xgear.CCHullHole*"));
+static FString GXGearCCRoleCamUp;
+static FAutoConsoleVariableRef CVarXGearCCRoleCamUp(TEXT("xgear.CCRoleCamUp"), GXGearCCRoleCamUp,
+	TEXT("CC Ric 2026-12-11: ロールごとにカメラの注視点を上げる m = A:D:S:O:J（空 = 0 = 既定 = 前のまま・−1〜3）。例 0:0:0:0.4:0.2 = オペレーター 0.4 m・ジャマー 0.2 m"));
+static float RoleCamUpFromCvar(int32 R)
+{
+	static FString Cached = TEXT("<init>");
+	static TArray<float> Vals;
+	if (Cached != GXGearCCRoleCamUp)
+	{
+		Cached = GXGearCCRoleCamUp;
+		Vals.Reset();
+		TArray<FString> Parts;
+		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT("/"), TEXT(" ") };
+		Cached.ParseIntoArray(Parts, Delims, 4, true);
+		for (const FString& S : Parts) { Vals.Add(FCString::Atof(*S)); }
+	}
+	if (Vals.Num() == 0 && (GXGearCCOpFix == 1 || GXGearCCOpFix == 4)) { static const float Preset[5] = { 0.f, 0.f, 0.f, 0.40f, 0.20f }; return (R >= 0 && R < 5) ? Preset[R] : 0.f; }   // まとめの口 = 決めた組
+	return Vals.IsValidIndex(R) ? FMath::Clamp(Vals[R], -1.f, 3.f) : 0.f;
+}
+// 🔴 tune7 段 A-7 対策 ③: 照準の近くだけ自機を透かす（手元の自機の胴体だけ）
+static int32 GXGearCCHullHole = 0;
+static FAutoConsoleVariableRef CVarXGearCCHullHole(TEXT("xgear.CCHullHole"), GXGearCCHullHole,
+	TEXT("CC Ric 2026-12-11: 1 = 照準（画面の真ん中）の近くだけ、手元の自機の胴体を透かす（材 M_CC_HullHole = 親の材の写し + ディザ）/ 0 = 既定 = 透かさない。ほかの機体・サーバー・弾には触らない"));
+static float GXGearCCHullHoleR0 = 0.035f;
+static FAutoConsoleVariableRef CVarXGearCCHullHoleR0(TEXT("xgear.CCHullHoleR0"), GXGearCCHullHoleR0, TEXT("CC: 自機を透かす円の内側の半径（画面の高さの比・既定 0.035 = ここまではいちばん薄い）"));
+static float GXGearCCHullHoleR1 = 0.110f;
+static FAutoConsoleVariableRef CVarXGearCCHullHoleR1(TEXT("xgear.CCHullHoleR1"), GXGearCCHullHoleR1, TEXT("CC: 自機を透かす円の外側の半径（画面の高さの比・既定 0.110 = ここから外は透かさない）"));
+static float GXGearCCHullHoleMin = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCHullHoleMin(TEXT("xgear.CCHullHoleMin"), GXGearCCHullHoleMin, TEXT("CC: 円の真ん中に残す自機の濃さ（0 = 全部抜く = 既定・0.3 = 3 割残す）"));
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
 // 🔴 docs/93 P0-1（Ric 2026-11-22）: 走行跡（光の尾 2 本 + 床の筋）= 既定で出さない。帯の材の発光が繋がっていない = 明るい床の上で黒い帯 3 本に写っていた
 static int32 GXGearCCTrail = 0;
@@ -465,7 +499,9 @@ void AXGearCCPawn::ApplyCameraCfg()
 	Arm->TargetArmLength = ArmK * CK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
 	// 🔴 C-4H 段 5: 根（箱の中心）は箱を縮めた分だけ床へ下がる = 注視点を (前の半高 − 今の半高) だけ上げる = 床から見て前と同じ高さ（カメラは前のまま）
 	const float PivotLiftCm = FMath::Max(0.f, NomBoxHCm - (Move ? Move->HalfHeightCm : NomBoxHCm));
-	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm));
+	const float RoleUpM = RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1));   // 🔴 tune7 対策 ①: ロールごとの持ち上げ（口が空 = 0 = 前と同じ値）
+	AppliedCamUp = RoleUpM;
+	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm + RoleUpM * M2Cm));
 	BasePivotRel = Arm->GetRelativeLocation();   // 🔴 §5t: スコープを抜けたらここへ戻す
 	bScopePivotDirty = false;
 	if (Arm->IsUsingAbsoluteRotation())
@@ -486,9 +522,9 @@ void AXGearCCPawn::ApplyCameraCfg()
 	if (IsPlayerControlled())
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）"),
+		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）｜ ロールの持ち上げ +%.2fm（xgear.CCRoleCamUp）"),
 		       Arm->TargetArmLength / M2Cm, ArmK * CK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK, CK,
-		       (RoleCamKFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)) > 0.f) ? TEXT("xgear.CCRoleCamK") : TEXT("役割の表 RoleCamK"));
+		       (RoleCamKFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)) > 0.f) ? TEXT("xgear.CCRoleCamK") : TEXT("役割の表 RoleCamK"), RoleUpM);
 	}
 }
 
@@ -2804,7 +2840,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		ApplyRole(RoleIdx);
 		ApplyTeamLook();
 	}
-	if (CamCfgSeen != GXGearCCCamCfgSerial || !FMath::IsNearlyEqual(CamK(), AppliedCamK, 1e-4f))   // 🔴 C-4H 段 9: ロールのアームの倍率が変わっても置き直す
+	if (CamCfgSeen != GXGearCCCamCfgSerial || !FMath::IsNearlyEqual(CamK(), AppliedCamK, 1e-4f) || !FMath::IsNearlyEqual(RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)), AppliedCamUp, 1e-4f))   // 🔴 C-4H 段 9: ロールのアームの倍率が変わっても置き直す
 	{
 		ApplyCameraCfg();
 	}
@@ -2849,6 +2885,73 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-GEAR] %s 胴体の材を資産の材へ戻した"), *GetName());
 		}
 		bShipBlack = bBlack;
+	}
+	// 🔴 tune7 段 A-7 対策 ③（xgear.CCHullHole 1）: 手元の自機の胴体の材を「親の材の写し + 画面の真ん中からの距離のディザ」に替える = 照準の近くだけ自機が透ける。
+	//    資産の材（MI_XGear_<鍵>）の欄（絵・数・色）を動的な材へ写す = 見えは同じ。形が替わったら掛け直す。口を切る = 資産の材へ戻す。ほかの機体・サーバーには掛けない
+	{
+		const bool bHoleFix = (GXGearCCOpFix == 3 || GXGearCCOpFix == 4) && (RoleIdx == 3 || RoleIdx == 4);   // まとめの口 = オペレーターとジャマーだけ
+		const bool bHole = (GXGearCCHullHole != 0 || bHoleFix) && !bShipBlack && Body && Body->GetStaticMesh() && IsLocallyControlled() && IsPlayerControlled();
+		if (bHole)
+		{
+			static TWeakObjectPtr<UMaterialInterface> GHole;
+			static bool bHoleTried = false;
+			if (!GHole.IsValid() && !bHoleTried)
+			{
+				bHoleTried = true;
+				GHole = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/CC/Look/M_CC_HullHole.M_CC_HullHole"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (GHole.IsValid()) { GHole->AddToRoot(); }
+				else { UE_LOG(LogTemp, Error, TEXT("[CC-HULLHOLE] 🔴 材が無い: /Game/XGear/CC/Look/M_CC_HullHole（tools/ue/33_build_cc_hull_hole.py が作る）→ 透かさない")); }
+			}
+			UMaterialInterface* Par = GHole.Get();
+			UStaticMesh* Sm = Body->GetStaticMesh();
+			if (Par && (!bHullHoleOn || HullHoleMesh.Get() != Sm))
+			{
+				Body->EmptyOverrideMaterials();
+				int32 NSet = 0, NSkip = 0;
+				for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+				{
+					UMaterialInterface* Org = Sm->GetMaterial(i);
+					const UMaterial* BaseM = Org ? Org->GetMaterial() : nullptr;
+					if (!Org || !BaseM || BaseM->GetName() != TEXT("M_XGear_Crystal")) { ++NSkip; continue; }   // 親が違う枠は替えない（見えが変わる）
+					UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(Par, this);
+					if (!D) { ++NSkip; continue; }
+					TArray<FMaterialParameterInfo> Infos;
+					TArray<FGuid> Ids;
+					Org->GetAllTextureParameterInfo(Infos, Ids);
+					for (const FMaterialParameterInfo& In : Infos) { UTexture* Tx = nullptr; if (Org->GetTextureParameterValue(In, Tx) && Tx) { D->SetTextureParameterValueByInfo(In, Tx); } }
+					Org->GetAllScalarParameterInfo(Infos, Ids);
+					for (const FMaterialParameterInfo& In : Infos) { float V = 0.f; if (Org->GetScalarParameterValue(In, V)) { D->SetScalarParameterValueByInfo(In, V); } }
+					Org->GetAllVectorParameterInfo(Infos, Ids);
+					for (const FMaterialParameterInfo& In : Infos) { FLinearColor V = FLinearColor::Black; if (Org->GetVectorParameterValue(In, V)) { D->SetVectorParameterValueByInfo(In, V); } }
+					Body->SetMaterial(i, D);
+					++NSet;
+				}
+				bHullHoleOn = true;
+				HullHoleMesh = Sm;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HULLHOLE] %s 手元の自機の胴体に掛けた（xgear.CCHullHole %d）: 替えた枠 %d・替えなかった枠 %d（親が M_XGear_Crystal でない）・形 %s"), *GetName(), GXGearCCHullHole, NSet, NSkip, *Sm->GetName());
+			}
+			if (bHullHoleOn)
+			{
+				for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+				{
+					if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(Body->GetMaterial(i)))
+					{
+						if (D->Parent != Par) { continue; }
+						D->SetScalarParameterValue(TEXT("HoleR0"), FMath::Clamp(GXGearCCHullHoleR0, 0.f, 0.5f));
+						D->SetScalarParameterValue(TEXT("HoleR1"), FMath::Clamp(GXGearCCHullHoleR1, 0.005f, 0.8f));
+						D->SetScalarParameterValue(TEXT("HoleMin"), FMath::Clamp(GXGearCCHullHoleMin, 0.f, 1.f));
+						D->SetScalarParameterValue(TEXT("HoleK"), bDead ? 0.f : 1.f);
+					}
+				}
+			}
+		}
+		else if (bHullHoleOn)
+		{
+			if (Body) { Body->EmptyOverrideMaterials(); }
+			bHullHoleOn = false;
+			HullHoleMesh = nullptr;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HULLHOLE] %s 胴体の材を資産の材へ戻した"), *GetName());
+		}
 	}
 	// 資産の形がまだ無い（鍵は在る）→ 0.5 秒おきに探し直す。最後の 1 回だけ行を出す（見つからなければ 🔴 の行が残る）
 	if (!bGearLoaded && !GearKey.IsEmpty() && GearRetryLeft > 0)

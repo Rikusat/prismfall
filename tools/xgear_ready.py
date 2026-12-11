@@ -944,8 +944,13 @@ def main():
         if a.exec_extra:
             exec_cmds += f", {a.exec_extra}"
         # 🔴 C-2: 画面の外のランは解像度を引数で渡す（保存設定に依らない）。実ウィンドウは従来どおり 1280 x 720
+        # tune7: 画面の外のランの解像度を環境変数で替えられる（XGEAR_LOOKDEV_RES=2560x1440・無ければ 1600 × 900 = 前のまま）
+        _lres = LOOKDEV_RES
+        if os.environ.get("XGEAR_LOOKDEV_RES"):
+            _lres = tuple(int(v) for v in os.environ["XGEAR_LOOKDEV_RES"].lower().split("x"))
+            print(f"[READY] 解像度を環境変数で替えた: {_lres[0]} x {_lres[1]}")
         vis = (["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed
-               else ["-RenderOffscreen", f"-ResX={LOOKDEV_RES[0]}", f"-ResY={LOOKDEV_RES[1]}"])
+               else ["-RenderOffscreen", f"-ResX={_lres[0]}", f"-ResY={_lres[1]}"])
         # 🔴 β 橋と撮影（紹介映像の UE 撮影・docs/95）: 撮影のラン（tools/film/film_run.py が XGEAR_FILM=1 で呼ぶ）= 解像度と起動の引数を環境変数で足す。
         #    試合のラン・ゲートは環境変数を持たない = 前と同じ引数。枚の検査（XGearAuto の枚数・実寸）は撮影の道具が自分の出力で見る（ここでは見ない）
         _film = os.environ.get("XGEAR_FILM") == "1"
@@ -981,7 +986,7 @@ def main():
             fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
         # 🔴 C-2: 解像度は「引数に書いた」ではなく、撮れた枚の実寸で確かめる。違えば落とす（黙って別の解像度で測らない）
         _res = sorted({png_size(p) for p in shots})
-        if not a.windowed and _res != [LOOKDEV_RES]:
+        if not a.windowed and _res != [_lres]:
             fail_with_log("6/6", "lookdev（スクリーンショットの実寸 %s が %d x %d ではない = 解像度を固定できていない）"
                           % (_res, LOOKDEV_RES[0], LOOKDEV_RES[1]), text)
         print("[READY 6/6] 解像度 %s（スクリーンショットの実寸・%s）"
