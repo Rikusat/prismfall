@@ -3388,7 +3388,7 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 	H3Arc(Cx, Cy, Rr, Frac, FLinearColor(1.f, 1.f, 1.f, 0.80f), 1.6f * U);
 	{
 		// 🔴 tune8（監査 tune7 軽い 7）: 輪を 0.5 秒より長く描いていなかった = 別の倒れ（生きている間ずっと HUD3 が描かれず、控えを消す枝を通らなかった時）= 控えを消す。口の枝の外 = 口を途中で切り替えても消えない
-		// 🔴 tune8（監査 tune8 軽い 5）: 別の倒れの見分け = 復帰の時刻（全員に配られている値）が変わった時。前の形（輪を 0.5 秒 描かなかったら消す）は、同じ倒れの中で輪が隠れた時（Esc の画面など）にも控えを消し、残りの復帰待ちの間 印が出なかった
+		// 🔴 tune8（監査 tune8 軽い 5）: 別の倒れの見分け = 自機の復帰の時刻（NetSkill.RespawnAt = 持ち主だけに届く計器・残り秒の計算が前から読んでいる欄）が変わった時。前の形（輪を 0.5 秒 描かなかったら消す）は、同じ倒れの中で輪が隠れた時（Esc の画面など）にも控えを消し、残りの復帰待ちの間 印が出なかった
 		const float RaK = Me->NetSkill.RespawnAt;
 		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f) { LookDeadT = -1.f; LookRingDrawT = RaK; }
 	}

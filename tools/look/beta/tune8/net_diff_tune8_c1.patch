@@ -1,0 +1,117 @@
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCfg.h b/tools/ue/cpp_src/XGear/XGearCCCfg.h
+index c5ae6b20..f8d334f2 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCfg.h
++++ b/tools/ue/cpp_src/XGear/XGearCCCfg.h
+@@ -69,7 +69,7 @@ namespace XGearCCCfg
+ 	int32 HudChibi();                   // xgear.CCHudChibi（デフォルメの画を出す所のビット: 1 味方の列 / 2 自分のパネル / 4 キルログ / 8 名札）
+ 	int32 HudChibiTest();               // xgear.CCHudChibiTest（1 = 試しの画）
+ 	int32 HudChibiVer();                // xgear.CCHudChibiVer（6 = v6 の 2 層 = 既定 / 5 = v5 の 2 層 / 1 = v1 の 1 層）
+-	int32 Hud3Killer();                 // xgear.CCHud3Killer（1 = 復帰の輪の印 = 自分を倒した敵のロールの印 / 0 = 自分のロールの印）
++	int32 Hud3Killer();                 // xgear.CCHud3Killer（2 = 既定 = 倒した敵のデフォルメの機体 + 倒した敵のチームの色の枠 / 1 = tune7 = 倒した敵のひし形の印 / 0 = その前 = 自分の印）
+ 	int32 Hud3RingClear();              // xgear.CCHud3RingClear（1 = 復帰待ちの間、輪の中に写る機体の印・名札・棒を描かない）
+ 	void SetHud3Live(bool bLive);       // このフレームは HUD3 で描く（HUD がフレームの頭で置く）
+ 	bool Hud3Live();
+diff --git a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+index 1f68b451..7531441a 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+@@ -4785,7 +4785,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
+ 	case 5:   // H キー: 0.5 秒待って押す（1 フレーム）→ 次のフレームで離す → 1.2 秒待って測る
+ 		if (HatchT >= 0.5f && HatchT < 0.5f + Dt) { KeyInject(EKeys::G, true); }
+ 		else { KeyInject(EKeys::G, false); }
+-		if (HatchT >= 1.7f) { Done(TEXT("H を押した")); XGearCCExt::SetBridgeCmd(1); return; }
++		if (HatchT >= 1.7f) { Done(TEXT("落とし口の練習のキー（G・仮）を押した")); XGearCCExt::SetBridgeCmd(1); return; }
+ 		return;
+ 	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
+ 	{
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+index b43af9b7..13f57bf4 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUD.cpp
+@@ -587,6 +587,12 @@ void AXGearCCHUD::DrawHUD()
+ 							}
+ 							if (bAllA && AX1 - AX0 < W * 0.6f) { Xc = (AX0 + AX1) * 0.5f; Yt = AY0 - H * 0.006f; }
+ 						}
++						if (Me->bDead && XGearCCCfg::Hud3Live() && XGearCCCfg::Hud3RingClear() != 0)
++						{
++							// 🔴 tune8（監査 tune8 軽い 6）: 船体の上へ置き直した味方の名札も、復帰待ちの輪の中では描かない（敵の印と同じ判定）
++							const float UrA = H / 900.f, DxA = Xc - W * 0.5f, DyA = Yt - 447.f * UrA, RrA = 128.f * UrA + H * 0.060f;
++							if (DxA * DxA + DyA * DyA < RrA * RrA) { continue; }
++						}
+ 						const float NPxA = (LookNamePx() > 0.f) ? LookNamePx() : H * 0.0205f;
+ 						const FString NmA = (DistM > 45.f || Ot->NameTag.IsEmpty()) ? FString(LookRoleGlyph(Ot->RoleIdx)) : FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag);
+ 						const FLinearColor TcA = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUD.h b/tools/ue/cpp_src/XGear/XGearCCHUD.h
+index 827bff37..a9a012ef 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUD.h
++++ b/tools/ue/cpp_src/XGear/XGearCCHUD.h
+@@ -97,7 +97,7 @@ private:
+ 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
+ 	float LookSkillX0 = -1.f, LookSkillGap = 0.f;
+ 	float LookPanelRightPx = 0.f;   // 記録: 自分のパネルの板の右の線の位置（画素）
+-	float LookDeadT = -1.f, LookKillerDt = 99.f, LookRingDrawT = -99.f;   // LookRingDrawT = 復帰の輪を最後に描いた世界の秒（tune8・監査 tune7 軽い 7）
++	float LookDeadT = -1.f, LookKillerDt = 99.f, LookRingDrawT = -99.f;   // LookRingDrawT = 控えを取った倒れの復帰の時刻（これが変わったら別の倒れ = 控えを消す・tune8・監査 tune7 軽い 7 → tune8 軽い 5）
+ 	int32 LookKillerTeam = -1, LookKillerRole = -1;
+ 	FString LookKillerName;
+ 	void LookWorldMark(bool bBegin);    // §5v-2: 世界に付く印を描く区間の頭と終わり（UI の面積の計器が定位置と分ける）
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+index 77340dc7..2db8ad26 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+@@ -3163,7 +3163,7 @@ void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 	if (Rt - LookH3LogT >= 10.f)
+ 	{
+ 		LookH3LogT = Rt;
+-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 v1 %d・版 %d・v5 の役 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム（うちデフォルメの機体 %d）"),
++		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD3] HUD の全刷新で描いた（xgear.CCHud3 %d・暗い板 %.2f・書体の組 %d・暗闇の中の明るさ × %.2f〔暗闇の重み %.2f〕）: 画面 %.0f × %.0f・単位 U %.3f・自チーム = %s（得点の板 = %s）・復帰待ち %d ｜ tune7: 枠 = %s（口 %d）・砂時計 %d・照準 × %.3f・パネル %d（右の線 %.0f px）・当てはめ %d・デフォルメ（口 %d・試し %d・画 v1 %d・版 %d・その版の役 %d）この 10 秒に描いた数 列 %d / パネル %d / キルログ %d / 名札 %d・倒した敵の印（口 %d）%d フレーム（うちデフォルメの機体 %d）"),
+ 		       XGearCCCfg::Hud3(), XGearCCCfg::Hud3Back(), UXGearCCHudWidget::FontSet(), XGearCCCfg::HudDarkDim(), XGearCCDark::Shown(), W, H, U,
+ 		       bMineBlue ? TEXT("青") : TEXT("赤"), bMineBlue ? TEXT("そのまま") : TEXT("鏡の絵"), Me->bDead ? 1 : 0,
+ 		       GH3Red ? TEXT("赤の版") : TEXT("青の版"), XGearCCCfg::Hud3TeamFrame(), XGearCCCfg::Hud3Hourglass(), XGearCCCfg::HudXhair5(), XGearCCCfg::Hud3Panel(), LookPanelRightPx, XGearCCCfg::Hud3Fit(),
+@@ -3388,9 +3388,9 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
+ 	H3Arc(Cx, Cy, Rr, Frac, FLinearColor(1.f, 1.f, 1.f, 0.80f), 1.6f * U);
+ 	{
+ 		// 🔴 tune8（監査 tune7 軽い 7）: 輪を 0.5 秒より長く描いていなかった = 別の倒れ（生きている間ずっと HUD3 が描かれず、控えを消す枝を通らなかった時）= 控えを消す。口の枝の外 = 口を途中で切り替えても消えない
+-		const float RtK = GetWorld()->GetTimeSeconds();
+-		if (RtK - LookRingDrawT > 0.5f) { LookDeadT = -1.f; }
+-		LookRingDrawT = RtK;
++		// 🔴 tune8（監査 tune8 軽い 5）: 別の倒れの見分け = 復帰の時刻（全員に配られている値）が変わった時。前の形（輪を 0.5 秒 描かなかったら消す）は、同じ倒れの中で輪が隠れた時（Esc の画面など）にも控えを消し、残りの復帰待ちの間 印が出なかった
++		const float RaK = Me->NetSkill.RespawnAt;
++		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f) { LookDeadT = -1.f; LookRingDrawT = RaK; }
+ 	}
+ 	if (XGearCCCfg::Hud3Killer() != 0)
+ 	{
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+index 3b6dc9a2..a74312c1 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+@@ -1711,7 +1711,7 @@ float AXGearCCPawn::BodyRelYawDeg() const
+ //   xgear.CCProto 1 = 入（既定 0 = 今の操作）。人が乗る手元の自機だけ（網の役 Local）。数の口は −1 = 組の値。組 = xgear.CCProtoSet 0 おとなしい / 1 既定 / 2 強い
+ static int32 GXGearCCProto = 0;
+ static FAutoConsoleVariableRef CVarXGearCCProto(TEXT("xgear.CCProto"), GXGearCCProto,
+-	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・繋いできた人が居る時は効かない・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
++	TEXT("CC Ric 2026-12-11 操作の試作: 1 = 入（無操作 = 牛歩・W = 加速・Ctrl = ブレーキ〔B は読まない〕・Space = 押している間ずっとブースト〔残量なし・滑る・壁で跳ね返る〕・Shift = 前と同じ）/ 0 = 既定 = 今の操作。人が乗る手元の自機だけ・スタンドアロンの世界で 1 人の時だけ効く（親・サーバー・クライアントの世界では効かない）・出荷の版では入れられない"), ECVF_Cheat);   // 🔴 監査 tune7 破 1: チートの口
+ static int32 GXGearCCProtoSet = 3;   // 🔴 tune8: 既定 = 組 3（tune8 の形）。1 = tune7 の既定
+ static FAutoConsoleVariableRef CVarXGearCCProtoSet(TEXT("xgear.CCProtoSet"), GXGearCCProtoSet, TEXT("CC 操作の試作の組: 3 = 既定 = tune8（強い組の浮きと滑り + 今の操作の速さと加速 + ブーストの押す力が速さに応じて強くなる）/ 4 = tune8 おとなしい / 5 = tune8 強い / 0・1・2 = tune7 のおとなしい・既定・強い（1 行で tune7 の既定へ = 1）。数の口（−1 でない物）が勝つ"));
+ static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoAccK = -1.f, GXGearCCProtoThrust = -1.f, GXGearCCProtoBoostK = -1.f, GXGearCCProtoSlide = -1.f;
+@@ -1760,11 +1760,19 @@ namespace
+ 	{
+ 		if (GXGearCCProto == 0 || !P || !P->Move) { return false; }
+ 		// 🔴 tune8（監査 tune7 軽い 6）: スタンドアロンの世界でだけ掛ける = 人が途中で入れる世界（親・サーバー・クライアント）では最初から掛けない（入ったフレームの境目・その時に生きている分身の食い違いが無くなる）
+-		if (const UWorld* Ws = P->GetWorld()) { if (Ws->GetNetMode() != NM_Standalone) { return false; } }
++		if (const UWorld* Ws = P->GetWorld())
++		{
++			if (Ws->GetNetMode() != NM_Standalone)
++			{
++				static bool bWarnedNet = false;
++				if (!bWarnedNet) { bWarnedNet = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 スタンドアロンの世界でない（網の形 %d = 親・サーバー・クライアント）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンの世界で 1 人の時だけ"), int32(Ws->GetNetMode())); }
++				return false;
++			}
++		}
+ 		if (P->Move->NetMode != UXGearCCMovement::ECCNetMode::Local)
+ 		{
+ 			static bool bWarned = false;
+-			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンか親の自機だけ")); }
++			if (!bWarned) { bWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-PROTO] 🔴 網の役が Local でない（クライアント・サーバーの遠くの機体）= 操作の試作は効かない（今の操作のまま）。試作はスタンドアロンの世界で 1 人の時だけ")); }
+ 			return false;
+ 		}
+ 		// 🔴 監査 tune7 破 1・破 2（N-14・N-10）: 繋いできた人（手元でない PlayerController）が 1 人でも居る世界では掛けない = 親だけ別の式で動かない・分身と本体の動きの差を人に配らない

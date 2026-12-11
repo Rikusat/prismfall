@@ -676,7 +676,7 @@ def v_cck_hatch(lines):
     bad = [r for r in rows if not r.startswith('✅')]
     miss = [c for c in HATCH_CODES if not any('（%s）' % c in r for r in rows)]
     ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and x.group(4) == '0' and not bad and not miss
-    return ok, '%s / %s 試し（落とし口 4 × 9 通り〔3・4・5 m/s・車線から全開・中線から斜め・ブースト・横から・外向き・実キー〕+ H キー + 落ちてはいけない 4 × 2 橋）・未測定 %s%s%s' % (
+    return ok, '%s / %s 試し（落とし口 4 × 9 通り〔3・4・5 m/s・車線から全開・中線から斜め・ブースト・横から・外向き・実キー〕+ 落とし口の練習のキー（G・仮）+ 落ちてはいけない 4 × 2 橋）・未測定 %s%s%s' % (
         x.group(2), x.group(3), x.group(4), '' if not miss else ' ｜ 🔴 証人の行が無い: ' + ' / '.join(miss),
         '' if not bad else ' ｜ 🔴 ' + ' / '.join(r[:60] for r in bad[:4]))
 
