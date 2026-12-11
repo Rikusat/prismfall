@@ -1691,6 +1691,9 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 #endif
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
+#if !UE_BUILD_SHIPPING
+	else if (What == TEXT("killme")) { if (Rules && Foe && Me && !Me->bDead) { Rules->ApplyDamage(Me, 99999.f, Foe, TEXT("リグ")); } }   // tune8: 自機を相手の機体が倒した事にする（復帰の輪の印を決まった場面で撮る）
+#endif
 	#if !UE_BUILD_SHIPPING
 	else if (What == TEXT("popdecoy"))
 	{
