@@ -185,7 +185,7 @@
 - 🔴 この shell の grep は 4 バイトの字（🔴 など）に当たらない = 行を数える・探す字に絵文字を入れない（数は Python で）。
 
 🔴 2026-12-12 昼（tune8 の続き = 操作の試作の 3 回目・報告 `tools/look/beta/tune8/REPORT_tune8.md` §R3）:
-- 同じ種の基準は替わっていない（z3_det_*）。最後のビルド t8_r4 = 8 本（t8s_*）とも同じ。
+- 同じ種の基準は替わっていない（z3_det_*）。最後のビルド t8_r6 = 8 本（t8u_*）とも同じ（一つ前の t8_r4 = t8s_* も同じ）。
 - 🔴 **運動の刻みの「敵の拠点の区画の円」の所（相手の拠点には入れない）を触った時** = 同じ種の 8 本は、bot がそこを 1 回も踏まない（10 秒ごとの記録の横の `[CC-ZONE-WIT]` = 8 本とも 0）= 8 本の一致はその行を覆わない。証人のラン = 決まった入力の機体を敵の拠点の 10 m 手前から突っ込ませる（サーバーだけ・bot なし・試合あり）:
   `MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 75 --server-only --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCMatchSec 300, xgear.CCEndgameSec 200, xgear.CCBots 0, xgear.CCScript 1, xgear.CCScriptAt 0:-160:270" --out C:/xgear_tools/<札>`
   → `[CC-SCRIPT-ZONE]` の行で「押し戻された刻み」> 0（2026-12-12 = 216）→ 変える前のビルド（その行だけ外す）と `py -3 -X utf8 tools/net/xgear_script_same.py <前>/server.log <後>/server.log` = 13 / 13 行 同じ。🔴 bot が居ると実時間で干渉して同じビルドでも数が違う（bot 0 で回す）・bot の束（xgear_bot_batch）では台本が bot の入力に負けて区画へ行かない・試合なし（`xgear.CCMatch` なし）では区画が効かない。
@@ -193,3 +193,7 @@
 - **Space を押し続けた時の速さの流れ** = `series6.txt` 214 秒（3 つの組 × 2 つの周期 × 25 秒・平らな直線の上の踏み車 `xgear.CCProtoWrap -178 -104`・記録の行の間隔 `xgear.CCProtoLogSec 0.1`）→ `t8_series.py`（上限に着く秒・着いた後の下〜上・周期の加速の時刻）・グラフ `t8_r3_graph.py`。
 - 🔴 **UE のジョブ中の最小の空き** = `py -3 -X utf8 tools/look/beta/tune8/scripts/job_mem.py <見張りのフォルダ> <始めの時刻>`。UE を 2 つ起こすゲート（形 A・チームの撃破）は空き 489〜660 MB・コミット 28.4 / 32.7 GB まで行く（UE が 1 つのジョブは 1.4 GB より上）= この 2 つは、ほかに大きいプロセス（Ric の確認部屋）が居る時に回さない。
 - 🔴 Bash の呼び出しの待ち時間は最大 600 秒 = ゲートを 3 つ続けて 1 つの呼び出しに入れると裏へ回される（ジョブは走り続ける = 終わりの印を待ち直す）。
+- 🔴 **区画の所の証人はビットで比べる**（2026-12-12・監査の続き 2）: `[CC-SCRIPT]` の行の桁（0.001 cm）では 1e-7 の桁の違いが写らない = 同じ証人のランの `[CC-SCRIPT-ZBITS]`（押し戻されたフレームごとの速度と位置の倍精度のビット）を `py -3 -X utf8 tools/look/beta/tune8/scripts/t8_zbits.py <外したビルド>/server.log <入れたビルド>/server.log`（両方に在る刻みが 20 個より少なければ証拠にしない・陰性対照つき・2026-12-12 = 共通 74 個で違い 0）。外したビルドは、UE の側のソースにその行が 0 個なのを grep で見てからビルドする。🔴 形 A のゲートのランに `xgear.CCScriptAt` を混ぜない（サーバーとクライアントが別の機体を置く恐れ）。
+- 🔴 **跳ね返りの表は、場面の中の当たりを全部数える**: 最初の当たりだけ数えると「止まった 0 件」に見える（2 回目以降の 33 件のうち 4 件が止まっていた）。`t8_hits.py` の終わりの 2 行 = 2 回目以降の「面へ 4 m/s より速いのに跳ね返らなかった」「後の速さが 1 m/s 未満」の数。
+- Ric の入り方（メニュー → 試合）で試作の口が掛かる証人 = `XGEAR_GATE_EXTRA="xgear.CCProto 1, xgear.CCProtoLog 2" bash tools/look/beta/tune5/scripts/gate1.sh flow <札>` → flow.log の `[CC-PROTO] 入（` の行の組の番号・無操作（W 0 S 0 Space 0）の速さ 2.00 の行の数・歯止めの行 0。
+
