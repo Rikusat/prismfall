@@ -1,0 +1,10 @@
+# tune8 4 回目: 跳ね返りの表の穴埋め = 壁（自陣の裏の柵 y = −220.7）へ正面から。walls.txt の置き場（y = −150・70 m）だと、ディフェンダー（最高速 16.2 m/s）は 5.2 秒で届かない = 柵から 35 m の所から
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+0.7 xgear.CCWallLog 1
+2.0 xgear.CCVfxDo me:0:-185:270
+2.4 xgear.CCProtoKeys space
+7.6 xgear.CCProtoKeys
+9.0 xgear.CCVfxDo me:0:-185:270
+9.4 xgear.CCProtoKeys w
+14.6 xgear.CCProtoKeys
