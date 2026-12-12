@@ -1,0 +1,16 @@
+# tune8 4 回目: 見えの出し方 2（加速している間だけ画角を広げる）の確かめ = その瞬間のカメラの画角を UE の標準の命令 getall で読む（旗でなく、描くのに使われる値）。基底 88°・全開 +8°（0.25 秒で開き 0.6 秒で戻る）
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+1.0 xgear.CCVfxDo me:0:-180:90
+1.1 xgear.CCProtoWrap -178 -104
+2.0 xgear.CCProtoBoostFx 2
+3.5 getall CameraComponent FieldOfView
+4.0 xgear.CCProtoKeys space
+4.9 getall CameraComponent FieldOfView
+9.0 getall CameraComponent FieldOfView
+9.5 xgear.CCProtoBoostFx 1
+11.0 getall CameraComponent FieldOfView
+11.5 xgear.CCProtoBoostFx 2
+13.0 getall CameraComponent FieldOfView
+13.5 xgear.CCProtoKeys
+15.0 getall CameraComponent FieldOfView
