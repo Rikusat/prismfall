@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # tune8 3 回目: 区画の所の 1 行の証人をビットで比べる。
-#   使い方: py -3 -X utf8 t8_zbits.py <外したビルドの server.log> <入れたビルドの server.log>
+#   使い方: py -3 -X utf8 t8_zbits.py <外したビルドの server.log> <入れたビルドの server.log> [--allow-nostamp]（札の無い t8_4b より前のログと比べる時だけ）
 #   読む行 = [CC-SCRIPT-ZBITS] step=<刻み> hits=<押し戻された数> bits=<速度 X・Y と位置 X・Y の倍精度のビット>
 #   フレームの切れ目はランごとに違う = 行が出る刻みはランごとに違う。両方に在る刻みどうしで、hits とビットが同じかを見る。
 #   陰性対照 = 入れた側の写しの 1 行の、速度 X の一番下のビットを 1 つ変える → 名指しできるか。
@@ -37,10 +37,12 @@ def cmp(a, b):
 
 
 def main():
+    allow_nostamp = "--allow-nostamp" in sys.argv[3:]   # 🔴 監査 r4b の続き 軽い ①: 札の無い前のログと比べる時だけ明示で許す
     sa, sb = stamp(sys.argv[1]), stamp(sys.argv[2])
     same_bin = sa is not None and sa == sb
+    no_stamp = (sa is None or sb is None) and not allow_nostamp
     print("[ZBITS] 版の札（運動のファイルをコンパイルした日時）: 前 = %s ｜ 後 = %s ｜ %s" % (sa or "札なし（前のビルドのログ）", sb or "札なし（前のビルドのログ）",
-          "NG 同じ札 = 同じバイナリを 2 回走らせた恐れ（比べにならない）" if same_bin else ("OK 違う札" if (sa and sb) else "片方か両方に札なし = 目で突き合わせる")))
+          "NG 同じ札 = 同じバイナリを 2 回走らせた恐れ（比べにならない）" if same_bin else ("OK 違う札" if (sa and sb) else ("札なしを許した（--allow-nostamp）= 目で突き合わせる" if allow_nostamp else "NG 片方か両方に札なし = 証人の行が来ていない恐れ（前のログと比べる時だけ --allow-nostamp）"))))
     a, b = read(sys.argv[1]), read(sys.argv[2])
     common, bad = cmp(a, b)
     print("[ZBITS] 行: 外した側 %d・入れた側 %d ｜ 両方に在る刻み %d（刻み %s〜%s）" % (len(a), len(b), len(common), common[0] if common else "-", common[-1] if common else "-"))
@@ -62,7 +64,7 @@ def main():
         _, bad2 = cmp(a, c)
         print("[ZBITS] 陰性対照（刻み %d の速度 X の一番下のビットを 1 つ変えた写し）: %s" % (k, "OK 名指しした（違う %d 個）" % len(bad2) if bad2 == [k] else "NG 名指しできない"))
         ok = ok and bad2 == [k]
-    return 0 if (ok and not same_bin) else 1
+    return 0 if (ok and not same_bin and not no_stamp) else 1
 
 
 if __name__ == "__main__":

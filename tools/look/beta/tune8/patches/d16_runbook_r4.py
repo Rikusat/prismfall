@@ -20,7 +20,8 @@ rows = [
 lines[i104[0] + 1:i104[0] + 1] = rows
 for (key, add) in (("| BP99 |", " 🔴 4 回目: 既定はロールごとの組 9〜11 に替わった（BP105）。この行は 3 回目の組 7 の時の物 = 戻す `xgear.CCProtoSet 7` |"),
                    ("| BP89 |", " 🔴 2026-12-12 15:07（Ric）: 上げ幅は既定に焼いた = `xgear.CCCamUpSet`・`xgear.CCRoleCamUp`・`xgear.CCCamUpAll` は外した。切り替えは H だけ |"),
-                   ("| BP90 |", " 🔴 2026-12-12 15:07: 上げ幅を変える口は外した（焼いた）= H だけ |")):
+                   ("| BP90 |", " 🔴 2026-12-12 15:07: 上げ幅を変える口は外した（焼いた）= H だけ |"),
+                   ("| BP78 |", " 🔴 2026-12-12 15:07（Ric）: 上げ幅の口（`xgear.CCOpFix 1`・`4` の上げ・`xgear.CCRoleCamUp`・`xgear.CCCamUpSet`）は外した = 全ロールの上げ幅は焼いた値・切り替えは H だけ（`xgear.CCOpFix 3` = 照準の近くだけ自機を透かす は残る）|")):
     hit = [i for i, l in enumerate(lines) if l.startswith(key)]
     assert len(hit) == 1, (key, hit)
     l = lines[hit[0]].rstrip()
