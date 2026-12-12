@@ -207,49 +207,22 @@ static float RoleCamKFromCvar(int32 R)
 	}
 	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
 }
-// 🔴 tune7 段 A-7 対策 ①（Ric 2026-12-11）: ロールごとにカメラの注視点を上げる口 = "A:D:S:O:J"（m・空 = 0 = 前のまま）。自機が画面の下へ下がり、照準（画面の真ん中）が船体から外れる。
+// 🔴 tune7 段 A-7 対策 ①（Ric 2026-12-11）: ロールごとにカメラの注視点を上げる（tune8 2026-12-12 に全ロールの既定へ焼いた = 下の RoleCamUpM）。自機が画面の下へ下がり、照準（画面の真ん中）が船体から外れる。
 //    照準 = 画面の真ん中・撃つ向き = カメラの真ん中の線が当たった点へ砲口から = この関係は変わらない（カメラの位置だけ上がる）
 static int32 GXGearCCOpFix = 0;
 static FAutoConsoleVariableRef CVarXGearCCOpFix(TEXT("xgear.CCOpFix"), GXGearCCOpFix,
-	TEXT("CC Ric 2026-12-11: オペレーターとジャマーの「照準と自機の重なり」の対策を選ぶ。0 = 既定 = 何もしない / 1 = カメラを上げる（オペレーター 0.40 m・ジャマー 0.20 m）/ 3 = 照準の近くだけ自機を透かす / 4 = 1 と 3 の両方（2 = 空き）。細かい数 = xgear.CCRoleCamUp・xgear.CCHullHole*"));
-static FString GXGearCCRoleCamUp;
-static FAutoConsoleVariableRef CVarXGearCCRoleCamUp(TEXT("xgear.CCRoleCamUp"), GXGearCCRoleCamUp,
-	TEXT("CC Ric 2026-12-11: ロールごとにカメラの注視点を上げる m = A:D:S:O:J（空 = 0 = 既定 = 前のまま・−1〜3）。例 0:0:0:0.4:0.2 = オペレーター 0.4 m・ジャマー 0.2 m"));
-// 🔴 tune8 段 A-3（Ric 2026-12-12 00:34）: カメラを上げた視点を全ロールの既定に。H キーで前の視点と入れ替える
-static int32 GXGearCCCamUpSet = 1;
-static FAutoConsoleVariableRef CVarXGearCCCamUpSet(TEXT("xgear.CCCamUpSet"), GXGearCCCamUpSet,
-	TEXT("CC Ric 2026-12-12: カメラを上げる組。1 = 既定 = 全ロール（A:D:S:O:J = 決めた組）/ 2 = オペレーター 0.40 m とジャマー 0.20 m だけ（tune7 の xgear.CCOpFix 1）/ 0 = 上げない（tune7 の既定）。細かい数 = xgear.CCRoleCamUp"));
+	TEXT("CC Ric 2026-12-11: オペレーターとジャマーの「照準と自機の重なり」の対策。3 = 照準の近くだけ自機を透かす / 4 = 3 と同じ / 0・1 = 透かさない（既定 0）。🔴 tune8 2026-12-12: カメラの上げ幅は全ロールの既定に焼いた（A 0.15・D 0.35・S 0.30・O 0.40・J 0.20 m・H で前の視点）= 1（オペレーターとジャマーだけ上げる）は効かない。細かい数 = xgear.CCHullHole*"));
+// 🔴 tune8（Ric 2026-12-12 15:07「カメラの上げ幅 A 0.15・D 0.35・S 0.30・O 0.40・J 0.20 m を既定に焼く。H の切り替えだけ残す」）
+//    = 上げ幅はコードの値（組を選ぶ口 xgear.CCCamUpSet・ロールごとの口 xgear.CCRoleCamUp・測る口 xgear.CCCamUpAll は外した）。残すのは H = xgear.CCCamViewLow だけ
+//    値の出どころ: O・J = Ric が tune7 で見た値・A・D・S = 枚で測って、照準の下の端から船体の上端までの空きをジャマーの +58 画素（900p）にそろえた値（tools/look/beta/tune8/scripts/t8_cam_gap.py）
 static int32 GXGearCCCamViewLow = 0;
 static FAutoConsoleVariableRef CVarXGearCCCamViewLow(TEXT("xgear.CCCamViewLow"), GXGearCCCamViewLow,
 	TEXT("CC Ric 2026-12-12: 1 = 前の視点（カメラを上げない）/ 0 = 既定 = 上げた視点。試合中と確認部屋の H キーが入れ替える"));
-static float GXGearCCCamUpAll = -1.f;
-static FAutoConsoleVariableRef CVarXGearCCCamUpAll(TEXT("xgear.CCCamUpAll"), GXGearCCCamUpAll,
-	TEXT("CC tune8 測る口: ≥ 0 = 全ロールのカメラの注視点をこの m だけ上げる（組と xgear.CCRoleCamUp より先）/ −1 = 既定 = 使わない"));
-static float RoleCamUpFromCvar(int32 R)
+static float RoleCamUpM(int32 R)
 {
-	static FString Cached = TEXT("<init>");
-	static TArray<float> Vals;
-	if (Cached != GXGearCCRoleCamUp)
-	{
-		Cached = GXGearCCRoleCamUp;
-		Vals.Reset();
-		TArray<FString> Parts;
-		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT("/"), TEXT(" ") };
-		Cached.ParseIntoArray(Parts, Delims, 4, true);
-		for (const FString& S : Parts) { Vals.Add(FCString::Atof(*S)); }
-	}
-	if (GXGearCCCamViewLow != 0) { return 0.f; }                                                   // 🔴 tune8: H キー = 前の視点（上げない）
-	if (GXGearCCCamUpAll >= 0.f) { return FMath::Clamp(GXGearCCCamUpAll, 0.f, 3.f); }               // 測る口
-	if (Vals.Num() == 0)
-	{
-		static const float PresetAll[5] = { 0.15f, 0.35f, 0.30f, 0.40f, 0.20f };   // 🔴 tune8: 全ロール（O・J = Ric が tune7 で見た値・A・D・S = 枚で測って、照準の下の端から船体の上端までの空きをジャマーの +58 画素〔900p〕にそろえた値 = t8_cam_gap.py）
-		static const float PresetOJ[5] = { 0.f, 0.f, 0.f, 0.40f, 0.20f };          // tune7 の xgear.CCOpFix 1
-		if (R < 0 || R >= 5) { return 0.f; }
-		if (GXGearCCCamUpSet == 1) { return PresetAll[R]; }
-		if (GXGearCCCamUpSet == 2 || GXGearCCOpFix == 1 || GXGearCCOpFix == 4) { return PresetOJ[R]; }
-		return 0.f;
-	}
-	return Vals.IsValidIndex(R) ? FMath::Clamp(Vals[R], -1.f, 3.f) : 0.f;
+	static const float Baked[5] = { 0.15f, 0.35f, 0.30f, 0.40f, 0.20f };   // アサルト・ディフェンダー・サポート・オペレーター・ジャマー（m）
+	if (GXGearCCCamViewLow != 0) { return 0.f; }                         // H = 前の視点（上げない）
+	return (R >= 0 && R < 5) ? Baked[R] : 0.f;
 }
 // 🔴 tune7 段 A-7 対策 ③: 照準の近くだけ自機を透かす（手元の自機の胴体だけ）
 static int32 GXGearCCHullHole = 0;
@@ -519,7 +492,7 @@ void AXGearCCPawn::ApplyCameraCfg()
 	Arm->TargetArmLength = ArmK * CK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
 	// 🔴 C-4H 段 5: 根（箱の中心）は箱を縮めた分だけ床へ下がる = 注視点を (前の半高 − 今の半高) だけ上げる = 床から見て前と同じ高さ（カメラは前のまま）
 	const float PivotLiftCm = FMath::Max(0.f, NomBoxHCm - (Move ? Move->HalfHeightCm : NomBoxHCm));
-	const float RoleUpM = RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1));   // 🔴 tune7 対策 ①: ロールごとの持ち上げ（口が空 = 0 = 前と同じ値）
+	const float RoleUpM = RoleCamUpM(FMath::Clamp(RoleIdx, 0, RoleCount() - 1));   // 🔴 tune7 対策 ① → tune8 で既定に焼いた: ロールごとの持ち上げ（H = 0）
 	AppliedCamUp = RoleUpM;
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm + RoleUpM * M2Cm));
 	BasePivotRel = Arm->GetRelativeLocation();   // 🔴 §5t: スコープを抜けたらここへ戻す
@@ -1923,7 +1896,7 @@ void AXGearCCPawn::TickProto(float Dt)
 		const UXGearCCMovement::FProtoCfg& C = Move->Proto;
 		if (bOn)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力にだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
 			       GXGearCCProto, CCProtoSetFor(RoleIdx), GCCProtoSets[CCProtoSetFor(RoleIdx)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
 		}
@@ -2024,7 +1997,7 @@ void AXGearCCPawn::PollInput(float Dt)
 		{
 			GXGearCCCamViewLow = (GXGearCCCamViewLow != 0) ? 0 : 1;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-KEY] H → 視点 = %s（xgear.CCCamViewLow %d・この役の上げ幅 %.2f m）"), GXGearCCCamViewLow != 0 ? TEXT("前（カメラを上げない）") : TEXT("上げた視点（既定）"),
-			       GXGearCCCamViewLow, RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)));
+			       GXGearCCCamViewLow, RoleCamUpM(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)));
 		}
 		bViewKeyPrev = bViewKey;
 	}
@@ -2768,6 +2741,7 @@ void AXGearCCPawn::TickNet(float Dt)
 				{
 					PlaceAt(FVector2D(FCString::Atof(*Fa[0]), FCString::Atof(*Fa[1])), FCString::Atof(*Fa[2]));
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] %s を台本の始めに (%s, %s) 向き %s° へ置いた"), *GetName(), *Fa[0], *Fa[1], *Fa[2]);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] 🔴 クライアントの側の置き直し = 手元の予測の機体だけ（サーバーは同じ機体を置き直すとは限らない = 照合で戻る）= 形 A の置き場の証人には使わない（監査 r3 軽い 5・r4 軽い 6）"));
 				}
 			}
 #endif
@@ -3179,7 +3153,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		ApplyRole(RoleIdx);
 		ApplyTeamLook();
 	}
-	if (CamCfgSeen != GXGearCCCamCfgSerial || !FMath::IsNearlyEqual(CamK(), AppliedCamK, 1e-4f) || !FMath::IsNearlyEqual(RoleCamUpFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)), AppliedCamUp, 1e-4f))   // 🔴 C-4H 段 9: ロールのアームの倍率が変わっても置き直す
+	if (CamCfgSeen != GXGearCCCamCfgSerial || !FMath::IsNearlyEqual(CamK(), AppliedCamK, 1e-4f) || !FMath::IsNearlyEqual(RoleCamUpM(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)), AppliedCamUp, 1e-4f))   // 🔴 C-4H 段 9: ロールのアームの倍率が変わっても置き直す
 	{
 		ApplyCameraCfg();
 	}

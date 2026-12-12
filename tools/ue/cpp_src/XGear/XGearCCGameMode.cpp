@@ -70,6 +70,9 @@
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"   // 🔴 2026-11-24: CC のマップの読み直し（ReloadCC）
 
+#if !UE_BUILD_SHIPPING
+FString XGearCCMoveStamp();   // 🔴 tune8 4 回目: 証人の版の札（XGearCCMovement.cpp の末尾）
+#endif
 static float GXGearCCEndHoldSec = 2.2f;
 static FAutoConsoleVariableRef CVarXGearCCEndHoldSec(TEXT("xgear.CCEndHoldSec"), GXGearCCEndHoldSec, TEXT("CC 決着の見せ場の間（秒・既定 2.2）= 試合が終わってからリザルトへ移るまで。xgear.CCFxSet ≥ 3 の間だけ効く・0 = すぐ（前のまま）"));
 
@@ -1275,6 +1278,9 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		else if (SP && SP->Move && SP->Move->SimSteps >= 600)
 		{
 			LastScript = XGearCCSimStat::ScriptMode();
+#if !UE_BUILD_SHIPPING
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-BUILD] 運動のファイル（XGearCCMovement.cpp）をコンパイルした日時 = %s（証人の版の札・監査 r3 軽い 3・r4 軽い 6）"), *XGearCCMoveStamp());
+#endif
 #if !UE_BUILD_SHIPPING
 			{
 				// 🔴 tune8 3 回目の証人のリグ: 台本を決めた点から始める（xgear.CCScriptAt "x:y:向き"・空 = 前のまま）

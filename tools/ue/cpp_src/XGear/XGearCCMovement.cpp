@@ -1509,6 +1509,7 @@ FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
 {
 	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript && FixedDt > 0.f;   // 🔴 tune8 3 回目: 固定の刻みの時だけ（刻みの番号で跳ね返りの門を見るため = 監査 軽い 1）
 	if (!bOk) { bProtoBoost = false; ProtoPulseClk = 0.f; bProtoPulse = false; bProtoRampDone = false; }
+	if (bOk && ProtoStepMark != SimSteps - 1) { bProtoRampDone = false; }   // 🔴 tune8 4 回目（監査 r4 軽い 4 (i)）: 前の刻みを試作の式で踏んでいない（口を入れ直した・宙から着地した・刻みの番号が戻った）= 着いた印を外す
 	ProtoStepMark = bOk ? SimSteps : -1;   // 🔴 tune8 3 回目: 跳ね返りの門 = 「この刻みを試作の式で踏んだ」の印（刻みの番号）。宙の刻みはここを通らない = 番号が古いまま = 跳ね返りの側で弾く
 	return bOk;
 }
@@ -1571,7 +1572,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	}
 	const bool bFxWas = bBoosting;
 	bProtoBoost = bBoostNow;
-	const bool bAccelNow = (P.BoostMode == 2 && P.bPulseOn) ? bProtoPulse : !bProtoRampDone;   // 🔴 tune8 4 回目: 見えの出し方 2 = 加速している間だけ（周期あり = 周期の加速の間 / 周期なし = 上限に着くまで / 形 0・1 = Space の間 = 1 と同じ）
+	const bool bAccelNow = (P.BoostMode != 2) ? true : (P.bPulseOn ? bProtoPulse : !bProtoRampDone);   // 🔴 tune8 4 回目: 見えの出し方 2 = 加速している間だけ（周期あり = 周期の加速の間 / 周期なし = 上限に着くまで / 形 0・1 = Space の間 = 1 と同じ）
 	bBoosting = bBoostNow && P.bBoostFx && (P.BoostFxMode != 2 || bAccelNow);
 	if (bBoosting && !bFxWas) { ++BoostStarts; }
 	if (bBoosting) { BoostUsedSec += Dt; }
@@ -1662,8 +1663,8 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
 	if ((P.Assist & 2) != 0 && FMath::Abs(VR) > P.SlideCapK * VCap) { G = 4.f * FMath::Max(0.f, P.SlideGrip) + Drag; }   // 補助 2: 滑りすぎの抑え
 	VR *= FMath::Exp(-G * Dt);
 	const float SpEnd = FMath::Sqrt(VF * VF + VR * VR);
-	if (SpEnd >= VCap - 0.05f) { bProtoRampDone = true; }              // 🔴 tune8 4 回目: 上限に着いた（見えの出し方 2 の印）
-	else if (SpEnd < 0.9f * VCap) { bProtoRampDone = false; }          // 上限の 90% を切った = また加速している（壁の後など）
+	if (SpEnd >= Lim - 0.05f) { bProtoRampDone = true; }              // 🔴 tune8 4 回目: その時の行き着く速さ（周期の加速の間 = 上限・ほか = 巡航）に着いた（見えの出し方 2 の印・監査 r4 軽い 4 (ii)）
+	else if (SpEnd < 0.9f * Lim) { bProtoRampDone = false; }          // 上限の 90% を切った = また加速している（壁の後など）
 	ProtoLastPushMps2 = Push;
 	ProtoCapMps = VCap;
 }
@@ -2338,3 +2339,9 @@ void UXGearCCMovement::StepOnce(float Dt)
 	}
 	Velocity.Z = 0.f;
 }
+
+#if !UE_BUILD_SHIPPING
+// 🔴 tune8 4 回目（監査 r3 軽い 3・r4 軽い 6）: 証人のランの版の札 = このファイルをコンパイルした日時（運動の式〔StepOnce・区画の所〕を変えると必ずコンパイルし直す = 札が替わる）。
+//    台本の証人（[CC-SCRIPT-ZONE]・[CC-SCRIPT-ZBITS]）を 2 つのビルドで比べる時、ログの中で「同じバイナリを 2 回」の空振りを見分ける
+FString XGearCCMoveStamp() { return FString(ANSI_TO_TCHAR(__DATE__ " " __TIME__)); }
+#endif
