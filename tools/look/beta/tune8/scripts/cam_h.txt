@@ -1,0 +1,9 @@
+# tune8 追記 1（カメラの上げ幅を焼いた版の確かめ）: 自機のカメラのアームの根（SpringArmComponent の RelativeLocation の z）を、H の前後で UE の標準の命令 getall で読む = 差がそのロールの上げ幅（cm）
+0.5 xgear.CCProtoKeys
+2.0 getall SpringArmComponent RelativeLocation
+3.0 xgear.CCProtoKeys h
+3.5 xgear.CCProtoKeys
+5.0 getall SpringArmComponent RelativeLocation
+6.0 xgear.CCProtoKeys h
+6.5 xgear.CCProtoKeys
+8.0 getall SpringArmComponent RelativeLocation

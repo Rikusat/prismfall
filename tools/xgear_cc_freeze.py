@@ -96,7 +96,12 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          # 🔴 C-4H 段 7（Ric 2026-11-18 = サブ拠点は結晶）: レリックの既定 = 0（置かない）・結晶の樹 = −1（既定の段）・中州の状態の色の見本 = 0（中立）・体へ配る = 1（既定）
          "|xgear.CCSubTree -1|xgear.CCIsleState 0|xgear.CCIsleBody 1"
          # 🔴 C-4H 段 4: 可動橋の腕と索（既定 3）→ 段 5: 葉の道の面 = 床の材（既定 15）+ ASSAULT の船体の倍率（既定 = 表の値）
-         "|xgear.CCBridgeLook 15|xgear.CCAssaultHullK -1")
+         "|xgear.CCBridgeLook 15|xgear.CCAssaultHullK -1"
+         # 🔴 tune8（Ric 2026-12-12 15:07 の追記 5）: 撮る道具を今の口に合わせて固定 = 空の時刻（昼 = 90 秒に固定・框のリグは時計を止めない = −1 だと框ごとに時刻が混ざる・
+         #    前の基準〔2026-11-19〕は空の流れの前 = 昼の見えで撮っていた・昼は雲の量 0）・時刻の固定を邪魔する口・終盤の暗闇・コアの輪・カメラの上げ幅の既定（H = 前の視点を切る）
+         "|xgear.CCSkyT 90|xgear.CCNight 1|xgear.CCNightT -1|xgear.CCMorning 0"
+         "|xgear.CCDark 1|xgear.CCDarkNow 0|xgear.CCDarkLevel 1|xgear.CCDarkLamp 1|xgear.CCDarkBolt 1|xgear.CCDarkRigFast 0"
+         "|xgear.CCCoreRing 1|xgear.CCRingRed 0|xgear.CCRingSplit 0|xgear.CCGlowHold -1|xgear.CCCamViewLow 0")
 # B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
 CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
            "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")
@@ -125,7 +130,7 @@ def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None):
         c2 = cmd_a.replace("xgear.CCSubTree -1", "xgear.CCSubTree %d" % subtree)
         assert subtree == -1 or c2 != cmd_a
         cmd_a = c2
-    extra = ("xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
+    extra = ("xgear.CCSkyT 90, xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
              % (XF, ":".join(FRAMES), cmd_a, CMD_GEO))
     return [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", MAP, "--skip-content", "--skip-build",
             "--lookdev", "--kill", "--lookdev-sec", str(CAPTURE_SEC), "--shots", "2", "--force-attack", "0", "--exec-extra", extra]
