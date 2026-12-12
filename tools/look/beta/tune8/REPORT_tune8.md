@@ -632,6 +632,7 @@ Ric の言葉（項目）: tune8 前半の「Ric が決めること」は全部 
 - いちばん低かった = 623 MB（19:05:58 forma_4c）。メモリの門（UE が無い時・ビルドとジョブの前）は この間に 20 回 打って、通らなかった 0 回。
 
 - ジョブごとの全部の行 = `tools/look/beta/tune8/job_mem_r5.txt`。
+- 🔴 追記（23:03）: 見張りは **23:03:06 に Claude Code が止めた**（作業していない間にメモリの空きが極端に少なくなった）。止まる直前 = 空き 1,476 MB・コミット 27.6 / 32.7 GB・GPU 使用 70%。いちばん大きいプロセス = UnrealEditor 4.2 GB（その時の試合の 608 秒目）・次 = claude.exe 0.7 GB・Code.exe 0.5 GB。CC は 20:09 の後に UE のジョブを起こしていない = Ric の確認部屋の試合と思われる（推測）。決まりどおり起こし直していない（Ric の指示で起こす = `py -3 -X utf8 tools/diag/xgear_freeze_mon.py --out C:/xgear_tools/monitor/<名前>`）。記録 = `C:/xgear_tools/monitor/20261212_t8b`（mon.csv・procs.log）。
 
 ### R5-5 取れていない物・宿題（追記の段）
 
