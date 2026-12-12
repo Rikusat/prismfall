@@ -1,0 +1,83 @@
+diff --git a/docs/86_CC_Network_Design.md b/docs/86_CC_Network_Design.md
+index 1c770465..1747cce3 100644
+--- a/docs/86_CC_Network_Design.md
++++ b/docs/86_CC_Network_Design.md
+@@ -279,7 +279,7 @@
+ | N-11 | 通信量の予算（§9）| 機械（実測のゲートの行）|
+ | N-12 | 複製の変数・サーバー向けの口を足したら台帳（`data/cc_net_registry.json`）に書く（名前・向き・誰に・頻度・確かめ）| 機械（コードと台帳の突き合わせ）|
+ | N-13 | 網の変更は、遅れ 100 ms を入れた形 A で動かしてから通す（1 台で動いた = 証拠にしない）| 機械（ゲートの行）|
+-| N-14 | 近道を作らない: 運動の式は 1 本（`StepOnce`）= 親（リッスン）の機体・bot・繋いできた人の機体・クライアントの予測が同じ式を踏む。役（Local / ServerRemote / ClientOwn / ClientProxy）で分けてよいのは **入力の源と見え** だけ（§1 B）| 目 + 機械（運動のファイルに `IsLocallyControlled` 0） 🔴 例外（段 5）= 弾の巻き戻しの量だけは持ち主の遅れで決まる（親と bot = 0・離れた人 = 往復 + 130 ms・上限 300 ms = §5）。式は同じ・量だけが違う 🔴 例外（tune7 2026-12-11・tune8 2026-12-12 に狭めた・操作の試作 `xgear.CCProto` = チートの口・既定 0）= スタンドアロンの世界（`NM_Standalone`）で 1 人の時だけ（網の役 Local・bot でない・手元の人・この世界に手元でない PlayerController が 0）、人の機体は別の関数（`ProtoGround`・`ProtoBoostFb`・`ProtoBoostPulse`・`ProtoBounce`・`ProtoZoneBounce`）で踏む。`StepOnce` の中の `bProto &&` の枝は 3 か所（地上の式・壁の応答・敵の拠点の区画の円）。区画の円は、縁への押し戻しは前のまま先に走り、試作の機体だけ「内向きの速度を消す」の代わりに跳ね返す（tune8 3 回目 2026-12-12）。4 回目（2026-12-12）は運動の関数も `StepOnce` の枝も増やさず、組（ロールごとの既定 = 機体の側に組を選ぶ関数 `CCProtoSetFor`・止まった所から上限までの秒 `RampSec`・周期の加速の入り切り `bPulseOn`）と、上限に着いた印 `bProtoRampDone`（見えの出し方 2 の時だけ `bBoosting` に効く。`bBoosting` は見えのほか、分身の点火の写し・`BoostStarts`・`BoostUsedSec`・網の姿の Flags にも届く）を足した。親（リッスン）・専用サーバー・クライアントの世界と出荷の版では式は 1 本のまま。試作の刻みは状態の一覧の欄（`BoostMeter`・`BoostIdleT`・`bBoostLock`・`bBoosting`・`BoostStarts`・`BoostUsedSec`・`EnvMps`）も書く = スタンドアロンでは姿を配らないので照合は無い。オンラインにする回で、試作の欄（`bProto`・`Proto`・`bProtoBoost`・`bProtoPrevLock`・`ProtoBounceT`・`ProtoReturnT`・`ProtoBounceHeat`・`ProtoPulseClk`・`bProtoPulse`・`ProtoStepMark`・`bProtoRampDone`）を状態の一覧・網の姿・台帳へ足し、組をサーバーとクライアントで同じに作る道（4 回目から組はロール〔複製される〕と手元の口で決まる = サーバーが決めて配る、または表を固定して口を読まない）と、見えの出し方 2 を `bBoosting` から分けて見えだけの欄にするかを決め、分身と bot も同じ式にし、今のブーストの計器（残量・空にした後のロック）の扱いを決めてから、この例外を消す（監査 `tools/look/cc_final/net_audit_tune7_final.md` 軽い 3・`net_audit_tune8.md` 軽い 2・4・`net_audit_tune8_r3.md` 軽い 1・2・8・`net_audit_tune8_r4.md` 軽い 1〜3） |
++| N-14 | 近道を作らない: 運動の式は 1 本（`StepOnce`）= 親（リッスン）の機体・bot・繋いできた人の機体・クライアントの予測が同じ式を踏む。役（Local / ServerRemote / ClientOwn / ClientProxy）で分けてよいのは **入力の源と見え** だけ（§1 B）| 目 + 機械（運動のファイルに `IsLocallyControlled` 0） 🔴 例外（段 5）= 弾の巻き戻しの量だけは持ち主の遅れで決まる（親と bot = 0・離れた人 = 往復 + 130 ms・上限 300 ms = §5）。式は同じ・量だけが違う 🔴 例外（tune7 2026-12-11・tune8 2026-12-12 に狭めた・操作の試作 `xgear.CCProto` = チートの口・既定 0）= スタンドアロンの世界（`NM_Standalone`）で 1 人の時だけ（網の役 Local・bot でない・手元の人・この世界に手元でない PlayerController が 0）、人の機体は別の関数（`ProtoGround`・`ProtoBoostFb`・`ProtoBoostPulse`・`ProtoBounce`・`ProtoZoneBounce`）で踏む。`StepOnce` の中の `bProto &&` の枝は 3 か所（地上の式・壁の応答・敵の拠点の区画の円）。区画の円は、縁への押し戻しは前のまま先に走り、試作の機体だけ「内向きの速度を消す」の代わりに跳ね返す（tune8 3 回目 2026-12-12）。4 回目（2026-12-12）は運動の関数も `StepOnce` の枝も増やさず、組（ロールごとの既定 = 機体の側に組を選ぶ関数 `CCProtoSetFor`・止まった所から上限までの秒 `RampSec`・周期の加速の入り切り `bPulseOn`）と、その時の行き着く速さに着いた印 `bProtoRampDone`（見えの出し方 2 の時だけ `bBoosting` に効く。`bBoosting` は見えのほか、分身の点火の写し・`BoostStarts`・`BoostUsedSec`・網の姿の Flags にも届く）を足した。親（リッスン）・専用サーバー・クライアントの世界と出荷の版では式は 1 本のまま。試作の刻みは状態の一覧の欄（`BoostMeter`・`BoostIdleT`・`bBoostLock`・`bBoosting`・`BoostStarts`・`BoostUsedSec`・`EnvMps`）も書く = スタンドアロンでは姿を配らないので照合は無い。オンラインにする回で、試作の欄（`bProto`・`Proto`・`bProtoBoost`・`bProtoPrevLock`・`ProtoBounceT`・`ProtoReturnT`・`ProtoBounceHeat`・`ProtoPulseClk`・`bProtoPulse`・`ProtoStepMark`・`bProtoRampDone`）を状態の一覧・網の姿・台帳へ足し、組をサーバーとクライアントで同じに作る道（4 回目から組はロール〔複製される〕と手元の口で決まる = サーバーが決めて配る、または表を固定して口を読まない）と、見えの出し方 2 を `bBoosting` から分けて見えだけの欄にするかを決め、分身と bot も同じ式にし、今のブーストの計器（残量・空にした後のロック）の扱いを決めてから、この例外を消す（監査 `tools/look/cc_final/net_audit_tune7_final.md` 軽い 3・`net_audit_tune8.md` 軽い 2・4・`net_audit_tune8_r3.md` 軽い 1・2・8・`net_audit_tune8_r4.md` 軽い 1〜3） |
+ | N-16 | 🔴 オペレーターの**着地の指定**はサーバーが受けて確かめる（40 m の内・コアから 45 m の外・動いている橋 / 落とし口 / 壁の上でない・足場が在る）。だめなら退けて「いちばん近い足場」へ。着地の予定は味方にだけ配る（🔴 Ric 2026-11-19 の追記（docs/78 §5h））| 機械（監査の道具 = 着地の依頼の口に確かめが在るか・敵のクライアントの受け取りに着地の予定が無い）+ 陰性対照（45 m の内を指す改造したクライアント = 退けた数 > 0） 🔴 Ric 2026-12-07 の追記（docs/78 §5z-15・`xgear.CCTune` のビット 4 = 既定 入・新盤面だけ）: 「コアから 45 m の外」は無くなり、代わりに **結晶の輪の帯（中心から 30.5〜41.5 m・入口 4 つの ±12° の外）の外・落とし口（外接円 + 2.5 m）の外・道が輪の帯を横切らない**。足場 = 走れる面だけ・降りる柱に盤面の物が無い。ビット 4 を切ると前の文のとおり |
+ | N-15 | PRISMFALL のクラスに CC の網を混ぜない・共通の部品（Shell・LookLA）を変えたら PRISMFALL のゲートを前後で取る。🔴 **PRISMFALL を切り離している間は外れる**（docs/78 §5y・Ric 2026-11-25 §5z-2 の 2 = PF のゲートは止めたまま。戻すときにこの行を戻す）| 機械（今ある「PRISMFALL のクラス 0 体」の行 + PF のゲート = 切り離しの間は回さない）|
+ | N-17 | 🔴 bot は人に無い情報を読まない（段 5）: 敵の機体を読むのは目の印の間の 1 つの関数だけ・読んでよい欄と呼び出しは台帳の許可表・頭は機体のクラスを知らない・敵の HP は「当てた本人へ送った数」かスキャンの印の数だけ | 機械（道具の `n17_*` 4 行 + `n6_bot_outside_server`・陰性対照 11 種）+ 計器（`[CC-BOT-EYE]`）+ 陰性対照（`xgear.CCBotCheat 1`・`xgear.CCBotEyeHpLive 1`）|
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+index 43fbcf3f..1360efae 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+@@ -1664,7 +1664,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
+ 	VR *= FMath::Exp(-G * Dt);
+ 	const float SpEnd = FMath::Sqrt(VF * VF + VR * VR);
+ 	if (SpEnd >= Lim - 0.05f) { bProtoRampDone = true; }              // 🔴 tune8 4 回目: その時の行き着く速さ（周期の加速の間 = 上限・ほか = 巡航）に着いた（見えの出し方 2 の印・監査 r4 軽い 4 (ii)）
+-	else if (SpEnd < 0.9f * Lim) { bProtoRampDone = false; }          // 上限の 90% を切った = また加速している（壁の後など）
++	else if (SpEnd < 0.9f * Lim) { bProtoRampDone = false; }          // その時の行き着く速さの 90% を切った = また加速している（壁の後など）
+ 	ProtoLastPushMps2 = Push;
+ 	ProtoCapMps = VCap;
+ }
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.h b/tools/ue/cpp_src/XGear/XGearCCMovement.h
+index 675310c8..23a3a8f5 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.h
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.h
+@@ -478,7 +478,7 @@ public:
+ 	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か
+ 	float ProtoPulseClk = 0.f;
+ 	bool bProtoPulse = false;
+-	bool bProtoRampDone = false;   // 🔴 tune8 4 回目: 上限に着いた印（見えの出し方 2 = 上限に着くまでだけ）。Space を離す / 上限の 90% を切ると外れる
++	bool bProtoRampDone = false;   // 🔴 tune8 4 回目: その時の行き着く速さ（周期の加速の間 = 上限・ほか = 巡航）に着いた印（見えの出し方 2 = 着くまでだけ）。Space を離す / その 90% を切る / 前の刻みを試作の式で踏んでいない時に外れる
+ 	int64 ProtoStepMark = -1;   // この刻みを試作の式で踏んだ時の刻みの番号（SimSteps）。跳ね返りの側が「今の刻みと同じか」を見る = 宙・飛行の刻みで古い値が効かない
+ 	int32 ProtoPulses = 0, ProtoZoneBounces = 0;        // 計器: 周期の加速の回数・見えない壁で跳ね返った回数
+ 	// 計器: 最後の当たり（面へ 1 m/s より速い当たりだけ数える）= 通し番号・種類（0 壁 / 2 見えない壁）・当たる前の速さ・面へ向かう速さ・跳ね返ったか・Space を押していたか
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+index eff26b68..7e398c5b 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+@@ -515,7 +515,7 @@ void AXGearCCPawn::ApplyCameraCfg()
+ 	if (IsPlayerControlled())
+ 	{
+ 		UE_LOG(LogTemp, Warning,
+-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）｜ ロールの持ち上げ +%.2fm（xgear.CCRoleCamUp）"),
++		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）｜ ロールの持ち上げ +%.2fm（焼いた値・H = 0）"),
+ 		       Arm->TargetArmLength / M2Cm, ArmK * CK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK, CK,
+ 		       (RoleCamKFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)) > 0.f) ? TEXT("xgear.CCRoleCamK") : TEXT("役割の表 RoleCamK"), RoleUpM);
+ 	}
+@@ -1731,7 +1731,7 @@ static FAutoConsoleVariableRef CVarXGearCCProtoTurnK(TEXT("xgear.CCProtoTurnK"),
+ static FAutoConsoleVariableRef CVarXGearCCProtoLift(TEXT("xgear.CCProtoLift"), GXGearCCProtoLift, TEXT("CC 試作: ブーストの浮く高さ cm（見た目だけ = 当たり・カメラは動かない・−1 = 組）"));
+ static FAutoConsoleVariableRef CVarXGearCCProtoCoast(TEXT("xgear.CCProtoCoast"), GXGearCCProtoCoast, TEXT("CC 試作: 目標より速い時に落ちる率 m/s²（Space・W を離した後・−1 = 組）"));
+ static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組の値 = 組 0〜5 は 15・組 6〜8 は 7）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5 / 8 続けて跳ね返るほど下限を上げる（押し付けたまま跳ね続けない）"));
+-static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 加速している間だけ出す（周期の加速あり = 周期の加速の間・周期なし〔4 回目の組〕= 上限に着くまで〔上限の 90% を切るとまた出る〕・形 0・1 の組 = 1 と同じ）/ 0 = 出さない"));
++static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 加速している間だけ出す（周期の加速あり = 周期の加速の間・周期なし〔4 回目の組〕= その時の行き着く速さ〔4 回目の組 = 上限〕に着くまで〔その 90% を切る・前の刻みを試作の式で踏んでいないとまた出る〕・形 0・1 の組 = 1 と同じ）/ 0 = 出さない"));
+ static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定・口が入の間だけ）/ 2 = 口が切でも出す（今の操作の速さを同じ行で測る）/ 0 = 出さない"));
+ namespace
+ {
+@@ -1896,7 +1896,7 @@ void AXGearCCPawn::TickProto(float Dt)
+ 		const UXGearCCMovement::FProtoCfg& C = Move->Proto;
+ 		if (bOn)
+ 		{
+-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力にだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
++			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力と、Space なしで跳ね返った直後 0.45 秒の収まりにだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
+ 			       GXGearCCProto, CCProtoSetFor(RoleIdx), GCCProtoSets[CCProtoSetFor(RoleIdx)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
+ 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
+ 		}
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.h b/tools/ue/cpp_src/XGear/XGearCCPawn.h
+index 360290ee..0e5b626c 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.h
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.h
+@@ -288,7 +288,7 @@ public:
+ 	float HullK() const;                             // 🔴 C-4H 段 5: この役割の船体の倍率
+ 	float CamK() const;                              // 🔴 C-4H 段 9: この役割のカメラのアームの倍率（XGearCC::RoleCamK・xgear.CCRoleCamK）
+ 	float AppliedCamK = 1.f;                         // 🔴 C-4H 段 9: いま掛かっているアームの倍率（変わったらカメラを置き直す）
+-	float AppliedCamUp = 0.f;                        // 🔴 tune7 対策 ①: いま掛かっているロールの持ち上げ m（xgear.CCRoleCamUp・変わったらカメラを置き直す）
++	float AppliedCamUp = 0.f;                        // 🔴 tune7 対策 ①: いま掛かっているロールの持ち上げ m（焼いた値・H で 0・変わったらカメラを置き直す）
+ 	bool bHullHoleOn = false;                        // 🔴 tune7 対策 ③: 手元の自機の胴体に「照準の近くだけ透かす」材を掛けている（xgear.CCHullHole）
+ 	bool bHullHoleShellHid = false;                  // その間、輪郭線・色の膜の殻を隠している
+ 	// 🔴 tune7 段 B（操作の試作）: 入力の後の回り・見た目の浮き cm（なめらかに）・記録の時計
