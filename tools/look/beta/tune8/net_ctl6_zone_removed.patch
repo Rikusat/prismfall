@@ -1,0 +1,14 @@
+diff --git a/a/XGearCCMovement.cpp b/b/XGearCCMovement.cpp
+index be871d7..37ba3db 100644
+--- a/a/XGearCCMovement.cpp
++++ b/b/XGearCCMovement.cpp
+@@ -2324,8 +2324,7 @@ void UXGearCCMovement::StepOnce(float Dt)
+ 				const FVector2D N = D / Dist;
+ 				UpdatedComponent->SetWorldLocation(FVector(EnemyBaseCm[Zi].X + N.X * EnemyBaseRCm, EnemyBaseCm[Zi].Y + N.Y * EnemyBaseRCm, L.Z), false, nullptr, ETeleportType::TeleportPhysics);
+ 				const float Vn = Velocity.X * N.X + Velocity.Y * N.Y;
+-				if (bProto && ProtoZoneBounce(N.X, N.Y, Vn)) { }   // 🔴 tune8 3 回目: 試作の跳ね返り（口が切 = bProto は偽 = 下の前の式そのまま）
+-				else if (Vn < 0.f) { Velocity.X -= N.X * Vn; Velocity.Y -= N.Y * Vn; }
++				if (Vn < 0.f) { Velocity.X -= N.X * Vn; Velocity.Y -= N.Y * Vn; }
+ 				++ZoneHits;
+ 			}
+ 		}

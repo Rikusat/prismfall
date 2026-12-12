@@ -1,0 +1,12 @@
+# tune8 3 回目: W だけを押した時の加速（既定 = 組の値 1.0 と、報告の R5 の案 xgear.CCProtoAccK 0.25）= R5 の副作用の測り。平らな直線の上の踏み車・止まった所から 9 秒
+0.5 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+1.0 xgear.CCVfxDo me:0:-180:90
+1.1 xgear.CCProtoWrap -178 -104
+4.5 xgear.CCProtoKeys w
+13.5 xgear.CCProtoKeys
+16.0 xgear.CCProtoAccK 0.25
+16.5 xgear.CCVfxDo me:0:-180:90
+19.5 xgear.CCProtoKeys w
+28.5 xgear.CCProtoKeys
+29.0 xgear.CCProtoAccK -1
