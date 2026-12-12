@@ -515,7 +515,7 @@ void AXGearCCPawn::ApplyCameraCfg()
 	if (IsPlayerControlled())
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）｜ ロールの持ち上げ +%.2fm（xgear.CCRoleCamUp）"),
+		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）｜ ロールの持ち上げ +%.2fm（焼いた値・H = 0）"),
 		       Arm->TargetArmLength / M2Cm, ArmK * CK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK, CK,
 		       (RoleCamKFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)) > 0.f) ? TEXT("xgear.CCRoleCamK") : TEXT("役割の表 RoleCamK"), RoleUpM);
 	}
@@ -1731,7 +1731,7 @@ static FAutoConsoleVariableRef CVarXGearCCProtoTurnK(TEXT("xgear.CCProtoTurnK"),
 static FAutoConsoleVariableRef CVarXGearCCProtoLift(TEXT("xgear.CCProtoLift"), GXGearCCProtoLift, TEXT("CC 試作: ブーストの浮く高さ cm（見た目だけ = 当たり・カメラは動かない・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoCoast(TEXT("xgear.CCProtoCoast"), GXGearCCProtoCoast, TEXT("CC 試作: 目標より速い時に落ちる率 m/s²（Space・W を離した後・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組の値 = 組 0〜5 は 15・組 6〜8 は 7）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5 / 8 続けて跳ね返るほど下限を上げる（押し付けたまま跳ね続けない）"));
-static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 加速している間だけ出す（周期の加速あり = 周期の加速の間・周期なし〔4 回目の組〕= 上限に着くまで〔上限の 90% を切るとまた出る〕・形 0・1 の組 = 1 と同じ）/ 0 = 出さない"));
+static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 加速している間だけ出す（周期の加速あり = 周期の加速の間・周期なし〔4 回目の組〕= その時の行き着く速さ〔4 回目の組 = 上限〕に着くまで〔その 90% を切る・前の刻みを試作の式で踏んでいないとまた出る〕・形 0・1 の組 = 1 と同じ）/ 0 = 出さない"));
 static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定・口が入の間だけ）/ 2 = 口が切でも出す（今の操作の速さを同じ行で測る）/ 0 = 出さない"));
 namespace
 {
@@ -1896,7 +1896,7 @@ void AXGearCCPawn::TickProto(float Dt)
 		const UXGearCCMovement::FProtoCfg& C = Move->Proto;
 		if (bOn)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力にだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力と、Space なしで跳ね返った直後 0.45 秒の収まりにだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
 			       GXGearCCProto, CCProtoSetFor(RoleIdx), GCCProtoSets[CCProtoSetFor(RoleIdx)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
 		}

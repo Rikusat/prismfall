@@ -4,10 +4,12 @@
 #   読む行 = [CC-SCRIPT-ZBITS] step=<刻み> hits=<押し戻された数> bits=<速度 X・Y と位置 X・Y の倍精度のビット>
 #   フレームの切れ目はランごとに違う = 行が出る刻みはランごとに違う。両方に在る刻みどうしで、hits とビットが同じかを見る。
 #   陰性対照 = 入れた側の写しの 1 行の、速度 X の一番下のビットを 1 つ変える → 名指しできるか。
+#   版の札（[CC-SCRIPT-BUILD]・t8_4b から）: 2 つのログの札が同じなら赤 = 同じバイナリを 2 回の空振り（陰性対照 = 同じログを 2 回渡す）。
 import io
 import re
 import sys
 
+PAT_B = re.compile(r"\[CC-SCRIPT-BUILD\] .*= (.+?)（")   # 🔴 監査 r4b 軽い 7 (iii): 版の札（運動のファイルをコンパイルした日時）
 PAT = re.compile(r"\[CC-SCRIPT-ZBITS\] step=(\d+) hits=(\d+) bits=([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16})")
 
 
@@ -20,6 +22,14 @@ def read(p):
     return d
 
 
+def stamp(p):
+    for l in io.open(p, encoding="utf-8", errors="replace"):
+        m = PAT_B.search(l)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
 def cmp(a, b):
     common = sorted(set(a) & set(b))
     bad = [k for k in common if a[k] != b[k]]
@@ -27,6 +37,10 @@ def cmp(a, b):
 
 
 def main():
+    sa, sb = stamp(sys.argv[1]), stamp(sys.argv[2])
+    same_bin = sa is not None and sa == sb
+    print("[ZBITS] 版の札（運動のファイルをコンパイルした日時）: 前 = %s ｜ 後 = %s ｜ %s" % (sa or "札なし（前のビルドのログ）", sb or "札なし（前のビルドのログ）",
+          "NG 同じ札 = 同じバイナリを 2 回走らせた恐れ（比べにならない）" if same_bin else ("OK 違う札" if (sa and sb) else "片方か両方に札なし = 目で突き合わせる")))
     a, b = read(sys.argv[1]), read(sys.argv[2])
     common, bad = cmp(a, b)
     print("[ZBITS] 行: 外した側 %d・入れた側 %d ｜ 両方に在る刻み %d（刻み %s〜%s）" % (len(a), len(b), len(common), common[0] if common else "-", common[-1] if common else "-"))
@@ -48,7 +62,7 @@ def main():
         _, bad2 = cmp(a, c)
         print("[ZBITS] 陰性対照（刻み %d の速度 X の一番下のビットを 1 つ変えた写し）: %s" % (k, "OK 名指しした（違う %d 個）" % len(bad2) if bad2 == [k] else "NG 名指しできない"))
         ok = ok and bad2 == [k]
-    return 0 if ok else 1
+    return 0 if (ok and not same_bin) else 1
 
 
 if __name__ == "__main__":

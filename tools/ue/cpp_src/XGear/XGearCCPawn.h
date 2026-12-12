@@ -288,7 +288,7 @@ public:
 	float HullK() const;                             // 🔴 C-4H 段 5: この役割の船体の倍率
 	float CamK() const;                              // 🔴 C-4H 段 9: この役割のカメラのアームの倍率（XGearCC::RoleCamK・xgear.CCRoleCamK）
 	float AppliedCamK = 1.f;                         // 🔴 C-4H 段 9: いま掛かっているアームの倍率（変わったらカメラを置き直す）
-	float AppliedCamUp = 0.f;                        // 🔴 tune7 対策 ①: いま掛かっているロールの持ち上げ m（xgear.CCRoleCamUp・変わったらカメラを置き直す）
+	float AppliedCamUp = 0.f;                        // 🔴 tune7 対策 ①: いま掛かっているロールの持ち上げ m（焼いた値・H で 0・変わったらカメラを置き直す）
 	bool bHullHoleOn = false;                        // 🔴 tune7 対策 ③: 手元の自機の胴体に「照準の近くだけ透かす」材を掛けている（xgear.CCHullHole）
 	bool bHullHoleShellHid = false;                  // その間、輪郭線・色の膜の殻を隠している
 	// 🔴 tune7 段 B（操作の試作）: 入力の後の回り・見た目の浮き cm（なめらかに）・記録の時計

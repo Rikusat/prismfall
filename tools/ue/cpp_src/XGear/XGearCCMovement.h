@@ -478,7 +478,7 @@ public:
 	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か
 	float ProtoPulseClk = 0.f;
 	bool bProtoPulse = false;
-	bool bProtoRampDone = false;   // 🔴 tune8 4 回目: 上限に着いた印（見えの出し方 2 = 上限に着くまでだけ）。Space を離す / 上限の 90% を切ると外れる
+	bool bProtoRampDone = false;   // 🔴 tune8 4 回目: その時の行き着く速さ（周期の加速の間 = 上限・ほか = 巡航）に着いた印（見えの出し方 2 = 着くまでだけ）。Space を離す / その 90% を切る / 前の刻みを試作の式で踏んでいない時に外れる
 	int64 ProtoStepMark = -1;   // この刻みを試作の式で踏んだ時の刻みの番号（SimSteps）。跳ね返りの側が「今の刻みと同じか」を見る = 宙・飛行の刻みで古い値が効かない
 	int32 ProtoPulses = 0, ProtoZoneBounces = 0;        // 計器: 周期の加速の回数・見えない壁で跳ね返った回数
 	// 計器: 最後の当たり（面へ 1 m/s より速い当たりだけ数える）= 通し番号・種類（0 壁 / 2 見えない壁）・当たる前の速さ・面へ向かう速さ・跳ね返ったか・Space を押していたか

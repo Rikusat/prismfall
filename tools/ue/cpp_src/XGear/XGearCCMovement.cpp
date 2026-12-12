@@ -1664,7 +1664,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
 	VR *= FMath::Exp(-G * Dt);
 	const float SpEnd = FMath::Sqrt(VF * VF + VR * VR);
 	if (SpEnd >= Lim - 0.05f) { bProtoRampDone = true; }              // 🔴 tune8 4 回目: その時の行き着く速さ（周期の加速の間 = 上限・ほか = 巡航）に着いた（見えの出し方 2 の印・監査 r4 軽い 4 (ii)）
-	else if (SpEnd < 0.9f * Lim) { bProtoRampDone = false; }          // 上限の 90% を切った = また加速している（壁の後など）
+	else if (SpEnd < 0.9f * Lim) { bProtoRampDone = false; }          // その時の行き着く速さの 90% を切った = また加速している（壁の後など）
 	ProtoLastPushMps2 = Push;
 	ProtoCapMps = VCap;
 }
