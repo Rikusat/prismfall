@@ -183,3 +183,13 @@
 - **画素の基準（`tools/xgear_cc_freeze.py`）**: `--register` は「見えの決まり」（白飛びの芯 ≤ 1.5% ほか）を満たさない枚を断る。2026-12-12 の時点で白飛びの芯 = 1.89%（カメラに依らない框でも 2.1〜2.2%）= 登録できていない（Ric が線を決める）。🔴 この道具の撮る状態（CMD_A）は 2026-11-19 のまま = 空の流れの時刻・終盤の暗闇・コアの輪・VFX の口を固定していない（tune6 の「A に戻す口」の一覧が入っていない）= 登録の前に、基準にする見え（空の時刻）を Ric が決めて CMD_A を直す。命令を 1 つ足して撮る = `py -3 -X utf8 tools/look/beta/tune8/scripts/freeze_cap_extra.py "<命令>"`（前の枚を上書きする = 先に別のフォルダへ写す）。
 - **運動の試作の組を足した時** = 口は切で同じ種 8 本 + 速さの表 `speed5.txt` → `t8_speed_table.py`・縁 `edges2.txt`・移る場面 `handoff.txt`・グラフ `t8_push_graph.py`（線 = 式の写し・丸 = 記録の行 = 丸が線に乗る事）。スタンドアロンでない世界の証人 = `bash tools/look/beta/tune8/scripts/net_proto_witness.sh <札>`。
 - 🔴 この shell の grep は 4 バイトの字（🔴 など）に当たらない = 行を数える・探す字に絵文字を入れない（数は Python で）。
+
+🔴 2026-12-12 昼（tune8 の続き = 操作の試作の 3 回目・報告 `tools/look/beta/tune8/REPORT_tune8.md` §R3）:
+- 同じ種の基準は替わっていない（z3_det_*）。最後のビルド t8_r4 = 8 本（t8s_*）とも同じ。
+- 🔴 **運動の刻みの「敵の拠点の区画の円」の所（相手の拠点には入れない）を触った時** = 同じ種の 8 本は、bot がそこを 1 回も踏まない（10 秒ごとの記録の横の `[CC-ZONE-WIT]` = 8 本とも 0）= 8 本の一致はその行を覆わない。証人のラン = 決まった入力の機体を敵の拠点の 10 m 手前から突っ込ませる（サーバーだけ・bot なし・試合あり）:
+  `MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 75 --server-only --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCMatchSec 300, xgear.CCEndgameSec 200, xgear.CCBots 0, xgear.CCScript 1, xgear.CCScriptAt 0:-160:270" --out C:/xgear_tools/<札>`
+  → `[CC-SCRIPT-ZONE]` の行で「押し戻された刻み」> 0（2026-12-12 = 216）→ 変える前のビルド（その行だけ外す）と `py -3 -X utf8 tools/net/xgear_script_same.py <前>/server.log <後>/server.log` = 13 / 13 行 同じ。🔴 bot が居ると実時間で干渉して同じビルドでも数が違う（bot 0 で回す）・bot の束（xgear_bot_batch）では台本が bot の入力に負けて区画へ行かない・試合なし（`xgear.CCMatch` なし）では区画が効かない。
+- **運動の試作の跳ね返りを触った時** = 跳ね返りの表 `bash tools/look/beta/tune8/scripts/t8_proto_shot.sh <札> <役> <絶対パス>/tools/look/beta/tune8/scripts/walls.txt 100 "xgear.CCProto 1" 30`（+ `walls3.txt` 44 秒）→ `py -3 -X utf8 tools/look/beta/tune8/scripts/t8_hits.py <ue.log> …`（最初の当たりごとに 前 → 後・跳ね返ったか・「止まった」の数）。縁 = `edges2.txt` 84 秒・`edges_fast.txt` 38 秒 → `t8_edges.py`（落ちた = 降下の数が増えた / 高さ < −3 m）。
+- **Space を押し続けた時の速さの流れ** = `series6.txt` 214 秒（3 つの組 × 2 つの周期 × 25 秒・平らな直線の上の踏み車 `xgear.CCProtoWrap -178 -104`・記録の行の間隔 `xgear.CCProtoLogSec 0.1`）→ `t8_series.py`（上限に着く秒・着いた後の下〜上・周期の加速の時刻）・グラフ `t8_r3_graph.py`。
+- 🔴 **UE のジョブ中の最小の空き** = `py -3 -X utf8 tools/look/beta/tune8/scripts/job_mem.py <見張りのフォルダ> <始めの時刻>`。UE を 2 つ起こすゲート（形 A・チームの撃破）は空き 489〜660 MB・コミット 28.4 / 32.7 GB まで行く（UE が 1 つのジョブは 1.4 GB より上）= この 2 つは、ほかに大きいプロセス（Ric の確認部屋）が居る時に回さない。
+- 🔴 Bash の呼び出しの待ち時間は最大 600 秒 = ゲートを 3 つ続けて 1 つの呼び出しに入れると裏へ回される（ジョブは走り続ける = 終わりの印を待ち直す）。
