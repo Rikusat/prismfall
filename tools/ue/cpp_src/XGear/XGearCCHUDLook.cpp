@@ -3403,11 +3403,11 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Sk = H * 0.080f, Pitch = W * (bAlt5b ? 0.058f : 0.078f), Ys = H * 0.855f;
 				const float Xb0 = (LookSkillX0 > 0.f) ? LookSkillX0 : ((bAlt5b ? W * 0.331f : W * 0.340f) - Sk * 0.5f);
 				const float Wb = float(bAlt5b ? 3 : 2) * Pitch + Sk;
-				const float St = 0.55f * U, Ty = Ys - 12.f * U - 55.f * St, Tx = Xb0, Tw = Wb;
+				const float Stb = 0.55f * U, Ty = Ys - 12.f * U - 55.f * Stb, Tx = Xb0, Tw = Wb;
 				const FLinearColor Tr(Ae, Ae, Ae, Ae);
-				if (HasPart(TEXT("H3_bar_track"))) { LTex3(Tx, Ty, Tw, 55.f * St, TEXT("H3_bar_track"), 48.f, 48.f, Tr); }
-				else { LTile(Canvas, Tx, Ty + 18.f * St, Tw, 21.f * St, FLinearColor(0.f, 0.f, 0.02f, 0.55f * Ae)); }
-				const float Fx = Tx + 27.f * St, Fw = Tw - 61.f * St, Fy = Ty + 22.f * St, Fh = 13.f * St, Sl = 7.6f * St;
+				if (HasPart(TEXT("H3_bar_track"))) { LTex3(Tx, Ty, Tw, 55.f * Stb, TEXT("H3_bar_track"), 48.f, 48.f, Tr); }
+				else { LTile(Canvas, Tx, Ty + 18.f * Stb, Tw, 21.f * Stb, FLinearColor(0.f, 0.f, 0.02f, 0.55f * Ae)); }
+				const float Fx = Tx + 27.f * Stb, Fw = Tw - 61.f * Stb, Fy = Ty + 22.f * Stb, Fh = 13.f * Stb, Sl = 7.6f * Stb;
 				H3Bar(Canvas, Fx, Fy, Fw * Km, Fh, Sl, FillB);
 				for (int32 Sg = 1; Sg < 6; ++Sg) { const float Xs = Fx + Fw * float(Sg) / 6.f; LLine(Canvas, Xs + Sl * 0.5f, Fy - 1.f, Xs - Sl * 0.5f, Fy + Fh + 1.f, FLinearColor(0.f, 0.f, 0.02f, 0.85f * Ae), FMath::Max(1.f, 2.f * U)); }
 				const float Xm = Fx + Fw * Mb->BoostMinStart;
