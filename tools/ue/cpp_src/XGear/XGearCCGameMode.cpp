@@ -1250,6 +1250,16 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		// 🔴 tune8 3 回目の証人: 台本の機体が区画の円へ押し戻された数（1 秒に 1 行まで・増えた時だけ）
 		static int32 ZoneSeen = 0; static double ZoneLogAt = -10.0;
 		const AXGearCCPawn* Sz = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
+		// 🔴 監査の続き 2: 世界を開き直すと時計が 0 へ戻る = 控えを初めの値へ。押し戻されたフレームごとに、速度と位置のビットを出す（外したビルドと同じ刻みどうしで比べる）
+		static int32 ZoneBitSeen = 0;
+		if (GetWorld()->GetTimeSeconds() < ZoneLogAt) { ZoneSeen = 0; ZoneBitSeen = 0; ZoneLogAt = -10.0; }
+		if (Sz && Sz->Move && Sz->Move->ZoneHits != ZoneBitSeen)
+		{
+			ZoneBitSeen = Sz->Move->ZoneHits;
+			const FVector Vz = Sz->Move->Velocity; const FVector Pz = Sz->GetActorLocation();
+			const double Dz[4] = { (double)Vz.X, (double)Vz.Y, (double)Pz.X, (double)Pz.Y }; uint64 Hz[4]; FMemory::Memcpy(Hz, Dz, sizeof(Hz));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-ZBITS] step=%lld hits=%d bits=%016llx %016llx %016llx %016llx"), Sz->Move->SimSteps, ZoneBitSeen, Hz[0], Hz[1], Hz[2], Hz[3]);
+		}
 		if (Sz && Sz->Move && Sz->Move->ZoneHits != ZoneSeen && GetWorld()->GetTimeSeconds() - ZoneLogAt >= 1.0)
 		{
 			ZoneSeen = Sz->Move->ZoneHits; ZoneLogAt = GetWorld()->GetTimeSeconds();

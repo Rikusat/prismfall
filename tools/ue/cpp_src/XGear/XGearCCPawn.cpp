@@ -1752,7 +1752,7 @@ static FAutoConsoleVariableRef CVarXGearCCProtoReturnK(TEXT("xgear.CCProtoReturn
 static FAutoConsoleVariableRef CVarXGearCCProtoTurnK(TEXT("xgear.CCProtoTurnK"), GXGearCCProtoTurnK, TEXT("CC 試作: 舵の利きの倍率（−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoLift(TEXT("xgear.CCProtoLift"), GXGearCCProtoLift, TEXT("CC 試作: ブーストの浮く高さ cm（見た目だけ = 当たり・カメラは動かない・−1 = 組）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoCoast(TEXT("xgear.CCProtoCoast"), GXGearCCProtoCoast, TEXT("CC 試作: 目標より速い時に落ちる率 m/s²（Space・W を離した後・−1 = 組）"));
-static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組 = 15）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5 / 8 続けて跳ね返るほど下限を上げる（押し付けたまま跳ね続けない）"));
+static FAutoConsoleVariableRef CVarXGearCCProtoAssist(TEXT("xgear.CCProtoAssist"), GXGearCCProtoAssist, TEXT("CC 試作: 補助のビット（−1 = 組の値 = 組 0〜5 は 15・組 6〜8 は 7）: 1 跳ね返った直後 0.45 秒は押さない / 2 滑りすぎの抑え / 4 跳ね返った直後は舵の利き × 1.5 / 8 続けて跳ね返るほど下限を上げる（押し付けたまま跳ね続けない）"));
 static FAutoConsoleVariableRef CVarXGearCCProtoBoostFx(TEXT("xgear.CCProtoBoostFx"), GXGearCCProtoBoostFx, TEXT("CC 試作: 1 = Space の間 今のブーストの見え（画角 +8°・アーム +0.4 m・ブラー）を出す（既定）/ 2 = 周期の加速の間だけ出す（3 回目の組）/ 0 = 出さない"));
 static FAutoConsoleVariableRef CVarXGearCCProtoLog(TEXT("xgear.CCProtoLog"), GXGearCCProtoLog, TEXT("CC 試作: 1 = 0.5 秒ごとに速さと状態の行 [CC-PROTO] を出す（既定・口が入の間だけ）/ 2 = 口が切でも出す（今の操作の速さを同じ行で測る）/ 0 = 出さない"));
 namespace

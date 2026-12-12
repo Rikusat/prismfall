@@ -1,0 +1,115 @@
+diff --git a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+index 7531441a..cb998dd0 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+@@ -1244,12 +1244,41 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
+ 		if (AWorldSettings* WS = GetWorldSettings()) { WS->SetTimeDilation(FMath::Clamp(GXGearCCTimeK, 0.1f, 16.f)); }
+ 		UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT] 時間の倍率 xgear.CCTimeK %.2f を配った"), GXGearCCTimeK);
+ 	}
++#if !UE_BUILD_SHIPPING
++	if (XGearCCSimStat::ScriptMode() != 0)
++	{
++		// 🔴 tune8 3 回目の証人: 台本の機体が区画の円へ押し戻された数（1 秒に 1 行まで・増えた時だけ）
++		static int32 ZoneSeen = 0; static double ZoneLogAt = -10.0;
++		const AXGearCCPawn* Sz = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
++		if (Sz && Sz->Move && Sz->Move->ZoneHits != ZoneSeen && GetWorld()->GetTimeSeconds() - ZoneLogAt >= 1.0)
++		{
++			ZoneSeen = Sz->Move->ZoneHits; ZoneLogAt = GetWorld()->GetTimeSeconds();
++			UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-ZONE] %s ｜ 刻み %lld ｜ 敵の拠点の区画の円へ押し戻された刻み 累計 %d"), *Sz->GetName(), Sz->Move->SimSteps, ZoneSeen);
++		}
++	}
++#endif
+ 	if (XGearCCSimStat::ScriptMode() != LastScript)
+ 	{
+ 		// 台本を載せる機体 = 仮配置の 1 機目（居なければ自機）。600 刻み（5 秒）置いてから始める = 置いた直後の落ち着きを待つ
+ 		AXGearCCPawn* SP = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
+ 		if (XGearCCSimStat::ScriptMode() == 0) { LastScript = 0; }
+-		else if (SP && SP->Move && SP->Move->SimSteps >= 600) { LastScript = XGearCCSimStat::ScriptMode(); SP->Move->BeginScript(); }
++		else if (SP && SP->Move && SP->Move->SimSteps >= 600)
++		{
++			LastScript = XGearCCSimStat::ScriptMode();
++#if !UE_BUILD_SHIPPING
++			{
++				// 🔴 tune8 3 回目の証人のリグ: 台本を決めた点から始める（xgear.CCScriptAt "x:y:向き"・空 = 前のまま）
++				const IConsoleVariable* CvAt = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCScriptAt"));
++				TArray<FString> Fa; (CvAt ? CvAt->GetString() : FString()).ParseIntoArray(Fa, TEXT(":"), true);
++				if (Fa.Num() >= 3)
++				{
++					SP->PlaceAt(FVector2D(FCString::Atof(*Fa[0]), FCString::Atof(*Fa[1])), FCString::Atof(*Fa[2]));
++					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] %s を台本の始めに (%s, %s) 向き %s° へ置いた（チーム %d）"), *SP->GetName(), *Fa[0], *Fa[1], *Fa[2], int32(SP->Team));
++				}
++			}
++#endif
++			SP->Move->BeginScript();
++		}
+ 	}
+ }
+ 
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+index 411f325c..be871d75 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+@@ -1507,7 +1507,7 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
+ //   麻痺・ブースト不可・敵のアンカーフィールドは StepOnce の頭で bBoost を落としてある = 地上の式になる。速さの倍率（SpeedK・道・パネル）は VMaxMps に掛かっている。
+ FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
+ {
+-	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript;
++	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript && FixedDt > 0.f;   // 🔴 tune8 3 回目: 固定の刻みの時だけ（刻みの番号で跳ね返りの門を見るため = 監査 軽い 1）
+ 	if (!bOk) { bProtoBoost = false; ProtoPulseClk = 0.f; bProtoPulse = false; }
+ 	ProtoStepMark = bOk ? SimSteps : -1;   // 🔴 tune8 3 回目: 跳ね返りの門 = 「この刻みを試作の式で踏んだ」の印（刻みの番号）。宙の刻みはここを通らない = 番号が古いまま = 跳ね返りの側で弾く
+ 	return bOk;
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+index 0be76693..c6fc72e2 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+@@ -1718,6 +1718,9 @@ static float GXGearCCProtoIdle = -1.f, GXGearCCProtoNormK = -1.f, GXGearCCProtoA
+ static float GXGearCCProtoBrakeK = -1.f, GXGearCCProtoBounce = -1.f, GXGearCCProtoReturnK = -1.f, GXGearCCProtoTurnK = -1.f, GXGearCCProtoLift = -1.f, GXGearCCProtoCoast = -1.f;
+ static int32 GXGearCCProtoAssist = -1, GXGearCCProtoBoostFx = 1, GXGearCCProtoLog = 1;
+ static float GXGearCCProtoBounceMin = -1.f;
++#if !UE_BUILD_SHIPPING
++static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"), TEXT(""), TEXT("CC 証人のリグ（tune8 3 回目）: 決まった入力の台本（xgear.CCScript）を始める刻みに、その機体を置く点 = x:y:向き（盤面の m と °・空 = 置かない）"));
++#endif
+ static int32 GXGearCCProtoMode = -1;
+ static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
+ static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
+@@ -1758,6 +1761,7 @@ namespace
+ 	//                                         牛歩  通常  加速  押す   行き着く 滑り  ブレーキ 跳ね返り 向き直り 舵   浮き  落ちる率 補助
+ 	//   🔴 tune8: 組 3〜5 = 強い組（組 2）の浮き・滑り・跳ね返り・落ちる率・向き直り・牛歩のまま + 通常の速さと加速 = 今の操作（× 1.0）+ ブーストの形 1（押す力 = 役の加速 × (元 + 伸び × 速さ ÷ 役の最高速)・上限 = 役の最高速 × 上限）
+ 	//                                                                                                                 形  元    伸び  上限  戻る速さの上限
++	//   🔴 tune8 3 回目: 組 6〜8 は補助 = 7（補助 8「続けて跳ね返るほど下限を上げる」を外した = 押し続けた 2 回目以降の当たりで止まらない）
+ 	//   🔴 tune8 3 回目: 組 6〜8 = 組 4 の浮きと滑りのまま + ブーストの形 2（一定の押す力 + 周期の加速）+ Space なしでも跳ね返る + 見えない壁でも跳ね返る + 戻る速さの上限なし。最高速 = 組 4（× 1.5）の 100% / 90% / 80%
+ 	//      組 0〜5 の行の末尾（一定の押す力〜見えない壁）は書いていない = 0 = 使わない / 前のまま
+ 	const FCCProtoSet GCCProtoSets[9] = {
+@@ -1768,9 +1772,9 @@ namespace
+ 		{ TEXT("tune8 おとなしい"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 0.25f, 1.5f, 16.f },
+ 		{ TEXT("tune8 強い"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 1, 1.f, 1.00f, 2.2f, 16.f },
+ 		//                                                                                                                形 （元 伸び = 使わない）上限 戻る上限 ｜ 一定  脈の秒 周期  巡航   落ち   Space なし 見えない壁
+-		{ TEXT("3 回目 100%"),      2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.50f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
+-		{ TEXT("3 回目 90%（既定）"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.35f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
+-		{ TEXT("3 回目 80%"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 15, 2, 1.f, 0.f, 1.20f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 } };
++		{ TEXT("3 回目 100%"),      2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 7, 2, 1.f, 0.f, 1.50f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
++		{ TEXT("3 回目 90%（既定）"), 2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 7, 2, 1.f, 0.f, 1.35f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 },
++		{ TEXT("3 回目 80%"),       2.0f, 1.00f, 1.0f, 20.f, 1.30f, 0.4f, 1.0f, 0.75f, 1.3f, 1.0f, 18.f, 6.f, 7, 2, 1.f, 0.f, 1.20f, -1.f,   0.16f, 0.25f, 2.4f, 0.88f, 0.08f, 1, 1 } };
+ 	float GCCProtoLiftCm = 12.f;
+ 	// 試作を掛ける機体か = 口が入・手元で人が操る・網の役 Local・bot が動かしていない
+ 	bool CCProtoWanted(const AXGearCCPawn* P)
+@@ -2717,6 +2721,19 @@ void AXGearCCPawn::TickNet(float Dt)
+ 		if (!bNetScriptOn && XGearCCSimStat::ScriptMode() != 0 && Move->NetOwnSteps >= 600)
+ 		{
+ 			bNetScriptOn = true;
++#if !UE_BUILD_SHIPPING
++			{
++				// 🔴 tune8 3 回目の証人のリグ: 台本を決めた点から始める（xgear.CCScriptAt "x:y:向き"・空 = 前のまま）
++				static const auto* CvAt = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCScriptAt"));
++				const FString At = CvAt ? CvAt->GetString() : FString();
++				TArray<FString> Fa; At.ParseIntoArray(Fa, TEXT(":"), true);
++				if (Fa.Num() >= 3)
++				{
++					PlaceAt(FVector2D(FCString::Atof(*Fa[0]), FCString::Atof(*Fa[1])), FCString::Atof(*Fa[2]));
++					UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-AT] %s を台本の始めに (%s, %s) 向き %s° へ置いた"), *GetName(), *Fa[0], *Fa[1], *Fa[2]);
++				}
++			}
++#endif
+ 			Move->bScript = true;
+ 			Move->ScriptStep0 = Move->SimSteps;
+ 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から"), *GetName(), Move->NetOwnSteps);

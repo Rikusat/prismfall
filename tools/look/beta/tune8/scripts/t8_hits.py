@@ -5,7 +5,7 @@
 
   場面 = 台本の「# 名前」の行は UE に届かない → 台本の置き直しの行（xgear.CCVfxDo me:…）と、その次のキーの行（space / w）で切る。
   場面ごとに、最初の当たり（面へ 1 m/s より速い）= 種類・相手（[CC-WALL] の行の類の札 = 同じフレームの物）・当たる前の速さ・面へ向かう速さ・入る角（面の法線からの角 = 0° が正面）・後の速さ・跳ね返ったか。
-  「止まった」= 最初の当たりで跳ね返らず、後の速さが 1 m/s より遅い。場面の中の当たりの数と、降下の数（記録の行の「降下」の増え）も出す。
+  「止まった」= 最初の当たりで跳ね返らず、後の速さが 1 m/s より遅い。2 回目以降の当たり（押し続けた時）は別に数える = 面へ 4 m/s より速いのに跳ね返らなかった数・後の速さが 1 m/s 未満の数。場面の中の当たりの数と、降下の数（記録の行の「降下」の増え）も出す。
 """
 import io
 import math
@@ -59,7 +59,7 @@ def read(p):
 
 
 def main():
-    tot = stop = 0
+    tot = stop = later = later_fast_nob = later_stop = 0
     for p in sys.argv[1:]:
         print("== %s" % p.replace("\\", "/").split("/")[-2])
         print("| 置いた点と向き | キー | 最初の当たりの相手 | 当たる前 m/s | 面へ m/s | 入る角 | 後 m/s | 跳ね返った | 止まった | 場面の当たりの数 | 降下 |")
@@ -72,8 +72,14 @@ def main():
             st = (not h["b"]) and h["v1"] < 1.0
             tot += 1
             stop += 1 if st else 0
+            for h2 in s["hits"][1:]:
+                later += 1
+                if not h2["b"]:
+                    later_fast_nob += 1 if h2["into"] > 4.0 else 0
+                    later_stop += 1 if h2["v1"] < 1.0 else 0
             print("| %s | %s | %s（%s）| %.1f | %.1f | %.0f° | %.1f | %s | %s | %d | %d |" % (s["place"], s["keys"], h["kind"], h["what"], h["v0"], h["into"], ang, h["v1"], "はい" if h["b"] else "いいえ",
                                                                                  "🔴 はい" if st else "いいえ", len(s["hits"]), s["drop1"] - (s["drop0"] or 0)))
+    print("2 回目以降の当たり（押し続けた時）%d 件・うち面へ 4 m/s より速いのに跳ね返らなかった %d 件・後の速さが 1 m/s 未満（止まった）%d 件" % (later, later_fast_nob, later_stop))
     print("最初の当たり %d 件・止まった %d 件 ｜ 行に出なかった当たり（1 フレームに 2 回以上 = 番号の跳び・最後のランの分）%d" % (tot, stop, read.skipped))
     return 0
 
