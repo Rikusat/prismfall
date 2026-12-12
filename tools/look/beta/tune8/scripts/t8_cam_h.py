@@ -47,25 +47,28 @@ def read(p):
 
 
 def main():
-    print("| ラン | 自機 | ① 既定 z cm | ② H の後 | ③ もう一度 H | ④ 外した口の後 | 上げ幅 ① − ② cm | ③ = ① | ④ = ③（陰性対照）| [CC-CAM] の持ち上げ m の並び | H の行 |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| ラン | 自機 | ① 既定 z cm | ② H の後 | ③ もう一度 H | ④ 外した口の後 | 上げ幅 ① − ② cm | [CC-CAM] と合う | ③ = ①（全機）| ④ = ③（全機・陰性対照）| [CC-CAM] の持ち上げ m の並び | H の行 |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for p in sys.argv[1:]:
         snaps, cams, keys, unk = read(p)
         if len(snaps) < 4:
             print("| %s | getall が %d 回（4 回の筈）|" % (p, len(snaps)))
             continue
-        own = None
-        for k in snaps[0]:
-            if k in snaps[1] and abs(snaps[0][k] - snaps[1][k]) > 0.5:
-                own = k
-        if own is None:
-            print("| %s | H で高さが変わった機体が無い（① と ② が同じ）|" % p)
+        # 🔴 自機 = XGearCCPawn_0（手元の人の機体が最初に生まれる・画角の確かめ fx2 で自機のカメラ = _0 だった）。
+        #    H の口は全部の機体のカメラに掛かる = 「H で高さが変わった機体」では自機を決められない（最初の版はそれで _7 を取り違えた）。
+        #    自機の [CC-CAM]（自機だけが出す）の最後の持ち上げ × 100 と ① − ② が合うかも出す
+        own = "XGearCCPawn_0"
+        if own not in snaps[0] or own not in snaps[1]:
+            print("| %s | 自機 XGearCCPawn_0 の行が無い |" % p)
             continue
         z = [s.get(own) for s in snaps[:4]]
         up = z[0] - z[1]
-        print("| %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %s | %s | %s | %d |" % (
-            p.replace("\\", "/").split("/")[-2], own, z[0], z[1], z[2], z[3], up,
-            "はい" if abs(z[2] - z[0]) < 0.05 else "いいえ", "はい" if abs(z[3] - z[2]) < 0.05 else "いいえ",
+        back_all = all(abs(snaps[2][k] - snaps[0][k]) < 0.05 for k in snaps[0] if k in snaps[2])
+        neg_all = all(abs(snaps[3][k] - snaps[2][k]) < 0.05 for k in snaps[2] if k in snaps[3])
+        cam_ok = bool(cams) and abs(max(cams[-1], cams[-3] if len(cams) >= 3 else cams[-1]) * 100.0 - up) < 0.05
+        print("| %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %s | %s | %s | %s | %d |" % (
+            p.replace("\\", "/").split("/")[-2], own, z[0], z[1], z[2], z[3], up, "はい" if cam_ok else "いいえ",
+            "はい" if back_all else "いいえ", "はい" if neg_all else "いいえ",
             " → ".join("%.2f" % c for c in cams), keys))
 
 
