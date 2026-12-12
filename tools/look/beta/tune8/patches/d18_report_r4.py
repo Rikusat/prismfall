@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # tune8 4 回目: REPORT_tune8.md の末尾に §R4 を足す。頭の「最後のビルド」の行に 4 回目の案内。
-#   使い方: py -3 -X utf8 d18_report_r4.py "<盤面 B>" "<暗闇固定>" "<盤面 A>"
+#   使い方: py -3 -X utf8 d18_report_r4.py "<盤面 B>" "<暗闇固定>" "<盤面 A>" "<見張りの行>" <メモリの表のファイル>
 import io
 import os
 import sys
@@ -11,6 +11,8 @@ s = io.open(P, encoding="utf-8", newline="").read()
 CRLF = "\r\n" in s
 s = s.replace("\r\n", "\n")
 CCK, FIX, CCA = sys.argv[1], sys.argv[2], sys.argv[3]
+MON = sys.argv[4]
+MEM = io.open(sys.argv[5], encoding="utf-8").read().strip()
 TABLE = io.open(os.path.join(ROOT, "tools", "look", "beta", "tune8", "proto", "r4_series_table.md"), encoding="utf-8").read().strip().split("\n")
 TABLE = "\n".join(l for l in TABLE if l.startswith("|"))
 HITS = io.open("C:/xgear_tools/tune8/hits_r4_roles.md", encoding="utf-8").read().strip().split("\n")
@@ -105,13 +107,21 @@ Ric の言葉:「アサルトとディフェンダー、オペレーターは xg
 | 盤面 B 暗闇に固定 | @@FIX@@ | `gate_runs_cck_t84.txt` |
 | 盤面 A | @@CCA@@ | `C:/xgear_tools/t84_cc.out` |
 
-### R4-5 取れていない物（4 回目）
+### R4-5 メモリ（UE のジョブ中の最小の空き・15:14〜17:51）
+
+@@MON@@
+
+@@MEM@@
+
+- ジョブごとの全部の行 = `tools/look/beta/tune8/job_mem_r4.txt`（道具 `scripts/job_mem.py`・種類ごとの表 = `scripts/job_mem_table.py`）。
+
+### R4-6 取れていない物（4 回目）
 
 - 人の手での手触り。周期ごとの音（周期の加速は既定で切）。
 - 曲がりながら Space を押した時の速さ（直線だけ測った = 曲がって速さが落ちた分は同じ加速で上限へ戻る = 式の読み・未測定）。
 - 落とし口へ上限の速さで入る・麻痺・アンカーフィールドの中から Space（3 回目と同じく未測定）。
 """
-R4 = R4.replace("@@CCK@@", CCK).replace("@@FIX@@", FIX).replace("@@CCA@@", CCA)
+R4 = R4.replace("@@CCK@@", CCK).replace("@@FIX@@", FIX).replace("@@CCA@@", CCA).replace("@@MON@@", MON).replace("@@MEM@@", MEM)
 assert "@@" not in R4
 s = s.rstrip("\n") + "\n" + R4
 io.open(P, "w", encoding="utf-8", newline="").write(s.replace("\n", "\r\n") if CRLF else s)

@@ -10,6 +10,8 @@ def kind(tag):
         return "証人のラン（決まった入力・サーバーだけ）"
     if tag.startswith("proto_shot") or tag.startswith("prot"):
         return "試作の測り（撮るリグ）"
+    if tag.startswith("net_wit"):
+        return "網の世界の陰性対照（UE 2 つ）"
     if tag.startswith("det_"):
         return "同じ種の試合（4 本ずつ）"
     if tag.startswith("script_") or tag.startswith("zdet"):
