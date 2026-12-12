@@ -1244,6 +1244,19 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		if (AWorldSettings* WS = GetWorldSettings()) { WS->SetTimeDilation(FMath::Clamp(GXGearCCTimeK, 0.1f, 16.f)); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT] 時間の倍率 xgear.CCTimeK %.2f を配った"), GXGearCCTimeK);
 	}
+#if !UE_BUILD_SHIPPING
+	if (XGearCCSimStat::ScriptMode() != 0)
+	{
+		// 🔴 tune8 3 回目の証人: 台本の機体が区画の円へ押し戻された数（1 秒に 1 行まで・増えた時だけ）
+		static int32 ZoneSeen = 0; static double ZoneLogAt = -10.0;
+		const AXGearCCPawn* Sz = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
+		if (Sz && Sz->Move && Sz->Move->ZoneHits != ZoneSeen && GetWorld()->GetTimeSeconds() - ZoneLogAt >= 1.0)
+		{
+			ZoneSeen = Sz->Move->ZoneHits; ZoneLogAt = GetWorld()->GetTimeSeconds();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT-ZONE] %s ｜ 刻み %lld ｜ 敵の拠点の区画の円へ押し戻された刻み 累計 %d"), *Sz->GetName(), Sz->Move->SimSteps, ZoneSeen);
+		}
+	}
+#endif
 	if (XGearCCSimStat::ScriptMode() != LastScript)
 	{
 		// 台本を載せる機体 = 仮配置の 1 機目（居なければ自機）。600 刻み（5 秒）置いてから始める = 置いた直後の落ち着きを待つ
