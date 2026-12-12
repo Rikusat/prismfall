@@ -18,6 +18,7 @@
 #include "XGearCCCombatView.h"   // docs/93 P1: 撮るリグ（見せ弾の口）
 #include "XGearCCWall.h"         // p230: 撮るリグの結晶の壁（名札・味方の影の枚）
 #include "XGearCCPawn.h"
+#include "Components/BoxComponent.h"   // 🔴 tune9 段 1: 直線の測り（船体の箱で掃く）
 #include "XGearCCFx2.h"   // P1 VFX 第 1 段: 撮るリグ
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
@@ -462,6 +463,148 @@ AXGearCCPawn* AXGearCCGameMode::PlayerPawn() const
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	return PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
 }
+
+#if !UE_BUILD_SHIPPING
+// ════ 🔴 tune9 段 1 の測る道具 ①（REPORT_tune9 §4・監査 e-8 = 口〔RPC〕にしない・サーバーのコンソールの口・出荷の版に無い）════
+//   xgear.CCNetPlace "r:x:y:向き[:z];…" = 刻み r で機体を盤面の (x, y) 向きへ置き直す（z = 層のある所の床の高さ m）。各機体に 1 回ずつ・置き直し = 番号が進む = クライアントは正解へ跳ぶ
+//     r = サーバーの遠くの機体 = 使った入力の番号 − xgear.CCNetPlaceS0（クライアントの台本の始まり ≒ 600）/ 台本の機体（スタンドアロン）= 台本の刻み
+//   xgear.CCNetWrap "r0:r1:y0:y1" = 刻み r0〜r1 の間、盤面の y が y1 を越えたら y0 へ戻す（速度と向きはそのまま・番号が進む = クライアントは正解へ跳ぶ）
+static TAutoConsoleVariable<FString> CVarXGearCCNetPlace(TEXT("xgear.CCNetPlace"), TEXT(""), TEXT("CC tune9 道具 ①（サーバー）: r:x:y:向き[:z];… = 刻み r で置き直す（遠くの機体 = 入力の番号 − xgear.CCNetPlaceS0 / 台本の機体 = 台本の刻み）"));
+static int32 GXGearCCNetPlaceS0 = 600;
+static FAutoConsoleVariableRef CVarXGearCCNetPlaceS0(TEXT("xgear.CCNetPlaceS0"), GXGearCCNetPlaceS0, TEXT("CC tune9 道具 ①: 遠くの機体の刻み = 使った入力の番号 − これ（クライアントの台本が始まる番号 ≒ 600）"));
+static TAutoConsoleVariable<FString> CVarXGearCCNetWrap(TEXT("xgear.CCNetWrap"), TEXT(""), TEXT("CC tune9 道具 ①（サーバー）: r0:r1:y0:y1 = 刻み r0〜r1 の間、盤面の y が y1 を越えたら y0 へ戻す（速度はそのまま）"));
+static void XGearCCNetToolTick(UWorld* W)
+{
+	const FString Pl = CVarXGearCCNetPlace.GetValueOnGameThread(), Wr = CVarXGearCCNetWrap.GetValueOnGameThread();
+	if (!W || (Pl.IsEmpty() && Wr.IsEmpty()) || W->GetNetMode() == NM_Client) { return; }
+	struct FPl { int64 R = 0; FVector2D P = FVector2D::ZeroVector; float Yaw = 0.f; float Z = 0.f; bool bZ = false; };
+	TArray<FPl> Pls;
+	{
+		TArray<FString> Items; Pl.ParseIntoArray(Items, TEXT(";"), true);
+		for (const FString& It1 : Items)
+		{
+			TArray<FString> F; It1.ParseIntoArray(F, TEXT(":"), true);
+			if (F.Num() < 4) { continue; }
+			FPl P; P.R = FCString::Atoi64(*F[0]); P.P = FVector2D(FCString::Atof(*F[1]), FCString::Atof(*F[2])); P.Yaw = FCString::Atof(*F[3]);
+			if (F.Num() >= 5) { P.Z = FCString::Atof(*F[4]); P.bZ = true; }
+			Pls.Add(P);
+		}
+	}
+	TArray<FString> Wf; Wr.ParseIntoArray(Wf, TEXT(":"), true);
+	const bool bWrap = Wf.Num() >= 4;
+	const int64 Wr0 = bWrap ? FCString::Atoi64(*Wf[0]) : 0, Wr1 = bWrap ? FCString::Atoi64(*Wf[1]) : 0;
+	const float Wy0 = bWrap ? FCString::Atof(*Wf[2]) : 0.f, Wy1 = bWrap ? FCString::Atof(*Wf[3]) : 0.f;
+	static TMap<TWeakObjectPtr<AXGearCCPawn>, int32> Next;
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (!P->Move || P->bIsDecoy) { continue; }
+		int64 R = -1;
+		if (P->Move->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote) { R = int64(P->Move->AckSeq) - GXGearCCNetPlaceS0; }
+		else if (P->Move->bScript) { R = P->Move->SimSteps - P->Move->ScriptStep0; }
+		if (R < 0) { continue; }
+		int32& K = Next.FindOrAdd(P);
+		while (K < Pls.Num() && R >= Pls[K].R)
+		{
+			const FPl& Q = Pls[K];
+			if (Q.bZ) { P->PlaceAtLevel(Q.P, Q.Yaw, Q.Z); } else { P->PlaceAt(Q.P, Q.Yaw); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETPLACE] %s %s 刻み %lld（表 %lld・%d 番目）→ (%.1f, %.1f) 向き %.0f°%s ｜ 番号 %u・置き直しの番号 %d"), *P->NameTag, *P->GetName(), R, Q.R, K, Q.P.X, Q.P.Y, Q.Yaw,
+			       Q.bZ ? *FString::Printf(TEXT("・床 %.1f m"), Q.Z) : TEXT(""), P->Move->AckSeq, int32(P->Move->PlaceSerial));
+			++K;
+		}
+		if (bWrap && R >= Wr0 && R < Wr1 && Wy1 > Wy0 && P->MapXY().Y > Wy1)
+		{
+			P->SetActorLocation(P->GetActorLocation() + FVector(0.f, (Wy1 - Wy0) * 100.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);   // 盤面の +y = 世界の −Y
+			++P->Move->PlaceSerial;   // クライアントは正解へ跳ぶ（控えの入力を正解の姿から踏み直す = SnapToNet）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETWRAP] %s 刻み %lld 速さ %.3f m/s → y %.1f（番号 %u・置き直しの番号 %d）"), *P->NameTag, R, float(P->Move->Velocity.Size2D()) / 100.f, P->MapXY().Y, P->Move->AckSeq, int32(P->Move->PlaceSerial));
+		}
+	}
+}
+// 🔴 tune9 段 1（REPORT_tune9 §4 の判断できない 1 つ）: 盤面の最長の直線 = 自機の船体の箱を、格子の点から 72 の向きへ掃く（当たり = 船体と同じ応答・機体は除く）→ 上位を床の続き（2 m ごと・±0.5 m）で切る
+//   xgear.CCStraightProbe [格子 m = 8] [長さの上限 m = 320]。スタンドアロンで 1 回（重い = 数秒〜数十秒）
+static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCStraightProbe(TEXT("xgear.CCStraightProbe"), TEXT("CC tune9: 盤面の最長の直線（船体の箱で掃く・床の続きで切る）= [CC-STRAIGHT]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		const float Grid = A.IsValidIndex(0) ? FMath::Max(2.f, FCString::Atof(*A[0])) : 8.f;
+		const float MaxM = A.IsValidIndex(1) ? FMath::Clamp(FCString::Atof(*A[1]), 20.f, 600.f) : 320.f;
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		AXGearCCPawn* Me = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
+		const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+		if (!Me || !Me->Hull || !Bd || !Me->Move) { UE_LOG(LogTemp, Error, TEXT("[CC-STRAIGHT] 🔴 自機・船体・盤面が無い")); return; }
+		const double T0 = FPlatformTime::Seconds();
+		const bool bWalk = Bd->WalkMin.X < Bd->WalkMax.X && Bd->WalkMin.Y < Bd->WalkMax.Y;
+		const FVector2D Bmin = bWalk ? Bd->WalkMin : Bd->BoundsMin, Bmax = bWalk ? Bd->WalkMax : Bd->BoundsMax;
+		const FVector Ext = Me->Hull->GetScaledBoxExtent();
+		const float HoverZ = Me->Move->HoverCm() + Ext.Z + 2.f;
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(CCStraightProbe), false);
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { QP.AddIgnoredActor(*It); }
+		const FCollisionResponseParams RP(Me->Hull->GetCollisionResponseToChannels());
+		const ECollisionChannel Ch = Me->Hull->GetCollisionObjectType();
+		const float Z0 = float(Me->GetActorLocation().Z);
+		auto FloorAt = [&](const FVector2D& M, float& OutZ) -> bool
+		{
+			const FVector P = UXGearCCBoard::MapToWorld(M, Z0);
+			FHitResult H;
+			if (!W->LineTraceSingleByChannel(H, FVector(P.X, P.Y, Z0 + 3000.0), FVector(P.X, P.Y, Z0 - 6000.0), Ch, QP, RP)) { return false; }
+			if (H.ImpactNormal.Z < 0.95f) { return false; }
+			OutZ = float(H.ImpactPoint.Z);
+			return true;
+		};
+		struct FLn { float Len = 0.f; FVector2D S = FVector2D::ZeroVector; float Yaw = 0.f; float Z = 0.f; };
+		TArray<FLn> All;
+		int32 NStart = 0, NSweep = 0;
+		for (float X = Bmin.X; X <= Bmax.X; X += Grid)
+		{
+			for (float Y = Bmin.Y; Y <= Bmax.Y; Y += Grid)
+			{
+				float Fz = 0.f;
+				if (!FloorAt(FVector2D(X, Y), Fz)) { continue; }
+				++NStart;
+				const FVector S0 = UXGearCCBoard::MapToWorld(FVector2D(X, Y), Fz + HoverZ);
+				if (W->OverlapAnyTestByChannel(S0, FQuat::Identity, Ch, FCollisionShape::MakeBox(Ext * 0.98f), QP, RP)) { continue; }   // 始めの点が当たりの中
+				for (int32 k = 0; k < 72; ++k)
+				{
+					const float MapYaw = 5.f * float(k);
+					const float WYaw = UXGearCCBoard::MapYawToWorld(MapYaw);
+					const FVector Dir = FRotator(0.f, WYaw, 0.f).Vector();
+					FHitResult H;
+					++NSweep;
+					const bool bHit = W->SweepSingleByChannel(H, S0, S0 + Dir * (MaxM * 100.f), FRotator(0.f, WYaw, 0.f).Quaternion(), Ch, FCollisionShape::MakeBox(Ext), QP, RP);
+					const float L = bHit ? float(H.Distance) / 100.f : MaxM;
+					if (L >= 60.f) { FLn Ln; Ln.Len = L; Ln.S = FVector2D(X, Y); Ln.Yaw = MapYaw; Ln.Z = Fz; All.Add(Ln); }
+				}
+			}
+		}
+		All.Sort([](const FLn& L1, const FLn& L2) { return L1.Len > L2.Len; });
+		// 上位 200 本を床の続き（2 m ごと・始めの床から ±0.5 m・床の向き 0.95 以上）で切る
+		TArray<FLn> Cut;
+		for (int32 i = 0; i < FMath::Min(200, All.Num()); ++i)
+		{
+			FLn Ln = All[i];
+			const FVector2D D2(FMath::Cos(FMath::DegreesToRadians(Ln.Yaw)), FMath::Sin(FMath::DegreesToRadians(Ln.Yaw)));
+			float Ok = 0.f;
+			for (float d = 2.f; d <= Ln.Len; d += 2.f)
+			{
+				float Fz = 0.f;
+				if (!FloorAt(Ln.S + D2 * d, Fz) || FMath::Abs(Fz - Ln.Z) > 50.f) { break; }
+				Ok = d;
+			}
+			Ln.Len = Ok;
+			Cut.Add(Ln);
+		}
+		Cut.Sort([](const FLn& L1, const FLn& L2) { return L1.Len > L2.Len; });
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] 盤面 %s ｜ 格子 %.0f m・始めの点 %d・掃き %d・60 m 以上 %d 本 ｜ 船体 %.2f × %.2f × %.2f m・浮き %.2f m ｜ %.1f 秒"),
+		       *UXGearCCBoard::CCMapShort(W), Grid, NStart, NSweep, All.Num(), Ext.X / 50.f, Ext.Y / 50.f, Ext.Z / 50.f, HoverZ / 100.f, float(FPlatformTime::Seconds() - T0));
+		int32 NOut = 0;
+		for (const FLn& Ln : Cut)
+		{
+			if (NOut >= 15) { break; }
+			++NOut;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] %d: 長さ %.0f m（床の続き・当たりまで）｜ 始め (%.1f, %.1f) 向き %.0f° ｜ 床 %.2f m"), NOut, Ln.Len, Ln.S.X, Ln.S.Y, Ln.Yaw, Ln.Z / 100.f);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] 最長 = %.0f m（250 m の直線 %s）"), Cut.Num() > 0 ? Cut[0].Len : 0.f, (Cut.Num() > 0 && Cut[0].Len >= 250.f) ? TEXT("在る") : TEXT("無い"));
+	}));
+#endif
 
 void AXGearCCGameMode::BeginPlay()
 {
@@ -1172,6 +1315,20 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		const AXGearCCGameState* Gh = AXGearCCGameState::Get(GetWorld());
 		if (Gh && Gh->MatchStartTime >= 0.f && Gh->Elapsed() >= GXGearCCHudShot) { bHudShotDone = true; FlowShot(*FString::Printf(TEXT("hud_%.0f"), GXGearCCHudShot)); }
 	}
+	// 🔴 tune9 段 1: 規則（試合）の無い世界の走行の型 = 世界の時刻 1 秒で 1 回（-ExecCmds は最初のフレームの後に当たる）。試合が始まると規則が決め直す
+	if (!Rules)
+	{
+		AXGearCCGameState* GSm = AXGearCCGameState::Get(GetWorld());
+		if (GSm && GSm->MoveKind == 255 && GetWorld()->GetTimeSeconds() >= 1.0)
+		{
+			const TCHAR* WhyM = TEXT("");
+			GSm->MoveKind = uint8(XGearCCCfg::MoveKindWant(WhyM));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MOVEKIND] 走行の型 = %d（%s・規則の無い世界 = 世界の時刻 1 秒）"), int32(GSm->MoveKind), WhyM);
+		}
+	}
+	#if !UE_BUILD_SHIPPING
+	XGearCCNetToolTick(GetWorld());   // 🔴 tune9 段 1 の道具 ①（口が空なら何もしない）
+	#endif
 	TickRig(DeltaSeconds);
 	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
 	if (UXGearCCRules::MatchWanted())

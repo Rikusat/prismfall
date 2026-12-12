@@ -182,6 +182,8 @@ struct FXGearCCNetOwn
 	UPROPERTY() float PanT = 0.f;     // 🔴 docs/78 §5z-17: 加速パネルの加速の残り（運動の状態・持ち主だけ）
 	UPROPERTY() float PanCdT = 0.f;   // 加速パネルの再使用の残り
 	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
+	UPROPERTY() uint8 PBounceN = 0;   // 🔴 tune9 段 1: 型 1 の跳ね返りの後の窓（刻みの数・持ち主だけ・窓の間だけ変わる）
+	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -226,4 +228,6 @@ struct FXGearCCNetState
 	UPROPERTY() float PanT = 0.f;     // 🔴 docs/78 §5z-17: 加速パネルの加速の残り（運動の状態・持ち主だけ）
 	UPROPERTY() float PanCdT = 0.f;   // 加速パネルの再使用の残り
 	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
+	UPROPERTY() uint8 PBounceN = 0;   // 🔴 tune9 段 1: 型 1 の跳ね返りの後の窓（刻みの数・持ち主だけ・窓の間だけ変わる）
+	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
 };

@@ -1695,6 +1695,11 @@ static float GXGearCCProtoBounceMin = -1.f;
 static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"), TEXT(""), TEXT("CC 証人のリグ（tune8 3 回目）: 決まった入力の台本（xgear.CCScript）を始める刻みに、その機体を置く点 = x:y:向き（盤面の m と °・空 = 置かない）"));
 #endif
 static int32 GXGearCCProtoMode = -1;
+// 🔴 tune9 段 1 の測る道具（診断だけ・既定 0 = 出さない）
+static int32 GXGearCCSpdLog = 0, GXGearCCHitLog = 0, GXGearCCProxyLog = 0;
+static FAutoConsoleVariableRef CVarXGearCCSpdLog(TEXT("xgear.CCSpdLog"), GXGearCCSpdLog, TEXT("CC tune9 道具 ②: N > 0 = N 刻みごとに [CC-SPD]（速さ・入力・窓・位置）を出す = サーバーの遠くの機体・自機の予測・台本の機体だけ（既定 0）"));
+static FAutoConsoleVariableRef CVarXGearCCHitLog(TEXT("xgear.CCHitLog"), GXGearCCHitLog, TEXT("CC tune9 道具 ②: 1 = 型 1 の当たり [CC-HIT] と跳ね返り [CC-BOUNCE] を出す（サーバー・スタンドアロン = 刻む全機体・既定 0）"));
+static FAutoConsoleVariableRef CVarXGearCCProxyLog(TEXT("xgear.CCProxyLog"), GXGearCCProxyLog, TEXT("CC tune9 他機の見えの測り: 1 = クライアントが置いた他機の位置を毎フレーム [CC-PROXY]（既定 0）"));
 static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
 static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
 static FAutoConsoleVariableRef CVarXGearCCProtoPeriod(TEXT("xgear.CCProtoPeriod"), GXGearCCProtoPeriod, TEXT("CC 試作 3 回目: Space の周期の加速の周期 秒（−1 = 組 = 2.4・もう 1 つの候補 = 2.0）"));
@@ -1828,6 +1833,22 @@ namespace
 		C.bPulseOn = (GXGearCCProtoPulse >= 0) ? (GXGearCCProtoPulse != 0) : (S.PulseOff == 0);
 		GCCProtoLiftCm = Pick(GXGearCCProtoLift, S.LiftCm);
 	}
+	// 🔴 tune9 段 1（docs/78 §5z-34・案 B・N-3）: 型 1 の組 = コードの表だけ（cvar を読まない = サーバーとクライアントで同じ値）。ロール → 組 = 4 回目の既定（アサルト・ディフェンダー・オペレーター 11 / サポート 9 / ジャマー 10）
+	//    = CCProtoFill の口が全部 既定のときと同じ値（docs/78 §5z-34: 2.0 秒で各ロールの最高速・保つ・周期なし・Space なしでも跳ね返る・見えない壁でも・戻る速さの上限なし・4 m/s より遅い当たりは前の応答・浮き 18 cm）
+	int32 CCProtoSetTable(int32 Role) { return (Role == 2) ? 9 : ((Role == 4) ? 10 : 11); }
+	void CCProtoFillTable(UXGearCCMovement::FProtoCfg& C, int32 RoleIdx)
+	{
+		const FCCProtoSet& S = GCCProtoSets[CCProtoSetTable(RoleIdx)];
+		C.IdleMps = S.Idle; C.NormK = S.NormK; C.AccK = S.AccK; C.ThrustMps2 = S.Thrust; C.BoostK = S.BoostK; C.SlideGrip = S.Slide;
+		C.BrakeK = S.BrakeK; C.Bounce = S.Bounce; C.ReturnK = S.ReturnK; C.TurnK = S.TurnK; C.CoastMps2 = S.Coast;
+		C.Assist = S.Assist; C.bBoostFx = true; C.BounceMinMps = 4.f;
+		C.BoostMode = S.Mode; C.FbBaseK = S.FbBase; C.FbGain = S.FbGain; C.CapK = S.CapK; C.BounceMaxMps = S.BounceMax;
+		C.BaseAccK = S.BaseAcc; C.PulseSec = S.PulseSec; C.PeriodSec = (S.Period > 0.f) ? S.Period : 2.4f;
+		C.PulseK = 1.f; C.CruiseK = (S.Cruise > 0.f) ? S.Cruise : 0.88f; C.OverDecK = S.OverDec;
+		C.bBounceAlways = S.BounceAlways != 0; C.bZoneBounce = S.ZoneBounce != 0; C.BoostFxMode = 1;
+		C.RampSec = S.RampSec; C.bPulseOn = (S.PulseOff == 0);
+		GCCProtoLiftCm = S.LiftCm;   // 見た目の浮き（4 回目の組 = 18 cm・全部の組で同じ）
+	}
 #if !UE_BUILD_SHIPPING
 	// 撮るリグ（実キーの口 = PlayerController::InputKey）: xgear.CCProtoKeys "w space shift ctrl lmb s a d b"（空 = 全部離す）・xgear.CCProtoTurn <カウント/秒> <秒>（マウスの左右を入れ続ける = 照準を回す）
 	FString GCCProtoKeysWant;
@@ -1870,7 +1891,7 @@ void AXGearCCPawn::TickProto(float Dt)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] リグ: 実キーの口へ入れた = 「%s」"), *GCCProtoKeysWant);
 		}
-		if (IsLocallyControlled() && Move && Move->bProto && !GCCProtoWrap.IsEmpty())   // 🔴 試作が掛かっている機体だけ（口が切・bot が操る機体・スタンドアロンでない世界では働かない = 監査 軽い 3）
+		if (IsLocallyControlled() && Move && Move->bProto && !GCCProtoWrap.IsEmpty() && GetNetMode() == NM_Standalone)   // 🔴 試作が掛かっている機体だけ（口が切・bot が操る機体・スタンドアロンでない世界では働かない = 監査 軽い 3）
 		{
 			FString W0, W1;
 			if (GCCProtoWrap.Split(TEXT(":"), &W0, &W1))
@@ -1984,9 +2005,11 @@ void AXGearCCPawn::PollInput(float Dt)
 	// 🔴 C-4H 段 2（Ric 2026-11-17）: ブレーキ = B（前 = Alt・Space）/ ブースト = Space（前 = Shift）/ Shift = 自由アングル。
 	//    CORE CONQUEST の入力だけ（PRISMFALL の入力は別のクラス = 変えていない）
 	// 🔴 tune7 段 B（操作の試作・xgear.CCProto 1 の間だけ）: ブレーキ = Ctrl（B は読まない）・牛歩は運動の中（スロットル 0 のまま渡す）。口が切 = 前のまま
-	const bool bProtoMe = CCProtoWanted(this);
-	const bool bBr = bProtoMe ? (PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl)) : PC->IsInputKeyDown(EKeys::B);
-	if (!bProtoMe && FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
+	const bool bKind1 = Move && Move->MoveKind == 1;   // 🔴 tune9 段 1: 型 1 = 新しい走行の入力の読み（4 回目の試作と同じ = Ctrl = ブレーキ・B は読まない・牛歩は運動の中・飛行中は Space だけでも前へ）
+	const bool bProtoMe = !bKind1 && CCProtoWanted(this);   // 型 0 の口の試作（xgear.CCProto・スタンドアロンの人の機体だけ = 前のまま）
+	const bool bKeysNew = bKind1 || bProtoMe;
+	const bool bBr = bKeysNew ? (PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl)) : PC->IsInputKeyDown(EKeys::B);
+	if (!bKeysNew && FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
 	{
 		T = XGearCCCfg::Hand().IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
@@ -2002,7 +2025,7 @@ void AXGearCCPawn::PollInput(float Dt)
 		bViewKeyPrev = bViewKey;
 	}
 	const bool bBoostKey = PC->IsInputKeyDown(EKeys::SpaceBar);
-	if (bProtoMe && Move && Move->bFlying && FMath::IsNearlyZero(T) && bBoostKey && !bBr) { T = 1.f; }   // 🔴 tune7 段 B: 飛行中（前の式で踏む）= Space だけでも前へ進む（最低限の合わせ）
+	if (bKeysNew && Move && Move->bFlying && FMath::IsNearlyZero(T) && bBoostKey && !bBr) { T = 1.f; }   // 🔴 tune7 段 B: 飛行中（前の式で踏む）= Space だけでも前へ進む（最低限の合わせ）
 	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
 	if (XGearCCCfg::Aim().Mode != 0)
 	{
@@ -2035,7 +2058,7 @@ void AXGearCCPawn::PollInput(float Dt)
 		// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
 	}
 	if (Move) { Move->bHeadingLock = bLock; }
-	if (Move) { Move->bProto = bProtoMe; if (bProtoMe) { CCProtoFill(Move->Proto, RoleIdx); } }   // 🔴 tune7 段 B: 人が乗る手元の自機だけ（ほかの機体は Tick の頭で偽へ戻る）
+	if (Move && !bKind1) { Move->bProto = bProtoMe; if (bProtoMe) { CCProtoFill(Move->Proto, RoleIdx); } }   // 🔴 tune7 段 B: 人が乗る手元の自機だけ（ほかの機体は Tick の頭で偽へ戻る）
 	SetDrive(T, St, bBr, bBoostKey);
 	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）。🔴 完成フェーズ 段 1: 変換は運動の刻みの中（docs/86 §3-2）= ここは狙う向きを渡すだけ
 	if (Move && !bLock && XGearCCCfg::Aim().Mode == 3 && XGearCCCfg::Aim().SteerDeg > 0.f)
@@ -2278,6 +2301,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.ClkStep = NetOwn.ClkStep;   // 🔴 監査 β §5t 破-1
 	NetState.OwnStopClk = NetOwn.OwnStopClk; NetState.OwnStopT0 = NetOwn.OwnStopT0;   // 🔴 監査 β §5t 破-A
 	NetState.PanT = NetOwn.PanT; NetState.PanCdT = NetOwn.PanCdT; NetState.PanOwnT = NetOwn.PanOwnT;   // 🔴 docs/78 §5z-17
+	NetState.PBounceN = NetOwn.PBounceN; NetState.PReturnN = NetOwn.PReturnN;   // 🔴 tune9 段 1
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -2321,7 +2345,7 @@ void AXGearCCPawn::LogParity(const TCHAR* Side)
 		TEXT("xgear.CCHover"), TEXT("xgear.CCStepMax"), TEXT("xgear.CCFall"), TEXT("xgear.CCFallMin"), TEXT("xgear.CCAirSupport"), TEXT("xgear.CCWedgeSlide"),
 		TEXT("xgear.CCTipMps"), TEXT("xgear.CCAirRule"), TEXT("xgear.CCEdgeScrub"), TEXT("xgear.CCEdgeAlign"), TEXT("xgear.CCDropEdgeHold"),
 		TEXT("xgear.CCRide"), TEXT("xgear.CCHand"), TEXT("xgear.CCMobK"), TEXT("xgear.CCVMax"), TEXT("xgear.CCAcc"), TEXT("xgear.CCOmega0"), TEXT("xgear.CCBoostInf"),
-		TEXT("xgear.CCRoleHullK"), TEXT("xgear.CCAssaultHullK"), TEXT("xgear.CCKitAsset"), TEXT("xgear.CCCoreScale"), TEXT("xgear.CCBridge") };
+		TEXT("xgear.CCRoleHullK"), TEXT("xgear.CCAssaultHullK"), TEXT("xgear.CCKitAsset"), TEXT("xgear.CCCoreScale"), TEXT("xgear.CCBridge"), TEXT("xgear.CCPawnPush") };   // 🔴 tune9 段 1（監査 e-9）: 押し合いの口
 	FString Cv;
 	for (const TCHAR* N : Names)
 	{
@@ -2329,8 +2353,12 @@ void AXGearCCPawn::LogParity(const TCHAR* Side)
 		Cv += FString::Printf(TEXT("%s=%s;"), N + 6, V ? *V->GetString() : TEXT("?"));
 	}
 	const FVector E = Hull->GetUnscaledBoxExtent();
-	UE_LOG(LogTemp, Warning, TEXT("[CC-PARITY] %s ｜ %s ｜ 役割 %d ｜ 数 VMax=%.4f;Acc=%.4f;Om=%.4f;Leg=%d;Brk=%.4f;Cst=%.4f;Ovr=%.4f;Rev=%.4f;VRef=%.4f;StopK=%.4f;KV=%.4f;Lag=%.4f;Grip=%.4f;BrkT=%.4f;BVMax=%.4f;BAcc=%.4f;BTurn=%.4f;BSec=%.4f;BReg=%.4f;BDel=%.4f;BMin=%.4f;BInf=%d ｜ 箱 %.3f×%.3f×%.3f（運動 %.3f・%.3f・%.3f）｜ cvar %s"),
-	       Side, *GetName(), RoleIdx, Move->VMaxMps, Move->AccMps2, Move->Omega0Deg, Move->bLegacy ? 1 : 0, Move->BrakeAccMps2, Move->CoastAccMps2, Move->OverBleedMps2, Move->RevRatioK,
+	const UXGearCCMovement::FProtoCfg& Pk = Move->Proto;
+	const FString Kind = FString::Printf(TEXT("型 %d・組 Cap=%.4f;Ramp=%.4f;Idle=%.4f;Bnc=%.4f;BMin=%.4f;BMax=%.4f;Cut=%.4f;Ast=%d;Alw=%d;Zon=%d;Mode=%d;Crs=%.4f;Pls=%d;Fx=%d;Lift=%.1f"), int32(Move->MoveKind),   // 🔴 tune9 段 1: 型と組の数（両側で同じはず）
+		Move->MoveKind == 1 ? Pk.CapK : 0.f, Move->MoveKind == 1 ? Pk.RampSec : 0.f, Move->MoveKind == 1 ? Pk.IdleMps : 0.f, Move->MoveKind == 1 ? Pk.Bounce : 0.f, Move->MoveKind == 1 ? Pk.BounceMinMps : 0.f, Move->MoveKind == 1 ? Pk.BounceMaxMps : 0.f, Move->MoveKind == 1 ? Pk.BounceCutS : 0.f,
+		Move->MoveKind == 1 ? Pk.Assist : 0, (Move->MoveKind == 1 && Pk.bBounceAlways) ? 1 : 0, (Move->MoveKind == 1 && Pk.bZoneBounce) ? 1 : 0, Move->MoveKind == 1 ? Pk.BoostMode : 0, Move->MoveKind == 1 ? Pk.CruiseK : 0.f, (Move->MoveKind == 1 && Pk.bPulseOn) ? 1 : 0, Move->MoveKind == 1 ? Pk.BoostFxMode : 0, Move->MoveKind == 1 ? GCCProtoLiftCm : 0.f);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-PARITY] %s ｜ %s ｜ 役割 %d ｜ %s ｜ 数 VMax=%.4f;Acc=%.4f;Om=%.4f;Leg=%d;Brk=%.4f;Cst=%.4f;Ovr=%.4f;Rev=%.4f;VRef=%.4f;StopK=%.4f;KV=%.4f;Lag=%.4f;Grip=%.4f;BrkT=%.4f;BVMax=%.4f;BAcc=%.4f;BTurn=%.4f;BSec=%.4f;BReg=%.4f;BDel=%.4f;BMin=%.4f;BInf=%d ｜ 箱 %.3f×%.3f×%.3f（運動 %.3f・%.3f・%.3f）｜ cvar %s"),
+	       Side, *GetName(), RoleIdx, *Kind, Move->VMaxMps, Move->AccMps2, Move->Omega0Deg, Move->bLegacy ? 1 : 0, Move->BrakeAccMps2, Move->CoastAccMps2, Move->OverBleedMps2, Move->RevRatioK,
 	       Move->RudderVRefMps, Move->StopK, Move->RudderKVK, Move->RudderLagS, Move->GripK, Move->BrakeTurnK, Move->BoostVMaxMps, Move->BoostAccK, Move->BoostTurnK,
 	       Move->BoostSec, Move->BoostRegenSec, Move->BoostRegenDelay, Move->BoostMinStart, Move->bBoostInfinite ? 1 : 0,
 	       E.X, E.Y, E.Z, Move->HalfLenCm, Move->HalfWidCm, Move->HalfHeightCm, *Cv);
@@ -2576,7 +2604,8 @@ void AXGearCCPawn::TickNet(float Dt)
 					for (TActorIterator<AXGearCCBoardView> It(GetWorld()); It; ++It) { if (It->bSelfInit) { bViewReady = true; } }
 				}
 				// 🔴 tune2（docs/78 §5z-19）: 予測を始めるのは、手元のフレームが落ち着いてから（入った直後の長いフレームの間に入力を作り始めない）
-				const bool bNetGate0 = bViewReady && ConfigSerial > 0 && bNetStateSeen;
+				const AXGearCCGameState* GSg = AXGearCCGameState::Get(GetWorld());
+				const bool bNetGate0 = bViewReady && ConfigSerial > 0 && bNetStateSeen && GSg && GSg->MoveKind != 255;   // 🔴 tune9 段 1（監査 e-1）: 走行の型が届いてから（途中参加もこの門）
 				if (bNetGate0) { NetWarmWaitS += Dt; NetWarmFrames = (Dt <= 0.05f) ? NetWarmFrames + 1 : 0; }
 				const int32 WarmNeed = XGearCCCfg::NetWarmFrames();
 				if (bNetGate0 && (WarmNeed <= 0 || NetWarmFrames >= WarmNeed || NetWarmWaitS >= 5.f))
@@ -2587,8 +2616,8 @@ void AXGearCCPawn::TickNet(float Dt)
 					SeenPlaceSerial = NetState.Serial;
 					Move->ResetNet();
 					Move->SnapToNet(NetState);
-					UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の予測を始める %s ｜ 順の証人: 盤面の見え 済み・設定の版 %d・最初の姿 済み ｜ 位置 (%.1f, %.1f, %.1f) cm・役割 %s"),
-					       *GetName(), int32(ConfigSerial), NetState.Pos.X, NetState.Pos.Y, NetState.Pos.Z, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の予測を始める %s ｜ 順の証人: 盤面の見え 済み・設定の版 %d・最初の姿 済み・走行の型 %d ｜ 位置 (%.1f, %.1f, %.1f) cm・役割 %s"),
+					       *GetName(), int32(ConfigSerial), int32(GSg->MoveKind), NetState.Pos.X, NetState.Pos.Y, NetState.Pos.Z, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
 				}
 			}
 			if (bNetReady) { Want = EM::ClientOwn; }
@@ -2621,7 +2650,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0) | (Move->bStun ? 128 : 0);
-		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0) | (Move->bSilence ? 16 : 0);
+		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0) | (Move->bSilence ? 16 : 0) | (Move->bProtoPrevLock ? 32 : 0);   // 🔴 tune9 段 1: 32 = 型 1 の前の刻みの Shift（持ち主だけ）
 		NetState.ExtVX = Move->ExtVX; NetState.ExtVY = Move->ExtVY; NetState.ExtT = Move->ExtT; NetState.ExtT0 = Move->ExtT0;
 		NetState.DashT = Move->DashT; NetState.DashCdT = Move->DashCdT; NetState.DashDirX = Move->DashDirX; NetState.DashDirY = Move->DashDirY;
 		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm; NetState.FlyAutoT = Move->FlyAutoT;
@@ -2630,6 +2659,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
 		NetState.OwnStopClk = Move->OwnStopClk; NetState.OwnStopT0 = Move->OwnStopT0;   // 🔴 監査 β §5t 破-A
 		NetState.PanT = Move->PanT; NetState.PanCdT = (Move->PanCdT > 0.5f) ? FMath::CeilToFloat(Move->PanCdT * 4.f) / 4.f : Move->PanCdT;   /* 監査 4 軽い 6: 0.25 秒刻み（照合の線 0.3 秒・残り 0.5 秒からはそのまま）*/ NetState.PanOwnT = Move->PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル（持ち主だけ）
+		NetState.PBounceN = uint8(FMath::Clamp(Move->ProtoBounceN, 0, 255)); NetState.PReturnN = uint8(FMath::Clamp(Move->ProtoReturnN, 0, 255));   // 🔴 tune9 段 1（N-4）: 型 1 の窓（刻みの数・持ち主だけ）
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
 		if (NetPoseWait >= 1.f / 30.f - 1e-4f)
@@ -2647,6 +2677,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.ClkStep = NetState.ClkStep;
 		NetOwn.OwnStopClk = NetState.OwnStopClk; NetOwn.OwnStopT0 = NetState.OwnStopT0;
 		NetOwn.PanT = NetState.PanT; NetOwn.PanCdT = NetState.PanCdT; NetOwn.PanOwnT = NetState.PanOwnT;
+		NetOwn.PBounceN = NetState.PBounceN; NetOwn.PReturnN = NetState.PReturnN;   // 🔴 tune9 段 1
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -2679,6 +2710,11 @@ void AXGearCCPawn::TickNet(float Dt)
 		}
 		Hull->SetWorldLocationAndRotation(P, FRotator(0.f, Y, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 		Move->Velocity = V;
+		if (GXGearCCProxyLog != 0)   // 🔴 tune9 段 1（診断だけ）: 他機の見えの測り = 置いた位置（盤面の m）と試合の時刻
+		{
+			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROXY] gt=%.3f %s x=%.3f y=%.3f ex=%.3f up=%d"), GSp ? GSp->Elapsed() : 0.f, *NameTag, float(P.X) / 100.f, float(-P.Y) / 100.f, float(FMath::Max(0.0, Tr - Last.RecvT)), (NetState.Flags & 1) != 0 ? 1 : 0);
+		}
 	}
 	// ---- クライアントの自機: 入力を送る（60 包み /s = 新しい分 + 前の 2 つ）----
 	if (Want == EM::ClientOwn)
@@ -2747,7 +2783,7 @@ void AXGearCCPawn::TickNet(float Dt)
 #endif
 			Move->bScript = true;
 			Move->ScriptStep0 = Move->SimSteps;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から"), *GetName(), Move->NetOwnSteps);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から・入力の番号 %u（台本の刻み 0 = 次の番号）"), *GetName(), Move->NetOwnSteps, Move->InSeq);   // 🔴 tune9 段 1: 置き直しの番号の表と並べる
 		}
 	}
 	// ---- 食い違いの証人（1 回）----
@@ -2853,6 +2889,9 @@ void AXGearCCPawn::TickNet(float Dt)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SHOT] 自機 %s ｜ 見せ弾 %lld 発・手元で敵に当たって見えた %lld・サーバーから届いた当たり %lld ｜ HP %.0f / %.0f"), *GetName(), CV->LocalShots, CV->LocalHits, SrvHits, HP, MaxHP);
 			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETV] 自機 %s ｜ 照合（Rep 0）%lld 回 ｜ 速さの差 m/s: 最大 %.4f（この窓 %.4f）・平均 %.4f・0.05 を越えた %lld ｜ 走行の型 %d"), *GetName(), Move->NetV0N, Move->NetV0Max, Move->NetV0WinMax,
+			       Move->NetV0N > 0 ? Move->NetV0Sum / double(Move->NetV0N) : 0.0, Move->NetV0Over, int32(Move->MoveKind));   // 🔴 tune9 段 1 の道具 ④
+			Move->NetV0WinMax = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NETQ] 自機 %s ｜ この窓: いちばん長いフレーム %.1f ms・50 ms を越えたフレーム %d ｜ 累計: 1 フレームの上限（12 刻み）を越えて作らなかった入力 %lld・わざと止めた %d 回"),
 			       *GetName(), Move->CliFrameMaxMs, Move->CliFrameOver50, Move->NetStepCapped, Move->CliHitchDone);
 						UE_LOG(LogTemp, Warning, TEXT("[CC-TUNE] 自機 %s の加速パネル（累計・踏み直しの刻みも数える）: 踏んだ %d 回・加速していた刻み %lld・踏んだ瞬間に速さを上げた %d 回 ｜ 形 %d（1 = 踏んだ瞬間が最大）・長さ %.2f 秒"),
@@ -3295,7 +3334,16 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	}
 	Arm->bEnableCameraRotationLag = bLag;
 	const bool bMe = IsLocallyControlled();   // 🔴 段 2: 手元で操縦している機体だけがキーを読む（サーバーの、遠くの持ち主の機体は届いた入力で動く）
-	if (Move) { Move->bProto = false; }   // 🔴 tune7 段 B: 試作の旗は、入力を読んだ人の機体だけが下の PollInput で立て直す（bot・分身・リグ・シェルの画面の間 = 偽のまま）
+	if (Move)
+	{
+		// 🔴 tune9 段 1（docs/78 §5z-34・案 B・N-14）: 走行の型 = GameState::MoveKind（サーバーが試合ごとに決めて全員に配った値・255 = 未定 = 前の走行）。
+		//    刻む機体は全部同じ型（人・bot・分身・台本・リグ・仮配置）= 型 1 の組はコードの表をロールで引く（N-3）。型 0 = 前のまま（試作の旗は下の PollInput が人の機体にだけ立てる）
+		const AXGearCCGameState* GSk = AXGearCCGameState::Get(GetWorld());
+		Move->MoveKind = (GSk && GSk->MoveKind == 1) ? 1 : 0;
+		Move->bProto = (Move->MoveKind == 1);
+		if (Move->bProto) { CCProtoFillTable(Move->Proto, RoleIdx); }
+		Move->SpdLogEvery = (GXGearCCSpdLog > 0 && (Move->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote || Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn || Move->bScript)) ? GXGearCCSpdLog : 0;   // 🔴 tune9 段 1 の道具 ②
+	}
 	if (IsFrozenByShell())
 	{
 		SetDrive(0.f, 0.f, true);
@@ -3319,8 +3367,35 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		}
 	}
 	else if (bMe && XGearCCFeel::RigFire()) { TickFireInput(); }   // 試し用（基準 M8）: 框のリグが自機を止めている間も、撃つ入力だけは実の道で読む（xgear.CCFeelRigFire 1 の間だけ）
-	if (bMe || bProtoWas || ProtoLiftZ != 0.f) { TickProto(DeltaSeconds); }   // 🔴 tune7 段 B: 撮るリグのキー・記録の行・見た目の浮き（口が切で浮きも 0 = 何もしない）
+	if (bMe || ((!Move || Move->MoveKind != 1) && (bProtoWas || ProtoLiftZ != 0.f))) { TickProto(DeltaSeconds); }
+	if (!bMe && Move && Move->MoveKind == 1)
+	{
+		// 🔴 tune9 段 1（監査 a の足す事実・N-10）: 他機の見た目の浮き = 新しく配る物は無い（全員への姿の旗 1「点火中」= 型 1 の地上では Space で浮いている・旗 4 = 降下中は浮かせない）
+		const bool bUp = (Move->NetMode == UXGearCCMovement::ECCNetMode::ClientProxy) ? ((NetState.Flags & 1) != 0 && (NetState.Flags & 4) == 0) : Move->bProtoBoost;
+		const float LiftWant = bUp ? GCCProtoLiftCm : 0.f;
+		ProtoLiftZ += (LiftWant - ProtoLiftZ) * (1.f - FMath::Exp(-DeltaSeconds * 6.f));
+		if (FMath::Abs(ProtoLiftZ) < 0.01f && LiftWant == 0.f) { ProtoLiftZ = 0.f; }
+	}   // 🔴 tune7 段 B: 撮るリグのキー・記録の行・見た目の浮き（口が切で浮きも 0 = 何もしない）
 #if !UE_BUILD_SHIPPING
+if (GXGearCCHitLog != 0 && Move && Move->MoveKind == 1 && HasAuthority() && Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
+{
+	// 🔴 tune9 段 1 の道具 ②（診断だけ）: 当たり（面へ 1 m/s より速い）と跳ね返り。gt = 試合の時刻（他機の見えの測りでクライアントの行と並べる）
+	const AXGearCCGameState* GSh = AXGearCCGameState::Get(GetWorld());
+	const float Gt = GSh ? GSh->Elapsed() : 0.f;
+	if (Move->ProtoHitSerial != T9SeenHit)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HIT] gt=%.3f %s %s 通し %d（+%d）種類 %d 速さ %.2f 面へ %.2f 跳ね返った %d Space %d step=%lld seq=%u x=%.2f y=%.2f"), Gt, *NameTag, *GetName(), Move->ProtoHitSerial, Move->ProtoHitSerial - T9SeenHit, Move->ProtoHitKind,
+		       Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Move->SimSteps, Move->AckSeq, MapXY().X, MapXY().Y);
+		T9SeenHit = Move->ProtoHitSerial;
+	}
+	if (Move->ProtoBounces != T9SeenBounce)
+	{
+		const FVector Bp = Move->ProtoLastBouncePos;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOUNCE] gt=%.3f %s %s 回 %d（+%d）位置 x=%.3f y=%.3f 面 nx=%.3f ny=%.3f 戻る速さ %.2f step=%lld seq=%u"), Gt, *NameTag, *GetName(), Move->ProtoBounces, Move->ProtoBounces - T9SeenBounce,
+		       float(Bp.X) / 100.f, float(-Bp.Y) / 100.f, Move->ProtoLastBounceNrm.X, -Move->ProtoLastBounceNrm.Y, Move->ProtoLastBounceMps, Move->SimSteps, Move->AckSeq);
+		T9SeenBounce = Move->ProtoBounces;
+	}
+}
 	if (Move && RigSkillMask != 0)
 	{
 		// p252b: 撮るリグがスキルの鍵を押す（入力の欄を書くだけ）。框のリグは自機を止める = 入力を読む関数が走らないので、ここで書いて、押し終わりで戻す

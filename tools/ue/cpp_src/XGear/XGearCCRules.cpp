@@ -174,6 +174,14 @@ void UXGearCCRules::Begin()
 	GS->SubProgress0 = 0.f; GS->SubProgress1 = 0.f;
 	GS->Winner = -1;
 	GS->BridgeFallTime = -1.f;
+	{
+		// 🔴 tune9 段 1（docs/78 §5z-34・案 B）: 走行の型 = 試合ごとにサーバーが決めて全員に配る（この後 SetFrozenAll(true) = 出撃の秒読みの間は全機が動けない = 替わった型で踏む刻みは出撃から）
+		const TCHAR* WhyK = TEXT("");
+		const uint8 Kind = uint8(XGearCCCfg::MoveKindWant(WhyK));
+		const bool bChg = GS->MoveKind != Kind;
+		GS->MoveKind = Kind;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-MOVEKIND] 走行の型 = %d（%s・試合の始め%s）"), int32(Kind), WhyK, bChg ? TEXT("・替わった") : TEXT(""));
+	}
 	ClearSkillView();
 	for (const FHome& H : Homes) { ResetSkill(H.P.Get(), false); }
 	PreEndTime = Now() + GXGearCCPreSec;

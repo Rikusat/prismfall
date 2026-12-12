@@ -692,7 +692,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		if (bEnd && !Me.bOnLeaf) { To = Goal; }
 		DriveTo(Me, To, Out, Err);
 		M.LastTo = To;
-		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && Me.BoostMeter > 0.35f && !Me.bStunned;
+		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && (Me.bMeterFree || Me.BoostMeter > 0.35f) && !Me.bStunned;   // 🔴 tune9 段 1: 型 1 の地上は残量を見ない
 		// 壁でふさがれて道が無い = 壁へ突っ込まず、止まって待つ（壁は 8 秒で崩れる・アサルトとディフェンダーは下で壁を撃つ）
 		if (M.Path.Num() == 0 && W.Walls.Num() > 0 && !Me.bOnLeaf) { Out.Throttle = 0.f; Out.Steer = 0.f; Out.bBrake = true; Out.bBoost = false; bHold = true; M.BlockedSec += Dt; }
 	}
@@ -713,7 +713,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		{
 			float ErrD = 0.f;
 			DriveTo(Me, Me.Pos + Push.GetSafeNormal() * 12.f, Out, ErrD);
-			Out.bBrake = false; Out.bBoost = Me.BoostMeter > 0.2f && FMath::Abs(ErrD) < 40.f;
+			Out.bBrake = false; Out.bBoost = (Me.bMeterFree || Me.BoostMeter > 0.2f) && FMath::Abs(ErrD) < 40.f;   // 🔴 tune9 段 1: 型 1 の地上は残量を見ない
 			bHold = false; ++M.DodgeN;
 		}
 		else if (!bHold && Out.Throttle > 0.5f)

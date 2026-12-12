@@ -790,7 +790,7 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 	}
 	else
 	{
-	const float Thr = (FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f);
+	const float Thr = (Of->Move->MoveKind == 1) ? Of->Move->Throttle : ((FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f));   // 🔴 tune9 段 1（監査 e-5・N-10）: 型 1 = そのまま写す（牛歩は運動の中 = 0.4 に替えると分身が本体を追い越して本物が読める）
 	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);
 	}   // 🔴 監査 1 破-3 (b): 鍵でなく、本体で効いている点火を写す（本体の計器が空なら分身も点火しない）
 	const int32 WI = FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1);

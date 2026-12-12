@@ -66,6 +66,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 		Out.bAir = M->bFlying;
 		Out.bDropping = M->bDropping;
 		Out.BoostMeter = M->BoostMeter;
+		Out.bMeterFree = (M->MoveKind == 1) && !M->bFlying && M->DashT <= 0.f;   // 🔴 tune9 段 1: 型 1 の地上（飛行と突進は前の式 = 残量を使う）
 		Out.FlyEn = M->FlyEN;
 	}
 	{

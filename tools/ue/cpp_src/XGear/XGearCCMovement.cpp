@@ -693,6 +693,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			}
 			WaveStepBack = 0;
 			++SimSteps;
+			if (SpdLogEvery > 0 && (SimSteps % SpdLogEvery) == 0) { LogSpdStep((NetMode == ECCNetMode::ClientOwn) ? NetIn.Seq : ((NetMode == ECCNetMode::ServerRemote) ? AckSeq : uint32(FMath::Max<int64>(0, SimSteps - ScriptStep0)))); }   // 🔴 tune9 段 1 の道具 ②（診断だけ）
 			if (NetMode == ECCNetMode::ClientOwn)
 			{
 				FCCSaved& H = History.AddDefaulted_GetRef();
@@ -709,7 +710,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 					XGearCCSimStat::NoteScript(GetOwner() ? GetOwner()->GetName() : FString(TEXT("?")), Rel, UpdatedComponent->GetComponentLocation(),
 					                           UpdatedComponent->GetComponentRotation().Yaw, float(Velocity.Size2D()) / 100.f);
 				}
-				if (Rel >= 7200) { bScript = false; ApplyInput(FCCInput()); }   // 60 秒ぶんで終わり
+				if (Rel >= ((XGearCCSimStat::ScriptMode() >= 40) ? 12600 : 7200)) { bScript = false; ApplyInput(FCCInput()); }   /* 🔴 tune9 段 1: 台本 41 = 105 秒 */   // 60 秒ぶんで終わり
 			}
 		}
 		SimAccum = FMath::Max(0.f, SimAccum - float(NStep) * FixedDt);
@@ -874,6 +875,21 @@ UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
 		In.Steer = 0.6f * Tri;
 		if (RelStep < 6000 && (RelStep % 600) >= 540) { In.Throttle = 0.3f; }
 	}
+	if (XGearCCSimStat::ScriptMode() == 41)
+	{
+		// 🔴 tune9 段 1 の道具 ③（網の試合の走行の測り）: 刻みの番号だけで決まる入力。置き直しはサーバーの道具 ①（xgear.CCNetPlace）が同じ番号の表で行う
+		//   0〜599 = ブレーキ（置き直しの窓）/ 600〜2039 = Space だけ 12 秒（止まった所から加速 → 保つ）/ 2040〜2279 = ブレーキ
+		//   2280 + 840 k（k = 0〜11 = 場面）: +0〜119 = ブレーキ（置き直しの窓）/ +120〜743 = キー 5.2 秒（k が偶数 = Space・奇数 = W）/ +744〜839 = ブレーキ
+		FCCInput S;
+		S.bBrake = true;
+		if (RelStep >= 600 && RelStep < 2040) { S.bBrake = false; S.bBoost = true; }
+		else if (RelStep >= 2280 && RelStep < 2280 + 840 * 12)
+		{
+			const int64 Kc = (RelStep - 2280) / 840, Oc = (RelStep - 2280) % 840;
+			if (Oc >= 120 && Oc < 744) { S.bBrake = false; if ((Kc % 2) == 0) { S.bBoost = true; } else { S.Throttle = 1.f; } }
+		}
+		return S;
+	}
 	return In;
 }
 
@@ -919,6 +935,7 @@ namespace
 		B.ExtVX = S.ExtVX; B.ExtVY = S.ExtVY; B.ExtT = S.ExtT; B.ExtT0 = S.ExtT0;
 		B.DashT = S.DashT; B.DashCdT = S.DashCdT; B.DashDirX = S.DashDirX; B.DashDirY = S.DashDirY;
 		B.FlyBaseZCm = S.FlyBaseZ; B.FlyEN = S.FlyEN; B.FlyGraceT = S.FlyGraceT; B.LandXCm = S.LandX; B.LandYCm = S.LandY; B.FlyAutoT = S.FlyAutoT;
+		B.ProtoBounceN = int32(S.PBounceN); B.ProtoReturnN = int32(S.PReturnN); B.bProtoPrevLock = (S.Flags2 & 32) != 0;   // 🔴 tune9 段 1（N-4）: 型 1 の窓と前の Shift = 正解の値（型 0 では 0 のまま）
 	}
 }
 
@@ -1149,6 +1166,12 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	OutErrCm = PosErr;
 	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
+	if (S.Rep == 0)   // 🔴 tune9 段 1 の道具 ④（診断だけ）: 同じ番号の正解の速さと予測の速さの差（Rep = 0 = 番号のときの姿そのもの）
+	{
+		const float Dv = float(FVector::Dist2D(Mine.Vel, S.Vel)) / 100.f;
+		++NetV0N; NetV0Sum += double(Dv); NetV0Max = FMath::Max(NetV0Max, Dv); NetV0WinMax = FMath::Max(NetV0WinMax, Dv);
+		if (Dv > 0.05f) { ++NetV0Over; }
+	}
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
 	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
@@ -1507,7 +1530,7 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 //   麻痺・ブースト不可・敵のアンカーフィールドは StepOnce の頭で bBoost を落としてある = 地上の式になる。速さの倍率（SpeedK・道・パネル）は VMaxMps に掛かっている。
 FORCENOINLINE bool UXGearCCMovement::ProtoEnter()
 {
-	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && NetMode == ECCNetMode::Local && !bBotIn && !bScript && FixedDt > 0.f;   // 🔴 tune8 3 回目: 固定の刻みの時だけ（刻みの番号で跳ね返りの門を見るため = 監査 軽い 1）
+	const bool bOk = !bLegacy && !bFrozen && !bAutoLand && !bFlying && !bDropping && DashT <= 0.f && (MoveKind == 1 || (NetMode == ECCNetMode::Local && !bBotIn && !bScript)) && FixedDt > 0.f;   /* 🔴 tune9 段 1: 型 1 = 刻む機体は全部（N-14）・型 0 の口の試作 = 前のまま人の手元の機体だけ */   // 🔴 tune8 3 回目: 固定の刻みの時だけ（刻みの番号で跳ね返りの門を見るため = 監査 軽い 1）
 	if (!bOk) { bProtoBoost = false; ProtoPulseClk = 0.f; bProtoPulse = false; bProtoRampDone = false; }
 	if (bOk && ProtoStepMark != SimSteps - 1) { bProtoRampDone = false; }   // 🔴 tune8 4 回目（監査 r4 軽い 4 (i)）: 前の刻みを試作の式で踏んでいない（口を入れ直した・宙から着地した・刻みの番号が戻った）= 着いた印を外す
 	ProtoStepMark = bOk ? SimSteps : -1;   // 🔴 tune8 3 回目: 跳ね返りの門 = 「この刻みを試作の式で踏んだ」の印（刻みの番号）。宙の刻みはここを通らない = 番号が古いまま = 跳ね返りの側で弾く
@@ -1520,7 +1543,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	++ProtoSteps;
 	// 🔴 tune8: 今のブーストの計器（飛行中だけ使う）を、地上の試作の間に回復させる = 今の式の「離している時」と同じ。空にした後のロックも外す
 	bBoostLock = false;
-	BoostIdleT += Dt;
+	BoostIdleT = (MoveKind == 1) ? FMath::Min(BoostIdleT + Dt, FMath::Max(BoostIdleT, BoostRegenDelay)) : BoostIdleT + Dt;   // 🔴 tune9 段 1（監査 c）: 型 1 の地上 = 待ちを回復の待ちで止める（読む所は「≥ 待ち」だけ = 動きは同じ・変わらない間は送られない）
 	if (BoostIdleT >= BoostRegenDelay) { BoostMeter = FMath::Min(1.f, BoostMeter + Dt / FMath::Max(BoostRegenSec, 0.05f)); }
 	float VF = FVector::DotProduct(Velocity, Fwd) / M2Cm;
 	float VR = FVector::DotProduct(Velocity, Right) / M2Cm;
@@ -1528,10 +1551,10 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	const float VNorm = VMaxMps * FMath::Clamp(P.NormK, 0.1f, 2.f);
 	const float VBoost = FMath::Max(1.f, VMaxMps * FMath::Clamp(P.BoostK, 0.2f, 3.f));
 	const bool bBoostNow = bBoost && !bBrake;
-	ProtoBounceT = FMath::Max(0.f, ProtoBounceT - Dt);
-	ProtoReturnT = FMath::Max(0.f, ProtoReturnT - Dt);
+	if (ProtoBounceN > 0) { --ProtoBounceN; }   // 🔴 tune9 段 1: 窓 = 刻みの数（秒の引き算の丸めを両側で持たない）
+	if (ProtoReturnN > 0) { --ProtoReturnN; }
 	ProtoBounceHeat = FMath::Max(0.f, ProtoBounceHeat - Dt / 1.5f);
-	const bool bBounceWin = ProtoBounceT > 0.f;
+	const bool bBounceWin = ProtoBounceN > 0;
 	if (bBoostNow)
 	{
 		++ProtoBoostSteps;
@@ -1580,7 +1603,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	ProtoPeakSideMps = FMath::Max(ProtoPeakSideMps, FMath::Abs(VR));
 	// ---- 舵（前と同じ式 + 倍率）----
 	float WK = FMath::Clamp(P.TurnK, 0.1f, 4.f);
-	if (ProtoReturnT > 0.f) { WK *= FMath::Clamp(P.ReturnK, 0.1f, 4.f); }
+	if (ProtoReturnN > 0) { WK *= FMath::Clamp(P.ReturnK, 0.1f, 4.f); }
 	if ((P.Assist & 4) != 0 && bBounceWin) { WK *= 1.5f; }                 // 補助 4: 跳ね返った直後は向きを立て直しやすく
 	const float WFull = DesignYawRateDeg(VF, bBrake) * WK;
 	float SteerEff = FMath::Clamp(Steer, -1.f, 1.f);
@@ -1590,7 +1613,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 	}
 	SteerOut = SteerEff;
 	const float WCmd = SteerEff * WFull * ((bBoostNow || VF >= -0.2f) ? 1.f : -1.f);   // 滑って後ろ向きに進んでいる間も、舵は照準の向きへ（逆に切らない）
-	if (bProtoPrevLock && !bHeadingLock) { ProtoReturnT = 0.6f; }
+	if (bProtoPrevLock && !bHeadingLock) { ProtoReturnN = FMath::RoundToInt(0.6f / FMath::Max(Dt, 0.001f)); }
 	bProtoPrevLock = bHeadingLock;
 	if (bHeadingLock) { YawRateDeg = 0.f; }
 	else { YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag())); }
@@ -1680,11 +1703,12 @@ FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float V
 	if (Proto.BounceMaxMps >= 0.f && -Vn * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Vn; }
 	Velocity.X -= Nx * Vn * (1.f + E);
 	Velocity.Y -= Ny * Vn * (1.f + E);
-	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
+	ProtoBounceN = FMath::Max(0, FMath::RoundToInt(Proto.BounceCutS / FMath::Max(FixedDt, 0.001f)));
 	ProtoBounceHeat += 1.f;
 	ProtoLastBounceMps = -Vn * E / M2Cm;
 	++ProtoBounces;
 	++ProtoZoneBounces;
+	ProtoLastBouncePos = UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector; ProtoLastBounceNrm = FVector2D(Nx, Ny);   // 🔴 tune9 段 1（診断だけ）: 見えない壁 = 区画の外向き = 自由な側
 	bProtoHitBounced = true;
 	return true;
 }
@@ -1700,12 +1724,25 @@ FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
 	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
 	if (Proto.BounceMaxMps >= 0.f && -Into * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Into; }   // 🔴 tune8: 戻る速さの上限（速い当たりで強く跳ね返りすぎない）
 	Velocity -= N2 * (Into * (1.f + E));
-	ProtoBounceT = FMath::Max(0.f, Proto.BounceCutS);
+	ProtoBounceN = FMath::Max(0, FMath::RoundToInt(Proto.BounceCutS / FMath::Max(FixedDt, 0.001f)));
 	ProtoBounceHeat += 1.f;
 	ProtoLastBounceMps = -Into * E / M2Cm;
 	++ProtoBounces;
 	bProtoHitBounced = true;
+	ProtoLastBouncePos = UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector; ProtoLastBounceNrm = FVector2D(N2.X, N2.Y);   // 🔴 tune9 段 1（診断だけ）: 当たった面の向き = 自由な側
 	return true;
+}
+
+// 🔴 tune9 段 1 の道具 ②（診断だけ）: 刻みごとの速さ。側 = S サーバーの遠くの機体 / C 自機の予測（実の刻み・踏み直しは出さない）/ L 台本の機体（スタンドアロン）。番号 = 使った入力の番号（台本の機体 = 台本の刻み）
+//   x・y = 盤面の m（世界の x ÷ 100・− y ÷ 100）。cap = 今の上限（型 1 の Space の刻み）・bn / rn = 窓の残りの刻み・bnc = 跳ね返った数・hit = 当たりの通し番号
+FORCENOINLINE void UXGearCCMovement::LogSpdStep(uint32 Seq)
+{
+	if (!UpdatedComponent) { return; }
+	const FVector L = UpdatedComponent->GetComponentLocation();
+	const TCHAR* Side = (NetMode == ECCNetMode::ServerRemote) ? TEXT("S") : ((NetMode == ECCNetMode::ClientOwn) ? TEXT("C") : TEXT("L"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SPD] %s %s step=%lld seq=%u v=%.4f vf=%.4f vr=%.4f thr=%.3f str=%.3f bst=%d brk=%d lock=%d boosting=%d up=%d bn=%d rn=%d bnc=%d hit=%d cap=%.3f x=%.3f y=%.3f yaw=%.3f k=%d fly=%d dash=%d"),
+	       Side, GetOwner() ? *GetOwner()->GetName() : TEXT("?"), SimSteps, Seq, float(Velocity.Size2D()) / 100.f, FwdSpeedMps, SideSpeedMps, Throttle, Steer, bBoost ? 1 : 0, bBrake ? 1 : 0, bHeadingLock ? 1 : 0,
+	       bBoosting ? 1 : 0, bProtoBoost ? 1 : 0, ProtoBounceN, ProtoReturnN, ProtoBounces, ProtoHitSerial, ProtoCapMps, float(L.X) / 100.f, float(-L.Y) / 100.f, float(UpdatedComponent->GetComponentRotation().Yaw), int32(MoveKind), bFlying ? 1 : 0, (DashT > 0.f) ? 1 : 0);
 }
 
 void UXGearCCMovement::StepOnce(float Dt)

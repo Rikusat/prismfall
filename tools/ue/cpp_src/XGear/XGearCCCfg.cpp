@@ -707,6 +707,20 @@ static int32 GXGearCCNetFirstHold = 1;
 static FAutoConsoleVariableRef CVarXGearCCNetFirstHold(TEXT("xgear.CCNetFirstHold"), GXGearCCNetFirstHold,
 	TEXT("CC net (tune2): before the first input of a remote owner arrives, step with no input and keep the sequence at 0 (1 = default / 0 = previous = guess 30 ahead)"), ECVF_Cheat);
 bool NetFirstHold() { return GXGearCCNetFirstHold != 0; }
+// 🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/78 §5z-34・案 B）: 走行の型。−1 = 自動 = 1（新しい走行 = Ric の起動）。ただし道具のラン（-XGearNoSavedSettings か -XGearSettingsFile=）は 0
+//    = 今のゲートと基準を前の走行のまま回す（チームの色の決め方 XGearCCColorNoRoll と同じ見分け方）/ 0 = 前の走行 / 1 = 新しい走行。
+//    サーバーだけが読む = 規則の Begin（試合ごと）・規則の無い世界は世界の時刻 1 秒（-ExecCmds は最初のフレームの後に当たる = 0 秒では道具の指定を取りこぼす）
+static int32 GXGearCCMoveKind = -1;
+static FAutoConsoleVariableRef CVarXGearCCMoveKind(TEXT("xgear.CCMoveKind"), GXGearCCMoveKind,
+	TEXT("CC tune9 走行の型（サーバーが試合の始めに読んで全員に配る）: −1 = 自動（既定）= 1 = 新しい走行〔Space = 止まった所から 2.0 秒で各ロールの最高速・保つ・Space なしでも跳ね返る〕。道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0 / 0 = 前の走行 / 1 = 新しい走行。替えたら試合を始め直す（xgear.CCMatch 0 → 1 か、マップを開き直す）"));
+int32 MoveKindWant(const TCHAR*& OutWhy)
+{
+	if (GXGearCCMoveKind == 0 || GXGearCCMoveKind == 1) { OutWhy = (GXGearCCMoveKind == 1) ? TEXT("口 xgear.CCMoveKind 1") : TEXT("口 xgear.CCMoveKind 0"); return GXGearCCMoveKind; }
+	FString P;
+	const bool bTool = FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) || FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P);
+	OutWhy = bTool ? TEXT("自動 = 道具のラン = 前の走行（型 0）") : TEXT("自動 = 新しい走行（型 1・既定）");
+	return bTool ? 0 : 1;
+}
 // 🔴 tune2（docs/78 §5z-19）: クライアントの自機の予測を始める前に、続けてこの数のフレームが 50 ms 以内であること（既定 20・0 = 前 = 待たない・上限 5 秒）
 static int32 GXGearCCNetWarmFrames = 20;
 static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFrames"), GXGearCCNetWarmFrames,

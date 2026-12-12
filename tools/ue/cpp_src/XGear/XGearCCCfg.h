@@ -101,6 +101,7 @@ namespace XGearCCCfg
 	int32 HudLook();                    // 🔴 段 6 b: 試合の HUD の見え（xgear.CCHudLook・既定 1 / 0 = 前の見え）
 	bool NetWaitAllow();                // p250c: 入力の列が空で貸しが上限のとき、遅い時計の許しで待つ（xgear.CCNetWaitAllow・既定 1・サーバーだけが読む）
 	bool NetFirstHold();                // 🔴 tune2: 最初の入力が届くまで番号を進めない（xgear.CCNetFirstHold・既定 1・サーバーだけが読む）
+	int32 MoveKindWant(const TCHAR*& OutWhy);   // 🔴 tune9 段 1: 走行の型（xgear.CCMoveKind・−1 = 自動 = 1。道具のランは 0）= サーバーだけが読む（試合の始めに GameState::MoveKind へ）
 	int32 NetWarmFrames();              // 🔴 tune2: 自機の予測を始める前の「落ち着いたフレーム」の数（xgear.CCNetWarmFrames・既定 20・手元だけが読む）
 	float CloneShotKOf(int32 TuneBits, bool bUlt);   // 🔴 tune2: 分身の弾の倍率（xgear.CCTuneB のビット 4 で + 0.15）
 	float CloneCdSecOf(int32 TuneBits);   // 🔴 tune3: 分身（E）の再使用の秒（xgear.CCTuneB のビット 8 で 16 → 12）

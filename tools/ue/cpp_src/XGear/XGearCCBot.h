@@ -30,6 +30,7 @@ namespace XGearCCBot
 		bool bInOwnBase = false, bInCore = false;
 		bool bOnLeaf = false;                   // 倒れた橋の葉の上に居る（足跡の内・葉の面の高さ）
 		float BoostMeter = 1.f;
+		bool bMeterFree = false;               // 🔴 tune9 段 1（Ric 2026-12-13・docs/78 §5z-34）: 型 1 の地上 = Space は残量を使わない = 頭は残量を見ない（目が運動から写す = N-17）
 		float RespawnIn = -1.f;                 // 倒れている間 = 復帰までの秒
 		float HurtAgo = 1000.f;                 // 最後に被弾してからの秒
 		// 自分のスキル（持ち主の HUD に出ている物）: 再使用の残り秒（0 = 使える）

@@ -100,6 +100,10 @@ def audit(src, reg):
     row("n3_move_cvar_reads", "N-3", n, w, "運動のファイルで cvar の変数に触る所（食い違うと壊れる = 表へ移す）")
     n, w = count(F, mv, r"IsLocallyControlled\(|IsPlayerControlled\(")
     row("n14_move_local_branch", "N-14", n, w, "運動を「自分の機体かどうか」で分ける枝")
+    # 🔴 tune9 段 1（網の監査 tune9 設計 = net_audit_tune9_design.md の「道具に足す行」）: 刻みの中の役の門（網の役・bot・台本で分ける所）。
+    #    型 1 = 刻む機体は全部同じ式（ProtoEnter の門は型 0 の口の試作だけに残る）。線 = 段 1 の数・減る向きだけ（入力の出どころの選び = TickComponent の枝も数える）
+    n, w = count(F, mv, r"NetMode\s*[!=]=|!\s*bBotIn\b|!\s*bScript\b")
+    row("n14_move_role_gate", "N-14", n, w, "運動の中の役の門（網の役・bot・台本で分ける所 = 減る向きだけ）")
     n, w = count(F, ["XGearCCExt.cpp"], r"\bAnimT\s*\+=|\bGTime\s*\+=")
     row("n5_ext_local_time", "N-5", n, w, "動く盤面を手元の経過時間で進める所（サーバーの時刻の関数へ）")
     n, w = count(F, list(F), r"FMath::(F?Rand|RandRange|VRand|SRand)")
@@ -239,6 +243,7 @@ def selftest(reg):
             ("n3_move_reads_input", "XGearCCMovement.cpp", "\nstatic void _T1(APlayerController* PC) { PC->IsInputKeyDown(EKeys::W); }\n"),
             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
             ("n3_move_cvar_reads", "XGearCCMovement.cpp", "\nstatic int32 GCCNetTestKnob = 1;\n"),   # 監査 β P3b B-2: GXGearCC で始まらない名前の cvar の変数
+            ("n14_move_role_gate", "XGearCCMovement.cpp", "\nstatic bool _T44(const UXGearCCMovement* M) { return M->NetMode == UXGearCCMovement::ECCNetMode::Local; }\n"),   # 🔴 tune9 段 1: 刻みの関数に網の役の枝を足す
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T8(AXGearCCWall* W) { W->Mask = 31; }\n"),
