@@ -201,3 +201,12 @@
 - 🔴 **証人のランのログに版の札の行が無い**（監査の軽い 3・docs/56 の類型 D）= 2 本の差が時刻だけだと「同じバイナリを 2 回」の空振りをログで見分けられない。今回はビルドの記録（board/t8_ctl6.txt・t8_r6.txt）で埋めた。次に C++ を触る回で、証人の行にソースのハッシュか版の札を 1 行足す。
 - 形 A・チームの撃破のゲートの出力（gate_forma_*.txt・gate_teamkill_*.txt）の頭の UnicodeDecodeError 2 つは前から在る（t7g でも同じ）= 判定はログのファイルから読む = 崩れない（監査の軽い 9）。入口・導線の出力の [EVO-REG] の赤 1 行も前から在る（t6s3 でも同じ・網の外）。
 
+🔴 2026-12-12 夜（tune8 の続き = 操作の試作の 4 回目 + Ric の追記・報告 `tools/look/beta/tune8/REPORT_tune8.md` §R4・§R5・最後のビルド t8_4c）:
+- 同じ種の基準は替わっていない（z3_det_*）。t8_4a = t84_*・t8_4c = t84c_* = 8 本とも同じ・8 本のログに `[CC-PROTO` 0。
+- **運動の試作の速さの流れ（4 回目）** = `bash tools/look/beta/tune8/scripts/t8_proto_shot.sh <札> <役> <絶対パス>/tools/look/beta/tune8/scripts/r4_series.txt 70 "xgear.CCProto 1" 30` → `py -3 -X utf8 tools/look/beta/tune8/scripts/t8_r4_series.py <ue.log> …`（(a) 止まった所から Space だけ・(b) W で走っている所から・(c) W だけ・(d) 10 秒の揺れ・(e) W + Space・陰性対照 = 上限 + 1 m/s の写しで「着いた」が出ない）・グラフ `t8_r4_graph.py`。跳ね返りの表 = `walls.txt`・`walls3.txt`（+ ディフェンダーは `walls_d.txt` = 柵から 35 m）→ `t8_hits_roles.py 4w 4w3`。🔴 撮る間隔がランより長いと画 0 枚 = 撮る道具が rc 6（FAIL）を返す（測りの数には関わらない）。
+- **画角の見え（xgear.CCProtoBoostFx）の確かめ** = 台本の中で UE の標準の命令 `getall CameraComponent FieldOfView` を打つ（台本は `GEngine->Exec` = どの命令でも打てる）= 描くのに使う値そのもの。自機 = XGearCCPawn_0。台本 `fx2.txt`。
+- 🔴 **カメラの上げ幅は焼いた**（`RoleCamUpM` = A 0.15・D 0.35・S 0.30・O 0.40・J 0.20 m・H = `xgear.CCCamViewLow 1` で 0）。上げ幅を変える時は表の値を変えてビルドする。🔴 `scripts/cam_meas.txt`・`cam_settle.txt`・`t8_cam_gap.py` は外した口 `xgear.CCCamUpAll` を使う = 焼いた後は 5 つの段がどれも同じ値で撮れて「測れていない表」になる（監査 r4b 軽い 2）= そのままでは使わない。確かめ = `cam_h.txt`（getall SpringArmComponent RelativeLocation を H の前後と外した口の後に）→ `t8_cam_h.py`（自機 = XGearCCPawn_0・🔴 H の口は全部の機体のカメラに掛かる = 「H で動いた機体」で自機を決めない）。`[CC-CAM]` の行は「人が操る機体」の時だけ = 形 A のクライアントでは出ない（前から）。
+- **証人のランの版の札** = サーバーの台本の始めの `[CC-SCRIPT-BUILD]`（運動のファイルをコンパイルした日時・出荷の版に無い）。`t8_zbits.py` = 2 つのログの札が同じなら赤・札が無ければ赤（札の無い t8_4b より前のログと比べる時だけ `--allow-nostamp`）。陰性対照 = 同じログを 2 回 → 「NG 同じ札」・返り 1。
+- **画素の基準（`tools/xgear_cc_freeze.py`）**: 撮る状態 A に今の口を足した（空の時刻 90 = 昼・`xgear.CCNight 1`・`xgear.CCNightT -1`・`xgear.CCMorning 0`・終盤の暗闇・コアの輪・`xgear.CCCamViewLow 0`）+ 起動の命令にも空の時刻 90・`--skyt <秒>` で替える。2026-12-12 の昼の撮り = 白飛びの芯 1.90%（線 1.5%）= 登録していない（Ric の線の判定待ち）。夕焼け 180 秒は 3 つの線を外れる（決まりの線は昼の見えに合わせて作られている）。撮りは `Saved/Screenshots/XGearAuto/frame_*` を上書きする = 残す枚は撮った後すぐ別のフォルダへ写す。框の数の計算（類の地図）は 1 回 2 分を越える = 前景で待つか、裏へ回った時は終わってからゲートを始める（fps のゲートに重ねない）。
+- 形 A の自機の戻しのうち「接触」（bot とぶつかった所）はランごとに 0〜23 回（過去 24 本）= 揺れの帯。見る所は「その他」と「入力の欠け」が 0 である事。
+
