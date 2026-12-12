@@ -256,7 +256,7 @@ public:
 	bool bFreeLookWant = false;      // 入力の要求（押している間 = Shift / 切り替え = 押すたびに入れ替わる）
 	bool bFreeLookToggled = false;   // 切り替え式の状態
 	bool bShiftPrev = false;
-	int32 ProtoHitSeen = 0, ProtoPulseSeen = 0;   // tune8 3 回目: 当たりと周期の加速の行を出した番号
+	int32 ProtoHitSeen = 0, ProtoPulseSeen = 0, ProtoSetSeen = -1;   // tune8 4 回目: 組が替わった時の行   // tune8 3 回目: 当たりと周期の加速の行を出した番号
 	bool bViewKeyPrev = false;   // tune8: H キー（視点の切り替え）の前のフレームの押し
 	float FreeLookYawW = 0.f;        // 自由アングルの視点（世界のヨー）
 	float FreeLookPitch = 0.f;       // 自由アングルの上下（基底のピッチからの差）

@@ -466,6 +466,9 @@ public:
 		int32 BoostFxMode = 1;     // 今のブーストの見え（画角 +8° ほか）: 1 = Space の間ずっと / 2 = 周期の加速の間だけ
 		bool bBounceAlways = false; // Space を押していなくても跳ね返る
 		bool bZoneBounce = false;   // 敵の拠点の手前の見えない壁でも跳ね返る
+		// 🔴 tune8 4 回目（Ric 2026-12-12「全てのロールはブースト後 2.0 秒で最高速度に至る」「ブースト後の段階的な加速は走行において不要」）
+		float RampSec = 0.f;       // > 0 = Space の一定の押す力 = (上限 − 牛歩の速さ) ÷ これ = 止まった所（牛歩）から これ 秒で上限 / 0 = 3 回目（役の加速 × BaseAccK）
+		bool bPulseOn = true;      // 周期の加速を入れるか（4 回目の組 = 切）
 	};
 	FProtoCfg Proto;
 	bool bProtoBoost = false, bProtoPrevLock = false;   // Space で浮いている・前の刻みの Shift
@@ -475,6 +478,7 @@ public:
 	// 🔴 tune8 3 回目: 周期の時計（Space を押してからの秒・離すと 0）・今 周期の加速の中か
 	float ProtoPulseClk = 0.f;
 	bool bProtoPulse = false;
+	bool bProtoRampDone = false;   // 🔴 tune8 4 回目: 上限に着いた印（見えの出し方 2 = 上限に着くまでだけ）。Space を離す / 上限の 90% を切ると外れる
 	int64 ProtoStepMark = -1;   // この刻みを試作の式で踏んだ時の刻みの番号（SimSteps）。跳ね返りの側が「今の刻みと同じか」を見る = 宙・飛行の刻みで古い値が効かない
 	int32 ProtoPulses = 0, ProtoZoneBounces = 0;        // 計器: 周期の加速の回数・見えない壁で跳ね返った回数
 	// 計器: 最後の当たり（面へ 1 m/s より速い当たりだけ数える）= 通し番号・種類（0 壁 / 2 見えない壁）・当たる前の速さ・面へ向かう速さ・跳ね返ったか・Space を押していたか
