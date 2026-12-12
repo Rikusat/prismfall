@@ -11,7 +11,7 @@ Ric が確認部屋で合格を出した見え（R 群・2026-11-13）を基準�
   ② 基準画との画素 … 置いたカメラの框（世界は止まっている = CCRig 8）ごとの 平均輝度 / 明るい画素の割合 / 上位 0.2% の平均
   ③ 見えの決まり   … 向きのある絶対の線（基準からの差ではない）:
        暗い東の下限  d3m・d3mR の L* p10 ≥ 37（空・チーム色・自機を除く = docs/80 §13.6）
-       白飛びの芯    ≤ 1.5%（8 框の中央値）
+       白飛びの芯    ≤ 1.75%（8 框の中央値）🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/80 §13.26）: 線 1.5% → 1.75%・自機の後ろから撮る框は自機の窓（主色と同じ窓）を除いて数える
        主色          青〜藍〜紫 ≥ 0.50 かつ 框ごとの（青〜藍〜紫 + 暖色）の中央値 ≥ 0.90（docs/80 §13.11 = 夕暮れの暖色は主色の外に数えない）
                      🔴 Ric 2026-11-18（C-4H 段 7・台帳 C-337）: 和は框ごとに取ってから中央値（前 = 主色の中央値 + 暖色の中央値 = 自機の大きさで揺れた）
                      🔴 Ric 2026-11-19（C-4H 段 8・台帳 C-341）: 自機の後ろから撮る框（配置の種類 chase = d1・d2m・m2・osw）は自機の窓（暗い東と同じ）を除いて数える = 行の全体
@@ -109,7 +109,8 @@ CAPTURE_SEC = 360
 
 # 許容（基準からの比の差）。床 = data/gate_floors.json の ccfreeze.*（同じ既定を 2 ラン × 2 回 = 4 枚ずつ: 平均 0.19%・明るい画素 1.5%・上位 0.2% 0.05%）
 TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
-P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.015, 0.50, 0.90
+# 🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/80 §13.26）: 白飛びの芯の線 1.5% → 1.75%（数え方 = 自機の窓を除く・下の rules()）
+P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.0175, 0.50, 0.90
 
 
 def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None, skyt=None):
@@ -223,7 +224,7 @@ def rules(d, state, geo):
         keep = (cm != 0) & ~np.isin(cm, team)
         keep[int(0.62 * L.shape[0]):, int(0.25 * L.shape[1]):int(0.75 * L.shape[1])] = False   # 自機
         out["p10_" + n] = float(np.percentile(L[keep], 10))
-    core, hs, hs0 = [], [], []
+    core, core0, hs, hs0 = [], [], [], []
     kinds = frame_kinds()
     chase = [n for n in AER if kinds.get(n) == "chase"]
     out["aer_chase"] = chase
@@ -233,7 +234,14 @@ def rules(d, state, geo):
             continue
         rgb, valid = G.load(p)
         cm = G.class_map(ip, (rgb.shape[1], rgb.shape[0]))
-        core.append(G.metrics(rgb, valid, cm == 0, None).get("E1_core_area", float("nan")))
+        sky = cm == 0
+        core0.append(G.metrics(rgb, valid, sky, None).get("E1_core_area", float("nan")))   # 参考 = 窓なし（tune9 段 0 までの数え方）
+        if n in chase:
+            # 🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/80 §13.26）: 白飛びの芯も自機の窓（主色と同じ窓）を除く = 窓の画素は芯にも面にも数えない
+            #    （類の色の枚 B に自機が元の見えで写り、後ろの床や岩の類に数えられていた = 芯の 24〜45% が自機の光る縁・tools/look/beta/tune9/img/core_marks_noon.jpg）
+            sky = sky.copy()
+            sky[int(WIN_ROW0 * sky.shape[0]):, int(WIN_COL0 * sky.shape[1]):int(WIN_COL1 * sky.shape[1])] = True
+        core.append(G.metrics(rgb, valid, sky, None).get("E1_core_area", float("nan")))
         mh = cm != 0
         hs0.append(hue_stats(rgb, mh, NEG_SHIFT))   # 参考 = 窓なし（前の数え方）
         if n in chase:
@@ -243,6 +251,8 @@ def rules(d, state, geo):
         hs.append(hue_stats(rgb, mh, NEG_SHIFT))
     out["aer_n"] = len(core)
     out["white_core"] = float(np.median(core)) if core else None
+    out["white_core_nowin"] = float(np.median(core0)) if core0 else None   # 参考 = 窓なし（tune9 段 0 までの数え方）
+    out["white_core_fr"] = {n: (float(c), float(c0)) for n, c, c0 in zip([q for q in AER if frame_path(d, q, state) and frame_path(d, q, geo)], core, core0)}
     out["main3"] = float(np.median([h[0] for h in hs])) if hs else None
     out["warm"] = float(np.median([h[1] for h in hs])) if hs else None
     out["sum_fr"] = float(np.median([h[0] + h[1] for h in hs])) if hs else None   # 🔴 C-4H 段 7（Ric 2026-11-18）: 框ごとの（主色 + 暖色）の中央値
@@ -257,7 +267,9 @@ def rule_lines(r):
         v = r.get("p10_" + n)
         res.append(("暗い東の下限 %s の L* p10 ≥ %.0f" % (n, P10_MIN), "未測定" if v is None else "%.1f" % v, None if v is None else v >= P10_MIN))
     v = r.get("white_core")
-    res.append(("白飛びの芯 ≤ %.1f%%（%d 框の中央値）" % (CORE_MAX * 100, r.get("aer_n", 0)), "未測定" if v is None else "%.2f%%" % (v * 100), None if v is None else v <= CORE_MAX))
+    v0 = r.get("white_core_nowin")
+    res.append(("白飛びの芯 ≤ %.2f%%（%d 框の中央値・自機の後ろからの框 %s は自機の窓を除く）" % (CORE_MAX * 100, r.get("aer_n", 0), "・".join(r.get("aer_chase") or [])),
+                "未測定" if v is None else "%.2f%%（参考: 窓なしの前の数え方 %s）" % (v * 100, "—" if v0 is None else "%.2f%%" % (v0 * 100)), None if v is None else v <= CORE_MAX))
     m, w, sf = r.get("main3"), r.get("warm"), r.get("sum_fr")
     ok = None if (m is None or sf is None) else (m >= MAIN3_MIN and sf >= MAIN_WARM_MIN)
     nw = r.get("main3_nowin")
