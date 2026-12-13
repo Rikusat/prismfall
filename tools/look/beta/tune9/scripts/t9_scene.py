@@ -71,12 +71,18 @@ def main():
         byr.setdefault(r["r"], r)   # 同じ番号の行が 2 つ（サーバーの当て推量のくり返し）= 最初の行
     out = {"log": a.log, "side": a.side, "name": nm, "kind": rows[-1]["k"], "n_rows": len(rows)}
     # ---- 直線: 加速の刻みの数・保つ幅 ----
-    st = [byr[r] for r in sorted(byr) if 600 <= r < 2040]
+    st = [byr[r] for r in sorted(byr) if 480 <= r < 2100]   # 480〜599 = 牛歩（台本 41・t9_1c から）・Space の始めは行の旗で見つける
     r0 = next((x["r"] for x in st if x["bst"] == 1 and x["brk"] == 0), None)
     cap = max((x["cap"] for x in st if x["cap"] > 0), default=0.0)
     v0 = byr[r0 - 1]["v"] if (r0 is not None and (r0 - 1) in byr) else None
     rr = next((x["r"] for x in st if r0 is not None and x["r"] >= r0 and cap > 0 and x["v"] >= cap - 0.01), None)
-    hold = [x["v"] for x in st if rr is not None and x["r"] >= rr]
+    hold = []
+    for x in st:   # 🔴 保つ窓 = 上限に届いた刻みから、Space を離す（bst 0 か brk 1）前まで（台本の刻みの範囲で切らない = 両側の刻みのずれに依らない）
+        if rr is None or x["r"] < rr:
+            continue
+        if x["bst"] != 1 or x["brk"] != 0:
+            break
+        hold.append(x["v"])
     out["ramp"] = {"r_space": r0, "v_before": v0, "cap": cap, "r_cap": rr, "steps": (rr - r0) if (rr is not None and r0 is not None) else None,
                    "hold_n": len(hold), "hold_min": min(hold) if hold else None, "hold_max": max(hold) if hold else None}
     rp = out["ramp"]
