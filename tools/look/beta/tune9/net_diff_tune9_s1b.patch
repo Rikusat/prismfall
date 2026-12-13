@@ -1,0 +1,368 @@
+diff --git a/data/cc_net_registry.json b/data/cc_net_registry.json
+index 70450d28..299f9c10 100644
+--- a/data/cc_net_registry.json
++++ b/data/cc_net_registry.json
+@@ -493,7 +493,7 @@
+   {
+    "name": "AXGearCCGameState::MoveKind",
+    "to": "全員",
+-   "rate": "変わったとき（試合の始めに 1 回 = 規則の Begin・規則の無い世界は世界の時刻 1 秒に 1 回）= 1 バイト",
++   "rate": "変わったとき（試合の始めに 1 回 = 規則の Begin・規則の無い世界は世界の時刻 1 秒の時点で 1 回）= 1 バイト",
+    "note": "🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/78 §5z-34 末尾・案 B）: 走行の型 0 = 前の走行 / 1 = 新しい走行 / 255 = 未定（= 前の走行）。決めるのはサーバー（規則の Begin = 出撃の秒読みの間 = 全機が動けない間・XGearCCCfg::MoveKindWant = 口 xgear.CCMoveKind −1 自動 = 1・道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0）。試合の間は替えない。刻む機体は全部同じ型（N-14）= 機体が毎フレーム運動の欄 MoveKind へ写す（運動は cvar を読まない = N-3）。型 1 の組 = コードの表をロールで引く（CCProtoFillTable）。クライアントは 255 の間は自機の予測を始めない（予測の門）。全員に同じ値 = 敵に隠す物ではない"
+   },
+   {
+@@ -918,13 +918,13 @@
+   },
+   {
+    "name": "走行の型（GameState::MoveKind = tune9 段 1）",
+-   "pattern": "\\bG\\w*->MoveKind\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
++   "pattern": "(\\bG\\w*|\\))\\s*->\\s*MoveKind\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*\\bG\\w*\\s*->\\s*MoveKind",
+    "allow_files": [
+     "XGearCCGameMode\\.(cpp|h)",
+     "XGearCCRules\\.cpp",
+     "XGearCCGameState\\.h"
+    ],
+-   "note": "GameState の欄を指す名前（GS・GSm…）だけを数える = 運動の写しの欄 Move->MoveKind（機体が毎フレーム GameState から写す・同じ名前）は別物"
++   "note": "GameState の欄を指す名前（GS・GSm…）と関数の返り（AXGearCCGameState::Get(W)->）を数える。運動の写し Move->MoveKind は別物（直前が Move = 数えない）= 監査 tune9 s1 L4"
+   },
+   {
+    "name": "同じ種の番号（DetSerial・DetDecoySerial = サーバーだけ・複製しない = C-381）",
+diff --git a/tools/net/xgear_net_audit.py b/tools/net/xgear_net_audit.py
+index 9f73c1dc..c38207f4 100644
+--- a/tools/net/xgear_net_audit.py
++++ b/tools/net/xgear_net_audit.py
+@@ -243,6 +243,7 @@ def selftest(reg):
+             ("n3_move_reads_input", "XGearCCMovement.cpp", "\nstatic void _T1(APlayerController* PC) { PC->IsInputKeyDown(EKeys::W); }\n"),
+             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
+             ("n3_move_cvar_reads", "XGearCCMovement.cpp", "\nstatic int32 GCCNetTestKnob = 1;\n"),   # 監査 β P3b B-2: GXGearCC で始まらない名前の cvar の変数
++            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T45(UWorld* W) { AXGearCCGameState::Get(W)->MoveKind = 1; }\n"),   # 🔴 tune9 段 1（監査 s1 L4）: 関数の返りから GameState の走行の型を手元のファイルが書く
+             ("n14_move_role_gate", "XGearCCMovement.cpp", "\nstatic bool _T44(const UXGearCCMovement* M) { return M->NetMode == UXGearCCMovement::ECCNetMode::Local; }\n"),   # 🔴 tune9 段 1: 刻みの関数に網の役の枝を足す
+             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
+             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+index a79d5507..1dfb4e87 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCCfg.cpp
+@@ -712,7 +712,7 @@ bool NetFirstHold() { return GXGearCCNetFirstHold != 0; }
+ //    サーバーだけが読む = 規則の Begin（試合ごと）・規則の無い世界は世界の時刻 1 秒（-ExecCmds は最初のフレームの後に当たる = 0 秒では道具の指定を取りこぼす）
+ static int32 GXGearCCMoveKind = -1;
+ static FAutoConsoleVariableRef CVarXGearCCMoveKind(TEXT("xgear.CCMoveKind"), GXGearCCMoveKind,
+-	TEXT("CC tune9 走行の型（サーバーが試合の始めに読んで全員に配る）: −1 = 自動（既定）= 1 = 新しい走行〔Space = 止まった所から 2.0 秒で各ロールの最高速・保つ・Space なしでも跳ね返る〕。道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0 / 0 = 前の走行 / 1 = 新しい走行。替えたら試合を始め直す（xgear.CCMatch 0 → 1 か、マップを開き直す）"));
++	TEXT("CC tune9 走行の型（サーバーが試合の始めに読んで全員に配る）: −1 = 自動（既定）= 1 = 新しい走行〔Space = 止まった所から 2.0 秒で各ロールの最高速・保つ・Space なしでも跳ね返る〕。道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0 / 0 = 前の走行 / 1 = 新しい走行。替えたらマップを開き直す（規則は世界に 1 つ = 試合の始めに 1 回だけ決める）"));
+ int32 MoveKindWant(const TCHAR*& OutWhy)
+ {
+ 	if (GXGearCCMoveKind == 0 || GXGearCCMoveKind == 1) { OutWhy = (GXGearCCMoveKind == 1) ? TEXT("口 xgear.CCMoveKind 1") : TEXT("口 xgear.CCMoveKind 0"); return GXGearCCMoveKind; }
+diff --git a/tools/ue/cpp_src/XGear/XGearCCCombatView4.cpp b/tools/ue/cpp_src/XGear/XGearCCCombatView4.cpp
+index fb1add9e..62b00d62 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCCombatView4.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCCombatView4.cpp
+@@ -17,12 +17,19 @@
+ #include "EngineUtils.h"
+ #include "Engine/World.h"
+ #include "GameFramework/PlayerController.h"
++#include "NiagaraComponent.h"   // 🔴 tune9 段 1（docs/78 §5z-35）: コアの粒の数え（[CC-MOTE]）
++#include "NiagaraSystem.h"
++#include "RHI.h"   // 🔴 tune9 段 1: [CC-MOTE] の GPU の時間（RHIGetGPUFrameCycles）
+ 
+ #if !UE_BUILD_SHIPPING
+ // 撮る・確かめる口: 場の効果を 1 つだけ出す（規則は動かさない）。十の位 = 拠点（0 コア・1〜2 副拠点）・一の位 = 1 取った（味方）/ 2 取った（相手）/ 3 中立に戻った / 4 得点の節目 / 5 リードの入れ替わり / 6 決着（味方の勝ち）/ 7 決着（相手の勝ち）/ 8 制圧の進み / 9 争い
+ static int32 GXGearCCFxFieldTest = 0;
+ static FAutoConsoleVariableRef CVarXGearCCFxFieldTest(TEXT("xgear.CCFxFieldTest"), GXGearCCFxFieldTest, TEXT("CC 場の効果を 1 つだけ出す（確かめ用・出したら 0 に戻る）。十の位 = 拠点・一の位 = 種類（1〜9）"), ECVF_Cheat);
+ #endif
++// 🔴 tune9 段 1（Ric 2026-12-13 09:35・docs/78 §5z-35「コアクリスタル内での煌めき演出の削除」）: 場の息づかい（Fd_Mote = 漂う琥珀の粒）をコアの近くで出さない
++static int32 GXGearCCCoreMote = 0, GXGearCCMoteLog = 0;
++static FAutoConsoleVariableRef CVarXGearCCCoreMote(TEXT("xgear.CCCoreMote"), GXGearCCCoreMote, TEXT("CC tune9（docs/78 §5z-35）: コアの近くの漂う琥珀の粒（場の息づかい Fd_Mote）。0 = 出さない（既定 = Ric 2026-12-13）/ 1 = 前 = 出す。副拠点の近くの粒は前のまま"));
++static FAutoConsoleVariableRef CVarXGearCCMoteLog(TEXT("xgear.CCMoteLog"), GXGearCCMoteLog, TEXT("CC tune9 計器: 1 = 1 秒ごとに [CC-MOTE]（動いている漂う粒の部品の数・粒の数の上限 = 部品 × 14・カメラからコアまで）"), ECVF_Cheat);   // 診断だけ
+ 
+ namespace
+ {
+@@ -291,7 +298,12 @@ void AXGearCCCombatView::TickFx4(float Dt)
+ 		if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+ 		// 拠点から 110 m の内に居る時、自分の前 12 m の辺りに漂う（拠点の真上に置いた粒は、60 m 先で 1〜2 画素だった = r1 で写らなかった）
+ 		bool bNearSite = false;
+-		for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
++		// 🔴 tune9 段 1（docs/78 §5z-35）: 拠点の一覧の 0 番 = コアを外す（xgear.CCCoreMote 1 = 前 = コアでも出す）。副拠点（1 番から）は前のまま
++		for (int32 Si = (GXGearCCCoreMote != 0) ? 0 : 1; Si < FdFloor.Num(); ++Si) { if (FVector::DistSquared2D(FdFloor[Si], CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
++		const UXGearCCBoard* BdM = UXGearCCBoard::Get(W);
++		const double CoreKeepR = 100.0 * double((BdM ? BdM->ZoneRM : 20.f) + 15.f);   // コアの区画の半径 + 15 m の内 = 出さない（盤面 A は副拠点がコアから 100 m = 一覧から外すだけでは残る）
++		const bool bCamInCore = GXGearCCCoreMote == 0 && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], CamP) <= CoreKeepR * CoreKeepR;
++		if (bCamInCore) { bNearSite = false; }
+ 		if (bNearSite)
+ 		{
+ 			// 3 か所（前 9〜19 m・左右へ振る）= 1 点から湧いた塊に見せない。乱数は使わない（時刻で回す）
+@@ -300,6 +312,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
+ 			{
+ 				const float Ph = Now * 0.83f + float(m) * 3.1416f;
+ 				const FVector Mp = CamP + Fw * (1400.f + 500.f * FMath::Sin(Ph * 1.7f)) + Rt * (900.f * FMath::Sin(Ph));
++				if (GXGearCCCoreMote == 0 && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], Mp) <= CoreKeepR * CoreKeepR) { continue; }   // 🔴 tune9 段 1: 粒の出る点がコアの近く = 出さない
+ 				XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 60.f + 120.f * FMath::Cos(Ph * 1.3f)), UpRot4, true, 11);
+ 			}
+ 		}
+@@ -307,7 +320,32 @@ void AXGearCCCombatView::TickFx4(float Dt)
+ 		if (Now >= FdBreathNext)
+ 		{
+ 			FdBreathNext = Now + 1.8f;   // r4: 3.6 秒ごとでは 2 秒の場面に 1 回も写らなかった
+-			for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }
++			for (int32 Si = (GXGearCCCoreMote != 0) ? 0 : 1; Si < FdFloor.Num(); ++Si) { const FVector& S = FdFloor[Si]; if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }   // 🔴 tune9 段 1（docs/78 §5z-35）: コアの拠点（0 番）の脈 = 琥珀の輪 + 星形の粒（コアの中）を出さない。副拠点は前のまま
++		}
++	}
++	if (GXGearCCMoteLog != 0)
++	{
++		// 🔴 tune9 段 1 の計器（docs/78 §5z-35）: 動いている漂う粒の部品の数（Fd_Mote の資産の部品）= 粒の数の上限は部品 × 14（1 部品 = 14 粒を 1 回出して 2.5〜4 秒）
++		static double MoteLogAt = -10.0;
++		static double MoteFrSum = 0.0, MoteGpuSum = 0.0, MoteFrMax = 0.0; static int32 MoteFrN = 0;
++		MoteFrSum += double(Dt) * 1000.0; MoteGpuSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); MoteFrMax = FMath::Max(MoteFrMax, double(Dt) * 1000.0); ++MoteFrN;
++		if (Now < MoteLogAt - 1.0) { MoteLogAt = -10.0; }   // 世界を開き直した（時計が 0 へ戻る）
++		if (Now - MoteLogAt >= 1.0)
++		{
++			MoteLogAt = Now;
++			int32 NMote = 0, NBreath = 0, NAll = 0;
++			for (TObjectIterator<UNiagaraComponent> It; It; ++It)
++			{
++				if (It->GetWorld() != W || !It->IsActive()) { continue; }
++				++NAll;
++				if (const UNiagaraSystem* Sy = It->GetAsset()) { if (Sy->GetName().Contains(TEXT("Fd_Mote"))) { ++NMote; } else if (Sy->GetName().Contains(TEXT("Fd_Breath"))) { ++NBreath; } }
++			}
++			FVector CamL = FVector::ZeroVector; FRotator CamLR = FRotator::ZeroRotator;
++			if (APlayerController* PCl = W->GetFirstPlayerController()) { PCl->GetPlayerViewPoint(CamL, CamLR); }
++			UE_LOG(LogTemp, Warning, TEXT("[CC-MOTE] t=%.1f 漂う粒の部品 %d（粒 ≤ %d）・脈の部品 %d（粒 ≤ %d）・動いている Niagara の部品 %d ｜ カメラからコアまで %.1f m・コアの粒 %s ｜ この 1 秒: フレーム %d・平均 %.2f ms（最大 %.1f）・GPU %.2f ms"), Now, NMote, NMote * 14, NBreath, NBreath * 14, NAll,
++			       FdSites.Num() > 0 ? float(FVector::Dist2D(FdSites[0], CamL)) / 100.f : -1.f, GXGearCCCoreMote != 0 ? TEXT("出す（前）") : TEXT("出さない（既定）"),
++			       MoteFrN, MoteFrN > 0 ? MoteFrSum / MoteFrN : 0.0, MoteFrMax, MoteFrN > 0 ? MoteGpuSum / MoteFrN : 0.0);
++			MoteFrSum = 0.0; MoteGpuSum = 0.0; MoteFrMax = 0.0; MoteFrN = 0;
+ 		}
+ 	}
+ 	TRACE_CPUPROFILER_EVENT_MANUAL_END();
+diff --git a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+index 7a2fb9a8..1f7e38e5 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCGameMode.cpp
+@@ -1076,7 +1076,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
+ 			}
+ 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
+ 		}
+-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 12))
++		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 13))   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 */
+ 		{
+ 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
+ 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
+@@ -1140,6 +1140,15 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
+ 					{ TEXT("pn_0"), TEXT("xgear.CCFxPanelLook=0") }, { TEXT("pn_a"), TEXT("xgear.CCFxPanelLook=1") }, { TEXT("pn_b"), TEXT("xgear.CCFxPanelLook=2") }, { TEXT("pn_0b"), TEXT("xgear.CCFxPanelLook=0") } };
+ 				for (const FShotItem& It : T12) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+ 			}
++			// 🔴 tune9 段 1（網の監査 s1 の U-1）: 口 13 = 仮のブーストの計器（型 1・xgear.CCBoostGaugeShow 1 で出した状態で呼ぶ）のはみ出し = 同じ瞬間の 案 1・無し・案 2・無し・案 1・案 2（2 組 = 1 フレームのちらつきを数えない）
++			//   🔴 時間を止めている間は計器の出入りの時計も止まる = 隠すのは置き場 0（描かない）で行う
++			if (ShotMode == 13)
++			{
++				static const FShotItem T13[] = { { TEXT("gg_w0"), TEXT("") }, { TEXT("gg_w1"), TEXT("") }, { TEXT("gg_w2"), TEXT("") },
++					{ TEXT("gg_p1"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_off"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p2"), TEXT("xgear.CCBoostGaugePos=2") },
++					{ TEXT("gg_off2"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p1b"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_p2b"), TEXT("xgear.CCBoostGaugePos=2") } };
++				for (const FShotItem& It : T13) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
++			}
+ 			const int32 Nb = Items.Num();
+ 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
+ 			if (Ph == 0) { ShotPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); bShotFrozen = true; ShotRestore(); }
+diff --git a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+index c642a5f2..7673a268 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCHUDLook.cpp
+@@ -3283,7 +3283,7 @@ int32 AXGearCCHUD::DrawH3Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ // 🔴 tune9 段 1（Ric 2026-12-13 08:05）: 新しい走行（型 1）の仮のブーストの計器（飛行・突進の間だけ）。置き場の案 2 つ = Ric が画で決める
+ static int32 GXGearCCBoostGaugePos = 2, GXGearCCBoostGaugeShow = 0;
+ static FAutoConsoleVariableRef CVarXGearCCBoostGaugePos(TEXT("xgear.CCBoostGaugePos"), GXGearCCBoostGaugePos, TEXT("CC tune9 仮のブーストの計器（型 1 の飛行・突進の間だけ）の置き場: 1 = 照準の右の弧 / 2 = スキルの列の上の棒（既定）/ 0 = 出さない"));
+-static FAutoConsoleVariableRef CVarXGearCCBoostGaugeShow(TEXT("xgear.CCBoostGaugeShow"), GXGearCCBoostGaugeShow, TEXT("CC tune9 仮のブーストの計器: 1 = 型 1 なら地上でも出す（置き場の画を撮る時だけ・既定 0）"));
++static FAutoConsoleVariableRef CVarXGearCCBoostGaugeShow(TEXT("xgear.CCBoostGaugeShow"), GXGearCCBoostGaugeShow, TEXT("CC tune9 仮のブーストの計器: 1 = 型 1 なら地上でも出す（置き場の画を撮る時だけ・既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6
+ 
+ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ {
+@@ -3381,17 +3381,17 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
+ 			if (GXGearCCBoostGaugePos == 1)
+ 			{
+ 				// 案 1 = 照準の右の弧: 中心 = 画面の中心（照準）・半径 = 高さ × 0.085（照準 v5 の 0.175 倍 = 幅 1600 で約 45 px の外）・右の −35°〜+35°・6 つに区切って下から満ちる
+-				const float Cx = W * 0.5f, Cy = H * 0.5f, R = H * 0.085f, Th = FMath::Max(2.f, 3.2f * U);
++				const float Cx = W * 0.5f, Cy = H * 0.5f, R = H * 0.085f, Th = FMath::Max(2.5f, 4.5f * U);   // 🔴 tune9 段 1: 3.2 → 4.5 px（細い線の継ぎ目で縞に見えた）
+ 				const float A0 = FMath::DegreesToRadians(35.f), Seg = FMath::DegreesToRadians(70.f) / 6.f, Gp = FMath::DegreesToRadians(2.f);
+ 				auto ArcSeg = [&](float From, float To, const FLinearColor& Cl, float Tk)
+ 				{
+-					for (int32 q = 0; q < 6; ++q) { const float B0 = From + (To - From) * float(q) / 6.f, B1 = From + (To - From) * float(q + 1) / 6.f; LLine(Canvas, Cx + FMath::Cos(B0) * R, Cy + FMath::Sin(B0) * R, Cx + FMath::Cos(B1) * R, Cy + FMath::Sin(B1) * R, Cl, Tk); }
++					for (int32 q = 0; q < 16; ++q) { const float B0 = From + (To - From) * float(q) / 16.f, B1 = From + (To - From) * float(q + 1) / 16.f; LLine(Canvas, Cx + FMath::Cos(B0) * R, Cy + FMath::Sin(B0) * R, Cx + FMath::Cos(B1) * R, Cy + FMath::Sin(B1) * R, Cl, Tk); }
+ 				};
+ 				for (int32 Sg = 0; Sg < 6; ++Sg)
+ 				{
+ 					const float Sa = A0 - float(Sg) * Seg, Sb = Sa - Seg + Gp;   // 画面の y は下向き = +35° が下 → 下から上へ満ちる
+ 					const float Fk = FMath::Clamp(Km * 6.f - float(Sg), 0.f, 1.f);
+-					ArcSeg(Sa, Sb, FLinearColor(0.f, 0.f, 0.02f, 0.55f * Ae), Th + 2.f);
++					ArcSeg(Sa, Sb, FLinearColor(0.f, 0.f, 0.02f, 0.60f * Ae), Th + 3.f);
+ 					if (Fk > 0.f) { ArcSeg(Sa, Sa - (Seg - Gp) * Fk, FillB, Th); }
+ 				}
+ 				GlyphBoost(Cx + R * FMath::Cos(A0) + 10.f * U, Cy + R * FMath::Sin(A0) + 8.f * U, H * 0.0065f, FLinearColor(0.80f, 0.90f, 1.f, Ae), 1.6f);
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+index afeb70e7..cefa500c 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.cpp
+@@ -194,6 +194,7 @@ UXGearCCMovement::UXGearCCMovement()
+ void UXGearCCMovement::StopNow()
+ {
+ 	Velocity = FVector::ZeroVector;
++	ProtoBounceN = 0; ProtoReturnN = 0; bProtoPrevLock = false;   // 🔴 tune9 段 1（監査 s1 L9）: 置き直し = 型 1 の窓と前の Shift も 0 へ（型 0 では元から 0）
+ 	++PlaceSerial;             // 🔴 段 2: 置き直しの番号（クライアントは控えを捨てて正解へ跳ぶ）
+ 	SimAccum = 0.f;            // 🔴 置き直し = 余りと補間を捨てる（前の位置から滑って見えない）
+ 	bSimPrevValid = false;
+diff --git a/tools/ue/cpp_src/XGear/XGearCCMovement.h b/tools/ue/cpp_src/XGear/XGearCCMovement.h
+index 007d7783..b5fc4559 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCMovement.h
++++ b/tools/ue/cpp_src/XGear/XGearCCMovement.h
+@@ -429,7 +429,7 @@ public:
+ 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
+ 
+ 	// ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作（xgear.CCProto・既定 切）。人が乗る手元の自機だけ = 機体が毎フレーム bProto と数を書く（運動は cvar を読まない）。
+-	//    🔴 状態の一覧（XGEAR_CC_MOVE_FIELDS）には入れていない = 網の役 Local の時だけ動く（踏み直し・照合・複製が無い）。オンラインにする時は一覧と網の姿へ足す（報告の設計のメモ）
++	//    🔴 tune9 段 1（監査 s1 L7）: 型 1（MoveKind）では刻む機体は全部この式。次の刻みへ持ち越す欄（ProtoBounceN・ProtoReturnN・bProtoPrevLock）は状態の一覧・NetOwn・CCApplyNet に在る。ほかの欄は刻みの中だけ / 型 1 の組が使わない（補助 8・周期・見えの出し方 2）
+ 	bool bProto = false;
+ 	// 🔴 tune9 段 1（docs/78 §5z-34・案 B）: 走行の型（機体が毎フレーム GameState::MoveKind から写す = 世界に 1 つ・状態の欄ではない = bFlyTune と同じ）。
+ 	//    1 = 新しい走行 = 刻む機体は全部（人・bot・分身・台本・リグ・網の役を問わず）試作の式で踏む。組 = 機体がコードの表から書く（運動は cvar を読まない）
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+index 7ae96302..116fb6c8 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.cpp
+@@ -1697,9 +1697,9 @@ static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"
+ static int32 GXGearCCProtoMode = -1;
+ // 🔴 tune9 段 1 の測る道具（診断だけ・既定 0 = 出さない）
+ static int32 GXGearCCSpdLog = 0, GXGearCCHitLog = 0, GXGearCCProxyLog = 0;
+-static FAutoConsoleVariableRef CVarXGearCCSpdLog(TEXT("xgear.CCSpdLog"), GXGearCCSpdLog, TEXT("CC tune9 道具 ②: N > 0 = N 刻みごとに [CC-SPD]（速さ・入力・窓・位置）を出す = サーバーの遠くの機体・自機の予測・台本の機体だけ（既定 0）"));
+-static FAutoConsoleVariableRef CVarXGearCCHitLog(TEXT("xgear.CCHitLog"), GXGearCCHitLog, TEXT("CC tune9 道具 ②: 1 = 型 1 の当たり [CC-HIT] と跳ね返り [CC-BOUNCE] を出す（サーバー・スタンドアロン = 刻む全機体・既定 0）"));
+-static FAutoConsoleVariableRef CVarXGearCCProxyLog(TEXT("xgear.CCProxyLog"), GXGearCCProxyLog, TEXT("CC tune9 他機の見えの測り: 1 = クライアントが置いた他機の位置を毎フレーム [CC-PROXY]（既定 0）"));
++static FAutoConsoleVariableRef CVarXGearCCSpdLog(TEXT("xgear.CCSpdLog"), GXGearCCSpdLog, TEXT("CC tune9 道具 ②: N > 0 = N 刻みごとに [CC-SPD]（速さ・入力・窓・位置）を出す = サーバーの遠くの機体・自機の予測・台本の機体だけ（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
++static FAutoConsoleVariableRef CVarXGearCCHitLog(TEXT("xgear.CCHitLog"), GXGearCCHitLog, TEXT("CC tune9 道具 ②: 1 = 型 1 の当たり [CC-HIT] と跳ね返り [CC-BOUNCE] を出す（サーバー・スタンドアロン = 刻む全機体・既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
++static FAutoConsoleVariableRef CVarXGearCCProxyLog(TEXT("xgear.CCProxyLog"), GXGearCCProxyLog, TEXT("CC tune9 他機の見えの測り: 1 = クライアントが置いた他機の位置を毎フレーム [CC-PROXY]（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
+ static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
+ static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
+ static FAutoConsoleVariableRef CVarXGearCCProtoPeriod(TEXT("xgear.CCProtoPeriod"), GXGearCCProtoPeriod, TEXT("CC 試作 3 回目: Space の周期の加速の周期 秒（−1 = 組 = 2.4・もう 1 つの候補 = 2.0）"));
+@@ -1848,6 +1848,7 @@ namespace
+ 		C.bBounceAlways = S.BounceAlways != 0; C.bZoneBounce = S.ZoneBounce != 0; C.BoostFxMode = 1;
+ 		C.RampSec = S.RampSec; C.bPulseOn = (S.PulseOff == 0);
+ 		GCCProtoLiftCm = S.LiftCm;   // 見た目の浮き（4 回目の組 = 18 cm・全部の組で同じ）
++		ensureMsgf((C.Assist & 8) == 0 && !C.bPulseOn && C.BoostFxMode != 2, TEXT("[CC-MOVEKIND] 型 1 の組が状態の一覧の外の欄（補助 8 の熱・周期の時計・着いた印）を使う = N-4"));   // 🔴 監査 s1 L5
+ 	}
+ #if !UE_BUILD_SHIPPING
+ 	// 撮るリグ（実キーの口 = PlayerController::InputKey）: xgear.CCProtoKeys "w space shift ctrl lmb s a d b"（空 = 全部離す）・xgear.CCProtoTurn <カウント/秒> <秒>（マウスの左右を入れ続ける = 照準を回す）
+@@ -1911,6 +1912,16 @@ void AXGearCCPawn::TickProto(float Dt)
+ 	const float LiftWant = (bOn && Move->bProtoBoost) ? GCCProtoLiftCm : 0.f;
+ 	ProtoLiftZ += (LiftWant - ProtoLiftZ) * (1.f - FMath::Exp(-Dt * 6.f));
+ 	if (FMath::Abs(ProtoLiftZ) < 0.01f && LiftWant == 0.f) { ProtoLiftZ = 0.f; }
++	const bool bK1Log = Move && Move->MoveKind == 1;   // 🔴 tune9 段 1（監査 s1 L2）: 型 1 = 組はコードの表（口の試作の数は効かない）= 記録の行は効いている組を書く
++	const int32 SetLog = bK1Log ? CCProtoSetTable(RoleIdx) : CCProtoSetFor(RoleIdx);
++	if (bK1Log)
++	{
++		const bool bKnob = GXGearCCProto != 0 || GXGearCCProtoSet >= 0 || GXGearCCProtoRampSec >= 0.f || GXGearCCProtoCruise >= 0.f || GXGearCCProtoBounce >= 0.f || GXGearCCProtoCap >= 0.f || GXGearCCProtoAssist >= 0 || GXGearCCProtoPulse >= 0
++			|| GXGearCCProtoPeriod > 0.f || GXGearCCProtoIdle >= 0.f || GXGearCCProtoNormK >= 0.f || GXGearCCProtoAccK >= 0.f || GXGearCCProtoSlide >= 0.f || GXGearCCProtoBounceMin >= 0.f || GXGearCCProtoBounceMax >= 0.f || GXGearCCProtoLift >= 0.f || GXGearCCProtoMode >= 0 || GXGearCCProtoBoostFx != 1;
++		static bool bKnobWarned = false;
++		if (bKnob && !bKnobWarned) { bKnobWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-MOVEKIND] 🔴 型 1 では口の試作の数（xgear.CCProto*）は効かない = 組はコードの表（ロール %d → 組 %d）。数を試すなら xgear.CCMoveKind 0 + xgear.CCProto 1（スタンドアロンだけ）"), RoleIdx, SetLog); }
++		if (!bKnob) { bKnobWarned = false; }
++	}
+ 	if (bOn != bProtoWas)
+ 	{
+ 		bProtoWas = bOn;
+@@ -1918,12 +1929,12 @@ void AXGearCCPawn::TickProto(float Dt)
+ 		if (bOn)
+ 		{
+ 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入（xgear.CCProto %d・組 %d = %s）: 牛歩 %.1f m/s・通常の最高速 %.1f m/s（役 %.1f × %.2f）・W の加速 %.1f m/s²・ブースト = 押す力 %.1f m/s²・行き着く速さ %.1f m/s（× %.2f・形 1・2 の組では横すべりの抗力と、Space なしで跳ね返った直後 0.45 秒の収まりにだけ使う = 実際の押す力と上限は「入の続き」の行）・滑り %.2f /s（地上のグリップ %.1f）・ブレーキ %.1f m/s²・落ちる率 %.1f・跳ね返り %.2f（%.1f m/s より速い当たり）・向き直り × %.2f・舵 × %.2f・浮き %.0f cm（見た目）・補助 %d・ブーストの見え %d ｜ 前の操作の数: 最高速 %.1f・ブーストの最高速 %.1f m/s"),
+-			       GXGearCCProto, CCProtoSetFor(RoleIdx), GCCProtoSets[CCProtoSetFor(RoleIdx)].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
++			       GXGearCCProto, SetLog, GCCProtoSets[SetLog].Name, C.IdleMps, Move->VMaxMps * C.NormK, Move->VMaxMps, C.NormK, Move->AccMps2 * C.AccK, C.ThrustMps2, Move->VMaxMps * C.BoostK, C.BoostK,
+ 			       C.SlideGrip, Move->GripK, Move->BrakeAccMps2 * C.BrakeK, C.CoastMps2, C.Bounce, C.BounceMinMps, C.ReturnK, C.TurnK, GCCProtoLiftCm, C.Assist, C.bBoostFx ? 1 : 0, Move->VMaxMps, Move->BoostVMaxMps);
+ 		}
+ 		if (bOn)
+ 		{
+-			UXGearCCMovement::FProtoCfg C8; CCProtoFill(C8, RoleIdx);
++			const UXGearCCMovement::FProtoCfg C8 = Move->Proto;   // 🔴 監査 s1 L2: 効いている組（型 1 = 表・型 0 の口の試作 = PollInput が書いた値）
+ 			const float Cap8 = (C8.CapK > 0.01f) ? Move->VMaxMps * C8.CapK : FMath::Max(Move->VMaxMps, C8.CeilMps);
+ 			if (C8.BoostMode == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入の続き（tune8）: ブーストの形 %d（1 = 押す力が速さに応じて強くなる・0 = tune7）・押す力 = 役の加速 %.1f m/s² × (%.2f + %.2f × 速さ ÷ %.2f m/s) = 止まっている時 %.1f・役の最高速で %.1f・上限の 85%% で %.1f m/s² ｜ 速さの上限 %.2f m/s（役の最高速 × %.2f・0 = 上限なし = 天井 %.0f m/s）｜ 指数の時定数 %.2f 秒 ｜ 跳ね返りで戻る速さの上限 %.1f m/s（負 = 無し）"),
+ 			       C8.BoostMode, Move->AccMps2, C8.FbBaseK, C8.FbGain, Move->VMaxMps, Move->AccMps2 * C8.FbBaseK, Move->AccMps2 * (C8.FbBaseK + C8.FbGain), Move->AccMps2 * (C8.FbBaseK + C8.FbGain * 0.85f * Cap8 / FMath::Max(1.f, Move->VMaxMps)),
+@@ -1931,7 +1942,7 @@ void AXGearCCPawn::TickProto(float Dt)
+ 		}
+ 		if (bOn)
+ 		{
+-			UXGearCCMovement::FProtoCfg C9; CCProtoFill(C9, RoleIdx);
++			const UXGearCCMovement::FProtoCfg C9 = Move->Proto;
+ 			const float Cap9 = (C9.CapK > 0.01f) ? Move->VMaxMps * C9.CapK : FMath::Max(Move->VMaxMps, C9.CeilMps);
+ 			if (C9.BoostMode == 2 && C9.RampSec <= 0.01f) { UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入の続き（3 回目）: ブーストの形 %d（2 = 一定の押す力 + 周期の加速）・一定の押す力 %.2f m/s²（役の加速 %.1f × %.2f・巡航 %.2f m/s = 上限 × %.2f まで）・周期 %.1f 秒ごとに %.2f 秒の加速 %.1f m/s²（今の操作のブーストの加速 = 役の加速 × %.2f・さらに × %.2f）・上限 %.2f m/s（役の最高速 × %.2f）・巡航より速い間に落ちる率 %.2f m/s² ｜ Space なしの跳ね返り %d・見えない壁の跳ね返り %d・戻る速さの上限 %.1f m/s（負 = 無し）・見えの出し方 %d"),
+ 			       C9.BoostMode, Move->AccMps2 * C9.BaseAccK, Move->AccMps2, C9.BaseAccK, Cap9 * C9.CruiseK, C9.CruiseK, C9.PeriodSec, C9.PulseSec, Move->AccMps2 * Move->BoostAccK * C9.PulseK, Move->BoostAccK, C9.PulseK,
+@@ -1940,7 +1951,7 @@ void AXGearCCPawn::TickProto(float Dt)
+ 			{
+ 				const float A9 = FMath::Max(0.f, Cap9 - FMath::Clamp(C9.IdleMps, 0.f, Cap9)) / C9.RampSec;
+ 				UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 入の続き（4 回目）: ロール %d・組 %d（xgear.CCProtoSet %d・−1 = ロールごと）・Space = 止まった所（牛歩 %.1f m/s）から上限 %.2f m/s（役の最高速 × %.2f）まで %.2f 秒 = 一定の押す力 %.2f m/s²・着いた後はその速さのまま（巡航 × %.2f）・周期の加速 %d（1 = 入・周期 %.1f 秒）・W の加速 %.1f m/s² ｜ Space なしの跳ね返り %d・見えない壁の跳ね返り %d・戻る速さの上限 %.1f m/s（負 = 無し）・補助 %d・見えの出し方 %d"),
+-				       RoleIdx, CCProtoSetFor(RoleIdx), GXGearCCProtoSet, C9.IdleMps, Cap9, C9.CapK, C9.RampSec, A9, C9.CruiseK, C9.bPulseOn ? 1 : 0, C9.PeriodSec, Move->AccMps2 * C9.AccK,
++				       RoleIdx, SetLog, GXGearCCProtoSet, C9.IdleMps, Cap9, C9.CapK, C9.RampSec, A9, C9.CruiseK, C9.bPulseOn ? 1 : 0, C9.PeriodSec, Move->AccMps2 * C9.AccK,
+ 				       C9.bBounceAlways ? 1 : 0, C9.bZoneBounce ? 1 : 0, C9.BounceMaxMps, C9.Assist, C9.BoostFxMode);
+ 			}
+ 		}
+@@ -1951,7 +1962,7 @@ void AXGearCCPawn::TickProto(float Dt)
+ 		// 🔴 tune8 3 回目: 当たり 1 回ごとの行（面へ 1 m/s より速い当たり）と、周期の加速 1 回ごとの行
+ 		// 🔴 tune8 4 回目: 組が替わった時の行（ロールが替わった・xgear.CCProtoSet を替えた）
+ 		{
+-			const int32 SetNow = CCProtoSetFor(RoleIdx);
++			const int32 SetNow = SetLog;
+ 			if (SetNow != ProtoSetSeen)
+ 			{
+ 				ProtoSetSeen = SetNow;
+@@ -2354,9 +2365,9 @@ void AXGearCCPawn::LogParity(const TCHAR* Side)
+ 	}
+ 	const FVector E = Hull->GetUnscaledBoxExtent();
+ 	const UXGearCCMovement::FProtoCfg& Pk = Move->Proto;
+-	const FString Kind = FString::Printf(TEXT("型 %d・組 Cap=%.4f;Ramp=%.4f;Idle=%.4f;Bnc=%.4f;BMin=%.4f;BMax=%.4f;Cut=%.4f;Ast=%d;Alw=%d;Zon=%d;Mode=%d;Crs=%.4f;Pls=%d;Fx=%d;Lift=%.1f"), int32(Move->MoveKind),   // 🔴 tune9 段 1: 型と組の数（両側で同じはず）
+-		Move->MoveKind == 1 ? Pk.CapK : 0.f, Move->MoveKind == 1 ? Pk.RampSec : 0.f, Move->MoveKind == 1 ? Pk.IdleMps : 0.f, Move->MoveKind == 1 ? Pk.Bounce : 0.f, Move->MoveKind == 1 ? Pk.BounceMinMps : 0.f, Move->MoveKind == 1 ? Pk.BounceMaxMps : 0.f, Move->MoveKind == 1 ? Pk.BounceCutS : 0.f,
+-		Move->MoveKind == 1 ? Pk.Assist : 0, (Move->MoveKind == 1 && Pk.bBounceAlways) ? 1 : 0, (Move->MoveKind == 1 && Pk.bZoneBounce) ? 1 : 0, Move->MoveKind == 1 ? Pk.BoostMode : 0, Move->MoveKind == 1 ? Pk.CruiseK : 0.f, (Move->MoveKind == 1 && Pk.bPulseOn) ? 1 : 0, Move->MoveKind == 1 ? Pk.BoostFxMode : 0, Move->MoveKind == 1 ? GCCProtoLiftCm : 0.f);
++	const FString Kind = FString::Printf(TEXT("型 %d・組 Idle=%.4f;Norm=%.4f;AccK=%.4f;Thr=%.4f;BstK=%.4f;Slide=%.4f;BrkK=%.4f;Cst=%.4f;Bnc=%.4f;BMin=%.4f;BMax=%.4f;Cut=%.4f;Ret=%.4f;Turn=%.4f;SCap=%.4f;Ast=%d;Fx=%d;Mode=%d;FbB=%.4f;FbG=%.4f;Cap=%.4f;Ceil=%.4f;Base=%.4f;PlsS=%.4f;Per=%.4f;PlsK=%.4f;Crs=%.4f;Ovr=%.4f;FxM=%d;Alw=%d;Zon=%d;Ramp=%.4f;Pls=%d;Lift=%.1f"), int32(Move->MoveKind),   // 🔴 tune9 段 1（監査 s1 L3）: 組の全部の欄（両側で同じはず・構造体の CRC は詰め物が不定 = 使わない）
++		Pk.IdleMps, Pk.NormK, Pk.AccK, Pk.ThrustMps2, Pk.BoostK, Pk.SlideGrip, Pk.BrakeK, Pk.CoastMps2, Pk.Bounce, Pk.BounceMinMps, Pk.BounceMaxMps, Pk.BounceCutS, Pk.ReturnK, Pk.TurnK, Pk.SlideCapK, Pk.Assist, Pk.bBoostFx ? 1 : 0, Pk.BoostMode,
++		Pk.FbBaseK, Pk.FbGain, Pk.CapK, Pk.CeilMps, Pk.BaseAccK, Pk.PulseSec, Pk.PeriodSec, Pk.PulseK, Pk.CruiseK, Pk.OverDecK, Pk.BoostFxMode, Pk.bBounceAlways ? 1 : 0, Pk.bZoneBounce ? 1 : 0, Pk.RampSec, Pk.bPulseOn ? 1 : 0, Move->MoveKind == 1 ? GCCProtoLiftCm : 0.f);
+ 	UE_LOG(LogTemp, Warning, TEXT("[CC-PARITY] %s ｜ %s ｜ 役割 %d ｜ %s ｜ 数 VMax=%.4f;Acc=%.4f;Om=%.4f;Leg=%d;Brk=%.4f;Cst=%.4f;Ovr=%.4f;Rev=%.4f;VRef=%.4f;StopK=%.4f;KV=%.4f;Lag=%.4f;Grip=%.4f;BrkT=%.4f;BVMax=%.4f;BAcc=%.4f;BTurn=%.4f;BSec=%.4f;BReg=%.4f;BDel=%.4f;BMin=%.4f;BInf=%d ｜ 箱 %.3f×%.3f×%.3f（運動 %.3f・%.3f・%.3f）｜ cvar %s"),
+ 	       Side, *GetName(), RoleIdx, *Kind, Move->VMaxMps, Move->AccMps2, Move->Omega0Deg, Move->bLegacy ? 1 : 0, Move->BrakeAccMps2, Move->CoastAccMps2, Move->OverBleedMps2, Move->RevRatioK,
+ 	       Move->RudderVRefMps, Move->StopK, Move->RudderKVK, Move->RudderLagS, Move->GripK, Move->BrakeTurnK, Move->BoostVMaxMps, Move->BoostAccK, Move->BoostTurnK,
+@@ -2606,6 +2617,7 @@ void AXGearCCPawn::TickNet(float Dt)
+ 				// 🔴 tune2（docs/78 §5z-19）: 予測を始めるのは、手元のフレームが落ち着いてから（入った直後の長いフレームの間に入力を作り始めない）
+ 				const AXGearCCGameState* GSg = AXGearCCGameState::Get(GetWorld());
+ 				const bool bNetGate0 = bViewReady && ConfigSerial > 0 && bNetStateSeen && GSg && GSg->MoveKind != 255;   // 🔴 tune9 段 1（監査 e-1）: 走行の型が届いてから（途中参加もこの門）
++				if (bViewReady && ConfigSerial > 0 && bNetStateSeen && !bNetGate0) { T9KindWaitS += Dt; if (T9KindWaitS >= 5.f && !bT9KindWarned) { bT9KindWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-NET] 🔴 走行の型が届かない（5 秒・GameState %s・型 %d）= 自機の予測を始めない"), GSg ? TEXT("在る") : TEXT("無い"), GSg ? int32(GSg->MoveKind) : -1); } }   // 🔴 監査 s1 L8
+ 				if (bNetGate0) { NetWarmWaitS += Dt; NetWarmFrames = (Dt <= 0.05f) ? NetWarmFrames + 1 : 0; }
+ 				const int32 WarmNeed = XGearCCCfg::NetWarmFrames();
+ 				if (bNetGate0 && (WarmNeed <= 0 || NetWarmFrames >= WarmNeed || NetWarmWaitS >= 5.f))
+diff --git a/tools/ue/cpp_src/XGear/XGearCCPawn.h b/tools/ue/cpp_src/XGear/XGearCCPawn.h
+index eb03b500..0dacf385 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCPawn.h
++++ b/tools/ue/cpp_src/XGear/XGearCCPawn.h
+@@ -112,7 +112,8 @@ public:
+ 	// ---- 🔴 段 4 波 4: 影分身（サーバーだけの欄 = 🔴 複製しない。敵のクライアントには他機と同じ欄だけが届く）----
+ 	bool bIsDecoy = false;
+ 	int32 DetSerial = 0;              // 🔴 C-381（docs/78 §5z-29）: 試合の中で決まる番号（サーバーだけ・複製しない）= 機体 = 試合の始めに並べた順 1〜 / 分身 = 作った順 1001〜 / 0 = 振っていない。UE の通し番号の代わりに試合の計算で使う
+-	int32 T9SeenHit = 0, T9SeenBounce = 0;   // 🔴 tune9 段 1 の道具 ②（診断だけ）: [CC-HIT] / [CC-BOUNCE] を出した所までの通し番号
++	int32 T9SeenHit = 0, T9SeenBounce = 0;
++	float T9KindWaitS = 0.f; bool bT9KindWarned = false;   // 🔴 tune9 段 1（監査 s1 L8）: 予測の門が走行の型を待った秒   // 🔴 tune9 段 1 の道具 ②（診断だけ）: [CC-HIT] / [CC-BOUNCE] を出した所までの通し番号
+ 	float DecoyEndTime = 0.f;
+ 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
+ 	// 🔴 docs/78 §5z-15（ビット 16）: 分身の動きと自律の射撃（サーバーだけ・配らない）
+diff --git a/tools/ue/cpp_src/XGear/XGearCCSkills.cpp b/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
+index 460dcccb..6e32dbf6 100644
+--- a/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
++++ b/tools/ue/cpp_src/XGear/XGearCCSkills.cpp
+@@ -588,6 +588,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
+ 	D->Sk.PanelUntil = Of->Sk.PanelUntil;   // 🔴 監査 1 破-3 (a): 加速パネルの残りも写す（分身だけ遅いと見分けが付く）
+ 	if ((RTune & 128) != 0) { D->Sk.BreakBuffUntil = Of->Sk.BreakBuffUntil; if (D->Move && Of->Move) { D->Move->PanT = Of->Move->PanT; } }   // 🔴 docs/78 §5z-17: 構えのオーラ・パネルの加速の残り（運動の状態）も写す
+ 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
++	if (D->Move && Of->Move && Of->Move->MoveKind == 1) { D->Move->MoveKind = 1; D->Move->bProto = true; D->Move->Proto = Of->Move->Proto; D->Move->ProtoBounceN = Of->Move->ProtoBounceN; D->Move->ProtoReturnN = Of->Move->ProtoReturnN; D->Move->bProtoPrevLock = Of->Move->bProtoPrevLock; }   // 🔴 tune9 段 1（監査 s1 L1・N-10・N-14）: 生まれたフレームから本体と同じ型・組・窓（機体の Tick より先に運動が刻んでも前の式で踏まない）
+ 	D->StatusBits = Of->StatusBits;
+ 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
+ 	D->SetDrive(1.f, Steer, false, (RTune & 16) != 0 && Of->Move->bBoosting);   // 🔴 監査 2 破-2: 生まれた時から本体の点火を写す（最初の刻みで切れると、残量が線の下の時に点け直せない）
+diff --git a/tools/xgear_ready.py b/tools/xgear_ready.py
+index 2b3245ed..6a60a23a 100644
+--- a/tools/xgear_ready.py
++++ b/tools/xgear_ready.py
+@@ -1100,7 +1100,9 @@ def main():
+         #   silent skip そのもので、実害が出た: v161 で `xgear.KingBossNow` を渡したのに
+         #   一度も適用されず、王の刻を前倒しできずに 1 ラン 8 分を無駄にした。
+         #   → ここでも繋ぐ。繋げない状況になったら**黙らず止める**。
+-        _ex = ([
++        # 🔴 tune9 段 1（網の監査 tune9 s1 の問い 2 (c)）: 設定のファイルを付けた遊ぶ起動は -XGearSettingsFile= を持つ = 走行の型の自動の見分けが「道具のラン = 型 0」になる
++        #   → 遊ぶ起動では型 1（既定）を口で明示する（--exec-extra の xgear.CCMoveKind が後に来れば、そちらが勝つ）
++        _ex = (["xgear.CCMoveKind 1"] if a.settings_file else []) + ([
+             "xgear.Shell 0"] if a.nomenu else []) + ([a.exec_extra] if a.exec_extra else [])
+         if _ex:
+             launch.append("-ExecCmds=" + ", ".join(_ex))

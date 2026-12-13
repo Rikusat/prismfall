@@ -1,0 +1,5 @@
+# tune9 段 1（網の監査 s1 の U-1）: 仮のブーストの計器のはみ出し = 時間を止めた同じ瞬間（撮る口 13 = xgear.CCShotPair 13・試合の 12 秒ごとの枚の時）
+0.5 xgear.CCProtoKeys ctrl
+1.0 xgear.CCVfxDo me:0:-150:90
+6.0 xgear.CCBoostGaugeShow 1
+6.1 xgear.CCBoostGaugePos 1
