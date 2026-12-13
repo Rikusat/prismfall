@@ -320,7 +320,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		if (Now >= FdBreathNext)
 		{
 			FdBreathNext = Now + 1.8f;   // r4: 3.6 秒ごとでは 2 秒の場面に 1 回も写らなかった
-			for (const FVector& S : FdFloor) { if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }
+			for (int32 Si = (GXGearCCCoreMote != 0) ? 0 : 1; Si < FdFloor.Num(); ++Si) { const FVector& S = FdFloor[Si]; if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }   // 🔴 tune9 段 1（docs/78 §5z-35）: コアの拠点（0 番）の脈 = 琥珀の輪 + 星形の粒（コアの中）を出さない。副拠点は前のまま
 		}
 	}
 	if (GXGearCCMoteLog != 0)
@@ -333,16 +333,16 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		if (Now - MoteLogAt >= 1.0)
 		{
 			MoteLogAt = Now;
-			int32 NMote = 0, NAll = 0;
+			int32 NMote = 0, NBreath = 0, NAll = 0;
 			for (TObjectIterator<UNiagaraComponent> It; It; ++It)
 			{
 				if (It->GetWorld() != W || !It->IsActive()) { continue; }
 				++NAll;
-				if (const UNiagaraSystem* Sy = It->GetAsset()) { if (Sy->GetName().Contains(TEXT("Fd_Mote"))) { ++NMote; } }
+				if (const UNiagaraSystem* Sy = It->GetAsset()) { if (Sy->GetName().Contains(TEXT("Fd_Mote"))) { ++NMote; } else if (Sy->GetName().Contains(TEXT("Fd_Breath"))) { ++NBreath; } }
 			}
 			FVector CamL = FVector::ZeroVector; FRotator CamLR = FRotator::ZeroRotator;
 			if (APlayerController* PCl = W->GetFirstPlayerController()) { PCl->GetPlayerViewPoint(CamL, CamLR); }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-MOTE] t=%.1f 漂う粒の部品 %d（粒 ≤ %d）・動いている Niagara の部品 %d ｜ カメラからコアまで %.1f m・コアの粒 %s ｜ この 1 秒: フレーム %d・平均 %.2f ms（最大 %.1f）・GPU %.2f ms"), Now, NMote, NMote * 14, NAll,
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MOTE] t=%.1f 漂う粒の部品 %d（粒 ≤ %d）・脈の部品 %d（粒 ≤ %d）・動いている Niagara の部品 %d ｜ カメラからコアまで %.1f m・コアの粒 %s ｜ この 1 秒: フレーム %d・平均 %.2f ms（最大 %.1f）・GPU %.2f ms"), Now, NMote, NMote * 14, NBreath, NBreath * 14, NAll,
 			       FdSites.Num() > 0 ? float(FVector::Dist2D(FdSites[0], CamL)) / 100.f : -1.f, GXGearCCCoreMote != 0 ? TEXT("出す（前）") : TEXT("出さない（既定）"),
 			       MoteFrN, MoteFrN > 0 ? MoteFrSum / MoteFrN : 0.0, MoteFrMax, MoteFrN > 0 ? MoteGpuSum / MoteFrN : 0.0);
 			MoteFrSum = 0.0; MoteGpuSum = 0.0; MoteFrMax = 0.0; MoteFrN = 0;
