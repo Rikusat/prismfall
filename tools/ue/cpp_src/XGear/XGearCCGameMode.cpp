@@ -103,7 +103,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
-	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8 / 13 = 仮のブーストの計器（gg_*）/ 14 = 機体の写し（もや）の 有り・無し（hz_*）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
 // 🔴 β P2（§5v）: 撮る口 4 / 5 の前と後の見え（既定 = 4 → 5）・帯の動きのコマ
 static int32 GXGearCCShotLookA = 5;   // 🔴 見え 6（Ric 2026-11-25）: 前 = 見え 5・後 = 見え 6（前の既定 4 / 5）
 static FAutoConsoleVariableRef CVarXGearCCShotLookA(TEXT("xgear.CCShotLookA"), GXGearCCShotLookA, TEXT("CC の試し: 撮る口 4 / 5 の「前」の見え（既定 5）"), ECVF_Cheat);
@@ -1076,7 +1076,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 13))   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 */
+		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 14))   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
@@ -1149,6 +1149,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 					{ TEXT("gg_off2"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p1b"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_p2b"), TEXT("xgear.CCBoostGaugePos=2") },
 					{ TEXT("gg_n1"), TEXT("xgear.CCBoostGaugePos=1;xgear.CCHudAuditBad=16") }, { TEXT("gg_n2"), TEXT("xgear.CCBoostGaugePos=2;xgear.CCHudAuditBad=16") } };   // 🔴 監査 s1b U-1: 陰性対照 = 計器の外へはみ出させた枚（読む道具が名指しで落とす事を見る）
 				for (const FShotItem& It : T13) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+			}
+			// 🔴 tune9 段 2（docs/78 §5z-36）: 口 14 = 機体の写し（状態とアサルトの E のオーラのもや）の前と後 = 同じ瞬間の 有り・無し・有り・無し（2 組 = 1 フレームのちらつきを数えない）
+			if (ShotMode == 14)
+			{
+				static const FShotItem T14[] = { { TEXT("hz_w0"), TEXT("") }, { TEXT("hz_w1"), TEXT("") }, { TEXT("hz_w2"), TEXT("") },
+					{ TEXT("hz_on"), TEXT("xgear.CCFxStatusShell=1") }, { TEXT("hz_off"), TEXT("xgear.CCFxStatusShell=0") }, { TEXT("hz_on2"), TEXT("xgear.CCFxStatusShell=1") }, { TEXT("hz_off2"), TEXT("xgear.CCFxStatusShell=0") } };
+				for (const FShotItem& It : T14) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;

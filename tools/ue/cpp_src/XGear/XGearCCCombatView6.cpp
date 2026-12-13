@@ -30,6 +30,14 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
+// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36「アサルトの E スキル使用時や状態異常時に機体をかたどったもや」）:
+//    もや = 機体の写し（材 /Game/XGear/VFX2/M_X2_HullFx_N・Nanite を切った粗いメッシュを面から 5〜9 cm 外へ・半透明の柄と縁）= 演出（2026-12-06 技の抜けを埋める回の「面」の層・
+//    2026-12-08 tune1 段 2 の E の紫のオーラ）。0 = 状態（破甲・減速・麻痺・封印・免疫）とアサルトの E のオーラで写しを描かない（既定）/ 1 = 前（描く）。
+//    ほかの写し（アサルトの Q の金・回復の区画・巡回する分身・飛んでいる相手の縁・残像・当たった所の光）と資産は前のまま。形の層（板・霜・稲妻・輪と鎖・欠片）と HUD の状態の行は前のまま
+static int32 GXGearCCFxStatusShell = 0;
+static FAutoConsoleVariableRef CVarXGearCCFxStatusShell(TEXT("xgear.CCFxStatusShell"), GXGearCCFxStatusShell,
+	TEXT("CC tune9 段 2（docs/78 §5z-36）: 状態（破甲・減速・麻痺・封印・免疫）とアサルトの E の紫のオーラで、機体の写し（M_X2_HullFx_N = 機体の形のもや）を 0 = 描かない（既定）/ 1 = 前（描く）。見えだけ"));
+
 namespace
 {
 	float GEo(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }   // 減速（現れる）
@@ -445,7 +453,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 8)
 				{
 					const float Ag = Tw - G.BreakAt;
-					X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bTn ? 0.85f : 0.70f) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 1), Bm, TEXT("HullFx_N"), Bt, bTn ? CBreakW : CBreak, 0.f, bTn ? 9.f : 0.f, (bTn ? 0.85f : 0.70f) * OwnK, GEo(Ag / 0.25f));   // r4: 相手の赤を残す
 					if (bTn) { ++NTn[11]; }
 					if (!bOwn)   // 🔴 段 2: 浮く板は色を付けない（Ric「相手が金色になる」= 白に近い薄紫）
 					{
@@ -469,7 +477,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (St & 2)
 				{
 					const float In = GEo((Tw - G.SlowAt) / 0.30f);
-					X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.55f * In * OwnK, 0.f);   // r4: 「機体が白く褪せるだけ」（批評 r3）
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.55f * In * OwnK, 0.f);   // r4: 「機体が白く褪せるだけ」（批評 r3）
 					// r5: 麻痺の間は減速の霜を出さない（麻痺で動けない間の減速は意味が無い・批評 r4「麻痺に水色の結晶片が混ざり、麻痺か減速か読めない」）
 					for (int32 k = 0; k < 5 && !(St & 1); ++k)
 					{
@@ -485,7 +493,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				// G11 麻痺 = 琥珀の稲妻（面）+ 🔴 r2 船体の上面を這う稲妻 3 本（1/12 秒ごとに場所が替わる = 自機でも追いカメラから見える）+ 船体の上で震える欠片 3 つ + 跳ねる火花
 				if (St & 1)
 				{
-					X2DrawSM(GK(P, 4), Bm, TEXT("HullFx_N"), Bt, CStun, 0.f, 1.f, bOwn ? 0.18f : 0.40f, 0.f);   // r4: 相手の赤が橙金に塗られて消えた（批評 r3）   // r3: 自機はベージュの殻・相手は赤が消えた = 弱く   // r2 の下見: 自機は黄色く覆われた（照準と機体を隠す）= 0.3
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 4), Bm, TEXT("HullFx_N"), Bt, CStun, 0.f, 1.f, bOwn ? 0.18f : 0.40f, 0.f);   // r4: 相手の赤が橙金に塗られて消えた（批評 r3）   // r3: 自機はベージュの殻・相手は赤が消えた = 弱く   // r2 の下見: 自機は黄色く覆われた（照準と機体を隠す）= 0.3
 					const float Tq = FMath::FloorToFloat(Tw * 12.f);
 					for (int32 b = 0; b < (bOwn ? 1 : 3); ++b)
 					{
@@ -529,7 +537,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Rs = (Rh * 0.85f + 25.f * Sz) * (1.f + 0.9f * (1.f - In));   // 足元の輪の半径 cm（付いた瞬間に外から締まる）。r4: 船体の近く（2.7 m の鎖は横へ伸びる翼に写った）
 					X2Draw(GK(P, 6), TEXT("Ring"), TEXT("Glyph_N"), FTransform(FRotator(0.f, Tw * 50.f, 0.f), Feet + FVector(0.f, 0.f, 3.f), FVector(Rs / 100.f)), A1(CSeal, 1.f), 12.f, 0.4f, 1.f * In, 0.f);
 					X2Draw(GK(P, 7), TEXT("RingThin"), TEXT("Glyph_N"), FTransform(FRotator(0.f, -Tw * 80.f, 0.f), Feet + FVector(0.f, 0.f, 5.f), FVector((Rh + 25.f) / 100.f * (1.f + 0.9f * (1.f - In)))), A1(CSeal, 1.f), 8.f, -0.6f, 0.9f * In, 0.f);
-					X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSealD, 0.f, 3.f, 0.15f * In * OwnK, 0.f);   // r5: まだ赤と混ざって桃色の塊（批評 r4）   // r4: 藤色が赤を桃紫に濁らせた（批評 r3）= 弱く
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 8), Bm, TEXT("HullFx_N"), Bt, CSealD, 0.f, 3.f, 0.15f * In * OwnK, 0.f);   // r5: まだ赤と混ざって桃色の塊（批評 r4）   // r4: 藤色が赤を桃紫に濁らせた（批評 r3）= 弱く
 					if ((Pop & 4) && !bOwn) { Burst(Pos + FVector(0.f, 0.f, 30.f), FVector::ZeroVector, Rh / 100.f * 2.6f, Rh / 100.f * 0.6f, 0.30f, A1(CSeal, 1.f)); Shards(Pos + FVector(0.f, 0.f, Ext.Z + 10.f), 6, 280.f, 0.30f, 0.60f, CSealD); }   // r4: 付く瞬間（閃きが無い）   // r3: 白っぽい膜で敵の赤を褪せさせた = 濃い紫・弱く
 					// 鎖 4 本 = 床の輪の 4 か所の杭（紫の楔）から船体の脇へ張る（床に縛られた = 封じた形・遠くでも輪郭が読める）
 					for (int32 k = 0; k < 4 && !bOwn; ++k)
@@ -551,7 +559,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					const float Rem = (G.ImmuneUntil - Tw) / Skill::StunImmuneSec;
 					const float Age = Skill::StunImmuneSec - (G.ImmuneUntil - Tw);
 					const float Fl = 1.f - GEo(Age / 0.5f);
-					X2DrawSM(GK(P, 9), Bm, TEXT("HullFx_N"), Bt, CImmune, 0.f, 5.f, (0.22f + 0.78f * Fl) * OwnK, 0.f);
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 9), Bm, TEXT("HullFx_N"), Bt, CImmune, 0.f, 5.f, (0.22f + 0.78f * Fl) * OwnK, 0.f);
 					const int32 Nv = FMath::Clamp(FMath::CeilToInt(Rem * 3.f - 0.001f), 0, 3);
 					if (Nv < G.ImmuneN) { Shards(Pos + FVector(0.f, 0.f, Ext.Z * 0.5f + 30.f), 3, 260.f, 0.18f, 0.45f, CImmune); }
 					G.ImmuneN = Nv;
@@ -696,7 +704,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				{
 					const float Ea = Tw - G.TnAuraAt;
 					const float InA = GEo(Ea / 0.30f), EndA = FMath::Clamp((Skill::BreakBuffSec - Ea) / 1.0f, 0.f, 1.f);
-					X2DrawSM(GK(P, 202), Bm7, TEXT("HullFx_N"), Bt7, CAuraP, 0.f, 8.f, 0.20f * InA * OwnK7, 0.f);   // 批評 r2・敵役: 赤い機体に紫を重ねると桃〜マゼンタ = 機体の外の刃で読ませる
+					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 202), Bm7, TEXT("HullFx_N"), Bt7, CAuraP, 0.f, 8.f, 0.20f * InA * OwnK7, 0.f);   // 批評 r2・敵役: 赤い機体に紫を重ねると桃〜マゼンタ = 機体の外の刃で読ませる
 					for (int32 k = 0; k < 6; ++k)
 		{
 			const float An = FMath::DegreesToRadians(60.f * float(k) + 20.f) + Tw * 0.7f;

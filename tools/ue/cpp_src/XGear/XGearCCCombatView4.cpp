@@ -28,7 +28,10 @@ static FAutoConsoleVariableRef CVarXGearCCFxFieldTest(TEXT("xgear.CCFxFieldTest"
 #endif
 // 🔴 tune9 段 1（Ric 2026-12-13 09:35・docs/78 §5z-35「コアクリスタル内での煌めき演出の削除」）: 場の息づかい（Fd_Mote = 漂う琥珀の粒）をコアの近くで出さない
 static int32 GXGearCCCoreMote = 0, GXGearCCMoteLog = 0;
-static FAutoConsoleVariableRef CVarXGearCCCoreMote(TEXT("xgear.CCCoreMote"), GXGearCCCoreMote, TEXT("CC tune9（docs/78 §5z-35）: コアの近くの漂う琥珀の粒（場の息づかい Fd_Mote）。0 = 出さない（既定 = Ric 2026-12-13）/ 1 = 前 = 出す。副拠点の近くの粒は前のまま"));
+static FAutoConsoleVariableRef CVarXGearCCCoreMote(TEXT("xgear.CCCoreMote"), GXGearCCCoreMote, TEXT("CC tune9（docs/78 §5z-35・§5z-36）: コアの近くの場の息づかい。0 = 漂う粒（Fd_Mote）も拠点の脈（Fd_Breath = 琥珀の床の輪 + 昇る粒 14）も出さない（既定 = Ric 2026-12-13）/ 1 = 両方 出す（前）/ 2 = 漂う粒だけ 出す / 3 = 脈だけ 出す。副拠点の近くは前のまま"));
+// 🔴 tune9 段 2（docs/78 §5z-36 の 2）: 値 → 漂う粒・脈（1 = 前の両方は値の意味を変えない = RUNBOOK の「xgear.CCCoreMote 1 = 前」のまま）
+static bool CoreMoteOn() { return GXGearCCCoreMote == 1 || GXGearCCCoreMote == 2; }
+static bool CoreBreathOn() { return GXGearCCCoreMote == 1 || GXGearCCCoreMote == 3; }
 static FAutoConsoleVariableRef CVarXGearCCMoteLog(TEXT("xgear.CCMoteLog"), GXGearCCMoteLog, TEXT("CC tune9 計器: 1 = 1 秒ごとに [CC-MOTE]（動いている漂う粒の部品の数・粒の数の上限 = 部品 × 14・カメラからコアまで）"), ECVF_Cheat);   // 診断だけ
 
 namespace
@@ -299,10 +302,10 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		// 拠点から 110 m の内に居る時、自分の前 12 m の辺りに漂う（拠点の真上に置いた粒は、60 m 先で 1〜2 画素だった = r1 で写らなかった）
 		bool bNearSite = false;
 		// 🔴 tune9 段 1（docs/78 §5z-35）: 拠点の一覧の 0 番 = コアを外す（xgear.CCCoreMote 1 = 前 = コアでも出す）。副拠点（1 番から）は前のまま
-		for (int32 Si = (GXGearCCCoreMote != 0) ? 0 : 1; Si < FdFloor.Num(); ++Si) { if (FVector::DistSquared2D(FdFloor[Si], CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }
+		for (int32 Si = CoreMoteOn() ? 0 : 1; Si < FdFloor.Num(); ++Si) { if (FVector::DistSquared2D(FdFloor[Si], CamP) <= FMath::Square(11000.0)) { bNearSite = true; break; } }   // 🔴 段 2: 漂う粒だけの口
 		const UXGearCCBoard* BdM = UXGearCCBoard::Get(W);
 		const double CoreKeepR = 100.0 * double((BdM ? BdM->ZoneRM : 20.f) + 15.f);   // コアの区画の半径 + 15 m の内 = 出さない（盤面 A は副拠点がコアから 100 m = 一覧から外すだけでは残る）
-		const bool bCamInCore = GXGearCCCoreMote == 0 && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], CamP) <= CoreKeepR * CoreKeepR;
+		const bool bCamInCore = !CoreMoteOn() && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], CamP) <= CoreKeepR * CoreKeepR;
 		if (bCamInCore) { bNearSite = false; }
 		if (bNearSite)
 		{
@@ -312,7 +315,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			{
 				const float Ph = Now * 0.83f + float(m) * 3.1416f;
 				const FVector Mp = CamP + Fw * (1400.f + 500.f * FMath::Sin(Ph * 1.7f)) + Rt * (900.f * FMath::Sin(Ph));
-				if (GXGearCCCoreMote == 0 && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], Mp) <= CoreKeepR * CoreKeepR) { continue; }   // 🔴 tune9 段 1: 粒の出る点がコアの近く = 出さない
+				if (!CoreMoteOn() && FdSites.Num() > 0 && FVector::DistSquared2D(FdSites[0], Mp) <= CoreKeepR * CoreKeepR) { continue; }   // 🔴 tune9 段 1: 粒の出る点がコアの近く = 出さない
 				XGearCCFx2::Field(W, TEXT("Fd_Mote"), FVector(Mp.X, Mp.Y, CamP.Z - 60.f + 120.f * FMath::Cos(Ph * 1.3f)), UpRot4, true, 11);
 			}
 		}
@@ -320,7 +323,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		if (Now >= FdBreathNext)
 		{
 			FdBreathNext = Now + 1.8f;   // r4: 3.6 秒ごとでは 2 秒の場面に 1 回も写らなかった
-			for (int32 Si = (GXGearCCCoreMote != 0) ? 0 : 1; Si < FdFloor.Num(); ++Si) { const FVector& S = FdFloor[Si]; if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }   // 🔴 tune9 段 1（docs/78 §5z-35）: コアの拠点（0 番）の脈 = 琥珀の輪 + 星形の粒（コアの中）を出さない。副拠点は前のまま
+			for (int32 Si = CoreBreathOn() ? 0 : 1; Si < FdFloor.Num(); ++Si) { const FVector& S = FdFloor[Si]; if (FVector::DistSquared2D(S, CamP) <= FMath::Square(14000.0)) { XGearCCFx2::Field(W, TEXT("Fd_Breath"), S + FVector(0.f, 0.f, 40.f), UpRot4, true, 11); } }   // 🔴 tune9 段 1（docs/78 §5z-35）: コアの拠点（0 番）の脈 = 琥珀の輪 + 星形の粒（コアの中）を出さない。副拠点は前のまま
 		}
 	}
 	if (GXGearCCMoteLog != 0)
@@ -343,7 +346,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 			FVector CamL = FVector::ZeroVector; FRotator CamLR = FRotator::ZeroRotator;
 			if (APlayerController* PCl = W->GetFirstPlayerController()) { PCl->GetPlayerViewPoint(CamL, CamLR); }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-MOTE] t=%.1f 漂う粒の部品 %d（粒 ≤ %d）・脈の部品 %d（粒 ≤ %d）・動いている Niagara の部品 %d ｜ カメラからコアまで %.1f m・コアの粒 %s ｜ この 1 秒: フレーム %d・平均 %.2f ms（最大 %.1f）・GPU %.2f ms"), Now, NMote, NMote * 14, NBreath, NBreath * 14, NAll,
-			       FdSites.Num() > 0 ? float(FVector::Dist2D(FdSites[0], CamL)) / 100.f : -1.f, GXGearCCCoreMote != 0 ? TEXT("出す（前）") : TEXT("出さない（既定）"),
+			       FdSites.Num() > 0 ? float(FVector::Dist2D(FdSites[0], CamL)) / 100.f : -1.f, (GXGearCCCoreMote == 1) ? TEXT("漂う粒と脈を出す（前）") : (GXGearCCCoreMote == 2) ? TEXT("漂う粒だけ出す") : (GXGearCCCoreMote == 3) ? TEXT("脈だけ出す") : TEXT("出さない（既定）"),
 			       MoteFrN, MoteFrN > 0 ? MoteFrSum / MoteFrN : 0.0, MoteFrMax, MoteFrN > 0 ? MoteGpuSum / MoteFrN : 0.0);
 			MoteFrSum = 0.0; MoteGpuSum = 0.0; MoteFrMax = 0.0; MoteFrN = 0;
 		}
