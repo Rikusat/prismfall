@@ -202,6 +202,7 @@ private:
 	float HatchCamLogT = 0.f, HatchFallT0 = -1.f, HatchLandT0 = -1.f;
 	int32 HatchShotMask = 0;
 	int32 HatchBad0 = 0, HatchRet0 = 0, HatchFirstHatch = -1;   // 🔴 C-4H 段 6: 試しの始めの 🔴 の降下の数・戻った数 / 最初の着地の落とし口
+	FVector2D HatchEscDir = FVector2D::ZeroVector; float HatchEscFreeM = 0.f;   // 🔴 tune9 段 2: 型 1 の着地の後に抜ける向き（いちばん開いた向き・地図）・その向きの空き m
 	bool bHatchPendSeen = false; float HatchRetT = -1.f;        // 🔴 C-4H 段 6: この試しで保留を見た / 保留が閉じてからの秒
 	// ---- エイムのリグ（段 14）----
 	void TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);

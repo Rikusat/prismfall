@@ -4699,6 +4699,31 @@ static FAutoConsoleVariableRef CVarXGearCCHatchRigEscape(TEXT("xgear.CCHatchRigE
 	TEXT("CC 落とし口の入り方の行列（段 17）・C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地したら、内部の床へ戻るまで人のようにコアの中心へ舵を切る（1 = 既定）/ 0 = 前と同じ真っ直ぐ押す / 2 = 陰性対照 = 保留の間はブレーキで止まる（戻れない = 🔴 で数えるか）/ 3 = 陰性対照（tune9 段 2・型 1）= 着地の後ブレーキで止まる（3 m 動けない = 🔴 で数えるか）"));
 static FAutoConsoleVariableRef CVarXGearCCHatchRigOnly(TEXT("xgear.CCHatchRigOnly"), GXGearCCHatchRigOnly,
 	TEXT("CC 落とし口の入り方の行列（段 17）を札で絞る（空 = 全部。例 out・keys・v4・tip）"));
+// 🔴 tune9 段 2（落とし口の行列の型 1）: 着地した所から 16 方向に船体の高さで掃いて、いちばん開いた向き（地図の単位ベクトル）= 人は開いた方へ舵を切る。
+//    全部ふさがっている = 零（呼び手はコアの中心へ）。OutFreeM = その向きの空き（m・上限 15）
+static FVector2D CCHatchOpenDir(UWorld* W, const AXGearCCPawn* P, float& OutFreeM)
+{
+	OutFreeM = 0.f;
+	if (!W || !P || !P->Hull) { return FVector2D::ZeroVector; }
+	const FVector From = P->GetActorLocation() + FVector(0.f, 0.f, 30.f);
+	const ECollisionChannel Ch = P->Hull->GetCollisionObjectType();
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCHatchOpen), false, P);
+	const FCollisionShape Sh = FCollisionShape::MakeSphere(50.f);
+	FVector2D Best = FVector2D::ZeroVector; float BestD = -1.f;
+	for (int32 i = 0; i < 16; ++i)
+	{
+		const float A = FMath::DegreesToRadians(22.5f * float(i));
+		const FVector2D Dm(FMath::Cos(A), FMath::Sin(A));
+		FHitResult H;
+		const bool bHit = W->SweepSingleByChannel(H, From, From + FVector(Dm.X, -Dm.Y, 0.f) * 1500.f, FQuat::Identity, Ch, Sh, Q);
+		if (bHit && H.bStartPenetrating) { continue; }
+		const float D = bHit ? H.Distance : 1500.f;
+		if (D > BestD) { BestD = D; Best = Dm; }
+	}
+	OutFreeM = FMath::Max(BestD, 0.f) / 100.f;
+	return Best;
+}
+
 void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 {
 	auto KeysOff = [&]()
@@ -4863,7 +4888,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 			//    内部の段差（遮蔽の上・結晶の輪の根元）に着地しても内部の床へ戻り切った（保留が残っていない）こと
 			const bool bClean = (P->FallBad == HatchBad0) && (P->FallPend == 0);
 			const int32 Rets = P->FallReturns - HatchRet0;
-			const bool bMovedOk = Moved >= ((P->Move->MoveKind == 1) ? 3.f : 1.f);   // 🔴 tune9 段 2 監査 s2 L8: 型 1 = 着地の後 3 秒・中心へ舵を切って 3 m（跳ね返りで向きが変わる = 1.3 秒・真っ直ぐでは測れない）。型 0 は前の式（1.3 秒・1 m）
+			const bool bMovedOk = Moved >= ((P->Move->MoveKind == 1) ? 3.f : 1.f);   // 🔴 tune9 段 2 監査 s2 L8: 型 1 = 着地の後 3 秒・いちばん開いた向きへ舵を切って 3 m（跳ね返りで向きが変わる = 1.3 秒・真っ直ぐでは測れない）。型 0 は前の式（1.3 秒・1 m）
 			const bool bLanded = (Drops >= 1 && HatchFirstHatch == T.Hatch && bClean && bMovedOk && (Rets >= 1 || P->LastFallVerdict.StartsWith(TEXT("✅"))));
 			// 外向き・ブーストの斜めは縁へ戻って走れるのも可（引っ掛からなければ）= ブーストは Ric 2026-11-18 の受け入れ（口の角を越えて向こうの縁で止まる）
 			const bool bLipOk = ((T.Code == TEXT("out") || T.Code == TEXT("boost")) && Drops == 0 && Lips >= 1 && bClean && bMovedOk);
@@ -4871,6 +4896,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 			Got = FString::Printf(TEXT("縁を越えたときの速さ %.1f m/s（帯 %.1f〜%.0f・最高 %.1f）・落ち始め %d・着地 %d・縁へ戻った %d・落とし口 %s（狙い %s）・着地の後 %.1fm 動いた・走った間の壁 %d 回・%s"),
 			                      HatchVLip, T.LipMin, T.LipMax, HatchVMax, Falls, Drops, Lips, P->FallHatchIdx >= 0 ? *XGearCCExt::HatchName(P->FallHatchIdx) : TEXT("外"),
 			                      *XGearCCExt::HatchName(T.Hatch), Moved, Walls, Drops > 0 ? *P->LastFallVerdict : (Lips > 0 ? TEXT("縁へ戻った（降下なし）") : TEXT("（着地なし）")));
+			if (P->Move->MoveKind == 1 && Drops > 0) { Got += FString::Printf(TEXT("・抜けた向き %.0f°（いちばん開いた向き・空き %.1f m）"), FMath::RadiansToDegrees(FMath::Atan2(HatchEscDir.Y, HatchEscDir.X)), HatchEscFreeM); }   // 🔴 tune9 段 2
 			Got += FString::Printf(TEXT(" ｜ 最初の着地の落とし口 %s・🔴 の降下の出来事 %d・内部の段差 → 内部の床へ戻った %d%s%s"),
 			                       HatchFirstHatch >= 0 ? *XGearCCExt::HatchName(HatchFirstHatch) : TEXT("無し"), P->FallBad - HatchBad0, Rets,
 			                       Rets > 0 ? *FString::Printf(TEXT("（%s）"), *P->FallPendWhat) : TEXT(""),
@@ -5004,6 +5030,8 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		{
 			if (P->Move->DropCount > HatchDrop0) { HatchFirstHatch = P->FallHatchIdx; }   // 🔴 C-4H 段 6: 最初の着地の落とし口（後の段差の落ち始めで上書きされる前）
 			HatchPhase = 4; HatchT = 0.f; P->FallPostXY = P->MapXY();
+			HatchEscDir = FVector2D::ZeroVector; HatchEscFreeM = 0.f;
+			if (P->Move->MoveKind == 1) { HatchEscDir = CCHatchOpenDir(GetWorld(), P, HatchEscFreeM); }   // 🔴 tune9 段 2: 型 1 = 着地した所でいちばん開いた向きを決める（人の抜け方）
 		}
 		else if (HatchT > 7.f) { Done(TEXT("🔴 7 秒で着地も縁へ戻りもしない = 引っ掛かった（支えられて口の中心へ舵を切っても）")); return; }
 		break;
@@ -5036,7 +5064,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		else if (P->Move->MoveKind == 1)
 		{
 			// 🔴 tune9 段 2 監査 s2 L8: 型 1 = 着地の後は人のようにコアの中心へ舵を切って抜ける（真っ直ぐ押すと内部の壁で跳ね返り続ける = 動けるかを測れない）。実キーの試しは W + A / D
-			const float ErrC1 = ErrTo(FVector2D::ZeroVector);
+			const float ErrC1 = ErrTo(HatchEscDir.IsNearlyZero() ? FVector2D::ZeroVector : P->MapXY() + HatchEscDir * 20.f);   // 🔴 tune9 段 2: いちばん開いた向き（コアの中心は SE#0・NE#1 の着地の所から内部の壁でふさがる）・全部ふさがっている = 中心
 			if (T.bKeys) { KW = true; KA = (ErrC1 > 6.f); KD = (ErrC1 < -6.f); }
 			else { P->SetDrive(1.f, FMath::Clamp(-ErrC1 / RigSteerDeg, -1.f, 1.f), false); }
 		}
