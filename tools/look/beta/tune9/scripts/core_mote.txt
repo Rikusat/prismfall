@@ -1,0 +1,23 @@
+# tune9 段 1（Ric 2026-12-13 09:35・docs/78 §5z-35）: コアの中の漂う琥珀の粒（場の息づかい Fd_Mote）の前と後 = 同じランの中で xgear.CCCoreMote 1（前）/ 0（後）
+#   1) 重さ = コアの中（床 -5.9 m・北向き）で 20 秒ずつ 前 → 後 → 前 → 後（[CC-MOTE] = 1 秒ごとの粒の部品の数・フレームと GPU の時間）
+#   2) 画 = 生きている（昼 = 空の時刻 90 に固定）と、倒された後の復帰待ち。それぞれ 前 → 後 → 前（粒の寿命 4 秒 = 切り替えてから 5 秒待って撮る）
+0.5 xgear.CCProtoKeys
+0.8 xgear.CCVfxDo me:0:-12:90:-5.9
+1.0 xgear.CCMoteLog 1
+1.1 xgear.CCCoreMote 1
+21.0 xgear.CCCoreMote 0
+41.0 xgear.CCCoreMote 1
+61.0 xgear.CCCoreMote 0
+81.0 xgear.CCCoreMote 1
+86.0 xgear.CCVfxDo png:t9m_01_alive_before
+86.2 xgear.CCCoreMote 0
+91.2 xgear.CCVfxDo png:t9m_02_alive_after
+91.4 xgear.CCCoreMote 1
+96.4 xgear.CCVfxDo png:t9m_03_alive_before2
+96.6 xgear.CCVfxDo foe:9:0.5
+97.0 xgear.CCVfxDo killme
+101.0 xgear.CCVfxDo png:t9m_04_dead_before
+101.2 xgear.CCCoreMote 0
+106.2 xgear.CCVfxDo png:t9m_05_dead_after
+106.4 xgear.CCCoreMote 1
+111.4 xgear.CCVfxDo png:t9m_06_dead_before2

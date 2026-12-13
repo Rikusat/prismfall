@@ -101,7 +101,9 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          #    前の基準〔2026-11-19〕は空の流れの前 = 昼の見えで撮っていた・昼は雲の量 0）・時刻の固定を邪魔する口・終盤の暗闇・コアの輪・カメラの上げ幅の既定（H = 前の視点を切る）
          "|xgear.CCSkyT 90|xgear.CCNight 1|xgear.CCNightT -1|xgear.CCMorning 0"
          "|xgear.CCDark 1|xgear.CCDarkNow 0|xgear.CCDarkLevel 1|xgear.CCDarkLamp 1|xgear.CCDarkBolt 1|xgear.CCDarkRigFast 0"
-         "|xgear.CCCoreRing 1|xgear.CCRingRed 0|xgear.CCRingSplit 0|xgear.CCGlowHold -1|xgear.CCCamViewLow 0")
+         "|xgear.CCCoreRing 1|xgear.CCRingRed 0|xgear.CCRingSplit 0|xgear.CCGlowHold -1|xgear.CCCamViewLow 0"
+         # 🔴 tune9 段 1（Ric 2026-12-13 09:35・docs/78 §5z-35）: コアの近くの漂う琥珀の粒（場の息づかい Fd_Mote）= 既定 0（出さない）を固定。--coremote 1 = 消す前の見え
+         "|xgear.CCCoreMote 0")
 # B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
 CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
            "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")
@@ -113,7 +115,7 @@ TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
 P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.0175, 0.50, 0.90
 
 
-def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None, skyt=None):
+def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None, skyt=None, coremote=None):
     # 🔴 C-4H: --kitasset <マスク> = 資産のマスクを渡して撮る（組み込み前に戻した状態 = 8351991 が、登録済みの基準と一致する事を確かめる口）。既定 = -1 = 建てた既定
     cmd_a = CMD_A if kitasset is None else CMD_A.replace("xgear.CCKitAsset -1", "xgear.CCKitAsset %d" % kitasset)
     assert kitasset is None or cmd_a != CMD_A
@@ -136,7 +138,12 @@ def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None, skyt=None):
         c2 = cmd_a.replace("xgear.CCSkyT 90", "xgear.CCSkyT %g" % skyt)
         assert skyt == 90 or c2 != cmd_a
         cmd_a = c2
-    extra = ("xgear.CCSkyT %g, xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
+    # 🔴 tune9 段 1（docs/78 §5z-35）: --coremote 1 = コアの近くの漂う粒を出す（消す前の見え・登録はしない）
+    if coremote is not None:
+        c2 = cmd_a.replace("xgear.CCCoreMote 0", "xgear.CCCoreMote %d" % coremote)
+        assert coremote == 0 or c2 != cmd_a
+        cmd_a = c2
+    extra = ("xgear.CCMoteLog 1, xgear.CCSkyT %g, xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
              % (90 if skyt is None else skyt, XF, ":".join(FRAMES), cmd_a, CMD_GEO))
     return [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", MAP, "--skip-content", "--skip-build",
             "--lookdev", "--kill", "--lookdev-sec", str(CAPTURE_SEC), "--shots", "2", "--force-attack", "0", "--exec-extra", extra]
@@ -294,7 +301,10 @@ def main():
     ap.add_argument("--subtree", type=int, default=None, help="--capture: xgear.CCSubTree（C-4H 段 7・既定 −1 = 既定の段 / 0 = 樹なし = 前の見え）")
     ap.add_argument("--skyt", type=float, default=None, help="--capture: 撮る空の時刻 秒（既定 90 = 昼・tune8 追記 5）")
     ap.add_argument("--hullk", type=float, default=None, help="--capture: xgear.CCAssaultHullK（C-4H 段 5・1 = 縮める前の ASSAULT）")
+    ap.add_argument("--coremote", type=int, default=None, help="--capture: xgear.CCCoreMote（tune9 段 1・既定 0 = コアの近くの漂う粒を出さない / 1 = 消す前の見え）")
     a = ap.parse_args()
+    if a.coremote not in (None, 0) and a.register:
+        sys.exit("[CC-FREEZE] 🔴 --coremote 1（消す前の見え）では登録しない")
     if a.neg_main:
         # 🔴 C-4H 段 8: 陰性対照 = 色相を 180° 回す（主色の帯が空になる = ③ の主色の行が ❌ になるはず）。登録はさせない
         global NEG_SHIFT
@@ -306,7 +316,7 @@ def main():
         for p in glob.glob(os.path.join(SHOT_DIR, "frame_*.png")):
             os.remove(p)   # 前のランの枚を黙って拾わない
         env = dict(os.environ, XGEAR_RUN_BY="cc")
-        rc = subprocess.call(capture_cmd(a.kitasset, a.hullk, a.relic, a.subtree, a.skyt), cwd=REPO, env=env)   # 🔴 C-4H 段 7: --relic / --subtree
+        rc = subprocess.call(capture_cmd(a.kitasset, a.hullk, a.relic, a.subtree, a.skyt, a.coremote), cwd=REPO, env=env)   # 🔴 C-4H 段 7: --relic / --subtree
         n = len(glob.glob(os.path.join(SHOT_DIR, "frame_*_%s.png" % a.state)))
         print("[CC-FREEZE] 撮影 exit=%d ・状態 %s の枚 %d / %d" % (rc, a.state, n, len(FRAMES)))
         return 0 if (rc == 0 and n == len(FRAMES)) else 1
