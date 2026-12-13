@@ -1,0 +1,5 @@
+# tune9 段 2: 台本 42（落とし口の縁）の口（-ExecCmds はカンマで割る = 役の台本の行で置く）= 葉の車線の 4 本 × W / Space・まっすぐ（舵なし）・場面 1200 刻み・始まり 3600（試合の中の可動橋は規則の時刻で倒れる = xgear.CCRigBridge 1・倒れる秒 20）
+0.2 xgear.CCScript42P 9999,0,1200,3600
+0.2 xgear.CCScript42S 0,0,0,0,0,0,0,0
+0.2 xgear.CCScript42M 0,1,0,1,0,1,0,1
+0.3 xgear.CCRigBridge 1

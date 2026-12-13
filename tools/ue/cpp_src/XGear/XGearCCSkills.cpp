@@ -554,6 +554,15 @@ void UXGearCCRules::MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec,
 	++MarksMade;
 }
 
+// 🔴 tune9 段 2（形 A で名指し）: 本体の今の入力（W・Ctrl）。遠くのクライアントの機体（ServerRemote）= 使った最後の入力（LastIn）= 運動の欄の Throttle・bBrake は機体の Tick が
+//    毎フレーム SetDrive(0, 0, ブレーキ) で書く（刻みは列の入力で踏む）= 欄を読むと分身が「W 0・Ctrl 1」を写して止まった（net_decoy_k1_l100）。スタンドアロンの人・bot = 欄のまま
+static void CCOwnerIntent(const AXGearCCPawn* Of, float& OutThr, bool& OutBrake)
+{
+	const UXGearCCMovement* M = Of->Move;
+	if (M->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote) { OutThr = M->LastIn.Throttle; OutBrake = M->LastIn.bBrake; }
+	else { OutThr = M->Throttle; OutBrake = M->bBrake; }
+}
+
 AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float SideM)
 {
 	UWorld* W = GetWorld();
@@ -597,8 +606,9 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	if (Of->Move->MoveKind == 1 && GXGearCCDecoyIntent != 0)   // 🔴 tune9 段 2 監査 s2 L10: 生まれた時も本体の今の意図（型 1・口 1）
 	{
-		const bool bGo0 = Of->Move->Throttle > 0.05f || Of->Move->bBoosting;
-		D->SetDrive(bGo0 ? 1.f : 0.f, Steer, Of->Move->bBrake, (RTune & 16) != 0 && Of->Move->bBoosting);
+		float Thr0 = 0.f; bool bBrk0 = false; CCOwnerIntent(Of, Thr0, bBrk0);   // 🔴 段 2（形 A）: 遠くのクライアントは使った最後の入力
+		const bool bGo0 = Thr0 > 0.05f || Of->Move->bBoosting;
+		D->SetDrive(bGo0 ? 1.f : 0.f, Steer, bBrk0, (RTune & 16) != 0 && Of->Move->bBoosting);
 	}
 	else
 	{
@@ -801,8 +811,9 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 		if (Of->Move->MoveKind == 1 && GXGearCCDecoyIntent != 0)
 		{
 			// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (c)・R1）: 型 1 = 本体の今の意図に合わせる（本体が W も Space も押していない = 牛歩・Ctrl = ブレーキ）。向きは分身の巡回のまま
-			const bool bGo = Of->Move->Throttle > 0.05f || Of->Move->bBoosting;
-			D->SetDrive(bGo ? ThrP : 0.f, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);
+			float ThrO = 0.f; bool bBrkO = false; CCOwnerIntent(Of, ThrO, bBrkO);   // 🔴 段 2（形 A）: 遠くのクライアントは使った最後の入力
+			const bool bGo = ThrO > 0.05f || Of->Move->bBoosting;
+			D->SetDrive(bGo ? ThrP : 0.f, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), bBrkO, Of->Move->bBoosting);
 		}
 		else
 		{
@@ -819,7 +830,8 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 			{
 				La = Tn;
 				const AXGearCCGameState* GSd = AXGearCCGameState::Get(GetWorld());
-				UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-SPD] gt=%.2f %s 本体 %.2f m/s（W %.2f・Space %d・Ctrl %d）分身 %s %.2f m/s（型 %d・口 %d）"), GSd ? GSd->Elapsed() : 0.f, *Of->NameTag, Of->Move->FwdSpeedMps, Of->Move->Throttle, Of->Move->bBoosting ? 1 : 0, Of->Move->bBrake ? 1 : 0,
+				float ThrL = 0.f; bool bBrkL = false; CCOwnerIntent(Of, ThrL, bBrkL);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-SPD] gt=%.2f %s 本体 %.2f m/s（W %.2f・Space %d・Ctrl %d = 分身が読む本体の意図）分身 %s %.2f m/s（型 %d・口 %d）"), GSd ? GSd->Elapsed() : 0.f, *Of->NameTag, Of->Move->FwdSpeedMps, ThrL, Of->Move->bBoosting ? 1 : 0, bBrkL ? 1 : 0,
 				       *D->GetName(), D->Move->FwdSpeedMps, int32(Of->Move->MoveKind), GXGearCCDecoyIntent);
 			}
 		}
@@ -827,8 +839,9 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 	}
 	else
 	{
-	const float Thr = (Of->Move->MoveKind == 1) ? Of->Move->Throttle : ((FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f));   // 🔴 tune9 段 1（監査 e-5・N-10）: 型 1 = そのまま写す（牛歩は運動の中 = 0.4 に替えると分身が本体を追い越して本物が読める）
-	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);
+	float ThrK1 = 0.f; bool bBrkK1 = false; if (Of->Move->MoveKind == 1) { CCOwnerIntent(Of, ThrK1, bBrkK1); }   // 🔴 段 2（形 A）: 型 1 = 遠くのクライアントは使った最後の入力
+	const float Thr = (Of->Move->MoveKind == 1) ? ThrK1 : ((FMath::Abs(Of->Move->Throttle) > 0.05f) ? Of->Move->Throttle : ((Of->Move->FwdSpeedMps > 1.f) ? 0.4f : 0.f));   // 🔴 tune9 段 1（監査 e-5・N-10）: 型 1 = そのまま写す（牛歩は運動の中 = 0.4 に替えると分身が本体を追い越して本物が読める）
+	D->SetDrive(Thr, FMath::Clamp(Of->Move->YawRateDeg / Tune::CloneYawRefDps + D->DecoySteer, -1.f, 1.f), (Of->Move->MoveKind == 1) ? bBrkK1 : Of->Move->bBrake, Of->Move->bBoosting);
 	}   // 🔴 監査 1 破-3 (b): 鍵でなく、本体で効いている点火を写す（本体の計器が空なら分身も点火しない）
 	const int32 WI = FMath::Clamp(Of->RoleIdx, 0, RoleCount() - 1);
 	const FWeapon& W = XGearCCCfg::WeaponOf(WI, RTune);
