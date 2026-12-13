@@ -54,23 +54,26 @@ static FAutoConsoleVariableRef CVarXGearCCSkillProbe(TEXT("xgear.CCSkillProbe"),
 	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が 4 Hz で [CC-SKILLV]（速さ・ヨー・状態・EN・奥の手・戻し・上り下りのバイト）を出す。既定 0"));
 bool XGearCCSimStat::SkillProbe() { return GXGearCCSkillProbe != 0; }
 // 🔴 tune9 段 2（網の監査 s2 の判断できない 1・2 = 形 A の証拠）: 台本 42 = 落とし口の縁・43 = 巡回する分身。刻みの番号だけで決まる（時刻・乱数を読まない）
-static FString GXGearCCScript42P = TEXT("300,60,1.0");
-static FAutoConsoleVariableRef CVarXGearCCScript42P(TEXT("xgear.CCScript42P"), GXGearCCScript42P, TEXT("CC tune9 段 2 の台本 42（落とし口の縁）: 真っ直ぐの刻み,舵の刻み,舵の強さ（既定 300,60,1.0）= 場面の頭から 120 + 1 つ目の刻みで、2 つ目の刻みの間だけ舵"), ECVF_Cheat);
+static FString GXGearCCScript42P = TEXT("1100,40,1800,600"), GXGearCCScript42S = TEXT("0,0,0,0,0,0,0,0"), GXGearCCScript42M = TEXT("0,1,0,1,0,1,0,1");
+static FAutoConsoleVariableRef CVarXGearCCScript42P(TEXT("xgear.CCScript42P"), GXGearCCScript42P, TEXT("CC tune9 段 2 の台本 42（落とし口の縁）: 舵の始まり（場面の頭 + 120 から）,舵の刻み,場面の長さ,始まりの刻み（既定 1100,40,1800,600）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCScript42S(TEXT("xgear.CCScript42S"), GXGearCCScript42S, TEXT("CC tune9 段 2 の台本 42: 場面ごとの舵（, 区切り・場面の数 = この数・最大 16）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCScript42M(TEXT("xgear.CCScript42M"), GXGearCCScript42M, TEXT("CC tune9 段 2 の台本 42: 場面ごとの 0 = W / 1 = Space"), ECVF_Cheat);
 void XGearCCSimStat::ScriptSeqInput(int32 Mode, int64 R, float& Thr, float& Steer, bool& bBoost, bool& bBrake, bool& bSkillQ)
 {
 	Thr = 0.f; Steer = 0.f; bBoost = false; bBrake = true; bSkillQ = false;
 	if (Mode == 42)
 	{
-		TArray<FString> Ps; GXGearCCScript42P.ParseIntoArray(Ps, TEXT(","), true);
-		const int64 P0 = Ps.IsValidIndex(0) ? FCString::Atoi64(*Ps[0]) : 300, P1 = Ps.IsValidIndex(1) ? FCString::Atoi64(*Ps[1]) : 60;
-		const float P2 = Ps.IsValidIndex(2) ? FCString::Atof(*Ps[2]) : 1.f;
-		static const float Sg[4] = { -1.f, 1.f, -1.f, 1.f };   // 落とし口 SE#0・SE#1・NE#0・NE#1 の側（内向きに見て 左 = −・右 = +）
-		if (R < 3600 || R >= 3600 + 960 * 8) { return; }
-		const int64 K = (R - 3600) / 960, O = (R - 3600) % 960;
-		if (O < 120 || O >= 840) { return; }
+		// 🔴 段 2 の 2 回目: 場面 k = 始まり + 長さ × k: +0〜119 ブレーキ（置き直しの窓）/ +120〜長さ−121 W か Space（場面ごと）・+120+P0 から P1 刻みだけ舵（場面ごと）/ 終わりの 120 刻み ブレーキ
+		TArray<FString> Ps, Ss, Ms; GXGearCCScript42P.ParseIntoArray(Ps, TEXT(","), true); GXGearCCScript42S.ParseIntoArray(Ss, TEXT(","), true); GXGearCCScript42M.ParseIntoArray(Ms, TEXT(","), true);
+		const int64 P0 = Ps.IsValidIndex(0) ? FCString::Atoi64(*Ps[0]) : 1100, P1 = Ps.IsValidIndex(1) ? FCString::Atoi64(*Ps[1]) : 40;
+		const int64 Len = FMath::Max<int64>(360, Ps.IsValidIndex(2) ? FCString::Atoi64(*Ps[2]) : 1800), Base = Ps.IsValidIndex(3) ? FCString::Atoi64(*Ps[3]) : 600;
+		const int32 NSc = FMath::Min(Ss.Num(), 16);
+		if (R < Base || R >= Base + Len * NSc) { return; }
+		const int32 K = int32((R - Base) / Len); const int64 O = (R - Base) % Len;
+		if (O < 120 || O >= Len - 120) { return; }
 		bBrake = false;
-		if ((K % 2) == 1) { bBoost = true; } else { Thr = 1.f; }
-		if (O >= 120 + P0 && O < 120 + P0 + P1) { Steer = P2 * Sg[FMath::Clamp(int32(K / 2), 0, 3)]; }
+		if (Ms.IsValidIndex(K) && FCString::Atoi(*Ms[K]) == 1) { bBoost = true; } else { Thr = 1.f; }
+		if (O >= 120 + P0 && O < 120 + P0 + P1) { Steer = FCString::Atof(*Ss[K]); }
 		return;
 	}
 	if (Mode == 43)
