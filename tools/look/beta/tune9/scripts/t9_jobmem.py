@@ -34,18 +34,33 @@ def main():
         rd = csv.reader(f)
         hd = next(rd)
         i_t, i_f, i_c, i_l, i_ue = hd.index("time"), hd.index("free_phys_mb"), hd.index("commit_mb"), hd.index("commit_limit_mb"), hd.index("ue_n")
+        day, prev = 0.0, -1.0   # 🔴 tune9 段 2: 時刻だけの列 = 日付をまたいだら 1 日足す（23:58 → 00:06 のジョブが組めなかった）
         for r in rd:
             try:
-                rows.append((sec(r[i_t]), float(r[i_f]), float(r[i_c]), float(r[i_l]), int(float(r[i_ue] or 0))))
+                t = sec(r[i_t])
+                if prev >= 0.0 and t + day < prev - 43200.0:
+                    day += 86400.0
+                prev = t + day
+                rows.append((t + day, float(r[i_f]), float(r[i_c]), float(r[i_l]), int(float(r[i_ue] or 0))))
             except (ValueError, IndexError):
                 continue
     jobs, st = [], {}
+    jday, jprev = 0.0, -1.0   # ジョブの表も同じ（ファイルの順 = 時刻の順）
     for ln in io.open(a.jobs, encoding="utf-8"):
         p = ln.split()
+        if len(p) not in (2, 3):
+            continue
+        try:
+            t = sec(p[-1])
+        except ValueError:
+            continue
+        if jprev >= 0.0 and t + jday < jprev - 43200.0:
+            jday += 86400.0
+        jprev = t + jday
         if len(p) == 2:
-            st[p[0]] = sec(p[1])
-        elif len(p) == 3 and p[1] == "end" and p[0] in st:
-            jobs.append((p[0], st.pop(p[0]), sec(p[2])))
+            st[p[0]] = t + jday
+        elif p[1] == "end" and p[0] in st:
+            jobs.append((p[0], st.pop(p[0]), t + jday))
     out = ["| ジョブ | 時間 | UE の数（最大）| 空きの最小 MB | コミットの最大 / 上限 MB |", "|---|---|---|---|---|"]
     for tag, t0, t1 in jobs:
         w = [r for r in rows if t0 <= r[0] <= t1]
