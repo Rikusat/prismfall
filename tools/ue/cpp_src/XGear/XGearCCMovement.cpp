@@ -882,7 +882,8 @@ UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
 		//   2280 + 840 k（k = 0〜11 = 場面）: +0〜119 = ブレーキ（置き直しの窓）/ +120〜743 = キー 5.2 秒（k が偶数 = Space・奇数 = W）/ +744〜839 = ブレーキ
 		FCCInput S;
 		S.bBrake = true;
-		if (RelStep >= 600 && RelStep < 2040) { S.bBrake = false; S.bBoost = true; }
+		if (RelStep >= 480 && RelStep < 600) { S.bBrake = false; }   // 1 秒の無操作 = 牛歩 2 m/s（Ric の「止まった所」）
+		else if (RelStep >= 600 && RelStep < 2040) { S.bBrake = false; S.bBoost = true; }
 		else if (RelStep >= 2280 && RelStep < 2280 + 840 * 12)
 		{
 			const int64 Kc = (RelStep - 2280) / 840, Oc = (RelStep - 2280) % 840;
@@ -1014,7 +1015,7 @@ void UXGearCCMovement::ConsumeServerInput()
 		return;
 	}
 	// 当て推量: 前の入力で踏み、番号も 1 つ進める（その番号が遅れて届いたら捨てる）。上限を越えたら入力なしで踏む（番号は進めない = 持ち主が戻ったら続きから）
-	if (bNetFirstHold && AckSeq == 0) { ApplyInput(FCCInput()); }   // 🔴 tune2: 最初の入力の前 = 番号は 0 のまま
+	if (bNetFirstHold && AckSeq == 0) { FCCInput Z0; Z0.bBrake = (MoveKind == 1); ApplyInput(Z0); }   // 🔴 tune2: 最初の入力の前 = 番号は 0 のまま。🔴 tune9 段 1: 型 1 = 無入力は牛歩で進む = ブレーキで止めておく（予測の始まりの姿と合う・型 0 = 前のまま）
 	else if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
 	else { ApplyInput(FCCInput()); }
 	if (RepSince < 255) { ++RepSince; }
@@ -1117,6 +1118,7 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 	const float PanCdBase = B.PanCdT;
 	RestoreState(B);
 	AdoptNetFall(bMineDropping, S);
+	for (const FCCSaved& Hs : History) { if (Hs.Seq == S.Seq) { SimSteps = Hs.After.SimSteps; break; } }   // 🔴 tune9 段 1（監査 tune9 設計 e-9）: 刻みの数は届いた番号の控えから数え直す（今の値のまま踏み直した分を足すと、跳ぶたびに台本の刻みと試作の印が先へずれた）
 	History.Reset();
 	FCCSaved Base;
 	Base.Seq = S.Seq;

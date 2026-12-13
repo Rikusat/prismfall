@@ -546,7 +546,7 @@ static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCStraightProbe(TEXT("xgear.C
 			const FVector P = UXGearCCBoard::MapToWorld(M, Z0);
 			FHitResult H;
 			if (!W->LineTraceSingleByChannel(H, FVector(P.X, P.Y, Z0 + 3000.0), FVector(P.X, P.Y, Z0 - 6000.0), Ch, QP, RP)) { return false; }
-			if (H.ImpactNormal.Z < 0.95f) { return false; }
+			if (H.ImpactNormal.Z < 0.7f) { return false; }   // 走れる面（運動の「床に近い面」= 法線の上向き ≥ 0.7）
 			OutZ = float(H.ImpactPoint.Z);
 			return true;
 		};
@@ -569,8 +569,13 @@ static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCStraightProbe(TEXT("xgear.C
 					const FVector Dir = FRotator(0.f, WYaw, 0.f).Vector();
 					FHitResult H;
 					++NSweep;
-					const bool bHit = W->SweepSingleByChannel(H, S0, S0 + Dir * (MaxM * 100.f), FRotator(0.f, WYaw, 0.f).Quaternion(), Ch, FCollisionShape::MakeBox(Ext), QP, RP);
-					const float L = bHit ? float(H.Distance) / 100.f : MaxM;
+					TArray<FHitResult> Hs;
+					FComponentQueryParams CQ(SCENE_QUERY_STAT(CCStraightProbeC), Me);
+					for (TActorIterator<AXGearCCPawn> Ip(W); Ip; ++Ip) { CQ.AddIgnoredActor(*Ip); }
+					W->ComponentSweepMulti(Hs, Me->Hull, S0, S0 + Dir * (MaxM * 100.f), FRotator(0.f, WYaw, 0.f).Quaternion(), CQ);   // 🔴 船体の部品そのもの = 運動の掃きと同じ当たり
+					float L = MaxM;
+					for (const FHitResult& Hx : Hs) { if (Hx.bBlockingHit) { L = FMath::Min(L, float(Hx.Distance) / 100.f); } }
+					if (k == 0 && NSweep <= 1) { (void)H; }
 					if (L >= 60.f) { FLn Ln; Ln.Len = L; Ln.S = FVector2D(X, Y); Ln.Yaw = MapYaw; Ln.Z = Fz; All.Add(Ln); }
 				}
 			}
@@ -578,15 +583,16 @@ static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCStraightProbe(TEXT("xgear.C
 		All.Sort([](const FLn& L1, const FLn& L2) { return L1.Len > L2.Len; });
 		// 上位 200 本を床の続き（2 m ごと・始めの床から ±0.5 m・床の向き 0.95 以上）で切る
 		TArray<FLn> Cut;
-		for (int32 i = 0; i < FMath::Min(200, All.Num()); ++i)
+		for (int32 i = 0; i < All.Num(); ++i)   // 🔴 60 m 以上の全部の線を床の続きで切る（掃きの長さの上位だけでは、当たりの無い外向きの線が並ぶ）
 		{
 			FLn Ln = All[i];
 			const FVector2D D2(FMath::Cos(FMath::DegreesToRadians(Ln.Yaw)), FMath::Sin(FMath::DegreesToRadians(Ln.Yaw)));
-			float Ok = 0.f;
+			float Ok = 0.f, Zp = Ln.Z;
 			for (float d = 2.f; d <= Ln.Len; d += 2.f)
 			{
 				float Fz = 0.f;
-				if (!FloorAt(Ln.S + D2 * d, Fz) || FMath::Abs(Fz - Ln.Z) > 50.f) { break; }
+				if (!FloorAt(Ln.S + D2 * d, Fz) || FMath::Abs(Fz - Ln.Z) > 150.f || FMath::Abs(Fz - Zp) > 60.f) { break; }   // 🔴 床の続き = 隣との段差 0.6 m まで・始めの床から ±1.5 m（盆地の緩い傾き = 運動は床に沿う）
+				Zp = Fz;
 				Ok = d;
 			}
 			Ln.Len = Ok;
@@ -602,7 +608,7 @@ static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCStraightProbe(TEXT("xgear.C
 			++NOut;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] %d: 長さ %.0f m（床の続き・当たりまで）｜ 始め (%.1f, %.1f) 向き %.0f° ｜ 床 %.2f m"), NOut, Ln.Len, Ln.S.X, Ln.S.Y, Ln.Yaw, Ln.Z / 100.f);
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] 最長 = %.0f m（250 m の直線 %s）"), Cut.Num() > 0 ? Cut[0].Len : 0.f, (Cut.Num() > 0 && Cut[0].Len >= 250.f) ? TEXT("在る") : TEXT("無い"));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STRAIGHT] 最長 = %.0f m（250 m の直線 %s）｜ 参考: 掃きだけの最長 %.0f m（床の続きで切る前）"), Cut.Num() > 0 ? Cut[0].Len : 0.f, (Cut.Num() > 0 && Cut[0].Len >= 250.f) ? TEXT("在る") : TEXT("無い"), All.Num() > 0 ? All[0].Len : 0.f);
 	}));
 #endif
 

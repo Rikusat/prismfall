@@ -1,0 +1,2 @@
+# tune9 段 1: 役の台本は何もしない（入力は運動の台本 xgear.CCScript 41・置き直しは道具 ① xgear.CCNetPlace）
+1.0 xgear.CCProtoLogSec 0.5
