@@ -892,6 +892,13 @@ UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
 		}
 		return S;
 	}
+	if (XGearCCSimStat::ScriptMode() == 42 || XGearCCSimStat::ScriptMode() == 43)
+	{
+		// 🔴 tune9 段 2（網の監査 s2 の判断できない 1・2）: 台本 42 = 落とし口の縁 / 43 = 巡回する分身。式は XGearCCSimStat（口はあちら）
+		FCCInput S;
+		XGearCCSimStat::ScriptSeqInput(XGearCCSimStat::ScriptMode(), RelStep, S.Throttle, S.Steer, S.bBoost, S.bBrake, S.bSkillQ);
+		return S;
+	}
 	return In;
 }
 

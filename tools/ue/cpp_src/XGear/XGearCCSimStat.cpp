@@ -53,6 +53,35 @@ static int32 GXGearCCSkillProbe = 0;
 static FAutoConsoleVariableRef CVarXGearCCSkillProbe(TEXT("xgear.CCSkillProbe"), GXGearCCSkillProbe,
 	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が 4 Hz で [CC-SKILLV]（速さ・ヨー・状態・EN・奥の手・戻し・上り下りのバイト）を出す。既定 0"));
 bool XGearCCSimStat::SkillProbe() { return GXGearCCSkillProbe != 0; }
+// 🔴 tune9 段 2（網の監査 s2 の判断できない 1・2 = 形 A の証拠）: 台本 42 = 落とし口の縁・43 = 巡回する分身。刻みの番号だけで決まる（時刻・乱数を読まない）
+static FString GXGearCCScript42P = TEXT("300,60,1.0");
+static FAutoConsoleVariableRef CVarXGearCCScript42P(TEXT("xgear.CCScript42P"), GXGearCCScript42P, TEXT("CC tune9 段 2 の台本 42（落とし口の縁）: 真っ直ぐの刻み,舵の刻み,舵の強さ（既定 300,60,1.0）= 場面の頭から 120 + 1 つ目の刻みで、2 つ目の刻みの間だけ舵"), ECVF_Cheat);
+void XGearCCSimStat::ScriptSeqInput(int32 Mode, int64 R, float& Thr, float& Steer, bool& bBoost, bool& bBrake, bool& bSkillQ)
+{
+	Thr = 0.f; Steer = 0.f; bBoost = false; bBrake = true; bSkillQ = false;
+	if (Mode == 42)
+	{
+		TArray<FString> Ps; GXGearCCScript42P.ParseIntoArray(Ps, TEXT(","), true);
+		const int64 P0 = Ps.IsValidIndex(0) ? FCString::Atoi64(*Ps[0]) : 300, P1 = Ps.IsValidIndex(1) ? FCString::Atoi64(*Ps[1]) : 60;
+		const float P2 = Ps.IsValidIndex(2) ? FCString::Atof(*Ps[2]) : 1.f;
+		static const float Sg[4] = { -1.f, 1.f, -1.f, 1.f };   // 落とし口 SE#0・SE#1・NE#0・NE#1 の側（内向きに見て 左 = −・右 = +）
+		if (R < 3600 || R >= 3600 + 960 * 8) { return; }
+		const int64 K = (R - 3600) / 960, O = (R - 3600) % 960;
+		if (O < 120 || O >= 840) { return; }
+		bBrake = false;
+		if ((K % 2) == 1) { bBoost = true; } else { Thr = 1.f; }
+		if (O >= 120 + P0 && O < 120 + P0 + P1) { Steer = P2 * Sg[FMath::Clamp(int32(K / 2), 0, 3)]; }
+		return;
+	}
+	if (Mode == 43)
+	{
+		if ((R >= 600 && R < 630) || (R >= 2040 && R < 2070)) { bSkillQ = true; }   // 影分身（再使用 12 秒 = 2 回目は 1440 刻み後）
+		if (R >= 600 && R < 960) { bBrake = false; }                         // 手を離す = 牛歩
+		else if (R >= 2040 && R < 2400) { bBrake = false; bBoost = true; }  // Space
+		else if (R >= 2400 && R < 2760) { bBrake = false; Thr = -1.f; }     // S
+		return;   // ほか（960〜1319 = Ctrl を含む）= ブレーキ
+	}
+}
 static float GXGearCCLeadK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCLeadK(TEXT("xgear.CCLeadK"), GXGearCCLeadK,
 	TEXT("CC 網（完成フェーズ 段 4）: クライアントの自機が、時刻で入り切りする物（壁の当たり・区画の終わり）を早める先行分 = 控えの数 × 刻み × この数。既定 1.0"));
