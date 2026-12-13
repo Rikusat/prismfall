@@ -1522,7 +1522,10 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 		if (Vn < 0.f)
 		{
 			// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d) 動く当たり・stage 0 の監査 (e)-3）: 型 1 = 壁へ向かう速さが跳ね返りの下限を越えたら、固まった後の壁と同じに跳ね返す（f8 = 固まる前と後で同じ応答）
-			if (bProto && ProtoBounce(FVector(Nn.X, Nn.Y, 0.f), Vn)) { ++ProtoWaveBounces; }
+			const int32 HitSer0 = ProtoHitSerial;
+			const bool bWaveBnc = bProto && ProtoBounce(FVector(Nn.X, Nn.Y, 0.f), Vn);
+			if (ProtoHitSerial != HitSer0) { ProtoHitKind = 3; }   // 🔴 監査 s2 L2: 進む壁の押しの当たり = 種類 3（壁 0 と分けて数える）
+			if (bWaveBnc) { ++ProtoWaveBounces; }
 			else { Velocity.X -= Nn.X * Vn; Velocity.Y -= Nn.Y * Vn; }
 		}
 		++WavePushSteps;
@@ -1723,7 +1726,7 @@ FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float V
 
 // 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (b)）: 型 1 の落とし口の縁 = 橋の葉（タグ CCK_CLS_BR_<名>_LEAF）のうち、落とし口の外接円 + 4.5 m の内の当たり
 //    = 跳ね返さず前（型 0）の「滑る」応答（盤面 B: 葉の車線から全開で入ると縁で跳ね返って入る速さが 7.4 m/s に落ちた = REPORT_tune9 §6-4 m）。盤面の静的な物だけを読む = サーバーと予測で同じ
-static bool CCRimSlideHit(const FHitResult& H)
+static FORCENOINLINE bool CCRimSlideHit(const FHitResult& H)   // 🔴 監査 s2 L9: StepOnce の中へ展開させない（§5t b274 の作法）
 {
 	const AActor* A = H.GetActor();
 	if (!A) { return false; }

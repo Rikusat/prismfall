@@ -30,7 +30,7 @@ static FAutoConsoleVariableRef CVarXGearCCBotFill(TEXT("xgear.CCBotFill"), GXGea
 // 🔴 段 7（赤の有利の名指し）: 並びの番号（出撃点の並び = A・B・A・B…）の偶奇で決まる 2 つの切り替え口。既定で変えたのは乱数の種の混ぜだけ（巡回の向きは測って原因でなかった）
 // 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (d)）: bot の型 1 の跳ね返りの後の舵と詰まりの逃げ（XGearCCBotBrain.cpp K1Guide）。1 = 使う（既定）/ 0 = 前
 static int32 GXGearCCBotK1Guide = 1;
-static FAutoConsoleVariableRef CVarXGearCCBotK1Guide(TEXT("xgear.CCBotK1Guide"), GXGearCCBotK1Guide, TEXT("CC tune9 段 2（docs/78 §5z-36）: bot の型 1 の跳ね返りの後 0.9 秒は壁に沿う向きへ舵・同じ所で 3 回目の跳ね返り = 少し後退して道を取り直す。1 = 既定 / 0 = 前"));
+static FAutoConsoleVariableRef CVarXGearCCBotK1Guide(TEXT("xgear.CCBotK1Guide"), GXGearCCBotK1Guide, TEXT("CC tune9 段 2（docs/78 §5z-36）: bot の型 1 の跳ね返りの後、1.5 秒か跳ね返った所から 5 m 離れるまでは、壁に沿う向きへ舵・速さ 3.5 m/s 以下（7 m/s 超はブレーキ）・同じ所で 3 回目の跳ね返り = 0.6 秒後退して道を取り直す。1 = 既定 / 0 = 前"));
 bool XGearCCBot::K1GuideOn() { return GXGearCCBotK1Guide != 0; }
 static int32 GXGearCCBotPatrolDir = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotPatrolDir(TEXT("xgear.CCBotPatrolDir"), GXGearCCBotPatrolDir,

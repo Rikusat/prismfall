@@ -1493,7 +1493,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		{
 			const float Moved = FVector2D::Distance(MapXY(), FallPostXY);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の 1 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
-			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, (Moved >= 1.0f || (Move->MoveKind == 1 && SpeedMps() >= 1.f)) ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）"));   // 🔴 tune9 段 2: 型 1 = 速さ 1 m/s 以上も（跳ね返りで向きが変わる）
+			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, Moved >= 1.0f ? TEXT("✅ 動けている") : ((Move->MoveKind == 1) ? TEXT("⚪ 1 秒では小さい（型 1 = 跳ね返りで向きが変わる・落とし口の行列は 3 秒で 3 m を見る）") : TEXT("🔴 動けていない（挟まり?）")));   // 🔴 監査 s2 L8: 速さの式は甘い = 外した
 		}
 	}
 	// 🔴 C-4H 段 6: 保留（内部の段差に着地）= 内部の床（± 0.3m・遮蔽でない・機体が内部の半径の内）へ戻ったか / 6 秒で戻らない = 🔴（閉じ込め）
@@ -1980,9 +1980,9 @@ void AXGearCCPawn::TickProto(float Dt)
 		{
 			ProtoHitSeen = Move->ProtoHitSerial;
 			const FVector2D Mh = MapXY();
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-HIT] n=%d 種類 %s ｜ 当たる前 %.2f m/s（面へ %.2f）→ 後 %.2f m/s ｜ 跳ね返った %d・Space %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m"),
-			       Move->ProtoHitSerial, Move->ProtoHitKind == 2 ? TEXT("見えない壁") : TEXT("壁"), Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->Velocity.Size2D() / M2Cm,
-			       Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Mh.X, Mh.Y, GetActorLocation().Z / M2Cm);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-HIT] n=%d 種類 %s ｜ 当たる前 %.2f m/s（面へ %.2f）→ 後 %.2f m/s ｜ 跳ね返った %d・Space %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m ｜ 縁 %d・進む壁 %d"),   // 🔴 監査 s2 L3: 縁・進む壁（クライアントの側の証人）
+			       Move->ProtoHitSerial, Move->ProtoHitKind == 2 ? TEXT("見えない壁") : (Move->ProtoHitKind == 3 ? TEXT("進む壁") : TEXT("壁")), Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->Velocity.Size2D() / M2Cm,
+			       Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Mh.X, Mh.Y, GetActorLocation().Z / M2Cm, Move->bProtoHitRim ? 1 : 0, Move->ProtoWaveBounces);
 		}
 		if (Move->ProtoPulses != ProtoPulseSeen)
 		{
@@ -2617,7 +2617,7 @@ static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Sel
 	{
 		TArray<FOverlapResult> Ov;
 		W->OverlapMultiByObjectType(Ov, Pos, Rot, Obj, Sh, Q);
-		FVector Sum = FVector::ZeroVector;
+		FVector Sum = FVector::ZeroVector, SumNeg = FVector::ZeroVector;   // 🔴 監査 s2 L5: 成分ごとの最大（同じ向きの面の重なりで 2 倍に押さない）
 		float MaxD = 0.f;
 		for (const FOverlapResult& O : Ov)
 		{
@@ -2625,6 +2625,7 @@ static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Sel
 			if (!C || C->GetCollisionResponseToChannel(Ch) != ECR_Block) { continue; }
 			const AActor* A = O.GetActor();
 			if (A && (A->IsA(AXGearCCPawn::StaticClass()) || A->ActorHasTag(TEXT("CCWall")))) { continue; }   // 機体・技の壁（動く当たり）は数えない
+			if (A) { bool bMov = false; for (const FName& Tg : A->Tags) { const FString Ts = Tg.ToString(); if (Ts.StartsWith(TEXT("CCK_CLS_BR_")) || Ts.StartsWith(TEXT("CCK_MOVE_"))) { bMov = true; break; } } if (bMov) { continue; } }   // 🔴 監査 s2 L5: 可動橋（葉・閂・筒）= 姿は 100 ms 前・橋は今の角 = 数えない
 			FMTDResult M;
 			if (!C->ComputePenetration(M, Sh, Pos, Rot)) { continue; }
 			if (FMath::Abs(float(M.Direction.Z)) > 0.5f) { continue; }   // 床・天井に近い面 = 数えない
@@ -2632,11 +2633,12 @@ static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Sel
 			const float D = M.Distance * float(Hz.Size());
 			if (D <= 1.f) { continue; }
 			MaxD = FMath::Max(MaxD, D);
-			Sum += Hz.GetSafeNormal() * D;
+			const FVector Pd = Hz.GetSafeNormal() * D;
+			Sum.X = FMath::Max(Sum.X, Pd.X); Sum.Y = FMath::Max(Sum.Y, Pd.Y); SumNeg.X = FMath::Min(SumNeg.X, Pd.X); SumNeg.Y = FMath::Min(SumNeg.Y, Pd.Y);
 		}
 		if (Pass == 0) { OutPen = MaxD; } else { OutAfter = MaxD; }
 		if (Pass == 0 && (!bFix || MaxD <= 0.f)) { OutAfter = MaxD; break; }
-		if (Pass == 0) { Pos += Sum; }
+		if (Pass == 0) { Pos += Sum + SumNeg; }
 	}
 }
 

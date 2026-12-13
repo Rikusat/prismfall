@@ -595,7 +595,15 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	if (D->Move && Of->Move && Of->Move->MoveKind == 1) { D->Move->MoveKind = 1; D->Move->bProto = true; D->Move->Proto = Of->Move->Proto; D->Move->ProtoBounceN = Of->Move->ProtoBounceN; D->Move->ProtoReturnN = Of->Move->ProtoReturnN; D->Move->bProtoPrevLock = Of->Move->bProtoPrevLock; }   // 🔴 tune9 段 1（監査 s1 L1・N-10・N-14）: 生まれたフレームから本体と同じ型・組・窓（機体の Tick より先に運動が刻んでも前の式で踏まない）
 	D->StatusBits = Of->StatusBits;
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
+	if (Of->Move->MoveKind == 1 && GXGearCCDecoyIntent != 0)   // 🔴 tune9 段 2 監査 s2 L10: 生まれた時も本体の今の意図（型 1・口 1）
+	{
+		const bool bGo0 = Of->Move->Throttle > 0.05f || Of->Move->bBoosting;
+		D->SetDrive(bGo0 ? 1.f : 0.f, Steer, Of->Move->bBrake, (RTune & 16) != 0 && Of->Move->bBoosting);
+	}
+	else
+	{
 	D->SetDrive(1.f, Steer, false, (RTune & 16) != 0 && Of->Move->bBoosting);   // 🔴 監査 2 破-2: 生まれた時から本体の点火を写す（最初の刻みで切れると、残量が線の下の時に点け直せない）
+	}
 	D->DecoySteer = Steer; D->DecoyAimYaw = float(Of->GetActorRotation().Yaw);   // 🔴 docs/78 §5z-15: 舵の偏り・狙いの始まり
 	D->DecoySide = (SideM >= 0.f) ? 1.f : -1.f;
 	D->DecoyHeading = FRotator::NormalizeAxis(float(Of->GetActorRotation().Yaw) + D->DecoySide * (Tune::PatrolOffDeg + Tune::PatrolOffStepDeg * FMath::Max(FMath::Abs(SideM) - 3.f, 0.f)));   // 🔴 docs/78 §5z-17: 巡回の向き = 本体と別の向き（外へ開く）

@@ -99,10 +99,12 @@ def main():
         i = min(max(i, 0), len(steps_sorted) - 1)
         return step2r[steps_sorted[i]]
     scenes = []
-    tot = {"hits": 0, "bounced": 0, "nobounce_fast": 0, "stop_first": 0, "stop_any": 0}
+    tot = {"hits": 0, "bounced": 0, "nobounce_fast": 0, "stop_first": 0, "stop_any": 0, "wave_hits": 0}
+    # 🔴 tune9 段 2・網の監査 s2 L2: 種類 3 = 進む壁の押しの当たり（ビルド t9_2d から）= 壁の場面の数から外して別に数える
+    tot["wave_hits"] = sum(1 for h in hits if h["name"] == nm and h["kind"] == 3)
     for k in range(12):
         b = 2280 + 840 * k
-        hk = [h for h in hits if h["name"] == nm and b <= r_of_step(h["step"]) < b + 840]
+        hk = [h for h in hits if h["name"] == nm and h["kind"] != 3 and b <= r_of_step(h["step"]) < b + 840]
         sc = {"k": k, "what": SCENES[k], "hits": len(hk), "bounced": sum(h["bounced"] for h in hk), "into_max": max((h["into"] for h in hk), default=0.0),
               "nobounce_fast": sum(1 for h in hk if h["into"] > 4.0 and not h["bounced"]), "stops": []}
         for j, h in enumerate(hk):
@@ -119,8 +121,8 @@ def main():
             k, SCENES[k], sc["hits"], sc["bounced"], sc["into_max"], sc["nobounce_fast"], ("最初の当たりで" if sc["stop_first"] else "") + (("%d 回" % len(sc["stops"])) if sc["stops"] else "0")))
     out["scenes"] = scenes
     out["tot"] = tot
-    print("[T9-SCENE] 合計: 当たり %d・跳ね返り %d・4 m/s より速いのに跳ね返らない %d・最初の当たりで止まった %d・止まった（全部の当たり）%d" % (
-        tot["hits"], tot["bounced"], tot["nobounce_fast"], tot["stop_first"], tot["stop_any"]))
+    print("[T9-SCENE] 合計: 当たり %d・跳ね返り %d・4 m/s より速いのに跳ね返らない %d・最初の当たりで止まった %d・止まった（全部の当たり）%d ｜ 進む壁の押しの当たり（種類 3・別に数えた）%d" % (
+        tot["hits"], tot["bounced"], tot["nobounce_fast"], tot["stop_first"], tot["stop_any"], tot["wave_hits"]))
     if a.json:
         io.open(a.json, "w", encoding="utf-8").write(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
