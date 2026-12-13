@@ -3381,17 +3381,17 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (GXGearCCBoostGaugePos == 1)
 			{
 				// 案 1 = 照準の右の弧: 中心 = 画面の中心（照準）・半径 = 高さ × 0.085（照準 v5 の 0.175 倍 = 幅 1600 で約 45 px の外）・右の −35°〜+35°・6 つに区切って下から満ちる
-				const float Cx = W * 0.5f, Cy = H * 0.5f, R = H * 0.085f, Th = FMath::Max(2.f, 3.2f * U);
+				const float Cx = W * 0.5f, Cy = H * 0.5f, R = H * 0.085f, Th = FMath::Max(2.5f, 4.5f * U);   // 🔴 tune9 段 1: 3.2 → 4.5 px（細い線の継ぎ目で縞に見えた）
 				const float A0 = FMath::DegreesToRadians(35.f), Seg = FMath::DegreesToRadians(70.f) / 6.f, Gp = FMath::DegreesToRadians(2.f);
 				auto ArcSeg = [&](float From, float To, const FLinearColor& Cl, float Tk)
 				{
-					for (int32 q = 0; q < 6; ++q) { const float B0 = From + (To - From) * float(q) / 6.f, B1 = From + (To - From) * float(q + 1) / 6.f; LLine(Canvas, Cx + FMath::Cos(B0) * R, Cy + FMath::Sin(B0) * R, Cx + FMath::Cos(B1) * R, Cy + FMath::Sin(B1) * R, Cl, Tk); }
+					for (int32 q = 0; q < 16; ++q) { const float B0 = From + (To - From) * float(q) / 16.f, B1 = From + (To - From) * float(q + 1) / 16.f; LLine(Canvas, Cx + FMath::Cos(B0) * R, Cy + FMath::Sin(B0) * R, Cx + FMath::Cos(B1) * R, Cy + FMath::Sin(B1) * R, Cl, Tk); }
 				};
 				for (int32 Sg = 0; Sg < 6; ++Sg)
 				{
 					const float Sa = A0 - float(Sg) * Seg, Sb = Sa - Seg + Gp;   // 画面の y は下向き = +35° が下 → 下から上へ満ちる
 					const float Fk = FMath::Clamp(Km * 6.f - float(Sg), 0.f, 1.f);
-					ArcSeg(Sa, Sb, FLinearColor(0.f, 0.f, 0.02f, 0.55f * Ae), Th + 2.f);
+					ArcSeg(Sa, Sb, FLinearColor(0.f, 0.f, 0.02f, 0.60f * Ae), Th + 3.f);
 					if (Fk > 0.f) { ArcSeg(Sa, Sa - (Seg - Gp) * Fk, FillB, Th); }
 				}
 				GlyphBoost(Cx + R * FMath::Cos(A0) + 10.f * U, Cy + R * FMath::Sin(A0) + 8.f * U, H * 0.0065f, FLinearColor(0.80f, 0.90f, 1.f, Ae), 1.6f);

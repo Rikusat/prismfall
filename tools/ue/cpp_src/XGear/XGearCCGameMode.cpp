@@ -1076,7 +1076,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 12))
+		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 13))   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 */
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
@@ -1139,6 +1139,15 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				static const FShotItem T12[] = { { TEXT("pn_w0"), TEXT("") }, { TEXT("pn_w1"), TEXT("") }, { TEXT("pn_w2"), TEXT("") },
 					{ TEXT("pn_0"), TEXT("xgear.CCFxPanelLook=0") }, { TEXT("pn_a"), TEXT("xgear.CCFxPanelLook=1") }, { TEXT("pn_b"), TEXT("xgear.CCFxPanelLook=2") }, { TEXT("pn_0b"), TEXT("xgear.CCFxPanelLook=0") } };
 				for (const FShotItem& It : T12) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+			}
+			// 🔴 tune9 段 1（網の監査 s1 の U-1）: 口 13 = 仮のブーストの計器（型 1・xgear.CCBoostGaugeShow 1 で出した状態で呼ぶ）のはみ出し = 同じ瞬間の 案 1・無し・案 2・無し・案 1・案 2（2 組 = 1 フレームのちらつきを数えない）
+			//   🔴 時間を止めている間は計器の出入りの時計も止まる = 隠すのは置き場 0（描かない）で行う
+			if (ShotMode == 13)
+			{
+				static const FShotItem T13[] = { { TEXT("gg_w0"), TEXT("") }, { TEXT("gg_w1"), TEXT("") }, { TEXT("gg_w2"), TEXT("") },
+					{ TEXT("gg_p1"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_off"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p2"), TEXT("xgear.CCBoostGaugePos=2") },
+					{ TEXT("gg_off2"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p1b"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_p2b"), TEXT("xgear.CCBoostGaugePos=2") } };
+				for (const FShotItem& It : T13) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;

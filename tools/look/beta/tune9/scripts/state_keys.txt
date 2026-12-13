@@ -1,0 +1,27 @@
+# tune9 段 1（監査 s1 の N-13 の 6）: 状態の自己試験（xgear.CCStateTest 12 / −12）を型 1 で = Space の加速と保つ・壁の跳ね返り・Shift を離した後の窓・Ctrl のブレーキを含む操作（実キーの口）
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCVfxDo me:0:-150:270
+2.0 xgear.CCProtoKeys space
+5.0 xgear.CCProtoKeys space shift
+6.0 xgear.CCProtoKeys space
+6.5 xgear.CCProtoKeys space d
+7.5 xgear.CCProtoKeys space shift d
+8.5 xgear.CCProtoKeys space a
+10.0 xgear.CCProtoKeys w
+12.0 xgear.CCProtoKeys w shift
+13.0 xgear.CCProtoKeys w d
+14.0 xgear.CCProtoKeys ctrl
+15.0 xgear.CCVfxDo me:30:-182:225
+16.0 xgear.CCProtoKeys space
+20.0 xgear.CCProtoKeys space shift
+21.0 xgear.CCProtoKeys space a
+24.0 xgear.CCProtoKeys
+26.0 xgear.CCVfxDo me:0:110:90
+27.0 xgear.CCProtoKeys w
+31.0 xgear.CCProtoKeys space
+35.0 xgear.CCProtoKeys
+36.0 xgear.CCVfxDo me:9:9:225:-5.9
+37.0 xgear.CCProtoKeys space
+41.0 xgear.CCProtoKeys w shift
+42.0 xgear.CCProtoKeys w
+45.0 xgear.CCProtoKeys
