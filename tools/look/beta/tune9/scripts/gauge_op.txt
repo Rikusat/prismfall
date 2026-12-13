@@ -1,0 +1,21 @@
+# tune9 段 1-4: 仮のブーストの計器の置き場 2 案（型 1・オペレーターの飛行中・Ric 2026-12-13「飛行・突進の時にどこかに出す」）。同じ飛行の中で 案 1（照準の右の弧）→ 案 2（スキルの列の上の棒）→ 着地の後の地上（出ない）を撮る
+0.5 xgear.CCProtoKeys
+1.0 xgear.CCVfxDo me:0:-150:90
+2.0 xgear.CCVfxDo png:t9g_00_ground_before
+2.4 xgear.CCProtoKeys rmb
+2.6 xgear.CCProtoKeys
+3.0 xgear.CCProtoKeys space
+4.4 xgear.CCBoostGaugePos 1
+4.8 xgear.CCVfxDo png:t9g_01_pos1_fly
+5.0 xgear.CCBoostGaugePos 2
+5.4 xgear.CCVfxDo png:t9g_02_pos2_fly
+5.6 xgear.CCProtoKeys
+5.8 xgear.CCProtoKeys rmb
+6.0 xgear.CCProtoKeys
+9.5 xgear.CCVfxDo png:t9g_03_ground_after
+10.0 xgear.CCBoostGaugeShow 1
+10.2 xgear.CCBoostGaugePos 1
+10.6 xgear.CCVfxDo png:t9g_04_pos1_forced
+10.8 xgear.CCBoostGaugePos 2
+11.2 xgear.CCVfxDo png:t9g_05_pos2_forced
+11.4 xgear.CCBoostGaugeShow 0
