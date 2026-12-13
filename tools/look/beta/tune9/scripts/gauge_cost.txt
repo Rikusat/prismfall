@@ -1,0 +1,12 @@
+# tune9 段 1（網の監査 s1b の 5 = 軽さの方針）: 仮の計器の重さ = 同じランの A-B-A（10 秒ずつ・xgear.CCMoteLog 1 の 1 秒ごとのフレームと GPU の時間）
+0.5 xgear.CCProtoKeys ctrl
+1.0 xgear.CCVfxDo me:0:-150:90
+2.0 xgear.CCBoostGaugeShow 1
+2.1 xgear.CCBoostGaugePos 0
+12.0 xgear.CCBoostGaugePos 1
+22.0 xgear.CCBoostGaugePos 0
+32.0 xgear.CCBoostGaugePos 2
+42.0 xgear.CCBoostGaugePos 0
+52.0 xgear.CCBoostGaugePos 1
+62.0 xgear.CCBoostGaugePos 2
+72.0 xgear.CCBoostGaugePos 0
