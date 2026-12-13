@@ -59,6 +59,38 @@ namespace
 		Out.bBrake = false;
 	}
 
+	// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (d)）: 型 1 の壁は跳ね返す = 型 0 の「擦って進む」が無い（同じ種の試合で、コアの中の遮蔽の斜めの面の前を
+	//    行ったり来たりする詰まり 18 回 / 490 秒）。跳ね返った後 0.9 秒は、行きたい向きから壁へ向かう成分を除いた向き（壁に沿う）へ舵を切り、ブーストしない。
+	//    同じ所（前の跳ね返りから 5 m の内・6 秒の内）で 3 回目の跳ね返り = 詰まり → 0.6 秒後退して道を取り直す（前の「動けない」と同じ逃げ方）。型 0 は呼ばない
+	FORCENOINLINE void K1Guide(const FSelf& Me, FBrainMem& M, float Dt, const FVector2D& To, FCmd& Out)
+	{
+		if (Me.Bounces != M.K1BounceSeen)
+		{
+			const bool bFirst = M.K1BounceSeen < 0;
+			M.K1BounceSeen = Me.Bounces;
+			if (!bFirst)
+			{
+				M.K1GuideT = 0.9f; M.K1GuideN2 = Me.BounceN.GetSafeNormal(); ++M.K1GuideN;
+				const bool bSame = (M.Clock - M.K1LastBounceClk) <= 6.f && FVector2D::Distance(Me.Pos, M.K1LastBounceXY) <= 5.f;
+				M.K1JamRun = bSame ? M.K1JamRun + 1 : 1;
+				M.K1LastBounceClk = M.Clock; M.K1LastBounceXY = Me.Pos;
+				if (M.K1JamRun >= 3) { M.K1JamRun = 0; ++M.K1JamN; M.ReverseT = 0.6f; M.bHasGoal = false; M.K1GuideT = 0.f; }
+			}
+		}
+		if (M.K1GuideT <= 0.f || M.ReverseT > 0.f) { return; }
+		M.K1GuideT -= Dt;
+		FVector2D Dir = To - Me.Pos;
+		if (Dir.SizeSquared() < 0.01f || M.K1GuideN2.IsNearlyZero()) { return; }
+		Dir.Normalize();
+		const float In = float(FVector2D::DotProduct(Dir, M.K1GuideN2));
+		if (In < 0.f) { Dir -= M.K1GuideN2 * In; }
+		if (Dir.SizeSquared() < 0.04f) { Dir = FVector2D(-M.K1GuideN2.Y, M.K1GuideN2.X); }   // まっすぐ壁へ = 面に沿う向き
+		float ErrG = 0.f;
+		DriveTo(Me, Me.Pos + Dir.GetSafeNormal() * 8.f, Out, ErrG);
+		Out.Throttle = FMath::Min(Out.Throttle, 0.7f);
+		Out.bBoost = false;
+	}
+
 	// 点のまわりを回る（輪の節が無い盤面の予備）
 	FVector2D OrbitPoint(const FVector2D& Center, float R, int32& Idx, int32 Slot, const FVector2D& Pos)
 	{
@@ -733,6 +765,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 			}
 		}
 	}
+	if (Me.bK1Guide && !bHold && !Me.bStunned && !Me.bDropping && !Me.bAir) { K1Guide(Me, M, Dt, bLocal ? LocalTo : M.LastTo, Out); }   // 🔴 tune9 段 2: 型 1 の跳ね返りの後の舵（型 0 は通らない）
 	// ---- 動けない: 進みたいのに 2 秒 1 m/s 未満 = 1 秒 後退して舵を逆へ → 道を取り直す ----
 	if (M.ReverseT > 0.f)
 	{

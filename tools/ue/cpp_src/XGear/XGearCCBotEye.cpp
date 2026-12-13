@@ -68,6 +68,9 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 		Out.BoostMeter = M->BoostMeter;
 		Out.bMeterFree = (M->MoveKind == 1) && !M->bFlying && M->DashT <= 0.f;   // 🔴 tune9 段 1: 型 1 の地上（飛行と突進は前の式 = 残量を使う）
 		Out.FlyEn = M->FlyEN;
+		Out.bK1Guide = (M->MoveKind == 1) && XGearCCBot::K1GuideOn();   // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d)）
+		Out.Bounces = M->ProtoBounces;
+		Out.BounceN = FVector2D(M->ProtoLastBounceNrm.X, -M->ProtoLastBounceNrm.Y);   // 世界 → 盤面（y を返す）
 	}
 	{
 		// 橋の葉の上: 足跡の内で、葉の面（下面 + 厚み）の高さに居る

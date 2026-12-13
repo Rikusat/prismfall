@@ -1519,7 +1519,12 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 		Delta.X += Nn.X * Need;
 		Delta.Y += Nn.Y * Need;
 		const float Vn = float(Velocity.X) * float(Nn.X) + float(Velocity.Y) * float(Nn.Y);
-		if (Vn < 0.f) { Velocity.X -= Nn.X * Vn; Velocity.Y -= Nn.Y * Vn; }
+		if (Vn < 0.f)
+		{
+			// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d) 動く当たり・stage 0 の監査 (e)-3）: 型 1 = 壁へ向かう速さが跳ね返りの下限を越えたら、固まった後の壁と同じに跳ね返す（f8 = 固まる前と後で同じ応答）
+			if (bProto && ProtoBounce(FVector(Nn.X, Nn.Y, 0.f), Vn)) { ++ProtoWaveBounces; }
+			else { Velocity.X -= Nn.X * Vn; Velocity.Y -= Nn.Y * Vn; }
+		}
 		++WavePushSteps;
 	}
 }
@@ -1699,7 +1704,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
 FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float Vn)
 {
 	const bool bLive = (bProtoBoost || Proto.bBounceAlways) && ProtoStepMark == SimSteps && !bDropping && !bFlying && DashT <= 0.f;   // この刻みを試作の式で踏んだ時だけ（宙から着地した刻み・突進を始めた刻みは跳ね返さない = 監査 tune8 3 回目 軽い 1・2）
-	if (Vn < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 2; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Vn / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
+	if (Vn < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 2; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Vn / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; bProtoHitRim = false; }
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);
 	if (!Proto.bZoneBounce || !bLive || Vn >= -MinMps * M2Cm) { return false; }
 	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
@@ -1716,14 +1721,27 @@ FORCENOINLINE bool UXGearCCMovement::ProtoZoneBounce(float Nx, float Ny, float V
 	return true;
 }
 
-FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into)
+// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (b)）: 型 1 の落とし口の縁 = 橋の葉（タグ CCK_CLS_BR_<名>_LEAF）のうち、落とし口の外接円 + 4.5 m の内の当たり
+//    = 跳ね返さず前（型 0）の「滑る」応答（盤面 B: 葉の車線から全開で入ると縁で跳ね返って入る速さが 7.4 m/s に落ちた = REPORT_tune9 §6-4 m）。盤面の静的な物だけを読む = サーバーと予測で同じ
+static bool CCRimSlideHit(const FHitResult& H)
+{
+	const AActor* A = H.GetActor();
+	if (!A) { return false; }
+	bool bLeaf = false;
+	for (const FName& Tg : A->Tags) { const FString S = Tg.ToString(); if (S.StartsWith(TEXT("CCK_CLS_BR_")) && S.Contains(TEXT("_LEAF"))) { bLeaf = true; break; } }
+	if (!bLeaf) { return false; }
+	return XGearCCExt::HatchAt(FVector2D(H.Location.X / 100.f, -H.Location.Y / 100.f), 4.5f) >= 0;
+}
+
+FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into, bool bRimSlide)
 {
 	// 壁（縁の落下止めも）: 組 0〜5 = Space で浮いている間だけ跳ね返る（Ric の答え）・組 6〜8 = Space なしでも（Ric 2026-12-12）。面へ向かう成分を Bounce 倍で戻す・沿う成分はそのまま。遅い当たりは前の壁の応答
 	const float MinMps = Proto.BounceMinMps * (((Proto.Assist & 8) != 0) ? (1.f + ProtoBounceHeat) : 1.f);   // 補助 8: 続けて跳ね返るほど下限が上がる
 	// 🔴 tune8 3 回目: Space を押していなくても跳ね返る組（bBounceAlways）。組 0〜5 = Space の間だけ
 	const bool bLive = (bProtoBoost || Proto.bBounceAlways) && ProtoStepMark == SimSteps && !bDropping && !bFlying && DashT <= 0.f;   // この刻みを試作の式で踏んだ時だけ（宙から着地した刻み・突進を始めた刻みは跳ね返さない = 監査 tune8 3 回目 軽い 1・2）
-	if (Into < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 0; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Into / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; }
+	if (Into < -1.f * M2Cm) { ++ProtoHitSerial; ProtoHitKind = 0; ProtoHitInMps = Velocity.Size2D() / M2Cm; ProtoHitIntoMps = -Into / M2Cm; bProtoHitBounced = false; bProtoHitSpace = bProtoBoost; bProtoHitRim = bRimSlide; }
 	if (!bLive || Into >= -MinMps * M2Cm) { return false; }
+	if (bRimSlide) { ++ProtoRimSlides; return false; }   // 🔴 tune9 段 2: 落とし口の縁 = 跳ね返さない = 呼び手が前の「滑る」応答を通る
 	float E = FMath::Clamp(Proto.Bounce, 0.f, 1.f);
 	if (Proto.BounceMaxMps >= 0.f && -Into * E > Proto.BounceMaxMps * M2Cm) { E = Proto.BounceMaxMps * M2Cm / -Into; }   // 🔴 tune8: 戻る速さの上限（速い当たりで強く跳ね返りすぎない）
 	Velocity -= N2 * (Into * (1.f + E));
@@ -2215,7 +2233,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			LastHitSpeedMps = Velocity.Size2D() / M2Cm;
 			const float Into = FVector::DotProduct(Velocity, N2);
-			if (bProto && ProtoBounce(N2, Into)) { }   // 🔴 tune7 段 B: Space の間の跳ね返り（口が切 = bProto は偽 = 下の前の応答そのまま）
+			if (bProto && ProtoBounce(N2, Into, CCRimSlideHit(Hit))) { }   // 🔴 tune9 段 2: 落とし口の縁は滑る（型 0 は bProto が偽 = 通らない）   // 🔴 tune7 段 B: Space の間の跳ね返り（口が切 = bProto は偽 = 下の前の応答そのまま）
 			else if (Into < 0.f)
 			{
 				const float Scrub = bEdge ? (GXGearCCEdgeScrub >= 0.f ? GXGearCCEdgeScrub : WallScrub) : WallScrub;

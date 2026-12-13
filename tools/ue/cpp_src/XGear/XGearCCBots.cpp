@@ -28,6 +28,10 @@ static int32 GXGearCCBotFill = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotFill(TEXT("xgear.CCBotFill"), GXGearCCBotFill,
 	TEXT("CC bot: 1 = 自機の出撃点にも bot を置く（人の居ない無人の試合 = 8 機）。既定 0"));
 // 🔴 段 7（赤の有利の名指し）: 並びの番号（出撃点の並び = A・B・A・B…）の偶奇で決まる 2 つの切り替え口。既定で変えたのは乱数の種の混ぜだけ（巡回の向きは測って原因でなかった）
+// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (d)）: bot の型 1 の跳ね返りの後の舵と詰まりの逃げ（XGearCCBotBrain.cpp K1Guide）。1 = 使う（既定）/ 0 = 前
+static int32 GXGearCCBotK1Guide = 1;
+static FAutoConsoleVariableRef CVarXGearCCBotK1Guide(TEXT("xgear.CCBotK1Guide"), GXGearCCBotK1Guide, TEXT("CC tune9 段 2（docs/78 §5z-36）: bot の型 1 の跳ね返りの後 0.9 秒は壁に沿う向きへ舵・同じ所で 3 回目の跳ね返り = 少し後退して道を取り直す。1 = 既定 / 0 = 前"));
+bool XGearCCBot::K1GuideOn() { return GXGearCCBotK1Guide != 0; }
 static int32 GXGearCCBotPatrolDir = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotPatrolDir(TEXT("xgear.CCBotPatrolDir"), GXGearCCBotPatrolDir,
 	TEXT("CC bot: 巡回の輪を回る向きの決め方。1 = 既定 = チームの中の並びの偶奇（どちらのチームも 2 機ずつ）/ 0 = 前の作り = 並びの番号の偶奇（チーム A は全機 減る向き・B は全機 増える向き）/ 2 = 前の作りの逆（試し）。🔴 段 8 で測った: 乱数の種を直した後、減る向きのチームが最初のコアの取り合いに勝つ（0 = 青 9 / 10・2 = 赤 8 / 10）= チームごとに同じ向きにしない"));
@@ -473,6 +477,13 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		                        P->CCStats.Damage, P->StatHealAcc, P->StatCapAcc, B.Mem.StuckN, B.Mem.IdleSec, B.Mem.AliveSec, B.Mem.DistM, int32(B.Visit), B.Mem.NoPathN,
 		                        B.Mem.ObjSec[0], B.Mem.ObjSec[1], B.Mem.ObjSec[2], B.Mem.ObjSec[3], B.Mem.ObjSec[4], B.Mem.ObjSec[5], B.Mem.ObjSec[6],
 		                        (P->RoleIdx == 0 && P->Move) ? P->Move->DashStarts : int32(P->NetSkill.UseQ), int32(P->NetSkill.UseE), int32(P->NetSkill.UseF), P->Move ? P->Move->FlyStarts : 0, B.Mem.BlockedSec);
+	}
+	{
+		// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d)）の計器: bot ごとの 跳ね返りの後に舵を切った回 / 詰まり（同じ所で 3 回目）= 結果の行（同じ種の比べの行）とは別の行
+		FString K1;
+		int32 KG = 0, KJ = 0;
+		for (const FBot& B : Bots) { if (const AXGearCCPawn* P = B.P.Get()) { K1 += FString::Printf(TEXT(" %s=%d/%d"), *P->NameTag, B.Mem.K1GuideN, B.Mem.K1JamN); KG += B.Mem.K1GuideN; KJ += B.Mem.K1JamN; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-K1] 試合の終わり: 跳ね返りの後の舵 %d 回・詰まり %d 回（xgear.CCBotK1Guide %d）｜%s"), KG, KJ, GXGearCCBotK1Guide, *K1);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 公平の計器: 分身が見えていた機会 %lld・分身を狙って撃った %lld（本物 = 機会 %lld・撃った %lld）・分身と本物が同時に見えていた %lld・写しの欄の違い %lld%s%s ｜ 比べた欄 = ロール・HP の上限・スキャンの円の内・陰性対照の旗 / 除いた欄 = 位置・向き・速度・高さ・番号・見通し・印・状態の旗・撃った時刻・帯・HP（行動で変わる）｜ 陰性対照 xgear.CCBotCheat %d"),
 	       EyeDecoySeen, EyeDecoyShot, EyeRealSeen, EyeRealShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);

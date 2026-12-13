@@ -488,6 +488,7 @@ public:
 	int32 ProtoHitSerial = 0, ProtoHitKind = 0;
 	float ProtoHitInMps = 0.f, ProtoHitIntoMps = 0.f;
 	bool bProtoHitBounced = false, bProtoHitSpace = false;
+	bool bProtoHitRim = false; int32 ProtoRimSlides = 0, ProtoWaveBounces = 0;   // 🔴 tune9 段 2（診断だけ）: 最後の当たりが落とし口の縁（滑った）か・縁で滑った回数・進む壁で跳ね返った回数
 	float ProtoLastBounceMps = 0.f, ProtoPeakSideMps = 0.f;   // 計器: 最後の跳ね返りで戻った速さ・横すべりの最大
 	int32 ProtoBounces = 0;                              // 計器: 跳ね返った回数
 	int64 ProtoSteps = 0, ProtoBoostSteps = 0;           // 計器: 試作の式で踏んだ刻み・そのうち Space の刻み
@@ -496,7 +497,7 @@ public:
 	void ProtoBoostFb(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8: 押す力が速さに応じて強くなるブースト（BoostMode 1）
 	void ProtoBoostPulse(float Dt, float T, bool bBounceWin, float& VF, float& VR);   // tune8 3 回目: 一定の押す力 + 周期の加速（BoostMode 2）
 	bool ProtoZoneBounce(float Nx, float Ny, float Vn);   // tune8 3 回目: 敵の拠点の手前の見えない壁で跳ね返す（true = 跳ね返した = 前の「内向きの速度を消す」を通らない）
-	bool ProtoBounce(const FVector& N2, float Into);     // 壁: 跳ね返す（組 0〜5 = Space の間だけ・組 6〜8 = Space なしでも。true = 跳ね返した = 前の壁の応答を通らない）
+	bool ProtoBounce(const FVector& N2, float Into, bool bRimSlide = false);     // 🔴 tune9 段 2: bRimSlide = 落とし口の縁（跳ね返さず前の「滑る」）/ 壁: 跳ね返す（組 0〜5 = Space の間だけ・組 6〜8 = Space なしでも。true = 跳ね返した = 前の壁の応答を通らない）
 	// 🔴 tune9 段 1 の測る道具（診断だけ = 状態の欄ではない・運動の式は読まない）
 	int32 SpdLogEvery = 0;                               // ② > 0 = その刻みごとに [CC-SPD] を出す（機体が書く = サーバーの遠くの機体・自機の予測・台本の機体だけ・踏み直しの刻みは出さない）
 	void LogSpdStep(uint32 Seq);

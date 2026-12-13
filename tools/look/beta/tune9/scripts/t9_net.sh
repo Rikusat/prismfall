@@ -11,10 +11,10 @@ S="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCMatchSec 600, xgear.CCEndgameSec 5
 [ -n "$SX" ] && S="$S, $SX"
 C="xgear.CCScript 41, xgear.CCSpdLog 1, xgear.CCSkillProbe 1"
 [ -n "$CX" ] && C="$C, $CX"
-echo "net_$T $(date +%H:%M:%S)" >> /c/xgear_tools/tune9/jobs_s1.txt
+echo "net_$T $(date +%H:%M:%S)" >> /c/xgear_tools/tune9/${T9_JOBS:-jobs_s1.txt}
 MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 135 --out "$O" --lag "$LAG" --jitter "$JIT" --loss "$LOSS" --server-exec "$S" --client-exec "$C" > "/c/xgear_tools/tune9/net_$T.txt" 2>&1
 rc=$?
-echo "net_$T end $(date +%H:%M:%S)" >> /c/xgear_tools/tune9/jobs_s1.txt
+echo "net_$T end $(date +%H:%M:%S)" >> /c/xgear_tools/tune9/${T9_JOBS:-jobs_s1.txt}
 tail -1 "/c/xgear_tools/tune9/net_$T.txt" | cut -c1-200
 REF="C:/xgear_tools/tune9/shot_ref_r$R/ue.log"
 py -3 -X utf8 tools/look/beta/tune9/scripts/t9_net_sum.py "$O" --ref "$REF" --kind "$K" --json "$O/sum.json" 2>&1 | grep -v "^\[T9-SCENE\]"

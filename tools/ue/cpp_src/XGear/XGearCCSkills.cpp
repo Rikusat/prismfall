@@ -40,6 +40,10 @@ using namespace XGearCC;
 
 // 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる。HP は docs/78 §5i-3 から敵に届かない）
 static int32 GXGearCCDecoyTell = 0;
+// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (c)・R1）: 巡回する分身の進む強さ（型 1）。1 = 本体の今の意図（W・Space・Ctrl）に合わせる = 本体が手を離して牛歩の間は分身も牛歩（既定）/ 0 = 前（W の速さで走り続ける = 本物が読めた）
+static int32 GXGearCCDecoyIntent = 1, GXGearCCDecoyLog = 0;
+static FAutoConsoleVariableRef CVarXGearCCDecoyIntent(TEXT("xgear.CCDecoyIntent"), GXGearCCDecoyIntent, TEXT("CC tune9 段 2（docs/78 §5z-36）: 巡回する分身の進む強さ（型 1・サーバーの決め）。1 = 本体の今の意図（W・Space・Ctrl）に合わせる（既定）/ 0 = 前（W の速さで走り続ける）"));
+static FAutoConsoleVariableRef CVarXGearCCDecoyLog(TEXT("xgear.CCDecoyLog"), GXGearCCDecoyLog, TEXT("CC tune9 段 2 の計器: 1 = 0.5 秒ごとに [CC-DECOY-SPD]（本体と分身の速さ・本体の入力）"), ECVF_Cheat);
 // 🔴 C-381（docs/78 §5z-29・Ric 2026-12-10）: 試合の計算に UE のオブジェクトの通し番号を使わない（型を 1 つ足すだけで同じ種の試合がずれた）。
 //    1 = 試合の中で決まる番号 DetSerial（既定）/ 0 = 前の作り（GetUniqueID）= 前の基準（z_det_g〜q）と突き合わせる用
 static int32 GXGearCCDetSerial = 1;
@@ -786,8 +790,32 @@ void UXGearCCRules::DecoyAct(AXGearCCPawn* D, AXGearCCPawn* Of, float Dt)
 		}
 		const float Dy = FMath::FindDeltaAngleDegrees(float(D->GetActorRotation().Yaw), Want);
 		if (FMath::Abs(Dy) > 70.f) { ThrP = FMath::Min(ThrP, 0.45f); }
-		D->SetDrive(ThrP, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), false, Of->Move->bBoosting);   // 🔴 監査 4 破-3: 点火 = 本体で効いている点火の写し（巡回の間 点火しないと、全員に届く点火の旗で本物と分かる）
+		if (Of->Move->MoveKind == 1 && GXGearCCDecoyIntent != 0)
+		{
+			// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (c)・R1）: 型 1 = 本体の今の意図に合わせる（本体が W も Space も押していない = 牛歩・Ctrl = ブレーキ）。向きは分身の巡回のまま
+			const bool bGo = Of->Move->Throttle > 0.05f || Of->Move->bBoosting;
+			D->SetDrive(bGo ? ThrP : 0.f, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), Of->Move->bBrake, Of->Move->bBoosting);
+		}
+		else
+		{
+		D->SetDrive(ThrP, FMath::Clamp(Dy / Tune::PatrolSteerFullDeg, -1.f, 1.f), false, Of->Move->bBoosting);
+		}   // 🔴 監査 4 破-3: 点火 = 本体で効いている点火の写し（巡回の間 点火しないと、全員に届く点火の旗で本物と分かる）
 		TunePatrolM += double(FMath::Abs(D->Move->FwdSpeedMps) * Dt);
+#if !UE_BUILD_SHIPPING
+		if (GXGearCCDecoyLog != 0)   // 🔴 tune9 段 2 の計器（診断だけ）: 本体と分身の速さ = 見分けがつくか
+		{
+			static TMap<TWeakObjectPtr<AXGearCCPawn>, double> LogAt;
+			const double Tn = GetWorld()->GetTimeSeconds();
+			double& La = LogAt.FindOrAdd(D);
+			if (Tn - La >= 0.5 || Tn < La)
+			{
+				La = Tn;
+				const AXGearCCGameState* GSd = AXGearCCGameState::Get(GetWorld());
+				UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-SPD] gt=%.2f %s 本体 %.2f m/s（W %.2f・Space %d・Ctrl %d）分身 %s %.2f m/s（型 %d・口 %d）"), GSd ? GSd->Elapsed() : 0.f, *Of->NameTag, Of->Move->FwdSpeedMps, Of->Move->Throttle, Of->Move->bBoosting ? 1 : 0, Of->Move->bBrake ? 1 : 0,
+				       *D->GetName(), D->Move->FwdSpeedMps, int32(Of->Move->MoveKind), GXGearCCDecoyIntent);
+			}
+		}
+#endif
 	}
 	else
 	{

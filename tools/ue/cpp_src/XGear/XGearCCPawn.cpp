@@ -32,6 +32,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
+#include "Engine/OverlapResult.h"   // 🔴 tune9 段 2: 他機の姿の壁の入り（FOverlapResult の完全型）
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -1697,6 +1698,9 @@ static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"
 static int32 GXGearCCProtoMode = -1;
 // 🔴 tune9 段 1 の測る道具（診断だけ・既定 0 = 出さない）
 static int32 GXGearCCSpdLog = 0, GXGearCCHitLog = 0, GXGearCCProxyLog = 0;
+// 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (a)）: クライアントの他機の姿の船体の箱が静的な壁（床・天井でない面）に入ったら、入った分だけ外へ戻して置く（見えだけ）
+static int32 GXGearCCProxyDepen = 1;
+static FAutoConsoleVariableRef CVarXGearCCProxyDepen(TEXT("xgear.CCProxyDepen"), GXGearCCProxyDepen, TEXT("CC tune9 段 2（docs/78 §5z-36）: クライアントの他機の姿が静的な壁に入っていたら外へ戻して置く（見えだけ・規則と当たりは変えない）。1 = 既定 / 0 = 前（入ったまま置く）。量は xgear.CCProxyLog 1 の [CC-PROXY] pen（戻す前）/ fix（戻した後）"));
 static FAutoConsoleVariableRef CVarXGearCCSpdLog(TEXT("xgear.CCSpdLog"), GXGearCCSpdLog, TEXT("CC tune9 道具 ②: N > 0 = N 刻みごとに [CC-SPD]（速さ・入力・窓・位置）を出す = サーバーの遠くの機体・自機の予測・台本の機体だけ（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
 static FAutoConsoleVariableRef CVarXGearCCHitLog(TEXT("xgear.CCHitLog"), GXGearCCHitLog, TEXT("CC tune9 道具 ②: 1 = 型 1 の当たり [CC-HIT] と跳ね返り [CC-BOUNCE] を出す（サーバー・スタンドアロン = 刻む全機体・既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
 static FAutoConsoleVariableRef CVarXGearCCProxyLog(TEXT("xgear.CCProxyLog"), GXGearCCProxyLog, TEXT("CC tune9 他機の見えの測り: 1 = クライアントが置いた他機の位置を毎フレーム [CC-PROXY]（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
@@ -2599,6 +2603,43 @@ void AXGearCCPawn::NetAutoFollow()
 	SetDrive(Thr, Steer, false, FMath::Abs(Err) < 6.f && Thr > 0.95f);
 }
 
+// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (a)）: 置く姿の船体の箱が静的な壁（床・天井でない面・機体と技の壁を除く）に入っている量（cm）= 「壁に潜って見える」を直に測る。
+//    bFix = 入った分だけ外へ戻す。OutPen = 戻す前の最大の入り / OutAfter = 戻した後にもう一度測った最大の入り（戻さない時 = OutPen）
+static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Self, FVector& Pos, const FQuat& Rot, bool bFix, float& OutPen, float& OutAfter)
+{
+	OutPen = 0.f; OutAfter = 0.f;
+	if (!W || !Hb) { return; }
+	const FCollisionShape Sh = FCollisionShape::MakeBox(Hb->GetScaledBoxExtent());
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCProxyPen), false, Self);
+	FCollisionObjectQueryParams Obj; Obj.AddObjectTypesToQuery(ECC_WorldStatic); Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const ECollisionChannel Ch = Hb->GetCollisionObjectType();
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		TArray<FOverlapResult> Ov;
+		W->OverlapMultiByObjectType(Ov, Pos, Rot, Obj, Sh, Q);
+		FVector Sum = FVector::ZeroVector;
+		float MaxD = 0.f;
+		for (const FOverlapResult& O : Ov)
+		{
+			UPrimitiveComponent* C = O.GetComponent();
+			if (!C || C->GetCollisionResponseToChannel(Ch) != ECR_Block) { continue; }
+			const AActor* A = O.GetActor();
+			if (A && (A->IsA(AXGearCCPawn::StaticClass()) || A->ActorHasTag(TEXT("CCWall")))) { continue; }   // 機体・技の壁（動く当たり）は数えない
+			FMTDResult M;
+			if (!C->ComputePenetration(M, Sh, Pos, Rot)) { continue; }
+			if (FMath::Abs(float(M.Direction.Z)) > 0.5f) { continue; }   // 床・天井に近い面 = 数えない
+			const FVector Hz(M.Direction.X, M.Direction.Y, 0.f);
+			const float D = M.Distance * float(Hz.Size());
+			if (D <= 1.f) { continue; }
+			MaxD = FMath::Max(MaxD, D);
+			Sum += Hz.GetSafeNormal() * D;
+		}
+		if (Pass == 0) { OutPen = MaxD; } else { OutAfter = MaxD; }
+		if (Pass == 0 && (!bFix || MaxD <= 0.f)) { OutAfter = MaxD; break; }
+		if (Pass == 0) { Pos += Sum; }
+	}
+}
+
 void AXGearCCPawn::TickNet(float Dt)
 {
 	if (!Move) { return; }
@@ -2722,12 +2763,14 @@ void AXGearCCPawn::TickNet(float Dt)
 				}
 			}
 		}
+		float PenCm = 0.f, PenAfterCm = 0.f;   // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (a)）: 壁に入った量（戻す前 / 戻した後）
+		if (GXGearCCProxyDepen != 0 || GXGearCCProxyLog != 0) { CCProxyWallPen(GetWorld(), Hull, this, P, FRotator(0.f, Y, 0.f).Quaternion(), GXGearCCProxyDepen != 0, PenCm, PenAfterCm); }
 		Hull->SetWorldLocationAndRotation(P, FRotator(0.f, Y, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 		Move->Velocity = V;
 		if (GXGearCCProxyLog != 0)   // 🔴 tune9 段 1（診断だけ）: 他機の見えの測り = 置いた位置（盤面の m）と試合の時刻
 		{
 			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROXY] gt=%.3f %s x=%.3f y=%.3f ex=%.3f up=%d"), GSp ? GSp->Elapsed() : 0.f, *NameTag, float(P.X) / 100.f, float(-P.Y) / 100.f, float(FMath::Max(0.0, Tr - Last.RecvT)), (NetState.Flags & 1) != 0 ? 1 : 0);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROXY] gt=%.3f %s x=%.3f y=%.3f ex=%.3f up=%d pen=%.3f fix=%.3f"), GSp ? GSp->Elapsed() : 0.f, *NameTag, float(P.X) / 100.f, float(-P.Y) / 100.f, float(FMath::Max(0.0, Tr - Last.RecvT)), (NetState.Flags & 1) != 0 ? 1 : 0, PenCm / 100.f, PenAfterCm / 100.f);
 		}
 	}
 	// ---- クライアントの自機: 入力を送る（60 包み /s = 新しい分 + 前の 2 つ）----
@@ -3398,8 +3441,8 @@ if (GXGearCCHitLog != 0 && Move && Move->MoveKind == 1 && HasAuthority() && Move
 	const float Gt = GSh ? GSh->Elapsed() : 0.f;
 	if (Move->ProtoHitSerial != T9SeenHit)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HIT] gt=%.3f %s %s 通し %d（+%d）種類 %d 速さ %.2f 面へ %.2f 跳ね返った %d Space %d step=%lld seq=%u x=%.2f y=%.2f"), Gt, *NameTag, *GetName(), Move->ProtoHitSerial, Move->ProtoHitSerial - T9SeenHit, Move->ProtoHitKind,
-		       Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Move->SimSteps, Move->AckSeq, MapXY().X, MapXY().Y);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HIT] gt=%.3f %s %s 通し %d（+%d）種類 %d 速さ %.2f 面へ %.2f 跳ね返った %d Space %d step=%lld seq=%u x=%.2f y=%.2f 縁 %d 進む壁 %d"), Gt, *NameTag, *GetName(), Move->ProtoHitSerial, Move->ProtoHitSerial - T9SeenHit, Move->ProtoHitKind,
+		       Move->ProtoHitInMps, Move->ProtoHitIntoMps, Move->bProtoHitBounced ? 1 : 0, Move->bProtoHitSpace ? 1 : 0, Move->SimSteps, Move->AckSeq, MapXY().X, MapXY().Y, Move->bProtoHitRim ? 1 : 0, Move->ProtoWaveBounces);   // 🔴 tune9 段 2: 縁で滑った・進む壁で跳ね返った回（後ろに足す = 前の読む道具の式のまま）
 		T9SeenHit = Move->ProtoHitSerial;
 	}
 	if (Move->ProtoBounces != T9SeenBounce)

@@ -31,6 +31,9 @@ namespace XGearCCBot
 		bool bOnLeaf = false;                   // 倒れた橋の葉の上に居る（足跡の内・葉の面の高さ）
 		float BoostMeter = 1.f;
 		bool bMeterFree = false;               // 🔴 tune9 段 1（Ric 2026-12-13・docs/78 §5z-34）: 型 1 の地上 = Space は残量を使わない = 頭は残量を見ない（目が運動から写す = N-17）
+		bool bK1Guide = false;                  // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d)）: 型 1 の跳ね返りの後の舵を使う（xgear.CCBotK1Guide 1 かつ 型 1）
+		int32 Bounces = 0;                      //    跳ね返った回数（運動の計器）
+		FVector2D BounceN = FVector2D::ZeroVector;   // 最後の跳ね返りの面の向き（盤面の向き = 自由な側）
 		float RespawnIn = -1.f;                 // 倒れている間 = 復帰までの秒
 		float HurtAgo = 1000.f;                 // 最後に被弾してからの秒
 		// 自分のスキル（持ち主の HUD に出ている物）: 再使用の残り秒（0 = 使える）
@@ -211,6 +214,10 @@ namespace XGearCCBot
 		int32 Objective = 0;
 		int32 StuckN = 0;
 		float IdleSec = 0.f, AliveSec = 0.f, DistM = 0.f, BlockedSec = 0.f;
+		// 🔴 tune9 段 2（docs/78 §5z-36 の 3 (d)）: 型 1 の跳ね返りの後の舵（覚え）と計器（舵を切った回・詰まり）
+		int32 K1BounceSeen = -1, K1JamRun = 0, K1JamN = 0, K1GuideN = 0;
+		float K1GuideT = 0.f, K1LastBounceClk = -100.f;
+		FVector2D K1GuideN2 = FVector2D::ZeroVector, K1LastBounceXY = FVector2D::ZeroVector;
 	};
 
 	// 網を作る（XGearCCBotNav.cpp・規則の側が試合の頭で 1 回）
@@ -219,6 +226,7 @@ namespace XGearCCBot
 	enum : int32 { OCore = 0, OHold = 1, OOwnSub = 2, OFoeSub = 3, OEscort = 4, ORetreat = 5, OBridge = 6, ONum = 7 };
 	// 頭（XGearCCBotBrain.cpp）= 写しと覚えから操縦を決める。世界も機体も触らない
 	void Think(const FView& V, const FNav* Nav, const FParams& P, FBrainMem& M, float Dt, FCmd& Out);
+	bool K1GuideOn();   // 🔴 tune9 段 2: xgear.CCBotK1Guide（XGearCCBots.cpp）
 }
 
 UCLASS()
