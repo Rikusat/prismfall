@@ -5043,7 +5043,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		else if (T.bKeys) { KW = true; }
 		else { P->SetDrive(1.f, 0.f, false); }
 		const bool bAfterRet = !bHatchPendSeen || HatchRetT >= 1.0f;
-		const float PostSec = (P->Move->MoveKind == 1) ? 3.0f : 1.3f;   // 🔴 tune9 段 2 監査 s2 L8: 型 1 = 3 秒（型 0 = 前の 1.3 秒）
+		const float PostSec = (P->Move->MoveKind == 1) ? 3.25f : 1.3f;   // 🔴 tune9 段 2 監査 s2 L8: 型 1 = 3 秒（型 0 = 前の 1.3 秒）。🔴 監査 s2b Lb2: 3.25 秒 = 機体の「着地の 3 秒後」の行を次の試しの置き直しの前に出す
 		if ((HatchT >= PostSec && !bPend && bAfterRet) || HatchT >= 8.0f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
 		break;
 	}

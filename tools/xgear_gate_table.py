@@ -782,7 +782,7 @@ def v_cc_fall(lines, need_drop):
     outside = [l for l in starts if '落とし口の外' in l]
     lands = [l for l in lines if '[CC-FALL] 着地 ' in l]
     badl = [l for l in lands if '🔴' in l]
-    post = [l for l in lines if '[CC-FALL] 着地の 1 秒後' in l]
+    post = [l for l in lines if '[CC-FALL] 着地の 1 秒後' in l or '[CC-FALL] 着地の 3 秒後' in l]   # 🔴 tune9 段 2 監査 s2b Lb2: 型 1 = 3 秒で 3 m の行（型 1 の 1 秒の行は ⚪ だけ = 赤にならない空振りだった）
     stuck = [l for l in post if '🔴' in l]
     lips = [l for l in lines if '[CC-FALL] 縁へ戻った' in l]
     if need_drop and not lands:
@@ -794,7 +794,7 @@ def v_cc_fall(lines, need_drop):
         return ' / '.join('%s %s' % (w, (__import__('datetime').datetime.fromtimestamp(t).strftime('%H:%M:%S') + ' UTC' if t else '?')) for w, t in evs[:3])
     p_land, p_ret, p_cut, p_no, p_left, p_inflight = _fall_pend(lines)   # 🔴 段 6: 内部の段差への着地（⚪ 保留）を対にする
     ok = not outside and not badl and not stuck and not hung and not orphan and (need_drop or not starts) and not p_no and not p_left
-    return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の 1 秒後に動けない %d・縁へ戻った %d ｜ 着地しない落ち始め %d・落ち始めの無い着地 %d%s%s%s%s' % (
+    return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の後に動けない %d（型 0 = 1 秒で 1 m・型 1 = 3 秒で 3 m）・縁へ戻った %d ｜ 着地しない落ち始め %d・落ち始めの無い着地 %d%s%s%s%s' % (
         len(starts), len(outside), len(lands), len(badl), len(stuck), len(lips), len(hung), len(orphan),
         (('・落ちている途中でランが終わった %d' % len(inflight)) if inflight else '') + (('・段の境で切れた %d（落ち始めから 4 秒以内に次の段が置き直した: %s）' % (len(cut), _who(cut))) if cut else ''),
         (' ｜ 🔴 着地しない: ' + _who(hung)) if hung else '', (' ｜ 🔴 落ち始めの無い着地: ' + _who(orphan)) if orphan else '',

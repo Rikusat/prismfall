@@ -1363,7 +1363,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const FVector2D Q = MapXY();
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 縁へ戻った %s ｜ 落差 %.2fm（%.1fm 未満 = 降下に数えない）・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 支えられた刻み %d・縁から穴へ押した刻み %d"),
 		       *GetName(), Move->LastLipM, 1.0f, Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallBlockedSub, Move->FallTipSub);
-		FallPostT = 1.0f;
+		FallPostT = (Move->MoveKind == 1) ? 3.0f : 1.0f;   // 🔴 tune9 段 2 監査 s2b Lb2: 型 1 = 3 秒で 3 m（型 0 = 前の 1 秒で 1 m）
 		FallPostXY = Q;
 		FallPostWall0 = Move->WallHits;
 	};
@@ -1451,7 +1451,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地 %s ｜ 落差 %.1fm（床板 − 内部の床 %.1f の 0.9 倍以上）・%.2f 秒 ｜ 着地 (%.2f, %.2f) r %.1fm（内部の半径 %.0f・機体の半長 %.1f）・着地した床 %.2fm（内部の床 %.2f ± 0.3）・真下の線 %.2fm %s ｜ 落とし口から水平に %.1fm ｜ 縦の速さ %.1f m/s・水平の速さ %.1f → %.1f m/s ｜ 落ちている間の壁 %d 回（%s）｜ %s"),
 		       *GetName(), Move->LastDropM, bHatch ? HZTop - HZFloor : 0.f, Move->LastDropSec, L.X, L.Y, R, ZoneR, 0.5f * HullLenM, LandFloorM, bZFi ? ZFi : 0.f, FloorZM, *FloorWhat,
 		       FVector2D::Distance(S, L), -Move->LandVelCm.Z / M2Cm, VH0, VH1, Move->FallWallHits, Move->FallWallWhat.IsEmpty() ? TEXT("無し") : *Move->FallWallWhat, *LastFallVerdict);
-		FallPostT = 1.0f;
+		FallPostT = (Move->MoveKind == 1) ? 3.0f : 1.0f;   // 🔴 tune9 段 2 監査 s2b Lb2
 		FallPostXY = MapXY();
 		FallPostWall0 = Move->WallHits;
 		if (bResolved)
@@ -1492,8 +1492,8 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		if (FallPostT <= 0.f)
 		{
 			const float Moved = FVector2D::Distance(MapXY(), FallPostXY);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の 1 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
-			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, Moved >= 1.0f ? TEXT("✅ 動けている") : ((Move->MoveKind == 1) ? TEXT("⚪ 1 秒では小さい（型 1 = 跳ね返りで向きが変わる・落とし口の行列は 3 秒で 3 m を見る）") : TEXT("🔴 動けていない（挟まり?）")));   // 🔴 監査 s2 L8: 速さの式は甘い = 外した
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の %d 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
+			       (Move->MoveKind == 1) ? 3 : 1, *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, (Move->MoveKind == 1) ? (Moved >= 3.0f ? TEXT("✅ 動けている（型 1 = 3 秒で 3 m）") : TEXT("🔴 動けていない（型 1 = 3 秒で 3 m に届かない・挟まり?）")) : (Moved >= 1.0f ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）")));   // 🔴 監査 s2 L8: 速さの式は甘い = 外した。🔴 監査 s2b Lb2: 型 1 = 3 秒の行（1 秒の ⚪ は赤にならない = ゲートの空振りだった）
 		}
 	}
 	// 🔴 C-4H 段 6: 保留（内部の段差に着地）= 内部の床（± 0.3m・遮蔽でない・機体が内部の半径の内）へ戻ったか / 6 秒で戻らない = 🔴（閉じ込め）
@@ -1703,6 +1703,12 @@ static int32 GXGearCCProxyDepen = 1;
 static FAutoConsoleVariableRef CVarXGearCCProxyDepen(TEXT("xgear.CCProxyDepen"), GXGearCCProxyDepen, TEXT("CC tune9 段 2（docs/78 §5z-36）: クライアントの他機の姿が静的な壁に入っていたら外へ戻して置く（見えだけ・規則と当たりは変えない）。1 = 既定 / 0 = 前（入ったまま置く）。量は xgear.CCProxyLog 1 の [CC-PROXY] pen（戻す前）/ fix（戻した後）"));
 static FAutoConsoleVariableRef CVarXGearCCSpdLog(TEXT("xgear.CCSpdLog"), GXGearCCSpdLog, TEXT("CC tune9 道具 ②: N > 0 = N 刻みごとに [CC-SPD]（速さ・入力・窓・位置）を出す = サーバーの遠くの機体・自機の予測・台本の機体だけ（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
 static FAutoConsoleVariableRef CVarXGearCCHitLog(TEXT("xgear.CCHitLog"), GXGearCCHitLog, TEXT("CC tune9 道具 ②: 1 = 型 1 の当たり [CC-HIT] と跳ね返り [CC-BOUNCE] を出す（サーバー・スタンドアロン = 刻む全機体・既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
+#if !UE_BUILD_SHIPPING
+// 🔴 tune9 段 2 監査 s2b Lb1 の測り（クライアント・台本の機体だけ・出荷の版に無い）: 台本の刻み N から M 刻みの間、入力の包みを送らない（全部欠けた形 = サーバーは入力の途切れで踏む）
+static int32 GXGearCCNetDropAt = 0, GXGearCCNetDropLen = 180, GXGearCCNetDropN = 0;
+static FAutoConsoleVariableRef CVarXGearCCNetDropAt(TEXT("xgear.CCNetDropAt"), GXGearCCNetDropAt, TEXT("CC tune9 段 2 監査 s2b の測り（クライアント・台本の機体だけ）: 台本の刻み N から xgear.CCNetDropLen 刻みの間、入力の包みを送らない（0 = 切・既定）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCNetDropLen(TEXT("xgear.CCNetDropLen"), GXGearCCNetDropLen, TEXT("CC tune9 段 2 監査 s2b の測り: 包みを送らない刻みの数（既定 180 = 1.5 秒）"), ECVF_Cheat);
+#endif
 static FAutoConsoleVariableRef CVarXGearCCProxyLog(TEXT("xgear.CCProxyLog"), GXGearCCProxyLog, TEXT("CC tune9 他機の見えの測り: 1 = クライアントが置いた他機の位置を毎フレーム [CC-PROXY]（既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6: 診断だけ = 出荷の版では入れられない
 static float GXGearCCProtoPeriod = -1.f, GXGearCCProtoPulseSec = -1.f, GXGearCCProtoBaseAcc = -1.f, GXGearCCProtoCruise = -1.f, GXGearCCProtoPulseK = -1.f, GXGearCCProtoOverDec = -1.f, GXGearCCProtoLogSec = 0.5f;
 static int32 GXGearCCProtoBounceAlways = -1, GXGearCCProtoZoneBounce = -1;
@@ -2605,9 +2611,9 @@ void AXGearCCPawn::NetAutoFollow()
 
 // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (a)）: 置く姿の船体の箱が静的な壁（床・天井でない面・機体と技の壁を除く）に入っている量（cm）= 「壁に潜って見える」を直に測る。
 //    bFix = 入った分だけ外へ戻す。OutPen = 戻す前の最大の入り / OutAfter = 戻した後にもう一度測った最大の入り（戻さない時 = OutPen）
-static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Self, FVector& Pos, const FQuat& Rot, bool bFix, float& OutPen, float& OutAfter)
+static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Self, FVector& Pos, const FQuat& Rot, bool bFix, float& OutPen, float& OutAfter, int32& OutMov)
 {
-	OutPen = 0.f; OutAfter = 0.f;
+	OutPen = 0.f; OutAfter = 0.f; OutMov = 0;   // 🔴 監査 s2b: OutMov = 可動橋で除いた入り（1 cm 超・戻す前）の数 = 除いた証人
 	if (!W || !Hb) { return; }
 	const FCollisionShape Sh = FCollisionShape::MakeBox(Hb->GetScaledBoxExtent());
 	const FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCProxyPen), false, Self);
@@ -2625,7 +2631,7 @@ static void CCProxyWallPen(UWorld* W, const UBoxComponent* Hb, const AActor* Sel
 			if (!C || C->GetCollisionResponseToChannel(Ch) != ECR_Block) { continue; }
 			const AActor* A = O.GetActor();
 			if (A && (A->IsA(AXGearCCPawn::StaticClass()) || A->ActorHasTag(TEXT("CCWall")))) { continue; }   // 機体・技の壁（動く当たり）は数えない
-			if (A) { bool bMov = false; for (const FName& Tg : A->Tags) { const FString Ts = Tg.ToString(); if (Ts.StartsWith(TEXT("CCK_CLS_BR_")) || Ts.StartsWith(TEXT("CCK_MOVE_"))) { bMov = true; break; } } if (bMov) { continue; } }   // 🔴 監査 s2 L5: 可動橋（葉・閂・筒）= 姿は 100 ms 前・橋は今の角 = 数えない
+			if (A) { bool bMov = false; for (const FName& Tg : A->Tags) { const FString Ts = Tg.ToString(); if (Ts.StartsWith(TEXT("CCK_CLS_BR_")) || Ts.StartsWith(TEXT("CCK_MOVE_"))) { bMov = true; break; } } if (bMov) { if (Pass == 0) { FMTDResult Mm; if (C->ComputePenetration(Mm, Sh, Pos, Rot) && FMath::Abs(float(Mm.Direction.Z)) <= 0.5f && Mm.Distance * float(FVector2D(Mm.Direction.X, Mm.Direction.Y).Size()) > 1.f) { ++OutMov; } } continue; } }   // 🔴 監査 s2 L5: 可動橋（葉・閂・筒）= 姿は 100 ms 前・橋は今の角 = 数えない（🔴 監査 s2b: 除いた入りは数える = 証人）
 			FMTDResult M;
 			if (!C->ComputePenetration(M, Sh, Pos, Rot)) { continue; }
 			if (FMath::Abs(float(M.Direction.Z)) > 0.5f) { continue; }   // 床・天井に近い面 = 数えない
@@ -2765,14 +2771,14 @@ void AXGearCCPawn::TickNet(float Dt)
 				}
 			}
 		}
-		float PenCm = 0.f, PenAfterCm = 0.f;   // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (a)）: 壁に入った量（戻す前 / 戻した後）
-		if (GXGearCCProxyDepen != 0 || GXGearCCProxyLog != 0) { CCProxyWallPen(GetWorld(), Hull, this, P, FRotator(0.f, Y, 0.f).Quaternion(), GXGearCCProxyDepen != 0, PenCm, PenAfterCm); }
+		float PenCm = 0.f, PenAfterCm = 0.f; int32 PenMovN = 0;   // 🔴 tune9 段 2（docs/78 §5z-36 の 3 (a)）: 壁に入った量（戻す前 / 戻した後）
+		if (GXGearCCProxyDepen != 0 || GXGearCCProxyLog != 0) { CCProxyWallPen(GetWorld(), Hull, this, P, FRotator(0.f, Y, 0.f).Quaternion(), GXGearCCProxyDepen != 0, PenCm, PenAfterCm, PenMovN); }
 		Hull->SetWorldLocationAndRotation(P, FRotator(0.f, Y, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 		Move->Velocity = V;
 		if (GXGearCCProxyLog != 0)   // 🔴 tune9 段 1（診断だけ）: 他機の見えの測り = 置いた位置（盤面の m）と試合の時刻
 		{
 			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROXY] gt=%.3f %s x=%.3f y=%.3f ex=%.3f up=%d pen=%.3f fix=%.3f"), GSp ? GSp->Elapsed() : 0.f, *NameTag, float(P.X) / 100.f, float(-P.Y) / 100.f, float(FMath::Max(0.0, Tr - Last.RecvT)), (NetState.Flags & 1) != 0 ? 1 : 0, PenCm / 100.f, PenAfterCm / 100.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROXY] gt=%.3f %s x=%.3f y=%.3f ex=%.3f up=%d pen=%.3f fix=%.3f mov=%d"), GSp ? GSp->Elapsed() : 0.f, *NameTag, float(P.X) / 100.f, float(-P.Y) / 100.f, float(FMath::Max(0.0, Tr - Last.RecvT)), (NetState.Flags & 1) != 0 ? 1 : 0, PenCm / 100.f, PenAfterCm / 100.f, PenMovN);
 		}
 	}
 	// ---- クライアントの自機: 入力を送る（60 包み /s = 新しい分 + 前の 2 つ）----
@@ -2788,8 +2794,12 @@ void AXGearCCPawn::TickNet(float Dt)
 			NetInputsSent += Move->Outbox.Num();
 			FXGearCCNetInputPack Wire;
 			Wire.Ins = Pack;
-			ServerMove(Wire);
-			++NetPackets;
+			bool bDropPk = false;
+#if !UE_BUILD_SHIPPING
+			if (GXGearCCNetDropAt > 0 && Move->bScript) { const int64 DropRel = Move->SimSteps - Move->ScriptStep0; bDropPk = DropRel >= GXGearCCNetDropAt && DropRel < int64(GXGearCCNetDropAt) + GXGearCCNetDropLen; }   // 🔴 監査 s2b Lb1 の測り
+			if (bDropPk) { ++GXGearCCNetDropN; UE_LOG(LogTemp, Warning, TEXT("[CC-NET-DROP] 包みを送らない（台本の刻み %lld・この包みの新しい入力 %d・累計 %d 包み）"), Move->SimSteps - Move->ScriptStep0, Move->Outbox.Num(), GXGearCCNetDropN); }
+#endif
+			if (!bDropPk) { ServerMove(Wire); ++NetPackets; }
 			SentTail.Reset();
 			// 🔴 次の包みに重ねるのは「この包みの新しい分の全部」（最大 6）= この包みが欠けても次の包みで全部届く
 			for (int32 i = FMath::Max(FMath::Max(0, NewFrom), Pack.Num() - 6); i < Pack.Num(); ++i) { SentTail.Add(Pack[i]); }

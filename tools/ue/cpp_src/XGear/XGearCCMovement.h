@@ -351,6 +351,7 @@ public:
 	// --- サーバーの、遠くの持ち主の機体 ---
 	TArray<FCCInput> InQueue;      // 届いた入力の列（1 刻みに 1 つ使う）
 	FCCInput LastIn;
+	FCCInput StepIn;               // 🔴 tune9 段 2 監査 s2b Lb1: この刻みに使った入力（ApplyInput の最後の 1 つ）= 規則の分身が読む遠くの本体の意図（入力が 0.25 秒を越えて途切れた間 = 空の入力 = 牛歩）。運動は読まない
 	uint32 AckSeq = 0, LastQueuedSeq = 0;
 	int32 RepSince = 0;            // 最後に本物の入力を使ってから、くり返した刻み
 	bool bRebuffer = true;         // 列が空になった → 溜め直す（溜めの数に届くまで前の入力をくり返す）

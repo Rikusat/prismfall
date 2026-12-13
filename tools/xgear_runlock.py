@@ -51,7 +51,7 @@ def _alive(pid: int) -> bool:
         return False
     try:
         r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
-                           capture_output=True, text=True, timeout=20)
+                           capture_output=True, text=True, errors="replace", timeout=20)   # 🔴 tune9 段 2 監査 s2b O-2: 居ない時の日本語の文で読む糸が落ちていた（結果は偶然正しかった）
         return str(pid) in (r.stdout or "")
     except Exception:   # noqa: BLE001
         return True   # 判定できないときは「生きている」= 安全側（勝手に奪わない）
@@ -77,7 +77,7 @@ def ue_running() -> str:
     for name in ("UnrealEditor-Cmd.exe", "UnrealEditor.exe"):
         try:
             r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH"],
-                               capture_output=True, text=True, timeout=20)
+                               capture_output=True, text=True, errors="replace", timeout=20)   # 🔴 監査 s2b O-2
             if name in (r.stdout or ""):
                 return name
         except Exception:   # noqa: BLE001

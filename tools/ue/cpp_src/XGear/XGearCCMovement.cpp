@@ -746,6 +746,7 @@ UXGearCCMovement::FCCInput UXGearCCMovement::MakeInput() const
 
 void UXGearCCMovement::ApplyInput(const FCCInput& In)
 {
+	StepIn = In;   // 🔴 tune9 段 2 監査 s2b Lb1: 使った入力を控える（読むのは規則の分身だけ）
 	Throttle = In.Throttle; Steer = In.Steer; bBrake = In.bBrake; bBoost = In.bBoost; bHeadingLock = In.bHeadingLock;
 	bAimSteer = In.bAimSteer; AimWorldYawDeg = In.AimWorldYawDeg; AimSteerFullDeg = In.AimSteerFullDeg;
 	bFire = In.bFire; FireYawDeg = In.FireYawDeg; FirePitchDeg = In.FirePitchDeg;

@@ -9,7 +9,7 @@ import re
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-PRX = re.compile(r"\[CC-PROXY\] gt=([\d.\-]+) (.+?) x=([\d.\-]+) y=([\d.\-]+) ex=([\d.\-]+) up=(\d) pen=([\d.\-]+) fix=([\d.\-]+)")
+PRX = re.compile(r"\[CC-PROXY\] gt=([\d.\-]+) (.+?) x=([\d.\-]+) y=([\d.\-]+) ex=([\d.\-]+) up=(\d) pen=([\d.\-]+) fix=([\d.\-]+)(?: mov=(\d+))?")
 
 
 def pct(xs, q):
@@ -26,6 +26,7 @@ def main():
         pens, fixes = [], []
         ex_pen = 0
         ev, ev_fix = 0, 0
+        mov_f, mov_n = 0, 0   # 🔴 監査 s2b: 可動橋で除いた入り（1 cm 超）のフレーム・数（行に mov が無い版 = 数えない）
         last = {}
         for ln in io.open(os.path.join(d, "client.log"), encoding="utf-8", errors="replace"):
             m = PRX.search(ln)
@@ -40,6 +41,9 @@ def main():
                     ex_pen += 1
             if f > 0.0:
                 fixes.append(f)
+            if g[8] is not None and int(g[8]) > 0:
+                mov_f += 1
+                mov_n += int(g[8])
             # 出来事 = 同じ名札が 0.3 m 超で入り始めた（前のフレームは 0.3 m 以下）
             k = g[1].strip()
             if p > 0.3 and last.get(k, 0.0) <= 0.3:
@@ -53,6 +57,7 @@ def main():
         over_f = sum(1 for x in fixes if x > 0.3)
         print("[T9-PROXYPEN] %s ｜ 他機の姿 %d フレーム ｜ 戻す前: 壁に入った %d（%.3f%%）・0.3 m 超 %d（%.4f%%）・最大 %.2f m・90%% %.2f m（入った中）・先読みの間 %d・0.3 m 超に入った出来事 %d ｜ 戻した後: 入った %d・0.3 m 超 %d・最大 %.2f m" % (
             d, n, len(pens), 100.0 * len(pens) / n, over, 100.0 * over / n, max(pens) if pens else 0.0, pct(pens, 0.9), ex_pen, ev, len(fixes), over_f, max(fixes) if fixes else 0.0))
+        print("[T9-PROXYPEN-MOV] %s ｜ 可動橋で除いた入り（1 cm 超・戻す前）%d フレーム・%d 個（行に mov が無い版は 0）" % (d, mov_f, mov_n))
     return rc
 
 
