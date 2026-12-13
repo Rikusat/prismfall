@@ -1,0 +1,98 @@
+# tune9 段 2（docs/78 §5z-36 の 4）: 型 1 の機体の行「外環の縁で落下 0」= 5 ロール × ① 盤面 B の外環の輪（半径 212 m）の上から外向き 4 方角（30°・120°・210°・300°）へ Space で 3 秒（tune8 edges.txt の点）② 最高速で東と西の縁へ（W + Space・助走 150 m = tune8 edges_fast.txt の点）。ロールの替え = リグの fire:<役>:fwd（前へ 1 発）
+0.4 xgear.CCProtoKeys
+0.6 xgear.CCProtoLogSec 0.1
+1.0 xgear.CCVfxDo fire:0:fwd:0.01
+2.0 xgear.CCVfxDo me:183.6:106.0:30
+2.4 xgear.CCProtoKeys space
+5.4 xgear.CCProtoKeys
+6.0 xgear.CCVfxDo me:-106.0:183.6:120
+6.4 xgear.CCProtoKeys space
+9.4 xgear.CCProtoKeys
+10.0 xgear.CCVfxDo me:-183.6:-106.0:210
+10.4 xgear.CCProtoKeys space
+13.4 xgear.CCProtoKeys
+14.0 xgear.CCVfxDo me:106.0:-183.6:300
+14.4 xgear.CCProtoKeys space
+17.4 xgear.CCProtoKeys
+18.0 xgear.CCVfxDo me:80:0:0
+18.4 xgear.CCProtoKeys w space
+29.4 xgear.CCProtoKeys
+30.0 xgear.CCVfxDo me:-80:0:180
+30.4 xgear.CCProtoKeys w space
+41.4 xgear.CCProtoKeys
+42.0 xgear.CCVfxDo fire:1:fwd:0.01
+43.0 xgear.CCVfxDo me:183.6:106.0:30
+43.4 xgear.CCProtoKeys space
+46.4 xgear.CCProtoKeys
+47.0 xgear.CCVfxDo me:-106.0:183.6:120
+47.4 xgear.CCProtoKeys space
+50.4 xgear.CCProtoKeys
+51.0 xgear.CCVfxDo me:-183.6:-106.0:210
+51.4 xgear.CCProtoKeys space
+54.4 xgear.CCProtoKeys
+55.0 xgear.CCVfxDo me:106.0:-183.6:300
+55.4 xgear.CCProtoKeys space
+58.4 xgear.CCProtoKeys
+59.0 xgear.CCVfxDo me:80:0:0
+59.4 xgear.CCProtoKeys w space
+70.4 xgear.CCProtoKeys
+71.0 xgear.CCVfxDo me:-80:0:180
+71.4 xgear.CCProtoKeys w space
+82.4 xgear.CCProtoKeys
+83.0 xgear.CCVfxDo fire:2:fwd:0.01
+84.0 xgear.CCVfxDo me:183.6:106.0:30
+84.4 xgear.CCProtoKeys space
+87.4 xgear.CCProtoKeys
+88.0 xgear.CCVfxDo me:-106.0:183.6:120
+88.4 xgear.CCProtoKeys space
+91.4 xgear.CCProtoKeys
+92.0 xgear.CCVfxDo me:-183.6:-106.0:210
+92.4 xgear.CCProtoKeys space
+95.4 xgear.CCProtoKeys
+96.0 xgear.CCVfxDo me:106.0:-183.6:300
+96.4 xgear.CCProtoKeys space
+99.4 xgear.CCProtoKeys
+100.0 xgear.CCVfxDo me:80:0:0
+100.4 xgear.CCProtoKeys w space
+111.4 xgear.CCProtoKeys
+112.0 xgear.CCVfxDo me:-80:0:180
+112.4 xgear.CCProtoKeys w space
+123.4 xgear.CCProtoKeys
+124.0 xgear.CCVfxDo fire:3:fwd:0.01
+125.0 xgear.CCVfxDo me:183.6:106.0:30
+125.4 xgear.CCProtoKeys space
+128.4 xgear.CCProtoKeys
+129.0 xgear.CCVfxDo me:-106.0:183.6:120
+129.4 xgear.CCProtoKeys space
+132.4 xgear.CCProtoKeys
+133.0 xgear.CCVfxDo me:-183.6:-106.0:210
+133.4 xgear.CCProtoKeys space
+136.4 xgear.CCProtoKeys
+137.0 xgear.CCVfxDo me:106.0:-183.6:300
+137.4 xgear.CCProtoKeys space
+140.4 xgear.CCProtoKeys
+141.0 xgear.CCVfxDo me:80:0:0
+141.4 xgear.CCProtoKeys w space
+152.4 xgear.CCProtoKeys
+153.0 xgear.CCVfxDo me:-80:0:180
+153.4 xgear.CCProtoKeys w space
+164.4 xgear.CCProtoKeys
+165.0 xgear.CCVfxDo fire:4:fwd:0.01
+166.0 xgear.CCVfxDo me:183.6:106.0:30
+166.4 xgear.CCProtoKeys space
+169.4 xgear.CCProtoKeys
+170.0 xgear.CCVfxDo me:-106.0:183.6:120
+170.4 xgear.CCProtoKeys space
+173.4 xgear.CCProtoKeys
+174.0 xgear.CCVfxDo me:-183.6:-106.0:210
+174.4 xgear.CCProtoKeys space
+177.4 xgear.CCProtoKeys
+178.0 xgear.CCVfxDo me:106.0:-183.6:300
+178.4 xgear.CCProtoKeys space
+181.4 xgear.CCProtoKeys
+182.0 xgear.CCVfxDo me:80:0:0
+182.4 xgear.CCProtoKeys w space
+193.4 xgear.CCProtoKeys
+194.0 xgear.CCVfxDo me:-80:0:180
+194.4 xgear.CCProtoKeys w space
+205.4 xgear.CCProtoKeys
