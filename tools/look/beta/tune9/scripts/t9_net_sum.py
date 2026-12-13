@@ -53,6 +53,7 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--ref", default="", help="スタンドアロンの台本 41 の ue.log（側 L）= サーバーの加速の刻みの数と比べる")
     ap.add_argument("--json", default="")
+    ap.add_argument("--kind", type=int, default=1, help="期待する走行の型（証人がそろわなければ「未測定」）")
     a = ap.parse_args()
     sv, cl = os.path.join(a.dir, "server.log"), os.path.join(a.dir, "client.log")
     C, Sv = lines(cl), lines(sv)
@@ -67,6 +68,19 @@ def main():
         if mm:
             s0 = int(mm.group(2)) + 1
     out["s0"] = s0
+    # ---- 証人（監査 tune9 s1 の N-13 の 2）: 型が両側で期待どおり・[CC-PARITY] が両側で文字まで同じ ----
+    wk_s = [l for l in Sv if "[CC-MOVEKIND] 走行の型 = " in l]
+    wk_c = [l for l in C if "自機の予測を始める" in l and "走行の型 " in l]
+    wk_v = [l for l in C if "[CC-NETV]" in l]
+    par_s = [l.split("[CC-PARITY]", 1)[1].split("｜", 2)[-1].strip() for l in Sv if "[CC-PARITY]" in l]
+    par_c = [l.split("[CC-PARITY]", 1)[1].split("｜", 2)[-1].strip() for l in C if "[CC-PARITY]" in l]
+    ok_s = bool(wk_s) and all(("走行の型 = %d" % a.kind) in l for l in wk_s)
+    ok_c = bool(wk_c) and all(("走行の型 %d" % a.kind) in l for l in wk_c)
+    ok_v = bool(wk_v) and all(("走行の型 %d" % a.kind) in l for l in wk_v)
+    ok_p = bool(par_s) and bool(par_c) and par_s[-1] == par_c[-1]
+    out["witness"] = {"server_kind": ok_s, "client_kind": ok_c, "netv_kind": ok_v, "parity_same": ok_p, "ok": ok_s and ok_c and ok_v and ok_p}
+    print("[T9-NET] 証人（型 %d）: サーバー %s・クライアントの予測の始め %s・[CC-NETV] %s・[CC-PARITY] 両側で同じ %s → %s" % (
+        a.kind, "✅" if ok_s else "🔴", "✅" if ok_c else "🔴", "✅" if ok_v else "🔴", "✅" if ok_p else "🔴", "そろった" if out["witness"]["ok"] else "🔴 未測定（証人が欠けた）"))
     if s0 is None:
         print("[T9-NET] 🔴 クライアントの台本の始まりの行が無い = 未測定（%s）" % a.dir)
         return 2
