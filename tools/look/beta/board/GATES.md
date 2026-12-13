@@ -47,6 +47,11 @@
 - 機体の動きに触った時（この回 = オペレーターの飛行の枝）= 盤面 A も回す（`XGEAR_GATE_RETIRED_OK=1 bash /c/xgear_tools/gate_job.sh cc 1 <名前>`・docs/78 §5y-4）。
 - 台本（`SHOTS=2 bash tools/look/cc_final/run_meas.sh <名前> <秒> "xgear.CCMatch 1, xgear.CCRuleTest <番号>, xgear.CCPreSec 4"`）: 28 着地（50 秒）/ 29 結晶の輪の走査（34 秒）/ 30 加速パネル（44 秒）/ 31 衛星攻撃（32 秒）/ 32 ジャマーの分身（52 秒）/ 33 低空飛行（46 秒）→ `C:/xgear_tools/meas/<名前>.log` の `[CC-SKILL] 台本 <番号>` の行が全部 ✅。
 
+🔴 2026-12-13（tune9 段 1・走行の型 = docs/78 §5z-34・`tools/look/beta/tune9/REPORT_tune9.md` §6）: 道具のラン（`-XGearNoSavedSettings` / `-XGearSettingsFile=`）は型 0 = 上のゲートは前のまま型 0 で回る（各ログの証人 = `[CC-MOVEKIND] 走行の型 = 0（自動 = 道具のラン …）`・形 A とチームの撃破はクライアントの「自機の予測を始める … 走行の型 0」も）。
+- 型 1（製品の既定）で足した行: 同じ種 = 基準 `zk1_det_p`（`bash tools/look/beta/tune5/scripts/det1.sh <札> 1 "xgear.CCMoveKind 1" zk1_det_p`）/ 盤面 B・盤面 A の fps = `XGEAR_CC_EXEC_EXTRA="xgear.CCMoveKind 1"` を付けて `tools/xgear_cc_runs.py`（盤面 B は `--kit`）。
+- 🔴 型 1 では、盤面 A の機体の行 5 つ（舵・役割ごとの最高速・実キー・エイム・ブーストの計器）と盤面 B の落とし口の 2 行が前の走行の設計値で落ちる（B で止まる・地上で計器が減る・壁で滑る）= 型 1 の行は fps と同じ種だけを合否に使う（型 1 の設計値は段 2）。
+- 網の形の型 1 の測り = `tools/look/beta/tune9/scripts/t9_net.sh <札> <役> <遅れ> <揺れ> <欠け> <型>`（台本 41・置き直しの表 `C:/xgear_tools/tune9/place41b.txt`）→ `t9_net_sum.py`（型の証人がそろわなければ未測定）。
+
 ## 止めた（道具は消さない）
 
 | ゲート | 何を確かめていたか | 1 回の時間 | 戻すとき |
