@@ -1,0 +1,45 @@
+# tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36）: もや（機体の写し）の前と後 = 撮る口 14（時間を止めた同じ瞬間の 有り・無し・有り・無し）
+#   枚は 2 秒ごと（xgear.CCShotEvery 2）。決めた瞬間の前だけ xgear.CCShotPair 14・後で 0（ほかの瞬間は普通の 1 枚）
+#   自機 = アサルト（役 0）から始める。仮配置の相手（foe）と味方（ally）をリグで前へ置く
+0.5 xgear.CCVfxRigDistM 9
+1.0 xgear.CCVfxDo place
+# ① 自機のアサルトの E（紫のオーラ 6 秒）+ 相手のアサルトの E + 相手の破甲（E の窓の中で撃つ）→ 6 秒の枚
+2.2 xgear.CCVfxDo skill:e:0
+2.3 xgear.CCVfxDo foeskill:e:0
+2.5 xgear.CCVfxDo fire:0:foe:1.0
+5.5 xgear.CCShotPair 14
+6.5 xgear.CCShotPair 0
+# ② 自機の麻痺（相手のサポートの E = 麻痺の帯）→ 10・12・14 秒の枚（麻痺・切れた後の免疫）
+8.6 xgear.CCVfxDo place
+9.0 xgear.CCVfxDo foeskill:e:2:2.6
+9.5 xgear.CCShotPair 14
+14.5 xgear.CCShotPair 0
+# ③ 自機の減速（相手のディフェンダーの F = アンカー）→ 16・18 秒
+15.0 xgear.CCVfxDo place
+15.2 xgear.CCVfxDo foeskill:f:1
+15.5 xgear.CCShotPair 14
+18.5 xgear.CCShotPair 0
+# ④ 自機の封印（相手のジャマーの E）→ 20 秒
+19.0 xgear.CCVfxDo place
+19.2 xgear.CCVfxDo foeskill:e:4
+19.5 xgear.CCShotPair 14
+20.5 xgear.CCShotPair 0
+# ⑤ 自機の破甲（相手のアサルトの E の窓の中で自機を撃つ）→ 24 秒
+21.0 xgear.CCVfxDo place
+21.2 xgear.CCVfxDo foeskill:e:0
+21.4 xgear.CCVfxDo foefire:0:me:1.2
+23.5 xgear.CCShotPair 14
+24.5 xgear.CCShotPair 0
+# ⑥ 相手の麻痺・減速・封印（自機が掛ける）→ 26・28 / 30 / 32 秒
+25.0 xgear.CCVfxDo place
+25.2 xgear.CCVfxDo skill:e:2:2.8:foe
+25.5 xgear.CCShotPair 14
+28.5 xgear.CCShotPair 0
+29.0 xgear.CCVfxDo place
+29.2 xgear.CCVfxDo skill:f:1
+29.5 xgear.CCShotPair 14
+30.5 xgear.CCShotPair 0
+31.0 xgear.CCVfxDo place
+31.2 xgear.CCVfxDo skill:e:4
+31.5 xgear.CCShotPair 14
+32.5 xgear.CCShotPair 0
