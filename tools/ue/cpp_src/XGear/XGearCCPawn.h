@@ -112,8 +112,8 @@ public:
 	// ---- 🔴 段 4 波 4: 影分身（サーバーだけの欄 = 🔴 複製しない。敵のクライアントには他機と同じ欄だけが届く）----
 	bool bIsDecoy = false;
 	int32 DetSerial = 0;              // 🔴 C-381（docs/78 §5z-29）: 試合の中で決まる番号（サーバーだけ・複製しない）= 機体 = 試合の始めに並べた順 1〜 / 分身 = 作った順 1001〜 / 0 = 振っていない。UE の通し番号の代わりに試合の計算で使う
-	int32 T9SeenHit = 0, T9SeenBounce = 0;
-	float T9KindWaitS = 0.f; bool bT9KindWarned = false;   // 🔴 tune9 段 1（監査 s1 L8）: 予測の門が走行の型を待った秒   // 🔴 tune9 段 1 の道具 ②（診断だけ）: [CC-HIT] / [CC-BOUNCE] を出した所までの通し番号
+	int32 T9SeenHit = 0, T9SeenBounce = 0;   // 🔴 tune9 段 1 の道具 ②（診断だけ）: [CC-HIT] / [CC-BOUNCE] を出した所までの通し番号
+	float T9KindWaitS = 0.f; bool bT9KindWarned = false;   // 🔴 tune9 段 1（監査 s1 L8）: 予測の門が走行の型を待った秒
 	float DecoyEndTime = 0.f;
 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
 	// 🔴 docs/78 §5z-15（ビット 16）: 分身の動きと自律の射撃（サーバーだけ・配らない）

@@ -69,7 +69,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"
 	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕）"), ECVF_Cheat);
 static int32 GXGearCCHudAuditBad = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
-	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）（監査が落とす事を見せる）"), ECVF_Cheat);
+	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）"), ECVF_Cheat);
 // 🔴 Ric 2026-11-25 の 4（はみ出しの監査で見つけた）: コアの見出し U83 の拠点の印と輪を板の高さに収める（前 = 輪の外の端が板の上下へ 1〜3 px 出ていた）
 static int32 GXGearCCHudSiteFit = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudSiteFit(TEXT("xgear.CCHudSiteFit"), GXGearCCHudSiteFit,
@@ -3395,6 +3395,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					if (Fk > 0.f) { ArcSeg(Sa, Sa - (Seg - Gp) * Fk, FillB, Th); }
 				}
 				GlyphBoost(Cx + R * FMath::Cos(A0) + 10.f * U, Cy + R * FMath::Sin(A0) + 8.f * U, H * 0.0065f, FLinearColor(0.80f, 0.90f, 1.f, Ae), 1.6f);
+				if (GXGearCCHudAuditBad & 16) { LTile(Canvas, Cx + R * FMath::Cos(A0) - 14.f * U, Cy - R * FMath::Sin(A0) - 14.f * U, R * (1.f - FMath::Cos(A0)) + 34.f * U, 2.f * R * FMath::Sin(A0) + 28.f * U, FLinearColor(1.f, 0.22f, 0.18f, 0.40f * Ae)); }   // 🔴 監査 s1b U-1 の陰性対照（はみ出し）
 			}
 			else
 			{
@@ -3414,6 +3415,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				LLine(Canvas, Xm, Fy - 3.f * U, Xm, Fy + Fh + 3.f * U, FLinearColor(1.f, 1.f, 1.f, 0.7f * Ae), 1.5f);
 				H3Text(Canvas, Fx, Ty + 4.f * U, TEXT("BOOST"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, Ae), 15.f * U, 0);
 				H3Text(Canvas, Fx + Fw, Ty + 4.f * U, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), FLinearColor(1.f, 1.f, 1.f, Ae), 15.f * U, 2);
+				if (GXGearCCHudAuditBad & 16) { LTile(Canvas, Tx - 10.f * U, Ty - 22.f * U, Tw + 20.f * U, 55.f * Stb + 32.f * U, FLinearColor(1.f, 0.22f, 0.18f, 0.40f * Ae)); }   // 🔴 監査 s1b U-1 の陰性対照（はみ出し）
 			}
 		}
 	}

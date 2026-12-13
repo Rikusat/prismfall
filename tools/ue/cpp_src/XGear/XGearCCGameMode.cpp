@@ -1146,7 +1146,8 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				static const FShotItem T13[] = { { TEXT("gg_w0"), TEXT("") }, { TEXT("gg_w1"), TEXT("") }, { TEXT("gg_w2"), TEXT("") },
 					{ TEXT("gg_p1"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_off"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p2"), TEXT("xgear.CCBoostGaugePos=2") },
-					{ TEXT("gg_off2"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p1b"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_p2b"), TEXT("xgear.CCBoostGaugePos=2") } };
+					{ TEXT("gg_off2"), TEXT("xgear.CCBoostGaugePos=0") }, { TEXT("gg_p1b"), TEXT("xgear.CCBoostGaugePos=1") }, { TEXT("gg_p2b"), TEXT("xgear.CCBoostGaugePos=2") },
+					{ TEXT("gg_n1"), TEXT("xgear.CCBoostGaugePos=1;xgear.CCHudAuditBad=16") }, { TEXT("gg_n2"), TEXT("xgear.CCBoostGaugePos=2;xgear.CCHudAuditBad=16") } };   // 🔴 監査 s1b U-1: 陰性対照 = 計器の外へはみ出させた枚（読む道具が名指しで落とす事を見る）
 				for (const FShotItem& It : T13) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
 			const int32 Nb = Items.Num();

@@ -14,7 +14,7 @@ static FAutoConsoleVariableRef CVarXGearCCStateTest(TEXT("xgear.CCStateTest"), G
 	TEXT("CC 自己試験（完成フェーズ 段 1 = 予測の土台）: N ≠ 0 = 全機体が毎フレーム、状態を控える → N 刻み踏む → 状態を戻す → 同じ入力でもう一度踏む → 2 回の結果を比べる → 元へ戻す。5 秒ごとに [CC-STATE]。負の数 = 陰性対照（2 回目の前に舵の利きを狂わせる = 不一致が出るはず）。既定 0"));
 static int32 GXGearCCScript = 0;
 static FAutoConsoleVariableRef CVarXGearCCScript(TEXT("xgear.CCScript"), GXGearCCScript,
-	TEXT("CC 台本（完成フェーズ 段 1 = 早回しでも同じ結果）: 1 = 機体 1 機の入力を刻みの番号だけで決め、600 刻みごとに [CC-SCRIPT]（位置・向き）。既定 0"));
+	TEXT("CC 台本（完成フェーズ 段 1 = 早回しでも同じ結果）: 1 = 機体 1 機の入力を刻みの番号だけで決め、600 刻みごとに [CC-SCRIPT]（位置・向き）。既定 0"), ECVF_Cheat);   // 🔴 tune9 段 1（監査 s1b L6 の残り）: 診断の台本 = チートの口（出荷の版では置けない）
 
 namespace
 {

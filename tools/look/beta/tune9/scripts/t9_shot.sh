@@ -11,8 +11,10 @@ case "$SC" in C:/*|c:/*) ;; *) echo "🔴 台本は絶対パス（C:/…）で";
 mkdir -p "$O"; rm -f "$O.done"; touch "$O/.start"
 EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCVoice 0, xgear.CCKillTpl 0, xgear.CCMatchCue 0, xgear.CCRole $R, xgear.CCShotEvent 0, xgear.CCShotEvery $EV, xgear.CCRoleScriptFile $SC, DisableAllScreenMessages"
 [ -n "$X" ] && EX="$EX, $X"
-echo "$EX" > "$O/exec.txt"
-MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill \
+# 盤面 = 既定 ハローベイスン（盤面 B）。T9_MAP で替える（例 /Game/XGear/Maps/XGear_CC_BasinA = 盤面 A）
+MAP="${T9_MAP:-/Game/XGear/Maps/XGear_CCK_HaloB}"
+echo "$EX" > "$O/exec.txt"; echo "map $MAP" >> "$O/exec.txt"
+MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map "$MAP" --skip-content --skip-build --skip-pull --lookdev --kill \
   --lookdev-sec "$SEC" --shots 90 --force-attack 0 --exec-extra "$EX" > "$O/ready.txt" 2>&1
 rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/ue.log"

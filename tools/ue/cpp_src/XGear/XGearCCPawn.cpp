@@ -1917,7 +1917,9 @@ void AXGearCCPawn::TickProto(float Dt)
 	if (bK1Log)
 	{
 		const bool bKnob = GXGearCCProto != 0 || GXGearCCProtoSet >= 0 || GXGearCCProtoRampSec >= 0.f || GXGearCCProtoCruise >= 0.f || GXGearCCProtoBounce >= 0.f || GXGearCCProtoCap >= 0.f || GXGearCCProtoAssist >= 0 || GXGearCCProtoPulse >= 0
-			|| GXGearCCProtoPeriod > 0.f || GXGearCCProtoIdle >= 0.f || GXGearCCProtoNormK >= 0.f || GXGearCCProtoAccK >= 0.f || GXGearCCProtoSlide >= 0.f || GXGearCCProtoBounceMin >= 0.f || GXGearCCProtoBounceMax >= 0.f || GXGearCCProtoLift >= 0.f || GXGearCCProtoMode >= 0 || GXGearCCProtoBoostFx != 1;
+			|| GXGearCCProtoPeriod > 0.f || GXGearCCProtoIdle >= 0.f || GXGearCCProtoNormK >= 0.f || GXGearCCProtoAccK >= 0.f || GXGearCCProtoSlide >= 0.f || GXGearCCProtoBounceMin >= 0.f || GXGearCCProtoBounceMax >= 0.f || GXGearCCProtoLift >= 0.f || GXGearCCProtoMode >= 0 || GXGearCCProtoBoostFx != 1
+			|| GXGearCCProtoThrust >= 0.f || GXGearCCProtoBoostK >= 0.f || GXGearCCProtoBrakeK >= 0.f || GXGearCCProtoReturnK >= 0.f || GXGearCCProtoTurnK >= 0.f || GXGearCCProtoCoast >= 0.f || GXGearCCProtoFbBase >= 0.f
+			|| GXGearCCProtoFbGain >= 0.f || GXGearCCProtoBaseAcc >= 0.f || GXGearCCProtoPulseSec >= 0.f || GXGearCCProtoPulseK >= 0.f || GXGearCCProtoOverDec >= 0.f || GXGearCCProtoBounceAlways >= 0 || GXGearCCProtoZoneBounce >= 0;   // 🔴 監査 s1b L2 の残り: 口の試作 32 個を全部見る（前は 18 個 = 残りは替えても黙って効かなかった）
 		static bool bKnobWarned = false;
 		if (bKnob && !bKnobWarned) { bKnobWarned = true; UE_LOG(LogTemp, Error, TEXT("[CC-MOVEKIND] 🔴 型 1 では口の試作の数（xgear.CCProto*）は効かない = 組はコードの表（ロール %d → 組 %d）。数を試すなら xgear.CCMoveKind 0 + xgear.CCProto 1（スタンドアロンだけ）"), RoleIdx, SetLog); }
 		if (!bKnob) { bKnobWarned = false; }
