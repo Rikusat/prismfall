@@ -429,7 +429,7 @@ public:
 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
 
 	// ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作（xgear.CCProto・既定 切）。人が乗る手元の自機だけ = 機体が毎フレーム bProto と数を書く（運動は cvar を読まない）。
-	//    🔴 状態の一覧（XGEAR_CC_MOVE_FIELDS）には入れていない = 網の役 Local の時だけ動く（踏み直し・照合・複製が無い）。オンラインにする時は一覧と網の姿へ足す（報告の設計のメモ）
+	//    🔴 tune9 段 1（監査 s1 L7）: 型 1（MoveKind）では刻む機体は全部この式。次の刻みへ持ち越す欄（ProtoBounceN・ProtoReturnN・bProtoPrevLock）は状態の一覧・NetOwn・CCApplyNet に在る。ほかの欄は刻みの中だけ / 型 1 の組が使わない（補助 8・周期・見えの出し方 2）
 	bool bProto = false;
 	// 🔴 tune9 段 1（docs/78 §5z-34・案 B）: 走行の型（機体が毎フレーム GameState::MoveKind から写す = 世界に 1 つ・状態の欄ではない = bFlyTune と同じ）。
 	//    1 = 新しい走行 = 刻む機体は全部（人・bot・分身・台本・リグ・網の役を問わず）試作の式で踏む。組 = 機体がコードの表から書く（運動は cvar を読まない）

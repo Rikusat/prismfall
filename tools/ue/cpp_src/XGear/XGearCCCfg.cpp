@@ -712,7 +712,7 @@ bool NetFirstHold() { return GXGearCCNetFirstHold != 0; }
 //    サーバーだけが読む = 規則の Begin（試合ごと）・規則の無い世界は世界の時刻 1 秒（-ExecCmds は最初のフレームの後に当たる = 0 秒では道具の指定を取りこぼす）
 static int32 GXGearCCMoveKind = -1;
 static FAutoConsoleVariableRef CVarXGearCCMoveKind(TEXT("xgear.CCMoveKind"), GXGearCCMoveKind,
-	TEXT("CC tune9 走行の型（サーバーが試合の始めに読んで全員に配る）: −1 = 自動（既定）= 1 = 新しい走行〔Space = 止まった所から 2.0 秒で各ロールの最高速・保つ・Space なしでも跳ね返る〕。道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0 / 0 = 前の走行 / 1 = 新しい走行。替えたら試合を始め直す（xgear.CCMatch 0 → 1 か、マップを開き直す）"));
+	TEXT("CC tune9 走行の型（サーバーが試合の始めに読んで全員に配る）: −1 = 自動（既定）= 1 = 新しい走行〔Space = 止まった所から 2.0 秒で各ロールの最高速・保つ・Space なしでも跳ね返る〕。道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0 / 0 = 前の走行 / 1 = 新しい走行。替えたらマップを開き直す（規則は世界に 1 つ = 試合の始めに 1 回だけ決める）"));
 int32 MoveKindWant(const TCHAR*& OutWhy)
 {
 	if (GXGearCCMoveKind == 0 || GXGearCCMoveKind == 1) { OutWhy = (GXGearCCMoveKind == 1) ? TEXT("口 xgear.CCMoveKind 1") : TEXT("口 xgear.CCMoveKind 0"); return GXGearCCMoveKind; }

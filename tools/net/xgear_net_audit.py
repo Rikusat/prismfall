@@ -243,6 +243,7 @@ def selftest(reg):
             ("n3_move_reads_input", "XGearCCMovement.cpp", "\nstatic void _T1(APlayerController* PC) { PC->IsInputKeyDown(EKeys::W); }\n"),
             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
             ("n3_move_cvar_reads", "XGearCCMovement.cpp", "\nstatic int32 GCCNetTestKnob = 1;\n"),   # 監査 β P3b B-2: GXGearCC で始まらない名前の cvar の変数
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T45(UWorld* W) { AXGearCCGameState::Get(W)->MoveKind = 1; }\n"),   # 🔴 tune9 段 1（監査 s1 L4）: 関数の返りから GameState の走行の型を手元のファイルが書く
             ("n14_move_role_gate", "XGearCCMovement.cpp", "\nstatic bool _T44(const UXGearCCMovement* M) { return M->NetMode == UXGearCCMovement::ECCNetMode::Local; }\n"),   # 🔴 tune9 段 1: 刻みの関数に網の役の枝を足す
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),

@@ -493,7 +493,7 @@
   {
    "name": "AXGearCCGameState::MoveKind",
    "to": "全員",
-   "rate": "変わったとき（試合の始めに 1 回 = 規則の Begin・規則の無い世界は世界の時刻 1 秒に 1 回）= 1 バイト",
+   "rate": "変わったとき（試合の始めに 1 回 = 規則の Begin・規則の無い世界は世界の時刻 1 秒の時点で 1 回）= 1 バイト",
    "note": "🔴 tune9 段 1（Ric 2026-12-13 08:05・docs/78 §5z-34 末尾・案 B）: 走行の型 0 = 前の走行 / 1 = 新しい走行 / 255 = 未定（= 前の走行）。決めるのはサーバー（規則の Begin = 出撃の秒読みの間 = 全機が動けない間・XGearCCCfg::MoveKindWant = 口 xgear.CCMoveKind −1 自動 = 1・道具のラン〔-XGearNoSavedSettings / -XGearSettingsFile=〕は 0）。試合の間は替えない。刻む機体は全部同じ型（N-14）= 機体が毎フレーム運動の欄 MoveKind へ写す（運動は cvar を読まない = N-3）。型 1 の組 = コードの表をロールで引く（CCProtoFillTable）。クライアントは 255 の間は自機の予測を始めない（予測の門）。全員に同じ値 = 敵に隠す物ではない"
   },
   {
@@ -918,13 +918,13 @@
   },
   {
    "name": "走行の型（GameState::MoveKind = tune9 段 1）",
-   "pattern": "\\bG\\w*->MoveKind\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "pattern": "(\\bG\\w*|\\))\\s*->\\s*MoveKind\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*\\bG\\w*\\s*->\\s*MoveKind",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
     "XGearCCGameState\\.h"
    ],
-   "note": "GameState の欄を指す名前（GS・GSm…）だけを数える = 運動の写しの欄 Move->MoveKind（機体が毎フレーム GameState から写す・同じ名前）は別物"
+   "note": "GameState の欄を指す名前（GS・GSm…）と関数の返り（AXGearCCGameState::Get(W)->）を数える。運動の写し Move->MoveKind は別物（直前が Move = 数えない）= 監査 tune9 s1 L4"
   },
   {
    "name": "同じ種の番号（DetSerial・DetDecoySerial = サーバーだけ・複製しない = C-381）",

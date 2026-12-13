@@ -1100,7 +1100,9 @@ def main():
         #   silent skip そのもので、実害が出た: v161 で `xgear.KingBossNow` を渡したのに
         #   一度も適用されず、王の刻を前倒しできずに 1 ラン 8 分を無駄にした。
         #   → ここでも繋ぐ。繋げない状況になったら**黙らず止める**。
-        _ex = ([
+        # 🔴 tune9 段 1（網の監査 tune9 s1 の問い 2 (c)）: 設定のファイルを付けた遊ぶ起動は -XGearSettingsFile= を持つ = 走行の型の自動の見分けが「道具のラン = 型 0」になる
+        #   → 遊ぶ起動では型 1（既定）を口で明示する（--exec-extra の xgear.CCMoveKind が後に来れば、そちらが勝つ）
+        _ex = (["xgear.CCMoveKind 1"] if a.settings_file else []) + ([
             "xgear.Shell 0"] if a.nomenu else []) + ([a.exec_extra] if a.exec_extra else [])
         if _ex:
             launch.append("-ExecCmds=" + ", ".join(_ex))

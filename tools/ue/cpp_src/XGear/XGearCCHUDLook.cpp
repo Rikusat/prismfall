@@ -3283,7 +3283,7 @@ int32 AXGearCCHUD::DrawH3Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 // 🔴 tune9 段 1（Ric 2026-12-13 08:05）: 新しい走行（型 1）の仮のブーストの計器（飛行・突進の間だけ）。置き場の案 2 つ = Ric が画で決める
 static int32 GXGearCCBoostGaugePos = 2, GXGearCCBoostGaugeShow = 0;
 static FAutoConsoleVariableRef CVarXGearCCBoostGaugePos(TEXT("xgear.CCBoostGaugePos"), GXGearCCBoostGaugePos, TEXT("CC tune9 仮のブーストの計器（型 1 の飛行・突進の間だけ）の置き場: 1 = 照準の右の弧 / 2 = スキルの列の上の棒（既定）/ 0 = 出さない"));
-static FAutoConsoleVariableRef CVarXGearCCBoostGaugeShow(TEXT("xgear.CCBoostGaugeShow"), GXGearCCBoostGaugeShow, TEXT("CC tune9 仮のブーストの計器: 1 = 型 1 なら地上でも出す（置き場の画を撮る時だけ・既定 0）"));
+static FAutoConsoleVariableRef CVarXGearCCBoostGaugeShow(TEXT("xgear.CCBoostGaugeShow"), GXGearCCBoostGaugeShow, TEXT("CC tune9 仮のブーストの計器: 1 = 型 1 なら地上でも出す（置き場の画を撮る時だけ・既定 0）"), ECVF_Cheat);   // 🔴 監査 s1 L6
 
 void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {

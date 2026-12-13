@@ -194,6 +194,7 @@ UXGearCCMovement::UXGearCCMovement()
 void UXGearCCMovement::StopNow()
 {
 	Velocity = FVector::ZeroVector;
+	ProtoBounceN = 0; ProtoReturnN = 0; bProtoPrevLock = false;   // 🔴 tune9 段 1（監査 s1 L9）: 置き直し = 型 1 の窓と前の Shift も 0 へ（型 0 では元から 0）
 	++PlaceSerial;             // 🔴 段 2: 置き直しの番号（クライアントは控えを捨てて正解へ跳ぶ）
 	SimAccum = 0.f;            // 🔴 置き直し = 余りと補間を捨てる（前の位置から滑って見えない）
 	bSimPrevValid = false;

@@ -29,7 +29,7 @@ static FAutoConsoleVariableRef CVarXGearCCFxFieldTest(TEXT("xgear.CCFxFieldTest"
 // 🔴 tune9 段 1（Ric 2026-12-13 09:35・docs/78 §5z-35「コアクリスタル内での煌めき演出の削除」）: 場の息づかい（Fd_Mote = 漂う琥珀の粒）をコアの近くで出さない
 static int32 GXGearCCCoreMote = 0, GXGearCCMoteLog = 0;
 static FAutoConsoleVariableRef CVarXGearCCCoreMote(TEXT("xgear.CCCoreMote"), GXGearCCCoreMote, TEXT("CC tune9（docs/78 §5z-35）: コアの近くの漂う琥珀の粒（場の息づかい Fd_Mote）。0 = 出さない（既定 = Ric 2026-12-13）/ 1 = 前 = 出す。副拠点の近くの粒は前のまま"));
-static FAutoConsoleVariableRef CVarXGearCCMoteLog(TEXT("xgear.CCMoteLog"), GXGearCCMoteLog, TEXT("CC tune9 計器: 1 = 1 秒ごとに [CC-MOTE]（動いている漂う粒の部品の数・粒の数の上限 = 部品 × 14・カメラからコアまで）"));
+static FAutoConsoleVariableRef CVarXGearCCMoteLog(TEXT("xgear.CCMoteLog"), GXGearCCMoteLog, TEXT("CC tune9 計器: 1 = 1 秒ごとに [CC-MOTE]（動いている漂う粒の部品の数・粒の数の上限 = 部品 × 14・カメラからコアまで）"), ECVF_Cheat);   // 診断だけ
 
 namespace
 {
