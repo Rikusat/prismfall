@@ -1,0 +1,11 @@
+# tune9 段 2（docs/78 §5z-36 の 3 (a)）: 他機の姿の押し戻し（xgear.CCProxyDepen）の重さ = クライアントの台本で 10 秒ごとに 切 / 入 を替える（A-B-A）。[CC-MOTE]（xgear.CCMoteLog 1）の 1 秒ごとのフレームの時間で比べる
+20 xgear.CCProxyDepen 1
+30 xgear.CCProxyDepen 0
+40 xgear.CCProxyDepen 1
+50 xgear.CCProxyDepen 0
+60 xgear.CCProxyDepen 1
+70 xgear.CCProxyDepen 0
+80 xgear.CCProxyDepen 1
+90 xgear.CCProxyDepen 0
+100 xgear.CCProxyDepen 1
+110 xgear.CCProxyDepen 0

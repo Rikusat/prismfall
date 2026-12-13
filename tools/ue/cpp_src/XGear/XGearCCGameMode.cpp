@@ -4863,9 +4863,10 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 			//    内部の段差（遮蔽の上・結晶の輪の根元）に着地しても内部の床へ戻り切った（保留が残っていない）こと
 			const bool bClean = (P->FallBad == HatchBad0) && (P->FallPend == 0);
 			const int32 Rets = P->FallReturns - HatchRet0;
-			const bool bLanded = (Drops >= 1 && HatchFirstHatch == T.Hatch && bClean && Moved >= 1.f && (Rets >= 1 || P->LastFallVerdict.StartsWith(TEXT("✅"))));
+			const bool bMovedOk = Moved >= 1.f || (P->Move->MoveKind == 1 && P->SpeedMps() >= 1.f);   // 🔴 tune9 段 2（docs/78 §5z-36 の 4）: 型 1 = 跳ね返りで向きが変わる = 速さ 1 m/s 以上も動けている（挟まりと分ける）。型 0 は前の式
+			const bool bLanded = (Drops >= 1 && HatchFirstHatch == T.Hatch && bClean && bMovedOk && (Rets >= 1 || P->LastFallVerdict.StartsWith(TEXT("✅"))));
 			// 外向き・ブーストの斜めは縁へ戻って走れるのも可（引っ掛からなければ）= ブーストは Ric 2026-11-18 の受け入れ（口の角を越えて向こうの縁で止まる）
-			const bool bLipOk = ((T.Code == TEXT("out") || T.Code == TEXT("boost")) && Drops == 0 && Lips >= 1 && bClean && Moved >= 1.f);
+			const bool bLipOk = ((T.Code == TEXT("out") || T.Code == TEXT("boost")) && Drops == 0 && Lips >= 1 && bClean && bMovedOk);
 			Res = !bSpeed ? 2 : ((bLanded || bLipOk) ? 1 : 0);
 			Got = FString::Printf(TEXT("縁を越えたときの速さ %.1f m/s（帯 %.1f〜%.0f・最高 %.1f）・落ち始め %d・着地 %d・縁へ戻った %d・落とし口 %s（狙い %s）・着地の後 %.1fm 動いた・走った間の壁 %d 回・%s"),
 			                      HatchVLip, T.LipMin, T.LipMax, HatchVMax, Falls, Drops, Lips, P->FallHatchIdx >= 0 ? *XGearCCExt::HatchName(P->FallHatchIdx) : TEXT("外"),

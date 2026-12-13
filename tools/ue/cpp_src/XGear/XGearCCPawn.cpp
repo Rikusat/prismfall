@@ -1493,7 +1493,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		{
 			const float Moved = FVector2D::Distance(MapXY(), FallPostXY);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の 1 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
-			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, Moved >= 1.0f ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）"));
+			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, (Moved >= 1.0f || (Move->MoveKind == 1 && SpeedMps() >= 1.f)) ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）"));   // 🔴 tune9 段 2: 型 1 = 速さ 1 m/s 以上も（跳ね返りで向きが変わる）
 		}
 	}
 	// 🔴 C-4H 段 6: 保留（内部の段差に着地）= 内部の床（± 0.3m・遮蔽でない・機体が内部の半径の内）へ戻ったか / 6 秒で戻らない = 🔴（閉じ込め）

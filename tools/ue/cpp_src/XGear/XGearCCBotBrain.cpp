@@ -70,7 +70,7 @@ namespace
 			M.K1BounceSeen = Me.Bounces;
 			if (!bFirst)
 			{
-				M.K1GuideT = 0.9f; M.K1GuideN2 = Me.BounceN.GetSafeNormal(); ++M.K1GuideN;
+				M.K1GuideT = 1.5f; M.K1GuideN2 = Me.BounceN.GetSafeNormal(); ++M.K1GuideN;   // 🔴 段 2 の 2 回目: 0.9 → 1.5 秒（5 m 離れたら終わる = 下）
 				const bool bSame = (M.Clock - M.K1LastBounceClk) <= 6.f && FVector2D::Distance(Me.Pos, M.K1LastBounceXY) <= 5.f;
 				M.K1JamRun = bSame ? M.K1JamRun + 1 : 1;
 				M.K1LastBounceClk = M.Clock; M.K1LastBounceXY = Me.Pos;
@@ -79,6 +79,7 @@ namespace
 		}
 		if (M.K1GuideT <= 0.f || M.ReverseT > 0.f) { return; }
 		M.K1GuideT -= Dt;
+		if (FVector2D::Distance(Me.Pos, M.K1LastBounceXY) > 5.f) { M.K1GuideT = 0.f; return; }   // 跳ね返った所から 5 m 離れた = 終わり
 		FVector2D Dir = To - Me.Pos;
 		if (Dir.SizeSquared() < 0.01f || M.K1GuideN2.IsNearlyZero()) { return; }
 		Dir.Normalize();
@@ -87,7 +88,9 @@ namespace
 		if (Dir.SizeSquared() < 0.04f) { Dir = FVector2D(-M.K1GuideN2.Y, M.K1GuideN2.X); }   // まっすぐ壁へ = 面に沿う向き
 		float ErrG = 0.f;
 		DriveTo(Me, Me.Pos + Dir.GetSafeNormal() * 8.f, Out, ErrG);
-		Out.Throttle = FMath::Min(Out.Throttle, 0.7f);
+		// 🔴 段 2 の 2 回目: 速さ 3.5 m/s 以下（面へ 4 m/s 未満 = 跳ね返らず前の「滑る」応答 = 型 0 の擦りと同じ）。速い間はスロットル 0（牛歩へ落ちる）・7 m/s 超はブレーキ
+		Out.Throttle = (Me.SpeedMps > 3.5f) ? 0.f : FMath::Min(Out.Throttle, 0.5f);
+		Out.bBrake = Me.SpeedMps > 7.f;
 		Out.bBoost = false;
 	}
 

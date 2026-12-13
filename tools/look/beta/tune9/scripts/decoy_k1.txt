@@ -1,0 +1,11 @@
+# tune9 段 2（docs/78 §5z-36 の 3 (c)・R1）: 巡回する分身の速さ = 本体（ジャマー・型 1）が手を離している間（牛歩）に分身が何 m/s で走るか。口 xgear.CCDecoyIntent 0（前）/ 1（後）を同じランで
+#   [CC-DECOY-SPD]（xgear.CCDecoyLog 1）= 0.5 秒ごとに本体と分身の速さ。窓 = 前 3〜7 秒 / 後 11〜15 秒 / 後で本体が Space 19〜23 秒
+0.4 xgear.CCProtoKeys
+0.9 xgear.CCVfxDo me:0:-150:90
+1.5 xgear.CCDecoyIntent 0
+2.0 xgear.CCVfxDo skill:q:4
+9.0 xgear.CCDecoyIntent 1
+10.0 xgear.CCVfxDo skill:q:4
+17.0 xgear.CCProtoKeys space
+18.0 xgear.CCVfxDo skill:q:4
+25.0 xgear.CCProtoKeys
