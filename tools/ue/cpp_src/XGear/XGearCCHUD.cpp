@@ -257,6 +257,10 @@ void AXGearCCHUD::DrawHUD()
 	// 🔴 Ric 2026-11-24: ロール選択の間は機体の HP がまだ 0（役が決まる前）= それでも一覧を開く（導線の画面をガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけにする）
 	const bool bFlowGlass = XGearCCFlow::IsMenu();   // 2026-11-24: タイトル・試合の用意・設定も
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
+	if (XGearCCCfg::Hud4Live() && Me->MaxHP > 0.f && XGearCCCfg::HudLook() != 0)   // 🔴 HUD4 段 C: リスポーン待ちの下地 = 残す HUD（撃破の札 = DrawMatchExtras・上の得点・味方の列・ストア）より先に上の層へ
+	{
+		if (const AXGearCCGameState* GSr = AXGearCCGameState::Get(GetWorld())) { DrawH4Respawn(Me, GSr); }
+	}
 	bLookHitAtTarget = false;
 	{ const uint64 SndC0 = FPlatformTime::Cycles64(); TickSounds(Me); XGearCCSound::NoteFrameCost(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - SndC0)); }   // 🔴 段 6: 仮の音（docs/89 §9）/ 🔴 tune5: 音の処理の重さ（手元のゲームスレッド = [CC-SOUND-COST]）
 	DrawMatchExtras(Me);   // 🔴 段 6 ③
