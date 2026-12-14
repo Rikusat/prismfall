@@ -1315,7 +1315,7 @@ CC が bot の模擬試合の束（描かないサーバー）を回している
 | BP133 | 同: 状態の見え（口）| `xgear.CCStoreBal 900`（買える）・`CCStoreBought 5`（1 と 3 を買った後）・`CCStoreRsv 21`・`CCStoreFund 3`・`CCStoreOpen 1`・`CCStoreHold 0.6` + `CCStoreHoldKind 3`（白い輪）・`CCStoreRsvNow 2` + `CCStoreFlySlow 10`（予約の動きを遅く）・`xgear.CCHudMock 2`（R の画面の見本の場面）|
 | BP134 | 同: 🔴 Ric が決める = HUD4 のチームの色 | `xgear.CCHud4TeamTone 0`（既定 = チームの青の候補 = 世界と同じ）↔ `1`（部品の青 78, 184, 232・赤 232, 85, 114）。並べた画 = `tools/look/beta/hud4/img/B/B5_teamtone_for_Ric.jpg` |
 | BP135 | 🔴 HUD4 段 C リスポーン待ち（Ric 2026-12-14・docs/94 §2.17・報告 `tools/look/beta/hud4/REPORT_hud4.md` §3）: 試合で倒される（bot の試合）| 画面がぼけて暗くなり「倒されました」（倒した敵のチームの色）・台に倒した敵のロゴ・左にロール名・右に名前・残り秒の数と自チームの色の弧・「リスポーンします」がゆっくり点滅・ストアの案内。上の得点・味方の列・撃破の札・ストアはぼけずに読める |
-| BP136 | 同: 待ちの間に R | ストアの画面が開く（買う・予約の見えはストアと同じ）。閉じると待ちの画面へ戻る |
+| BP136 | 同: 待ちの間に R | ストアの画面が開く（買う・予約の見えはストアと同じ）。開いている間は「倒されました」・倒した敵・下段が消え、輪と残り秒は見える・帯の注記は「リスポーンまで買い物と予約ができる」。閉じると待ちの画面へ戻る |
 | BP137 | 同: 見本の場面（口）| `xgear.CCHudMock 3`（赤のジャマー REON に倒された）・`4`（相手なし = 白い見出し・空の台）・`xgear.CCTeamColor 2`（自チーム赤 = 見出しは青・弧は赤）・`xgear.CCResp4MockRun 1`（10 → 0 を回す）・`xgear.CCResp4Slow 10`（動きを遅く）|
 | BP138 | 同: 口で詰める | 点滅 `xgear.CCResp4BlinkSec 1.6`・`CCResp4BlinkMin 0.35` / 板の濃さ `xgear.CCResp4Plate 1`（0〜1）/ ぼかし `xgear.CCResp4Blur 11`（0 = ぼかさない）/ 段 A の輪へ戻す `xgear.CCResp4 0` |
 
