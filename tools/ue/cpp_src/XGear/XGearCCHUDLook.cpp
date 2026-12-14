@@ -3823,7 +3823,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	// ② コアの印 3 つ（HUD3 と同じ所・大きさ = HUD3 の印の見えの大きさ）。制圧の進み = 周りの弧・争奪 = 琥珀色の脈（HUD3 のまま）
 	{
-		const float Yc = 78.f * U;
+		const float Yc = (XGearCCCfg::Hud4MarkV() != 0 ? 86.f : 78.f) * U;   // 🔴 HUD4b 段 F 直し 3: 細い印は 8 U 下（真ん中の印の上の先が得点板の V の先に接していた）
 		auto Mark = [&](float Xc, float Sz, int8 OwnS, int8 Cap, float Pg, bool bContest)
 		{
 			const bool bB = OwnS >= 0 && XGearCCCfg::TeamIsBlue(OwnS, Mine);
@@ -3846,11 +3846,12 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					LLine(nullptr, Xc, Yc + Rd, Xc - Rd, Yc, Dc, Th); LLine(nullptr, Xc - Rd, Yc, Xc, Yc - Rd, Dc, Th);
 				};
 				Fill(R, FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.14f), 7.5f * Kh);    // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2）
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.32f), 3.8f * Kh);
-				const FLinearColor Ll = Lift(Lc, 0.12f), Lw2 = Lift(Lc, 0.55f);   // 直し 2: 線 = 白へ 12 %（前 30 % = 淡い）・中心 = 白へ 55 %（見本の明るい中心）
-				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 1.f), 1.8f * Kh);      // 細い線
-				Fill(R * 0.40f, FLinearColor(Lw2.R, Lw2.G, Lw2.B, 0.95f));    // 中心の小さな塗り
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.18f), 8.f * Kh);     // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2・3）
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.40f), 4.2f * Kh);
+				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, 0.60f);   // 直し 3: 線 = 色を濃く（白へ 8 %）・中心 = 白へ 60 %（見本の明るい中心）
+				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 1.f), 2.2f * Kh);      // 色の線
+				Dia(R, FLinearColor(0.96f, 0.98f, 1.f, 0.90f), 0.9f * Kh);   // 白い芯（直し 3 = 見本の締まった線）
+				Fill(R * 0.40f, FLinearColor(Lw2.R, Lw2.G, Lw2.B, 1.f));      // 中心の小さな塗り
 				Rr = R * 1.25f;
 			}
 			else
@@ -4152,7 +4153,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Img(FName(ItemId[k]), Icx, Icy, Is * (1.f + 0.06f * A), 0.6f * A, false, 1.6f);
 		}
 		FBigNum Bn;
-		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U * Ks, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : FLinearColor(0.42f, 0.46f, 0.54f, 1.f), 17.f * U * Ks, 1, Ks);   // 🔴 批評役 B 2 回目: 買えない・買った後 = 暗い灰
+		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U * Ks, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f, 1.f), 17.f * U * Ks, 1, Ks);   // 🔴 HUD4b 段 F 直し 3: 買えない灰を明るく（明るい空の上で読めない）   // 🔴 批評役 B 2 回目: 買えない・買った後 = 暗い灰
 		// 長押しの輪（線の箱の 68 % / 60 % の所・絵 108 × 108 の 2 倍 = 半径 22・太さ 5）: 左 / 数字キー = 自チームの色・右 = 白。満ちは材で 12 時から時計回り
 		if (HoldK > 0.001f && HoldAt == k && HoldKind >= 1 && HoldKind <= 3)
 		{
