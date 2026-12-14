@@ -19,12 +19,13 @@ h = rep(h, "\tvoid MeetMockFill(class AXGearCCPawn* Me, float NowR);\n",
         "\t// 🔴 HUD4b 段 G（Ric 2026-12-15・docs/94 §2.19）: 動く HUD（本体 = XGearCCHUDLook.cpp の末尾・状態はそのファイルの中）\n"
         "\tvoid H4BandPush(int32 Kind, const FString& A, const FString& B, bool bOwn);   // 出来事の帯を待ちに足す（同じ種類は古い方を入れ替える・待ちは 2 つまで）\n"
         "\tvoid DrawH4Band(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 出来事の帯（上の真ん中・上の層）\n"
-        "\tbool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている\n")
+        "\tbool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている\n"
+        "\tvoid H4CenterBand(const FString& A, const FString& B, bool bOwn, float Hold);   // 真ん中の帯（出撃 = 段 G2・同じ作り・いちばん上の層）\n")
 save(H, h)
 
 L = "XGearCCHUDLook.cpp"
 s = load(L)
-s = s.rstrip("\n") + "\n" + r'''
+G_BLOCK = r'''
 // ════ 🔴 HUD4b 段 G（Ric 2026-12-15・docs/94 §2.19・見本 hud4_motion_*_20261215.mp4）: 動く HUD ════
 static int32 GXGearCCH4Motion = 1;
 static FAutoConsoleVariableRef CVarXGearCCH4Motion(TEXT("xgear.CCH4Motion"), GXGearCCH4Motion, TEXT("CC HUD4b 段 G: 動く HUD（出来事の帯・リスポーンの秒読み v4・勝利・ダメージの合計・知らせの行・妨害・危険の縁）。1 = 既定 / 0 = 全部切る（前の HUD4）"));
@@ -43,6 +44,9 @@ namespace
 	int32 GBandMockLast = 0;
 	int32 GBandN[4] = { 0, 0, 0, 0 };   // 記録: 足した・入れ替えた・古くて捨てた・出した
 	float GBandLogT = -99.f;
+	FH4BandItem GBandC;                // 真ん中の帯（出撃）
+	bool bGBandC = false;
+	float GBandCHold = 1.2f;
 	float H4Slow() { return FMath::Max(0.05f, GXGearCCH4MotionSlow); }
 	float H4EaseO(float X) { X = FMath::Clamp(X, 0.f, 1.f); return 1.f - (1.f - X) * (1.f - X); }
 	float H4EaseI(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X; }
@@ -73,6 +77,15 @@ void AXGearCCHUD::H4BandPush(int32 Kind, const FString& A, const FString& B, boo
 	++GBandN[0];
 	while (GBandQ.Num() > 2) { UE_LOG(LogTemp, Warning, TEXT("[CC-H4BAND] 待ちが 2 を越えた = いちばん古い %s を捨てた"), *GBandQ[0].A); GBandQ.RemoveAt(0); ++GBandN[2]; }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-H4BAND] 足した: 種類 %d「%s%s」（%s）・待ち %d"), Kind, *A, *B, bOwn ? TEXT("自チームの色") : TEXT("白"), GBandQ.Num());
+}
+
+void AXGearCCHUD::H4CenterBand(const FString& A, const FString& B, bool bOwn, float Hold)
+{
+	if (GXGearCCH4Motion == 0) { return; }
+	GBandC.A = A; GBandC.B = B; GBandC.bOwn = bOwn; GBandC.T0 = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+	GBandCHold = Hold;
+	bGBandC = true;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-H4BAND] 真ん中の帯: 「%s%s」（保つ %.2f 秒・遅く %.1f）"), *A, *B, Hold, H4Slow());
 }
 
 bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine)
@@ -176,12 +189,23 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		++GBandN[3];
 		UE_LOG(LogTemp, Warning, TEXT("[CC-H4BAND] 出した: 種類 %d「%s%s」・待ちから %.2f 秒・残りの待ち %d・遅く %.1f"), GBandCur.Kind, *GBandCur.A, *GBandCur.B, Now - GBandCur.Pushed, GBandQ.Num(), H4Slow());
 	}
-	if (bGBandCur)
+	if (bGBandCur && bBlock)   // 出ている間に倒れた・R の画面を開いた = 描かない（時間は進む = 開けた時にまだ保つ間なら続きから）
+	{
+		if ((Now - GBandCur.T0) / H4Slow() > 0.62f + FMath::Clamp(GXGearCCH4BandHold, 0.5f, 10.f) + 0.30f) { bGBandCur = false; }
+	}
+	else if (bGBandCur)
 	{
 		FTopLayer Tl(&HudListTop);
 		const FLinearColor Co = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
 		const FLinearColor Ca = GBandCur.bOwn ? Lift(Co, 0.15f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f);
 		if (!H4BandDraw(298.f * K, GBandCur.A, GBandCur.B, Ca, (Now - GBandCur.T0) / H4Slow(), FMath::Clamp(GXGearCCH4BandHold, 0.5f, 10.f), 338.f)) { bGBandCur = false; }
+	}
+	if (bGBandC)   // 真ん中の帯（出撃）= いちばん上の層（リスポーン待ちの画面の上）
+	{
+		FTopLayer Tc(&HudListStore);
+		const FLinearColor Co = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
+		const FLinearColor Ca = GBandC.bOwn ? Lift(Co, 0.15f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f);
+		if (!H4BandDraw(540.f * K, GBandC.A, GBandC.B, Ca, (Now - GBandC.T0) / H4Slow(), GBandCHold, 338.f)) { bGBandC = false; }
 	}
 	if (Now - GBandLogT >= 10.f)
 	{
@@ -189,7 +213,12 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-H4BAND] 記録: 足した %d・入れ替えた %d・捨てた %d・出した %d ｜ 今 %s・待ち %d"), GBandN[0], GBandN[1], GBandN[2], GBandN[3], bGBandCur ? *GBandCur.A : TEXT("無し"), GBandQ.Num());
 	}
 }
+
 '''
+# 🔴 置き場 = リスポーン待ちの画面（DrawH4Respawn）の前 = 段 G2 の秒読み v4 が口と道具を使える
+RESP = "void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)\n{\n"
+assert s.count(RESP) == 1
+s = s.replace(RESP, G_BLOCK.lstrip("\n") + RESP)
 # 呼ぶ所 = 上の得点の後（上の層へ描く）
 s = rep(s, "\tif (XGearCCCfg::Hud4Live()) { DrawH4Top(Me, G); }   // 🔴 HUD4: 得点の紋・コアの印・制圧の棒・右上のストア\n",
         "\tif (XGearCCCfg::Hud4Live()) { DrawH4Top(Me, G); DrawH4Band(Me, G); }   // 🔴 HUD4: 得点の紋・コアの印・制圧の棒・右上のストア / 🔴 HUD4b 段 G1: 出来事の帯\n")

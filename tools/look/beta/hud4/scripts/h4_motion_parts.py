@@ -131,7 +131,31 @@ def main():
         st = np.exp(-(np.abs(x) / 0.05 + np.abs(y) / 0.22)) + np.exp(-(np.abs(x) / 0.20 + np.abs(y) / 0.05))
         return np.clip(streak + 0.9 * st, 0, 1)
     gen_soft("glint_star", 275, 61, star)
-    print("作った:", " ".join("%s %d×%d" % (k, v[0], v[1]) for k, v in made.items()), "+ gen light_band・glint_star")
+    # 危険の縁の六角（段 G4・見本 hud4_motion_small_v1 の 9.4〜11.8 秒）= 1920 × 1080 の縁だけの六角の線（内へ 90 画素で消える・真ん中は透明）
+    edge_hex()
+    print("作った:", " ".join("%s %d×%d" % (k, v[0], v[1]) for k, v in made.items()), "+ gen light_band・glint_star・danger_hex")
+
+
+def edge_hex(W=1920, H=1080, R=14.0, band=96.0):
+    """縁の六角の線（横向きの六角の格子・線の幅 1.6 画素・縁から band 画素で不透明度 0 へ）"""
+    S = 2
+    im = Image.new("L", (W * S, H * S), 0)
+    d = ImageDraw.Draw(im)
+    dx, dy = 1.5 * R, np.sqrt(3.0) * R
+    cols, rows = int(W / dx) + 2, int(H / dy) + 2
+    for ci in range(-1, cols):
+        for ri in range(-1, rows):
+            cx = ci * dx
+            cy = ri * dy + (dy * 0.5 if ci % 2 else 0.0)
+            if band < cx < W - band and band < cy < H - band:
+                continue
+            pts = [((cx + R * np.cos(np.pi / 3 * k)) * S, (cy + R * np.sin(np.pi / 3 * k)) * S) for k in range(7)]
+            d.line(pts, fill=255, width=int(1.6 * S))
+    a = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255.0
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dist = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
+    fade = np.clip(1.0 - dist / band, 0.0, 1.0) ** 1.6
+    save_rgba(Image.fromarray((a * fade * 255).clip(0, 255).astype(np.uint8), "L"), os.path.join(OUT, "gen", "XGEAR_HUD4_danger_hex.png"))
 
 
 def compare(src_dir, out_path):
