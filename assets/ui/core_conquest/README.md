@@ -17,3 +17,8 @@
 - UE に入れる形へ整える = `py -3 -X utf8 tools/ui/xgear_ui_prep.py`（ready が content の前に回す）→ `_game/`（生成物・手で直さない）→ UE の content 25 が取り込む（表に無い部品の写しと取り込みは消す）。
 - 透過 PNG。透過にできないときは真っ黒の単色の背景（CC が抜く）。字と数字は絵に入れない。
 - 🔴 試合中の HUD の部品（Ric 2026-12-10・`XGEAR_HUD_match_parts_v2.zip`）: 置き場 = `hud_match/`（照準 `XGEAR_HUD_crosshair_{blue|red}_{役}.png` 10・印 `XGEAR_HUD_enemymark_{blue|red}_{役}.png` 10・体力の棒 `XGEAR_HUD_enemymark_hpbar_{blue|red}.png` 2・名前はそのまま）と `hud_match/_ref/`（置き方の見本 2 枚 = ゲームには入れない）。整える = 同じ `xgear_ui_prep.py`（群 hud_match・縮めない・照準は狙いの中心を板の真ん中へ）。印の部品は名前が enemymark だが、自分のパネルとキルログにも使う。口と確かめ = `tools/look/beta/tune5/REPORT_tune5_hud.md`。
+- 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.18・docs/100 §8.9・§9.6〜9.7）= zip 6 つの中身をそのまま写した（受け入れ = `tools/look/beta/hud4/accept_parts.md`・道具 `tools/look/beta/hud4/scripts/h4_accept.py`）:
+  - `hud4/` = XGEAR_HUD4_parts_v2（線 parts/・板の形 masks/・上の縁の照り glints/・自チーム赤の版 parts_red/・見本 ref/・manifest）。すりガラスの口と既定 = README.txt。
+  - `hud4_items/` = ストアの品の絵 v5（512 と 128・64・v1〜v4 は使わない）/ `hud4_logo/` = ロールのロゴ v1（logo/ 白・logo_team/ チームの色・chip/ 撃破の札と名札・framed/ は見本）
+  - `hud4_store/` = 説明の欄の焼き込みの字 + ガワの部品 shell/ / `hud4_respawn/` = リスポーン待ちの画面（暗い板 plate/・layout.json）/ `hud4_meeting/` = 作戦会議の画面（ステッカー・字・layout.json）
+  - 焼き込みの字（store・respawn・meeting の text/）は 2 倍で作った = 置く大きさは半分（layout.json は 1920 × 1080 の 1 倍の座標）。framed/ と ref/ はゲームに入れない。

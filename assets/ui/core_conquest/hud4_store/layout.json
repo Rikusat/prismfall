@@ -1,0 +1,16 @@
+{
+ "scale": 2,
+ "panel_1x": [
+  403,
+  282
+ ],
+ "pad_1x": 20,
+ "ue_draws": {
+  "price": [
+   385,
+   18,
+   "right-top, NUMB 22"
+  ],
+  "reserved_order": "reserved_stamp の線の下・#1 など"
+ }
+}
