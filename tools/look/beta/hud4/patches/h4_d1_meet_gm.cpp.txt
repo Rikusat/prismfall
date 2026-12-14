@@ -1,0 +1,223 @@
+// ════ 🔴 HUD4 段 D（Ric 2026-12-14・docs/94 §2.18）: 作戦会議 = 前のロール選択の段（EStage::RoleSelect）を置き換える（口 xgear.CCMeet 0 = 前のロール選択）════
+//   入力（実キーの口）= 札のクリック = ロール / Space か準備完了の札 = 準備完了（もう一度で取り消し）/ 1〜8 か棚のクリック = ステッカーを選ぶ → 盤面を左クリックで置く /
+//   盤面を左の長押し = 軌道（離すと先に矢印）/ 右クリック = 指した自分の物を 1 つ消す / Z = 1 つ戻す / C = 自分の物を全部消す / Esc = 試合の用意へ戻る。
+//   時計 = 60 秒（xgear.CCMeetSec）・味方の人が全員 準備完了 = 残り 5 秒（xgear.CCMeetShortSec）・bot はいつも準備完了。0 秒 = 出撃（StartFlowMatch）。
+//   ロール = 1 チームで被らない・人が優先・bot が譲る（選んだロールを持つ bot は、自分が前に持っていたロール = 無ければ空いたロールへ）・時間切れで選んでいない = 空きを当てる。
+void AXGearCCGameMode::MeetTakeRole(int32 R, const TCHAR* Why)
+{
+	R = FMath::Clamp(R, 0, RoleCount() - 1);
+	const int32 Prev = XGearCCMeet::MyRole();
+	if (Prev == R) { return; }
+	FString Yield = TEXT("なし");
+	for (AXGearCCPawn* D : Dummies)
+	{
+		if (!D || D->bIsDecoy || D->Team != PlayerTeam || D->RoleIdx != R) { continue; }
+		int32 To = Prev;
+		if (To < 0)
+		{
+			// 空いたロール（味方の bot が持っていない・R でない）= 出撃点の役（アサルト）を先に
+			TSet<int32> Held;
+			for (AXGearCCPawn* E : Dummies) { if (E && !E->bIsDecoy && E->Team == PlayerTeam && E != D) { Held.Add(E->RoleIdx); } }
+			for (int32 c : { 0, 1, 2, 3, 4 }) { if (c != R && c < RoleCount() && !Held.Contains(c)) { To = c; break; } }
+		}
+		if (To < 0) { continue; }
+		D->RoleIdx = To;
+		D->GearKey = GearKeyForRole(To);
+		D->ApplyGear(D->GearKey);
+		D->ApplyRole(To);
+		D->ApplyTeamLook();
+		Yield = FString::Printf(TEXT("%s（%s → %s）"), *D->NameTag, Roles[R].Name, Roles[To].Name);
+	}
+	XGearCCMeet::SetMyRole(R);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] ロール = %s（%s）｜ 譲った味方の bot = %s"), Roles[R].Name, Why, *Yield);
+}
+
+void AXGearCCGameMode::MeetSyncMembers(float NowR)
+{
+	TArray<XGearCCMeet::FMember>& M = XGearCCMeet::Members();
+	M.Reset();
+	AXGearCCPawn* Me = PlayerPawn();
+	XGearCCMeet::FMember Mm; Mm.Name = Me ? Me->NameTag : FString(TEXT("YOU")); Mm.Role = XGearCCMeet::MyRole(); Mm.bHuman = true; Mm.bMe = true; Mm.bReady = XGearCCMeet::MyReady(); Mm.ReadyT = XGearCCMeet::MyReadyT();
+	M.Add(Mm);
+	for (AXGearCCPawn* D : Dummies)
+	{
+		if (!D || D->bIsDecoy || D->Team != PlayerTeam || D == Me) { continue; }
+		XGearCCMeet::FMember B; B.Name = D->NameTag; B.Role = D->RoleIdx; B.bHuman = false; B.bReady = true; B.ReadyT = -99.f;   // bot はいつも準備完了
+		M.Add(B);
+	}
+}
+
+void AXGearCCGameMode::TickMeet(float Dt, int32 Click)
+{
+	using namespace XGearCCFlow;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	auto Pressed = [&](const FKey& K) { return PC && PC->WasInputKeyJustPressed(K); };
+	const float NowR = GetWorld()->GetRealTimeSeconds();
+	AXGearCCPawn* Me = PlayerPawn();
+	if (!XGearCCMeet::Live())
+	{
+		XGearCCMeet::Begin(NowR, -1);
+		MeetRigT = 0.f; MeetRigStep = 0;
+		if (KeptRole() >= 0) { MeetTakeRole(KeptRole(), TEXT("もう一度 = 同じロール")); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 作戦会議を始めた（%.0f 秒・味方の人が全員 準備完了 = 残り xgear.CCMeetShortSec 秒・ロール %s）"), XGearCCMeet::EndAt0() - NowR,
+		       XGearCCMeet::MyRole() >= 0 ? Roles[XGearCCMeet::MyRole()].Name : TEXT("選んでいない"));
+	}
+	MeetSyncMembers(NowR);
+	if (GXGearCCMeetRig != 0) { TickMeetRig(Dt); }
+	// 札・準備完了・棚（HUD が描いた枠 = Click）
+	if (Click >= 1 && Click <= 5) { MeetTakeRole(Click - 1, TEXT("札のクリック")); }
+	if (Pressed(EKeys::SpaceBar) || Click == 47)
+	{
+		const bool bOn = !XGearCCMeet::MyReady();
+		XGearCCMeet::SetMyReady(bOn, NowR);
+		XGearCCMeet::Shorten(NowR, bOn);   // 味方の人 = 自分だけ（bot はいつも準備完了）= 自分の準備完了 = 全員
+		UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 準備完了 = %s（%s）→ 残り %.1f 秒"), bOn ? TEXT("押した") : TEXT("取り消した"), Click == 47 ? TEXT("札のクリック") : TEXT("Space"), XGearCCMeet::Remaining(NowR));
+	}
+	static const FKey SK[8] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight };
+	for (int32 k = 0; k < 8; ++k)
+	{
+		if (Pressed(SK[k]) || Click == 51 + k)
+		{
+			XGearCCMeet::SetSelSticker(XGearCCMeet::SelSticker() == k ? -1 : k);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] ステッカー %d を%s"), k + 1, XGearCCMeet::SelSticker() == k ? TEXT("選んだ") : TEXT("外した"));
+		}
+	}
+	// 盤面（マウスの位置 = 盤面の絵の正方形の 0〜1）
+	float Mx = -1.f, My = -1.f;
+	const bool bMouse = PC && PC->GetMousePosition(Mx, My);
+	const FBox2D B = XGearCCMeet::BoardRect();
+	const FVector2D Bs = B.GetSize();
+	const bool bOnBoard = bMouse && B.IsInside(FVector2D(Mx, My));
+	const FVector2f U = bMouse ? FVector2f(float((Mx - B.Min.X) / FMath::Max(1.0, Bs.X)), float((My - B.Min.Y) / FMath::Max(1.0, Bs.Y))) : FVector2f(-1.f, -1.f);
+	const FVector2f Uc(FMath::Clamp(U.X, 0.f, 1.f), FMath::Clamp(U.Y, 0.f, 1.f));
+	const bool bLDown = PC && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+	const FString MyName = Me ? Me->NameTag : FString(TEXT("YOU"));
+	if (Pressed(EKeys::LeftMouseButton) && bOnBoard && Click == 0)
+	{
+		if (XGearCCMeet::SelSticker() >= 0)
+		{
+			const int32 Kd = XGearCCMeet::SelSticker();
+			XGearCCMeet::AddSticker(0, Kd, Uc, MyName, NowR);
+			XGearCCMeet::SetSelSticker(-1);   // 置いたら選びを外す
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] ステッカー %d を置いた（%.3f, %.3f）・自分の数 %d / %d"), Kd + 1, Uc.X, Uc.Y, XGearCCMeet::CountStickers(0), XGearCCMeet::MaxStickers);
+		}
+		else
+		{
+			XGearCCMeet::AddLine(0, XGearCCMeet::MyRole(), MyName, Uc, NowR);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 線を描き始めた（%.3f, %.3f）"), Uc.X, Uc.Y);
+		}
+	}
+	else if (bLDown && XGearCCMeet::OpenLine() >= 0 && bMouse)
+	{
+		XGearCCMeet::AddPoint(XGearCCMeet::OpenLine(), Uc, NowR);
+	}
+	if (!bLDown && XGearCCMeet::OpenLine() >= 0)
+	{
+		const int32 Li = XGearCCMeet::OpenLine();
+		const int32 Np = XGearCCMeet::Lines().IsValidIndex(Li) ? XGearCCMeet::Lines()[Li].Pts.Num() : 0;
+		XGearCCMeet::CloseLine(Li);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 線を引いた（%d 点・離した所に矢印）・自分の線 %d / %d 本・点 %d"), Np, XGearCCMeet::CountLines(0), XGearCCMeet::MaxLines, XGearCCMeet::CountPts(0));
+	}
+	if (Pressed(EKeys::RightMouseButton) && bOnBoard)
+	{
+		FString What;
+		const float Ru = 30.f * XGearCCMeet::PxPerUnit() / FMath::Max(1.f, float(Bs.X));
+		const bool bOk = XGearCCMeet::EraseNear(0, Uc, Ru, What);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 右クリック = %s"), bOk ? *FString::Printf(TEXT("%s を消した"), *What) : TEXT("近くに自分の物が無い"));
+	}
+	if (Pressed(EKeys::Z)) { FString What; const bool bOk = XGearCCMeet::Undo(0, What); UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] Z = %s"), bOk ? *FString::Printf(TEXT("%s を 1 つ戻した"), *What) : TEXT("戻す物が無い")); }
+	if (Pressed(EKeys::C)) { const int32 N = XGearCCMeet::ClearMine(0); UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] C = 自分の物を全部消した（%d 個）"), N); }
+	// 自分のポインター（盤面の上にある間・押している間は指先に輪）
+	{
+		TArray<XGearCCMeet::FPtr>& Ps = XGearCCMeet::Ptrs();
+		XGearCCMeet::FPtr* Mine = nullptr;
+		for (XGearCCMeet::FPtr& P : Ps) { if (P.Owner == 0) { Mine = &P; break; } }
+		if (!Mine) { XGearCCMeet::FPtr N; N.Owner = 0; Mine = &Ps[Ps.Add(N)]; }
+		Mine->Name = MyName; Mine->Role = XGearCCMeet::MyRole(); Mine->P = Uc; Mine->bDown = bLDown && bOnBoard; Mine->bOn = bOnBoard;
+		if (PC) { PC->CurrentMouseCursor = bOnBoard ? EMouseCursor::None : EMouseCursor::Default; }   // 盤面の上 = 自分のポインター（矢印 + 名前の札）を描く
+	}
+	// 出撃 / 戻る
+	if (XGearCCMeet::Remaining(NowR) <= 0.f)
+	{
+		int32 R = XGearCCMeet::MyRole();
+		if (R < 0)
+		{
+			TSet<int32> Held;
+			for (AXGearCCPawn* D : Dummies) { if (D && !D->bIsDecoy && D->Team == PlayerTeam) { Held.Add(D->RoleIdx); } }
+			for (int32 c : { 0, 1, 2, 3, 4 }) { if (c < RoleCount() && !Held.Contains(c)) { R = c; break; } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MEET] 時間切れでロールを選んでいない = 空きを当てた（%s）"), Roles[FMath::Max(0, R)].Name);
+		}
+		if (PC) { PC->CurrentMouseCursor = EMouseCursor::Default; }
+		XGearCCMeet::End(TEXT("出撃"), NowR);
+		XGearCCSound::Play(XGearCCSound::EId::Confirm);
+		StartFlowMatch(FMath::Max(0, R));
+		return;
+	}
+	if (Pressed(EKeys::Escape))
+	{
+		if (PC) { PC->CurrentMouseCursor = EMouseCursor::Default; }
+		XGearCCMeet::End(TEXT("Esc で戻る"), NowR);
+		if (Front()) { XGearCCSound::Play(XGearCCSound::EId::UiBack, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); GoFlowStage(int32(EStage::Setup), TEXT("作戦会議の Esc（試合の用意へ戻る）")); }
+		else { LeaveFlowToTitle(TEXT("作戦会議の Esc")); }
+	}
+}
+
+// 作戦会議の実キーのリグ（xgear.CCMeetRig 1）: 実キーの口（PlayerController::InputKey）+ カーソル（SetMouseLocation）で 1 巡。
+//   札 3 → 2 キー → 盤面に置く → 線（左の長押しで動かす）→ Z で戻す → 線 → 右クリックでステッカーを消す → 5・7 を置く → C で全部 → 線 1 本とステッカー 2 つ（撮る）→ Space
+void AXGearCCGameMode::TickMeetRig(float Dt)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) { return; }
+	const FBox2D B = XGearCCMeet::BoardRect();
+	if (B.GetSize().X < 10.0) { return; }   // 盤面がまだ描かれていない
+	MeetRigT += Dt;
+	auto At = [&](float Ux, float Uy) { const int32 X = FMath::RoundToInt(B.Min.X + B.GetSize().X * Ux), Y = FMath::RoundToInt(B.Min.Y + B.GetSize().Y * Uy); PC->SetMouseLocation(X, Y); };
+	auto Card = [&](int32 N) { FVector2D C; if (XGearCCFlow::HitCenter(N, C)) { PC->SetMouseLocation(FMath::RoundToInt(C.X), FMath::RoundToInt(C.Y)); } };
+	auto Key = [&](const FKey& K, bool bDown) { PC->InputKey(FInputKeyParams(K, bDown ? IE_Pressed : IE_Released, bDown ? 1.0 : 0.0, false)); };
+	struct FS { float T; int32 Kind; FKey K; float U0, V0, U1, V1; const TCHAR* Name; };
+	// Kind 0 = キーを押す / 1 = キーを離す / 2 = カーソルを (U0, V0) へ / 3 = 押したまま (U0, V0) → (U1, V1) へ動かす（T から 1 秒）/ 4 = カーソルを札 N（U0）の中心へ / 9 = 終わり
+	static const FS Steps[] = {
+		{ 1.0f, 4, EKeys::Invalid, 3.f, 0, 0, 0, TEXT("カーソル → 札 3（サポート）") }, { 1.1f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（札 3）") }, { 1.2f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 1.6f, 0, EKeys::Two, 0, 0, 0, 0, TEXT("2（守る）") }, { 1.7f, 1, EKeys::Two, 0, 0, 0, 0, TEXT("") },
+		{ 2.0f, 2, EKeys::Invalid, 0.30f, 0.66f, 0, 0, TEXT("カーソル → 盤面 (0.30, 0.66)") }, { 2.1f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 2.2f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 2.6f, 2, EKeys::Invalid, 0.50f, 0.86f, 0, 0, TEXT("カーソル → 盤面 (0.50, 0.86)") }, { 2.7f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 1）") },
+		{ 2.75f, 3, EKeys::Invalid, 0.50f, 0.86f, 0.62f, 0.52f, TEXT("動かす → (0.62, 0.52)") }, { 3.9f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 1）") },
+		{ 4.3f, 0, EKeys::Z, 0, 0, 0, 0, TEXT("Z（線 1 を戻す）") }, { 4.4f, 1, EKeys::Z, 0, 0, 0, 0, TEXT("") },
+		{ 4.8f, 2, EKeys::Invalid, 0.46f, 0.86f, 0, 0, TEXT("カーソル → 盤面 (0.46, 0.86)") }, { 4.9f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 2）") },
+		{ 4.95f, 3, EKeys::Invalid, 0.46f, 0.86f, 0.30f, 0.50f, TEXT("動かす → (0.30, 0.50)") }, { 6.1f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 2）") },
+		{ 6.5f, 2, EKeys::Invalid, 0.30f, 0.66f, 0, 0, TEXT("カーソル → 置いたステッカー") }, { 6.6f, 0, EKeys::RightMouseButton, 0, 0, 0, 0, TEXT("右クリック（ステッカーを消す）") }, { 6.7f, 1, EKeys::RightMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 7.1f, 0, EKeys::Five, 0, 0, 0, 0, TEXT("5（敵）") }, { 7.2f, 1, EKeys::Five, 0, 0, 0, 0, TEXT("") },
+		{ 7.4f, 2, EKeys::Invalid, 0.55f, 0.30f, 0, 0, TEXT("カーソル → 盤面 (0.55, 0.30)") }, { 7.5f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 7.6f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 8.0f, 0, EKeys::C, 0, 0, 0, 0, TEXT("C（自分の物を全部消す）") }, { 8.1f, 1, EKeys::C, 0, 0, 0, 0, TEXT("") },
+		{ 8.5f, 2, EKeys::Invalid, 0.52f, 0.87f, 0, 0, TEXT("カーソル → 盤面 (0.52, 0.87)") }, { 8.6f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 3 = 残す）") },
+		{ 8.65f, 3, EKeys::Invalid, 0.52f, 0.87f, 0.70f, 0.40f, TEXT("動かす → (0.70, 0.40)") }, { 9.8f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 3）") },
+		{ 10.1f, 0, EKeys::One, 0, 0, 0, 0, TEXT("1（攻める）") }, { 10.2f, 1, EKeys::One, 0, 0, 0, 0, TEXT("") },
+		{ 10.4f, 2, EKeys::Invalid, 0.70f, 0.36f, 0, 0, TEXT("カーソル → 盤面 (0.70, 0.36)") }, { 10.5f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 10.6f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 10.9f, 0, EKeys::Six, 0, 0, 0, 0, TEXT("6（待ち伏せ）") }, { 11.0f, 1, EKeys::Six, 0, 0, 0, 0, TEXT("") },
+		{ 11.2f, 2, EKeys::Invalid, 0.34f, 0.40f, 0, 0, TEXT("カーソル → 盤面 (0.34, 0.40)") }, { 11.3f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 11.4f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 11.8f, 2, EKeys::Invalid, 0.60f, 0.62f, 0, 0, TEXT("カーソル → 盤面 (0.60, 0.62)（ポインター）") },
+		{ 16.0f, 0, EKeys::SpaceBar, 0, 0, 0, 0, TEXT("Space（準備完了）") }, { 16.1f, 1, EKeys::SpaceBar, 0, 0, 0, 0, TEXT("") },
+		{ 16.5f, 9, EKeys::Invalid, 0, 0, 0, 0, TEXT("終わり") },
+	};
+	// 動かしている間（Kind 3）= 1 秒で (U0, V0) → (U1, V1)
+	if (MeetRigMoveI >= 0)
+	{
+		const FS& S = Steps[MeetRigMoveI];
+		const float A = FMath::Clamp((MeetRigT - S.T) / 1.0f, 0.f, 1.f);
+		const float Ue = FMath::Lerp(S.U0, S.U1, A), Ve = FMath::Lerp(S.V0, S.V1, A) + 0.06f * FMath::Sin(A * UE_PI);   // 少し弧にする
+		At(Ue, Ve);
+		if (A >= 1.f) { MeetRigMoveI = -1; }
+	}
+	while (MeetRigStep < int32(UE_ARRAY_COUNT(Steps)) && MeetRigT >= Steps[MeetRigStep].T)
+	{
+		const FS& S = Steps[MeetRigStep];
+		const int32 I = MeetRigStep++;
+		if (S.Kind == 0) { Key(S.K, true); }
+		else if (S.Kind == 1) { Key(S.K, false); }
+		else if (S.Kind == 2) { At(S.U0, S.V0); }
+		else if (S.Kind == 3) { MeetRigMoveI = I; }
+		else if (S.Kind == 4) { Card(FMath::RoundToInt(S.U0)); }
+		else if (S.Kind == 9) { GXGearCCMeetRig = 0; }
+		if (S.Name[0] != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-MEET-RIG] %.2f 秒 %s"), S.T, S.Name); }
+	}
+}
