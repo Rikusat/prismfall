@@ -5,7 +5,7 @@
 #   環境変数 XGEAR_LOOKDEV_RES=1672x941 = その解像度で撮る
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 T="$1"; SEC="${2:-120}"; X="${3:-}"
-O="/c/xgear_tools/hud4/shot_$T"
+O="${H4D:-/c/xgear_tools/hud4}/shot_$T"   # 🔴 HUD4b: 置き場を替えられる
 if tasklist 2>/dev/null | grep -qi "UnrealEditor"; then echo "🔴 UnrealEditor が動いている = 起こさない"; exit 7; fi
 if [ -d "$O" ]; then echo "🔴 札 $T は在る（前の枚を上書きしない）= 別の札で"; exit 8; fi
 mkdir -p "$O"; touch "$O/.start"

@@ -6,7 +6,7 @@
 #   ジョブの表 = C:/xgear_tools/hud4/jobs.txt（tools/look/beta/tune9/scripts/t9_jobmem.py が読む）
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 N="$1"; shift
-D="/c/xgear_tools/hud4"
+D="${H4D:-/c/xgear_tools/hud4}"   # 🔴 HUD4b: 置き場を替えられる（既定 = 前のまま）
 mkdir -p "$D"
 if [ -e "$D/gj_$N.txt" ] || [ -e "$D/gj_$N.done" ]; then echo "🔴 札 $N は在る = 別の札で" > "$D/gj_${N}_dup.txt"; exit 8; fi
 py -3 -X utf8 tools/look/beta/tune8/scripts/mem_gate.py "hud4 $N" > "$D/gj_$N.txt" 2>&1 || { echo "rc=7 メモリの門で止まった $(date +%H:%M:%S)" > "$D/gj_$N.done"; exit 7; }
