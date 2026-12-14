@@ -19,10 +19,19 @@
 - [x] 段 A の作り: ビルド build_h4e（コミット 809435c9 まで）= HUD4・すりガラス 1 枚（既定 2）・直し 5 つ。比べの画 img/A/A1〜A4・陰性対照 A9。差の表と ms = REPORT §1。
 - [x] 段 A の批評役 3 回（最後 = 全体 7・陰性対照 3）・直し 6〜8 → REPORT §1.2
 - [x] 段 A のゲート（build_h4h・全部 ✅）→ REPORT §1.4・RUNBOOK BP123〜BP128
-- [ ] 段 B（設計は下）
+- [x] 段 B の作り（コミット 88f46f46〜3e1ca591・最後のビルド build_h4n = 3e1ca591）: 上の層・ストアのガワ（入力 H4StoreInput + 描き DrawH4Store）・長押しの輪の材 M_CC_UI_Radial（ウィジェットの種類 10）・説明の欄の枠 = H4 の部品（H4I_store_info_panel）・状態の口・照準と射撃と右クリックの技の止め・Esc・確認部屋のキー・HUD4 のチームの色の口 `xgear.CCHud4TeamTone`（既定 0 = 今のまま・Ric が決める）。
+  - 実キーのリグ `xgear.CCStoreRig 1` + 判定 `scripts/h4_store_check.py`（陰性対照 = `--neg 1〜13`）: 試合を直に始める起動 15 / 15（build_h4k・shot_Brig1）/ 🔴 本物の導線の中で 5 / 16 = **Esc でストアを閉じた同じ押しで「タイトルへ戻る？」も開いた**（入力の届く順）→ 直し 51b14a4e（ストアが食べた Esc を 3 フレーム覚える）→ 導線の中で 16 / 16（陽性対照 = 閉じた後の Esc で戻る？が出る ✅・build_h4l・`C:/xgear_tools/board/gate_flow_h4b_srig2`・導線 44 / 44 のまま）。
+  - 直し: 予約中の枠のぼかし σ × 1.5 → × 0.35（部品の下見 = 品の形が暗く見える・5431d8c6）/ 予約の動きと光るは見本の場面でも描く（3e1ca591）。
+  - 撮った枚（build_h4n）: 状態の一覧 `shot_Bs2`（8 秒ごと = 段 0 R の画面の見本 色 0 / 段 1 同 色 1 / 段 2 開いた状態の一覧 / 段 3 閉じた時の予約 / 段 4 段 A の見本 色 0 / 段 5 同 色 1・25 枚）・予約の動き `shot_Bfly2`（`xgear.CCStoreFlySlow 20` で 11 秒に伸ばして 1 秒ごと）。
+- [ ] 段 B の比べの画（`scripts/h4_cmpB.py`）→ 目隠しの批評役（陰性対照つき）→ 段 B のゲート一式（build_h4n の上で）→ REPORT §2 → RUNBOOK の BP
 - [ ] 段 C・段 D・段 E・REPORT・RUNBOOK の BP・一言で報告して待つ
+- メモリの見張り（`C:/xgear_tools/monitor/20261214_hud4`・PID 26076 / 15096）= 段 E まで動かしたまま → 終わったら止めて 2 つの PID が消えた事を確かめる（Ric 2026-12-14 再開の指示）。
 
-## 段 B の設計（下調べ済み・まだ書いていない）
+## 段 B の口（確認部屋で全部の見え・どれも描くだけ）
+- `xgear.CCStoreOpen 1`（R の画面）・`CCStoreSel 0〜2`・`CCStoreBal N`・`CCStoreRate N`・`CCStoreBought ビット`・`CCStoreRsv 213`・`CCStoreFund 0〜5`・`CCStoreHold 0〜1`・`CCStoreRsvNow 1〜3`（値が変わった時に予約の足し引き = 動き）・`CCStoreFlySlow N`（動きを N 倍遅く）・`CCStoreKeysPractice 0`（確認部屋のキーを練習の口へ）・`CCHudMock 2`（R の画面の見本の場面）・`CCHud4TeamTone 1`（部品の青と赤）。
+- 撮る時に状態を時刻で替える = `xgear.CCHudSeqVar 口+口+…`・`xgear.CCHudSeq 値|値:値|値`（区切り = + と | と :・空の値は落ちる = 文字の口は "0" で空の並び）。
+
+## 段 B の設計（下調べの時の記録）
 - ウィジェットに「上の層」Top（HUD の字より上）= R の画面の暗い幕（#03050A 60 %）・STORE の帯・ストア・説明の欄・予約の口を Top に描く（段 C・D の画面にも使う）。NativePaint の描きを PaintList に分けて 2 回。
 - 状態（手元だけ・購入の仕組みは無い）= HUD のメンバー（選んだ品と時刻・R の画面・指す品・長押しの満ちと種類・光る・予約の並び 3・飛ぶ品・基金の帯 20 秒と区切り 5）。
 - 入力 = HUD が毎フレーム PlayerOwner->IsInputKeyDown（1 2 3 R G Esc 左 右）。数字タップ = 白い枠（10 秒）/ 数字 0.8 秒 = 輪 → 光る / R = 開く（1 番を選ぶ）・R / Esc = 閉じる / R の画面: マウスで指す = 白い枠・左 0.8 秒 = 自チームの色の輪 → 光る・右 0.8 秒 = 白い輪 → 弧で左下の口へ（浮く 150 ms → 550 ms）+ RESERVED #n・予約中か口の品を右 0.8 秒 = 外す / G 0.8 秒 = 基金の帯 + 20 秒・G タップ = 区切り 1 つ。
