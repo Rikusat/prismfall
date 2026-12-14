@@ -3993,7 +3993,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	auto SlotX0 = [&](int32 i) { return (44.9f + 84.f * float(i)) * Kp; };
 	const float SlotY0 = 621.9f * Kp;
 	const float FlyT = Now - StFlyT0;
-	const bool bFly = Mock == 0 && StFlyItem >= 0 && FlyT >= 0.f && FlyT < 0.55f * Slow;
+	const bool bFly = StFlyItem >= 0 && FlyT >= 0.f && FlyT < 0.55f * Slow;   // 入力（右長押し・口 xgear.CCStoreRsvNow）で起きる動き = 見本の場面でも描く
 	const float Sig = XGearCCCfg::Hud4BlurPx() * GH4Scale;
 	for (int32 k = 0; k < 3; ++k)
 	{
@@ -4026,7 +4026,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 		if (k == Sel) { LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white")); }
 		const float Ft = Now - StFlashT;
-		if (Mock == 0 && StFlashAt == k && Ft >= 0.f && Ft < 0.35f)
+		if (StFlashAt == k && Ft >= 0.f && Ft < 0.35f)
 		{
 			// 光る（仮）= 白い枠をもう 1 枚・絵を明るく少し大きく（出は速く・消えは 0.35 秒の ease-in）
 			const float A = FMath::Square(1.f - Ft / 0.35f);
