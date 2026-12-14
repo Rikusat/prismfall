@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# HUD4: UE の 1 ジョブを裏で回す包み（1 本 = 1 ジョブ・鎖にしない）。メモリの門 → ジョブの表（見張りの最小の空きを出す元）→ 命令 → 終わりの印
+#   使い方: (bash tools/look/beta/hud4/scripts/h4_gj.sh <札> <命令…> > /dev/null 2>&1 &) の後、同じターンの前景で
+#           py -3 -X utf8 tools/look/beta/wait_job.py C:/xgear_tools/hud4/gj_<札>.done C:/xgear_tools/hud4/gj_<札>.txt 560 を繰り返す
+#   出力 = C:/xgear_tools/hud4/gj_<札>.txt（命令の出力）・gj_<札>.done（rc）。🔴 札が在れば起こさない（前の結果を上書きしない）
+#   ジョブの表 = C:/xgear_tools/hud4/jobs.txt（tools/look/beta/tune9/scripts/t9_jobmem.py が読む）
+cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+N="$1"; shift
+D="/c/xgear_tools/hud4"
+mkdir -p "$D"
+if [ -e "$D/gj_$N.txt" ] || [ -e "$D/gj_$N.done" ]; then echo "🔴 札 $N は在る = 別の札で" > "$D/gj_${N}_dup.txt"; exit 8; fi
+py -3 -X utf8 tools/look/beta/tune8/scripts/mem_gate.py "hud4 $N" > "$D/gj_$N.txt" 2>&1 || { echo "rc=7 メモリの門で止まった $(date +%H:%M:%S)" > "$D/gj_$N.done"; exit 7; }
+echo "gj_$N $(date +%H:%M:%S)" >> "$D/jobs.txt"
+"$@" >> "$D/gj_$N.txt" 2>&1
+rc=$?
+echo "gj_$N end $(date +%H:%M:%S)" >> "$D/jobs.txt"
+echo "rc=$rc $(date +%H:%M:%S)" > "$D/gj_$N.done"
+exit $rc
