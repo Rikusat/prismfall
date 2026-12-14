@@ -4855,7 +4855,7 @@ void AXGearCCHUD::MeetMockFill(AXGearCCPawn* Me, float NowR)
 void AXGearCCHUD::DrawH4MeetingOverlay(AXGearCCPawn* Me)
 {
 	// 🔴 HUD4 段 D: 見本の場面 5（試合の上に会議）と出撃の後の 250 ms（消える動き）= 上の層へ描く
-	if (!Me || !Canvas || !GL || !XGearCCCfg::Hud4Live()) { return; }
+	if (!Me || !Canvas || !GL || XGearCCCfg::Hud4() == 0) { return; }   // 🔴 HUD4 で描くフレーム（Hud4Live）は試合の中だけ = 口を見る
 	const bool bMock5 = XGearCCCfg::HudMock() == 5;
 	const float Fk = bMock5 ? 0.f : XGearCCMeet::FadeOutK(GetWorld()->GetRealTimeSeconds());
 	if (!bMock5 && Fk <= 0.f) { return; }

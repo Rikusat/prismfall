@@ -1199,7 +1199,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		else { Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.92f)); Text(W * 0.5f, H * 0.45f, TEXT("CORE CONQUEST（xgear.CCHudLook 2 以上で入口の画面が出る）"), Wt, 1.2f, true); }
 		return;
 	}
-	if (St == EStage::RoleSelect && XGearCCCfg::Meet() != 0 && bGlassUI && XGearCCCfg::Hud4Live())   // 🔴 HUD4 段 D: 作戦会議（前のロール選択を置き換える）
+	if (St == EStage::RoleSelect && XGearCCCfg::Meet() != 0 && bGlassUI && XGearCCCfg::Hud4() != 0)   // 🔴 HUD4 段 D: 作戦会議（前のロール選択を置き換える）
 	{
 		HudListTop.Reset();
 		HudListStore.Reset();
