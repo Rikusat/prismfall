@@ -15,9 +15,10 @@ REF = os.path.join(ROOT, "assets", "ui", "core_conquest", "hud4_respawn", "ref")
 SH = "C:/xgear_tools/hud4"
 # 🔴 撮った後に合わせる所（枚の番号）
 CFG = {
-    "SH_STATES": "shot_Cs2", "A": 4, "B": 10, "C": 18,
+    "SH_STATES": "shot_Cs3", "A": 4, "B": 10, "C": 18, "TT1_A": 26, "TT1_B": 34,   # 段 3 = xgear.CCHud4TeamTone 1（部品の青と赤）
     "SH_MOTION": "shot_Cm1", "MOTION": [(0, 12), (7, 16), (10, 20), (15, 25)],   # （見本の mp4 のコマの時 × 10, ゲームの枚）= 8 明るい / 8 暗い / 7 に替わった所 / 7
     "SH_REAL": "shot_Cr1", "REAL": 22,
+    "SH_RIG": "shot_Crig3", "RIG": 12,   # 待ちの間に R（実キーのリグ xgear.CCStoreRig 2）
 }
 
 
@@ -58,6 +59,136 @@ def label(im, s, px=20):
     return im
 
 
+def lum99(im, box):
+    import numpy as np
+    a = np.asarray(im.convert("RGB").crop(box)).astype(float)
+    L = 0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2]
+    return float(np.percentile(L, 99))
+
+
+def trough(v):
+    # 最初の谷の位置（コマ）= 3 点の放物線で細かく
+    for i in range(1, len(v) - 1):
+        if v[i] <= v[i - 1] and v[i] <= v[i + 1]:
+            d = v[i - 1] - 2 * v[i] + v[i + 1]
+            return i + (0.5 * (v[i - 1] - v[i + 1]) / d if d else 0.0)
+    return 0.0
+
+
+def troughs(v):
+    out = []
+    for i in range(1, len(v) - 1):
+        if v[i] <= v[i - 1] and v[i] < v[i + 1]:
+            d = v[i - 1] - 2 * v[i] + v[i + 1]
+            out.append(i + (0.5 * (v[i - 1] - v[i + 1]) / d if d else 0.0))
+    return out
+
+
+def blink_chart():
+    # 下段「リスポーンします」の箱（画面の比 = 幅 0.40〜0.60・高さ 0.735〜0.785）の上位 1 % の輝度
+    mv = []
+    for i in range(1, 43):
+        p = os.path.join(SH, "mp4C", "f_%03d.png" % i)
+        if not os.path.exists(p):
+            break
+        im = Image.open(p)
+        w, h = im.size
+        mv.append(lum99(im, (int(w * 0.40), int(h * 0.735), int(w * 0.60), int(h * 0.785))))
+    gv = []
+    n = 1
+    while True:
+        p = os.path.join(SH, CFG["SH_MOTION"], "m_%03d.png" % n)
+        if not os.path.exists(p):
+            p = p[:-4] + ".jpg"
+            if not os.path.exists(p):
+                break
+        im = Image.open(p)
+        w, h = im.size
+        gv.append(lum99(im, (int(w * 0.40), int(h * 0.735), int(w * 0.60), int(h * 0.785))))
+        n += 1
+    tm, tg = troughs(mv), troughs(gv)
+    pm = (tm[-1] - tm[0]) / (len(tm) - 1) * 0.1 if len(tm) >= 2 else 0.0
+    pg = (tg[-1] - tg[0]) / (len(tg) - 1) * 0.1 if len(tg) >= 2 else 0.0
+    rm = min(mv) / max(mv)
+    rg = min(gv) / max(gv)
+    sh = (trough(mv) - trough(gv)) * 0.1   # ゲームを見本の最初の谷へ合わせてずらす秒
+    # 絵（1600 × 620）: 横 = 秒 0〜4.2・縦 = 輝度 0〜255。見本 = 灰の破線 / ゲーム = 青の実線（色だけに頼らない）
+    Wc, Hc = 1600, 620
+    x0, x1, y0, y1 = 110, Wc - 40, 90, Hc - 90
+    im = Image.new("RGB", (Wc, Hc), (14, 16, 22))
+    d = ImageDraw.Draw(im)
+    f = font(22)
+    fs = font(18)
+
+    def X(t):
+        return x0 + (x1 - x0) * t / 4.2
+
+    def Y(v):
+        return y1 - (y1 - y0) * v / 255.0
+
+    for v in (0, 64, 128, 192, 255):
+        d.line((x0, Y(v), x1, Y(v)), fill=(40, 44, 54), width=1)
+        d.text((x0 - 52, Y(v) - 11), "%d" % v, fill=(150, 156, 170), font=fs)
+    for t in range(0, 5):
+        d.line((X(t), y1, X(t), y1 + 6), fill=(150, 156, 170), width=1)
+        d.text((X(t) - 14, y1 + 10), "%d 秒" % t, fill=(150, 156, 170), font=fs)
+    pts = [(X(i * 0.1), Y(v)) for i, v in enumerate(mv)]
+    for k in range(len(pts) - 1):
+        if k % 2 == 0:
+            d.line((pts[k], pts[k + 1]), fill=(190, 194, 204), width=2)
+    gp = [(X(i * 0.1 + sh), Y(v)) for i, v in enumerate(gv) if 0 <= i * 0.1 + sh <= 4.2]
+    d.line(gp, fill=(90, 170, 255), width=2)
+    d.text((20, 14), "C6 下段「リスポーンします」の点滅 = 上位 1 % の輝度（0.1 秒ごと）", fill=(255, 255, 255), font=f)
+    d.text((20, 48), "見本 = 灰の破線（mp4）/ ゲーム = 青の実線（10 倍遅く撮った枚・最初の谷へ %.2f 秒ずらした = 撮った瞬間の位相は合わせられない）" % sh, fill=(200, 204, 214), font=fs)
+    d.text((x0, Hc - 40), "周期: 見本 %.2f 秒 / ゲーム %.2f 秒（決まり 1.6）｜ 暗い時 ÷ 明るい時: 見本 %.2f / ゲーム %.2f（字の不透明度 35 %% ↔ 100 %% = 光と下地込みの輝度）" % (pm, pg, rm, rg), fill=(230, 232, 238), font=fs)
+    print("点滅: 周期 見本 %.2f / ゲーム %.2f 秒・比 見本 %.2f / ゲーム %.2f・ずらし %.2f 秒" % (pm, pg, rm, rg, sh))
+    return im
+
+
+def colat(im, box, kind):
+    import numpy as np
+    a = np.asarray(im.convert("RGB")).astype(float)
+    x0, y0, x1, y1 = box
+    t = a[y0:y1, x0:x1].reshape(-1, 3)
+    if kind == "blue":
+        t = t[(t[:, 2] > 150) & (t[:, 2] - t[:, 0] > 60)]
+    else:
+        t = t[(t[:, 0] > 170) & (t[:, 0] - t[:, 1] > 80)]
+    if len(t) == 0:
+        return (0, 0, 0)
+    return tuple(int(v) for v in np.median(t, axis=0))
+
+
+def teamtone(m_a, m_ck):
+    # 真ん中の切り抜き（見出しの下半分・台・輪）を 既定 / 口 1 / 見本 で並べ、弧と見出しの色を数で添える
+    g0, g1 = img(CFG["SH_STATES"], CFG["A"]), img(CFG["SH_STATES"], CFG["TT1_A"])
+    W, H = g0.size
+    K = H / 1080.0
+    gb = (int(W / 2 - 300 * K), int(220 * K), int(W / 2 + 300 * K), int(760 * K))
+    mb = (660, 220, 1260, 760)
+    cw, chh = 600, 540
+    tiles = [(g0.crop(gb).resize((cw, chh), Image.LANCZOS), "ゲーム 既定（xgear.CCHud4TeamTone 0）"),
+             (g1.crop(gb).resize((cw, chh), Image.LANCZOS), "ゲーム 口 1（部品の青 78,184,232・赤 232,85,114）"),
+             (m_a.crop(mb).resize((cw, chh), Image.LANCZOS), "見本 mock_A")]
+    # 色の標本（1920 × 1080 の座標で: 弧の 3 時 = (1040〜1075, 580〜700)・見出し = (560〜1360, 260〜380)）
+    def sx(im, b):
+        w, h = im.size
+        return (int(b[0] * w / 1920), int(b[1] * h / 1080), int(b[2] * w / 1920), int(b[3] * h / 1080))
+    samples = []
+    for im in (g0, g1, m_a):
+        samples.append((colat(im, sx(im, (1040, 580, 1075, 700)), "blue"), colat(im, sx(im, (560, 260, 1360, 380)), "red")))
+    out = Image.new("RGB", (cw * 3 + 20, chh + 130), (12, 12, 16))
+    d = ImageDraw.Draw(out)
+    d.text((8, 6), "C7 チームの色の口（Ric が決める・段 B の B5 と同じ口）= 弧と見出しの色", fill=(255, 255, 255), font=font(24))
+    for i, (t, lb) in enumerate(tiles):
+        out.paste(t, (i * (cw + 10), 44))
+        d.text((i * (cw + 10) + 6, 44 + chh + 8), lb, fill=(255, 255, 120), font=font(18))
+        ab, tr = samples[i]
+        d.text((i * (cw + 10) + 6, 44 + chh + 40), "弧 RGB %d,%d,%d ｜ 見出し RGB %d,%d,%d" % (ab + tr), fill=(220, 224, 232), font=font(18))
+    print("色: 既定 弧 %s 見出し %s / 口 1 弧 %s 見出し %s / 見本 弧 %s 見出し %s" % (samples[0][0], samples[0][1], samples[1][0], samples[1][1], samples[2][0], samples[2][1]))
+    return out
+
+
 def main():
     od = sys.argv[1]
     os.makedirs(od, exist_ok=True)
@@ -75,9 +206,13 @@ def main():
     # C3 = B（自チーム赤・青の敵）と C（相手なし）= 確かめの画の B / C の段
     gB, gC = img(CFG["SH_STATES"], CFG["B"]), img(CFG["SH_STATES"], CFG["C"])
     half = (W // 2, H // 2)
-    row = Image.new("RGB", (half[0] * 2 + 8, half[1]), (0, 0, 0))
-    row.paste(label(gB.resize(half, Image.LANCZOS), "B: 自チーム赤・倒した敵 = 青", 18), (0, 0))
-    row.paste(label(gC.resize(half, Image.LANCZOS), "C: 倒した相手が居ない（落下など）", 18), (half[0] + 8, 0))
+    LBH = 28   # 札は枚の上の帯へ（枚に重ねない = 1 回目の批評役「上が切れて得点の枠が写っていない」）
+    row = Image.new("RGB", (half[0] * 2 + 8, half[1] + LBH), (0, 0, 0))
+    dr = ImageDraw.Draw(row)
+    dr.text((6, 3), "B: 自チーム赤・倒した敵 = 青", fill=(255, 255, 120), font=font(18))
+    dr.text((half[0] + 14, 3), "C: 倒した相手が居ない（落下など）", fill=(255, 255, 120), font=font(18))
+    row.paste(gB.resize(half, Image.LANCZOS), (0, LBH))
+    row.paste(gC.resize(half, Image.LANCZOS), (half[0] + 8, LBH))
     ck = m_ck.crop((0, 1150, 1920, 1730)).resize((row.width, int(580 * row.width / 1920)), Image.LANCZOS)
     ckb = Image.new("RGB", row.size, (12, 12, 16))
     ckb.paste(ck.crop((0, 0, row.width, min(row.height, ck.height))), (0, 0))
@@ -116,6 +251,16 @@ def main():
     if CFG["SH_REAL"]:
         gr = img(CFG["SH_REAL"], CFG["REAL"])
         outs.append(("C5_real_death.jpg", pair(gr, m_a.resize(gr.size, Image.LANCZOS), "C5 bot の試合で本当に倒された時", ("ゲーム（左・本当の倒れ）", "見本（右）"))))
+    # C6 = 下段の点滅の明るさの曲線（見本の mp4 = 0.1 秒ごと / ゲーム = 10 倍遅く 1 秒ごと = 0.1 秒ごと）= 周期と深さを数で比べる
+    outs.append(("C6_blink_curve.jpg", blink_chart()))
+    # C7 = チームの色の口（Ric が決める）: 既定 xgear.CCHud4TeamTone 0 / 1（部品の青と赤）/ 見本
+    if CFG.get("TT1_A"):
+        outs.append(("C7_teamtone_for_Ric.jpg", teamtone(m_a, m_ck)))
+    # C8 = 待ちの間に R（実キーのリグ）= ストアの画面が「倒されました」・数より上（見本 = 段 B の R の画面）
+    if CFG.get("SH_RIG"):
+        gr = img(CFG["SH_RIG"], CFG["RIG"])
+        rm = Image.open(os.path.join(ROOT, "assets", "ui", "core_conquest", "hud4_store", "ref", "hud4_store_rmode_mock_20261213.jpg")).convert("RGB")
+        outs.append(("C8_store_over_wait.jpg", pair(gr, rm.resize(gr.size, Image.LANCZOS), "C8 待ちの間に R でストア（実キーのリグ・倒れ中 13 / 13）", ("ゲーム（左）", "見本 = 段 B の R の画面（待ちの間の見本は無い）"))))
     for nm, im in outs:
         p = os.path.join(od, nm)
         im.save(p, quality=88)
