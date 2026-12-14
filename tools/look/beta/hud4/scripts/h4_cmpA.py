@@ -39,9 +39,9 @@ def pair(g, m, title, lab=("ゲーム（左）", "見本（右）")):
 def main():
     od = sys.argv[1]
     os.makedirs(od, exist_ok=True)
-    g_b = Image.open(os.path.join(SH, "shot_Ab", "m_025.png")).convert("RGB")
+    g_b = Image.open(os.path.join(SH, "shot_Ab2", "m_024.png")).convert("RGB")
     g_r = Image.open(os.path.join(SH, "shot_Ar", "m_005.png")).convert("RGB")
-    g_d = Image.open(os.path.join(SH, "shot_Ab", "m_015.png")).convert("RGB")
+    g_d = Image.open(os.path.join(SH, "shot_Ab2", "m_016.png")).convert("RGB")
     g_720 = Image.open(os.path.join(SH, "shot_Ab720", "m_025.png")).convert("RGB")
     m_store = Image.open(os.path.join(REF, "hud4_items", "ref", "XGEAR_HUD4_store_mock.jpg")).convert("RGB")
     m_g = Image.open(os.path.join(REF, "hud4", "ref", "XGEAR_HUD4_goal_roughG.png")).convert("RGB")
