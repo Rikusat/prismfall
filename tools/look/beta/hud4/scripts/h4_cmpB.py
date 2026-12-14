@@ -62,7 +62,7 @@ def main():
     m_sh = Image.open(os.path.join(REF, "XGEAR_HUD4_store_shell_check.jpg")).convert("RGB")
     outs = []
     # B1 = R の画面の全体（1672 × 941・見本の場面 xgear.CCHudMock 2 = 950 HSH・1 番 RESERVED #1・2 番を左長押し 60 %）
-    g1 = img("shot_Bs3", 4)
+    g1 = img("shot_Bs4", 4)
     outs.append(("B1_rscreen_1672.jpg", pair(g1, m_r, "B1 R のストアの画面 1672×941（見本の場面）")))
     # B2 = ストアの拡大（品の枠・説明の欄）
     b = (1230, 30, 1672, 560)
@@ -73,10 +73,10 @@ def main():
         # 品 k（0〜2）の枠 + 値段（線の箱の左 = 1258 + 135 k・1672 × 941）
         x0 = 1250 + 135 * k
         return img(run, n).crop((x0, 92, x0 + 140, 250))
-    tiles = [(slot("shot_Bs3", 24, 0), "ふつう"), (slot("shot_Brig2", 5, 0), "選んだ = 白い枠"), (slot("shot_Bs3", 24, 1), "買えない = 暗い"),
-             (slot("shot_Bs3", 8, 2), "買った後"), (slot("shot_Bs3", 24, 2), "予約中")]
-    row2 = [(slot("shot_Bs3", 8, 0), "左長押し = 自チームの色"), (slot("shot_Bs3", 16, 0), "右長押し = 白")]
-    rs = img("shot_Bs3", 8).crop((40, 595, 310, 712))
+    tiles = [(slot("shot_Bs4", 24, 0), "ふつう"), (slot("shot_Brig2", 5, 0), "選んだ = 白い枠"), (slot("shot_Bs4", 24, 1), "買えない = 暗い"),
+             (slot("shot_Bs4", 8, 2), "買った後"), (slot("shot_Bs4", 24, 2), "予約中")]
+    row2 = [(slot("shot_Bs4", 8, 0), "左長押し = 自チームの色"), (slot("shot_Bs4", 16, 0), "右長押し = 白")]
+    rs = img("shot_Bs4", 8).crop((40, 595, 310, 712))
     W, Hh = 5 * 220 + 40, 2 * 260 + 30
     gb = Image.new("RGB", (W, Hh), (10, 12, 18))
     for i, (t, s) in enumerate(tiles):
@@ -91,10 +91,10 @@ def main():
     gbb.paste(gb, (0, 0))
     outs.append(("B3_slot_states.jpg", pair(gbb, msb, "B3 枠の状態", ("ゲーム（左・品の枠と予約の口を切り抜いて並べた）", "部品の下見 shell_check（右）"))))
     # B4 = 予約の動き（見本 = 4 枚の流れ）: 20 倍遅くした 1 秒ごとの枚から 4 枚（浮く・弧の初め・弧の終わり・口に入った）
-    fr = [(6, "1. 浮く（0〜150 ms）"), (8, "2. 弧で左へ（150〜550 ms）"), (10, "3. 弧で下へ"), (13, "4. 口に入る・元の枠は RESERVED")]
+    fr = [(4, "1. 浮いて光る（0〜150 ms）"), (7, "2. 弧で左下へ（150〜550 ms）"), (10, "3. 弧の後半"), (13, "4. 口に入る・元の枠は RESERVED")]
     q = []
     for n, s in fr:
-        q.append(label(img("shot_Bfly2", n).resize((836, 470), Image.LANCZOS), s, 22))
+        q.append(label(img("shot_Bfly3", n).resize((836, 470), Image.LANCZOS), s, 22))
     g4 = Image.new("RGB", (836 * 2 + 8, 470 * 2 + 8), (0, 0, 0))
     for i, t in enumerate(q):
         g4.paste(t, ((i % 2) * 844, (i // 2) * 478))
@@ -119,7 +119,7 @@ def main():
         im.save(p, quality=88)
         print(p, im.size, os.path.getsize(p) // 1024, "KB")
     # Ric が決める用（批評役には渡さない）: HUD4 のチームの色の口 0 ↔ 1（同じランの段 5 と 6）・自チーム赤の R の画面
-    a, b2 = img("shot_Bs3", 40), img("shot_Bs3", 50)
+    a, b2 = img("shot_Bs4", 40), img("shot_Bs4", 50)
     reg = [(0, 20, 340, 310), (520, 0, 1150, 200), (0, 740, 520, 941)]
     rows = []
     for im, s in ((a, "xgear.CCHud4TeamTone 0（既定 = チームの青の候補 = 世界と同じ）"), (b2, "xgear.CCHud4TeamTone 1（部品の青 78, 184, 232・赤 232, 85, 114）")):
@@ -136,7 +136,7 @@ def main():
     tt.save(p, quality=90)
     print(p, tt.size)
     p = os.path.join(od, "B6_rscreen_red.jpg")
-    pair(img("shot_Bs3", 32), m_r, "B6 R の画面 自チーム赤（輪 = 自チームの色）").save(p, quality=88)
+    pair(img("shot_Bs4", 32), m_r, "B6 R の画面 自チーム赤（輪 = 自チームの色）").save(p, quality=88)
     print(p)
     return 0
 
