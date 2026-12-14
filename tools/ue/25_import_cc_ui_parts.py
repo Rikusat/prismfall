@@ -18,7 +18,7 @@ import re
 import unreal
 
 VER = "v1"   # テクスチャの印（sha + VER）= 変えると全部を取り込み直す。消す工程は印を変えずに足した（スクリプトの版 = 下の SCRIPT_VER）
-SCRIPT_VER = "v4"   # v3（Ric 2026-11-25）: ガラスの板の材 M_CC_UI_Glass / 🔴 v4（Ric 2026-12-14・HUD4）: すりガラスの材 M_CC_UI_Glass4・M_CC_UI_Glass4P
+SCRIPT_VER = "v5"   # v3（Ric 2026-11-25）: ガラスの板の材 M_CC_UI_Glass / 🔴 v4（Ric 2026-12-14・HUD4）: すりガラスの材 M_CC_UI_Glass4・M_CC_UI_Glass4P
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 SRC = os.path.join(REPO, "assets", "ui", "core_conquest", "_game")
 DST = "/Game/XGear/UI/CC"
@@ -88,6 +88,15 @@ float m0 = Texture2DSample(Mask, MaskSampler, UV).a;
     P = (acc / ws) * m0; A = m0;   // 🔴 写しの色 = 画面に出る色のまま（重ねも画面の色の空間・出す時に線形へ）
 }
 """ + GLASS4_CORE
+
+# 🔴 HUD4 段 B（store_v1 の README）: 輪の満ち = 絵（白い輪）を 12 時から時計回りに Frac まで（継ぎ目は周の 0.4 % でぼかす）・色 Col（線形）
+RADIAL_HLSL = """
+float4 t = Texture2DSample(Tex, TexSampler, UV);
+float2 d = UV - 0.5;
+float f = frac(atan2(d.x, -d.y) * 0.15915494 + 1.0);
+float m = (Frac >= 0.9995) ? 1.0 : saturate((Frac - f) * 250.0 + 0.5) * step(0.0005, Frac);
+return float4(t.rgb * Col.rgb, t.a * Col.a * m);
+"""
 
 SKILL_HLSL = """
 float2 f = (UV - 0.5) * Pad + 0.5;
@@ -367,6 +376,11 @@ def main():
                       g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v3",
                       extra=[("SUV", unreal.MaterialExpressionScreenPosition, "ViewportUV")])
         unreal.log_warning(f"[CC-UI] HUD4 のすりガラスの材 2 つ（板の形 {len(h4)} 枚）")
+        ring = [p for p in man["parts"] if p["id"] == "H4S_store_hold_ring_fill"]
+        if ring:
+            make_material("M_CC_UI_Radial", RADIAL_HLSL, [("Frac", 0.6)], [("Col", (1.0, 1.0, 1.0, 1.0))], [("Tex", f"{DST}/T_CC_H4S_store_hold_ring_fill")], "radial-v1")
+        else:
+            unreal.log_warning("[CC-UI] 長押しの輪の絵（H4S_store_hold_ring_fill）が無い = M_CC_UI_Radial は作らない")
     else:
         unreal.log_warning("[CC-UI] HUD4 の部品が無い = すりガラスの材は作らない（HUD3 のまま）")
     delete_orphans(man)

@@ -61,7 +61,8 @@ class XGEAR5_API UXGearCCHudWidget : public UUserWidget
 
 public:
 	void SetList(FXGearCCHudList&& In) { List = MoveTemp(In); }
-	void ClearList() { List.Reset(); }
+	void ClearList() { List.Reset(); Top.Reset(); }
+	void SetTop(FXGearCCHudList&& In) { Top = MoveTemp(In); }   // 🔴 HUD4 段 B: 上の層（HUD の字より上 = R のストアの画面・リスポーン待ち・作戦会議）
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
 	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0, float Track = 0.f);
 	// β P2（§5u-2）: 書体の組（0 = 前の書体 / 1〜3 = 候補）= HUD がフレームの頭で置く（見え 4 のときだけ 1〜3）
@@ -90,7 +91,9 @@ protected:
 
 private:
 	int32 PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const;
+	int32 PaintList(const FXGearCCHudList& Li, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const;   // 🔴 HUD4 段 B: 1 つの一覧を描く（List と Top）
 	FXGearCCHudList List;
+	FXGearCCHudList Top;   // 🔴 HUD4 段 B: 上の層
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> PlateMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> IconMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> SkillMat;
@@ -99,6 +102,8 @@ private:
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> Glass4PMat;   // 🔴 HUD4: すりガラス（post buffer = 試合の画を 1 回写して材でぼかす）
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> G4Mids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> G4PMids;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> RadialMat;   // 🔴 HUD4 段 B: 輪の満ち（種類 10・12 時から時計回り）
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> RadMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> GlassMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> IconMids;
@@ -109,6 +114,9 @@ private:
 	mutable bool bMatTried = false;
 	mutable int32 LastPartDraws = 0;
 	mutable int32 LastGlass = 0, LastBlur = 0, LastH4 = 0, LastH4Post = 0;
+	mutable TArray<FSlateBrush> RadBrushes;      // 🔴 HUD4 段 B: 種類 10 のブラシと前に書いた値
+	mutable TArray<FXGearCCHudPlate> RadLast;
+	mutable int32 RadPool = 0;
 	mutable int32 G4Pool[2] = { 0, 0 };   // 🔴 HUD4: 種類 9 のプールの数え（フレームの頭で 0）
 	mutable FVector2f LastScr = FVector2f::ZeroVector;   // 🔴 HUD4: 画面の画素の大きさ（post buffer の座標 = 材の InvScr）
 };

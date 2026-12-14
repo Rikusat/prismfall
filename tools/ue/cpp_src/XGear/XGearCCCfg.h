@@ -84,6 +84,25 @@ namespace XGearCCCfg
 	float Hud4TextShadow();             // xgear.CCHud4TextShadow（字の後ろの淡い暗い影・既定 0）
 	int32 HudMock();                    // xgear.CCHudMock（比べの画の場面 = 見本の数と名前で描く・既定 0・チート）
 	void SetHud4Live(bool bLive);       // このフレームは HUD4 で描く（HUD がフレームの頭で置く）
+	// 🔴 HUD4（批評役 3 回目）: HUD4 のチームの色 = xgear.CCHud4TeamTone 0（既定）= TeamColor と同じ / 1 = 部品の青（78, 184, 232）と赤（232, 85, 114）
+	int32 Hud4TeamTone();
+	FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam);
+	// 🔴 HUD4 段 B（docs/100 §9.6・§9.7）: ストアのガワ（手元だけ・購入の仕組みは無い）
+	bool StoreOpen();                   // R のストアの画面が開いている（HUD が毎フレーム置く・2 フレーム置かれなければ切れる）= 照準と射撃を止める・カーソルを出す
+	void SetStoreOpen(bool bOpen);
+	int32 StoreKeysPractice();          // xgear.CCStoreKeysPractice（1 = 確認部屋でも 1・2・3・R・G はストア / 0 = 練習の口）
+	bool StoreKeysOff();                // 実キーのリグ（練習の口のキーを試す）の間 = ストアのキーを止める
+	void SetStoreKeysOff(bool bOff);
+	int32 StoreBal();                   // xgear.CCStoreBal（残高の見え・−1 = ガワの既定 0）
+	int32 StoreRate();                  // xgear.CCStoreRate（+N/s の見え・0 = 出さない）
+	int32 StoreBought();                // xgear.CCStoreBought（買った後の見えのビット 1 = 1 番・2 = 2 番・4 = 3 番・−1 = ガワの状態）
+	FString StoreRsv();                 // xgear.CCStoreRsv（予約の並び = 品の番号の字の並び 例 "21" = 2 番が #1・1 番が #2 / 空 = ガワの状態）
+	int32 StoreFund();                  // xgear.CCStoreFund（基金の帯 = 埋まった区切り 0〜5・−1 = ガワの状態）
+	int32 StoreSel();                   // xgear.CCStoreSel（選ぶ品 0〜2・−1 = ガワの状態）
+	int32 StoreOpenForce();             // xgear.CCStoreOpen（1 = R の画面を開いたままの見え・0 = ガワの状態）
+	float StoreHold();                  // xgear.CCStoreHold（長押しの輪の満ちの見え 0〜1・−1 = ガワの状態）
+	int32 StoreRsvNow();                // xgear.CCStoreRsvNow（1〜3 = 値が変わった時にその品の予約を足す / 外す = 右長押しと同じ・動きを見る）
+	float StoreFlySlow();               // xgear.CCStoreFlySlow（予約の動きの長さの倍率・既定 1 = 550 ms・撮る時に遅く）
 	bool Hud4Live();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
 	float HudFaceDy(int32 Set, int32 Face);             // 字の縦の位置を書体 A にそろえる（em・字の上の端に足す・xgear.CCHudFaceDy 0 = 0）

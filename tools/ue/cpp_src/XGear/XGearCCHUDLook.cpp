@@ -26,6 +26,7 @@
 #include "XGearPlatform.h"          // 🔴 2026-11-24: 試合の用意の bot の強さ（設定）
 #include "Engine/GameViewportClient.h"   // 🔴 2026-11-24: 入口の画面の記録（世界の描画を止めているか）
 #include "Slate/SPostBufferUpdate.h"     // 🔴 HUD4: すりガラスの 1 枚のぼかし（試合の画を post buffer へ写す）
+#include "XGearShell.h"                 // 🔴 HUD4 段 B: 確認部屋か（ストアのキーと練習の口の重なり）
 #include "SlateRHIRendererSettings.h"    // 🔴 HUD4: post buffer の解像度（半分）
 
 using namespace XGearCC;
@@ -120,6 +121,8 @@ namespace
 	// 🔴 HUD4: 字間（em の比）= 次の字に掛ける（数字の升の字には掛けない）
 	float GTrack = 0.f;
 	struct FTrack { float Prev; explicit FTrack(float K) : Prev(GTrack) { GTrack = K; } ~FTrack() { GTrack = Prev; } };
+	// 🔴 HUD4 段 B: 上の層へ描く間（GL = HUD の HudListTop）。一覧が無いフレーム（GL = nullptr）は何もしない
+	struct FTopLayer { FXGearCCHudList* Prev; explicit FTopLayer(FXGearCCHudList* T) : Prev(GL) { if (GL && T) { GL = T; } } ~FTopLayer() { GL = Prev; } };
 	// HUD の外（導線の画面の描き = XGearCCHUD.cpp）から板の中を開く・閉じる（入れ子 8 段まで）
 	TArray<TPair<int32, FString>> GInStack;
 	// 数字と記号だけの字（点・時計・秒・%・距離の m・×2・12 — 8）= 見え 4 は書体の組の数字の字（Face 2 = 斜めの Bold・桁は同じ幅の升）で描く
@@ -415,6 +418,7 @@ namespace
 	const FLinearColor StatCol[4] = { FLinearColor(1.f, 0.78f, 0.28f), FLinearColor(0.55f, 0.85f, 1.0f), FLinearColor(0.72f, 0.52f, 1.0f), FLinearColor(1.f, 0.52f, 0.30f) };
 	// ════ 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16・assets/ui/core_conquest/hud4/README.txt）の手 ════
 	//   重ねる順（下から）= 景色 → 板の形にすりガラス（ぼかし = xgear.CCHud4Blur）→ 縁の照り → 線（parts・自チームが赤 = parts_red）→ 字
+	float GH4Dim = 0.f;   // 🔴 HUD4 段 B: R の画面の暗い幕の濃さ（上の層のすりガラス = post buffer は幕の前の画を読む = 板の暗さへ足す）
 	int32 GH4N[6] = { 0, 0, 0, 0, 0, 0 };   // 記録（10 秒ごとに 0）: 部品・板ごとのぼかし・ロゴ・品の絵・撃破の札・名札の札
 	FName H4Nm(const TCHAR* Core, const TCHAR* Suf = TEXT("")) { return FName(*FString::Printf(TEXT("H4_%s%s"), Core, Suf)); }
 	FName H4LineNm(const TCHAR* Core, int32 Ix) { return (GH3Red && Ix >= 0 && XGearCCHudPartsGen::H4HasRed[Ix]) ? H4Nm(Core, TEXT("_red")) : H4Nm(Core); }
@@ -461,6 +465,7 @@ namespace
 		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 9;
 		P.Tex = H4Nm(Core, TEXT("_mask")); P.Tex2 = H4HasGlint[Ix] ? H4Nm(Core, TEXT("_glint")) : NAME_None;
 		P.P0 = XGearCCCfg::Hud4White(); P.P1 = XGearCCCfg::Hud4Dark(); P.P2 = XGearCCCfg::Hud4Glint(); P.P3 = XGearCCCfg::Hud4Refl();
+		if (Mode == 2 && GH4Dim > 0.f) { P.P1 = 1.f - (1.f - P.P1) * (1.f - GH4Dim); }   // 🔴 段 B: R の画面の上の層 = 幕の暗さを足す
 		P.FillCol = FLinearColor(0.039f, 0.055f, 0.086f, 1.f);   // #0A0E16（画面の色の数 = 材は画面の色の空間で重ねる）
 		P.Tint = FLinearColor(1.f, 1.f, 1.f, Alpha);
 		P.V2 = FVector4f(0.75f, 0.45f, 0.42f, 0.10f);              // 斜めの反射の帯 = 向き（x, y）・位置・幅（絵の UV）
@@ -514,6 +519,13 @@ namespace
 		H4Part(TEXT("keycap"), XGearCCHudPartsGen::H4I_keycap, Xc - 49.5f * S, Ky + Kw * 0.5f - 26.f * S, S, 1.f, bOn ? 1.f : 0.55f);
 	}
 	FString H4Num(int32 V) { return V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
+	// 🔴 段 B: 輪の満ち（種類 10 = 材で 12 時から時計回り）: 正方形の絵の中心・一辺・満ち 0〜1・色
+	void H4Radial(const TCHAR* Id, float Cx, float Cy, float S, float Frac, const FLinearColor& Col)
+	{
+		if (!GL || S <= 0.f || Frac <= 0.0005f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 10; P.Tex = FName(Id); P.P0 = FMath::Clamp(Frac, 0.f, 1.f); P.Tint = Col;
+		GL->Plates.Add(P);
+	}
 	// 🔴 批評役 2 回目: 台形の中身（kL・kR = 左右の端を傾ける量 1 = 下の辺が外へ Sl・−1 = 平行四辺形の右の端 / 0 = 縦）。整数の画素の 1 画素の帯（重ねない = 半透明でも縞にならない）
 	void H4Trap(UCanvas* C, float X, float Y, float Wd, float Hd, float Sl, float kL, float kR, const FLinearColor& Col)
 	{
@@ -741,6 +753,7 @@ const TCHAR* AXGearCCHUD::LookRoleMark(int32 R)
 void AXGearCCHUD::LookFrameBegin(bool bList)
 {
 	HudList.Reset();
+	HudListTop.Reset();   // 🔴 HUD4 段 B: 上の層
 	GL = bList ? &HudList : nullptr;
 	LookMinPx = (bList && Canvas) ? Canvas->ClipY * 0.0205f : 0.f;
 	bLookFrameOpen = bList;
@@ -968,7 +981,7 @@ void AXGearCCHUD::LookFrameEnd()
 			for (FXGearCCHudPoly& Po : HudList.Polys) { Dm(Po.Col); }
 		}
 	}
-	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); } }
+	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); HudW->SetTop(MoveTemp(HudListTop)); } }   // 🔴 HUD4 段 B: 上の層も渡す
 	HudList.Reset();
 	if (GetWorld() && GetWorld()->GetTimeSeconds() - LookUmgLogT >= 10.f)
 	{
@@ -3633,7 +3646,7 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 				H4Lines(TEXT("respawn_ring_ring"), H4I_respawn_ring_ring, Rx, Ry, Rw, Rh, FLinearColor::White, -1.f, -1.f, false, true);
 				// 台（角だけのひし形 + 小さな三角）= 倒した敵のチームの色（白 15 % 混ぜ = ロゴと同じ数）・相手が居ない（落下など）= 白
 				const bool bKs = LookKillerRole >= 0 && LookKillerTeam >= 0 && LookKillerTeam != Mine;
-				const FLinearColor Ksc = bKs ? Lift(XGearCCCfg::TeamColor(LookKillerTeam, Mine), 0.15f) : FLinearColor::White;
+				const FLinearColor Ksc = bKs ? Lift(XGearCCCfg::Hud4TeamColor(LookKillerTeam, Mine), 0.15f) : FLinearColor::White;
 				H4Lines(TEXT("respawn_ring_sock"), H4I_respawn_ring_sock, Rx, Ry, Rw, Rh, Ksc, -1.f, -1.f, false, true);
 			}
 			else { LTex(Cx - 141.f * Sr, Cy - 141.f * Sr, Tw, Th, TEXT("H3_respawn_ring_track")); }
@@ -3724,7 +3737,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Cx = W * 0.5f, Rt = GetWorld()->GetTimeSeconds();
 	const bool bMock = XGearCCCfg::HudMock() != 0;
 	const int32 Mine = Me->Team, Theirs = 1 - Me->Team;
-	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine), CT = XGearCCCfg::TeamColor(Theirs, Mine);
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Mine, Mine), CT = XGearCCCfg::Hud4TeamColor(Theirs, Mine);
 	const bool bMineBlue = XGearCCCfg::TeamIsBlue(Mine, Mine);
 	const float Rem = bMock ? 84.f : ((G->MatchStartTime >= 0.f) ? G->Remaining() : G->MatchLengthSec);
 	const bool bEndg = !bMock && G->Phase == EXGearCCPhase::Endgame, bOver = !bMock && G->Phase == EXGearCCPhase::Overtime;
@@ -3757,7 +3770,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LTex(Xc - D * 0.5f, Yc - Dh * 0.5f, D, Dh, Nm);
 			const float Rr = Sz * 0.31f;
 			if (bContest) { const float Pu = 0.55f + 0.45f * (0.5f + 0.5f * FMath::Sin(Rt * 7.f)); H3Arc(Xc, Yc, Rr, 1.f, FLinearColor(Amber.R, Amber.G, Amber.B, Pu), 2.f * U); }
-			else if (Cap >= 0 && OwnS != Cap && Pg > 0.f) { const FLinearColor Cc = XGearCCCfg::TeamColor(Cap, Mine); H3Arc(Xc, Yc, Rr, Pg, FLinearColor(Cc.R, Cc.G, Cc.B, 0.98f), 2.f * U); }
+			else if (Cap >= 0 && OwnS != Cap && Pg > 0.f) { const FLinearColor Cc = XGearCCCfg::Hud4TeamColor(Cap, Mine); H3Arc(Xc, Yc, Rr, Pg, FLinearColor(Cc.R, Cc.G, Cc.B, 0.98f), 2.f * U); }
 		};
 		const int8 S0 = bMock ? int8(Mine) : G->SubOwner0, C0 = bMock ? int8(Mine) : G->CoreOwner, S1 = bMock ? int8(Theirs) : G->SubOwner1;
 		Mark(Cx - 60.f * U, 68.f * U, S0, bMock ? int8(-1) : G->SubCapTeam0, G->SubProgress0, false);
@@ -3833,36 +3846,298 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 }
 
+void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
+{
+	// 🔴 HUD4 段 B（docs/100 §9.6・§9.7・store_v1 の README）: ストアのガワの入力（手元だけ・購入の仕組みは無い = 残高・シールド・復帰の時間には何も効かない）。
+	//   数字キー: 押す = 選ぶ（白い枠・R の画面の外では 10 秒で外れる）/ 0.8 秒 = 輪（自チームの色）→ 枠が 1 回光る（仮）。R = ストアの画面（1 番を選んだ状態）・R / Esc = 閉じる。
+	//   画面の間: マウスで指す = 選ぶ・左 0.8 秒 = 自チームの色の輪 → 光る（仮）・右 0.8 秒 = 白い輪 → 予約（弧で左下の口へ）/ 予約中の品か口の品 = 外す。
+	//   G 0.8 秒 = 基金の帯（20 秒・区切り 5）・帯の間の G のタップ = 区切り 1 つ（仮・お金は動かない）
+	APlayerController* PC = GetOwningPlayerController();
+	UWorld* Wd = GetWorld();
+	const float Now = Wd ? Wd->GetRealTimeSeconds() : 0.f;
+	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
+	bool bPractice = false;
+	if (Wd) { for (TActorIterator<AXGearShell> It(Wd); It; ++It) { bPractice = It->IsPracticeLive(); break; } }
+	const TCHAR* Off = nullptr;
+	if (!PC) { Off = TEXT("操作の口が無い"); }
+	else if (!XGearCCCfg::Hud4Live()) { Off = TEXT("HUD4 でない"); }
+	else if (XGearCCCfg::StoreKeysOff()) { Off = TEXT("実キーのリグの間 = 練習の口のキーを試す"); }
+	else if (bPractice && XGearCCCfg::StoreKeysPractice() == 0) { Off = TEXT("確認部屋の練習の口 = xgear.CCStoreKeysPractice 0"); }
+	else if (XGearCCFlow::IsMenu() || XGearCCFlow::LeaveConfirm()) { Off = TEXT("画面の段・抜ける確かめの間"); }
+	if (Off)
+	{
+		if (bStOpen) { bStOpen = false; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 画面を閉じた（%s）"), Off); }
+		for (bool& B : bStKey) { B = false; }
+		StHoldKind = 0; StHoldAt = -1; bStHoldDone = false;
+		XGearCCCfg::SetStoreOpen(false);
+		return;
+	}
+	// 口 xgear.CCStoreRsvNow（1〜3 = その品の予約を足す / 外す = 右長押しと同じ・確認部屋と撮影で動きを見る）= 値が変わった時に 1 回
+	{
+		const int32 Rn = XGearCCCfg::StoreRsvNow();
+		if (Rn != StRsvNowLast)
+		{
+			StRsvNowLast = Rn;
+			if (Rn >= 1 && Rn <= 3)
+			{
+				const int32 It = Rn - 1;
+				if (StRsv.Contains(It)) { StRsv.Remove(It); ++StLogN[4]; }
+				else if (StRsv.Num() < 3) { StRsv.Add(It); StFlyT0 = Now; StFlyItem = It; StFlySlot = StRsv.Num() - 1; ++StLogN[3]; }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 xgear.CCStoreRsvNow %d = %d 番の予約を%s（予約 %d）"), Rn, Rn, StRsv.Contains(It) ? TEXT("足した = 弧で左下の口へ") : TEXT("外した"), StRsv.Num());
+			}
+		}
+	}
+	static const FKey K[8] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::R, EKeys::G, EKeys::Escape, EKeys::LeftMouseButton, EKeys::RightMouseButton };
+	bool Dn[8], Pr[8], Rl[8];
+	for (int32 i = 0; i < 8; ++i)
+	{
+		Dn[i] = PC->IsInputKeyDown(K[i]);
+		Pr[i] = Dn[i] && !bStKey[i];
+		Rl[i] = !Dn[i] && bStKey[i];
+		if (Pr[i]) { StKeyT[i] = Now; }
+		bStKey[i] = Dn[i];
+	}
+	if (Pr[3]) { bStOpen = !bStOpen; if (bStOpen) { StSel = 0; StSelT = Now; } ++StLogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] R = 画面を%s"), bStOpen ? TEXT("開いた（1 番を選んだ状態・照準と射撃は止まる・移動はできる）") : TEXT("閉じた")); }
+	else if (Pr[5] && bStOpen) { bStOpen = false; ++StLogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] Esc = 画面を閉じた")); }
+	for (int32 k = 0; k < 3; ++k) { if (Pr[k]) { StSel = k; StSelT = Now; ++StLogN[1]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] %d キー = %d 番を選んだ（白い枠）"), k + 1, k + 1); } }
+	StHov = -1;
+	if (bStOpen)
+	{
+		float Mx = 0.f, My = 0.f;
+		if (PC->GetMousePosition(Mx, My))
+		{
+			for (int32 k = 0; k < 3; ++k) { const FVector4f& R = StItemR[k]; if (Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { StHov = k; } }
+			for (int32 k = 0; k < 3; ++k) { const FVector4f& R = StSlotR[k]; if (Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { StHov = 10 + k; } }
+		}
+		if (StHov >= 0 && StHov < 3 && StHov != StSel) { StSel = StHov; StSelT = Now; ++StLogN[1]; }
+	}
+	if (StSel >= 0 && !bStOpen && Now - StSelT > 10.f) { StSel = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 選択が外れた（10 秒）")); }
+	// 長押し（同時に 1 つ）: 数字キー（いつでも）・左 / 右（画面の間・指す所）・G
+	int32 Kind = 0, At = -1;
+	float T0 = 0.f;
+	for (int32 k = 0; k < 3; ++k) { if (Dn[k]) { Kind = 1; At = k; T0 = StKeyT[k]; } }
+	if (bStOpen && Dn[6] && StHov >= 0 && StHov < 3) { Kind = 2; At = StHov; T0 = StKeyT[6]; }
+	if (bStOpen && Dn[7] && StHov >= 0) { Kind = 3; At = StHov; T0 = StKeyT[7]; }
+	if (Dn[4]) { Kind = 4; At = -1; T0 = StKeyT[4]; }
+	if (Kind != StHoldKind || At != StHoldAt) { bStHoldDone = false; }
+	StHoldKind = Kind; StHoldAt = At;
+	StHoldT = Kind ? FMath::Max(0.f, Now - T0) : 0.f;
+	if (Kind && !bStHoldDone && StHoldT >= 0.8f)
+	{
+		bStHoldDone = true;
+		if (Kind == 1 || Kind == 2) { StFlashT = Now; StFlashAt = At; ++StLogN[2]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] %s 0.8 秒 = %d 番の枠が光った（買った見えの仮・残高は動かない）"), Kind == 1 ? TEXT("数字キーの長押し") : TEXT("左長押し"), At + 1); }
+		else if (Kind == 3)
+		{
+			const int32 Item = (At >= 10) ? (StRsv.IsValidIndex(At - 10) ? StRsv[At - 10] : -1) : At;
+			if (Item >= 0 && StRsv.Contains(Item)) { StRsv.Remove(Item); ++StLogN[4]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 右長押し = %d 番の予約を外した（残り %d）"), Item + 1, StRsv.Num()); }
+			else if (Item >= 0 && StRsv.Num() < 3) { StRsv.Add(Item); StFlyT0 = Now; StFlyItem = Item; StFlySlot = StRsv.Num() - 1; ++StLogN[3]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 右長押し = %d 番を予約した（#%d・弧で左下の口へ）"), Item + 1, StRsv.Num()); }
+		}
+		else if (Kind == 4 && !bStFund) { bStFund = true; StFundT0 = Now; StFundN = 0; ++StLogN[5]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] G 長押し = 基金の帯（20 秒・区切り 5・お金は動かない）")); }
+	}
+	if (Rl[4] && bStFund && Now - StKeyT[4] < 0.8f && Now - StFundT0 > 0.05f && StFundN < 5) { ++StFundN; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] G のタップ = 区切りを 1 つ埋めた（%d / 5・仮）"), StFundN); }
+	if (bStFund && Now - StFundT0 > 20.f) { bStFund = false; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 基金の帯 = 20 秒で閉じた（%d / 5）"), StFundN); }
+	if (StFlyItem >= 0 && Now - StFlyT0 > 0.55f * Slow) { StFlyItem = -1; }
+	XGearCCCfg::SetStoreOpen(bStOpen || XGearCCCfg::StoreOpenForce() != 0);
+}
+
 void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
-	// 右上のストア（docs/100 §8.9・§9・hud4_items/README.txt）= 残高の板 + 正方形の枠 3 つ（線の箱で等間隔）+ 品の絵（線の箱の中央に一辺の 95 %）+ [キー] と値段（枠の下）。
-	//   🔴 購入の仕組みはまだ無い = ガワ（描くだけ・残高・シールド・復帰には何も効かない）。選んだ枠 = 白い枠（§9.7 = store_v1 の shell）
+	// 右上のストア（docs/100 §8.9・§9・§9.6・§9.7・hud4_items / hud4_store の README）= 残高の板 + 正方形の枠 3 つ（線の箱で等間隔）+ 品の絵（線の箱の中央に一辺の 95 %）+ [キー] と値段（枠の下）。
+	//   + 段 B のガワ: 選んだ品 = 白い枠 / 長押しの輪（材で 12 時から時計回り）/ 光る / 予約（濃いすりガラス + RESERVED #n・左下の予約の口・弧の動き）/ 買った後 / 基金の帯 / R の画面（暗い幕・STORE の帯・説明の欄 = 上の層）。
+	//   🔴 購入の仕組みはまだ無い = 描くだけ。見えの状態 = 口（xgear.CCStore*）> 見本の場面（xgear.CCHudMock 1 / 2）> ガワの状態（入力）。置き場の数 = 見本 1672 × 941 の画素（Kp）
 	using namespace XGearCCHudPartsGen;
-	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f;
-	const bool bMock = XGearCCCfg::HudMock() != 0;
-	const int32 Bal = bMock ? 650 : 0, Rate = bMock ? 50 : 0, Sel = bMock ? 1 : -1;
+	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Kp = H / 941.f;
+	const float Now = GetWorld()->GetRealTimeSeconds();
+	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
+	const int32 Mock = XGearCCCfg::HudMock();
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
+	H4StoreInput(Me);
+	int32 Bal = 0, Rate = 0, Sel = StSel, Bought = 0, FundN = bStFund ? StFundN : -1, HoldKind = StHoldKind, HoldAt = StHoldAt;
+	float HoldK = (StHoldKind >= 1 && StHoldKind <= 3 && !bStHoldDone) ? FMath::Clamp(StHoldT / 0.8f, 0.f, 1.f) : 0.f;
+	float FundLeft = bStFund ? FMath::Max(0.f, 20.f - (Now - StFundT0)) : 0.f;
+	bool bOpen = bStOpen;
+	TArray<int32> Rsv = StRsv;
+	if (Mock == 1) { Bal = 650; Rate = 50; Sel = 1; }
+	if (Mock == 2) { Bal = 950; Rate = 50; Sel = 1; Rsv.Reset(); Rsv.Add(0); bOpen = true; HoldKind = 2; HoldAt = 1; HoldK = 0.6f; }   // 見本 hud4_store_rmode_mock（R の画面・1 番 = RESERVED #1・2 番を左長押し 60 %）
+	if (XGearCCCfg::StoreBal() >= 0) { Bal = XGearCCCfg::StoreBal(); }
+	if (XGearCCCfg::StoreRate() > 0) { Rate = XGearCCCfg::StoreRate(); }
+	if (XGearCCCfg::StoreBought() >= 0) { Bought = XGearCCCfg::StoreBought(); }
+	{
+		const FString Rs = XGearCCCfg::StoreRsv();
+		if (!Rs.IsEmpty()) { Rsv.Reset(); for (const TCHAR Ch : Rs) { const int32 V = int32(Ch) - int32(TEXT('1')); if (V >= 0 && V <= 2 && !Rsv.Contains(V) && Rsv.Num() < 3) { Rsv.Add(V); } } }
+	}
+	if (XGearCCCfg::StoreFund() >= 0) { FundN = FMath::Min(XGearCCCfg::StoreFund(), 5); FundLeft = 14.f; }
+	if (XGearCCCfg::StoreSel() >= 0) { Sel = FMath::Min(XGearCCCfg::StoreSel(), 2); }
+	if (XGearCCCfg::StoreOpenForce() != 0) { bOpen = true; }
+	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = 2; HoldAt = FMath::Max(Sel, 0); HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
+	if (bOpen && Sel < 0) { Sel = 0; }
+	const bool bShowRsv = bOpen || Rsv.Num() > 0;   // 予約の口 = R の画面の間・予約が 1 つでも在る間
+	FXGearCCHudList* const PrevGL = GL;
+	if (bOpen && GL)
+	{
+		// R の画面 = 上の層（HUD の字より上）: 画面全体に #03050A を 60 %（見本 hud4_store_rmode_mock）→ その上にストア・説明の欄・予約の口・STORE の帯
+		GL = &HudListTop;
+		GH4Dim = 0.6f;   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す
+		FXGearCCHudPlate Dk; Dk.Pos = FVector2f(0.f, 0.f); Dk.Size = FVector2f(W, H); Dk.Style = 0; Dk.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, 0.60f);
+		GL->Plates.Add(Dk);
+		LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner"));   // 焼き込みの字 1040 × 120（2 倍）= 見本の y 289〜340
+	}
 	static const int32 Price[3] = { 300, 800, 1200 };
 	static const TCHAR* ItemId[3] = { TEXT("H4I_condenser"), TEXT("H4I_mega_condenser"), TEXT("H4I_respawn_hourglass") };
+	static const TCHAR* InfoId[3] = { TEXT("H4S_store_info_condenser"), TEXT("H4S_store_info_mega_condenser"), TEXT("H4S_store_info_respawn_hourglass") };
 	const float Si = 0.94f * U, Pitch = 129.f * U, Mr = 24.f * U, Ly0 = 101.f * U;
 	const float LbX0 = 12.5f, LbY0 = 14.5f, LbX1 = 133.5f, LbY1 = 134.5f;   // item_slot の線の箱（絵の画素・穴の測り + 線の太さの半分）
+	const float Lw = (LbX1 - LbX0) * Si, Lh = (LbY1 - LbY0) * Si;
+	// 予約の口（store_reserve_slot 88 × 92・線の箱 x 11.5〜79・y 10.5〜79.5）= 見本の線 x 56〜121 / 140〜205 / 224〜289・y 632〜（絵の 0.963 倍）
+	const float Ss = 0.963f * Kp;
+	auto SlotX0 = [&](int32 i) { return (44.9f + 84.f * float(i)) * Kp; };
+	const float SlotY0 = 621.9f * Kp;
+	const float FlyT = Now - StFlyT0;
+	const bool bFly = Mock == 0 && StFlyItem >= 0 && FlyT >= 0.f && FlyT < 0.55f * Slow;
+	const float Sig = XGearCCCfg::Hud4BlurPx() * GH4Scale;
 	for (int32 k = 0; k < 3; ++k)
 	{
-		const float Lx1 = W - Mr - float(2 - k) * Pitch, Lx0 = Lx1 - (LbX1 - LbX0) * Si;
+		const float Lx1 = W - Mr - float(2 - k) * Pitch, Lx0 = Lx1 - Lw;
 		const float X = Lx0 - LbX0 * Si, Y = Ly0 - LbY0 * Si;
-		const bool bCan = Bal >= Price[k];
-		H4Part(TEXT("item_slot"), H4I_item_slot, X, Y, Si);
-		const float Icx = Lx0 + (LbX1 - LbX0) * Si * 0.5f, Icy = Ly0 + (LbY1 - LbY0) * Si * 0.5f, Is = (LbX1 - LbX0) * Si * 0.95f;
-		H4Img(FName(ItemId[k]), Icx, Icy, Is, 1.f, false, bCan ? 1.f : 0.45f);
+		StItemR[k] = FVector4f(Lx0, Ly0, Lx0 + Lw, Ly0 + Lh);
+		const bool bCan = Bal >= Price[k], bBought = (Bought & (1 << k)) != 0, bFlyK = bFly && StFlyItem == k;
+		const int32 Ri = Rsv.Find(k);
+		H4Part(bBought ? TEXT("item_slot_bought") : TEXT("item_slot"), bBought ? H4I_item_slot_bought : H4I_item_slot, X, Y, Si);
+		const float Icx = Lx0 + Lw * 0.5f, Icy = Ly0 + Lh * 0.5f, Is = Lw * 0.95f;
+		// 品の絵（買えない = 暗く・買った後 = 35 %・飛んでいる間 = 抜けた後の淡い影 25 %）
+		H4Img(FName(ItemId[k]), Icx, Icy, Is, bFlyK ? 0.25f : (bBought ? 0.35f : 1.f), false, (bBought || bCan || bFlyK) ? 1.f : 0.45f);
 		++GH4N[3];
+		if (Ri != INDEX_NONE && !bFlyK)
+		{
+			// 予約中 = 後ろのぼかし（品の絵ごと = Slate のぼかしは先に描いた物を読む）+ 濃いすりガラス（#0A0E16 72 %）+ RESERVED の印 + 予約の順 #n（UE）
+			if (XGearCCCfg::Hud4Blur() >= 1 && Sig > 0.f)
+			{
+				const float* Mb = H4MB[H4I_item_slot];
+				const float Ch = H4MC[H4I_item_slot] * Si, In = Ch * 0.30f;
+				FXGearCCHudPlate Pb; Pb.Pos = FVector2f(X + Mb[0] * Si + In, Y + Mb[1] * Si + In); Pb.Size = FVector2f((Mb[2] - Mb[0]) * Si - In * 2.f, (Mb[3] - Mb[1]) * Si - In * 2.f);
+				Pb.Style = 8; Pb.Chamfer = Ch * 0.70f; Pb.Fill = Sig * 1.5f;
+				if (GL && Pb.Size.X > 2.f && Pb.Size.Y > 2.f) { GL->Plates.Add(Pb); ++GH4N[1]; }
+			}
+			LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_reserved_glass"));
+			LTex(Lx0, Ly0, Lw, Lh, TEXT("H4S_store_reserved_stamp"));
+			FBigNum Bn;
+			H4Text(Canvas, Icx, Ly0 + Lh * 0.71f, FString::Printf(TEXT("#%d"), Ri + 1), FLinearColor(0.86f, 0.90f, 0.96f, 1.f), 15.f * U, 1);
+		}
 		if (k == Sel) { LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white")); }
-		H4Text(Canvas, Icx, Ly0 + (LbY1 - LbY0) * Si + 17.f * U, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), bCan ? FLinearColor::White : H3Sub, 17.f * U, 1);
+		const float Ft = Now - StFlashT;
+		if (Mock == 0 && StFlashAt == k && Ft >= 0.f && Ft < 0.35f)
+		{
+			// 光る（仮）= 白い枠をもう 1 枚・絵を明るく少し大きく（出は速く・消えは 0.35 秒の ease-in）
+			const float A = FMath::Square(1.f - Ft / 0.35f);
+			LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white"), FLinearColor(1.f, 1.f, 1.f, A));
+			H4Img(FName(ItemId[k]), Icx, Icy, Is * (1.f + 0.06f * A), 0.6f * A, false, 1.6f);
+		}
+		FBigNum Bn;
+		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : H3Sub, 17.f * U, 1);
+		// 長押しの輪（線の箱の 68 % / 60 % の所・絵 108 × 108 の 2 倍 = 半径 22・太さ 5）: 左 / 数字キー = 自チームの色・右 = 白。満ちは材で 12 時から時計回り
+		if (HoldK > 0.001f && HoldAt == k && HoldKind >= 1 && HoldKind <= 3)
+		{
+			const float Rx = Lx0 + Lw * 0.68f, Ry = Ly0 + Lh * 0.60f, Rs = 54.f * Kp;
+			LTex(Rx - Rs * 0.5f, Ry - Rs * 0.5f, Rs, Rs, TEXT("H4S_store_hold_ring_track"));
+			H4Radial(TEXT("H4S_store_hold_ring_fill"), Rx, Ry, Rs, HoldK, (HoldKind == 3) ? FLinearColor(1.f, 1.f, 1.f, 1.f) : FLinearColor(CM.R, CM.G, CM.B, 1.f));
+			H4Text(Canvas, Rx + Rs * 0.5f + 3.f * Kp, Ry, TEXT("0.8s"), FLinearColor(0.86f, 0.90f, 0.96f, 0.92f), 13.f * U, 0);
+		}
 	}
 	// 残高の板 = 線の箱の右端を 3 つ目の枠の線の箱の右端にそろえる（README）
-	const float Sc = 0.93f * U, Xc0 = (W - Mr) - 360.f * Sc, Yc0 = 18.f * U - 13.f * Sc;
-	H4Part(TEXT("currency_plate"), H4I_currency_plate, Xc0, Yc0, Sc);
-	FBigNum Bn;
-	H4Text(Canvas, Xc0 + 92.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("%s HSH"), *H4Num(Bal)), FLinearColor::White, 24.f * U, 0);
-	if (Rate > 0) { H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rate), H3Sub, 15.f * U, 2); }
+	{
+		const float Sc = 0.93f * U, Xc0 = (W - Mr) - 360.f * Sc, Yc0 = 18.f * U - 13.f * Sc;
+		H4Part(TEXT("currency_plate"), H4I_currency_plate, Xc0, Yc0, Sc);
+		FBigNum Bn;
+		H4Text(Canvas, Xc0 + 92.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("%s HSH"), *H4Num(Bal)), FLinearColor::White, 24.f * U, 0);
+		if (Rate > 0) { H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rate), H3Sub, 15.f * U, 2); }
+	}
+	// 説明の欄（R の画面の間 = 選んだ品・字は焼き込み）= 枠 store_info_panel（すりガラスの部品・2 倍の絵の 0.5）= 見本の板の形 x 1244〜1646・y 262〜543
+	if (bOpen && Sel >= 0)
+	{
+		const float Sp = 0.5f * Kp, Px = W - 448.f * Kp, Py = 242.f * Kp;
+		H4Part(TEXT("store_info_panel"), H4I_store_info_panel, Px, Py, Sp);
+		LTex(Px, Py, 886.f * Sp, 644.f * Sp, InfoId[Sel]);
+		FBigNum Bn;
+		H4Text(Canvas, Px + 810.f * Sp, Py + 98.f * Sp, FString::Printf(TEXT("%s HSH"), *H4Num(Price[Sel])), FLinearColor::White, 21.f * U, 2);   // layout.json の price = 欄の右端から 18・上から 18・NUMB 22（1 倍）
+	}
+	// 予約の口 = 左下・体力の枠の上（3 つ・空の口は不透明度 0.4）+ 見出し（焼き込み 600 × 44 の 2 倍）。口の番号は UE
+	if (bShowRsv)
+	{
+		LTex(50.f * Kp, 603.f * Kp, 300.f * Kp, 22.f * Kp, TEXT("H4S_store_reserve_label"));
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float X0 = SlotX0(i);
+			StSlotR[i] = FVector4f(X0 + 11.5f * Ss, SlotY0 + 10.5f * Ss, X0 + 79.f * Ss, SlotY0 + 79.5f * Ss);
+			const bool bHas = Rsv.IsValidIndex(i) && !(bFly && StFlySlot == i);
+			LTex(X0, SlotY0, 88.f * Ss, 92.f * Ss, TEXT("H4S_store_reserve_slot"), FLinearColor(1.f, 1.f, 1.f, bHas ? 1.f : 0.4f));
+			FBigNum Bn;
+			H4Text(Canvas, X0 + 19.f * Ss, SlotY0 + 21.f * Ss, FString::Printf(TEXT("%d"), i + 1), FLinearColor(0.86f, 0.90f, 0.96f, bHas ? 1.f : 0.5f), 12.f * U, 1);
+			const float Cx = X0 + 45.25f * Ss, Cy = SlotY0 + 45.f * Ss;
+			if (bHas) { H4Img(FName(ItemId[Rsv[i]]), Cx, Cy, 64.f * Ss); }
+			if (HoldK > 0.001f && HoldKind == 3 && HoldAt == 10 + i)
+			{
+				const float Rs = 40.f * Kp;
+				LTex(Cx + 12.f * Kp - Rs * 0.5f, Cy + 8.f * Kp - Rs * 0.5f, Rs, Rs, TEXT("H4S_store_hold_ring_track"));
+				H4Radial(TEXT("H4S_store_hold_ring_fill"), Cx + 12.f * Kp, Cy + 8.f * Kp, Rs, HoldK, FLinearColor(1.f, 1.f, 1.f, 1.f));
+			}
+		}
+	}
+	// 予約の動き（見本 hud4_store_reserve_motion）: 0〜150 ms = 枠から浮く（ease-out）→ 150〜550 ms = 左へ流れてから下へ曲がる弧で左下の口へ（ease-in-out・小さくなる・残像 4 つ）
+	if (bFly)
+	{
+		const int32 k = StFlyItem;
+		const float Lx0 = W - Mr - float(2 - k) * Pitch - Lw;
+		const FVector2f P0(Lx0 + Lw * 0.5f, Ly0 + Lh * 0.5f);
+		const float S0 = Lw * 0.95f;
+		const int32 Sl = FMath::Clamp(StFlySlot, 0, 2);
+		const FVector2f P2(SlotX0(Sl) + 45.25f * Ss, SlotY0 + 45.f * Ss);
+		const float S2 = 64.f * Ss, Lift = 14.f * U;
+		auto At = [&](float T, FVector2f& P, float& Sz)
+		{
+			const float T1 = 0.15f * Slow, T2 = 0.55f * Slow;
+			if (T < T1) { const float A = 1.f - FMath::Square(1.f - FMath::Clamp(T / T1, 0.f, 1.f)); P = P0 - FVector2f(0.f, Lift * A); Sz = S0 * (1.f + 0.06f * A); return; }
+			const float Tn = FMath::Clamp((T - T1) / (T2 - T1), 0.f, 1.f), E = Tn * Tn * (3.f - 2.f * Tn);
+			const FVector2f A0 = P0 - FVector2f(0.f, Lift);
+			const FVector2f C1(FMath::Lerp(P2.X, A0.X, 0.25f), A0.Y + (P2.Y - A0.Y) * 0.15f);   // 初め = 左へ（少し下がる）・終わり = 下へ
+			P = (1.f - E) * (1.f - E) * A0 + 2.f * (1.f - E) * E * C1 + E * E * P2;
+			Sz = FMath::Lerp(S0 * 1.06f, S2, E);
+		};
+		static const float TrailDt[4] = { 0.16f, 0.12f, 0.08f, 0.04f };
+		static const float TrailA[4] = { 0.08f, 0.15f, 0.25f, 0.38f };
+		for (int32 j = 0; j < 4; ++j)
+		{
+			const float Tj = FlyT - TrailDt[j] * Slow;
+			if (Tj <= 0.15f * Slow) { continue; }   // 残像 = 弧の間だけ
+			FVector2f Pj; float Sj;
+			At(Tj, Pj, Sj);
+			H4Img(FName(ItemId[k]), Pj.X, Pj.Y, Sj * 0.94f, TrailA[j], true);
+		}
+		FVector2f P; float Sz;
+		At(FlyT, P, Sz);
+		H4Img(FName(ItemId[k]), P.X, P.Y, Sz, 1.f, true);
+	}
+	// 基金の帯（G 長押し = gather_strip・区切り 5・20 秒の秒読み・G のタップで区切り 1 つ = 仮）= 上の真ん中・制圧の棒の下
+	if (FundN >= 0)
+	{
+		const float Sg = 0.80f * Kp, Gw = H4W[H4I_gather_strip] * Sg, Gh = H4H[H4I_gather_strip] * Sg, Gx = W * 0.5f - Gw * 0.5f, Gy = 150.f * U;
+		H4Part(TEXT("gather_strip"), H4I_gather_strip, Gx, Gy, Sg);
+		const float Hx0 = Gx + H4_GATHER_Hole[0] * Gw, Hx1 = Gx + H4_GATHER_Hole[2] * Gw, Hy0 = Gy + H4_GATHER_Hole[1] * Gh, Hy1 = Gy + H4_GATHER_Hole[3] * Gh;
+		const float Cw = (Hx1 - Hx0) / 5.f, In = 3.f * Kp;
+		for (int32 i = 0; i < FundN; ++i) { H3Bar(Canvas, Hx0 + Cw * float(i) + In, Hy0 + In, Cw - In * 2.f - 6.f * Kp, (Hy1 - Hy0) - In * 2.f, 6.f * Kp, FLinearColor(CM.R, CM.G, CM.B, 0.92f)); }
+		FBigNum Bn;
+		H4Text(Canvas, Gx + Gw + 10.f * U, Gy + Gh * 0.5f, FString::Printf(TEXT("%ds"), FMath::CeilToInt(FundLeft)), FLinearColor::White, 18.f * U, 0);
+		H4Text(Canvas, Gx - 10.f * U, Gy + Gh * 0.5f, FString::Printf(TEXT("%d / 5"), FundN), H3Sub, 16.f * U, 2);
+	}
+	GL = PrevGL;
+	GH4Dim = 0.f;
+	if (Now < StoreLogT - 11.f) { StoreLogT = -99.f; }
+	if (Now - StoreLogT >= 10.f)
+	{
+		StoreLogT = Now;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] ガワの状態: 画面 %d・選ぶ %d・残高 %d・予約 %d（%s）・買った後のビット %d・基金 %d / 5・長押し %d（%.2f）｜ 累計 = 開閉 %d・選んだ %d・光った %d・予約 %d・外した %d・基金 %d ｜ 見本の場面 %d・遅く %.1f"),
+		       bOpen ? 1 : 0, Sel + 1, Bal, Rsv.Num(), *FString::JoinBy(Rsv, TEXT(","), [](int32 V) { return FString::FromInt(V + 1); }), Bought, FundN, HoldKind, HoldK,
+		       StLogN[0], StLogN[1], StLogN[2], StLogN[3], StLogN[4], StLogN[5], Mock, Slow);
+	}
 }
 
 void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -3873,7 +4148,7 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float H = Canvas->ClipY, U = H / 900.f;
 	const bool bMock = XGearCCCfg::HudMock() != 0;
 	const int32 Mine = Me->Team;
-	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Mine, Mine);
 	const bool bMineBlue = XGearCCCfg::TeamIsBlue(Mine, Mine);
 	struct FRowA { FString Name; int32 Role; float K; bool bDead; };
 	TArray<FRowA> Rows;
@@ -3958,7 +4233,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float S = 0.765f * U, Ly0 = 36.7f * U - 13.f * S;
 	const float ListBot = Ly0 + (62.5f + 65.f * float(FMath::Max(NAl, 1) - 1) + 40.f) * S;
 	const float Sf = 0.44f * U, Hd = H4H[H4I_feed_row] * Sf, Wd = 290.f * U, X0 = 14.f * U - 9.f * Sf, Pitch = 36.f * U;
-	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Mine, Mine);
 	for (int32 r = 0; r < Rows.Num(); ++r)
 	{
 		const FRowK& K = Rows[r];
@@ -3969,7 +4244,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		auto Chip = [&](float Xc, int32 Ro, int32 Tm, float Al1)
 		{
 			if (Tm >= 0 && Ro >= 0) { H4Img(H4ChipNm(Ro, XGearCCCfg::TeamIsBlue(Tm, Mine)), Xc, Cy, 27.f * U, Al1); ++GH4N[4]; return; }
-			const FLinearColor C = Tm >= 0 ? XGearCCCfg::TeamColor(Tm, Mine) : FLinearColor(0.85f, 0.87f, 0.92f, 1.f);
+			const FLinearColor C = Tm >= 0 ? XGearCCCfg::Hud4TeamColor(Tm, Mine) : FLinearColor(0.85f, 0.87f, 0.92f, 1.f);
 			GlyphDiamond(Xc, Cy, 8.f * U, FLinearColor(C.R, C.G, C.B, Al1), 2.f);
 		};
 		float X = X0 + 40.f * U;
@@ -3993,7 +4268,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Rt = GetWorld()->GetTimeSeconds(), Dt = GetWorld()->GetDeltaSeconds();
 	const bool bMock = XGearCCCfg::HudMock() != 0;
 	const int32 Mine = Me->Team;
-	const FLinearColor CM = XGearCCCfg::TeamColor(Mine, Mine);
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Mine, Mine);
 	const bool bDead = Me->bDead && !bMock;
 	const float Al1 = bDead ? 0.50f : 1.f;
 	const int32 Ri = bMock ? 0 : FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1);

@@ -259,6 +259,24 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			Br.Mirroring = ESlateBrushMirrorType::NoMirror;
 			continue;
 		}
+		// ---- 🔴 HUD4 段 B: 輪の満ち（10）= 絵（Tex）を 12 時から時計回りに P0（0〜1）まで・色 Tint（材 M_CC_UI_Radial = tools/ue/25_import_cc_ui_parts.py）----
+		if (P.Style == 10)
+		{
+			UTexture2D* T = PartTex(P.Tex);
+			if (!T || !RadialMat) { continue; }
+			const int32 k = Pool(RadialMat, RadMids, RadBrushes, RadLast, RadPool++);
+			UMaterialInstanceDynamic* M = RadMids[k];
+			if (M && !RadLast[k].SameLook(P))
+			{
+				RadLast[k] = P;
+				M->SetTextureParameterValue(TEXT("Tex"), T);
+				M->SetScalarParameterValue(TEXT("Frac"), P.P0);
+				M->SetVectorParameterValue(TEXT("Col"), P.Tint);
+			}
+			++LastPartDraws;
+			FSlateDrawElement::MakeBox(Out, L, Pg, &RadBrushes[k], ESlateDrawEffect::None, FLinearColor::White);
+			continue;
+		}
 		// ---- 🔴 見え 6: ガラスの板の部品（7）= 絵を材 M_CC_UI_Glass で描く（縁と光は明るいまま・中だけ透ける = docs/94 §2.8 の追記 2 の決まり 1）----
 		//      Axis 0 = 箱（余白の左右 = 端と光の点の半分は伸ばさない・間だけ伸びる = 決まり 3）。描く箱はテクスチャの画素の座標で作って k 倍（種類 3 と同じ理由）/ -1 = 伸ばさない絵
 		if (P.Style == 7)
@@ -418,8 +436,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
                                      int32 LayerId, const FWidgetStyle& Style, bool bParentEnabled) const
 {
 	int32 L = Super::NativePaint(Args, G, Cull, Out, LayerId, Style, bParentEnabled);
-	if (List.Num() == 0) { return L; }
-	const float Inv = 1.f / FMath::Max(0.01f, G.Scale);   // 画素 → このウィジェットの座標
+	if (List.Num() == 0 && Top.Num() == 0) { return L; }
 	if (!bMatTried)
 	{
 		bMatTried = true;
@@ -430,6 +447,8 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass.M_CC_UI_Glass"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		Glass4Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass4.M_CC_UI_Glass4"), nullptr, LOAD_NoWarn | LOAD_Quiet);     // 🔴 HUD4
 		Glass4PMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass4P.M_CC_UI_Glass4P"), nullptr, LOAD_NoWarn | LOAD_Quiet);  // 🔴 HUD4（post buffer）
+		RadialMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Radial.M_CC_UI_Radial"), nullptr, LOAD_NoWarn | LOAD_Quiet);       // 🔴 HUD4 段 B（輪の満ち）
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4] 輪の満ちの材 M_CC_UI_Radial: %s"), RadialMat ? TEXT("在る") : TEXT("🔴 無い（長押しの輪は満ちを描かない）"));
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4] すりガラスの材: 板ごとのぼかし %s・post buffer %s（tools/ue/25_import_cc_ui_parts.py が作る）"), Glass4Mat ? TEXT("在る") : TEXT("🔴 無い"), Glass4PMat ? TEXT("在る") : TEXT("🔴 無い"));
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 部品の材（β P2）: 紋章 %s・スキルの枠 %s・ガラスの板 %s（tools/ue/25_import_cc_ui_parts.py が作る）"), IconMat ? TEXT("在る") : TEXT("🔴 無い"), SkillMat ? TEXT("在る") : TEXT("🔴 無い"),
 		       GlassMat ? TEXT("在る") : TEXT("🔴 無い"));
@@ -438,12 +457,21 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	LastGlass = LastBlur = 0;
 	LastH4 = LastH4Post = 0;
 	G4Pool[0] = G4Pool[1] = 0;
+	RadPool = 0;   // 🔴 HUD4 段 B
 	int32 NPlate = 0, NIcon = 0, NSkill = 0, NGlassP = 0;
+	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
+	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上
+	return L;
+}
+
+int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
+{
+	const float Inv = 1.f / FMath::Max(0.01f, G.Scale);   // 画素 → このウィジェットの座標
 	// ---- 板と部品（順に 1 層ずつ = 重なりの順を保つ）----
-	L = PaintPlates(List.Plates, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
+	L = PaintPlates(Li.Plates, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	// ---- 折れ線（地図の道）----
 	++L;
-	for (const FXGearCCHudPoly& Pl : List.Polys)
+	for (const FXGearCCHudPoly& Pl : Li.Polys)
 	{
 		if (Pl.Pts.Num() < 2) { continue; }
 		TArray<FVector2f> Pts;
@@ -456,7 +484,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	if (GXGearCCHudLineUnder != 0)
 	{
 		bool bAny = false;
-		for (const FXGearCCHudLine& Ln : List.Lines)
+		for (const FXGearCCHudLine& Ln : Li.Lines)
 		{
 			if (!Ln.bUnder) { continue; }
 			TArray<FVector2f> Pts;
@@ -467,7 +495,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		}
 		if (bAny) { ++L; }
 	}
-	for (const FXGearCCHudLine& Ln : List.Lines)
+	for (const FXGearCCHudLine& Ln : Li.Lines)
 	{
 		if (GXGearCCHudLineUnder != 0 && Ln.bUnder) { continue; }
 		TArray<FVector2f> Pts;
@@ -476,7 +504,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, Ln.Col, true, FMath::Max(1.f, Ln.Th * Inv));
 	}
 	// ---- β P2: 線の上の板（地図の印・世界に付く撃破の印）----
-	if (List.Over.Num() > 0) { L = PaintPlates(List.Over, G, Out, L, NPlate, NIcon, NSkill, NGlassP); }
+	if (Li.Over.Num() > 0) { L = PaintPlates(Li.Over, G, Out, L, NPlate, NIcon, NSkill, NGlassP); }
 	LastScr = FVector2f(G.GetLocalSize().X * G.Scale, G.GetLocalSize().Y * G.Scale);   // 🔴 HUD4: 次のフレームの材の画面の大きさ（変わった時だけ書き直す）
 	// ---- 字（暗い縁つき）----
 	++L;
@@ -485,7 +513,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		const TSharedRef<FSlateFontMeasure> Fm = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		// p228: 名札の字（Face 1 = 細い書体）= 1 画素の暗い縁 + 影（1 画素ずらした暗い字を 1 層下に）。太い縁は細い線を呑むので 1 画素まで
 		bool bAnyName = false;
-		for (const FXGearCCHudText& T : List.Texts)
+		for (const FXGearCCHudText& T : Li.Texts)
 		{
 			if (T.Face != 1 || T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
 			const float PxS = T.Px * Inv;
@@ -502,7 +530,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 			bAnyName = true;
 		}
 		if (bAnyName) { ++L; }
-		for (const FXGearCCHudText& T : List.Texts)
+		for (const FXGearCCHudText& T : Li.Texts)
 		{
 			if (T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
 			const float PxL = T.Px * Inv;

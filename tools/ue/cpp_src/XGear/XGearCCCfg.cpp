@@ -483,6 +483,33 @@ static FAutoConsoleVariableRef CVarXGearCCHud4TextShadow(TEXT("xgear.CCHud4TextS
 static int32 GXGearCCHudMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudMock(TEXT("xgear.CCHudMock"), GXGearCCHudMock, TEXT("CC 比べの画（見本と同じ場面）: 1 = HUD の数と名前を見本の物で描く（得点 24 : 22・1:24・62 % / 38 %・味方 4 人・撃破 2 行・HP 1549 / 1600・SHIELD 70 %・残高 650 HSH・2 番を選ぶ）。描くだけ = 試合は変えない・既定 0"), ECVF_Cheat);
 static bool GXGearCCHud4Live = false;
+static int32 GXGearCCHud4TeamTone = 0;
+static FAutoConsoleVariableRef CVarXGearCCHud4TeamTone(TEXT("xgear.CCHud4TeamTone"), GXGearCCHud4TeamTone, TEXT("CC HUD4: チームの色の調子。0 = 既定 = チームの色の候補（世界と同じ）/ 1 = HUD4 の部品の青（78, 184, 232）と赤（232, 85, 114）= 棒・得点・制圧の中身・ストアの輪（Ric が決める）"));
+// 🔴 HUD4 段 B（Ric 2026-12-14・docs/100 §9.6・§9.7）: ストアのガワの口（確認部屋で全部の見えを見る = 状態を切り替える口・どれも描くだけ）
+static uint64 GXGearCCStoreOpenFrame = 0;
+static bool GXGearCCStoreKeysOff = false;
+static int32 GXGearCCStoreKeysPractice = 1;
+static FAutoConsoleVariableRef CVarXGearCCStoreKeysPractice(TEXT("xgear.CCStoreKeysPractice"), GXGearCCStoreKeysPractice, TEXT("CC HUD4 段 B: 確認部屋の 1・2・3・R・G。1 = 既定 = ストアのキー（練習の口の青の候補・出撃点へ・落とし口の練習は止まる）/ 0 = 練習の口（ストアのキーは止まる）"));
+static int32 GXGearCCStoreBal = -1;
+static FAutoConsoleVariableRef CVarXGearCCStoreBal(TEXT("xgear.CCStoreBal"), GXGearCCStoreBal, TEXT("CC HUD4 段 B: ストアの残高の見え（HSH・−1 = 既定 = ガワの 0 = 3 つとも買えない見え）。描くだけ"));
+static int32 GXGearCCStoreRate = 0;
+static FAutoConsoleVariableRef CVarXGearCCStoreRate(TEXT("xgear.CCStoreRate"), GXGearCCStoreRate, TEXT("CC HUD4 段 B: 残高の増え +N/s の見え（0 = 既定 = 出さない）。描くだけ"));
+static int32 GXGearCCStoreBought = -1;
+static FAutoConsoleVariableRef CVarXGearCCStoreBought(TEXT("xgear.CCStoreBought"), GXGearCCStoreBought, TEXT("CC HUD4 段 B: 買った後の見え（ビット 1 = 1 番・2 = 2 番・4 = 3 番 = チェックの印 + 絵を 35 %・−1 = 既定 = ガワの状態）"));
+static FString GXGearCCStoreRsv;
+static FAutoConsoleVariableRef CVarXGearCCStoreRsv(TEXT("xgear.CCStoreRsv"), GXGearCCStoreRsv, TEXT("CC HUD4 段 B: 予約の並びの見え（品の番号の字の並び 例 21 = 2 番が #1・1 番が #2・空 = 既定 = ガワの状態 = 右長押しで足す）"));
+static int32 GXGearCCStoreFund = -1;
+static FAutoConsoleVariableRef CVarXGearCCStoreFund(TEXT("xgear.CCStoreFund"), GXGearCCStoreFund, TEXT("CC HUD4 段 B: 基金の帯の見え（埋まった区切り 0〜5・−1 = 既定 = ガワの状態 = G 長押しで出る）"));
+static int32 GXGearCCStoreSel = -1;
+static FAutoConsoleVariableRef CVarXGearCCStoreSel(TEXT("xgear.CCStoreSel"), GXGearCCStoreSel, TEXT("CC HUD4 段 B: 選ぶ品の見え（0〜2 = 1〜3 番・−1 = 既定 = ガワの状態）"));
+static int32 GXGearCCStoreOpenForce = 0;
+static FAutoConsoleVariableRef CVarXGearCCStoreOpenForce(TEXT("xgear.CCStoreOpen"), GXGearCCStoreOpenForce, TEXT("CC HUD4 段 B: 1 = R のストアの画面を開いたままの見え（照準と射撃も止まる）・0 = 既定 = R で開く"));
+static float GXGearCCStoreHold = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCStoreHold(TEXT("xgear.CCStoreHold"), GXGearCCStoreHold, TEXT("CC HUD4 段 B: 長押しの輪の満ちの見え（0〜1・選んだ品の上に左長押しの輪・−1 = 既定 = ガワの状態）"));
+static int32 GXGearCCStoreRsvNow = 0;
+static FAutoConsoleVariableRef CVarXGearCCStoreRsvNow(TEXT("xgear.CCStoreRsvNow"), GXGearCCStoreRsvNow, TEXT("CC HUD4 段 B: 1〜3 = 値が変わった時にその品の予約を足す / 外す（右長押しと同じ = 弧で左下の口へ飛ぶ動きを見る）・0 = 既定"));
+static float GXGearCCStoreFlySlow = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCStoreFlySlow(TEXT("xgear.CCStoreFlySlow"), GXGearCCStoreFlySlow, TEXT("CC HUD4 段 B: 予約の動きの長さの倍率（1 = 既定 = 浮く 150 ms + 弧 400 ms / 10 = 10 倍遅く = 撮って確かめる）"));
 int32 Hud3() { return GXGearCCHud3; }
 float Hud3Back() { return FMath::Clamp(GXGearCCHud3Back, 0.f, 1.f); }
 float HudDarkDim() { return FMath::Clamp(GXGearCCHudDarkDim, 0.2f, 1.f); }
@@ -515,6 +542,27 @@ int32 HudMock() {
 #endif
 }
 void SetHud4Live(bool bLive) { GXGearCCHud4Live = bLive; }
+int32 Hud4TeamTone() { return GXGearCCHud4TeamTone; }
+FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam)
+{
+	if (GXGearCCHud4TeamTone != 1) { return TeamColor(Team, LocalTeam); }
+	return TeamIsBlue(Team, LocalTeam) ? FLinearColor(0.0739f, 0.4878f, 0.8122f, 1.f) : FLinearColor(0.8122f, 0.0892f, 0.1701f, 1.f);   // 部品の青 (78, 184, 232)・赤 (232, 85, 114) の線形
+}
+bool StoreOpen() { return GXGearCCStoreOpenFrame != 0 && GFrameCounter - GXGearCCStoreOpenFrame <= 2; }
+void SetStoreOpen(bool bOpen) { GXGearCCStoreOpenFrame = bOpen ? FMath::Max<uint64>(GFrameCounter, 1) : 0; }
+int32 StoreKeysPractice() { return GXGearCCStoreKeysPractice; }
+bool StoreKeysOff() { return GXGearCCStoreKeysOff; }
+void SetStoreKeysOff(bool bOff) { GXGearCCStoreKeysOff = bOff; }
+int32 StoreBal() { return GXGearCCStoreBal; }
+int32 StoreRate() { return GXGearCCStoreRate; }
+int32 StoreBought() { return GXGearCCStoreBought; }
+FString StoreRsv() { return GXGearCCStoreRsv; }
+int32 StoreFund() { return GXGearCCStoreFund; }
+int32 StoreSel() { return GXGearCCStoreSel; }
+int32 StoreOpenForce() { return GXGearCCStoreOpenForce; }
+float StoreHold() { return GXGearCCStoreHold; }
+int32 StoreRsvNow() { return GXGearCCStoreRsvNow; }
+float StoreFlySlow() { return GXGearCCStoreFlySlow; }
 bool Hud4Live() { return GXGearCCHud4Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組
 int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); return (GXGearCCHud3Live && S == 7) ? 8 : S; }

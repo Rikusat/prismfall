@@ -16,6 +16,7 @@
 #include "XGearCCFlow.h"         // 2026-11-24: CC の入口（xgear.CCFront）= 確認部屋の Esc の行き先
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
+#include "XGearCCCfg.h"   // 🔴 HUD4 段 B: ストアの画面が開いているか
 #include "GameFramework/PlayerInput.h"   // v56 §5: FInputKeyParams（実入力の入口）
 
 #include "XGearTuning.h"
@@ -1115,7 +1116,7 @@ void AXGearShell::Tick(float Dt)
 	if (PC && State != EXGearShellState::Match)
 	{
 		const bool bEsc = PC->IsInputKeyDown(EKeys::Escape);
-		if (bEsc && !bEscLatch)
+		if (bEsc && !bEscLatch && !XGearCCCfg::StoreOpen())   // 🔴 HUD4 段 B: 確認部屋でストアが開いている = Esc はストアを閉じる（一段戻らない）
 		{
 			RequestBack();
 		}

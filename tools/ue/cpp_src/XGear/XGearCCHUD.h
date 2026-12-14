@@ -102,6 +102,28 @@ private:
 	void H4PostSync();                  // xgear.CCHud4Blur 2 の間だけ、post buffer の写し（SPostBufferUpdate）をウィジェットの下に置く
 	TSharedPtr<class SWidget> H4PostW;
 	float LookH4LogT = -99.f;
+	// 🔴 HUD4 段 B（docs/100 §9.6・§9.7・store_v1）: ストアのガワの状態（手元だけ・購入の仕組みは無い）。入力 = H4StoreInput（DrawH4Store の頭で毎フレーム）
+	void H4StoreInput(class AXGearCCPawn* Me);
+	bool bStOpen = false;                // R のストアの画面
+	int32 StSel = -1, StHov = -1;        // 選んだ品 0〜2（−1 = 無し）/ 指す所（0〜2 = 品・10〜12 = 予約の口）
+	float StSelT = -99.f;                // 選んだ時刻（画面の外では 10 秒で外れる）
+	bool bStKey[8] = { false, false, false, false, false, false, false, false };   // 1 2 3 R G Esc 左 右 の前のフレーム
+	float StKeyT[8] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };               // 押した時刻
+	FVector4f StItemR[3], StSlotR[3];     // 品の枠・予約の口の線の箱（画面の画素 = マウスの当たり）
+	int32 StHoldKind = 0, StHoldAt = -1; // 長押し 1 = 数字・2 = 左・3 = 右・4 = G / 先
+	float StHoldT = 0.f;
+	bool bStHoldDone = false;
+	float StFlashT = -99.f;              // 光った時刻（買った見えの仮）
+	int32 StFlashAt = -1;
+	TArray<int32> StRsv;                 // 予約の並び（品 0〜2・先頭 = #1）
+	float StFlyT0 = -99.f;               // 予約の動き（弧で左下の口へ）
+	int32 StFlyItem = -1, StFlySlot = -1;
+	bool bStFund = false;                // 基金の帯（G 長押し・20 秒）
+	float StFundT0 = -99.f;
+	int32 StFundN = 0;
+	int32 StLogN[6] = { 0, 0, 0, 0, 0, 0 };   // 記録: 開閉・選んだ・光った・予約・外した・基金
+	int32 StRsvNowLast = 0;              // 口 xgear.CCStoreRsvNow の前の値
+	float StoreLogT = -99.f;
 	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
 	float LookSkillX0 = -1.f, LookSkillGap = 0.f;
@@ -118,6 +140,7 @@ private:
 	int32 PartsLogN = 0;
 	float PartsLogT = -99.f;
 	FXGearCCHudList HudList;
+	FXGearCCHudList HudListTop;   // 🔴 HUD4 段 B: 上の層（R のストアの画面・リスポーン待ち・作戦会議）= ウィジェットが HUD の字より上に描く
 	int32 LookBracketN = 0;
 	int32 LookAllyNameN = 0, LookAllyHiddenN = 0, LookAllyDecoyN = 0;   // p228: 味方の名札の計器（描いた・壁越しで描かなかった・分身で描かなかった）
 	bool bLookKillAnchored = false;     // 段 7: このフレーム、撃破の印を相手の位置に出した

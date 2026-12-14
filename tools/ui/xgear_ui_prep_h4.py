@@ -165,6 +165,11 @@ def _src_rows(M, base):
     if os.path.isdir(di):
         for it in ITEMS:
             want.append(("H4I_" + it, os.path.join(di, "XGEAR_HUD4_item_%s.png" % it), "sq256"))
+    dsf = os.path.join(base, "hud4_store", "frame")
+    if os.path.isdir(dsf):
+        # 🔴 段 B: 説明の欄の枠 = すりガラスの部品（線・板の形・照り）= HUD4 の番号へ（H4Part で描く・2 倍の絵）。H4S_ の写し（asis）は残す
+        for suf, fn in (("", "XGEAR_HUD4_store_info_panel.png"), ("_mask", "XGEAR_HUD4_store_info_panel_mask.png"), ("_glint", "XGEAR_HUD4_store_info_panel_glint.png")):
+            want.append(("H4_store_info_panel" + suf, os.path.join(dsf, fn), "part"))
     for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",))):
         dg = os.path.join(base, grp)
         if not os.path.isdir(dg):

@@ -102,7 +102,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Now = GetWorld()->GetRealTimeSeconds();
 	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
 	const int32 Mock = XGearCCCfg::HudMock();
-	const FLinearColor CM = XGearCCCfg::TeamColor(Me->Team, Me->Team);
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
 	H4StoreInput(Me);
 	int32 Bal = 0, Rate = 0, Sel = StSel, Bought = 0, FundN = bStFund ? StFundN : -1, HoldKind = StHoldKind, HoldAt = StHoldAt;
 	float HoldK = (StHoldKind >= 1 && StHoldKind <= 3 && !bStHoldDone) ? FMath::Clamp(StHoldT / 0.8f, 0.f, 1.f) : 0.f;

@@ -2504,7 +2504,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (Pressed(EKeys::Enter)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
 			else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 抜けるのをやめた（試合を続ける）")); }
 		}
-		else if (Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::UiOpen, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
+		else if (Pressed(EKeys::Escape) && !XGearCCCfg::StoreOpen()) { XGearCCSound::Play(XGearCCSound::EId::UiOpen, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
 		break;
 	case EStage::Result:
 	{
@@ -2715,6 +2715,7 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 		const bool bEdge = bDown && !bKeyLatch[i];
 		bKeyLatch[i] = bDown;
 		if (!bEdge) { continue; }
+		if (!XGearCCCfg::StoreKeysOff() && XGearCCCfg::StoreKeysPractice() != 0 && XGearCCCfg::Hud4Live() && (i <= 2 || i == 6 || i == 14)) { continue; }   // 🔴 HUD4 段 B: 1・2・3・R・G = ストアのキー（口 xgear.CCStoreKeysPractice 0 = 練習の口）
 		++KeyEdges[i];
 		if (i == 14)
 		{
@@ -5133,6 +5134,8 @@ void AXGearCCGameMode::TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 		P->bRigDriven = false;
 		RigWall0 = P->Move->WallHits;
 		KeyStep = 0; KeyOk = 0; KeyNg = 0; KeyT = 0.f; bKeyHeld = false; KeyBad.Reset();
+		XGearCCCfg::SetStoreKeysOff(true);   // 🔴 HUD4 段 B: このリグは練習の口のキー（1・2・R・G）を試す = ストアのキーを止める（判定の後に戻す）
+		UE_LOG(LogTemp, Warning, TEXT("[CC-KEY-RIG] ストアのキーを止めた（リグの間だけ = 練習の口のキーを試す・xgear.CCStoreKeysPractice は触らない）"));
 		KeyRide0[0] = GXGearCCRide; KeyRide0[1] = GXGearCCHand; KeyRide0[2] = GXGearCCAim; KeyRide0[3] = GXGearCCAimSensStep;   // 🔴 C-4H: 終わりに戻す
 		KeyFL0[0] = GXGearCCFreeLookToggle; KeyFL0[1] = GXGearCCFreeLookReturn; KeyFL0[2] = GXGearCCFreeLookNums;
 		RigPhase = 1;
@@ -5149,6 +5152,7 @@ void AXGearCCGameMode::TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 		if (bColorRow) { GXGearCCColorRow = 0; }
 		P->bRigDriven = true;
 		P->SetDrive(0.f, 0.f, true);
+		XGearCCCfg::SetStoreKeysOff(false);   // 🔴 HUD4 段 B: ストアのキーを戻す
 		UE_LOG(LogTemp, Warning, TEXT("[CC-KEY-RIG] 判定 %s 実キーの経路 %d / %d 段 ✅%s%s ｜ 走った間の壁 %d 回 ｜ 終わりの位置 (%.1f, %.1f)"),
 		       KeyNg == 0 ? TEXT("✅") : TEXT("🔴"), KeyOk, NSteps, KeyNg ? TEXT(" ｜ 🔴 外れ: ") : TEXT(""), *KeyBad,
 		       P->Move->WallHits - RigWall0, P->MapXY().X, P->MapXY().Y);
