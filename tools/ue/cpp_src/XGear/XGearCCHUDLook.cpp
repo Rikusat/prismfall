@@ -4815,7 +4815,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 			Lay(RNm[r], RNb[r][0], RNb[r][1], RNb[r][2], RNb[r][3], bTaken ? FLinearColor(0.588f, 0.620f, 0.675f, 1.f) : FLinearColor::White);
 			Lay(RDs[r], RDb[r][0], RDb[r][1], RDb[r][2], RDb[r][3], bTaken ? FLinearColor(0.47f, 0.50f, 0.557f, 1.f) : FLinearColor(0.80f, 0.83f, 0.88f, 1.f));
 			if (bMineR) { Lay(TEXT("H4M_meeting_card_mine"), 1816.f, 215.f + 130.f * float(r), 52.5f, 21.5f, CMl); }
-			else if (bTaken) { FBigNum Bn; H4Text(Canvas, PX(1868.f), PY(226.f + 130.f * float(r)), Holder, A(FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 1.f), 17.f * K, 2); }
+			else if (bTaken) { SmallText(PX(1868.f), PY(226.f + 130.f * float(r)), Holder, FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 17.f * K, 2, 1); }   // 🔴 段 D 直し 6: 札の味方の名前 = 名札（p228）= 下限の外の大きさ（下限の大きさでは長いロール名ディフェンダーとぶつかった）
 			else { Lay(TEXT("H4M_meeting_card_free"), 1832.5f, 215.f + 130.f * float(r), 35.f, 21.f, FLinearColor(0.84f, 0.87f, 0.92f, 1.f)); }
 			Hit(1480.f, Y, 400.f, 118.f, r + 1);
 		}
