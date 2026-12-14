@@ -514,6 +514,26 @@ namespace
 		H4Part(TEXT("keycap"), XGearCCHudPartsGen::H4I_keycap, Xc - 49.5f * S, Ky + Kw * 0.5f - 26.f * S, S, 1.f, bOn ? 1.f : 0.55f);
 	}
 	FString H4Num(int32 V) { return V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
+	// 🔴 批評役 2 回目: 台形の中身（kL・kR = 左右の端を傾ける量 1 = 下の辺が外へ Sl・−1 = 平行四辺形の右の端 / 0 = 縦）。整数の画素の 1 画素の帯（重ねない = 半透明でも縞にならない）
+	void H4Trap(UCanvas* C, float X, float Y, float Wd, float Hd, float Sl, float kL, float kR, const FLinearColor& Col)
+	{
+		if (Wd <= 0.5f || Hd <= 0.5f || Col.A <= 0.01f) { return; }
+		const float Y0 = FMath::RoundToFloat(Y), Y1 = FMath::Max(Y0 + 1.f, FMath::RoundToFloat(Y + Hd));
+		const int32 N = FMath::Clamp(int32(Y1 - Y0), 1, 96);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float Tm = (float(i) + 0.5f) / float(N), D = Sl * (1.f - Tm);
+			const float X0 = X + D * kL, X1 = X + Wd - D * kR;
+			if (X1 - X0 > 0.25f) { LTile(C, X0, Y0 + float(i), X1 - X0, 1.f, Col); }
+		}
+	}
+	// 丸い点（Slate の角の丸い箱・ぼかし無し = 縁が滑らか）: 制圧の棒の玉と光
+	void H4Dot(float Cx, float Cy, float R, const FLinearColor& Col)
+	{
+		if (!GL || R <= 0.5f || Col.A <= 0.01f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - R, Cy - R); P.Size = FVector2f(R * 2.f, R * 2.f); P.Style = 6; P.Ghost = 1.f; P.Chamfer = R; P.Tint = Col;
+		GL->Plates.Add(P);
+	}
 	// 見本の場面（xgear.CCHudMock 1）の味方 4 人 = 見本の名前とロール（HARROW ディフェンダー・KLIO サポート・ORRERY オペレーター・VEX ジャマー）
 	struct FH4MockAlly { const TCHAR* Name; int32 Role; float Hp; };
 	const FH4MockAlly H4MockAllies[4] = { { TEXT("HARROW"), 1, 1.f }, { TEXT("KLIO"), 2, 1.f }, { TEXT("ORRERY"), 3, 1.f }, { TEXT("VEX"), 4, 1.f } };
@@ -3155,6 +3175,7 @@ namespace
 	void H3Bar(UCanvas* C, float X, float Y, float Wd, float Hd, float Sl, const FLinearColor& Col)
 	{
 		if (Wd <= 0.5f || Hd <= 0.5f) { return; }
+		if (GH4Live) { H4Trap(C, X, Y, Wd, Hd, Sl, 1.f, -1.f, Col); return; }   // 🔴 HUD4（批評役 2 回目 = 端の段差）: 1 画素の帯の平行四辺形
 		const int32 N = FMath::Clamp(FMath::CeilToInt(Hd / 2.f), 2, 10);
 		for (int32 i = 0; i < N; ++i)
 		{
@@ -3758,11 +3779,37 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else if (OwnC == Mine) { Km = 1.f; if (Cap == Theirs) { Kt = Pg; Km = 1.f - Pg; } }
 		else if (OwnC == Theirs) { Kt = 1.f; if (Cap == Mine) { Km = Pg; Kt = 1.f - Pg; } }
 		else { if (Cap == Mine) { Km = Pg; } else if (Cap == Theirs) { Kt = Pg; } }
-		const float In = 2.5f * U, Fy = FyC - 6.f * U + In, Fh = 12.f * U - In * 2.f, Fx1 = Fx + In, Fw1 = Fw - In * 2.f;
-		H3Bar(Canvas, Fx1, Fy, Fw1, Fh, 0.f, FLinearColor(0.f, 0.f, 0.02f, 0.40f));
-		H3Bar(Canvas, Fx1, Fy, Fw1 * Km, Fh, 0.f, FLinearColor(CM.R, CM.G, CM.B, 0.96f));
-		H3Bar(Canvas, Fx1 + Fw1 * (1.f - Kt), Fy, Fw1 * Kt, Fh, 0.f, FLinearColor(CT.R, CT.G, CT.B, 0.96f));
-		if (Km > 0.005f && Km < 0.995f) { H3Disc(Canvas, Fx1 + Fw1 * Km, FyC, 6.f * U, FLinearColor(1.f, 1.f, 1.f, 0.95f)); }   // 境 = 白い玉（見本）
+		// 🔴 批評役 2 回目（見本 3 枚とも同じ）: 中身 = 下の辺が広い台形・玉の側へ明るくなる色の流れ・白い丸い玉 + 淡い光・棒の下に節つきの短い線 2 本
+		const float In = 1.5f * U, Fy = FyC - 6.f * U + In, Fh = 12.f * U - In * 2.f, Fx1 = Fx + In, Fw1 = Fw - In * 2.f, Sl = Fh * 0.9f;
+		H4Trap(Canvas, Fx1, Fy, Fw1, Fh, Sl, 1.f, 1.f, FLinearColor(0.f, 0.f, 0.02f, 0.40f));
+		const float Xk = Fx1 + Fw1 * Km, Xe = Fx1 + Fw1 * (1.f - Kt);   // 玉 = 自チームの中身の右の端 / 相手の中身の左の端
+		if (Km > 0.002f) { H4Trap(Canvas, Fx1, Fy, Fw1 * Km, Fh, Sl, 1.f, Km >= 0.998f ? 1.f : 0.f, FLinearColor(CM.R, CM.G, CM.B, 0.96f)); }
+		if (Kt > 0.002f) { H4Trap(Canvas, Xe, Fy, Fw1 * Kt, Fh, Sl, Kt >= 0.998f ? 1.f : 0.f, 1.f, FLinearColor(CT.R, CT.G, CT.B, 0.96f)); }
+		{
+			// 色の流れ = 玉の側の 8 本の縦の帯（白を 0 → 0.38）。端の傾きの所には掛けない
+			const int32 Ng = 8;
+			const float Gm = FMath::Min(Fw1 * 0.30f, Fw1 * Km - Sl), Gt = FMath::Min(Fw1 * 0.30f, Fw1 * Kt - Sl);
+			for (int32 j = 0; j < Ng; ++j)
+			{
+				const float A = 0.38f * FMath::Pow((float(j) + 1.f) / float(Ng), 1.5f);   // j = 0 が玉から遠い
+				if (Gm > 2.f) { LTile(Canvas, Xk - Gm + Gm * float(j) / float(Ng), Fy, Gm / float(Ng), Fh, FLinearColor(1.f, 1.f, 1.f, A)); }
+				if (Gt > 2.f) { LTile(Canvas, Xe + Gt - Gt * float(j + 1) / float(Ng), Fy, Gt / float(Ng), Fh, FLinearColor(1.f, 1.f, 1.f, A)); }
+			}
+		}
+		if (Km > 0.005f && Km < 0.995f)   // 境 = 白い丸い玉（見本 = 直径 ≈ 18 画素 / 941）+ 淡い光 2 重
+		{
+			H4Dot(Xk, FyC, 14.f * U, FLinearColor(1.f, 1.f, 1.f, 0.08f));
+			H4Dot(Xk, FyC, 10.5f * U, FLinearColor(1.f, 1.f, 1.f, 0.18f));
+			H4Dot(Xk, FyC, 8.f * U, FLinearColor(1.f, 1.f, 1.f, 0.97f));
+		}
+		{
+			// 棒の下の節つきの短い線 2 本（見本 = 棒 448 画素の時 左 −20〜+86・右 −81.5〜+21・棒の真ん中の 21 画素下・節 = 内の端）。部品 node_line_short（節 = 左の端）= 左は鏡
+			const float K = Fw1 / 448.f, Ly = FyC + 21.f * K, Sn = 106.f * K / 135.f;   // 線の長さ = 絵の線（x 12〜147）を 106 画素へ
+			const float Wn = H4W[H4I_node_line_short] * Sn, Hn = H4H[H4I_node_line_short] * Sn;
+			const FLinearColor Tn(1.f, 1.f, 1.f, 0.85f);
+			H4Lines(TEXT("node_line_short"), H4I_node_line_short, Fx1 - 20.f * K - 16.f * Sn, Ly - 17.5f * Sn, Wn, Hn, Tn, -1.f, -1.f, true, false);
+			H4Lines(TEXT("node_line_short"), H4I_node_line_short, Fx1 + Fw1 - 81.5f * K - 12.f * Sn, Ly - 17.5f * Sn, Wn, Hn, Tn, -1.f, -1.f, false, false);
+		}
 		if (!bMock && G->bCoreContested)
 		{
 			const float Pu = 0.55f + 0.45f * (0.5f + 0.5f * FMath::Sin(Rt * 7.f));
@@ -3770,8 +3817,8 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LLine(Canvas, Fx1, Fy - 2.f, Fx1 + Fw1, Fy - 2.f, Ac, 2.f); LLine(Canvas, Fx1, Fy + Fh + 2.f, Fx1 + Fw1, Fy + Fh + 2.f, Ac, 2.f);
 		}
 		FBigNum Bn;
-		H4Text(Canvas, Fx - 16.f * U, FyC, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), Lift(CM, 0.35f), 22.f * U, 2);
-		H4Text(Canvas, Fx + Fw + 16.f * U, FyC, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), Lift(CT, 0.35f), 22.f * U, 0);
+		H4Text(Canvas, Fx - 16.f * U, FyC, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Km * 100.f)), FLinearColor(0.92f, 0.94f, 0.97f, 1.f), 22.f * U, 2);   // 🔴 批評役 2 回目: 白（見本 3 枚とも）
+		H4Text(Canvas, Fx + Fw + 16.f * U, FyC, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), FLinearColor(0.92f, 0.94f, 0.97f, 1.f), 22.f * U, 0);
 	}
 	// ④ 右上のストア（ガワ）
 	DrawH4Store(Me, G);
