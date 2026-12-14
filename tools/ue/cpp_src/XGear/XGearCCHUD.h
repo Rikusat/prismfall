@@ -124,6 +124,12 @@ private:
 	int32 StLogN[6] = { 0, 0, 0, 0, 0, 0 };   // 記録: 開閉・選んだ・光った・予約・外した・基金
 	int32 StRsvNowLast = 0;              // 口 xgear.CCStoreRsvNow の前の値
 	float StoreLogT = -99.f;
+	// 🔴 HUD4 段 C（docs/94 §2.17）: リスポーン待ちの画面（上の層）
+	void DrawH4Respawn(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	float RespT0 = -1.f, RespEndT = -1.f, RespNumT = -99.f, RespLogT = -99.f;   // 倒れの始め・出撃の時刻（実時間）・数が替わった時刻
+	int32 RespLastN = -1, RespKTeam = -1, RespKRole = -1;
+	FString RespKName;
+	float RespRemKeep = 0.f, RespTotKeep = 0.f;   // 出撃の後の 250 ms に描く控え
 	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
 	float LookSkillX0 = -1.f, LookSkillGap = 0.f;

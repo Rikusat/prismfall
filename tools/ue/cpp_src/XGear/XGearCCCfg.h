@@ -103,6 +103,14 @@ namespace XGearCCCfg
 	int32 StoreSel();                   // xgear.CCStoreSel（選ぶ品 0〜2・−1 = ガワの状態）
 	int32 StoreOpenForce();             // xgear.CCStoreOpen（1 = R の画面を開いたままの見え・0 = ガワの状態）
 	float StoreHold();                  // xgear.CCStoreHold（長押しの輪の満ちの見え 0〜1・−1 = ガワの状態）
+	// 🔴 HUD4 段 C（docs/94 §2.17）: リスポーン待ちの画面の口
+	int32 Resp4();                      // xgear.CCResp4（1 = 既定 = HUD4 のリスポーン待ちの画面 / 0 = 段 A の輪）
+	float Resp4BlinkSec();              // xgear.CCResp4BlinkSec（下段の点滅の周期 1.6 秒）
+	float Resp4BlinkMin();              // xgear.CCResp4BlinkMin（最も暗い時の明るさ 0.35）
+	float Resp4Plate();                 // xgear.CCResp4Plate（暗い板の濃さの倍率 1 = 絵のまま 0.62〜0.79）
+	float Resp4Blur();                  // xgear.CCResp4Blur（後ろのぼかし 11 = 1080 の画素の σ・0 = ぼかさない）
+	int32 Resp4MockRun();               // xgear.CCResp4MockRun（見本の場面 3 の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す）
+	float Resp4Slow();                  // xgear.CCResp4Slow（入り・出・数の替わりの動きを N 倍遅く = 撮る時）
 	int32 StoreHoldKind();              // xgear.CCStoreHoldKind（xgear.CCStoreHold の輪の種類 2 = 左 = 自チームの色・既定 / 3 = 右 = 白）
 	int32 StoreRsvNow();                // xgear.CCStoreRsvNow（1〜3 = 値が変わった時にその品の予約を足す / 外す = 右長押しと同じ・動きを見る）
 	float StoreFlySlow();               // xgear.CCStoreFlySlow（予約の動きの長さの倍率・既定 1 = 550 ms・撮る時に遅く）

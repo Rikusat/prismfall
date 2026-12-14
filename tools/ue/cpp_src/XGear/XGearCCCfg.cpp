@@ -507,6 +507,20 @@ static int32 GXGearCCStoreOpenForce = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreOpenForce(TEXT("xgear.CCStoreOpen"), GXGearCCStoreOpenForce, TEXT("CC HUD4 段 B: 1 = R のストアの画面を開いたままの見え（照準と射撃も止まる）・0 = 既定 = R で開く"));
 static float GXGearCCStoreHold = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCStoreHold(TEXT("xgear.CCStoreHold"), GXGearCCStoreHold, TEXT("CC HUD4 段 B: 長押しの輪の満ちの見え（0〜1・選んだ品の上に左長押しの輪・−1 = 既定 = ガワの状態）"));
+static int32 GXGearCCResp4 = 1;
+static FAutoConsoleVariableRef CVarXGearCCResp4(TEXT("xgear.CCResp4"), GXGearCCResp4, TEXT("CC HUD4 段 C: 1 = 既定 = リスポーン待ちの画面（倒されました・倒した敵・残り秒の輪・リスポーンします）/ 0 = 段 A の輪だけ"));
+static float GXGearCCResp4BlinkSec = 1.6f;
+static FAutoConsoleVariableRef CVarXGearCCResp4BlinkSec(TEXT("xgear.CCResp4BlinkSec"), GXGearCCResp4BlinkSec, TEXT("CC HUD4 段 C: 下段「リスポーンします」の点滅の周期（秒・既定 1.6 = sine で 1 往復）"));
+static float GXGearCCResp4BlinkMin = 0.35f;
+static FAutoConsoleVariableRef CVarXGearCCResp4BlinkMin(TEXT("xgear.CCResp4BlinkMin"), GXGearCCResp4BlinkMin, TEXT("CC HUD4 段 C: 点滅の最も暗い時の明るさ（既定 0.35 = 100 % ↔ 35 %）"));
+static float GXGearCCResp4Plate = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCResp4Plate(TEXT("xgear.CCResp4Plate"), GXGearCCResp4Plate, TEXT("CC HUD4 段 C: 暗い板の濃さの倍率（既定 1 = 絵のまま = 真ん中 0.62 → 四隅 0.79・0〜1）"));
+static float GXGearCCResp4Blur = 11.f;
+static FAutoConsoleVariableRef CVarXGearCCResp4Blur(TEXT("xgear.CCResp4Blur"), GXGearCCResp4Blur, TEXT("CC HUD4 段 C: 後ろのぼかしの強さ（1080 の画面の画素の σ・既定 11・0 = ぼかさない）"));
+static int32 GXGearCCResp4MockRun = 0;
+static FAutoConsoleVariableRef CVarXGearCCResp4MockRun(TEXT("xgear.CCResp4MockRun"), GXGearCCResp4MockRun, TEXT("CC HUD4 段 C: 見本の場面（xgear.CCHudMock 3）の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す（数の替わりと弧の動きを見る）"));
+static float GXGearCCResp4Slow = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCResp4Slow(TEXT("xgear.CCResp4Slow"), GXGearCCResp4Slow, TEXT("CC HUD4 段 C: リスポーン待ちの画面の入り・出・数の替わりの動きを N 倍遅く（撮って確かめる・既定 1）"));
 static int32 GXGearCCStoreHoldKind = 2;
 static FAutoConsoleVariableRef CVarXGearCCStoreHoldKind(TEXT("xgear.CCStoreHoldKind"), GXGearCCStoreHoldKind, TEXT("CC HUD4 段 B: xgear.CCStoreHold の輪の種類（2 = 既定 = 左長押し = 自チームの色 / 3 = 右長押し = 白）"));
 static int32 GXGearCCStoreRsvNow = 0;
@@ -568,6 +582,13 @@ int32 StoreSel() { return GXGearCCStoreSel; }
 int32 StoreOpenForce() { return GXGearCCStoreOpenForce; }
 float StoreHold() { return GXGearCCStoreHold; }
 int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }
+int32 Resp4() { return GXGearCCResp4; }
+float Resp4BlinkSec() { return GXGearCCResp4BlinkSec; }
+float Resp4BlinkMin() { return GXGearCCResp4BlinkMin; }
+float Resp4Plate() { return GXGearCCResp4Plate; }
+float Resp4Blur() { return GXGearCCResp4Blur; }
+int32 Resp4MockRun() { return GXGearCCResp4MockRun; }
+float Resp4Slow() { return GXGearCCResp4Slow; }
 int32 StoreRsvNow() { return GXGearCCStoreRsvNow; }
 float StoreFlySlow() { return GXGearCCStoreFlySlow; }
 void SetStoreRect(int32 K, const FVector4f& R) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; if (I >= 0 && I < 6) { GXGearCCStoreRects[I] = R; } }
