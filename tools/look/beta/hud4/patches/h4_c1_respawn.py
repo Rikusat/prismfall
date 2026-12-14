@@ -21,6 +21,7 @@ h = rep(h, "\tint32 StoreHoldKind();",
         "\tfloat Resp4Plate();                 // xgear.CCResp4Plate（暗い板の濃さの倍率 1 = 絵のまま 0.62〜0.79）\n"
         "\tfloat Resp4Blur();                  // xgear.CCResp4Blur（後ろのぼかし 11 = 1080 の画素の σ・0 = ぼかさない）\n"
         "\tint32 Resp4MockRun();               // xgear.CCResp4MockRun（見本の場面 3 の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す）\n"
+        "\tfloat Resp4Slow();                  // xgear.CCResp4Slow（入り・出・数の替わりの動きを N 倍遅く = 撮る時）\n"
         "\tint32 StoreHoldKind();")
 save(H, h)
 
@@ -39,6 +40,8 @@ c = rep(c, "static int32 GXGearCCStoreHoldKind = 2;\n",
         "static FAutoConsoleVariableRef CVarXGearCCResp4Blur(TEXT(\"xgear.CCResp4Blur\"), GXGearCCResp4Blur, TEXT(\"CC HUD4 段 C: 後ろのぼかしの強さ（1080 の画面の画素の σ・既定 11・0 = ぼかさない）\"));\n"
         "static int32 GXGearCCResp4MockRun = 0;\n"
         "static FAutoConsoleVariableRef CVarXGearCCResp4MockRun(TEXT(\"xgear.CCResp4MockRun\"), GXGearCCResp4MockRun, TEXT(\"CC HUD4 段 C: 見本の場面（xgear.CCHudMock 3）の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す（数の替わりと弧の動きを見る）\"));\n"
+        "static float GXGearCCResp4Slow = 1.f;\n"
+        "static FAutoConsoleVariableRef CVarXGearCCResp4Slow(TEXT(\"xgear.CCResp4Slow\"), GXGearCCResp4Slow, TEXT(\"CC HUD4 段 C: リスポーン待ちの画面の入り・出・数の替わりの動きを N 倍遅く（撮って確かめる・既定 1）\"));\n"
         "static int32 GXGearCCStoreHoldKind = 2;\n")
 c = rep(c, "int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }\n",
         "int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }\n"
@@ -47,7 +50,8 @@ c = rep(c, "int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }
         "float Resp4BlinkMin() { return GXGearCCResp4BlinkMin; }\n"
         "float Resp4Plate() { return GXGearCCResp4Plate; }\n"
         "float Resp4Blur() { return GXGearCCResp4Blur; }\n"
-        "int32 Resp4MockRun() { return GXGearCCResp4MockRun; }\n")
+        "int32 Resp4MockRun() { return GXGearCCResp4MockRun; }\n"
+        "float Resp4Slow() { return GXGearCCResp4Slow; }\n")
 save(C, c)
 
 HH = "XGearCCHUD.h"
@@ -75,7 +79,7 @@ for head in ("void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameSt
              "void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)\n{\n",
              "int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)\n{\n"):
     s = rep(s, head, head + "\tFTopLayer TlResp(GH4RespTop ? &HudListTop : nullptr);   // 🔴 HUD4 段 C: リスポーン待ちの間は上の層（暗い板の上）\n\tFDimScope DsResp(GH4RespTop ? GH4RespDim : 0.f);\n")
-s = rep(s, "\tif (Mock == 1) { Bal = 650; Rate = 50; Sel = 1; }", "\tif (Mock == 1 || Mock == 3) { Bal = 650; Rate = 50; Sel = 1; }   // 3 = リスポーン待ちの見本の場面（ストアは 1 と同じ）")
+s = rep(s, "\tif (Mock == 1) { Bal = 650; Rate = 50; Sel = 1; }", "\tif (Mock == 1 || Mock >= 3) { Bal = 650; Rate = 50; Sel = 1; }   // 3・4 = リスポーン待ちの見本の場面（ストアは 1 と同じ）")
 s = rep(s, "\tFXGearCCHudList* const PrevGL = GL;\n\tif (bOpen && GL)", "\tFXGearCCHudList* const PrevGL = GL;\n\tconst float PrevDim = GH4Dim;\n\tif (bOpen && GL)")
 s = rep(s, "\t\tGH4Dim = 0.6f;   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す\n",
         "\t\tGH4Dim = FMath::Max(GH4Dim, 0.6f);   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す\n")

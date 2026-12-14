@@ -43,6 +43,7 @@
 ## 段 C の設計（差し込みの下書き = patches/h4_c1_respawn.py + .cpp.txt・段 B のゲートの後に当てる）
 - 上の層へ「ぼかし（Slate の後処理 = 先に描いた試合の画と残さない HUD を読む・σ = xgear.CCResp4Blur 11 × 高さ ÷ 1080）→ 暗い板（H4R_respawn_dark_plate・× xgear.CCResp4Plate）→ 字と輪（layout.json の座標）」を DrawLookTop の頭で描く（DrawH4Respawn）→ 残す HUD（DrawH4Top・Allies・Feed・Store）は GH4RespTop の間は上の層へ（すりガラスは板の暗さ GH4RespDim を足す）。残さない HUD（自分のパネル・技・地図・照準）は主の一覧 = ぼかしの下（見本どおりぼけて見える）。
 - 動き = layout.json の motion（300 ms → 250 ms → 60 ms ずつ 220 ms → 下段・数が替わる 1.10 → 1.0 / 160 ms・下段 sine 1.6 秒 100 ↔ 35 %・出撃 250 ms ease-in）。口 = xgear.CCResp4・CCResp4BlinkSec・CCResp4BlinkMin・CCResp4Plate・CCResp4Blur・CCResp4MockRun。見本の場面 = `xgear.CCHudMock 3`（REON のジャマー・残り 7 / 10 秒・ストアは見本の場面 1）。
+- 見本の場面 4 = 倒した相手が居ない（落下など・見出しは白・台は空）。撮る時の口 `xgear.CCResp4Slow N`（入り・出・数の替わり・点滅を N 倍遅く）。動きの見本 = ref/XGEAR_HUD4_respawn_motion.mp4（4.2 秒 = 待ちの間の数の替わり 8 → 7 → 6・弧が減る・下段の点滅。入りの動きは無い）= `C:/xgear_tools/hud4/mp4C/f_NNN.png`（10 コマ/秒）と遅くして撮った枚を並べる。確かめの画 = ref/XGEAR_HUD4_respawn_check.jpg（A 青・赤の敵 / B 赤・青の敵 / C 相手なし / 点滅 100 ↔ 35 %）。
 - 色抜き 40 %（README の「任意」）= 入れていない。数字の光（白 30 %・12 px）= 入れていない（Slate の字にぼかしの光が無い）→ 差の表に書く。
 
 ## 段 D の設計（下調べ）

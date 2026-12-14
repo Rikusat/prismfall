@@ -12,15 +12,16 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float H = Canvas->ClipY, W = Canvas->ClipX, K = H / 1080.f;
 	const float NowR = GetWorld()->GetRealTimeSeconds();
 	const int32 Mock = XGearCCCfg::HudMock();
-	const bool bMock3 = Mock == 3;   // 見本の場面（REON のジャマーに倒された・残り 7 / 10 秒）
+	const bool bMock3 = Mock == 3 || Mock == 4;   // 見本の場面（3 = REON のジャマーに倒された / 4 = 倒した相手が居ない = 落下など・どちらも残り 7 / 10 秒）
 	const bool bDeadNow = (Me->bDead && G->Phase != EXGearCCPhase::Ended) || bMock3;
 	if (bDeadNow) { if (RespT0 < 0.f) { RespT0 = NowR; RespLastN = -1; } RespEndT = -1.f; }
 	else if (RespT0 >= 0.f && RespEndT < 0.f) { RespEndT = NowR; }
 	if (RespT0 < 0.f) { return; }
-	const float Ot = (RespEndT >= 0.f) ? (NowR - RespEndT) / 0.25f : 0.f;
+	const float Ot = (RespEndT >= 0.f) ? (NowR - RespEndT) / (0.25f * FMath::Max(0.05f, XGearCCCfg::Resp4Slow())) : 0.f;
 	if (Ot >= 1.f) { RespT0 = -1.f; RespEndT = -1.f; return; }
 	const float Out = 1.f - Ot * Ot;   // 出撃 = 250 ms で消える（ease-in）
-	const float T = NowR - RespT0;
+	const float Slow = FMath::Max(0.05f, XGearCCCfg::Resp4Slow());   // 撮る時に動きを遅く（xgear.CCResp4Slow）
+	const float T = (NowR - RespT0) / Slow;
 	auto EaseOut = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return 1.f - (1.f - X) * (1.f - X); };
 	const float Kbg = EaseOut(T / 0.30f) * Out;
 	const float Kti = EaseOut((T - 0.30f) / 0.25f) * Out;
@@ -29,7 +30,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 倒した敵 = キルログ（DrawH3Respawn と同じ探し方 = 倒された時刻にいちばん近い「倒されたのが自分」の行を、倒されてから 1.5 秒の間だけ探して控える）
 	int32 KTeam = -1, KRole = -1;
 	FString KName;
-	if (bMock3) { KTeam = 1 - int32(Me->Team); KRole = 4; KName = TEXT("REON"); }
+	if (bMock3) { if (Mock == 3) { KTeam = 1 - int32(Me->Team); KRole = 4; KName = TEXT("REON"); } }
 	else if (Me->bDead)
 	{
 		const float RaK = Me->NetSkill.RespawnAt;
@@ -109,7 +110,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		const int32 N = FMath::Max(0, FMath::CeilToInt(Rem));
 		if (N != RespLastN) { RespLastN = N; RespNumT = NowR; }
-		const float Pop = 1.f + 0.10f * (1.f - EaseOut((NowR - RespNumT) / 0.16f));
+		const float Pop = 1.f + 0.10f * (1.f - EaseOut((NowR - RespNumT) / (0.16f * Slow)));
 		FBigNum Bn;
 		H4Text(Canvas, PX(957.f), PY(642.f), FString::Printf(TEXT("%d"), N), FLinearColor(0.871f, 0.905f, 0.955f, Kr0), 120.f * K * Pop, 1);
 	}
