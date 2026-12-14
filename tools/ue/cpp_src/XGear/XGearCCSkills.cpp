@@ -43,7 +43,7 @@ static int32 GXGearCCDecoyTell = 0;
 // 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (c)・R1）: 巡回する分身の進む強さ（型 1）。1 = 本体の今の意図（W・Space・Ctrl）に合わせる = 本体が手を離して牛歩の間は分身も牛歩（既定）/ 0 = 前（W の速さで走り続ける = 本物が読めた）
 static int32 GXGearCCDecoyIntent = 1, GXGearCCDecoyLog = 0;
 static int32 GXGearCCDecoyBack = 1;
-static FAutoConsoleVariableRef CVarXGearCCDecoyBack(TEXT("xgear.CCDecoyBack"), GXGearCCDecoyBack, TEXT("CC HUD4 段 E（Ric 2026-12-14）: 巡回する分身（型 1）も本体の S で後退する（1 = 既定 / 0 = 前 = 止まる）。サーバーの規則"));
+static FAutoConsoleVariableRef CVarXGearCCDecoyBack(TEXT("xgear.CCDecoyBack"), GXGearCCDecoyBack, TEXT("CC HUD4 段 E（Ric 2026-12-14）: 巡回する分身（型 1）も本体の S で後退する（1 = 既定 / 0 = 前 = S を写さず牛歩で前へ）。サーバーの規則"));
 static FAutoConsoleVariableRef CVarXGearCCDecoyIntent(TEXT("xgear.CCDecoyIntent"), GXGearCCDecoyIntent, TEXT("CC tune9 段 2（docs/78 §5z-36）: 巡回する分身の進む強さ（型 1・サーバーの決め）。1 = 本体の今の意図（W・Space・Ctrl）に合わせる（既定・本体が Space だけ = 分身も Space だけ・遠くの本体 = この刻みに使った入力・🔴 監査 s2b O-1 = 型 0 の写す分身も）/ 2 = t9_2g（本体が Space だけの時 分身は W + Space）/ 0 = 前（W の速さで走り続ける）"));
 static FAutoConsoleVariableRef CVarXGearCCDecoyLog(TEXT("xgear.CCDecoyLog"), GXGearCCDecoyLog, TEXT("CC tune9 段 2 の計器: 1 = 0.5 秒ごとに [CC-DECOY-SPD]（本体と分身の速さ・本体の入力）"), ECVF_Cheat);
 // 🔴 C-381（docs/78 §5z-29・Ric 2026-12-10）: 試合の計算に UE のオブジェクトの通し番号を使わない（型を 1 つ足すだけで同じ種の試合がずれた）。

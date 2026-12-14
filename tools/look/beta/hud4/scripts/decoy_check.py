@@ -1,39 +1,54 @@
 # -*- coding: utf-8 -*-
-"""HUD4 段 E: 巡回する分身の後退の判定（台本 scripts/decoy_back.txt・xgear.CCDecoyLog 1 の [CC-DECOY-SPD]）。UE なし。
-  py -3 -X utf8 tools/look/beta/hud4/scripts/decoy_check.py <ue.log>
-  行 = ① 直し（口 1）の窓 5〜9 秒: 本体が後退（< −0.5 m/s）の行で、分身も後退（< −0.5 m/s）が 8 割以上
-       ② 陰性対照（口 0）の窓 14〜18 秒: 本体が後退の行で、分身は後退しない（≥ −0.2 m/s = 前の「止まる」）が 8 割以上
-       ③ 証人 = 両方の窓に本体が後退の行が 4 以上（0 行を「通った」と読まない）
+"""HUD4 段 E: 巡回する分身（型 1）の後退の判定（[CC-DECOY-SPD] = xgear.CCDecoyLog 1）。UE なし。
+  1 台: py -3 -X utf8 tools/look/beta/hud4/scripts/decoy_check.py <ue.log>
+        = 台本 scripts/decoy_back.txt（同じランで口 1 → 0）。窓 = 直し 5〜9 秒 / 陰性対照 14〜18 秒
+  形 A: py -3 -X utf8 tools/look/beta/hud4/scripts/decoy_check.py <server.log> --net on|off
+        = 台本 43（t9_net42.sh・クライアントの役 = ジャマー）。口はサーバーに入れる（on = 既定 1 / off = xgear.CCDecoyBack 0 = 陰性対照）
+  行を選ぶ = 分身が読んだ本体の意図 W < −0.05（後退の入力）かつ 本体 < −0.5 m/s（監査 hud4_E の線）
+  ✅ の条件 = on: 分身も < −0.5 m/s が 8 割以上 / off（前 = 型 1 は S を写さず牛歩で前へ）: 分身 ≥ −0.2 m/s が 8 割以上 / 証人 = 選んだ行が 4 以上（0 行を通ったと読まない）
 """
 import io
 import re
 import sys
 
-RX = re.compile(r"\[CC-DECOY-SPD\] gt=([0-9.]+) \S+ 本体 (-?[0-9.]+) m/s（W (-?[0-9.]+)・.*?分身 \S+ (-?[0-9.]+) m/s")
+RX = re.compile(r"\[CC-DECOY-SPD\] gt=([0-9.]+) .+? 本体 (-?[0-9.]+) m/s（W (-?[0-9.]+)・.*?分身 \S+ (-?[0-9.]+) m/s")
+
+
+def judge(rows, mode, label):
+    sel = [r for r in rows if r[2] < -0.05 and r[1] < -0.5]
+    if mode == "on":
+        n = sum(1 for r in sel if r[3] < -0.5)
+        good = len(sel) >= 4 and n >= 0.8 * len(sel)
+        what = "分身も後退（< −0.5 m/s）"
+    else:
+        n = sum(1 for r in sel if r[3] >= -0.2)
+        good = len(sel) >= 4 and n >= 0.8 * len(sel)
+        what = "分身は後退しない（≥ −0.2 m/s = 前の牛歩）"
+    sp = [round(r[3], 2) for r in sel]
+    print("  %s %s: 本体が S（W < −0.05・本体 < −0.5 m/s）の行 %d・うち%s %d ｜ 分身の速さ %s%s" % ("✅" if good else "🔴", label, len(sel), what, n, sp[:10], " …" if len(sp) > 10 else ""))
+    if sel:
+        print("     本体の速さ 中央 %.2f m/s・分身の速さ 中央 %.2f m/s" % (sorted(r[1] for r in sel)[len(sel) // 2], sorted(r[3] for r in sel)[len(sel) // 2]))
+    return good
 
 
 def main():
+    a = sys.argv[1:]
     rows = []
-    for l in io.open(sys.argv[1], encoding="utf-8", errors="replace"):
+    for l in io.open(a[0], encoding="utf-8", errors="replace"):
         m = RX.search(l)
         if m:
             rows.append(tuple(float(x) for x in m.groups()))
-    def win(a, b):
-        return [r for r in rows if a <= r[0] <= b and r[1] < -0.5]
-    w1, w2 = win(5.0, 9.0), win(14.0, 18.0)
     ok = ng = 0
-    b1 = sum(1 for r in w1 if r[3] < -0.5)
-    g = len(w1) >= 4 and b1 >= 0.8 * len(w1)
-    print("  %s ① 直し（xgear.CCDecoyBack 1）: 本体が後退の行 %d・うち分身も後退 %d ｜ 分身の速さ %s" % ("✅" if g else "🔴", len(w1), b1, [round(r[3], 2) for r in w1][:10]))
-    ok += g; ng += not g
-    b2 = sum(1 for r in w2 if r[3] >= -0.2)
-    g = len(w2) >= 4 and b2 >= 0.8 * len(w2)
-    print("  %s ② 陰性対照（口 0 = 前）: 本体が後退の行 %d・うち分身は後退しない %d ｜ 分身の速さ %s" % ("✅" if g else "🔴", len(w2), b2, [round(r[3], 2) for r in w2][:10]))
-    ok += g; ng += not g
-    g = len(w1) >= 4 and len(w2) >= 4
-    print("  %s ③ 証人 = 両方の窓に本体が後退の行（%d・%d）・[CC-DECOY-SPD] の行 全部 %d" % ("✅" if g else "🔴", len(w1), len(w2), len(rows)))
-    ok += g; ng += not g
-    print("[DECOY-CHECK] %s %d / %d 行" % ("✅" if ng == 0 else "🔴", ok, ok + ng))
+    if "--net" in a:
+        mode = a[a.index("--net") + 1]
+        g = judge(rows, mode, "形 A・口 %s" % ("1（既定）" if mode == "on" else "0（陰性対照）"))
+        ok += g; ng += not g
+    else:
+        g = judge([r for r in rows if 5.0 <= r[0] <= 9.0], "on", "① 1 台・口 1（5〜9 秒）")
+        ok += g; ng += not g
+        g = judge([r for r in rows if 14.0 <= r[0] <= 18.0], "off", "② 1 台・口 0 = 陰性対照（14〜18 秒）")
+        ok += g; ng += not g
+    print("[DECOY-CHECK] %s %d / %d 行 ｜ [CC-DECOY-SPD] の行 全部 %d" % ("✅" if ng == 0 else "🔴", ok, ok + ng, len(rows)))
     return 0 if ng == 0 else 1
 
 
