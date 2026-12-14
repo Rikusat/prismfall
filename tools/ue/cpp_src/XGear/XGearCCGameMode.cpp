@@ -305,6 +305,10 @@ static float GXGearCCFmMax = 0.f;
 static int32 GXGearCCFrameUi = 0;
 static FAutoConsoleVariableRef CVarXGearCCFrameUi(TEXT("xgear.CCFrameUi"), GXGearCCFrameUi,
 	TEXT("CC 框の撮影: 1 = UI（UMG の HUD・名札の字）込みで撮る / 0 = 世界だけ（既定 = 前のまま）"));
+static int32 GXGearCCMeetRig = 0;
+static FAutoConsoleVariableRef CVarXGearCCMeetRig(TEXT("xgear.CCMeetRig"), GXGearCCMeetRig,
+	TEXT("CC HUD4 段 D: 1 = 作戦会議を実キーの経路で 1 巡（札 3・ステッカーを置く・線・Z・右クリック・C・線とステッカーを残す・Space）。会議の画面が出てから・導線の台本はこの間 会議の中で何もしない"), ECVF_Cheat);
+
 static FString GXGearCCFrameOnly;
 static FAutoConsoleVariableRef CVarXGearCCFrameOnly(TEXT("xgear.CCFrameOnly"), GXGearCCFrameOnly,
 	TEXT("CC 框（段 8）: 撮る框の名前（, : / 空白 区切り・空 = 全部）"));
@@ -2453,14 +2457,14 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (XGearCCCfg::Meet() != 0)   // 🔴 HUD4 段 D: 作戦会議（前のロール選択を置き換える）
 		{
 			if (GXGearCCFlowRig != 0 && FlowT >= 1.f && (FlowShotMask & 1) == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
-			if (GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f)
+			if (GXGearCCFlowRig != 0 && GXGearCCMeetRig == 0 && !bFlowRigRoleDone && FlowT >= 2.f)
 			{
 				// 台本: 札のクリック（前の数字キーと同じロール = 3 → サポート / 2・4 → オペレーター / ほか → ジャマー）→ 1 秒後に Space（準備完了 = 残り 5 秒）
 				const int32 Cd = GXGearCCFlowRig == 3 ? 3 : ((GXGearCCFlowRig == 2 || GXGearCCFlowRig == 4) ? 4 : 5);
 				FVector2D Cc;
 				if (HitCenter(Cd, Cc)) { bFlowRigRoleDone = true; SetRigClick(Cc); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("クリック（作戦会議の札 %d の中心 (%.0f, %.0f)）"), Cd, Cc.X, Cc.Y)); }
 			}
-			if (GXGearCCFlowRig != 0 && bFlowRigRoleDone && !bFlowRigReadyDone && FlowT >= 3.f) { bFlowRigReadyDone = true; RigPress(EKeys::SpaceBar, TEXT("Space（準備完了）")); }
+			if (GXGearCCFlowRig != 0 && GXGearCCMeetRig == 0 && bFlowRigRoleDone && !bFlowRigReadyDone && FlowT >= 3.f) { bFlowRigReadyDone = true; RigPress(EKeys::SpaceBar, TEXT("Space（準備完了）")); }
 			TickMeet(Dt, Click);
 			break;
 		}
@@ -5531,10 +5535,6 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 	}
 }
 
-static int32 GXGearCCMeetRig = 0;
-static FAutoConsoleVariableRef CVarXGearCCMeetRig(TEXT("xgear.CCMeetRig"), GXGearCCMeetRig,
-	TEXT("CC HUD4 段 D: 1 = 作戦会議を実キーの経路で 1 巡（札 3・ステッカーを置く・線・Z・右クリック・C・線とステッカーを残す・Space）。会議の画面が出てから"), ECVF_Cheat);
-
 // ════ 🔴 HUD4 段 D（Ric 2026-12-14・docs/94 §2.18）: 作戦会議 = 前のロール選択の段（EStage::RoleSelect）を置き換える（口 xgear.CCMeet 0 = 前のロール選択）════
 //   入力（実キーの口）= 札のクリック = ロール / Space か準備完了の札 = 準備完了（もう一度で取り消し）/ 1〜8 か棚のクリック = ステッカーを選ぶ → 盤面を左クリックで置く /
 //   盤面を左の長押し = 軌道（離すと先に矢印）/ 右クリック = 指した自分の物を 1 つ消す / Z = 1 つ戻す / C = 自分の物を全部消す / Esc = 試合の用意へ戻る。
@@ -5714,18 +5714,23 @@ void AXGearCCGameMode::TickMeetRig(float Dt)
 	struct FS { float T; int32 Kind; FKey K; float U0, V0, U1, V1; const TCHAR* Name; };
 	// Kind 0 = キーを押す / 1 = キーを離す / 2 = カーソルを (U0, V0) へ / 3 = 押したまま (U0, V0) → (U1, V1) へ動かす（T から 1 秒）/ 4 = カーソルを札 N（U0）の中心へ / 9 = 終わり
 	static const FS Steps[] = {
+		{ 0.8f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_0_open") },
 		{ 1.0f, 4, EKeys::Invalid, 3.f, 0, 0, 0, TEXT("カーソル → 札 3（サポート）") }, { 1.1f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（札 3）") }, { 1.2f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
 		{ 1.6f, 0, EKeys::Two, 0, 0, 0, 0, TEXT("2（守る）") }, { 1.7f, 1, EKeys::Two, 0, 0, 0, 0, TEXT("") },
 		{ 2.0f, 2, EKeys::Invalid, 0.30f, 0.66f, 0, 0, TEXT("カーソル → 盤面 (0.30, 0.66)") }, { 2.1f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 2.2f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 2.45f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_1_sticker") },
 		{ 2.6f, 2, EKeys::Invalid, 0.50f, 0.86f, 0, 0, TEXT("カーソル → 盤面 (0.50, 0.86)") }, { 2.7f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 1）") },
 		{ 2.75f, 3, EKeys::Invalid, 0.50f, 0.86f, 0.62f, 0.52f, TEXT("動かす → (0.62, 0.52)") }, { 3.9f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 1）") },
+		{ 4.15f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_2_line") },
 		{ 4.3f, 0, EKeys::Z, 0, 0, 0, 0, TEXT("Z（線 1 を戻す）") }, { 4.4f, 1, EKeys::Z, 0, 0, 0, 0, TEXT("") },
 		{ 4.8f, 2, EKeys::Invalid, 0.46f, 0.86f, 0, 0, TEXT("カーソル → 盤面 (0.46, 0.86)") }, { 4.9f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 2）") },
 		{ 4.95f, 3, EKeys::Invalid, 0.46f, 0.86f, 0.30f, 0.50f, TEXT("動かす → (0.30, 0.50)") }, { 6.1f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 2）") },
 		{ 6.5f, 2, EKeys::Invalid, 0.30f, 0.66f, 0, 0, TEXT("カーソル → 置いたステッカー") }, { 6.6f, 0, EKeys::RightMouseButton, 0, 0, 0, 0, TEXT("右クリック（ステッカーを消す）") }, { 6.7f, 1, EKeys::RightMouseButton, 0, 0, 0, 0, TEXT("") },
+		{ 6.95f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_3_erased") },
 		{ 7.1f, 0, EKeys::Five, 0, 0, 0, 0, TEXT("5（敵）") }, { 7.2f, 1, EKeys::Five, 0, 0, 0, 0, TEXT("") },
 		{ 7.4f, 2, EKeys::Invalid, 0.55f, 0.30f, 0, 0, TEXT("カーソル → 盤面 (0.55, 0.30)") }, { 7.5f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 7.6f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
 		{ 8.0f, 0, EKeys::C, 0, 0, 0, 0, TEXT("C（自分の物を全部消す）") }, { 8.1f, 1, EKeys::C, 0, 0, 0, 0, TEXT("") },
+		{ 8.35f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_4_cleared") },
 		{ 8.5f, 2, EKeys::Invalid, 0.52f, 0.87f, 0, 0, TEXT("カーソル → 盤面 (0.52, 0.87)") }, { 8.6f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左の長押し（線 3 = 残す）") },
 		{ 8.65f, 3, EKeys::Invalid, 0.52f, 0.87f, 0.70f, 0.40f, TEXT("動かす → (0.70, 0.40)") }, { 9.8f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("離す（線 3）") },
 		{ 10.1f, 0, EKeys::One, 0, 0, 0, 0, TEXT("1（攻める）") }, { 10.2f, 1, EKeys::One, 0, 0, 0, 0, TEXT("") },
@@ -5733,8 +5738,10 @@ void AXGearCCGameMode::TickMeetRig(float Dt)
 		{ 10.9f, 0, EKeys::Six, 0, 0, 0, 0, TEXT("6（待ち伏せ）") }, { 11.0f, 1, EKeys::Six, 0, 0, 0, 0, TEXT("") },
 		{ 11.2f, 2, EKeys::Invalid, 0.34f, 0.40f, 0, 0, TEXT("カーソル → 盤面 (0.34, 0.40)") }, { 11.3f, 0, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("左クリック（置く）") }, { 11.4f, 1, EKeys::LeftMouseButton, 0, 0, 0, 0, TEXT("") },
 		{ 11.8f, 2, EKeys::Invalid, 0.60f, 0.62f, 0, 0, TEXT("カーソル → 盤面 (0.60, 0.62)（ポインター）") },
+		{ 12.5f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_5_marks") },
 		{ 16.0f, 0, EKeys::SpaceBar, 0, 0, 0, 0, TEXT("Space（準備完了）") }, { 16.1f, 1, EKeys::SpaceBar, 0, 0, 0, 0, TEXT("") },
-		{ 16.5f, 9, EKeys::Invalid, 0, 0, 0, 0, TEXT("終わり") },
+		{ 16.6f, 5, EKeys::Invalid, 0, 0, 0, 0, TEXT("meet_6_ready") },
+		{ 16.7f, 9, EKeys::Invalid, 0, 0, 0, 0, TEXT("終わり") },
 	};
 	// 動かしている間（Kind 3）= 1 秒で (U0, V0) → (U1, V1)
 	if (MeetRigMoveI >= 0)
@@ -5754,6 +5761,7 @@ void AXGearCCGameMode::TickMeetRig(float Dt)
 		else if (S.Kind == 2) { At(S.U0, S.V0); }
 		else if (S.Kind == 3) { MeetRigMoveI = I; }
 		else if (S.Kind == 4) { Card(FMath::RoundToInt(S.U0)); }
+		else if (S.Kind == 5) { FlowShot(S.Name); continue; }
 		else if (S.Kind == 9) { GXGearCCMeetRig = 0; }
 		if (S.Name[0] != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-MEET-RIG] %.2f 秒 %s"), S.T, S.Name); }
 	}
