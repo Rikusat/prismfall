@@ -4,6 +4,8 @@
   行 = リグの始め〜終わりの間の [CC-STORE] の行が、決まった順に 1 つずつ現れるか（前の行の後ろで探す）+ 終わりの数（開いている間の射撃・右クリックの技の入力 = 0）
        + Esc の 2 つ（開いている間 = タイトルへ戻る？が出ない / 閉じた後 = 出る = 陽性対照）
   --neg N = 陰性対照: 行 N の手がかりの行をログから抜いた写しで判定（その行が 🔴 になるはず）
+  --resp = 段 C（xgear.CCStoreRig 2）: リグが自機を倒した行が始めより前に在り、キーの段 13 個の「倒れ中」が全部「はい」か
+           （--resp-neg = 陰性対照: 「倒れ中 はい」を 1 つ「いいえ」に替えた写しで判定 = 🔴 になるはず）
 """
 import io
 import re
@@ -33,6 +35,9 @@ def main():
         i = a.index("--neg")
         neg = int(a[i + 1])
         a = a[:i] + a[i + 2:]
+    resp = "--resp" in a or "--resp-neg" in a
+    resp_neg = "--resp-neg" in a
+    a = [x for x in a if x not in ("--resp", "--resp-neg")]
     lines = [l.rstrip("\n") for l in io.open(a[0], encoding="utf-8", errors="replace")]
     st = [i for i, l in enumerate(lines) if "[CC-STORE-RIG] 始め" in l]
     en = [i for i, l in enumerate(lines) if "[CC-STORE-RIG] 終わり" in l]
@@ -94,6 +99,23 @@ def main():
     cur = [l for l in seg if "[CC-STORE-RIG]" in l and "カーソル" in l]
     for l in cur:
         print("     " + l[l.index("[CC-STORE-RIG]"):][:120])
+    if resp:
+        # 段 C: リスポーン待ちの間に 1 巡（xgear.CCStoreRig 2）
+        kill = [l for l in lines[:st[0]] if "[CC-STORE-RIG] 自機を倒した" in l]
+        good = bool(kill) and "倒れ中 はい" in kill[-1]
+        print("  %s %2d リグが始めの前に自機を倒した ｜ %s" % ("✅" if good else "🔴", len(ROWS) + 4, kill[-1][kill[-1].index("[CC-STORE-RIG]"):][:80] if kill else "行が無い"))
+        ok += good
+        ng += (not good)
+        dd = [l for l in seg if "[CC-STORE-RIG] 倒れ中" in l]
+        if resp_neg and dd:
+            k = len(dd) // 2
+            dd[k] = dd[k].replace("倒れ中 はい", "倒れ中 いいえ")
+            print("[STORE-CHECK] 陰性対照: 「倒れ中」の %d 行目を「いいえ」に替えた写しで判定" % (k + 1))
+        yes = sum(1 for l in dd if "倒れ中 はい" in l)
+        good = len(dd) == 13 and yes == 13
+        print("  %s %2d キーの段 13 個が全部リスポーン待ちの間 ｜ 「倒れ中」の行 %d・うち「はい」%d" % ("✅" if good else "🔴", len(ROWS) + 5, len(dd), yes))
+        ok += good
+        ng += (not good)
     print("[STORE-CHECK] %s %d / %d 行" % ("✅" if ng == 0 else "🔴", ok, ok + ng))
     return 0 if ng == 0 else 1
 

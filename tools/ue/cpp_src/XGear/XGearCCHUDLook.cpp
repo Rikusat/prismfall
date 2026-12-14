@@ -421,6 +421,25 @@ namespace
 	float GH4Dim = 0.f;   // 🔴 HUD4 段 B: R の画面の暗い幕の濃さ（上の層のすりガラス = post buffer は幕の前の画を読む = 板の暗さへ足す）
 	bool GH4RespTop = false;   // 🔴 HUD4 段 C: リスポーン待ちの画面が出ている = 残す HUD（上の得点・味方の列・撃破の札・ストア）は上の層へ
 	float GH4RespDim = 0.f;    // その間の残す HUD のすりガラスへ足す暗さ（板の濃さ）
+	float GH4RespK = 0.f;      // 🔴 段 C: リスポーン待ちの入りの濃さ（0〜1）= 残す HUD の不透明度 1 − 0.14 × これ
+	// 🔴 段 C: 残す HUD = 不透明度 0.86。作った時から後に一覧へ足した部品の不透明度を、Apply（か終わり）で K 倍する
+	struct FKeepDim
+	{
+		FXGearCCHudList* L = nullptr; int32 N0[5] = { 0, 0, 0, 0, 0 }; float K = 1.f; bool bDone = false;
+		FKeepDim(FXGearCCHudList* InL, float InK) : L(InL), K(InK) { if (L) { N0[0] = L->Plates.Num(); N0[1] = L->Polys.Num(); N0[2] = L->Lines.Num(); N0[3] = L->Over.Num(); N0[4] = L->Texts.Num(); } }
+		void Apply()
+		{
+			if (bDone) { return; }
+			bDone = true;
+			if (!L || K >= 0.999f) { return; }
+			for (int32 i = N0[0]; i < L->Plates.Num(); ++i) { L->Plates[i].Tint.A *= K; }
+			for (int32 i = N0[1]; i < L->Polys.Num(); ++i) { L->Polys[i].Col.A *= K; }
+			for (int32 i = N0[2]; i < L->Lines.Num(); ++i) { L->Lines[i].Col.A *= K; }
+			for (int32 i = N0[3]; i < L->Over.Num(); ++i) { L->Over[i].Tint.A *= K; }
+			for (int32 i = N0[4]; i < L->Texts.Num(); ++i) { L->Texts[i].Col.A *= K; }
+		}
+		~FKeepDim() { Apply(); }
+	};
 	struct FDimScope { float Prev; explicit FDimScope(float D) : Prev(GH4Dim) { if (D > 0.f) { GH4Dim = FMath::Max(GH4Dim, D); } } ~FDimScope() { GH4Dim = Prev; } };
 	int32 GH4N[6] = { 0, 0, 0, 0, 0, 0 };   // 記録（10 秒ごとに 0）: 部品・板ごとのぼかし・ロゴ・品の絵・撃破の札・名札の札
 	FName H4Nm(const TCHAR* Core, const TCHAR* Suf = TEXT("")) { return FName(*FString::Printf(TEXT("H4_%s%s"), Core, Suf)); }
@@ -757,8 +776,10 @@ void AXGearCCHUD::LookFrameBegin(bool bList)
 {
 	HudList.Reset();
 	HudListTop.Reset();   // 🔴 HUD4 段 B: 上の層
+	HudListStore.Reset();   // 🔴 HUD4 段 C: 3 段目
 	GH4RespTop = false;   // 🔴 HUD4 段 C
 	GH4RespDim = 0.f;
+	GH4RespK = 0.f;
 	GL = bList ? &HudList : nullptr;
 	LookMinPx = (bList && Canvas) ? Canvas->ClipY * 0.0205f : 0.f;
 	bLookFrameOpen = bList;
@@ -986,7 +1007,7 @@ void AXGearCCHUD::LookFrameEnd()
 			for (FXGearCCHudPoly& Po : HudList.Polys) { Dm(Po.Col); }
 		}
 	}
-	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); HudW->SetTop(MoveTemp(HudListTop)); } }   // 🔴 HUD4 段 B: 上の層も渡す
+	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); HudW->SetTop(MoveTemp(HudListTop)); HudW->SetStore(MoveTemp(HudListStore)); } }   // 🔴 HUD4 段 B: 上の層も渡す
 	HudList.Reset();
 	if (GetWorld() && GetWorld()->GetTimeSeconds() - LookUmgLogT >= 10.f)
 	{
@@ -3740,6 +3761,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	FTopLayer TlResp(GH4RespTop ? &HudListTop : nullptr);   // 🔴 HUD4 段 C: リスポーン待ちの間は上の層（暗い板の上）
 	FDimScope DsResp(GH4RespTop ? GH4RespDim : 0.f);
+	FKeepDim KdResp(GH4RespTop ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);   // 🔴 段 C: 残す HUD = 0.86
 	using namespace XGearCCHudPartsGen;
 	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Cx = W * 0.5f, Rt = GetWorld()->GetTimeSeconds();
 	const bool bMock = XGearCCCfg::HudMock() != 0;
@@ -3841,6 +3863,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Text(Canvas, Fx + Fw + 16.f * U, FyC, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Kt * 100.f)), FLinearColor(0.92f, 0.94f, 0.97f, 1.f), 22.f * U, 0);
 	}
 	// ④ 右上のストア（ガワ）
+	KdResp.Apply();   // 🔴 段 C: ここまでの上の得点 = 0.86（ストアは自分で決める = R の画面は 100 %）
 	DrawH4Store(Me, G);
 	if (Rt < LookH4LogT - 11.f) { LookH4LogT = -99.f; }
 	if (Rt - LookH4LogT >= 10.f)
@@ -3978,14 +4001,15 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (XGearCCCfg::StoreOpenForce() != 0) { bOpen = true; }
 	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = XGearCCCfg::StoreHoldKind(); HoldAt = FMath::Max(Sel, 0); HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
 	if (bOpen && Sel < 0) { Sel = 0; }
+	FKeepDim KdStore((GH4RespTop && !bOpen) ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);   // 🔴 段 C: リスポーン待ちの間の閉じたストア = 0.86（開いた R の画面は 100 %）
 	const bool bShowRsv = bOpen || Rsv.Num() > 0;   // 予約の口 = R の画面の間・予約が 1 つでも在る間
 	FXGearCCHudList* const PrevGL = GL;
 	const float PrevDim = GH4Dim;
 	if (bOpen && GL)
 	{
 		// R の画面 = 上の層（HUD の字より上）: 画面全体に #03050A を 60 %（見本 hud4_store_rmode_mock）→ その上にストア・説明の欄・予約の口・STORE の帯
-		GL = &HudListTop;
-		GH4Dim = FMath::Max(GH4Dim, 0.6f);   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す
+		GL = &HudListStore;   // 🔴 HUD4 段 C: 3 段目（リスポーン待ちの「倒されました」・数より上）
+		GH4Dim = 1.f - (1.f - GH4Dim) * (1.f - 0.6f);   // 🔴 段 C: 重ねて合成（リスポーン待ちの板 0.62 の上 = 0.85）   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す
 		FXGearCCHudPlate Dk; Dk.Pos = FVector2f(0.f, 0.f); Dk.Size = FVector2f(W, H); Dk.Style = 0; Dk.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, 0.60f);
 		GL->Plates.Add(Dk);
 		LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner"));   // 焼き込みの字 1040 × 120（2 倍）= 見本の y 289〜340
@@ -4158,6 +4182,7 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	FTopLayer TlResp(GH4RespTop ? &HudListTop : nullptr);   // 🔴 HUD4 段 C: リスポーン待ちの間は上の層（暗い板の上）
 	FDimScope DsResp(GH4RespTop ? GH4RespDim : 0.f);
+	FKeepDim KdResp(GH4RespTop ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);   // 🔴 段 C: 残す HUD = 0.86
 	// 左上: 味方の列 = 4 人 = ally_list4（束）/ ほか = ally_row を同じ刻みで（README）。印 = logo_team/（自チームの色）・名前 = 棒の上・棒 = 自チームの色（HP）
 	//   置く所 = HUD3 の列の左上（線の箱の左上 = 14 U, 36.7 U）・大きさ = 見本の倍率（0.765 U / 画素）
 	using namespace XGearCCHudPartsGen;
@@ -4217,6 +4242,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	FTopLayer TlResp(GH4RespTop ? &HudListTop : nullptr);   // 🔴 HUD4 段 C: リスポーン待ちの間は上の層（暗い板の上）
 	FDimScope DsResp(GH4RespTop ? GH4RespDim : 0.f);
+	FKeepDim KdResp(GH4RespTop ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);   // 🔴 段 C: 残す HUD = 0.86
 	// 撃破の札 = 味方の列の下（8 秒以内・5 行まで = 前と同じ決まり）。1 行 = 行の板（feed_row = 味方の行の枠から CC が作った）+ 倒した側の札 chip/ と名前 + 撃破の印 + 倒された側の札と名前
 	//   札の色 = それぞれのチームの色（Ric 2026-12-14 02:02）
 	using namespace XGearCCHudPartsGen;
@@ -4466,6 +4492,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	GL = PrevGL;
 	GH4RespTop = true;   // この後の残す HUD（上の得点・味方の列・撃破の札・ストア）は上の層へ
+	GH4RespK = Kbg;   // 🔴 残す HUD の不透明度 1 − 0.14 × これ
 	GH4RespDim = FMath::Clamp(0.62f * PlateK * Kbg, 0.f, 0.95f);   // 残す HUD のすりガラス（post buffer は板の前の画を読む）= 板の暗さを足す
 	if (NowR < RespLogT - 11.f) { RespLogT = -99.f; }
 	if (NowR - RespLogT >= 10.f || (T < 0.05f))

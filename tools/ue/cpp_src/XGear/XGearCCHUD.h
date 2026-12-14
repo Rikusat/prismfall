@@ -146,6 +146,7 @@ private:
 	int32 PartsLogN = 0;
 	float PartsLogT = -99.f;
 	FXGearCCHudList HudList;
+	FXGearCCHudList HudListStore;   // 🔴 HUD4 段 C: 3 段目の層（R のストアの画面）= 上の層（リスポーン待ち）の字より上
 	FXGearCCHudList HudListTop;   // 🔴 HUD4 段 B: 上の層（R のストアの画面・リスポーン待ち・作戦会議）= ウィジェットが HUD の字より上に描く
 	int32 LookBracketN = 0;
 	int32 LookAllyNameN = 0, LookAllyHiddenN = 0, LookAllyDecoyN = 0;   // p228: 味方の名札の計器（描いた・壁越しで描かなかった・分身で描かなかった）

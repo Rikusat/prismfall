@@ -5420,7 +5420,7 @@ void AXGearCCGameMode::ChangeName(AController* Controller, const FString& NewNam
 //   長押し = 1 回目 IE_Pressed・後は毎フレーム IE_Repeat（立ち上がりを増やさない）・時間で IE_Released。判定 = tools/look/beta/hud4/scripts/h4_store_check.py
 static int32 GXGearCCStoreRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreRig(TEXT("xgear.CCStoreRig"), GXGearCCStoreRig,
-	TEXT("CC HUD4 段 B: 1 = ストアのガワを実キーの経路で 1 巡（R・2・Esc・1 の長押し・R・カーソル・右と左の長押し・G の長押しとタップ・Esc × 3）。HUD4 が描かれてから 3 秒で始める"), ECVF_Cheat);
+	TEXT("CC HUD4 段 B: 1 = ストアのガワを実キーの経路で 1 巡（R・2・Esc・1 の長押し・R・カーソル・右と左の長押し・G の長押しとタップ・Esc × 3）。HUD4 が描かれてから 3 秒で始める / 2 = 段 C: 3 秒で自機を倒し（リグの killme）、1.5 秒後からリスポーン待ちの間に同じ 1 巡（xgear.CCRespawnSec 30 と使う）"), ECVF_Cheat);
 void AXGearCCGameMode::TickStoreRig(float Dt)
 {
 	if (GXGearCCStoreRig == 0) { return; }
@@ -5429,8 +5429,15 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 	if (!PC || !P || !P->Move) { return; }
 	if (StoreRigT < 0.f)
 	{
+		const float PrevLive = StoreRigLive;
 		StoreRigLive = XGearCCCfg::Hud4Live() ? StoreRigLive + Dt : 0.f;
-		if (StoreRigLive < 3.f) { return; }
+		if (GXGearCCStoreRig == 2)   // 🔴 HUD4 段 C: リスポーン待ちの間に 1 巡
+		{
+			if (PrevLive < 3.f && StoreRigLive >= 3.f) { VfxDo(TEXT("killme")); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 自機を倒した（リグの killme）・倒れ中 %s"), P->bDead ? TEXT("はい") : TEXT("いいえ")); }
+			if (StoreRigLive < 4.5f) { return; }
+			if (!P->bDead) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 倒れていない = 待ちの間の試しにならない（終わる）")); GXGearCCStoreRig = 0; StoreRigLive = 0.f; return; }
+		}
+		else if (StoreRigLive < 3.f) { return; }
 		StoreRigT = 0.f; StoreRigStep = 0; StoreRigFire = 0; StoreRigAlt = 0; StoreRigOpenFrames = 0; StoreRigHeldUntil = -1.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 始め（実キーの口 = PlayerController::InputKey・カーソル = SetMouseLocation）"));
 	}
@@ -5476,6 +5483,7 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 			StoreRigHeld = S.K; StoreRigHeldUntil = StoreRigT + S.Dur;
 			PC->InputKey(FInputKeyParams(S.K, IE_Pressed, 1.0, false));
 			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] %.1f 秒 %s"), S.T, S.Name);
+			if (GXGearCCStoreRig == 2) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 倒れ中 %s ｜ %.1f 秒"), P->bDead ? TEXT("はい") : TEXT("いいえ"), S.T); }   // 🔴 段 C
 		}
 		else if (S.Kind == 1)
 		{
