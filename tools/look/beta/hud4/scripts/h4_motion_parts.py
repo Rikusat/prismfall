@@ -133,7 +133,28 @@ def main():
     gen_soft("glint_star", 275, 61, star)
     # 危険の縁の六角（段 G4・見本 hud4_motion_small_v1 の 9.4〜11.8 秒）= 1920 × 1080 の縁だけの六角の線（内へ 90 画素で消える・真ん中は透明）
     edge_hex()
+    # 🔴 段 F 直し 5: 得点板の下の印（ひし形）= 絵で描く（線を折れ線で描くと端の細りで角や始まりに切れ目が出た = 批評 2 回目 X6）
+    marks()
     print("作った:", " ".join("%s %d×%d" % (k, v[0], v[1]) for k, v in made.items()), "+ gen light_band・glint_star・danger_hex")
+
+
+def marks(N=256, Tip=200.0):
+    """印の絵 5 枚（256 四方・ひし形の先から先 = 200 画素 = 光の余白つき）。色は UE が付ける（白で描く）:
+       mark_fill = 中の塗り / mark_glow = 外の淡い光 / mark_line = 色の線（3.2 % の太さ）/ mark_white = 白い芯（1.3 %）/ mark_core = 中の小さなひし形（0.40 倍）"""
+    S = 4
+    c = N * S / 2.0
+    R = Tip * S / 2.0
+    yy, xx = np.mgrid[0:N * S, 0:N * S].astype(np.float32)
+    l1 = (np.abs(xx + 0.5 - c) + np.abs(yy + 0.5 - c)) / R   # ひし形の距離（1 = 線の真ん中）
+    def save(nm, a):
+        im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "L").resize((N, N), Image.LANCZOS)
+        save_rgba(im, os.path.join(OUT, "gen", "XGEAR_HUD4_%s.png" % nm))
+    # 線の太さ = ひし形の辺に直角の幅 = L1 の幅 ÷ √2。半径 17 画素（1080p の一辺 34）で 色の線 2.2 画素・白い芯 0.9 画素
+    save("mark_fill", (l1 <= 1.0).astype(np.float32))
+    save("mark_line", (np.abs(l1 - 1.0) <= 0.092).astype(np.float32))
+    save("mark_white", (np.abs(l1 - 1.0) <= 0.037).astype(np.float32))
+    save("mark_glow", np.exp(-((l1 - 1.0) / 0.25) ** 2) * 0.85)
+    save("mark_core", (l1 <= 0.40).astype(np.float32))
 
 
 def edge_hex(W=1920, H=1080, R=14.0, band=96.0):

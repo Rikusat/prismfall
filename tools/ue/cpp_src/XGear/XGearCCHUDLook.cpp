@@ -3835,27 +3835,16 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				// 🔴 HUD4b 段 F3（Ric 2026-12-15・見本 hud4_store_icons_v5_mock）: 細い線のひし形 + 淡い光（外へ 2 重の太い薄い線）+ 中心の小さな塗り・中の暗い塗りは薄く。一辺 = xgear.CCHud4MarkPx（1080p）
 				const float Kh = H / 1080.f, R = XGearCCCfg::Hud4MarkPx() * Kh * 0.5f;
 				const FLinearColor Lc = OwnS < 0 ? FLinearColor(0.80f, 0.85f, 0.92f, 1.f) : XGearCCCfg::Hud4TeamColor(OwnS, Mine);
-				auto Fill = [&](float Rf, const FLinearColor& Fc)   // ひし形の塗り = 1 画素の横の帯（重ねない = 半透明でも縞にならない）
-				{
-					const float Y0 = FMath::RoundToFloat(Yc - Rf), Y1 = FMath::RoundToFloat(Yc + Rf);
-					for (float Yy = Y0; Yy < Y1; Yy += 1.f) { const float Hw = Rf * (1.f - FMath::Abs(Yy + 0.5f - Yc) / FMath::Max(0.5f, Rf)); if (Hw > 0.25f) { LTile(Canvas, Xc - Hw, Yy, Hw * 2.f, 1.f, Fc); } }
-				};
-				auto Dia = [&](float Rd, const FLinearColor& Dc, float Th)   // 🔴 直し 4: 1 本の閉じた折れ線（始まり = 右上の辺の真ん中 = 角は全部つなぎ目）
-				{
-					if (!GL || Dc.A <= 0.005f) { return; }
-					FXGearCCHudPoly Pl; Pl.Col = Dc; Pl.Th = Th;
-					const FVector2f Mid(Xc + Rd * 0.5f, Yc - Rd * 0.5f);
-					Pl.Pts = { Mid, FVector2f(Xc + Rd, Yc), FVector2f(Xc, Yc + Rd), FVector2f(Xc - Rd, Yc), FVector2f(Xc, Yc - Rd), Mid };
-					GL->Polys.Add(MoveTemp(Pl));
-				};
-				Fill(R, FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.16f), 11.f * Kh);    // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2・3・4 = 広く）
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.36f), 5.4f * Kh);
+				// 🔴 直し 5: 絵で描く（線の端の細りで角や始まりに切れ目が出ない）= 塗り → 外の光 → 色の線 → 白い芯 → 中の小さなひし形
+				const float Bx = R * 2.56f;   // 絵の箱 = ひし形の先から先（200 / 256）
+				auto Lay = [&](const TCHAR* Id, const FLinearColor& Tc) { LTex(Xc - Bx * 0.5f, Yc - Bx * 0.5f, Bx, Bx, Id, Tc); };
 				const bool bBlueM = OwnS >= 0 && bB;
-				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, bBlueM ? 0.25f : 0.85f);   // 直し 3・4: 線 = 色を濃く・中 = 青は鮮やかな水色 / 赤と中立は白（見本）
-				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 1.f), 2.2f * Kh);      // 色の線
-				Dia(R, FLinearColor(0.96f, 0.98f, 1.f, 0.90f), 0.9f * Kh);   // 白い芯（直し 3 = 見本の締まった線）
-				Fill(R * 0.40f, FLinearColor(Lw2.R, Lw2.G, Lw2.B, 1.f));      // 中心の小さな塗り
+				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, bBlueM ? 0.25f : 0.85f);   // 線 = 色を濃く・中 = 青は鮮やかな水色 / 赤と中立は白（見本）
+				Lay(TEXT("H4MO_mark_fill"), FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
+				Lay(TEXT("H4MO_mark_glow"), FLinearColor(Lc.R, Lc.G, Lc.B, 0.70f));            // 外の淡い光
+				Lay(TEXT("H4MO_mark_line"), FLinearColor(Ll.R, Ll.G, Ll.B, 1.f));              // 色の線
+				Lay(TEXT("H4MO_mark_white"), FLinearColor(0.96f, 0.98f, 1.f, 0.90f));          // 白い芯
+				Lay(TEXT("H4MO_mark_core"), FLinearColor(Lw2.R, Lw2.G, Lw2.B, 1.f));            // 中の小さなひし形
 				Rr = R * 1.25f;
 			}
 			else

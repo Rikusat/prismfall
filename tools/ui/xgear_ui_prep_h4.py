@@ -198,6 +198,13 @@ def _src_rows(M, base):
         for suf, sub, fn in (("", "parts", "XGEAR_HUD4_ally_row.png"), ("_red", "parts_red", "XGEAR_HUD4_ally_row_red.png"),
                              ("_mask", "masks", "XGEAR_HUD4_ally_row_mask.png"), ("_glint", "glints", "XGEAR_HUD4_ally_row_glint.png")):
             want.append(("H4_feed_row" + suf, os.path.join(d4, sub, fn), "feed"))   # 🔴 撃破の札の行の板（CC が味方の行から作る）
+    dm = os.path.join(base, "hud4_motion_cc")   # 🔴 HUD4b 段 G: 動く HUD の CC の部品（すりガラスの板 = H4_<名>）
+    if os.path.isdir(os.path.join(dm, "parts")):
+        for sub in ("parts", "masks", "glints"):
+            d = os.path.join(dm, sub)
+            for fn in sorted(os.listdir(d)):
+                if fn.startswith("XGEAR_HUD4_") and fn.endswith(".png"):
+                    want.append(("H4_" + fn[len("XGEAR_HUD4_"):-4], os.path.join(d, fn), "part"))
     dl = os.path.join(base, "hud4_logo")
     if os.path.isdir(dl):
         for r in ROLES:
@@ -222,7 +229,7 @@ def _src_rows(M, base):
         # 🔴 段 B: 説明の欄の枠 = すりガラスの部品（線・板の形・照り）= HUD4 の番号へ（H4Part で描く・2 倍の絵）。H4S_ の写し（asis）は残す
         for suf, fn in (("", "XGEAR_HUD4_store_info_panel.png"), ("_mask", "XGEAR_HUD4_store_info_panel_mask.png"), ("_glint", "XGEAR_HUD4_store_info_panel_glint.png")):
             want.append(("H4_store_info_panel" + suf, os.path.join(dsf, fn), "part"))
-    for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",)), ("hud4_meeting_cc", "H4MC_", ("gen",))):
+    for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",)), ("hud4_meeting_cc", "H4MC_", ("gen",)), ("hud4_motion_cc", "H4MO_", ("gen",))):
         dg = os.path.join(base, grp)
         if not os.path.isdir(dg):
             continue
