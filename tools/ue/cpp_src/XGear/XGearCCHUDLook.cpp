@@ -4550,9 +4550,15 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 	auto Lay = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C) { LTex(PX(X), PY(Y), Wd * K, Hd * K, Id, A(C, 1.f)); };
 	auto Plate = [&](float X, float Y, float Wd, float Hd, float Rad, const FLinearColor& Fill, const FLinearColor& Edge, float EdgeW)
 	{
-		FXGearCCHudPlate P; P.Pos = FVector2f(PX(X), PY(Y)); P.Size = FVector2f(Wd * K, Hd * K); P.Style = 6; P.Ghost = 1.f; P.Chamfer = Rad * K;
-		P.Tint = A(Fill, 1.f); P.EdgeCol = A(Edge, 1.f); P.EdgeW = EdgeW * K;
+		// 🔴 段 D 直し 5: 見本の HUD4 の板 = 左上と右下の角を 45° に落とす（Rad = 落とす長さ）。中 = 角の小さい箱 / 縁 = 角を落とした閉じた折れ線
+		FXGearCCHudPlate P; P.Pos = FVector2f(PX(X), PY(Y)); P.Size = FVector2f(Wd * K, Hd * K); P.Style = 6; P.Ghost = 1.f; P.Chamfer = 2.f * K;
+		P.Tint = A(Fill, 1.f); P.EdgeCol = FLinearColor(0.f, 0.f, 0.f, 0.f); P.EdgeW = 1.f;
 		GL->Plates.Add(P);
+		const float C = FMath::Min(Rad, FMath::Min(Wd, Hd) * 0.45f);
+		FXGearCCHudPoly Po; Po.Col = A(Edge, 1.f); Po.Th = EdgeW * K;
+		Po.Pts = { FVector2f(PX(X + C), PY(Y)), FVector2f(PX(X + Wd), PY(Y)), FVector2f(PX(X + Wd), PY(Y + Hd - C)), FVector2f(PX(X + Wd - C), PY(Y + Hd)),
+		           FVector2f(PX(X), PY(Y + Hd)), FVector2f(PX(X), PY(Y + C)), FVector2f(PX(X + C), PY(Y)) };
+		GL->Polys.Add(Po);
 	};
 	auto Line = [&](float X0, float Y0, float X1, float Y1, const FLinearColor& C, float Th)
 	{
@@ -4719,7 +4725,22 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 	{
 		if (L.Pts.Num() < 2) { continue; }
 		TArray<FVector2f> Sp;
-		for (const FVector2f& U : L.Pts) { Sp.Add(UV(U)); }
+		{
+			// 🔴 段 D 直し 5: Catmull-Rom で 4 つに割る（線を滑らかに・端は端の点を繰り返す）
+			TArray<FVector2f> Raw;
+			for (const FVector2f& U : L.Pts) { Raw.Add(UV(U)); }
+			const int32 Nr = Raw.Num();
+			for (int32 i = 0; i + 1 < Nr; ++i)
+			{
+				const FVector2f P0 = Raw[FMath::Max(0, i - 1)], P1 = Raw[i], P2 = Raw[i + 1], P3 = Raw[FMath::Min(Nr - 1, i + 2)];
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const float t = float(k) / 4.f, t2 = t * t, t3 = t2 * t;
+					Sp.Add(0.5f * ((2.f * P1) + (P2 - P0) * t + (2.f * P0 - 5.f * P1 + 4.f * P2 - P3) * t2 + (3.f * P1 - P0 - 3.f * P2 + P3) * t3));
+				}
+			}
+			if (Nr > 0) { Sp.Add(Raw.Last()); }
+		}
 		for (int32 g = 0; g < 3; ++g)
 		{
 			static const float Th[3] = { 12.f, 7.f, 3.4f };
@@ -4733,7 +4754,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		for (int32 k = 1; k < Sp.Num(); ++k)
 		{
 			const float Sg = FVector2f::Distance(Sp[k - 1], Sp[k]);
-			if (Acc + Sg >= 105.f * K && L.Role >= 0) { const FVector2f Q = FMath::Lerp(Sp[k - 1], Sp[k], (105.f * K - Acc) / FMath::Max(0.01f, Sg)); H4Img(H4LogoTeamNm(L.Role, bBlue), Q.X, Q.Y, 28.f * K, Ka); break; }
+			if (Acc + Sg >= 105.f * K && L.Role >= 0) { const FVector2f Q = FMath::Lerp(Sp[k - 1], Sp[k], (105.f * K - Acc) / FMath::Max(0.01f, Sg)); { FXGearCCHudPlate Dk; Dk.Pos = FVector2f(Q.X - 9.5f * K, Q.Y - 9.5f * K); Dk.Size = FVector2f(19.f * K, 19.f * K); Dk.Style = 6; Dk.Ghost = 1.f; Dk.Chamfer = 9.5f * K; Dk.Tint = A(FLinearColor(0.035f, 0.05f, 0.08f, 0.95f), 1.f); GL->Over.Add(Dk); } H4Img(H4LogoTeamNm(L.Role, bBlue), Q.X, Q.Y, 22.f * K, Ka, true); { const float Rq = 14.f * K; FXGearCCHudPoly Dq; Dq.Col = A(CMl, 1.f); Dq.Th = 1.4f * K; Dq.Pts = { FVector2f(Q.X, Q.Y - Rq), FVector2f(Q.X + Rq, Q.Y), FVector2f(Q.X, Q.Y + Rq), FVector2f(Q.X - Rq, Q.Y), FVector2f(Q.X, Q.Y - Rq) }; GL->Polys.Add(Dq); } break; }
 			Acc += Sg;
 		}
 		if (!L.bOpen)   // 離した所に矢印（長さ 22）
@@ -4743,7 +4764,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 			for (int32 k = Sp.Num() - 2; k >= 0; --k) { if (FVector2f::Distance(Sp[k], E) >= 6.f * K) { Pv = Sp[k]; break; } }
 			const FVector2f D = (E - Pv).GetSafeNormal();
 			const float Ang = FMath::Atan2(D.Y, D.X);
-			LTex(E.X - 11.f * K, E.Y - 11.f * K, 22.f * K, 22.f * K, TEXT("H4MC_arrow"), A(CMl, 1.f), Ang);
+			LTex(E.X - 11.f * K, E.Y - 11.f * K, 22.f * K, 22.f * K, TEXT("H4MC_arrow"), A(CMl, 1.f), Ang, true);
 		}
 	}
 	for (const XGearCCMeet::FSticker& Sk : XGearCCMeet::Stickers())
@@ -4751,9 +4772,9 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		const FVector2f P = UV(Sk.P);
 		const float Sc = bMock ? 1.f : 1.f + 0.25f * (1.f - EaseOut((NowR - Sk.T0) / 0.16f));   // 置いた時 1.25 → 1.0 倍を 160 ms
 		const float R = 25.f * K * Sc;
-		LTex(P.X - R, P.Y - R, R * 2.f, R * 2.f, TEXT("H4MC_hex_fill"), A(FLinearColor(0.039f, 0.055f, 0.086f, 0.82f), 1.f));
-		LTex(P.X - R, P.Y - R, R * 2.f, R * 2.f, TEXT("H4MC_hex_line"), A(CMl, 1.f));
-		H4Img(FName(SkNm[FMath::Clamp(Sk.Kind, 0, 7)]), P.X, P.Y, R * 2.f * 0.92f, Ka);
+		LTex(P.X - R, P.Y - R, R * 2.f, R * 2.f, TEXT("H4MC_hex_fill"), A(FLinearColor(0.039f, 0.055f, 0.086f, 0.82f), 1.f), 0.f, true);   // 線の上（Over）
+		LTex(P.X - R, P.Y - R, R * 2.f, R * 2.f, TEXT("H4MC_hex_line"), A(CMl, 1.f), 0.f, true);
+		H4Img(FName(SkNm[FMath::Clamp(Sk.Kind, 0, 7)]), P.X, P.Y, R * 2.f * 0.92f, Ka, true);
 		SmallText(P.X, P.Y + R + 9.f * K, Sk.Name, FLinearColor(0.84f, 0.87f, 0.92f, 1.f), 12.f * K, 1, 1);
 	}
 	for (const XGearCCMeet::FPtr& Pt : XGearCCMeet::Ptrs())
@@ -4762,15 +4783,15 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		const FVector2f P = UV(Pt.P);
 		if (!Clip.IsInside(FVector2D(P.X, P.Y))) { continue; }
 		if (Pt.bDown) { H3Arc(P.X, P.Y, 22.f * K, 1.f, A(FLinearColor(CMl.R, CMl.G, CMl.B, 0.85f), 1.f), 2.f * K); }
-		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer_edge"), A(CM, 1.f));
-		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer"), A(FLinearColor::White, 1.f));
+		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer_edge"), A(CM, 1.f), 0.f, true);   // 線の上（Over）
+		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer"), A(FLinearColor::White, 1.f), 0.f, true);
 		// 名前の札（ロールの印 + 名前）
 		const float Tx = P.X + 18.f * K, Ty = P.Y + 22.f * K;
 		const float Tw = float(UXGearCCHudWidget::MeasurePx(Pt.Name, LookNamePx() > 0.f ? LookNamePx() : 14.f * K, 1, 0.f).X);
 		FXGearCCHudPlate Tg; Tg.Pos = FVector2f(Tx, Ty - 11.f * K); Tg.Size = FVector2f(Tw + 34.f * K, 22.f * K); Tg.Style = 6; Tg.Ghost = 1.f; Tg.Chamfer = 3.f * K;
 		Tg.Tint = A(FLinearColor(0.035f, 0.05f, 0.08f, 0.82f), 1.f); Tg.EdgeCol = A(CMl, 1.f); Tg.EdgeW = 1.1f * K;
-		GL->Plates.Add(Tg);
-		if (Pt.Role >= 0) { H4Img(H4LogoTeamNm(Pt.Role, bBlue), Tx + 11.f * K, Ty, 16.f * K, Ka); }
+		GL->Over.Add(Tg);   // 線の上（Over）
+		if (Pt.Role >= 0) { H4Img(H4LogoTeamNm(Pt.Role, bBlue), Tx + 11.f * K, Ty, 16.f * K, Ka, true); }
 		SmallText(Tx + 23.f * K, Ty, Pt.Name, FLinearColor(0.95f, 0.96f, 0.98f, 1.f), 14.f * K, 0, 0);
 	}
 	// 10. 右 = ロールの札（自分の選択 = チームの色の枠・「選択中」/ 味方が選んだ = 灰 + 名前 / 空き）
