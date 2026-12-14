@@ -3909,7 +3909,7 @@ void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
 			for (int32 k = 0; k < 3; ++k) { const FVector4f& R = StItemR[k]; if (Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { StHov = k; } }
 			for (int32 k = 0; k < 3; ++k) { const FVector4f& R = StSlotR[k]; if (Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { StHov = 10 + k; } }
 		}
-		if (StHov >= 0 && StHov < 3 && StHov != StSel) { StSel = StHov; StSelT = Now; ++StLogN[1]; }
+		if (StHov >= 0 && StHov < 3 && StHov != StSel) { StSel = StHov; StSelT = Now; ++StLogN[1]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] マウスで指した = %d 番を選んだ（白い枠）"), StSel + 1); }
 	}
 	if (StSel >= 0 && !bStOpen && Now - StSelT > 10.f) { StSel = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 選択が外れた（10 秒）")); }
 	// 長押し（同時に 1 つ）: 数字キー（いつでも）・左 / 右（画面の間・指す所）・G
@@ -4000,6 +4000,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Lx1 = W - Mr - float(2 - k) * Pitch, Lx0 = Lx1 - Lw;
 		const float X = Lx0 - LbX0 * Si, Y = Ly0 - LbY0 * Si;
 		StItemR[k] = FVector4f(Lx0, Ly0, Lx0 + Lw, Ly0 + Lh);
+		XGearCCCfg::SetStoreRect(k, StItemR[k]);
 		const bool bCan = Bal >= Price[k], bBought = (Bought & (1 << k)) != 0, bFlyK = bFly && StFlyItem == k;
 		const int32 Ri = Rsv.Find(k);
 		H4Part(bBought ? TEXT("item_slot_bought") : TEXT("item_slot"), bBought ? H4I_item_slot_bought : H4I_item_slot, X, Y, Si);
@@ -4068,6 +4069,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			const float X0 = SlotX0(i);
 			StSlotR[i] = FVector4f(X0 + 11.5f * Ss, SlotY0 + 10.5f * Ss, X0 + 79.f * Ss, SlotY0 + 79.5f * Ss);
+			XGearCCCfg::SetStoreRect(10 + i, StSlotR[i]);
 			const bool bHas = Rsv.IsValidIndex(i) && !(bFly && StFlySlot == i);
 			LTex(X0, SlotY0, 88.f * Ss, 92.f * Ss, TEXT("H4S_store_reserve_slot"), FLinearColor(1.f, 1.f, 1.f, bHas ? 1.f : 0.4f));
 			FBigNum Bn;

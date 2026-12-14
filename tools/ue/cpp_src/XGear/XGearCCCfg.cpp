@@ -508,6 +508,7 @@ static float GXGearCCStoreHold = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCStoreHold(TEXT("xgear.CCStoreHold"), GXGearCCStoreHold, TEXT("CC HUD4 段 B: 長押しの輪の満ちの見え（0〜1・選んだ品の上に左長押しの輪・−1 = 既定 = ガワの状態）"));
 static int32 GXGearCCStoreRsvNow = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreRsvNow(TEXT("xgear.CCStoreRsvNow"), GXGearCCStoreRsvNow, TEXT("CC HUD4 段 B: 1〜3 = 値が変わった時にその品の予約を足す / 外す（右長押しと同じ = 弧で左下の口へ飛ぶ動きを見る）・0 = 既定"));
+static FVector4f GXGearCCStoreRects[6];
 static float GXGearCCStoreFlySlow = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCStoreFlySlow(TEXT("xgear.CCStoreFlySlow"), GXGearCCStoreFlySlow, TEXT("CC HUD4 段 B: 予約の動きの長さの倍率（1 = 既定 = 浮く 150 ms + 弧 400 ms / 10 = 10 倍遅く = 撮って確かめる）"));
 int32 Hud3() { return GXGearCCHud3; }
@@ -563,6 +564,8 @@ int32 StoreOpenForce() { return GXGearCCStoreOpenForce; }
 float StoreHold() { return GXGearCCStoreHold; }
 int32 StoreRsvNow() { return GXGearCCStoreRsvNow; }
 float StoreFlySlow() { return GXGearCCStoreFlySlow; }
+void SetStoreRect(int32 K, const FVector4f& R) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; if (I >= 0 && I < 6) { GXGearCCStoreRects[I] = R; } }
+FVector4f StoreRect(int32 K) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; return (I >= 0 && I < 6) ? GXGearCCStoreRects[I] : FVector4f(0.f, 0.f, 0.f, 0.f); }
 bool Hud4Live() { return GXGearCCHud4Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組
 int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); return (GXGearCCHud3Live && S == 7) ? 8 : S; }

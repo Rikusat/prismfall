@@ -990,6 +990,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	TickPracticeKeys(DeltaSeconds);
+	TickStoreRig(DeltaSeconds);   // 🔴 HUD4 段 B
 	// 🔴 2026-11-24（台本の寄り道 = Ric が確認部屋へ入る道）: 部屋（導線の外 = 段 Off）に着いて 3 秒で枚・4 秒で Esc を実キーの口で押す。
 	//    Esc を読むのはシェル（PlayerController の入力）= Ric が押すのと同じ道。CC の入口なら CC のタイトルへ戻る（XGearShell.cpp の RequestBack）
 	if (GXGearCCFlowRig != 0 && GXGearCCFlowRigPrac != 0 && GXGearCCFlowRigPracStep == 1 && XGearCCFlow::Stage() == XGearCCFlow::EStage::Off)
@@ -5412,4 +5413,84 @@ void AXGearCCGameMode::ChangeName(AController* Controller, const FString& NewNam
 		return;
 	}
 	Super::ChangeName(Controller, NewName, bNameChange);
+}
+
+// ════ 🔴 HUD4 段 B: ストアのガワの実キーのリグ（xgear.CCStoreRig 1）════
+//   PlayerController の入力の口へ実キーを入れ、OS のカーソルを品と予約の口へ動かして、ストアの入力の道を 1 回ずつ通す。
+//   長押し = 1 回目 IE_Pressed・後は毎フレーム IE_Repeat（立ち上がりを増やさない）・時間で IE_Released。判定 = tools/look/beta/hud4/scripts/h4_store_check.py
+static int32 GXGearCCStoreRig = 0;
+static FAutoConsoleVariableRef CVarXGearCCStoreRig(TEXT("xgear.CCStoreRig"), GXGearCCStoreRig,
+	TEXT("CC HUD4 段 B: 1 = ストアのガワを実キーの経路で 1 巡（R・2・Esc・1 の長押し・R・カーソル・右と左の長押し・G の長押しとタップ・Esc × 3）。HUD4 が描かれてから 3 秒で始める"), ECVF_Cheat);
+void AXGearCCGameMode::TickStoreRig(float Dt)
+{
+	if (GXGearCCStoreRig == 0) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
+	if (!PC || !P || !P->Move) { return; }
+	if (StoreRigT < 0.f)
+	{
+		StoreRigLive = XGearCCCfg::Hud4Live() ? StoreRigLive + Dt : 0.f;
+		if (StoreRigLive < 3.f) { return; }
+		StoreRigT = 0.f; StoreRigStep = 0; StoreRigFire = 0; StoreRigAlt = 0; StoreRigOpenFrames = 0; StoreRigHeldUntil = -1.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 始め（実キーの口 = PlayerController::InputKey・カーソル = SetMouseLocation）"));
+	}
+	StoreRigT += Dt;
+	struct FStep { float T; int32 Kind; FKey K; float Dur; int32 At; const TCHAR* Name; };
+	// Kind 0 = キー（Dur 秒 押す）/ 1 = カーソルを品（At 0〜2）か予約の口（10〜12）の真ん中へ / 2 = 終わり
+	static const FStep Steps[] = {
+		{ 0.0f,  0, EKeys::R,                0.10f, 0,  TEXT("R（開く）") },
+		{ 1.0f,  0, EKeys::Two,              0.10f, 0,  TEXT("2 のタップ（選ぶ）") },
+		{ 2.0f,  0, EKeys::Escape,           0.10f, 0,  TEXT("Esc（閉じる・タイトルへ戻る？は出ない）") },
+		{ 3.0f,  0, EKeys::One,              1.00f, 0,  TEXT("1 の長押し 1.0 秒（輪 → 光る）") },
+		{ 5.0f,  0, EKeys::R,                0.10f, 0,  TEXT("R（開く）") },
+		{ 5.5f,  1, EKeys::Invalid,          0.f,   2,  TEXT("カーソル → 3 番の品") },
+		{ 6.0f,  0, EKeys::RightMouseButton, 1.00f, 0,  TEXT("右の長押し 1.0 秒（3 番を予約）") },
+		{ 7.5f,  1, EKeys::Invalid,          0.f,   1,  TEXT("カーソル → 2 番の品") },
+		{ 8.0f,  0, EKeys::LeftMouseButton,  1.00f, 0,  TEXT("左の長押し 1.0 秒（輪 → 光る・射撃は出ない）") },
+		{ 9.5f,  1, EKeys::Invalid,          0.f,   10, TEXT("カーソル → 予約の口 1") },
+		{ 10.0f, 0, EKeys::RightMouseButton, 1.00f, 0,  TEXT("右の長押し 1.0 秒（口の品の予約を外す）") },
+		{ 11.5f, 0, EKeys::G,                1.00f, 0,  TEXT("G の長押し 1.0 秒（基金の帯）") },
+		{ 13.0f, 0, EKeys::G,                0.10f, 0,  TEXT("G のタップ（区切り 1 つ）") },
+		{ 14.0f, 0, EKeys::Escape,           0.10f, 0,  TEXT("Esc（閉じる）") },
+		{ 15.0f, 0, EKeys::Escape,           0.10f, 0,  TEXT("Esc（閉じた後 = 陽性対照 = タイトルへ戻る？が出る）") },
+		{ 15.6f, 0, EKeys::Escape,           0.10f, 0,  TEXT("Esc（戻る？をやめる）") },
+		{ 16.5f, 2, EKeys::Invalid,          0.f,   0,  TEXT("終わり") },
+	};
+	if (StoreRigHeldUntil >= 0.f)
+	{
+		if (StoreRigT >= StoreRigHeldUntil) { PC->InputKey(FInputKeyParams(StoreRigHeld, IE_Released, 0.0, false)); StoreRigHeldUntil = -1.f; }
+		else { PC->InputKey(FInputKeyParams(StoreRigHeld, IE_Repeat, 1.0, false)); }
+	}
+	if (XGearCCCfg::StoreOpen())
+	{
+		++StoreRigOpenFrames;
+		if (P->Move->bFire) { ++StoreRigFire; }
+		if (P->Move->bSkillAlt) { ++StoreRigAlt; }
+	}
+	while (StoreRigStep < int32(UE_ARRAY_COUNT(Steps)) && StoreRigT >= Steps[StoreRigStep].T)
+	{
+		const FStep& S = Steps[StoreRigStep++];
+		if (S.Kind == 0)
+		{
+			if (StoreRigHeldUntil >= 0.f) { PC->InputKey(FInputKeyParams(StoreRigHeld, IE_Released, 0.0, false)); }
+			StoreRigHeld = S.K; StoreRigHeldUntil = StoreRigT + S.Dur;
+			PC->InputKey(FInputKeyParams(S.K, IE_Pressed, 1.0, false));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] %.1f 秒 %s"), S.T, S.Name);
+		}
+		else if (S.Kind == 1)
+		{
+			const FVector4f R = XGearCCCfg::StoreRect(S.At);
+			const int32 X = FMath::RoundToInt((R.X + R.Z) * 0.5f), Y = FMath::RoundToInt((R.Y + R.W) * 0.5f);
+			PC->SetMouseLocation(X, Y);
+			float Mx = -1.f, My = -1.f;
+			const bool bOk = PC->GetMousePosition(Mx, My);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] %.1f 秒 %s = カーソルを (%d, %d) へ ｜ 読み戻し %s (%.0f, %.0f)"), S.T, S.Name, X, Y, bOk ? TEXT("在る") : TEXT("無い"), Mx, My);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 終わり ｜ 開いていたフレーム %d・その間の射撃の入力 %d フレーム・右クリックの技の入力 %d フレーム"), StoreRigOpenFrames, StoreRigFire, StoreRigAlt);
+			GXGearCCStoreRig = 0;
+			StoreRigT = -1.f; StoreRigLive = 0.f;
+		}
+	}
 }

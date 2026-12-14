@@ -103,6 +103,8 @@ namespace XGearCCCfg
 	float StoreHold();                  // xgear.CCStoreHold（長押しの輪の満ちの見え 0〜1・−1 = ガワの状態）
 	int32 StoreRsvNow();                // xgear.CCStoreRsvNow（1〜3 = 値が変わった時にその品の予約を足す / 外す = 右長押しと同じ・動きを見る）
 	float StoreFlySlow();               // xgear.CCStoreFlySlow（予約の動きの長さの倍率・既定 1 = 550 ms・撮る時に遅く）
+	void SetStoreRect(int32 K, const FVector4f& R);   // HUD が描いた品（0〜2）と予約の口（10〜12）の線の箱（画面の画素）= 実キーのリグがカーソルを置く所
+	FVector4f StoreRect(int32 K);
 	bool Hud4Live();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
 	float HudFaceDy(int32 Set, int32 Face);             // 字の縦の位置を書体 A にそろえる（em・字の上の端に足す・xgear.CCHudFaceDy 0 = 0）

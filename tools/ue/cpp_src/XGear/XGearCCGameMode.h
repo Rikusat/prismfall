@@ -91,6 +91,10 @@ private:
 	void FirstTick();
 	void SpawnDummies();
 	void TickPracticeKeys(float Dt);
+	void TickStoreRig(float Dt);   // 🔴 HUD4 段 B: ストアのガワを実キーの経路で通す（xgear.CCStoreRig 1）
+	float StoreRigT = -1.f, StoreRigLive = 0.f, StoreRigHeldUntil = -1.f;
+	int32 StoreRigStep = 0, StoreRigFire = 0, StoreRigAlt = 0, StoreRigOpenFrames = 0;
+	FKey StoreRigHeld;
 	// 🔴 段 6: CORE CONQUEST の導線（docs/89 §5・§8）= キーを読む・ロールを当てる（味方の bot が譲る）・試合を始める・リザルト
 	void TickFlow(float Dt);
 	// 🔴 段 6 ②: ロールの依頼（人どうしは被らない・人が優先 = bot が譲る・試合中は倒れている間だけ）
