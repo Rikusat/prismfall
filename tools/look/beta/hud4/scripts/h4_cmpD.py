@@ -64,7 +64,8 @@ def main():
     x = 0
     for gc, mc, lb in cols[:2]:
         D2.paste(gc, (x, 40)); D2.paste(mc, (x + gc.width + 6, 40))
-        d.text((x + 4, 6), "%s: ゲーム ｜ 見本" % lb, fill=(255, 255, 120), font=font(20))
+        d.text((x + 4, 6), "%s: ゲーム" % lb, fill=(255, 255, 120), font=font(20))   # 列ごとに「ゲーム」「見本」（批評役 D 1 回目 = 見出しが紛らわしい）
+        d.text((x + gc.width + 10, 6), "%s: 見本" % lb, fill=(180, 220, 255), font=font(20))
         x += gc.width * 2 + 16
     outs.append(("D2_columns.jpg", D2))
     D2b = Image.new("RGB", (max(cols[2][0].width * 2 + 12, 10), cols[2][0].height + cols[3][0].height + 90), (12, 12, 16))
@@ -82,20 +83,20 @@ def main():
         r = Image.open(rp).convert("RGB")
         outs.append(("D4_real_meeting.jpg", pair(r, m.resize(r.size, Image.LANCZOS), "D4 本当の会議（導線の中・実キーのリグ = 札 3・線・ステッカー 2・ポインター）", ("ゲーム（左・実キー）", "見本（右）"))))
         # D5 = 動きごとの枚（開いた → 置いた → 線 → 消した → C → 残した → 準備完了）
-        names = ["meet_0_open", "meet_1_sticker", "meet_2_line", "meet_3_erased", "meet_4_cleared", "meet_5_marks", "meet_6_ready"]
-        labs = ["開いた", "2 → 置いた", "線（Z の前）", "右クリックで消した", "C で全部", "線 1・ステッカー 2", "Space = 準備完了（残り 5）"]
+        names = ["meet_0_open", "meet_1_sticker", "meet_2a_drag", "meet_2_line", "meet_2b_undo", "meet_3_erased", "meet_4_cleared", "meet_5_marks", "meet_6_ready"]
+        labs = ["開いた", "2 → 置いた", "左の長押しで描いている（指先の輪）", "離した = 線と矢印", "Z = 線を戻した", "線 2 → 右クリックでステッカーを消した", "5 → C で全部", "線 1・ステッカー 2", "Space = 準備完了（残り 5）"]
         tw, th_ = 560, 315
-        D5 = Image.new("RGB", (tw * 4 + 24, (th_ + 30) * 2 + 40), (12, 12, 16))
+        D5 = Image.new("RGB", (tw * 3 + 16, (th_ + 30) * 3 + 40), (12, 12, 16))
         d = ImageDraw.Draw(D5)
-        d.text((8, 6), "D5 実キーのリグの動き（導線の中・Screenshots/XGearAuto の meet_*.png）", fill=(255, 255, 255), font=font(24))
+        d.text((8, 6), "D5 実キーのリグの動き（全部ゲームの枚・導線の中・Screenshots/XGearAuto の meet_*.png）", fill=(255, 255, 255), font=font(24))
         for i, (nm, lb) in enumerate(zip(names, labs)):
             p = os.path.join(SH, CFG["SH_REAL"], nm + ".png")
             if not os.path.exists(p):
                 continue
             im = Image.open(p).convert("RGB")
-            im = crop1080(im, (470, 150, 1450, 1018)) if i not in (0, 6) else im
+            im = crop1080(im, (470, 150, 1450, 1018)) if i not in (0, 8) else im
+            x, y = (i % 3) * (tw + 8), 40 + (i // 3) * (th_ + 30)
             im = im.resize((tw, th_), Image.LANCZOS)
-            x, y = (i % 4) * (tw + 8), 40 + (i // 4) * (th_ + 30)
             D5.paste(im, (x, y + 26))
             d.text((x + 4, y + 2), "%d. %s" % (i + 1, lb), fill=(255, 255, 120), font=font(18))
         outs.append(("D5_rig_steps.jpg", D5))

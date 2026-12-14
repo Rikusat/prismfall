@@ -49,7 +49,7 @@ def title_glow():
     base.paste(t.split()[3], (M, M))
     g1 = np.asarray(base.filter(ImageFilter.GaussianBlur(24))).astype(np.float32) / 255.0
     g2 = np.asarray(base.filter(ImageFilter.GaussianBlur(80))).astype(np.float32) / 255.0
-    al = np.clip(g1 * 0.70 + g2 * 0.35 * 2.2, 0.0, 1.0)   # 広い光は薄く広がる = 2.2 倍で見本の淡い光の量に
+    al = np.clip(g1 * 0.70 + g2 * 0.35, 0.0, 1.0)   # layout.json のまま（12 px の 70 % と 40 px の 35 %）= 批評役 D 1 回目「光が広く白っぽく膨らむ」で 2.2 倍をやめた
     out = np.zeros((al.shape[0], al.shape[1], 4), np.float32)
     out[..., 0:3] = 255.0
     out[..., 3] = al * 255.0

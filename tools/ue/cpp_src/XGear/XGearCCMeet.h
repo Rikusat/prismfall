@@ -47,6 +47,7 @@ namespace XGearCCMeet
 	FBox2D BoardRect();
 	void SetPxPerUnit(float K);   // 1080 の画面の 1 画素 = 画面の何画素（H / 1080）
 	float PxPerUnit();
+	float DimK();   // 🔴 段 D 批評役 1 回目: 暗い板の上に足す一様な暗さ（xgear.CCMeetDim・既定 0.35）
 
 	// 自分（Owner 0）の物を足す・消す（上限を超えたら自分のいちばん古い物を消す）
 	int32 AddLine(int32 Owner, int32 Role, const FString& Name, const FVector2f& P, float NowR);

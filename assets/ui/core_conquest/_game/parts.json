@@ -11156,24 +11156,24 @@
    "pot": false,
    "hver": "h4h",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_title_glow.png",
-   "src_sha": "88e392b9dba58834",
+   "src_sha": "a95461064f627442",
    "src_px": [
     963,
     470
    ],
    "box": [
-    74,
-    47,
-    906,
-    422
+    111,
+    81,
+    869,
+    388
    ],
    "files": [
     {
      "name": "T_CC_H4MC_title_glow",
      "w": 963,
      "h": 470,
-     "kb": 53,
-     "sha": "87b6affb6e16b98c"
+     "kb": 44,
+     "sha": "bbea8138665af394"
     }
    ]
   },
