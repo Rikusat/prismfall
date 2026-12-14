@@ -65,7 +65,7 @@ float band = saturate(1.0 - abs(d - Diag.z) / max(Diag.w, 0.001));
 float a3 = saturate(ReflK * band * m);
 P = float3(1.0, 1.0, 1.0) * a3 + P * (1.0 - a3); A = a3 + A * (1.0 - a3);
 P = float3(1.0, 1.0, 1.0) * g + P * (1.0 - g); A = g + A * (1.0 - g);
-return float4(P / max(A, 0.0001), saturate(A * Alpha));
+return float4(pow(max(P / max(A, 0.0001), 0.0), 2.2), saturate(A * Alpha));   // 🔴 重ねは画面の色の空間・出す時だけ線形へ（Slate が画面の色へ直す = README の下見と同じ重ね）
 """
 GLASS4_HLSL = "float3 P = float3(0.0, 0.0, 0.0); float A = 0.0;" + GLASS4_CORE
 # post buffer = 試合の画の写し（半分の解像度 = 写す時に 2 × 2 の平均）を、板の形の内だけ 7 × 7 の点で σ = BlurPx（画面の画素）のガウスにぼかして不透明に敷く
@@ -85,7 +85,7 @@ float m0 = Texture2DSample(Mask, MaskSampler, UV).a;
             ws += w;
         }
     }
-    P = pow(max(acc / ws, 0.0001), 2.2) * m0; A = m0;   // 🔴 写しの色 = 画面に出る色 → 線形へ（Slate が出す時に画面の色へ直す = 2 重を防ぐ）
+    P = (acc / ws) * m0; A = m0;   // 🔴 写しの色 = 画面に出る色のまま（重ねも画面の色の空間・出す時に線形へ）
 }
 """ + GLASS4_CORE
 
@@ -360,11 +360,11 @@ def main():
     h4 = [p for p in man["parts"] if p["id"].startswith("H4_") and p["id"].endswith("_mask")]
     if h4:
         g4_s = [("WhiteK", 0.06), ("DarkK", 0.18), ("GlintK", 0.55), ("ReflK", 0.05), ("Alpha", 1.0)]
-        g4_v = [("DarkCol", (0.0030, 0.0044, 0.0080, 1.0)), ("Diag", (0.75, 0.45, 0.42, 0.10))]
+        g4_v = [("DarkCol", (0.039, 0.055, 0.086, 1.0)), ("Diag", (0.75, 0.45, 0.42, 0.10))]
         g4_t = [("Mask", f"{DST}/T_CC_H4_player_panel_mask"), ("Glint", f"{DST}/T_CC_H4_player_panel_glint")]
-        make_material("M_CC_UI_Glass4", GLASS4_HLSL, g4_s, g4_v, g4_t, "glass4-v1")
+        make_material("M_CC_UI_Glass4", GLASS4_HLSL, g4_s, g4_v, g4_t, "glass4-v2")
         make_material("M_CC_UI_Glass4P", GLASS4P_HLSL, g4_s + [("BlurPx", 6.9)], g4_v + [("InvScr", (1.0 / 1920.0, 1.0 / 1080.0, 0.0, 0.0))],
-                      g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v2",
+                      g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v3",
                       extra=[("SUV", unreal.MaterialExpressionScreenPosition, "ViewportUV")])
         unreal.log_warning(f"[CC-UI] HUD4 のすりガラスの材 2 つ（板の形 {len(h4)} 枚）")
     else:

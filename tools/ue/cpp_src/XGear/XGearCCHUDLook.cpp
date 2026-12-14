@@ -461,7 +461,7 @@ namespace
 		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 9;
 		P.Tex = H4Nm(Core, TEXT("_mask")); P.Tex2 = H4HasGlint[Ix] ? H4Nm(Core, TEXT("_glint")) : NAME_None;
 		P.P0 = XGearCCCfg::Hud4White(); P.P1 = XGearCCCfg::Hud4Dark(); P.P2 = XGearCCCfg::Hud4Glint(); P.P3 = XGearCCCfg::Hud4Refl();
-		P.FillCol = FLinearColor(0.0030f, 0.0044f, 0.0080f, 1.f);   // #0A0E16（線形）
+		P.FillCol = FLinearColor(0.039f, 0.055f, 0.086f, 1.f);   // #0A0E16（画面の色の数 = 材は画面の色の空間で重ねる）
 		P.Tint = FLinearColor(1.f, 1.f, 1.f, Alpha);
 		P.V2 = FVector4f(0.75f, 0.45f, 0.42f, 0.10f);              // 斜めの反射の帯 = 向き（x, y）・位置・幅（絵の UV）
 		P.Sweep = (Mode == 2) ? 1.f : 0.f; P.Fill = Sig;

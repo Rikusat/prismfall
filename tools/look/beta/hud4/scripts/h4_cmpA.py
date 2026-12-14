@@ -39,10 +39,10 @@ def pair(g, m, title, lab=("ゲーム（左）", "見本（右）")):
 def main():
     od = sys.argv[1]
     os.makedirs(od, exist_ok=True)
-    g_b = Image.open(os.path.join(SH, "shot_Ab2", "m_024.png")).convert("RGB")
-    g_r = Image.open(os.path.join(SH, "shot_Ar", "m_005.png")).convert("RGB")
-    g_d = Image.open(os.path.join(SH, "shot_Ab2", "m_016.png")).convert("RGB")
-    g_720 = Image.open(os.path.join(SH, "shot_Ab720", "m_025.png")).convert("RGB")
+    g_b = Image.open(os.path.join(SH, "shot_Ab3", "m_068.png")).convert("RGB")
+    g_r = Image.open(os.path.join(SH, "shot_Ar2", "m_035.png")).convert("RGB")
+    g_d = Image.open(os.path.join(SH, "shot_Ab3", "m_020.png")).convert("RGB")
+    g_720 = Image.open(os.path.join(SH, "shot_Ab720b", "m_045.png")).convert("RGB")
     m_store = Image.open(os.path.join(REF, "hud4_items", "ref", "XGEAR_HUD4_store_mock.jpg")).convert("RGB")
     m_g = Image.open(os.path.join(REF, "hud4", "ref", "XGEAR_HUD4_goal_roughG.png")).convert("RGB")
     m_team = Image.open(os.path.join(REF, "hud4_logo", "ref", "XGEAR_HUD4_role_logo_team_check.jpg")).convert("RGB")
@@ -64,6 +64,11 @@ def main():
     md.thumbnail(gd.size)
     md2.paste(md, ((gd.width - md.width) // 2, (gd.height - md.height) // 2))
     outs.append(("A4_respawn_killer.jpg", pair(gd.resize((450, 480)), md2.resize((450, 480)), "A4 倒された場面 復帰の輪の台")))
+    # A5 = 明るい壁の前のすりガラス = 部品の zip の下見（XGEAR_HUD4_glass_preview.jpg の「明るい昼の上」= README の数で作った下見）
+    g_br = Image.open(os.path.join(SH, "shot_Ab3", "m_040.png")).convert("RGB")
+    pv = Image.open(os.path.join(REF, "hud4", "ref", "XGEAR_HUD4_glass_preview.jpg")).convert("RGB")
+    pvb = pv.crop((955, 45, 1900, 575))
+    outs.append(("A5_bright_glass.jpg", pair(g_br.resize((945, 530)), pvb, "A5 明るい壁の前のすりガラス", ("ゲーム（左）", "部品の下見「明るい昼の上」（右）"))))
     # 陰性対照（わざと崩した）= A1 のゲームの画: 味方の列を金色に塗る・品の絵 1 と 3 を入れ替える・得点の紋を 40 画素下げる・左下のパネルの線を消す（暗く塗る）
     bad = g_b.copy()
     al = bad.crop((0, 25, 300, 290))
