@@ -271,7 +271,8 @@ def gen_lines(parts):
     """C++ のヘッダ（XGearCCHudPartsGen.h）に足す行（HUD4 の数）"""
     h4 = {p["id"]: p for p in parts if p.get("hver") == HUD4_VER and p["id"].startswith("H4_")}
     L = ["\t// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15）: 部品の数（絵の画素）。名前の番号 = H4I_<名>・大きさ H4W / H4H・板の形の箱 H4MB（x0, y0, x1, y1）と角の落とし H4MC"]
-    names = sorted({pid[3:] for pid in h4 if not pid.endswith(("_mask", "_glint", "_red"))})
+    # 🔴 末尾 _red = 赤の版（元の名前の部品が在る時だけ）。coremark_red は元の名前 coremark が無い = 1 つの部品（build_h4a で番号が抜けた）
+    names = sorted({pid[3:] for pid in h4 if not pid.endswith(("_mask", "_glint")) and not (pid.endswith("_red") and pid[:-4] in h4)})
     L.append("\tinline constexpr int Hud4_N = %d;" % len(names))
     for i, n in enumerate(names):
         L.append("\tinline constexpr int H4I_%s = %d;" % (n, i))

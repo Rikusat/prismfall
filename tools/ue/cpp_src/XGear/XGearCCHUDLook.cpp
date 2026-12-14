@@ -408,6 +408,110 @@ namespace
 	const FLinearColor Hot(1.f, 0.42f, 0.34f, 1.f);
 	// 状態の色（docs/92 §2）: 麻痺 = 琥珀 / 減速 = 水色 / 封印 = 紫 / 破甲 = 橙赤
 	const FLinearColor StatCol[4] = { FLinearColor(1.f, 0.78f, 0.28f), FLinearColor(0.55f, 0.85f, 1.0f), FLinearColor(0.72f, 0.52f, 1.0f), FLinearColor(1.f, 0.52f, 0.30f) };
+	// ════ 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16・assets/ui/core_conquest/hud4/README.txt）の手 ════
+	//   重ねる順（下から）= 景色 → 板の形にすりガラス（ぼかし = xgear.CCHud4Blur）→ 縁の照り → 線（parts・自チームが赤 = parts_red）→ 字
+	int32 GH4N[6] = { 0, 0, 0, 0, 0, 0 };   // 記録（10 秒ごとに 0）: 部品・板ごとのぼかし・ロゴ・品の絵・撃破の札・名札の札
+	FName H4Nm(const TCHAR* Core, const TCHAR* Suf = TEXT("")) { return FName(*FString::Printf(TEXT("H4_%s%s"), Core, Suf)); }
+	FName H4LineNm(const TCHAR* Core, int32 Ix) { return (GH3Red && Ix >= 0 && XGearCCHudPartsGen::H4HasRed[Ix]) ? H4Nm(Core, TEXT("_red")) : H4Nm(Core); }
+	FName H4LogoNm(int32 Role) { static const FName N[5] = { FName(TEXT("H4L_assault")), FName(TEXT("H4L_defender")), FName(TEXT("H4L_support")), FName(TEXT("H4L_operator")), FName(TEXT("H4L_jammer")) }; return N[FMath::Clamp(Role, 0, 4)]; }
+	FName H4LogoTeamNm(int32 Role, bool bBlue)
+	{
+		static const FName N[2][5] = { { FName(TEXT("H4LT_assault_blue")), FName(TEXT("H4LT_defender_blue")), FName(TEXT("H4LT_support_blue")), FName(TEXT("H4LT_operator_blue")), FName(TEXT("H4LT_jammer_blue")) },
+		                                { FName(TEXT("H4LT_assault_red")), FName(TEXT("H4LT_defender_red")), FName(TEXT("H4LT_support_red")), FName(TEXT("H4LT_operator_red")), FName(TEXT("H4LT_jammer_red")) } };
+		return N[bBlue ? 0 : 1][FMath::Clamp(Role, 0, 4)];
+	}
+	FName H4ChipNm(int32 Role, bool bBlue)
+	{
+		static const FName N[2][5] = { { FName(TEXT("H4C_assault_blue")), FName(TEXT("H4C_defender_blue")), FName(TEXT("H4C_support_blue")), FName(TEXT("H4C_operator_blue")), FName(TEXT("H4C_jammer_blue")) },
+		                                { FName(TEXT("H4C_assault_red")), FName(TEXT("H4C_defender_red")), FName(TEXT("H4C_support_red")), FName(TEXT("H4C_operator_red")), FName(TEXT("H4C_jammer_red")) } };
+		return N[bBlue ? 0 : 1][FMath::Clamp(Role, 0, 4)];
+	}
+	// すりガラス = ぼかし（xgear.CCHud4Blur 1 = 板の形の外接の箱を角の落としの分だけ内へ = Slate のぼかし 1 つ / 2 = 材が post buffer を読む）+ 板の層（種類 9）
+	//   箱 (X, Y, Wd, Hd) = 部品の絵の外枠。CapL・CapR（絵の画素）≥ 0 = 横に 3 つに割って真ん中だけ伸ばす
+	void H4Glass(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, float Alpha, float CapL, float CapR, bool bMirror, bool bOver)
+	{
+		using namespace XGearCCHudPartsGen;
+		if (!GL || Ix < 0 || Ix >= Hud4_N || !H4HasMask[Ix] || Wd <= 0.f || Hd <= 0.f || Alpha <= 0.01f) { return; }
+		const float Tw = H4W[Ix], Th = H4H[Ix], Ky = Hd / FMath::Max(1.f, Th);
+		const float* Mb = H4MB[Ix];
+		const int32 Mode = XGearCCCfg::Hud4Blur();
+		const float Sig = XGearCCCfg::Hud4BlurPx() * GH4Scale;
+		TArray<FXGearCCHudPlate>& Arr = bOver ? GL->Over : GL->Plates;
+		if (Mode == 1 && Sig > 0.f)
+		{
+			auto MapX = [&](float u)
+			{
+				if (CapL < 0.f) { const float Kx = Wd / FMath::Max(1.f, Tw); return X + (bMirror ? (Tw - u) : u) * Kx; }
+				if (u <= CapL) { return X + u * Ky; }
+				if (u >= Tw - CapR) { return X + Wd - (Tw - u) * Ky; }
+				const float Mid = (Wd - (CapL + CapR) * Ky) / FMath::Max(1.f, Tw - CapL - CapR);
+				return X + CapL * Ky + (u - CapL) * Mid;
+			};
+			const float Ax = MapX(Mb[0]), Bx = MapX(Mb[2]);
+			const float Bx0 = FMath::Min(Ax, Bx), Bx1 = FMath::Max(Ax, Bx), By0 = Y + Mb[1] * Ky, By1 = Y + Mb[3] * Ky;
+			const float Ch = H4MC[Ix] * Ky, In = Ch * 0.30f;
+			FXGearCCHudPlate Pb; Pb.Pos = FVector2f(Bx0 + In, By0 + In); Pb.Size = FVector2f(Bx1 - Bx0 - In * 2.f, By1 - By0 - In * 2.f); Pb.Style = 8; Pb.Chamfer = Ch * 0.70f; Pb.Fill = Sig;
+			if (Pb.Size.X > 2.f && Pb.Size.Y > 2.f) { Arr.Add(Pb); ++GH4N[1]; }
+		}
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 9;
+		P.Tex = H4Nm(Core, TEXT("_mask")); P.Tex2 = H4HasGlint[Ix] ? H4Nm(Core, TEXT("_glint")) : NAME_None;
+		P.P0 = XGearCCCfg::Hud4White(); P.P1 = XGearCCCfg::Hud4Dark(); P.P2 = XGearCCCfg::Hud4Glint(); P.P3 = XGearCCCfg::Hud4Refl();
+		P.FillCol = FLinearColor(0.0030f, 0.0044f, 0.0080f, 1.f);   // #0A0E16（線形）
+		P.Tint = FLinearColor(1.f, 1.f, 1.f, Alpha);
+		P.V2 = FVector4f(0.75f, 0.45f, 0.42f, 0.10f);              // 斜めの反射の帯 = 向き（x, y）・位置・幅（絵の UV）
+		P.Sweep = (Mode == 2) ? 1.f : 0.f; P.Fill = Sig;
+		P.bMirrorX = bMirror;
+		if (CapL >= 0.f) { P.Axis = 0; P.Margin = FVector4f(CapL / FMath::Max(1.f, Tw), 0.f, CapR / FMath::Max(1.f, Tw), 0.f); } else { P.Axis = -1; }
+		Arr.Add(P);
+	}
+	// 線の層（白い線・節・チームの色の帯）
+	void H4Lines(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, const FLinearColor& Tint, float CapL, float CapR, bool bMirror, bool bOver)
+	{
+		using namespace XGearCCHudPartsGen;
+		if (!GL || Ix < 0 || Ix >= Hud4_N || Wd <= 0.f || Hd <= 0.f) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Tex = H4LineNm(Core, Ix); P.Tint = Tint; P.bMirrorX = bMirror;
+		if (CapL >= 0.f) { P.Style = 3; P.Axis = 0; P.Margin = FVector4f(CapL / FMath::Max(1.f, H4W[Ix]), 0.f, CapR / FMath::Max(1.f, H4W[Ix]), 0.f); } else { P.Style = 2; }
+		(bOver ? GL->Over : GL->Plates).Add(P);
+		++GH4N[0];
+	}
+	// 部品 = すりガラス + 線（S = 絵の 1 画素の画面の画素）
+	void H4Part(const TCHAR* Core, int32 Ix, float X, float Y, float S, float Alpha = 1.f, float Bright = 1.f, bool bMirror = false, bool bOver = false)
+	{
+		if (Ix < 0 || Ix >= XGearCCHudPartsGen::Hud4_N) { return; }
+		const float Wd = XGearCCHudPartsGen::H4W[Ix] * S, Hd = XGearCCHudPartsGen::H4H[Ix] * S;
+		H4Glass(Core, Ix, X, Y, Wd, Hd, Alpha, -1.f, -1.f, bMirror, bOver);
+		H4Lines(Core, Ix, X, Y, Wd, Hd, FLinearColor(Bright, Bright, Bright, Alpha), -1.f, -1.f, bMirror, bOver);
+	}
+	void H4Part3(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, float CapL, float CapR, float Alpha = 1.f, float Bright = 1.f, bool bOver = false)
+	{
+		H4Glass(Core, Ix, X, Y, Wd, Hd, Alpha, CapL, CapR, false, bOver);
+		H4Lines(Core, Ix, X, Y, Wd, Hd, FLinearColor(Bright, Bright, Bright, Alpha), CapL, CapR, false, bOver);
+	}
+	// 正方形の絵（ロゴ・札・品）: 中心・一辺（ロゴの絵の箱 = ひし形の外接の箱 = README）
+	void H4Img(FName Id, float Cx, float Cy, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
+	{
+		if (!GL || S <= 0.f || Id.IsNone()) { return; }
+		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 2; P.Tex = Id; P.Tint = FLinearColor(Bright, Bright, Bright, Alpha);
+		(bOver ? GL->Over : GL->Plates).Add(P);
+	}
+	// 字（字の後ろの淡い暗い影 = xgear.CCHud4TextShadow > 0 の時だけ）
+	float H4Text(UCanvas* C, float X, float Cy, const FString& S, const FLinearColor& Col, float Px, int32 Align = 0)
+	{
+		const float Sh = XGearCCCfg::Hud4TextShadow();
+		const float PxE = FMath::Max(Px, LookMinPx);   // H3Text と同じ式（字の縦の真ん中 Cy・字の下限）
+		if (Sh > 0.01f) { LText(C, XGearCCCfg::HudFont(), X + 1.5f, Cy + 1.5f - PxE * 0.63f, S, FLinearColor(0.f, 0.f, 0.02f, Col.A * Sh), Px / KPx, Align); }
+		return LText(C, XGearCCCfg::HudFont(), X, Cy - PxE * 0.63f, S, Col, Px / KPx, Align);
+	}
+	// キーの札 = keycap（絵 100 × 56・線の箱 16〜83 × 9〜43 = 中心 49.5, 26）: 線の箱の高さ = Kw × 1.25
+	void H4Key(float Xc, float Ky, float Kw, bool bOn)
+	{
+		const float S = Kw * 1.25f / 34.f;
+		H4Part(TEXT("keycap"), XGearCCHudPartsGen::H4I_keycap, Xc - 49.5f * S, Ky + Kw * 0.5f - 26.f * S, S, 1.f, bOn ? 1.f : 0.55f);
+	}
+	FString H4Num(int32 V) { return V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
+	// 見本の場面（xgear.CCHudMock 1）の味方 4 人 = 見本の名前とロール（HARROW ディフェンダー・KLIO サポート・ORRERY オペレーター・VEX ジャマー）
+	struct FH4MockAlly { const TCHAR* Name; int32 Role; float Hp; };
+	const FH4MockAlly H4MockAllies[4] = { { TEXT("HARROW"), 1, 1.f }, { TEXT("KLIO"), 2, 1.f }, { TEXT("ORRERY"), 3, 1.f }, { TEXT("VEX"), 4, 1.f } };
 
 	// ════ 🔴 β P2（Ric 2026-11-24・docs/78 §5u・xgear.CCHudLook 4）: ガラスの見えの手 ════
 	const FLinearColor GlassEdge(0.78f, 0.88f, 1.0f, 0.42f);   // 縁の細い光（冷たい白・薄く）
@@ -3098,109 +3202,6 @@ namespace
 	}
 	const FLinearColor H3Ice(0.86f, 0.93f, 1.f, 1.f);      // 字の色（名前・見出し）
 	const FLinearColor H3Sub(0.66f, 0.76f, 0.90f, 1.f);    // 補足の字
-	// ════ 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16・assets/ui/core_conquest/hud4/README.txt）の手 ════
-	//   重ねる順（下から）= 景色 → 板の形にすりガラス（ぼかし = xgear.CCHud4Blur）→ 縁の照り → 線（parts・自チームが赤 = parts_red）→ 字
-	int32 GH4N[6] = { 0, 0, 0, 0, 0, 0 };   // 記録（10 秒ごとに 0）: 部品・板ごとのぼかし・ロゴ・品の絵・撃破の札・名札の札
-	FName H4Nm(const TCHAR* Core, const TCHAR* Suf = TEXT("")) { return FName(*FString::Printf(TEXT("H4_%s%s"), Core, Suf)); }
-	FName H4LineNm(const TCHAR* Core, int32 Ix) { return (GH3Red && Ix >= 0 && XGearCCHudPartsGen::H4HasRed[Ix]) ? H4Nm(Core, TEXT("_red")) : H4Nm(Core); }
-	FName H4LogoNm(int32 Role) { static const FName N[5] = { FName(TEXT("H4L_assault")), FName(TEXT("H4L_defender")), FName(TEXT("H4L_support")), FName(TEXT("H4L_operator")), FName(TEXT("H4L_jammer")) }; return N[FMath::Clamp(Role, 0, 4)]; }
-	FName H4LogoTeamNm(int32 Role, bool bBlue)
-	{
-		static const FName N[2][5] = { { FName(TEXT("H4LT_assault_blue")), FName(TEXT("H4LT_defender_blue")), FName(TEXT("H4LT_support_blue")), FName(TEXT("H4LT_operator_blue")), FName(TEXT("H4LT_jammer_blue")) },
-		                                { FName(TEXT("H4LT_assault_red")), FName(TEXT("H4LT_defender_red")), FName(TEXT("H4LT_support_red")), FName(TEXT("H4LT_operator_red")), FName(TEXT("H4LT_jammer_red")) } };
-		return N[bBlue ? 0 : 1][FMath::Clamp(Role, 0, 4)];
-	}
-	FName H4ChipNm(int32 Role, bool bBlue)
-	{
-		static const FName N[2][5] = { { FName(TEXT("H4C_assault_blue")), FName(TEXT("H4C_defender_blue")), FName(TEXT("H4C_support_blue")), FName(TEXT("H4C_operator_blue")), FName(TEXT("H4C_jammer_blue")) },
-		                                { FName(TEXT("H4C_assault_red")), FName(TEXT("H4C_defender_red")), FName(TEXT("H4C_support_red")), FName(TEXT("H4C_operator_red")), FName(TEXT("H4C_jammer_red")) } };
-		return N[bBlue ? 0 : 1][FMath::Clamp(Role, 0, 4)];
-	}
-	// すりガラス = ぼかし（xgear.CCHud4Blur 1 = 板の形の外接の箱を角の落としの分だけ内へ = Slate のぼかし 1 つ / 2 = 材が post buffer を読む）+ 板の層（種類 9）
-	//   箱 (X, Y, Wd, Hd) = 部品の絵の外枠。CapL・CapR（絵の画素）≥ 0 = 横に 3 つに割って真ん中だけ伸ばす
-	void H4Glass(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, float Alpha, float CapL, float CapR, bool bMirror, bool bOver)
-	{
-		using namespace XGearCCHudPartsGen;
-		if (!GL || Ix < 0 || Ix >= Hud4_N || !H4HasMask[Ix] || Wd <= 0.f || Hd <= 0.f || Alpha <= 0.01f) { return; }
-		const float Tw = H4W[Ix], Th = H4H[Ix], Ky = Hd / FMath::Max(1.f, Th);
-		const float* Mb = H4MB[Ix];
-		const int32 Mode = XGearCCCfg::Hud4Blur();
-		const float Sig = XGearCCCfg::Hud4BlurPx() * GH4Scale;
-		TArray<FXGearCCHudPlate>& Arr = bOver ? GL->Over : GL->Plates;
-		if (Mode == 1 && Sig > 0.f)
-		{
-			auto MapX = [&](float u)
-			{
-				if (CapL < 0.f) { const float Kx = Wd / FMath::Max(1.f, Tw); return X + (bMirror ? (Tw - u) : u) * Kx; }
-				if (u <= CapL) { return X + u * Ky; }
-				if (u >= Tw - CapR) { return X + Wd - (Tw - u) * Ky; }
-				const float Mid = (Wd - (CapL + CapR) * Ky) / FMath::Max(1.f, Tw - CapL - CapR);
-				return X + CapL * Ky + (u - CapL) * Mid;
-			};
-			const float Ax = MapX(Mb[0]), Bx = MapX(Mb[2]);
-			const float Bx0 = FMath::Min(Ax, Bx), Bx1 = FMath::Max(Ax, Bx), By0 = Y + Mb[1] * Ky, By1 = Y + Mb[3] * Ky;
-			const float Ch = H4MC[Ix] * Ky, In = Ch * 0.30f;
-			FXGearCCHudPlate Pb; Pb.Pos = FVector2f(Bx0 + In, By0 + In); Pb.Size = FVector2f(Bx1 - Bx0 - In * 2.f, By1 - By0 - In * 2.f); Pb.Style = 8; Pb.Chamfer = Ch * 0.70f; Pb.Fill = Sig;
-			if (Pb.Size.X > 2.f && Pb.Size.Y > 2.f) { Arr.Add(Pb); ++GH4N[1]; }
-		}
-		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Style = 9;
-		P.Tex = H4Nm(Core, TEXT("_mask")); P.Tex2 = H4HasGlint[Ix] ? H4Nm(Core, TEXT("_glint")) : NAME_None;
-		P.P0 = XGearCCCfg::Hud4White(); P.P1 = XGearCCCfg::Hud4Dark(); P.P2 = XGearCCCfg::Hud4Glint(); P.P3 = XGearCCCfg::Hud4Refl();
-		P.FillCol = FLinearColor(0.0030f, 0.0044f, 0.0080f, 1.f);   // #0A0E16（線形）
-		P.Tint = FLinearColor(1.f, 1.f, 1.f, Alpha);
-		P.V2 = FVector4f(0.75f, 0.45f, 0.42f, 0.10f);              // 斜めの反射の帯 = 向き（x, y）・位置・幅（絵の UV）
-		P.Sweep = (Mode == 2) ? 1.f : 0.f; P.Fill = Sig;
-		P.bMirrorX = bMirror;
-		if (CapL >= 0.f) { P.Axis = 0; P.Margin = FVector4f(CapL / FMath::Max(1.f, Tw), 0.f, CapR / FMath::Max(1.f, Tw), 0.f); } else { P.Axis = -1; }
-		Arr.Add(P);
-	}
-	// 線の層（白い線・節・チームの色の帯）
-	void H4Lines(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, const FLinearColor& Tint, float CapL, float CapR, bool bMirror, bool bOver)
-	{
-		using namespace XGearCCHudPartsGen;
-		if (!GL || Ix < 0 || Ix >= Hud4_N || Wd <= 0.f || Hd <= 0.f) { return; }
-		FXGearCCHudPlate P; P.Pos = FVector2f(X, Y); P.Size = FVector2f(Wd, Hd); P.Tex = H4LineNm(Core, Ix); P.Tint = Tint; P.bMirrorX = bMirror;
-		if (CapL >= 0.f) { P.Style = 3; P.Axis = 0; P.Margin = FVector4f(CapL / FMath::Max(1.f, H4W[Ix]), 0.f, CapR / FMath::Max(1.f, H4W[Ix]), 0.f); } else { P.Style = 2; }
-		(bOver ? GL->Over : GL->Plates).Add(P);
-		++GH4N[0];
-	}
-	// 部品 = すりガラス + 線（S = 絵の 1 画素の画面の画素）
-	void H4Part(const TCHAR* Core, int32 Ix, float X, float Y, float S, float Alpha = 1.f, float Bright = 1.f, bool bMirror = false, bool bOver = false)
-	{
-		if (Ix < 0 || Ix >= XGearCCHudPartsGen::Hud4_N) { return; }
-		const float Wd = XGearCCHudPartsGen::H4W[Ix] * S, Hd = XGearCCHudPartsGen::H4H[Ix] * S;
-		H4Glass(Core, Ix, X, Y, Wd, Hd, Alpha, -1.f, -1.f, bMirror, bOver);
-		H4Lines(Core, Ix, X, Y, Wd, Hd, FLinearColor(Bright, Bright, Bright, Alpha), -1.f, -1.f, bMirror, bOver);
-	}
-	void H4Part3(const TCHAR* Core, int32 Ix, float X, float Y, float Wd, float Hd, float CapL, float CapR, float Alpha = 1.f, float Bright = 1.f, bool bOver = false)
-	{
-		H4Glass(Core, Ix, X, Y, Wd, Hd, Alpha, CapL, CapR, false, bOver);
-		H4Lines(Core, Ix, X, Y, Wd, Hd, FLinearColor(Bright, Bright, Bright, Alpha), CapL, CapR, false, bOver);
-	}
-	// 正方形の絵（ロゴ・札・品）: 中心・一辺（ロゴの絵の箱 = ひし形の外接の箱 = README）
-	void H4Img(FName Id, float Cx, float Cy, float S, float Alpha = 1.f, bool bOver = false, float Bright = 1.f)
-	{
-		if (!GL || S <= 0.f || Id.IsNone()) { return; }
-		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 2; P.Tex = Id; P.Tint = FLinearColor(Bright, Bright, Bright, Alpha);
-		(bOver ? GL->Over : GL->Plates).Add(P);
-	}
-	// 字（字の後ろの淡い暗い影 = xgear.CCHud4TextShadow > 0 の時だけ）
-	float H4Text(UCanvas* C, float X, float Cy, const FString& S, const FLinearColor& Col, float Px, int32 Align = 0)
-	{
-		const float Sh = XGearCCCfg::Hud4TextShadow();
-		if (Sh > 0.01f) { H3Text(C, X + 1.5f, Cy + 1.5f, S, FLinearColor(0.f, 0.f, 0.02f, Col.A * Sh), Px, Align); }
-		return H3Text(C, X, Cy, S, Col, Px, Align);
-	}
-	// キーの札 = keycap（絵 100 × 56・線の箱 16〜83 × 9〜43 = 中心 49.5, 26）: 線の箱の高さ = Kw × 1.25
-	void H4Key(float Xc, float Ky, float Kw, bool bOn)
-	{
-		const float S = Kw * 1.25f / 34.f;
-		H4Part(TEXT("keycap"), XGearCCHudPartsGen::H4I_keycap, Xc - 49.5f * S, Ky + Kw * 0.5f - 26.f * S, S, 1.f, bOn ? 1.f : 0.55f);
-	}
-	FString H4Num(int32 V) { return V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
-	// 見本の場面（xgear.CCHudMock 1）の味方 4 人 = 見本の名前とロール（HARROW ディフェンダー・KLIO サポート・ORRERY オペレーター・VEX ジャマー）
-	struct FH4MockAlly { const TCHAR* Name; int32 Role; float Hp; };
-	const FH4MockAlly H4MockAllies[4] = { { TEXT("HARROW"), 1, 1.f }, { TEXT("KLIO"), 2, 1.f }, { TEXT("ORRERY"), 3, 1.f }, { TEXT("VEX"), 4, 1.f } };
 }
 
 void AXGearCCHUD::DrawH3Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
