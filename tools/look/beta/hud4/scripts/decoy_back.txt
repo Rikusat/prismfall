@@ -1,0 +1,14 @@
+# HUD4 段 E（Ric 2026-12-14）: 巡回する分身（型 1）が本体の S（後退）で後退するか。同じランの中で 口 xgear.CCDecoyBack 1（既定 = 直し）→ 0（前 = 陰性対照）
+#   [CC-DECOY-SPD]（xgear.CCDecoyLog 1）= 0.5 秒ごとに本体と分身の速さ。窓 = 直し 5〜9 秒（本体 S）/ 陰性対照 14〜18 秒（本体 S・口 0）
+0.4 xgear.CCProtoKeys
+0.9 xgear.CCVfxDo me:0:-150:90
+1.5 xgear.CCDecoyIntent 1
+1.6 xgear.CCDecoyBack 1
+2.0 xgear.CCVfxDo skill:q:4
+4.0 xgear.CCProtoKeys s
+9.0 xgear.CCProtoKeys
+10.0 xgear.CCDecoyBack 0
+11.0 xgear.CCVfxDo skill:q:4
+13.0 xgear.CCProtoKeys s
+18.0 xgear.CCProtoKeys
+18.5 xgear.CCDecoyBack 1
