@@ -8876,6 +8876,94 @@
    ]
   },
   {
+   "id": "H4_store_info_panel",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4h",
+   "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel.png",
+   "src_sha": "cbfa97e2c44b863b",
+   "src_px": [
+    886,
+    644
+   ],
+   "box": [
+    5,
+    39,
+    881,
+    605
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_store_info_panel",
+     "w": 886,
+     "h": 644,
+     "kb": 42,
+     "sha": "cb7fbb7d9f957183"
+    }
+   ]
+  },
+  {
+   "id": "H4_store_info_panel_mask",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4h",
+   "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_mask.png",
+   "src_sha": "ccba49632f9124a7",
+   "src_px": [
+    886,
+    644
+   ],
+   "mbox": [
+    40,
+    40,
+    846,
+    604
+   ],
+   "mch": 19.8,
+   "box": [
+    40,
+    40,
+    846,
+    604
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_store_info_panel_mask",
+     "w": 886,
+     "h": 644,
+     "kb": 10,
+     "sha": "be3a29d9b033495f"
+    }
+   ]
+  },
+  {
+   "id": "H4_store_info_panel_glint",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4h",
+   "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_glint.png",
+   "src_sha": "d18fabe587792baa",
+   "src_px": [
+    886,
+    644
+   ],
+   "box": [
+    76,
+    47,
+    834,
+    51
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_store_info_panel_glint",
+     "w": 886,
+     "h": 644,
+     "kb": 6,
+     "sha": "66e884a0576f9252"
+    }
+   ]
+  },
+  {
    "id": "H4S_store_info_condenser",
    "kind": "h4",
    "pot": false,
