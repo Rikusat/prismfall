@@ -78,7 +78,7 @@ void XGearCCSimStat::ScriptSeqInput(int32 Mode, int64 R, float& Thr, float& Stee
 	}
 	if (Mode == 43)
 	{
-		if ((R >= 600 && R < 630) || (R >= 2040 && R < 2070)) { bSkillQ = true; }   // 影分身（再使用 12 秒 = 2 回目は 1440 刻み後）
+		if ((R >= 600 && R < 630) || (R >= 2052 && R < 2082)) { bSkillQ = true; }   // 影分身（再使用 12 秒）。🔴 HUD4 段 E: 2 回目はちょうど 1440 刻み後だと再使用の境目で落ちた（形 A の揺れ・net_hE_on = 再使用まで 0.0 秒）= 12 刻み（0.1 秒）あとへ
 		if (R >= 600 && R < 960) { bBrake = false; }                         // 手を離す = 牛歩
 		else if (R >= 2040 && R < 2400) { bBrake = false; bBoost = true; }  // Space
 		else if (R >= 2400 && R < 2760) { bBrake = false; Thr = -1.f; }     // S
