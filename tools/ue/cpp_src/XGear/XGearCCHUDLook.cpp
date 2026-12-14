@@ -117,6 +117,9 @@ namespace
 	// 🔴 Ric 2026-11-25（docs/78 §5z）: 得点・時計・上の大きな数字・決着の点数 = Kanit = 字の種類 3（書体の組 7 の大きな数字）
 	bool GBig = false;
 	struct FBigNum { bool Prev; FBigNum() : Prev(GBig) { GBig = true; } ~FBigNum() { GBig = Prev; } };
+	// 🔴 HUD4: 字間（em の比）= 次の字に掛ける（数字の升の字には掛けない）
+	float GTrack = 0.f;
+	struct FTrack { float Prev; explicit FTrack(float K) : Prev(GTrack) { GTrack = K; } ~FTrack() { GTrack = Prev; } };
 	// HUD の外（導線の画面の描き = XGearCCHUD.cpp）から板の中を開く・閉じる（入れ子 8 段まで）
 	TArray<TPair<int32, FString>> GInStack;
 	// 数字と記号だけの字（点・時計・秒・%・距離の m・×2・12 — 8）= 見え 4 は書体の組の数字の字（Face 2 = 斜めの Bold・桁は同じ幅の升）で描く
@@ -141,7 +144,8 @@ namespace
 		{
 			FXGearCCHudText T;
 			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx); T.Col = Col; T.Align = Align; T.Face = FaceOf(S);
-			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face).X;
+			T.Track = (T.Face < 2) ? GTrack : 0.f;   // 🔴 HUD4: 字間
+			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track).X;
 			if (GInPlate)
 			{
 				// 🔴 監査（Ric 2026-11-25 の 4）: 板の中の字 = 箱（測った幅 × 字の大きさ）と入れ物の札を記録・隠す口 = ビット 2048
@@ -167,7 +171,7 @@ namespace
 	}
 	float LTextW(UCanvas* C, UFont* F, const FString& S, float Scale)
 	{
-		if (GL) { return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), FaceOf(S)).X; }
+		if (GL) { const int32 Fc = FaceOf(S); return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), Fc, Fc < 2 ? GTrack : 0.f).X; }
 		double TW = 0.0, TH = 0.0;
 		C->StrLen(F, S, TW, TH);
 		return float(TW) * Scale;
@@ -233,6 +237,7 @@ namespace
 	bool GP = false;   // このフレームは部品の見え
 	bool GH4Live = false;    // 🔴 HUD4: このフレームは HUD4 で描く（LookFrameBegin が決める）
 	float GH4Scale = 1.f;    // 🔴 HUD4: 見本 1672 × 941 の 1 画素 = 画面の画素（画面の高さ ÷ 941）
+	bool GH4PostOk = true;   // 🔴 HUD4: post buffer が使える（設定と post RT が在る）= 無ければ板ごとのぼかしへ落ちる
 	bool HasPart(const TCHAR* Id) { return UXGearCCHudWidget::PartTex(FName(Id)) != nullptr; }
 	float PartAR(const TCHAR* Id, float Fallback)   // 部品の幅 ÷ 高さ（テクスチャの実寸）
 	{
@@ -434,7 +439,7 @@ namespace
 		if (!GL || Ix < 0 || Ix >= Hud4_N || !H4HasMask[Ix] || Wd <= 0.f || Hd <= 0.f || Alpha <= 0.01f) { return; }
 		const float Tw = H4W[Ix], Th = H4H[Ix], Ky = Hd / FMath::Max(1.f, Th);
 		const float* Mb = H4MB[Ix];
-		const int32 Mode = XGearCCCfg::Hud4Blur();
+		const int32 Mode = (XGearCCCfg::Hud4Blur() == 2 && !GH4PostOk) ? 1 : XGearCCCfg::Hud4Blur();   // post buffer が使えない = 板ごと
 		const float Sig = XGearCCCfg::Hud4BlurPx() * GH4Scale;
 		TArray<FXGearCCHudPlate>& Arr = bOver ? GL->Over : GL->Plates;
 		if (Mode == 1 && Sig > 0.f)
@@ -3708,10 +3713,10 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		FBigNum Bn;
 		const int32 Sm = bMock ? 24 : FMath::FloorToInt(G->Score(Mine)), St = bMock ? 22 : FMath::FloorToInt(G->Score(Theirs));
 		const float Xw = Cx - HalfW + CapOut * S + (HalfW - (CapOut + CapIn) * S) * 0.5f;   // 左の翼の窓の真ん中（伸ばした所の真ん中）
-		H4Text(Canvas, Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), Sm), Lift(CM, 0.45f), 34.f * U, 1);
-		H4Text(Canvas, 2.f * Cx - Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), St), Lift(CT, 0.45f), 34.f * U, 1);
+		H4Text(Canvas, Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), Sm), Lift(CM, 0.15f), 40.f * U, 1);   // 🔴 見本 = 大きく・チームの色を濃く
+		H4Text(Canvas, 2.f * Cx - Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), St), Lift(CT, 0.15f), 40.f * U, 1);
 		const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
-		H4Text(Canvas, Cx, Y0 + 58.f * S, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, 40.f * U, 1);
+		H4Text(Canvas, Cx, Y0 + 58.f * S, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, 46.f * U, 1);
 	}
 	// ② コアの印 3 つ（HUD3 と同じ所・大きさ = HUD3 の印の見えの大きさ）。制圧の進み = 周りの弧・争奪 = 琥珀色の脈（HUD3 のまま）
 	{
@@ -3840,6 +3845,7 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Img(H4LogoTeamNm(R.Role, bMineBlue), Mx, My, Mr * 2.f * 0.86f, R.bDead ? 0.45f : 1.f);
 		++GH4N[2];
 		const float Bx0 = Ox + Bar[0] * S, By0 = Oy + Bar[1] * S, Bx1 = Ox + Bar[2] * S, By1 = Oy + Bar[3] * S, Sl = Bar[4] * S;
+		FTrack Tk(0.14f);   // 名前 = 字間を広げる（見本）
 		H4Text(Canvas, Bx0 + Sl + 3.f * U, By0 - 12.f * S, R.Name, R.bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : H3Ice, 17.f * U, 0);
 		const float Fw = (Bx1 - Bx0) - Sl, Fh = By1 - By0;
 		H3Bar(Canvas, Bx0, By0, Fw, Fh, Sl, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
@@ -3916,13 +3922,13 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		float X = X0 + 40.f * U;
 		Chip(X, K.KR, K.KT, 1.f);
 		X += 18.f * U;
-		X += H4Text(Canvas, X, Cy, K.Killer.IsEmpty() ? FString(TEXT("—")) : K.Killer, H3Ice, 15.f * U, 0);
+		{ FTrack Tk(0.08f); X += H4Text(Canvas, X, Cy, K.Killer.IsEmpty() ? FString(TEXT("—")) : K.Killer, H3Ice, 15.f * U, 0); }
 		X = FMath::Max(X + 22.f * U, X0 + 145.f * U);
 		if (HasPart(TEXT("H3_destroyed_glyph"))) { const float Gs = 30.f * U; LTex(X - Gs * 0.53f, Cy - Gs * 0.5f, Gs * 110.f / 104.f, Gs, TEXT("H3_destroyed_glyph")); }
 		X += 38.f * U;
 		Chip(X, K.VR, K.VT, 0.92f);
 		X += 18.f * U;
-		H4Text(Canvas, X, Cy, K.Victim, FLinearColor(H3Ice.R, H3Ice.G, H3Ice.B, 0.92f), 15.f * U, 0);
+		{ FTrack Tk(0.08f); H4Text(Canvas, X, Cy, K.Victim, FLinearColor(H3Ice.R, H3Ice.G, H3Ice.B, 0.92f), 15.f * U, 0); }
 	}
 	return Rows.Num();
 }
@@ -3961,7 +3967,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float K = bMock ? 1549.f / 1600.f : (bDead ? 0.f : FMath::Clamp(Me->HP / FMath::Max(1.f, Me->MaxHP), 0.f, 1.f));
 	LookHpGhost = (K >= LookHpGhost) ? K : FMath::Max(K, LookHpGhost - Dt * 0.6f);
 	const float Ks = bMock ? 0.70f : 0.f;   // エナジーシールド = まだ値が無い（docs/100 = 実装の前）= 0 のまま出す
-	const FLinearColor Lab = bDead ? FLinearColor(0.55f, 0.60f, 0.68f, 1.f) : H3Sub;
+	const FLinearColor Lab = bDead ? FLinearColor(0.55f, 0.60f, 0.68f, 1.f) : FLinearColor(0.80f, 0.85f, 0.92f, 1.f);   // 🔴 見本 = 冷たい灰と銀
 	auto Bar = [&](const float* B, float Kf, float Kg, const FLinearColor& Fc, const TCHAR* Label, const FString& S1, const FString& S2)
 	{
 		const float Bx0 = MapX(B[0]), Bx1 = MapX(H4_PP_Bars[0][2]), By0 = Y0 + B[1] * S, By1 = Y0 + B[3] * S, Sl = B[4] * S;   // 右の端 = HP の棒の右の端（SHIELD の見本は 70 % で切れている）
@@ -3970,7 +3976,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Kg > Kf) { H3Bar(Canvas, Bx0, By0, Fw * Kg, Fh, Sl, FLinearColor(1.f, 1.f, 1.f, 0.30f)); }
 		H3Bar(Canvas, Bx0, By0, Fw * Kf, Fh, Sl, Fc);
 		const float Yt = By0 - 17.f * S;
-		H4Text(Canvas, Bx0 + Sl + 8.f * U, Yt, Label, Lab, 17.f * U, 0);
+		{ FTrack Tk(0.16f); H4Text(Canvas, Bx0 + Sl + 8.f * U, Yt, Label, Lab, 17.f * U, 0); }   // 見出し = 字間を広げる（見本）
 		const float W2 = S2.IsEmpty() ? 0.f : H3TextW(Canvas, S2, 16.f * U);
 		if (!S2.IsEmpty()) { H4Text(Canvas, Bx1 - 4.f * U, Yt + 1.f * U, S2, FLinearColor(Lab.R, Lab.G, Lab.B, 0.95f), 16.f * U, 2); }
 		FBigNum Bn;
@@ -3993,10 +3999,22 @@ void AXGearCCHUD::H4PostSync()
 	// 🔴 HUD4（xgear.CCHud4Blur 2）= Slate の post buffer: SPostBufferUpdate を HUD のウィジェット（Z 5 = AddToViewport(-5) + 10）の下（Z −6）に置き、
 	//   Slate.CopyBackbufferToSlatePostRenderTargets 1・post buffer 0 を半分の解像度に。すりガラスの材（M_CC_UI_Glass4P）が /Engine/EngineResources/SlatePost0_RT を画面の座標で読み、板の形の内だけ 7 × 7 でぼかす。
 	//   口 1・0 の間は置かない（材が post buffer を読まない = 写しも起きない）
-	const bool bWant = XGearCCCfg::Hud4Live() && XGearCCCfg::Hud4Blur() == 2;
+	const bool bWant = XGearCCCfg::Hud4Live() && XGearCCCfg::Hud4Blur() == 2 && GH4PostOk;
 	static IConsoleVariable* CvCopy = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.CopyBackbufferToSlatePostRenderTargets"));
 	if (bWant)
 	{
+		{
+			// 使えるか（1 回だけ）: 設定・写しの cvar・post RT（/Engine/EngineResources/SlatePost0_RT）
+			static int32 GChk = -1;
+			if (GChk < 0)
+			{
+				USlateRHIRendererSettings* Rs0 = USlateRHIRendererSettings::GetMutable();
+				const bool bRt = Rs0 && Rs0->LoadGetPostBufferRT(ESlatePostRT::ESlatePostRT_0) != nullptr;
+				GChk = (Rs0 && CvCopy && bRt) ? 1 : 0;
+				if (GChk == 0) { UE_LOG(LogTemp, Error, TEXT("[CC-HUD4] 🔴 post buffer が使えない（設定 %d・cvar %d・post RT %d）→ すりガラスのぼかしは板ごと（xgear.CCHud4Blur 1 と同じ）"), Rs0 ? 1 : 0, CvCopy ? 1 : 0, bRt ? 1 : 0); }
+			}
+			if (GChk == 0) { GH4PostOk = false; return; }
+		}
 		if (CvCopy && CvCopy->GetInt() != 1) { CvCopy->Set(1, ECVF_SetByCode); }
 		if (USlateRHIRendererSettings* Rs = USlateRHIRendererSettings::GetMutable())
 		{

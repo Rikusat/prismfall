@@ -466,8 +466,8 @@ static bool GXGearCCHud3Live = false;
 // 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16・assets/ui/core_conquest/hud4/README.txt）: 配置・情報・見やすさは HUD3 のまま、見えを HUD4 の部品へ。HUD3 は口で戻せる（消さない）
 static int32 GXGearCCHud4 = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud4(TEXT("xgear.CCHud4"), GXGearCCHud4, TEXT("CC Ric 2026-12-14: 試合中の HUD の見え。1 = 既定 = HUD4（白い線・すりガラス・ロールのロゴ・ストアの品の絵）/ 0 = HUD3（前のまま）"));
-static int32 GXGearCCHud4Blur = 1;
-static FAutoConsoleVariableRef CVarXGearCCHud4Blur(TEXT("xgear.CCHud4Blur"), GXGearCCHud4Blur, TEXT("CC HUD4: すりガラスの後ろのぼかし。1 = 板ごと（Slate のぼかしを板の内の箱に 1 つずつ）/ 2 = 1 枚（Slate の post buffer = 試合の画を 1 回写し、材が板の形の内でぼかす）/ 0 = ぼかさない（重さの比べ）"));
+static int32 GXGearCCHud4Blur = 2;   // 🔴 測った（ms_a2）: GPU +0.15 ms（1 枚）/ +0.43 ms（板ごと）= 1 枚を既定
+static FAutoConsoleVariableRef CVarXGearCCHud4Blur(TEXT("xgear.CCHud4Blur"), GXGearCCHud4Blur, TEXT("CC HUD4: すりガラスの後ろのぼかし。既定 2。1 = 板ごと（Slate のぼかしを板の内の箱に 1 つずつ・GPU +0.43 ms）/ 2 = 1 枚（GPU +0.15 ms）（Slate の post buffer = 試合の画を 1 回写し、材が板の形の内でぼかす）/ 0 = ぼかさない（重さの比べ）"));
 static float GXGearCCHud4BlurPx = 6.f;
 static FAutoConsoleVariableRef CVarXGearCCHud4BlurPx(TEXT("xgear.CCHud4BlurPx"), GXGearCCHud4BlurPx, TEXT("CC HUD4: 後ろのぼかしの強さ（ガウスの σ・見本 1672 × 941 の画素 = 画面の高さ ÷ 941 を掛ける・既定 6 = README）"));
 static float GXGearCCHud4White = 0.06f;

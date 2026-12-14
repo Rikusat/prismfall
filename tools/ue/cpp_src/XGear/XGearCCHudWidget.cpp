@@ -104,11 +104,12 @@ bool UXGearCCHudWidget::Glass4Ready()
 	return GState4 == 1;
 }
 
-FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face)
+FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, float Track)
 {
 	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) { return FVector2f(float(S.Len()) * Px * 0.6f, Px * 1.25f); }
 	const TSharedRef<FSlateFontMeasure> Fm = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	const FSlateFontInfo Fi = FontOf(Px, 0, Face);
+	FSlateFontInfo Fi = FontOf(Px, 0, Face);
+	Fi.LetterSpacing = int32(Track * 1000.f);   // 🔴 HUD4: 字間（描くときと同じ）
 	const FVector2D Sz = Fm->Measure(S, Fi, 1.f);
 	if (Face < 2) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
@@ -505,7 +506,8 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		{
 			if (T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
 			const float PxL = T.Px * Inv;
-			const FSlateFontInfo Fi = FontOf(PxL, (T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1), T.Face);
+			FSlateFontInfo Fi = FontOf(PxL, (T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1), T.Face);
+			Fi.LetterSpacing = (T.Face < 2) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）
 			const float Dy = XGearCCCfg::HudFaceDy(GFontSet, T.Face) * PxL;   // 🔴 2026-11-25: 字の縦の位置を書体 A（Tomorrow）にそろえる（Kanit は 0.15 字ぶん下にある）
 			if (T.Face >= 2)
 			{
@@ -525,7 +527,9 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 			float X = T.Pos.X * Inv;
 			if (T.Align != 0)
 			{
-				const float Wd = float(Fm->Measure(T.S, FontOf(PxL, 0, T.Face), 1.f).X);
+				FSlateFontInfo Fa = FontOf(PxL, 0, T.Face);
+				Fa.LetterSpacing = Fi.LetterSpacing;
+				const float Wd = float(Fm->Measure(T.S, Fa, 1.f).X);
 				X -= (T.Align == 1) ? Wd * 0.5f : Wd;
 			}
 			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, T.Col);
