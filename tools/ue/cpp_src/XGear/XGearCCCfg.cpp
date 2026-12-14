@@ -507,6 +507,8 @@ static int32 GXGearCCStoreOpenForce = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreOpenForce(TEXT("xgear.CCStoreOpen"), GXGearCCStoreOpenForce, TEXT("CC HUD4 段 B: 1 = R のストアの画面を開いたままの見え（照準と射撃も止まる）・0 = 既定 = R で開く"));
 static float GXGearCCStoreHold = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCStoreHold(TEXT("xgear.CCStoreHold"), GXGearCCStoreHold, TEXT("CC HUD4 段 B: 長押しの輪の満ちの見え（0〜1・選んだ品の上に左長押しの輪・−1 = 既定 = ガワの状態）"));
+static int32 GXGearCCStoreHoldKind = 2;
+static FAutoConsoleVariableRef CVarXGearCCStoreHoldKind(TEXT("xgear.CCStoreHoldKind"), GXGearCCStoreHoldKind, TEXT("CC HUD4 段 B: xgear.CCStoreHold の輪の種類（2 = 既定 = 左長押し = 自チームの色 / 3 = 右長押し = 白）"));
 static int32 GXGearCCStoreRsvNow = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreRsvNow(TEXT("xgear.CCStoreRsvNow"), GXGearCCStoreRsvNow, TEXT("CC HUD4 段 B: 1〜3 = 値が変わった時にその品の予約を足す / 外す（右長押しと同じ = 弧で左下の口へ飛ぶ動きを見る）・0 = 既定"));
 static FVector4f GXGearCCStoreRects[6];
@@ -565,6 +567,7 @@ int32 StoreFund() { return GXGearCCStoreFund; }
 int32 StoreSel() { return GXGearCCStoreSel; }
 int32 StoreOpenForce() { return GXGearCCStoreOpenForce; }
 float StoreHold() { return GXGearCCStoreHold; }
+int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }
 int32 StoreRsvNow() { return GXGearCCStoreRsvNow; }
 float StoreFlySlow() { return GXGearCCStoreFlySlow; }
 void SetStoreRect(int32 K, const FVector4f& R) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; if (I >= 0 && I < 6) { GXGearCCStoreRects[I] = R; } }

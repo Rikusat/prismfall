@@ -3969,7 +3969,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (XGearCCCfg::StoreFund() >= 0) { FundN = FMath::Min(XGearCCCfg::StoreFund(), 5); FundLeft = 14.f; }
 	if (XGearCCCfg::StoreSel() >= 0) { Sel = FMath::Min(XGearCCCfg::StoreSel(), 2); }
 	if (XGearCCCfg::StoreOpenForce() != 0) { bOpen = true; }
-	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = 2; HoldAt = FMath::Max(Sel, 0); HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
+	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = XGearCCCfg::StoreHoldKind(); HoldAt = FMath::Max(Sel, 0); HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
 	if (bOpen && Sel < 0) { Sel = 0; }
 	const bool bShowRsv = bOpen || Rsv.Num() > 0;   // 予約の口 = R の画面の間・予約が 1 つでも在る間
 	FXGearCCHudList* const PrevGL = GL;

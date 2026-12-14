@@ -103,6 +103,7 @@ namespace XGearCCCfg
 	int32 StoreSel();                   // xgear.CCStoreSel（選ぶ品 0〜2・−1 = ガワの状態）
 	int32 StoreOpenForce();             // xgear.CCStoreOpen（1 = R の画面を開いたままの見え・0 = ガワの状態）
 	float StoreHold();                  // xgear.CCStoreHold（長押しの輪の満ちの見え 0〜1・−1 = ガワの状態）
+	int32 StoreHoldKind();              // xgear.CCStoreHoldKind（xgear.CCStoreHold の輪の種類 2 = 左 = 自チームの色・既定 / 3 = 右 = 白）
 	int32 StoreRsvNow();                // xgear.CCStoreRsvNow（1〜3 = 値が変わった時にその品の予約を足す / 外す = 右長押しと同じ・動きを見る）
 	float StoreFlySlow();               // xgear.CCStoreFlySlow（予約の動きの長さの倍率・既定 1 = 550 ms・撮る時に遅く）
 	void SetStoreRect(int32 K, const FVector4f& R);   // HUD が描いた品（0〜2）と予約の口（10〜12）の線の箱（画面の画素）= 実キーのリグがカーソルを置く所
