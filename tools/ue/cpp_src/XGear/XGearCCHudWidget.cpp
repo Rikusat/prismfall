@@ -10,6 +10,8 @@
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Rendering/SlateResourceHandle.h"   // 🔴 HUD4b 段 F4: 握っている資源の実寸
+#include "Textures/SlateShaderResource.h"
 #include "HAL/IConsoleManager.h"
 
 // 🔴 β P2（Ric 2026-11-24・docs/78 §5u-1）: ガラスの板の後ろのぼかし（Slate の SBackgroundBlur と同じ式）。重さの比べ = 0 でぼかさない半透明の板だけ
@@ -35,9 +37,11 @@ namespace
 	int32 GBrushReset = 0;   // 記録: 握りを捨てた回数（10 秒ごとに HUD が読んで 0）
 	void SizeBrush(FSlateBrush& Br, const FVector2D& Sz)
 	{
-		if (Br.ImageSize.Equals(Sz)) { return; }
 		Br.ImageSize = Sz;
 		if (GXGearCCHudBrushFix == 0) { return; }
+		const FSlateResourceHandle& Hd = Br.GetRenderingResource();   // 握りが無ければ今の大きさで握る（= 合っている）
+		const FSlateShaderResourceProxy* Px = Hd.IsValid() ? Hd.GetResourceProxy() : nullptr;
+		if (!Px || (Px->ActualSize.X == FMath::RoundToInt(Sz.X) && Px->ActualSize.Y == FMath::RoundToInt(Sz.Y))) { return; }
 		UObject* R = Br.GetResourceObject();
 		Br.SetResourceObject(nullptr);
 		Br.SetResourceObject(R);
