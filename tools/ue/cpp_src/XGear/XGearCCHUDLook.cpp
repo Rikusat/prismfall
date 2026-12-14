@@ -4016,7 +4016,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float* Mb = H4MB[H4I_item_slot];
 				const float Ch = H4MC[H4I_item_slot] * Si, In = Ch * 0.30f;
 				FXGearCCHudPlate Pb; Pb.Pos = FVector2f(X + Mb[0] * Si + In, Y + Mb[1] * Si + In); Pb.Size = FVector2f((Mb[2] - Mb[0]) * Si - In * 2.f, (Mb[3] - Mb[1]) * Si - In * 2.f);
-				Pb.Style = 8; Pb.Chamfer = Ch * 0.70f; Pb.Fill = Sig * 1.5f;
+				Pb.Style = 8; Pb.Chamfer = Ch * 0.70f; Pb.Fill = Sig * 0.35f;   // 🔴 部品の下見（store_shell_check）= 品の形が暗く見える程度の軽いぼかし（1.5 倍では形が消えた）
 				if (GL && Pb.Size.X > 2.f && Pb.Size.Y > 2.f) { GL->Plates.Add(Pb); ++GH4N[1]; }
 			}
 			LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_reserved_glass"));
