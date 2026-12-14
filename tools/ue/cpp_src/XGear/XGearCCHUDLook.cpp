@@ -4006,8 +4006,10 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Part(bBought ? TEXT("item_slot_bought") : TEXT("item_slot"), bBought ? H4I_item_slot_bought : H4I_item_slot, X, Y, Si);
 		const float Icx = Lx0 + Lw * 0.5f, Icy = Ly0 + Lh * 0.5f, Is = Lw * 0.95f;
 		// 品の絵（買えない = 暗く・買った後 = 35 %・飛んでいる間 = 抜けた後の淡い影 25 %）
-		H4Img(FName(ItemId[k]), Icx, Icy, Is, bFlyK ? 0.25f : 1.f, false, (bBought || bCan || bFlyK) ? 1.f : 0.30f);   // 🔴 批評役 B 1 回目: 買えない = 0.30（下見）・買った後 = 暗くしない（チェックの印だけ）
+		const bool bDimK = !bBought && !bCan && !bFlyK;
+		H4Img(FName(ItemId[k]), Icx, Icy, Is, bFlyK ? 0.25f : (bDimK ? 0.45f : 1.f), false, bDimK ? 0.55f : 1.f);   // 🔴 批評役 B 2 回目: 買えない = 透けるほど薄く（下見）   // 🔴 批評役 B 1 回目: 買えない = 0.30（下見）・買った後 = 暗くしない（チェックの印だけ）
 		++GH4N[3];
+		if (bBought) { H4Lines(TEXT("item_slot_bought"), H4I_item_slot_bought, X, Y, H4W[H4I_item_slot_bought] * Si, H4H[H4I_item_slot_bought] * Si, FLinearColor::White, -1.f, -1.f, false, false); }   // 🔴 批評役 B 2 回目: チェックの箱は絵の上（下見）
 		if (Ri != INDEX_NONE && !bFlyK)
 		{
 			// 予約中 = 後ろのぼかし（品の絵ごと = Slate のぼかしは先に描いた物を読む）+ 濃いすりガラス（#0A0E16 72 %）+ RESERVED の印 + 予約の順 #n（UE）
@@ -4022,7 +4024,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_reserved_glass"));
 			H4Lines(TEXT("item_slot"), H4I_item_slot, X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, FLinearColor::White, -1.f, -1.f, false, false);   // 🔴 批評役 B 1 回目: 線と節はガラスの上（下見）
 			LTex(Lx0, Ly0, Lw, Lh, TEXT("H4S_store_reserved_stamp"));
-			H4Text(Canvas, Icx, Ly0 + Lh * 0.70f, FString::Printf(TEXT("#%d"), Ri + 1), FLinearColor(0.86f, 0.90f, 0.96f, 1.f), 12.f * U, 1);   // 小さく細い字（下見）
+			H4Text(Canvas, Icx, Ly0 + Lh * 0.70f, FString::Printf(TEXT("#%d"), Ri + 1), FLinearColor(0.70f, 0.75f, 0.84f, 1.f), 10.f * U, 1);   // 🔴 批評役 B 2 回目: 控えめ   // 小さく細い字（下見）
 		}
 		if (k == Sel) { LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white")); }
 		const float Ft = Now - StFlashT;
@@ -4034,7 +4036,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Img(FName(ItemId[k]), Icx, Icy, Is * (1.f + 0.06f * A), 0.6f * A, false, 1.6f);
 		}
 		FBigNum Bn;
-		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : H3Sub, 17.f * U, 1);
+		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : FLinearColor(0.42f, 0.46f, 0.54f, 1.f), 17.f * U, 1);   // 🔴 批評役 B 2 回目: 買えない・買った後 = 暗い灰
 		// 長押しの輪（線の箱の 68 % / 60 % の所・絵 108 × 108 の 2 倍 = 半径 22・太さ 5）: 左 / 数字キー = 自チームの色・右 = 白。満ちは材で 12 時から時計回り
 		if (HoldK > 0.001f && HoldAt == k && HoldKind >= 1 && HoldKind <= 3)
 		{
@@ -4073,9 +4075,9 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const bool bHas = Rsv.IsValidIndex(i) && !(bFly && StFlySlot == i);
 			LTex(X0, SlotY0, 88.f * Ss, 92.f * Ss, TEXT("H4S_store_reserve_slot"), FLinearColor(1.f, 1.f, 1.f, bHas ? 1.f : 0.4f));
 			FBigNum Bn;
-			H4Text(Canvas, X0 + 11.5f * Ss - 6.f * Kp, SlotY0 + 10.5f * Ss + 2.f * Kp, FString::Printf(TEXT("%d"), i + 1), FLinearColor(0.86f, 0.90f, 0.96f, bHas ? 1.f : 0.6f), 11.f * U, 2);   // 🔴 批評役 B 1 回目: 枠の左上の外（下見・見本）
+			H4Text(Canvas, X0 + 11.5f * Ss - 6.f * Kp, SlotY0 + 10.5f * Ss + 2.f * Kp, FString::Printf(TEXT("%d"), i + 1), FLinearColor(0.70f, 0.75f, 0.84f, bHas ? 1.f : 0.5f), 9.f * U, 2);   // 🔴 批評役 B 2 回目: 小さく灰   // 🔴 批評役 B 1 回目: 枠の左上の外（下見・見本）
 			const float Cx = X0 + 45.25f * Ss, Cy = SlotY0 + 45.f * Ss;
-			if (bHas) { H4Img(FName(ItemId[Rsv[i]]), Cx, Cy, 64.f * Ss); }
+			if (bHas) { H4Img(FName(ItemId[Rsv[i]]), Cx, Cy, 64.f * Ss, 1.f, false, 0.85f); }   // 🔴 批評役 B 2 回目: 少し抑える
 			if (HoldK > 0.001f && HoldKind == 3 && HoldAt == 10 + i)
 			{
 				const float Rs = 40.f * Kp;
@@ -4117,8 +4119,8 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		FVector2f P; float Sz;
 		At(FlyT, P, Sz);
 		const float Gl = (FlyT < 0.15f * Slow) ? FMath::Clamp(FlyT / (0.15f * Slow), 0.f, 1.f) : FMath::Clamp(1.f - (FlyT - 0.15f * Slow) / (0.20f * Slow), 0.f, 1.f);   // 浮く間に光る → 弧の初めで消える
-		if (Gl > 0.01f) { H4Img(FName(ItemId[k]), P.X, P.Y, Sz * 1.16f, 0.30f * Gl, true, 1.6f); }   // 🔴 批評役 B 1 回目: 淡い光（一回り大きく明るい写し）
-		H4Img(FName(ItemId[k]), P.X, P.Y, Sz, 1.f, true, 1.f + 0.35f * Gl);
+		if (Gl > 0.01f) { H4Img(FName(ItemId[k]), P.X, P.Y, Sz * 1.16f, 0.16f * Gl, true, 1.25f); }   // 🔴 批評役 B 2 回目: 控えめ   // 🔴 批評役 B 1 回目: 淡い光（一回り大きく明るい写し）
+		H4Img(FName(ItemId[k]), P.X, P.Y, Sz, 1.f, true, 1.f + 0.12f * Gl);
 	}
 	// 基金の帯（G 長押し = gather_strip・区切り 5・20 秒の秒読み・G のタップで区切り 1 つ = 仮）= 上の真ん中・制圧の棒の下
 	if (FundN >= 0)
