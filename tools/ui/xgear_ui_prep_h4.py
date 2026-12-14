@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4e"
+HUD4_VER = "h4f"
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
@@ -153,6 +153,11 @@ def _src_rows(M, base):
             for t in TEAMS:
                 want.append(("H4LT_%s_%s" % (r, t), os.path.join(dl, "logo_team", "XGEAR_HUD4_role_logo_%s_%s.png" % (r, t)), "sq256"))
                 want.append(("H4C_%s_%s" % (r, t), os.path.join(dl, "chip", "XGEAR_HUD4_role_chip_%s_%s.png" % (r, t)), "sq256"))
+    if os.path.isdir(os.path.join(d4, "parts")):
+        # 🔴 得点の紋を左右の半分に割る（翼の真ん中だけを伸ばして HUD3 の得点の板の幅にそろえる = 5 つ割り）。M = 鏡（自チームが赤 = 左が赤の筋）
+        for half in ("L", "R", "ML", "MR"):
+            for suf, sub, fn in (("", "parts", "XGEAR_HUD4_score_emblem.png"), ("_mask", "masks", "XGEAR_HUD4_score_emblem_mask.png"), ("_glint", "glints", "XGEAR_HUD4_score_emblem_glint.png")):
+                want.append(("H4_score_emblem_%s%s" % (half, suf), os.path.join(d4, sub, fn), "half" + half))
     di = os.path.join(base, "hud4_items")
     if os.path.isdir(di):
         for it in ITEMS:
@@ -229,6 +234,17 @@ def hud4(olds, force, M):
                         meta["hole"] = hb
                 if core == "currency_plate":
                     meta["sock"] = diamonds(a, white=True, x_max=0.25, smin=10, smax=60) or []
+            meta["box"] = M._alpha_box(a)
+            img = a
+        elif how.startswith("half"):
+            # 得点の紋の半分（864 → 432 + 432）。ML / MR = 鏡にした絵の左右の半分
+            hw = a.shape[1] // 2
+            b = a[:, ::-1] if how in ("halfML", "halfMR") else a
+            a = (b[:, :hw] if how in ("halfL", "halfML") else b[:, hw:]).copy()
+            if uid.endswith("_mask"):
+                mb = mask_box(a)
+                meta["mbox"] = mb
+                meta["mch"] = chamfer(a, mb)
             meta["box"] = M._alpha_box(a)
             img = a
         elif how == "feed":

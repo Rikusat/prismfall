@@ -3699,12 +3699,17 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ① 得点の紋（絵 864 × 167・左 = 青の筋・右 = 赤の筋 = 自チームが赤なら鏡 = 自チームはいつも左 = docs/100 §7.1）。
 	//    1 画素 = 0.46 U = 時計（真ん中の台形）・得点（左右の翼）・下の ▼ が HUD3 の時計・得点・コアの印の上に来る大きさ
 	{
-		const float S = 0.46f * U, X0 = Cx - 432.f * S, Y0 = -4.f * U;
-		H4Part(TEXT("score_emblem"), H4I_score_emblem, X0, Y0, S, 1.f, 1.f, !bMineBlue);
+		// 🔴 5 つ割り（shot_a1 = 線 386 U で HUD3 の得点の板 578 U より狭い）: 左右の半分（432 画素ずつ）を、翼の真ん中（絵の x 140〜235 = 上下の辺が水平な所）だけ伸ばす
+		const float S = 0.46f * U, Y0 = -4.f * U, Hd = H4H[H4I_score_emblem_L] * S;
+		const float HalfW = 432.f * S + (578.f * U - 838.f * S) * 0.5f;   // 半分の箱の幅 = 伸ばした分を左右に半分ずつ（線の幅 578 U = HUD3 の得点の板の線）
+		const float CapOut = 140.f, CapIn = 432.f - 235.f;
+		if (bMineBlue) { H4Part3(TEXT("score_emblem_L"), H4I_score_emblem_L, Cx - HalfW, Y0, HalfW, Hd, CapOut, CapIn); H4Part3(TEXT("score_emblem_R"), H4I_score_emblem_R, Cx, Y0, HalfW, Hd, CapIn, CapOut); }
+		else { H4Part3(TEXT("score_emblem_ML"), H4I_score_emblem_ML, Cx - HalfW, Y0, HalfW, Hd, CapOut, CapIn); H4Part3(TEXT("score_emblem_MR"), H4I_score_emblem_MR, Cx, Y0, HalfW, Hd, CapIn, CapOut); }   // 自チームが赤 = 鏡の絵（左が赤の筋）
 		FBigNum Bn;
 		const int32 Sm = bMock ? 24 : FMath::FloorToInt(G->Score(Mine)), St = bMock ? 22 : FMath::FloorToInt(G->Score(Theirs));
-		H4Text(Canvas, Cx - 245.f * S, Y0 + 62.f * S, FString::Printf(TEXT("%d"), Sm), Lift(CM, 0.45f), 34.f * U, 1);
-		H4Text(Canvas, Cx + 245.f * S, Y0 + 62.f * S, FString::Printf(TEXT("%d"), St), Lift(CT, 0.45f), 34.f * U, 1);
+		const float Xw = Cx - HalfW + CapOut * S + (HalfW - (CapOut + CapIn) * S) * 0.5f;   // 左の翼の窓の真ん中（伸ばした所の真ん中）
+		H4Text(Canvas, Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), Sm), Lift(CM, 0.45f), 34.f * U, 1);
+		H4Text(Canvas, 2.f * Cx - Xw, Y0 + 62.f * S, FString::Printf(TEXT("%d"), St), Lift(CT, 0.45f), 34.f * U, 1);
 		const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
 		H4Text(Canvas, Cx, Y0 + 58.f * S, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, 40.f * U, 1);
 	}

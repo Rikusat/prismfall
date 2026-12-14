@@ -85,7 +85,7 @@ float m0 = Texture2DSample(Mask, MaskSampler, UV).a;
             ws += w;
         }
     }
-    P = (acc / ws) * m0; A = m0;
+    P = pow(max(acc / ws, 0.0001), 2.2) * m0; A = m0;   // 🔴 写しの色 = 画面に出る色 → 線形へ（Slate が出す時に画面の色へ直す = 2 重を防ぐ）
 }
 """ + GLASS4_CORE
 
@@ -364,7 +364,7 @@ def main():
         g4_t = [("Mask", f"{DST}/T_CC_H4_player_panel_mask"), ("Glint", f"{DST}/T_CC_H4_player_panel_glint")]
         make_material("M_CC_UI_Glass4", GLASS4_HLSL, g4_s, g4_v, g4_t, "glass4-v1")
         make_material("M_CC_UI_Glass4P", GLASS4P_HLSL, g4_s + [("BlurPx", 6.9)], g4_v + [("InvScr", (1.0 / 1920.0, 1.0 / 1080.0, 0.0, 0.0))],
-                      g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v1",
+                      g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v2",
                       extra=[("SUV", unreal.MaterialExpressionScreenPosition, "ViewportUV")])
         unreal.log_warning(f"[CC-UI] HUD4 のすりガラスの材 2 つ（板の形 {len(h4)} 枚）")
     else:
