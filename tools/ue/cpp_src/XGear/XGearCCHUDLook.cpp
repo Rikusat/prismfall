@@ -3607,7 +3607,13 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 				// 🔴 HUD4: 復帰の輪 = respawn_ring（二重の輪 + 角だけのひし形の台・輪の中心と半径 = 生成物の測り）+ すりガラス
 				using namespace XGearCCHudPartsGen;
 				const float S4 = Rr / FMath::Max(1.f, H4_RR_Ring[2]);
-				H4Part(TEXT("respawn_ring"), H4I_respawn_ring, Cx - H4_RR_Ring[0] * S4, Cy - H4_RR_Ring[1] * S4, S4, 1.f, 1.f, false, true);
+				const float Rx = Cx - H4_RR_Ring[0] * S4, Ry = Cy - H4_RR_Ring[1] * S4, Rw = H4W[H4I_respawn_ring] * S4, Rh = H4H[H4I_respawn_ring] * S4;
+				H4Glass(TEXT("respawn_ring"), H4I_respawn_ring, Rx, Ry, Rw, Rh, 1.f, -1.f, -1.f, false, true);
+				H4Lines(TEXT("respawn_ring_ring"), H4I_respawn_ring_ring, Rx, Ry, Rw, Rh, FLinearColor::White, -1.f, -1.f, false, true);
+				// 台（角だけのひし形 + 小さな三角）= 倒した敵のチームの色（白 15 % 混ぜ = ロゴと同じ数）・相手が居ない（落下など）= 白
+				const bool bKs = LookKillerRole >= 0 && LookKillerTeam >= 0 && LookKillerTeam != Mine;
+				const FLinearColor Ksc = bKs ? Lift(XGearCCCfg::TeamColor(LookKillerTeam, Mine), 0.15f) : FLinearColor::White;
+				H4Lines(TEXT("respawn_ring_sock"), H4I_respawn_ring_sock, Rx, Ry, Rw, Rh, Ksc, -1.f, -1.f, false, true);
 			}
 			else { LTex(Cx - 141.f * Sr, Cy - 141.f * Sr, Tw, Th, TEXT("H3_respawn_ring_track")); }
 	}

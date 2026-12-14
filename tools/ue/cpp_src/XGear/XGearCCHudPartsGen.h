@@ -107,7 +107,7 @@ namespace XGearCCHudPartsGen
 	inline constexpr int HudChibi6_N = 5;   // デフォルメの画 v6（2 層 = T_CC_HC6B_<役>・T_CC_HC6F_<役>・512 四方・ひし形 = 中央の 256）の、2 層とも在る役の数
 	inline constexpr int HudChibi_N = 5, HudChibiTest_N = 5;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数
 	// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15）: 部品の数（絵の画素）。名前の番号 = H4I_<名>・大きさ H4W / H4H・板の形の箱 H4MB（x0, y0, x1, y1）と角の落とし H4MC
-	inline constexpr int Hud4_N = 40;
+	inline constexpr int Hud4_N = 42;
 	inline constexpr int H4I_accent_segment = 0;
 	inline constexpr int H4I_ally_list4 = 1;
 	inline constexpr int H4I_ally_row = 2;
@@ -140,21 +140,23 @@ namespace XGearCCHudPartsGen
 	inline constexpr int H4I_relic_tag = 29;
 	inline constexpr int H4I_respawn_ring = 30;
 	inline constexpr int H4I_respawn_ring_fill = 31;
-	inline constexpr int H4I_score_emblem = 32;
-	inline constexpr int H4I_score_emblem_L = 33;
-	inline constexpr int H4I_score_emblem_ML = 34;
-	inline constexpr int H4I_score_emblem_MR = 35;
-	inline constexpr int H4I_score_emblem_R = 36;
-	inline constexpr int H4I_skill_slot = 37;
-	inline constexpr int H4I_skill_slot_selected = 38;
-	inline constexpr int H4I_ult_ring = 39;
-	inline constexpr float H4W[40] = { 109.f, 347.f, 406.f, 233.f, 240.f, 276.f, 616.f, 773.f, 78.f, 78.f, 77.f, 89.f, 88.f, 90.f, 88.f, 372.f, 406.f, 71.f, 583.f, 142.f, 142.f, 142.f, 100.f, 100.f, 436.f, 209.f, 163.f, 464.f, 648.f, 262.f, 164.f, 164.f, 864.f, 432.f, 432.f, 432.f, 432.f, 100.f, 100.f, 145.f };
-	inline constexpr float H4H[40] = { 30.f, 312.f, 91.f, 36.f, 37.f, 45.f, 59.f, 65.f, 78.f, 78.f, 78.f, 64.f, 65.f, 67.f, 66.f, 90.f, 91.f, 33.f, 74.f, 149.f, 149.f, 149.f, 56.f, 56.f, 430.f, 37.f, 36.f, 180.f, 123.f, 74.f, 216.f, 166.f, 167.f, 167.f, 167.f, 167.f, 167.f, 98.f, 98.f, 149.f };
-	inline constexpr float H4MB[40][4] = { { 0.f, 0.f, 0.f, 0.f }, { 9.f, 8.f, 339.f, 303.f }, { 9.f, 8.f, 398.f, 83.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 9.f, 8.f, 268.f, 37.f }, { 41.f, 8.f, 574.f, 50.f }, { 36.f, 9.f, 738.f, 57.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 25.f, 9.f, 364.f, 80.f }, { 9.f, 8.f, 398.f, 83.f }, { 0.f, 0.f, 0.f, 0.f }, { 30.f, 8.f, 554.f, 65.f }, { 8.f, 10.f, 137.f, 140.f }, { 8.f, 10.f, 137.f, 140.f }, { 8.f, 10.f, 137.f, 140.f }, { 12.f, 9.f, 83.f, 47.f }, { 10.f, 9.f, 82.f, 48.f }, { 8.f, 8.f, 428.f, 422.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 8.f, 9.f, 455.f, 171.f }, { 8.f, 8.f, 640.f, 114.f }, { 9.f, 8.f, 254.f, 65.f }, { 8.f, 8.f, 156.f, 208.f }, { 8.f, 9.f, 155.f, 158.f }, { 9.f, 8.f, 856.f, 158.f }, { 9.f, 8.f, 432.f, 158.f }, { 8.f, 8.f, 432.f, 158.f }, { 0.f, 8.f, 423.f, 158.f }, { 0.f, 8.f, 424.f, 158.f }, { 9.f, 8.f, 92.f, 92.f }, { 8.f, 8.f, 91.f, 93.f }, { 9.f, 8.f, 137.f, 140.f } };
-	inline constexpr float H4MC[40] = { 0.0f, 35.4f, 35.4f, 0.0f, 0.0f, 15.6f, 17.0f, 19.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 22.6f, 35.4f, 0.0f, 24.0f, 24.0f, 24.0f, 24.0f, 14.1f, 15.6f, 62.2f, 0.0f, 0.0f, 39.6f, 43.8f, 19.8f, 73.5f, 31.1f, 106.1f, 106.1f, 106.1f, 106.1f, 106.1f, 11.3f, 11.3f, 26.9f };
-	inline constexpr int H4HasMask[40] = { 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
-	inline constexpr int H4HasGlint[40] = { 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
-	inline constexpr int H4HasRed[40] = { 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0 };
+	inline constexpr int H4I_respawn_ring_ring = 32;
+	inline constexpr int H4I_respawn_ring_sock = 33;
+	inline constexpr int H4I_score_emblem = 34;
+	inline constexpr int H4I_score_emblem_L = 35;
+	inline constexpr int H4I_score_emblem_ML = 36;
+	inline constexpr int H4I_score_emblem_MR = 37;
+	inline constexpr int H4I_score_emblem_R = 38;
+	inline constexpr int H4I_skill_slot = 39;
+	inline constexpr int H4I_skill_slot_selected = 40;
+	inline constexpr int H4I_ult_ring = 41;
+	inline constexpr float H4W[42] = { 109.f, 347.f, 406.f, 233.f, 240.f, 276.f, 616.f, 773.f, 78.f, 78.f, 77.f, 89.f, 88.f, 90.f, 88.f, 372.f, 406.f, 71.f, 583.f, 142.f, 142.f, 142.f, 100.f, 100.f, 436.f, 209.f, 163.f, 464.f, 648.f, 262.f, 164.f, 164.f, 164.f, 164.f, 864.f, 432.f, 432.f, 432.f, 432.f, 100.f, 100.f, 145.f };
+	inline constexpr float H4H[42] = { 30.f, 312.f, 91.f, 36.f, 37.f, 45.f, 59.f, 65.f, 78.f, 78.f, 78.f, 64.f, 65.f, 67.f, 66.f, 90.f, 91.f, 33.f, 74.f, 149.f, 149.f, 149.f, 56.f, 56.f, 430.f, 37.f, 36.f, 180.f, 123.f, 74.f, 216.f, 166.f, 216.f, 216.f, 167.f, 167.f, 167.f, 167.f, 167.f, 98.f, 98.f, 149.f };
+	inline constexpr float H4MB[42][4] = { { 0.f, 0.f, 0.f, 0.f }, { 9.f, 8.f, 339.f, 303.f }, { 9.f, 8.f, 398.f, 83.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 9.f, 8.f, 268.f, 37.f }, { 41.f, 8.f, 574.f, 50.f }, { 36.f, 9.f, 738.f, 57.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 25.f, 9.f, 364.f, 80.f }, { 9.f, 8.f, 398.f, 83.f }, { 0.f, 0.f, 0.f, 0.f }, { 30.f, 8.f, 554.f, 65.f }, { 8.f, 10.f, 137.f, 140.f }, { 8.f, 10.f, 137.f, 140.f }, { 8.f, 10.f, 137.f, 140.f }, { 12.f, 9.f, 83.f, 47.f }, { 10.f, 9.f, 82.f, 48.f }, { 8.f, 8.f, 428.f, 422.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 8.f, 9.f, 455.f, 171.f }, { 8.f, 8.f, 640.f, 114.f }, { 9.f, 8.f, 254.f, 65.f }, { 8.f, 8.f, 156.f, 208.f }, { 8.f, 9.f, 155.f, 158.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 9.f, 8.f, 856.f, 158.f }, { 9.f, 8.f, 432.f, 158.f }, { 8.f, 8.f, 432.f, 158.f }, { 0.f, 8.f, 423.f, 158.f }, { 0.f, 8.f, 424.f, 158.f }, { 9.f, 8.f, 92.f, 92.f }, { 8.f, 8.f, 91.f, 93.f }, { 9.f, 8.f, 137.f, 140.f } };
+	inline constexpr float H4MC[42] = { 0.0f, 35.4f, 35.4f, 0.0f, 0.0f, 15.6f, 17.0f, 19.8f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 22.6f, 35.4f, 0.0f, 24.0f, 24.0f, 24.0f, 24.0f, 14.1f, 15.6f, 62.2f, 0.0f, 0.0f, 39.6f, 43.8f, 19.8f, 73.5f, 31.1f, 0.0f, 0.0f, 106.1f, 106.1f, 106.1f, 106.1f, 106.1f, 11.3f, 11.3f, 26.9f };
+	inline constexpr int H4HasMask[42] = { 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1 };
+	inline constexpr int H4HasGlint[42] = { 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1 };
+	inline constexpr int H4HasRed[42] = { 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 };
 	inline constexpr float H4_AL4_Bars[4][5] = { { 94.f, 71.f, 291.f, 86.f, 12.f }, { 94.f, 136.f, 292.f, 151.f, 12.f }, { 94.f, 201.f, 292.f, 216.f, 12.f }, { 94.f, 266.f, 291.f, 280.f, 12.f } };   // 味方の束の棒 x0, y0, x1, y1, 傾き（上の辺が右へ）
 	inline constexpr float H4_AR_Bars[1][5] = { { 85.f, 58.f, 344.f, 71.f, 12.f } };
 	inline constexpr float H4_PP_Bars[2][5] = { { 147.f, 77.f, 407.f, 93.f, 12.f }, { 146.f, 124.f, 361.f, 140.f, 14.f } };   // 自分のパネルの棒 = 上 HP・下 SHIELD

@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4f"
+HUD4_VER = "h4h"
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
@@ -158,6 +158,9 @@ def _src_rows(M, base):
         for half in ("L", "R", "ML", "MR"):
             for suf, sub, fn in (("", "parts", "XGEAR_HUD4_score_emblem.png"), ("_mask", "masks", "XGEAR_HUD4_score_emblem_mask.png"), ("_glint", "glints", "XGEAR_HUD4_score_emblem_glint.png")):
                 want.append(("H4_score_emblem_%s%s" % (half, suf), os.path.join(d4, sub, fn), "half" + half))
+        # 🔴 復帰の輪を「輪」と「台（角だけのひし形）」に分ける = 台の線だけ倒した敵のチームの色で描く（docs/94 §2.16 の表「輪の上のひし形の台の線も同じ色」）
+        for part in ("ring", "sock"):
+            want.append(("H4_respawn_ring_%s" % part, os.path.join(d4, "parts", "XGEAR_HUD4_respawn_ring.png"), "rr" + part))
     di = os.path.join(base, "hud4_items")
     if os.path.isdir(di):
         for it in ITEMS:
@@ -234,6 +237,14 @@ def hud4(olds, force, M):
                         meta["hole"] = hb
                 if core == "currency_plate":
                     meta["sock"] = diamonds(a, white=True, x_max=0.25, smin=10, smax=60) or []
+            meta["box"] = M._alpha_box(a)
+            img = a
+        elif how in ("rrring", "rrsock"):
+            # 復帰の輪（164 × 216）: 台 = 中心 (82, 41)・頂点まで 28（測り）+ 線 3 のひし形の内で、輪の上の端（y 62）より上。輪 = その外
+            yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+            sock = (((np.abs(xx - 82.0) + np.abs(yy - 41.0)) <= 31.0) & (yy < 62)) | ((xx >= 66) & (xx <= 98) & (yy >= 58) & (yy <= 78))   # + 台の下の小さな三角（輪の上の切れ目の中）
+            a = a.copy()
+            a[..., 3] = np.where(sock, a[..., 3], 0.0) if how == "rrsock" else np.where(sock, 0.0, a[..., 3])
             meta["box"] = M._alpha_box(a)
             img = a
         elif how.startswith("half"):
