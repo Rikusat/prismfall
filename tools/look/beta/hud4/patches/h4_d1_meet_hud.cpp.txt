@@ -151,9 +151,9 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 	const bool bFlip = (Mine == 1);   // 自チームの出撃を下 = チーム B は 180° 回す（絵はチーム A の向きで撮った）
 	LTex(PX(BdX), PY(BdY), BdS * K, BdS * K, TEXT("H4MC_board_halo_b"), A(FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f), bFlip ? UE_PI : 0.f);
 	auto UV = [&](const FVector2f& U) { return FVector2f(PX(BdX + U.X * BdS), PY(BdY + U.Y * BdS)); };
-	auto World = [&](float Xm, float Ym)   // 盤面の座標（m）→ 盤面の絵の 0〜1（絵 = 真上・±260 m・北 = 上 = チーム A の向き）
+	auto World = [&](float Xm, float Ym)   // 盤面の座標（m）→ 盤面の絵の 0〜1（絵 = 真上・±250 m・北 = 上 = チーム A の向き・h4_meet_assets.py）
 	{
-		FVector2f U((Xm + 260.f) / 520.f, 1.f - (Ym + 260.f) / 520.f);
+		FVector2f U((Xm + 250.f) / 500.f, 1.f - (Ym + 250.f) / 500.f);
 		if (bFlip) { U = FVector2f(1.f, 1.f) - U; }
 		return U;
 	};

@@ -521,6 +521,8 @@ static int32 GXGearCCResp4MockRun = 0;
 static FAutoConsoleVariableRef CVarXGearCCResp4MockRun(TEXT("xgear.CCResp4MockRun"), GXGearCCResp4MockRun, TEXT("CC HUD4 段 C: 見本の場面（xgear.CCHudMock 3）の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す（数の替わりと弧の動きを見る）"));
 static float GXGearCCResp4Slow = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCResp4Slow(TEXT("xgear.CCResp4Slow"), GXGearCCResp4Slow, TEXT("CC HUD4 段 C: リスポーン待ちの画面の入り・出・数の替わりの動きを N 倍遅く（撮って確かめる・既定 1）"));
+static int32 GXGearCCMeet = 1;
+static FAutoConsoleVariableRef CVarXGearCCMeet(TEXT("xgear.CCMeet"), GXGearCCMeet, TEXT("CC HUD4 段 D（docs/94 §2.18）: 1 = 既定 = 出撃前の作戦会議（ロール選択を含む・60 秒・全員の準備完了で 5 秒）/ 0 = 前のロール選択の画面（1〜5 で選んで即出撃）"));
 static int32 GXGearCCStoreHoldKind = 2;
 static FAutoConsoleVariableRef CVarXGearCCStoreHoldKind(TEXT("xgear.CCStoreHoldKind"), GXGearCCStoreHoldKind, TEXT("CC HUD4 段 B: xgear.CCStoreHold の輪の種類（2 = 既定 = 左長押し = 自チームの色 / 3 = 右長押し = 白）"));
 static int32 GXGearCCStoreRsvNow = 0;
@@ -582,6 +584,7 @@ int32 StoreSel() { return GXGearCCStoreSel; }
 int32 StoreOpenForce() { return GXGearCCStoreOpenForce; }
 float StoreHold() { return GXGearCCStoreHold; }
 int32 StoreHoldKind() { return GXGearCCStoreHoldKind == 3 ? 3 : 2; }
+int32 Meet() { return GXGearCCMeet; }
 int32 Resp4() { return GXGearCCResp4; }
 float Resp4BlinkSec() { return GXGearCCResp4BlinkSec; }
 float Resp4BlinkMin() { return GXGearCCResp4BlinkMin; }

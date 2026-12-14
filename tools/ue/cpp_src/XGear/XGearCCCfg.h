@@ -111,7 +111,8 @@ namespace XGearCCCfg
 	float Resp4Blur();                  // xgear.CCResp4Blur（後ろのぼかし 11 = 1080 の画素の σ・0 = ぼかさない）
 	int32 Resp4MockRun();               // xgear.CCResp4MockRun（見本の場面 3 の残り秒 = 0 で 7 秒のまま / 1 で 10 → 0 を回す）
 	float Resp4Slow();                  // xgear.CCResp4Slow（入り・出・数の替わりの動きを N 倍遅く = 撮る時）
-	int32 StoreHoldKind();              // xgear.CCStoreHoldKind（xgear.CCStoreHold の輪の種類 2 = 左 = 自チームの色・既定 / 3 = 右 = 白）
+	int32 StoreHoldKind();
+	int32 Meet();                       // 🔴 HUD4 段 D: xgear.CCMeet（1 = 既定 = 作戦会議 / 0 = 前のロール選択の画面）              // xgear.CCStoreHoldKind（xgear.CCStoreHold の輪の種類 2 = 左 = 自チームの色・既定 / 3 = 右 = 白）
 	int32 StoreRsvNow();                // xgear.CCStoreRsvNow（1〜3 = 値が変わった時にその品の予約を足す / 外す = 右長押しと同じ・動きを見る）
 	float StoreFlySlow();               // xgear.CCStoreFlySlow（予約の動きの長さの倍率・既定 1 = 550 ms・撮る時に遅く）
 	void SetStoreRect(int32 K, const FVector4f& R);   // HUD が描いた品（0〜2）と予約の口（10〜12）の線の箱（画面の画素）= 実キーのリグがカーソルを置く所

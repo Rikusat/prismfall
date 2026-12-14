@@ -126,6 +126,11 @@ private:
 	float StoreLogT = -99.f;
 	// 🔴 HUD4 段 C（docs/94 §2.17）: リスポーン待ちの画面（上の層）
 	void DrawH4Respawn(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	// 🔴 HUD4 段 D（docs/94 §2.18）: 作戦会議の画面（FadeK > 0 = 出撃の後の消える動き）・見本の場面 5・上の層へ描く口
+	void DrawH4Meeting(class AXGearCCPawn* Me, float FadeK);
+	void DrawH4MeetingOverlay(class AXGearCCPawn* Me);
+	void MeetMockFill(class AXGearCCPawn* Me, float NowR);
+	float MeetLogT = -99.f, MeetMockT = -99.f;
 	float RespT0 = -1.f, RespEndT = -1.f, RespNumT = -99.f, RespLogT = -99.f;   // 倒れの始め・出撃の時刻（実時間）・数が替わった時刻
 	int32 RespLastN = -1, RespKTeam = -1, RespKRole = -1;
 	FString RespKName;

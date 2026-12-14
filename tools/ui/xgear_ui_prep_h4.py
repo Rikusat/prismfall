@@ -7,7 +7,7 @@
   hud4_logo/logo|logo_team|chip → T_CC_H4L_<役> / T_CC_H4LT_<役>_<色> / T_CC_H4C_<役>_<色>（400 → 256 四方・ミップあり）
   hud4_items/XGEAR_HUD4_item_<品>.png → T_CC_H4I_<品>（512 → 256 四方・ミップあり）
   hud4_store/text|frame|shell → T_CC_H4S_<名>（大きさはそのまま = 2 倍・ミップなし）
-  hud4_respawn/plate|text|frame → T_CC_H4R_<名> / hud4_meeting/text → T_CC_H4M_<名>・sticker/glyph → T_CC_H4MS_<名>（256 四方・ミップあり）
+  hud4_respawn/plate|text|frame → T_CC_H4R_<名> / hud4_meeting/text → T_CC_H4M_<名>・hud4_meeting_cc/gen（CC が作った = 盤面の真上の絵・見出しの光・六角・矢印・ポインター）→ T_CC_H4MC_<名>・sticker/glyph → T_CC_H4MS_<名>（256 四方・ミップあり）
 framed/ と ref/ は入れない（見本）。
 """
 import os
@@ -170,7 +170,7 @@ def _src_rows(M, base):
         # 🔴 段 B: 説明の欄の枠 = すりガラスの部品（線・板の形・照り）= HUD4 の番号へ（H4Part で描く・2 倍の絵）。H4S_ の写し（asis）は残す
         for suf, fn in (("", "XGEAR_HUD4_store_info_panel.png"), ("_mask", "XGEAR_HUD4_store_info_panel_mask.png"), ("_glint", "XGEAR_HUD4_store_info_panel_glint.png")):
             want.append(("H4_store_info_panel" + suf, os.path.join(dsf, fn), "part"))
-    for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",))):
+    for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",)), ("hud4_meeting_cc", "H4MC_", ("gen",))):
         dg = os.path.join(base, grp)
         if not os.path.isdir(dg):
             continue

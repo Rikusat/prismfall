@@ -91,6 +91,13 @@ private:
 	void FirstTick();
 	void SpawnDummies();
 	void TickPracticeKeys(float Dt);
+	// 🔴 HUD4 段 D（docs/94 §2.18）: 作戦会議（入力・時計・ロール・出撃）と実キーのリグ（xgear.CCMeetRig 1）
+	void TickMeet(float Dt, int32 Click);
+	void MeetTakeRole(int32 R, const TCHAR* Why);
+	void MeetSyncMembers(float NowR);
+	void TickMeetRig(float Dt);
+	float MeetRigT = 0.f;
+	int32 MeetRigStep = 0, MeetRigMoveI = -1;
 	void TickStoreRig(float Dt);   // 🔴 HUD4 段 B: ストアのガワを実キーの経路で通す（xgear.CCStoreRig 1）
 	float StoreRigT = -1.f, StoreRigLive = 0.f, StoreRigHeldUntil = -1.f;
 	float StoreRigDeadAt = -1.f;   // 🔴 HUD4 段 C: xgear.CCStoreRig 2 = 自機が倒れた時刻（HUD4 が出てからの秒）
@@ -121,6 +128,7 @@ private:
 	float FlowRigUpAt = -1.f;
 	FKey FlowRigKey;
 	bool bFlowRigRoleDone = false, bFlowRigResultDone = false;
+	bool bFlowRigReadyDone = false;   // 🔴 HUD4 段 D: 導線の台本 = 作戦会議の札のクリックの後に Space（準備完了）
 	int32 FlowRigBotStep = 0;   // docs/93 P0-3: 台本（xgear.CCFlowRigBot）= bot の強さのキーを押した数
 	bool bFlowRigFire = false, bFlowRigFireUp = false, bFlowRigQ = false;   // 台本: 試合の中の左クリックと Q
 	bool bFlowRigTab = false, bFlowRigTabUp = false;   // 台本: 試合の中の Tab（得点表 = §5k-3）

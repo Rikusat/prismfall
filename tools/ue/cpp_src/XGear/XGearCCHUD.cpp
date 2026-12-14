@@ -16,6 +16,7 @@
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段
+#include "XGearCCMeet.h"   // 🔴 HUD4 段 D: 作戦会議
 #include "XGearPlatform.h" // docs/93 P0-3: bot の強さ（設定）
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音
 #include "Camera/PlayerCameraManager.h"
@@ -1162,6 +1163,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 {
 	using namespace XGearCCFlow;
 	const EStage St = Stage();
+	if (St != EStage::RoleSelect) { DrawH4MeetingOverlay(Me); }   // 🔴 HUD4 段 D: 見本の場面 5・出撃の後の消える動き
 	if (St == EStage::Off || !Canvas || !Me || !GEngine) { return; }
 	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
@@ -1195,6 +1197,13 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	{
 		if (bGlassUI) { DrawFrontMenu(int32(St), Me); }
 		else { Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.92f)); Text(W * 0.5f, H * 0.45f, TEXT("CORE CONQUEST（xgear.CCHudLook 2 以上で入口の画面が出る）"), Wt, 1.2f, true); }
+		return;
+	}
+	if (St == EStage::RoleSelect && XGearCCCfg::Meet() != 0 && bGlassUI && XGearCCCfg::Hud4Live())   // 🔴 HUD4 段 D: 作戦会議（前のロール選択を置き換える）
+	{
+		HudListTop.Reset();
+		HudListStore.Reset();
+		DrawH4Meeting(Me, 0.f);
 		return;
 	}
 	if (St == EStage::RoleSelect)
