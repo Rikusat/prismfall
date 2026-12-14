@@ -3839,7 +3839,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Bx = R * 2.56f;   // 絵の箱 = ひし形の先から先（200 / 256）
 				auto Lay = [&](const TCHAR* Id, const FLinearColor& Tc) { LTex(Xc - Bx * 0.5f, Yc - Bx * 0.5f, Bx, Bx, Id, Tc); };
 				const bool bBlueM = OwnS >= 0 && bB;
-				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, bBlueM ? 0.25f : 0.85f);   // 線 = 色を濃く・中 = 青は鮮やかな水色 / 赤と中立は白（見本）
+				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = bBlueM ? FLinearColor(0.445f, 0.947f, 0.922f, 1.f) : Lift(Lc, 0.85f);   /* 🔴 直し 6: 青の中 = 見本から測った水色 sRGB (178, 249, 246) */   // 線 = 色を濃く・中 = 青は鮮やかな水色 / 赤と中立は白（見本）
 				Lay(TEXT("H4MO_mark_fill"), FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
 				Lay(TEXT("H4MO_mark_glow"), FLinearColor(Lc.R, Lc.G, Lc.B, 0.70f));            // 外の淡い光
 				Lay(TEXT("H4MO_mark_line"), FLinearColor(Ll.R, Ll.G, Ll.B, 1.f));              // 色の線
@@ -4146,7 +4146,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Img(FName(ItemId[k]), Icx, Icy, Is * (1.f + 0.06f * A), 0.6f * A, false, 1.6f);
 		}
 		FBigNum Bn;
-		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U * Ks, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f, 1.f), 17.f * U * Ks, 1, Ks);   // 🔴 HUD4b 段 F 直し 3: 買えない灰を明るく（明るい空の上で読めない）   // 🔴 批評役 B 2 回目: 買えない・買った後 = 暗い灰
+		H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U * Ks, FString::Printf(TEXT("[%d] %s"), k + 1, *H4Num(Price[k])), (bCan && !bBought) ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 17.f * U * Ks, 1, Ks);   // 🔴 HUD4b 段 F 直し 3: 買えない灰を明るく（明るい空の上で読めない）   // 🔴 批評役 B 2 回目: 買えない・買った後 = 暗い灰
 		// 長押しの輪（線の箱の 68 % / 60 % の所・絵 108 × 108 の 2 倍 = 半径 22・太さ 5）: 左 / 数字キー = 自チームの色・右 = 白。満ちは材で 12 時から時計回り
 		if (HoldK > 0.001f && HoldAt == k && HoldKind >= 1 && HoldKind <= 3)
 		{
