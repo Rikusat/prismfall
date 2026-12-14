@@ -1,0 +1,5 @@
+# HUD4 段 C: リスポーン待ちの間のストアの実キーのリグ（xgear.CCStoreRig 2）の前に、自機と敵の機体を拠点の外へ置く
+#   拠点の安全地帯では当たりが入らない（規則の CanHarm = 外からも中からも効かない）= 出撃点のままでは killme が効かない（shot_Crig2 = 859 回試して倒れない）
+#   置き場 = tune8 の ring_kill.txt と同じ（盤面 B の資源の拠点 resSW の近く・敵は自機の前 9 m）
+0.8 xgear.CCVfxDo me:-57.36:-81.92:55
+1.0 xgear.CCVfxDo foe:9:0.5
