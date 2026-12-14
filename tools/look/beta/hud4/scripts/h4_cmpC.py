@@ -15,9 +15,9 @@ REF = os.path.join(ROOT, "assets", "ui", "core_conquest", "hud4_respawn", "ref")
 SH = "C:/xgear_tools/hud4"
 # 🔴 撮った後に合わせる所（枚の番号）
 CFG = {
-    "SH_STATES": "shot_Cs1", "A": 4, "B": 12, "C": 20,
-    "SH_MOTION": "shot_Cm1", "MOTION": [(0, 3), (5, 8), (9, 12), (13, 18)],   # （見本の mp4 のコマ, ゲームの枚）= 同じ時の位置（数の替わりの前後・点滅の明暗）
-    "SH_REAL": "", "REAL": 0,
+    "SH_STATES": "shot_Cs2", "A": 4, "B": 10, "C": 18,
+    "SH_MOTION": "shot_Cm1", "MOTION": [(0, 12), (7, 16), (10, 20), (15, 25)],   # （見本の mp4 のコマの時 × 10, ゲームの枚）= 8 明るい / 8 暗い / 7 に替わった所 / 7
+    "SH_REAL": "shot_Cr1", "REAL": 22,
 }
 
 
