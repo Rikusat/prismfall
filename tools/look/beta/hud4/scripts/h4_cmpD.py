@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", ".."))
 REF = os.path.join(ROOT, "assets", "ui", "core_conquest", "hud4_meeting", "ref", "XGEAR_HUD4_meeting_mock.jpg")
 SH = "C:/xgear_tools/hud4"
-CFG = {"SH_MOCK": "shot_Dm4", "MOCK": 8, "SH_REAL": "shot_Dr4"}
+CFG = {"SH_MOCK": "shot_Dm5", "MOCK": 8, "SH_REAL": "shot_Dr5"}
 
 
 def font(px):
