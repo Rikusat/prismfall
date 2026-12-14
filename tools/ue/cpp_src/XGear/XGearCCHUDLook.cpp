@@ -3840,15 +3840,19 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					const float Y0 = FMath::RoundToFloat(Yc - Rf), Y1 = FMath::RoundToFloat(Yc + Rf);
 					for (float Yy = Y0; Yy < Y1; Yy += 1.f) { const float Hw = Rf * (1.f - FMath::Abs(Yy + 0.5f - Yc) / FMath::Max(0.5f, Rf)); if (Hw > 0.25f) { LTile(Canvas, Xc - Hw, Yy, Hw * 2.f, 1.f, Fc); } }
 				};
-				auto Dia = [&](float Rd, const FLinearColor& Dc, float Th)
+				auto Dia = [&](float Rd, const FLinearColor& Dc, float Th)   // 🔴 直し 4: 1 本の閉じた折れ線（始まり = 右上の辺の真ん中 = 角は全部つなぎ目）
 				{
-					LLine(nullptr, Xc, Yc - Rd, Xc + Rd, Yc, Dc, Th); LLine(nullptr, Xc + Rd, Yc, Xc, Yc + Rd, Dc, Th);
-					LLine(nullptr, Xc, Yc + Rd, Xc - Rd, Yc, Dc, Th); LLine(nullptr, Xc - Rd, Yc, Xc, Yc - Rd, Dc, Th);
+					if (!GL || Dc.A <= 0.005f) { return; }
+					FXGearCCHudPoly Pl; Pl.Col = Dc; Pl.Th = Th;
+					const FVector2f Mid(Xc + Rd * 0.5f, Yc - Rd * 0.5f);
+					Pl.Pts = { Mid, FVector2f(Xc + Rd, Yc), FVector2f(Xc, Yc + Rd), FVector2f(Xc - Rd, Yc), FVector2f(Xc, Yc - Rd), Mid };
+					GL->Polys.Add(MoveTemp(Pl));
 				};
 				Fill(R, FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.18f), 8.f * Kh);     // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2・3）
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.40f), 4.2f * Kh);
-				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, 0.60f);   // 直し 3: 線 = 色を濃く（白へ 8 %）・中心 = 白へ 60 %（見本の明るい中心）
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.16f), 11.f * Kh);    // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2・3・4 = 広く）
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.36f), 5.4f * Kh);
+				const bool bBlueM = OwnS >= 0 && bB;
+				const FLinearColor Ll = Lift(Lc, 0.08f), Lw2 = Lift(Lc, bBlueM ? 0.25f : 0.85f);   // 直し 3・4: 線 = 色を濃く・中 = 青は鮮やかな水色 / 赤と中立は白（見本）
 				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 1.f), 2.2f * Kh);      // 色の線
 				Dia(R, FLinearColor(0.96f, 0.98f, 1.f, 0.90f), 0.9f * Kh);   // 白い芯（直し 3 = 見本の締まった線）
 				Fill(R * 0.40f, FLinearColor(Lw2.R, Lw2.G, Lw2.B, 1.f));      // 中心の小さな塗り
