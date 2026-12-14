@@ -23,7 +23,7 @@
   - 実キーのリグ `xgear.CCStoreRig 1` + 判定 `scripts/h4_store_check.py`（陰性対照 = `--neg 1〜13`）: 試合を直に始める起動 15 / 15（build_h4k・shot_Brig1）/ 🔴 本物の導線の中で 5 / 16 = **Esc でストアを閉じた同じ押しで「タイトルへ戻る？」も開いた**（入力の届く順）→ 直し 51b14a4e（ストアが食べた Esc を 3 フレーム覚える）→ 導線の中で 16 / 16（陽性対照 = 閉じた後の Esc で戻る？が出る ✅・build_h4l・`C:/xgear_tools/board/gate_flow_h4b_srig2`・導線 44 / 44 のまま）。
   - 直し: 予約中の枠のぼかし σ × 1.5 → × 0.35（部品の下見 = 品の形が暗く見える・5431d8c6）/ 予約の動きと光るは見本の場面でも描く（3e1ca591）。
   - 撮った枚（build_h4n）: 状態の一覧 `shot_Bs2`（8 秒ごと = 段 0 R の画面の見本 色 0 / 段 1 同 色 1 / 段 2 開いた状態の一覧 / 段 3 閉じた時の予約 / 段 4 段 A の見本 色 0 / 段 5 同 色 1・25 枚）・予約の動き `shot_Bfly2`（`xgear.CCStoreFlySlow 20` で 11 秒に伸ばして 1 秒ごと）。
-- [ ] 段 B の比べの画（`scripts/h4_cmpB.py`）→ 目隠しの批評役（陰性対照つき）→ 段 B のゲート一式（build_h4n の上で）→ REPORT §2 → RUNBOOK の BP
+- [x] 段 B の比べの画（`scripts/h4_cmpB.py`）・批評役 2 回（陰性対照 2・2）・直し 2 回・ゲート全部 ✅（build_h4q）→ REPORT §2・RUNBOOK BP129〜BP134
 - [ ] 段 C・段 D・段 E・REPORT・RUNBOOK の BP・一言で報告して待つ
 - メモリの見張り（`C:/xgear_tools/monitor/20261214_hud4`・PID 26076 / 15096）= 段 E まで動かしたまま → 終わったら止めて 2 つの PID が消えた事を確かめる（Ric 2026-12-14 再開の指示）。
 
