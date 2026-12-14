@@ -37,7 +37,8 @@ def board(src):
     yy, xx = np.mgrid[0:1024, 0:1024]
     rr = np.maximum(np.abs(xx - 511.5), np.abs(yy - 511.5)) / 512.0
     al *= np.clip((1.0 - rr) / 0.06, 0.0, 1.0)   # 四角の端 3 % をぼかす
-    rgb = np.clip(a * 1.12, 0.0, 1.0)
+    lum = (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]) * 1.12   # 🔴 批評役 D 2 回目: 盤面は灰（自チームの色の軌道が浮く・チーム B で 180° 回しても色の意味が逆にならない）
+    rgb = np.clip(np.dstack([lum * 0.80, lum * 0.85, lum * 0.95]), 0.0, 1.0)
     out = np.dstack([rgb, al]) * 255.0
     save(Image.fromarray(out.astype(np.uint8), "RGBA"), "board_halo_b")
 

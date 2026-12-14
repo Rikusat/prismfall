@@ -96,8 +96,9 @@ def main():
             im = Image.open(p).convert("RGB")
             im = crop1080(im, (470, 150, 1450, 1018)) if i not in (0, 8) else im
             x, y = (i % 3) * (tw + 8), 40 + (i // 3) * (th_ + 30)
-            im = im.resize((tw, th_), Image.LANCZOS)
-            D5.paste(im, (x, y + 26))
+            kk = min(tw / im.width, th_ / im.height)   # 縦横比を保つ（批評役 D 2 回目 = 盤面が横に伸びて見えた）
+            im = im.resize((int(im.width * kk), int(im.height * kk)), Image.LANCZOS)
+            D5.paste(im, (x + (tw - im.width) // 2, y + 26))
             d.text((x + 4, y + 2), "%d. %s" % (i + 1, lb), fill=(255, 255, 120), font=font(18))
         outs.append(("D5_rig_steps.jpg", D5))
     # 陰性対照（わざと崩した）: 見出しを赤へ・右の列（ロールの札）を左右反転・盤面の絵を 90° 回す・時計の数を消す

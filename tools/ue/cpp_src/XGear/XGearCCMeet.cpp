@@ -17,8 +17,8 @@ namespace
 	float GPx = 1.f;
 	static float GXGearCCMeetSec = 60.f;
 	static FAutoConsoleVariableRef CVarXGearCCMeetSec(TEXT("xgear.CCMeetSec"), GXGearCCMeetSec, TEXT("CC HUD4 段 D: 作戦会議の長さ（秒・既定 60 = Ric 2026-12-14）"));
-	static float GXGearCCMeetDim = 0.35f;
-	static FAutoConsoleVariableRef CVarXGearCCMeetDim(TEXT("xgear.CCMeetDim"), GXGearCCMeetDim, TEXT("CC HUD4 段 D: 会議の背景 = 暗い板（リスポーン待ちと同じ）の上に足す一様な暗さ #0A0E16 の不透明度（既定 0.35 = 出撃の場所の明るい昼でも見本の暗さ・0 = 板だけ）"));
+	static float GXGearCCMeetDim = 0.5f;   // 🔴 批評役 D 2 回目: 0.35 → 0.5
+	static FAutoConsoleVariableRef CVarXGearCCMeetDim(TEXT("xgear.CCMeetDim"), GXGearCCMeetDim, TEXT("CC HUD4 段 D: 会議の背景 = 暗い板（リスポーン待ちと同じ）の上に足す一様な暗さ #0A0E16 の不透明度（既定 0.5 = 出撃の場所の明るい昼でも見本の暗さ・0 = 板だけ）"));
 	static float GXGearCCMeetShortSec = 5.f;
 	static FAutoConsoleVariableRef CVarXGearCCMeetShortSec(TEXT("xgear.CCMeetShortSec"), GXGearCCMeetShortSec, TEXT("CC HUD4 段 D: 味方の人が全員「準備完了」を押した時の残り（秒・既定 5）"));
 	void Reindex() { GOpen = -1; for (int32 i = 0; i < GLines.Num(); ++i) { if (GLines[i].bOpen) { GOpen = i; break; } } }   // 消した後 = 描いている途中の線の番号を数え直す

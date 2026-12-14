@@ -4573,8 +4573,8 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		Lay(Id, X, Y, Wd, Hd, FLinearColor::White);
 		const float Ly = Y + Hd * 0.5f + 1.f;
 		Line(L0, Ly, L1 - 5.f, Ly, FLinearColor(1.f, 1.f, 1.f, 0.42f), 1.2f);
-		H4Dot(PX(L1), PY(Ly), 4.2f * K, A(FLinearColor(1.f, 1.f, 1.f, 0.55f), 1.f));
-		H4Dot(PX(L1), PY(Ly), 2.4f * K, A(MeetSRGB(0.04f, 0.055f, 0.086f, 1.f), 1.f));
+		H4Dot(PX(L1), PY(Ly), 5.5f * K, A(FLinearColor(1.f, 1.f, 1.f, 0.75f), 1.f));
+		H4Dot(PX(L1), PY(Ly), 3.4f * K, A(MeetSRGB(0.04f, 0.055f, 0.086f, 1.f), 1.f));
 	};
 	TArray<FBox2D> HitB;
 	TArray<int32> HitA;
@@ -4608,12 +4608,12 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		const FLinearColor Lc(1.f, 1.f, 1.f, 0.50f);
 		Line(490.f, 128.f, 640.f, 128.f, Lc, 1.3f); Line(640.f, 128.f, 668.f, 72.f, Lc, 1.3f); Line(668.f, 72.f, 772.f, 72.f, Lc, 1.3f);
 		Line(1430.f, 128.f, 1280.f, 128.f, Lc, 1.3f); Line(1280.f, 128.f, 1252.f, 72.f, Lc, 1.3f); Line(1252.f, 72.f, 1148.f, 72.f, Lc, 1.3f);
-		for (float Xd : { 485.f, 1435.f }) { H4Dot(PX(Xd), PY(128.f), 4.2f * K, A(FLinearColor(1.f, 1.f, 1.f, 0.55f), 1.f)); H4Dot(PX(Xd), PY(128.f), 2.4f * K, A(MeetSRGB(0.04f, 0.055f, 0.086f, 1.f), 1.f)); }
+		for (float Xd : { 485.f, 1435.f }) { H4Dot(PX(Xd), PY(128.f), 5.5f * K, A(FLinearColor(1.f, 1.f, 1.f, 0.75f), 1.f)); H4Dot(PX(Xd), PY(128.f), 3.4f * K, A(MeetSRGB(0.04f, 0.055f, 0.086f, 1.f), 1.f)); }
 	}
 	// 3. 左上 = モード・盤面（盤面の行は字 = 本当の人数）
 	Lay(TEXT("H4M_meeting_mode"), 41.f, 51.f, 176.f, 26.f, FLinearColor::White);
 	const int32 TeamN = FMath::Max(1, XGearCCMeet::Members().Num());
-	H4Text(Canvas, PX(39.f), PY(93.5f), FString::Printf(TEXT("ハローベイスン ・ %d 対 %d ・ フリーマッチ"), TeamN, TeamN), A(MeetSRGB(0.70f, 0.74f, 0.81f, 1.f), 1.f), 16.f * K, 0);
+	H4Text(Canvas, PX(39.f), PY(93.5f), FString::Printf(TEXT("ハローベイスン ・ %d 対 %d ・ フリーマッチ"), TeamN, TeamN), A(MeetSRGB(0.60f, 0.63f, 0.68f, 1.f), 1.f), 16.f * K, 0);
 	// 4. 右上 = 出撃までの秒（二重の輪・弧 = 自チームの色・全員の準備完了で 5 秒へ 300 ms で縮める）
 	{
 		Lay(TEXT("H4M_meeting_timer_label"), 1664.f, 61.5f, 82.5f, 25.5f, FLinearColor::White);
@@ -4637,7 +4637,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		const XGearCCMeet::FMember& M = Mem[i];
 		const float Y = 206.f + 64.f * float(i);
 		Plate(30.f, Y, 410.f, 56.f, 10.f, MeetSRGB(0.035f, 0.05f, 0.08f, 0.62f), M.bMe ? CMl : FLinearColor(1.f, 1.f, 1.f, 0.22f), M.bMe ? 1.6f : 1.0f);
-		if (M.Role >= 0) { Diamond(67.f, Y + 28.f, 21.f, M.bMe ? CMl : FLinearColor(1.f, 1.f, 1.f, 0.55f), 1.3f); H4Img(H4LogoTeamNm(M.Role, bBlue), PX(67.f), PY(Y + 28.f), 36.f * K, Ka); }
+		if (M.Role >= 0) { Diamond(67.f, Y + 28.f, 22.f, CMl, 1.6f); H4Img(H4LogoTeamNm(M.Role, bBlue), PX(67.f), PY(Y + 28.f), 40.f * K, Ka); }   // 🔴 批評役 D 2 回目: 枠 = 自チームの色（見本）
 		else
 		{
 			// ロールを選んでいる = 点線のひし形と「?」
@@ -4693,8 +4693,8 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 	}
 	// 8. 盤面（すりガラス + 薄い方眼 + 真上から写した盤面の絵 + 名前）
 	Plate(470.f, 150.f, 980.f, 868.f, 18.f, MeetSRGB(0.03f, 0.045f, 0.072f, 0.55f), FLinearColor(1.f, 1.f, 1.f, 0.36f), 1.3f);
-	for (float Gx = 470.f + 48.f; Gx < 1450.f; Gx += 48.f) { Line(Gx, 152.f, Gx, 1016.f, FLinearColor(1.f, 1.f, 1.f, 0.035f), 1.f); }
-	for (float Gy = 150.f + 48.f; Gy < 1018.f; Gy += 48.f) { Line(472.f, Gy, 1448.f, Gy, FLinearColor(1.f, 1.f, 1.f, 0.035f), 1.f); }
+	for (float Gx = 470.f + 48.f; Gx < 1450.f; Gx += 48.f) { Line(Gx, 152.f, Gx, 1016.f, FLinearColor(1.f, 1.f, 1.f, 0.06f), 1.f); }
+	for (float Gy = 150.f + 48.f; Gy < 1018.f; Gy += 48.f) { Line(472.f, Gy, 1448.f, Gy, FLinearColor(1.f, 1.f, 1.f, 0.06f), 1.f); }
 	Lay(TEXT("H4M_meeting_board_name"), 494.5f, 171.f, 136.5f, 22.5f, FLinearColor::White);
 	const float BdS = 820.f, BdX = 960.f - BdS * 0.5f, BdY = 592.f - BdS * 0.5f;
 	const FBox2D BoardPx(FVector2D(PX(BdX), PY(BdY)), FVector2D(PX(BdX + BdS), PY(BdY + BdS)));
@@ -4795,12 +4795,12 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer_edge"), A(FLinearColor(1.f, 1.f, 1.f, 0.95f), 1.f), 0.f, true);   // 縁 = 白   // 線の上（Over）
 		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer"), A(CMl, 1.f), 0.f, true);   // 矢印 = 自チームの色（見本）
 		// 名前の札（ロールの印 + 名前）
-		const float Tx = P.X + 18.f * K, Ty = P.Y + 22.f * K;
+		const float Tx = P.X + 20.f * K, Ty = P.Y + 8.f * K;   // 🔴 批評役 D 2 回目: 指先の右・矢印の中ほど（下の名前とぶつからない）
 		const float Tw = float(UXGearCCHudWidget::MeasurePx(Pt.Name, LookNamePx() > 0.f ? LookNamePx() : 14.f * K, 1, 0.f).X);
 		FXGearCCHudPlate Tg; Tg.Pos = FVector2f(Tx, Ty - 11.f * K); Tg.Size = FVector2f(Tw + 34.f * K, 22.f * K); Tg.Style = 6; Tg.Ghost = 1.f; Tg.Chamfer = 3.f * K;
 		Tg.Tint = A(MeetSRGB(0.035f, 0.05f, 0.08f, 0.82f), 1.f); Tg.EdgeCol = A(CMl, 1.f); Tg.EdgeW = 1.1f * K;
 		GL->Over.Add(Tg);   // 線の上（Over）
-		if (Pt.Role >= 0) { H4Img(H4LogoTeamNm(Pt.Role, bBlue), Tx + 11.f * K, Ty, 16.f * K, Ka, true); }
+		if (Pt.Role >= 0) { H4Img(H4LogoTeamNm(Pt.Role, bBlue), Tx + 12.f * K, Ty, 19.f * K, Ka, true); }
 		SmallText(Tx + 23.f * K, Ty, Pt.Name, MeetSRGB(0.95f, 0.96f, 0.98f, 1.f), 14.f * K, 0, 0);
 	}
 	// 10. 右 = ロールの札（自分の選択 = チームの色の枠・「選択中」/ 味方が選んだ = 灰 + 名前 / 空き）
@@ -4820,7 +4820,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 			Plate(1480.f, Y, 400.f, 118.f, 14.f, bMineR ? FLinearColor(CM.R * 0.25f, CM.G * 0.25f, CM.B * 0.25f, 0.55f) : MeetSRGB(0.035f, 0.05f, 0.08f, 0.60f),
 			      bMineR ? CMl : FLinearColor(1.f, 1.f, 1.f, bTaken ? 0.16f : 0.75f), bMineR ? 1.8f : 1.3f);   // 空きの札 = 白い枠
 			Diamond(1534.f, Y + 59.f, 36.f, bMineR ? CMl : FLinearColor(1.f, 1.f, 1.f, bTaken ? 0.25f : 0.75f), bMineR ? 1.8f : 1.3f);
-			H4Img(bMineR ? H4LogoTeamNm(r, bBlue) : H4LogoNm(r), PX(1534.f), PY(Y + 59.f), 56.f * K, Ka, false, bTaken ? 0.50f : 1.f);   // 🔴 批評役 1 回目: 選んでいない札の印 = 白（取られた札 = 灰）
+			H4Img(bMineR ? H4LogoTeamNm(r, bBlue) : H4LogoNm(r), PX(1534.f), PY(Y + 59.f), 56.f * K, Ka, false, bTaken ? 0.90f : 1.f);   // 🔴 批評役 D 2 回目: 取られた札もロゴは白（字は灰）   // 🔴 批評役 1 回目: 選んでいない札の印 = 白（取られた札 = 灰）
 			Lay(RNm[r], RNb[r][0], RNb[r][1], RNb[r][2], RNb[r][3], bTaken ? MeetSRGB(0.588f, 0.620f, 0.675f, 1.f) : FLinearColor::White);
 			Lay(RDs[r], RDb[r][0], RDb[r][1], RDb[r][2], RDb[r][3], bTaken ? MeetSRGB(0.47f, 0.50f, 0.557f, 1.f) : MeetSRGB(0.80f, 0.83f, 0.88f, 1.f));
 			if (bMineR) { Lay(TEXT("H4M_meeting_card_mine"), 1816.f, 215.f + 130.f * float(r), 52.5f, 21.5f, CMl); }

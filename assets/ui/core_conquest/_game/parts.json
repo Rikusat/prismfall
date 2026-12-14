@@ -11021,7 +11021,7 @@
    "pot": false,
    "hver": "h4h",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_board_halo_b.png",
-   "src_sha": "25cf8189d31b92e7",
+   "src_sha": "813cb84159a5a54e",
    "src_px": [
     1024,
     1024
@@ -11037,8 +11037,8 @@
      "name": "T_CC_H4MC_board_halo_b",
      "w": 1024,
      "h": 1024,
-     "kb": 1329,
-     "sha": "07c9b6bfa5f933bd"
+     "kb": 1269,
+     "sha": "ce38a8c4856569b5"
     }
    ]
   },
