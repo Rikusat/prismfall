@@ -15,10 +15,10 @@ REF = os.path.join(ROOT, "assets", "ui", "core_conquest", "hud4_respawn", "ref")
 SH = "C:/xgear_tools/hud4"
 # 🔴 撮った後に合わせる所（枚の番号）
 CFG = {
-    "SH_STATES": "shot_Cs3", "A": 4, "B": 10, "C": 18, "TT1_A": 26, "TT1_B": 34,   # 段 3 = xgear.CCHud4TeamTone 1（部品の青と赤）
+    "SH_STATES": "shot_Cs4", "A": 4, "B": 10, "C": 18, "TT1_A": 26, "TT1_B": 34,   # 段 3 = xgear.CCHud4TeamTone 1（部品の青と赤）
     "SH_MOTION": "shot_Cm1", "MOTION": [(0, 12), (7, 16), (10, 20), (15, 25)],   # （見本の mp4 のコマの時 × 10, ゲームの枚）= 8 明るい / 8 暗い / 7 に替わった所 / 7
     "SH_REAL": "shot_Cr1", "REAL": 22,
-    "SH_RIG": "shot_Crig3", "RIG": 12,   # 待ちの間に R（実キーのリグ xgear.CCStoreRig 2）
+    "SH_RIG": "shot_Crig4", "RIG": 12,   # 待ちの間に R（実キーのリグ xgear.CCStoreRig 2）
 }
 
 
