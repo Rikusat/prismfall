@@ -487,6 +487,7 @@ static int32 GXGearCCHud4TeamTone = 0;
 static FAutoConsoleVariableRef CVarXGearCCHud4TeamTone(TEXT("xgear.CCHud4TeamTone"), GXGearCCHud4TeamTone, TEXT("CC HUD4: チームの色の調子。0 = 既定 = チームの色の候補（世界と同じ）/ 1 = HUD4 の部品の青（78, 184, 232）と赤（232, 85, 114）= 棒・得点・制圧の中身・ストアの輪（Ric が決める）"));
 // 🔴 HUD4 段 B（Ric 2026-12-14・docs/100 §9.6・§9.7）: ストアのガワの口（確認部屋で全部の見えを見る = 状態を切り替える口・どれも描くだけ）
 static uint64 GXGearCCStoreOpenFrame = 0;
+static uint64 GXGearCCStoreEscFrame = 0;
 static bool GXGearCCStoreKeysOff = false;
 static int32 GXGearCCStoreKeysPractice = 1;
 static FAutoConsoleVariableRef CVarXGearCCStoreKeysPractice(TEXT("xgear.CCStoreKeysPractice"), GXGearCCStoreKeysPractice, TEXT("CC HUD4 段 B: 確認部屋の 1・2・3・R・G。1 = 既定 = ストアのキー（練習の口の青の候補・出撃点へ・落とし口の練習は止まる）/ 0 = 練習の口（ストアのキーは止まる）"));
@@ -550,6 +551,8 @@ FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam)
 	return TeamIsBlue(Team, LocalTeam) ? FLinearColor(0.0739f, 0.4878f, 0.8122f, 1.f) : FLinearColor(0.8122f, 0.0892f, 0.1701f, 1.f);   // 部品の青 (78, 184, 232)・赤 (232, 85, 114) の線形
 }
 bool StoreOpen() { return GXGearCCStoreOpenFrame != 0 && GFrameCounter - GXGearCCStoreOpenFrame <= 2; }
+void SetStoreEscEaten() { GXGearCCStoreEscFrame = FMath::Max<uint64>(GFrameCounter, 1); }
+bool StoreEscEaten() { return GXGearCCStoreEscFrame != 0 && GFrameCounter - GXGearCCStoreEscFrame <= 3; }
 void SetStoreOpen(bool bOpen) { GXGearCCStoreOpenFrame = bOpen ? FMath::Max<uint64>(GFrameCounter, 1) : 0; }
 int32 StoreKeysPractice() { return GXGearCCStoreKeysPractice; }
 bool StoreKeysOff() { return GXGearCCStoreKeysOff; }

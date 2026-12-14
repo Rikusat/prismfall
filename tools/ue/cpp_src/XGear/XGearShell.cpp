@@ -1116,7 +1116,7 @@ void AXGearShell::Tick(float Dt)
 	if (PC && State != EXGearShellState::Match)
 	{
 		const bool bEsc = PC->IsInputKeyDown(EKeys::Escape);
-		if (bEsc && !bEscLatch && !XGearCCCfg::StoreOpen())   // 🔴 HUD4 段 B: 確認部屋でストアが開いている = Esc はストアを閉じる（一段戻らない）
+		if (bEsc && !bEscLatch && !XGearCCCfg::StoreOpen() && !XGearCCCfg::StoreEscEaten())   // 🔴 HUD4 段 B: 確認部屋でストアが開いている = Esc はストアを閉じる（一段戻らない）
 		{
 			RequestBack();
 		}

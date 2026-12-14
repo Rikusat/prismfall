@@ -2505,7 +2505,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (Pressed(EKeys::Enter)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
 			else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 抜けるのをやめた（試合を続ける）")); }
 		}
-		else if (Pressed(EKeys::Escape) && !XGearCCCfg::StoreOpen()) { XGearCCSound::Play(XGearCCSound::EId::UiOpen, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
+		else if (Pressed(EKeys::Escape) && !XGearCCCfg::StoreOpen() && !XGearCCCfg::StoreEscEaten()) { XGearCCSound::Play(XGearCCSound::EId::UiOpen, 1.f, nullptr, XGearCCSound::FOld::As(XGearCCSound::EId::Confirm, 0.6f)); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
 		break;
 	case EStage::Result:
 	{

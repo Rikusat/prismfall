@@ -41,6 +41,9 @@ def main():
         return 1
     seg = lines[st[0]:en[0] + 1]
     if neg is not None:
+        if not 1 <= neg <= len(ROWS):
+            print("[STORE-CHECK] 陰性対照の行は 1〜%d（手がかりの行が在る行だけ）" % len(ROWS))
+            return 2
         key = ROWS[neg - 1][1]
         hit = [i for i, l in enumerate(seg) if key in l]
         if hit:

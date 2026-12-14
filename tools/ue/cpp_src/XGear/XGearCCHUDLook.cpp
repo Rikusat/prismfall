@@ -3898,7 +3898,7 @@ void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
 		bStKey[i] = Dn[i];
 	}
 	if (Pr[3]) { bStOpen = !bStOpen; if (bStOpen) { StSel = 0; StSelT = Now; } ++StLogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] R = 画面を%s"), bStOpen ? TEXT("開いた（1 番を選んだ状態・照準と射撃は止まる・移動はできる）") : TEXT("閉じた")); }
-	else if (Pr[5] && bStOpen) { bStOpen = false; ++StLogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] Esc = 画面を閉じた")); }
+	else if (Pr[5] && bStOpen) { bStOpen = false; XGearCCCfg::SetStoreEscEaten(); ++StLogN[0]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] Esc = 画面を閉じた")); }
 	for (int32 k = 0; k < 3; ++k) { if (Pr[k]) { StSel = k; StSelT = Now; ++StLogN[1]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] %d キー = %d 番を選んだ（白い枠）"), k + 1, k + 1); } }
 	StHov = -1;
 	if (bStOpen)

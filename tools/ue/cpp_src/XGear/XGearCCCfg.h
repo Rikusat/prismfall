@@ -89,6 +89,8 @@ namespace XGearCCCfg
 	FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam);
 	// 🔴 HUD4 段 B（docs/100 §9.6・§9.7）: ストアのガワ（手元だけ・購入の仕組みは無い）
 	bool StoreOpen();                   // R のストアの画面が開いている（HUD が毎フレーム置く・2 フレーム置かれなければ切れる）= 照準と射撃を止める・カーソルを出す
+	void SetStoreEscEaten();            // ストアが Esc を食べた（閉じた）= このフレームから 3 フレームの間、流れと確認部屋の Esc は同じ押しを読まない
+	bool StoreEscEaten();
 	void SetStoreOpen(bool bOpen);
 	int32 StoreKeysPractice();          // xgear.CCStoreKeysPractice（1 = 確認部屋でも 1・2・3・R・G はストア / 0 = 練習の口）
 	bool StoreKeysOff();                // 実キーのリグ（練習の口のキーを試す）の間 = ストアのキーを止める
