@@ -1,0 +1,136 @@
+void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
+{
+	// 🔴 HUD4 段 C（Ric 2026-12-14・docs/94 §2.17・hud4_respawn の README と layout.json）: リスポーン待ちの画面 = 上の層。
+	//   重ねる順（下から）= 試合の画と残さない HUD（主の一覧 = 自分のパネル・技・地図・照準）→ 後ろのぼかし（xgear.CCResp4Blur）→ 暗い板（plate・xgear.CCResp4Plate）→ 字と輪
+	//   → 残す HUD（上の得点・味方の列と撃破の札・右上のストア = この後に上の層へ描く・すりガラスは板の暗さを足す）。待ちの間もストアは R で開ける（ストアの画面は更に上）。
+	//   動き（layout.json の motion）= ぼかしと暗さ 300 ms → 見出し 1.06 → 1.0 倍 250 ms → 輪・線・台を 60 ms ずつずらして 220 ms → 下段 / 数が替わる = 1.10 → 1.0 倍 160 ms /
+	//   弧 = 残りに合わせて等速 / 下段 = sine 1.6 秒に 1 往復・100 % ↔ 35 %（口 xgear.CCResp4BlinkSec・CCResp4BlinkMin）/ 出撃 = 250 ms（ease-in）で消える
+	using namespace XGearCCHudPartsGen;
+	GH4RespTop = false;
+	GH4RespDim = 0.f;
+	if (!GL || XGearCCCfg::Resp4() == 0) { RespT0 = -1.f; RespEndT = -1.f; return; }
+	const float H = Canvas->ClipY, W = Canvas->ClipX, K = H / 1080.f;
+	const float NowR = GetWorld()->GetRealTimeSeconds();
+	const int32 Mock = XGearCCCfg::HudMock();
+	const bool bMock3 = Mock == 3;   // 見本の場面（REON のジャマーに倒された・残り 7 / 10 秒）
+	const bool bDeadNow = (Me->bDead && G->Phase != EXGearCCPhase::Ended) || bMock3;
+	if (bDeadNow) { if (RespT0 < 0.f) { RespT0 = NowR; RespLastN = -1; } RespEndT = -1.f; }
+	else if (RespT0 >= 0.f && RespEndT < 0.f) { RespEndT = NowR; }
+	if (RespT0 < 0.f) { return; }
+	const float Ot = (RespEndT >= 0.f) ? (NowR - RespEndT) / 0.25f : 0.f;
+	if (Ot >= 1.f) { RespT0 = -1.f; RespEndT = -1.f; return; }
+	const float Out = 1.f - Ot * Ot;   // 出撃 = 250 ms で消える（ease-in）
+	const float T = NowR - RespT0;
+	auto EaseOut = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return 1.f - (1.f - X) * (1.f - X); };
+	const float Kbg = EaseOut(T / 0.30f) * Out;
+	const float Kti = EaseOut((T - 0.30f) / 0.25f) * Out;
+	const float Kr0 = EaseOut((T - 0.55f) / 0.22f) * Out, Kr1 = EaseOut((T - 0.61f) / 0.22f) * Out, Kr2 = EaseOut((T - 0.67f) / 0.22f) * Out;
+	const float Ksub = EaseOut((T - 0.89f) / 0.22f) * Out;
+	// 倒した敵 = キルログ（DrawH3Respawn と同じ探し方 = 倒された時刻にいちばん近い「倒されたのが自分」の行を、倒されてから 1.5 秒の間だけ探して控える）
+	int32 KTeam = -1, KRole = -1;
+	FString KName;
+	if (bMock3) { KTeam = 1 - int32(Me->Team); KRole = 4; KName = TEXT("REON"); }
+	else if (Me->bDead)
+	{
+		const float RaK = Me->NetSkill.RespawnAt;
+		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f) { LookDeadT = -1.f; LookRingDrawT = RaK; }
+		const float NowK = G->Now();
+		if (LookDeadT < 0.f) { LookDeadT = NowK; LookKillerDt = 99.f; LookKillerTeam = -1; LookKillerRole = -1; LookKillerName.Reset(); }
+		if (NowK - LookDeadT <= 1.5f)
+		{
+			for (int32 i = G->KillFeed.Num() - 1; i >= 0; --i)
+			{
+				const FXGearCCKillRow& Kr = G->KillFeed[i];
+				const float Dk = FMath::Abs(Kr.Time - LookDeadT);
+				if (Kr.Victim == Me->NameTag && Dk <= 1.5f && Dk < LookKillerDt) { LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
+			}
+			if (LookKillerRole < 0 && LookKillerTeam >= 0 && LookKillerTeam != int32(Me->Team))
+			{
+				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == LookKillerName && int32(It->Team) == LookKillerTeam) { LookKillerRole = int32(It->RoleIdx); break; } }
+			}
+		}
+		KTeam = LookKillerTeam; KRole = LookKillerRole; KName = LookKillerName;
+		RespKTeam = KTeam; RespKRole = KRole; RespKName = KName;
+	}
+	else { KTeam = RespKTeam; KRole = RespKRole; KName = RespKName; }   // 出撃の後の 250 ms = 倒れの間の控え
+	const bool bKiller = KTeam >= 0 && KTeam != int32(Me->Team);
+	const FLinearColor Kc = bKiller ? XGearCCCfg::Hud4TeamColor(KTeam, Me->Team) : FLinearColor(0.84f, 0.87f, 0.92f, 1.f);   // 相手なし = #ECF0F6
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
+	// 残り秒・全体の秒（倒された時の残り = 手元で覚える = 新しく配る値は無い）
+	float Rem = 0.f, Tot = 0.f;
+	if (bMock3) { Tot = 10.f; Rem = XGearCCCfg::Resp4MockRun() != 0 ? 10.f - FMath::Fmod(T, 10.f) : 7.f; }
+	else if (Me->bDead) { Rem = FMath::Max(0.f, Me->NetSkill.RespawnAt - G->Now()); if (Rem > LookRespawnTot) { LookRespawnTot = Rem; } Tot = LookRespawnTot; RespRemKeep = Rem; RespTotKeep = Tot; }
+	else { Rem = 0.f; Tot = RespTotKeep; }
+	const bool bKnown = Tot > 0.1f;
+	FXGearCCHudList* const PrevGL = GL;
+	GL = &HudListTop;
+	auto PX = [&](float X) { return W * 0.5f + (X - 960.f) * K; };   // layout.json = 1920 × 1080 の座標（真ん中を合わせる・高さで伸ばす）
+	auto PY = [&](float Y) { return Y * K; };
+	auto Lay = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C, float S)
+	{
+		const float Cx = PX(X + Wd * 0.5f), Cy = PY(Y + Hd * 0.5f), Ww = Wd * K * S, Hh = Hd * K * S;
+		LTex(Cx - Ww * 0.5f, Cy - Hh * 0.5f, Ww, Hh, Id, C);
+	};
+	// 1. 後ろのぼかし（Slate の後処理のぼかし = 先に描いた試合の画と残さない HUD を読む）
+	const float BlurPx = FMath::Max(0.f, XGearCCCfg::Resp4Blur()) * K * Kbg;
+	if (BlurPx > 0.3f)
+	{
+		FXGearCCHudPlate Pb; Pb.Pos = FVector2f(0.f, 0.f); Pb.Size = FVector2f(W, H); Pb.Style = 8; Pb.Chamfer = 0.f; Pb.Fill = BlurPx;
+		GL->Plates.Add(Pb);
+	}
+	// 2. 暗い板（#0A0E16・真ん中 0.62 → 四隅 0.79 = 絵の不透明度）× 口
+	const float PlateK = FMath::Clamp(XGearCCCfg::Resp4Plate(), 0.f, 1.f);
+	LTex(0.f, 0.f, W, H, TEXT("H4R_respawn_dark_plate"), FLinearColor(1.f, 1.f, 1.f, PlateK * Kbg));
+	// 3. 見出し「倒されました」（光 → 字）= 倒した敵のチームの色（相手なし = 白）・1.06 → 1.0 倍
+	{
+		const float Sc = 1.f + 0.06f * (1.f - EaseOut((T - 0.30f) / 0.25f));
+		Lay(TEXT("H4R_respawn_title_glow"), 404.5f, 140.f, 1091.f, 377.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti), Sc);
+		Lay(TEXT("H4R_respawn_title"), 519.f, 259.f, 872.5f, 138.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti), Sc);
+	}
+	// 4. 輪・線・台（60 ms ずつずらす）+ 弧（自チームの色 95 %・残りに合わせて減る・12 時から時計回り）
+	Lay(TEXT("H4R_respawn_ring_track"), 851.f, 531.f, 218.f, 218.f, FLinearColor(1.f, 1.f, 1.f, Kr0), 1.f);
+	if (bKnown && Kr0 > 0.01f) { H3Arc(PX(960.f), PY(640.f), 101.f * K, FMath::Clamp(Rem / Tot, 0.f, 1.f), FLinearColor(CM.R, CM.G, CM.B, 0.95f * Kr0), 12.f * K); }
+	Lay(TEXT("H4R_respawn_ring"), 839.f, 424.f, 242.f, 337.f, FLinearColor(1.f, 1.f, 1.f, Kr0), 1.f);
+	Lay(TEXT("H4R_respawn_lines"), 538.f, 409.f, 844.f, 234.f, FLinearColor(1.f, 1.f, 1.f, Kr1), 1.f);
+	// 5. 倒した敵 = 台のロゴ（logo_team = その敵の色）・台の左の線にロール名（焼き込み・薄い灰 #CDD4E0）・右の線に名前（その敵の色 + 白 15 %）
+	if (bKiller && KRole >= 0 && Kr2 > 0.01f)
+	{
+		H4Img(H4LogoTeamNm(KRole, XGearCCCfg::TeamIsBlue(KTeam, Me->Team)), PX(960.f), PY(477.2f), 98.9f * K, Kr2);
+		static const TCHAR* RoleTex[5] = { TEXT("H4R_respawn_role_assault"), TEXT("H4R_respawn_role_defender"), TEXT("H4R_respawn_role_support"), TEXT("H4R_respawn_role_operator"), TEXT("H4R_respawn_role_jammer") };
+		static const float RoleBox[5][4] = { { 806.5f, 451.5f, 79.5f, 22.5f }, { 747.f, 450.5f, 140.f, 24.f }, { 805.5f, 450.5f, 80.5f, 23.5f }, { 765.5f, 451.f, 121.5f, 23.f }, { 806.5f, 451.5f, 80.5f, 23.f } };
+		const int32 Ri = FMath::Clamp(KRole, 0, 4);
+		Lay(RoleTex[Ri], RoleBox[Ri][0], RoleBox[Ri][1], RoleBox[Ri][2], RoleBox[Ri][3], FLinearColor(0.62f, 0.67f, 0.75f, Kr2), 1.f);
+		const FLinearColor Kn = Lift(Kc, 0.15f);
+		FBigNum Bn;
+		H4Text(Canvas, PX(1033.6f), PY(460.2f), KName, FLinearColor(Kn.R, Kn.G, Kn.B, Kr2), 24.f * K, 0);
+	}
+	// 6. 数字（残り秒・#F0F4FA・数が替わると 1.10 → 1.0 倍 160 ms）
+	if (bKnown && Kr0 > 0.01f)
+	{
+		const int32 N = FMath::Max(0, FMath::CeilToInt(Rem));
+		if (N != RespLastN) { RespLastN = N; RespNumT = NowR; }
+		const float Pop = 1.f + 0.10f * (1.f - EaseOut((NowR - RespNumT) / 0.16f));
+		FBigNum Bn;
+		H4Text(Canvas, PX(957.f), PY(642.f), FString::Printf(TEXT("%d"), N), FLinearColor(0.871f, 0.905f, 0.955f, Kr0), 120.f * K * Pop, 1);
+	}
+	// 7. 下段「リスポーンします」（字と光を一緒に点滅）・案内「[R] ストアで出撃の準備ができます」
+	{
+		const float Bs = FMath::Max(0.2f, XGearCCCfg::Resp4BlinkSec()), Bm = FMath::Clamp(XGearCCCfg::Resp4BlinkMin(), 0.f, 1.f);
+		const float Bl = Bm + (1.f - Bm) * (0.5f + 0.5f * FMath::Cos(UE_TWO_PI * FMath::Max(0.f, T - 0.89f) / Bs));
+		Lay(TEXT("H4R_respawn_sub_glow"), 781.f, 787.5f, 359.f, 74.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
+		Lay(TEXT("H4R_respawn_sub"), 799.f, 803.5f, 327.f, 40.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
+		Lay(TEXT("H4R_respawn_hint_store"), 791.5f, 858.5f, 336.f, 31.5f, FLinearColor(1.f, 1.f, 1.f, Ksub), 1.f);
+	}
+	GL = PrevGL;
+	GH4RespTop = true;   // この後の残す HUD（上の得点・味方の列・撃破の札・ストア）は上の層へ
+	GH4RespDim = FMath::Clamp(0.62f * PlateK * Kbg, 0.f, 0.95f);   // 残す HUD のすりガラス（post buffer は板の前の画を読む）= 板の暗さを足す
+	if (NowR < RespLogT - 11.f) { RespLogT = -99.f; }
+	if (NowR - RespLogT >= 10.f || (T < 0.05f))
+	{
+		RespLogT = NowR;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 %.2f 秒 %.2f ｜ 見本の場面 %d"),
+		       T, Rem, Tot, KName.IsEmpty() ? TEXT("無し") : *KName, KTeam, KRole, bKiller ? (XGearCCCfg::TeamIsBlue(KTeam, Me->Team) ? TEXT("青") : TEXT("赤")) : TEXT("白"),
+		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), XGearCCCfg::Resp4BlinkMin(), Mock);
+	}
+}
+
