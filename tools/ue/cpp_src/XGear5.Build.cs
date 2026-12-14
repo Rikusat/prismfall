@@ -34,7 +34,7 @@ public class XGear5 : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Synthesis" });   // 🔴 docs/78 §5z-26: ドローンの向きの部品（Panner・StereoDelay = エンジンの既定で有効なプラグイン）
+		PrivateDependencyModuleNames.AddRange(new string[] { "Synthesis", "SlateRHIRenderer" });   // 🔴 HUD4（2026-12-14）: SlateRHIRenderer = すりガラスの 1 枚のぼかし（Slate の post buffer の設定）   // 🔴 docs/78 §5z-26: ドローンの向きの部品（Panner・StereoDelay = エンジンの既定で有効なプラグイン）
 		// 🔴 段 6 c: Niagara の効果を雛形から組む道具（XGearCCVfxBuild）= エディタのビルドだけ
 		if (Target.bBuildEditor)
 		{

@@ -400,6 +400,8 @@ def write_gen_h(parts):
     L.append("\tinline constexpr int HudChibi5_N = %d;   // デフォルメの画 v5（2 層 = T_CC_HC5B_<役>・T_CC_HC5F_<役>・512 四方・ひし形 = 中央の 256）の、2 層とも在る役の数" % len([r for r in HUD_ROLES if ("HC5B_" + r) in [p["id"] for p in parts] and ("HC5F_" + r) in [p["id"] for p in parts]]))
     L.append("\tinline constexpr int HudChibi6_N = %d;   // デフォルメの画 v6（2 層 = T_CC_HC6B_<役>・T_CC_HC6F_<役>・512 四方・ひし形 = 中央の 256）の、2 層とも在る役の数" % len([r for r in HUD_ROLES if ("HC6B_" + r) in [p["id"] for p in parts] and ("HC6F_" + r) in [p["id"] for p in parts]]))
     L.append("\tinline constexpr int HudChibi_N = %d, HudChibiTest_N = %d;   // デフォルメの機体の画（T_CC_HC_<役>）と試しの画（T_CC_HCT_<役>）の数" % (len([u for u in hc if u.startswith("HC_")]), len([u for u in hc if u.startswith("HCT_")])))
+    import xgear_ui_prep_h4 as H4                 # 🔴 HUD4 の数
+    L += H4.gen_lines(parts)
     L += ["}", ""]
     txt = "\n".join(L)
     old = io.open(GEN_H, encoding="utf-8").read() if os.path.exists(GEN_H) else None
@@ -1058,6 +1060,9 @@ def run(force=False):
     parts += h3_rows
     hc_rows, hc_lines = hud_chibi(olds, force)   # 🔴 tune7: デフォルメの機体の画の受け口
     parts += hc_rows
+    import xgear_ui_prep_h4 as H4                 # 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.18）= 別のファイル（大きい台本の書き換えを小さく）
+    h4_rows, h4_lines = H4.hud4(olds, force, sys.modules[__name__])
+    parts += h4_rows
     missing = sorted(u for u in list(SPEC) + list(GLASS) if u not in src)
     man = {"ver": VER, "parts": parts, "missing": missing,
            "_note": "生成物（手で直さない）= tools/ui/xgear_ui_prep.py。UE の content 25（tools/ue/25_import_cc_ui_parts.py）が読む"}
@@ -1082,6 +1087,8 @@ def run(force=False):
         print("[UI-PREP] HUD3 の部品: %s" % ln)
     for ln in hc_lines:
         print("[UI-PREP] デフォルメの機体の画: %s" % ln)
+    for ln in h4_lines:
+        print("[UI-PREP] HUD4 の部品: %s" % ln)
     for p in parts:
         if "cut_pct" in p:
             print("[UI-PREP] 薄い残りを切った %s: 芯から離れた画素 %.2f%%（不透明度の最大 %.3f）→ 不透明度 0%s" % (

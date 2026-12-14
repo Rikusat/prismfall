@@ -93,6 +93,15 @@ private:
 	int32 DrawH3Feed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH3Self(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH3Respawn(class AXGearCCPawn* Me, const class AXGearCCGameState* G, float RemR);
+	// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16）: HUD3 の配置のまま見えを HUD4 の部品へ（本体 = XGearCCHUDLook.cpp の DrawH4*・口 xgear.CCHud4）
+	void DrawH4Top(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawH4Allies(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	int32 DrawH4Feed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawH4Panel(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 左下の自分のパネル（ブーストの計器は HUD3 の手のまま = DrawH3Self の後半）
+	void DrawH4Store(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 右上のストア（ガワ = 購入の仕組みはまだ無い）
+	void H4PostSync();                  // xgear.CCHud4Blur 2 の間だけ、post buffer の写し（SPostBufferUpdate）をウィジェットの下に置く
+	TSharedPtr<class SWidget> H4PostW;
+	float LookH4LogT = -99.f;
 	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）
 	float LookSkillX0 = -1.f, LookSkillGap = 0.f;

@@ -19,7 +19,9 @@ struct FXGearCCHudPlate
 	FVector2f Pos = FVector2f::ZeroVector, Size = FVector2f::ZeroVector;
 	int32 Style = 0;   // 0 = 無地の四角（Tint）/ 1 = 切り子の板の材 / 2 = 絵 / 3 = 9 スライスの枠 / 4 = 紋章の材 / 5 = スキルの枠の材 / 6 = ガラスの板（§5u: 後ろをぼかす + 角の丸い半透明 + 細い光の縁・Chamfer = 角の半径 px・EdgeW = 縁の太さ px・Ghost 1 = ぼかさない）
 	                   // 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2）: 7 = ガラスの板の部品（絵 Tex を材 M_CC_UI_Glass で = 中だけ透ける・Axis 0 = 箱〔余白 Margin の左右 = 端と光の点は伸ばさない〕/ -1 = 伸ばさない絵
-	                   //    ・P0 = 中の不透明度・P1 = 明るさ・P2 = 全体の不透明度）/ 8 = 後ろのぼかしだけ（角の丸い四角・Chamfer = 角の半径 px）
+	                   //    ・P0 = 中の不透明度・P1 = 明るさ・P2 = 全体の不透明度）/ 8 = 後ろのぼかしだけ（角の丸い四角・Chamfer = 角の半径 px・🔴 HUD4: Fill > 0 = その板のぼかしの強さ）
+	                   // 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15）: 9 = すりガラスの層（Tex = 板の形 mask・Tex2 = 縁の照り glint・P0 白の混ぜ・P1 暗い色の濃さ・P2 照り・P3 斜めの反射・FillCol = 暗い色・Tint.A = 全体・
+	                   //    V2 = 反射の帯（向き x, y・位置・幅）・Sweep 1 = post buffer の試合の画を板の形でぼかして敷く（Fill = ぼかしの σ px）・Axis 0 = 横に 3 つに割る〔Margin の左右〕/ -1 = 伸ばさない・bMirrorX）
 	FLinearColor Tint = FLinearColor::Black, FillCol = FLinearColor::White, EdgeCol = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	float Fill = 0.f, Ghost = 0.f, Sweep = -1.f, Rainbow = 0.f, Chamfer = 0.18f, EdgeW = 0.045f;
 	// β P2: 部品（Style 2〜5）
@@ -28,10 +30,12 @@ struct FXGearCCHudPlate
 	int32 Axis = 0;                           // Style 3: 0 = 横に伸ばす（高さは元の比）/ 1 = 縦に伸ばす（幅は元の比）
 	float Angle = 0.f;                        // Style 2・4: 回す角（ラジアン・時計回り）
 	bool bMirrorX = false;                    // Style 7（伸ばさない板）: 左右の鏡で描く（docs/100 §7.1 = 得点の帯）
+	FName Tex2 = NAME_None;                   // 🔴 HUD4（Ric 2026-12-14）: 2 枚目の絵（種類 9 = 縁の照り・種類 5 = 枠の差し替え）
+	FVector4f V2 = FVector4f(0.f, 0.f, 0.f, 0.f);   // 🔴 HUD4: 種類 9 = 斜めの反射（向き x, y・位置・幅）/ 種類 5 = 枠の穴の角の落とし
 	float P0 = 0.f, P1 = 0.f, P2 = 0.f, P3 = 0.f;   // Style 4: P0 = 色の付け替えの強さ・P1 = 明るさ・P2 = 影（1 = 色 Tint の一色の形 = 明るい背景の上の縁取り）/ Style 5: P0 = 再使用の満ち・P1 = 使える・P2 = 使えた瞬間の光・P3 = 暗く（封印・麻痺）
 	bool SameLook(const FXGearCCHudPlate& O) const
 	{
-		return Style == O.Style && Tex == O.Tex && Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
+		return Style == O.Style && Tex == O.Tex && Tex2 == O.Tex2 && V2 == O.V2 && Margin == O.Margin && bMirrorX == O.bMirrorX && Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
 		       && Chamfer == O.Chamfer && EdgeW == O.EdgeW && P0 == O.P0 && P1 == O.P1 && P2 == O.P2 && P3 == O.P3
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
@@ -70,6 +74,9 @@ public:
 	int32 NumMids() const { return Mids.Num() + IconMids.Num() + SkillMids.Num() + GlassMids.Num(); }
 	bool HasGlassMat() const { return GlassMat != nullptr; }   // 見え 6: ガラスの板の材（無い = HUD は前の見えの板へ落とす）
 	static bool GlassMatReady();                               // 同じ問いを、ウィジェットを持たない所から（材を 1 回だけ読む）
+	static bool Glass4Ready();                                 // 🔴 HUD4: すりガラスの材 M_CC_UI_Glass4 が在るか（無い = HUD3 のまま）
+	int32 NumH4() const { return LastH4; }                     // 🔴 HUD4: 前のフレームに描いたすりガラスの層の数（うち post buffer を読んだ数 = NumH4Post）
+	int32 NumH4Post() const { return LastH4Post; }
 	bool HasPlateMat() const { return PlateMat != nullptr; }
 	// β P2: 部品のテクスチャ（/Game/XGear/UI/CC/T_CC_<名前>）。無い = nullptr（1 回だけ名指しの行）。HUD が「在るか」で線の印へ落とすのに使う
 	static class UTexture2D* PartTex(FName Name);
@@ -88,14 +95,20 @@ private:
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> IconMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> SkillMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> GlassMat;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> Glass4Mat;    // 🔴 HUD4: すりガラス（ぼかしは Slate の板ごと = 種類 8）
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> Glass4PMat;   // 🔴 HUD4: すりガラス（post buffer = 試合の画を 1 回写して材でぼかす）
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> G4Mids;
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> G4PMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> GlassMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> IconMids;
 	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> SkillMids;
-	mutable TArray<FSlateBrush> Brushes, IconBrushes, SkillBrushes, GlassBrushes;
-	mutable TArray<FXGearCCHudPlate> LastSet, IconLast, SkillLast, GlassLast;
+	mutable TArray<FSlateBrush> Brushes, IconBrushes, SkillBrushes, GlassBrushes, G4Brushes, G4PBrushes;
+	mutable TArray<FXGearCCHudPlate> LastSet, IconLast, SkillLast, GlassLast, G4Last, G4PLast;
 	mutable TMap<FName, FSlateBrush> TexBrushes;   // 絵・枠のブラシ（テクスチャごとに 1 つ・描くたびに余白と種類を書いてから渡す = Slate は渡した時に写す）
 	mutable bool bMatTried = false;
 	mutable int32 LastPartDraws = 0;
-	mutable int32 LastGlass = 0, LastBlur = 0;
+	mutable int32 LastGlass = 0, LastBlur = 0, LastH4 = 0, LastH4Post = 0;
+	mutable int32 G4Pool[2] = { 0, 0 };   // 🔴 HUD4: 種類 9 のプールの数え（フレームの頭で 0）
+	mutable FVector2f LastScr = FVector2f::ZeroVector;   // 🔴 HUD4: 画面の画素の大きさ（post buffer の座標 = 材の InvScr）
 };

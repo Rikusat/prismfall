@@ -463,6 +463,26 @@ static FAutoConsoleVariableRef CVarXGearCCHud3Killer(TEXT("xgear.CCHud3Killer"),
 static int32 GXGearCCHud3RingClear = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud3RingClear(TEXT("xgear.CCHud3RingClear"), GXGearCCHud3RingClear, TEXT("CC tune7（批評 = 復帰の円の中で数字に敵の印が重なる）: 1 = 既定 = 復帰待ちの間、輪の中に写る機体の頭上の印・名札・体力の棒を描かない / 0 = 前 = 描く"));
 static bool GXGearCCHud3Live = false;
+// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16・assets/ui/core_conquest/hud4/README.txt）: 配置・情報・見やすさは HUD3 のまま、見えを HUD4 の部品へ。HUD3 は口で戻せる（消さない）
+static int32 GXGearCCHud4 = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud4(TEXT("xgear.CCHud4"), GXGearCCHud4, TEXT("CC Ric 2026-12-14: 試合中の HUD の見え。1 = 既定 = HUD4（白い線・すりガラス・ロールのロゴ・ストアの品の絵）/ 0 = HUD3（前のまま）"));
+static int32 GXGearCCHud4Blur = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud4Blur(TEXT("xgear.CCHud4Blur"), GXGearCCHud4Blur, TEXT("CC HUD4: すりガラスの後ろのぼかし。1 = 板ごと（Slate のぼかしを板の内の箱に 1 つずつ）/ 2 = 1 枚（Slate の post buffer = 試合の画を 1 回写し、材が板の形の内でぼかす）/ 0 = ぼかさない（重さの比べ）"));
+static float GXGearCCHud4BlurPx = 6.f;
+static FAutoConsoleVariableRef CVarXGearCCHud4BlurPx(TEXT("xgear.CCHud4BlurPx"), GXGearCCHud4BlurPx, TEXT("CC HUD4: 後ろのぼかしの強さ（ガウスの σ・見本 1672 × 941 の画素 = 画面の高さ ÷ 941 を掛ける・既定 6 = README）"));
+static float GXGearCCHud4White = 0.06f;
+static FAutoConsoleVariableRef CVarXGearCCHud4White(TEXT("xgear.CCHud4White"), GXGearCCHud4White, TEXT("CC HUD4: 板の白の混ぜ（既定 0.06 = README・ラフ F は約 0.12）"));
+static float GXGearCCHud4Dark = 0.18f;
+static FAutoConsoleVariableRef CVarXGearCCHud4Dark(TEXT("xgear.CCHud4Dark"), GXGearCCHud4Dark, TEXT("CC HUD4: 板の暗い色 #0A0E16 の濃さ（既定 0.18 = README）"));
+static float GXGearCCHud4Glint = 0.55f;
+static FAutoConsoleVariableRef CVarXGearCCHud4Glint(TEXT("xgear.CCHud4Glint"), GXGearCCHud4Glint, TEXT("CC HUD4: 上の縁の照り（既定 0.55 = README）"));
+static float GXGearCCHud4Refl = 0.05f;
+static FAutoConsoleVariableRef CVarXGearCCHud4Refl(TEXT("xgear.CCHud4Refl"), GXGearCCHud4Refl, TEXT("CC HUD4: 斜めの淡い反射（既定 0.05 = README）"));
+static float GXGearCCHud4TextShadow = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCHud4TextShadow(TEXT("xgear.CCHud4TextShadow"), GXGearCCHud4TextShadow, TEXT("CC HUD4: 字の後ろの淡い暗い影（明るい昼の空で字が沈む時に上げる・既定 0 = README）"));
+static int32 GXGearCCHudMock = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudMock(TEXT("xgear.CCHudMock"), GXGearCCHudMock, TEXT("CC 比べの画（見本と同じ場面）: 1 = HUD の数と名前を見本の物で描く（得点 24 : 22・1:24・62 % / 38 %・味方 4 人・撃破 2 行・HP 1549 / 1600・SHIELD 70 %・残高 650 HSH・2 番を選ぶ）。描くだけ = 試合は変えない・既定 0"), ECVF_Cheat);
+static bool GXGearCCHud4Live = false;
 int32 Hud3() { return GXGearCCHud3; }
 float Hud3Back() { return FMath::Clamp(GXGearCCHud3Back, 0.f, 1.f); }
 float HudDarkDim() { return FMath::Clamp(GXGearCCHudDarkDim, 0.2f, 1.f); }
@@ -479,6 +499,23 @@ int32 Hud3Killer() { return GXGearCCHud3Killer; }
 int32 Hud3RingClear() { return GXGearCCHud3RingClear; }
 void SetHud3Live(bool bLive) { GXGearCCHud3Live = bLive; }
 bool Hud3Live() { return GXGearCCHud3Live; }
+int32 Hud4() { return GXGearCCHud4; }
+int32 Hud4Blur() { return FMath::Clamp(GXGearCCHud4Blur, 0, 2); }
+float Hud4BlurPx() { return FMath::Clamp(GXGearCCHud4BlurPx, 0.f, 40.f); }
+float Hud4White() { return FMath::Clamp(GXGearCCHud4White, 0.f, 1.f); }
+float Hud4Dark() { return FMath::Clamp(GXGearCCHud4Dark, 0.f, 1.f); }
+float Hud4Glint() { return FMath::Clamp(GXGearCCHud4Glint, 0.f, 2.f); }
+float Hud4Refl() { return FMath::Clamp(GXGearCCHud4Refl, 0.f, 1.f); }
+float Hud4TextShadow() { return FMath::Clamp(GXGearCCHud4TextShadow, 0.f, 1.f); }
+int32 HudMock() {
+#if UE_BUILD_SHIPPING
+	return 0;
+#else
+	return GXGearCCHudMock;
+#endif
+}
+void SetHud4Live(bool bLive) { GXGearCCHud4Live = bLive; }
+bool Hud4Live() { return GXGearCCHud4Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組
 int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); return (GXGearCCHud3Live && S == 7) ? 8 : S; }
 float HudFaceDy(int32 Set, int32 Face)

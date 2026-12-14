@@ -1,0 +1,324 @@
+# -*- coding: utf-8 -*-
+"""HUD4 の部品を UE に入れる形へ整える（xgear_ui_prep.py の run が呼ぶ・Ric 2026-12-14・docs/94 §2.15〜2.18）。
+
+置き場 → 生成物（assets/ui/core_conquest/_game/・手で直さない）:
+  hud4/parts|parts_red|masks|glints/XGEAR_HUD4_<名>[_red|_mask|_glint].png → T_CC_H4_<名>[_red|_mask|_glint]（大きさはそのまま・ミップなし）
+     🔴 見本の棒の中身（ally_list4・ally_row・player_panel の青と緑の棒）を抜く = 中身はゲームが描く。抜いた箱と傾きを測ってヘッダへ
+  hud4_logo/logo|logo_team|chip → T_CC_H4L_<役> / T_CC_H4LT_<役>_<色> / T_CC_H4C_<役>_<色>（400 → 256 四方・ミップあり）
+  hud4_items/XGEAR_HUD4_item_<品>.png → T_CC_H4I_<品>（512 → 256 四方・ミップあり）
+  hud4_store/text|frame|shell → T_CC_H4S_<名>（大きさはそのまま = 2 倍・ミップなし）
+  hud4_respawn/plate|text|frame → T_CC_H4R_<名> / hud4_meeting/text → T_CC_H4M_<名>・sticker/glyph → T_CC_H4MS_<名>（256 四方・ミップあり）
+framed/ と ref/ は入れない（見本）。
+"""
+import os
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+HUD4_VER = "h4e"
+ROLES = ("assault", "defender", "support", "operator", "jammer")
+TEAMS = ("blue", "red")
+ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
+STICKERS = ("attack", "defend", "rally", "caution", "enemy", "ambush", "relic", "flank")   # 1〜8 の順（README）
+BAR_PARTS = ("ally_list4", "ally_row", "player_panel")
+
+
+def _sat(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    return np.where(mx > 1e-3, (mx - mn) / np.maximum(mx, 1e-3), 0.0), mx
+
+
+def cut_bars(a):
+    """見本の棒（色の濃い横長の塊）を抜く。返り = (抜いた絵, 棒の一覧 [x0, y0, x1, y1, 傾き = 上の辺が右へずれる画素])"""
+    sat, mx = _sat(a)
+    col = (a[..., 3] > 0.25) & (sat > 0.40) & (mx > 0.30)
+    lab, n = ndimage.label(col)
+    bars = []
+    cut = np.zeros(col.shape, bool)
+    for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+        ys, xs = sl
+        w, h = xs.stop - xs.start, ys.stop - ys.start
+        if w >= 60 and h <= 26 and w >= 4 * h:
+            m = lab[sl] == i
+            # 傾き = 上の行の左の端 − 下の行の左の端（平行四辺形の上の辺が右へずれる）
+            rows = [r for r in range(m.shape[0]) if m[r].any()]
+            top, bot = rows[0], rows[-1]
+            xl_t, xl_b = np.nonzero(m[top])[0].min(), np.nonzero(m[bot])[0].min()
+            bars.append([int(xs.start), int(ys.start), int(xs.stop), int(ys.stop), int(xl_t - xl_b)])
+            cut[sl] |= m
+    if not bars:
+        return a, []
+    grow = ndimage.binary_dilation(cut, iterations=2)
+    out = a.copy()
+    # 抜く所 = 塊と、その 2 画素の縁の内の「色の付いた」画素（にじみ）だけ。白い枠の線（彩度の低い所）は残す
+    edge = grow & ~cut & (sat > 0.25)
+    out[..., 3] = np.where(cut | edge, 0.0, out[..., 3])
+    bars.sort(key=lambda b: (b[1], b[0]))
+    return out, bars
+
+
+def diamonds(a, white=False, x_max=1.0, y_max=1.0, smin=14, smax=140):
+    """ひし形の受け（線）の中心と半径の一覧 [cx, cy, r]（絵の画素）。white = 白い線（彩度の低い）から探す / でなければ色の付いた線"""
+    sat, mx = _sat(a)
+    al = a[..., 3]
+    m = (al > 0.45) & ((sat < 0.25) if white else (sat > 0.35)) & (mx > 0.35)
+    h, w = m.shape
+    m[:, int(w * x_max):] = False
+    m[int(h * y_max):, :] = False
+    lab, n = ndimage.label(m, structure=np.ones((3, 3)))
+    out = []
+    for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+        ys, xs = sl
+        bw, bh = xs.stop - xs.start, ys.stop - ys.start
+        if smin <= bw <= smax and smin <= bh <= smax and abs(bw - bh) <= max(4, 0.18 * bw):
+            sub = lab[sl] == i
+            # ひし形 = 中心の画素が空いている（輪郭だけ）・4 つの頂点
+            cy_, cx_ = sub.shape[0] // 2, sub.shape[1] // 2
+            if sub[cy_ - 1:cy_ + 2, cx_ - 1:cx_ + 2].any():
+                continue
+            out.append([round(xs.start + bw * 0.5, 1), round(ys.start + bh * 0.5, 1), round((bw + bh) * 0.25, 1)])
+    out.sort(key=lambda d: (d[1], d[0]))
+    return out
+
+
+def mask_box(a, thr=0.5):
+    ys, xs = np.nonzero(a[..., 3] > thr)
+    if len(xs) == 0:
+        return [0, 0, 0, 0]
+    return [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+
+
+def chamfer(a, box, thr=0.5):
+    """板の形の角の落とし（画素）= 4 隅で、箱の角から斜めに見て最初に不透明になるまでの距離の最大"""
+    x0, y0, x1, y1 = box
+    m = a[..., 3] > thr
+    best = 0.0
+    for (sx, sy, dx, dy) in ((x0, y0, 1, 1), (x1 - 1, y0, -1, 1), (x1 - 1, y1 - 1, -1, -1), (x0, y1 - 1, 1, -1)):
+        k = 0
+        while k < min(x1 - x0, y1 - y0) // 2 and not m[sy + dy * k, sx + dx * k]:
+            k += 1
+        best = max(best, k * 1.4142)
+    return round(best, 1)
+
+
+def rr_sock(a, thr=0.5):
+    """復帰の輪の上のひし形の台（角だけのひし形 = 線がつながらない）: 真ん中の列の上の頂点 → その下 60 画素の内で左右の線がいちばん離れる行 = 中心の高さ"""
+    al = a[..., 3]
+    h, w = al.shape
+    cx = w // 2
+    col = np.nonzero(al[:, cx] > thr)[0]
+    if len(col) == 0:
+        return []
+    top = int(col[0])
+    best = (0.0, top, 0.0)
+    for y in range(top, min(h, top + 42)):   # 台の半径は 30 画素より小さい = 42 画素より下は輪の上の端
+        xs = np.nonzero(al[y] > thr)[0]
+        l, r = xs[xs < cx], xs[xs > cx]
+        if len(l) and len(r):
+            span = float(r.max() - l.min())
+            if span > best[0]:
+                best = (span, y, (l.min() + r.max()) * 0.5)
+    if best[0] <= 0.0:
+        return []
+    return [[round(float(best[2]), 1), float(best[1]), round(best[0] * 0.5, 1)]]
+
+
+def ring(a, thr=0.4):
+    """輪の中心と半径（線の外接の箱から）"""
+    b = mask_box(a, thr)
+    return [round((b[0] + b[2]) * 0.5, 1), round((b[1] + b[3]) * 0.5, 1), round(min(b[2] - b[0], b[3] - b[1]) * 0.5, 1)]
+
+
+def _src_rows(M, base):
+    """（id, 置き場, 作り方）の一覧"""
+    want = []
+    d4 = os.path.join(base, "hud4")
+    if os.path.isdir(os.path.join(d4, "parts")):
+        for sub, suf in (("parts", ""), ("parts_red", ""), ("masks", ""), ("glints", "")):
+            d = os.path.join(d4, sub)
+            for fn in sorted(os.listdir(d)):
+                if fn.startswith("XGEAR_HUD4_") and fn.endswith(".png"):
+                    nm = fn[len("XGEAR_HUD4_"):-4]
+                    want.append(("H4_" + nm, os.path.join(d, fn), "part"))
+        for suf, sub, fn in (("", "parts", "XGEAR_HUD4_ally_row.png"), ("_red", "parts_red", "XGEAR_HUD4_ally_row_red.png"),
+                             ("_mask", "masks", "XGEAR_HUD4_ally_row_mask.png"), ("_glint", "glints", "XGEAR_HUD4_ally_row_glint.png")):
+            want.append(("H4_feed_row" + suf, os.path.join(d4, sub, fn), "feed"))   # 🔴 撃破の札の行の板（CC が味方の行から作る）
+    dl = os.path.join(base, "hud4_logo")
+    if os.path.isdir(dl):
+        for r in ROLES:
+            want.append(("H4L_" + r, os.path.join(dl, "logo", "XGEAR_HUD4_role_logo_%s.png" % r), "sq256"))
+            for t in TEAMS:
+                want.append(("H4LT_%s_%s" % (r, t), os.path.join(dl, "logo_team", "XGEAR_HUD4_role_logo_%s_%s.png" % (r, t)), "sq256"))
+                want.append(("H4C_%s_%s" % (r, t), os.path.join(dl, "chip", "XGEAR_HUD4_role_chip_%s_%s.png" % (r, t)), "sq256"))
+    di = os.path.join(base, "hud4_items")
+    if os.path.isdir(di):
+        for it in ITEMS:
+            want.append(("H4I_" + it, os.path.join(di, "XGEAR_HUD4_item_%s.png" % it), "sq256"))
+    for grp, pre, subs in (("hud4_store", "H4S_", ("text", "frame", "shell")), ("hud4_respawn", "H4R_", ("plate", "text", "frame")), ("hud4_meeting", "H4M_", ("text",))):
+        dg = os.path.join(base, grp)
+        if not os.path.isdir(dg):
+            continue
+        for sub in subs:
+            d = os.path.join(dg, sub)
+            if not os.path.isdir(d):
+                continue
+            for fn in sorted(os.listdir(d)):
+                if fn.startswith("XGEAR_HUD4_") and fn.endswith(".png"):
+                    want.append((pre + fn[len("XGEAR_HUD4_"):-4], os.path.join(d, fn), "asis"))
+    dm = os.path.join(base, "hud4_meeting", "sticker", "glyph")
+    if os.path.isdir(dm):
+        for s in STICKERS:
+            want.append(("H4MS_" + s, os.path.join(dm, "XGEAR_HUD4_sticker_%s.png" % s), "sq256"))
+    return want
+
+
+def hud4(olds, force, M):
+    """M = xgear_ui_prep（道具の関数: to_f・bleed・save_png・sha・premul_resize・hole_box・OUT・ROOT・BASE）。返り = parts.json の行・印字する行"""
+    want = _src_rows(M, M.BASE)
+    if not want:
+        return [], ["無い（assets/ui/core_conquest/hud4*/）= HUD3 のまま"]
+    lack = [p for (_u, p, _k) in want if not os.path.exists(p)]
+    if lack:
+        raise ValueError("🔴 HUD4 の部品が欠けている（%d 枚）: %s" % (len(lack), " ".join(os.path.relpath(p, M.ROOT) for p in lack)))
+    rows, n_new, n_keep, notes = [], 0, 0, []
+    for (uid, src, how) in want:
+        hs = M.sha(src)[:16]
+        name = "T_CC_" + uid
+        outp = os.path.join(M.OUT, name + ".png")
+        o = olds.get(uid)
+        if o and not force and o.get("src_sha") == hs and o.get("hver") == HUD4_VER and os.path.exists(outp) and M.sha(outp)[:16] == o["files"][0]["sha"]:
+            rows.append(o)
+            n_keep += 1
+            continue
+        im = Image.open(src)
+        if im.mode != "RGBA":
+            raise ValueError("🔴 %s = 透過の PNG でない（%s）" % (os.path.basename(src), im.mode))
+        a = M.to_f(im)
+        meta = {"id": uid, "kind": "h4", "pot": how == "sq256", "hver": HUD4_VER, "src": os.path.relpath(src, M.ROOT).replace(os.sep, "/"), "src_sha": hs,
+                "src_px": [int(a.shape[1]), int(a.shape[0])]}
+        if how == "part":
+            base = uid[3:]
+            is_red = base.endswith("_red")
+            is_mask, is_glint = base.endswith("_mask"), base.endswith("_glint")
+            core = base[:-4] if is_red else (base[:-5] if is_mask else (base[:-6] if is_glint else base))
+            if core in BAR_PARTS and not is_mask and not is_glint:
+                a, bars = cut_bars(a)
+                meta["bars"] = bars
+                notes.append("%s: 見本の棒の中身を抜いた %d 本 = %s" % (uid, len(bars), " ".join("[%d,%d,%d,%d 傾き %d]" % tuple(b) for b in bars)))
+            if is_mask:
+                mb = mask_box(a)
+                meta["mbox"] = mb
+                meta["mch"] = chamfer(a, mb)
+            if not is_red and not is_mask and not is_glint:
+                if core in ("ally_list4", "ally_row"):
+                    meta["sock"] = diamonds(a, white=False, x_max=0.40)
+                elif core == "player_panel":
+                    meta["sock"] = diamonds(a, white=True, x_max=0.45, smin=40, smax=160)
+                elif core == "respawn_ring":
+                    meta["sock"] = diamonds(a, white=True, y_max=0.45, smin=20, smax=120) or rr_sock(a)
+                    meta["ring"] = ring(a[int(a.shape[0] * 0.22):, :])
+                    meta["ring"][1] += int(a.shape[0] * 0.22)
+                elif core in ("ult_ring",):
+                    meta["ring"] = ring(a)
+                elif core in ("item_slot", "skill_slot", "capture_bar", "bar_track", "boost_gauge", "minimap_frame", "gather_strip", "keycap"):
+                    hb = M.hole_box(a)
+                    if hb:
+                        meta["hole"] = hb
+                if core == "currency_plate":
+                    meta["sock"] = diamonds(a, white=True, x_max=0.25, smin=10, smax=60) or []
+            meta["box"] = M._alpha_box(a)
+            img = a
+        elif how == "feed":
+            # 🔴 撃破の札の行の板（CC が作った = HUD4 の部品に撃破の行の板が無い）= 味方の行（ally_row）の枠から、ひし形の受けと棒の溝を消した物。板の形と照りは味方の行のまま
+            is_line = not uid.endswith(("_mask", "_glint"))
+            if is_line:
+                a, _bars = cut_bars(a)      # 棒の中身（見本）= 抜く（溝の線は元から無い）
+                a = a.copy()
+                yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+                a[..., 3] = np.where(np.abs(xx - 57.0) + np.abs(yy - 50.0) <= 23.0, 0.0, a[..., 3])   # ひし形の受け（中心 57, 50・頂点まで 18 + 線）だけをひし形の形で消す
+            elif uid.endswith("_mask"):
+                mb = mask_box(a)
+                meta["mbox"] = mb
+                meta["mch"] = chamfer(a, mb)
+            meta["box"] = M._alpha_box(a)
+            img = a
+        elif how == "sq256":
+            # 正方形の絵（ロゴ・品・ステッカー）= 256 四方へ（乗算済みで縮める・箱は絵の外枠のまま = ひし形の外接の箱の決まりを保つ）
+            if a.shape[0] != a.shape[1]:
+                raise ValueError("🔴 %s = 正方形でない（%d × %d）" % (os.path.basename(src), a.shape[1], a.shape[0]))
+            img = M.premul_resize(a, (256, 256))
+            meta["box"] = M._alpha_box(img)
+        else:
+            img = a
+            meta["box"] = M._alpha_box(a)
+        img = M.bleed(img)
+        M.save_png(img, outp)
+        meta["files"] = [{"name": name, "w": int(img.shape[1]), "h": int(img.shape[0]), "kb": os.path.getsize(outp) // 1024, "sha": M.sha(outp)[:16]}]
+        rows.append(meta)
+        n_new += 1
+    kinds = {}
+    for r in rows:
+        k = r["id"].split("_")[0]
+        kinds[k] = kinds.get(k, 0) + 1
+    lines = ["%s 部品 %d（作った %d・前と同じで書かなかった %d）= %s" % (HUD4_VER, len(rows), n_new, n_keep, "・".join("%s %d" % kv for kv in sorted(kinds.items())))] + notes
+    return rows, lines
+
+
+def gen_lines(parts):
+    """C++ のヘッダ（XGearCCHudPartsGen.h）に足す行（HUD4 の数）"""
+    h4 = {p["id"]: p for p in parts if p.get("hver") == HUD4_VER and p["id"].startswith("H4_")}
+    L = ["\t// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15）: 部品の数（絵の画素）。名前の番号 = H4I_<名>・大きさ H4W / H4H・板の形の箱 H4MB（x0, y0, x1, y1）と角の落とし H4MC"]
+    names = sorted({pid[3:] for pid in h4 if not pid.endswith(("_mask", "_glint", "_red"))})
+    L.append("\tinline constexpr int Hud4_N = %d;" % len(names))
+    for i, n in enumerate(names):
+        L.append("\tinline constexpr int H4I_%s = %d;" % (n, i))
+    def get(n, key, dflt):
+        p = h4.get("H4_" + n, {})
+        return p.get(key, dflt)
+    W = [h4.get("H4_" + n, {}).get("files", [{"w": 0}])[0]["w"] for n in names]
+    H = [h4.get("H4_" + n, {}).get("files", [{"h": 0}])[0]["h"] for n in names]
+    L.append("\tinline constexpr float H4W[%d] = { %s };" % (max(1, len(names)), ", ".join("%d.f" % v for v in W) or "0.f"))
+    L.append("\tinline constexpr float H4H[%d] = { %s };" % (max(1, len(names)), ", ".join("%d.f" % v for v in H) or "0.f"))
+    MB = [h4.get("H4_" + n + "_mask", {}).get("mbox", [0, 0, 0, 0]) for n in names]
+    MC = [h4.get("H4_" + n + "_mask", {}).get("mch", 0.0) for n in names]
+    L.append("\tinline constexpr float H4MB[%d][4] = { %s };" % (max(1, len(names)), ", ".join("{ %d.f, %d.f, %d.f, %d.f }" % tuple(b) for b in MB) or "{ 0.f, 0.f, 0.f, 0.f }"))
+    L.append("\tinline constexpr float H4MC[%d] = { %s };" % (max(1, len(names)), ", ".join("%.1ff" % v for v in MC) or "0.f"))
+    HM = [1 if ("H4_" + n + "_mask") in h4 else 0 for n in names]
+    HG = [1 if ("H4_" + n + "_glint") in h4 else 0 for n in names]
+    HR = [1 if ("H4_" + n + "_red") in h4 else 0 for n in names]
+    L.append("\tinline constexpr int H4HasMask[%d] = { %s };" % (max(1, len(names)), ", ".join(str(v) for v in HM) or "0"))
+    L.append("\tinline constexpr int H4HasGlint[%d] = { %s };" % (max(1, len(names)), ", ".join(str(v) for v in HG) or "0"))
+    L.append("\tinline constexpr int H4HasRed[%d] = { %s };" % (max(1, len(names)), ", ".join(str(v) for v in HR) or "0"))
+    # 棒（抜いた見本の箱 = 中身をゲームが描く所）・受け・穴・輪
+    def bars(n, k):
+        b = get(n, "bars", [])
+        b = (b + [[0, 0, 0, 0, 0]] * k)[:k]
+        return ", ".join("{ %d.f, %d.f, %d.f, %d.f, %d.f }" % tuple(x) for x in b)
+    L.append("\tinline constexpr float H4_AL4_Bars[4][5] = { %s };   // 味方の束の棒 x0, y0, x1, y1, 傾き（上の辺が右へ）" % bars("ally_list4", 4))
+    L.append("\tinline constexpr float H4_AR_Bars[1][5] = { %s };" % bars("ally_row", 1))
+    L.append("\tinline constexpr float H4_PP_Bars[2][5] = { %s };   // 自分のパネルの棒 = 上 HP・下 SHIELD" % bars("player_panel", 2))
+    def socks(n, k):
+        s = get(n, "sock", [])
+        s = (s + [[0, 0, 0]] * k)[:k]
+        return ", ".join("{ %.1ff, %.1ff, %.1ff }" % tuple(x) for x in s)
+    L.append("\tinline constexpr float H4_AL4_Sock[4][3] = { %s };   // ひし形の受けの中心 x, y・半径（頂点まで）" % socks("ally_list4", 4))
+    L.append("\tinline constexpr float H4_AR_Sock[1][3] = { %s };" % socks("ally_row", 1))
+    L.append("\tinline constexpr float H4_PP_Sock[1][3] = { %s };" % socks("player_panel", 1))
+    L.append("\tinline constexpr float H4_RR_Sock[1][3] = { %s };" % socks("respawn_ring", 1))
+    L.append("\tinline constexpr float H4_CUR_Sock[1][3] = { %s };   // 残高の板の六角" % socks("currency_plate", 1))
+    def hole(n):
+        h = get(n, "hole", None)
+        if not h:
+            return "{ 0.f, 0.f, 1.f, 1.f }", "{ 0.f, 0.f, 0.f, 0.f }"
+        return "{ %.4ff, %.4ff, %.4ff, %.4ff }" % tuple(h["box"]), "{ %.4ff, %.4ff, %.4ff, %.4ff }" % tuple(h["chamfer"])
+    for n, c in (("item_slot", "ITEM"), ("skill_slot", "SKILL"), ("capture_bar", "CAP"), ("bar_track", "TRACK"), ("boost_gauge", "BOOST"), ("minimap_frame", "MAP"), ("gather_strip", "GATHER"), ("keycap", "KEY")):
+        b, ch = hole(n)
+        L.append("\tinline constexpr float H4_%s_Hole[4] = %s;   // 線に囲まれた穴（UV）" % (c, b))
+        L.append("\tinline constexpr float H4_%s_HoleCh[4] = %s;" % (c, ch))
+    for n, c in (("ult_ring", "ULT"), ("respawn_ring", "RR")):
+        r = get(n, "ring", [0, 0, 0])
+        L.append("\tinline constexpr float H4_%s_Ring[3] = { %.1ff, %.1ff, %.1ff };   // 輪の中心 x, y・半径（絵の画素）" % ((c,) + tuple(r)))
+    return L

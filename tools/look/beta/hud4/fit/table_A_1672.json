@@ -1,0 +1,23 @@
+[
+ {"name": "score_emblem", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png", "roi": [420, 0, 1250, 135], "smin": 0.6, "smax": 1.3},
+ {"name": "coremark_L", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_blue.png", "roi": [735, 95, 805, 165], "smin": 0.4, "smax": 1.2},
+ {"name": "coremark_C", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_blue.png", "roi": [800, 95, 875, 165], "smin": 0.4, "smax": 1.2},
+ {"name": "coremark_R", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_red.png", "roi": [870, 95, 940, 165], "smin": 0.4, "smax": 1.2},
+ {"name": "capture_bar", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_capture_bar.png", "roi": [470, 125, 1200, 215], "smin": 0.6, "smax": 1.3},
+ {"name": "ally_list4", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ally_list4.png", "roi": [5, 30, 340, 300], "smin": 0.6, "smax": 1.3},
+ {"name": "player_panel", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_player_panel.png", "roi": [5, 715, 530, 905], "smin": 0.7, "smax": 1.3},
+ {"name": "skill_Q", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot.png", "roi": [575, 755, 685, 865], "smin": 0.5, "smax": 1.2},
+ {"name": "skill_E", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot.png", "roi": [680, 755, 790, 865], "smin": 0.5, "smax": 1.2},
+ {"name": "skill_F", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot.png", "roi": [785, 755, 895, 865], "smin": 0.5, "smax": 1.2},
+ {"name": "skill_R", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot.png", "roi": [888, 755, 998, 865], "smin": 0.5, "smax": 1.2},
+ {"name": "keycap_Q", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap.png", "roi": [585, 840, 680, 900], "smin": 0.4, "smax": 1.2},
+ {"name": "keycap_E", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap.png", "roi": [690, 840, 785, 900], "smin": 0.4, "smax": 1.2},
+ {"name": "keycap_F", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap.png", "roi": [795, 840, 890, 900], "smin": 0.4, "smax": 1.2},
+ {"name": "keycap_R", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap.png", "roi": [895, 840, 990, 900], "smin": 0.4, "smax": 1.2},
+ {"name": "ult_ring", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ult_ring.png", "roi": [995, 750, 1130, 885], "smin": 0.5, "smax": 1.2},
+ {"name": "minimap_frame", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_minimap_frame.png", "roi": [1320, 590, 1672, 910], "smin": 0.6, "smax": 1.2},
+ {"name": "currency_plate", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_currency_plate.png", "roi": [1280, 15, 1672, 105], "smin": 0.7, "smax": 1.2},
+ {"name": "item_1", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot.png", "roi": [1235, 90, 1385, 240], "smin": 0.6, "smax": 1.2},
+ {"name": "item_2", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot_selected.png", "roi": [1370, 90, 1520, 240], "smin": 0.6, "smax": 1.2},
+ {"name": "item_3", "part": "../../../../../assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot.png", "roi": [1505, 90, 1665, 240], "smin": 0.6, "smax": 1.2}
+]

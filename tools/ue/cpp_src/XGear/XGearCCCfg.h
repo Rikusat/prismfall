@@ -73,6 +73,18 @@ namespace XGearCCCfg
 	int32 Hud3RingClear();              // xgear.CCHud3RingClear（1 = 復帰待ちの間、輪の中に写る機体の印・名札・棒を描かない）
 	void SetHud3Live(bool bLive);       // このフレームは HUD3 で描く（HUD がフレームの頭で置く）
 	bool Hud3Live();
+	// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15〜2.16）: HUD3 の配置のまま見えを HUD4 の部品へ（1 = 既定 / 0 = HUD3）
+	int32 Hud4();                       // xgear.CCHud4
+	int32 Hud4Blur();                   // xgear.CCHud4Blur（後ろのぼかし: 1 = 板ごと〔Slate〕/ 2 = 1 枚〔post buffer〕/ 0 = ぼかさない）
+	float Hud4BlurPx();                 // xgear.CCHud4BlurPx（σ・見本 1672 幅の画素 = 画面の高さ ÷ 941 を掛けて使う・既定 6）
+	float Hud4White();                  // xgear.CCHud4White（板の白の混ぜ・既定 0.06）
+	float Hud4Dark();                   // xgear.CCHud4Dark（板の暗い色 #0A0E16 の濃さ・既定 0.18）
+	float Hud4Glint();                  // xgear.CCHud4Glint（上の縁の照り・既定 0.55）
+	float Hud4Refl();                   // xgear.CCHud4Refl（斜めの淡い反射・既定 0.05）
+	float Hud4TextShadow();             // xgear.CCHud4TextShadow（字の後ろの淡い暗い影・既定 0）
+	int32 HudMock();                    // xgear.CCHudMock（比べの画の場面 = 見本の数と名前で描く・既定 0・チート）
+	void SetHud4Live(bool bLive);       // このフレームは HUD4 で描く（HUD がフレームの頭で置く）
+	bool Hud4Live();
 	class UFont* HudFontOfSet(int32 Set, int32 Face);   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit・ほかの組 = その組の数字）
 	float HudFaceDy(int32 Set, int32 Face);             // 字の縦の位置を書体 A にそろえる（em・字の上の端に足す・xgear.CCHudFaceDy 0 = 0）
 
