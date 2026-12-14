@@ -333,8 +333,12 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			{
 				Br.DrawAs = ESlateBrushDrawType::Image;
 				Br.Margin = FMargin(0.f);
+				const bool bUv = P.Uv != FVector4f(0.f, 0.f, 1.f, 1.f);   // 🔴 HUD4 段 C: 絵の切り抜き（描く要素が作られる時に UV が写される = 直後に戻す）
+				const FBox2f UvPrev = Br.GetUVRegion();
+				if (bUv) { Br.SetUVRegion(FBox2f(FVector2f(P.Uv.X, P.Uv.Y), FVector2f(P.Uv.Z, P.Uv.W))); }
 				if (P.Angle != 0.f) { FSlateDrawElement::MakeRotatedBox(Out, L, Pg, &Br, ESlateDrawEffect::None, P.Angle, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, P.Tint); }
 				else { FSlateDrawElement::MakeBox(Out, L, Pg, &Br, ESlateDrawEffect::None, P.Tint); }
+				if (bUv) { Br.SetUVRegion(UvPrev); }
 				continue;
 			}
 			// 9 スライス: Slate は余白をテクスチャの画素の大きさで描く = 画面の大きさに合わせるため、描く箱を「テクスチャの画素の座標」で作って k 倍する

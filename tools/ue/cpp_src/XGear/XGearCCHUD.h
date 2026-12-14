@@ -129,6 +129,7 @@ private:
 	float RespT0 = -1.f, RespEndT = -1.f, RespNumT = -99.f, RespLogT = -99.f;   // 倒れの始め・出撃の時刻（実時間）・数が替わった時刻
 	int32 RespLastN = -1, RespKTeam = -1, RespKRole = -1;
 	FString RespKName;
+	float RespStoreK = 0.f, RespStoreLT = -1.f;   // 🔴 段 C 批評役 2 回目: 待ちの間にストアが開いている濃さ（見出し・倒した敵・下段を消す）
 	float RespRemKeep = 0.f, RespTotKeep = 0.f;   // 出撃の後の 250 ms に描く控え
 	float LookRespawnTot = 0.f, LookH3LogT = -99.f;   // 復帰待ちの始めの残り秒（輪の満ち = 1 − 残り ÷ これ）・HUD3 の記録の時刻
 	// 🔴 tune7: スキルの列の Q の枠の左の端と枠どうしのすき間（前のフレームに置いた所 = 自分のパネルの右の端を決める）・自分を倒した相手（キルログの行から 1 度だけ控える = 新しく配る値は無い）

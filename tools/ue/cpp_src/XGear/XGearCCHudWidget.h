@@ -31,11 +31,12 @@ struct FXGearCCHudPlate
 	float Angle = 0.f;                        // Style 2・4: 回す角（ラジアン・時計回り）
 	bool bMirrorX = false;                    // Style 7（伸ばさない板）: 左右の鏡で描く（docs/100 §7.1 = 得点の帯）
 	FName Tex2 = NAME_None;                   // 🔴 HUD4（Ric 2026-12-14）: 2 枚目の絵（種類 9 = 縁の照り・種類 5 = 枠の差し替え）
+	FVector4f Uv = FVector4f(0.f, 0.f, 1.f, 1.f);   // 🔴 HUD4 段 C: 種類 2 の絵の切り抜き（UV の左上 x, y・右下 x, y）= 既定は全部
 	FVector4f V2 = FVector4f(0.f, 0.f, 0.f, 0.f);   // 🔴 HUD4: 種類 9 = 斜めの反射（向き x, y・位置・幅）/ 種類 5 = 枠の穴の角の落とし
 	float P0 = 0.f, P1 = 0.f, P2 = 0.f, P3 = 0.f;   // Style 4: P0 = 色の付け替えの強さ・P1 = 明るさ・P2 = 影（1 = 色 Tint の一色の形 = 明るい背景の上の縁取り）/ Style 5: P0 = 再使用の満ち・P1 = 使える・P2 = 使えた瞬間の光・P3 = 暗く（封印・麻痺）
 	bool SameLook(const FXGearCCHudPlate& O) const
 	{
-		return Style == O.Style && Tex == O.Tex && Tex2 == O.Tex2 && V2 == O.V2 && Margin == O.Margin && bMirrorX == O.bMirrorX && Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
+		return Style == O.Style && Tex == O.Tex && Tex2 == O.Tex2 && V2 == O.V2 && Uv == O.Uv && Margin == O.Margin && bMirrorX == O.bMirrorX && Tint == O.Tint && FillCol == O.FillCol && EdgeCol == O.EdgeCol && Fill == O.Fill && Ghost == O.Ghost && Sweep == O.Sweep && Rainbow == O.Rainbow
 		       && Chamfer == O.Chamfer && EdgeW == O.EdgeW && P0 == O.P0 && P1 == O.P1 && P2 == O.P2 && P3 == O.P3
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}

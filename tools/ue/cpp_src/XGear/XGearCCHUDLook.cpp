@@ -4012,7 +4012,16 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		GH4Dim = 1.f - (1.f - GH4Dim) * (1.f - 0.6f);   // 🔴 段 C: 重ねて合成（リスポーン待ちの板 0.62 の上 = 0.85）   // すりガラス（post buffer）の板は写した試合の画を読む = 幕の暗さを板の暗さに足す
 		FXGearCCHudPlate Dk; Dk.Pos = FVector2f(0.f, 0.f); Dk.Size = FVector2f(W, H); Dk.Style = 0; Dk.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, 0.60f);
 		GL->Plates.Add(Dk);
-		LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner"));   // 焼き込みの字 1040 × 120（2 倍）= 見本の y 289〜340
+		if (Me && Me->bDead && Mock == 0)   // 🔴 段 C 批評役 2 回目: 倒れて待っている間 = 帯の題（STORE）だけ（絵の上 70 / 120）+ 注記は字（移動・照準の文は待ちの間に合わない）
+		{
+			FXGearCCHudPlate Pt; Pt.Pos = FVector2f(W * 0.5f - 260.f * Kp, 281.5f * Kp); Pt.Size = FVector2f(520.f * Kp, 35.f * Kp); Pt.Style = 2; Pt.Tex = FName(TEXT("H4S_store_store_banner")); Pt.Tint = FLinearColor::White; Pt.Uv = FVector4f(0.f, 0.f, 1.f, 70.f / 120.f);
+			if (GL) { GL->Plates.Add(Pt); }
+			H4Text(Canvas, W * 0.5f, 331.f * Kp, TEXT("リスポーンまで買い物と予約ができる ・ R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 16.f * Kp, 1);
+		}
+		else
+		{
+			LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner"));   // 焼き込みの字 1040 × 120（2 倍）= 見本の y 289〜340
+		}
 	}
 	static const int32 Price[3] = { 300, 800, 1200 };
 	static const TCHAR* ItemId[3] = { TEXT("H4I_condenser"), TEXT("H4I_mega_condenser"), TEXT("H4I_respawn_hourglass") };
@@ -4257,7 +4266,8 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == Nm) { return int32(It->RoleIdx); } }
 		return -1;
 	};
-	if (bMock) { Rows.Add({ TEXT("KLIO"), TEXT("REON"), Mine, 1 - Mine, 2, 0 }); Rows.Add({ TEXT("ORRERY"), TEXT("VEX"), Mine, 1 - Mine, 3, 4 }); }
+	if (bMock) { Rows.Add({ TEXT("KLIO"), TEXT("REON"), Mine, 1 - Mine, 2, XGearCCCfg::HudMock() >= 3 ? 4 : 0 });   // 🔴 段 C: 見本の場面 3 以上 = 真ん中の台の REON（ジャマー）と合わせる
+		 Rows.Add({ TEXT("ORRERY"), TEXT("VEX"), Mine, 1 - Mine, 3, 4 }); }
 	else
 	{
 		for (int32 i = G->KillFeed.Num() - 1; i >= 0 && Rows.Num() < 5; --i)
@@ -4392,9 +4402,16 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float T = (NowR - RespT0) / Slow;
 	auto EaseOut = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return 1.f - (1.f - X) * (1.f - X); };
 	const float Kbg = EaseOut(T / 0.30f) * Out;
-	const float Kti = EaseOut((T - 0.30f) / 0.25f) * Out;
-	const float Kr0 = EaseOut((T - 0.55f) / 0.22f) * Out, Kr1 = EaseOut((T - 0.61f) / 0.22f) * Out, Kr2 = EaseOut((T - 0.67f) / 0.22f) * Out;
-	const float Ksub = EaseOut((T - 0.89f) / 0.22f) * Out;
+	// 🔴 段 C 批評役 2 回目: 待ちの間に R でストアが開いている = 見出し・倒した敵・下段を 150 ms で消す（輪と数は残す）
+	{
+		const float Dtr = RespStoreLT < 0.f ? 0.f : FMath::Clamp(NowR - RespStoreLT, 0.f, 0.1f);
+		RespStoreLT = NowR;
+		RespStoreK = FMath::FInterpConstantTo(RespStoreK, XGearCCCfg::StoreOpen() ? 1.f : 0.f, Dtr, 1.f / 0.15f);
+	}
+	const float Kfg = 1.f - RespStoreK;
+	const float Kti = EaseOut((T - 0.30f) / 0.25f) * Out * Kfg;
+	const float Kr0 = EaseOut((T - 0.55f) / 0.22f) * Out, Kr1 = EaseOut((T - 0.61f) / 0.22f) * Out * Kfg, Kr2 = EaseOut((T - 0.67f) / 0.22f) * Out * Kfg;
+	const float Ksub = EaseOut((T - 0.89f) / 0.22f) * Out * Kfg;
 	// 倒した敵 = キルログ（DrawH3Respawn と同じ探し方 = 倒された時刻にいちばん近い「倒されたのが自分」の行を、倒されてから 1.5 秒の間だけ探して控える）
 	int32 KTeam = -1, KRole = -1;
 	FString KName;
