@@ -3851,12 +3851,12 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Img(H4LogoTeamNm(R.Role, bMineBlue), Mx, My, Mr * 2.f * 0.86f, R.bDead ? 0.45f : 1.f);
 		++GH4N[2];
 		const float Bx0 = Ox + Bar[0] * S, By0 = Oy + Bar[1] * S, Bx1 = Ox + Bar[2] * S, By1 = Oy + Bar[3] * S, Sl = Bar[4] * S;
-		FTrack Tk(0.14f);   // 名前 = 字間を広げる（見本）
+		FTrack Tk(0.30f);   // 名前 = 字間を広げる（見本・批評 1 回目 = 0.14 では詰まって見えた）
 		H4Text(Canvas, Bx0 + Sl + 3.f * U, By0 - 12.f * S, R.Name, R.bDead ? FLinearColor(0.60f, 0.62f, 0.68f, 1.f) : H3Ice, 17.f * U, 0);
 		const float Fw = (Bx1 - Bx0) - Sl, Fh = By1 - By0;
 		H3Bar(Canvas, Bx0, By0, Fw, Fh, Sl, FLinearColor(0.f, 0.f, 0.02f, 0.50f));
 		if (R.bDead) { if (HasPart(TEXT("H3_destroyed_glyph"))) { const float Gs = 30.f * U; LTex(Bx1 - Gs * 0.9f, By0 - 14.f * S - Gs * 0.5f, Gs * 110.f / 104.f, Gs, TEXT("H3_destroyed_glyph"), FLinearColor(1.f, 1.f, 1.f, 0.9f)); } }
-		else { H3Bar(Canvas, Bx0, By0, Fw * R.K, Fh, Sl, R.K > 0.25f ? FLinearColor(Lift(CM, 0.10f).R, Lift(CM, 0.10f).G, Lift(CM, 0.10f).B, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f)); }
+		else { H3Bar(Canvas, Bx0, By0, Fw * R.K, Fh, Sl, R.K > 0.25f ? FLinearColor(CM.R, CM.G, CM.B, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f)); }
 	};
 	if (Rows.Num() == 4)
 	{
@@ -3928,13 +3928,13 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		float X = X0 + 40.f * U;
 		Chip(X, K.KR, K.KT, 1.f);
 		X += 18.f * U;
-		{ FTrack Tk(0.08f); X += H4Text(Canvas, X, Cy, K.Killer.IsEmpty() ? FString(TEXT("—")) : K.Killer, H3Ice, 15.f * U, 0); }
+		{ FTrack Tk(0.14f); X += H4Text(Canvas, X, Cy, K.Killer.IsEmpty() ? FString(TEXT("—")) : K.Killer, H3Ice, 15.f * U, 0); }
 		X = FMath::Max(X + 22.f * U, X0 + 145.f * U);
 		if (HasPart(TEXT("H3_destroyed_glyph"))) { const float Gs = 30.f * U; LTex(X - Gs * 0.53f, Cy - Gs * 0.5f, Gs * 110.f / 104.f, Gs, TEXT("H3_destroyed_glyph")); }
 		X += 38.f * U;
 		Chip(X, K.VR, K.VT, 0.92f);
 		X += 18.f * U;
-		{ FTrack Tk(0.08f); H4Text(Canvas, X, Cy, K.Victim, FLinearColor(H3Ice.R, H3Ice.G, H3Ice.B, 0.92f), 15.f * U, 0); }
+		{ FTrack Tk(0.14f); H4Text(Canvas, X, Cy, K.Victim, FLinearColor(H3Ice.R, H3Ice.G, H3Ice.B, 0.92f), 15.f * U, 0); }
 	}
 	return Rows.Num();
 }
@@ -3982,7 +3982,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Kg > Kf) { H3Bar(Canvas, Bx0, By0, Fw * Kg, Fh, Sl, FLinearColor(1.f, 1.f, 1.f, 0.30f)); }
 		H3Bar(Canvas, Bx0, By0, Fw * Kf, Fh, Sl, Fc);
 		const float Yt = By0 - 17.f * S;
-		{ FTrack Tk(0.16f); H4Text(Canvas, Bx0 + Sl + 8.f * U, Yt, Label, Lab, 17.f * U, 0); }   // 見出し = 字間を広げる（見本）
+		{ FTrack Tk(0.30f); H4Text(Canvas, Bx0 + Sl + 8.f * U, Yt, Label, Lab, 17.f * U, 0); }   // 見出し = 字間を広げる（見本）
 		const float W2 = S2.IsEmpty() ? 0.f : H3TextW(Canvas, S2, 16.f * U);
 		if (!S2.IsEmpty()) { H4Text(Canvas, Bx1 - 4.f * U, Yt + 1.f * U, S2, FLinearColor(Lab.R, Lab.G, Lab.B, 0.95f), 16.f * U, 2); }
 		FBigNum Bn;
@@ -3990,7 +3990,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	};
 	const FLinearColor HpC = K > 0.5f ? FLinearColor(0.42f, 0.92f, 0.70f, 0.96f) : (K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f));
 	Bar(H4_PP_Bars[0], K, LookHpGhost, HpC, TEXT("HP"), FString::Printf(TEXT("%d"), bMock ? 1549 : (bDead ? 0 : FMath::CeilToInt(Me->HP))), FString::Printf(TEXT(" / %d"), bMock ? 1600 : FMath::RoundToInt(Me->MaxHP)));
-	Bar(H4_PP_Bars[1], Ks, 0.f, FLinearColor(Lift(CM, 0.10f).R, Lift(CM, 0.10f).G, Lift(CM, 0.10f).B, 0.96f), TEXT("SHIELD"), FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Ks * 100.f)), FString());
+	Bar(H4_PP_Bars[1], Ks, 0.f, FLinearColor(CM.R, CM.G, CM.B, 0.96f), TEXT("SHIELD"), FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Ks * 100.f)), FString());
 	if (!bDead && K < 0.25f)
 	{
 		// 体力の少ない知らせ = 画面の上下の縁の光（HUD3 と同じ）
