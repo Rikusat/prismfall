@@ -5433,9 +5433,22 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 		StoreRigLive = XGearCCCfg::Hud4Live() ? StoreRigLive + Dt : 0.f;
 		if (GXGearCCStoreRig == 2)   // 🔴 HUD4 段 C: リスポーン待ちの間に 1 巡
 		{
-			if (PrevLive < 3.f && StoreRigLive >= 3.f) { VfxDo(TEXT("killme")); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 自機を倒した（リグの killme）・倒れ中 %s"), P->bDead ? TEXT("はい") : TEXT("いいえ")); }
-			if (StoreRigLive < 4.5f) { return; }
-			if (!P->bDead) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 倒れていない = 待ちの間の試しにならない（終わる）")); GXGearCCStoreRig = 0; StoreRigLive = 0.f; return; }
+			(void)PrevLive;
+			if (StoreRigLive < 3.f) { return; }
+			if (!P->bDead)
+			{
+				if (StoreRigDeadAt >= 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 始める前に復帰した = 待ちが短い（xgear.CCRespawnSec 30 と使う・終わる）")); GXGearCCStoreRig = 0; StoreRigLive = 0.f; StoreRigDeadAt = -1.f; StoreRigKillN = 0; return; }
+				if (StoreRigLive > 15.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 15 秒 killme を試しても倒れない（%d 回・終わる）"), StoreRigKillN); GXGearCCStoreRig = 0; StoreRigLive = 0.f; StoreRigKillN = 0; return; }
+				++StoreRigKillN;
+				VfxDo(TEXT("killme"));   // 規則は試合が始まるまで（InPlay でない間）当たりを入れない = 倒れるまで毎フレーム試す
+				if (!P->bDead) { return; }
+			}
+			if (StoreRigDeadAt < 0.f)
+			{
+				StoreRigDeadAt = StoreRigLive;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 自機を倒した（リグの killme・%d 回目で倒れた）・倒れ中 はい ｜ HUD4 が出てから %.1f 秒"), StoreRigKillN, StoreRigLive);
+			}
+			if (StoreRigLive < StoreRigDeadAt + 1.5f) { return; }
 		}
 		else if (StoreRigLive < 3.f) { return; }
 		StoreRigT = 0.f; StoreRigStep = 0; StoreRigFire = 0; StoreRigAlt = 0; StoreRigOpenFrames = 0; StoreRigHeldUntil = -1.f;
@@ -5498,7 +5511,7 @@ void AXGearCCGameMode::TickStoreRig(float Dt)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 終わり ｜ 開いていたフレーム %d・その間の射撃の入力 %d フレーム・右クリックの技の入力 %d フレーム"), StoreRigOpenFrames, StoreRigFire, StoreRigAlt);
 			GXGearCCStoreRig = 0;
-			StoreRigT = -1.f; StoreRigLive = 0.f;
+			StoreRigT = -1.f; StoreRigLive = 0.f; StoreRigDeadAt = -1.f; StoreRigKillN = 0;
 		}
 	}
 }

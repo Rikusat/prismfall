@@ -93,6 +93,8 @@ private:
 	void TickPracticeKeys(float Dt);
 	void TickStoreRig(float Dt);   // 🔴 HUD4 段 B: ストアのガワを実キーの経路で通す（xgear.CCStoreRig 1）
 	float StoreRigT = -1.f, StoreRigLive = 0.f, StoreRigHeldUntil = -1.f;
+	float StoreRigDeadAt = -1.f;   // 🔴 HUD4 段 C: xgear.CCStoreRig 2 = 自機が倒れた時刻（HUD4 が出てからの秒）
+	int32 StoreRigKillN = 0;       // killme を試した回数
 	int32 StoreRigStep = 0, StoreRigFire = 0, StoreRigAlt = 0, StoreRigOpenFrames = 0;
 	FKey StoreRigHeld;
 	// 🔴 段 6: CORE CONQUEST の導線（docs/89 §5・§8）= キーを読む・ロールを当てる（味方の bot が譲る）・試合を始める・リザルト
