@@ -39,3 +39,15 @@
 - 確認部屋: 練習の口（1〜6・R・G）と重なる → 推し = 確認部屋でもストアのキーを優先（口 `xgear.CCStoreKeysPractice 0` で練習の口へ戻す）= GameMode の TickPracticeKeys で 1・2・3・R・G を飛ばす。
 - 状態の口（確認部屋で全部の見え）= `xgear.CCStoreBal`・`CCStoreRate`・`CCStoreBought`（ビット）・`CCStoreRsv`（数字の並び）・`CCStoreFund`（−1 / 0〜5）・`CCStoreSel`・`CCStoreOpen`・見本の場面 = `xgear.CCHudMock 2`（R の画面の見本 = 950 HSH・1 番 RESERVED #1・2 番を選んで左長押し 60 %・説明の欄 = メガコンデンサ）。
 - 置き場（1672 × 941 の見本）: 説明の欄 = 右・品の枠の下（x 1245〜1645・y 262〜542 = 1 倍の画素 = 2 倍の絵の 0.5 × 画面の高さ ÷ 941）/ STORE の帯 = 真ん中の上（y 285〜345）/ 予約の口 = 左下・体力の枠の上（x 55〜290・y 630〜700・RESERVE の見出し）。
+
+## 段 C の設計（差し込みの下書き = patches/h4_c1_respawn.py + .cpp.txt・段 B のゲートの後に当てる）
+- 上の層へ「ぼかし（Slate の後処理 = 先に描いた試合の画と残さない HUD を読む・σ = xgear.CCResp4Blur 11 × 高さ ÷ 1080）→ 暗い板（H4R_respawn_dark_plate・× xgear.CCResp4Plate）→ 字と輪（layout.json の座標）」を DrawLookTop の頭で描く（DrawH4Respawn）→ 残す HUD（DrawH4Top・Allies・Feed・Store）は GH4RespTop の間は上の層へ（すりガラスは板の暗さ GH4RespDim を足す）。残さない HUD（自分のパネル・技・地図・照準）は主の一覧 = ぼかしの下（見本どおりぼけて見える）。
+- 動き = layout.json の motion（300 ms → 250 ms → 60 ms ずつ 220 ms → 下段・数が替わる 1.10 → 1.0 / 160 ms・下段 sine 1.6 秒 100 ↔ 35 %・出撃 250 ms ease-in）。口 = xgear.CCResp4・CCResp4BlinkSec・CCResp4BlinkMin・CCResp4Plate・CCResp4Blur・CCResp4MockRun。見本の場面 = `xgear.CCHudMock 3`（REON のジャマー・残り 7 / 10 秒・ストアは見本の場面 1）。
+- 色抜き 40 %（README の「任意」）= 入れていない。数字の光（白 30 %・12 px）= 入れていない（Slate の字にぼかしの光が無い）→ 差の表に書く。
+
+## 段 D の設計（下調べ）
+- 入口: 試合の用意 → **作戦会議**（今のロール選択の段 EStage::RoleSelect を置き換える）→ 出撃。🔴 導線のゲート（xgear_flow_check.py）と入口のゲート（xgear_entry_check.py）は段の名前「ロール選択」を読む = 新しい流れに合わせて直し、理由を書く。導線の台本（xgear.CCFlowRig 2 / 3 / 4）は数字キーでロールを選んでいる = 札のクリック + Space（準備完了）へ。
+- 会議 60 秒・人が全員 準備完了（Space）で残り 5 秒・bot はいつも準備完了。ロールは被らない（人が優先・bot が譲る・人どうしは先）・時間切れ = 空き（bot 4 と役 5 = 1 つ空く）。
+- キー: 1〜8 = ステッカーを選ぶ → 左クリックで置く（置いたら選びを外す）/ 左の長押し = 軌道（離すと先に矢印・始まりから 105 px にロールの印）/ 右クリック = 指した自分の物を 1 つ消す / Z = 1 つ戻す / C = 自分の物を全部 / Space = 準備完了（もう一度で取り消し）/ 札のクリック = ロール / Esc = 試合の用意へ戻る。
+- 盤面の画 = 盤面の定義の框「top」（data/cc_halo_b.txt = 高さ 900 m・真下・平行投影 860 m）を框のリグで正方形に撮る → UI の部品へ（自チームの出撃を下 = チーム B は 180° 回して描く）。盤面の名前（text/ の map_*）= 出撃・門・コア・中州の座標を画へ写した所。
+- 網: 線（間引き = 6 px 以上動いた時・1 秒 20 回まで・1 人 12 本 × 200 点）・ステッカー（1 人 8 個）・ポインター（押していなくても見える）= 自チームの人だけへ（bot は描かない）。帯域を測って決める（rules.online の案から）。網の変更 = 道具 → 監査役 → ゲート（docs/86 §10）。
