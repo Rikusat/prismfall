@@ -21,12 +21,28 @@ static int32 GXGearCCHudBlur = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudBlur(TEXT("xgear.CCHudBlur"), GXGearCCHudBlur,
 	TEXT("CC β P2: 見え 4 のガラスの板の後ろをぼかす（1 = 既定 / 0 = ぼかさない半透明の板だけ = 軽い版）"));
 static float GXGearCCHudBlurStr = 6.f;
+static int32 GXGearCCHudBrushFix = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudBrushFix(TEXT("xgear.CCHudBrushFix"), GXGearCCHudBrushFix,
+	TEXT("CC HUD4b 段 F4（Ric 2026-12-15）: 使い回しの材のブラシの絵の大きさが変わったら資源の握りを捨てる（1 = 既定 / 0 = 前 = 最初の部品の大きさの握りを持ち続ける = 3 つに割る板の端の幅が狂い、すりガラスが板の外へ四角く出た）"));
 static FAutoConsoleVariableRef CVarXGearCCHudBlurStr(TEXT("xgear.CCHudBlurStr"), GXGearCCHudBlurStr,
 	TEXT("CC β P2: ガラスの板のぼかしの強さ（SBackgroundBlur の Strength・既定 6）"));
 
 namespace
 {
 	int32 GFontSet = 0;   // β P2: 書体の組（0 = 前の書体）= HUD がフレームの頭で置く
+	// 🔴 HUD4b 段 F4（Ric 2026-12-15）: 使い回しの材のブラシの大きさを置く。FSlateBrush は最初の描きで握った資源（材 × 絵の大きさ）を持ち続ける
+	//   （UE 5.7 SlateBrush.cpp UpdateRenderingResource = 握りが有効なら取り直さない）= 大きさが変わったら握りを捨てて取り直させる（種類 3 のテクスチャの板と同じ考え）
+	int32 GBrushReset = 0;   // 記録: 握りを捨てた回数（10 秒ごとに HUD が読んで 0）
+	void SizeBrush(FSlateBrush& Br, const FVector2D& Sz)
+	{
+		if (Br.ImageSize.Equals(Sz)) { return; }
+		Br.ImageSize = Sz;
+		if (GXGearCCHudBrushFix == 0) { return; }
+		UObject* R = Br.GetResourceObject();
+		Br.SetResourceObject(nullptr);
+		Br.SetResourceObject(R);
+		++GBrushReset;
+	}
 	bool IsDigit(TCHAR C) { return C >= TEXT('0') && C <= TEXT('9'); }
 	// Px（em の画素）→ Slate の字の大きさ（pt・96 dpi）
 	// p228: Face 1 = 名札の細い書体（XGearCCCfg::HudFontLight・無ければ Regular へ落ちる）/ β P2: Face 2 = 数字（書体の組の数字の字）
@@ -62,6 +78,7 @@ namespace
 void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 8); }   // 🔴 2026-11-25: 組 7 = Ric の割り当て（Kanit + IBM Plex）   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
 bool UXGearCCHudWidget::BlurOn() { return GXGearCCHudBlur != 0 && GXGearCCHudBlurStr > 0.f; }
 int32 UXGearCCHudWidget::FontSet() { return GFontSet; }
+int32 UXGearCCHudWidget::TakeBrushResets() { const int32 N = GBrushReset; GBrushReset = 0; return N; }   // 🔴 HUD4b 段 F4: 握りを捨てた回数（読むと 0）
 
 UTexture2D* UXGearCCHudWidget::PartTex(FName Name)
 {
@@ -239,7 +256,7 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			if (bPost) { ++LastH4Post; }
 			FSlateBrush& Br = bPost ? G4PBrushes[k] : G4Brushes[k];
 			const float Tw = float(FMath::Max(1, Tm->GetSizeX())), Th = float(FMath::Max(1, Tm->GetSizeY()));
-			Br.ImageSize = FVector2D(Tw, Th);
+			SizeBrush(Br, FVector2D(Tw, Th));   // 🔴 HUD4b 段 F4: 枠が別の部品へ移ったら握りを取り直す
 			Br.Mirroring = P.bMirrorX ? ESlateBrushMirrorType::Horizontal : ESlateBrushMirrorType::NoMirror;
 			if (P.Axis == 0)
 			{
@@ -297,7 +314,7 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			++LastGlass;
 			FSlateBrush& Br = GlassBrushes[k];
 			const float Tw = float(FMath::Max(1, T->GetSizeX())), Th = float(FMath::Max(1, T->GetSizeY()));
-			Br.ImageSize = FVector2D(Tw, Th);
+			SizeBrush(Br, FVector2D(Tw, Th));   // 🔴 HUD4b 段 F4: 同じ（ガラスの板の部品も 3 つに割る）
 			if (P.Axis == 0)
 			{
 				const float K = P.Size.Y / Th;

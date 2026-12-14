@@ -104,6 +104,58 @@ def chamfer(a, box, thr=0.5):
     return round(best, 1)
 
 
+def mask_bands(a, K=3, margin=1, thr=0.5):
+    """🔴 HUD4b 段 F4: 板の形の内に収まる横の帯（最大 K 本・[x0, y0, x1, y1] の画素）= 口 1 の板ごとのぼかしを形の外へ出さない。
+    行ごとの最長の連なり [lo, hi) の共通（max lo・min hi）を、行を K 個までの塊に分けて面積が最大になるように選ぶ（飛ばす行も可）"""
+    S = a[..., 3] > thr
+    N = S.shape[0]
+    lo = np.zeros(N, int)
+    hi = np.zeros(N, int)
+    for y in range(N):
+        row = S[y]
+        if not row.any():
+            continue
+        d = np.diff(np.concatenate([[0], row.astype(int), [0]]))
+        st, en = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        j = int(np.argmax(en - st))
+        lo[y], hi[y] = st[j], en[j]
+    best = np.full((K + 1, N + 1), -1.0)
+    best[0, :] = 0.0
+    arg = {}
+    for k in range(1, K + 1):
+        for j in range(N + 1):
+            b, bi = (best[k, j - 1], ('skip',)) if j > 0 else (-1.0, None)
+            if best[k - 1, j] > b:
+                b, bi = best[k - 1, j], ('fewer',)
+            mx, mn = -10 ** 9, 10 ** 9
+            for i in range(j - 1, -1, -1):
+                mx, mn = max(mx, lo[i]), min(mn, hi[i])
+                w = mn - mx
+                if w <= 0:
+                    break
+                v = best[k - 1, i] + (j - i) * w
+                if v > b:
+                    b, bi = v, ('seg', i, mx, mn)
+            best[k, j] = b
+            arg[(k, j)] = bi
+    out, k, j = [], K, N
+    while k > 0 and j > 0:
+        t = arg.get((k, j))
+        if t is None:
+            break
+        if t[0] == 'skip':
+            j -= 1
+        elif t[0] == 'fewer':
+            k -= 1
+        else:
+            i, x0, x1 = t[1], int(t[2]), int(t[3])
+            if (j - i) > 2 * margin and (x1 - x0) > 2 * margin:
+                out.append([x0 + margin, int(i) + margin, x1 - margin, int(j) - margin])
+            j = i
+            k -= 1
+    return out[::-1]
+
+
 def rr_sock(a, thr=0.5):
     """復帰の輪の上のひし形の台（角だけのひし形 = 線がつながらない）: 真ん中の列の上の頂点 → その下 60 画素の内で左右の線がいちばん離れる行 = 中心の高さ"""
     al = a[..., 3]
@@ -203,6 +255,9 @@ def hud4(olds, force, M):
         outp = os.path.join(M.OUT, name + ".png")
         o = olds.get(uid)
         if o and not force and o.get("src_sha") == hs and o.get("hver") == HUD4_VER and os.path.exists(outp) and M.sha(outp)[:16] == o["files"][0]["sha"]:
+            if uid.endswith("_mask") and "mband" not in o:   # 🔴 HUD4b 段 F4: 前の行 = 書いた絵（同じ）から帯を測って足す（絵は書き直さない）
+                o = dict(o)
+                o["mband"] = mask_bands(M.to_f(Image.open(outp)))
             rows.append(o)
             n_keep += 1
             continue
@@ -225,6 +280,7 @@ def hud4(olds, force, M):
                 mb = mask_box(a)
                 meta["mbox"] = mb
                 meta["mch"] = chamfer(a, mb)
+                meta["mband"] = mask_bands(a)   # 🔴 HUD4b 段 F4
             if not is_red and not is_mask and not is_glint:
                 if core in ("ally_list4", "ally_row"):
                     meta["sock"] = diamonds(a, white=False, x_max=0.40)
@@ -261,6 +317,7 @@ def hud4(olds, force, M):
                 mb = mask_box(a)
                 meta["mbox"] = mb
                 meta["mch"] = chamfer(a, mb)
+                meta["mband"] = mask_bands(a)   # 🔴 HUD4b 段 F4
             meta["box"] = M._alpha_box(a)
             img = a
         elif how == "feed":
@@ -275,6 +332,7 @@ def hud4(olds, force, M):
                 mb = mask_box(a)
                 meta["mbox"] = mb
                 meta["mch"] = chamfer(a, mb)
+                meta["mband"] = mask_bands(a)   # 🔴 HUD4b 段 F4
             meta["box"] = M._alpha_box(a)
             img = a
         elif how == "sq256":
@@ -319,6 +377,13 @@ def gen_lines(parts):
     MC = [h4.get("H4_" + n + "_mask", {}).get("mch", 0.0) for n in names]
     L.append("\tinline constexpr float H4MB[%d][4] = { %s };" % (max(1, len(names)), ", ".join("{ %d.f, %d.f, %d.f, %d.f }" % tuple(b) for b in MB) or "{ 0.f, 0.f, 0.f, 0.f }"))
     L.append("\tinline constexpr float H4MC[%d] = { %s };" % (max(1, len(names)), ", ".join("%.1ff" % v for v in MC) or "0.f"))
+    # 🔴 HUD4b 段 F4: 板の形の内の横の帯 3 本（口 1 の板ごとのぼかし = 形の外へ出さない）。無い帯 = 0
+    BD = []
+    for n in names:
+        bl = (h4.get("H4_" + n + "_mask", {}).get("mband") or [])[:3]
+        bl = bl + [[0, 0, 0, 0]] * (3 - len(bl))
+        BD.append("{ " + ", ".join("{ %d.f, %d.f, %d.f, %d.f }" % tuple(b) for b in bl) + " }")
+    L.append("\tinline constexpr float H4MBand[%d][3][4] = { %s };" % (max(1, len(names)), ", ".join(BD) or "{ { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f, 0.f } }"))
     HM = [1 if ("H4_" + n + "_mask") in h4 else 0 for n in names]
     HG = [1 if ("H4_" + n + "_glint") in h4 else 0 for n in names]
     HR = [1 if ("H4_" + n + "_red") in h4 else 0 for n in names]

@@ -483,8 +483,18 @@ static FAutoConsoleVariableRef CVarXGearCCHud4TextShadow(TEXT("xgear.CCHud4TextS
 static int32 GXGearCCHudMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudMock(TEXT("xgear.CCHudMock"), GXGearCCHudMock, TEXT("CC 比べの画（見本と同じ場面）: 1 = HUD の数と名前を見本の物で描く（得点 24 : 22・1:24・62 % / 38 %・味方 4 人・撃破 2 行・HP 1549 / 1600・SHIELD 70 %・残高 650 HSH・2 番を選ぶ）。描くだけ = 試合は変えない・既定 0"), ECVF_Cheat);
 static bool GXGearCCHud4Live = false;
-static int32 GXGearCCHud4TeamTone = 0;
-static FAutoConsoleVariableRef CVarXGearCCHud4TeamTone(TEXT("xgear.CCHud4TeamTone"), GXGearCCHud4TeamTone, TEXT("CC HUD4: チームの色の調子。0 = 既定 = チームの色の候補（世界と同じ）/ 1 = HUD4 の部品の青（78, 184, 232）と赤（232, 85, 114）= 棒・得点・制圧の中身・ストアの輪（Ric が決める）"));
+static int32 GXGearCCHud4TeamTone = 1;   // 🔴 HUD4b（Ric 2026-12-15 の決め 1）: 既定 = 部品の青と赤
+static FAutoConsoleVariableRef CVarXGearCCHud4TeamTone(TEXT("xgear.CCHud4TeamTone"), GXGearCCHud4TeamTone, TEXT("CC HUD4: チームの色の調子。1 = 既定（Ric 2026-12-15）= HUD4 の部品の青（78, 184, 232）と赤（232, 85, 114）= 棒・得点・制圧の中身・ストアの輪 / 0 = 前 = チームの色の候補（世界と同じ）"));
+static float GXGearCCHud4SkillK = 1.30f;
+static FAutoConsoleVariableRef CVarXGearCCHud4SkillK(TEXT("xgear.CCHud4SkillK"), GXGearCCHud4SkillK, TEXT("CC HUD4b 段 F1（Ric 2026-12-15）: スキルの絵・キーの札・間隔の倍率（既定 1.30 = 絵の一辺 約 88 px〔1080p〕= 右クリックのゲージの円くらい / 1 = 前）"));
+static float GXGearCCHud4StoreK = 0.75f;
+static FAutoConsoleVariableRef CVarXGearCCHud4StoreK(TEXT("xgear.CCHud4StoreK"), GXGearCCHud4StoreK, TEXT("CC HUD4b 段 F2（Ric 2026-12-15）: 右上のハッシュの板とアイテムの欄の倍率（字・R の画面の説明の欄も一緒・既定 0.75 / 1 = 前）"));
+static int32 GXGearCCHud4MarkV = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud4MarkV(TEXT("xgear.CCHud4MarkV"), GXGearCCHud4MarkV, TEXT("CC HUD4b 段 F3（Ric 2026-12-15）: 得点板の下のコアと拠点の印。1 = 既定 = 細い線と淡い光のひし形（見本）/ 0 = 前の絵（T_CC_H4_coremark_*）"));
+static float GXGearCCHud4MarkPx = 34.f;
+static FAutoConsoleVariableRef CVarXGearCCHud4MarkPx(TEXT("xgear.CCHud4MarkPx"), GXGearCCHud4MarkPx, TEXT("CC HUD4b 段 F3: 印の一辺（ひし形の先から先・1080p の画素・既定 34 = 見本）"));
+static int32 GXGearCCHud4BlurBand = 1;
+static FAutoConsoleVariableRef CVarXGearCCHud4BlurBand(TEXT("xgear.CCHud4BlurBand"), GXGearCCHud4BlurBand, TEXT("CC HUD4b 段 F4（Ric 2026-12-15）: 板ごとの Slate のぼかし（xgear.CCHud4Blur 1・ストアの予約中の品）の形。1 = 既定 = 板の形の内の横の帯 3 本（形の外へ出さない）/ 0 = 前 = 形の外接の箱を角の分だけ内へ寄せた 1 つの箱（得点の紋で 21 % が形の外）"));
 // 🔴 HUD4 段 B（Ric 2026-12-14・docs/100 §9.6・§9.7）: ストアのガワの口（確認部屋で全部の見えを見る = 状態を切り替える口・どれも描くだけ）
 static uint64 GXGearCCStoreOpenFrame = 0;
 static uint64 GXGearCCStoreEscFrame = 0;
@@ -563,6 +573,11 @@ int32 HudMock() {
 }
 void SetHud4Live(bool bLive) { GXGearCCHud4Live = bLive; }
 int32 Hud4TeamTone() { return GXGearCCHud4TeamTone; }
+float Hud4SkillK() { return FMath::Clamp(GXGearCCHud4SkillK, 0.5f, 2.f); }
+float Hud4StoreK() { return FMath::Clamp(GXGearCCHud4StoreK, 0.4f, 1.5f); }
+int32 Hud4MarkV() { return GXGearCCHud4MarkV; }
+float Hud4MarkPx() { return FMath::Clamp(GXGearCCHud4MarkPx, 12.f, 120.f); }
+int32 Hud4BlurBand() { return GXGearCCHud4BlurBand; }
 FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam)
 {
 	if (GXGearCCHud4TeamTone != 1) { return TeamColor(Team, LocalTeam); }

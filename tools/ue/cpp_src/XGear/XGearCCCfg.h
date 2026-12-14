@@ -86,6 +86,11 @@ namespace XGearCCCfg
 	void SetHud4Live(bool bLive);       // このフレームは HUD4 で描く（HUD がフレームの頭で置く）
 	// 🔴 HUD4（批評役 3 回目）: HUD4 のチームの色 = xgear.CCHud4TeamTone 0（既定）= TeamColor と同じ / 1 = 部品の青（78, 184, 232）と赤（232, 85, 114）
 	int32 Hud4TeamTone();
+	float Hud4SkillK();                 // 🔴 HUD4b 段 F1: xgear.CCHud4SkillK（スキルの絵・キーの札・間隔の倍率・既定 1.30）
+	float Hud4StoreK();                 // 🔴 HUD4b 段 F2: xgear.CCHud4StoreK（右上のストアの倍率・既定 0.75）
+	int32 Hud4MarkV();                  // 🔴 HUD4b 段 F3: xgear.CCHud4MarkV（1 = 細い線の印・0 = 前の絵）
+	float Hud4MarkPx();                 // 🔴 HUD4b 段 F3: xgear.CCHud4MarkPx（印の一辺・1080p の画素・既定 34）
+	int32 Hud4BlurBand();               // 🔴 HUD4b 段 F4: xgear.CCHud4BlurBand（1 = 板ごとのぼかしを形の内の帯 3 本で）
 	FLinearColor Hud4TeamColor(int32 Team, int32 LocalTeam);
 	// 🔴 HUD4 段 B（docs/100 §9.6・§9.7）: ストアのガワ（手元だけ・購入の仕組みは無い）
 	bool StoreOpen();                   // R のストアの画面が開いている（HUD が毎フレーム置く・2 フレーム置かれなければ切れる）= 照準と射撃を止める・カーソルを出す

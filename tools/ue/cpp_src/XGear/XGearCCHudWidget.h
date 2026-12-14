@@ -41,7 +41,7 @@ struct FXGearCCHudPlate
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
-struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; float Track = 0.f; bool bName = false; };   // 🔴 HUD4 段 D: bName = 名札（p228 = 字の下限の外）   // 🔴 HUD4: Track = 字間（em の比・Slate の LetterSpacing）   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit）   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
+struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; float Track = 0.f; bool bName = false; bool bSmall = false;   /* 🔴 HUD4b 段 F2: 字の下限（docs/92 §3）より小さい字 = ストアの 0.75 倍（Ric 2026-12-15）。[CC-LOOK] は別に数える */ };   // 🔴 HUD4 段 D: bName = 名札（p228 = 字の下限の外）   // 🔴 HUD4: Track = 字間（em の比・Slate の LetterSpacing）   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit）   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; bool bUnder = false; };   // bUnder = 影つきの線の影（線の層の 1 つ下に描く）
 struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList
@@ -70,6 +70,7 @@ public:
 	// β P2（§5u-2）: 書体の組（0 = 前の書体 / 1〜3 = 候補）= HUD がフレームの頭で置く（見え 4 のときだけ 1〜3）
 	static void SetFontSet(int32 Set);
 	static int32 FontSet();
+	static int32 TakeBrushResets();   // 🔴 HUD4b 段 F4: 使い回しのブラシの握りを捨てた回数（読むと 0）
 	static bool BlurOn();   // §5u-1: ガラスの板の後ろをぼかすか（xgear.CCHudBlur）
 	// β P2（§5u-1）: ガラスの板の数・ぼかした数（前のフレーム）
 	int32 NumGlass() const { return LastGlass; }
