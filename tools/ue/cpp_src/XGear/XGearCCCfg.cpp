@@ -489,6 +489,8 @@ static float GXGearCCHud4SkillK = 1.30f;
 static FAutoConsoleVariableRef CVarXGearCCHud4SkillK(TEXT("xgear.CCHud4SkillK"), GXGearCCHud4SkillK, TEXT("CC HUD4b 段 F1（Ric 2026-12-15）: スキルの絵・キーの札・間隔の倍率（既定 1.30 = 絵の一辺 約 88 px〔1080p〕= 右クリックのゲージの円くらい / 1 = 前）"));
 static float GXGearCCHud4StoreK = 0.75f;
 static FAutoConsoleVariableRef CVarXGearCCHud4StoreK(TEXT("xgear.CCHud4StoreK"), GXGearCCHud4StoreK, TEXT("CC HUD4b 段 F2（Ric 2026-12-15）: 右上のハッシュの板とアイテムの欄の倍率（字・R の画面の説明の欄も一緒・既定 0.75 / 1 = 前）"));
+static float GXGearCCHud4StoreInfoK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCHud4StoreInfoK(TEXT("xgear.CCHud4StoreInfoK"), GXGearCCHud4StoreInfoK, TEXT("CC HUD4b 段 F2: R の画面の説明の欄の倍率（既定 1 = 前の大きさ = 焼き込みの字が読める・置き場は縮めた枠の下へ寄せる / 0.75 = 枠と同じ倍率）"));
 static int32 GXGearCCHud4MarkV = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud4MarkV(TEXT("xgear.CCHud4MarkV"), GXGearCCHud4MarkV, TEXT("CC HUD4b 段 F3（Ric 2026-12-15）: 得点板の下のコアと拠点の印。1 = 既定 = 細い線と淡い光のひし形（見本）/ 0 = 前の絵（T_CC_H4_coremark_*）"));
 static float GXGearCCHud4MarkPx = 34.f;
@@ -575,6 +577,7 @@ void SetHud4Live(bool bLive) { GXGearCCHud4Live = bLive; }
 int32 Hud4TeamTone() { return GXGearCCHud4TeamTone; }
 float Hud4SkillK() { return FMath::Clamp(GXGearCCHud4SkillK, 0.5f, 2.f); }
 float Hud4StoreK() { return FMath::Clamp(GXGearCCHud4StoreK, 0.4f, 1.5f); }
+float Hud4StoreInfoK() { return FMath::Clamp(GXGearCCHud4StoreInfoK, 0.4f, 1.5f); }
 int32 Hud4MarkV() { return GXGearCCHud4MarkV; }
 float Hud4MarkPx() { return FMath::Clamp(GXGearCCHud4MarkPx, 12.f, 120.f); }
 int32 Hud4BlurBand() { return GXGearCCHud4BlurBand; }

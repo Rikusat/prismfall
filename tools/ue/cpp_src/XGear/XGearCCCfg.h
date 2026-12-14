@@ -88,6 +88,7 @@ namespace XGearCCCfg
 	int32 Hud4TeamTone();
 	float Hud4SkillK();                 // 🔴 HUD4b 段 F1: xgear.CCHud4SkillK（スキルの絵・キーの札・間隔の倍率・既定 1.30）
 	float Hud4StoreK();                 // 🔴 HUD4b 段 F2: xgear.CCHud4StoreK（右上のストアの倍率・既定 0.75）
+	float Hud4StoreInfoK();             // 🔴 HUD4b 段 F2: xgear.CCHud4StoreInfoK（R の画面の説明の欄の倍率・既定 1）
 	int32 Hud4MarkV();                  // 🔴 HUD4b 段 F3: xgear.CCHud4MarkV（1 = 細い線の印・0 = 前の絵）
 	float Hud4MarkPx();                 // 🔴 HUD4b 段 F3: xgear.CCHud4MarkPx（印の一辺・1080p の画素・既定 34）
 	int32 Hud4BlurBand();               // 🔴 HUD4b 段 F4: xgear.CCHud4BlurBand（1 = 板ごとのぼかしを形の内の帯 3 本で）

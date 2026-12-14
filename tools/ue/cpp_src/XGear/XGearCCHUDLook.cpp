@@ -3846,11 +3846,11 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					LLine(nullptr, Xc, Yc + Rd, Xc - Rd, Yc, Dc, Th); LLine(nullptr, Xc - Rd, Yc, Xc, Yc - Rd, Dc, Th);
 				};
 				Fill(R, FLinearColor(0.039f, 0.055f, 0.086f, 0.28f));   // 中の暗い塗り = 薄く
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.10f), 7.f * Kh);     // 淡い光（外の太い薄い線 2 重）
-				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.24f), 3.6f * Kh);
-				const FLinearColor Ll = Lift(Lc, 0.30f);
-				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 0.96f), 1.6f * Kh);     // 細い線
-				Fill(R * 0.34f, FLinearColor(Ll.R, Ll.G, Ll.B, 0.92f));      // 中心の小さな塗り
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.14f), 7.5f * Kh);    // 淡い光（外の太い薄い線 2 重）= 見本の光に寄せた（直し 2）
+				Dia(R, FLinearColor(Lc.R, Lc.G, Lc.B, 0.32f), 3.8f * Kh);
+				const FLinearColor Ll = Lift(Lc, 0.12f), Lw2 = Lift(Lc, 0.55f);   // 直し 2: 線 = 白へ 12 %（前 30 % = 淡い）・中心 = 白へ 55 %（見本の明るい中心）
+				Dia(R, FLinearColor(Ll.R, Ll.G, Ll.B, 1.f), 1.8f * Kh);      // 細い線
+				Fill(R * 0.40f, FLinearColor(Lw2.R, Lw2.G, Lw2.B, 0.95f));    // 中心の小さな塗り
 				Rr = R * 1.25f;
 			}
 			else
@@ -4173,11 +4173,12 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 説明の欄（R の画面の間 = 選んだ品・字は焼き込み）= 枠 store_info_panel（すりガラスの部品・2 倍の絵の 0.5）= 見本の板の形 x 1244〜1646・y 262〜543
 	if (bOpen && Sel >= 0)
 	{
-		const float Sp = 0.5f * Kp * Ks, Px = W - 5.f * Kp - 886.f * Sp, Py = 18.f * U + (242.f * Kp - 18.f * U) * Ks;   // 🔴 HUD4b 段 F2: 同じ倍率で欄の下へ（右の端 = 前の W − 5 Kp）
+		const float Ki = XGearCCCfg::Hud4StoreInfoK();   // 🔴 HUD4b 段 F2: 欄の大きさ（既定 1 = 前 = 焼き込みの字が読める）
+		const float Sp = 0.5f * Kp * Ki, Px = W - 5.f * Kp - 886.f * Sp, Py = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));   // 置き場 = 縮めた枠の値段の字の下（字の真ん中から欄の上の端までの間は前と同じ）・右の端は前の W − 5 Kp
 		H4Part(TEXT("store_info_panel"), H4I_store_info_panel, Px, Py, Sp);
 		LTex(Px, Py, 886.f * Sp, 644.f * Sp, InfoId[Sel]);
 		FBigNum Bn;
-		H4Text(Canvas, Px + 810.f * Sp, Py + 98.f * Sp, FString::Printf(TEXT("%s HSH"), *H4Num(Price[Sel])), FLinearColor::White, 21.f * U * Ks, 2, Ks);   // layout.json の price = 欄の右端から 18・上から 18・NUMB 22（1 倍）
+		H4Text(Canvas, Px + 810.f * Sp, Py + 98.f * Sp, FString::Printf(TEXT("%s HSH"), *H4Num(Price[Sel])), FLinearColor::White, 21.f * U * Ki, 2, FMath::Min(1.f, Ki));   // layout.json の price = 欄の右端から 18・上から 18・NUMB 22（1 倍）
 	}
 	// 予約の口 = 左下・体力の枠の上（3 つ・空の口は不透明度 0.4）+ 見出し（焼き込み 600 × 44 の 2 倍）。口の番号は UE
 	if (bShowRsv)
