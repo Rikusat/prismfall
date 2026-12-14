@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""xgear_flow_check.py — CORE CONQUEST の導線を実キーの経路で 1 巡したか（docs/90 K1 の機械の分のうち bot に依らない所・docs/89 §5・§8）。
+"""
+🔴 HUD4 段 D（Ric 2026-12-14・docs/94 §2.18）: ロール選択の段は作戦会議に置き換わった（段の名前 = 作戦会議・口 xgear.CCMeet 0 = 前のロール選択）。
+   行の名前と手がかりを「作戦会議」へ（前の名前「ロール選択」も受ける = 口 0 の時）。台本 = 札のクリック + Space（準備完了 = 残り 5 秒）で出撃。
+   画面の字の最小の行 = 名札（p228 = 字の下限の外・置いた人とポインターの名前）は数えない（記録の行に名札の数と最小を別に書く）
+xgear_flow_check.py — CORE CONQUEST の導線を実キーの経路で 1 巡したか（docs/90 K1 の機械の分のうち bot に依らない所・docs/89 §5・§8）。
    🔴 Ric 2026-11-24（指示 7〜9 = CORE CONQUEST・ハローベイスンだけを配る）: 入口 = CC のタイトル（xgear.CCFront 1）
    起動（ハローベイスン）→ CC のタイトル → 設定（実キー 2 → 照準の感度 + を実クリック → Esc = 保存）→ タイトル → プレイ（実キー Enter）
    → 試合の用意（X 1 回・Z 2 回 = 味方 弱い・相手 強い → Enter）→ ロール選択（実キー 4）→ 秒読み → 試合 → リザルト → 3（実キー）
@@ -44,9 +48,9 @@ STEPS = [
     ("タイトルで Enter（プレイ）を実キー", r"\[CC-FLOW-RIG\] タイトル で Enter（プレイ）"),
     ("タイトル → 試合の用意", r"\[CC-FLOW\] タイトル → 試合の用意"),
     ("試合の用意で Enter（次へ）を実キー", r"\[CC-FLOW-RIG\] 試合の用意 で Enter"),
-    ("試合の用意 → ロール選択", r"\[CC-FLOW\] 試合の用意 → ロール選択"),
-    ("ロール選択で実キー", r"\[CC-FLOW-RIG\] ロール選択 で "),
-    ("ロールを選んだ → 試合", r"\[CC-FLOW\] ロール選択 → 試合"),
+    ("試合の用意 → 作戦会議", r"\[CC-FLOW\] 試合の用意 → (?:作戦会議|ロール選択)"),
+    ("作戦会議で実キー（札のクリック・Space）", r"\[CC-FLOW-RIG\] (?:作戦会議|ロール選択) で "),
+    ("作戦会議 → 試合（出撃）", r"\[CC-FLOW\] (?:作戦会議|ロール選択) → 試合"),
     ("試合が終わった → リザルト", r"\[CC-FLOW\] 試合 → リザルト"),
     ("リザルトで実キー（タイトルへ）", r"\[CC-FLOW-RIG\] リザルト で 3"),
     ("ハローベイスンを読み直す（XGear_F2 へ行かない）", r"\[CC-FLOW\] リザルトの タイトルへ → レベル再読込（/Game/XGear/Maps/XGear_CCK_HaloB"),
@@ -59,10 +63,10 @@ OLD_STEPS = [
     ("モード選択へ", r"\[SHELL\] TITLE → MODE_SELECT"),
     ("CORE CONQUEST のカードを実クリック", r"\[SHELL-RIG\] 段 6: MODE_SELECT の CORE CONQUEST"),
     ("盤面 B を CC の GameMode で読む", r"\[SHELL\] CORE CONQUEST の試合へ"),
-    ("着いた = ロール選択", r"\[CC-FLOW\] 導線の外 → ロール選択"),
+    ("着いた = 作戦会議", r"\[CC-FLOW\] 導線の外 → (?:作戦会議|ロール選択)"),
     ("シェルは MATCH（CC の画面）", r"\[SHELL\] Boot → MATCH（CORE CONQUEST"),
-    ("ロール選択で実キー", r"\[CC-FLOW-RIG\] ロール選択 で "),
-    ("ロールを選んだ → 試合", r"\[CC-FLOW\] ロール選択 → 試合"),
+    ("作戦会議で実キー（札のクリック・Space）", r"\[CC-FLOW-RIG\] (?:作戦会議|ロール選択) で "),
+    ("作戦会議 → 試合（出撃）", r"\[CC-FLOW\] (?:作戦会議|ロール選択) → 試合"),
     ("試合が終わった → リザルト", r"\[CC-FLOW\] 試合 → リザルト"),
     ("リザルトで実キー（タイトルへ）", r"\[CC-FLOW-RIG\] リザルト で 3"),
     ("正典のマップへ読み直し", r"\[SHELL\] リザルトの タイトルへ → レベル再読込（/Game/XGear/Maps/XGear_F2）"),
@@ -180,7 +184,7 @@ def main():
         # 段の順を入れ替えた写し（リザルトの行を、ロール選択へ入る行より前へ動かす）= 順の検査が名指しするか。🔴 段は名前で引く
         bad = list(lines)
         ir = next((i for i, l in enumerate(bad) if re.search(by["試合が終わった → リザルト"], l)), None)
-        ia = next((i for i, l in enumerate(bad) if re.search(by["着いた = ロール選択" if old else "試合の用意 → ロール選択"], l)), None)
+        ia = next((i for i, l in enumerate(bad) if re.search(by["着いた = 作戦会議" if old else "試合の用意 → 作戦会議"], l)), None)
         if ir is None or ia is None:
             print("[FLOW-CHECK] 陰性対照 🔴 元のログに入れ替える行が無い")
             return 1
@@ -224,7 +228,7 @@ def main():
         fof = [re.search(r"\[CC-FLOW\] fps の上限: 戻した (\d+)（.*）→ 効いている t\.MaxFPS (\d+)", l) for l in lines]
         fof = [m for m in fof if m]
         # 監査 f1 L-f6: 試合へ入った回数（ロール選択 → 試合）= 「試合 へ」戻した回数（1 回でも戻し損ねたら落ちる）
-        n_in = len([l for l in lines if "[CC-FLOW] ロール選択 → 試合（" in l])   # 監査 f1b L-b1: 括弧まで（「試合の用意」へ戻る行を拾わない）
+        n_in = len([l for l in lines if re.search(r"\[CC-FLOW\] (?:作戦会議|ロール選択) → 試合（", l)])   # 監査 f1b L-b1: 括弧まで（「試合の用意」へ戻る行を拾わない）
         n_back = len([l for l in lines if re.search(r"\[CC-FLOW\] fps の上限: 戻した \d+（試合 へ", l)])
         fok = bool(fon) and bool(fof) and all(m.group(1) == m.group(4) for m in fon) and all(m.group(1) == m.group(2) for m in fof) and all(m.group(1) == fon[0].group(3) for m in fof) and n_in >= 1 and n_in == n_back
         R.append((fok, "試合の外の画面だけ fps の上限（付けた → 試合へ入る時に前の値へ戻した）", ("付けた %d 回（%s）・戻した %d 回（効いている t.MaxFPS %s）・試合へ入った %d 回 = 試合へ戻した %d 回" % (len(fon), fon[0].group(1), len(fof), fof[0].group(2), n_in, n_back)) if (fon and fof) else "行が無い（付けた %d・戻した %d）" % (len(fon), len(fof))))
@@ -238,8 +242,8 @@ def main():
             m = re.search(r"\[CC-LOOK\] (\S+) の画面の字: 最小 em ([0-9.]+) px（画面の高さ (\d+)）= 1080p 換算 ([0-9.]+) px", l)
             if m:
                 fm.setdefault(m.group(1), []).append(float(m.group(4)))
-        for scr in ("タイトル", "試合の用意", "設定", "ロール選択", "リザルト"):
-            v = fm.get(scr, [])
+        for scr in ("タイトル", "試合の用意", "設定", "作戦会議", "リザルト"):
+            v = fm.get(scr, []) or (fm.get("ロール選択", []) if scr == "作戦会議" else [])
             R.append((bool(v) and min(v) >= 22.0, "字の em の最小（%s の画面・1080p 換算 ≥ 22 px）= 下限 LookMinPx の確かめ（作りで保証・下限が下がれば落ちる。字の見た目の高さは枚で測る = REPORT）" % scr, ("%.1f px（%d 回）" % (min(v), len(v))) if v else "未測定（行が無い）"))
     if "--click" in sys.argv:
         # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ

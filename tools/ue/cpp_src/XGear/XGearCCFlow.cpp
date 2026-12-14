@@ -1,5 +1,6 @@
 // XGearCCFlow — CORE CONQUEST の試合の導線。設計 = XGearCCFlow.h の頭。
 #include "XGearCCFlow.h"
+#include "XGearCCCfg.h"   // 🔴 HUD4 段 D: 作戦会議の口
 #include "HAL/IConsoleManager.h"
 #include "Engine/World.h"
 
@@ -48,7 +49,7 @@ const TCHAR* XGearCCFlow::StageName(EStage S)
 	switch (S)
 	{
 	case EStage::Off: return TEXT("導線の外");
-	case EStage::RoleSelect: return TEXT("ロール選択");
+	case EStage::RoleSelect: return XGearCCCfg::Meet() != 0 ? TEXT("作戦会議") : TEXT("ロール選択");   // 🔴 HUD4 段 D: 会議の口が 1 = 作戦会議（ロール選択を含む）
 	case EStage::Live: return TEXT("試合");
 	case EStage::Result: return TEXT("リザルト");
 	case EStage::Title: return TEXT("タイトル");

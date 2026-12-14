@@ -5762,7 +5762,7 @@ void AXGearCCGameMode::TickMeetRig(float Dt)
 		else if (S.Kind == 3) { MeetRigMoveI = I; }
 		else if (S.Kind == 4) { Card(FMath::RoundToInt(S.U0)); }
 		else if (S.Kind == 5) { FlowShot(S.Name); continue; }
-		else if (S.Kind == 9) { GXGearCCMeetRig = 0; }
+		else if (S.Kind == 9) { /* 🔴 口は戻さない = 導線の台本が会議の中で動き出さない（shot_Dr2 = 札 4 と Space で準備完了を取り消した）*/ }
 		if (S.Name[0] != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-MEET-RIG] %.2f 秒 %s"), S.T, S.Name); }
 	}
 }

@@ -988,10 +988,12 @@ void AXGearCCHUD::LookFrameEnd()
 			LastMinStage = StNow;
 			float MinPx = TNumericLimits<float>::Max();
 			FString MinS;
-			for (const FXGearCCHudText& T : HudList.Texts) { if (T.Px < MinPx) { MinPx = T.Px; MinS = T.S; } }
+			int32 NName = 0;
+			float MinName = TNumericLimits<float>::Max();
+			for (const FXGearCCHudText& T : HudList.Texts) { if (T.bName) { ++NName; MinName = FMath::Min(MinName, T.Px); continue; } if (T.Px < MinPx) { MinPx = T.Px; MinS = T.S; } }   // 🔴 HUD4 段 D: 名札（p228）は数えない = 別に書く
 			const float Hh = Canvas ? float(Canvas->ClipY) : 1080.f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] %s の画面の字: 最小 em %.1f px（画面の高さ %.0f）= 1080p 換算 %.1f px（決まり ≥ 22）・字 %d 個・最小の字「%s」"),
-			       XGearCCFlow::StageName(XGearCCFlow::Stage()), MinPx, Hh, MinPx * 1080.f / FMath::Max(1.f, Hh), HudList.Texts.Num(), *MinS.Left(16));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] %s の画面の字: 最小 em %.1f px（画面の高さ %.0f）= 1080p 換算 %.1f px（決まり ≥ 22）・字 %d 個・最小の字「%s」｜ 名札（p228 = 下限の外・数えない）%d 個・最小 1080p 換算 %.1f px"),
+			       XGearCCFlow::StageName(XGearCCFlow::Stage()), MinPx, Hh, MinPx * 1080.f / FMath::Max(1.f, Hh), HudList.Texts.Num() - NName, *MinS.Left(16), NName, NName > 0 ? MinName * 1080.f / FMath::Max(1.f, Hh) : 0.f);
 		}
 	}
 	const int32 NP = HudList.Plates.Num(), NT = HudList.Texts.Num(), NL = HudList.Lines.Num();
@@ -1035,7 +1037,7 @@ void AXGearCCHUD::LookNameAt(float X, float Y, const FString& S, const FLinearCo
 	if (GL)
 	{
 		FXGearCCHudText Tn;
-		Tn.Pos = FVector2f(X, Y); Tn.S = S; Tn.Px = Px; Tn.Col = Col; Tn.Align = 1; Tn.Face = 1;
+		Tn.Pos = FVector2f(X, Y); Tn.S = S; Tn.Px = Px; Tn.Col = Col; Tn.Align = 1; Tn.Face = 1; Tn.bName = true;
 		GL->Texts.Add(Tn);
 		return;
 	}
@@ -4571,9 +4573,11 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 	// 名札と同じ扱いの小さい字（p228 = 名札の字は下限の外）: 画面の画素で置く（Cy = 字の真ん中・Face 1 = 細い書体）
 	auto SmallText = [&](float Xs, float Cys, const FString& S, const FLinearColor& C, float Px, int32 Align, int32 Face)
 	{
-		FXGearCCHudText T; T.Pos = FVector2f(Xs, Cys - Px * 0.63f); T.S = S; T.Px = Px; T.Col = A(C, 1.f); T.Align = Align; T.Face = Face;
+		const float Pn = LookNamePx() > 0.f ? LookNamePx() : Px;   // 🔴 名札の大きさ = 試合の機体の上の名札と同じ口（xgear.CCHudNamePx）
+		(void)Face;
+		FXGearCCHudText T; T.Pos = FVector2f(Xs, Cys - Pn * 0.63f); T.S = S; T.Px = Pn; T.Col = A(C, 1.f); T.Align = Align; T.Face = 1; T.bName = true;
 		GL->Texts.Add(T);
-		return float(UXGearCCHudWidget::MeasurePx(S, Px, Face, 0.f).X);
+		return float(UXGearCCHudWidget::MeasurePx(S, Pn, 1, 0.f).X);
 	};
 	auto Diamond = [&](float Cx, float Cy, float R, const FLinearColor& C, float Th)   // ひし形の枠（1080 の座標）
 	{
@@ -4669,7 +4673,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		for (int32 j = 0; j < 5; ++j)
 		{
 			const float Cy = 889.f + 34.f * float(j);
-			const float Tw = SmallText(PX(40.f) + 7.f * K, PY(Cy + 0.5f), Kc[j], FLinearColor(0.92f, 0.94f, 0.97f, 1.f), 14.f * K, 0, 0) / K;   // キーの字 = 14 px（枠の中・Kw は前の見積り）
+			const float Tw = H4Text(Canvas, PX(40.f) + 7.f * K, PY(Cy + 0.5f), Kc[j], A(FLinearColor(0.92f, 0.94f, 0.97f, 1.f), 1.f), 14.f * K, 0) / K;   // キーの字 = UI の字 = 下限で描く（枠の幅は字の幅から）
 			const float Bw = FMath::Max(24.f, Tw + 14.f);
 			(void)Kw;
 			Plate(40.f, Cy - 12.f, Bw, 24.f, 3.f, FLinearColor(0.04f, 0.055f, 0.086f, 0.60f), FLinearColor(1.f, 1.f, 1.f, 0.55f), 1.f);
@@ -4762,7 +4766,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		LTex(P.X - 2.f * K, P.Y - 2.f * K, 26.f * K, 26.f * K, TEXT("H4MC_pointer"), A(FLinearColor::White, 1.f));
 		// 名前の札（ロールの印 + 名前）
 		const float Tx = P.X + 18.f * K, Ty = P.Y + 22.f * K;
-		const float Tw = float(UXGearCCHudWidget::MeasurePx(Pt.Name, 14.f * K, 0, 0.f).X);
+		const float Tw = float(UXGearCCHudWidget::MeasurePx(Pt.Name, LookNamePx() > 0.f ? LookNamePx() : 14.f * K, 1, 0.f).X);
 		FXGearCCHudPlate Tg; Tg.Pos = FVector2f(Tx, Ty - 11.f * K); Tg.Size = FVector2f(Tw + 34.f * K, 22.f * K); Tg.Style = 6; Tg.Ghost = 1.f; Tg.Chamfer = 3.f * K;
 		Tg.Tint = A(FLinearColor(0.035f, 0.05f, 0.08f, 0.82f), 1.f); Tg.EdgeCol = A(CMl, 1.f); Tg.EdgeW = 1.1f * K;
 		GL->Plates.Add(Tg);
@@ -4800,7 +4804,7 @@ void AXGearCCHUD::DrawH4Meeting(AXGearCCPawn* Me, float FadeK)
 		const bool bRd = XGearCCMeet::MyReady();
 		Plate(1480.f, 874.f, 400.f, 96.f, 16.f, FLinearColor(CM.R, CM.G, CM.B, bRd ? 0.36f : 0.20f), CM, 2.4f);
 		{
-			const float Tw = SmallText(PX(1505.f) + 8.f * K, PY(922.5f), TEXT("Space"), FLinearColor(0.94f, 0.96f, 0.98f, 1.f), 15.f * K, 0, 0) / K;
+			const float Tw = H4Text(Canvas, PX(1505.f) + 8.f * K, PY(922.5f), TEXT("Space"), A(FLinearColor(0.94f, 0.96f, 0.98f, 1.f), 1.f), 15.f * K, 0) / K;
 			Plate(1505.f, 907.f, FMath::Max(64.f, Tw + 16.f), 30.f, 4.f, FLinearColor(0.04f, 0.055f, 0.086f, 0.55f), FLinearColor(1.f, 1.f, 1.f, 0.70f), 1.2f);
 		}
 		Lay(TEXT("H4M_meeting_ready"), 1620.5f, 905.f, 158.5f, 41.f, FLinearColor::White);
