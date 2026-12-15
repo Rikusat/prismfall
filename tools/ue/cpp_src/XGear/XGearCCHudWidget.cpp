@@ -170,7 +170,20 @@ namespace
 	int32 GH4X2N[2] = { 0, 0 };   // このフレーム: 2 倍にした板・1 倍のままの板（HUD4 部品）
 	TSet<FString> GH4X2Names;
 	float GH4X2Max = 0.f;
+	bool GH4X2Collect = false;   // 🔴 直し 3: 記録を出すフレームだけ名前を集める
+	double GH4X2LogT = -99.0;
 	bool H4X2Able(const FName& N) { if (N.IsNone()) { return false; } const FString S = N.ToString(); return (S.StartsWith(TEXT("H4_")) || S.StartsWith(TEXT("H4S_"))) && !S.EndsWith(TEXT("_x2")); }
+	UTexture2D* H4X2Tex(const FName& N);
+	FName H4X2NameOf(const FName& N)   // 🔴 直し 3: 2 倍の版の名前（無い = NAME_None）= 初めての名前の時だけ文字を操作して探し、覚える
+	{
+		if (N.IsNone()) { return NAME_None; }
+		static TMap<FName, FName> GX2Name;
+		if (const FName* F = GX2Name.Find(N)) { return *F; }
+		FName R = NAME_None;
+		if (H4X2Able(N)) { const FName N2(*(N.ToString() + TEXT("_x2"))); if (H4X2Tex(N2)) { R = N2; } }
+		GX2Name.Add(N, R);
+		return R;
+	}
 	UTexture2D* H4X2Tex(const FName& N)   // 無い物を警告しないで探す（2 倍の版が無い部品は普通）
 	{
 		static TMap<FName, UTexture2D*> GX2;
@@ -183,8 +196,9 @@ namespace
 	}
 	const FXGearCCHudPlate& H4X2Pick(const FXGearCCHudPlate& In, FXGearCCHudPlate& Tmp)
 	{
-		const bool b1 = H4X2Able(In.Tex), b2 = H4X2Able(In.Tex2);
-		if (!b1 && !b2) { return In; }
+		const FName X1 = H4X2NameOf(In.Tex), X2n = H4X2NameOf(In.Tex2);
+		if (X1.IsNone() && X2n.IsNone()) { return In; }   // 2 倍の版の無い板（CC の部品・HUD3 など）= 素通り
+		const bool b1 = !X1.IsNone();
 		UTexture2D* T1 = UXGearCCHudWidget::PartTex(b1 ? In.Tex : In.Tex2);
 		if (!T1 || T1->GetSizeY() <= 0) { return In; }
 		if (T1->GetSizeX() == 32 && T1->GetSizeY() == 32) { return In; }   // 🔴 直し 2: 読み込み前の仮の大きさ（HUD4 の部品に 32 × 32 の絵は無い）= 判定しない
@@ -193,12 +207,10 @@ namespace
 		GH4X2Max = FMath::Max(GH4X2Max, Sc);
 		if (Sc <= GXGearCCHud4X2Above) { ++GH4X2N[1]; return In; }
 		Tmp = In;
-		bool bAny = false;
-		if (b1) { const FName N2(*(In.Tex.ToString() + TEXT("_x2"))); if (H4X2Tex(N2)) { Tmp.Tex = N2; bAny = true; } }
-		if (b2) { const FName N2(*(In.Tex2.ToString() + TEXT("_x2"))); if (H4X2Tex(N2)) { Tmp.Tex2 = N2; bAny = true; } }
-		if (!bAny) { ++GH4X2N[1]; return In; }
+		if (b1) { Tmp.Tex = X1; }
+		if (!X2n.IsNone()) { Tmp.Tex2 = X2n; }
 		++GH4X2N[0];
-		if (GH4X2Names.Num() < 48) { GH4X2Names.Add(FString::Printf(TEXT("%s×%.2f"), *(b1 ? In.Tex : In.Tex2).ToString(), Sc)); }
+		if (GH4X2Collect && GH4X2Names.Num() < 48) { GH4X2Names.Add(FString::Printf(TEXT("%s×%.2f"), *(b1 ? In.Tex : In.Tex2).ToString(), Sc)); }
 		return Tmp;
 	}
 }
@@ -591,17 +603,17 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	if (GXGearCCHud4RectLog > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RECT] このフレームの終わり（残り %d フレーム）"), GXGearCCHud4RectLog - 1); --GXGearCCHud4RectLog; }
 	{
 		// 🔴 HUD4d: 2 倍の版の記録（10 秒ごと・このフレームの数）
-		static double GX2LogT = -99.0;
 		const double Nw = FPlatformTime::Seconds();
-		if (Nw - GX2LogT >= 10.0 && (GH4X2N[0] + GH4X2N[1]) > 0)
+		if (GH4X2Collect && (GH4X2N[0] + GH4X2N[1]) > 0)
 		{
-			GX2LogT = Nw;
+			GH4X2LogT = Nw;
 			TArray<FString> Ns = GH4X2Names.Array();
 			Ns.Sort();
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-X2] 2 倍の版 %d 枚・1 倍のまま %d 枚（このフレーム・描く倍率 > %.2f で 2 倍・最大の倍率 %.2f・画面 %.0f px の高さ）｜ %s"),
 			       GH4X2N[0], GH4X2N[1], GXGearCCHud4X2Above, GH4X2Max, G.GetLocalSize().Y * G.Scale, *FString::Join(Ns, TEXT(" ")));
 		}
 		GH4X2N[0] = GH4X2N[1] = 0; GH4X2Names.Reset(); GH4X2Max = 0.f;
+		GH4X2Collect = (Nw - GH4X2LogT >= 10.0);   // 🔴 直し 3: 次のフレームが記録を出すフレームなら名前を集める
 	}   // 🔴 HUD4d（計器）   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
 	// 🔴 HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む（xgear.CCHudStamp 1 のときだけ・既定 0 = 描かない）。
 	//    撮影の遅れがランごとに違い（0〜0.5 秒）、段 G の批評で 4 回時刻を読み違えた = 枚そのものから時刻を読む。
