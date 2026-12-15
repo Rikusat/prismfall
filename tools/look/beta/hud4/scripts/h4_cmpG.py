@@ -95,8 +95,11 @@ def main():
             rows.append((lab, Image.open(os.path.join(d, name + ".png")).convert("RGB"), mock_frame(mp4, tm, "band")))
         strip(rows, (470, 236, 1450, 362), out)
     elif mode == "seq":
+        # 引数 9・10 = 見本の時刻の範囲（この範囲の枚だけ・省略 = 全部）/ 11 = 枚の名前（カンマ区切り）
         d, mp4, m0, slow, pat, bx, out = sys.argv[2:9]
-        pick = sys.argv[9].split(",") if len(sys.argv) > 9 else None
+        lo = float(sys.argv[9]) if len(sys.argv) > 9 else -1e9
+        hi = float(sys.argv[10]) if len(sys.argv) > 10 else 1e9
+        pick = sys.argv[11].split(",") if len(sys.argv) > 11 else None
         m0, slow = float(m0), float(slow)
         box = tuple(int(v) for v in bx.split(","))
         t0 = first(d, pat)
@@ -109,6 +112,8 @@ def main():
             if tau < -0.05:
                 continue
             tm = m0 + tau
+            if tm < lo or tm > hi:
+                continue
             rows.append(("%s  動きの時刻 %.2f 秒 ｜ 見本 %.2f 秒" % (name, tau, tm), Image.open(os.path.join(d, name + ".png")).convert("RGB"), mock_frame(mp4, tm, os.path.basename(mp4)[12:20])))
         k = 1.0 if (box[2] - box[0]) <= 1000 else 0.5
         strip(rows, box, out, k)

@@ -656,6 +656,7 @@ int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); ret
 float HudFaceDy(int32 Set, int32 Face)
 {
 	if (GXGearCCHudFaceDy == 0) { return 0.f; }
+	if (Face == 4) { return 0.f; }   // 🔴 HUD4b 段 G 直し 3: 題字 = Tomorrow = 縦の位置の基準
 	static const float Dy[7][3] = { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { -0.0105f, -0.0105f, -0.0105f }, { -0.018f, -0.019f, -0.0175f },
 	                                { -0.1505f, -0.1465f, -0.1465f }, { -0.0445f, -0.0445f, -0.0445f }, { -0.167f, -0.159f, -0.1705f } };
 	Set = FMath::Clamp(Set, 0, 8);
@@ -666,6 +667,7 @@ float HudFaceDy(int32 Set, int32 Face)
 }
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
+	if (Set == 7 && Face == 4) { return HudFontOfSet(1, 2); }   // 🔴 HUD4b 段 G 直し 3: 字の種類 4 = 題字（Tomorrow の太い斜体）
 	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
 	// 🔴 Ric 2026-11-25（docs/78 §5z）: 組 7 = 字の種類 0〜2 は E（IBM Plex Sans Condensed + IBM Plex Sans JP）/ 3（大きな数字）は D の数字（Kanit 斜めの Bold）

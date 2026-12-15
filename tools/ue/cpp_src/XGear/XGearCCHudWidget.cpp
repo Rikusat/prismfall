@@ -132,7 +132,7 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, f
 	FSlateFontInfo Fi = FontOf(Px, 0, Face);
 	Fi.LetterSpacing = int32(Track * 1000.f);   // 🔴 HUD4: 字間（描くときと同じ）
 	const FVector2D Sz = Fm->Measure(S, Fi, 1.f);
-	if (Face < 2) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
+	if (Face < 2 || Face == 4) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
@@ -563,7 +563,7 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			FSlateFontInfo Fi = FontOf(PxL, (T.bSmall && XGearCCCfg::Hud4SmallEdge() != 0) ? 2 : ((T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1)), T.Face);   // 🔴 HUD4b 段 F 直し 6: 小さい字 = 縁取り 2 画素
 			Fi.LetterSpacing = (T.Face < 2) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）
 			const float Dy = XGearCCCfg::HudFaceDy(GFontSet, T.Face) * PxL;   // 🔴 2026-11-25: 字の縦の位置を書体 A（Tomorrow）にそろえる（Kanit は 0.15 字ぶん下にある）
-			if (T.Face >= 2)
+			if (T.Face >= 2 && T.Face <= 3)   // 🔴 HUD4b 段 G 直し 3: 4 = 題字（字詰めのまま 1 つの字列で描く）
 			{
 				// 🔴 β P2（§5u-2）: 数字の字 = 桁は同じ幅の升（候補の 3 書体とも数字の幅がそろわない = 時計や点が桁で揺れる・Slate は等幅の数字の機能を選べない）
 				TArray<float> Adv, Ink;
