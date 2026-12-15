@@ -23,7 +23,12 @@
 - [x] REPORT §G・RUNBOOK BP148〜151
 - 撮る時は xgear.CCHudStamp 1 を足す → 比べの道具（h4_cmpG.stamps / frame_times）が刻みで時刻を読む
 
-## 段 H（着手 = 段 G のゲートの後・設計のメモ）
-- H0 は REPORT に書いた（全体を 1 px ≈ 1.84 m・北が上・回らない）
-- 地図の絵 = 作戦会議の真上の絵（H4MC_board_halo_b・±250 m・北が上）の外の雑音を消した写し / 回す・寄せる・丸く切る = 新しい UI の材（M_CC_UI_MapRot・種類 11）
-- 全体の地図（M 長押し）= 照準と射撃を止める（XGearCCPawn.cpp の StoreOpen() の 3 か所と同じ）= 網の道具 → 監査役 → ゲート。M は今どこにも使っていない
+## 段 H（済み・最後のビルド = build_h11・コード 10d11c4b = 直し 7b）
+- [x] H1（ミニマップ v2 = 材 M_CC_UI_MapRot・地図の絵 T_CC_H4MP_map_halo_b）・H2（M の全体の地図）・直し 1〜7b
+- [x] 批評役 2 回（critic/H_round1・2.md・陰性対照 = 前の地図を 2 回とも名指し）・直し 7・7b は画で確かめた
+- [x] 監査役（tools/look/cc_final/net_audit_hud4b_H.md・破っている 0・指摘 2 件を直した）・地図のリグ xgear.CCStoreRig 3（0 / 504・陰性対照 136）・はみ出し（角の漏れ 0）
+- [x] 重さ shot_ms_h1・ゲート全部 ✅（網の検査 11/11 は 2 本目）・freeze_check_H.txt（登録しない）
+- [x] REPORT §H・RUNBOOK BP152・153・REPORT の要約
+
+## 終わり
+- 見張り（byuyxjk2o）を止める → 報告 1 行
