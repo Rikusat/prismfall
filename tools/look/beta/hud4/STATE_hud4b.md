@@ -15,15 +15,15 @@
 - [x] ゲート全部 ✅（REPORT §F.7）・freeze_check_F.txt（登録しない）
 - [x] REPORT §F・RUNBOOK BP144〜147
 
-## 段 G（差し込みは書いた・まだ当てていない = 段 F のゲートの後）
-- 順: h4b_g0_prep.py（整える台本）→ `py -3 -X utf8 tools/ui/xgear_ui_prep.py` → h4b_g1_band.py → h4b_g2_resp.py → h4b_g3_victory.py → h4b_g4_small.py → ビルド（content あり = 新しい絵 hud4_motion_cc）
-- 写しで当ててみた = 4 つとも当たる（C:/xgear_tools/hud4b/dry_run.py）
-- 部品 = scripts/h4_motion_parts.py が描き直した（assets/ui/core_conquest/hud4_motion_cc・比べ img/G/G0_parts_redraw.jpg）
-- 🔴 レリックとエナジーシールドはまだ試合に無い（docs/100 = 実装の前）= 帯と知らせの行は見本の口で見る
-- 妨害 = ジャマーの E ジャミングパルスの封印（StatusBits 4）
-- 見本の動画のコマ = C:/xgear_tools/hud4b/mframes（帯 30 コマ = banner30・秒読み = resp30・勝利 = vic）
+## 段 G（済み・最後のビルド = build_g16・コード c8abfbad = 直し 14）
+- [x] G0〜G4・直し 1〜14（直し 10 = 計器 xgear.CCHudStamp / 直し 13 = 字間を 1 字ずつ・xgear.CCHudTrackAll は既定 0 / 直し 14 = 勝利の間も TickSounds）
+- [x] 批評役 5 回（critic/G_round1〜5.md・陰性対照を 5 回とも名指し）・直し 13・14 は画素で確かめた
+- [x] 重さ shot_ms_g1・g1b・g2（REPORT §G.5）
+- [x] ゲート全部 ✅（build_g16・入口は build_g15 で 14/15 → 直し 14 で 16/16）・freeze_check_G.txt（登録しない）
+- [x] REPORT §G・RUNBOOK BP148〜151
+- 撮る時は xgear.CCHudStamp 1 を足す → 比べの道具（h4_cmpG.stamps / frame_times）が刻みで時刻を読む
 
-## 段 H（未着手・設計のメモ）
+## 段 H（着手 = 段 G のゲートの後・設計のメモ）
 - H0 は REPORT に書いた（全体を 1 px ≈ 1.84 m・北が上・回らない）
 - 地図の絵 = 作戦会議の真上の絵（H4MC_board_halo_b・±250 m・北が上）の外の雑音を消した写し / 回す・寄せる・丸く切る = 新しい UI の材（M_CC_UI_MapRot・種類 11）
 - 全体の地図（M 長押し）= 照準と射撃を止める（XGearCCPawn.cpp の StoreOpen() の 3 か所と同じ）= 網の道具 → 監査役 → ゲート。M は今どこにも使っていない
