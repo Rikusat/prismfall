@@ -162,6 +162,46 @@ namespace
 	bool H4Name(const FName& N) { return !N.IsNone() && N.ToString().StartsWith(TEXT("H4_")); }
 }
 
+// 🔴 HUD4d（部品 v3）: 2 倍の版の使い分け = 描く倍率が口の値を越える HUD4 部品の板だけ <名>_x2 を引く
+static float GXGearCCHud4X2Above = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCHud4X2Above(TEXT("xgear.CCHud4X2Above"), GXGearCCHud4X2Above, TEXT("CC HUD4d: HUD4 部品の 2 倍の版を使う描く倍率の境（板の高さ ÷ 1 倍の絵の高さ・既定 1.0 = 1 倍の絵を拡大する所だけ 2 倍の版 / 0 = いつも 2 倍 / 99 = 使わない）"));
+namespace
+{
+	int32 GH4X2N[2] = { 0, 0 };   // このフレーム: 2 倍にした板・1 倍のままの板（HUD4 部品）
+	TSet<FString> GH4X2Names;
+	float GH4X2Max = 0.f;
+	bool H4X2Able(const FName& N) { if (N.IsNone()) { return false; } const FString S = N.ToString(); return (S.StartsWith(TEXT("H4_")) || S.StartsWith(TEXT("H4S_"))) && !S.EndsWith(TEXT("_x2")); }
+	UTexture2D* H4X2Tex(const FName& N)   // 無い物を警告しないで探す（2 倍の版が無い部品は普通）
+	{
+		static TMap<FName, UTexture2D*> GX2;
+		if (UTexture2D** F = GX2.Find(N)) { return *F; }
+		const FString S = N.ToString();
+		UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/XGear/UI/CC/T_CC_%s.T_CC_%s"), *S, *S), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (T) { T->AddToRoot(); }
+		GX2.Add(N, T);
+		return T;
+	}
+	const FXGearCCHudPlate& H4X2Pick(const FXGearCCHudPlate& In, FXGearCCHudPlate& Tmp)
+	{
+		const bool b1 = H4X2Able(In.Tex), b2 = H4X2Able(In.Tex2);
+		if (!b1 && !b2) { return In; }
+		UTexture2D* T1 = UXGearCCHudWidget::PartTex(b1 ? In.Tex : In.Tex2);
+		if (!T1 || T1->GetSizeY() <= 0) { return In; }
+		const float Vh = (In.Uv.W - In.Uv.Y) > 0.01f ? (In.Uv.W - In.Uv.Y) : 1.f;
+		const float Sc = In.Size.Y / (float(T1->GetSizeY()) * Vh);
+		GH4X2Max = FMath::Max(GH4X2Max, Sc);
+		if (Sc <= GXGearCCHud4X2Above) { ++GH4X2N[1]; return In; }
+		Tmp = In;
+		bool bAny = false;
+		if (b1) { const FName N2(*(In.Tex.ToString() + TEXT("_x2"))); if (H4X2Tex(N2)) { Tmp.Tex = N2; bAny = true; } }
+		if (b2) { const FName N2(*(In.Tex2.ToString() + TEXT("_x2"))); if (H4X2Tex(N2)) { Tmp.Tex2 = N2; bAny = true; } }
+		if (!bAny) { ++GH4X2N[1]; return In; }
+		++GH4X2N[0];
+		if (GH4X2Names.Num() < 48) { GH4X2Names.Add(FString::Printf(TEXT("%s×%.2f"), *(b1 ? In.Tex : In.Tex2).ToString(), Sc)); }
+		return Tmp;
+	}
+}
+
 int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
 {
 	int32& NH4 = G4Pool[0];    // 🔴 HUD4: 種類 9 のプールの何番目（板ごと / post buffer）= フレームの頭で 0
@@ -187,7 +227,8 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 	};
 	for (int32 i = 0; i < Arr.Num(); ++i)
 	{
-		const FXGearCCHudPlate& P = Arr[i];
+		FXGearCCHudPlate Px2;
+		const FXGearCCHudPlate& P = H4X2Pick(Arr[i], Px2);   // 🔴 HUD4d（部品 v3）: 描く倍率が xgear.CCHud4X2Above を越える HUD4 部品 = 2 倍の版
 		if (P.Size.X <= 0.f || P.Size.Y <= 0.f) { continue; }
 		if (!GXGearCCHud4HidePart.IsEmpty() && (H4NameIs(P.Tex, GXGearCCHud4HidePart) || H4NameIs(P.Tex2, GXGearCCHud4HidePart))) { continue; }   // 🔴 HUD4d（計器）: 部品を 1 つだけ隠す
 		if (GXGearCCHud4RectLog > 0 && (H4Name(P.Tex) || H4Name(P.Tex2)))
@@ -546,7 +587,21 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上
 	if (Store.Num() > 0) { L = PaintList(Store, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }
-	if (GXGearCCHud4RectLog > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RECT] このフレームの終わり（残り %d フレーム）"), GXGearCCHud4RectLog - 1); --GXGearCCHud4RectLog; }   // 🔴 HUD4d（計器）   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
+	if (GXGearCCHud4RectLog > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RECT] このフレームの終わり（残り %d フレーム）"), GXGearCCHud4RectLog - 1); --GXGearCCHud4RectLog; }
+	{
+		// 🔴 HUD4d: 2 倍の版の記録（10 秒ごと・このフレームの数）
+		static double GX2LogT = -99.0;
+		const double Nw = FPlatformTime::Seconds();
+		if (Nw - GX2LogT >= 10.0 && (GH4X2N[0] + GH4X2N[1]) > 0)
+		{
+			GX2LogT = Nw;
+			TArray<FString> Ns = GH4X2Names.Array();
+			Ns.Sort();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-X2] 2 倍の版 %d 枚・1 倍のまま %d 枚（このフレーム・描く倍率 > %.2f で 2 倍・最大の倍率 %.2f・画面 %.0f px の高さ）｜ %s"),
+			       GH4X2N[0], GH4X2N[1], GXGearCCHud4X2Above, GH4X2Max, G.GetLocalSize().Y * G.Scale, *FString::Join(Ns, TEXT(" ")));
+		}
+		GH4X2N[0] = GH4X2N[1] = 0; GH4X2Names.Reset(); GH4X2Max = 0.f;
+	}   // 🔴 HUD4d（計器）   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
 	// 🔴 HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む（xgear.CCHudStamp 1 のときだけ・既定 0 = 描かない）。
 	//    撮影の遅れがランごとに違い（0〜0.5 秒）、段 G の批評で 4 回時刻を読み違えた = 枚そのものから時刻を読む。
 	//    左下の 26 升（8 画素）: 頭の 2 つ = 白と黒の見本 / 次の 24 = GetRealTimeSeconds のミリ秒の下 24 ビット（下位から・白 = 1）。HUD の一覧の外 = 乱れ・ぼかし・閃きの上

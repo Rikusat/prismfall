@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4h"
+HUD4_VER = "h4j"   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
@@ -244,7 +244,36 @@ def _src_rows(M, base):
     if os.path.isdir(dm):
         for s in STICKERS:
             want.append(("H4MS_" + s, os.path.join(dm, "XGEAR_HUD4_sticker_%s.png" % s), "sq256"))
+    # 🔴 HUD4d（部品 v3・Ric 2026-12-16・docs/94 §2.22）: 2 倍の版（hud4/x2/ = 同じ物を 2 倍で描いた絵）= 同じ id + "_x2"。
+    #    作り方は 1 倍と同じ（道具に書いた座標は 2 倍）・測り（棒・受け・穴・輪・板の形）は 1 倍だけ（ヘッダは 1 倍の数）。
+    #    使い分け = ウィジェットが板ごとに「描く倍率（画面の画素 ÷ 1 倍の絵の画素）> xgear.CCHud4X2Above（既定 1）」なら _x2 を引く
+    x2 = os.path.join(d4, "x2")
+    if os.path.isdir(x2):
+        add = []
+        d4n = os.path.normpath(d4) + os.sep
+        for (uid, src, how) in want:
+            if uid.startswith("H4_") and os.path.normpath(src).startswith(d4n):
+                s2 = os.path.join(x2, os.path.relpath(src, d4))
+                if os.path.exists(s2):
+                    add.append((uid + "_x2", s2, how + "@2"))
+            elif uid.startswith("H4S_") and os.path.basename(os.path.dirname(src)) == "shell":
+                s2 = os.path.join(x2, "store", os.path.basename(src))
+                if os.path.exists(s2):
+                    add.append((uid + "_x2", s2, "asis@2"))
+        want += add
     return want
+
+
+def _nobar(src):
+    """🔴 HUD4d: 棒を描き込まない版（parts_nobar/XGEAR_HUD4_<名>_nobar[_red].png）。無い = None"""
+    d, fn = os.path.split(src)
+    base = fn[len("XGEAR_HUD4_"):-4]
+    red = base.endswith("_red")
+    core = base[:-4] if red else base
+    if core not in BAR_PARTS:
+        return None
+    p = os.path.join(os.path.dirname(d), "parts_nobar", "XGEAR_HUD4_%s_nobar%s.png" % (core, "_red" if red else ""))
+    return p if os.path.exists(p) else None
 
 
 def hud4(olds, force, M):
@@ -257,7 +286,10 @@ def hud4(olds, force, M):
         raise ValueError("🔴 HUD4 の部品が欠けている（%d 枚）: %s" % (len(lack), " ".join(os.path.relpath(p, M.ROOT) for p in lack)))
     rows, n_new, n_keep, notes = [], 0, 0, []
     for (uid, src, how) in want:
-        hs = M.sha(src)[:16]
+        kx = 2 if how.endswith("@2") else 1   # 🔴 HUD4d: 2 倍の版 = 道具に書いた座標を 2 倍・測りはしない
+        how = how[:-2] if kx == 2 else how
+        nbp = _nobar(src) if how in ("part", "feed") and not uid.endswith(("_mask", "_glint", "_mask_x2", "_glint_x2")) else None
+        hs = M.sha(src)[:16] if not nbp else (M.sha(src)[:8] + M.sha(nbp)[:8])   # 🔴 HUD4d: 棒なしの版も中身の印に入れる（どちらが変わっても作り直す）
         name = "T_CC_" + uid
         outp = os.path.join(M.OUT, name + ".png")
         o = olds.get(uid)
@@ -274,15 +306,31 @@ def hud4(olds, force, M):
         a = M.to_f(im)
         meta = {"id": uid, "kind": "h4", "pot": how == "sq256", "hver": HUD4_VER, "src": os.path.relpath(src, M.ROOT).replace(os.sep, "/"), "src_sha": hs,
                 "src_px": [int(a.shape[1]), int(a.shape[0])]}
-        if how == "part":
+        if nbp:
+            meta["nobar"] = os.path.relpath(nbp, M.ROOT).replace(os.sep, "/")
+        if kx == 2:
+            meta["x2"] = True
+        if how == "part" and kx == 2:
+            # 🔴 HUD4d: 2 倍の版 = 絵だけ（棒なしの版が在れば棒なし）。測りは 1 倍の行が持つ
+            if nbp:
+                a = M.to_f(Image.open(nbp))
+            meta["box"] = M._alpha_box(a)
+            img = a
+        elif how == "part":
             base = uid[3:]
             is_red = base.endswith("_red")
             is_mask, is_glint = base.endswith("_mask"), base.endswith("_glint")
             core = base[:-4] if is_red else (base[:-5] if is_mask else (base[:-6] if is_glint else base))
             if core in BAR_PARTS and not is_mask and not is_glint:
-                a, bars = cut_bars(a)
+                if nbp:
+                    # 🔴 HUD4d（部品 v3）: 棒の箱 = 棒ありの絵で測る（UE が棒を描く所）・絵 = 棒なしの版（描き残しが無い = 前は棒を色で抜いた）
+                    _cut, bars = cut_bars(a)
+                    a = M.to_f(Image.open(nbp))
+                    notes.append("%s: 棒なしの版を使った（%s）・棒の箱は棒ありの絵で測った %d 本 = %s" % (uid, os.path.basename(nbp), len(bars), " ".join("[%d,%d,%d,%d 傾き %d]" % tuple(b) for b in bars)))
+                else:
+                    a, bars = cut_bars(a)
+                    notes.append("%s: 見本の棒の中身を抜いた %d 本 = %s" % (uid, len(bars), " ".join("[%d,%d,%d,%d 傾き %d]" % tuple(b) for b in bars)))
                 meta["bars"] = bars
-                notes.append("%s: 見本の棒の中身を抜いた %d 本 = %s" % (uid, len(bars), " ".join("[%d,%d,%d,%d 傾き %d]" % tuple(b) for b in bars)))
             if is_mask:
                 mb = mask_box(a)
                 meta["mbox"] = mb
@@ -309,8 +357,16 @@ def hud4(olds, force, M):
             img = a
         elif how in ("rrring", "rrsock"):
             # 復帰の輪（164 × 216）: 台 = 中心 (82, 41)・頂点まで 28（測り）+ 線 3 のひし形の内で、輪の上の端（y 62）より上。輪 = その外
+            #   🔴 HUD4d: v3 の台 = 中心 (82, 42)・頂点まで 28・輪の上の端 y 55.5（測り = scripts/h4d_inventory.py）= この座標の内に収まる / 2 倍の版 = 座標を 2 倍
             yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-            sock = (((np.abs(xx - 82.0) + np.abs(yy - 41.0)) <= 31.0) & (yy < 62)) | ((xx >= 66) & (xx <= 98) & (yy >= 58) & (yy <= 78))   # + 台の下の小さな三角（輪の上の切れ目の中）
+            k = float(kx)
+            # 🔴 HUD4d（部品 v3）: v3 の輪の上の切れ目には小さな三角が無い（v2 には在った）・台のひし形の下の頂点は y 70 = 前の「y < 62 で切る + 切れ目の箱 66〜98 × 58〜78」は
+            #    ひし形の下の先を箱で拾い、輪の端（67.9, 67.1）のかけらも台へ入れた → 台 = 中心 (82, 42) のひし形 |dx| + |dy| ≤ 31 だけ（輪の端までは 39 = 入らない）
+            if kx == 1:
+                sk = diamonds(a, white=True, y_max=0.45, smin=20, smax=120)
+                if not sk or abs(sk[0][0] - 82.0) > 1.5 or abs(sk[0][1] - 42.0) > 1.5 or sk[0][2] + 1.5 > 31.0:
+                    raise ValueError("🔴 復帰の輪の台が (82, 42)・頂点まで 27 に無い = %s（分ける座標を測り直す）" % sk)
+            sock = (np.abs(xx - 82.0 * k) + np.abs(yy - 42.0 * k)) <= 31.0 * k   # 頂点まで 28（測り）+ 45° の線の太さ（L1 で 約 1.7）+ 縁
             a = a.copy()
             a[..., 3] = np.where(sock, a[..., 3], 0.0) if how == "rrsock" else np.where(sock, 0.0, a[..., 3])
             meta["box"] = M._alpha_box(a)
@@ -320,7 +376,7 @@ def hud4(olds, force, M):
             hw = a.shape[1] // 2
             b = a[:, ::-1] if how in ("halfML", "halfMR") else a
             a = (b[:, :hw] if how in ("halfL", "halfML") else b[:, hw:]).copy()
-            if uid.endswith("_mask"):
+            if uid.endswith("_mask") and kx == 1:
                 mb = mask_box(a)
                 meta["mbox"] = mb
                 meta["mch"] = chamfer(a, mb)
@@ -329,13 +385,21 @@ def hud4(olds, force, M):
             img = a
         elif how == "feed":
             # 🔴 撃破の札の行の板（CC が作った = HUD4 の部品に撃破の行の板が無い）= 味方の行（ally_row）の枠から、ひし形の受けと棒の溝を消した物。板の形と照りは味方の行のまま
-            is_line = not uid.endswith(("_mask", "_glint"))
+            is_line = not uid.endswith(("_mask", "_glint", "_mask_x2", "_glint_x2"))
             if is_line:
-                a, _bars = cut_bars(a)      # 棒の中身（見本）= 抜く（溝の線は元から無い）
+                if nbp:
+                    a = M.to_f(Image.open(nbp))   # 🔴 HUD4d: 棒なしの版（v3 = 描き残しが無い）
+                else:
+                    a, _bars = cut_bars(a)      # 棒の中身（見本）= 抜く（溝の線は元から無い）
                 a = a.copy()
                 yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-                a[..., 3] = np.where(np.abs(xx - 57.0) + np.abs(yy - 50.0) <= 23.0, 0.0, a[..., 3])   # ひし形の受け（中心 57, 50・頂点まで 18 + 線）だけをひし形の形で消す
-            elif uid.endswith("_mask"):
+                k = float(kx)
+                if kx == 1:
+                    sk = diamonds(a, white=False, x_max=0.40)
+                    if not sk or abs(sk[0][0] - 57.0) > 1.5 or abs(sk[0][1] - 50.0) > 1.5:
+                        raise ValueError("🔴 撃破の札の行: 味方の行の受けのひし形が (57, 50) に無い = %s（消す座標を測り直す）" % sk)
+                a[..., 3] = np.where(np.abs(xx - 57.0 * k) + np.abs(yy - 50.0 * k) <= 23.0 * k, 0.0, a[..., 3])   # ひし形の受け（中心 57, 50・頂点まで 18 + 線）だけをひし形の形で消す（🔴 HUD4d: 2 倍の版 = 座標を 2 倍）
+            elif uid.endswith("_mask") and kx == 1:
                 mb = mask_box(a)
                 meta["mbox"] = mb
                 meta["mch"] = chamfer(a, mb)
@@ -366,7 +430,7 @@ def hud4(olds, force, M):
 
 def gen_lines(parts):
     """C++ のヘッダ（XGearCCHudPartsGen.h）に足す行（HUD4 の数）"""
-    h4 = {p["id"]: p for p in parts if p.get("hver") == HUD4_VER and p["id"].startswith("H4_")}
+    h4 = {p["id"]: p for p in parts if p.get("hver") == HUD4_VER and p["id"].startswith("H4_") and not p["id"].endswith("_x2")}   # 🔴 HUD4d: 2 倍の版は番号を持たない（1 倍の数を使う）
     L = ["\t// 🔴 HUD4（Ric 2026-12-14・docs/94 §2.15）: 部品の数（絵の画素）。名前の番号 = H4I_<名>・大きさ H4W / H4H・板の形の箱 H4MB（x0, y0, x1, y1）と角の落とし H4MC"]
     # 🔴 末尾 _red = 赤の版（元の名前の部品が在る時だけ）。coremark_red は元の名前 coremark が無い = 1 つの部品（build_h4a で番号が抜けた）
     names = sorted({pid[3:] for pid in h4 if not pid.endswith(("_mask", "_glint")) and not (pid.endswith("_red") and pid[:-4] in h4)})

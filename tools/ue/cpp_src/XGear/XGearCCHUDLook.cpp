@@ -1689,9 +1689,9 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (GH4Live && XGearCCCfg::H4MapV() != 0 && HudW && HudW->MapReady() && HasPart(TEXT("H4MP_map_halo_b"))) { return DrawH4MapV2(Me, G); }   // 🔴 HUD4b 段 H1
 	if (GH4Live)
 	{
-		// 🔴 HUD4: 地図の枠 = minimap_frame（八角・線の箱 8〜422 × 13〜422 = 中心 215, 217.5）を八角の箱に合わせる + すりガラス
+		// 🔴 HUD4: 地図の枠 = minimap_frame（八角）を八角の箱に合わせる + すりガラス。🔴 HUD4d: 中心 = v3 の内の八角の中心 (217.4, 216.4)（前 = v2 の線の箱 8〜422 × 13〜422 の中心 215, 217.5）
 		const float Sm = FMath::Min(Ow5 / 414.f, Oh5 / 409.f);
-		H4Part(TEXT("minimap_frame"), XGearCCHudPartsGen::H4I_minimap_frame, Ox5 + Ow5 * 0.5f - 215.f * Sm, Oy5 + Oh5 * 0.5f - 217.5f * Sm, Sm);
+		H4Part(TEXT("minimap_frame"), XGearCCHudPartsGen::H4I_minimap_frame, Ox5 + Ow5 * 0.5f - 217.4f * Sm, Oy5 + Oh5 * 0.5f - 216.4f * Sm, Sm);
 	}
 	else if (G6 && HasPart(TEXT("U87")))
 	{
@@ -3752,7 +3752,7 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Wb = float(bAlt5b ? 3 : 2) * Pitch + Sk;
 				const float Stb = 0.55f * U, Ty = Ys - 12.f * U - 55.f * Stb, Tx = Xb0, Tw = Wb;
 				const FLinearColor Tr(Ae, Ae, Ae, Ae);
-				if (GH4Live) { const float Sg = (13.f * Stb) / 28.f; H4Part3(TEXT("boost_gauge"), XGearCCHudPartsGen::H4I_boost_gauge, Tx + 27.f * Stb - 16.f * Sg, Ty + 22.f * Stb - 15.f * Sg, (Tw - 61.f * Stb) + 32.f * Sg, 59.f * Sg, 60.f, 60.f, Ae); }   // 🔴 HUD4: 溝 = 中身の箱
+				if (GH4Live) { const float Sg = (13.f * Stb) / 28.f; H4Part3(TEXT("boost_gauge"), XGearCCHudPartsGen::H4I_boost_gauge, Tx + 27.f * Stb - 16.f * Sg, Ty + 22.f * Stb - 15.f * Sg, (Tw - 61.f * Stb) + 32.f * Sg, 59.f * Sg, 70.f, 70.f, Ae); }   /* 🔴 HUD4d: v3 の端の形 = 69 画素まで */   // 🔴 HUD4: 溝 = 中身の箱
 					else if (HasPart(TEXT("H3_bar_track"))) { LTex3(Tx, Ty, Tw, 55.f * Stb, TEXT("H3_bar_track"), 48.f, 48.f, Tr); }
 				else { LTile(Canvas, Tx, Ty + 18.f * Stb, Tw, 21.f * Stb, FLinearColor(0.f, 0.f, 0.02f, 0.55f * Ae)); }
 				const float Fx = Tx + 27.f * Stb, Fw = Tw - 61.f * Stb, Fy = Ty + 22.f * Stb, Fh = 13.f * Stb, Sl = 7.6f * Stb;
@@ -3961,7 +3961,7 @@ void AXGearCCHUD::DrawH4Top(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Sc = 12.f * U / FMath::Max(1.f, (H4_CAP_Hole[3] - H4_CAP_Hole[1]) * Th);
 		const float GxL = H4_CAP_Hole[0] * Tw, GxR = (1.f - H4_CAP_Hole[2]) * Tw;
 		const float Hd = Th * Sc, Y0 = FyC - Hd * (H4_CAP_Hole[1] + H4_CAP_Hole[3]) * 0.5f;
-		H4Part3(TEXT("capture_bar"), H4I_capture_bar, Fx - GxL * Sc, Y0, Fw + (GxL + GxR) * Sc, Hd, 60.f, 60.f);
+		H4Part3(TEXT("capture_bar"), H4I_capture_bar, Fx - GxL * Sc, Y0, Fw + (GxL + GxR) * Sc, Hd, 70.f, 70.f);   /* 🔴 HUD4d: v3 の端の形 = 69 画素まで */
 		const int8 OwnC = bMock ? int8(-1) : G->CoreOwner, Cap = bMock ? int8(-1) : G->CoreCapTeam;
 		const float Pg = FMath::Clamp(G->CoreProgress, 0.f, 1.f);
 		float Km = 0.f, Kt = 0.f;
@@ -4456,7 +4456,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		const FRowK& K = Rows[r];
 		const float Yt = ListBot + 4.f * U + Pitch * float(r), Cy = Yt + 46.f * Sf;
-		H4Part3(TEXT("feed_row"), H4I_feed_row, X0, Yt, Wd, Hd, 60.f, 70.f);
+		H4Part3(TEXT("feed_row"), H4I_feed_row, X0, Yt, Wd, Hd, 108.f, 70.f);   /* 🔴 HUD4d: v3 の板の形と照りの伸ばしてよい列 = 106〜362 */
 		if (!bMock && K.Killer == Me->NameTag) { LTile(Canvas, X0 + 30.f * Sf, Cy - 13.f * U, Wd - 60.f * Sf, 26.f * U, FLinearColor(CM.R, CM.G, CM.B, 0.14f)); }
 		else if (!bMock && K.Victim == Me->NameTag) { LTile(Canvas, X0 + 30.f * Sf, Cy - 13.f * U, Wd - 60.f * Sf, 26.f * U, FLinearColor(Hot.R, Hot.G, Hot.B, 0.14f)); }
 		auto Chip = [&](float Xc, int32 Ro, int32 Tm, float Al1)
@@ -4497,7 +4497,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Tw = H4W[H4I_player_panel], Th = H4H[H4I_player_panel];
 	const float XrLine = FMath::Max(X0 + 451.f * S, Xq - Gq);   // 伸ばすだけ（狭い画面で縮めない）
 	const float Wd = (XrLine - X0) + (Tw - 451.f) * S, Hd = Th * S;
-	const float CapL = 150.f, CapR = 64.f;
+	const float CapL = 150.f, CapR = 66.f;   /* 🔴 HUD4d: v3 の伸ばしてよい列 = 150〜399 */
 	H4Part3(TEXT("player_panel"), H4I_player_panel, X0, Y0, Wd, Hd, CapL, CapR, 1.f, Al1);
 	LookPanelRightPx = XrLine;
 	auto MapX = [&](float u)
@@ -6123,7 +6123,7 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 八角の枠（前と同じ所・すりガラス）
 	const float Ow5 = W * 0.169f, Oh5 = Ow5, Ox5 = W * 0.997f - Ow5, Oy5 = H * 0.985f - Oh5;
 	const float Sm = FMath::Min(Ow5 / 414.f, Oh5 / 409.f);
-	H4Part(TEXT("minimap_frame"), H4I_minimap_frame, Ox5 + Ow5 * 0.5f - 215.f * Sm, Oy5 + Oh5 * 0.5f - 217.5f * Sm, Sm);
+	H4Part(TEXT("minimap_frame"), H4I_minimap_frame, Ox5 + Ow5 * 0.5f - 217.4f * Sm, Oy5 + Oh5 * 0.5f - 216.4f * Sm, Sm);
 	FInPlate IpMap;
 	const float Cx = Ox5 + Ow5 * 0.5f, Cy = Oy5 + Oh5 * 0.5f, D = Ow5 * 0.80f, Rp = D * 0.5f, OwnY = Cy + 0.3f * Rp;
 	// 縮尺 = 前の地図（盤面の全体が八角に入る = 1 画素の m）の xgear.CCH4MapZoom 倍に寄せる

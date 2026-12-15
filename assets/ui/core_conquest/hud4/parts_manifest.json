@@ -1,194 +1,22 @@
 [
  {
-  "name": "ally_list4",
-  "kind": "plate",
-  "size": [
-   347,
-   312
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_ally_list4.png",
-   "masks/XGEAR_HUD4_ally_list4_mask.png",
-   "glints/XGEAR_HUD4_ally_list4_glint.png",
-   "parts_red/XGEAR_HUD4_ally_list4_red.png"
-  ]
- },
- {
-  "name": "score_emblem",
-  "kind": "plate",
-  "size": [
-   864,
-   167
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_score_emblem.png",
-   "masks/XGEAR_HUD4_score_emblem_mask.png",
-   "glints/XGEAR_HUD4_score_emblem_glint.png"
-  ]
- },
- {
-  "name": "currency_plate",
-  "kind": "plate",
-  "size": [
-   372,
-   90
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_currency_plate.png",
-   "masks/XGEAR_HUD4_currency_plate_mask.png",
-   "glints/XGEAR_HUD4_currency_plate_glint.png"
-  ]
- },
- {
-  "name": "capture_bar",
-  "kind": "plate",
-  "size": [
-   773,
-   65
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_capture_bar.png",
-   "masks/XGEAR_HUD4_capture_bar_mask.png",
-   "glints/XGEAR_HUD4_capture_bar_glint.png"
-  ]
- },
- {
-  "name": "item_slot",
-  "kind": "plate",
-  "size": [
-   142,
-   138
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_item_slot.png",
-   "masks/XGEAR_HUD4_item_slot_mask.png",
-   "glints/XGEAR_HUD4_item_slot_glint.png"
-  ]
- },
- {
-  "name": "item_slot_selected",
-  "kind": "plate",
-  "size": [
-   139,
-   136
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_item_slot_selected.png",
-   "masks/XGEAR_HUD4_item_slot_selected_mask.png",
-   "glints/XGEAR_HUD4_item_slot_selected_glint.png",
-   "parts_red/XGEAR_HUD4_item_slot_selected_red.png"
-  ]
- },
- {
-  "name": "item_slot_bought",
-  "kind": "plate",
-  "size": [
-   142,
-   137
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_item_slot_bought.png",
-   "masks/XGEAR_HUD4_item_slot_bought_mask.png",
-   "glints/XGEAR_HUD4_item_slot_bought_glint.png"
-  ]
- },
- {
-  "name": "coremark_blue",
-  "kind": "mark",
-  "size": [
-   78,
-   78
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_coremark_blue.png"
-  ]
- },
- {
-  "name": "coremark_neutral",
-  "kind": "mark",
-  "size": [
-   78,
-   78
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_coremark_neutral.png"
-  ]
- },
- {
-  "name": "coremark_red",
-  "kind": "mark",
-  "size": [
-   77,
-   78
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_coremark_red.png"
-  ]
- },
- {
-  "name": "ult_ring",
-  "kind": "plate",
-  "size": [
-   145,
-   149
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_ult_ring.png",
-   "masks/XGEAR_HUD4_ult_ring_mask.png",
-   "glints/XGEAR_HUD4_ult_ring_glint.png"
-  ]
- },
- {
-  "name": "ally_row",
-  "kind": "plate",
-  "size": [
-   406,
-   91
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_ally_row.png",
-   "masks/XGEAR_HUD4_ally_row_mask.png",
-   "glints/XGEAR_HUD4_ally_row_glint.png",
-   "parts_red/XGEAR_HUD4_ally_row_red.png"
-  ]
- },
- {
-  "name": "bar_track",
-  "kind": "plate",
-  "size": [
-   276,
-   45
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_bar_track.png",
-   "masks/XGEAR_HUD4_bar_track_mask.png",
-   "glints/XGEAR_HUD4_bar_track_glint.png"
-  ]
- },
- {
   "name": "skill_slot",
   "kind": "plate",
   "size": [
    100,
    98
   ],
+  "size_x2": [
+   200,
+   196
+  ],
   "files": [
    "parts/XGEAR_HUD4_skill_slot.png",
    "masks/XGEAR_HUD4_skill_slot_mask.png",
-   "glints/XGEAR_HUD4_skill_slot_glint.png"
-  ]
- },
- {
-  "name": "keycap",
-  "kind": "plate",
-  "size": [
-   100,
-   56
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_keycap.png",
-   "masks/XGEAR_HUD4_keycap_mask.png",
-   "glints/XGEAR_HUD4_keycap_glint.png"
+   "glints/XGEAR_HUD4_skill_slot_glint.png",
+   "x2/parts/XGEAR_HUD4_skill_slot.png",
+   "x2/masks/XGEAR_HUD4_skill_slot_mask.png",
+   "x2/glints/XGEAR_HUD4_skill_slot_glint.png"
   ]
  },
  {
@@ -198,11 +26,39 @@
    100,
    98
   ],
+  "size_x2": [
+   200,
+   196
+  ],
   "files": [
    "parts/XGEAR_HUD4_skill_slot_selected.png",
    "masks/XGEAR_HUD4_skill_slot_selected_mask.png",
    "glints/XGEAR_HUD4_skill_slot_selected_glint.png",
-   "parts_red/XGEAR_HUD4_skill_slot_selected_red.png"
+   "parts_red/XGEAR_HUD4_skill_slot_selected_red.png",
+   "x2/parts/XGEAR_HUD4_skill_slot_selected.png",
+   "x2/masks/XGEAR_HUD4_skill_slot_selected_mask.png",
+   "x2/glints/XGEAR_HUD4_skill_slot_selected_glint.png",
+   "x2/parts_red/XGEAR_HUD4_skill_slot_selected_red.png"
+  ]
+ },
+ {
+  "name": "keycap",
+  "kind": "plate",
+  "size": [
+   100,
+   56
+  ],
+  "size_x2": [
+   200,
+   112
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_keycap.png",
+   "masks/XGEAR_HUD4_keycap_mask.png",
+   "glints/XGEAR_HUD4_keycap_glint.png",
+   "x2/parts/XGEAR_HUD4_keycap.png",
+   "x2/masks/XGEAR_HUD4_keycap_mask.png",
+   "x2/glints/XGEAR_HUD4_keycap_glint.png"
   ]
  },
  {
@@ -212,11 +68,169 @@
    100,
    56
   ],
+  "size_x2": [
+   200,
+   112
+  ],
   "files": [
    "parts/XGEAR_HUD4_keycap_selected.png",
    "masks/XGEAR_HUD4_keycap_selected_mask.png",
    "glints/XGEAR_HUD4_keycap_selected_glint.png",
-   "parts_red/XGEAR_HUD4_keycap_selected_red.png"
+   "parts_red/XGEAR_HUD4_keycap_selected_red.png",
+   "x2/parts/XGEAR_HUD4_keycap_selected.png",
+   "x2/masks/XGEAR_HUD4_keycap_selected_mask.png",
+   "x2/glints/XGEAR_HUD4_keycap_selected_glint.png",
+   "x2/parts_red/XGEAR_HUD4_keycap_selected_red.png"
+  ]
+ },
+ {
+  "name": "item_slot",
+  "kind": "plate",
+  "size": [
+   142,
+   149
+  ],
+  "size_x2": [
+   284,
+   298
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_item_slot.png",
+   "masks/XGEAR_HUD4_item_slot_mask.png",
+   "glints/XGEAR_HUD4_item_slot_glint.png",
+   "x2/parts/XGEAR_HUD4_item_slot.png",
+   "x2/masks/XGEAR_HUD4_item_slot_mask.png",
+   "x2/glints/XGEAR_HUD4_item_slot_glint.png"
+  ]
+ },
+ {
+  "name": "item_slot_selected",
+  "kind": "plate",
+  "size": [
+   142,
+   149
+  ],
+  "size_x2": [
+   284,
+   298
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_item_slot_selected.png",
+   "masks/XGEAR_HUD4_item_slot_selected_mask.png",
+   "glints/XGEAR_HUD4_item_slot_selected_glint.png",
+   "parts_red/XGEAR_HUD4_item_slot_selected_red.png",
+   "x2/parts/XGEAR_HUD4_item_slot_selected.png",
+   "x2/masks/XGEAR_HUD4_item_slot_selected_mask.png",
+   "x2/glints/XGEAR_HUD4_item_slot_selected_glint.png",
+   "x2/parts_red/XGEAR_HUD4_item_slot_selected_red.png"
+  ]
+ },
+ {
+  "name": "item_slot_bought",
+  "kind": "plate",
+  "size": [
+   142,
+   149
+  ],
+  "size_x2": [
+   284,
+   298
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_item_slot_bought.png",
+   "masks/XGEAR_HUD4_item_slot_bought_mask.png",
+   "glints/XGEAR_HUD4_item_slot_bought_glint.png",
+   "x2/parts/XGEAR_HUD4_item_slot_bought.png",
+   "x2/masks/XGEAR_HUD4_item_slot_bought_mask.png",
+   "x2/glints/XGEAR_HUD4_item_slot_bought_glint.png"
+  ]
+ },
+ {
+  "name": "coremark_blue",
+  "kind": "mark",
+  "size": [
+   78,
+   78
+  ],
+  "size_x2": [
+   156,
+   156
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_coremark_blue.png",
+   "x2/parts/XGEAR_HUD4_coremark_blue.png"
+  ]
+ },
+ {
+  "name": "coremark_neutral",
+  "kind": "mark",
+  "size": [
+   78,
+   78
+  ],
+  "size_x2": [
+   156,
+   156
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_coremark_neutral.png",
+   "x2/parts/XGEAR_HUD4_coremark_neutral.png"
+  ]
+ },
+ {
+  "name": "coremark_red",
+  "kind": "mark",
+  "size": [
+   77,
+   78
+  ],
+  "size_x2": [
+   154,
+   156
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_coremark_red.png",
+   "x2/parts/XGEAR_HUD4_coremark_red.png"
+  ]
+ },
+ {
+  "name": "ult_ring",
+  "kind": "plate",
+  "size": [
+   145,
+   149
+  ],
+  "size_x2": [
+   290,
+   298
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_ult_ring.png",
+   "masks/XGEAR_HUD4_ult_ring_mask.png",
+   "glints/XGEAR_HUD4_ult_ring_glint.png",
+   "x2/parts/XGEAR_HUD4_ult_ring.png",
+   "x2/masks/XGEAR_HUD4_ult_ring_mask.png",
+   "x2/glints/XGEAR_HUD4_ult_ring_glint.png"
+  ]
+ },
+ {
+  "name": "bar_track",
+  "kind": "plate",
+  "size": [
+   276,
+   45
+  ],
+  "size_x2": [
+   552,
+   90
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_bar_track.png",
+   "masks/XGEAR_HUD4_bar_track_mask.png",
+   "glints/XGEAR_HUD4_bar_track_glint.png",
+   "x2/parts/XGEAR_HUD4_bar_track.png",
+   "x2/masks/XGEAR_HUD4_bar_track_mask.png",
+   "x2/glints/XGEAR_HUD4_bar_track_glint.png"
   ]
  },
  {
@@ -226,9 +240,15 @@
    233,
    36
   ],
+  "size_x2": [
+   466,
+   72
+  ],
   "files": [
    "parts/XGEAR_HUD4_bar_fill_blue.png",
-   "parts_red/XGEAR_HUD4_bar_fill_blue_red.png"
+   "parts_red/XGEAR_HUD4_bar_fill_blue_red.png",
+   "x2/parts/XGEAR_HUD4_bar_fill_blue.png",
+   "x2/parts_red/XGEAR_HUD4_bar_fill_blue_red.png"
   ]
  },
  {
@@ -238,124 +258,29 @@
    240,
    37
   ],
-  "files": [
-   "parts/XGEAR_HUD4_bar_fill_green.png"
-  ]
- },
- {
-  "name": "minimap_frame",
-  "kind": "plate",
-  "size": [
-   436,
-   430
+  "size_x2": [
+   480,
+   74
   ],
   "files": [
-   "parts/XGEAR_HUD4_minimap_frame.png",
-   "masks/XGEAR_HUD4_minimap_frame_mask.png",
-   "glints/XGEAR_HUD4_minimap_frame_glint.png"
-  ]
- },
- {
-  "name": "player_panel",
-  "kind": "plate",
-  "size": [
-   464,
-   180
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_player_panel.png",
-   "masks/XGEAR_HUD4_player_panel_mask.png",
-   "glints/XGEAR_HUD4_player_panel_glint.png",
-   "parts_red/XGEAR_HUD4_player_panel_red.png"
-  ]
- },
- {
-  "name": "purchase_strip",
-  "kind": "plate",
-  "size": [
-   648,
-   123
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_purchase_strip.png",
-   "masks/XGEAR_HUD4_purchase_strip_mask.png",
-   "glints/XGEAR_HUD4_purchase_strip_glint.png"
+   "parts/XGEAR_HUD4_bar_fill_green.png",
+   "x2/parts/XGEAR_HUD4_bar_fill_green.png"
   ]
  },
  {
   "name": "gather_segment",
+  "kind": "mark",
   "size": [
    71,
    33
   ],
-  "files": [
-   "parts/XGEAR_HUD4_gather_segment.png"
-  ]
- },
- {
-  "name": "gather_strip",
-  "kind": "plate",
-  "size": [
-   583,
-   74
+  "size_x2": [
+   142,
+   66
   ],
   "files": [
-   "parts/XGEAR_HUD4_gather_strip.png",
-   "masks/XGEAR_HUD4_gather_strip_mask.png",
-   "glints/XGEAR_HUD4_gather_strip_glint.png"
-  ]
- },
- {
-  "name": "relic_tag",
-  "kind": "plate",
-  "size": [
-   262,
-   74
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_relic_tag.png",
-   "masks/XGEAR_HUD4_relic_tag_mask.png",
-   "glints/XGEAR_HUD4_relic_tag_glint.png"
-  ]
- },
- {
-  "name": "respawn_ring",
-  "kind": "plate",
-  "size": [
-   164,
-   216
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_respawn_ring.png",
-   "masks/XGEAR_HUD4_respawn_ring_mask.png",
-   "glints/XGEAR_HUD4_respawn_ring_glint.png"
-  ]
- },
- {
-  "name": "respawn_ring_fill",
-  "kind": "plate",
-  "size": [
-   164,
-   166
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_respawn_ring_fill.png",
-   "masks/XGEAR_HUD4_respawn_ring_fill_mask.png",
-   "glints/XGEAR_HUD4_respawn_ring_fill_glint.png",
-   "parts_red/XGEAR_HUD4_respawn_ring_fill_red.png"
-  ]
- },
- {
-  "name": "boost_gauge",
-  "kind": "plate",
-  "size": [
-   616,
-   59
-  ],
-  "files": [
-   "parts/XGEAR_HUD4_boost_gauge.png",
-   "masks/XGEAR_HUD4_boost_gauge_mask.png",
-   "glints/XGEAR_HUD4_boost_gauge_glint.png"
+   "parts/XGEAR_HUD4_gather_segment.png",
+   "x2/parts/XGEAR_HUD4_gather_segment.png"
   ]
  },
  {
@@ -365,8 +290,13 @@
    90,
    67
   ],
+  "size_x2": [
+   180,
+   134
+  ],
   "files": [
-   "parts/XGEAR_HUD4_corner_tl.png"
+   "parts/XGEAR_HUD4_corner_tl.png",
+   "x2/parts/XGEAR_HUD4_corner_tl.png"
   ]
  },
  {
@@ -376,8 +306,13 @@
    88,
    66
   ],
+  "size_x2": [
+   176,
+   132
+  ],
   "files": [
-   "parts/XGEAR_HUD4_corner_tr.png"
+   "parts/XGEAR_HUD4_corner_tr.png",
+   "x2/parts/XGEAR_HUD4_corner_tr.png"
   ]
  },
  {
@@ -387,8 +322,13 @@
    89,
    64
   ],
+  "size_x2": [
+   178,
+   128
+  ],
   "files": [
-   "parts/XGEAR_HUD4_corner_bl.png"
+   "parts/XGEAR_HUD4_corner_bl.png",
+   "x2/parts/XGEAR_HUD4_corner_bl.png"
   ]
  },
  {
@@ -398,8 +338,13 @@
    88,
    65
   ],
+  "size_x2": [
+   176,
+   130
+  ],
   "files": [
-   "parts/XGEAR_HUD4_corner_br.png"
+   "parts/XGEAR_HUD4_corner_br.png",
+   "x2/parts/XGEAR_HUD4_corner_br.png"
   ]
  },
  {
@@ -409,8 +354,13 @@
    163,
    36
   ],
+  "size_x2": [
+   326,
+   72
+  ],
   "files": [
-   "parts/XGEAR_HUD4_node_line_short.png"
+   "parts/XGEAR_HUD4_node_line_short.png",
+   "x2/parts/XGEAR_HUD4_node_line_short.png"
   ]
  },
  {
@@ -420,8 +370,13 @@
    209,
    37
   ],
+  "size_x2": [
+   418,
+   74
+  ],
   "files": [
-   "parts/XGEAR_HUD4_node_line_long.png"
+   "parts/XGEAR_HUD4_node_line_long.png",
+   "x2/parts/XGEAR_HUD4_node_line_long.png"
   ]
  },
  {
@@ -431,8 +386,293 @@
    109,
    30
   ],
+  "size_x2": [
+   218,
+   60
+  ],
   "files": [
-   "parts/XGEAR_HUD4_accent_segment.png"
+   "parts/XGEAR_HUD4_accent_segment.png",
+   "x2/parts/XGEAR_HUD4_accent_segment.png"
+  ]
+ },
+ {
+  "name": "player_panel",
+  "kind": "plate",
+  "size": [
+   464,
+   180
+  ],
+  "size_x2": [
+   928,
+   360
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_player_panel.png",
+   "masks/XGEAR_HUD4_player_panel_mask.png",
+   "glints/XGEAR_HUD4_player_panel_glint.png",
+   "parts_red/XGEAR_HUD4_player_panel_red.png",
+   "parts_nobar/XGEAR_HUD4_player_panel_nobar.png",
+   "parts_nobar/XGEAR_HUD4_player_panel_nobar_red.png",
+   "x2/parts/XGEAR_HUD4_player_panel.png",
+   "x2/masks/XGEAR_HUD4_player_panel_mask.png",
+   "x2/glints/XGEAR_HUD4_player_panel_glint.png",
+   "x2/parts_red/XGEAR_HUD4_player_panel_red.png",
+   "x2/parts_nobar/XGEAR_HUD4_player_panel_nobar.png",
+   "x2/parts_nobar/XGEAR_HUD4_player_panel_nobar_red.png"
+  ]
+ },
+ {
+  "name": "minimap_frame",
+  "kind": "plate",
+  "size": [
+   436,
+   430
+  ],
+  "size_x2": [
+   872,
+   860
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_minimap_frame.png",
+   "masks/XGEAR_HUD4_minimap_frame_mask.png",
+   "glints/XGEAR_HUD4_minimap_frame_glint.png",
+   "x2/parts/XGEAR_HUD4_minimap_frame.png",
+   "x2/masks/XGEAR_HUD4_minimap_frame_mask.png",
+   "x2/glints/XGEAR_HUD4_minimap_frame_glint.png"
+  ]
+ },
+ {
+  "name": "ally_row",
+  "kind": "plate",
+  "size": [
+   406,
+   91
+  ],
+  "size_x2": [
+   812,
+   182
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_ally_row.png",
+   "masks/XGEAR_HUD4_ally_row_mask.png",
+   "glints/XGEAR_HUD4_ally_row_glint.png",
+   "parts_red/XGEAR_HUD4_ally_row_red.png",
+   "parts_nobar/XGEAR_HUD4_ally_row_nobar.png",
+   "parts_nobar/XGEAR_HUD4_ally_row_nobar_red.png",
+   "x2/parts/XGEAR_HUD4_ally_row.png",
+   "x2/masks/XGEAR_HUD4_ally_row_mask.png",
+   "x2/glints/XGEAR_HUD4_ally_row_glint.png",
+   "x2/parts_red/XGEAR_HUD4_ally_row_red.png",
+   "x2/parts_nobar/XGEAR_HUD4_ally_row_nobar.png",
+   "x2/parts_nobar/XGEAR_HUD4_ally_row_nobar_red.png"
+  ]
+ },
+ {
+  "name": "ally_list4",
+  "kind": "plate",
+  "size": [
+   347,
+   312
+  ],
+  "size_x2": [
+   694,
+   624
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_ally_list4.png",
+   "masks/XGEAR_HUD4_ally_list4_mask.png",
+   "glints/XGEAR_HUD4_ally_list4_glint.png",
+   "parts_red/XGEAR_HUD4_ally_list4_red.png",
+   "parts_nobar/XGEAR_HUD4_ally_list4_nobar.png",
+   "parts_nobar/XGEAR_HUD4_ally_list4_nobar_red.png",
+   "x2/parts/XGEAR_HUD4_ally_list4.png",
+   "x2/masks/XGEAR_HUD4_ally_list4_mask.png",
+   "x2/glints/XGEAR_HUD4_ally_list4_glint.png",
+   "x2/parts_red/XGEAR_HUD4_ally_list4_red.png",
+   "x2/parts_nobar/XGEAR_HUD4_ally_list4_nobar.png",
+   "x2/parts_nobar/XGEAR_HUD4_ally_list4_nobar_red.png"
+  ]
+ },
+ {
+  "name": "score_emblem",
+  "kind": "plate",
+  "size": [
+   864,
+   167
+  ],
+  "size_x2": [
+   1728,
+   334
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_score_emblem.png",
+   "masks/XGEAR_HUD4_score_emblem_mask.png",
+   "glints/XGEAR_HUD4_score_emblem_glint.png",
+   "x2/parts/XGEAR_HUD4_score_emblem.png",
+   "x2/masks/XGEAR_HUD4_score_emblem_mask.png",
+   "x2/glints/XGEAR_HUD4_score_emblem_glint.png"
+  ]
+ },
+ {
+  "name": "capture_bar",
+  "kind": "plate",
+  "size": [
+   773,
+   65
+  ],
+  "size_x2": [
+   1546,
+   130
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_capture_bar.png",
+   "masks/XGEAR_HUD4_capture_bar_mask.png",
+   "glints/XGEAR_HUD4_capture_bar_glint.png",
+   "x2/parts/XGEAR_HUD4_capture_bar.png",
+   "x2/masks/XGEAR_HUD4_capture_bar_mask.png",
+   "x2/glints/XGEAR_HUD4_capture_bar_glint.png"
+  ]
+ },
+ {
+  "name": "boost_gauge",
+  "kind": "plate",
+  "size": [
+   616,
+   59
+  ],
+  "size_x2": [
+   1232,
+   118
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_boost_gauge.png",
+   "masks/XGEAR_HUD4_boost_gauge_mask.png",
+   "glints/XGEAR_HUD4_boost_gauge_glint.png",
+   "x2/parts/XGEAR_HUD4_boost_gauge.png",
+   "x2/masks/XGEAR_HUD4_boost_gauge_mask.png",
+   "x2/glints/XGEAR_HUD4_boost_gauge_glint.png"
+  ]
+ },
+ {
+  "name": "gather_strip",
+  "kind": "plate",
+  "size": [
+   583,
+   74
+  ],
+  "size_x2": [
+   1166,
+   148
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_gather_strip.png",
+   "masks/XGEAR_HUD4_gather_strip_mask.png",
+   "glints/XGEAR_HUD4_gather_strip_glint.png",
+   "x2/parts/XGEAR_HUD4_gather_strip.png",
+   "x2/masks/XGEAR_HUD4_gather_strip_mask.png",
+   "x2/glints/XGEAR_HUD4_gather_strip_glint.png"
+  ]
+ },
+ {
+  "name": "relic_tag",
+  "kind": "plate",
+  "size": [
+   262,
+   74
+  ],
+  "size_x2": [
+   524,
+   148
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_relic_tag.png",
+   "masks/XGEAR_HUD4_relic_tag_mask.png",
+   "glints/XGEAR_HUD4_relic_tag_glint.png",
+   "x2/parts/XGEAR_HUD4_relic_tag.png",
+   "x2/masks/XGEAR_HUD4_relic_tag_mask.png",
+   "x2/glints/XGEAR_HUD4_relic_tag_glint.png"
+  ]
+ },
+ {
+  "name": "currency_plate",
+  "kind": "plate",
+  "size": [
+   372,
+   90
+  ],
+  "size_x2": [
+   744,
+   180
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_currency_plate.png",
+   "masks/XGEAR_HUD4_currency_plate_mask.png",
+   "glints/XGEAR_HUD4_currency_plate_glint.png",
+   "x2/parts/XGEAR_HUD4_currency_plate.png",
+   "x2/masks/XGEAR_HUD4_currency_plate_mask.png",
+   "x2/glints/XGEAR_HUD4_currency_plate_glint.png"
+  ]
+ },
+ {
+  "name": "purchase_strip",
+  "kind": "plate",
+  "size": [
+   648,
+   123
+  ],
+  "size_x2": [
+   1296,
+   246
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_purchase_strip.png",
+   "masks/XGEAR_HUD4_purchase_strip_mask.png",
+   "glints/XGEAR_HUD4_purchase_strip_glint.png",
+   "x2/parts/XGEAR_HUD4_purchase_strip.png",
+   "x2/masks/XGEAR_HUD4_purchase_strip_mask.png",
+   "x2/glints/XGEAR_HUD4_purchase_strip_glint.png"
+  ]
+ },
+ {
+  "name": "respawn_ring",
+  "kind": "plate",
+  "size": [
+   164,
+   216
+  ],
+  "size_x2": [
+   328,
+   432
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_respawn_ring.png",
+   "masks/XGEAR_HUD4_respawn_ring_mask.png",
+   "glints/XGEAR_HUD4_respawn_ring_glint.png",
+   "x2/parts/XGEAR_HUD4_respawn_ring.png",
+   "x2/masks/XGEAR_HUD4_respawn_ring_mask.png",
+   "x2/glints/XGEAR_HUD4_respawn_ring_glint.png"
+  ]
+ },
+ {
+  "name": "respawn_ring_fill",
+  "kind": "plate",
+  "size": [
+   164,
+   166
+  ],
+  "size_x2": [
+   328,
+   332
+  ],
+  "files": [
+   "parts/XGEAR_HUD4_respawn_ring_fill.png",
+   "masks/XGEAR_HUD4_respawn_ring_fill_mask.png",
+   "glints/XGEAR_HUD4_respawn_ring_fill_glint.png",
+   "parts_red/XGEAR_HUD4_respawn_ring_fill_red.png",
+   "x2/parts/XGEAR_HUD4_respawn_ring_fill.png",
+   "x2/masks/XGEAR_HUD4_respawn_ring_fill_mask.png",
+   "x2/glints/XGEAR_HUD4_respawn_ring_fill_glint.png",
+   "x2/parts_red/XGEAR_HUD4_respawn_ring_fill_red.png"
   ]
  }
 ]
