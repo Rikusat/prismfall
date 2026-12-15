@@ -37,16 +37,17 @@ def rows_of(d, sel, key, tmap=None):
 
 def main():
     out = sys.argv[1]
-    sfx = sys.argv[2] if len(sys.argv) > 2 else "v"   # 撮影の札の末尾（v = build_g6 / w = build_g7）
+    sfx = sys.argv[2] if len(sys.argv) > 2 else "v"   # 撮影の札の末尾（v = build_g6 / w = build_g7）。カンマ区切り 4 つ = 帯・秒読み・勝利・小さな 4 つ
+    S4 = sfx.split(",") if "," in sfx else [sfx] * 4
     off = float(sys.argv[3]) if len(sys.argv) > 3 else 0.55   # 秒読みの表示とログの差（枚の小数で読む）
     os.makedirs(out, exist_ok=True)
     # 帯（遅く 10・保つ 0.5 秒 / 見本は 0.51 秒から・字が消え始め 3.85 秒）
-    d = B + "/shot_G1" + sfx
+    d = B + "/shot_G1" + S4[0]
     sel = at(d, "[CC-H4BAND] 出した", 10, 0.51, [0.19, 0.39, 0.55, 0.88, 1.17, 1.27], ["線が伸びる", "板が出る", "字が開く", "保つ", "字が消える", "線と板が縮む"])
     tm = lambda tau: 0.51 + (tau if tau < 1.12 else 0.62 + 2.72 + (tau - 1.12))
     g.strip(rows_of(d, sel, "band", tm), (470, 236, 1450, 362), out + "/Gp1_band.jpg")
     # 秒読み v4（遅く 4・枚の数で合わせた = 見本の残り 5.00 秒は 1.79 秒）
-    d = B + "/shot_G2" + sfx
+    d = B + "/shot_G2" + S4[1]
     # ログの時刻 τ = 10 −（表示の残り + 0.55）: 残り 4.69 → 4.76 / 0.44 → 9.01 / 0 の 0.30 秒後 → 9.75 / 0.85 秒後 → 10.30 / 1.45 秒後 → 10.90
     want = [10 - (4.69 + off), 10 - (0.44 + off), 10 - (-0.30 + off), 10 - (-0.85 + off), 10 - (-1.45 + off)]
     labs = ["残り 4.69（小数が入った後）", "残り 0.44", "0.00 で止まる（0 の 0.3 秒後）", "輪が溶けて出撃の帯の線（0.85 秒後）", "試合の画の上に出撃の帯（1.45 秒後）"]
@@ -57,15 +58,15 @@ def main():
     sel = at(d, "倒れから 0.0 秒", 4, 1.79 + 5 + off - 10, want, labs)
     g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
     # 勝利（見本は 0.585 秒から・遅く = x の撮影は 10 / 前は 5）
-    d = B + "/shot_G3" + sfx
-    vs = 10 if sfx in ("x", "y") else 5
+    d = B + "/shot_G3" + S4[2]
+    vs = 10 if S4[2] in ("x", "y") else 5
     sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"])
     g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
     # 小さな 4 つ（遅くなし）: 出来事の始まり = 口を変えた段の行の時刻から数える（見本の始まり = 2 つ目の行 3.2 秒・妨害 6.15 秒・危険の縁 9.4 秒 = 画素で測った）
-    d = B + "/shot_G4" + sfx
+    d = B + "/shot_G4" + S4[3]
     sh = g.shots(d)
-    s4 = 4.0 if sfx == "y" else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
-    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if sfx == "y" else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
+    s4 = 4.0 if S4[3] == "y" else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
+    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if S4[3] == "y" else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
     def at4(step, dt):
         t0 = g.first(d, "[CC-HUD-SEQ] 実秒 %.1f" % step)
         n = min(sh, key=lambda k: abs((sh[k] - t0) / s4 - dt))
