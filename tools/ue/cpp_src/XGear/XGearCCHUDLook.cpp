@@ -4670,7 +4670,8 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	else if (bGBandCur)
 	{
-		FTopLayer Tl(&HudListTop);
+		FXGearCCHudList Hidden;   // 🔴 段 H 直し 1: 全体の地図の間は帯を捨てる一覧へ描く（見本 = 上の得点と体力の板だけ・帯の時間は進む）
+		FTopLayer Tl(XGearCCCfg::MapOpen() ? &Hidden : &HudListTop);
 		const FLinearColor Co = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
 		const FLinearColor Ca = GBandCur.bOwn ? Lift(Co, 0.85f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f);   // 🔴 直し 6: 見本 = 味方の出来事も白に近い
 		if (!H4BandDraw(298.f * K, GBandCur.A, GBandCur.B, Ca, (Now - GBandCur.T0) / H4Slow(), FMath::Clamp(GXGearCCH4BandHold, 0.5f, 10.f), 330.f)) { bGBandCur = false; }
@@ -6086,6 +6087,7 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ④ 縁の印 = 角度で離す（近い物は最小 14° あける）→ 印 + 外向きの三角 + 距離（コア・サブ拠点）
 	Rims.Sort([](const FRim& A, const FRim& Bb) { return A.Ang < Bb.Ang; });
 	const float MinGap = FMath::DegreesToRadians(14.f);
+	TArray<FBox2f> LabBox;   // 🔴 段 H 直し 1: 置いた距離の字の箱（重なったら内へずらす）
 	for (int32 i = 1; i < Rims.Num(); ++i) { if (Rims[i].Ang - Rims[i - 1].Ang < MinGap) { Rims[i].Ang = Rims[i - 1].Ang + MinGap; } }
 	for (FRim& R : Rims)
 	{
@@ -6099,8 +6101,18 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Tri(R.P.X + R.Dir.X * (Si * 0.62f + 3.f * Kh), R.P.Y + R.Dir.Y * (Si * 0.62f + 3.f * Kh), R.Dir, (bSmall ? 4.f : 6.f) * Kh, FLinearColor(0.95f, 0.97f, 1.f, 0.95f));
 		if (!bSmall)
 		{
-			const FVector2f Tp = R.P - R.Dir * (Si * 0.95f + 10.f * Kh);
-			H4Text(Canvas, Tp.X, Tp.Y, FString::Printf(TEXT("%dm"), FMath::RoundToInt(R.Dist)), FLinearColor(0.92f, 0.95f, 1.f, 0.95f), 18.f * Kh, 1);
+			const FString Ds = FString::Printf(TEXT("%dm"), FMath::RoundToInt(R.Dist));
+			const float Tpx = 16.f * Kh, Tw = H3TextW(Canvas, Ds, Tpx), Th = Tpx;
+			FVector2f Tp = R.P - R.Dir * (Si * 0.95f + 10.f * Kh);
+			for (int32 t = 0; t < 4; ++t)   // 🔴 段 H 直し 1: 前に置いた字と重なったら さらに内へ（見本 = 距離の字は重ならない）
+			{
+				const FBox2f Bb(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - Th * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + Th * 0.6f));
+				bool bHit = false;
+				for (const FBox2f& O : LabBox) { if (O.Intersect(Bb)) { bHit = true; break; } }
+				if (!bHit || t == 3) { LabBox.Add(Bb); break; }
+				Tp -= R.Dir * (Th * 1.15f);
+			}
+			H4Text(Canvas, Tp.X, Tp.Y, Ds, FLinearColor(0.92f, 0.95f, 1.f, 0.95f), Tpx, 1, 0.73f);   // 🔴 段 H 直し 1: 見本 = 約 16 px（前 = 字の下限の 22 px）
 		}
 		++GMapPinN;
 	}
