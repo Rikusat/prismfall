@@ -12546,7 +12546,7 @@
    "pot": false,
    "hver": "h4h",
    "src": "assets/ui/core_conquest/hud4_map_cc/gen/XGEAR_HUD4_map_halo_b.png",
-   "src_sha": "6caad9fc7299969e",
+   "src_sha": "d34a41ad657ad994",
    "src_px": [
     1024,
     1024
@@ -12563,7 +12563,7 @@
      "w": 1024,
      "h": 1024,
      "kb": 109,
-     "sha": "b08970326ae222a9"
+     "sha": "c4dbc7903e2099fc"
     }
    ]
   },
