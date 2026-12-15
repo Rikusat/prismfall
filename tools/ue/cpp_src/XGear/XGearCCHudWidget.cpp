@@ -487,6 +487,21 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上
 	if (Store.Num() > 0) { L = PaintList(Store, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
+	// 🔴 HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む（xgear.CCHudStamp 1 のときだけ・既定 0 = 描かない）。
+	//    撮影の遅れがランごとに違い（0〜0.5 秒）、段 G の批評で 4 回時刻を読み違えた = 枚そのものから時刻を読む。
+	//    左下の 26 升（8 画素）: 頭の 2 つ = 白と黒の見本 / 次の 24 = GetRealTimeSeconds のミリ秒の下 24 ビット（下位から・白 = 1）。HUD の一覧の外 = 乱れ・ぼかし・閃きの上
+	if (XGearCCCfg::HudStamp() != 0 && GetWorld())
+	{
+		const uint32 Ms = uint32(FMath::Max(0.0, double(GetWorld()->GetRealTimeSeconds())) * 1000.0) & 0xFFFFFFu;
+		const float InvS = 1.f / FMath::Max(0.01f, G.Scale), Bs = 8.f, Yb = G.GetLocalSize().Y * G.Scale - 44.f;
+		const FSlateBrush* Wb = FCoreStyle::Get().GetBrush("WhiteBrush");
+		++L;
+		for (int32 i = 0; i < 26; ++i)
+		{
+			const bool bOn = (i == 0) || (i >= 2 && ((Ms >> (i - 2)) & 1u) != 0);
+			FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(Bs * InvS, Bs * InvS), FSlateLayoutTransform(FVector2f((4.f + Bs * float(i)) * InvS, Yb * InvS))), Wb, ESlateDrawEffect::None, bOn ? FLinearColor::White : FLinearColor::Black);
+		}
+	}
 	return L;
 }
 
@@ -591,7 +606,7 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			{
 				Fi.OutlineSettings = FFontOutlineSettings(2, T.Col);   // 🔴 直し 8: 輪郭 2 px（1 px は見えなかった）
 				Fi.OutlineSettings.bSeparateFillAlpha = true;
-				Tc.A = T.Col.A * (1.f - FMath::Clamp(T.Hollow, 0.f, 1.f));
+				Tc.A = T.Col.A * FMath::Max(0.22f, 1.f - FMath::Clamp(T.Hollow, 0.f, 1.f));   // 🔴 直し 10: 塗り 0 = Slate が不透明度 0 の字を捨てる = 輪郭も出なかった → 塗り 22 % を残す
 			}
 			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, Tc);
 			if (T.bBold)   // 🔴 HUD4b 段 G 直し 2: 太らせる = 同じ字を字の色の 1 画素の縁取りでもう 1 回（暗い縁は外側の 1 画素が残る）

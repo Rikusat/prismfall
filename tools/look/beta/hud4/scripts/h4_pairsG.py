@@ -15,10 +15,10 @@ MP = {"band": INC + "/hud4_motion_banner_v1_20261215.mp4", "resp": INC + "/hud4_
       "vic": INC + "/hud4_motion_victory_v1_20261215.mp4", "small": INC + "/hud4_motion_small_v1_20261215.mp4"}
 
 
-def at(d, pat, slow, m0, want, lab):
-    """want = 動きの時刻の候補（いちばん近い枚を選ぶ）→ (見出し, UE の枚, 見本の時刻)"""
-    t0 = g.first(d, pat)
-    sh = g.shots(d)
+def at(d, pat, slow, m0, want, lab, step=None):
+    """want = 動きの時刻の候補（いちばん近い枚を選ぶ）→ (見出し, UE の枚, 見本の時刻)。step = 口を変えた段（枚の刻みが在れば刻みで時刻を読む）"""
+    sh, t0, how = g.frame_times(d, pat, step)
+    print("  %s: 時刻 = %s" % (os.path.basename(d), how))
     out = []
     for w, l in zip(want, lab):
         n = min(sh, key=lambda k: abs((sh[k] - t0) / slow - w))
@@ -43,7 +43,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     # 帯（遅く 10・保つ 0.5 秒 / 見本は 0.51 秒から・字が消え始め 3.85 秒）
     d = B + "/shot_G1" + S4[0]
-    sel = at(d, "[CC-H4BAND] 出した", 10, 0.51, [0.19, 0.39, 0.55, 0.88, 1.17, 1.27], ["線が伸びる", "板が出る", "字が開く", "保つ", "字が消える", "線と板が縮む"])
+    sel = at(d, "[CC-H4BAND] 出した", 10, 0.51, [0.19, 0.39, 0.55, 0.88, 1.17, 1.27], ["線が伸びる", "板が出る", "字が開く", "保つ", "字が消える", "線と板が縮む"], step=1)
     tm = lambda tau: 0.51 + (tau if tau < 1.12 else 0.62 + 2.72 + (tau - 1.12))
     g.strip(rows_of(d, sel, "band", tm), (470, 236, 1450, 362), out + "/Gp1_band.jpg")
     # 秒読み v4（遅く 4・枚の数で合わせた = 見本の残り 5.00 秒は 1.79 秒）
@@ -59,16 +59,16 @@ def main():
     g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
     # 勝利（見本は 0.585 秒から・遅く = x の撮影は 10 / 前は 5）
     d = B + "/shot_G3" + S4[2]
-    vs = 10 if S4[2] in ("x", "y") else 5
-    sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"])
+    vs = 10 if S4[2] in ("x", "y", "s") else 5
+    sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"], step=1)
     g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
     # 小さな 4 つ（遅くなし）: 出来事の始まり = 口を変えた段の行の時刻から数える（見本の始まり = 2 つ目の行 3.2 秒・妨害 6.15 秒・危険の縁 9.4 秒 = 画素で測った）
     d = B + "/shot_G4" + S4[3]
-    sh = g.shots(d)
-    s4 = 4.0 if S4[3] == "y" else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
-    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if S4[3] == "y" else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
+    s4 = 4.0 if S4[3] in ("y", "s") else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
+    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if S4[3] in ("y", "s") else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
+    sti = {12.0: 3, 20.0: 5, 32.0: 8, 6.0: 3, 8.0: 4, 11.0: 5}
     def at4(step, dt):
-        t0 = g.first(d, "[CC-HUD-SEQ] 実秒 %.1f" % step)
+        sh, t0, how = g.frame_times(d, "[CC-HUD-SEQ] 実秒 %.1f" % step, sti.get(step) if S4[3] == "s" else None)
         n = min(sh, key=lambda k: abs((sh[k] - t0) / s4 - dt))
         return n, (sh[n] - t0) / s4
     def r(step, dt, lab, m0):

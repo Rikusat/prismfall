@@ -116,7 +116,7 @@ s = rep(s, "void AXGearCCHUD::H4JamPost()\n{\n",
         "\t{\n"
         "\t\tGH4FullMapOn = false;\n"
         "\t\tconst float Hc = Canvas->ClipY, Wc = Canvas->ClipX, Kc = Hc / 1080.f;\n"
-        "\t\tauto Keep = [&](float X, float Y) { return (Y < 200.f * Kc && FMath::Abs(X - Wc * 0.5f) < 470.f * Kc) || (X < 640.f * Kc && Y > 800.f * Kc); };   // 上の得点・左下の体力の板\n"
+        "\t\tauto Keep = [&](float X, float Y) { return (Y < 200.f * Kc && FMath::Abs(X - Wc * 0.5f) < 470.f * Kc) || (X < 570.f * Kc && Y > 820.f * Kc); };   // 上の得点・左下の体力の板（1080p の枚で測った = 板 x 30〜550・y 855〜1025 / Q の絵の中心 x 635 は入れない）\n"
         "\t\tfor (int32 i = HudList.Plates.Num() - 1; i >= 0; --i) { const FXGearCCHudPlate& P = HudList.Plates[i]; if (P.Style != 8 && Keep(P.Pos.X + P.Size.X * 0.5f, P.Pos.Y + P.Size.Y * 0.5f)) { HudListStore.Plates.Insert(P, 0); HudList.Plates.RemoveAt(i); } }\n"
         "\t\tfor (int32 i = HudList.Texts.Num() - 1; i >= 0; --i) { if (Keep(HudList.Texts[i].Pos.X, HudList.Texts[i].Pos.Y)) { HudListStore.Texts.Insert(HudList.Texts[i], 0); HudList.Texts.RemoveAt(i); } }\n"
         "\t\tfor (int32 i = HudList.Lines.Num() - 1; i >= 0; --i) { const FXGearCCHudLine& Ln = HudList.Lines[i]; if (Keep((Ln.A.X + Ln.B.X) * 0.5f, (Ln.A.Y + Ln.B.Y) * 0.5f)) { HudListStore.Lines.Insert(Ln, 0); HudList.Lines.RemoveAt(i); } }\n"

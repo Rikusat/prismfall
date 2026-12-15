@@ -512,6 +512,8 @@ static FAutoConsoleVariableRef CVarXGearCCH4VicCamSide(TEXT("xgear.CCH4VicCamSid
 static int32 GXGearCCH4VicMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCH4VicMock(TEXT("xgear.CCH4VicMock"), GXGearCCH4VicMock, TEXT("CC HUD4b 段 G3: 値を変えた時に勝利の演出を今の場面の上で流す（確認部屋・6.5 秒で HUD とカメラを元へ）"));
 static float GXGearCCHud4StoreInfoK = 1.f;
+static int32 GXGearCCHudStamp = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudStamp(TEXT("xgear.CCHudStamp"), GXGearCCHudStamp, TEXT("CC HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む = 左下の 26 升（白黒の見本 2 + ミリ秒の下 24 ビット）。撮った枚の本当の時刻を枚から読む（0 = 既定 = 描かない）"));
 static int32 GXGearCCHud4SmallEdge = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud4SmallEdge(TEXT("xgear.CCHud4SmallEdge"), GXGearCCHud4SmallEdge, TEXT("CC HUD4b 段 F 直し 6: 字の下限より小さい字（ストアの 0.75 倍の字）の縁取りを 2 画素に（1 = 既定 = 明るい空の上でも読める / 0 = 前の 1 画素）"));
 static FAutoConsoleVariableRef CVarXGearCCHud4StoreInfoK(TEXT("xgear.CCHud4StoreInfoK"), GXGearCCHud4StoreInfoK, TEXT("CC HUD4b 段 F2: R の画面の説明の欄の倍率（既定 1 = 前の大きさ = 焼き込みの字が読める・置き場は縮めた枠の下へ寄せる / 0.75 = 枠と同じ倍率）"));
@@ -616,6 +618,7 @@ int32 H4VicCam() { return GXGearCCH4VicCam; }
 FVector H4VicCamOfs() { return FVector(GXGearCCH4VicCamDist, GXGearCCH4VicCamSide, GXGearCCH4VicCamH); }
 int32 H4VicMock() { return GXGearCCH4VicMock; }
 int32 Hud4SmallEdge() { return GXGearCCHud4SmallEdge; }
+int32 HudStamp() { return GXGearCCHudStamp; }
 int32 Hud4MarkV() { return GXGearCCHud4MarkV; }
 float Hud4MarkPx() { return FMath::Clamp(GXGearCCHud4MarkPx, 12.f, 120.f); }
 int32 Hud4BlurBand() { return GXGearCCHud4BlurBand; }

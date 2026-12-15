@@ -46,6 +46,43 @@ def first(d, pat):
     return None
 
 
+def stamps(d):
+    """🔴 直し 10（計器）: 枚に刻んだ HUD の時計（xgear.CCHudStamp 1）を読む → {m_NNN: 秒}。
+    左下の 26 升（8 画素・y = 高さ − 44）: 頭の 2 つ = 白と黒の見本 / 次の 24 = ミリ秒の下 24 ビット（下位から）。読めない枚は入れない"""
+    import numpy as np
+    out = {}
+    for f in sorted(os.listdir(d)):
+        m = re.match(r"(m_\d+)\.png$", f)
+        if not m:
+            continue
+        a = np.asarray(Image.open(os.path.join(d, f)).convert("L")).astype(float)
+        y = a.shape[0] - 40
+        v = [a[y - 2:y + 3, 6 + 8 * i:11 + 8 * i].mean() for i in range(26)]
+        if v[0] - v[1] < 80:
+            continue
+        thr = (v[0] + v[1]) / 2.0
+        out[m.group(1)] = sum((1 << (i - 2)) for i in range(2, 26) if v[i] > thr) / 1000.0
+    return out
+
+
+def rt_step(d, k):
+    """[CC-HUD-SEQ-RT] 段 k の HUD の時計（枚の刻みと同じ時計）"""
+    for ln in open(os.path.join(d, "ue.log"), encoding="utf-8", errors="replace"):
+        m = re.search(r"\[CC-HUD-SEQ-RT\] 段 %d ｜ HUD の時計 ([\d.]+) 秒" % k, ln)
+        if m:
+            return float(m.group(1))
+    return None
+
+
+def frame_times(d, pat=None, step=None):
+    """(枚 → 秒, 始まりの秒)。刻みが読めて段の時計が在れば刻み（撮影の遅れに依らない）/ 無ければログの時刻 + DLY（前の作り）"""
+    if step is not None:
+        st, t0 = stamps(d), rt_step(d, step)
+        if t0 is not None and len(st) >= 3:
+            return st, t0, "刻み"
+    return shots(d), first(d, pat), "ログ"
+
+
 def mock_frame(mp4, t, key):
     os.makedirs(TMP, exist_ok=True)
     p = os.path.join(TMP, "%s_%07.3f.png" % (key, t))

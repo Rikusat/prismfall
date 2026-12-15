@@ -222,6 +222,7 @@ void AXGearCCHUD::DrawHUD()
 				}
 				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ] 実秒 %.1f → %s %s（段 %d）%s"), FPlatformTime::Seconds() - SeqT0, *GXGearCCHudSeqVar, *Vals[Idx], Idx,
 				       Miss.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" 🔴 無い・値が足りない cvar: %s"), *Miss));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-SEQ-RT] 段 %d ｜ HUD の時計 %.3f 秒（xgear.CCHudStamp の枚と同じ時計）"), Idx, GetWorld() ? double(GetWorld()->GetRealTimeSeconds()) : -1.0);   // 🔴 HUD4b 段 G 直し 10（計器）
 			}
 			else
 			{
