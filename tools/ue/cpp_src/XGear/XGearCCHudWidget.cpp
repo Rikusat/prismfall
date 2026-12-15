@@ -494,7 +494,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
                                      int32 LayerId, const FWidgetStyle& Style, bool bParentEnabled) const
 {
 	int32 L = Super::NativePaint(Args, G, Cull, Out, LayerId, Style, bParentEnabled);
-	if (List.Num() == 0 && Top.Num() == 0) { return L; }
+	if (List.Num() == 0 && Top.Num() == 0 && World.Num() == 0) { return L; }
 	if (!bMatTried)
 	{
 		bMatTried = true;
@@ -520,6 +520,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	RadPool = 0;   // 🔴 HUD4 段 B
 	MapPool = 0;   // 🔴 HUD4b 段 H
 	int32 NPlate = 0, NIcon = 0, NSkill = 0, NGlassP = 0;
+	if (World.Num() > 0) { L = PaintList(World, G, Out, L, NPlate, NIcon, NSkill, NGlassP); ++L; }   // 🔴 HUD4c 4: 世界に付く印 = 定位置の HUD の板の下（前 = 同じ一覧の後ろ = 板と字の上に描かれた）
 	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上
 	if (Store.Num() > 0) { L = PaintList(Store, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）

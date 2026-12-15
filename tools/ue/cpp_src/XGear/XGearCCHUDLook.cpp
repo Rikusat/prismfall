@@ -88,10 +88,13 @@ static FAutoConsoleVariableRef CVarXGearCCHudGlassA0(TEXT("xgear.CCHudGlassA0"),
 namespace
 {
 	FXGearCCHudList* GL = nullptr;   // 0 以外 = 描く一覧へ足す（xgear.CCHudLook 2）/ 0 = Canvas へ直に描く
+	FXGearCCHudList* GLWorldPrev = nullptr;   // 🔴 HUD4c 4: 世界の印の区間の前の一覧（区間の終わりで戻す）
+	int32 GXGearCCHudWorldUnder = 1;
+	FAutoConsoleVariableRef CVarXGearCCHudWorldUnder(TEXT("xgear.CCHudWorldUnder"), GXGearCCHudWorldUnder, TEXT("CC HUD4c 4（Ric の確認部屋の 3 枚目・docs/94 §2.22）: 世界に付く印（コアの方向の印と距離・名札・敵の印・撃破の印）を定位置の HUD の板の下へ描く（1 = 既定 = 別の一覧を先に描く / 0 = 前 = 同じ一覧の後ろ = 板と字の上）"));
 	const float KPx = 13.f;          // Canvas の倍率 1 の字 ≒ em 13 画素（一覧の字の大きさへの換算）
 	float GTextHollow = 0.f;         // 🔴 HUD4b 段 G 直し 7: 字の輪郭だけ（0 = 塗る / 1 = 輪郭だけ）
 	bool GTextBold = false;          // 🔴 HUD4b 段 G 直し 2: 太らせる字（帯の主の字が置いて戻す）
-	int32 GFaceForce = -1;           // 🔴 HUD4b 段 G 直し 3: 字の種類を名指し（4 = 題字の太い斜体 = Tomorrow）・−1 = 字から選ぶ
+	int32 GFaceForce = -1;           // 🔴 HUD4b 段 G 直し 3 / HUD4c 3: 字の種類を名指し（4 = 題字 = Chakra Petch の太い斜体）・−1 = 字から選ぶ
 	float GTextMinK = 1.f;           // 🔴 HUD4b 段 F2: 字の下限の倍率（ストアの字 = xgear.CCHud4StoreK まで下げる・H4Text が置いて戻す）
 	float GH4RingCx = -1.f, GH4RingCy = -1.f;   // 🔴 HUD4b 段 F1: スキルを大きくした時の右の丸の中心（スキルの塊が置く = 同じフレームの丸が読む）
 	float LookMinPx = 0.f;           // 一覧の字の下限（em の画素）= 画面の高さ × 0.0205（900 p で 18.5 = 字の高さ 13 px・docs/92 §3）。フレームの頭で置く
@@ -807,6 +810,8 @@ void AXGearCCHUD::LookFrameBegin(bool bList)
 	HudList.Reset();
 	HudListTop.Reset();   // 🔴 HUD4 段 B: 上の層
 	HudListStore.Reset();   // 🔴 HUD4 段 C: 3 段目
+	HudListWorld.Reset();   // 🔴 HUD4c 4: 世界に付く印の層
+	GLWorldPrev = nullptr;
 	GH4RespTop = false;   // 🔴 HUD4 段 C
 	GH4RespDim = 0.f;
 	GH4RespK = 0.f;
@@ -974,6 +979,11 @@ void AXGearCCHUD::LookFrameEnd()
 			const float Hw = FMath::Max(1.f, Ln.Th) * 0.5f;
 			Mark(FMath::Min(Ln.A.X, Ln.B.X) - Hw, FMath::Min(Ln.A.Y, Ln.B.Y) - Hw, FMath::Max(Ln.A.X, Ln.B.X) + Hw, FMath::Max(Ln.A.Y, Ln.B.Y) + Hw, InW(i, 3) ? 2 : 1);
 		}
+		// 🔴 HUD4c 4: 世界に付く印の層（xgear.CCHudWorldUnder 1）= 全部 機体に付く印
+		for (const FXGearCCHudPlate& P : HudListWorld.Plates) { PlateRect(P, 2); }
+		for (const FXGearCCHudPlate& P : HudListWorld.Over) { PlateRect(P, 2); }
+		for (const FXGearCCHudText& T : HudListWorld.Texts) { if (T.S.IsEmpty()) { continue; } const float Tw = UXGearCCHudWidget::MeasurePx(T.S, T.Px, T.Face).X; const float X0 = T.Pos.X - (T.Align == 1 ? Tw * 0.5f : (T.Align == 2 ? Tw : 0.f)); Mark(X0, T.Pos.Y, X0 + Tw, T.Pos.Y + T.Px * 1.25f, 2); }
+		for (const FXGearCCHudLine& Ln : HudListWorld.Lines) { const float Hw = FMath::Max(1.f, Ln.Th) * 0.5f; Mark(FMath::Min(Ln.A.X, Ln.B.X) - Hw, FMath::Min(Ln.A.Y, Ln.B.Y) - Hw, FMath::Max(Ln.A.X, Ln.B.X) + Hw, FMath::Max(Ln.A.Y, Ln.B.Y) + Hw, 2); }
 		for (const FXGearCCHudPoly& Pl : HudList.Polys)
 		{
 			if (Pl.Pts.Num() < 2) { continue; }
@@ -1039,9 +1049,78 @@ void AXGearCCHUD::LookFrameEnd()
 			for (FXGearCCHudText& Tx : HudList.Texts) { Dm(Tx.Col); }
 			for (FXGearCCHudLine& Ln : HudList.Lines) { Dm(Ln.Col); }
 			for (FXGearCCHudPoly& Po : HudList.Polys) { Dm(Po.Col); }
+			for (FXGearCCHudPlate& P : HudListWorld.Plates) { Dm(P.Tint); Dm(P.FillCol); Dm(P.EdgeCol); }   // 🔴 HUD4c 4: 世界に付く印の層も
+			for (FXGearCCHudPlate& P : HudListWorld.Over) { Dm(P.Tint); Dm(P.FillCol); Dm(P.EdgeCol); }
+			for (FXGearCCHudText& Tx : HudListWorld.Texts) { Dm(Tx.Col); }
+			for (FXGearCCHudLine& Ln : HudListWorld.Lines) { Dm(Ln.Col); }
 		}
 	}
-	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetList(MoveTemp(HudList)); HudW->SetTop(MoveTemp(HudListTop)); HudW->SetStore(MoveTemp(HudListStore)); } }   // 🔴 HUD4 段 B: 上の層も渡す
+	// 🔴 HUD4c 4（計器・xgear.CCHudLayerLog 1）: 世界に付く印と定位置の HUD（板・字）の重なりを名指しする = [CC-HUD-LAYER]。重なり始め = 撮る口 15 の合図（XGearCCCfg::NoteHudLayerHit）
+	if (XGearCCCfg::HudLayerLog() != 0 && Canvas && !bLookOverlayList && GetWorld())
+	{
+		const float Wc = Canvas->ClipX, Hc = Canvas->ClipY;
+		struct FLr { FBox2f B; FString Nm; bool bText; };
+		TArray<FLr> Wl, Fx;
+		auto TxBox = [](const FXGearCCHudText& T) { const float Tw = UXGearCCHudWidget::MeasurePx(T.S, T.Px, T.Face).X; const float X0 = T.Pos.X - (T.Align == 1 ? Tw * 0.5f : (T.Align == 2 ? Tw : 0.f)); return FBox2f(FVector2f(X0, T.Pos.Y), FVector2f(X0 + Tw, T.Pos.Y + T.Px * 1.25f)); };
+		auto PlNm = [](const FXGearCCHudPlate& P) { return P.Tex.IsNone() ? FString::Printf(TEXT("板（形 %d）"), P.Style) : FString::Printf(TEXT("絵 %s"), *P.Tex.ToString()); };
+		auto Skip = [&](const FXGearCCHudPlate& P) { return P.Size.X <= 0.f || P.Size.Y <= 0.f || P.Size.X > Wc * 0.5f || P.Size.Y > Hc * 0.5f || P.Style == 8 || (P.Tint.A <= 0.01f && P.EdgeCol.A <= 0.01f && P.FillCol.A <= 0.01f); };
+		auto InWr = [&](int32 i, int32 k) { return LookWorldIdx[k] >= 0 && LookWorldIdx[k + 4] >= 0 && i >= LookWorldIdx[k] && i < LookWorldIdx[k + 4]; };
+		auto AddFrom = [&](const FXGearCCHudList& Li, bool bWorldList)
+		{
+			for (int32 i = 0; i < Li.Plates.Num(); ++i) { const FXGearCCHudPlate& P = Li.Plates[i]; if (Skip(P)) { continue; } ((bWorldList || InWr(i, 0)) ? Wl : Fx).Add({ FBox2f(P.Pos, P.Pos + P.Size), PlNm(P), false }); }
+			for (int32 i = 0; i < Li.Over.Num(); ++i) { const FXGearCCHudPlate& P = Li.Over[i]; if (Skip(P)) { continue; } ((bWorldList || InWr(i, 2)) ? Wl : Fx).Add({ FBox2f(P.Pos, P.Pos + P.Size), PlNm(P), false }); }
+			for (int32 i = 0; i < Li.Texts.Num(); ++i) { const FXGearCCHudText& T = Li.Texts[i]; if (T.S.IsEmpty() || T.Col.A <= 0.02f) { continue; } ((bWorldList || InWr(i, 1)) ? Wl : Fx).Add({ TxBox(T), FString::Printf(TEXT("字「%s」"), *T.S.Left(16)), true }); }
+		};
+		AddFrom(HudListWorld, true);
+		AddFrom(HudList, false);
+		auto Ov = [](const FBox2f& A, const FBox2f& B) { const float X0 = FMath::Max(A.Min.X, B.Min.X), Y0 = FMath::Max(A.Min.Y, B.Min.Y), X1 = FMath::Min(A.Max.X, B.Max.X), Y1 = FMath::Min(A.Max.Y, B.Max.Y); return (X1 > X0 && Y1 > Y0) ? (X1 - X0) * (Y1 - Y0) : 0.f; };
+		int32 NPair = 0, NTT = 0;
+		TArray<FString> Rows;
+		for (const FLr& A : Wl)
+		{
+			for (const FLr& B : Fx)
+			{
+				const float Ar = Ov(A.B, B.B);
+				if (Ar < 16.f) { continue; }   // 4 × 4 画素より小さい接触は数えない
+				++NPair;
+				if (Rows.Num() < 6) { Rows.Add(FString::Printf(TEXT("世界の %s (%.0f, %.0f)〜(%.0f, %.0f) × 定位置の %s (%.0f, %.0f)〜(%.0f, %.0f)・重なり %.0f px²"), *A.Nm, A.B.Min.X, A.B.Min.Y, A.B.Max.X, A.B.Max.Y, *B.Nm, B.B.Min.X, B.B.Min.Y, B.B.Max.X, B.B.Max.Y, Ar)); }
+			}
+		}
+		// 定位置の字どうし（2 つの字や行が重なる不具合）= 小さい方の字の箱の 3 割より多く重なる組（同じ字の二重描き = 影や輪郭は数えない）
+		for (int32 i = 0; i < Fx.Num(); ++i)
+		{
+			if (!Fx[i].bText) { continue; }
+			for (int32 j = i + 1; j < Fx.Num(); ++j)
+			{
+				if (!Fx[j].bText || (Fx[i].Nm == Fx[j].Nm && FVector2f::Distance(Fx[i].B.Min, Fx[j].B.Min) < 6.f)) { continue; }
+				const float Ar = Ov(Fx[i].B, Fx[j].B), Sm = FMath::Min(Fx[i].B.GetArea(), Fx[j].B.GetArea());
+				if (Sm <= 1.f || Ar < 0.3f * Sm) { continue; }
+				++NTT;
+				if (Rows.Num() < 9) { Rows.Add(FString::Printf(TEXT("定位置の字どうし %s (%.0f, %.0f) × %s (%.0f, %.0f)・重なり %.0f %%"), *Fx[i].Nm, Fx[i].B.Min.X, Fx[i].B.Min.Y, *Fx[j].Nm, Fx[j].B.Min.X, Fx[j].B.Min.Y, 100.f * Ar / Sm)); }
+			}
+		}
+		static float LayLogT = -99.f, LaySumT = -99.f;
+		static int32 LayFrHit = 0, LayFrAll = 0, LayPrev = 0, LayTT = 0;
+		const float Tn = GetWorld()->GetRealTimeSeconds();
+		if (Tn < LaySumT - 1.f) { LayLogT = LaySumT = -99.f; LayFrHit = LayFrAll = LayTT = 0; LayPrev = 0; }   // 世界が替わった（時計が 0 から）
+		++LayFrAll; LayFrHit += NPair > 0 ? 1 : 0; LayTT += NTT > 0 ? 1 : 0;
+		if (NPair > 0 && LayPrev == 0) { XGearCCCfg::NoteHudLayerHit(); }   // 重なりの始まり
+		LayPrev = NPair;
+		if ((NPair > 0 || NTT > 0) && Tn - LayLogT >= 1.f)
+		{
+			LayLogT = Tn;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-LAYER] 重なり 世界の印 × 定位置 %d 組・定位置の字どうし %d 組（世界の印 %d・定位置 %d）｜ 世界の印の層 = %s（xgear.CCHudWorldUnder %d）"),
+			       NPair, NTT, Wl.Num(), Fx.Num(), GXGearCCHudWorldUnder != 0 ? TEXT("板の下（別の一覧を先に描く）") : TEXT("板の上（前 = 同じ一覧の後ろ）"), GXGearCCHudWorldUnder);
+			for (const FString& R : Rows) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-LAYER]   %s"), *R); }
+		}
+		if (Tn - LaySumT >= 10.f)
+		{
+			LaySumT = Tn;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-LAYER] まとめ（10 秒）: 世界の印が定位置と重なったフレーム %d / %d・定位置の字どうしが重なったフレーム %d・重なりの始まりの数 %d（累計）・世界の印の層 %d"), LayFrHit, LayFrAll, LayTT, XGearCCCfg::HudLayerHits(), GXGearCCHudWorldUnder);
+			LayFrHit = LayFrAll = LayTT = 0;
+		}
+	}
+	if (HudW) { if (bOverlay && !bLookOverlayList) { HudW->ClearList(); } else { HudW->SetWorld(MoveTemp(HudListWorld)); HudW->SetList(MoveTemp(HudList)); HudW->SetTop(MoveTemp(HudListTop)); HudW->SetStore(MoveTemp(HudListStore)); } }   // 🔴 HUD4c 4: 世界に付く印の層（いちばん下）   // 🔴 HUD4 段 B: 上の層も渡す
 	HudList.Reset();
 	if (GetWorld() && GetWorld()->GetTimeSeconds() - LookUmgLogT >= 10.f)
 	{
@@ -2745,9 +2824,13 @@ void AXGearCCHUD::RequestAreaLog(const FString& Tag) { GXGearCCHudAreaTag = Tag;
 
 void AXGearCCHUD::LookWorldMark(bool bBegin)
 {
+	if (!bBegin && GLWorldPrev) { GL = GLWorldPrev; GLWorldPrev = nullptr; }   // 🔴 HUD4c 4: 区間の終わり = 元の一覧へ戻す
 	if (!GL) { return; }
 	const int32 O = bBegin ? 0 : 4;
 	LookWorldIdx[O + 0] = GL->Plates.Num(); LookWorldIdx[O + 1] = GL->Texts.Num(); LookWorldIdx[O + 2] = GL->Over.Num(); LookWorldIdx[O + 3] = GL->Lines.Num();
+	// 🔴 HUD4c 4（Ric の確認部屋の 3 枚目・docs/94 §2.22）: 世界に付く印は定位置の HUD の板の下へ = 別の一覧（ウィジェットが先に描く）。
+	//    前 = 同じ一覧の後ろに積んだ = 板と字の上に描かれた（左の端に留めたコアの方向の印と距離の字が、撃破の札と味方の列の上に重なった）
+	if (bBegin && GXGearCCHudWorldUnder != 0 && GL == &HudList) { GLWorldPrev = GL; GL = &HudListWorld; }
 }
 
 void AXGearCCHUD::DrawRefTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -4691,13 +4774,17 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 }
 
 static int32 GXGearCCResp4V4 = 1;
-static int32 GXGearCCResp4Sweep = 0;
-static FAutoConsoleVariableRef CVarXGearCCResp4Sweep(TEXT("xgear.CCResp4Sweep"), GXGearCCResp4Sweep, TEXT("CC HUD4b 段 G 直し 13: 残り 5 秒で輪の上を回る光の尾（0 = 既定 = 描かない = 見本に無い / 1 = 前）"));
+static int32 GXGearCCResp4Sweep = 1;   // 🔴 HUD4c 2（ディレクターの訂正）: 見本 v3・v4 に在る = 既定 1（前の版の「見本に無い」は読み違い）
+static FAutoConsoleVariableRef CVarXGearCCResp4Sweep(TEXT("xgear.CCResp4Sweep"), GXGearCCResp4Sweep, TEXT("CC HUD4c 2: 残り 5.00 秒で輪を 1 周する白い光（1 = 既定 = 見本 v3・v4 / 0 = 描かない）。0.35 秒・真上から時計回り・ease-in-out・白い頭 + 尾 0.54 rad（6 つ 0.9 → 0.15）・強さ sin(π × 進み)・太さ 4.2 px・半径 111"));
+static float GXGearCCResp4BlinkPeriod = 2.0f;
+static FAutoConsoleVariableRef CVarXGearCCResp4BlinkPeriod(TEXT("xgear.CCResp4BlinkPeriod"), GXGearCCResp4BlinkPeriod, TEXT("CC HUD4c 1（Ric 2026-12-16・docs/94 §2.22）: 見出し「倒されました」の点滅の周期（秒・既定 2.0 = sine で 1 往復）。最も暗い時 = xgear.CCResp4BlinkMin（既定 0.35・下段の点滅と同じ口）"));
 static FAutoConsoleVariableRef CVarXGearCCResp4V4(TEXT("xgear.CCResp4V4"), GXGearCCResp4V4, TEXT("CC HUD4b 段 G2（Ric 2026-12-15）: リスポーンの秒読み v4（残り 5 秒から小数 2 桁・外の輪・節の線が外へ・光が 1 周・目盛り 5 本・0 で止まって溶けて出撃の帯）。1 = 既定 / 0 = 段 C の秒読み"));
 namespace
 {
 	float GRespDecT = -1.f;    // 残り 5.00 秒を越えた時刻（実時間・小数が入る瞬間）
 	bool bGRespBand = false;   // この出撃で真ん中の帯を出した
+	int32 GRespSweepLog = 0;   // 🔴 HUD4c 2: この倒れで輪を回る光の行を出した（1 = 始め・2 = 終わり）
+	float GRespTitleBlink = 1.f;   // 🔴 HUD4c 1: 見出しの点滅の今の明るさ（記録の行）
 }
 
 void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
@@ -4716,7 +4803,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const int32 Mock = XGearCCCfg::HudMock();
 	const bool bMock3 = Mock == 3 || Mock == 4;   // 見本の場面（3 = REON のジャマーに倒された / 4 = 倒した相手が居ない = 落下など・どちらも残り 7 / 10 秒）
 	const bool bDeadNow = (Me->bDead && G->Phase != EXGearCCPhase::Ended) || bMock3;
-	if (bDeadNow) { if (RespT0 < 0.f) { RespT0 = NowR; RespLastN = -1; GRespDecT = -1.f; bGRespBand = false; } RespEndT = -1.f; }
+	if (bDeadNow) { if (RespT0 < 0.f) { RespT0 = NowR; RespLastN = -1; GRespDecT = -1.f; bGRespBand = false; GRespSweepLog = 0; } RespEndT = -1.f; }
 	else if (RespT0 >= 0.f && RespEndT < 0.f) { RespEndT = NowR; }
 	if (RespT0 < 0.f) { return; }
 	const bool bV4 = GXGearCCH4Motion != 0 && GXGearCCResp4V4 != 0;   // 🔴 HUD4b 段 G2
@@ -4843,8 +4930,14 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 3. 見出し「倒されました」（光 → 字）= 倒した敵のチームの色（相手なし = 白）・1.06 → 1.0 倍
 	{
 		const float Sc = 1.f + 0.06f * (1.f - EaseOut((T - 0.30f) / 0.25f));
-		Lay(TEXT("H4R_respawn_title_glow"), 404.5f, 140.f, 1091.f, 377.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti), Sc);
-		Lay(TEXT("H4R_respawn_title"), 519.f, 259.f, 872.5f, 138.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti), Sc);
+		// 🔴 HUD4c 1（Ric 2026-12-16・docs/94 §2.22）: 見出しの点滅 = 2.0 秒で 1 往復の sine・最も暗い 0.35・字と後ろの光のにじみを同じ位相。
+		//    入り（0.30〜0.55 秒）が終わってから明るい所から始める・小数が入った後も続ける・出る時（出撃）に止める = 出撃の瞬間の明るさのまま溶ける
+		const float Tbk = ((Tp >= 0.f) ? (T - Tp) : T) - 0.55f;
+		const float Bp = FMath::Max(0.2f, GXGearCCResp4BlinkPeriod), Bmn = FMath::Clamp(XGearCCCfg::Resp4BlinkMin(), 0.f, 1.f);
+		const float Bt = (Tbk <= 0.f) ? 1.f : Bmn + (1.f - Bmn) * (0.5f + 0.5f * FMath::Cos(UE_TWO_PI * Tbk / Bp));
+		GRespTitleBlink = Bt;
+		Lay(TEXT("H4R_respawn_title_glow"), 404.5f, 140.f, 1091.f, 377.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti * Bt), Sc);
+		Lay(TEXT("H4R_respawn_title"), 519.f, 259.f, 872.5f, 138.f, FLinearColor(Kc.R, Kc.G, Kc.B, Kti * Bt), Sc);
 	}
 	// 4. 輪・線・台（60 ms ずつずらす）+ 弧（自チームの色 95 %・残りに合わせて減る・12 時から時計回り）
 	LayR(TEXT("H4R_respawn_ring_track"), 851.f, 531.f, 218.f, 218.f, FLinearColor(1.f, 1.f, 1.f, Kr0));
@@ -4855,15 +4948,23 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		// 🔴 段 G2: 外の細い輪（121 → 144・0.25 秒）・輪の上を光が 1 周（0〜0.35 秒）・目盛り 5 本（下の弧・右から 1 秒ごとに暗く）
 		const float Cx = PX(960.f), Cy = PY(640.f), Ko = H4EaseO(Td / 0.25f);
 		H3Arc(Cx, Cy, (121.f + 23.f * Ko) * K * RingS, 1.f, FLinearColor(0.92f, 0.95f, 1.f, 0.95f * Ko * Kr0), FMath::Max(1.f, 1.8f * K));   // 🔴 直し 8: 見本 = 明るい
-		if (GXGearCCResp4Sweep != 0 && Td < 0.35f)   // 🔴 直し 13: 輪を回る光の尾は見本に無い（読み違い・灰色の破線の弧に見えた）= 既定は描かない
+		if (GXGearCCResp4Sweep != 0 && Td < 0.35f)
 		{
-			const float U = Td / 0.35f, Head = -UE_HALF_PI + UE_TWO_PI * (U * U * (3.f - 2.f * U)), Tail = 0.85f, Rr = 121.f * K * RingS;
-			for (int32 i = 0; i < 14; ++i)
+			// 🔴 HUD4c 2（ディレクターの訂正・見本 v4 の 1.81〜2.10 秒を画素で測った = 真上から時計回り・半径 110〜113・幅 4.5〜5 px・尾 約 30°・白）:
+			//    0.35 秒で 1 周（ease-in-out）・白い頭 + 後ろへ 0.54 rad の尾（6 つ・0.9 から 0.15 ずつ薄く）・全体の強さ sin(π × 進み)・太さ 4.2 px（1080p）・半径 111
+			const float U = FMath::Clamp(Td / 0.35f, 0.f, 1.f), Head = -UE_HALF_PI + UE_TWO_PI * (U * U * (3.f - 2.f * U));
+			const float Ik = FMath::Sin(UE_PI * U) * Kr0, Rr = 111.f * K * RingS, Tk = FMath::Max(1.f, 4.2f * K * RingS);
+			const float HeadLen = 0.05f, SegLen = 0.54f / 6.f;
+			auto Seg = [&](float A0, float A1, float Al)
 			{
-				const float A0 = Head - Tail * (1.f - float(i) / 14.f), A1 = Head - Tail * (1.f - float(i + 1) / 14.f), Ak = FMath::Pow(float(i + 1) / 14.f, 1.5f) * (1.f - U * 0.3f);
-				LLine(nullptr, Cx + FMath::Cos(A0) * Rr, Cy + FMath::Sin(A0) * Rr, Cx + FMath::Cos(A1) * Rr, Cy + FMath::Sin(A1) * Rr, FLinearColor(1.f, 1.f, 1.f, 0.95f * Ak * Kr0), 3.f * K);
-			}
+				if (Al <= 0.005f) { return; }
+				LLine(nullptr, Cx + FMath::Cos(A0) * Rr, Cy + FMath::Sin(A0) * Rr, Cx + FMath::Cos(A1) * Rr, Cy + FMath::Sin(A1) * Rr, FLinearColor(1.f, 1.f, 1.f, Al), Tk);
+			};
+			Seg(Head - HeadLen, Head, Ik);   // 頭
+			for (int32 i = 0; i < 6; ++i) { const float A1 = Head - HeadLen - SegLen * float(i), A0 = A1 - SegLen; Seg(A0, A1, (0.9f - 0.15f * float(i)) * Ik); }   // 尾 = 0.9・0.75・0.6・0.45・0.3・0.15
+			if (GRespSweepLog == 0) { GRespSweepLog = 1; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 輪を回る光: 始め（残り 5.00 から %.3f 秒・残り %.2f）・半径 %.1f px・太さ %.1f px・0.35 秒で 1 周・頭 + 尾 6 つ（xgear.CCResp4Sweep %d）"), Td, Rem, Rr, Tk, GXGearCCResp4Sweep); }
 		}
+		else if (GXGearCCResp4Sweep != 0 && GRespSweepLog == 1 && Td >= 0.35f) { GRespSweepLog = 2; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 輪を回る光: 終わり（残り 5.00 から %.3f 秒）"), Td); }
 		for (int32 j = 0; j < 5; ++j)
 		{
 			const float Ang = FMath::DegreesToRadians(130.f - 20.f * float(j));   // j = 0 左 … 4 右
@@ -4938,9 +5039,9 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (NowR - RespLogT >= 10.f || (T < 0.05f))
 	{
 		RespLogT = NowR;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 %.2f 秒 %.2f ｜ 見本の場面 %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 下段 %.2f 秒・最も暗い %.2f・見出し %.2f 秒（今 %.2f）｜ 見本の場面 %d"),
 		       T, Rem, Tot, KName.IsEmpty() ? TEXT("無し") : *KName, KTeam, KRole, bKiller ? (XGearCCCfg::TeamIsBlue(KTeam, Me->Team) ? TEXT("青") : TEXT("赤")) : TEXT("白"),
-		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), XGearCCCfg::Resp4BlinkMin(), Mock);
+		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), XGearCCCfg::Resp4BlinkMin(), GXGearCCResp4BlinkPeriod, GRespTitleBlink, Mock);
 	}
 }
 
@@ -5483,8 +5584,8 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Kt > 0.01f)
 		{
 			const float Ts = Bs;   // 🔴 直し 10: 見本 = 入りで大きさは変わらない
-			GFaceForce = 4;   // 🔴 直し 3: 見本 = 太い斜体 幅 665 × 高さ 107 px → Tomorrow の太い斜体 140 px（661 × 103）
-			H4Text(Canvas, BX(960.f), BY(372.f), TEXT("VICTORY"), FLinearColor(1.f, 1.f, 1.f, Kt * BA), 158.f * K * Ts, 1);   // 🔴 直し 8: 見本の幅 = 1.13 倍
+			GFaceForce = 4;   // 🔴 HUD4c 3（Ric 2026-12-16）: 題字 = Chakra Petch Bold Italic（見本と HUD の決まり）= 見本の題字 648 × 105 px ← 152 px（PIL で 約 648 × 106）
+			H4Text(Canvas, BX(960.f), BY(372.f), TEXT("VICTORY"), FLinearColor(1.f, 1.f, 1.f, Kt * BA), 152.f * K * Ts, 1);   // 🔴 直し 8: 見本の幅 = 1.13 倍
 			GFaceForce = -1;
 			FTrack Tk(0.14f); FTrackChar Tkc;   // 🔴 直し 13: 字間が描きに効いていなかった = 1 字ずつ・見本の幅 314 px（字間なし 257 px）→ 0.14 em   // 🔴 直し 10: 見本 = 字間が広い（幅 314 px / UE 258 px）
 			GTextHollow = 1.f - FMath::Clamp((V - 0.97f) / 0.10f, 0.f, 1.f);   // 🔴 直し 7: 見本 = 最初は輪郭だけ（V 0.37〜0.97）→ V 1.0 で塗る

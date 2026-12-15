@@ -62,7 +62,8 @@ class XGEAR5_API UXGearCCHudWidget : public UUserWidget
 
 public:
 	void SetList(FXGearCCHudList&& In) { List = MoveTemp(In); }
-	void ClearList() { List.Reset(); Top.Reset(); Store.Reset(); }
+	void ClearList() { List.Reset(); Top.Reset(); Store.Reset(); World.Reset(); }
+	void SetWorld(FXGearCCHudList&& In) { World = MoveTemp(In); }   // 🔴 HUD4c 4: 世界に付く印の層（定位置の HUD の板の下 = 先に描く）
 	void SetStore(FXGearCCHudList&& In) { Store = MoveTemp(In); }   // 🔴 HUD4 段 C: 3 段目の層 = R のストアの画面（リスポーン待ちの字より上）
 	void SetTop(FXGearCCHudList&& In) { Top = MoveTemp(In); }   // 🔴 HUD4 段 B: 上の層（HUD の字より上 = R のストアの画面・リスポーン待ち・作戦会議）
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
@@ -99,6 +100,7 @@ private:
 	FXGearCCHudList List;
 	FXGearCCHudList Top;   // 🔴 HUD4 段 B: 上の層
 	FXGearCCHudList Store;   // 🔴 HUD4 段 C: 3 段目の層（R のストアの画面）
+	FXGearCCHudList World;   // 🔴 HUD4c 4: 世界に付く印の層（いちばん下）
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> PlateMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> IconMat;
 	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> SkillMat;

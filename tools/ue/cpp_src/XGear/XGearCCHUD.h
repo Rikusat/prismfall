@@ -166,6 +166,7 @@ private:
 	FXGearCCHudList HudList;
 	FXGearCCHudList HudListStore;   // 🔴 HUD4 段 C: 3 段目の層（R のストアの画面）= 上の層（リスポーン待ち）の字より上
 	FXGearCCHudList HudListTop;   // 🔴 HUD4 段 B: 上の層（R のストアの画面・リスポーン待ち・作戦会議）= ウィジェットが HUD の字より上に描く
+	FXGearCCHudList HudListWorld;   // 🔴 HUD4c 4: 世界に付く印の層（コアの方向・名札・敵の印・撃破の印）= 定位置の HUD の板の下（ウィジェットが先に描く）
 	int32 LookBracketN = 0;
 	int32 LookAllyNameN = 0, LookAllyHiddenN = 0, LookAllyDecoyN = 0;   // p228: 味方の名札の計器（描いた・壁越しで描かなかった・分身で描かなかった）
 	bool bLookKillAnchored = false;     // 段 7: このフレーム、撃破の印を相手の位置に出した

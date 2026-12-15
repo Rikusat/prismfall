@@ -90,6 +90,9 @@ namespace XGearCCCfg
 	float Hud4StoreK();                 // 🔴 HUD4b 段 F2: xgear.CCHud4StoreK（右上のストアの倍率・既定 0.75）
 	int32 HudTrackAll();                // 🔴 HUD4b 段 G 直し 13: xgear.CCHudTrackAll（字間を全部の字で効かせる・既定 0）
 	int32 HudStamp();                   // 🔴 HUD4b 段 G 直し 10: xgear.CCHudStamp（枚に HUD の時計を刻む・既定 0）
+	int32 HudLayerLog();                // 🔴 HUD4c 4: xgear.CCHudLayerLog（世界の印と定位置の HUD の重なりを名指しする計器・既定 0）
+	int32 HudLayerHits();               // 🔴 HUD4c 4: 重なりの始まりの数（撮る口 15 が読む）
+	void NoteHudLayerHit();
 	int32 Hud4SmallEdge();              // 🔴 HUD4b 段 F 直し 6: xgear.CCHud4SmallEdge（小さい字の縁取り 2 画素・既定 1）
 	float Hud4StoreInfoK();             // 🔴 HUD4b 段 F2: xgear.CCHud4StoreInfoK（R の画面の説明の欄の倍率・既定 1）
 	float H4VicCamLookZ();              // 🔴 HUD4b 段 G 直し 6: xgear.CCH4VicCamLookZ（勝ちのカメラが見る所の高さ cm）

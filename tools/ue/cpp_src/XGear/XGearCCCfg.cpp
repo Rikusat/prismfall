@@ -521,6 +521,9 @@ static int32 GXGearCCH4VicMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCH4VicMock(TEXT("xgear.CCH4VicMock"), GXGearCCH4VicMock, TEXT("CC HUD4b 段 G3: 値を変えた時に勝利の演出を今の場面の上で流す（確認部屋・6.5 秒で HUD とカメラを元へ）"));
 static float GXGearCCHud4StoreInfoK = 1.f;
 static int32 GXGearCCHudStamp = 0;
+static int32 GXGearCCHudLayerLog = 0;   // 🔴 HUD4c 4（計器）
+static FAutoConsoleVariableRef CVarXGearCCHudLayerLog(TEXT("xgear.CCHudLayerLog"), GXGearCCHudLayerLog, TEXT("CC HUD4c 4（計器）: 世界に付く印（コアの方向・名札・敵の印・撃破の印）と定位置の HUD（板・字）の重なり・定位置の字どうしの重なりを名指しする行 [CC-HUD-LAYER]（1 = 重なりが在る時に 1 秒ごと + 10 秒のまとめ / 0 = 既定 = 測らない）"));
+static int32 GXGearCCHudLayerHits = 0;   // 重なりの始まりの数（撮る口 15 の合図）
 static int32 GXGearCCHudTrackAll = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudTrackAll(TEXT("xgear.CCHudTrackAll"), GXGearCCHudTrackAll, TEXT("CC HUD4b 段 G 直し 13: 字間（FTrack）を全部の字で 1 字ずつ置いて効かせる（Slate の MakeText は LetterSpacing を描きに使わない = 段 A〜F の名簿の名前・撃破の行の字間は一度も描かれていなかった）。0 = 既定 = 今の見え（段 G の CORE CONQUEST だけ効かせる）/ 1 = 全部"));
 static FAutoConsoleVariableRef CVarXGearCCHudStamp(TEXT("xgear.CCHudStamp"), GXGearCCHudStamp, TEXT("CC HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む = 左下の 26 升（白黒の見本 2 + ミリ秒の下 24 ビット）。撮った枚の本当の時刻を枚から読む（0 = 既定 = 描かない）"));
@@ -636,6 +639,9 @@ FVector H4VicCamOfs() { return FVector(GXGearCCH4VicCamDist, GXGearCCH4VicCamSid
 int32 H4VicMock() { return GXGearCCH4VicMock; }
 int32 Hud4SmallEdge() { return GXGearCCHud4SmallEdge; }
 int32 HudStamp() { return GXGearCCHudStamp; }
+int32 HudLayerLog() { return GXGearCCHudLayerLog; }   // 🔴 HUD4c 4
+int32 HudLayerHits() { return GXGearCCHudLayerHits; }
+void NoteHudLayerHit() { ++GXGearCCHudLayerHits; }
 int32 HudTrackAll() { return GXGearCCHudTrackAll; }
 int32 Hud4MarkV() { return GXGearCCHud4MarkV; }
 float Hud4MarkPx() { return FMath::Clamp(GXGearCCHud4MarkPx, 12.f, 120.f); }
@@ -679,9 +685,9 @@ int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); ret
 float HudFaceDy(int32 Set, int32 Face)
 {
 	if (GXGearCCHudFaceDy == 0) { return 0.f; }
-	if (Face == 4) { return 0.f; }   // 🔴 HUD4b 段 G 直し 3: 題字 = Tomorrow = 縦の位置の基準
 	static const float Dy[7][3] = { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { -0.0105f, -0.0105f, -0.0105f }, { -0.018f, -0.019f, -0.0175f },
 	                                { -0.1505f, -0.1465f, -0.1465f }, { -0.0445f, -0.0445f, -0.0445f }, { -0.167f, -0.159f, -0.1705f } };
+	if (Face == 4) { return Dy[2][2]; }   // 🔴 HUD4c 3: 題字 = Chakra Petch の太い斜体（組 8 = 組 2 と同じ書体の線）
 	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
 	if (Set == 8) { return Dy[2][FMath::Min(Face, 2)]; }   // 組 8 = Chakra Petch（組 2 と同じ書体の線）
@@ -690,7 +696,7 @@ float HudFaceDy(int32 Set, int32 Face)
 }
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
-	if (Set == 7 && Face == 4) { return HudFontOfSet(1, 2); }   // 🔴 HUD4b 段 G 直し 3: 字の種類 4 = 題字（Tomorrow の太い斜体）
+	if (Face == 4) { return HudFontOfSet(8, 2); }   // 🔴 HUD4c 3（Ric 2026-12-16・docs/94 §2.22）: 字の種類 4 = 題字 = Chakra Petch Bold Italic（組 8 の数字の字 = ChakraPetch-Italic-Bold.ttf・SIL OFL）。Tomorrow は使わない（資産は消さない）
 	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
 	// 🔴 Ric 2026-11-25（docs/78 §5z）: 組 7 = 字の種類 0〜2 は E（IBM Plex Sans Condensed + IBM Plex Sans JP）/ 3（大きな数字）は D の数字（Kanit 斜めの Bold）

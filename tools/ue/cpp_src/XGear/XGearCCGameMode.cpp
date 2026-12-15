@@ -125,6 +125,13 @@ static FAutoConsoleVariableRef CVarXGearCCShotBanner(TEXT("xgear.CCShotBanner"),
 static int32 GXGearCCShotEvent = 0;
 static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));
+	// 🔴 HUD4c 4（計器）: 世界の印が定位置の HUD と重なり始めた瞬間を、時間を止めて 板の下 / 板の上 で撮る（口 15）
+	static int32 GXGearCCShotLayer = 0;
+	static FAutoConsoleVariableRef CVarXGearCCShotLayer(TEXT("xgear.CCShotLayer"), GXGearCCShotLayer,
+		TEXT("CC HUD4c 4（計器）: N > 0 = 世界の印が定位置の HUD と重なり始めた瞬間（xgear.CCHudLayerLog 1 が数える）を N 回まで、時間を止めて 板の下 / 板の上 で撮る（ly_under_ / ly_over_ …・1 人の時だけ・既定 0）"), ECVF_Cheat);
+	static TWeakObjectPtr<UWorld> GShotLayerWorld;
+	static int32 GShotLayerSeen = 0, GShotLayerN = 0;
+	static float GShotLayerT = -99.f;
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -1047,7 +1054,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (GXGearCCShotEvery > 0.f || ShotStep > 0)
+	if (GXGearCCShotEvery > 0.f || ShotStep > 0 || GXGearCCShotLayer > 0)   /* 🔴 HUD4c 4: 撮る口 15 */
 	{
 		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
 		auto SetCv = [](const TCHAR* N, int32 Vv) { if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N)) { Cv->Set(Vv, ECVF_SetByConsole); } };
@@ -1082,7 +1089,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 14))   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
+		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 15))   /* 🔴 HUD4c 4: 15 = 世界の印の層の前と後 */   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
@@ -1162,6 +1169,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				static const FShotItem T14[] = { { TEXT("hz_w0"), TEXT("") }, { TEXT("hz_w1"), TEXT("") }, { TEXT("hz_w2"), TEXT("") },
 					{ TEXT("hz_on"), TEXT("xgear.CCFxStatusShell=1") }, { TEXT("hz_off"), TEXT("xgear.CCFxStatusShell=0") }, { TEXT("hz_on2"), TEXT("xgear.CCFxStatusShell=1") }, { TEXT("hz_off2"), TEXT("xgear.CCFxStatusShell=0") } };
 				for (const FShotItem& It : T14) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+			}
+			// 🔴 HUD4c 4（Ric の確認部屋の 3 枚目）: 口 15 = 世界の印が定位置の HUD と重なり始めた瞬間を、同じ瞬間の 板の下（後）・板の上（前）・板の下・板の上
+			if (ShotMode == 15)
+			{
+				static const FShotItem T15[] = { { TEXT("ly_w0"), TEXT("") }, { TEXT("ly_w1"), TEXT("") }, { TEXT("ly_w2"), TEXT("") },
+					{ TEXT("ly_under"), TEXT("xgear.CCHudWorldUnder=1") }, { TEXT("ly_over"), TEXT("xgear.CCHudWorldUnder=0") }, { TEXT("ly_under2"), TEXT("xgear.CCHudWorldUnder=1") }, { TEXT("ly_over2"), TEXT("xgear.CCHudWorldUnder=0") } };
+				for (const FShotItem& It : T15) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
 			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
@@ -1281,7 +1295,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		{
 			FString Nm;
 			const float El = Gs2->Elapsed();
-			const int32 Kk = FMath::FloorToInt(El / GXGearCCShotEvery);
+			const int32 Kk = GXGearCCShotEvery > 0.f ? FMath::FloorToInt(El / GXGearCCShotEvery) : 0;   // 🔴 HUD4c 4: 口 15 だけの時（定期の枚なし）= 0 で割らない
 			if (Gs2->Phase == EXGearCCPhase::Ended) { ShotEndT += DeltaSeconds; }
 			// 出来事（手元の自機）: 撃たれた・倒された・倒した・状態が掛かった = 変わり目を拾って、少し後（印が出た頃）に撮る
 			AXGearCCPawn* Lp = nullptr;
@@ -1308,6 +1322,18 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			else if (!(ShotMask & 2) && Gs2->Phase == EXGearCCPhase::Endgame && El >= Gs2->EndgameAtSec + 1.0f) { ShotMask |= 2; Nm = TEXT("s_2_endgame"); }
 			else if (!(ShotMask & 4) && ShotEndT >= 1.0f) { ShotMask |= 4; Nm = TEXT("s_3_ended"); }
 			else if (ShotEvDue >= 0.f && El >= ShotEvDue) { Nm = ShotEvName; ShotEvDue = -1.f; ShotLastEvT = El; }
+			// 🔴 HUD4c 4（計器）: 世界の印が定位置の HUD と重なり始めた（HUD の計器 xgear.CCHudLayerLog 1 が数える）= 時間を止めて 板の下（後）/ 板の上（前）を同じ瞬間で撮る（口 15・xgear.CCShotLayer 回まで・3 秒あける・1 人の時だけ）
+			if (Nm.IsEmpty() && GXGearCCShotLayer > 0 && GetNetMode() == NM_Standalone)
+			{
+				if (GShotLayerWorld.Get() != GetWorld()) { GShotLayerWorld = GetWorld(); GShotLayerSeen = XGearCCCfg::HudLayerHits(); GShotLayerN = 0; GShotLayerT = -99.f; }
+				if (GShotLayerN < GXGearCCShotLayer && XGearCCCfg::HudLayerHits() > GShotLayerSeen && El - GShotLayerT >= 3.f)
+				{
+					GShotLayerSeen = XGearCCCfg::HudLayerHits(); GShotLayerT = El; ++GShotLayerN;
+					ShotName = FString::Printf(TEXT("ly%d_%03d"), GShotLayerN, FMath::RoundToInt(El)); ShotStep = 1; ShotMode = 15;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-LAYER] 撮る口 15: 重なりの始まりを試合の %.1f 秒（残り %.0f 秒）で撮る（%d / %d 回）= 時間を止めて 板の下・板の上・板の下・板の上（枚 ly_under_%s ほか）"), El, Gs2->Remaining(), GShotLayerN, GXGearCCShotLayer, *ShotName);
+				}
+				else if (XGearCCCfg::HudLayerHits() > GShotLayerSeen) { GShotLayerSeen = XGearCCCfg::HudLayerHits(); }   // 3 秒の内の始まりは数えだけ進める
+			}
 			if (!Nm.IsEmpty())
 			{
 				// 🔴 監査役 2026-11-25: 撮る口（cvar を置く・時間を止める）は 1 人の時だけ。網の形では普通の枚だけ（時間の止め = WorldSettings の複製 = クライアントへ遅れて届く）
