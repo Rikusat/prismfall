@@ -6119,12 +6119,12 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			{
 				const FVector2f Q = R.P + Cand[t];
 				if ((Q - FVector2f(Cx, Cy)).Size() + FMath::Sqrt(Tw * Tw + LabH * LabH) * 0.5f > Rp) { continue; }
-				const FBox2f Bb(FVector2f(Q.X - Tw * 0.5f - 2.f, Q.Y - LabH * 0.6f), FVector2f(Q.X + Tw * 0.5f + 2.f, Q.Y + LabH * 0.6f));
+				const FBox2f Bb(FVector2f(Q.X - Tw * 0.5f - 5.f * Kh, Q.Y - LabH * 0.6f), FVector2f(Q.X + Tw * 0.5f + 5.f * Kh, Q.Y + LabH * 0.6f));   // 🔴 直し 3: 左右の余白 5 px
 				bool bHit = false;
 				for (const FBox2f& O : LabBox) { if (O.Intersect(Bb)) { bHit = true; break; } }
 				if (!bHit) { Tp = Q; break; }
 			}
-			LabBox.Add(FBox2f(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - LabH * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + LabH * 0.6f)));
+			LabBox.Add(FBox2f(FVector2f(Tp.X - Tw * 0.5f - 5.f * Kh, Tp.Y - LabH * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 5.f * Kh, Tp.Y + LabH * 0.6f)));
 			H4Text(Canvas, Tp.X, Tp.Y, Ds, FLinearColor(0.92f, 0.95f, 1.f, 0.95f), Tpx, 1, 0.73f);   // 🔴 段 H 直し 1: 見本 = 約 16 px（前 = 字の下限の 22 px）
 		}
 		++GMapPinN;
