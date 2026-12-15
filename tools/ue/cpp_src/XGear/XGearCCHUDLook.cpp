@@ -128,6 +128,8 @@ namespace
 	struct FBigNum { bool Prev; FBigNum() : Prev(GBig) { GBig = true; } ~FBigNum() { GBig = Prev; } };
 	// 🔴 HUD4: 字間（em の比）= 次の字に掛ける（数字の升の字には掛けない）
 	float GTrack = 0.f;
+	bool GTrackChar = false;   // 🔴 HUD4b 段 G 直し 13: 字間を 1 字ずつ置いて効かせる（FTrackChar の間）
+	struct FTrackChar { bool Prev; FTrackChar() : Prev(GTrackChar) { GTrackChar = true; } ~FTrackChar() { GTrackChar = Prev; } };
 	struct FTrack { float Prev; explicit FTrack(float K) : Prev(GTrack) { GTrack = K; } ~FTrack() { GTrack = Prev; } };
 	// 🔴 HUD4 段 B: 上の層へ描く間（GL = HUD の HudListTop）。一覧が無いフレーム（GL = nullptr）は何もしない
 	struct FTopLayer { FXGearCCHudList* Prev; explicit FTopLayer(FXGearCCHudList* T) : Prev(GL) { if (GL && T) { GL = T; } } ~FTopLayer() { GL = Prev; } };
@@ -154,9 +156,9 @@ namespace
 		if (GL)
 		{
 			FXGearCCHudText T;
-			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold; T.Hollow = GTextHollow;
+			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold; T.bTrackChar = GTrackChar; T.Hollow = GTextHollow;
 			T.Track = (T.Face < 2) ? GTrack : 0.f;   // 🔴 HUD4: 字間
-			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track).X;
+			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track, T.bTrackChar).X;
 			if (GInPlate)
 			{
 				// 🔴 監査（Ric 2026-11-25 の 4）: 板の中の字 = 箱（測った幅 × 字の大きさ）と入れ物の札を記録・隠す口 = ビット 2048
@@ -182,7 +184,7 @@ namespace
 	}
 	float LTextW(UCanvas* C, UFont* F, const FString& S, float Scale)
 	{
-		if (GL) { const int32 Fc = FaceOf(S); return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), Fc, Fc < 2 ? GTrack : 0.f).X; }
+		if (GL) { const int32 Fc = FaceOf(S); return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), Fc, Fc < 2 ? GTrack : 0.f, GTrackChar).X; }
 		double TW = 0.0, TH = 0.0;
 		C->StrLen(F, S, TW, TH);
 		return float(TW) * Scale;
@@ -4470,7 +4472,7 @@ static FAutoConsoleVariableRef CVarXGearCCH4BandGlass(TEXT("xgear.CCH4BandGlass"
 static float GXGearCCResp4AfterK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCResp4AfterK(TEXT("xgear.CCResp4AfterK"), GXGearCCResp4AfterK, TEXT("CC HUD4b 段 G 直し 3: リスポーンの秒読み v4 の 0 の後（保つ・溶ける・出撃の帯・暗い板が消える）の長さの倍率（既定 1 = 見本 = 暗い板は 1.34 秒で消える / 0.6 = 短く）"));
 static FAutoConsoleVariableRef CVarXGearCCH4BandDark(TEXT("xgear.CCH4BandDark"), GXGearCCH4BandDark, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の板に足す暗さ（既定 0.50 = 見本の暗い紺 / 0 = 前 = ほかの板と同じ）"));
-static int32 GXGearCCH4BandBold = 1;
+static int32 GXGearCCH4BandBold = 0;   /* 🔴 直し 13: 見本 = 太らせない（線 5 px / 太らせると 6〜7 px）*/
 static FAutoConsoleVariableRef CVarXGearCCH4BandBold(TEXT("xgear.CCH4BandBold"), GXGearCCH4BandBold, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の主の字を太らせる（1 = 既定 = 見本の太字 / 0 = 前）"));
 static FAutoConsoleVariableRef CVarXGearCCH4BandHold(TEXT("xgear.CCH4BandHold"), GXGearCCH4BandHold, TEXT("CC HUD4b 段 G1: 出来事の帯を保つ秒（字が出きってから・既定 2.7 = 見本の動画を画素で測った）"));
 namespace
@@ -4534,24 +4536,36 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 	const float Th = 0.62f + Hold, Tend = Th + 0.24f;   // 🔴 直し 2: 出ていく = 字 0.06 秒 → 0.08 秒から線と板 0.14 秒（見本の実測）
 	if (T >= Tend) { return false; }
 	if (T < 0.f) { return true; }
-	const float OutTxt = 1.f - H4EaseI((T - Th) / 0.05f);
+	const float OutTxt = 1.f - FMath::Clamp((T - Th + 0.01f) / 0.07f, 0.f, 1.f);   // 🔴 直し 13: 見本 = 3.85〜3.93 秒で直線に薄れる
 	const float OutAll = 1.f - H4EaseI((T - Th - 0.09f) / 0.15f), RingK = 1.f - FMath::Clamp((T - Th - 0.09f) / 0.06f, 0.f, 1.f);   // 🔴 直し 10（30 fps のコマ）: 見本 = 線は 0.09 秒まで全長 → 0.15 秒で縮む・端の丸は縮み始めの 0.06 秒で消える
 	//   // 🔴 直し 6: 見本 = 線は 0.12 秒まで全長 → 0.10 秒で一気に縮む
 	// ① 上下の線（真ん中から伸びる・下は 1 コマ遅れ）+ 真ん中の切り欠き + 端の節の丸
 	const float L1 = H4EaseO(T / 0.17f) * OutAll, L2 = H4EaseO((T - 0.033f) / 0.17f) * OutAll;   // 🔴 直し 6: 見本 = 0.17 秒で伸びる
 	const float Ty = Cy - 52.f * K, By = Cy + 52.f * K, Th1 = FMath::Max(1.f, 3.6f * K);   // 🔴 直し 3: 見本の線 = 4 px
 	const FLinearColor Lc(0.90f, 0.94f, 1.f, 0.95f);
+	// 🔴 直し 13: 端の丸 = 内側（線とつながる側）を中心に左右へ伸びる弧 = 出る時は線から回り込み、出ていく時は外側の半分から消える（見本）
+	auto CArc = [&](float Ax, float Ay, float Ang0, float Fr, float Rn)
+	{
+		if (Fr <= 0.002f) { return; }
+		const int32 Ns = FMath::Max(4, FMath::CeilToInt(32.f * Fr));
+		const float Sp = UE_PI * Fr, Da = 2.f * Sp / float(Ns);
+		for (int32 k = 0; k < Ns; ++k)
+		{
+			const float A0 = Ang0 - Sp + Da * float(k) - (k > 0 ? Da * 0.3f : 0.f), A1 = Ang0 - Sp + Da * float(k + 1) + (k < Ns - 1 ? Da * 0.3f : 0.f);
+			LLine(nullptr, Ax + FMath::Cos(A0) * Rn, Ay + FMath::Sin(A0) * Rn, Ax + FMath::Cos(A1) * Rn, Ay + FMath::Sin(A1) * Rn, Lc, Th1 * 0.85f);
+		}
+	};
 	auto Rule = [&](float Y, float Kx, float Dir)
 	{
 		if (Kx <= 0.002f) { return; }
 		const float Hw = HalfLine * K * Kx, Nw = FMath::Min(Hw, 22.f * K), Nd = 18.f * K * Dir;   // 🔴 直し 3: 切り欠き = 見本の幅 44 × 深さ 18
 		LLine(nullptr, Cx - Hw, Y, Cx - Nw, Y, Lc, Th1); LLine(nullptr, Cx + Nw, Y, Cx + Hw, Y, Lc, Th1);
 		LLine(nullptr, Cx - Nw, Y, Cx, Y + Nd * (Nw / (22.f * K)), Lc, Th1); LLine(nullptr, Cx, Y + Nd * (Nw / (22.f * K)), Cx + Nw, Y, Lc, Th1);
-		if (Kx > 0.60f && RingK > 0.f)
+		if (Kx > 0.95f && RingK > 0.f)   // 🔴 直し 13（30 fps のコマ）: 見本 = 丸は線が伸びきった時（0.63〜0.67 秒）に一気に出る（前 = 6 割で描き始めた）
 		{
-			const float Fr = FMath::Clamp((Kx - 0.60f) / 0.40f, 0.f, 1.f) * RingK, Rn = 10.f * K;   // 🔴 直し 7: 見本 = 端の丸は C 字に描かれて閉じ・出ていく時に C 字に開く（半径 10）
-			H3Arc(Cx - Hw - Rn, Y, Rn, Fr, Lc, Th1 * 0.85f);
-			H3Arc(Cx + Hw + Rn, Y, Rn, Fr, Lc, Th1 * 0.85f);
+			const float Fr = FMath::Clamp((Kx - 0.95f) / 0.05f, 0.f, 1.f) * RingK, Rn = 10.f * K;   // 🔴 直し 7: 見本 = 端の丸は C 字に描かれて閉じ・出ていく時に C 字に開く（半径 10）
+			CArc(Cx - Hw - Rn, Y, 0.f, Fr, Rn);
+			CArc(Cx + Hw + Rn, Y, UE_PI, Fr, Rn);
 		}
 	};
 	Rule(Ty, L1, 1.f);
@@ -4579,10 +4593,10 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 		}
 	}
 	// ③ 字（0.45〜0.62 秒・左から開く）= 主（32 px）+ 添え（22 px・淡い灰）
-	const float Rv = FMath::Clamp((T - 0.45f) / 0.08f, 0.f, 1.f);   /* 🔴 直し 8: 添えの字も早く（見本）*/   // 🔴 直し 5: 見本 = 0.11 秒で開く
+	const float Rv = FMath::Clamp((T - 0.43f) / 0.08f, 0.f, 1.f);   /* 🔴 直し 8: 添えの字も早く（見本）*/   // 🔴 直し 5: 見本 = 0.11 秒で開く
 	if (Rv > 0.f && OutTxt > 0.01f)
 	{
-		const float PxA = 40.f * K, PxB = 25.f * K, Gap = 3.f * K;   // 🔴 直し 2: 見本 = 主 約 1.25 倍・添え 約 1.15 倍
+		const float PxA = 38.f * K, PxB = 25.f * K, Gap = 3.f * K;   /* 🔴 直し 13: 見本の高さ 36 / UE 38 */   // 🔴 直し 2: 見本 = 主 約 1.25 倍・添え 約 1.15 倍
 		const float Wa = H3TextW(Canvas, A, PxA), Wb = B.IsEmpty() ? 0.f : H3TextW(Canvas, B, PxB);
 		const float X0 = Cx - (Wa + (Wb > 0.f ? Gap + Wb : 0.f)) * 0.5f;
 		const int32 Na = A.Len(), Nb = B.Len(), Nn = FMath::CeilToInt(Rv * float(Na + Nb));
@@ -4675,6 +4689,8 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 }
 
 static int32 GXGearCCResp4V4 = 1;
+static int32 GXGearCCResp4Sweep = 0;
+static FAutoConsoleVariableRef CVarXGearCCResp4Sweep(TEXT("xgear.CCResp4Sweep"), GXGearCCResp4Sweep, TEXT("CC HUD4b 段 G 直し 13: 残り 5 秒で輪の上を回る光の尾（0 = 既定 = 描かない = 見本に無い / 1 = 前）"));
 static FAutoConsoleVariableRef CVarXGearCCResp4V4(TEXT("xgear.CCResp4V4"), GXGearCCResp4V4, TEXT("CC HUD4b 段 G2（Ric 2026-12-15）: リスポーンの秒読み v4（残り 5 秒から小数 2 桁・外の輪・節の線が外へ・光が 1 周・目盛り 5 本・0 で止まって溶けて出撃の帯）。1 = 既定 / 0 = 段 C の秒読み"));
 namespace
 {
@@ -4722,9 +4738,9 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			RingA = 1.f - H4EaseI((Tp - 0.60f * Ak2) / (0.12f * Ak2));   /* 🔴 直し 6: 見本 0.58〜0.71 秒 */           // 0.00 で 0.64 秒止まる → 輪・数・台が 0.16 秒で溶ける
 			RingS = 1.f - 0.10f * H4EaseO((Tp - 0.60f * Ak2) / (0.12f * Ak2));
-			HeadA = 1.f - H4EaseI((Tp - 0.70f * Ak2) / (0.15f * Ak2));   // 🔴 直し 7: 見本 = 見出しは 0.70〜0.85 秒で消える   // 同じ間に 0.9 倍へ縮む
+			HeadA = 1.f - H4EaseI((Tp - 0.68f * Ak2) / (0.12f * Ak2));   /* 🔴 直し 13: 0.85 秒の枚でまだ薄く残った */   // 🔴 直し 7: 見本 = 見出しは 0.70〜0.85 秒で消える   // 同じ間に 0.9 倍へ縮む
 			Out = 1.f - H4EaseI((Tp - 1.12f * Ak2) / (0.16f * Ak2));   /* 🔴 直し 8: 見本 1.14〜1.28 */             // 暗い板・見出し = 1.17〜1.34 秒で消える
-			if (Tp >= 0.64f * Ak2 && !bGRespBand) { bGRespBand = true; H4CenterBand(TEXT("出撃"), TEXT("・リスポーン"), true, 0.88f); }   // 0.70 秒から輪の所に出撃の帯（0.88 秒保つ）
+			if (Tp >= 0.64f * Ak2 && !bGRespBand) { bGRespBand = true; H4CenterBand(TEXT("出撃"), TEXT("・リスポーン"), true, 0.84f); }   // 0.70 秒から輪の所に出撃の帯（0.88 秒保つ）
 		}
 	}
 	else
@@ -4837,7 +4853,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		// 🔴 段 G2: 外の細い輪（121 → 144・0.25 秒）・輪の上を光が 1 周（0〜0.35 秒）・目盛り 5 本（下の弧・右から 1 秒ごとに暗く）
 		const float Cx = PX(960.f), Cy = PY(640.f), Ko = H4EaseO(Td / 0.25f);
 		H3Arc(Cx, Cy, (121.f + 23.f * Ko) * K * RingS, 1.f, FLinearColor(0.92f, 0.95f, 1.f, 0.95f * Ko * Kr0), FMath::Max(1.f, 1.8f * K));   // 🔴 直し 8: 見本 = 明るい
-		if (Td < 0.35f)
+		if (GXGearCCResp4Sweep != 0 && Td < 0.35f)   // 🔴 直し 13: 輪を回る光の尾は見本に無い（読み違い・灰色の破線の弧に見えた）= 既定は描かない
 		{
 			const float U = Td / 0.35f, Head = -UE_HALF_PI + UE_TWO_PI * (U * U * (3.f - 2.f * U)), Tail = 0.85f, Rr = 121.f * K * RingS;
 			for (int32 i = 0; i < 14; ++i)
@@ -5428,7 +5444,7 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (U > 0.f && U < 1.f)
 		{
 			const float Bl = 1700.f * K, Xc = FMath::Lerp(W + Bl * 0.5f, -Bl * 0.5f, U), Ya = (i == 0 ? 267.f : 354.f) * K, Hb = (i == 0 ? 103.f : 67.f) * K;
-			for (int32 sl = 0; sl < 17; ++sl) { const float U0 = float(sl) / 17.f, Um = (float(sl) + 0.5f) / 17.f, Ab = 0.28f * FMath::Square(FMath::Sin(Um * UE_PI)); LTile(Canvas, Xc - Bl * 0.5f + Bl * U0, Ya, Bl / 17.f + 1.f, Hb, FLinearColor(0.88f, 0.92f, 1.f, Ab)); }
+			for (int32 sl = 0; sl < 40; ++sl) { const float U0 = float(sl) / 40.f, Um = (float(sl) + 0.5f) / 40.f, Ab = 0.28f * FMath::Square(FMath::Sin(Um * UE_PI)); LTile(Canvas, Xc - Bl * 0.5f + Bl * U0, Ya, Bl / 40.f + 1.f, Hb, FLinearColor(0.88f, 0.92f, 1.f, Ab)); }   /* 🔴 直し 13: 17 本では明るさの段が見えた */
 		}
 	}
 	// 題字の塊 = 畳む（3.00〜3.32 秒）までは真ん中・畳む間に 0.35 倍へ縮みながら下の真ん中（y 982）へ・溶ける
@@ -5468,7 +5484,7 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			GFaceForce = 4;   // 🔴 直し 3: 見本 = 太い斜体 幅 665 × 高さ 107 px → Tomorrow の太い斜体 140 px（661 × 103）
 			H4Text(Canvas, BX(960.f), BY(372.f), TEXT("VICTORY"), FLinearColor(1.f, 1.f, 1.f, Kt * BA), 158.f * K * Ts, 1);   // 🔴 直し 8: 見本の幅 = 1.13 倍
 			GFaceForce = -1;
-			FTrack Tk(0.50f);   // 🔴 直し 10: 見本 = 字間が広い（幅 314 px / UE 258 px）
+			FTrack Tk(0.14f); FTrackChar Tkc;   // 🔴 直し 13: 字間が描きに効いていなかった = 1 字ずつ・見本の幅 314 px（字間なし 257 px）→ 0.14 em   // 🔴 直し 10: 見本 = 字間が広い（幅 314 px / UE 258 px）
 			GTextHollow = 1.f - FMath::Clamp((V - 0.97f) / 0.10f, 0.f, 1.f);   // 🔴 直し 7: 見本 = 最初は輪郭だけ（V 0.37〜0.97）→ V 1.0 で塗る
 			H4Text(Canvas, BX(960.f), BY(270.f), TEXT("CORE CONQUEST"), FLinearColor(0.80f, 0.84f, 0.90f, Kt * BA), 32.f * K * Bs, 1);   /* 🔴 直し 8: 見本 = 畳む間も残る・32 px */   // 🔴 直し 3: 約 1.8 倍 / 直し 7: 畳み始めで消える
 			GTextHollow = 0.f;
@@ -5488,10 +5504,10 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			{
 				const float Ks = H4EaseO((V - 0.45f - 0.03f * float(i)) / 0.10f);
 				if (Ks <= 0.01f) { continue; }
-				const float Xs = X0 + 34.f * float(i) + (1.f - Ks) * 12.f * (g == 0 ? -1.f : 1.f);
+				const float Xs = X0 + 44.f * float(i) + (1.f - Ks) * 12.f * (g == 0 ? -1.f : 1.f) - (g == 0 ? 40.f : 0.f);   // 🔴 直し 13: 見本 = 1.28 倍・間も広い
 				const float Kg = 1.f - FMath::Clamp((V - 3.05f) / 0.06f, 0.f, 1.f);   // 🔴 直し 7: 見本 = 斜線は畳み始めで消える
 				const FLinearColor Sc2 = (i % 2 == 0) ? FLinearColor(0.95f, 0.97f, 1.f, 0.90f * Ks * BA * Kg) : FLinearColor(0.70f, 0.73f, 0.80f, 0.70f * Ks * BA * Kg);
-				H4Slash(Canvas, BX(Xs), BY(Y0), 14.f * K * Bs, 58.f * K * Bs, 22.f * K * Bs, 1.f, Sc2);
+				H4Slash(Canvas, BX(Xs), BY(Y0 - 8.f), 18.f * K * Bs, 74.f * K * Bs, 34.f * K * Bs, 1.f, Sc2);   /* 🔴 直し 13: 見本 = 高さ 74・寝かせる */
 			}
 		}
 		// ⑧ 🔴 直し 6（見本を測った）: 画面を横切る自チームの色の線 3 本 = y 189・529・589 に右の端から左へ 0.06 秒で伸び、0.04 秒保って 0.06 秒で消える（V 0.68・0.76・0.82）
@@ -5501,7 +5517,7 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			const float Uj = (V - Lt0[j]) / 0.06f;
 			if (Uj <= 0.f || Uj >= 2.67f) { continue; }
-			const float Xs = W * 1.02f - W * 1.05f * H4EaseO(FMath::Min(Uj, 1.f));
+			const float Xs = W * 1.02f - (W * 1.02f - 200.f * K) * H4EaseO(FMath::Min(Uj, 1.f));   // 🔴 直し 13（30 fps のコマ）: 見本 = 左端まで行かず x 約 200 で止まる
 			const float La = (Uj < 1.67f ? 0.95f : 0.95f * (1.f - (Uj - 1.67f))) * BA;
 			if (La > 0.01f)
 			{
@@ -5620,7 +5636,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LLine(nullptr, Ix, Iy - 13.1f * K, Ix, Iy - 4.4f * K, Ic, Lw2); LLine(nullptr, Ix, Iy + 4.4f * K, Ix, Iy + 13.1f * K, Ic, Lw2);
 		}
 		H4Text(Canvas, X0 + 87.f * Sc + 22.f * K, Y0 + 94.f * Sc - 15.f * K, TEXT("与えたダメージ"), FLinearColor(0.74f, 0.78f, 0.85f, 0.95f), 15.f * K, 0, 0.68f);   /* 🔴 直し 10: 見本 = 14 % 細く少し暗い */
-		NotY = Y0 + 190.f * Sc - 6.f * K;   // 🔴 直し 8: 見本 = 12 px 上
+		NotY = Y0 + 190.f * Sc + 0.f * K;   // 🔴 直し 13: 見本 = 板と 1 行目の間 13 px（UE 7 px）   // 🔴 直し 8: 見本 = 12 px 上
 	}
 	// ---- ② シールドを割った知らせの行（右寄せ・新しい行が上）----
 	for (int32 i = GNotices.Num() - 1; i >= 0; --i) { if ((Now - GNotices[i].T0) / Sl > 4.3f) { GNotices.RemoveAt(i); } }
@@ -5639,14 +5655,16 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (A <= 0.01f) { continue; }
 			const float Y0 = NotY + Pitch * Shift, X1 = W - Mr + (1.f - In) * 24.f * K;
 			/* 🔴 直し 7: 行の板は描かない（見本 = 行の後ろに帯は見えない）= 斜めの印の線だけ */
-			H4Slash(Canvas, X1 - 48.f * K, Y0 + Rh * 0.5f - 14.f * K, 11.f * K, 20.f * K, 10.f * K, -1.f, FLinearColor(0.95f, 0.97f, 1.f, 0.95f * A));   /* 🔴 直し 10: 見本 = 太い白の平行四辺形・字の 25 px 右 */   // 🔴 直し 8: 見本 = 字と同じ高さの白い斜線 1 本   // 🔴 直し 4: 見本 = 行の板は目立たない   // 左右を返す = 右寄せ（白い印が右）
+			H4Slash(Canvas, X1 - 26.f * K, Y0 + Rh * 0.5f - 16.f * K, 13.f * K, 24.f * K, 12.f * K, -1.f, FLinearColor(0.95f, 0.97f, 1.f, 0.95f * A));   /* 🔴 直し 13: 見本 = 行の右端は板の右端にそろう・斜線 1.2 倍 */   /* 🔴 直し 10: 見本 = 太い白の平行四辺形・字の 25 px 右 */   // 🔴 直し 8: 見本 = 字と同じ高さの白い斜線 1 本   // 🔴 直し 4: 見本 = 行の板は目立たない   // 左右を返す = 右寄せ（白い印が右）
 			const bool bBlueK = XGearCCCfg::TeamIsBlue(Nn.Team, Me->Team);
-			const FLinearColor Ec = Lift(XGearCCCfg::Hud4TeamColor(Nn.Team, Me->Team), 0.15f);
+			const FLinearColor Ec = Lift(XGearCCCfg::Hud4TeamColor(Nn.Team, Me->Team), 0.03f);   // 🔴 直し 13: 見本 = 濃い（247,103,143 / 前 236,131,148）
 			const float Tw = H3TextW(Canvas, TEXT("のシールドを割った"), 18.f * K), Nw = H3TextW(Canvas, Nn.Name, 18.f * K);
-			const float Xt = X1 - 72.f * K - Tw;   // 🔴 直し 4: 字の終わりは右の斜めの印の手前（見本）
+			const float Xt = X1 - 51.f * K - Tw;   // 🔴 直し 4: 字の終わりは右の斜めの印の手前（見本）
+			GTextBold = true;   // 🔴 直し 13: 見本 = 字の線 3 px（UE 2 px）
 			H4Text(Canvas, Xt, Y0 + Rh * 0.5f - 4.f * K, TEXT("のシールドを割った"), FLinearColor(0.90f, 0.93f, 0.97f, A), 18.f * K, 0);
 			H4Text(Canvas, Xt - 10.f * K - Nw, Y0 + Rh * 0.5f - 4.f * K, Nn.Name, FLinearColor(Ec.R, Ec.G, Ec.B, A), 18.f * K, 0);
-			H4Img(H4LogoTeamNm(FMath::Clamp(Nn.Role, 0, 4), bBlueK), Xt - 10.f * K - Nw - 16.f * K, Y0 + Rh * 0.5f - 4.f * K, 24.f * K, A);
+			GTextBold = false;
+			H4Img(H4LogoTeamNm(FMath::Clamp(Nn.Role, 0, 4), bBlueK), Xt - 10.f * K - Nw - 22.f * K, Y0 + Rh * 0.5f - 4.f * K, 38.f * K, A);   // 🔴 直し 13: 見本 = 行頭の印 16 px（UE 10 px）
 		}
 	}
 	// ---- ③ ジャマーの妨害（封印 = StatusBits の 4）----
@@ -5661,7 +5679,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Tj = (Now - GJamT0) / Sl;
 		const bool bStill = Now < GJamEnd;
 		float I = 0.f;
-		if (Tj < 0.03f) { I = Tj / 0.03f; } else if (Tj < 0.85f) { I = 1.f; } else if (Tj < 1.30f) { I = 1.f - 0.75f * (Tj - 0.85f) / 0.45f; } else if (Tj < 1.75f) { I = 0.25f * (1.f - (Tj - 1.30f) / 0.45f); }   /* 🔴 直し 11: 見本の目に見える崩れは 0.85 秒まで → 1.3 秒で引く → 1.75 秒まで細かい粒 */   /* 🔴 直し 10（30 fps のコマ・塊ごと）: 0.02 秒で最も強く・0.95 秒保つ → 1.75 秒で消える（塊ごとの差は無い）*/   /* 🔴 直し 8: 見本（始まり 6.15 秒）= 0.8 秒まで最も強く → 1.9 秒で消える */   // 🔴 直し 6: 見本 = 1.2 秒まで最も強く → 2.4 秒で消える
+		if (Tj < 0.03f) { I = Tj / 0.03f; } else if (Tj < 0.95f) { I = 1.f; } else if (Tj < 1.75f) { I = 1.f - (Tj - 0.95f) / 0.80f; }   /* 🔴 直し 13: 直し 11 の「1.3 秒で引く」は体力の板だけを見た読み違い（見本は 1.2 秒でも全体が裂けている）= 塊ごとの差の平均の形へ戻す */   /* 🔴 直し 11: 見本の目に見える崩れは 0.85 秒まで → 1.3 秒で引く → 1.75 秒まで細かい粒 */   /* 🔴 直し 10（30 fps のコマ・塊ごと）: 0.02 秒で最も強く・0.95 秒保つ → 1.75 秒で消える（塊ごとの差は無い）*/   /* 🔴 直し 8: 見本（始まり 6.15 秒）= 0.8 秒まで最も強く → 1.9 秒で消える */   // 🔴 直し 6: 見本 = 1.2 秒まで最も強く → 2.4 秒で消える
 		if (bStill && Tj >= 1.75f) { I = 0.22f + 0.08f * FMath::Sin(Tj * 23.f); }   // 封印が続く間は弱く続ける
 		else if (bStill) { I = FMath::Max(I, 0.22f); }
 		GJamI = FMath::Clamp(I, 0.f, 1.f);
@@ -5672,7 +5690,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Sc = 0.42f * K, Bx = 48.f * K, By = 826.f * K;   // 🔴 直し 8: 見本 = 1.4 倍・体力の板のすぐ上
 			H4Part3(TEXT("badge_plate"), H4I_badge_plate, Bx, By - 106.f * Sc, 212.f * K, H4H[H4I_badge_plate] * Sc, 160.f, 120.f, TagA);
 			H4Img(H4LogoTeamNm(4, XGearCCCfg::TeamIsBlue(1 - Me->Team, Me->Team)), Bx + 128.f * Sc, By, 50.f * Sc, TagA);   // 🔴 直し 7: 見本 = 敵の色（赤）のジャマーの印
-			H4Text(Canvas, Bx + 200.f * Sc, By, TEXT("妨害"), FLinearColor(0.95f, 0.97f, 1.f, TagA), 26.f * K, 0);   // 🔴 直し 8: 見本 = 白い字
+			H4Text(Canvas, Bx + 200.f * Sc, By, TEXT("妨害"), FLinearColor(0.95f, 0.97f, 1.f, TagA), 20.f * K, 0);   /* 🔴 直し 13: 見本の字の幅 19 px */   // 🔴 直し 8: 見本 = 白い字
 		}
 		if (!bStill && Tj > 2.3f) { GJamT0 = -99.f; }
 	}
@@ -5780,7 +5798,7 @@ void AXGearCCHUD::H4JamPost()
 	}
 	FBox2f Bx[6];
 	for (FBox2f& B : Bx) { B = FBox2f(ForceInit); }
-	const float Os = 10.f * K * I;   // 🔴 直し 6: 見本の色ずれは大きい
+	const float Os = 3.5f * K * I;   // 🔴 直し 13: 見本 = 細い 3 色のにじみ（10 px では字が二重に読めた）   // 🔴 直し 6: 見本の色ずれは大きい
 	const FLinearColor Rc(1.f, 0.22f, 0.30f, 1.f), Cc(0.25f, 0.95f, 1.f, 1.f);
 	auto Apply = [&](FXGearCCHudList& L)
 	{
@@ -5866,7 +5884,7 @@ void AXGearCCHUD::H4JamPost()
 			if (I > 0.25f)   // 🔴 直し 10: 体力の板の字も（ずれと濃さは半分 = 数は読める）
 			{
 				FXGearCCHudText R = T, C = T;
-				const float Ot = (b == 4) ? 0.45f : 0.8f, At = (b == 4) ? 0.45f : 0.75f;
+				const float Ot = (b == 4) ? 0.6f : 1.0f, At = (b == 4) ? 0.45f : 0.75f;
 				R.Pos.X -= Os * Ot; R.Col = FLinearColor(Rc.R, Rc.G, Rc.B, T.Col.A * At * I);
 				C.Pos.X += Os * Ot; C.Col = FLinearColor(Cc.R, Cc.G, Cc.B, T.Col.A * At * I);
 				Tx.Add(R); Tx.Add(C);

@@ -41,7 +41,7 @@ struct FXGearCCHudPlate
 		       && FMath::IsNearlyEqual(Size.X * O.Size.Y, O.Size.X * Size.Y, 0.5f);
 	}
 };
-struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; float Track = 0.f; bool bName = false; bool bSmall = false; bool bBold = false; float Hollow = 0.f; /* 🔴 HUD4b 段 G 直し 7: Hollow = 輪郭だけ（0〜1）*/ float ClipY0 = 0.f, ClipY1 = 0.f; /* 🔴 HUD4b 段 G 直し 11: 横の帯だけ描く（画素の y・ClipY1 > ClipY0 のとき = 妨害の裂け）*/ /* 🔴 HUD4b 段 G 直し 2: 太らせる字（同じ色の 1 画素の縁取りでもう 1 回描く）*/   /* 🔴 HUD4b 段 F2: 字の下限（docs/92 §3）より小さい字 = ストアの 0.75 倍（Ric 2026-12-15）。[CC-LOOK] は別に数える */ };   // 🔴 HUD4 段 D: bName = 名札（p228 = 字の下限の外）   // 🔴 HUD4: Track = 字間（em の比・Slate の LetterSpacing）   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit）   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
+struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; int32 Face = 0; float Track = 0.f; bool bName = false; bool bSmall = false; bool bBold = false; float Hollow = 0.f; /* 🔴 HUD4b 段 G 直し 7: Hollow = 輪郭だけ（0〜1）*/ float ClipY0 = 0.f, ClipY1 = 0.f; bool bTrackChar = false; /* 🔴 HUD4b 段 G 直し 13: 字間を 1 字ずつ置いて効かせる */ /* 🔴 HUD4b 段 G 直し 11: 横の帯だけ描く（画素の y・ClipY1 > ClipY0 のとき = 妨害の裂け）*/ /* 🔴 HUD4b 段 G 直し 2: 太らせる字（同じ色の 1 画素の縁取りでもう 1 回描く）*/   /* 🔴 HUD4b 段 F2: 字の下限（docs/92 §3）より小さい字 = ストアの 0.75 倍（Ric 2026-12-15）。[CC-LOOK] は別に数える */ };   // 🔴 HUD4 段 D: bName = 名札（p228 = 字の下限の外）   // 🔴 HUD4: Track = 字間（em の比・Slate の LetterSpacing）   // Face 3 = 大きな数字（Ric 2026-11-25: 組 7 = Kanit）   // p228: Face 1 = 名札の細い書体 / β P2: Face 2 = 数字（書体の組の数字の字・桁は同じ幅の升）
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; bool bUnder = false; };   // bUnder = 影つきの線の影（線の層の 1 つ下に描く）
 struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList
@@ -66,7 +66,7 @@ public:
 	void SetStore(FXGearCCHudList&& In) { Store = MoveTemp(In); }   // 🔴 HUD4 段 C: 3 段目の層 = R のストアの画面（リスポーン待ちの字より上）
 	void SetTop(FXGearCCHudList&& In) { Top = MoveTemp(In); }   // 🔴 HUD4 段 B: 上の層（HUD の字より上 = R のストアの画面・リスポーン待ち・作戦会議）
 	// 字の幅と高さ（画素）= 描くときと同じ書体・同じ大きさで測る（Px = 字の大きさ = em の画素）
-	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0, float Track = 0.f);
+	static FVector2f MeasurePx(const FString& S, float Px, int32 Face = 0, float Track = 0.f, bool bPerChar = false);
 	// β P2（§5u-2）: 書体の組（0 = 前の書体 / 1〜3 = 候補）= HUD がフレームの頭で置く（見え 4 のときだけ 1〜3）
 	static void SetFontSet(int32 Set);
 	static int32 FontSet();

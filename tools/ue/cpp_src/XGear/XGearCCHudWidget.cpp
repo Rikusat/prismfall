@@ -125,8 +125,17 @@ bool UXGearCCHudWidget::Glass4Ready()
 	return GState4 == 1;
 }
 
-FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, float Track)
+FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, float Track, bool bPerChar)
 {
+	// 🔴 HUD4b 段 G 直し 13: 字間を効かせる字 = 1 字ずつの幅の和 + 字間（Slate の Measure も LetterSpacing を数えない）
+	if ((bPerChar || XGearCCCfg::HudTrackAll() != 0) && Face < 2 && FMath::Abs(Track) > 0.001f && S.Len() > 1 && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+	{
+		const TSharedRef<FSlateFontMeasure> Fm1 = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		const FSlateFontInfo F1 = FontOf(Px, 0, Face);
+		float Wd = 0.f;
+		for (int32 i = 0; i < S.Len(); ++i) { Wd += float(Fm1->Measure(FString(1, &S[i]), F1, 1.f).X); }
+		return FVector2f(Wd + Track * Px * float(S.Len() - 1), float(Fm1->Measure(S, F1, 1.f).Y));
+	}
 	if (!FSlateApplication::IsInitialized() || !FSlateApplication::Get().GetRenderer()) { return FVector2f(float(S.Len()) * Px * 0.6f, Px * 1.25f); }
 	const TSharedRef<FSlateFontMeasure> Fm = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 	FSlateFontInfo Fi = FontOf(Px, 0, Face);
@@ -592,6 +601,21 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			FSlateFontInfo Fi = FontOf(PxL, (T.bSmall && XGearCCCfg::Hud4SmallEdge() != 0) ? 2 : ((T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1)), T.Face);   // 🔴 HUD4b 段 F 直し 6: 小さい字 = 縁取り 2 画素
 			Fi.LetterSpacing = (T.Face < 2) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）
 			const float Dy = XGearCCCfg::HudFaceDy(GFontSet, T.Face) * PxL;   // 🔴 2026-11-25: 字の縦の位置を書体 A（Tomorrow）にそろえる（Kanit は 0.15 字ぶん下にある）
+			// 🔴 HUD4b 段 G 直し 13: 字間は 1 字ずつ置く（MakeText は LetterSpacing を描きに使わない）= 段 G の字（bTrackChar）か xgear.CCHudTrackAll 1
+			const bool bPerChar = (T.bTrackChar || XGearCCCfg::HudTrackAll() != 0) && T.Face < 2 && FMath::Abs(T.Track) > 0.001f && T.S.Len() > 1;
+			auto RunW = [&](const FSlateFontInfo& Fx) { FSlateFontInfo F1 = Fx; F1.LetterSpacing = 0; float Wr = 0.f; for (int32 i = 0; i < T.S.Len(); ++i) { Wr += float(Fm->Measure(FString(1, &T.S[i]), F1, 1.f).X); } return Wr + T.Track * PxL * float(T.S.Len() - 1); };
+			auto DrawRun = [&](float Xs, const FSlateFontInfo& Fx, const FLinearColor& Cx)
+			{
+				if (!bPerChar) { FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xs, T.Pos.Y * Inv + Dy))), T.S, Fx, ESlateDrawEffect::None, Cx); return; }
+				FSlateFontInfo F1 = Fx; F1.LetterSpacing = 0;
+				float Xc = Xs;
+				for (int32 i = 0; i < T.S.Len(); ++i)
+				{
+					const FString Ch(1, &T.S[i]);
+					FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(Xc, T.Pos.Y * Inv + Dy))), Ch, F1, ESlateDrawEffect::None, Cx);
+					Xc += float(Fm->Measure(Ch, F1, 1.f).X) + T.Track * PxL;
+				}
+			};
 			if (T.Face >= 2 && T.Face <= 3)   // 🔴 HUD4b 段 G 直し 3: 4 = 題字（字詰めのまま 1 つの字列で描く）
 			{
 				// 🔴 β P2（§5u-2）: 数字の字 = 桁は同じ幅の升（候補の 3 書体とも数字の幅がそろわない = 時計や点が桁で揺れる・Slate は等幅の数字の機能を選べない）
@@ -612,7 +636,7 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			{
 				FSlateFontInfo Fa = FontOf(PxL, 0, T.Face);
 				Fa.LetterSpacing = Fi.LetterSpacing;
-				const float Wd = float(Fm->Measure(T.S, Fa, 1.f).X);
+				const float Wd = bPerChar ? RunW(Fa) : float(Fm->Measure(T.S, Fa, 1.f).X);
 				X -= (T.Align == 1) ? Wd * 0.5f : Wd;
 			}
 			FLinearColor Tc = T.Col;
@@ -622,12 +646,12 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 				Fi.OutlineSettings.bSeparateFillAlpha = true;
 				Tc.A = T.Col.A * FMath::Max(0.22f, 1.f - FMath::Clamp(T.Hollow, 0.f, 1.f));   // 🔴 直し 10: 塗り 0 = Slate が不透明度 0 の字を捨てる = 輪郭も出なかった → 塗り 22 % を残す
 			}
-			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, Tc);
+			DrawRun(X, Fi, Tc);
 			if (T.bBold)   // 🔴 HUD4b 段 G 直し 2: 太らせる = 同じ字を字の色の 1 画素の縁取りでもう 1 回（暗い縁は外側の 1 画素が残る）
 			{
 				FSlateFontInfo Fb = Fi;
 				Fb.OutlineSettings = FFontOutlineSettings(1, T.Col);
-				FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fb, ESlateDrawEffect::None, T.Col);
+				DrawRun(X, Fb, T.Col);
 			}
 		}
 	}
