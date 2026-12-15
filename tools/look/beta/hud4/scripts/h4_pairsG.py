@@ -58,22 +58,24 @@ def main():
     g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
     # 勝利（見本は 0.585 秒から・遅く = x の撮影は 10 / 前は 5）
     d = B + "/shot_G3" + sfx
-    vs = 10 if sfx == "x" else 5
+    vs = 10 if sfx in ("x", "y") else 5
     sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"])
     g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
     # 小さな 4 つ（遅くなし）: 出来事の始まり = 口を変えた段の行の時刻から数える（見本の始まり = 2 つ目の行 3.2 秒・妨害 6.15 秒・危険の縁 9.4 秒 = 画素で測った）
     d = B + "/shot_G4" + sfx
     sh = g.shots(d)
+    s4 = 4.0 if sfx == "y" else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
+    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if sfx == "y" else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
     def at4(step, dt):
         t0 = g.first(d, "[CC-HUD-SEQ] 実秒 %.1f" % step)
-        n = min(sh, key=lambda k: abs((sh[k] - t0) - dt))
-        return n, sh[n] - t0
+        n = min(sh, key=lambda k: abs((sh[k] - t0) / s4 - dt))
+        return n, (sh[n] - t0) / s4
     def r(step, dt, lab, m0):
         n, e = at4(step, dt)
         return ("%s（%s・始まりから %.2f 秒）｜ 見本 %.2f 秒" % (lab, n, e, m0 + e), Image.open("%s/%s.png" % (d, n)).convert("RGB"), g.mock_frame(MP["small"], m0 + e, "small"))
-    g.strip([r(6.0, 0.6, "ダメージの合計 + シールドを割った行（2 つ目の行の 0.6 秒後）", 3.2)], (1300, 200, 1920, 560), out + "/Gp4_damage_rows.jpg")
-    g.strip([r(8.0, 0.6, "妨害の乱れ（0.6 秒）", 6.15), r(8.0, 1.1, "妨害の乱れ（1.1 秒）", 6.15)], (0, 0, 1920, 1080), out + "/Gp5_jam.jpg", 0.5)
-    g.strip([r(11.0, 0.6, "危険の縁（0.6 秒）", 9.4), r(11.0, 1.0, "危険の縁（1.0 秒）", 9.4)], (0, 0, 1920, 1080), out + "/Gp6_danger.jpg", 0.5)
+    g.strip([r(st["rows"], 0.6, "ダメージの合計 + シールドを割った行（2 つ目の行の 0.6 秒後）", 3.2)], (1300, 200, 1920, 560), out + "/Gp4_damage_rows.jpg")
+    g.strip([r(st["jam"], 0.4, "妨害の乱れ（0.4 秒）", 6.15), r(st["jam"], 1.2, "妨害の乱れ（1.2 秒）", 6.15)], (0, 0, 1920, 1080), out + "/Gp5_jam.jpg", 0.5)
+    g.strip([r(st["danger"], 0.6, "危険の縁（0.6 秒）", 9.4), r(st["danger"], 0.85, "危険の縁（0.85 秒 = 短い光）", 9.4)], (0, 0, 1920, 1080), out + "/Gp6_danger.jpg", 0.5)
     print("組の画 7 枚 →", out)
 
 
