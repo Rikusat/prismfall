@@ -5720,7 +5720,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				GL->Polys.Add(MoveTemp(Po));
 			}
 		}   // 🔴 直し 8: 見本 = 六角は一定
-		const float A0 = Sk * (0.75f + 0.44f * Pz);   /* 🔴 直し 11: 刻みで測った = 定常 137.7 / 見本 146・山 196 / 215 */   // 🔴 直し 10: 見本 = 定常 146（UE 131 = 1 割暗い）・光の山 ×1.47
+		const float A0 = Sk * (0.70f + 0.37f * Pz);   /* 🔴 直し 11: 刻みで測った = 定常 137.7 / 見本 146・山 196 / 215 */   // 🔴 直し 10: 見本 = 定常 146（UE 131 = 1 割暗い）・光の山 ×1.47
 		for (int32 i = 0; i < 17; ++i)
 		{
 			const float X = 2.f * float(i) + 1.f, A = A0 * FMath::Pow(FMath::Max(0.f, 1.f - X / 34.f), 1.2f);   // 🔴 直し 6: 少し広く（見本）
@@ -5924,7 +5924,7 @@ void AXGearCCHUD::H4JamPost()
 			{
 				const float U0 = Rn.FRandRange(0.f, 1.f - Uw), V0 = Rn.FRandRange(0.f, 1.f - Uh);
 				FXGearCCHudPlate Nz; Nz.Pos = Mn; Nz.Size = Sz; Nz.Style = 2; Nz.Tex = FName(TEXT("H4MO_jam_noise")); Nz.Uv = FVector4f(U0, V0, U0 + Uw, V0 + Uh);
-				Nz.Tint = (nz == 0) ? FLinearColor(0.85f, 0.92f, 1.f, 0.50f * I * Kb) : FLinearColor(0.f, 0.f, 0.02f, 0.55f * I * Kb);
+				Nz.Tint = (nz == 0) ? FLinearColor(0.85f, 0.92f, 1.f, 0.22f * I * Kb * (b == 4 ? 0.5f : 1.f)) : FLinearColor(0.f, 0.f, 0.02f, 0.28f * I * Kb * (b == 4 ? 0.5f : 1.f));   /* 🔴 直し 12: 見本の粒は控えめ */
 				HudList.Over.Add(Nz);
 			}
 		}
