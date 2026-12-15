@@ -132,6 +132,7 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), G
 	static TWeakObjectPtr<UWorld> GShotLayerWorld;
 	static int32 GShotLayerSeen = 0, GShotLayerN = 0;
 	static float GShotLayerT = -99.f;
+	static TWeakObjectPtr<UWorld> GShot16World;   // 🔴 HUD4d: 口 16 は 1 本のランで 1 回だけ
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -1089,7 +1090,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 15))   /* 🔴 HUD4c 4: 15 = 世界の印の層の前と後 */   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
+		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 16))   /* 🔴 HUD4c 4: 15 = 世界の印の層の前と後 */   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
@@ -1176,6 +1177,18 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				static const FShotItem T15[] = { { TEXT("ly_w0"), TEXT("") }, { TEXT("ly_w1"), TEXT("") }, { TEXT("ly_w2"), TEXT("") },
 					{ TEXT("ly_under"), TEXT("xgear.CCHudWorldUnder=1") }, { TEXT("ly_over"), TEXT("xgear.CCHudWorldUnder=0") }, { TEXT("ly_under2"), TEXT("xgear.CCHudWorldUnder=1") }, { TEXT("ly_over2"), TEXT("xgear.CCHudWorldUnder=0") } };
 				for (const FShotItem& It : T15) { Items.Add(TPair<FString, FString>(It.Pre, It.Kv)); }
+			}
+			// 🔴 HUD4d（計器）: 口 16 = 部品 v2 / v3 の比べ = 同じ瞬間の 全部・部品ごとに隠す・HUD なし（部品が描いた画素 = 全部 − 隠した枚）
+			if (ShotMode == 16)
+			{
+				static const TCHAR* P16[] = { TEXT("score_emblem"), TEXT("capture_bar"), TEXT("coremark"), TEXT("node_line_short"), TEXT("node_line_long"), TEXT("ally_list4"), TEXT("ally_row"), TEXT("feed_row"),
+					TEXT("player_panel"), TEXT("bar_track"), TEXT("bar_fill"), TEXT("skill_slot"), TEXT("keycap"), TEXT("ult_ring"), TEXT("minimap_frame"), TEXT("currency_plate"), TEXT("item_slot"),
+					TEXT("boost_gauge"), TEXT("purchase_strip"), TEXT("relic_tag"), TEXT("gather_strip"), TEXT("gather_segment"), TEXT("corner"), TEXT("accent_segment"), TEXT("respawn_ring") };
+				for (int32 Iw = 0; Iw < 3; ++Iw) { Items.Add(TPair<FString, FString>(FString::Printf(TEXT("pt_w%d"), Iw), FString())); }
+				Items.Add(TPair<FString, FString>(TEXT("pt_all"), TEXT("xgear.CCHud4RectLog=2")));
+				for (const TCHAR* Pn : P16) { Items.Add(TPair<FString, FString>(FString::Printf(TEXT("pt_h_%s"), Pn), FString::Printf(TEXT("xgear.CCHud4HidePart=%s"), Pn))); }
+				Items.Add(TPair<FString, FString>(TEXT("pt_off"), TEXT("xgear.CCHud=0")));
+				Items.Add(TPair<FString, FString>(TEXT("pt_all2"), FString()));
 			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
@@ -1334,6 +1347,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				}
 				else if (XGearCCCfg::HudLayerHits() > GShotLayerSeen) { GShotLayerSeen = XGearCCCfg::HudLayerHits(); }   // 3 秒の内の始まりは数えだけ進める
 			}
+			if (!Nm.IsEmpty() && GXGearCCShotPair == 16) { if (GShot16World.Get() == GetWorld()) { Nm.Reset(); } else { GShot16World = GetWorld(); } }   // 🔴 HUD4d: 口 16 = 1 回だけ（2 回目からの定期の枚は撮らない）
 			if (!Nm.IsEmpty())
 			{
 				// 🔴 監査役 2026-11-25: 撮る口（cvar を置く・時間を止める）は 1 人の時だけ。網の形では普通の枚だけ（時間の止め = WorldSettings の複製 = クライアントへ遅れて届く）

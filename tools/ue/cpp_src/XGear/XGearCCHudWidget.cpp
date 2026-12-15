@@ -146,6 +146,22 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, f
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
+// 🔴 HUD4d（計器）: 部品 v2 と v3 を部品ごとに比べる = 1 つだけ隠す口と、画面の箱のログ
+static FString GXGearCCHud4HidePart;
+static FAutoConsoleVariableRef CVarXGearCCHud4HidePart(TEXT("xgear.CCHud4HidePart"), GXGearCCHud4HidePart, TEXT("CC HUD4d（計器）: その名の HUD4 部品（絵の名前 H4_<名> / H4_<名>_…）の板だけを描かない（空 = 既定 = 全部描く）"));
+static int32 GXGearCCHud4RectLog = 0;
+static FAutoConsoleVariableRef CVarXGearCCHud4RectLog(TEXT("xgear.CCHud4RectLog"), GXGearCCHud4RectLog, TEXT("CC HUD4d（計器）: N > 0 = 次の N フレーム、HUD4 部品の板の画面の箱・割り・鏡をログ [CC-HUD4-RECT] に出す（既定 0）"));
+namespace
+{
+	bool H4NameIs(const FName& N, const FString& Base)
+	{
+		if (N.IsNone() || Base.IsEmpty()) { return false; }
+		const FString S = N.ToString(), Pre = TEXT("H4_") + Base;
+		return S.StartsWith(Pre) && (S.Len() == Pre.Len() || S[Pre.Len()] == TEXT('_'));
+	}
+	bool H4Name(const FName& N) { return !N.IsNone() && N.ToString().StartsWith(TEXT("H4_")); }
+}
+
 int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
 {
 	int32& NH4 = G4Pool[0];    // 🔴 HUD4: 種類 9 のプールの何番目（板ごと / post buffer）= フレームの頭で 0
@@ -173,6 +189,12 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 	{
 		const FXGearCCHudPlate& P = Arr[i];
 		if (P.Size.X <= 0.f || P.Size.Y <= 0.f) { continue; }
+		if (!GXGearCCHud4HidePart.IsEmpty() && (H4NameIs(P.Tex, GXGearCCHud4HidePart) || H4NameIs(P.Tex2, GXGearCCHud4HidePart))) { continue; }   // 🔴 HUD4d（計器）: 部品を 1 つだけ隠す
+		if (GXGearCCHud4RectLog > 0 && (H4Name(P.Tex) || H4Name(P.Tex2)))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RECT] 形 %d 絵 %s 絵2 %s 位置 %.2f %.2f 大きさ %.2f %.2f 割り %.5f %.5f %.5f %.5f 鏡 %d 切り %.4f %.4f %.4f %.4f"), P.Style, *P.Tex.ToString(), *P.Tex2.ToString(),
+			       P.Pos.X, P.Pos.Y, P.Size.X, P.Size.Y, P.Margin.X, P.Margin.Y, P.Margin.Z, P.Margin.W, P.bMirrorX ? 1 : 0, P.Uv.X, P.Uv.Y, P.Uv.Z, P.Uv.W);
+		}
 		const FPaintGeometry Pg = G.ToPaintGeometry(FVector2f(P.Size.X * Inv, P.Size.Y * Inv), FSlateLayoutTransform(FVector2f(P.Pos.X * Inv, P.Pos.Y * Inv)));
 		++L;
 		// ---- β P2（§5u-1）: ガラスの板（6）= 後ろをぼかす（形 = 角の丸い四角 = 板と同じ形）+ 半透明の板 + 細い光の縁（板の内側）----
@@ -523,7 +545,8 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	if (World.Num() > 0) { L = PaintList(World, G, Out, L, NPlate, NIcon, NSkill, NGlassP); ++L; }   // 🔴 HUD4c 4: 世界に付く印 = 定位置の HUD の板の下（前 = 同じ一覧の後ろ = 板と字の上に描かれた）
 	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上
-	if (Store.Num() > 0) { L = PaintList(Store, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
+	if (Store.Num() > 0) { L = PaintList(Store, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }
+	if (GXGearCCHud4RectLog > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RECT] このフレームの終わり（残り %d フレーム）"), GXGearCCHud4RectLog - 1); --GXGearCCHud4RectLog; }   // 🔴 HUD4d（計器）   // 🔴 HUD4 段 C: 3 段目 = R のストアの画面（リスポーン待ちの字より上）
 	// 🔴 HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む（xgear.CCHudStamp 1 のときだけ・既定 0 = 描かない）。
 	//    撮影の遅れがランごとに違い（0〜0.5 秒）、段 G の批評で 4 回時刻を読み違えた = 枚そのものから時刻を読む。
 	//    左下の 26 升（8 画素）: 頭の 2 つ = 白と黒の見本 / 次の 24 = GetRealTimeSeconds のミリ秒の下 24 ビット（下位から・白 = 1）。HUD の一覧の外 = 乱れ・ぼかし・閃きの上
