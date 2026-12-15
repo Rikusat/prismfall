@@ -589,7 +589,7 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			FLinearColor Tc = T.Col;
 			if (T.Hollow > 0.01f)   // 🔴 HUD4b 段 G 直し 7: 輪郭だけの字 = 字の色の 1 画素の縁 + 中の塗りを薄く（塗りの不透明度を縁と分ける）
 			{
-				Fi.OutlineSettings = FFontOutlineSettings(1, T.Col);
+				Fi.OutlineSettings = FFontOutlineSettings(2, T.Col);   // 🔴 直し 8: 輪郭 2 px（1 px は見えなかった）
 				Fi.OutlineSettings.bSeparateFillAlpha = true;
 				Tc.A = T.Col.A * (1.f - FMath::Clamp(T.Hollow, 0.f, 1.f));
 			}
