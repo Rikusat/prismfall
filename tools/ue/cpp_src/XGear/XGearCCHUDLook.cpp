@@ -5661,7 +5661,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Tj = (Now - GJamT0) / Sl;
 		const bool bStill = Now < GJamEnd;
 		float I = 0.f;
-		if (Tj < 0.03f) { I = Tj / 0.03f; } else if (Tj < 0.95f) { I = 1.f; } else if (Tj < 1.75f) { I = 1.f - (Tj - 0.95f) / 0.80f; }   /* 🔴 直し 10（30 fps のコマ・塊ごと）: 0.02 秒で最も強く・0.95 秒保つ → 1.75 秒で消える（塊ごとの差は無い）*/   /* 🔴 直し 8: 見本（始まり 6.15 秒）= 0.8 秒まで最も強く → 1.9 秒で消える */   // 🔴 直し 6: 見本 = 1.2 秒まで最も強く → 2.4 秒で消える
+		if (Tj < 0.03f) { I = Tj / 0.03f; } else if (Tj < 0.85f) { I = 1.f; } else if (Tj < 1.30f) { I = 1.f - 0.75f * (Tj - 0.85f) / 0.45f; } else if (Tj < 1.75f) { I = 0.25f * (1.f - (Tj - 1.30f) / 0.45f); }   /* 🔴 直し 11: 見本の目に見える崩れは 0.85 秒まで → 1.3 秒で引く → 1.75 秒まで細かい粒 */   /* 🔴 直し 10（30 fps のコマ・塊ごと）: 0.02 秒で最も強く・0.95 秒保つ → 1.75 秒で消える（塊ごとの差は無い）*/   /* 🔴 直し 8: 見本（始まり 6.15 秒）= 0.8 秒まで最も強く → 1.9 秒で消える */   // 🔴 直し 6: 見本 = 1.2 秒まで最も強く → 2.4 秒で消える
 		if (bStill && Tj >= 1.75f) { I = 0.22f + 0.08f * FMath::Sin(Tj * 23.f); }   // 封印が続く間は弱く続ける
 		else if (bStill) { I = FMath::Max(I, 0.22f); }
 		GJamI = FMath::Clamp(I, 0.f, 1.f);
@@ -5686,7 +5686,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const float Tdg = (Now - GDangerT0) / Sl, Ph = FMath::Fmod(FMath::Max(0.f, Tdg - 0.79f), 1.f);
 		const float Pulse = (Tdg < 0.79f) ? 0.f : (Ph < 0.13f ? H4EaseIO(Ph / 0.13f) : (Ph < 0.17f ? 1.f : 1.f - H4EaseIO(FMath::Clamp((Ph - 0.17f) / 0.13f, 0.f, 1.f))));   // 🔴 直し 10（30 fps のコマ）: 見本 = 0.79 秒から 1 秒ごとに上り 0.13・頂 0.04・下り 0.13 秒
 		//   // 🔴 直し 8: 見本 = 一定 + 始まりの 0.8 秒後から 1 秒ごとに短い光（約 0.2 秒）
-		const float Pz = Pulse, Sk = Sk0 * H4EaseO(Tdg / 0.47f);   // 🔴 直し 10: 見本 = 始まりから 0.47 秒で明るくなる
+		const float Pz = Pulse, Sk = Sk0 * H4EaseO(Tdg / 0.40f);   // 🔴 直し 10: 見本 = 始まりから 0.47 秒で明るくなる
 		// 🔴 直し 3（見本 small_v1 の 9.4 秒〜を画素で測った）: 縁の白い帯（縁で 0.59・内へ 30 px で 0・脈の山で 0.82）+ その内の暗い帯（35〜90 px で 0.3・150 px で 0）
 		auto Ring4 = [&](TArray<FXGearCCHudPlate>* Arr, float O, float Wd, const FLinearColor& C)
 		{
@@ -5720,7 +5720,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				GL->Polys.Add(MoveTemp(Po));
 			}
 		}   // 🔴 直し 8: 見本 = 六角は一定
-		const float A0 = Sk * (0.66f + 0.31f * Pz);   // 🔴 直し 10: 見本 = 定常 146（UE 131 = 1 割暗い）・光の山 ×1.47
+		const float A0 = Sk * (0.75f + 0.44f * Pz);   /* 🔴 直し 11: 刻みで測った = 定常 137.7 / 見本 146・山 196 / 215 */   // 🔴 直し 10: 見本 = 定常 146（UE 131 = 1 割暗い）・光の山 ×1.47
 		for (int32 i = 0; i < 17; ++i)
 		{
 			const float X = 2.f * float(i) + 1.f, A = A0 * FMath::Pow(FMath::Max(0.f, 1.f - X / 34.f), 1.2f);   // 🔴 直し 6: 少し広く（見本）
@@ -5799,7 +5799,7 @@ void AXGearCCHUD::H4JamPost()
 			if (P.Style == 5 && !P.Tex.IsNone() && I > 0.25f)   // 🔴 直し 6: スキルの絵にも色ずれ（見本 = 形が読めないほど）= 絵の写しを種類 2 で
 			{
 				FXGearCCHudPlate R = P, C = P;
-				R.Style = 2; R.Tex2 = NAME_None;
+				R.Style = 2; R.Tex2 = NAME_None; R.Tint = FLinearColor::White;
 				{   // 🔴 直し 10: 写しは絵の描かれる所（枠の穴 × 絵の寄せ ArtZoom 1.18）だけ = 前は板の全体へ伸ばした = 一回り大きい残像になった
 					const float Pad = (P.Fill > 0.f && !P.Tex2.IsNone()) ? P.Fill : 1.22f, Az = 1.18f;
 					const FVector4f Hb = P.Tex2.IsNone() ? FVector4f(0.1171875f, 0.125f, 0.8828125f, 0.87109375f) : P.Margin;
@@ -5810,9 +5810,25 @@ void AXGearCCHUD::H4JamPost()
 					R.Uv = FVector4f(0.5f - Ux, 0.5f - Uy, 0.5f + Ux, 0.5f + Uy);
 				}
 				C = R;
+				const FXGearCCHudPlate A = R;
 				R.Pos.X -= Os; R.Tint = FLinearColor(Rc.R, Rc.G, Rc.B, 0.65f * I);
 				C.Pos.X += Os; C.Tint = FLinearColor(Cc.R, Cc.G, Cc.B, 0.65f * I);
 				Add.Add(R); Add.Add(C);
+				if (I > 0.45f)   // 🔴 直し 11: 絵を横 5 本へ裂いて別々にずらす（見本 = 形が読めないほど崩れる）+ 元の絵は暗く（材の Dim）
+				{
+					P.P3 = FMath::Max(P.P3, 0.85f * I);
+					FRandomStream Rk(Tick * 17 + i * 3);
+					for (int32 s5 = 0; s5 < 5; ++s5)
+					{
+						FXGearCCHudPlate Sl = A;
+						const float B0 = float(s5) / 5.f, B1 = float(s5 + 1) / 5.f;
+						Sl.Pos.Y = A.Pos.Y + A.Size.Y * B0; Sl.Size.Y = A.Size.Y * (B1 - B0);
+						Sl.Uv = FVector4f(A.Uv.X, FMath::Lerp(A.Uv.Y, A.Uv.W, B0), A.Uv.Z, FMath::Lerp(A.Uv.Y, A.Uv.W, B1));
+						if (Rk.FRand() < 0.7f) { Sl.Pos.X += Rk.FRandRange(-22.f, 22.f) * K * I; }
+						Sl.Tint = FLinearColor(1.f, 1.f, 1.f, 0.92f);
+						Add.Add(Sl);
+					}
+				}
 			}
 			if ((P.Style == 2 || P.Style == 3 || P.Style == 4) && I > 0.25f)   /* 🔴 直し 10: 体力の板も（見本 = 枠・印・字が乱れて数は読める）*/
 			{
@@ -5855,7 +5871,19 @@ void AXGearCCHUD::H4JamPost()
 				C.Pos.X += Os * Ot; C.Col = FLinearColor(Cc.R, Cc.G, Cc.B, T.Col.A * At * I);
 				Tx.Add(R); Tx.Add(C);
 			}
-			Tx.Add(T);
+			if (I > 0.45f && T.ClipY1 <= T.ClipY0)   // 🔴 直し 11: 横に 3 本の帯へ裂いて別々にずらす（見本 = 字が横の帯で切れてずれる・体力の数はずれを小さく = 読める）
+			{
+				FRandomStream Rt(Tick * 53 + int32(T.Pos.Y) * 7 + int32(T.Pos.X));
+				const float Pt = T.Px, Am = ((b == 4) ? 4.f : 16.f) * K * I;
+				const float Cut[4] = { T.Pos.Y - 2.f * Pt, T.Pos.Y + 0.43f * Pt, T.Pos.Y + 0.77f * Pt, T.Pos.Y + 3.f * Pt };
+				for (int32 c3 = 0; c3 < 3; ++c3)
+				{
+					FXGearCCHudText Sl = T; Sl.ClipY0 = Cut[c3]; Sl.ClipY1 = Cut[c3 + 1];
+					if (Rt.FRand() < 0.6f) { Sl.Pos.X += Rt.FRandRange(-Am, Am); }
+					Tx.Add(Sl);
+				}
+			}
+			else { Tx.Add(T); }
 		}
 		L.Texts = MoveTemp(Tx);
 		TArray<FXGearCCHudLine> Lx;
@@ -5888,6 +5916,18 @@ void AXGearCCHUD::H4JamPost()
 			FXGearCCHudPlate Dk; Dk.Pos = Mn; Dk.Size = Mx - Mn; Dk.Style = 0; Dk.Tint = FLinearColor(0.01f, 0.015f, 0.03f, 0.22f * I * Kb);   /* 🔴 直し 7: 硬い暗い箱が背景を隠した = 淡く */
 			HudList.Plates.Insert(Dk, 0);
 		}
+		{   // 🔴 直し 11: 細かい明暗の粒（見本 = 塊の上の濃い砂嵐）= 粒の絵 1 枚を 50 ms ごとに場所を変えて白と暗の 2 回（1 粒 = 2 画素）
+			FRandomStream Rn(Tick * 29 + b * 101);
+			const FVector2f Sz = Mx - Mn;
+			const float Uw = FMath::Min(1.f, Sz.X / (1024.f * K)), Uh = FMath::Min(1.f, Sz.Y / (1024.f * K));
+			for (int32 nz = 0; nz < 2; ++nz)
+			{
+				const float U0 = Rn.FRandRange(0.f, 1.f - Uw), V0 = Rn.FRandRange(0.f, 1.f - Uh);
+				FXGearCCHudPlate Nz; Nz.Pos = Mn; Nz.Size = Sz; Nz.Style = 2; Nz.Tex = FName(TEXT("H4MO_jam_noise")); Nz.Uv = FVector4f(U0, V0, U0 + Uw, V0 + Uh);
+				Nz.Tint = (nz == 0) ? FLinearColor(0.85f, 0.92f, 1.f, 0.50f * I * Kb) : FLinearColor(0.f, 0.f, 0.02f, 0.55f * I * Kb);
+				HudList.Over.Add(Nz);
+			}
+		}
 		for (float Y = Mn.Y; Y < Mx.Y; Y += 3.f * K)
 		{
 			FXGearCCHudPlate P; P.Pos = FVector2f(Mn.X, Y); P.Size = FVector2f(Mx.X - Mn.X, 1.f); P.Style = 0; P.Tint = FLinearColor(0.f, 0.f, 0.02f, 0.22f * I * Kb);
@@ -5906,7 +5946,7 @@ void AXGearCCHUD::H4JamPost()
 			FXGearCCHudPlate P; P.Pos = FVector2f(Mn.X + Rs.FRandRange(-20.f, 20.f) * K, Yy); P.Size = FVector2f(Mx.X - Mn.X, Hh); P.Style = 0; P.Tint = FLinearColor(0.75f, 0.95f, 1.f, 0.35f * I * Kb);
 			HudList.Over.Add(P);
 		}
-		const int32 Ns = FMath::RoundToInt(360.f * I * Kb);   /* 🔴 直し 10: 見本 = 細かい明暗の粒 */   // 🔴 直し 4: 見本の粒はもっと多い
+		const int32 Ns = FMath::RoundToInt(160.f * I * Kb);   /* 🔴 直し 11: 粒は絵で = 箱の粒は明るい火花だけ */   /* 🔴 直し 10: 見本 = 細かい明暗の粒 */   // 🔴 直し 4: 見本の粒はもっと多い
 		for (int32 k = 0; k < Ns; ++k)
 		{
 			FXGearCCHudPlate P; P.Pos = FVector2f(Rs.FRandRange(Mn.X, Mx.X), Rs.FRandRange(Mn.Y, Mx.Y)); P.Size = FVector2f(Rs.FRandRange(1.f, 3.f) * K, FMath::Max(1.f, K)); P.Style = 0;

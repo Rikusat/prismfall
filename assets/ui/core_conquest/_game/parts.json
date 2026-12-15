@@ -12352,6 +12352,33 @@
    ]
   },
   {
+   "id": "H4MO_jam_noise",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4h",
+   "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_jam_noise.png",
+   "src_sha": "76a137c92f0de142",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    0,
+    0,
+    512,
+    512
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4MO_jam_noise",
+     "w": 512,
+     "h": 512,
+     "kb": 109,
+     "sha": "76a137c92f0de142"
+    }
+   ]
+  },
+  {
    "id": "H4MO_light_band",
    "kind": "h4",
    "pot": false,

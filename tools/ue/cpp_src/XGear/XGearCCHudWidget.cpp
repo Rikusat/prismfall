@@ -552,11 +552,24 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
 	{
 		const TSharedRef<FSlateFontMeasure> Fm = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		// 🔴 HUD4b 段 G 直し 11: 字の横の帯だけを描く（妨害の裂け = ClipY1 > ClipY0）。帯の外は描かない = 3 本に裂いた字を別々にずらせる
+		struct FTextClip
+		{
+			FSlateWindowElementList& O; bool b;
+			FTextClip(FSlateWindowElementList& InO, const FGeometry& Gm, const FXGearCCHudText& Tt, float Iv) : O(InO), b(Tt.ClipY1 > Tt.ClipY0)
+			{
+				if (!b) { return; }
+				const FVector2D A = Gm.LocalToAbsolute(FVector2D(0.0, double(Tt.ClipY0 * Iv))), B = Gm.LocalToAbsolute(FVector2D(double(Gm.GetLocalSize().X), double(Tt.ClipY1 * Iv)));
+				O.PushClip(FSlateClippingZone(FSlateRect(float(A.X), float(A.Y), float(B.X), float(B.Y))));
+			}
+			~FTextClip() { if (b) { O.PopClip(); } }
+		};
 		// p228: 名札の字（Face 1 = 細い書体）= 1 画素の暗い縁 + 影（1 画素ずらした暗い字を 1 層下に）。太い縁は細い線を呑むので 1 画素まで
 		bool bAnyName = false;
 		for (const FXGearCCHudText& T : Li.Texts)
 		{
 			if (T.Face != 1 || T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
+			const FTextClip Tcl(Out, G, T, Inv);
 			const float PxS = T.Px * Inv;
 			const float DyS = XGearCCCfg::HudFaceDy(GFontSet, 1) * PxS;   // 字の縦の位置を書体 A にそろえる
 			const FSlateFontInfo FiS = FontOf(PxS, 0, 1);
@@ -574,6 +587,7 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 		for (const FXGearCCHudText& T : Li.Texts)
 		{
 			if (T.S.IsEmpty() || T.Col.A <= 0.01f) { continue; }
+			const FTextClip Tcl(Out, G, T, Inv);
 			const float PxL = T.Px * Inv;
 			FSlateFontInfo Fi = FontOf(PxL, (T.bSmall && XGearCCCfg::Hud4SmallEdge() != 0) ? 2 : ((T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1)), T.Face);   // 🔴 HUD4b 段 F 直し 6: 小さい字 = 縁取り 2 画素
 			Fi.LetterSpacing = (T.Face < 2) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）

@@ -83,12 +83,22 @@ def frame_times(d, pat=None, step=None):
     return shots(d), first(d, pat), "ログ"
 
 
-def mock_frame(mp4, t, key):
+def mock_frame(mp4, t, key, fps=30.0):
+    """🔴 直し 11: いちばん近いコマ（前 = ffmpeg の -ss は「その時刻以降の最初のコマ」= 最大 33 ms 後ろへずれた）"""
     os.makedirs(TMP, exist_ok=True)
-    p = os.path.join(TMP, "%s_%07.3f.png" % (key, t))
+    tn = round(max(0.0, t) * fps) / fps
+    p = os.path.join(TMP, "%s_n%07.3f.png" % (key, tn))
     if not os.path.exists(p):
-        subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-y", "-ss", "%.3f" % max(0.0, t), "-i", mp4, "-frames:v", "1", p], check=True)
+        subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-y", "-ss", "%.3f" % max(0.0, tn - 0.004), "-i", mp4, "-frames:v", "1", p], check=True)
     return Image.open(p).convert("RGB")
+
+
+def clean(im):
+    """UE の枚の左下の時計の刻み（xgear.CCHudStamp・y = 高さ − 44〜−36・x 4〜212）を、すぐ上の帯で塗る（組の画に写さない）"""
+    h = im.size[1]
+    im = im.copy()
+    im.paste(im.crop((0, h - 58, 230, h - 46)), (0, h - 46))
+    return im
 
 
 def font(sz):
@@ -110,7 +120,7 @@ def strip(rows, box, out, k=1.0):
     for i, (lab, a, b) in enumerate(rows):
         y = 30 + i * (h + hd)
         d.text((6, y + 3), lab, fill=(235, 235, 240), font=f)
-        o.paste(a.crop(box).resize((w, h), Image.LANCZOS), (0, y + hd))
+        o.paste(clean(a).crop(box).resize((w, h), Image.LANCZOS), (0, y + hd))
         o.paste(b.crop(box).resize((w, h), Image.LANCZOS), (w + 12, y + hd))
     o.save(out, quality=90)
     print("written", out, o.size, len(rows), "組")
