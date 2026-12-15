@@ -5573,7 +5573,16 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Part(TEXT("number_plate"), H4I_number_plate, X0, Y0, Sc, 1.f, 1.f + 0.6f * Fl);
 		if (Fl > 0.01f) { LTex(X0, Y0 + 14.f * Sc, Pw, 140.f * Sc, TEXT("H4MO_light_band"), FLinearColor(1.f, 1.f, 1.f, 0.35f * Fl)); }   // 板が一瞬光る
 		FBigNum Bn;
-		H4Text(Canvas, X0 + Pw - 30.f * Sc, Y0 + 92.f * Sc, H4Num(FMath::RoundToInt(GDmgTot)), FLinearColor::White, 26.f * K * Pop, 2);
+		H4Text(Canvas, X0 + Pw - 80.f * Sc, Y0 + 92.f * Sc + 4.f * K, H4Num(FMath::RoundToInt(GDmgTot)), FLinearColor::White, 26.f * K * Pop, 2);   // 🔴 直し 4: 右の端から約 20 px 内（見本）
+		{
+			// 🔴 直し 4（見本）: 四角の置き場に照準の印（丸 + 十字）・小さな見出し「与えたダメージ」
+			const float Ix = X0 + 87.f * Sc + 5.f * K, Iy = Y0 + 94.f * Sc + 1.f * K, Lw2 = FMath::Max(1.f, 1.6f * K);
+			const FLinearColor Ic(0.95f, 0.97f, 1.f, 0.95f);
+			H3Arc(Ix, Iy, 5.5f * K, 1.f, Ic, Lw2);
+			LLine(nullptr, Ix - 10.5f * K, Iy, Ix - 3.5f * K, Iy, Ic, Lw2); LLine(nullptr, Ix + 3.5f * K, Iy, Ix + 10.5f * K, Iy, Ic, Lw2);
+			LLine(nullptr, Ix, Iy - 10.5f * K, Ix, Iy - 3.5f * K, Ic, Lw2); LLine(nullptr, Ix, Iy + 3.5f * K, Ix, Iy + 10.5f * K, Ic, Lw2);
+		}
+		H4Text(Canvas, X0 + 87.f * Sc + 22.f * K, Y0 + 94.f * Sc - 15.f * K, TEXT("与えたダメージ"), FLinearColor(0.85f, 0.88f, 0.93f, 0.95f), 14.f * K, 0, 0.64f);
 		NotY = Y0 + 190.f * Sc + 6.f * K;
 	}
 	// ---- ② シールドを割った知らせの行（右寄せ・新しい行が上）----
@@ -5592,11 +5601,11 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float A = In * (1.f - H4EaseI((Age - 4.0f) / 0.3f));
 			if (A <= 0.01f) { continue; }
 			const float Y0 = NotY + Pitch * Shift, X1 = W - Mr + (1.f - In) * 24.f * K;
-			H4Part(TEXT("notif_bar"), H4I_notif_bar, X1 - Bw, Y0 - 32.f * Sc, Sc, A, 1.f, true);   // 左右を返す = 右寄せ（白い印が右）
+			H4Part(TEXT("notif_bar"), H4I_notif_bar, X1 - Bw, Y0 - 32.f * Sc, Sc, A * 0.35f, 1.f, true);   // 🔴 直し 4: 見本 = 行の板は目立たない   // 左右を返す = 右寄せ（白い印が右）
 			const bool bBlueK = XGearCCCfg::TeamIsBlue(Nn.Team, Me->Team);
 			const FLinearColor Ec = Lift(XGearCCCfg::Hud4TeamColor(Nn.Team, Me->Team), 0.15f);
 			const float Tw = H3TextW(Canvas, TEXT("のシールドを割った"), 18.f * K), Nw = H3TextW(Canvas, Nn.Name, 18.f * K);
-			const float Xt = X1 - 22.f * K - Tw;
+			const float Xt = X1 - 72.f * K - Tw;   // 🔴 直し 4: 字の終わりは右の斜めの印の手前（見本）
 			H4Text(Canvas, Xt, Y0 + Rh * 0.5f - 4.f * K, TEXT("のシールドを割った"), FLinearColor(0.90f, 0.93f, 0.97f, A), 18.f * K, 0);
 			H4Text(Canvas, Xt - 4.f * K - Nw, Y0 + Rh * 0.5f - 4.f * K, Nn.Name, FLinearColor(Ec.R, Ec.G, Ec.B, A), 18.f * K, 0);
 			H4Img(H4LogoTeamNm(FMath::Clamp(Nn.Role, 0, 4), bBlueK), Xt - 4.f * K - Nw - 16.f * K, Y0 + Rh * 0.5f - 4.f * K, 24.f * K, A);
@@ -5732,8 +5741,8 @@ void AXGearCCHUD::H4JamPost()
 			if ((P.Style == 2 || P.Style == 3 || P.Style == 4) && b != 4 && I > 0.25f)
 			{
 				FXGearCCHudPlate R = P, C = P;
-				R.Pos.X -= Os; R.Tint = FLinearColor(Rc.R, Rc.G, Rc.B, P.Tint.A * 0.55f * I);
-				C.Pos.X += Os; C.Tint = FLinearColor(Cc.R, Cc.G, Cc.B, P.Tint.A * 0.55f * I);
+				R.Pos.X -= Os; R.Tint = FLinearColor(Rc.R, Rc.G, Rc.B, P.Tint.A * 0.70f * I);
+				C.Pos.X += Os; C.Tint = FLinearColor(Cc.R, Cc.G, Cc.B, P.Tint.A * 0.70f * I);
 				if (P.Style == 4) { R.P0 = 1.f; C.P0 = 1.f; }
 				Add.Add(R); Add.Add(C);
 				if (P.Style == 2 && FMath::IsNearlyZero(P.Angle) && P.Size.Y > 10.f * K)   // 横の裂け = 元を 4 本へ割って別々にずらす（元は消す）
@@ -5764,8 +5773,8 @@ void AXGearCCHUD::H4JamPost()
 			if (b != 4 && I > 0.25f)
 			{
 				FXGearCCHudText R = T, C = T;
-				R.Pos.X -= Os * 0.8f; R.Col = FLinearColor(Rc.R, Rc.G, Rc.B, T.Col.A * 0.6f * I);
-				C.Pos.X += Os * 0.8f; C.Col = FLinearColor(Cc.R, Cc.G, Cc.B, T.Col.A * 0.6f * I);
+				R.Pos.X -= Os * 0.8f; R.Col = FLinearColor(Rc.R, Rc.G, Rc.B, T.Col.A * 0.75f * I);
+				C.Pos.X += Os * 0.8f; C.Col = FLinearColor(Cc.R, Cc.G, Cc.B, T.Col.A * 0.75f * I);
 				Tx.Add(R); Tx.Add(C);
 			}
 			Tx.Add(T);
@@ -5818,7 +5827,7 @@ void AXGearCCHUD::H4JamPost()
 			FXGearCCHudPlate P; P.Pos = FVector2f(Mn.X + Rs.FRandRange(-20.f, 20.f) * K, Yy); P.Size = FVector2f(Mx.X - Mn.X, Hh); P.Style = 0; P.Tint = FLinearColor(0.75f, 0.95f, 1.f, 0.35f * I * Kb);
 			HudList.Over.Add(P);
 		}
-		const int32 Ns = FMath::RoundToInt(60.f * I * Kb);
+		const int32 Ns = FMath::RoundToInt(160.f * I * Kb);   // 🔴 直し 4: 見本の粒はもっと多い
 		for (int32 k = 0; k < Ns; ++k)
 		{
 			FXGearCCHudPlate P; P.Pos = FVector2f(Rs.FRandRange(Mn.X, Mx.X), Rs.FRandRange(Mn.Y, Mx.Y)); P.Size = FVector2f(Rs.FRandRange(1.f, 3.f) * K, FMath::Max(1.f, K)); P.Style = 0;
