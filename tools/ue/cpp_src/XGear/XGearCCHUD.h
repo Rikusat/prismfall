@@ -135,7 +135,7 @@ private:
 	void DrawH4Band(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 出来事の帯（上の真ん中・上の層）
 	bool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている
 	void DrawH4Small(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 🔴 段 G4: ダメージの合計・シールドを割った知らせの行・妨害の札・危険の縁
-	void H4ShieldBreakPush(const FString& Name, int32 Role, int32 Team);             // 🔴 段 G4: シールドを割った知らせの行を足す（シールドが入った時に規則から呼ぶ口）
+	void H4ShieldBreakPush(const FString& Name, int32 InRole, int32 Team);             // 🔴 段 G4: シールドを割った知らせの行を足す（シールドが入った時に規則から呼ぶ口）
 	void H4JamPost();                                                                 // 🔴 段 G4: 妨害の乱れ（フレームの終わりに一覧の塊をずらす）
 	bool DrawH4Victory(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 段 G3: 勝利の演出（戻り = 描いている = ほかの HUD は描かない）
 	void H4VicCamera(class AXGearCCPawn* Me, bool bOn);                               // 🔴 段 G3: 自分の機体を映すカメラ（入れる / 戻す）

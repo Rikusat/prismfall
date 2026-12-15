@@ -5503,13 +5503,13 @@ namespace
 	}
 }
 
-void AXGearCCHUD::H4ShieldBreakPush(const FString& Name, int32 Role, int32 Team)
+void AXGearCCHUD::H4ShieldBreakPush(const FString& Name, int32 InRole, int32 Team)
 {
 	if (GXGearCCH4Motion == 0 || XGearCCCfg::H4Dmg() == 0) { return; }
-	FH4Notice N; N.Name = Name; N.Role = Role; N.Team = Team; N.T0 = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+	FH4Notice N; N.Name = Name; N.Role = InRole; N.Team = Team; N.T0 = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
 	GNotices.Insert(N, 0);
 	if (GNotices.Num() > 4) { GNotices.SetNum(4); }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-H4SMALL] シールドを割った知らせ: %s（役 %d・チーム %d）・行 %d"), *Name, Role, Team, GNotices.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[CC-H4SMALL] シールドを割った知らせ: %s（役 %d・チーム %d）・行 %d"), *Name, InRole, Team, GNotices.Num());
 }
 
 void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)

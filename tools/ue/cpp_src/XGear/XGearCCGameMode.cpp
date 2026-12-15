@@ -2511,6 +2511,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (bFlowRigTab && !bFlowRigTabUp && E >= 9.f) { bFlowRigTabUp = true; KeyInject(EKeys::Tab, false); }
 		}
 		// P1 VFX 第 3 段: 決着の見せ場の間（手元の導線だけ・サーバーの相には触らない）。xgear.CCFxSet ≥ 3 の間だけ xgear.CCEndHoldSec 秒 待ってからリザルトへ
+		{   // 🔴 HUD4b 段 G 直し 1: case の中の宣言 = 括弧で囲む（後ろの case へ跳ぶ時に初期化を飛ばさない）
 		const bool bVicHold = GSf && XGearCCCfg::H4Victory() != 0 && XGearCCCfg::Hud4() != 0 && GSf->Winner == PlayerTeam;   // 🔴 HUD4b 段 G3: 勝ち = 題字が畳まれてからリザルトへ
 		const float EndHoldS = bVicHold ? FMath::Max(GXGearCCEndHoldSec, XGearCCCfg::H4VicHold()) : GXGearCCEndHoldSec;
 		if (GSf && GSf->Phase == EXGearCCPhase::Ended && ((!bVicHold && !XGearCCFx2::On(GetWorld(), 3)) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= FMath::Clamp(EndHoldS, 0.f, 6.f)))   // 上下の歯止め（大きい値でリザルトへ移らなくならない）
@@ -2520,6 +2521,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルト: 勝ち %d（%s）・点 A %.0f / B %.0f・点の推移 %d 点"), int32(GSf->Winner), GSf->Winner == PlayerTeam ? TEXT("自分のチーム") : TEXT("相手 / 引き分け"),
 			       GSf->ScoreA, GSf->ScoreB, GSf->ScoreHistA.Num());
 			break;
+		}
 		}
 		if (LeaveConfirm())
 		{
