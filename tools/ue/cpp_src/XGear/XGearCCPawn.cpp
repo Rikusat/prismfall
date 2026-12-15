@@ -1010,7 +1010,7 @@ void AXGearCCPawn::TickAim(float Dt)
 	{
 		// 🔴 生のカウントを読む: GetInputMouseDelta は「軸の感度 × 画角の倍率」を掛け、平滑化（bEnableMouseSmoothing）を通した値 =
 		//    止めた後も値が続き、入れた量と合わない（実走 a2: 上下に 239 カウント入れて 203 を受け取った）。視点が定まらない元を入口で断つ
-		if (PC->PlayerInput && !XGearCCCfg::StoreOpen())   // 🔴 HUD4 段 B: R のストアの画面 = 照準は止まる（今の向きのまま）
+		if (PC->PlayerInput && !XGearCCCfg::StoreOpen() && !XGearCCCfg::MapStopsAim())   // 🔴 HUD4 段 B: R のストアの画面 = 照準は止まる（今の向きのまま）/ 🔴 HUD4b 段 H2: 全体の地図の間も
 		{
 			MX = PC->PlayerInput->GetRawKeyValue(EKeys::MouseX);
 			MY = PC->PlayerInput->GetRawKeyValue(EKeys::MouseY);
@@ -2428,7 +2428,7 @@ void AXGearCCPawn::TickFireInput()
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !Move || !Cam) { return; }
-	bool bWant = PC->IsInputKeyDown(EKeys::LeftMouseButton) && !XGearCCCfg::StoreOpen();   // 🔴 HUD4 段 B: R のストアの画面 = 射撃は止まる（左長押し = 買う見え）
+	bool bWant = PC->IsInputKeyDown(EKeys::LeftMouseButton) && !XGearCCCfg::StoreOpen() && !XGearCCCfg::MapStopsAim();   // 🔴 HUD4 段 B: R のストアの画面 = 射撃は止まる（左長押し = 買う見え）
 	// 照準の先 = カメラの中心の線が最初に当たる所（無ければ 300 m 先）→ 砲口からそこへの向き
 	const FVector CL = Cam->GetComponentLocation(), CF = Cam->GetForwardVector();
 	FVector Target = CL + CF * 30000.f;
@@ -2468,7 +2468,7 @@ void AXGearCCPawn::TickFireInput()
 	Move->bSkillQ = PC->IsInputKeyDown(EKeys::Q);
 	Move->bSkillE = PC->IsInputKeyDown(EKeys::E);
 	Move->bSkillF = PC->IsInputKeyDown(EKeys::F);
-	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton) && !XGearCCCfg::StoreOpen();   // 🔴 HUD4 段 B: 右長押し = 予約の見え
+	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton) && !XGearCCCfg::StoreOpen() && !XGearCCCfg::MapStopsAim();   // 🔴 HUD4 段 B: 右長押し = 予約の見え
 	if (XGearCCSimStat::NetAutoSkill())
 	{
 		// 試し（段 4）: 試合の時計の 12 秒の周期で押す（サーバーの台本 5 の 減速 3〜6・麻痺 8〜9.5 と重ならない所）

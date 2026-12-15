@@ -71,6 +71,7 @@ public:
 	static void SetFontSet(int32 Set);
 	static int32 FontSet();
 	static int32 TakeBrushResets();   // 🔴 HUD4b 段 F4: 使い回しのブラシの握りを捨てた回数（読むと 0）
+	bool MapReady();   // 🔴 HUD4b 段 H: 地図の材が在る
 	static bool BlurOn();   // §5u-1: ガラスの板の後ろをぼかすか（xgear.CCHudBlur）
 	// β P2（§5u-1）: ガラスの板の数・ぼかした数（前のフレーム）
 	int32 NumGlass() const { return LastGlass; }
@@ -121,6 +122,11 @@ private:
 	mutable TArray<FSlateBrush> RadBrushes;      // 🔴 HUD4 段 B: 種類 10 のブラシと前に書いた値
 	mutable TArray<FXGearCCHudPlate> RadLast;
 	mutable int32 RadPool = 0;
+	UPROPERTY(Transient) mutable TObjectPtr<class UMaterialInterface> MapMat;   // 🔴 HUD4b 段 H: 地図（種類 11 = 回す・寄せる・丸く切る）
+	UPROPERTY(Transient) mutable TArray<TObjectPtr<class UMaterialInstanceDynamic>> MapMids;
+	mutable TArray<FSlateBrush> MapBrushes;
+	mutable TArray<FXGearCCHudPlate> MapLast;
+	mutable int32 MapPool = 0;
 	mutable int32 G4Pool[2] = { 0, 0 };   // 🔴 HUD4: 種類 9 のプールの数え（フレームの頭で 0）
 	mutable FVector2f LastScr = FVector2f::ZeroVector;   // 🔴 HUD4: 画面の画素の大きさ（post buffer の座標 = 材の InvScr）
 };

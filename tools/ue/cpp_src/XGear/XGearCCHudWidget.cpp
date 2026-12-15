@@ -80,6 +80,7 @@ namespace
 }
 
 void UXGearCCHudWidget::SetFontSet(int32 Set) { GFontSet = FMath::Clamp(Set, 0, 8); }   // 🔴 2026-11-25: 組 7 = Ric の割り当て（Kanit + IBM Plex）   // 🔴 §5w-1: 組 4〜6（D・E・F）を足した = 0〜3 で切ると 4〜6 が C で描かれた（撮る口 6 の 1 回目）
+bool UXGearCCHudWidget::MapReady() { return MapMat != nullptr; }   // 🔴 HUD4b 段 H
 bool UXGearCCHudWidget::BlurOn() { return GXGearCCHudBlur != 0 && GXGearCCHudBlurStr > 0.f; }
 int32 UXGearCCHudWidget::FontSet() { return GFontSet; }
 int32 UXGearCCHudWidget::TakeBrushResets() { const int32 N = GBrushReset; GBrushReset = 0; return N; }   // 🔴 HUD4b 段 F4: 握りを捨てた回数（読むと 0）
@@ -289,6 +290,28 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 			Br.Mirroring = ESlateBrushMirrorType::NoMirror;
 			continue;
 		}
+		// ---- 🔴 HUD4b 段 H: 地図（11）= 絵（Tex）を自機を中心に回して寄せ、丸く切る。V2 = (自機の絵の U, V, 回す角, 寄せ)・P0 = 丸の半径・P1 = 自機を下へ・Tint = 色 ----
+		if (P.Style == 11)
+		{
+			UTexture2D* T = PartTex(P.Tex);
+			if (!T || !MapMat) { continue; }
+			const int32 k = Pool(MapMat, MapMids, MapBrushes, MapLast, MapPool++);
+			UMaterialInstanceDynamic* M = MapMids[k];
+			if (M && !MapLast[k].SameLook(P))
+			{
+				MapLast[k] = P;
+				M->SetTextureParameterValue(TEXT("Tex"), T);
+				M->SetScalarParameterValue(TEXT("Rad"), P.P0);
+				M->SetScalarParameterValue(TEXT("Off"), P.P1);
+				M->SetScalarParameterValue(TEXT("Ang"), P.V2.Z);
+				M->SetScalarParameterValue(TEXT("Zoom"), P.V2.W);
+				M->SetVectorParameterValue(TEXT("Ctr"), FLinearColor(P.V2.X, P.V2.Y, 0.f, 0.f));
+				M->SetVectorParameterValue(TEXT("Col"), P.Tint);
+			}
+			++LastPartDraws;
+			FSlateDrawElement::MakeBox(Out, L, Pg, &MapBrushes[k], ESlateDrawEffect::None, FLinearColor::White);
+			continue;
+		}
 		// ---- 🔴 HUD4 段 B: 輪の満ち（10）= 絵（Tex）を 12 時から時計回りに P0（0〜1）まで・色 Tint（材 M_CC_UI_Radial = tools/ue/25_import_cc_ui_parts.py）----
 		if (P.Style == 10)
 		{
@@ -481,6 +504,8 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		GlassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass.M_CC_UI_Glass"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		Glass4Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass4.M_CC_UI_Glass4"), nullptr, LOAD_NoWarn | LOAD_Quiet);     // 🔴 HUD4
 		Glass4PMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Glass4P.M_CC_UI_Glass4P"), nullptr, LOAD_NoWarn | LOAD_Quiet);  // 🔴 HUD4（post buffer）
+		MapMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_MapRot.M_CC_UI_MapRot"), nullptr, LOAD_NoWarn | LOAD_Quiet);   // 🔴 HUD4b 段 H
+		UE_LOG(LogTemp, Warning, TEXT("[CC-H4MAP] 地図の材 M_CC_UI_MapRot: %s"), MapMat ? TEXT("在る") : TEXT("🔴 無い（ミニマップは前の地図）"));
 		RadialMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Radial.M_CC_UI_Radial"), nullptr, LOAD_NoWarn | LOAD_Quiet);       // 🔴 HUD4 段 B（輪の満ち）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4] 輪の満ちの材 M_CC_UI_Radial: %s"), RadialMat ? TEXT("在る") : TEXT("🔴 無い（長押しの輪は満ちを描かない）"));
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4] すりガラスの材: 板ごとのぼかし %s・post buffer %s（tools/ue/25_import_cc_ui_parts.py が作る）"), Glass4Mat ? TEXT("在る") : TEXT("🔴 無い"), Glass4PMat ? TEXT("在る") : TEXT("🔴 無い"));
@@ -492,6 +517,7 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	LastH4 = LastH4Post = 0;
 	G4Pool[0] = G4Pool[1] = 0;
 	RadPool = 0;   // 🔴 HUD4 段 B
+	MapPool = 0;   // 🔴 HUD4b 段 H
 	int32 NPlate = 0, NIcon = 0, NSkill = 0, NGlassP = 0;
 	L = PaintList(List, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
 	if (Top.Num() > 0) { L = PaintList(Top, G, Out, L + 1, NPlate, NIcon, NSkill, NGlassP); }   // 🔴 HUD4 段 B: 上の層 = HUD の字より上

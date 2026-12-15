@@ -94,6 +94,9 @@ namespace XGearCCCfg
 	float Hud4StoreInfoK();             // 🔴 HUD4b 段 F2: xgear.CCHud4StoreInfoK（R の画面の説明の欄の倍率・既定 1）
 	float H4VicCamLookZ();              // 🔴 HUD4b 段 G 直し 6: xgear.CCH4VicCamLookZ（勝ちのカメラが見る所の高さ cm）
 	int32 H4Victory();                  // 🔴 HUD4b 段 G3: xgear.CCH4Victory（勝利の演出）
+	int32 H4MapV(); float H4MapZoom(); int32 H4MapFull(); int32 H4MapMock();   // 🔴 HUD4b 段 H: ミニマップ v2・全体の地図
+	bool MapOpen(); void SetMapOpen(bool bOpen);   // 🔴 HUD4b 段 H2: 全体の地図が開いている（HUD が毎フレーム置く・2 フレーム置かれなければ切れる）
+	bool MapStopsAim();                 // 🔴 HUD4b 段 H2: 全体の地図の間は照準と射撃を止める（xgear.CCH4MapStop）
 	int32 H4Dmg(); int32 H4Jam(); int32 H4Danger();   // 🔴 HUD4b 段 G4: ダメージの合計と知らせの行・妨害・危険の縁
 	int32 H4DmgMock(); int32 H4ShieldMock(); float H4JamMock(); float H4DangerMock();   // 🔴 HUD4b 段 G4: 見本の口
 	float H4VicHold();                  // 🔴 HUD4b 段 G3: xgear.CCH4VicHold（勝ちの時にリザルトへ移るまでの秒）

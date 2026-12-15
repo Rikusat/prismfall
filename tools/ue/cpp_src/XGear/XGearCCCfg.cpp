@@ -498,6 +498,14 @@ static FAutoConsoleVariableRef CVarXGearCCH4DmgMock(TEXT("xgear.CCH4DmgMock"), G
 static FAutoConsoleVariableRef CVarXGearCCH4ShieldMock(TEXT("xgear.CCH4ShieldMock"), GXGearCCH4ShieldMock, TEXT("CC HUD4b 段 G4: 値を変えた時にシールドを割った知らせの行を足す（1〜5 = 敵の役・確認部屋）"));
 static FAutoConsoleVariableRef CVarXGearCCH4JamMock(TEXT("xgear.CCH4JamMock"), GXGearCCH4JamMock, TEXT("CC HUD4b 段 G4: 値を変えた時にその秒の封印（ジャミングパルス）を手元で作る = HUD の乱れを見る（確認部屋）"));
 static FAutoConsoleVariableRef CVarXGearCCH4DangerMock(TEXT("xgear.CCH4DangerMock"), GXGearCCH4DangerMock, TEXT("CC HUD4b 段 G4: 危険の縁を見る体力の割合（0 = 切 = 本当の体力 / 0.2 = 体力 20 % の縁）"));
+static int32 GXGearCCH4MapV = 1, GXGearCCH4MapFull = 1, GXGearCCH4MapStop = 1, GXGearCCH4MapMock = 0;
+static float GXGearCCH4MapZoom = 2.f;
+static uint64 GXGearCCMapOpenFrame = 0;
+static FAutoConsoleVariableRef CVarXGearCCH4MapV(TEXT("xgear.CCH4MapV"), GXGearCCH4MapV, TEXT("CC HUD4b 段 H1（Ric 2026-12-15）: ミニマップ = 寄せる・自機の向きが上・自機を 3 割下・範囲の外を縁に留める。1 = 既定 / 0 = 前（全体が入る・北が上）"));
+static FAutoConsoleVariableRef CVarXGearCCH4MapZoom(TEXT("xgear.CCH4MapZoom"), GXGearCCH4MapZoom, TEXT("CC HUD4b 段 H1: ミニマップの縮尺の倍率（前の全体が入る縮尺に対して・既定 2）"));
+static FAutoConsoleVariableRef CVarXGearCCH4MapFull(TEXT("xgear.CCH4MapFull"), GXGearCCH4MapFull, TEXT("CC HUD4b 段 H2: M を押している間 = 全体の地図（1 = 既定 / 0 = 出さない）"));
+static FAutoConsoleVariableRef CVarXGearCCH4MapStop(TEXT("xgear.CCH4MapStop"), GXGearCCH4MapStop, TEXT("CC HUD4b 段 H2: 全体の地図の間は照準と射撃を止める（1 = 既定 = R のストアと同じ / 0 = 止めない）"));
+static FAutoConsoleVariableRef CVarXGearCCH4MapMock(TEXT("xgear.CCH4MapMock"), GXGearCCH4MapMock, TEXT("CC HUD4b 段 H2: 1 = M を押した事にする（全体の地図を撮る・確認部屋）"));
 static int32 GXGearCCH4Victory = 1;
 static FAutoConsoleVariableRef CVarXGearCCH4Victory(TEXT("xgear.CCH4Victory"), GXGearCCH4Victory, TEXT("CC HUD4b 段 G3（Ric 2026-12-15）: 勝利の演出（HUD が消える → 光の帯 → 題字 VICTORY → 自分の機体のカメラ → 小さな札へ畳む）。1 = 既定 / 0 = 前の終わり"));
 static float GXGearCCH4VicHold = 3.6f;
@@ -607,6 +615,13 @@ float Hud4SkillK() { return FMath::Clamp(GXGearCCHud4SkillK, 0.5f, 2.f); }
 float Hud4StoreK() { return FMath::Clamp(GXGearCCHud4StoreK, 0.4f, 1.5f); }
 float Hud4StoreInfoK() { return FMath::Clamp(GXGearCCHud4StoreInfoK, 0.4f, 1.5f); }
 int32 H4Victory() { return GXGearCCH4Victory; }
+int32 H4MapV() { return GXGearCCH4MapV; }
+float H4MapZoom() { return FMath::Clamp(GXGearCCH4MapZoom, 0.5f, 6.f); }
+int32 H4MapFull() { return GXGearCCH4MapFull; }
+int32 H4MapMock() { return GXGearCCH4MapMock; }
+bool MapOpen() { return GXGearCCMapOpenFrame != 0 && GFrameCounter - GXGearCCMapOpenFrame <= 2; }
+void SetMapOpen(bool bOpen) { GXGearCCMapOpenFrame = bOpen ? FMath::Max<uint64>(GFrameCounter, 1) : 0; }
+bool MapStopsAim() { return GXGearCCH4MapStop != 0 && MapOpen(); }
 float H4VicCamLookZ() { return FMath::Clamp(GXGearCCH4VicCamLookZ, -100.f, 200.f); }
 int32 H4Dmg() { return GXGearCCH4Dmg; }
 int32 H4Jam() { return GXGearCCH4Jam; }

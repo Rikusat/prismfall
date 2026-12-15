@@ -98,6 +98,19 @@ float m = (Frac >= 0.9995) ? 1.0 : saturate((Frac - f) * 250.0 + 0.5) * step(0.0
 return float4(t.rgb * Col.rgb, t.a * Col.a * m);
 """
 
+# 🔴 HUD4b 段 H（Ric 2026-12-15・docs/94 §2.20）: 地図 = 回す・寄せる・丸く切る（板の UV → 自機を中心に回して寄せた絵の UV）
+MAPROT_HLSL = """
+float2 d = UV - float2(0.5, 0.5);
+float r = length(d);
+float m = saturate((Rad - r) / max(fwidth(r), 1e-5) + 0.5);
+float2 p = UV - float2(0.5, 0.5 + Off);
+float c = cos(Ang), s = sin(Ang);
+float2 q = float2(c * p.x - s * p.y, s * p.x + c * p.y) * Zoom + Ctr.xy;
+float inq = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+float4 t = Texture2DSampleLevel(Tex, TexSampler, q, 0.0);
+return float4(t.rgb * Col.rgb, t.a * Col.a * m * inq);
+"""
+
 SKILL_HLSL = """
 float2 f = (UV - 0.5) * Pad + 0.5;
 float inF = step(0.0, f.x) * step(f.x, 1.0) * step(0.0, f.y) * step(f.y, 1.0);
@@ -376,6 +389,12 @@ def main():
                       g4_t + [("Post", "/Engine/EngineResources/SlatePost0_RT", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], "glass4p-v3",
                       extra=[("SUV", unreal.MaterialExpressionScreenPosition, "ViewportUV")])
         unreal.log_warning(f"[CC-UI] HUD4 のすりガラスの材 2 つ（板の形 {len(h4)} 枚）")
+        mp = [p for p in man["parts"] if p["id"] == "H4MP_map_halo_b"]
+        if mp:
+            make_material("M_CC_UI_MapRot", MAPROT_HLSL, [("Rad", 0.5), ("Off", 0.15), ("Ang", 0.0), ("Zoom", 0.5)], [("Col", (1.0, 1.0, 1.0, 1.0)), ("Ctr", (0.5, 0.5, 0.0, 0.0))],
+                          [("Tex", f"{DST}/T_CC_H4MP_map_halo_b")], "maprot-v1")
+        else:
+            unreal.log_warning("[CC-UI] 地図の絵（H4MP_map_halo_b）が無い = M_CC_UI_MapRot は作らない")
         ring = [p for p in man["parts"] if p["id"] == "H4S_store_hold_ring_fill"]
         if ring:
             make_material("M_CC_UI_Radial", RADIAL_HLSL, [("Frac", 0.6)], [("Col", (1.0, 1.0, 1.0, 1.0))], [("Tex", f"{DST}/T_CC_H4S_store_hold_ring_fill")], "radial-v1")

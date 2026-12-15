@@ -12541,6 +12541,33 @@
    ]
   },
   {
+   "id": "H4MP_map_halo_b",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4h",
+   "src": "assets/ui/core_conquest/hud4_map_cc/gen/XGEAR_HUD4_map_halo_b.png",
+   "src_sha": "6b444f190eae519c",
+   "src_px": [
+    1024,
+    1024
+   ],
+   "box": [
+    59,
+    59,
+    965,
+    965
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4MP_map_halo_b",
+     "w": 1024,
+     "h": 1024,
+     "kb": 124,
+     "sha": "94adad76e03fbe57"
+    }
+   ]
+  },
+  {
    "id": "H4MS_attack",
    "kind": "h4",
    "pot": true,

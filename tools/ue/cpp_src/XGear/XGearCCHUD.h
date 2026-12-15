@@ -134,6 +134,8 @@ private:
 	void H4BandPush(int32 Kind, const FString& A, const FString& B, bool bOwn);   // 出来事の帯を待ちに足す（同じ種類は古い方を入れ替える・待ちは 2 つまで）
 	void DrawH4Band(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 出来事の帯（上の真ん中・上の層）
 	bool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている
+	int32 DrawH4MapV2(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 段 H1: ミニマップ v2（戻り = 見えている敵の数）
+	void DrawH4FullMap(class AXGearCCPawn* Me, const class AXGearCCGameState* G);  // 🔴 段 H2: 全体の地図（M を押している間）
 	void DrawH4Small(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 🔴 段 G4: ダメージの合計・シールドを割った知らせの行・妨害の札・危険の縁
 	void H4ShieldBreakPush(const FString& Name, int32 InRole, int32 Team);             // 🔴 段 G4: シールドを割った知らせの行を足す（シールドが入った時に規則から呼ぶ口）
 	void H4JamPost();                                                                 // 🔴 段 G4: 妨害の乱れ（フレームの終わりに一覧の塊をずらす）
