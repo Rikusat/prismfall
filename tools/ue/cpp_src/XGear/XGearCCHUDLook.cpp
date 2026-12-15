@@ -6034,7 +6034,7 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	FXGearCCHudPlate Pm; Pm.Pos = FVector2f(Cx - Rp, Cy - Rp); Pm.Size = FVector2f(D, D); Pm.Style = 11; Pm.Tex = FName(*H4MapTex());
 	Pm.P0 = 0.5f; Pm.P1 = 0.15f;
 	Pm.V2 = FVector4f(float((Me2.X + H4MapHalfM) / (H4MapHalfM * 2.f)), float(1.0 - (Me2.Y + H4MapHalfM) / (H4MapHalfM * 2.f)), Th, D * Mpp / (H4MapHalfM * 2.f));
-	Pm.Tint = FLinearColor(0.82f, 0.88f, 0.98f, 0.60f);
+	Pm.Tint = FLinearColor(0.82f, 0.88f, 0.98f, 0.45f); Pm.EdgeCol = FLinearColor(0.008f, 0.011f, 0.020f, 0.78f);   // 🔴 段 H 直し 7: 見本 = 線は縁の 3〜5 割・丸の中は ≒ 黒（赤い光が透けた）
 	GL->Plates.Add(Pm);
 	H3Arc(Cx, Cy, Rp, 1.f, FLinearColor(0.88f, 0.94f, 1.f, 0.85f), FMath::Max(1.f, 1.8f * Kh));   // 丸の縁（🔴 段 H 直し 5: 見本 = 明るい）
 	// 世界 → 画面（自機を中心に回す）・範囲の外 = 縁に留める
@@ -6121,7 +6121,7 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		else { DiaAt(R.P, Si * 0.32f, R.C); }
 		{   // 🔴 段 H 直し 5: 外向きの白い矢じり（自機の矢印と同じ絵 U64 を外へ回す = 前の 6 px の中抜きの三角は向きが読めなかった）
 			const float Ta = bSmall ? Sk * 0.30f : Sk * 0.42f, Td = Si * 0.5f + Ta * 0.45f + 2.f * Kh;
-			if (HasPart(TEXT("U64"))) { LIcon(R.P.X + R.Dir.X * Td, R.P.Y + R.Dir.Y * Td, Ta, TEXT("U64"), FLinearColor::White, 0.f, 1.25f, UE_HALF_PI + R.Ang, false); }
+			if (HasPart(TEXT("U64"))) { LIcon(R.P.X + R.Dir.X * Td, R.P.Y + R.Dir.Y * Td, Ta, TEXT("U64"), FLinearColor::White, 1.f, 1.25f, UE_HALF_PI + R.Ang, false);   /* 🔴 直し 7: 白へ塗る（見本 = 白い矢じり）*/ }
 			else { H4Tri(R.P.X + R.Dir.X * (Si * 0.62f + 3.f * Kh), R.P.Y + R.Dir.Y * (Si * 0.62f + 3.f * Kh), R.Dir, (bSmall ? 4.f : 6.f) * Kh, FLinearColor(0.95f, 0.97f, 1.f, 0.95f)); }
 		}
 		if (!bSmall)
@@ -6148,7 +6148,11 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		++GMapPinN;
 	}
 	// ⑤ 自機 = 上向きの矢（地図が回る）
-	if (HasPart(TEXT("U64"))) { LIcon(Cx, OwnY, Sk * 0.85f, TEXT("U64"), FLinearColor::White, 0.f, 1.3f, 0.f, true); }
+	{   // 🔴 段 H 直し 7: 自機の前の薄い扇（見本）= 自機から上へ細い放射の線
+		const float Rf = Sk * 2.3f, Half = FMath::DegreesToRadians(28.f);
+		for (int32 i = 0; i <= 18; ++i) { const float An = -UE_HALF_PI - Half + 2.f * Half * float(i) / 18.f; LLine(nullptr, Cx, OwnY, Cx + FMath::Cos(An) * Rf, OwnY + FMath::Sin(An) * Rf, FLinearColor(0.78f, 0.85f, 0.94f, (i == 0 || i == 18) ? 0.22f : 0.05f), FMath::Max(1.f, (i == 0 || i == 18) ? 1.f : 3.f * Kh)); }
+	}
+	if (HasPart(TEXT("U64"))) { LIcon(Cx, OwnY, Sk * 0.85f, TEXT("U64"), FLinearColor::White, 1.f, 1.3f, 0.f, true); }   // 🔴 直し 7: 白へ塗る（味方の青い矢と見分ける）
 	const float Now = GetWorld()->GetRealTimeSeconds();
 	if (Now - GMapLogT >= 10.f)
 	{
@@ -6206,9 +6210,11 @@ void AXGearCCHUD::DrawH4FullMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Nm.IsEmpty()) { continue; }
 		const FVector2f Q = ToF(St.P);
 		// 🔴 段 H 直し 5: 出撃の丸を色で塗る（見本 = 赤・青の塗り）・名前は地図の内側へ（見本 = 出撃は丸の上・敵の出撃は丸の下・コアは輪の上）
-		if (St.Kind == TEXT("base")) { const FLinearColor Cb = XGearCCCfg::Hud4TeamColor(St.Team, Mine); H3Arc(Q.X, Q.Y, 18.f * K, 1.f, FLinearColor(Cb.R, Cb.G, Cb.B, 0.55f), 36.f * K); H3Arc(Q.X, Q.Y, 36.f * K, 1.f, FLinearColor(Lift(Cb, 0.3f).R, Lift(Cb, 0.3f).G, Lift(Cb, 0.3f).B, 0.85f), FMath::Max(1.f, 1.6f * K)); }
+		if (St.Kind == TEXT("base")) { const FLinearColor Cb = XGearCCCfg::Hud4TeamColor(St.Team, Mine); H3Arc(Q.X, Q.Y, 18.f * K, 1.f, FLinearColor(Cb.R, Cb.G, Cb.B, 0.30f), 36.f * K); H3Arc(Q.X, Q.Y, 36.f * K, 1.f, FLinearColor(Lift(Cb, 0.3f).R, Lift(Cb, 0.3f).G, Lift(Cb, 0.3f).B, 0.60f), FMath::Max(1.f, 1.2f * K));   /* 🔴 直し 7: 平たい半透明と細い縁（前 = 光る玉）*/ }
 		const float Ly = (St.Kind == TEXT("base")) ? (Q.Y < Cy ? Q.Y + 54.f * K : Q.Y - 54.f * K) : (St.Kind == TEXT("core") ? Q.Y - 46.f * K : Q.Y - 26.f * K);
-		H4Text(Canvas, Q.X, Ly, Nm, C, 18.f * K, 1);
+		const float Lx = (St.Kind == TEXT("gate")) ? Q.X + (Q.X < Cx ? 48.f * K : -48.f * K) : Q.X, Ly2 = (St.Kind == TEXT("gate")) ? Q.Y : Ly;   // 🔴 段 H 直し 7: 門の名前は内側へ（外の輪の線が字を貫いた）
+		{ const float Tw2 = H3TextW(Canvas, Nm, 18.f * K); LTile(Canvas, Lx - Tw2 * 0.5f - 5.f * K, Ly2 - 14.f * K, Tw2 + 10.f * K, 26.f * K, FLinearColor(0.006f, 0.009f, 0.016f, 0.62f)); }   // 名前の下に暗い地（線や印が字に重ならない）
+		H4Text(Canvas, Lx, Ly2, Nm, C, 18.f * K, 1);
 		if (St.Kind == TEXT("core") && HasPart(TEXT("U62"))) { LIcon(Q.X, Q.Y, 34.f * K, TEXT("U62"), G->CoreOwner >= 0 ? XGearCCCfg::TeamColor(G->CoreOwner, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f), 0.85f, 1.15f, 0.f, false); }
 		if (St.Kind == TEXT("sub") && HasPart(TEXT("U63"))) { const int8 O = Ks == 1 ? G->SubOwner0 : G->SubOwner1; LIcon(Q.X, Q.Y, 28.f * K, TEXT("U63"), O >= 0 ? XGearCCCfg::TeamColor(O, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f), 0.85f, 1.1f, 0.f, false); }
 	}
@@ -6239,24 +6245,24 @@ void AXGearCCHUD::DrawH4FullMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const FVector2f Fw(FMath::Cos(Yw) * Fl, -FMath::Sin(Yw) * Fl);
 		const float Rf = 70.f * K, Half = FMath::DegreesToRadians(30.f);
 		const float A0 = FMath::Atan2(Fw.Y, Fw.X);
-		for (int32 i = 0; i < 12; ++i)   // 向きの扇（中は薄く・縁を少し明るく）
+		// 🔴 段 H 直し 7: 向きの扇 = 自機から伸びる直線の縁の扇（見本）= 細い放射の線 + 縁の 2 本 + 弧（前 = 自機から離れた白い塊）
+		for (int32 i = 0; i <= 24; ++i)
 		{
-			const float Aa = A0 - Half + 2.f * Half * float(i) / 12.f, Ab = A0 - Half + 2.f * Half * float(i + 1) / 12.f;
-			FXGearCCHudPoly Pl; Pl.Col = FLinearColor(0.72f, 0.78f, 0.86f, 0.07f); Pl.Th = Rf * 0.5f;   /* 🔴 段 H 直し 5: 見本 = 薄い灰のくさび（前 = 白い塊）*/
-			Pl.Pts = { Q + FVector2f(FMath::Cos(Aa), FMath::Sin(Aa)) * (Rf * 0.25f), Q + FVector2f(FMath::Cos(Aa), FMath::Sin(Aa)) * (Rf * 0.75f) };
-			GL->Polys.Add(MoveTemp(Pl));
-			LLine(nullptr, Q.X + FMath::Cos(Aa) * Rf, Q.Y + FMath::Sin(Aa) * Rf, Q.X + FMath::Cos(Ab) * Rf, Q.Y + FMath::Sin(Ab) * Rf, FLinearColor(0.80f, 0.86f, 0.94f, 0.22f), 1.4f);
+			const float Aa = A0 - Half + 2.f * Half * float(i) / 24.f, Ab = A0 - Half + 2.f * Half * float(FMath::Min(i + 1, 24)) / 24.f;
+			const bool bEdge = (i == 0 || i == 24);
+			LLine(nullptr, Q.X, Q.Y, Q.X + FMath::Cos(Aa) * Rf, Q.Y + FMath::Sin(Aa) * Rf, FLinearColor(0.74f, 0.80f, 0.88f, bEdge ? 0.30f : 0.05f), bEdge ? FMath::Max(1.f, 1.2f * K) : FMath::Max(1.f, 3.5f * K));
+			if (i < 24) { LLine(nullptr, Q.X + FMath::Cos(Aa) * Rf, Q.Y + FMath::Sin(Aa) * Rf, Q.X + FMath::Cos(Ab) * Rf, Q.Y + FMath::Sin(Ab) * Rf, FLinearColor(0.80f, 0.86f, 0.94f, 0.22f), 1.2f); }
 		}
-		if (HasPart(TEXT("U64"))) { LIcon(Q.X, Q.Y, 30.f * K, TEXT("U64"), FLinearColor::White, 0.f, 1.3f, UE_HALF_PI + A0, true); }
+		if (HasPart(TEXT("U64"))) { LIcon(Q.X, Q.Y, 30.f * K, TEXT("U64"), FLinearColor::White, 1.f, 1.3f, UE_HALF_PI + A0, true); }   // 🔴 直し 7: 白へ塗る（味方の青い矢と見分ける）
 	}
 	// ⑤ 案内（下の真ん中）= キーの札 M + 字（見本 = 「押している間 全体の地図 ・ 移動はできる」）
 	{
 		const float Kw = 26.f * K, Ky = Cy + Dm * 0.5f + 20.f * K, Xk = Cx - 150.f * K;
 		{   // 🔴 段 H 直し 5: 見本 = 線の四角（前 = 青い平行四辺形）
-			const FLinearColor Kc(0.86f, 0.90f, 0.96f, 0.85f); const float Lw = FMath::Max(1.f, 1.5f * K), X0 = Xk - Kw * 0.5f, Y0k = Ky, X1 = Xk + Kw * 0.5f, Y1k = Ky + Kw;
+			const FLinearColor Kc(0.86f, 0.90f, 0.96f, 0.85f); const float Lw = FMath::Max(1.f, 1.5f * K), X0 = Xk - Kw * 0.62f, Y0k = Ky + Kw * 0.08f, X1 = Xk + Kw * 0.62f, Y1k = Ky + Kw * 0.92f;   /* 🔴 直し 7: 見本 = 横長 */
 			LLine(nullptr, X0, Y0k, X1, Y0k, Kc, Lw); LLine(nullptr, X1, Y0k, X1, Y1k, Kc, Lw); LLine(nullptr, X1, Y1k, X0, Y1k, Kc, Lw); LLine(nullptr, X0, Y1k, X0, Y0k, Kc, Lw);
 		}
 		H4Text(Canvas, Xk, Ky + Kw * 0.5f, TEXT("M"), FLinearColor::White, 16.f * K, 1);
-		H4Text(Canvas, Xk + Kw * 0.95f, Ky + Kw * 0.5f, TEXT("押している間 全体の地図 ・ 移動はできる"), FLinearColor(0.80f, 0.85f, 0.92f, 0.95f), 17.f * K, 0);
+		H4Text(Canvas, Xk + Kw * 1.0f, Ky + Kw * 0.5f, TEXT("押している間 全体の地図 ・ 移動はできる"), FLinearColor(0.80f, 0.85f, 0.92f, 0.95f), 15.f * K, 0, 0.70f);   /* 🔴 直し 7: 見本 = 15〜20 % 小さい */
 	}
 }

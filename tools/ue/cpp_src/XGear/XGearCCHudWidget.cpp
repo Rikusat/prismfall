@@ -307,6 +307,7 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 				M->SetScalarParameterValue(TEXT("Zoom"), P.V2.W);
 				M->SetVectorParameterValue(TEXT("Ctr"), FLinearColor(P.V2.X, P.V2.Y, 0.f, 0.f));
 				M->SetVectorParameterValue(TEXT("Col"), P.Tint);
+				M->SetVectorParameterValue(TEXT("Bg"), P.EdgeCol.A > 0.f ? P.EdgeCol : FLinearColor(0.012f, 0.016f, 0.028f, 0.50f));   // 🔴 HUD4b 段 H 直し 7: 丸の中の下地（板の EdgeCol）
 			}
 			++LastPartDraws;
 			FSlateDrawElement::MakeBox(Out, L, Pg, &MapBrushes[k], ESlateDrawEffect::None, FLinearColor::White);
