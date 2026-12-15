@@ -160,7 +160,7 @@ namespace
 		{
 			FXGearCCHudText T;
 			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold; T.bTrackChar = GTrackChar; T.Hollow = GTextHollow;
-			T.Track = (T.Face < 2) ? GTrack : 0.f;   // 🔴 HUD4: 字間
+			T.Track = (T.Face < 2 || T.Face == 4) ? GTrack : 0.f;   // 🔴 HUD4: 字間（🔴 HUD4c 直し 4: 題字 = 字の種類 4 も）
 			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track, T.bTrackChar).X;
 			if (GInPlate)
 			{
@@ -187,7 +187,7 @@ namespace
 	}
 	float LTextW(UCanvas* C, UFont* F, const FString& S, float Scale)
 	{
-		if (GL) { const int32 Fc = FaceOf(S); return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), Fc, Fc < 2 ? GTrack : 0.f, GTrackChar).X; }
+		if (GL) { const int32 Fc = FaceOf(S); return UXGearCCHudWidget::MeasurePx(S, FMath::Max(KPx * Scale, LookMinPx), Fc, (Fc < 2 || Fc == 4) ? GTrack : 0.f, GTrackChar).X; }
 		double TW = 0.0, TH = 0.0;
 		C->StrLen(F, S, TW, TH);
 		return float(TW) * Scale;
