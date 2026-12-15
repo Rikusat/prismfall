@@ -108,7 +108,10 @@ float c = cos(Ang), s = sin(Ang);
 float2 q = float2(c * p.x - s * p.y, s * p.x + c * p.y) * Zoom + Ctr.xy;
 float inq = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
 float4 t = Texture2DSampleLevel(Tex, TexSampler, q, 0.0);
-return float4(t.rgb * Col.rgb, t.a * Col.a * m * inq);
+float la = t.a * Col.a * inq;
+float ab = la + Bg.a * (1.0 - la);
+float3 rgb = (t.rgb * Col.rgb * la + Bg.rgb * Bg.a * (1.0 - la)) / max(ab, 1e-4);
+return float4(rgb, ab * m);
 """
 
 SKILL_HLSL = """
@@ -391,8 +394,8 @@ def main():
         unreal.log_warning(f"[CC-UI] HUD4 のすりガラスの材 2 つ（板の形 {len(h4)} 枚）")
         mp = [p for p in man["parts"] if p["id"] == "H4MP_map_halo_b"]
         if mp:
-            make_material("M_CC_UI_MapRot", MAPROT_HLSL, [("Rad", 0.5), ("Off", 0.15), ("Ang", 0.0), ("Zoom", 0.5)], [("Col", (1.0, 1.0, 1.0, 1.0)), ("Ctr", (0.5, 0.5, 0.0, 0.0))],
-                          [("Tex", f"{DST}/T_CC_H4MP_map_halo_b")], "maprot-v1")
+            make_material("M_CC_UI_MapRot", MAPROT_HLSL, [("Rad", 0.5), ("Off", 0.15), ("Ang", 0.0), ("Zoom", 0.5)], [("Col", (1.0, 1.0, 1.0, 1.0)), ("Ctr", (0.5, 0.5, 0.0, 0.0)), ("Bg", (0.012, 0.016, 0.028, 0.50))],
+                          [("Tex", f"{DST}/T_CC_H4MP_map_halo_b")], "maprot-v2")
         else:
             unreal.log_warning("[CC-UI] 地図の絵（H4MP_map_halo_b）が無い = M_CC_UI_MapRot は作らない")
         ring = [p for p in man["parts"] if p["id"] == "H4S_store_hold_ring_fill"]
