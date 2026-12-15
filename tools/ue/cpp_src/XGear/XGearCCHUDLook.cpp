@@ -6102,15 +6102,15 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (!bSmall)
 		{
 			const FString Ds = FString::Printf(TEXT("%dm"), FMath::RoundToInt(R.Dist));
-			const float Tpx = 16.f * Kh, Tw = H3TextW(Canvas, Ds, Tpx), Th = Tpx;
+			const float Tpx = 16.f * Kh, Tw = H3TextW(Canvas, Ds, Tpx), LabH = Tpx;
 			FVector2f Tp = R.P - R.Dir * (Si * 0.95f + 10.f * Kh);
 			for (int32 t = 0; t < 4; ++t)   // 🔴 段 H 直し 1: 前に置いた字と重なったら さらに内へ（見本 = 距離の字は重ならない）
 			{
-				const FBox2f Bb(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - Th * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + Th * 0.6f));
+				const FBox2f Bb(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - LabH * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + LabH * 0.6f));
 				bool bHit = false;
 				for (const FBox2f& O : LabBox) { if (O.Intersect(Bb)) { bHit = true; break; } }
 				if (!bHit || t == 3) { LabBox.Add(Bb); break; }
-				Tp -= R.Dir * (Th * 1.15f);
+				Tp -= R.Dir * (LabH * 1.15f);
 			}
 			H4Text(Canvas, Tp.X, Tp.Y, Ds, FLinearColor(0.92f, 0.95f, 1.f, 0.95f), Tpx, 1, 0.73f);   // 🔴 段 H 直し 1: 見本 = 約 16 px（前 = 字の下限の 22 px）
 		}
