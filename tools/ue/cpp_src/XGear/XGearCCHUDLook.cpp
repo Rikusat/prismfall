@@ -6089,6 +6089,13 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float MinGap = FMath::DegreesToRadians(14.f);
 	TArray<FBox2f> LabBox;   // 🔴 段 H 直し 1: 置いた距離の字の箱（重なったら内へずらす）
 	for (int32 i = 1; i < Rims.Num(); ++i) { if (Rims[i].Ang - Rims[i - 1].Ang < MinGap) { Rims[i].Ang = Rims[i - 1].Ang + MinGap; } }
+	for (const FRim& R0 : Rims)   // 🔴 段 H 直し 2: 縁の印の箱と自機の矢印の箱 = 距離の字を重ねない所
+	{
+		const FVector2f Pp = FVector2f(Cx, Cy) + FVector2f(FMath::Cos(R0.Ang), FMath::Sin(R0.Ang)) * Rpin;
+		const float S0 = (R0.Kind == 2 ? Sk * 0.55f : Sk * 0.85f) * 0.5f;
+		LabBox.Add(FBox2f(Pp - FVector2f(S0, S0), Pp + FVector2f(S0, S0)));
+	}
+	LabBox.Add(FBox2f(FVector2f(Cx - Sk * 0.6f, OwnY - Sk * 0.7f), FVector2f(Cx + Sk * 0.6f, OwnY + Sk * 0.7f)));
 	for (FRim& R : Rims)
 	{
 		R.Dir = FVector2f(FMath::Cos(R.Ang), FMath::Sin(R.Ang));
@@ -6103,15 +6110,21 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			const FString Ds = FString::Printf(TEXT("%dm"), FMath::RoundToInt(R.Dist));
 			const float Tpx = 16.f * Kh, Tw = H3TextW(Canvas, Ds, Tpx), LabH = Tpx;
-			FVector2f Tp = R.P - R.Dir * (Si * 0.95f + 10.f * Kh);
-			for (int32 t = 0; t < 4; ++t)   // 🔴 段 H 直し 1: 前に置いた字と重なったら さらに内へ（見本 = 距離の字は重ならない）
+			// 🔴 段 H 直し 2: 置き場の候補 = 内・横の左右・さらに内・内の斜め左右 → 丸の内に収まり、印・自機の矢印・前に置いた字と重ならない最初の所
+			const FVector2f Tg(-R.Dir.Y, R.Dir.X);
+			const float Din = Si * 0.95f + 10.f * Kh, Sd = Si * 0.5f + Tw * 0.5f + 6.f * Kh;
+			const FVector2f Cand[6] = { -R.Dir * Din, Tg * Sd, -Tg * Sd, -R.Dir * (Din + LabH * 1.2f), -R.Dir * Din + Tg * (Tw * 0.6f), -R.Dir * Din - Tg * (Tw * 0.6f) };
+			FVector2f Tp = R.P + Cand[0];
+			for (int32 t = 0; t < 6; ++t)
 			{
-				const FBox2f Bb(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - LabH * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + LabH * 0.6f));
+				const FVector2f Q = R.P + Cand[t];
+				if ((Q - FVector2f(Cx, Cy)).Size() + FMath::Sqrt(Tw * Tw + LabH * LabH) * 0.5f > Rp) { continue; }
+				const FBox2f Bb(FVector2f(Q.X - Tw * 0.5f - 2.f, Q.Y - LabH * 0.6f), FVector2f(Q.X + Tw * 0.5f + 2.f, Q.Y + LabH * 0.6f));
 				bool bHit = false;
 				for (const FBox2f& O : LabBox) { if (O.Intersect(Bb)) { bHit = true; break; } }
-				if (!bHit || t == 3) { LabBox.Add(Bb); break; }
-				Tp -= R.Dir * (LabH * 1.15f);
+				if (!bHit) { Tp = Q; break; }
 			}
+			LabBox.Add(FBox2f(FVector2f(Tp.X - Tw * 0.5f - 2.f, Tp.Y - LabH * 0.6f), FVector2f(Tp.X + Tw * 0.5f + 2.f, Tp.Y + LabH * 0.6f)));
 			H4Text(Canvas, Tp.X, Tp.Y, Ds, FLinearColor(0.92f, 0.95f, 1.f, 0.95f), Tpx, 1, 0.73f);   // 🔴 段 H 直し 1: 見本 = 約 16 px（前 = 字の下限の 22 px）
 		}
 		++GMapPinN;
