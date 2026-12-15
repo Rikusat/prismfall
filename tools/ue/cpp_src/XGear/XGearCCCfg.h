@@ -90,6 +90,13 @@ namespace XGearCCCfg
 	float Hud4StoreK();                 // 🔴 HUD4b 段 F2: xgear.CCHud4StoreK（右上のストアの倍率・既定 0.75）
 	int32 Hud4SmallEdge();              // 🔴 HUD4b 段 F 直し 6: xgear.CCHud4SmallEdge（小さい字の縁取り 2 画素・既定 1）
 	float Hud4StoreInfoK();             // 🔴 HUD4b 段 F2: xgear.CCHud4StoreInfoK（R の画面の説明の欄の倍率・既定 1）
+	int32 H4Victory();                  // 🔴 HUD4b 段 G3: xgear.CCH4Victory（勝利の演出）
+	int32 H4Dmg(); int32 H4Jam(); int32 H4Danger();   // 🔴 HUD4b 段 G4: ダメージの合計と知らせの行・妨害・危険の縁
+	int32 H4DmgMock(); int32 H4ShieldMock(); float H4JamMock(); float H4DangerMock();   // 🔴 HUD4b 段 G4: 見本の口
+	float H4VicHold();                  // 🔴 HUD4b 段 G3: xgear.CCH4VicHold（勝ちの時にリザルトへ移るまでの秒）
+	int32 H4VicCam();                   // 🔴 HUD4b 段 G3: xgear.CCH4VicCam（自分の機体のカメラへ替える）
+	FVector H4VicCamOfs();              // 🔴 HUD4b 段 G3: 勝ちのカメラ（前・横・高さ cm）
+	int32 H4VicMock();                  // 🔴 HUD4b 段 G3: xgear.CCH4VicMock（確認部屋で流す）
 	int32 Hud4MarkV();                  // 🔴 HUD4b 段 F3: xgear.CCHud4MarkV（1 = 細い線の印・0 = 前の絵）
 	float Hud4MarkPx();                 // 🔴 HUD4b 段 F3: xgear.CCHud4MarkPx（印の一辺・1080p の画素・既定 34）
 	int32 Hud4BlurBand();               // 🔴 HUD4b 段 F4: xgear.CCHud4BlurBand（1 = 板ごとのぼかしを形の内の帯 3 本で）

@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCHUD.h"
+#include "XGearCCDark.h"   // 🔴 HUD4b 段 G1: 終盤の暗闇の始まり
 #include "XGearCCDrone.h"   // 🔴 docs/78 §5z-15: 衛星攻撃の対象（自チームのドローン）
 #include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
 #include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
@@ -258,6 +259,7 @@ void AXGearCCHUD::DrawHUD()
 	// 🔴 Ric 2026-11-24: ロール選択の間は機体の HP がまだ 0（役が決まる前）= それでも一覧を開く（導線の画面をガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけにする）
 	const bool bFlowGlass = XGearCCFlow::IsMenu();   // 2026-11-24: タイトル・試合の用意・設定も
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
+	if (DrawH4Victory(Me, AXGearCCGameState::Get(GetWorld()))) { return; }   // 🔴 HUD4b 段 G3: 勝利の演出の間 = ほかの HUD は描かない（導線の画面 = 出口で描く）
 	if (XGearCCCfg::Hud4Live() && Me->MaxHP > 0.f && XGearCCCfg::HudLook() != 0)   // 🔴 HUD4 段 C: リスポーン待ちの下地 = 残す HUD（撃破の札 = DrawMatchExtras・上の得点・味方の列・ストア）より先に上の層へ
 	{
 		if (const AXGearCCGameState* GSr = AXGearCCGameState::Get(GetWorld())) { DrawH4Respawn(Me, GSr); }
@@ -1787,6 +1789,14 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		};
 		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
 		{
+			// 🔴 HUD4b 段 G1: 出来事の帯 = コアの制圧と奪われ（自チームが取った = 自チームの色・ほか = 白）
+			if (XGearCCCfg::Hud4Live())
+			{
+				if (GS->CoreOwner == Mine) { H4BandPush(4, TEXT("コアを制圧"), TEXT("・味方"), true); }
+				else if (GS->CoreOwner >= 0 && SndPrevCore == Mine) { H4BandPush(4, TEXT("コアを奪われた"), TEXT("・敵"), false); }
+				else if (GS->CoreOwner >= 0) { H4BandPush(4, TEXT("コアを敵が制圧"), FString(), false); }
+				else if (SndPrevCore == Mine) { H4BandPush(4, TEXT("コアが中立に戻った"), FString(), false); }
+			}
 			const bool bNeu = GS->CoreOwner < 0 && (NeuMode == 2 || (NeuMode == 1 && SndPrevCore != Mine));
 			if (GS->CoreOwner == Mine) { XGearCCSound::Announce(XGearCCSound::EVo::CoreUp); Play(EId::CapTaken); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_taken")); }
 			else if (bNeu) { Play(EId::CapNeutral, (NeuMode == 2 && SndPrevCore == Mine) ? 1.f : 0.85f, nullptr, FOld::None()); CapLog(TEXT("コア"), SndPrevCore, GS->CoreOwner, TEXT("cap_neutral")); }
@@ -1800,6 +1810,13 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		{
 			if (SndPrevSub[k] != -2 && SubNow[k] != SndPrevSub[k])
 			{
+				if (XGearCCCfg::Hud4Live())   // 🔴 HUD4b 段 G1: 出来事の帯 = サブ拠点（番号 = 地図の印の 1 / 2）
+				{
+					const FString Sn = FString::Printf(TEXT("サブ拠点 %d"), k + 1);
+					if (SubNow[k] == Mine) { H4BandPush(5 + k, Sn + TEXT(" を制圧"), TEXT("・味方"), true); }
+					else if (SubNow[k] >= 0 && SndPrevSub[k] == Mine) { H4BandPush(5 + k, Sn + TEXT(" を奪われた"), TEXT("・敵"), false); }
+					else if (SubNow[k] >= 0) { H4BandPush(5 + k, Sn + TEXT(" を敵が制圧"), FString(), false); }
+				}
 				const TCHAR* SubName = k == 0 ? TEXT("サブ 0") : TEXT("サブ 1");
 				const bool bNeuS = SubNow[k] < 0 && (NeuMode == 2 || (NeuMode == 1 && SndPrevSub[k] != Mine));
 				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); CapLog(SubName, SndPrevSub[k], SubNow[k], TEXT("cap_taken")); }
@@ -1814,7 +1831,18 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			bSndWarn = true;
 			Play(EId::EndgameWarn);
 		}
-		if (!bSndBridge && GS->BridgeFallTime >= 0.f) { bSndBridge = true; Play(EId::Bridge); }
+		if (!bSndBridge && GS->BridgeFallTime >= 0.f) { bSndBridge = true; Play(EId::Bridge); if (XGearCCCfg::Hud4Live()) { H4BandPush(7, TEXT("可動橋が倒れる"), FString(), false); } }   // 🔴 HUD4b 段 G1
+		{
+			// 🔴 HUD4b 段 G1: 終盤の暗闇の始まり（暗闇の口が入・試合の秒が暗くなり始めを越えた時に 1 回）
+			static TWeakObjectPtr<const UWorld> DarkBandW;
+			static bool bDarkBand = false;
+			if (DarkBandW.Get() != GetWorld()) { DarkBandW = GetWorld(); bDarkBand = false; }
+			if (!bDarkBand && XGearCCDark::On() && GS->MatchStartTime >= 0.f && GS->Elapsed() >= XGearCCDark::StartTEff() && GS->Phase != EXGearCCPhase::Ended)
+			{
+				bDarkBand = true;
+				if (XGearCCCfg::Hud4Live()) { H4BandPush(8, TEXT("終盤の暗闇"), FString(), false); }
+			}
+		}
 		if (GS->Phase == EXGearCCPhase::PreMatch && SndPrevPhase != uint8(EXGearCCPhase::PreMatch)) { bSndCueGo = false; }
 		if (GS->Phase == EXGearCCPhase::PreMatch && GS->PreEndTime > 0.f)
 		{

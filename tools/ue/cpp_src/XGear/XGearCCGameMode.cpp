@@ -2511,7 +2511,9 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (bFlowRigTab && !bFlowRigTabUp && E >= 9.f) { bFlowRigTabUp = true; KeyInject(EKeys::Tab, false); }
 		}
 		// P1 VFX 第 3 段: 決着の見せ場の間（手元の導線だけ・サーバーの相には触らない）。xgear.CCFxSet ≥ 3 の間だけ xgear.CCEndHoldSec 秒 待ってからリザルトへ
-		if (GSf && GSf->Phase == EXGearCCPhase::Ended && (!XGearCCFx2::On(GetWorld(), 3) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= FMath::Clamp(GXGearCCEndHoldSec, 0.f, 6.f)))   // 上下の歯止め（大きい値でリザルトへ移らなくならない）
+		const bool bVicHold = GSf && XGearCCCfg::H4Victory() != 0 && XGearCCCfg::Hud4() != 0 && GSf->Winner == PlayerTeam;   // 🔴 HUD4b 段 G3: 勝ち = 題字が畳まれてからリザルトへ
+		const float EndHoldS = bVicHold ? FMath::Max(GXGearCCEndHoldSec, XGearCCCfg::H4VicHold()) : GXGearCCEndHoldSec;
+		if (GSf && GSf->Phase == EXGearCCPhase::Ended && ((!bVicHold && !XGearCCFx2::On(GetWorld(), 3)) || GSf->EndedTime < 0.f || GSf->Now() - GSf->EndedTime >= FMath::Clamp(EndHoldS, 0.f, 6.f)))   // 上下の歯止め（大きい値でリザルトへ移らなくならない）
 		{
 			FlowT = 0.f;
 			SetStage(EStage::Result, TEXT("試合が終わった"));

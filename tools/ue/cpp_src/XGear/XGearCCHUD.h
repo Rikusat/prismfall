@@ -130,6 +130,16 @@ private:
 	void DrawH4Meeting(class AXGearCCPawn* Me, float FadeK);
 	void DrawH4MeetingOverlay(class AXGearCCPawn* Me);
 	void MeetMockFill(class AXGearCCPawn* Me, float NowR);
+	// 🔴 HUD4b 段 G（Ric 2026-12-15・docs/94 §2.19）: 動く HUD（本体 = XGearCCHUDLook.cpp の末尾・状態はそのファイルの中）
+	void H4BandPush(int32 Kind, const FString& A, const FString& B, bool bOwn);   // 出来事の帯を待ちに足す（同じ種類は古い方を入れ替える・待ちは 2 つまで）
+	void DrawH4Band(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 出来事の帯（上の真ん中・上の層）
+	bool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている
+	void DrawH4Small(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 🔴 段 G4: ダメージの合計・シールドを割った知らせの行・妨害の札・危険の縁
+	void H4ShieldBreakPush(const FString& Name, int32 Role, int32 Team);             // 🔴 段 G4: シールドを割った知らせの行を足す（シールドが入った時に規則から呼ぶ口）
+	void H4JamPost();                                                                 // 🔴 段 G4: 妨害の乱れ（フレームの終わりに一覧の塊をずらす）
+	bool DrawH4Victory(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 段 G3: 勝利の演出（戻り = 描いている = ほかの HUD は描かない）
+	void H4VicCamera(class AXGearCCPawn* Me, bool bOn);                               // 🔴 段 G3: 自分の機体を映すカメラ（入れる / 戻す）
+	void H4CenterBand(const FString& A, const FString& B, bool bOwn, float Hold);   // 真ん中の帯（出撃 = 段 G2・同じ作り・いちばん上の層）
 	float MeetLogT = -99.f, MeetMockT = -99.f;
 	float RespT0 = -1.f, RespEndT = -1.f, RespNumT = -99.f, RespLogT = -99.f;   // 倒れの始め・出撃の時刻（実時間）・数が替わった時刻
 	int32 RespLastN = -1, RespKTeam = -1, RespKRole = -1;
