@@ -59,16 +59,16 @@ def main():
     g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
     # 勝利（見本は 0.585 秒から・遅く = x の撮影は 10 / 前は 5）
     d = B + "/shot_G3" + S4[2]
-    vs = 10 if S4[2] in ("x", "y", "k", "p") else 5
+    vs = 10 if S4[2] in ("x", "y", "k", "p", "r") else 5
     sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"], step=1)
     g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
     # 小さな 4 つ（遅くなし）: 出来事の始まり = 口を変えた段の行の時刻から数える（見本の始まり = 2 つ目の行 3.2 秒・妨害 6.15 秒・危険の縁 9.4 秒 = 画素で測った）
     d = B + "/shot_G4" + S4[3]
-    s4 = 4.0 if S4[3] in ("y", "k", "p") else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
-    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if S4[3] in ("y", "k", "p") else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
+    s4 = 4.0 if S4[3] in ("y", "k", "p", "r") else 1.0   # y = 4 倍遅く撮った（段の長さ 4 秒 = 行 12・妨害 20・危険の縁 32 秒）
+    st = {"rows": 12.0, "jam": 20.0, "danger": 32.0} if S4[3] in ("y", "k", "p", "r") else {"rows": 6.0, "jam": 8.0, "danger": 11.0}
     sti = {12.0: 3, 20.0: 5, 32.0: 8, 6.0: 3, 8.0: 4, 11.0: 5}
     def at4(step, dt):
-        sh, t0, how = g.frame_times(d, "[CC-HUD-SEQ] 実秒 %.1f" % step, sti.get(step) if S4[3] in ("k", "p") else None)
+        sh, t0, how = g.frame_times(d, "[CC-HUD-SEQ] 実秒 %.1f" % step, sti.get(step) if S4[3] in ("k", "p", "r") else None)
         n = min(sh, key=lambda k: abs((sh[k] - t0) / s4 - dt))
         return n, (sh[n] - t0) / s4
     def r(step, dt, lab, m0):
