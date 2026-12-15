@@ -5444,12 +5444,50 @@ void AXGearCCGameMode::ChangeName(AController* Controller, const FString& NewNam
 static int32 GXGearCCStoreRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreRig(TEXT("xgear.CCStoreRig"), GXGearCCStoreRig,
 	TEXT("CC HUD4 段 B: 1 = ストアのガワを実キーの経路で 1 巡（R・2・Esc・1 の長押し・R・カーソル・右と左の長押し・G の長押しとタップ・Esc × 3）。HUD4 が描かれてから 3 秒で始める / 2 = 段 C: 3 秒で自機を倒し（リグの killme）、1.5 秒後からリスポーン待ちの間に同じ 1 巡（xgear.CCRespawnSec 30 と使う）"), ECVF_Cheat);
+// ════ 🔴 HUD4b 段 H（監査役 N-13）: 全体の地図のリグ（xgear.CCStoreRig 3）════
+namespace
+{
+	float GMapRigT = -1.f, GMapRigLive = 0.f;
+	int32 GMapRigOpen = 0, GMapRigFire = 0, GMapRigAlt = 0, GMapRigPosFire = 0, GMapRigPosFrames = 0;
+	bool bGMapRigM = false;
+	void XGearCCMapRigTick(float Dt, APlayerController* PC, AXGearCCPawn* P, int32& Rig)
+	{
+		if (GMapRigT < 0.f)
+		{
+			GMapRigLive = XGearCCCfg::Hud4Live() ? GMapRigLive + Dt : 0.f;
+			if (GMapRigLive < 3.f) { return; }
+			GMapRigT = 0.f; GMapRigOpen = GMapRigFire = GMapRigAlt = GMapRigPosFire = GMapRigPosFrames = 0; bGMapRigM = false;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] 始め（実キーの口 = PlayerController::InputKey・M を 0〜6 秒・左 1.0〜2.5 秒・右 3.0〜4.5 秒・陽性対照 = 左 7.0〜8.5 秒）"));
+		}
+		const float Tp = GMapRigT;
+		GMapRigT += Dt;
+		if (GMapRigT < 6.f) { if (!bGMapRigM) { PC->InputKey(FInputKeyParams(EKeys::M, IE_Pressed, 1.0, false)); bGMapRigM = true; UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] %.2f 秒 M を押した"), GMapRigT); } else { PC->InputKey(FInputKeyParams(EKeys::M, IE_Repeat, 1.0, false)); } }
+		else if (bGMapRigM) { PC->InputKey(FInputKeyParams(EKeys::M, IE_Released, 0.0, false)); bGMapRigM = false; UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] %.2f 秒 M を離した"), GMapRigT); }
+		struct FH { float T0, T1; FKey K; const TCHAR* Nm; };
+		const FH Hs[3] = { { 1.0f, 2.5f, EKeys::LeftMouseButton, TEXT("左（地図の間）") }, { 3.0f, 4.5f, EKeys::RightMouseButton, TEXT("右（地図の間）") }, { 7.0f, 8.5f, EKeys::LeftMouseButton, TEXT("左（地図の後 = 陽性対照）") } };
+		for (const FH& Hh : Hs)
+		{
+			if (Tp < Hh.T0 && GMapRigT >= Hh.T0) { PC->InputKey(FInputKeyParams(Hh.K, IE_Pressed, 1.0, false)); UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] %.2f 秒 %s を押した"), GMapRigT, Hh.Nm); }
+			else if (GMapRigT >= Hh.T0 && GMapRigT < Hh.T1) { PC->InputKey(FInputKeyParams(Hh.K, IE_Repeat, 1.0, false)); }
+			else if (Tp < Hh.T1 && GMapRigT >= Hh.T1) { PC->InputKey(FInputKeyParams(Hh.K, IE_Released, 0.0, false)); UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] %.2f 秒 %s を離した"), GMapRigT, Hh.Nm); }
+		}
+		if (XGearCCCfg::MapOpen()) { ++GMapRigOpen; if (P->Move->bFire) { ++GMapRigFire; } if (P->Move->bSkillAlt) { ++GMapRigAlt; } }
+		if (GMapRigT >= 7.0f && GMapRigT < 8.5f) { ++GMapRigPosFrames; if (P->Move->bFire) { ++GMapRigPosFire; } }
+		if (GMapRigT >= 9.5f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-MAP-RIG] 終わり ｜ 地図が開いていたフレーム %d・その間の射撃の入力 %d フレーム・右の入力 %d フレーム ｜ 陽性対照（地図の後の左の長押し）%d フレーム中 射撃の入力 %d フレーム ｜ 口 xgear.CCH4MapStop %d"),
+			       GMapRigOpen, GMapRigFire, GMapRigAlt, GMapRigPosFrames, GMapRigPosFire, XGearCCCfg::MapStopsAim() ? 1 : (IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCH4MapStop")) ? IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCH4MapStop"))->GetInt() : -1));
+			Rig = 0; GMapRigT = -1.f; GMapRigLive = 0.f;
+		}
+	}
+}
 void AXGearCCGameMode::TickStoreRig(float Dt)
 {
 	if (GXGearCCStoreRig == 0) { return; }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
 	if (!PC || !P || !P->Move) { return; }
+	if (GXGearCCStoreRig == 3) { XGearCCMapRigTick(Dt, PC, P, GXGearCCStoreRig); return; }   // 🔴 HUD4b 段 H: 全体の地図のリグ
 	if (StoreRigT < 0.f)
 	{
 		const float PrevLive = StoreRigLive;
