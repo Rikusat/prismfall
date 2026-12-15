@@ -524,6 +524,10 @@ static int32 GXGearCCHudStamp = 0;
 static int32 GXGearCCHudLayerLog = 0;   // 🔴 HUD4c 4（計器）
 static FAutoConsoleVariableRef CVarXGearCCHudLayerLog(TEXT("xgear.CCHudLayerLog"), GXGearCCHudLayerLog, TEXT("CC HUD4c 4（計器）: 世界に付く印（コアの方向・名札・敵の印・撃破の印）と定位置の HUD（板・字）の重なり・定位置の字どうしの重なりを名指しする行 [CC-HUD-LAYER]（1 = 重なりが在る時に 1 秒ごと + 10 秒のまとめ / 0 = 既定 = 測らない）"));
 static int32 GXGearCCHudLayerHits = 0;   // 重なりの始まりの数（撮る口 15 の合図）
+static int32 GXGearCCHudCoreMarkMock = 0;   // 🔴 HUD4c 4（見本の場面）
+static FAutoConsoleVariableRef CVarXGearCCHudCoreMarkMock(TEXT("xgear.CCHudCoreMarkMock"), GXGearCCHudCoreMarkMock, TEXT("CC HUD4c 4（見本の場面・Ric の確認部屋の 3 枚目）: 1 = コアの方向の印を左の端（0.07 W）・高さ xgear.CCHudCoreMarkMockY に争奪中の金で置き、撃破の札の 1 行目を HARROW に（xgear.CCHudMock 1 と使う）。描くだけ・既定 0"));
+static float GXGearCCHudCoreMarkMockY = 0.28f;
+static FAutoConsoleVariableRef CVarXGearCCHudCoreMarkMockY(TEXT("xgear.CCHudCoreMarkMockY"), GXGearCCHudCoreMarkMockY, TEXT("CC HUD4c 4: 見本の場面のコアの方向の印の高さ（画面の高さの比・既定 0.28 = 味方 4 人の列と撃破の札の間）"));
 static int32 GXGearCCHudTrackAll = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudTrackAll(TEXT("xgear.CCHudTrackAll"), GXGearCCHudTrackAll, TEXT("CC HUD4b 段 G 直し 13: 字間（FTrack）を全部の字で 1 字ずつ置いて効かせる（Slate の MakeText は LetterSpacing を描きに使わない = 段 A〜F の名簿の名前・撃破の行の字間は一度も描かれていなかった）。0 = 既定 = 今の見え（段 G の CORE CONQUEST だけ効かせる）/ 1 = 全部"));
 static FAutoConsoleVariableRef CVarXGearCCHudStamp(TEXT("xgear.CCHudStamp"), GXGearCCHudStamp, TEXT("CC HUD4b 段 G 直し 10（計器）: 枚に HUD の時計を刻む = 左下の 26 升（白黒の見本 2 + ミリ秒の下 24 ビット）。撮った枚の本当の時刻を枚から読む（0 = 既定 = 描かない）"));
@@ -642,6 +646,8 @@ int32 HudStamp() { return GXGearCCHudStamp; }
 int32 HudLayerLog() { return GXGearCCHudLayerLog; }   // 🔴 HUD4c 4
 int32 HudLayerHits() { return GXGearCCHudLayerHits; }
 void NoteHudLayerHit() { ++GXGearCCHudLayerHits; }
+int32 HudCoreMarkMock() { return GXGearCCHudCoreMarkMock; }   // 🔴 HUD4c 4
+float HudCoreMarkMockY() { return GXGearCCHudCoreMarkMockY; }
 int32 HudTrackAll() { return GXGearCCHudTrackAll; }
 int32 Hud4MarkV() { return GXGearCCHud4MarkV; }
 float Hud4MarkPx() { return FMath::Clamp(GXGearCCHud4MarkPx, 12.f, 120.f); }

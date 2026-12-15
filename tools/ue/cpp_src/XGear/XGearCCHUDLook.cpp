@@ -1092,7 +1092,7 @@ void AXGearCCHUD::LookFrameEnd()
 			if (!Fx[i].bText) { continue; }
 			for (int32 j = i + 1; j < Fx.Num(); ++j)
 			{
-				if (!Fx[j].bText || (Fx[i].Nm == Fx[j].Nm && FVector2f::Distance(Fx[i].B.Min, Fx[j].B.Min) < 6.f)) { continue; }
+				if (!Fx[j].bText || (Fx[i].Nm == Fx[j].Nm && FVector2f::Distance(Fx[i].B.Min, Fx[j].B.Min) < 24.f)) { continue; }   // 🔴 直し 2: 同じ字の写し（妨害の色ずれ 8 px・影）は数えない
 				const float Ar = Ov(Fx[i].B, Fx[j].B), Sm = FMath::Min(Fx[i].B.GetArea(), Fx[j].B.GetArea());
 				if (Sm <= 1.f || Ar < 0.3f * Sm) { continue; }
 				++NTT;
@@ -4430,7 +4430,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == Nm) { return int32(It->RoleIdx); } }
 		return -1;
 	};
-	if (bMock) { Rows.Add({ TEXT("KLIO"), TEXT("REON"), Mine, 1 - Mine, 2, XGearCCCfg::HudMock() >= 3 ? 4 : 0 });   // 🔴 段 C: 見本の場面 3 以上 = 真ん中の台の REON（ジャマー）と合わせる
+	if (bMock) { Rows.Add({ XGearCCCfg::HudCoreMarkMock() != 0 ? TEXT("HARROW") : TEXT("KLIO"), TEXT("REON"), Mine, 1 - Mine, 2, XGearCCCfg::HudMock() >= 3 ? 4 : 0 });   // 🔴 段 C: 見本の場面 3 以上 = 真ん中の台の REON（ジャマー）と合わせる
 		 Rows.Add({ TEXT("ORRERY"), TEXT("VEX"), Mine, 1 - Mine, 3, 4 }); }
 	else
 	{
@@ -4962,7 +4962,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			};
 			Seg(Head - HeadLen, Head, Ik);   // 頭
 			for (int32 i = 0; i < 6; ++i) { const float A1 = Head - HeadLen - SegLen * float(i), A0 = A1 - SegLen; Seg(A0, A1, (0.9f - 0.15f * float(i)) * Ik); }   // 尾 = 0.9・0.75・0.6・0.45・0.3・0.15
-			if (GRespSweepLog == 0) { GRespSweepLog = 1; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 輪を回る光: 始め（残り 5.00 から %.3f 秒・残り %.2f）・半径 %.1f px・太さ %.1f px・0.35 秒で 1 周・頭 + 尾 6 つ（xgear.CCResp4Sweep %d）"), Td, Rem, Rr, Tk, GXGearCCResp4Sweep); }
+			if (GRespSweepLog == 0) { GRespSweepLog = 1; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 輪を回る光: 始め（残り 5.00 から %.3f 秒・残り %.2f）・半径 %.1f px・太さ %.1f px・0.35 秒で 1 周・頭 + 尾 6 つ（xgear.CCResp4Sweep %d）・5.00 の瞬間 = HUD の時計 %.3f 秒（遅く %.1f）"), Td, Rem, Rr, Tk, GXGearCCResp4Sweep, NowR - Td * Slow, Slow); }
 		}
 		else if (GXGearCCResp4Sweep != 0 && GRespSweepLog == 1 && Td >= 0.35f) { GRespSweepLog = 2; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 輪を回る光: 終わり（残り 5.00 から %.3f 秒）"), Td); }
 		for (int32 j = 0; j < 5; ++j)
@@ -5039,9 +5039,9 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (NowR - RespLogT >= 10.f || (T < 0.05f))
 	{
 		RespLogT = NowR;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 下段 %.2f 秒・最も暗い %.2f・見出し %.2f 秒（今 %.2f）｜ 見本の場面 %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 下段 %.2f 秒・最も暗い %.2f・見出し %.2f 秒（今 %.2f）｜ 見本の場面 %d ｜ HUD の時計 %.3f 秒・倒れの始まり %.3f 秒（遅く %.1f）"),
 		       T, Rem, Tot, KName.IsEmpty() ? TEXT("無し") : *KName, KTeam, KRole, bKiller ? (XGearCCCfg::TeamIsBlue(KTeam, Me->Team) ? TEXT("青") : TEXT("赤")) : TEXT("白"),
-		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), XGearCCCfg::Resp4BlinkMin(), GXGearCCResp4BlinkPeriod, GRespTitleBlink, Mock);
+		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), XGearCCCfg::Resp4BlinkMin(), GXGearCCResp4BlinkPeriod, GRespTitleBlink, Mock, NowR, RespT0, Slow);
 	}
 }
 
@@ -5585,7 +5585,7 @@ bool AXGearCCHUD::DrawH4Victory(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			const float Ts = Bs;   // 🔴 直し 10: 見本 = 入りで大きさは変わらない
 			GFaceForce = 4;   // 🔴 HUD4c 3（Ric 2026-12-16）: 題字 = Chakra Petch Bold Italic（見本と HUD の決まり）= 見本の題字 648 × 105 px ← 152 px（PIL で 約 648 × 106）
-			H4Text(Canvas, BX(960.f), BY(372.f), TEXT("VICTORY"), FLinearColor(1.f, 1.f, 1.f, Kt * BA), 152.f * K * Ts, 1);   // 🔴 直し 8: 見本の幅 = 1.13 倍
+			{ FTrack TkV(0.030f); FTrackChar TkcV; H4Text(Canvas, BX(942.5f), BY(372.f), TEXT("VICTORY"), FLinearColor(1.f, 1.f, 1.f, Kt * BA), 152.f * K * Ts, 1); }   /* 🔴 HUD4c 直し 2: 見本 = 字の大きさは同じ・字ごとに 4.5 px 広い（0.030 em を 1 字ずつ）・墨の中心 954.5（UE の斜体は 960 の置きで 972）*/   // 🔴 直し 8: 見本の幅 = 1.13 倍
 			GFaceForce = -1;
 			FTrack Tk(0.14f); FTrackChar Tkc;   // 🔴 直し 13: 字間が描きに効いていなかった = 1 字ずつ・見本の幅 314 px（字間なし 257 px）→ 0.14 em   // 🔴 直し 10: 見本 = 字間が広い（幅 314 px / UE 258 px）
 			GTextHollow = 1.f - FMath::Clamp((V - 0.97f) / 0.10f, 0.f, 1.f);   // 🔴 直し 7: 見本 = 最初は輪郭だけ（V 0.37〜0.97）→ V 1.0 で塗る

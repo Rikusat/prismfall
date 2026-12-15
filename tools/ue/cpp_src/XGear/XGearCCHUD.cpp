@@ -815,6 +815,8 @@ void AXGearCCHUD::DrawHUD()
 						const float RelYaw = FRotator::NormalizeAxis(float((CoreW - CamPc).GetSafeNormal2D().Rotation().Yaw) - float(CamRc.Yaw));
 						Mx = (RelYaw >= 0.f) ? W * 0.93f : W * 0.07f; My = H * 0.50f;
 					}
+					// 🔴 HUD4c 4（見本の場面・xgear.CCHudCoreMarkMock 1）: Ric の確認部屋の 3 枚目 = 左の端に留めたコアの方向の印（争奪中 = 金）が味方の列と撃破の札の間に来た瞬間
+					if (XGearCCCfg::HudCoreMarkMock() != 0) { Mx = W * 0.07f; My = H * FMath::Clamp(XGearCCCfg::HudCoreMarkMockY(), 0.f, 1.f); Mc = FLinearColor(1.f, 0.78f, 0.28f, 0.92f); }
 					// p184: 照準（画面の中央）に重ならない = 中央の近くでは上へずらす
 					if (FMath::Abs(Mx - W * 0.5f) < W * 0.07f && FMath::Abs(My - H * 0.5f) < H * 0.09f) { My = H * 0.5f - H * 0.115f; }
 					const float Rm = H * 0.011f;
