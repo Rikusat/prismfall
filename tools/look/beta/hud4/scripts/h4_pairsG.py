@@ -56,20 +56,24 @@ def main():
     d = B + "/shot_G2n"
     sel = at(d, "倒れから 0.0 秒", 4, 1.79 + 5 + off - 10, want, labs)
     g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
-    # 勝利（遅く 5・見本は 0.585 秒から）
+    # 勝利（見本は 0.585 秒から・遅く = x の撮影は 10 / 前は 5）
     d = B + "/shot_G3" + sfx
-    sel = at(d, "見本の口で流す", 5, 0.585, [0.16, 0.36, 0.76, 1.96, 3.16, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む", "小さな札"])
+    vs = 10 if sfx == "x" else 5
+    sel = at(d, "見本の口で流す", vs, 0.585, [0.17, 0.36, 0.72, 1.96, 3.18, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む（題字が縮んで下りる途中）", "小さな札"])
     g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
-    # 小さな 4 つ（遅くなし・枚の時刻 = 実秒）
+    # 小さな 4 つ（遅くなし）: 出来事の始まり = 口を変えた段の行の時刻から数える（見本の始まり = 2 つ目の行 3.2 秒・妨害 6.15 秒・危険の縁 9.4 秒 = 画素で測った）
     d = B + "/shot_G4" + sfx
-    t0 = g.first(d, "[CC-HUD-SEQ] 実秒 0.0")
     sh = g.shots(d)
-    near = lambda t: min(sh, key=lambda n: abs((sh[n] - t0) - t))
-    def r(n, lab, t):
-        return ("%s（%s・UE %.1f 秒）｜ 見本 %.1f 秒" % (lab, n, sh[n] - t0, t), Image.open("%s/%s.png" % (d, n)).convert("RGB"), g.mock_frame(MP["small"], t, "small"))
-    g.strip([r(near(7.2), "ダメージの合計 + シールドを割った行", 3.4)], (1300, 200, 1920, 560), out + "/Gp4_damage_rows.jpg")
-    g.strip([r(near(8.6), "妨害の乱れ（封印の 0.6 秒）", 6.4), r(near(9.1), "妨害の乱れ（封印の 1.1 秒）", 6.8)], (0, 0, 1920, 1080), out + "/Gp5_jam.jpg", 0.5)
-    g.strip([r(near(11.2), "危険の縁", 10.0), r(near(11.6), "危険の縁", 10.4)], (0, 0, 1920, 1080), out + "/Gp6_danger.jpg", 0.5)
+    def at4(step, dt):
+        t0 = g.first(d, "[CC-HUD-SEQ] 実秒 %.1f" % step)
+        n = min(sh, key=lambda k: abs((sh[k] - t0) - dt))
+        return n, sh[n] - t0
+    def r(step, dt, lab, m0):
+        n, e = at4(step, dt)
+        return ("%s（%s・始まりから %.2f 秒）｜ 見本 %.2f 秒" % (lab, n, e, m0 + e), Image.open("%s/%s.png" % (d, n)).convert("RGB"), g.mock_frame(MP["small"], m0 + e, "small"))
+    g.strip([r(6.0, 0.6, "ダメージの合計 + シールドを割った行（2 つ目の行の 0.6 秒後）", 3.2)], (1300, 200, 1920, 560), out + "/Gp4_damage_rows.jpg")
+    g.strip([r(8.0, 0.6, "妨害の乱れ（0.6 秒）", 6.15), r(8.0, 1.1, "妨害の乱れ（1.1 秒）", 6.15)], (0, 0, 1920, 1080), out + "/Gp5_jam.jpg", 0.5)
+    g.strip([r(11.0, 0.6, "危険の縁（0.6 秒）", 9.4), r(11.0, 1.0, "危険の縁（1.0 秒）", 9.4)], (0, 0, 1920, 1080), out + "/Gp6_danger.jpg", 0.5)
     print("組の画 7 枚 →", out)
 
 
