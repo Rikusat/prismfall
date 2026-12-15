@@ -260,7 +260,12 @@ void AXGearCCHUD::DrawHUD()
 	// 🔴 Ric 2026-11-24: ロール選択の間は機体の HP がまだ 0（役が決まる前）= それでも一覧を開く（導線の画面をガラスの板で描く = DrawFlowOverlay が一覧をこの画面だけにする）
 	const bool bFlowGlass = XGearCCFlow::IsMenu();   // 2026-11-24: タイトル・試合の用意・設定も
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && (Me->MaxHP > 0.f || bFlowGlass));
-	if (DrawH4Victory(Me, AXGearCCGameState::Get(GetWorld()))) { return; }   // 🔴 HUD4b 段 G3: 勝利の演出の間 = ほかの HUD は描かない（導線の画面 = 出口で描く）
+	if (DrawH4Victory(Me, AXGearCCGameState::Get(GetWorld())))   // 🔴 HUD4b 段 G 直し 14: 演出の間も音の毎フレームの処理は回す（前 = 止まった = 勝利の声と試合の終わりの数の記録が出なかった = 入口のゲートの 1 行が落ちた）
+	{
+		bLookHitAtTarget = false;
+		{ const uint64 SndC0 = FPlatformTime::Cycles64(); TickSounds(Me); XGearCCSound::NoteFrameCost(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - SndC0)); }
+		return;
+	}   // 🔴 HUD4b 段 G3: 勝利の演出の間 = ほかの HUD は描かない（導線の画面 = 出口で描く）
 	if (XGearCCCfg::Hud4Live() && Me->MaxHP > 0.f && XGearCCCfg::HudLook() != 0)   // 🔴 HUD4 段 C: リスポーン待ちの下地 = 残す HUD（撃破の札 = DrawMatchExtras・上の得点・味方の列・ストア）より先に上の層へ
 	{
 		if (const AXGearCCGameState* GSr = AXGearCCGameState::Get(GetWorld())) { DrawH4Respawn(Me, GSr); }
