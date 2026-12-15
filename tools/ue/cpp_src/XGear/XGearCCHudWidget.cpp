@@ -587,6 +587,12 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 				X -= (T.Align == 1) ? Wd * 0.5f : Wd;
 			}
 			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, T.Col);
+			if (T.bBold)   // 🔴 HUD4b 段 G 直し 2: 太らせる = 同じ字を字の色の 1 画素の縁取りでもう 1 回（暗い縁は外側の 1 画素が残る）
+			{
+				FSlateFontInfo Fb = Fi;
+				Fb.OutlineSettings = FFontOutlineSettings(1, T.Col);
+				FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fb, ESlateDrawEffect::None, T.Col);
+			}
 		}
 	}
 	return L;

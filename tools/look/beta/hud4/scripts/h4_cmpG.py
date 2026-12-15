@@ -1,0 +1,118 @@
+# -*- coding: utf-8 -*-
+"""HUD4b 段 G: 動く HUD の比べの画 = UE の枚（遅くして 1 秒ごとに撮った）と、見本の動画の同じ時刻のコマを並べる。
+  UE の枚の時刻 = ue.log の「[CC-FLOW-RIG] 枚 …m_NNN.png」の時刻 −（動きの始まりの行の時刻）÷ 遅く。
+  見本のコマ = ffmpeg で動画のその時刻を 1 枚取り出す（C:/xgear_tools/ffmpeg.exe）。
+  使い方:
+    py -3 -X utf8 h4_cmpG.py band <UE の撮影の dir> <見本の mp4> <見本の始まりの秒> <遅く> <保つ秒（UE）> <見本の保つ秒> <出力 jpg>
+    py -3 -X utf8 h4_cmpG.py seq  <UE の撮影の dir> <見本の mp4> <見本の始まりの秒> <遅く> <始まりの行の型> <切り抜き x0,y0,x1,y1> <出力 jpg> [枚の番号,…]
+"""
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+
+from PIL import Image, ImageDraw, ImageFont
+
+FF = "C:/xgear_tools/ffmpeg.exe"
+TMP = "C:/xgear_tools/hud4b/mp4f/tmp"
+
+
+def logt(s):
+    m = re.match(r"\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]", s)
+    if not m:
+        return None
+    y, mo, d, h, mi, se, ms = (int(x) for x in m.groups())
+    return datetime(y, mo, d, h, mi, se, ms * 1000).timestamp()
+
+
+def shots(d):
+    out = {}
+    for ln in open(os.path.join(d, "ue.log"), encoding="utf-8", errors="replace"):
+        if "[CC-FLOW-RIG] 枚" in ln:
+            m = re.search(r"(m_\d+)\.png", ln)
+            t = logt(ln)
+            if m and t:
+                out[m.group(1)] = t
+    return out
+
+
+def first(d, pat):
+    for ln in open(os.path.join(d, "ue.log"), encoding="utf-8", errors="replace"):
+        if pat in ln:
+            return logt(ln)
+    return None
+
+
+def mock_frame(mp4, t, key):
+    os.makedirs(TMP, exist_ok=True)
+    p = os.path.join(TMP, "%s_%07.3f.png" % (key, t))
+    if not os.path.exists(p):
+        subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-y", "-ss", "%.3f" % max(0.0, t), "-i", mp4, "-frames:v", "1", p], check=True)
+    return Image.open(p).convert("RGB")
+
+
+def font(sz):
+    try:
+        return ImageFont.truetype("C:/Windows/Fonts/meiryo.ttc", sz)
+    except Exception:
+        return None
+
+
+def strip(rows, box, out, k=1.0):
+    w = int((box[2] - box[0]) * k)
+    h = int((box[3] - box[1]) * k)
+    hd = 26
+    o = Image.new("RGB", (w * 2 + 12, (h + hd) * len(rows) + 30), (12, 12, 16))
+    d = ImageDraw.Draw(o)
+    f = font(17)
+    d.text((6, 4), "左 = ゲーム（UE・遅くして撮った枚）", fill=(240, 240, 120), font=f)
+    d.text((w + 18, 4), "右 = 見本の動画の同じ時刻", fill=(240, 240, 120), font=f)
+    for i, (lab, a, b) in enumerate(rows):
+        y = 30 + i * (h + hd)
+        d.text((6, y + 3), lab, fill=(235, 235, 240), font=f)
+        o.paste(a.crop(box).resize((w, h), Image.LANCZOS), (0, y + hd))
+        o.paste(b.crop(box).resize((w, h), Image.LANCZOS), (w + 12, y + hd))
+    o.save(out, quality=90)
+    print("written", out, o.size, len(rows), "組")
+
+
+def main():
+    mode = sys.argv[1]
+    if mode == "band":
+        d, mp4, m0, slow, hold_ue, hold_mk, out = sys.argv[2:9]
+        m0, slow, hold_ue, hold_mk = float(m0), float(slow), float(hold_ue), float(hold_mk)
+        t0 = first(d, "[CC-H4BAND] 出した")
+        sh = shots(d)
+        rows = []
+        for name in sorted(sh):
+            tau = (sh[name] - t0) / slow
+            if tau < 0 or tau > 0.62 + hold_ue + 0.45:
+                continue
+            ex = 0.62 + hold_ue
+            tm = m0 + (tau if tau < ex else 0.62 + hold_mk + (tau - ex))
+            lab = "%s  帯の時刻 %.2f 秒%s ｜ 見本 %.2f 秒" % (name, tau, "（出ていく）" if tau >= ex else "", tm)
+            rows.append((lab, Image.open(os.path.join(d, name + ".png")).convert("RGB"), mock_frame(mp4, tm, "band")))
+        strip(rows, (470, 236, 1450, 362), out)
+    elif mode == "seq":
+        d, mp4, m0, slow, pat, bx, out = sys.argv[2:9]
+        pick = sys.argv[9].split(",") if len(sys.argv) > 9 else None
+        m0, slow = float(m0), float(slow)
+        box = tuple(int(v) for v in bx.split(","))
+        t0 = first(d, pat)
+        sh = shots(d)
+        rows = []
+        for name in sorted(sh):
+            if pick and name not in pick:
+                continue
+            tau = (sh[name] - t0) / slow
+            if tau < -0.05:
+                continue
+            tm = m0 + tau
+            rows.append(("%s  動きの時刻 %.2f 秒 ｜ 見本 %.2f 秒" % (name, tau, tm), Image.open(os.path.join(d, name + ".png")).convert("RGB"), mock_frame(mp4, tm, os.path.basename(mp4)[12:20])))
+        k = 1.0 if (box[2] - box[0]) <= 1000 else 0.5
+        strip(rows, box, out, k)
+
+
+if __name__ == "__main__":
+    main()

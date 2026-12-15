@@ -89,6 +89,7 @@ namespace
 {
 	FXGearCCHudList* GL = nullptr;   // 0 以外 = 描く一覧へ足す（xgear.CCHudLook 2）/ 0 = Canvas へ直に描く
 	const float KPx = 13.f;          // Canvas の倍率 1 の字 ≒ em 13 画素（一覧の字の大きさへの換算）
+	bool GTextBold = false;          // 🔴 HUD4b 段 G 直し 2: 太らせる字（帯の主の字が置いて戻す）
 	float GTextMinK = 1.f;           // 🔴 HUD4b 段 F2: 字の下限の倍率（ストアの字 = xgear.CCHud4StoreK まで下げる・H4Text が置いて戻す）
 	float GH4RingCx = -1.f, GH4RingCy = -1.f;   // 🔴 HUD4b 段 F1: スキルを大きくした時の右の丸の中心（スキルの塊が置く = 同じフレームの丸が読む）
 	float LookMinPx = 0.f;           // 一覧の字の下限（em の画素）= 画面の高さ × 0.0205（900 p で 18.5 = 字の高さ 13 px・docs/92 §3）。フレームの頭で置く
@@ -151,7 +152,7 @@ namespace
 		if (GL)
 		{
 			FXGearCCHudText T;
-			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S);
+			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold;
 			T.Track = (T.Face < 2) ? GTrack : 0.f;   // 🔴 HUD4: 字間
 			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track).X;
 			if (GInPlate)
@@ -4458,8 +4459,12 @@ static float GXGearCCH4MotionSlow = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCH4MotionSlow(TEXT("xgear.CCH4MotionSlow"), GXGearCCH4MotionSlow, TEXT("CC HUD4b 段 G: 動く HUD の長さの倍率（1 = 既定 / 10 = 10 倍遅く = 撮って確かめる）"));
 static int32 GXGearCCH4BandMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCH4BandMock(TEXT("xgear.CCH4BandMock"), GXGearCCH4BandMock, TEXT("CC HUD4b 段 G1: 値を変えた時に見本の帯を足す（確認部屋）。1 レリック出現・東の門 / 2 レリック出現・西の門 / 3 レリックを確保 / 4 レリックを奪われた / 5 コアを制圧 / 6 コアを奪われた / 7 サブ拠点を制圧 / 8 可動橋が倒れる / 9 終盤の暗闇・0 = 何もしない"));
-static float GXGearCCH4BandHold = 3.1f;
-static FAutoConsoleVariableRef CVarXGearCCH4BandHold(TEXT("xgear.CCH4BandHold"), GXGearCCH4BandHold, TEXT("CC HUD4b 段 G1: 出来事の帯を保つ秒（既定 3.1 = 見本）"));
+static float GXGearCCH4BandHold = 2.7f;   // 🔴 直し 2: 見本の実測（字が出きる 0.62 秒から字が消え始めるまで）
+static float GXGearCCH4BandDark = 0.50f;
+static FAutoConsoleVariableRef CVarXGearCCH4BandDark(TEXT("xgear.CCH4BandDark"), GXGearCCH4BandDark, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の板に足す暗さ（既定 0.50 = 見本の暗い紺 / 0 = 前 = ほかの板と同じ）"));
+static int32 GXGearCCH4BandBold = 1;
+static FAutoConsoleVariableRef CVarXGearCCH4BandBold(TEXT("xgear.CCH4BandBold"), GXGearCCH4BandBold, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の主の字を太らせる（1 = 既定 = 見本の太字 / 0 = 前）"));
+static FAutoConsoleVariableRef CVarXGearCCH4BandHold(TEXT("xgear.CCH4BandHold"), GXGearCCH4BandHold, TEXT("CC HUD4b 段 G1: 出来事の帯を保つ秒（字が出きってから・既定 2.7 = 見本の動画を画素で測った）"));
 namespace
 {
 	struct FH4BandItem { int32 Kind = 0; FString A, B; bool bOwn = false; float T0 = -1.f, Pushed = -1.f; };
@@ -4518,11 +4523,11 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 {
 	using namespace XGearCCHudPartsGen;
 	const float H = Canvas->ClipY, W = Canvas->ClipX, K = H / 1080.f, Cx = W * 0.5f;
-	const float Th = 0.62f + Hold, Tend = Th + 0.30f;
+	const float Th = 0.62f + Hold, Tend = Th + 0.22f;   // 🔴 直し 2: 出ていく = 字 0.06 秒 → 0.08 秒から線と板 0.14 秒（見本の実測）
 	if (T >= Tend) { return false; }
 	if (T < 0.f) { return true; }
-	const float OutTxt = 1.f - H4EaseI((T - Th) / 0.12f);
-	const float OutAll = 1.f - H4EaseI((T - Th - 0.12f) / 0.18f);
+	const float OutTxt = 1.f - H4EaseI((T - Th) / 0.06f);
+	const float OutAll = 1.f - H4EaseI((T - Th - 0.08f) / 0.14f);
 	// ① 上下の線（真ん中から伸びる・下は 1 コマ遅れ）+ 真ん中の切り欠き + 端の節の丸
 	const float L1 = H4EaseO(T / 0.23f) * OutAll, L2 = H4EaseO((T - 0.033f) / 0.23f) * OutAll;
 	const float Ty = Cy - 52.f * K, By = Cy + 52.f * K, Th1 = FMath::Max(1.f, 1.6f * K);
@@ -4548,17 +4553,22 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 	if (Pk > 0.01f && H4I_band_plate >= 0)
 	{
 		const float Sc = (72.f * K) / 136.f, Pw = PwFull * (0.94f + 0.06f * Pk);
+		const float PrevDim = GH4Dim;
+		GH4Dim = FMath::Max(GH4Dim, FMath::Clamp(GXGearCCH4BandDark, 0.f, 0.95f));   // 🔴 直し 2: 帯の板だけ暗い紺へ（見本）
 		H4Part3(TEXT("band_plate"), H4I_band_plate, Cx - Pw * 0.5f, Cy - 92.f * Sc, Pw, H4H[H4I_band_plate] * Sc, 110.f, 110.f, Pk);
+		GH4Dim = PrevDim;
 	}
 	// ③ 字（0.45〜0.62 秒・左から開く）= 主（32 px）+ 添え（22 px・淡い灰）
 	const float Rv = FMath::Clamp((T - 0.45f) / 0.17f, 0.f, 1.f);
 	if (Rv > 0.f && OutTxt > 0.01f)
 	{
-		const float PxA = 32.f * K, PxB = 22.f * K, Gap = 6.f * K;
+		const float PxA = 40.f * K, PxB = 25.f * K, Gap = 8.f * K;   // 🔴 直し 2: 見本 = 主 約 1.25 倍・添え 約 1.15 倍
 		const float Wa = H3TextW(Canvas, A, PxA), Wb = B.IsEmpty() ? 0.f : H3TextW(Canvas, B, PxB);
 		const float X0 = Cx - (Wa + (Wb > 0.f ? Gap + Wb : 0.f)) * 0.5f;
 		const int32 Na = A.Len(), Nb = B.Len(), Nn = FMath::CeilToInt(Rv * float(Na + Nb));
+		GTextBold = GXGearCCH4BandBold != 0;   // 🔴 直し 2: 主の字 = 太字（見本）
 		H4Text(Canvas, X0, Cy, A.Left(FMath::Min(Nn, Na)), FLinearColor(Ca.R, Ca.G, Ca.B, OutTxt), PxA, 0);
+		GTextBold = false;
 		if (Nn > Na && Nb > 0) { H4Text(Canvas, X0 + Wa + Gap, Cy + 2.f * K, B.Left(Nn - Na), FLinearColor(0.78f, 0.82f, 0.88f, OutTxt), PxB, 0); }
 	}
 	// ④ 斜線（板の左右・0.48 秒から出る・保つ間に 2 回走る = 明るさの山が外へ流れる）
@@ -4617,7 +4627,7 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	if (bGBandCur && bBlock)   // 出ている間に倒れた・R の画面を開いた = 描かない（時間は進む = 開けた時にまだ保つ間なら続きから）
 	{
-		if ((Now - GBandCur.T0) / H4Slow() > 0.62f + FMath::Clamp(GXGearCCH4BandHold, 0.5f, 10.f) + 0.30f) { bGBandCur = false; }
+		if ((Now - GBandCur.T0) / H4Slow() > 0.62f + FMath::Clamp(GXGearCCH4BandHold, 0.5f, 10.f) + 0.22f) { bGBandCur = false; }
 	}
 	else if (bGBandCur)
 	{
