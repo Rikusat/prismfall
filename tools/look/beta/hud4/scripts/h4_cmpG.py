@@ -16,6 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 FF = "C:/xgear_tools/ffmpeg.exe"
 TMP = "C:/xgear_tools/hud4b/mp4f/tmp"
+# 🔴 撮影の遅れ: 枚は「[CC-FLOW-RIG] 枚」の行より約 0.40 秒（実時間）遅れて写る（帯の線の長さを伸び方の式で逆算 = shot_G1w の m_002）
+DLY = float(os.environ.get("H4_SHOT_DLY", "0.40"))
 
 
 def logt(s):
@@ -33,7 +35,7 @@ def shots(d):
             m = re.search(r"(m_\d+)\.png", ln)
             t = logt(ln)
             if m and t:
-                out[m.group(1)] = t
+                out[m.group(1)] = t + DLY
     return out
 
 
