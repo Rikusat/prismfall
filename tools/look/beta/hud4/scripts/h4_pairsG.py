@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+"""HUD4b 段 G: 批評役に渡す組の画（左 = ゲーム / 右 = 見本の動画の同じ時刻）と、REPORT の比べの画を、最後のビルドの枚から作る。
+  py -3 -X utf8 h4_pairsG.py <出力 dir>（shot_G1v・G2v・G3v・G4v・G2n = C:/xgear_tools/hud4b）
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import h4_cmpG as g  # noqa: E402
+from PIL import Image  # noqa: E402
+
+B = "C:/xgear_tools/hud4b"
+INC = "C:/xgear_tools/incoming"
+MP = {"band": INC + "/hud4_motion_banner_v1_20261215.mp4", "resp": INC + "/hud4_motion_respawn_countdown_v4_20261215.mp4",
+      "vic": INC + "/hud4_motion_victory_v1_20261215.mp4", "small": INC + "/hud4_motion_small_v1_20261215.mp4"}
+
+
+def at(d, pat, slow, m0, want, lab):
+    """want = 動きの時刻の候補（いちばん近い枚を選ぶ）→ (見出し, UE の枚, 見本の時刻)"""
+    t0 = g.first(d, pat)
+    sh = g.shots(d)
+    out = []
+    for w, l in zip(want, lab):
+        n = min(sh, key=lambda k: abs((sh[k] - t0) / slow - w))
+        tau = (sh[n] - t0) / slow
+        out.append((l, n, tau, m0 + tau))
+    return out
+
+
+def rows_of(d, sel, key, tmap=None):
+    rows = []
+    for l, n, tau, tm in sel:
+        tm2 = tmap(tau) if tmap else tm
+        rows.append(("%s（%s）｜ 見本 %.2f 秒" % (l, n, tm2), Image.open("%s/%s.png" % (d, n)).convert("RGB"), g.mock_frame(MP[key], tm2, key)))
+    return rows
+
+
+def main():
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    # 帯（遅く 10・保つ 0.5 秒 / 見本は 0.51 秒から・字が消え始め 3.85 秒）
+    d = B + "/shot_G1v"
+    sel = at(d, "[CC-H4BAND] 出した", 10, 0.51, [0.19, 0.39, 0.55, 0.88, 1.17, 1.27], ["線が伸びる", "板が出る", "字が開く", "保つ", "字が消える", "線と板が縮む"])
+    tm = lambda tau: 0.51 + (tau if tau < 1.12 else 0.62 + 2.72 + (tau - 1.12))
+    g.strip(rows_of(d, sel, "band", tm), (470, 236, 1450, 362), out + "/Gp1_band.jpg")
+    # 秒読み v4（遅く 4・枚の数で合わせた = 見本の残り 5.00 秒は 1.79 秒）
+    d = B + "/shot_G2v"
+    # ログの時刻 τ = 10 −（表示の残り + 0.55）: 残り 4.69 → 4.76 / 0.44 → 9.01 / 0 の 0.30 秒後 → 9.75 / 0.85 秒後 → 10.30 / 1.45 秒後 → 10.90
+    want = [4.76, 9.01, 9.75, 10.30, 10.90]
+    labs = ["残り 4.69（小数が入った後）", "残り 0.44", "0.00 で止まる（0 の 0.3 秒後）", "輪が溶けて出撃の帯の線（0.85 秒後）", "試合の画の上に出撃の帯（1.45 秒後）"]
+    sel = at(d, "倒れから 0.0 秒", 4, -2.66, want, labs)
+    g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp2_resp.jpg")
+    # 陰性対照 = 前の秒読み（xgear.CCResp4V4 0）を同じ時刻で
+    d = B + "/shot_G2n"
+    sel = at(d, "倒れから 0.0 秒", 4, -2.63, want, labs)
+    g.strip(rows_of(d, sel, "resp"), (560, 380, 1360, 830), out + "/Gp9_resp_neg.jpg")
+    # 勝利（遅く 5・見本は 0.585 秒から）
+    d = B + "/shot_G3v"
+    sel = at(d, "見本の口で流す", 5, 0.585, [0.16, 0.36, 0.76, 1.96, 3.16, 3.56], ["光の帯", "題字が入る", "画面を横切る線", "自分の機体のカメラ", "畳む", "小さな札"])
+    g.strip(rows_of(d, sel, "vic"), (0, 0, 1920, 1080), out + "/Gp3_victory.jpg", 0.5)
+    # 小さな 4 つ（遅くなし・枚の時刻 = 実秒）
+    d = B + "/shot_G4v"
+    t0 = g.first(d, "[CC-HUD-SEQ] 実秒 0.0")
+    sh = g.shots(d)
+    near = lambda t: min(sh, key=lambda n: abs((sh[n] - t0) - t))
+    def r(n, lab, t):
+        return ("%s（%s・UE %.1f 秒）｜ 見本 %.1f 秒" % (lab, n, sh[n] - t0, t), Image.open("%s/%s.png" % (d, n)).convert("RGB"), g.mock_frame(MP["small"], t, "small"))
+    g.strip([r(near(7.2), "ダメージの合計 + シールドを割った行", 3.4)], (1300, 200, 1920, 560), out + "/Gp4_damage_rows.jpg")
+    g.strip([r(near(8.6), "妨害の乱れ（封印の 0.6 秒）", 6.4), r(near(9.1), "妨害の乱れ（封印の 1.1 秒）", 6.8)], (0, 0, 1920, 1080), out + "/Gp5_jam.jpg", 0.5)
+    g.strip([r(near(11.2), "危険の縁", 10.0), r(near(11.6), "危険の縁", 10.4)], (0, 0, 1920, 1080), out + "/Gp6_danger.jpg", 0.5)
+    print("組の画 7 枚 →", out)
+
+
+if __name__ == "__main__":
+    main()
