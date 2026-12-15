@@ -1325,7 +1325,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			// 🔴 HUD4c 4（計器）: 世界の印が定位置の HUD と重なり始めた（HUD の計器 xgear.CCHudLayerLog 1 が数える）= 時間を止めて 板の下（後）/ 板の上（前）を同じ瞬間で撮る（口 15・xgear.CCShotLayer 回まで・3 秒あける・1 人の時だけ）
 			if (Nm.IsEmpty() && GXGearCCShotLayer > 0 && GetNetMode() == NM_Standalone)
 			{
-				if (GShotLayerWorld.Get() != GetWorld()) { GShotLayerWorld = GetWorld(); GShotLayerSeen = XGearCCCfg::HudLayerHits(); GShotLayerN = 0; GShotLayerT = -99.f; }
+				if (GShotLayerWorld.Get() != GetWorld()) { GShotLayerWorld = GetWorld(); GShotLayerSeen = 0; GShotLayerN = 0; GShotLayerT = -99.f; }   // 🔴 HUD4c 直し 3: 試合の前から続く重なりも 1 回撮る
 				if (GShotLayerN < GXGearCCShotLayer && XGearCCCfg::HudLayerHits() > GShotLayerSeen && El - GShotLayerT >= 3.f)
 				{
 					GShotLayerSeen = XGearCCCfg::HudLayerHits(); GShotLayerT = El; ++GShotLayerN;

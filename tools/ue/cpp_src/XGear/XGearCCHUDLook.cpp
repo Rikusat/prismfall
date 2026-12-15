@@ -4776,6 +4776,8 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 static int32 GXGearCCResp4V4 = 1;
 static int32 GXGearCCResp4Sweep = 1;   // 🔴 HUD4c 2（ディレクターの訂正）: 見本 v3・v4 に在る = 既定 1（前の版の「見本に無い」は読み違い）
 static FAutoConsoleVariableRef CVarXGearCCResp4Sweep(TEXT("xgear.CCResp4Sweep"), GXGearCCResp4Sweep, TEXT("CC HUD4c 2: 残り 5.00 秒で輪を 1 周する白い光（1 = 既定 = 見本 v3・v4 / 0 = 描かない）。0.35 秒・真上から時計回り・ease-in-out・白い頭 + 尾 0.54 rad（6 つ 0.9 → 0.15）・強さ sin(π × 進み)・太さ 4.2 px・半径 111"));
+static float GXGearCCResp4SweepK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCResp4SweepK(TEXT("xgear.CCResp4SweepK"), GXGearCCResp4SweepK, TEXT("CC HUD4c 2: 輪を回る白い光の強さの倍率（既定 1 = 仕様の白 = 頭 1.0・尾 0.9〜0.15 / 0.3 前後 = 見本の動画の明るさ〔動く細い線は動画の圧縮で薄くなる〕）"));
 static float GXGearCCResp4BlinkPeriod = 2.0f;
 static FAutoConsoleVariableRef CVarXGearCCResp4BlinkPeriod(TEXT("xgear.CCResp4BlinkPeriod"), GXGearCCResp4BlinkPeriod, TEXT("CC HUD4c 1（Ric 2026-12-16・docs/94 §2.22）: 見出し「倒されました」の点滅の周期（秒・既定 2.0 = sine で 1 往復）。最も暗い時 = xgear.CCResp4BlinkMin（既定 0.35・下段の点滅と同じ口）"));
 static FAutoConsoleVariableRef CVarXGearCCResp4V4(TEXT("xgear.CCResp4V4"), GXGearCCResp4V4, TEXT("CC HUD4b 段 G2（Ric 2026-12-15）: リスポーンの秒読み v4（残り 5 秒から小数 2 桁・外の輪・節の線が外へ・光が 1 周・目盛り 5 本・0 で止まって溶けて出撃の帯）。1 = 既定 / 0 = 段 C の秒読み"));
@@ -4953,7 +4955,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			// 🔴 HUD4c 2（ディレクターの訂正・見本 v4 の 1.81〜2.10 秒を画素で測った = 真上から時計回り・半径 110〜113・幅 4.5〜5 px・尾 約 30°・白）:
 			//    0.35 秒で 1 周（ease-in-out）・白い頭 + 後ろへ 0.54 rad の尾（6 つ・0.9 から 0.15 ずつ薄く）・全体の強さ sin(π × 進み)・太さ 4.2 px（1080p）・半径 111
 			const float U = FMath::Clamp(Td / 0.35f, 0.f, 1.f), Head = -UE_HALF_PI + UE_TWO_PI * (U * U * (3.f - 2.f * U));
-			const float Ik = FMath::Sin(UE_PI * U) * Kr0, Rr = 111.f * K * RingS, Tk = FMath::Max(1.f, 4.2f * K * RingS);
+			const float Ik = FMath::Sin(UE_PI * U) * Kr0 * FMath::Clamp(GXGearCCResp4SweepK, 0.f, 1.f), Rr = 111.f * K * RingS, Tk = FMath::Max(1.f, 4.2f * K * RingS);
 			const float HeadLen = 0.05f, SegLen = 0.54f / 6.f;
 			auto Seg = [&](float A0, float A1, float Al)
 			{
