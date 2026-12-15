@@ -187,6 +187,7 @@ namespace
 		if (!b1 && !b2) { return In; }
 		UTexture2D* T1 = UXGearCCHudWidget::PartTex(b1 ? In.Tex : In.Tex2);
 		if (!T1 || T1->GetSizeY() <= 0) { return In; }
+		if (T1->GetSizeX() == 32 && T1->GetSizeY() == 32) { return In; }   // 🔴 直し 2: 読み込み前の仮の大きさ（HUD4 の部品に 32 × 32 の絵は無い）= 判定しない
 		const float Vh = (In.Uv.W - In.Uv.Y) > 0.01f ? (In.Uv.W - In.Uv.Y) : 1.f;
 		const float Sc = In.Size.Y / (float(T1->GetSizeY()) * Vh);
 		GH4X2Max = FMath::Max(GH4X2Max, Sc);
