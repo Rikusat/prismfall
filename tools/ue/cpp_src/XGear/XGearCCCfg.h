@@ -90,6 +90,7 @@ namespace XGearCCCfg
 	float Hud4StoreK();                 // 🔴 HUD4b 段 F2: xgear.CCHud4StoreK（右上のストアの倍率・既定 0.75）
 	int32 Hud4SmallEdge();              // 🔴 HUD4b 段 F 直し 6: xgear.CCHud4SmallEdge（小さい字の縁取り 2 画素・既定 1）
 	float Hud4StoreInfoK();             // 🔴 HUD4b 段 F2: xgear.CCHud4StoreInfoK（R の画面の説明の欄の倍率・既定 1）
+	float H4VicCamLookZ();              // 🔴 HUD4b 段 G 直し 6: xgear.CCH4VicCamLookZ（勝ちのカメラが見る所の高さ cm）
 	int32 H4Victory();                  // 🔴 HUD4b 段 G3: xgear.CCH4Victory（勝利の演出）
 	int32 H4Dmg(); int32 H4Jam(); int32 H4Danger();   // 🔴 HUD4b 段 G4: ダメージの合計と知らせの行・妨害・危険の縁
 	int32 H4DmgMock(); int32 H4ShieldMock(); float H4JamMock(); float H4DangerMock();   // 🔴 HUD4b 段 G4: 見本の口
