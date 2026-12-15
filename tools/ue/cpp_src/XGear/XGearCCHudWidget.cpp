@@ -586,7 +586,14 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 				const float Wd = float(Fm->Measure(T.S, Fa, 1.f).X);
 				X -= (T.Align == 1) ? Wd * 0.5f : Wd;
 			}
-			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, T.Col);
+			FLinearColor Tc = T.Col;
+			if (T.Hollow > 0.01f)   // 🔴 HUD4b 段 G 直し 7: 輪郭だけの字 = 字の色の 1 画素の縁 + 中の塗りを薄く（塗りの不透明度を縁と分ける）
+			{
+				Fi.OutlineSettings = FFontOutlineSettings(1, T.Col);
+				Fi.OutlineSettings.bSeparateFillAlpha = true;
+				Tc.A = T.Col.A * (1.f - FMath::Clamp(T.Hollow, 0.f, 1.f));
+			}
+			FSlateDrawElement::MakeText(Out, L, G.ToPaintGeometry(FSlateLayoutTransform(FVector2f(X, T.Pos.Y * Inv + Dy))), T.S, Fi, ESlateDrawEffect::None, Tc);
 			if (T.bBold)   // 🔴 HUD4b 段 G 直し 2: 太らせる = 同じ字を字の色の 1 画素の縁取りでもう 1 回（暗い縁は外側の 1 画素が残る）
 			{
 				FSlateFontInfo Fb = Fi;

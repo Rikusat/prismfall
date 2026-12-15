@@ -504,11 +504,11 @@ static float GXGearCCH4VicHold = 3.6f;
 static FAutoConsoleVariableRef CVarXGearCCH4VicHold(TEXT("xgear.CCH4VicHold"), GXGearCCH4VicHold, TEXT("CC HUD4b 段 G3: 勝ちの時にリザルトへ移るまでの秒（既定 3.6 = 題字が畳まれる 3.32 秒の後）。負けと引き分けは xgear.CCEndHoldSec のまま"));
 static int32 GXGearCCH4VicCam = 1;
 static FAutoConsoleVariableRef CVarXGearCCH4VicCam(TEXT("xgear.CCH4VicCam"), GXGearCCH4VicCam, TEXT("CC HUD4b 段 G3: 0.98 秒で自分の機体を映すカメラへ切り替える（1 = 既定 / 0 = 替えない）"));
-static float GXGearCCH4VicCamDist = 420.f, GXGearCCH4VicCamH = 150.f, GXGearCCH4VicCamSide = 0.f, GXGearCCH4VicCamLookZ = 10.f;   // 🔴 HUD4b 段 G 直し 6
-static FAutoConsoleVariableRef CVarXGearCCH4VicCamLookZ(TEXT("xgear.CCH4VicCamLookZ"), GXGearCCH4VicCamLookZ, TEXT("CC HUD4b 段 G 直し 6: 勝ちのカメラが見る所の高さ（機体からの cm・既定 10 = 機体の下に床の余白 / 前 40）"));   // 🔴 HUD4b 段 G 直し 4: 見本 = 正面から近く（前 = 520・160・120 = 斜め前・遠い）
-static FAutoConsoleVariableRef CVarXGearCCH4VicCamDist(TEXT("xgear.CCH4VicCamDist"), GXGearCCH4VicCamDist, TEXT("CC HUD4b 段 G3: 勝ちのカメラの機体の前の距離（cm・既定 420 = 見本 / 前 520）"));
-static FAutoConsoleVariableRef CVarXGearCCH4VicCamH(TEXT("xgear.CCH4VicCamH"), GXGearCCH4VicCamH, TEXT("CC HUD4b 段 G3: 勝ちのカメラの高さ（cm・既定 150 = 見本 / 前 160）"));
-static FAutoConsoleVariableRef CVarXGearCCH4VicCamSide(TEXT("xgear.CCH4VicCamSide"), GXGearCCH4VicCamSide, TEXT("CC HUD4b 段 G3: 勝ちのカメラの横のずれ（cm・既定 0 = 正面 = 見本 / 前 120 = 斜め前）"));
+static float GXGearCCH4VicCamDist = 360.f, GXGearCCH4VicCamH = 105.f, GXGearCCH4VicCamSide = 125.f, GXGearCCH4VicCamLookZ = 28.f;   // 🔴 直し 7: 斜め前（8 通りを並べて見本の構図にいちばん近い物）   // 🔴 HUD4b 段 G 直し 6
+static FAutoConsoleVariableRef CVarXGearCCH4VicCamLookZ(TEXT("xgear.CCH4VicCamLookZ"), GXGearCCH4VicCamLookZ, TEXT("CC HUD4b 段 G 直し 6: 勝ちのカメラが見る所の高さ（機体からの cm・既定 28 / 前 40）"));   // 🔴 HUD4b 段 G 直し 4: 見本 = 正面から近く（前 = 520・160・120 = 斜め前・遠い）
+static FAutoConsoleVariableRef CVarXGearCCH4VicCamDist(TEXT("xgear.CCH4VicCamDist"), GXGearCCH4VicCamDist, TEXT("CC HUD4b 段 G3: 勝ちのカメラの機体の前の距離（cm・既定 360 / 前 520）"));
+static FAutoConsoleVariableRef CVarXGearCCH4VicCamH(TEXT("xgear.CCH4VicCamH"), GXGearCCH4VicCamH, TEXT("CC HUD4b 段 G3: 勝ちのカメラの高さ（cm・既定 105 / 前 160）"));
+static FAutoConsoleVariableRef CVarXGearCCH4VicCamSide(TEXT("xgear.CCH4VicCamSide"), GXGearCCH4VicCamSide, TEXT("CC HUD4b 段 G3: 勝ちのカメラの横のずれ（cm・既定 125 = 斜め前 / 前 120）"));
 static int32 GXGearCCH4VicMock = 0;
 static FAutoConsoleVariableRef CVarXGearCCH4VicMock(TEXT("xgear.CCH4VicMock"), GXGearCCH4VicMock, TEXT("CC HUD4b 段 G3: 値を変えた時に勝利の演出を今の場面の上で流す（確認部屋・6.5 秒で HUD とカメラを元へ）"));
 static float GXGearCCHud4StoreInfoK = 1.f;
