@@ -34,6 +34,10 @@ def main():
         sizes = ndimage.sum(np.ones_like(line), lab, index=np.arange(1, n + 1))
         small = np.zeros(n + 1, bool)
         small[1:] = sizes < 80
+        # 🔴 段 H（Ric の「道・壁・段差の線だけ」）: 小さくまとまった塊 = 外接の箱が 26 px（= 約 13 m）より小さい物も消す（線は長い = 残る）
+        for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+            if sl is not None and max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) < 26:
+                small[i] = True
         drop = small[lab]
         line[drop] = 0.0
         print("小さな点を消した: %d 個（塊 %d のうち）" % (int(small.sum()), n))
