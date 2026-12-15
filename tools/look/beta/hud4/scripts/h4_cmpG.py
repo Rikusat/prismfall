@@ -131,8 +131,8 @@ def main():
     if mode == "band":
         d, mp4, m0, slow, hold_ue, hold_mk, out = sys.argv[2:9]
         m0, slow, hold_ue, hold_mk = float(m0), float(slow), float(hold_ue), float(hold_mk)
-        t0 = first(d, "[CC-H4BAND] 出した")
-        sh = shots(d)
+        sh, t0, how = frame_times(d, "[CC-H4BAND] 出した", 1)   # 🔴 直し 10: 刻みが在れば刻み（段 1 = 帯の口を変えた段）
+        print("  時刻 =", how)
         rows = []
         for name in sorted(sh):
             tau = (sh[name] - t0) / slow
@@ -151,8 +151,9 @@ def main():
         pick = sys.argv[11].split(",") if len(sys.argv) > 11 else None
         m0, slow = float(m0), float(slow)
         box = tuple(int(v) for v in bx.split(","))
-        t0 = first(d, pat)
-        sh = shots(d)
+        stp = int(os.environ["H4_STEP"]) if os.environ.get("H4_STEP") else None   # 🔴 直し 10: 刻みで読む段（勝利 = 1）/ 無い = ログの時刻
+        sh, t0, how = frame_times(d, pat, stp)
+        print("  時刻 =", how)
         rows = []
         for name in sorted(sh):
             if pick and name not in pick:
