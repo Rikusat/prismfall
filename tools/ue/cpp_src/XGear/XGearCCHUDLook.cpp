@@ -4562,7 +4562,7 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 		GH4Dim = PrevDim;
 	}
 	// ③ 字（0.45〜0.62 秒・左から開く）= 主（32 px）+ 添え（22 px・淡い灰）
-	const float Rv = FMath::Clamp((T - 0.45f) / 0.17f, 0.f, 1.f);
+	const float Rv = FMath::Clamp((T - 0.45f) / 0.11f, 0.f, 1.f);   // 🔴 直し 5: 見本 = 0.11 秒で開く
 	if (Rv > 0.f && OutTxt > 0.01f)
 	{
 		const float PxA = 40.f * K, PxB = 25.f * K, Gap = 8.f * K;   // 🔴 直し 2: 見本 = 主 約 1.25 倍・添え 約 1.15 倍
@@ -5589,7 +5589,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	for (int32 i = GNotices.Num() - 1; i >= 0; --i) { if ((Now - GNotices[i].T0) / Sl > 4.3f) { GNotices.RemoveAt(i); } }
 	if (XGearCCCfg::H4Dmg() != 0 && !bStore && H4I_notif_bar >= 0)
 	{
-		const float Rh = 30.f * K, Pitch = 34.f * K, Sc = Rh / 44.f, Bw = H4W[H4I_notif_bar] * Sc;
+		const float Rh = 30.f * K, Pitch = 46.f * K, Sc = Rh / 44.f, Bw = H4W[H4I_notif_bar] * Sc;   // 🔴 直し 5: 見本の間隔 46 px
 		for (int32 i = 0; i < GNotices.Num(); ++i)
 		{
 			const FH4Notice& Nn = GNotices[i];
