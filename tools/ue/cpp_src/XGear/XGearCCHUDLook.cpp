@@ -5773,12 +5773,20 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 }
 
-namespace { bool GH4FullMapOn = false; }
+namespace
+{
+	bool GH4FullMapOn = false;
+	// 🔴 段 H 直し 4: 全体の地図が上の層へ描いた範囲（板・字・線・折れ線・Over の始めと終わり）= その外は全体の地図の間は消す
+	int32 GFmS[5] = { 0, 0, 0, 0, 0 }, GFmE[5] = { 0, 0, 0, 0, 0 };
+	void FmCount(const FXGearCCHudList& Li, int32* Out) { Out[0] = Li.Plates.Num(); Out[1] = Li.Texts.Num(); Out[2] = Li.Lines.Num(); Out[3] = Li.Polys.Num(); Out[4] = Li.Over.Num(); }
+	template<typename T> void FmKeep(TArray<T>& A, int32 S0, int32 E0) { const int32 E1 = FMath::Clamp(E0, 0, A.Num()), S1 = FMath::Clamp(S0, 0, E1); if (E1 < A.Num()) { A.RemoveAt(E1, A.Num() - E1); } if (S1 > 0) { A.RemoveAt(0, S1); } }
+}
 void AXGearCCHUD::H4JamPost()
 {
 	if (GH4FullMapOn && Canvas)
 	{
 		GH4FullMapOn = false;
+		FmKeep(HudListTop.Plates, GFmS[0], GFmE[0]); FmKeep(HudListTop.Texts, GFmS[1], GFmE[1]); FmKeep(HudListTop.Lines, GFmS[2], GFmE[2]); FmKeep(HudListTop.Polys, GFmS[3], GFmE[3]); FmKeep(HudListTop.Over, GFmS[4], GFmE[4]);   // 🔴 段 H 直し 4: 上の層は地図だけ
 		const float Hc = Canvas->ClipY, Wc = Canvas->ClipX, Kc = Hc / 1080.f;
 		auto Keep = [&](float X, float Y) { return (Y < 200.f * Kc && FMath::Abs(X - Wc * 0.5f) < 470.f * Kc) || (X < 570.f * Kc && Y > 820.f * Kc); };   // 上の得点・左下の体力の板（1080p の枚で測った = 板 x 30〜550・y 855〜1025 / Q の絵の中心 x 635 は入れない）
 		for (int32 i = HudList.Plates.Num() - 1; i >= 0; --i) { const FXGearCCHudPlate& P = HudList.Plates[i]; if (P.Style != 8 && Keep(P.Pos.X + P.Size.X * 0.5f, P.Pos.Y + P.Size.Y * 0.5f)) { HudListStore.Plates.Insert(P, 0); HudList.Plates.RemoveAt(i); } }
@@ -6155,6 +6163,8 @@ void AXGearCCHUD::DrawH4FullMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
 	if (!B) { return; }
 	FTopLayer Tl(&HudListTop);
+	FmCount(HudListTop, GFmS);   // 🔴 段 H 直し 4: 地図が描く範囲の始め
+	struct FFmEnd { FXGearCCHudList& Li; ~FFmEnd() { FmCount(Li, GFmE); } } FmEnd{ HudListTop };   // 終わり（関数を出る時）
 	const float H = Canvas->ClipY, W = Canvas->ClipX, K = H / 1080.f, Cx = W * 0.5f, Cy = H * 0.565f, Dm = 720.f * K;
 	const int32 Mine = Me->Team;
 	// 自チームの出撃が下 = 自チームの出撃点（盤面の Spawns = 規則が機体を置く所と同じ表）が北（+y）なら 180° 回す
