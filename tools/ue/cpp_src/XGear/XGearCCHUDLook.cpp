@@ -4572,7 +4572,7 @@ bool AXGearCCHUD::H4BandDraw(float Cy, const FString& A, const FString& B, const
 		{
 			const float Yp = Cy - 92.f * Sc + 9.f * K, Hp = H4H[H4I_band_plate] * Sc, Mg = 110.f / FMath::Max(1.f, H4W[H4I_band_plate]);
 			FXGearCCHudPlate Pd; Pd.Pos = FVector2f(Cx - Pw * 0.5f, Yp); Pd.Size = FVector2f(Pw, Hp); Pd.Style = 3; Pd.Axis = 0; Pd.Margin = FVector4f(Mg, 0.f, Mg, 0.f);
-			Pd.Tex = H4Nm(TEXT("band_plate"), TEXT("_mask")); Pd.Tint = FLinearColor(0.003f, 0.0045f, 0.008f, 0.40f * Pk);   /* 🔴 直し 9: 線形の #0A0E16（Slate の色は線形 = 0.039 は画面で 56 の灰紺だった）*/
+			Pd.Tex = H4Nm(TEXT("band_plate"), TEXT("_mask")); Pd.Tint = FLinearColor(0.003f, 0.0045f, 0.008f, 0.60f * Pk);   /* 🔴 直し 9: 線形の #0A0E16（Slate の色は線形 = 0.039 は画面で 56 の灰紺だった）*/
 			GL->Plates.Add(Pd);
 			H4Lines(TEXT("band_plate"), H4I_band_plate, Cx - Pw * 0.5f, Yp, Pw, Hp, FLinearColor(0.30f, 0.32f, 0.36f, 0.85f * Pk), 110.f, 110.f, false, false);   /* 🔴 直し 9: 線形の灰（画面で約 150）*/
 		}
