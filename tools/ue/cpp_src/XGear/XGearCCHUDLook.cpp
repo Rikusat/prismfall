@@ -619,6 +619,8 @@ namespace
 	float GXGearCCHudMockAllyHp = -1.f;
 	FAutoConsoleVariableRef CVarXGearCCHudMockAllyHp(TEXT("xgear.CCHudMockAllyHp"), GXGearCCHudMockAllyHp, TEXT("CC HUD4e（見本の場面）: 味方の行の HP の残り（0〜1 = 4 人とも・既定 −1 = 1.0）"));
 	float LookH4AllyLogT = -99.f;
+int32 GXGearCCHudMockAllyN = 4;
+FAutoConsoleVariableRef CVarXGearCCHudMockAllyN(TEXT("xgear.CCHudMockAllyN"), GXGearCCHudMockAllyN, TEXT("CC HUD4e（見本の場面）: 味方の数（0〜4・既定 4 = 束 / 3 以下 = 1 行ずつの形と撃破の札の位置を撮る）"));
 	// 🔴 HUD4e: エナジーシールドの残り（0〜1）= 自分の板と味方の行が同じ所から読む。今は試合にシールドの値が無い（docs/100 = 実装の前）= 0。
 	//    値ができた時はここだけを直す（味方の分は AllyHP と同じく配る値が要る）
 	float H4ShieldOf(const AXGearCCPawn* P) { (void)P; return 0.f; }
@@ -3828,9 +3830,14 @@ void AXGearCCHUD::DrawH3Self(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					const float Sg2 = (13.f * Stb) / 28.f;
 					const FH4Hex Hx(Tx + 27.f * Stb - 16.f * Sg2, Ty + 22.f * Stb - 15.f * Sg2, (Tw - 61.f * Stb) + 32.f * Sg2, XGearCCHudPartsGen::H4W[XGearCCHudPartsGen::H4I_boost_gauge], Sg2, XGearCCHudPartsGen::H4_BOOST_Hex, 1.5f * H / 1080.f);
 					const int32 R0 = Hx.Row0(), R1 = Hx.Row1();
-					const float SpL = Hx.SpanL(), SpW = Hx.SpanR() - Hx.SpanL(), Hr = FMath::Max(1.f, float(R1 - R0) - 2.f), Sh = 0.5f * Hr * 7.6f / 13.f;
+					const float SpL = Hx.SpanL(), SpW = Hx.SpanR() - Hx.SpanL(), Hr = FMath::Max(1.f, float(R1 - R0)), Sh = 0.5f * Hr * 7.6f / 13.f, Tk = FMath::Max(1.f, 2.f * U);
 					for (int32 y = R0; y < R1 && Km > 0.002f; ++y) { float L, R; Hx.Span(float(y) + 0.5f, L, R); H4RowAA(Canvas, L, FMath::Min(R, SpL + SpW * Km), y, FillB); }
-					for (int32 Sg = 1; Sg < 6; ++Sg) { const float Xs = SpL + SpW * float(Sg) / 6.f; LLine(Canvas, Xs + Sh, float(R0) + 1.f, Xs - Sh, float(R1) - 1.f, FLinearColor(0.f, 0.f, 0.02f, 0.85f * Ae), FMath::Max(1.f, 2.f * U)); }
+					// 区切り 5 本 = 帯の高さいっぱいの斜めの線（前と同じ傾き 7.6 / 13）を行ごとに枠の内で切って描く（🔴 直し 2: 上下 1 px 短い線は細い帯で点に見えた）
+					for (int32 Sg = 1; Sg < 6; ++Sg)
+					{
+						const float Xs = SpL + SpW * float(Sg) / 6.f;
+						for (int32 y = R0; y < R1; ++y) { const float Xc = Xs + Sh * (1.f - 2.f * (float(y - R0) + 0.5f) / Hr); float L, R; Hx.Span(float(y) + 0.5f, L, R); H4RowAA(Canvas, FMath::Max(L, Xc - Tk * 0.5f), FMath::Min(R, Xc + Tk * 0.5f), y, FLinearColor(0.f, 0.f, 0.02f, 0.85f * Ae)); }
+					}
 					const float Xm = SpL + SpW * Mb->BoostMinStart;
 					LLine(Canvas, Xm, float(R0), Xm, float(R1), FLinearColor(1.f, 1.f, 1.f, 0.7f * Ae), 1.5f);
 				}
@@ -4482,7 +4489,18 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Part(TEXT("gather_strip"), H4I_gather_strip, Gx, Gy, Sg);
 		const float Hx0 = Gx + H4_GATHER_Hole[0] * Gw, Hx1 = Gx + H4_GATHER_Hole[2] * Gw, Hy0 = Gy + H4_GATHER_Hole[1] * Gh, Hy1 = Gy + H4_GATHER_Hole[3] * Gh;
 		const float Cw = (Hx1 - Hx0) / 5.f, In = 3.f * Kp;
-		for (int32 i = 0; i < FundN; ++i) { H3Bar(Canvas, Hx0 + Cw * float(i) + In, Hy0 + In, Cw - In * 2.f - 6.f * Kp, (Hy1 - Hy0) - In * 2.f, 6.f * Kp, FLinearColor(CM.R, CM.G, CM.B, 0.92f)); }
+		if (GXGearCCH4CapClip != 0)
+		{
+			// 🔴 HUD4e（制圧の棒と同じ作り = 前は帯の尖った端・節・線の上まで出た）: 中身 = v3.3 の 5 つの区切り（平行四辺形の線・頂点の表 = 上の左 x 140.3 + 63.75 k・
+			//    上 y 22.2・下 y 49.9・幅 57・傾き 10・線 2）の内 = 線の内の縁から 1.5 px（1080p）内（斜めの辺は直角に寄せる = 横へ × 1 / cos 19.9°）
+			const float Tt = 1.f + 1.5f * H / 1080.f / FMath::Max(0.01f, Sg), Kc2 = 10.f / 27.7f, Sx = Tt * 1.0632f, Hh = 27.7f - 2.f * Tt;
+			for (int32 i = 0; i < FundN && Hh > 0.5f; ++i)
+			{
+				const float Xb = 130.3f + 63.75f * float(i) + Tt * Kc2 + Sx;
+				H3Bar(Canvas, Gx + Xb * Sg, Gy + (22.2f + Tt) * Sg, (57.f - 2.f * Sx) * Sg, Hh * Sg, Kc2 * Hh * Sg, FLinearColor(CM.R, CM.G, CM.B, 0.92f));
+			}
+		}
+		else { for (int32 i = 0; i < FundN; ++i) { H3Bar(Canvas, Hx0 + Cw * float(i) + In, Hy0 + In, Cw - In * 2.f - 6.f * Kp, (Hy1 - Hy0) - In * 2.f, 6.f * Kp, FLinearColor(CM.R, CM.G, CM.B, 0.92f)); } }   // 前（xgear.CCH4CapClip 0）
 		FBigNum Bn;
 		H4Text(Canvas, Gx + Gw + 10.f * U, Gy + Gh * 0.5f, FString::Printf(TEXT("%ds"), FMath::CeilToInt(FundLeft)), FLinearColor::White, 18.f * U, 0);
 		H4Text(Canvas, Gx - 10.f * U, Gy + Gh * 0.5f, FString::Printf(TEXT("%d / 5"), FundN), H3Sub, 16.f * U, 2);
@@ -4523,6 +4541,8 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			Rows.Add({ FString(A.Name), A.Role, GXGearCCHudMockAllyHp >= 0.f ? FMath::Clamp(GXGearCCHudMockAllyHp, 0.f, 1.f) : A.Hp, false, GXGearCCHudMockShield >= 0.f ? FMath::Clamp(GXGearCCHudMockShield, 0.f, 1.f) : MockSh[FMath::Min(Im, 3)] });
 			++Im;
 		}
+		const int32 Nm = FMath::Clamp(GXGearCCHudMockAllyN, 0, 4);
+		if (Rows.Num() > Nm) { Rows.SetNum(Nm); }   // 🔴 HUD4e: 1 行ずつの形を撮る（xgear.CCHudMockAllyN）
 	}
 	else
 	{
@@ -4622,7 +4642,7 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	if (Rows.Num() == 0) { return 0; }
-	int32 NAl = 4;
+	int32 NAl = FMath::Clamp(GXGearCCHudMockAllyN, 0, 4);   // 🔴 HUD4e: 見本の場面の味方の数（xgear.CCHudMockAllyN）
 	if (!bMock)
 	{
 		NAl = 0;

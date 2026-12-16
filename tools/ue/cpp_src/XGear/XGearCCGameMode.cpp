@@ -103,6 +103,9 @@ static float GXGearCCShotEvery = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), GXGearCCShotEvery,
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static int32 GXGearCCShotPair = 0;
+// 🔴 HUD4e（計器）: 撮る口 17 の項目 = 名前@cvar=値+cvar=値/名前@…（起動の命令で割れないよう , と ; を使わない）= 時間を止めた同じ瞬間に項目ごとに置いて撮る
+static FString GXGearCCShotList;
+static FAutoConsoleVariableRef CVarXGearCCShotList(TEXT("xgear.CCShotList"), GXGearCCShotList, TEXT("CC HUD4e（計器）: 撮る口 17（xgear.CCShotPair 17）の項目 = 名前@cvar=値+cvar=値/名前@…（, と ; を使わない）。時間を止めた同じ瞬間に、項目ごとに cvar を置いて撮って戻す"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8 / 13 = 仮のブーストの計器（gg_*）/ 14 = 機体の写し（もや）の 有り・無し（hz_*）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
 // 🔴 β P2（§5v）: 撮る口 4 / 5 の前と後の見え（既定 = 4 → 5）・帯の動きのコマ
@@ -1190,6 +1193,19 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				Items.Add(TPair<FString, FString>(TEXT("pt_off"), TEXT("xgear.CCHud=0")));
 				Items.Add(TPair<FString, FString>(TEXT("pt_all2"), FString()));
 			}
+			// 🔴 HUD4e（計器）: 口 17 = 項目を xgear.CCShotList で渡す（名前@cvar=値+cvar=値/…）= 同じ瞬間の前と後（世界の揺れを混ぜない）
+			if (ShotMode == 17)
+			{
+				for (int32 Iw = 0; Iw < 3; ++Iw) { Items.Add(TPair<FString, FString>(FString::Printf(TEXT("sl_w%d"), Iw), FString())); }
+				TArray<FString> Li;
+				GXGearCCShotList.ParseIntoArray(Li, TEXT("/"), true);
+				for (const FString& It : Li)
+				{
+					FString Nm2, Kv2;
+					if (!It.Split(TEXT("@"), &Nm2, &Kv2)) { Nm2 = It; Kv2.Reset(); }
+					Items.Add(TPair<FString, FString>(Nm2, Kv2.Replace(TEXT("+"), TEXT(";"))));
+				}
+			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
 			if (Ph == 0) { ShotPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); bShotFrozen = true; ShotRestore(); }
@@ -1347,7 +1363,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				}
 				else if (XGearCCCfg::HudLayerHits() > GShotLayerSeen) { GShotLayerSeen = XGearCCCfg::HudLayerHits(); }   // 3 秒の内の始まりは数えだけ進める
 			}
-			if (!Nm.IsEmpty() && GXGearCCShotPair == 16) { if (GShot16World.Get() == GetWorld()) { Nm.Reset(); } else { GShot16World = GetWorld(); } }   // 🔴 HUD4d: 口 16 = 1 回だけ（2 回目からの定期の枚は撮らない）
+			if (!Nm.IsEmpty() && (GXGearCCShotPair == 16 || GXGearCCShotPair == 17)) { if (GShot16World.Get() == GetWorld()) { Nm.Reset(); } else { GShot16World = GetWorld(); } }   // 🔴 HUD4d: 口 16 = 1 回だけ（2 回目からの定期の枚は撮らない）
 			if (!Nm.IsEmpty())
 			{
 				// 🔴 監査役 2026-11-25: 撮る口（cvar を置く・時間を止める）は 1 人の時だけ。網の形では普通の枚だけ（時間の止め = WorldSettings の複製 = クライアントへ遅れて届く）
