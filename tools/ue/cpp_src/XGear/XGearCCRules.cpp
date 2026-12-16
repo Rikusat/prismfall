@@ -86,6 +86,10 @@ static float GXGearCCHitTestDmg = 50.f;
 static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"), GXGearCCHitTestDmg,
 	TEXT("CC 段 6 ③ の確かめ: xgear.CCHitTest のダメージ（既定 50 / 5000 = 倒す = 倒れている人の依頼の試し）"));
 static float GXGearCCHitTest = 0.f;
+#if !UE_BUILD_SHIPPING
+static float GXGearCCKillTest = 0.f;   // 🔴 HUD4f（計器）
+static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"));
+#endif
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に、人の機体へいちばん近い敵の bot から 50 をダメージの口で当てる（被弾の向き）。既定 0"));
 static int32 GXGearCCTabAll = 0;
@@ -2759,6 +2763,23 @@ void UXGearCCRules::Tick(float Dt)
 		const float Dd = (Hm && En) ? ApplyDamage(Hm, GXGearCCHitTestDmg, En, TEXT("台本 被弾の向き")) : 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 被弾の向きの台本: %s ← %s（%.0f m）に %.0f"), MatchT(), Hm ? *Hm->NameTag : TEXT("—"), En ? *En->NameTag : TEXT("—"), FMath::Sqrt(Bd) / 100.f, Dd);
 	}
+#if !UE_BUILD_SHIPPING
+	// 🔴 HUD4f（計器）: 撃破の手柄の台本 = 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の知らせが形 A のクライアントに届くかの確かめ・製品では無い）
+	if (GXGearCCKillTest > 0.f && !bKillTestDone && InPlay() && MatchT() >= GXGearCCKillTest)
+	{
+		AXGearCCPawn* Hk = nullptr;
+		for (const FHome& Hh : Homes) { if (AXGearCCPawn* P = Hh.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hk = P; } } }
+		AXGearCCPawn* Ek = nullptr;
+		float Bk = 1e18f;
+		if (Hk) { for (const FHome& Hh : Homes) { if (AXGearCCPawn* P = Hh.P.Get()) { if (P->Team != Hk->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hk->GetActorLocation()); if (D2 < Bk) { Bk = D2; Ek = P; } } } } }
+		if (Hk && Ek)
+		{
+			bKillTestDone = true;
+			Kill(Ek, Hk, TEXT("台本 撃破の手柄"));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本: %s が %s を倒した（%.0f m・%s の撃破 %d）"), MatchT(), *Hk->NameTag, *Ek->NameTag, FMath::Sqrt(Bk) / 100.f, *Hk->NameTag, int32(Hk->CCStats.Kills));
+		}
+	}
+#endif
 	TickClock(Dt);
 	LogT += Dt;
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)

@@ -5649,6 +5649,33 @@
    ]
   },
   {
+   "id": "H4_kill_notice",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_kill_notice.png",
+   "src_sha": "9ca3a280ce787b9e",
+   "src_px": [
+    440,
+    60
+   ],
+   "box": [
+    6,
+    11,
+    435,
+    49
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice",
+     "w": 440,
+     "h": 60,
+     "kb": 6,
+     "sha": "4b61cc741be771cc"
+    }
+   ]
+  },
+  {
    "id": "H4_minimap_frame",
    "kind": "h4",
    "pot": false,
@@ -7001,6 +7028,60 @@
    ]
   },
   {
+   "id": "H4_kill_notice_mask",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_kill_notice_mask.png",
+   "src_sha": "61d7a99c45a7f565",
+   "src_px": [
+    440,
+    60
+   ],
+   "mbox": [
+    33,
+    11,
+    407,
+    49
+   ],
+   "mch": 12.7,
+   "mband": [
+    [
+     52,
+     12,
+     388,
+     19
+    ],
+    [
+     43,
+     21,
+     397,
+     39
+    ],
+    [
+     52,
+     41,
+     388,
+     48
+    ]
+   ],
+   "box": [
+    32,
+    11,
+    408,
+    49
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice_mask",
+     "w": 440,
+     "h": 60,
+     "kb": 0,
+     "sha": "fb8c1a5e53665800"
+    }
+   ]
+  },
+  {
    "id": "H4_minimap_frame_mask",
    "kind": "h4",
    "pot": false,
@@ -7861,6 +7942,33 @@
      "h": 56,
      "kb": 0,
      "sha": "34b78dd9045ffb01"
+    }
+   ]
+  },
+  {
+   "id": "H4_kill_notice_glint",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_kill_notice_glint.png",
+   "src_sha": "fd3cc1ecd56c36e5",
+   "src_px": [
+    440,
+    60
+   ],
+   "box": [
+    35,
+    11,
+    405,
+    30
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice_glint",
+     "w": 440,
+     "h": 60,
+     "kb": 1,
+     "sha": "db0d81bb4d685603"
     }
    ]
   },
@@ -13528,6 +13636,34 @@
    ]
   },
   {
+   "id": "H4_kill_notice_x2",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_kill_notice.png",
+   "src_sha": "55f6fd8cb462675d",
+   "src_px": [
+    880,
+    120
+   ],
+   "x2": true,
+   "box": [
+    13,
+    22,
+    869,
+    98
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice_x2",
+     "w": 880,
+     "h": 120,
+     "kb": 16,
+     "sha": "7727543b86ce16ed"
+    }
+   ]
+  },
+  {
    "id": "H4_minimap_frame_x2",
    "kind": "h4",
    "pot": false,
@@ -14428,6 +14564,34 @@
    ]
   },
   {
+   "id": "H4_kill_notice_mask_x2",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_kill_notice_mask.png",
+   "src_sha": "ee0ff2aff5c06699",
+   "src_px": [
+    880,
+    120
+   ],
+   "x2": true,
+   "box": [
+    65,
+    22,
+    815,
+    98
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice_mask_x2",
+     "w": 880,
+     "h": 120,
+     "kb": 1,
+     "sha": "b72691ee0ee0714b"
+    }
+   ]
+  },
+  {
    "id": "H4_minimap_frame_mask_x2",
    "kind": "h4",
    "pot": false,
@@ -15040,6 +15204,34 @@
      "h": 112,
      "kb": 1,
      "sha": "3dfc1057a2f637b3"
+    }
+   ]
+  },
+  {
+   "id": "H4_kill_notice_glint_x2",
+   "kind": "h4",
+   "pot": false,
+   "hver": "h4k",
+   "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_kill_notice_glint.png",
+   "src_sha": "b8a63b07f44f0417",
+   "src_px": [
+    880,
+    120
+   ],
+   "x2": true,
+   "box": [
+    69,
+    23,
+    811,
+    61
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4_kill_notice_glint_x2",
+     "w": 880,
+     "h": 120,
+     "kb": 2,
+     "sha": "e5b918fb0088ec31"
     }
    ]
   },

@@ -177,6 +177,7 @@ private:
 	void TickSpotted();   // 🔴 段 6 ③: 地図の「見えている敵」（味方だけの器）
 	float SpotT = 0.f;
 	bool bHitTestDone = false;   // xgear.CCHitTest
+	bool bKillTestDone = false;  // 🔴 HUD4f: xgear.CCKillTest
 	FVector PendingHitSrc = FVector::ZeroVector;   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源（呼ぶ側が置く）
 	bool bPendingHitSrc = false;
 	float HitLogT = -9.f;   // [CC-HIT] は 1 秒に 1 回

@@ -133,6 +133,7 @@ private:
 	// 🔴 HUD4b 段 G（Ric 2026-12-15・docs/94 §2.19）: 動く HUD（本体 = XGearCCHUDLook.cpp の末尾・状態はそのファイルの中）
 	void H4BandPush(int32 Kind, const FString& A, const FString& B, bool bOwn);   // 出来事の帯を待ちに足す（同じ種類は古い方を入れ替える・待ちは 2 つまで）
 	void DrawH4Band(class AXGearCCPawn* Me, const class AXGearCCGameState* G);    // 出来事の帯（上の真ん中・上の層）
+	void DrawH4KillNotice(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 HUD4f: 撃破の知らせ（照準の少し下・入れ替え）
 	bool H4BandDraw(float Cy, const FString& A, const FString& B, const FLinearColor& Ca, float T, float Hold, float HalfLine);   // 帯 1 本（T = 始めからの秒）。戻り = まだ描いている
 	int32 DrawH4MapV2(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 段 H1: ミニマップ v2（戻り = 見えている敵の数）
 	void DrawH4FullMap(class AXGearCCPawn* Me, const class AXGearCCGameState* G);  // 🔴 段 H2: 全体の地図（M を押している間）

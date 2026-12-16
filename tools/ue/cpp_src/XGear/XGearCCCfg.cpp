@@ -693,6 +693,7 @@ float HudFaceDy(int32 Set, int32 Face)
 	if (GXGearCCHudFaceDy == 0) { return 0.f; }
 	static const float Dy[7][3] = { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { -0.0105f, -0.0105f, -0.0105f }, { -0.018f, -0.019f, -0.0175f },
 	                                { -0.1505f, -0.1465f, -0.1465f }, { -0.0445f, -0.0445f, -0.0445f }, { -0.167f, -0.159f, -0.1705f } };
+	if (Face == 5) { return Dy[3][2]; }   // 🔴 HUD4f: 日本語の太字（組 3 = BIZ UDPゴシックの組の縦）
 	if (Face == 4) { return Dy[2][2]; }   // 🔴 HUD4c 3: 題字 = Chakra Petch の太い斜体（組 8 = 組 2 と同じ書体の線）
 	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);
@@ -702,6 +703,36 @@ float HudFaceDy(int32 Set, int32 Face)
 }
 UFont* HudFontOfSet(int32 Set, int32 Face)
 {
+	if (Face == 5)   // 🔴 HUD4f（docs/94 §2.24・README「撃破」= 日本語の太字）: 字の種類 5 = 欧字 Chakra Petch Bold Italic + 日本語 BIZ UDPゴシック Bold（SIL OFL・assets/fonts/cand/bizudpgothic）
+	{
+		static UFont* GJpBold = nullptr;
+		static bool bTriedJb = false;
+		if (GJpBold) { return GJpBold; }
+		UFont* Fb5 = HudFontOfSet(8, 0);
+		if (bTriedJb) { return Fb5; }
+		bTriedJb = true;
+		UFont* Base5 = GEngine ? GEngine->GetSmallFont() : nullptr;
+		const FString Dir5 = FPaths::ProjectContentDir() / TEXT("XGearFonts") / TEXT("cand");
+		const FString L5 = Dir5 / TEXT("ChakraPetch-Italic-Bold.ttf"), J5 = Dir5 / TEXT("BIZUDPGothic-Bold.ttf");
+		if (!Base5 || !IFileManager::Get().FileExists(*L5) || !IFileManager::Get().FileExists(*J5))
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 字の種類 5（日本語の太字）の書体が無い（%s / %s）= 組 8 の字 0 で描く"), *L5, *J5);
+			return Fb5;
+		}
+		UFont* F5 = NewObject<UFont>(GetTransientPackage(), TEXT("XGearCCHudFontJpBold"));
+		F5->AddToRoot();
+		F5->FontCacheType = EFontCacheType::Runtime;
+		F5->LegacyFontSize = Base5->LegacyFontSize;
+		FTypefaceEntry& D5 = F5->CompositeFont.DefaultTypeface.Fonts.AddDefaulted_GetRef();
+		D5.Name = TEXT("Regular");
+		D5.Font = FFontData(L5, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		FTypefaceEntry& Fe5 = F5->CompositeFont.FallbackTypeface.Typeface.Fonts.AddDefaulted_GetRef();
+		Fe5.Name = TEXT("Regular");
+		Fe5.Font = FFontData(J5, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		GJpBold = F5;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] 字の種類 5（日本語の太字）= 欧字 ChakraPetch-Italic-Bold + 日本語 BIZUDPGothic-Bold"));
+		return F5;
+	}
 	if (Face == 4) { return HudFontOfSet(8, 2); }   // 🔴 HUD4c 3（Ric 2026-12-16・docs/94 §2.22）: 字の種類 4 = 題字 = Chakra Petch Bold Italic（組 8 の数字の字 = ChakraPetch-Italic-Bold.ttf・SIL OFL）。Tomorrow は使わない（資産は消さない）
 	Set = FMath::Clamp(Set, 0, 8);
 	Face = FMath::Clamp(Face, 0, 3);

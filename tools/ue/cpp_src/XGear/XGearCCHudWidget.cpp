@@ -129,7 +129,7 @@ bool UXGearCCHudWidget::Glass4Ready()
 FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, float Track, bool bPerChar)
 {
 	// 🔴 HUD4b 段 G 直し 13: 字間を効かせる字 = 1 字ずつの幅の和 + 字間（Slate の Measure も LetterSpacing を数えない）
-	if ((bPerChar || XGearCCCfg::HudTrackAll() != 0) && (Face < 2 || Face == 4) && FMath::Abs(Track) > 0.001f && S.Len() > 1 && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+	if ((bPerChar || XGearCCCfg::HudTrackAll() != 0) && (Face < 2 || Face >= 4) && FMath::Abs(Track) > 0.001f && S.Len() > 1 && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
 	{
 		const TSharedRef<FSlateFontMeasure> Fm1 = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
 		const FSlateFontInfo F1 = FontOf(Px, 0, Face);
@@ -142,7 +142,7 @@ FVector2f UXGearCCHudWidget::MeasurePx(const FString& S, float Px, int32 Face, f
 	FSlateFontInfo Fi = FontOf(Px, 0, Face);
 	Fi.LetterSpacing = int32(Track * 1000.f);   // 🔴 HUD4: 字間（描くときと同じ）
 	const FVector2D Sz = Fm->Measure(S, Fi, 1.f);
-	if (Face < 2 || Face == 4) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
+	if (Face < 2 || Face >= 4) { return FVector2f(float(Sz.X), float(Sz.Y)); }   // 2 = 数字・3 = 大きな数字（Kanit）= 桁は同じ幅の升
 	return FVector2f(DigitLayout(Fm, S, Fi, nullptr, nullptr), float(Sz.Y));   // 数字の字 = 描くときと同じ置き方の幅
 }
 
@@ -684,10 +684,12 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 		struct FTextClip
 		{
 			FSlateWindowElementList& O; bool b;
-			FTextClip(FSlateWindowElementList& InO, const FGeometry& Gm, const FXGearCCHudText& Tt, float Iv) : O(InO), b(Tt.ClipY1 > Tt.ClipY0)
+			FTextClip(FSlateWindowElementList& InO, const FGeometry& Gm, const FXGearCCHudText& Tt, float Iv) : O(InO), b(Tt.ClipY1 > Tt.ClipY0 || Tt.ClipX1 > 0.f)
 			{
 				if (!b) { return; }
-				const FVector2D A = Gm.LocalToAbsolute(FVector2D(0.0, double(Tt.ClipY0 * Iv))), B = Gm.LocalToAbsolute(FVector2D(double(Gm.GetLocalSize().X), double(Tt.ClipY1 * Iv)));
+				const bool bY = Tt.ClipY1 > Tt.ClipY0;   // 🔴 HUD4f: 横の切り抜き（ClipX1）も = 縦は帯が無ければ全部
+				const double Y0 = bY ? double(Tt.ClipY0 * Iv) : 0.0, Y1 = bY ? double(Tt.ClipY1 * Iv) : double(Gm.GetLocalSize().Y), X1 = (Tt.ClipX1 > 0.f) ? double(Tt.ClipX1 * Iv) : double(Gm.GetLocalSize().X);
+				const FVector2D A = Gm.LocalToAbsolute(FVector2D(0.0, Y0)), B = Gm.LocalToAbsolute(FVector2D(X1, Y1));
 				O.PushClip(FSlateClippingZone(FSlateRect(float(A.X), float(A.Y), float(B.X), float(B.Y))));
 			}
 			~FTextClip() { if (b) { O.PopClip(); } }
@@ -718,10 +720,10 @@ int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G
 			const FTextClip Tcl(Out, G, T, Inv);
 			const float PxL = T.Px * Inv;
 			FSlateFontInfo Fi = FontOf(PxL, (T.bSmall && XGearCCCfg::Hud4SmallEdge() != 0) ? 2 : ((T.Face == 1) ? 1 : (PxL >= 22.f ? 2 : 1)), T.Face);   // 🔴 HUD4b 段 F 直し 6: 小さい字 = 縁取り 2 画素
-			Fi.LetterSpacing = (T.Face < 2 || T.Face == 4) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）
+			Fi.LetterSpacing = (T.Face < 2 || T.Face >= 4) ? int32(T.Track * 1000.f) : 0;   // 🔴 HUD4: 字間（数字の升の字には掛けない）
 			const float Dy = XGearCCCfg::HudFaceDy(GFontSet, T.Face) * PxL;   // 🔴 2026-11-25: 字の縦の位置を書体 A（Tomorrow）にそろえる（Kanit は 0.15 字ぶん下にある）
 			// 🔴 HUD4b 段 G 直し 13: 字間は 1 字ずつ置く（MakeText は LetterSpacing を描きに使わない）= 段 G の字（bTrackChar）か xgear.CCHudTrackAll 1
-			const bool bPerChar = (T.bTrackChar || XGearCCCfg::HudTrackAll() != 0) && (T.Face < 2 || T.Face == 4) && FMath::Abs(T.Track) > 0.001f && T.S.Len() > 1;   // 🔴 HUD4c 直し 4: 題字（4）も
+			const bool bPerChar = (T.bTrackChar || XGearCCCfg::HudTrackAll() != 0) && (T.Face < 2 || T.Face >= 4) && FMath::Abs(T.Track) > 0.001f && T.S.Len() > 1;   // 🔴 HUD4c 直し 4: 題字（4）も
 			auto RunW = [&](const FSlateFontInfo& Fx) { FSlateFontInfo F1 = Fx; F1.LetterSpacing = 0; float Wr = 0.f; for (int32 i = 0; i < T.S.Len(); ++i) { Wr += float(Fm->Measure(FString(1, &T.S[i]), F1, 1.f).X); } return Wr + T.Track * PxL * float(T.S.Len() - 1); };
 			auto DrawRun = [&](float Xs, const FSlateFontInfo& Fx, const FLinearColor& Cx)
 			{
