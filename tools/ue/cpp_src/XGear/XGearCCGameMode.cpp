@@ -1093,7 +1093,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			ShotStep = (ShotStep >= 18 && ShotStep < 99) ? 0 : (ShotStep == 99 ? 18 : ShotStep + 1);
 		}
-		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 16))   /* 🔴 HUD4c 4: 15 = 世界の印の層の前と後 */   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
+		else if (ShotStep > 0 && (ShotMode >= 7 && ShotMode <= 17))   /* 🔴 HUD4e: 17 = 項目を xgear.CCShotList で渡す */   /* 🔴 HUD4c 4: 15 = 世界の印の層の前と後 */   /* 🔴 tune9 段 1: 13 = 仮のブーストの計器 / 段 2: 14 = 機体の写し（もや）*/
 		{
 			// 🔴 見え 6（Ric 2026-11-25・docs/94 §2.8 の追記 2 の決まり 4 / docs/78 §5z）: 時間を止めて、同じ瞬間を cvar を変えて撮る（項目ごとに 4 フレーム = 置く → 待つ 2 → 撮る・次の項目の頭で戻す）
 			//    7 = はみ出しと要らない光の監査: au_w0〜w2 = 待ち / au_all・au_all2 = 全部 / au_h<k>・au_hh<k> = 群 k を隠す（1 枚目・2 枚目）/ au_g0・au_g1 = スキルの枠の外の「使える光」無し・有り / au_c・au_c2 = HUD なし
