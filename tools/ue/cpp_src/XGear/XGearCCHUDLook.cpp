@@ -4894,6 +4894,7 @@ namespace
 			GH4DarkOv = Pd;
 		}
 		H4KnLines(X, Y, Wd, Hd, L.K, FLinearColor(1.f, 1.f, 1.f, L.Al));
+		if ((GXGearCCHudAuditBad & 64) != 0 && L.Ag > 0.5f) { LTile(C, X + Wd + 6.f * K, Y + 10.f * K, 26.f * K, Hd - 20.f * K, FLinearColor(1.f, 0.22f, 0.18f, 0.60f)); }   // 🔴 直し 5: U-1 の陰性対照（板の外へはみ出す赤い四角）
 		if (L.At > 0.005f && L.Wp > 0.001f)
 		{
 			const float Xt = FMath::RoundToFloat(X + Wd * 0.5f - Tw * 0.5f), Yc = Y + Hd * 0.5f;
@@ -5283,7 +5284,14 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	else if (Me->bDead)
 	{
 		const float RaK = Me->NetSkill.RespawnAt;
-		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f) { LookDeadT = -1.f; LookRingDrawT = RaK; }
+		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f)
+		{
+			// 🔴 HUD4f 直し 5（網の監査 HUD4f 決まりの外 1・再現 = shot_Repro1）: 主射撃や台本で倒れた刻みでは復帰の時刻がまだ −1（サーバーが書くのは TickSkills の終わり = 次の刻み）。
+			//    −1 から値に変わっただけ = 同じ倒れ（控えを捨てない = 見つけた倒した敵を消さない）。前の値が前の倒れの復帰の時刻（> 0）か初め（−99）= 別の倒れ
+			const bool bSameDeath = GXGearCCResp4KillerMatch != 0 && LookDeadT >= 0.f && LookRingDrawT > -1.5f && LookRingDrawT < -0.5f;
+			if (!bSameDeath) { LookDeadT = -1.f; }
+			LookRingDrawT = RaK;
+		}
 		const float NowK = G->Now();
 		if (LookDeadT < 0.f)
 		{
@@ -5303,7 +5311,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Dk = FMath::Abs(Kr.Time - LookDeadT);
 				if (bKmNew)
 				{
-					if (Kr.Victim == Me->NameTag && Kr.Time > GRespPrevDeathRowT + 0.0001f && Kr.Time > GRespCurDeathRowT) { GRespCurDeathRowT = Kr.Time; LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
+					if (Kr.Victim == Me->NameTag && int32(Kr.VictimTeam) == int32(Me->Team) && Kr.Time > GRespPrevDeathRowT + 0.0001f && Kr.Time > GRespCurDeathRowT) { GRespCurDeathRowT = Kr.Time; LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
 				}
 				else if (Kr.Victim == Me->NameTag && Dk <= 1.5f && Dk < LookKillerDt) { LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
 			}

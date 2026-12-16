@@ -88,7 +88,7 @@ static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"),
 static float GXGearCCHitTest = 0.f;
 #if !UE_BUILD_SHIPPING
 static float GXGearCCKillTest = 0.f;   // 🔴 HUD4f（計器）
-static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"));
+static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"), ECVF_Cheat);
 #endif
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に、人の機体へいちばん近い敵の bot から 50 をダメージの口で当てる（被弾の向き）。既定 0"));

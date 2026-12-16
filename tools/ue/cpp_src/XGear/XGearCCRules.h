@@ -177,7 +177,6 @@ private:
 	void TickSpotted();   // 🔴 段 6 ③: 地図の「見えている敵」（味方だけの器）
 	float SpotT = 0.f;
 	bool bHitTestDone = false;   // xgear.CCHitTest
-	bool bKillTestDone = false;  // 🔴 HUD4f: xgear.CCKillTest
 	FVector PendingHitSrc = FVector::ZeroVector;   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源（呼ぶ側が置く）
 	bool bPendingHitSrc = false;
 	float HitLogT = -9.f;   // [CC-HIT] は 1 秒に 1 回
@@ -254,4 +253,5 @@ private:
 	int32 TeamKillMaxN[2] = { 0, 0 };
 	int32 RigKill2Step = 0;
 	float RigLateAt = -1.f; bool bRigLateIsKill = false; TWeakObjectPtr<AXGearCCPawn> RigLateTgt, RigLateBy;   // 試しの口 xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
+	bool bKillTestDone = false;  // 🔴 HUD4f: xgear.CCKillTest（🔴 直し 5: 足した欄 = クラスの末尾 = 網の監査 HUD4f 決まりの外 3）
 };
