@@ -4575,9 +4575,9 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (R.bDead) { if (HasPart(TEXT("H3_destroyed_glyph"))) { const float Gs = 30.f * U; LTex(Bx1 - Gs * 0.9f, By0 - 14.f * S - Gs * 0.5f, Gs * 110.f / 104.f, Gs, TEXT("H3_destroyed_glyph"), FLinearColor(1.f, 1.f, 1.f, 0.9f)); } }
 		else
 		{
-			// 🔴 HUD4e（一問一答 C = 自分の板と同じ配色）: シールド = チームの色 / HP = 緑（少ない時は自分の板と同じく 0.5 以下 琥珀・0.25 以下 赤）
+			// 🔴 HUD4e（一問一答 C = 自分の板と同じ配色）: シールド = チームの色 / HP = 緑（前と同じく 0.25 以下は赤 = 基の色だけをチームの色から緑へ）
 			if (R.Ks > 0.002f) { H3Bar(Canvas, Bx0, By0, Fw * R.Ks, Fh, Sl, FLinearColor(CM.R, CM.G, CM.B, 0.96f)); }
-			const FLinearColor Hc = R.K > 0.5f ? FLinearColor(0.42f, 0.92f, 0.70f, 0.96f) : (R.K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f));
+			const FLinearColor Hc = R.K > 0.25f ? FLinearColor(0.42f, 0.92f, 0.70f, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f);   // 緑 = 自分の板の HP と同じ色
 			H3Bar(Canvas, Hx0, Hy0, Hfw * R.K, Hfh, Hsl, Hc);
 		}
 	};
@@ -4588,10 +4588,11 @@ void AXGearCCHUD::DrawH4Allies(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	else
 	{
-		// 🔴 HUD4e: 束と同じ刻み（74 画素 = v3.3 の行の区切り y 102.9 / 176.9 / 250.9 / 324.9）で 1 行ずつ。行の受けの中心 = 束の 1 行目の受けの中心 + 74 k
+		// 🔴 HUD4e: 1 行ずつ = 刻み 78（v3.3 の行の板は縁の 1 px の線で閉じた形・線の外の端 y 12〜85 = 74 画素 + 間 4。束の刻み 74 では板が接して線が 2 重に見えた）。
+		//    行の受けの中心 = 束の 1 行目の受けの中心 + 78 k
 		for (int32 i = 0; i < Rows.Num(); ++i)
 		{
-			float Oy = Y0 + (H4_AL4_Sock[0][1] + 74.f * float(i) - H4_AR_Sock[0][1]) * S, Ox = X0 + (H4_AL4_Sock[0][0] - H4_AR_Sock[0][0]) * S;
+			float Oy = Y0 + (H4_AL4_Sock[0][1] + 78.f * float(i) - H4_AR_Sock[0][1]) * S, Ox = X0 + (H4_AL4_Sock[0][0] - H4_AR_Sock[0][0]) * S;
 			if (H4AllySnap()) { Ox = FMath::RoundToFloat(Ox); Oy = FMath::RoundToFloat(Oy); }
 			H4Part(TEXT("ally_row"), H4I_ally_row, Ox, Oy, S, 1.f, Rows[i].bDead ? 0.55f : 1.f);
 			RowAt(Rows[i], Ox, Oy, H4_AR_Sock[0], H4_AR_Bars[0], H4_AR_Bars[1]);
@@ -4652,8 +4653,8 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	float S = 0.f, Lx0 = 0.f, Ly0 = 0.f;
 	H4AllyFrame(H, S, Lx0, Ly0);   // 🔴 HUD4e: 味方の列と同じ倍率と左上
 	(void)Lx0;
-	// 🔴 HUD4e（v3.3 = 行が 9 画素高い）: 列の下の端 = 束 = 左下のかぎの線（頂点 y 332.4）+ 前と同じ 1.1 / 1 行ずつ = 最後の行の受け + 前と同じ 40 + 行の差 9
-	const float ListBot = Ly0 + ((NAl == 4) ? 333.5f : (H4_AL4_Sock[0][1] + 74.f * float(FMath::Max(NAl, 1) - 1) + 49.f)) * S;
+	// 🔴 HUD4e（v3.3 = 行が 9 画素高い）: 列の下の端 = 束 = 左下のかぎの線（頂点 y 332.4）+ 前と同じ 1.1 / 1 行ずつ = 最後の行の受け（刻み 78）+ 前と同じ 40 + 行の差 9
+	const float ListBot = Ly0 + ((NAl == 4) ? 333.5f : (H4_AL4_Sock[0][1] + 78.f * float(FMath::Max(NAl, 1) - 1) + 49.f)) * S;
 	const float Sf = 0.44f * U, Hd = H4H[H4I_feed_row] * Sf, Wd = 290.f * U, X0 = 14.f * U - 9.f * Sf, Pitch = 36.f * U + 9.f * Sf;   // 🔴 HUD4e: 行の板が 9 画素高い = 行どうしの間を前と同じに
 	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Mine, Mine);
 	for (int32 r = 0; r < Rows.Num(); ++r)
