@@ -94,6 +94,7 @@ namespace
 	const float KPx = 13.f;          // Canvas の倍率 1 の字 ≒ em 13 画素（一覧の字の大きさへの換算）
 	float GTextHollow = 0.f;         // 🔴 HUD4b 段 G 直し 7: 字の輪郭だけ（0 = 塗る / 1 = 輪郭だけ）
 	bool GTextBold = false;          // 🔴 HUD4b 段 G 直し 2: 太らせる字（帯の主の字が置いて戻す）
+	bool GTextNoEdge = false;        // 🔴 HUD4f 直し 2: この間に足す字は暗い縁取りなし（撃破の知らせ）
 	int32 GFaceForce = -1;           // 🔴 HUD4b 段 G 直し 3 / HUD4c 3: 字の種類を名指し（4 = 題字 = Chakra Petch の太い斜体）・−1 = 字から選ぶ
 	float GTextClipX1 = 0.f;           // 🔴 HUD4f: > 0 = この間に足す字を画素の x < これだけ描く（撃破の知らせの字を左から拭き出す）
 	float GH4DarkOv = -1.f;            // 🔴 HUD4f: ≥ 0 = この間のすりガラスの暗い色の濃さ（撃破の知らせ = 0.28・ほかの板 = xgear.CCHud4Dark 0.18）
@@ -161,7 +162,7 @@ namespace
 		if (GL)
 		{
 			FXGearCCHudText T;
-			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold; T.bTrackChar = GTrackChar; T.Hollow = GTextHollow;
+			T.Pos = FVector2f(X, Y); T.S = S; T.Px = FMath::Max(KPx * Scale, LookMinPx * GTextMinK); T.bSmall = T.Px < LookMinPx - 0.01f; T.Col = Col; T.Align = Align; T.Face = FaceOf(S); T.bBold = GTextBold; T.bNoEdge = GTextNoEdge; T.bTrackChar = GTrackChar; T.Hollow = GTextHollow;
 			T.Track = (T.Face < 2 || T.Face >= 4) ? GTrack : 0.f; T.ClipX1 = GTextClipX1;   // 🔴 HUD4: 字間（🔴 HUD4c 直し 4: 題字 = 字の種類 4 も）
 			const float Wd = UXGearCCHudWidget::MeasurePx(S, T.Px, T.Face, T.Track, T.bTrackChar).X;
 			if (GInPlate)
@@ -4810,7 +4811,7 @@ namespace
 	int32 GXGearCCH4DeathPlate = 1;
 	FAutoConsoleVariableRef CVarXGearCCH4DeathPlate(TEXT("xgear.CCH4DeathPlate"), GXGearCCH4DeathPlate, TEXT("CC HUD4f: 倒された時の札（リスポーンの画面の見出しの上に「敵の名前 に撃破された」）。1 = 既定 / 0 = 出さない"));
 	int32 GXGearCCH4KillMock = 0;
-	FAutoConsoleVariableRef CVarXGearCCH4KillMock(TEXT("xgear.CCH4KillMock"), GXGearCCH4KillMock, TEXT("CC HUD4f（見本の場面）: 1 = 撃破の知らせを 1 つ（SABLE・3 秒ごとに入る → 留まる → 出る）/ 2 = 見本の動画の流れ（0 秒 SABLE → 1.25 秒 VESPER で入れ替え → 出る・4 秒ごと）。1 以上 = リスポーンの見本の場面（xgear.CCHudMock 3）の倒した敵も SABLE（サポート）"));
+	FAutoConsoleVariableRef CVarXGearCCH4KillMock(TEXT("xgear.CCH4KillMock"), GXGearCCH4KillMock, TEXT("CC HUD4f（見本の場面）: 1 = 撃破の知らせを 1 つ（SABLE・3 秒ごとに入る → 留まる → 出る）/ 2 = 見本の動画の流れ（0 秒 SABLE → 1.20 秒 VESPER で入れ替え → 出る・4 秒ごと）。1 以上 = リスポーンの見本の場面（xgear.CCHudMock 3）の倒した敵も SABLE（サポート）"));
 	float GXGearCCH4KillAt = -1.f;
 	FAutoConsoleVariableRef CVarXGearCCH4KillAt(TEXT("xgear.CCH4KillAt"), GXGearCCH4KillAt, TEXT("CC HUD4f（撮る）: 見本の流れ（xgear.CCH4KillMock）の時刻を止める（秒・既定 −1 = 動く）"));
 	float GXGearCCH4KillDark = 0.28f;
@@ -4819,6 +4820,8 @@ namespace
 	FAutoConsoleVariableRef CVarXGearCCH4KillY(TEXT("xgear.CCH4KillY"), GXGearCCH4KillY, TEXT("CC HUD4f: 撃破の知らせの縦の位置 = 照準の中心から下へ（1080p の画素・既定 72）"));
 	float GXGearCCH4DeathY = 213.f;
 	FAutoConsoleVariableRef CVarXGearCCH4DeathY(TEXT("xgear.CCH4DeathY"), GXGearCCH4DeathY, TEXT("CC HUD4f: 倒された時の札の縦の位置（板の真ん中・1080p の画素・既定 213）"));
+	int32 GXGearCCH4KillEdge = 0;
+	FAutoConsoleVariableRef CVarXGearCCH4KillEdge(TEXT("xgear.CCH4KillEdge"), GXGearCCH4KillEdge, TEXT("CC HUD4f: 撃破の知らせ・倒された時の札の字の暗い縁取り（0 = 既定 = 見本どおり縁なし = 暗い板が読ませる / 1 = HUD のふつうの縁取り）"));
 	int32 GXGearCCH4KillJpFace = 5;
 	FAutoConsoleVariableRef CVarXGearCCH4KillJpFace(TEXT("xgear.CCH4KillJpFace"), GXGearCCH4KillJpFace, TEXT("CC HUD4f: 「撃破」「に撃破された」の字の種類（5 = 既定 = 日本語の太字 = BIZ UDPゴシック Bold / 0 = HUD のふつうの字 = IBM Plex Sans JP Medium）"));
 	struct FH4KnLook { float Ag = 1.f, Al = 1.f, At = 1.f, Sx = 1.f, K = 1.f, Wp = 1.f, Dy = 0.f; };   // すりガラス・線・字の濃さ / 横の大きさ / 線の見える割合（真ん中から）/ 字の見える割合（左から）/ 縦のずれ（画素）
@@ -4888,12 +4891,15 @@ namespace
 		{
 			const float Xt = FMath::RoundToFloat(X + Wd * 0.5f - Tw * 0.5f), Yc = Y + Hd * 0.5f;
 			const float Pc = GTextClipX1;
+			const bool Pe = GTextNoEdge;
+			GTextNoEdge = (GXGearCCH4KillEdge == 0);   // 🔴 直し 2: 見本 = 縁なし
 			GTextClipX1 = (L.Wp < 0.999f) ? FMath::Max(0.5f, Xt + Tw * L.Wp) : 0.f;   // 左から拭き出す
 			if (!Name.IsEmpty()) { GFaceForce = 4; H4Text(C, Xt, Yc, Name, FLinearColor(NameCol.R, NameCol.G, NameCol.B, L.At), PxN, 0); }
 			GFaceForce = Fj;
 			H4Text(C, Xt + Wn + Gap, Yc, Suf, FLinearColor(1.f, 1.f, 1.f, L.At), PxS, 0);
 			GFaceForce = -1;
 			GTextClipX1 = Pc;
+			GTextNoEdge = Pe;
 		}
 	}
 	// 撃破の知らせの状態（本物）: 今の 1 つと、入れ替えで出る古い方。時刻 = 動きの時計（実時間 ÷ xgear.CCH4MotionSlow）
@@ -5139,13 +5145,13 @@ void AXGearCCHUD::DrawH4KillNotice(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	FString An, Bn; FLinearColor Ac = Ce, Bc = Ce; FH4KnLook Al, Bl; bool bA = false, bB = false;
 	if (GXGearCCH4KillMock >= 1)
 	{
-		// 見本の場面: 1 = SABLE を 3 秒ごと / 2 = 見本の動画の流れ（0 秒 SABLE → 1.25 秒 VESPER で入れ替え）を 4 秒ごと
+		// 見本の場面: 1 = SABLE を 3 秒ごと / 2 = 見本の動画の流れ（0 秒 SABLE → 1.20 秒 VESPER で入れ替え = 見本の動画のコマ 37・96）を 4 秒ごと
 		const float Cyc = (GXGearCCH4KillMock >= 2) ? 4.f : 3.f;
 		const float Tm = (GXGearCCH4KillAt >= 0.f) ? GXGearCCH4KillAt : FMath::Fmod(Now, Cyc);
-		if (GXGearCCH4KillMock >= 2 && Tm >= 1.25f)
+		if (GXGearCCH4KillMock >= 2 && Tm >= 1.20f)
 		{
-			An = TEXT("VESPER"); Al = H4KnLookAt(Tm - 1.25f); bA = Tm - 1.25f < 2.f;
-			if (Tm - 1.25f < 0.12f) { Bn = TEXT("SABLE"); Bl = H4KnLookOld(H4KnLookAt(1.25f), Tm - 1.25f, K); bB = true; }
+			An = TEXT("VESPER"); Al = H4KnLookAt(Tm - 1.20f); bA = Tm - 1.20f < 2.f;
+			if (Tm - 1.20f < 0.12f) { Bn = TEXT("SABLE"); Bl = H4KnLookOld(H4KnLookAt(1.20f), Tm - 1.20f, K); bB = true; }
 		}
 		else { An = TEXT("SABLE"); Al = H4KnLookAt(Tm); bA = Tm < 2.f; }
 	}
