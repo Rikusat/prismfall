@@ -3,7 +3,8 @@
 """xgear_hud_net_check.py — 段 6 ③・docs/78 §5k-3 の配る値が、形 A（往復 100 ms）の離れたクライアントの手元に届いているか（監査 段 6 D-1・D-2）。
    回し方:
      MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 42 --lag 100 --jitter 10 \
-         --client-exec "xgear.CCSkillProbe 1" --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCHitTest 8" --out C:/xgear_tools/t4/hud_formA
+         --client-exec "xgear.CCSkillProbe 1" --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCHitTest 20" --out C:/xgear_tools/t4/hud_formA
+     🔴 HUD4e（2026-12-16）: xgear.CCHitTest は 20（前の 8 = クライアントの入りが約 8 秒の時、当たりが入りの 0.4 秒後・手元の HUD の最初のフレームより前に来て「見た」扱いになった = 被弾の向き 0 行が 2 本続いた）
      陰性対照: --server-exec に xgear.CCTabAll 1（全部配る版）→ --out C:/xgear_tools/t4/hud_formA_neg = 手元の敵の行に制圧・与ダメ・回復が載る
      py -3 -X utf8 tools/net/xgear_hud_net_check.py C:/xgear_tools/t4/hud_formA --neg C:/xgear_tools/t4/hud_formA_neg"""
 import io
