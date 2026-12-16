@@ -4819,6 +4819,10 @@ namespace
 	float GXGearCCResp4KillerWin = 1.5f;
 	FAutoConsoleVariableRef CVarXGearCCResp4KillerWin(TEXT("xgear.CCResp4KillerWin"), GXGearCCResp4KillerWin, TEXT("CC HUD4f 直し 3: リスポーンの画面で倒した敵（撃破の列の自分が倒された行）を探す窓 = 倒れを見てからの秒（既定 1.5 = 前のまま）。行の時刻と倒れの差 1.5 秒以内の条件は変えない"));
 	int32 GRespKillerLog = 0;   // 🔴 HUD4f 直し 3: この倒れで出した計器の行（1 = 見つけた・2 = 窓が閉じても無い）
+	int32 GXGearCCResp4KillerMatch = 1;
+	FAutoConsoleVariableRef CVarXGearCCResp4KillerMatch(TEXT("xgear.CCResp4KillerMatch"), GXGearCCResp4KillerMatch, TEXT("CC HUD4f 直し 4: 倒した敵の探し方。1 = 既定 = 自分が倒された行のうち前の倒れで使った行より新しい、いちばん新しい行（サーバーの時計どうしで比べる・倒れの間ずっと探す）/ 0 = 前 = 行の時刻と手元の時計の差 1.5 秒以内（形 A のクライアントでは時計が 2.7 秒ずれて外れた）"));
+	float GRespPrevDeathRowT = -1e9f, GRespCurDeathRowT = -1e9f;   // 前の倒れ・今の倒れで使った撃破の列の行の時刻（サーバーの時計）
+	TWeakObjectPtr<const AXGearCCGameState> GRespDeathGs;          // 試合（GameState）が替わったら控えを捨てる
 	float GXGearCCH4KillY = 72.f;
 	FAutoConsoleVariableRef CVarXGearCCH4KillY(TEXT("xgear.CCH4KillY"), GXGearCCH4KillY, TEXT("CC HUD4f: 撃破の知らせの縦の位置 = 照準の中心から下へ（1080p の画素・既定 72）"));
 	float GXGearCCH4DeathY = 213.f;
@@ -5284,25 +5288,32 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (LookDeadT < 0.f)
 		{
 			LookDeadT = NowK; LookKillerDt = 99.f; LookKillerTeam = -1; LookKillerRole = -1; LookKillerName.Reset(); GRespKillerLog = 0;
+			if (GRespDeathGs.Get() != G) { GRespDeathGs = G; GRespPrevDeathRowT = -1e9f; GRespCurDeathRowT = -1e9f; }
+			GRespPrevDeathRowT = FMath::Max(GRespPrevDeathRowT, GRespCurDeathRowT); GRespCurDeathRowT = -1e9f;   // 🔴 直し 4: 前の倒れの行より新しい行だけ
 			int32 Nm0 = 0; float Dm0 = 99.f;
 			for (const FXGearCCKillRow& Kq : G->KillFeed) { if (Kq.Victim == Me->NameTag) { ++Nm0; Dm0 = FMath::Min(Dm0, FMath::Abs(Kq.Time - NowK)); } }
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 倒れを見た（%s）: 手元の時刻 %.2f・復帰の時刻 %.2f・撃破の列 %d 行（自分が倒された行 %d・いちばん近い差 %.2f 秒）"), GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("1 人 / サーバー"), NowK, RaK, G->KillFeed.Num(), Nm0, Dm0);
 		}
-		if (NowK - LookDeadT <= FMath::Max(0.5f, GXGearCCResp4KillerWin))   // 🔴 HUD4f 直し 3: 窓 = 口（既定 1.5 = 前）
+		const bool bKmNew = GXGearCCResp4KillerMatch != 0;
+		if (bKmNew || NowK - LookDeadT <= FMath::Max(0.5f, GXGearCCResp4KillerWin))   // 🔴 HUD4f 直し 3・4: 新しい探し方 = 倒れの間ずっと / 前 = 窓（口・既定 1.5）
 		{
 			for (int32 i = G->KillFeed.Num() - 1; i >= 0; --i)
 			{
 				const FXGearCCKillRow& Kr = G->KillFeed[i];
 				const float Dk = FMath::Abs(Kr.Time - LookDeadT);
-				if (Kr.Victim == Me->NameTag && Dk <= 1.5f && Dk < LookKillerDt) { LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
+				if (bKmNew)
+				{
+					if (Kr.Victim == Me->NameTag && Kr.Time > GRespPrevDeathRowT + 0.0001f && Kr.Time > GRespCurDeathRowT) { GRespCurDeathRowT = Kr.Time; LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
+				}
+				else if (Kr.Victim == Me->NameTag && Dk <= 1.5f && Dk < LookKillerDt) { LookKillerDt = Dk; LookKillerName = Kr.Killer; LookKillerTeam = Kr.Killer.IsEmpty() ? -1 : int32(Kr.KillerTeam); LookKillerRole = -1; }
 			}
-			if (GRespKillerLog == 0 && !LookKillerName.IsEmpty()) { GRespKillerLog = 1; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 倒した敵が分かった: %s（チーム %d・倒れを見てから %.2f 秒・行の時刻と倒れの差 %.2f 秒）"), *LookKillerName, LookKillerTeam, NowK - LookDeadT, LookKillerDt); }
+			if (GRespKillerLog != 1 && !LookKillerName.IsEmpty()) { GRespKillerLog = 1; UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 倒した敵が分かった: %s（チーム %d・倒れを見てから %.2f 秒・行の時刻と倒れの差 %.2f 秒）"), *LookKillerName, LookKillerTeam, NowK - LookDeadT, LookKillerDt); }
 			if (LookKillerRole < 0 && LookKillerTeam >= 0 && LookKillerTeam != int32(Me->Team))
 			{
 				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->NameTag == LookKillerName && int32(It->Team) == LookKillerTeam) { LookKillerRole = int32(It->RoleIdx); break; } }
 			}
 		}
-		else if (GRespKillerLog == 0 && LookKillerName.IsEmpty())
+		if (GRespKillerLog == 0 && LookKillerName.IsEmpty() && NowK - LookDeadT > FMath::Max(0.5f, GXGearCCResp4KillerWin))   // 🔴 直し 4: 窓を過ぎても無い = 記録だけ（新しい探し方は探し続ける）
 		{
 			GRespKillerLog = 2;
 			int32 Nm1 = 0; float Dm1 = 99.f; FString Kn1;
