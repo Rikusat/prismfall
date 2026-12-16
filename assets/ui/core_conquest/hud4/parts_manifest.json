@@ -446,11 +446,11 @@
   "kind": "plate",
   "size": [
    406,
-   91
+   100
   ],
   "size_x2": [
    812,
-   182
+   200
   ],
   "files": [
    "parts/XGEAR_HUD4_ally_row.png",
@@ -472,11 +472,11 @@
   "kind": "plate",
   "size": [
    347,
-   312
+   348
   ],
   "size_x2": [
    694,
-   624
+   696
   ],
   "files": [
    "parts/XGEAR_HUD4_ally_list4.png",

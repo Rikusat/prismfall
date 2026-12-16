@@ -4,7 +4,7 @@ from PIL import Image
 import spec
 from draw import add_glow, WHITE
 ROOT = '/home/claude/v3/out/XGEAR_HUD4_parts_v3/'
-if os.path.exists(ROOT): shutil.rmtree(ROOT)
+# (v3.1) 書き出し先は消さずに上書きする
 def save(im, path):
     os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path)
 def rparts(p, S, team='blue', nobar=False):

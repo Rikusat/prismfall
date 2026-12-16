@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4j"   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
+HUD4_VER = "h4k"   # 🔴 HUD4e: 部品 v3.3（味方の行の棒 2 本・尖った端の枠の内の縁）。前 = h4j   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
@@ -82,6 +82,34 @@ def diamonds(a, white=False, x_max=1.0, y_max=1.0, smin=14, smax=140):
             out.append([round(xs.start + bw * 0.5, 1), round(ys.start + bh * 0.5, 1), round((bw + bh) * 0.25, 1)])
     out.sort(key=lambda d: (d[1], d[0]))
     return out
+
+
+def inner_hex(a, thr=0.16):
+    """🔴 HUD4e: 尖った端の棒の枠（capture_bar・boost_gauge）の線の内の縁 = [左の先 x, 右の先 x, 上 y, 下 y, 上の行で先から入る画素 d]（画素の境の座標）。
+    真ん中の列で上の線の下の端・下の線の上の端、行ごとに真ん中から左右へ最初の線の画素。斜めが 45°（1 行に 1 画素）でなければ止める"""
+    al = a[..., 3]
+    H, W = al.shape
+    cx = W // 2
+    ys = np.flatnonzero(al[:, cx] > thr)
+    runs = np.split(ys, np.flatnonzero(np.diff(ys) > 1) + 1)
+    if len(runs) < 2:
+        raise ValueError("🔴 尖った端の枠: 真ん中の列に上と下の線が無い = %s" % [list(r) for r in runs])
+    top, bot = int(runs[0][-1]) + 1, int(runs[-1][0])
+    Ls, Rs = [], []
+    for y in range(top, bot):
+        r = al[y] > thr
+        l, rr = cx, cx
+        while l > 0 and not r[l]:
+            l -= 1
+        while rr < W - 1 and not r[rr]:
+            rr += 1
+        Ls.append(l + 1)
+        Rs.append(rr)
+    xL, xR = min(Ls), max(Rs)
+    for i in range(1, len(Ls) // 2 - 1):
+        if not (0 <= Ls[i - 1] - Ls[i] <= 1 and 0 <= Rs[i] - Rs[i - 1] <= 1):
+            raise ValueError("🔴 尖った端の枠: 斜めが 45° でない（行 %d: 左 %d → %d・右 %d → %d）" % (top + i, Ls[i - 1], Ls[i], Rs[i - 1], Rs[i]))
+    return [int(xL), int(xR), int(top), int(bot), int(Ls[0] - xL)]
 
 
 def mask_box(a, thr=0.5):
@@ -351,6 +379,9 @@ def hud4(olds, force, M):
                     hb = M.hole_box(a)
                     if hb:
                         meta["hole"] = hb
+                    if core in ("capture_bar", "boost_gauge"):
+                        meta["hex"] = inner_hex(a)   # 🔴 HUD4e: 中身を枠の内の形で切る元（穴の箱は節の丸の内まで含む = 中身の横の幅には使わない）
+                        notes.append("%s: 尖った端の枠の線の内の縁 = 左の先 x %d・右の先 x %d・上 y %d・下 y %d・上の行の入り %d" % ((uid,) + tuple(meta["hex"])))
                 if core == "currency_plate":
                     meta["sock"] = diamonds(a, white=True, x_max=0.25, smin=10, smax=60) or []
             meta["box"] = M._alpha_box(a)
@@ -466,8 +497,8 @@ def gen_lines(parts):
         b = get(n, "bars", [])
         b = (b + [[0, 0, 0, 0, 0]] * k)[:k]
         return ", ".join("{ %d.f, %d.f, %d.f, %d.f, %d.f }" % tuple(x) for x in b)
-    L.append("\tinline constexpr float H4_AL4_Bars[4][5] = { %s };   // 味方の束の棒 x0, y0, x1, y1, 傾き（上の辺が右へ）" % bars("ally_list4", 4))
-    L.append("\tinline constexpr float H4_AR_Bars[1][5] = { %s };" % bars("ally_row", 1))
+    L.append("\tinline constexpr float H4_AL4_Bars[8][5] = { %s };   // 味方の束の棒 x0, y0, x1, y1, 傾き（上の辺が右へ）= 🔴 HUD4e: 行ごとに 2 本 = [2k] シールド・[2k + 1] HP" % bars("ally_list4", 8))
+    L.append("\tinline constexpr float H4_AR_Bars[2][5] = { %s };   // 🔴 HUD4e: [0] シールド・[1] HP" % bars("ally_row", 2))
     L.append("\tinline constexpr float H4_PP_Bars[2][5] = { %s };   // 自分のパネルの棒 = 上 HP・下 SHIELD" % bars("player_panel", 2))
     def socks(n, k):
         s = get(n, "sock", [])
@@ -487,6 +518,9 @@ def gen_lines(parts):
         b, ch = hole(n)
         L.append("\tinline constexpr float H4_%s_Hole[4] = %s;   // 線に囲まれた穴（UV）" % (c, b))
         L.append("\tinline constexpr float H4_%s_HoleCh[4] = %s;" % (c, ch))
+    for n, c in (("capture_bar", "CAP"), ("boost_gauge", "BOOST")):
+        hx = get(n, "hex", None) or [0, 0, 0, 0, 0]
+        L.append("\tinline constexpr float H4_%s_Hex[5] = { %s };   // 🔴 HUD4e: 尖った端の枠の線の内の縁（絵の画素の境）= 左の先 x・右の先 x・上 y・下 y・上の行で先から入る画素" % (c, ", ".join("%d.f" % v for v in hx)))
     for n, c in (("ult_ring", "ULT"), ("respawn_ring", "RR")):
         r = get(n, "ring", [0, 0, 0])
         L.append("\tinline constexpr float H4_%s_Ring[3] = { %.1ff, %.1ff, %.1ff };   // 輪の中心 x, y・半径（絵の画素）" % ((c,) + tuple(r)))

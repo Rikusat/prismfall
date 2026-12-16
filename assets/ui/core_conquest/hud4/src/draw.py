@@ -19,6 +19,29 @@ NODE_R = 5.0                # 節の丸の半径(線の中心)
 NODE_W = 2.4
 
 
+SNAP = True       # v3.3: True で線と板の縁を画素の格子にそろえる
+HAIR = True       # v3.3: True で板の縁に 1 px の細い線
+
+
+def wsnap(w):
+    if not SNAP: return w
+    if w < 1.8: return 1.0
+    if w < 2.8: return 2.0
+    if w < 4.0: return 3.0
+    return float(round(w))
+
+
+def csnap(v, w):
+    """太さ w の線の中心を、縁が画素の境に乗る所へ"""
+    if not SNAP: return v
+    if int(w) % 2 == 0: return float(round(v))
+    return math.floor(v) + 0.5
+
+
+def psnap(pts, w):
+    return [(csnap(x, w), csnap(y, w)) for x, y in pts]
+
+
 def col(c, team):
     if c == 'w': return WHITE
     if c == 'team': return RED if team == 'red' else BLUE
@@ -62,19 +85,35 @@ class Part:
         return self
 
     # --- 板の形 ---
-    def M(self, pts, grow=0.0):
+    def M(self, pts, grow=0.0, lw=None):
+        self.mask_raw = getattr(self, 'mask_raw', []) + [(pts, grow, lw)]
         p = Polygon(pts)
         if grow: p = p.buffer(grow, join_style=2, mitre_limit=4.0)
         self.mask_polys.append(p)
         return self
 
+    def snapped_masks(self):
+        out = []
+        for pts, grow, lw in getattr(self, 'mask_raw', []):
+            w = wsnap(lw if lw else (3.0 if grow >= 1.4 else LW))
+            p = Polygon(psnap(pts, w)).buffer(w / 2, join_style=2, mitre_limit=4.0)
+            out.append(p)
+        # 円の板はそのまま(円の縁は画素に乗らない)
+        out += [q for q in self.mask_polys if getattr(q, '_circle', False)]
+        return out
+
     def MC(self, x, y, r):
-        self.mask_polys.append(Point(x, y).buffer(r, resolution=64))
+        q = Point(x, y).buffer(r, resolution=64)
+        self.mask_polys.append(q)
+        self.mask_circles = getattr(self, 'mask_circles', []) + [q]
         return self
 
     def mask_shape(self, holes_on=True):
         if not self.mask_polys: return None
-        shp = unary_union(self.mask_polys)
+        if SNAP and getattr(self, 'mask_raw', None):
+            shp = unary_union(self.snapped_masks() + getattr(self, 'mask_circles', []))
+        else:
+            shp = unary_union(self.mask_polys)
         if not holes_on: return shp
         holes = [Point(d['x'], d['y']).buffer(max(d['r'] - 0.3, 0.5), resolution=32) for k, d in self.items if k == 'N']
         if holes: shp = shp.difference(unary_union(holes))
@@ -99,9 +138,22 @@ class Part:
 
     def render_parts(self, S=1, team='blue', nobar=False):
         surf, c = self._ctx(S)
+        if HAIR and self.mask_polys:
+            # 板の縁の 1 px の細い線(板の一番外の 1 列)。線の無い縁も「定規の線」で閉じる
+            shp = self.mask_shape(holes_on=False).buffer(-0.5, join_style=2, mitre_limit=5.0)
+            c.set_line_width(1.0); c.set_line_join(cairo.LINE_JOIN_MITER)
+            self._path_shape(c, shp)
+            c.set_source_rgba(1, 1, 1, 0.45); c.stroke()
+            c.set_operator(cairo.OPERATOR_DEST_OUT)
+            for k, d in self.items:
+                if k == 'N':
+                    x, y = (csnap(d['x'], 1), csnap(d['y'], 1)) if SNAP else (d['x'], d['y'])
+                    c.new_sub_path(); c.arc(x, y, d['r'] - wsnap(d['w']) / 2 + 0.2, 0, 2 * math.pi); c.fill()
+            c.set_operator(cairo.OPERATOR_OVER)
         for i, (k, d) in enumerate(self.items):
             if nobar and i in self.nobar: continue
             if k == 'L':
+                d = dict(d, w=wsnap(d['w'])); d['pts'] = psnap(d['pts'], d['w'])
                 r, g, b = col(d['c'], team)
                 if d.get('fade'):
                     (x0, y0), (x1, y1) = d['pts'][0], d['pts'][-1]
@@ -123,11 +175,13 @@ class Part:
                 if d['closed']: c.close_path()
                 c.stroke()
             elif k == 'N':
+                d = dict(d, w=wsnap(d['w']));
+                if SNAP: d['x'], d['y'] = csnap(d['x'], 1), csnap(d['y'], 1)
                 r, g, b = col(d['c'], team)
                 c.set_source_rgba(r / 255, g / 255, b / 255, 1)
                 c.set_line_width(d['w']); c.new_sub_path(); c.arc(d['x'], d['y'], d['r'], 0, 2 * math.pi); c.stroke()
             elif k == 'F':
-                p = d['pts']
+                p = [(round(x), round(y)) for x, y in d['pts']] if SNAP else d['pts']
                 c.move_to(*p[0])
                 for q in p[1:]: c.line_to(*q)
                 c.close_path()
@@ -141,6 +195,7 @@ class Part:
                 else:
                     c.fill()
             elif k == 'C':
+                d = dict(d, w=wsnap(d['w']))
                 r, g, b = col(d['c'], team)
                 c.set_source_rgba(r / 255, g / 255, b / 255, d['a'])
                 c.set_line_width(d['w'])
@@ -200,7 +255,7 @@ class Part:
                 if ups[i] is None:
                     if cur: runs.append(cur); cur = []
                     continue
-                nx, ny = ups[i]; kk = 1.2
+                nx, ny = ups[i]; kk = 1.5 if SNAP else 1.2
                 a = (pts[i][0] - nx * kk, pts[i][1] - ny * kk); b = (pts[(i + 1) % n][0] - nx * kk, pts[(i + 1) % n][1] - ny * kk)
                 cur.append((a, b, -ny))
             if cur: runs.append(cur)
@@ -224,7 +279,7 @@ class Part:
                 gr = cairo.LinearGradient(a[0], a[1], b[0], b[1])
                 gr.add_color_stop_rgba(0, 1, 1, 1, al(t, up))
                 gr.add_color_stop_rgba(1, 1, 1, 1, al(t + ln, up))
-                c.set_source(gr); c.set_line_width(1.3)
+                c.set_source(gr); c.set_line_width(1.0 if SNAP else 1.3)
                 c.move_to(*a); c.line_to(*b); c.stroke()
                 t += ln
         return self._to_img(surf)

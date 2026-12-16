@@ -566,8 +566,8 @@ static int32 GXGearCCResp4 = 1;
 static FAutoConsoleVariableRef CVarXGearCCResp4(TEXT("xgear.CCResp4"), GXGearCCResp4, TEXT("CC HUD4 段 C: 1 = 既定 = リスポーン待ちの画面（倒されました・倒した敵・残り秒の輪・リスポーンします）/ 0 = 段 A の輪だけ"));
 static float GXGearCCResp4BlinkSec = 1.6f;
 static FAutoConsoleVariableRef CVarXGearCCResp4BlinkSec(TEXT("xgear.CCResp4BlinkSec"), GXGearCCResp4BlinkSec, TEXT("CC HUD4 段 C: 下段「リスポーンします」の点滅の周期（秒・既定 1.6 = sine で 1 往復）"));
-static float GXGearCCResp4BlinkMin = 0.35f;
-static FAutoConsoleVariableRef CVarXGearCCResp4BlinkMin(TEXT("xgear.CCResp4BlinkMin"), GXGearCCResp4BlinkMin, TEXT("CC HUD4 段 C: 点滅の最も暗い時の明るさ（既定 0.35 = 100 % ↔ 35 %）"));
+static float GXGearCCResp4BlinkMin = 0.20f;   // 🔴 HUD4e（Ric 2026-12-16・docs/94 §2.23）: 見出し「倒されました」の最も暗い = 0.20（前 0.35）・下段は xgear.CCResp4SubBlinkMin
+static FAutoConsoleVariableRef CVarXGearCCResp4BlinkMin(TEXT("xgear.CCResp4BlinkMin"), GXGearCCResp4BlinkMin, TEXT("CC HUD4 段 C: 点滅の最も暗い時の明るさ（🔴 HUD4e: 見出しの点滅 = 既定 0.20 = 100 % ↔ 20 % / 前 0.35。下段は xgear.CCResp4SubBlinkMin）"));
 static float GXGearCCResp4Plate = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCResp4Plate(TEXT("xgear.CCResp4Plate"), GXGearCCResp4Plate, TEXT("CC HUD4 段 C: 暗い板の濃さの倍率（既定 1 = 絵のまま = 真ん中 0.62 → 四隅 0.79・0〜1）"));
 static float GXGearCCResp4Blur = 11.f;
