@@ -207,8 +207,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
 	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
 	TickGap(DeltaSeconds);       // 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp）
-	if (!Mid)
+	if (!Mid && !bMidTried)
 	{
+		bMidTried = true;   // 🔴 LOAD1: 1 回だけ試す（製品の版の梱包に無かった時 = 348 秒で 52,235 回 読み直していた）
 		// 🔴 段 4: CC の材（21_build_cc_view_emissive.py）。前の M_XG_VertexEmissive は発光のピンが繋がっていなかった = 帯も見せ弾も黒い面だった
 		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive")))
 		{
@@ -216,6 +217,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			Mid->SetScalarParameterValue(TEXT("EmissiveMul"), ViewHdrK);   // 🔴 段 4: 頂点色（1.0 で頭打ち）× この倍率 = 本当の光の強さ
 			Mid->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
 		}
+		else { UE_LOG(LogTemp, Error, TEXT("[CC-VIEW] 🔴 帯と見せ弾の材が無い（M_XG_CCViewEmissive）= 梱包の「必ず Cook する置き場」に /Game/XGear/Materials が要る（tools/ue/pkg_config.py --cook-cc-mats）")); }
 	}
 	// ---- 進める（サーバーの弾と同じ式: 速さ・誘導・射程。味方の機体は通り抜ける）----
 	TArray<AActor*> TeamActors[2];

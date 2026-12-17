@@ -136,6 +136,17 @@ def restore():
     return show()
 
 
+# 🔴 LOAD1（2026-12-17・docs/78 §5z-48）: 製品の版を初めて梱包して計器（XGearCCFrameRec）で読んだ = C++ が文字列で読む材が 3 つ梱包に無かった:
+#    /Game/XGear/Materials/M_XG_CCViewEmissive（帯・見せ弾・結晶の壁の材 = 毎フレーム読み直していた）・/Game/XGear/CC/Materials/MPC_XGearCC（材の値の入れ物）・
+#    /Game/XGear/CC/KitMaterials/M_CCK_MARK（印の材）。置き場ごと「必ず Cook する」一覧に足す
+MARK_M = "; 🔴 tools/ue/pkg_config.py --cook-cc-mats（C++ が文字列で読む CC の材 = M_XG_CCViewEmissive・MPC_XGearCC・M_CCK_MARK を必ず Cook する・LOAD1 2026-12-17）"
+MAT_DIRS = ["/Game/XGear/Materials", "/Game/XGear/CC/Materials", "/Game/XGear/CC/KitMaterials"]
+
+
+def cook_cc_mats():
+    return cook_dirs(MAT_DIRS, MARK_M, "cc_mats")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -146,6 +157,7 @@ def main():
     g.add_argument("--cook-audio", action="store_true")
     g.add_argument("--cook-vfx", action="store_true")
     g.add_argument("--cook-sky", action="store_true")
+    g.add_argument("--cook-cc-mats", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -157,6 +169,8 @@ def main():
         return cook_vfx()
     if a.cook_sky:
         return cook_sky()
+    if a.cook_cc_mats:
+        return cook_cc_mats()
     return restore()
 
 

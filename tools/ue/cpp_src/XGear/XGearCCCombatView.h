@@ -39,6 +39,7 @@ private:
 	TArray<FFlash> Flashes;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
+	bool bMidTried = false;   // 🔴 LOAD1: 帯と見せ弾の材を読めなかった時に毎フレーム読み直さない
 	bool bHadGeom = false;
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
 	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;

@@ -5,6 +5,7 @@
 //     L,<秒>,<パッケージ>            同期の読み込みが始まる（FCoreDelegates::OnSyncLoadPackage = ゲームスレッド）
 //     A,<秒>                         非同期の読み込みを待って流し切る（FCoreDelegates::OnAsyncLoadingFlush）
 //     G,<秒>,pre|post                ゴミ集めの前と後
+//   -XGearJoin=<行き先> [-XGearJoinAt=<秒>] = 計器の時だけ: 起動のマップが立った後、その秒にサーバーへ入る（製品の版の測り用）
 //     M,<秒>,<名前>                  印（XGearCCFrameRec::Mark = 世界が始まった・HUD の最初の描き・自機を動かせる ほか）
 //   読む道具 = tools/net/xgear_frame_rec.py。配る物・口・型は足さない（UCLASS / USTRUCT なし）。
 #include "XGearCCFrameRec.h"
@@ -17,6 +18,8 @@
 #include "HAL/PlatformTime.h"
 #include "UObject/UObjectGlobals.h"
 #include "ShaderPipelineCache.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -28,6 +31,9 @@ namespace
 		uint64 Frame = 0;
 		TArray<FString> Lines;
 		TSet<FName> Marked;
+		FString JoinAddr;      // 🔴 直し 1 ②: 計器の時だけ働く「入る口」
+		double JoinAt = 0.;
+		bool bJoined = false;
 	};
 	FXGearCCFrameRecSt GRec;
 
@@ -49,17 +55,33 @@ namespace
 		GRec.LastBegin = N;
 		GRec.Lines.Add(FString::Printf(TEXT("F,%llu,%.4f,%.2f,%d"), GRec.Frame, N - GRec.T0, Dt, FShaderPipelineCache::NumPrecompilesRemaining()));
 		++GRec.Frame;
+		if (!GRec.JoinAddr.IsEmpty() && !GRec.bJoined && GEngine && N - GRec.T0 >= GRec.JoinAt)
+		{
+			// 🔴 直し 1 ②（計器）: 製品の版は起動の引数の行き先を無視する = 起動のマップが立った後に、ここからサーバーへ入る
+			for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+			{
+				if (Ctx.WorldType == EWorldType::Game && Ctx.World())
+				{
+					GRec.bJoined = true;
+					GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,join_travel"), N - GRec.T0));
+					GEngine->SetClientTravel(Ctx.World(), *GRec.JoinAddr, TRAVEL_Absolute);
+					break;
+				}
+			}
+		}
 		RecFlush(false);
 	}
 
-	FDelayedAutoRegisterHelper GXGearCCFrameRecInit(EDelayedRegisterRunPhase::EndOfEngineInit, []()
+	FDelayedAutoRegisterHelper GXGearCCFrameRecInit(EDelayedRegisterRunPhase::ObjectSystemReady, []()
 	{
 		FString P;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("-XGearFrameRec="), P) || P.IsEmpty()) { return; }
 		GRec.bOn = true;
 		GRec.Path = P;
-		GRec.T0 = FPlatformTime::Seconds();
-		GRec.LastFlush = GRec.T0;
+		GRec.T0 = GStartTime;   // 🔴 直し 1 ②: プロセスの始まりからの秒（起動から自機を動かせるまでを同じ物差しで）
+		GRec.LastFlush = FPlatformTime::Seconds();
+		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoin="), GRec.JoinAddr);
+		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoinAt="), GRec.JoinAt);
 		GRec.Lines.Reserve(1 << 16);
 		GRec.Lines.Add(FString::Printf(TEXT("H,xgear_frame_rec,1,%s"),
 #if UE_BUILD_SHIPPING
