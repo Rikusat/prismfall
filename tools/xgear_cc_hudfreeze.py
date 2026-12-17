@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_cc_hudfreeze.py — 🔴 HUD4g（Ric 2026-12-17 12:14・docs/78 §5z-46・docs/94 §2.25）: CORE CONQUEST の **HUD の画素の基準**。
+
+世界の見えの基準（tools/xgear_cc_freeze.py = HUD を描かない・xgear.CCHud 0）と対。Ric が確認部屋で合格した HUD の場面を、
+時間を止めた同じ瞬間の枚（撮る口 17 = xgear.CCShotPair 17 + xgear.CCShotList）で基準にし、HUD を触る版で意図しない変化を止める。
+
+場面（SCENES）= 見本の場面の口で出す HUD の画面。2 つの組（昼 / 夜 = 空の時刻は 1 本のランの中で替えない）= UE を 1 本ずつ（1 ジョブ）。
+  🔴 リスポーンの画面（xgear.CCHudMock 3）は HUD4g の直しの後の確認部屋で Ric が合格してから足す（PENDING）。
+
+比べ方（場面ごと・1920 × 1080）:
+  変わった画素 = どれかの色の差 > 24 / 塊 = 8 近傍でつながった 16 画素以上 → 塊の面積の和と、いちばん大きい塊。
+  🔴 世界の揺れの覆い（マスク）: 時間を止めても、ランごとに止めた瞬間の世界の時刻が少し違う = 自機の材の光（時刻で動く）・コアの光の輪・
+     全体の地図の小さな印がランごとに違う（HUD4g の 1・2 本目 = 自機の所 約 2.2 万画素・夜は 3 本目だけ違う所もあった）。→ 同じ撮り方の 1〜3 本目のどの 2 本の間で
+     変わった画素も 6 画素ふくらませた所を場面ごとの覆いにして、比べから除く（覆いの面積と箱は登録の行に出す = HUD の部品の上にかかる覆いはその場面の HUD を見ていない所）。
+  床 = 4 本目のランと 1 本目の差（覆いの外）。許容 = 和 ≤ max(64, 床の和 × 2 + 32)・最大の塊 ≤ max(32, 床の最大 × 2 + 16)。
+  陰性対照 = --tamper（1 場面の枚に 40 × 20 の白い箱を描いた事にして ❌ が出る事）。
+  🔴 自チームの色を替える場面（hud_red・kill_red）は組の最後（撮る口 17 の戻しの後も床のチームの光が赤のまま = 後の場面を汚した）。
+
+使い方:
+  # 撮る（1 本 = 1 ジョブ。UE を回すのは h4_gj.sh + h4_shot.sh = 下の --exec の命令を渡す）
+  py -3 tools/xgear_cc_hudfreeze.py --exec day      # 足す命令（昼の組）を出す
+  py -3 tools/xgear_cc_hudfreeze.py --exec night    # 夜の組
+  # 登録（🔴 登録は Ric のもの = 合格の後に 1 回）。同じ撮り方を組ごとに 4 本（1 本目 = 基準・2・3 本目 = 覆い・4 本目 = 床）
+  py -3 tools/xgear_cc_hudfreeze.py --register --day <1> --mask-day <2> <3> --floor-day <4> [--night …]
+  # 検査
+  py -3 tools/xgear_cc_hudfreeze.py --check --day <dir> --night <dir> [--tamper]
+"""
+import argparse
+import datetime
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+REPO = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+BASE_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearCCHudBaseline"
+META = os.path.join(BASE_DIR, "cc_hud_freeze.json")
+META_REPO = os.path.join(REPO, "data", "cc_hud_freeze.json")   # 基準の数と場面の一覧（画は Saved の下 = git に入れない）
+DIFF_TH, COMP_MIN, MASK_GROW = 24, 16, 6
+STATIC = "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
+# 組 → (足す命令, [(場面, 口)])。口 = 撮る口 17 の 1 項目（cvar=値 を + でつなぐ・空 = 組の既定のまま）
+GROUPS = {
+    "day": ("%s, xgear.CCSkyT 90, xgear.CCHudMock 1" % STATIC, [
+        ("hud_blue", ""),                                   # 試合中の HUD（見本の数・自チーム青）
+        ("lowhp", "xgear.CCHudMockAllyHp=0.2"),             # 味方の低い HP = 琥珀（HUD4f）
+        ("rows3", "xgear.CCHudMockAllyN=3"),                # 味方 3 人 = 1 行ずつ（刻み 78）と撃破の札の位置（HUD4e）
+        ("store", "xgear.CCHudMock=2"),                     # R のストア（全画面）
+        ("map", "xgear.CCH4MapMock=1"),                     # M の全体の地図
+        ("meet", "xgear.CCHudMock=5"),                      # 試合の前の会議（ロビー → 出撃の前）
+        ("hud_blue_b", ""),                                 # 同じ場面の 2 枚目（1 本のランの中の揺れ = 計器の証人）
+        ("hud_red", "xgear.CCTeamColor=2"),                 # 自チーム赤（部品の赤の版）= 🔴 最後（戻しの後も床のチームの光が赤のまま = 後の場面を汚す）
+    ]),
+    "night": ("%s, xgear.CCSkyT 330, xgear.CCHudMock 1, xgear.CCH4KillMock 1, xgear.CCH4KillAt 1" % STATIC, [
+        ("kill", ""),                                       # 撃破の知らせ（留まる間・HUD4f）
+        ("hud_night", "xgear.CCH4KillNotice=0"),            # 夜の HUD（知らせなし）
+        ("kill_b", ""),                                     # 2 枚目
+        ("kill_red", "xgear.CCTeamColor=2"),                # 自チーム赤（敵の名前 = 青）= 🔴 最後
+    ]),
+}
+PENDING = [("respawn", "xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1",
+            "リスポーンの画面 = HUD4g の秒読みの輪の組の直しの後の確認部屋で Ric が合格してから登録する")]
+
+
+def exec_line(group):
+    pre, items = GROUPS[group]
+    lst = "/".join("%s@%s" % (n, kv.replace(",", "+")) if kv else "%s@" % n for n, kv in items)
+    return "%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, lst)
+
+
+def shot(d, name):
+    p = os.path.join(d, "%s_s_1_start.png" % name)
+    return p if os.path.exists(p) else None
+
+
+def load(p):
+    return np.asarray(Image.open(p).convert("RGB")).astype(np.int16)
+
+
+def changed(a, b):
+    return np.abs(a - b).max(axis=2) > DIFF_TH
+
+
+def compare(a, b, mask=None):
+    """変わった画素の塊（≥ 16 画素）の面積の和・最大・数。a, b = (H, W, 3)・mask = 除く所（True）"""
+    if a.shape != b.shape:
+        return {"sum": -1, "max": -1, "n": -1, "px": -1, "note": "大きさが違う %s / %s" % (a.shape, b.shape)}
+    ch = changed(a, b)
+    if mask is not None:
+        ch &= ~mask
+    lab, n = ndimage.label(ch, structure=np.ones((3, 3), bool))
+    if n == 0:
+        return {"sum": 0, "max": 0, "n": 0, "px": 0}
+    sz = ndimage.sum(ch, lab, range(1, n + 1))
+    big = sz[sz >= COMP_MIN]
+    return {"sum": int(big.sum()), "max": int(big.max()) if big.size else 0, "n": int(big.size), "px": int(ch.sum())}
+
+
+def tamper(a):
+    im = Image.fromarray(a.astype(np.uint8))
+    ImageDraw.Draw(im).rectangle([900, 500, 939, 519], fill=(255, 255, 255))
+    return np.asarray(im).astype(np.int16)
+
+
+def git_head():
+    try:
+        return subprocess.check_output(["git", "-C", REPO, "log", "-1", "--format=%h %s"], encoding="utf-8").strip()[:120]
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exec", choices=sorted(GROUPS), help="撮る口 17 の足す命令を出す（h4_shot.sh の 3 番目の引数）")
+    ap.add_argument("--register", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--day")
+    ap.add_argument("--night")
+    ap.add_argument("--mask-day", nargs="+")
+    ap.add_argument("--mask-night", nargs="+")
+    ap.add_argument("--floor-day")
+    ap.add_argument("--floor-night")
+    ap.add_argument("--tamper", action="store_true", help="陰性対照（1 場面に箱を描いた事にする）")
+    ap.add_argument("--note", default="", help="登録の時: 撮ったビルドと合格の出どころ（meta の build に書く）")
+    a = ap.parse_args()
+    if a.exec:
+        print(exec_line(a.exec))
+        return 0
+    dirs = {"day": a.day, "night": a.night}
+    if a.register:
+        floors = {"day": a.floor_day, "night": a.floor_night}
+        masks = {"day": a.mask_day, "night": a.mask_night}
+        groups = [g for g in GROUPS if dirs.get(g)]
+        if not groups or any(not floors.get(g) or not masks.get(g) for g in groups):
+            print("🔴 --register は組ごとに 4 本（--day <1> --mask-day <2> <3> --floor-day <4>）が要る（覆いと床を測らずに登録しない）")
+            return 2
+        os.makedirs(BASE_DIR, exist_ok=True)
+        meta = {"registered": datetime.datetime.now().isoformat(timespec="seconds"), "git": git_head(), "build": a.note, "diff_th": DIFF_TH, "comp_min": COMP_MIN,
+                "groups": {g: exec_line(g) for g in GROUPS}, "scenes": {}, "pending": [{"scene": s, "exec": e, "why": w} for s, e, w in PENDING]}
+        bad = 0
+        meta["groups"] = {g: exec_line(g) for g in groups}
+        for g in groups:
+            for n, _kv in GROUPS[g][1]:
+                p, q = shot(dirs[g], n), shot(floors[g], n)
+                ms = [shot(d, n) for d in masks[g]]
+                if not p or not q or not all(ms):
+                    print("🔴 %s/%s の枚が無い（%s / %s / %s）" % (g, n, p, ms, q))
+                    bad += 1
+                    continue
+                A = load(p)
+                ims = [A] + [load(m) for m in ms]
+                M = np.zeros(A.shape[:2], bool)
+                for i in range(len(ims)):
+                    for j in range(i + 1, len(ims)):
+                        M |= changed(ims[i], ims[j])
+                M = ndimage.binary_dilation(M, iterations=MASK_GROW)
+                f = compare(A, load(q), M)
+                dst = os.path.join(BASE_DIR, "%s_%s.png" % (g, n))
+                shutil.copyfile(p, dst)
+                Image.fromarray((M * 255).astype(np.uint8)).save(os.path.join(BASE_DIR, "mask_%s_%s.png" % (g, n)))
+                ys, xs = np.nonzero(M)
+                box = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if xs.size else []
+                meta["scenes"]["%s/%s" % (g, n)] = {"file": os.path.basename(dst), "mask": "mask_%s_%s.png" % (g, n), "mask_pct": round(100.0 * M.mean(), 3), "mask_box": box, "floor": f}
+                print("登録 %s/%s ｜ 覆い（%d 本のどの 2 本の差も + %d 画素）= %.2f %%（箱 %s）｜ 床（1・4 本目・覆いの外）= 塊の和 %d・最大 %d・数 %d（変わった画素 %d）"
+                      % (g, n, len(ims), MASK_GROW, 100.0 * M.mean(), box, f["sum"], f["max"], f["n"], f["px"]))
+        if bad:
+            print("🔴 登録しなかった（枚が足りない %d）" % bad)
+            return 1
+        for p in (META, META_REPO):
+            io.open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
+        print("[CC-HUDFREEZE] ✅ 登録 %d 場面 → %s（数と一覧 = %s）・保留 %s" % (len(meta["scenes"]), BASE_DIR, os.path.relpath(META_REPO, REPO), ", ".join(s for s, _e, _w in PENDING)))
+        return 0
+    if a.check:
+        if not os.path.exists(META):
+            print("🔴 基準が無い（--register の前）")
+            return 2
+        meta = json.load(io.open(META, encoding="utf-8"))
+        ok, rows = True, []
+        for key, s in meta["scenes"].items():
+            g, n = key.split("/")
+            if not dirs.get(g):
+                rows.append("  —  %s = 組 %s の dir を渡していない（未測定）" % (key, g))
+                continue
+            p = shot(dirs[g], n)
+            if not p:
+                rows.append("  ❌ %s = 枚が無い" % key)
+                ok = False
+                continue
+            cur = load(p)
+            if a.tamper and key == "day/hud_blue":
+                cur = tamper(cur)
+            M = np.asarray(Image.open(os.path.join(BASE_DIR, s["mask"])).convert("L")) > 127 if s.get("mask") else None
+            r = compare(load(os.path.join(BASE_DIR, s["file"])), cur, M)
+            fl = s["floor"]
+            lim_sum, lim_max = max(64, fl["sum"] * 2 + 32), max(32, fl["max"] * 2 + 16)
+            good = r["sum"] >= 0 and r["sum"] <= lim_sum and r["max"] <= lim_max
+            ok &= good
+            rows.append("  %s %s = 塊の和 %d（許容 %d）・最大 %d（許容 %d）・数 %d ｜ 床 %d / %d" % ("✅" if good else "❌", key, r["sum"], lim_sum, r["max"], lim_max, r["n"], fl["sum"], fl["max"]))
+        print("[CC-HUDFREEZE] 基準 = %s（%s）%s" % (meta["registered"], meta.get("build") or meta["git"], "・🔴 陰性対照（day/hud_blue に箱）" if a.tamper else ""))
+        print("\n".join(rows))
+        print("[CC-HUDFREEZE] %s %d 場面" % ("✅ 基準どおり" if ok else "❌ 基準から外れた", len(meta["scenes"])))
+        return 0 if ok else 1
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

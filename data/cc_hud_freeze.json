@@ -1,0 +1,219 @@
+{
+ "registered": "2026-12-17T12:44:55",
+ "git": "b7d72b58 docs: Ric の置いた HUD4f の確認部屋の判定と HUD の部品の基準（docs/94 §2.25）",
+ "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）",
+ "diff_th": 24,
+ "comp_min": 16,
+ "groups": {
+  "day": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCShotList hud_blue@/lowhp@xgear.CCHudMockAllyHp=0.2/rows3@xgear.CCHudMockAllyN=3/store@xgear.CCHudMock=2/map@xgear.CCH4MapMock=1/meet@xgear.CCHudMock=5/hud_blue_b@/hud_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
+  "night": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 1, xgear.CCH4KillMock 1, xgear.CCH4KillAt 1, xgear.CCShotList kill@/hud_night@xgear.CCH4KillNotice=0/kill_b@/kill_red@xgear.CCTeamColor=2, xgear.CCShotPair 17"
+ },
+ "scenes": {
+  "day/hud_blue": {
+   "file": "day_hud_blue.png",
+   "mask": "mask_day_hud_blue.png",
+   "mask_pct": 5.131,
+   "mask_box": [
+    110,
+    241,
+    1671,
+    1040
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 1
+   }
+  },
+  "day/lowhp": {
+   "file": "day_lowhp.png",
+   "mask": "mask_day_lowhp.png",
+   "mask_pct": 5.158,
+   "mask_box": [
+    102,
+    241,
+    1671,
+    1040
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 6
+   }
+  },
+  "day/rows3": {
+   "file": "day_rows3.png",
+   "mask": "mask_day_rows3.png",
+   "mask_pct": 5.171,
+   "mask_box": [
+    292,
+    241,
+    1636,
+    1040
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 5
+   }
+  },
+  "day/store": {
+   "file": "day_store.png",
+   "mask": "mask_day_store.png",
+   "mask_pct": 3.919,
+   "mask_box": [
+    561,
+    637,
+    1259,
+    1038
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 0
+   }
+  },
+  "day/map": {
+   "file": "day_map.png",
+   "mask": "mask_day_map.png",
+   "mask_pct": 0.068,
+   "mask_box": [
+    865,
+    165,
+    1008,
+    209
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 0
+   }
+  },
+  "day/meet": {
+   "file": "day_meet.png",
+   "mask": "mask_day_meet.png",
+   "mask_pct": 0.0,
+   "mask_box": [],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 0
+   }
+  },
+  "day/hud_blue_b": {
+   "file": "day_hud_blue_b.png",
+   "mask": "mask_day_hud_blue_b.png",
+   "mask_pct": 5.16,
+   "mask_box": [
+    68,
+    241,
+    1605,
+    1040
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 16
+   }
+  },
+  "day/hud_red": {
+   "file": "day_hud_red.png",
+   "mask": "mask_day_hud_red.png",
+   "mask_pct": 7.696,
+   "mask_box": [
+    0,
+    241,
+    1920,
+    1040
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 86
+   }
+  },
+  "night/kill": {
+   "file": "night_kill.png",
+   "mask": "mask_night_kill.png",
+   "mask_pct": 6.56,
+   "mask_box": [
+    69,
+    0,
+    1920,
+    1052
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 31
+   }
+  },
+  "night/hud_night": {
+   "file": "night_hud_night.png",
+   "mask": "mask_night_hud_night.png",
+   "mask_pct": 6.587,
+   "mask_box": [
+    188,
+    0,
+    1920,
+    1052
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 23
+   }
+  },
+  "night/kill_b": {
+   "file": "night_kill_b.png",
+   "mask": "mask_night_kill_b.png",
+   "mask_pct": 6.628,
+   "mask_box": [
+    140,
+    0,
+    1792,
+    1052
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 31
+   }
+  },
+  "night/kill_red": {
+   "file": "night_kill_red.png",
+   "mask": "mask_night_kill_red.png",
+   "mask_pct": 11.723,
+   "mask_box": [
+    0,
+    0,
+    1920,
+    1052
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 30
+   }
+  }
+ },
+ "pending": [
+  {
+   "scene": "respawn",
+   "exec": "xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1",
+   "why": "リスポーンの画面 = HUD4g の秒読みの輪の組の直しの後の確認部屋で Ric が合格してから登録する"
+  }
+ ]
+}
