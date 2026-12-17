@@ -85,15 +85,29 @@ GROUPS = {
         ("r000_red", "xgear.CCResp4MockAt=10,xgear.CCTeamColor=2"),
     ]),
 }
+# 🔴 HUD4h（依頼の 1 = ディレクターの指摘）: 陰性対照 = 場面ごとに、その場面に映る HUD の部品を 1 つ横へ 2 px ずらす（xgear.CCHudAuditShiftPx・四角の中にまるごと入る部品だけ）。
+#    揺れを除く範囲（覆い）に近い部品（スキルの枠・照準）をわざと選ぶ = 覆いが HUD の変化を隠していない事を示す。場面 → (部品の名前, 四角 x0, y0, x1, y1)
+NEG = {
+    "day/hud_blue": ("下のスキルの枠と札", 560, 880, 1360, 1080), "day/lowhp": ("左上の味方の列", 0, 0, 400, 330), "day/rows3": ("上の得点と制圧の棒", 480, 0, 1440, 200),
+    "day/store": ("ストアの説明の欄", 1500, 180, 1920, 460), "day/map": ("全体の地図", 400, 130, 1520, 1020), "day/meet": ("作戦会議の右の列", 1650, 150, 1920, 1000),
+    "day/hud_blue_b": ("コアの印の下の距離の字（照準のすぐ上）", 840, 420, 1080, 590), "day/hud_red": ("右下の地図", 1540, 720, 1920, 1080),
+    "night/kill": ("撃破の知らせ", 700, 570, 1220, 660), "night/hud_night": ("コアの印の下の距離の字（照準のすぐ上）", 840, 420, 1080, 590), "night/kill_b": ("下のスキルの枠と札", 560, 880, 1360, 1080), "night/kill_red": ("撃破の知らせ", 700, 570, 1220, 660),
+    "resp/r600": ("倒された時の札", 700, 185, 1220, 240), "resp/r500": ("下段「リスポーンします」", 760, 830, 1160, 900), "resp/r074": ("秒読みの数", 880, 640, 1040, 760), "resp/r000": ("ロール名", 730, 440, 900, 485),
+    "resp/r600_red": ("案内「ストアで出撃の準備ができます」", 770, 895, 1150, 950), "resp/r500_red": ("倒された時の札", 700, 185, 1220, 240), "resp/r074_red": ("下段「リスポーンします」", 760, 830, 1160, 900), "resp/r000_red": ("秒読みの数", 880, 640, 1040, 760),
+}
+NEG_PX = 2
 WARM = {"resp": 2}   # 組 → 場面ごとの待ちの項目の数（名前 w<k>_<場面>・登録しない）
 PENDING = []
 
 
-def exec_line(group):
+def exec_line(group, neg=False):
     pre, items = GROUPS[group]
     it = []
     for n, kv in items:
         k2 = kv.replace(",", "+")
+        if neg:
+            _nm, x0, y0, x1, y1 = NEG["%s/%s" % (group, n)]
+            k2 = (k2 + "+" if k2 else "") + "xgear.CCHudAuditShiftX0=%d+xgear.CCHudAuditShiftY0=%d+xgear.CCHudAuditShiftX1=%d+xgear.CCHudAuditShiftY1=%d+xgear.CCHudAuditShiftPx=%d" % (x0, y0, x1, y1, NEG_PX)
         it += ["w%d_%s@%s" % (w + 1, n, k2) for w in range(WARM.get(group, 0))]
         it.append("%s@%s" % (n, k2))
     lst = "/".join(it)
@@ -144,6 +158,8 @@ def git_head():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exec", choices=sorted(GROUPS), help="撮る口 17 の足す命令を出す（h4_shot.sh の 3 番目の引数）")
+    ap.add_argument("--exec-neg", choices=sorted(GROUPS), help="陰性対照（場面ごとに部品を 1 つ 2 px ずらす）の足す命令を出す")
+    ap.add_argument("--expect-bad", action="store_true", help="--check と一緒に: 測った場面が全部 ❌ なら rc 0（陰性対照）。ずらした証人（[CC-HUD-AUDIT]）も dir の ue.log で数える")
     ap.add_argument("--register", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--day")
@@ -160,6 +176,9 @@ def main():
     a = ap.parse_args()
     if a.exec:
         print(exec_line(a.exec))
+        return 0
+    if a.exec_neg:
+        print(exec_line(a.exec_neg, True))
         return 0
     dirs = {"day": a.day, "night": a.night, "resp": a.resp}
     if a.register:
@@ -234,7 +253,7 @@ def main():
             print("🔴 基準が無い（--register の前）")
             return 2
         meta = json.load(io.open(META, encoding="utf-8"))
-        ok, rows, n_meas, n_skip = True, [], 0, 0
+        ok, rows, n_meas, n_skip, n_bad = True, [], 0, 0, 0
         for key, s in meta["scenes"].items():
             g, n = key.split("/")
             if not dirs.get(g):
@@ -256,12 +275,29 @@ def main():
             lim_sum, lim_max = max(64, fl["sum"] * 2 + 32), max(32, fl["max"] * 2 + 16)
             good = r["sum"] >= 0 and r["sum"] <= lim_sum and r["max"] <= lim_max
             ok &= good
+            n_bad += 0 if good else 1
             rows.append("  %s %s = 塊の和 %d（許容 %d）・最大 %d（許容 %d）・数 %d ｜ 床 %d / %d" % ("✅" if good else "❌", key, r["sum"], lim_sum, r["max"], lim_max, r["n"], fl["sum"], fl["max"]))
         gi = meta.get("group_info", {})
         print("[CC-HUDFREEZE] 基準 = %s%s" % (" ｜ ".join("%s: %s（%s）" % (g, gi[g]["registered"], gi[g]["build"][:60]) for g in gi) if gi else "%s（%s）" % (meta["registered"], meta.get("build") or meta["git"]), "・🔴 陰性対照（day/hud_blue に箱）" if a.tamper else ""))
         print("\n".join(rows))
         # 🔴 HUD4h: 測った数と未測定の数を分けて出す（渡していない組を ✅ に数えない）
         print("[CC-HUDFREEZE] %s ｜ 測った %d 場面・未測定 %d 場面（登録 %d）" % ("✅ 基準どおり" if (ok and n_meas > 0) else ("❌ 基準から外れた" if not ok else "🔴 何も測っていない"), n_meas, n_skip, len(meta["scenes"])))
+        if a.expect_bad:
+            # 陰性対照: 測った場面が全部 ❌・ずらした証人の行が組ごとに場面の数だけ在る
+            wit, miss = {}, []
+            for g in dirs:
+                lg = os.path.join(dirs[g], "ue.log") if dirs.get(g) else ""
+                if lg and os.path.exists(lg):
+                    ls = [l for l in io.open(lg, encoding="utf-8", errors="replace") if "[CC-HUD-AUDIT] ずらした" in l]
+                    wit[g] = len(ls)
+                    for key, (nm, x0, y0, x1, y1) in NEG.items():
+                        if key.startswith(g + "/") and key in meta["scenes"] and not any("（四角 %d, %d 〜 %d, %d" % (x0, y0, x1, y1) in l for l in ls):
+                            miss.append("%s（%s）" % (key, nm))
+            if miss:
+                print("[CC-HUDFREEZE] 🔴 空振り = ずらした証人の行が無い場面（四角に部品がまるごと入っていない）: %s" % "・".join(miss))
+                n_bad = -1
+            print("[CC-HUDFREEZE] 陰性対照（部品を 1 つ %d px ずらす）: ❌ %d / 測った %d 場面 ｜ ずらした証人の行（組ごと）%s → %s" % (NEG_PX, n_bad, n_meas, wit, "✅ 全部の場面で ❌（覆いは HUD の変化を隠していない）" if (n_bad == n_meas and n_meas > 0) else "🔴 ❌ にならない場面がある"))
+            return 0 if (n_bad == n_meas and n_meas > 0) else 1
         return 0 if (ok and n_meas > 0) else 1
     ap.print_help()
     return 2
