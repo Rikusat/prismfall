@@ -3424,7 +3424,7 @@ namespace
 		}
 	}
 	// 輪の弧（上から時計回りに Frac の分）。細い線 = 折れ線 1 本（継ぎ目が出ない）/ 太い線（3 画素より太い）= 短い線を少し重ねて並べる（Slate の太い折れ線は短い区間で消える = 1 回目の枚）
-	void H3Arc(float Cx, float Cy, float R, float Frac, const FLinearColor& Col, float Th)
+	void H3Arc(float Cx, float Cy, float R, float Frac, const FLinearColor& Col, float Th, float CloseOvPx = 0.f)
 	{
 		Frac = FMath::Clamp(Frac, 0.f, 1.f);
 		if (!GL || Frac <= 0.002f) { return; }
@@ -3443,7 +3443,9 @@ namespace
 		FXGearCCHudPoly Po; Po.Col = Col; Po.Th = Th;
 		const int32 N = FMath::Max(3, FMath::CeilToInt(120.f * Frac));
 		Po.Pts.Reserve(N + 1);
-		for (int32 k = 0; k <= N; ++k) { const float A = -UE_HALF_PI + UE_TWO_PI * Frac * float(k) / float(N); Po.Pts.Add(FVector2f(Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R)); }
+		// 🔴 HUD4g 直し 3: 全円の細い線 = 始まりと終わり（12 時）の端のぼかしが両方から掛かって 1 画素の暗い切れ目になる → CloseOvPx 画素だけ先まで描いて閉じる（既定 0 = 前と同じ点の並び）
+		const float Sw = UE_TWO_PI * Frac + ((Frac >= 0.999f && CloseOvPx > 0.f && R > 1.f) ? CloseOvPx / R : 0.f);
+		for (int32 k = 0; k <= N; ++k) { const float A = -UE_HALF_PI + Sw * float(k) / float(N); Po.Pts.Add(FVector2f(Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R)); }
 		GL->Polys.Add(MoveTemp(Po));
 	}
 	// ひし形の印（v5）: 中心・絵の幅 Wd。無い = 前の役の印
@@ -4770,6 +4772,8 @@ static FAutoConsoleVariableRef CVarXGearCCH4BandGlass(TEXT("xgear.CCH4BandGlass"
 // 🔴 HUD4g（Ric 2026-12-17・docs/94 §2.25）: リスポーンの画面の秒読みの輪の組を下へ（1080p の画素）。既定 48 = 外の輪とロールの印の組の間 10 画素以上（測り = REPORT_hud4g.md）・0 = 前の並び
 static float GXGearCCResp4RingDY = 48.f;
 static FAutoConsoleVariableRef CVarXGearCCResp4RingDY(TEXT("xgear.CCResp4RingDY"), GXGearCCResp4RingDY, TEXT("CC HUD4g: リスポーンの画面の秒読みの輪の組（輪・外の輪・数・輪の高さの左右の線・下段 2 行・出撃の帯）を下へ（1080p の画素・既定 48・0 = 前の並び）。見出し・倒された時の札・ロールの印の組は動かさない"));
+static float GXGearCCResp4OuterOv = 1.f;   // 🔴 HUD4g 直し 3
+static FAutoConsoleVariableRef CVarXGearCCResp4OuterOv(TEXT("xgear.CCResp4OuterOv"), GXGearCCResp4OuterOv, TEXT("CC HUD4g 直し 3: リスポーンの外の輪（細い全円）の 12 時の切れ目を閉じる重ね（1080p の画素・既定 1・0 = 前の切れ目）。下げ 0（xgear.CCResp4RingDY 0）の時は使わない"));
 static float GXGearCCResp4AfterK = 0.5f;   // 🔴 HUD4e（Ric 2026-12-16・docs/94 §2.23）: 既定 0.5（前 = 1 = 見本）
 static FAutoConsoleVariableRef CVarXGearCCResp4AfterK(TEXT("xgear.CCResp4AfterK"), GXGearCCResp4AfterK, TEXT("CC HUD4b 段 G 直し 3: リスポーンの秒読み v4 の 0 の後（保つ・溶ける・出撃の帯・暗い板が消える）の長さの倍率（🔴 HUD4e: 既定 0.5 = Ric 2026-12-16 / 1 = 前 = 見本 = 暗い板は 1.34 秒で消える）"));
 static FAutoConsoleVariableRef CVarXGearCCH4BandDark(TEXT("xgear.CCH4BandDark"), GXGearCCH4BandDark, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の板に足す暗さ（既定 0.50 = 見本の暗い紺 / 0 = 前 = ほかの板と同じ）"));
@@ -5437,7 +5441,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		// 🔴 段 G2: 外の細い輪（121 → 144・0.25 秒）・輪の上を光が 1 周（0〜0.35 秒）・目盛り 5 本（下の弧・右から 1 秒ごとに暗く）
 		const float Cx = PX(960.f), Cy = PY(640.f) + DyK, Ko = H4EaseO(Td / 0.25f);   // 🔴 HUD4g: 輪の組
-		H3Arc(Cx, Cy, (121.f + 23.f * Ko) * K * RingS, 1.f, FLinearColor(0.92f, 0.95f, 1.f, 0.95f * Ko * Kr0), FMath::Max(1.f, 1.8f * K));   // 🔴 直し 8: 見本 = 明るい
+		H3Arc(Cx, Cy, (121.f + 23.f * Ko) * K * RingS, 1.f, FLinearColor(0.92f, 0.95f, 1.f, 0.95f * Ko * Kr0), FMath::Max(1.f, 1.8f * K), (FMath::Abs(DyK) < 0.01f) ? 0.f : FMath::Max(0.f, GXGearCCResp4OuterOv) * K);   // 🔴 HUD4g 直し 3: 12 時の切れ目を閉じる   // 🔴 直し 8: 見本 = 明るい
 		if (GXGearCCResp4Sweep != 0 && Td < 0.35f)
 		{
 			// 🔴 HUD4c 2（ディレクターの訂正・見本 v4 の 1.81〜2.10 秒を画素で測った = 真上から時計回り・半径 110〜113・幅 4.5〜5 px・尾 約 30°・白）:
