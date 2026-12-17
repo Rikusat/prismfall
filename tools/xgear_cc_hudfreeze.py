@@ -72,14 +72,31 @@ GROUPS = {
         ("kill_b", ""),                                     # 2 枚目
         ("kill_red", "xgear.CCTeamColor=2"),                # 自チーム赤（敵の名前 = 青）= 🔴 最後
     ]),
+    # 🔴 HUD4h（Ric が HUD4g の直しを確認部屋で合格・docs/78 §5z-47 の後）: リスポーンの画面 = 残り 6.0 / 5.0 / 0.74 / 0.00・倒された時の札あり（SABLE）・青と赤のチーム。
+    #    xgear.CCResp4MockAt = 10 − 残り。瞬間ごとに待ちの項目 2 つ（数が替わる時の 0.16 秒の膨らみを捨てる = WARM）。赤は組の最後
+    "resp": ("%s, xgear.CCSkyT 330, xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1" % STATIC, [
+        ("r600", "xgear.CCResp4MockAt=4"),
+        ("r500", "xgear.CCResp4MockAt=5"),
+        ("r074", "xgear.CCResp4MockAt=9.26"),
+        ("r000", "xgear.CCResp4MockAt=10"),
+        ("r600_red", "xgear.CCResp4MockAt=4,xgear.CCTeamColor=2"),
+        ("r500_red", "xgear.CCResp4MockAt=5,xgear.CCTeamColor=2"),
+        ("r074_red", "xgear.CCResp4MockAt=9.26,xgear.CCTeamColor=2"),
+        ("r000_red", "xgear.CCResp4MockAt=10,xgear.CCTeamColor=2"),
+    ]),
 }
-PENDING = [("respawn", "xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1",
-            "リスポーンの画面 = HUD4g の秒読みの輪の組の直しの後の確認部屋で Ric が合格してから登録する")]
+WARM = {"resp": 2}   # 組 → 場面ごとの待ちの項目の数（名前 w<k>_<場面>・登録しない）
+PENDING = []
 
 
 def exec_line(group):
     pre, items = GROUPS[group]
-    lst = "/".join("%s@%s" % (n, kv.replace(",", "+")) if kv else "%s@" % n for n, kv in items)
+    it = []
+    for n, kv in items:
+        k2 = kv.replace(",", "+")
+        it += ["w%d_%s@%s" % (w + 1, n, k2) for w in range(WARM.get(group, 0))]
+        it.append("%s@%s" % (n, k2))
+    lst = "/".join(it)
     return "%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, lst)
 
 
@@ -131,29 +148,41 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--day")
     ap.add_argument("--night")
+    ap.add_argument("--resp")
     ap.add_argument("--mask-day", nargs="+")
     ap.add_argument("--mask-night", nargs="+")
+    ap.add_argument("--mask-resp", nargs="+")
     ap.add_argument("--floor-day")
     ap.add_argument("--floor-night")
+    ap.add_argument("--floor-resp")
     ap.add_argument("--tamper", action="store_true", help="陰性対照（1 場面に箱を描いた事にする）")
     ap.add_argument("--note", default="", help="登録の時: 撮ったビルドと合格の出どころ（meta の build に書く）")
     a = ap.parse_args()
     if a.exec:
         print(exec_line(a.exec))
         return 0
-    dirs = {"day": a.day, "night": a.night}
+    dirs = {"day": a.day, "night": a.night, "resp": a.resp}
     if a.register:
-        floors = {"day": a.floor_day, "night": a.floor_night}
-        masks = {"day": a.mask_day, "night": a.mask_night}
+        floors = {"day": a.floor_day, "night": a.floor_night, "resp": a.floor_resp}
+        masks = {"day": a.mask_day, "night": a.mask_night, "resp": a.mask_resp}
         groups = [g for g in GROUPS if dirs.get(g)]
         if not groups or any(not floors.get(g) or not masks.get(g) for g in groups):
             print("🔴 --register は組ごとに 4 本（--day <1> --mask-day <2> <3> --floor-day <4>）が要る（覆いと床を測らずに登録しない）")
             return 2
         os.makedirs(BASE_DIR, exist_ok=True)
-        meta = {"registered": datetime.datetime.now().isoformat(timespec="seconds"), "git": git_head(), "build": a.note, "diff_th": DIFF_TH, "comp_min": COMP_MIN,
-                "groups": {g: exec_line(g) for g in GROUPS}, "scenes": {}, "pending": [{"scene": s, "exec": e, "why": w} for s, e, w in PENDING]}
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        # 🔴 HUD4h: 渡した組だけを登録し直す（ほかの組の場面は前のまま残す = リスポーンの組を後から足す）。組ごとに登録の時刻とビルドを書く
+        meta = json.load(io.open(META, encoding="utf-8")) if os.path.exists(META) else {"scenes": {}, "groups": {}}
+        meta.setdefault("group_info", {})
+        for g0 in list(meta.get("groups", {})):
+            meta["group_info"].setdefault(g0, {"registered": meta.get("registered", "?"), "build": meta.get("build", ""), "git": meta.get("git", "")})
+        meta.update({"registered": now, "git": git_head(), "diff_th": DIFF_TH, "comp_min": COMP_MIN, "pending": [{"scene": s, "exec": e, "why": w} for s, e, w in PENDING]})
         bad = 0
-        meta["groups"] = {g: exec_line(g) for g in groups}
+        for g in groups:
+            meta["groups"][g] = exec_line(g)
+            meta["group_info"][g] = {"registered": now, "build": a.note, "git": git_head()}
+            for k0 in [k for k in meta["scenes"] if k.startswith(g + "/")]:
+                del meta["scenes"][k0]
         meta["mask_rule"] = "世界の見える場面 = 組の和（%s 以外）・全画面の UI = 自分の覆い・どれも + %d 画素" % ("・".join(sorted(OWN_MASK)), MASK_GROW)
         for g in groups:
             # 1 巡目 = 場面ごとの揺れ（覆いの元）。🔴 世界の見える場面は組の和を使う（揺れの元 = 自機と床の光は場面に依らず同じ。
@@ -198,19 +227,21 @@ def main():
             return 1
         for p in (META, META_REPO):
             io.open(p, "w", encoding="utf-8", newline="\n").write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
-        print("[CC-HUDFREEZE] ✅ 登録 %d 場面 → %s（数と一覧 = %s）・保留 %s" % (len(meta["scenes"]), BASE_DIR, os.path.relpath(META_REPO, REPO), ", ".join(s for s, _e, _w in PENDING)))
+        print("[CC-HUDFREEZE] ✅ 登録 組 %s → 今 全部で %d 場面 → %s（数と一覧 = %s）・保留 %s" % ("・".join(groups), len(meta["scenes"]), BASE_DIR, os.path.relpath(META_REPO, REPO), ", ".join(s for s, _e, _w in PENDING) or "無し"))
         return 0
     if a.check:
         if not os.path.exists(META):
             print("🔴 基準が無い（--register の前）")
             return 2
         meta = json.load(io.open(META, encoding="utf-8"))
-        ok, rows = True, []
+        ok, rows, n_meas, n_skip = True, [], 0, 0
         for key, s in meta["scenes"].items():
             g, n = key.split("/")
             if not dirs.get(g):
                 rows.append("  —  %s = 組 %s の dir を渡していない（未測定）" % (key, g))
+                n_skip += 1
                 continue
+            n_meas += 1
             p = shot(dirs[g], n)
             if not p:
                 rows.append("  ❌ %s = 枚が無い" % key)
@@ -226,10 +257,12 @@ def main():
             good = r["sum"] >= 0 and r["sum"] <= lim_sum and r["max"] <= lim_max
             ok &= good
             rows.append("  %s %s = 塊の和 %d（許容 %d）・最大 %d（許容 %d）・数 %d ｜ 床 %d / %d" % ("✅" if good else "❌", key, r["sum"], lim_sum, r["max"], lim_max, r["n"], fl["sum"], fl["max"]))
-        print("[CC-HUDFREEZE] 基準 = %s（%s）%s" % (meta["registered"], meta.get("build") or meta["git"], "・🔴 陰性対照（day/hud_blue に箱）" if a.tamper else ""))
+        gi = meta.get("group_info", {})
+        print("[CC-HUDFREEZE] 基準 = %s%s" % (" ｜ ".join("%s: %s（%s）" % (g, gi[g]["registered"], gi[g]["build"][:60]) for g in gi) if gi else "%s（%s）" % (meta["registered"], meta.get("build") or meta["git"]), "・🔴 陰性対照（day/hud_blue に箱）" if a.tamper else ""))
         print("\n".join(rows))
-        print("[CC-HUDFREEZE] %s %d 場面" % ("✅ 基準どおり" if ok else "❌ 基準から外れた", len(meta["scenes"])))
-        return 0 if ok else 1
+        # 🔴 HUD4h: 測った数と未測定の数を分けて出す（渡していない組を ✅ に数えない）
+        print("[CC-HUDFREEZE] %s ｜ 測った %d 場面・未測定 %d 場面（登録 %d）" % ("✅ 基準どおり" if (ok and n_meas > 0) else ("❌ 基準から外れた" if not ok else "🔴 何も測っていない"), n_meas, n_skip, len(meta["scenes"])))
+        return 0 if (ok and n_meas > 0) else 1
     ap.print_help()
     return 2
 
