@@ -59,9 +59,21 @@ def main():
         return (ks[0], M[ks[0]]) if ks else (None, None)
     gs, hud, mov = mk("gs_beginplay"), mk("hud_first"), mk("can_move")
     print("[FRAME-REC] %s ｜ 版 = %s ｜ フレーム %d・同期の読み込み %d・非同期の流し切り %d・ゴミ集め %d ｜ 記録 %.1f 秒" % (path, kind, len(frames), len(L), len(A), len(G) // 2, F[-1][1]))
-    print("① 印（起動 = エンジンの始まりの終わりからの秒）: 世界が始まった %s ｜ HUD の最初の描き %s ｜ 自機を動かせる %s" % tuple(("%.2f 秒（%s）" % (v, k)) if k else "🔴 無い" for k, v in (gs, hud, mov)))
+    # 🔴 画が出た = HUD の最初の描きを含むフレームの終わり（そのフレームの絵が画面に出る時）。印の時刻そのものだと、最初の描きのフレームの中の読み込みを「画の後」に数える
+    # 入る前の世界（起動のマップ = 1 人）が在る時 = クライアントの世界の印を使う
+    if "hud_first_client" in M:
+        hud = ("hud_first_client", M["hud_first_client"])
+        if "can_move_client" in M:
+            mov = ("can_move_client", M["can_move_client"])
     rev = hud[1]
+    if rev is not None:
+        own = [f for f in frames if f[0] <= rev < f[0] + f[1] / 1000.0]
+        if own:
+            rev = own[0][0] + own[0][1] / 1000.0
     lo = [f for f in frames if f[1] > 100.0]
+    print("① 印（プロセスの始まりからの秒）: 世界が始まった %s ｜ HUD の最初の描き %s ｜ 自機を動かせる %s" % tuple(("%.2f 秒（%s）" % (v, k)) if k else "🔴 無い" for k, v in (gs, hud, mov)))
+    if rev is not None:
+        print("   画が出た時（HUD の最初の描きのフレームの終わり）= %.2f 秒" % rev)
     print("② 100 ms を越えたフレーム %d 個: %s" % (len(lo), " / ".join("%.0f ms（%.2f 秒%s）" % (d, t, "" if rev is None else ("・画の前" if t < rev - 0.001 else "・画の後 +%.2f" % (t - rev))) for t, d, _n in sorted(lo, key=lambda x: -x[1])[:10])))
     after = [f for f in frames if rev is not None and rev - 0.001 <= f[0] <= rev + 30.0]
     if after:

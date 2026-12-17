@@ -5,6 +5,8 @@
 //   読む物は前と同じ関数（XGearCCVfx::Preload・PreloadP3・XGearCCFx2::Preload = 読んだ物は覚える = 見えの役が後で呼んでもすぐ返る）+ 見えの役が自分で読む小さな物（同じ道）。
 //   役は生まない（生む順を変えない）。切る口 = xgear.CCPreloadEarly 0（前 = 最初の Tick で読む）・起動の引数 -XGearPreloadEarly=0（製品の版の測り用）。
 #include "CoreMinimal.h"
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/WorldSettings.h"
@@ -54,9 +56,24 @@ namespace
 			TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive") };
 		for (const TCHAR* P : Extra) { Ld(P); }
 		for (int32 r = 0; r < XGearCC::RoleCount(); ++r) { for (int32 k = 0; k < 7; ++k) { const FString N = FString::Printf(TEXT("SM_CC_Part_%s_%d"), XGearCC::Roles[r].Key, k); Ld(FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *N, *N)); } }
+		// 🔴 直し 2: スキルと場の見えのメッシュと材（SM_X2_*・M_X2_*）= 役が最初の Tick で読む残り（31 個・開発の版で 348 ms）。資産の台帳から頭の字で拾う
+		int32 Nx2 = 0;
+		if (IAssetRegistry* AR = IAssetRegistry::Get())
+		{
+#if WITH_EDITOR
+			AR->ScanPathsSynchronous({ FString(TEXT("/Game/XGear/VFX2")) });   // 開発の版は台帳の読みが裏で進む = この置き場だけ先に読ませる（焼いた版は台帳が最初から在る）
+#endif
+			TArray<FAssetData> As;
+			AR->GetAssetsByPath(FName(TEXT("/Game/XGear/VFX2")), As, false);
+			for (const FAssetData& A : As)
+			{
+				const FString N = A.AssetName.ToString();
+				if (N.StartsWith(TEXT("SM_X2_")) || N.StartsWith(TEXT("M_X2_"))) { const int32 B = Nx; Ld(A.GetObjectPathString()); Nx2 += Nx - B; }
+			}
+		}
 		XGearCCFrameRec::Mark(TEXT("preload_early_end"), false);
-		UE_LOG(LogTemp, Warning, TEXT("[CC-PRELOAD] 効果の先読みを画が出る前に済ませた（%s）: 前の効果 %d 個・素材つきの版 %d 個・役の小さな物 %d 個・%.0f ms（xgear.CCPreloadEarly 1・0 = 前 = 最初の Tick）"),
-		       W->GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("1 人 / 親"), N1, N3, Nx, (FPlatformTime::Seconds() - T0) * 1000.0);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-PRELOAD] 効果の先読みを画が出る前に済ませた（%s）: 前の効果 %d 個・素材つきの版 %d 個・役の小さな物 %d 個（うちスキルと場の見え %d 個）・%.0f ms（xgear.CCPreloadEarly 1・0 = 前 = 最初の Tick）"),
+		       W->GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("1 人 / 親"), N1, N3, Nx, Nx2, (FPlatformTime::Seconds() - T0) * 1000.0);
 	}
 
 	// 🔴 ObjectSystemReady = 起動のマップを読む前（EndOfEngineInit だと起動のマップの分を取りこぼす）。モジュールが後から読まれた時はその場で走る
