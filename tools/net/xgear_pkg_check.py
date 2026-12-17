@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+r"""xgear_pkg_check.py — 🔴 PKG1（Ric 2026-12-17 決定・2026-12-18 依頼）: **梱包の中身のゲート (a)** = 梱包に要る物の一覧と、梱包の中身を照合する。UE を起こさない（UnrealPak の一覧だけ・数秒）。
+
+  py -3 -X utf8 tools/net/xgear_pkg_check.py --stage <stage の Windows の置き場> [--rec <開発の版の計器の CSV> ...] [--gate]
+
+梱包の中身 = stage の Paks の中の一覧（UnrealPak <pak> -List と -ListContainer=<utoc>）。🔴 Saved/Cooked ではない（LOAD1 の xgear_cook_check.py は焼いた物の置き場を見ていた
+  = 梱包に入ったかは見ていなかった。生のファイルは焼いた物の置き場に元から出ない）。
+
+要る物の一覧（どれも梱包の設定の ini からは作らない = 設定と独立）:
+  A 生のファイル     = C++ が FPaths::ProjectContentDir() / … で読む物（.txt・.ttf。資産ではない = Cook されない・既定では梱包に入らない）。
+                      名前 = その 1 個 / 置き場 = 元の置き場の中の全部（写し）。エンジンの物（EngineContentDir）も同じ。
+  B 資産（コードの字）= CC の C++（XGearCC*・XGearShell・XGearPlatform）の "/Game/…" の字。
+                      名前そのまま = その資産 / 置き場 = 元の置き場の中の全部 / 書式つき（%s・%d）= 型に合う元の資産と置き場の全部。
+                      型が広すぎる物（/Game/XGear/AI/%s）= 機体の表 cc_gears.gen.txt の鍵で開く。型に合う元の資産が 0 = 🔴（黙って通さない）。
+  C 資産（走らせた証人）= 開発の版のクライアントの計器（-XGearFrameRec=）の読み込みの行（L）。元に在る名前だけ。
+  D マップ           = DefaultEngine.ini の GameDefaultMap（起動のマップ）。
+  E この PC だけの道  = CC の C++ の "C:/…" の字（ほかの PC で読めない）= 1 つでも ❌。CC でない C++ の分は数と場所だけ出す。
+🔴 元にも無い名前（「在れば使う」の試し）は欠けではない = 数だけ出す。
+--gate = A〜E の欠けが 0 で rc 0。空振りの守り: 梱包の一覧が 1000 行より少ない / コードの字が 30 個より少ない / 生のファイルの読み口が 0 = 🔴 rc 1。
+陰性対照 = BP185 で失敗した stage（C:\xgear_tools\load1\stage\Windows）= ❌ が出る事（REPORT_pkg1.md §2）。
+"""
+import argparse
+import collections
+import glob
+import io
+import os
+import re
+import subprocess
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CPP = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear")
+PROJ = "C:/UE/XGear5"
+SRC = PROJ + "/Content"
+ENG = "C:/Program Files/Epic Games/UE_5.7/Engine"
+UNREALPAK = ENG + "/Binaries/Win64/UnrealPak.exe"
+CC_FILE = re.compile(r"^(XGearCC.*|XGearShell|XGearPlatform)\.(cpp|h)$")
+BROAD = {"/Game", "/Game/XGear", "/Game/XGear/AI", "/Game/XGear/Maps"}   # 置き場ごとの写しにしない（広すぎる）= 下の決まりで開く
+# 配らない物（Ric 2026-11-24 指示 7 = CORE CONQUEST・ハローベイスンだけを配る）。CC と PRISMFALL が同じ C++（XGearShell.cpp）に居る字 = 名前で除き、除いた数を出す（黙って除かない）
+NOT_SHIPPED = [
+    ("/Game/XGear/AI/SEN_CORE_KEEPER/", "PRISMFALL のタイトルの横切り（XGearShell.cpp・CC の入口 xgear.CCFront 1 は PRISMFALL のタイトルを通らない）"),
+    ("/Game/XGear/Maps/XGear_F2", "PRISMFALL の正典マップ（XGearShell.cpp・配る版の Cook のマップはハローベイスンだけ）"),
+]
+
+
+def run_list(args, out):
+    with io.open(out, "w", encoding="utf-8", errors="replace") as fh:
+        subprocess.run([UNREALPAK] + args, stdout=fh, stderr=subprocess.STDOUT, check=False)
+
+
+def list_stage(stage, work):
+    paks = stage + "/XGear5/Content/Paks"
+    pak_files, io_pkgs, n_lines = set(), set(), 0
+    os.makedirs(work, exist_ok=True)
+    for p in sorted(glob.glob(paks + "/*.pak")):
+        st = os.stat(p)
+        out = os.path.join(work, "pak_%s_%d_%d.txt" % (os.path.basename(p), st.st_size, int(st.st_mtime)))
+        if not os.path.exists(out):
+            run_list([p.replace("/", "\\"), "-List"], out)
+        for ln in io.open(out, encoding="utf-8", errors="replace"):
+            m = re.search(r'Display: "([^"]+)" offset:', ln)
+            if m:
+                pak_files.add(m.group(1).lower())
+                n_lines += 1
+    for p in sorted(glob.glob(paks + "/*.utoc")):
+        st = os.stat(p)
+        out = os.path.join(work, "utoc_%s_%d_%d.csv" % (os.path.basename(p), st.st_size, int(st.st_mtime)))
+        if not os.path.exists(out):
+            run_list(["-ListContainer=" + p.replace("/", "\\"), "-csv=" + out.replace("/", "\\")], out + ".log")
+        if not os.path.exists(out):
+            continue
+        for ln in io.open(out, encoding="utf-8", errors="replace"):
+            c = [x.strip() for x in ln.split(",")]
+            if len(c) > 4 and c[4].startswith("../../../"):
+                f = c[4][len("../../../"):]
+                n_lines += 1
+                m = re.match(r"XGear5/Content/(.+)\.(uasset|umap)$", f)
+                if m:
+                    io_pkgs.add(("/Game/" + m.group(1)).lower())
+                pak_files.add(f.lower())
+    return pak_files, io_pkgs, n_lines
+
+
+def src_index():
+    """元の Content の資産（/Game/… の名前）と置き場。"""
+    pk, dirs = {}, set()
+    for root, _d, files in os.walk(SRC):
+        rel = root.replace("\\", "/")[len(SRC):]
+        dirs.add(("/Game" + rel).lower())
+        for f in files:
+            if f.endswith(".uasset") or f.endswith(".umap"):
+                name = "/Game" + rel + "/" + f.rsplit(".", 1)[0]
+                pk[name.lower()] = name
+    return pk, dirs
+
+
+def under(pk, d):
+    d = d.lower().rstrip("/") + "/"
+    return [v for k, v in pk.items() if k.startswith(d)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stage", required=True)
+    ap.add_argument("--rec", nargs="*", default=[])
+    ap.add_argument("--work", default="C:/xgear_tools/pkg1/pkg_check")
+    ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--show", type=int, default=6, help="欠けの例を出す数")
+    a = ap.parse_args()
+    stage = a.stage.replace("\\", "/").rstrip("/")
+    pak_files, io_pkgs, n_list = list_stage(stage, a.work)
+    pk, dirs = src_index()
+    print("[PKG-CHECK] 梱包 = %s ｜ 一覧 %d 行（資産 %d・そのほか %d）｜ 元の Content の資産 %d" % (stage, n_list, len(io_pkgs), len(pak_files) - len(io_pkgs), len(pk)))
+    bad = 0
+    red = []
+
+    # ---- A 生のファイル ----
+    raw_need = collections.OrderedDict()   # 梱包の中の道（小文字）→ (元のファイル, 読む所)
+    n_raw_sites = 0
+    for p in sorted(glob.glob(CPP + "/*.cpp") + glob.glob(CPP + "/*.h")):
+        bn = os.path.basename(p)
+        for i, ln in enumerate(io.open(p, encoding="utf-8", errors="replace"), 1):
+            if ln.lstrip().startswith("//"):
+                continue
+            for kind, root_src, root_pak in (("ProjectContentDir", SRC, "xgear5/content"), ("EngineContentDir", ENG + "/Content", "engine/content")):
+                for m in re.finditer(kind + r"\(\)((?:\s*/\s*TEXT\(\"[^\"]*\"\))+)", ln):
+                    rel = "/".join(re.findall(r'TEXT\("([^"]*)"\)', m.group(1)))
+                    n_raw_sites += 1
+                    full = root_src + "/" + rel
+                    where = "%s:%d" % (bn, i)
+                    if os.path.isdir(full):
+                        for r2, _d2, f2 in os.walk(full):
+                            for f in f2:
+                                if f.endswith(".uasset") or f.endswith(".umap"):
+                                    continue
+                                rr = (r2.replace("\\", "/") + "/" + f)[len(root_src) + 1:]
+                                raw_need.setdefault((root_pak + "/" + rr).lower(), (rr, where))
+                    elif os.path.isfile(full):
+                        raw_need.setdefault((root_pak + "/" + rel).lower(), (rel, where))
+                    # 元にも無い = 「在れば使う」の試し（欠けではない）
+    miss = [(v[0], v[1]) for k, v in raw_need.items() if k not in pak_files]
+    g = collections.Counter(os.path.dirname(m[0]) for m in miss)
+    print("  %s A 生のファイル（C++ が Content の下から直に読む物）: 読み口 %d か所・要る %d 個・梱包に無い = %d 個" % ("✅" if not miss else "❌", n_raw_sites, len(raw_need), len(miss)))
+    for d, n in g.most_common():
+        ex = [os.path.basename(m[0]) for m in miss if os.path.dirname(m[0]) == d][:a.show]
+        wh = sorted(set(m[1] for m in miss if os.path.dirname(m[0]) == d))[:3]
+        print("       Content/%s %d 個 ｜ 例 %s ｜ 読む所 %s" % (d, n, " / ".join(ex), " ".join(wh)))
+    bad += len(miss)
+    if n_raw_sites == 0:
+        red.append("生のファイルの読み口が 0（C++ の置き場が違う？）")
+
+    # ---- B コードの字 ----
+    lits = collections.OrderedDict()
+    n_other = 0
+    for p in sorted(glob.glob(CPP + "/*.cpp") + glob.glob(CPP + "/*.h")):
+        bn = os.path.basename(p)
+        cc = bool(CC_FILE.match(bn))
+        for i, ln in enumerate(io.open(p, encoding="utf-8", errors="replace"), 1):
+            if ln.lstrip().startswith("//"):
+                continue
+            for s in re.findall(r'TEXT\("(/Game/[^"]*)"\)', ln):
+                if cc:
+                    lits.setdefault(s, "%s:%d" % (bn, i))
+                else:
+                    n_other += 1
+    gear_keys = []
+    gf = SRC + "/XGear/Data/cc_gears.gen.txt"
+    if os.path.exists(gf):
+        for ln in io.open(gf, encoding="utf-8", errors="replace"):
+            ln = ln.strip()
+            if ln and not ln.startswith("#") and "|" in ln:
+                gear_keys.append(ln.split("|")[0].strip())
+    need = collections.OrderedDict()   # /Game 名（小文字）→ (名前, 理由)
+    zero, tried = [], 0
+
+    def add(name, why):
+        need.setdefault(name.lower(), (name, why))
+
+    for s, where in lits.items():
+        base = s.split(".")[0] if "%" not in s else s
+        if "%" not in s:
+            b = base.rstrip("/")
+            if b.lower() in pk:
+                add(pk[b.lower()], "字 " + where)
+            elif b.lower() in dirs:
+                if b in BROAD:
+                    continue
+                for v in under(pk, b):
+                    add(v, "置き場の字 %s（%s）" % (b, where))
+            else:
+                tried += 1   # 元にも無い
+            continue
+        # 書式つき: 型 → 正規表現（資産の名前と置き場の両方に当てる）
+        pat = base
+        if "." in pat.rsplit("/", 1)[-1]:
+            pat = pat.rsplit(".", 1)[0] if pat.rsplit("/", 1)[-1].count(".") else pat
+        d0 = pat[:pat.index("%")].rsplit("/", 1)[0]
+        if pat == "/Game/XGear/AI/%s":
+            hit = 0
+            for k in gear_keys:
+                for v in under(pk, "/Game/XGear/AI/" + k):
+                    add(v, "機体の表の鍵 %s（%s）" % (k, where))
+                    hit += 1
+            if hit == 0:
+                zero.append((s, where, "機体の表 cc_gears.gen.txt の鍵 %d 個に合う元の資産が無い" % len(gear_keys)))
+            continue
+        rx = re.escape(pat).replace("%s", r"[^/.]+").replace("%d", r"\d+").replace(r"%02d", r"\d+")
+        rx = re.sub(r"%\\?[0-9.]*[a-z]", r"[^/.]+", rx)
+        cre = re.compile("^" + rx + "$", re.I)
+        hit = 0
+        for k, v in pk.items():
+            if k.startswith(d0.lower() + "/") and cre.match(v):
+                add(v, "型 %s（%s）" % (s, where))
+                hit += 1
+        for dd in dirs:
+            if dd.startswith(d0.lower() + "/") and cre.match(dd):
+                for v in under(pk, dd):
+                    add(v, "型の置き場 %s（%s）" % (s, where))
+                    hit += 1
+        if hit == 0:
+            zero.append((s, where, "型に合う元の資産が 0"))
+    for k in gear_keys:   # 機体の表の鍵（字が無くても要る）
+        for v in under(pk, "/Game/XGear/AI/" + k):
+            add(v, "機体の表の鍵 %s" % k)
+    skipped = collections.Counter()
+    for k in list(need.keys()):
+        for pre, why in NOT_SHIPPED:
+            if k.startswith(pre.lower()):
+                skipped[pre + " = " + why] += 1
+                del need[k]
+                break
+    missb = [v for k, v in need.items() if k not in io_pkgs]
+    print("  %s B 資産（CC の C++ の字 %d 個 + 機体の表の鍵 %d 個 → 要る資産 %d 個）: 梱包に無い = %d 個 ｜ 元にも無い字（試すだけ）%d 個 ｜ CC でない C++ の字 %d 個（配らない = 見ない）"
+          % ("✅" if not missb and not zero else "❌", len(lits), len(gear_keys), len(need), len(missb), tried, n_other))
+    gb = collections.Counter("/".join(v[0].split("/")[:5]) for v in missb)
+    for d, n in gb.most_common(12):
+        ex = [v[0].rsplit("/", 1)[-1] for v in missb if "/".join(v[0].split("/")[:5]) == d][:a.show]
+        why = [v[1] for v in missb if "/".join(v[0].split("/")[:5]) == d][0]
+        print("       %s %d 個 ｜ 例 %s ｜ 元 = %s" % (d, n, " / ".join(ex), why))
+    for s, where, why in zero:
+        print("       🔴 %s（%s）= %s" % (s, where, why))
+    for k2, n2 in skipped.items():
+        print("       除いた（配らない物）%d 個: %s" % (n2, k2))
+    bad += len(missb) + len(zero)
+    if len(lits) < 30:
+        red.append("コードの字が少ない（%d）" % len(lits))
+
+    # ---- C 走らせた証人 ----
+    seen = set()
+    for path in a.rec:
+        for ln in io.open(path, encoding="utf-8", errors="replace"):
+            c = ln.rstrip("\n").split(",")
+            if c[0] == "L" and len(c) >= 3 and c[2].startswith("/Game/"):
+                seen.add(c[2])
+    if a.rec:
+        missc = sorted(s for s in seen if s.lower() in pk and s.lower() not in io_pkgs)
+        nosrc = sum(1 for s in seen if s.lower() not in pk)
+        print("  %s C 資産（走らせた証人 = 開発の版の計器の CSV %d 本・読んだ /Game の名前 %d 個）: 梱包に無い = %d 個 ｜ 元にも無い %d 個" % ("✅" if not missc and len(seen) >= 100 else "❌", len(a.rec), len(seen), len(missc), nosrc))
+        gc = collections.Counter("/".join(s.split("/")[:5]) for s in missc)
+        for d, n in gc.most_common(12):
+            print("       %s %d 個 ｜ 例 %s" % (d, n, " / ".join([s.rsplit("/", 1)[-1] for s in missc if "/".join(s.split("/")[:5]) == d][:a.show])))
+        bad += len(missc)
+        if len(seen) < 100:
+            red.append("証人の読んだ名前が少ない（%d）= 場面が無い" % len(seen))
+    else:
+        print("  — C 資産（走らせた証人）: CSV を渡していない = 見ていない（--rec）")
+
+    # ---- D マップ ----
+    gm = None
+    for ln in io.open(PROJ + "/Config/DefaultEngine.ini", encoding="utf-8-sig", errors="replace"):
+        m = re.match(r"GameDefaultMap=([^.\s]+)", ln)
+        if m:
+            gm = m.group(1)
+    okd = bool(gm) and gm.lower() in io_pkgs
+    print("  %s D 起動のマップ %s: 梱包に%s" % ("✅" if okd else "❌", gm, "在る" if okd else "無い"))
+    bad += 0 if okd else 1
+
+    # ---- E この PC だけの道 ----
+    abs_cc, abs_other = [], []
+    for p in sorted(glob.glob(CPP + "/*.cpp") + glob.glob(CPP + "/*.h")):
+        bn = os.path.basename(p)
+        for i, ln in enumerate(io.open(p, encoding="utf-8", errors="replace"), 1):
+            if ln.lstrip().startswith("//"):
+                continue
+            for s in re.findall(r'TEXT\("([A-Za-z]:[/\\][^"]*)"\)', ln):
+                (abs_cc if CC_FILE.match(bn) else abs_other).append("%s:%d %s" % (bn, i, s))
+    print("  %s E この PC だけの道（C++ の \"C:/…\" の字）: CC の C++ = %d 個 ｜ CC でない C++ = %d 個%s" % ("✅" if not abs_cc else "❌", len(abs_cc), len(abs_other), ("（%s）" % " ・ ".join(abs_other[:3])) if abs_other else ""))
+    for s in abs_cc[:a.show]:
+        print("       " + s)
+    bad += len(abs_cc)
+
+    if n_list < 1000:
+        red.append("梱包の一覧が少ない（%d 行）= 一覧が取れていない" % n_list)
+    for r in red:
+        print("[PKG-CHECK] 🔴 %s" % r)
+    print("[PKG-CHECK] %s 欠けの合計 = %d 個%s" % ("✅" if bad == 0 and not red else "❌", bad, "" if a.rec else " ｜ 🔴 証人の CSV なし = C は未測定"))
+    if not a.gate:
+        return 0
+    return 0 if (bad == 0 and not red) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

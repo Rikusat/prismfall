@@ -1,0 +1,19 @@
+{
+ "startup": {
+  "file": "startup_dev.png",
+  "rect": [
+   100,
+   130,
+   500,
+   600
+  ],
+  "size": [
+   1600,
+   900
+  ],
+  "floor_pct": 0.0,
+  "registered": "2026-12-18T01:39:46",
+  "git": "27bcf5ea docs/78 §5z-50・§5z-51（Ric が置いた物 = LOAD1 の結果と BP185 の不合格・PKG1 の頭で控える）"
+ },
+ "sets": {}
+}
