@@ -633,8 +633,45 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 	return L;
 }
 
-int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& Li, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
+// ════ 🔴 HUD4h 計器 2（製品では無い）: 画素の基準の陰性対照 = 四角の中の部品を横へずらす ════
+#if !UE_BUILD_SHIPPING
+static float GXGearCCHudAuditShiftPx = 0.f, GXGearCCHudAuditShiftX0 = 0.f, GXGearCCHudAuditShiftY0 = 0.f, GXGearCCHudAuditShiftX1 = 0.f, GXGearCCHudAuditShiftY1 = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCHudAuditShiftPx(TEXT("xgear.CCHudAuditShiftPx"), GXGearCCHudAuditShiftPx, TEXT("CC HUD4h（計器）: HUD の画素の基準の陰性対照 = 四角（xgear.CCHudAuditShiftX0・Y0・X1・Y1 = 画面の画素）の中にまるごと入る HUD の部品を横へこの画素だけずらす（既定 0 = 何もしない・製品では無い）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCHudAuditShiftX0(TEXT("xgear.CCHudAuditShiftX0"), GXGearCCHudAuditShiftX0, TEXT("CC HUD4h（計器）: ずらす四角の左"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCHudAuditShiftY0(TEXT("xgear.CCHudAuditShiftY0"), GXGearCCHudAuditShiftY0, TEXT("CC HUD4h（計器）: ずらす四角の上"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCHudAuditShiftX1(TEXT("xgear.CCHudAuditShiftX1"), GXGearCCHudAuditShiftX1, TEXT("CC HUD4h（計器）: ずらす四角の右"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCHudAuditShiftY1(TEXT("xgear.CCHudAuditShiftY1"), GXGearCCHudAuditShiftY1, TEXT("CC HUD4h（計器）: ずらす四角の下"), ECVF_Cheat);
+static void XGearCCHudAuditShift(FXGearCCHudList& Li, const FXGearCCHudList* Key)
 {
+	const float X0 = GXGearCCHudAuditShiftX0, Y0 = GXGearCCHudAuditShiftY0, X1 = GXGearCCHudAuditShiftX1, Y1 = GXGearCCHudAuditShiftY1, Dx = GXGearCCHudAuditShiftPx;
+	auto In = [&](const FVector2f& P) { return P.X >= X0 && P.X <= X1 && P.Y >= Y0 && P.Y <= Y1; };
+	int32 Np = 0, Nl = 0, Nt = 0, Ny = 0;
+	for (TArray<FXGearCCHudPlate>* Arr : { &Li.Plates, &Li.Over }) { for (FXGearCCHudPlate& P : *Arr) { if (P.Size.X > 0.f && In(P.Pos) && In(P.Pos + P.Size)) { P.Pos.X += Dx; ++Np; } } }
+	for (FXGearCCHudLine& Ln : Li.Lines) { if (In(Ln.A) && In(Ln.B)) { Ln.A.X += Dx; Ln.B.X += Dx; ++Nl; } }
+	for (FXGearCCHudText& T : Li.Texts) { if (In(T.Pos)) { T.Pos.X += Dx; ++Nt; } }
+	for (FXGearCCHudPoly& Po : Li.Polys)
+	{
+		bool bAll = Po.Pts.Num() > 0;
+		for (const FVector2f& Q : Po.Pts) { bAll = bAll && In(Q); }
+		if (bAll) { for (FVector2f& Q : Po.Pts) { Q.X += Dx; } ++Ny; }
+	}
+	// 証人: 層ごとに、ずらした数か四角が変わった時だけ 1 行
+	static TMap<const FXGearCCHudList*, uint32> Last;
+	const uint32 Sig = HashCombine(HashCombine(GetTypeHash(X0 + 7.f * Y0), GetTypeHash(X1 + 13.f * Y1 + 31.f * Dx)), uint32(Np * 1000003 + Nl * 10007 + Nt * 101 + Ny));
+	uint32& Ls = Last.FindOrAdd(Key);
+	if (Ls != Sig) { Ls = Sig; if (Np + Nl + Nt + Ny > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-AUDIT] ずらした: 板 %d・線 %d・字 %d・折れ線 %d（四角 %.0f, %.0f 〜 %.0f, %.0f・横へ %+.1f px）"), Np, Nl, Nt, Ny, X0, Y0, X1, Y1, Dx); } }
+}
+#endif
+int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& LiIn, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
+{
+#if !UE_BUILD_SHIPPING
+	FXGearCCHudList AuditCopy;
+	const bool bAuditShift = GXGearCCHudAuditShiftPx != 0.f;
+	if (bAuditShift) { AuditCopy = LiIn; XGearCCHudAuditShift(AuditCopy, &LiIn); }
+	const FXGearCCHudList& Li = bAuditShift ? AuditCopy : LiIn;
+#else
+	const FXGearCCHudList& Li = LiIn;
+#endif
 	const float Inv = 1.f / FMath::Max(0.01f, G.Scale);   // 画素 → このウィジェットの座標
 	// ---- 板と部品（順に 1 層ずつ = 重なりの順を保つ）----
 	L = PaintPlates(Li.Plates, G, Out, L, NPlate, NIcon, NSkill, NGlassP);
