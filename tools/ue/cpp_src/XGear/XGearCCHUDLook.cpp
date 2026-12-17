@@ -4767,6 +4767,9 @@ static bool bGDangerOn = false;   // 🔴 直し 8: 危険の縁が始まった�
 static float GDangerT0 = 0.f;
 static int32 GXGearCCH4BandGlass = 0;
 static FAutoConsoleVariableRef CVarXGearCCH4BandGlass(TEXT("xgear.CCH4BandGlass"), GXGearCCH4BandGlass, TEXT("CC HUD4b 段 G 直し 7: 出来事の帯の板のすりガラス（0 = 既定 = 線だけ = 見本の板はほぼ透明 / 1 = 前 = すりガラス + 暗さ）"));
+// 🔴 HUD4g（Ric 2026-12-17・docs/94 §2.25）: リスポーンの画面の秒読みの輪の組を下へ（1080p の画素）。既定 48 = 外の輪とロールの印の組の間 10 画素以上（測り = REPORT_hud4g.md）・0 = 前の並び
+static float GXGearCCResp4RingDY = 48.f;
+static FAutoConsoleVariableRef CVarXGearCCResp4RingDY(TEXT("xgear.CCResp4RingDY"), GXGearCCResp4RingDY, TEXT("CC HUD4g: リスポーンの画面の秒読みの輪の組（輪・外の輪・数・輪の高さの左右の線・下段 2 行・出撃の帯）を下へ（1080p の画素・既定 48・0 = 前の並び）。見出し・倒された時の札・ロールの印の組は動かさない"));
 static float GXGearCCResp4AfterK = 0.5f;   // 🔴 HUD4e（Ric 2026-12-16・docs/94 §2.23）: 既定 0.5（前 = 1 = 見本）
 static FAutoConsoleVariableRef CVarXGearCCResp4AfterK(TEXT("xgear.CCResp4AfterK"), GXGearCCResp4AfterK, TEXT("CC HUD4b 段 G 直し 3: リスポーンの秒読み v4 の 0 の後（保つ・溶ける・出撃の帯・暗い板が消える）の長さの倍率（🔴 HUD4e: 既定 0.5 = Ric 2026-12-16 / 1 = 前 = 見本 = 暗い板は 1.34 秒で消える）"));
 static FAutoConsoleVariableRef CVarXGearCCH4BandDark(TEXT("xgear.CCH4BandDark"), GXGearCCH4BandDark, TEXT("CC HUD4b 段 G 直し 2: 出来事の帯の板に足す暗さ（既定 0.50 = 見本の暗い紺 / 0 = 前 = ほかの板と同じ）"));
@@ -5103,7 +5106,7 @@ void AXGearCCHUD::DrawH4Band(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		FTopLayer Tc(&HudListStore);
 		const FLinearColor Co = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
 		const FLinearColor Ca = GBandC.bOwn ? Lift(Co, 0.85f) : FLinearColor(0.95f, 0.97f, 1.f, 1.f);   // 🔴 直し 6: 見本 = 出撃の字は白
-		if (!H4BandDraw(640.f * K, GBandC.A, GBandC.B, Ca, (Now - GBandC.T0) / H4Slow(), GBandCHold, 330.f)) { bGBandC = false; }   // 🔴 直し 3: 輪の中心（見本 y 639）
+		if (!H4BandDraw((640.f + GXGearCCResp4RingDY) * K, GBandC.A, GBandC.B, Ca, (Now - GBandC.T0) / H4Slow(), GBandCHold, 330.f)) { bGBandC = false; }   // 🔴 直し 3: 輪の中心（見本 y 639）/ 🔴 HUD4g: 輪の組と一緒に下へ
 	}
 	if (Now - GBandLogT >= 10.f)
 	{
@@ -5364,14 +5367,18 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 🔴 段 G2: 輪の組 = 輪の中心（960, 640）へ向けて RingS 倍（出撃の後に 0.9 倍へ縮む）・Uv = 絵の切り取り
 	auto PXr = [&](float X) { return PX(960.f) + (PX(X) - PX(960.f)) * RingS; };
 	auto PYr = [&](float Y) { return PY(640.f) + (PY(Y) - PY(640.f)) * RingS; };
-	auto LayUv = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C, const FVector4f& Uv)
+	// 🔴 HUD4g（Ric 2026-12-17・docs/94 §2.25）: 秒読みの輪の組を下へ DyK（画面の画素）。輪の組 = RingS の縮みを前の中心で掛けてから下げる = 下げた中心で縮むのと同じ
+	const float Dy = GXGearCCResp4RingDY, DyK = Dy * K;
+	auto LayUvO = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C, const FVector4f& Uv, float Oy)
 	{
 		if (!GL || C.A <= 0.005f) { return; }
-		const float Cx = PXr(X + Wd * 0.5f), Cy = PYr(Y + Hd * 0.5f), Ww = Wd * K * RingS, Hh = Hd * K * RingS;
+		const float Cx = PXr(X + Wd * 0.5f), Cy = PYr(Y + Hd * 0.5f) + Oy, Ww = Wd * K * RingS, Hh = Hd * K * RingS;
 		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - Ww * 0.5f, Cy - Hh * 0.5f); P.Size = FVector2f(Ww, Hh); P.Style = 2; P.Tex = FName(Id); P.Tint = C; P.Uv = Uv;
 		GL->Plates.Add(P);
 	};
+	auto LayUv = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C, const FVector4f& Uv) { LayUvO(Id, X, Y, Wd, Hd, C, Uv, 0.f); };
 	auto LayR = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C) { LayUv(Id, X, Y, Wd, Hd, C, FVector4f(0.f, 0.f, 1.f, 1.f)); };
+	auto LayRg = [&](const TCHAR* Id, float X, float Y, float Wd, float Hd, const FLinearColor& C) { LayUvO(Id, X, Y, Wd, Hd, C, FVector4f(0.f, 0.f, 1.f, 1.f), DyK); };   // 輪の組
 	// 1. 後ろのぼかし（Slate の後処理のぼかし = 先に描いた試合の画と残さない HUD を読む）
 	const float BlurPx = FMath::Max(0.f, XGearCCCfg::Resp4Blur()) * K * Kbg;
 	if (BlurPx > 0.3f)
@@ -5409,13 +5416,23 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (!bGRespPlateLog && Ka > 0.5f) { bGRespPlateLog = true; UE_LOG(LogTemp, Warning, TEXT("[CC-H4KILL] 倒された時の札: 「%s に撃破された」（倒した敵 = チーム %d・ロール %d・見本の場面 %d）"), *KName, KTeam, KRole, Mock); }
 		}
 	// 4. 輪・線・台（60 ms ずつずらす）+ 弧（自チームの色 95 %・残りに合わせて減る・12 時から時計回り）
-	LayR(TEXT("H4R_respawn_ring_track"), 851.f, 531.f, 218.f, 218.f, FLinearColor(1.f, 1.f, 1.f, Kr0));
-	if (bKnown && Kr0 > 0.01f) { H3Arc(PX(960.f), PY(640.f), 101.f * K * RingS, FMath::Clamp(Rem / Tot, 0.f, 1.f), FLinearColor(CM.R, CM.G, CM.B, 0.95f * Kr0), 12.f * K * RingS); }
-	LayR(TEXT("H4R_respawn_ring"), 839.f, 424.f, 242.f, 337.f, FLinearColor(1.f, 1.f, 1.f, Kr0));
+	LayRg(TEXT("H4R_respawn_ring_track"), 851.f, 531.f, 218.f, 218.f, FLinearColor(1.f, 1.f, 1.f, Kr0));
+	if (bKnown && Kr0 > 0.01f) { H3Arc(PX(960.f), PY(640.f) + DyK, 101.f * K * RingS, FMath::Clamp(Rem / Tot, 0.f, 1.f), FLinearColor(CM.R, CM.G, CM.B, 0.95f * Kr0), 12.f * K * RingS); }
+	{
+		// 🔴 HUD4g: 輪の絵（484 × 674 = 配置 242 × 337 の 2 倍）を印の組（動かさない）と輪の組（DyK）に分けて描く。切り目 = 透明な所か 1080p・1440p で整数の画素（hg_fix1.py）
+		const FLinearColor Cr(1.f, 1.f, 1.f, Kr0);
+		const float Iw = 484.f, Ih = 674.f;
+		LayUvO(TEXT("H4R_respawn_ring"), 839.f, 424.f, 100.f, 100.f, Cr, FVector4f(0.f, 0.f, 200.f / Iw, 200.f / Ih), 0.f);                       // 印: 左（<）
+		LayUvO(TEXT("H4R_respawn_ring"), 939.f, 424.f, 42.f, 108.f, Cr, FVector4f(200.f / Iw, 0.f, 284.f / Iw, 216.f / Ih), 0.f);                 // 印: 真ん中（^・v・v の先の ▼）
+		LayUvO(TEXT("H4R_respawn_ring"), 981.f, 424.f, 100.f, 100.f, Cr, FVector4f(284.f / Iw, 0.f, 1.f, 200.f / Ih), 0.f);                       // 印: 右（>）
+		LayUvO(TEXT("H4R_respawn_ring"), 839.f, 524.f, 100.f, 237.f, Cr, FVector4f(0.f, 200.f / Ih, 200.f / Iw, 1.f), DyK);                       // 輪: 左
+		LayUvO(TEXT("H4R_respawn_ring"), 939.f, 532.f, 42.f, 229.f, Cr, FVector4f(200.f / Iw, 216.f / Ih, 284.f / Iw, 1.f), DyK);                 // 輪: 真ん中（下の弧）
+		LayUvO(TEXT("H4R_respawn_ring"), 981.f, 524.f, 100.f, 237.f, Cr, FVector4f(284.f / Iw, 200.f / Ih, 1.f, 1.f), DyK);                       // 輪: 右
+	}
 	if (bV4 && Td >= 0.f && Kr0 > 0.01f)
 	{
 		// 🔴 段 G2: 外の細い輪（121 → 144・0.25 秒）・輪の上を光が 1 周（0〜0.35 秒）・目盛り 5 本（下の弧・右から 1 秒ごとに暗く）
-		const float Cx = PX(960.f), Cy = PY(640.f), Ko = H4EaseO(Td / 0.25f);
+		const float Cx = PX(960.f), Cy = PY(640.f) + DyK, Ko = H4EaseO(Td / 0.25f);   // 🔴 HUD4g: 輪の組
 		H3Arc(Cx, Cy, (121.f + 23.f * Ko) * K * RingS, 1.f, FLinearColor(0.92f, 0.95f, 1.f, 0.95f * Ko * Kr0), FMath::Max(1.f, 1.8f * K));   // 🔴 直し 8: 見本 = 明るい
 		if (GXGearCCResp4Sweep != 0 && Td < 0.35f)
 		{
@@ -5454,11 +5471,23 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			const float X0 = (Side == 0) ? 538.f - Sh : 960.f + Sh;
 			const FVector4f Uv = (Side == 0) ? FVector4f(0.f, 0.f, 0.5f, 1.f) : FVector4f(0.5f, 0.f, 1.f, 1.f);
-			LayUv(TEXT("H4R_respawn_lines"), X0, 409.f, 422.f, 234.f, FLinearColor(1.f, 1.f, 1.f, Kr1), Uv);
-			if (Gl > 0.01f) { LayUv(TEXT("H4R_respawn_lines"), X0, 409.f, 422.f, 234.f, FLinearColor(1.f, 1.f, 1.f, Gl * Kr1), Uv); }   // 光 = もう 1 枚重ねる
+			// 🔴 HUD4g: 線の絵（1688 × 468）を行 280（1080p で 549・行 147〜406 は透明）で上下に分ける = 上（見出しの下の線・ロール名と名前の線）は動かさない / 下（輪の高さの節の線）は輪の組
+			const float Vc = 280.f / 468.f;
+			auto Ln = [&](float A)
+			{
+				LayUvO(TEXT("H4R_respawn_lines"), X0, 409.f, 422.f, 140.f, FLinearColor(1.f, 1.f, 1.f, A), FVector4f(Uv.X, 0.f, Uv.Z, Vc), 0.f);
+				LayUvO(TEXT("H4R_respawn_lines"), X0, 549.f, 422.f, 94.f, FLinearColor(1.f, 1.f, 1.f, A), FVector4f(Uv.X, Vc, Uv.Z, 1.f), DyK);
+			};
+			Ln(Kr1);
+			if (Gl > 0.01f) { Ln(Gl * Kr1); }   // 光 = もう 1 枚重ねる
 		}
 	}
-	else { Lay(TEXT("H4R_respawn_lines"), 538.f, 409.f, 844.f, 234.f, FLinearColor(1.f, 1.f, 1.f, Kr1), 1.f); }
+	else
+	{
+		// 🔴 HUD4g: v4 でない版も同じ切り目（RingS = 1 = 前の Lay と同じ画素）
+		LayUvO(TEXT("H4R_respawn_lines"), 538.f, 409.f, 844.f, 140.f, FLinearColor(1.f, 1.f, 1.f, Kr1), FVector4f(0.f, 0.f, 1.f, 280.f / 468.f), 0.f);
+		LayUvO(TEXT("H4R_respawn_lines"), 538.f, 549.f, 844.f, 94.f, FLinearColor(1.f, 1.f, 1.f, Kr1), FVector4f(0.f, 280.f / 468.f, 1.f, 1.f), DyK);
+	}
 	// 5. 倒した敵 = 台のロゴ（logo_team = その敵の色）・台の左の線にロール名（焼き込み・薄い灰 #CDD4E0）・右の線に名前（その敵の色 + 白 15 %）
 	if (bKiller && KRole >= 0 && Kr2 > 0.01f)
 	{
@@ -5487,18 +5516,18 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Pi = 120.f * K * Pop * RingS, Pd = 50.f * K * RingS, Ke = H4EaseO(Td / 0.25f);   // 小数の入り = 0.25 秒
 			const float Wi = H3TextW(Canvas, Si, Pi), Wdd = H3TextW(Canvas, Sd, Pd) * Ke, Gp = 4.f * K;
 			const float X0 = PX(957.f) - (Wi + Gp + Wdd) * 0.5f;
-			H4Text(Canvas, X0, PYr(642.f), Si, Nc, Pi, 0);
-			H4Text(Canvas, X0 + Wi + Gp + (1.f - Ke) * 10.f * K, PYr(642.f) + 16.f * K * RingS, Sd, FLinearColor(Nc.R, Nc.G, Nc.B, Kr0 * Ke), Pd, 0);
+			H4Text(Canvas, X0, PYr(642.f) + DyK, Si, Nc, Pi, 0);   // 🔴 HUD4g: 輪の組
+			H4Text(Canvas, X0 + Wi + Gp + (1.f - Ke) * 10.f * K, PYr(642.f) + 16.f * K * RingS + DyK, Sd, FLinearColor(Nc.R, Nc.G, Nc.B, Kr0 * Ke), Pd, 0);
 		}
-		else { H4Text(Canvas, PX(957.f), PYr(642.f), FString::Printf(TEXT("%d"), N), Nc, 120.f * K * Pop * RingS, 1); }
+		else { H4Text(Canvas, PX(957.f), PYr(642.f) + DyK, FString::Printf(TEXT("%d"), N), Nc, 120.f * K * Pop * RingS, 1); }
 	}
 	// 7. 下段「リスポーンします」（字と光を一緒に点滅）・案内「[R] ストアで出撃の準備ができます」
 	{
 		const float Bs = FMath::Max(0.2f, XGearCCCfg::Resp4BlinkSec()), Bm = FMath::Clamp(GXGearCCResp4SubBlinkMin, 0.f, 1.f);   // 🔴 HUD4e: 下段は前のまま 0.35（見出しの 0.20 と口を分けた）
 		const float Bl = Bm + (1.f - Bm) * ((GXGearCCResp4BlinkAt >= 0.f) ? FMath::Clamp(GXGearCCResp4BlinkAt, 0.f, 1.f) : (0.5f + 0.5f * FMath::Cos(UE_TWO_PI * FMath::Max(0.f, T - 0.89f) / Bs)));
-		Lay(TEXT("H4R_respawn_sub_glow"), 781.f, 787.5f, 359.f, 74.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
-		Lay(TEXT("H4R_respawn_sub"), 799.f, 803.5f, 327.f, 40.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
-		Lay(TEXT("H4R_respawn_hint_store"), 791.5f, 858.5f, 336.f, 31.5f, FLinearColor(1.f, 1.f, 1.f, Ksub), 1.f);
+		Lay(TEXT("H4R_respawn_sub_glow"), 781.f, 787.5f + Dy, 359.f, 74.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
+		Lay(TEXT("H4R_respawn_sub"), 799.f, 803.5f + Dy, 327.f, 40.5f, FLinearColor(1.f, 1.f, 1.f, Ksub * Bl), 1.f);
+		Lay(TEXT("H4R_respawn_hint_store"), 791.5f, 858.5f + Dy, 336.f, 31.5f, FLinearColor(1.f, 1.f, 1.f, Ksub), 1.f);
 	}
 	GL = PrevGL;
 	GH4RespTop = true;   // この後の残す HUD（上の得点・味方の列・撃破の札・ストア）は上の層へ
@@ -5508,9 +5537,9 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (NowR - RespLogT >= 10.f || (T < 0.05f))
 	{
 		RespLogT = NowR;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 下段 %.2f 秒（最も暗い %.2f）・見出し %.2f 秒（最も暗い %.2f・今 %.2f・光のにじみ %.2f 倍・振れ %.2f）｜ 見本の場面 %d ｜ HUD の時計 %.3f 秒・倒れの始まり %.3f 秒（遅く %.1f）"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] リスポーン待ちの画面: 倒れから %.1f 秒・残り %.1f / %.1f 秒・倒した敵 %s（チーム %d・ロール %d）・見出しの色 %s ｜ ぼかし %.1f px・板 %.2f・点滅 下段 %.2f 秒（最も暗い %.2f）・見出し %.2f 秒（最も暗い %.2f・今 %.2f・光のにじみ %.2f 倍・振れ %.2f）｜ 見本の場面 %d ｜ 輪の組の下げ %.0f px（1080p・xgear.CCResp4RingDY）｜ HUD の時計 %.3f 秒・倒れの始まり %.3f 秒（遅く %.1f）"),
 		       T, Rem, Tot, KName.IsEmpty() ? TEXT("無し") : *KName, KTeam, KRole, bKiller ? (XGearCCCfg::TeamIsBlue(KTeam, Me->Team) ? TEXT("青") : TEXT("赤")) : TEXT("白"),
-		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), GXGearCCResp4SubBlinkMin, GXGearCCResp4BlinkPeriod, XGearCCCfg::Resp4BlinkMin(), GRespTitleBlink, GXGearCCResp4GlowK, GXGearCCResp4GlowSwing, Mock, NowR, RespT0, Slow);
+		       BlurPx, PlateK, XGearCCCfg::Resp4BlinkSec(), GXGearCCResp4SubBlinkMin, GXGearCCResp4BlinkPeriod, XGearCCCfg::Resp4BlinkMin(), GRespTitleBlink, GXGearCCResp4GlowK, GXGearCCResp4GlowSwing, Mock, GXGearCCResp4RingDY, NowR, RespT0, Slow);
 	}
 }
 
