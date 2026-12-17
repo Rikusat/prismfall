@@ -34,6 +34,7 @@ def main():
     gate = "--gate" in sys.argv
     top = int(sys.argv[sys.argv.index("--top") + 1]) if "--top" in sys.argv else 8
     F, L, G, M, A = [], [], [], {}, []
+    ML = []   # 印の全部（時刻の順）
     kind = "?"
     for ln in io.open(path, encoding="utf-8", errors="replace"):
         c = ln.rstrip("\n").split(",")
@@ -49,6 +50,7 @@ def main():
             A.append(float(c[1]))
         elif c[0] == "M" and len(c) >= 3:
             M.setdefault(c[2], float(c[1]))
+            ML.append((float(c[1]), c[2]))
     if len(F) < 10:
         print("[FRAME-REC] 🔴 フレームの行が足りない（%d）: %s" % (len(F), path))
         return 1
@@ -60,8 +62,23 @@ def main():
     gs, hud, mov = mk("gs_beginplay"), mk("hud_first"), mk("can_move")
     print("[FRAME-REC] %s ｜ 版 = %s ｜ フレーム %d・同期の読み込み %d・非同期の流し切り %d・ゴミ集め %d ｜ 記録 %.1f 秒" % (path, kind, len(frames), len(L), len(A), len(G) // 2, F[-1][1]))
     # 🔴 画が出た = HUD の最初の描きを含むフレームの終わり（そのフレームの絵が画面に出る時）。印の時刻そのものだと、最初の描きのフレームの中の読み込みを「画の後」に数える
-    # 入る前の世界（起動のマップ = 1 人）が在る時 = クライアントの世界の印を使う
-    if "hud_first_client" in M:
+    # 入る前の世界（起動のマップ = 1 人）が在る時 = クライアントの世界の印を使う。
+    # 🔴 世界を読み込むたびに印は取り直される（map_loaded）= 最後に読み込んだ世界（クライアントの世界）の印を使う。入る直前の世界の HUD が付けた hud_first_client は数えない
+    maps = [t for t, n in ML if n == "map_loaded"]
+    if "join_travel" in M:
+        tj = M["join_travel"]
+        after = [t for t in maps if t > tj]
+        t_map = after[-1] if after else tj
+        for want, slot in (("gs_beginplay_client", "gs"), ("hud_first_client", "hud"), ("can_move_client", "mov")):
+            c2 = [t for t, n in ML if n == want and t >= t_map]
+            v = (want, c2[0]) if c2 else (None, None)
+            if slot == "gs":
+                gs = v
+            elif slot == "hud":
+                hud = v
+            else:
+                mov = v
+    elif "hud_first_client" in M:
         hud = ("hud_first_client", M["hud_first_client"])
         if "can_move_client" in M:
             mov = ("can_move_client", M["can_move_client"])
@@ -81,6 +98,19 @@ def main():
         n100 = sum(1 for f in after if f[1] > 100.0)
         srt = sorted(f[1] for f in after)
         print("   画が出た後 30 秒（%d フレーム）: いちばん長い %.1f ms（画の後 +%.2f 秒）・100 ms を越えた %d 個・中央値 %.1f ms・99%% %.1f ms ｜ 100 ms を越えた分の合計 %.2f 秒" % (len(after), mx[1], mx[0] - rev, n100, srt[len(srt) // 2], srt[int(len(srt) * 0.99)], sum(f[1] for f in after if f[1] > 100.0) / 1000.0))
+    # 起動のマップの世界（1 人）が先に在った時 = その世界の窓も出す（製品の版は起動の引数で繋げない = 起動のマップ → -XGearJoin で入る）
+    if "hud_first_local" in M and hud[0] != "hud_first_local":
+        r0 = M["hud_first_local"]
+        own = [f for f in frames if f[0] <= r0 < f[0] + f[1] / 1000.0]
+        r0 = (own[0][0] + own[0][1] / 1000.0) if own else r0
+        end = min(M.get("join_travel", r0 + 30.0), r0 + 30.0)
+        loc = [f for f in frames if r0 - 0.001 <= f[0] < end]
+        if loc:
+            ml = max(loc, key=lambda x: x[1])
+            print("   起動のマップの世界（1 人・画が出た %.2f 秒 〜 %s %.2f 秒・%d フレーム）: いちばん長い %.1f ms（画の後 +%.2f 秒）・100 ms を越えた %d 個" % (r0, "入る" if "join_travel" in M else "", end, len(loc), ml[1], ml[0] - r0, sum(1 for f in loc if f[1] > 100.0)))
+    pe = [(M.get("preload_early_begin"), M.get("preload_early_end"))]
+    if pe[0][0] is not None and pe[0][1] is not None:
+        print("   画が出る前の先読み（最初の 1 回）: %.2f 〜 %.2f 秒 = %.0f ms" % (pe[0][0], pe[0][1], (pe[0][1] - pe[0][0]) * 1000.0))
     # ③ いちばん長いフレームの中身
     for t0, d, n in sorted(frames, key=lambda x: -x[1])[:2]:
         t1 = t0 + d / 1000.0

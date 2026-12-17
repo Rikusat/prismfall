@@ -99,6 +99,7 @@ namespace
 		FCoreDelegates::OnAsyncLoadingFlush.AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("A,%.4f"), RecNow())); });
 		FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("G,%.4f,pre"), RecNow())); });
 		FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("G,%.4f,post"), RecNow())); });
+		FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W) { GRec.Marked.Reset(); GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,map_loaded"), RecNow())); });   // 🔴 直し 3: 世界ごとに印を取り直す
 		FCoreDelegates::OnEnginePreExit.AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,exit"), RecNow())); RecFlush(true); });
 	});
 }

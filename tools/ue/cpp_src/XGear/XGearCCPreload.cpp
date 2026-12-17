@@ -53,7 +53,11 @@ namespace
 			TEXT("/Game/XGear/VFX/SM_CC_VfxShard2.SM_CC_VfxShard2"), TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardGlass_A.M_CC_Vfx_ShardGlass_A"), TEXT("/Game/XGear/VFX/M_CC_Vfx_ShardGlass_F.M_CC_Vfx_ShardGlass_F"),
 			TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_A.M_CC_Vfx_Ghost_A"), TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"),
 			TEXT("/Game/XGear/VFX2/M_X1_HullGlow.M_X1_HullGlow"), TEXT("/Game/XGear/VFX2/SM_X1_Shard.SM_X1_Shard"), TEXT("/Game/XGear/VFX2/M_X1_Shard_A.M_X1_Shard_A"), TEXT("/Game/XGear/VFX2/M_X1_Shard_F.M_X1_Shard_F"),
-			TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive") };
+			TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive"),
+			// 🔴 直し 3: 盤面の見えの役と機体が最初に読む材（製品の版の画の直後のフレームに在った 4 つ + 空の材の置き場）
+			TEXT("/Game/XGear/VFX2/M_X1_Outline.M_X1_Outline"), TEXT("/Game/XGear/CC/Materials/MPC_XGearCC.MPC_XGearCC"), TEXT("/Game/XGear/CC/KitMaterials/M_CCK_MARK.M_CCK_MARK"),
+			TEXT("/Game/XGear/CC/Sky/M_CC_NeonRing.M_CC_NeonRing"), TEXT("/Game/XGear/CC/Sky/M_CC_SkyCloud.M_CC_SkyCloud"), TEXT("/Game/XGear/CC/Sky/MPC_XGearCCSky.MPC_XGearCCSky"),
+			TEXT("/Game/XGear/CC/Sky/M_CC_Lightning.M_CC_Lightning"), TEXT("/Game/XGear/CC/Sky/MPC_XGearCCDark.MPC_XGearCCDark") };
 		for (const TCHAR* P : Extra) { Ld(P); }
 		for (int32 r = 0; r < XGearCC::RoleCount(); ++r) { for (int32 k = 0; k < 7; ++k) { const FString N = FString::Printf(TEXT("SM_CC_Part_%s_%d"), XGearCC::Roles[r].Key, k); Ld(FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), *N, *N)); } }
 		// 🔴 直し 2: スキルと場の見えのメッシュと材（SM_X2_*・M_X2_*）= 役が最初の Tick で読む残り（31 個・開発の版で 348 ms）。資産の台帳から頭の字で拾う
