@@ -1,7 +1,7 @@
 {
- "registered": "2026-12-17T12:44:55",
- "git": "b7d72b58 docs: Ric の置いた HUD4f の確認部屋の判定と HUD の部品の基準（docs/94 §2.25）",
- "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）",
+ "registered": "2026-12-17T14:55:34",
+ "git": "fd0653da HUD4g（WIP）: §2.25 の外れの一覧（23 項目・直していない = HG_parts_audit.md）+ REPORT_hud4g.md の下書き + RUNBOOK BP176〜179",
+ "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
  "diff_th": 24,
  "comp_min": 16,
  "groups": {
@@ -12,63 +12,63 @@
   "day/hud_blue": {
    "file": "day_hud_blue.png",
    "mask": "mask_day_hud_blue.png",
-   "mask_pct": 5.131,
+   "mask_pct": 7.974,
    "mask_box": [
-    110,
+    0,
     241,
-    1671,
+    1920,
     1040
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 1
+    "px": 0
    }
   },
   "day/lowhp": {
    "file": "day_lowhp.png",
    "mask": "mask_day_lowhp.png",
-   "mask_pct": 5.158,
+   "mask_pct": 7.974,
    "mask_box": [
-    102,
+    0,
     241,
-    1671,
+    1920,
     1040
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 6
+    "px": 0
    }
   },
   "day/rows3": {
    "file": "day_rows3.png",
    "mask": "mask_day_rows3.png",
-   "mask_pct": 5.171,
+   "mask_pct": 7.974,
    "mask_box": [
-    292,
+    0,
     241,
-    1636,
+    1920,
     1040
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 5
+    "px": 2
    }
   },
   "day/store": {
    "file": "day_store.png",
    "mask": "mask_day_store.png",
-   "mask_pct": 3.919,
+   "mask_pct": 7.974,
    "mask_box": [
-    561,
-    637,
-    1259,
-    1038
+    0,
+    241,
+    1920,
+    1040
    ],
    "floor": {
     "sum": 0,
@@ -109,24 +109,24 @@
   "day/hud_blue_b": {
    "file": "day_hud_blue_b.png",
    "mask": "mask_day_hud_blue_b.png",
-   "mask_pct": 5.16,
+   "mask_pct": 7.974,
    "mask_box": [
-    68,
+    0,
     241,
-    1605,
+    1920,
     1040
    ],
    "floor": {
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 16
+    "px": 4
    }
   },
   "day/hud_red": {
    "file": "day_hud_red.png",
    "mask": "mask_day_hud_red.png",
-   "mask_pct": 7.696,
+   "mask_pct": 7.974,
    "mask_box": [
     0,
     241,
@@ -137,15 +137,15 @@
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 86
+    "px": 81
    }
   },
   "night/kill": {
    "file": "night_kill.png",
    "mask": "mask_night_kill.png",
-   "mask_pct": 6.56,
+   "mask_pct": 12.095,
    "mask_box": [
-    69,
+    0,
     0,
     1920,
     1052
@@ -154,15 +154,15 @@
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 31
+    "px": 2
    }
   },
   "night/hud_night": {
    "file": "night_hud_night.png",
    "mask": "mask_night_hud_night.png",
-   "mask_pct": 6.587,
+   "mask_pct": 12.095,
    "mask_box": [
-    188,
+    0,
     0,
     1920,
     1052
@@ -171,30 +171,13 @@
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 23
+    "px": 5
    }
   },
   "night/kill_b": {
    "file": "night_kill_b.png",
    "mask": "mask_night_kill_b.png",
-   "mask_pct": 6.628,
-   "mask_box": [
-    140,
-    0,
-    1792,
-    1052
-   ],
-   "floor": {
-    "sum": 0,
-    "max": 0,
-    "n": 0,
-    "px": 31
-   }
-  },
-  "night/kill_red": {
-   "file": "night_kill_red.png",
-   "mask": "mask_night_kill_red.png",
-   "mask_pct": 11.723,
+   "mask_pct": 12.095,
    "mask_box": [
     0,
     0,
@@ -205,7 +188,24 @@
     "sum": 0,
     "max": 0,
     "n": 0,
-    "px": 30
+    "px": 5
+   }
+  },
+  "night/kill_red": {
+   "file": "night_kill_red.png",
+   "mask": "mask_night_kill_red.png",
+   "mask_pct": 12.095,
+   "mask_box": [
+    0,
+    0,
+    1920,
+    1052
+   ],
+   "floor": {
+    "sum": 0,
+    "max": 0,
+    "n": 0,
+    "px": 10
    }
   }
  },
@@ -215,5 +215,6 @@
    "exec": "xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1",
    "why": "リスポーンの画面 = HUD4g の秒読みの輪の組の直しの後の確認部屋で Ric が合格してから登録する"
   }
- ]
+ ],
+ "mask_rule": "世界の見える場面 = 組の和（map・meet 以外）・全画面の UI = 自分の覆い・どれも + 6 画素"
 }

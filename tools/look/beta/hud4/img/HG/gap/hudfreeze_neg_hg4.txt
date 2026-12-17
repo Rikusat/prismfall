@@ -1,0 +1,14 @@
+[CC-HUDFREEZE] 基準 = 2026-12-17T14:55:34（build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ））
+  —  day/hud_blue = 組 day の dir を渡していない（未測定）
+  —  day/lowhp = 組 day の dir を渡していない（未測定）
+  —  day/rows3 = 組 day の dir を渡していない（未測定）
+  —  day/store = 組 day の dir を渡していない（未測定）
+  —  day/map = 組 day の dir を渡していない（未測定）
+  —  day/meet = 組 day の dir を渡していない（未測定）
+  —  day/hud_blue_b = 組 day の dir を渡していない（未測定）
+  —  day/hud_red = 組 day の dir を渡していない（未測定）
+  ❌ night/kill = 塊の和 1061（許容 64）・最大 1040（許容 32）・数 2 ｜ 床 0 / 0
+  ✅ night/hud_night = 塊の和 21（許容 64）・最大 21（許容 32）・数 1 ｜ 床 0 / 0
+  ❌ night/kill_b = 塊の和 1064（許容 64）・最大 1040（許容 32）・数 2 ｜ 床 0 / 0
+  ❌ night/kill_red = 塊の和 1040（許容 64）・最大 1040（許容 32）・数 1 ｜ 床 0 / 0
+[CC-HUDFREEZE] ❌ 基準から外れた 12 場面

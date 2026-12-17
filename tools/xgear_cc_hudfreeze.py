@@ -12,7 +12,9 @@
   変わった画素 = どれかの色の差 > 24 / 塊 = 8 近傍でつながった 16 画素以上 → 塊の面積の和と、いちばん大きい塊。
   🔴 世界の揺れの覆い（マスク）: 時間を止めても、ランごとに止めた瞬間の世界の時刻が少し違う = 自機の材の光（時刻で動く）・コアの光の輪・
      全体の地図の小さな印がランごとに違う（HUD4g の 1・2 本目 = 自機の所 約 2.2 万画素・夜は 3 本目だけ違う所もあった）。→ 同じ撮り方の 1〜3 本目のどの 2 本の間で
-     変わった画素も 6 画素ふくらませた所を場面ごとの覆いにして、比べから除く（覆いの面積と箱は登録の行に出す = HUD の部品の上にかかる覆いはその場面の HUD を見ていない所）。
+     変わった画素も 6 画素ふくらませた所を覆いにして、比べから除く（覆いの面積と箱は登録の行に出す = HUD の部品の上にかかる覆いはその場面の HUD を見ていない所）。
+     🔴 世界の見える場面は組の和（同じ組の場面の揺れを全部足す）。揺れの元（自機・床の光）は場面に依らず同じなのに、暗くする画面（R のストア）は差が閾値を
+     越えにくく、場面ごとの覆いでは揺れの広さを小さく見た（HUD4g の最後のビルドの 1 本目 = ストアと赤チームの場面で覆いの 1〜3.6 画素外に塊）。全画面の UI（地図・作戦会議）は自分の覆い。
   床 = 4 本目のランと 1 本目の差（覆いの外）。許容 = 和 ≤ max(64, 床の和 × 2 + 32)・最大の塊 ≤ max(32, 床の最大 × 2 + 16)。
   陰性対照 = --tamper（1 場面の枚に 40 × 20 の白い箱を描いた事にして ❌ が出る事）。
   🔴 自チームの色を替える場面（hud_red・kill_red）は組の最後（撮る口 17 の戻しの後も床のチームの光が赤のまま = 後の場面を汚した）。
@@ -50,6 +52,7 @@ BASE_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearCCHudBaseline"
 META = os.path.join(BASE_DIR, "cc_hud_freeze.json")
 META_REPO = os.path.join(REPO, "data", "cc_hud_freeze.json")   # 基準の数と場面の一覧（画は Saved の下 = git に入れない）
 DIFF_TH, COMP_MIN, MASK_GROW = 24, 16, 6
+OWN_MASK = {"map", "meet"}   # 全画面の UI（世界が見えない）= 自分の覆い。ほかの場面 = 組の和（HUD4g: 場面ごとの覆いでは暗くする画面の揺れの広さを小さく見た）
 STATIC = "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
 # 組 → (足す命令, [(場面, 口)])。口 = 撮る口 17 の 1 項目（cvar=値 を + でつなぐ・空 = 組の既定のまま）
 GROUPS = {
@@ -151,21 +154,36 @@ def main():
                 "groups": {g: exec_line(g) for g in GROUPS}, "scenes": {}, "pending": [{"scene": s, "exec": e, "why": w} for s, e, w in PENDING]}
         bad = 0
         meta["groups"] = {g: exec_line(g) for g in groups}
+        meta["mask_rule"] = "世界の見える場面 = 組の和（%s 以外）・全画面の UI = 自分の覆い・どれも + %d 画素" % ("・".join(sorted(OWN_MASK)), MASK_GROW)
         for g in groups:
+            # 1 巡目 = 場面ごとの揺れ（覆いの元）。🔴 世界の見える場面は組の和を使う（揺れの元 = 自機と床の光は場面に依らず同じ。
+            #   暗くする画面〔R のストア〕は差が閾値を越えにくい = 自分の 3 本だけでは揺れの広さを小さく見る = build_hg4 の 1 本目で覆いの 1〜3.6 画素外に塊が出た）
+            raw, bad_g = {}, False
             for n, _kv in GROUPS[g][1]:
                 p, q = shot(dirs[g], n), shot(floors[g], n)
                 ms = [shot(d, n) for d in masks[g]]
                 if not p or not q or not all(ms):
                     print("🔴 %s/%s の枚が無い（%s / %s / %s）" % (g, n, p, ms, q))
                     bad += 1
+                    bad_g = True
                     continue
-                A = load(p)
-                ims = [A] + [load(m) for m in ms]
-                M = np.zeros(A.shape[:2], bool)
+                ims = [load(p)] + [load(m) for m in ms]
+                R = np.zeros(ims[0].shape[:2], bool)
                 for i in range(len(ims)):
                     for j in range(i + 1, len(ims)):
-                        M |= changed(ims[i], ims[j])
-                M = ndimage.binary_dilation(M, iterations=MASK_GROW)
+                        R |= changed(ims[i], ims[j])
+                raw[n] = (R, len(ims))
+            if bad_g:
+                continue
+            U = np.zeros_like(next(iter(raw.values()))[0])
+            for n, (R, _k) in raw.items():
+                if n not in OWN_MASK:
+                    U |= R
+            for n, _kv in GROUPS[g][1]:
+                p, q = shot(dirs[g], n), shot(floors[g], n)
+                A = load(p)
+                ims = [None] * raw[n][1]
+                M = ndimage.binary_dilation(raw[n][0] if n in OWN_MASK else U, iterations=MASK_GROW)
                 f = compare(A, load(q), M)
                 dst = os.path.join(BASE_DIR, "%s_%s.png" % (g, n))
                 shutil.copyfile(p, dst)
@@ -173,8 +191,8 @@ def main():
                 ys, xs = np.nonzero(M)
                 box = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if xs.size else []
                 meta["scenes"]["%s/%s" % (g, n)] = {"file": os.path.basename(dst), "mask": "mask_%s_%s.png" % (g, n), "mask_pct": round(100.0 * M.mean(), 3), "mask_box": box, "floor": f}
-                print("登録 %s/%s ｜ 覆い（%d 本のどの 2 本の差も + %d 画素）= %.2f %%（箱 %s）｜ 床（1・4 本目・覆いの外）= 塊の和 %d・最大 %d・数 %d（変わった画素 %d）"
-                      % (g, n, len(ims), MASK_GROW, 100.0 * M.mean(), box, f["sum"], f["max"], f["n"], f["px"]))
+                print("登録 %s/%s ｜ 覆い（%s・%d 本のどの 2 本の差も + %d 画素）= %.2f %%（箱 %s）｜ 床（1・4 本目・覆いの外）= 塊の和 %d・最大 %d・数 %d（変わった画素 %d）"
+                      % (g, n, "自分" if n in OWN_MASK else "組の和", len(ims), MASK_GROW, 100.0 * M.mean(), box, f["sum"], f["max"], f["n"], f["px"]))
         if bad:
             print("🔴 登録しなかった（枚が足りない %d）" % bad)
             return 1
