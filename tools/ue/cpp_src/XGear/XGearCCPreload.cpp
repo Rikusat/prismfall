@@ -47,7 +47,8 @@ namespace
 		TSharedPtr<SWidget> Widget;
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<UGameViewportClient> Vp;
-		double T0 = 0., LastT = 0., FadeT0 = -1.;
+		double T0 = 0., LastT = 0., FadeT0 = -1., Waited = 0.;   // Waited = 直し 5: 準備を待った時間（長いフレームは 0.1 秒までしか数えない）
+		bool bTicked = false;
 		int32 Good = 0, HudDraws = 0;
 		float Alpha = 1.f;
 		FTSTicker::FDelegateHandle Tick;
@@ -64,15 +65,17 @@ namespace
 	bool XGearCCEntryCoverTick(float)
 	{
 		const double N = FPlatformTime::Seconds();
-		const double Dt = N - GCover.LastT;
+		const double Dt = GCover.bTicked ? N - GCover.LastT : 1.0;   // 最初の Tick = 板を置いたフレーム（読み込み・先読み）の後 = 長いフレームとして扱う
+		GCover.bTicked = true;
 		GCover.LastT = N;
+		GCover.Waited += FMath::Min(Dt, 0.1);
 		UWorld* W = GCover.World.Get();
 		if (!W || !GCover.Widget.IsValid()) { XGearCCEntryCoverOff(); return false; }
 		if (GCover.FadeT0 < 0.)
 		{
 			const bool bReady = AXGearCCGameState::Get(W) != nullptr && GCover.HudDraws >= 2;
 			GCover.Good = (bReady && Dt < 0.060) ? GCover.Good + 1 : 0;
-			const bool bTimeout = N - GCover.T0 > double(FMath::Max(0.2f, GXGearCCEntryCoverMax));
+			const bool bTimeout = GCover.Waited > double(FMath::Max(0.2f, GXGearCCEntryCoverMax));
 			if (GCover.Good >= 3 || bTimeout)
 			{
 				GCover.FadeT0 = N;
