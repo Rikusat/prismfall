@@ -90,6 +90,8 @@ def main():
     ap.add_argument("--client-vis", default="offscreen", choices=["offscreen", "nullrhi"])
     ap.add_argument("--res", default="1600x900")
     ap.add_argument("--server-args", default="", help="サーバーの追加の引数（空白区切り・例 -UseFixedTimeStep -FPS=60 -FixedSeed = 段 5 の無人の試合）")
+    ap.add_argument("--client-args", default="", help="LOAD1: クライアントの追加の引数（空白区切り・例 -XGearFrameRec=C:/xgear_tools/load1/x.csv）")
+    ap.add_argument("--client-exe", default="", help="LOAD1: クライアントを別の実行ファイルで起こす（梱包した製品の版 = …/XGear5-Win64-Shipping.exe）。uproject と -game を付けない")
     ap.add_argument("--until", default="", help="サーバーのログにこの正規表現が出たら終える（--sec は上限になる）")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -146,6 +148,9 @@ def main():
             w, h = a.res.split("x")
             vis = ["-nullrhi"] if a.client_vis == "nullrhi" else ["-RenderOffscreen", "-ResX=" + w, "-ResY=" + h]
             cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log=XGearNet_client.log", "-XGearNoSavedSettings"]
+            if a.client_exe:   # 🔴 LOAD1: 梱包した版（製品の版はログが出ない = 計器のファイルで読む）
+                cmd = [a.client_exe, "127.0.0.1:%d" % a.port, *vis, "-unattended", "-nosplash", "-XGearNoSavedSettings"]
+            cmd += [x for x in a.client_args.split() if x]
             if cx:
                 cmd.append("-ExecCmds=" + cx)
             cli = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

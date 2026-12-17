@@ -1,4 +1,5 @@
 #include "XGearCCGameState.h"
+#include "XGearCCFrameRec.h"   // LOAD1（計器）
 #include "XGearCCBoard.h"
 #include "XGearCCBoardView.h"
 #include "Engine/World.h"
@@ -15,6 +16,7 @@ void AXGearCCGameState::BeginPlay()
 	Super::BeginPlay();
 	UWorld* W = GetWorld();
 	if (!W) { return; }
+	if (XGearCCFrameRec::On()) { XGearCCFrameRec::Mark(W->GetNetMode() == NM_Client ? TEXT("gs_beginplay_client") : (W->GetNetMode() == NM_Standalone ? TEXT("gs_beginplay_alone") : TEXT("gs_beginplay_server")), false); }   // 🔴 LOAD1（計器）
 	if (UXGearCCBoard* B = UXGearCCBoard::Get(W)) { B->EnsureLayout(); }   // 遅延の読み込み = 規則の側が先に読んでいれば何もしない
 	if (W->GetNetMode() == NM_Client)
 	{

@@ -6,6 +6,7 @@
 #include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
 #include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
 #include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
+#include "XGearCCFrameRec.h"    // LOAD1（計器）
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
 #include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
@@ -246,6 +247,13 @@ void AXGearCCHUD::DrawHUD()
 	// 🔴 完成フェーズ 段 1 ④-1: GameMode（クライアントには無い）を読まない = 盤面の表は Board・設定は Cfg・自機は HUD の持ち主の機体
 	const UXGearCCBoard* CCB = UXGearCCBoard::Get(GetWorld());
 	AXGearCCPawn* Me = Cast<AXGearCCPawn>(GetOwningPawn());
+	if (XGearCCFrameRec::On())
+	{
+		// 🔴 LOAD1（計器）: HUD の最初の描き・自機を動かせる最初のフレーム
+		const bool bCl = GetNetMode() == NM_Client;
+		XGearCCFrameRec::Mark(bCl ? TEXT("hud_first_client") : TEXT("hud_first_local"));
+		if (Me && !Me->bDead && Me->Move && !Me->Move->bFrozen) { XGearCCFrameRec::Mark(bCl ? TEXT("can_move_client") : TEXT("can_move_local")); }
+	}
 	if (!CCB || !Me)
 	{
 		return;
