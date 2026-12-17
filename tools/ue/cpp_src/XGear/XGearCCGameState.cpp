@@ -118,6 +118,7 @@ void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
 		if (XGearCCClockLogSec() > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 自前の差しをすぐ合わせた（%d 回目）: %.3f → %.3f（%+.3f 秒）｜ 世界 %.3f"), ClkSnapN, ClkOwnDelta, Mx, Mx - ClkOwnDelta, W->GetTimeSeconds()); }
 		ClkOwnDelta = Mx;
 	}
+	else if (Mx > ClkOwnDelta) { ClkOwnDelta = Mx; }   // 🔴 直し 3: 上向き = すぐ（標本は正しい差しを越えない）
 	else { ClkOwnDelta += (Mx - ClkOwnDelta) * 0.1; }
 }
 
