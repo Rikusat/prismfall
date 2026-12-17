@@ -147,6 +147,23 @@ def cook_cc_mats():
     return cook_dirs(MAT_DIRS, MARK_M, "cc_mats")
 
 
+# 🔴 LOAD1（2026-12-17・REPORT_load1.md §4b）: 開発の版のクライアントが読んだ名前（計器の読み込みの行）を、焼いた物の置き場と突き合わせた = 元に在るのに梱包に無い 184 個:
+#    /Game/XGear/UI（HUD の部品の絵と UI の材 = 元 568 / 焼いた 0）・/Game/XGear/AI/CC_<ロール>_01 の機体のメッシュと材（絵だけ焼かれていた）。
+#    コードの読みで同じ形: /Game/XGear/CC/Look/M_CC_HullHole・/Game/XGear/AI/RELIC_01。どれも C++ が文字列（か資産の台帳の置き場）で読む = マップから辿れない。
+#    機体の置き場は Content に在る CC_* を全部（ロールを足した時に書き直さなくてよい = もう一度この口を回す）。確かめる道具 = tools/net/xgear_cook_check.py
+MARK_T = "; 🔴 tools/ue/pkg_config.py --cook-cc-strings（C++ が文字列で読む HUD の部品・機体のメッシュ・船体の穴の材・レリックを必ず Cook する・LOAD1 2026-12-17）"
+CONTENT_AI = r"C:\UE\XGear5\Content\XGear\AI"
+
+
+def cook_cc_strings():
+    gears = sorted(d for d in os.listdir(CONTENT_AI) if d.startswith("CC_") and os.path.isdir(os.path.join(CONTENT_AI, d)))
+    if not gears:
+        print("[PKG-CFG] 🔴 機体の置き場（%s\\CC_*）が 1 つも無い = 書かない" % CONTENT_AI)
+        return 1
+    dirs = ["/Game/XGear/UI", "/Game/XGear/CC/Look", "/Game/XGear/AI/RELIC_01"] + ["/Game/XGear/AI/%s" % d for d in gears]
+    return cook_dirs(dirs, MARK_T, "cc_strings")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -158,6 +175,7 @@ def main():
     g.add_argument("--cook-vfx", action="store_true")
     g.add_argument("--cook-sky", action="store_true")
     g.add_argument("--cook-cc-mats", action="store_true")
+    g.add_argument("--cook-cc-strings", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -171,6 +189,8 @@ def main():
         return cook_sky()
     if a.cook_cc_mats:
         return cook_cc_mats()
+    if a.cook_cc_strings:
+        return cook_cc_strings()
     return restore()
 
 
