@@ -2,6 +2,8 @@
 #include "XGearCCBoard.h"
 #include "XGearCCBoardView.h"
 #include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"   // HUD4h 直し 2
+#include "Misc/App.h"
 #include "Net/UnrealNetwork.h"
 
 AXGearCCGameState::AXGearCCGameState()
@@ -101,7 +103,10 @@ void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
 	Super::OnRep_ReplicatedWorldTimeSecondsDouble();
 	const UWorld* W = GetWorld();
 	if (!W) { return; }
-	ClkRing[ClkRingAt] = ReplicatedWorldTimeSecondsDouble - W->GetTimeSeconds();
+	// 🔴 直し 2: OnRep は世界の時計を進める前に来る（UWorld::Tick = 受け取り → 時計）= このフレームで進む分を先に足す（エンジンと同じ式）
+	double Adv = 0.;
+	if (AWorldSettings* Ws = W->GetWorldSettings()) { if (!W->IsPaused()) { const float Rd = float(FApp::GetDeltaTime()); Adv = double(Ws->FixupDeltaSeconds(Rd * Ws->GetEffectiveTimeDilation(), Rd)); } }
+	ClkRing[ClkRingAt] = ReplicatedWorldTimeSecondsDouble - (W->GetTimeSeconds() + Adv);
 	ClkRingAt = (ClkRingAt + 1) % 8;
 	ClkRingN = FMath::Min(ClkRingN + 1, 8);
 	double Mx = ClkRing[0];

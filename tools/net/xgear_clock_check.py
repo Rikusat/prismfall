@@ -104,9 +104,24 @@ def main():
         if i % step == 0 or i == len(cl) - 1:
             sl = interp(sw, [x[3] for x in sv], w)
             print("   %6.1f 秒 | %+7.3f 秒 | %+7.3f | %4d | %6.3f | %6.3f | %d（最長 %.2f 秒）" % (w - w0, e, dl - avg, num, lost, sl, lf, mx))
-    worst = min(errs, key=lambda t: t[1])
+    # 🔴 長いフレームの 1 枚（その描きの間は通信を受け取れない）とその後 1 秒は「追い付く間」= 別に数える。入りの最初の 1 秒（標本の前）も同じ
+    lw = [w - w0 for who, _fr, w in longs if who == "クライアント"]
+    def settled(t):
+        return t >= 1.0 and all(not (-0.01 <= t - x < 1.0) for x in lw)
+    st = [(t, e) for t, e in errs if settled(t)] or errs
+    worst = max(st, key=lambda t: abs(t[1]))
+    rec = []
+    for x in lw:
+        aft = [(t, e) for t, e in errs if t >= x - 0.01]
+        ok_t = next((t for k, (t, e) in enumerate(aft) if all(abs(e2) <= 0.1 for _t2, e2 in aft[k:k + 5])), None)
+        rec.append((x, (ok_t - x) if ok_t is not None else None, aft[0][1] if aft else 0.0))
     tail = [e for t, e in errs if t >= errs[-1][0] - 10.0]
-    print("   → いちばん遅れた時 = 入りから %.1f 秒で %+.3f 秒 ｜ 最後の 10 秒 = %+.3f 〜 %+.3f 秒" % (worst[0], worst[1], min(tail), max(tail)))
+    print("   → 追い付いた後（長いフレームから 1 秒より後）でいちばん外れた時 = 入りから %.1f 秒で %+.3f 秒 ｜ 最後の 10 秒 = %+.3f 〜 %+.3f 秒" % (worst[0], worst[1], min(tail), max(tail)))
+    for x, rt, e0 in rec:
+        print("   長いフレーム（入りから %.1f 秒）の直後の差 %+.3f 秒 → 0.1 秒以内に戻るまで %s" % (x, e0, ("%.2f 秒" % rt) if rt is not None else "🔴 戻らなかった"))
+    snaps = [l.split("[CC-CLOCK] ")[1][:90] for l in C if "自前の差しをすぐ合わせた" in l]
+    if snaps:
+        print("   自前の差しをすぐ合わせた行 %d: %s" % (len(snaps), " / ".join(x.split(": ")[1].split("｜")[0].strip() for x in snaps[-4:])))
     for who, fr, w in longs[:12]:
         print("   長いフレーム（%s）: 実 %.3f 秒・入りから %.1f 秒" % (who, fr, w - w0))
     # ③ 復帰
@@ -161,7 +176,8 @@ def main():
         rows = []
         g1 = max(abs(min(tail)), abs(max(tail)))
         rows.append(("① 最後の 10 秒の時計の差 ≤ 0.1 秒", g1 <= 0.1, "%.3f 秒" % g1))
-        rows.append(("①' いちばん遅れた時の差 ≤ 0.1 秒（入りの直後を含む）", abs(worst[1]) <= 0.1, "%+.3f 秒（入りから %.1f 秒）" % (worst[1], worst[0])))
+        rows.append(("①' 追い付いた後のいちばん大きい差 ≤ 0.1 秒（長いフレームから 1 秒より後の全部）", abs(worst[1]) <= 0.1, "%+.3f 秒（入りから %.1f 秒）" % (worst[1], worst[0])))
+        rows.append(("①'' 長いフレームの後 1 秒以内に 0.1 秒以内へ戻る（長いフレーム ≥ 1 = 証人）", bool(rec) and all(rt is not None and rt <= 1.0 for _x, rt, _e in rec), ("%d 回・最長 %.2f 秒" % (len(rec), max((rt or 99.) for _x, rt, _e in rec))) if rec else "🔴 長いフレームが無い（この行は確かめていない）"))
         rows.append(("③ 復帰の残り秒の誤差 ≤ 0.1 秒（場面 ≥ 1）", bool(res3) and max(abs(x) for x in res3) <= 0.1, ("最大 %.3f 秒・%d 回" % (max(abs(x) for x in res3), len(res3))) if res3 else "🔴 場面が無い"))
         rows.append(("④ 撃破の札が 8 秒 ± 0.25 で消える（場面 ≥ 1）", bool(res4) and max(abs(x - 8.0) for x in res4) <= 0.25, ("8 秒との差 最大 %.3f 秒・%d 回" % (max(abs(x - 8.0) for x in res4), len(res4))) if res4 else "🔴 場面が無い"))
         for nm, g, v in rows:
