@@ -5,6 +5,8 @@
      MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 42 --lag 100 --jitter 10 \
          --client-exec "xgear.CCSkillProbe 1" --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCHitTest 20" --out C:/xgear_tools/t4/hud_formA
      🔴 HUD4e（2026-12-16）: xgear.CCHitTest は 20（前の 8 = クライアントの入りが約 8 秒の時、当たりが入りの 0.4 秒後・手元の HUD の最初のフレームより前に来て「見た」扱いになった = 被弾の向き 0 行が 2 本続いた）
+     🔴 LOAD1（2026-12-17）: 開発の版のクライアントは先読みが接続の途中に入って、入りがサーバーの 21〜24 秒になった（前 約 8 秒）= xgear.CCHitTest 20 は入りの前に来て台本の行が出ない（被弾の向き 0 行）。
+         → xgear.CCHitTest 45・--sec 95 で回す（サーバーのログに「被弾の向きの台本: PLAYER 1 ←」の行が在る事が証人）
      陰性対照: --server-exec に xgear.CCTabAll 1（全部配る版）→ --out C:/xgear_tools/t4/hud_formA_neg = 手元の敵の行に制圧・与ダメ・回復が載る
      py -3 -X utf8 tools/net/xgear_hud_net_check.py C:/xgear_tools/t4/hud_formA --neg C:/xgear_tools/t4/hud_formA_neg"""
 import io

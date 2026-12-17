@@ -7,6 +7,7 @@
       --client-exec "xgear.CCSkillProbe 1, xgear.CCClockLog 0.5" \
       --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCHitTest 20, xgear.CCKillTest 36, xgear.CCClockLog 0.5" --out <dir>
   py -3 -X utf8 tools/net/xgear_clock_check.py <dir> [--gate]
+  🔴 LOAD1（2026-12-17）: 開発の版のクライアントの入りがサーバーの 21〜24 秒になった = xgear.CCHitTest 45, xgear.CCKillTest 55・--sec 95 で回す（台本 11 の撃破 = 26 秒は動かせない = 入りが 26 秒より後なら ③ の場面が 0 = 回し直す）
 
 読む物（同じ PC の 2 つのプロセス = 壁の時計 FPlatformTime::Seconds は同じ物差し）:
   [CC-CLOCK]      サーバーとクライアントの時計の行（壁・世界・Now・差し・標本の平均と数・世界の遅れ・長いフレーム）
