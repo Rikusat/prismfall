@@ -1,6 +1,6 @@
 // XGearCCGameState — CORE CONQUEST の試合の状態（全員に配る物）。🔴 完成フェーズ 段 1（docs/86 §2）。
 //   書くのはサーバー（AXGearCCGameMode・規則）だけ。クライアントは読むだけ = HUD・見え・音はここから読む（GameMode は読まない = N-2）。
-//   時計は全部「サーバーの時刻」（GetServerWorldTimeSeconds）で持つ = 始まった時刻・終わる時刻を配る（N-5）。
+//   時計は全部「サーバーの時刻」（Now() = サーバーと 1 人は GetServerWorldTimeSeconds・クライアントは世界の時計 + 自前の差し〔HUD4h = 最近 8 個の標本の最大・xgear.CCClockFix〕）で持つ = 始まった時刻・終わる時刻を配る（N-5）。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -70,7 +70,8 @@ public:
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	// 🔴 HUD4h（Ric 2026-12-17・docs/78 §5z-45）: クライアント = 世界の時計 + 自前の差し（最近の標本の最大）/ サーバー・1 人 = 前と同じ（GetServerWorldTimeSeconds）。xgear.CCClockFix 0 = 前（エンジンの 250 個の平均）
-	float Now() const;
+	float Now() const { if (bClkOwn) { return NowClient(); } return GetServerWorldTimeSeconds(); }   // 🔴 直し 4: サーバー・1 人・標本の前 = 前と同じ式を同じ場所（ヘッダ）に
+	float NowClient() const;
 	double ClockOwnDelta() const { return bClkOwn ? ClkOwnDelta : 0.; }   // 計器
 	// 🔴 HUD4h（計器）: 時計の中身を読むだけ（エンジンの保護された欄 = 差し・最後に配られた世界の時刻・標本の和と数）。配る物・型は足さない
 	void ClockProbe(double& OutDelta, double& OutRep, double& OutSum, uint32& OutNum) const { OutDelta = ServerWorldTimeSecondsDelta; OutRep = ReplicatedWorldTimeSecondsDouble; OutSum = SumServerWorldTimeSecondsDelta; OutNum = NumServerWorldTimeSecondsDeltas; }

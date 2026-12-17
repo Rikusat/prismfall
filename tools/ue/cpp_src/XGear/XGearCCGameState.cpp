@@ -93,10 +93,12 @@ static int32 GXGearCCClockFix = 1;
 static FAutoConsoleVariableRef CVarXGearCCClockFix(TEXT("xgear.CCClockFix"), GXGearCCClockFix, TEXT("CC HUD4h: クライアントの時計 Now() の作り（既定 1 = 自前の差し = 最近 8 個の標本の最大・0.25 秒より離れたらすぐ合わせる / 0 = 前 = エンジンの 250 個の平均 = 長いフレームの後 約 30 秒ずれる）。サーバーと 1 人は変わらない"));
 static float GXGearCCClockSnap = 0.25f;
 static FAutoConsoleVariableRef CVarXGearCCClockSnap(TEXT("xgear.CCClockSnap"), GXGearCCClockSnap, TEXT("CC HUD4h: 自前の差しをすぐ合わせる線（秒・既定 0.25）。これより小さい差は標本ごとに 10 % ずつ寄せる"));
-float AXGearCCGameState::Now() const
+static float GXGearCCClockSnapUp = 0.04f;
+static FAutoConsoleVariableRef CVarXGearCCClockSnapUp(TEXT("xgear.CCClockSnapUp"), GXGearCCClockSnapUp, TEXT("CC HUD4h 直し 4: 自前の差しを上向きにすぐ合わせる線（秒・既定 0.04）。これより小さい上向きの差は標本ごとに 10 % ずつ（0 = 上向きはいつでもすぐ = 直し 3）"));
+float AXGearCCGameState::NowClient() const
 {
-	if (bClkOwn && GXGearCCClockFix != 0) { if (const UWorld* W = GetWorld()) { return float(W->GetTimeSeconds() + ClkOwnDelta); } }
-	return GetServerWorldTimeSeconds();   // サーバー・1 人・標本の前 = 前と同じ式
+	if (GXGearCCClockFix != 0) { if (const UWorld* W = GetWorld()) { return float(W->GetTimeSeconds() + ClkOwnDelta); } }
+	return GetServerWorldTimeSeconds();   // xgear.CCClockFix 0 = 前（エンジンの平均）
 }
 void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
 {
@@ -112,19 +114,21 @@ void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
 	double Mx = ClkRing[0];
 	for (int32 i = 1; i < ClkRingN; ++i) { Mx = FMath::Max(Mx, ClkRing[i]); }
 	if (!bClkOwn) { ClkOwnDelta = Mx; bClkOwn = true; return; }
-	if (FMath::Abs(Mx - ClkOwnDelta) > double(FMath::Max(0.02f, GXGearCCClockSnap)))
+	if (FMath::Abs(Mx - ClkOwnDelta) > double(FMath::Max(0.02f, GXGearCCClockSnap)) || Mx - ClkOwnDelta > double(FMath::Max(0.f, GXGearCCClockSnapUp)))   // 🔴 直し 4: 上向きは 0.04 秒を越えた時だけすぐ
 	{
 		++ClkSnapN;
 		if (XGearCCClockLogSec() > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 自前の差しをすぐ合わせた（%d 回目）: %.3f → %.3f（%+.3f 秒）｜ 世界 %.3f"), ClkSnapN, ClkOwnDelta, Mx, Mx - ClkOwnDelta, W->GetTimeSeconds()); }
 		ClkOwnDelta = Mx;
 	}
-	else if (Mx > ClkOwnDelta) { ClkOwnDelta = Mx; }   // 🔴 直し 3: 上向き = すぐ（標本は正しい差しを越えない）
 	else { ClkOwnDelta += (Mx - ClkOwnDelta) * 0.1; }
 }
 
 // ════ 🔴 HUD4h（計器・製品では無い）: 時計の行 ════
 #if !UE_BUILD_SHIPPING
 static float GXGearCCClockLog = 0.f;
+static float GXGearCCClockStallMs = 0.f, GXGearCCClockStallAt = 50.f;
+static FAutoConsoleVariableRef CVarXGearCCClockStallMs(TEXT("xgear.CCClockStallMs"), GXGearCCClockStallMs, TEXT("CC HUD4h（計器・網の監査 判-3）: サーバーを世界の時刻 xgear.CCClockStallAt 秒で 1 回、この ms だけわざと止める（既定 0・時計の行を出している間だけ・製品では無い）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCClockStallAt(TEXT("xgear.CCClockStallAt"), GXGearCCClockStallAt, TEXT("CC HUD4h（計器）: サーバーを止める世界の時刻（秒・既定 50）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCClockLog(TEXT("xgear.CCClockLog"), GXGearCCClockLog, TEXT("CC HUD4h（計器）: 時計の行 [CC-CLOCK] を出す間隔（秒・既定 0 = 出さない・製品では無い）。サーバーとクライアントで同じ壁の時計（FPlatformTime）と世界の時計・Now()・差しを並べる"), ECVF_Cheat);
 #endif
 float XGearCCClockLogSec()
@@ -141,7 +145,7 @@ void XGearCCClockTick(const UWorld* W, int32 Role)
 	if (GXGearCCClockLog <= 0.f || !W) { return; }
 	const AXGearCCGameState* G = AXGearCCGameState::Get(W);
 	if (!G) { return; }
-	struct FClockSt { const UWorld* World = nullptr; double Real0 = 0., World0 = 0., LastReal = 0., LastLog = -1e9, MaxFrame = 0.; int32 Frames = 0, LongFrames = 0; };
+	struct FClockSt { const UWorld* World = nullptr; double Real0 = 0., World0 = 0., LastReal = 0., LastLog = -1e9, MaxFrame = 0.; int32 Frames = 0, LongFrames = 0; bool bStalled = false; };
 	static FClockSt St[2];
 	FClockSt& S = St[Role & 1];
 	const double Real = FPlatformTime::Seconds(), Wt = W->GetTimeSeconds();
@@ -154,6 +158,12 @@ void XGearCCClockTick(const UWorld* W, int32 Role)
 	{
 		++S.LongFrames;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 🔴 長いフレーム（%s）: 実 %.3f 秒（世界の時計は 1 フレームに 0.4 秒までしか進まない）｜ 壁 %.3f・世界 %.3f"), Role == 0 ? TEXT("サーバー") : TEXT("クライアント"), Fr, Real, Wt);
+	}
+	if (Role == 0 && GXGearCCClockStallMs > 0.f && !S.bStalled && Wt >= double(GXGearCCClockStallAt))
+	{
+		S.bStalled = true;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] サーバーをわざと止める %.0f ms（xgear.CCClockStallMs = 試しの口）｜ 壁 %.3f・世界 %.3f"), GXGearCCClockStallMs, Real, Wt);
+		FPlatformProcess::Sleep(GXGearCCClockStallMs / 1000.f);
 	}
 	if (Real - S.LastLog < double(GXGearCCClockLog)) { return; }
 	S.LastLog = Real;
