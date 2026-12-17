@@ -52,6 +52,8 @@ def show():
     print("[PKG-CFG] CC の効果の置き場 %s" % ("✅ 2 つとも一覧に在る" if not missv else "🔴 一覧に無い: %s（--cook-vfx で足す = 無いと配る版に効果が入らない恐れ）" % ", ".join(missv)))
     miss = [d for d in AUDIO_DIRS if d not in dirs]
     print("[PKG-CFG] CC の音の置き場 %s" % ("✅ 2 つとも一覧に在る" if not miss else "🔴 一覧に無い: %s（--cook-audio で足す = 無いと配る版は前のコード合成で鳴る）" % ", ".join(miss)))
+    raws = re.findall(r'^\+DirectoriesToAlwaysStageAsUFS=\(Path="([^"]+)"\)', g, re.M)
+    print("[PKG-CFG] 必ず梱包に入れる生のファイルの置き場（DirectoriesToAlwaysStageAsUFS）= %s" % (", ".join(raws) if raws else "🔴 指定なし（--stage-cc-raw で足す = 無いと配る版はタイトルへ入らず、自機が仮の箱）"))
     print("[PKG-CFG] 控え: %s / %s" % ("在る" if os.path.exists(ENGINE + ".pre_cc_only") else "無い", "在る" if os.path.exists(GAME + ".pre_cc_only") else "無い"))
     return 0
 
@@ -164,6 +166,40 @@ def cook_cc_strings():
     return cook_dirs(dirs, MARK_T, "cc_strings")
 
 
+# 🔴 PKG1（2026-12-18・REPORT_pkg1.md §3）: 製品の版（BP185）で自機が仮の箱・タイトルへ入らない = C++ が Content の下から **生のファイル**（資産でない .txt・.ttf）で読む物が
+#    梱包に 1 つも無かった: Content/XGear/Data（盤面の配置 cc_*.txt・機体の表 cc_gears.gen.txt・ステージの登録簿 stages.txt ほか 19 個）・Content/XGearFonts（HUD の書体と許諾の文 43 個）。
+#    生のファイルは Cook の対象でない = 「必ず Cook する置き場」では入らない → 「必ず梱包に入れる置き場（pak の中）」DirectoriesToAlwaysStageAsUFS に足す（道は Content からの相対）。
+#    確かめる道具 = tools/net/xgear_pkg_check.py の A（C++ の読み口から要る物を作り、梱包の一覧と照合する）。C++ に新しい生の置き場を足したら、ここの RAW_DIRS にも足す
+MARK_R = "; 🔴 tools/ue/pkg_config.py --stage-cc-raw（C++ が生のファイルで読む置き場 = 盤面の配置・機体の表・ステージの登録簿・書体を梱包に入れる・PKG1 2026-12-18）"
+RAW_DIRS = ["XGear/Data", "XGearFonts"]
+
+
+def stage_cc_raw():
+    b = GAME + ".pre_stage_cc_raw"
+    if not os.path.exists(b):
+        shutil.copy2(GAME, b)
+        print("[PKG-CFG] 控えを取った: %s" % b)
+    for d in RAW_DIRS:
+        if not os.path.isdir("C:/UE/XGear5/Content/" + d):
+            print("[PKG-CFG] 🔴 置き場が無い: Content/%s = 書かない" % d)
+            return 1
+    g = read(GAME)
+    sec = "[/Script/UnrealEd.ProjectPackagingSettings]"
+    want = ['+DirectoriesToAlwaysStageAsUFS=(Path="%s")' % d for d in RAW_DIRS]
+    add = [w for w in want if w not in g]
+    if add:
+        blk = ("" if MARK_R in g else MARK_R + "\n") + "\n".join(add)
+        if sec in g:
+            g = g.replace(sec, sec + "\n" + blk, 1)
+        else:
+            g = g.rstrip("\n") + "\n\n" + sec + "\n" + blk + "\n"
+        write(GAME, g)
+        print("[PKG-CFG] 書いた: 必ず梱包に入れる置き場（生のファイル）に %s" % ", ".join(w.split('"')[1] for w in add))
+    else:
+        print("[PKG-CFG] もう在る（何も書いていない）")
+    return show()
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -176,6 +212,7 @@ def main():
     g.add_argument("--cook-sky", action="store_true")
     g.add_argument("--cook-cc-mats", action="store_true")
     g.add_argument("--cook-cc-strings", action="store_true")
+    g.add_argument("--stage-cc-raw", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -191,6 +228,8 @@ def main():
         return cook_cc_mats()
     if a.cook_cc_strings:
         return cook_cc_strings()
+    if a.stage_cc_raw:
+        return stage_cc_raw()
     return restore()
 
 

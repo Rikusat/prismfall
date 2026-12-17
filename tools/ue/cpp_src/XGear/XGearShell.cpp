@@ -1,4 +1,5 @@
 #include "XGearShell.h"
+#include "XGearCCProbe.h"   // PKG1（計器）
 #include "UnrealClient.h"   // 🔴 段 6: 台本の枚（FScreenshotRequest）
 #include "XGearGTProbe.h"
 
@@ -148,6 +149,7 @@ const TArray<FXGearStageRow>& XGearStages()
 			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[STAGE-LIST] 登録簿を読んだ: **%d 件**（%s）"), Rows.Num(), *Path);
+		XGearCCProbe::Fact(TEXT("stages"), Rows.Num() > 0 ? FString::Printf(TEXT("stages.txt ｜ %d 件"), Rows.Num()) : FString(TEXT("🔴 無い（0 件）")));
 	}
 	return Rows;
 }

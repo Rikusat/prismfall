@@ -29,6 +29,7 @@
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
 #include "XGearTuning.h"          // L-A の値（XGearTuning::LA::CC）
 #include "XGearShell.h"           // 確認部屋の入口・Esc（部品）
+#include "XGearCCProbe.h"         // PKG1（計器）
 #include "XGearCCHudWidget.h"     // 🔴 2026-11-24: タイトルの背景の絵が在るか（在る間だけ世界の描画を止める）
 #include "Engine/GameViewportClient.h"   // 🔴 2026-11-24: タイトルの間は世界を描かない（bDisableWorldRendering）
 #include "Kismet/KismetSystemLibrary.h"  // 🔴 2026-11-24: タイトルの「終了」
@@ -792,6 +793,7 @@ void AXGearCCGameMode::FirstTick()
 			ShellActor = GetWorld()->SpawnActor<AXGearShell>(AXGearShell::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
 		}
 	}
+	XGearCCProbe::Fact(TEXT("entry"), FString::Printf(TEXT("盤面 %s ｜ シェル %s ｜ 導線の段 %s ｜ 出撃点 %d"), *CCMapShort(GetWorld()), ShellActor ? TEXT("有り") : TEXT("無し"), XGearCCFlow::StageName(XGearCCFlow::Stage()), Brd().Spawns.Num()));
 	// ---- 自機 ----
 	if (AXGearCCPawn* Me = PlayerPawn())
 	{

@@ -2,6 +2,7 @@
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCPawn.h"
 #include "XGearCCFrameRec.h"   // LOAD1（計器）
+#include "XGearCCProbe.h"      // PKG1（計器）
 #include "XGearCCVfx.h"   // 段 6 c: 撃破の効果
 #include "XGearCCFx2.h"  // P1 VFX + 手触り（docs/78 §5z-8）
 #include "GameFramework/PlayerState.h"
@@ -458,6 +459,13 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	UnderGlow->SetRelativeLocation(FVector(0.f, 0.f, -BoxH + UnderGlowZM * M2Cm));
 	Headlight->SetRelativeLocation(FVector(ExL - 15.f, 0.f, 0.f));
 	ApplyCameraCfg();
+	if (XGearCCProbe::On())
+	{
+		// PKG1（計器）: 機体ごとのメッシュと材（製品の版で仮の箱・既定の材になっていないかの証人）
+		UMaterialInterface* M0 = Body ? Body->GetMaterial(0) : nullptr;
+		XGearCCProbe::Fact(*FString::Printf(TEXT("gear %s"), *GetName()), FString::Printf(TEXT("役割 %s ｜ 鍵 %s ｜ メッシュ %s ｜ 材 0 = %s"), Roles[RoleIdx].Key, K.IsEmpty() ? TEXT("(無し)") : *K,
+			M ? *M->GetName() : TEXT("🔴 無い（仮の箱）"), M0 ? *M0->GetName() : TEXT("(無し)")));
+	}
 	if (!M && bQuietIfMissing)
 	{
 		return;

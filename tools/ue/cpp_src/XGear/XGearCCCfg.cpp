@@ -2,6 +2,7 @@
 //   GameMode から中身をそのまま移した（数・式・cvar の名前と既定・説明の文は変えていない）。世界にも GameMode にも依らない
 //   = クライアントの機体・HUD もここを読む。設定を書く側（確認部屋のキー・表の印字）は GameMode に残る。
 #include "XGearCCCfg.h"
+#include "XGearCCProbe.h"   // PKG1（計器）
 #include "XGearCCTuning.h"   // 段 7: BalanceDamageK
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -362,6 +363,7 @@ static UFont* HudFontBase()
 	const FString Rb = FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Regular.ttf");
 	if (!IFileManager::Get().FileExists(*Jp) || !IFileManager::Get().FileExists(*Rb))
 	{
+		XGearCCProbe::Miss(TEXT("font"), Jp);
 		if (!bLogged) { bLogged = true; UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 書体のファイルが無い（%s / %s）= エンジンの小さい書体のまま"), *Rb, *Jp); }
 		return Base;
 	}
@@ -376,6 +378,7 @@ static UFont* HudFontBase()
 	Fb.Name = TEXT("Regular");
 	Fb.Font = FFontData(Jp, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
 	GFont = F;
+	XGearCCProbe::Fact(TEXT("font_hud"), FString::Printf(TEXT("欧文 %s + 日本語 %s（%s）"), *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts") : TEXT("🔴 エンジン同梱 = 置き場の書体が無い")));
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] HUD の書体 = 欧文 %s + 日本語 %s（%s）・大きさ %d（エンジンの小さい書体と同じ）"),
 	       *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts の書体") : TEXT("エンジン同梱 = Apache License 2.0"), F->LegacyFontSize);
 	return GFont;
@@ -398,6 +401,7 @@ static UFont* HudFontLightBase()
 	const bool bJp = IFileManager::Get().FileExists(*JpL), bRb = IFileManager::Get().FileExists(*RbL);
 	if (!bJp || !bRb)
 	{
+		XGearCCProbe::Miss(TEXT("font"), bJp ? RbL : JpL);
 		UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 名札の細い書体が無い（欧文 %s = %s / 日本語 %s = %s）= 名札は Regular の書体のまま（assets/fonts/NotoSansJP-Light.ttf を置いて xgear_ready.py）"),
 			   *RbL, bRb ? TEXT("在る") : TEXT("無い"), *JpL, bJp ? TEXT("在る") : TEXT("無い"));
 		return Reg;
@@ -611,7 +615,7 @@ float Hud4Refl() { return FMath::Clamp(GXGearCCHud4Refl, 0.f, 1.f); }
 float Hud4TextShadow() { return FMath::Clamp(GXGearCCHud4TextShadow, 0.f, 1.f); }
 int32 HudMock() {
 #if UE_BUILD_SHIPPING
-	return 0;
+	return XGearCCProbe::On() ? GXGearCCHudMock : 0;   // 🔴 PKG1: 製品の版 = 計器（-XGearProbe=）の時だけ見本の場面を通す（引数なし = 前と同じ 0）
 #else
 	return GXGearCCHudMock;
 #endif
@@ -716,6 +720,7 @@ UFont* HudFontOfSet(int32 Set, int32 Face)
 		const FString L5 = Dir5 / TEXT("ChakraPetch-Italic-Bold.ttf"), J5 = Dir5 / TEXT("BIZUDPGothic-Bold.ttf");
 		if (!Base5 || !IFileManager::Get().FileExists(*L5) || !IFileManager::Get().FileExists(*J5))
 		{
+			XGearCCProbe::Miss(TEXT("font"), J5);
 			UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 字の種類 5（日本語の太字）の書体が無い（%s / %s）= 組 8 の字 0 で描く"), *L5, *J5);
 			return Fb5;
 		}
@@ -766,6 +771,7 @@ UFont* HudFontOfSet(int32 Set, int32 Face)
 	const FString J = Dir / Jp[Set][Face == 1 ? 1 : 0];
 	if (!IFileManager::Get().FileExists(*L) || !IFileManager::Get().FileExists(*J))
 	{
+		XGearCCProbe::Miss(TEXT("font"), FString::Printf(TEXT("%s / %s"), *L, *J));
 		UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 書体の組 %d の字 %d が無い（%s / %s）= 前の書体で描く（assets/fonts/cand を置いて xgear_ready.py）"), Set, Face, *L, *J);
 		return Fallback;
 	}
