@@ -69,7 +69,9 @@ public:
 	uint8 TuneBits() const { return uint8(Rule5t >> 8); }
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
-	float Now() const { return GetServerWorldTimeSeconds(); }
+	// 🔴 HUD4h（Ric 2026-12-17・docs/78 §5z-45）: クライアント = 世界の時計 + 自前の差し（最近の標本の最大）/ サーバー・1 人 = 前と同じ（GetServerWorldTimeSeconds）。xgear.CCClockFix 0 = 前（エンジンの 250 個の平均）
+	float Now() const;
+	double ClockOwnDelta() const { return bClkOwn ? ClkOwnDelta : 0.; }   // 計器
 	// 🔴 HUD4h（計器）: 時計の中身を読むだけ（エンジンの保護された欄 = 差し・最後に配られた世界の時刻・標本の和と数）。配る物・型は足さない
 	void ClockProbe(double& OutDelta, double& OutRep, double& OutSum, uint32& OutNum) const { OutDelta = ServerWorldTimeSecondsDelta; OutRep = ReplicatedWorldTimeSecondsDouble; OutSum = SumServerWorldTimeSecondsDelta; OutNum = NumServerWorldTimeSecondsDeltas; }
 	float Elapsed() const { return (MatchStartTime >= 0.f) ? FMath::Max(0.f, ((EndedTime >= 0.f) ? EndedTime : Now()) - MatchStartTime) : 0.f; }
@@ -77,6 +79,14 @@ public:
 	float Score(int32 Team) const { return Team == 0 ? ScoreA : ScoreB; }
 	bool IsContested() const { return bCoreContested; }
 	static AXGearCCGameState* Get(const UWorld* W);
+protected:
+	virtual void OnRep_ReplicatedWorldTimeSecondsDouble() override;   // 🔴 HUD4h: 配られた世界の時刻が届くたび = 自前の標本も取る（エンジンの平均はそのまま回す）
+private:
+	// 🔴 HUD4h: 自前の差し（クライアントの手元だけ・配らない・足した欄 = クラスの末尾）
+	double ClkRing[8] = { 0., 0., 0., 0., 0., 0., 0., 0. };
+	int32 ClkRingN = 0, ClkRingAt = 0, ClkSnapN = 0;
+	double ClkOwnDelta = 0.;
+	bool bClkOwn = false;
 };
 
 // 機体の持ち主ごとの状態（全員に配る物）。チーム・ロール・成績・復帰の時刻

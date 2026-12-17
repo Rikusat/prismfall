@@ -86,6 +86,36 @@ void AXGearCCPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(AXGearCCPlayerState, bIsBot);
 }
 
+// ════ 🔴 HUD4h 直し 1: クライアントの時計 = 自前の差し ════
+static int32 GXGearCCClockFix = 1;
+static FAutoConsoleVariableRef CVarXGearCCClockFix(TEXT("xgear.CCClockFix"), GXGearCCClockFix, TEXT("CC HUD4h: クライアントの時計 Now() の作り（既定 1 = 自前の差し = 最近 8 個の標本の最大・0.25 秒より離れたらすぐ合わせる / 0 = 前 = エンジンの 250 個の平均 = 長いフレームの後 約 30 秒ずれる）。サーバーと 1 人は変わらない"));
+static float GXGearCCClockSnap = 0.25f;
+static FAutoConsoleVariableRef CVarXGearCCClockSnap(TEXT("xgear.CCClockSnap"), GXGearCCClockSnap, TEXT("CC HUD4h: 自前の差しをすぐ合わせる線（秒・既定 0.25）。これより小さい差は標本ごとに 10 % ずつ寄せる"));
+float AXGearCCGameState::Now() const
+{
+	if (bClkOwn && GXGearCCClockFix != 0) { if (const UWorld* W = GetWorld()) { return float(W->GetTimeSeconds() + ClkOwnDelta); } }
+	return GetServerWorldTimeSeconds();   // サーバー・1 人・標本の前 = 前と同じ式
+}
+void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
+{
+	Super::OnRep_ReplicatedWorldTimeSecondsDouble();
+	const UWorld* W = GetWorld();
+	if (!W) { return; }
+	ClkRing[ClkRingAt] = ReplicatedWorldTimeSecondsDouble - W->GetTimeSeconds();
+	ClkRingAt = (ClkRingAt + 1) % 8;
+	ClkRingN = FMath::Min(ClkRingN + 1, 8);
+	double Mx = ClkRing[0];
+	for (int32 i = 1; i < ClkRingN; ++i) { Mx = FMath::Max(Mx, ClkRing[i]); }
+	if (!bClkOwn) { ClkOwnDelta = Mx; bClkOwn = true; return; }
+	if (FMath::Abs(Mx - ClkOwnDelta) > double(FMath::Max(0.02f, GXGearCCClockSnap)))
+	{
+		++ClkSnapN;
+		if (XGearCCClockLogSec() > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 自前の差しをすぐ合わせた（%d 回目）: %.3f → %.3f（%+.3f 秒）｜ 世界 %.3f"), ClkSnapN, ClkOwnDelta, Mx, Mx - ClkOwnDelta, W->GetTimeSeconds()); }
+		ClkOwnDelta = Mx;
+	}
+	else { ClkOwnDelta += (Mx - ClkOwnDelta) * 0.1; }
+}
+
 // ════ 🔴 HUD4h（計器・製品では無い）: 時計の行 ════
 #if !UE_BUILD_SHIPPING
 static float GXGearCCClockLog = 0.f;
@@ -123,8 +153,8 @@ void XGearCCClockTick(const UWorld* W, int32 Role)
 	S.LastLog = Real;
 	double Dl = 0., Rp = 0., Sm = 0.; uint32 Nm = 0;
 	G->ClockProbe(Dl, Rp, Sm, Nm);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 役 %s（%s）｜ 壁 %.3f ｜ 世界 %.3f ｜ Now %.3f ｜ 差し %.4f ｜ 配られた世界 %.3f ｜ 標本の平均 %.4f（数 %u）｜ 世界の遅れ %.3f 秒（壁の進み − 世界の進み）｜ 長いフレーム %d・最長 %.3f ｜ フレーム %d"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 役 %s（%s）｜ 壁 %.3f ｜ 世界 %.3f ｜ Now %.3f ｜ 差し %.4f ｜ 配られた世界 %.3f ｜ 標本の平均 %.4f（数 %u）｜ 世界の遅れ %.3f 秒（壁の進み − 世界の進み）｜ 長いフレーム %d・最長 %.3f ｜ フレーム %d ｜ 自前の差し %.4f"),
 	       Role == 0 ? TEXT("サーバー") : TEXT("クライアント"), W->GetNetMode() == NM_Client ? TEXT("クライアントの世界") : (W->GetNetMode() == NM_DedicatedServer ? TEXT("専用サーバー") : TEXT("1 人 / 親")),
-	       Real, Wt, double(G->Now()), Dl, Rp, Nm > 0 ? Sm / double(Nm) : 0., Nm, (Real - S.Real0) - (Wt - S.World0), S.LongFrames, S.MaxFrame, S.Frames);
+	       Real, Wt, double(G->Now()), Dl, Rp, Nm > 0 ? Sm / double(Nm) : 0., Nm, (Real - S.Real0) - (Wt - S.World0), S.LongFrames, S.MaxFrame, S.Frames, G->ClockOwnDelta());
 #endif
 }
