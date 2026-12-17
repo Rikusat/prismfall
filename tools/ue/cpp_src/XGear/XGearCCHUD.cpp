@@ -182,6 +182,7 @@ void AXGearCCHUD::DrawHUD()
 	Super::DrawHUD();
 	XGearCCFlow::TickMenuFps(GetWorld());   // 🔴 docs/78 §5z-29 段 2: 試合の外の画面だけ fps の上限（手元だけ）
 	XGearCCCfg::SyncBlueTeam(GetWorld());   // 🔴 docs/100 §7.1: 青のチームの番号（サーバーが配る）を写す
+	XGearCCClockTick(GetWorld(), 1);   // 🔴 HUD4h（計器・製品では無い・既定は何もしない）
 	if (!GXGearCCHudSeq.IsEmpty())
 	{
 		static double SeqT0 = -1.0; static int32 SeqIdx = -1;

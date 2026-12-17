@@ -70,6 +70,8 @@ public:
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	float Now() const { return GetServerWorldTimeSeconds(); }
+	// 🔴 HUD4h（計器）: 時計の中身を読むだけ（エンジンの保護された欄 = 差し・最後に配られた世界の時刻・標本の和と数）。配る物・型は足さない
+	void ClockProbe(double& OutDelta, double& OutRep, double& OutSum, uint32& OutNum) const { OutDelta = ServerWorldTimeSecondsDelta; OutRep = ReplicatedWorldTimeSecondsDouble; OutSum = SumServerWorldTimeSecondsDelta; OutNum = NumServerWorldTimeSecondsDeltas; }
 	float Elapsed() const { return (MatchStartTime >= 0.f) ? FMath::Max(0.f, ((EndedTime >= 0.f) ? EndedTime : Now()) - MatchStartTime) : 0.f; }
 	float Remaining() const { return FMath::Max(0.f, MatchLengthSec - Elapsed()); }
 	float Score(int32 Team) const { return Team == 0 ? ScoreA : ScoreB; }
@@ -104,3 +106,7 @@ class XGEAR5_API AXGearCCPlayerController : public APlayerController
 {
 	GENERATED_BODY()
 };
+
+// 🔴 HUD4h（計器・製品では無い）: 時計の行 [CC-CLOCK]（Role 0 = サーバー・1 = クライアントの HUD）。毎フレーム呼ぶ = xgear.CCClockLog 秒ごとに 1 行
+void XGearCCClockTick(const UWorld* W, int32 Role);
+float XGearCCClockLogSec();

@@ -1434,6 +1434,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		{
 			XGearCCSimStat::FBotScope RuleCost(1);
 			Rules->Tick(DeltaSeconds);
+			XGearCCClockTick(GetWorld(), 0);   // 🔴 HUD4h（計器・製品では無い・既定は何もしない）
 		}
 	}
 	XGearCCSimStat::Pace();   // 🔴 段 5: 無人の試合の歩調（固定の刻みのときだけ）

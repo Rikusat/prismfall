@@ -85,3 +85,46 @@ void AXGearCCPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, RespawnAtTime, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
 	DOREPLIFETIME(AXGearCCPlayerState, bIsBot);
 }
+
+// ════ 🔴 HUD4h（計器・製品では無い）: 時計の行 ════
+#if !UE_BUILD_SHIPPING
+static float GXGearCCClockLog = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCClockLog(TEXT("xgear.CCClockLog"), GXGearCCClockLog, TEXT("CC HUD4h（計器）: 時計の行 [CC-CLOCK] を出す間隔（秒・既定 0 = 出さない・製品では無い）。サーバーとクライアントで同じ壁の時計（FPlatformTime）と世界の時計・Now()・差しを並べる"), ECVF_Cheat);
+#endif
+float XGearCCClockLogSec()
+{
+#if !UE_BUILD_SHIPPING
+	return GXGearCCClockLog;
+#else
+	return 0.f;
+#endif
+}
+void XGearCCClockTick(const UWorld* W, int32 Role)
+{
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCClockLog <= 0.f || !W) { return; }
+	const AXGearCCGameState* G = AXGearCCGameState::Get(W);
+	if (!G) { return; }
+	struct FClockSt { const UWorld* World = nullptr; double Real0 = 0., World0 = 0., LastReal = 0., LastLog = -1e9, MaxFrame = 0.; int32 Frames = 0, LongFrames = 0; };
+	static FClockSt St[2];
+	FClockSt& S = St[Role & 1];
+	const double Real = FPlatformTime::Seconds(), Wt = W->GetTimeSeconds();
+	if (S.World != W) { S = FClockSt(); S.World = W; S.Real0 = Real; S.World0 = Wt; S.LastReal = Real; }   // 世界ごとに始める
+	const double Fr = Real - S.LastReal;
+	S.LastReal = Real;
+	++S.Frames;
+	if (Fr > S.MaxFrame) { S.MaxFrame = Fr; }
+	if (Fr > 0.4)
+	{
+		++S.LongFrames;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 🔴 長いフレーム（%s）: 実 %.3f 秒（世界の時計は 1 フレームに 0.4 秒までしか進まない）｜ 壁 %.3f・世界 %.3f"), Role == 0 ? TEXT("サーバー") : TEXT("クライアント"), Fr, Real, Wt);
+	}
+	if (Real - S.LastLog < double(GXGearCCClockLog)) { return; }
+	S.LastLog = Real;
+	double Dl = 0., Rp = 0., Sm = 0.; uint32 Nm = 0;
+	G->ClockProbe(Dl, Rp, Sm, Nm);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 役 %s（%s）｜ 壁 %.3f ｜ 世界 %.3f ｜ Now %.3f ｜ 差し %.4f ｜ 配られた世界 %.3f ｜ 標本の平均 %.4f（数 %u）｜ 世界の遅れ %.3f 秒（壁の進み − 世界の進み）｜ 長いフレーム %d・最長 %.3f ｜ フレーム %d"),
+	       Role == 0 ? TEXT("サーバー") : TEXT("クライアント"), W->GetNetMode() == NM_Client ? TEXT("クライアントの世界") : (W->GetNetMode() == NM_DedicatedServer ? TEXT("専用サーバー") : TEXT("1 人 / 親")),
+	       Real, Wt, double(G->Now()), Dl, Rp, Nm > 0 ? Sm / double(Nm) : 0., Nm, (Real - S.Real0) - (Wt - S.World0), S.LongFrames, S.MaxFrame, S.Frames);
+#endif
+}

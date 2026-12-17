@@ -4649,6 +4649,17 @@ int32 AXGearCCHUD::DrawH4Feed(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FXGearCCKillRow& K = G->KillFeed[i];
 			if (Now - K.Time <= 8.f) { Rows.Add({ K.Killer, K.Victim, int32(K.KillerTeam), int32(K.VictimTeam), RoleOf(K.Killer), RoleOf(K.Victim) }); }
 		}
+		{
+			// 🔴 HUD4h（計器・製品では無い）: 撃破の札の行の数が変わった時（出た・消えた）
+			static int32 ClkFeedN = 0;
+			if (XGearCCClockLogSec() > 0.f && Rows.Num() != ClkFeedN)
+			{
+				float Told = -1.f, Tnew = -1.f;
+				for (const FXGearCCKillRow& Kq : G->KillFeed) { if (Now - Kq.Time <= 8.f) { if (Told < 0.f) { Told = Kq.Time; } Tnew = Kq.Time; } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK-FEED] 撃破の札の行 %d → %d ｜ 出ている行の時刻 古い %.3f・新しい %.3f ｜ Now %.3f ｜ 壁 %.3f"), ClkFeedN, Rows.Num(), Told, Tnew, Now, FPlatformTime::Seconds());
+				ClkFeedN = Rows.Num();
+			}
+		}
 	}
 	if (Rows.Num() == 0) { return 0; }
 	int32 NAl = FMath::Clamp(GXGearCCHudMockAllyN, 0, 4);   // 🔴 HUD4e: 見本の場面の味方の数（xgear.CCHudMockAllyN）
@@ -5347,6 +5358,17 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (bMock3) { Tot = 10.f; Rem = (TmMock >= 0.f) ? FMath::Max(0.f, 10.f - TmMock) : (XGearCCCfg::Resp4MockRun() != 0 ? 10.f - FMath::Fmod(T, 10.f) : 7.f); }
 	else if (Me->bDead) { Rem = FMath::Max(0.f, Me->NetSkill.RespawnAt - G->Now()); if (Rem > LookRespawnTot) { LookRespawnTot = Rem; } Tot = LookRespawnTot; RespRemKeep = Rem; RespTotKeep = Tot; }
 	else { Rem = 0.f; Tot = RespTotKeep; }
+	{
+		// 🔴 HUD4h（計器・製品では無い）: 復帰の残り秒（0.5 秒ごと）と、倒れが終わったのを見た時
+		static double ClkRespT = -1e9; static bool bClkDead = false;
+		if (XGearCCClockLogSec() > 0.f && !bMock3)
+		{
+			const double Rw = FPlatformTime::Seconds();
+			if (Me->bDead && (Rw - ClkRespT >= 0.5 || !bClkDead)) { ClkRespT = Rw; UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK-RESP] 残り %.3f 秒（復帰の時刻 %.3f − Now %.3f）｜ 壁 %.3f"), Me->NetSkill.RespawnAt - G->Now(), Me->NetSkill.RespawnAt, G->Now(), Rw); }
+			if (!Me->bDead && bClkDead) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK-RESP] 倒れが終わったのを見た（復帰）｜ Now %.3f ｜ 壁 %.3f"), G->Now(), Rw); }
+			bClkDead = Me->bDead;
+		}
+	}
 	const bool bKnown = Tot > 0.1f;
 	// 🔴 段 G2: 残り 5.00 秒からの秒 Td（−1 = まだ）。短い待ち（5 秒より短い）= 始めから 5 秒の所を逆算する
 	float Td = -1.f;
