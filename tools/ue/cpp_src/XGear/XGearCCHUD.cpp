@@ -7,6 +7,7 @@
 #include "XGearCCFx2.h"  // P1 VFX: 合図のフレームの計器（C-360）
 #include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
 #include "XGearCCFrameRec.h"    // LOAD1（計器）
+#include "XGearCCPreload.h"     // LOAD1 直し 4: 入りの暗い画面
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
 #include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
@@ -185,6 +186,7 @@ void AXGearCCHUD::DrawHUD()
 	XGearCCFlow::TickMenuFps(GetWorld());   // 🔴 docs/78 §5z-29 段 2: 試合の外の画面だけ fps の上限（手元だけ）
 	XGearCCCfg::SyncBlueTeam(GetWorld());   // 🔴 docs/100 §7.1: 青のチームの番号（サーバーが配る）を写す
 	XGearCCClockTick(GetWorld(), 1);   // 🔴 HUD4h（計器・製品では無い・既定は何もしない）
+	XGearCCEntry::NoteHudDraw();        // 🔴 LOAD1 直し 4: 入りの暗い画面が明ける条件（HUD が描いた回数）
 	if (!GXGearCCHudSeq.IsEmpty())
 	{
 		static double SeqT0 = -1.0; static int32 SeqIdx = -1;

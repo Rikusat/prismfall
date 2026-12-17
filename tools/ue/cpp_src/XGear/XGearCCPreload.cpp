@@ -22,14 +22,94 @@
 #include "XGearCCGameMode.h"
 #include "XGearCCTuning.h"
 #include "XGearCCVfx.h"
+#include "XGearCCPreload.h"
+#include "XGearCCGameState.h"
+#include "Containers/Ticker.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/Colors/SColorBlock.h"
 
 static int32 GXGearCCPreloadEarly = 1;
 static FAutoConsoleVariableRef CVarXGearCCPreloadEarly(TEXT("xgear.CCPreloadEarly"), GXGearCCPreloadEarly, TEXT("CC LOAD1: 効果の先読みを、世界を読み込んだ直後（画が出る前）に済ませる（既定 1）。0 = 前（試合の見えの役の最初の Tick = 画が出た直後に止まる）。次に世界を読み込む時から効く"));
 
+static int32 GXGearCCEntryCover = 1;
+static FAutoConsoleVariableRef CVarXGearCCEntryCover(TEXT("xgear.CCEntryCover"), GXGearCCEntryCover, TEXT("CC LOAD1: 世界を読み込んだ直後の暗い画面を、準備のフレームが落ち着くまで保つ（既定 1）。0 = 前（読み込みが終わった最初のフレームから画が出る = 直後に長いフレームが見える）"));
+static float GXGearCCEntryCoverFade = 0.2f;
+static FAutoConsoleVariableRef CVarXGearCCEntryCoverFade(TEXT("xgear.CCEntryCoverFade"), GXGearCCEntryCoverFade, TEXT("CC LOAD1: 暗い画面が明ける秒（既定 0.2・0 = すぐ）"));
+static float GXGearCCEntryCoverMax = 4.f;
+static FAutoConsoleVariableRef CVarXGearCCEntryCoverMax(TEXT("xgear.CCEntryCoverMax"), GXGearCCEntryCoverMax, TEXT("CC LOAD1: 暗い画面を保つ上限の秒（既定 4 = 準備が落ち着かなくても明ける）"));
+
 namespace
 {
+	// ════ 直し 4: 入りの暗い画面 ════
+	struct FXGearCCEntryCoverSt
+	{
+		TSharedPtr<SWidget> Widget;
+		TWeakObjectPtr<UWorld> World;
+		TWeakObjectPtr<UGameViewportClient> Vp;
+		double T0 = 0., LastT = 0., FadeT0 = -1.;
+		int32 Good = 0, HudDraws = 0;
+		float Alpha = 1.f;
+		FTSTicker::FDelegateHandle Tick;
+	};
+	FXGearCCEntryCoverSt GCover;
+
+	void XGearCCEntryCoverOff()
+	{
+		if (GCover.Widget.IsValid() && GCover.Vp.IsValid()) { GCover.Vp->RemoveViewportWidgetContent(GCover.Widget.ToSharedRef()); }
+		GCover.Widget.Reset();
+		if (GCover.Tick.IsValid()) { FTSTicker::GetCoreTicker().RemoveTicker(GCover.Tick); GCover.Tick.Reset(); }
+	}
+
+	bool XGearCCEntryCoverTick(float)
+	{
+		const double N = FPlatformTime::Seconds();
+		const double Dt = N - GCover.LastT;
+		GCover.LastT = N;
+		UWorld* W = GCover.World.Get();
+		if (!W || !GCover.Widget.IsValid()) { XGearCCEntryCoverOff(); return false; }
+		if (GCover.FadeT0 < 0.)
+		{
+			const bool bReady = AXGearCCGameState::Get(W) != nullptr && GCover.HudDraws >= 2;
+			GCover.Good = (bReady && Dt < 0.060) ? GCover.Good + 1 : 0;
+			const bool bTimeout = N - GCover.T0 > double(FMath::Max(0.2f, GXGearCCEntryCoverMax));
+			if (GCover.Good >= 3 || bTimeout)
+			{
+				GCover.FadeT0 = N;
+				XGearCCFrameRec::Mark(TEXT("cover_off"), false);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-ENTRY] 入りの暗い画面を明ける: 保った %.2f 秒（%s）・HUD の描き %d 回"), N - GCover.T0, bTimeout ? TEXT("🔴 上限で明けた") : TEXT("準備のフレームが落ち着いた"), GCover.HudDraws);
+			}
+			return true;
+		}
+		const float Fd = FMath::Max(0.f, GXGearCCEntryCoverFade);
+		const float U = Fd > 0.001f ? FMath::Clamp(float(N - GCover.FadeT0) / Fd, 0.f, 1.f) : 1.f;
+		GCover.Alpha = (1.f - U) * (1.f - U);   // 画が現れる = 減速で明ける
+		if (U >= 1.f) { XGearCCEntryCoverOff(); return false; }
+		return true;
+	}
+
+	void XGearCCEntryCoverOn(UWorld* W)
+	{
+		XGearCCEntryCoverOff();
+		static int32 CmdV = -2;
+		if (CmdV == -2) { CmdV = -1; int32 V = 0; if (FParse::Value(FCommandLine::Get(), TEXT("-XGearEntryCover="), V)) { CmdV = V; } }
+		if ((CmdV >= 0 ? CmdV : GXGearCCEntryCover) == 0) { return; }
+		if (!W || !W->IsGameWorld() || W->GetNetMode() == NM_DedicatedServer || !GEngine || !GEngine->GameViewport || !FApp::CanEverRender()) { return; }
+		const AWorldSettings* Ws = W->GetWorldSettings();
+		if (!Ws || !Ws->DefaultGameMode || !Ws->DefaultGameMode->IsChildOf(AXGearCCGameMode::StaticClass())) { return; }
+		GCover = FXGearCCEntryCoverSt();
+		GCover.World = W;
+		GCover.Vp = GEngine->GameViewport;
+		GCover.T0 = GCover.LastT = FPlatformTime::Seconds();
+		GCover.Widget = SNew(SColorBlock).Color_Lambda([]() { return FLinearColor(0.f, 0.f, 0.f, GCover.Alpha); }).Visibility(EVisibility::HitTestInvisible);
+		GEngine->GameViewport->AddViewportWidgetContent(GCover.Widget.ToSharedRef(), 32000);
+		GCover.Tick = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&XGearCCEntryCoverTick));
+		XGearCCFrameRec::Mark(TEXT("cover_on"), false);
+	}
+
 	void XGearCCPreloadEarlyRun(UWorld* W)
 	{
+		XGearCCEntryCoverOn(W);   // 🔴 直し 4: 先に暗い画面（先読みと同じフレームの中 = 間に画は出ない）
 		if (!W || !W->IsGameWorld()) { return; }
 		static int32 CmdV = -2;
 		if (CmdV == -2) { CmdV = -1; int32 V = 0; if (FParse::Value(FCommandLine::Get(), TEXT("-XGearPreloadEarly="), V)) { CmdV = V; } }
@@ -83,3 +163,5 @@ namespace
 	// 🔴 ObjectSystemReady = 起動のマップを読む前（EndOfEngineInit だと起動のマップの分を取りこぼす）。モジュールが後から読まれた時はその場で走る
 	FDelayedAutoRegisterHelper GXGearCCPreloadInit(EDelayedRegisterRunPhase::ObjectSystemReady, []() { FCoreUObjectDelegates::PostLoadMapWithWorld.AddStatic(&XGearCCPreloadEarlyRun); });
 }
+
+void XGearCCEntry::NoteHudDraw() { if (GCover.Widget.IsValid()) { ++GCover.HudDraws; } }

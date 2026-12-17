@@ -87,10 +87,16 @@ def main():
         own = [f for f in frames if f[0] <= rev < f[0] + f[1] / 1000.0]
         if own:
             rev = own[0][0] + own[0][1] / 1000.0
+    # 🔴 直し 4: 入りの暗い画面が在る時 = 画が出た時 = 暗い画面が明け始めた時（cover_off）。最後に読み込んだ世界の物
+    t_last_map = max([t for t in maps if ("join_travel" not in M or t > M["join_travel"])] or [0.0])
+    covs = [t for t, n in ML if n == "cover_off" and t >= t_last_map]
+    cover = bool(covs)
+    if covs:
+        rev = covs[0]
     lo = [f for f in frames if f[1] > 100.0]
     print("① 印（プロセスの始まりからの秒）: 世界が始まった %s ｜ HUD の最初の描き %s ｜ 自機を動かせる %s" % tuple(("%.2f 秒（%s）" % (v, k)) if k else "🔴 無い" for k, v in (gs, hud, mov)))
     if rev is not None:
-        print("   画が出た時（HUD の最初の描きのフレームの終わり）= %.2f 秒" % rev)
+        print("   画が出た時（%s）= %.2f 秒" % ("入りの暗い画面が明け始めた" if cover else "HUD の最初の描きのフレームの終わり", rev))
     print("② 100 ms を越えたフレーム %d 個: %s" % (len(lo), " / ".join("%.0f ms（%.2f 秒%s）" % (d, t, "" if rev is None else ("・画の前" if t < rev - 0.001 else "・画の後 +%.2f" % (t - rev))) for t, d, _n in sorted(lo, key=lambda x: -x[1])[:10])))
     after = [f for f in frames if rev is not None and rev - 0.001 <= f[0] <= rev + 30.0]
     if after:
@@ -103,6 +109,9 @@ def main():
         r0 = M["hud_first_local"]
         own = [f for f in frames if f[0] <= r0 < f[0] + f[1] / 1000.0]
         r0 = (own[0][0] + own[0][1] / 1000.0) if own else r0
+        c0 = [t for t, n in ML if n == "cover_off" and t < M.get("join_travel", 1e9)]
+        if c0:
+            r0 = c0[0]
         end = min(M.get("join_travel", r0 + 30.0), r0 + 30.0)
         loc = [f for f in frames if r0 - 0.001 <= f[0] < end]
         if loc:
