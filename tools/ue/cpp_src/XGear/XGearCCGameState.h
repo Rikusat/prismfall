@@ -85,7 +85,7 @@ protected:
 private:
 	// 🔴 HUD4h: 自前の差し（クライアントの手元だけ・配らない・足した欄 = クラスの末尾）
 	double ClkRing[8] = { 0., 0., 0., 0., 0., 0., 0., 0. };
-	int32 ClkRingN = 0, ClkRingAt = 0, ClkSnapN = 0;
+	int32 ClkRingN = 0, ClkRingAt = 0, ClkSnapN = 0, ClkFastN = 0;   // ClkFastN = 直し 5: 追い付く間の残りの標本の数
 	double ClkOwnDelta = 0.;
 	bool bClkOwn = false;
 };

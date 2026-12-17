@@ -114,10 +114,13 @@ void AXGearCCGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
 	double Mx = ClkRing[0];
 	for (int32 i = 1; i < ClkRingN; ++i) { Mx = FMath::Max(Mx, ClkRing[i]); }
 	if (!bClkOwn) { ClkOwnDelta = Mx; bClkOwn = true; return; }
-	if (FMath::Abs(Mx - ClkOwnDelta) > double(FMath::Max(0.02f, GXGearCCClockSnap)) || Mx - ClkOwnDelta > double(FMath::Max(0.f, GXGearCCClockSnapUp)))   // 🔴 直し 4: 上向きは 0.04 秒を越えた時だけすぐ
+	const bool bBig = FMath::Abs(Mx - ClkOwnDelta) > double(FMath::Max(0.02f, GXGearCCClockSnap));
+	if (ClkFastN > 0) { --ClkFastN; }
+	if (bBig) { ClkFastN = 16; }   // 🔴 直し 5: 大きく合わせた後の約 2 秒 = 追い付く間（上向きはいつでもすぐ）
+	if (bBig || Mx - ClkOwnDelta > double(ClkFastN > 0 ? 0.f : FMath::Max(0.f, GXGearCCClockSnapUp)))   // 🔴 直し 4: 追い付いた後の上向きは 0.04 秒を越えた時だけすぐ
 	{
 		++ClkSnapN;
-		if (XGearCCClockLogSec() > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 自前の差しをすぐ合わせた（%d 回目）: %.3f → %.3f（%+.3f 秒）｜ 世界 %.3f"), ClkSnapN, ClkOwnDelta, Mx, Mx - ClkOwnDelta, W->GetTimeSeconds()); }
+		if (XGearCCClockLogSec() > 0.f && bBig) { UE_LOG(LogTemp, Warning, TEXT("[CC-CLOCK] 自前の差しをすぐ合わせた（%d 回目）: %.3f → %.3f（%+.3f 秒）｜ 世界 %.3f"), ClkSnapN, ClkOwnDelta, Mx, Mx - ClkOwnDelta, W->GetTimeSeconds()); }
 		ClkOwnDelta = Mx;
 	}
 	else { ClkOwnDelta += (Mx - ClkOwnDelta) * 0.1; }

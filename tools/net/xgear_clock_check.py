@@ -119,6 +119,13 @@ def main():
     print("   → 追い付いた後（長いフレームから 1 秒より後）でいちばん外れた時 = 入りから %.1f 秒で %+.3f 秒 ｜ 最後の 10 秒 = %+.3f 〜 %+.3f 秒" % (worst[0], worst[1], min(tail), max(tail)))
     for x, rt, e0 in rec:
         print("   長いフレーム（入りから %.1f 秒）の直後の差 %+.3f 秒 → 0.1 秒以内に戻るまで %s" % (x, e0, ("%.2f 秒" % rt) if rt is not None else "🔴 戻らなかった"))
+    # 自前の差しの跳び（追い付いた後・行どうしの差）= 網の監査 HUD4h の気づき 1（鋸の形）
+    own = [(float(m.group(1)), float(m.group(2))) for l in C for m in [re.search(r"\[CC-CLOCK\] 役 クライアント.*｜ 壁 ([\d.]+) ｜.*｜ 自前の差し ([\d.\-]+)", l)] if m]
+    own = [(w - w0, v) for w, v in own if settled(w - w0)]
+    if len(own) > 20:
+        st2 = [own[k + 1][1] - own[k][1] for k in range(len(own) - 1) if own[k + 1][0] - own[k][0] < 0.5]
+        vs = [v for _t, v in own]
+        print("   自前の差し（追い付いた後・%d 行）: 幅 %.1f ms ｜ 行どうしの上向きの跳び 最大 %+.1f ms・下向き 最大 %+.1f ms" % (len(own), (max(vs) - min(vs)) * 1000.0, max(st2) * 1000.0, min(st2) * 1000.0))
     snaps = [l.split("[CC-CLOCK] ")[1][:90] for l in C if "自前の差しをすぐ合わせた" in l]
     if snaps:
         print("   自前の差しをすぐ合わせた行 %d: %s" % (len(snaps), " / ".join(x.split(": ")[1].split("｜")[0].strip() for x in snaps[-4:])))
