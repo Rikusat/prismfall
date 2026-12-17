@@ -178,6 +178,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudSeqVar(TEXT("xgear.CCHudSeqVar"), G
 
 void AXGearCCHUD::DrawHUD()
 {
+	XGearCCFrameRec::FScope RecSc(TEXT("hud_draw"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_HUD_DrawHUD);
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();

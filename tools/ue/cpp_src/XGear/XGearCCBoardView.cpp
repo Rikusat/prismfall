@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCBoardView.h"
+#include "XGearCCFrameRec.h"   // LOAD1（計器）
 #include "XGearCCFx2.h"
 #include "XGearCCCfg.h"
 #include "XGearCCBoard.h"
@@ -281,6 +282,7 @@ void AXGearCCBoardView::SetSelfDrive()
 
 void AXGearCCBoardView::Tick(float DeltaSeconds)
 {
+	XGearCCFrameRec::FScope RecSc(TEXT("bv_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_BoardView_Tick);
 	Super::Tick(DeltaSeconds);
 	if (!bSelfDrive) { return; }

@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCCombatView.h"
+#include "XGearCCFrameRec.h"   // LOAD1（計器）
 #include "XGearCCVfx.h"   // 🔴 段 6 c: Niagara の効果の層
 #include "Components/BoxComponent.h"
 #include "XGearCCCfg.h"
@@ -112,6 +113,7 @@ static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), G
 
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
+	XGearCCFrameRec::FScope RecSc(TEXT("cv_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
 	X2End();   // 素材の回: 前のフレームに置かれなかったメッシュの効果を消す
 	FrPawns.Reset(); FrWalls.Reset(); FrDrones.Reset();

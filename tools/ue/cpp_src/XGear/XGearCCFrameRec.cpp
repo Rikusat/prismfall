@@ -18,6 +18,8 @@
 #include "HAL/PlatformTime.h"
 #include "UObject/UObjectGlobals.h"
 #include "ShaderPipelineCache.h"
+#include "RenderCore.h"
+#include "RenderTimer.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 
@@ -53,7 +55,8 @@ namespace
 		const double N = FPlatformTime::Seconds();
 		const double Dt = (GRec.Frame > 0) ? (N - GRec.LastBegin) * 1000.0 : 0.0;
 		GRec.LastBegin = N;
-		GRec.Lines.Add(FString::Printf(TEXT("F,%llu,%.4f,%.2f,%d"), GRec.Frame, N - GRec.T0, Dt, FShaderPipelineCache::NumPrecompilesRemaining()));
+		GRec.Lines.Add(FString::Printf(TEXT("F,%llu,%.4f,%.2f,%d,%.2f,%.2f,%.2f"), GRec.Frame, N - GRec.T0, Dt, FShaderPipelineCache::NumPrecompilesRemaining(),
+			FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)));   // 🔴 計器 2: 前のフレームのスレッドごとの ms
 		++GRec.Frame;
 		if (!GRec.JoinAddr.IsEmpty() && !GRec.bJoined && GEngine && N - GRec.T0 >= GRec.JoinAt)
 		{
@@ -116,4 +119,12 @@ void XGearCCFrameRec::Mark(const TCHAR* Name, bool bOnce)
 		GRec.Marked.Add(Key);
 	}
 	GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,%s"), RecNow(), Name));
+}
+
+XGearCCFrameRec::FScope::FScope(const TCHAR* InName) : Name(InName), T0(GRec.bOn ? FPlatformTime::Seconds() : -1.0) {}
+XGearCCFrameRec::FScope::~FScope()
+{
+	if (T0 < 0.0) { return; }
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	if (Ms >= 2.0) { GRec.Lines.Add(FString::Printf(TEXT("S,%.4f,%s,%.2f"), T0 - GRec.T0, Name, Ms)); }
 }

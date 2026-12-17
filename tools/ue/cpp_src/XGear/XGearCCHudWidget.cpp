@@ -1,4 +1,5 @@
 #include "XGearCCHudWidget.h"
+#include "XGearCCFrameRec.h"   // LOAD1（計器）
 #include "XGearCCCfg.h"
 #include "Engine/Font.h"
 #include "Engine/Texture2D.h"
@@ -664,6 +665,7 @@ static void XGearCCHudAuditShift(FXGearCCHudList& Li, const FXGearCCHudList* Key
 #endif
 int32 UXGearCCHudWidget::PaintList(const FXGearCCHudList& LiIn, const FGeometry& G, FSlateWindowElementList& Out, int32 L, int32& NPlate, int32& NIcon, int32& NSkill, int32& NGlassP) const
 {
+	XGearCCFrameRec::FScope RecSc(TEXT("hud_paint"));   // LOAD1（計器 2）
 #if !UE_BUILD_SHIPPING
 	FXGearCCHudList AuditCopy;
 	const bool bAuditShift = GXGearCCHudAuditShiftPx != 0.f;

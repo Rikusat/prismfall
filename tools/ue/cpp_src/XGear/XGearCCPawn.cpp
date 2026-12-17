@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCPawn.h"
+#include "XGearCCFrameRec.h"   // LOAD1（計器）
 #include "XGearCCVfx.h"   // 段 6 c: 撃破の効果
 #include "XGearCCFx2.h"  // P1 VFX + 手触り（docs/78 §5z-8）
 #include "GameFramework/PlayerState.h"
@@ -2987,6 +2988,7 @@ void AXGearCCPawn::TickNet(float Dt)
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
+	XGearCCFrameRec::FScope RecSc(TEXT("pawn_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_Tick);
 	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
 	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= GXGearCCRoleReqAt)
