@@ -5422,12 +5422,16 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		// 🔴 HUD4g: 輪の絵（484 × 674 = 配置 242 × 337 の 2 倍）を印の組（動かさない）と輪の組（DyK）に分けて描く。切り目 = 透明な所か 1080p・1440p で整数の画素（hg_fix1.py）
 		const FLinearColor Cr(1.f, 1.f, 1.f, Kr0);
 		const float Iw = 484.f, Ih = 674.f;
+		if (FMath::Abs(DyK) < 0.01f) { LayR(TEXT("H4R_respawn_ring"), 839.f, 424.f, 242.f, 337.f, Cr); }   // 🔴 直し 2: 下げ 0 = 前の 1 枚（縮みの間も前と同じ画素）
+		else
+		{
 		LayUvO(TEXT("H4R_respawn_ring"), 839.f, 424.f, 100.f, 100.f, Cr, FVector4f(0.f, 0.f, 200.f / Iw, 200.f / Ih), 0.f);                       // 印: 左（<）
 		LayUvO(TEXT("H4R_respawn_ring"), 939.f, 424.f, 42.f, 108.f, Cr, FVector4f(200.f / Iw, 0.f, 284.f / Iw, 216.f / Ih), 0.f);                 // 印: 真ん中（^・v・v の先の ▼）
 		LayUvO(TEXT("H4R_respawn_ring"), 981.f, 424.f, 100.f, 100.f, Cr, FVector4f(284.f / Iw, 0.f, 1.f, 200.f / Ih), 0.f);                       // 印: 右（>）
 		LayUvO(TEXT("H4R_respawn_ring"), 839.f, 524.f, 100.f, 237.f, Cr, FVector4f(0.f, 200.f / Ih, 200.f / Iw, 1.f), DyK);                       // 輪: 左
 		LayUvO(TEXT("H4R_respawn_ring"), 939.f, 532.f, 42.f, 229.f, Cr, FVector4f(200.f / Iw, 216.f / Ih, 284.f / Iw, 1.f), DyK);                 // 輪: 真ん中（下の弧）
 		LayUvO(TEXT("H4R_respawn_ring"), 981.f, 524.f, 100.f, 237.f, Cr, FVector4f(284.f / Iw, 200.f / Ih, 1.f, 1.f), DyK);                       // 輪: 右
+		}
 	}
 	if (bV4 && Td >= 0.f && Kr0 > 0.01f)
 	{
@@ -5475,6 +5479,7 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Vc = 280.f / 468.f;
 			auto Ln = [&](float A)
 			{
+				if (FMath::Abs(DyK) < 0.01f) { LayUv(TEXT("H4R_respawn_lines"), X0, 409.f, 422.f, 234.f, FLinearColor(1.f, 1.f, 1.f, A), Uv); return; }   // 🔴 直し 2: 下げ 0 = 前の 1 枚
 				LayUvO(TEXT("H4R_respawn_lines"), X0, 409.f, 422.f, 140.f, FLinearColor(1.f, 1.f, 1.f, A), FVector4f(Uv.X, 0.f, Uv.Z, Vc), 0.f);
 				LayUvO(TEXT("H4R_respawn_lines"), X0, 549.f, 422.f, 94.f, FLinearColor(1.f, 1.f, 1.f, A), FVector4f(Uv.X, Vc, Uv.Z, 1.f), DyK);
 			};
@@ -5484,9 +5489,12 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	else
 	{
-		// 🔴 HUD4g: v4 でない版も同じ切り目（RingS = 1 = 前の Lay と同じ画素）
+		// 🔴 HUD4g: v4 でない版も同じ切り目（RingS = 1 = 前の Lay と同じ画素）・🔴 直し 2: 下げ 0 = 前の 1 枚
+		if (FMath::Abs(DyK) < 0.01f) { Lay(TEXT("H4R_respawn_lines"), 538.f, 409.f, 844.f, 234.f, FLinearColor(1.f, 1.f, 1.f, Kr1), 1.f); }
+		else {
 		LayUvO(TEXT("H4R_respawn_lines"), 538.f, 409.f, 844.f, 140.f, FLinearColor(1.f, 1.f, 1.f, Kr1), FVector4f(0.f, 0.f, 1.f, 280.f / 468.f), 0.f);
 		LayUvO(TEXT("H4R_respawn_lines"), 538.f, 549.f, 844.f, 94.f, FLinearColor(1.f, 1.f, 1.f, Kr1), FVector4f(0.f, 280.f / 468.f, 1.f, 1.f), DyK);
+		}
 	}
 	// 5. 倒した敵 = 台のロゴ（logo_team = その敵の色）・台の左の線にロール名（焼き込み・薄い灰 #CDD4E0）・右の線に名前（その敵の色 + 白 15 %）
 	if (bKiller && KRole >= 0 && Kr2 > 0.01f)
