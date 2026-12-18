@@ -5,7 +5,7 @@ cd "/c/Users/佐藤　陸/prismfall/prismfall"
 N=$1; D=/c/xgear_tools/hud4i; LAG=${5:-100}
 CX="xgear.CCClockLog 0.1"; [ -n "$4" ] && CX="$CX, $4"
 if [ -e $D/net_$N ]; then echo "🔴 札 $N は在る"; exit 8; fi
-(MSYS_NO_PATHCONV=1 H4D=$D bash tools/look/beta/hud4/scripts/h4_gj.sh net_$N py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $3 --lag $LAG --jitter 10 --res 1920x1080 --client-exec "$CX" --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCKillTest $2, xgear.CCClockLog 0.1" --out C:/xgear_tools/hud4i/net_$N > /dev/null 2>&1 &)
+(MSYS_NO_PATHCONV=1 H4D=$D bash tools/look/beta/hud4/scripts/h4_gj.sh net_$N py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $3 --lag $LAG --jitter 10 --res 1920x1080 --client-exec "$CX" --server-exec "xgear.CCMatch 1, xgear.CCRuleTest 11, xgear.CCKillTest $2, xgear.CCKillTestNear 1, xgear.CCClockLog 0.1" --out C:/xgear_tools/hud4i/net_$N > /dev/null 2>&1 &)
 sleep 2
 py -3 -X utf8 tools/look/beta/wait_job.py C:/xgear_tools/hud4i/gj_net_$N.done C:/xgear_tools/hud4i/gj_net_$N.txt 500 | cut -c1-40
 tail -1 $D/gj_net_$N.txt | cut -c1-160

@@ -9,9 +9,11 @@
 #        この回の始まりより新しい物だけを写す（置き場の物は消さない・動かさない）。
 #   終わり = ゲームが自分で終わる（xgear.SmokeSec）か、-Sec 秒で、起こしたプロセスとその子のうちゲーム本体（XGear5*）だけを止める。
 param([string]$Kind = "ship", [string]$Out, [string]$Exec, [int]$Sec = 70, [string]$Res = "1920x1080",
-      [string]$Stage = "C:\xgear_tools\pkg1\stage\Windows", [string]$Vis = "ship", [string]$Via = "probe", [string]$Extra = "", [switch]$NoProbe)
+      [string]$Stage = "C:\xgear_tools\pkg1\stage\Windows", [string]$Vis = "ship", [string]$Via = "probe", [string]$Extra = "", [switch]$NoProbe, [string]$IgnorePid = "")
 if (Test-Path $Out) { "🔴 札 $Out は在る（前の枚を上書きしない）= 別の名前で"; exit 8 }
-if (Get-Process | Where-Object { $_.Name -like "UnrealEditor*" -or $_.Name -like "XGear5*" }) { "🔴 UnrealEditor か XGear5 が動いている = 起こさない"; exit 7 }
+# HUD4i: -IgnorePid "<番号,番号>" = 先に動いている別の XGear5（Ric が確認部屋で開いたままの配る版）を見逃す（止めない・触らない）
+$ign = @($IgnorePid.Split(",") | Where-Object { $_ -ne "" } | ForEach-Object { [int]$_ })
+if (Get-Process | Where-Object { ($_.Name -like "UnrealEditor*" -or $_.Name -like "XGear5*") -and ($ign -notcontains $_.Id) }) { "🔴 UnrealEditor か XGear5 が動いている = 起こさない"; exit 7 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $rx, $ry = $Res.Split("x")
 $t0 = Get-Date
