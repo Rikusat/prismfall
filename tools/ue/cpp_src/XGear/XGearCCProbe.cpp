@@ -71,7 +71,7 @@ namespace
 		{ TEXT("xgear.CCFlowRigBot"), 1, TEXT("導線の台本: bot の強さの画面でキーを押す") },
 		{ TEXT("xgear.CCFlowRigSet"), 1, TEXT("導線の台本: タイトルから設定の画面へ寄る") },
 		{ TEXT("xgear.CCFlowRigPrac"), 1, TEXT("導線の台本: タイトルから確認部屋へ寄る") },
-		{ TEXT("xgear.CCH4RadialWarm"), 1, TEXT("ストアの長押しの輪の先読みの回数（0 = 前の作り = 陰性対照）") },
+		{ TEXT("xgear.CCH4RadialWarm"), 1, TEXT("ストアの長押しの輪の先読み（0 = 前の作り = 陰性対照 / 1 = 絵を読むだけ = 既定 / 2 = 読む + 見えない色で描く）") },
 		{ TEXT("xgear.ProbeLoad"), 1, TEXT("計器の陽性対照: /Game/ のパッケージを 1 つ同期で読んでみる（読めた・読めなかったが H / M の行に出る）") },
 		// --- 見えを固定する（撮る間）---
 		{ TEXT("xgear.CCFxSet"), 1, TEXT("効果（VFX）の版。0 = 前の VFX の道の全部（場の粒・手触りなし）= 撮る間 世界を静かにする。権限の側の決着の間も読む") },

@@ -4283,9 +4283,9 @@ void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
 
 // 🔴 PKG1（Ric 2026-12-18・docs/78 §5z-53）: ストアの長押しの輪の先読み。輪の絵（T_CC_H4S_store_hold_ring_track / _fill）は、初めて輪を出した時に読んでいた
 //    = 開発の版はその回だけ満ち（材 M_CC_UI_Radial）が写らなかった（同じランの 2 回目からは写る・製品の版は 1 回目から写る = REPORT_pkg1.md §11）。
-//    直し = 世界ごとに最初の N 回、輪の絵を読み、満ちを見えない色（不透明度 0）で 1 枚描いておく。0 = 前の作り（陰性対照）
-static int32 GXGearCCH4RadialWarm = 30;
-static FAutoConsoleVariableRef CVarXGearCCH4RadialWarm(TEXT("xgear.CCH4RadialWarm"), GXGearCCH4RadialWarm, TEXT("CC PKG1: ストアの長押しの輪の先読み = 世界ごとに最初の N 回、輪の絵を読んで満ちを見えない色で描く（既定 30・0 = 前の作り = 初めて輪を出した時に読む）"));
+//    直し = 世界の始めに輪の絵 2 つを読んでおく（描かない）。0 = 前の作り（陰性対照）/ 2 = 読む + 満ちを見えない色で 30 回描く（最初の直し = ほかの HUD の細い線に 32〜35 画素の差が出た = 既定にしない）
+static int32 GXGearCCH4RadialWarm = 1;
+static FAutoConsoleVariableRef CVarXGearCCH4RadialWarm(TEXT("xgear.CCH4RadialWarm"), GXGearCCH4RadialWarm, TEXT("CC PKG1: ストアの長押しの輪の先読み。0 = 前の作り（初めて輪を出した時に読む）/ 1 = 世界の始めに輪の絵 2 つを読むだけ（既定）/ 2 = 読む + 満ちを見えない色で最初の 30 回描く（比べる用 = ほかの線に 32〜35 画素の差が出た）"));
 void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	// 右上のストア（docs/100 §8.9・§9・§9.6・§9.7・hud4_items / hud4_store の README）= 残高の板 + 正方形の枠 3 つ（線の箱で等間隔）+ 品の絵（線の箱の中央に一辺の 95 %）+ [キー] と値段（枠の下）。
@@ -4300,12 +4300,17 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		static TWeakObjectPtr<UWorld> WarmW; static int32 WarmN = 0;
 		if (WarmW.Get() != GetWorld()) { WarmW = GetWorld(); WarmN = 0; }
-		if (WarmN < GXGearCCH4RadialWarm && GL)   // 描く一覧が無い回は数えない（空の間に使い切らない = 監査 pkg1b 問い d）
+		if (GXGearCCH4RadialWarm >= 1 && WarmN < 30 && GL)   // 描く一覧が無い回は数えない（監査 pkg1b 問い d）
 		{
 			++WarmN;
-			UXGearCCHudWidget::PartTex(FName(TEXT("H4S_store_hold_ring_track")));
-			H4Radial(TEXT("H4S_store_hold_ring_fill"), 80.f * Kp, 80.f * Kp, 54.f * Kp, 0.6f, FLinearColor(1.f, 1.f, 1.f, 0.f));
-			if (WarmN == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 長押しの輪の先読み: 輪の絵と満ちの材を、最初の %d 回 見えない色で描く（xgear.CCH4RadialWarm）"), GXGearCCH4RadialWarm); }
+			if (WarmN == 1)
+			{
+				UTexture2D* Wt = UXGearCCHudWidget::PartTex(FName(TEXT("H4S_store_hold_ring_track")));
+				UTexture2D* Wf = UXGearCCHudWidget::PartTex(FName(TEXT("H4S_store_hold_ring_fill")));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 長押しの輪の先読み（xgear.CCH4RadialWarm %d）: 輪の絵 2 つを読んだ（枠 %s・満ち %s）%s"), GXGearCCH4RadialWarm, Wt ? TEXT("在る") : TEXT("🔴 無い"), Wf ? TEXT("在る") : TEXT("🔴 無い"),
+				       GXGearCCH4RadialWarm >= 2 ? TEXT("・満ちを見えない色で 30 回描く") : TEXT("・描かない"));
+			}
+			if (GXGearCCH4RadialWarm >= 2) { H4Radial(TEXT("H4S_store_hold_ring_fill"), 80.f * Kp, 80.f * Kp, 54.f * Kp, 0.6f, FLinearColor(1.f, 1.f, 1.f, 0.f)); }
 		}
 	}
 	H4StoreInput(Me);
