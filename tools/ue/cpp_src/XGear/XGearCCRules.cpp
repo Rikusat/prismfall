@@ -2801,6 +2801,7 @@ void UXGearCCRules::Tick(float Dt)
 		{
 			bKillTestDone = true;
 			Kill(Ek, Hk, TEXT("台本 撃破の手柄"));
+			if (GXGearCCKillTestNear != 0) { Hk->ClientHit(Ek, 1.f, Ek->bDead); }   // 🔴 HUD4i（計器）: 本物の撃破と同じに、当たりの知らせ（撃破）を撃った人へ送る = 手元の撃破の印の時計が始まる
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本: %s が %s を倒した（%.0f m・%s の撃破 %d）"), MatchT(), *Hk->NameTag, *Ek->NameTag, FMath::Sqrt(Bk) / 100.f, *Hk->NameTag, int32(Hk->CCStats.Kills));
 		}
 	}
