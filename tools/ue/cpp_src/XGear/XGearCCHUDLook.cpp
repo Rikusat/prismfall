@@ -9,6 +9,7 @@
 #include "XGearCCDark.h"   // tune6 段 4: 暗闇の重み（HUD の明るさの口）
 #include "XGearCCGameState.h"
 #include "XGearCCBoard.h"
+#include "XGearCCProbe.h"   // HUD4i（計器の 1 行）
 #include "XGearCCCfg.h"
 #include "XGearCCFlow.h"
 #include "XGearCCMeet.h"   // 🔴 HUD4 段 D: 作戦会議
@@ -33,6 +34,7 @@
 #include "SlateRHIRendererSettings.h"    // 🔴 HUD4: post buffer の解像度（半分）
 
 using namespace XGearCC;
+void XGearCCHudRadialEnsure(const TCHAR* Why);   // 🔴 HUD4i（XGearCCHudWidget.cpp）
 
 // 🔴 p228（Ric 2026-11-23・docs/78 §5p-3・§5p-4）: 名札の字（味方と敵）= 細い書体・小さく。ほかの HUD の字の下限（LookMinPx）は変えない
 static float GXGearCCHudNamePx = 15.f;
@@ -437,6 +439,16 @@ namespace
 	float GH4Dim = 0.f;   // 🔴 HUD4 段 B: R の画面の暗い幕の濃さ（上の層のすりガラス = post buffer は幕の前の画を読む = 板の暗さへ足す）
 	int32 GXGearCCH4MotionK();   // 🔴 HUD4b 段 G4: xgear.CCH4Motion の値（定義 = 段 G の塊）
 	bool GH4VicOn = false;     // 🔴 HUD4b 段 G3: 勝利の演出の間（HUD4 の口が切れても post buffer を写す）
+	float GXGearCCShotBannerAge = -1.f;   // 🔴 HUD4i
+	FAutoConsoleVariableRef CVarXGearCCShotBannerAge(TEXT("xgear.CCShotBannerAge"), GXGearCCShotBannerAge, TEXT("CC HUD4i（撮る口 17）: 区切りの帯（試合開始・終盤・延長の合図 = 印 + 広がる輪）の歳をこの秒へそろえる（見た目だけ・既定 −1 = そろえない）"), ECVF_Cheat);
+	float GShotBannerAgeLogged = -99.f;
+	// 🔴 HUD4i 直し ③（HG_parts_audit.md #16）: 倒された時の前の板（見え 4・見え 3 の板）は、リスポーンの画面が出ている間は描かない（前 = 画面のぼかしと暗い板の下に描かれていた）
+	int32 GXGearCCH4DeadOld = 0;
+	FAutoConsoleVariableRef CVarXGearCCH4DeadOld(TEXT("xgear.CCH4DeadOld"), GXGearCCH4DeadOld, TEXT("CC HUD4i: 倒された時の前の板を、リスポーンの画面（HUD4）が出ている間も描くか。0 = 既定 = 描かない / 1 = 前の作り = 画面の下に描く"));
+	int32 GDeadOldDrawn = 0, GDeadOldSkipped = 0; double GDeadOldLogT = -99.0;
+	// 🔴 HUD4i 直し ①（HG_parts_audit.md #3）: 細い全円（H3Arc の折れ線 1 本）の 12 時の 1 px の切れ目を閉じる重ね（画面の画素）
+	float GXGearCCH4ArcClose = 1.5f;
+	FAutoConsoleVariableRef CVarXGearCCH4ArcClose(TEXT("xgear.CCH4ArcClose"), GXGearCCH4ArcClose, TEXT("CC HUD4i: 細い全円（ミニマップの丸の縁・全体の地図の丸・作戦会議の輪・与えたダメージの印の丸・コアの争奪の金の輪 ほか）の 12 時の切れ目を閉じる重ね（画面の画素・既定 1.5 = リスポーンの外の輪と同じ / 0 = 前 = 1 px の切れ目）"));
 	bool GH4RespTop = false;   // 🔴 HUD4 段 C: リスポーン待ちの画面が出ている = 残す HUD（上の得点・味方の列・撃破の札・ストア）は上の層へ
 	float GH4RespDim = 0.f;    // その間の残す HUD のすりガラスへ足す暗さ（板の濃さ）
 	float GH4RespK = 0.f;      // 🔴 段 C: リスポーン待ちの入りの濃さ（0〜1）= 残す HUD の不透明度 1 − 0.14 × これ
@@ -581,6 +593,7 @@ namespace
 	void H4Radial(const TCHAR* Id, float Cx, float Cy, float S, float Frac, const FLinearColor& Col)
 	{
 		if (!GL || S <= 0.f || Frac <= 0.0005f) { return; }
+		XGearCCHudRadialEnsure(TEXT("初めて輪を描く時"));   // 🔴 HUD4i: 開発の版だけ（製品の版は何もしない）
 		FXGearCCHudPlate P; P.Pos = FVector2f(Cx - S * 0.5f, Cy - S * 0.5f); P.Size = FVector2f(S, S); P.Style = 10; P.Tex = FName(Id); P.P0 = FMath::Clamp(Frac, 0.f, 1.f); P.Tint = Col;
 		GL->Plates.Add(P);
 	}
@@ -1378,7 +1391,16 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (!LookBanner.IsEmpty()) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 区切りの帯: %s（t=%.1f）"), *LookBanner, G->Elapsed()); }
 	}
 	LookSeenPhase = uint8(G->Phase);
-	const float Age = GetWorld()->GetTimeSeconds() - LookBannerT;
+	const float AgeLive = GetWorld()->GetTimeSeconds() - LookBannerT;
+	// 🔴 HUD4i（Ric 2026-12-18・REPORT_hud4i.md §1）: 撮る口 17 が時間を止める瞬間の「合図の歳」は、ランごとに 0〜1 フレーム分ずれる（広がる輪は 10 ms で 0.83 px）
+	//    → 撮る時だけ、歳を決まった値へそろえる（見た目だけ・既定 −1 = そろえない = 製品の見えは前のまま）
+	const float Age = (GXGearCCShotBannerAge >= 0.f) ? GXGearCCShotBannerAge : AgeLive;
+	if (GXGearCCShotBannerAge >= 0.f && !LookBanner.IsEmpty() && FMath::Abs(GXGearCCShotBannerAge - GShotBannerAgeLogged) > 1e-5f)
+	{
+		GShotBannerAgeLogged = GXGearCCShotBannerAge;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 合図の歳をそろえた（撮る口・xgear.CCShotBannerAge）: 手元 %.4f 秒 → %.4f 秒（%s）"), AgeLive, GXGearCCShotBannerAge, *LookBanner);
+		if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("banner"), FString::Printf(TEXT("合図の歳 手元 %.4f 秒 → そろえた %.4f 秒"), AgeLive, GXGearCCShotBannerAge)); }
+	}
 	const bool bStay = G->Phase == EXGearCCPhase::Ended;
 	bLookBannerOn = !LookBanner.IsEmpty() && (Age < 3.f || bStay) && !XGearCCFlow::IsMenu();   // 2026-11-24: 画面の段では出さない（前 = リザルトだけ）
 	if (bLookBannerOn)
@@ -2489,7 +2511,15 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (K.Victim == Me->NameTag && Now - K.Time < 20.f) { Killer = K.Killer; break; }
 		}
 		const FString Line2 = RemR > 0.05f ? FString::Printf(TEXT("復帰まで %.0f 秒 — 拠点から出る"), FMath::CeilToFloat(RemR)) : FString(TEXT("復帰を待っている"));
-		if (XGearCCCfg::Hud3Live() && !GH4RespTop) { DrawH3Respawn(Me, G, RemR); }   // 🔴 HUD4 段 C: リスポーン待ちの画面が出ている間は段 A の輪を描かない   // 🔴 tune6 段 4b: 円のゲージ
+		const bool bDeadOldHide = GH4RespTop && GXGearCCH4DeadOld == 0;   // 🔴 HUD4i 直し ③
+		if (GH4RespTop) { if (bDeadOldHide) { ++GDeadOldSkipped; } else { ++GDeadOldDrawn; } }
+		if (GH4RespTop && FPlatformTime::Seconds() - GDeadOldLogT >= 2.0)
+		{
+			GDeadOldLogT = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 倒された時の前の板（リスポーンの画面の下）: %s（xgear.CCH4DeadOld %d）｜ 累計 = 描いたフレーム %d・描かなかったフレーム %d"), bDeadOldHide ? TEXT("描かない") : TEXT("🔴 描いた（前の作り）"), GXGearCCH4DeadOld, GDeadOldDrawn, GDeadOldSkipped);
+		}
+		if (XGearCCCfg::Hud3Live() && !GH4RespTop) { DrawH3Respawn(Me, G, RemR); }
+		else if (bDeadOldHide) { }   // 🔴 HUD4 段 C: リスポーン待ちの画面が出ている間は段 A の輪を描かない   // 🔴 tune6 段 4b: 円のゲージ
 		else if (G4)
 		{
 			// 🔴 §5u-1・§5u-3: 倒された時 = ガラスの板に「砕けた結晶の印 + 復帰までの秒（大きく）+ 倒した相手の紋章（相手の色）」= 言葉なし
@@ -3444,7 +3474,8 @@ namespace
 		const int32 N = FMath::Max(3, FMath::CeilToInt(120.f * Frac));
 		Po.Pts.Reserve(N + 1);
 		// 🔴 HUD4g 直し 3: 全円の細い線 = 始まりと終わり（12 時）の端のぼかしが両方から掛かって 1 画素の暗い切れ目になる → CloseOvPx 画素だけ先まで描いて閉じる（既定 0 = 前と同じ点の並び）
-		const float Sw = UE_TWO_PI * Frac + ((Frac >= 0.999f && CloseOvPx > 0.f && R > 1.f) ? CloseOvPx / R : 0.f);
+		const float ClosePx = (CloseOvPx > 0.f) ? CloseOvPx : FMath::Max(0.f, GXGearCCH4ArcClose);   // 🔴 HUD4i 直し ①: 呼ぶ側が渡さない全円も閉じる（0 = 前）
+		const float Sw = UE_TWO_PI * Frac + ((Frac >= 0.999f && ClosePx > 0.f && R > 1.f) ? ClosePx / R : 0.f);
 		for (int32 k = 0; k <= N; ++k) { const float A = -UE_HALF_PI + Sw * float(k) / float(N); Po.Pts.Add(FVector2f(Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R)); }
 		GL->Polys.Add(MoveTemp(Po));
 	}
@@ -4314,6 +4345,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (GXGearCCH4RadialWarm >= 2) { H4Radial(TEXT("H4S_store_hold_ring_fill"), 80.f * Kp, 80.f * Kp, 54.f * Kp, 0.6f, FLinearColor(1.f, 1.f, 1.f, 0.f)); }
 		}
 	}
+	if (GetWorld()->GetRealTimeSeconds() > 1.0f) { XGearCCHudRadialEnsure(TEXT("世界の始めから 1 秒の後")); }   // 🔴 HUD4i: 開発の版だけ（製品の版は何もしない）
 	H4StoreInput(Me);
 	int32 Bal = 0, Rate = 0, Sel = StSel, Bought = 0, FundN = bStFund ? StFundN : -1, HoldKind = StHoldKind, HoldAt = StHoldAt;
 	float HoldK = (StHoldKind >= 1 && StHoldKind <= 3 && !bStHoldDone) ? FMath::Clamp(StHoldT / 0.8f, 0.f, 1.f) : 0.f;

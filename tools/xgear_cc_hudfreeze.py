@@ -103,6 +103,12 @@ NEG_PX = 2
 #    夜の基準 = 4.094 秒（0.001 秒きざみ・3736 画素）・リスポーンの基準 = 4.05〜4.29 秒のどこでも差 0（機体が暗い画面の下）= 昼と同じ値
 BOB_T = {"day": 4.17, "night": 4.094, "resp": 4.17}
 BOB_OVERRIDE = []
+# 🔴 HUD4i（Ric 2026-12-18・docs/78 §5z-55・REPORT_hud4i.md §1）: 撮る口 17 が時間を止めた瞬間の「試合開始の合図（印 + 広がる輪）の歳」をそろえる値（秒・xgear.CCShotBannerAge）。
+#    合図の歳は 1.000 秒 + ランごとのフレームの切れ目のずれ（0〜1 フレーム分）= 輪が 10 ms で 0.83 px 動く（製品の版の昼の 5 場面が 47〜150 画素 ずれた元）。
+#    値 = 登録済みの基準の枚の輪の半径から逆算し、1 本のランで値を振って基準の枚と比べて決めた（C:/xgear_tools/hud4i/i1_banscan*）。None = そろえない。--banner <秒> で上書き（-1 = そろえない）
+BANNER_T = {"day": 1.0175, "night": 1.0107, "resp": 1.0175}
+BANNER_OVERRIDE = []
+EXTRA = []   # --extra "<命令>" = 足す命令（組の前置きの後ろ・例: xgear.CCH4ArcClose 0 = 直しの前の見えで撮る）
 WARM = {"resp": 2}
 # 🔴 PKG1（docs/78 §5z-53・REPORT_pkg1.md §11）: 開発の版は、ストアの長押しの輪の満ち（材 M_CC_UI_Radial）を「その試合で初めて出した回」だけ描けない
 #    （同じランの 2 回目から描ける・製品の版は 1 回目から描ける）= ストアの場面の前に待ちの項目を置いて、2 回目より後を撮る。組/場面 → 待ちの項目の数
@@ -123,6 +129,11 @@ def exec_line(group, neg=False):
     lst = "/".join(it)
     bob = BOB_OVERRIDE[0] if BOB_OVERRIDE else BOB_T.get(group)
     bobs = (", xgear.CCShotBobT %s" % bob) if bob is not None else ""
+    ban = BANNER_OVERRIDE[0] if BANNER_OVERRIDE else BANNER_T.get(group)
+    if ban is not None and float(ban) >= 0.0:
+        bobs += ", xgear.CCShotBannerAge %s" % ban
+    if EXTRA:
+        bobs += ", " + ", ".join(EXTRA)
     return "%s%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, bobs, lst)
 
 
@@ -173,7 +184,10 @@ def main():
     ap.add_argument("--exec-neg", choices=sorted(GROUPS), help="陰性対照（場面ごとに部品を 1 つ 2 px ずらす）の足す命令を出す")
     ap.add_argument("--expect-bad", action="store_true", help="--check と一緒に: 測った場面が全部 ❌ なら rc 0（陰性対照）。ずらした証人（[CC-HUD-AUDIT]）も dir の ue.log で数える")
     ap.add_argument("--bob", help="撮る口 17 の揺れの時計をそろえる値（秒）を上書き（-1 = そろえない = 測る時）")
+    ap.add_argument("--banner", help="撮る口 17 の合図の歳をそろえる値（秒）を上書き（-1 = そろえない）")
+    ap.add_argument("--extra", action="append", default=[], help="足す命令（例: 'xgear.CCH4ArcClose 0'）")
     ap.add_argument("--register", action="store_true")
+    ap.add_argument("--only", help="--register と一緒に: 組/場面 を 1 つだけ登録し直す（例 day/store）。枚と床だけ替える・覆いは前のまま・ほかの場面は触らない。要る物 = --<組> <枚の置き場> --floor-<組> <床の置き場>")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--day")
     ap.add_argument("--night")
@@ -189,6 +203,9 @@ def main():
     a = ap.parse_args()
     if a.bob is not None:
         BOB_OVERRIDE.append(a.bob)
+    if a.banner is not None:
+        BANNER_OVERRIDE.append(a.banner)
+    EXTRA.extend(a.extra)
     if a.exec:
         print(exec_line(a.exec))
         return 0
@@ -196,6 +213,36 @@ def main():
         print(exec_line(a.exec_neg, True))
         return 0
     dirs = {"day": a.day, "night": a.night, "resp": a.resp}
+    if a.register and a.only:
+        # 🔴 HUD4i（Ric 2026-12-18: 確認部屋で長押しの輪を見て合格）: 場面 1 つだけを登録し直す。覆い（世界の揺れを除く範囲）は前のまま = 新しく隠す所を作らない
+        g, n = a.only.split("/")
+        floors = {"day": a.floor_day, "night": a.floor_night, "resp": a.floor_resp}
+        meta = json.load(io.open(META, encoding="utf-8"))
+        key = "%s/%s" % (g, n)
+        if key not in meta["scenes"] or not dirs.get(g) or not floors.get(g):
+            print("🔴 --only %s: 登録済みの場面でない・または --%s / --floor-%s が無い" % (key, g, g))
+            return 2
+        p, q = shot(dirs[g], n), shot(floors[g], n)
+        if not p or not q:
+            print("🔴 %s の枚が無い（%s / %s）" % (key, p, q))
+            return 1
+        sc = meta["scenes"][key]
+        M = np.asarray(Image.open(os.path.join(BASE_DIR, sc["mask"])).convert("L")) > 127
+        old = load(os.path.join(BASE_DIR, sc["file"]))
+        A = load(p)
+        d_old = compare(old, A, M)
+        f = compare(A, load(q), M)
+        ch = changed(old, A) & ~M
+        ys, xs = np.nonzero(ch)
+        box = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if xs.size else []
+        shutil.copyfile(p, os.path.join(BASE_DIR, sc["file"]))
+        now = datetime.datetime.now().isoformat(timespec="seconds")
+        sc["floor"] = f
+        sc["reregistered"] = {"at": now, "build": a.note, "git": git_head(), "vs_old": d_old, "vs_old_box": box}
+        for pth in (META, META_REPO):
+            io.open(pth, "w", encoding="utf-8", newline="\n").write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
+        print("[CC-HUDFREEZE] ✅ 登録し直し %s だけ（覆いは前のまま %.2f %%）｜ 前の基準との差（覆いの外）= 塊の和 %d・最大 %d・変わった画素 %d・箱 %s ｜ 床 = 塊の和 %d・最大 %d" % (key, sc.get("mask_pct", -1), d_old["sum"], d_old["max"], d_old["px"], box, f["sum"], f["max"]))
+        return 0
     if a.register:
         floors = {"day": a.floor_day, "night": a.floor_night, "resp": a.floor_resp}
         masks = {"day": a.mask_day, "night": a.mask_night, "resp": a.mask_resp}

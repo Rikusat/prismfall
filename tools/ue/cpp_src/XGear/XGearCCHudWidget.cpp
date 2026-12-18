@@ -14,6 +14,47 @@
 #include "Rendering/SlateResourceHandle.h"   // 🔴 HUD4b 段 F4: 握っている資源の実寸
 #include "Textures/SlateShaderResource.h"
 #include "HAL/IConsoleManager.h"
+#include "MaterialShared.h"   // 🔴 HUD4i（計器）: 材の影（シェーダー）が揃っているか
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
+
+// 🔴 HUD4i（Ric 2026-12-18・REPORT_hud4i.md §2）: 開発の版（エディタの -game）は、材の影を「初めて描く時に頼んで、裏で作る」（エンジンの作り = 頼んだフレームは代わりの材で描く）。
+//    ストアの長押しの輪の満ち（材 M_CC_UI_Radial）は試合の途中で初めて描く = 開発の版だけ、最初の数フレーム 輪が写らなかった（製品の版は影を梱包の時に作ってある = 1 回目から写る）。
+//    直し = 開発の版だけ、先に影を揃える（UMaterialInterface::EnsureIsComplete）。何も描かない = ほかの HUD の線には触らない。製品の版ではこの関数は何もしない。
+static int32 GXGearCCH4RadialEnsure = 1;
+static FAutoConsoleVariableRef CVarXGearCCH4RadialEnsure(TEXT("xgear.CCH4RadialEnsure"), GXGearCCH4RadialEnsure, TEXT("CC HUD4i（開発の版だけ）: ストアの長押しの輪の満ちの材 M_CC_UI_Radial の影（シェーダー）を先に揃える。1 = 既定 / 0 = 前の作り = 初めて描く時に頼む（最初の数フレーム 輪が写らない）。製品の版では何もしない"));
+namespace
+{
+	int32 GRadEnsured = 0, GRadDrawN = 0;
+	int32 RadShaderComplete(UMaterialInterface* M)   // 1 = 揃っている / 0 = 揃っていない / −1 = 分からない
+	{
+		const FMaterialResource* R = M ? M->GetMaterialResource(GMaxRHIShaderPlatform) : nullptr;
+		return R ? (R->IsGameThreadShaderMapComplete() ? 1 : 0) : -1;
+	}
+	int32 RadJobsLeft()
+	{
+#if WITH_EDITOR
+		return GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : -1;
+#else
+		return -1;
+#endif
+	}
+}
+void XGearCCHudRadialEnsure(const TCHAR* Why)
+{
+#if WITH_EDITOR
+	if (GXGearCCH4RadialEnsure == 0 || GRadEnsured != 0) { return; }
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Radial.M_CC_UI_Radial"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!M) { return; }
+	GRadEnsured = 1;
+	const int32 C0 = RadShaderComplete(M), J0 = RadJobsLeft();
+	const double T0 = FPlatformTime::Seconds();
+	M->EnsureIsComplete();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RAD] 輪の満ちの材の影を先に揃えた（%s・xgear.CCH4RadialEnsure %d）: 揃っていたか %d → %d（1 = 揃っている）・掛かった %.1f ms・待ちの仕事 %d → %d・フレーム %llu"),
+	       Why, GXGearCCH4RadialEnsure, C0, RadShaderComplete(M), (FPlatformTime::Seconds() - T0) * 1000.0, J0, RadJobsLeft(), (unsigned long long)GFrameCounter);
+#endif
+}
 
 // 🔴 β P2（Ric 2026-11-24・docs/78 §5u-1）: ガラスの板の後ろのぼかし（Slate の SBackgroundBlur と同じ式）。重さの比べ = 0 でぼかさない半透明の板だけ
 // 🔴 2026-11-25: 影つきの線の影を線の層の 1 つ下へ（1 = 既定）/ 0 = 前（全部の線が同じ層 = 太さの束の順で影が色の線の上に乗ることがあった = 延長の砂時計が黒い塊）
@@ -395,6 +436,12 @@ int32 UXGearCCHudWidget::PaintPlates(const TArray<FXGearCCHudPlate>& Arr, const 
 		{
 			UTexture2D* T = PartTex(P.Tex);
 			if (!T || !RadialMat) { continue; }
+			if (GRadDrawN < 16)   // 🔴 HUD4i（計器）: 輪の満ちを描くよう頼んだ最初の 16 回
+			{
+				++GRadDrawN;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD4-RAD] 輪の満ちを頼んだ %d 回目: フレーム %llu・材の影が揃っているか %d・待ちの仕事 %d 個・先に揃えたか %d（xgear.CCH4RadialEnsure %d）"),
+				       GRadDrawN, (unsigned long long)GFrameCounter, RadShaderComplete(RadialMat.Get()), RadJobsLeft(), GRadEnsured, GXGearCCH4RadialEnsure);
+			}
 			const int32 k = Pool(RadialMat, RadMids, RadBrushes, RadLast, RadPool++);
 			UMaterialInstanceDynamic* M = RadMids[k];
 			if (M && !RadLast[k].SameLook(P))

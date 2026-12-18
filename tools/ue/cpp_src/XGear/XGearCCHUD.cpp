@@ -40,6 +40,7 @@
 using namespace XGearCC;
 
 static int32 GXGearCCHudKillMark = 1;
+namespace { bool GKmOn = false; double GKmT0 = 0.0, GKmT1 = 0.0; float GKmKt0 = 0.f, GKmKt1 = 0.f, GKmA1 = 0.f, GKmFlash1 = 0.f; }   // 🔴 HUD4i（計器）: 撃破の印の出た時・消えた時
 static FAutoConsoleVariableRef CVarXGearCCHudKillMark(TEXT("xgear.CCHudKillMark"), GXGearCCHudKillMark,
 	TEXT("CC 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（UMG の版だけ）。出せたフレームは中央下の板を出さない。1 = 既定 / 0 = 前の板だけ"));
 static int32 GXGearCCHudCoreMark = 1;
@@ -914,6 +915,16 @@ void AXGearCCHUD::DrawHUD()
 								LookTextAt(Sk.X, Yk, Ks, Kc, Ss, 1);
 							}
 							bLookKillAnchored = true;
+							{
+								// 🔴 HUD4i（計器）: 撃破の印（相手の位置）の出た時と消えた時。歳 = 手元の時計 − 撃破の行の時刻
+								const double NowW = FPlatformTime::Seconds();
+								if (!GKmOn || Kt < LookKillMarkLastKt)
+								{
+									GKmOn = true; GKmT0 = NowW; GKmKt0 = Kt;
+									UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-KM] 撃破の印 出た: %s ｜ 歳 %.3f 秒・手元の撃破の残り %.3f 秒（2.5 から減る）・役 %d（1 権限 / 3 クライアント）"), *Vn, Kt, Me->KillFlashT, int32(GetNetMode()));
+								}
+								GKmT1 = NowW; GKmKt1 = Kt; GKmA1 = Ak; GKmFlash1 = Me->KillFlashT;
+							}
 							if (Kt < LookKillMarkLastKt) { ++LookKillAnchoredN; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印を相手の位置に出した（%s・画面 %.0f, %.0f・累計 %d・見通しが無くて板にした %d）"), *Vn, Sk.X, Sk.Y, LookKillAnchoredN, LookKillMarkHiddenN); }
 							LookKillMarkLastKt = Kt;
 							break;
@@ -924,6 +935,12 @@ void AXGearCCHUD::DrawHUD()
 						LookKillMarkLastKt = 99.f;
 					}
 				}
+			}
+			if (GKmOn && !bLookKillAnchored)
+			{
+				GKmOn = false;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-KM] 撃破の印 消えた: 出ていた実時間 %.3f 秒 ｜ 歳 %.3f → %.3f 秒・最後の不透明度 %.2f・最後の手元の撃破の残り %.3f 秒 ｜ この瞬間の手元の撃破の残り %.3f 秒"),
+				       GKmT1 - GKmT0, GKmKt0, GKmKt1, GKmA1, GKmFlash1, Me->KillFlashT);
 			}
 			LookWorldMark(false);   // 🔴 §5v-2: 世界に付く印はここまで
 			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）
