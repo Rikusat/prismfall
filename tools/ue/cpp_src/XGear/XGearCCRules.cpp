@@ -89,7 +89,9 @@ static float GXGearCCHitTest = 0.f;
 #if !UE_BUILD_SHIPPING
 static float GXGearCCKillTest = 0.f;   // 🔴 HUD4f（計器）
 static int32 GXGearCCKillTestNear = 0;   // 🔴 HUD4i（計器）
-static FAutoConsoleVariableRef CVarXGearCCKillTestNear(TEXT("xgear.CCKillTestNear"), GXGearCCKillTestNear, TEXT("CC HUD4i（計器）: 1 = 撃破の手柄の台本（xgear.CCKillTest）の 0.3 秒前に、いちばん近い敵を人の機体の前 30 m に置く（撃破の印が画面の内に出る）。既定 0・製品では無い"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCKillTestNear(TEXT("xgear.CCKillTestNear"), GXGearCCKillTestNear, TEXT("CC HUD4i（計器）: 2 = 置くだけで倒さない（HUD4k: その敵の HP を 1 にして止める = 人が本物の弾で倒す）/ 1 = 撃破の手柄の台本（xgear.CCKillTest）の 0.3 秒前に、いちばん近い敵を人の機体の前 30 m に置く（撃破の印が画面の内に出る）。既定 0・製品では無い"), ECVF_Cheat);
+static int32 GXGearCCKillTestFrom = 0;   // 🔴 HUD4k（計器）
+static FAutoConsoleVariableRef CVarXGearCCKillTestFrom(TEXT("xgear.CCKillTestFrom"), GXGearCCKillTestFrom, TEXT("CC HUD4k（計器・開発の版だけ読む）: 撃破の手柄の台本（xgear.CCKillTest）の秒の数え始め。0 = 試合の頭から（既定・前の作り）/ 1 = 人の機体が自分の拠点の安全地帯を初めて出た時から（手で起こす対戦の形は入る時刻がばらつく・拠点の中からは弾が効かない）"));
 static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"), ECVF_Cheat);
 #endif
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
@@ -2768,7 +2770,29 @@ void UXGearCCRules::Tick(float Dt)
 #if !UE_BUILD_SHIPPING
 	// 🔴 HUD4f（計器）: 撃破の手柄の台本 = 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の知らせが形 A のクライアントに届くかの確かめ・製品では無い）
 	// 🔴 HUD4i（計器）: 撃破の印（相手の位置の印）の測り = 台本の 0.3 秒前に、いちばん近い敵を人の機体の前 30 m に置く（画面の内・見通しの内）
-	if (GXGearCCKillTest > 0.f && GXGearCCKillTestNear != 0 && !bKillTestDone && InPlay() && MatchT() >= GXGearCCKillTest - 0.3f)
+	// 🔴 HUD4k（計器）: 秒の数え始め（xgear.CCKillTestFrom 1 = 人の機体が自分の拠点の安全地帯を初めて出た時から）。0 = 試合の頭から = 前の作りと同じ式
+	float KtClock = MatchT();
+	if (GXGearCCKillTestFrom != 0)
+	{
+		static TWeakObjectPtr<UWorld> FromW;
+		static float FromT0 = -1.f;
+		if (FromW.Get() != GetWorld()) { FromW = GetWorld(); FromT0 = -1.f; }
+		if (FromT0 < 0.f && GXGearCCKillTest > 0.f && InPlay())
+		{
+			for (const FHome& Hh : Homes)
+			{
+				AXGearCCPawn* P = Hh.P.Get();
+				if (P && P->IsPlayerControlled() && !P->bDead && !P->InOwnBaseZone())
+				{
+					FromT0 = MatchT();
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本（xgear.CCKillTestFrom 1）: %s が拠点の安全地帯を出た = ここから %.1f 秒を数える"), MatchT(), *P->NameTag, GXGearCCKillTest);
+					break;
+				}
+			}
+		}
+		KtClock = (FromT0 >= 0.f) ? MatchT() - FromT0 : -1.f;
+	}
+	if (GXGearCCKillTest > 0.f && GXGearCCKillTestNear != 0 && !bKillTestDone && InPlay() && KtClock >= GXGearCCKillTest - 0.3f)
 	{
 		static TWeakObjectPtr<UWorld> NearW;
 		if (NearW.Get() != GetWorld())
@@ -2790,7 +2814,7 @@ void UXGearCCRules::Tick(float Dt)
 			}
 		}
 	}
-	if (GXGearCCKillTest > 0.f && !bKillTestDone && InPlay() && MatchT() >= GXGearCCKillTest)
+	if (GXGearCCKillTest > 0.f && !bKillTestDone && InPlay() && KtClock >= GXGearCCKillTest)
 	{
 		AXGearCCPawn* Hk = nullptr;
 		for (const FHome& Hh : Homes) { if (AXGearCCPawn* P = Hh.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hk = P; } } }
@@ -2800,9 +2824,19 @@ void UXGearCCRules::Tick(float Dt)
 		if (Hk && Ek)
 		{
 			bKillTestDone = true;
-			Kill(Ek, Hk, TEXT("台本 撃破の手柄"));
-			if (GXGearCCKillTestNear != 0) { Hk->ClientHit(Ek, 1.f, Ek->bDead); }   // 🔴 HUD4i（計器）: 本物の撃破と同じに、当たりの知らせ（撃破）を撃った人へ送る = 手元の撃破の印の時計が始まる
-			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本: %s が %s を倒した（%.0f m・%s の撃破 %d）"), MatchT(), *Hk->NameTag, *Ek->NameTag, FMath::Sqrt(Bk) / 100.f, *Hk->NameTag, int32(Hk->CCStats.Kills));
+			if (GXGearCCKillTestNear == 2)
+			{
+				// 🔴 HUD4k（計器）: 倒さない。いちばん近い敵（0.3 秒前に前 30 m へ置いた物）の HP を 1 にして止める = 倒すのは人の本物の弾（当たり → 規則の撃破 → 当たりの知らせの本物の道）
+				Ek->HP = 1.f;
+				Ek->SetDrive(0.f, 0.f, true);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本（xgear.CCKillTestNear 2）: %s の HP を 1 にした（%s から %.0f m）= 倒すのは人の本物の弾"), MatchT(), *Ek->NameTag, *Hk->NameTag, FMath::Sqrt(Bk) / 100.f);
+			}
+			else
+			{
+				Kill(Ek, Hk, TEXT("台本 撃破の手柄"));
+				if (GXGearCCKillTestNear != 0) { Hk->ClientHit(Ek, 1.f, Ek->bDead); }   // 🔴 HUD4i（計器）: 本物の撃破と同じに、当たりの知らせ（撃破）を撃った人へ送る = 手元の撃破の印の時計が始まる
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本: %s が %s を倒した（%.0f m・%s の撃破 %d）"), MatchT(), *Hk->NameTag, *Ek->NameTag, FMath::Sqrt(Bk) / 100.f, *Hk->NameTag, int32(Hk->CCStats.Kills));
+			}
 		}
 	}
 #endif

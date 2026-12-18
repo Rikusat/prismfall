@@ -44,7 +44,7 @@ namespace
 	//   Where: 1 = -XGearExec だけ / 2 = 撮る口 17 の項目だけ / 3 = 両方。What = 何をするか（REPORT_pkg1.md §9 の表と同じ文・probe.txt の A 行に出る）
 	//   🔴 入れる前に宣言と読む側を読む（網の監査 判-3）。監査 破-1 が名指しした 17 個（Cheat の印の付いた見通しの門・規則・配る物の口 = xgear.CCVfxFoeLos・CC5tP・CCTeamStateAll など）は入れない。
 	//      表に在る規則の口（CCMatch・CCMatchSec・CCPreSec・CCEndgameSec・CCBots・CCBotPlayer・CCRole・CCTeamColor・SmokeSec）は Cheat の印の無い口 = 前から ini でも置ける・読むのは権限の側（1 人の世界か親）だけ（監査 pkg1b 破 A-2）。
-	//      表の Cheat の印の口は 6 個（Shell・CCShotPair・CCShotList・CCShotBobT・CCShotBannerAge・CCHudMock）= 計器が新しく開ける口はこれだけ。
+	//      表の Cheat の印の口は 7 個（Shell・CCShotPair・CCShotList・CCShotBobT・CCShotBannerAge・CCShotJitter〔HUD4k〕・CCHudMock）= 計器が新しく開ける口はこれだけ。
 	struct FXGearCCProbeAllow { const TCHAR* Name; int32 Where; const TCHAR* What; };
 	const FXGearCCProbeAllow GAllow[] = {
 		// --- 起こす・終わる・入口 ---
@@ -69,6 +69,7 @@ namespace
 		{ TEXT("xgear.CCShotBannerAge"), 3, TEXT("撮る口 17 用: 試合開始の合図（印 + 広がる輪）の歳を N 秒へそろえる（見た目だけ）。🔴 値が 0 以上の間ずっと効く = 合図が消えず、合図が出ている間は中央上の知らせと終盤までの時計も出ない（撮りのランだけで置く・既定 −1）") },
 		{ TEXT("xgear.CCH4ArcClose"), 3, TEXT("細い全円の 12 時の切れ目を閉じる重ね（画面の画素・既定 1.5 / 0 = 前）= 前と後を同じ瞬間で比べる用") },
 		{ TEXT("xgear.CCH4DeadOld"), 3, TEXT("倒された時の前の板を、リスポーンの画面の下に描くか（0 = 既定 = 描かない / 1 = 前）= 前と後を同じ瞬間で比べる用") },
+		{ TEXT("xgear.CCShotJitter"), 3, TEXT("撮る口 17: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ。0 = 番号を記録するだけ / 1〜10 = その番号のコマが来るまで待ってから撮る）") },
 		{ TEXT("xgear.CCShotBobT"), 1, TEXT("撮る口 17: 時間を止めた瞬間に、機体の浮きの上下の揺れの時計を N 秒へそろえる（見た目だけ・撮る時だけ）") },
 		{ TEXT("xgear.CCFlowRig"), 1, TEXT("導線の台本（ロール選択とリザルトでキーを自分で押す = 無人でタイトルから試合・リザルトまで通す）") },
 		{ TEXT("xgear.CCFlowRigBot"), 1, TEXT("導線の台本: bot の強さの画面でキーを押す") },

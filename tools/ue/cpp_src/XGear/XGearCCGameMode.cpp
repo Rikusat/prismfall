@@ -38,6 +38,10 @@
 #include "Camera/CameraActor.h"          // 框の撮影（段 8）: 置いたカメラ
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/LocalPlayer.h"          // 🔴 HUD4k: 撮る口 17 のずらしの番号（手元の視点の状態を読む）
+#include "SceneView.h"
+#include "SceneManagement.h"
+#include "RenderingThread.h"
 #include "UnrealClient.h"               // FScreenshotRequest
 #include "XGearPerf.h"                  // NoteArtifact（撮影のヒッチを性能の計測から外す）
 #include "Components/BoxComponent.h"               // 坂の周回（段 10）: 機体どうしの当たりだけを切る
@@ -110,6 +114,24 @@ static FString GXGearCCShotList;
 //    揺れの時計は機体の最初のフレームから進む・止める瞬間は試合の時計で決まる = 起動の速さ（最初のフレームの長さ）で位相がずれ、機体が違う高さに写った（REPORT_pkg1.md §10）
 static float GXGearCCShotBobT = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCShotBobT(TEXT("xgear.CCShotBobT"), GXGearCCShotBobT, TEXT("CC PKG1（撮る口 17）: 時間を止めた瞬間に、機体の浮きの上下の揺れの時計をこの秒へそろえる（見た目だけ・既定 −1 = そろえない）"), ECVF_Cheat);
+// 🔴 HUD4k（Ric 2026-12-19・docs/78 §5z-57 の「遠くの縁の暗い帯」）: 輪郭をなめらかにする処理（TSR）は、フレームごとに画素の中の位置を少しずつずらして重ねる（一巡 = 今の設定で 17 コマ）。
+//    時間を止めた同じ瞬間でも、撮ったコマが一巡のどの番号かで、遠くの縁の細い線の出方が違う（17 項目ごとに同じ枚が出る・r.AntiAliasingMethod 1 で周期ごと消える = REPORT_hud4k.md §3）。
+//    撮る時だけ、決めた番号のコマが来るまで待ってから撮る（世界は止まっている = 待っても見えは進まない）。製品の見えは変えない。
+static int32 GXGearCCShotJitter = -1;
+static FAutoConsoleVariableRef CVarXGearCCShotJitter(TEXT("xgear.CCShotJitter"), GXGearCCShotJitter, TEXT("CC HUD4k（撮る口 17）: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定・前の作り）/ 0 = そろえずに番号だけ記録する / 1〜10 = その番号のコマが来るまで待ってから撮る（最大 64 コマ）"), ECVF_Cheat);
+static int32 GShotJitWait = 0;
+// 直前に描いたコマのずらしの番号（描く側の仕事を流し切ってから読む）。次に描くコマ = これ + 1（一巡の終わりで 0 に戻る）。読めなければ −1
+static int32 XGearCCShotJitterLast(UWorld* W)
+{
+	FlushRenderingCommands();
+	APlayerController* Pc = W ? W->GetFirstPlayerController() : nullptr;
+	ULocalPlayer* Lp = Pc ? Pc->GetLocalPlayer() : nullptr;
+	if (!Lp || !Lp->ViewportClient || !Lp->ViewportClient->Viewport || !W->Scene) { return -1; }
+	FSceneViewFamilyContext Fam(FSceneViewFamily::ConstructionValues(Lp->ViewportClient->Viewport, W->Scene, Lp->ViewportClient->EngineShowFlags).SetRealtimeUpdate(true));
+	FVector Vl = FVector::ZeroVector; FRotator Vr = FRotator::ZeroRotator;
+	const FSceneView* V = Lp->CalcSceneView(&Fam, Vl, Vr, Lp->ViewportClient->Viewport);
+	return (V && V->State) ? int32(V->State->GetCurrentTemporalAASampleIndex()) : -1;
+}
 static FAutoConsoleVariableRef CVarXGearCCShotList(TEXT("xgear.CCShotList"), GXGearCCShotList, TEXT("CC HUD4e（計器）: 撮る口 17（xgear.CCShotPair 17）の項目 = 名前@cvar=値+cvar=値/名前@…（, と ; を使わない）。時間を止めた同じ瞬間に、項目ごとに cvar を置いて撮って戻す"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8 / 13 = 仮のブーストの計器（gg_*）/ 14 = 機体の写し（もや）の 有り・無し（hz_*）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
@@ -1226,6 +1248,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17: 止めた瞬間の揺れの時計（自機）%.3f 秒 → %s（xgear.CCShotBobT %.3f・そろえた機体 %d）｜ 世界の時刻 %.3f 秒"), Was, GXGearCCShotBobT >= 0.f ? TEXT("そろえた") : TEXT("そのまま"), GXGearCCShotBobT, Np, GetWorld()->GetTimeSeconds());
 				if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("bob"), FString::Printf(TEXT("止めた瞬間の揺れの時計（自機）%.3f 秒 → %s（口 %.3f・機体 %d）｜ 世界の時刻 %.3f 秒"), Was, GXGearCCShotBobT >= 0.f ? TEXT("そろえた") : TEXT("そのまま"), GXGearCCShotBobT, Np, GetWorld()->GetTimeSeconds())); }
 			}
+			bool bJitHold = false;   // 🔴 HUD4k
 			if (Jj == 0)
 			{
 				ShotRestore();                                   // 前の項目を戻す = 項目どうしは置いた cvar だけ違う
@@ -1233,8 +1256,30 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				// 🔴 PKG1: 項目ごとに揺れの時計をそろえ直す（項目が xgear.CCShotBobT を替えた時もその値で・見た目だけ）
 				if (ShotMode == 17 && Kk < Nb && GXGearCCShotBobT >= 0.f) { for (TActorIterator<AXGearCCPawn> Ib2(GetWorld()); Ib2; ++Ib2) { Ib2->RigPinBobClock(GXGearCCShotBobT); } }
 			}
-			else if (Jj == 3 && Kk < Nb) { FlowShot(*FString::Printf(TEXT("%s_%s"), *Items[Kk].Key, *ShotName)); }
-			if (Kk >= Nb)
+			else if (Jj == 3 && Kk < Nb)
+			{
+				// 🔴 HUD4k: 撮るコマのずらしの番号（口 17 だけ・xgear.CCShotJitter ≥ 0 の時だけ読む = 既定は前の作りのまま）
+				int32 JitLast = -2;
+				if (ShotMode == 17 && GXGearCCShotJitter >= 0)
+				{
+					JitLast = XGearCCShotJitterLast(GetWorld());
+					if (GXGearCCShotJitter >= 1 && JitLast >= 0 && JitLast != GXGearCCShotJitter - 1 && GShotJitWait < 64) { ++GShotJitWait; bJitHold = true; }
+				}
+				if (!bJitHold)
+				{
+					FlowShot(*FString::Printf(TEXT("%s_%s"), *Items[Kk].Key, *ShotName));
+					if (JitLast > -2)
+					{
+						const bool bJitOk = (GXGearCCShotJitter < 1) || (JitLast == GXGearCCShotJitter - 1);
+						UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17 のずらしの番号: %s = 直前のコマ %d → 撮るコマ %d（xgear.CCShotJitter %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast, JitLast + 1, GXGearCCShotJitter, GShotJitWait,
+						       bJitOk ? TEXT("") : TEXT(" 🔴 そろわなかった"));
+						if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("jitter"), FString::Printf(TEXT("%s 直前のコマ %d → 撮るコマ %d（口 %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast, JitLast + 1, GXGearCCShotJitter, GShotJitWait, bJitOk ? TEXT("") : TEXT(" 🔴 そろわなかった"))); }
+					}
+					GShotJitWait = 0;
+				}
+			}
+			if (bJitHold) { /* 同じ段をもう 1 コマ待つ（世界は止まっている）*/ }
+			else if (Kk >= Nb)
 			{
 				ShotRestore();
 				UGameplayStatics::SetGlobalTimeDilation(this, FMath::Max(0.0001f, ShotPrevDil)); bShotFrozen = false;
