@@ -3474,7 +3474,8 @@ namespace
 		const int32 N = FMath::Max(3, FMath::CeilToInt(120.f * Frac));
 		Po.Pts.Reserve(N + 1);
 		// 🔴 HUD4g 直し 3: 全円の細い線 = 始まりと終わり（12 時）の端のぼかしが両方から掛かって 1 画素の暗い切れ目になる → CloseOvPx 画素だけ先まで描いて閉じる（既定 0 = 前と同じ点の並び）
-		const float ClosePx = (CloseOvPx > 0.f) ? CloseOvPx : FMath::Max(0.f, GXGearCCH4ArcClose);   // 🔴 HUD4i 直し ①: 呼ぶ側が渡さない全円も閉じる（0 = 前）
+		// 🔴 HUD4i 直し ①: 呼ぶ側が渡さない全円も閉じる（0 = 前）。太さ 1.2 px 以下の線は重ね 1.0 px まで（1.5 px では薄い 1 px の線の継ぎ目が明るい点になった = build_i1 の測り）
+		const float ClosePx = (CloseOvPx > 0.f) ? CloseOvPx : FMath::Max(0.f, (Th <= 1.2f) ? FMath::Min(GXGearCCH4ArcClose, 1.0f) : GXGearCCH4ArcClose);
 		const float Sw = UE_TWO_PI * Frac + ((Frac >= 0.999f && ClosePx > 0.f && R > 1.f) ? ClosePx / R : 0.f);
 		for (int32 k = 0; k <= N; ++k) { const float A = -UE_HALF_PI + Sw * float(k) / float(N); Po.Pts.Add(FVector2f(Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R)); }
 		GL->Polys.Add(MoveTemp(Po));

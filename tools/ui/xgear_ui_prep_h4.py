@@ -10,18 +10,95 @@
   hud4_respawn/plate|text|frame → T_CC_H4R_<名> / hud4_meeting/text → T_CC_H4M_<名>・hud4_meeting_cc/gen（CC が作った = 盤面の真上の絵・見出しの光・六角・矢印・ポインター）→ T_CC_H4MC_<名>・sticker/glyph → T_CC_H4MS_<名>（256 四方・ミップあり）
 framed/ と ref/ は入れない（見本）。
 """
+import io
 import os
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4k"   # 🔴 HUD4e: 部品 v3.3（味方の行の棒 2 本・尖った端の枠の内の縁）。前 = h4j   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
+HUD4_VER = "h4l"   # 🔴 HUD4i 直し ②: 節の丸の中に残る細い線を消す（clean_nodes）。前 = h4k   # 🔴 HUD4e: 部品 v3.3（味方の行の棒 2 本・尖った端の枠の内の縁）。前 = h4j   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
 STICKERS = ("attack", "defend", "rally", "caution", "enemy", "ambush", "relic", "flank")   # 1〜8 の順（README）
 BAR_PARTS = ("ally_list4", "ally_row", "player_panel")
+
+
+# 🔴 HUD4i 直し ②（Ric 2026-12-17「節の丸の中は、すりガラスも線も無い」・HG_parts_audit.md #14）
+#    部品 v3.3 の絵は、板の縁の 1 px の細い線（白 45 %）が節の丸の中に 24.75 %（α 63）で残っている（描く台本の消す塗りが 45 % の色のまま）。
+#    ここで消す: 節の位置と大きさ = hud4/vertices の JSON（1 倍の座標）を、描く台本と同じ決まりで画素にそろえた値。
+#      丸の線の内の縁より完全に内の画素 = α 0 / 内の縁にまたがる画素 = α を「丸の線だけの被り」まで下げる（丸の線そのものは触らない）。
+#    丸の中に細い線の残りより濃い物（α > 0.27）が在れば止める（細い線でない物を消さない）。
+_NODES = {}
+NODE_STAT = {}   # id → (節の数, 消した画素, 消した α の最大 × 255)
+
+
+def _wsnap(w):
+    return 1.0 if w < 1.8 else (2.0 if w < 2.8 else (3.0 if w < 4.0 else float(round(w))))
+
+
+def _nodes(base, core):
+    if not _NODES:
+        import json
+        p = os.path.join(base, "hud4", "vertices", "XGEAR_HUD4_parts_v3_vertices.json")
+        if os.path.exists(p):
+            for e in json.load(io.open(p, encoding="utf-8")):
+                _NODES[e["name"]] = [(np.floor(d["x"]) + 0.5, np.floor(d["y"]) + 0.5, float(d["r"]), _wsnap(d["w"])) for d in e["items"] if d.get("kind") == "N"]
+        _NODES.setdefault("", [])
+    return _NODES.get(core, [])
+
+
+def _core_of(src):
+    b = os.path.basename(src)[len("XGEAR_HUD4_"):-4]
+    for suf in ("_nobar_red", "_nobar", "_red"):
+        if b.endswith(suf):
+            return b[:-len(suf)]
+    return b
+
+
+def clean_nodes(a, base, src, kx, uid):
+    """節の丸の中の細い線の残りを消した絵を返す。a = (H, W, 4) 0〜1。板の形・照りには呼ばない"""
+    nodes = _nodes(base, _core_of(src))
+    if not nodes:
+        return a
+    a0 = a
+    a = a.copy()
+    H, W = a.shape[:2]
+    n_px, a_max, SS = 0, 0.0, 8
+    for (x, y, r, w) in nodes:
+        cx, cy, ro, wi = x * kx, y * kx, r * kx, w * kx
+        rin = ro - wi * 0.5
+        x0, x1, y0, y1 = max(0, int(cx - ro - 2)), min(W, int(cx + ro + 3)), max(0, int(cy - ro - 2)), min(H, int(cy + ro + 3))
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        dc = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy)
+        # 丸の線の被り（8 × 8 の小さな点で数える）
+        off = (np.arange(SS) + 0.5) / SS
+        cov = np.zeros(dc.shape)
+        for oy in off:
+            for ox in off:
+                d = np.hypot(xx + ox - cx, yy + oy - cy)
+                cov += (np.abs(d - ro) <= wi * 0.5)
+        cov /= float(SS * SS)
+        al = a[y0:y1, x0:x1, 3]
+        inside = (dc + 0.7072 <= rin)
+        if inside.any() and float(al[inside].max()) > 0.27:
+            # 丸の中に細い線の残り（24.75 %）より濃い物 = 選ばれた枠の光（描く台本が後から足すにじみ）。光は丸の中にも正しく入る = この部品は触らない
+            NODE_STAT[uid] = (len(nodes), -1, int(round(float(al[inside].max()) * 255.0)))
+            return a0
+        edge = (cov > 0.0) & (cov < 1.0) & (dc < ro) & ~inside
+        new = al.copy()
+        new[inside] = 0.0
+        # 内の縁にまたがる画素: 細い線の残りが乗っている所だけ下げる（残りの無い節で測った、台本の絵と被りの見積もりのずれ = −0.08〜+0.05 → +0.06 を越えた所だけ・+0.05 まで）
+        edge &= (al - cov) > 0.06
+        new[edge] = cov[edge] + 0.05
+        ch = (al - new) > (0.5 / 255.0)
+        n_px += int(ch.sum())
+        if ch.any():
+            a_max = max(a_max, float((al - new)[ch].max()))
+        a[y0:y1, x0:x1, 3] = new
+    NODE_STAT[uid] = (len(nodes), n_px, int(round(a_max * 255.0)))
+    return a
 
 
 def _sat(a):
@@ -332,6 +409,10 @@ def hud4(olds, force, M):
         if im.mode != "RGBA":
             raise ValueError("🔴 %s = 透過の PNG でない（%s）" % (os.path.basename(src), im.mode))
         a = M.to_f(im)
+        b0 = uid[:-3] if uid.endswith("_x2") else uid
+        do_nodes = uid.startswith("H4_") and not b0.endswith(("_mask", "_glint")) and how in ("part", "feed", "halfL", "halfR", "halfML", "halfMR")
+        if do_nodes:
+            a = clean_nodes(a, M.BASE, src, kx, uid)   # 🔴 HUD4i 直し ②
         meta = {"id": uid, "kind": "h4", "pot": how == "sq256", "hver": HUD4_VER, "src": os.path.relpath(src, M.ROOT).replace(os.sep, "/"), "src_sha": hs,
                 "src_px": [int(a.shape[1]), int(a.shape[0])]}
         if nbp:
@@ -341,7 +422,7 @@ def hud4(olds, force, M):
         if how == "part" and kx == 2:
             # 🔴 HUD4d: 2 倍の版 = 絵だけ（棒なしの版が在れば棒なし）。測りは 1 倍の行が持つ
             if nbp:
-                a = M.to_f(Image.open(nbp))
+                a = clean_nodes(M.to_f(Image.open(nbp)), M.BASE, nbp, kx, uid)   # 🔴 HUD4i 直し ②
             meta["box"] = M._alpha_box(a)
             img = a
         elif how == "part":
@@ -353,7 +434,7 @@ def hud4(olds, force, M):
                 if nbp:
                     # 🔴 HUD4d（部品 v3）: 棒の箱 = 棒ありの絵で測る（UE が棒を描く所）・絵 = 棒なしの版（描き残しが無い = 前は棒を色で抜いた）
                     _cut, bars = cut_bars(a)
-                    a = M.to_f(Image.open(nbp))
+                    a = clean_nodes(M.to_f(Image.open(nbp)), M.BASE, nbp, kx, uid)   # 🔴 HUD4i 直し ②
                     notes.append("%s: 棒なしの版を使った（%s）・棒の箱は棒ありの絵で測った %d 本 = %s" % (uid, os.path.basename(nbp), len(bars), " ".join("[%d,%d,%d,%d 傾き %d]" % tuple(b) for b in bars)))
                 else:
                     a, bars = cut_bars(a)
@@ -419,7 +500,7 @@ def hud4(olds, force, M):
             is_line = not uid.endswith(("_mask", "_glint", "_mask_x2", "_glint_x2"))
             if is_line:
                 if nbp:
-                    a = M.to_f(Image.open(nbp))   # 🔴 HUD4d: 棒なしの版（v3 = 描き残しが無い）
+                    a = clean_nodes(M.to_f(Image.open(nbp)), M.BASE, nbp, kx, uid)   # 🔴 HUD4d: 棒なしの版（v3 = 描き残しが無い）/ 🔴 HUD4i 直し ②
                 else:
                     a, _bars = cut_bars(a)      # 棒の中身（見本）= 抜く（溝の線は元から無い）
                 a = a.copy()
@@ -455,6 +536,15 @@ def hud4(olds, force, M):
     for r in rows:
         k = r["id"].split("_")[0]
         kinds[k] = kinds.get(k, 0) + 1
+    # 🔴 HUD4i 直し ②: 節の丸の中の細い線を消した数（作った部品だけ）
+    if NODE_STAT:
+        done = {k: v for k, v in NODE_STAT.items() if v[1] > 0}
+        zero = [k for k, v in NODE_STAT.items() if v[1] == 0]
+        skip = {k: v for k, v in NODE_STAT.items() if v[1] < 0}
+        notes.append("節の丸の中の細い線を消した: 部品 %d 個・節 %d 個・画素 %d 個（消した α の最大 %d / 255）= %s" % (len(done), sum(v[0] for v in done.values()), sum(v[1] for v in done.values()), max([v[2] for v in done.values()] or [0]),
+                     " ".join("%s:%d" % (k[3:], v[1]) for k, v in sorted(done.items()))))
+        notes.append("節の丸の中に何も残っていなかった部品 %d 個: %s" % (len(zero), " ".join(k[3:] for k in sorted(zero))))
+        notes.append("触らなかった部品（丸の中に光が入る = 選ばれた枠・α の最大）%d 個: %s" % (len(skip), " ".join("%s:%d" % (k[3:], v[2]) for k, v in sorted(skip.items()))))
     lines = ["%s 部品 %d（作った %d・前と同じで書かなかった %d）= %s" % (HUD4_VER, len(rows), n_new, n_keep, "・".join("%s %d" % kv for kv in sorted(kinds.items())))] + notes
     return rows, lines
 

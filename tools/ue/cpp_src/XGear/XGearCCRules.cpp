@@ -88,6 +88,8 @@ static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"),
 static float GXGearCCHitTest = 0.f;
 #if !UE_BUILD_SHIPPING
 static float GXGearCCKillTest = 0.f;   // 🔴 HUD4f（計器）
+static int32 GXGearCCKillTestNear = 0;   // 🔴 HUD4i（計器）
+static FAutoConsoleVariableRef CVarXGearCCKillTestNear(TEXT("xgear.CCKillTestNear"), GXGearCCKillTestNear, TEXT("CC HUD4i（計器）: 1 = 撃破の手柄の台本（xgear.CCKillTest）の 1.5 秒前に、いちばん近い敵を人の機体の前 14 m に置く（撃破の印が画面の内に出る）。既定 0・製品では無い"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"), ECVF_Cheat);
 #endif
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
@@ -2765,6 +2767,29 @@ void UXGearCCRules::Tick(float Dt)
 	}
 #if !UE_BUILD_SHIPPING
 	// 🔴 HUD4f（計器）: 撃破の手柄の台本 = 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の知らせが形 A のクライアントに届くかの確かめ・製品では無い）
+	// 🔴 HUD4i（計器）: 撃破の印（相手の位置の印）の測り = 台本の 1.5 秒前に、いちばん近い敵を人の機体の前 14 m に置く（画面の内・見通しの内）
+	if (GXGearCCKillTest > 0.f && GXGearCCKillTestNear != 0 && !bKillTestDone && InPlay() && MatchT() >= GXGearCCKillTest - 1.5f)
+	{
+		static TWeakObjectPtr<UWorld> NearW;
+		if (NearW.Get() != GetWorld())
+		{
+			AXGearCCPawn* Hn = nullptr;
+			for (const FHome& Hh : Homes) { if (AXGearCCPawn* P = Hh.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hn = P; } } }
+			AXGearCCPawn* En = nullptr;
+			float Bn = 1e18f;
+			if (Hn) { for (const FHome& Hh : Homes) { if (AXGearCCPawn* P = Hh.P.Get()) { if (P->Team != Hn->Team && !P->bDead && !P->IsPlayerControlled()) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hn->GetActorLocation()); if (D2 < Bn) { Bn = D2; En = P; } } } } }
+			if (Hn && En)
+			{
+				NearW = GetWorld();
+				const float Yaw = float(Hn->GetActorRotation().Yaw);
+				const FVector2D Fw(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)));
+				const FVector Dst = Hn->GetActorLocation() + FVector(Fw.X, Fw.Y, 0.f) * 1400.f;
+				En->PlaceAt(UXGearCCBoard::WorldToMap(Dst), Hn->MapYawDeg() + 180.f);
+				En->SetDrive(0.f, 0.f, true);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本（xgear.CCKillTestNear 1）: %s を %s の前 14 m に置いた（向き %.0f°）"), MatchT(), *En->NameTag, *Hn->NameTag, Yaw);
+			}
+		}
+	}
 	if (GXGearCCKillTest > 0.f && !bKillTestDone && InPlay() && MatchT() >= GXGearCCKillTest)
 	{
 		AXGearCCPawn* Hk = nullptr;
