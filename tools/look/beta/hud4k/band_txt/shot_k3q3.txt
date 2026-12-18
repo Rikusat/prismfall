@@ -1,0 +1,77 @@
+条件 qaa      7 枚 ｜ 明るさ 平均 176.4・最小 169.7・最大 178.1 ｜ 暗い（< 170）= 1 枚（14%）
+   177 177 170 177 178 178 178
+条件 qab      7 枚 ｜ 明るさ 平均 177.2・最小 176.2・最大 178.1 ｜ 暗い（< 170）= 0 枚（0%）
+   176 177 177 176 177 178 178
+条件 qac      7 枚 ｜ 明るさ 平均 175.7・最小 165.0・最大 178.0 ｜ 暗い（< 170）= 1 枚（14%）
+   165 177 177 178 178 178 178
+条件 qad      7 枚 ｜ 明るさ 平均 176.1・最小 168.1・最大 177.9 ｜ 暗い（< 170）= 1 枚（14%）
+   177 168 177 178 178 178 178
+条件 qba      7 枚 ｜ 明るさ 平均 176.4・最小 169.6・最大 178.1 ｜ 暗い（< 170）= 1 枚（14%）
+   177 177 170 177 178 178 178
+条件 qbb      7 枚 ｜ 明るさ 平均 177.2・最小 176.3・最大 178.0 ｜ 暗い（< 170）= 0 枚（0%）
+   176 177 177 176 177 178 178
+条件 qbc      7 枚 ｜ 明るさ 平均 175.7・最小 164.9・最大 178.2 ｜ 暗い（< 170）= 1 枚（14%）
+   165 177 177 177 178 178 178
+条件 qbd      7 枚 ｜ 明るさ 平均 176.1・最小 168.0・最大 178.0 ｜ 暗い（< 170）= 1 枚（14%）
+   177 168 177 178 178 178 178
+突き合わせた 28 組 ｜ 1 画素も違わない組 0 ｜ 差 > 8 の画素: 最大 966・合計 16958 ｜ 差 > 24 の画素: 最大 41 ｜ 差のいちばん大きい階調 115
+  差 > 8 の多い順: a11: 少しでも 977703・>8 966・>24 41・最大 59 / c15: 少しでも 972165・>8 676・>24 32・最大 56 / c12: 少しでも 974168・>8 664・>24 37・最大 115 / d12: 少しでも 975165・>8 653・>24 25・最大 79 / a15: 少しでも 972690・>8 648・>24 9・最大 61 / a13: 少しでも 976506・>8 647・>24 17・最大 80
+sl_w0 = 撮るコマ TSR 3・距離場の陰 1（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 1・待った 65 コマ）
+sl_w1 = 撮るコマ TSR 3・距離場の陰 1（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 1・待った 64 コマ）
+sl_w2 = 撮るコマ TSR 3・距離場の陰 1（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 1・待った 64 コマ）
+qaa11 = 撮るコマ TSR 11・距離場の陰 0（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 0・待った 55 コマ）
+qaa12 = 撮るコマ TSR 12・距離場の陰 0（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 0・待った 48 コマ）
+qaa13 = 撮るコマ TSR 13・距離場の陰 0（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 0・待った 48 コマ）
+qaa14 = 撮るコマ TSR 14・距離場の陰 0（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 0・待った 48 コマ）
+qaa15 = 撮るコマ TSR 15・距離場の陰 0（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 0・待った 48 コマ）
+qaa16 = 撮るコマ TSR 16・距離場の陰 0（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 0・待った 48 コマ）
+qaa17 = 撮るコマ TSR 17・距離場の陰 0（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 0・待った 48 コマ）
+qab11 = 撮るコマ TSR 11・距離場の陰 1（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 1・待った 41 コマ）
+qab12 = 撮るコマ TSR 12・距離場の陰 1（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 1・待った 48 コマ）
+qab13 = 撮るコマ TSR 13・距離場の陰 1（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 1・待った 48 コマ）
+qab14 = 撮るコマ TSR 14・距離場の陰 1（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 1・待った 48 コマ）
+qab15 = 撮るコマ TSR 15・距離場の陰 1（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 1・待った 48 コマ）
+qab16 = 撮るコマ TSR 16・距離場の陰 1（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 1・待った 48 コマ）
+qab17 = 撮るコマ TSR 17・距離場の陰 1（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 1・待った 48 コマ）
+qac11 = 撮るコマ TSR 11・距離場の陰 2（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 2・待った 41 コマ）
+qac12 = 撮るコマ TSR 12・距離場の陰 2（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 2・待った 48 コマ）
+qac13 = 撮るコマ TSR 13・距離場の陰 2（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 2・待った 48 コマ）
+qac14 = 撮るコマ TSR 14・距離場の陰 2（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 2・待った 48 コマ）
+qac15 = 撮るコマ TSR 15・距離場の陰 2（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 2・待った 48 コマ）
+qac16 = 撮るコマ TSR 16・距離場の陰 2（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 2・待った 48 コマ）
+qac17 = 撮るコマ TSR 17・距離場の陰 2（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 2・待った 48 コマ）
+qad11 = 撮るコマ TSR 11・距離場の陰 3（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 3・待った 41 コマ）
+qad12 = 撮るコマ TSR 12・距離場の陰 3（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 3・待った 48 コマ）
+qad13 = 撮るコマ TSR 13・距離場の陰 3（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 3・待った 48 コマ）
+qad14 = 撮るコマ TSR 14・距離場の陰 3（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 3・待った 48 コマ）
+qad15 = 撮るコマ TSR 15・距離場の陰 3（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 3・待った 48 コマ）
+qad16 = 撮るコマ TSR 16・距離場の陰 3（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 3・待った 48 コマ）
+qad17 = 撮るコマ TSR 17・距離場の陰 3（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 3・待った 48 コマ）
+qba11 = 撮るコマ TSR 11・距離場の陰 0（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 0・待った 41 コマ）
+qba12 = 撮るコマ TSR 12・距離場の陰 0（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 0・待った 48 コマ）
+qba13 = 撮るコマ TSR 13・距離場の陰 0（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 0・待った 48 コマ）
+qba14 = 撮るコマ TSR 14・距離場の陰 0（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 0・待った 48 コマ）
+qba15 = 撮るコマ TSR 15・距離場の陰 0（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 0・待った 48 コマ）
+qba16 = 撮るコマ TSR 16・距離場の陰 0（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 0・待った 48 コマ）
+qba17 = 撮るコマ TSR 17・距離場の陰 0（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 0・待った 48 コマ）
+qbb11 = 撮るコマ TSR 11・距離場の陰 1（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 1・待った 41 コマ）
+qbb12 = 撮るコマ TSR 12・距離場の陰 1（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbb13 = 撮るコマ TSR 13・距離場の陰 1（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbb14 = 撮るコマ TSR 14・距離場の陰 1（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbb15 = 撮るコマ TSR 15・距離場の陰 1（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbb16 = 撮るコマ TSR 16・距離場の陰 1（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbb17 = 撮るコマ TSR 17・距離場の陰 1（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 1・待った 48 コマ）
+qbc11 = 撮るコマ TSR 11・距離場の陰 2（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 2・待った 41 コマ）
+qbc12 = 撮るコマ TSR 12・距離場の陰 2（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbc13 = 撮るコマ TSR 13・距離場の陰 2（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbc14 = 撮るコマ TSR 14・距離場の陰 2（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbc15 = 撮るコマ TSR 15・距離場の陰 2（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbc16 = 撮るコマ TSR 16・距離場の陰 2（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbc17 = 撮るコマ TSR 17・距離場の陰 2（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 2・待った 48 コマ）
+qbd11 = 撮るコマ TSR 11・距離場の陰 3（口 xgear.CCShotJitter 11・xgear.CCShotJitterDF 3・待った 41 コマ）
+qbd12 = 撮るコマ TSR 12・距離場の陰 3（口 xgear.CCShotJitter 12・xgear.CCShotJitterDF 3・待った 48 コマ）
+qbd13 = 撮るコマ TSR 13・距離場の陰 3（口 xgear.CCShotJitter 13・xgear.CCShotJitterDF 3・待った 48 コマ）
+qbd14 = 撮るコマ TSR 14・距離場の陰 3（口 xgear.CCShotJitter 14・xgear.CCShotJitterDF 3・待った 48 コマ）
+qbd15 = 撮るコマ TSR 15・距離場の陰 3（口 xgear.CCShotJitter 15・xgear.CCShotJitterDF 3・待った 48 コマ）
+qbd16 = 撮るコマ TSR 16・距離場の陰 3（口 xgear.CCShotJitter 16・xgear.CCShotJitterDF 3・待った 48 コマ）
+qbd17 = 撮るコマ TSR 17・距離場の陰 3（口 xgear.CCShotJitter 17・xgear.CCShotJitterDF 3・待った 48 コマ）

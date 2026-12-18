@@ -54,6 +54,14 @@ elif kind == "jit2":
         for m in range(4):
             for k in range(1, 11):
                 items.append("q%s%s%02d@%sxgear.CCShotJitter=%d+xgear.CCShotJitterDF=%d" % (chr(ord("a") + r), "abcd"[m], k, "" if hud else "xgear.CCHud=0+", k, m))
+elif kind == "jit3":
+    # jit3 N LO HI = TSR の番号 LO〜HI × 距離場の陰 0〜3 を N 巡（HUD なし）。17 = 一巡の頭（番号 0）のコマ
+    n, lo, hi = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+    items = []
+    for r in range(n):
+        for m in range(4):
+            for k in range(lo, hi + 1):
+                items.append("q%s%s%02d@xgear.CCHud=0+xgear.CCShotJitter=%d+xgear.CCShotJitterDF=%d" % (chr(ord("a") + r), "abcd"[m], k, k, m))
 elif kind == "pin":
     # pin N K M = 同じ番号（TSR K・陰 M）で N 枚（HUD なし）= そろえた時に 1 通りになるか
     n, k, m = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])

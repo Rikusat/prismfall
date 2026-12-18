@@ -20,6 +20,7 @@ public class XgWinK {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
 }
 "@
 if (Test-Path $Out) { Write-Output "🔴 置き場 $Out は在る"; exit 8 }
@@ -55,7 +56,12 @@ foreach ($e in $events) {
   if ($e[1] -eq "key") {
     [XgWinK]::ShowWindow($h, 9) | Out-Null; [XgWinK]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 250
     $fg = ([XgWinK]::GetForegroundWindow() -eq $h)
-    [System.Windows.Forms.SendKeys]::SendWait($e[2])
+    # HUD4k: マウスの入力（手の行の確かめ）= MMOVE:dx,dy（生の動き）/ MDOWN / MUP（左ボタン）/ MCLICK:ms（押して ms 待って離す）
+    if ($e[2] -like 'MMOVE:*') { $q2 = $e[2].Substring(6).Split(','); [XgWinK]::mouse_event(1, [int]$q2[0], [int]$q2[1], 0, [UIntPtr]::Zero) }
+    elseif ($e[2] -eq 'MDOWN') { [XgWinK]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
+    elseif ($e[2] -eq 'MUP') { [XgWinK]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+    elseif ($e[2] -like 'MCLICK:*') { [XgWinK]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds ([int]$e[2].Substring(7)); [XgWinK]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+    else { [System.Windows.Forms.SendKeys]::SendWait($e[2]) }
     "key t=$($e[0]) [$($e[2])] 前に出た=$fg $(Get-Date -Format HH:mm:ss.fff)" | Out-File -Append -Encoding utf8 $log
     continue
   }

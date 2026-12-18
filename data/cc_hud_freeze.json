@@ -5,9 +5,9 @@
  "diff_th": 24,
  "comp_min": 16,
  "groups": {
-  "day": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCShotList hud_blue@/lowhp@xgear.CCHudMockAllyHp=0.2/rows3@xgear.CCHudMockAllyN=3/store@xgear.CCHudMock=2/map@xgear.CCH4MapMock=1/meet@xgear.CCHudMock=5/hud_blue_b@/hud_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
-  "night": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 1, xgear.CCH4KillMock 1, xgear.CCH4KillAt 1, xgear.CCShotList kill@/hud_night@xgear.CCH4KillNotice=0/kill_b@/kill_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
-  "resp": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1, xgear.CCShotList w1_r600@xgear.CCResp4MockAt=4/w2_r600@xgear.CCResp4MockAt=4/r600@xgear.CCResp4MockAt=4/w1_r500@xgear.CCResp4MockAt=5/w2_r500@xgear.CCResp4MockAt=5/r500@xgear.CCResp4MockAt=5/w1_r074@xgear.CCResp4MockAt=9.26/w2_r074@xgear.CCResp4MockAt=9.26/r074@xgear.CCResp4MockAt=9.26/w1_r000@xgear.CCResp4MockAt=10/w2_r000@xgear.CCResp4MockAt=10/r000@xgear.CCResp4MockAt=10/w1_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w2_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w1_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w2_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w1_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w2_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w1_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/w2_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2, xgear.CCShotPair 17"
+  "day": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCShotBobT 4.17, xgear.CCShotBannerAge 1.0206, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList hud_blue@/lowhp@xgear.CCHudMockAllyHp=0.2/rows3@xgear.CCHudMockAllyN=3/store@xgear.CCHudMock=2/map@xgear.CCH4MapMock=1/meet@xgear.CCHudMock=5/hud_blue_b@/hud_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
+  "night": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 1, xgear.CCH4KillMock 1, xgear.CCH4KillAt 1, xgear.CCShotBobT 4.094, xgear.CCShotBannerAge 1.014, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList kill@/hud_night@xgear.CCH4KillNotice=0/kill_b@/kill_red@xgear.CCTeamColor=2, xgear.CCShotPair 17",
+  "resp": "xgear.CCRole 0, xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0, xgear.CCSkyT 330, xgear.CCHudMock 3, xgear.CCResp4MockRun 1, xgear.CCResp4MockAt 8.85, xgear.CCResp4BlinkAt 1, xgear.CCH4KillMock 1, xgear.CCShotBobT 4.17, xgear.CCShotBannerAge 1.0206, xgear.CCShotJitter 3, xgear.CCShotJitterDF 1, xgear.CCShotList w1_r600@xgear.CCResp4MockAt=4/w2_r600@xgear.CCResp4MockAt=4/r600@xgear.CCResp4MockAt=4/w1_r500@xgear.CCResp4MockAt=5/w2_r500@xgear.CCResp4MockAt=5/r500@xgear.CCResp4MockAt=5/w1_r074@xgear.CCResp4MockAt=9.26/w2_r074@xgear.CCResp4MockAt=9.26/r074@xgear.CCResp4MockAt=9.26/w1_r000@xgear.CCResp4MockAt=10/w2_r000@xgear.CCResp4MockAt=10/r000@xgear.CCResp4MockAt=10/w1_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w2_r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/r600_red@xgear.CCResp4MockAt=4+xgear.CCTeamColor=2/w1_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w2_r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/r500_red@xgear.CCResp4MockAt=5+xgear.CCTeamColor=2/w1_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w2_r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/r074_red@xgear.CCResp4MockAt=9.26+xgear.CCTeamColor=2/w1_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/w2_r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2/r000_red@xgear.CCResp4MockAt=10+xgear.CCTeamColor=2, xgear.CCShotPair 17"
  },
  "scenes": {
   "day/hud_blue": {
@@ -650,19 +650,35 @@
  "mask_rule": "世界の見える場面 = 組の和（map・meet 以外）・全画面の UI = 自分の覆い・どれも + 6 画素",
  "group_info": {
   "day": {
-   "registered": "2026-12-17T14:55:34",
-   "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
-   "git": "fd0653da HUD4g（WIP）: §2.25 の外れの一覧（23 項目・直していない = HG_parts_audit.md）+ REPORT_hud4g.md の下書き + RUNBOOK BP176〜179"
+   "registered": "2026-12-19T04:29:21",
+   "build": "build_k3 = 34f6a8de（HUD4k・部品 v3.3.1・撮るコマのずらしの番号 TSR 3・陰 1 をそろえた）・Ric 2026-12-19 01:56 の確認部屋の合格（BP190〜193・195・196）・20 場面を場面ごとに登録し直した（覆いは前のまま）",
+   "git": "982b37ca HUD4k（WIP）: 網の監査 2 回目（破っている 0・直してから 無し）/ 梱包の空きの見込み（丸ごとは通さない = exe だけ 2 回 + 固いリンク）",
+   "prev": {
+    "registered": "2026-12-17T14:55:34",
+    "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
+    "git": "fd0653da HUD4g（WIP）: §2.25 の外れの一覧（23 項目・直していない = HG_parts_audit.md）+ REPORT_hud4g.md の下書き + RUNBOOK BP176〜179"
+   }
   },
   "night": {
-   "registered": "2026-12-17T14:55:34",
-   "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
-   "git": "fd0653da HUD4g（WIP）: §2.25 の外れの一覧（23 項目・直していない = HG_parts_audit.md）+ REPORT_hud4g.md の下書き + RUNBOOK BP176〜179"
+   "registered": "2026-12-19T04:29:25",
+   "build": "build_k3 = 34f6a8de（HUD4k・部品 v3.3.1・撮るコマのずらしの番号 TSR 3・陰 1 をそろえた）・Ric 2026-12-19 01:56 の確認部屋の合格（BP190〜193・195・196）・20 場面を場面ごとに登録し直した（覆いは前のまま）",
+   "git": "982b37ca HUD4k（WIP）: 網の監査 2 回目（破っている 0・直してから 無し）/ 梱包の空きの見込み（丸ごとは通さない = exe だけ 2 回 + 固いリンク）",
+   "prev": {
+    "registered": "2026-12-17T14:55:34",
+    "build": "build_f5 = dfdbfd80（HUD4f の最後のビルド）・Ric 2026-12-17 12:14 の合格（docs/78 §5z-46）・撮影 C:/xgear_tools/hud4g/shot_HG{d,n}{1..4}（1 = 基準・2・3 = 覆い・4 = 床）・覆いの作り直し 2026-12-17 15:0x = 世界の見える場面は組の和（基準の画は同じ）",
+    "git": "fd0653da HUD4g（WIP）: §2.25 の外れの一覧（23 項目・直していない = HG_parts_audit.md）+ REPORT_hud4g.md の下書き + RUNBOOK BP176〜179"
+   }
   },
   "resp": {
-   "registered": "2026-12-17T15:23:06",
-   "build": "build_hg4 = c4d3c93f（HUD4g の最後のビルド）・Ric が確認部屋で合格（HUD4h の依頼 0）・撮影 C:/xgear_tools/hud4h/shot_HRr1〜4",
-   "git": "ed39f9d8 docs: Ric の置いた HUD4g の結果と一問一答（docs/78 §5z-47）・docs/94 §2.25 の 5 の訂正（出来事の帯は例外）"
+   "registered": "2026-12-19T04:29:32",
+   "build": "build_k3 = 34f6a8de（HUD4k・部品 v3.3.1・撮るコマのずらしの番号 TSR 3・陰 1 をそろえた）・Ric 2026-12-19 01:56 の確認部屋の合格（BP190〜193・195・196）・20 場面を場面ごとに登録し直した（覆いは前のまま）",
+   "git": "982b37ca HUD4k（WIP）: 網の監査 2 回目（破っている 0・直してから 無し）/ 梱包の空きの見込み（丸ごとは通さない = exe だけ 2 回 + 固いリンク）",
+   "prev": {
+    "registered": "2026-12-17T15:23:06",
+    "build": "build_hg4 = c4d3c93f（HUD4g の最後のビルド）・Ric が確認部屋で合格（HUD4h の依頼 0）・撮影 C:/xgear_tools/hud4h/shot_HRr1〜4",
+    "git": "ed39f9d8 docs: Ric の置いた HUD4g の結果と一問一答（docs/78 §5z-47）・docs/94 §2.25 の 5 の訂正（出来事の帯は例外）"
+   }
   }
- }
+ },
+ "meta_fixed": "2026-12-19T06:13:12"
 }
