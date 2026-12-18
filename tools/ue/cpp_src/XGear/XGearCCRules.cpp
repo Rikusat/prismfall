@@ -91,7 +91,7 @@ static float GXGearCCKillTest = 0.f;   // 🔴 HUD4f（計器）
 static int32 GXGearCCKillTestNear = 0;   // 🔴 HUD4i（計器）
 static FAutoConsoleVariableRef CVarXGearCCKillTestNear(TEXT("xgear.CCKillTestNear"), GXGearCCKillTestNear, TEXT("CC HUD4i（計器）: 2 = 置くだけで倒さない（HUD4k: その敵の HP を 1 にして止める = 人が本物の弾で倒す）/ 1 = 撃破の手柄の台本（xgear.CCKillTest）の 0.3 秒前に、いちばん近い敵を人の機体の前 30 m に置く（撃破の印が画面の内に出る）。既定 0・製品では無い"), ECVF_Cheat);
 static int32 GXGearCCKillTestFrom = 0;   // 🔴 HUD4k（計器）
-static FAutoConsoleVariableRef CVarXGearCCKillTestFrom(TEXT("xgear.CCKillTestFrom"), GXGearCCKillTestFrom, TEXT("CC HUD4k（計器・開発の版だけ読む）: 撃破の手柄の台本（xgear.CCKillTest）の秒の数え始め。0 = 試合の頭から（既定・前の作り）/ 1 = 人の機体が自分の拠点の安全地帯を初めて出た時から（手で起こす対戦の形は入る時刻がばらつく・拠点の中からは弾が効かない）"));
+static FAutoConsoleVariableRef CVarXGearCCKillTestFrom(TEXT("xgear.CCKillTestFrom"), GXGearCCKillTestFrom, TEXT("CC HUD4k（計器・開発の版だけ読む）: 撃破の手柄の台本（xgear.CCKillTest）の秒の数え始め。0 = 試合の頭から（既定・前の作り）/ 1 = 人の機体が自分の拠点の安全地帯を初めて出た時から（手で起こす対戦の形は入る時刻がばらつく・拠点の中からは弾が効かない）。人が 1 人の形で使う計器（2 人以上では、起点は最初に出た人・撃つ役は並びの最後の人）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCKillTest(TEXT("xgear.CCKillTest"), GXGearCCKillTest, TEXT("CC HUD4f（計器）: 試合の頭から <秒> に、人の機体がいちばん近い敵を倒す（撃破の手柄 = 撃破の知らせが形 A のクライアントに届くかの確かめ）。既定 0・製品では無い"), ECVF_Cheat);
 #endif
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
@@ -2772,6 +2772,7 @@ void UXGearCCRules::Tick(float Dt)
 	// 🔴 HUD4i（計器）: 撃破の印（相手の位置の印）の測り = 台本の 0.3 秒前に、いちばん近い敵を人の機体の前 30 m に置く（画面の内・見通しの内）
 	// 🔴 HUD4k（計器）: 秒の数え始め（xgear.CCKillTestFrom 1 = 人の機体が自分の拠点の安全地帯を初めて出た時から）。0 = 試合の頭から = 前の作りと同じ式
 	float KtClock = MatchT();
+	static TWeakObjectPtr<AXGearCCPawn> KtPlaced;   // 監査 hud4k 軽 5: 0.3 秒前に前 30 m へ置いた機体（Near 2 の HP 1 はこの機体に掛ける）
 	if (GXGearCCKillTestFrom != 0)
 	{
 		static TWeakObjectPtr<UWorld> FromW;
@@ -2805,6 +2806,7 @@ void UXGearCCRules::Tick(float Dt)
 			if (Hn && En)
 			{
 				NearW = GetWorld();
+				KtPlaced = En;
 				const float Yaw = float(Hn->GetActorRotation().Yaw);
 				const FVector2D Fw(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)));
 				const FVector Dst = Hn->GetActorLocation() + FVector(Fw.X, Fw.Y, 0.f) * 3000.f;
@@ -2827,6 +2829,8 @@ void UXGearCCRules::Tick(float Dt)
 			if (GXGearCCKillTestNear == 2)
 			{
 				// 🔴 HUD4k（計器）: 倒さない。いちばん近い敵（0.3 秒前に前 30 m へ置いた物）の HP を 1 にして止める = 倒すのは人の本物の弾（当たり → 規則の撃破 → 当たりの知らせの本物の道）
+				// 監査 hud4k 軽 5: 置いた機体そのものに掛ける（「いちばん近い敵」は人も含む = 人の敵が近くに居ると別の機体になりうる）
+				if (AXGearCCPawn* Pl = KtPlaced.Get()) { if (!Pl->bDead && Pl->Team != Hk->Team && Pl->GetWorld() == GetWorld()) { Ek = Pl; Bk = FVector::DistSquared(Pl->GetActorLocation(), Hk->GetActorLocation()); } }
 				Ek->HP = 1.f;
 				Ek->SetDrive(0.f, 0.f, true);
 				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破の手柄の台本（xgear.CCKillTestNear 2）: %s の HP を 1 にした（%s から %.0f m）= 倒すのは人の本物の弾"), MatchT(), *Ek->NameTag, *Hk->NameTag, FMath::Sqrt(Bk) / 100.f);

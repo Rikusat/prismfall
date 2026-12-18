@@ -1,0 +1,62 @@
+条件 ja      10 枚 ｜ 明るさ 平均 177.3・最小 172.1・最大 178.7 ｜ 暗い（< 170）= 0 枚（0%）
+   178 172 178 179 179 178 177 177 178 178
+条件 jb      10 枚 ｜ 明るさ 平均 177.6・最小 175.7・最大 178.4 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 176 178 178 178 177 177 177
+条件 jc      10 枚 ｜ 明るさ 平均 177.3・最小 171.8・最大 178.5 ｜ 暗い（< 170）= 0 枚（0%）
+   178 172 178 179 178 178 177 177 178 178
+条件 jd      10 枚 ｜ 明るさ 平均 177.6・最小 175.4・最大 178.5 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 175 178 178 178 177 177 177
+条件 ja      10 枚 ｜ 明るさ 平均 184.2・最小 182.1・最大 185.5 ｜ 暗い（< 170）= 0 枚（0%）
+   184 182 185 185 185 185 184 184 184 184
+条件 jb      10 枚 ｜ 明るさ 平均 184.3・最小 183.4・最大 185.7 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 185 183 184 186 185 184 184 184
+条件 jc      10 枚 ｜ 明るさ 平均 184.2・最小 181.9・最大 185.5 ｜ 暗い（< 170）= 0 枚（0%）
+   184 182 184 184 185 185 184 184 184 184
+条件 jd      10 枚 ｜ 明るさ 平均 184.3・最小 183.4・最大 185.8 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 185 183 184 186 185 184 184 184
+[CC-FLOW-RIG] 撮る口 17: 止めた瞬間の揺れの時計（自機）4.250 秒 → そろえた（xgear.CCShotBobT 4.170・そろえた機体 8）｜ 世界の時刻 4.263 秒
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja01 = 直前のコマ 0 → 撮るコマ 1（xgear.CCShotJitter 1・待った 0 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja02 = 直前のコマ 1 → 撮るコマ 2（xgear.CCShotJitter 2・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja03 = 直前のコマ 2 → 撮るコマ 3（xgear.CCShotJitter 3・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja04 = 直前のコマ 3 → 撮るコマ 4（xgear.CCShotJitter 4・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja05 = 直前のコマ 4 → 撮るコマ 5（xgear.CCShotJitter 5・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja06 = 直前のコマ 5 → 撮るコマ 6（xgear.CCShotJitter 6・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja07 = 直前のコマ 6 → 撮るコマ 7（xgear.CCShotJitter 7・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja08 = 直前のコマ 7 → 撮るコマ 8（xgear.CCShotJitter 8・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja09 = 直前のコマ 8 → 撮るコマ 9（xgear.CCShotJitter 9・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: ja10 = 直前のコマ 9 → 撮るコマ 10（xgear.CCShotJitter 10・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb01 = 直前のコマ 0 → 撮るコマ 1（xgear.CCShotJitter 1・待った 4 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb02 = 直前のコマ 1 → 撮るコマ 2（xgear.CCShotJitter 2・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb03 = 直前のコマ 2 → 撮るコマ 3（xgear.CCShotJitter 3・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb04 = 直前のコマ 3 → 撮るコマ 4（xgear.CCShotJitter 4・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb05 = 直前のコマ 4 → 撮るコマ 5（xgear.CCShotJitter 5・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb06 = 直前のコマ 5 → 撮るコマ 6（xgear.CCShotJitter 6・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb07 = 直前のコマ 6 → 撮るコマ 7（xgear.CCShotJitter 7・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb08 = 直前のコマ 7 → 撮るコマ 8（xgear.CCShotJitter 8・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb09 = 直前のコマ 8 → 撮るコマ 9（xgear.CCShotJitter 9・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jb10 = 直前のコマ 9 → 撮るコマ 10（xgear.CCShotJitter 10・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc01 = 直前のコマ 0 → 撮るコマ 1（xgear.CCShotJitter 1・待った 4 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc02 = 直前のコマ 1 → 撮るコマ 2（xgear.CCShotJitter 2・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc03 = 直前のコマ 2 → 撮るコマ 3（xgear.CCShotJitter 3・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc04 = 直前のコマ 3 → 撮るコマ 4（xgear.CCShotJitter 4・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc05 = 直前のコマ 4 → 撮るコマ 5（xgear.CCShotJitter 5・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc06 = 直前のコマ 5 → 撮るコマ 6（xgear.CCShotJitter 6・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc07 = 直前のコマ 6 → 撮るコマ 7（xgear.CCShotJitter 7・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc08 = 直前のコマ 7 → 撮るコマ 8（xgear.CCShotJitter 8・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc09 = 直前のコマ 8 → 撮るコマ 9（xgear.CCShotJitter 9・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jc10 = 直前のコマ 9 → 撮るコマ 10（xgear.CCShotJitter 10・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd01 = 直前のコマ 0 → 撮るコマ 1（xgear.CCShotJitter 1・待った 4 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd02 = 直前のコマ 1 → 撮るコマ 2（xgear.CCShotJitter 2・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd03 = 直前のコマ 2 → 撮るコマ 3（xgear.CCShotJitter 3・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd04 = 直前のコマ 3 → 撮るコマ 4（xgear.CCShotJitter 4・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd05 = 直前のコマ 4 → 撮るコマ 5（xgear.CCShotJitter 5・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd06 = 直前のコマ 5 → 撮るコマ 6（xgear.CCShotJitter 6・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd07 = 直前のコマ 6 → 撮るコマ 7（xgear.CCShotJitter 7・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd08 = 直前のコマ 7 → 撮るコマ 8（xgear.CCShotJitter 8・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd09 = 直前のコマ 8 → 撮るコマ 9（xgear.CCShotJitter 9・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: jd10 = 直前のコマ 9 → 撮るコマ 10（xgear.CCShotJitter 10・待った 14 コマ）
+[CC-FLOW-RIG] 撮る口 17: s_1_start = 43 枚（時間を止めた同じ瞬間・cvar を項目ごとに置いて戻す）
+[PERFW] t=50s frame 9.3ms（107 fps）game 8.0 / render 13.6 / GPU 10.6 / hitch>33ms 1 / >100ms 3
+[PERFW] t=80s frame 11.6ms（86 fps）game 4.1 / render 11.6 / GPU 10.7 / hitch>33ms 1 / >100ms 0
+[PERFW] t=110s frame 11.7ms（85 fps）game 4.2 / render 11.6 / GPU 10.7 / hitch>33ms 0 / >100ms 1
+[PERFW] t=140s frame 11.7ms（86 fps）game 4.1 / render 11.7 / GPU 10.7 / hitch>33ms 0 / >100ms 0

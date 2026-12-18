@@ -118,11 +118,12 @@ static FAutoConsoleVariableRef CVarXGearCCShotBobT(TEXT("xgear.CCShotBobT"), GXG
 //    時間を止めた同じ瞬間でも、撮ったコマが一巡のどの番号かで、遠くの縁の細い線の出方が違う（17 項目ごとに同じ枚が出る・r.AntiAliasingMethod 1 で周期ごと消える = REPORT_hud4k.md §3）。
 //    撮る時だけ、決めた番号のコマが来るまで待ってから撮る（世界は止まっている = 待っても見えは進まない）。製品の見えは変えない。
 static int32 GXGearCCShotJitter = -1;
-static FAutoConsoleVariableRef CVarXGearCCShotJitter(TEXT("xgear.CCShotJitter"), GXGearCCShotJitter, TEXT("CC HUD4k（撮る口 17）: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定・前の作り）/ 0 = そろえずに番号だけ記録する / 1〜10 = その番号のコマが来るまで待ってから撮る（最大 64 コマ）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCShotJitter(TEXT("xgear.CCShotJitter"), GXGearCCShotJitter, TEXT("CC HUD4k（撮る口 17）: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定・前の作り）/ 0 = そろえずに番号だけ記録する / 1〜10 = その番号のコマが来るまで待ってから撮る（最大 150 コマ・10 を越える値は一巡の長さに依って来ない事が在る = そろわなければ 🔴 の行）"), ECVF_Cheat);
 // 🔴 HUD4k: 距離場の陰（DFAO）も 4 コマで一巡するずらしを持つ（エンジンの DistanceFieldTemporalSampleIndex）= TSR の 17 通りと組んで 68 コマで一巡。両方そろえて初めて、止めた同じ瞬間の枚が 1 通りになる
 static int32 GXGearCCShotJitterDF = -1;
 static FAutoConsoleVariableRef CVarXGearCCShotJitterDF(TEXT("xgear.CCShotJitterDF"), GXGearCCShotJitterDF, TEXT("CC HUD4k（撮る口 17）: 撮るコマの距離場の陰（DFAO）のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定）/ 0〜3 = その番号のコマが来るまで待ってから撮る（xgear.CCShotJitter と両方を満たすコマ・最大 150 コマ）"), ECVF_Cheat);
 static int32 GShotJitWait = 0;
+static int32 GShotJitBad = 0;   // 監査 hud4k 軽 1: この口 17 の回で、そろわなかった項目の数
 // 直前に描いたコマのずらしの番号（描く側の仕事を流し切ってから読む）。次に描くコマ = これ + 1（一巡の終わりで 0 に戻る）。読めなければ −1
 static int32 XGearCCShotJitterLast(UWorld* W, int32& OutDfLast)
 {
@@ -1242,6 +1243,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
+			if (Ph == 0) { GShotJitWait = 0; GShotJitBad = 0; }   // 監査 hud4k 軽 3: 前の回の待ちの残りを持ち越さない
 			if (Ph == 0) { ShotPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); bShotFrozen = true; ShotRestore(); }
 			if (Ph == 0 && ShotMode == 17)
 			{
@@ -1284,7 +1286,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 						const FString Jl = FString::Printf(TEXT("%s = 撮るコマ TSR %d・距離場の陰 %d（口 xgear.CCShotJitter %d・xgear.CCShotJitterDF %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast + 1, (DfLast + 1) % 4,
 						                                   GXGearCCShotJitter, GXGearCCShotJitterDF, GShotJitWait, (bJitOk && JitLast >= 0) ? TEXT("") : TEXT(" 🔴 そろわなかった"));
 						UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17 のずらしの番号: %s"), *Jl);
-						if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("jitter"), Jl); }
+						// 監査 hud4k 軽 1: 事実の鍵は項目ごと（同じ鍵は上書きされる = ログの無い製品の版でも、全部の項目の行と、そろわなかった数が probe.txt に残る）
+						if (!(bJitOk && JitLast >= 0)) { ++GShotJitBad; }
+						if (XGearCCProbe::On())
+						{
+							XGearCCProbe::Fact(*FString::Printf(TEXT("jitter_%s"), *Items[Kk].Key), Jl);
+							XGearCCProbe::Fact(TEXT("jitter_bad"), FString::Printf(TEXT("そろわなかった項目 %d 個（0 であるべき）"), GShotJitBad));
+						}
 					}
 					GShotJitWait = 0;
 				}

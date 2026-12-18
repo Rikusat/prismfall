@@ -1,0 +1,118 @@
+条件 qaa     10 枚 ｜ 明るさ 平均 177.6・最小 175.5・最大 178.6 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 175 179 178 177 177 178 177
+条件 qab     10 枚 ｜ 明るさ 平均 178.0・最小 177.1・最大 178.5 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 178 178 178 178 177 177 178
+条件 qac     10 枚 ｜ 明るさ 平均 177.3・最小 171.8・最大 178.7 ｜ 暗い（< 170）= 0 枚（0%）
+   178 172 178 179 178 178 178 177 177 178
+条件 qad     10 枚 ｜ 明るさ 平均 177.5・最小 174.9・最大 178.6 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 175 178 179 178 178 178 177 177
+条件 qba     10 枚 ｜ 明るさ 平均 177.6・最小 175.5・最大 178.5 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 176 178 178 177 177 178 177
+条件 qbb     10 枚 ｜ 明るさ 平均 178.0・最小 177.1・最大 178.6 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 178 179 178 178 178 177 177 178
+条件 qbc     10 枚 ｜ 明るさ 平均 177.3・最小 172.2・最大 178.5 ｜ 暗い（< 170）= 0 枚（0%）
+   178 172 178 178 178 178 178 177 177 178
+条件 qbd     10 枚 ｜ 明るさ 平均 177.6・最小 174.8・最大 178.6 ｜ 暗い（< 170）= 0 枚（0%）
+   178 178 175 179 179 178 178 178 177 177
+条件 qaa     10 枚 ｜ 明るさ 平均 184.3・最小 183.4・最大 185.7 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 184 183 185 186 184 184 184 184
+条件 qab     10 枚 ｜ 明るさ 平均 184.5・最小 184.0・最大 185.8 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 184 184 184 186 185 184 184 184
+条件 qac     10 枚 ｜ 明るさ 平均 184.2・最小 181.9・最大 185.5 ｜ 暗い（< 170）= 0 枚（0%）
+   184 182 185 185 184 186 185 184 184 184
+条件 qad     10 枚 ｜ 明るさ 平均 184.3・最小 183.1・最大 185.4 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 183 185 185 185 184 185 184 184
+条件 qba     10 枚 ｜ 明るさ 平均 184.4・最小 183.3・最大 185.7 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 184 183 185 186 184 184 184 184
+条件 qbb     10 枚 ｜ 明るさ 平均 184.5・最小 184.1・最大 185.7 ｜ 暗い（< 170）= 0 枚（0%）
+   185 184 184 185 184 186 185 184 184 184
+条件 qbc     10 枚 ｜ 明るさ 平均 184.2・最小 182.1・最大 185.6 ｜ 暗い（< 170）= 0 枚（0%）
+   184 182 185 184 184 186 185 184 184 184
+条件 qbd     10 枚 ｜ 明るさ 平均 184.3・最小 183.1・最大 185.4 ｜ 暗い（< 170）= 0 枚（0%）
+   184 184 183 185 185 185 184 185 184 184
+[CC-FLOW-RIG] 撮る口 17: 止めた瞬間の揺れの時計（自機）4.353 秒 → そろえた（xgear.CCShotBobT 4.170・そろえた機体 8）｜ 世界の時刻 4.364 秒
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa01 = 撮るコマ TSR 1・距離場の陰 0（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 0・待った 13 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa02 = 撮るコマ TSR 2・距離場の陰 0（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa03 = 撮るコマ TSR 3・距離場の陰 0（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa04 = 撮るコマ TSR 4・距離場の陰 0（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa05 = 撮るコマ TSR 5・距離場の陰 0（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa06 = 撮るコマ TSR 6・距離場の陰 0（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa07 = 撮るコマ TSR 7・距離場の陰 0（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa08 = 撮るコマ TSR 8・距離場の陰 0（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa09 = 撮るコマ TSR 9・距離場の陰 0（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qaa10 = 撮るコマ TSR 10・距離場の陰 0（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab01 = 撮るコマ TSR 1・距離場の陰 1（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 1・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab02 = 撮るコマ TSR 2・距離場の陰 1（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab03 = 撮るコマ TSR 3・距離場の陰 1（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab04 = 撮るコマ TSR 4・距離場の陰 1（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab05 = 撮るコマ TSR 5・距離場の陰 1（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab06 = 撮るコマ TSR 6・距離場の陰 1（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab07 = 撮るコマ TSR 7・距離場の陰 1（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab08 = 撮るコマ TSR 8・距離場の陰 1（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab09 = 撮るコマ TSR 9・距離場の陰 1（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qab10 = 撮るコマ TSR 10・距離場の陰 1（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac01 = 撮るコマ TSR 1・距離場の陰 2（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 2・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac02 = 撮るコマ TSR 2・距離場の陰 2（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac03 = 撮るコマ TSR 3・距離場の陰 2（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac04 = 撮るコマ TSR 4・距離場の陰 2（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac05 = 撮るコマ TSR 5・距離場の陰 2（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac06 = 撮るコマ TSR 6・距離場の陰 2（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac07 = 撮るコマ TSR 7・距離場の陰 2（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac08 = 撮るコマ TSR 8・距離場の陰 2（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac09 = 撮るコマ TSR 9・距離場の陰 2（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qac10 = 撮るコマ TSR 10・距離場の陰 2（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad01 = 撮るコマ TSR 1・距離場の陰 3（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 3・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad02 = 撮るコマ TSR 2・距離場の陰 3（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad03 = 撮るコマ TSR 3・距離場の陰 3（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad04 = 撮るコマ TSR 4・距離場の陰 3（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad05 = 撮るコマ TSR 5・距離場の陰 3（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad06 = 撮るコマ TSR 6・距離場の陰 3（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad07 = 撮るコマ TSR 7・距離場の陰 3（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad08 = 撮るコマ TSR 8・距離場の陰 3（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad09 = 撮るコマ TSR 9・距離場の陰 3（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qad10 = 撮るコマ TSR 10・距離場の陰 3（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba01 = 撮るコマ TSR 1・距離場の陰 0（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 0・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba02 = 撮るコマ TSR 2・距離場の陰 0（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba03 = 撮るコマ TSR 3・距離場の陰 0（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba04 = 撮るコマ TSR 4・距離場の陰 0（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba05 = 撮るコマ TSR 5・距離場の陰 0（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba06 = 撮るコマ TSR 6・距離場の陰 0（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba07 = 撮るコマ TSR 7・距離場の陰 0（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba08 = 撮るコマ TSR 8・距離場の陰 0（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba09 = 撮るコマ TSR 9・距離場の陰 0（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qba10 = 撮るコマ TSR 10・距離場の陰 0（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 0・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb01 = 撮るコマ TSR 1・距離場の陰 1（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 1・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb02 = 撮るコマ TSR 2・距離場の陰 1（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb03 = 撮るコマ TSR 3・距離場の陰 1（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb04 = 撮るコマ TSR 4・距離場の陰 1（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb05 = 撮るコマ TSR 5・距離場の陰 1（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb06 = 撮るコマ TSR 6・距離場の陰 1（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb07 = 撮るコマ TSR 7・距離場の陰 1（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb08 = 撮るコマ TSR 8・距離場の陰 1（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb09 = 撮るコマ TSR 9・距離場の陰 1（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbb10 = 撮るコマ TSR 10・距離場の陰 1（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 1・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc01 = 撮るコマ TSR 1・距離場の陰 2（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 2・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc02 = 撮るコマ TSR 2・距離場の陰 2（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc03 = 撮るコマ TSR 3・距離場の陰 2（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc04 = 撮るコマ TSR 4・距離場の陰 2（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc05 = 撮るコマ TSR 5・距離場の陰 2（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc06 = 撮るコマ TSR 6・距離場の陰 2（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc07 = 撮るコマ TSR 7・距離場の陰 2（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc08 = 撮るコマ TSR 8・距離場の陰 2（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc09 = 撮るコマ TSR 9・距離場の陰 2（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbc10 = 撮るコマ TSR 10・距離場の陰 2（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 2・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd01 = 撮るコマ TSR 1・距離場の陰 3（口 xgear.CCShotJitter 1・xgear.CCShotJitterDF 3・待った 21 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd02 = 撮るコマ TSR 2・距離場の陰 3（口 xgear.CCShotJitter 2・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd03 = 撮るコマ TSR 3・距離場の陰 3（口 xgear.CCShotJitter 3・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd04 = 撮るコマ TSR 4・距離場の陰 3（口 xgear.CCShotJitter 4・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd05 = 撮るコマ TSR 5・距離場の陰 3（口 xgear.CCShotJitter 5・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd06 = 撮るコマ TSR 6・距離場の陰 3（口 xgear.CCShotJitter 6・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd07 = 撮るコマ TSR 7・距離場の陰 3（口 xgear.CCShotJitter 7・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd08 = 撮るコマ TSR 8・距離場の陰 3（口 xgear.CCShotJitter 8・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd09 = 撮るコマ TSR 9・距離場の陰 3（口 xgear.CCShotJitter 9・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17 のずらしの番号: qbd10 = 撮るコマ TSR 10・距離場の陰 3（口 xgear.CCShotJitter 10・xgear.CCShotJitterDF 3・待った 48 コマ）
+[CC-FLOW-RIG] 撮る口 17: s_1_start = 83 枚（時間を止めた同じ瞬間・cvar を項目ごとに置いて戻す）
+[PERFW] t=98s frame 4.7ms（214 fps）game 7.3 / render 10.9 / GPU 10.5 / hitch>33ms 2 / >100ms 4
+[PERFW] t=128s frame 11.7ms（86 fps）game 4.1 / render 11.7 / GPU 10.7 / hitch>33ms 0 / >100ms 0
+[PERFW] t=158s frame 11.7ms（85 fps）game 4.1 / render 11.7 / GPU 10.8 / hitch>33ms 0 / >100ms 0
+[PERFW] t=188s frame 11.7ms（86 fps）game 4.1 / render 11.7 / GPU 10.8 / hitch>33ms 0 / >100ms 0
