@@ -186,7 +186,7 @@ void UXGearCCBoard::EnsureLayout()
 	bRouteArriveEnd = (Params.FindRef(TEXT("route_arrive")) == TEXT("end"));   // 🔴 C-2P: 経路の到達 = 終点から 3m の内（増築の経路はコアで終わらない物がある）
 	SpireRM = PF(TEXT("spire_r"), 5.f);
 	PlazaRM = PF(TEXT("plaza_r"), 44.f);
-	XGearCCProbe::Fact(TEXT("layout"), FString::Printf(TEXT("%s ｜ 出撃点 %d・拠点 %d・経路 %d"), LayoutFile.IsEmpty() ? TEXT("🔴 無い") : *LayoutFile, Spawns.Num(), Sites.Num(), Routes.Num()));
+	if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("layout"), FString::Printf(TEXT("%s ｜ 出撃点 %d・拠点 %d・経路 %d"), LayoutFile.IsEmpty() ? TEXT("🔴 無い") : *LayoutFile, Spawns.Num(), Sites.Num(), Routes.Num())); }
 	if (LayoutFile.IsEmpty())
 	{
 		UE_LOG(LogTemp, Error, TEXT("[CC] 🔴 盤面の配置ファイルが無い: %s の cc_*.txt に param level = %s の行を持つものが無い（ready --field cc で写す）"),
@@ -222,7 +222,7 @@ bool UXGearCCBoard::GearYawFix(const FString& Key, float& OutYawFixDeg)
 			       *(CCDataDir() / TEXT("cc_gears.gen.txt")));
 		}
 	}
-	XGearCCProbe::Fact(TEXT("gear_table"), GearKeysHave.Num() > 0 ? FString::Printf(TEXT("cc_gears.gen.txt ｜ 鍵 %d 個"), GearKeysHave.Num()) : FString(TEXT("🔴 無い（鍵 0 個）")));
+	if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("gear_table"), GearKeysHave.Num() > 0 ? FString::Printf(TEXT("cc_gears.gen.txt ｜ 鍵 %d 個"), GearKeysHave.Num()) : FString(TEXT("🔴 無い（鍵 0 個）"))); }
 	if (const float* V = GearYawFixMap.Find(Key))
 	{
 		OutYawFixDeg = *V;

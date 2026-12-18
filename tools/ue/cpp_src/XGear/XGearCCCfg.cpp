@@ -378,7 +378,7 @@ static UFont* HudFontBase()
 	Fb.Name = TEXT("Regular");
 	Fb.Font = FFontData(Jp, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
 	GFont = F;
-	XGearCCProbe::Fact(TEXT("font_hud"), FString::Printf(TEXT("欧文 %s + 日本語 %s（%s）"), *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts") : TEXT("🔴 エンジン同梱 = 置き場の書体が無い")));
+	if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("font_hud"), FString::Printf(TEXT("欧文 %s + 日本語 %s（%s）"), *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts") : TEXT("🔴 エンジン同梱 = 置き場の書体が無い"))); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] HUD の書体 = 欧文 %s + 日本語 %s（%s）・大きさ %d（エンジンの小さい書体と同じ）"),
 	       *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts の書体") : TEXT("エンジン同梱 = Apache License 2.0"), F->LegacyFontSize);
 	return GFont;

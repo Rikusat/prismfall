@@ -106,6 +106,16 @@ def cook_dirs(dirs, mark, tag):
     return show()
 
 
+# 🔴 PKG1 の続き（2026-12-18）: L-A の色の LUT（XGearLookLA.cpp が字で読む /Game/XGear/Look/T_LA_LUT_CC）が梱包に無かった（REPORT_pkg1.md §12b）。
+#    確かめる道具 = tools/net/xgear_pkg_check.py の B2（CC の名前でない C++ の字）
+MARK_L = "; 🔴 tools/ue/pkg_config.py --cook-look（XGearLookLA.cpp が字で読む色の LUT の置き場を必ず Cook する・PKG1）"
+LOOK_DIRS = ["/Game/XGear/Look"]
+
+
+def cook_look():
+    return cook_dirs(LOOK_DIRS, MARK_L, "look")
+
+
 def cook_audio():
     return cook_dirs(AUDIO_DIRS, MARK_A, "audio")
 
@@ -213,6 +223,7 @@ def main():
     g.add_argument("--cook-cc-mats", action="store_true")
     g.add_argument("--cook-cc-strings", action="store_true")
     g.add_argument("--stage-cc-raw", action="store_true")
+    g.add_argument("--cook-look", action="store_true")
     a = ap.parse_args()
     if a.show:
         return show()
@@ -228,6 +239,8 @@ def main():
         return cook_cc_mats()
     if a.cook_cc_strings:
         return cook_cc_strings()
+    if a.cook_look:
+        return cook_look()
     if a.stage_cc_raw:
         return stage_cc_raw()
     return restore()

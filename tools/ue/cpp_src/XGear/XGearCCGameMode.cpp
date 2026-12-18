@@ -106,6 +106,10 @@ static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), G
 static int32 GXGearCCShotPair = 0;
 // 🔴 HUD4e（計器）: 撮る口 17 の項目 = 名前@cvar=値+cvar=値/名前@…（起動の命令で割れないよう , と ; を使わない）= 時間を止めた同じ瞬間に項目ごとに置いて撮る
 static FString GXGearCCShotList;
+// 🔴 PKG1（撮るリグ）: 撮る口 17 の「時間を止めた瞬間」に、機体の浮きの上下の揺れ（見た目だけ・1.5 Hz）の時計をこの値へそろえる。−1 = そろえない（前と同じ）。
+//    揺れの時計は機体の最初のフレームから進む・止める瞬間は試合の時計で決まる = 起動の速さ（最初のフレームの長さ）で位相がずれ、機体が違う高さに写った（REPORT_pkg1.md §10）
+static float GXGearCCShotBobT = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCShotBobT(TEXT("xgear.CCShotBobT"), GXGearCCShotBobT, TEXT("CC PKG1（撮る口 17）: 時間を止めた瞬間に、機体の浮きの上下の揺れの時計をこの秒へそろえる（見た目だけ・既定 −1 = そろえない）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCShotList(TEXT("xgear.CCShotList"), GXGearCCShotList, TEXT("CC HUD4e（計器）: 撮る口 17（xgear.CCShotPair 17）の項目 = 名前@cvar=値+cvar=値/名前@…（, と ; を使わない）。時間を止めた同じ瞬間に、項目ごとに cvar を置いて撮って戻す"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
 	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を見え 0 / 1 / 2 / 3 と HUD なしで撮る（a_ b_ p_ d_ n_ c_）/ 2 = 見え 2 と 3 だけ（d_ n_ = β P2 の動画用）/ 3 = 見え 3 と見え 4 の書体の組 1〜3・ぼかし無し（n_ g1_ g2_ g3_ gx_ = §5u）/ 4 = 批評の枚（n_ 見え 3・g_ 見え 4・f_ 見え 4 + 前の書体 = 崩した版・c_ HUD なし）/ 5 = 動画の枚（n_ g_ だけ）/ 6 = 書体の組の比べ（§5w-1）/ 7 = はみ出しと要らない光の監査（au_*）/ 8 = 前と後の並べ（v_pre = 濃さ 0.40 + 書体の組 1・v_post = 今の既定・v_c = HUD なし・v_d* = 同じ 3 枚を暗い所で）/ 9 = 7 の後に 8 / 13 = 仮のブーストの計器（gg_*）/ 14 = 機体の写し（もや）の 有り・無し（hz_*）。既定 0"), ECVF_Cheat);   // 監査 β P2: 出荷の版で閉じる
@@ -793,7 +797,7 @@ void AXGearCCGameMode::FirstTick()
 			ShellActor = GetWorld()->SpawnActor<AXGearShell>(AXGearShell::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
 		}
 	}
-	XGearCCProbe::Fact(TEXT("entry"), FString::Printf(TEXT("盤面 %s ｜ シェル %s ｜ 導線の段 %s ｜ 出撃点 %d"), *CCMapShort(GetWorld()), ShellActor ? TEXT("有り") : TEXT("無し"), XGearCCFlow::StageName(XGearCCFlow::Stage()), Brd().Spawns.Num()));
+	if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("entry"), FString::Printf(TEXT("盤面 %s ｜ シェル %s ｜ 導線の段 %s ｜ 出撃点 %d"), *CCMapShort(GetWorld()), ShellActor ? TEXT("有り") : TEXT("無し"), XGearCCFlow::StageName(XGearCCFlow::Stage()), Brd().Spawns.Num())); }
 	// ---- 自機 ----
 	if (AXGearCCPawn* Me = PlayerPawn())
 	{
@@ -1211,6 +1215,17 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			const int32 Nb = Items.Num();
 			const int32 Ph = ShotStep - 1, Kk = Ph / 4, Jj = Ph % 4;
 			if (Ph == 0) { ShotPrevDil = UGameplayStatics::GetGlobalTimeDilation(this); UGameplayStatics::SetGlobalTimeDilation(this, 0.0001f); bShotFrozen = true; ShotRestore(); }
+			if (Ph == 0 && ShotMode == 17)
+			{
+				// 🔴 PKG1: 止めた瞬間の揺れの時計（自機）を記録し、口が 0 以上ならそろえる（全部の機体・見た目だけ）
+				AXGearCCPawn* Mine = nullptr;
+				if (APlayerController* Pc0 = GetWorld()->GetFirstPlayerController()) { Mine = Cast<AXGearCCPawn>(Pc0->GetPawn()); }
+				const float Was = Mine ? Mine->RigBobClock() : -1.f;
+				int32 Np = 0;
+				if (GXGearCCShotBobT >= 0.f) { for (TActorIterator<AXGearCCPawn> Ib(GetWorld()); Ib; ++Ib) { Ib->RigPinBobClock(GXGearCCShotBobT); ++Np; } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17: 止めた瞬間の揺れの時計（自機）%.3f 秒 → %s（xgear.CCShotBobT %.3f・そろえた機体 %d）｜ 世界の時刻 %.3f 秒"), Was, GXGearCCShotBobT >= 0.f ? TEXT("そろえた") : TEXT("そのまま"), GXGearCCShotBobT, Np, GetWorld()->GetTimeSeconds());
+				if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("bob"), FString::Printf(TEXT("止めた瞬間の揺れの時計（自機）%.3f 秒 → %s（口 %.3f・機体 %d）｜ 世界の時刻 %.3f 秒"), Was, GXGearCCShotBobT >= 0.f ? TEXT("そろえた") : TEXT("そのまま"), GXGearCCShotBobT, Np, GetWorld()->GetTimeSeconds())); }
+			}
 			if (Jj == 0)
 			{
 				ShotRestore();                                   // 前の項目を戻す = 項目どうしは置いた cvar だけ違う
@@ -2629,6 +2644,9 @@ void AXGearCCGameMode::ShotApply(const FString& Kv)
 	{
 		FString N, V;
 		if (!Pt.Split(TEXT("="), &N, &V)) { continue; }
+		#if UE_BUILD_SHIPPING
+		if (!XGearCCProbe::ShotCvarAllowed(N)) { continue; }   // 🔴 PKG1（網の監査 破-1 と同じ形の道）: 製品の版 = 許可表の口だけ（表の外は置かずに probe.txt に「退けた」）。計器の無い版 = 全部退ける
+		#endif
 		IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(*N);
 		if (!Cv) { UE_LOG(LogTemp, Error, TEXT("[CC-FLOW-RIG] 🔴 撮る口 %d: cvar が無い %s"), ShotMode, *N); continue; }
 		ShotSavedName.Add(N); ShotSavedVal.Add(Cv->GetString()); ShotSavedBy.Add(uint32(Cv->GetFlags()) & uint32(ECVF_SetByMask));

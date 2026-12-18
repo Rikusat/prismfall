@@ -4281,6 +4281,11 @@ void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
 	XGearCCCfg::SetStoreOpen(bStOpen || XGearCCCfg::StoreOpenForce() != 0);
 }
 
+// 🔴 PKG1（Ric 2026-12-18・docs/78 §5z-53）: ストアの長押しの輪の先読み。輪の絵（T_CC_H4S_store_hold_ring_track / _fill）は、初めて輪を出した時に読んでいた
+//    = 開発の版はその回だけ満ち（材 M_CC_UI_Radial）が写らなかった（同じランの 2 回目からは写る・製品の版は 1 回目から写る = REPORT_pkg1.md §11）。
+//    直し = 世界ごとに最初の N 回、輪の絵を読み、満ちを見えない色（不透明度 0）で 1 枚描いておく。0 = 前の作り（陰性対照）
+static int32 GXGearCCH4RadialWarm = 30;
+static FAutoConsoleVariableRef CVarXGearCCH4RadialWarm(TEXT("xgear.CCH4RadialWarm"), GXGearCCH4RadialWarm, TEXT("CC PKG1: ストアの長押しの輪の先読み = 世界ごとに最初の N 回、輪の絵を読んで満ちを見えない色で描く（既定 30・0 = 前の作り = 初めて輪を出した時に読む）"));
 void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	// 右上のストア（docs/100 §8.9・§9・§9.6・§9.7・hud4_items / hud4_store の README）= 残高の板 + 正方形の枠 3 つ（線の箱で等間隔）+ 品の絵（線の箱の中央に一辺の 95 %）+ [キー] と値段（枠の下）。
@@ -4292,6 +4297,17 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
 	const int32 Mock = XGearCCCfg::HudMock();
 	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
+	{
+		static TWeakObjectPtr<UWorld> WarmW; static int32 WarmN = 0;
+		if (WarmW.Get() != GetWorld()) { WarmW = GetWorld(); WarmN = 0; }
+		if (WarmN < GXGearCCH4RadialWarm)
+		{
+			++WarmN;
+			UXGearCCHudWidget::PartTex(FName(TEXT("H4S_store_hold_ring_track")));
+			H4Radial(TEXT("H4S_store_hold_ring_fill"), 80.f * Kp, 80.f * Kp, 54.f * Kp, 0.6f, FLinearColor(1.f, 1.f, 1.f, 0.f));
+			if (WarmN == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 長押しの輪の先読み: 輪の絵と満ちの材を、最初の %d 回 見えない色で描く（xgear.CCH4RadialWarm）"), GXGearCCH4RadialWarm); }
+		}
+	}
 	H4StoreInput(Me);
 	int32 Bal = 0, Rate = 0, Sel = StSel, Bought = 0, FundN = bStFund ? StFundN : -1, HoldKind = StHoldKind, HoldAt = StHoldAt;
 	float HoldK = (StHoldKind >= 1 && StHoldKind <= 3 && !bStHoldDone) ? FMath::Clamp(StHoldT / 0.8f, 0.f, 1.f) : 0.f;

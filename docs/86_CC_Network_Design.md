@@ -223,6 +223,7 @@
 - 依頼の確かめ: ロールの変更は復帰の待ちか拠点の中だけ・チームの変更は試合前だけ。
 - 退けた物は `[CC-NET-REJECT]` に数える（ゲートの陰性対照が読む）。
 - 🔴 リッスンの親は不正できる（docs/85）= この版の限界として残す。
+- 🔴 **計器の口（起動の引数）は配る版に入れない**（PKG1・Ric 2026-12-18・docs/78 §5z-52・監査 `tools/look/cc_final/net_audit_pkg1.md` 破-1）: `-XGearProbe=`（記録）と `-XGearExec=`（命令の口）は、製品の版ではビルドの旗 `XGEAR_WITH_PROBE=1` で建てた「測る版」にだけ入る（既定 0 = 配る版にはコードごと無い）。測る版でも `-XGearExec` と撮る口 17 の項目は **許可表**（`XGearCCProbe.cpp` の `GAllow`）の名前だけを置き、表の外は置かずに `probe.txt` に「退けた」と書く（エンジンへ丸ごと渡す道は無い）。見通しの門・規則・配る物を変える口は表に入れない。守り方 = 梱包のゲート `tools/net/xgear_pkg_check.py --want-probe 0|1`（exe の中の字で見分ける）+ 許可表と台本の突き合わせ `tools/net/xgear_probe_allow.py`。測る版の exe は Ric の PC の外へ出さない。`-XGearFrameRec=`・`-XGearJoin=`（LOAD1）は配る版にも残る（記録と手元の接続 1 回だけ・外すかは Ric の判断）。
 
 ## 9. 通信量の予算（設計の値・段 2 と段 5 で実測）
 

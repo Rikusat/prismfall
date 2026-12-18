@@ -77,6 +77,9 @@ class XGEAR5_API AXGearCCPawn : public APawn
 
 public:
 	AXGearCCPawn();
+	// 🔴 PKG1（撮るリグ）: 浮きの上下の揺れの時計（見た目だけ = L-A ビット 16）を読む・そろえる。撮る口 17（xgear.CCShotBobT）だけが呼ぶ
+	float RigBobClock() const { return LAClock; }
+	void RigPinBobClock(float T) { LAClock = T; }
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual UPawnMovementComponent* GetMovementComponent() const override;

@@ -463,7 +463,7 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	{
 		// PKG1（計器）: 機体ごとのメッシュと材（製品の版で仮の箱・既定の材になっていないかの証人）
 		UMaterialInterface* M0 = Body ? Body->GetMaterial(0) : nullptr;
-		XGearCCProbe::Fact(*FString::Printf(TEXT("gear %s"), *GetName()), FString::Printf(TEXT("役割 %s ｜ 鍵 %s ｜ メッシュ %s ｜ 材 0 = %s"), Roles[RoleIdx].Key, K.IsEmpty() ? TEXT("(無し)") : *K,
+		XGearCCProbe::Fact(*FString::Printf(TEXT("gear %s/%s"), Roles[RoleIdx].Key, M ? *M->GetName() : TEXT("none")), FString::Printf(TEXT("役割 %s ｜ 鍵 %s ｜ メッシュ %s ｜ 材 0 = %s"), Roles[RoleIdx].Key, K.IsEmpty() ? TEXT("(無し)") : *K,
 			M ? *M->GetName() : TEXT("🔴 無い（仮の箱）"), M0 ? *M0->GetName() : TEXT("(無し)")));
 	}
 	if (!M && bQuietIfMissing)

@@ -96,6 +96,11 @@ NEG = {
     "resp/r600_red": ("案内「ストアで出撃の準備ができます」", 770, 895, 1150, 950), "resp/r500_red": ("倒された時の札", 700, 185, 1220, 240), "resp/r074_red": ("下段「リスポーンします」", 760, 830, 1160, 900), "resp/r000_red": ("秒読みの数", 880, 640, 1040, 760),
 }
 NEG_PX = 2
+# 🔴 PKG1（Ric 2026-12-18・docs/78 §5z-53・REPORT_pkg1.md §10）: 撮る口 17 が時間を止めた瞬間に、機体の浮きの上下の揺れの時計をそろえる値（秒・xgear.CCShotBobT）。
+#    揺れの時計は機体の最初のフレームから進む・止める瞬間は試合の時計 = 起動の速さで位相がずれて、機体が違う高さに写った（開発の版の遅いラン・製品の版）。
+#    値 = 開発の版のいつものランで測った「止めた瞬間の時計」（= 登録済みの基準の枚の位相）。None = そろえない（前と同じ）。--bob <秒> で上書き（測る時は --bob -1）
+BOB_T = {"day": None, "night": None, "resp": None}
+BOB_OVERRIDE = []
 WARM = {"resp": 2}   # 組 → 場面ごとの待ちの項目の数（名前 w<k>_<場面>・登録しない）
 PENDING = []
 
@@ -111,7 +116,9 @@ def exec_line(group, neg=False):
         it += ["w%d_%s@%s" % (w + 1, n, k2) for w in range(WARM.get(group, 0))]
         it.append("%s@%s" % (n, k2))
     lst = "/".join(it)
-    return "%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, lst)
+    bob = BOB_OVERRIDE[0] if BOB_OVERRIDE else BOB_T.get(group)
+    bobs = (", xgear.CCShotBobT %s" % bob) if bob is not None else ""
+    return "%s%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, bobs, lst)
 
 
 def shot(d, name):
@@ -160,6 +167,7 @@ def main():
     ap.add_argument("--exec", choices=sorted(GROUPS), help="撮る口 17 の足す命令を出す（h4_shot.sh の 3 番目の引数）")
     ap.add_argument("--exec-neg", choices=sorted(GROUPS), help="陰性対照（場面ごとに部品を 1 つ 2 px ずらす）の足す命令を出す")
     ap.add_argument("--expect-bad", action="store_true", help="--check と一緒に: 測った場面が全部 ❌ なら rc 0（陰性対照）。ずらした証人（[CC-HUD-AUDIT]）も dir の ue.log で数える")
+    ap.add_argument("--bob", help="撮る口 17 の揺れの時計をそろえる値（秒）を上書き（-1 = そろえない = 測る時）")
     ap.add_argument("--register", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--day")
@@ -174,6 +182,8 @@ def main():
     ap.add_argument("--tamper", action="store_true", help="陰性対照（1 場面に箱を描いた事にする）")
     ap.add_argument("--note", default="", help="登録の時: 撮ったビルドと合格の出どころ（meta の build に書く）")
     a = ap.parse_args()
+    if a.bob is not None:
+        BOB_OVERRIDE.append(a.bob)
     if a.exec:
         print(exec_line(a.exec))
         return 0
