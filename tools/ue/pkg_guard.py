@@ -19,6 +19,8 @@ import sys
 PROTECTED = [
     (r"C:\xgear_tools\load1\stage", "BP185 で不合格だった製品の版（梱包 p8）= ゲートの陰性対照"),
     (r"C:\xgear_tools\pkg1\stage_loose", "p8 の固いリンクの写し（load1\\stage と中身を共有する）"),
+    (r"C:\xgear_tools\pkg1\stage", "PKG1 の測る版（梱包 m6・計器つき）= Ric が合格した版・Ric の PC の外へ出さない（HUD4i の依頼の 0）"),
+    (r"C:\xgear_tools\pkg1\stage_dist", "PKG1 の配る版（d6・測る版と中身を固いリンクで共有する）= Ric が確認部屋で合格した版（HUD4i の依頼の 0）"),
 ]
 
 
@@ -52,8 +54,9 @@ def selftest():
         r"c:\XGEAR_TOOLS\LOAD1\STAGE", r"C:\xgear_tools\load1\stage\\", r"C:\xgear_tools\pkg1\..\load1\stage",
         r"C:\xgear_tools\load1\stage\Windows", r"C:\xgear_tools\load1", r"C:\xgear_tools", "C:\\",
         r"C:\xgear_tools\pkg1\stage_loose", "/c/xgear_tools/pkg1/stage_loose/Windows", '"C:\\xgear_tools\\load1\\stage"',
+        r"C:\xgear_tools\pkg1\stage", "/c/xgear_tools/pkg1/stage/Windows", r"C:\xgear_tools\pkg1\stage_dist", "C:/xgear_tools/pkg1/STAGE_DIST/", r"C:\xgear_tools\pkg1",
     ]
-    good = [r"C:\xgear_tools\pkg1\stage", r"C:\xgear_tools\pkg1\stage_dist", r"C:\xgear_tools\pkg_ship",
+    good = [r"C:\xgear_tools\hud4i\stage", r"C:\xgear_tools\hud4i\stage_dist", r"C:\xgear_tools\pkg1\stage2", r"C:\xgear_tools\pkg1\stage_dist2", r"C:\xgear_tools\pkg_ship",
             r"C:\UE\XGear5\Saved\StagedBuilds", r"C:\xgear_tools\load1\stage2", r"C:\xgear_tools\pkg1\stage_loose2"]
     ng = 0
     for b in bad:
