@@ -1230,6 +1230,8 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				ShotRestore();                                   // 前の項目を戻す = 項目どうしは置いた cvar だけ違う
 				if (Kk < Nb) { ShotApply(Items[Kk].Value); }
+				// 🔴 PKG1: 項目ごとに揺れの時計をそろえ直す（項目が xgear.CCShotBobT を替えた時もその値で・見た目だけ）
+				if (ShotMode == 17 && Kk < Nb && GXGearCCShotBobT >= 0.f) { for (TActorIterator<AXGearCCPawn> Ib2(GetWorld()); Ib2; ++Ib2) { Ib2->RigPinBobClock(GXGearCCShotBobT); } }
 			}
 			else if (Jj == 3 && Kk < Nb) { FlowShot(*FString::Printf(TEXT("%s_%s"), *Items[Kk].Key, *ShotName)); }
 			if (Kk >= Nb)
