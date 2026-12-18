@@ -103,7 +103,10 @@ NEG_PX = 2
 #    夜の基準 = 4.094 秒（0.001 秒きざみ・3736 画素）・リスポーンの基準 = 4.05〜4.29 秒のどこでも差 0（機体が暗い画面の下）= 昼と同じ値
 BOB_T = {"day": 4.17, "night": 4.094, "resp": 4.17}
 BOB_OVERRIDE = []
-WARM = {"resp": 2}   # 組 → 場面ごとの待ちの項目の数（名前 w<k>_<場面>・登録しない）
+WARM = {"resp": 2}
+# 🔴 PKG1（docs/78 §5z-53・REPORT_pkg1.md §11）: 開発の版は、ストアの長押しの輪の満ち（材 M_CC_UI_Radial）を「その試合で初めて出した回」だけ描けない
+#    （同じランの 2 回目から描ける・製品の版は 1 回目から描ける）= ストアの場面の前に待ちの項目を置いて、2 回目より後を撮る。組/場面 → 待ちの項目の数
+WARM_SCENE = {"day/store": 2}   # 組 → 場面ごとの待ちの項目の数（名前 w<k>_<場面>・登録しない）
 PENDING = []
 
 
@@ -115,7 +118,7 @@ def exec_line(group, neg=False):
         if neg:
             _nm, x0, y0, x1, y1 = NEG["%s/%s" % (group, n)]
             k2 = (k2 + "+" if k2 else "") + "xgear.CCHudAuditShiftX0=%d+xgear.CCHudAuditShiftY0=%d+xgear.CCHudAuditShiftX1=%d+xgear.CCHudAuditShiftY1=%d+xgear.CCHudAuditShiftPx=%d" % (x0, y0, x1, y1, NEG_PX)
-        it += ["w%d_%s@%s" % (w + 1, n, k2) for w in range(WARM.get(group, 0))]
+        it += ["w%d_%s@%s" % (w + 1, n, k2) for w in range(WARM.get(group, 0) + WARM_SCENE.get("%s/%s" % (group, n), 0))]
         it.append("%s@%s" % (n, k2))
     lst = "/".join(it)
     bob = BOB_OVERRIDE[0] if BOB_OVERRIDE else BOB_T.get(group)

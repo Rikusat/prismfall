@@ -4283,9 +4283,10 @@ void AXGearCCHUD::H4StoreInput(AXGearCCPawn* Me)
 
 // 🔴 PKG1（Ric 2026-12-18・docs/78 §5z-53）: ストアの長押しの輪の先読み。輪の絵（T_CC_H4S_store_hold_ring_track / _fill）は、初めて輪を出した時に読んでいた
 //    = 開発の版はその回だけ満ち（材 M_CC_UI_Radial）が写らなかった（同じランの 2 回目からは写る・製品の版は 1 回目から写る = REPORT_pkg1.md §11）。
-//    直し = 世界の始めに輪の絵 2 つを読んでおく（描かない）。0 = 前の作り（陰性対照）/ 2 = 読む + 満ちを見えない色で 30 回描く（最初の直し = ほかの HUD の細い線に 32〜35 画素の差が出た = 既定にしない）
-static int32 GXGearCCH4RadialWarm = 1;
-static FAutoConsoleVariableRef CVarXGearCCH4RadialWarm(TEXT("xgear.CCH4RadialWarm"), GXGearCCH4RadialWarm, TEXT("CC PKG1: ストアの長押しの輪の先読み。0 = 前の作り（初めて輪を出した時に読む）/ 1 = 世界の始めに輪の絵 2 つを読むだけ（既定）/ 2 = 読む + 満ちを見えない色で最初の 30 回描く（比べる用 = ほかの線に 32〜35 画素の差が出た）"));
+//    製品の側は直さない（既定 0 = 前の作り）: 1 = 絵を先に読むだけでは初回は直らず、2 = 見えない色で描く先読みは初回が直るが、ほかの HUD の細い線に 32〜35 画素の差が出た。
+//    直したのは撮る側 = 見本の場面の台本がストアの場面の前に待ちの項目を 2 つ置く（tools/xgear_cc_hudfreeze.py の WARM_SCENE）。口は測った記録として残す
+static int32 GXGearCCH4RadialWarm = 0;
+static FAutoConsoleVariableRef CVarXGearCCH4RadialWarm(TEXT("xgear.CCH4RadialWarm"), GXGearCCH4RadialWarm, TEXT("CC PKG1: ストアの長押しの輪の先読み。0 = 前の作り（初めて輪を出した時に読む・既定）/ 1 = 世界の始めに輪の絵 2 つを読むだけ（輪の初回は直らなかった）/ 2 = 読む + 満ちを見えない色で最初の 30 回描く（輪の初回は直るが、ほかの線に 32〜35 画素の差が出た）。どれも既定にしない = 測った記録（REPORT_pkg1.md §11）"));
 void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	// 右上のストア（docs/100 §8.9・§9・§9.6・§9.7・hud4_items / hud4_store の README）= 残高の板 + 正方形の枠 3 つ（線の箱で等間隔）+ 品の絵（線の箱の中央に一辺の 95 %）+ [キー] と値段（枠の下）。
