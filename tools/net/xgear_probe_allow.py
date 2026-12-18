@@ -132,7 +132,8 @@ def main():
     else:
         rs = recipes(bob)
         names = [x for x in a[a.index("--recipes") + 1:] if not x.startswith("--") and x != bob] if "--recipes" in a else []
-        items = [(k, v) for k, v in rs.items() if not names or k in names]
+        # 陰性対照の台本（neg2 = わざと表の外を混ぜた字）は、名前で頼んだ時だけ当てる（既定の一覧に入れると道具がいつも ❌ になる）
+        items = [(k, v) for k, v in rs.items() if (k in names) or (not names and k not in ("neg2",))]
     for k, v in items:
         bx, bs, nx, ns = check(v, tab)
         good = not bx and not bs

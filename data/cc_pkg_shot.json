@@ -15,5 +15,166 @@
   "registered": "2026-12-18T15:47:03",
   "git": "64090ada PKG1（WIP・build_k6・梱包 m6 と配る版 d6）: 配る版（旗なしで建てた exe・計器の字なし）= ゲート (a) 欠け 0・計器の引数を渡しても何も起きない・引数なしでタイトル → 試合の用意 → 作戦"
  },
- "sets": {}
+ "sets": {
+  "role1": {
+   "scenes": {
+    "role1_b": {
+     "file": "role1_role1_b.png",
+     "mask": "mask_role1_role1_b.png",
+     "mask_pct": 6.285,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 1
+     }
+    },
+    "role1_red": {
+     "file": "role1_role1_red.png",
+     "mask": "mask_role1_role1_red.png",
+     "mask_pct": 6.285,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 68
+     }
+    },
+    "role1": {
+     "file": "role1_role1.png",
+     "mask": "mask_role1_role1.png",
+     "mask_pct": 6.285,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 8
+     }
+    }
+   },
+   "registered": "2026-12-18T15:59:31",
+   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+  },
+  "role2": {
+   "scenes": {
+    "role2_b": {
+     "file": "role2_role2_b.png",
+     "mask": "mask_role2_role2_b.png",
+     "mask_pct": 5.283,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 9
+     }
+    },
+    "role2_red": {
+     "file": "role2_role2_red.png",
+     "mask": "mask_role2_role2_red.png",
+     "mask_pct": 5.283,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 53
+     }
+    },
+    "role2": {
+     "file": "role2_role2.png",
+     "mask": "mask_role2_role2.png",
+     "mask_pct": 5.283,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 11
+     }
+    }
+   },
+   "registered": "2026-12-18T16:11:12",
+   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+  },
+  "role3": {
+   "scenes": {
+    "role3_b": {
+     "file": "role3_role3_b.png",
+     "mask": "mask_role3_role3_b.png",
+     "mask_pct": 4.795,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 9
+     }
+    },
+    "role3_red": {
+     "file": "role3_role3_red.png",
+     "mask": "mask_role3_role3_red.png",
+     "mask_pct": 4.795,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 245
+     }
+    },
+    "role3": {
+     "file": "role3_role3.png",
+     "mask": "mask_role3_role3.png",
+     "mask_pct": 4.795,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 8
+     }
+    }
+   },
+   "registered": "2026-12-18T16:11:16",
+   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+  },
+  "role4": {
+   "scenes": {
+    "role4_b": {
+     "file": "role4_role4_b.png",
+     "mask": "mask_role4_role4_b.png",
+     "mask_pct": 6.573,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 26
+     }
+    },
+    "role4_red": {
+     "file": "role4_role4_red.png",
+     "mask": "mask_role4_role4_red.png",
+     "mask_pct": 6.573,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 23
+     }
+    },
+    "role4": {
+     "file": "role4_role4.png",
+     "mask": "mask_role4_role4.png",
+     "mask_pct": 6.573,
+     "floor": {
+      "sum": 0,
+      "max": 0,
+      "n": 0,
+      "px": 24
+     }
+    }
+   },
+   "registered": "2026-12-18T16:11:19",
+   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+  }
+ }
 }
