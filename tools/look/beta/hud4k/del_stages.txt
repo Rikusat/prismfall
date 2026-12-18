@@ -1,0 +1,18 @@
+消す前の空き 13.95 GB
+  C:/xgear_tools/pkg1/stage: 29 個・見かけ 2.40 GB
+  C:/xgear_tools/pkg1/stage_dist: 29 個・見かけ 2.40 GB
+  C:/xgear_tools/hud4i/stage_c1: 29 個・見かけ 2.40 GB
+  C:/xgear_tools/hud4i/stage_c2: 29 個・見かけ 2.40 GB
+  C:/xgear_tools/hud4i/stage_d1: 29 個・見かけ 2.40 GB
+  5 つの和（固いリンクを 1 回だけ数える）2.95 GB・ファイルの実体 33 個
+  消した: C:/xgear_tools/pkg1/stage（残っている = False）
+  消した: C:/xgear_tools/pkg1/stage_dist（残っている = False）
+  消した: C:/xgear_tools/hud4i/stage_c1（残っている = False）
+  消した: C:/xgear_tools/hud4i/stage_c2（残っている = False）
+  消した: C:/xgear_tools/hud4i/stage_d1（残っている = False）
+消した後の空き 16.53 GB（差 +2.57 GB）
+  残した置き場 C:/xgear_tools/load1/stage: 29 個・2.38 GB ✅ 数と大きさは前と同じ
+  残した置き場 C:/xgear_tools/pkg1/stage_loose: 91 個・2.41 GB ✅ 数と大きさは前と同じ
+  残した置き場 C:/xgear_tools/hud4j/stage: 29 個・2.40 GB ✅ 数と大きさは前と同じ
+  残した置き場 C:/xgear_tools/hud4j/stage_dist_full: 29 個・2.40 GB ✅ 数と大きさは前と同じ
+  残した置き場 C:/xgear_tools/hud4j/stage_dist: 29 個・2.40 GB ✅ 数と大きさは前と同じ
