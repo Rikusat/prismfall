@@ -9,7 +9,7 @@
 #        この回の始まりより新しい物だけを写す（置き場の物は消さない・動かさない）。
 #   終わり = ゲームが自分で終わる（xgear.SmokeSec）か、-Sec 秒で、起こしたプロセスとその子のうちゲーム本体（XGear5*）だけを止める。
 param([string]$Kind = "ship", [string]$Out, [string]$Exec, [int]$Sec = 70, [string]$Res = "1920x1080",
-      [string]$Stage = "C:\xgear_tools\pkg1\stage\Windows", [string]$Vis = "ship", [string]$Via = "probe", [string]$Extra = "")
+      [string]$Stage = "C:\xgear_tools\pkg1\stage\Windows", [string]$Vis = "ship", [string]$Via = "probe", [string]$Extra = "", [switch]$NoProbe)
 if (Test-Path $Out) { "🔴 札 $Out は在る（前の枚を上書きしない）= 別の名前で"; exit 8 }
 if (Get-Process | Where-Object { $_.Name -like "UnrealEditor*" -or $_.Name -like "XGear5*" }) { "🔴 UnrealEditor か XGear5 が動いている = 起こさない"; exit 7 }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -17,7 +17,8 @@ $rx, $ry = $Res.Split("x")
 $t0 = Get-Date
 $visArgs = if ($Vis -eq "dev") { "-RenderOffscreen -ResX=$rx -ResY=$ry" } else { "-RenderOffscreen -windowed -ForceRes -ResX=$rx -ResY=$ry" }
 $execArg = if ($Via -eq "execcmds") { "-ExecCmds=`"$Exec`"" } else { "-XGearExec=`"$Exec`"" }
-$common = "$visArgs -unattended -nosplash -XGearNoSavedSettings -XGearProbe=$Out $execArg $Extra"
+$probeArg = if ($NoProbe) { "" } else { "-XGearProbe=$Out" }   # -NoProbe = 計器の引数なし（開発の版の -ExecCmds の時だけ意味が在る）
+$common = "$visArgs -unattended -nosplash -XGearNoSavedSettings $probeArg $execArg $Extra"
 if ($Kind -eq "dev") {
   $exe = "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe"
   $args2 = "C:\UE\XGear5\XGear5.uproject /Game/XGear/Maps/XGear_CCK_HaloB -game -log $common"

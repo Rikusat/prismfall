@@ -31,7 +31,8 @@ SRC = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearCCProbe.cpp")
 # 網の監査 破-1（tools/look/cc_final/net_audit_pkg1.md）が名指しした口 = 表に入れない
 DENY = ["xgear.CCVfxFoeLos", "xgear.CCVfxKillLos", "xgear.CCVfxHitLos", "xgear.CCHudKillMarkLos", "xgear.CCHudLosHi", "xgear.CCHudKillMarkAny", "xgear.CCSfxFoeGateOff",
         "xgear.CCAllySilFoeLos", "xgear.CC5tP", "xgear.CCProto", "xgear.CCTuneB", "xgear.CCSideSwap", "xgear.CCSeenBits", "xgear.CCDecoyTell", "xgear.CCTeamStateAll",
-        "xgear.CCNetWaitAllow", "xgear.CCNetFirstHold"]
+        "xgear.CCNetWaitAllow", "xgear.CCNetFirstHold",
+        "xgear.CCVfxOldHitGate"]   # 監査 pkg1c 気づき 4: 前の VFX の道の門を外す口（PKG1 で足した・Cheat の印）
 # 撮りの土台（tools/look/beta/hud4/scripts/h4_shot.sh と tools/xgear_ready.py --lookdev が置く物と同じ・秒だけ台本ごと）
 BASE = "xgear.AutoPilot 1, xgear.SmokeSec %d, xgear.ShotSec 90, xgear.Shell 0, xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 6, DisableAllScreenMessages"
 STATIC = "xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"

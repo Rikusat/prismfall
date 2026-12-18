@@ -109,11 +109,14 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 
 // 🔴 PKG1（網の監査 pkg1b 破 A-1・N-10 の目）: 前の VFX の道（xgear.CCFxSet 0）の、見せ弾が機体に当たった所の効果にも、新しい道（下の bShow）と同じ門を掛ける。
 //    前 = 門なし = 見通しの無い敵・透明の敵に味方の弾が当たった所に効果が出た（位置を光で教える）。xgear.CCFxSet は Cheat の印の無い口 = 配る版でも ini で届く道だった。
-//    計器 [CC-VFX-OLDHIT] = 前の道で機体に当たった数・門の外の数・出した数・止めた数。0 = 前の作り（門なし = 再現用・Cheat の印 = 配る版では置けない）
+//    計器 [CC-VFX-OLDHIT] = 前の道で機体に当たった数・門の外の数（理由ごと）・出した数・止めた数。0 = 前の作り（門なし = 再現用・Cheat の印 = 配る版では置けない）
+//    + 監査 pkg1c 破-1: 同じ前の道の「当たった機体の白い写し」（AddHitFlash）にも透明の門（見通しの門は AddHitFlash の中に前から在る）
 static int32 GXGearCCVfxOldHitGate = 1;
 static FAutoConsoleVariableRef CVarXGearCCVfxOldHitGate(TEXT("xgear.CCVfxOldHitGate"), GXGearCCVfxOldHitGate, TEXT("CC PKG1（監査 pkg1b 破 A-1）: 前の VFX の道（xgear.CCFxSet 0）の機体への当たりの効果に、透明の門と見通しの門を掛ける。1 = 既定 / 0 = 前の作り（門なし = 再現用）"), ECVF_Cheat);
 static int32 GCCOldHitPawn = 0, GCCOldHitOut = 0, GCCOldHitShownOut = 0, GCCOldHitHeld = 0;
-static float GCCOldHitLogT = -99.f;
+static int32 GCCOldHitWhy[3] = { 0, 0, 0 };            // 門の外の理由: 倒れた・透明・見通し（透明を先に数える）
+static int32 GCCOldFlashGoneShown = 0, GCCOldFlashGoneHeld = 0;   // 白い写し（AddHitFlash）を透明の機体に 出した・止めた（監査 pkg1c 破-1）
+static double GCCOldHitLogT = -99.;
 static int32 GXGearCCVfxFoeLos = 1;
 static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), GXGearCCVfxFoeLos,
 	TEXT("CC: 敵の機体の上の状態の効果に、頭上の印と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 / 0 = 前の作り = 条件なし = 監査 段 6 c B-1 の陰性対照）"), ECVF_Cheat);
@@ -312,7 +315,15 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			if (T.bSndOwn && !P) { XGearCCSound::NoteOwnSurfaceHit(W, Hit.ImpactPoint); }   // 音の第 2 段: 自機の弾が機体でない面で止まった（機体に当たった音はサーバーの当たりで別に鳴る = ここでは鳴らさない）
 			const bool bFx2h = XGearCCFx2::On(W);
 			if (T.bSndOwn && P && !P->bDead) { XGearCCFeel::Mark(TEXT("hit"), bFx2h ? TEXT("burst") : TEXT("light")); }   // C-360: 手元の見せ弾が相手に当たったコマ（新しい効果では「着弾の閃光」= 手元の予測。機体の光は当たりの知らせの瞬間 = XGearCCFeel::Confirm）
-			if (P && !P->bDead && !bFx2h && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W)) { AddHitFlash(P); }   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
+			if (P && !P->bDead && !bFx2h && (XGearCCCfg::FxP1() & 2) != 0 && XGearCCVfx::On(W))   // docs/93 P1 ②: 当たった機体が一瞬 白く光る
+			{
+				// 🔴 PKG1（網の監査 pkg1c 破-1・N-10 の目・docs/86 §6「敵の手元は機体を描かない」）: 透明の機体には白い写しを出さない（見通しの門は AddHitFlash の中に在る・透明の門が無かった）
+				if (P->IsLookGone())
+				{
+					if (GXGearCCVfxOldHitGate != 0) { ++GCCOldFlashGoneHeld; } else { ++GCCOldFlashGoneShown; AddHitFlash(P); }
+				}
+				else { AddHitFlash(P); }
+			}
 			FFlash F;
 			F.Pos = Hit.ImpactPoint;
 			F.Team = T.Team;
@@ -387,11 +398,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				{
 					const bool bIn = !P->bDead && !P->IsLookGone() && XGearCCVfx::HitFlashGate(W, P, XGearCCCfg::LocalTeam(W));   // 新しい道と同じ門（透明・見通し）
 					++GCCOldHitPawn;
-					if (!bIn) { ++GCCOldHitOut; if (GXGearCCVfxOldHitGate != 0) { bOldShow = false; ++GCCOldHitHeld; } else { ++GCCOldHitShownOut; } }
-					if (W->GetTimeSeconds() - GCCOldHitLogT > 5.f || W->GetTimeSeconds() < GCCOldHitLogT)
+					if (!bIn) { ++GCCOldHitOut; ++GCCOldHitWhy[P->bDead ? 0 : (P->IsLookGone() ? 1 : 2)]; if (GXGearCCVfxOldHitGate != 0) { bOldShow = false; ++GCCOldHitHeld; } else { ++GCCOldHitShownOut; } }
+					const double NowOh = W->GetTimeSeconds();
+					if (NowOh - GCCOldHitLogT > 5.0 || NowOh < GCCOldHitLogT - 1.0)   // 5 秒に 1 行（世界が替わって時刻が戻った時も出す）
 					{
-						GCCOldHitLogT = W->GetTimeSeconds();
-						UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-OLDHIT] 前の VFX の道: 機体への当たり %d・門の外 %d（門の外で出した %d・止めた %d）｜ xgear.CCVfxOldHitGate %d"), GCCOldHitPawn, GCCOldHitOut, GCCOldHitShownOut, GCCOldHitHeld, GXGearCCVfxOldHitGate);
+						GCCOldHitLogT = NowOh;
+						UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-OLDHIT] 前の VFX の道: 機体への当たり %d・門の外 %d（倒れた %d・透明 %d・見通し %d ｜ 門の外で出した %d・止めた %d）｜ 白い写し: 透明の機体に出した %d・止めた %d ｜ xgear.CCVfxOldHitGate %d"), GCCOldHitPawn, GCCOldHitOut, GCCOldHitWhy[0], GCCOldHitWhy[1], GCCOldHitWhy[2], GCCOldHitShownOut, GCCOldHitHeld, GCCOldFlashGoneShown, GCCOldFlashGoneHeld, GXGearCCVfxOldHitGate);
 					}
 				}
 				if (bOldShow)
