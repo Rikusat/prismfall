@@ -37,6 +37,7 @@ DENY = ["xgear.CCVfxFoeLos", "xgear.CCVfxKillLos", "xgear.CCVfxHitLos", "xgear.C
 BASE = "xgear.AutoPilot 1, xgear.SmokeSec %d, xgear.ShotSec 90, xgear.Shell 0, xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 6, DisableAllScreenMessages"
 STATIC = "xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
 ROLE_BANNER_T = 1.0143
+ROLE_JITTER = (3, 1)   # 🔴 HUD4k: tools/xgear_cc_hudfreeze.py の JITTER と同じ値
 NOT_SHIPPED_PKG = "/Game/XGear/AI/FOX_01/skel/SKEL_FOX_01"   # 陽性対照: 開発の版には在る・製品の版の梱包には無い小さな資産（PRISMFALL の狐の骨組み 6.6 KB・CC は使わない = 梱包の一覧に 0 行）
 
 
@@ -52,6 +53,8 @@ def role(n, bob):
     # 🔴 HUD4i: ロールの組も、試合開始の合図の歳をそろえる（基準 = 開発の版 4 本ずつ・輪の半径 83.63〜84.41 px = 覆いの内。4 組の重なりの真ん中 83.88 px = 1.0143 秒）。
     #    そろえないと、輪が覆いの外へ出たランで ❌（製品の版 build_i5 で 3 組 = 182〜1,018 画素・REPORT_hud4i.md §7）
     b += ", xgear.CCShotBannerAge %s" % ROLE_BANNER_T
+    # 🔴 HUD4k: ロールの組も、撮るコマのずらしの番号をそろえる（基準の道具と同じ値 = tools/xgear_cc_hudfreeze.py の JITTER）
+    b += ", xgear.CCShotJitter %d, xgear.CCShotJitterDF %d" % ROLE_JITTER
     return "%s, xgear.CCRole %d, %s, xgear.CCSkyT 90, xgear.CCHudMock 1%s, xgear.CCShotList role%d@/role%d_b@/role%d_red@xgear.CCTeamColor=2, xgear.CCShotPair 17" % (BASE % 50, n, STATIC, b, n, n, n)
 
 

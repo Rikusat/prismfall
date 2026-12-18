@@ -110,6 +110,12 @@ BOB_OVERRIDE = []
 #    リスポーン = 輪は画面のぼかしと暗い板の下 = 昼と同じ値。（枚の半径から逆算した値は 約 3 ms 小さく出た = 逆算の偏り）
 BANNER_T = {"day": 1.0206, "night": 1.0140, "resp": 1.0206}
 BANNER_OVERRIDE = []
+# 🔴 HUD4k（Ric 2026-12-19・docs/78 §5z-57・REPORT_hud4k.md §3）: 撮る口 17 が撮るコマの「ずらしの番号」をそろえる値（xgear.CCShotJitter = 輪郭の処理 TSR の番号・xgear.CCShotJitterDF = 距離場の陰の番号）。
+#    時間を止めた同じ瞬間でも、TSR は 17 コマ・距離場の陰は 4 コマで一巡する「画素の中のずらし」を持つ = 68 コマで一巡する 68 通りの枚が出る。そのうちの一部で、遠くの縁の細い線が暗い帯になる
+#    （昼の場面 = 画面の (928〜1018, 416〜427)・最大 −25 階調・600 画素 = 画素の基準が時々 ❌ になった元）。項目は 4 コマおき = 1 本のランの陰の番号は 1 つ・TSR の番号は項目ごとに 4 ずつ進む。
+#    値 = build_k2 で TSR 1〜10 × 陰 0〜3 の 40 通りを 2 本のランで撮り、帯のへこみが無い行（陰 1）の、40 通りの真ん中の枚にいちばん近い組（TSR 3）。None = そろえない（前の作り）。--jitter "K,M" で上書き（-1 = そろえない）
+JITTER = (3, 1)
+JITTER_OVERRIDE = []
 EXTRA = []   # --extra "<命令>" = 足す命令（組の前置きの後ろ・例: xgear.CCH4ArcClose 0 = 直しの前の見えで撮る）
 WARM = {"resp": 2}
 # 🔴 PKG1（docs/78 §5z-53・REPORT_pkg1.md §11）: 開発の版は、ストアの長押しの輪の満ち（材 M_CC_UI_Radial）を「その試合で初めて出した回」だけ描けない
@@ -136,6 +142,9 @@ def exec_line(group, neg=False):
     ban = BANNER_OVERRIDE[0] if BANNER_OVERRIDE else BANNER_T.get(group)
     if ban is not None and float(ban) >= 0.0:
         bobs += ", xgear.CCShotBannerAge %s" % ban
+    jit = JITTER_OVERRIDE[0] if JITTER_OVERRIDE else JITTER
+    if jit is not None:
+        bobs += ", xgear.CCShotJitter %d, xgear.CCShotJitterDF %d" % (jit[0], jit[1])
     if EXTRA:
         bobs += ", " + ", ".join(EXTRA)
     return "%s%s, xgear.CCShotList %s, xgear.CCShotPair 17" % (pre, bobs, lst)
@@ -189,6 +198,7 @@ def main():
     ap.add_argument("--expect-bad", action="store_true", help="--check と一緒に: 測った場面が全部 ❌ なら rc 0（陰性対照）。ずらした証人（[CC-HUD-AUDIT]）も dir の ue.log で数える")
     ap.add_argument("--bob", help="撮る口 17 の揺れの時計をそろえる値（秒）を上書き（-1 = そろえない = 測る時）")
     ap.add_argument("--banner", help="撮る口 17 の合図の歳をそろえる値（秒）を上書き（-1 = そろえない）")
+    ap.add_argument("--jitter", help="撮る口 17 のずらしの番号（TSR,陰 = 例 3,1）を上書き（-1 = そろえない = HUD4k の前の作り）")
     ap.add_argument("--extra", action="append", default=[], help="足す命令（例: 'xgear.CCH4ArcClose 0'）")
     ap.add_argument("--register", action="store_true")
     ap.add_argument("--only", help="--register と一緒に: 組/場面 を 1 つだけ登録し直す（例 day/store）。枚と床だけ替える・覆いは前のまま・ほかの場面は触らない。要る物 = --<組> <枚の置き場> --floor-<組> <床の置き場>")
@@ -209,6 +219,8 @@ def main():
         BOB_OVERRIDE.append(a.bob)
     if a.banner is not None:
         BANNER_OVERRIDE.append(a.banner)
+    if a.jitter is not None:
+        JITTER_OVERRIDE.append(None if a.jitter.strip() == "-1" else tuple(int(v) for v in a.jitter.split(",")))
     EXTRA.extend(a.extra)
     if a.exec:
         print(exec_line(a.exec))
