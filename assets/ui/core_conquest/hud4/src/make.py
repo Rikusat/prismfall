@@ -2,7 +2,7 @@ import os, json, shutil, math
 import numpy as np
 from PIL import Image
 import spec
-from draw import add_glow, WHITE
+from draw import add_glow, WHITE, clear_nodes
 ROOT = '/home/claude/v3/out/XGEAR_HUD4_parts_v3/'
 # (v3.1) 書き出し先は消さずに上書きする
 def save(im, path):
@@ -11,7 +11,7 @@ def rparts(p, S, team='blue', nobar=False):
     im = p.render_parts(S, team, nobar)
     if getattr(p, 'glow', False): im = add_glow(im, 3.0 * S, 0.6)
     if getattr(p, 'glow_white', False): im = add_glow(im, 3.0 * S, 0.55, only_color=False)
-    return im
+    return clear_nodes(p, im, S)
 man = []; verts = []
 for name, p in spec.P.items():
     files = []

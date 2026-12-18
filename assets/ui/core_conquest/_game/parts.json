@@ -4815,7 +4815,7 @@
    "id": "H4_accent_segment",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_accent_segment.png",
    "src_sha": "b32ef6d1f7d31f95",
    "src_px": [
@@ -4842,9 +4842,9 @@
    "id": "H4_ally_list4",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ally_list4.png",
-   "src_sha": "09c6a76e4b1e2505",
+   "src_sha": "6d4afc957a67405a",
    "src_px": [
     347,
     348
@@ -4942,7 +4942,7 @@
      "w": 347,
      "h": 348,
      "kb": 49,
-     "sha": "a5217cc37f1bb5b5"
+     "sha": "d63d2578873904b3"
     }
    ]
   },
@@ -4950,9 +4950,9 @@
    "id": "H4_ally_row",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ally_row.png",
-   "src_sha": "313c34416cdd4b99",
+   "src_sha": "6ab0e075257c6e29",
    "src_px": [
     406,
     100
@@ -4992,8 +4992,8 @@
      "name": "T_CC_H4_ally_row",
      "w": 406,
      "h": 100,
-     "kb": 14,
-     "sha": "9dfac9996bb9c2be"
+     "kb": 13,
+     "sha": "391223bdc6d7442a"
     }
    ]
   },
@@ -5001,7 +5001,7 @@
    "id": "H4_bar_fill_blue",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_bar_fill_blue.png",
    "src_sha": "97244dcebd336c9c",
    "src_px": [
@@ -5028,7 +5028,7 @@
    "id": "H4_bar_fill_green",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_bar_fill_green.png",
    "src_sha": "210e91b61ed934b4",
    "src_px": [
@@ -5055,7 +5055,7 @@
    "id": "H4_bar_track",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_bar_track.png",
    "src_sha": "30dede72c8dae356",
    "src_px": [
@@ -5097,9 +5097,9 @@
    "id": "H4_boost_gauge",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_boost_gauge.png",
-   "src_sha": "ba2c066979b39502",
+   "src_sha": "a61410bd031c3f2a",
    "src_px": [
     616,
     59
@@ -5138,7 +5138,7 @@
      "w": 616,
      "h": 59,
      "kb": 7,
-     "sha": "9ca12aaadc9afcf3"
+     "sha": "610e81fbf1c2b04d"
     }
    ]
   },
@@ -5146,9 +5146,9 @@
    "id": "H4_capture_bar",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_capture_bar.png",
-   "src_sha": "38501eb89b0443b6",
+   "src_sha": "3b63fb197c31964c",
    "src_px": [
     773,
     65
@@ -5187,7 +5187,7 @@
      "w": 773,
      "h": 65,
      "kb": 7,
-     "sha": "faaa2691aefb193b"
+     "sha": "b0f41e0cc5feaa96"
     }
    ]
   },
@@ -5195,7 +5195,7 @@
    "id": "H4_coremark_blue",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_blue.png",
    "src_sha": "7b15f836acdc4842",
    "src_px": [
@@ -5222,7 +5222,7 @@
    "id": "H4_coremark_neutral",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_neutral.png",
    "src_sha": "916881e5a7df239c",
    "src_px": [
@@ -5249,7 +5249,7 @@
    "id": "H4_coremark_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_coremark_red.png",
    "src_sha": "b08dbf73473f5c91",
    "src_px": [
@@ -5276,7 +5276,7 @@
    "id": "H4_corner_bl",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_corner_bl.png",
    "src_sha": "aa35bd83d04d1ef8",
    "src_px": [
@@ -5303,7 +5303,7 @@
    "id": "H4_corner_br",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_corner_br.png",
    "src_sha": "e2c511d2b3560c9d",
    "src_px": [
@@ -5330,7 +5330,7 @@
    "id": "H4_corner_tl",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_corner_tl.png",
    "src_sha": "3639fcc7dd6100ed",
    "src_px": [
@@ -5357,7 +5357,7 @@
    "id": "H4_corner_tr",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_corner_tr.png",
    "src_sha": "44b24094af1fc81f",
    "src_px": [
@@ -5384,9 +5384,9 @@
    "id": "H4_currency_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_currency_plate.png",
-   "src_sha": "ecd94d60b46f926f",
+   "src_sha": "a73e6651bf63372e",
    "src_px": [
     372,
     90
@@ -5410,7 +5410,7 @@
      "w": 372,
      "h": 90,
      "kb": 11,
-     "sha": "feacff1240639fcc"
+     "sha": "3e67879929f710f2"
     }
    ]
   },
@@ -5418,7 +5418,7 @@
    "id": "H4_gather_segment",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_gather_segment.png",
    "src_sha": "a1954aaca0626a83",
    "src_px": [
@@ -5445,9 +5445,9 @@
    "id": "H4_gather_strip",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_gather_strip.png",
-   "src_sha": "3ef2e0041bc113af",
+   "src_sha": "ef2c620c5bec6ec5",
    "src_px": [
     583,
     74
@@ -5478,8 +5478,8 @@
      "name": "T_CC_H4_gather_strip",
      "w": 583,
      "h": 74,
-     "kb": 12,
-     "sha": "ae16bfcf4e18765a"
+     "kb": 11,
+     "sha": "b64de6252f3b50ad"
     }
    ]
   },
@@ -5487,9 +5487,9 @@
    "id": "H4_item_slot",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot.png",
-   "src_sha": "a64bceedb0b5149d",
+   "src_sha": "4aaee6724ad87238",
    "src_px": [
     142,
     149
@@ -5521,7 +5521,7 @@
      "w": 142,
      "h": 149,
      "kb": 8,
-     "sha": "44902f1f7dca313d"
+     "sha": "b4acb3f68979328f"
     }
    ]
   },
@@ -5529,9 +5529,9 @@
    "id": "H4_item_slot_bought",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot_bought.png",
-   "src_sha": "0806ead49225806a",
+   "src_sha": "fea50f989337c449",
    "src_px": [
     142,
     149
@@ -5548,7 +5548,7 @@
      "w": 142,
      "h": 149,
      "kb": 10,
-     "sha": "91c273ebf563b472"
+     "sha": "c1fc66f3734bc720"
     }
    ]
   },
@@ -5556,9 +5556,9 @@
    "id": "H4_item_slot_selected",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_item_slot_selected.png",
-   "src_sha": "af7f25ce7314ac0e",
+   "src_sha": "6e0b5a397020642b",
    "src_px": [
     142,
     149
@@ -5575,7 +5575,7 @@
      "w": 142,
      "h": 149,
      "kb": 14,
-     "sha": "a95acbc5515b3b9d"
+     "sha": "05a6fc29f6695c2a"
     }
    ]
   },
@@ -5583,7 +5583,7 @@
    "id": "H4_keycap",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap.png",
    "src_sha": "a1b90dc9cfd37023",
    "src_px": [
@@ -5625,7 +5625,7 @@
    "id": "H4_keycap_selected",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_keycap_selected.png",
    "src_sha": "45ab60c9c559b709",
    "src_px": [
@@ -5652,7 +5652,7 @@
    "id": "H4_kill_notice",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_kill_notice.png",
    "src_sha": "9ca3a280ce787b9e",
    "src_px": [
@@ -5679,9 +5679,9 @@
    "id": "H4_minimap_frame",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_minimap_frame.png",
-   "src_sha": "d17a37c89e53f01c",
+   "src_sha": "6d5e362607c60fd7",
    "src_px": [
     436,
     430
@@ -5712,8 +5712,8 @@
      "name": "T_CC_H4_minimap_frame",
      "w": 436,
      "h": 430,
-     "kb": 29,
-     "sha": "a3f6b015108b5c56"
+     "kb": 30,
+     "sha": "e0d16c0acac095b9"
     }
    ]
   },
@@ -5721,9 +5721,9 @@
    "id": "H4_node_line_long",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_node_line_long.png",
-   "src_sha": "346334d64cbe92f0",
+   "src_sha": "e939663afae0e1ab",
    "src_px": [
     209,
     37
@@ -5740,7 +5740,7 @@
      "w": 209,
      "h": 37,
      "kb": 2,
-     "sha": "9a13bce9665b0636"
+     "sha": "b7f9bd1b7b212ead"
     }
    ]
   },
@@ -5748,9 +5748,9 @@
    "id": "H4_node_line_short",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_node_line_short.png",
-   "src_sha": "109f780cb8b0a903",
+   "src_sha": "be29fafdb72ee91f",
    "src_px": [
     163,
     36
@@ -5767,7 +5767,7 @@
      "w": 163,
      "h": 36,
      "kb": 1,
-     "sha": "c50a8788352cd10b"
+     "sha": "0aa5485e2f2f238c"
     }
    ]
   },
@@ -5775,9 +5775,9 @@
    "id": "H4_player_panel",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_player_panel.png",
-   "src_sha": "74ccc71305d09c19",
+   "src_sha": "d06cca12c67ba40c",
    "src_px": [
     464,
     180
@@ -5818,7 +5818,7 @@
      "w": 464,
      "h": 180,
      "kb": 26,
-     "sha": "8923ea5c373be95a"
+     "sha": "ee1f3cb1afa86f0a"
     }
    ]
   },
@@ -5826,9 +5826,9 @@
    "id": "H4_purchase_strip",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_purchase_strip.png",
-   "src_sha": "a820b439332622fa",
+   "src_sha": "a96ce4bb0108e67e",
    "src_px": [
     648,
     123
@@ -5844,8 +5844,8 @@
      "name": "T_CC_H4_purchase_strip",
      "w": 648,
      "h": 123,
-     "kb": 31,
-     "sha": "f04b033cc9418c92"
+     "kb": 30,
+     "sha": "1a04c55864344de3"
     }
    ]
   },
@@ -5853,7 +5853,7 @@
    "id": "H4_relic_tag",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_relic_tag.png",
    "src_sha": "84483f2b43fbe955",
    "src_px": [
@@ -5880,7 +5880,7 @@
    "id": "H4_respawn_ring",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "0262e9c8938658c0",
    "src_px": [
@@ -5919,7 +5919,7 @@
    "id": "H4_respawn_ring_fill",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_respawn_ring_fill.png",
    "src_sha": "1b614bd0a5e4c911",
    "src_px": [
@@ -5946,9 +5946,9 @@
    "id": "H4_score_emblem",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "2ebf2466043d8bfd",
+   "src_sha": "ab7c0fcddd3eb4b5",
    "src_px": [
     864,
     167
@@ -5965,7 +5965,7 @@
      "w": 864,
      "h": 167,
      "kb": 59,
-     "sha": "d8023f572c8cf0e8"
+     "sha": "224976d84148a87b"
     }
    ]
   },
@@ -5973,7 +5973,7 @@
    "id": "H4_skill_slot",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot.png",
    "src_sha": "60883fa9c860bf14",
    "src_px": [
@@ -6015,7 +6015,7 @@
    "id": "H4_skill_slot_selected",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_skill_slot_selected.png",
    "src_sha": "50189e5876e1c16f",
    "src_px": [
@@ -6042,7 +6042,7 @@
    "id": "H4_ult_ring",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ult_ring.png",
    "src_sha": "71ea2e292f32bfae",
    "src_px": [
@@ -6074,9 +6074,9 @@
    "id": "H4_ally_list4_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_ally_list4_red.png",
-   "src_sha": "f007253c453d3293",
+   "src_sha": "80259bd155a8390d",
    "src_px": [
     347,
     348
@@ -6152,7 +6152,7 @@
      "w": 347,
      "h": 348,
      "kb": 47,
-     "sha": "b11a918dfb4da858"
+     "sha": "0a564ec36ec1fa59"
     }
    ]
   },
@@ -6160,9 +6160,9 @@
    "id": "H4_ally_row_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_ally_row_red.png",
-   "src_sha": "23608348369b780e",
+   "src_sha": "abb91ba32067f821",
    "src_px": [
     406,
     100
@@ -6196,7 +6196,7 @@
      "w": 406,
      "h": 100,
      "kb": 13,
-     "sha": "38f039e26ceee56c"
+     "sha": "542a40df822866f4"
     }
    ]
   },
@@ -6204,7 +6204,7 @@
    "id": "H4_bar_fill_blue_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_bar_fill_blue_red.png",
    "src_sha": "6ae2fb2c2c08a89b",
    "src_px": [
@@ -6231,9 +6231,9 @@
    "id": "H4_item_slot_selected_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_item_slot_selected_red.png",
-   "src_sha": "85bd87b4515f4396",
+   "src_sha": "6abcd99e58bcd008",
    "src_px": [
     142,
     149
@@ -6250,7 +6250,7 @@
      "w": 142,
      "h": 149,
      "kb": 14,
-     "sha": "49dce01052a22300"
+     "sha": "0235dfbca2972ba5"
     }
    ]
   },
@@ -6258,7 +6258,7 @@
    "id": "H4_keycap_selected_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_keycap_selected_red.png",
    "src_sha": "00b259cc7904103b",
    "src_px": [
@@ -6285,9 +6285,9 @@
    "id": "H4_player_panel_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_player_panel_red.png",
-   "src_sha": "50f3804105d09c19",
+   "src_sha": "91d7e2f3c67ba40c",
    "src_px": [
     464,
     180
@@ -6321,7 +6321,7 @@
      "w": 464,
      "h": 180,
      "kb": 26,
-     "sha": "8923ea5c373be95a"
+     "sha": "ee1f3cb1afa86f0a"
     }
    ]
   },
@@ -6329,7 +6329,7 @@
    "id": "H4_respawn_ring_fill_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_respawn_ring_fill_red.png",
    "src_sha": "8c8d8ae9a40b533f",
    "src_px": [
@@ -6356,7 +6356,7 @@
    "id": "H4_skill_slot_selected_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_skill_slot_selected_red.png",
    "src_sha": "c26d1b985d5ed203",
    "src_px": [
@@ -6383,7 +6383,7 @@
    "id": "H4_ally_list4_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_ally_list4_mask.png",
    "src_sha": "eb76c8f068201987",
    "src_px": [
@@ -6437,7 +6437,7 @@
    "id": "H4_ally_row_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_ally_row_mask.png",
    "src_sha": "f4527c53bd326a57",
    "src_px": [
@@ -6491,7 +6491,7 @@
    "id": "H4_bar_track_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_bar_track_mask.png",
    "src_sha": "03a08416613696b9",
    "src_px": [
@@ -6545,7 +6545,7 @@
    "id": "H4_boost_gauge_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_boost_gauge_mask.png",
    "src_sha": "d916f40d9cea5f9d",
    "src_px": [
@@ -6599,7 +6599,7 @@
    "id": "H4_capture_bar_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_capture_bar_mask.png",
    "src_sha": "894fec8686e4a56a",
    "src_px": [
@@ -6653,7 +6653,7 @@
    "id": "H4_currency_plate_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_currency_plate_mask.png",
    "src_sha": "cc1dbae31ca09850",
    "src_px": [
@@ -6707,7 +6707,7 @@
    "id": "H4_gather_strip_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_gather_strip_mask.png",
    "src_sha": "e1d1d6c52b8fe99e",
    "src_px": [
@@ -6761,7 +6761,7 @@
    "id": "H4_item_slot_bought_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_item_slot_bought_mask.png",
    "src_sha": "37fea0a68aa3d462",
    "src_px": [
@@ -6815,7 +6815,7 @@
    "id": "H4_item_slot_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_item_slot_mask.png",
    "src_sha": "37fea0a68aa3d462",
    "src_px": [
@@ -6869,7 +6869,7 @@
    "id": "H4_item_slot_selected_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_item_slot_selected_mask.png",
    "src_sha": "37fea0a68aa3d462",
    "src_px": [
@@ -6923,7 +6923,7 @@
    "id": "H4_keycap_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_keycap_mask.png",
    "src_sha": "54f600b518ec7552",
    "src_px": [
@@ -6977,7 +6977,7 @@
    "id": "H4_keycap_selected_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_keycap_selected_mask.png",
    "src_sha": "54f600b518ec7552",
    "src_px": [
@@ -7031,7 +7031,7 @@
    "id": "H4_kill_notice_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_kill_notice_mask.png",
    "src_sha": "61d7a99c45a7f565",
    "src_px": [
@@ -7085,7 +7085,7 @@
    "id": "H4_minimap_frame_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_minimap_frame_mask.png",
    "src_sha": "9a0c857717401a2e",
    "src_px": [
@@ -7139,7 +7139,7 @@
    "id": "H4_player_panel_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_player_panel_mask.png",
    "src_sha": "4ce4a0951de188b2",
    "src_px": [
@@ -7193,7 +7193,7 @@
    "id": "H4_purchase_strip_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_purchase_strip_mask.png",
    "src_sha": "8900a69560000076",
    "src_px": [
@@ -7247,7 +7247,7 @@
    "id": "H4_relic_tag_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_relic_tag_mask.png",
    "src_sha": "56d03c0cb952caca",
    "src_px": [
@@ -7301,7 +7301,7 @@
    "id": "H4_respawn_ring_fill_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_respawn_ring_fill_mask.png",
    "src_sha": "6beb76d4ac2b4654",
    "src_px": [
@@ -7355,7 +7355,7 @@
    "id": "H4_respawn_ring_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_respawn_ring_mask.png",
    "src_sha": "af79b3f520eab853",
    "src_px": [
@@ -7409,7 +7409,7 @@
    "id": "H4_score_emblem_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "432cada4831c32b6",
    "src_px": [
@@ -7463,7 +7463,7 @@
    "id": "H4_skill_slot_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_skill_slot_mask.png",
    "src_sha": "00f7090c2a9671bb",
    "src_px": [
@@ -7517,7 +7517,7 @@
    "id": "H4_skill_slot_selected_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_skill_slot_selected_mask.png",
    "src_sha": "00f7090c2a9671bb",
    "src_px": [
@@ -7571,7 +7571,7 @@
    "id": "H4_ult_ring_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_ult_ring_mask.png",
    "src_sha": "9a5053d462ee3392",
    "src_px": [
@@ -7625,7 +7625,7 @@
    "id": "H4_ally_list4_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_ally_list4_glint.png",
    "src_sha": "9bf93307aac1613b",
    "src_px": [
@@ -7652,7 +7652,7 @@
    "id": "H4_ally_row_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_ally_row_glint.png",
    "src_sha": "baab2afecebb4836",
    "src_px": [
@@ -7679,7 +7679,7 @@
    "id": "H4_bar_track_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_bar_track_glint.png",
    "src_sha": "7239c784bbfec0d1",
    "src_px": [
@@ -7706,7 +7706,7 @@
    "id": "H4_boost_gauge_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_boost_gauge_glint.png",
    "src_sha": "517d1558c95f869e",
    "src_px": [
@@ -7733,7 +7733,7 @@
    "id": "H4_capture_bar_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_capture_bar_glint.png",
    "src_sha": "e8d2ac4615175294",
    "src_px": [
@@ -7760,7 +7760,7 @@
    "id": "H4_currency_plate_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_currency_plate_glint.png",
    "src_sha": "a863d1c3de7de014",
    "src_px": [
@@ -7787,7 +7787,7 @@
    "id": "H4_gather_strip_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_gather_strip_glint.png",
    "src_sha": "a8bf421063f7c193",
    "src_px": [
@@ -7814,7 +7814,7 @@
    "id": "H4_item_slot_bought_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_item_slot_bought_glint.png",
    "src_sha": "f8a4b4d7c5053c9b",
    "src_px": [
@@ -7841,7 +7841,7 @@
    "id": "H4_item_slot_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_item_slot_glint.png",
    "src_sha": "f8a4b4d7c5053c9b",
    "src_px": [
@@ -7868,7 +7868,7 @@
    "id": "H4_item_slot_selected_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_item_slot_selected_glint.png",
    "src_sha": "f8a4b4d7c5053c9b",
    "src_px": [
@@ -7895,7 +7895,7 @@
    "id": "H4_keycap_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_keycap_glint.png",
    "src_sha": "65f394ca44976c0d",
    "src_px": [
@@ -7922,7 +7922,7 @@
    "id": "H4_keycap_selected_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_keycap_selected_glint.png",
    "src_sha": "65f394ca44976c0d",
    "src_px": [
@@ -7949,7 +7949,7 @@
    "id": "H4_kill_notice_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_kill_notice_glint.png",
    "src_sha": "fd3cc1ecd56c36e5",
    "src_px": [
@@ -7976,7 +7976,7 @@
    "id": "H4_minimap_frame_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_minimap_frame_glint.png",
    "src_sha": "a39e7fbc4addc151",
    "src_px": [
@@ -8003,7 +8003,7 @@
    "id": "H4_player_panel_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_player_panel_glint.png",
    "src_sha": "ecde0bd96853431b",
    "src_px": [
@@ -8030,7 +8030,7 @@
    "id": "H4_purchase_strip_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_purchase_strip_glint.png",
    "src_sha": "ac2680d93d39b114",
    "src_px": [
@@ -8057,7 +8057,7 @@
    "id": "H4_relic_tag_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_relic_tag_glint.png",
    "src_sha": "d8f36bd038a7cd12",
    "src_px": [
@@ -8084,7 +8084,7 @@
    "id": "H4_respawn_ring_fill_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_respawn_ring_fill_glint.png",
    "src_sha": "3f9a0131d595046a",
    "src_px": [
@@ -8111,7 +8111,7 @@
    "id": "H4_respawn_ring_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_respawn_ring_glint.png",
    "src_sha": "fa6ce0642da5059a",
    "src_px": [
@@ -8138,7 +8138,7 @@
    "id": "H4_score_emblem_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "9b620c8a842be61b",
    "src_px": [
@@ -8165,7 +8165,7 @@
    "id": "H4_skill_slot_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_skill_slot_glint.png",
    "src_sha": "b0be1de5adacb0f5",
    "src_px": [
@@ -8192,7 +8192,7 @@
    "id": "H4_skill_slot_selected_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_skill_slot_selected_glint.png",
    "src_sha": "b0be1de5adacb0f5",
    "src_px": [
@@ -8219,7 +8219,7 @@
    "id": "H4_ult_ring_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_ult_ring_glint.png",
    "src_sha": "56abdc70e11b8829",
    "src_px": [
@@ -8246,9 +8246,9 @@
    "id": "H4_feed_row",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_ally_row.png",
-   "src_sha": "313c34416cdd4b99",
+   "src_sha": "6ab0e075257c6e29",
    "src_px": [
     406,
     100
@@ -8266,7 +8266,7 @@
      "w": 406,
      "h": 100,
      "kb": 9,
-     "sha": "f198ef749212a6ee"
+     "sha": "b94b66a41134c8fa"
     }
    ]
   },
@@ -8274,9 +8274,9 @@
    "id": "H4_feed_row_red",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts_red/XGEAR_HUD4_ally_row_red.png",
-   "src_sha": "23608348369b780e",
+   "src_sha": "abb91ba32067f821",
    "src_px": [
     406,
     100
@@ -8294,7 +8294,7 @@
      "w": 406,
      "h": 100,
      "kb": 9,
-     "sha": "f198ef749212a6ee"
+     "sha": "b94b66a41134c8fa"
     }
    ]
   },
@@ -8302,7 +8302,7 @@
    "id": "H4_feed_row_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_ally_row_mask.png",
    "src_sha": "f4527c53bd326a57",
    "src_px": [
@@ -8356,7 +8356,7 @@
    "id": "H4_feed_row_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_ally_row_glint.png",
    "src_sha": "baab2afecebb4836",
    "src_px": [
@@ -8383,7 +8383,7 @@
    "id": "H4_badge_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/parts/XGEAR_HUD4_badge_plate.png",
    "src_sha": "2c3f9b20a3271f7f",
    "src_px": [
@@ -8410,7 +8410,7 @@
    "id": "H4_band_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/parts/XGEAR_HUD4_band_plate.png",
    "src_sha": "f3446f1cce1705a3",
    "src_px": [
@@ -8437,7 +8437,7 @@
    "id": "H4_notif_bar",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/parts/XGEAR_HUD4_notif_bar.png",
    "src_sha": "75fe1eb9e4bb9017",
    "src_px": [
@@ -8464,7 +8464,7 @@
    "id": "H4_number_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/parts/XGEAR_HUD4_number_plate.png",
    "src_sha": "1101dfafc10d59f4",
    "src_px": [
@@ -8491,7 +8491,7 @@
    "id": "H4_title_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/parts/XGEAR_HUD4_title_plate.png",
    "src_sha": "54913bdd2413c4d3",
    "src_px": [
@@ -8518,7 +8518,7 @@
    "id": "H4_badge_plate_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/masks/XGEAR_HUD4_badge_plate_mask.png",
    "src_sha": "a4464ba3f32b562b",
    "src_px": [
@@ -8572,7 +8572,7 @@
    "id": "H4_band_plate_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/masks/XGEAR_HUD4_band_plate_mask.png",
    "src_sha": "5a7145c3fd8ef746",
    "src_px": [
@@ -8626,7 +8626,7 @@
    "id": "H4_notif_bar_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/masks/XGEAR_HUD4_notif_bar_mask.png",
    "src_sha": "f0a7127bcd122b1c",
    "src_px": [
@@ -8680,7 +8680,7 @@
    "id": "H4_number_plate_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/masks/XGEAR_HUD4_number_plate_mask.png",
    "src_sha": "a5cf478acd318d92",
    "src_px": [
@@ -8734,7 +8734,7 @@
    "id": "H4_title_plate_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/masks/XGEAR_HUD4_title_plate_mask.png",
    "src_sha": "1f9992d9eca3cdc6",
    "src_px": [
@@ -8788,7 +8788,7 @@
    "id": "H4_badge_plate_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/glints/XGEAR_HUD4_badge_plate_glint.png",
    "src_sha": "8db55872e655677a",
    "src_px": [
@@ -8815,7 +8815,7 @@
    "id": "H4_band_plate_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/glints/XGEAR_HUD4_band_plate_glint.png",
    "src_sha": "3604cf459be44e1f",
    "src_px": [
@@ -8842,7 +8842,7 @@
    "id": "H4_notif_bar_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/glints/XGEAR_HUD4_notif_bar_glint.png",
    "src_sha": "0e98b7b305cf8abc",
    "src_px": [
@@ -8869,7 +8869,7 @@
    "id": "H4_number_plate_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/glints/XGEAR_HUD4_number_plate_glint.png",
    "src_sha": "a9bc4ae216972181",
    "src_px": [
@@ -8896,7 +8896,7 @@
    "id": "H4_title_plate_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/glints/XGEAR_HUD4_title_plate_glint.png",
    "src_sha": "69d6ac4fb7f4198c",
    "src_px": [
@@ -8923,7 +8923,7 @@
    "id": "H4L_assault",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo/XGEAR_HUD4_role_logo_assault.png",
    "src_sha": "62674820eaeabf36",
    "src_px": [
@@ -8950,7 +8950,7 @@
    "id": "H4LT_assault_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_assault_blue.png",
    "src_sha": "e836f5437f5bd854",
    "src_px": [
@@ -8977,7 +8977,7 @@
    "id": "H4C_assault_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_assault_blue.png",
    "src_sha": "a3cc23640e89950e",
    "src_px": [
@@ -9004,7 +9004,7 @@
    "id": "H4LT_assault_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_assault_red.png",
    "src_sha": "060223b10ba5033c",
    "src_px": [
@@ -9031,7 +9031,7 @@
    "id": "H4C_assault_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_assault_red.png",
    "src_sha": "96f58cd248fe78c1",
    "src_px": [
@@ -9058,7 +9058,7 @@
    "id": "H4L_defender",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo/XGEAR_HUD4_role_logo_defender.png",
    "src_sha": "6e15826dd2f4352e",
    "src_px": [
@@ -9085,7 +9085,7 @@
    "id": "H4LT_defender_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_defender_blue.png",
    "src_sha": "11a0fbca846a7545",
    "src_px": [
@@ -9112,7 +9112,7 @@
    "id": "H4C_defender_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_defender_blue.png",
    "src_sha": "85f2c4a7c3261f84",
    "src_px": [
@@ -9139,7 +9139,7 @@
    "id": "H4LT_defender_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_defender_red.png",
    "src_sha": "55a2b6759da532d1",
    "src_px": [
@@ -9166,7 +9166,7 @@
    "id": "H4C_defender_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_defender_red.png",
    "src_sha": "f00edea900d2343a",
    "src_px": [
@@ -9193,7 +9193,7 @@
    "id": "H4L_support",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo/XGEAR_HUD4_role_logo_support.png",
    "src_sha": "cff7d80ab19d2c61",
    "src_px": [
@@ -9220,7 +9220,7 @@
    "id": "H4LT_support_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_support_blue.png",
    "src_sha": "c7fc632545b17cb6",
    "src_px": [
@@ -9247,7 +9247,7 @@
    "id": "H4C_support_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_support_blue.png",
    "src_sha": "390dc2f3ca0db4ed",
    "src_px": [
@@ -9274,7 +9274,7 @@
    "id": "H4LT_support_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_support_red.png",
    "src_sha": "e2be5c54ed4289a9",
    "src_px": [
@@ -9301,7 +9301,7 @@
    "id": "H4C_support_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_support_red.png",
    "src_sha": "635249573692b263",
    "src_px": [
@@ -9328,7 +9328,7 @@
    "id": "H4L_operator",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo/XGEAR_HUD4_role_logo_operator.png",
    "src_sha": "6e9c8a09203e5359",
    "src_px": [
@@ -9355,7 +9355,7 @@
    "id": "H4LT_operator_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_operator_blue.png",
    "src_sha": "929c411491759d72",
    "src_px": [
@@ -9382,7 +9382,7 @@
    "id": "H4C_operator_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_operator_blue.png",
    "src_sha": "a2ca8b987ffc1767",
    "src_px": [
@@ -9409,7 +9409,7 @@
    "id": "H4LT_operator_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_operator_red.png",
    "src_sha": "02bff6ab8706e5d5",
    "src_px": [
@@ -9436,7 +9436,7 @@
    "id": "H4C_operator_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_operator_red.png",
    "src_sha": "2f26d028f3f16508",
    "src_px": [
@@ -9463,7 +9463,7 @@
    "id": "H4L_jammer",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo/XGEAR_HUD4_role_logo_jammer.png",
    "src_sha": "a12bc2826c4c27cd",
    "src_px": [
@@ -9490,7 +9490,7 @@
    "id": "H4LT_jammer_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_jammer_blue.png",
    "src_sha": "a9c8bf61278b5f39",
    "src_px": [
@@ -9517,7 +9517,7 @@
    "id": "H4C_jammer_blue",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_jammer_blue.png",
    "src_sha": "b448352aeb6d3877",
    "src_px": [
@@ -9544,7 +9544,7 @@
    "id": "H4LT_jammer_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/logo_team/XGEAR_HUD4_role_logo_jammer_red.png",
    "src_sha": "2c23684017ae4425",
    "src_px": [
@@ -9571,7 +9571,7 @@
    "id": "H4C_jammer_red",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_logo/chip/XGEAR_HUD4_role_chip_jammer_red.png",
    "src_sha": "062882beeed32d2d",
    "src_px": [
@@ -9598,9 +9598,9 @@
    "id": "H4_score_emblem_L",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "2ebf2466043d8bfd",
+   "src_sha": "ab7c0fcddd3eb4b5",
    "src_px": [
     864,
     167
@@ -9617,7 +9617,7 @@
      "w": 432,
      "h": 167,
      "kb": 29,
-     "sha": "7a3a9aff61f733b7"
+     "sha": "b128a2d4ca079b3a"
     }
    ]
   },
@@ -9625,7 +9625,7 @@
    "id": "H4_score_emblem_L_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "432cada4831c32b6",
    "src_px": [
@@ -9679,7 +9679,7 @@
    "id": "H4_score_emblem_L_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "9b620c8a842be61b",
    "src_px": [
@@ -9706,9 +9706,9 @@
    "id": "H4_score_emblem_R",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "2ebf2466043d8bfd",
+   "src_sha": "ab7c0fcddd3eb4b5",
    "src_px": [
     864,
     167
@@ -9725,7 +9725,7 @@
      "w": 432,
      "h": 167,
      "kb": 31,
-     "sha": "959903f60bcff573"
+     "sha": "d910ed1fcbcd352b"
     }
    ]
   },
@@ -9733,7 +9733,7 @@
    "id": "H4_score_emblem_R_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "432cada4831c32b6",
    "src_px": [
@@ -9787,7 +9787,7 @@
    "id": "H4_score_emblem_R_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "9b620c8a842be61b",
    "src_px": [
@@ -9814,9 +9814,9 @@
    "id": "H4_score_emblem_ML",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "2ebf2466043d8bfd",
+   "src_sha": "ab7c0fcddd3eb4b5",
    "src_px": [
     864,
     167
@@ -9833,7 +9833,7 @@
      "w": 432,
      "h": 167,
      "kb": 30,
-     "sha": "43129b9952d0c91e"
+     "sha": "ec02d9be39ca1ab1"
     }
    ]
   },
@@ -9841,7 +9841,7 @@
    "id": "H4_score_emblem_ML_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "432cada4831c32b6",
    "src_px": [
@@ -9895,7 +9895,7 @@
    "id": "H4_score_emblem_ML_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "9b620c8a842be61b",
    "src_px": [
@@ -9922,9 +9922,9 @@
    "id": "H4_score_emblem_MR",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "2ebf2466043d8bfd",
+   "src_sha": "ab7c0fcddd3eb4b5",
    "src_px": [
     864,
     167
@@ -9941,7 +9941,7 @@
      "w": 432,
      "h": 167,
      "kb": 30,
-     "sha": "44b1fe3b9c8631bd"
+     "sha": "55405bf00dfb0a05"
     }
    ]
   },
@@ -9949,7 +9949,7 @@
    "id": "H4_score_emblem_MR_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "432cada4831c32b6",
    "src_px": [
@@ -10003,7 +10003,7 @@
    "id": "H4_score_emblem_MR_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "9b620c8a842be61b",
    "src_px": [
@@ -10030,7 +10030,7 @@
    "id": "H4_respawn_ring_ring",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "0262e9c8938658c0",
    "src_px": [
@@ -10057,7 +10057,7 @@
    "id": "H4_respawn_ring_sock",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "0262e9c8938658c0",
    "src_px": [
@@ -10084,7 +10084,7 @@
    "id": "H4I_condenser",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_items/XGEAR_HUD4_item_condenser.png",
    "src_sha": "99b3c1ef7e41e034",
    "src_px": [
@@ -10111,7 +10111,7 @@
    "id": "H4I_mega_condenser",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_items/XGEAR_HUD4_item_mega_condenser.png",
    "src_sha": "a121a1b7faaa08ba",
    "src_px": [
@@ -10138,7 +10138,7 @@
    "id": "H4I_respawn_hourglass",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_items/XGEAR_HUD4_item_respawn_hourglass.png",
    "src_sha": "8ba6117814b6c3c7",
    "src_px": [
@@ -10165,7 +10165,7 @@
    "id": "H4_store_info_panel",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel.png",
    "src_sha": "cbfa97e2c44b863b",
    "src_px": [
@@ -10192,7 +10192,7 @@
    "id": "H4_store_info_panel_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_mask.png",
    "src_sha": "ccba49632f9124a7",
    "src_px": [
@@ -10246,7 +10246,7 @@
    "id": "H4_store_info_panel_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_glint.png",
    "src_sha": "d18fabe587792baa",
    "src_px": [
@@ -10273,7 +10273,7 @@
    "id": "H4S_store_info_condenser",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_info_condenser.png",
    "src_sha": "42eecfbb38d0f2ce",
    "src_px": [
@@ -10300,7 +10300,7 @@
    "id": "H4S_store_info_mega_condenser",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_info_mega_condenser.png",
    "src_sha": "0c46021ef64b8127",
    "src_px": [
@@ -10327,7 +10327,7 @@
    "id": "H4S_store_info_respawn_hourglass",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_info_respawn_hourglass.png",
    "src_sha": "d356a71695309d51",
    "src_px": [
@@ -10354,7 +10354,7 @@
    "id": "H4S_store_reserve_label",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_reserve_label.png",
    "src_sha": "dca25c855b9a6fba",
    "src_px": [
@@ -10381,7 +10381,7 @@
    "id": "H4S_store_reserved_stamp",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_reserved_stamp.png",
    "src_sha": "61c5ae95446e9721",
    "src_px": [
@@ -10408,7 +10408,7 @@
    "id": "H4S_store_store_banner",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/text/XGEAR_HUD4_store_store_banner.png",
    "src_sha": "531b08c57c1997d2",
    "src_px": [
@@ -10435,7 +10435,7 @@
    "id": "H4S_store_info_panel",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel.png",
    "src_sha": "cbfa97e2c44b863b",
    "src_px": [
@@ -10462,7 +10462,7 @@
    "id": "H4S_store_info_panel_glint",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_glint.png",
    "src_sha": "d18fabe587792baa",
    "src_px": [
@@ -10489,7 +10489,7 @@
    "id": "H4S_store_info_panel_mask",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/frame/XGEAR_HUD4_store_info_panel_mask.png",
    "src_sha": "ccba49632f9124a7",
    "src_px": [
@@ -10536,7 +10536,7 @@
    "id": "H4S_item_slot_reserved_glass",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/shell/XGEAR_HUD4_item_slot_reserved_glass.png",
    "src_sha": "5525a21ce506f807",
    "src_px": [
@@ -10563,9 +10563,9 @@
    "id": "H4S_item_slot_select_white",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/shell/XGEAR_HUD4_item_slot_select_white.png",
-   "src_sha": "556dac293d60f321",
+   "src_sha": "347fe39b4e48ffed",
    "src_px": [
     142,
     149
@@ -10582,7 +10582,7 @@
      "w": 142,
      "h": 149,
      "kb": 15,
-     "sha": "b672e69cefe3f378"
+     "sha": "caabed1bdb810647"
     }
    ]
   },
@@ -10590,7 +10590,7 @@
    "id": "H4S_store_hold_ring_fill",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/shell/XGEAR_HUD4_store_hold_ring_fill.png",
    "src_sha": "19ae80b51d0c6d86",
    "src_px": [
@@ -10617,7 +10617,7 @@
    "id": "H4S_store_hold_ring_track",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/shell/XGEAR_HUD4_store_hold_ring_track.png",
    "src_sha": "712b6c6741147145",
    "src_px": [
@@ -10644,9 +10644,9 @@
    "id": "H4S_store_reserve_slot",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_store/shell/XGEAR_HUD4_store_reserve_slot.png",
-   "src_sha": "07f3ce20a0c03dce",
+   "src_sha": "c365356524cf4124",
    "src_px": [
     88,
     92
@@ -10663,7 +10663,7 @@
      "w": 88,
      "h": 92,
      "kb": 4,
-     "sha": "386e513c12e5c1e4"
+     "sha": "89cb5963feeb9771"
     }
    ]
   },
@@ -10671,7 +10671,7 @@
    "id": "H4R_respawn_dark_plate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/plate/XGEAR_HUD4_respawn_dark_plate.png",
    "src_sha": "6d0ce47034461b33",
    "src_px": [
@@ -10698,7 +10698,7 @@
    "id": "H4R_respawn_hint_store",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_hint_store.png",
    "src_sha": "052d36d3ed917604",
    "src_px": [
@@ -10725,7 +10725,7 @@
    "id": "H4R_respawn_role_assault",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_role_assault.png",
    "src_sha": "fed0e2cedef46589",
    "src_px": [
@@ -10752,7 +10752,7 @@
    "id": "H4R_respawn_role_defender",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_role_defender.png",
    "src_sha": "7939657c26a614ff",
    "src_px": [
@@ -10779,7 +10779,7 @@
    "id": "H4R_respawn_role_jammer",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_role_jammer.png",
    "src_sha": "bc32b1441702339e",
    "src_px": [
@@ -10806,7 +10806,7 @@
    "id": "H4R_respawn_role_operator",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_role_operator.png",
    "src_sha": "8709330bcb954fc9",
    "src_px": [
@@ -10833,7 +10833,7 @@
    "id": "H4R_respawn_role_support",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_role_support.png",
    "src_sha": "2fdcfa2180506ea3",
    "src_px": [
@@ -10860,7 +10860,7 @@
    "id": "H4R_respawn_sub",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_sub.png",
    "src_sha": "f8be374c72c9e1ea",
    "src_px": [
@@ -10887,7 +10887,7 @@
    "id": "H4R_respawn_sub_glow",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_sub_glow.png",
    "src_sha": "0d28d58b392d7845",
    "src_px": [
@@ -10914,7 +10914,7 @@
    "id": "H4R_respawn_title",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_title.png",
    "src_sha": "139f62eade47bfe0",
    "src_px": [
@@ -10941,7 +10941,7 @@
    "id": "H4R_respawn_title_glow",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/text/XGEAR_HUD4_respawn_title_glow.png",
    "src_sha": "2b4e9268978ae78e",
    "src_px": [
@@ -10968,7 +10968,7 @@
    "id": "H4R_respawn_lines",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/frame/XGEAR_HUD4_respawn_lines.png",
    "src_sha": "63656799e66fb104",
    "src_px": [
@@ -10995,7 +10995,7 @@
    "id": "H4R_respawn_ring",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/frame/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "ee8800f4031b4ee6",
    "src_px": [
@@ -11022,7 +11022,7 @@
    "id": "H4R_respawn_ring_track",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_respawn/frame/XGEAR_HUD4_respawn_ring_track.png",
    "src_sha": "73a20d19c3f982ad",
    "src_px": [
@@ -11049,7 +11049,7 @@
    "id": "H4M_meeting_board_name",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_board_name.png",
    "src_sha": "4773ce5731e333d9",
    "src_px": [
@@ -11076,7 +11076,7 @@
    "id": "H4M_meeting_card_free",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_card_free.png",
    "src_sha": "f0a47f10284299c4",
    "src_px": [
@@ -11103,7 +11103,7 @@
    "id": "H4M_meeting_card_mine",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_card_mine.png",
    "src_sha": "37a7bee551dbd30c",
    "src_px": [
@@ -11130,7 +11130,7 @@
    "id": "H4M_meeting_head_controls",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_head_controls.png",
    "src_sha": "db20258aaec67f68",
    "src_px": [
@@ -11157,7 +11157,7 @@
    "id": "H4M_meeting_head_role",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_head_role.png",
    "src_sha": "9b9222c5dd69fa1a",
    "src_px": [
@@ -11184,7 +11184,7 @@
    "id": "H4M_meeting_head_sticker",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_head_sticker.png",
    "src_sha": "dd27461d579cfd70",
    "src_px": [
@@ -11211,7 +11211,7 @@
    "id": "H4M_meeting_head_team",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_head_team.png",
    "src_sha": "b03705af3820908b",
    "src_px": [
@@ -11238,7 +11238,7 @@
    "id": "H4M_meeting_hint_c",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_hint_c.png",
    "src_sha": "6085a50637c23aa0",
    "src_px": [
@@ -11265,7 +11265,7 @@
    "id": "H4M_meeting_hint_left_hold",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_hint_left_hold.png",
    "src_sha": "1fe911aaa260b763",
    "src_px": [
@@ -11292,7 +11292,7 @@
    "id": "H4M_meeting_hint_num",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_hint_num.png",
    "src_sha": "7f2e4c54111b1dd9",
    "src_px": [
@@ -11319,7 +11319,7 @@
    "id": "H4M_meeting_hint_right",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_hint_right.png",
    "src_sha": "e73e67a2836b0f08",
    "src_px": [
@@ -11346,7 +11346,7 @@
    "id": "H4M_meeting_hint_z",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_hint_z.png",
    "src_sha": "659c19d386500d0b",
    "src_px": [
@@ -11373,7 +11373,7 @@
    "id": "H4M_meeting_map_core",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_core.png",
    "src_sha": "c7bdbf1393b4d22e",
    "src_px": [
@@ -11400,7 +11400,7 @@
    "id": "H4M_meeting_map_east_gate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_east_gate.png",
    "src_sha": "512ed37839a2717e",
    "src_px": [
@@ -11427,7 +11427,7 @@
    "id": "H4M_meeting_map_enemy_spawn",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_enemy_spawn.png",
    "src_sha": "bcade25e1628b0c0",
    "src_px": [
@@ -11454,7 +11454,7 @@
    "id": "H4M_meeting_map_islet",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_islet.png",
    "src_sha": "594a88839c1ab1f6",
    "src_px": [
@@ -11481,7 +11481,7 @@
    "id": "H4M_meeting_map_own_spawn",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_own_spawn.png",
    "src_sha": "7d15dcb7a581c26a",
    "src_px": [
@@ -11508,7 +11508,7 @@
    "id": "H4M_meeting_map_west_gate",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_map_west_gate.png",
    "src_sha": "daf077ef4cca1dec",
    "src_px": [
@@ -11535,7 +11535,7 @@
    "id": "H4M_meeting_mapinfo",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_mapinfo.png",
    "src_sha": "949c34b61694c803",
    "src_px": [
@@ -11562,7 +11562,7 @@
    "id": "H4M_meeting_mode",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_mode.png",
    "src_sha": "505d89a1538ca9d8",
    "src_px": [
@@ -11589,7 +11589,7 @@
    "id": "H4M_meeting_ready",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_ready.png",
    "src_sha": "fe35e41dc76fe0ad",
    "src_px": [
@@ -11616,7 +11616,7 @@
    "id": "H4M_meeting_ready_note",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_ready_note.png",
    "src_sha": "537c0e361f8126b6",
    "src_px": [
@@ -11643,7 +11643,7 @@
    "id": "H4M_meeting_role_assault",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_assault.png",
    "src_sha": "b596187b866cddb7",
    "src_px": [
@@ -11670,7 +11670,7 @@
    "id": "H4M_meeting_role_assault_desc",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_assault_desc.png",
    "src_sha": "32333ada766fe268",
    "src_px": [
@@ -11697,7 +11697,7 @@
    "id": "H4M_meeting_role_defender",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_defender.png",
    "src_sha": "2c41b1e6c2bd5093",
    "src_px": [
@@ -11724,7 +11724,7 @@
    "id": "H4M_meeting_role_defender_desc",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_defender_desc.png",
    "src_sha": "cc34f82c88e3a116",
    "src_px": [
@@ -11751,7 +11751,7 @@
    "id": "H4M_meeting_role_jammer",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_jammer.png",
    "src_sha": "610ce2e8e00d1a5e",
    "src_px": [
@@ -11778,7 +11778,7 @@
    "id": "H4M_meeting_role_jammer_desc",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_jammer_desc.png",
    "src_sha": "ee0aa6339f475b57",
    "src_px": [
@@ -11805,7 +11805,7 @@
    "id": "H4M_meeting_role_operator",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_operator.png",
    "src_sha": "ce4794bc93760270",
    "src_px": [
@@ -11832,7 +11832,7 @@
    "id": "H4M_meeting_role_operator_desc",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_operator_desc.png",
    "src_sha": "4694fcea70bae2ec",
    "src_px": [
@@ -11859,7 +11859,7 @@
    "id": "H4M_meeting_role_support",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_support.png",
    "src_sha": "40a3fcf7ae999471",
    "src_px": [
@@ -11886,7 +11886,7 @@
    "id": "H4M_meeting_role_support_desc",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_role_support_desc.png",
    "src_sha": "7a545005d6c26367",
    "src_px": [
@@ -11913,7 +11913,7 @@
    "id": "H4M_meeting_status_choosing",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_status_choosing.png",
    "src_sha": "51f7c9b71474a5f2",
    "src_px": [
@@ -11940,7 +11940,7 @@
    "id": "H4M_meeting_status_planning",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_status_planning.png",
    "src_sha": "e5211051a0fc0572",
    "src_px": [
@@ -11967,7 +11967,7 @@
    "id": "H4M_meeting_status_ready",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_status_ready.png",
    "src_sha": "38e1e76c713736d2",
    "src_px": [
@@ -11994,7 +11994,7 @@
    "id": "H4M_meeting_sticker_name_ambush",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_ambush.png",
    "src_sha": "203d1d2b2be26cf8",
    "src_px": [
@@ -12021,7 +12021,7 @@
    "id": "H4M_meeting_sticker_name_attack",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_attack.png",
    "src_sha": "b6406238bba03d75",
    "src_px": [
@@ -12048,7 +12048,7 @@
    "id": "H4M_meeting_sticker_name_caution",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_caution.png",
    "src_sha": "6bb1669cef16168e",
    "src_px": [
@@ -12075,7 +12075,7 @@
    "id": "H4M_meeting_sticker_name_defend",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_defend.png",
    "src_sha": "96605fa6bdb0e5ff",
    "src_px": [
@@ -12102,7 +12102,7 @@
    "id": "H4M_meeting_sticker_name_enemy",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_enemy.png",
    "src_sha": "980e75c6c54ac87c",
    "src_px": [
@@ -12129,7 +12129,7 @@
    "id": "H4M_meeting_sticker_name_flank",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_flank.png",
    "src_sha": "fb6af2571631e308",
    "src_px": [
@@ -12156,7 +12156,7 @@
    "id": "H4M_meeting_sticker_name_rally",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_rally.png",
    "src_sha": "7b4e6edcdf42e40b",
    "src_px": [
@@ -12183,7 +12183,7 @@
    "id": "H4M_meeting_sticker_name_relic",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_sticker_name_relic.png",
    "src_sha": "989495f23ae9ad95",
    "src_px": [
@@ -12210,7 +12210,7 @@
    "id": "H4M_meeting_timer_label",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_timer_label.png",
    "src_sha": "100de788bfb9141e",
    "src_px": [
@@ -12237,7 +12237,7 @@
    "id": "H4M_meeting_timer_note",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_timer_note.png",
    "src_sha": "2a10d76a685c4564",
    "src_px": [
@@ -12264,7 +12264,7 @@
    "id": "H4M_meeting_title",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_title.png",
    "src_sha": "fd5718a0860d1612",
    "src_px": [
@@ -12291,7 +12291,7 @@
    "id": "H4M_meeting_you",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/text/XGEAR_HUD4_meeting_you.png",
    "src_sha": "f20fbb1585e23740",
    "src_px": [
@@ -12318,7 +12318,7 @@
    "id": "H4MC_arrow",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_arrow.png",
    "src_sha": "239ced08b39c8fe9",
    "src_px": [
@@ -12345,7 +12345,7 @@
    "id": "H4MC_board_halo_b",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_board_halo_b.png",
    "src_sha": "813cb84159a5a54e",
    "src_px": [
@@ -12372,7 +12372,7 @@
    "id": "H4MC_hex_fill",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_hex_fill.png",
    "src_sha": "5c5048e58b48db6c",
    "src_px": [
@@ -12399,7 +12399,7 @@
    "id": "H4MC_hex_line",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_hex_line.png",
    "src_sha": "41f8ae3b77d6cc0c",
    "src_px": [
@@ -12426,7 +12426,7 @@
    "id": "H4MC_pointer",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_pointer.png",
    "src_sha": "8c96a719a2b15d5c",
    "src_px": [
@@ -12453,7 +12453,7 @@
    "id": "H4MC_pointer_edge",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_pointer_edge.png",
    "src_sha": "23f5ed54ee018a9d",
    "src_px": [
@@ -12480,7 +12480,7 @@
    "id": "H4MC_title_glow",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting_cc/gen/XGEAR_HUD4_title_glow.png",
    "src_sha": "a95461064f627442",
    "src_px": [
@@ -12507,7 +12507,7 @@
    "id": "H4MO_danger_hex",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_danger_hex.png",
    "src_sha": "5b033220730fded9",
    "src_px": [
@@ -12534,7 +12534,7 @@
    "id": "H4MO_glint_star",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_glint_star.png",
    "src_sha": "a3e707dd34c53809",
    "src_px": [
@@ -12561,7 +12561,7 @@
    "id": "H4MO_jam_noise",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_jam_noise.png",
    "src_sha": "76a137c92f0de142",
    "src_px": [
@@ -12588,7 +12588,7 @@
    "id": "H4MO_light_band",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_light_band.png",
    "src_sha": "3317219fbdac1eba",
    "src_px": [
@@ -12615,7 +12615,7 @@
    "id": "H4MO_mark_core",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_mark_core.png",
    "src_sha": "b67091487706fdfb",
    "src_px": [
@@ -12642,7 +12642,7 @@
    "id": "H4MO_mark_fill",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_mark_fill.png",
    "src_sha": "41572bf30b47981a",
    "src_px": [
@@ -12669,7 +12669,7 @@
    "id": "H4MO_mark_glow",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_mark_glow.png",
    "src_sha": "985acb2ee65d83cb",
    "src_px": [
@@ -12696,7 +12696,7 @@
    "id": "H4MO_mark_line",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_mark_line.png",
    "src_sha": "7d9f57298ee2cbb8",
    "src_px": [
@@ -12723,7 +12723,7 @@
    "id": "H4MO_mark_white",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_motion_cc/gen/XGEAR_HUD4_mark_white.png",
    "src_sha": "5b0a7e24ccabd444",
    "src_px": [
@@ -12750,7 +12750,7 @@
    "id": "H4MP_map_halo_b",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_map_cc/gen/XGEAR_HUD4_map_halo_b.png",
    "src_sha": "d34a41ad657ad994",
    "src_px": [
@@ -12777,7 +12777,7 @@
    "id": "H4MS_attack",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_attack.png",
    "src_sha": "251ee48f7a788ba7",
    "src_px": [
@@ -12804,7 +12804,7 @@
    "id": "H4MS_defend",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_defend.png",
    "src_sha": "8089833736b7be9d",
    "src_px": [
@@ -12831,7 +12831,7 @@
    "id": "H4MS_rally",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_rally.png",
    "src_sha": "ebb730ec10732046",
    "src_px": [
@@ -12858,7 +12858,7 @@
    "id": "H4MS_caution",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_caution.png",
    "src_sha": "62da3a0b9000f5e0",
    "src_px": [
@@ -12885,7 +12885,7 @@
    "id": "H4MS_enemy",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_enemy.png",
    "src_sha": "35e8f41c5cb30f89",
    "src_px": [
@@ -12912,7 +12912,7 @@
    "id": "H4MS_ambush",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_ambush.png",
    "src_sha": "b104d00956d2e9d5",
    "src_px": [
@@ -12939,7 +12939,7 @@
    "id": "H4MS_relic",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_relic.png",
    "src_sha": "fccedd1bdc0995e6",
    "src_px": [
@@ -12966,7 +12966,7 @@
    "id": "H4MS_flank",
    "kind": "h4",
    "pot": true,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4_meeting/sticker/glyph/XGEAR_HUD4_sticker_flank.png",
    "src_sha": "43ee75acb1873528",
    "src_px": [
@@ -12993,7 +12993,7 @@
    "id": "H4_accent_segment_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_accent_segment.png",
    "src_sha": "6edc4c5e2e37b815",
    "src_px": [
@@ -13021,9 +13021,9 @@
    "id": "H4_ally_list4_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_ally_list4.png",
-   "src_sha": "6dc64ca9d2763e95",
+   "src_sha": "35f6a00643b08623",
    "src_px": [
     694,
     696
@@ -13041,8 +13041,8 @@
      "name": "T_CC_H4_ally_list4_x2",
      "w": 694,
      "h": 696,
-     "kb": 135,
-     "sha": "50e452bca60d254c"
+     "kb": 134,
+     "sha": "cfa0543ffc74bb69"
     }
    ]
   },
@@ -13050,9 +13050,9 @@
    "id": "H4_ally_row_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_ally_row.png",
-   "src_sha": "9300353b86a5251d",
+   "src_sha": "1f3c7a84a8443c91",
    "src_px": [
     812,
     200
@@ -13071,7 +13071,7 @@
      "w": 812,
      "h": 200,
      "kb": 37,
-     "sha": "f8870113c533fe81"
+     "sha": "4e118be931cc4cb8"
     }
    ]
   },
@@ -13079,7 +13079,7 @@
    "id": "H4_bar_fill_blue_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_bar_fill_blue.png",
    "src_sha": "e6c7a0f6aa66179d",
    "src_px": [
@@ -13107,7 +13107,7 @@
    "id": "H4_bar_fill_green_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_bar_fill_green.png",
    "src_sha": "92bc4c6ff427d755",
    "src_px": [
@@ -13135,7 +13135,7 @@
    "id": "H4_bar_track_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_bar_track.png",
    "src_sha": "3a853a938aa03305",
    "src_px": [
@@ -13163,9 +13163,9 @@
    "id": "H4_boost_gauge_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_boost_gauge.png",
-   "src_sha": "4df9f4e4f7372dc8",
+   "src_sha": "63b02782d566ce8b",
    "src_px": [
     1232,
     118
@@ -13183,7 +13183,7 @@
      "w": 1232,
      "h": 118,
      "kb": 19,
-     "sha": "9e9a8bf484f17a3d"
+     "sha": "09370a7bea03c129"
     }
    ]
   },
@@ -13191,9 +13191,9 @@
    "id": "H4_capture_bar_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_capture_bar.png",
-   "src_sha": "19e30b997eb2d514",
+   "src_sha": "68a1a754c904a176",
    "src_px": [
     1546,
     130
@@ -13210,8 +13210,8 @@
      "name": "T_CC_H4_capture_bar_x2",
      "w": 1546,
      "h": 130,
-     "kb": 20,
-     "sha": "48ce7575afc11f7d"
+     "kb": 21,
+     "sha": "6481ce1581be9c15"
     }
    ]
   },
@@ -13219,7 +13219,7 @@
    "id": "H4_coremark_blue_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_coremark_blue.png",
    "src_sha": "28ba4637c4ac82c1",
    "src_px": [
@@ -13247,7 +13247,7 @@
    "id": "H4_coremark_neutral_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_coremark_neutral.png",
    "src_sha": "f95c11fe313a9428",
    "src_px": [
@@ -13275,7 +13275,7 @@
    "id": "H4_coremark_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_coremark_red.png",
    "src_sha": "fc4d5fb1753a37f0",
    "src_px": [
@@ -13303,7 +13303,7 @@
    "id": "H4_corner_bl_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_corner_bl.png",
    "src_sha": "d34eab6af59c7597",
    "src_px": [
@@ -13331,7 +13331,7 @@
    "id": "H4_corner_br_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_corner_br.png",
    "src_sha": "8a82472b3ddcdc18",
    "src_px": [
@@ -13359,7 +13359,7 @@
    "id": "H4_corner_tl_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_corner_tl.png",
    "src_sha": "479c69a0c89c6b3d",
    "src_px": [
@@ -13387,7 +13387,7 @@
    "id": "H4_corner_tr_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_corner_tr.png",
    "src_sha": "10305c24351df391",
    "src_px": [
@@ -13415,9 +13415,9 @@
    "id": "H4_currency_plate_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_currency_plate.png",
-   "src_sha": "67519d43fdc94bd0",
+   "src_sha": "cb352102970df4f4",
    "src_px": [
     744,
     180
@@ -13435,7 +13435,7 @@
      "w": 744,
      "h": 180,
      "kb": 31,
-     "sha": "cc5d18ea329e676d"
+     "sha": "ce1fccf037f2b98f"
     }
    ]
   },
@@ -13443,7 +13443,7 @@
    "id": "H4_gather_segment_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_gather_segment.png",
    "src_sha": "819b609050358bf8",
    "src_px": [
@@ -13471,9 +13471,9 @@
    "id": "H4_gather_strip_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_gather_strip.png",
-   "src_sha": "17f34c4c8e7d78a6",
+   "src_sha": "b80749040edb232d",
    "src_px": [
     1166,
     148
@@ -13491,7 +13491,7 @@
      "w": 1166,
      "h": 148,
      "kb": 35,
-     "sha": "918d146928e4bce8"
+     "sha": "8a92848cc81bae65"
     }
    ]
   },
@@ -13499,9 +13499,9 @@
    "id": "H4_item_slot_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_item_slot.png",
-   "src_sha": "d97f027a63df2b6f",
+   "src_sha": "d69d583be88b26bc",
    "src_px": [
     284,
     298
@@ -13519,7 +13519,7 @@
      "w": 284,
      "h": 298,
      "kb": 19,
-     "sha": "e6230df730d6a732"
+     "sha": "4de53eaa8387df65"
     }
    ]
   },
@@ -13527,9 +13527,9 @@
    "id": "H4_item_slot_bought_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_item_slot_bought.png",
-   "src_sha": "a0ef6b34a592bc7b",
+   "src_sha": "60a8f2a7a2bbd068",
    "src_px": [
     284,
     298
@@ -13547,7 +13547,7 @@
      "w": 284,
      "h": 298,
      "kb": 25,
-     "sha": "36f4786caf97a9b4"
+     "sha": "39e675a6662d550d"
     }
    ]
   },
@@ -13555,9 +13555,9 @@
    "id": "H4_item_slot_selected_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_item_slot_selected.png",
-   "src_sha": "32dea75286485a59",
+   "src_sha": "8cbde61b86ecc7e4",
    "src_px": [
     284,
     298
@@ -13575,7 +13575,7 @@
      "w": 284,
      "h": 298,
      "kb": 31,
-     "sha": "ec0d555db52d2258"
+     "sha": "b96f096af6258798"
     }
    ]
   },
@@ -13583,7 +13583,7 @@
    "id": "H4_keycap_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_keycap.png",
    "src_sha": "cb1354aff3ad1df1",
    "src_px": [
@@ -13611,7 +13611,7 @@
    "id": "H4_keycap_selected_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_keycap_selected.png",
    "src_sha": "c60054b2608c7231",
    "src_px": [
@@ -13639,7 +13639,7 @@
    "id": "H4_kill_notice_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_kill_notice.png",
    "src_sha": "55f6fd8cb462675d",
    "src_px": [
@@ -13667,9 +13667,9 @@
    "id": "H4_minimap_frame_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_minimap_frame.png",
-   "src_sha": "0c2334b857838152",
+   "src_sha": "8ec22ec59c0f5b60",
    "src_px": [
     872,
     860
@@ -13687,7 +13687,7 @@
      "w": 872,
      "h": 860,
      "kb": 69,
-     "sha": "7efcd9cf49595a04"
+     "sha": "301f4b1aad3f92ed"
     }
    ]
   },
@@ -13695,9 +13695,9 @@
    "id": "H4_node_line_long_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_node_line_long.png",
-   "src_sha": "e970c22f1b3aa4f6",
+   "src_sha": "fd47df764ad2a5db",
    "src_px": [
     418,
     74
@@ -13715,7 +13715,7 @@
      "w": 418,
      "h": 74,
      "kb": 7,
-     "sha": "491adce560befeaa"
+     "sha": "f13e6159df88265e"
     }
    ]
   },
@@ -13723,9 +13723,9 @@
    "id": "H4_node_line_short_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_node_line_short.png",
-   "src_sha": "acc18950fdc587f0",
+   "src_sha": "adda56bdbe56b6cc",
    "src_px": [
     326,
     72
@@ -13743,7 +13743,7 @@
      "w": 326,
      "h": 72,
      "kb": 5,
-     "sha": "a66bc90a86ae8093"
+     "sha": "62fa8ba2346c13e7"
     }
    ]
   },
@@ -13751,9 +13751,9 @@
    "id": "H4_player_panel_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_player_panel.png",
-   "src_sha": "30146ba018dcb3af",
+   "src_sha": "e50f4af6671a8e53",
    "src_px": [
     928,
     360
@@ -13772,7 +13772,7 @@
      "w": 928,
      "h": 360,
      "kb": 66,
-     "sha": "5a6840b4a269a7f7"
+     "sha": "2d5f0f623e3d6792"
     }
    ]
   },
@@ -13780,9 +13780,9 @@
    "id": "H4_purchase_strip_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_purchase_strip.png",
-   "src_sha": "4efc70d933e6c0e3",
+   "src_sha": "ced790f8a7f458ba",
    "src_px": [
     1296,
     246
@@ -13800,7 +13800,7 @@
      "w": 1296,
      "h": 246,
      "kb": 88,
-     "sha": "b56c4befd3013362"
+     "sha": "175964d9d65b5892"
     }
    ]
   },
@@ -13808,7 +13808,7 @@
    "id": "H4_relic_tag_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_relic_tag.png",
    "src_sha": "243326a422fc25de",
    "src_px": [
@@ -13836,7 +13836,7 @@
    "id": "H4_respawn_ring_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "a5563ba21cce3cb4",
    "src_px": [
@@ -13864,7 +13864,7 @@
    "id": "H4_respawn_ring_fill_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_respawn_ring_fill.png",
    "src_sha": "9a40920a2f12ea29",
    "src_px": [
@@ -13892,9 +13892,9 @@
    "id": "H4_score_emblem_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "3b1fa29f3e6adb21",
+   "src_sha": "47b1810bf2cfc892",
    "src_px": [
     1728,
     334
@@ -13911,8 +13911,8 @@
      "name": "T_CC_H4_score_emblem_x2",
      "w": 1728,
      "h": 334,
-     "kb": 150,
-     "sha": "7d428f50148a7f0e"
+     "kb": 151,
+     "sha": "3786d0ec3ce6e8cd"
     }
    ]
   },
@@ -13920,7 +13920,7 @@
    "id": "H4_skill_slot_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_skill_slot.png",
    "src_sha": "ae0c00a29ddb8589",
    "src_px": [
@@ -13948,7 +13948,7 @@
    "id": "H4_skill_slot_selected_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_skill_slot_selected.png",
    "src_sha": "a6b557393fd49247",
    "src_px": [
@@ -13976,7 +13976,7 @@
    "id": "H4_ult_ring_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_ult_ring.png",
    "src_sha": "2ff18d03a07dec6c",
    "src_px": [
@@ -14004,9 +14004,9 @@
    "id": "H4_ally_list4_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_ally_list4_red.png",
-   "src_sha": "8ee45604c0057e2c",
+   "src_sha": "40900e7aed53791c",
    "src_px": [
     694,
     696
@@ -14025,7 +14025,7 @@
      "w": 694,
      "h": 696,
      "kb": 125,
-     "sha": "674019bafa2a3bac"
+     "sha": "31736c40dd12bb81"
     }
    ]
   },
@@ -14033,9 +14033,9 @@
    "id": "H4_ally_row_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_ally_row_red.png",
-   "src_sha": "97f70bbb277f4677",
+   "src_sha": "707d242d931aa60c",
    "src_px": [
     812,
     200
@@ -14054,7 +14054,7 @@
      "w": 812,
      "h": 200,
      "kb": 36,
-     "sha": "cdadab0a56e0de7f"
+     "sha": "4b983bb18af80565"
     }
    ]
   },
@@ -14062,7 +14062,7 @@
    "id": "H4_bar_fill_blue_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_bar_fill_blue_red.png",
    "src_sha": "e614b295c87e5d80",
    "src_px": [
@@ -14090,9 +14090,9 @@
    "id": "H4_item_slot_selected_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_item_slot_selected_red.png",
-   "src_sha": "03d3230d20880594",
+   "src_sha": "c380ca30a322b6ba",
    "src_px": [
     284,
     298
@@ -14110,7 +14110,7 @@
      "w": 284,
      "h": 298,
      "kb": 30,
-     "sha": "3248e30538fb9d3b"
+     "sha": "8ae9cc97d8247bf8"
     }
    ]
   },
@@ -14118,7 +14118,7 @@
    "id": "H4_keycap_selected_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_keycap_selected_red.png",
    "src_sha": "a45b8c66e630cb6e",
    "src_px": [
@@ -14146,9 +14146,9 @@
    "id": "H4_player_panel_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_player_panel_red.png",
-   "src_sha": "8b0a4f3518dcb3af",
+   "src_sha": "babedc30671a8e53",
    "src_px": [
     928,
     360
@@ -14167,7 +14167,7 @@
      "w": 928,
      "h": 360,
      "kb": 66,
-     "sha": "5a6840b4a269a7f7"
+     "sha": "2d5f0f623e3d6792"
     }
    ]
   },
@@ -14175,7 +14175,7 @@
    "id": "H4_respawn_ring_fill_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_respawn_ring_fill_red.png",
    "src_sha": "efba50120b0e6b02",
    "src_px": [
@@ -14203,7 +14203,7 @@
    "id": "H4_skill_slot_selected_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_skill_slot_selected_red.png",
    "src_sha": "5d7800bef875cf0d",
    "src_px": [
@@ -14231,7 +14231,7 @@
    "id": "H4_ally_list4_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_ally_list4_mask.png",
    "src_sha": "950381e8fffe9467",
    "src_px": [
@@ -14259,7 +14259,7 @@
    "id": "H4_ally_row_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_ally_row_mask.png",
    "src_sha": "246a9e8f00289974",
    "src_px": [
@@ -14287,7 +14287,7 @@
    "id": "H4_bar_track_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_bar_track_mask.png",
    "src_sha": "1616f776458a3d65",
    "src_px": [
@@ -14315,7 +14315,7 @@
    "id": "H4_boost_gauge_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_boost_gauge_mask.png",
    "src_sha": "390db317463f5d86",
    "src_px": [
@@ -14343,7 +14343,7 @@
    "id": "H4_capture_bar_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_capture_bar_mask.png",
    "src_sha": "b7408d20fdfa9b8b",
    "src_px": [
@@ -14371,7 +14371,7 @@
    "id": "H4_currency_plate_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_currency_plate_mask.png",
    "src_sha": "9614af90f30edb72",
    "src_px": [
@@ -14399,7 +14399,7 @@
    "id": "H4_gather_strip_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_gather_strip_mask.png",
    "src_sha": "30d9b9d61f9c3773",
    "src_px": [
@@ -14427,7 +14427,7 @@
    "id": "H4_item_slot_bought_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_item_slot_bought_mask.png",
    "src_sha": "d3d16597466eed40",
    "src_px": [
@@ -14455,7 +14455,7 @@
    "id": "H4_item_slot_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_item_slot_mask.png",
    "src_sha": "d3d16597466eed40",
    "src_px": [
@@ -14483,7 +14483,7 @@
    "id": "H4_item_slot_selected_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_item_slot_selected_mask.png",
    "src_sha": "d3d16597466eed40",
    "src_px": [
@@ -14511,7 +14511,7 @@
    "id": "H4_keycap_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_keycap_mask.png",
    "src_sha": "df4cce5353053e69",
    "src_px": [
@@ -14539,7 +14539,7 @@
    "id": "H4_keycap_selected_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_keycap_selected_mask.png",
    "src_sha": "df4cce5353053e69",
    "src_px": [
@@ -14567,7 +14567,7 @@
    "id": "H4_kill_notice_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_kill_notice_mask.png",
    "src_sha": "ee0ff2aff5c06699",
    "src_px": [
@@ -14595,7 +14595,7 @@
    "id": "H4_minimap_frame_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_minimap_frame_mask.png",
    "src_sha": "71d69d2a0b50db06",
    "src_px": [
@@ -14623,7 +14623,7 @@
    "id": "H4_player_panel_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_player_panel_mask.png",
    "src_sha": "53673a8f6360829b",
    "src_px": [
@@ -14651,7 +14651,7 @@
    "id": "H4_purchase_strip_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_purchase_strip_mask.png",
    "src_sha": "b95ca9f7ff175f9c",
    "src_px": [
@@ -14679,7 +14679,7 @@
    "id": "H4_relic_tag_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_relic_tag_mask.png",
    "src_sha": "eafb4d4bb2322295",
    "src_px": [
@@ -14707,7 +14707,7 @@
    "id": "H4_respawn_ring_fill_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_respawn_ring_fill_mask.png",
    "src_sha": "5e6b5a6c26233493",
    "src_px": [
@@ -14735,7 +14735,7 @@
    "id": "H4_respawn_ring_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_respawn_ring_mask.png",
    "src_sha": "7a83f9535b18c170",
    "src_px": [
@@ -14763,7 +14763,7 @@
    "id": "H4_score_emblem_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "2a325859a9c4b488",
    "src_px": [
@@ -14791,7 +14791,7 @@
    "id": "H4_skill_slot_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_skill_slot_mask.png",
    "src_sha": "896b2e1bc52cb7df",
    "src_px": [
@@ -14819,7 +14819,7 @@
    "id": "H4_skill_slot_selected_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_skill_slot_selected_mask.png",
    "src_sha": "896b2e1bc52cb7df",
    "src_px": [
@@ -14847,7 +14847,7 @@
    "id": "H4_ult_ring_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_ult_ring_mask.png",
    "src_sha": "22af48e81eb5ec05",
    "src_px": [
@@ -14875,7 +14875,7 @@
    "id": "H4_ally_list4_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_ally_list4_glint.png",
    "src_sha": "e2de64e8138a2f05",
    "src_px": [
@@ -14903,7 +14903,7 @@
    "id": "H4_ally_row_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_ally_row_glint.png",
    "src_sha": "58289c826939946f",
    "src_px": [
@@ -14931,7 +14931,7 @@
    "id": "H4_bar_track_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_bar_track_glint.png",
    "src_sha": "d9699fbb72c32e8f",
    "src_px": [
@@ -14959,7 +14959,7 @@
    "id": "H4_boost_gauge_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_boost_gauge_glint.png",
    "src_sha": "a20e50e2dbcf51b6",
    "src_px": [
@@ -14987,7 +14987,7 @@
    "id": "H4_capture_bar_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_capture_bar_glint.png",
    "src_sha": "0e9c2219571454f5",
    "src_px": [
@@ -15015,7 +15015,7 @@
    "id": "H4_currency_plate_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_currency_plate_glint.png",
    "src_sha": "a07cc8406360974e",
    "src_px": [
@@ -15043,7 +15043,7 @@
    "id": "H4_gather_strip_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_gather_strip_glint.png",
    "src_sha": "185dcfe18dc0a6f0",
    "src_px": [
@@ -15071,7 +15071,7 @@
    "id": "H4_item_slot_bought_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_item_slot_bought_glint.png",
    "src_sha": "bc7f1b1cefc8ac94",
    "src_px": [
@@ -15099,7 +15099,7 @@
    "id": "H4_item_slot_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_item_slot_glint.png",
    "src_sha": "bc7f1b1cefc8ac94",
    "src_px": [
@@ -15127,7 +15127,7 @@
    "id": "H4_item_slot_selected_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_item_slot_selected_glint.png",
    "src_sha": "bc7f1b1cefc8ac94",
    "src_px": [
@@ -15155,7 +15155,7 @@
    "id": "H4_keycap_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_keycap_glint.png",
    "src_sha": "81780c1d295acd9c",
    "src_px": [
@@ -15183,7 +15183,7 @@
    "id": "H4_keycap_selected_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_keycap_selected_glint.png",
    "src_sha": "81780c1d295acd9c",
    "src_px": [
@@ -15211,7 +15211,7 @@
    "id": "H4_kill_notice_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_kill_notice_glint.png",
    "src_sha": "b8a63b07f44f0417",
    "src_px": [
@@ -15239,7 +15239,7 @@
    "id": "H4_minimap_frame_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_minimap_frame_glint.png",
    "src_sha": "7fe9f4beae1b4c24",
    "src_px": [
@@ -15267,7 +15267,7 @@
    "id": "H4_player_panel_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_player_panel_glint.png",
    "src_sha": "315abeb7c9485464",
    "src_px": [
@@ -15295,7 +15295,7 @@
    "id": "H4_purchase_strip_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_purchase_strip_glint.png",
    "src_sha": "8bc1a7929ad290f8",
    "src_px": [
@@ -15323,7 +15323,7 @@
    "id": "H4_relic_tag_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_relic_tag_glint.png",
    "src_sha": "1fec2e54783b220e",
    "src_px": [
@@ -15351,7 +15351,7 @@
    "id": "H4_respawn_ring_fill_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_respawn_ring_fill_glint.png",
    "src_sha": "030b5a00788f6720",
    "src_px": [
@@ -15379,7 +15379,7 @@
    "id": "H4_respawn_ring_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_respawn_ring_glint.png",
    "src_sha": "63a3d502943d1caa",
    "src_px": [
@@ -15407,7 +15407,7 @@
    "id": "H4_score_emblem_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "1d28719ead386efd",
    "src_px": [
@@ -15435,7 +15435,7 @@
    "id": "H4_skill_slot_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_skill_slot_glint.png",
    "src_sha": "aa2a878e2d514f13",
    "src_px": [
@@ -15463,7 +15463,7 @@
    "id": "H4_skill_slot_selected_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_skill_slot_selected_glint.png",
    "src_sha": "aa2a878e2d514f13",
    "src_px": [
@@ -15491,7 +15491,7 @@
    "id": "H4_ult_ring_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_ult_ring_glint.png",
    "src_sha": "41b4d06edf5d3cb6",
    "src_px": [
@@ -15519,9 +15519,9 @@
    "id": "H4_feed_row_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_ally_row.png",
-   "src_sha": "9300353b86a5251d",
+   "src_sha": "1f3c7a84a8443c91",
    "src_px": [
     812,
     200
@@ -15539,8 +15539,8 @@
      "name": "T_CC_H4_feed_row_x2",
      "w": 812,
      "h": 200,
-     "kb": 26,
-     "sha": "4893d859a0ca4bc7"
+     "kb": 25,
+     "sha": "3f69fec00df7a96f"
     }
    ]
   },
@@ -15548,9 +15548,9 @@
    "id": "H4_feed_row_red_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts_red/XGEAR_HUD4_ally_row_red.png",
-   "src_sha": "97f70bbb277f4677",
+   "src_sha": "707d242d931aa60c",
    "src_px": [
     812,
     200
@@ -15568,8 +15568,8 @@
      "name": "T_CC_H4_feed_row_red_x2",
      "w": 812,
      "h": 200,
-     "kb": 26,
-     "sha": "4893d859a0ca4bc7"
+     "kb": 25,
+     "sha": "3f69fec00df7a96f"
     }
    ]
   },
@@ -15577,7 +15577,7 @@
    "id": "H4_feed_row_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_ally_row_mask.png",
    "src_sha": "246a9e8f00289974",
    "src_px": [
@@ -15605,7 +15605,7 @@
    "id": "H4_feed_row_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_ally_row_glint.png",
    "src_sha": "58289c826939946f",
    "src_px": [
@@ -15633,9 +15633,9 @@
    "id": "H4_score_emblem_L_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "3b1fa29f3e6adb21",
+   "src_sha": "47b1810bf2cfc892",
    "src_px": [
     1728,
     334
@@ -15653,7 +15653,7 @@
      "w": 864,
      "h": 334,
      "kb": 76,
-     "sha": "5a15cd2326dccae4"
+     "sha": "6562faafaf54d609"
     }
    ]
   },
@@ -15661,7 +15661,7 @@
    "id": "H4_score_emblem_L_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "2a325859a9c4b488",
    "src_px": [
@@ -15689,7 +15689,7 @@
    "id": "H4_score_emblem_L_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "1d28719ead386efd",
    "src_px": [
@@ -15717,9 +15717,9 @@
    "id": "H4_score_emblem_R_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "3b1fa29f3e6adb21",
+   "src_sha": "47b1810bf2cfc892",
    "src_px": [
     1728,
     334
@@ -15737,7 +15737,7 @@
      "w": 864,
      "h": 334,
      "kb": 76,
-     "sha": "7ed54ed4cf0c597c"
+     "sha": "39f66333578706ca"
     }
    ]
   },
@@ -15745,7 +15745,7 @@
    "id": "H4_score_emblem_R_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "2a325859a9c4b488",
    "src_px": [
@@ -15773,7 +15773,7 @@
    "id": "H4_score_emblem_R_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "1d28719ead386efd",
    "src_px": [
@@ -15801,9 +15801,9 @@
    "id": "H4_score_emblem_ML_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "3b1fa29f3e6adb21",
+   "src_sha": "47b1810bf2cfc892",
    "src_px": [
     1728,
     334
@@ -15821,7 +15821,7 @@
      "w": 864,
      "h": 334,
      "kb": 76,
-     "sha": "14c368a279a22b32"
+     "sha": "9823193105acfc1f"
     }
    ]
   },
@@ -15829,7 +15829,7 @@
    "id": "H4_score_emblem_ML_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "2a325859a9c4b488",
    "src_px": [
@@ -15857,7 +15857,7 @@
    "id": "H4_score_emblem_ML_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "1d28719ead386efd",
    "src_px": [
@@ -15885,9 +15885,9 @@
    "id": "H4_score_emblem_MR_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_score_emblem.png",
-   "src_sha": "3b1fa29f3e6adb21",
+   "src_sha": "47b1810bf2cfc892",
    "src_px": [
     1728,
     334
@@ -15905,7 +15905,7 @@
      "w": 864,
      "h": 334,
      "kb": 76,
-     "sha": "96f2346a707c9cb8"
+     "sha": "5e83af78482fc54a"
     }
    ]
   },
@@ -15913,7 +15913,7 @@
    "id": "H4_score_emblem_MR_mask_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/masks/XGEAR_HUD4_score_emblem_mask.png",
    "src_sha": "2a325859a9c4b488",
    "src_px": [
@@ -15941,7 +15941,7 @@
    "id": "H4_score_emblem_MR_glint_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/glints/XGEAR_HUD4_score_emblem_glint.png",
    "src_sha": "1d28719ead386efd",
    "src_px": [
@@ -15969,7 +15969,7 @@
    "id": "H4_respawn_ring_ring_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "a5563ba21cce3cb4",
    "src_px": [
@@ -15997,7 +15997,7 @@
    "id": "H4_respawn_ring_sock_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/parts/XGEAR_HUD4_respawn_ring.png",
    "src_sha": "a5563ba21cce3cb4",
    "src_px": [
@@ -16025,7 +16025,7 @@
    "id": "H4S_item_slot_reserved_glass_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/store/XGEAR_HUD4_item_slot_reserved_glass.png",
    "src_sha": "de02a3ca4be74d4a",
    "src_px": [
@@ -16053,9 +16053,9 @@
    "id": "H4S_item_slot_select_white_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/store/XGEAR_HUD4_item_slot_select_white.png",
-   "src_sha": "c434e9d469a80dec",
+   "src_sha": "ed957268d3be30c3",
    "src_px": [
     284,
     298
@@ -16072,8 +16072,8 @@
      "name": "T_CC_H4S_item_slot_select_white_x2",
      "w": 284,
      "h": 298,
-     "kb": 32,
-     "sha": "2509912a7ec6fb6a"
+     "kb": 33,
+     "sha": "1bf35677e2a75765"
     }
    ]
   },
@@ -16081,9 +16081,9 @@
    "id": "H4S_store_reserve_slot_x2",
    "kind": "h4",
    "pot": false,
-   "hver": "h4l",
+   "hver": "h4m",
    "src": "assets/ui/core_conquest/hud4/x2/store/XGEAR_HUD4_store_reserve_slot.png",
-   "src_sha": "38d418d2adc60ffc",
+   "src_sha": "16f03bba8079959f",
    "src_px": [
     176,
     185
@@ -16101,7 +16101,7 @@
      "w": 176,
      "h": 185,
      "kb": 12,
-     "sha": "4e8fc5ab79917149"
+     "sha": "3635ea9cc995e4d4"
     }
    ]
   }

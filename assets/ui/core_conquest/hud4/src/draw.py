@@ -145,6 +145,7 @@ class Part:
             self._path_shape(c, shp)
             c.set_source_rgba(1, 1, 1, 0.45); c.stroke()
             c.set_operator(cairo.OPERATOR_DEST_OUT)
+            c.set_source_rgba(0, 0, 0, 1)   # v3.3.1: 消す塗りは 100 %(前は 45 % のまま = 節の中に線が残った)
             for k, d in self.items:
                 if k == 'N':
                     x, y = (csnap(d['x'], 1), csnap(d['y'], 1)) if SNAP else (d['x'], d['y'])
@@ -348,3 +349,19 @@ def add_glow(img, radius=3.0, alpha=0.55, only_color=True):
     out = Image.fromarray(ga.clip(0, 255).astype(np.uint8), 'RGBA')
     out.alpha_composite(img)
     return out
+
+
+def clear_nodes(part, img, S=1):
+    """v3.3.1: 光のにじみも含めて、節の丸の中を全部透明にする(最後に掛ける)"""
+    nodes = [d for k, d in part.items if k == 'N']
+    if not nodes: return img
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, img.width, img.height)
+    c = cairo.Context(surf); c.scale(S, S); c.set_antialias(cairo.ANTIALIAS_BEST)
+    for d in nodes:
+        x, y = (csnap(d['x'], 1), csnap(d['y'], 1)) if SNAP else (d['x'], d['y'])
+        c.new_sub_path(); c.arc(x, y, max(d['r'] - wsnap(d['w']) / 2 - 0.3, 0.5), 0, 2 * math.pi)
+    c.set_source_rgba(1, 1, 1, 1); c.fill()
+    w, h = img.size
+    m = np.frombuffer(surf.get_data(), np.uint8).reshape(h, w, 4)[..., 3].astype(np.float32) / 255
+    a = np.asarray(img).copy(); a[..., 3] = (a[..., 3] * (1 - m)).astype(np.uint8)
+    return Image.fromarray(a, 'RGBA')

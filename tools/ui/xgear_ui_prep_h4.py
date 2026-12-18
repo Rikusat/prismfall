@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-HUD4_VER = "h4l"   # 🔴 HUD4i 直し ②: 節の丸の中に残る細い線を消す（clean_nodes）。前 = h4k   # 🔴 HUD4e: 部品 v3.3（味方の行の棒 2 本・尖った端の枠の内の縁）。前 = h4j   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
+HUD4_VER = "h4m"   # 🔴 HUD4j: 部品 v3.3.1（原本の側で節の丸の中を消した版）= 道具の消す処理を外して検査に替えた。前 = h4l   # 🔴 HUD4i 直し ②: 節の丸の中に残る細い線を消す（clean_nodes）。前 = h4k   # 🔴 HUD4e: 部品 v3.3（味方の行の棒 2 本・尖った端の枠の内の縁）。前 = h4j   # 🔴 HUD4d: 部品 v3（棒なしの版・2 倍の版・復帰の輪の台の分け方 = v3 のひし形だけ）
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
@@ -27,6 +27,7 @@ BAR_PARTS = ("ally_list4", "ally_row", "player_panel")
 
 # 🔴 HUD4i 直し ②（Ric 2026-12-17「節の丸の中は、すりガラスも線も無い」・HG_parts_audit.md #14）
 #    部品 v3.3 の絵は、板の縁の 1 px の細い線（白 45 %）が節の丸の中に 24.75 %（α 63）で残っている（描く台本の消す塗りが 45 % の色のまま）。
+#    🔴 HUD4j: 部品 v3.3.1 で原本が直った = 下の clean_nodes は消さずに検査だけ（この説明の「ここで消す」以下は HUD4i の時の作り）。
 #    ここで消す: 節の位置と大きさ = hud4/vertices の JSON（1 倍の座標）を、描く台本と同じ決まりで画素にそろえた値。
 #      丸の線の内の縁より完全に内の画素 = α 0 / 内の縁にまたがる画素 = α を「丸の線だけの被り」まで下げる（丸の線そのものは触らない）。
 #    丸の中に細い線の残りより濃い物（α > 0.27）が在れば止める（細い線でない物を消さない）。
@@ -58,46 +59,26 @@ def _core_of(src):
 
 
 def clean_nodes(a, base, src, kx, uid):
-    """節の丸の中の細い線の残りを消した絵を返す。a = (H, W, 4) 0〜1。板の形・照りには呼ばない"""
+    """🔴 HUD4j: 消さない（部品 v3.3.1 = 原本の側で節の丸の中を消してある）。絵はそのまま返す。
+    検査だけ: 節の丸の線の内の縁より 1.5 px 以上 内に、不透明度 12 / 255 を越える画素が在れば止まる
+    （v3.3 の細い線の残り 63・選ばれた枠の光 103 は止まる。v3.3.1 の内の縁に接するぼかしは 10 以下）。名前は呼ぶ側のまま"""
     nodes = _nodes(base, _core_of(src))
     if not nodes:
         return a
-    a0 = a
-    a = a.copy()
     H, W = a.shape[:2]
-    n_px, a_max, SS = 0, 0.0, 8
+    n_bad, a_max = 0, 0.0
     for (x, y, r, w) in nodes:
         cx, cy, ro, wi = x * kx, y * kx, r * kx, w * kx
-        rin = ro - wi * 0.5
         x0, x1, y0, y1 = max(0, int(cx - ro - 2)), min(W, int(cx + ro + 3)), max(0, int(cy - ro - 2)), min(H, int(cy + ro + 3))
         yy, xx = np.mgrid[y0:y1, x0:x1]
-        dc = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy)
-        # 丸の線の被り（8 × 8 の小さな点で数える）
-        off = (np.arange(SS) + 0.5) / SS
-        cov = np.zeros(dc.shape)
-        for oy in off:
-            for ox in off:
-                d = np.hypot(xx + ox - cx, yy + oy - cy)
-                cov += (np.abs(d - ro) <= wi * 0.5)
-        cov /= float(SS * SS)
+        deep = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy) <= (ro - wi * 0.5 - 1.5)
         al = a[y0:y1, x0:x1, 3]
-        inside = (dc + 0.7072 <= rin)
-        if inside.any() and float(al[inside].max()) > 0.27:
-            # 丸の中に細い線の残り（24.75 %）より濃い物 = 選ばれた枠の光（描く台本が後から足すにじみ）。光は丸の中にも正しく入る = この部品は触らない
-            NODE_STAT[uid] = (len(nodes), -1, int(round(float(al[inside].max()) * 255.0)))
-            return a0
-        edge = (cov > 0.0) & (cov < 1.0) & (dc < ro) & ~inside
-        new = al.copy()
-        new[inside] = 0.0
-        # 内の縁にまたがる画素: 細い線の残りが乗っている所だけ下げる（残りの無い節で測った、台本の絵と被りの見積もりのずれ = −0.08〜+0.05 → +0.06 を越えた所だけ・+0.05 まで）
-        edge &= (al - cov) > 0.06
-        new[edge] = cov[edge] + 0.05
-        ch = (al - new) > (0.5 / 255.0)
-        n_px += int(ch.sum())
-        if ch.any():
-            a_max = max(a_max, float((al - new)[ch].max()))
-        a[y0:y1, x0:x1, 3] = new
-    NODE_STAT[uid] = (len(nodes), n_px, int(round(a_max * 255.0)))
+        if deep.any():
+            a_max = max(a_max, float(al[deep].max()))
+            n_bad += int((al[deep] > 12.0 / 255.0).sum())
+    NODE_STAT[uid] = (len(nodes), n_bad, int(round(a_max * 255.0)))
+    if n_bad:
+        raise ValueError("🔴 %s: 節の丸の中に不透明度が残っている（%d 画素・最大 %d / 255）= 部品 v3.3.1 より前の絵。原本を確かめる（道具は消さない）" % (uid, n_bad, int(round(a_max * 255.0))))
     return a
 
 
@@ -536,15 +517,9 @@ def hud4(olds, force, M):
     for r in rows:
         k = r["id"].split("_")[0]
         kinds[k] = kinds.get(k, 0) + 1
-    # 🔴 HUD4i 直し ②: 節の丸の中の細い線を消した数（作った部品だけ）
+    # 🔴 HUD4j: 節の丸の中の検査（作った部品だけ・消さない）
     if NODE_STAT:
-        done = {k: v for k, v in NODE_STAT.items() if v[1] > 0}
-        zero = [k for k, v in NODE_STAT.items() if v[1] == 0]
-        skip = {k: v for k, v in NODE_STAT.items() if v[1] < 0}
-        notes.append("節の丸の中の細い線を消した: 部品 %d 個・節 %d 個・画素 %d 個（消した α の最大 %d / 255）= %s" % (len(done), sum(v[0] for v in done.values()), sum(v[1] for v in done.values()), max([v[2] for v in done.values()] or [0]),
-                     " ".join("%s:%d" % (k[3:], v[1]) for k, v in sorted(done.items()))))
-        notes.append("節の丸の中に何も残っていなかった部品 %d 個: %s" % (len(zero), " ".join(k[3:] for k in sorted(zero))))
-        notes.append("触らなかった部品（丸の中に光が入る = 選ばれた枠・α の最大）%d 個: %s" % (len(skip), " ".join("%s:%d" % (k[3:], v[2]) for k, v in sorted(skip.items()))))
+        notes.append("節の丸の中の検査（消さない・内の縁より 1.5 px 内）: 部品 %d 個・節 %d 個・不透明度 12 / 255 を越える画素 %d 個・最大 %d / 255" % (len(NODE_STAT), sum(v[0] for v in NODE_STAT.values()), sum(v[1] for v in NODE_STAT.values()), max(v[2] for v in NODE_STAT.values())))
     lines = ["%s 部品 %d（作った %d・前と同じで書かなかった %d）= %s" % (HUD4_VER, len(rows), n_new, n_keep, "・".join("%s %d" % kv for kv in sorted(kinds.items())))] + notes
     return rows, lines
 
