@@ -107,6 +107,13 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	}
 }
 
+// 🔴 PKG1（網の監査 pkg1b 破 A-1・N-10 の目）: 前の VFX の道（xgear.CCFxSet 0）の、見せ弾が機体に当たった所の効果にも、新しい道（下の bShow）と同じ門を掛ける。
+//    前 = 門なし = 見通しの無い敵・透明の敵に味方の弾が当たった所に効果が出た（位置を光で教える）。xgear.CCFxSet は Cheat の印の無い口 = 配る版でも ini で届く道だった。
+//    計器 [CC-VFX-OLDHIT] = 前の道で機体に当たった数・門の外の数・出した数・止めた数。0 = 前の作り（門なし = 再現用・Cheat の印 = 配る版では置けない）
+static int32 GXGearCCVfxOldHitGate = 1;
+static FAutoConsoleVariableRef CVarXGearCCVfxOldHitGate(TEXT("xgear.CCVfxOldHitGate"), GXGearCCVfxOldHitGate, TEXT("CC PKG1（監査 pkg1b 破 A-1）: 前の VFX の道（xgear.CCFxSet 0）の機体への当たりの効果に、透明の門と見通しの門を掛ける。1 = 既定 / 0 = 前の作り（門なし = 再現用）"), ECVF_Cheat);
+static int32 GCCOldHitPawn = 0, GCCOldHitOut = 0, GCCOldHitShownOut = 0, GCCOldHitHeld = 0;
+static float GCCOldHitLogT = -99.f;
 static int32 GXGearCCVfxFoeLos = 1;
 static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), GXGearCCVfxFoeLos,
 	TEXT("CC: 敵の機体の上の状態の効果に、頭上の印と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 / 0 = 前の作り = 条件なし = 監査 段 6 c B-1 の陰性対照）"), ECVF_Cheat);
@@ -374,8 +381,25 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bShow && Wp.SplashRM > 0.f) { GapBlast(Hit.ImpactPoint, Hit.ImpactNormal, T.Team, Wp.SplashRM); }   // 技の抜けを埋める回 G20: 爆風の範囲（規則の半径）
 			}
 			else
-			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
-			Flashes.Add(F);
+			{
+				bool bOldShow = true;
+				if (P)
+				{
+					const bool bIn = !P->bDead && !P->IsLookGone() && XGearCCVfx::HitFlashGate(W, P, XGearCCCfg::LocalTeam(W));   // 新しい道と同じ門（透明・見通し）
+					++GCCOldHitPawn;
+					if (!bIn) { ++GCCOldHitOut; if (GXGearCCVfxOldHitGate != 0) { bOldShow = false; ++GCCOldHitHeld; } else { ++GCCOldHitShownOut; } }
+					if (W->GetTimeSeconds() - GCCOldHitLogT > 5.f || W->GetTimeSeconds() < GCCOldHitLogT)
+					{
+						GCCOldHitLogT = W->GetTimeSeconds();
+						UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-OLDHIT] 前の VFX の道: 機体への当たり %d・門の外 %d（門の外で出した %d・止めた %d）｜ xgear.CCVfxOldHitGate %d"), GCCOldHitPawn, GCCOldHitOut, GCCOldHitShownOut, GCCOldHitHeld, GXGearCCVfxOldHitGate);
+					}
+				}
+				if (bOldShow)
+				{
+					if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
+					Flashes.Add(F);
+				}
+			}
 			bGone = true;
 		}
 		else

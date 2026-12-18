@@ -7,7 +7,9 @@
 #   🔴 2026-12-18 の失敗: LOAD1 の台本を sed で写した時に出す所が書き換わっておらず、新しい梱包が C:\xgear_tools\load1\stage（消さない物）へ出た
 #      （REPORT_pkg1.md §6）。→ 出す所は変数 1 つ（UAT に渡す字そのもの）・起こす前に tools/ue/pkg_guard.py が道を正して「消さない置き場」と比べる。
 T="${1:-k1}"
-STAGE="${2:-C:\\xgear_tools\\pkg1\\stage}"
+# 🔴 監査 pkg1b（問い b）: 測る版と配る版を同じ置き場へ出さない = 既定の出す所を旗で分ける（測る版 = stage / 配る版 = stage_dist）
+if [ "${XGEAR_PROBE:-0}" = "1" ]; then DEF='C:\xgear_tools\pkg1\stage'; else DEF='C:\xgear_tools\pkg1\stage_dist'; fi
+STAGE="${2:-$DEF}"
 LOG="/c/xgear_tools/pkg1/pkg_$T.log"
 REPO="/c/Users/佐藤　陸/prismfall/prismfall"
 if [ -e "$LOG" ]; then echo "🔴 札 $T のログが在る = 別の札で（前の記録を上書きしない）"; exit 8; fi

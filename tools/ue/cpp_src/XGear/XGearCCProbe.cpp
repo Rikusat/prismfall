@@ -8,7 +8,7 @@
 //       F|<鍵>|<値>          1 行の事実（盤面の配置のファイル・機体の表・ステージの登録簿・書体・機体ごとのメッシュと材・入口・揺れの時計）
 //       H|<種類>|<数>        読めた数（package = 同期の読み込みの後にパッケージが在った）
 //       M|<種類>|<名前>      読めなかった物（package = 同期の読み込みを頼んだのに、フレームの終わりにパッケージが無い）
-//     + <置き場>/packages.txt = 読んだ /Game のパッケージの一覧（5 秒ごと・数が変わった時）
+//     + <置き場>/packages.txt = 読んだ /Game のパッケージの累計の一覧（5 秒ごとに数え、増えた時に書き直す）
 //     🔴 製品の版は UE_LOG を持たない（NO_LOGGING）= これが「何が読めなかったか」の唯一の証人。開発の版でも同じ引数で動く = 2 つの probe.txt を比べる。
 //     🔴 M|package は「在れば使う」の試し（元にも無い名前）も数える = 開発の版にも出る。ゲートは「製品の版だけに出る名前」を数える（tools/net/xgear_pkg_probe.py）。
 //   2 命令の口 -XGearExec="a 1,b 2"（開発の版の -ExecCmds と同じ形 = カンマ区切り。製品の版は -ExecCmds を持たない）: 最初のフレームの終わりに 1 回。
@@ -42,7 +42,9 @@ namespace
 {
 	// ════ 許可表（-XGearExec と、撮る口 17 の項目が置ける名前の全部）════
 	//   Where: 1 = -XGearExec だけ / 2 = 撮る口 17 の項目だけ / 3 = 両方。What = 何をするか（REPORT_pkg1.md §9 の表と同じ文・probe.txt の A 行に出る）
-	//   🔴 入れる前に宣言と読む側を読む（網の監査 判-3）。見通しの門・規則・配る物を変える口（xgear.CCVfxFoeLos・CC5tP・CCTeamStateAll など）は入れない。
+	//   🔴 入れる前に宣言と読む側を読む（網の監査 判-3）。監査 破-1 が名指しした 17 個（Cheat の印の付いた見通しの門・規則・配る物の口 = xgear.CCVfxFoeLos・CC5tP・CCTeamStateAll など）は入れない。
+	//      表に在る規則の口（CCMatch・CCMatchSec・CCPreSec・CCEndgameSec・CCBots・CCBotPlayer・CCRole・CCTeamColor・SmokeSec）は Cheat の印の無い口 = 前から ini でも置ける・読むのは権限の側（1 人の世界か親）だけ（監査 pkg1b 破 A-2）。
+	//      表の Cheat の印の口は 5 個（Shell・CCShotPair・CCShotList・CCShotBobT・CCHudMock）= 計器が新しく開ける口はこれだけ。
 	struct FXGearCCProbeAllow { const TCHAR* Name; int32 Where; const TCHAR* What; };
 	const FXGearCCProbeAllow GAllow[] = {
 		// --- 起こす・終わる・入口 ---
@@ -53,7 +55,7 @@ namespace
 		{ TEXT("xgear.CCEndgameSec"), 1, TEXT("終盤の始まり（秒）") },
 		{ TEXT("xgear.CCBots"), 1, TEXT("bot を入れるか（-1 = 導線の試合だけ / 0 = 入れない / 1 = 入れる）") },
 		{ TEXT("xgear.CCBotPlayer"), 1, TEXT("1 = 手元の自機も bot が操縦する（無人の撮り）") },
-		{ TEXT("xgear.CCRole"), 1, TEXT("自機の役割（0〜4）") },
+		{ TEXT("xgear.CCRole"), 1, TEXT("役割（0〜4）。権限の側（1 人の世界か親）で、人が操る機体の全部の役割をこの番号にする・入ってきた人の希望の役にも使う") },
 		{ TEXT("xgear.AutoPilot"), 1, TEXT("無人のラン用の自動操縦の旗（PRISMFALL の口・CC の機体は読まない）") },
 		{ TEXT("xgear.SmokeSec"), 1, TEXT("起こして N 秒（実時間）でゲームを自分で終える") },
 		{ TEXT("xgear.ShotSec"), 1, TEXT("起こして N 秒（実時間）の枚を自分で撮る（; 区切り）") },
@@ -62,8 +64,8 @@ namespace
 		// --- 撮るリグ ---
 		{ TEXT("xgear.CCShotEvent"), 1, TEXT("出来事の枚を撮るか") },
 		{ TEXT("xgear.CCShotEvery"), 1, TEXT("試合の時間で N 秒ごとに HUD 込みの枚を撮る") },
-		{ TEXT("xgear.CCShotPair"), 1, TEXT("撮る口の番号（17 = 時間を止めた同じ瞬間に、項目ごとに見本の口を置いて撮って戻す）") },
-		{ TEXT("xgear.CCShotList"), 1, TEXT("撮る口 17 の項目の一覧（名前@口=値）。項目の口もこの表を通る") },
+		{ TEXT("xgear.CCShotPair"), 1, TEXT("撮る口の番号。製品の版は 0 と 17 だけ受ける（17 = 時間を止めた同じ瞬間に、項目ごとに見本の口を置いて撮って戻す）。撮る口が始まるのは 1 人の世界だけ") },
+		{ TEXT("xgear.CCShotList"), 1, TEXT("撮る口 17 の項目の一覧（名前@口=値）。項目の口は、製品の版ではこの表（所 = shot）の名前だけ置く。開発の版は置いて、表の外を S の行に記録する") },
 		{ TEXT("xgear.CCShotBobT"), 1, TEXT("撮る口 17: 時間を止めた瞬間に、機体の浮きの上下の揺れの時計を N 秒へそろえる（見た目だけ・撮る時だけ）") },
 		{ TEXT("xgear.CCFlowRig"), 1, TEXT("導線の台本（ロール選択とリザルトでキーを自分で押す = 無人でタイトルから試合・リザルトまで通す）") },
 		{ TEXT("xgear.CCFlowRigBot"), 1, TEXT("導線の台本: bot の強さの画面でキーを押す") },
@@ -72,11 +74,11 @@ namespace
 		{ TEXT("xgear.CCH4RadialWarm"), 1, TEXT("ストアの長押しの輪の先読みの回数（0 = 前の作り = 陰性対照）") },
 		{ TEXT("xgear.ProbeLoad"), 1, TEXT("計器の陽性対照: /Game/ のパッケージを 1 つ同期で読んでみる（読めた・読めなかったが H / M の行に出る）") },
 		// --- 見えを固定する（撮る間）---
-		{ TEXT("xgear.CCFxSet"), 1, TEXT("効果（VFX）の版。0 = 場の粒を止める（撮る間）") },
+		{ TEXT("xgear.CCFxSet"), 1, TEXT("効果（VFX）の版。0 = 前の VFX の道の全部（場の粒・手触りなし）= 撮る間 世界を静かにする。権限の側の決着の間も読む") },
 		{ TEXT("xgear.CCSkyT"), 1, TEXT("空の時刻を止める（秒・昼 90 / 夜 330）") },
-		{ TEXT("xgear.CCTeamColor"), 3, TEXT("自チームの色（1 = 青 / 2 = 赤）= 手元の描く色だけ") },
+		{ TEXT("xgear.CCTeamColor"), 3, TEXT("チームの色の決め方（1 = 自チーム青 / 2 = 赤）。権限の側（1 人の世界か親）が全員へ配る色を替える。離れたクライアントで置いても何も起きない") },
 		// --- HUD の見本の場面（描くだけ = 固定の数と名前）---
-		{ TEXT("xgear.CCHudMock"), 3, TEXT("HUD の見本の場面（1 試合の HUD / 2 R のストア / 3 リスポーン / 5 作戦会議）") },
+		{ TEXT("xgear.CCHudMock"), 3, TEXT("HUD の見本の場面（1 試合の HUD / 2 R のストア / 3 リスポーン / 5 作戦会議）= 固定の数と名前で描く。5 は手元の作戦会議の状態（自分のロール 0）も書く") },
 		{ TEXT("xgear.CCHudMockAllyHp"), 2, TEXT("見本の場面: 味方の行の HP の残り") },
 		{ TEXT("xgear.CCHudMockAllyN"), 2, TEXT("見本の場面: 味方の数") },
 		{ TEXT("xgear.CCH4MapMock"), 2, TEXT("見本の場面: M の地図を開いた事にする") },
@@ -111,6 +113,7 @@ namespace
 		int32 ExecOk = 0, ExecRej = 0;
 		double LastPk = 0.;
 		int32 LastPkN = -1;
+		TSet<FString> PkSeen;   // 読んだ /Game のパッケージの累計（GC で消えた物も残す = 監査 pkg1b 気づき 2）
 	};
 	FXGearCCProbeSt GPr;
 
@@ -147,10 +150,10 @@ namespace
 		const double N = FPlatformTime::Seconds();
 		if (!bForce && N - GPr.LastPk < 5.0) { return; }
 		GPr.LastPk = N;
-		TArray<FString> L;
-		ForEachObjectOfClass(UPackage::StaticClass(), [&L](UObject* O) { const FString Nm = O->GetName(); if (Nm.StartsWith(TEXT("/Game/"))) { L.Add(Nm); } }, false);
-		if (L.Num() == GPr.LastPkN) { return; }
-		GPr.LastPkN = L.Num();
+		ForEachObjectOfClass(UPackage::StaticClass(), [](UObject* O) { const FString Nm = O->GetName(); if (Nm.StartsWith(TEXT("/Game/"))) { GPr.PkSeen.Add(Nm); } }, false);
+		if (GPr.PkSeen.Num() == GPr.LastPkN) { return; }   // 累計は減らない = 数が同じ = 中身も同じ
+		GPr.LastPkN = GPr.PkSeen.Num();
+		TArray<FString> L = GPr.PkSeen.Array();
 		L.Sort();
 		FFileHelper::SaveStringArrayToFile(L, *(GPr.Dir / TEXT("packages.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	}
@@ -195,6 +198,9 @@ namespace
 				IConsoleVariable* V = Obj ? Obj->AsVariable() : nullptr;
 				if (!V) { Res = TEXT("🔴 表に在るが、この exe に口が無い（置いていない）"); }
 				else if (Args.IsEmpty()) { Res = FString::Printf(TEXT("口・値なし = 読んだだけ = %s"), *V->GetString()); bOk = true; }
+#if UE_BUILD_SHIPPING
+				else if (Name.Equals(TEXT("xgear.CCShotPair"), ESearchCase::IgnoreCase) && FCString::Atoi(*Args) != 0 && FCString::Atoi(*Args) != 17) { Res = TEXT("🔴 退けた（製品の版の撮る口は 0 と 17 だけ = 置いていない）"); }
+#endif
 				else
 				{
 					V->Set(*Args, ECVF_SetByConsole);
@@ -286,7 +292,11 @@ bool XGearCCProbe::ShotCvarAllowed(const FString& Name)
 	if (AllowFind(Name, 2)) { return true; }
 	if (GPr.bOn)
 	{
+#if UE_BUILD_SHIPPING
 		const FString Row = FString::Printf(TEXT("S|%s|🔴 退けた（撮る口 17 の項目・許可表の外 = 置いていない）"), *Name);
+#else
+		const FString Row = FString::Printf(TEXT("S|%s|🔴 表の外（撮る口の項目。製品の版では退ける = 置かない・開発の版は置いた）"), *Name);
+#endif
 		if (GPr.ShotRows.Num() < 100 && !GPr.ShotRows.Contains(Row)) { GPr.ShotRows.Add(Row); GPr.bDirty = true; }
 	}
 	return false;

@@ -4300,7 +4300,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		static TWeakObjectPtr<UWorld> WarmW; static int32 WarmN = 0;
 		if (WarmW.Get() != GetWorld()) { WarmW = GetWorld(); WarmN = 0; }
-		if (WarmN < GXGearCCH4RadialWarm)
+		if (WarmN < GXGearCCH4RadialWarm && GL)   // 描く一覧が無い回は数えない（空の間に使い切らない = 監査 pkg1b 問い d）
 		{
 			++WarmN;
 			UXGearCCHudWidget::PartTex(FName(TEXT("H4S_store_hold_ring_track")));

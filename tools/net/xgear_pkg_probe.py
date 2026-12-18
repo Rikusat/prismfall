@@ -31,7 +31,7 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:  # noqa: BLE001
         pass
 
-BAD_WORDS = ("退けた", "口が無い", "無い（口でも命令でもない")
+BAD_WORDS = ("退けた", "表の外", "口が無い", "無い（口でも命令でもない")
 
 
 def read(p):
@@ -117,6 +117,19 @@ def main():
             row(not only, "5 読めなかったパッケージ: 製品の版 %d 個・開発の版 %d 個 → 製品の版だけ = %d 個%s" % (len(mp), len(dev["M"].get("package", [])), len(only), ("（%s）" % " ・ ".join(only[:5])) if only else ""))
     else:
         rows.append("  —  5 読めなかったパッケージ %d 個%s = 🔴 開発の版の記録（--dev）なし = 欠けか「試すだけ」かは未測定" % (len(mp), ("（%s）" % " ・ ".join(mp[:5])) if mp else ""))
+    # 5b 読んだパッケージの一覧（probe.txt の横の packages.txt）: 開発の版が読んで、製品の版が読んでいない物 = 欠け（LoadObject で頼んだ「梱包に無い物」は M の行に出ない = こちらで見る）
+    pk_s, pk_d = os.path.join(os.path.dirname(p), "packages.txt"), (os.path.join(os.path.dirname(dev_p), "packages.txt") if dev_p else None)
+    if dev_p and os.path.exists(pk_s) and os.path.exists(pk_d):
+        ls = set(x.strip() for x in io.open(pk_s, encoding="utf-8", errors="replace") if x.startswith("/Game/"))
+        ld = set(x.strip() for x in io.open(pk_d, encoding="utf-8", errors="replace") if x.startswith("/Game/"))
+        only_d = sorted(ld - ls)
+        if exp_miss is not None:
+            row(only_d == [exp_miss], "5b 陽性対照: 開発の版が読んで製品の版が読んでいないパッケージ = %d 個（%s）・望み = %s の 1 個だけ ｜ 一覧 開発 %d・製品 %d" % (len(only_d), " ・ ".join(only_d[:5]), exp_miss, len(ld), len(ls)))
+        else:
+            row(not only_d and len(ls) > 500, "5b 開発の版が読んで製品の版が読んでいないパッケージ = %d 個%s ｜ 一覧 開発 %d・製品 %d（製品の版だけ %d）" % (
+                len(only_d), ("（%s）" % " ・ ".join(only_d[:6])) if only_d else "", len(ld), len(ls), len(ls - ld)))
+    else:
+        rows.append("  —  5b 読んだパッケージの一覧（packages.txt）の比べ = 🔴 %s = 未測定" % ("開発の版の記録（--dev）なし" if not dev_p else "一覧のファイルが無い"))
     hp = s["H"].get("package", 0)
     row(hp > 100, "6 読めたパッケージ %d 個（場面を通った証人）" % hp)
     if "bob" in s["F"]:

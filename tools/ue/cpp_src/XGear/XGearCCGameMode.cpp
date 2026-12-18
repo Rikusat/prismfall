@@ -2644,8 +2644,10 @@ void AXGearCCGameMode::ShotApply(const FString& Kv)
 	{
 		FString N, V;
 		if (!Pt.Split(TEXT("="), &N, &V)) { continue; }
-		#if UE_BUILD_SHIPPING
-		if (!XGearCCProbe::ShotCvarAllowed(N)) { continue; }   // 🔴 PKG1（網の監査 破-1 と同じ形の道）: 製品の版 = 許可表の口だけ（表の外は置かずに probe.txt に「退けた」）。計器の無い版 = 全部退ける
+				const bool bAllowN = XGearCCProbe::ShotCvarAllowed(N);   // 開発の版でも記録する（S の行）= 空走りで表の外が見える。置くのを止めるのは製品の版だけ
+		(void)bAllowN;
+#if UE_BUILD_SHIPPING
+		if (!bAllowN) { continue; }   // 🔴 PKG1（網の監査 破-1 と同じ形の道）: 製品の版 = 許可表の口だけ（表の外は置かずに probe.txt に「退けた」）。計器の無い版 = 全部退ける
 		#endif
 		IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(*N);
 		if (!Cv) { UE_LOG(LogTemp, Error, TEXT("[CC-FLOW-RIG] 🔴 撮る口 %d: cvar が無い %s"), ShotMode, *N); continue; }
