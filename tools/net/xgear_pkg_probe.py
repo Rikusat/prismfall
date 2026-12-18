@@ -58,10 +58,17 @@ def opt(name):
 
 
 def main():
-    vals = [opt(n) for n in ("--dev", "--kind", "--expect-rejected", "--expect-miss")]
+    vals = [opt(n) for n in ("--dev", "--kind", "--expect-rejected", "--expect-miss", "--pak-csv")]
     args = [a for a in sys.argv[1:] if not a.startswith("--") and a not in vals]
     gate = "--gate" in sys.argv
-    dev_p, want_kind, exp_rej, exp_miss = vals
+    dev_p, want_kind, exp_rej, exp_miss, pak_csv = vals
+    in_pak = None
+    if pak_csv:
+        in_pak = set()
+        for ln in io.open(pak_csv, encoding="utf-8", errors="replace"):
+            i = ln.find("/Content/")
+            if i >= 0:
+                in_pak.add("/game/" + ln[i + 9:].split(",")[0].rsplit(".", 1)[0].lower())
     want_kind = want_kind or "shipping"
     if not args:
         print(__doc__)
@@ -104,8 +111,9 @@ def main():
     nbox = sum(1 for g in gears if "仮の箱" in g or "(無し)" in g)
     row(len(gears) > 0 and nbox == 0, "4 機体の組 %d 種（仮の箱・材なし %d）: %s" % (len(gears), nbox, " ／ ".join(g.replace("役割 ", "").replace(" ｜ ", "・") for g in gears)[:400]))
     if dev:
-        dg = sorted(set(v for k, v in dev["F"].items() if k.startswith("gear ")))
-        row(gears == dg, "4 機体の組が開発の版と同じ集合（開発の版 %d 種）%s" % (len(dg), "" if gears == dg else " ｜ 違い: %s" % " ／ ".join(sorted(set(gears) ^ set(dg)))[:300]))
+        dg_all = sorted(set(v for k, v in dev["F"].items() if k.startswith("gear ")))
+        dg = [g for g in dg_all if "仮の箱" not in g]   # 開発の版の最初の瞬間の仮の箱（メッシュの用意が間に合わない間・後で本物に替わる）は除く
+        row(gears == dg, "4 機体の組が開発の版と同じ集合（開発の版 %d 種%s）%s" % (len(dg), ("・ほかに最初の瞬間の仮の箱 %d 行 = 除いた" % (len(dg_all) - len(dg))) if len(dg_all) != len(dg) else "", "" if gears == dg else " ｜ 違い: %s" % " ／ ".join(sorted(set(gears) ^ set(dg)))[:300]))
     mf = s["M"].get("font", [])
     row(not mf, "5 読めなかった書体 %d 個%s" % (len(mf), ("（%s）" % " ・ ".join(os.path.basename(x) for x in mf[:4])) if mf else ""))
     mp = s["M"].get("package", [])
@@ -126,8 +134,14 @@ def main():
         if exp_miss is not None:
             row(only_d == [exp_miss], "5b 陽性対照: 開発の版が読んで製品の版が読んでいないパッケージ = %d 個（%s）・望み = %s の 1 個だけ ｜ 一覧 開発 %d・製品 %d" % (len(only_d), " ・ ".join(only_d[:5]), exp_miss, len(ld), len(ls)))
         else:
-            row(not only_d and len(ls) > 500, "5b 開発の版が読んで製品の版が読んでいないパッケージ = %d 個%s ｜ 一覧 開発 %d・製品 %d（製品の版だけ %d）" % (
-                len(only_d), ("（%s）" % " ・ ".join(only_d[:6])) if only_d else "", len(ld), len(ls), len(ls - ld)))
+            if in_pak is not None:
+                gap = [n for n in only_d if n.lower() not in in_pak]
+                lazy = [n for n in only_d if n.lower() in in_pak]
+                row(not gap and len(ls) > 500, "5b 開発の版が読んで製品の版が読んでいないパッケージ = %d 個 → 梱包に無い（欠け）= %d 個%s ｜ 梱包に在る（この回は製品の版が頼まなかった）= %d 個%s ｜ 一覧 開発 %d・製品 %d" % (
+                    len(only_d), len(gap), ("（%s）" % " ・ ".join(gap[:6])) if gap else "", len(lazy), ("（%s）" % " ・ ".join(x.rsplit("/", 1)[-1] for x in lazy[:6])) if lazy else "", len(ld), len(ls)))
+            else:
+                row(not only_d and len(ls) > 500, "5b 開発の版が読んで製品の版が読んでいないパッケージ = %d 個%s ｜ 一覧 開発 %d・製品 %d（製品の版だけ %d）" % (
+                    len(only_d), ("（%s）" % " ・ ".join(only_d[:6])) if only_d else "", len(ld), len(ls), len(ls - ld)))
     else:
         rows.append("  —  5b 読んだパッケージの一覧（packages.txt）の比べ = 🔴 %s = 未測定" % ("開発の版の記録（--dev）なし" if not dev_p else "一覧のファイルが無い"))
     hp = s["H"].get("package", 0)

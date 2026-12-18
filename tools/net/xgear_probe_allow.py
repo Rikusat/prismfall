@@ -36,7 +36,7 @@ DENY = ["xgear.CCVfxFoeLos", "xgear.CCVfxKillLos", "xgear.CCVfxHitLos", "xgear.C
 # 撮りの土台（tools/look/beta/hud4/scripts/h4_shot.sh と tools/xgear_ready.py --lookdev が置く物と同じ・秒だけ台本ごと）
 BASE = "xgear.AutoPilot 1, xgear.SmokeSec %d, xgear.ShotSec 90, xgear.Shell 0, xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 6, DisableAllScreenMessages"
 STATIC = "xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
-NOT_SHIPPED_PKG = "/Game/XGear/UI/GearSelect/T_BALANCE"   # 陽性対照: 開発の版には在る・製品の版の梱包には入っていない小さな絵（PRISMFALL の機体選択の絵・CC は使わない = 梱包の一覧に 0 行）
+NOT_SHIPPED_PKG = "/Game/XGear/AI/FOX_01/skel/SKEL_FOX_01"   # 陽性対照: 開発の版には在る・製品の版の梱包には無い小さな資産（PRISMFALL の狐の骨組み 6.6 KB・CC は使わない = 梱包の一覧に 0 行）
 
 
 def hudfreeze(group, bob=None):
@@ -63,6 +63,9 @@ def recipes(bob=None):
     r["match"] = "xgear.Shell 0, xgear.CCMatch 1, xgear.CCBots 1"
     # 陽性対照（読めなかったパッケージ）: 在る物 1 つ + 梱包に入れていない物 1 つを読んでみる
     r["ctl_load"] = "%s, xgear.ProbeLoad /Game/XGear/UI/CC/T_CC_H4S_store_hold_ring_fill, xgear.ProbeLoad %s" % (r["day"], NOT_SHIPPED_PKG)
+    # 陰性対照 2（許可表の外・撮りの土台つき = 撮る口 17 が実際に回る）: 望み = -XGearExec の退け 5 個 + 項目の退け 2 個。--recipes の表では「表の外」と出るのが正しい
+    r["neg2"] = ("%s, xgear.CCRole 0, %s, xgear.CCSkyT 90, xgear.CCHudMock 1, xgear.CCVfxFoeLos 0, xgear.CCAllySilFoeLos 0, xgear.CCTeamStateAll 1, xgear.CC5tP PanelSec=2.0, stat fps, "
+                 "xgear.CCShotList a@xgear.CCHudLosHi=2/b@xgear.CCSfxFoeGateOff=1/c@xgear.CCHudMock=2, xgear.CCShotPair 17" % (BASE % 45, STATIC))
     # 陰性対照（輪の先読みを切る = 前の作り）
     r["day_nowarm"] = "%s, xgear.CCH4RadialWarm 0" % r["day"]
     return r
