@@ -37,7 +37,9 @@ DENY = ["xgear.CCVfxFoeLos", "xgear.CCVfxKillLos", "xgear.CCVfxHitLos", "xgear.C
 BASE = "xgear.AutoPilot 1, xgear.SmokeSec %d, xgear.ShotSec 90, xgear.Shell 0, xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 6, DisableAllScreenMessages"
 STATIC = "xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
 ROLE_BANNER_T = 1.0143
-ROLE_JITTER = (3, 1)   # 🔴 HUD4k: tools/xgear_cc_hudfreeze.py の JITTER と同じ値
+ROLE_JITTER = None   # 🔴 HUD4k: ロールの組にはまだ入れない（None = 前の撮り方）。入れる値 = tools/xgear_cc_hudfreeze.py の JITTER と同じ (3, 1)。
+#    理由 = そろえると待つコマが増え、項目の中で色を赤へ替える場面（role<N>_red）が「替えて 3 コマ後 = TSR が追い付く途中」から「落ち着いた色」に変わる = 今の基準（PKG1 で登録）から外れた（role1_red 塊の和 236）。
+#    ロールの組の基準の登録し直しは HUD4k の許し（20 場面）の外 = Ric の判断の後に、基準を取り直してから (3, 1) にする（REPORT_hud4k.md §10）
 NOT_SHIPPED_PKG = "/Game/XGear/AI/FOX_01/skel/SKEL_FOX_01"   # 陽性対照: 開発の版には在る・製品の版の梱包には無い小さな資産（PRISMFALL の狐の骨組み 6.6 KB・CC は使わない = 梱包の一覧に 0 行）
 
 
@@ -54,7 +56,8 @@ def role(n, bob):
     #    そろえないと、輪が覆いの外へ出たランで ❌（製品の版 build_i5 で 3 組 = 182〜1,018 画素・REPORT_hud4i.md §7）
     b += ", xgear.CCShotBannerAge %s" % ROLE_BANNER_T
     # 🔴 HUD4k: ロールの組も、撮るコマのずらしの番号をそろえる（基準の道具と同じ値 = tools/xgear_cc_hudfreeze.py の JITTER）
-    b += ", xgear.CCShotJitter %d, xgear.CCShotJitterDF %d" % ROLE_JITTER
+    if ROLE_JITTER is not None:
+        b += ", xgear.CCShotJitter %d, xgear.CCShotJitterDF %d" % ROLE_JITTER
     return "%s, xgear.CCRole %d, %s, xgear.CCSkyT 90, xgear.CCHudMock 1%s, xgear.CCShotList role%d@/role%d_b@/role%d_red@xgear.CCTeamColor=2, xgear.CCShotPair 17" % (BASE % 50, n, STATIC, b, n, n, n)
 
 

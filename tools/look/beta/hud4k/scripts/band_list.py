@@ -37,6 +37,27 @@ elif kind == "blocks":
     for j, (nm, kv) in enumerate(conds):
         items += ["%s%02d@xgear.CCHud=0+%s" % (nm, i, kv) for i in range(n)]
         items += ["b%s%02d@xgear.CCHud=0" % (chr(ord("b") + j), i) for i in range(n)]
+elif kind == "jit":
+    # jit N [hud] = ずらしの番号 1〜10 を順に、N 巡（塊 ja・jb・…・番号 = ずらしの番号）。hud を付けると HUD を出したまま
+    n = int(sys.argv[2])
+    hud = len(sys.argv) > 3 and sys.argv[3] == "hud"
+    items = []
+    for r in range(n):
+        for k in range(1, 11):
+            items.append("j%s%02d@%sxgear.CCShotJitter=%d" % (chr(ord("a") + r), k, "" if hud else "xgear.CCHud=0+", k))
+elif kind == "jit2":
+    # jit2 N [hud] = TSR の番号 1〜10 × 距離場の陰の番号 0〜3 を N 巡（塊 q<巡><陰の番号 a〜d>・番号 = TSR の番号）
+    n = int(sys.argv[2])
+    hud = len(sys.argv) > 3 and sys.argv[3] == "hud"
+    items = []
+    for r in range(n):
+        for m in range(4):
+            for k in range(1, 11):
+                items.append("q%s%s%02d@%sxgear.CCShotJitter=%d+xgear.CCShotJitterDF=%d" % (chr(ord("a") + r), "abcd"[m], k, "" if hud else "xgear.CCHud=0+", k, m))
+elif kind == "pin":
+    # pin N K M = 同じ番号（TSR K・陰 M）で N 枚（HUD なし）= そろえた時に 1 通りになるか
+    n, k, m = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+    items = ["p%02d@xgear.CCHud=0+xgear.CCShotJitter=%d+xgear.CCShotJitterDF=%d" % (i, k, m) for i in range(n)]
 else:
     raise SystemExit("型?")
 print("/".join(items))
