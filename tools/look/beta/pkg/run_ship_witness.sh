@@ -9,6 +9,13 @@
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 K="$1"
 O="/c/xgear_tools/pkg"; W="$O/ship_wit"; mkdir -p "$O" "$W"
+# 🔴 PKG1（2026-12-18）: 出す所の守り（UAT に渡す字そのものを、起こす前に消さない置き場と比べる = tools/ue/pkg_guard.py）。
+#    前の結果の札（.done）を消すより前に置く（守りの陰性対照を回した時に、前の ship_pkg.done を消してしまった = REPORT_pkg1.md §6）
+SD="${PKG_STAGE:-C:\\xgear_tools\\pkg_ship}"
+if [ "$K" = "pkg" ]; then
+  py -3 -X utf8 tools/ue/pkg_guard.py "$SD" > "$O/ship_pkg.guard.txt" 2>&1 || { cat "$O/ship_pkg.guard.txt"; exit 6; }
+  [ "${PKG_GUARD_ONLY:-0}" = "1" ] && { cat "$O/ship_pkg.guard.txt"; echo "rc=0 PKG_GUARD_ONLY = 守りだけ（UAT は起こしていない）"; exit 0; }
+fi
 rm -f "$O/ship_$K.done"
 CMDS="xgear.CCShotEvery 7, xgear.CCShotPair 9, xgear.CCShotMenus 31, xgear.CCHudAuditBad 7, xgear.CCHudPartHide 1, xgear.CCShotDarkEV -9"
 EXE="/c/xgear_tools/pkg_ship/Windows/XGear5/Binaries/Win64/XGear5-Win64-Shipping.exe"
@@ -22,7 +29,7 @@ case "$K" in
     MSYS_NO_PATHCONV=1 "/c/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun \
       "-project=C:\\UE\\XGear5\\XGear5.uproject" -noP4 -platform=Win64 -clientconfig=Shipping \
       -build -cook -stage -pak -nocompileeditor -utf8output -unattended \
-      -map=/Game/XGear/Maps/XGear_CCK_HaloB "-stagingdirectory=C:\\xgear_tools\\pkg_ship" > "$O/ship_pkg.txt" 2>&1
+      -map=/Game/XGear/Maps/XGear_CCK_HaloB "-stagingdirectory=$SD" > "$O/ship_pkg.txt" 2>&1
     rc=$?
     ls -la "$EXE" >> "$O/ship_pkg.txt" 2>&1 || rc=$((rc + 1)) ;;
   wit)

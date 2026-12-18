@@ -7,6 +7,11 @@
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 T="$1"; shift
 O="/c/xgear_tools/pkg"; mkdir -p "$O"
+# 🔴 PKG1（2026-12-18）: 出す所の守り = 既定の置き場と、足した引数の -stagingdirectory= を、起こす前に消さない置き場と比べる（tools/ue/pkg_guard.py）
+SD='C:\UE\XGear5\Saved\StagedBuilds'
+for A in "$@"; do case "$A" in -stagingdirectory=*) SD="${A#-stagingdirectory=}";; esac; done
+py -3 -X utf8 tools/ue/pkg_guard.py "$SD" > "$O/$T.guard.txt" 2>&1 || { cat "$O/$T.guard.txt"; exit 6; }
+[ "${PKG_GUARD_ONLY:-0}" = "1" ] && { cat "$O/$T.guard.txt"; echo "rc=0 PKG_GUARD_ONLY = 守りだけ（UAT は起こしていない）"; exit 0; }
 rm -f "$O/$T.done"
 P=/c/UE/XGear5/Saved
 STAMP=$(date +%m%d_%H%M)

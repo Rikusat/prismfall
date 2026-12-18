@@ -58,6 +58,10 @@ foreach ($e in $events) {
   }
 }
 $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue
-foreach ($k in $kids) { try { Stop-Process -Id $k.ProcessId -Force -ErrorAction Stop; "stop child $($k.ProcessId) $($k.Name)" | Out-File -Append -Encoding utf8 $log } catch {} }
+# 🔴 止めるのは、起こしたプロセスと、その子のうちゲーム本体（XGear5*）だけ。開発の版の子（zenserver・LiveCodingConsole・ShaderCompileWorker）は止めない
+foreach ($k in $kids) {
+  if ($k.Name -like "XGear5*") { try { Stop-Process -Id $k.ProcessId -Force -ErrorAction Stop; "stop child $($k.ProcessId) $($k.Name)" | Out-File -Append -Encoding utf8 $log } catch {} }
+  else { "keep child $($k.ProcessId) $($k.Name)" | Out-File -Append -Encoding utf8 $log }
+}
 $p.Refresh(); if (-not $p.HasExited) { try { Stop-Process -Id $p.Id -Force } catch {} }
 "end $(Get-Date -Format HH:mm:ss)" | Out-File -Append -Encoding utf8 $log
