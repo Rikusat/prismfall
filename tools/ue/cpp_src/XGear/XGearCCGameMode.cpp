@@ -119,10 +119,14 @@ static FAutoConsoleVariableRef CVarXGearCCShotBobT(TEXT("xgear.CCShotBobT"), GXG
 //    撮る時だけ、決めた番号のコマが来るまで待ってから撮る（世界は止まっている = 待っても見えは進まない）。製品の見えは変えない。
 static int32 GXGearCCShotJitter = -1;
 static FAutoConsoleVariableRef CVarXGearCCShotJitter(TEXT("xgear.CCShotJitter"), GXGearCCShotJitter, TEXT("CC HUD4k（撮る口 17）: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定・前の作り）/ 0 = そろえずに番号だけ記録する / 1〜10 = その番号のコマが来るまで待ってから撮る（最大 64 コマ）"), ECVF_Cheat);
+// 🔴 HUD4k: 距離場の陰（DFAO）も 4 コマで一巡するずらしを持つ（エンジンの DistanceFieldTemporalSampleIndex）= TSR の 17 通りと組んで 68 コマで一巡。両方そろえて初めて、止めた同じ瞬間の枚が 1 通りになる
+static int32 GXGearCCShotJitterDF = -1;
+static FAutoConsoleVariableRef CVarXGearCCShotJitterDF(TEXT("xgear.CCShotJitterDF"), GXGearCCShotJitterDF, TEXT("CC HUD4k（撮る口 17）: 撮るコマの距離場の陰（DFAO）のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定）/ 0〜3 = その番号のコマが来るまで待ってから撮る（xgear.CCShotJitter と両方を満たすコマ・最大 150 コマ）"), ECVF_Cheat);
 static int32 GShotJitWait = 0;
 // 直前に描いたコマのずらしの番号（描く側の仕事を流し切ってから読む）。次に描くコマ = これ + 1（一巡の終わりで 0 に戻る）。読めなければ −1
-static int32 XGearCCShotJitterLast(UWorld* W)
+static int32 XGearCCShotJitterLast(UWorld* W, int32& OutDfLast)
 {
+	OutDfLast = -1;
 	FlushRenderingCommands();
 	APlayerController* Pc = W ? W->GetFirstPlayerController() : nullptr;
 	ULocalPlayer* Lp = Pc ? Pc->GetLocalPlayer() : nullptr;
@@ -130,7 +134,9 @@ static int32 XGearCCShotJitterLast(UWorld* W)
 	FSceneViewFamilyContext Fam(FSceneViewFamily::ConstructionValues(Lp->ViewportClient->Viewport, W->Scene, Lp->ViewportClient->EngineShowFlags).SetRealtimeUpdate(true));
 	FVector Vl = FVector::ZeroVector; FRotator Vr = FRotator::ZeroRotator;
 	const FSceneView* V = Lp->CalcSceneView(&Fam, Vl, Vr, Lp->ViewportClient->Viewport);
-	return (V && V->State) ? int32(V->State->GetCurrentTemporalAASampleIndex()) : -1;
+	if (!V || !V->State) { return -1; }
+	OutDfLast = int32(V->State->GetDistanceFieldTemporalSampleIndex());
+	return int32(V->State->GetCurrentTemporalAASampleIndex());
 }
 static FAutoConsoleVariableRef CVarXGearCCShotList(TEXT("xgear.CCShotList"), GXGearCCShotList, TEXT("CC HUD4e（計器）: 撮る口 17（xgear.CCShotPair 17）の項目 = 名前@cvar=値+cvar=値/名前@…（, と ; を使わない）。時間を止めた同じ瞬間に、項目ごとに cvar を置いて撮って戻す"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
@@ -1258,22 +1264,27 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			else if (Jj == 3 && Kk < Nb)
 			{
-				// 🔴 HUD4k: 撮るコマのずらしの番号（口 17 だけ・xgear.CCShotJitter ≥ 0 の時だけ読む = 既定は前の作りのまま）
-				int32 JitLast = -2;
-				if (ShotMode == 17 && GXGearCCShotJitter >= 0)
+				// 🔴 HUD4k: 撮るコマのずらしの番号（口 17 だけ・xgear.CCShotJitter か xgear.CCShotJitterDF が 0 以上の時だけ読む = 既定は前の作りのまま）
+				int32 JitLast = -2, DfLast = -1;
+				const bool bJitUse = (ShotMode == 17) && (GXGearCCShotJitter >= 0 || GXGearCCShotJitterDF >= 0);
+				bool bJitOk = true;
+				if (bJitUse)
 				{
-					JitLast = XGearCCShotJitterLast(GetWorld());
-					if (GXGearCCShotJitter >= 1 && JitLast >= 0 && JitLast != GXGearCCShotJitter - 1 && GShotJitWait < 64) { ++GShotJitWait; bJitHold = true; }
+					JitLast = XGearCCShotJitterLast(GetWorld(), DfLast);
+					const bool bT = (GXGearCCShotJitter < 1) || (JitLast == GXGearCCShotJitter - 1);                 // 次に描くコマ = 直前 + 1
+					const bool bD = (GXGearCCShotJitterDF < 0) || (DfLast == ((GXGearCCShotJitterDF & 3) + 3) % 4);   // 4 コマで一巡 = 次は（直前 + 1）% 4
+					bJitOk = bT && bD;
+					if (JitLast >= 0 && !bJitOk && GShotJitWait < 150) { ++GShotJitWait; bJitHold = true; }
 				}
 				if (!bJitHold)
 				{
 					FlowShot(*FString::Printf(TEXT("%s_%s"), *Items[Kk].Key, *ShotName));
-					if (JitLast > -2)
+					if (bJitUse)
 					{
-						const bool bJitOk = (GXGearCCShotJitter < 1) || (JitLast == GXGearCCShotJitter - 1);
-						UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17 のずらしの番号: %s = 直前のコマ %d → 撮るコマ %d（xgear.CCShotJitter %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast, JitLast + 1, GXGearCCShotJitter, GShotJitWait,
-						       bJitOk ? TEXT("") : TEXT(" 🔴 そろわなかった"));
-						if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("jitter"), FString::Printf(TEXT("%s 直前のコマ %d → 撮るコマ %d（口 %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast, JitLast + 1, GXGearCCShotJitter, GShotJitWait, bJitOk ? TEXT("") : TEXT(" 🔴 そろわなかった"))); }
+						const FString Jl = FString::Printf(TEXT("%s = 撮るコマ TSR %d・距離場の陰 %d（口 xgear.CCShotJitter %d・xgear.CCShotJitterDF %d・待った %d コマ）%s"), *Items[Kk].Key, JitLast + 1, (DfLast + 1) % 4,
+						                                   GXGearCCShotJitter, GXGearCCShotJitterDF, GShotJitWait, (bJitOk && JitLast >= 0) ? TEXT("") : TEXT(" 🔴 そろわなかった"));
+						UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 撮る口 17 のずらしの番号: %s"), *Jl);
+						if (XGearCCProbe::On()) { XGearCCProbe::Fact(TEXT("jitter"), Jl); }
 					}
 					GShotJitWait = 0;
 				}
