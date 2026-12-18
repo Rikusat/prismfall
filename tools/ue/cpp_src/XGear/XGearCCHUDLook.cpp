@@ -440,7 +440,7 @@ namespace
 	int32 GXGearCCH4MotionK();   // 🔴 HUD4b 段 G4: xgear.CCH4Motion の値（定義 = 段 G の塊）
 	bool GH4VicOn = false;     // 🔴 HUD4b 段 G3: 勝利の演出の間（HUD4 の口が切れても post buffer を写す）
 	float GXGearCCShotBannerAge = -1.f;   // 🔴 HUD4i
-	FAutoConsoleVariableRef CVarXGearCCShotBannerAge(TEXT("xgear.CCShotBannerAge"), GXGearCCShotBannerAge, TEXT("CC HUD4i（撮る口 17）: 区切りの帯（試合開始・終盤・延長の合図 = 印 + 広がる輪）の歳をこの秒へそろえる（見た目だけ・既定 −1 = そろえない）"), ECVF_Cheat);
+	FAutoConsoleVariableRef CVarXGearCCShotBannerAge(TEXT("xgear.CCShotBannerAge"), GXGearCCShotBannerAge, TEXT("CC HUD4i（撮る口 17）: 区切りの帯（試合開始・終盤・延長の合図 = 印 + 広がる輪）の歳をこの秒へそろえる（見た目だけ・既定 −1 = そろえない）。値が 0 以上の間ずっと効く = 合図が消えず、その間は中央上の知らせと終盤までの時計も出ない（撮りのランだけで置く）"), ECVF_Cheat);
 	float GShotBannerAgeLogged = -99.f;
 	// 🔴 HUD4i 直し ③（HG_parts_audit.md #16）: 倒された時の前の板（見え 4・見え 3 の板）は、リスポーンの画面が出ている間は描かない（前 = 画面のぼかしと暗い板の下に描かれていた）
 	int32 GXGearCCH4DeadOld = 0;

@@ -46,7 +46,7 @@ void XGearCCHudRadialEnsure(const TCHAR* Why)
 #if WITH_EDITOR
 	if (GXGearCCH4RadialEnsure == 0 || GRadEnsured != 0) { return; }
 	UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/UI/CC/M_CC_UI_Radial.M_CC_UI_Radial"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (!M) { return; }
+	if (!M) { GRadEnsured = -1; return; }   // 監査 hud4i e3: 読めない時は 1 回で止める（毎フレーム読みに行かない）
 	GRadEnsured = 1;
 	const int32 C0 = RadShaderComplete(M), J0 = RadJobsLeft();
 	const double T0 = FPlatformTime::Seconds();
