@@ -18,6 +18,9 @@ r"""xgear_pkg_shot.py — 🔴 PKG1（Ric 2026-12-17 決定・2026-12-18 依頼�
   # 基準に無い場面の組（開発の版 4 本で登録 → 製品の版の 1 本を検査）
   py -3 -X utf8 tools/net/xgear_pkg_shot.py set --name <組> --ref-register <1> --mask <2> <3> --floor <4>
   py -3 -X utf8 tools/net/xgear_pkg_shot.py set --name <組> --check <製品の版の dir> [--gate]
+  # 🔴 HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 覆いと床（= 許容）は前のまま、基準の枚だけを替える（撮り方を替えた時の登録し直し）。
+  #    前の枚の控え（--prev-backup = 置き場の今の枚と 1 バイトも違わない写し）が無ければ断る。前の基準との差（覆いの外）を場面ごとに出す
+  py -3 -X utf8 tools/net/xgear_pkg_shot.py set --name <組> --ref-register <開発の版の dir> --keep-mask --prev-backup <控えの dir> --note "<なぜ>"
 基準の置き場 = C:\UE\XGear5\Saved\Screenshots\XGearPkgBaseline（画は git に入れない）・数と一覧 = data/cc_pkg_shot.json
 """
 import argparse
@@ -113,8 +116,52 @@ def shots_in(d):
     return out
 
 
+def same_bytes(p, q):
+    if not (os.path.exists(p) and os.path.exists(q)) or os.path.getsize(p) != os.path.getsize(q):
+        return False
+    with open(p, "rb") as f1, open(q, "rb") as f2:
+        return f1.read() == f2.read()
+
+
+def cmd_set_keep_mask(a, m):
+    """🔴 HUD4l: 覆い・床（= 許容）は前のまま、基準の枚だけを --ref-register の枚に替える。前の枚の控えを確かめてから書く"""
+    st = m.get("sets", {}).get(a.name)
+    if not st:
+        print("🔴 組 %s の基準が無い（覆いを前のままにする登録は、在る組だけ）" % a.name)
+        return 2
+    if not a.prev_backup:
+        print("🔴 --prev-backup <控えの dir> が要る（前の枚を控えてから替える）")
+        return 2
+    names = shots_in(a.ref_register)
+    if sorted(names) != sorted(st["scenes"]):
+        print("🔴 場面が合わない: 枚 %s ｜ 基準 %s" % (sorted(names), sorted(st["scenes"])))
+        return 1
+    for n, s in st["scenes"].items():
+        for f in (s["file"], s["mask"]):
+            if not same_bytes(os.path.join(BASE, f), os.path.join(a.prev_backup, f)):
+                print("🔴 控えが無いか、置き場の今の枚と違う: %s（控え %s）= 書かない" % (f, a.prev_backup))
+                return 1
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    for n in sorted(names):
+        s = st["scenes"][n]
+        M = np.asarray(Image.open(os.path.join(BASE, s["mask"])).convert("L")) > 127
+        prev = hf.load(os.path.join(BASE, s["file"]))
+        new = hf.load(hf.shot(a.ref_register, n))
+        r = hf.compare(prev, new, M)
+        shutil.copyfile(hf.shot(a.ref_register, n), os.path.join(BASE, s["file"]))
+        s["reregistered"] = {"at": now, "git": hf.git_head(), "src": hf.shot(a.ref_register, n), "prev_diff": r, "note": a.note}
+        print("登録し直し %s/%s（覆い %.2f %% と床 %d / %d は前のまま）｜ 前の基準との差（覆いの外）= 塊の和 %d・最大 %d・数 %d" % (a.name, n, s["mask_pct"], s["floor"]["sum"], s["floor"]["max"], r["sum"], r["max"], r["n"]))
+    st["prev"] = {"registered": st.get("registered"), "git": st.get("git"), "note": st.get("note", "")}
+    st["registered"], st["git"], st["note"] = now, hf.git_head(), a.note
+    meta_save(m)
+    print("[PKG-SHOT] ✅ 登録し直し 組 %s = %d 場面（覆いと床 = 許容は前のまま・前の枚の控え = %s）" % (a.name, len(names), a.prev_backup))
+    return 0
+
+
 def cmd_set(a):
     m = meta_load()
+    if a.ref_register and a.keep_mask:
+        return cmd_set_keep_mask(a, m)
     if a.ref_register:
         if not a.mask or not a.floor:
             print("🔴 登録は 4 本（--ref-register <1> --mask <2> <3> --floor <4>）")
@@ -195,6 +242,8 @@ def main():
     s2.add_argument("--tamper", action="store_true")
     s2.add_argument("--note", default="")
     s2.add_argument("--gate", action="store_true")
+    s2.add_argument("--keep-mask", action="store_true", help="HUD4l: 覆いと床（= 許容）は前のまま、基準の枚だけを --ref-register の枚に替える")
+    s2.add_argument("--prev-backup", default="", help="HUD4l: 前の枚の控えの dir（置き場の今の枚と 1 バイトも違わない写しが要る）")
     a = ap.parse_args()
     if a.cmd == "startup":
         return cmd_startup(a)

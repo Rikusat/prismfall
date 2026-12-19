@@ -2,6 +2,7 @@
 #include "XGearLookLA.h"
 #include "XGearLookLB.h"          // L-B ビット 32: ブルームの閾値と強さ（芯に合わせる）
 
+#include "XGearCCBoard.h"         // 🔴 HUD4l: 盤面の表（クライアントにも在る）= 網のクライアントのモード
 #include "XGearCCGameMode.h"
 #include "XGearF1GameMode.h"
 #include "XGearTuning.h"
@@ -35,6 +36,11 @@ static float GXGearLASeqSec = 2.f;
 static FAutoConsoleVariableRef CVarXGearLASeqSec(TEXT("xgear.LASeqSec"), GXGearLASeqSec, TEXT("xgear.LASeq の 1 段の秒数（既定 2）"));
 static float GXGearLASeqStart = 0.f;
 static FAutoConsoleVariableRef CVarXGearLASeqStart(TEXT("xgear.LASeqStart"), GXGearLASeqStart, TEXT("xgear.LASeq を始める秒（起動からの実秒）"));
+// 🔴 HUD4l（Ric 2026-12-19・docs/78 §5z-59「そろえる」）: 網のクライアント（規則の側 = GameMode が居ない世界）のモードを、盤面の表（UXGearCCBoard）に聞く。
+//    前 = GameMode に聞いていた = クライアントでは必ず「掛けない」（彩度 1.00・ブルーム 0.68・LUT 無し・挙動のビット 16 も切れていた = HUD4k §2b）
+static int32 GXGearLAClient = 1;
+static FAutoConsoleVariableRef CVarXGearLAClient(TEXT("xgear.LAClient"), GXGearLAClient,
+	TEXT("HUD4l: 網のクライアントの L-A（色の仕上げ・挙動）。1 = 既定 = 盤面の表に聞く（確認部屋と同じ見え）/ 0 = 前の作り（クライアントは掛けない）。見た目だけ"));
 
 namespace
 {
@@ -45,6 +51,7 @@ namespace
 	FString GLastParam = TEXT("<init>");
 	TMap<FString, float> GParams;
 	int32 GLoggedGen = -1;
+	int32 GLastModeSeen = -1;   // 🔴 HUD4l: モードが替わったら読み戻しの行を出し直す
 	float GTurbo = 0.f;
 	double GTurboAt = -1.0;
 	double GLogAt = -1.0;
@@ -99,6 +106,12 @@ XGearLookLA::EMode XGearLookLA::Mode(const UWorld* W)
 	if (!W) { return EMode::None; }
 	if (AXGearCCGameMode* G = AXGearCCGameMode::Get(W)) { return G->IsKitBoard() ? EMode::CC : EMode::None; }
 	if (Cast<AXGearF1GameMode>(W->GetAuthGameMode())) { return GXGearLookTitlePin != 0 ? EMode::None : EMode::PF; }
+	// 🔴 HUD4l: 網のクライアント = GameMode が居ない。盤面の表（世界の部品・サーバーにもクライアントにも在る・GameMode::IsKitBoard と同じ表）に聞く。
+	//    表は手元の盤面の見え（AXGearCCBoardView の BeginPlay）が読む = 読まれる前は前と同じ「掛けない」
+	if (GXGearLAClient != 0 && W->GetNetMode() == NM_Client)
+	{
+		if (const UXGearCCBoard* Bk = UXGearCCBoard::Get(W)) { if (Bk->bLayoutLoaded && Bk->IsKitBoard()) { return EMode::CC; } }
+	}
 	return EMode::None;
 }
 
@@ -261,6 +274,15 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 		ParseParams();
 		++GGen;
 		GLogAt = FPlatformTime::Seconds() + 0.5;    // 次の数フレームで部品が配られてから読み戻す
+	}
+	{
+		// 🔴 HUD4l: モードが替わった（クライアントで盤面の表が読まれた・xgear.LAClient を替えた）= 読み戻しの行を出し直す
+		const int32 ModeNow = int32(Mode(W));
+		if (ModeNow != GLastModeSeen)
+		{
+			if (GLastModeSeen >= 0) { GLoggedGen = -1; GLogAt = FPlatformTime::Seconds() + 0.5; }
+			GLastModeSeen = ModeNow;
+		}
 	}
 	if (GLogAt > 0.0 && FPlatformTime::Seconds() >= GLogAt && GLoggedGen != GGen)
 	{
