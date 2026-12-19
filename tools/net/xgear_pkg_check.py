@@ -50,6 +50,21 @@ NOT_SHIPPED = [
 ]
 
 
+# 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-60 の 3c〜3e・台帳 C-395・C-408）: 配る版（旗 XGEAR_WITH_PROBE = 0）から外した字。
+#   (字, 種類, 測る版に在るはずか)。開発の版だけの口（#if !UE_BUILD_SHIPPING）は製品の版のどちらにも無いはず。
+DIST_CLOSED = [
+    ("xgear.LA", "閉じた口", 1), ("xgear.LAParam", "閉じた口", 1), ("xgear.LASeq", "閉じた口", 1), ("xgear.LASeqSec", "閉じた口", 1),
+    ("xgear.LASeqStart", "閉じた口", 1), ("xgear.LAClient", "閉じた口", 1), ("xgear.HighQuality", "閉じた口", 1),
+    ("xgear.CCShotJitter", "閉じた口", 1), ("xgear.CCShotJitterDF", "閉じた口", 1), ("xgear.CCFxSet", "閉じた口", 1),
+    ("xgear.CCLookDump", "外した計器", 1),
+    ("xgear.CCKillTest", "開発の版だけ", 0), ("xgear.CCKillTestFrom", "開発の版だけ", 0), ("xgear.CCKillTestNear", "開発の版だけ", 0),
+    ("-XGearFrameRec=", "外した計器", 1), ("XGearExitSample", "外した計器", 1), ("XGearCvarWitness=", "外した計器", 1), ("XGearCvarWitnessLate=", "外した計器", 1),
+    ("-XGearJoinAt=", "外した引数", 1), ("-XGearEntryCover=", "外した引数", 1), ("-XGearPreloadEarly=", "外した引数", 1),
+    ("XGearNoSavedSettings", "外した引数", 1), ("XGearSettingsFile=", "外した引数", 1), ("XGearColorRoll", "外した引数", 1),
+]
+DIST_KEPT = ["-XGearJoin=", "XGearSlowExit"]   # 配る版にも残す字（同じ exe の中の陽性対照）
+
+
 def run_list(args, out):
     with io.open(out, "w", encoding="utf-8", errors="replace") as fh:
         subprocess.run([UNREALPAK] + args, stdout=fh, stderr=subprocess.STDOUT, check=False)
@@ -351,6 +366,32 @@ def main():
             bad += 0 if okf else 1
         else:
             print("  —  F 計器の字: %s ｜ %s（望み --want-probe を渡していない = 見るだけ）" % (txt, os.path.basename(exes[0])))
+        # ---- F2（DIST1・Ric 2026-12-19 §5z-60 の 3c〜3e）: 配る版で閉じた口・外した計器と起動の引数の字の数 ----
+        #   数え方 = UTF-16 の「字そのもの」（名前の後ろが 0 = TEXT("名前") の字。ほかの字の中の言及は数えない = 部分の数は参考に出す）。
+        #   陽性対照 = 同じ exe の中の「配る版にも残す字」（-XGearJoin=・XGearSlowExit）が 1 以上 = 数え方が働いている。
+        rows = []
+        for w, kind, want_meas in DIST_CLOSED:
+            u = w.encode("utf-16-le")
+            rows.append((w, kind, want_meas, blob.count(u + b"\x00\x00"), blob.count(u)))
+        kept = [(w, blob.count(w.encode("utf-16-le") + b"\x00\x00")) for w in DIST_KEPT]
+        okk = all(n >= 1 for _w, n in kept)
+        ktxt = " ・ ".join("%s %d" % (w, n) for w, n in kept)
+        present = ["%s %d" % (w, ex) for w, _k, _m, ex, _s in rows if ex > 0]
+        if a.want_probe == 0:
+            ok2 = not present and okk
+            print("  %s F2 配る版で閉じた口・外した計器と引数の字（字そのもの）: %d 種のうち在る物 %d 種%s ｜ 残す字（陽性対照）: %s"
+                  % ("✅" if ok2 else "❌", len(rows), len(present), ("（%s）" % " ・ ".join(present)) if present else "", ktxt))
+            bad += 0 if ok2 else 1
+        elif a.want_probe == 1:
+            wrong = ["%s %d（望み %s）" % (w, ex, "在る" if m else "無い") for w, _k, m, ex, _s in rows if (ex > 0) != bool(m)]
+            ok2 = not wrong and okk
+            print("  %s F2 測る版の口と引数の字（字そのもの）: 在るはずの %d 種・無いはずの %d 種（開発の版だけの口）のうち望みと違う物 %d 種%s ｜ 残す字: %s"
+                  % ("✅" if ok2 else "❌", sum(1 for r in rows if r[2]), sum(1 for r in rows if not r[2]), len(wrong), ("（%s）" % " ・ ".join(wrong)) if wrong else "", ktxt))
+            bad += 0 if ok2 else 1
+        else:
+            print("  —  F2 閉じた口・外した引数の字: 在る物 %d 種（%s）｜ 残す字: %s（望み --want-probe を渡していない = 見るだけ）" % (len(present), " ・ ".join(present), ktxt))
+        for w, kind, _m, ex, sub in rows:
+            print("       %-24s %-14s 字そのもの %d ｜ 部分 %d" % (w, kind, ex, sub))
     else:
         print("  🔴 F exe が見つからない（%s/*/Binaries/Win64）" % stage)
         bad += 1
