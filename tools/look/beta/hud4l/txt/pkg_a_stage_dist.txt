@@ -1,0 +1,12 @@
+[PKG-CHECK] 梱包 = C:/xgear_tools/hud4l/stage_dist/Windows ｜ 一覧 6015 行（資産 3013・そのほか 3002）｜ 元の Content の資産 4075
+  ✅ A 生のファイル（C++ が Content の下から直に読む物）: 読み口 24 か所・要る 65 個・梱包に無い = 0 個
+  ✅ B 資産（CC の C++ の字 75 個 + 機体の表の鍵 5 個 → 要る資産 2083 個）: 梱包に無い = 0 個 ｜ 元にも無い字（試すだけ）1 個 ｜ CC でない C++ の字 91 個（配らない = 見ない）
+       除いた（配らない物）1 個: /Game/XGear/Maps/XGear_F2 = PRISMFALL の正典マップ（XGearShell.cpp・配る版の Cook のマップはハローベイスンだけ）
+       除いた（配らない物）2 個: /Game/XGear/AI/SEN_CORE_KEEPER/ = PRISMFALL のタイトルの横切り（XGearShell.cpp・CC の入口 xgear.CCFront 1 は PRISMFALL のタイトルを通らない）
+  ✅ B2 資産（CC の名前でない C++ にそのまま書かれた字・元に在る物）: 梱包に無い = 0 個 ｜ 配らない物として除いた 20 個（PRISMFALL の AI の資産 = 機体の表の鍵と RELIC_01 の外: XGearF1GameMode.cpp 9 ・ XGearFoxhound.cpp 10 ・ XGearLunaMater.cpp 1）
+  ✅ C 資産（走らせた証人 = 開発の版の計器の CSV 1 本・読んだ /Game の名前 1005 個）: 梱包に無い = 0 個 ｜ 元にも無い 59 個
+  ✅ C2 資産（開発の版が実際に読んだパッケージ = 計器の一覧 4 本・/Game の名前 1732 個）: 梱包に無い = 0 個 ｜ 元の Content に無い名前 57 個 ｜ 配らない物として除いた 0 個
+  ✅ F 計器の字（配る版 = 無いはず）: -XGearProbe= 無い ・ -XGearExec= 無い ・ xgear.ProbeLoad 無い ｜ XGear5-Win64-Shipping.exe
+  ✅ D 起動のマップ /Game/XGear/Maps/XGear_CCK_HaloB: 梱包に在る
+  ✅ E この PC だけの道（C++ の "C:/…" の字）: CC の C++ = 0 個 ｜ CC でない C++ = 1 個（XGearPawn.cpp:1316 C:/Users/佐藤　陸/prismfall/prismfall）
+[PKG-CHECK] ✅ 欠けの合計 = 0 個

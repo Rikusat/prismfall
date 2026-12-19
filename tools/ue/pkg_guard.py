@@ -27,6 +27,8 @@ PROTECTED = [
     (r"C:\xgear_tools\hud4k\stage_dist", "HUD4k の配る版（build_k3 の旗なしの exe + 同じ中身の固いリンク）"),
     # 🔴 HUD4l（Ric 2026-12-19・docs/96 §6.7）: Ric の参照画の置き場（リポジトリの外・Ric の PC だけ）。git・outputs・配る版に入れない・CC は消さない・写さない（この版では中の画を開かない）
     (r"C:\xgear_tools\ref_private", "Ric の参照画（docs/96 §6.7・リポジトリの外・Ric の PC だけ）= 消さない・写さない・梱包を出さない"),
+    (r"C:\xgear_tools\hud4l\stage", "HUD4l の測る版（build_l2 の計器つきの exe + HUD4j の測る版の中身の固いリンク）= Ric の PC の外へ出さない"),
+    (r"C:\xgear_tools\hud4l\stage_dist", "HUD4l の配る版（build_l2 の旗なしの exe + 同じ中身の固いリンク）= 確認部屋で見る製品の版"),
 ]
 
 
@@ -64,8 +66,9 @@ def selftest():
         r"C:\xgear_tools\hud4k\stage", "/c/xgear_tools/hud4k/stage_dist/Windows", r"C:\xgear_tools\hud4k",
         r"C:\xgear_tools\hud4j\stage", "/c/xgear_tools/hud4j/stage/Windows", r"C:\xgear_tools\hud4j\stage_dist", "C:/xgear_tools/hud4j/STAGE_DIST_FULL/", r"C:\xgear_tools\hud4j",
         r"C:\xgear_tools\ref_private", "/c/xgear_tools/ref_private/", r"c:\XGEAR_TOOLS\Ref_Private\sub", r"C:\xgear_tools\hud4l\..\ref_private",
+        r"C:\xgear_tools\hud4l\stage", "/c/xgear_tools/hud4l/stage_dist/Windows", r"C:\xgear_tools\hud4l",
     ]
-    good = [r"C:\xgear_tools\hud4i\stage", r"C:\xgear_tools\hud4i\stage_dist", r"C:\xgear_tools\pkg1\stage", r"C:\xgear_tools\pkg1\stage_dist", r"C:\xgear_tools\hud4k\stage2", r"C:\xgear_tools\hud4l\stage", r"C:\xgear_tools\hud4j\stage2", r"C:\xgear_tools\pkg1\stage2", r"C:\xgear_tools\pkg1\stage_dist2", r"C:\xgear_tools\pkg_ship",
+    good = [r"C:\xgear_tools\hud4i\stage", r"C:\xgear_tools\hud4i\stage_dist", r"C:\xgear_tools\pkg1\stage", r"C:\xgear_tools\pkg1\stage_dist", r"C:\xgear_tools\hud4k\stage2", r"C:\xgear_tools\hud4l\stage2", r"C:\xgear_tools\hud4j\stage2", r"C:\xgear_tools\pkg1\stage2", r"C:\xgear_tools\pkg1\stage_dist2", r"C:\xgear_tools\pkg_ship",
             r"C:\UE\XGear5\Saved\StagedBuilds", r"C:\xgear_tools\load1\stage2", r"C:\xgear_tools\pkg1\stage_loose2", r"C:\xgear_tools\ref_private2", r"C:\xgear_tools\hud4l\stage_x"]
     ng = 0
     for b in bad:
