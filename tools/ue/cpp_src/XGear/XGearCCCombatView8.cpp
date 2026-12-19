@@ -177,10 +177,17 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive)
 {
 	const FLinearColor Lime = FLinearColor::FromSRGBColor(FColor(178, 255, 72));   // #B2FF48（Ric）
+	// 塗りの帯（材 Thread = 暗い縁つき・明るい背景でも沈まない）: 糸とロックの角の印に使う
+	auto Line = [&](uint64 Key, const FVector& A, const FVector& B, float Al, float Wd, float Taper)
+	{
+		const FVector D = B - A; const float Len = float(D.Size());
+		if (Len < 4.f) { return; }
+		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, Wd / 100.f, 1.f)), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Len, Taper, 1.5f, 0.f);
+	};
 	const FVector To = H.To.IsValid() ? H.To->GetActorLocation() + FVector(0.f, 0.f, 90.f) : H.ToPos;
 	H.ToPos = To;
 	const float HitAge = Tt - H.Dur;
-	if (HitAge > 0.95f) { return false; }
+	if (HitAge > 1.35f) { return false; }
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 	if (UWorld* W = GetWorld()) { if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); } }
 	const FRotator Face = FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).Rotator();
@@ -194,13 +201,14 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const float Flash = (LockAge >= 0.25f) ? FMath::Exp(-(LockAge - 0.25f) / 0.08f) : 0.f;
 		// 4 つの角の印（外から縮んで合う・合った瞬間に線が太くなる）: カメラへ向いた面の上の帯 2 本ずつ
 		const FVector Rt = FRotationMatrix(CamR).GetScaledAxis(EAxis::Y), Uv = FRotationMatrix(CamR).GetScaledAxis(EAxis::Z);
-		const float Hx = 250.f + 150.f * (1.f - X), Hy = 140.f + 90.f * (1.f - X), Lg = 75.f, Wd = (LockAge >= 0.25f) ? 9.f + 6.f * Flash : 6.f;
+		const float Kd = FMath::Clamp(float(FVector::Dist(CamP, To)) / 1500.f, 0.7f, 3.f);   // カメラから遠い相手でも印の大きさと線の太さを保つ
+		const float Hx = (250.f + 150.f * (1.f - X)) * FMath::Max(Kd, 1.f), Hy = (140.f + 90.f * (1.f - X)) * FMath::Max(Kd, 1.f), Lg = 95.f * Kd, Wd = ((LockAge >= 0.25f) ? 13.f + 9.f * Flash : 10.f) * Kd;
 		for (int32 c = 0; c < 4; ++c)
 		{
 			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
 			const FVector Cn = To + Rt * (Sx * Hx) + Uv * (Sy * Hy);
-			DrawX2Beam(XK(Obj, 40 + c * 2), Cn, Cn - Rt * (Sx * Lg), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Wd, 0.f, 1.f, 0.f, 0.5f);
-			DrawX2Beam(XK(Obj, 41 + c * 2), Cn, Cn - Uv * (Sy * Lg), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Wd, 0.f, 1.f, 0.f, 0.5f);
+			Line(XK(Obj, 40 + c * 2), Cn + Rt * (Sx * Wd * 0.5f), Cn - Rt * (Sx * Lg), Al, Wd, 0.f);
+			Line(XK(Obj, 41 + c * 2), Cn + Uv * (Sy * Wd * 0.5f), Cn - Uv * (Sy * Lg), Al, Wd, 0.f);
 		}
 		if (Flash > 0.02f) { X2Draw(XK(Obj, 10), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(Face, To, FVector(0.5f + 0.8f * (1.f - Flash))), FLinearColor(1.f, 1.f, 1.f, 1.f), 0.f, 0.f, Flash * 0.8f, 0.f); }   // 合った瞬間の光
 		X2Draw(XK(Obj, 11), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform((Face.Quaternion() * FQuat(FVector::UpVector, Tw * 1.4f)).Rotator(), To, FVector(0.9f + 0.6f * (1.f - X))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.8f), 14.f, 0.f, Al * 0.55f, 1.f);
@@ -261,10 +269,10 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			FVector A = Pos + Off;
 			for (int32 s = 0; s < 3; ++s)
 			{
-				const float Back = Sz * (26.f + 36.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 1.3 倍・撮り d1 = 2 倍は真っ直ぐな線に見えた）
+				const float Back = Sz * (34.f + 50.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 1.8 倍 = 進む向きの後ろへ流れる）
 				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (9.f + 11.f * float(s));
 				const FVector B = Past(Back) + Off * (1.f - 0.22f * float(s + 1)) - Up * (14.f * float(s + 1)) + FVector(Sw, -Sw * 0.6f, 0.f);
-				DrawX2Beam(XK(Obj, 20 + k * 3 + s), A, B, FLinearColor(Lime.R, Lime.G, Lime.B, 0.85f - 0.22f * float(s)), 9.f - 2.2f * float(s), 0.f, 1.f, 0.f, 0.6f);
+				Line(XK(Obj, 20 + k * 3 + s), A, B, 0.95f - 0.20f * float(s), (15.f - 3.5f * float(s)) * Sz, (s == 2) ? 1.f : 0.f);
 				A = B;
 			}
 		}
@@ -273,17 +281,25 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	{
 		// 当たる: 傘がほどけて外へ散る（0.5 秒）+ 相手の機体を黄緑の輪 2 本が下から上へ通る（0.9 秒）
 		if (bLive && GRiDemoNeg == 0 && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }   // 光のかけらが味方へ降る
-		const float Un = FMath::Clamp(HitAge / 0.5f, 0.f, 1.f);
+		const float Un = FMath::Clamp(HitAge / 0.6f, 0.f, 1.f);
+		if (!bNeg)
+		{
+			// 味方に残る光（1.3 秒かけて消える）と、足元から広がる輪（0.7 秒・減速）
+			const float Xg = FMath::Clamp(HitAge / 1.3f, 0.f, 1.f);
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(FQuat::Identity, To - Up * 70.f, FVector(1.8f + 0.3f * XEo(Xg))), Lime, 1.f, 1.f, 0.30f * (1.f - Xg) * FMath::Min(1.f, HitAge / 0.12f), 0.f);
+			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
+			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, To - Up * 82.f, FVector(1.2f + 3.2f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, 1.f - Xe, 0.f); }
+		}
 		if (Un < 1.f)
 		{
-			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (60.f * Un * Un), FVector(Sz * (1.f + 0.9f * XEo(Un)))), Lime, 1.f, 0.f, 0.75f * (1.f - Un), XEi(Un));   // 味方の機体を覆わない（撮り e2）
+			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (70.f * XEo(Un)), FVector(Sz * (1.f + 1.2f * XEo(Un)))), Lime, 1.f, 0.f, 0.85f * (1.f - Un * Un), XEi(Un));   // 傘が開いて相手にかぶさる
 			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3, FVector(Sz * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f - Un, Un);
 		}
-		for (int32 r = 0; r < (bNeg ? 0 : 2); ++r)
+		for (int32 r = 0; r < (bNeg ? 0 : 3); ++r)
 		{
-			const float Xr = FMath::Clamp((HitAge - 0.12f * float(r)) / 0.78f, 0.f, 1.f);
+			const float Xr = FMath::Clamp((HitAge - 0.16f * float(r)) / 0.85f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, To + Up * (-110.f + 230.f * XEo(Xr)), FVector(2.4f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, FMath::Sin(Xr * PI), 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, To + Up * (-110.f + 230.f * XEo(Xr)), FVector(2.4f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, FMath::Sin(Xr * PI), 0.f);
 		}
 	}
 	return true;
