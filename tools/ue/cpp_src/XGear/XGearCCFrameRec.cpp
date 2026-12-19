@@ -245,6 +245,8 @@ XGearCCFrameRec::FScope::~FScope()
 //   -XGearJoin=<行き先>: 製品の版は起動の引数の行き先（マップの URL）を使わない = 起動のマップ（TITLE）が立った後に、ここからサーバーへ入る（1 回だけ）。
 //   前（LOAD1〜HUD4l）は計器の引数（-XGearFrameRec=）がある時だけ働いた = DIST1 で計器から切り離した（測る版の使い方は同じ = 両方の引数を渡す）。
 //   -XGearJoinAt=<秒>（プロセスの始まりからの秒）は測る版だけ（配る版 = 0 = 最初のフレーム）。
+//   🔴 監査 net_audit_dist1 判断できない 3 の直し: 値は「行き先の名前か IPv4[:番号]」の形だけを受ける（英数字・. ・- と、: の後の 1〜5 桁）。
+//      マップの道（/Game/…）・?listen・?game=・?SpectatorOnly=1 などの付け足しは受けない = 入る道は 1 つ（サーバーへのログイン）だけ。形が違えば何もしない。
 namespace
 {
 	struct FXGearJoinSt
@@ -274,6 +276,19 @@ namespace
 	FDelayedAutoRegisterHelper GXGearJoinInit(EDelayedRegisterRunPhase::ObjectSystemReady, []()
 	{
 		if (!FParse::Value(FCommandLine::Get(), TEXT("-XGearJoin="), GJoin.Addr) || GJoin.Addr.IsEmpty()) { return; }
+		{
+			// 形の検め（上の注）: host[:port] だけ
+			const FString& A = GJoin.Addr;
+			int32 Colon = INDEX_NONE;
+			A.FindChar(TEXT(':'), Colon);
+			const FString Host = (Colon == INDEX_NONE) ? A : A.Left(Colon);
+			const FString Port = (Colon == INDEX_NONE) ? FString() : A.Mid(Colon + 1);
+			bool bOk = !Host.IsEmpty() && Host.Len() <= 253 && (Colon == INDEX_NONE || (Port.Len() >= 1 && Port.Len() <= 5));
+			for (const TCHAR C : Host) { bOk = bOk && (FChar::IsAlnum(C) || C == TEXT('.') || C == TEXT('-')); }
+			for (const TCHAR C : Port) { bOk = bOk && FChar::IsDigit(C); }
+			if (bOk && !Port.IsEmpty()) { const int32 PortN = FCString::Atoi(*Port); bOk = PortN >= 1 && PortN <= 65535; }
+			if (!bOk) { GJoin.Addr.Reset(); XGearCCFrameRec::Mark(TEXT("join_rejected"), false); return; }
+		}
 #if XGEAR_WITH_PROBE
 		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoinAt="), GJoin.At);
 #endif
