@@ -473,6 +473,12 @@ def x2_input(m, nm, x, y, d, team, name):
         tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
         link(c, "", tr, "", name)
         return tr
+    if nm == "Vc":
+        # RI1 段 1（X3）: 頂点の色（4 つ組）。色の出力ピンは ""（"RGB" では黙って繋がらない = 21_build_cc_view_emissive.py の注）・A は "A"
+        vc = ex(m, unreal.MaterialExpressionVertexColor, x - 220, y)
+        ap = ex(m, unreal.MaterialExpressionAppendVector, x, y)
+        link(vc, "", ap, "A", name); link(vc, "A", ap, "B", name)
+        return ap
     if nm == "Op":
         # 技の抜けを埋める回: 画素の部品の中の位置（世界 → 部品）= 機体の写しの模様が船体に付いて動く
         wp = ex(m, unreal.MaterialExpressionWorldPosition, x - 220, y)
@@ -559,6 +565,8 @@ def make_x2(key, d, team):
     if d.get("usage") == "particle":
         for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES):
             mel.set_material_usage(m, use)
+    if d.get("usage") == "ribbon":   # RI1 段 1: Niagara のリボンの描き手（旗が無いと既定の材に落ちる = 前の回は「1 本も描かれなかった」）
+        mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_RIBBONS)
     mel.recompile_material(m)
     eal.save_asset(path)
     return path

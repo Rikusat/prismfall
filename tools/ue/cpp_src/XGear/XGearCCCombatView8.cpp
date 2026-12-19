@@ -15,6 +15,9 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 
 namespace
 {
@@ -31,7 +34,7 @@ namespace
 #if !UE_BUILD_SHIPPING
 	int32 GRiDemo = 0;
 	FAutoConsoleVariableRef CVarRiDemo(TEXT("xgear.CCRiDemo"), GRiDemo,
-		TEXT("CC RI1 段 1（開発の版だけ・見えだけ・規則と網に触らない）: 値を置くと 1 回出して 0 に戻る。1 = スローフィールド（自機の足元・半径 14 m・8 秒）/ 2 = 回復の弾（自機からいちばん近い機体へ・居なければ 30 m 前へ）"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・見えだけ・規則と網に触らない）: 値を置くと 1 回出して 0 に戻る。1 = スローフィールド（自機の足元・半径 14 m・8 秒）/ 2 = 回復の弾（自機からいちばん近い機体へ・居なければ 30 m 前へ）/ 3 = リボンが組めるかの試し（自機の 6 m 前で 5 秒 回る）"), ECVF_Cheat);
 	int32 GRiDemoPin = 0;
 	FAutoConsoleVariableRef CVarRiDemoPin(TEXT("xgear.CCRiDemoPin"), GRiDemoPin,
 		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: 1 = スローフィールド / 2 = 回復の弾 を、xgear.CCRiDemoT の秒で止めた姿で描き続ける（時間を止めた撮る口 17 から置く）。0 = 既定 = 描かない"), ECVF_Cheat);
@@ -40,7 +43,7 @@ namespace
 		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: xgear.CCRiDemoPin の姿の秒（出してからの秒。スローフィールドは 8.0 を越えると砕ける所）"), ECVF_Cheat);
 	int32 GRiDemoLoop = 0;
 	FAutoConsoleVariableRef CVarRiDemoLoop(TEXT("xgear.CCRiDemoLoop"), GRiDemoLoop,
-		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: 1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに / 3 = 両方 を出し続ける。0 = 既定"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに / 4 = リボンの試しを 6 秒ごとに 出し続ける。0 = 既定"), ECVF_Cheat);
 #else
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;
 	const float GRiDemoT = 0.f;
@@ -88,10 +91,46 @@ bool AXGearCCCombatView::X3Ready()
 }
 
 // スローフィールド 1 つを、出してからの秒 Age の姿で描く。Age > 寿命 = 砕けて消える所。戻り = まだ描く物が在るか
-bool AXGearCCCombatView::DrawX3Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam)
+bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive)
 {
 	const float EndAge = Age - F.Life;
 	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
+	if (bLive)
+	{
+		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない
+		UWorld* W = GetWorld();
+		const FRotator UpRot(90.f, 0.f, 0.f);
+		auto At = [&](float Frac) -> FVector
+		{
+			const float Th = 2.39996f * float(F.EmitN++);
+			const float Lump = 1.f + 0.07f * FMath::Sin(3.f * Th + 1.f) + 0.05f * FMath::Sin(5.f * Th + 2.f) + 0.03f * FMath::Sin(9.f * Th + 0.4f);
+			const float Rr = F.Rm * Lump * Frac * 100.f, Wy = Th + FMath::DegreesToRadians(F.YawDeg);
+			return FVector(F.Pos.X + Rr * FMath::Cos(Wy), F.Pos.Y + Rr * FMath::Sin(Wy), F.Pos.Z + 8.f);
+		};
+		if (Age >= 0.30f && Age <= 1.30f && Age >= F.NextFrost)   // 広がる先の白いもや
+		{
+			F.NextFrost = Age + 0.07f;
+			const float G = IceG(Age);
+			for (int32 k = 0; k < 3; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Frost"), At(G), UpRot, true); }
+		}
+		if (Age >= 0.45f && Age <= 1.12f && Age >= F.NextChip)   // 杭の根元から飛ぶかけら（その時に突き出す輪）
+		{
+			F.NextChip = Age + 0.05f;
+			const float Fr = FMath::Clamp((Age - 0.42f) / 0.62f, 0.15f, 0.90f);
+			for (int32 k = 0; k < 2; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Chip"), At(Fr), UpRot, true); }
+		}
+		if (Age >= 0.8f && EndAge < 0.f && Age >= F.NextMote)   // 場が続く間に昇る光の粒
+		{
+			F.NextMote = Age + 0.45f;
+			for (int32 k = 0; k < 3; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Mote"), At(0.92f * FMath::Sqrt(FMath::Frac(0.618034f * float(F.EmitN)))), UpRot, true); }
+		}
+		if (EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける
+		{
+			F.NextShat = EndAge + 0.06f;
+			const float Fr = FMath::Clamp(1.f - EndAge / 0.42f, 0.08f, 1.f);
+			for (int32 k = 0; k < 5; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Shatter"), At(Fr * (0.80f + 0.20f * FMath::Frac(0.37f * float(F.EmitN)))), UpRot, true); }
+		}
+	}
 	const FRotator R0(0.f, F.YawDeg, 0.f);
 	const FVector Ct(F.Pos.X, F.Pos.Y, F.Pos.Z + 4.f);
 	const FLinearColor Glow(0.305f, 0.807f, 1.f, 1.f);   // 根元の光 #96E8FF
@@ -123,7 +162,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, const FX3Field& F, float Age, i
 }
 
 // 回復の弾 1 発を、撃ってからの秒 Tt の姿で描く（Tt < 0 = ロックの印だけ）。戻り = まだ描く物が在るか
-bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw)
+bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive)
 {
 	const FLinearColor Lime = FLinearColor::FromSRGBColor(FColor(178, 255, 72));   // #B2FF48（Ric）
 	const FVector To = H.To.IsValid() ? H.To->GetActorLocation() + FVector(0.f, 0.f, 90.f) : H.ToPos;
@@ -180,6 +219,11 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw)
 			return H.Trail.Num() > 0 ? FVector(H.Trail[0].X, H.Trail[0].Y, H.Trail[0].Z) : Pos;
 		};
 		const float RimR = (0.78f + 0.32f * Open) * Sz * 100.f;
+		if (bLive && Tw >= H.NextShard)   // 副: 傘の縁からちぎれて後ろへ流れる薄い欠片（0.22 秒ごと）
+		{
+			H.NextShard = Tw + 0.22f;
+			XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyShard"), Pos - Dir * (Sz * 30.f), FRotationMatrix::MakeFromX(-Dir).Rotator(), true);
+		}
 		for (int32 k = 0; k < 5; ++k)
 		{
 			const float An = 2.f * PI * float(k) / 5.f + Spin;
@@ -198,6 +242,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw)
 	else
 	{
 		// 当たる: 傘がほどけて外へ散る（0.5 秒）+ 相手の機体を黄緑の輪 2 本が下から上へ通る（0.9 秒）
+		if (bLive && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); }   // 光のかけらが味方へ降る
 		const float Un = FMath::Clamp(HitAge / 0.5f, 0.f, 1.f);
 		if (Un < 1.f)
 		{
@@ -218,7 +263,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X3);
 	UWorld* W = GetWorld();
-	const bool bAny = GRiDemo != 0 || GRiDemoPin != 0 || GRiDemoLoop != 0 || X3Fields.Num() > 0 || X3Heals.Num() > 0;
+	const bool bAny = GRiDemo != 0 || GRiDemoPin != 0 || GRiDemoLoop != 0 || X3Fields.Num() > 0 || X3Heals.Num() > 0 || X3Rib.IsValid() || X3PinKind != 0;
 	if (!W || !bAny) { return; }   // 🔴 口を使わない間は何も読まない・何も描かない
 	if (!XGearCCFx2::Gap(W) || !X2Ready() || !X3Ready()) { X3Fields.Reset(); X3Heals.Reset(); return; }
 	const float Tw = W->GetTimeSeconds();
@@ -265,6 +310,22 @@ void AXGearCCCombatView::TickX3(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 回復の弾の見え（口・規則なし）: 出した %d 回目 ｜ 相手 %s・距離 %.1f m・飛ぶ %.2f 秒（%.1f 拍）"), NX3[1], Best ? *Best->GetName() : TEXT("無し（30 m 前の点）"), FVector::Dist(H.From, H.ToPos) / 100.f, H.Dur, H.Dur / KPulse);
 		return true;
 	};
+	auto MakeRibbon = [&]()
+	{
+		// リボンが組めるかの試し: 雛形の「動いた道に帯が残る」系を、動く出し手に付ける（前の回は出し手を動かしていなかった）
+		if (!Me || X3Rib.IsValid()) { return; }
+		UNiagaraSystem* Sys = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/XGear/VFX2/NS_X2_Gp_X3Ribbon_N.NS_X2_Gp_X3Ribbon_N"));
+		X3RibC = Me->GetActorLocation() + Me->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 150.f);
+		X3RibT0 = Tw;
+		if (Sys) { X3Rib = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, Sys, X3RibC + FVector(300.f, 0.f, 0.f), FRotator::ZeroRotator, FVector(1.f), false, true, ENCPoolMethod::None, true); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] リボンの試し: 系 %s・部品 %s ｜ 自機の 6 m 前で 5 秒 回す（半径 3 m・1 秒に約 0.64 周）"), Sys ? TEXT("読めた") : TEXT("🔴 無い"), X3Rib.IsValid() ? TEXT("出した") : TEXT("🔴 出せない"));
+	};
+	if (X3Rib.IsValid())
+	{
+		const float Tr = Tw - X3RibT0;
+		if (Tr > 5.f) { X3Rib->DestroyComponent(); X3Rib = nullptr; }
+		else { X3Rib->SetWorldLocation(X3RibC + FVector(FMath::Cos(Tr * 4.f) * 300.f, FMath::Sin(Tr * 4.f) * 300.f, 60.f * FMath::Sin(Tr * 7.f))); }
+	}
 	if (GRiDemo != 0)
 	{
 		const int32 K = GRiDemo;
@@ -273,20 +334,22 @@ void AXGearCCCombatView::TickX3(float Dt)
 #endif
 		if (K == 1) { MakeField(); }
 		else if (K == 2) { MakeHeal(0.65f); }
+		else if (K == 3) { MakeRibbon(); }
 	}
 	if (GRiDemoLoop != 0)
 	{
 		if ((GRiDemoLoop & 1) != 0 && Tw >= X3LoopNext[0]) { X3LoopNext[0] = Tw + 9.5f; MakeField(); }
 		if ((GRiDemoLoop & 2) != 0 && Tw >= X3LoopNext[1]) { X3LoopNext[1] = Tw + 3.5f; MakeHeal(0.65f); }
+		if ((GRiDemoLoop & 4) != 0 && Tw >= X3LoopNext[2]) { X3LoopNext[2] = Tw + 6.f; MakeRibbon(); }
 	}
 	// 時間で進む物
 	for (int32 i = X3Fields.Num() - 1; i >= 0; --i)
 	{
-		if (DrawX3Field(100 + uint32(i), X3Fields[i], Tw - X3Fields[i].T0, Lt)) { ++NX3[2]; } else { X3Fields.RemoveAt(i); }
+		if (DrawX3Field(100 + uint32(i), X3Fields[i], Tw - X3Fields[i].T0, Lt, true)) { ++NX3[2]; } else { X3Fields.RemoveAt(i); }
 	}
 	for (int32 i = X3Heals.Num() - 1; i >= 0; --i)
 	{
-		if (DrawX3Heal(200 + uint32(i), X3Heals[i], Tw - X3Heals[i].T0, Tw)) { ++NX3[3]; } else { X3Heals.RemoveAt(i); }
+		if (DrawX3Heal(200 + uint32(i), X3Heals[i], Tw - X3Heals[i].T0, Tw, true)) { ++NX3[3]; } else { X3Heals.RemoveAt(i); }
 	}
 	// 止めた姿（撮り用）: 最初に置いた時の自機の所に留め、xgear.CCRiDemoT の秒の姿を描き続ける
 	if (GRiDemoPin != X3PinKind)
@@ -308,7 +371,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 止めた姿（xgear.CCRiDemoPin %d）: %s"), X3PinKind, X3PinKind == 0 ? TEXT("外した") : (Me ? TEXT("自機の所に置いた") : TEXT("🔴 自機が居ない")));
 	}
-	if (X3PinKind == 1) { if (DrawX3Field(1, X3PinF, GRiDemoT, Lt)) { ++NX3[2]; } }
+	if (X3PinKind == 1) { if (DrawX3Field(1, X3PinF, GRiDemoT, Lt, false)) { ++NX3[2]; } }
 	else if (X3PinKind == 2)
 	{
 		// 止めた姿の糸: 過ぎた道の控えを、その秒の手前 0.4 秒ぶんの道から作り直す（時間が止まっていても同じ姿）
@@ -328,7 +391,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 				X3PinH.Trail.Add(FVector4f(float(Ps.X), float(Ps.Y), float(Ps.Z), Tw - 0.02f * float(s)));
 			}
 		}
-		if (DrawX3Heal(2, X3PinH, Tt, Tw)) { ++NX3[3]; }
+		if (DrawX3Heal(2, X3PinH, Tt, Tw, false)) { ++NX3[3]; }
 	}
 	if (Tw - X3LogT >= 10.f || Tw < X3LogT)
 	{

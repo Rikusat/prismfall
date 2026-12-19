@@ -523,6 +523,7 @@ def ice_spikes(seed=7, nbig=22):
     """氷の杭の束（1 つの網・描画 1 回）= 六角の柱 + 尖った頭・外へ 10〜26° 傾く・大きい杭のまわりに小さい杭 1〜3 本（見本 v1）。
        突き出しは材の押し出し（WPO）で: 頂点ごとに「畳んだ位置から立った位置への矢」を UV に持つ（色の 8 ビットに入れない = 精度）。
        UV0 = (高さの割合 0 根元〜1 先, 杭ごとの乱数) / UV1 = 矢の x・y cm / UV2 = (矢の z cm, 突き出す時刻 秒) / UV3 = (中心からの割合 0〜1, 面ごとの乱数)
+       頂点の色 RGB = 三角形の重心の座標（頂点で 1・向かいの辺で 0）= 材が面の縁の白い線を描く。四角を割った対角線は、向かいの頂点の成分を 3 頂点とも 1 にして出さない
        置き方: 中心から 2.4 m より外・縁の 0.9 倍より内・大きい杭どうしは 2.2 m 離す。半径 6 m の内は疎らに小さく（中に居る機体を隠さない = 設計 §8.4）"""
     rng = random.Random(seed)
     m = Mesh()
@@ -571,20 +572,24 @@ def ice_spikes(seed=7, nbig=22):
         ysh = hh * 0.52
         apex = ((u * 100.0 + hh * tx, v * 100.0 + hh * ty, hh), (hh * tx, hh * ty, hh))
 
-        def face(pts):
+        def face(pts, hide=None):
             A, B, C = pts[0][0], pts[1][0], pts[2][0]
             nrm = _n(_cross(_sub(B, A), _sub(C, A)))
             cen = ((A[0] + B[0] + C[0]) / 3 - u * 100.0, (A[1] + B[1] + C[1]) / 3 - v * 100.0)
             if nrm[0] * cen[0] + nrm[1] * cen[1] < 0:   # 外向きにそろえる
                 nrm = (-nrm[0], -nrm[1], -nrm[2]); pts = [pts[0], pts[2], pts[1]]
             fr = rng.random()
-            ids = [m.vert(p, nrm, (w[2] / hh, rs), (w[0], w[1]), (w[2], te), (frac, fr)) for (p, w) in pts]
+            hi = pts.index(hide) if hide is not None else -1   # 対角線の向かいの頂点
+            ids = []
+            for i, (p, w) in enumerate(pts):
+                col = [1.0 if (j == i or j == hi) else 0.0 for j in range(3)] + [1.0]
+                ids.append(m.vert(p, nrm, (w[2] / hh, rs), (w[0], w[1]), (w[2], te), (frac, fr), tuple(col)))
             m.tri(ids[0], ids[1], ids[2])
 
         for k in range(n):
             b0, b1 = at(k, 0.0, br), at(k + 1, 0.0, br)
             s0, s1 = at(k, ysh, br * 0.80), at(k + 1, ysh, br * 0.80)
-            face([b0, b1, s1]); face([b0, s1, s0]); face([s0, s1, apex])
+            face([b0, b1, s1], hide=b1); face([b0, s1, s0], hide=s0); face([s0, s1, apex])
     return m
 
 

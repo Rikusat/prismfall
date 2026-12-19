@@ -185,6 +185,13 @@ namespace
 	// p237: 爆発のコマ送りの絵（1 枚の粒・粒の年齢でコマが進む）/ 尾の絵の弾の筋
 	FEm BoomT(float Size, float Life) { FEm E = Flash(Size, Life); E.Mat = TEXT("Boom2"); return E; }   // p251: 火と煙の塊（Boom）→ 衝撃の輪（Boom2）
 	FEm TracerSprite2(float SpeedCmS, float Life, float WidthCm, float LenCm) { FEm E = TracerSprite(SpeedCmS, Life, WidthCm, LenCm); E.Mat = TEXT("TracerS2"); return E; }
+	// 🔴 RI1 段 1: リボンが組めるかの試し（前の回 p200 = 「1 本も描かれなかった」・その時は材にリボンの使い道の旗が無く、出し手も動かしていなかった）
+	FEm Ribbon3Probe()
+	{
+		FEm E; E.Template = TEXT("LocationBasedRibbon"); E.Mat = TEXT("Ribbon3@N");
+		E.Ov = { OF(TEXT("InitializeParticle.Ribbon Width"), 16.f), OF(TEXT("InitializeParticle.Lifetime"), 0.6f), OF(TEXT("EmitterState.Loop Duration"), 8.f) };
+		return E;
+	}
 	[[maybe_unused]] FEm Ribbon(float WidthCm, float Life)   // 🔴 p200: この雛形の帯は 1 本も描かれなかった（記録として残す・表では使わない）
 	{
 		FEm E; E.Template = TEXT("LocationBasedRibbon"); E.Mat = TEXT("Tracer");
@@ -1681,6 +1688,14 @@ namespace
 		Add(TEXT("Gp_CloakBreak"), { X1Card(TEXT("^BurstC@N"), 3, 70.f, 140.f, 0.14f, 0.22f, 60.f), Cry(TEXT("CrystalP@N"), 1, 8, 0.4f, 0.7f, 300.f, 900.f, 180.f, 0.10f, 0.24f, -1500.f, 0.6f) });
 		Add(TEXT("Gp_ScanPing"),   { X1Puff(TEXT("Glint"), 3, 18.f, 34.f, 0.4f, 0.6f, 20.f, 30.f, 80.f, 60.f), X1Sparks(TEXT("^SparkC@N"), 4, 0.12f, 0.20f, 300.f, 700.f, 30.f, 3.f, 20.f, 5.f, 40.f, 0.f) });
 		Add(TEXT("Gp_LandMote"),   { X1Puff(TEXT("Glint"), 2, 12.f, 20.f, 0.6f, 0.9f, 150.f, 10.f, 40.f, 90.f) });
+		// 🔴 RI1 段 1（X3・docs/96 §6.5・§6.6・設計 tools/look/beta/ri1/DESIGN_ri1.md §8.4・§8.5）: スローフィールドと回復の弾の副と地の層。色 = 氷（I）・黄緑（L）= 中立の色の材（縁の線だけがチームの色 = 材 IcePlate の側）
+		Add(TEXT("Gp_X3Frost"),    { X1Puff(TEXT("FbDust@N"), 2, 110.f, 190.f, 0.45f, 0.70f, 90.f, 30.f, 90.f, 40.f), X1Puff(TEXT("GlintI@N"), 2, 10.f, 18.f, 0.35f, 0.55f, 80.f, 30.f, 80.f, 60.f, 0.03f) });   // 広がる先の白いもや
+		Add(TEXT("Gp_X3Chip"),     { Cry(TEXT("CrystalI@N"), 0, 4, 0.30f, 0.45f, 140.f, 360.f, 70.f, 0.05f, 0.12f, -1500.f, 0.4f), X1Puff(TEXT("GlintI@N"), 2, 8.f, 14.f, 0.25f, 0.40f, 30.f, 40.f, 120.f, -200.f) });   // 杭の根元から飛ぶ小さなかけら
+		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 2, 8.f, 15.f, 1.0f, 1.5f, 90.f, 20.f, 50.f, 70.f) });   // 場が続く間に昇る光の粒
+		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 5, 0.40f, 0.70f, 180.f, 560.f, 80.f, 0.10f, 0.22f, -1200.f, 0.5f), X1Puff(TEXT("FbDust@N"), 1, 120.f, 200.f, 0.5f, 0.8f, 60.f, 30.f, 90.f, 30.f) });   // 終わり: 板と杭が砕けて持ち上がる
+		Add(TEXT("Gp_X3JellyShard"), { Cry(TEXT("CrystalL@N"), 0, 2, 0.40f, 0.60f, 20.f, 90.f, 180.f, 0.035f, 0.075f, -160.f, 1.5f), X1Puff(TEXT("GlintL@N"), 1, 7.f, 12.f, 0.40f, 0.60f, 10.f, 10.f, 30.f, -30.f) });   // 傘の縁からちぎれて後ろへ流れる薄い欠片
+		Add(TEXT("Gp_X3JellyHit"), { Cry(TEXT("CrystalL@N"), 0, 10, 0.40f, 0.70f, 150.f, 520.f, 180.f, 0.05f, 0.12f, -900.f, 0.8f), X1Puff(TEXT("GlintL@N"), 8, 12.f, 24.f, 0.5f, 0.9f, 60.f, 40.f, 140.f, -220.f, 0.03f) });   // 当たる: 傘がほどけて、光のかけらが味方へ降る
+		Add(TEXT("Gp_X3Ribbon"),   { Ribbon3Probe() });   // リボンが組めるかの試し（動く出し手に付ける・材 Ribbon3 = リボンの使い道の旗つき）
 		// 崩した版（批評の物差し）= 最初の層だけ（前の回の表と同じ決まり）
 		{
 			TArray<FSysDef> More;

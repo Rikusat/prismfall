@@ -631,7 +631,8 @@ PLUS = (
     " return float4(col, saturate(a.r * 1.4) * tw * life * inside);"
 )
 _SPARK = _X1["SPARK"]
-GAPC = {"H": (0.30, 1.0, 0.45), "P": (0.72, 0.52, 1.0), "B": (0.55, 0.85, 1.0), "R": (1.0, 0.52, 0.30)}   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
+GAPC = {"H": (0.30, 1.0, 0.45), "P": (0.72, 0.52, 1.0), "B": (0.55, 0.85, 1.0), "R": (1.0, 0.52, 0.30),
+        "I": (0.80, 0.95, 1.0), "L": (0.60, 1.0, 0.18)}   # RI1 段 1（X3）: 氷の白い水色（スローフィールド）・黄緑（回復の弾 #B2FF48 = HP の緑 H と別）。前の 4 つ =   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
 MATS.update({
     "HullFx": dict(code=HULLFX, inputs=["Wp", "N", "V", "Tm", "Op"], params=dict(P4), vparams=dict(COLP), wpo=HULLFX_WPO, wpo_inputs=["N"], team=False, usage="mesh", nf=(40.0, 90.0), onesided=True),
     "Xray": dict(code=XRAY, inputs=["Wp", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 90.0), onesided=True, nodepth=True),
@@ -769,11 +770,11 @@ ICE_PLATE = (
     " float bevel = body * (1.0 - smoothstep(0.0, 0.025, abs(e - inset - 0.15)));"
     " float bright = exp(-max(g * crf - cd, 0.0) / 0.9) * saturate((1.60 - P0) / 0.25) * step(P1, 0.0);"
     " float shim = 0.07 * sin(2.2 * Tm + cc.x * 0.7 + cc.y * 0.4 + h * 6.28);"
-    " float va = lerp(0.20, 0.64, h); float dk = lerp(0.52, 1.18, hb);"
+    " float va = lerp(0.30, 0.72, h); float dk = lerp(0.52, 1.18, hb);"
     " float2 w = p * 1.15 + float2(sin(p.y * 0.9 + Tm * 0.55), cos(p.x * 0.8 - Tm * 0.45)) * 0.35;"
     " float ca = (1.0 - smoothstep(0.0, 0.075, abs(sin(w.x * 2.1 + sin(w.y * 1.7 + h * 6.28))))) * body;"
     " float thin = 1.0 - 0.55 * smoothstep(0.80, 1.0, dd0 / rf);"
-    " float3 col = lerp(" + ICE_D + " * dk, " + ICE_L + ", 0.25 + 0.75 * bright) * Col.rgb * CK;"
+    " float3 col = lerp(" + ICE_D + " * dk, " + ICE_L + ", 0.30 + 0.20 * hb + 0.50 * bright) * Col.rgb * CK;"
     " float al = saturate((va * (1.0 + 0.7 * bright) + shim) * thin) * body;"
     " col = lerp(col, " + WHITE + " * WK, saturate(seam * 0.72 + bevel * 0.18 + ca * 0.22));"
     " al = saturate(al + seam * 0.72 * thin + bevel * 0.10 + ca * 0.10) * alm;"
@@ -788,6 +789,7 @@ ICE_SPIKE = (
     "float hf = UV.x; float rs = UV.y; float te = UV2.y; float fr = UV3.x; float fnd = UV3.y;"
     " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 2.2);"
+    " float eb = min(Vc.r, min(Vc.g, Vc.b)); float edge = 1.0 - smoothstep(0.0, fwidth(eb) * 1.5 + 0.010, eb);"
     " float lb = saturate(dot(n, normalize(float3(-0.55, -0.37, 0.75))));"
     " float3 shd = lerp(" + ICE_D + ", " + ICE_L + ", 0.20 + 0.80 * lb);"
     " float3 col = lerp(" + ICE_GLOW + " * 1.35, shd, smoothstep(0.0, 0.34, hf));"
@@ -797,7 +799,8 @@ ICE_SPIKE = (
     " float tip = sin(saturate((age - 0.12) / 0.10) * 3.14159265) * smoothstep(0.55, 1.0, hf) * step(P1, 0.0);"
     " col = col + " + WHITE + " * (tip * 2.2);"
     " float ek = saturate((P1 - (0.05 + 0.35 * (1.0 - fr) + 0.04 * rs)) / 0.30) * step(0.0, P1);"
-    " float al = (0.80 + 0.14 * fres) * (1.0 - ek * ek * ek) * step(0.0, age);"
+    " col = lerp(col, " + WHITE + " * 1.25, edge * 0.85);"
+    " float al = max(0.84 + 0.12 * fres, edge * 0.96) * (1.0 - ek * ek * ek) * step(0.0, age);"
     " return float4(col * Col.rgb * SK, saturate(al) * Col.a * P2);"
 )
 ICE_SPIKE_WPO = (
@@ -831,9 +834,16 @@ JELLY_WPO = (
     "float3 dl = float3(UV2.x, UV2.y, UV3.x);"
     " return dl * saturate(P0);"
 )
+# ---- リボンが組めるかの試し（Niagara のリボンの描き手・UV = 帯の長さ 0〜1, 幅 0〜1）: 幅の真ん中が明るい黄緑の帯。材にリボンの使い道の旗が要る（usage = "ribbon"）
+RIBBON3 = (
+    "float w = 1.0 - abs(UV.y * 2.0 - 1.0);"
+    " float tail = smoothstep(0.0, 0.25, UV.x) * (1.0 - smoothstep(0.75, 1.0, UV.x));"
+    " return float4(float3(0.445, 1.0, 0.065) * (1.2 + 1.6 * w), saturate(w * 1.4) * (0.35 + 0.65 * tail));"
+)
 MATS.update({
-    "IcePlate": dict(code=sub(ICE_PLATE, CK=1.05, WK=1.7, RK=2.4), inputs=["UV", "Tm"], params=dict(P4, Rm=14.0), vparams=dict(COLP, Rim=(1.0, 0.29, 0.42, 1.0)), team=False, usage="mesh", nf=(60.0, 140.0)),
-    "IceSpike": dict(code=sub(ICE_SPIKE, SK=1.15), inputs=["UV", "UV2", "UV3", "N", "V"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3"], wpo_local=True,
+    "Ribbon3": dict(code=RIBBON3, inputs=["UV"], team=False, usage="ribbon"),
+    "IcePlate": dict(code=sub(ICE_PLATE, CK=1.45, WK=2.3, RK=2.6), inputs=["UV", "Tm"], params=dict(P4, Rm=14.0), vparams=dict(COLP, Rim=(1.0, 0.29, 0.42, 1.0)), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "IceSpike": dict(code=sub(ICE_SPIKE, SK=1.75), inputs=["UV", "UV2", "UV3", "N", "V", "Vc"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3"], wpo_local=True,
                      team=False, usage="mesh", onesided=True, nf=(250.0, 450.0)),
     "Jelly": dict(code=sub(JELLY, JK=1.0), inputs=["UV", "UV1", "UV3", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=JELLY_WPO, wpo_inputs=["UV2", "UV3"], wpo_local=True, team=False, usage="mesh", nf=(40.0, 90.0)),
 })
