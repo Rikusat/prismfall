@@ -771,45 +771,47 @@ ICE_PLATE = (
     " float bevel = body * (1.0 - smoothstep(0.0, 0.025, abs(e - inset - 0.15)));"
     " float bright = exp(-max(g * crf - cd, 0.0) / 0.9) * saturate((1.60 - P0) / 0.25) * step(P1, 0.0);"
     " float shim = 0.07 * sin(2.2 * Tm + cc.x * 0.7 + cc.y * 0.4 + h * 6.28);"
-    " float va = lerp(0.64, 0.93, h); float dk = lerp(0.52, 1.18, hb);"
+    " float va = lerp(0.72, 0.95, h); float dk = lerp(0.52, 1.18, hb);"
     " float2 w = p * 1.15 + float2(sin(p.y * 0.9 + Tm * 0.55), cos(p.x * 0.8 - Tm * 0.45)) * 0.35;"
     " float ca = (1.0 - smoothstep(0.0, 0.075, abs(sin(w.x * 2.1 + sin(w.y * 1.7 + h * 6.28))))) * body;"
     " float thin = 1.0 - 0.55 * smoothstep(0.80, 1.0, dd0 / rf);"
     " float lv = floor(hb * 3.0) * 0.5;"                                                                  # 板ごとの明るさ 3 段（暗い水色・中・白）
     " float3 col = lerp(" + ICE_D + " * dk, " + ICE_L + ", saturate(0.10 + 0.55 * lv + 0.50 * bright)) * Col.rgb * CK;"
-    " float al = saturate((va * (1.0 + 0.7 * bright) + shim) * thin + bright * 0.62) * body;"
-    " col = lerp(col, " + WHITE + " * WK, saturate(seam * 0.72 + bevel * 0.18 + ca * 0.22));"
+    " float al = saturate((va * (1.0 + 0.5 * bright) + shim) * thin + bright * 0.30) * body;"
+    " float run = pow(saturate(sin(Tm * 1.8 - dd0 * 0.8 + h * 2.0)), 3.0);"                                # 継ぎ目を外へ走る光
+    " col = lerp(col, " + WHITE + " * WK, saturate(seam * (0.55 + 0.40 * run) + bevel * 0.18 + ca * 0.22));"
     " al = saturate(al + seam * 0.72 * thin + bevel * 0.10 + ca * 0.10) * alm;"
-    " col = col + " + WHITE + " * (bright * 1.7 * body);"
+    " col = col + " + WHITE + " * (bright * 0.8 * body);"
     " float rk = Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
     " float rl = (1.0 - smoothstep(0.16, 0.30, abs(dd0 - rf))) * rk;"                                  # 硬い線（幅 約 0.3 m）
     " float rg = (1.0 - smoothstep(0.0, 0.85, abs(dd0 - rf))) * rk * 0.55 * step(dd0, rf + 0.85);"     # 線のまわりの薄い光
     " float rc = (1.0 - smoothstep(0.02, 0.07, abs(dd0 - rf))) * rk;"                                   # 線の芯（幅 約 0.1 m）= 白を混ぜる（床が自チームの色でも線が読める）
     " col = lerp(col, lerp(Rim.rgb * RK, " + WHITE + " * WK, rc * 0.65), saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
     " float fw0 = min(fwidth(dd0), 0.5); float live = step(P1, 0.0);"
-    " float fl = (1.0 - smoothstep(0.10 + fw0, 0.32 + fw0 * 2.0, abs(dd0 - g * rf))) * step(0.25, P0) * saturate((1.55 - P0) / 0.25) * live;"   # 広がる先に走る白い線
+    " float fl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.12 + fw0 * 1.5, abs(dd0 - g * rf))) * step(0.25, P0) * saturate((1.55 - P0) / 0.25) * live;"   # 広がる先に走る白い線
     " float xc = saturate(P0 / 0.25); float rcg = 0.4 + 6.0 * (1.0 - xc * xc * xc);"
-    " float cl = (1.0 - smoothstep(0.06 + fw0, 0.20 + fw0 * 2.0, abs(dd0 - rcg))) * step(P0, 0.25) * (0.35 + 0.65 * xc) * live * step(0.0, Rim.a - 0.5);"   # 溜めの輪（6 m → 0.4 m・加速）
-    " col = lerp(col, " + WHITE + " * WK, fl * step(0.0, Rim.a - 0.5)); col = lerp(col, " + ICE_GLOW + " * 2.2, cl);"
+    " float cl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.10 + fw0 * 1.5, abs(dd0 - rcg))) * step(P0, 0.25) * (0.75 + 0.25 * xc) * live * step(0.0, Rim.a - 0.5);"   # 溜めの輪（6 m → 0.4 m・加速）
+    " col = lerp(col, " + ICE_L + " * 1.7, fl * step(0.0, Rim.a - 0.5)); col = lerp(col, " + ICE_GLOW + " * 2.2, cl);"
     " al = max(al, max(fl * 0.95 * step(0.0, Rim.a - 0.5), cl * 0.9));"
-    " float2 sq = p / 0.42 + P3 * 5.1; float2 si = floor(sq); float sh = F.h2(si + 1.3);"
+    " float2 sq = p / 0.60 + P3 * 5.1; float2 si = floor(sq); float sh = F.h2(si + 1.3);"
     " float2 sd = frac(sq) - 0.5 - (float2(F.h2(si + 7.7), F.h2(si + 2.9)) - 0.5) * 0.55;"
     " float tw = pow(saturate(sin(Tm * (1.4 + 2.2 * sh) + sh * 40.0)), 14.0);"
-    " float star = max((1.0 - smoothstep(0.0, 0.035, min(abs(sd.x), abs(sd.y)))) * (1.0 - smoothstep(0.04, 0.24, length(sd))), 1.0 - smoothstep(0.02, 0.07, length(sd)));"
-    " float spk = star * tw * step(0.70, sh) * step(dd0, g * rf * 0.97) * saturate((P0 - 0.9) / 0.4) * live * step(0.0, Rim.a - 0.5);"   # 板の上で瞬く光（地の層）
+    " float star = max((1.0 - smoothstep(0.0, 0.045, min(abs(sd.x), abs(sd.y)))) * (1.0 - smoothstep(0.06, 0.36, length(sd))), 1.0 - smoothstep(0.03, 0.10, length(sd)));"
+    " float spk = star * tw * step(0.55, sh) * step(dd0, g * rf * 0.97) * saturate((P0 - 0.9) / 0.4) * live * step(0.0, Rim.a - 0.5);"   # 板の上で瞬く光（地の層）
     " col = lerp(col, " + WHITE + " * WK, spk); al = max(al, spk * 0.95);"
     " return float4(col, al * Col.a * P2);"
 )
 # ---- 氷の杭（SM_X2_IceSpikes・1 つの網に 58 本）: UV = (高さの割合, 杭ごとの乱数)・UV1 = 矢 xy cm・UV2 = (矢 z cm, 突き出す時刻 秒)・UV3 = (中心からの割合, 面ごとの乱数)
 #      P0 = 出してからの秒 / P1 = 終わり始めてからの秒（負 = まだ）/ P2 = 濃さ / P3 = 未使用。当たりは無い（見えだけ）
 ICE_SPIKE = (
-    "float hf = UV.x; float rs = UV.y; float te = UV2.y; float fr = UV3.x; float fnd = UV3.y;"
+    "float hf = UV.x; float rs = UV.y; float te = 0.34 + (UV2.y - 0.42) * 0.85; float fr = UV3.x; float fnd = UV3.y;"
     " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
     " float fres = pow(1.0 - ndv, 2.2);"
     " float eb = min(Vc.r, min(Vc.g, Vc.b)); float edge = 1.0 - smoothstep(0.0, fwidth(eb) * 1.5 + 0.010, eb);"
     " float lb = saturate(dot(n, normalize(float3(-0.55, -0.37, 0.75))));"
     " float3 shd = lerp(" + ICE_D + " * 0.85, " + ICE_L + ", pow(lb, 1.6));"
     " float3 col = lerp(" + ICE_GLOW + " * 1.35, shd, smoothstep(0.0, 0.34, hf));"
+    " col = lerp(" + WHITE + " * 1.25, col, smoothstep(0.0, 0.10, hf));"
     " col = lerp(col, " + WHITE + ", smoothstep(0.52, 1.0, hf) * 0.80);"
     " col = col * (0.62 + 0.55 * fnd) + " + WHITE + " * (fres * 0.75);"
     " float age = P0 - te;"
@@ -817,11 +819,11 @@ ICE_SPIKE = (
     " col = col + " + WHITE + " * (tip * 2.2);"
     " float ek = saturate((P1 - (0.05 + 0.35 * (1.0 - fr) + 0.04 * rs)) / 0.30) * step(0.0, P1);"
     " col = lerp(col, " + WHITE + " * 1.25, edge * 0.85);"
-    " float al = max(0.60 + 0.25 * fres, edge * 0.96) * (1.0 - ek * ek * ek) * step(0.0, age);"
+    " float al = max(0.76 + 0.18 * fres, edge * 0.96) * (1.0 - ek * ek * ek) * step(0.0, age);"
     " return float4(col * Col.rgb * SK, saturate(al) * Col.a * P2);"
 )
 ICE_SPIKE_WPO = (
-    "float3 w = float3(UV1.x, UV1.y, UV2.x); float te = UV2.y; float fr = UV3.x; float rs = UV.y;"
+    "float3 w = float3(UV1.x, UV1.y, UV2.x); float te = 0.34 + (UV2.y - 0.42) * 0.85; float fr = UV3.x; float rs = UV.y;"
     " float k = F.eo((P0 - te) / 0.14, 0.0);"
     " float ek = saturate((P1 - (0.05 + 0.35 * (1.0 - fr) + 0.04 * rs)) / 0.30) * step(0.0, P1);"
     " k = k * (1.0 - 0.7 * ek * ek * ek);"
@@ -870,9 +872,10 @@ THREAD = (
     " return float4(col, body * ends * Col.a);"
 )
 MATS.update({
+    "ThreadFlat": dict(code=THREAD, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),   # 押し出し無し = 輪の網（UV.y = 内 0 → 外 1）に塗る
     "Thread": dict(code=THREAD, inputs=["UV"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "Ribbon3": dict(code=RIBBON3, inputs=["UV"], team=False, usage="ribbon"),
-    "IcePlate": dict(code=sub(ICE_PLATE, CK=1.45, WK=2.3, RK=2.6), inputs=["UV", "Tm"], params=dict(P4, Rm=14.0), vparams=dict(COLP, Rim=(1.0, 0.29, 0.42, 1.0)), team=False, usage="mesh", nf=(60.0, 140.0)),
+    "IcePlate": dict(code=sub(ICE_PLATE, CK=1.25, WK=2.1, RK=2.6), inputs=["UV", "Tm"], params=dict(P4, Rm=14.0), vparams=dict(COLP, Rim=(1.0, 0.29, 0.42, 1.0)), team=False, usage="mesh", nf=(60.0, 140.0)),
     "IceSpike": dict(code=sub(ICE_SPIKE, SK=1.30), inputs=["UV", "UV2", "UV3", "N", "V", "Vc"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3"], wpo_local=True,
                      team=False, usage="mesh", onesided=True, nf=(250.0, 450.0)),
     "Jelly": dict(code=sub(JELLY, JK=1.0), inputs=["UV", "UV1", "UV3", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=JELLY_WPO, wpo_inputs=["UV2", "UV3"], wpo_local=True, team=False, usage="mesh", nf=(40.0, 90.0)),

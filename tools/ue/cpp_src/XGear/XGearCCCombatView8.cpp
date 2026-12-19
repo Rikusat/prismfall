@@ -166,7 +166,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 		M->SetVectorParameterValue(TEXT("Rim"), FLinearColor(Tc0.R, Tc0.G, Tc0.B, bNeg ? 0.f : 1.f));
 	}
 	// 氷の杭（1 つの網・突き出しは材の押し出し = 中心から外へ順に・1 本 0.14 秒・行き過ぎ無し）。当たりは無い
-	if (Age > 0.40f && !bNeg)
+	if (Age > 0.32f && !bNeg)
 	{
 		X2Draw(XK(Obj, 3), TEXT("IceSpikes"), TEXT("IceSpike_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, 0.f);
 	}
@@ -201,12 +201,12 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const float Flash = (LockAge >= 0.25f) ? FMath::Exp(-(LockAge - 0.25f) / 0.08f) : 0.f;
 		// 4 つの角の印（外から縮んで合う・合った瞬間に線が太くなる）: カメラへ向いた面の上の帯 2 本ずつ
 		const FVector Rt = FRotationMatrix(CamR).GetScaledAxis(EAxis::Y), Uv = FRotationMatrix(CamR).GetScaledAxis(EAxis::Z);
-		const float Kd = FMath::Clamp(float(FVector::Dist(CamP, To)) / 1500.f, 0.7f, 3.f);   // カメラから遠い相手でも印の大きさと線の太さを保つ
-		const float Hx = (250.f + 150.f * (1.f - X)) * FMath::Max(Kd, 1.f), Hy = (140.f + 90.f * (1.f - X)) * FMath::Max(Kd, 1.f), Lg = 95.f * Kd, Wd = ((LockAge >= 0.25f) ? 13.f + 9.f * Flash : 10.f) * Kd;
+		const float Kd = FMath::Clamp(float(FVector::Dist(CamP, To)) / 1500.f, 0.6f, 2.2f);   // 線の太さと長さだけ、カメラからの距離で保つ（枠の大きさは機体に合わせて決まり）
+		const float Hx = 185.f + 120.f * (1.f - X), Hy = 95.f + 70.f * (1.f - X), Lg = 62.f * Kd, Wd = ((LockAge >= 0.25f) ? 6.5f + 5.f * Flash : 5.5f) * Kd;
 		for (int32 c = 0; c < 4; ++c)
 		{
 			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
-			const FVector Cn = To - FVector(0.f, 0.f, 75.f) + Rt * (Sx * Hx) + Uv * (Sy * Hy);   // 印の中心 = 機体の見えの高さ（撮り f1 = 印が上へずれていた）
+			const FVector Cn = To - FVector(0.f, 0.f, 40.f) + Rt * (Sx * Hx) + Uv * (Sy * Hy);   // 印の中心 = 機体の見えの高さ・下の角が床に埋まらない（批評 r2 = 下の 2 つが点に見えた）
 			Line(XK(Obj, 40 + c * 2), Cn + Rt * (Sx * Wd * 0.5f), Cn - Rt * (Sx * Lg), Al, Wd, 0.f);
 			Line(XK(Obj, 41 + c * 2), Cn + Uv * (Sy * Wd * 0.5f), Cn - Uv * (Sy * Lg), Al, Wd, 0.f);
 		}
@@ -224,7 +224,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	const FVector Pos = Bez(H.From, P1, P2, P3, U);
 	FVector Dir = (Bez(H.From, P1, P2, P3, FMath::Min(U + 0.02f, 1.f)) - Bez(H.From, P1, P2, P3, FMath::Max(U - 0.02f, 0.f))).GetSafeNormal();
 	if (Dir.IsNearlyZero()) { Dir = Up; }
-	const float Sz = 0.85f * (1.f - 0.22f * U) * XEo(Tt / 0.15f);   // 傘の半径 m（近づくほど少し小さく・撮り b2 = 0.62 は 20 m 先で小さすぎた）
+	const float Sz = 0.85f * (0.62f + 0.38f * FMath::Clamp(U / 0.30f, 0.f, 1.f)) * (1.f - 0.22f * U) * XEo(Tt / 0.15f);   // 傘の半径 m（近づくほど少し小さく・撮り b2 = 0.62 は 20 m 先で小さすぎた）
 	const float Open = JellyOpen(Tt);
 	const FQuat Q0 = FRotationMatrix::MakeFromZ(Dir).ToQuat();
 	// 出（砲口の輪 0.25 秒）
@@ -269,10 +269,10 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			FVector A = Pos + Off;
 			for (int32 s = 0; s < 3; ++s)
 			{
-				const float Back = Sz * (34.f + 50.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 1.8 倍 = 進む向きの後ろへ流れる）
-				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (9.f + 11.f * float(s));
+				const float Back = Sz * (40.f + 62.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 2.3 倍 = 進む向きの後ろへ流れる）
+				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (12.f + 16.f * float(s));
 				const FVector B = Past(Back) + Off * (1.f - 0.22f * float(s + 1)) - Up * (14.f * float(s + 1)) + FVector(Sw, -Sw * 0.6f, 0.f);
-				Line(XK(Obj, 20 + k * 3 + s), A, B, 0.95f - 0.20f * float(s), (15.f - 3.5f * float(s)) * Sz, (s == 2) ? 1.f : 0.f);
+				Line(XK(Obj, 20 + k * 3 + s), A, B, 0.85f - 0.25f * float(s), (5.5f - 1.2f * float(s)) * Sz, (s == 2) ? 1.f : 0.f);   // 細く・先へ薄く（批評 r2 = 太い棒に見えた）
 				A = B;
 			}
 		}
@@ -285,21 +285,21 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		if (!bNeg)
 		{
 			// 味方に残る光（1.3 秒かけて消える）と、足元から広がる輪（0.7 秒・減速）
-			const float Xg = FMath::Clamp(HitAge / 1.3f, 0.f, 1.f);
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(FQuat::Identity, To - Up * 70.f, FVector(1.8f + 0.3f * XEo(Xg))), Lime, 1.f, 1.f, 0.30f * (1.f - Xg) * FMath::Min(1.f, HitAge / 0.12f), 0.f);
+			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(FQuat::Identity, To - Up * 70.f, FVector(1.45f + 0.2f * XEo(Xg))), Lime, 1.f, 1.f, 0.20f * (1.f - Xg) * (1.f - Xg) * FMath::Min(1.f, HitAge / 0.12f), 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
-			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, To - Up * 82.f, FVector(1.2f + 3.2f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, 1.f - Xe, 0.f); }
+			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 78.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, (1.f - Xe) * 0.9f), 0.f, 0.f, 1.5f, 0.f); }
 		}
 		if (Un < 1.f)
 		{
-			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (70.f * XEo(Un)), FVector(Sz * (1.f + 1.2f * XEo(Un)))), Lime, 1.f, 0.f, 0.85f * (1.f - Un * Un), XEi(Un));   // 傘が開いて相手にかぶさる
+			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (70.f * XEo(Un)), FVector(Sz * (1.f + 0.8f * XEo(Un)))), Lime, 1.f, 0.f, 0.65f * (1.f - Un), XEi(Un));   // 傘が開いて相手にかぶさる
 			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3, FVector(Sz * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f - Un, Un);
 		}
 		for (int32 r = 0; r < (bNeg ? 0 : 3); ++r)
 		{
 			const float Xr = FMath::Clamp((HitAge - 0.16f * float(r)) / 0.85f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, To + Up * (-110.f + 230.f * XEo(Xr)), FVector(2.4f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, FMath::Sin(Xr * PI), 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-60.f + 210.f * XEo(Xr)), FVector(2.2f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Sin(Xr * PI) * 0.9f), 0.f, 0.f, 1.5f, 0.f);
 		}
 	}
 	return true;
