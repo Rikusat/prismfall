@@ -1,6 +1,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCFx2.h"
+#include "XGearCCProbe.h"   // 🔴 DIST1: 旗 XGEAR_WITH_PROBE（配る版 = 0 = xgear.CCFxSet を外す）
 #include "RHI.h"
 #include "RHIStats.h"
 #include "Kismet/GameplayStatics.h"
@@ -27,9 +28,16 @@
 
 namespace
 {
+	// 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-57〜60・台帳 C-395）[配る版で閉じた口]: xgear.CCFxSet（効果の版）は配る版（旗 XGEAR_WITH_PROBE = 0）では
+	//    口ごと外す = 3 に固定。🔴 前の VFX の道（0 = 手触りなし・見えない敵に当たった光などの門が全部は無い道）と素材の回の版（4〜6）には配る版から届かない。
+	//    開発の版・測る版は今のまま（撮りの台本 STATIC と基準の撮り方は替えない）。
+#if XGEAR_WITH_PROBE
 	int32 GFxSet = 3;   // 第 3 段を閉じた（2026-12-04）= 既定 3（戦いの芯 + スキルと奥の手 + 場）。2 = 第 2 段まで / 1 = 第 1 段まで / 0 = 前
 	FAutoConsoleVariableRef CVarFxSet(TEXT("xgear.CCFxSet"), GFxSet,
 		TEXT("CC P1 VFX（docs/78 §5z-9・§5z-10）: 効果の版。0 = 前の VFX のまま（手触りなし）/ 1 = 第 1 段まで（戦いの芯）/ 2 = 第 2 段まで（スキル）/ 3 = 全部（場）= 前の回 ｜ 素材の回: 4 = 戦いの芯の作り直し / 5 = + スキルと奥の手 / 6 = + 場"));
+#else
+	const int32 GFxSet = 3;   // [配る版で閉じた口] xgear.CCFxSet
+#endif
 	struct FShieldRing { FLinearColor H[4]; int32 Next = 0; uint32 Serial = 0; };
 	TMap<TWeakObjectPtr<const AActor>, FShieldRing> ShieldRings;   // 素材の回: 守りの面の被弾（持ち主ごとに新しい 4 つ）
 	int32 NShieldHit = 0;

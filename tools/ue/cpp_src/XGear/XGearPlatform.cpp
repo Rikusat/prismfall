@@ -1,4 +1,5 @@
 #include "XGearPlatform.h"
+#include "XGearCCProbe.h"   // 🔴 DIST1: 旗 XGEAR_WITH_PROBE（配る版 = 0 = 道具の起動の引数を外す）
 
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
@@ -141,12 +142,19 @@ private:
 
 // ---------------------------------------------------------------- §2c ローカル設定ストア
 // 🔴 段 6: 置き場の決め方（試しのラン = 指定のファイル / 自動のラン = Saved/XGearSettings_auto.txt / Ric = Saved/XGearSettings.txt）
+// 🔴 DIST1 [配る版で外した起動の引数] -XGearNoSavedSettings・-XGearSettingsFile=・-XGearColorRoll（道具のラン = 手元の設定を触らない・前の走行・色を引かない）は
+//    配る版（旗 XGEAR_WITH_PROBE = 0）では読まない = 配る版はいつも製品の枝（保存した設定・新しい走行・色を引く）。開発の版・測る版は今のまま。
+#if XGEAR_WITH_PROBE
 static FString XGearSettingsFileOverride()
 {
 	FString P;
 	return (FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P) && !P.IsEmpty()) ? P : FString();
 }
 bool XGearSettingsAutoRun() { return FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) && XGearSettingsFileOverride().IsEmpty(); }
+#else
+static FString XGearSettingsFileOverride() { return FString(); }
+bool XGearSettingsAutoRun() { return false; }
+#endif
 static FString XGearSettingsAutoPath() { return FPaths::ProjectSavedDir() / TEXT("XGearSettings_auto.txt"); }
 
 class FXGearLocalSettingsStore final : public IXGearSettingsStore
@@ -313,6 +321,8 @@ void IXGearPlatform::LogCatalog()
 	       *XGearSettingsStore().DescribeLocation());
 }
 
+// 🔴 DIST1 [配る版で外した計器] -XGearCvarWitness=・-XGearCvarWitnessLate=（口の証人 = 測る用）: 配る版（旗 XGEAR_WITH_PROBE = 0）では関数ごと外す
+#if XGEAR_WITH_PROBE
 // ════ docs/93 P0-6: 出荷の版で試しの口（ECVF_Cheat）が閉じる証人（起動の引数 -XGearCvarWitness=<ファイル>・既定では何もしない）════
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
@@ -428,4 +438,4 @@ void XGearCvarWitnessLateRun()
 		return false;
 	}));
 }
-
+#endif   // XGEAR_WITH_PROBE（口の証人）

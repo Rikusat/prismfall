@@ -962,8 +962,12 @@ static FAutoConsoleVariableRef CVarXGearCCMoveKind(TEXT("xgear.CCMoveKind"), GXG
 int32 MoveKindWant(const TCHAR*& OutWhy)
 {
 	if (GXGearCCMoveKind == 0 || GXGearCCMoveKind == 1) { OutWhy = (GXGearCCMoveKind == 1) ? TEXT("口 xgear.CCMoveKind 1") : TEXT("口 xgear.CCMoveKind 0"); return GXGearCCMoveKind; }
+#if XGEAR_WITH_PROBE
 	FString P;
 	const bool bTool = FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) || FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P);
+#else
+	const bool bTool = false;   // 🔴 DIST1 [配る版で外した起動の引数] 道具のランの印（配る版 = いつも製品の枝）
+#endif
 	OutWhy = bTool ? TEXT("自動 = 道具のラン = 前の走行（型 0）") : TEXT("自動 = 新しい走行（型 1・既定）");
 	return bTool ? 0 : 1;
 }

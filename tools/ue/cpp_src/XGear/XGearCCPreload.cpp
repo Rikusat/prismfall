@@ -5,6 +5,7 @@
 //   読む物は前と同じ関数（XGearCCVfx::Preload・PreloadP3・XGearCCFx2::Preload = 読んだ物は覚える = 見えの役が後で呼んでもすぐ返る）+ 見えの役が自分で読む小さな物（同じ道）。
 //   役は生まない（生む順を変えない）。切る口 = xgear.CCPreloadEarly 0（前 = 最初の Tick で読む）・起動の引数 -XGearPreloadEarly=0（製品の版の測り用）。
 #include "CoreMinimal.h"
+#include "XGearCCProbe.h"   // 🔴 DIST1: 旗 XGEAR_WITH_PROBE
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Engine/World.h"
@@ -95,7 +96,9 @@ namespace
 	{
 		XGearCCEntryCoverOff();
 		static int32 CmdV = -2;
+#if XGEAR_WITH_PROBE   // 🔴 DIST1 [配る版で外した起動の引数] -XGearEntryCover=（測る版の A/B 用 = 配る版は口の既定だけ）
 		if (CmdV == -2) { CmdV = -1; int32 V = 0; if (FParse::Value(FCommandLine::Get(), TEXT("-XGearEntryCover="), V)) { CmdV = V; } }
+#endif
 		if ((CmdV >= 0 ? CmdV : GXGearCCEntryCover) == 0) { return; }
 		if (!W || !W->IsGameWorld() || W->GetNetMode() == NM_DedicatedServer || !GEngine || !GEngine->GameViewport || !FApp::CanEverRender()) { return; }
 		const AWorldSettings* Ws = W->GetWorldSettings();
@@ -115,7 +118,9 @@ namespace
 		XGearCCEntryCoverOn(W);   // 🔴 直し 4: 先に暗い画面（先読みと同じフレームの中 = 間に画は出ない）
 		if (!W || !W->IsGameWorld()) { return; }
 		static int32 CmdV = -2;
+#if XGEAR_WITH_PROBE   // 🔴 DIST1 [配る版で外した起動の引数] -XGearPreloadEarly=（測る版の A/B 用 = 配る版は口の既定だけ）
 		if (CmdV == -2) { CmdV = -1; int32 V = 0; if (FParse::Value(FCommandLine::Get(), TEXT("-XGearPreloadEarly="), V)) { CmdV = V; } }
+#endif
 		if ((CmdV >= 0 ? CmdV : GXGearCCPreloadEarly) == 0) { return; }
 		const AWorldSettings* Ws = W->GetWorldSettings();
 		if (!Ws || !Ws->DefaultGameMode || !Ws->DefaultGameMode->IsChildOf(AXGearCCGameMode::StaticClass())) { return; }   // CORE CONQUEST のマップだけ

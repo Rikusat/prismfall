@@ -117,11 +117,18 @@ static FAutoConsoleVariableRef CVarXGearCCShotBobT(TEXT("xgear.CCShotBobT"), GXG
 // 🔴 HUD4k（Ric 2026-12-19・docs/78 §5z-57 の「遠くの縁の暗い帯」）: 輪郭をなめらかにする処理（TSR）は、フレームごとに画素の中の位置を少しずつずらして重ねる（一巡 = 今の設定で 17 コマ）。
 //    時間を止めた同じ瞬間でも、撮ったコマが一巡のどの番号かで、遠くの縁の細い線の出方が違う（17 項目ごとに同じ枚が出る・r.AntiAliasingMethod 1 で周期ごと消える = REPORT_hud4k.md §3）。
 //    撮る時だけ、決めた番号のコマが来るまで待ってから撮る（世界は止まっている = 待っても見えは進まない）。製品の見えは変えない。
+// 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-60・台帳 C-408）[配る版で閉じた口]: xgear.CCShotJitter・xgear.CCShotJitterDF（撮る口 17 のそろえ = 測る用）は
+//    配る版（旗 XGEAR_WITH_PROBE = 0）では口ごと外す = −1（そろえない）に固定。開発の版・測る版は今のまま。
+#if XGEAR_WITH_PROBE
 static int32 GXGearCCShotJitter = -1;
 static FAutoConsoleVariableRef CVarXGearCCShotJitter(TEXT("xgear.CCShotJitter"), GXGearCCShotJitter, TEXT("CC HUD4k（撮る口 17）: 撮るコマの TSR のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定・前の作り）/ 0 = そろえずに番号だけ記録する / 1〜10 = その番号のコマが来るまで待ってから撮る（最大 150 コマ・10 を越える値は一巡の長さに依って来ない事が在る = そろわなければ 🔴 の行）"), ECVF_Cheat);
 // 🔴 HUD4k: 距離場の陰（DFAO）も 4 コマで一巡するずらしを持つ（エンジンの DistanceFieldTemporalSampleIndex）= TSR の 17 通りと組んで 68 コマで一巡。両方そろえて初めて、止めた同じ瞬間の枚が 1 通りになる
 static int32 GXGearCCShotJitterDF = -1;
 static FAutoConsoleVariableRef CVarXGearCCShotJitterDF(TEXT("xgear.CCShotJitterDF"), GXGearCCShotJitterDF, TEXT("CC HUD4k（撮る口 17）: 撮るコマの距離場の陰（DFAO）のずらしの番号をそろえる（撮る時だけ・手元の見えだけ）。−1 = そろえない（既定）/ 0〜3 = その番号のコマが来るまで待ってから撮る（xgear.CCShotJitter と両方を満たすコマ・最大 150 コマ）"), ECVF_Cheat);
+#else
+static const int32 GXGearCCShotJitter = -1;     // [配る版で閉じた口] xgear.CCShotJitter
+static const int32 GXGearCCShotJitterDF = -1;   // [配る版で閉じた口] xgear.CCShotJitterDF
+#endif
 static int32 GShotJitWait = 0;
 static int32 GShotJitBad = 0;   // 監査 hud4k 軽 1: この口 17 の回で、そろわなかった項目の数
 // 直前に描いたコマのずらしの番号（描く側の仕事を流し切ってから読む）。次に描くコマ = これ + 1（一巡の終わりで 0 に戻る）。読めなければ −1
@@ -397,9 +404,13 @@ static int32 XGearCCColorBit() { const uint64 Cy = FPlatformTime::Cycles64(); re
 //   Ric の起動と出荷の版はどちらの引数も無い = 引く。道具のランで製品の枝を通す口 = -XGearColorRoll
 static bool XGearCCColorNoRoll()
 {
+#if XGEAR_WITH_PROBE
 	FString P;
 	const bool bTool = FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) || FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P);
 	return bTool && !FParse::Param(FCommandLine::Get(), TEXT("XGearColorRoll"));
+#else
+	return false;   // 🔴 DIST1 [配る版で外した起動の引数] -XGearNoSavedSettings・-XGearSettingsFile=・-XGearColorRoll（配る版 = いつも色を引く）
+#endif
 }
 // bRoll = ランダムを引いてよい時（世界の始め・2 試合目からの試合の始め）。固定の口はいつでも当てる
 static void XGearCCDecideBlue(UWorld* W, int32 OwnTeam, bool bRoll, const TCHAR* Why)

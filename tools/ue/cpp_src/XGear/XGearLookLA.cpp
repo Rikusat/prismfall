@@ -3,6 +3,7 @@
 #include "XGearLookLB.h"          // L-B ビット 32: ブルームの閾値と強さ（芯に合わせる）
 
 #include "XGearCCBoard.h"         // 🔴 HUD4l: 盤面の表（クライアントにも在る）= 網のクライアントのモード
+#include "XGearCCProbe.h"         // 🔴 DIST1: 旗 XGEAR_WITH_PROBE（配る版 = 0 = 測る口を外す）
 #include "XGearCCGameMode.h"
 #include "XGearF1GameMode.h"
 #include "XGearTuning.h"
@@ -22,6 +23,11 @@ using namespace XGearTuning;
 extern int32 GXGearLookTitlePin;   // XGearLook.cpp: TITLE の凍結（§24）の間 1
 extern int32 GXGearHighQuality;    // XGearGameMode.cpp: v13 の描画品質（0 = 軽い描き方 = 既定）
 
+// 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-60）[配る版で閉じた口]: xgear.LA・xgear.LAParam・xgear.LASeq・xgear.LASeqSec・xgear.LASeqStart・xgear.LAClient は、
+//    配る版（ビルドの旗 XGEAR_WITH_PROBE = 0 = 製品の版の既定）では口ごと外す = 値は既定に固定（LA −1 = 全部・LAParam 空・LASeq 空・LAClient 3）。
+//    ini・起動の引数・命令のどれからも替わらない（口の名前の字も exe に入らない = 梱包の中身のゲート (a) が数える）。開発の版・測る版（旗 1）は今のまま。
+//    理由（§5z-60）: 旗の無い口は配る版でも ini で 0 にでき、その人の画が Lumen の映り込み・色の仕上げ無しに戻る（公平の線）。
+#if XGEAR_WITH_PROBE
 static int32 GXGearLA = -1;
 static FAutoConsoleVariableRef CVarXGearLA(TEXT("xgear.LA"), GXGearLA,
 	TEXT("L-A（docs/80・参照動画の見え）の部品のビット: 1 後処理 / 2 LUT / 4 床 / 8 材 / 16 挙動 / 32 VFX / 64 遠景と霧 / 128 空と太陽 / 256 コア。"
@@ -44,6 +50,11 @@ static int32 GXGearLAClient = 3;
 static FAutoConsoleVariableRef CVarXGearLAClient(TEXT("xgear.LAClient"), GXGearLAClient,
 	TEXT("HUD4l: 網のクライアントの見えを確認部屋にそろえる（ビット）。1 = L-A のモードを盤面の表に聞く（色の仕上げ・挙動）/ 2 = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る = GameMode が置く物）。"
 	     "既定 3 / 0 = 前の作り。見た目だけ（クライアントの世界でだけ効く）"));
+#else
+static const int32 GXGearLA = -1;          // [配る版で閉じた口] xgear.LA
+static const FString GXGearLAParam;        // [配る版で閉じた口] xgear.LAParam（空 = XGearTuning.h の LA の値）
+static const int32 GXGearLAClient = 3;     // [配る版で閉じた口] xgear.LAClient（色の仕上げ + 軽い描き方）
+#endif
 
 namespace
 {
@@ -272,6 +283,7 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 			}
 		}
 	}
+#if XGEAR_WITH_PROBE   // [配る版で閉じた口] xgear.LASeq（前後を同じランで撮る口 = 測る用）
 	if (!GXGearLASeq.IsEmpty())
 	{
 		const double NowR = FPlatformTime::Seconds();
@@ -291,6 +303,7 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 			}
 		}
 	}
+#endif
 	if (GLastBits != Bits() || GLastParam != GXGearLAParam)
 	{
 		GLastBits = Bits();
@@ -336,5 +349,17 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[LA] 世代 %d ｜ モード %s ｜ %s ｜ 自機のカメラの後処理（読み戻し）: %s ｜ LUT の資産 %s"),
 		       GGen, ModeName(M), *Describe(), *Rb, LutFor(M) ? TEXT("在る") : TEXT("🔴 無い（content の 19 を回す）"));
+#if XGEAR_WITH_PROBE
+		// 🔴 DIST1 3f（計器 = 測る版だけ）: 製品の版は UE_LOG を持たない = 同じ読み戻しを probe.txt の F 行へ（網の形 client / 1 人 local）。
+		//    今の Lumen の 2 つも並べる（HUD4l の 2 つ目の直し = 網のクライアントでも 0・0 か）
+		if (XGearCCProbe::On())
+		{
+			const IConsoleVariable* CvLd = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+			const IConsoleVariable* CvLr = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+			XGearCCProbe::Fact(W->GetNetMode() == NM_Client ? TEXT("la_look_client") : TEXT("la_look_local"),
+				FString::Printf(TEXT("世代 %d ｜ モード %s ｜ ビット %d ｜ Lumen の光の回り込み %d・映り込み %d ｜ %s"), GGen, ModeName(M), Bits(),
+				                CvLd ? CvLd->GetInt() : -1, CvLr ? CvLr->GetInt() : -1, *Rb));
+		}
+#endif
 	}
 }

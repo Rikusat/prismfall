@@ -1,5 +1,6 @@
 // XGearCCMorning — 「朝」の空と光の 1 組と、見えの全状態の書き出し。設計 = XGearCCMorning.h の頭。
 #include "XGearCCMorning.h"
+#include "XGearCCProbe.h"   // 🔴 DIST1: 旗 XGEAR_WITH_PROBE（配る版 = 0 = 書き出しの計器を外す）
 #include "XGearLookLA.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
@@ -28,8 +29,10 @@ static FAutoConsoleVariableRef CVarXGearCCMorning(TEXT("xgear.CCMorning"), GXGea
 	TEXT("CC 朝の空と光の 1 組（docs/80 §13.22・docs/83 §13.17）: 1 = 朝（淡い青空と白い雲・雲海・明るい石・霞む台地）/ 0 = 切（既定 = 今の夕暮れ → 夜）。"
 	     "盤面 B だけ・見えだけ。明示の xgear.CCKit*・xgear.LBParam が勝つ。朝の間は夜の係数 0。🔴 記録用 = 試合の既定には入れていない"), ECVF_Cheat);
 static FString GXGearCCLookDump;
+#if XGEAR_WITH_PROBE   // 🔴 DIST1 [配る版で外した計器] xgear.CCLookDump（見えの全状態の書き出し = 測る用・閉じた口の名前を並べる表を持つ）
 static FAutoConsoleVariableRef CVarXGearCCLookDump(TEXT("xgear.CCLookDump"), GXGearCCLookDump,
 	TEXT("CC 見えの全状態の書き出し（測る用）: 札を入れると 40 フレーム後に Saved/XGearAuto/cclook_<札>.txt へ、太陽・空の光・大気・霧・空の雲・後処理・MPC・関係する口の読み戻しを書く。空 / - = 何もしない"), ECVF_Cheat);
+#endif
 
 bool XGearCCMorning::On() { return GXGearCCMorning != 0; }
 const FString& XGearCCMorning::DumpTag() { return GXGearCCLookDump; }
@@ -125,6 +128,7 @@ namespace
 
 void XGearCCMorning::DumpLook(UWorld* W, const FString& Tag, const TArray<FString>& Extra)
 {
+#if XGEAR_WITH_PROBE
 	if (!W) { return; }
 	TArray<FString> L;
 	L.Add(FString::Printf(TEXT("# cclook %s | map %s | section|name|value"), *Tag, *W->GetMapName()));
@@ -264,4 +268,5 @@ void XGearCCMorning::DumpLook(UWorld* W, const FString& Tag, const TArray<FStrin
 	const FString File = FPaths::ProjectSavedDir() / TEXT("XGearAuto") / FString::Printf(TEXT("cclook_%s.txt"), *Tag);
 	const bool bOk = FFileHelper::SaveStringArrayToFile(L, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-LOOKDUMP] xgear.CCLookDump %s: %d 行 → %s = %s ｜ %s"), *Tag, L.Num(), *File, bOk ? TEXT("✅") : TEXT("🔴 書けない"), *Describe());
+#endif
 }

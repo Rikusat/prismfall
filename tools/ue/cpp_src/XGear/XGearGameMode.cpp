@@ -28,6 +28,7 @@
 #include "GameFramework/WorldSettings.h"   // v195 §1: HUD あり/なし 撮影の時間伸縮
 
 #include "XGearPerf.h"                   // v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件
+#include "XGearCCProbe.h"                // 🔴 DIST1: 旗 XGEAR_WITH_PROBE（配る版 = 0 = xgear.HighQuality を外す）
 #include "XGearVfx.h"                    // v53 §4c: 火花の上限の検証行
 
 // ══════════ 🔴 v188 §2: 被写体の投影矩形（計測の切り抜きを被写体へ固定する）══════════
@@ -273,9 +274,14 @@ AXGearGameMode::AXGearGameMode()
 
 // v13: 描画品質の切替（0 = 軽量 = 既定 / 1 = 従来ルック）。実測は PROGRESS v13
 int32 GXGearHighQuality = 0;
+// 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-60）[配る版で閉じた口]: xgear.HighQuality は配る版（旗 XGEAR_WITH_PROBE = 0）では口ごと外す = 0 に固定
+//    （VSM と Lumen を切ったまま。1 = Lumen の映り込みが戻る = xgear.LAClient 0 と同じ状態を作れる口）。開発の版・測る版は今のまま。
+//    設定の画面の「画質」（FXGearSettings::QualityPreset）は保存と表示だけで、この口を読まない（DIST1 で確かめた）。
+#if XGEAR_WITH_PROBE
 static FAutoConsoleVariableRef CVarXGearHighQuality(
 	TEXT("xgear.HighQuality"), GXGearHighQuality,
 	TEXT("v13 描画品質: 0 = VSM/Lumen off（既定・76fps）/ 1 = 従来ルック（54fps）"), ECVF_Default);
+#endif
 
 
 void AXGearGameMode::BeginPlay()

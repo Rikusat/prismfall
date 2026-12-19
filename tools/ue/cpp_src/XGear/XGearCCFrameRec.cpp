@@ -5,7 +5,9 @@
 //     L,<秒>,<パッケージ>            同期の読み込みが始まる（FCoreDelegates::OnSyncLoadPackage = ゲームスレッド）
 //     A,<秒>                         非同期の読み込みを待って流し切る（FCoreDelegates::OnAsyncLoadingFlush）
 //     G,<秒>,pre|post                ゴミ集めの前と後
-//   -XGearJoin=<行き先> [-XGearJoinAt=<秒>] = 計器の時だけ: 起動のマップが立った後、その秒にサーバーへ入る（製品の版の測り用）
+//   -XGearJoin=<行き先> [-XGearJoinAt=<秒>]: 起動のマップが立った後、その秒にサーバーへ入る（製品の版のクライアントの入る口）。
+//   🔴 DIST1（Ric 2026-12-19・§5z-60 の 3c・3d）: 配る版（ビルドの旗 XGEAR_WITH_PROBE = 0）では計器ごと外す（この下の計器の全部・終わりの段の印・止めて読む計器）。
+//      残すのは -XGearJoin=（入る口・ファイルの後半 = 計器の引数が無くても働く）だけ。-XGearJoinAt=（入る秒 = 測る用）は測る版だけ = 配る版は起動のマップが立ったらすぐ入る。
 //     M,<秒>,<名前>                  印（XGearCCFrameRec::Mark = 世界が始まった・HUD の最初の描き・自機を動かせる ほか）
 //   読む道具 = tools/net/xgear_frame_rec.py。配る物・口・型は足さない（UCLASS / USTRUCT なし）。
 #include "XGearCCFrameRec.h"
@@ -22,6 +24,8 @@
 #include "RenderTimer.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+
+#if XGEAR_WITH_PROBE   // ════ 計器（配る版では外す）════
 #include <cstdio>    // DIST1 3a（計器）: C++ の終わりの処理で 1 行足す
 #include <cstdlib>
 #if PLATFORM_WINDOWS
@@ -121,9 +125,6 @@ namespace
 		uint64 Frame = 0;
 		TArray<FString> Lines;
 		TSet<FName> Marked;
-		FString JoinAddr;      // 🔴 直し 1 ②: 計器の時だけ働く「入る口」
-		double JoinAt = 0.;
-		bool bJoined = false;
 	};
 	FXGearCCFrameRecSt GRec;
 
@@ -146,20 +147,6 @@ namespace
 		GRec.Lines.Add(FString::Printf(TEXT("F,%llu,%.4f,%.2f,%d,%.2f,%.2f,%.2f"), GRec.Frame, N - GRec.T0, Dt, FShaderPipelineCache::NumPrecompilesRemaining(),
 			FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)));   // 🔴 計器 2: 前のフレームのスレッドごとの ms
 		++GRec.Frame;
-		if (!GRec.JoinAddr.IsEmpty() && !GRec.bJoined && GEngine && N - GRec.T0 >= GRec.JoinAt)
-		{
-			// 🔴 直し 1 ②（計器）: 製品の版は起動の引数の行き先を無視する = 起動のマップが立った後に、ここからサーバーへ入る
-			for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
-			{
-				if (Ctx.WorldType == EWorldType::Game && Ctx.World())
-				{
-					GRec.bJoined = true;
-					GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,join_travel"), N - GRec.T0));
-					GEngine->SetClientTravel(Ctx.World(), *GRec.JoinAddr, TRAVEL_Absolute);
-					break;
-				}
-			}
-		}
 		RecFlush(false);
 	}
 
@@ -171,8 +158,6 @@ namespace
 		GRec.Path = P;
 		GRec.T0 = GStartTime;   // 🔴 直し 1 ②: プロセスの始まりからの秒（起動から自機を動かせるまでを同じ物差しで）
 		GRec.LastFlush = FPlatformTime::Seconds();
-		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoin="), GRec.JoinAddr);
-		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoinAt="), GRec.JoinAt);
 		GRec.Lines.Reserve(1 << 16);
 		GRec.Lines.Add(FString::Printf(TEXT("H,xgear_frame_rec,1,%s"),
 #if UE_BUILD_SHIPPING
@@ -253,4 +238,45 @@ XGearCCFrameRec::FScope::~FScope()
 	if (T0 < 0.0) { return; }
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	if (Ms >= 2.0) { GRec.Lines.Add(FString::Printf(TEXT("S,%.4f,%s,%.2f"), T0 - GRec.T0, Name, Ms)); }
+}
+#endif   // XGEAR_WITH_PROBE（計器）
+
+// ════ 入る口（配る版にも残す・Ric 2026-12-19「-XGearJoin は残す」）════
+//   -XGearJoin=<行き先>: 製品の版は起動の引数の行き先（マップの URL）を使わない = 起動のマップ（TITLE）が立った後に、ここからサーバーへ入る（1 回だけ）。
+//   前（LOAD1〜HUD4l）は計器の引数（-XGearFrameRec=）がある時だけ働いた = DIST1 で計器から切り離した（測る版の使い方は同じ = 両方の引数を渡す）。
+//   -XGearJoinAt=<秒>（プロセスの始まりからの秒）は測る版だけ（配る版 = 0 = 最初のフレーム）。
+namespace
+{
+	struct FXGearJoinSt
+	{
+		FString Addr;
+		double At = 0.;
+		bool bDone = false;
+	};
+	FXGearJoinSt GJoin;
+
+	void JoinBeginFrame()
+	{
+		if (GJoin.bDone || !GEngine) { return; }
+		if (FPlatformTime::Seconds() - GStartTime < GJoin.At) { return; }
+		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+		{
+			if (Ctx.WorldType == EWorldType::Game && Ctx.World())
+			{
+				GJoin.bDone = true;
+				XGearCCFrameRec::Mark(TEXT("join_travel"), false);
+				GEngine->SetClientTravel(Ctx.World(), *GJoin.Addr, TRAVEL_Absolute);
+				break;
+			}
+		}
+	}
+
+	FDelayedAutoRegisterHelper GXGearJoinInit(EDelayedRegisterRunPhase::ObjectSystemReady, []()
+	{
+		if (!FParse::Value(FCommandLine::Get(), TEXT("-XGearJoin="), GJoin.Addr) || GJoin.Addr.IsEmpty()) { return; }
+#if XGEAR_WITH_PROBE
+		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoinAt="), GJoin.At);
+#endif
+		FCoreDelegates::OnBeginFrame.AddStatic(&JoinBeginFrame);
+	});
 }
