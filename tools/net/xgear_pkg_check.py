@@ -402,11 +402,15 @@ def main():
     #   測る版・見るだけの時 = 数だけ出す（測る版は Ric の PC の外へ出さない物 = 在ってよい）。数え方 = 置き場の下の全部の階の *.pdb（道を決め打ちしない）。
     pdbs = sorted(os.path.join(r, f).replace("\\", "/") for r, _d, fs in os.walk(stage) for f in fs if f.lower().endswith(".pdb"))
     ptxt = ("（%s）" % " ・ ".join("%s %.0f MB" % (p[len(stage) + 1:], os.path.getsize(p) / 1048576.0) for p in pdbs[:4])) if pdbs else ""
+    # 🔴 RI1 段 1（docs/100 §12.1）: 記号の一覧の字（Manifest_DebugFiles_*.txt = .pdb の名前の並び）も配らない = 同じ行で数える
+    mans = sorted(os.path.join(r, f).replace("\\", "/") for r, _d, fs in os.walk(stage) for f in fs if f.lower().startswith("manifest_debugfiles") and f.lower().endswith(".txt"))
+    mtxt = ("（%s）" % " ・ ".join(p[len(stage) + 1:] for p in mans[:4])) if mans else ""
     if a.want_probe == 0:
-        print("  %s G デバッグの記号（配る版 = *.pdb 0 個のはず）: %d 個%s" % ("✅" if not pdbs else "❌", len(pdbs), ptxt))
-        bad += len(pdbs)
+        okg = not pdbs and not mans
+        print("  %s G デバッグの記号（配る版 = *.pdb 0 個・記号の一覧の字 Manifest_DebugFiles*.txt 0 個のはず）: *.pdb %d 個%s ｜ 一覧の字 %d 個%s" % ("✅" if okg else "❌", len(pdbs), ptxt, len(mans), mtxt))
+        bad += len(pdbs) + len(mans)
     else:
-        print("  —  G デバッグの記号（*.pdb）: %d 個%s（配る版でない = 見るだけ）" % (len(pdbs), ptxt))
+        print("  —  G デバッグの記号: *.pdb %d 個%s ｜ 一覧の字 %d 個%s（配る版でない = 見るだけ）" % (len(pdbs), ptxt, len(mans), mtxt))
 
     # ---- D マップ ----
     gm = None
