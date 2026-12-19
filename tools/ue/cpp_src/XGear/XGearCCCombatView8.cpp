@@ -44,11 +44,17 @@ namespace
 	int32 GRiDemoLoop = 0;
 	FAutoConsoleVariableRef CVarRiDemoLoop(TEXT("xgear.CCRiDemoLoop"), GRiDemoLoop,
 		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに 出し続ける。0 = 既定"), ECVF_Cheat);
+	int32 GRiDemoFoe = 0;
+	FAutoConsoleVariableRef CVarRiDemoFoe(TEXT("xgear.CCRiDemoFoe"), GRiDemoFoe,
+		TEXT("CC RI1 段 1（開発の版だけ）: 1 = 口で出すスローフィールドを相手チームの物として出す（範囲の縁の線が相手チームの色）。0 = 既定 = 自チーム"), ECVF_Cheat);
+	float GRiDemoFwd = 0.f;
+	FAutoConsoleVariableRef CVarRiDemoFwd(TEXT("xgear.CCRiDemoFwd"), GRiDemoFwd,
+		TEXT("CC RI1 段 1（開発の版だけ）: 口で出すスローフィールドの中心を自機の前 N m に置く（縁の全体が画面に入る）。0 = 既定 = 自機の足元"), ECVF_Cheat);
 	int32 GRiDemoNeg = 0;
 	FAutoConsoleVariableRef CVarRiDemoNeg(TEXT("xgear.CCRiDemoNeg"), GRiDemoNeg,
 		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 氷の板だけ・杭と輪と縁の線と粒なし / 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）。0 = 既定"), ECVF_Cheat);
 #else
-	const int32 GRiDemoNeg = 0;
+	const int32 GRiDemoNeg = 0, GRiDemoFoe = 0; const float GRiDemoFwd = 0.f;
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;
 	const float GRiDemoT = 0.f;
 #endif
@@ -255,8 +261,8 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			FVector A = Pos + Off;
 			for (int32 s = 0; s < 3; ++s)
 			{
-				const float Back = Sz * (55.f + 60.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 2 倍）
-				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (5.f + 5.f * float(s));
+				const float Back = Sz * (26.f + 36.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 1.3 倍・撮り d1 = 2 倍は真っ直ぐな線に見えた）
+				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (9.f + 11.f * float(s));
 				const FVector B = Past(Back) + Off * (1.f - 0.22f * float(s + 1)) - Up * (14.f * float(s + 1)) + FVector(Sw, -Sw * 0.6f, 0.f);
 				DrawX2Beam(XK(Obj, 20 + k * 3 + s), A, B, FLinearColor(Lime.R, Lime.G, Lime.B, 0.85f - 0.22f * float(s)), 9.f - 2.2f * float(s), 0.f, 1.f, 0.f, 0.6f);
 				A = B;
@@ -305,7 +311,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 	auto MakeField = [&]() -> bool
 	{
 		if (!Me || X3Fields.Num() >= 4) { return false; }
-		FX3Field F; F.T0 = Tw; F.Pos = Floor(Me->GetActorLocation()); F.Rm = 14.f; F.Team = Me->Team; F.Life = KFieldLife;
+		FX3Field F; F.T0 = Tw; F.Pos = Floor(Me->GetActorLocation() + Me->GetActorForwardVector() * (GRiDemoFwd * 100.f)); F.Rm = 14.f; F.Team = GRiDemoFoe ? 1 - Me->Team : Me->Team; F.Life = KFieldLife;
 		F.Seed = float(FMath::Abs(FMath::RoundToInt(F.Pos.X * 0.013f) * 31 + FMath::RoundToInt(F.Pos.Y * 0.017f) * 17) % 97) / 97.f;   // 区画の位置から決まる数（乱数を使わない）
 		F.YawDeg = F.Seed * 360.f;
 		X3Fields.Add(F); ++NX3[0];
@@ -375,12 +381,15 @@ void AXGearCCCombatView::TickX3(float Dt)
 		if (DrawX3Heal(200 + uint32(i), X3Heals[i], Tw - X3Heals[i].T0, Tw, true)) { ++NX3[3]; } else { X3Heals.RemoveAt(i); }
 	}
 	// 止めた姿（撮り用）: 最初に置いた時の自機の所に留め、xgear.CCRiDemoT の秒の姿を描き続ける
-	if (GRiDemoPin != X3PinKind)
+	static int32 SPinSig = 0;   // 止めた姿の作り直しの印（相手チームの口・前へ置く口が変わったら作り直す = 撮る口 17 の項目ごとに切り替えられる）
+	const int32 PinSig = GRiDemoFoe * 100000 + FMath::RoundToInt(GRiDemoFwd * 10.f);
+	if (GRiDemoPin != X3PinKind || PinSig != SPinSig)
 	{
+		SPinSig = PinSig;
 		X3PinKind = GRiDemoPin;
 		if (X3PinKind == 1 && Me)
 		{
-			X3PinF = FX3Field(); X3PinF.Pos = Floor(Me->GetActorLocation()); X3PinF.Rm = 14.f; X3PinF.Team = Me->Team; X3PinF.Life = KFieldLife; X3PinF.Seed = 0.37f; X3PinF.YawDeg = 133.f;
+			X3PinF = FX3Field(); X3PinF.Pos = Floor(Me->GetActorLocation() + Me->GetActorForwardVector() * (GRiDemoFwd * 100.f)); X3PinF.Rm = 14.f; X3PinF.Team = GRiDemoFoe ? 1 - Me->Team : Me->Team; X3PinF.Life = KFieldLife; X3PinF.Seed = 0.37f; X3PinF.YawDeg = 133.f;
 		}
 		else if (X3PinKind == 2 && Me)
 		{

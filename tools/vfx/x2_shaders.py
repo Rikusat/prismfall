@@ -770,19 +770,20 @@ ICE_PLATE = (
     " float bevel = body * (1.0 - smoothstep(0.0, 0.025, abs(e - inset - 0.15)));"
     " float bright = exp(-max(g * crf - cd, 0.0) / 0.9) * saturate((1.60 - P0) / 0.25) * step(P1, 0.0);"
     " float shim = 0.07 * sin(2.2 * Tm + cc.x * 0.7 + cc.y * 0.4 + h * 6.28);"
-    " float va = lerp(0.30, 0.72, h); float dk = lerp(0.52, 1.18, hb);"
+    " float va = lerp(0.50, 0.88, h); float dk = lerp(0.52, 1.18, hb);"
     " float2 w = p * 1.15 + float2(sin(p.y * 0.9 + Tm * 0.55), cos(p.x * 0.8 - Tm * 0.45)) * 0.35;"
     " float ca = (1.0 - smoothstep(0.0, 0.075, abs(sin(w.x * 2.1 + sin(w.y * 1.7 + h * 6.28))))) * body;"
     " float thin = 1.0 - 0.55 * smoothstep(0.80, 1.0, dd0 / rf);"
     " float3 col = lerp(" + ICE_D + " * dk, " + ICE_L + ", 0.30 + 0.20 * hb + 0.50 * bright) * Col.rgb * CK;"
-    " float al = saturate((va * (1.0 + 0.7 * bright) + shim) * thin + bright * 0.42) * body;"
+    " float al = saturate((va * (1.0 + 0.7 * bright) + shim) * thin + bright * 0.62) * body;"
     " col = lerp(col, " + WHITE + " * WK, saturate(seam * 0.72 + bevel * 0.18 + ca * 0.22));"
     " al = saturate(al + seam * 0.72 * thin + bevel * 0.10 + ca * 0.10) * alm;"
     " col = col + " + WHITE + " * (bright * 1.7 * body);"
     " float rk = Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
     " float rl = (1.0 - smoothstep(0.10, 0.20, abs(dd0 - rf))) * rk;"                                  # 硬い線（幅 約 0.3 m）
     " float rg = (1.0 - smoothstep(0.0, 0.75, abs(dd0 - rf))) * rk * 0.38 * step(dd0, rf + 0.75);"     # 線のまわりの薄い光
-    " col = lerp(col, Rim.rgb * RK, saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
+    " float rc = (1.0 - smoothstep(0.02, 0.07, abs(dd0 - rf))) * rk;"                                   # 線の芯（幅 約 0.1 m）= 白を混ぜる（床が自チームの色でも線が読める）
+    " col = lerp(col, lerp(Rim.rgb * RK, " + WHITE + " * WK, rc * 0.65), saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
     " return float4(col, al * Col.a * P2);"
 )
 # ---- 氷の杭（SM_X2_IceSpikes・1 つの網に 58 本）: UV = (高さの割合, 杭ごとの乱数)・UV1 = 矢 xy cm・UV2 = (矢 z cm, 突き出す時刻 秒)・UV3 = (中心からの割合, 面ごとの乱数)
@@ -827,9 +828,11 @@ JELLY = (
     " float3 lime = Col.rgb; float3 dk = lime * 0.40;"
     " float3 cEdge = lerp(dk, lime * 2.3 + " + WHITE + " * 0.6, P1);"
     " float3 cFace = lerp(lime * 0.95, lime * 2.9 + " + WHITE + " * 1.3, P1);"
+    " float sil = pow(1.0 - ndv, 2.2) * (1.0 - P1);"                                                       # 輪郭（視線に沿う面）= 外の殻だけ暗い黄緑で縁取る
     " float3 col = lerp(cFace, cEdge, edge) + float3(0.96, 1.0, 0.86) * (scan * 1.2 + accent * 1.6);"
-    " float al = lerp(face + scan, lerp(0.78, 0.96, P1), edge);"
-    " al = saturate(al + accent * 0.6 + (1.0 - ndv) * 0.10) * (1.0 - saturate(P3));"
+    " col = lerp(col, lime * 0.22, sil * 0.85);"
+    " float al = lerp(face + 0.14 + scan, lerp(0.84, 0.96, P1), edge);"
+    " al = saturate(al + accent * 0.6 + sil * 0.62) * (1.0 - saturate(P3));"
     " return float4(col * JK, al * Col.a * P2);"
 )
 JELLY_WPO = (
