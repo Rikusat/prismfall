@@ -11,6 +11,7 @@
 //     M,<秒>,<名前>                  印（XGearCCFrameRec::Mark = 世界が始まった・HUD の最初の描き・自機を動かせる ほか）
 //   読む道具 = tools/net/xgear_frame_rec.py。配る物・口・型は足さない（UCLASS / USTRUCT なし）。
 #include "XGearCCFrameRec.h"
+#include "XGearCCFlow.h"   // 🔴 DIST1: -XGearJoin で入ったクライアントの世界で、入口の画面の段を閉じる
 #include "CoreMinimal.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -296,5 +297,18 @@ namespace
 		FParse::Value(FCommandLine::Get(), TEXT("-XGearJoinAt="), GJoin.At);
 #endif
 		FCoreDelegates::OnBeginFrame.AddStatic(&JoinBeginFrame);
+		// 🔴 DIST1（監査 net_audit_dist1b の 1 本目 = 配る版を -XGearJoin だけで形 A へ入れた試しで見つけた）: 起動の世界（1 人）で CC の入口の段（タイトル）が
+		//    置かれ、静的な段は世界をまたいで残る → サーバーへ入った後も、クライアントの画面に入口のタイトルが残り、遊べなかった（入りはサーバーの log で成功）。
+		//    URL で起こした開発の版のクライアントは起動の世界が無い = 段は「導線の外」のまま = 試合の HUD。→ -XGearJoin で着いたクライアントの世界で同じ段へ戻す
+		//    （1 人の起動の世界には触らない = 着いた後だけ）
+		FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W)
+		{
+			if (!GJoin.bDone || !W || W->GetNetMode() != NM_Client) { return; }
+			if (XGearCCFlow::Stage() != XGearCCFlow::EStage::Off)
+			{
+				XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, TEXT("-XGearJoin でサーバーへ入った = 入口の画面を閉じる（URL で入るクライアントと同じ段）"));
+			}
+			XGearCCFrameRec::Mark(TEXT("join_arrived"), false);
+		});
 	});
 }
