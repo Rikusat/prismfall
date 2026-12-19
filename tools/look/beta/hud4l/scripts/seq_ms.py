@@ -25,6 +25,8 @@ for v, rows in sorted(allv.items()):
     res[v] = (st.mean(f), st.mean(g), st.mean(r[1] for r in rows), st.mean(r[2] for r in rows))
     print("  LAClient %s ｜ 段 %d ｜ frame %.3f ms（%.1f fps・段の幅 %.3f〜%.3f）｜ game %.3f・render %.3f・gpu %.3f ms（段の幅 %.3f〜%.3f）"
           % (v, len(rows), res[v][0], 1000.0 / res[v][0], min(f), max(f), res[v][2], res[v][3], res[v][1], min(g), max(g)))
-if "0" in res and "1" in res:
-    a, b = res["0"], res["1"]
-    print("  後 − 前 = frame %+.3f ms（fps %+.1f）・game %+.3f・render %+.3f・gpu %+.3f ms" % (b[0] - a[0], 1000.0 / b[0] - 1000.0 / a[0], b[2] - a[2], b[3] - a[3], b[1] - a[1]))
+for v in sorted(res):
+    if v == "0" or "0" not in res:
+        continue
+    a, b = res["0"], res[v]
+    print("  LAClient %s − 0（前）= frame %+.3f ms（fps %+.1f）・game %+.3f・render %+.3f・gpu %+.3f ms" % (v, b[0] - a[0], 1000.0 / b[0] - 1000.0 / a[0], b[2] - a[2], b[3] - a[3], b[1] - a[1]))

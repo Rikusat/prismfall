@@ -37,9 +37,10 @@ DENY = ["xgear.CCVfxFoeLos", "xgear.CCVfxKillLos", "xgear.CCVfxHitLos", "xgear.C
 BASE = "xgear.AutoPilot 1, xgear.SmokeSec %d, xgear.ShotSec 90, xgear.Shell 0, xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 1, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 6, DisableAllScreenMessages"
 STATIC = "xgear.CCBots 0, xgear.CCBotPlayer 0, xgear.CCIdleFwd 0, xgear.CCFxSet 0"
 ROLE_BANNER_T = 1.0143
-ROLE_JITTER = None   # 🔴 HUD4k: ロールの組にはまだ入れない（None = 前の撮り方）。入れる値 = tools/xgear_cc_hudfreeze.py の JITTER と同じ (3, 1)。
-#    理由 = そろえると待つコマが増え、項目の中で色を赤へ替える場面（role<N>_red）が「替えて 3 コマ後 = TSR が追い付く途中」から「落ち着いた色」に変わる = 今の基準（PKG1 で登録）から外れた（role1_red 塊の和 236）。
-#    ロールの組の基準の登録し直しは HUD4k の許し（20 場面）の外 = Ric の判断の後に、基準を取り直してから (3, 1) にする（REPORT_hud4k.md §10）
+ROLE_JITTER = (3, 1)   # 🔴 HUD4l（Ric 2026-12-19・docs/78 §5z-59「登録し直す」）: ロールの組も撮るコマのずらしの番号をそろえる（tools/xgear_cc_hudfreeze.py の JITTER と同じ）。
+#    基準 = この撮り方で登録し直した（xgear_pkg_shot.py set --keep-mask = 覆いと床は PKG1 のまま・前の枚 = C:\xgear_tools\hud4l\baseline_prev・REPORT_hud4l.md §4）。
+#    そろえると待つコマが増え（項目ごとに 64 コマ）、色を赤へ替える場面（role<N>_red）は「替えて 3 コマ後 = TSR の前のコマの記憶が新しい色へ移る途中」から
+#    「替えて 67 コマ後 = 落ち着いた色」に変わった（4 場面 = 塊の和 235〜375・床の遠い縁の細い線）。None に戻す = 前の撮り方（基準も前の枚へ戻すこと）
 NOT_SHIPPED_PKG = "/Game/XGear/AI/FOX_01/skel/SKEL_FOX_01"   # 陽性対照: 開発の版には在る・製品の版の梱包には無い小さな資産（PRISMFALL の狐の骨組み 6.6 KB・CC は使わない = 梱包の一覧に 0 行）
 
 

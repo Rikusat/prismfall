@@ -27,6 +27,18 @@
       "max": 0,
       "n": 0,
       "px": 1
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:13",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role1_a\\role1_b_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 107
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role1_red": {
@@ -38,6 +50,18 @@
       "max": 0,
       "n": 0,
       "px": 68
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:13",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role1_a\\role1_red_s_1_start.png",
+      "prev_diff": {
+       "sum": 235,
+       "max": 62,
+       "n": 8,
+       "px": 539
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role1": {
@@ -49,12 +73,29 @@
       "max": 0,
       "n": 0,
       "px": 8
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:13",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role1_a\\role1_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 137
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     }
    },
-   "registered": "2026-12-18T15:59:31",
-   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
-   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   "registered": "2026-12-19T12:01:13",
+   "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+   "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev",
+   "prev": {
+    "registered": "2026-12-18T15:59:31",
+    "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+    "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   }
   },
   "role2": {
    "scenes": {
@@ -67,6 +108,18 @@
       "max": 0,
       "n": 0,
       "px": 9
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:15",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role2_a\\role2_b_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 88
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role2_red": {
@@ -78,6 +131,18 @@
       "max": 0,
       "n": 0,
       "px": 53
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:15",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role2_a\\role2_red_s_1_start.png",
+      "prev_diff": {
+       "sum": 311,
+       "max": 108,
+       "n": 5,
+       "px": 627
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role2": {
@@ -89,12 +154,29 @@
       "max": 0,
       "n": 0,
       "px": 11
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:15",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role2_a\\role2_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 112
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     }
    },
-   "registered": "2026-12-18T16:11:12",
-   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
-   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   "registered": "2026-12-19T12:01:15",
+   "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+   "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev",
+   "prev": {
+    "registered": "2026-12-18T16:11:12",
+    "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+    "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   }
   },
   "role3": {
    "scenes": {
@@ -107,6 +189,18 @@
       "max": 0,
       "n": 0,
       "px": 9
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:16",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role3_a\\role3_b_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 159
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role3_red": {
@@ -118,6 +212,18 @@
       "max": 0,
       "n": 0,
       "px": 245
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:16",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role3_a\\role3_red_s_1_start.png",
+      "prev_diff": {
+       "sum": 375,
+       "max": 95,
+       "n": 10,
+       "px": 800
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role3": {
@@ -129,12 +235,29 @@
       "max": 0,
       "n": 0,
       "px": 8
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:16",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role3_a\\role3_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 204
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     }
    },
-   "registered": "2026-12-18T16:11:16",
-   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
-   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   "registered": "2026-12-19T12:01:16",
+   "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+   "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev",
+   "prev": {
+    "registered": "2026-12-18T16:11:16",
+    "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+    "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   }
   },
   "role4": {
    "scenes": {
@@ -147,6 +270,18 @@
       "max": 0,
       "n": 0,
       "px": 26
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:17",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role4_a\\role4_b_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 78
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role4_red": {
@@ -158,6 +293,18 @@
       "max": 0,
       "n": 0,
       "px": 23
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:17",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role4_a\\role4_red_s_1_start.png",
+      "prev_diff": {
+       "sum": 291,
+       "max": 241,
+       "n": 3,
+       "px": 559
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     },
     "role4": {
@@ -169,12 +316,29 @@
       "max": 0,
       "n": 0,
       "px": 24
+     },
+     "reregistered": {
+      "at": "2026-12-19T12:01:17",
+      "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+      "src": "C:/xgear_tools/hud4l/rr_role4_a\\role4_s_1_start.png",
+      "prev_diff": {
+       "sum": 0,
+       "max": 0,
+       "n": 0,
+       "px": 86
+      },
+      "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev"
      }
     }
    },
-   "registered": "2026-12-18T16:11:19",
-   "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
-   "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   "registered": "2026-12-19T12:01:17",
+   "git": "0aad381e HUD4l（WIP・まだ建てていない）: クライアントの描き方も確認部屋にそろえる = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る）は AXGearGameMode::BeginPlay だけが置く ",
+   "note": "HUD4l（Ric 2026-12-19・docs/78 §5z-59）: 帯をそろえる撮り方（xgear.CCShotJitter 3・xgear.CCShotJitterDF 1）で登録し直した・開発の版 build_l2・覆いと床は前のまま（PKG1 の登録）・前の枚 = C:/xgear_tools/hud4l/baseline_prev",
+   "prev": {
+    "registered": "2026-12-18T16:11:19",
+    "git": "a066b9cf PKG1: REPORT の結論と §14〜§17（直した後の製品の版・LOAD1 の測り直し・ゲート一式・Ric へ）/ 起動の画の基準を開発の版 2 回で取り直した（床 0.00 %）= 配る版・測る版 0.0 %・失",
+    "note": "build_k6・開発の版 4 本（計器の口・揺れの時計 4.17）"
+   }
   }
  }
 }
