@@ -1837,3 +1837,6 @@ L-A の挙動のビットは、機体の速さ・舵の利き・スロットル�
 
 ### C-418 [梱包・道具 = RI1 2026-12-19] **配る置き場の .pdb（デバッグの記号）は配らない = 0 個を梱包の中身のゲート (a) の行 G にした**（Ric docs/78 §5z-61）
 DIST1 の `XGear5-Win64-Shipping.pdb`（238,350,336 バイト）を `C:\xgear_tools\symbols\dist1_d4_3300841d\` へ移した（名前の付け替え・sha256 前後同じ・README に対の exe の sha256）。置き場は `tools/ue/pkg_guard.py` の守りに足した（13 個）。陰性対照 = 移す前の同じ置き場で行 G ❌ 1 個 → 移した後 ✅ 0 個・ほかの行は同じ。測る版 `dist1\stage` には同じ実体の固いリンクが残る（配らない置き場 = 在ってよい）。次の梱包から既定で外す形の案 = `tools/look/beta/ri1/DESIGN_ri1.md` §1（UAT の `-nodebuginfo` + 建てた直後に控えへ写す・未測定）。`Manifest_DebugFiles_Win64.txt`（記号の一覧の字）は置き場に残っている。
+
+### C-419 [docs とコードの食い違い = RI1 2026-12-19] **設計の調べで見つけた食い違い 4 つ（直していない・次にその所を触る版で）**
+① ジャマーの Q と E の音の資産の名前と注が逆（`XGearCCSoundRole.cpp:124-125`・`XGearCCTuning.h:201` の注「分身（E）」・規則のコードは Q = 影分身 / E = ジャミングパルス）。② docs/89 はディフェンダーのドームを「アクタ」と書くが、コードは区画の種類 3（`XGearCCSkills.cpp:430-451`）。③ 技の名前の表 `XGearCCFlow.cpp:29` はサポートの Q が旧の「リペアビーム」のまま（今の Q = 加速パネル）。④ `XGearCCCombatView4.cpp:252` の `Bk.Slot = bBack ? 8 : 9;` がコメントの中に入っていて、出撃の効果も「復帰」の番号 8 で数えられる（見えには効かない・数だけ）。元 = `tools/look/beta/ri1/RESEARCH_skills.md` §0.2・`RESEARCH_vfx.md` §12 の 9（読むだけの調べ役の返り・①〜④は CC が行を開いていない = 触る時に確かめる）。
