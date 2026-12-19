@@ -1,0 +1,45 @@
+== net_wn1/client.log
+  段  0 LAClient 0 ｜   907 フレーム   16.7 秒 ｜ frame 18.431 ms（54.3 fps）・game 7.207・render 16.826・gpu 16.398 ｜ 33 ms 超 19
+  段  1 LAClient 1 ｜  1078 フレーム   17.0 秒 ｜ frame 15.771 ms（63.4 fps）・game 6.099・render 15.407・gpu 14.559 ｜ 33 ms 超 20
+  段  2 LAClient 3 ｜  1570 フレーム   17.0 秒 ｜ frame 10.824 ms（92.4 fps）・game 5.325・render 10.790・gpu 10.226 ｜ 33 ms 超 1
+  段  3 LAClient 0 ｜  1035 フレーム   17.0 秒 ｜ frame 16.438 ms（60.8 fps）・game 5.432・render 16.259・gpu 15.711 ｜ 33 ms 超 10
+  段  4 LAClient 1 ｜  1124 フレーム   17.0 秒 ｜ frame 15.134 ms（66.1 fps）・game 5.552・render 15.126・gpu 14.557 ｜ 33 ms 超 0
+  段  5 LAClient 3 ｜  1565 フレーム   17.0 秒 ｜ frame 10.856 ms（92.1 fps）・game 5.027・render 10.799・gpu 10.223 ｜ 33 ms 超 3
+  段  6 LAClient 0 ｜   982 フレーム   16.4 秒 ｜ frame 16.663 ms（60.0 fps）・game 7.264・render 15.909・gpu 15.396 ｜ 33 ms 超 16
+  段  7 LAClient 1 ｜  1104 フレーム   17.0 秒 ｜ frame 15.399 ms（64.9 fps）・game 5.672・render 15.388・gpu 14.725 ｜ 33 ms 超 2
+  段  8 LAClient 3 ｜  1666 フレーム   17.0 秒 ｜ frame 10.211 ms（97.9 fps）・game 6.573・render 10.107・gpu 9.425 ｜ 33 ms 超 6
+  段  9 LAClient 0 ｜  1031 フレーム   17.0 秒 ｜ frame 16.505 ms（60.6 fps）・game 5.561・render 16.481・gpu 15.904 ｜ 33 ms 超 3
+  段 10 LAClient 1 ｜  1070 フレーム   17.0 秒 ｜ frame 15.897 ms（62.9 fps）・game 6.110・render 15.728・gpu 15.273 ｜ 33 ms 超 9
+  段 11 LAClient 3 ｜  1621 フレーム   17.0 秒 ｜ frame 10.490 ms（95.3 fps）・game 5.895・render 10.480・gpu 9.899 ｜ 33 ms 超 0
+== net_wn2/client.log
+  段  0 LAClient 3 ｜  1640 フレーム   17.0 秒 ｜ frame 10.369 ms（96.4 fps）・game 4.654・render 10.344・gpu 9.795 ｜ 33 ms 超 1
+  段  1 LAClient 1 ｜  1067 フレーム   17.0 秒 ｜ frame 15.951 ms（62.7 fps）・game 5.644・render 15.918・gpu 15.367 ｜ 33 ms 超 3
+  段  2 LAClient 0 ｜  1015 フレーム   17.0 秒 ｜ frame 16.764 ms（59.7 fps）・game 5.283・render 16.628・gpu 16.140 ｜ 33 ms 超 6
+  段  3 LAClient 3 ｜  1603 フレーム   17.0 秒 ｜ frame 10.602 ms（94.3 fps）・game 4.813・render 10.595・gpu 10.038 ｜ 33 ms 超 0
+  段  4 LAClient 1 ｜  1306 フレーム   17.0 秒 ｜ frame 13.021 ms（76.8 fps）・game 5.489・render 12.919・gpu 12.433 ｜ 33 ms 超 2
+  段  5 LAClient 0 ｜   982 フレーム   17.0 秒 ｜ frame 17.316 ms（57.8 fps）・game 5.210・render 17.313・gpu 16.691 ｜ 33 ms 超 0
+  段  6 LAClient 3 ｜  1688 フレーム   17.0 秒 ｜ frame 10.057 ms（99.4 fps）・game 5.365・render 9.948・gpu 9.456 ｜ 33 ms 超 0
+  段  7 LAClient 1 ｜  1100 フレーム   17.0 秒 ｜ frame 15.471 ms（64.6 fps）・game 5.366・render 15.446・gpu 14.884 ｜ 33 ms 超 1
+  段  8 LAClient 0 ｜  1009 フレーム   17.0 秒 ｜ frame 16.860 ms（59.3 fps）・game 5.700・render 16.751・gpu 16.252 ｜ 33 ms 超 9
+  段  9 LAClient 3 ｜  1601 フレーム   17.0 秒 ｜ frame 10.617 ms（94.2 fps）・game 5.375・render 10.611・gpu 10.058 ｜ 33 ms 超 0
+  段 10 LAClient 1 ｜  1173 フレーム   17.0 秒 ｜ frame 14.499 ms（69.0 fps）・game 5.490・render 14.388・gpu 13.918 ｜ 33 ms 超 9
+  段 11 LAClient 0 ｜   975 フレーム   17.0 秒 ｜ frame 17.444 ms（57.3 fps）・game 5.063・render 17.437・gpu 16.823 ｜ 33 ms 超 0
+== net_wn3/client.log
+  段  0 LAClient 3 ｜  1633 フレーム   17.0 秒 ｜ frame 10.421 ms（96.0 fps）・game 4.836・render 10.390・gpu 9.849 ｜ 33 ms 超 0
+  段  1 LAClient 0 ｜  1008 フレーム   17.0 秒 ｜ frame 16.872 ms（59.3 fps）・game 5.643・render 16.743・gpu 16.283 ｜ 33 ms 超 12
+  段  2 LAClient 1 ｜  1082 フレーム   17.0 秒 ｜ frame 15.725 ms（63.6 fps）・game 5.416・render 15.629・gpu 15.120 ｜ 33 ms 超 9
+  段  3 LAClient 3 ｜  1644 フレーム   17.0 秒 ｜ frame 10.338 ms（96.7 fps）・game 5.068・render 10.331・gpu 9.760 ｜ 33 ms 超 0
+  段  4 LAClient 0 ｜  1025 フレーム   17.0 秒 ｜ frame 16.593 ms（60.3 fps）・game 5.729・render 16.504・gpu 15.992 ｜ 33 ms 超 7
+  段  5 LAClient 1 ｜  1094 フレーム   17.0 秒 ｜ frame 15.550 ms（64.3 fps）・game 5.087・render 15.469・gpu 14.959 ｜ 33 ms 超 7
+  段  6 LAClient 3 ｜  1558 フレーム   16.7 秒 ｜ frame 10.732 ms（93.2 fps）・game 5.800・render 10.959・gpu 9.892 ｜ 33 ms 超 1
+  段  7 LAClient 0 ｜   977 フレーム   16.9 秒 ｜ frame 17.318 ms（57.7 fps）・game 5.282・render 17.310・gpu 16.670 ｜ 33 ms 超 0
+  段  8 LAClient 1 ｜  1176 フレーム   17.0 秒 ｜ frame 14.458 ms（69.2 fps）・game 5.223・render 14.451・gpu 13.888 ｜ 33 ms 超 0
+  段  9 LAClient 3 ｜  1683 フレーム   17.0 秒 ｜ frame 10.105 ms（99.0 fps）・game 5.545・render 10.011・gpu 9.499 ｜ 33 ms 超 0
+  段 10 LAClient 0 ｜   995 フレーム   17.0 秒 ｜ frame 17.100 ms（58.5 fps）・game 5.540・render 17.089・gpu 16.484 ｜ 33 ms 超 1
+  段 11 LAClient 1 ｜  1137 フレーム   17.0 秒 ｜ frame 14.958 ms（66.9 fps）・game 5.755・render 14.839・gpu 14.371 ｜ 33 ms 超 9
+== まとめ（段の平均を同じ重みで）
+  LAClient 0 ｜ 段 12 ｜ frame 17.025 ms（58.7 fps・段の幅 16.438〜18.431）｜ game 5.743・render 16.771・gpu 16.229 ms（段の幅 15.396〜16.823）
+  LAClient 1 ｜ 段 12 ｜ frame 15.153 ms（66.0 fps・段の幅 13.021〜15.951）｜ game 5.575・render 15.059・gpu 14.505 ms（段の幅 12.433〜15.367）
+  LAClient 3 ｜ 段 12 ｜ frame 10.469 ms（95.5 fps・段の幅 10.057〜10.856）｜ game 5.356・render 10.447・gpu 9.843 ms（段の幅 9.425〜10.226）
+  LAClient 1 − 0（前）= frame -1.872 ms（fps +7.3）・game -0.168・render -1.712・gpu -1.724 ms
+  LAClient 3 − 0（前）= frame -6.557 ms（fps +36.8）・game -0.386・render -6.324・gpu -6.385 ms
