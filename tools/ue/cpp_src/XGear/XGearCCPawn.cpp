@@ -483,6 +483,21 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	       NomHullLenM, NomHullWidM);
 }
 
+// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機の傾き・機首の上下・足元の灯を、届いた姿（速度と向き）から手元で作る。
+//    1 = 作る（既定）/ 0 = 前（他機は傾かない・灯は一定）。[配る版で閉じた口] 配る版（旗 XGEAR_WITH_PROBE = 0）は 1 に固定。新しく配る物は無い（N-10）
+#if XGEAR_WITH_PROBE
+static int32 GXGearCCProxyMotion = 1;
+static FAutoConsoleVariableRef CVarXGearCCProxyMotion(TEXT("xgear.CCProxyMotion"), GXGearCCProxyMotion,
+	TEXT("CC DIST1（C-411）: 網のクライアントの他機の挙動（旋回の傾き・加速の機首・足元の灯の強弱）を、全員に届いている姿の速度と向きから作る。1 = 作る（既定）/ 0 = 前（傾き 0・灯は一定）。見た目だけ"));
+#else
+static const int32 GXGearCCProxyMotion = 1;   // [配る版で閉じた口] xgear.CCProxyMotion
+#endif
+#if !UE_BUILD_SHIPPING
+static float GXGearCCLAMotionLog = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCLAMotionLog(TEXT("xgear.CCLAMotionLog"), GXGearCCLAMotionLog,
+	TEXT("CC DIST1（C-411・診断だけ）: N > 0 = N 秒ごとに [LA-MOTION]（機体ごとの傾き・機首・灯の倍率・速さ・舵の利き・スロットル）。サーバーとクライアントの同じ機体を突き合わせる用。既定 0"));
+#endif
+
 float AXGearCCPawn::LAGlowMul() const
 {
 	// 足元の灯（エンジンの光の代わり）: スロットルに比例して強く（挙動のビット 16 が入っているとき）
@@ -1708,20 +1723,6 @@ static float GXGearCCProtoBounceMin = -1.f;
 static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"), TEXT(""), TEXT("CC 証人のリグ（tune8 3 回目）: 決まった入力の台本（xgear.CCScript）を始める刻みに、その機体を置く点 = x:y:向き（盤面の m と °・空 = 置かない）"));
 #endif
 static int32 GXGearCCProtoMode = -1;
-// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機の傾き・機首の上下・足元の灯を、届いた姿（速度と向き）から手元で作る。
-//    1 = 作る（既定）/ 0 = 前（他機は傾かない・灯は一定）。[配る版で閉じた口] 配る版（旗 XGEAR_WITH_PROBE = 0）は 1 に固定。新しく配る物は無い（N-10）
-#if XGEAR_WITH_PROBE
-static int32 GXGearCCProxyMotion = 1;
-static FAutoConsoleVariableRef CVarXGearCCProxyMotion(TEXT("xgear.CCProxyMotion"), GXGearCCProxyMotion,
-	TEXT("CC DIST1（C-411）: 網のクライアントの他機の挙動（旋回の傾き・加速の機首・足元の灯の強弱）を、全員に届いている姿の速度と向きから作る。1 = 作る（既定）/ 0 = 前（傾き 0・灯は一定）。見た目だけ"));
-#else
-static const int32 GXGearCCProxyMotion = 1;   // [配る版で閉じた口] xgear.CCProxyMotion
-#endif
-#if !UE_BUILD_SHIPPING
-static float GXGearCCLAMotionLog = 0.f;
-static FAutoConsoleVariableRef CVarXGearCCLAMotionLog(TEXT("xgear.CCLAMotionLog"), GXGearCCLAMotionLog,
-	TEXT("CC DIST1（C-411・診断だけ）: N > 0 = N 秒ごとに [LA-MOTION]（機体ごとの傾き・機首・灯の倍率・速さ・舵の利き・スロットル）。サーバーとクライアントの同じ機体を突き合わせる用。既定 0"));
-#endif
 // 🔴 tune9 段 1 の測る道具（診断だけ・既定 0 = 出さない）
 static int32 GXGearCCSpdLog = 0, GXGearCCHitLog = 0, GXGearCCProxyLog = 0;
 // 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (a)）: クライアントの他機の姿の船体の箱が静的な壁（床・天井でない面）に入ったら、入った分だけ外へ戻して置く（見えだけ）
