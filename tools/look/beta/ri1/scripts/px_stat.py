@@ -44,3 +44,17 @@ elif mode == "diff":
         ys, xs = np.nonzero(m)
         box = " ｜ 箱 x %d〜%d・y %d〜%d" % (xs.min(), xs.max(), ys.min(), ys.max())
     print("差の画素（どれかの色が 24 以上）= %d（%.3f%%）｜ 差の平均 %.2f%s" % (n, m.mean() * 100, float(d.mean()), box))
+elif mode == "diffm":
+    # 揺れの覆いつきの差: N1・N2（同じ状態の 2 枚）で違う画素を 8 px 太らせて除き、その外で A と B の差を数える。揺れの床 = 覆いの外の N1 と N2 の差（0 のはず）
+    from PIL import ImageFilter
+    a, b, n1, n2 = (load(p) for p in sys.argv[2:6])
+    nm = (np.abs(n1 - n2).max(axis=2) >= 12)
+    nm = np.asarray(Image.fromarray((nm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(17))) > 0
+    d = np.abs(a - b).max(axis=2)
+    m = (d >= 24) & ~nm
+    n = int(m.sum())
+    box = ""
+    if n:
+        ys, xs = np.nonzero(m)
+        box = " ｜ 箱 x %d〜%d・y %d〜%d" % (xs.min(), xs.max(), ys.min(), ys.max())
+    print("覆いの外の差の画素 = %d（%.3f%%）｜ 覆い（揺れる画素）= %.2f%%%s" % (n, m.mean() * 100, nm.mean() * 100, box))

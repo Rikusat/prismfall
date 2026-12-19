@@ -29,6 +29,7 @@ elif mode == "night":
     L += [it("sf" + tag(t), 1, float(t)) for t in ("0.43", "1.00", "1.50", "5.00", "8.43")]
     L += [it("nf" + tag(t), 1, float(t), neg=1) for t in ("1.50",)]
     L += [it("fw" + tag(t), 1, float(t), fwd=16) for t in ("1.50", "5.00")]
+    L += [it("offm", 0)]   # 同じ状態の 3 枚目（揺れの床を、覆いを作った 2 枚と別の枚で測る）
     L += [it("hq" + tag(t), 2, float(t) - 0.10) for t in HQ]
     L += [it("nq" + tag(t), 2, float(t) - 0.10, neg=1) for t in ("1.50", "2.40")]
 else:

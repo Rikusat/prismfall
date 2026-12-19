@@ -52,7 +52,7 @@ namespace
 		TEXT("CC RI1 段 1（開発の版だけ）: 口で出すスローフィールドの中心を自機の前 N m に置く（縁の全体が画面に入る）。0 = 既定 = 自機の足元"), ECVF_Cheat);
 	int32 GRiDemoNeg = 0;
 	FAutoConsoleVariableRef CVarRiDemoNeg(TEXT("xgear.CCRiDemoNeg"), GRiDemoNeg,
-		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 氷の板だけ・杭と輪と縁の線と粒なし / 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）。0 = 既定"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 氷の板だけ・杭と輪と縁の線と粒なし / 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）/ 2 = 粒だけ抜く。0 = 既定"), ECVF_Cheat);
 #else
 	const int32 GRiDemoNeg = 0, GRiDemoFoe = 0; const float GRiDemoFwd = 0.f;
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;
@@ -105,8 +105,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 {
 	const float EndAge = Age - F.Life;
 	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
-	const bool bNeg = GRiDemoNeg != 0;
-	if (bLive && !bNeg)
+	const bool bNeg = (GRiDemoNeg & 1) != 0;   // 1 = 層を全部抜く / 2 = 粒だけ抜く（粒が出ている事を画素の差で確かめる用）
+	if (bLive && GRiDemoNeg == 0)
 	{
 		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない
 		UWorld* W = GetWorld();
@@ -132,8 +132,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 		}
 		if (Age >= 0.8f && EndAge < 0.f && Age >= F.NextMote)   // 場が続く間に昇る光の粒
 		{
-			F.NextMote = Age + 0.45f;
-			for (int32 k = 0; k < 3; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Mote"), At(0.92f * FMath::Sqrt(FMath::Frac(0.618034f * float(F.EmitN)))), UpRot, true); ++NX3Fx[2]; }
+			F.NextMote = Age + 0.30f;
+			for (int32 k = 0; k < 4; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Mote"), At(0.92f * FMath::Sqrt(FMath::Frac(0.618034f * float(F.EmitN)))), UpRot, true); ++NX3Fx[2]; }
 		}
 		if (EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける
 		{
@@ -186,7 +186,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	const FRotator Face = FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).Rotator();
 	// ロックの印（押している間 → 当たるまで残る）: 外から縮んで合う 4 つの角の印（0.25 秒・減速）+ ゆっくり回る破線の輪（見本 v1）
 	const float LockAge = Tt + H.LockSec;
-	const bool bNeg = GRiDemoNeg != 0;
+	const bool bNeg = (GRiDemoNeg & 1) != 0;
 	if (LockAge >= 0.f && HitAge < 0.35f && !bNeg)
 	{
 		const float X = XEo(LockAge / 0.25f);
@@ -249,7 +249,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			return Prev - Dir * (BackCm - Acc);   // 控えが足りない間（出た直後）= 進む向きの後ろへ
 		};
 		const float RimR = (0.78f + 0.32f * Open) * Sz * 100.f;
-		if (bLive && !bNeg && Tw >= H.NextShard)   // 副: 傘の縁からちぎれて後ろへ流れる薄い欠片（0.22 秒ごと）
+		if (bLive && GRiDemoNeg == 0 && Tw >= H.NextShard)   // 副: 傘の縁からちぎれて後ろへ流れる薄い欠片（0.22 秒ごと）
 		{
 			H.NextShard = Tw + 0.22f;
 			XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyShard"), Pos - Dir * (Sz * 30.f), FRotationMatrix::MakeFromX(-Dir).Rotator(), true); ++NX3Fx[4];
@@ -272,7 +272,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	else
 	{
 		// 当たる: 傘がほどけて外へ散る（0.5 秒）+ 相手の機体を黄緑の輪 2 本が下から上へ通る（0.9 秒）
-		if (bLive && !bNeg && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }   // 光のかけらが味方へ降る
+		if (bLive && GRiDemoNeg == 0 && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }   // 光のかけらが味方へ降る
 		const float Un = FMath::Clamp(HitAge / 0.5f, 0.f, 1.f);
 		if (Un < 1.f)
 		{
