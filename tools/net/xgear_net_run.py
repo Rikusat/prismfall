@@ -93,7 +93,12 @@ def main():
     ap.add_argument("--client-args", default="", help="LOAD1: クライアントの追加の引数（空白区切り・例 -XGearFrameRec=C:/xgear_tools/load1/x.csv）")
     ap.add_argument("--client-exe", default="", help="LOAD1: クライアントを別の実行ファイルで起こす（梱包した製品の版 = …/XGear5-Win64-Shipping.exe）。uproject と -game を付けない")
     ap.add_argument("--until", default="", help="サーバーのログにこの正規表現が出たら終える（--sec は上限になる）")
+    ap.add_argument("--by-hand", action="store_true", help="RI1: 包み（tools/xgear_job.py）を通さずに手で起こす時（Ric）")
     a = ap.parse_args()
+    # 🔴 RI1 段 1（DESIGN_ri1 §11）: 包みの門（印の無い直の起動 = rc 6・同じ札の 2 つ目 = rc 5）
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    import xgear_job as _xjob
+    _xjob.gate("net_run %s" % os.path.basename(a.map), by_hand=a.by_hand)
     os.makedirs(a.out, exist_ok=True)
     # 🔴 ログは ASCII の場所へ（全角の入った場所を絶対パスのログの引数で渡すと 1 行も書かれなかった = 2026-11-19）→ 終わりに <out> へ写す
     LOGD = os.path.join(os.path.dirname(UPROJECT), "Saved", "Logs")

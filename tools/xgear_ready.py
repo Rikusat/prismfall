@@ -356,7 +356,13 @@ def main():
     #   試しのランは --settings-file で別のファイルを読み書きする（-XGearSettingsFile=）。Ric が遊ぶ起動は前と同じ Saved/XGearSettings.txt。
     ap.add_argument("--settings-file", default="",
                     help="段 6: 設定の置き場を指定のファイルにする（試しのラン用。無ければ自動のランは Ric の設定を読まない）")
+    ap.add_argument("--by-hand", action="store_true",
+                    help="🔴 RI1: 包み（tools/xgear_job.py）を通さずに手で起こす時（Ric）。CC は付けない = 包みから起こす")
     a = ap.parse_args()
+    # 🔴 RI1 段 1（DESIGN_ri1 §11）: UE のジョブは包み tools/xgear_job.py から 1 回の呼び出しに 1 本。印の無い直の起動は断る（rc 6）・同じ札の 2 つ目も断る（rc 5）
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import xgear_job as _xjob
+    _xjob.gate("ready " + " ".join(sys.argv[1:])[:80], by_hand=a.by_hand)
 
     # 🔴 v55.1: **同時実行の禁止**（docs/13 §23）。
     #   CC の背景検証と Ric の手元 ready が重なって UE が 2 つ走り、

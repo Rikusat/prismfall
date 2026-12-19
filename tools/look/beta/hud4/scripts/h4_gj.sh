@@ -8,6 +8,10 @@ cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 N="$1"; shift
 D="${H4D:-/c/xgear_tools/hud4}"   # 🔴 HUD4b: 置き場を替えられる（既定 = 前のまま）
 mkdir -p "$D"
+# 🔴 RI1 段 1（DESIGN_ri1 §11）: この前の包みも、新しい包み tools/xgear_job.py の門を通る = 印の無い直の起動は断る（rc 6）・同じ札の 2 つ目の道具は断る（rc 5）
+#    前の版の台本（g*.sh）を使う時 = py -3 -X utf8 tools/xgear_job.py start <札> --dir <置き場> -- bash <台本> <引数…>
+py -3 -X utf8 tools/xgear_job.py gate "h4_gj $N" > "$D/gj_${N}_gate.txt" 2>&1; GRC=$?
+if [ $GRC -ne 0 ]; then echo "rc=$GRC 包みの門で断られた $(date +%H:%M:%S)" > "$D/gj_${N}_gate.done"; cat "$D/gj_${N}_gate.txt"; exit $GRC; fi
 if [ -e "$D/gj_$N.txt" ] || [ -e "$D/gj_$N.done" ]; then echo "🔴 札 $N は在る = 別の札で" > "$D/gj_${N}_dup.txt"; exit 8; fi
 py -3 -X utf8 tools/look/beta/tune8/scripts/mem_gate.py "hud4 $N" > "$D/gj_$N.txt" 2>&1 || { echo "rc=7 メモリの門で止まった $(date +%H:%M:%S)" > "$D/gj_$N.done"; exit 7; }
 echo "gj_$N $(date +%H:%M:%S)" >> "$D/jobs.txt"
