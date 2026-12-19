@@ -157,7 +157,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	else if (Age < 0.55f)
 	{
 		const float X = (Age - 0.25f) / 0.30f;
-		X2Draw(XK(Obj, 1), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 2.f), FVector(0.5f + 8.f * XEo(X))), FLinearColor(1.f, 1.f, 1.f, 1.f), 12.f, 0.f, 1.f - X, 0.f);
+		X2Draw(XK(Obj, 1), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 2.f), FVector(0.5f + 8.f * XEo(X))), FLinearColor(1.f, 1.f, 1.f, 1.f), 12.f, 0.f, 0.35f * (1.f - X), 0.f);
 	}
 	// 氷の床（板は材が描く: 中心から外へ現れる・凸凹の縁・広がる先が白く光る・縁の線 = 自チームの色）
 	if (UMaterialInstanceDynamic* M = X2Draw(XK(Obj, 2), TEXT("IceDisc"), TEXT("IcePlate_N"), FTransform(R0, Ct, FVector(F.Rm)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, F.Seed))
@@ -182,7 +182,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	{
 		const FVector D = B - A; const float Len = float(D.Size());
 		if (Len < 4.f) { return; }
-		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, Wd / 100.f, 1.f)), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Len, Taper, 1.5f, 0.f);
+		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, Wd / 100.f, 1.f)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, Al * 2.5f)), Len, Taper, 1.0f, 0.f);
 	};
 	const FVector To = H.To.IsValid() ? H.To->GetActorLocation() + FVector(0.f, 0.f, 90.f) : H.ToPos;
 	H.ToPos = To;
@@ -202,7 +202,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		// 4 つの角の印（外から縮んで合う・合った瞬間に線が太くなる）: カメラへ向いた面の上の帯 2 本ずつ
 		const FVector Rt = FRotationMatrix(CamR).GetScaledAxis(EAxis::Y), Uv = FRotationMatrix(CamR).GetScaledAxis(EAxis::Z);
 		const float Kd = FMath::Clamp(float(FVector::Dist(CamP, To)) / 1500.f, 0.6f, 2.2f);   // 線の太さと長さだけ、カメラからの距離で保つ（枠の大きさは機体に合わせて決まり）
-		const float Hx = 185.f + 120.f * (1.f - X), Hy = 95.f + 70.f * (1.f - X), Lg = 62.f * Kd, Wd = ((LockAge >= 0.25f) ? 6.5f + 5.f * Flash : 5.5f) * Kd;
+		const float Hx = 185.f + 120.f * (1.f - X), Hy = 95.f + 70.f * (1.f - X), Lg = 72.f * Kd, Wd = ((LockAge >= 0.25f) ? 9.f + 6.f * Flash : 8.f) * Kd;
 		for (int32 c = 0; c < 4; ++c)
 		{
 			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
@@ -272,7 +272,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 				const float Back = Sz * (40.f + 62.f * float(s + 1));   // 傘の大きさに比べた道のり（糸の長さ = 傘の約 2.3 倍 = 進む向きの後ろへ流れる）
 				const float Sw = FMath::Sin(Tw * 7.f + float(k) * 1.7f + float(s) * 0.9f) * (12.f + 16.f * float(s));
 				const FVector B = Past(Back) + Off * (1.f - 0.22f * float(s + 1)) - Up * (14.f * float(s + 1)) + FVector(Sw, -Sw * 0.6f, 0.f);
-				Line(XK(Obj, 20 + k * 3 + s), A, B, 0.85f - 0.25f * float(s), (5.5f - 1.2f * float(s)) * Sz, (s == 2) ? 1.f : 0.f);   // 細く・先へ薄く（批評 r2 = 太い棒に見えた）
+				Line(XK(Obj, 20 + k * 3 + s), A, B, 0.90f - 0.22f * float(s), (9.f - 2.f * float(s)) * Sz, (s == 2) ? 1.f : 0.f);   // 細く・先へ薄く（批評 r2 = 太い棒に見えた）
 				A = B;
 			}
 		}
@@ -288,7 +288,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
 			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(FQuat::Identity, To - Up * 70.f, FVector(1.45f + 0.2f * XEo(Xg))), Lime, 1.f, 1.f, 0.20f * (1.f - Xg) * (1.f - Xg) * FMath::Min(1.f, HitAge / 0.12f), 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
-			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 78.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, (1.f - Xe) * 0.9f), 0.f, 0.f, 1.5f, 0.f); }
+			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 78.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 3.f) * 0.95f), 0.f, 0.f, 1.0f, 0.f); }
 		}
 		if (Un < 1.f)
 		{
@@ -299,7 +299,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		{
 			const float Xr = FMath::Clamp((HitAge - 0.16f * float(r)) / 0.85f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-60.f + 210.f * XEo(Xr)), FVector(2.2f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Sin(Xr * PI) * 0.9f), 0.f, 0.f, 1.5f, 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("ThreadFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-60.f + 210.f * XEo(Xr)), FVector(2.2f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 3.f) * 0.95f), 0.f, 0.f, 1.0f, 0.f);
 		}
 	}
 	return true;
