@@ -397,6 +397,17 @@ def main():
         print("  🔴 F exe が見つからない（%s/*/Binaries/Win64）" % stage)
         bad += 1
 
+    # ---- G（RI1・Ric 2026-12-19 docs/78 §5z-61）: 配る置き場のデバッグの記号（.pdb）----
+    #   配る版 = 0 個のはず（配ると中の作りが読みやすくなる = 手元の C:/xgear_tools/symbols/ に版ごとに控える）。
+    #   測る版・見るだけの時 = 数だけ出す（測る版は Ric の PC の外へ出さない物 = 在ってよい）。数え方 = 置き場の下の全部の階の *.pdb（道を決め打ちしない）。
+    pdbs = sorted(os.path.join(r, f).replace("\\", "/") for r, _d, fs in os.walk(stage) for f in fs if f.lower().endswith(".pdb"))
+    ptxt = ("（%s）" % " ・ ".join("%s %.0f MB" % (p[len(stage) + 1:], os.path.getsize(p) / 1048576.0) for p in pdbs[:4])) if pdbs else ""
+    if a.want_probe == 0:
+        print("  %s G デバッグの記号（配る版 = *.pdb 0 個のはず）: %d 個%s" % ("✅" if not pdbs else "❌", len(pdbs), ptxt))
+        bad += len(pdbs)
+    else:
+        print("  —  G デバッグの記号（*.pdb）: %d 個%s（配る版でない = 見るだけ）" % (len(pdbs), ptxt))
+
     # ---- D マップ ----
     gm = None
     for ln in io.open(PROJ + "/Config/DefaultEngine.ini", encoding="utf-8-sig", errors="replace"):
