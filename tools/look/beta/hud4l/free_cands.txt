@@ -1,0 +1,116 @@
+種類|置き場|見かけの GB|消して空く GB（固いリンクの共有を除く）|ファイルの数|誰の物・決まり
+守り|C:\xgear_tools\load1\stage|2.38|2.38|29|消さない（BP185 で不合格だった製品の版（梱包 p8）= ゲートの陰性対照）
+守り|C:\xgear_tools\pkg1\stage_loose|2.41|0.03|91|消さない（p8 の固いリンクの写し（load1\stage と中身を共有する））
+守り|C:\xgear_tools\hud4j\stage|2.40|2.40|29|消さない（HUD4j の測る版（丸ごとの梱包・計器つき・部品 v3.3.1）= ゲート (b) の相手・Ric の PC の外へ出さない）
+守り|C:\xgear_tools\hud4j\stage_dist_full|2.40|2.40|29|消さない（HUD4j の配る版（丸ごとの梱包）= Ric が確認部屋で合格した版（BP196））
+守り|C:\xgear_tools\hud4j\stage_dist|2.40|0.14|29|消さない（HUD4j の配る版（測る版と中身を固いリンクで共有する・旗なしの exe））
+守り|C:\xgear_tools\hud4k\stage|2.40|0.14|29|消さない（HUD4k の測る版（build_k3 の計器つきの exe + HUD4j の測る版の中身の固いリンク）= Ric の PC の外へ出さない）
+守り|C:\xgear_tools\hud4k\stage_dist|2.40|0.14|29|消さない（HUD4k の配る版（build_k3 の旗なしの exe + 同じ中身の固いリンク））
+守り|C:\xgear_tools\ref_private|0.00|0.00|2|消さない（Ric の参照画（docs/96 §6.7・リポジトリの外・Ric の PC だけ）= 消さない・写さない・梱包を出さない）
+候補|C:\xgear_tools\_cut_outage_20261210_t5_cc_fin|0.00|0.00|5|CC（作業の置き場）
+候補|C:\xgear_tools\board|28.32|28.32|20094|CC（作業の置き場）
+候補|C:\xgear_tools\cc_final_view|0.35|0.35|206|CC（作業の置き場）
+候補|C:\xgear_tools\crit|3.02|3.02|1867|CC（作業の置き場）
+候補|C:\xgear_tools\film|0.04|0.04|594|CC（作業の置き場）
+候補|C:\xgear_tools\fonts_dl|0.02|0.02|21|CC（作業の置き場）
+候補|C:\xgear_tools\hf|0.96|0.96|18|CC（作業の置き場）
+候補|C:\xgear_tools\hud4|1.07|1.07|1924|CC（作業の置き場）
+候補|C:\xgear_tools\hud4_in|0.02|0.02|272|CC（作業の置き場）
+候補|C:\xgear_tools\hud4b|8.00|8.00|5753|CC（作業の置き場）
+候補|C:\xgear_tools\hud4c|0.82|0.82|1014|CC（作業の置き場）
+候補|C:\xgear_tools\hud4d|0.55|0.55|1319|CC（作業の置き場）
+候補|C:\xgear_tools\hud4e|0.62|0.62|825|CC（作業の置き場）
+候補|C:\xgear_tools\hud4f|0.34|0.34|543|CC（作業の置き場）
+候補|C:\xgear_tools\hud4g|0.67|0.67|653|CC（作業の置き場）
+候補|C:\xgear_tools\hud4h|0.38|0.38|501|CC（作業の置き場）
+候補|C:\xgear_tools\hud4i|1.05|1.05|1114|CC（作業の置き場）
+候補|C:\xgear_tools\hud4j|7.61|3.09|1095|CC（作業の置き場）
+候補|C:\xgear_tools\hud4k|5.59|1.07|1157|CC（作業の置き場）
+候補|C:\xgear_tools\hud4l|0.04|0.04|68|CC（作業の置き場）
+候補|C:\xgear_tools\incoming|0.06|0.06|30|CC（作業の置き場）
+候補|C:\xgear_tools\incoming_x|0.01|0.01|87|CC（作業の置き場）
+候補|C:\xgear_tools\live|0.01|0.01|2|CC（作業の置き場）
+候補|C:\xgear_tools\load1|2.48|0.10|364|CC（作業の置き場）
+候補|C:\xgear_tools\map3d|2.63|2.63|3170|CC（作業の置き場）
+候補|C:\xgear_tools\meas|0.26|0.26|1113|CC（作業の置き場）
+候補|C:\xgear_tools\monitor|0.11|0.11|45|CC（作業の置き場）
+候補|C:\xgear_tools\net|0.02|0.02|60|CC（作業の置き場）
+候補|C:\xgear_tools\net_lag100|0.00|0.00|3|CC（作業の置き場）
+候補|C:\xgear_tools\net_post3|0.00|0.00|3|CC（作業の置き場）
+候補|C:\xgear_tools\net_pre|0.00|0.00|3|CC（作業の置き場）
+候補|C:\xgear_tools\p0|0.22|0.22|227|CC（作業の置き場）
+候補|C:\xgear_tools\p1|0.05|0.05|85|CC（作業の置き場）
+候補|C:\xgear_tools\pkg|0.00|0.00|24|CC（作業の置き場）
+候補|C:\xgear_tools\pkg1|4.35|1.97|1729|CC（作業の置き場）
+候補|C:\xgear_tools\pkg_min|0.48|0.48|25|CC（作業の置き場）
+候補|C:\xgear_tools\pkg_ship|1.17|1.17|29|CC（作業の置き場）
+候補|C:\xgear_tools\pkg_ship_old_1129_0005|1.09|1.09|29|CC（作業の置き場）
+候補|C:\xgear_tools\pkg_ship_old_1129_0726|1.14|1.14|29|CC（作業の置き場）
+候補|C:\xgear_tools\pkg_ship_old_1204_1948|1.15|1.15|29|CC（作業の置き場）
+候補|C:\xgear_tools\ref_frames|0.07|0.07|395|CC（作業の置き場）
+候補|C:\xgear_tools\ref_skills|0.04|0.04|3017|CC（作業の置き場）
+候補|C:\xgear_tools\rule_1x|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_4x|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_4x_b|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_c4|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_c6|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_neg|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_s4|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_s4b|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_s4c|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_s4d|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_s4e|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\rule_w4|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\s3shots|0.00|0.00|1|CC（作業の置き場）
+候補|C:\xgear_tools\s5|1.06|1.06|3270|CC（作業の置き場）
+候補|C:\xgear_tools\s5t|0.12|0.12|124|CC（作業の置き場）
+候補|C:\xgear_tools\s6b|0.00|0.00|12|CC（作業の置き場）
+候補|C:\xgear_tools\s7|0.00|0.00|6|CC（作業の置き場）
+候補|C:\xgear_tools\s8|0.00|0.00|6|CC（作業の置き場）
+候補|C:\xgear_tools\script_1x|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\script_4x|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\script_neg|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\sfx2_keys|0.00|0.00|4|CC（作業の置き場）
+候補|C:\xgear_tools\sfx3_keys|0.00|0.00|2|CC（作業の置き場）
+候補|C:\xgear_tools\smolvlm|0.97|0.97|32176|CC（作業の置き場）
+候補|C:\xgear_tools\t2|0.00|0.00|20|CC（作業の置き場）
+候補|C:\xgear_tools\t2_a0|0.00|0.00|3|CC（作業の置き場）
+候補|C:\xgear_tools\t2b|0.00|0.00|4|CC（作業の置き場）
+候補|C:\xgear_tools\t2c|0.00|0.00|4|CC（作業の置き場）
+候補|C:\xgear_tools\t2d|0.00|0.00|8|CC（作業の置き場）
+候補|C:\xgear_tools\t2e|0.00|0.00|17|CC（作業の置き場）
+候補|C:\xgear_tools\t2f|0.00|0.00|16|CC（作業の置き場）
+候補|C:\xgear_tools\t2g|0.00|0.00|4|CC（作業の置き場）
+候補|C:\xgear_tools\t2h|0.00|0.00|24|CC（作業の置き場）
+候補|C:\xgear_tools\t2r|0.00|0.00|12|CC（作業の置き場）
+候補|C:\xgear_tools\t3|0.00|0.00|8|CC（作業の置き場）
+候補|C:\xgear_tools\t4|0.03|0.03|216|CC（作業の置き場）
+候補|C:\xgear_tools\trace|1.39|1.39|94|CC（作業の置き場）
+候補|C:\xgear_tools\tune1|0.69|0.69|545|CC（作業の置き場）
+候補|C:\xgear_tools\tune2|0.15|0.15|190|CC（作業の置き場）
+候補|C:\xgear_tools\tune3|1.09|1.09|700|CC（作業の置き場）
+候補|C:\xgear_tools\tune4|0.74|0.74|241|CC（作業の置き場）
+候補|C:\xgear_tools\tune5|2.98|2.98|1763|CC（作業の置き場）
+候補|C:\xgear_tools\tune6|2.94|2.94|1338|CC（作業の置き場）
+候補|C:\xgear_tools\tune7|4.55|4.55|2605|CC（作業の置き場）
+候補|C:\xgear_tools\tune8|1.85|1.85|1624|CC（作業の置き場）
+候補|C:\xgear_tools\tune9|2.48|2.48|1732|CC（作業の置き場）
+候補|C:\xgear_tools\ui|14.35|14.35|7436|CC（作業の置き場）
+候補|C:\xgear_tools\vfx|3.20|3.20|2636|CC（作業の置き場）
+候補|C:\xgear_tools\vfx_m1|10.51|10.51|11979|CC（作業の置き場）
+候補|C:\xgear_tools\vfx_s1|9.42|9.42|12700|CC（作業の置き場）
+候補|C:\xgear_tools\vfx_s1_keys|0.00|0.00|67|CC（作業の置き場）
+候補|C:\xgear_tools\vfx_x2|0.00|0.00|19|CC（作業の置き場）
+候補|C:\UE\XGear5\Saved\Screenshots\XGearAuto\_archive|3.62|3.62|1646|CC（UE の撮影の控え）
+候補|C:\UE\XGear5\Saved\Screenshots|3.78|3.78|1771|CC（UE の撮影・基準の枚を含む）
+候補|C:\UE\XGear5\Saved\Logs|0.06|0.06|96|CC（UE のログ）
+候補|C:\UE\XGear5\Saved\Crashes|0.10|0.10|234|UE（落ちた時の記録）
+候補|C:\UE\XGear5\Intermediate|6.84|6.84|2417|UE（ビルドの途中の物 = 作り直せる）
+候補|C:\UE\XGear5\DerivedDataCache|0.00|0.00|5|UE（計算の控え = 作り直せる・時間が掛かる）
+候補|C:\UE\XGear5\Binaries|1.13|1.13|19|UE（建てた物）
+候補|C:\Users\佐藤　陸\AppData\Local\UnrealEngine|8.63|8.63|607|UE（エンジンの計算の控え = 作り直せる・時間が掛かる）
+候補|C:\Users\佐藤　陸\AppData\Local\XGear5|0.10|0.10|179|製品の版の保存の置き場（撮影の枚など）
+候補|C:\Users\佐藤　陸\AppData\Local\Temp|0.71|0.71|2440|Windows とアプリの一時の物
+候補|C:\Users\佐藤　陸\Videos|6.57|6.57|29|Ric（動画）
+候補|C:\Users\佐藤　陸\Downloads|10.04|10.04|1566|Ric（ダウンロード）
+候補|C:\Users\佐藤　陸\AppData\Local\Packages\Clipchamp.Clipchamp_yxz26nhyzhsrt|6.38|6.38|3237|Ric（動画の編集のアプリの置き場）

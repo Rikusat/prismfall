@@ -107,7 +107,7 @@ XGearLookLA::EMode XGearLookLA::Mode(const UWorld* W)
 	if (AXGearCCGameMode* G = AXGearCCGameMode::Get(W)) { return G->IsKitBoard() ? EMode::CC : EMode::None; }
 	if (Cast<AXGearF1GameMode>(W->GetAuthGameMode())) { return GXGearLookTitlePin != 0 ? EMode::None : EMode::PF; }
 	// 🔴 HUD4l: 網のクライアント = GameMode が居ない。盤面の表（世界の部品・サーバーにもクライアントにも在る・GameMode::IsKitBoard と同じ表）に聞く。
-	//    表は手元の盤面の見え（AXGearCCBoardView の BeginPlay）が読む = 読まれる前は前と同じ「掛けない」
+	//    クライアントで表を最初に読むのは AXGearCCGameState の BeginPlay（盤面の見えも最初の Tick で読む）= 読まれる前は前と同じ「掛けない」（監査 hud4l 注 5 で直した字）
 	if (GXGearLAClient != 0 && W->GetNetMode() == NM_Client)
 	{
 		if (const UXGearCCBoard* Bk = UXGearCCBoard::Get(W)) { if (Bk->bLayoutLoaded && Bk->IsKitBoard()) { return EMode::CC; } }

@@ -1786,3 +1786,15 @@ docs/78 §5b に測り方を追記・道具 `tools/c2n/kit/cc_face_fit.py`。触
 
 ### C-407 [RUNBOOK = 2026-12-19・閉じた] **BP194 の行は、撃破の印が出ない行だった**（HUD4k §2a・CC の誤り）
 `xgear.CCKillTest 1` だけ = 入った瞬間に 368 m 先の敵を台本が倒し、当たりの知らせ（`ClientHit`）を送らない = 印の道を通らない。HUD4i で CC が測った時は `xgear.CCKillTestNear 1` を足していたのに、行に書かなかった。→ 行を直した（`xgear.CCKillTest 3, xgear.CCKillTestFrom 1, xgear.CCKillTestNear 2` = 拠点を出て 3 秒後に前 30 m へ敵を置く・本物の弾で倒す）。本物の弾の撃破でも、クライアントに印が出る事を測った（出るまで 0.05〜0.08 秒・出ている 1.69 秒）。学び = Ric が手で見る行は、CC が測った時の命令と 1 字ずつ突き合わせてから書く。生の `xgear.CCMatch 1` は bot が入らない（`xgear.CCBots 1` を足す）事も行に書く。
+
+### C-408 [配る前 = DIST1・2026-12-19] 🔴 **配る版から外す物の一覧（HUD4l の申し送り・この版では直さない）**
+- `xgear.CCKillTestFrom`・`xgear.CCKillTestNear`（HUD4k で BP194 の行のために足した開発の版だけの口・`XGearCCRules.cpp` の `#if !UE_BUILD_SHIPPING` の中）。今の製品の版の exe（`C:\xgear_tools\hud4k\stage_dist` と `hud4k\stage` の `XGear5-Win64-Shipping.exe`）の中の字の数 = 0（`xgear.CCKillTest` も 0）・開発の版の dll には在る（2・3 個）= 製品の版には入っていない。DIST1 でする事: ① 配る版の exe で同じ字の数を数えて 0 を確かめる行を、梱包の中身のゲート (a) に足す ② 口のコードを消すか、開発の版に残すかを決める（RUNBOOK の BP194・BP197 の行が使う = 消すなら行も直す）。
+- 同じ形の物（参考・この版では触らない）: 撮る口のそろえ `xgear.CCShotJitter`・`xgear.CCShotJitterDF`（Cheat の印・既定 −1 = 何もしない）は配る版の exe にも字が在る（5・2 個）/ 前の VFX の道 `xgear.CCFxSet` は配る版でも ini で替えられる（C-395）/ 開発の版の計器の残り（C-406）。
+
+### C-409 [配る前 = DIST1・2026-12-19] 🔴 **丸ごとの梱包を通すための C: の空きの候補（HUD4l の申し送り・消すのは Ric が選んでから）**
+丸ごとの梱包（BuildCookRun）は途中で 7〜9 GB 減り、出す梱包が 約 2.4 GB 残る（HUD4k §5・PKG1）。今の空き 約 23 GB（2026-12-19 HUD4l の始め）= 梱包の途中で 15 GB の線の近くまで下がる見込み = 始める前に 5 GB 以上を空ける。数えた物（読むだけ・中身は開いていない・固いリンクで守りの置き場と共有する分は「空く」に入れていない）= `tools/look/beta/hud4l/free_cands.txt`（数えた台本 = `tools/look/beta/hud4l/scripts/free_cands.py`）:
+- CC の作業の置き場（CC の物・全部で 119.5 GB）: `C:\xgear_tools\board` 28.3 GB（11-23 の撮り wv0〜wv2 など・_stale 4.2）/ `ui` 14.4（11-23〜11-25）/ `vfx_m1` 10.5（12-07）/ `vfx_s1` 9.4（12-04）/ `hud4b` 8.0（動画のコマ mp4f 2.5 ほか・12-16）/ `tune7` 4.6 / `vfx` 3.2 / `hud4j` の守りの外 3.1 / `crit` 3.0 / `tune5` 3.0 / `tune6` 2.9 / `map3d` 2.6 / `tune9` 2.5 / `pkg1` の守りの外 2.0 / `tune8` 1.9 / `trace` 1.4 / 前の梱包 `pkg_ship`・`pkg_ship_old_*` 3 つ = 4.6。🔴 古い REPORT が枚の道を指している置き場がある = 消す前に Ric が見る枚が無いかを Ric が選ぶ。
+- UE の作り直せる物（推しは消さない）: `C:\UE\XGear5\Intermediate` 6.8 GB（消すとビルドが全部やり直し）/ `AppData\Local\UnrealEngine`（エンジンの計算の控え）8.6 GB（消すと次の起動と梱包が長くなる）。
+- UE の撮影の控え `Saved\Screenshots\XGearAuto\_archive` 3.6 GB = 12-18・12-19 の分だけ（Ric の決まり = 消してよいのは 12-01〜12-17 = 今は 0 個）。
+- Ric の物（Ric が決める・CC は中を開いていない）: `Downloads` 10.0 GB / `Videos` 6.6 GB / 動画の編集のアプリの置き場（`AppData\Local\Packages\Clipchamp…`）6.4 GB。
+- 守りの置き場（消さない・`tools/ue/pkg_guard.py`）: 実体の和 約 7.8 GB（`load1\stage` 2.4・`hud4j\stage` 2.4・`hud4j\stage_dist_full` 2.4・ほかは固いリンクで共有）。
