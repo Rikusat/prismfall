@@ -1691,7 +1691,7 @@ namespace
 		// 🔴 RI1 段 1（X3・docs/96 §6.5・§6.6・設計 tools/look/beta/ri1/DESIGN_ri1.md §8.4・§8.5）: スローフィールドと回復の弾の副と地の層。色 = 氷（I）・黄緑（L）= 中立の色の材（縁の線だけがチームの色 = 材 IcePlate の側）
 		Add(TEXT("Gp_X3Frost"),    { X1Puff(TEXT("FbDust@N"), 2, 120.f, 210.f, 0.45f, 0.70f, 90.f, 30.f, 90.f, 40.f), X1Puff(TEXT("GlintI@N"), 4, 18.f, 34.f, 0.40f, 0.65f, 90.f, 30.f, 110.f, 60.f, 0.03f) });   // 広がる先の白いもや
 		Add(TEXT("Gp_X3Chip"),     { Cry(TEXT("CrystalI@N"), 0, 5, 0.35f, 0.55f, 160.f, 400.f, 70.f, 0.09f, 0.20f, -1500.f, 0.4f), X1Puff(TEXT("GlintI@N"), 3, 14.f, 24.f, 0.30f, 0.45f, 30.f, 40.f, 140.f, -200.f) });   // 杭の根元から飛ぶ小さなかけら
-		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 3, 16.f, 28.f, 1.1f, 1.7f, 90.f, 20.f, 50.f, 80.f) });   // 場が続く間に昇る光の粒
+		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 3, 18.f, 32.f, 1.6f, 2.4f, 150.f, 60.f, 150.f, 110.f) });   // 場が続く間に昇る光の粒
 		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 6, 0.45f, 0.75f, 180.f, 560.f, 80.f, 0.14f, 0.30f, -1200.f, 0.5f), X1Puff(TEXT("FbDust@N"), 1, 120.f, 200.f, 0.5f, 0.8f, 60.f, 30.f, 90.f, 30.f) });   // 終わり: 板と杭が砕けて持ち上がる
 		Add(TEXT("Gp_X3JellyShard"), { Cry(TEXT("CrystalL@N"), 0, 3, 0.45f, 0.70f, 20.f, 90.f, 180.f, 0.06f, 0.12f, -160.f, 1.5f), X1Puff(TEXT("GlintL@N"), 2, 12.f, 20.f, 0.45f, 0.70f, 10.f, 10.f, 30.f, -30.f) });   // 傘の縁からちぎれて後ろへ流れる薄い欠片
 		Add(TEXT("Gp_X3JellyHit"), { Cry(TEXT("CrystalL@N"), 0, 12, 0.45f, 0.75f, 150.f, 520.f, 180.f, 0.08f, 0.17f, -900.f, 0.8f), X1Puff(TEXT("GlintL@N"), 10, 18.f, 32.f, 0.5f, 0.9f, 60.f, 40.f, 140.f, -220.f, 0.03f) });   // 当たる: 傘がほどけて、光のかけらが味方へ降る

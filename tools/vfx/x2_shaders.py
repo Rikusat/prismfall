@@ -632,7 +632,7 @@ PLUS = (
 )
 _SPARK = _X1["SPARK"]
 GAPC = {"H": (0.30, 1.0, 0.45), "P": (0.72, 0.52, 1.0), "B": (0.55, 0.85, 1.0), "R": (1.0, 0.52, 0.30),
-        "I": (0.80, 0.95, 1.0), "L": (0.60, 1.0, 0.18)}   # RI1 段 1（X3）: 氷の白い水色（スローフィールド）・黄緑（回復の弾 #B2FF48 = HP の緑 H と別）。前の 4 つ =   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
+        "I": (0.42, 0.84, 1.0), "L": (0.60, 1.0, 0.18)}   # RI1 段 1（X3）: 氷の白い水色（スローフィールド）・黄緑（回復の弾 #B2FF48 = HP の緑 H と別）。前の 4 つ =   # 回復 緑・封印 紫・減速 水色・破甲 橙赤（docs/92 §2）
 MATS.update({
     "HullFx": dict(code=HULLFX, inputs=["Wp", "N", "V", "Tm", "Op"], params=dict(P4), vparams=dict(COLP), wpo=HULLFX_WPO, wpo_inputs=["N"], team=False, usage="mesh", nf=(40.0, 90.0), onesided=True),
     "Xray": dict(code=XRAY, inputs=["Wp", "N", "V", "Tm"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(40.0, 90.0), onesided=True, nodepth=True),
