@@ -86,22 +86,27 @@ namespace
 
 	UTexture* LutFor(XGearLookLA::EMode M)
 	{
+		// 🔴 DIST1 3f（製品の版のクライアントを -XGearJoin で網に入れて見つけた）: 前は弱い参照 + 「1 回だけ読む」の旗 = 起動の世界（タイトル）で読んだ表は、
+		//    サーバーへ入る移動で前の世界が片付くとゴミ集めで消え、二度と読まれなかった（クライアントの読み戻し「LUT 無し」・確認部屋「T_LA_LUT_CC（0.80）」）。
+		//    URL で入る開発の版のクライアントは起動の世界が無い = 出なかった。→ 読めた表は根に付ける（AddToRoot・256 × 16 の小さな絵 3 枚）= 世界をまたいでも消えない
+		//    （静的な強い参照は使わない = 終わりの C の後始末で物の仕組みが片付いた後に外そうとする）
 		static TWeakObjectPtr<UTexture> Cc, Pf, Id;
+		auto Keep = [](UTexture* T) { if (T && !T->IsRooted()) { T->AddToRoot(); } return T; };
 		static bool bTriedCc = false, bTriedPf = false, bTriedId = false;
 		// 🔴 陰性対照: xgear.LAParam LutId=1 = 恒等の LUT（掛けても画素が変わらないこと = LUT の経路が色を動かしていない）
 		if (M != XGearLookLA::EMode::None && XGearLookLA::P(TEXT("LutId"), 0.f) > 0.5f)
 		{
-			if (!bTriedId) { bTriedId = true; Id = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_ID.T_LA_LUT_ID")); }
+			if (!bTriedId) { bTriedId = true; Id = Keep(LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_ID.T_LA_LUT_ID"))); }
 			return Id.Get();
 		}
 		if (M == XGearLookLA::EMode::CC)
 		{
-			if (!bTriedCc) { bTriedCc = true; Cc = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_CC.T_LA_LUT_CC")); }
+			if (!bTriedCc) { bTriedCc = true; Cc = Keep(LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_CC.T_LA_LUT_CC"))); }
 			return Cc.Get();
 		}
 		if (M == XGearLookLA::EMode::PF)
 		{
-			if (!bTriedPf) { bTriedPf = true; Pf = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_PF.T_LA_LUT_PF")); }
+			if (!bTriedPf) { bTriedPf = true; Pf = Keep(LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_PF.T_LA_LUT_PF"))); }
 			return Pf.Get();
 		}
 		return nullptr;
