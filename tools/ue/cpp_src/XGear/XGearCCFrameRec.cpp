@@ -225,7 +225,7 @@ namespace
 				QueryPerformanceCounter(&Q);
 				QueryPerformanceFrequency(&F);
 				XGearExitSample::GT0 = static_cast<double>(Q.QuadPart) / static_cast<double>(F.QuadPart) - (FPlatformTime::Seconds() - GRecT0Copy);
-				XGearExitSample::GMain = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
+				XGearExitSample::GMain = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, 0, GetCurrentThreadId());
 				if (XGearExitSample::GMain) { CreateThread(nullptr, 0, &XGearExitSample::Loop, nullptr, 0, nullptr); }
 			}
 		});
