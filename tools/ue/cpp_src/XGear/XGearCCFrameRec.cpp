@@ -12,6 +12,7 @@
 //   読む道具 = tools/net/xgear_frame_rec.py。配る物・口・型は足さない（UCLASS / USTRUCT なし）。
 #include "XGearCCFrameRec.h"
 #include "XGearCCFlow.h"   // 🔴 DIST1: -XGearJoin で入ったクライアントの世界で、入口の画面の段を閉じる
+#include "Engine/GameViewportClient.h"   // 🔴 DIST1: 同 = 入口の画面が止めた世界の描画を戻す
 #include "CoreMinimal.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -307,6 +308,12 @@ namespace
 			if (XGearCCFlow::Stage() != XGearCCFlow::EStage::Off)
 			{
 				XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, TEXT("-XGearJoin でサーバーへ入った = 入口の画面を閉じる（URL で入るクライアントと同じ段）"));
+			}
+			// 入口の画面（タイトル）は世界の描画を止め、背景に静止画を置く（AXGearCCGameMode::TickFlow）。旗はビューポートの側 = 世界をまたいで残る。
+			//   クライアントには GameMode が居ない = 戻す役が居ない → 段だけ閉じた 1 本目は、試合の HUD の下が真っ黒だった（ncf3）。ここで戻す
+			if (UGameViewportClient* GV = W->GetGameViewport())
+			{
+				if (GV->bDisableWorldRendering) { GV->bDisableWorldRendering = false; }
 			}
 			XGearCCFrameRec::Mark(TEXT("join_arrived"), false);
 		});
