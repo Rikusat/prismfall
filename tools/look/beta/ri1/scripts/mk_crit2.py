@@ -43,8 +43,12 @@ for c in (1, 2, 3):
     d = "%s/c%d" % (OUT, c)
     os.makedirs(d, exist_ok=True)
     old = "X" if c != 2 else "Y"      # 前のラウンドの今の版の札（前の置き場の c<N> に、この札で在る）
+    if len(sys.argv) > 7 and sys.argv[7] == "flip":   # 前の置き場が第 2 ラウンド以降の物 = 前のラウンドの今の版の札が逆（c1・c3 = Y / c2 = X）
+        old = "Y" if c != 2 else "X"
     new = "Y" if old == "X" else "X"
-    keys.append("c%d: %s = 前のラウンドの版（r1）・%s = 今のラウンドの版（r2）" % (c, old, new))
+    keys.append("c%d: %s = 前のラウンドの版・%s = 今のラウンドの版" % (c, old, new))
+    if c == 2:
+        adv_new = new
     for n in NAMES:
         shutil.copy("%s/c%d/%s_%s.jpg" % (PREV, c, old, n), "%s/%s_%s.jpg" % (d, old, n))
     sheet("%s/%s_field_frozen.jpg" % (d, new), 4, 480, ["%s %s=%s/sf%s_s_1_start.png" % (new, sec(t), DAY, t) for t in SF])
@@ -58,6 +62,6 @@ for c in (1, 2, 3):
     sheet("%s/%s_heal_live.jpg" % (d, new), 4, 480, ["%s 昼 実時間 %.2f 秒=%s/%s.png%s" % (new, ph[(0, w)][1], RT_D, ph[(0, w)][0], HQW) for w in (0.3, 0.8, 1.2, 1.5) if (0, w) in ph])
 os.makedirs(OUT + "/adv", exist_ok=True)
 for n in NAMES:
-    shutil.copy("%s/c2/X_%s.jpg" % (OUT, n), "%s/adv/V_%s.jpg" % (OUT, n))   # 敵役 = 今のラウンドの版だけ（批評役 2 の X = r2）
+    shutil.copy("%s/c2/%s_%s.jpg" % (OUT, adv_new, n), "%s/adv/V_%s.jpg" % (OUT, n))   # 敵役 = 今のラウンドの版だけ
 io.open(KEY, "w", encoding="utf-8").write("\n".join(keys) + "\n")
 print("ok", OUT)
