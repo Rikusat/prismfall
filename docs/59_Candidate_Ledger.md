@@ -1821,6 +1821,7 @@ L-A の挙動のビットは、機体の速さ・舵の利き・スロットル�
 
 ### C-414 [網・道具 = DIST1 2026-12-19] **同じ PC の中では、外から落としたクライアントもサーバーはすぐ「Cleanup」で閉じる**（時間切れにならない）
 配る版を閉じた時（+0.04〜0.07 秒）・前の終わり方（+0.15 秒）・外から落とした時（+0.18 秒）がサーバーの log で同じ行（UNetConnection::Close・Result=Cleanup）= OS が死んだ口をすぐ知らせる。log が「消えた相手」を書ける証人は、止めた（NtSuspendProcess）陽性対照 = 60.01 秒で TIMED OUT。別の PC をまたいだ切断（閉じる知らせが届くか）は未測定。台本 `tools/look/beta/dist1/scripts/net_close.ps1`（-Kill / -Freeze）。
+- → **見分けた（同じ日・網の監査 net_audit_dist1c の推し）**: サーバーの遅れを 0 にすると、閉じる知らせを受けた行（`UChannel::ReceivedSequencedBunch: Bunch.bClose == true`・Result=ControlChannelClose）が速い終わり方（+0.05 秒）と前の終わり方（+0.06 秒）に出て、外から落とした 1 本には出ない（Result=Cleanup・+0.14 秒）= 速い終わり方でも閉じる知らせは送れている。🔴 学び = 切断の確かめはサーバーの遅れ 0 で回す（遅れを置くと OS の知らせが先に着いて同じ行になる）。
 
 ### C-415 [道具 = DIST1 2026-12-19] **製品の版は `-UserDir` の `Saved\Config\Windows\Engine.ini` を、読んだ後に消す**（先頭に `;METADATA=(Diff=true, UseCommands=true)` を付けても）
 読まれた事は測る版の probe の読み戻し（ビット 511 → 0・Lumen 0/0 → 1/1）で確かめた。ini の注入の確かめは「走った後のファイル」でなく読み戻しで見る。台本 `tools/look/beta/dist1/scripts/ginj.sh`・`inj_sum.py`。
