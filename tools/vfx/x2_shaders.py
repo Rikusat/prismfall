@@ -779,8 +779,10 @@ ICE_PLATE = (
     " col = lerp(col, " + WHITE + " * WK, saturate(seam * 0.72 + bevel * 0.18 + ca * 0.22));"
     " al = saturate(al + seam * 0.72 * thin + bevel * 0.10 + ca * 0.10) * alm;"
     " col = col + " + WHITE + " * (bright * 1.7 * body);"
-    " float rl = (1.0 - smoothstep(0.035, 0.11, abs(dd0 - rf))) * Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
-    " col = lerp(col, Rim.rgb * RK, rl); al = max(al, rl * 0.95);"
+    " float rk = Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
+    " float rl = (1.0 - smoothstep(0.10, 0.20, abs(dd0 - rf))) * rk;"                                  # 硬い線（幅 約 0.3 m）
+    " float rg = (1.0 - smoothstep(0.0, 0.75, abs(dd0 - rf))) * rk * 0.38 * step(dd0, rf + 0.75);"     # 線のまわりの薄い光
+    " col = lerp(col, Rim.rgb * RK, saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
     " return float4(col, al * Col.a * P2);"
 )
 # ---- 氷の杭（SM_X2_IceSpikes・1 つの網に 58 本）: UV = (高さの割合, 杭ごとの乱数)・UV1 = 矢 xy cm・UV2 = (矢 z cm, 突き出す時刻 秒)・UV3 = (中心からの割合, 面ごとの乱数)

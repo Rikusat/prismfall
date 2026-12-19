@@ -208,6 +208,7 @@ private:
 	TArray<FX3Heal> X3Heals;
 	FX3Field X3PinF; FX3Heal X3PinH; int32 X3PinKind = 0;
 	int32 X3ReadyState = 0, NX3[4] = { 0, 0, 0, 0 };   // 計器: 出した回数（場・弾）・描いたフレーム（場・弾）
+	int32 NX3Fx[6] = { 0, 0, 0, 0, 0, 0 };            // 計器: 副と地の粒を出した数（もや・かけら・昇る粒・砕け・クラゲの欠片・クラゲの当たり）
 	float X3LoopNext[3] = { 0.f, 0.f, 0.f }, X3LogT = -99.f;
 	int32 NRiFieldSkip = 0, NRiFieldOld = 0;   // 計器: 前の道の区画の粒を、出さなかった数（xgear.CCFxRi 1）・出した数（0）
 	bool X3Ready();   // X3 の資産が読めたか（使う時に初めて読む = 口を使わない試合では読まない）
