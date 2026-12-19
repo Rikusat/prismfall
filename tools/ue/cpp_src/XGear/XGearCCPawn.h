@@ -399,8 +399,8 @@ private:
 	// L-A ビット 16（docs/80 §8）: 見た目だけの挙動（当たりの箱・カメラの基底は不変）
 	float LARollDeg = 0.f, LAPitchDeg = 0.f, LAPrevFwd = 0.f, LAAccel = 0.f, LAClock = 0.f;
 	bool bLAMotionWas = false;
-	// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機（運動を刻まない）= 届いた姿（速度と向き）から作る挙動の手掛かり。見た目だけ
-	float PxPrevYaw = 0.f, PxYawRate = 0.f, PxThrottle = 0.f, LAMotionLogT = 0.f;
+	// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機（運動を刻まない）= 届いた姿（速度と向き）から作る傾きと機首の手掛かり。見た目だけ
+	float PxPrevYaw = 0.f, PxYawRate = 0.f, LAMotionLogT = 0.f;
 	FVector PxPrevPos = FVector::ZeroVector;
 	bool bPxPrevValid = false;
 	uint8 PxSerialSeen = 0;
