@@ -206,7 +206,7 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		for (int32 c = 0; c < 4; ++c)
 		{
 			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
-			const FVector Cn = To + Rt * (Sx * Hx) + Uv * (Sy * Hy);
+			const FVector Cn = To - FVector(0.f, 0.f, 75.f) + Rt * (Sx * Hx) + Uv * (Sy * Hy);   // 印の中心 = 機体の見えの高さ（撮り f1 = 印が上へずれていた）
 			Line(XK(Obj, 40 + c * 2), Cn + Rt * (Sx * Wd * 0.5f), Cn - Rt * (Sx * Lg), Al, Wd, 0.f);
 			Line(XK(Obj, 41 + c * 2), Cn + Uv * (Sy * Wd * 0.5f), Cn - Uv * (Sy * Lg), Al, Wd, 0.f);
 		}
