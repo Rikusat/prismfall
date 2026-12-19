@@ -9,7 +9,7 @@ O="/c/xgear_tools/ri1s1/shot_$T"
 py -3 -X utf8 tools/xgear_job.py gate "s1_shot $T" --owner "$(cat /proc/$$/winpid)" || exit $?
 if [ -d "$O" ]; then echo "🔴 札 $T は在る（前の枚を上書きしない）= 別の札で"; exit 8; fi
 mkdir -p "$O"; touch "$O/.start"
-EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery $EV, DisableAllScreenMessages"
+EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotBobT 4.17, xgear.CCShotEvery $EV, DisableAllScreenMessages"
 [ -n "$X" ] && EX="$EX, $X"
 echo "$EX" > "$O/exec.txt"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc XGEAR_LOOKDEV_RES="${XGEAR_LOOKDEV_RES:-1920x1080}" py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill \

@@ -276,8 +276,8 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const float Un = FMath::Clamp(HitAge / 0.5f, 0.f, 1.f);
 		if (Un < 1.f)
 		{
-			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (60.f * Un * Un), FVector(Sz * (1.f + 1.6f * XEo(Un)))), Lime, 1.f, 0.f, 1.f, XEi(Un));
-			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3, FVector(Sz * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f, Un);
+			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (60.f * Un * Un), FVector(Sz * (1.f + 0.9f * XEo(Un)))), Lime, 1.f, 0.f, 0.75f * (1.f - Un), XEi(Un));   // 味方の機体を覆わない（撮り e2）
+			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3, FVector(Sz * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f - Un, Un);
 		}
 		for (int32 r = 0; r < (bNeg ? 0 : 2); ++r)
 		{
