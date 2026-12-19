@@ -10,6 +10,7 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/Scene.h"
 #include "Engine/Texture.h"
+#include "Engine/Engine.h"         // 🔴 HUD4l: GEngine->Exec（クライアントの描き方）
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -19,6 +20,7 @@
 using namespace XGearTuning;
 
 extern int32 GXGearLookTitlePin;   // XGearLook.cpp: TITLE の凍結（§24）の間 1
+extern int32 GXGearHighQuality;    // XGearGameMode.cpp: v13 の描画品質（0 = 軽い描き方 = 既定）
 
 static int32 GXGearLA = -1;
 static FAutoConsoleVariableRef CVarXGearLA(TEXT("xgear.LA"), GXGearLA,
@@ -38,9 +40,10 @@ static float GXGearLASeqStart = 0.f;
 static FAutoConsoleVariableRef CVarXGearLASeqStart(TEXT("xgear.LASeqStart"), GXGearLASeqStart, TEXT("xgear.LASeq を始める秒（起動からの実秒）"));
 // 🔴 HUD4l（Ric 2026-12-19・docs/78 §5z-59「そろえる」）: 網のクライアント（規則の側 = GameMode が居ない世界）のモードを、盤面の表（UXGearCCBoard）に聞く。
 //    前 = GameMode に聞いていた = クライアントでは必ず「掛けない」（彩度 1.00・ブルーム 0.68・LUT 無し・挙動のビット 16 も切れていた = HUD4k §2b）
-static int32 GXGearLAClient = 1;
+static int32 GXGearLAClient = 3;
 static FAutoConsoleVariableRef CVarXGearLAClient(TEXT("xgear.LAClient"), GXGearLAClient,
-	TEXT("HUD4l: 網のクライアントの L-A（色の仕上げ・挙動）。1 = 既定 = 盤面の表に聞く（確認部屋と同じ見え）/ 0 = 前の作り（クライアントは掛けない）。見た目だけ"));
+	TEXT("HUD4l: 網のクライアントの見えを確認部屋にそろえる（ビット）。1 = L-A のモードを盤面の表に聞く（色の仕上げ・挙動）/ 2 = v13 の軽い描き方（Lumen の光の回り込みと映り込みを切る = GameMode が置く物）。"
+	     "既定 3 / 0 = 前の作り。見た目だけ（クライアントの世界でだけ効く）"));
 
 namespace
 {
@@ -108,7 +111,7 @@ XGearLookLA::EMode XGearLookLA::Mode(const UWorld* W)
 	if (Cast<AXGearF1GameMode>(W->GetAuthGameMode())) { return GXGearLookTitlePin != 0 ? EMode::None : EMode::PF; }
 	// 🔴 HUD4l: 網のクライアント = GameMode が居ない。盤面の表（世界の部品・サーバーにもクライアントにも在る・GameMode::IsKitBoard と同じ表）に聞く。
 	//    クライアントで表を最初に読むのは AXGearCCGameState の BeginPlay（盤面の見えも最初の Tick で読む）= 読まれる前は前と同じ「掛けない」（監査 hud4l 注 5 で直した字）
-	if (GXGearLAClient != 0 && W->GetNetMode() == NM_Client)
+	if ((GXGearLAClient & 1) != 0 && W->GetNetMode() == NM_Client)
 	{
 		if (const UXGearCCBoard* Bk = UXGearCCBoard::Get(W)) { if (Bk->bLayoutLoaded && Bk->IsKitBoard()) { return EMode::CC; } }
 	}
@@ -248,6 +251,27 @@ void XGearLookLA::ApplyCameraPPStandalone(FPostProcessSettings& S, UWorld* W)
 void XGearLookLA::TickWorld(UWorld* W, float Dt)
 {
 	if (!W) { return; }
+	// 🔴 HUD4l: 網のクライアントの描き方 = v13 の軽い描き方（AXGearGameMode::BeginPlay と同じ 2 つ）。GameMode はクライアントに居ない = 手の行で直に入る
+	//    クライアントだけ Lumen が入ったまま描いていた（確認部屋と違う見え・重い）。ビット 2 を切った時は、最初に見た値へ戻す
+	if (W->GetNetMode() == NM_Client && GEngine)
+	{
+		static IConsoleVariable* CvLd = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+		static IConsoleVariable* CvLr = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+		static int32 OrigLd = -1, OrigLr = -1;
+		if (CvLd && CvLr)
+		{
+			if (OrigLd < 0) { OrigLd = CvLd->GetInt(); OrigLr = CvLr->GetInt(); }
+			const bool bLite = (GXGearLAClient & 2) != 0 && GXGearHighQuality == 0;
+			const int32 WantLd = bLite ? 0 : OrigLd, WantLr = bLite ? 0 : OrigLr;
+			if (CvLd->GetInt() != WantLd || CvLr->GetInt() != WantLr)
+			{
+				GEngine->Exec(W, *FString::Printf(TEXT("r.Lumen.DiffuseIndirect.Allow %d"), WantLd));
+				GEngine->Exec(W, *FString::Printf(TEXT("r.Lumen.Reflections.Allow %d"), WantLr));
+				UE_LOG(LogTemp, Warning, TEXT("[LA-CLIENT] 網のクライアントの描き方: r.Lumen.DiffuseIndirect.Allow → %d・r.Lumen.Reflections.Allow → %d（読み戻し %d・%d ｜ 最初の値 %d・%d ｜ xgear.LAClient %d・xgear.HighQuality %d）"),
+				       WantLd, WantLr, CvLd->GetInt(), CvLr->GetInt(), OrigLd, OrigLr, GXGearLAClient, GXGearHighQuality);
+			}
+		}
+	}
 	if (!GXGearLASeq.IsEmpty())
 	{
 		const double NowR = FPlatformTime::Seconds();

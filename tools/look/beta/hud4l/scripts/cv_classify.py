@@ -21,7 +21,7 @@ for ln in lg:
     m2 = re.search(r"\[CC-HUD-SEQ\] 実秒 ([0-9.]+) → xgear\.LAClient (\d)（段 (\d+)）", ln)
     if m2:
         sw.append((t, int(m2.group(2)), int(m2.group(3))))
-    m3 = re.search(r"\[LA\] 世代 (\d+) ｜ モード (\S+ ?\S*) ｜", ln)
+    m3 = re.search(r"\[LA\] 世代 (\d+) ｜ モード (.+?) ｜", ln)   # 🔴 「CC 盤面 B」は字の間に空き 2 つ（前の型は CC の行を落とした）
     if m3:
         print("ログ %s [LA] 世代 %s モード %s ｜ %s" % (t.strftime("%H:%M:%S.%f")[:-3], m3.group(1), m3.group(2), ln.split("読み戻し）:")[-1][:150] if "読み戻し" in ln else ""))
 print("切り替え %d 回: %s" % (len(sw), " ".join("%s→%d" % (t.strftime("%H:%M:%S.%f")[:-3], v) for t, v, _k in sw[:30])))
