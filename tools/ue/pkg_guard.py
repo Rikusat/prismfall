@@ -29,6 +29,9 @@ PROTECTED = [
     (r"C:\xgear_tools\ref_private", "Ric の参照画（docs/96 §6.7・リポジトリの外・Ric の PC だけ）= 消さない・写さない・梱包を出さない"),
     (r"C:\xgear_tools\hud4l\stage", "HUD4l の測る版（build_l2 の計器つきの exe + HUD4j の測る版の中身の固いリンク）= Ric の PC の外へ出さない"),
     (r"C:\xgear_tools\hud4l\stage_dist", "HUD4l の配る版（build_l2 の旗なしの exe + 同じ中身の固いリンク）= 確認部屋で見る製品の版"),
+    # 🔴 DIST1（Ric 2026-12-19・docs/78 §5z-60）: 丸ごとの梱包の配る版（計器なし・確認部屋で見る BP202〜BP204）と測る版（計器つき = Ric の PC の外へ出さない）
+    (r"C:\xgear_tools\dist1\stage_dist", "DIST1 の配る版（丸ごとの梱包・旗なし・閉じた口の字 0）= 確認部屋で見る製品（BP202〜BP204）"),
+    (r"C:\xgear_tools\dist1\stage", "DIST1 の測る版（計器つきの exe + 配る版の中身の固いリンク）= Ric の PC の外へ出さない"),
 ]
 
 
