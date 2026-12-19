@@ -22,6 +22,8 @@
 #include "RenderTimer.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include <cstdio>    // DIST1 3a（計器）: C++ の終わりの処理で 1 行足す
+#include <cstdlib>
 
 namespace
 {
@@ -104,6 +106,31 @@ namespace
 		FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("G,%.4f,post"), RecNow())); });
 		FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld* W) { GRec.Marked.Reset(); GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,map_loaded"), RecNow())); });   // 🔴 直し 3: 世界ごとに印を取り直す
 		FCoreDelegates::OnEnginePreExit.AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,exit"), RecNow())); RecFlush(true); });
+		// 🔴 DIST1 3a（計器）: 窓を閉じた後にプロセスが残る件の名指し = 終わりの段ごとの印（エンジンの AppPreExit の 2 つの合図・C++ の終わりの処理の入り口）。
+		//    壁の時計の行（W）= 外の台本の「閉じる合図」の時刻と並べる。どれも計器の引数がある時だけ（無い = 何も足さない）
+		{
+			const FDateTime Now = FDateTime::Now();
+			GRec.Lines.Add(FString::Printf(TEXT("W,%.4f,%02d:%02d:%02d.%03d"), RecNow(), Now.GetHour(), Now.GetMinute(), Now.GetSecond(), Now.GetMillisecond()));
+		}
+		FCoreDelegates::OnPreExit.AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,app_preexit"), RecNow())); RecFlush(true); });
+		FCoreDelegates::OnExit.AddLambda([]() { GRec.Lines.Add(FString::Printf(TEXT("M,%.4f,app_onexit"), RecNow())); RecFlush(true); });
+		static wchar_t GRecPathW[1024] = {0};
+		FCString::Strncpy(GRecPathW, *GRec.Path, UE_ARRAY_COUNT(GRecPathW));
+		static double GRecT0Copy = 0.0;
+		GRecT0Copy = GRec.T0;
+		// C++ の終わりの処理（atexit = 静的な物の後始末の入り口・ここで登録した物は、ここより前に作られた静的な物の後始末より先に走る）。
+		// 🔴 この時はもうエンジンの道具（ファイルの口）が片付いている恐れ = C の stdio で 1 行だけ足す
+#if PLATFORM_WINDOWS
+		atexit([]()
+		{
+			FILE* Fp = nullptr;
+			if (_wfopen_s(&Fp, GRecPathW, L"ab") == 0 && Fp)
+			{
+				fprintf(Fp, "M,%.4f,crt_atexit\n", FPlatformTime::Seconds() - GRecT0Copy);
+				fclose(Fp);
+			}
+		});
+#endif
 	});
 }
 
