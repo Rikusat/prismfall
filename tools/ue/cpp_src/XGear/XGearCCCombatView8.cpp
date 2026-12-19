@@ -44,7 +44,11 @@ namespace
 	int32 GRiDemoLoop = 0;
 	FAutoConsoleVariableRef CVarRiDemoLoop(TEXT("xgear.CCRiDemoLoop"), GRiDemoLoop,
 		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに 出し続ける。0 = 既定"), ECVF_Cheat);
+	int32 GRiDemoNeg = 0;
+	FAutoConsoleVariableRef CVarRiDemoNeg(TEXT("xgear.CCRiDemoNeg"), GRiDemoNeg,
+		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 氷の板だけ・杭と輪と縁の線と粒なし / 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）。0 = 既定"), ECVF_Cheat);
 #else
+	const int32 GRiDemoNeg = 0;
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;
 	const float GRiDemoT = 0.f;
 #endif
@@ -95,7 +99,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 {
 	const float EndAge = Age - F.Life;
 	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
-	if (bLive)
+	const bool bNeg = GRiDemoNeg != 0;
+	if (bLive && !bNeg)
 	{
 		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない
 		UWorld* W = GetWorld();
@@ -136,7 +141,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	const FLinearColor Glow(0.305f, 0.807f, 1.f, 1.f);   // 根元の光 #96E8FF
 	const FLinearColor Tc0 = XGearCCCfg::TeamColor(F.Team, LocalTeam);
 	// 溜め（0〜0.25 秒）: 輪が足元へ集まる（半径 3.2 → 0.3 m・加速）
-	if (Age < 0.25f)
+	if (bNeg) { }
+	else if (Age < 0.25f)
 	{
 		const float R = 3.2f * (1.f - XEi(Age / 0.25f)) + 0.3f;
 		X2Draw(XK(Obj, 1), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 2.f), FVector(R)), Glow, 12.f, 0.f, 0.3f + 0.7f * XEo(Age / 0.25f), 0.f);
@@ -151,10 +157,10 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	if (UMaterialInstanceDynamic* M = X2Draw(XK(Obj, 2), TEXT("IceDisc"), TEXT("IcePlate_N"), FTransform(R0, Ct, FVector(F.Rm)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, F.Seed))
 	{
 		M->SetScalarParameterValue(TEXT("Rm"), F.Rm);
-		M->SetVectorParameterValue(TEXT("Rim"), FLinearColor(Tc0.R, Tc0.G, Tc0.B, 1.f));
+		M->SetVectorParameterValue(TEXT("Rim"), FLinearColor(Tc0.R, Tc0.G, Tc0.B, bNeg ? 0.f : 1.f));
 	}
 	// 氷の杭（1 つの網・突き出しは材の押し出し = 中心から外へ順に・1 本 0.14 秒・行き過ぎ無し）。当たりは無い
-	if (Age > 0.40f)
+	if (Age > 0.40f && !bNeg)
 	{
 		X2Draw(XK(Obj, 3), TEXT("IceSpikes"), TEXT("IceSpike_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, 0.f);
 	}
@@ -174,7 +180,8 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	const FRotator Face = FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).Rotator();
 	// ロックの印（押している間 → 当たるまで残る）: 外から縮んで合う 4 つの角の印（0.25 秒・減速）+ ゆっくり回る破線の輪（見本 v1）
 	const float LockAge = Tt + H.LockSec;
-	if (LockAge >= 0.f && HitAge < 0.35f)
+	const bool bNeg = GRiDemoNeg != 0;
+	if (LockAge >= 0.f && HitAge < 0.35f && !bNeg)
 	{
 		const float X = XEo(LockAge / 0.25f);
 		const float Al = (HitAge > 0.f) ? 1.f - XEo(HitAge / 0.35f) : X;
@@ -217,8 +224,8 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		// 主 = 傘（外の殻 = 縁が暗く面は薄い）+ 入れ子 2 段（中心ほど明るく太い・逆に回る）
 		const float Spin = Tw * 1.3f;
 		X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin), Pos, FVector(Sz)), Lime, Open, 0.f, 1.f, 0.f);
-		X2Draw(XK(Obj, 2), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0 * FQuat(FVector::UpVector, -Spin * 1.7f + 0.6f), Pos + Dir * (Sz * 8.f), FVector(Sz * 0.66f)), Lime, Open, 0.5f, 0.95f, 0.f);
-		X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin * 2.3f + 1.9f), Pos + Dir * (Sz * 14.f), FVector(Sz * 0.36f)), Lime, Open, 1.f, 1.f, 0.f);
+		if (!bNeg) { X2Draw(XK(Obj, 2), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0 * FQuat(FVector::UpVector, -Spin * 1.7f + 0.6f), Pos + Dir * (Sz * 8.f), FVector(Sz * 0.66f)), Lime, Open, 0.5f, 0.95f, 0.f);
+		X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin * 2.3f + 1.9f), Pos + Dir * (Sz * 14.f), FVector(Sz * 0.36f)), Lime, Open, 1.f, 1.f, 0.f); }
 		// 副 = 口の縁から垂れる 5 本の光の糸（過ぎた道をたどって遅れて揺れる）: 過ぎた位置の控えから 3 節ずつ
 		H.Trail.Add(FVector4f(float(Pos.X), float(Pos.Y), float(Pos.Z), Tw));
 		if (H.Trail.Num() > 90) { H.Trail.RemoveAt(0, H.Trail.Num() - 90); }
@@ -236,12 +243,12 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 			return Prev - Dir * (BackCm - Acc);   // 控えが足りない間（出た直後）= 進む向きの後ろへ
 		};
 		const float RimR = (0.78f + 0.32f * Open) * Sz * 100.f;
-		if (bLive && Tw >= H.NextShard)   // 副: 傘の縁からちぎれて後ろへ流れる薄い欠片（0.22 秒ごと）
+		if (bLive && !bNeg && Tw >= H.NextShard)   // 副: 傘の縁からちぎれて後ろへ流れる薄い欠片（0.22 秒ごと）
 		{
 			H.NextShard = Tw + 0.22f;
 			XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyShard"), Pos - Dir * (Sz * 30.f), FRotationMatrix::MakeFromX(-Dir).Rotator(), true); ++NX3Fx[4];
 		}
-		for (int32 k = 0; k < 5; ++k)
+		for (int32 k = 0; k < (bNeg ? 0 : 5); ++k)
 		{
 			const float An = 2.f * PI * float(k) / 5.f + Spin;
 			const FVector Off = Q0.RotateVector(FVector(FMath::Cos(An), FMath::Sin(An), 0.f)) * RimR;
@@ -259,14 +266,14 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	else
 	{
 		// 当たる: 傘がほどけて外へ散る（0.5 秒）+ 相手の機体を黄緑の輪 2 本が下から上へ通る（0.9 秒）
-		if (bLive && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }   // 光のかけらが味方へ降る
+		if (bLive && !bNeg && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), P3, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }   // 光のかけらが味方へ降る
 		const float Un = FMath::Clamp(HitAge / 0.5f, 0.f, 1.f);
 		if (Un < 1.f)
 		{
 			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3 - Up * (60.f * Un * Un), FVector(Sz * (1.f + 1.6f * XEo(Un)))), Lime, 1.f, 0.f, 1.f, XEi(Un));
 			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly_N"), FTransform(Q0, P3, FVector(Sz * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f, Un);
 		}
-		for (int32 r = 0; r < 2; ++r)
+		for (int32 r = 0; r < (bNeg ? 0 : 2); ++r)
 		{
 			const float Xr = FMath::Clamp((HitAge - 0.12f * float(r)) / 0.78f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }

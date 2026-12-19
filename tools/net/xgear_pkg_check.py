@@ -60,7 +60,7 @@ DIST_CLOSED = [
     ("xgear.CCProxyMotion", "閉じた口", 1),
     # 🔴 RI1 段 1: VFX の刷新の見えの組の口（配る版 = 0 に固定）と、見えだけを出す口（開発の版だけ）
     ("xgear.CCFxRi", "閉じた口", 1),
-    ("xgear.CCRiDemo", "開発の版だけ", 0), ("xgear.CCRiDemoPin", "開発の版だけ", 0), ("xgear.CCRiDemoT", "開発の版だけ", 0), ("xgear.CCRiDemoLoop", "開発の版だけ", 0),
+    ("xgear.CCRiDemo", "開発の版だけ", 0), ("xgear.CCRiDemoPin", "開発の版だけ", 0), ("xgear.CCRiDemoT", "開発の版だけ", 0), ("xgear.CCRiDemoLoop", "開発の版だけ", 0), ("xgear.CCRiDemoNeg", "開発の版だけ", 0),
     ("xgear.CCKillTest", "開発の版だけ", 0), ("xgear.CCKillTestFrom", "開発の版だけ", 0), ("xgear.CCKillTestNear", "開発の版だけ", 0),
     ("-XGearFrameRec=", "外した計器", 1), ("XGearExitSample", "外した計器", 1), ("XGearCvarWitness=", "外した計器", 1), ("XGearCvarWitnessLate=", "外した計器", 1),
     ("-XGearJoinAt=", "外した引数", 1), ("-XGearEntryCover=", "外した引数", 1), ("-XGearPreloadEarly=", "外した引数", 1),
