@@ -18,7 +18,7 @@ LOG="$LD/pkg_$T.log"
 if [ -e "$LOG" ]; then echo "🔴 札 $T のログが在る = 別の札で（前の記録を上書きしない）"; exit 8; fi
 echo "出す所 = $STAGE ｜ 配る版（旗なし）｜ 控え = $STAMP" > "$LOG"
 cd "$REPO" || exit 9
-py -3 -X utf8 tools/xgear_job.py gate "pkg_dist $T" >> "$LOG" 2>&1 || { echo "rc=6 包みの門が断った = UAT は起こしていない" >> "$LOG"; exit 6; }
+py -3 -X utf8 tools/xgear_job.py gate "pkg_dist $T" --owner "$(cat /proc/$$/winpid)" >> "$LOG" 2>&1 || { echo "rc=6 包みの門が断った = UAT は起こしていない" >> "$LOG"; exit 6; }
 py -3 -X utf8 tools/ue/pkg_guard.py "$STAGE" >> "$LOG" 2>&1 || { echo "rc=9 出す所の守りが断った = UAT は起こしていない" >> "$LOG"; exit 9; }
 if [ -e "/c/xgear_tools/symbols/$STAMP" ]; then echo "🔴 控えの名前 $STAMP は在る = 別の名前で（前の控えに混ぜない）" >> "$LOG"; exit 8; fi
 if tasklist 2>/dev/null | grep -qi "UnrealEditor\|XGear5"; then echo "🔴 UnrealEditor か XGear5 が動いている" >> "$LOG"; exit 7; fi

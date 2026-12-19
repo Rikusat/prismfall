@@ -5,6 +5,8 @@
 # 出力: C:/xgear_tools/board/gate_<段>_<札>.txt・終わりの印 = .done
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 K="$1"; T="${2:-p3a}"
+# 🔴 RI1 段 1（DESIGN_ri1 §11）: この台本 1 つ = 1 ジョブ（中で UE の道具を 2 回呼ぶ段 = チームの撃破 が在る = 台本を札の使い手にする）。包みの印が無ければ起こさない
+py -3 -X utf8 tools/xgear_job.py gate "gate_p3a $K $T" --owner "$(cat /proc/$$/winpid)" || exit $?
 O="/c/xgear_tools/board/gate_${K}_${T}"
 rm -f "$O.done"
 export MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc

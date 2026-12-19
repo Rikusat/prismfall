@@ -11,7 +11,7 @@
   起こして待つ（短いジョブ）: … run <札> --dir <置き場> [--sec 560] -- <命令…>
   道具の入口の門（UE を起こす道具の頭で呼ぶ）: py -3 -X utf8 tools/xgear_job.py gate <何を起こすか> [--by-hand]
       Python からは  import xgear_job; xgear_job.gate("ready")   （断る時は sys.exit）
-  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 6 行）
+  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 9 行）
   誰から   : py -3 -X utf8 tools/xgear_job.py who             （親をたどった並びを出す = 調べる用）
 
 断り方（終了コード）:
@@ -22,10 +22,13 @@
   9 = 梱包の出す所が「消さない置き場」（tools/ue/pkg_guard.py）
 出る物: <置き場>/gj_<札>.txt（命令の出力）・gj_<札>.done（rc）・jobs.txt（始めと終わりの時刻）= 前の包み h4_gj.sh と同じ名前。
 
-「同じ呼び出し」の見分け方: start を呼んだプロセスの親をたどる（pid と起動の時刻）。前に **起きた** ジョブの start と、
-  居続ける入れ物（claude・エディタ・端末・OS）でない親を 1 つでも共有していれば、同じ呼び出し = 断る。
-  `a && b`・`for` のループ・`;` の鎖・Python の台本からの 2 本は、どれも同じ shell か同じ台本の下 = 断れる。
+「CC の呼び出し」の見分け方: Claude Code が全部の子に渡す環境の値（CLAUDECODE=1・CLAUDE_PID）。無ければ人が手で起こした = 印を見ない（Ric のいつもの 1 行はそのまま動く）。
+「同じ呼び出し」の見分け方: 1 回の呼び出し = Claude が直下に作る 1 つの shell。前に **起きた** ジョブの start の時に生きていた直下の shell が、
+  まだ 1 つでも生きていれば、同じ呼び出し（か、その呼び出しがまだ終わっていない）= 断る。
+  `a && b`・`for` のループ・`;` の鎖・Python の台本からの 2 本は、どれも同じ shell の下 = 断れる。
   門で断られた（起きなかった）start は数えない = 同じ呼び出しで 1 回だけやり直せる。待つ・読む・比べる道具はジョブではない。
+  🔴 Windows の「親の並び」は使わない: Git Bash は fork と exec のたびにプロセスを作り直す = 並びが途中で切れる（2026-12-20 に踏んだ = 並びに claude.exe が
+     見つからず「手で起こした」と誤って読み、前のゲートの台本の直の起動が通った）。
 """
 from __future__ import annotations
 
@@ -133,16 +136,31 @@ def chain(pid=None, snap=None):
     return out
 
 
-def below_host(ch):
-    """親の並びのうち、最初の「居続ける入れ物」（claude・エディタ・端末・OS）より手前だけ = その呼び出しの中の shell と台本。
-    入れ物より上（claude を起こした端末の cmd・pwsh など）は呼び出しをまたいで生きている = 数えない。
-    確かめの間だけ: 確かめの台本そのものを入れ物と数える（本物の置き場では効かない）"""
-    root = os.environ.get("XGEAR_JOB_TEST_ROOT", "") if _is_test() else ""
+SHELLS = ("bash.exe", "sh.exe", "pwsh.exe", "powershell.exe", "cmd.exe")
+
+
+def cc_root():
+    """CC の呼び出しなら Claude の pid（確かめの間は確かめの台本の pid）。人が手で起こしたなら 0"""
+    if _is_test() and os.environ.get("XGEAR_JOB_TEST_ROOT"):
+        return int(os.environ["XGEAR_JOB_TEST_ROOT"])
+    if os.environ.get("CLAUDECODE") == "1" or os.environ.get("CLAUDE_PID"):
+        try:
+            return int(os.environ.get("CLAUDE_PID", "0")) or -1
+        except ValueError:
+            return -1
+    return 0
+
+
+def call_shells(root):
+    """Claude（root）の直下の shell = 今 走っている呼び出し [(pid, 起動の時刻, 名前)…]。root が分からない時（-1）は、名前が claude.exe の全部のプロセスの直下を数える"""
     out = []
-    for p, t, n in ch:
-        if n in HOSTS or (root and str(p) == root):
-            break
-        out.append((p, t, n))
+    snap = snapshot()
+    roots = {root} if root > 0 else set(p for p, (_pp, n) in snap.items() if n == "claude.exe")
+    for p, (pp, n) in snap.items():
+        if n in SHELLS and pp in roots:
+            t = ctime_of(p)
+            if t:
+                out.append((p, t, n))
     return out
 
 
@@ -162,16 +180,15 @@ def _is_test():
     return os.path.normcase(os.path.abspath(STATE_DIR)) != REAL_STATE
 
 
-def same_call(my_chain):
-    """前に起きた start と、居続ける入れ物でない親を共有しているか → (真偽, その親の文)"""
+def same_call():
+    """前に起きた start の時に生きていた「Claude の直下の shell」が、まだ生きているか → (真偽, 文)"""
     try:
         last = json.load(open(_state_path(), encoding="utf-8"))
     except Exception:   # noqa: BLE001
         return False, ""
-    mine = {(p, t): n for p, t, n in below_host(my_chain)}
-    for p, t, n in below_host([tuple(x) for x in last.get("chain", [])]):
-        if (p, t) in mine and alive(p, t):
-            return True, "%s（pid %d）= 前のジョブ「%s」（%s）と同じ呼び出し" % (n, p, last.get("tag", "?"), last.get("when", "?"))
+    for p, t, n in last.get("shells", []):
+        if alive(p, t):
+            return True, "%s（pid %d）= 前のジョブ「%s」（%s）を起こした呼び出しが、まだ生きている" % (n, p, last.get("tag", "?"), last.get("when", "?"))
     return False, ""
 
 
@@ -189,6 +206,12 @@ def gates():
             ("空きの物理メモリ ≥ %.0f MB" % MEM_FREE_MB, free_mb >= MEM_FREE_MB, "%.0f MB" % free_mb),
             ("コミットの余り ≥ %.0f MB" % COMMIT_LEFT_MB, left_mb >= COMMIT_LEFT_MB, "%.0f MB" % left_mb),
             ("C: の空き ≥ %.0f GB" % DISK_GB, disk_gb >= DISK_GB, "%.1f GB" % disk_gb)]
+    try:   # 前のジョブの走らせ役がまだ生きている = 起こさない（ビルドは dotnet.exe・cl.exe・link.exe の名前で走る = 上の名前の行では見えない）
+        run = json.load(open(os.path.join(STATE_DIR, "running.json"), encoding="utf-8"))
+        if alive(int(run.get("pid", 0)), int(run.get("t", 0))):
+            rows.append(("前のジョブが終わっている", False, "札 %s がまだ走っている（%s から）" % (run.get("tag"), run.get("when"))))
+    except Exception:   # noqa: BLE001
+        pass
     if os.environ.get("XGEAR_JOB_TEST_GATE") and _is_test():   # 確かめの間だけ: 門を 1 回だけ落とす（印のファイルが在れば落として消す）
         f = os.environ["XGEAR_JOB_TEST_GATE"]
         if os.path.exists(f):
@@ -232,9 +255,9 @@ def cmd_start(argv, quiet=False):
     if os.path.exists(txt) or os.path.exists(done):
         print("[JOB] 🔴 rc=8 札 %s は在る = 別の札で（前の結果を上書きしない）" % tag)
         return 8
-    my = chain()
-    if not by_hand:
-        same, why = same_call(my)
+    root = cc_root()
+    if not by_hand and root != 0:
+        same, why = same_call()
         if same:
             print("[JOB] 🔴 rc=5 起こさない: 1 回の呼び出しに 1 本。%s" % why)
             return 5
@@ -258,7 +281,7 @@ def cmd_start(argv, quiet=False):
         return 7
     ticket = os.path.join(STATE_DIR, "tickets", "%s_%d.json" % (tag, int(time.time() * 1000)))
     json.dump({"tag": tag, "dir": d, "cmd": cmd, "when": now_s(), "consumer": None, "by_hand": bool(by_hand)}, open(ticket, "w", encoding="utf-8"), ensure_ascii=False)
-    json.dump({"tag": tag, "when": now_s(), "chain": my}, open(_state_path(), "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump({"tag": tag, "when": now_s(), "shells": call_shells(root) if root != 0 else []}, open(_state_path(), "w", encoding="utf-8"), ensure_ascii=False)
     open(txt, "w", encoding="utf-8").write("[JOB] %s 門 ✅ %s\n" % (now_s(), line))
     flags = 0x00000200 | 0x08000000   # 新しいプロセスの組 + 窓を出さない（呼び出しが終わっても走り続ける）
     subprocess.Popen([sys.executable, "-X", "utf8", os.path.abspath(__file__), "_run", ticket], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -274,6 +297,8 @@ def cmd_runner(ticket):
     txt, done = os.path.join(d, "gj_%s.txt" % tag), os.path.join(d, "gj_%s.done" % tag)
     env = dict(os.environ)
     env[ENV_TICKET] = ticket
+    runf = os.path.join(STATE_DIR, "running.json")
+    json.dump({"pid": os.getpid(), "t": ctime_of(os.getpid()), "tag": tag, "when": now_s()}, open(runf, "w", encoding="utf-8"), ensure_ascii=False)
     with open(os.path.join(d, "jobs.txt"), "a", encoding="utf-8") as f:
         f.write("gj_%s %s\n" % (tag, now_s()))
     rc = 99
@@ -286,6 +311,10 @@ def cmd_runner(ticket):
     with open(os.path.join(d, "jobs.txt"), "a", encoding="utf-8") as f:
         f.write("gj_%s end %s\n" % (tag, now_s()))
     open(done, "w", encoding="utf-8").write("rc=%d %s\n" % (rc, now_s()))
+    try:
+        os.remove(runf)
+    except Exception:   # noqa: BLE001
+        pass
     return rc
 
 
@@ -315,6 +344,12 @@ def gate(what="ue", by_hand=False, caller_pid=None, do_exit=True):
         return 0
     ticket = os.environ.get(ENV_TICKET, "")
     if not ticket or not os.path.exists(ticket):
+        # 人が手で起こした時（Claude Code の環境の値が無い）= --by-hand と同じに通す = Ric のいつもの 1 行がそのまま動く。
+        #   CC の呼び出しは、Claude Code が全部の子に CLAUDECODE=1 と CLAUDE_PID を渡す = ここを通らない（親の並び・端末の判定は使わない = 上の注）
+        if cc_root() == 0 and not os.environ.get("XGEAR_JOB_NO_AUTOHAND"):
+            os.environ[ENV_HAND] = "1"
+            print("[JOB] 門: 手で起こした（Claude Code の外）= 包みの印を見ない ｜ %s" % what, flush=True)
+            return 0
         return bye(6, "起こさない: 包みの印が無い直の起動（%s）。py -3 -X utf8 tools/xgear_job.py start <札> --dir <置き場> -- <命令…> から起こす（Ric が手で起こす時は --by-hand）" % what)
     t = json.load(open(ticket, encoding="utf-8"))
     me = os.getpid() if caller_pid is None else caller_pid
@@ -324,20 +359,25 @@ def gate(what="ue", by_hand=False, caller_pid=None, do_exit=True):
         t["consumer"] = {"pid": me, "t": me_t, "what": what, "when": now_s()}
         json.dump(t, open(ticket, "w", encoding="utf-8"), ensure_ascii=False)
         return 0
-    if (c["pid"], c["t"]) == (me, me_t) or any((p, pt) == (c["pid"], c["t"]) for p, pt, _n in chain(me)) and alive(c["pid"], c["t"]):
-        return 0
+    if (c["pid"], c["t"]) == (me, me_t) or alive(c["pid"], c["t"]):
+        return 0   # 使い手（最初に門を通った道具か台本）がまだ生きている = その 1 本の中の入れ子
     return bye(5, "起こさない: 札 %s はもう UE の道具を 1 つ起こした（%s・%s）= 1 つの札に 1 本。次のジョブは別の呼び出しで、別の札で（%s）" % (t.get("tag"), c.get("what"), c.get("when"), what))
 
 
 def cmd_gate(argv):
+    """shell の台本から呼ぶ門。--owner <台本の Windows の pid> を渡すと、その台本が札の使い手になる（台本が生きている間、その子の道具は通る）。
+    Git Bash では `--owner "$(cat /proc/$$/winpid)"`。渡さない時 = 呼んだプロセスの親（すぐ消える事がある = 入れ子の道具は 2 つ目から断られる）"""
     by_hand = _opt(argv, "--by-hand", flag=True)
+    owner = _opt(argv, "--owner")
     what = argv[0] if argv else "ue"
-    # shell から呼ばれた時 = 呼んだ shell（親）をその札の使い手にする（py.exe の入口を 1 つ飛ばす）
     par = None
-    for p, _t, n in chain():
-        if n not in ("py.exe", "python.exe", "pythonw.exe"):
-            par = p
-            break
+    if owner and str(owner).strip().isdigit():
+        par = int(str(owner).strip())
+    else:
+        for p, _t, n in chain():
+            if n not in ("py.exe", "python.exe", "pythonw.exe"):
+                par = p
+                break
     return gate(what, by_hand=by_hand, caller_pid=par, do_exit=False)
 
 
@@ -386,7 +426,7 @@ def selftest():
     got = tuple(int(m) for m in __import__("re").findall(r"^rc[123]=(\d+)$", r.stdout, flags=8))
     row(3, "ループの 2 本目と 3 本目 = 断る", (0, 5, 5), got)
     settle()
-    # ④ 別の呼び出しの 2 本目 = 通る（別々の shell から 1 本ずつ）
+    # ④ 別の呼び出しの 2 本目 = 通る（別々の shell から 1 本ずつ = 前の shell はもう居ない）
     r1 = subprocess.run([_bash(), "-c", "%s start d1 --dir %s -- %s" % (_q(me), _q([d]), _q(fake))], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     settle()
     r2 = subprocess.run([_bash(), "-c", "%s start d2 --dir %s -- %s" % (_q(me), _q([d]), _q(fake))], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -412,8 +452,36 @@ def selftest():
     got = tuple(int(m) for m in __import__("re").findall(r"^rc[123]=(\d+)$", r.stdout, flags=8))
     row(6, "門で断られた後の 1 回 = 通る（その次は断る）", (7, 0, 5), got)
     time.sleep(1.5)
-    print("[JOB-SELFTEST] %s %d / 6 行 ｜ 置き場 %s" % ("✅" if n_ok == 6 else "❌", n_ok, tmp))
-    return 0 if n_ok == 6 else 1
+    # ⑦ 台本のファイルの中からの直の起動 = 断る（Git Bash は台本を起こす時に fork と exec でプロセスを作り直す = Windows の親の並びが切れる形・2026-12-20 に踏んだ）
+    scr = os.path.join(tmp, "direct.sh")
+    open(scr, "w", encoding="utf-8", newline="\n").write("#!/usr/bin/env bash\n%s gate in-script --owner \"$(cat /proc/$$/winpid)\" || exit $?\necho passed\n" % _q(me))
+    e7 = dict(env)
+    e7["CLAUDECODE"] = "1"
+    r = subprocess.run([_bash(), "-c", "bash %s; echo rc1=$?" % _q([scr])], env=e7, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    got = tuple(int(m) for m in __import__("re").findall(r"^rc[123]=(\d+)$", r.stdout, flags=8))
+    row(7, "台本のファイルの中からの直の起動 = 断る", ((6,), False), (got, "passed" in r.stdout))
+    # ⑧ 人が手で起こした（Claude Code の環境の値が無い）= 通る
+    e8 = dict(env)
+    for k in ("CLAUDECODE", "CLAUDE_PID", "XGEAR_JOB_TEST_ROOT"):
+        e8.pop(k, None)
+    r = subprocess.run([_bash(), "-c", "bash %s; echo rc1=$?" % _q([scr])], env=e8, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    got = tuple(int(m) for m in __import__("re").findall(r"^rc[123]=(\d+)$", r.stdout, flags=8))
+    row(8, "人が手で起こした（Claude Code の環境の値が無い）= 通る", ((0,), True), (got, "passed" in r.stdout))
+    # ⑨ 包みの中の台本が札の使い手（--owner）= その台本の中の道具は 2 つとも通る
+    scr9 = os.path.join(tmp, "owner.sh")
+    open(scr9, "w", encoding="utf-8", newline="\n").write(
+        "#!/usr/bin/env bash\n%s gate owner-script --owner \"$(cat /proc/$$/winpid)\" || exit $?\n%s gate tool1; echo h1=$? > %s/h_gate.txt\n%s gate tool2; echo h2=$? >> %s/h_gate.txt\n"
+        % (_q(me), _q(me), _q([d]), _q(me), _q([d])))
+    time.sleep(1.2)
+    r9 = start("h1", extra_env={"CLAUDECODE": "1"}, tail=[_bash(), scr9.replace("\\", "/")])
+    time.sleep(5.0)
+    try:
+        hg = open(os.path.join(d, "h_gate.txt"), encoding="utf-8").read().split()
+    except Exception:   # noqa: BLE001
+        hg = []
+    row(9, "包みの中の台本が札の使い手 = 中の道具は 2 つとも通る", (0, ["h1=0", "h2=0"]), (r9, hg))
+    print("[JOB-SELFTEST] %s %d / 9 行 ｜ 置き場 %s" % ("✅" if n_ok == 9 else "❌", n_ok, tmp))
+    return 0 if n_ok == 9 else 1
 
 
 def _bash():
