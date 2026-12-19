@@ -198,6 +198,19 @@ private:
 	int32 NTn[12] = { 0 };          // 計器: 描いた回り（0 突進の金・1 構えの紫・2 加速中・3 低空の切り替え・4 分身の巡回・5 輪の幕・6 回復・7 ドーム・8 予告・9 パネル・10 光の壁・11 破甲）
 	UMaterialInstanceDynamic* X2DrawSM(uint64 Key, UStaticMesh* Sm, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 SortPri = 0);   // SortPri = 半透明の描く順（壁越しの輪郭 = 結晶の壁の後に描く）
 	int32 NTn3Hit = 0;   // 🔴 tune3: ドームの面で止まった見せ弾の数（当たりの光の証人）
+	// 🔴 RI1 段 1（X3・XGearCCCombatView8.cpp）: スローフィールドと回復の弾の見え。この段は確認部屋と撮りの口（xgear.CCRiDemo*）からだけ出す = 規則と網に触らない
+	struct FX3Field { float T0 = 0.f; FVector Pos = FVector::ZeroVector; float Rm = 14.f; int32 Team = 0; float Seed = 0.f, YawDeg = 0.f, Life = 8.f; };
+	struct FX3Heal { float T0 = 0.f, LockSec = 0.f, Dur = 1.8f; FVector From = FVector::ZeroVector, ToPos = FVector::ZeroVector; TWeakObjectPtr<class AXGearCCPawn> To; TArray<FVector4f> Trail; };
+	TArray<FX3Field> X3Fields;
+	TArray<FX3Heal> X3Heals;
+	FX3Field X3PinF; FX3Heal X3PinH; int32 X3PinKind = 0;
+	int32 X3ReadyState = 0, NX3[4] = { 0, 0, 0, 0 };   // 計器: 出した回数（場・弾）・描いたフレーム（場・弾）
+	float X3LoopNext[2] = { 0.f, 0.f }, X3LogT = -99.f;
+	int32 NRiFieldSkip = 0, NRiFieldOld = 0;   // 計器: 前の道の区画の粒を、出さなかった数（xgear.CCFxRi 1）・出した数（0）
+	bool X3Ready();   // X3 の資産が読めたか（使う時に初めて読む = 口を使わない試合では読まない）
+	void TickX3(float Dt);
+	bool DrawX3Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam);
+	bool DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw);
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn

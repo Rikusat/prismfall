@@ -83,6 +83,15 @@ namespace
 	FAutoConsoleVariableRef CVarFxRipple(TEXT("xgear.CCFxRipple"), GFxRipple, TEXT("CC の VFX: 1 = 壁と盾の被弾の波紋を出す（既定）/ 0 = 出さない（画素の確かめ用 = 同じランの中で 切 / 入 を比べる・C-369）"));
 	FAutoConsoleVariableRef CVarFxShieldForm(TEXT("xgear.CCFxShieldForm"), GFxShieldForm, TEXT("CC 素材の回: ディフェンダーのバリアの外形。0 = 前の版の外形の板に六角の目（既定 = Ric 2026-12-05）/ 1 = 丸い殻（比べる用）。当たりは変わらない"));
 	FAutoConsoleVariableRef CVarFxStun2(TEXT("xgear.CCFxStun2"), GFxStun2, TEXT("CC 素材の回: 1 = サポートのスタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定）"), ECVF_Default);
+	// 🔴 RI1 段 1（Ric 2026-12-20・docs/96 §6.8・設計 tools/look/beta/ri1/DESIGN_ri1.md §8.3・§10.1）: VFX の刷新の見えの組（X3）。0 = 今の見え（既定 = 既定を入れるのは最後の段）/ 1 = 新しい見え。
+	//    段 1 で 1 の時に変わる物 = 二重に出ている前の道の粒（回復の場・アンカー・ドームが出た瞬間の NS_CC_Field_*）を出さない。段 2 からの技の見えもこの口。
+	//    配る版（旗 XGEAR_WITH_PROBE = 0）では口ごと外す = 0 に固定（最後の段で 1 に固定へ替える）。
+#if XGEAR_WITH_PROBE
+	int32 GFxRi = 0;
+	FAutoConsoleVariableRef CVarFxRi(TEXT("xgear.CCFxRi"), GFxRi, TEXT("CC RI1（docs/96 §6.8）: VFX の刷新の見えの組。0 = 今の見え（既定）/ 1 = 新しい見え（段 1 = 二重に出ている前の道の区画の粒を出さない）。xgear.CCFxGap が 1 の間だけ"));
+#else
+	const int32 GFxRi = 0;   // [配る版で閉じた口] xgear.CCFxRi
+#endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
@@ -458,6 +467,7 @@ void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ
 
 bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
 bool TuneLook(const UWorld* W) { return GFxTuneLook != 0 && Gap(W); }
+bool RiLook(const UWorld* W) { return GFxRi != 0 && Gap(W); }   // 🔴 RI1: xgear.CCFxRi（VFX の刷新の見えの組）
 bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
 int32 PanelLook(const UWorld* W) { return Tune3Look(W) ? FMath::Clamp(GFxPanelLook, 0, 2) : 0; }
 #if !UE_BUILD_SHIPPING

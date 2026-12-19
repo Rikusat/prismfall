@@ -184,7 +184,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (VfxSeenFields.Contains(Key) || GSf->Now() >= Fd.EndTime) { continue; }
 				VfxSeenFields.Add(Key);
 				if (VfxSeenFields.Num() > 512) { VfxSeenFields.Reset(); VfxSeenFields.Add(Key); }
+				// 🔴 RI1 段 1（docs/96 §6.8・設計 §3.2 の #19）: この前の道の粒（NS_CC_Field_*）は、新しい道の効果（XGearCCCombatView3.cpp の Sk_Heal・Sk_Anchor・Sk_Canopy）と
+				//    同じ瞬間に二重に出ていた = xgear.CCFxRi 1 では出さない（0 = 今の見え = 出す）
+				if (XGearCCFx2::RiLook(Wv)) { ++NRiFieldSkip; continue; }
 				XGearCCVfx::Field(Wv, FVector(Fd.Pos), int32(Fd.Kind), Fd.R, int32(Fd.Team), Ltv);
+				++NRiFieldOld;
 			}
 		}
 	}
@@ -219,6 +223,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
 	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
 	TickGap(DeltaSeconds);       // 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp）
+	TickX3(DeltaSeconds);        // 🔴 RI1 段 1: X3 の見え（スローフィールド・回復の弾 = 口からだけ・XGearCCCombatView8.cpp）
 	if (!Mid && !bMidTried)
 	{
 		bMidTried = true;   // 🔴 LOAD1: 1 回だけ試す（製品の版の梱包に無かった時 = 348 秒で 52,235 回 読み直していた）

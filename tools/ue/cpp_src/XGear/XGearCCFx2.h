@@ -53,6 +53,7 @@ namespace XGearCCFx2
 	void TakeFieldEvents(TArray<FFieldEv>& Out);
 	// 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md）: xgear.CCFxGap 1（既定）・効果の版 2 以上・崩した版でない
 	bool Gap(const UWorld* W);
+	bool RiLook(const UWorld* W);     // 🔴 RI1（docs/96 §6.8）: xgear.CCFxRi（VFX の刷新の見えの組・0 = 今の見え = 既定）
 	bool TuneLook(const UWorld* W);   // 🔴 docs/78 §5z-15・§5z-17 段 2: xgear.CCFxTune（機体とスキルの調整の見え・0 = 段 1 までの見え）
 	bool Tune3Look(const UWorld* W);  // 🔴 tune3（docs/78 §5z-20）: xgear.CCFxTune3（ドームの柄の切り替え・稲妻・当たりの光・加速パネルの視認性・0 = tune1 の見え）
 	int32 PanelLook(const UWorld* W); // 加速パネルの見えの案（0 前 / 1 案 A / 2 案 B）

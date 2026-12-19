@@ -568,6 +568,23 @@ def x2_main():
     unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} START ===")
     # 🔴 tune3: XG_X2_MATS=名前,名前 = その材だけを建て直す（絵・メッシュ・効果は在る物のまま）。全部の建て直しは約 28 分 = 式を 1 つ直すたびに待てない
     only = [k for k in os.environ.get("XG_X2_MATS", "").split(",") if k.strip()]
+    # 🔴 RI1 段 1: XG_X2_MESHES=名前,名前 = その網だけを建てて保存する（XG_X2_MATS と一緒に使う = 新しい網と材を足した時に、全部を建て直さずに済む）
+    only_m = [k for k in os.environ.get("XG_X2_MESHES", "").split(",") if k.strip()]
+    if only_m:
+        allm = X2M["build_all"]()
+        for nm in only_m:
+            if nm not in allm:
+                raise RuntimeError(f"🔴 XG_X2_MESHES: 網の名前が表に無い: {nm}")
+            line = unreal.XGearCCVfxBuild.build_mesh("SM_X2_" + nm, [float(x) for x in allm[nm].v], [int(x) for x in allm[nm].t])
+            unreal.log_warning(f"[CC-VFXB2] {line}")
+            if not line.startswith("✅"):
+                raise RuntimeError(f"🔴 メッシュを建てられない: {line}")
+            if not eal.save_asset(f"{DIR}/SM_X2_{nm}"):
+                raise RuntimeError(f"🔴 SM_X2_{nm} を保存できない")
+        unreal.log_warning(f"[CC-VFXB2] 素材の回: XG_X2_MESHES = {only_m} の網 {len(only_m)} 個だけを建てて保存した")
+        if not only:
+            unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} END（正常終了・保存済み・網 {len(only_m)}・XG_X2_MESHES）===")
+            return
     if only:
         mats = []
         for key in only:
