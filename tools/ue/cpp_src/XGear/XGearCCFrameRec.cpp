@@ -24,6 +24,92 @@
 #include "Engine/World.h"
 #include <cstdio>    // DIST1 3a（計器）: C++ の終わりの処理で 1 行足す
 #include <cstdlib>
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <windows.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
+#if PLATFORM_WINDOWS
+namespace XGearExitSample
+{
+	// 🔴 DIST1 3a（計器・-XGearFrameRec= と -XGearExitSample の両方がある時だけ）: C++ の終わりの処理（atexit）が始まった後、本体のスレッドを
+	//    0.1 秒ごとに止めて、呼び出しの積み重ね（戻り先の番地 最大 24 段）を「モジュール + ずれ」で 1 行ずつ書く（名前は後で PDB で読む）。
+	//    OS の ExitProcess が始まると、このスレッドは止められる = 最後の行の時刻 = ExitProcess の入り口の目安。
+	static wchar_t GPath[1024] = {0};
+	static double GT0 = 0.0;
+	static HANDLE GMain = nullptr;
+
+	static void Mod(DWORD64 Pc, char* Out, size_t OutN)
+	{
+		HMODULE H = nullptr;
+		if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(Pc), &H) && H)
+		{
+			wchar_t Wn[MAX_PATH] = {0};
+			GetModuleFileNameW(H, Wn, MAX_PATH);
+			const wchar_t* B = wcsrchr(Wn, L'\\');
+			B = B ? B + 1 : Wn;
+			char An[MAX_PATH] = {0};
+			WideCharToMultiByte(CP_UTF8, 0, B, -1, An, MAX_PATH, nullptr, nullptr);
+			snprintf(Out, OutN, "%s+%llx", An, static_cast<unsigned long long>(Pc - reinterpret_cast<DWORD64>(H)));
+		}
+		else
+		{
+			snprintf(Out, OutN, "?+%llx", static_cast<unsigned long long>(Pc));
+		}
+	}
+
+	static DWORD WINAPI Loop(LPVOID)
+	{
+		for (int i = 0; i < 1200; ++i)   // 最大 120 秒
+		{
+			DWORD64 Pcs[24];
+			int N = 0;
+			if (SuspendThread(GMain) == static_cast<DWORD>(-1)) { break; }
+			CONTEXT C;
+			ZeroMemory(&C, sizeof(C));
+			C.ContextFlags = CONTEXT_FULL;
+			if (GetThreadContext(GMain, &C))
+			{
+				for (N = 0; N < 24 && C.Rip; ++N)
+				{
+					Pcs[N] = C.Rip;
+					DWORD64 ImageBase = 0;
+					PRUNTIME_FUNCTION Fn = RtlLookupFunctionEntry(C.Rip, &ImageBase, nullptr);
+					if (!Fn)
+					{
+						C.Rip = *reinterpret_cast<DWORD64*>(C.Rsp);
+						C.Rsp += 8;
+						continue;
+					}
+					PVOID Handler = nullptr;
+					DWORD64 Establisher = 0;
+					RtlVirtualUnwind(UNW_FLAG_NHANDLER, ImageBase, C.Rip, Fn, &C, &Handler, &Establisher, nullptr);
+				}
+			}
+			ResumeThread(GMain);
+			FILE* Fp = nullptr;
+			if (_wfopen_s(&Fp, GPath, L"ab") == 0 && Fp)
+			{
+				LARGE_INTEGER Q, F;
+				QueryPerformanceCounter(&Q);
+				QueryPerformanceFrequency(&F);
+				fprintf(Fp, "S,%.4f,%d,", static_cast<double>(Q.QuadPart) / static_cast<double>(F.QuadPart) - GT0, N);
+				for (int k = 0; k < N; ++k)
+				{
+					char Buf[320];
+					Mod(Pcs[k], Buf, sizeof(Buf));
+					fprintf(Fp, "%s%s", k ? ";" : "", Buf);
+				}
+				fprintf(Fp, "\n");
+				fclose(Fp);
+			}
+			Sleep(100);
+		}
+		return 0;
+	}
+}
+#endif
 
 namespace
 {
@@ -121,6 +207,9 @@ namespace
 		// C++ の終わりの処理（atexit = 静的な物の後始末の入り口・ここで登録した物は、ここより前に作られた静的な物の後始末より先に走る）。
 		// 🔴 この時はもうエンジンの道具（ファイルの口）が片付いている恐れ = C の stdio で 1 行だけ足す
 #if PLATFORM_WINDOWS
+		static bool GExitSample = false;
+		GExitSample = FParse::Param(FCommandLine::Get(), TEXT("XGearExitSample"));
+		FCString::Strncpy(XGearExitSample::GPath, *GRec.Path, UE_ARRAY_COUNT(XGearExitSample::GPath));
 		atexit([]()
 		{
 			FILE* Fp = nullptr;
@@ -128,6 +217,16 @@ namespace
 			{
 				fprintf(Fp, "M,%.4f,crt_atexit\n", FPlatformTime::Seconds() - GRecT0Copy);
 				fclose(Fp);
+			}
+			if (GExitSample)
+			{
+				// 時刻の物差しを計器の行にそろえる（QueryPerformanceCounter の秒 − 計器の始まり）
+				LARGE_INTEGER Q, F;
+				QueryPerformanceCounter(&Q);
+				QueryPerformanceFrequency(&F);
+				XGearExitSample::GT0 = static_cast<double>(Q.QuadPart) / static_cast<double>(F.QuadPart) - (FPlatformTime::Seconds() - GRecT0Copy);
+				XGearExitSample::GMain = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
+				if (XGearExitSample::GMain) { CreateThread(nullptr, 0, &XGearExitSample::Loop, nullptr, 0, nullptr); }
 			}
 		});
 #endif
