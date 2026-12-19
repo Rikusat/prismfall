@@ -57,6 +57,7 @@ DIST_CLOSED = [
     ("xgear.LASeqStart", "閉じた口", 1), ("xgear.LAClient", "閉じた口", 1), ("xgear.HighQuality", "閉じた口", 1),
     ("xgear.CCShotJitter", "閉じた口", 1), ("xgear.CCShotJitterDF", "閉じた口", 1), ("xgear.CCFxSet", "閉じた口", 1),
     ("xgear.CCLookDump", "外した計器", 1),
+    ("xgear.CCProxyMotion", "閉じた口", 1),
     ("xgear.CCKillTest", "開発の版だけ", 0), ("xgear.CCKillTestFrom", "開発の版だけ", 0), ("xgear.CCKillTestNear", "開発の版だけ", 0),
     ("-XGearFrameRec=", "外した計器", 1), ("XGearExitSample", "外した計器", 1), ("XGearCvarWitness=", "外した計器", 1), ("XGearCvarWitnessLate=", "外した計器", 1),
     ("-XGearJoinAt=", "外した引数", 1), ("-XGearEntryCover=", "外した引数", 1), ("-XGearPreloadEarly=", "外した引数", 1),

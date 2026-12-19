@@ -399,6 +399,11 @@ private:
 	// L-A ビット 16（docs/80 §8）: 見た目だけの挙動（当たりの箱・カメラの基底は不変）
 	float LARollDeg = 0.f, LAPitchDeg = 0.f, LAPrevFwd = 0.f, LAAccel = 0.f, LAClock = 0.f;
 	bool bLAMotionWas = false;
+	// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機（運動を刻まない）= 届いた姿（速度と向き）から作る挙動の手掛かり。見た目だけ
+	float PxPrevYaw = 0.f, PxYawRate = 0.f, PxThrottle = 0.f, LAMotionLogT = 0.f;
+	FVector PxPrevPos = FVector::ZeroVector;
+	bool bPxPrevValid = false;
+	uint8 PxSerialSeen = 0;
 	float LAGlowMul() const;
 	// L-A ビット 32（docs/80 §9）: 光の尾 2 本（エンジン = 左右）+ 床の筋。色 = チーム色（ApplyTeamLook が書く）
 	FXGearLATrail LATrailL, LATrailR, LAStreak;

@@ -488,7 +488,9 @@ float AXGearCCPawn::LAGlowMul() const
 	// 足元の灯（エンジンの光の代わり）: スロットルに比例して強く（挙動のビット 16 が入っているとき）
 	const float Base = XGearCCCfg::GlowMul();
 	if (!XGearLookLA::OnFor(GetWorld(), XGearLookLA::Motion) || !Move) { return Base; }
-	return Base * (XGearTuning::LA::CC::EngineGlowIdle + (XGearTuning::LA::CC::EngineGlowFull - XGearTuning::LA::CC::EngineGlowIdle) * FMath::Clamp(Move->Throttle, 0.f, 1.f));
+	// 🔴 DIST1 4（C-411）: 網のクライアントの他機は入力（スロットル）が届かない = 届いた姿から推した値（TickLAMotion の PxThrottle）
+	const float Thr = (Move->NetMode == UXGearCCMovement::ECCNetMode::ClientProxy && GXGearCCProxyMotion != 0) ? PxThrottle : Move->Throttle;
+	return Base * (XGearTuning::LA::CC::EngineGlowIdle + (XGearTuning::LA::CC::EngineGlowFull - XGearTuning::LA::CC::EngineGlowIdle) * FMath::Clamp(Thr, 0.f, 1.f));
 }
 
 void AXGearCCPawn::ApplyCameraCfg()
@@ -1706,6 +1708,20 @@ static float GXGearCCProtoBounceMin = -1.f;
 static TAutoConsoleVariable<FString> CVarXGearCCScriptAt(TEXT("xgear.CCScriptAt"), TEXT(""), TEXT("CC 証人のリグ（tune8 3 回目）: 決まった入力の台本（xgear.CCScript）を始める刻みに、その機体を置く点 = x:y:向き（盤面の m と °・空 = 置かない）"));
 #endif
 static int32 GXGearCCProtoMode = -1;
+// 🔴 DIST1 4（Ric 2026-12-19・docs/78 §5z-60・台帳 C-411）: 網のクライアントの他機の傾き・機首の上下・足元の灯を、届いた姿（速度と向き）から手元で作る。
+//    1 = 作る（既定）/ 0 = 前（他機は傾かない・灯は一定）。[配る版で閉じた口] 配る版（旗 XGEAR_WITH_PROBE = 0）は 1 に固定。新しく配る物は無い（N-10）
+#if XGEAR_WITH_PROBE
+static int32 GXGearCCProxyMotion = 1;
+static FAutoConsoleVariableRef CVarXGearCCProxyMotion(TEXT("xgear.CCProxyMotion"), GXGearCCProxyMotion,
+	TEXT("CC DIST1（C-411）: 網のクライアントの他機の挙動（旋回の傾き・加速の機首・足元の灯の強弱）を、全員に届いている姿の速度と向きから作る。1 = 作る（既定）/ 0 = 前（傾き 0・灯は一定）。見た目だけ"));
+#else
+static const int32 GXGearCCProxyMotion = 1;   // [配る版で閉じた口] xgear.CCProxyMotion
+#endif
+#if !UE_BUILD_SHIPPING
+static float GXGearCCLAMotionLog = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCLAMotionLog(TEXT("xgear.CCLAMotionLog"), GXGearCCLAMotionLog,
+	TEXT("CC DIST1（C-411・診断だけ）: N > 0 = N 秒ごとに [LA-MOTION]（機体ごとの傾き・機首・灯の倍率・速さ・舵の利き・スロットル）。サーバーとクライアントの同じ機体を突き合わせる用。既定 0"));
+#endif
 // 🔴 tune9 段 1 の測る道具（診断だけ・既定 0 = 出さない）
 static int32 GXGearCCSpdLog = 0, GXGearCCHitLog = 0, GXGearCCProxyLog = 0;
 // 🔴 tune9 段 2（Ric 2026-12-13 17:45・docs/78 §5z-36 の 3 (a)）: クライアントの他機の姿の船体の箱が静的な壁（床・天井でない面）に入ったら、入った分だけ外へ戻して置く（見えだけ）
@@ -3526,11 +3542,39 @@ if (GXGearCCHitLog != 0 && Move && Move->MoveKind == 1 && HasAuthority() && Move
 		{
 			namespace LAC = XGearTuning::LA::CC;
 			const float Dt = FMath::Max(DeltaSeconds, 1e-4f);
-			const float S01 = FMath::Clamp(FMath::Abs(Move->FwdSpeedMps) / FMath::Max(Move->VMaxMps, 0.1f), 0.f, 1.f);
-			LAAccel += ((Move->FwdSpeedMps - LAPrevFwd) / Dt - LAAccel) * (1.f - FMath::Exp(-Dt / 0.10f));
-			LAPrevFwd = Move->FwdSpeedMps;
+			// 🔴 DIST1 4（Ric 2026-12-19・§5z-60・台帳 C-411）: 網のクライアントの他機（ClientProxy）は運動を刻まない = Move の前後の速さ・舵の利き・スロットルは 0 のまま
+			//    （前 = 他機は傾かない・機首も動かない・灯は一定の 0.8 倍）。全員に届いている姿（TickNet が置いた今の姿 = 速度と向き）から手元で作る:
+			//    前後の速さ = 速度を機首の向きへ / 舵の利き = 向きの変わる速さ（0.1 秒でならす）/ スロットル（灯）= 減っている間 0・通常の最高速の半分より速いか加速している間 1。
+			//    置き直し（姿の番号 Serial が変わった = リスポーン・瞬間の移動）は前の値を捨てる。新しく配る物は無い（N-10）。戻す口 xgear.CCProxyMotion 0（配る版は閉じた口）
+			float InFwd = Move->FwdSpeedMps, InYawRate = Move->YawRateDeg;
+			const bool bProxyMot = Move->NetMode == UXGearCCMovement::ECCNetMode::ClientProxy && GXGearCCProxyMotion != 0;
+			if (bProxyMot)
+			{
+				const float Yaw = GetActorRotation().Yaw;
+				InFwd = FVector::DotProduct(Move->Velocity, FRotator(0.f, Yaw, 0.f).Vector()) / M2Cm;
+				const FVector Pn = GetActorLocation();
+				if (NetPose.Serial != PxSerialSeen) { PxSerialSeen = NetPose.Serial; bPxPrevValid = false; }
+				if (bPxPrevValid && FVector::DistSquared(Pn, PxPrevPos) > FMath::Square(500.f)) { bPxPrevValid = false; }   // 置いた姿が 1 フレームで 5 m 跳んだ = 置き直しが 100 ms 遅れて届いた
+				PxPrevPos = Pn;
+				if (!bPxPrevValid) { PxPrevYaw = Yaw; PxYawRate = 0.f; LAPrevFwd = InFwd; bPxPrevValid = true; }
+				const float DYaw = FMath::FindDeltaAngleDegrees(PxPrevYaw, Yaw);
+				const float RawRate = (FMath::Abs(DYaw) > 60.f) ? PxYawRate : DYaw / Dt;   // 1 フレームで 60° を越える = 置き直し（上の番号より先に届いた姿）= 前の値のまま
+				PxYawRate += (RawRate - PxYawRate) * (1.f - FMath::Exp(-Dt / 0.10f));
+				PxPrevYaw = Yaw;
+				InYawRate = PxYawRate;
+			}
+			else { bPxPrevValid = false; }
+			const float S01 = FMath::Clamp(FMath::Abs(InFwd) / FMath::Max(Move->VMaxMps, 0.1f), 0.f, 1.f);
+			LAAccel += ((InFwd - LAPrevFwd) / Dt - LAAccel) * (1.f - FMath::Exp(-Dt / 0.10f));
+			LAPrevFwd = InFwd;
+			if (bProxyMot)
+			{
+				const float VNorm = Move->VMaxMps * FMath::Clamp(Move->Proto.NormK, 0.1f, 2.f);
+				const float ThrWant = (LAAccel < -1.f) ? 0.f : ((InFwd > 0.5f * VNorm || LAAccel > 0.5f) ? 1.f : 0.f);
+				PxThrottle += (ThrWant - PxThrottle) * (1.f - FMath::Exp(-Dt / LAC::MotionLagSec));
+			}
 			const float K = 1.f - FMath::Exp(-Dt / LAC::MotionLagSec);
-			const float RollT = FMath::Clamp(Move->YawRateDeg * LAC::RollPerYawRate, -LAC::RollMaxDeg, LAC::RollMaxDeg);
+			const float RollT = FMath::Clamp(InYawRate * LAC::RollPerYawRate, -LAC::RollMaxDeg, LAC::RollMaxDeg);
 			const float PitchT = FMath::Clamp(-LAAccel * LAC::PitchPerAccel, -LAC::PitchAccelMaxDeg, LAC::PitchDecelMaxDeg);
 			LARollDeg += (RollT - LARollDeg) * K;
 			LAPitchDeg += (PitchT - LAPitchDeg) * K;
@@ -3556,6 +3600,22 @@ if (GXGearCCHitLog != 0 && Move && Move->MoveKind == 1 && HasAuthority() && Move
 			UnderGlow->SetIntensity(UnderGlowLm * LAGlowMul());
 		}
 		bLAMotionWas = bLAMotion;
+#if !UE_BUILD_SHIPPING
+		if (GXGearCCLAMotionLog > 0.f && bLAMotion)   // 🔴 DIST1 4（診断だけ）: サーバー（bot = 運動を刻む）とクライアント（他機 = 届いた姿から作る）の同じ機体の値を突き合わせる
+		{
+			LAMotionLogT -= DeltaSeconds;
+			if (LAMotionLogT <= 0.f)
+			{
+				LAMotionLogT = GXGearCCLAMotionLog;
+				const AXGearCCGameState* GSm = AXGearCCGameState::Get(GetWorld());
+				const bool bPx = Move->NetMode == UXGearCCMovement::ECCNetMode::ClientProxy;
+				UE_LOG(LogTemp, Log, TEXT("[LA-MOTION] gt=%.3f wall=%.3f %s team=%d net=%d px=%d roll=%.2f pitch=%.2f glow=%.3f fwd=%.2f yr=%.1f thr=%.2f boost=%d"),
+				       GSm ? GSm->Elapsed() : 0.f, FPlatformTime::Seconds(), *NameTag, Team, int32(Move->NetMode), (bPx && GXGearCCProxyMotion != 0) ? 1 : 0, LARollDeg, LAPitchDeg, LAGlowMul() / FMath::Max(XGearCCCfg::GlowMul(), 1e-4f),
+				       bPx ? FVector::DotProduct(Move->Velocity, GetActorForwardVector()) / M2Cm : Move->FwdSpeedMps, bPx ? PxYawRate : Move->YawRateDeg,
+				       bPx ? PxThrottle : Move->Throttle, bPx ? ((NetPose.Flags & 1) != 0 ? 1 : 0) : (Move->bProtoBoost ? 1 : 0));
+			}
+		}
+#endif
 		// 🔴 L-A ビット 32（docs/80 §9）: 光の尾（エンジン = 左右）+ 床の筋。見た目だけ
 		{
 			namespace LAC = XGearTuning::LA::CC;
