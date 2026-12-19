@@ -304,7 +304,10 @@ def cmd_runner(ticket):
     rc = 99
     try:
         with open(txt, "ab") as out:
-            rc = subprocess.run(t["cmd"], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=REPO).returncode
+            cmd = list(t["cmd"])
+            if cmd and cmd[0].lower() in ("bash", "bash.exe", "sh"):   # 🔴 Windows は名前だけの bash を System32 の WSL の bash に当てる = Git Bash の道を名指す（2026-12-20 に踏んだ = rc 1・UE は起きていない）
+                cmd[0] = _bash()
+            rc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=REPO).returncode
     except Exception as ex:   # noqa: BLE001
         with open(txt, "a", encoding="utf-8") as out:
             out.write("\n[JOB] 🔴 命令を起こせなかった: %r\n" % (ex,))
