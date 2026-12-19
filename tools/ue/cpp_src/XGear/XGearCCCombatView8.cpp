@@ -172,22 +172,32 @@ bool AXGearCCCombatView::DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 	if (UWorld* W = GetWorld()) { if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); } }
 	const FRotator Face = FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).Rotator();
-	// ロックの印（押している間 → 当たるまで残る）: 外から縮んで合う輪（0.25 秒・減速）+ ゆっくり回る破線の輪。🔴 仮 = 4 つの角の印（HUD）は段 2
+	// ロックの印（押している間 → 当たるまで残る）: 外から縮んで合う 4 つの角の印（0.25 秒・減速）+ ゆっくり回る破線の輪（見本 v1）
 	const float LockAge = Tt + H.LockSec;
 	if (LockAge >= 0.f && HitAge < 0.35f)
 	{
 		const float X = XEo(LockAge / 0.25f);
 		const float Al = (HitAge > 0.f) ? 1.f - XEo(HitAge / 0.35f) : X;
 		const float Flash = (LockAge >= 0.25f) ? FMath::Exp(-(LockAge - 0.25f) / 0.08f) : 0.f;
-		X2Draw(XK(Obj, 10), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(Face, To, FVector(1.6f + 1.4f * (1.f - X))), FLinearColor(Lime.R, Lime.G, Lime.B, 1.f), 0.f, 0.f, Al * (0.75f + 0.25f * Flash), 0.f);
+		// 4 つの角の印（外から縮んで合う・合った瞬間に線が太くなる）: カメラへ向いた面の上の帯 2 本ずつ
+		const FVector Rt = FRotationMatrix(CamR).GetScaledAxis(EAxis::Y), Uv = FRotationMatrix(CamR).GetScaledAxis(EAxis::Z);
+		const float Hx = 250.f + 150.f * (1.f - X), Hy = 140.f + 90.f * (1.f - X), Lg = 75.f, Wd = (LockAge >= 0.25f) ? 9.f + 6.f * Flash : 6.f;
+		for (int32 c = 0; c < 4; ++c)
+		{
+			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
+			const FVector Cn = To + Rt * (Sx * Hx) + Uv * (Sy * Hy);
+			DrawX2Beam(XK(Obj, 40 + c * 2), Cn, Cn - Rt * (Sx * Lg), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Wd, 0.f, 1.f, 0.f, 0.5f);
+			DrawX2Beam(XK(Obj, 41 + c * 2), Cn, Cn - Uv * (Sy * Lg), FLinearColor(Lime.R, Lime.G, Lime.B, Al), Wd, 0.f, 1.f, 0.f, 0.5f);
+		}
+		if (Flash > 0.02f) { X2Draw(XK(Obj, 10), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(Face, To, FVector(0.5f + 0.8f * (1.f - Flash))), FLinearColor(1.f, 1.f, 1.f, 1.f), 0.f, 0.f, Flash * 0.8f, 0.f); }   // 合った瞬間の光
 		X2Draw(XK(Obj, 11), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform((Face.Quaternion() * FQuat(FVector::UpVector, Tw * 1.4f)).Rotator(), To, FVector(0.9f + 0.6f * (1.f - X))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.8f), 14.f, 0.f, Al * 0.55f, 1.f);
 	}
 	if (Tt < 0.f) { return true; }
 	// 道筋 = 弧（高く上がってから相手の上へ降りる）。進みは拍動（縮むときに前へ・開くときは漂う）
 	const float Dist = float(FVector::Dist(H.From, To));
 	const FVector Up(0.f, 0.f, 1.f), Fw = (To - H.From).GetSafeNormal();
-	const FVector P1 = H.From + Fw * (Dist * 0.22f) + Up * (0.30f * Dist + 180.f);
-	const FVector P2 = To - Fw * (Dist * 0.20f) + Up * (0.34f * Dist + 260.f);
+	const FVector P1 = H.From + Fw * (Dist * 0.22f) + Up * FMath::Min(0.12f * Dist + 110.f, 380.f);   // 弧 = 高く上がってから相手の上へ降りる（頂は 4.5 m まで = 画面の中に残る）
+	const FVector P2 = To - Fw * (Dist * 0.20f) + Up * FMath::Min(0.14f * Dist + 170.f, 450.f);
 	const FVector P3 = To + Up * 70.f;
 	const float U = XEio(JellyProg(Tt, H.Dur));
 	const FVector Pos = Bez(H.From, P1, P2, P3, U);
@@ -382,7 +392,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 			const FVector To = X3PinH.ToPos;
 			const float Dist = float(FVector::Dist(X3PinH.From, To));
 			const FVector Up(0.f, 0.f, 1.f), Fw = (To - X3PinH.From).GetSafeNormal();
-			const FVector P1 = X3PinH.From + Fw * (Dist * 0.22f) + Up * (0.30f * Dist + 180.f), P2 = To - Fw * (Dist * 0.20f) + Up * (0.34f * Dist + 260.f), P3 = To + Up * 70.f;
+			const FVector P1 = X3PinH.From + Fw * (Dist * 0.22f) + Up * FMath::Min(0.12f * Dist + 110.f, 380.f), P2 = To - Fw * (Dist * 0.20f) + Up * FMath::Min(0.14f * Dist + 170.f, 450.f), P3 = To + Up * 70.f;
 			for (int32 s = 24; s >= 1; --s)
 			{
 				const float Ts = Tt - 0.02f * float(s);
