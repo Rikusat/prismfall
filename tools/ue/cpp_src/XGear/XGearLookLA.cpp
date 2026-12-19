@@ -66,6 +66,7 @@ namespace
 	TMap<FString, float> GParams;
 	int32 GLoggedGen = -1;
 	int32 GLastModeSeen = -1;   // 🔴 HUD4l: モードが替わったら読み戻しの行を出し直す
+	TWeakObjectPtr<UWorld> GLastWorldSeen;   // 🔴 DIST1 3f: 世界が替わったら（-XGearJoin でサーバーへ入った = 起動の世界と同じ CC のモード）読み戻しを出し直す
 	float GTurbo = 0.f;
 	double GTurboAt = -1.0;
 	double GLogAt = -1.0;
@@ -312,6 +313,13 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 		++GGen;
 		GLogAt = FPlatformTime::Seconds() + 0.5;    // 次の数フレームで部品が配られてから読み戻す
 	}
+	if (GLastWorldSeen.Get() != W)
+	{
+		// 🔴 DIST1 3f: 世界が替わった = 読み戻しを出し直す（前 = モードの値が替わった時だけ = 起動の世界も入った先も「CC」だと、クライアントの世界の行が出なかった）
+		GLastWorldSeen = W;
+		GLoggedGen = -1;
+		GLogAt = FPlatformTime::Seconds() + 1.0;
+	}
 	{
 		// 🔴 HUD4l: モードが替わった（クライアントで盤面の表が読まれた・xgear.LAClient を替えた）= 読み戻しの行を出し直す
 		const int32 ModeNow = int32(Mode(W));
@@ -326,6 +334,12 @@ void XGearLookLA::TickWorld(UWorld* W, float Dt)
 		GLogAt = -1.0;
 		GLoggedGen = GGen;
 		const EMode M = Mode(W);
+		{
+			// 🔴 DIST1 3f: 自機のカメラがまだ無い（世界が立ったばかり）= 1 秒後にもう一度（読み戻しは自機のカメラから読む）
+			const APlayerController* PC0 = W->GetFirstPlayerController();
+			const APawn* Pw0 = PC0 ? PC0->GetPawn() : nullptr;
+			if (!Pw0 || !Pw0->FindComponentByClass<UCameraComponent>()) { GLoggedGen = -1; GLogAt = FPlatformTime::Seconds() + 1.0; return; }
+		}
 		// 🔴 読み戻し = 自機のカメラの後処理から読む（書いたつもりで終えない）
 		FString Rb = TEXT("カメラ無し");
 		APlayerController* PC = W->GetFirstPlayerController();

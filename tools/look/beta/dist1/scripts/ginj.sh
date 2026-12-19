@@ -20,7 +20,7 @@ if [ ! -e $D/gj_os_$N.txt ]; then
   fi
   case $KIND in
     dist) EXE="C:/xgear_tools/dist1/stage_dist/Windows/XGear5.exe" ;;
-    meas) EXE="C:/xgear_tools/dist1/stage/Windows/XGear5.exe" ;;
+    meas) EXE="C:/xgear_tools/dist1/stage/Windows/XGear5.exe"; XA="$XA -XGearProbe=C:/xgear_tools/dist1/pr_$N" ;;   # 測る版 = 見えの読み戻しを probe.txt の la_look_local へ
     dev)  EXE="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe"; XA="C:/UE/XGear5/XGear5.uproject -game -nosplash -log $XA" ;;
   esac
   echo "$KIND $MODE ｜ exe=$EXE ｜ args=$XA" > "$D/inj_$N.txt"
