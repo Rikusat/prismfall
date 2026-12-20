@@ -233,7 +233,10 @@ class Look:
                 f.write(b"".join(raw))
             L.append("tex %s %s/t_%s.raw %d %d %d" % (t, wk, t, w0, h0, n))
         for nm, m in self.meshes.items():
-            v = np.array(m.v, np.float32); ix = np.array(m.t, np.uint32)
+            v = np.array(m.v, np.float32).reshape(-1, 18); ix = np.array(m.t, np.uint32)
+            # UE の網の組み立ては頂点の色の RGB を sRGB に直して 8 bit で持つ（StaticMeshBuilder.cpp の ToFColor(true)・材はその値をそのまま読む）。A は直さない
+            c = np.clip(v[:, 14:17], 0, 1); v[:, 14:17] = np.round(np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055) * 255) / 255; v[:, 17] = np.round(np.clip(v[:, 17], 0, 1) * 255) / 255
+            v = v.reshape(-1)
             with open("%s/m_%s.bin" % (wk, nm), "wb") as f:
                 f.write(np.array([len(v) // 18, len(ix)], np.uint32).tobytes() + v.tobytes() + ix.tobytes())
             L.append("mesh %s %s/m_%s.bin" % (nm, wk, nm))

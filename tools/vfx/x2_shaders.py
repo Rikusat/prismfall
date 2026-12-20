@@ -1071,7 +1071,7 @@ ICE_SHERBET = (
     " float4 b = Texture2DSample(IceGrit, IceGritSampler, float2(p.x * 0.7986 - p.y * 0.6018, p.x * 0.6018 + p.y * 0.7986) / TB + so.yx);"
     " float ra = a.b; float rb = saturate((b.a - 0.12) / 0.88);"
     " float fr = dd0 / rf + (nd.b - 0.5) * 0.11;"                                                        # 縁 = ゆるい舌 + 面の形
-    " float dn = saturate(Vc.r * 1.25 + smoothstep(0.60, 0.95, nd.b) * 0.75);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
+    " float dn = saturate(pow(saturate(Vc.r), 2.2) * 1.25 + smoothstep(0.60, 0.95, nd.b) * 0.75);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
     " float ga = g * 1.06;"
     " float ka = smoothstep(0.0, 0.035, ga - fr - (ra - 0.5) * 0.10); float kb = smoothstep(0.0, 0.030, ga - fr - (rb - 0.5) * 0.14);"
     " float hot = exp(-max(ga - fr, 0.0) * 13.0) * saturate((1.75 - P0) / 0.30) * step(P1, 0.0);"
@@ -1157,15 +1157,23 @@ ICE_GRAIN_WPO = (
     " float up = (flo * F.eo((P0 - te) / 0.75, 0.0) + (5.0 + 5.0 * rs) * sin(Tm * (0.7 + 0.6 * rs) + rs * 40.0)) * (1.0 - ek * ek) * isf;"
     " return w * (k - 1.0) + float3(0.0, 0.0, up + hop * (1.0 - isf) * k);"
 )
+# ---- 氷の杭 v4 = 段 1c の杭（IceSpike3）の白い筋を、壁の細い筋（Ric が合格にした太さ = 半幅 距離 × 0.0015・下限 1 cm）と同じ決まりの cm にそろえる。面の幅の 4.5 % を上限にする（小さい杭が線で埋まらない）。ほかは同じ
+ICE_SPIKE4 = _rep(ICE_SPIKE3, [
+    (" float edge = 1.0 - smoothstep(0.0, fwidth(de) * 1.1 + 0.012, de);",
+     " float fw_ = max(r0 * 0.86 * (1.0 - tw), 1.0); float pxw = min(max(Pd * 0.0015, 1.0), max(fw_ * 0.045, Pd * 0.00045)); float edge = 1.0 - smoothstep(pxw * 0.6, pxw * 1.6, de * fw_);"),
+    (" float shl = 1.0 - smoothstep(0.0, fwidth(he) * 1.0 + 0.010, abs(he - 1.0));",
+     " float shl = 1.0 - smoothstep(0.9, 2.4, abs(he - 1.0) / max(fwidth(he), 0.00001));"),
+])
 MATS.update({
     "IceGrain": dict(code=sub(ICE_GRAIN, SK=1.10), inputs=["UV", "UV1", "UV2", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_GRAIN_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Tm"], wpo_local=True,
                      team=False, usage="mesh", onesided=True, opaque=True),
+    "IceSpike4": dict(MATS["IceSpike2"], code=sub(ICE_SPIKE4, SK=0.85), wpo=ICE_SPIKE3_WPO),
     "IceSherbet": dict(MATS["IcePlate"], code=sub(ICE_SHERBET, CK=1.10, WK=2.1, RK=2.6, TA=7.0, TB=5.0), inputs=["UV", "Tm", "V", "Ox", "Vc"], tex=["IceCell", "IceGrit", "IceNet"]),
 })
 # ---- ディフェンダーの壁（Q）の新しい形の材（網 SM_X2_WallN_0〜4・xgear.CC5t のビット 128）: 三角に割った多面の結晶。存在感は線の太さでなく、面ごとの明暗・見る向きで変わる照り・中の光・足元の光で出す（線 = Ric が合格にした細い方と同じ太さ）
 #      EdgeL / EdgeR = 節の左 / 右の端（0 = 隣の節が在る・1 = 隣が割れた・無い・0.35 = 壁の端）
 CRYSTAL_WALL3 = (
-    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y; float kind = UV3.x; float rnd2 = UV3.y; float z = UV2.y; float zc = z * 500.0; float hf = saturate(Vc.g);"
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y; float kind = UV3.x; float rnd2 = UV3.y; float z = UV2.y; float zc = z * 500.0; float hf = pow(saturate(Vc.g), 2.2);"
     " float isf = step(0.9, kind); float isb = step(kind, 0.1); float isr = step(abs(kind - 0.75), 0.1); float isc = step(abs(kind - 0.25), 0.1); float isg = step(abs(kind - 0.5), 0.1);"
     " float3 v = normalize(V); float3 ox = normalize(Ox); float3 ay = float3(-ox.y, ox.x, 0.0); float side = dot(ox, v);"
     " float back = saturate(isf * step(side, 0.0) + isb * step(0.0, side));"
