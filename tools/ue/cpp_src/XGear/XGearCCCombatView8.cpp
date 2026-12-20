@@ -107,7 +107,7 @@ bool AXGearCCCombatView::X3Ready()
 		const bool bOk = X2LoadMesh(TEXT("IceDisc")) && X2LoadMesh(TEXT("IceSpikes")) && X2LoadMesh(TEXT("JellyCap"))
 			&& X2LoadMat(TEXT("IcePlate_N")) && X2LoadMat(TEXT("IceSpike_N")) && X2LoadMat(TEXT("Jelly_N"))
 			&& X2LoadMesh(TEXT("IceSpikes2")) && X2LoadMat(TEXT("IceSpike2_N")) && X2LoadMat(TEXT("Jelly2_N")) && X2LoadMat(TEXT("HoloThread_N")) && X2LoadMat(TEXT("HoloFlat_N"))   // RI1 段 1b
-			&& X2LoadMesh(TEXT("IceSpikes3")) && X2LoadMesh(TEXT("JellyCapB")) && X2LoadMesh(TEXT("PolyCore")) && X2LoadMat(TEXT("IceSpike3_N")) && X2LoadMat(TEXT("Jelly3_N"));   // RI1 段 1c
+			&& X2LoadMesh(TEXT("IceSpikes3")) && X2LoadMesh(TEXT("JellyCap3A")) && X2LoadMesh(TEXT("JellyCap3B")) && X2LoadMesh(TEXT("PolyCore")) && X2LoadMat(TEXT("IceSpike3_N")) && X2LoadMat(TEXT("Jelly3_N"));   // RI1 段 1c
 		X3ReadyState = bOk ? 1 : -1;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] X3 の資産（網 IceDisc・IceSpikes・JellyCap・材 IcePlate / IceSpike / Jelly）: %s"), bOk ? TEXT("読めた") : TEXT("🔴 足りない = X3 の見えは描かない"));
 	}
@@ -591,17 +591,17 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float Wd = 1.18f - 0.44f * Cc, Ht = 0.80f + 0.52f * Cc;   // 縮む = 細く長く / 開く = 広く平たく
 			X2Draw(Key, Mesh, TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * RollK), Pos + Dir * (Sz * FwdCm), FVector(Sz * Rk * Wd, Sz * Rk * Wd, Sz * Rk * Ht)), Lime, 1.f - 0.9f * Cc, Layer, 1.f, 0.f);
 		};
-		Shell(XK(Obj, 1), TEXT("JellyCap"), C0, 1.f, 0.f, 1.f, 0.f);
+		Shell(XK(Obj, 1), TEXT("JellyCap3A"), C0, 1.f, 0.f, 1.f, 0.f);
 		if (!bNeg)
 		{
-			Shell(XK(Obj, 2), TEXT("JellyCapB"), C1, 0.60f, 14.f, -1.6f, 1.f);
+			Shell(XK(Obj, 2), TEXT("JellyCap3B"), C1, 0.60f, 14.f, -1.6f, 1.f);
 			const float Rc = Sz * 0.20f * (1.f + 0.30f * C2);
 			X2Draw(XK(Obj, 3), TEXT("PolyCore"), TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * 2.3f) * FQuat(FVector(1.f, 0.f, 0.f), Roll * 1.1f), Pos + Dir * (Sz * (46.f + 16.f * C2)), FVector(Rc)), Lime, 1.f - 0.9f * C2, 4.f, 1.f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床を黄緑に照らす = 点の光は増やさない・設計 §8.7）。縮む時に強くなる
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Dir * (Sz * 30.f), FVector(Sz * 1.9f)), Lime, 1.f, 2.f, 1.5f + 0.5f * C0, 0.f);
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(Q0, Pos - Dir * (Sz * 30.f), FVector(Sz * 1.9f)), Lime, 1.f, 2.f, 1.5f + 0.5f * C0, 0.f);
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.6f + Hgt / 260.f);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.50f + 0.25f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.50f + 0.25f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
 			X2Draw(XK(Obj, 7), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, FVector(Pos.X, Pos.Y, FloorZ + 8.f), FVector(Rf * (0.45f + 0.12f * C0))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.75f * FMath::Exp(-Hgt / 330.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 		H.Trail.Add(FVector4f(float(Pos.X), float(Pos.Y), float(Pos.Z), Tw));
@@ -653,13 +653,13 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		{
 			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, To - Up * 130.f, FVector(1.45f + 0.25f * XEo(Xg))), Lime, 1.f, 2.f, 1.4f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, To - Up * 130.f, FVector(1.45f + 0.25f * XEo(Xg))), Lime, 1.f, 2.f, 1.4f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
 			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
 		}
-		static const TCHAR* const KMesh[3] = { TEXT("JellyCap"), TEXT("JellyCapB"), TEXT("PolyCore") };
+		static const TCHAR* const KMesh[3] = { TEXT("JellyCap3A"), TEXT("JellyCap3B"), TEXT("PolyCore") };
 		static const float KRk[3] = { 1.f, 0.60f, 0.20f }, KLayer[3] = { 0.f, 1.f, 4.f };
 		for (int32 i = 0; i < (bNeg ? 1 : 3); ++i)
 		{

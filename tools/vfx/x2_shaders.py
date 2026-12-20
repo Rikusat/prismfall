@@ -992,44 +992,48 @@ ICE_SPIKE3 = _SPK3_HEAD + _rep(ICE_SPIKE2[len(_SPK2_HEAD):], [
     (" float age = P0 - te;", " float age = P0 - tp; float bage = P0 - te;"),
     ("sin(saturate((age - 0.12) / 0.10) * 3.14159265)", "sin(saturate((bage - 0.18) / 0.14) * 3.14159265)"),   # 伸び切った瞬間の先の光
     (" col = lerp(col, " + WHITE + " * 2.0, saturate(edge * 0.9 + shl * 0.45));",
-     " float ant = step(0.0, age) * step(bage, 0.0); col = col + team * (1.6 * ant * (0.7 + 0.3 * sin(Tm * 24.0 + rs * 9.0)));"   # 予告の間 = 出た先が自チームの色で脈打つ
+     " float ant = step(0.0, age) * step(bage, 0.0); col = col + (team * 3.2 + " + WHITE + " * 0.9) * (ant * (0.65 + 0.35 * sin(Tm * 24.0 + rs * 9.0)));"   # 予告の間 = 出た先が自チームの色 + 白で脈打つ
      " col = lerp(col, " + WHITE + " * 1.5, saturate(edge * 0.55 + shl * 0.22));"),
-    ("edge * 0.92)", "edge * 0.75)"),
+    ("edge * 0.92)", "max(edge * 0.75, ant * 0.92))"),
 ])
 ICE_SPIKE3_WPO = _SPK3_HEAD + _rep(ICE_SPIKE2_WPO[len(_SPK2_HEAD):], [
     (" float k = F.eo((P0 - te) / 0.14, 0.0);",
-     " float pk = 0.11 * F.eo((P0 - tp) / 0.10, 0.0);"                                                  # 予告 = 背の 11 % まで出て止まる
+     " float pk = 0.20 * F.eo((P0 - tp) / 0.10, 0.0);"                                                  # 予告 = 背の 20 % まで出て止まる
      " float bk = F.eo((P0 - te) / 0.26, 0.0);"                                                         # 飛び出し = 0.26 秒（速く出て減速・行き過ぎ無し）
      " float hold = step(tp, P0) * (1.0 - step(te, P0));"
      " float k = lerp(pk * (1.0 + 0.10 * sin(P0 * 41.0 + rs * 20.0) * hold), 1.0, bk);"                  # 止まっている間は細かく震える
-     " float kr = lerp(0.40, 1.0, F.eo((P0 - te) / 0.34, 0.0));"),                                       # 太さは遅れて追う（細い槍が突き出てから太る）
+     " float kr = lerp(0.55, 1.0, F.eo((P0 - te) / 0.34, 0.0));"),                                       # 太さは遅れて追う（細い槍が突き出てから太る）
     (" float3 off = -a * (dot(w, a) * (1.0 - k));",
      " float ya = dot(w, a); float3 wpp = w - a * ya; float3 off = -a * (ya * (1.0 - k)) - wpp * (1.0 - kr);"),
 ])
 # ---- 回復の弾 v3（多面の殻の入れ子・網 JellyCap / JellyCapB / PolyCore）: P0 = 開き（1 開 … 0.1 縮）/ P1 = 層（0 外の殻・1 内の殻・4 芯）/ P2 = 濃さ / P3 = ほどけ
 JELLY3 = (
     "float de = min(UV.x, min(UV.y, UV1.x)); float hv = UV3.y; float rnd = UV1.y;"
+    " float dl = min(min(lerp(9999.0, UV.x, step(0.5, Vc.r)), lerp(9999.0, UV.y, step(0.5, Vc.g))), lerp(9999.0, UV1.x, step(0.5, Vc.b)));"   # 緯線（入れ子の多角形の輪郭）までの距離
     " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
     " float fr = pow(1.0 - ndv, 2.0);"                                                                   # 縁ほど明るい
-    " float inner = step(0.5, P1) * step(P1, 1.5); float corek = step(3.5, P1);"
+    " float inner = step(0.5, P1) * step(P1, 1.5); float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1) * step(P1, 3.5); float corek = step(3.5, P1);"
     " float fl = saturate(1.0 - P0);"                                                                    # 縮み
     " float w = max(fwidth(de), 0.02);"
-    " float eln = 1.0 - smoothstep(w * 0.8 + 0.5, w * 2.2 + 1.5, de);"                                  # 面の縁の細い線
-    " float glow = 1.0 - smoothstep(0.0, w * 6.0 + 3.0, de);"                                            # 線のにじみ
-    " float rim = (1.0 - smoothstep(0.0, 0.09, hv)) * (1.0 - corek);"                                    # 口の縁の帯
+    " float ring = 1.0 - smoothstep(w * 0.6 + 0.4, w * 1.8 + 1.4, dl);"                                  # 緯線 = 細く強い線
+    " float ringg = 1.0 - smoothstep(0.0, w * 7.0 + 6.0, dl);"                                           # 線のにじみ
+    " float mer = (1.0 - smoothstep(w * 0.4, w * 1.4, de)) * 0.30;"                                      # 経線と斜めの辺 = 薄く
+    " float rim = (1.0 - smoothstep(0.0, 0.07, hv)) * (1.0 - corek);"                                    # 口の縁の帯
     " float shim = 0.5 + 0.5 * sin(rnd * 40.0 + Tm * 2.6);"                                              # 面ごとの明滅
-    " float scan = smoothstep(0.92, 1.0, frac(hv * 7.0 - Tm * 0.7)) * 0.07;"                            # 走査線（薄く）
+    " float scan = smoothstep(0.92, 1.0, frac(hv * 7.0 - Tm * 0.7)) * 0.06;"                            # 走査線（薄く）
     " float3 lime = Col.rgb;"
-    " float hot = 0.35 + 0.65 * fl;"                                                                     # 縮む時に線と縁が強く光る
-    " float3 col = lime * (0.70 + 0.35 * shim + 0.5 * inner)"
-    " + lime * ((1.1 * eln + 0.5 * glow + 1.3 * rim) * (0.6 + 0.9 * hot))"
-    " + " + WHITE + " * ((0.55 * eln + 0.75 * rim) * hot * hot + 0.20 * fr * fr);"
-    " float face = lerp(0.05, 0.13, inner) + 0.07 * shim * rnd;"                                         # 面は薄い = 後ろの層が透ける
-    " float al = face + fr * lerp(0.70, 0.55, inner) + eln * (0.55 + 0.35 * hot) + glow * 0.14 + rim * (0.55 + 0.40 * hot) + scan;"
+    " float hot = 0.35 + 0.65 * fl;"                                                                     # 縮む時に輪郭と縁が強く光る
+    " float3 col = lime * (0.50 + 0.65 * rnd + 0.25 * shim + 0.35 * inner)"
+    " + lime * ((1.5 * ring + 0.55 * ringg + 1.4 * rim) * (0.55 + 0.95 * hot))"
+    " + " + WHITE + " * ((0.60 * ring + 0.70 * rim) * hot * hot + 0.18 * fr * fr);"
+    " float face = (lerp(0.07, 0.12, inner) + 0.15 * rnd * rnd) * (0.75 + 0.25 * shim);"                 # 面は薄い・面ごとに濃さが違う（多面）= 後ろの層が透ける
+    " float al = face + fr * lerp(0.50, 0.40, inner) + ring * (0.70 + 0.25 * hot) + ringg * 0.20 + mer + rim * (0.55 + 0.40 * hot) + scan;"
     " col = lerp(col, lime * 1.25 + " + WHITE + " * (0.75 + 0.55 * fl), corek);"                         # 芯 = 強い光
-    " al = lerp(al, 0.62 + 0.30 * eln + 0.25 * fl, corek);"
+    " al = lerp(al, 0.55 + 0.35 * ring + 0.25 * fl, corek);"
     " float df = saturate((Sdp - Pd) / 45.0);"
-    " return float4(col, saturate(al) * df * (1.0 - saturate(P3)) * Col.a * P2);"
+    " al = lerp(al, pow(ndv, 2.0) * 0.22, halo); col = lerp(col, lime * 2.0, halo);"                     # にじみ = 輪郭へ向けて消える光の塊（明るく）
+    " al = lerp(al * df, pow(saturate(hv), 1.5) * 0.46, flo); col = lerp(col, lime * 2.4, flo);"         # 床の光 = 中心が濃い円盤（明るく薄く = 赤い床の上でも黄緑に寄る）
+    " return float4(col, saturate(al) * (1.0 - saturate(P3)) * Col.a * P2);"
 )
 # ---- ディフェンダーの壁（Q）の白い筋を細く小さく: 継ぎ目の線 = 約 1.5 画素・にじみと頂点の星を小さく薄く。面の描き方は変えない
 CRYSTAL_WALL2 = _rep(CRYSTAL_WALL, [
@@ -1042,7 +1046,7 @@ CRYSTAL_WALL2 = _rep(CRYSTAL_WALL, [
 ])
 MATS.update({
     "IceSpike3": dict(MATS["IceSpike2"], code=sub(ICE_SPIKE3, SK=0.85), wpo=ICE_SPIKE3_WPO),
-    "Jelly3": dict(MATS["Jelly2"], code=JELLY3),
+    "Jelly3": dict(MATS["Jelly2"], code=JELLY3, inputs=["UV", "UV1", "UV3", "N", "V", "Vc", "Tm", "Pd", "Sdp"]),
     "CrystalWall2": dict(MATS["CrystalWall"], code=sub(CRYSTAL_WALL2, GB=2.4, GC=3.6)),
 })
 VER = "x2-v55"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
