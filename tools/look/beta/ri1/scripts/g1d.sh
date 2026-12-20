@@ -42,5 +42,9 @@ case "$G" in
         [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --res 1920x1080 --server-exec "$4" --client-exec "$5" --out C:/xgear_tools/ri1s1d/gates/$N | tail -1 | cut -c1-60
         $J wait $N --dir $D 400 | tail -1 | cut -c1-50
         cat /c/xgear_tools/ri1s1d/gj_$N.done 2>/dev/null;;
+  netl) NM=$3; S=$4; N=net_${T}_$NM   # 秒を決めて回す: g1d.sh <札> netl <名> <秒> "<サーバー>" "<クライアント>"
+        [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $S --lag 100 --jitter 10 --res 1280x720 --server-exec "$5" --client-exec "$6" --out C:/xgear_tools/ri1s1d/gates/$N | tail -1 | cut -c1-60
+        $J wait $N --dir $D 540 | tail -1 | cut -c1-50
+        cat /c/xgear_tools/ri1s1d/gj_$N.done 2>/dev/null;;
   *) echo "種類が違う: $G"; exit 9;;
 esac
