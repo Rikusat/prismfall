@@ -908,12 +908,12 @@ ICE_SPIKE2 = (
     # 芯の光 = 屈折した道と杭の軸の距離（見る向きで動く = 中に芯が在る見え）
     " float cy = cos(P3); float sy = sin(P3); float3 rloc = float3(rr.x * cy + rr.y * sy, rr.y * cy - rr.x * sy, rr.z);"
     " float3 cn = cross(rloc, a); float cd = abs(dot(w, cn)) / max(length(cn), 0.05);"
-    " float core = exp(-pow(cd / max(r0 * 0.85, 4.0), 2.0)) * (0.30 + 0.70 * smoothstep(0.0, 0.22, hn)) * (1.0 - 0.55 * smoothstep(0.72, 1.0, hn));"
+    " float core = exp(-pow(cd / max(r0 * 0.24, 1.6), 2.0)) * (0.30 + 0.70 * smoothstep(0.0, 0.22, hn)) * (1.0 - 0.55 * smoothstep(0.72, 1.0, hn));"
     " float3 team = Col.rgb; float3 ice = " + ICE_L + ";"
     " float3 body = team * lerp(0.26, 1.10, smoothstep(0.30, 1.05, ei)) * (0.55 + 0.80 * fh);"
     " body = lerp(body, ice * 1.6, saturate(pow(saturate(er - 0.55), 1.5) * 0.9 * (0.20 + 0.80 * fres)));"
-    " float3 col = body + team * (3.2 * core) + " + WHITE + " * (core * core * 1.7);"
-    " float root = 1.0 - smoothstep(0.0, 0.16, hn); col = lerp(col, " + WHITE + " * 1.8, root * 0.72);"      # 根元の乳白
+    " float3 col = body + team * (2.4 * core) + " + WHITE + " * (core * core * 1.3);"
+    " float root = 1.0 - smoothstep(0.0, 0.085, hn); col = lerp(col, " + WHITE + " * 1.8, root * 0.72);"      # 根元の乳白
     " float stri = smoothstep(0.90, 1.0, sin(he * (r0 * 0.5 + 16.0) + rs * 30.0)) * step(he, 1.0) * 0.16; col = col + " + WHITE + " * stri;"   # 柱の面の横筋
     " float spk = pow(saturate(dot(rl, sun)), 40.0) * (0.5 + 0.5 * sin(Tm * 5.0 + fh * 40.0)); col = col + " + WHITE + " * (spk * 2.4);"       # きらめき
     " float age = P0 - te;"
@@ -961,7 +961,7 @@ HOLO_THREAD = (
     " return float4(col, saturate(core * 0.85 + glow * 0.30) * ends * Col.a);"
 )
 MATS.update({
-    "IceSpike2": dict(code=sub(ICE_SPIKE2, SK=0.62), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE2_WPO,
+    "IceSpike2": dict(code=sub(ICE_SPIKE2, SK=0.85), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE2_WPO,
                       wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh", onesided=True, nf=(250.0, 450.0)),
     "Jelly2": dict(code=JELLY2, inputs=["UV", "UV1", "UV3", "N", "V", "Tm", "Pd", "Sdp"], params=dict(P4), vparams=dict(COLP), wpo=JELLY_WPO, wpo_inputs=["UV2", "UV3"], wpo_local=True,
                    team=False, usage="mesh", nf=(40.0, 90.0)),
