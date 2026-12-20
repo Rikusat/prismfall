@@ -467,7 +467,7 @@ void AXGearCCWall::ThruCount()
 			const int32 Kind = (bNode && (Mask & (1 << i)) != 0) ? 2 : ((bNode && Hp8[i] == 0) ? 0 : 1);
 			const int32 Hb = P->IsPlayerControlled() ? 0 : 1;
 			const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
-			if (IsCrest() && float(L.Z) - P->Move->HalfHeightCm >= CrestAtCm(Lat) - 2.f)
+			if (IsCrest() && Kind == 2 && float(L.Z) - P->Move->HalfHeightCm >= CrestAtCm(Lat) - 2.f)   // 生きている節の上だけ（端の外・割れた節は頂 0 = 前は「上を越えた」に数えていた）
 			{
 				++ThruOverN[Hb];   // 箱の底が頂より上 = 上を越えた
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 壁の上を越えた: %s（%s・役 %d）= 横 %+.2f m・節 %d・箱の底 %.2f m・頂 %.2f m（ここまで 人 %d / bot %d）"), GS ? GS->Elapsed() : 0.f, *P->GetName(), Hb == 0 ? TEXT("人") : TEXT("bot"), P->RoleIdx, Lat / 100.f, i,
