@@ -683,8 +683,8 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		{
 			const float Un = FMath::Clamp((HitAge - 0.07f * float(i)) / 0.55f, 0.f, 1.f);
 			if (HitAge < 0.07f * float(i) || Un >= 1.f) { continue; }
-			const float S = SzH * KRk[i] * (1.f + (i == 2 ? 2.2f : 1.1f) * XEo(Un));
-			X2Draw(XK(Obj, 1 + i), KMesh[i], TEXT("Jelly3_N"), FTransform(QH * FQuat(FVector::UpVector, Roll * (i == 1 ? -1.6f : 1.f)), To - Fh * (S * (i == 2 ? 0.f : 55.f)), FVector(S * 1.25f, S * 1.25f, S * 0.85f)), Lime, 1.f, KLayer[i], 1.f - Un * Un, XEi(Un) * 0.6f);
+			const float S = SzH * KRk[i] * (1.f + (i == 2 ? 1.8f : 0.8f) * XEo(Un));
+			X2Draw(XK(Obj, 1 + i), KMesh[i], TEXT("Jelly3_N"), FTransform(QH * FQuat(FVector::UpVector, Roll * (i == 1 ? -1.6f : 1.f)), To - Fh * (S * (i == 2 ? 0.f : 55.f)), FVector(S * 1.25f, S * 1.25f, S * 0.85f)), Lime, 1.f, KLayer[i], (1.f - Un) * (1.f - Un), XEi(Un) * 0.8f);
 		}
 		for (int32 r = 0; r < (bNeg ? 0 : 4); ++r)
 		{
