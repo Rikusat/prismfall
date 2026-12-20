@@ -411,7 +411,8 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Axis * (Sz * 20.f), FVector(Sz * 1.55f)), Lime, 1.f, 2.f, 0.85f + 0.15f * C, 0.f);
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.3f + Hgt / 260.f);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.75f * FMath::Exp(-Hgt / 330.f), 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, 0.42f * FMath::Exp(-Hgt / 330.f), 0.f);
+			X2Draw(XK(Obj, 7), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, FVector(Pos.X, Pos.Y, FloorZ + 8.f), FVector(Rf * (0.45f + 0.12f * C))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.75f * FMath::Exp(-Hgt / 330.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 		H.Trail.Add(FVector4f(float(Pos.X), float(Pos.Y), float(Pos.Z), Tw));
 		if (H.Trail.Num() > 90) { H.Trail.RemoveAt(0, H.Trail.Num() - 90); }
@@ -445,7 +446,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Back = Sz * (22.f + 30.f * float(s + 1));
 				const float Fl = (1.f - 0.17f * float(s + 1)) * (1.15f - 0.55f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (8.f + 10.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
-				const float Drop = Sz * (34.f + 40.f * float(s)) * float(s + 1) * (0.75f + 0.45f * Cs);   // 傘の口から下へ垂れる長さ（縮む時に伸びる = 水を押し出す）
+				const float Drop = Sz * 34.f * float(s + 1) * (0.75f + 0.45f * Cs);   // 傘の口から下へ垂れる長さ（縮む時に伸びる = 水を押し出す）
 				const FVector B = Pos + (Past(Back) - Pos) + Rd * (RimR * Fl) - Axis * Drop + Tg * Sw;
 				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.15f * float(s), (12.f - 2.2f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
@@ -464,7 +465,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
 			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, To - Up * 130.f, FVector(1.45f + 0.25f * XEo(Xg))), Lime, 1.f, 2.f, (1.f - Xg) * (1.f - Xg) * In, 0.f);
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.85f * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.50f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
 			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
 		}
