@@ -8,6 +8,8 @@
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
 #include "XGearCCTuning.h"
+#include "XGearCCWall.h"   // RI1 段 1d: 割れた節（全員に配られた節の生死と HP の段だけ読む）
+#include "EngineUtils.h"
 #include "Engine/World.h"
 
 using namespace XGearCCBot;
@@ -199,8 +201,166 @@ bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float T
 	return true;
 }
 
+// 🔴 RI1 段 1d（docs/96 §6.13）: 壁が生えている間の道。前の Path と同じ探し + 割れた節の隙間（両側の 2 点）+ 始めと終わりの節は壁をまたがない物から選ぶ
+bool FNav::PathGaps(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, const TArray<FWallSeg, TInlineAllocator<4>>& Walls, float HalfWidM,
+                    TArray<FVector2D>& Out, float& OutLenM, const FVector2D& AvoidC, float AvoidRM) const
+{
+	Out.Reset();
+	OutLenM = 0.f;
+	const int32 N0 = Nodes.Num();
+	auto ClearOf = [&Walls](const FVector2D& A, const FVector2D& B, float D) { for (const FWallSeg& Wl : Walls) { if (SegSegDist(A, B, Wl.A, Wl.B) < D) { return false; } } return true; };
+	auto NearClear = [&](const FVector2D& P, float Z, bool bLeafOK) -> int32
+	{
+		int32 Best = -1;
+		float BestD = 48.f * 48.f;
+		for (int32 i = 0; i < N0; ++i)
+		{
+			const FNavNode& Nd = Nodes[i];
+			if ((Nd.Flags & Leaf) && !bLeafOK) { continue; }
+			if (FMath::Abs(Nd.Z - Z) > 3.f) { continue; }
+			const float D = float(FVector2D::DistSquared(Nd.P, P));
+			if (D >= BestD || !ClearOf(P, Nd.P, 0.7f)) { continue; }
+			BestD = D; Best = i;
+		}
+		return (Best >= 0) ? Best : Nearest(P, Z, bLeafOK);
+	};
+	const int32 S = NearClear(From, FromZ, FromZ > 10.f), G = NearClear(To, ToZ, false);
+	if (S < 0 || G < 0) { return false; }
+	TArray<int32, TInlineAllocator<4>> Ug;   // この機体が入れる隙間
+	for (int32 g = 0; g < Gaps.Num(); ++g) { if (Gaps[g].WidthM >= 2.f * HalfWidM + 0.5f) { Ug.Add(g); } }
+	const int32 N = N0 + 2 * Ug.Num();
+	auto PosOf = [&](int32 I) -> FVector2D { if (I < N0) { return Nodes[I].P; } const FGap& Gp = Gaps[Ug[(I - N0) >> 1]]; return ((I - N0) & 1) ? Gp.P2 : Gp.P1; };
+	TArray<float> Cost; Cost.Init(1e18f, N);
+	TArray<int32> Prev; Prev.Init(-1, N);
+	TArray<uint8> Closed; Closed.Init(0, N);
+	struct FOpen { float F; int32 I; bool operator<(const FOpen& O) const { return F < O.F; } };
+	TArray<FOpen> Heap;
+	const FVector2D Gp0 = Nodes[G].P;
+	Cost[S] = 0.f;
+	Heap.HeapPush(FOpen{ float(FVector2D::Distance(Nodes[S].P, Gp0)), S });
+	auto Relax = [&](int32 I, int32 J)
+	{
+		if (Closed[J]) { return; }
+		const FVector2D Pj = PosOf(J);
+		const float C2 = Cost[I] + float(FVector2D::Distance(PosOf(I), Pj));
+		if (C2 < Cost[J]) { Cost[J] = C2; Prev[J] = I; Heap.HeapPush(FOpen{ C2 + float(FVector2D::Distance(Pj, Gp0)), J }); }
+	};
+	while (Heap.Num() > 0)
+	{
+		FOpen Cur;
+		Heap.HeapPop(Cur, EAllowShrinking::No);
+		if (Closed[Cur.I]) { continue; }
+		Closed[Cur.I] = 1;
+		if (Cur.I == G) { break; }
+		if (Cur.I >= N0)
+		{
+			// 隙間の点: 向こう側の点へ・こちら側の節へ
+			const int32 K = Cur.I - N0;
+			const FGap& Gp = Gaps[Ug[K >> 1]];
+			Relax(Cur.I, N0 + (K ^ 1));
+			for (int32 J : ((K & 1) ? Gp.L2 : Gp.L1)) { Relax(Cur.I, J); }
+			continue;
+		}
+		const FNavNode& A = Nodes[Cur.I];
+		for (int32 J : A.Adj)
+		{
+			if (Closed[J]) { continue; }
+			const FNavNode& B = Nodes[J];
+			if (AvoidRM > 0.f && J != G && FVector2D::DistSquared(B.P, AvoidC) < AvoidRM * AvoidRM) { continue; }
+			const bool bLeafA = (A.Flags & Leaf) != 0, bLeafB = (B.Flags & Leaf) != 0;
+			if (bLeafA || bLeafB)
+			{
+				if (!bBridgeOpen) { continue; }
+				if (bLeafA && bLeafB && B.Seq <= A.Seq) { continue; }
+				if (bLeafA && !bLeafB && !(A.Flags & Hatch)) { continue; }
+				if (!bLeafA && bLeafB && B.Seq != 0) { continue; }
+			}
+			else if (!ClearOf(A.P, B.P, 1.8f)) { continue; }
+			Relax(Cur.I, J);
+		}
+		for (int32 k = 0; k < Ug.Num(); ++k)
+		{
+			const FGap& Gp = Gaps[Ug[k]];
+			if (Gp.L1.Contains(Cur.I)) { Relax(Cur.I, N0 + 2 * k); }
+			if (Gp.L2.Contains(Cur.I)) { Relax(Cur.I, N0 + 2 * k + 1); }
+		}
+	}
+	if (!Closed[G]) { return false; }
+	TArray<int32> Rev;
+	for (int32 i = G; i >= 0; i = Prev[i]) { Rev.Add(i); if (i == S) { break; } }
+	for (int32 k = Rev.Num() - 1; k >= 0; --k) { Out.Add(PosOf(Rev[k])); }
+	for (int32 k = 1; k < Out.Num(); ++k) { OutLenM += float(FVector2D::Distance(Out[k - 1], Out[k])); }
+	return true;
+}
+
 namespace XGearCCBot
 {
+	// 🔴 RI1 段 1d: 弾で割れた節の並び → 隙間。新しく出た隙間だけ、床の続きと箱の掃きで「そこから走れる節」を確かめる（前と同じ物は使い回す）
+	void UpdateGaps(UWorld* W, float Now, bool bOn, FNav& Nav)
+	{
+		for (FNav::FGap& G : Nav.Gaps) { G.bSeen = false; }
+		if (W && bOn)
+		{
+			for (TActorIterator<AXGearCCWall> It(W); It; ++It)
+			{
+				const AXGearCCWall* Wl = *It;
+				if (Wl->EndTime <= Now || Wl->Mask == 0 || (Wl->bWave && Wl->WaveStopCm < 0.f)) { continue; }
+				const float Yaw = float(Wl->GetActorRotation().Yaw);
+				const FVector Ctr = Wl->GetActorLocation();
+				const FVector Fw = FRotator(0.f, Yaw, 0.f).Vector();
+				auto Broken = [Wl](int32 i) { return (Wl->Mask & (1 << i)) == 0 && Wl->Hp8[i] == 0; };   // HP が残っていない = 弾で割れた（地形・機体で落ちた節は HP が残る）
+				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+				{
+					if (!Broken(i)) { continue; }
+					int32 j = i;
+					while (j + 1 < AXGearCCWall::NodeN && Broken(j + 1)) { ++j; }
+					const uint32 Key = uint32(Wl->GetUniqueID()) * 64u + uint32(i * 8 + j);
+					if (FNav::FGap* Old = Nav.Gaps.FindByPredicate([Key](const FNav::FGap& X) { return X.Key == Key; })) { Old->bSeen = true; i = j; continue; }
+					FNav::FGap G;
+					G.Key = Key;
+					G.bSeen = true;
+					const FVector C = Ctr + (AXGearCCWall::NodeOffsetCm(i, Yaw) + AXGearCCWall::NodeOffsetCm(j, Yaw)) * 0.5f;
+					G.C = UXGearCCBoard::WorldToMap(C);
+					G.P1 = UXGearCCBoard::WorldToMap(C + Fw * 300.f);
+					G.P2 = UXGearCCBoard::WorldToMap(C - Fw * 300.f);
+					G.WidthM = float(j - i + 1) * XGearCC::Skill::WallNodeWM;
+					// 隙間の中: 床の続き（1 m ごと）と、狭い箱の掃き（割れ残りの節に当てない幅）
+					const float Zw = float(Ctr.Z) / 100.f;
+					FNavNode N1, N2;
+					N1.P = G.P1; N2.P = G.P2;
+					float Zp = 0.f;
+					bool bOk = FloorAt(W, G.P1, Zw + 3.f, N1.Z) && FloorAt(W, G.P2, Zw + 3.f, N2.Z);
+					Zp = N1.Z;
+					for (int32 k = 1; k <= 6 && bOk; ++k) { float Z = 0.f; bOk = FloorAt(W, FMath::Lerp(G.P1, G.P2, float(k) / 6.f), Zp + 2.f, Z) && FMath::Abs(Z - Zp) <= 0.6f; Zp = Z; }
+					if (bOk)
+					{
+						const FVector S = UXGearCCBoard::MapToWorld(N1.P, (N1.Z + 1.3f) * 100.f), E = UXGearCCBoard::MapToWorld(N2.P, (N2.Z + 1.3f) * 100.f);
+						FHitResult H;
+						bOk = !W->SweepSingleByObjectType(H, S, E, FRotationMatrix::MakeFromX((E - S).GetSafeNormal()).ToQuat(), FCollisionObjectQueryParams(ECC_WorldStatic),
+							FCollisionShape::MakeBox(FVector(30.f, G.WidthM * 50.f - 30.f, 40.f)), FCollisionQueryParams(SCENE_QUERY_STAT(CCBotGapSweep), false));
+					}
+					if (bOk)
+					{
+						for (int32 n = 0; n < Nav.Nodes.Num(); ++n)
+						{
+							const FNavNode& Nd = Nav.Nodes[n];
+							if (Nd.Flags & FNav::Leaf) { continue; }
+							const float D1 = float(FVector2D::Distance(Nd.P, G.P1)), D2 = float(FVector2D::Distance(Nd.P, G.P2));
+							if (FMath::Min(D1, D2) > 9.f) { continue; }
+							const bool b1 = D1 <= D2;   // 近い方の側だけ
+							if ((b1 ? G.L1 : G.L2).Num() < 8 && SegWalkable(W, b1 ? N1 : N2, Nd)) { (b1 ? G.L1 : G.L2).Add(n); }
+						}
+					}
+					if (!bOk || G.L1.Num() == 0 || G.L2.Num() == 0) { G.WidthM = 0.f; }   // 使えない隙間（覚えておく = 毎フレーム調べ直さない）
+					UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 壁の割れた所: 節 %d〜%d・(%.1f, %.1f)・幅 %.1f m・つながる節 %d + %d%s"), i, j, G.C.X, G.C.Y, G.WidthM, G.L1.Num(), G.L2.Num(), (G.WidthM > 0.f) ? TEXT("") : TEXT(" = 使わない（物か床の切れ目）"));
+					Nav.Gaps.Add(MoveTemp(G));
+					i = j;
+				}
+			}
+		}
+		Nav.Gaps.RemoveAll([](const FNav::FGap& X) { return !X.bSeen; });
+	}
+
 	// 盤面の表から網を作る（規則の側が試合の頭で 1 回）。戻り = 節の数
 	int32 BuildNav(UWorld* W, const UXGearCCBoard& B, FNav& Out)
 	{

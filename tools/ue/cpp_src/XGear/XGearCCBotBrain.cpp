@@ -711,7 +711,10 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		{
 			TArray<FVector2D> NewPath;
 			float Len = 0.f;
-			if (Nav->Path(Me.Pos, Me.Z - 1.f, Goal, GoalZ - 1.f, bBridgeOpen, bNeedBridge && bBridgeOpen, W.Walls, NewPath, Len, W.BaseFoe, BaseZoneRM + 5.f))
+			// 🔴 RI1 段 1d: 壁が生えている間は、割れた節の隙間も使う探し（前の形 = ビット 64）
+			const bool bGapPath = (W.Bits5t & 64) == 0 && W.Walls.Num() > 0 && !(bNeedBridge && bBridgeOpen);
+			if (bGapPath ? Nav->PathGaps(Me.Pos, Me.Z - 1.f, Goal, GoalZ - 1.f, bBridgeOpen, W.Walls, Me.HalfWidM, NewPath, Len, W.BaseFoe, BaseZoneRM + 5.f)
+			             : Nav->Path(Me.Pos, Me.Z - 1.f, Goal, GoalZ - 1.f, bBridgeOpen, bNeedBridge && bBridgeOpen, W.Walls, NewPath, Len, W.BaseFoe, BaseZoneRM + 5.f))
 			{
 				M.Path = MoveTemp(NewPath);
 				M.PathSeg = 0;
@@ -723,7 +726,10 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		}
 		bool bEnd = false;
 		const float Look = FMath::Clamp(Me.SpeedMps * 0.55f, 6.f, 14.f);
-		FVector2D To = (M.Path.Num() > 0) ? PathTarget(M.Path, M.PathSeg, Me.Pos, Look, bEnd, LeftM) : Goal;
+		// 🔴 RI1 段 1d: 壁の隙間の前では狙いを近くに（角を切って節の端へ当たらない）
+		bool bNearGap = false;
+		if (Nav && (W.Bits5t & 64) == 0) { for (const FNav::FGap& Gp : Nav->Gaps) { if (Gp.WidthM > 0.f && Dist(Me.Pos, Gp.C) < 9.f) { bNearGap = true; break; } } }
+		FVector2D To = (M.Path.Num() > 0) ? PathTarget(M.Path, M.PathSeg, Me.Pos, bNearGap ? 4.f : Look, bEnd, LeftM) : Goal;
 		if (bEnd && !Me.bOnLeaf) { To = Goal; }
 		DriveTo(Me, To, Out, Err);
 		M.LastTo = To;

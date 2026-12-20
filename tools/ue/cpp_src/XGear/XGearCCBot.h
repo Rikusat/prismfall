@@ -48,6 +48,7 @@ namespace XGearCCBot
 		float AltLockIn = 0.f, RoadReadyIn = 0.f;
 		FVector2D HomeXY = FVector2D::ZeroVector;
 		float HomeYawDeg = 0.f;
+		float HalfWidM = 1.6f;                  // 🔴 RI1 段 1d: 船体の半幅（割れた壁の隙間に入れるか）
 	};
 
 	struct FAlly
@@ -144,6 +145,13 @@ namespace XGearCCBot
 		TArray<FNavNode> Nodes;
 		TMap<int64, TArray<int32>> Grid;        // 8 m の升 → 節
 		int32 NPolyEdges = 0, NCross = 0, NCrossRej = 0, NMerged = 0;
+		// 🔴 RI1 段 1d（docs/96 §6.13「壊した後も通れない」）: 弾で割れた壁の節の所 = 通れる隙間。回す役が壁のアクタから作る（節の生死と HP の段 = 全員に配られた物）。
+		//    P1・P2 = 面の両側 3 m の点・L1・L2 = そこから走れる節（床の続きと箱の掃きを確かめた物）。地形で落ちた節は入れない（その所には柵・柱が在る）
+		struct FGap { uint32 Key = 0; FVector2D C = FVector2D::ZeroVector, P1 = FVector2D::ZeroVector, P2 = FVector2D::ZeroVector; float WidthM = 0.f; bool bSeen = false; TArray<int32, TInlineAllocator<8>> L1, L2; };
+		TArray<FGap> Gaps;
+		// 壁が生えている間の道（隙間の点を足した探し・始めと終わりの節は壁をまたがない物）。前の Path はそのまま（規則のビット 64）
+		bool PathGaps(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, const TArray<FWallSeg, TInlineAllocator<4>>& Walls, float HalfWidM,
+		              TArray<FVector2D>& Out, float& OutLenM, const FVector2D& AvoidC, float AvoidRM) const;
 		// 巡回の輪（遮蔽に当たらない事を確かめた節の並び）: コアの内部の外側（r 24）・内側（r 12）・サブ拠点（r 8.5・配置ファイルの sub の順）
 		TArray<FVector2D> CoreRingOut, CoreRingIn, SubRing[2];
 		static int64 Cell(const FVector2D& P) { return (int64(FMath::FloorToInt(P.X / 8.f) + 4096) << 20) | int64(FMath::FloorToInt(P.Y / 8.f) + 4096); }
@@ -222,6 +230,8 @@ namespace XGearCCBot
 
 	// 網を作る（XGearCCBotNav.cpp・規則の側が試合の頭で 1 回）
 	int32 BuildNav(UWorld* W, const UXGearCCBoard& B, FNav& Out);
+	// 🔴 RI1 段 1d: 割れた壁の隙間を網へ入れる（回す役が毎フレーム・新しい隙間だけ床と掃きを確かめる）
+	void UpdateGaps(UWorld* W, float Now, bool bOn, FNav& Nav);
 	// 目的の番号
 	enum : int32 { OCore = 0, OHold = 1, OOwnSub = 2, OFoeSub = 3, OEscort = 4, ORetreat = 5, OBridge = 6, ONum = 7 };
 	// 頭（XGearCCBotBrain.cpp）= 写しと覚えから操縦を決める。世界も機体も触らない

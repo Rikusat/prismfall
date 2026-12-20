@@ -1,4 +1,5 @@
 #include "XGearCCMovement.h"
+#include "XGearCCWall.h"   // 節の並び（LatRuns）
 #include "XGearGTProbe.h"
 #include "XGearCCTuning.h"
 #include "XGearCCSimStat.h"   // 🔴 完成フェーズ 段 1: 刻みの計器（時刻を読むのは向こうだけ）
@@ -1490,8 +1491,130 @@ float UXGearCCMovement::WaveExtentCm(const FVector2D& N) const
 	return FMath::Abs(float(FVector2D::DotProduct(F, N))) * HalfLenCm + FMath::Abs(float(FVector2D::DotProduct(R, N))) * HalfWidCm;
 }
 
+// ════ 🔴 RI1 段 1d（Ric 2026-12-21 02:17・docs/96 §6.13「当たり判定が横幅に異常」「目の前のブロックを壊したあとも通れない」）════
+//   元 = 前の押し出し（下の WavePush）は「壁の中心からいちばん遠い生きている節までの半幅」を左右対称に使い、固まった後も崩れるまで続く = 割った節・無い側の節の所に見えない壁が残った。
+//   直し = 生きている節の続き（並び）を 1 つの四角と読み、機体の箱（向きつき）と重なった時だけ、いちばん浅い向きへ出す = 固い壁の箱に当たった時と同じ答え（割った所は空く・端は見えの所まで）。
+//     ・正面から来た = 前の面で止まる / 角に掛かった = 角の向きへ滑る / 割った所に機体が入りきらない（幅が足りない）= 正面で止まる
+//     ・固まる前（進む間）も後も同じ式（形 A f8 = 押す → 固い壁の切り替えを刻みの時計の外で決めない）
+//   前の形に戻す = xgear.CC5t にビット 64（サーバーが読む・全員に配られる）
+FORCENOINLINE void UXGearCCMovement::WavePushRuns(const FVector& Cur, FVector& Delta)
+{
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+	if (Tc < 0.0) { return; }
+	if (bWaveBaseImmune)
+	{
+		const FVector2D Here0(Cur.X + Delta.X, Cur.Y + Delta.Y);
+		for (int32 b = 0; b < NOwnBase; ++b) { if (FVector2D::DistSquared(Here0, OwnBaseCm[b]) <= OwnBaseRCm * OwnBaseRCm) { return; } }
+	}
+	constexpr float PadCm = 2.f;          // 面からの余白（前の押し出しと同じ 2 cm）
+	constexpr float FrontMaxCm = 60.f;   // これより浅い重なり = 正面から来た（1 刻みの動き 33 cm + 壁の進み 12 cm より広く）
+	const float Yr = UpdatedComponent ? FMath::DegreesToRadians(float(UpdatedComponent->GetComponentRotation().Yaw)) : 0.f;
+	const FVector2D Fw(FMath::Cos(Yr), FMath::Sin(Yr)), Rt(-Fw.Y, Fw.X);
+	for (int32 i = 0; i < NWave; ++i)
+	{
+		if (Tc >= double(WaveEndS[i]) || WaveMask[i] == 0) { continue; }
+		const float Zr = float(Cur.Z) - WaveZCm[i];
+		if (Zr < -150.f || Zr > WaveTopCm[i]) { continue; }
+		float Lim = WaveLimitCm[i];
+		if (WaveMine[i] && !WaveStopped[i] && OwnStopClk > 0 && OwnStopT0 == WaveT0S[i])   // 自分で止めた壁（前の押し出しと同じ決まり）
+		{
+			Lim = FMath::Min(Lim, FMath::Max(0.f, float(double(WaveSpeedCms[i]) * (double(OwnStopClk) * double(FixedDt) - double(WaveT0S[i])))));
+		}
+		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, Lim);
+		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
+		const FVector2D Dw = WaveDirW[i], Rw(-Dw.Y, Dw.X);
+		float RunC[3], RunH[3];
+		const int32 NRun = AXGearCCWall::LatRuns(WaveMask[i], RunC, RunH);
+		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所
+		const float A0 = float(FVector2D::DotProduct(Rel, Dw)), L0 = float(FVector2D::DotProduct(Rel, Rw));
+		const float Ht = WaveHalfThickCm[i] + PadCm;
+		// 機体の箱の軸（壁の枠）
+		const float Fa = float(FVector2D::DotProduct(Fw, Dw)), Fl = float(FVector2D::DotProduct(Fw, Rw)), Ra = float(FVector2D::DotProduct(Rt, Dw)), Rl = float(FVector2D::DotProduct(Rt, Rw));
+		const float ExA = FMath::Abs(Fa) * HalfLenCm + FMath::Abs(Ra) * HalfWidCm, ExL = FMath::Abs(Fl) * HalfLenCm + FMath::Abs(Rl) * HalfWidCm;
+		const float Front0 = Ht + ExA - FMath::Abs(A0);   // 前後の重なり（この刻みの始め）
+		if (Front0 <= 0.f) { continue; }                  // 壁の帯の外
+		// 四角 r との重なり（4 つの軸のうち、いちばん浅い物）。0 = 離れている。N = 出す向き（壁の枠: x = 進む向き・y = 横）
+		auto Overlap = [&](int32 r, float A, float L, FVector2D& N) -> float
+		{
+			const float Dl = L - RunC[r], Hr = RunH[r] + PadCm;
+			float Best = Ht + ExA - FMath::Abs(A);
+			if (Best <= 0.f) { return 0.f; }
+			N = FVector2D((A >= 0.f) ? 1.f : -1.f, 0.f);   // 🔴 監査 β §5t 破-A と同じ: 前の機体は前へ・後ろの機体は後ろへ（真ん中の面で決める）
+			const float O1 = Hr + ExL - FMath::Abs(Dl);
+			if (O1 <= 0.f) { return 0.f; }
+			if (O1 < Best) { Best = O1; N = FVector2D(0.f, (Dl >= 0.f) ? 1.f : -1.f); }
+			const float P2 = A * Fa + Dl * Fl, O2 = HalfLenCm + Ht * FMath::Abs(Fa) + Hr * FMath::Abs(Fl) - FMath::Abs(P2);
+			if (O2 <= 0.f) { return 0.f; }
+			if (O2 < Best - 0.01f) { Best = O2; const float S2 = (P2 >= 0.f) ? 1.f : -1.f; N = FVector2D(Fa * S2, Fl * S2); }
+			const float P3 = A * Ra + Dl * Rl, O3 = HalfWidCm + Ht * FMath::Abs(Ra) + Hr * FMath::Abs(Rl) - FMath::Abs(P3);
+			if (O3 <= 0.f) { return 0.f; }
+			if (O3 < Best - 0.01f) { Best = O3; const float S3 = (P3 >= 0.f) ? 1.f : -1.f; N = FVector2D(Ra * S3, Rl * S3); }
+			return Best;
+		};
+		float A = A0, L = L0;
+		FVector2D Nm[8];
+		int32 NN = 0;
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			for (int32 r = 0; r < NRun; ++r)
+			{
+				FVector2D N(0.f, 0.f);
+				const float O = Overlap(r, A, L, N);
+				if (O <= 0.f) { continue; }
+				A += float(N.X) * O;
+				L += float(N.Y) * O;
+				if (NN < 8) { Nm[NN++] = N; }
+			}
+		}
+		if (NN == 0) { continue; }
+		// まだ重なっている = 入りきらない（割った所の幅が機体より狭い）
+		float Rest = 0.f;
+		for (int32 r = 0; r < NRun; ++r) { FVector2D N(0.f, 0.f); Rest = FMath::Max(Rest, Overlap(r, A, L, N)); }
+		if (Rest > 0.5f)
+		{
+			NN = 0;
+			A = A0; L = L0;
+			if (Front0 <= FrontMaxCm)
+			{
+				// 正面から来た = 前の面で止める
+				const float Sg = (A0 >= 0.f) ? 1.f : -1.f;
+				A += Sg * Front0;
+				Nm[NN++] = FVector2D(Sg, 0.f);
+			}
+			else
+			{
+				// もう中に居て、向きを変えて両側に当たった = 隙間の真ん中へ寄せる（1 刻み 10 cm まで・前後へは出さない = 何 m も跳ばさない）
+				int32 Rn = -1;
+				for (int32 r = 0; r + 1 < NRun; ++r) { if (L0 > RunC[r] && L0 < RunC[r + 1]) { Rn = r; break; } }
+				if (Rn >= 0)
+				{
+					const float Mid = 0.5f * ((RunC[Rn] + RunH[Rn]) + (RunC[Rn + 1] - RunH[Rn + 1]));
+					L += FMath::Clamp(Mid - L0, -10.f, 10.f);
+				}
+			}
+			++WaveTightSteps;
+		}
+		Delta.X += Dw.X * (A - A0) + Rw.X * (L - L0);
+		Delta.Y += Dw.Y * (A - A0) + Rw.Y * (L - L0);
+		for (int32 k = 0; k < NN; ++k)
+		{
+			// 面へ向かう速さを消す / 型 1 = 跳ね返す（前の押し出しと同じ決まり）
+			const FVector2D Nn = Dw * Nm[k].X + Rw * Nm[k].Y;
+			const float Vn = float(Velocity.X) * float(Nn.X) + float(Velocity.Y) * float(Nn.Y);
+			if (Vn >= 0.f) { continue; }
+			const int32 HitSer0 = ProtoHitSerial;
+			const bool bWaveBnc = bProto && ProtoBounce(FVector(Nn.X, Nn.Y, 0.f), Vn);
+			if (ProtoHitSerial != HitSer0) { ProtoHitKind = 3; }
+			if (bWaveBnc) { ++ProtoWaveBounces; }
+			else { Velocity.X -= Nn.X * Vn; Velocity.Y -= Nn.Y * Vn; }
+		}
+		++WavePushSteps;
+	}
+}
+
 FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta, float Dt)
 {
+	if (bWaveRuns) { WavePushRuns(Cur, Delta); return; }   // 🔴 RI1 段 1d: 節の並びごと（下 = 前の形・ビット 64）
 	(void)Dt;
 	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);   // 決まった刻みでない（FixedDt 0）= フレームの時刻
 	if (Tc < 0.0) { return; }

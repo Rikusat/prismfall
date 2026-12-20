@@ -242,6 +242,7 @@ void UXGearCCBots::Tick(float Dt)
 	C.bHpLive = GXGearCCBotEyeHpLive != 0;
 	C.HpReads = &EyeHpReads;
 	C.HpDiffs = &EyeHpDiffs;
+	if (Nav.IsValid() && (Nav->Gaps.Num() > 0 || (GS->Rule5t & 64) == 0)) { UpdateGaps(W, C.Now, (GS->Rule5t & 64) == 0, *Nav); }   // 🔴 RI1 段 1d: 割れた壁の隙間
 	// 目
 	for (int32 i = 0; i < Bots.Num(); ++i)
 	{

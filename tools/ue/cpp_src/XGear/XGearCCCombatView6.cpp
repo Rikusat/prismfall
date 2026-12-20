@@ -1298,7 +1298,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (!P || P->bDead || P->IsLookGone() || !P->Move) { continue; }
 				const FVector L = P->GetActorLocation() - Wp;
 				const float Al = float(FVector::DotProduct(L, Mv)), Ac = float(FVector::DotProduct(L, Rt));
-				if (Al < Skill::WallThickM * 40.f || Al > Skill::WallThickM * 50.f + P->Move->PushRCm + 160.f || FMath::Abs(Ac) > 2.5f * Skill::WallNodeWM * 100.f || FMath::Abs(L.Z) > 400.f) { continue; }
+				if (Al < Skill::WallThickM * 40.f || Al > Skill::WallThickM * 50.f + P->Move->PushRCm + 160.f || AXGearCCWall::LatOverCm(Wl->Mask, Ac, 0.f) <= 0.f || FMath::Abs(L.Z) > 400.f) { continue; }   // RI1 段 1d: 節の在る所だけ（前 = 5 枚分の幅）
 				FGapPawn* GpP = GapP.Find(P);
 				if (!GpP || float(FVector::DotProduct(GpP->Vel, Mv)) < 0.5f * WSpd || !Seen(P, *GpP)) { continue; }
 				FGapPawn& Gp = *GpP;

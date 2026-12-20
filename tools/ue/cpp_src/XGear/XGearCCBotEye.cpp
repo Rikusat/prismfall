@@ -42,6 +42,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.SpeedMps = Me->SpeedMps();
 	Out.Hp = Me->HP;
 	Out.HpMax = Me->MaxHP;
+	if (Me->Move) { Out.HalfWidM = Me->Move->HalfWidCm / 100.f; }   // RI1 段 1d
 	Out.EN = Me->Sk.EN;
 	Out.Ult = Me->Sk.Ult;
 	Out.bDown = Me->bDead;
@@ -151,6 +152,24 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 		if (Wl->bWave && Wl->WaveStopCm < 0.f) { continue; }   // 🔴 §5t: 進んでいる壁はまだ壁でない（道の網の辺にしない）
 		const FVector Ctr = Wl->GetActorLocation();
 		const float Yaw = float(Wl->GetActorRotation().Yaw);
+		if ((GS->Rule5t & 64) == 0)
+		{
+			// 🔴 RI1 段 1d: 生きている節の並びごとに 1 本（前 = 最初の節から最後の節までの 1 本 = 割った所もふさがっていると読んだ・節 1 枚の壁は向きが 90° 違った）
+			float RunC[3], RunH[3];
+			const int32 NRun = AXGearCCWall::LatRuns(Wl->Mask, RunC, RunH);
+			const float Yr = FMath::DegreesToRadians(Yaw);
+			const FVector Side(-FMath::Sin(Yr), FMath::Cos(Yr), 0.f);
+			for (int32 r = 0; r < NRun; ++r)
+			{
+				FWallSeg Sr;
+				Sr.A = UXGearCCBoard::WorldToMap(Ctr + Side * (RunC[r] - RunH[r]));
+				Sr.B = UXGearCCBoard::WorldToMap(Ctr + Side * (RunC[r] + RunH[r]));
+				Sr.EndIn = Wl->EndTime - C.Now;
+				Sr.bMine = (int32(Wl->Team) == Team);
+				Out.Walls.Add(Sr);
+			}
+			continue;
+		}
 		int32 I0 = -1, I1 = -1;
 		for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { if (Wl->Mask & (1 << i)) { if (I0 < 0) { I0 = i; } I1 = i; } }
 		if (I0 < 0) { continue; }

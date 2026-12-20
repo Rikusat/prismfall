@@ -105,6 +105,31 @@ float AXGearCCWall::WaveHalfSpanCm() const
 	return (FMath::Max(A, B) + 0.5f) * Skill::WallNodeWM * 100.f;   // 生きている端の節の外の縁まで（中心から）
 }
 
+int32 AXGearCCWall::LatRuns(uint8 InMask, float OutC[3], float OutH[3])
+{
+	constexpr float Wn = Skill::WallNodeWM * 100.f;
+	int32 N = 0;
+	for (int32 i = 0; i < NodeN && N < 3; ++i)
+	{
+		if ((InMask & (1 << i)) == 0) { continue; }
+		int32 j = i;
+		while (j + 1 < NodeN && (InMask & (1 << (j + 1))) != 0) { ++j; }
+		OutC[N] = (0.5f * float(i + j) - 2.f) * Wn;
+		OutH[N] = 0.5f * float(j - i + 1) * Wn;
+		++N;
+		i = j;
+	}
+	return N;
+}
+
+float AXGearCCWall::LatOverCm(uint8 InMask, float LatCm, float ExtCm)
+{
+	float C[3], H[3], Best = -1.0e6f;
+	const int32 N = LatRuns(InMask, C, H);
+	for (int32 r = 0; r < N; ++r) { Best = FMath::Max(Best, H[r] + ExtCm - FMath::Abs(LatCm - C[r])); }
+	return Best;
+}
+
 bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ, float StepMaxCm)
 {
 	if (!W) { return false; }
@@ -266,10 +291,50 @@ float AXGearCCWall::DamageNode(const UPrimitiveComponent* Comp, float Amount, in
 		const float Dealt = FMath::Min(Amount, NodeHP[i]);
 		NodeHP[i] -= Dealt;
 		Hp8[i] = uint8(FMath::Clamp(FMath::RoundToInt(NodeHP[i] / Skill::WallNodeHP * 255.f), 0, 255));
-		if (NodeHP[i] <= 0.f) { Mask &= ~uint8(1 << i); bOutBroke = true; }
+		if (NodeHP[i] <= 0.f)
+		{
+			Mask &= ~uint8(1 << i);
+			bOutBroke = true;
+			const AXGearCCGameState* Gb = AXGearCCGameState::Get(GetWorld());
+			if (Gb && (Gb->Rule5t & 64) == 0) { ForceNetUpdate(); }   // 🔴 RI1 段 1d: 割れた事をすぐ配る（前 = 配る間隔の 0.1 秒まで、手元の機体は割れた所で止まったまま）
+		}
 		return Dealt;
 	}
 	return 0.f;
+}
+
+int32 AXGearCCWall::ThruN[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };
+
+void AXGearCCWall::ThruCount()
+{
+#if !UE_BUILD_SHIPPING
+	const FTransform T = GetActorTransform();
+	constexpr float Wn = Skill::WallNodeWM * 100.f;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		const FVector L = T.InverseTransformPosition(P->GetActorLocation());
+		const bool bIn = !P->bDead && P->Move && FMath::Abs(L.X) < 500.f && FMath::Abs(L.Y) < 1000.f && L.Z > -150.f && L.Z < Skill::WallHeightM * 100.f;
+		FVector2D* Pr = ThruLast.Find(P);
+		if (!bIn) { if (Pr) { ThruLast.Remove(P); } continue; }
+		const FVector2D Nw(L.X, L.Y);
+		if (Pr && (Pr->X < 0.f) != (Nw.X < 0.f) && FVector2D::Distance(*Pr, Nw) < 150.f)
+		{
+			const float K = float(Pr->X / (Pr->X - Nw.X));
+			const float Lat = float(FMath::Lerp(Pr->Y, Nw.Y, double(K)));
+			const int32 i = FMath::FloorToInt((Lat + 2.5f * Wn) / Wn);
+			const bool bNode = i >= 0 && i < NodeN;
+			const int32 Kind = (bNode && (Mask & (1 << i)) != 0) ? 2 : ((bNode && Hp8[i] == 0) ? 0 : 1);
+			const int32 Hb = P->IsPlayerControlled() ? 0 : 1;
+			++ThruN[Hb][Kind];
+			const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 壁の面をまたいだ: %s（%s・役 %d）= %s・横 %+.2f m・節 %d・高さ %.1f m（ここまで 割れた所 人 %d / bot %d・端の外か無い節 %d / %d・生きている節 %d / %d）"), GS ? GS->Elapsed() : 0.f, *P->GetName(),
+			       Hb == 0 ? TEXT("人") : TEXT("bot"), P->RoleIdx, Kind == 0 ? TEXT("割れた節の所") : (Kind == 1 ? TEXT("端の外か無い節の所") : TEXT("🔴 生きている節")), Lat / 100.f, i, L.Z / 100.f,
+			       ThruN[0][0], ThruN[1][0], ThruN[0][1], ThruN[1][1], ThruN[0][2], ThruN[1][2]);
+		}
+		ThruLast.Add(P, Nw);
+	}
+#endif
 }
 
 void AXGearCCWall::Tick(float DeltaSeconds)
@@ -357,6 +422,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			const float StuckCm = FMath::Max(XGearCCCfg::AltP(TEXT("WaveStuckM"), Alt::WaveStuckM) * 100.f, 2.f * WaveSpeedCm * Dt);
 			const float DropCm = XGearCCCfg::AltP(TEXT("WaveDropM"), Alt::WaveDropM) * 100.f;
 			const FVector2D Pp(-Dir.Y, Dir.X);
+			const bool bRunsT = GS && (GS->Rule5t & 64) == 0;
 			for (TActorIterator<AXGearCCPawn> It(W); It && !Why; ++It)
 			{
 				AXGearCCPawn* P = *It;
@@ -365,6 +431,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				const FVector2D Rel(L.X - Ctr.X, L.Y - Ctr.Y);
 				const float Along = float(FVector2D::DotProduct(Rel, Dir)), Lat = float(FVector2D::DotProduct(Rel, Pp));
 				const float R = P->Move->PushRCm;
+				// 🔴 RI1 段 1d: 節の前に居る機体だけを「押している・押せない」と数える（前 = 左右対称の半幅 = 無い節の前の機体でも壁が止まった）。10 cm までの掛かり = 横へ滑る
+				if (bRunsT && LatOverCm(Mask, Lat, P->Move->WaveExtentCm(Pp)) <= 10.f) { WaveStuckT.Remove(P); continue; }
 				if (FMath::Abs(Lat) > Span + R || float(L.Z) < WaveFloorZ - 150.f || float(L.Z) > WaveFloorZ + TopCm || Along < 0.f) { continue; }   // 横の外・高く飛んでいる・後ろ側（後ろは止めない）
 				const float Over = (HalfT + P->Move->WaveExtentCm(Dir)) - Along;   // 🔴 形 A f8: 押す位置と同じ = 当たりの箱の張り出し
 				// 🔴 監査 β §5t 破-1: その機体を押した刻みの時計での壁の位置で読む（遠くの持ち主の機体は溜めの分だけ時計が実の時刻とずれる = 最大 4 刻み）
@@ -402,18 +470,34 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			bMaskDecided = true;
 			const FTransform T = GetActorTransform();
 			const float HalfW = Skill::WallNodeWM * 50.f, HalfT = Skill::WallThickM * 50.f;
+			const bool bRunsM = bWave && GS && (GS->Rule5t & 64) == 0;
+			const uint8 Mask0 = Mask;
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 			{
 				if (It->bDead || !It->Move) { continue; }
 				const FVector L = T.InverseTransformPosition(It->GetActorLocation());
 				if (L.Z < -100.f || L.Z > Skill::WallHeightM * 100.f + 100.f) { continue; }
 				const float R = It->Move->PushRCm;
+				if (bRunsM)
+				{
+					// 🔴 RI1 段 1d: 箱が本当に食い込んでいる節だけ落とす（前 = 丸の半径 = 前の面に触れて押されているだけの機体の所の節まで落ちて、止まった壁に穴が空いた）。浅い重なりは押し出しが解く
+					const float Yw = FMath::DegreesToRadians(WaveYaw);
+					const FVector2D Dx(FMath::Cos(Yw), FMath::Sin(Yw)), Dy(-Dx.Y, Dx.X);
+					const float ExA = It->Move->WaveExtentCm(Dx), ExL = It->Move->WaveExtentCm(Dy);
+					for (int32 i = 0; i < NodeN; ++i)
+					{
+						const float Yi = float(i - 2) * Skill::WallNodeWM * 100.f;
+						if (HalfT + ExA - FMath::Abs(float(L.X)) > 30.f && HalfW + ExL - FMath::Abs(float(L.Y) - Yi) > 30.f) { Mask &= ~uint8(1 << i); }
+					}
+					continue;
+				}
 				for (int32 i = 0; i < NodeN; ++i)
 				{
 					const float Yi = float(i - 2) * Skill::WallNodeWM * 100.f;
 					if (FMath::Abs(L.X) < HalfT + R && FMath::Abs(L.Y - Yi) < HalfW + R) { Mask &= ~uint8(1 << i); }
 				}
 			}
+			if (bWave && Mask != Mask0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 固まる前に、機体と重なる節が落ちた（残りの節 %d → %d）"), GS ? GS->Elapsed() : 0.f, FMath::CountBits(uint64(Mask0)), FMath::CountBits(uint64(Mask))); }
 		}
 		if (Now >= EndTime || (bMaskDecided && Mask == 0))
 		{
@@ -424,6 +508,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	}
 	// 🔴 崩れる時刻も、手元の先行分で合わせる（消える知らせを待つと、壁に押し付けていた自機が遅れの分だけ止まったままになる = 形 A で戻し 37.8 cm）
 	const bool bSolid = (Now + Lead) >= SolidTime && (Now + Lead) < EndTime;
+	if (HasAuthority() && bWave && bSolid) { ThruCount(); }   // 計器（RI1 段 1d）
 	const float GrowK = bWave ? 1.f : FMath::Clamp((Now - GrowFrom) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);   // 🔴 §5t: 進む壁は初めから立っている
 	const bool bView = W->GetNetMode() != NM_DedicatedServer;
 	if (bView && !bMatInit)

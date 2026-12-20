@@ -49,6 +49,9 @@ public:
 	FVector2D WaveDir2() const;                                  // 進む向き（単位）
 	bool WaveActiveAt(float T) const { return bWave != 0 && T < SolidTime; }   // 押す側（固まる前 = 進む間と止まってから固まるまで）
 	float WaveHalfSpanCm() const;                                // 生きている節の端までの半幅（壁の中心から）
+	// 🔴 RI1 段 1d: 生きている節の続き（並び）= 壁の横の向きの四角（中心・半幅 cm・最大 3 つ）。運動の押し・サーバーの決め・bot の目・見えが同じ物を読む
+	static int32 LatRuns(uint8 InMask, float OutC[3], float OutH[3]);
+	static float LatOverCm(uint8 InMask, float LatCm, float ExtCm);   // 機体の横の幅（中心 ± 張り出し）と、いちばん重なる並びとの重なり cm（0 以下 = どの節の前でもない）
 	float WaveFloorZ = 0.f;                                      // 今の中心の床の高さ（両側で引く）
 	bool bWaveZInit = false;
 	// サーバー
@@ -69,6 +72,10 @@ public:
 	// 置き場（サーバーと、手元の下見が同じ関数を使う）。Aim = 撃つ向き（世界のヨー・ピッチ）。置けない = false
 	static bool FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, float AimPitchDeg, bool bVertical, FVector& OutCenter, float& OutYawDeg, uint8& OutMask);
 	static FVector NodeOffsetCm(int32 i, float YawDeg);   // 節 i の中心（壁の中心から・床の高さ）
+	// 🔴 RI1 段 1d の計器: 固まった壁の面をまたいだ機体（サーバー・開発の版だけ）。[0] 割れた節の所 [1] 端の外・無い節の所 [2] 🔴 生きている節（0 が正）。人 / bot を分けて数える
+	static int32 ThruN[2][3];
+	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2D> ThruLast;
+	void ThruCount();
 	const UBoxComponent* DebugBox(int32 i) const { return Boxes.IsValidIndex(i) ? Boxes[i].Get() : nullptr; }            // 計器（台本 62・63）が読む
 	const UStaticMeshComponent* DebugSlab(int32 i) const { return Slabs.IsValidIndex(i) ? Slabs[i].Get() : nullptr; }
 

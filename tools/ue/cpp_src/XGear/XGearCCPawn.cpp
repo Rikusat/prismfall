@@ -3229,6 +3229,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			// 🔴 監査 β §5t 判-3（CC の推し）: 自陣の拠点の区画の中の機体は進む壁に押されない（道・アンカーと同じ = 拠点は守られる）= 押せない所なので壁はそこで止まる。
 			//    判定は運動の刻みの中（WavePush = 位置で毎刻み）。前へ戻す = xgear.CC5t にビット 16（拠点の中でも押す）
 			Move->bWaveBaseImmune = (GSr->Rule5t & 16) == 0;
+			Move->bWaveRuns = (GSr->Rule5t & 64) == 0;   // 🔴 RI1 段 1d: 押し出し = 生きている節の並びごと（前へ戻す = xgear.CC5t にビット 64）
 			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt && Move->NWave < 4; ++Wt)
 			{
 				const AXGearCCWall* Wl = *Wt;
@@ -3244,6 +3245,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->WaveSpeedCms[i] = Wl->WaveSpeedCm;
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
+				Move->WaveMask[i] = Wl->Mask;
 				Move->WaveHalfThickCm[i] = Skill::WallThickM * 50.f;
 				Move->WaveZCm[i] = Wl->WaveFloorZ;
 				Move->WaveTopCm[i] = Alt::WaveTopM * 100.f;   // 表の値（両側で同じ・cvar で動かさない）

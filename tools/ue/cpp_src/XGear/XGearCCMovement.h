@@ -140,6 +140,9 @@ public:
 	float WaveHalfThickCm[4] = { 0.f, 0.f, 0.f, 0.f };
 	float WaveZCm[4] = { 0.f, 0.f, 0.f, 0.f };          // 壁の床
 	float WaveTopCm[4] = { 0.f, 0.f, 0.f, 0.f };        // これより高い機体は押さない（床から）
+	// 🔴 RI1 段 1d（docs/96 §6.13「横幅に異常・壊した後も通れない」）: 押し出しは生きている節の並びごとの四角で見る（前 = 左右対称の半幅 1 つ = 割った所・無い側にも見えない壁が残った）
+	bool bWaveRuns = false;                             // 機体が毎フレーム入れる（配られた規則のビット 64 が無い = 新しい形）
+	uint8 WaveMask[4] = { 0, 0, 0, 0 };                 // 節の生死（配られた値）
 	int32 WaveStepBack = 0;        // この刻みが、入れた時刻より何刻み前か（1 フレームの何刻みめ）= 刻みの時計を合わせ直す時の「本当の時刻」に使う
 	// 🔴 監査 β §5t 破-1（N-4）: 刻みの時計（状態 = 照合の正解 NetOwn にも入る）。値 × FixedDt = その刻みのサーバーの時刻（秒）。進む壁の押しはこれで読む
 	//    サーバー・手元の機体 = 1 刻みに 1 進め、本当の時刻（ClkNowS − 刻みの戻り）から ClkReanchorSteps より離れた時だけ合わせ直す（溜めの増減で離れる = まれ）
@@ -154,6 +157,7 @@ public:
 	int32 ClkAdopts = 0;           // クライアント: 正解の時計を受け取ってずらした回数（計器）
 	void AdvanceClk(int32 StepBack);
 	int64 WavePushSteps = 0;       // 押し出された刻み（証人）
+	int64 WaveTightSteps = 0;      // 🔴 RI1 段 1d: 割った所に入りきらなかった刻み（計器）
 	float SpeedKStep = 1.f;        // この刻みの速さの倍率（SpeedK × 区画）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）
 	// 🔴 段 3: 射撃の入力（刻みが運ぶだけ = 運動には効かない。サーバーの規則が読む）
@@ -519,6 +523,7 @@ private:
 	float RoadFactor();            // 🔴 docs/78 §5t: 追い風の道の倍率（StepOnce の外）
 	float PanelFactor(float Dt);  // 🔴 docs/78 §5z-17: 加速パネル（自分で置く・踏む・蹴り・残り）を 1 刻み進めて倍率を返す
 	void PanShortApply(float& VF, float Target, float ThrK, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）
+	void WavePushRuns(const FVector& Cur, FVector& Delta);         // 🔴 RI1 段 1d: 節の並びごとの四角の押し出し（WavePush の頭から分かれる）
 	void WavePush(const FVector& Cur, FVector& Delta, float Dt);   // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の外 = /fp:fast で前の式の並びを変えない）
 	void ConsumeServerInput();     // 🔴 段 2: サーバーが 1 刻みに入力を 1 つだけ使う
 	int32 ServerPlan();            // 0 = この刻みは踏まない（待つ）/ 1 = 踏む / 2 = 踏んで、もう 1 つ追い付く
