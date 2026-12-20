@@ -555,8 +555,16 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			LineT(XK(Obj, 60 + c * 2), Cn + Rt * (Sx * Wd * 0.5f), Cn - Rt * (Sx * Lg), Al, Wd);
 			LineT(XK(Obj, 61 + c * 2), Cn + Uv * (Sy * Wd * 0.5f), Cn - Uv * (Sy * Lg), Al, Wd);
 		}
-		if (Flash > 0.02f) { X2Draw(XK(Obj, 10), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(Face, To, FVector(0.5f + 0.8f * (1.f - Flash))), FLinearColor(1.f, 1.f, 1.f, 1.f), 0.f, 0.f, Flash * 0.8f, 0.f); }   // 合った瞬間の光（段 1 の形）
-		X2Draw(XK(Obj, 11), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform((Face.Quaternion() * FQuat(FVector::UpVector, Tw * 1.4f)).Rotator(), To, FVector(0.9f + 0.6f * (1.f - X))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.8f), 14.f, 0.f, Al * 0.55f, 1.f);   // ゆっくり回る破線の輪（段 1 の形）
+		if (Flash > 0.02f) { const float Sf = 1.3f + 1.3f * (1.f - Flash); X2Draw(XK(Obj, 10), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(Face, To, FVector(Sf, Sf, 0.03f)), FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f, 3.f, Flash * 1.6f, 0.f); }   // 合った瞬間の 1 回の白い光（カメラへ向く円盤・中心が濃い）
+		{
+			// ゆっくり回る破線の輪 = 短い帯 12 本（暗い縁つきの塗りの帯 = 明るい背景でも沈まない・カメラの面の上）
+			const float Rr = 150.f * (1.f + 0.4f * (1.f - X));
+			for (int32 k = 0; k < 12; ++k)
+			{
+				const float A0 = 2.f * PI * float(k) / 12.f + Tw * 0.7f, A1 = A0 + 0.30f;
+				LineT(XK(Obj, 70 + k), To + Rt * (FMath::Cos(A0) * Rr) + Uv * (FMath::Sin(A0) * Rr), To + Rt * (FMath::Cos(A1) * Rr) + Uv * (FMath::Sin(A1) * Rr), Al * 0.75f, 5.f * Kd);
+			}
+		}
 	}
 	if (Tt < 0.f) { return true; }
 	// 道筋 = 出どころ → 相手をまっすぐ（床と平行に近い）+ ゆるい横の揺れ（泳ぐ）。進みは拍ごと（前 30 % で 1 拍の道のりの 75 %）
@@ -574,8 +582,8 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	FVector Dir = PathAt(FMath::Min(U + 0.02f, 1.f)) - PathAt(FMath::Max(U - 0.02f, 0.f));
 	Dir.Z *= 0.35f; Dir = Dir.GetSafeNormal(); if (Dir.IsNearlyZero()) { Dir = Fh; }
 	const float Beat = Tt / KPulse;
-	const float C0 = Contract(Beat), C1 = Contract(Beat - 0.13f), C2 = Contract(Beat - 0.26f);   // 外 → 内 → 芯（0.08 秒ずつ遅れる）
-	const float Sz = 0.85f * KSz * XEo(Tt / 0.15f) * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f));   // 傘の半径 m
+	const float C0 = Contract(Beat), C1 = Contract(Beat - 0.20f), C2 = Contract(Beat - 0.40f);   // 外 → 内 → 芯（0.12 秒ずつ遅れる）
+	const float Sz = 0.85f * KSz * XEo(Tt / 0.15f) * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f)) * (1.f - 0.25f * FMath::SmoothStep(0.6f, 1.f, U));   // 傘の半径 m（相手に近づくと少し縮む = 機体と名札を覆わない）
 	const FQuat Q0 = FRotationMatrix::MakeFromZ(Dir).ToQuat();   // 頂 = 進む向き
 	const float Roll = Tw * 0.7f;
 	const float FloorZ = H.FloorZ;
@@ -588,7 +596,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	{
 		auto Shell = [&](uint64 Key, const TCHAR* Mesh, float Cc, float Rk, float FwdCm, float RollK, float Layer)
 		{
-			const float Wd = 1.18f - 0.44f * Cc, Ht = 0.80f + 0.52f * Cc;   // 縮む = 細く長く / 開く = 広く平たく
+			const float Wd = 1.12f - 0.36f * Cc, Ht = 0.80f + 0.52f * Cc;   // 縮む = 細く長く / 開く = 広く平たく
 			X2Draw(Key, Mesh, TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * RollK), Pos + Dir * (Sz * FwdCm), FVector(Sz * Rk * Wd, Sz * Rk * Wd, Sz * Rk * Ht)), Lime, 1.f - 0.9f * Cc, Layer, 1.f, 0.f);
 		};
 		Shell(XK(Obj, 1), TEXT("JellyCap3A"), C0, 1.f, 0.f, 1.f, 0.f);
@@ -598,11 +606,20 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float Rc = Sz * 0.20f * (1.f + 0.30f * C2);
 			X2Draw(XK(Obj, 3), TEXT("PolyCore"), TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * 2.3f) * FQuat(FVector(1.f, 0.f, 0.f), Roll * 1.1f), Pos + Dir * (Sz * (46.f + 16.f * C2)), FVector(Rc)), Lime, 1.f - 0.9f * C2, 4.f, 1.f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床を黄緑に照らす = 点の光は増やさない・設計 §8.7）。縮む時に強くなる
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 2.4f, Sz * 2.4f, Sz * 0.03f)), Lime, 1.f, 3.f, 0.50f + 0.35f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 1.6f, Sz * 1.6f, Sz * 0.03f)), Lime, 1.f, 3.f, 0.22f + 0.16f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.6f + Hgt / 260.f);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.30f + 0.20f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
-			X2Draw(XK(Obj, 7), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, FVector(Pos.X, Pos.Y, FloorZ + 8.f), FVector(Rf * (0.45f + 0.12f * C0))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.75f * FMath::Exp(-Hgt / 330.f)), 0.f, 0.f, 1.2f, 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.6f, Rf * 0.6f, Rf * 0.012f)), Lime, 1.f, 3.f, (0.13f + 0.10f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
+			X2Draw(XK(Obj, 7), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, FVector(Pos.X, Pos.Y, FloorZ + 8.f), FVector(Rf * (0.45f + 0.12f * C0))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.50f * FMath::Exp(-Hgt / 330.f)), 0.f, 0.f, 1.2f, 0.f);
+			// 縮むたびに後ろへ残る輪（拍ごとに 1 本・その場に残って広がりながら消える = 前へ進んでいるのが後ろからでも読める）
+			for (int32 b = 0; b < 3; ++b)
+			{
+				const float Tb = (FMath::FloorToFloat(Beat) - float(b)) * KPulse + 0.10f;
+				const float Ab = Tt - Tb;
+				if (Tb < 0.f || Ab < 0.f || Ab > 0.7f) { continue; }
+				const float Xw = Ab / 0.7f;
+				X2Draw(XK(Obj, 44 + b), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotationMatrix::MakeFromZ(Fh).Rotator(), PathAt(JellyProg(Tb, H.Dur)), FVector(0.85f * KSz * (0.75f + 0.9f * XEo(Xw)))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.6f * (1.f - Xw) * (1.f - Xw)), 0.f, 0.f, 1.2f, 0.f);
+			}
 		}
 		H.Trail.Add(FVector4f(float(Pos.X), float(Pos.Y), float(Pos.Z), Tw));
 		if (H.Trail.Num() > 90) { H.Trail.RemoveAt(0, H.Trail.Num() - 90); }
@@ -624,7 +641,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyShard"), Pos - Dir * (Sz * 30.f), FRotationMatrix::MakeFromX(-Dir).Rotator(), true); ++NX3Fx[4];
 		}
 		// 糸 6 本 × 4 節: 口の縁から後ろへたなびく（過ぎた道をたどる・節ごとに遅れた拍ですぼまり、開く時に広がって揺れる・少し垂れる）
-		const float RimR = (0.80f + 0.30f * (1.f - 0.9f * C0)) * Sz * (1.18f - 0.44f * C0) * 100.f;
+		const float RimR = (0.80f + 0.30f * (1.f - 0.9f * C0)) * Sz * (1.12f - 0.36f * C0) * 100.f;
 		for (int32 k = 0; k < (bNeg ? 0 : 6); ++k)
 		{
 			const float An = 2.f * PI * float(k) / 6.f + Roll;
@@ -636,9 +653,9 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Back = Sz * (26.f + 34.f * float(s + 1));
 				const float Fl = (1.f - 0.20f * float(s + 1)) * (1.10f - 0.50f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (7.f + 9.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
-				const float Droop = Sz * 14.f * FMath::Pow(float(s + 1), 1.3f);
+				const float Droop = Sz * 26.f * FMath::Pow(float(s + 1), 1.2f);
 				const FVector B = Past(Back) + Rd * (RimR * Fl) - Up * Droop + Tg * Sw;
-				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.62f - 0.10f * float(s), (8.f - 1.5f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
+				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.80f - 0.12f * float(s), (11.f - 2.f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
 		}
@@ -653,9 +670,10 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		{
 			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(2.6f + 0.5f * XEo(Xg), 2.6f + 0.5f * XEo(Xg), 0.04f)), Lime, 1.f, 3.f, 0.95f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(2.6f + 0.5f * XEo(Xg), 2.6f + 0.5f * XEo(Xg), 0.04f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			if (HitAge < 0.16f) { const float Xi = HitAge / 0.16f; X2Draw(XK(Obj, 8), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(1.0f + 1.6f * XEo(Xi), 1.0f + 1.6f * XEo(Xi), 0.03f)), FLinearColor(0.85f, 1.f, 0.7f, 1.f), 1.f, 3.f, 1.5f * (1.f - Xi), 0.f); }   // 当たった瞬間の閃光（0.16 秒）
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.30f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
 			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
 		}
@@ -673,7 +691,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			// 輪 2 重 × 2 組（機体を下から上へ通る・組の中は 0.07 秒ずらす）
 			const float Xr = FMath::Clamp((HitAge - 0.22f * float(r / 2) - 0.07f * float(r % 2)) / 0.80f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-70.f + 230.f * XEo(Xr)), FVector((2.1f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
+			X2Draw(XK(Obj, 14 + r), (r % 2 == 0) ? TEXT("RingMid") : TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-70.f + 230.f * XEo(Xr)), FVector((2.1f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 	}
 	return true;

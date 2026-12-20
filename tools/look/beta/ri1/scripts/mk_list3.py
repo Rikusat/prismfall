@@ -41,6 +41,17 @@ elif MODE in ("h", "ho"):
     if MODE == "h":
         L += [it("hk" + tag(t), 2, float(t) - 0.10, k=1.5) for t in ("1.00", "1.30", "2.05")]
         L += [it("hn130", 2, 1.20, neg=1)]
+elif MODE == "fc":   # 批評用: 同じランの中で 段 1c（全部）と 段 1b（鍵の時刻だけ）
+    L += [it("sf" + tag(t), 1, float(t)) for t in SF]
+    L += [it("fw" + tag(t), 1, float(t), fwd=16) for t in FW]
+    L += [it("so" + tag(t), 1, float(t), old=2) for t in ("0.60", "0.90", "1.10", "1.28", "1.45", "1.60", "2.00", "5.00", "8.43")]
+    L += [it("fo" + tag(t), 1, float(t), fwd=16, old=2) for t in ("1.36", "1.60", "5.00", "8.43")]
+    L += [it("ns160", 1, 1.60, neg=1), it("nw160", 1, 1.60, neg=1, fwd=16)]
+elif MODE == "hc":   # 批評用: 同じランの中で 段 1c・1.5 倍の対・段 1b
+    L += [it("hq" + tag(t), 2, float(t) - 0.10) for t in HQ]
+    L += [it("hk" + tag(t), 2, float(t) - 0.10, k=1.5) for t in ("1.00", "1.30", "2.05")]
+    L += [it("ho" + tag(t), 2, float(t) - 0.10, old=2) for t in HQ]
+    L += [it("hn130", 2, 1.20, neg=1)]
 elif MODE == "pulse":
     for (hd, o) in (("pn", 0), ("po", 2)):
         for i in range(13):

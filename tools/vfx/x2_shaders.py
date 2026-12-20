@@ -992,13 +992,17 @@ ICE_SPIKE3 = _SPK3_HEAD + _rep(ICE_SPIKE2[len(_SPK2_HEAD):], [
     (" float age = P0 - te;", " float age = P0 - tp; float bage = P0 - te;"),
     ("sin(saturate((age - 0.12) / 0.10) * 3.14159265)", "sin(saturate((bage - 0.18) / 0.14) * 3.14159265)"),   # 伸び切った瞬間の先の光
     (" col = lerp(col, " + WHITE + " * 2.0, saturate(edge * 0.9 + shl * 0.45));",
-     " float ant = step(0.0, age) * step(bage, 0.0); col = col + (team * 3.2 + " + WHITE + " * 0.9) * (ant * (0.65 + 0.35 * sin(Tm * 24.0 + rs * 9.0)));"   # 予告の間 = 出た先が自チームの色 + 白で脈打つ
+     " float ant = step(0.0, age) * step(bage, 0.0); col = col + (team * 0.9 + " + WHITE + " * (0.5 * smoothstep(1.3, 2.0, he))) * (ant * (0.7 + 0.3 * sin(Tm * 24.0 + rs * 9.0)));"   # 予告の間 = 出た先が自チームの色 + 白で脈打つ
      " col = lerp(col, " + WHITE + " * 1.5, saturate(edge * 0.55 + shl * 0.22));"),
-    ("edge * 0.92)", "max(edge * 0.75, ant * 0.92))"),
+    ("edge * 0.92)", "max(edge * 0.75, ant * 0.95))"),
+    ("step(he, 1.0) * 0.16;", "step(he, 1.0) * 0.05;"),                                                 # 胴の横筋を弱める（批評 r1 = 成形品に見えた）
+    ("pow(saturate(er - 0.55), 1.5) * 0.9", "pow(saturate(er - 0.55), 1.5) * 0.5"),                     # 白い照りを弱める（青の杭が白っぽい水色に見えた）
+    (" * (core * core * 0.45);", " * (core * core * 0.25);"),
+    ("(tipf * 2.0)", "(tipf * 3.2)"),
 ])
 ICE_SPIKE3_WPO = _SPK3_HEAD + _rep(ICE_SPIKE2_WPO[len(_SPK2_HEAD):], [
     (" float k = F.eo((P0 - te) / 0.14, 0.0);",
-     " float pk = 0.20 * F.eo((P0 - tp) / 0.10, 0.0);"                                                  # 予告 = 背の 20 % まで出て止まる
+     " float pk = 0.28 * F.eo((P0 - tp) / 0.10, 0.0);"                                                  # 予告 = 背の 28 % まで出て止まる
      " float bk = F.eo((P0 - te) / 0.26, 0.0);"                                                         # 飛び出し = 0.26 秒（速く出て減速・行き過ぎ無し）
      " float hold = step(tp, P0) * (1.0 - step(te, P0));"
      " float k = lerp(pk * (1.0 + 0.10 * sin(P0 * 41.0 + rs * 20.0) * hold), 1.0, bk);"                  # 止まっている間は細かく震える
@@ -1015,7 +1019,7 @@ JELLY3 = (
     " float inner = step(0.5, P1) * step(P1, 1.5); float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1) * step(P1, 3.5); float corek = step(3.5, P1);"
     " float fl = saturate(1.0 - P0);"                                                                    # 縮み
     " float w = max(fwidth(de), 0.02);"
-    " float ring = 1.0 - smoothstep(w * 0.6 + 0.4, w * 1.8 + 1.4, dl);"                                  # 緯線 = 細く強い線
+    " float ring = 1.0 - smoothstep(w * 0.5 + 0.3, w * 1.5 + 1.0, dl);"                                  # 緯線 = 細く強い線
     " float ringg = 1.0 - smoothstep(0.0, w * 7.0 + 6.0, dl);"                                           # 線のにじみ
     " float mer = (1.0 - smoothstep(w * 0.4, w * 1.4, de)) * 0.30;"                                      # 経線と斜めの辺 = 薄く
     " float rim = (1.0 - smoothstep(0.0, 0.07, hv)) * (1.0 - corek);"                                    # 口の縁の帯
@@ -1023,13 +1027,13 @@ JELLY3 = (
     " float scan = smoothstep(0.92, 1.0, frac(hv * 7.0 - Tm * 0.7)) * 0.06;"                            # 走査線（薄く）
     " float3 lime = Col.rgb;"
     " float hot = 0.35 + 0.65 * fl;"                                                                     # 縮む時に輪郭と縁が強く光る
-    " float3 col = lime * (0.50 + 0.65 * rnd + 0.25 * shim + 0.35 * inner)"
+    " float3 col = lime * (0.32 + 0.55 * rnd + 0.18 * shim + 0.30 * inner)"
     " + lime * ((1.5 * ring + 0.55 * ringg + 1.4 * rim) * (0.55 + 0.95 * hot))"
     " + " + WHITE + " * ((0.60 * ring + 0.70 * rim) * hot * hot + 0.18 * fr * fr);"
-    " float face = (lerp(0.07, 0.12, inner) + 0.15 * rnd * rnd) * (0.75 + 0.25 * shim);"                 # 面は薄い・面ごとに濃さが違う（多面）= 後ろの層が透ける
-    " float al = face + fr * lerp(0.50, 0.40, inner) + ring * (0.70 + 0.25 * hot) + ringg * 0.20 + mer + rim * (0.55 + 0.40 * hot) + scan;"
-    " col = lerp(col, lime * 1.25 + " + WHITE + " * (0.75 + 0.55 * fl), corek);"                         # 芯 = 強い光
-    " al = lerp(al, 0.55 + 0.35 * ring + 0.25 * fl, corek);"
+    " float face = (lerp(0.16, 0.22, inner) + 0.24 * rnd) * (0.75 + 0.25 * shim);"                 # 面は薄い・面ごとに濃さが違う（多面）= 後ろの層が透ける
+    " float al = face + fr * lerp(0.50, 0.40, inner) + ring * (0.70 + 0.25 * hot) + ringg * 0.14 + mer + rim * (0.55 + 0.40 * hot) + scan;"
+    " col = lerp(col, lime * 0.9 + " + WHITE + " * (1.5 + 0.9 * fl), corek);"                         # 芯 = 強い光
+    " al = lerp(al, 0.85 + 0.15 * fl, corek);"
     " float df = saturate((Sdp - Pd) / 45.0);"
     " al = lerp(al, pow(ndv, 2.0) * 0.22, halo); col = lerp(col, lime * 2.0, halo);"                     # にじみ = 輪郭へ向けて消える光の塊（明るく）
     " al = lerp(al * df, pow(saturate(hv), 1.5) * 0.46, flo); col = lerp(col, lime * 2.4, flo);"         # 床の光 = 中心が濃い円盤（明るく薄く = 赤い床の上でも黄緑に寄る）
