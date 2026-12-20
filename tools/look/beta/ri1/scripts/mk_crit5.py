@@ -76,7 +76,7 @@ d = OUT + "/adv"
 os.makedirs(d, exist_ok=True)
 build(d, "V", True)
 wall(d + "/wall_V.jpg", "V", True)
-sheet(d + "/V_wall_broken.jpg", 2, 900, ["V 真ん中の節を割った直後 0.1 秒=%s/shot_wl1/nb0.png" % ROOT, "V 割った後 0.4 秒=%s/shot_wl1/nb1.png" % ROOT,
+sheet(d + "/V_wall_broken.jpg", 2, 900, ["V 節を 1 枚割った直後 0.1 秒=%s/shot_wl1/nb0.png" % ROOT, "V 割った後 0.4 秒=%s/shot_wl1/nb1.png" % ROOT,
                                         "V 割った後 2 秒=%s/shot_wl1/nb2.png" % ROOT, "V 割った後・正面=%s/shot_wl1/nb3.png" % ROOT])
 io.open(KEY, "w", encoding="utf-8").write("\n".join(key) + "\n")
 print("\n".join(key))

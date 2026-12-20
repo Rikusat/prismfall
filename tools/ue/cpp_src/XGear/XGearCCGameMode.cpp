@@ -2043,6 +2043,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			Put(Mv, float(FVector::DotProduct(Dv, Fw)) * Dm, float(FVector::DotProduct(Dv, Rt)) * Dm);
 		}
 	}
+#if !UE_BUILD_SHIPPING   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall: も出荷の版に入れない（me: と同じ扱い・下の foehp: の塊とつなげた）
 	else if (What.StartsWith(TEXT("wall:")))
 	{
 		// p230: 自機の前 D m に結晶の壁（自機に正対・幅 14 m・高さ 5 m・WorldStatic）。寿命 = 3 つ目の値（秒・既定 90）
@@ -2077,7 +2078,6 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
 	}
-#if !UE_BUILD_SHIPPING
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 #endif
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }

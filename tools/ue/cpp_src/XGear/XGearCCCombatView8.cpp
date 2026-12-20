@@ -68,8 +68,11 @@ namespace
 	int32 GRiDemoNeg = 0;
 	FAutoConsoleVariableRef CVarRiDemoNeg(TEXT("xgear.CCRiDemoNeg"), GRiDemoNeg,
 		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 床だけ・杭と輪と粒なし〔段 1c の見えでは縁の線も〕/ 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）/ 2 = 粒だけ抜く。0 = 既定"), ECVF_Cheat);
+	int32 GRiDemoTwin = 0;
+	FAutoConsoleVariableRef CVarRiDemoTwin(TEXT("xgear.CCRiDemoTwin"), GRiDemoTwin,
+		TEXT("CC RI1 段 1d（開発の版だけ・いちばん重い場面の重さを測る用）: 1 = xgear.CCRiDemoLoop の場と回復の弾を 2 つずつ出す（2 つ目の場 = 1 つ目の 30 m 前・2 つ目の弾 = 2 番目に近い機体へ）。0 = 既定 = 1 つずつ"), ECVF_Cheat);
 #else
-	const int32 GRiDemoNeg = 0, GRiDemoFoe = 0, GRiDemoFx = 0, GRiDemoOld = 0; const float GRiDemoFwd = 0.f, GRiHealK = 1.3f;
+	const int32 GRiDemoNeg = 0, GRiDemoFoe = 0, GRiDemoFx = 0, GRiDemoOld = 0, GRiDemoTwin = 0; const float GRiDemoFwd = 0.f, GRiHealK = 1.3f;
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;
 	const float GRiDemoT = 0.f;
 #endif
@@ -764,17 +767,17 @@ void AXGearCCCombatView::TickX3(float Dt)
 		if (W->LineTraceSingleByObjectType(Hr, P + FVector(0.f, 0.f, 80.f), P - FVector(0.f, 0.f, 800.f), ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX3Floor), false))) { return FVector(P.X, P.Y, Hr.ImpactPoint.Z); }
 		return P - FVector(0.f, 0.f, 60.f);
 	};
-	auto MakeField = [&]() -> bool
+	auto MakeField = [&](float MoreFwdM) -> bool
 	{
 		if (!Me || X3Fields.Num() >= 4) { return false; }
-		FX3Field F; F.T0 = Tw; F.Pos = Floor(Me->GetActorLocation() + Me->GetActorForwardVector() * (GRiDemoFwd * 100.f)); F.Rm = 14.f; F.Team = GRiDemoFoe ? 1 - Me->Team : Me->Team; F.Life = KFieldLife;
+		FX3Field F; F.T0 = Tw; F.Pos = Floor(Me->GetActorLocation() + Me->GetActorForwardVector() * ((GRiDemoFwd + MoreFwdM) * 100.f)); F.Rm = 14.f; F.Team = GRiDemoFoe ? 1 - Me->Team : Me->Team; F.Life = KFieldLife;
 		F.Seed = float(FMath::Abs(FMath::RoundToInt(F.Pos.X * 0.013f) * 31 + FMath::RoundToInt(F.Pos.Y * 0.017f) * 17) % 97) / 97.f;   // 区画の位置から決まる数（乱数を使わない）
 		F.YawDeg = F.Seed * 360.f;
 		X3Fields.Add(F); ++NX3[0];
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] スローフィールドの見え（口・規則なし）: 出した %d 回目 ｜ 位置 (%.0f, %.0f, %.0f) 半径 %.0f m・チーム %d・種 %.2f"), NX3[0], F.Pos.X, F.Pos.Y, F.Pos.Z, F.Rm, F.Team, F.Seed);
 		return true;
 	};
-	auto MakeHeal = [&](float LockSec) -> bool
+	auto MakeHeal = [&](float LockSec, int32 Rank) -> bool
 	{
 		if (!Me || X3Heals.Num() >= 4) { return false; }
 		FX3Heal H; H.T0 = Tw + LockSec; H.LockSec = LockSec;
@@ -782,14 +785,17 @@ void AXGearCCCombatView::TickX3(float Dt)
 		H.From = Mp + Fw * 170.f + FVector(0.f, 0.f, 70.f);
 		H.FloorZ = float(Floor(Mp).Z);
 		AXGearCCPawn* Best = nullptr; float BestD = 60.f * 100.f;   // ロックの射程 60 m
+		AXGearCCPawn* Next = nullptr; float NextD = 60.f * 100.f;   // 2 番目（xgear.CCRiDemoTwin の 2 つ目の弾）
 		for (AXGearCCPawn* P : FrPawns)
 		{
 			if (!P || P == Me || P->bDead) { continue; }
 			const float D = float(FVector::Dist(P->GetActorLocation(), Mp));
 			if (D < 250.f) { continue; }
 			const float Dd = D * ((P->Team == Me->Team) ? 0.5f : 1.f);   // 味方を先に（見本 = 味方へ撃つ）
-			if (Dd < BestD) { BestD = Dd; Best = P; }
+			if (Dd < BestD) { Next = Best; NextD = BestD; BestD = Dd; Best = P; }
+			else if (Dd < NextD) { NextD = Dd; Next = P; }
 		}
+		if (Rank == 1) { Best = Next; }
 		H.To = Best;
 		H.ToPos = Best ? HealTo(Best) : Mp + Fw * 3000.f + FVector(0.f, 0.f, 90.f);
 		H.Dur = FMath::Clamp(float(FVector::Dist(H.From, H.ToPos)) / (KHealMps * 100.f), 1.2f, 6.f);
@@ -829,8 +835,8 @@ void AXGearCCCombatView::TickX3(float Dt)
 #if !UE_BUILD_SHIPPING
 		GRiDemo = 0;
 #endif
-		if (K == 1) { MakeField(); }
-		else if (K == 2) { MakeHeal(0.65f); }
+		if (K == 1) { MakeField(0.f); }
+		else if (K == 2) { MakeHeal(0.65f, 0); }
 		else if (K == 3) { MakeRibbon(); }
 	}
 	if (GRiDemoFx != 0 && Me)
@@ -848,8 +854,8 @@ void AXGearCCCombatView::TickX3(float Dt)
 	}
 	if (GRiDemoLoop != 0)
 	{
-		if ((GRiDemoLoop & 1) != 0 && Tw >= X3LoopNext[0]) { X3LoopNext[0] = Tw + 9.5f; MakeField(); }
-		if ((GRiDemoLoop & 2) != 0 && Tw >= X3LoopNext[1]) { X3LoopNext[1] = Tw + 3.5f; MakeHeal(0.65f); }
+		if ((GRiDemoLoop & 1) != 0 && Tw >= X3LoopNext[0]) { X3LoopNext[0] = Tw + 9.5f; MakeField(0.f); if (GRiDemoTwin != 0) { MakeField(30.f); } }
+		if ((GRiDemoLoop & 2) != 0 && Tw >= X3LoopNext[1]) { X3LoopNext[1] = Tw + 3.5f; MakeHeal(0.65f, 0); if (GRiDemoTwin != 0) { MakeHeal(0.65f, 1); } }
 	}
 	// 時間で進む物
 	for (int32 i = X3Fields.Num() - 1; i >= 0; --i)
