@@ -7,7 +7,10 @@
 import numpy as np
 from PIL import Image
 
+import sys
+
 R = "C:/xgear_tools/ri1s1c/"
+FC = sys.argv[1] if len(sys.argv) > 1 else "FC"   # 場の対の撮りの札（第 2 ラウンド = FCr）
 
 
 def load(p):
@@ -20,7 +23,7 @@ def white(a):
 
 
 def fc(n):
-    return load(R + "shot_FC/%s_s_1_start.png" % n)
+    return load(R + "shot_%s/%s_s_1_start.png" % (FC, n))
 
 
 print("== 杭の白っぽい画素の割合（杭の画素の中・昼・赤・同じラン）")
