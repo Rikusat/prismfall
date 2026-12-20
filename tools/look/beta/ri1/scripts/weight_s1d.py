@@ -9,6 +9,10 @@
     wl1・wl2 = 粒込み（実時間・口 = Loop|Neg|Old）。Neg 2 = 粒だけ抜く（材と網は残す）。縁どりを消した分（Ric 2026-12-21 05:10）は段 1d の数に含まれている。
     wh1 = いちばん重い場面（5 対 5・bot あり・口 = Loop|Twin）。Twin 1 = 場 2 つ（2 つ目は 30 m 前）+ 回復の弾 2 発。
       wh1 では、B の段に丸ごと入る [PERFW]（30 秒の窓）の最低 fps と、段ごとの 33 ms 超のフレームの数も出す。
+  🔴 走り始めの重さ（試しのラン wp1 で見つけた）: 30 秒の窓で 11.8 → 10.0 → 9.4 ms と約 90 秒かけて下がる（引っかかりではない = 33 ms 超は 0）。
+    = 先頭の K 段は B にも隣の A にも使わない（wp3・wp4 = 4 段 80 秒 / wl1・wl2 = 3 段 85.5 秒 / wh1 = 1 段 60 秒）。
+    最後の段は次の段へ移らないので行が出ない = 並びの末尾に A を 1 つ余分に置く（最後の B の隣の A が記録されるように）。
+    wp1（試し・先頭の捨て段と末尾の A が無い並び）は数に使わない。
 使い方: py -3 -X utf8 weight_s1d.py"""
 import datetime as dt
 import io
@@ -28,7 +32,7 @@ WP = {"1|5.0|0": "段 1d 場・材だけ 続く間", "1|1.5|0": "段 1d 場・�
       "2|1.4|0": "段 1d 弾・材だけ", "2|1.4|3": "段 1c 弾・材だけ"}
 WL = {"1|0|0": "段 1d 場・粒込み", "1|2|0": "段 1d 場・粒なし", "1|0|3": "段 1c 場・粒込み"}
 WH = {"3|1": "場 2 つ + 弾 2 発", "3|0": "場 1 つ + 弾 1 発"}
-RUNS = [("材だけ", "shot_wp1", WP), ("材だけ", "shot_wp2", WP), ("粒込み", "shot_wl1", WL), ("粒込み", "shot_wl2", WL), ("いちばん重い場面", "shot_wh1", WH)]
+RUNS = [("材だけ", "shot_wp3", WP, 4), ("材だけ", "shot_wp4", WP, 4), ("粒込み", "shot_wl1", WL, 3), ("粒込み", "shot_wl2", WL, 3), ("いちばん重い場面", "shot_wh1", WH, 1)]
 OUTP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "weight_s1d.txt"))
 out = []
 
@@ -48,7 +52,7 @@ def is_a(v):
 
 
 clean, every = {}, {}
-for kind, run, names in RUNS:
+for kind, run, names, skip in RUNS:
     p = T + run + "/ue.log"
     if not os.path.exists(p):
         say("== %s %s ｜ 🔴 ログが無い（未測定）" % (kind, run))
@@ -60,7 +64,8 @@ for kind, run, names in RUNS:
             g = m.groups()
             end = when(m)
             span = float(g[10]) + 3.0
-            rows.append(dict(end=end, start=end - dt.timedelta(seconds=span), n=int(g[7]), v=g[8], frame=float(g[11]), gpu=float(g[14]), slow=int(g[15])))
+            if int(g[7]) >= skip:
+                rows.append(dict(end=end, start=end - dt.timedelta(seconds=span), n=int(g[7]), v=g[8], frame=float(g[11]), gpu=float(g[14]), slow=int(g[15])))
             continue
         m = EV.match(ln)
         if m and ev is None:
@@ -69,12 +74,12 @@ for kind, run, names in RUNS:
         m = PW.match(ln)
         if m:
             g = m.groups()
-            pw.append(dict(end=when(m), t=int(g[7]), ms=float(g[8]), fps=int(g[9]), h33=int(g[14]), h100=int(g[15])))
+            pw.append(dict(end=when(m), t=int(g[7]), ms=float(g[8]), fps=int(g[9]), h33=int(g[13]), h100=int(g[14])))
             continue
         m = PF.match(ln)
         if m:
             pf.append(m.group(8))
-    say("== %s %s ｜ 段 %d ｜ 終盤の最初の知らせ %s" % (kind, run, len(rows), "無し" if ev is None else "= 段 %s の途中" % next((r["n"] for r in rows if r["end"] > ev), "最後の後")))
+    say("== %s %s ｜ 使う段 %d（先頭の %d 段は捨てた）｜ 終盤の最初の知らせ %s" % (kind, run, len(rows), skip, "無し" if ev is None else "= 段 %s の途中" % next((r["n"] for r in rows if r["end"] > ev), "最後の後")))
     for i, r in enumerate(rows):
         if is_a(r["v"]):
             continue
