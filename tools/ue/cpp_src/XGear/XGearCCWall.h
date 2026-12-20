@@ -69,6 +69,8 @@ public:
 	// 置き場（サーバーと、手元の下見が同じ関数を使う）。Aim = 撃つ向き（世界のヨー・ピッチ）。置けない = false
 	static bool FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, float AimPitchDeg, bool bVertical, FVector& OutCenter, float& OutYawDeg, uint8& OutMask);
 	static FVector NodeOffsetCm(int32 i, float YawDeg);   // 節 i の中心（壁の中心から・床の高さ）
+	const UBoxComponent* DebugBox(int32 i) const { return Boxes.IsValidIndex(i) ? Boxes[i].Get() : nullptr; }            // 計器（台本 62・63）が読む
+	const UStaticMeshComponent* DebugSlab(int32 i) const { return Slabs.IsValidIndex(i) ? Slabs[i].Get() : nullptr; }
 
 private:
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Boxes;

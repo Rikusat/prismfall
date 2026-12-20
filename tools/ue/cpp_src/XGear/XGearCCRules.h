@@ -220,6 +220,7 @@ private:
 	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
 	int32 RuleTestMode() const;
 	bool TickTestTune();         // 🔴 docs/78 §5z-16: 段 1 の台本（28〜）
+	bool TickTestWall();         // RI1 段 1d: 壁の当たりの計器（台本 62・63 = XGearCCTestWall.cpp・製品の版では空）
 	static int32 FFTestMode();   // 🔴 誤射の試し（陰性対照・xgear.CCFFTest）: 1 = 誤射の守りを外す。既定 0
 	// 🔴 段 5 の前 ①（17 項の 6・docs/89 §13.2）: 誤射なしの計器。試合の全部で数える（台本も無人の試合も同じ行 [CC-FF]）
 	double FFDamage = 0.0, FoeDamage = 0.0;      // 味方と自分に入ったダメージ（0 のはず）/ 敵に入ったダメージ（陽性対照）

@@ -23,6 +23,7 @@
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
 #include "XGearCCWall.h"
+#include "XGearCCTestWall.h"   // RI1 段 1d: 壁の当たりの計器
 #include "Engine/NetDriver.h"
 #include "Engine/NetConnection.h"
 #include "Net/UnrealNetwork.h"
@@ -2538,6 +2539,7 @@ void AXGearCCPawn::TickFireInput()
 		Move->FireYawDeg = float(GetActorRotation().Yaw);
 		Move->FirePitchDeg = 0.f;
 	}
+	if (XGearCCSimStat::NetAutoSkillMode() == 7) { XGearCCTestWall::ClientDrive(this, 0.f); }   // RI1 段 1d: 台本 63 のクライアントの側（壁へ向かって走る）
 	if (XGearCCSimStat::NetAutoSkillMode() == 4)
 	{
 		// 試し（段 4 波 3・形 A）: 30 秒の周期。1 秒 = 飛ぶ・前へ全開 → 7 秒 = 切る（空洞の上なら猶予）→ 指さない = 猶予が切れて自動着地
@@ -3231,6 +3233,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			{
 				const AXGearCCWall* Wl = *Wt;
 				if (!Wl->bWave || Wl->Mask == 0 || Tn >= Wl->EndTime + 0.5f) { continue; }   // 🔴 形 A f8: 崩れるまで入れる（押すかは刻みの時計で WavePush が決める）
+				if (XGearCCTestWall::PushOffSolid() && Tn >= Wl->SolidTime) { continue; }   // RI1 段 1d の切り分けの口（計器・既定 切）= 固まった後は当たりの箱だけ
 				const int32 i = Move->NWave++;
 				Move->WaveOrgCm[i] = FVector2D(Wl->WaveOrigin.X, Wl->WaveOrigin.Y);
 				Move->WaveDirW[i] = Wl->WaveDir2();

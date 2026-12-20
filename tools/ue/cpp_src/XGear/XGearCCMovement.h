@@ -509,6 +509,9 @@ public:
 	float NetV0Max = 0.f, NetV0WinMax = 0.f;             // 速さの差の最大 m/s（累計・窓）
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
+#if !UE_BUILD_SHIPPING
+	bool DebugWavePushAt(const FVector& At, FVector& OutDelta);      // 計器（台本 62・63 = RI1 段 1d）: その位置に居たら進む壁の押し出しが動かす量（WavePush をそのまま呼ぶ・速さと数えは戻す）
+#endif
 
 private:
 	float GroundZ() const;

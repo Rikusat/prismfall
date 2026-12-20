@@ -1540,6 +1540,20 @@ FORCENOINLINE void UXGearCCMovement::WavePush(const FVector& Cur, FVector& Delta
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+bool UXGearCCMovement::DebugWavePushAt(const FVector& At, FVector& OutDelta)
+{
+	const FVector V0 = Velocity;
+	const int64 N0 = WavePushSteps;
+	Velocity = FVector::ZeroVector;   // 速さ 0 = 跳ね返りの枝へ入らない
+	OutDelta = FVector::ZeroVector;
+	WavePush(At, OutDelta, 0.f);
+	Velocity = V0;
+	WavePushSteps = N0;
+	return !OutDelta.IsNearlyZero(0.01);
+}
+#endif
+
 // ════ 🔴 tune7 段 B（Ric 2026-12-11 16:37）: 操作の試作（xgear.CCProto・既定 切）════
 //   StepOnce の前の式には触らない（/fp:fast = 式の並びを変えない）。口が入で、人が乗る手元の自機（bProto = 機体が書く）の時だけ、下の別の関数で踏む。
 //   地上（Space なし）: 無操作 = 牛歩 IdleMps・W = 通常の最高速（役の最高速 × NormK）へ加速・S = 後退・Ctrl = ブレーキ。横すべりは役の組のグリップのまま = 今と同じ握り。

@@ -2470,6 +2470,7 @@ void UXGearCCRules::TickTest()
 		return;
 	}
 	if (TickTestTune()) { return; }   // 🔴 docs/78 §5z-16: 段 1 の台本（28〜）は別の関数（この関数を大きくしない）
+	if (TickTestWall()) { return; }   // RI1 段 1d: 台本 62・63
 	if (GXGearCCRuleTest == 8 && InPlay())
 	{
 		// 台本 8（スキル 波 3 = オペレーター）: コアの内部に A のオペレーター（O）と B の 2 機（B0・B1）。xgear.CCEndgameSec 60 と一緒に回す（60 秒から終盤）
