@@ -216,6 +216,7 @@ private:
 	bool DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive);   // bLive = 時間で進む本物（副と地の粒も出す）/ 偽 = 止めた姿（撮り用・粒は出さない）
 	bool DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);
 	bool DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1b: 拍動・ホロの馴染み・大きさの口
+	bool DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1c: 頭を相手へ・床と平行・多面の殻の入れ子と層ごとの拍・ロックの印を見本の形へ
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn

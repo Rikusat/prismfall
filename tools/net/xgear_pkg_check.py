@@ -59,7 +59,7 @@ DIST_CLOSED = [
     ("xgear.CCLookDump", "外した計器", 1),
     ("xgear.CCProxyMotion", "閉じた口", 1),
     # 🔴 RI1 段 1: VFX の刷新の見えの組の口（配る版 = 0 に固定）と、見えだけを出す口（開発の版だけ）
-    ("xgear.CCFxRi", "閉じた口", 1),
+    ("xgear.CCFxRi", "閉じた口", 1), ("xgear.CCWallThin", "閉じた口", 1),   # RI1 段 1c: 壁の白い筋の口
     ("xgear.CCRiDemo", "開発の版だけ", 0), ("xgear.CCRiDemoPin", "開発の版だけ", 0), ("xgear.CCRiDemoT", "開発の版だけ", 0), ("xgear.CCRiDemoLoop", "開発の版だけ", 0), ("xgear.CCRiDemoNeg", "開発の版だけ", 0), ("xgear.CCRiDemoFoe", "開発の版だけ", 0), ("xgear.CCRiDemoFwd", "開発の版だけ", 0), ("xgear.CCRiDemoFx", "開発の版だけ", 0), ("xgear.CCRiDemoOld", "開発の版だけ", 0), ("xgear.CCRiDemoAt", "開発の版だけ", 0), ("xgear.CCRiHealK", "開発の版だけ", 0),
     ("xgear.CCKillTest", "開発の版だけ", 0), ("xgear.CCKillTestFrom", "開発の版だけ", 0), ("xgear.CCKillTestNear", "開発の版だけ", 0),
     ("-XGearFrameRec=", "外した計器", 1), ("XGearExitSample", "外した計器", 1), ("XGearCvarWitness=", "外した計器", 1), ("XGearCvarWitnessLate=", "外した計器", 1),

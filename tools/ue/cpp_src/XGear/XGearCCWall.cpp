@@ -448,13 +448,18 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	{
 		// 素材の回: 切り子の結晶の板へ替える / 前の見えへ戻す（xgear.CCFxSet を試合の途中で替えても付いてくる）
 		const int32 WantX2 = XGearCCFx2::DefMesh(W) ? 1 : 0;
-		const int32 AllyNow = (int32(Team) == XGearCCCfg::LocalTeam(W)) ? 1 : 0;
+		const bool bAlly = int32(Team) == XGearCCCfg::LocalTeam(W);
+		const int32 AllyNow = (bAlly ? 1 : 0) + (XGearCCFx2::WallThin() ? 2 : 0);   // 🔴 RI1 段 1c: 白い筋の口が替わった時も材を置き直す（+2）
 		if (WantX2 != X2Look || (X2Look == 1 && AllyNow != X2Ally))
 		{
 			bool bOk = false;
 			if (WantX2 == 1)
 			{
-				UMaterialInterface* Mt = LoadObject<UMaterialInterface>(nullptr, AllyNow ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_A.M_X2_CrystalWall_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_F.M_X2_CrystalWall_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				UMaterialInterface* Mt = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_A.M_X2_CrystalWall_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_F.M_X2_CrystalWall_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (XGearCCFx2::WallThin())   // 細い筋の材（無ければ今の材のまま）
+				{
+					if (UMaterialInterface* M2 = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_A.M_X2_CrystalWall2_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_F.M_X2_CrystalWall2_F"), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mt = M2; }
+				}
 				UStaticMesh* Ms[NodeN] = { nullptr, nullptr, nullptr, nullptr, nullptr };
 				bOk = Mt != nullptr;
 				for (int32 i = 0; i < NodeN; ++i)

@@ -92,6 +92,14 @@ namespace
 #else
 	const int32 GFxRi = 0;   // [配る版で閉じた口] xgear.CCFxRi
 #endif
+	// 🔴 RI1 段 1c（Ric 2026-12-20・docs/96 §6.11）: ディフェンダーの壁（Q）の白い筋（継ぎ目の線・にじみ・頂点の星）を細く小さくした材 M_X2_CrystalWall2_* を使う口。
+	//    0 = 今の材のまま（既定 = 画素の基準は変わらない）/ 1 = 細い筋。Ric が確認部屋で合格してから、次の段で既定に入れる。配る版では口ごと外す = 0 に固定
+#if XGEAR_WITH_PROBE
+	int32 GFxWallThin = 0;
+	FAutoConsoleVariableRef CVarFxWallThin(TEXT("xgear.CCWallThin"), GFxWallThin, TEXT("CC RI1 段 1c（docs/96 §6.11）: ディフェンダーの壁（Q）の白い筋。0 = 今の見え（既定）/ 1 = 細く小さく（材 CrystalWall2）。試合の途中で替えても付いてくる"));
+#else
+	const int32 GFxWallThin = 0;   // [配る版で閉じた口] xgear.CCWallThin
+#endif
 	int32 GFxGap = 1;   // 技の VFX の抜けを埋める回（Ric 2026-12-06）
 	FAutoConsoleVariableRef CVarFxGap(TEXT("xgear.CCFxGap"), GFxGap, TEXT("CC 技の VFX の抜けを埋める回（Ric 2026-12-06・tools/look/beta/vfx_m1/gap_design.md の 36 件）: 1 = 新しい見え（既定）/ 0 = 一覧の時の見え（前）。効果の版 xgear.CCFxSet 2 以上・崩した版（xgear.CCFxNeg 1）でない時だけ"), ECVF_Default);
 	int32 GFxTuneLook = 1;   // 🔴 docs/78 §5z-15・§5z-17（段 2）: 機体とスキルの調整の見え
@@ -467,6 +475,7 @@ void TakeFieldEvents(TArray<FFieldEv>& Out) { Out = MoveTemp(FieldEvQ); FieldEvQ
 
 bool Gap(const UWorld* W) { return GFxGap != 0 && GFxNeg == 0 && On(W, 2); }
 bool TuneLook(const UWorld* W) { return GFxTuneLook != 0 && Gap(W); }
+bool WallThin() { return GFxWallThin != 0; }   // 🔴 RI1 段 1c: xgear.CCWallThin（壁の白い筋を細く）
 bool RiLook(const UWorld* W) { return GFxRi != 0 && Gap(W); }   // 🔴 RI1: xgear.CCFxRi（VFX の刷新の見えの組）
 bool Tune3Look(const UWorld* W) { return GFxTune3 != 0 && TuneLook(W); }
 int32 PanelLook(const UWorld* W) { return Tune3Look(W) ? FMath::Clamp(GFxPanelLook, 0, 2) : 0; }

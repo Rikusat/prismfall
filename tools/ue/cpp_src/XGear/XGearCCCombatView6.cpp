@@ -1694,7 +1694,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const FVector Ax = FVector::CrossProduct(FVector::UpVector, F.C).GetSafeNormal();
 				const FQuat Q = FQuat(Ax, FMath::DegreesToRadians(-75.f * GEi(K))) * F.X.GetRotation();
 				const FString Mn = FString::Printf(TEXT("Wall_%d"), FMath::Clamp(F.I0, 0, 4));
-				X2Draw(F.Key, *Mn, (F.Team == Lt) ? TEXT("CrystalWall_A") : TEXT("CrystalWall_F"), FTransform(Q, Pf, FVector(1.f)), F.Col);   // r2: 縮めない（床で砕ける）
+				X2Draw(F.Key, *Mn, XGearCCFx2::WallThin() ? ((F.Team == Lt) ? TEXT("CrystalWall2_A") : TEXT("CrystalWall2_F")) : ((F.Team == Lt) ? TEXT("CrystalWall_A") : TEXT("CrystalWall_F")), FTransform(Q, Pf, FVector(1.f)), F.Col);   // r2: 縮めない（床で砕ける）
 				break;
 			}
 			case GxDronePop:
