@@ -688,10 +688,10 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		}
 		for (int32 r = 0; r < (bNeg ? 0 : 4); ++r)
 		{
-			// 輪 2 重 × 2 組（機体を下から上へ通る・組の中は 0.07 秒ずらす）
+			// 輪 2 重 × 2 組（床から機体の上までを通る = 機体を下から上へ・組の中は 0.07 秒ずらす）
 			const float Xr = FMath::Clamp((HitAge - 0.22f * float(r / 2) - 0.07f * float(r % 2)) / 0.80f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-70.f + 230.f * XEo(Xr)), FVector((2.1f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-150.f + 220.f * XEo(Xr)), FVector((2.0f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 	}
 	return true;
