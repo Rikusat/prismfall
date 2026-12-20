@@ -238,3 +238,7 @@
 - 見え（X3）に触った時の行: ① 止めた姿の 切 / 入 の画素の差 = `s1_shot.sh <札> 255 "… xgear.CCShotList $(py -3 -X utf8 tools/look/beta/ri1/scripts/mk_list.py full), xgear.CCShotPair 17" 4` → `px_stat.py diffm <A> <B> <off> <off2>`（揺れの床 = `off` ↔ `offm`）② 描かないサーバーで見えの行 0 = 形 A の両方に `xgear.CCRiDemoLoop 3` を置き、`[CC-X3]` がサーバー 0・クライアント > 0（口を置いた証人 `xgear.CCRiDemoLoop = "3"` が両方に 1 行）③ 二重の前の粒 = `[CC-X3] 見えの計器` の「前の道の区画の粒 = 出した N・出さなかった M」（口 0 = N > 0・M 0 / 口 1 = N 0・M > 0）④ 重さ = `xgear.CCHudSeqVar xgear.CCRiDemoPin+xgear.CCRiDemoT`（止めた姿）か `xgear.CCRiDemoLoop`（実時間）を `xgear.CCHudSeq` で切り替え → `seq_w.py <ue.log> <順を逆にした ue.log>`。🔴 撮りの間隔（`s1_shot.sh` の 4 番目の引数）は測る窓の全長より長く（止めた姿 13 段 × 20 秒 = 285・実時間 9 段 × 40 秒 = 385）・ほかの機体なし（`xgear.CCBots 0, xgear.CCDummies 0`）。撮りが段の頭に落ちると、その段だけ + 0.3 ms 重く出る（最初の表で間違えた = 台帳 C-423）。
 - 🔴 撮りは 1 本で UE の `_archive` に同じだけ写しが増える（実時間 0.2 秒ごと = 0.8 GB）= 段の境で `df -h /c`。包みは C: 15 GB を割ると起こさない。
 
+🔴 2026-12-20（RI1 段 1b・`tools/look/beta/ri1/REPORT_ri1_s1b.md` §4）: ゲートの 1 段は `bash tools/look/beta/ri1/scripts/g1b.sh <札> <種類>`（`g1.sh` の写し・置き場 `C:\xgear_tools\ri1s1b\`）。
+- 🔴 撮る命令（-ExecCmds）は約 8,000 字で後ろが切れる = `xgear.CCShotPair 17` を `xgear.CCShotList` の前に書き、一覧は短く分ける（切れると名前つきの枚が 0）。
+- 🔴 確認部屋の行は `tools/look/beta/ri1/scripts/room_test.ps1 -Tag <札> -Cmds "<-ExecCmds の中身の全部>"` で窓つきで起こし、窓の画（`C:\xgear_tools\ri1s1b\room_<札>\`）で確かめてから RUNBOOK に写す（`command.txt` = 起こした 1 行）。手の起動は走行の型 1 = 道具のランと自機の動きが違う（台帳 C-425）。
+- 機体を隠さないかの物差し = `scripts/mach_win.py <場の一式の dir>`（杭なしの枚との差・機体の窓）。拍動 = `scripts/pulse_px.py <dir> pn|pk|po`。
