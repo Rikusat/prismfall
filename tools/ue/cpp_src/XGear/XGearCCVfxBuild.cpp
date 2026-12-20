@@ -1689,12 +1689,13 @@ namespace
 		Add(TEXT("Gp_ScanPing"),   { X1Puff(TEXT("Glint"), 3, 18.f, 34.f, 0.4f, 0.6f, 20.f, 30.f, 80.f, 60.f), X1Sparks(TEXT("^SparkC@N"), 4, 0.12f, 0.20f, 300.f, 700.f, 30.f, 3.f, 20.f, 5.f, 40.f, 0.f) });
 		Add(TEXT("Gp_LandMote"),   { X1Puff(TEXT("Glint"), 2, 12.f, 20.f, 0.6f, 0.9f, 150.f, 10.f, 40.f, 90.f) });
 		// 🔴 RI1 段 1（X3・docs/96 §6.5・§6.6・設計 tools/look/beta/ri1/DESIGN_ri1.md §8.4・§8.5）: スローフィールドと回復の弾の副と地の層。色 = 氷（I）・黄緑（L）= 中立の色の材（縁の線だけがチームの色 = 材 IcePlate の側）
-		Add(TEXT("Gp_X3Frost"),    { X1Puff(TEXT("FbDust@N"), 2, 120.f, 210.f, 0.45f, 0.70f, 90.f, 30.f, 90.f, 40.f), X1Puff(TEXT("GlintI@N"), 4, 18.f, 34.f, 0.40f, 0.65f, 90.f, 30.f, 110.f, 60.f, 0.03f) });   // 広がる先の白いもや
-		Add(TEXT("Gp_X3Chip"),     { Cry(TEXT("CrystalI@N"), 0, 5, 0.35f, 0.55f, 160.f, 400.f, 70.f, 0.09f, 0.20f, -1500.f, 0.4f), X1Puff(TEXT("GlintI@N"), 3, 14.f, 24.f, 0.30f, 0.45f, 30.f, 40.f, 140.f, -200.f) });   // 杭の根元から飛ぶ小さなかけら
-		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 3, 18.f, 32.f, 1.6f, 2.4f, 150.f, 60.f, 150.f, 110.f) });   // 場が続く間に昇る光の粒
-		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 6, 0.45f, 0.75f, 180.f, 560.f, 80.f, 0.14f, 0.30f, -1200.f, 0.5f), X1Puff(TEXT("FbDust@N"), 1, 120.f, 200.f, 0.5f, 0.8f, 60.f, 30.f, 90.f, 30.f) });   // 終わり: 板と杭が砕けて持ち上がる
-		Add(TEXT("Gp_X3JellyShard"), { Cry(TEXT("CrystalL@N"), 0, 3, 0.45f, 0.70f, 20.f, 90.f, 180.f, 0.06f, 0.12f, -160.f, 1.5f), X1Puff(TEXT("GlintL@N"), 2, 12.f, 20.f, 0.45f, 0.70f, 10.f, 10.f, 30.f, -30.f) });   // 傘の縁からちぎれて後ろへ流れる薄い欠片
-		Add(TEXT("Gp_X3JellyHit"), { Cry(TEXT("CrystalL@N"), 0, 12, 0.45f, 0.75f, 150.f, 520.f, 180.f, 0.08f, 0.17f, -900.f, 0.8f), X1Puff(TEXT("GlintL@N"), 10, 18.f, 32.f, 0.5f, 0.9f, 60.f, 40.f, 140.f, -220.f, 0.03f) });   // 当たる: 傘がほどけて、光のかけらが味方へ降る
+		Add(TEXT("Gp_X3Frost"),    { X1Puff(TEXT("MistI@N"), 2, 170.f, 270.f, 0.55f, 0.90f, 90.f, 30.f, 90.f, 40.f), X1Puff(TEXT("GlintI@N"), 4, 50.f, 90.f, 0.45f, 0.75f, 110.f, 30.f, 110.f, 60.f, 0.03f) });   // 広がる先の白いもや
+		Add(TEXT("Gp_X3Chip"),     { Cry(TEXT("CrystalI@N"), 0, 5, 0.40f, 0.60f, 160.f, 400.f, 70.f, 0.14f, 0.30f, -1500.f, 0.4f), X1Puff(TEXT("GlintI@N"), 3, 36.f, 60.f, 0.35f, 0.50f, 30.f, 40.f, 140.f, -200.f) });   // 杭の根元から飛ぶ小さなかけら
+		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 3, 70.f, 120.f, 1.8f, 2.6f, 180.f, 60.f, 150.f, 110.f) });   // 場が続く間に昇る光の粒
+		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 8, 0.50f, 0.80f, 180.f, 560.f, 80.f, 0.20f, 0.42f, -1200.f, 0.5f), X1Puff(TEXT("MistI@N"), 1, 160.f, 240.f, 0.5f, 0.8f, 60.f, 30.f, 90.f, 30.f) });   // 終わり: 板と杭が砕けて持ち上がる
+		Add(TEXT("Gp_X3JellyShard"), { Cry(TEXT("CrystalL@N"), 0, 3, 0.45f, 0.70f, 20.f, 90.f, 180.f, 0.09f, 0.18f, -160.f, 1.5f), X1Puff(TEXT("GlintL@N"), 2, 36.f, 60.f, 0.50f, 0.80f, 20.f, 10.f, 30.f, -30.f) });   // 傘の縁からちぎれて後ろへ流れる薄い欠片
+		Add(TEXT("Gp_X3JellyHit"), { Cry(TEXT("CrystalL@N"), 0, 12, 0.45f, 0.75f, 150.f, 520.f, 180.f, 0.12f, 0.24f, -900.f, 0.8f), X1Puff(TEXT("GlintL@N"), 10, 45.f, 80.f, 0.6f, 1.0f, 70.f, 40.f, 140.f, -220.f, 0.03f) });   // 当たる: 傘がほどけて、光のかけらが味方へ降る
+		Add(TEXT("Gp_X3Mist"),     { X1Puff(TEXT("MistI@N"), 2, 240.f, 380.f, 2.4f, 3.4f, 220.f, 15.f, 45.f, 12.f) });   // RI1 段 1b: 場が続く間に板の上を漂う氷のもや（続く 8 秒の動く層）
 		Add(TEXT("Gp_X3Ribbon"),   { Ribbon3Probe() });   // リボンが組めるかの試し（動く出し手に付ける・材 Ribbon3 = リボンの使い道の旗つき）
 		// 崩した版（批評の物差し）= 最初の層だけ（前の回の表と同じ決まり）
 		{

@@ -200,21 +200,22 @@ private:
 	int32 NTn3Hit = 0;   // 🔴 tune3: ドームの面で止まった見せ弾の数（当たりの光の証人）
 	// 🔴 RI1 段 1（X3・XGearCCCombatView8.cpp）: スローフィールドと回復の弾の見え。この段は確認部屋と撮りの口（xgear.CCRiDemo*）からだけ出す = 規則と網に触らない
 	struct FX3Field { float T0 = 0.f; FVector Pos = FVector::ZeroVector; float Rm = 14.f; int32 Team = 0; float Seed = 0.f, YawDeg = 0.f, Life = 8.f;
-		float NextFrost = 0.f, NextChip = 0.f, NextMote = 0.f, NextShat = 0.f; int32 EmitN = 0; };   // Next* = 副と地の粒を次に出す秒（出してからの秒）
+		float NextFrost = 0.f, NextChip = 0.f, NextMote = 0.f, NextShat = 0.f, NextMist = 0.f; int32 EmitN = 0; };   // Next* = 副と地の粒を次に出す秒（出してからの秒）
 	struct FX3Heal { float T0 = 0.f, LockSec = 0.f, Dur = 1.8f; FVector From = FVector::ZeroVector, ToPos = FVector::ZeroVector; TWeakObjectPtr<class AXGearCCPawn> To; TArray<FVector4f> Trail;
-		float NextShard = 0.f; bool bHitFx = false; };
+		float NextShard = 0.f; bool bHitFx = false; float FloorZ = 0.f; };   // FloorZ = 撃った所の床の高さ（床の光を置く）
 	TWeakObjectPtr<class UNiagaraComponent> X3Rib; float X3RibT0 = 0.f; FVector X3RibC = FVector::ZeroVector;   // リボンが組めるかの試し（動く出し手）
 	TArray<FX3Field> X3Fields;
 	TArray<FX3Heal> X3Heals;
 	FX3Field X3PinF; FX3Heal X3PinH; int32 X3PinKind = 0;
 	int32 X3ReadyState = 0, NX3[4] = { 0, 0, 0, 0 };   // 計器: 出した回数（場・弾）・描いたフレーム（場・弾）
-	int32 NX3Fx[6] = { 0, 0, 0, 0, 0, 0 };            // 計器: 副と地の粒を出した数（もや・かけら・昇る粒・砕け・クラゲの欠片・クラゲの当たり）
+	int32 NX3Fx[7] = { 0, 0, 0, 0, 0, 0, 0 };            // 計器: 副と地の粒を出した数（もや・かけら・昇る粒・砕け・クラゲの欠片・クラゲの当たり）
 	float X3LoopNext[3] = { 0.f, 0.f, 0.f }, X3LogT = -99.f;
 	int32 NRiFieldSkip = 0, NRiFieldOld = 0;   // 計器: 前の道の区画の粒を、出さなかった数（xgear.CCFxRi 1）・出した数（0）
 	bool X3Ready();   // X3 の資産が読めたか（使う時に初めて読む = 口を使わない試合では読まない）
 	void TickX3(float Dt);
 	bool DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive);   // bLive = 時間で進む本物（副と地の粒も出す）/ 偽 = 止めた姿（撮り用・粒は出さない）
 	bool DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);
+	bool DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1b: 拍動・ホロの馴染み・大きさの口
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn
