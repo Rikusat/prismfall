@@ -358,6 +358,12 @@ void AXGearCCWall::ServerStopWave(float Now, float AtCm, const TCHAR* Why)
 	ForceNetUpdate();
 }
 
+void AXGearCCWall::ServerSetLife(float LifeSec)
+{
+	if (!HasAuthority()) { return; }
+	EndTime = SolidTime + FMath::Max(LifeSec, 0.f);
+}
+
 void AXGearCCWall::ServerInit(int32 InTeam, float InSolidTime, float InEndTime, uint8 InMask)
 {
 	if (!HasAuthority()) { return; }

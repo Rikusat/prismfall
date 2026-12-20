@@ -2069,7 +2069,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 					Wl->WaveOwner = Me;
 					Wl->ServerInitWave(Me->Team, Hw.ImpactPoint, Me->GetActorRotation().Yaw, GSw->Now(), 1400.f, 2200.f);
 					Wl->ServerStopWave(GSw->Now(), 0.f, TEXT("リグ = その場で止めた"));
-					Wl->EndTime = Wl->SolidTime + Life;
+					Wl->ServerSetLife(Life);
 				}
 				else { Wl->ServerInit(Me->Team, Solid, Solid + Life, 31); }
 				UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ: 自機の前 %.1f m に結晶の壁（幅 14 m・高さ 5 m・寿命 %.0f 秒%s）"), Dm, Life, Wl->IsCrest() ? TEXT("・新しい形") : TEXT(""));
