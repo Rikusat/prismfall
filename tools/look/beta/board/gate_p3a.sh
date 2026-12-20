@@ -2,12 +2,13 @@
 # β P3a のゲート: 1 段 = 1 ジョブ（鎖にしない）。引数 1 = 段の名前 / 2 = 札（出力の名前に付く）
 #   flow = 導線（実キー）/ ship = 出荷の構成のコンパイル / det = 同じ種の 1 試合（z_det_a と比べる）/ forma = 形 A（サーバー + クライアント・往復 100 ms）
 #   盤面 A・B・PRISMFALL は C:/xgear_tools/gate_job.sh（cc・cck・pf）を使う
-# 出力: C:/xgear_tools/board/gate_<段>_<札>.txt・終わりの印 = .done
+# 出力: <置き場>/gate_<段>_<札>.txt・終わりの印 = .done（置き場 = 環境の値 XGEAR_GATE_DIR = gate_dir.sh。渡さなければ動かない）
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 K="$1"; T="${2:-p3a}"
+GD="$(bash tools/look/beta/board/gate_dir.sh)" || exit $?
 # 🔴 RI1 段 1（DESIGN_ri1 §11）: この台本 1 つ = 1 ジョブ（中で UE の道具を 2 回呼ぶ段 = チームの撃破 が在る = 台本を札の使い手にする）。包みの印が無ければ起こさない
 py -3 -X utf8 tools/xgear_job.py gate "gate_p3a $K $T" --owner "$(cat /proc/$$/winpid)" || exit $?
-O="/c/xgear_tools/board/gate_${K}_${T}"
+O="$GD/gate_${K}_${T}"; OW="$(cygpath -m "$O")"   # OW = 同じ道を Windows の道具に渡す形
 rm -f "$O.done"
 export MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc
 # 🔴 Ric 2026-11-24（指示 8）: 対象 = ハローベイスンの CORE CONQUEST だけ。PRISMFALL とほかのフィールドだけのゲートは回すのを止めた（道具は消さない）。
@@ -25,7 +26,7 @@ case "$K" in
       --exec-extra "xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCFlowRigSet 1, xgear.CCFlowRigPrac 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" > "$O.txt" 2>&1
     rc=$?
     cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"; find /c/UE/XGear5/Saved/Screenshots/XGearAuto -maxdepth 1 -name "flow_*.png" -newer "$O/.start" -exec cp {} "$O/" \; 2>/dev/null
-    py -3 -X utf8 tools/net/xgear_flow_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --bot-rig --shots "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_flow_check.py "${OW}/flow.log" --bot-rig --shots "${OW}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   entry)
     # 🔴 tune4 段 2（Ric 2026-12-09・docs/78 §5z-24）: 入口のゲート = 導線の台本を 2 巡（xgear.CCFlowRigLoops 2）。
@@ -37,9 +38,9 @@ case "$K" in
     rc=$?
     # 🔴 UE が起きなかった時に、前のランのログを読まない（始まりの印より新しいログだけを写す）
     [ /c/UE/XGear5/Saved/Logs/XGear5.log -nt "$O/.start" ] && cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"
-    py -3 -X utf8 tools/net/xgear_entry_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_entry_check.py "${OW}/flow.log" >> "$O.txt" 2>&1
     rc=$((rc + $?))
-    py -3 -X utf8 tools/net/xgear_entry_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --neg >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_entry_check.py "${OW}/flow.log" --neg >> "$O.txt" 2>&1
     rc=$((rc + $?))
     py -3 -X utf8 tools/net/xgear_entry_check.py tools/net/fixtures/entry_neg_tune3_crash.log --expect-fail 2>&1 | tail -1 >> "$O.txt"
     rc=$((rc + ${PIPESTATUS[0]})) ;;
@@ -50,7 +51,7 @@ case "$K" in
       --exec-extra "xgear.CCFront 0, xgear.ShellCCTest 5, xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25" > "$O.txt" 2>&1
     rc=$?
     cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"; find /c/UE/XGear5/Saved/Screenshots/XGearAuto -maxdepth 1 -name "flow_*.png" -newer "$O/.start" -exec cp {} "$O/" \; 2>/dev/null
-    py -3 -X utf8 tools/net/xgear_flow_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --old --bot-rig --shots "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_flow_check.py "${OW}/flow.log" --old --bot-rig --shots "${OW}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   ship)
     "/c/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/Build.bat" XGear5 Win64 Shipping "-Project=C:\\UE\\XGear5\\XGear5.uproject" -WaitMutex > "$O.txt" 2>&1
@@ -103,31 +104,31 @@ case "$K" in
     rc=$((rc + $?)) ;;
   forma)
     mkdir -p "$O"; touch "$O.start"   # 監査 tune4_d 軽-d4: 札を使い回しても前の回のログを読まない（始まりの印より新しいログだけ）
-    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "${OW}" \
       --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1" \
       --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
     rc=$?
     # 🔴 監査 β CC だけ 破-1（2026-11-24）: 2 本が繋がっただけで ✅ にしない = サーバーで試合が始まり、規則が動いたこと（陰性対照 = gate_forma_repro_front5）
     for f in server.log client.log; do [ -f "$O/$f" ] && [ ! "$O/$f" -nt "$O.start" ] && { echo "🔴 $f が始まりの印より古い = 前の回のログ（この回は書いていない）" >> "$O.txt"; rc=$((rc + 1)); }; done
-    py -3 -X utf8 tools/net/xgear_forma_check.py "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_forma_check.py "${OW}" >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   teamkill)
     # 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有 = 形 A（往復 100 ms）+ リグ xgear.CCRigKill2 35（同じ刻みの 2 機・倒されている間の味方の撃破・味方名義のまとまり）。
     #    比べる道具 = 手元が鳴らした型 + まとまった数 = サーバーの自分のチームの撃破・敵の撃破は鳴らない・前の道 0・差 ≤ 20 / 50 ms・音 ↔ 印・敵の器 0。XGEAR_GATE_EXTRA = サーバーに足す命令
     mkdir -p "$O"; touch "$O.start"   # 監査 tune4_d 軽-d4: 札を使い回しても前の回のログを読まない（始まりの印より新しいログだけ）
-    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 200 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRigKill2 35${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 200 --lag 100 --jitter 10 --out "${OW}" --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRigKill2 35${XGEAR_GATE_EXTRA:+, $XGEAR_GATE_EXTRA}" --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
     rc=$?
     for f in server.log client.log; do [ -f "$O/$f" ] && [ ! "$O/$f" -nt "$O.start" ] && { echo "🔴 $f が始まりの印より古い = 前の回のログ（この回は書いていない）" >> "$O.txt"; rc=$((rc + 1)); }; done
-    py -3 -X utf8 tools/net/xgear_teamkill_check.py "C:/xgear_tools/board/gate_${K}_${T}" ${XGEAR_TK_ARGS:-} >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_teamkill_check.py "${OW}" ${XGEAR_TK_ARGS:-} >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   seen|seen_pos)
     # 🔴 §5t の判定 ④（Ric 2026-11-24）: U45 = 追尾ドローンが張り付いた時だけ。既定 xgear.CCSeenBits 2 で印のビットが持ち主へ届かない（seen）/ 陽性対照 = サーバーに xgear.CCSeenBits 1（seen_pos）
     SB=""; EX=0; [ "$K" = "seen_pos" ] && SB=", xgear.CCSeenBits 1" && EX=1
-    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --out "${OW}" \
       --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1, xgear.CCRuleTest 9${SB}" \
       --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2" > "$O.txt" 2>&1
     rc=$?
-    py -3 -X utf8 tools/net/xgear_seen_check.py "C:/xgear_tools/board/gate_${K}_${T}" --expect $EX >> "$O.txt" 2>&1
+    py -3 -X utf8 tools/net/xgear_seen_check.py "${OW}" --expect $EX >> "$O.txt" 2>&1
     rc=$((rc + $?)) ;;
   *) echo "段の名前が違う: $K" > "$O.txt"; rc=9 ;;
 esac
