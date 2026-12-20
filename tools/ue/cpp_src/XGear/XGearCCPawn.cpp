@@ -3246,6 +3246,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->WaveLimitCm[i] = (Wl->WaveStopCm >= 0.f) ? Wl->WaveStopCm : Wl->WaveMaxCm;
 				Move->WaveHalfSpanCm[i] = Wl->WaveHalfSpanCm();
 				Move->WaveMask[i] = Wl->Mask;
+				Move->WaveCrest[i] = Wl->IsCrest();   // 🔴 RI1 段 1d: 新しい形
 				Move->WaveHalfThickCm[i] = Skill::WallThickM * 50.f;
 				Move->WaveZCm[i] = Wl->WaveFloorZ;
 				Move->WaveTopCm[i] = Alt::WaveTopM * 100.f;   // 表の値（両側で同じ・cvar で動かさない）

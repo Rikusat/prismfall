@@ -123,7 +123,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
 			{
 				if ((Lost & (1 << i)) == 0) { continue; }
-				const FVector Np = Wl->GetActorLocation() + Wl->GetActorRightVector() * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f) + FVector(0.f, 0.f, XGearCC::Skill::WallHeightM * 50.f);
+				const FVector Np = Wl->GetActorLocation() + Wl->GetActorRightVector() * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f) + FVector(0.f, 0.f, AXGearCCWall::NodeTopCm(i, Wl->IsCrest()) * 0.5f);   // 節の高さの真ん中（前の形 = 2.5 m）
 				XGearCCFx2::Shatter(W, Np, Wl->GetActorForwardVector(), int32(Wl->Team), Ltb, 0);
 				if (XGearCCFx2::DefMesh(W)) { XGearCCFx2::ShieldHit(W, Wl, Np); }   // 素材の回: 割れた所から、残った節の面に波紋が走る
 				++NBreakWall;

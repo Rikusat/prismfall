@@ -1522,8 +1522,8 @@ FORCENOINLINE void UXGearCCMovement::WavePushRuns(const FVector& Cur, FVector& D
 		const float Dj = FMath::Clamp(WaveSpeedCms[i] * float(Tc - double(WaveT0S[i])), 0.f, Lim);
 		const FVector2D C = WaveOrgCm[i] + WaveDirW[i] * Dj;
 		const FVector2D Dw = WaveDirW[i], Rw(-Dw.Y, Dw.X);
-		float RunC[3], RunH[3];
-		const int32 NRun = AXGearCCWall::LatRuns(WaveMask[i], RunC, RunH);
+		float RunC[AXGearCCWall::RunMax], RunH[AXGearCCWall::RunMax];
+		const int32 NRun = WaveCrest[i] ? AXGearCCWall::CrestRuns(WaveMask[i], Zr - HalfHeightCm, RunC, RunH) : AXGearCCWall::LatRuns(WaveMask[i], RunC, RunH);   // 新しい形 = 箱の底の高さで切る（地上の機体は前の形と同じ並び）
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所
 		const float A0 = float(FVector2D::DotProduct(Rel, Dw)), L0 = float(FVector2D::DotProduct(Rel, Rw));
 		const float Ht = WaveHalfThickCm[i] + PadCm;

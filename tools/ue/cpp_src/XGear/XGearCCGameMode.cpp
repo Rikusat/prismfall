@@ -2063,8 +2063,16 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			{
 				const AXGearCCGameState* GSw = AXGearCCGameState::Get(GetWorld());
 				const float Solid = (GSw ? GSw->Now() : 0.f) + 0.05f;
-				Wl->ServerInit(Me->Team, Solid, Solid + Life, 31);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ: 自機の前 %.1f m に結晶の壁（幅 14 m・高さ 5 m・寿命 %.0f 秒）"), Dm, Life);
+				if (GSw && (GSw->Rule5t & 128) != 0)
+				{
+					// 🔴 RI1 段 1d: 新しい形 = 進む壁をその場で止めた姿（前 = 進まない壁の形 = ほかの段の撮りの基準は今までどおり）
+					Wl->WaveOwner = Me;
+					Wl->ServerInitWave(Me->Team, Hw.ImpactPoint, Me->GetActorRotation().Yaw, GSw->Now(), 1400.f, 2200.f);
+					Wl->ServerStopWave(GSw->Now(), 0.f, TEXT("リグ = その場で止めた"));
+					Wl->EndTime = Wl->SolidTime + Life;
+				}
+				else { Wl->ServerInit(Me->Team, Solid, Solid + Life, 31); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ: 自機の前 %.1f m に結晶の壁（幅 14 m・高さ 5 m・寿命 %.0f 秒%s）"), Dm, Life, Wl->IsCrest() ? TEXT("・新しい形") : TEXT(""));
 			}
 		}
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
@@ -2242,9 +2250,8 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		int32 Nw = 0;
 		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
 		{
-			TInlineComponentArray<UBoxComponent*> Bs(*It);
 			bool bBroke = false;
-			if (Bs.IsValidIndex(Ni)) { It->DamageNode(Bs[Ni], 1.0e6f, 1 - It->Team, bBroke); }
+			It->DamageNode(It->DebugBox(Ni), 1.0e6f, 1 - It->Team, bBroke);   // RI1 段 1d: 節 → 箱（新しい形は箱が 24 個 = 部品の並びの番号では引けない）
 			if (bBroke) { ++Nw; }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ breakwall:%d: 割った壁 %d 枚"), Ni, Nw);
@@ -2256,9 +2263,8 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		// 網の道具（N-1）: 節の欄はここで直に書かない = 壁の自分の口（DamageNode・サーバーだけ・相手のチームの弾として）で削る
 		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
 		{
-			TInlineComponentArray<UBoxComponent*> Bs(*It);
 			bool bBroke = false;
-			if (Bs.Num() > 0) { It->DamageNode(Bs[Bs.Num() / 2], 1.0e6f, 1 - It->Team, bBroke); }
+			It->DamageNode(It->DebugBox(AXGearCCWall::NodeN / 2), 1.0e6f, 1 - It->Team, bBroke);
 			if (bBroke) { ++Nw; }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ breakwall: 真ん中の節を割った壁 %d 枚"), Nw);

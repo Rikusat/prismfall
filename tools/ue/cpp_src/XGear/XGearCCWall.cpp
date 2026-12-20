@@ -2,6 +2,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCWall.h"
+#include "XGearCCWallCrest.h"   // 新しい形の表（RI1 段 1d）
 #include "XGearCCTestWall.h"   // 計器（RI1 段 1d）
 #include "XGearCCFx2.h"   // 第 2 段の見えの口
 #include "XGearCCGameState.h"
@@ -171,6 +172,100 @@ float AXGearCCWall::LatOverCm(uint8 InMask, float LatCm, float ExtCm)
 	return Best;
 }
 
+// ════ 🔴 RI1 段 1d（xgear.CC5t のビット 128）: 新しい形 ════
+int32 AXGearCCWall::CrestRuns(uint8 InMask, float ZCm, float OutC[RunMax], float OutH[RunMax])
+{
+	namespace Cr = XGearCCWallCrest;
+	if (ZCm <= Cr::MinCm) { return LatRuns(InMask, OutC, OutH); }   // いちばん低い端より下 = 前の形と同じ並び（地上の機体はいつもここ）
+	if (ZCm >= Cr::MaxCm) { return 0; }
+	constexpr float Wn = Skill::WallNodeWM * 100.f;
+	int32 N = 0;
+	float A = 0.f, B = 0.f;
+	bool bOpen = false;
+	for (int32 k = 0; k + 1 < Cr::CrestN; ++k)
+	{
+		const float Y0 = Cr::CrestY[k], Y1 = Cr::CrestY[k + 1], Z0 = Cr::CrestZ[k], Z1 = Cr::CrestZ[k + 1];
+		const int32 Nd = FMath::Clamp(FMath::FloorToInt((0.5f * (Y0 + Y1) + 2.5f * Wn) / Wn), 0, NodeN - 1);   // 節の境は表の谷に在る = 区間は 1 つの節の中
+		const bool bHas = (InMask & (1 << Nd)) != 0 && (Z0 >= ZCm || Z1 >= ZCm);
+		float Sa = Y0, Sb = Y1;
+		if (bHas && Z0 < ZCm) { Sa = Y0 + (Y1 - Y0) * (ZCm - Z0) / (Z1 - Z0); }
+		if (bHas && Z1 < ZCm) { Sb = Y0 + (Y1 - Y0) * (ZCm - Z0) / (Z1 - Z0); }
+		if (bOpen && (!bHas || Sa > B + 0.5f))
+		{
+			OutC[N] = 0.5f * (A + B); OutH[N] = 0.5f * (B - A);
+			bOpen = false;
+			if (++N >= RunMax) { return N; }
+		}
+		if (bHas) { if (!bOpen) { A = Sa; bOpen = true; } B = Sb; }
+	}
+	if (bOpen) { OutC[N] = 0.5f * (A + B); OutH[N] = 0.5f * (B - A); ++N; }
+	return N;
+}
+
+float AXGearCCWall::CrestAtCm(float LatCm)
+{
+	namespace Cr = XGearCCWallCrest;
+	for (int32 k = 0; k + 1 < Cr::CrestN; ++k)
+	{
+		if (LatCm >= Cr::CrestY[k] && LatCm <= Cr::CrestY[k + 1]) { return FMath::Lerp(Cr::CrestZ[k], Cr::CrestZ[k + 1], (LatCm - Cr::CrestY[k]) / (Cr::CrestY[k + 1] - Cr::CrestY[k])); }
+	}
+	return 0.f;
+}
+
+float AXGearCCWall::NodeTopCm(int32 i, bool bCrest)
+{
+	namespace Cr = XGearCCWallCrest;
+	if (!bCrest) { return Skill::WallHeightM * 100.f; }
+	const float Y0 = (float(i - 2) - 0.5f) * Skill::WallNodeWM * 100.f - 0.5f, Y1 = Y0 + Skill::WallNodeWM * 100.f + 1.f;
+	float Z = 0.f;
+	for (int32 k = 0; k < Cr::CrestN; ++k) { if (Cr::CrestY[k] >= Y0 && Cr::CrestY[k] <= Y1) { Z = FMath::Max(Z, Cr::CrestZ[k]); } }
+	return Z;
+}
+
+float AXGearCCWall::OverAt(uint8 InMask, const FHullW& H, float HullBottomCm, float HalfTCm, float PadCm) const
+{
+	if (!IsCrest()) { return RunsOver(InMask, H, HalfTCm, PadCm); }
+	float C[RunMax], Hr[RunMax], Best = 0.f;
+	const int32 N = CrestRuns(InMask, HullBottomCm, C, Hr);
+	for (int32 r = 0; r < N; ++r) { FVector2D Nn(0.f, 0.f); Best = FMath::Max(Best, BoxOver(H, C[r], Hr[r], HalfTCm, PadCm, Nn)); }
+	return Best;
+}
+
+// 当たりの箱 24 個（止まった時に 1 回・両側で同じ表から）。進む間は当たりが無い = 作らない
+void AXGearCCWall::BuildCrestBoxes()
+{
+	for (const XGearCCWallCrest::FBox& Bx : XGearCCWallCrest::Box)
+	{
+		UBoxComponent* B = NewObject<UBoxComponent>(this);
+		B->SetupAttachment(GetRootComponent());
+		B->SetRelativeLocationAndRotation(FVector(0.f, Bx.Y, Bx.Z), FQuat(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(Bx.Roll)));   // 傾き = 横 → 上（FRotator の Roll は逆向き）
+		B->SetBoxExtent(FVector(Skill::WallThickM * 50.f, Bx.Hy, Bx.Hz), false);
+		B->SetCollisionObjectType(ECC_WorldStatic);
+		B->SetCollisionResponseToAllChannels(ECR_Block);
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 固まるまで当たりなし
+		B->SetCanEverAffectNavigation(false);
+		B->RegisterComponent();
+		CrestBoxes.Add(B);
+	}
+	for (int32& S : SolidState) { S = -1; }   // 当たりの入り切りを、新しい箱へ当て直す
+}
+
+const UBoxComponent* AXGearCCWall::DebugBox(int32 i) const
+{
+	if (IsCrest())
+	{
+		const UBoxComponent* Best = nullptr;
+		float A = 0.f;
+		for (int32 k = 0; k < CrestBoxes.Num() && k < XGearCCWallCrest::BoxN; ++k)
+		{
+			const XGearCCWallCrest::FBox& Bx = XGearCCWallCrest::Box[k];
+			if (Bx.Node == i && Bx.Hy * Bx.Hz > A) { A = Bx.Hy * Bx.Hz; Best = CrestBoxes[k].Get(); }
+		}
+		if (Best) { return Best; }
+	}
+	return Boxes.IsValidIndex(i) ? Boxes[i].Get() : nullptr;
+}
+
 bool AXGearCCWall::WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ, float StepMaxCm)
 {
 	if (!W) { return false; }
@@ -229,7 +324,8 @@ void AXGearCCWall::ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw
 {
 	if (!HasAuthority()) { return; }
 	Team = int8(InTeam);
-	bWave = 1;
+	const AXGearCCGameState* GSi = AXGearCCGameState::Get(GetWorld());
+	bWave = (GSi && (GSi->Rule5t & 128) != 0) ? 3 : 1;   // 🔴 RI1 段 1d: 新しい形（xgear.CC5t のビット 128）= 出す時に決めて配る
 	WaveOrigin = Origin;
 	WaveYaw = Yaw;
 	WaveT0 = T0;
@@ -326,9 +422,11 @@ float AXGearCCWall::DamageNode(const UPrimitiveComponent* Comp, float Amount, in
 {
 	bOutBroke = false;
 	if (!HasAuthority() || Amount <= 0.f || FromTeam == Team) { return 0.f; }   // 味方の弾は止まるが削らない
+	int32 CrestNode = -1;   // 新しい形: 当たった箱 → 節
+	for (int32 k = 0; k < CrestBoxes.Num() && k < XGearCCWallCrest::BoxN; ++k) { if (CrestBoxes[k] == Comp) { CrestNode = XGearCCWallCrest::Box[k].Node; break; } }
 	for (int32 i = 0; i < NodeN; ++i)
 	{
-		if (Boxes[i] != Comp || (Mask & (1 << i)) == 0) { continue; }
+		if ((Boxes[i] != Comp && CrestNode != i) || (Mask & (1 << i)) == 0) { continue; }
 		const float Dealt = FMath::Min(Amount, NodeHP[i]);
 		NodeHP[i] -= Dealt;
 		Hp8[i] = uint8(FMath::Clamp(FMath::RoundToInt(NodeHP[i] / Skill::WallNodeHP * 255.f), 0, 255));
@@ -345,6 +443,7 @@ float AXGearCCWall::DamageNode(const UPrimitiveComponent* Comp, float Amount, in
 }
 
 int32 AXGearCCWall::ThruN[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };
+int32 AXGearCCWall::ThruOverN[2] = { 0, 0 };
 
 void AXGearCCWall::ThruCount()
 {
@@ -367,8 +466,16 @@ void AXGearCCWall::ThruCount()
 			const bool bNode = i >= 0 && i < NodeN;
 			const int32 Kind = (bNode && (Mask & (1 << i)) != 0) ? 2 : ((bNode && Hp8[i] == 0) ? 0 : 1);
 			const int32 Hb = P->IsPlayerControlled() ? 0 : 1;
-			++ThruN[Hb][Kind];
 			const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
+			if (IsCrest() && float(L.Z) - P->Move->HalfHeightCm >= CrestAtCm(Lat) - 2.f)
+			{
+				++ThruOverN[Hb];   // 箱の底が頂より上 = 上を越えた
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 壁の上を越えた: %s（%s・役 %d）= 横 %+.2f m・節 %d・箱の底 %.2f m・頂 %.2f m（ここまで 人 %d / bot %d）"), GS ? GS->Elapsed() : 0.f, *P->GetName(), Hb == 0 ? TEXT("人") : TEXT("bot"), P->RoleIdx, Lat / 100.f, i,
+				       (float(L.Z) - P->Move->HalfHeightCm) / 100.f, CrestAtCm(Lat) / 100.f, ThruOverN[0], ThruOverN[1]);
+				ThruLast.Add(P, Nw);
+				continue;
+			}
+			++ThruN[Hb][Kind];
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 壁の面をまたいだ: %s（%s・役 %d）= %s・横 %+.2f m・節 %d・高さ %.1f m（ここまで 割れた所 人 %d / bot %d・端の外か無い節 %d / %d・生きている節 %d / %d）"), GS ? GS->Elapsed() : 0.f, *P->GetName(),
 			       Hb == 0 ? TEXT("人") : TEXT("bot"), P->RoleIdx, Kind == 0 ? TEXT("割れた節の所") : (Kind == 1 ? TEXT("端の外か無い節の所") : TEXT("🔴 生きている節")), Lat / 100.f, i, L.Z / 100.f,
 			       ThruN[0][0], ThruN[1][0], ThruN[0][1], ThruN[1][1], ThruN[0][2], ThruN[1][2]);
@@ -437,10 +544,11 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				{
 					if ((Mask & (1 << i)) == 0) { continue; }
 					const FVector Off = NodeOffsetCm(i, WaveYaw);
-					const FVector A = FVector(WaveOrigin.X + Dir.X * WaveLastCm, WaveOrigin.Y + Dir.Y * WaveLastCm, WaveFloorZ + 250.f) + Off;
-					const FVector B = FVector(Ctr.X, Ctr.Y, WaveFloorZ + 250.f) + Off;
+					const float Zc = IsCrest() ? 0.5f * NodeTopCm(i, true) : 250.f, Hz = IsCrest() ? Zc - 50.f : 200.f;   // 🔴 RI1 段 1d: 新しい形 = 節の頂の 0.5 m 下まで（前の形 = 床から 0.5 〜 4.5 m）
+					const FVector A = FVector(WaveOrigin.X + Dir.X * WaveLastCm, WaveOrigin.Y + Dir.Y * WaveLastCm, WaveFloorZ + Zc) + Off;
+					const FVector B = FVector(Ctr.X, Ctr.Y, WaveFloorZ + Zc) + Off;
 					FHitResult Hs;
-					if (!W->SweepSingleByObjectType(Hs, A, B, Qr, Obj, FCollisionShape::MakeBox(FVector(HalfT, Skill::WallNodeWM * 50.f - 15.f, 200.f)), Q)) { continue; }
+					if (!W->SweepSingleByObjectType(Hs, A, B, Qr, Obj, FCollisionShape::MakeBox(FVector(HalfT, Skill::WallNodeWM * 50.f - 15.f, Hz)), Q)) { continue; }
 					// 当たった物の名指し（アクタ / メッシュ # タグ @ 床からの高さ m）
 					FString What = Hs.GetActor() ? Hs.GetActor()->GetName() : FString(TEXT("—"));
 					if (const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(Hs.GetComponent())) { if (Sm->GetStaticMesh()) { What += TEXT("/") + Sm->GetStaticMesh()->GetName(); } }
@@ -484,8 +592,9 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				if (bRunsT)
 				{
 					const FHullW Hw = HullOf(Rel + Dir * double(Dist - DistP), Dir, FMath::DegreesToRadians(float(P->GetActorRotation().Yaw)), P->Move->HalfLenCm, P->Move->HalfWidCm);
-					if (RunsOver(Mask, Hw, HalfT, 30.f) <= 0.f) { WaveStuckT.Remove(P); continue; }   // 節から 30 cm より離れている
-					bTouch = RunsOver(Mask, Hw, HalfT, 0.f) > 1.f;
+					const float Zb = float(L.Z) - P->Move->HalfHeightCm - WaveFloorZ;   // 箱の底（壁の床から）= 新しい形の低い所の上に居る飛ぶ機体を数えない
+					if (OverAt(Mask, Hw, Zb, HalfT, 30.f) <= 0.f) { WaveStuckT.Remove(P); continue; }   // 節から 30 cm より離れている
+					bTouch = OverAt(Mask, Hw, Zb, HalfT, 0.f) > 1.f;
 				}
 				if (OverP <= -30.f) { WaveStuckT.Remove(P); continue; }   // まだ届いていない
 				if (!WavePushedSet.Contains(P)) { WavePushedSet.Add(P); if (P->Team == Team) { ++WavePushedAlly; } else { ++WavePushedFoe; } }
@@ -538,7 +647,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 					for (int32 i = 0; i < NodeN; ++i)
 					{
 						FVector2D Nn(0.f, 0.f);
-						if (BoxOver(Hw, float(i - 2) * Skill::WallNodeWM * 100.f, HalfW, HalfT, 0.f, Nn) > 30.f) { Mask &= ~uint8(1 << i); }
+						const float Ov = IsCrest() ? OverAt(uint8(1 << i), Hw, float(Lw.Z) - It->Move->HalfHeightCm - WaveFloorZ, HalfT, 0.f) : BoxOver(Hw, float(i - 2) * Skill::WallNodeWM * 100.f, HalfW, HalfT, 0.f, Nn);
+						if (Ov > 30.f) { Mask &= ~uint8(1 << i); }
 					}
 					continue;
 				}
@@ -557,6 +667,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			return;
 		}
 	}
+	if (IsCrest() && WaveStopCm >= 0.f && CrestBoxes.Num() == 0) { BuildCrestBoxes(); }   // 🔴 RI1 段 1d: 新しい形の当たりの箱（固まる 0.25 秒前・両側で）
 	// 🔴 崩れる時刻も、手元の先行分で合わせる（消える知らせを待つと、壁に押し付けていた自機が遅れの分だけ止まったままになる = 形 A で戻し 37.8 cm）
 	const bool bSolid = (Now + Lead) >= SolidTime && (Now + Lead) < EndTime;
 	if (HasAuthority() && bWave && bSolid) { ThruCount(); }   // 計器（RI1 段 1d）
@@ -592,7 +703,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		// 素材の回: 切り子の結晶の板へ替える / 前の見えへ戻す（xgear.CCFxSet を試合の途中で替えても付いてくる）
 		const int32 WantX2 = XGearCCFx2::DefMesh(W) ? 1 : 0;
 		const bool bAlly = int32(Team) == XGearCCCfg::LocalTeam(W);
-		const int32 AllyNow = (bAlly ? 1 : 0) + (XGearCCFx2::WallThin() ? 2 : 0);   // 🔴 RI1 段 1c: 白い筋の口が替わった時も材を置き直す（+2）
+		const bool bCrest = IsCrest();   // 🔴 RI1 段 1d: 新しい形
+		const int32 AllyNow = (bAlly ? 1 : 0) + (XGearCCFx2::WallThin() ? 2 : 0) + (bCrest ? 4 : 0);   // 🔴 RI1 段 1c: 白い筋の口が替わった時も材を置き直す（+2）/ 段 1d: 形（+4 = クライアントでは bWave が後から届く事がある）
 		if (WantX2 != X2Look || (X2Look == 1 && AllyNow != X2Ally))
 		{
 			bool bOk = false;
@@ -603,11 +715,12 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				{
 					if (UMaterialInterface* M2 = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_A.M_X2_CrystalWall2_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_F.M_X2_CrystalWall2_F"), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mt = M2; }
 				}
+				if (bCrest) { Mt = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_A.M_X2_CrystalWall3_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_F.M_X2_CrystalWall3_F"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
 				UStaticMesh* Ms[NodeN] = { nullptr, nullptr, nullptr, nullptr, nullptr };
 				bOk = Mt != nullptr;
 				for (int32 i = 0; i < NodeN; ++i)
 				{
-					const FString Pn = FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i);
+					const FString Pn = bCrest ? FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i) : FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i);
 					Ms[i] = LoadObject<UStaticMesh>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet);
 					bOk = bOk && Ms[i] != nullptr;
 				}
@@ -623,7 +736,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 						Slabs[i]->SetRelativeLocation(FVector(0.f, float(i - 2) * Skill::WallNodeWM * 100.f, 0.f));   // 節の板の原点 = 節の中心・床の高さ
 					}
 				}
-				else if (!bX2Warned) { bX2Warned = true; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 切り子の壁の資産が無い（SM_X2_Wall_0〜4・M_X2_CrystalWall）= 前の見えで出す・content の工程 30 を回す")); }
+				else if (!bX2Warned) { bX2Warned = true; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 切り子の壁の資産が無い（%s）= 前の見えで出す・content の工程 30 を回す"), bCrest ? TEXT("SM_X2_WallN_0〜4・M_X2_CrystalWall3 = 新しい形") : TEXT("SM_X2_Wall_0〜4・M_X2_CrystalWall")); }
 			}
 			if (!bOk && X2Look == 1)
 			{
@@ -638,6 +751,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			X2Ally = AllyNow;
 			X2HitSerial = MAX_uint32;
 			X2PhSeen = -1;
+			EdgeSeen = -1;
 		}
 		if (X2Look == 1)
 		{
@@ -658,6 +772,17 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				if (Ser != X2HitSerial) { for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], H[k]); } }
 			}
 			X2HitSerial = Ser;
+			if (bCrest && EdgeSeen != int32(Mask))
+			{
+				// 🔴 RI1 段 1d: 節の左右の端 = 隣が在る 0 / 割れた・落ちた 1（割れた面の光）/ 壁の自然な端 0.35
+				EdgeSeen = int32(Mask);
+				for (int32 i = 0; i < NodeN && i < X2Mids.Num(); ++i)
+				{
+					if (!X2Mids[i]) { continue; }
+					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeL"), i == 0 ? 0.35f : ((Mask & (1 << (i - 1))) ? 0.f : 1.f));
+					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeR"), i == NodeN - 1 ? 0.35f : ((Mask & (1 << (i + 1))) ? 0.f : 1.f));
+				}
+			}
 		}
 	}
 	if (bView && bWave)
@@ -680,7 +805,9 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		if (SolidState[i] != Want)
 		{
 			SolidState[i] = Want;
-			Boxes[i]->SetCollisionEnabled(Want ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+			const ECollisionEnabled::Type Ce = Want ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
+			if (IsCrest()) { for (int32 k = 0; k < CrestBoxes.Num() && k < XGearCCWallCrest::BoxN; ++k) { if (XGearCCWallCrest::Box[k].Node == i && CrestBoxes[k]) { CrestBoxes[k]->SetCollisionEnabled(Ce); } } }   // 🔴 RI1 段 1d: 新しい形（前の 5 つの箱は入れない）
+			else { Boxes[i]->SetCollisionEnabled(Ce); }
 		}
 		if (bView)
 		{

@@ -391,16 +391,20 @@ import subprocess
 X2S = runpy.run_path(REPO + r"\tools\vfx\x2_shaders.py")
 X2M = runpy.run_path(REPO + r"\tools\vfx\x2_meshes.py")
 TEXDIR = r"C:\xgear_tools\vfx_x2\tex"
-X2_TEX = {"Noise": (True, True), "Cell": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False)}   # Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
+X2_TEX = {"Noise": (True, True), "Cell": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False),
+          "IceGrit": (True, True), "IceNet": (True, True), "IceCell": (True, True)}   # RI1 段 1d: シャーベットの床（粒・ひびの網・かけらの面）。Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
 
 
-def x2_textures():
-    """外の Python（numpy）で絵を描いてから取り込む。描けない・取り込めない = 例外（無ければ飛ばして続ける、はしない）"""
-    r = subprocess.run(["py", "-3", "-X", "utf8", REPO + r"\tools\vfx\x2_textures.py", TEXDIR], capture_output=True, text=True, encoding="utf-8", errors="replace")
+def x2_textures(only=None):
+    """外の Python（numpy）で絵を描いてから取り込む。描けない・取り込めない = 例外（無ければ飛ばして続ける、はしない）。only = その絵だけ（RI1 段 1d の口 XG_X2_TEX）"""
+    r = subprocess.run(["py", "-3", "-X", "utf8", REPO + r"\tools\vfx\x2_textures.py", TEXDIR] + ([",".join(only)] if only else []), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"🔴 絵を描けない（x2_textures.py rc={r.returncode}）: {(r.stdout or '')[-300:]} {(r.stderr or '')[-600:]}")
     tasks = []
-    for nm in X2_TEX:
+    names = list(only) if only else list(X2_TEX)
+    for nm in names:
+        if nm not in X2_TEX:
+            raise RuntimeError(f"🔴 XG_X2_TEX: 絵の名前が表に無い: {nm}")
         fn = TEXDIR + "\\T_X2_" + nm + ".png"
         if not os.path.exists(fn):
             raise RuntimeError(f"🔴 絵が無い: {fn}")
@@ -414,7 +418,8 @@ def x2_textures():
         tasks.append(t)
     at.import_asset_tasks(tasks)
     out = []
-    for nm, (wu, wv) in X2_TEX.items():
+    for nm in names:
+        wu, wv = X2_TEX[nm]
         path = f"{DIR}/T_X2_{nm}"
         tex = eal.load_asset(path)
         if tex is None:
@@ -526,7 +531,8 @@ def make_x2(key, d, team):
     name = f"M_X2_{key}_{team}"
     m, path = new_mat(name)
     lit = bool(d.get("lit"))
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    opq = bool(d.get("opaque"))   # RI1 段 1d: 不透明（光らせ方は同じ = 陰りも影も持たない・奥行きには書く）
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE if opq else unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT if lit else unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("two_sided", not bool(d.get("onesided")))   # 技の抜けを埋める回: 機体の写し = 表の面だけ
     if d.get("nodepth"):
@@ -540,7 +546,7 @@ def make_x2(key, d, team):
         link(rgb, "", cp, "C", name)
         rgb = cp
     nf = d.get("nf") or (70.0, 150.0)
-    al = near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1]))
+    al = None if opq else near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1]))
     if lit:
         if not mel.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR):
             raise RuntimeError(f"🔴 {name}: 基の色がつながらない")
@@ -549,7 +555,7 @@ def make_x2(key, d, team):
     else:
         if not mel.connect_material_property(times_expk(m, rgb, name), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
             raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
-    if not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
+    if al is not None and not mel.connect_material_property(al, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
     if d.get("wpo"):
         wo = x2_custom(m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X2Wpo{key}", X2S["PRELUDE2_VS"])
@@ -578,6 +584,14 @@ def x2_main():
     only = [k for k in os.environ.get("XG_X2_MATS", "").split(",") if k.strip()]
     # 🔴 RI1 段 1: XG_X2_MESHES=名前,名前 = その網だけを建てて保存する（XG_X2_MATS と一緒に使う = 新しい網と材を足した時に、全部を建て直さずに済む）
     only_m = [k for k in os.environ.get("XG_X2_MESHES", "").split(",") if k.strip()]
+    # 🔴 RI1 段 1d: XG_X2_TEX=名前,名前 = その絵だけを描いて取り込む（網・材より先 = 材が読む）
+    only_t = [k for k in os.environ.get("XG_X2_TEX", "").split(",") if k.strip()]
+    if only_t:
+        tx = x2_textures(only_t)
+        unreal.log_warning(f"[CC-VFXB2] 素材の回: XG_X2_TEX = {only_t} の絵 {len(tx)} 枚だけを作って取り込んだ")
+        if not only_m and not only:
+            unreal.log_warning(f"=== 30_build_cc_vfx2 素材の回 {X2S['VER']} END（正常終了・保存済み・絵 {len(tx)}・XG_X2_TEX）===")
+            return
     if only_m:
         allm = X2M["build_all"]()
         for nm in only_m:

@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "StaticMeshResources.h"   // 見えの網の頂点を読む（ProfileRow）
 
 using namespace XGearCC;
 
@@ -21,7 +22,8 @@ using namespace XGearCC;
 
 bool XGearCCTestWall::PushOffSolid() { return false; }
 int32 XGearCCTestWall::BreakTest() { return 0; }
-void XGearCCTestWall::ScanRow(const TCHAR*, AXGearCCPawn*, const AXGearCCWall*, float) {}
+void XGearCCTestWall::ScanRow(const TCHAR*, AXGearCCPawn*, const AXGearCCWall*, float, float) {}
+void XGearCCTestWall::ProfileRow(const TCHAR*, const AXGearCCWall*) {}
 void XGearCCTestWall::ClientDrive(AXGearCCPawn*, float) {}
 bool UXGearCCRules::TickTestWall() { return false; }
 
@@ -163,7 +165,94 @@ namespace
 	};
 }
 
-void XGearCCTestWall::ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCWall* Wl, float HeadDeg)
+// 見えの網の三角形を壁の正面（横 × 高さ）へ写した升と、壁を正面から貫く線の当たりの升を比べる。表（XGearCCWallCrest）は読まない = 資産と本当の当たりだけから測る
+void XGearCCTestWall::ProfileRow(const TCHAR* Who, const AXGearCCWall* Wl)
+{
+	UWorld* W = Wl ? Wl->GetWorld() : nullptr;
+	if (!W) { return; }
+	constexpr float St = 4.f, Y0 = -760.f;
+	constexpr int32 Ny = 381, Nz = 135;   // 横 −7.60 〜 +7.60・高さ 0 〜 5.40 m
+	TArray<uint8> See, Hit;
+	See.SetNumZeroed(Ny * Nz);
+	Hit.SetNumZeroed(Ny * Nz);
+	int32 Tris = 0;
+	float XMin = 1.e9f, XMax = -1.e9f;
+	for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+	{
+		const UStaticMeshComponent* S = Wl->DebugSlab(i);
+		const UStaticMesh* Sm = S ? S->GetStaticMesh() : nullptr;
+		if (!Sm || !S->IsVisible() || !Sm->GetRenderData() || Sm->GetRenderData()->LODResources.Num() == 0) { continue; }
+		const FStaticMeshLODResources& L0 = Sm->GetRenderData()->LODResources[0];
+		const FPositionVertexBuffer& Pv = L0.VertexBuffers.PositionVertexBuffer;
+		const FIndexArrayView Ix = L0.IndexBuffer.GetArrayView();
+		const FVector Sc = S->GetRelativeScale3D(), Lo = S->GetRelativeLocation();
+		for (int32 t = 0; t + 2 < Ix.Num(); t += 3)
+		{
+			FVector2D Q[3];
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const FVector P3 = FVector(Pv.VertexPosition(Ix[t + k])) * Sc + Lo;
+				Q[k] = FVector2D(P3.Y, P3.Z);
+				XMin = FMath::Min(XMin, float(P3.X)); XMax = FMath::Max(XMax, float(P3.X));
+			}
+			++Tris;
+			const double Ar = (Q[1].X - Q[0].X) * (Q[2].Y - Q[0].Y) - (Q[2].X - Q[0].X) * (Q[1].Y - Q[0].Y);
+			if (FMath::Abs(Ar) < 1.e-3) { continue; }   // 横から見た面
+			const int32 Ya = FMath::Max(0, FMath::CeilToInt((FMath::Min3(Q[0].X, Q[1].X, Q[2].X) - Y0) / St)), Yb = FMath::Min(Ny - 1, FMath::FloorToInt((FMath::Max3(Q[0].X, Q[1].X, Q[2].X) - Y0) / St));
+			const int32 Za = FMath::Max(0, FMath::CeilToInt((FMath::Min3(Q[0].Y, Q[1].Y, Q[2].Y) - 0.5 * St) / St)), Zb = FMath::Min(Nz - 1, FMath::FloorToInt((FMath::Max3(Q[0].Y, Q[1].Y, Q[2].Y) - 0.5 * St) / St));
+			for (int32 iy = Ya; iy <= Yb; ++iy)
+			{
+				for (int32 iz = Za; iz <= Zb; ++iz)
+				{
+					const FVector2D P(Y0 + St * iy, St * (iz + 0.5));
+					const double U = ((P.X - Q[0].X) * (Q[2].Y - Q[0].Y) - (Q[2].X - Q[0].X) * (P.Y - Q[0].Y)) / Ar, V = ((Q[1].X - Q[0].X) * (P.Y - Q[0].Y) - (P.X - Q[0].X) * (Q[1].Y - Q[0].Y)) / Ar;
+					if (U >= -1.e-6 && V >= -1.e-6 && U + V <= 1.0 + 1.e-6) { See[iy * Nz + iz] = 1; }
+				}
+			}
+		}
+	}
+	const FTransform T = Wl->GetActorTransform();
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCWallProfile), false);
+	for (int32 iy = 0; iy < Ny; ++iy)
+	{
+		for (int32 iz = 0; iz < Nz; ++iz)
+		{
+			const FVector A = T.TransformPositionNoScale(FVector(200.f, Y0 + St * iy, St * (iz + 0.5f))), B = T.TransformPositionNoScale(FVector(-200.f, Y0 + St * iy, St * (iz + 0.5f)));
+			FHitResult H;
+			if (W->LineTraceSingleByObjectType(H, A, B, Obj, Q) && H.GetActor() == Wl) { Hit[iy * Nz + iz] = 1; }
+		}
+	}
+	// 節ごと: 床の高さ（0.3 m）と中ほど（1.5 m）の幅・食い違う升の、横の続きと縦の続きのいちばん長い所
+	FString L;
+	int32 BadAll = 0, SeeAll = 0;
+	for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+	{
+		const float Ya = (float(i - 2) - 0.5f) * Skill::WallNodeWM * 100.f, Yb = Ya + Skill::WallNodeWM * 100.f;
+		const int32 Ia = FMath::CeilToInt((Ya - (i == 0 ? 60.f : 0.f) - Y0) / St), Ib = FMath::FloorToInt((Yb + (i == 4 ? 60.f : 0.f) - 0.01f - Y0) / St);
+		int32 Bad = 0, RunY = 0, RunZ = 0, Over = 0, Hole = 0, W1s = 0, W1h = 0;
+		float TopS = 0.f, TopH = 0.f;
+		for (int32 iz = 0; iz < Nz; ++iz)
+		{
+			int32 R = 0;
+			for (int32 iy = Ia; iy <= Ib; ++iy)
+			{
+				const uint8 S = See[iy * Nz + iz], Hh = Hit[iy * Nz + iz];
+				if (S) { ++SeeAll; TopS = FMath::Max(TopS, St * (iz + 1)); }
+				if (Hh) { TopH = FMath::Max(TopH, St * (iz + 1)); }
+				if (iz == 7) { W1s += S; W1h += Hh; }
+				if (S != Hh) { ++Bad; ++R; RunY = FMath::Max(RunY, R); if (Hh) { ++Over; } else { ++Hole; } } else { R = 0; }
+			}
+		}
+		for (int32 iy = Ia; iy <= Ib; ++iy) { int32 R = 0; for (int32 iz = 0; iz < Nz; ++iz) { if (See[iy * Nz + iz] != Hit[iy * Nz + iz]) { ++R; RunZ = FMath::Max(RunZ, R); } else { R = 0; } } }
+		BadAll += Bad;
+		L += FString::Printf(TEXT(" ｜ 節 %d: 幅（高さ 0.3 m）見え %.2f・当たり %.2f m・頂 見え %.2f・当たり %.2f m・差 横 %.0f cm・縦 %.0f cm（当たりだけ %d・見えだけ %d 升）"), i, St * W1s / 100.f, St * W1h / 100.f, TopS / 100.f, TopH / 100.f, St * RunY, St * RunZ, Over, Hole);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] 壁の輪郭 %s（%s）: 見えの三角形 %d・厚み %.2f〜%.2f m ｜ 升 4 cm・見えの升 %d・食い違い %d（%.2f %%）%s"), Who, Wl->IsCrest() ? TEXT("新しい形") : TEXT("前の形"), Tris, XMin / 100.f, XMax / 100.f, SeeAll, BadAll, 100.f * float(BadAll) / float(FMath::Max(SeeAll, 1)), *L);
+}
+
+void XGearCCTestWall::ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCWall* Wl, float HeadDeg, float BottomCm)
 {
 	if (!P || !P->Move || !Wl || !P->Move->UpdatedComponent) { return; }
 	UWorld* W = Wl->GetWorld();
@@ -176,7 +265,7 @@ void XGearCCTestWall::ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCW
 	const FVector D(FMath::Cos(Yr), FMath::Sin(Yr), 0.f), R(-FMath::Sin(Yr), FMath::Cos(Yr), 0.f);
 	const FRotator Rot(0.f, WYaw + 180.f + HeadDeg, 0.f);
 	const FVector C = Wl->GetActorLocation();
-	const float Z = float(C.Z) + P->Move->HoverCm() + P->Move->HalfHeightCm;
+	const float Z = float(C.Z) + (BottomCm >= 0.f ? BottomCm : P->Move->HoverCm()) + P->Move->HalfHeightCm;
 	Root->SetWorldRotation(Rot, false, nullptr, ETeleportType::TeleportPhysics);
 	const FVector F = Rot.Vector(), Rg = FRotationMatrix(Rot).GetUnitAxis(EAxis::Y);
 	const float E = float(FMath::Abs(FVector::DotProduct(F, R)) * Em.X + FMath::Abs(FVector::DotProduct(Rg, R)) * Em.Y);   // 横への張り出し
@@ -214,8 +303,8 @@ void XGearCCTestWall::ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCW
 		if (See.Num() > 0 && A - See.Last().Y < 20.f) { See.Last().Y = Z2; } else { See.Add(FVector2f(A, Z2)); }
 	}
 	// 箱・押しの幅 = 機体の中心の範囲から、機体の横への張り出しを引いた物 = 「壁の縁がそこに在るのと同じ」横の位置
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] 壁の幅 %s ｜ 役 %d（幅 %.2f × 長 %.2f m・丸の半径 %.2f）・向き %.0f°（横への張り出し %.2f）｜ 節 %d・当たりの箱 %d ｜ 見え %s（厚み %.2f〜%.2f）｜ 箱 %s ｜ 押し %s ｜ 見えの側 = %s"),
-	       Who, P->RoleIdx, Em.Y / 50.0, Em.X / 50.0, P->Move->PushRCm / 100.f, HeadDeg, E / 100.f, int32(Wl->Mask), BoxBits,
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] 壁の幅 %s ｜ 役 %d（幅 %.2f × 長 %.2f m・丸の半径 %.2f）・向き %.0f°（横への張り出し %.2f）%s｜ 節 %d・当たりの箱 %d ｜ 見え %s（厚み %.2f〜%.2f）｜ 箱 %s ｜ 押し %s ｜ 見えの側 = %s"),
+	       Who, P->RoleIdx, Em.Y / 50.0, Em.X / 50.0, P->Move->PushRCm / 100.f, HeadDeg, E / 100.f, BottomCm >= 0.f ? *FString::Printf(TEXT("・箱の底 %.2f m の高さで "), BottomCm / 100.f) : TEXT(""), int32(Wl->Mask), BoxBits,
 	       *SpanText(See), See.Num() ? XMin / 100.f : 0.f, See.Num() ? XMax / 100.f : 0.f, *SpanText(Box), *SpanText(Push), W->GetNetMode() == NM_Client ? TEXT("クライアント") : (W->GetNetMode() == NM_Standalone ? TEXT("1 台") : TEXT("サーバー")));
 }
 
@@ -388,6 +477,9 @@ bool UXGearCCRules::TickTestWall()
 		else if (ScanPh == 2 && T >= ScanT + 0.1f && Ws.IsValid())
 		{
 			for (int32 r = 0; r < 5; ++r) { for (float Hd : { 0.f, 45.f, 90.f }) { XGearCCTestWall::ScanRow(*FString::Printf(TEXT("台本 62 走査 %d"), ScanI), Bots[r], Ws.Get(), Hd); } }
+			XGearCCTestWall::ProfileRow(*FString::Printf(TEXT("台本 62 走査 %d"), ScanI), Ws.Get());
+			// 飛ぶ役（オペレーター）の高さ: コアの近く = 4 m（箱の底 = 4 m − 半高）/ それ以外 = 12 m
+			if (ScanI == 0) { for (float Fz : { Tune::FlyLowHeightM, Skill::FlyHeightM }) { XGearCCTestWall::ScanRow(TEXT("台本 62 飛ぶ高さ"), Bots[3], Ws.Get(), 0.f, Fz * 100.f - Bots[3]->Move->HalfHeightCm); } }
 			Ws->Destroy();
 			ScanPh = 0;
 			++ScanI;

@@ -38,7 +38,7 @@ public:
 	//   一定の向きへ波のように進む → 一定の距離で止まって本来の壁（弾も機体も通さない）。進む間は当たりを出さず、敵も味方も進む向きへ押し出す（運動の刻みの中・両側で同じ式）。
 	//   押せない所（壁・縁・落ちる先・相手の拠点）では壁がそこで止まる（決めるのはサーバーだけ）。進む間にもう一度 Q = 好きな所で止める。
 	//   位置 = サーバーの時刻の関数（始点・向き・速さ・始めた時刻・止まった所を配る）。動きの複製は使わない。
-	UPROPERTY(Replicated) uint8 bWave = 0;                       // 1 = 進む壁
+	UPROPERTY(Replicated) uint8 bWave = 0;                       // 1 = 進む壁 / 3 = 進む壁 + 新しい形（RI1 段 1d・頂が波打つ・端ほど低い）
 	UPROPERTY(Replicated) FVector_NetQuantize WaveOrigin;        // 始めの中心（厚みの真ん中・床の高さ）
 	UPROPERTY(Replicated) float WaveYaw = 0.f;                   // 進む向き（世界のヨー）= アクタの X（厚みの向き）
 	UPROPERTY(Replicated) float WaveT0 = 0.f;                    // 進み始めたサーバーの時刻
@@ -58,6 +58,15 @@ public:
 	static float BoxOver(const FHullW& H, float Cr, float Hr, float HalfTCm, float PadCm, FVector2D& OutN);
 	static float RunsOver(uint8 InMask, const FHullW& H, float HalfTCm, float PadCm);   // 生きている並びの中でいちばん深い重なり
 	static float LatOverCm(uint8 InMask, float LatCm, float ExtCm);   // 機体の横の幅（中心 ± 張り出し）と、いちばん重なる並びとの重なり cm（0 以下 = どの節の前でもない）
+	// ════ 🔴 RI1 段 1d（docs/96 §6.13・xgear.CC5t のビット 128）: 新しい形 = 頂がのこぎりの歯のように波打つ・端ほど低い ════
+	//   形の表 = XGearCCWallCrest.h（見えの網 SM_X2_WallN_* と同じ表から書き出す）。当たりの箱 24 個・横の並び（高さで切った幅）・見えが同じ表を読む = 見た目と判定が同じ形
+	//   形はサーバーが出す時に決めて配る（bWave のビット 2）。地上の機体の高さ（箱の底がいちばん低い端 2.10 m より下）では、前の形と同じ並び = 越えられない
+	static constexpr int32 RunMax = 10;
+	bool IsCrest() const { return (bWave & 2) != 0; }
+	static int32 CrestRuns(uint8 InMask, float ZCm, float OutC[RunMax], float OutH[RunMax]);   // 壁の床から ZCm の高さで切った、生きている節の並び（中心・半幅 cm）
+	static float CrestAtCm(float LatCm);                                                       // その横の所の頂の高さ cm（外 = 0）
+	static float NodeTopCm(int32 i, bool bCrest);                                              // 節のいちばん高い所 cm（前の形 = 500）
+	float OverAt(uint8 InMask, const FHullW& H, float HullBottomCm, float HalfTCm, float PadCm) const;   // この壁の形・箱の底の高さ（壁の床から）での、いちばん深い重なり
 	float WaveFloorZ = 0.f;                                      // 今の中心の床の高さ（両側で引く）
 	bool bWaveZInit = false;
 	// サーバー
@@ -80,13 +89,17 @@ public:
 	static FVector NodeOffsetCm(int32 i, float YawDeg);   // 節 i の中心（壁の中心から・床の高さ）
 	// 🔴 RI1 段 1d の計器: 固まった壁の面をまたいだ機体（サーバー・開発の版だけ）。[0] 割れた節の所 [1] 端の外・無い節の所 [2] 🔴 生きている節（0 が正）。人 / bot を分けて数える
 	static int32 ThruN[2][3];
+	static int32 ThruOverN[2];   // 新しい形の低い所の上を、頂より高く越えた（またいだ物に数えない）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2D> ThruLast;
 	void ThruCount();
-	const UBoxComponent* DebugBox(int32 i) const { return Boxes.IsValidIndex(i) ? Boxes[i].Get() : nullptr; }            // 計器（台本 62・63）が読む
+	const UBoxComponent* DebugBox(int32 i) const;            // 計器（台本 62・63）と撮るリグが読む = 節の当たりの箱（新しい形 = その節のいちばん大きい箱）
 	const UStaticMeshComponent* DebugSlab(int32 i) const { return Slabs.IsValidIndex(i) ? Slabs[i].Get() : nullptr; }
 
 private:
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Boxes;
+	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> CrestBoxes;   // 新しい形の当たりの箱（XGearCCWallCrest::Box と同じ並び・止まった時に作る）
+	void BuildCrestBoxes();
+	int32 EdgeSeen = -1;        // 見え: 節の端（隣が在るか）を材へ入れた時の節の生死
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs;
 	int32 SolidState[5] = { -1, -1, -1, -1, -1 };
 	bool bBreakTested = false;   // 計器: xgear.CCWallBreakTest（開発の版だけ）

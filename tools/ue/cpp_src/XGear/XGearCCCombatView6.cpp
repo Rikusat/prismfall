@@ -1275,7 +1275,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
 				{
 					if ((Lost & (1 << i)) == 0) { continue; }
-					FGapFx Fx; Fx.Kind = GxFall; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 1.05f; Fx.I0 = i; Fx.Team = Wl->Team;   // r2: 床まで落ちる
+					FGapFx Fx; Fx.Kind = GxFall; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 1.05f; Fx.I0 = i + (Wl->IsCrest() ? 8 : 0); Fx.Team = Wl->Team;   // r2: 床まで落ちる（+8 = 新しい形）
 					Fx.X = FTransform(FRotator(0.f, Yaw, 0.f), Wp + Rt * (float(i - 2) * Skill::WallNodeWM * 100.f));
 					Fx.B = Gw->Vel * 0.6f;   // 進んでいた勢い
 					Fx.C = Rt * ((i < 2) ? -1.f : 1.f);   // 外へ倒れる
@@ -1693,6 +1693,13 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (F.F0 > 0.5f) { Pf.Z = FMath::Max(float(Pf.Z), F.F1 - 40.f); }
 				const FVector Ax = FVector::CrossProduct(FVector::UpVector, F.C).GetSafeNormal();
 				const FQuat Q = FQuat(Ax, FMath::DegreesToRadians(-75.f * GEi(K))) * F.X.GetRotation();
+				if (F.I0 >= 8)
+				{
+					// 🔴 RI1 段 1d: 新しい形の節（両側とも割れた面）
+					const FString Mc = FString::Printf(TEXT("WallN_%d"), FMath::Clamp(F.I0 - 8, 0, 4));
+					if (UMaterialInstanceDynamic* Mi = X2Draw(F.Key, *Mc, (F.Team == Lt) ? TEXT("CrystalWall3_A") : TEXT("CrystalWall3_F"), FTransform(Q, Pf, FVector(1.f)), F.Col)) { Mi->SetScalarParameterValue(TEXT("EdgeL"), 1.f); Mi->SetScalarParameterValue(TEXT("EdgeR"), 1.f); }
+					break;
+				}
 				const FString Mn = FString::Printf(TEXT("Wall_%d"), FMath::Clamp(F.I0, 0, 4));
 				X2Draw(F.Key, *Mn, XGearCCFx2::WallThin() ? ((F.Team == Lt) ? TEXT("CrystalWall2_A") : TEXT("CrystalWall2_F")) : ((F.Team == Lt) ? TEXT("CrystalWall_A") : TEXT("CrystalWall_F")), FTransform(Q, Pf, FVector(1.f)), F.Col);   // r2: 縮めない（床で砕ける）
 				break;

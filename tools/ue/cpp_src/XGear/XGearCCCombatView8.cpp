@@ -7,11 +7,14 @@
 //   🔴 資産は使う時に初めて読む（X3Ready）= 口を使わない試合では X3 の資産を 1 つも読まない（配る版の梱包に無くても何も起きない）。
 #include "XGearCCCombatView.h"
 #include "XGearCCGameState.h"
+#include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCCfg.h"
 #include "XGearCCFx2.h"
 #include "XGearCCTuning.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -55,7 +58,7 @@ namespace
 		TEXT("CC RI1 段 1b（開発の版だけ・1 人の世界だけ・撮り用）: \"x:y:向き\" = 自機を盤面の (x, y) m・向き ° へ 1 回置き直す（値が変わるたびに 1 回）。空 = 既定 = 何もしない"), ECVF_Cheat);
 	int32 GRiDemoOld = 0;
 	FAutoConsoleVariableRef CVarRiDemoOld(TEXT("xgear.CCRiDemoOld"), GRiDemoOld,
-		TEXT("CC RI1 段 1b（開発の版だけ・前後を同じランで並べる）: 1 = 段 1 の見え（杭 = 前の網と材・回復の弾 = 前の描き方）/ 2 = 段 1b の見え（杭 v2・傘を立てた弾）。0 = 既定 = 段 1c の見え（杭 v3・多面の殻の弾）"), ECVF_Cheat);
+		TEXT("CC RI1 段 1b（開発の版だけ・前後を同じランで並べる）: 1 = 段 1 の見え（杭 = 前の網と材・回復の弾 = 前の描き方）/ 2 = 段 1b の見え（杭 v2・傘を立てた弾）/ 3 = 段 1c の見え（氷の板の床・印に丸い輪・行き先 = 機体の 0.9 m 上）。0 = 既定 = 段 1d の見え（シャーベットの床・四角の印だけ・行き先 = 機体の中心）"), ECVF_Cheat);
 	float GRiHealK = 1.3f;
 	FAutoConsoleVariableRef CVarRiHealK(TEXT("xgear.CCRiHealK"), GRiHealK,
 		TEXT("CC RI1 段 1b（開発の版だけ・Ric が確認部屋で選ぶ）: 回復の弾の大きさの倍率（段 1 の大きさ = 1.0）。1.3 = 既定 / 1.5"), ECVF_Cheat);
@@ -93,6 +96,20 @@ namespace
 		const float F = FMath::Frac(Tt / KPulse);
 		return (F < 0.3f) ? 1.f - 0.9f * XEo(F / 0.3f) : 0.1f + 0.9f * XEio((F - 0.3f) / 0.7f);
 	}
+	// 🔴 RI1 段 1d（Ric 2026-12-21・docs/96 §6.13）: ロックの印と回復の弾の行き先 = 見えている機体の中心（段 1c まで = 当たりの箱の中心の 0.9 m 上 = 名札の高さ）
+	FVector HealTo(const AXGearCCPawn* P)
+	{
+		if (GRiDemoOld != 0) { return P->GetActorLocation() + FVector(0.f, 0.f, 90.f); }
+		return P->GetActorLocation() + FVector(0.f, 0.f, P->Move ? P->HullHgtM * 50.f - P->Move->HalfHeightCm : 0.f);   // 薄い機体は箱の方が高い（半高の下限 0.30 m）= 見えは箱の底にそろう
+	}
+	// 回復の弾の道筋: 出どころ → 行き先をまっすぐ + ゆるい横の揺れ。段 1d = 高さは段 1c と同じに泳ぎ、最後の 3 割で機体の中心へ降りる
+	FVector HealPath(const FVector& From, const FVector& To, const FVector& Side, float Dist, float KSz, float Uu)
+	{
+		const float Env = FMath::Sin(FMath::Clamp(Uu, 0.f, 1.f) * PI);
+		FVector P = FMath::Lerp(From, To, Uu) + Side * (FMath::Sin(Uu * (Dist / 520.f) * 2.f * PI) * 22.f * Env * KSz);
+		if (GRiDemoOld == 0) { P.Z += 90.f * Uu * (1.f - FMath::SmoothStep(0.70f, 1.f, Uu)); }
+		return P;
+	}
 	FVector Bez(const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U)
 	{
 		const float V = 1.f - U;
@@ -107,7 +124,8 @@ bool AXGearCCCombatView::X3Ready()
 		const bool bOk = X2LoadMesh(TEXT("IceDisc")) && X2LoadMesh(TEXT("IceSpikes")) && X2LoadMesh(TEXT("JellyCap"))
 			&& X2LoadMat(TEXT("IcePlate_N")) && X2LoadMat(TEXT("IceSpike_N")) && X2LoadMat(TEXT("Jelly_N"))
 			&& X2LoadMesh(TEXT("IceSpikes2")) && X2LoadMat(TEXT("IceSpike2_N")) && X2LoadMat(TEXT("Jelly2_N")) && X2LoadMat(TEXT("HoloThread_N")) && X2LoadMat(TEXT("HoloFlat_N"))   // RI1 段 1b
-			&& X2LoadMesh(TEXT("IceSpikes3")) && X2LoadMesh(TEXT("JellyCap3A")) && X2LoadMesh(TEXT("JellyCap3B")) && X2LoadMesh(TEXT("PolyCore")) && X2LoadMat(TEXT("IceSpike3_N")) && X2LoadMat(TEXT("Jelly3_N"));   // RI1 段 1c
+			&& X2LoadMesh(TEXT("IceSpikes3")) && X2LoadMesh(TEXT("JellyCap3A")) && X2LoadMesh(TEXT("JellyCap3B")) && X2LoadMesh(TEXT("PolyCore")) && X2LoadMat(TEXT("IceSpike3_N")) && X2LoadMat(TEXT("Jelly3_N"))   // RI1 段 1c
+			&& X2LoadMesh(TEXT("IceDisc2")) && X2LoadMesh(TEXT("IceGrains")) && X2LoadMat(TEXT("IceSherbet_N")) && X2LoadMat(TEXT("IceGrain_N")) && X2LoadMat(TEXT("IceSpike4_N"));   // RI1 段 1d
 		X3ReadyState = bOk ? 1 : -1;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] X3 の資産（網 IceDisc・IceSpikes・JellyCap・材 IcePlate / IceSpike / Jelly）: %s"), bOk ? TEXT("読めた") : TEXT("🔴 足りない = X3 の見えは描かない"));
 	}
@@ -138,7 +156,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 			const float G = IceG(Age);
 			for (int32 k = 0; k < 3; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Frost"), At(G), UpRot, true); ++NX3Fx[0]; }
 		}
-		if (GRiDemoOld == 0)
+		if (GRiDemoOld == 0 || GRiDemoOld == 3)
 		{
 			if (Age >= KSpikeBurst && Age <= KSpikeBurst + 0.45f && Age >= F.NextChip)   // 段 1c: 飛び出す輪の根元から飛ぶかけら（中心 → 縁・0.30 秒）
 			{
@@ -187,8 +205,11 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 		const float X = (Age - 0.25f) / 0.30f;
 		X2Draw(XK(Obj, 1), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 2.f), FVector(0.5f + 8.f * XEo(X))), FLinearColor(1.f, 1.f, 1.f, 1.f), 12.f, 0.f, 0.35f * (1.f - X), 0.f);
 	}
-	// 氷の床（板は材が描く: 中心から外へ現れる・凸凹の縁・広がる先が白く光る・縁の線 = 自チームの色）
-	if (UMaterialInstanceDynamic* M = X2Draw(XK(Obj, 2), TEXT("IceDisc"), TEXT("IcePlate_N"), FTransform(R0, Ct, FVector(F.Rm)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, F.Seed))
+	// 氷の床（材が描く: 中心から外へ現れる・凸凹の縁・広がる先が白く光る・縁の線 = 自チームの色）
+	// 🔴 RI1 段 1d（Ric 2026-12-21・docs/96 §6.13「シャーベット状の氷が床に広がっている感」）: 大きな氷の面（IcePlate）をやめ、細かい粒・砕けたかけら・薄い膜・下の層のひびの網（材 IceSherbet・網 IceDisc2）+ 小さな氷のかけらの網（IceGrains = 1 つの部品・不透明）
+	const bool bSherbet = GRiDemoOld == 0;
+	if (bSherbet && !bNeg) { X2Draw(XK(Obj, 4), TEXT("IceGrains"), TEXT("IceGrain_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(Tc0.R, Tc0.G, Tc0.B, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, 0.f); }
+	if (UMaterialInstanceDynamic* M = X2Draw(XK(Obj, 2), bSherbet ? TEXT("IceDisc2") : TEXT("IceDisc"), bSherbet ? TEXT("IceSherbet_N") : TEXT("IcePlate_N"), FTransform(R0, Ct, FVector(F.Rm)), FLinearColor(1.f, 1.f, 1.f, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, F.Seed))
 	{
 		M->SetScalarParameterValue(TEXT("Rm"), F.Rm);
 		M->SetVectorParameterValue(TEXT("Rim"), FLinearColor(Tc0.R, Tc0.G, Tc0.B, bNeg ? 0.f : 1.f));
@@ -196,10 +217,11 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	// 氷の杭（1 つの網・突き出しは材の押し出し = 中心から外へ順に・1 本 0.14 秒・行き過ぎ無し）。当たりは無い
 	if (Age > 0.32f && !bNeg)
 	{
-		if (GRiDemoOld == 0)
+		if (GRiDemoOld == 0 || GRiDemoOld == 3)
 		{
 			// RI1 段 1c: 杭 v3 = 中心の周りの全方位・背を高く・白い稜線を細く。動き = 予告（凍る輪が通ると先が少し出て止まる・光る）→ KSpikeBurst から勢いよく飛び出す（材の押し出し）
-			X2Draw(XK(Obj, 3), TEXT("IceSpikes3"), TEXT("IceSpike3_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(Tc0.R, Tc0.G, Tc0.B, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, FMath::DegreesToRadians(F.YawDeg));
+			// 段 1d（Ric）: 形と動きは同じまま、白い筋の太さの決まりだけを壁の細い方とそろえた材 IceSpike4
+			X2Draw(XK(Obj, 3), TEXT("IceSpikes3"), GRiDemoOld == 3 ? TEXT("IceSpike3_N") : TEXT("IceSpike4_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(Tc0.R, Tc0.G, Tc0.B, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, FMath::DegreesToRadians(F.YawDeg));
 			const float Xb = (Age - KSpikeBurst) / 0.40f;   // 飛び出しの衝撃の輪（中心 → 縁・減速しながら薄れる）
 			if (Xb > 0.f && Xb < 1.f) { X2Draw(XK(Obj, 5), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 3.f), FVector(2.5f + (F.Rm - 2.5f) * XEo(Xb))), FLinearColor(1.f, 1.f, 1.f, 1.f), 12.f, 0.f, 0.55f * (1.f - Xb), 0.f); }
 		}
@@ -507,7 +529,8 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 //   飛び方: 頭（傘の頂）を相手へ向け、床と平行に泳ぐ（出どころ → 相手をまっすぐ + ゆるい横の揺れ）。糸は過ぎた道をたどって後ろへたなびく。
 //   多面の殻の入れ子: 外（JellyCap = 三角に割った半球）→ 内（JellyCapB = 面の少ない多面・逆に回る・前へずらす）→ 芯（PolyCore = 強い光）。
 //   拍は 外 → 内 → 芯 の順に 0.08 秒ずつ遅れて縮み広がる。縮む時に面の線と口の縁が強く光る（材 Jelly3 の P0）。
-//   ロックの印 = 見本 docs/96 §6.6 の形（4 つの角・合った瞬間の 1 回の白い光・ゆっくり回る破線の輪）。大きさ = xgear.CCRiHealK（既定 1.3）
+//   ロックの印 = 4 つの角だけ（🔴 RI1 段 1d・Ric 2026-12-21「ロックオン時の丸い駒切れは不要・現在ある四角のみ」= 消した物: ゆっくり回る破線の輪〔短い帯 16 本〕・合った瞬間の白い円盤）。大きさ = xgear.CCRiHealK（既定 1.3）
+//   行き先 = 見えている機体の中心（段 1c まで = その 0.9 m 上）。当たりの輪と床の光の置き場（世界の位置）は段 1c と同じ
 bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive)
 {
 	const FLinearColor Lime = FLinearColor::FromSRGBColor(FColor(178, 255, 72));   // #B2FF48（Ric）
@@ -528,8 +551,11 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		const float F = FMath::Frac(FMath::Max(Beat, 0.f));
 		return (F < 0.3f) ? XEo(F / 0.3f) : 1.f - XEio((F - 0.3f) / 0.7f);
 	};
-	const FVector To = H.To.IsValid() ? H.To->GetActorLocation() + FVector(0.f, 0.f, 90.f) : H.ToPos;
+	const bool b1c = GRiDemoOld == 3;   // 前の見え（段 1c）を並べる口
+	const FVector To = H.To.IsValid() ? HealTo(H.To.Get()) : H.ToPos;
 	H.ToPos = To;
+	const float Dn = b1c ? 150.f : ((H.To.IsValid() && H.To->Move) ? H.To->HullHgtM * 50.f + H.To->Move->HoverCm() : 65.f);   // 行き先から相手の床まで
+	const float Lf = b1c ? 0.f : 90.f;   // 段 1c の行き先との高さの差（当たりの効果の上の端を同じ高さに置く）
 	const float HitAge = Tt - H.Dur;
 	if (HitAge > 1.35f) { return false; }
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
@@ -547,17 +573,21 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		const float Flash = (LockAge >= 0.25f) ? FMath::Exp(-(LockAge - 0.25f) / 0.14f) : 0.f;   // 合った瞬間の光（0.14 秒で 1/e = 約 0.4 秒見える）
 		const FVector Rt = FRotationMatrix(CamR).GetScaledAxis(EAxis::Y), Uv = FRotationMatrix(CamR).GetScaledAxis(EAxis::Z);
 		const float Kd = FMath::Clamp(float(FVector::Dist(CamP, To)) / 1500.f, 0.6f, 2.2f);
-		const float Hx = 185.f + 120.f * (1.f - X), Hy = 95.f + 70.f * (1.f - X), Lg = 72.f * Kd, Wd = ((LockAge >= 0.25f) ? 9.f + 6.f * Flash : 8.f) * Kd;
+		// 🔴 段 1d: 印の中心 = 機体の中心。そのままだと下の 2 つの角が床の下に隠れる → 印の面をカメラの側へ寄せ、同じ割合で小さくする（画面の上の位置と大きさは変わらない）
+		const float Sp = b1c ? 1.f : 0.86f;
+		const FVector Mc = b1c ? To - FVector(0.f, 0.f, 40.f) : CamP + (To - CamP) * Sp;
+		const float Hx = (185.f + 120.f * (1.f - X)) * Sp, Hy = (95.f + 70.f * (1.f - X)) * Sp, Lg = 72.f * Kd * Sp, Wd = ((LockAge >= 0.25f) ? 9.f + 6.f * Flash : 8.f) * Kd * Sp;
 		for (int32 c = 0; c < 4; ++c)
 		{
 			const float Sx = (c & 1) ? 1.f : -1.f, Sy = (c & 2) ? 1.f : -1.f;
-			const FVector Cn = To - FVector(0.f, 0.f, 40.f) + Rt * (Sx * Hx) + Uv * (Sy * Hy);
+			const FVector Cn = Mc + Rt * (Sx * Hx) + Uv * (Sy * Hy);
 			LineT(XK(Obj, 60 + c * 2), Cn + Rt * (Sx * Wd * 0.5f), Cn - Rt * (Sx * Lg), Al, Wd);
 			LineT(XK(Obj, 61 + c * 2), Cn + Uv * (Sy * Wd * 0.5f), Cn - Uv * (Sy * Lg), Al, Wd);
 		}
-		if (Flash > 0.02f) { const float Sf = 1.3f + 1.3f * (1.f - Flash); X2Draw(XK(Obj, 10), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(Face, To, FVector(Sf, Sf, 0.03f)), FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f, 3.f, Flash * 2.0f, 0.f); }   // 合った瞬間の 1 回の白い光（カメラへ向く円盤・中心が濃い）
+		if (b1c && Flash > 0.02f) { const float Sf = 1.3f + 1.3f * (1.f - Flash); X2Draw(XK(Obj, 10), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(Face, To, FVector(Sf, Sf, 0.03f)), FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f, 3.f, Flash * 2.0f, 0.f); }   // 合った瞬間の 1 回の白い光（カメラへ向く円盤・中心が濃い）= 段 1c だけ
+		if (b1c)
 		{
-			// ゆっくり回る破線の輪 = 短い帯 16 本（暗い縁つきの塗りの帯 = 明るい背景でも沈まない・カメラの面の上）
+			// 段 1c だけ: ゆっくり回る破線の輪 = 短い帯 16 本（暗い縁つきの塗りの帯 = 明るい背景でも沈まない・カメラの面の上）
 			const float Rr = 150.f * (1.f + 0.4f * (1.f - X));
 			for (int32 k = 0; k < 16; ++k)
 			{
@@ -572,11 +602,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	FVector Fh(To.X - H.From.X, To.Y - H.From.Y, 0.f);
 	Fh = Fh.GetSafeNormal(); if (Fh.IsNearlyZero()) { Fh = FVector(1.f, 0.f, 0.f); }
 	const FVector Side = FVector::CrossProduct(Up, Fh);
-	auto PathAt = [&](float Uu) -> FVector
-	{
-		const float Env = FMath::Sin(FMath::Clamp(Uu, 0.f, 1.f) * PI);
-		return FMath::Lerp(H.From, To, Uu) + Side * (FMath::Sin(Uu * (Dist / 520.f) * 2.f * PI) * 22.f * Env * KSz);
-	};
+	auto PathAt = [&](float Uu) -> FVector { return HealPath(H.From, To, Side, Dist, KSz, Uu); };
 	const float U = JellyProg(Tt, H.Dur);
 	const FVector Pos = PathAt(U);
 	FVector Dir = PathAt(FMath::Min(U + 0.02f, 1.f)) - PathAt(FMath::Max(U - 0.02f, 0.f));
@@ -663,19 +689,21 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	else
 	{
 		// 当たる: 殻が 外 → 内 → 芯 の順に開いてほどける（0.55 秒ずつ・0.07 秒ずらす）+ 輪 2 重 × 2 組が機体を下から上へ通る + 相手と床に黄緑の光が残る
-		if (bLive && GRiDemoNeg == 0 && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), To + Up * 70.f, FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }
+		if (bLive && GRiDemoNeg == 0 && !H.bHitFx) { H.bHitFx = true; XGearCCFx2::GapFx(GetWorld(), TEXT("X3JellyHit"), To + Up * (70.f + Lf), FRotator(-90.f, 0.f, 0.f), true); ++NX3Fx[5]; }
 		const float SzH = 0.85f * KSz;
 		const FQuat QH = FRotationMatrix::MakeFromZ(Fh).ToQuat();
 		if (!bNeg)
 		{
 			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(2.6f + 0.5f * XEo(Xg), 2.6f + 0.5f * XEo(Xg), 0.04f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
-			if (HitAge < 0.16f) { const float Xi = HitAge / 0.16f; X2Draw(XK(Obj, 8), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(1.0f + 1.6f * XEo(Xi), 1.0f + 1.6f * XEo(Xi), 0.03f)), FLinearColor(0.85f, 1.f, 0.7f, 1.f), 1.f, 3.f, 1.5f * (1.f - Xi), 0.f); }   // 当たった瞬間の閃光（0.16 秒）
+			const float Sg = b1c ? 1.f : 0.86f;   // 段 1d: 行き先が下がった分、床で切れない所（カメラの側）へ寄せる（画面の上の大きさは同じ）
+			const FVector Tg0 = CamP + (To - CamP) * Sg;
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((2.6f + 0.5f * XEo(Xg)) * Sg, (2.6f + 0.5f * XEo(Xg)) * Sg, 0.04f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			if (HitAge < 0.16f) { const float Xi = HitAge / 0.16f; X2Draw(XK(Obj, 8), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((1.0f + 1.6f * XEo(Xi)) * Sg, (1.0f + 1.6f * XEo(Xi)) * Sg, 0.03f)), FLinearColor(0.85f, 1.f, 0.7f, 1.f), 1.f, 3.f, 1.5f * (1.f - Xi), 0.f); }   // 当たった瞬間の閃光（0.16 秒）
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.30f * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - Dn + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.30f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
-			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
+			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * (Dn - 10.f), FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
 		}
 		static const TCHAR* const KMesh[3] = { TEXT("JellyCap3A"), TEXT("JellyCap3B"), TEXT("PolyCore") };
 		static const float KRk[3] = { 1.f, 0.60f, 0.20f }, KLayer[3] = { 0.f, 1.f, 4.f };
@@ -691,7 +719,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			// 輪 2 重 × 2 組（床から機体の上までを通る = 機体を下から上へ・組の中は 0.07 秒ずらす）
 			const float Xr = FMath::Clamp((HitAge - 0.22f * float(r / 2) - 0.07f * float(r % 2)) / 0.80f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-150.f + 220.f * XEo(Xr)), FVector((2.0f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-Dn + (Dn + 70.f + Lf) * XEo(Xr)), FVector((2.0f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 	}
 	return true;
@@ -763,10 +791,20 @@ void AXGearCCCombatView::TickX3(float Dt)
 			if (Dd < BestD) { BestD = Dd; Best = P; }
 		}
 		H.To = Best;
-		H.ToPos = Best ? Best->GetActorLocation() + FVector(0.f, 0.f, 90.f) : Mp + Fw * 3000.f + FVector(0.f, 0.f, 90.f);
+		H.ToPos = Best ? HealTo(Best) : Mp + Fw * 3000.f + FVector(0.f, 0.f, 90.f);
 		H.Dur = FMath::Clamp(float(FVector::Dist(H.From, H.ToPos)) / (KHealMps * 100.f), 1.2f, 6.f);
 		X3Heals.Add(H); ++NX3[1];
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 回復の弾の見え（口・規則なし）: 出した %d 回目 ｜ 相手 %s・距離 %.1f m・飛ぶ %.2f 秒（%.1f 拍）"), NX3[1], Best ? *Best->GetName() : TEXT("無し（30 m 前の点）"), FVector::Dist(H.From, H.ToPos) / 100.f, H.Dur, H.Dur / KPulse);
+		if (Best)
+		{
+			// 計器（RI1 段 1d）: 行き先の高さ = 相手の真下の床から。見えの中心 = 描いている網の外形の真ん中
+			const FVector Fp = Floor(Best->GetActorLocation());
+			const UStaticMeshComponent* Bm = nullptr;
+			TInlineComponentArray<UStaticMeshComponent*> Ms(Best);
+			for (const UStaticMeshComponent* S : Ms) { if (S && S->GetStaticMesh() && S->IsVisible() && (!Bm || S->Bounds.SphereRadius > Bm->Bounds.SphereRadius)) { Bm = S; } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 回復の行き先の高さ: 役 %d・床から %.2f m（箱の中心 %.2f m・段 1c まで = %.2f m）｜ 見えの網の真ん中 %.2f m・差 %+.1f cm ｜ 網の高さ %.2f m"), Best->RoleIdx, (float(H.ToPos.Z) - float(Fp.Z)) / 100.f, (float(Best->GetActorLocation().Z) - float(Fp.Z)) / 100.f,
+			       (float(Best->GetActorLocation().Z) + 90.f - float(Fp.Z)) / 100.f, Bm ? (float(Bm->Bounds.Origin.Z) - float(Fp.Z)) / 100.f : 0.f, Bm ? float(H.ToPos.Z) - float(Bm->Bounds.Origin.Z) : 0.f, Bm ? float(Bm->Bounds.BoxExtent.Z) / 50.f : 0.f);
+		}
 		return true;
 	};
 	auto MakeRibbon = [&]()
@@ -840,7 +878,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 			X3PinH.From = Mp + Fw * 170.f + FVector(0.f, 0.f, 70.f);
 			AXGearCCPawn* Best = nullptr; float BestD = 6000.f;
 			for (AXGearCCPawn* P : FrPawns) { if (P && P != Me && !P->bDead) { const float D = float(FVector::Dist(P->GetActorLocation(), Mp)); if (D > 250.f && D < BestD) { BestD = D; Best = P; } } }
-			X3PinH.To = Best; X3PinH.ToPos = Best ? Best->GetActorLocation() + FVector(0.f, 0.f, 90.f) : Mp + Fw * 2200.f + FVector(0.f, 0.f, 90.f);
+			X3PinH.To = Best; X3PinH.ToPos = Best ? HealTo(Best) : Mp + Fw * 2200.f + FVector(0.f, 0.f, 90.f);
 			X3PinH.FloorZ = float(Floor(Mp).Z);
 			X3PinH.LockSec = 0.65f; X3PinH.Dur = 1.8f;   // 見本 v1 = 0.75 秒に離す → 2.55 秒に当たる（3 拍）
 		}
@@ -862,7 +900,14 @@ void AXGearCCCombatView::TickX3(float Dt)
 			{
 				const float Ts = Tt - 0.02f * float(s);
 				if (Ts <= 0.f) { continue; }
-				const FVector Ps = Bez(X3PinH.From, P1, P2, P3, XEio(JellyProg(Ts, X3PinH.Dur)));
+				FVector Ps;
+				if (GRiDemoOld == 0 || GRiDemoOld == 3)   // 段 1c・1d = 床と平行の道（前 = ここも弧の道から作っていた = 止めた姿の糸だけが違う所を通った）
+				{
+					FVector Fh3(To.X - X3PinH.From.X, To.Y - X3PinH.From.Y, 0.f);
+					Fh3 = Fh3.GetSafeNormal(); if (Fh3.IsNearlyZero()) { Fh3 = FVector(1.f, 0.f, 0.f); }
+					Ps = HealPath(X3PinH.From, To, FVector::CrossProduct(Up, Fh3), Dist, FMath::Clamp(GRiHealK, 0.5f, 3.f), JellyProg(Ts, X3PinH.Dur));
+				}
+				else { Ps = Bez(X3PinH.From, P1, P2, P3, XEio(JellyProg(Ts, X3PinH.Dur))); }
 				X3PinH.Trail.Add(FVector4f(float(Ps.X), float(Ps.Y), float(Ps.Z), Tw - 0.02f * float(s)));
 			}
 		}
