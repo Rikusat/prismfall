@@ -912,14 +912,15 @@ ICE_SPIKE2 = (
     " float3 team = Col.rgb; float3 ice = " + ICE_L + ";"
     " float3 body = team * lerp(0.14, 0.90, smoothstep(0.30, 1.05, ei)) * (0.45 + 0.95 * fh);"
     " body = lerp(body, ice * 1.6, saturate(pow(saturate(er - 0.55), 1.5) * 0.9 * (0.20 + 0.80 * fres)));"
-    " float3 col = body + team * (2.4 * core) + " + WHITE + " * (core * core * 1.3);"
+    " float3 col = body + team * (2.6 * core) + " + WHITE + " * (core * core * 0.45);"
     " float root = 1.0 - smoothstep(0.0, 0.085, hn); col = lerp(col, " + WHITE + " * 1.8, root * 0.72);"      # 根元の乳白
     " float stri = smoothstep(0.90, 1.0, sin(he * (r0 * 0.5 + 16.0) + rs * 30.0)) * step(he, 1.0) * 0.16; col = col + " + WHITE + " * stri;"   # 柱の面の横筋
     " float spk = pow(saturate(dot(rl, sun)), 40.0) * (0.5 + 0.5 * sin(Tm * 5.0 + fh * 40.0)); col = col + " + WHITE + " * (spk * 2.4);"       # きらめき
     " float age = P0 - te;"
     " float tipf = sin(saturate((age - 0.12) / 0.10) * 3.14159265) * smoothstep(1.2, 2.0, he) * step(P1, 0.0); col = col + " + WHITE + " * (tipf * 2.0);"
     " col = lerp(col, " + WHITE + " * 2.0, saturate(edge * 0.9 + shl * 0.45));"
-    " float al = max(lerp(0.80, 0.96, saturate(fres + core * 0.6 + root * 0.6)), edge * 0.97) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
+    " float nearb = saturate((Sdp - Pd - 40.0) / 500.0);"                                              # すぐ後ろに物が在る = 0 / 5 m より奥 = 1
+    " float al = max(lerp(0.80, 0.96, saturate(fres + core * 0.6 + root * 0.6)) * lerp(0.36, 1.0, nearb), edge * 0.92) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
     " return float4(col * SK, saturate(al) * Col.a * P2);"
 )
 ICE_SPIKE2_WPO = (
@@ -958,10 +959,10 @@ HOLO_THREAD = (
     " float core = 1.0 - smoothstep(0.0, 0.55, v); float glow = 1.0 - smoothstep(0.15, 1.0, v);"
     " float ends = lerp(1.0, saturate(UV.x / 0.06) * saturate((1.0 - UV.x) / 0.45), saturate(P1));"
     " float3 col = Col.rgb * (0.85 + 0.45 * core * max(P2, 0.1)) + " + WHITE + " * (core * core * 0.10);"
-    " return float4(col, saturate(core * 0.95 + glow * 0.45) * ends * Col.a);"
+    " return float4(col, saturate(core * 0.98 + glow * 0.22) * ends * Col.a);"
 )
 MATS.update({
-    "IceSpike2": dict(code=sub(ICE_SPIKE2, SK=0.85), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE2_WPO,
+    "IceSpike2": dict(code=sub(ICE_SPIKE2, SK=0.85), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Tm", "Pd", "Sdp"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE2_WPO,
                       wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh", onesided=True, nf=(250.0, 450.0)),
     "Jelly2": dict(code=JELLY2, inputs=["UV", "UV1", "UV3", "N", "V", "Tm", "Pd", "Sdp"], params=dict(P4), vparams=dict(COLP), wpo=JELLY_WPO, wpo_inputs=["UV2", "UV3"], wpo_local=True,
                    team=False, usage="mesh", nf=(40.0, 90.0)),

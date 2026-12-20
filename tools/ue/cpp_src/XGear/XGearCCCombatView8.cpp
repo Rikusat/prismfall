@@ -446,9 +446,9 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Back = Sz * (22.f + 30.f * float(s + 1));
 				const float Fl = (1.f - 0.17f * float(s + 1)) * (1.15f - 0.55f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (8.f + 10.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
-				const float Drop = Sz * 34.f * float(s + 1) * (0.75f + 0.45f * Cs);   // 傘の口から下へ垂れる長さ（縮む時に伸びる = 水を押し出す）
+				const float Drop = Sz * 42.f * float(s + 1) * (0.75f + 0.45f * Cs);   // 傘の口から下へ垂れる長さ（縮む時に伸びる = 水を押し出す）
 				const FVector B = Pos + (Past(Back) - Pos) + Rd * (RimR * Fl) - Axis * Drop + Tg * Sw;
-				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.15f * float(s), (12.f - 2.2f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
+				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.12f * float(s), (17.f - 3.f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
 		}
