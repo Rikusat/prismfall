@@ -1,16 +1,45 @@
 # -*- coding: utf-8 -*-
-"""台本 63（形 A）の行を、サーバーとクライアントで並べて読む（読むだけ）"""
-import io, re, sys, collections
+"""台本 63（形 A）の行を、サーバーとクライアントで並べて読む（読むだけ）。
+  RI1 段 1d（網の監査の推し・台帳 C-437）: 周期の始まりが手元の「自機の予測を始める」より前の周期は、
+  人の機体の走りを 🔴 からも ✅ からも外す（手元の入力がその周期の頭から届いていない = 試しの入りの時刻の問題）。
+  外した周期と元の結果は必ず 1 行出す（黙って外さない）。--keep-early = 外さない（前の数え方）。
+  時刻は同じ PC の時計（サーバーとクライアントのログの頭の時刻）で比べる。"""
+import io, re, sys, collections, datetime
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-d = sys.argv[1]; full = "--full" in sys.argv
+d = sys.argv[1]; full = "--full" in sys.argv; keep_early = "--keep-early" in sys.argv
 S = io.open(d + "/server.log", encoding="utf-8", errors="replace").read().splitlines()
 C = io.open(d + "/client.log", encoding="utf-8", errors="replace").read().splitlines()
 R = {0:"アサルト",1:"ディフェンダー",2:"サポート",3:"オペレーター",4:"ジャマー"}
+TS = re.compile(r"^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]")
+def ts(l):
+    m = TS.match(l)
+    if not m: return None
+    y, mo, dd, h, mi, s, ms = (int(x) for x in m.groups())
+    return datetime.datetime(y, mo, dd, h, mi, s, ms * 1000)
 def spans(s): return [(float(a), float(b)) for a, b in re.findall(r"\[(-?[\d.]+),(-?[\d.]+)\]", s)]
 for l in S:
     if "測る場所" in l or ("🔴" in l and "台本" in l): print(l[l.find("[CC-"):][:200])
 for l in C:
     if "CC-MOVEKIND" in l: print("客:", l[l.find("[CC-"):][:200]); break
+# 手元の予測の始まり と 周期の始まり（壁の時計）
+pred = None
+for l in C:
+    if "自機の予測を始める" in l:
+        pred = ts(l); break
+rs = re.compile(r"t=([\d.]+) 台本 63 周期 (\d+): .*?（周期の ([\d.]+) 秒）")
+cstart = {}
+for l in S:
+    m = rs.search(l)
+    t0 = ts(l)
+    if m and t0 is not None:
+        k = int(m.group(2))
+        if k not in cstart:
+            cstart[k] = t0 - datetime.timedelta(seconds=float(m.group(3)))
+early = set()
+if pred is None:
+    print("🔴 手元の「自機の予測を始める」の行が無い = 途中で入った周期を外せない（全部数える）")
+elif not keep_early:
+    early = {k for k, t in cstart.items() if t < pred}
 rx = re.compile(r"壁の幅 台本 63 周期 (\d+) (サーバー|手元) ｜ 役 (\d).*?節 (\d+)・当たりの箱 (\d+) ｜ 見え (.*?)（厚み.*?｜ 箱 (.*?) ｜ 押し (.*?) ｜")
 W = collections.defaultdict(dict)
 for L in (S, C):
@@ -33,16 +62,23 @@ for l in C:
     if m: cl[int(m.group(1))] = (float(m.group(4)), float(m.group(5)), int(m.group(6)), float(m.group(7)))
 tot = collections.Counter(); g = collections.defaultdict(collections.Counter)
 corr = collections.defaultdict(list)
+dropped = []
 for l in S:
     m = rr.search(l)
     if not m: continue
     k = int(m.group(1)); who = m.group(2)
+    if who == "人" and k in early:
+        dropped.append("周期 %d = %s %s（%s）" % (k, m.group(9), m.group(10), m.group(6)))
+        continue
     tot[(who, m.group(10))] += 1
     key = (who, m.group(6), m.group(8))
     g[key][m.group(9)] += 1
     if who == "人" and k in cl:
         sx = float(re.search(r"壁の前 (-?[\d.]+) m", m.group(11)).group(1))
         corr[m.group(6)].append((k, sx, cl[k][0], cl[k][2], cl[k][3]))
+if pred is not None:
+    tag = "外さない（--keep-early）" if keep_early else ("外した %d 周期: %s" % (len(dropped), "・".join(dropped) if dropped else "無し"))
+    print("途中で入った周期（人の機体だけ・🔴 も ✅ も数えない）: %s ｜ 理由 = 周期の始まりが手元の予測の始まり %s より前 ｜ 周期の始まりを読めた周期 %d" % (tag, pred.strftime("%H:%M:%S.%f")[:-3], len(cstart)))
 print("走り:", {"%s %s" % k: v for k, v in tot.items()})
 for k in sorted(g): print("  %-4s %-34s 形の答え %s → %s" % (k[0], k[1], k[2], dict(g[k])))
 print("人の機体: 周期・サーバーの終わりの位置・手元の終わりの位置・戻しの回数・戻しの合計 cm")
