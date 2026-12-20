@@ -25,6 +25,14 @@ case "$G" in
         [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/tune2/det_seed.sh ${T}_$K "$SD" "$EX" z3_det_$K | tail -1 | cut -c1-60
         $J wait $N --dir $D 540 | tail -1 | cut -c1-50
         echo "$K（種 $SD・$EX）: $(cat $GD/det_${T}_$K.done 2>/dev/null) ｜ $(tail -1 $GD/det_${T}_$K.txt 2>/dev/null | cut -c1-200)";;
+  base) K=$3; detex $K; N=z4_det_$K   # 段 1d: 最終の規則の基準（z4_det_<字>・比べない = 基準を作る）
+        [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/tune2/det_seed.sh z4_det_$K "$SD" "$EX" "" | tail -1 | cut -c1-60
+        $J wait $N --dir $D 540 | tail -1 | cut -c1-50
+        echo "$K（基準・種 $SD・$EX）: $(cat $GD/det_z4_det_$K.done 2>/dev/null) ｜ $(grep -a '試合・' $GD/det_z4_det_$K.txt 2>/dev/null | tail -1 | cut -c1-120)";;
+  det4) K=$3; detex $K; N=det${T}_$K   # 段 1d: 基準 z4_det_<字> と比べる
+        [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/tune2/det_seed.sh ${T}_$K "$SD" "$EX" z4_det_$K | tail -1 | cut -c1-60
+        $J wait $N --dir $D 540 | tail -1 | cut -c1-50
+        echo "$K（種 $SD・$EX・基準 z4）: $(cat $GD/det_${T}_$K.done 2>/dev/null) ｜ $(tail -1 $GD/det_${T}_$K.txt 2>/dev/null | cut -c1-200)";;
   entry|flow|forma|teamkill|ship) N=${G}_$T; W=${3:-560}
         [ -e /c/xgear_tools/ri1s1d/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/board/gate_p3a.sh $G $T | tail -1 | cut -c1-60
         $J wait $N --dir $D $W | tail -1 | cut -c1-50
