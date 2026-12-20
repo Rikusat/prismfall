@@ -598,7 +598,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float Rc = Sz * 0.20f * (1.f + 0.30f * C2);
 			X2Draw(XK(Obj, 3), TEXT("PolyCore"), TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * 2.3f) * FQuat(FVector(1.f, 0.f, 0.f), Roll * 1.1f), Pos + Dir * (Sz * (46.f + 16.f * C2)), FVector(Rc)), Lime, 1.f - 0.9f * C2, 4.f, 1.f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床を黄緑に照らす = 点の光は増やさない・設計 §8.7）。縮む時に強くなる
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(Q0, Pos - Dir * (Sz * 30.f), FVector(Sz * 1.9f)), Lime, 1.f, 2.f, 1.5f + 0.5f * C0, 0.f);
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 2.4f, Sz * 2.4f, Sz * 0.03f)), Lime, 1.f, 3.f, 0.50f + 0.35f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.6f + Hgt / 260.f);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.50f + 0.25f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
@@ -636,9 +636,9 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Back = Sz * (26.f + 34.f * float(s + 1));
 				const float Fl = (1.f - 0.20f * float(s + 1)) * (1.10f - 0.50f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (7.f + 9.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
-				const float Droop = Sz * 5.f * FMath::Pow(float(s + 1), 1.4f);
+				const float Droop = Sz * 14.f * FMath::Pow(float(s + 1), 1.3f);
 				const FVector B = Past(Back) + Rd * (RimR * Fl) - Up * Droop + Tg * Sw;
-				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.12f * float(s), (17.f - 3.f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
+				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.62f - 0.10f * float(s), (8.f - 1.5f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
 		}
@@ -653,7 +653,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		{
 			const float Xg = FMath::Clamp(HitAge / 1.0f, 0.f, 1.f);
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, To - Up * 130.f, FVector(1.45f + 0.25f * XEo(Xg))), Lime, 1.f, 2.f, 1.4f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), To, FVector(2.6f + 0.5f * XEo(Xg), 2.6f + 0.5f * XEo(Xg), 0.04f)), Lime, 1.f, 3.f, 0.95f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
