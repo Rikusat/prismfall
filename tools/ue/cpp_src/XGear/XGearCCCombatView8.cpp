@@ -50,7 +50,7 @@ namespace
 		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに 出し続ける。0 = 既定"), ECVF_Cheat);
 	int32 GRiDemoFoe = 0;
 	FAutoConsoleVariableRef CVarRiDemoFoe(TEXT("xgear.CCRiDemoFoe"), GRiDemoFoe,
-		TEXT("CC RI1 段 1（開発の版だけ）: 1 = 口で出すスローフィールドを相手チームの物として出す（範囲の縁の線が相手チームの色）。0 = 既定 = 自チーム"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ）: 1 = 口で出すスローフィールドを相手チームの物として出す（杭と床が相手チームの色・段 1c の見えでは範囲の縁の線も）。0 = 既定 = 自チーム"), ECVF_Cheat);
 	float GRiDemoFwd = 0.f;
 	FAutoConsoleVariableRef CVarRiDemoFwd(TEXT("xgear.CCRiDemoFwd"), GRiDemoFwd,
 		TEXT("CC RI1 段 1（開発の版だけ）: 口で出すスローフィールドの中心を自機の前 N m に置く（縁の全体が画面に入る）。0 = 既定 = 自機の足元"), ECVF_Cheat);
@@ -67,7 +67,7 @@ namespace
 		TEXT("CC RI1 段 1b（開発の版だけ・粒が見えない元の名指し）: 粒の系を 1 種、自機の 5 m 前・1.4 m の高さに 0.25 秒ごとに出す。1 = X3Mote / 2 = HealMote（合格済みの対照）/ 3 = X3Frost / 4 = X3Chip / 5 = X3Shatter / 6 = X3JellyShard / 7 = X3Mist。0 = 既定"), ECVF_Cheat);
 	int32 GRiDemoNeg = 0;
 	FAutoConsoleVariableRef CVarRiDemoNeg(TEXT("xgear.CCRiDemoNeg"), GRiDemoNeg,
-		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 氷の板だけ・杭と輪と縁の線と粒なし / 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）/ 2 = 粒だけ抜く。0 = 既定"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・批評の陰性対照）: 1 = 層を抜いた版（スローフィールド = 床だけ・杭と輪と粒なし〔段 1c の見えでは縁の線も〕/ 回復の弾 = 外の殻だけ・入れ子と糸と角の印と粒なし）/ 2 = 粒だけ抜く。0 = 既定"), ECVF_Cheat);
 #else
 	const int32 GRiDemoNeg = 0, GRiDemoFoe = 0, GRiDemoFx = 0, GRiDemoOld = 0; const float GRiDemoFwd = 0.f, GRiHealK = 1.3f;
 	const int32 GRiDemo = 0, GRiDemoPin = 0, GRiDemoLoop = 0;

@@ -295,11 +295,22 @@ void XGearCCTestWall::ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCW
 		if (Bc && Bc->IsQueryCollisionEnabled()) { BoxBits |= 1 << i; }
 		const UStaticMeshComponent* S = Wl->DebugSlab(i);
 		if (!S || !S->GetStaticMesh() || !S->IsVisible()) { continue; }
-		const FBoxSphereBounds B = S->GetStaticMesh()->GetBounds();
 		const FVector Sc = S->GetRelativeScale3D(), L = S->GetRelativeLocation();
-		const float A = float(L.Y + (B.Origin.Y - B.BoxExtent.Y) * Sc.Y), Z2 = float(L.Y + (B.Origin.Y + B.BoxExtent.Y) * Sc.Y);
-		XMin = FMath::Min(XMin, float(L.X + (B.Origin.X - B.BoxExtent.X) * Sc.X));
-		XMax = FMath::Max(XMax, float(L.X + (B.Origin.X + B.BoxExtent.X) * Sc.X));
+		// RI1 段 1d: 見えの横の範囲 = 床より 5 cm 上の頂点だけ（新しい形の網は床の光の帯〔高さ 2.5 cm の平らな光・壁の外へ 1.5 m〕と床の下の裾を持つ = 外枠で測ると端が 1.5 m 広く出る）
+		float A = 1.e9f, Z2 = -1.e9f;
+		const UStaticMesh* Sm = S->GetStaticMesh();
+		if (Sm->GetRenderData() && Sm->GetRenderData()->LODResources.Num() > 0)
+		{
+			const FPositionVertexBuffer& Pv = Sm->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			for (uint32 v = 0; v < Pv.GetNumVertices(); ++v)
+			{
+				const FVector P3 = FVector(Pv.VertexPosition(v)) * Sc + L;
+				if (P3.Z < 5.0) { continue; }
+				A = FMath::Min(A, float(P3.Y)); Z2 = FMath::Max(Z2, float(P3.Y));
+				XMin = FMath::Min(XMin, float(P3.X)); XMax = FMath::Max(XMax, float(P3.X));
+			}
+		}
+		if (A > Z2) { continue; }
 		if (See.Num() > 0 && A - See.Last().Y < 20.f) { See.Last().Y = Z2; } else { See.Add(FVector2f(A, Z2)); }
 	}
 	// 箱・押しの幅 = 機体の中心の範囲から、機体の横への張り出しを引いた物 = 「壁の縁がそこに在るのと同じ」横の位置
