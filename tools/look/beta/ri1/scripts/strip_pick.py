@@ -31,7 +31,7 @@ for ln in log:
     elif "[CC-X3] 回復の弾の見え" in ln:
         ev["h"].append(t)
     elif "[CC-HUD-SEQ]" in ln:
-        m = re.search(r"xgear\.CCRiDemoNeg (\d)", ln)
+        m = re.search(r"xgear\.CCRiDemo(?:Neg|Old) (\d)", ln)   # 段 1b: 切り替える口が xgear.CCRiDemoOld のランも読む
         if m:
             neg.append((t, int(m.group(1))))
     else:
