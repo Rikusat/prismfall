@@ -2,6 +2,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "XGearCCWall.h"
+#include "XGearCCTestWall.h"   // 計器（RI1 段 1d）
 #include "XGearCCFx2.h"   // 第 2 段の見えの口
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
@@ -120,6 +121,46 @@ int32 AXGearCCWall::LatRuns(uint8 InMask, float OutC[3], float OutH[3])
 		i = j;
 	}
 	return N;
+}
+
+AXGearCCWall::FHullW AXGearCCWall::HullOf(const FVector2D& RelCm, const FVector2D& WallDir, float HullYawRad, float HalfLenCm, float HalfWidCm)
+{
+	FHullW H;
+	const FVector2D Side(-WallDir.Y, WallDir.X), F(FMath::Cos(HullYawRad), FMath::Sin(HullYawRad));
+	H.A = float(FVector2D::DotProduct(RelCm, WallDir));
+	H.L = float(FVector2D::DotProduct(RelCm, Side));
+	H.Fa = float(FVector2D::DotProduct(F, WallDir));
+	H.Fl = float(FVector2D::DotProduct(F, Side));
+	H.Hl = HalfLenCm;
+	H.Hw = HalfWidCm;
+	return H;
+}
+
+float AXGearCCWall::BoxOver(const FHullW& H, float Cr, float Hr, float HalfTCm, float PadCm, FVector2D& OutN)
+{
+	// 船体の右の向き = (−Fl, Fa)（壁の枠は右手系: X = 進む向き・Y = 横）
+	const float Ra = -H.Fl, Rl = H.Fa, Ht = HalfTCm + PadCm, Hs = Hr + PadCm, Dl = H.L - Cr;
+	float Best = Ht + FMath::Abs(H.Fa) * H.Hl + FMath::Abs(Ra) * H.Hw - FMath::Abs(H.A);
+	if (Best <= 0.f) { return 0.f; }
+	OutN = FVector2D((H.A >= 0.f) ? 1.f : -1.f, 0.f);   // 🔴 監査 β §5t 破-A: 前の機体は前へ・後ろの機体は後ろへ（真ん中の面で決める）
+	const float O1 = Hs + FMath::Abs(H.Fl) * H.Hl + FMath::Abs(Rl) * H.Hw - FMath::Abs(Dl);
+	if (O1 <= 0.f) { return 0.f; }
+	if (O1 < Best) { Best = O1; OutN = FVector2D(0.f, (Dl >= 0.f) ? 1.f : -1.f); }
+	const float P2 = H.A * H.Fa + Dl * H.Fl, O2 = H.Hl + Ht * FMath::Abs(H.Fa) + Hs * FMath::Abs(H.Fl) - FMath::Abs(P2);
+	if (O2 <= 0.f) { return 0.f; }
+	if (O2 < Best - 0.01f) { Best = O2; const float S2 = (P2 >= 0.f) ? 1.f : -1.f; OutN = FVector2D(H.Fa * S2, H.Fl * S2); }
+	const float P3 = H.A * Ra + Dl * Rl, O3 = H.Hw + Ht * FMath::Abs(Ra) + Hs * FMath::Abs(Rl) - FMath::Abs(P3);
+	if (O3 <= 0.f) { return 0.f; }
+	if (O3 < Best - 0.01f) { Best = O3; const float S3 = (P3 >= 0.f) ? 1.f : -1.f; OutN = FVector2D(Ra * S3, Rl * S3); }
+	return Best;
+}
+
+float AXGearCCWall::RunsOver(uint8 InMask, const FHullW& H, float HalfTCm, float PadCm)
+{
+	float C[3], Hr[3], Best = 0.f;
+	const int32 N = LatRuns(InMask, C, Hr);
+	for (int32 r = 0; r < N; ++r) { FVector2D Nn(0.f, 0.f); Best = FMath::Max(Best, BoxOver(H, C[r], Hr[r], HalfTCm, PadCm, Nn)); }
+	return Best;
 }
 
 float AXGearCCWall::LatOverCm(uint8 InMask, float LatCm, float ExtCm)
@@ -431,18 +472,25 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				const FVector2D Rel(L.X - Ctr.X, L.Y - Ctr.Y);
 				const float Along = float(FVector2D::DotProduct(Rel, Dir)), Lat = float(FVector2D::DotProduct(Rel, Pp));
 				const float R = P->Move->PushRCm;
-				// 🔴 RI1 段 1d: 節の前に居る機体だけを「押している・押せない」と数える（前 = 左右対称の半幅 = 無い節の前の機体でも壁が止まった）。10 cm までの掛かり = 横へ滑る
-				if (bRunsT && LatOverCm(Mask, Lat, P->Move->WaveExtentCm(Pp)) <= 10.f) { WaveStuckT.Remove(P); continue; }
 				if (FMath::Abs(Lat) > Span + R || float(L.Z) < WaveFloorZ - 150.f || float(L.Z) > WaveFloorZ + TopCm || Along < 0.f) { continue; }   // 横の外・高く飛んでいる・後ろ側（後ろは止めない）
 				const float Over = (HalfT + P->Move->WaveExtentCm(Dir)) - Along;   // 🔴 形 A f8: 押す位置と同じ = 当たりの箱の張り出し
 				// 🔴 監査 β §5t 破-1: その機体を押した刻みの時計での壁の位置で読む（遠くの持ち主の機体は溜めの分だけ時計が実の時刻とずれる = 最大 4 刻み）
 				const float TP = (P->Move->ClkStep > 0 && P->Move->FixedDt > 0.f) ? float(double(P->Move->ClkStep) * double(P->Move->FixedDt)) : Now;
 				const float DistP = FMath::Clamp(WaveSpeedCm * (TP - WaveT0), 0.f, WaveMaxCm);
 				const float OverP = Over - (Dist - DistP);
+				// 🔴 RI1 段 1d: 節の前に居る機体だけを「押している・押せない」と数える（前 = 左右対称の半幅 = 無い節の前の機体でも壁が止まった）。
+				//    押し出しと同じ計算（船体の向きつきの箱 × 節の並び）で、その機体の刻みの時計での壁の位置から読む = 角の外を斜めに通る機体を「押せない」と読まない
+				bool bTouch = true;
+				if (bRunsT)
+				{
+					const FHullW Hw = HullOf(Rel + Dir * double(Dist - DistP), Dir, FMath::DegreesToRadians(float(P->GetActorRotation().Yaw)), P->Move->HalfLenCm, P->Move->HalfWidCm);
+					if (RunsOver(Mask, Hw, HalfT, 30.f) <= 0.f) { WaveStuckT.Remove(P); continue; }   // 節から 30 cm より離れている
+					bTouch = RunsOver(Mask, Hw, HalfT, 0.f) > 1.f;
+				}
 				if (OverP <= -30.f) { WaveStuckT.Remove(P); continue; }   // まだ届いていない
 				if (!WavePushedSet.Contains(P)) { WavePushedSet.Add(P); if (P->Team == Team) { ++WavePushedAlly; } else { ++WavePushedFoe; } }
 				float& St = WaveStuckT.FindOrAdd(P);
-				St = (OverP > StuckCm) ? (St + Dt) : 0.f;
+				St = (OverP > StuckCm && bTouch) ? (St + Dt) : 0.f;
 				if (St >= 0.10f) { Why = TEXT("押せない（壁・縁・相手の拠点にはさまる）"); StopAt = FMath::Max(0.f, Dist - Over); break; }
 				// 押す先の床（機体の前 1 m）
 				FCollisionObjectQueryParams Obj;
@@ -481,13 +529,16 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				if (bRunsM)
 				{
 					// 🔴 RI1 段 1d: 箱が本当に食い込んでいる節だけ落とす（前 = 丸の半径 = 前の面に触れて押されているだけの機体の所の節まで落ちて、止まった壁に穴が空いた）。浅い重なりは押し出しが解く
-					const float Yw = FMath::DegreesToRadians(WaveYaw);
-					const FVector2D Dx(FMath::Cos(Yw), FMath::Sin(Yw)), Dy(-Dx.Y, Dx.X);
-					const float ExA = It->Move->WaveExtentCm(Dx), ExL = It->Move->WaveExtentCm(Dy);
+					//    壁の位置 = その機体の刻みの時計での所（押し出しが当てた位置と同じ = 時計のずれ 4 刻み・47 cm を食い込みと読まない）
+					const FVector2D Dw = WaveDir2();
+					const FVector Lw = It->GetActorLocation();
+					const float TPm = (It->Move->ClkStep > 0 && It->Move->FixedDt > 0.f) ? float(double(It->Move->ClkStep) * double(It->Move->FixedDt)) : Now;
+					const float Dp = WaveDistAt(TPm);
+					const FHullW Hw = HullOf(FVector2D(Lw.X - (WaveOrigin.X + Dw.X * Dp), Lw.Y - (WaveOrigin.Y + Dw.Y * Dp)), Dw, FMath::DegreesToRadians(float(It->GetActorRotation().Yaw)), It->Move->HalfLenCm, It->Move->HalfWidCm);
 					for (int32 i = 0; i < NodeN; ++i)
 					{
-						const float Yi = float(i - 2) * Skill::WallNodeWM * 100.f;
-						if (HalfT + ExA - FMath::Abs(float(L.X)) > 30.f && HalfW + ExL - FMath::Abs(float(L.Y) - Yi) > 30.f) { Mask &= ~uint8(1 << i); }
+						FVector2D Nn(0.f, 0.f);
+						if (BoxOver(Hw, float(i - 2) * Skill::WallNodeWM * 100.f, HalfW, HalfT, 0.f, Nn) > 30.f) { Mask &= ~uint8(1 << i); }
 					}
 					continue;
 				}
@@ -509,6 +560,13 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	// 🔴 崩れる時刻も、手元の先行分で合わせる（消える知らせを待つと、壁に押し付けていた自機が遅れの分だけ止まったままになる = 形 A で戻し 37.8 cm）
 	const bool bSolid = (Now + Lead) >= SolidTime && (Now + Lead) < EndTime;
 	if (HasAuthority() && bWave && bSolid) { ThruCount(); }   // 計器（RI1 段 1d）
+#if !UE_BUILD_SHIPPING
+	if (HasAuthority() && bWave && bSolid && !bBreakTested && Now >= SolidTime + 0.5f && XGearCCTestWall::BreakTest() != 0)
+	{
+		bBreakTested = true;   // 計器（xgear.CCWallBreakTest = 節のビット）: 固まって 0.5 秒後に、弾で割れたのと同じ道（DamageNode）で割る
+		for (int32 i = 0; i < NodeN; ++i) { bool bB = false; if (XGearCCTestWall::BreakTest() & (1 << i)) { DamageNode(Boxes[i], 1.0e6f, 1 - int32(Team), bB); } }
+	}
+#endif
 	const float GrowK = bWave ? 1.f : FMath::Clamp((Now - GrowFrom) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);   // 🔴 §5t: 進む壁は初めから立っている
 	const bool bView = W->GetNetMode() != NM_DedicatedServer;
 	if (bView && !bMatInit)

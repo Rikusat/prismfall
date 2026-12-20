@@ -51,6 +51,12 @@ public:
 	float WaveHalfSpanCm() const;                                // 生きている節の端までの半幅（壁の中心から）
 	// 🔴 RI1 段 1d: 生きている節の続き（並び）= 壁の横の向きの四角（中心・半幅 cm・最大 3 つ）。運動の押し・サーバーの決め・bot の目・見えが同じ物を読む
 	static int32 LatRuns(uint8 InMask, float OutC[3], float OutH[3]);
+	// 機体の箱（向きつき）を壁の枠で読んだ物（A = 進む向きの位置・L = 横の位置・Fa / Fl = 船体の前の向き・Hl / Hw = 半長・半幅。cm）
+	struct FHullW { float A = 0.f, L = 0.f, Fa = 1.f, Fl = 0.f, Hl = 0.f, Hw = 0.f; };
+	static FHullW HullOf(const FVector2D& RelCm, const FVector2D& WallDir, float HullYawRad, float HalfLenCm, float HalfWidCm);
+	// 並びの四角（横の中心 Cr・半幅 Hr・厚みの半分 HalfT）との重なり = 4 つの軸でいちばん浅い物（cm・0 = 離れている）。OutN = 出す向き（壁の枠: X = 進む向き・Y = 横）
+	static float BoxOver(const FHullW& H, float Cr, float Hr, float HalfTCm, float PadCm, FVector2D& OutN);
+	static float RunsOver(uint8 InMask, const FHullW& H, float HalfTCm, float PadCm);   // 生きている並びの中でいちばん深い重なり
 	static float LatOverCm(uint8 InMask, float LatCm, float ExtCm);   // 機体の横の幅（中心 ± 張り出し）と、いちばん重なる並びとの重なり cm（0 以下 = どの節の前でもない）
 	float WaveFloorZ = 0.f;                                      // 今の中心の床の高さ（両側で引く）
 	bool bWaveZInit = false;
@@ -83,6 +89,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Boxes;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs;
 	int32 SolidState[5] = { -1, -1, -1, -1, -1 };
+	bool bBreakTested = false;   // 計器: xgear.CCWallBreakTest（開発の版だけ）
 	bool bMatInit = false;
 	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;   // §5t: 進む間 / 固まった後の濃さ
 	int32 WaveLookPh = -1;

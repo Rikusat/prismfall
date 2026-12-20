@@ -10,6 +10,7 @@ class AXGearCCWall;
 
 namespace XGearCCTestWall
 {
+	int32 BreakTest();   // xgear.CCWallBreakTest（節のビット・既定 0）= 固まって 0.5 秒後にその節を割る（bot の頭が割れた所を通るかを、本当の試合で測る）
 	bool PushOffSolid();   // xgear.CCWallPushOff 1 = 切り分けの口: 固まった後の壁を運動の押し出しから外す（当たりの箱だけになる）。既定 0・製品の版では 0 のまま
 	void ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCWall* Wl, float HeadDeg);   // 1 行 = その機体が、その向きで、壁の真ん中の線の上に居たら何に当たるか
 	void ClientDrive(AXGearCCPawn* Me, float Dt);                                              // xgear.CCNetAutoSkill 7 = 台本 63 のクライアントの側（前へ走る・手元の幅を出す）

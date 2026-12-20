@@ -1509,7 +1509,6 @@ FORCENOINLINE void UXGearCCMovement::WavePushRuns(const FVector& Cur, FVector& D
 	constexpr float PadCm = 2.f;          // 面からの余白（前の押し出しと同じ 2 cm）
 	constexpr float FrontMaxCm = 60.f;   // これより浅い重なり = 正面から来た（1 刻みの動き 33 cm + 壁の進み 12 cm より広く）
 	const float Yr = UpdatedComponent ? FMath::DegreesToRadians(float(UpdatedComponent->GetComponentRotation().Yaw)) : 0.f;
-	const FVector2D Fw(FMath::Cos(Yr), FMath::Sin(Yr)), Rt(-Fw.Y, Fw.X);
 	for (int32 i = 0; i < NWave; ++i)
 	{
 		if (Tc >= double(WaveEndS[i]) || WaveMask[i] == 0) { continue; }
@@ -1528,29 +1527,12 @@ FORCENOINLINE void UXGearCCMovement::WavePushRuns(const FVector& Cur, FVector& D
 		const FVector2D Rel = FVector2D(Cur.X + Delta.X, Cur.Y + Delta.Y) - C;   // この刻みで動いた後の所
 		const float A0 = float(FVector2D::DotProduct(Rel, Dw)), L0 = float(FVector2D::DotProduct(Rel, Rw));
 		const float Ht = WaveHalfThickCm[i] + PadCm;
-		// 機体の箱の軸（壁の枠）
-		const float Fa = float(FVector2D::DotProduct(Fw, Dw)), Fl = float(FVector2D::DotProduct(Fw, Rw)), Ra = float(FVector2D::DotProduct(Rt, Dw)), Rl = float(FVector2D::DotProduct(Rt, Rw));
-		const float ExA = FMath::Abs(Fa) * HalfLenCm + FMath::Abs(Ra) * HalfWidCm, ExL = FMath::Abs(Fl) * HalfLenCm + FMath::Abs(Rl) * HalfWidCm;
+		// 機体の箱（壁の枠）。重なりの計算 = AXGearCCWall::BoxOver（サーバーの「押せない」「節を落とす」決めと同じ 1 つの式）
+		AXGearCCWall::FHullW Hb = AXGearCCWall::HullOf(Rel, Dw, Yr, HalfLenCm, HalfWidCm);
+		const float ExA = FMath::Abs(Hb.Fa) * HalfLenCm + FMath::Abs(Hb.Fl) * HalfWidCm;
 		const float Front0 = Ht + ExA - FMath::Abs(A0);   // 前後の重なり（この刻みの始め）
 		if (Front0 <= 0.f) { continue; }                  // 壁の帯の外
-		// 四角 r との重なり（4 つの軸のうち、いちばん浅い物）。0 = 離れている。N = 出す向き（壁の枠: x = 進む向き・y = 横）
-		auto Overlap = [&](int32 r, float A, float L, FVector2D& N) -> float
-		{
-			const float Dl = L - RunC[r], Hr = RunH[r] + PadCm;
-			float Best = Ht + ExA - FMath::Abs(A);
-			if (Best <= 0.f) { return 0.f; }
-			N = FVector2D((A >= 0.f) ? 1.f : -1.f, 0.f);   // 🔴 監査 β §5t 破-A と同じ: 前の機体は前へ・後ろの機体は後ろへ（真ん中の面で決める）
-			const float O1 = Hr + ExL - FMath::Abs(Dl);
-			if (O1 <= 0.f) { return 0.f; }
-			if (O1 < Best) { Best = O1; N = FVector2D(0.f, (Dl >= 0.f) ? 1.f : -1.f); }
-			const float P2 = A * Fa + Dl * Fl, O2 = HalfLenCm + Ht * FMath::Abs(Fa) + Hr * FMath::Abs(Fl) - FMath::Abs(P2);
-			if (O2 <= 0.f) { return 0.f; }
-			if (O2 < Best - 0.01f) { Best = O2; const float S2 = (P2 >= 0.f) ? 1.f : -1.f; N = FVector2D(Fa * S2, Fl * S2); }
-			const float P3 = A * Ra + Dl * Rl, O3 = HalfWidCm + Ht * FMath::Abs(Ra) + Hr * FMath::Abs(Rl) - FMath::Abs(P3);
-			if (O3 <= 0.f) { return 0.f; }
-			if (O3 < Best - 0.01f) { Best = O3; const float S3 = (P3 >= 0.f) ? 1.f : -1.f; N = FVector2D(Ra * S3, Rl * S3); }
-			return Best;
-		};
+		auto Overlap = [&](int32 r, float Aa, float Ll, FVector2D& N) -> float { Hb.A = Aa; Hb.L = Ll; return AXGearCCWall::BoxOver(Hb, RunC[r], RunH[r], WaveHalfThickCm[i], PadCm, N); };
 		float A = A0, L = L0;
 		FVector2D Nm[8];
 		int32 NN = 0;

@@ -20,6 +20,7 @@ using namespace XGearCC;
 #if UE_BUILD_SHIPPING
 
 bool XGearCCTestWall::PushOffSolid() { return false; }
+int32 XGearCCTestWall::BreakTest() { return 0; }
 void XGearCCTestWall::ScanRow(const TCHAR*, AXGearCCPawn*, const AXGearCCWall*, float) {}
 void XGearCCTestWall::ClientDrive(AXGearCCPawn*, float) {}
 bool UXGearCCRules::TickTestWall() { return false; }
@@ -30,6 +31,10 @@ static int32 GXGearCCWallPushOff = 0;
 static FAutoConsoleVariableRef CVarXGearCCWallPushOff(TEXT("xgear.CCWallPushOff"), GXGearCCWallPushOff,
 	TEXT("CC RI1 段 1d の切り分けの口（計器）: 1 = 固まった後の進む壁を、運動の押し出しから外す（当たりの箱だけになる）。既定 0 = 今の振る舞い"), ECVF_Cheat);
 bool XGearCCTestWall::PushOffSolid() { return GXGearCCWallPushOff != 0; }
+static int32 GXGearCCWallBreakTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCWallBreakTest(TEXT("xgear.CCWallBreakTest"), GXGearCCWallBreakTest,
+	TEXT("CC RI1 段 1d の計器: 節のビット（例 4 = 真ん中・3 = 左の 2 枚）= 進む壁が固まって 0.5 秒後に、その節を弾で割れたのと同じ道で割る。既定 0 = 何もしない"), ECVF_Cheat);
+int32 XGearCCTestWall::BreakTest() { return GXGearCCWallBreakTest & 31; }
 
 namespace
 {
