@@ -888,7 +888,7 @@ MATS.update({
 _SPK2_HEAD = (
     "float3 w = float3(UV.x, UV.y, UV1.x); float te = UV1.y; float3 a = float3(UV2.x, UV2.y, sqrt(max(1.0 - dot(UV2, UV2), 0.01)));"
     " float he = UV3.x; float hs = UV3.y; float rs = Vc.r; float sr = Vc.b;"
-    " float fr = saturate((te - 0.34) / 0.56);"
+    " float fr = saturate((te - 0.34) / 0.70);"
     " float tb = 0.30 * (1.0 - fr) + 0.10 * sr; float x = saturate((P1 - tb) / 0.50) * step(0.0, P1);"   # 砕ける進み 0〜1（外の杭から・片ごとにずらす）
 )
 ICE_SPIKE2 = (
@@ -897,7 +897,7 @@ ICE_SPIKE2 = (
     " float r0 = pow(saturate(Vc.g), 2.2) * 64.0; float u = Vc.a;"
     " float3 n = normalize(N); float3 v = normalize(V); float ndv = abs(dot(n, v)); float fres = pow(1.0 - ndv, 2.5);"
     " float du = min(u, 1.0 - u); float de = lerp(du, (du - 0.5 * tw) / max(1.0 - tw, 0.08), step(1.0, he));"
-    " float edge = 1.0 - smoothstep(0.0, fwidth(de) * 1.5 + 0.03, de);"                                 # 稜線（面取りの照り）
+    " float edge = 1.0 - smoothstep(0.0, fwidth(de) * 2.0 + 0.055, de);"                                # 稜線（面取りの照り・第 2 ラウンド = 太く）
     " float shl = 1.0 - smoothstep(0.0, fwidth(he) * 1.5 + 0.03, abs(he - 1.0));"                        # 肩の線
     " float3 sun = normalize(float3(-0.55, -0.37, 0.50));"
     " float3 rl = reflect(-v, n); float3 rr = refract(-v, n, 0.66); rr = lerp(-v, rr, step(0.001, dot(rr, rr)));"
@@ -910,7 +910,7 @@ ICE_SPIKE2 = (
     " float3 cn = cross(rloc, a); float cd = abs(dot(w, cn)) / max(length(cn), 0.05);"
     " float core = exp(-pow(cd / max(r0 * 0.24, 1.6), 2.0)) * (0.30 + 0.70 * smoothstep(0.0, 0.22, hn)) * (1.0 - 0.55 * smoothstep(0.72, 1.0, hn));"
     " float3 team = Col.rgb; float3 ice = " + ICE_L + ";"
-    " float3 body = team * lerp(0.26, 1.10, smoothstep(0.30, 1.05, ei)) * (0.55 + 0.80 * fh);"
+    " float3 body = team * lerp(0.14, 0.90, smoothstep(0.30, 1.05, ei)) * (0.45 + 0.95 * fh);"
     " body = lerp(body, ice * 1.6, saturate(pow(saturate(er - 0.55), 1.5) * 0.9 * (0.20 + 0.80 * fres)));"
     " float3 col = body + team * (2.4 * core) + " + WHITE + " * (core * core * 1.3);"
     " float root = 1.0 - smoothstep(0.0, 0.085, hn); col = lerp(col, " + WHITE + " * 1.8, root * 0.72);"      # 根元の乳白
@@ -919,7 +919,7 @@ ICE_SPIKE2 = (
     " float age = P0 - te;"
     " float tipf = sin(saturate((age - 0.12) / 0.10) * 3.14159265) * smoothstep(1.2, 2.0, he) * step(P1, 0.0); col = col + " + WHITE + " * (tipf * 2.0);"
     " col = lerp(col, " + WHITE + " * 2.0, saturate(edge * 0.9 + shl * 0.45));"
-    " float al = max(lerp(0.72, 0.94, saturate(fres + core * 0.6 + root * 0.6)), edge * 0.97) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
+    " float al = max(lerp(0.80, 0.96, saturate(fres + core * 0.6 + root * 0.6)), edge * 0.97) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
     " return float4(col * SK, saturate(al) * Col.a * P2);"
 )
 ICE_SPIKE2_WPO = (
@@ -944,12 +944,12 @@ JELLY2 = (
     " float ew = lerp(1.2, 2.6, inner); float edge = 1.0 - smoothstep(ew * 0.3, ew, de);"               # 面の線（薄く）
     " float scan = smoothstep(0.90, 1.0, frac(hv * 6.0 - Tm * 0.6)) * 0.10;"                           # 走査線（薄く）
     " float3 lime = Col.rgb;"
-    " float3 col = lime * lerp(1.05, 1.9, inner) + " + WHITE + " * (0.10 * fr + 0.70 * inner * inner);"
-    " float al = lerp(0.14, 0.40, inner) + fr * lerp(0.90, 0.45, inner) + edge * lerp(0.30, 0.30, inner) + scan;"
+    " float3 col = lime * lerp(1.05, 1.5, inner) + " + WHITE + " * (0.30 * fr * fr + 0.25 * inner * inner);"
+    " float al = lerp(0.10, 0.22, inner) + fr * lerp(0.95, 0.60, inner) + edge * lerp(0.26, 0.26, inner) + scan;"
     " float df = saturate((Sdp - Pd) / 45.0);"                                                          # 物（機体・床）との交わりを柔らかく
     " float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1);"
     " al = lerp(al * df, pow(ndv, 2.2) * 0.13 * df, halo); col = lerp(col, lime * 1.5, halo);"          # にじみ = 輪郭へ向けて消える光の塊
-    " al = lerp(al, pow(saturate(hv), 1.8) * 0.55, flo); col = lerp(col, lime * 1.35, flo);"            # 床の光 = 中心が濃い円盤
+    " al = lerp(al, pow(saturate(hv), 1.5) * 0.85, flo); col = lerp(col, lime * 0.95, flo);"            # 床の光 = 中心が濃い円盤
     " return float4(col, saturate(al) * (1.0 - saturate(P3)) * Col.a * P2);"
 )
 # ---- 柔らかい光の帯（暗い縁なし）: クラゲの糸（網 Ribbon・カメラへ向く）と当たりの輪（網 RingMid）。P1 = 1 で両端を細く薄く / P2 = 芯の明るさ
@@ -967,7 +967,7 @@ MATS.update({
                    team=False, usage="mesh", nf=(40.0, 90.0)),
     "HoloThread": dict(code=HOLO_THREAD, inputs=["UV"], params=dict(P4), vparams=dict(COLP), wpo=BEAM_WPO, wpo_inputs=["Lp", "Ox", "Oy", "Cp", "Wp"], team=False, usage="mesh", nf=(60.0, 140.0)),
     "HoloFlat": dict(code=HOLO_THREAD, inputs=["UV"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
-    "MistI": dict(code=sub(FB_DUST, DCOL=v3(0.78, 0.93, 1.0), DOP=0.42), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle"),   # 氷の色のもや（光を受けない = 夜も沈まない）
+    "MistI": dict(code=sub(FB_DUST, DCOL=v3(0.86, 0.97, 1.0), DOP=0.26), inputs=["UV", "Rt", "Sd", "Lin"], tex=["Dust"], team=False, seed="world", usage="particle"),   # 氷の色のもや（光を受けない = 夜も沈まない）
 })
 VER = "x2-v55"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 

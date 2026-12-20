@@ -335,7 +335,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	{
 		const FVector D = B - A; const float Len = float(D.Size());
 		if (Len < 4.f) { return; }
-		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, Wd / 100.f, 1.f)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, Al * 2.5f)), Len, 0.f, 1.0f, 0.f);
+		X2Draw(Key, TEXT("Ribbon"), TEXT("Thread_N"), FTransform(D.Rotation(), A, FVector(Len / 100.f, Wd / 100.f, 1.f)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, Al * 2.5f)), Len, 0.f, 1.7f, 0.f);
 	};
 	auto LineH = [&](uint64 Key, const FVector& A, const FVector& B, float Al, float Wd, float Taper)
 	{
@@ -390,7 +390,9 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	const float Sz = 0.85f * KSz * XEo(Tt / 0.15f) * (0.62f + 0.38f * FMath::Clamp(U / 0.30f, 0.f, 1.f)) * (1.f - 0.15f * U);   // 傘の半径 m
 	const float WdK = 1.20f - 0.46f * C, HtK = 0.78f + 0.56f * C;   // 縮む = 細く長く（幅 0.74・高さ 1.34）/ 開く = 広く平たく（幅 1.20・高さ 0.78）
 	const float Open = 1.f - 0.9f * C;
-	const FQuat Q0 = FRotationMatrix::MakeFromZ(Dir).ToQuat();
+	// 🔴 第 2 ラウンド（批評 r1 = 真後ろから見て同心円の的に見えた）: 傘の軸を立てる = 進む向きへ 約 30° 傾いた上向き（横顔が見える = 傘が上・口が下・糸が下へ垂れて後ろへ流れる）
+	const FVector Axis = (Up * 0.86f + Dir * 0.50f).GetSafeNormal();
+	const FQuat Q0 = FRotationMatrix::MakeFromZ(Axis).ToQuat();
 	const float FloorZ = H.FloorZ;
 	if (Tt < 0.25f)   // 出（砲口の光の輪）
 	{
@@ -404,10 +406,9 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin), Pos, S3), Lime, Open, 0.f, 1.f, 0.f);
 		if (!bNeg)
 		{
-			X2Draw(XK(Obj, 2), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, -Spin * 1.7f + 0.6f), Pos + Dir * (Sz * HtK * 10.f), S3 * 0.64f), Lime, Open, 0.5f, 1.f, 0.f);
-			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin * 2.3f + 1.9f), Pos + Dir * (Sz * HtK * 18.f), S3 * 0.34f), Lime, Open, 1.f, 1.f, 0.f);
+			X2Draw(XK(Obj, 2), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, -Spin * 1.7f + 0.6f), Pos + Axis * (Sz * HtK * 12.f), S3 * 0.62f), Lime, Open, 0.6f, 0.85f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床をうっすら黄緑に = 点の光は増やさない・設計 §8.7）
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Dir * (Sz * 25.f), FVector(Sz * 1.6f)), Lime, 1.f, 2.f, 0.85f + 0.15f * C, 0.f);
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Axis * (Sz * 20.f), FVector(Sz * 1.55f)), Lime, 1.f, 2.f, 0.85f + 0.15f * C, 0.f);
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.3f + Hgt / 260.f);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.75f * FMath::Exp(-Hgt / 330.f), 0.f);
@@ -441,10 +442,11 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			for (int32 s = 0; s < 4; ++s)
 			{
 				const float Cs = Contract((Tt - 0.07f * float(s + 1)) / KPulse);
-				const float Back = Sz * (30.f + 46.f * float(s + 1));
-				const float Fl = (1.f - 0.20f * float(s + 1)) * (1.15f - 0.55f * Cs);
+				const float Back = Sz * (22.f + 30.f * float(s + 1));
+				const float Fl = (1.f - 0.17f * float(s + 1)) * (1.15f - 0.55f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (8.f + 10.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
-				const FVector B = Past(Back) + Rd * (RimR * Fl) + Tg * Sw;
+				const float Drop = Sz * (34.f + 40.f * float(s)) * float(s + 1) * (0.75f + 0.45f * Cs);   // 傘の口から下へ垂れる長さ（縮む時に伸びる = 水を押し出す）
+				const FVector B = Pos + (Past(Back) - Pos) + Rd * (RimR * Fl) - Axis * Drop + Tg * Sw;
 				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.15f * float(s), (12.f - 2.2f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
@@ -469,14 +471,14 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		if (Un < 1.f)
 		{
 			const float S = SzH * (1.f + 0.9f * XEo(Un));
-			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, P3 - Up * (120.f * XEo(Un)), FVector(S * 1.25f, S * 1.25f, S * 0.62f)), Lime, 1.f, 0.f, 1.f - Un, XEi(Un));
-			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, P3, FVector(SzH * 0.36f * (1.f + 2.2f * XEo(Un)))), Lime, 1.f, 1.f, 1.f - Un, Un);
+			X2Draw(XK(Obj, 1), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, P3 - Up * (150.f * XEo(Un)), FVector(S * 1.55f, S * 1.55f, S * 0.70f)), Lime, 1.f, 0.f, 1.f - Un * Un, XEi(Un));
 		}
-		for (int32 r = 0; r < (bNeg ? 0 : 3); ++r)
+		for (int32 r = 0; r < (bNeg ? 0 : 4); ++r)
 		{
-			const float Xr = FMath::Clamp((HitAge - 0.16f * float(r)) / 0.85f, 0.f, 1.f);
+			// 輪 2 重 × 2 組（機体を下から上へ通る・組の中は 0.07 秒ずらす）
+			const float Xr = FMath::Clamp((HitAge - 0.22f * float(r / 2) - 0.07f * float(r % 2)) / 0.80f, 0.f, 1.f);
 			if (Xr <= 0.f || Xr >= 1.f) { continue; }
-			X2Draw(XK(Obj, 14 + r), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-60.f + 210.f * XEo(Xr)), FVector(2.2f - 0.5f * Xr)), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
+			X2Draw(XK(Obj, 14 + r), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To + Up * (-70.f + 230.f * XEo(Xr)), FVector((2.1f + 0.35f * float(r % 2)) * (1.f - 0.18f * Xr))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, FMath::Sin(Xr * PI) * 2.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 	}
 	return true;

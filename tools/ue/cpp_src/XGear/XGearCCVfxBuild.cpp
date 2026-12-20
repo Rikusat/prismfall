@@ -1692,7 +1692,7 @@ namespace
 		Add(TEXT("Gp_X3Frost"),    { X1Puff(TEXT("MistI@N"), 2, 170.f, 270.f, 0.55f, 0.90f, 90.f, 30.f, 90.f, 40.f), X1Puff(TEXT("GlintI@N"), 4, 50.f, 90.f, 0.45f, 0.75f, 110.f, 30.f, 110.f, 60.f, 0.03f) });   // 広がる先の白いもや
 		Add(TEXT("Gp_X3Chip"),     { Cry(TEXT("CrystalI@N"), 0, 5, 0.40f, 0.60f, 160.f, 400.f, 70.f, 0.14f, 0.30f, -1500.f, 0.4f), X1Puff(TEXT("GlintI@N"), 3, 36.f, 60.f, 0.35f, 0.50f, 30.f, 40.f, 140.f, -200.f) });   // 杭の根元から飛ぶ小さなかけら
 		Add(TEXT("Gp_X3Mote"),     { X1Puff(TEXT("GlintI@N"), 3, 70.f, 120.f, 1.8f, 2.6f, 180.f, 60.f, 150.f, 110.f) });   // 場が続く間に昇る光の粒
-		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 8, 0.50f, 0.80f, 180.f, 560.f, 80.f, 0.20f, 0.42f, -1200.f, 0.5f), X1Puff(TEXT("MistI@N"), 1, 160.f, 240.f, 0.5f, 0.8f, 60.f, 30.f, 90.f, 30.f) });   // 終わり: 板と杭が砕けて持ち上がる
+		Add(TEXT("Gp_X3Shatter"),  { Cry(TEXT("CrystalI@N"), 1, 8, 0.50f, 0.80f, 180.f, 560.f, 80.f, 0.20f, 0.42f, -1200.f, 0.5f), X1Puff(TEXT("GlintI@N"), 4, 50.f, 90.f, 0.5f, 0.8f, 80.f, 40.f, 140.f, -120.f) });   // 終わり: 板と杭が砕けて持ち上がる
 		Add(TEXT("Gp_X3JellyShard"), { Cry(TEXT("CrystalL@N"), 0, 3, 0.45f, 0.70f, 20.f, 90.f, 180.f, 0.09f, 0.18f, -160.f, 1.5f), X1Puff(TEXT("GlintL@N"), 2, 36.f, 60.f, 0.50f, 0.80f, 20.f, 10.f, 30.f, -30.f) });   // 傘の縁からちぎれて後ろへ流れる薄い欠片
 		Add(TEXT("Gp_X3JellyHit"), { Cry(TEXT("CrystalL@N"), 0, 12, 0.45f, 0.75f, 150.f, 520.f, 180.f, 0.12f, 0.24f, -900.f, 0.8f), X1Puff(TEXT("GlintL@N"), 10, 45.f, 80.f, 0.6f, 1.0f, 70.f, 40.f, 140.f, -220.f, 0.03f) });   // 当たる: 傘がほどけて、光のかけらが味方へ降る
 		Add(TEXT("Gp_X3Mist"),     { X1Puff(TEXT("MistI@N"), 2, 240.f, 380.f, 2.4f, 3.4f, 220.f, 15.f, 45.f, 12.f) });   // RI1 段 1b: 場が続く間に板の上を漂う氷のもや（続く 8 秒の動く層）
