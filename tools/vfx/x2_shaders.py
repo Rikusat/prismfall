@@ -1162,7 +1162,88 @@ MATS.update({
                      team=False, usage="mesh", onesided=True, opaque=True),
     "IceSherbet": dict(MATS["IcePlate"], code=sub(ICE_SHERBET, CK=1.10, WK=2.1, RK=2.6, TA=7.0, TB=5.0), inputs=["UV", "Tm", "V", "Ox", "Vc"], tex=["IceCell", "IceGrit", "IceNet"]),
 })
-VER = "x2-v56"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+# ---- ディフェンダーの壁（Q）の新しい形の材（網 SM_X2_WallN_0〜4・xgear.CC5t のビット 128）: 三角に割った多面の結晶。存在感は線の太さでなく、面ごとの明暗・見る向きで変わる照り・中の光・足元の光で出す（線 = Ric が合格にした細い方と同じ太さ）
+#      EdgeL / EdgeR = 節の左 / 右の端（0 = 隣の節が在る・1 = 隣が割れた・無い・0.35 = 壁の端）
+CRYSTAL_WALL3 = (
+    "float d = min(UV.x, min(UV.y, UV1.x)); float rnd = UV1.y; float kind = UV3.x; float rnd2 = UV3.y; float z = UV2.y; float zc = z * 500.0; float hf = saturate(Vc.g);"
+    " float isf = step(0.9, kind); float isb = step(kind, 0.1); float isr = step(abs(kind - 0.75), 0.1); float isc = step(abs(kind - 0.25), 0.1); float isg = step(abs(kind - 0.5), 0.1);"
+    " float3 v = normalize(V); float3 ox = normalize(Ox); float3 ay = float3(-ox.y, ox.x, 0.0); float side = dot(ox, v);"
+    " float back = saturate(isf * step(side, 0.0) + isb * step(0.0, side));"
+    " float3 sat = F.sat(Team); float3 n = normalize(N); float3 tn = Team / max(max(Team.r, Team.g), max(Team.b, 0.001)); float3 lite = lerp(sat, tn, 0.42);"
+    " float px = max(Pd * 0.0015, 1.0);"
+    # 節の境（1 枚 = 280 cm）: 隣が在る間は弱い線・割れたら強い線と割れ口の光
+    " float yb = frac((UV2.x + 1.0) * 2.5) * 280.0; float eL = yb; float eR = 280.0 - yb; float eB = min(eL, eR); float Ek = lerp(EdgeR, EdgeL, step(eL, eR));"
+    " float isB = 1.0 - smoothstep(px * 1.4, px * 2.6, eB);"
+    " float seamk = saturate((isf + isb) * (1.0 - back) + isr * 0.30 + isc * 0.8) * lerp(1.0, max(0.42, step(0.5, Ek)), isB);"
+    " float seam = (1.0 - smoothstep(px * 0.6, px * 1.6, d)) * seamk;"
+    " float halo = exp(-max(d - px, 0.0) / (px * 1.6 + 3.5)) * seamk;"
+    " float vd = min(max(UV.x, UV.y), min(max(UV.y, UV1.x), max(UV.x, UV1.x)));"
+    " float star = exp(-vd / (px * 2.2 + 3.0)) * seamk;"
+    # 面の明暗: 決まった日の向き（世界）と、見る向きに付いて回る灯の半々 = 動くと面が入れ替わりに光る
+    " float3 Lw = normalize(float3(-0.42, 0.38, 0.82)); float3 Lc = normalize(v * 0.55 + float3(0.0, 0.0, 0.85) + ay * 0.60);"
+    " float key = dot(n, Lw) * 0.40 + dot(n, Lc) * 0.75;"
+    " float f0 = saturate(key * 1.15 - 0.12); float lev = f0 * f0 * (3.0 - 2.0 * f0) * (0.78 + 0.44 * rnd);"
+    " float3 r = reflect(-v, n); float g1 = pow(saturate(dot(r, Lc)), 22.0); float g2 = pow(saturate(dot(r, normalize(float3(0.60, -0.62, 0.45)))), 7.0); float fr = pow(1.0 - saturate(abs(dot(n, v))), 3.0);"
+    # 中の光: 面ごとにずれて屈む（多面の結晶の中に見える筋）
+    " float2 qi = float2(UV2.x * 7.0, z * 5.0) - float2(dot(v, ay), v.z) / max(abs(side), 0.35) * 0.55;"
+    " float4 ni = Texture2DSample(IceNet, IceNetSampler, qi * (0.16 + 0.10 * rnd2) + float2(rnd, rnd2) * 3.7);"      # 中のひびと霜（面ごとに違う所）
+    " float wisp = saturate(ni.b * 1.5 - 0.45); float vein = ni.r * (0.35 + 0.65 * ni.a);"
+    " float3 col = lerp(sat * 0.40, sat * 0.98, smoothstep(0.0, 0.55, lev));"                           # 影の面 = 深い色 → 中くらい
+    " col = lerp(col, lite * 1.22, smoothstep(0.50, 1.05, lev));"                                        # 光の当たる面
+    " col = col * lerp(1.18, 0.78, smoothstep(0.0, 46.0, d)) * (0.80 + 0.42 * wisp);"                    # 面の中のむら: 角の近くが明るく・真ん中が深い + 屈んで見える筋
+    " col = col + lite * (0.16 * wisp * wisp + 0.55 * vein) + " + WHITE + " * (1.3 * g1 * rnd2) + lite * (0.30 * g2);"
+    " col = col + lite * (0.38 * exp(-d / 13.0) * (1.0 - back) * (0.4 + 0.6 * lev));"                    # 角に集まる光（チームの色）
+    # 頂のそば = 白く透ける面（上から光が入る）
+    " float pale = smoothstep(0.50, 0.96, hf) * smoothstep(0.10, 0.60, lev * 0.7 + 0.45 * rnd2); pale = saturate(pale + isr * 0.75);"
+    " col = lerp(col, lerp(tn, " + WHITE + ", 0.20) * (0.70 + 0.90 * saturate(lev)), pale * 0.74);"
+    # 足元の光: 白い帯と、面を上る炎のような舌
+    " float nt = Texture2DSample(Noise, NoiseSampler, float2(zc / 1500.0 - Tm * 0.035, UV2.x * 1.9 + rnd * 0.10)).b;"
+    " float tong = pow(saturate(1.0 - zc / (70.0 + 330.0 * nt * nt + 40.0 * rnd)), 1.6); float ct = 1.0 - smoothstep(3.0, 14.0, zc);"
+    " col = lerp(col, lerp(lite, " + WHITE + ", 0.10 + 0.62 * tong) * 2.7, saturate(tong * 1.35)); col = lerp(col, " + WHITE + " * 3.2, ct);"
+    " float nearK = lerp(0.10, 1.0, saturate((Pd - 250.0) / 550.0));"
+    " float faceA = saturate(lerp(0.88, 0.95, saturate(lev)) + 0.06 * fr) * lerp(1.0, 0.82, pale); faceA = max(faceA, tong * 0.95) * nearK;"
+    # 割れ口: 隣の節が無い端に光の縁
+    " float fx = exp(-eB / 26.0) * saturate(Ek * 1.4 - 0.4) * (0.55 + 0.45 * vein) * (1.0 - back);"
+    " col = col + lite * (1.1 * fx);"
+    " float capOn = lerp(1.0, saturate(lerp(EdgeL, EdgeR, step(0.5, Vc.b)) * 8.0), isc); "
+    " float3 seamC = lerp(sat * GB, " + WHITE + " * GC, saturate(seam * (0.72 + 0.28 * star)));"
+    " col = lerp(col, seamC, max(seam * 0.92, halo * 0.34)); col = lerp(col, " + WHITE + " * GC, star * 0.45);"
+    " float lineK = lerp(0.35, 1.0, saturate((Pd - 300.0) / 900.0));"
+    " float al = max(faceA, max(max(seam * 0.95, halo * 0.30), star * 0.55) * lineK);"
+    " col = col * lerp(1.0, 0.50, back); al = al * lerp(1.0, 0.14, back);"
+    # 進む間（Phase 0）= 薄く・下から上へ光の帯が流れる。固まった瞬間（Flash 1 → 0）= 継ぎ目が白く閃く
+    " float mv = 1.0 - saturate(Phase);"
+    " float sweep = pow(saturate(1.0 - abs(frac(z * 1.5 - Tm * 1.4) - 0.5) * 2.6), 2.0);"
+    " float farK = saturate((Pd - 600.0) / 900.0);"
+    " float alMv = max(faceA * (0.10 + 0.22 * sweep), max(seam * 0.42, halo * 0.10)) * lerp(1.0, 0.14, smoothstep(0.12, 0.80, z));"
+    " al = lerp(al, lerp(alMv, al * (0.66 + 0.20 * sweep), farK), mv);"
+    " col = col + sat * (1.4 * sweep * mv);"
+    " col = lerp(col, " + WHITE + " * GC, saturate(Flash * (0.25 + 0.75 * max(seam, halo))));"
+    " al = saturate(al + Flash * 0.30);"
+    " col = lerp(sat * (GB * 0.55), col, lerp(0.30, 1.0, saturate((Pd - 300.0) / 900.0)) * lerp(1.0, lerp(0.45, 0.90, farK), mv));"
+    # 被弾
+    " float hr = max(max(G.ring(Wp, Hit0, Tm, 420.0, 60.0), G.ring(Wp, Hit1, Tm, 420.0, 60.0)), max(G.ring(Wp, Hit2, Tm, 420.0, 60.0), G.ring(Wp, Hit3, Tm, 420.0, 60.0)));"
+    " float hh = max(max(G.flash(Wp, Hit0, Tm, 130.0), G.flash(Wp, Hit1, Tm, 130.0)), max(G.flash(Wp, Hit2, Tm, 130.0), G.flash(Wp, Hit3, Tm, 130.0)));"
+    " col = lerp(col, lerp(sat * GB * 1.8, " + WHITE + " * GC, 0.35 + 0.65 * max(seam, halo)), saturate(hr * (0.40 + 0.35 * rnd + 0.40 * max(seam, halo)) + hh * 0.8));"
+    " al = saturate(al + hr * (0.20 + 0.40 * max(seam, halo)) + hh * 0.55) * capOn;"
+    # 床の光の帯: 壁の足元に沿う 3 本の線 + 床へにじむ光 + 映り込みの筋（UV.x = 壁からの距離 cm・UV.y = 壁に沿う位置 cm）
+    " float u = UV.x; float pf = max(px, 1.2); float st = Texture2DSample(Noise, NoiseSampler, float2(0.31 + u / 1800.0, UV.y / 620.0)).b;"
+    " float bl = max(max((1.0 - smoothstep(pf * 1.3, pf * 2.6, abs(u - 4.0))), (1.0 - smoothstep(pf * 0.6, pf * 1.6, abs(u - 17.0))) * 0.75), (1.0 - smoothstep(pf * 0.5, pf * 1.5, abs(u - 33.0))) * 0.45);"
+    " float bd = pow(saturate(1.0 - u / 150.0), 1.6); float ba = saturate(bl * 0.95 + bd * (0.34 + 0.85 * st * st));"
+    " float3 bc = lerp(lerp(sat * 1.5, lerp(lite, " + WHITE + ", 0.25 * bd) * 2.2, bd * bd), " + WHITE + " * 3.0, bl);"
+    " col = lerp(col, bc, isg); al = lerp(al, ba * lerp(0.35, 1.0, saturate(Phase)), isg);"
+    # 生える（Grow 0 → 1）: 床から上へ・生えている境が白く光る
+    " float g = Grow * 1.08;"
+    " float cut = step(z, g);"
+    " float front = (1.0 - smoothstep(0.0, 0.07, g - z)) * cut * step(Grow, 0.999);"
+    " col = lerp(col, " + WHITE + " * GC, front);"
+    " al = saturate(al + front) * cut;"
+    " return float4(col, al);"
+)
+MATS.update({
+    "CrystalWall3": dict(MATS["CrystalWall"], code=sub(CRYSTAL_WALL3, GB=2.4, GC=3.6), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Wp", "Tm", "Team", "Ox", "Pd", "Vc"], tex=["Noise", "IceNet"], params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0, "EdgeL": 0.0, "EdgeR": 0.0}),
+})
+VER = "x2-v57"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",

@@ -299,6 +299,212 @@ def crystal_wall(seed=5):
     return nodes
 
 
+# ════ RI1 段 1d: 壁の新しい形（三角に割った多面の結晶の連なり・頂がのこぎりの歯・端ほど低い）════
+#   形の表 = tools/vfx/wall_crest.py（当たりの箱と同じ表）。節ごとに 1 つの網（原点 = 節の中心・床の高さ）。
+#   頂点の決まり（facet と同じ）に加えて: 法線 = 見えの陰影のための仮の傾き（形の平らな面より強く折れて見える = 面ごとの明暗）・色 G = 高さ ÷ その横の頂の高さ（0 = 床・1 = 頂）
+#   面の類 UV3.x = 1 前 / 0 後ろ / 0.75 頂の稜の面 / 0.25 節の端の面（色 B = 0 左・1 右）/ 0.5 床の光の帯（UV0.x = 壁の足元からの距離 cm・UV0.y = 壁に沿う位置 cm）
+def _delaunay(pts):
+    """2 次元のドロネーの三角割り（小さな点の集まり用・外側の大きな三角から足していく）"""
+    n = len(pts)
+    P = list(pts) + [(-1.0e5, -1.0e5), (1.0e5, -1.0e5), (0.0, 1.0e5)]
+    T = [(n, n + 1, n + 2)]
+
+    def circ(t):
+        (ax, ay), (bx, by), (cx, cy) = P[t[0]], P[t[1]], P[t[2]]
+        d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+        if abs(d) < 1e-9:
+            return (0.0, 0.0, 1e30)
+        ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+        uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+        return (ux, uy, (ax - ux) ** 2 + (ay - uy) ** 2)
+    C = {T[0]: circ(T[0])}
+    for i in range(n):
+        x, y = P[i]
+        bad = [t for t in T if (x - C[t][0]) ** 2 + (y - C[t][1]) ** 2 < C[t][2] * (1 - 1e-12)]
+        ed = {}
+        for t in bad:
+            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                k = (min(e), max(e)); ed[k] = ed.get(k, 0) + 1
+        T = [t for t in T if t not in bad]
+        for (a, b), c in ed.items():
+            if c == 1:
+                t = (a, b, i); T.append(t); C[t] = circ(t)
+    out = []
+    for t in T:
+        if max(t) < n:
+            (ax, ay), (bx, by), (cx, cy) = P[t[0]], P[t[1]], P[t[2]]
+            a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+            if abs(a2) > 1.0:
+                out.append(t if a2 > 0 else (t[0], t[2], t[1]))
+    return out
+
+
+def _in_poly(poly, x, y):
+    c = False; n = len(poly)
+    for i in range(n):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % n]
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+            c = not c
+    return c
+
+
+def crystal_wall3(seed=29):
+    import os
+    import runpy
+    WC = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wall_crest.py"))
+    NOTCH, CELLS, peaks, hgt = WC["NOTCH"], WC["CELLS"], WC["peaks"](), WC["height"]
+    rng = random.Random(seed)
+    half = WC["HALF"] * 100.0; W = WC["NODE_W"] * 100.0; NN = WC["NODES"]
+    BEV = 9.0                                              # 頂の稜: 真ん中が頂の高さ・前と後ろの縁は 9 cm 低い
+    BASE = -35.0                                           # 床の下まで伸ばす（坂でも隙間が見えない）
+
+    def H(y):
+        return hgt(y / 100.0) * 100.0
+
+    def depth(rr, par):
+        """点ごとの厚みの位置（当たりの箱 ±60 cm の内へ 2〜12 cm）と、陰影のための仮の出っ張り cm"""
+        return 60.0 - rr.uniform(2.0, 12.0), (1.0 if par else -1.0) * rr.uniform(30.0, 78.0)
+
+    # 節の境の点（隣の節と同じ）: 床・途中・谷
+    border = []
+    for b in range(NN + 1):
+        y = -half + b * W; h = H(y) - BEV
+        fr = (0.50,) if h < 260 else ((0.36, 0.70) if b % 2 else (0.27, 0.60))
+        zs = [0.0] + [h * (f + rng.uniform(-0.03, 0.03)) for f in fr] + [h]
+        border.append([(y, z, depth(rng, (b + i) % 2 == 0), depth(rng, (b + i) % 2 == 1)) for i, z in enumerate(zs)])
+    nodes = []
+    for nd in range(NN):
+        y0 = -half + nd * W; y1 = y0 + W; yc = (y0 + y1) / 2
+        pts = []                                           # (y, z, 前の奥行き, 後ろの奥行き)
+        pts += border[nd]; nb0 = len(border[nd])
+        pts += border[nd + 1]; nb1 = len(border[nd + 1])
+        # 頂の折れ線（左の谷 → … → 右の谷）
+        ks = [k for k in range(len(CELLS)) if CELLS[k][0] == nd]
+        cr = [nb0 - 1]
+        for j, k in enumerate(ks):
+            py, pz = peaks[k][0] * 100.0, peaks[k][1] * 100.0 - BEV
+            pts.append((py, pz, depth(rng, True), depth(rng, True))); cr.append(len(pts) - 1)
+            if k != ks[-1]:
+                ny, nz = NOTCH[k + 1][0] * 100.0, NOTCH[k + 1][1] * 100.0 - BEV
+                pts.append((ny, nz, depth(rng, False), depth(rng, False))); cr.append(len(pts) - 1)
+        cr.append(nb0 + nb1 - 1)
+        # 床の点
+        for c in range(1, 3):
+            pts.append((y0 + W * c / 3.0 + rng.uniform(-22, 22), 0.0, depth(rng, c % 2 == 0), depth(rng, c % 2 == 1)))
+        poly = [(pts[i][0], pts[i][1]) for i in cr] + [(y1, 0.0), (y0, 0.0)]
+        # 中の点: 段ごとに半分ずらす（段の数はその所の高さで決まる）
+        for r in range(1, 5):
+            for c in range(3):
+                y = y0 + W * (c + (0.28 if r % 2 else 0.72) + rng.uniform(-0.13, 0.13)) / 3.0
+                h = H(y) - BEV; nr = max(2, int(round(h / 128.0)))
+                if r >= nr:
+                    continue
+                z = h * (r + rng.uniform(-0.16, 0.16)) / nr
+                if min(y - y0, y1 - y) < 34.0 or not _in_poly(poly, y, z):
+                    continue
+                if any((y - q[0]) ** 2 + (z - q[1]) ** 2 < 62.0 ** 2 for q in pts):
+                    continue
+                # 頂の折れ線に近すぎる点は入れない（細い三角 = うるさい線）
+                near = min(_seg_d(y, z, pts[a], pts[b]) for a, b in zip(cr, cr[1:]))
+                if near < 46.0:
+                    continue
+                pts.append((y, z, depth(rng, (r + c + nd) % 2 == 0), depth(rng, (r + c + nd) % 2 == 1)))
+        tri = []
+        for t in _delaunay([(q[0], q[1]) for q in pts]):
+            cy = sum(pts[i][0] for i in t) / 3.0; cz = sum(pts[i][1] for i in t) / 3.0
+            if _in_poly(poly, cy, cz):
+                tri.append(t)
+        m = Mesh()
+
+        def uv2f(q, _yc=yc):
+            return ((q[1] + _yc) / half, q[2] / 500.0)
+
+        def put(A, B, C, nrm, rnd, kind, rnd2, sd=0.0, d3=None):
+            """1 枚（法線は渡された仮の物・3 辺までの距離 cm）"""
+            ar2 = _len(_cross(_sub(B, A), _sub(C, A)))
+            hA, hB, hC = ar2 / max(_len(_sub(C, B)), 1e-6), ar2 / max(_len(_sub(C, A)), 1e-6), ar2 / max(_len(_sub(B, A)), 1e-6)
+            if d3:
+                hA, hB, hC = d3
+            ids = []
+            for q, (u0, u1, u2) in ((A, (hA, 0.0, 0.0)), (B, (0.0, hB, 0.0)), (C, (0.0, 0.0, hC))):
+                g = min(max(q[2] / max(H(q[1] + yc), 1.0), 0.0), 1.0)
+                ids.append(m.vert(q, nrm, (u0, u1), (u2, rnd), uv2f(q), (kind, rnd2), (rnd2, g, sd, 1)))
+            m.tri(*ids)
+        for side in (1, 0):
+            sg = 1.0 if side else -1.0
+            for t in tri:
+                q = [pts[i] for i in t]
+                A, B, C = [(sg * (a[2] if side else a[3])[0], a[0] - yc, a[1]) for a in q]
+                Av, Bv, Cv = [(sg * (60.0 + (a[2] if side else a[3])[1]), a[0] - yc, a[1]) for a in q]
+                nv = _n(_cross(_sub(Bv, Av), _sub(Cv, Av)))
+                if nv[0] * sg < 0:
+                    nv = (-nv[0], -nv[1], -nv[2])
+                if side:
+                    put(A, B, C, nv, rng.random(), 1.0, rng.random())
+                else:
+                    put(A, C, B, nv, rng.random(), 0.0, rng.random())
+            # 床の下の裾（坂で隙間が見えない）
+            fl = sorted([a for a in pts if a[1] == 0.0], key=lambda a: a[0])
+            for a, b in zip(fl, fl[1:]):
+                xa, xb = sg * (a[2] if side else a[3])[0], sg * (b[2] if side else b[3])[0]
+                A, B, C, D = (xa, a[0] - yc, 0.0), (xb, b[0] - yc, 0.0), (xb, b[0] - yc, BASE), (xa, a[0] - yc, BASE)
+                nv = (sg, 0.0, 0.0); r1, r2 = rng.random(), rng.random()
+                put(A, B, C, nv, r1, 1.0 if side else 0.0, r2, d3=(99.0, 99.0, 99.0)); put(A, C, D, nv, r1, 1.0 if side else 0.0, r2, d3=(99.0, 99.0, 99.0))
+        # 頂の稜: 前の縁 → 真ん中（頂の高さ）→ 後ろの縁
+        for a, b in zip(cr, cr[1:]):
+            a, b = pts[a], pts[b]
+            ca, cb = (0.0, a[0] - yc, a[1] + BEV), (0.0, b[0] - yc, b[1] + BEV)
+            for side in (1, 0):
+                sg = 1.0 if side else -1.0
+                ea, eb = (sg * (a[2] if side else a[3])[0], a[0] - yc, a[1]), (sg * (b[2] if side else b[3])[0], b[0] - yc, b[1])
+                sl = math.atan2(b[1] - a[1], b[0] - a[0]); nv = _n((sg * 0.55, -math.sin(sl), math.cos(sl)))
+                r1, r2 = rng.random(), rng.random()
+                put(ea, eb, cb, nv, r1, 0.75, r2); put(ea, cb, ca, nv, r1, 0.75, r2)
+        # 節の端の面（隣の節が割れた・無い時だけ材が描く）
+        for bi, yb, sd in ((nd, -W / 2, 0.0), (nd + 1, W / 2, 1.0)):
+            col = border[bi]; nv0 = -1.0 if sd < 0.5 else 1.0
+            for j, (a, b) in enumerate(zip(col, col[1:])):
+                A, B, C, D = (a[2][0], yb, a[1]), (-a[3][0], yb, a[1]), (-b[3][0], yb, b[1]), (b[2][0], yb, b[1])
+                t = rng.uniform(-0.55, 0.55)
+                nv = _n((t, nv0, 0.35)); nw = _n((-t, nv0, -0.1))
+                if j % 2:
+                    put(A, B, C, nv, rng.random(), 0.25, rng.random(), sd); put(A, C, D, nw, rng.random(), 0.25, rng.random(), sd)
+                else:
+                    put(A, B, D, nv, rng.random(), 0.25, rng.random(), sd); put(B, C, D, nw, rng.random(), 0.25, rng.random(), sd)
+            a = col[-1]
+            put((a[2][0], yb, a[1]), (-a[3][0], yb, a[1]), (0.0, yb, a[1] + BEV), (0.0, nv0, 0.2), rng.random(), 0.25, rng.random(), sd)
+        # 床の光の帯（前と後ろ・両端の節は端もまわる）
+        z = 2.5; R = 150.0
+
+        def band(a, b, ua, ub):
+            """a・b = 足元の点 (x, y, 外の向き)。4 角 1 枚"""
+            (ax, ay, adx, ady), (bx, by, bdx, bdy) = a, b
+            ids = []
+            for (x, y, u, w) in ((ax, ay, 0.0, ua), (bx, by, 0.0, ub), (bx + bdx * R, by + bdy * R, R, ub), (ax + adx * R, ay + ady * R, R, ua)):
+                ids.append(m.vert((x, y, z), (0.0, 0.0, 1.0), (u, w), (999.0, 0.5), ((y + yc) / half, 0.0), (0.5, 0.5), (0.5, 0.0, 0.5, 1)))
+            m.tri(ids[0], ids[1], ids[2]); m.tri(ids[0], ids[2], ids[3])
+        for sg in (1.0, -1.0):
+            for j in range(4):
+                ya, yb2 = -W / 2 + W * j / 4.0, -W / 2 + W * (j + 1) / 4.0
+                band((sg * 52.0, ya, sg, 0.0), (sg * 52.0, yb2, sg, 0.0), ya + yc, yb2 + yc)
+        for on, yb, dr in ((nd == 0, -W / 2, -1.0), (nd == NN - 1, W / 2, 1.0)):
+            if not on:
+                continue
+            band((-52.0, yb, 0.0, dr), (52.0, yb, 0.0, dr), yb + yc - 52.0, yb + yc + 52.0)
+            for sg in (1.0, -1.0):
+                for j in range(4):
+                    a0, a1 = math.pi / 2 * j / 4.0, math.pi / 2 * (j + 1) / 4.0
+                    band((sg * 52.0, yb, sg * math.cos(a0), dr * math.sin(a0)), (sg * 52.0, yb, sg * math.cos(a1), dr * math.sin(a1)), yb + yc + 52.0 + 20 * j, yb + yc + 72.0 + 20 * j)
+        nodes.append(m)
+    return nodes
+
+
+def _seg_d(x, y, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = min(max(((x - a[0]) * dx + (y - a[1]) * dy) / max(dx * dx + dy * dy, 1e-9), 0.0), 1.0)
+    return math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)
+
+
 # ════ 結晶の欠片（細長い両錐の結晶・長さ 100 cm・X が長い軸）= 割れた壁・撃破・着弾の破片 ════
 def crystal_shard(seed, nside=5, length=100.0, rad=15.0, taper=0.42):
     rng = random.Random(seed)
@@ -1077,6 +1283,8 @@ def build_all():
     out["HexPlate"] = hex_plate()
     for i, nd in enumerate(crystal_wall()):
         out["Wall_%d" % i] = nd
+    for i, nd in enumerate(crystal_wall3()):
+        out["WallN_%d" % i] = nd        # RI1 段 1d: 壁の新しい形（xgear.CC5t のビット 128）
     for i in range(4):
         out["Crystal_%d" % i] = crystal_shard(101 + i * 7, nside=(5 if i % 2 == 0 else 4), rad=(15.0 if i < 2 else 22.0), taper=(0.42 if i < 2 else 0.30))
     # 弾の矢じり（X = 進む向き・先が尖り、後ろが短く切れた結晶）: 細い（パルス砲・ニードル・ダート）と太い（重砲）
