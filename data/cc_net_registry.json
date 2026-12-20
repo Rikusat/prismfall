@@ -597,7 +597,8 @@
     "XGearCCRules\\.cpp",
     "XGearCCCombat\\.cpp",
     "XGearCCGameState\\.h",
-    "XGearCCSkills\\.cpp"
+    "XGearCCSkills\\.cpp",
+    "XGearCCTestWall\\.cpp"
    ]
   },
   {
@@ -664,7 +665,8 @@
     "XGearCCRules\\.cpp",
     "XGearCCCombat\\.cpp",
     "XGearCCMovement\\.cpp",
-    "XGearCCSkills\\.cpp"
+    "XGearCCSkills\\.cpp",
+    "XGearCCTestWall\\.cpp"
    ]
   },
   {
