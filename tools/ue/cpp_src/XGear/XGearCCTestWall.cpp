@@ -288,12 +288,20 @@ bool UXGearCCRules::TickTestWall()
 		if (P->Team == BotTeam && !Bots[Rr]) { Bots[Rr] = P; }
 		P->HP = P->MaxHP;
 	}
+	for (const FHome& H : Homes)   // 4 対 4 = 役 3・4 は片方のチームにしか居ない → 足りない役は人の側からも借りる（当たりはチームに依らない）
+	{
+		AXGearCCPawn* P = H.P.Get();
+		if (!P || !P->Move || P->bIsDecoy || P == Hu) { continue; }
+		const int32 Rr = FMath::Clamp(P->RoleIdx, 0, 4);
+		if (!Bots[Rr]) { Bots[Rr] = P; }
+	}
+	if (Mode == 62 && Hu && Hu->Move) { Hu->Move->bFrozen = true; }   // 1 台の世界の自機は道具の道で走る = 測る場所へ入らせない
 	// 使い終わった機体は出撃点へ戻す（壁のそばに残ると、次の壁が「機体と重なる節」を落とす = 測る形が変わる）
 	auto Park = [this](AXGearCCPawn* P)
 	{
 		for (const FHome& H : Homes) { if (H.P.Get() == P && P && P->Move) { P->PlaceAt(H.XY, H.Yaw); P->SetDrive(0.f, 0.f, true); } }
 	};
-	for (int32 r = 0; r < 5; ++r) { if (!Bots[r]) { if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 %d: 相手のチームに役 %d の機体が居ない = 何も測っていない"), Mode, r); } return true; } }
+	for (int32 r = 0; r < 5; ++r) { if (!Bots[r]) { if (TestSlot != -7) { TestSlot = -7; UE_LOG(LogTemp, Error, TEXT("[CC-SKILL] 🔴 台本 %d: 役 %d の機体がどちらのチームにも居ない = 何も測っていない"), Mode, r); } return true; } }
 	if (!bSites) { bSites = true; FindSites(W, Sites, 4); }
 	if (Sites.Num() < 2) { return true; }
 
