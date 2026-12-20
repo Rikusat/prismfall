@@ -1072,7 +1072,7 @@ ICE_SHERBET = (
     " float ra = a.b; float rb = saturate((b.a - 0.12) / 0.88);"
     " float fr = dd0 / rf + (nd.b - 0.5) * 0.11;"                                                        # 縁 = ゆるい舌 + 面の形
     " float clr = smoothstep(0.22, 0.72, nd.b * 0.75 + nt.a * 0.25);"                                     # 0 = 深い透けた膜の所 / 1 = 霜の所（3〜5 m のむら）
-    " float dn = saturate(pow(saturate(Vc.r), 2.2) * 1.25 + smoothstep(0.52, 0.80, nd.b) * 0.95 + smoothstep(0.84, 0.99, fr) * smoothstep(0.35, 0.65, nt.a) * 0.70);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
+    " float dn = saturate(pow(saturate(Vc.r), 2.2) * 1.25 + smoothstep(0.58, 0.84, nd.b) * 0.95 + smoothstep(0.84, 0.99, fr) * smoothstep(0.35, 0.65, nt.a) * 0.70);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
     " float ga = g * 1.06;"
     " float ka = smoothstep(0.0, 0.035, ga - fr - (ra - 0.5) * 0.10); float kb = smoothstep(0.0, 0.030, ga - fr - (rb - 0.5) * 0.14);"
     " float hot = exp(-max(ga - fr, 0.0) * 13.0) * saturate((1.55 - P0) / 0.30) * step(P1, 0.0);"
@@ -1088,17 +1088,17 @@ ICE_SHERBET = (
     " float an = ra * 6.2831853; float3 na = normalize(float3(cos(an) * -0.34, sin(an) * -0.34, 1.0));"
     " float sunk = saturate(dot(na.xy, normalize(L.xy)) * 1.45 + 0.5);"
     " float rmp = a.r * a.r * (3.0 - 2.0 * a.r);"
-    " float3 face = lerp(tm * lerp(0.42, 1.10, rmp) + ice * (0.10 * rmp), lerp(pale, ice, 0.15 + 0.60 * frac(ra * 7.3)) * lerp(0.70, 1.60, rmp), sunk * sunk);"
+    " float3 face = lerp(tm * lerp(0.42, 1.10, rmp) + ice * (0.10 * rmp), lerp(pale, ice, 0.15 + 0.60 * frac(ra * 7.3)) * lerp(0.60, 2.2, rmp), sunk * sunk);"
     " float rfz = 1.0 - saturate(dot(na, vl)); float wet = rfz * rfz * rfz * (0.35 + 0.65 * sunk);"
     " float spa = pow(saturate(dot(na, hv)), 60.0);"
     " float3 cA = lerp(low, face, lerp(0.46, 0.86, saturate(sunk * 0.7 + 0.4 * frac(ra * 3.7)))) + pale * (wet * 0.75) + ice * (spa * 1.8);"
     " float fwa = saturate(length(fwidth(p)) / TA * 30.0);"
-    " cA = lerp(cA, lerp(pale, ice, 0.25 + 0.65 * a.g) * 2.0, saturate(a.g * lerp(0.88, 0.42, fwa))); cA = cA + (tm * 0.55 + ice * 0.12) * a.a;"
-    " cA = cA * lerp(0.62, 1.04, clr) + tm * (0.10 * (1.0 - clr));"
+    " cA = lerp(cA, lerp(pale, ice, 0.25 + 0.65 * a.g) * 3.0, saturate(a.g * lerp(0.88, 0.42, fwa))); cA = cA + (tm * 0.55 + ice * 0.12) * a.a;"
+    " cA = cA * lerp(0.50, 1.04, clr) + tm * (0.14 * (1.0 - clr));"
     " float alA = ca * saturate(0.66 + 0.18 * sunk + 0.35 * a.g + 0.25 * a.a + 0.25 * wet + 0.10 * nt.r);"
     # ③ 砕けた粒の白い寄り
     " float3 nb = normalize(float3((b.rg * 2.0 - 1.0) * 1.35, 1.0)); float lb = smoothstep(0.35, 0.98, dot(nb, L)); float egB = saturate((b.b - 0.58) * 3.2); float sb = pow(saturate(dot(nb, hv)), 30.0);"
-    " float3 cB = lerp(tm * (0.62 + 0.60 * rb) + ice * 0.16, lerp(pale, ice, 0.4 + 0.6 * rb) * 1.65, saturate(lb * 1.05)) * (0.60 + 0.65 * b.b); cB = lerp(cB, ice * 2.0, egB * 0.50) + ice * (1.8 * sb);"
+    " float3 cB = lerp(tm * (0.55 + 0.75 * rb) + ice * 0.10, lerp(pale, ice, 0.4 + 0.6 * rb) * 2.6, saturate(lb * 1.05)) * (0.60 + 0.65 * b.b); cB = lerp(cB, ice * 3.4, egB * 0.50) + ice * (3.2 * sb);"
     " float alB = cb * saturate(0.80 + 0.2 * lb);"
     " float3 col = lerp(cA, cB, alB); float al = alA + alB * (1.0 - alA);"
     " col = col * Col.rgb * CK;"
@@ -1137,10 +1137,10 @@ ICE_GRAIN = (
     " float3 tm = Col.rgb; float3 ice = " + ICE_L + "; float clear = step(0.55, rs);"                          # 2 個に 1 個弱 = 透き通って自チームの色が濃い
     " float lit = smoothstep(-0.10, 0.80, lb);"
     " float3 col = tm * lerp(0.70, 1.25, saturate(0.65 * hf + 0.5 * rf)) + ice * (0.10 + 0.16 * rf);"                                     # 影の側 = 中を光が通った自チームの色（灰色にしない）
-    " col = lerp(col, lerp(tm, ice, lerp(0.80, 0.35, clear)) * 1.65, lit * lerp(0.95, 0.70, clear));"          # 光の当たる側 = 氷の白
+    " col = lerp(col, lerp(tm, ice, lerp(0.80, 0.35, clear)) * 2.5, lit * lerp(0.95, 0.70, clear));"          # 光の当たる側 = 氷の白
     " col = col * (0.70 + 0.42 * er) + ice * (0.55 * fres * er);"
     " float eb = min(Vc.r, min(Vc.g, Vc.b)); float edge = 1.0 - smoothstep(0.0, fwidth(eb) * 1.2 + 0.015, eb);"
-    " col = lerp(col, ice * 2.0, edge * 0.50);"
+    " col = lerp(col, ice * 3.2, edge * 0.50);"
     " col = col * lerp(0.82, 1.0, smoothstep(0.0, 0.30, hf + isf));"                                           # 根元は暗い（床に埋まっている）
     " float tw = pow(saturate(sin(Tm * (1.3 + 2.1 * rs) + rs * 53.0 + rf * 9.0)), 20.0) * step(0.55, rf);"
     " col = col + " + WHITE + " * (sp * 1.5 + tw * 1.3 * smoothstep(0.3, 1.0, hf));"
