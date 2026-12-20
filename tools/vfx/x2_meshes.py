@@ -730,6 +730,46 @@ def _ice_spike_geo(m, spikes, rng, te_fn):
             tri((csh, cut_pt(k + 1, nseg)[0], cut_pt(k, nseg)[0]), (1.0, 1.0, 1.0), hs, sr, (0.5, 0.5, 0.5), cen)
     return m
 
+def ice_spike_clusters(rng):
+    """杭の束の中心（m）= ice_spikes3 の置き方。床のシャーベットの寄り（IceDisc2・IceGrains）も同じ所を読む"""
+    cl = []
+    for (nb, r0, r1, a_off, jit) in ((4, 4.2, 5.6, 0.60, 0.32), (6, 7.2, 8.8, 0.25, 0.24), (8, 10.4, 11.9, 0.0, 0.18)):
+        for k in range(nb):
+            a = a_off + 2 * math.pi * k / nb + rng.uniform(-jit, jit)
+            d = min(rng.uniform(r0, r1), 14.0 * ice_lump(a) * 0.87)
+            cl.append((d * math.cos(a), d * math.sin(a)))
+    return cl
+
+
+def ice_disc2(nseg=120, nring=16, rad=1.18, seed=23):
+    """シャーベットの床の円盤: ice_disc と同じ UV（半径 1 = 区画の半径）+ 頂点の色 R = 砕けた粒の寄り（杭の束のまわり 0.5〜1.9 m・半径 14 m で焼く）"""
+    cl = ice_spike_clusters(random.Random(seed))
+    m = Mesh()
+
+    def dens(x, y):
+        k = 0.0
+        for (cx, cy) in cl:
+            d = math.hypot(x * 14.0 - cx, y * 14.0 - cy)
+            k = max(k, 1.0 - min(max((d - 0.5) / 1.5, 0.0), 1.0))
+        return k
+
+    def vt(x, y):
+        return m.vert((100.0 * x, 100.0 * y, 0.0), (0.0, 0.0, 1.0), (x, y), col=(dens(x, y), 0.0, 0.0, 1.0))
+    c = vt(0.0, 0.0)
+    rows = []
+    for j in range(1, nring + 1):
+        r = rad * j / nring
+        rows.append([vt(r * math.cos(2 * math.pi * i / nseg), r * math.sin(2 * math.pi * i / nseg)) for i in range(nseg)])
+    for i in range(nseg):
+        m.tri(c, rows[0][i], rows[0][(i + 1) % nseg])
+    for j in range(nring - 1):
+        for i in range(nseg):
+            a, b = rows[j][i], rows[j][(i + 1) % nseg]
+            d, e = rows[j + 1][i], rows[j + 1][(i + 1) % nseg]
+            m.tri(a, d, e); m.tri(a, e, b)
+    return m
+
+
 def ice_spikes3(seed=23):
     """氷の杭の束 v3（RI1 段 1c・docs/96 §6.11 = Ric の実走の判定）: 中心（ディフェンダー）の周りの全方位に、角度で均して置く（輪 3 本 = 内 4・中 6・外 8 束）+ 小 18 本。
        背 = 大 3.0〜4.2 m・中 1.65〜2.55 m・小 0.6〜1.25 m（段 1b の 約 1.5 倍）。中心から 3 m は空ける（自機の居る所）。
@@ -737,12 +777,7 @@ def ice_spikes3(seed=23):
        頂点の形は ice_spikes2 と同じ（_ice_spike_geo）"""
     rng = random.Random(seed)
     m = Mesh()
-    cl = []
-    for (nb, r0, r1, a_off, jit) in ((4, 4.2, 5.6, 0.60, 0.32), (6, 7.2, 8.8, 0.25, 0.24), (8, 10.4, 11.9, 0.0, 0.18)):
-        for k in range(nb):
-            a = a_off + 2 * math.pi * k / nb + rng.uniform(-jit, jit)
-            d = min(rng.uniform(r0, r1), 14.0 * ice_lump(a) * 0.87)
-            cl.append((d * math.cos(a), d * math.sin(a)))
+    cl = ice_spike_clusters(rng)
     spikes = []
     for (u, v) in cl:
         d = math.hypot(u, v); th = math.atan2(v, u)
@@ -770,6 +805,139 @@ def ice_spikes3(seed=23):
             spikes.append((u, v, rng.uniform(60, 120), rng.uniform(13, 21), math.radians(rng.uniform(8, 36)), rng.uniform(0, 2 * math.pi), 2, 0.05))
             break
     _ice_spike_geo(m, spikes, rng, lambda frac, dte, r: 1.15 + frac * 0.30 + dte + r.uniform(0, 0.03))
+    return m
+
+
+# ════ RI1 段 1d（docs/96 §6.13）: 砕けた氷のかけら = シャーベットの粒（1 つの網・描画 1 回・半径 14 m で焼く）════
+def ice_grains(seed=61, heaps=26, loose=430, floaters=60):
+    """床から少し盛り上がる小さな氷のかけら。山（こんもり寄った所）+ 散らばり + 宙に浮く小さなかけら。
+       UV0 = かけらの根元の中心 x・y cm / UV1 = (かけらごとの乱数, 面ごとの乱数) / UV2 = (高さの割合 0 根元〜1 頂, 浮く高さ cm〔0 = 床の物〕) / UV3 = (根元の中心の z cm, 大きさ cm)
+       頂点の色 RGB = 三角形の重心の座標（頂点 1・向かいの辺 0）= 材が面の縁の細い線を描く / A = 1"""
+    rng = random.Random(seed)
+    m = Mesh()
+
+    def tri(A, B, C, cen, rs, cz, size, zlo, zhi, flo):
+        nrm = _n(_cross(_sub(C, A), _sub(B, A)))
+        rf = rng.random()
+        for k, P in enumerate((A, B, C)):
+            hf = (P[2] - zlo) / max(zhi - zlo, 1e-3)
+            i = m.vert(P, nrm, (cen[0], cen[1]), (rs, rf), (hf, flo), (cz, size), (1.0 if k == 0 else 0.0, 1.0 if k == 1 else 0.0, 1.0 if k == 2 else 0.0, 1.0))
+        m.tri(i - 2, i, i - 1)
+
+    def face(poly, inside, cen, rs, cz, size, zlo, zhi, flo):
+        """凸の面を扇に割る（inside = 体の中の点 = 面を外向きにそろえる）"""
+        nrm = _cross(_sub(poly[2], poly[0]), _sub(poly[1], poly[0]))
+        d = _sub(poly[0], inside)
+        if nrm[0] * d[0] + nrm[1] * d[1] + nrm[2] * d[2] < 0:
+            poly = poly[::-1]
+        for k in range(1, len(poly) - 1):
+            tri(poly[0], poly[k], poly[k + 1], cen, rs, cz, size, zlo, zhi, flo)
+
+    def crumb(x, y, z0, r, h, flo=0.0):
+        """とがった塊: 3〜4 角の根元 + ずれた頂"""
+        n = 3 if rng.random() < 0.45 else 4
+        a0 = rng.uniform(0, 2 * math.pi); sq = rng.uniform(0.55, 1.0); ro = rng.uniform(0, math.pi)
+        ring = []
+        for k in range(n):
+            a = a0 + 2 * math.pi * (k + rng.uniform(-0.25, 0.25)) / n; rr = r * rng.uniform(0.7, 1.1)
+            u, v = rr * math.cos(a), rr * sq * math.sin(a)
+            ring.append((x + u * math.cos(ro) - v * math.sin(ro), y + u * math.sin(ro) + v * math.cos(ro), z0))
+        la = rng.uniform(0, 2 * math.pi); lo = r * rng.uniform(0.1, 0.75)
+        top = (x + lo * math.cos(la), y + lo * math.sin(la), z0 + h)
+        ins = (x, y, z0 + h * 0.3); rs = rng.random()
+        for k in range(n):
+            face([ring[k], ring[(k + 1) % n], top], ins, (x, y), rs, z0, r, z0, z0 + h, flo)
+        if flo > 0:                                   # 浮く物 = 下も閉じる
+            low = (x - lo * 0.5, y + lo * 0.3, z0 - h * 0.55)
+            for k in range(n):
+                face([ring[k], ring[(k + 1) % n], low], ins, (x, y), rs, z0, r, z0 - h * 0.55, z0 + h, flo)
+
+    def chunk(x, y, z0, r, h):
+        """つぶて（角ばった塊）: 4 角の根元 + 背の稜（2 点）= 両側の四角 2 枚 + 両端の三角 2 枚"""
+        ro = rng.uniform(0, math.pi); co, so = math.cos(ro), math.sin(ro); w = r * rng.uniform(0.55, 0.85)
+
+        def q(u, v, z):
+            return (x + u * co - v * so, y + u * so + v * co, z)
+        j = lambda: rng.uniform(0.78, 1.15)
+        a, b, c, d = q(-r * j(), -w * j(), z0), q(r * j(), -w * j(), z0), q(r * j(), w * j(), z0), q(-r * j(), w * j(), z0)
+        o = w * rng.uniform(-0.45, 0.45)
+        e, f = q(-r * rng.uniform(0.25, 0.75), o + w * rng.uniform(-0.2, 0.2), z0 + h * rng.uniform(0.75, 1.0)), q(r * rng.uniform(0.25, 0.75), o + w * rng.uniform(-0.2, 0.2), z0 + h)
+        ins = (x, y, z0 + h * 0.25); rs = rng.random(); cen = (x, y)
+        for poly in ([a, b, f, e], [c, d, e, f], [b, c, f], [d, a, e]):
+            face(poly, ins, cen, rs, z0, r, z0, z0 + h, 0.0)
+
+    def slab(x, y, z0, r, tilt, th):
+        """割れた薄い板のかけら: 傾いた多角形の上の面 + 起き上がった側の縁"""
+        n = rng.choice((3, 4, 4, 5)); a0 = rng.uniform(0, 2 * math.pi); ro = rng.uniform(0, 2 * math.pi); sq = rng.uniform(0.5, 0.9)
+        st, ct = math.sin(tilt), math.cos(tilt)
+        top, bot = [], []
+        for k in range(n):
+            a = a0 + 2 * math.pi * (k + rng.uniform(-0.22, 0.22)) / n; rr = r * rng.uniform(0.75, 1.1)
+            u, v = rr * math.cos(a), rr * sq * math.sin(a)
+            up = u * st; uu = u * ct
+            px = x + uu * math.cos(ro) - v * math.sin(ro); py = y + uu * math.sin(ro) + v * math.cos(ro)
+            zt = z0 + r * st * 0.55 + up + th
+            top.append((px, py, max(zt, z0 + th * 0.6))); bot.append((px + st * th * math.cos(ro), py + st * th * math.sin(ro), max(zt - th, z0 - 2.0)))
+        zhi = max(q[2] for q in top); ins = (x, y, z0 + r * st * 0.5); rs = rng.random()
+        face(top, (x, y, z0 - 60.0), (x, y), rs, z0, r, z0, zhi, 0.0)
+        for k in range(n):
+            a, b = top[k], top[(k + 1) % n]; c, d = bot[(k + 1) % n], bot[k]
+            if max(a[2], b[2]) > z0 + th * 1.3:          # 床に寝た側の縁は描かない
+                face([a, b, c, d], ins, (x, y), rs, z0, r, z0, zhi, 0.0)
+
+    def put(x, y, z0, r):
+        q = rng.random()
+        if q < 0.52:
+            chunk(x, y, z0, r, r * rng.uniform(0.55, 1.15))
+        elif q < 0.70:
+            crumb(x, y, z0, r, r * rng.uniform(0.45, 1.0))
+        else:
+            slab(x, y, z0, r * 1.25, math.radians(rng.uniform(8, 40)), rng.uniform(2.0, 4.5))
+
+    # 山 = 杭の束のまわり（杭が床の氷を割って出た所 = 砕けて寄る）+ 所々
+    cl = []
+    for (cx, cy) in ice_spike_clusters(random.Random(23)):
+        for k in range(2):
+            a = rng.uniform(0, 2 * math.pi); d = rng.uniform(0.55, 1.35)
+            x, y = cx + d * math.cos(a), cy + d * math.sin(a)
+            if math.hypot(x, y) < 14.0 * ice_lump(math.atan2(y, x)) * 0.94:
+                cl.append((x, y, rng.uniform(0.45, 0.85)))
+    heaps += len(cl)
+    tries = 0
+    while len(cl) < heaps and tries < 5000:
+        tries += 1
+        a = rng.uniform(0, 2 * math.pi); d = 14.0 * math.sqrt(rng.uniform(0.04, 0.94))
+        if d > 14.0 * ice_lump(a) * 0.93 or d < 2.6:
+            continue
+        x, y = d * math.cos(a), d * math.sin(a)
+        if any(math.hypot(x - c[0], y - c[1]) < 1.05 for c in cl):
+            continue
+        cl.append((x, y, rng.uniform(0.45, 1.15)))
+    for (x, y, R) in cl:
+        n = int(5 + 11 * R)
+        hh = 24.0 * R                                  # 山の高さ cm
+        for k in range(n):
+            a = rng.uniform(0, 2 * math.pi); q = rng.uniform(0, 1) ** 0.75; d = R * q
+            z = hh * max(0.0, 1.0 - q) ** 1.2 * rng.uniform(0.3, 1.0)
+            r = (9.5 + 17.0 * (1.0 - q) * rng.uniform(0.3, 1.0)) * rng.uniform(0.7, 1.2)
+            put((x + d * math.cos(a)) * 100.0, (y + d * math.sin(a)) * 100.0, z, r)
+    k = 0; tries = 0
+    while k < loose and tries < 9000:
+        tries += 1
+        a = rng.uniform(0, 2 * math.pi); d = 14.0 * math.sqrt(rng.uniform(0.01, 1.0))
+        if d > 14.0 * ice_lump(a) * 0.985:
+            continue
+        r = rng.uniform(4.0, 7.5) if d < 2.4 else 4.5 + 9.5 * rng.uniform(0, 1) ** 2.0
+        put(d * math.cos(a) * 100.0, d * math.sin(a) * 100.0, 0.0, r)
+        k += 1
+    k = 0
+    while k < floaters:
+        a = rng.uniform(0, 2 * math.pi); d = 14.0 * math.sqrt(rng.uniform(0.05, 0.90))
+        if d > 14.0 * ice_lump(a) * 0.94 or d < 2.8:
+            continue
+        r = rng.uniform(3.0, 7.0)
+        crumb(d * math.cos(a) * 100.0, d * math.sin(a) * 100.0, 0.0, r, r * rng.uniform(1.0, 2.0), flo=rng.uniform(28.0, 150.0))
+        k += 1
     return m
 
 
@@ -932,6 +1100,8 @@ def build_all():
     out["IceSpikes2"] = ice_spikes2()   # RI1 段 1b: 杭の作り直し（コアの結晶の作り・大小の群れ・砕ける片）。段 1 の IceSpikes は口 xgear.CCRiDemoOld で並べるために残す
     out["JellyCap"] = jelly_cap()
     out["IceSpikes3"] = ice_spikes3()   # RI1 段 1c: 杭 v3（全方位・背を高く・予告 → 飛び出し）
+    out["IceDisc2"] = ice_disc2()       # RI1 段 1d: シャーベットの床の円盤（杭のまわりの寄りの地図つき）
+    out["IceGrains"] = ice_grains()     # RI1 段 1d: シャーベットの粒（小さな氷のかけらの山・散らばり・浮くかけら）
     out["JellyCap3A"] = jelly_cap3(10)  # RI1 段 1c: 回復の弾の外の殻（三角に割った半球・緯線の印つき）
     out["JellyCap3B"] = jelly_cap3(6)   # RI1 段 1c: 内の殻（面の少ない多面・緯線の印つき）
     out["PolyCore"] = poly_core()       # RI1 段 1c: 回復の弾の芯の多面体

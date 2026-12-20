@@ -1053,7 +1053,116 @@ MATS.update({
     "Jelly3": dict(MATS["Jelly2"], code=JELLY3, inputs=["UV", "UV1", "UV3", "N", "V", "Vc", "Tm", "Pd", "Sdp"]),
     "CrystalWall2": dict(MATS["CrystalWall"], code=sub(CRYSTAL_WALL2, GB=2.4, GC=3.6)),
 })
-VER = "x2-v55"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
+# ════ RI1 段 1d（docs/96 §6.13 = Ric の 2026-12-21 02:17 の判定）════
+# ---- 氷の床 v2 = シャーベット（網 SM_X2_IceDisc・絵 IceCell〔小さな割れ目の透けた面〕・IceGrit〔砕けた粒の山〕・IceNet〔下の層のひび・霜〕）。大きな板（0.95 m の目）はやめる
+#      下から上へ: ① 下の層（22 cm 下に見えるひびの網目 = 見る向きでずれる・自チームの色の深い膜）② 小さな割れ目の透けた面（8〜55 cm・面ごとに傾き = 片側が明るい・境目が細く光る）③ 砕けた粒の白い寄り（杭のまわりと所々 = 頂点の色 R の地図）④ 濡れた照り・霜・きらめき
+#      面は 1 枚ごとに現れ・縁は面の形でぎざぎざ・終わりは 1 枚ごとに消える。色 = 自チームの色（Rim の rgb）と氷の白だけ
+#      P0 = 出してからの秒 / P1 = 終わり始めてからの秒（負 = まだ）/ P2 = 濃さ / P3 = 種 / Rm = 区画の半径 m / Col = 色の掛け / Rim = 範囲の縁の線の色（自チームの色・A = 濃さ）
+ICE_SHERBET = (
+    "float2 p = UV * Rm; float dd0 = length(p); float th0 = atan2(p.y, p.x);"
+    " float rf = Rm * " + ICE_LUMP.replace("TH", "th0") + ";"
+    " float g = " + ICE_G.replace("TT", "P0") + ";"
+    " float2 ax = normalize(Ox.xy); float2 ay = float2(-ax.y, ax.x); float3 v = normalize(V); float3 vl = float3(dot(v.xy, ax), dot(v.xy, ay), max(v.z, 0.05));"
+    " float2 so = float2(P3 * 3.71, P3 * 5.33);"
+    " float2 pn = p - vl.xy / max(vl.z, 0.28) * 0.22;"
+    " float4 nt = Texture2DSample(IceNet, IceNetSampler, pn / 5.0 + so);"
+    " float4 nd = Texture2DSample(IceNet, IceNetSampler, p / 11.0 + so * 0.7);"
+    " float4 a = Texture2DSample(IceCell, IceCellSampler, p / TA + so);"
+    " float4 b = Texture2DSample(IceGrit, IceGritSampler, float2(p.x * 0.7986 - p.y * 0.6018, p.x * 0.6018 + p.y * 0.7986) / TB + so.yx);"
+    " float ra = a.b; float rb = saturate((b.a - 0.12) / 0.88);"
+    " float fr = dd0 / rf + (nd.b - 0.5) * 0.11;"                                                        # 縁 = ゆるい舌 + 面の形
+    " float dn = saturate(Vc.r * 1.25 + smoothstep(0.60, 0.95, nd.b) * 0.75);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
+    " float ga = g * 1.06;"
+    " float ka = smoothstep(0.0, 0.035, ga - fr - (ra - 0.5) * 0.10); float kb = smoothstep(0.0, 0.030, ga - fr - (rb - 0.5) * 0.14);"
+    " float hot = exp(-max(ga - fr, 0.0) * 13.0) * saturate((1.75 - P0) / 0.30) * step(P1, 0.0);"
+    " float ea = saturate((P1 - (0.30 * (1.0 - fr) + 0.20 * ra)) / 0.20) * step(0.0, P1); float eb = saturate((P1 - (0.26 * (1.0 - fr) + 0.22 * rb)) / 0.16) * step(0.0, P1);"
+    " float ca = ka * (1.0 - ea) * step(fr + (ra - 0.5) * 0.10, 1.0);"
+    " float cb = saturate(b.a * 9.0) * saturate((dn * 1.25 - rb * 0.9) * 5.0) * kb * (1.0 - eb) * step(fr + (rb - 0.5) * 0.13, 1.0);"
+    " float3 tm = Rim.rgb; float3 ice = " + ICE_L + "; float3 pale = lerp(tm, ice, 0.46);"
+    " float3 Lw = normalize(float3(-0.55, -0.37, 0.62)); float3 L = float3(dot(Lw.xy, ax), dot(Lw.xy, ay), Lw.z); float3 hv = normalize(L + vl);"
+    # ① 下の層
+    " float net = saturate(nt.r * 0.95 + nt.g * 0.30);"
+    " float3 low = tm * lerp(0.30, 0.78, nt.b) + (tm * 1.1 + ice * 0.5) * (net * 0.50);"
+    # ② 小さな割れ目の透けた面: 傾きの向き = 乱数（絵と同じ式）→ 日に向いた面は明るい坂・背いた面は自チームの色の深い坂
+    " float an = ra * 6.2831853; float3 na = normalize(float3(cos(an) * -0.34, sin(an) * -0.34, 1.0));"
+    " float sunk = saturate(dot(na.xy, normalize(L.xy)) * 1.45 + 0.5);"
+    " float rmp = a.r * a.r * (3.0 - 2.0 * a.r);"
+    " float3 face = lerp(tm * lerp(0.42, 1.10, rmp) + ice * (0.10 * rmp), lerp(pale, ice, 0.15 + 0.60 * frac(ra * 7.3)) * lerp(0.70, 1.60, rmp), sunk * sunk);"
+    " float rfz = 1.0 - saturate(dot(na, vl)); float wet = rfz * rfz * rfz * (0.35 + 0.65 * sunk);"
+    " float spa = pow(saturate(dot(na, hv)), 60.0);"
+    " float3 cA = lerp(low, face, lerp(0.46, 0.86, saturate(sunk * 0.7 + 0.4 * frac(ra * 3.7)))) + pale * (wet * 0.75) + ice * (spa * 1.8);"
+    " float fwa = saturate(length(fwidth(p)) / TA * 30.0);"
+    " cA = lerp(cA, lerp(pale, ice, 0.25 + 0.65 * a.g) * 2.0, saturate(a.g * lerp(0.88, 0.42, fwa))); cA = cA + (tm * 0.55 + ice * 0.12) * a.a;"
+    " float alA = ca * saturate(0.66 + 0.18 * sunk + 0.35 * a.g + 0.25 * a.a + 0.25 * wet + 0.10 * nt.r);"
+    # ③ 砕けた粒の白い寄り
+    " float3 nb = normalize(float3((b.rg * 2.0 - 1.0) * 1.35, 1.0)); float lb = smoothstep(0.35, 0.98, dot(nb, L)); float egB = saturate((b.b - 0.58) * 3.2); float sb = pow(saturate(dot(nb, hv)), 30.0);"
+    " float3 cB = lerp(tm * (0.62 + 0.60 * rb) + ice * 0.16, lerp(pale, ice, 0.4 + 0.6 * rb) * 1.65, saturate(lb * 1.05)) * (0.60 + 0.65 * b.b); cB = lerp(cB, ice * 2.0, egB * 0.50) + ice * (1.8 * sb);"
+    " float alB = cb * saturate(0.80 + 0.2 * lb);"
+    " float3 col = lerp(cA, cB, alB); float al = alA + alB * (1.0 - alA);"
+    " col = col * Col.rgb * CK;"
+    # ④ きらめき + 凍る先の白
+    " float tw = pow(saturate(sin(Tm * (1.2 + 2.4 * ra) + ra * 97.0)), 24.0) * step(0.70, frac(ra * 13.7)) * ca * a.r;"
+    " float tw2 = pow(saturate(sin(Tm * (1.6 + 2.0 * rb) + rb * 61.0)), 22.0) * step(0.72, frac(rb * 17.3)) * cb * b.b;"
+    " float spk = saturate(tw * 0.55 + tw2) * step(P1, 0.0) * step(0.5, Rim.a);"
+    " col = col + " + WHITE + " * (spk * 2.6 + hot * (0.55 + 1.1 * max(ca * 0.6, cb)));"
+    " al = saturate(al + hot * 0.35 * ca);"
+    # 範囲の縁の線・凍る波の先・溜めの輪 = 段 1c の床のまま
+    " float rk = Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
+    " float rl = (1.0 - smoothstep(0.16, 0.30, abs(dd0 - rf))) * rk;"
+    " float rg = (1.0 - smoothstep(0.0, 0.85, abs(dd0 - rf))) * rk * 0.55 * step(dd0, rf + 0.85);"
+    " float rc = (1.0 - smoothstep(0.02, 0.07, abs(dd0 - rf))) * rk;"
+    " col = lerp(col, lerp(Rim.rgb * RK, " + WHITE + " * WK, rc * 0.65), saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
+    " float fw0 = min(fwidth(dd0), 0.5); float live = step(P1, 0.0);"
+    " float fl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.12 + fw0 * 1.5, abs(dd0 - g * rf))) * step(0.25, P0) * saturate((1.55 - P0) / 0.25) * live;"
+    " float xc = saturate(P0 / 0.25); float rcg = 0.4 + 6.0 * (1.0 - xc * xc * xc);"
+    " float cl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.10 + fw0 * 1.5, abs(dd0 - rcg))) * step(P0, 0.25) * (0.75 + 0.25 * xc) * live * step(0.0, Rim.a - 0.5);"
+    " col = lerp(col, " + ICE_L + " * 1.7, fl * 0.7 * step(0.0, Rim.a - 0.5)); col = lerp(col, " + ICE_GLOW + " * 2.2, cl);"
+    " al = max(al, max(fl * 0.70 * step(0.0, Rim.a - 0.5), cl * 0.9));"
+    " return float4(col, al * Col.a * P2);"
+)
+# ---- 氷のかけら（網 SM_X2_IceGrains・不透明・光を受けない = 自分で面ごとの明暗を描く）: 凍る波が通った所から 1 個ずつ現れ、杭が飛び出す瞬間に跳ね、終わりは外から 1 個ずつ縮んで消える
+#      UV = 根元の中心 cm / UV1 = (かけらの乱数, 面の乱数) / UV2 = (高さの割合, 浮く高さ cm) / UV3 = (根元の z cm, 大きさ cm) / Vc.rgb = 重心の座標
+#      P0 = 出してからの秒 / P1 = 終わり始めてからの秒（負 = まだ）/ P2・P3 = 未使用 / Col = 自チームの色
+_GRAIN_HEAD = (
+    "float rs = UV1.x; float flo = UV2.y; float fr = length(UV) / (1400.0 * " + ICE_LUMP.replace("TH", "atan2(UV.y, UV.x)") + ");"
+    " float y0 = saturate(fr / 0.42); float y1 = saturate((fr - 0.42) / 0.58);"
+    " float te = (fr < 0.42 ? 0.25 + 0.30 * (1.0 - pow(1.0 - y0, 0.3333)) : 0.55 + 0.75 * (1.0 - pow(max(1.0 - y1, 0.001), 0.3333))) + 0.10 * rs;"      # 凍る波 g(t) が通る秒（逆の式）
+    " float ek = saturate((P1 - (0.30 * (1.0 - fr) + 0.22 * rs)) / 0.20) * step(0.0, P1);"
+)
+ICE_GRAIN = (
+    _GRAIN_HEAD +
+    " float rf = UV1.y; float hf = saturate(UV2.x); float isf = step(1.0, flo);"
+    " float3 n = normalize(N); float3 v = normalize(V); float ndv = saturate(dot(n, v)); float fres = pow(1.0 - ndv, 3.0);"
+    " float3 sun = normalize(float3(-0.55, -0.37, 0.62)); float lb = dot(n, sun);"
+    " float3 rl = reflect(-v, n); float sp = pow(saturate(dot(rl, sun)), 14.0);"
+    " float er = lerp(0.35, 1.0, smoothstep(-0.30, 0.15, rl.z)) * lerp(1.0, 0.45, smoothstep(0.35, 0.95, rl.z));"      # 映り込み = 暗い下・明るい地平・暗い天頂
+    " float3 tm = Col.rgb; float3 ice = " + ICE_L + "; float clear = step(0.55, rs);"                          # 2 個に 1 個弱 = 透き通って自チームの色が濃い
+    " float lit = smoothstep(-0.10, 0.80, lb);"
+    " float3 col = tm * lerp(0.70, 1.25, saturate(0.65 * hf + 0.5 * rf)) + ice * (0.10 + 0.16 * rf);"                                     # 影の側 = 中を光が通った自チームの色（灰色にしない）
+    " col = lerp(col, lerp(tm, ice, lerp(0.80, 0.35, clear)) * 1.65, lit * lerp(0.95, 0.70, clear));"          # 光の当たる側 = 氷の白
+    " col = col * (0.70 + 0.42 * er) + ice * (0.55 * fres * er);"
+    " float eb = min(Vc.r, min(Vc.g, Vc.b)); float edge = 1.0 - smoothstep(0.0, fwidth(eb) * 1.2 + 0.015, eb);"
+    " col = lerp(col, ice * 2.0, edge * 0.50);"
+    " col = col * lerp(0.82, 1.0, smoothstep(0.0, 0.30, hf + isf));"                                           # 根元は暗い（床に埋まっている）
+    " float tw = pow(saturate(sin(Tm * (1.3 + 2.1 * rs) + rs * 53.0 + rf * 9.0)), 20.0) * step(0.55, rf);"
+    " col = col + " + WHITE + " * (sp * 1.5 + tw * 1.3 * smoothstep(0.3, 1.0, hf));"
+    " float hot = saturate(1.0 - (P0 - te) / 0.35) * step(P1, 0.0); col = lerp(col, " + WHITE + " * 1.9, hot * 0.75);"
+    " return float4(col * SK, 1.0);"
+)
+ICE_GRAIN_WPO = (
+    _GRAIN_HEAD +
+    " float isf = step(1.0, flo); float k = F.eo((P0 - te) / lerp(0.16, 0.30, isf), 0.0) * (1.0 - ek * ek);"
+    " float3 w = Lp - float3(UV.x, UV.y, UV3.x);"
+    " float hop = sin(saturate((P0 - 1.15 - 0.30 * fr - 0.02) / (0.24 + 0.10 * rs)) * 3.14159265) * (3.0 + 13.0 * rs * rs) * step(P1, 0.0);"      # 杭が飛び出す瞬間に跳ねる
+    " float up = (flo * F.eo((P0 - te) / 0.75, 0.0) + (5.0 + 5.0 * rs) * sin(Tm * (0.7 + 0.6 * rs) + rs * 40.0)) * (1.0 - ek * ek) * isf;"
+    " return w * (k - 1.0) + float3(0.0, 0.0, up + hop * (1.0 - isf) * k);"
+)
+MATS.update({
+    "IceGrain": dict(code=sub(ICE_GRAIN, SK=1.10), inputs=["UV", "UV1", "UV2", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_GRAIN_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Tm"], wpo_local=True,
+                     team=False, usage="mesh", onesided=True, opaque=True),
+    "IceSherbet": dict(MATS["IcePlate"], code=sub(ICE_SHERBET, CK=1.10, WK=2.1, RK=2.6, TA=7.0, TB=5.0), inputs=["UV", "Tm", "V", "Ox", "Vc"], tex=["IceCell", "IceGrit", "IceNet"]),
+})
+VER = "x2-v56"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）
 _TYPES = {"UV": "float2", "UV1": "float2", "UV2": "float2", "UV3": "float2", "Rt": "float", "Sd": "float", "Team": "float3", "Lin": "float", "Tm": "float",
