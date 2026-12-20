@@ -908,18 +908,18 @@ ICE_SPIKE2 = (
     # 芯の光 = 屈折した道と杭の軸の距離（見る向きで動く = 中に芯が在る見え）
     " float cy = cos(P3); float sy = sin(P3); float3 rloc = float3(rr.x * cy + rr.y * sy, rr.y * cy - rr.x * sy, rr.z);"
     " float3 cn = cross(rloc, a); float cd = abs(dot(w, cn)) / max(length(cn), 0.05);"
-    " float core = exp(-pow(cd / max(r0 * 0.60, 3.0), 2.0)) * (0.30 + 0.70 * smoothstep(0.0, 0.22, hn)) * (1.0 - 0.55 * smoothstep(0.72, 1.0, hn));"
+    " float core = exp(-pow(cd / max(r0 * 0.85, 4.0), 2.0)) * (0.30 + 0.70 * smoothstep(0.0, 0.22, hn)) * (1.0 - 0.55 * smoothstep(0.72, 1.0, hn));"
     " float3 team = Col.rgb; float3 ice = " + ICE_L + ";"
-    " float3 body = lerp(team * 0.40, lerp(team, ice, 0.50), saturate(ei)) * (0.66 + 0.55 * fh);"
-    " body = lerp(body, ice * 1.05, saturate(er * er * 0.55 * (0.30 + 0.70 * fres)));"
-    " float3 col = body + team * (1.9 * core) + " + WHITE + " * (core * core * 0.8);"
+    " float3 body = lerp(team * 0.50, lerp(team * 1.25, ice, 0.30), saturate(ei)) * (0.52 + 0.85 * fh);"
+    " body = lerp(body, ice * 1.05, saturate(er * er * 0.42 * (0.25 + 0.75 * fres)));"
+    " float3 col = body + team * (2.8 * core) + " + WHITE + " * (core * core * 1.1);"
     " float root = 1.0 - smoothstep(0.0, 0.16, hn); col = lerp(col, " + WHITE + " * 1.15, root * 0.72);"      # 根元の乳白
     " float stri = smoothstep(0.90, 1.0, sin(he * (r0 * 0.5 + 16.0) + rs * 30.0)) * step(he, 1.0) * 0.16; col = col + " + WHITE + " * stri;"   # 柱の面の横筋
     " float spk = pow(saturate(dot(rl, sun)), 40.0) * (0.5 + 0.5 * sin(Tm * 5.0 + fh * 40.0)); col = col + " + WHITE + " * (spk * 1.5);"       # きらめき
     " float age = P0 - te;"
     " float tipf = sin(saturate((age - 0.12) / 0.10) * 3.14159265) * smoothstep(1.2, 2.0, he) * step(P1, 0.0); col = col + " + WHITE + " * (tipf * 2.0);"
     " col = lerp(col, " + WHITE + " * 1.3, saturate(edge * 0.9 + shl * 0.45));"
-    " float al = max(lerp(0.50, 0.86, saturate(fres + core * 0.6 + root * 0.6)), edge * 0.97) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
+    " float al = max(lerp(0.66, 0.92, saturate(fres + core * 0.6 + root * 0.6)), edge * 0.97) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.0, age);"
     " return float4(col * SK, saturate(al) * Col.a * P2);"
 )
 ICE_SPIKE2_WPO = (
@@ -944,11 +944,11 @@ JELLY2 = (
     " float ew = lerp(1.2, 2.6, inner); float edge = 1.0 - smoothstep(ew * 0.3, ew, de);"               # 面の線（薄く）
     " float scan = smoothstep(0.90, 1.0, frac(hv * 6.0 - Tm * 0.6)) * 0.10;"                           # 走査線（薄く）
     " float3 lime = Col.rgb;"
-    " float3 col = lime * lerp(1.25, 2.0, inner) + " + WHITE + " * (0.20 * fr + 0.80 * inner * inner);"
-    " float al = lerp(0.07, 0.30, inner) + fr * lerp(0.62, 0.35, inner) + edge * lerp(0.16, 0.26, inner) + scan;"
+    " float3 col = lime * lerp(1.45, 2.1, inner) + " + WHITE + " * (0.35 * fr + 0.80 * inner * inner);"
+    " float al = lerp(0.12, 0.38, inner) + fr * lerp(0.85, 0.45, inner) + edge * lerp(0.24, 0.30, inner) + scan;"
     " float df = saturate((Sdp - Pd) / 45.0);"                                                          # 物（機体・床）との交わりを柔らかく
     " float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1);"
-    " al = lerp(al * df, pow(ndv, 2.2) * 0.24 * df, halo); col = lerp(col, lime * 1.5, halo);"          # にじみ = 輪郭へ向けて消える光の塊
+    " al = lerp(al * df, pow(ndv, 2.2) * 0.13 * df, halo); col = lerp(col, lime * 1.5, halo);"          # にじみ = 輪郭へ向けて消える光の塊
     " al = lerp(al, pow(saturate(hv), 1.8) * 0.55, flo); col = lerp(col, lime * 1.35, flo);"            # 床の光 = 中心が濃い円盤
     " return float4(col, saturate(al) * (1.0 - saturate(P3)) * Col.a * P2);"
 )

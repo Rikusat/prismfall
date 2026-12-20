@@ -405,7 +405,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			X2Draw(XK(Obj, 2), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, -Spin * 1.7f + 0.6f), Pos + Dir * (Sz * HtK * 10.f), S3 * 0.64f), Lime, Open, 0.5f, 1.f, 0.f);
 			X2Draw(XK(Obj, 3), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0 * FQuat(FVector::UpVector, Spin * 2.3f + 1.9f), Pos + Dir * (Sz * HtK * 18.f), S3 * 0.34f), Lime, Open, 1.f, 1.f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床をうっすら黄緑に = 点の光は増やさない・設計 §8.7）
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Dir * (Sz * 25.f), FVector(Sz * 1.9f)), Lime, 1.f, 2.f, 0.85f + 0.15f * C, 0.f);
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(Q0, Pos - Dir * (Sz * 25.f), FVector(Sz * 1.6f)), Lime, 1.f, 2.f, 0.85f + 0.15f * C, 0.f);
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.3f + Hgt / 260.f);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.75f * FMath::Exp(-Hgt / 330.f), 0.f);
@@ -443,7 +443,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Fl = (1.f - 0.20f * float(s + 1)) * (1.15f - 0.55f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (8.f + 10.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
 				const FVector B = Past(Back) + Rd * (RimR * Fl) + Tg * Sw;
-				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.80f - 0.17f * float(s), (7.f - 1.3f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
+				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.92f - 0.17f * float(s), (8.5f - 1.5f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
 		}
