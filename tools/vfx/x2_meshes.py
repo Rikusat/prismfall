@@ -1015,7 +1015,7 @@ def ice_spikes3(seed=23):
 
 
 # ════ RI1 段 1d（docs/96 §6.13）: 砕けた氷のかけら = シャーベットの粒（1 つの網・描画 1 回・半径 14 m で焼く）════
-def ice_grains(seed=61, heaps=26, loose=430, floaters=60):
+def ice_grains(seed=61, heaps=30, loose=700, floaters=60, edge=190):
     """床から少し盛り上がる小さな氷のかけら。山（こんもり寄った所）+ 散らばり + 宙に浮く小さなかけら。
        UV0 = かけらの根元の中心 x・y cm / UV1 = (かけらごとの乱数, 面ごとの乱数) / UV2 = (高さの割合 0 根元〜1 頂, 浮く高さ cm〔0 = 床の物〕) / UV3 = (根元の中心の z cm, 大きさ cm)
        頂点の色 RGB = 三角形の重心の座標（頂点 1・向かいの辺 0）= 材が面の縁の細い線を描く / A = 1"""
@@ -1136,6 +1136,16 @@ def ice_grains(seed=61, heaps=26, loose=430, floaters=60):
         r = rng.uniform(4.0, 7.5) if d < 2.4 else 4.5 + 9.5 * rng.uniform(0, 1) ** 2.0
         put(d * math.cos(a) * 100.0, d * math.sin(a) * 100.0, 0.0, r)
         k += 1
+    # 端 = かけらがまばらに寄って、床の端からこぼれる（🔴 Ric 2026-12-21 05:10: 縁の輪の線は無し = 端は粒とかけらの広がりで見せる。寄りは乱れ = 輪に並べない）
+    k = 0
+    while k < edge:
+        a0 = rng.uniform(0, 2 * math.pi); nb = rng.randint(3, 9)
+        for _ in range(nb):
+            a = a0 + rng.gauss(0.0, 0.055); d = 14.0 * ice_lump(a) * (0.965 + rng.gauss(0.0, 0.028))
+            if d > 14.0 * ice_lump(a) * 1.035:
+                continue
+            put(d * math.cos(a) * 100.0, d * math.sin(a) * 100.0, 0.0, 4.5 + 10.5 * rng.uniform(0, 1) ** 1.8)
+            k += 1
     k = 0
     while k < floaters:
         a = rng.uniform(0, 2 * math.pi); d = 14.0 * math.sqrt(rng.uniform(0.05, 0.90))

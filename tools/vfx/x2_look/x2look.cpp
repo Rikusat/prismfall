@@ -56,7 +56,7 @@ int main(int argc, char** argv)
 	ID3D11Buffer* cb = nullptr;
 	{ D3D11_BUFFER_DESC b = {}; b.ByteWidth = 48 * 16; b.Usage = D3D11_USAGE_DEFAULT; b.BindFlags = D3D11_BIND_CONSTANT_BUFFER; CK(D->CreateBuffer(&b, nullptr, &cb)); }
 	ID3D11SamplerState* sm = nullptr;
-	{ D3D11_SAMPLER_DESC s = {}; s.Filter = D3D11_FILTER_ANISOTROPIC; s.MaxAnisotropy = 4; s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_WRAP; s.MaxLOD = 100; s.ComparisonFunc = D3D11_COMPARISON_NEVER; CK(D->CreateSamplerState(&s, &sm)); }
+	{ D3D11_SAMPLER_DESC s = {}; s.Filter = getenv("X2LOOK_LINEAR") ? D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT : D3D11_FILTER_ANISOTROPIC; s.MaxAnisotropy = 8; s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_WRAP; s.MaxLOD = 100; s.ComparisonFunc = D3D11_COMPARISON_NEVER; CK(D->CreateSamplerState(&s, &sm)); }
 	ID3D11RasterizerState* rs[3];
 	for (int i = 0; i < 3; ++i) { D3D11_RASTERIZER_DESC r = {}; r.FillMode = D3D11_FILL_SOLID; r.CullMode = i == 0 ? D3D11_CULL_NONE : (i == 1 ? D3D11_CULL_BACK : D3D11_CULL_FRONT); r.DepthClipEnable = TRUE; CK(D->CreateRasterizerState(&r, &rs[i])); }
 	ID3D11BlendState* bs[3];

@@ -205,7 +205,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 		const float X = (Age - 0.25f) / 0.30f;
 		X2Draw(XK(Obj, 1), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Ct + FVector(0.f, 0.f, 2.f), FVector(0.5f + 8.f * XEo(X))), FLinearColor(1.f, 1.f, 1.f, 1.f), 12.f, 0.f, 0.35f * (1.f - X), 0.f);
 	}
-	// 氷の床（材が描く: 中心から外へ現れる・凸凹の縁・広がる先が白く光る・縁の線 = 自チームの色）
+	// 氷の床（材が描く: 中心から外へ現れる・凸凹の縁・広がる先が白く光る）。🔴 縁の線（チームの色の輪）は無い = Ric 2026-12-21 05:10（自チームも敵チームも・代わりの線も足さない。段 1c の床 IcePlate だけが持つ）
 	// 🔴 RI1 段 1d（Ric 2026-12-21・docs/96 §6.13「シャーベット状の氷が床に広がっている感」）: 大きな氷の面（IcePlate）をやめ、細かい粒・砕けたかけら・薄い膜・下の層のひびの網（材 IceSherbet・網 IceDisc2）+ 小さな氷のかけらの網（IceGrains = 1 つの部品・不透明）
 	const bool bSherbet = GRiDemoOld == 0;
 	if (bSherbet && !bNeg) { X2Draw(XK(Obj, 4), TEXT("IceGrains"), TEXT("IceGrain_N"), FTransform(R0, Ct, FVector(F.Rm / 14.f)), FLinearColor(Tc0.R, Tc0.G, Tc0.B, 1.f), Age, EndAge > 0.f ? EndAge : -1.f, 1.f, 0.f); }
@@ -632,7 +632,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float Rc = Sz * 0.20f * (1.f + 0.30f * C2);
 			X2Draw(XK(Obj, 3), TEXT("PolyCore"), TEXT("Jelly3_N"), FTransform(Q0 * FQuat(FVector::UpVector, Roll * 2.3f) * FQuat(FVector(1.f, 0.f, 0.f), Roll * 1.1f), Pos + Dir * (Sz * (46.f + 16.f * C2)), FVector(Rc)), Lime, 1.f - 0.9f * C2, 4.f, 1.f, 0.f);
 			// にじみ（柔らかい光の塊）と、床の光（近くの床を黄緑に照らす = 点の光は増やさない・設計 §8.7）。縮む時に強くなる
-			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 1.6f, Sz * 1.6f, Sz * 0.03f)), Lime, 1.f, 3.f, 0.22f + 0.16f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
+			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 1.6f, Sz * 1.6f, Sz * 0.03f)), Lime, 1.f, b1c ? 3.f : 5.f, 0.22f + 0.16f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.6f + Hgt / 260.f);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.6f, Rf * 0.6f, Rf * 0.012f)), Lime, 1.f, 3.f, (0.13f + 0.10f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
@@ -698,8 +698,8 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float In = FMath::Min(1.f, HitAge / 0.12f);
 			const float Sg = b1c ? 1.f : 0.86f;   // 段 1d: 行き先が下がった分、床で切れない所（カメラの側）へ寄せる（画面の上の大きさは同じ）
 			const FVector Tg0 = CamP + (To - CamP) * Sg;
-			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((2.6f + 0.5f * XEo(Xg)) * Sg, (2.6f + 0.5f * XEo(Xg)) * Sg, 0.04f)), Lime, 1.f, 3.f, 0.55f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
-			if (HitAge < 0.16f) { const float Xi = HitAge / 0.16f; X2Draw(XK(Obj, 8), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((1.0f + 1.6f * XEo(Xi)) * Sg, (1.0f + 1.6f * XEo(Xi)) * Sg, 0.03f)), FLinearColor(0.85f, 1.f, 0.7f, 1.f), 1.f, 3.f, 1.5f * (1.f - Xi), 0.f); }   // 当たった瞬間の閃光（0.16 秒）
+			X2Draw(XK(Obj, 4), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((2.6f + 0.5f * XEo(Xg)) * Sg, (2.6f + 0.5f * XEo(Xg)) * Sg, 0.04f)), Lime, 1.f, b1c ? 3.f : 5.f, 0.55f * (1.f - Xg) * (1.f - Xg) * In, 0.f);
+			if (HitAge < 0.16f) { const float Xi = HitAge / 0.16f; X2Draw(XK(Obj, 8), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - To).GetSafeNormal()).ToQuat(), Tg0, FVector((1.0f + 1.6f * XEo(Xi)) * Sg, (1.0f + 1.6f * XEo(Xi)) * Sg, 0.03f)), FLinearColor(0.85f, 1.f, 0.7f, 1.f), 1.f, b1c ? 3.f : 5.f, 1.5f * (1.f - Xi), 0.f); }   // 当たった瞬間の閃光（0.16 秒）
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - Dn + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.30f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);

@@ -391,6 +391,7 @@ import subprocess
 X2S = runpy.run_path(REPO + r"\tools\vfx\x2_shaders.py")
 X2M = runpy.run_path(REPO + r"\tools\vfx\x2_meshes.py")
 TEXDIR = r"C:\xgear_tools\vfx_x2\tex"
+X2_ANISO = ("IceGrit", "IceNet", "IceCell")   # 斜めの面に貼る絵
 X2_TEX = {"Noise": (True, True), "Cell": (True, True), "Burst": (False, False), "BurstH": (False, False), "Dust": (False, False), "Arc": (True, False), "Glint": (False, False), "Plus": (False, False),
           "IceGrit": (True, True), "IceNet": (True, True), "IceCell": (True, True)}   # RI1 段 1d: シャーベットの床（粒・ひびの網・かけらの面）。Plus = 技の抜けを埋める回（回復の「＋」の粒）   # 名前 → (U を繰り返す, V を繰り返す)
 
@@ -426,7 +427,8 @@ def x2_textures(only=None):
             raise RuntimeError(f"🔴 絵を取り込めない: {path}")
         tex.set_editor_property("srgb", False)
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)
+        # 🔴 RI1 段 1d: Effects の組は斜めの面でぼける読み方（MinMagFilter = linear）= 床に寝た絵の細い線が消えた（下見と見比べて見つけた）。床と壁の絵だけ World の組（aniso）で読む
+        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD if nm in X2_ANISO else unreal.TextureGroup.TEXTUREGROUP_EFFECTS)
         tex.set_editor_property("never_stream", True)
         tex.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if wu else unreal.TextureAddress.TA_CLAMP)
         tex.set_editor_property("address_y", unreal.TextureAddress.TA_WRAP if wv else unreal.TextureAddress.TA_CLAMP)

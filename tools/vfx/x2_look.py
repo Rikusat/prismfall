@@ -164,7 +164,7 @@ class Look:
         d = self.X["MATS"][key]
         T = self.X["_TYPES"]
         sp = list(d.get("params", {})); vp = list(d.get("vparams", {})); tex = list(d.get("tex", []))
-        src = "#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n" + VS
+        src = "#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleBias(T, S, UV, B) T.Sample(S, UV)\n" + VS   # 2 倍の大きさで描くので、UE の補正（約 -0.76 段）の代わりに -1 段が掛かっている
         for i, t in enumerate(tex):
             src += "Texture2D %s : register(t%d);\n" % (t, i)
         src += "Texture2D<float> SDepth : register(t7);\nSamplerState Smp : register(s0);\n"

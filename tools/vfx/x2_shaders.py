@@ -1010,13 +1010,13 @@ ICE_SPIKE3_WPO = _SPK3_HEAD + _rep(ICE_SPIKE2_WPO[len(_SPK2_HEAD):], [
     (" float3 off = -a * (dot(w, a) * (1.0 - k));",
      " float ya = dot(w, a); float3 wpp = w - a * ya; float3 off = -a * (ya * (1.0 - k)) - wpp * (1.0 - kr);"),
 ])
-# ---- 回復の弾 v3（多面の殻の入れ子・網 JellyCap / JellyCapB / PolyCore）: P0 = 開き（1 開 … 0.1 縮）/ P1 = 層（0 外の殻・1 内の殻・4 芯）/ P2 = 濃さ / P3 = ほどけ
+# ---- 回復の弾 v3（多面の殻の入れ子・網 JellyCap / JellyCapB / PolyCore）: P0 = 開き（1 開 … 0.1 縮）/ P1 = 層（0 外の殻・1 内の殻・3 床の光・4 芯・5 カメラを向く光の円 = 床との境をぼかす〔段 1d〕）/ P2 = 濃さ / P3 = ほどけ
 JELLY3 = (
     "float de = min(UV.x, min(UV.y, UV1.x)); float hv = UV3.y; float rnd = UV1.y;"
     " float dl = min(min(lerp(9999.0, UV.x, step(0.5, Vc.r)), lerp(9999.0, UV.y, step(0.5, Vc.g))), lerp(9999.0, UV1.x, step(0.5, Vc.b)));"   # 緯線（入れ子の多角形の輪郭）までの距離
     " float3 n = normalize(N); float ndv = abs(dot(n, normalize(V)));"
     " float fr = pow(1.0 - ndv, 2.0);"                                                                   # 縁ほど明るい
-    " float inner = step(0.5, P1) * step(P1, 1.5); float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1) * step(P1, 3.5); float corek = step(3.5, P1);"
+    " float inner = step(0.5, P1) * step(P1, 1.5); float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1) * step(P1, 3.5); float corek = step(3.5, P1) * step(P1, 4.5); float bil = step(4.5, P1);"
     " float fl = saturate(1.0 - P0);"                                                                    # 縮み
     " float w = max(fwidth(de), 0.02);"
     " float ring = 1.0 - smoothstep(w * 0.5 + 0.3, w * 1.5 + 1.0, dl);"                                  # 緯線 = 細く強い線
@@ -1036,7 +1036,7 @@ JELLY3 = (
     " al = lerp(al, 0.85 + 0.15 * fl, corek);"
     " float df = saturate((Sdp - Pd) / 45.0);"
     " al = lerp(al, pow(ndv, 2.0) * 0.22, halo); col = lerp(col, lime * 2.0, halo);"                     # にじみ = 輪郭へ向けて消える光の塊（明るく）
-    " al = lerp(al * df, pow(saturate(hv), 1.5) * 0.46, flo); col = lerp(col, lime * 2.4, flo);"         # 床の光 = 中心が濃い円盤（明るく薄く = 赤い床の上でも黄緑に寄る）
+    " al = lerp(al * df, pow(saturate(hv), 1.5) * 0.46 * lerp(1.0, saturate((Sdp - Pd) / 130.0), bil), flo + bil); col = lerp(col, lime * 2.4, flo + bil);"         # 床の光 = 中心が濃い円盤（明るく薄く = 赤い床の上でも黄緑に寄る）
     " return float4(col, saturate(al) * (1.0 - saturate(P3)) * Col.a * P2);"
 )
 # ---- ディフェンダーの壁（Q）の白い筋を細く小さく: 継ぎ目の線 = 約 1.5 画素・にじみと頂点の星を小さく薄く。面の描き方は変えない
@@ -1065,16 +1065,17 @@ ICE_SHERBET = (
     " float2 ax = normalize(Ox.xy); float2 ay = float2(-ax.y, ax.x); float3 v = normalize(V); float3 vl = float3(dot(v.xy, ax), dot(v.xy, ay), max(v.z, 0.05));"
     " float2 so = float2(P3 * 3.71, P3 * 5.33);"
     " float2 pn = p - vl.xy / max(vl.z, 0.28) * 0.22;"
-    " float4 nt = Texture2DSample(IceNet, IceNetSampler, pn / 5.0 + so);"
-    " float4 nd = Texture2DSample(IceNet, IceNetSampler, p / 11.0 + so * 0.7);"
-    " float4 a = Texture2DSample(IceCell, IceCellSampler, p / TA + so);"
-    " float4 b = Texture2DSample(IceGrit, IceGritSampler, float2(p.x * 0.7986 - p.y * 0.6018, p.x * 0.6018 + p.y * 0.7986) / TB + so.yx);"
+    " float4 nt = Texture2DSampleBias(IceNet, IceNetSampler, pn / 5.0 + so, View.MaterialTextureMipBias);"
+    " float4 nd = Texture2DSampleBias(IceNet, IceNetSampler, p / 11.0 + so * 0.7, View.MaterialTextureMipBias);"
+    " float4 a = Texture2DSampleBias(IceCell, IceCellSampler, p / TA + so, View.MaterialTextureMipBias);"
+    " float4 b = Texture2DSampleBias(IceGrit, IceGritSampler, float2(p.x * 0.7986 - p.y * 0.6018, p.x * 0.6018 + p.y * 0.7986) / TB + so.yx, View.MaterialTextureMipBias);"
     " float ra = a.b; float rb = saturate((b.a - 0.12) / 0.88);"
     " float fr = dd0 / rf + (nd.b - 0.5) * 0.11;"                                                        # 縁 = ゆるい舌 + 面の形
-    " float dn = saturate(pow(saturate(Vc.r), 2.2) * 1.25 + smoothstep(0.60, 0.95, nd.b) * 0.75);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
+    " float clr = smoothstep(0.22, 0.72, nd.b * 0.75 + nt.a * 0.25);"                                     # 0 = 深い透けた膜の所 / 1 = 霜の所（3〜5 m のむら）
+    " float dn = saturate(pow(saturate(Vc.r), 2.2) * 1.25 + smoothstep(0.52, 0.80, nd.b) * 0.95 + smoothstep(0.84, 0.99, fr) * smoothstep(0.35, 0.65, nt.a) * 0.70);"                           # 砕けた粒の寄り（杭のまわり = 網の頂点の色 R）
     " float ga = g * 1.06;"
     " float ka = smoothstep(0.0, 0.035, ga - fr - (ra - 0.5) * 0.10); float kb = smoothstep(0.0, 0.030, ga - fr - (rb - 0.5) * 0.14);"
-    " float hot = exp(-max(ga - fr, 0.0) * 13.0) * saturate((1.75 - P0) / 0.30) * step(P1, 0.0);"
+    " float hot = exp(-max(ga - fr, 0.0) * 13.0) * saturate((1.55 - P0) / 0.30) * step(P1, 0.0);"
     " float ea = saturate((P1 - (0.30 * (1.0 - fr) + 0.20 * ra)) / 0.20) * step(0.0, P1); float eb = saturate((P1 - (0.26 * (1.0 - fr) + 0.22 * rb)) / 0.16) * step(0.0, P1);"
     " float ca = ka * (1.0 - ea) * step(fr + (ra - 0.5) * 0.10, 1.0);"
     " float cb = saturate(b.a * 9.0) * saturate((dn * 1.25 - rb * 0.9) * 5.0) * kb * (1.0 - eb) * step(fr + (rb - 0.5) * 0.13, 1.0);"
@@ -1093,6 +1094,7 @@ ICE_SHERBET = (
     " float3 cA = lerp(low, face, lerp(0.46, 0.86, saturate(sunk * 0.7 + 0.4 * frac(ra * 3.7)))) + pale * (wet * 0.75) + ice * (spa * 1.8);"
     " float fwa = saturate(length(fwidth(p)) / TA * 30.0);"
     " cA = lerp(cA, lerp(pale, ice, 0.25 + 0.65 * a.g) * 2.0, saturate(a.g * lerp(0.88, 0.42, fwa))); cA = cA + (tm * 0.55 + ice * 0.12) * a.a;"
+    " cA = cA * lerp(0.62, 1.04, clr) + tm * (0.10 * (1.0 - clr));"
     " float alA = ca * saturate(0.66 + 0.18 * sunk + 0.35 * a.g + 0.25 * a.a + 0.25 * wet + 0.10 * nt.r);"
     # ③ 砕けた粒の白い寄り
     " float3 nb = normalize(float3((b.rg * 2.0 - 1.0) * 1.35, 1.0)); float lb = smoothstep(0.35, 0.98, dot(nb, L)); float egB = saturate((b.b - 0.58) * 3.2); float sb = pow(saturate(dot(nb, hv)), 30.0);"
@@ -1106,14 +1108,10 @@ ICE_SHERBET = (
     " float spk = saturate(tw * 0.55 + tw2) * step(P1, 0.0) * step(0.5, Rim.a);"
     " col = col + " + WHITE + " * (spk * 2.6 + hot * (0.55 + 1.1 * max(ca * 0.6, cb)));"
     " al = saturate(al + hot * 0.35 * ca);"
-    # 範囲の縁の線・凍る波の先・溜めの輪 = 段 1c の床のまま
-    " float rk = Rim.a * F.eo((P0 - 1.15) / 0.25, 0.0) * (1.0 - saturate(P1 / 0.15) * step(0.0, P1));"
-    " float rl = (1.0 - smoothstep(0.16, 0.30, abs(dd0 - rf))) * rk;"
-    " float rg = (1.0 - smoothstep(0.0, 0.85, abs(dd0 - rf))) * rk * 0.55 * step(dd0, rf + 0.85);"
-    " float rc = (1.0 - smoothstep(0.02, 0.07, abs(dd0 - rf))) * rk;"
-    " col = lerp(col, lerp(Rim.rgb * RK, " + WHITE + " * WK, rc * 0.65), saturate(rl + rg)); al = max(al, max(rl * 0.96, rg));"
+    # 🔴 範囲の縁の線（チームの色の輪）は無い（Ric 2026-12-21 05:10「円の縁どりは不要」= 自チームも敵チームも・代わりの線も足さない）。範囲の端 = シャーベットの面と粒の端そのもの
+    # 凍る波の先（端へ着く前に消える = 端に輪を残さない）・溜めの輪
     " float fw0 = min(fwidth(dd0), 0.5); float live = step(P1, 0.0);"
-    " float fl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.12 + fw0 * 1.5, abs(dd0 - g * rf))) * step(0.25, P0) * saturate((1.55 - P0) / 0.25) * live;"
+    " float fl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.12 + fw0 * 1.5, abs(dd0 - g * rf))) * step(0.25, P0) * (1.0 - smoothstep(0.62, 0.88, g)) * live;"
     " float xc = saturate(P0 / 0.25); float rcg = 0.4 + 6.0 * (1.0 - xc * xc * xc);"
     " float cl = (1.0 - smoothstep(0.03 + fw0 * 0.5, 0.10 + fw0 * 1.5, abs(dd0 - rcg))) * step(P0, 0.25) * (0.75 + 0.25 * xc) * live * step(0.0, Rim.a - 0.5);"
     " col = lerp(col, " + ICE_L + " * 1.7, fl * 0.7 * step(0.0, Rim.a - 0.5)); col = lerp(col, " + ICE_GLOW + " * 2.2, cl);"
@@ -1168,7 +1166,7 @@ MATS.update({
     "IceGrain": dict(code=sub(ICE_GRAIN, SK=1.10), inputs=["UV", "UV1", "UV2", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_GRAIN_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Tm"], wpo_local=True,
                      team=False, usage="mesh", onesided=True, opaque=True),
     "IceSpike4": dict(MATS["IceSpike2"], code=sub(ICE_SPIKE4, SK=0.85), wpo=ICE_SPIKE3_WPO),
-    "IceSherbet": dict(MATS["IcePlate"], code=sub(ICE_SHERBET, CK=1.10, WK=2.1, RK=2.6, TA=7.0, TB=5.0), inputs=["UV", "Tm", "V", "Ox", "Vc"], tex=["IceCell", "IceGrit", "IceNet"]),
+    "IceSherbet": dict(MATS["IcePlate"], code=sub(ICE_SHERBET, CK=1.10, TA=5.0, TB=4.0), inputs=["UV", "Tm", "V", "Ox", "Vc"], tex=["IceCell", "IceGrit", "IceNet"]),
 })
 # ---- ディフェンダーの壁（Q）の新しい形の材（網 SM_X2_WallN_0〜4・xgear.CC5t のビット 128）: 三角に割った多面の結晶。存在感は線の太さでなく、面ごとの明暗・見る向きで変わる照り・中の光・足元の光で出す（線 = Ric が合格にした細い方と同じ太さ）
 #      EdgeL / EdgeR = 節の左 / 右の端（0 = 隣の節が在る・1 = 隣が割れた・無い・0.35 = 壁の端）
@@ -1272,7 +1270,7 @@ def check():
             args += ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]
             decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in d.get("tex", []))
             ret = "float4" if part == "code" else "float3"
-            src = ("#define Texture2DSample(T, S, UV) T.SampleLevel(S, UV, 0)\n" + decl + PRELUDE + "\n" + (PRELUDE2 if part == "code" else PRELUDE2_VS) + "\n"
+            src = ("#define Texture2DSample(T, S, UV) T.SampleLevel(S, UV, 0)\n#define Texture2DSampleBias(T, S, UV, B) T.SampleLevel(S, UV, 0)\n" + decl + PRELUDE + "\n" + (PRELUDE2 if part == "code" else PRELUDE2_VS) + "\n"
                    + "%s fn(%s)\n{\n%s\n}\n" % (ret, ", ".join(args), code.replace(";", ";\n"))
                    + "float4 main(float4 p : SV_Position) : SV_Target { return float4(fn(%s)%s); }\n" % (", ".join("0" for _ in args), "" if part == "code" else ", 1"))
             with tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii") as fh:
