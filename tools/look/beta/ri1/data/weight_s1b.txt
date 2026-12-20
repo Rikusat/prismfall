@@ -1,0 +1,74 @@
+== C:/xgear_tools/ri1s1b/shot_wp1/ue.log ｜ 段 12
+  段  0 口 0|1      フレーム  1601 ｜ frame 10.622・game 2.886・render 10.615・gpu 10.040 ms
+  段  1 口 1|5.0    フレーム  1577 ｜ frame 10.788・game 2.877・render 10.781・gpu 10.213 ms
+  段  2 口 0|1      フレーム  1592 ｜ frame 10.682・game 2.864・render 10.675・gpu 10.102 ms
+  段  3 口 1|1.0    フレーム  1565 ｜ frame 10.860・game 2.874・render 10.853・gpu 10.280 ms
+  段  4 口 0|1      フレーム  1525 ｜ frame 10.923・game 3.073・render 10.655・gpu 10.099 ms
+  段  5 口 2|1.4    フレーム  1591 ｜ frame 10.685・game 3.017・render 10.678・gpu 10.101 ms
+  段  6 口 0|1      フレーム  1579 ｜ frame 10.771・game 2.956・render 10.735・gpu 10.105 ms
+  段  7 口 1|5.0    フレーム  1565 ｜ frame 10.861・game 2.884・render 10.854・gpu 10.283 ms
+  段  8 口 0|1      フレーム  1591 ｜ frame 10.692・game 2.849・render 10.685・gpu 10.101 ms
+  段  9 口 1|1.0    フレーム  1565 ｜ frame 10.867・game 2.887・render 10.860・gpu 10.278 ms
+  段 10 口 0|1      フレーム  1591 ｜ frame 10.686・game 2.865・render 10.678・gpu 10.101 ms
+  段 11 口 2|1.4    フレーム  1590 ｜ frame 10.693・game 3.014・render 10.686・gpu 10.109 ms
+  B 口 1|5.0    − 隣の A の平均: frame +0.136・game +0.002・render +0.136・gpu +0.142 ms
+  B 口 1|1.0    − 隣の A の平均: frame +0.057・game -0.094・render +0.188・gpu +0.179 ms
+  B 口 2|1.4    − 隣の A の平均: frame -0.162・game +0.002・render -0.017・gpu -0.001 ms
+  B 口 1|5.0    − 隣の A の平均: frame +0.130・game -0.018・render +0.144・gpu +0.180 ms
+  B 口 1|1.0    − 隣の A の平均: frame +0.178・game +0.030・render +0.178・gpu +0.177 ms
+  B 口 2|1.4    − 隣の A の平均: frame +0.007・game +0.149・render +0.008・gpu +0.008 ms（隣の A が 1 つ）
+  A の段どうしのばらつき（最大 − 最小）: frame 0.301・game 0.224・render 0.120・gpu 0.065 ms
+== C:/xgear_tools/ri1s1b/shot_wp2/ue.log ｜ 段 12
+  段  0 口 0|1      フレーム  1598 ｜ frame 10.644・game 2.883・render 10.637・gpu 10.069 ms
+  段  1 口 2|1.4    フレーム  1589 ｜ frame 10.699・game 3.020・render 10.693・gpu 10.112 ms
+  段  2 口 0|1      フレーム  1591 ｜ frame 10.684・game 2.848・render 10.677・gpu 10.099 ms
+  段  3 口 1|1.0    フレーム  1566 ｜ frame 10.864・game 2.861・render 10.858・gpu 10.278 ms
+  段  4 口 0|1      フレーム  1521 ｜ frame 10.924・game 3.061・render 10.658・gpu 10.103 ms
+  段  5 口 1|5.0    フレーム  1565 ｜ frame 10.866・game 2.889・render 10.859・gpu 10.279 ms
+  段  6 口 0|1      フレーム  1591 ｜ frame 10.687・game 2.866・render 10.681・gpu 10.099 ms
+  段  7 口 2|1.4    フレーム  1591 ｜ frame 10.691・game 3.013・render 10.684・gpu 10.106 ms
+  段  8 口 0|1      フレーム  1591 ｜ frame 10.690・game 2.865・render 10.683・gpu 10.098 ms
+  段  9 口 1|1.0    フレーム  1564 ｜ frame 10.867・game 2.870・render 10.860・gpu 10.279 ms
+  段 10 口 0|1      フレーム  1594 ｜ frame 10.674・game 2.856・render 10.668・gpu 10.093 ms
+  段 11 口 1|5.0    フレーム  1565 ｜ frame 10.865・game 2.868・render 10.858・gpu 10.280 ms
+  B 口 2|1.4    − 隣の A の平均: frame +0.035・game +0.155・render +0.036・gpu +0.028 ms
+  B 口 1|1.0    − 隣の A の平均: frame +0.060・game -0.093・render +0.191・gpu +0.177 ms
+  B 口 1|5.0    − 隣の A の平均: frame +0.061・game -0.075・render +0.190・gpu +0.178 ms
+  B 口 2|1.4    − 隣の A の平均: frame +0.003・game +0.147・render +0.002・gpu +0.007 ms
+  B 口 1|1.0    − 隣の A の平均: frame +0.185・game +0.010・render +0.184・gpu +0.183 ms
+  B 口 1|5.0    − 隣の A の平均: frame +0.191・game +0.012・render +0.190・gpu +0.187 ms（隣の A が 1 つ）
+  A の段どうしのばらつき（最大 − 最小）: frame 0.280・game 0.213・render 0.046・gpu 0.034 ms
+== C:/xgear_tools/ri1s1b/shot_wl1/ue.log ｜ 段 8
+  段  0 口 0        フレーム  3470 ｜ frame 10.665・game 2.849・render 10.658・gpu 10.086 ms
+  段  1 口 1        フレーム  3370 ｜ frame 10.980・game 3.070・render 10.963・gpu 10.392 ms
+  段  2 口 0        フレーム  3399 ｜ frame 10.812・game 3.037・render 10.687・gpu 10.131 ms
+  段  3 口 2        フレーム  3436 ｜ frame 10.770・game 2.980・render 10.763・gpu 10.178 ms
+  段  4 口 0        フレーム  3461 ｜ frame 10.693・game 2.861・render 10.683・gpu 10.108 ms
+  段  5 口 1        フレーム  3370 ｜ frame 10.981・game 3.059・render 10.974・gpu 10.394 ms
+  段  6 口 0        フレーム  3448 ｜ frame 10.731・game 2.891・render 10.721・gpu 10.142 ms
+  段  7 口 2        フレーム  3365 ｜ frame 10.999・game 3.405・render 10.990・gpu 10.413 ms
+  B 口 1        − 隣の A の平均: frame +0.242・game +0.127・render +0.290・gpu +0.284 ms
+  B 口 2        − 隣の A の平均: frame +0.018・game +0.031・render +0.078・gpu +0.059 ms
+  B 口 1        − 隣の A の平均: frame +0.269・game +0.183・render +0.272・gpu +0.269 ms
+  B 口 2        − 隣の A の平均: frame +0.268・game +0.514・render +0.269・gpu +0.271 ms（隣の A が 1 つ）
+  A の段どうしのばらつき（最大 − 最小）: frame 0.147・game 0.188・render 0.063・gpu 0.056 ms
+== C:/xgear_tools/ri1s1b/shot_wl2/ue.log ｜ 段 8
+  段  0 口 0        フレーム  3478 ｜ frame 10.643・game 2.866・render 10.636・gpu 10.059 ms
+  段  1 口 2        フレーム  3445 ｜ frame 10.741・game 2.977・render 10.732・gpu 10.152 ms
+  段  2 口 0        フレーム  3406 ｜ frame 10.773・game 2.945・render 10.649・gpu 10.076 ms
+  段  3 口 1        フレーム  3365 ｜ frame 10.996・game 3.108・render 10.984・gpu 10.384 ms
+  段  4 口 0        フレーム  3459 ｜ frame 10.697・game 2.906・render 10.687・gpu 10.113 ms
+  段  5 口 2        フレーム  3447 ｜ frame 10.737・game 2.990・render 10.730・gpu 10.147 ms
+  段  6 口 0        フレーム  3469 ｜ frame 10.668・game 2.857・render 10.658・gpu 10.079 ms
+  段  7 口 1        フレーム  3308 ｜ frame 11.186・game 3.490・render 11.177・gpu 10.601 ms
+  B 口 2        − 隣の A の平均: frame +0.033・game +0.071・render +0.090・gpu +0.085 ms
+  B 口 1        − 隣の A の平均: frame +0.261・game +0.183・render +0.316・gpu +0.290 ms
+  B 口 2        − 隣の A の平均: frame +0.055・game +0.109・render +0.058・gpu +0.051 ms
+  B 口 1        − 隣の A の平均: frame +0.518・game +0.633・render +0.519・gpu +0.522 ms（隣の A が 1 つ）
+  A の段どうしのばらつき（最大 − 最小）: frame 0.130・game 0.088・render 0.051・gpu 0.054 ms
+== まとめ（B − 隣の A・全部のランの平均と幅）
+  口 1        n=4 ｜ frame +0.322（+0.242〜+0.518）・game +0.281・render +0.349・gpu +0.341（+0.269〜+0.522）ms
+  口 1|1.0    n=4 ｜ frame +0.120（+0.057〜+0.185）・game -0.037・render +0.185・gpu +0.179（+0.177〜+0.183）ms
+  口 1|5.0    n=4 ｜ frame +0.129（+0.061〜+0.191）・game -0.020・render +0.165・gpu +0.172（+0.142〜+0.187）ms
+  口 2        n=4 ｜ frame +0.093（+0.018〜+0.268）・game +0.181・render +0.124・gpu +0.116（+0.051〜+0.271）ms
+  口 2|1.4    n=4 ｜ frame -0.029（-0.162〜+0.035）・game +0.113・render +0.007・gpu +0.011（-0.001〜+0.028）ms
