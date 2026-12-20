@@ -944,8 +944,8 @@ JELLY2 = (
     " float ew = lerp(1.2, 2.6, inner); float edge = 1.0 - smoothstep(ew * 0.3, ew, de);"               # 面の線（薄く）
     " float scan = smoothstep(0.90, 1.0, frac(hv * 6.0 - Tm * 0.6)) * 0.10;"                           # 走査線（薄く）
     " float3 lime = Col.rgb;"
-    " float3 col = lime * lerp(1.45, 2.1, inner) + " + WHITE + " * (0.35 * fr + 0.80 * inner * inner);"
-    " float al = lerp(0.12, 0.38, inner) + fr * lerp(0.85, 0.45, inner) + edge * lerp(0.24, 0.30, inner) + scan;"
+    " float3 col = lime * lerp(1.05, 1.9, inner) + " + WHITE + " * (0.10 * fr + 0.70 * inner * inner);"
+    " float al = lerp(0.14, 0.40, inner) + fr * lerp(0.90, 0.45, inner) + edge * lerp(0.30, 0.30, inner) + scan;"
     " float df = saturate((Sdp - Pd) / 45.0);"                                                          # 物（機体・床）との交わりを柔らかく
     " float halo = step(1.5, P1) * step(P1, 2.5); float flo = step(2.5, P1);"
     " al = lerp(al * df, pow(ndv, 2.2) * 0.13 * df, halo); col = lerp(col, lime * 1.5, halo);"          # にじみ = 輪郭へ向けて消える光の塊
@@ -957,8 +957,8 @@ HOLO_THREAD = (
     "float v = abs((UV.y - 0.5) * 2.0);"
     " float core = 1.0 - smoothstep(0.0, 0.55, v); float glow = 1.0 - smoothstep(0.15, 1.0, v);"
     " float ends = lerp(1.0, saturate(UV.x / 0.06) * saturate((1.0 - UV.x) / 0.45), saturate(P1));"
-    " float3 col = Col.rgb * (1.1 + 0.9 * core * max(P2, 0.1)) + " + WHITE + " * (core * core * 0.45);"
-    " return float4(col, saturate(core * 0.85 + glow * 0.30) * ends * Col.a);"
+    " float3 col = Col.rgb * (0.85 + 0.45 * core * max(P2, 0.1)) + " + WHITE + " * (core * core * 0.10);"
+    " return float4(col, saturate(core * 0.95 + glow * 0.45) * ends * Col.a);"
 )
 MATS.update({
     "IceSpike2": dict(code=sub(ICE_SPIKE2, SK=0.85), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Tm"], params=dict(P4), vparams=dict(COLP), wpo=ICE_SPIKE2_WPO,

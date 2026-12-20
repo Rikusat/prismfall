@@ -445,7 +445,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 				const float Fl = (1.f - 0.20f * float(s + 1)) * (1.15f - 0.55f * Cs);
 				const float Sw = FMath::Sin(Tw * 5.f + float(k) * 1.7f + float(s) * 1.1f) * (8.f + 10.f * float(s)) * (0.5f + 0.8f * (1.f - Cs)) * Sz;
 				const FVector B = Past(Back) + Rd * (RimR * Fl) + Tg * Sw;
-				LineH(XK(Obj, 20 + k * 4 + s), A, B, 0.92f - 0.17f * float(s), (8.5f - 1.5f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
+				LineH(XK(Obj, 20 + k * 4 + s), A, B, 1.0f - 0.15f * float(s), (12.f - 2.2f * float(s)) * Sz, (s == 3) ? 1.f : 0.f);
 				A = B;
 			}
 		}
