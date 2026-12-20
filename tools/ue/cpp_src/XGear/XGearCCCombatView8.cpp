@@ -466,7 +466,7 @@ bool AXGearCCCombatView::DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			const float Rf = 2.4f + 0.9f * XEo(Xg);
 			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly2_N"), FTransform(FQuat::Identity, FVector(To.X, To.Y, To.Z - 150.f + 6.f), FVector(Rf, Rf, Rf * 0.02f)), Lime, 1.f, 3.f, 0.85f * (1.f - Xg) * In, 0.f);
 			const float Xe = FMath::Clamp(HitAge / 0.7f, 0.f, 1.f);
-			if (Xe < 1.f) { X2Draw(XK(Obj, 17), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
+			if (Xe < 1.f) { X2Draw(XK(Obj, 18), TEXT("RingMid"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, To - Up * 140.f, FVector(1.2f + 3.0f * XEo(Xe))), FLinearColor(Lime.R, Lime.G, Lime.B, FMath::Min(1.f, (1.f - Xe) * 2.f)), 0.f, 0.f, 1.2f, 0.f); }
 		}
 		if (Un < 1.f)
 		{
