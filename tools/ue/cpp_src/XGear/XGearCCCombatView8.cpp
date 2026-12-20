@@ -50,6 +50,8 @@ namespace
 	float GRiDemoFwd = 0.f;
 	FAutoConsoleVariableRef CVarRiDemoFwd(TEXT("xgear.CCRiDemoFwd"), GRiDemoFwd,
 		TEXT("CC RI1 段 1（開発の版だけ）: 口で出すスローフィールドの中心を自機の前 N m に置く（縁の全体が画面に入る）。0 = 既定 = 自機の足元"), ECVF_Cheat);
+	TAutoConsoleVariable<FString> CVarRiDemoAt(TEXT("xgear.CCRiDemoAt"), TEXT(""),
+		TEXT("CC RI1 段 1b（開発の版だけ・1 人の世界だけ・撮り用）: \"x:y:向き\" = 自機を盤面の (x, y) m・向き ° へ 1 回置き直す（値が変わるたびに 1 回）。空 = 既定 = 何もしない"), ECVF_Cheat);
 	int32 GRiDemoOld = 0;
 	FAutoConsoleVariableRef CVarRiDemoOld(TEXT("xgear.CCRiDemoOld"), GRiDemoOld,
 		TEXT("CC RI1 段 1b（開発の版だけ・前後を同じランで並べる）: 1 = 段 1 の見え（杭 = 前の網と材・回復の弾 = 前の描き方）。0 = 既定 = 段 1b の見え"), ECVF_Cheat);
@@ -484,6 +486,26 @@ void AXGearCCCombatView::TickX3(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X3);
 	UWorld* W = GetWorld();
+#if !UE_BUILD_SHIPPING
+	{
+		// 撮り用の置き直し（口が空なら文字の比べ 1 回だけ）
+		static FString SAtDone;
+		const FString At = CVarRiDemoAt.GetValueOnGameThread();
+		if (At != SAtDone && W && W->GetNetMode() == NM_Standalone)
+		{
+			TArray<FString> F; At.ParseIntoArray(F, TEXT(":"), true);
+			APlayerController* PCa = W->GetFirstPlayerController();
+			AXGearCCPawn* MeA = PCa ? Cast<AXGearCCPawn>(PCa->GetPawn()) : nullptr;
+			if (At.IsEmpty()) { SAtDone = At; }
+			else if (F.Num() >= 3 && MeA)
+			{
+				SAtDone = At;
+				MeA->PlaceAt(FVector2D(FCString::Atof(*F[0]), FCString::Atof(*F[1])), FCString::Atof(*F[2]));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 撮り用の置き直し（xgear.CCRiDemoAt %s）: 自機 → 盤面の (%.1f, %.1f) m・向き %.0f° ｜ 置いた後の位置 %s"), *At, FCString::Atof(*F[0]), FCString::Atof(*F[1]), FCString::Atof(*F[2]), *MeA->GetActorLocation().ToCompactString());
+			}
+		}
+	}
+#endif
 	const bool bAny = GRiDemo != 0 || GRiDemoPin != 0 || GRiDemoLoop != 0 || GRiDemoFx != 0 || X3Fields.Num() > 0 || X3Heals.Num() > 0 || X3Rib.IsValid() || X3PinKind != 0;
 	if (!W || !bAny) { return; }   // 🔴 口を使わない間は何も読まない・何も描かない
 	if (!XGearCCFx2::Gap(W) || !X2Ready() || !X3Ready()) { X3Fields.Reset(); X3Heals.Reset(); return; }
