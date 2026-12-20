@@ -601,7 +601,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 			X2Draw(XK(Obj, 5), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FRotationMatrix::MakeFromZ((CamP - Pos).GetSafeNormal()).ToQuat(), Pos + Dir * (Sz * 45.f), FVector(Sz * 2.4f, Sz * 2.4f, Sz * 0.03f)), Lime, 1.f, 3.f, 0.50f + 0.35f * C0, 0.f);   // カメラへ向く円盤（中心が濃く、縁へ消える）= 角ばった塊に見えない
 			const float Hgt = FMath::Max(float(Pos.Z) - FloorZ, 0.f);
 			const float Rf = Sz * (2.6f + Hgt / 260.f);
-			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.50f + 0.25f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
+			X2Draw(XK(Obj, 6), TEXT("JellyCap"), TEXT("Jelly3_N"), FTransform(FQuat::Identity, FVector(Pos.X, Pos.Y, FloorZ + 6.f), FVector(Rf * 0.8f, Rf * 0.8f, Rf * 0.016f)), Lime, 1.f, 3.f, (0.30f + 0.20f * C0) * FMath::Exp(-Hgt / 330.f), 0.f);
 			X2Draw(XK(Obj, 7), TEXT("RingThin"), TEXT("HoloFlat_N"), FTransform(FRotator::ZeroRotator, FVector(Pos.X, Pos.Y, FloorZ + 8.f), FVector(Rf * (0.45f + 0.12f * C0))), FLinearColor(Lime.R, Lime.G, Lime.B, 0.75f * FMath::Exp(-Hgt / 330.f)), 0.f, 0.f, 1.2f, 0.f);
 		}
 		H.Trail.Add(FVector4f(float(Pos.X), float(Pos.Y), float(Pos.Z), Tw));
