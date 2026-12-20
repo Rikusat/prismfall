@@ -242,3 +242,9 @@
 - 🔴 撮る命令（-ExecCmds）は約 8,000 字で後ろが切れる = `xgear.CCShotPair 17` を `xgear.CCShotList` の前に書き、一覧は短く分ける（切れると名前つきの枚が 0）。
 - 🔴 確認部屋の行は `tools/look/beta/ri1/scripts/room_test.ps1 -Tag <札> -Cmds "<-ExecCmds の中身の全部>"` で窓つきで起こし、窓の画（`C:\xgear_tools\ri1s1b\room_<札>\`）で確かめてから RUNBOOK に写す（`command.txt` = 起こした 1 行）。手の起動は走行の型 1 = 道具のランと自機の動きが違う（台帳 C-425）。
 - 機体を隠さないかの物差し = `scripts/mach_win.py <場の一式の dir>`（杭なしの枚との差・機体の窓）。拍動 = `scripts/pulse_px.py <dir> pn|pk|po`。
+
+🔴 2026-12-21（RI1 段 1c・`tools/look/beta/ri1/REPORT_ri1_s1c.md`）: **結果の置き場は呼ぶ側が渡す** = `XGEAR_GATE_DIR=C:/xgear_tools/<段の置き場>/gates`。`run_ready.sh`・`gate_p3a.sh`・`tune2/det_seed.sh` は、渡さなければ動かず、`C:\xgear_tools\board`（DIST1 で消した置き場と同じ名前）を渡すと断る（`gate_dir.sh`）。この文書の前の行の `C:/xgear_tools/board/…` は、その置き場に読み替える。ほかの古い台本（`*_cap.sh`・`sf_fix.sh` など）は board を決め打ちのまま = 使う時に直す。
+- ゲートの 1 段 = `bash tools/look/beta/ri1/scripts/g1c.sh <札> <種類>`（det・deta・entry・flow・forma・teamkill・ship・cck・shot・net）。1 つ終わるたびに `scripts/gate_log.py` で 1 行書いてコミットする（前の札の結果を読まないよう、終わりの印の時刻も見る）。
+- 🔴 技の材・網に触る段は、**直す前に**その技が写る枚を撮っておく（HUD の画素の基準の 20 場面に技は写らない = 20 / 20 は証拠にならない・台帳 C-429）。
+- 🔴 重さの実時間の測りは、試合の 280 秒（橋の印）と 300 秒（終盤）を窓に入れない = `xgear.CCMatchSec 900, xgear.CCEndgameSec 880`（台帳 C-427）。
+- 確認部屋の弾は、味方を自機の横 約 55°・9.5 m に置くと、飛ぶ向きを斜めから見られる（真後ろからは頭の向きが読めない）。
