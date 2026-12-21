@@ -15,3 +15,4 @@
 12-21 09:59:00 ｜ ✅ 導線（実キー・枚の検査つき・ビルド d9） ｜ rc=0 09:58:52 ｜ [FLOW-CHECK] ✅ 44 / 44 行
 12-21 10:02:20 ｜ ✅ 形 A（サーバー + クライアント・往復 100 ms・ビルド d9） ｜ rc=0 10:02:12 ｜ [FORMA-CHECK] ✅ 3 / 3 行 ｜ C:/xgear_tools/ri1s1d/gates/gate_forma_d9\server.log
 12-21 10:06:22 ｜ ✅ チーム撃破（形 A・ビルド d9） ｜ rc=0 10:06:15 ｜ [TEAMKILL-CHECK] ✅ 全部 ✅ 15 / 15
+12-21 10:09:19 ｜ ✅ 製品の版のビルド（Shipping・ビルド d9・注 = UHT の「先頭の include」の指摘 7 行は段 1d の前からの書き方で、足した .cpp で全部を読み直した回だけ出る・結果は Succeeded） ｜ rc=0 10:08:30 ｜ Result: Succeeded
