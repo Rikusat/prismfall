@@ -248,3 +248,12 @@
 - 🔴 技の材・網に触る段は、**直す前に**その技が写る枚を撮っておく（HUD の画素の基準の 20 場面に技は写らない = 20 / 20 は証拠にならない・台帳 C-429）。
 - 🔴 重さの実時間の測りは、試合の 280 秒（橋の印）と 300 秒（終盤）を窓に入れない = `xgear.CCMatchSec 900, xgear.CCEndgameSec 880`（台帳 C-427）。
 - 確認部屋の弾は、味方を自機の横 約 55°・9.5 m に置くと、飛ぶ向きを斜めから見られる（真後ろからは頭の向きが読めない）。
+
+🔴 2026-12-21（RI1 段 1d・`tools/look/beta/ri1/REPORT_ri1_s1d.md`）: **規則を変えた段は、同じ種の基準を作り直す**（段 1d = 壁の押し出しを節ごとに = 試合の数が変わる）。
+- ゲートの 1 段 = `bash tools/look/beta/ri1/scripts/g1d.sh <札> <種類>`（`base <字>` = 最終の規則の基準 z4_det_<字> を作る・`det4 <字>` = z4 と比べる・`deta <字> "xgear.CC5t 111"` = 前の押し出しの口で前の基準 z3 と比べる・entry・flow・forma・teamkill・ship・cck・shot・net・netl）。記録 = `scripts/gate_log_s1d.py`（1 行ごとにコミットと push）。
+- HUD の画素の基準の陰性対照 = `py -3 tools/xgear_cc_hudfreeze.py --exec-neg day` の命令で撮り（`h4_shot.sh` を包みで直に）、`--check --day <dir> --expect-bad` で ❌ 8 / 8 を見る（g1d.sh の shot は普通の命令だけ）。
+- 描かないサーバーの見えの行 = `g1d.sh <札> net x3 "<サーバー>" "<クライアント>"`（両方に `xgear.CCRiDemoLoop 3, xgear.CCFxRi 1`）の後、`server.log` / `client.log` の `[CC-X3]` を数える = サーバー 0・手元 > 0・口を置いた行が両方 1。
+- 🔴 重さの段の並び = 先頭に捨てる段（走り始めの重さが約 90 秒かけて 11.8 → 9.4 ms と下がる）+ 末尾に切を 1 つ余分（最後の段は行が出ない）。読む道具 = `scripts/weight_s1d.py`（UE のログの時刻は UTC = 日付ごと読む）。
+- 壁の当たり = 台本 62（1 台・70 本）・台本 63（サーバー + クライアント・往復 100 ms）・読む道具 `scripts/wall_read.py`・`wall_read63.py`（最初の周期を外す = 台帳 C-437）。割る口 `xgear.CCWallBreakTest <節のビット>`（開発の版だけ）。
+- 製品の版のビルドで、C++ のファイルを足した回だけ UHT の「先頭の include」の指摘（error の字・7 行）が出る = 段 1d の前からの書き方。`Result: Succeeded` で通す。
+- 確認部屋の行の起動は、温まっていれば約 22 秒・最初の 1 本は約 60 秒（撮る時刻を決め打ちしない = 撮る範囲を広く取る）。
