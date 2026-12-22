@@ -93,6 +93,11 @@ def main():
     print("クライアントの起動の命令: xgear.CCIdleFwd 0 %s" % ("あり" if idle0 else ("無し" if cmd else "（命令の行が無い）")))
     if not idle0:
         bad.append("クライアントの命令に xgear.CCIdleFwd 0 が無い = アイドリング前進で台本 74 の道筋（止まって F・惰性が止まった後）が崩れる")
+    # 🔴 監査 6 巡目 気づき 1: 命令の行は最初の 1 つしか読めない = UE が置いた写しの行（[時刻][フレーム]xgear.CCIdleFwd = "0"）の最後の 1 つが効いた値
+    ie = [m.group(1) for m in (re.match(r'^\[[^\]]*\]\[[^\]]*\]xgear\.CCIdleFwd = "([^"]*)"', l) for l in C) if m]
+    print("クライアントで UE が置いた xgear.CCIdleFwd（写しの行・最後が効く）: %s" % (" → ".join(ie) or "（行なし）"))
+    if not ie or ie[-1] != "0":
+        bad.append("クライアントの xgear.CCIdleFwd の写しの行の最後が 0 でない（%s）= アイドリング前進が切れていない" % (ie[-1] if ie else "行なし"))
     # 🔴 監査 5 巡目 気づき 1（docs/56 A = ほかの駆動源）: 「キーを離すと止まる」は走行の型 0 の時だけ（型 1 は IdleFwd を見ない・運動の中に牛歩 ≈ 2.00 m/s）
     #   = サーバーの「[CC-MOVEKIND] 走行の型 = N」（試合の始め・規則が決めて全員に配る）が全部 0 でなければ 🔴（型 1 の牛歩は「止まって F」の線 2 m/s のちょうど上 = 証人では拾いきれない）
     mk = [m.group(1) for m in (re.search(r"\[CC-MOVEKIND\] 走行の型 = (\d+)", l) for l in S) if m]
@@ -105,6 +110,12 @@ def main():
         bad.append("--negown は役 1 の陰性対照だけ（この役 %d では本人の除外の確かめを通らない）" % role)
     if a.moving and role != 1:
         bad.append("--moving は役 1 だけ（この役 %d）" % role)
+    # 監査 6 巡目 気づき 4: 走る線の長さ（場所を探す時の候補 = 前 55 / 45 / 30 m）。74dm の 2 回目の W の後の惰行は ≈ 43 m
+    pl74 = [m for m in (re.search(r"台本 74: 場所 .*?（走る線 後ろ ([0-9.]+) m・前 ([0-9.]+) m", l) for l in S) if m]
+    if role == 1 and pl74:
+        fwd = float(pl74[-1].group(2))
+        print("走る線: 後ろ %s m・前 %s m%s" % (pl74[-1].group(1), pl74[-1].group(2),
+              ("（注: 前 %.0f m < 45 = 2 回目の W の後の惰行 ≈ 43 m が確かめた線の外へ出うる・8 秒の後は判定に入らない）" % fwd) if (a.moving and fwd < 45.0) else ""))
     if role == 1:
         pl = [l for l in S if "台本 74: 場が置かれた" in l]
         want = "人の場・動きながら押した" if a.moving else "人の場・止まって押した"

@@ -12,6 +12,10 @@
     口 0 は陽性対照 = 口 0 が無いと、口 1 の「壁のフレームが長くない」が「先に読んだから」か「もともと計器に出ない大きさだから」かを分けられない。
     各ランのサーバーの起動の命令（LogInit: Command Line:）の xgear.CCLongFrameMs が 25 でなければ 🔴（線を変えると口 1 の判定が素通りする）。
     命令の xgear.CCFxDefPreload と、読んだ行の「先に読む口」が違えば 🔴（口の値は読んだ行の値 = 実際に効いた値で見る）。
+  🔴 監査 6 巡目 気づき 1: 命令の行は最初の 1 つしか読めない（同じ cvar が 2 回あると後の値が効く・-ExecCmds が約 8,000 字で切れる）
+    = UE が置いた写しの行「[時刻][フレーム]xgear.CCLongFrameMs = "25"」の最後の 1 つを効いた値として読む（無い = 🔴）。xgear.CCFxDefPreload も同じ（写しが無い = 既定 1）。
+  気づき 2: 口 0 の読みが 25 ms 未満で「呑まれた」時の ✅ は「読む所が試合の始めへ動いた」までで、壁のフレームの長さは比べていない = 最後の行にそう書く。
+  気づき 3: 最初の進む壁を出したのが人の Q か bot かを出す（合否には入れない）。
   読む物（サーバー）:
     [CC-FX2] 盾と壁の新しい資産 18 個を読んだ: X ms（呼んだ所 = …・フレーム N・先に読む口 P）
     [CC-FX2] 最初の進む壁のフレーム N（資産の読み = このフレーム / 済み）
@@ -46,6 +50,10 @@ RE_TS = re.compile(r"^\[(\d{4})\.(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{2}):(\d{
 RE_CMD = re.compile(r"LogInit: Command Line: (.*)")
 RE_CMD_LINE = re.compile(r"xgear\.CCLongFrameMs\s+([0-9.]+)")
 RE_CMD_PRE = re.compile(r"xgear\.CCFxDefPreload\s+(\d+)(?![0-9.])")
+RE_ECHO = re.compile(r'^\[[^\]]*\]\[[^\]]*\]xgear\.(CCLongFrameMs|CCFxDefPreload) = "([^"]*)"')
+RE_WALL = re.compile(r"\[CC-SKILL\] t=([0-9.]+) 結晶の壁 (\S+) → 進む壁を出した")
+RE_WALLNG = re.compile(r"\[CC-SKILL\] t=([0-9.]+) 結晶の壁 (\S+) → (出せない|置けない)")
+RE_JOINNM = re.compile(r"\[CC-NET\] 入ってきた持ち主の機体を置いた (\S+)")
 JOIN_KEY = "[CC-NET] 入ってきた持ち主の機体を置いた"
 
 
@@ -71,8 +79,9 @@ def one(d):
     S = lines(os.path.join(d, "server.log"))
     C = lines(os.path.join(d, "client.log"))
     bad = []
+    note = ""
     if not S:
-        return None, ["server.log が無い: " + d]
+        return None, ["server.log が無い: " + d], note
     ld = [m for m in (RE_LOAD.search(l) for l in S) if m]
     wv = [m for m in (RE_WAVE.search(l) for l in S) if m]
     lg = [m for m in (RE_LONG.search(l) for l in S) if m]
@@ -92,6 +101,37 @@ def one(d):
             bad.append("起動の命令の線が %s ms（25 でない = 口 1 の「壁のフレームが長くない」が素通りする）" % ml.group(1))
         if mp and ld and int(mp.group(1)) != pre:
             bad.append("命令の口 %s と読んだ行の口 %d が違う" % (mp.group(1), pre))
+    # 🔴 監査 6 巡目 気づき 1: 効いた値 = UE の写しの行の最後の 1 つ
+    ech = {}
+    for l in S:
+        me = RE_ECHO.match(l)
+        if me:
+            ech.setdefault(me.group(1), []).append(me.group(2))
+    elf = ech.get("CCLongFrameMs", [])
+    epl = ech.get("CCFxDefPreload", [])
+    print("  UE が置いた値（写しの行・最後の 1 つが効く）: xgear.CCLongFrameMs %s・xgear.CCFxDefPreload %s" % (" → ".join(elf) or "（行なし）", " → ".join(epl) or "（行なし = 既定 1）"))
+    if not elf:
+        bad.append("xgear.CCLongFrameMs の写しの行が無い = 線が置かれていない（命令が効いていないか、命令が切れた）")
+    else:
+        try:
+            vlf = float(elf[-1])
+        except ValueError:
+            vlf = -1.0
+        if vlf != 25.0:
+            bad.append("効いた線が %s ms（写しの行の最後 = 25 でない）" % elf[-1])
+    if ld:
+        epre = (int(epl[-1]) if epl[-1].isdigit() else -9) if epl else 1
+        if epre != pre:
+            bad.append("効いた口 %s（写しの行の最後）と読んだ行の口 %d が違う" % (epl[-1] if epl else "既定 1", pre))
+    # 監査 6 巡目 気づき 3: 最初の進む壁の主（合否に入れない）
+    joined = [m.group(1) for m in (RE_JOINNM.search(l) for l in S) if m]
+    w1 = next((m for m in (RE_WALL.search(l) for l in S) if m), None)
+    ng = [m for m in (RE_WALLNG.search(l) for l in S) if m and m.group(2) in joined]
+    if w1:
+        print("  最初の進む壁 = %s（%s・t=%s）%s" % ("人の Q" if w1.group(2) in joined else "bot", w1.group(2), w1.group(1),
+              ("｜ 人の Q が壁にならなかった行 %d（%s）" % (len(ng), " / ".join("t=%s %s" % (m.group(1), m.group(3)) for m in ng[:4]))) if ng else ""))
+    else:
+        print("  最初の進む壁の [CC-SKILL] 行が無い%s" % (("｜ 人の Q が壁にならなかった行 %d（%s）" % (len(ng), " / ".join("t=%s %s" % (m.group(1), m.group(3)) for m in ng[:4]))) if ng else ""))
     print("  読んだ行 %d: %s" % (len(ld), " / ".join("%s ms・呼んだ所 %s・フレーム %s・口 %s" % (m.group(1), m.group(2), m.group(3), m.group(4)) for m in ld) or "—"))
     print("  最初の進む壁 %d 行: %s" % (len(wv), " / ".join("フレーム %s・読み %s" % (m.group(1), m.group(2)) for m in wv) or "—"))
     print("  長いフレーム（≥ 線）%d 行: %s" % (len(lg), " / ".join("%s ms（世界 %s 秒・フレーム %s）" % (m.group(1), m.group(2), m.group(3)) for m in lg[:12]) or "—"))
@@ -150,10 +190,11 @@ def one(d):
                 bad.append("口 0 で読みが %.1f ms（≥ 25）なのに、最初の進む壁のフレームが長いフレームの行に出ない = 計器が拾えていない" % load_ms)
             if load_ms < 25.0 and not long_at_wave:
                 print("  読みが %.1f ms（< 25）で、最初の進む壁のフレームは線の内 = 眠りに呑まれたか、伸びは 8.3 ms 未満（25 − 16.7）と書いて閉じる" % load_ms)
+                note = "口 0 の読み %.1f ms = 線の内 = 読む所が試合の始めへ動いた事まで・壁のフレームの長さは比べていない" % load_ms
     for b in bad:
         print("  🔴 " + b)
     print("  %s 先に読む口 %d" % ("✅" if not bad else "🔴", pre))
-    return pre, bad
+    return pre, bad, note
 
 
 def main():
@@ -162,10 +203,13 @@ def main():
         return 2
     allbad = []
     pres = []
+    notes = []
     for d in sys.argv[1:]:
-        p, b = one(d)
+        p, b, nt = one(d)
         pres.append(p)
         allbad += b
+        if nt:
+            notes.append(nt)
     # 🔴 監査 5 巡目 破-1: 口 0（陽性対照）と口 1 の両方がそろって初めて (4) を言える。0 / 1 以外の口も 🔴
     print("== 束ね: 渡したランの先に読む口 = %s" % (", ".join(str(p) for p in pres)))
     if 0 not in pres or 1 not in pres:
@@ -175,7 +219,7 @@ def main():
     if other:
         allbad.append("0 / 1 以外の口 %s" % other)
         print("  🔴 0 / 1 以外の口が在る: %s" % other)
-    print("%s C-436 の (4)（%d 本）" % ("✅" if not allbad else "🔴", len(sys.argv) - 1))
+    print("%s C-436 の (4)（%d 本）%s" % ("✅" if not allbad else "🔴", len(sys.argv) - 1, ("（" + " / ".join(notes) + "）") if (notes and not allbad) else ""))
     return 0 if not allbad else 1
 
 
