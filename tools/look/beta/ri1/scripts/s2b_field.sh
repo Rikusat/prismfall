@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# RI1 段 2b: 場の外と中の速さ（台本 76）を 1 本回して、表を出す。1 回の呼び出しに 1 本（UE は 1 つだけ）。
+#   使い方: s2b_field.sh solo <札> <型 0|1> <役> ["足す命令"]     1 台（実キーの口・約 2 分）
+#           s2b_field.sh net  <札> <型 0|1> <役> ["足すサーバーの命令"]   サーバー + クライアント（往復 100 ms・約 3 分）
+#   終わっていなければ同じ行をもう一度（待つだけ）。表 = tools/net/xgear_ri_field_speed.py（結果の写し = <出力>/speed.txt）
+cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+M=$1; T=$2; K=$3; R=$4; X="${5:-}"
+D=C:/xgear_tools/ri1s2b; J="py -3 -X utf8 tools/xgear_job.py"
+keys() { py -3 -c "
+import sys
+t0=float(sys.argv[1]); o=[]
+for c in range(6):
+    b=t0+13*c
+    o+=['m%.1f:ctrl+b'%(b-0.3),'m%.1f:%s'%(b+2.2,['w','w+space',''][c%3]),'m%.1f:ctrl+b'%(b+9.2)]
+print('|'.join(o))" "$1"; }
+case "$M" in
+  solo) N=fs_$T; O=/c/xgear_tools/ri1s2b/rt_fs_$T
+        [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/ri1/scripts/s2b_ritest.sh fs_$T 96 "xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCSpdLog 1, xgear.CCRiFieldT0 8, xgear.CCProtoKeysAt $(keys 8)${X:+, $X}" | tail -1 | cut -c1-60
+        $J wait $N --dir $D 560 | tail -1 | cut -c1-80
+        cat $O.done 2>/dev/null
+        py -3 -X utf8 tools/net/xgear_ri_field_speed.py $O/ue.log --json $O/speed.json 2>&1 | tee $O/speed.txt;;
+  net)  N=net_fs_$T; O=/c/xgear_tools/ri1s2b/gates/$N
+        [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 112 --lag 100 --jitter 10 --res 1280x720 \
+          --server-exec "xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCJoinNoFree 1, xgear.CCSpdLog 1, xgear.CCRiFieldT0 28${X:+, $X}" \
+          --client-exec "xgear.CCSpdLog 1, xgear.CCProtoKeysAt $(keys 28)" --out C:/xgear_tools/ri1s2b/gates/$N | tail -1 | cut -c1-60
+        $J wait $N --dir $D 560 | tail -1 | cut -c1-80
+        cat /c/xgear_tools/ri1s2b/gj_$N.done 2>/dev/null; tail -2 /c/xgear_tools/ri1s2b/gj_$N.txt | cut -c1-260
+        py -3 -X utf8 tools/net/xgear_ri_field_speed.py $O/server.log $O/client.log --json $O/speed.json 2>&1 | tee $O/speed.txt;;
+  *) echo "形が違う: $M"; exit 9;;
+esac
