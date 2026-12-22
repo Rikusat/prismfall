@@ -156,7 +156,7 @@ namespace
 			for (int32 Ix = -224; Ix <= 224; Ix += 8)
 			{
 				if (OutTraces > 400000) { return false; }
-				const FVector2D Mp(float(Ix), float(Iy));
+				const FVector2D Mp{ double(Ix), double(Iy) };   // 波括弧 = 「関数の宣言」と読まれない（f1c で落ちた）
 				if (Bad(Mp)) { continue; }
 				const FVector Wc = UXGearCCBoard::MapToWorld(Mp);
 				FHitResult H;
