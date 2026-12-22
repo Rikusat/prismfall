@@ -1255,7 +1255,7 @@ MATS.update({
 #      P0 = 押してからの秒 / P1 = 終わりの進み 0〜1（散って消える）/ P2 = 濃さ / P3 = 自機の画面 1（低く・薄く = 照準を隠さない）
 #      Ex = 船体の半分の大きさ cm（x 前後・y 左右・z 上下）と、遠くで太らせる倍率（w）
 _OD_HEAD = (
-    "float id = UV1.x; float rnd = UV1.y; float per = lerp(0.70, 1.00, rnd);"
+    "float id = round(UV1.x * 9.0) / 9.0; float rnd = round(UV1.y * 255.0) / 255.0; float per = lerp(0.70, 1.00, rnd);"
     " float grp = step(0.5, frac(id * 4.5)); float dl = lerp(0.10 * rnd, 0.30 + 0.25 * rnd, grp);"
     " float cc = (P0 - dl) / per; float cy = floor(cc); float ph = frac(cc); float alive = step(0.0, cc); float fst = 1.0 - step(0.5, cy);"
     " float q1 = F.h1(id * 57.0 + cy * 3.1 + 0.7); float q2 = F.h1(id * 91.0 + cy * 5.7 + 2.9); float q3 = F.h1(id * 23.0 + cy * 7.3 + 5.1);"

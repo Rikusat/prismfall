@@ -41,13 +41,13 @@ namespace
 		TEXT("CC RI1 段 1（開発の版だけ・見えだけ・規則と網に触らない）: 値を置くと 1 回出して 0 に戻る。1 = スローフィールド（自機の足元・半径 14 m・8 秒）/ 2 = 回復の弾（自機からいちばん近い機体へ・居なければ 30 m 前へ）/ 3 = リボンが組めるかの試し（自機の 6 m 前で 5 秒 回る）"), ECVF_Cheat);
 	int32 GRiDemoPin = 0;
 	FAutoConsoleVariableRef CVarRiDemoPin(TEXT("xgear.CCRiDemoPin"), GRiDemoPin,
-		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: 1 = スローフィールド / 2 = 回復の弾 を、xgear.CCRiDemoT の秒で止めた姿で描き続ける（時間を止めた撮る口 17 から置く）。0 = 既定 = 描かない"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: 1 = スローフィールド / 2 = 回復の弾 / 3 = オーバードライブの金のオーラ（自機・xgear.CCRiDemoFoe 1 = いちばん近いほかの機体）を、xgear.CCRiDemoT の秒で止めた姿で描き続ける（時間を止めた撮る口 17 から置く）。0 = 既定 = 描かない"), ECVF_Cheat);
 	float GRiDemoT = 0.f;
 	FAutoConsoleVariableRef CVarRiDemoT(TEXT("xgear.CCRiDemoT"), GRiDemoT,
 		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: xgear.CCRiDemoPin の姿の秒（出してからの秒。スローフィールドは 8.0 を越えると砕ける所）"), ECVF_Cheat);
 	int32 GRiDemoLoop = 0;
 	FAutoConsoleVariableRef CVarRiDemoLoop(TEXT("xgear.CCRiDemoLoop"), GRiDemoLoop,
-		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに 出し続ける。0 = 既定"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・重さと同じ種の確かめ用）: ビットの和。1 = スローフィールドを 9.5 秒ごとに / 2 = 回復の弾を 3.5 秒ごとに / 4 = 金のオーラをアサルトの機体ぜんぶに 出し続ける。0 = 既定"), ECVF_Cheat);
 	int32 GRiDemoFoe = 0;
 	FAutoConsoleVariableRef CVarRiDemoFoe(TEXT("xgear.CCRiDemoFoe"), GRiDemoFoe,
 		TEXT("CC RI1 段 1（開発の版だけ）: 1 = 口で出すスローフィールドを相手チームの物として出す（杭と床が相手チームの色・段 1c の見えでは範囲の縁の線も）。0 = 既定 = 自チーム"), ECVF_Cheat);
@@ -728,6 +728,32 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	return true;
 }
 
+// 🔴 RI1 段 2b（docs/96 §6.15・§6.4・§6.2 の 4）: オーバードライブの金のオーラ 1 機ぶん = 帯と火の粉（網 OdBands・材 OdAura = 1 つの描く命令）+ 床に落ちる金の光（材 OdPool）
+//   Age = 押してからの秒 / EndK = 終わりの進み 0〜1（0 = 効いている間）/ 自機の画面 = 低く・薄く（照準を隠さない）/ 遠い機体 = 帯を太らせる（15 m で 1 倍 → 75 m で 1.8 倍）
+bool AXGearCCCombatView::DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP)
+{
+	const FLinearColor CGold(1.f, 0.68f, 0.14f, 1.f);
+	const float DistM = float(FVector::Dist(CamP, Loc)) / 100.f;
+	const float Wide = bOwn ? 1.f : 1.f + 0.8f * FMath::Clamp((DistM - 15.f) / 60.f, 0.f, 1.f);
+	const FRotator Yr(0.f, YawDeg, 0.f);
+	if (bFloor)
+	{
+		const float In = XEo(Age / 0.25f);
+		X2Draw(KeyB, TEXT("Disc"), TEXT("OdPool_N"), FTransform(Yr, FVector(Loc.X, Loc.Y, FloorZ + 5.f), FVector(HalfCm.X / 100.f * 2.5f, HalfCm.Y / 100.f * 3.5f, 1.f)), CGold, Age, EndK, In * (bOwn ? 0.7f : 1.f), 0.f);
+	}
+	UMaterialInstanceDynamic* Md = X2Draw(KeyA, TEXT("OdBands"), TEXT("OdAura_N"), FTransform(Yr, Loc, FVector::OneVector), CGold, Age, EndK, 1.f, bOwn ? 1.f : 0.f);
+	if (!Md) { ++NX3Od[3]; }
+	else { Md->SetVectorParameterValue(TEXT("Ex"), FLinearColor(float(HalfCm.X), float(HalfCm.Y), float(HalfCm.Z), Wide)); ++NX3Od[1]; if (EndK > 0.f) { ++NX3Od[2]; } }
+	const float Tl = GetWorld() ? float(GetWorld()->GetTimeSeconds()) : 0.f;
+	if (Tl - X3OdLogT >= 5.f || Tl < X3OdLogT)
+	{
+		X3OdLogT = Tl;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] オーバードライブの金のオーラ: 始まりを見た %d・描いたフレーム %d・終わりの散り %d・🔴 資産が無くて描けない %d ｜ 今の 1 機 = 押してから %.2f 秒・距離 %.1f m・%s・船体の半分 %.0f × %.0f × %.0f cm"),
+		       NX3Od[0], NX3Od[1], NX3Od[2], NX3Od[3], Age, DistM, bOwn ? TEXT("自機") : TEXT("ほかの機体"), HalfCm.X, HalfCm.Y, HalfCm.Z);
+	}
+	return Md != nullptr;
+}
+
 void AXGearCCCombatView::TickX3(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X3);
@@ -891,6 +917,22 @@ void AXGearCCCombatView::TickX3(float Dt)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 止めた姿（xgear.CCRiDemoPin %d）: %s"), X3PinKind, X3PinKind == 0 ? TEXT("外した") : (Me ? TEXT("自機の所に置いた") : TEXT("🔴 自機が居ない")));
 	}
+	// 🔴 RI1 段 2b: 金のオーラの止めた姿（xgear.CCRiDemoPin 3 = xgear.CCRiDemoT の秒・4 秒を越えると散る所。xgear.CCRiDemoFoe 1 = いちばん近いほかの機体に）と、重さの場面（xgear.CCRiDemoLoop の 4 = アサルトの機体ぜんぶに 4 秒 + 休み 1.5 秒）
+	auto DemoOd = [&](AXGearCCPawn* Tg, uint32 Slot, float T)
+	{
+		if (!Tg || Tg->bDead || Tg->IsLookGone() || T < 0.f || T >= 4.35f) { return; }
+		const FVector Tp = Tg->GetActorLocation(), Ex = Tg->Hull ? FVector(Tg->Hull->GetScaledBoxExtent()) : FVector(150.f, 150.f, 40.f);
+		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
+		if (APlayerController* PCo = W->GetFirstPlayerController()) { PCo->GetPlayerViewPoint(Cp, Cr); }
+		DrawX3Od(XK(Slot, 0), XK(Slot, 1), Tp, float(Tg->GetActorRotation().Yaw), true, float(Floor(Tp).Z), Ex, T, FMath::Clamp((T - 4.f) / 0.35f, 0.f, 1.f), Tg == Me, Cp);
+	};
+	if (X3PinKind == 3 && Me)
+	{
+		AXGearCCPawn* Tg = Me;
+		if (GRiDemoFoe != 0) { float Bd = 1.0e9f; for (AXGearCCPawn* P : FrPawns) { if (P && P != Me && !P->bDead) { const float D = float(FVector::Dist(P->GetActorLocation(), Me->GetActorLocation())); if (D < Bd) { Bd = D; Tg = P; } } } }
+		DemoOd(Tg, 3, GRiDemoT);
+	}
+	if ((GRiDemoLoop & 4) != 0) { uint32 Sl = 40; for (AXGearCCPawn* P : FrPawns) { if (P && P->RoleIdx == 0 && Sl < 50) { DemoOd(P, Sl++, FMath::Fmod(Tw, 5.5f)); } } }
 	if (X3PinKind == 1) { if (DrawX3Field(1, X3PinF, GRiDemoT, Lt, false)) { ++NX3[2]; } }
 	else if (X3PinKind == 2)
 	{

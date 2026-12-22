@@ -226,6 +226,8 @@ private:
 	bool DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive);   // bLive = 時間で進む本物（副と地の粒も出す）/ 偽 = 止めた姿（撮り用・粒は出さない）
 	bool DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);
 	bool DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1b: 拍動・ホロの馴染み・大きさの口
+	bool DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP);   // RI1 段 2b: オーバードライブの金のオーラ（XGearCCCombatView8.cpp）
+	int32 NX3Od[4] = { 0, 0, 0, 0 }; float X3OdLogT = -99.f;   // 計器: 始まりを見た・描いたフレーム・終わりの散りのフレーム・資産が無くて描けなかったフレーム
 	bool DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1c: 頭を相手へ・床と平行・多面の殻の入れ子と層ごとの拍・ロックの印を見本の形へ
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
@@ -247,7 +249,8 @@ private:
 		int32 ImmuneN = 3;                                  // r2: 免疫の欠片の残り（減った瞬間に小さい弾け）
 		FVector HPos[6] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };   // r4: 位置の履歴（0.05 秒ごと = 0.3 秒）
 		float HT[6] = { -9.f, -9.f, -9.f, -9.f, -9.f, -9.f }; int32 HI = 0;
-		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 杭に触れた機体の霜の粒の次の秒・出した数（黄金角の番号）
+		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 場で遅い機体の霜の粒の次の秒・出した数（黄金角の番号）
+		bool bOd = false; float OdAt = -9.f, OdEnd = -9.f;   // 🔴 RI1 段 2b: オーバードライブ（旗 256）の始まりと終わりを見た時刻
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）
