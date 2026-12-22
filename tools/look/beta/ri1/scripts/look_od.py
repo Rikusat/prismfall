@@ -80,9 +80,13 @@ if __name__ == "__main__":
             L.draw("Hull", "HullGrey", pos=(x, y, OZ), yaw=yw); aura(L, (x, y, OZ), yw, t, wide=1.0 + 0.8 * min(max((x - 1500.0) / 6000.0, 0.0), 1.0))
         print(L.render(out, sheet_cols=1))
     if which == "time":
-        ts = [0.05, 0.12, 0.2, 0.35, 0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.4]
-        L = look(ss=2, W=640, H=420, bg=None, cam=(-520, -260, 230), pitch=-18.0)
-        L.yaw = 26.0
+        ts = [float(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [0.05, 0.12, 0.2, 0.35, 0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.4]
+        L = look(ss=2, W=640, H=400, bg=None, cam=(-430.0, -300.0, 250.0), pitch=-19.5, yaw=34.9, fov=62.0)
         for t in ts:
             L.frame("%.2f 秒" % t); L.draw("Hull", "HullGrey", pos=(0, 0, OZ), yaw=0.0); aura(L, (0, 0, OZ), 0.0, t)
-        print(L.render(out, sheet_cols=4))
+        print(L.render(out, sheet_cols=4 if len(ts) > 6 else 3))
+    if which == "end":   # 終わり（過熱）= 0.35 秒で散る
+        L = look(ss=2, W=640, H=400, bg=None, cam=(-430.0, -300.0, 250.0), pitch=-19.5, yaw=34.9, fov=62.0)
+        for e in (0.0, 0.2, 0.4, 0.6, 0.8, 0.95):
+            L.frame("終わりの進み %.2f" % e); L.draw("Hull", "HullGrey", pos=(0, 0, OZ), yaw=0.0); aura(L, (0, 0, OZ), 0.0, 4.0 + 0.35 * e, end=e)
+        print(L.render(out, sheet_cols=3))
