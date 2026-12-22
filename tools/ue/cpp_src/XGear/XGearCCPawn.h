@@ -211,7 +211,8 @@ public:
 	int32 NetWarmFrames = 0; float NetWarmWaitS = 0.f;   // 🔴 tune2: 予測を始める前の、続けて短かったフレームの数・待った秒（手元だけ）
 	uint8 SeenPlaceSerial = 0;
 	bool bSnapAimOwed = false;        // 🔴 C-441 ②: 倒れている間に置き直しを受けた = 照準をまだ船首へ戻していない（持ち主のクライアントの手元だけ・配らない）
-	float SnapAimProbeAt = -1.f;      // 計器: この時刻に「照準 − 船首」を 1 行（同上）
+	float SnapAimProbeAt = -1.f;      // 計器: この時刻に「船体が置き直しの向きから何度曲がったか」を 1 行（同上）
+	float SnapPlacedYaw = 0.f;        // 計器: 最後に置き直された時の船体の向き（同上）
 	uint8 RigDeadLate = 0;            // 試しの口 xgear.CCRigDeadRepLate: 1 = 復帰の知らせがまだ届いていない事にしている / 2 = 届いた事にする所
 	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f, NetPoseWait = 1.f;
 	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0, NetOver16 = 0;

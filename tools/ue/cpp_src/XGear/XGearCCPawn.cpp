@@ -2090,6 +2090,13 @@ void AXGearCCPawn::TickProto(float Dt)
 	}
 }
 
+// 🔴 C-441 ①②: 網のクライアントで、倒れている間と復帰の置き直しを待つ間は「照準へ舵」を送らない。
+//    サーバーが復帰させてから手元が姿を受けるまで（往復の遅れ・知らせの遅れ）に届く入力が、倒れた所の照準へ、置き直した船体を回していた（測った数 = 0.3 秒の遅れで 53°）
+static int32 XGearCCSnapAimMode();
+static bool XGearCCSnapAimHold(const AXGearCCPawn* P)
+{
+	return XGearCCSnapAimMode() == 1 && P->GetNetMode() == NM_Client && (P->bDead || P->bSnapAimOwed);
+}
 void AXGearCCPawn::PollInput(float Dt)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -2159,7 +2166,7 @@ void AXGearCCPawn::PollInput(float Dt)
 	if (Move && !bKind1) { Move->bProto = bProtoMe; if (bProtoMe) { CCProtoFill(Move->Proto, RoleIdx); } }   // 🔴 tune7 段 B: 人が乗る手元の自機だけ（ほかの機体は Tick の頭で偽へ戻る）
 	SetDrive(T, St, bBr, bBoostKey);
 	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）。🔴 完成フェーズ 段 1: 変換は運動の刻みの中（docs/86 §3-2）= ここは狙う向きを渡すだけ
-	if (Move && !bLock && XGearCCCfg::Aim().Mode == 3 && XGearCCCfg::Aim().SteerDeg > 0.f)
+	if (Move && !bLock && XGearCCCfg::Aim().Mode == 3 && XGearCCCfg::Aim().SteerDeg > 0.f && !XGearCCSnapAimHold(this))
 	{
 		Move->bAimSteer = true;
 		Move->AimWorldYawDeg = Hull->GetComponentRotation().Yaw + AimYawOffDeg;
@@ -2438,6 +2445,7 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
 	const bool bReset = (GXGearCCSnapAim != 0) && !bDeadSeen;
 	if (bReset) { P->ResetAim(); }
 	if (bReset && GXGearCCSnapAim == 1 && P->Move) { P->Move->AimWorldYawDeg = HullYawNow; }   // 🔴 C-441 ③: このフレームに作る入力も船首の向きで送る（次のフレームからは TickAim が書く）
+	P->SnapPlacedYaw = HullYawNow;   // 計器
 	if (GXGearCCSnapAim == 1) { P->bSnapAimOwed = bDeadSeen; }                                  // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）
 	if (GXGearCCSnapAimLines < 40)
 	{
@@ -3146,7 +3154,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (SnapAimProbeAt > 0.f && GetWorld()->GetTimeSeconds() >= SnapAimProbeAt)   // 🔴 C-441 の計器（持ち主のクライアントだけが立てる）
 	{
 		SnapAimProbeAt = -1.f;
-		if (Hull) { UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s 復帰の 0.6 秒後: 照準の世界の向き − 船首 %+.1f° ｜ xgear.CCSnapAim %d・倒れている %d"), *GetName(), FRotator::NormalizeAxis(AimWorldYaw - Hull->GetComponentRotation().Yaw), XGearCCSnapAimMode(), bDead ? 1 : 0); }
+		if (Hull)
+		{
+			const float Hy = Hull->GetComponentRotation().Yaw;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s 復帰の 0.6 秒後: 船体が置き直しの向き（%.1f°）から曲がった %+.1f° ｜ 照準の世界の向き − 船首 %+.1f° ｜ xgear.CCSnapAim %d・倒れている %d"), *GetName(), SnapPlacedYaw, FRotator::NormalizeAxis(Hy - SnapPlacedYaw), FRotator::NormalizeAxis(AimWorldYaw - Hy), XGearCCSnapAimMode(), bDead ? 1 : 0);
+		}
 	}
 	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
 	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= GXGearCCRoleReqAt)
