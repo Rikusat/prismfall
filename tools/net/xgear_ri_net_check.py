@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_ri_net_check.py — RI1 段 2 の形 A の 3 行（DESIGN_ri1.md §14.14）を、台本 74 の形 A のランのログから読む。
+  回し方（1 本 = 1 ジョブ・g2.sh の netl）:
+    bash tools/look/beta/ri1/scripts/g2.sh <札> netl ri74a 60 \
+      "xgear.CCMatch 1, xgear.CCRuleTest 74, xgear.CCRi 7, xgear.CCRole 0, xgear.CCJoinNoFree 1" \
+      "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCProtoKeysAt 3:w|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
+    py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|2] [--neg]
+  読む物:
+    ① ロックの印の遅れ = クライアントの [CC-RICLI]「ロックの相手が届いた … Q を押してから X 秒」（手元の時計どうしの差 = 時計のずれが入らない）
+    ② 杭の出入りの戻し = クライアントの [CC-NETCAUSE] の sw（札）に 256（杭の減速）を含む行の数（線は決めない = §14.14 問い 3 ③）
+    ③ オーバードライブの窓 = 手元の見せ弾（[CC-RICLI]）とサーバーの弾（[CC-RITEST] 台本 74）の数の差
+    ④ 通信量（N-11）= クライアントの [CC-SKILLV] の上り・下り B/s（全体の平均・窓の平均）= 口 7 と口 0 の 2 本で比べる
+  証人 = 時刻のキーが入った行（[CC-PROTO] 時刻のキー）・台本 74 のまとめの行。
+  --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
+  合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
+"""
+import argparse
+import io
+import os
+import re
+import statistics
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def lines(path):
+    if not os.path.exists(path):
+        return []
+    return io.open(path, encoding="utf-8", errors="replace").read().splitlines()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir")
+    ap.add_argument("--role", type=int, default=-1, help="人の機体の役（0 = オーバードライブを見る・2 = ロックを見る・-1 = 行から読む）")
+    ap.add_argument("--neg", action="store_true")
+    a = ap.parse_args()
+    S = lines(os.path.join(a.dir, "server.log"))
+    C = lines(os.path.join(a.dir, "client.log"))
+    bad = []
+    print("== %s ｜ サーバー %d 行・クライアント %d 行%s" % (a.dir, len(S), len(C), "（陰性対照）" if a.neg else ""))
+    if not S or not C:
+        print("🔴 ログが無い"); return 1
+
+    # 証人
+    keys = [l for l in C if "[CC-PROTO] 時刻のキー " in l and "番目" in l]
+    base = [l for l in C if "[CC-PROTO] 時刻のキーの基準" in l]
+    found = [l for l in S if "台本 74" in l and "人の機体" in l and "見つけた" in l]
+    summ = [l for l in S if "台本 74 まとめ" in l]
+    fails = [l for l in S if "[CC-RITEST] 🔴" in l]
+    role = a.role
+    if role < 0:
+        m = re.search(r"役 (\d+)）", base[0]) if base else None
+        role = int(m.group(1)) if m else -1
+    print("証人: 時刻のキーの基準 %d 行・キーが入った %d 行 ｜ サーバー: 人の機体を見つけた %d 行・まとめ %d 行・🔴 %d 行 ｜ 役 %d" % (len(base), len(keys), len(found), len(summ), len(fails), role))
+    for l in fails:
+        print("  " + l[l.find("[CC-RITEST]"):][:260])
+    if not keys:
+        bad.append("キーが 1 つも入っていない（xgear.CCProtoKeysAt が効いていない = 何も測れていない）")
+    if not summ:
+        bad.append("台本 74 のまとめの行が無い（終わる前にランが切れた？）")
+    if fails:
+        bad.append("台本 74 の 🔴 の行")
+
+    def rx(pat, src):
+        return [m for m in (re.search(pat, l) for l in src) if m]
+
+    # ① ロックの印の遅れ
+    lk = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) ロックの相手が届いた (\d+) 回目: (\S+) → (\S+) ｜ Q を押してから ([-0-9.]+) 秒", C)
+    dl = [float(m.group(5)) for m in lk if m.group(4) != "無し" and float(m.group(5)) >= 0.0]
+    srv_lock = rx(r"台本 74: サーバーのロック (\d+) 回目: (\S+)", S)
+    heal_hit = rx(r"台本 74: 回復の弾が届いた (\d+) 回目", S)
+    print("① ロックの印の遅れ: Q を押してから手元にロックの相手が届くまで %s（%d 回）｜ サーバーのロックの変わり目 %d・回復の弾が届いた %d" % (
+        ", ".join("%.3f 秒" % d for d in dl) if dl else "—", len(dl), len(srv_lock), len(heal_hit)))
+    if role == 2 and not a.neg and not dl:
+        bad.append("役 2 なのにロックの遅れが 1 つも測れていない")
+
+    # ② 杭の出入りの戻し（札 256）
+    nc = rx(r"\[CC-NETCAUSE\] 戻し t=([0-9.]+) .*? cm=([0-9.]+) .*? sw=(\d+)", C)
+    n256 = [m for m in nc if int(m.group(3)) & 256]
+    son = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) 杭の減速が始まった", C)
+    soff = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) 杭の減速が切れた（手元の予測・遅かった計 ([0-9.]+) 秒）", C)
+    sson = rx(r"台本 74: H の杭の減速が始まった", S)
+    print("② 杭の出入りの戻し: 戻しの行 全 %d・札 256（杭の減速）を含む %d%s ｜ 手元の減速の入り %d 回・遅かった計 %s 秒 ｜ サーバーの減速の入り %d 回" % (
+        len(nc), len(n256), ("（%s cm）" % ", ".join(m.group(2) for m in n256[:8])) if n256 else "",
+        len(son), soff[-1].group(2) if soff else "0", len(sson)))
+    if not a.neg and (not son or not sson):
+        bad.append("杭の減速が手元かサーバーで 1 回も起きていない（杭を通っていない）")
+    if a.neg and (son or sson):
+        bad.append("陰性対照なのに杭の減速が起きた")
+
+    # ③ オーバードライブの窓
+    od_arr = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) オーバードライブの知らせ (\d+) 回目が届いた: .*? 届いたのは始めの ([-0-9.]+) 秒後", C)
+    od_cli = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) オーバードライブ (\d+) 回目の手元の見せ弾: 前の 2 秒 (\d+) ｜ 効き目の 4 秒 (\d+)（うち知らせが届く前 (\d+)）｜ 過熱の 1.5 秒 (\d+)", C)
+    od_srv = rx(r"台本 74: オーバードライブ (\d+) 回目のサーバーの弾: 効き目の 4 秒 (\d+).*?過熱の 1.5 秒 (\d+)", S)
+    for i in range(max(len(od_cli), len(od_srv), len(od_arr))):
+        ar = od_arr[i] if i < len(od_arr) else None
+        c = od_cli[i] if i < len(od_cli) else None
+        s = od_srv[i] if i < len(od_srv) else None
+        print("③ オーバードライブ %d 回目: 知らせが届いたのは始めの %s 秒後 ｜ 手元の見せ弾 %s（届く前 %s）・サーバーの弾 %s ｜ 差 %s ｜ 過熱 手元 %s・サーバー %s ｜ 前の 2 秒 手元 %s" % (
+            i + 1, ar.group(3) if ar else "—", c.group(4) if c else "—", c.group(5) if c else "—", s.group(2) if s else "—",
+            (str(int(c.group(4)) - int(s.group(2)))) if (c and s) else "—", c.group(6) if c else "—", s.group(3) if s else "—", c.group(3) if c else "—"))
+    if role == 0 and not a.neg and (not od_cli or not od_srv):
+        bad.append("役 0 なのにオーバードライブの窓が手元かサーバーで測れていない")
+    if a.neg and (od_arr or od_srv):
+        bad.append("陰性対照なのにオーバードライブの知らせかサーバーの窓が出た")
+
+    # ④ 通信量（クライアントの上り・下り B/s）
+    bw = rx(r"\[CC-SKILLV\] t=([0-9.]+) .*?上り (-?\d+) B/s・下り (-?\d+) B/s", C)
+    bw = [(float(m.group(1)), int(m.group(2)), int(m.group(3))) for m in bw if int(m.group(2)) >= 0]
+    if bw:
+        up = [b[1] for b in bw]; dn = [b[2] for b in bw]
+        print("④ 通信量: [CC-SKILLV] %d 行 ｜ 上り 平均 %.0f B/s（最大 %d）・下り 平均 %.0f B/s（最大 %d）" % (len(bw), statistics.mean(up), max(up), statistics.mean(dn), max(dn)))
+        # 窓（オーバードライブの 4 秒 + 過熱・杭の間）
+        wins = []
+        for m in od_arr:
+            t = float(m.group(1)); wins.append(("オーバードライブ", t - float(m.group(3)), t - float(m.group(3)) + 5.5))
+        if son and soff:
+            wins.append(("杭の間", float(son[0].group(1)), float(soff[-1].group(1))))
+        for nm, t0, t1 in wins:
+            w = [b for b in bw if t0 <= b[0] <= t1]
+            if w:
+                print("   窓 %s %.1f〜%.1f 秒: 上り 平均 %.0f B/s・下り 平均 %.0f B/s（%d 行）" % (nm, t0, t1, statistics.mean(b[1] for b in w), statistics.mean(b[2] for b in w), len(w)))
+    else:
+        print("④ 通信量: [CC-SKILLV] の行が無い（クライアントに xgear.CCSkillProbe 1 が要る）")
+        bad.append("通信量の行が無い")
+
+    for l in summ:
+        print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])
+    for b in bad:
+        print("🔴 " + b)
+    print("%s 形 A の 3 行（台本 74・役 %d%s）" % ("✅" if not bad else "🔴", role, "・陰性対照" if a.neg else ""))
+    return 0 if not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
