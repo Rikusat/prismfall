@@ -31,7 +31,7 @@ TS = r"^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]"
 PAT = re.compile(TS + r".*\[CC-HUD-SEQ-MS\] 段 (\d+) 見え (\S+) ｜ フレーム (\d+)・([\d.]+) 秒 ｜ frame_ms ([\d.]+)・game_ms ([\d.]+)・render_ms ([\d.]+)・gpu_ms ([\d.]+) ｜ 33 ms 超 (\d+)")
 SW = re.compile(TS + r".*\[CC-HUD-SEQ\] 実秒 ([\d.]+) → (\S+) (\S+)（段 (\d+)）(.*)")
 EV = re.compile(TS + r".*(\[CC-EVENT\] t=280|相 = 終盤)")
-X3 = re.compile(TS + r".*\[CC-X3\] 本物の技の見え（口 (\d+)）: .*｜ ロックの印のフレーム (\d+) ｜ 杭に触れた機体の霜のフレーム (\d+)")
+X3 = re.compile(TS + r".*\[CC-X3\] 本物の技の見え（口 (\d+)）: .*｜ ロックの印のフレーム (\d+) ｜ (?:杭に触れた|場で遅い)機体の霜のフレーム (\d+)")
 HEAT = re.compile(TS + r".*\[CC-RI\] HUD: 過熱の輪を描いた（累計 (\d+) フレーム")
 OD = re.compile(TS + r".*\[CC-RI\] t=[\d.]+ オーバードライブ \S+（")
 FLD = re.compile(TS + r".*\[CC-RI\] t=[\d.]+ スローフィールド \S+（r ")

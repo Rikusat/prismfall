@@ -49,8 +49,8 @@ OZ = 62.0            # 自機の中心の高さ cm（床 0）
 CAM_OWN = (-302.0, 0.0, OZ + 104.0)   # アーム 3.05 m・注視点 +0.52 m・ピッチ -8°（[CC-CAM] の行）
 
 
-def look(W=1920, H=1080, bg=BG_OWN, cam=CAM_OWN, pitch=-8.0, name="od", ss=1, **kw):
-    L = Look(W, H, cam=cam, pitch=pitch, bg=bg, name=name, ss=ss, **kw)
+def look(W=1920, H=1080, bg=BG_OWN, cam=CAM_OWN, pitch=-8.0, name=None, ss=1, **kw):
+    L = Look(W, H, cam=cam, pitch=pitch, bg=bg, name=name or "od_" + (sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].isalnum() else "x"), ss=ss, **kw)   # 置き場を下見の種類ごとに分ける（同時に回すと混ざった）
     L.X["MATS"]["HullDepth"] = dict(HMAT, depthonly=True); L.X["MATS"]["HullGrey"] = HMAT
     L._mod = None; L.meshes["Hull"] = hull(ROOT + "assets/ai_models/core_conquest/gears/ASSAULT_01.glb")
     return L
