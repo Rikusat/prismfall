@@ -40,6 +40,8 @@ bool AXGearCCCombatView::TickX2Shields(float Dt, const TArray<const AXGearCCPawn
 		X2ShieldLoad = (X2ShieldMesh && X2ShieldPlate && X2ShieldMatA && X2ShieldMatF) ? 1 : -1;
 		for (int32 i = 0; i < 5; ++i) { if (UObject* O = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i), nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }
 		for (const TCHAR* Mn : { TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_A.M_X2_CrystalWall_A"), TEXT("/Game/XGear/VFX2/M_X2_CrystalWall_F.M_X2_CrystalWall_F") }) { if (UObject* O = LoadObject<UMaterialInterface>(nullptr, Mn, nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }   // 壁の資産 = 最初の壁で読むと止まる → 先に読んで持っておく
+		for (int32 i = 0; i < 5; ++i) { if (UObject* O = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i), nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }   // 🔴 C-436（RI1 段 2）: 壁の新しい形（既定）も先に読む = 最初の新しい形の壁で止まらない
+		for (const TCHAR* Mn : { TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_A.M_X2_CrystalWall3_A"), TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_F.M_X2_CrystalWall3_F") }) { if (UObject* O = LoadObject<UMaterialInterface>(nullptr, Mn, nullptr, LOAD_NoWarn | LOAD_Quiet)) { X2Keep.Add(O); } }
 		if (X2ShieldLoad < 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 六角の盾の資産が無い（SM_X2_HexShield %d・M_X2_HexShield_A %d・_F %d）= 前の板で出す・content の工程 30 を回す"), X2ShieldMesh ? 1 : 0, X2ShieldMatA ? 1 : 0, X2ShieldMatF ? 1 : 0); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 六角の盾の資産を読んだ（板の面 %d・殻の面 %d・形 %d = 0 板 / 1 殻）"), X2ShieldPlate->GetNumTriangles(0), X2ShieldMesh->GetNumTriangles(0), XGearCCFx2::ShieldForm()); }
 	}

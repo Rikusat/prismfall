@@ -21,6 +21,7 @@ namespace XGearCCFx2
 	int32 Set();                                   // xgear.CCFxSet
 	bool On(const UWorld* W, int32 Stage = 1);     // 新しい効果を出すか（Set() >= Stage・描く所だけ）
 	bool DefMesh(const UWorld* W);                 // ディフェンダーの盾と壁を新しいメッシュで描くか: xgear.CCFxDefMesh 1（既定）= 効果が入（xgear.CCFxSet ≥ 1）なら出す / 0 = xgear.CCFxSet ≥ 4 の時だけ
+	bool DefAssetsOk();                            // 🔴 C-436（RI1 段 2）: 盾と壁の新しい資産 18 個（壁の新しい形の 7 個を含む）が全部 在るか（起動後 1 回だけ読む・xgear.CCFxDefMiss 1 = 無いものとして扱う）。サーバーが壁の新しい形を選ぶ前に読む（欠けたら前の形 = 見えと当たりがそろう）
 	bool On2(const UWorld* W, int32 Stage);        // 素材の回（docs/78 §5z-10）の版を出すか: Set() >= 3 + Stage（1 = 戦いの芯 → 4 / 2 = スキルと奥の手 → 5 / 3 = 場 → 6）
 	// 守りの面（ディフェンダーの膜・壁）の被弾: 持ち主と当たった点を覚える = 盾と壁の材が、面の上に走る波紋を描く（見えだけ・C-369）
 	void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos);

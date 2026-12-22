@@ -305,13 +305,17 @@ static bool X2DefAssetsOk()
 		auto Chk = [&](const FString& P) { if (!StaticLoadObject(UObject::StaticClass(), nullptr, *P, nullptr, LOAD_NoWarn | LOAD_Quiet)) { if (Miss++ == 0) { First = P; } } };
 		for (int32 i = 0; i < 5; ++i) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i)); }
 		for (const TCHAR* N : { TEXT("M_X2_CrystalWall_A"), TEXT("M_X2_CrystalWall_F"), TEXT("SM_X2_HexPlate"), TEXT("SM_X2_HexShell"), TEXT("M_X2_HexShell_A"), TEXT("M_X2_HexShell_F") }) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), N, N)); }
+		// 🔴 C-436（RI1 段 2）: 壁の新しい形（xgear.CC5t のビット 128 = 既定）の 7 個。前は一覧に無かった = 欠けると見えだけ前の板・当たりは新しい形のまま（見た目 ≠ 判定）
+		for (int32 i = 0; i < 5; ++i) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i)); }
+		for (const TCHAR* N : { TEXT("M_X2_CrystalWall3_A"), TEXT("M_X2_CrystalWall3_F") }) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), N, N)); }
 		Ok = (Miss == 0) ? 1 : 0;
-		if (Miss > 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 盾と壁の新しい資産が 11 個のうち %d 個 無い（最初 = %s）= 盾と壁を前の見えで出す（壁の縁の線も前のまま）。content の工程 30 を回す・配る版なら pak に /Game/XGear/VFX2 が入っているかを見る"), Miss, *First); }
-		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 11 個 = 全部 在る（証人）")); }
+		if (Miss > 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 盾と壁の新しい資産が 18 個のうち %d 個 無い（最初 = %s）= 盾と壁を前の見えで出す（壁の縁の線も前のまま）・サーバーは壁の新しい形を選ばない（当たりも前の形）。content の工程 30 を回す・配る版なら pak に /Game/XGear/VFX2 が入っているかを見る"), Miss, *First); }
+		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 18 個（壁の新しい形の 7 個を含む）= 全部 在る（証人）")); }
 	}
 	return Ok == 1 && GFxDefMiss == 0;
 }
 bool DefMesh(const UWorld* W) { return (On2(W, 1) || (GFxDefMesh != 0 && On(W, 1))) && X2DefAssetsOk(); }
+bool DefAssetsOk() { return X2DefAssetsOk(); }
 
 void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
 {

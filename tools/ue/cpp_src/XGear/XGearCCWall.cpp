@@ -326,6 +326,13 @@ void AXGearCCWall::ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw
 	Team = int8(InTeam);
 	const AXGearCCGameState* GSi = AXGearCCGameState::Get(GetWorld());
 	bWave = (GSi && (GSi->Rule5t & 128) != 0) ? 3 : 1;   // 🔴 RI1 段 1d: 新しい形（xgear.CC5t のビット 128）= 出す時に決めて配る
+	if (bWave == 3 && !XGearCCFx2::DefAssetsOk())
+	{
+		// 🔴 C-436（RI1 段 2）: 新しい形の資産が無い = 見えは前の板になる → 当たりも前の形にそろえる（見た目 = 判定）
+		bWave = 1;
+		static bool bCrestMissLogged = false;
+		if (!bCrestMissLogged) { bCrestMissLogged = true; UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 壁の新しい形を選ばなかった（xgear.CC5t のビット 128 は入・資産が欠けている）= 前の形で出す（見えと当たりがそろう）")); }
+	}
 	WaveOrigin = Origin;
 	WaveYaw = Yaw;
 	WaveT0 = T0;
