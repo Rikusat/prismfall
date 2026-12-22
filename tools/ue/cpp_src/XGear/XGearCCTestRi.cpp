@@ -39,6 +39,7 @@ namespace
 		TWeakObjectPtr<AXGearCCPawn> P;
 		FString Who;
 		float Hp0 = -1.f;              // 台本が置いた時の HP（-1 = まだ数えない）
+		float HpMin = 1.0e9f;          // 数えている間のいちばん低い HP（サポートは自己修復で戻る = 終わりの HP で減りを数えない）
 		double TouchSec = 0.0;         // フレームの時刻で杭に触れていた秒（規則のダメージと同じ関数・同じ時刻）
 		double SlowSec = 0.0;          // 運動が遅かった秒（StakeSlowNow）
 		float MinK = 1.f;              // 杭の倍率のいちばん小さい値（StakeKStep）
@@ -736,6 +737,7 @@ bool UXGearCCRules::TickTestRi()
 			if (bFrame) { Mn.TouchSec += Dt; if (!Mn.bEverTouch) { Mn.bEverTouch = true; Mn.FirstTouchNow = Tn; } }
 			if (bSlow) { Mn.SlowSec += Dt; }
 			Mn.MinK = FMath::Min(Mn.MinK, P->Move->StakeKStep);
+			Mn.HpMin = FMath::Min(Mn.HpMin, P->HP);
 			if (i != 0)
 			{
 				if (bStep && !bFrame) { ++Mn.StepNotFrame; }
@@ -792,9 +794,10 @@ bool UXGearCCRules::TickTestRi()
 				const AXGearCCPawn* P = Mn.P.Get();
 				if (!P || !P->Move) { continue; }
 				const bool bBurst = b8 && (P->Sk.StakeBurstT0[0] == GRi.Fd.StartTime || P->Sk.StakeBurstT0[1] == GRi.Fd.StartTime);
-				const float Lost = (Mn.Hp0 >= 0.f) ? Mn.Hp0 - P->HP : 0.f;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 72 まとめ %s（%s）: HP %.0f → %.0f（減り %.0f）・突き出しを受けた %s ｜ 触れていた %.2f 秒（× 40 = %.0f）・遅かった %.2f 秒・倍率の最小 %.2f ｜ 刻みだけ触れた %d・フレームだけ %d・両方 %d ｜ 速さ: 触れる前の最大 %.1f・遅い間の最後 %.1f（比 %.3f）・遅い間の最小 %.1f・切れて 1 秒後 %.1f m/s・表の最高速 %.1f"),
-				       *Mn.Who, *Nm(P), Mn.Hp0, P->HP, Lost, RiTYN(bBurst), Mn.TouchSec, Mn.TouchSec * Ri::SlowDps, Mn.SlowSec, Mn.MinK, Mn.StepNotFrame, Mn.FrameNotStep, Mn.Both,
+				const float HpLow = (Mn.HpMin < 1.0e8f) ? FMath::Min(Mn.HpMin, P->HP) : P->HP;
+				const float Lost = (Mn.Hp0 >= 0.f) ? Mn.Hp0 - HpLow : 0.f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 72 まとめ %s（%s）: HP %.0f → 最小 %.0f（減り %.0f・まとめの時 %.0f）・突き出しを受けた %s ｜ 触れていた %.2f 秒（× 40 = %.0f）・遅かった %.2f 秒・倍率の最小 %.2f ｜ 刻みだけ触れた %d・フレームだけ %d・両方 %d ｜ 速さ: 触れる前の最大 %.1f・遅い間の最後 %.1f（比 %.3f）・遅い間の最小 %.1f・切れて 1 秒後 %.1f m/s・表の最高速 %.1f"),
+				       *Mn.Who, *Nm(P), Mn.Hp0, HpLow, Lost, P->HP, RiTYN(bBurst), Mn.TouchSec, Mn.TouchSec * Ri::SlowDps, Mn.SlowSec, Mn.MinK, Mn.StepNotFrame, Mn.FrameNotStep, Mn.Both,
 				       Mn.VFree, Mn.VSlowLast, Mn.VFree > 0.f ? Mn.VSlowLast / Mn.VFree : 0.f, Mn.VSlowMin < 1.0e8f ? Mn.VSlowMin : -1.f, Mn.VAfter, P->Move->VMaxMps);
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 72 まとめ（口 %d）: 拠点の中の F → 退けた %d・奥の手 %.0f・場 %d ｜ 場の種類 %d ｜ 本人: 杭に触れていたフレーム %d のうち遅かった %d ｜ 束の間 %d か所 ｜ 終わり + 0.5 秒で配列から外れた %s"),

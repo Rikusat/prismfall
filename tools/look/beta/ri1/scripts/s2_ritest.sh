@@ -4,6 +4,8 @@
 #   🔴 置き場を名前の型で消さない・札が在れば断る（前のログを上書きしない）。
 #   引数 1 = 札（出力 C:/xgear_tools/ri1s2/rt_<札>/）/ 2 = 走らせる秒 / 3 = 足す命令（カンマ区切り。例 "xgear.CCRuleTest 70, xgear.CCRi 7"）
 #   起こし方: py -3 -X utf8 tools/xgear_job.py start rt_<札> --dir C:/xgear_tools/ri1s2 -- bash tools/look/beta/ri1/scripts/s2_ritest.sh <札> <秒> "<命令>"
+#   🔸 rc=6 は想定どおり = xgear_ready.py の「FAIL lookdev（スクショ 0 枚）」だけ（撮らない形）。ほかの FAIL が無いかは rt_<札>/ready.txt を見る。
+#      合否は rc でなく ritest.txt の [CC-RITEST] のまとめの行と 🔴 の行で読む（台本の行 0 = 台本が動いていない）。
 cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
 T="$1"; SEC="${2:-60}"; X="${3:-}"
 O="/c/xgear_tools/ri1s2/rt_$T"
