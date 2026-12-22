@@ -8,6 +8,7 @@
 #      戻しは corr.txt の大きい順 5 つでなく、client.log の 1 回ごとの行を全部読む（数は corr.txt の「1 回ごと N」と合うこと）。
 #   🔴 監査 9 巡目 気づき 1（2026-12-23）: C++ は 1 回ごとの行を上限（400）で止める = 上限に届いた後の戻しは client.log に出ない。
 #      その時「行の数 = corr.txt の 1 回ごと」は同じ行を別の式で数えただけ = 上限の後の 30 cm 超を見ずに通る（docs/56 の B と C）→ 上限に届いたら 🔴
+#   🔴 監査 10 巡目 気づき 4（2026-12-23）: 集計の行は 5 秒ごと = 最後の集計の後に上限に届くと corr.txt は「行 398 / 上限 400」のまま → client.log の 1 回ごとの行の数そのものが上限に届いても 🔴
 import datetime
 import io
 import re
@@ -66,6 +67,8 @@ if me and not m_cap:
     bad.append("corr.txt に自機の「1 回ごとの行 N / 上限 M」が無い = 上限に届いたかを決められない（監査 9 巡目 気づき 1）")
 elif m_cap and int(m_cap.group(1)) >= int(m_cap.group(2)):
     bad.append("1 回ごとの行が上限に届いた（%s / %s）= 上限の後の戻しを見ていない（監査 9 巡目 気づき 1）" % (m_cap.group(1), m_cap.group(2)))
+elif m_cap and len(ev) >= int(m_cap.group(2)):
+    bad.append("client.log の 1 回ごとの行 %d が上限 %s に届いた（最後の集計の後に届いた）= 上限の後の戻しを見ていない（監査 10 巡目 気づき 4）" % (len(ev), m_cap.group(2)))
 if over:
     bad.append("30 cm 超の戻し %d 回（出だしの窓の 1 回を除く）: %s" % (len(over), "・".join("t %.1f %s %.0f cm" % e[1:] for e in over)))
 if not wit:

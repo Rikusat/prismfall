@@ -15,6 +15,8 @@
   🔴 監査 9 巡目 気づき 3（2026-12-23）: 🔴 の行（突き出しの 1 回ごとの行の数 ≠ 試合の終わりの数）が在れば終わりの値 1・まとめの表は見出しで合わせる（前は zip = 口 7 にだけ行が増えると 1 行ずれて最後の行が黙って落ちた）
   🔴 監査 9 巡目 気づき 4: --kind N = 各ランの server.log の [CC-MOVEKIND] 走行の型が全部 N か（行が無い・N でない = 🔴 で終わりの値 1）。表に「型」の欄（--kind が無くても出す）
   --batch = ランの置き場（既定 C:/xgear_tools/s5/batch・作り物を別の所に置く時だけ）
+  🔴 監査 10 巡目 気づき 2: --kind が無くても、[CC-MOVEKIND] の行が無いラン・1 つの表の中で型が混じる = 🔴（頭の行に「--kind 無し = 型の線は引いていない」と書く）
+  🔴 監査 10 巡目 気づき 5: ランの口を確かめる = --r7 は [CC-RI] の試合の終わりが口 7（[CC-TTK] が在れば口 7）/ --r0 は [CC-TTK] が口 0 で [CC-RI] の試合の終わりが無い
 """
 import argparse
 import io
@@ -140,9 +142,17 @@ def main():
     out.append("🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。数は 1 試合あたりの平均。")
     out.append("🔸 突き出しの回数は分身への突き出し（ダメージ 0）も数える（C++ の数え RiBurstHits）= 〔0 が N〕で分けて出す。杭に触れた回数・遅かった秒は本物の機体だけ（監査 8 巡目 気づき 6）。")
     kinds = [(n, r["kind"]) for n, r in R7 + R0]
-    bad_kind = [n for n, k in kinds if not k or (a.kind != "" and any(x != int(a.kind) for x in k))] if a.kind != "" else []
-    out.append("🔸 走行の型（server.log の [CC-MOVEKIND]）: %s%s" % ("・".join("%s = %s" % (n.split("/")[0], "/".join(str(x) for x in k) if k else "行が無い") for n, k in kinds),
-               ("" if a.kind == "" else (" ｜ --kind %s: %s" % (a.kind, ("✅ 全 %d 本" % len(kinds)) if not bad_kind else ("🔴 %d 本が違う / 行が無い" % len(bad_kind)))))))
+    allk = sorted(set(x for _, k in kinds for x in k))
+    bad_kind = [n for n, k in kinds if not k or (a.kind != "" and any(x != int(a.kind) for x in k))]   # 🔴 10 巡目 気づき 2: 行が無いのは --kind が無くても 🔴
+    mixed = a.kind == "" and len(allk) > 1   # 🔴 10 巡目 気づき 2: --kind が無い時も、型が混じる表は 🔴（--kind が在れば bad_kind が拾う）
+    if a.kind != "":
+        kmsg = " ｜ --kind %s: %s" % (a.kind, ("✅ 全 %d 本" % len(kinds)) if not bad_kind else ("🔴 %d 本が違う / 行が無い" % len(bad_kind)))
+    else:
+        kmsg = " ｜ --kind 無し = 型の線は引いていない（行が無い・型が混じる だけ確かめた: %s）" % ("✅" if not bad_kind and not mixed else "🔴")
+    out.append("🔸 走行の型（server.log の [CC-MOVEKIND]）: %s%s" % ("・".join("%s = %s" % (n.split("/")[0], "/".join(str(x) for x in k) if k else "行が無い") for n, k in kinds), kmsg))
+    # 🔴 10 巡目 気づき 5: ランの口（--r7 / --r0 の取り違えを通さない）
+    bad_mouth = [n for n, r in R7 if (r["ri"] and r["ri"].group(2) != "7") or (r["ttk"] and r["ttk"].group(2) != "7")] + \
+                [n for n, r in R0 if r["ri"] or not r["ttk"] or r["ttk"].group(2) != "0"]
     out.append("")
     out.append("| ラン | 口 | 種 | 型 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅くなった | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
     out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
@@ -184,8 +194,17 @@ def main():
     if reds:   # 🔴 監査 9 巡目 気づき 3: 🔴 の行で終わりの値 1
         print("🔴 表に 🔴 の行 %d: %s" % (len(reds), " / ".join(reds)))
         return 1
-    if bad_kind:   # 🔴 監査 9 巡目 気づき 4
-        print("🔴 走行の型が %s でない / [CC-MOVEKIND] の行が無いラン %d 本: %s" % (a.kind, len(bad_kind), ", ".join(bad_kind)))
+    if bad_kind:   # 🔴 監査 9 巡目 気づき 4・10 巡目 気づき 2
+        if a.kind != "":
+            print("🔴 走行の型が %s でない / [CC-MOVEKIND] の行が無いラン %d 本: %s" % (a.kind, len(bad_kind), ", ".join(bad_kind)))
+        else:
+            print("🔴 [CC-MOVEKIND] の行が無いラン %d 本（--kind 無しでも通さない）: %s" % (len(bad_kind), ", ".join(bad_kind)))
+        return 1
+    if mixed:   # 🔴 10 巡目 気づき 2
+        print("🔴 1 つの表の中で走行の型が混じる（%s）= --kind 無しでも通さない" % "・".join(str(x) for x in allk))
+        return 1
+    if bad_mouth:   # 🔴 10 巡目 気づき 5
+        print("🔴 ランの口が --r7 / --r0 と合わない %d 本: %s" % (len(bad_mouth), ", ".join(bad_mouth)))
         return 1
     if MISSING:
         print("🔴 並べた名前のうち無いラン %d 本: %s（表は在るランだけ）" % (len(MISSING), ", ".join(MISSING)))

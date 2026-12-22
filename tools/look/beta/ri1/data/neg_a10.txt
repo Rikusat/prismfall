@@ -1,0 +1,91 @@
+# RI1 段 2: 網の監査 10 巡目の気づき 1〜5 と d'-1〜d'-3 の道具の直し = 作り物（試しのログ）の結果を、道具の版ごとに並べる
+# 作り物は実のログの行を写して 1 か所ずつ壊した物。期待 = 壊した物は落ちる・元のままは通る。台本 = scratchpad の neg_a10.py（出力 = a10neg/<版>/…・版ごとに別の置き場）
+# 版: before_a10 = 10 巡目の前（9 巡目の直しの後 = 4ad51320 の道具）/ after_a10 = 今
+# 🔸 a10neg/before_a10_pre・after_a10_pre = 同じ作り物の 1 回目（構文の確かめの行の字が化けていた・bot の 🔴 の言い方を直す前）。結果は今の版と同じ（構文の行と言い方を除く）
+# 書いた時刻 2026-12-23 01:43:05
+
+## before_a10 = 10 巡目の前の道具（気づき 1〜5 の穴を作り物で再現する）
+## 気づき 4 = t4a_judge_s2.py（t4a_judge_s2.before_a10.py）
+○ t4a/real       期待 通る → 通った ｜ 元のまま ｜ 自機の [CC-NET] 24 行
+○ t4a/cap400     期待 落ちる → 落ちた ｜ 9 巡目: 最後の集計の行を「行 400 / 上限 400」 ｜ 1 回ごとの行が上限に届いた（400 / 400）= 上限の後の戻しを見ていない（監査 9 巡目 気づき 1）
+○ t4a/cap399     期待 通る → 通った ｜ 9 巡目: 「行 399 / 上限 400」= 届いていない（境） ｜ 自機の [CC-NET] 24 行
+× t4a/corr_cap2  期待 落ちる → 通った ｜ corr.txt を直に「行 1 / 上限 2」= 最後の集計の後に上限（2）に届いた形・client.log の 1 回ごとの行は 2（気づき 4） ｜ 自機の [CC-NET] 24 行
+○ t4a/corr_cap3  期待 通る → 通った ｜ corr.txt を直に「行 1 / 上限 3」= client.log の 2 行は上限 3 に届いていない（境の陽性） ｜ 自機の [CC-NET] 24 行
+○ t4a/nocapline  期待 落ちる → 落ちた ｜ corr.txt の自機の行から「1 回ごとの行 N / 上限 M」を消す（9 巡目の枝を通す） ｜ corr.txt に自機の「1 回ごとの行 N / 上限 M」が無い = 上限に届いたかを決められない（監査 9 巡目 気づき 1）
+t4a 一致 5 / 6
+## 気づき 2・5 = xgear_ri_bot_stats.py（xgear_ri_bot_stats.before_a10.py）
+○ bot/k1_base      期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 1 のまま（--kind 1）
+○ bot/k0_base      期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 0 のまま（--kind 0）
+○ bot/noarg_base   期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 1 のまま・--kind 無し（陽性）
+○ bot/k1_drop1     期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 9 巡目: 突き出しの 1 回ごとの行を 1 本消す ｜ 🔴 表に 🔴 の行 1: 🔴 突き出しの 1 回ごとの行の数 ≠ 試合の終わりの数
+○ bot/k1_kind0     期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 9 巡目: 口 7 の型を 0 に（--kind 1） ｜ 🔴 走行の型が 1 でない / [CC-MOVEKIND] の行が無いラン 1 本: k1r7_kind0/s001_c0
+× bot/noarg_nokind 期待 落ちる → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 口 7 の [CC-MOVEKIND] の行を消す・--kind 無し（気づき 2）
+× bot/noarg_mixed  期待 落ちる → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 1 と型 0 のランを 1 つの表に混ぜる・--kind 無し（気づき 2）
+× bot/mouth_swap   期待 落ちる → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 口 7 のランを --r0 に入れる（気づき 5）
+bot 一致 5 / 8
+## 気づき 1 = room_log_check.py（room_log_check.before_a10.py）
+○ room/s2a           期待 通る → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+○ room/s2b           期待 通る → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+○ room/s2c           期待 通る → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+○ room/swap_a_c      期待 落ちる → 落ちた ｜  7, xgear.CCRole 0" ｜ ue.log: gear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCMoveKind 1, xgear.CCRuleTest 75, xgear.CCRi 7, xgear.CCRole 2"
+× room/same_cmd      期待 落ちる → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+× room/same_cmd_pid  期待 落ちる → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+× room/same_cmd_time 期待 落ちる → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+○ room/noline        期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9 巡目 気づき 5）: ue.log の「LogInit: Command Line:」の行が 0 行（1 行のはず）
+○ room/noue          期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9 巡目 気づき 5）: ue.log が無い
+× room/nooscap       期待 落ちる → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+× room/nostart       期待 落ちる → 通った ｜ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+room 一致 6 / 11
+## 気づき 3 = room_hold.ps1 の確かめの塊（room_hold.before_a10.ps1）
+○ hold/ok       期待 最後の行「✅ ue.log の確かめ…」→ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+× hold/samecmd  期待 最後の行「🔴 ue.log の確かめ…」→ ✅ ue.log の確かめ（監査 9 巡目 気づき 5）: 起こす命令が command.txt と 1 字ずつ同じ（地図より後ろ 222 字）
+× hold/badtool  期待 最後の行「🔴 room_log_check.py の確かめの行が無い…」→ ue.log = XGear5.log（試し）
+hold 一致 1 / 3
+room_hold.ps1 の構文の確かめ（ps_parse.ps1・出力 = a10neg/before_a10/room_hold_parse.txt）: room_hold.before_a10.ps1 : 構文の誤り 0 件
+## 合計 = 5 / 6・5 / 8・6 / 11・1 / 3
+
+## after_a10 = 直した道具
+## 気づき 4 = t4a_judge_s2.py（t4a_judge_s2.py）
+○ t4a/real       期待 通る → 通った ｜ 元のまま ｜ 自機の [CC-NET] 24 行
+○ t4a/cap400     期待 落ちる → 落ちた ｜ 9 巡目: 最後の集計の行を「行 400 / 上限 400」 ｜ 1 回ごとの行が上限に届いた（400 / 400）= 上限の後の戻しを見ていない（監査 9 巡目 気づき 1）
+○ t4a/cap399     期待 通る → 通った ｜ 9 巡目: 「行 399 / 上限 400」= 届いていない（境） ｜ 自機の [CC-NET] 24 行
+○ t4a/corr_cap2  期待 落ちる → 落ちた ｜ corr.txt を直に「行 1 / 上限 2」= 最後の集計の後に上限（2）に届いた形・client.log の 1 回ごとの行は 2（気づき 4） ｜ client.log の 1 回ごとの行 2 が上限 2 に届いた（最後の集計の後に届いた）= 上限の後の戻しを見ていない（監査 10 巡目 気づき 4）
+○ t4a/corr_cap3  期待 通る → 通った ｜ corr.txt を直に「行 1 / 上限 3」= client.log の 2 行は上限 3 に届いていない（境の陽性） ｜ 自機の [CC-NET] 24 行
+○ t4a/nocapline  期待 落ちる → 落ちた ｜ corr.txt の自機の行から「1 回ごとの行 N / 上限 M」を消す（9 巡目の枝を通す） ｜ corr.txt に自機の「1 回ごとの行 N / 上限 M」が無い = 上限に届いたかを決められない（監査 9 巡目 気づき 1）
+t4a 一致 6 / 6
+## 気づき 2・5 = xgear_ri_bot_stats.py（xgear_ri_bot_stats.py）
+○ bot/k1_base      期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 1 のまま（--kind 1）
+○ bot/k0_base      期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 0 のまま（--kind 0）
+○ bot/noarg_base   期待 通る → 通った（終わりの値 0）・まとめの最後の行 在る ｜ 型 1 のまま・--kind 無し（陽性）
+○ bot/k1_drop1     期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 9 巡目: 突き出しの 1 回ごとの行を 1 本消す ｜ 🔴 表に 🔴 の行 1: 🔴 突き出しの 1 回ごとの行の数 ≠ 試合の終わりの数
+○ bot/k1_kind0     期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 9 巡目: 口 7 の型を 0 に（--kind 1） ｜ 🔴 走行の型が 1 でない / [CC-MOVEKIND] の行が無いラン 1 本: k1r7_kind0/s001_c0
+○ bot/noarg_nokind 期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 口 7 の [CC-MOVEKIND] の行を消す・--kind 無し（気づき 2） ｜ 🔴 [CC-MOVEKIND] の行が無いラン 1 本（--kind 無しでも通さない）: k1r7_nokind/s001_c0
+○ bot/noarg_mixed  期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 型 1 と型 0 のランを 1 つの表に混ぜる・--kind 無し（気づき 2） ｜ 🔴 1 つの表の中で走行の型が混じる（0・1）= --kind 無しでも通さない
+○ bot/mouth_swap   期待 落ちる → 落ちた（終わりの値 1）・まとめの最後の行 在る ｜ 口 7 のランを --r0 に入れる（気づき 5） ｜ 🔴 ランの口が --r7 / --r0 と合わない 1 本: k1r7_as0/s001_c0
+bot 一致 8 / 8
+## 気づき 1 = room_log_check.py（room_log_check.py）
+○ room/s2a           期待 通る → 通った ｜ g の確かめ（監査 9・10 巡目）: ① 起こす命令（uproject より後ろ = 地図を含む 222 字）が command.txt と同じ ② pid 30072 が ue.log に在る（シェーダーの作業場所・Niagara・zen）③ ログを開いた時刻 − 起こした時刻 = -0.1 秒
+○ room/s2b           期待 通る → 通った ｜ g の確かめ（監査 9・10 巡目）: ① 起こす命令（uproject より後ろ = 地図を含む 222 字）が command.txt と同じ ② pid 27952 が ue.log に在る（シェーダーの作業場所・Niagara・zen）③ ログを開いた時刻 − 起こした時刻 = +0.4 秒
+○ room/s2c           期待 通る → 通った ｜ og の確かめ（監査 9・10 巡目）: ① 起こす命令（uproject より後ろ = 地図を含む 222 字）が command.txt と同じ ② pid 9832 が ue.log に在る（シェーダーの作業場所・Niagara・zen）③ ログを開いた時刻 − 起こした時刻 = +0.0 秒
+○ room/swap_a_c      期待 落ちる → 落ちた ｜ txt の pid 30072 が ue.log の UE の pid の行（WorkingDirectory/N/・-N)・--owner-pid N）のどれにも無い = 別のランのログ / ③ ログを開いた時刻 − 起こした時刻 = +319.9 秒（線 -2〜+20 秒の外）= 別のランのログ
+○ room/same_cmd      期待 落ちる → 落ちた ｜ txt の pid 27952 が ue.log の UE の pid の行（WorkingDirectory/N/・-N)・--owner-pid N）のどれにも無い = 別のランのログ / ③ ログを開いた時刻 − 起こした時刻 = -175.6 秒（線 -2〜+20 秒の外）= 別のランのログ
+○ room/same_cmd_pid  期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: ② oscap.txt の pid 27952 が ue.log の UE の pid の行（WorkingDirectory/N/・-N)・--owner-pid N）のどれにも無い = 別のランのログ
+○ room/same_cmd_time 期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: ③ ログを開いた時刻 − 起こした時刻 = -175.6 秒（線 -2〜+20 秒の外）= 別のランのログ
+○ room/noline        期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: ue.log の「LogInit: Command Line:」の行が 0 行（1 行のはず）
+○ room/noue          期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: ue.log が無い
+○ room/nooscap       期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: oscap.txt が無い = 起こした pid と時刻が分からない
+○ room/nostart       期待 落ちる → 落ちた ｜ 🔴 ue.log の確かめ（監査 9・10 巡目）: oscap.txt の「start pid=N 時:分:秒.ミリ秒」の行が 0 行（1 行のはず）
+room 一致 11 / 11
+## 気づき 3 = room_hold.ps1 の確かめの塊（room_hold.ps1）
+○ hold/ok       期待 最後の行「✅ ue.log の確かめ…」→ ✅ ue.log の確かめ（監査 9・10 巡目）: ① 起こす命令（uproject より後ろ = 地図を含む 222 字）が command.txt と同じ ② pid 30072 が ue.log に在る（シェーダ
+○ hold/samecmd  期待 最後の行「🔴 ue.log の確かめ…」→ 🔴 ue.log の確かめ（監査 9・10 巡目）: ② oscap.txt の pid 27952 が ue.log の UE の pid の行（WorkingDirectory/N/・-N)・--owner-pid 
+○ hold/badtool  期待 最後の行「🔴 room_log_check.py の確かめの行が無い…」→ 🔴 room_log_check.py の確かめの行が無い（終わりの値 2）
+hold 一致 3 / 3
+room_hold.ps1 の構文の確かめ（ps_parse.ps1・出力 = a10neg/after_a10/room_hold_parse.txt）: room_hold.ps1 : 構文の誤り 0 件
+## 合計 = 6 / 6・8 / 8・11 / 11・3 / 3
+
+## 実のランの読み直し（直した道具）
+- 台本 7（T4a）net_f1j_t4a = ✅ judge_a10.txt = judge_a9.txt と 1 字も違わない。
+- bot の表 data/bot_s2.md（--kind 0）・bot_s2_k1.md（--kind 1）= 作り直して 1 字も違わない・終わりの値 0（12 本とも口と型が合う）。
+- 確認部屋の窓のテスト room_s2a〜c = 3 本とも ✅（pid が ue.log に在る・ログを開いた時刻 − 起こした時刻 = -0.1・+0.4・+0.0 秒）。
+

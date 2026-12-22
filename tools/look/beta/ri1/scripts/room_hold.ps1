@@ -1,7 +1,9 @@
 # RI1 段 2: 確認部屋の命令（RUNBOOK に書く 1 行）を、同じ引数で窓つきで 1 回起こし、キーを押し続けて（W・Space・Q）OS の側から窓を撮る。
 #   room_test.ps1（段 1b）の写し。違い = oscap_hold.ps1 を呼ぶ（-Hold "秒:down|up|tap:キー;…"）・終わった後に UE のログ（起こした後に書かれた XGear5*.log）を ue.log へ写す。
 #   使い方: pwsh -NoProfile -File room_hold.ps1 -Tag <札> -Cmds "<-ExecCmds の中身の全部 = RUNBOOK に書く物と 1 字ずつ同じ>" -At "30,32" -Hold "…" -Root C:\xgear_tools\ri1s2
-#   🔴 監査 9 巡目 気づき 5（2026-12-23）: 写した ue.log がこのランの物かを room_log_check.py で確かめる（別の UE が並んで動くと別のランのログを写しうる）
+#   🔴 監査 9 巡目 気づき 5・10 巡目 気づき 1（2026-12-23）: 写した ue.log がこのランの物かを room_log_check.py で確かめる（別の UE が並んで動くと別のランのログを写しうる）
+#      = 起こす命令の字（uproject より後ろ = 地図を含む）・pid・ログを開いた時刻 の 3 つ（命令の字だけでは、同じ命令で起こした別のランを見分けない）
+#   🔴 10 巡目 気づき 3: 確かめの行が oscap.txt に足されなかったら（py が無い・Python が途中で落ちた）🔴 の行を足す（「赤が無い = 通る」に見せない）
 #   🔸 起こしてから試合の始めまで = 温まった時 約 20 秒・ビルドの後の 1 本目 約 60 秒（段 1d の room_f1 = 61 秒）→ キーと撮る秒は広めに・down は何度か書く
 param([string]$Tag, [string]$Cmds, [string]$At = "30", [string]$Hold = "", [string]$Root = "C:\xgear_tools\ri1s2")
 $exe = "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe"
@@ -14,7 +16,11 @@ $t0 = Get-Date
 $lg = Get-ChildItem "C:\UE\XGear5\Saved\Logs\XGear5*.log" -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $t0 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if ($lg) {
     Copy-Item $lg.FullName ($out + "\ue.log") -Force; "ue.log = " + $lg.Name | Out-File -Append -Encoding utf8 ($out + "\oscap.txt")
-    # 🔴 監査 9 巡目 気づき 5: 写したログがこのランの物か（ue.log の Command Line = command.txt の uproject より後ろ）を確かめ、結果の 1 行を oscap.txt へ
-    & py -3 -X utf8 (Join-Path $PSScriptRoot "room_log_check.py") $out --append ($out + "\oscap.txt") | Out-Null   # 字が化けないよう Python が自分で足す
+    # 🔴 監査 9 巡目 気づき 5・10 巡目 気づき 1: 写したログがこのランの物か（起こす命令の字・pid・ログを開いた時刻）を確かめ、結果の 1 行を oscap.txt へ
+    $rc = -1
+    try { & py -3 -X utf8 (Join-Path $PSScriptRoot "room_log_check.py") $out --append ($out + "\oscap.txt") | Out-Null; $rc = $LASTEXITCODE } catch { $rc = -1 }   # 字が化けないよう Python が自分で足す
+    # 🔴 10 巡目 気づき 3: 最後の行が確かめの行でなければ 🔴 を足す
+    $last = Get-Content -Encoding utf8 ($out + "\oscap.txt") -Tail 1
+    if (-not ($last -like "*ue.log の確かめ*")) { ("🔴 room_log_check.py の確かめの行が無い（終わりの値 " + $rc + "）") | Out-File -Append -Encoding utf8 ($out + "\oscap.txt") }
 }
 else { "🔴 起こした後に書かれた UE のログが無い" | Out-File -Append -Encoding utf8 ($out + "\oscap.txt") }
