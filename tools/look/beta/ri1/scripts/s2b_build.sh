@@ -4,6 +4,8 @@
 cd "/c/Users/佐藤　陸/prismfall/prismfall"
 K=$1; T=$2; D=C:/xgear_tools/ri1s2b; J="py -3 -X utf8 tools/xgear_job.py"
 export XGEAR_GATE_DIR=C:/xgear_tools/ri1s2b/gates
+# 🔴 2026-12-23: XG_X2_MESHES / XG_X2_MATS で一部だけ取り込む時は、前の回の効果（NS_X1_ 約 300 個）を作り直さない口も必ず付ける（付け忘れて約 10 分よけいにかかった）
+[ -n "$XG_X2_MESHES$XG_X2_MATS$XG_X2_TEX" ] && export XG_X2_ONLY=1
 case "$K" in
   build) N=build_$T; A="--skip-pull --no-launch --kill --skip-content";;
   cont)  N=cont_$T;  A="--skip-pull --skip-build --content $3 --no-launch --kill";;
