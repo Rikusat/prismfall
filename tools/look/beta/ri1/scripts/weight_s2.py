@@ -71,8 +71,10 @@ def when(m):
     return dt.datetime(y, mo, d, h, mi, s, ms * 1000)
 
 
-def inside(lst, a, b):
-    return [x for x in lst if a <= x[0] <= b]
+def inside(lst, a, b, li_end):
+    # 🔴 12-22（w0a の段 13）: 窓の終わりは段の行の「ログの行の順」で切る。段の行（[CC-HUD-SEQ-MS]）と次の段への切り替えは DrawHUD の頭で出る =
+    #    同じフレームの後ろで描いた見えの行（過熱の輪・[CC-X3]）は同じミリ秒でも次の段の物（時刻の ≤ で前の段へ数えていた）
+    return [x for x in lst if a <= x[0] <= b and x[-1] < li_end]
 
 
 bad = []
@@ -85,12 +87,12 @@ for tag, role, seq in RUNS:
         continue
     rows, got, ev, x3, heat, od, fld = [], [], None, [], [], [], []
     swbad = []
-    for ln in io.open(p, encoding="utf-8", errors="replace"):
+    for li, ln in enumerate(io.open(p, encoding="utf-8", errors="replace")):
         m = PAT.match(ln)
         if m:
             g = m.groups()
             end = when(m)
-            rows.append(dict(end=end, start=end - dt.timedelta(seconds=float(g[10]) + 3.0), n=int(g[7]), v=g[8], frame=float(g[11]), gpu=float(g[14]), slow=int(g[15])))
+            rows.append(dict(end=end, start=end - dt.timedelta(seconds=float(g[10]) + 3.0), n=int(g[7]), v=g[8], frame=float(g[11]), gpu=float(g[14]), slow=int(g[15]), li=li))
             continue
         m = SW.match(ln)
         if m:
@@ -104,19 +106,19 @@ for tag, role, seq in RUNS:
             continue
         m = X3.match(ln)
         if m:
-            x3.append((when(m), int(m.group(9)), int(m.group(10))))
+            x3.append((when(m), int(m.group(9)), int(m.group(10)), li))
             continue
         m = HEAT.match(ln)
         if m:
-            heat.append((when(m), int(m.group(8))))
+            heat.append((when(m), int(m.group(8)), li))
             continue
         m = OD.match(ln)
         if m:
-            od.append((when(m),))
+            od.append((when(m), li))
             continue
         m = FLD.match(ln)
         if m:
-            fld.append((when(m),))
+            fld.append((when(m), li))
     say("== %s %s ｜ 段の行 %d・切り替えの行 %d（並び %d 段）｜ 終盤の最初の知らせ %s" % (
         tag, ROLE[role], len(rows), len(got), len(seq), "無し" if ev is None else "在る"))
     if swbad:
@@ -135,10 +137,10 @@ for tag, role, seq in RUNS:
         swt.setdefault(idx, t_)
     for r in use:
         a, b = swt.get(r["n"], r["start"]) + dt.timedelta(seconds=0.5), r["end"]
-        xi = inside(x3, a, b)
+        xi = inside(x3, a, b, r["li"])
         frost = (xi[-1][2] - xi[0][2]) if len(xi) >= 2 else None
         lock = (xi[-1][1] - xi[0][1]) if len(xi) >= 2 else None
-        r.update(frost=frost, lock=lock, heat=len(inside(heat, a, b)), od=len(inside(od, a, b)), fld=len(inside(fld, a, b)))
+        r.update(frost=frost, lock=lock, heat=len(inside(heat, a, b, r["li"])), od=len(inside(od, a, b, r["li"])), fld=len(inside(fld, a, b, r["li"])))
     for r in use:
         isb = r["v"] != "0"
         w = wit.setdefault((role, "B" if isb else "A"), dict(frost=0, lock=0, heat=0, segs=0, nox3=0, od=0, fld=0))
