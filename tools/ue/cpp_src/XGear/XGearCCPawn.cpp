@@ -2275,9 +2275,23 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where);
 static float GXGearCCRigDeadRepLate = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigDeadRepLate(TEXT("xgear.CCRigDeadRepLate"), GXGearCCRigDeadRepLate,
 	TEXT("CC test rig (C-441 2, owning client only): act as if the respawn notice (bDead = false) arrived N seconds after the placement (0 = off)"), ECVF_Cheat);
+// 試しの口: 復帰の知らせだけが N 秒遅れて届いた形を作る（いったん「まだ倒れている」へ戻し、N 秒後に届いた事にする）。
+//   知らせの順は 2 通り = ① 復帰が先・置き直しの番号が次の束（NetOwn は 30 /秒で書く = ふだんはこちら・測った差 23 ms）② 同じ束（番号の知らせが先 = 欄の置き場所の順）→ 両方の所から呼ぶ
+static bool XGearCCRigHoldRespawn(AXGearCCPawn* P)
+{
+	if (GXGearCCRigDeadRepLate <= 0.f || !P || P->bDead || !P->bVfxPrevDead || P->bRigDeadLate || P->HasAuthority() || !P->IsLocallyControlled()) { return false; }
+	P->bRigDeadLate = true; P->bDead = true;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s 試しの口: 復帰の知らせを %.2f 秒遅らせる（xgear.CCRigDeadRepLate）"), *P->GetName(), GXGearCCRigDeadRepLate);
+	FTimerHandle Th;
+	P->GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateWeakLambda(P, [P]() { P->bDead = false; P->OnRep_Dead(); P->bRigDeadLate = false; }), GXGearCCRigDeadRepLate, false);
+	return true;
+}
 #endif
 void AXGearCCPawn::OnRep_Dead()
 {
+#if !UE_BUILD_SHIPPING
+	if (XGearCCRigHoldRespawn(this)) { return; }
+#endif
 	// 🔴 段 6 c（docs/92 §6.3）: 倒れた = 砕ける（見えだけ・試合が始まった後）。影分身はここを通らない（割れても消えても Destroy = 監査 段 6 c C-2。割れた事は撃破の列で元から分かる）
 	// 🔴 離れたクライアントでは「隠れた」の欄が同じ束で先に届く = IsHidden() で見ると 1 回も出なかった（形 A のラン: 撃破 0）→ 手元で前の状態を覚えて変わり目を拾う
 	// 🔴 段 7（Ric の判定 docs/78 §5m-4）: 敵の撃破の効果 = 見通しのある時だけ（XGearCCVfx::KillPawn が物差しを通す）
@@ -2452,14 +2466,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 #if !UE_BUILD_SHIPPING
-		if (GXGearCCRigDeadRepLate > 0.f && NetState.Serial != SeenPlaceSerial && !bDead && bVfxPrevDead && !bRigDeadLate)
-		{
-			// 試しの口（C-441 ②）: 復帰の知らせ（bDead）だけが N 秒遅れて届いた形を作る。同じ束では、この知らせ（置き直しの番号）が bDead の知らせより先に処理される
-			// （エンジンは欄を置き場所の順に並べる = Class.cpp FComparePropertyOffsets）= ここで「まだ倒れている」へ戻せば、番号だけ先に届いた形と同じ
-			bRigDeadLate = true; bDead = true;
-			FTimerHandle Th;
-			GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateWeakLambda(this, [this]() { bDead = false; OnRep_Dead(); bRigDeadLate = false; }), GXGearCCRigDeadRepLate, false);
-		}
+		if (NetState.Serial != SeenPlaceSerial) { XGearCCRigHoldRespawn(this); }   // 試しの口（C-441 ②）: 同じ束で届いた時
 #endif
 		if (NetState.Serial != SeenPlaceSerial)
 		{
