@@ -1123,3 +1123,83 @@ docs/100 §9.3 の形（5 つのゲージ・1 ベット = 値段 ÷ 5・1 人 4 
 
 - ロールの乗り換えを試合中に断る（§13.3 案 1）: bot の乗り換えを切ると bot の試合の流れが変わり、同じ種の基準を取り直す事になる（口 0 で z5 と同じ、を崩す）= 既定を入れる段 9 で、基準の取り直しと一緒に入れる。
 - 過熱の間の bot の下がる動き・オーバードライブの新しい絵と音・回復の弾の新しい音: 段 9・ディレクターの絵と音が届いてから。
+
+### 14.14 🔴 設計の監査の受け方（2026-12-22・返りの全文 = `tools/look/cc_final/net_audit_ri1_s2_design.md`）= ここが §14.1〜§14.13 より勝つ
+
+監査役の結論 = 直してから（破り 3 件）+ 道具と台帳の穴 4 件 + 判断できない 4 件。全部を受けた。直し方は下のとおり（【CC】= CC の判断・戻せる形）。
+
+**破り 3 件**
+
+| 番号 | 指摘 | 直し |
+|---|---|---|
+| 破-1 (a) N-10 | 杭の減速の残りが分身に写らない = 本物だけ遅い・旗 128 が分身だけ消える | `SpawnDecoy` で写す: 本物の残りの刻みの数（`StakeSlowClk − ClkStep` が 0 より大きい時だけ）を分身の時計に足して入れる・`StakeSlowPct` も写す。分身の `ClkStep` は書かない（口 0 の分身の時計を変えない）。分身の時計がまだ 0 なら本物の値をそのまま入れる（サーバーの機体の時計はどちらも世界の時刻に合う）|
+| 破-1 (b) N-10 | 回復の弾の全員向けの 5 欄が、サポートから乗り換えた本物にだけ名残として残る | 分身へ本物の 5 欄を写す。分身の比べ（`CompareDecoyRep`）に 5 欄を足す（動きの欄でない = 名札のゲートに出る）|
+| 破-1 台本 | — | 台本 73 を足す: 杭に触れたジャマーが 2 秒の内に分身を出し、本物と分身の速さの頭打ちと旗 128 を 2 秒比べる。陰性対照 = 写しを外す試しの口 `xgear.CCRiDecoyNoCopy 1`（サーバー・既定 0）|
+| 破-2 N-4 | 区画がフレームの時刻で配列から消える = 刻みの時計の終わりと食い違う | 種類 8 だけ、配列から外すのを `EndTime + 0.5 秒` にする。効きの終わりは刻みの `Touch`（`T >= EndTime`）のまま。機体が区画を運動へ入れる窓は道（種類 6）と同じ形（刻みの時刻 `Now + 先行分` が `StartTime − 0.5 〜 EndTime + 0.5` の内なら広く入れ、決めは刻みの中）。種類 1〜7 の消し方と入れ方は変えない（z5 を守る）|
+| 破-3 N-8・N-12 | 台帳の `ServerMove` の確かめと `MultiFire` の頻度に技 3 つが無い | 監査役の JSON（下の「台帳」）を `data/cc_net_registry.json` に足す（実装と同じコミット）|
+
+**道具と台帳の穴 4 件**
+
+| 番号 | 直し |
+|---|---|
+| a N-3 | 道具 `tools/net/xgear_net_audit.py` の運動の一覧 `mv` に `XGearCCStake.cpp`・`XGearCCStakeTable.h` を足す。`--selftest` に陰性対照（`XGearCCStake.cpp` に cvar を読む 1 行）を足す |
+| b N-4 | 行 `n4_ri_stake_state` の見る所 = 6 か所（状態の一覧 `XGEAR_CC_MOVE_FIELDS`・`NetState` の並び・`NetOwn` の並び・写し 3 か所〔`XGearCCPawn.cpp` の NetOwn → NetState・運動 → NetState・NetState → NetOwn〕・`CCApplyNet`・照合）|
+| c N-10 | 行 `n10_ri_decoy_copy` = `SpawnDecoy` の中で杭の残り（`StakeSlowClk`・`StakeSlowPct`）と回復の弾の 5 欄を写しているか・`CompareDecoyRep` が 5 欄を比べているか |
+| d N-13 | 戻しの原因の札 `Cz.Sw` を uint8 → uint16 に広げ、256 = 杭の減速。行の書き出しは今も `int32(Cz.Sw)` = 読む道具の正規表現（`sw=(\d+)`）は変えない |
+
+**判断できない 4 件**
+
+1. N-10 = Ric が決める（報告の「Ric が決めること」に入れる）: 全員向けの欄から敵に分かる事 3 つ（`HealT0` = サポートの Q の再使用の始まり / `HealTo` = 相手が本物で HP の減った味方 / 旗 256・512 = アサルトの E の再使用の始まり）。docs/86 §6 に帰結の行を 3 つ足し「Ric の判定待ち」の印を付ける（docs/86 は CC が書く）。CC の推し = 受ける（弾と構えは画面に見える物 = 見通しの内の人は同じ事を知る・前例 = 16・32・`BeamAlly`）。
+2. 口 0 で 1 字も変わらないか = 同じ種の基準 z5 のゲートで決める（8 本）。
+3. N-11 通信量 = 形 A の 切 / 入 で受け・送りの KB/s を測る（オーバードライブの 4 秒・回復の弾 1 発・場 1 つ）。
+4. N-13 = 形 A の行（下の問い 3 の ③ の数え方を含む）・台本 73・札 256 の数。
+
+**問い 3（両側の食い違い）**
+
+- ② 位置の丸め: 種類 8 だけ、置く時に位置を整数 cm に丸めてから配列に入れる（受け取る値と同じ）。アンカーと道は変えない。
+- ③ `StakeSlowClk` の照合【CC】: ぴったりでなく、「この刻みで遅いか」が同じ・差が 4 刻み（0.067 秒）以内なら踏み直さず、控えの同じ値を正解に写す（刻みの時計の合わせと同じ所）。`StakeSlowPct` はぴったり。数は札 256 で数える（線は決めない・報告に出す）。
+- ④ オーバードライブの手元の時刻: 比べる時刻 = `Now() + NetLeadSec()`（運動の刻みと同じ時計）。始まりの遅れ（往復分）は先読みしない限り残る = 形 A で「4 秒の間の見せ弾とサーバーの弾の数の差」を測る。
+- ⑤ サーバーの時計の合わせ直しで 1 回戻る: 受ける（まれ・`OwnStopClk` と同じ類）。
+- ⑥ ダメージ（フレーム）と減速（刻み）が別に `Touch` を呼ぶ【CC】: 別のまま。台本 72 で「減速の刻みが立っているのに同じフレームの `Touch` が偽」の回数を数えて出す（多ければ次の段で 1 つにまとめる）。
+
+**問い 5（実装の前に決める物）**
+
+2. 回復の弾の置き場 = 規則の一覧（機体の外・`HealShots`）。撃った人の生死と役に関係なく毎回り回す。全員向けの 5 欄は 0 に戻さない。届く前に相手が倒れた時は、手元が相手の `bDead`（全員に届く）を見て弾を消す（`HealHitSeq` は進まない）。
+3. 再使用の持ち越し = `ResetSkill` の持ち越しの一覧に `OdReadyAt`・`HealReadyAt` を足す（今の決まり = 倒されても乗り換えても再使用は持ち越す）。旗 256・512 は撃破の間は立てない（16 と同じ `!bDead`）。
+4. `StatusBits` を uint16 に広げる所 = 受ける所を全部 uint16 にする（`XGearCCCombatView3.cpp`・`XGearCCCombatView.h`・`XGearCCCombatView6.cpp`・`XGearCCHUD.cpp`・`XGearCCGameMode.cpp/.h`）。bot の目（`XGearCCBot.h`）は uint8 のまま、下の 8 ビットだけを明示して写す（bot は敵の 256・512 を読まない = N-17）。音の尾（`XGearCCSoundRole.cpp`）は 256 を読む。
+5. 場を置けない所【CC】= 飛んでいる・降下中・床が無い（下へ 4 m の線で床が無い）・床が動く物（部品の動きが Movable = 橋・壁・落とし口）→ 出さない（奥の手は減らさない・行に理由）。自陣の拠点の区画の中も出さない（今のアンカーと同じ）。
+6. 杭の見えの時刻【CC】= 手元は種類 8 の杭を「刻みの時刻」（`Now() + 先行分`）で描く = 自機の判定と同じ時計（自機の目で見た杭 = 自機の判定）。他機の触れた見え（霜）はサーバーの旗 128 で出す。
+7. = 問い 3 の ⑥（別のまま・数える）。
+8. 離した瞬間の相手 = 離した刻みの時点でサーバーが持っている最後のロック（選び直さない）。押してすぐ離した（ロックがまだ無い）= 何も出ない・再使用も始まらない。台本 71 に入れる。手元のロックの印は往復分遅れる（形 A の行で測る）。
+9. 前提: 自分の場が残っている間は F を退ける（奥の手は減らさない・行に理由）= ディフェンダー 1 機につき場は同時に 1 つ = `SlowOwnEnd` は 1 つで足りる。
+
+**台帳（監査役の JSON・実装のコミットで `data/cc_net_registry.json` に足す）**
+
+```json
+{
+ "replicated に足す": [
+  {"name": "AXGearCCGameState::RuleRi", "to": "全員", "rate": "変わったとき・上限 10 /s（試合の頭に 1 回・サーバーの xgear.CCRi を変えた時）= 1 バイト", "note": "RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0 = 今の技）。書くのは規則だけ（XGearCCSkills.cpp の TickSkills・変わった時だけ）。読む = 手元の見え・HUD・機体の設定（加速パネルの先読み bPanRole を口 2 で切る = 両側で同じ）・bot の目（BitsRi）。運動の部品は読まない（N-3）。盤面の決まり = 敵に届いてよい（Rule5t と同じ）"},
+  {"name": "AXGearCCPawn::HealTo", "to": "全員", "rate": "撃ったとき（サポート 1 機につき 12 秒に 1 回まで）", "note": "RI1 段 2（§14.3）: 回復の弾の相手（機体の指し先・分身と自分と倒れた味方は選ばれない）。書くのは規則だけ（XGearCCSkillsRi.cpp）・0 に戻さない。手元は見えだけ（敵の画面は弾の今の位置への見通しの内だけ描く）。帰結 = 網の上には見通しの門が無い = 改造した敵の手元は、見通しの外でも、相手が本物の機体で HP の減った味方だと読める（docs/86 §6・Ric の判定待ち・前例 BeamAlly）。分身へは本物の値を写す（SpawnDecoy）"},
+  {"name": "AXGearCCPawn::HealT0", "to": "全員", "rate": "撃ったとき（同上）", "note": "RI1 段 2（§14.3）: 回復の弾を撃ったサーバーの時刻（float）。帰結 = サポートの Q（12 秒）の再使用の始まりが敵に分かる（StatusBits 16 と同じ類・docs/86 §6・Ric の判定待ち）。分身へ写す"},
+  {"name": "AXGearCCPawn::HealDur", "to": "全員", "rate": "撃ったとき（同上）", "note": "RI1 段 2（§14.3）: 飛ぶ秒（撃った時の距離 ÷ 22.5 m/s・0.6〜6.0 秒・float）= 届く時刻 HealT0 + HealDur はサーバーと全員の画面で同じ数。分身へ写す"},
+  {"name": "AXGearCCPawn::HealSeq", "to": "全員", "rate": "撃ったとき（同上）", "note": "RI1 段 2（§14.3）: 撃った回数（uint8・回る・0 に戻さない）。手元は変わり目で弾を出す（今の時刻が HealT0 + HealDur より前の時だけ）。分身へ写す"},
+  {"name": "AXGearCCPawn::HealHitSeq", "to": "全員", "rate": "届いたとき（同上）", "note": "RI1 段 2（§14.3）: 届いた回数（uint8・回る・0 に戻さない）= 手元の当たりの見え。届く前に相手が倒れた時は進まない（手元は相手の bDead で弾を消す）。分身へ写す"}
+ ],
+ "server_only_writes に足す": [
+  {"name": "技の規則のビット（GameState::RuleRi = RI1 段 2）", "pattern": "(->|\\.)RuleRi\\s*(=[^=]|\\+=|-=|\\|=|&=)", "allow_files": ["XGearCCSkills\\.cpp", "XGearCCGameState\\.h"]},
+  {"name": "回復の弾の全員向けの欄（HealTo・HealT0・HealDur・HealSeq・HealHitSeq = RI1 段 2）", "pattern": "(->|\\.)(HealTo|HealT0|HealDur|HealSeq|HealHitSeq)\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*[\\w.>()\\-]*\\b(HealSeq|HealHitSeq)\\b", "allow_files": ["XGearCCSkillsRi\\.cpp", "XGearCCSkills\\.cpp"]},
+  {"name": "杭の減速の状態（運動の状態 StakeSlowClk・StakeSlowPct = RI1 段 2）", "pattern": "(->|\\.)StakeSlow(Clk|Pct)\\s*(=[^=]|\\+=|-=|\\*=)", "allow_files": ["XGearCCMovement\\.cpp", "XGearCCSkills\\.cpp", "XGearCCRules\\.cpp", "XGearCCPawn\\.cpp"]}
+ ],
+ "team_only に足す": ["^Od", "^Heat", "^QLock$", "^SlowOwnEnd$", "^StakeSlow"],
+ "allow_files に XGearCCSkillsRi\\.cpp を足す server_only_writes の行（name）": ["スキルのサーバーの側の状態（Sk）", "持ち主の計器（NetSkill）", "区画（GameState の Fields）", "区画の連れの並び（FieldHP・FieldOwners = Fields と同じ並び）"],
+ "既に在る行の末尾に足す文": {
+  "rpcs ServerMove の checks": " ｜ RI1 段 2（xgear.CCRi・サーバー・GameState::RuleRi で配る）: オーバードライブ（口 1・アサルトの E の押した瞬間 = SkillEdge の 2）= 再使用 14 秒（サーバーの時刻）・封印 / 麻痺 / 撃破 / 動けないで退ける・途中で止めない。効き目 4 秒（主射撃の間隔 ÷ 1.5）と過熱 1.5 秒（主射撃のビットを捨てる）はサーバーの時刻 ｜ 回復の弾（口 2・サポートの Q）= 押している間、相手はサーバーが照準から選ぶ（15° の内・60 m の内・見通しは見ない・味方・生きている・分身と自分は除く・クライアントは相手を送らない）。離した瞬間（SkillEdge の 16）に、ロックが在り・再使用 12 秒が明けていて・封印 / 麻痺 / 撃破でない時だけ撃つ（ロック無し = 何もしない・再使用も始めない）。届くのはサーバーの時刻（撃った時刻 + 距離 ÷ 22.5 m/s）・回復は Heal の 1 か所 ｜ スローフィールド（口 4・ディフェンダーの F）= 奥の手 100・自陣の拠点の区画の中からは出せない・床はサーバーが線で探す（無い所・動く物の上の扱いを書く）。150 / 毎秒 40 は規則・減速は運動の刻み = 同じ XGearCCStake::Touch",
+  "rpcs MultiFire の rate": " / RI1 段 2: アサルトのオーバードライブの 4 秒は最大 12 /s（14 秒に 1 回）",
+  "replicated AXGearCCPawn::StatusBits の note": " ｜ RI1 段 2: uint16 に広げた（下の 8 ビットは今のまま）。128 = 杭に触れて遅い（運動の状態 StakeSlowClk から・分身は生まれた時に残りを写す）/ 256 = オーバードライブ中 / 512 = 過熱中（256・512 は撃破の間は立てない）。敵にも届く = 帰結 = アサルトの E（オーバードライブ）の再使用の始まりが敵に分かる（16 と同じ）。256・512 を読む所は uint16 で受ける",
+  "replicated AXGearCCPawn::NetSkill の note": " ｜ RI1 段 2: OdUntil・HeatUntil（float・オーバードライブと過熱の終わりのサーバーの時刻）/ QLock（回復の弾のロックの相手・機体の指し先・変わった時だけ）/ SlowOwnEnd（float・自分のスローフィールドの終わりの時刻 = 機体が自分の場を運動へ入れない）= 持ち主だけ（N-10）。ReadyE = オーバードライブの再使用（口 1）・ReadyQ = 回復の弾の再使用（口 2）",
+  "replicated AXGearCCPawn::NetOwn の note": " ｜ RI1 段 2: StakeSlowClk（int32・杭の減速が続く刻みの時計の終わり）・StakeSlowPct（uint8・%）= 運動の状態（XGEAR_CC_MOVE_FIELDS・NetState・写し 3 か所・CCApplyNet・照合）",
+  "replicated AXGearCCGameState::Fields の note": " ｜ RI1 段 2: 8 スローフィールド（ディフェンダーの F・口 4）= Pos 床（整数 cm に丸めてから入れる = 受け取る値と同じ）・R 14・Yaw = 置いた時の機体の向き・StartTime・EndTime = +8・AllyPct = FoePct = 60。杭の表 XGearCCStakeTable.h（網 SM_X2_IceSpikes3 と同じ物から）と XGearCCStake::Touch を、規則（150 / 毎秒 40）と運動の刻み（減速・両側）が呼ぶ。効くのは te（1.24 秒〜）の後・EndTime で終わる（刻みの時計）。配列から外すのは EndTime + 0.5 秒（種類 8 だけ）"
+ },
+ "bot_eye_foe_fields": "足さない（敵の HealTo は bot が読まない = 人は見通しの内でしか見ない）"
+}
+```
