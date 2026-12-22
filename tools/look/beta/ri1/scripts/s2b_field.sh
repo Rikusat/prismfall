@@ -8,11 +8,12 @@ M=$1; T=$2; K=$3; R=$4; X="${5:-}"
 D=C:/xgear_tools/ri1s2b; J="py -3 -X utf8 tools/xgear_job.py"
 keys() { py -3 -c "
 import sys
-t0=float(sys.argv[1]); o=[]
+t0=float(sys.argv[1]); p=sys.argv[2] if len(sys.argv)>2 else ''; o=[]
 for c in range(6):
     b=t0+13*c
-    o+=['m%.1f:ctrl+b'%(b-0.3),'m%.1f:%s'%(b+2.2,['w','w+space',''][c%3]),'m%.1f:ctrl+b'%(b+9.2)]
-print('|'.join(o))" "$1"; }
+    k=['w','w+space',''][c%3]
+    o+=['m%.1f:%sctrl+b'%(b-0.3,p),'m%.1f:%s'%(b+2.2,(p+k).strip('+')),'m%.1f:%sctrl+b'%(b+9.2,p)]
+print('|'.join(o))" "$1" "$2"; }   # 引数 2 = 押し続けるキー（形 A = shift+ = 向きの固定: 置き直しの後も手元の照準が前の向き = 台帳 C-441 ① = 斜めに走って壁に当たった）
 case "$M" in
   solo) N=fs_$T; O=/c/xgear_tools/ri1s2b/rt_fs_$T
         [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/ri1/scripts/s2b_ritest.sh fs_$T 96 "xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCSpdLog 1, xgear.CCRiFieldT0 8, xgear.CCProtoKeysAt $(keys 8)${X:+, $X}" | tail -1 | cut -c1-60
@@ -22,7 +23,7 @@ case "$M" in
   net)  N=net_fs_$T; O=/c/xgear_tools/ri1s2b/gates/$N
         [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 112 --lag 100 --jitter 10 --res 1280x720 \
           --server-exec "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCJoinNoFree 1, xgear.CCSpdLog 1, xgear.CCRiFieldT0 28${X:+, $X}" \
-          --client-exec "xgear.CCSpdLog 1, xgear.CCProtoKeysAt $(keys 28)" --out C:/xgear_tools/ri1s2b/gates/$N | tail -1 | cut -c1-60
+          --client-exec "xgear.CCSpdLog 1, xgear.CCProtoKeysAt $(keys 28 shift+)" --out C:/xgear_tools/ri1s2b/gates/$N | tail -1 | cut -c1-60
         $J wait $N --dir $D 560 | tail -1 | cut -c1-80
         cat /c/xgear_tools/ri1s2b/gj_$N.done 2>/dev/null; tail -2 /c/xgear_tools/ri1s2b/gj_$N.txt | cut -c1-260
         py -3 -X utf8 tools/net/xgear_ri_field_speed.py $O/server.log $O/client.log --json $O/speed.json 2>&1 | tee $O/speed.txt;;
