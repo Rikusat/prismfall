@@ -9,7 +9,9 @@
   ③ 杭の数・飛び出す時刻の範囲が設計（126 本・1.15〜1.60 秒）の内
 
 使い方:
-  py -3 -X utf8 tools/vfx/x2_stake_table.py            # 表を書く（tools/ue/cpp_src/XGear/XGearCCStakeTable.h）
+  py -3 -X utf8 tools/vfx/x2_stake_table.py            # 確かめ ①〜③ と飛び出す時刻の中央値を出すだけ（何も書かない）
+  py -3 -X utf8 tools/vfx/x2_stake_table.py --write    # 表を書く（tools/ue/cpp_src/XGear/XGearCCStakeTable.h）
+     🔴 段 2b（docs/100 §12.3）で規則は杭に触れたかを見なくなり、表は C++ から外した = 今は書かない（引数なしで書き戻していた穴を 2026-12-23 にふさいだ）
   py -3 -X utf8 tools/vfx/x2_stake_table.py --check    # 書かずに、今の表が今の網と同じかだけ見る（違えば 🔴・終了の値 1）
   py -3 -X utf8 tools/vfx/x2_stake_table.py --neg      # 陰性対照: 表の 1 本の太さを 2 割細くした版で ② が 🔴 になる事を見る
 """
@@ -143,6 +145,11 @@ def main():
         same_h = cur.replace("\r\n", "\n") == text
         print("%s 今の表 %s と今の網から作った表: %s" % ("✅" if same_h else "🔴", os.path.relpath(OUT, REPO), "同じ" if same_h else "違う（網が変わった = 回し直す）"))
         return 0 if same_h else 1
+    med = sorted(tes)[len(tes) // 2 - 1 : len(tes) // 2 + 1]
+    print("飛び出す時刻の中央値 %.3f 秒（規則の効き始め EffectSec 1.40 と ±0.03 秒の内か = %s）" % (sum(med) / 2.0, "✅" if abs(sum(med) / 2.0 - 1.40) <= 0.03 else "🔴"))
+    if mode != "--write":
+        print("（書いていない = 書くのは --write の時だけ）")
+        return 0
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print("✅ 書いた: %s（杭 %d 本・網の指紋 %s）" % (os.path.relpath(OUT, REPO), len(rec), mesh_sha(m)[:16]))
