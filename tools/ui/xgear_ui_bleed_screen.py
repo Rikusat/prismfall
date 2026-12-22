@@ -204,6 +204,9 @@ def text_fit(rows):
     return n, bad_h, warn_v
 
 
+STAY = {}   # 🔴 RI1 段 2b: 直前の run の 居座る画素の元（集め方, 群）→（近い の数の絵, 遠い の数の絵, 瞬間の数）= 比べる相手のランとの差を取る台本（tools/look/beta/ri1/scripts/bleed_vs_ref.py）が読む
+
+
 def run(d, selftest=False, expect_bad=None, per_moment=False):
     logp = os.path.join(d, "ue.log")
     rects = parse_rows(logp)
@@ -356,6 +359,7 @@ def run(d, selftest=False, expect_bad=None, per_moment=False):
                 continue
             measured_any += 1
             need = 2 if n >= 2 else 1
+            STAY[(sname, label)] = (stay_n[label], stay_f[label], n)
             st, st_iso = stay_count(stay_n[label], n)
             sf, sf_iso = stay_count(stay_f[label], n)
             okn, okf = st <= TOL, sf <= TOL

@@ -17,6 +17,12 @@ MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc XGEAR_LOOKDEV_RES="${XGEAR_LOOKDEV_RES:-1920x
 rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/ue.log"
 N=0
-for f in $(find /c/UE/XGear5/Saved/Screenshots/XGearAuto -maxdepth 1 -name "*.png" -newer "$O/.start" 2>/dev/null); do cp "$f" "$O/"; N=$((N + 1)); done
+# 🔴 RI1 段 2b（C: の余り）: 準備の道具が _archive へ写した方の実体へリンクする（同じ絵を 2 つ持たない）。XGearAuto の直下へはリンクしない（次のランが上書きする）
+A=$(ls -d /c/UE/XGear5/Saved/Screenshots/XGearAuto/_archive/*/ 2>/dev/null | tail -1)
+for f in $(find /c/UE/XGear5/Saved/Screenshots/XGearAuto -maxdepth 1 -name "*.png" -newer "$O/.start" 2>/dev/null); do
+  g="$A$(basename "$f")"
+  if [ -n "$A" ] && [ "$g" -nt "$O/.start" ] && cmp -s "$f" "$g" && ln "$g" "$O/" 2>/dev/null; then :; else cp "$f" "$O/"; fi
+  N=$((N + 1))
+done
 echo "rc=$rc $(date +%H:%M:%S) 枚 $N" > "$O.done"
 exit $rc
