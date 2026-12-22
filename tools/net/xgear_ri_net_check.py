@@ -25,6 +25,10 @@
   🔴 実装の監査 2 巡目 破-1: 陽性も陰性も「H が場の円の内に居た秒」> 0.5 を要る（台本 74 のまとめ・区画の種類に依らない = 経路が通った 1 行）。--neg ではロックの行 0 も確かめる。
   役 1（人のディフェンダー）= 自分の杭を通る: 遅くならない・札 256 の戻し 0・証人 = フレームで触れていた秒 > 0（気づき ④ = 本人の除外）。
   役 2 の見えの証人 = 手元の [CC-X3] のロックの印を描いたフレーム > 0（気づき ① = 在る ≠ 見える）。
+  🔴 監査 7 巡目 気づき 3: 役 2 は陽性も陰性も、サーバーの「味方 A … を H の前 20 m へ置いた」の行を要る（無い = 🔴）。
+    A の見込みの場所（H の止まった所の前の座標 + 20 m）が走る線の前の端より先 = 🔴（確かめた床の外 = 陰性のロック 0 が空振りになりうる）。
+  🔴 監査 7 巡目 気づき 2: 陽性（--negsnap でない）は W だけの最初の区間（T > 0.5・B 0・壁の数が増えていない・最初の 3 行まで）の
+    曲がりが ≤ 10°（台本 74 が置いた盤面の向きから）。
   ④ の予算（docs/86 §9）= 上り ≤ 6 KB/s（6,000 B/s）・下り ≤ 20 KB/s（20,000 B/s）を**最大**で見る（監査 3 巡目 破-a = xgear_skillv.py の上りの線と同じ・平均は出すだけ）。
     入った直後の最初の複製の山を除くため、手元の時刻のキーの基準の行（自機を見つけた行）より**ログの順で前**の行は除く（監査 4 巡目 気づき 3 = t で比べると手元の時計の跳びに弱い）。
     基準の行が無ければ t < 1.0 の行を除く（xgear_skillv.py と同じ）。除いた行の数・除いた行の上りと下りの最大・除いた行のうち t > 1.0 の数を出す。
@@ -42,6 +46,7 @@
 import argparse
 import io
 import os
+import math
 import re
 import statistics
 import sys
@@ -160,6 +165,29 @@ def main():
             pw_w[0].group(1), pw_w[0].group(2), pw_w[0].group(3), pw_w[0].group(4)))
     else:
         print("W の間の曲がり: —（W で動いている [CC-PAWN] の行が無い）")
+    # 🔴 監査 7 巡目 気づき 2: 陽性でも曲がりに線を引く（≤ 10°）。動き出しの境は 1 秒ごとの行 = 最大 1 秒遅れうる = 遅れて戻した照準は
+    #   「円の内」の秒では 20° 台より小さい曲がりを拾えない。数えるのは W だけの最初の区間 = 動き出しの行から続く T > 0.5・B 0・
+    #   壁の数が増えていない行の最初の 3 行まで（74d の ≈ 9.2 秒の壁・74j の Q の分身・役 2 の A の置きより前）
+    RE_PWB = re.compile(r"\[CC-PAWN\] t=([0-9.]+) 位置 \(([-0-9.]+), ([-0-9.]+)\) 向き ([-0-9.]+)° 速さ ([0-9.]+) m/s.*?入力 T=([-0-9.]+) S=([-0-9.]+) B=(\d).*?壁 (\d+) 回")
+    seg = []
+    wall0 = None
+    for l in C[i_mv:]:
+        m = RE_PWB.search(l)
+        if not m:
+            continue
+        if wall0 is None:
+            wall0 = int(m.group(9))
+        if float(m.group(6)) <= 0.5 or m.group(8) != "0" or int(m.group(9)) != wall0 or len(seg) >= 3:
+            break
+        seg.append(m)
+    if seg and not a.negsnap:
+        y0s = yaw_place if yaw_place is not None else float(seg[0].group(4))
+        dev_seg = max(abs(((float(m.group(4)) - y0s) + 180.0) % 360.0 - 180.0) for m in seg)
+        print("   W だけの最初の区間（%d 行・t=%s〜%s・壁 %d 回のまま）の曲がり: 最大 %.1f°（線 ≤ 10°）" % (len(seg), seg[0].group(1), seg[-1].group(1), wall0, dev_seg))
+        if dev_seg > 10.0:
+            bad.append("W だけの最初の区間の曲がりが %.1f° > 10° = 置き直しの照準が遅れて戻ったか、前の向きへ曲がった（監査 7 巡目 気づき 2）" % dev_seg)
+    elif not a.negsnap:
+        print("   W だけの最初の区間: —（行が無い = 円の内の秒で見る）")
     # 監査 6 巡目 気づき 4: 走る線の長さ（場所を探す時の候補 = 前 55 / 45 / 30 m）。74dm の 2 回目の W の後の惰行は ≈ 43 m
     pl74 = [m for m in (re.search(r"台本 74: 場所 .*?（走る線 後ろ ([0-9.]+) m・前 ([0-9.]+) m", l) for l in S) if m]
     if role == 1 and pl74:
@@ -196,6 +224,34 @@ def main():
 
     def rx(pat, src):
         return [m for m in (re.search(pat, l) for l in src) if m]
+
+    # 🔴 監査 7 巡目 気づき 3: 役 2 の味方 A の証人（陽性も陰性も）。陰性（口 0）の「ロック 0」は A がロックの届く所（60 m・15°）に
+    #   居る時だけ意味を持つ = A を置いた行が無い・A が走る線の前の端（確かめた床）より先 = 🔴（空振りになりうる = docs/56 D）。
+    #   A の見込みの場所 = H の止まった所（手元の [CC-PAWN] で動き出した後の最初の速さ < 0.1 の行）の前の座標 + 20 m（A は H の向きの前 20 m）
+    if role == 2:
+        ap = rx(r"台本 74: 味方 A (\S+) を H の前 20 m へ置いた（Tr ([0-9.]+)・HP ([0-9]+) / ([0-9]+)・H との間 ([0-9.]+) m）", S)
+        site = rx(r"台本 74: 場所 盤面 ([-0-9.]+), ([-0-9.]+)・向き ([-0-9.]+)°（走る線 後ろ ([0-9.]+) m・前 ([0-9.]+) m", S)
+        stop = None
+        for l in C[i_mv:]:
+            m = RE_PW.search(l)
+            if m and float(m.group(5)) < 0.1:
+                stop = m
+                break
+        if not ap:
+            bad.append("役 2 なのに味方 A を置いた行が無い = ロックの相手が居ない（陰性のロック 0 も陽性も空振り）")
+        else:
+            print("   味方 A の証人: %s を置いた（Tr %s・HP %s / %s・H との間 %s m）" % ap[-1].groups())
+        if site and stop:
+            cx, cy, th, back, front = (float(site[-1].group(k)) for k in range(1, 6))
+            psi = math.radians(-th)
+            h_fwd = (float(stop.group(2)) - cx) * math.cos(psi) + (float(stop.group(3)) - cy) * math.sin(psi)
+            a_fwd = h_fwd + 20.0
+            print("   味方 A の見込みの場所: H の止まった所 前 %.1f m（[CC-PAWN] t=%s 位置 (%s, %s)）+ 20 m = 前 %.1f m ｜ 走る線の前の端 %.0f m" % (
+                h_fwd, stop.group(1), stop.group(2), stop.group(3), a_fwd, front))
+            if a_fwd > front:
+                bad.append("味方 A の見込みの場所 前 %.1f m > 走る線の前の端 %.0f m = 確かめた床の外（壁の所・上）= ロックの確かめが空振りになりうる（監査 7 巡目 気づき 3）" % (a_fwd, front))
+        else:
+            bad.append("役 2 なのに A の場所が読めない（%s）" % ("場所の行が無い" if not site else "H が止まった [CC-PAWN] の行が無い"))
 
     # ① ロックの印の遅れ
     lk = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) ロックの相手が届いた (\d+) 回目: (\S+) → (\S+) ｜ Q を押してから ([-0-9.]+) 秒", C)
