@@ -302,7 +302,7 @@ uint16 UXGearCCRules::RiStatusBits(const AXGearCCPawn* P) const
 	if (!P || P->bDead) { return 0; }
 	const FXGearCCSkillState& K = P->Sk;
 	uint16 B = 0;
-	if (P->Move && P->Move->StakeSlowNow()) { B |= 128; }
+	if (P->Move && P->Move->StakeSlowShown()) { B |= 128; }   // 🔴 実装の監査の気づき: 効いている時だけ（自陣の拠点の中は運動が遅くならない = 旗も立てない）
 	if (Now() < K.OdUntil) { B |= 256; }
 	else if (Now() < K.HeatUntil) { B |= 512; }
 	return B;

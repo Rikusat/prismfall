@@ -2053,7 +2053,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	}
 	// 🔴 RI1 段 2（DESIGN_ri1.md §14.7・仮の見え）: オーバードライブの過熱の間 = 主射撃だけ撃てない = 照準の下の棒 2 本（上のジャマーと同じ形・熱の橙）+ 照準のまわりの輪が 1.5 秒で減る。
 	//   読むのは持ち主だけの NetSkill.OdUntil・HeatUntil とサーバーの時刻（GameState::Now）
-	if (Me && Me->RoleIdx == 0 && !Me->bDead && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0)
+	if (Me && Me->RoleIdx == 0 && !Me->bDead && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0 && (XGearCCCfg::RiLook() & 8) != 0)   // 🔴 xgear.CCRiLook の 8 = 過熱の輪
 	{
 		const AXGearCCGameState* GSh = AXGearCCGameState::Get(GetWorld());
 		const float NowH = GSh ? GSh->Now() : 0.f;

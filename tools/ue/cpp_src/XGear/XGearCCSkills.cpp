@@ -609,14 +609,17 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	if (D->Move && Of->Move && Of->Move->MoveKind == 1) { D->Move->MoveKind = 1; D->Move->bProto = true; D->Move->Proto = Of->Move->Proto; D->Move->ProtoBounceN = Of->Move->ProtoBounceN; D->Move->ProtoReturnN = Of->Move->ProtoReturnN; D->Move->bProtoPrevLock = Of->Move->bProtoPrevLock; }   // 🔴 tune9 段 1（監査 s1 L1・N-10・N-14）: 生まれたフレームから本体と同じ型・組・窓（機体の Tick より先に運動が刻んでも前の式で踏まない）
 	D->StatusBits = Of->StatusBits;
-	if (!XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->StakeSlowClk > 0 && Of->Move->StakeSlowClk - Of->Move->ClkStep > 0)   // 🔴 RI1 段 2（監査 破-1 (a)）: 杭の減速の残り（刻みの数）を分身の時計へ写す・分身の ClkStep は書かない
+	if (!XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->StakeSlowClk > 0 && Of->Move->StakeSlowClk - Of->Move->ClkStep > 0)   // 🔴 RI1 段 2（監査 破-1 (a)）: 杭の減速の残り（刻みの数）を分身の時計へ写す・分身の時計が 0 の時は本物の時計ごと写す（下）
 	{
 		// 🔴 台本 73 で見つけた（RI1 段 2）: 生まれたばかりの分身は刻みの時計 0・時計の手掛かり（ClkNowS）−1 = 運動の最初の刻みが「時計が無い」の枝で残りを 0 に戻していた
 		//    （写しが一度も効かなかった = 分身だけ遅くない = 見分けが付く）。本物の刻みの時計と手掛かりを写してから残りを写す（同じ時計の上の同じ終わりの刻み）。
 		//    遅さが残っている時だけ（この塊の条件）= 口 0 と、遅くない本物の分身は前のまま（同じ種の試合は変わらない）
-		if (D->Move->ClkStep <= 0) { D->Move->ClkStep = Of->Move->ClkStep; D->Move->ClkNowS = Of->Move->ClkNowS; }
+		//    🔴 実装の監査 (b): 前の手掛かり ClkLastNowS とずれの続き ClkDriftRun も写す（前 = 分身の ClkLastNowS −1 = 最初の刻みが「刻まなかった間の後」と読まれ、
+		//    本当の刻みから 4 刻みを超えて離れていれば黙って合わせ直した = 杭の残りの終わりの刻みは動かない = 遅さの終わりが本物とずれうる）= 分身の時計は本物と同じに進む
+		if (D->Move->ClkStep <= 0) { D->Move->ClkStep = Of->Move->ClkStep; D->Move->ClkNowS = Of->Move->ClkNowS; D->Move->ClkLastNowS = Of->Move->ClkLastNowS; D->Move->ClkDriftRun = Of->Move->ClkDriftRun; }
 		D->Move->StakeSlowClk = D->Move->ClkStep + (Of->Move->StakeSlowClk - Of->Move->ClkStep);
 		D->Move->StakeSlowPct = Of->Move->StakeSlowPct;
+		D->Move->StakeKStep = Of->Move->StakeKStep;   // 旗 128 は最後の刻みの倍率も見る（StakeSlowShown）= 分身の最初の刻みの前も本物と同じ
 	}
 	D->Sk.OdUntil = Of->Sk.OdUntil; D->Sk.HeatUntil = Of->Sk.HeatUntil;   // 🔴 RI1 段 2: 旗 256・512 も本物と同じ秒で消える（分身を出すのはジャマーだけ = ふつうは 0）
 	if (!XGearCCTestRi::DecoyNoCopy()) { D->HealTo = Of->HealTo; D->HealT0 = Of->HealT0; D->HealDur = Of->HealDur; D->HealSeq = Of->HealSeq; D->HealHitSeq = Of->HealHitSeq; }   // 🔴 監査 破-1 (b): 回復の弾の 5 欄（全員に届く = 比べ CompareDecoyRep は複製の欄を全部比べる）

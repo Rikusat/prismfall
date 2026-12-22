@@ -280,4 +280,9 @@ private:
 	int32 RiOdStarts = 0, RiOdRejects = 0, RiHealFired = 0, RiHealHits = 0, RiHealLost = 0, RiHealNoLock = 0, RiHealRejects = 0, RiSlowPlaced = 0, RiSlowRejects = 0, RiBurstHits = 0, RiDotTicks = 0, RiStakeTouchN = 0;
 	double RiHealDone = 0.0, RiBurstDmg = 0.0, RiDotDmg = 0.0, RiHeatBlockSec = 0.0, RiOdShots = 0.0, RiStakeSlowSec = 0.0;
 	float RiLogT = 0.f;
+	// 🔴 RI1 段 2（§14.12）: 撃破までの時間の計器（測るだけ・どの口でも）= 交戦の始め（5 秒 被弾が無かった後の最初の被弾）の時刻と、敵による撃破ごとの秒
+	TMap<const AXGearCCPawn*, float> TtkEngageT0;
+	TArray<float> TtkSec;
+	int32 TtkNoStart = 0;
+	void LogTtk(const TCHAR* Why);                                // [CC-TTK] 計器の行
 };

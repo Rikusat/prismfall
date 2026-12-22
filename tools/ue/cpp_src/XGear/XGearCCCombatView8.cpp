@@ -1023,7 +1023,7 @@ void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn*
 	else if (X3LockTo.IsValid() && X3LockRelTw >= 0.f && Tw - X3LockRelTw < 0.6f) { Lk = X3LockTo.Get(); }
 	if (Lk != X3LockTo.Get()) { X3LockTo = Lk; X3LockTw = Tw; }
 	X3LockHeldSec = Lk ? Tw - X3LockTw : 0.f;
-	if (Lk && !Lk->bDead)
+	if (Lk && !Lk->bDead && (XGearCCCfg::RiLook() & 2) != 0)   // 🔴 xgear.CCRiLook の 2 = ロックの印
 	{
 		X3LockH = FX3Heal(); X3LockH.To = Lk; X3LockH.ToPos = HealTo(Lk); X3LockH.Dur = 1.f; X3LockH.LockSec = Tw - X3LockTw + 0.001f;
 		DrawX3Heal3(690, X3LockH, -0.001f, Tw, false);

@@ -23,6 +23,7 @@
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
 #include "XGearCCWall.h"
+#include "XGearCCTestRi.h"     // RI1 段 2: 形 A の 3 行（手元の自機の行 [CC-RICLI]・開発の版だけ = 製品の版では空の関数）
 #include "XGearCCTestWall.h"   // RI1 段 1d: 壁の当たりの計器
 #include "Engine/NetDriver.h"
 #include "Engine/NetConnection.h"
@@ -1901,6 +1902,14 @@ namespace
 			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO-WRAP] 測りの踏み車 = %s（試作が掛かっている自機だけ・盤面の y が 2 つ目を越えたら 1 つ目へ戻す）"), GCCProtoWrap.IsEmpty() ? TEXT("切") : *GCCProtoWrap);
 		}));
 	bool bCCProtoKeysDirty = false;
+	// 🔴 RI1 段 2（形 A の 3 行・§14.14）: 時刻を決めて実キーの口へ入れる = "秒:キー|秒:キー"（秒 = 手元の自機が試合の中に居ると初めて分かった時からの秒・
+	//    キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。手元の自機だけ = 形 A のクライアントでも効く（GameMode に依らない）。
+	//    -ExecCmds はカンマで割る = 区切りに空白と ; を使わない（| と +）
+	TAutoConsoleVariable<FString> CVarXGearCCProtoKeysAt(TEXT("xgear.CCProtoKeysAt"), TEXT(""),
+		TEXT("CC RI1 段 2（開発の版だけ）: \"秒:キー|秒:キー\" = 手元の自機が試合の中に居ると分かってからの秒がその秒を越えたら、押し続けるキーを置き換える（キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）"), ECVF_Cheat);
+	FString GCCProtoKeysAtOld;
+	int32 GCCProtoKeysAtNext = 0;
+	float GCCProtoKeysAtBase = -1.f;   // 時刻の基準 = 手元の自機が試合の中（経過 > 0）に居ると初めて分かった時の経過
 	double GCCProtoTurnCps = 0.0;
 	float GCCProtoTurnLeft = 0.f;
 	FAutoConsoleCommand CmdCCProtoKeys(TEXT("xgear.CCProtoKeys"), TEXT("CC 試作の撮るリグ: 押し続けるキーの一覧（w s a d space shift ctrl b lmb・空 = 全部離す）= 実キーの口へ入れる"),
@@ -1917,6 +1926,30 @@ void AXGearCCPawn::TickProto(float Dt)
 #if !UE_BUILD_SHIPPING
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
+		if (IsLocallyControlled())
+		{
+			// 🔴 RI1 段 2（形 A の 3 行）: 時刻を決めたキー（xgear.CCProtoKeysAt）・手元の自機の行（xgear.CCRiCliLog 1 = XGearCCTestRi::TickOwner）
+			const FString KeysAt = CVarXGearCCProtoKeysAt.GetValueOnGameThread();
+			if (KeysAt != GCCProtoKeysAtOld) { GCCProtoKeysAtOld = KeysAt; GCCProtoKeysAtNext = 0; GCCProtoKeysAtBase = -1.f; }
+			const AXGearCCGameState* GsKeys = KeysAt.IsEmpty() ? nullptr : AXGearCCGameState::Get(GetWorld());
+			if (GsKeys && GsKeys->Elapsed() > 0.f && !bDead)
+			{
+				const float TeK = GsKeys->Elapsed();
+				if (GCCProtoKeysAtBase < 0.f) { GCCProtoKeysAtBase = TeK; UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 時刻のキーの基準 = 試合 %.3f 秒（手元の自機 %s・役 %d）"), TeK, *GetName(), RoleIdx); }
+				TArray<FString> Ev; KeysAt.ParseIntoArray(Ev, TEXT("|"), true);
+				while (GCCProtoKeysAtNext < Ev.Num())
+				{
+					FString Ts, Ks;
+					if (!Ev[GCCProtoKeysAtNext].Split(TEXT(":"), &Ts, &Ks)) { Ts = Ev[GCCProtoKeysAtNext]; Ks.Reset(); }
+					if (TeK - GCCProtoKeysAtBase < FCString::Atof(*Ts)) { break; }
+					GCCProtoKeysWant = Ks.Replace(TEXT("+"), TEXT(" ")).TrimStartAndEnd().ToLower();
+					bCCProtoKeysDirty = true;
+					++GCCProtoKeysAtNext;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 時刻のキー %d 番目: 基準 + %.3f 秒（決めた %s 秒・試合 %.3f）・押し続けるキー = 「%s」"), GCCProtoKeysAtNext, TeK - GCCProtoKeysAtBase, *Ts, TeK, *GCCProtoKeysWant);
+				}
+			}
+			XGearCCTestRi::TickOwner(this);
+		}
 		if (IsLocallyControlled() && bCCProtoKeysDirty)
 		{
 			bCCProtoKeysDirty = false;
@@ -2868,7 +2901,7 @@ void AXGearCCPawn::TickNet(float Dt)
 				{
 					LocalFireCredit -= IvOd;
 					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
-					if (!MuzzleBlocked(MuzzleWorld(D))) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); } }
+					if (!MuzzleBlocked(MuzzleWorld(D))) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); XGearCCTestRi::NoteOwnShot(this); } }   // 🔴 RI1 段 2: 数えるだけ（xgear.CCRiCliLog 1 の間・製品の版では空）
 				}
 			}
 		}

@@ -983,6 +983,9 @@ static FAutoConsoleVariableRef CVarXGearCCNetWarmFrames(TEXT("xgear.CCNetWarmFra
 	TEXT("CC net (tune2): the owning client starts predicting only after this many consecutive frames <= 50 ms (default 20 / 0 = previous = no wait; capped at 5 s)"));
 int32 NetWarmFrames() { return GXGearCCNetWarmFrames; }
 // 🔴 tune2（docs/78 §5z-19）: 置けない所で Q を押した時の HUD の小さな反応（0 = 無し / 1 = 置けない Q だけ = 既定 / 2 = 「使えない」の音が鳴る時は全部）
+static int32 GXGearCCRiLook = 15;
+static FAutoConsoleVariableRef CVarXGearCCRiLook(TEXT("xgear.CCRiLook"), GXGearCCRiLook, TEXT("CC RI1 段 2: 技 3 つの新しい見えのビット（1 霜 / 2 ロックの印 / 4 オーバードライブの金の縁と秒 / 8 過熱の輪）。既定 15 = 全部。0 = 描かない（規則・網・判定は変わらない = 重さと画素の A-B-A の口）"));
+int32 RiLook() { return GXGearCCRiLook; }
 static int32 GXGearCCHudDenyFx = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudDenyFx(TEXT("xgear.CCHudDenyFx"), GXGearCCHudDenyFx, TEXT("CC HUD（tune2）: 押せなかった時のスキルの枠の小さな揺れ 160 ms。0 = 無し（音も鳴らさない = 前）/ 1 = 置けない所の Q だけ（既定）/ 2 = 「使えない」の音が鳴る時は全部"));
 int32 HudDenyFx() { return GXGearCCHudDenyFx; }

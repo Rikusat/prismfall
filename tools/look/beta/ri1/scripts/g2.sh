@@ -9,6 +9,7 @@
 #   shot <day|night|resp> <秒> [足す命令]   HUD の画素の基準の 1 組
 #   net <名> "<サーバーの命令>" "<クライアントの命令>"   サーバー + クライアント 70 秒（結果 = gates/net_<札>_<名>/）
 #   netl <名> <秒> "<サーバー>" "<クライアント>"           秒を決めて回す
+#   bot <口> <種>                     段 2 §14.12: bot の試合 1 本（xgear.CCRi <口>・種・比べない）= 数は tools/net/xgear_ri_bot_stats.py で読む
 # まだ終わっていなければ、同じ行をもう一度（待つだけ）。
 cd "/c/Users/佐藤　陸/prismfall/prismfall"
 T=$1; G=$2; D=C:/xgear_tools/ri1s2; J="py -3 -X utf8 tools/xgear_job.py"
@@ -53,5 +54,10 @@ case "$G" in
         [ -e /c/xgear_tools/ri1s2/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $S --lag 100 --jitter 10 --res 1280x720 --server-exec "$5" --client-exec "$6" --out C:/xgear_tools/ri1s2/gates/$N | tail -1 | cut -c1-60
         $J wait $N --dir $D 540 | tail -1 | cut -c1-50
         cat /c/xgear_tools/ri1s2/gj_$N.done 2>/dev/null;;
+  bot)  R=$3; SD=$4; N=bot${T}_r${R}_s${SD}; RN=${T}_bot_r${R}_s${SD}   # 段 2 §14.12: bot の試合（口・種を決める・比べない = 基準でない）
+        case "$R$SD" in *[!0-9]*|"") echo "口と種は数: $R $SD"; exit 9;; esac
+        [ -e /c/xgear_tools/ri1s2/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/tune2/det_seed.sh $RN "$SD" "xgear.CCRi $R" "" | tail -1 | cut -c1-60
+        $J wait $N --dir $D 540 | tail -1 | cut -c1-50
+        echo "口 $R・種 $SD: $(cat $GD/det_$RN.done 2>/dev/null) ｜ $(grep -a '試合・' $GD/det_$RN.txt 2>/dev/null | tail -1 | cut -c1-120)";;
   *) echo "種類が違う: $G"; exit 9;;
 esac

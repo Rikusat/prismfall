@@ -63,7 +63,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 		Out.bFroze = M->bFrozen;
 		Out.bStunned = M->bStun;
 		Out.bSilence = M->bSilence;
-		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField || M->StakeSlowNow();   // 🔴 RI1 段 2（§14.6）: 杭の減速も「遅い」（自分の運動の状態）
+		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField || M->StakeSlowShown();   // 🔴 RI1 段 2（§14.6）: 杭の減速も「遅い」（自分の運動の状態）
 		Out.bAir = M->bFlying;
 		Out.bDropping = M->bDropping;
 		Out.BoostMeter = M->BoostMeter;

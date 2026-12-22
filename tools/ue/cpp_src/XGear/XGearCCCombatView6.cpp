@@ -492,7 +492,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 				// 🔴 RI1 段 2（DESIGN_ri1.md §14.5）: 杭に触れた（旗 128）= 白い霜の粒（X3Frost）0.25 秒ごと + 足元の薄い霜の輪（中立の白〜淡い水色・チームの色は使わない）。
 				//   敵は今の門（見通し・透明）の内だけ = この bVis の内。置く所 = 黄金角で回す（乱数を引かない）
-				if ((St & 128) && !(St & 1))
+				if ((St & 128) && !(St & 1) && (XGearCCCfg::RiLook() & 1) != 0)   // 🔴 xgear.CCRiLook の 1 = 霜（切 = 前の減速の見えだけ）
 				{
 					if (Tw >= G.FrostNext || Tw < G.FrostNext - 1.f)
 					{

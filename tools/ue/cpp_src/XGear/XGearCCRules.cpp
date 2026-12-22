@@ -268,6 +268,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
 	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
 	if (RRi != 0) { LogRi(TEXT("試合の終わり")); }   // 🔴 RI1 段 2 の計器
+	LogTtk(TEXT("試合の終わり"));   // 🔴 RI1 段 2（§14.12）: 撃破までの時間（どの口でも）
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
 }
@@ -338,6 +339,11 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 		}
 	}
 	const float Dealt = FMath::Min(Amount, Target->HP);
+	if (Dealt > 0.f && From && From->Team != Target->Team)   // 🔴 RI1 段 2（§14.12）: 交戦の始め（測るだけ）
+	{
+		float& E0 = TtkEngageT0.FindOrAdd(Target, -1.f);
+		if (E0 < 0.f || Now() - Target->Sk.LastHurtTime >= Skill::SelfRepairWaitSec) { E0 = Now(); }
+	}
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
@@ -392,6 +398,16 @@ void UXGearCCRules::RigRevive(AXGearCCPawn* P)
 	if (P->Move) { P->Move->bFrozen = false; }
 }
 
+void UXGearCCRules::LogTtk(const TCHAR* Why)
+{
+	TArray<float> S = TtkSec;
+	S.Sort();
+	auto Q = [&S](float P) -> float { if (S.Num() == 0) { return -1.f; } const float X = P * float(S.Num() - 1); const int32 I = FMath::FloorToInt(X); const int32 J = FMath::Min(I + 1, S.Num() - 1); return S[I] + (S[J] - S[I]) * (X - float(I)); };
+	double Sum = 0.0; for (const float V : S) { Sum += V; }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-TTK] %s t=%.2f 口 %d ｜ 敵による撃破 %d（交戦の始めが無い %d）｜ 交戦の始め（%.0f 秒 被弾が無かった後の最初の被弾）から撃破まで: 中央値 %.2f 秒・平均 %.2f・25%% %.2f・75%% %.2f・最短 %.2f・最長 %.2f"),
+	       Why, MatchT(), RRi, S.Num() + TtkNoStart, TtkNoStart, Skill::SelfRepairWaitSec, Q(0.5f), S.Num() ? float(Sum / S.Num()) : -1.f, Q(0.25f), Q(0.75f), S.Num() ? S[0] : -1.f, S.Num() ? S.Last() : -1.f);
+}
+
 void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind)
 {
 	Target->HP = 0.f;
@@ -417,6 +433,8 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 		for (AXGearCCPawn* C : Cred) { if (C->RoleIdx == 0 && C->Move && !C->bDead) { C->Move->DashCdT *= Skill::TailwindK; ++Tailwinds; } }
 		// 🔴 段 6: 成績（撃破 = とどめ・アシスト = 8 秒以内に当てた味方・被撃破）
 		if (From && From->Team != Target->Team) { ++From->CCStats.Kills; TeamKillCall(From); }
+		if (From && From->Team != Target->Team) { if (const float* E0 = TtkEngageT0.Find(Target)) { if (*E0 >= 0.f) { TtkSec.Add(Now() - *E0); } else { ++TtkNoStart; } } else { ++TtkNoStart; } }   // 🔴 RI1 段 2（§14.12）
+		TtkEngageT0.Remove(Target);
 		for (AXGearCCPawn* C : Cred) { if (C != From && C->Team != Target->Team) { ++C->CCStats.Assists; } }
 		++Target->CCStats.Deaths;
 	}

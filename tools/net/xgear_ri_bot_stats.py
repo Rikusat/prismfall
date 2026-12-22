@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_ri_bot_stats.py — RI1 段 2 の bot の試合の数（DESIGN_ri1.md §14.12）を、無人の試合のサーバーのログから表にする。
+  入力 = 無人の試合のラン（C:/xgear_tools/s5/batch/<名前>/s00N_c0/server.log）を口ごとに並べる:
+    py -3 -X utf8 tools/net/xgear_ri_bot_stats.py --r7 <名前>[,<名前>…] --r0 <名前>[,<名前>…] [--md <書く先.md>]
+  読む行:
+    [CC-RI] 試合の終わり（口 7 だけ出る）= オーバードライブ・回復の弾・スローフィールド（突き出し 150・毎秒 40・杭に触れた回数・遅かった秒）
+    [CC-TTK] 試合の終わり（どの口でも）= 交戦の始め（5 秒 被弾が無かった後の最初の被弾）から撃破までの秒
+    [CC-MATCH] 結果 = 撃破の数（killsA + killsB）・試合の長さ・bot ごとの生きていた秒と被撃破（平均の生存 = 生きていた秒の和 ÷ 被撃破の和）
+  🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。表の頭に注を書く。
+  測れなかった数は「未測定」（行が無い）と書く。
+"""
+import argparse
+import io
+import os
+import re
+import statistics
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+BATCH = "C:/xgear_tools/s5/batch"
+RE_RI = re.compile(r"\[CC-RI\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ オーバードライブ 使った (\d+)・退けた (\d+)・その間の弾 (\d+)・過熱で撃てなかった ([0-9.]+) 秒 ｜ "
+                   r"回復の弾 撃った (\d+)・届いた (\d+)（回復 (\d+)）・消えた (\d+)・ロック無し (\d+)・退けた (\d+) ｜ "
+                   r"スローフィールド 置いた (\d+)・出せない (\d+)・突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）・杭に触れた (\d+) 回・遅かった機体の秒 ([0-9.]+)")
+RE_TTK = re.compile(r"\[CC-TTK\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ 敵による撃破 (\d+)（交戦の始めが無い (\d+)）｜ .*?中央値 ([-0-9.]+) 秒・平均 ([-0-9.]+)・25% ([-0-9.]+)・75% ([-0-9.]+)")
+RE_RES = re.compile(r"\[CC-MATCH\] 結果 seed=(\d+) .*? t=([0-9.]+) len=(\d+) killsA=(\d+) killsB=(\d+)")
+RE_BOT = re.compile(r"bot=([^,]+),(\d+),(\d+),(\d+),(\d+),(\d+),([0-9.]+),([0-9.]+),(\d+),(\d+),([0-9.]+),([0-9.]+),")
+
+
+def runs(names):
+    out = []
+    for n in [x for x in (names or "").split(",") if x]:
+        d = os.path.join(BATCH, n)
+        if not os.path.isdir(d):
+            print("🔴 ランが無い: %s" % d); continue
+        for s in sorted(os.listdir(d)):
+            p = os.path.join(d, s, "server.log")
+            if os.path.exists(p):
+                out.append((n + "/" + s, p))
+    return out
+
+
+def read(p):
+    r = {"ri": None, "ttk": None, "res": None, "alive": 0.0, "deaths": 0}
+    for l in io.open(p, encoding="utf-8", errors="replace"):
+        m = RE_RI.search(l)
+        if m:
+            r["ri"] = m
+        m = RE_TTK.search(l)
+        if m:
+            r["ttk"] = m
+        m = RE_RES.search(l)
+        if m:
+            r["res"] = m
+            for b in RE_BOT.finditer(l):
+                r["deaths"] += int(b.group(6)); r["alive"] += float(b.group(12))
+    return r
+
+
+def fmt(v, f="%.1f"):
+    return "未測定" if v is None else (f % v)
+
+
+def summarize(label, rs):
+    rows = []
+    n = len(rs)
+    ok_res = [r for r in rs if r["res"]]
+    ok_ri = [r for r in rs if r["ri"]]
+    ok_ttk = [r for r in rs if r["ttk"]]
+    def per_match(vals):
+        return (sum(vals) / len(vals)) if vals else None
+    kills = per_match([int(r["res"].group(4)) + int(r["res"].group(5)) for r in ok_res])
+    life = per_match([r["alive"] / r["deaths"] for r in ok_res if r["deaths"] > 0])
+    ttk_med = per_match([float(r["ttk"].group(5)) for r in ok_ttk if float(r["ttk"].group(5)) >= 0])
+    ttk_avg = per_match([float(r["ttk"].group(6)) for r in ok_ttk if float(r["ttk"].group(6)) >= 0])
+    g = lambda i, conv=int: per_match([conv(r["ri"].group(i)) for r in ok_ri])
+    rows.append(("試合の数（結果の行 / [CC-RI] / [CC-TTK]）", "%d（%d / %d / %d）" % (n, len(ok_res), len(ok_ri), len(ok_ttk))))
+    rows.append(("撃破（1 試合・両チームの和）", fmt(kills)))
+    rows.append(("撃破までの時間 = 交戦の始めから（中央値の平均・秒）", fmt(ttk_med, "%.2f")))
+    rows.append(("撃破までの時間 = 交戦の始めから（平均の平均・秒）", fmt(ttk_avg, "%.2f")))
+    rows.append(("平均の生存（生きていた秒の和 ÷ 被撃破）", fmt(life)))
+    rows.append(("杭に触れた回数（1 試合）", fmt(g(19))))
+    rows.append(("遅くなっていた機体の秒（1 試合）", fmt(g(20, float))))
+    rows.append(("突き出し 150 の回数（ダメージの和）", ("%s（%s）" % (fmt(g(15)), fmt(g(16), "%.0f"))) if ok_ri else "未測定"))
+    rows.append(("毎秒 40 の回り（ダメージの和）", ("%s（%s）" % (fmt(g(17)), fmt(g(18), "%.0f"))) if ok_ri else "未測定"))
+    rows.append(("スローフィールドを置いた（出せない）", ("%s（%s）" % (fmt(g(13)), fmt(g(14)))) if ok_ri else "未測定"))
+    rows.append(("回復 250 が届いた（撃った・消えた・ロック無し）", ("%s（%s・%s・%s）" % (fmt(g(8)), fmt(g(7)), fmt(g(10)), fmt(g(11)))) if ok_ri else "未測定"))
+    rows.append(("オーバードライブを使った（退けた・その間の弾）", ("%s（%s・%s）" % (fmt(g(3)), fmt(g(4)), fmt(g(5), "%.0f"))) if ok_ri else "未測定"))
+    rows.append(("過熱の間に撃てなかった秒（1 試合）", fmt(g(6, float))))
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--r7", default="")
+    ap.add_argument("--r0", default="")
+    ap.add_argument("--md", default="")
+    a = ap.parse_args()
+    R7 = [(n, read(p)) for n, p in runs(a.r7)]
+    R0 = [(n, read(p)) for n, p in runs(a.r0)]
+    out = []
+    out.append("🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。数は 1 試合あたりの平均。")
+    out.append("")
+    out.append("| ラン | 口 | 種 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for lab, RR in (("7", R7), ("0", R0)):
+        for n, r in RR:
+            res, ri, tk = r["res"], r["ri"], r["ttk"]
+            na = "—" if lab == "0" else "未測定"
+            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                n, lab, res.group(1) if res else "?",
+                (int(res.group(4)) + int(res.group(5))) if res else "未測定",
+                tk.group(5) if tk else "未測定",
+                ("%.1f" % (r["alive"] / r["deaths"])) if (res and r["deaths"]) else "未測定",
+                ri.group(19) if ri else ("—（口 0）" if lab == "0" else "未測定"),
+                ri.group(20) if ri else ("—" if lab == "0" else "未測定"),
+                ("%s（%s）" % (ri.group(15), ri.group(16))) if ri else na,
+                ("%s（%s）" % (ri.group(17), ri.group(18))) if ri else na,
+                ri.group(8) if ri else na, ri.group(3) if ri else na, ri.group(6) if ri else na))
+    out.append("")
+    S7 = summarize("口 7", [r for _, r in R7])
+    S0 = summarize("口 0", [r for _, r in R0])
+    out.append("| 数（1 試合の平均）| 口 7 | 口 0 |")
+    out.append("|---|---|---|")
+    for (k, v7), (_, v0) in zip(S7, S0):
+        out.append("| %s | %s | %s |" % (k, v7, v0 if R0 else "未測定"))
+    txt = "\n".join(out)
+    print(txt)
+    if a.md:
+        with io.open(a.md, "w", encoding="utf-8") as fh:
+            fh.write(txt + "\n")
+    bad = [n for n, r in R7 if not r["ri"] or not r["res"]]
+    if bad:
+        print("🔴 口 7 のランに [CC-RI] か結果の行が無い: " + ", ".join(bad))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

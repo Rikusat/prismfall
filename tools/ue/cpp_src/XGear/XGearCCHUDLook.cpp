@@ -2295,7 +2295,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			// 🔴 RI1 段 2（DESIGN_ri1.md §14.7）: オーバードライブが効いている間 = E の枠の真ん中に残り秒（金）+ 枠に金の縁（再使用の残りは切れた後に出る）
 			bool bOdOn = false;
-			if (k == 1 && Me->RoleIdx == 0 && !Me->bDead && (Me->StatusBits & 5) == 0 && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0 && Now < Me->NetSkill.OdUntil)
+			if (k == 1 && Me->RoleIdx == 0 && !Me->bDead && (Me->StatusBits & 5) == 0 && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0 && Now < Me->NetSkill.OdUntil && (XGearCCCfg::RiLook() & 4) != 0)   // 🔴 xgear.CCRiLook の 4 = 金の縁と秒
 			{
 				bOdOn = true;
 				Why = FString::Printf(TEXT("%.1f"), Me->NetSkill.OdUntil - Now); bSec = true; WhyC = FLinearColor(1.f, 0.85f, 0.40f); WhyIcon = -1; bReady = false; CdK = 0.f;
