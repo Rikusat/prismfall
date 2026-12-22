@@ -66,3 +66,4 @@
 12-22 22:00:18 ｜ ✅ 形 A（サーバー + クライアント・往復 100 ms・ビルド f1j）= 3 / 3 行 ｜ rc=0 22:00:05 ｜ [FORMA-CHECK] ✅ 3 / 3 行 ｜ C:/xgear_tools/ri1s2/gates/gate_forma_f1j\server.log
 12-22 22:04:32 ｜ ✅ チーム撃破（形 A・ビルド f1j）= 15 / 15 ｜ rc=0 22:04:19 ｜ [TEAMKILL-CHECK] ✅ 全部 ✅ 15 / 15
 12-22 22:06:59 ｜ ✅ 出荷の構成のコンパイル（Shipping・ビルド f1j の C++）= Result: Succeeded（122 秒） ｜ rc=0 22:06:44 ｜ Result: Succeeded
+12-22 22:29:25 ｜ ✅ 盤面 B（約 22 分・線 75 fps・ビルド f1j）= ok 12・ng 0・最小 88.0 fps ｜ rc=0 22:29:12 ｜ cck run1 rc=0 ok=12 ng=0 fps=最小 88.0 fps 22:29
