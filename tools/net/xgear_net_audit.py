@@ -89,7 +89,7 @@ def audit(src, reg):
     cli = [f for f in F if not f.startswith(SERVER_ONLY)]
     n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->|GetAuthGameMode|Cast<\s*AXGearCCGameMode\s*>|AXGearCCGameMode\s*\*")
     row("n2_gm_reads", "N-2", n, w, "機体・HUD・運動が GameMode を読む所（クライアントには無い）")
-    mv = ["XGearCCMovement.cpp", "XGearCCStake.cpp", "XGearCCStakeTable.h"]   # 🔴 RI1 段 2（設計の監査 a N-3）: 杭に触れたかの判定は運動の刻みが呼ぶ = 運動の一覧
+    mv = ["XGearCCMovement.cpp", "XGearCCStake.cpp"]   # 🔴 RI1 段 2・段 2b（設計の監査 a N-3）: 場の床の上に居るかの判定は運動の刻みが呼ぶ = 運動の一覧
     n, w = count(F, mv, r"IsInputKeyDown|GetRawKeyValue|APlayerController|GetFirstPlayerController|PlayerCameraManager")
     row("n3_move_reads_input", "N-3", n, w, "運動の中で入力の機器・カメラを読む所")
     n, w = count(F, mv, r"GetTimeSeconds\(|GetRealTimeSeconds\(|FPlatformTime::|FDateTime::")
@@ -335,7 +335,7 @@ def audit(src, reg):
         if reps.get("AXGearCCPawn::%s" % N, {}).get("cond") != "ALL":
             bad.append("AXGearCCPawn::%s が全員へ配られていない（比べの名札の欄に出ない）" % N)
     rows.append({"key": "n10_ri_decoy_copy", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "分身へ杭の減速の残り・回復の弾の 5 欄・StatusBits を写し、比べが 5 欄を名札の欄で比べる", "where": bad[:6]})
-    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bQLock\b|\bRiHealShots\b|\bFXGearCCRiHealShot\b|\bStakeBurstT0\b|\bStakeDmgPend\b|\bStakeDmgFrom\b|\bStakeMsgAt\b")
+    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bQLock\b|\bRiHealShots\b|\bFXGearCCRiHealShot\b|\bStakeBurstAt\b|\bStakeDmgPend\b|\bStakeDmgFrom\b|\bStakeMsgAt\b")
     row("n17_ri_bot_reads", "N-17", n, w, "bot の頭と目が、サーバーだけの技の欄（ロックの相手・飛んでいる弾・150 の控え・毎秒 40 のまとめ）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 

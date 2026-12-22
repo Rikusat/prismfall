@@ -490,7 +490,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if (Every(G.FxNext[2], 0.22f)) { XGearCCFx2::GapFx(W, TEXT("SlowDrip"), Pos + FVector(GapRng.FRandRange(-80.f, 80.f), GapRng.FRandRange(-80.f, 80.f), -10.f), GDown, true); }
 					++NGap[8];
 				}
-				// 🔴 RI1 段 2（DESIGN_ri1.md §14.5）: 杭に触れた（旗 128）= 白い霜の粒（X3Frost）0.25 秒ごと + 足元の薄い霜の輪（中立の白〜淡い水色・チームの色は使わない）。
+				// 🔴 RI1 段 2（DESIGN_ri1.md §14.5）・段 2b: 場の上に居る間と、出て 2 秒（旗 128）= 白い霜の粒（X3Frost）0.25 秒ごと + 足元の薄い霜の輪（中立の白〜淡い水色・チームの色は使わない）。
 				//   敵は今の門（見通し・透明）の内だけ = この bVis の内。置く所 = 黄金角で回す（乱数を引かない）
 				if ((St & 128) && !(St & 1) && (XGearCCCfg::RiLook() & 1) != 0)   // 🔴 xgear.CCRiLook の 1 = 霜（切 = 前の減速の見えだけ）
 				{

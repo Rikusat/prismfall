@@ -290,4 +290,5 @@ private:
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> RiTouchLastT;
 	int32 RiSlowOnN = 0;
 	double RiStakeSlowSecDecoy = 0.0;
+	double RiFieldAirSec = 0.0, RiFieldHighSec = 0.0;             // 🔴 段 2b の計器: 円の内に居たが 宙に居て / 床の高さの外で 効かなかった敵の秒
 };

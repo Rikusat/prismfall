@@ -229,7 +229,7 @@ namespace XGearCC
 		constexpr float PatrolProbeM = 9.f, PatrolProbeSec = 0.2f, PatrolTurnDeg = 55.f, PatrolSteerFullDeg = 35.f;
 		constexpr float PatrolNearK = 0.55f, PatrolOrbitDeg = 75.f;    // 的が射程 × これ より近い = 的の周りを回る
 	}
-	// 🔴 RI1 段 2（DESIGN_ri1.md §14・docs/100 §12.1・§12.2）: 技 3 つ（xgear.CCRi のビット）。【決】= Ric の決定 /【始】= 始めの値（未承認 = bot の試合で数を出して Ric が決める・上書き = xgear.CC5tP の名前）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14・§15・docs/100 §12.1・§12.3）: 技 3 つ（xgear.CCRi のビット）。【決】= Ric の決定 /【始】= 始めの値（未承認 = bot の試合で数を出して Ric が決める・上書き = xgear.CC5tP の名前）
 	namespace Ri
 	{
 		// オーバードライブ（アサルトの E・ビット 1）【決】: 4 秒・主射撃の間隔 ÷ 1.5・切れた後 1.5 秒は主射撃だけ撃てない・再使用 14 秒
@@ -237,10 +237,11 @@ namespace XGearCC
 		// 回復の弾（サポートの Q・ビット 2）【決】: 照準から 15° の内・60 m の内（見通しは見ない）・250・再使用 12 秒 /【始】飛ぶ速さ 22.5 m/s（上書き RiHealMps）・0.6〜6.0 秒
 		constexpr float HealConeDeg = 15.f, HealRangeM = 60.f, HealAmount = 250.f, HealCdSec = 12.f;
 		constexpr float HealMps = 22.5f, HealMinSec = 0.6f, HealMaxSec = 6.0f;
-		// スローフィールド（ディフェンダーの F・ビット 4）【決】半径 14 m・突き出しの 150 /【始】毎秒 40・× 0.60・離れて 2 秒・場 8 秒（上書き RiSlowDps・RiSlowPct・RiSlowHoldSec・RiSlowSec）
+		// スローフィールド（ディフェンダーの F・ビット 4・docs/100 §12.3）【決】半径 14 m・突き出しの 150 /【始】毎秒 40・× 0.60・出て 2 秒・場 8 秒（上書き RiSlowDps・RiSlowPct・RiSlowHoldSec・RiSlowSec）。効き始め = XGearCCStake::EffectSec
 		constexpr float SlowRM = 14.f, SlowBurstDamage = 150.f;
 		constexpr float SlowDps = 40.f, SlowPct = 60.f, SlowHoldSec = 2.f, SlowSec = 8.f;
-		constexpr float SlowRemoveLagSec = 0.5f;   // 監査 破-2: 区画の配列から外すのは終わり + この秒（効きの終わりは刻みの Touch = 終わりの時刻）
+		constexpr float SlowBiteMps2 = 30.f;       // 🔴 段 2b: 場の上で × 0.60 の速さまで落とす強さ m/s²（18.75 → 11.25 = 0.25 秒・約 3.8 m。ほかの減速の食いつき = Skill::SlowBiteMps2 12 は前のまま）
+		constexpr float SlowRemoveLagSec = 0.5f;   // 監査 破-2: 区画の配列から外すのは終わり + この秒（効きの終わりは刻みの OnField = 終わりの時刻）
 		constexpr float SlowHitMsgSec = 0.5f;      // 毎秒 40 の当たりの知らせを まとめる間（ドローンと同じ）
 		constexpr float SlowFloorProbeM = 4.f;     // 置く所の床を下へ探す長さ（無ければ出さない）
 	}

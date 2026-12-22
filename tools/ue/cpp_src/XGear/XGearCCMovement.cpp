@@ -1470,9 +1470,9 @@ FORCENOINLINE float UXGearCCMovement::RoadFactor()
 	return K;
 }
 
-// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14）: スローフィールドの杭。触れたかは刻みの時計の時刻で決める（フレームで決めない = 踏み直しの全刻みで同じ答え）。
-//    触れた = StakeSlowClk を「この刻み + 離れた後の秒ぶんの刻み」へ（伸ばすだけ）・倍率は小さい方。切れたら 0 に戻す（両側で同じ刻み）。
-//    自陣の拠点の区画の中 = 触れても数えない・遅い間でも効かない（進む壁と同じ表）。刻みの時計が無い前の作り（xgear.CCSimHz 0）= 触れている刻みだけ遅い
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14）・段 2b（§15・docs/100 §12.3）: スローフィールド。床の上に居るかは刻みの時計の時刻で決める（フレームで決めない = 踏み直しの全刻みで同じ答え）。
+//    乗っている刻み = StakeSlowClk を「この刻み + 出た後の秒ぶんの刻み」へ（伸ばすだけ）・倍率は小さい方。切れたら 0 に戻す（両側で同じ刻み）。
+//    自陣の拠点の区画の中 = 乗っていても数えない・遅い間でも効かない（進む壁と同じ表）。刻みの時計が無い前の作り（xgear.CCSimHz 0）= 乗っている刻みだけ遅い
 FORCENOINLINE float UXGearCCMovement::StakeFactor()
 {
 	const FVector L0 = UpdatedComponent->GetComponentLocation();
@@ -1484,12 +1484,10 @@ FORCENOINLINE float UXGearCCMovement::StakeFactor()
 	if (!bInOwnBase && NStake > 0)
 	{
 		const double Tc = bClk ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
-		XGearCCStake::FBodyBox Bx;
-		Bx.Center = L0; Bx.YawDeg = float(UpdatedComponent->GetComponentRotation().Yaw); Bx.HalfLen = HalfLenCm; Bx.HalfWid = HalfWidCm; Bx.HalfHeight = HalfHeightCm;
 		for (int32 i = 0; i < NStake; ++i)
 		{
-			const XGearCCStake::FField Fs{ StakePosCm[i], StakeRm[i], StakeYawDeg[i], StakeT0S[i], StakeEndS[i] };   // 並び = Pos・Rm・YawDeg・StartTime・EndTime（手元の写し = 区画の欄への代入の見張り n1 に当たらない形・値は同じ）
-			if (!XGearCCStake::Touch(Fs, Bx, float(Tc), false)) { continue; }
+			const XGearCCStake::FField Fs{ StakePosCm[i], StakeRm[i], StakeT0S[i], StakeEndS[i] };   // 並び = Pos・Rm・StartTime・EndTime（手元の写し = 区画の欄への代入の見張り n1 に当たらない形・値は同じ）
+			if (!XGearCCStake::OnField(Fs, L0, HalfHeightCm, bFlying || bDropping, float(Tc))) { continue; }   // 🔴 段 2b: 杭に触れたか → 場の床の上に居るか（規則と同じ関数）
 			bStakeTouchStep = true;
 			TouchPct = (TouchPct > 0) ? FMath::Min(TouchPct, StakePctIn[i]) : StakePctIn[i];
 			TouchHold = FMath::Max(TouchHold, bClk ? FMath::Max(1, FMath::RoundToInt(StakeHoldS[i] / FixedDt)) : 0);
@@ -1514,6 +1512,18 @@ FORCENOINLINE float UXGearCCMovement::StakeFactor()
 	++StakeSlowSteps;
 	return float(StakeSlowPct) / 100.f;
 }
+
+// 🔴 RI1 段 2b（docs/100 §12.3「場の上に居る間 −4 割・ブーストの速さにも掛かる」）: 倍率は掛かっていたのに、速さが付いて来なかった所（直す前の実測: 型 1 の W で × 0.62 に着くのが縁から 18.9 m・1.23 秒）。
+//    元 = 目標より速い間の落ち方が 惰行の 6 m/s²（型 1）・12 m/s²（型 0）。場の遅さが立っている刻みだけ Ri::SlowBiteMps2 で落とす。× 0.60 の速さに着いた後は、どの型も前の落ち方のまま（ブレーキの代わりにしない）
+FORCENOINLINE void UXGearCCMovement::StakeBite(float T, float VF, float VNorm, float& Target, float& Rate) const
+{
+	if (FMath::Abs(T) <= 0.01f) { Target = FMath::Min(Proto.IdleMps * StakeKStep, VNorm); }        // 無操作（牛歩）も同じ倍率（前 = 2.0 m/s のまま）
+	if (VF > VNorm) { Rate = FMath::Max(Rate, XGearCC::Ri::SlowBiteMps2); }
+	else if (T < -0.01f && VF < -VNorm * RevRatioK) { Rate = FMath::Max(Rate, XGearCC::Ri::SlowBiteMps2); }
+}
+FORCENOINLINE float UXGearCCMovement::StakeBiteCap(float Sp2, float VCap, float Want, float Dt) const { return FMath::Max(VCap, FMath::Min(Want, Sp2 - XGearCC::Ri::SlowBiteMps2 * Dt)); }
+FORCENOINLINE float UXGearCCMovement::StakeBiteRate(float Rate) const { return FMath::Max(Rate, XGearCC::Ri::SlowBiteMps2); }
+FORCENOINLINE void UXGearCCMovement::StakeBiteEnv(float Dt) { EnvMps = FMath::Max(bBoosting ? BoostVMaxMps : VMaxMps, EnvMps - FMath::Max(0.f, XGearCC::Ri::SlowBiteMps2 - XGearCC::Skill::SlowBiteMps2) * Dt); }
 
 // 🔴 監査 β §5t 破-1（N-4）: 刻みの時計を 1 刻み進める（刻みの前に呼ぶ）。整数 = 両側で同じ値になる（浮動小数の足し算の並びに依らない）
 //    クライアントの自機 = 1 進めるだけ（正解は照合で受け取る）/ サーバー・手元 = 1 進め、本当の時刻から ClkReanchorSteps より離れたら合わせ直す
@@ -1776,6 +1786,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoGround(float Dt, float YawDeg, const F
 		else if (T > 0.01f) { Target = T * VNorm; Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * FMath::Max(0.1f, P.AccK)); }
 		else if (T < -0.01f) { Target = T * VNorm * RevRatioK; Rate = (VF > 0.f) ? BrakeAccMps2 : AccMps2 * FMath::Max(0.1f, P.AccK); }
 		else { Target = FMath::Min(P.IdleMps, VNorm); Rate = (VF < 0.f) ? BrakeAccMps2 : ((VF > Target) ? P.CoastMps2 : AccMps2 * 0.5f); }   // 無操作 = 牛歩
+		if (StakeKStep != 1.f && !bBrake) { StakeBite(T, VF, VNorm, Target, Rate); }   // 🔴 RI1 段 2b: 場の上の減速の食いつき（場の遅さの刻みだけ）
 		ProtoPulseClk = 0.f; bProtoPulse = false; bProtoRampDone = false;   // 🔴 tune8 3 回目: Space を離した = 周期を止める（次に押した瞬間が 1 回目）
 		if (P.bBounceAlways && bBounceWin && !bBrake)
 		{
@@ -1876,6 +1887,7 @@ FORCENOINLINE void UXGearCCMovement::ProtoBoostPulse(float Dt, float T, bool bBo
 		float Want = Sp2;
 		if (Sp2 > VCap) { Want = (Sp <= VCap) ? VCap : FMath::Max(VCap, Sp2 - P.CoastMps2 * Dt); }                 // 上限は越えない（越えていた時は落ちる率で上限へ）
 		else if (!bPulse && Sp2 > VCruise) { Want = FMath::Max(VCruise, Sp2 - AccMps2 * FMath::Max(0.f, P.OverDecK) * Dt); }   // 巡航より速い間はゆっくり落ちる
+		if (StakeKStep != 1.f && Sp2 > VCap) { Want = StakeBiteCap(Sp2, VCap, Want, Dt); }   // 🔴 RI1 段 2b: 場の上 = 上限（× 0.60）へ確かに落とす
 		if (Want != Sp2) { const float K = Want / Sp2; VF *= K; VR *= K; }
 	}
 	const float Drag = FMath::Max(0.f, P.ThrustMps2) / FMath::Max(1.f, VRef * FMath::Clamp(P.BoostK, 0.2f, 3.f));
@@ -2089,6 +2101,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		else if (!bLegacy && T > 0.f && VF > 0.f)
 		{
 			Rate = (SpeedKStep < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2;   // 🔴 C-4H: 前へ押したまま目標より速い（🔴 段 4: 減速の間は食いつきの速さで）（ブーストの後・スロットルを戻した）= ゆるく戻る
+			if (StakeKStep != 1.f) { Rate = StakeBiteRate(Rate); }   // 🔴 RI1 段 2b: 場の上
 		}
 		else
 		{
@@ -2106,6 +2119,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// 🔴 段 4: 減速（SpeedK < 1）が掛かった刻みに頭打ちを一瞬で切らない = 食いつきの速さで下げる。減速が無いときは前と同じ式
 		else if (bBoosting) { EnvMps = (SpeedKStep < 0.999f && EnvMps > BoostVMaxMps) ? FMath::FInterpConstantTo(EnvMps, BoostVMaxMps, Dt, XGearCC::Skill::SlowBiteMps2) : BoostVMaxMps; }
 		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, (SpeedKStep < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2)); }
+		if (StakeKStep != 1.f && !bLegacy) { StakeBiteEnv(Dt); }   // 🔴 RI1 段 2b: 場の上
 		if (VF > 0.f && VF * VF + VR * VR > EnvMps * EnvMps)
 		{
 			VF = FMath::Sqrt(FMath::Max(0.f, EnvMps * EnvMps - VR * VR));

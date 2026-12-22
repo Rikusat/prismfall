@@ -1678,7 +1678,7 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		TArray<FRow> Rows;
 		if (Me->StatusBits & 1) { const float L = Left(Me->NetSkill.StunUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("麻痺 %.1f 秒・舵が効かない"), L) : FString::Printf(TEXT("麻痺  最長 %.1f 秒（舵とブーストが止まる）"), L)) : FString(TEXT("麻痺・舵が効かない")), 0 }); }
 		if (Me->StatusBits & 2) { Rows.Add({ FString(b2 ? TEXT("減速・ビームか区画の内に居る間") : TEXT("減速（ビームか区画の内に居る間）")), 1 }); }
-		if (Me->StatusBits & 128) { Rows.Add({ FString::Printf(TEXT("減速・杭に触れた（離れて %.1f 秒）"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）
+		if (Me->StatusBits & 128) { Rows.Add({ (Me->Move && Me->Move->bStakeTouchStep) ? FString(TEXT("減速・スローフィールドの上")) : FString::Printf(TEXT("減速・あと %.1f 秒"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString::Printf(TEXT("封印  %.1f 秒（スキルが使えない）"), L)) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString::Printf(TEXT("破甲  %.1f 秒（受けるダメージ +25%%）"), L)) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
 		const float Sc = Sb * (b2 ? 1.45f : 1.25f), Th = LTextH(Canvas, F, Sc);
@@ -2436,7 +2436,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		TArray<FRow> Rows;
 		if (Me->StatusBits & 1) { const float L = Left(Me->NetSkill.StunUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("麻痺 %.1f 秒・舵が効かない"), L) : FString(TEXT("麻痺・舵が効かない")), 0 }); }
 		if (Me->StatusBits & 2) { Rows.Add({ FString(TEXT("減速・ビームか区画の内に居る間")), 1 }); }
-		if (Me->StatusBits & 128) { Rows.Add({ FString::Printf(TEXT("減速・杭に触れた（離れて %.1f 秒）"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）: 杭の減速（触れている間は 2.0 のまま・離れると減る）
+		if (Me->StatusBits & 128) { Rows.Add({ (Me->Move && Me->Move->bStakeTouchStep) ? FString(TEXT("減速・スローフィールドの上")) : FString::Printf(TEXT("減速・あと %.1f 秒"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）・段 2b: 場の上に居る間 = 秒なし / 出た後 = 残りの 2.0 → 0
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
 		if ((Me->NetSkill.SeenBits & 3) != 0) { Rows.Add({ FString((Me->NetSkill.SeenBits & 2) ? TEXT("見られている・ドローン") : TEXT("見られている・位置が相手に")), 4 }); }
@@ -2448,7 +2448,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			struct FIt { int32 Kind; float Left; };
 			TArray<FIt> Its;
 			if (Me->StatusBits & 1) { Its.Add({ 0, Left(Me->NetSkill.StunUntil) }); }
-			if (Me->StatusBits & 2) { Its.Add({ 1, -1.f }); } else if (Me->StatusBits & 128) { Its.Add({ 1, Me->Move ? Me->Move->StakeSlowLeftSec() : -1.f }); }   /* 🔴 RI1 段 2: 杭の減速 = 同じ印 + 残り秒 */
+			if (Me->StatusBits & 2) { Its.Add({ 1, -1.f }); } else if (Me->StatusBits & 128) { Its.Add({ 1, (Me->Move && !Me->Move->bStakeTouchStep) ? Me->Move->StakeSlowLeftSec() : -1.f }); }   /* 🔴 RI1 段 2・段 2b: 場の減速 = 同じ印（場の上 = 秒なし・出た後 = 残り秒）*/
 			if (Me->StatusBits & 4) { Its.Add({ 2, Left(Me->NetSkill.SealUntil) }); }
 			if (Me->StatusBits & 8) { Its.Add({ 3, Left(Me->NetSkill.BreakUntil) }); }
 			if ((Me->NetSkill.SeenBits & 3) != 0) { Its.Add({ 4, -1.f }); }

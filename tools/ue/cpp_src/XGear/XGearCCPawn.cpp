@@ -3341,7 +3341,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14 破-2）: スローフィールド（区画の種類 8）を運動へ入れる = 刻みの中で両側が同じ判定（XGearCCStake::Touch）。
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14 破-2）: スローフィールド（区画の種類 8）を運動へ入れる = 刻みの中で両側が同じ判定（🔴 段 2b: XGearCCStake::OnField = 床の上に居るか）。
 	//    窓は道と同じ形（刻みの時刻が 始め − 0.5 〜 終わり + 0.5 秒の内 = 広く入れ、決めは刻みの中）。本人の場（自チーム・終わりの時刻が持ち主の器の SlowOwnEnd と同じ）は入れない
 	if (Move)
 	{
@@ -3357,7 +3357,6 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				const int32 i = Move->NStake++;
 				Move->StakePosCm[i] = FVector(Fd.Pos);
 				Move->StakeRm[i] = Fd.R;
-				Move->StakeYawDeg[i] = Fd.Yaw;
 				Move->StakeT0S[i] = Fd.StartTime;
 				Move->StakeEndS[i] = Fd.EndTime;
 				Move->StakeHoldS[i] = Fd.Len;

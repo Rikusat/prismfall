@@ -2441,7 +2441,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		const FXGearCCField& Fd = GS->Fields[i];
 		if (Now() >= Fd.EndTime)
 		{
-			if (Fd.Kind == 8 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }   // 🔴 RI1 段 2（監査 破-2）: 効きの終わり = 終わりの時刻（刻みの Touch）・配列から外すのは + 0.5 秒（先を踏むクライアントの刻みが終わりを跨げる）
+			if (Fd.Kind == 8 && Now() < Fd.EndTime + Ri::SlowRemoveLagSec) { continue; }   // 🔴 RI1 段 2（監査 破-2）: 効きの終わり = 終わりの時刻（刻みの OnField）・配列から外すのは + 0.5 秒（先を踏むクライアントの刻みが終わりを跨げる）
 			if (Fd.Kind == 4)
 			{
 				// サテライトレイ: 前触れの終わり = 中心 350・縁 40%（敵対の効果の口を通る = 拠点の安全地帯の中には効かない）
@@ -2504,7 +2504,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0)
 			| (((RTune & 128) != 0 && Now() < K.BreakBuffUntil && !P->bDead) ? 16 : 0) | (((RTune & 128) != 0 && P->Move->PanT > 0.f && !P->bDead) ? 32 : 0);   /* 🔴 docs/78 §5z-17: 16 = アーマーブレイクの構え（使った本人のオーラ）/ 32 = 加速パネルの加速中（見えだけ）*/
-		if (RRi != 0)   // 🔴 RI1 段 2（§14.2・§14.4）: 128 杭に触れて遅い / 256 オーバードライブ / 512 過熱（口 0 = 前の式のまま）
+		if (RRi != 0)   // 🔴 RI1 段 2（§14.2・§14.4・段 2b）: 128 場の上か出て 2 秒の内で遅い / 256 オーバードライブ / 512 過熱（口 0 = 前の式のまま）
 		{
 			P->StatusBits = uint16(P->StatusBits | RiStatusBits(P));
 			// 🔴 実装の監査 2 巡目 破-3: 数えるのは本物の機体だけ（分身 = 遅かった秒を別の数へ）。触れた回数 = 触れ始め（サーバーの触れた刻みの数が増えたフレーム・前の触れから 0.25 秒より後）

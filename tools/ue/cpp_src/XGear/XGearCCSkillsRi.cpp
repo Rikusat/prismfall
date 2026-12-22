@@ -2,7 +2,7 @@
 //   口 xgear.CCRi（規則が毎回り読み、GameState::RuleRi へ写す）: 1 オーバードライブ（アサルトの E）/ 2 回復の弾（サポートの Q・CCTune の 32 = Q が空いている時）/ 4 スローフィールド（ディフェンダーの F）
 //   口 0 = このファイルの関数は呼ばれない（前の技のまま = 同じ種の試合が基準と文字まで同じ）。
 //   書くのは規則だけ（N-1）: HP は ApplyDamage / Heal の口・旗は StatusBits・持ち主の計器は NetSkill・区画は GS->Fields。
-//   運動の 2 欄（StakeSlowClk・StakeSlowPct）は運動の刻みが書く（触れたかは刻みの時計で XGearCCStake::Touch = 両側で同じ）。
+//   運動の 2 欄（StakeSlowClk・StakeSlowPct）は運動の刻みが書く（床の上に居るかは刻みの時計で XGearCCStake::OnField = 両側で同じ）。
 #include "XGearCCRules.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
@@ -36,16 +36,8 @@ namespace
 	XGearCCStake::FField RiStakeOf(const FXGearCCField& Fd)
 	{
 		XGearCCStake::FField F;
-		F.Pos = FVector(Fd.Pos); F.Rm = Fd.R; F.YawDeg = Fd.Yaw; F.StartTime = Fd.StartTime; F.EndTime = Fd.EndTime;
+		F.Pos = FVector(Fd.Pos); F.Rm = Fd.R; F.StartTime = Fd.StartTime; F.EndTime = Fd.EndTime;
 		return F;
-	}
-	XGearCCStake::FBodyBox RiBoxOf(const AXGearCCPawn* P)
-	{
-		XGearCCStake::FBodyBox B;
-		B.Center = P->GetActorLocation();
-		B.YawDeg = float(P->GetActorRotation().Yaw);
-		if (P->Move) { B.HalfLen = P->Move->HalfLenCm; B.HalfWid = P->Move->HalfWidCm; B.HalfHeight = P->Move->HalfHeightCm; }
-		return B;
 	}
 }
 
@@ -281,50 +273,56 @@ void UXGearCCRules::TickSlowFieldF(AXGearCCPawn* P, bool bCan, uint8 Edge)
 	       T, *P->GetName(), Fd.R, Fd.EndTime - Fd.StartTime, float(Pct) / 100.f, Fd.Len, Fd.Pos.X, Fd.Pos.Y, Fd.Pos.Z, Fd.Yaw);
 }
 
-// 区画の種類 8 の周回（サーバーだけ）: 敵の機体ごと（CanHarm を通る物）に Touch。150 = 飛び出し中の杭に触れた・この場でまだ受けていない / 毎秒 40 = 触れている間
+// 区画の種類 8 の周回（サーバーだけ・🔴 段 2b = docs/100 §12.3）: 場の床の上に居る敵の機体（CanHarm を通る物）へ
+//   突き出しの瞬間（効き始めの最初の周回）= 全員に 150 を 1 回（印 = 場の側の FieldHP・サーバーだけ・天蓋の種類だけが読む欄 = 種類 8 では「150 を出した」）/ その後 = 毎秒 40（動いていても止まっていても同じ）。後から入った敵は 150 を受けない
 void UXGearCCRules::TickStakeField(int32 Index, float Dt)
 {
 	if (!GS || !GS->Fields.IsValidIndex(Index)) { return; }
 	const FXGearCCField Fd = GS->Fields[Index];   // 写し（ApplyDamage の中で配列が動いても読まない）
-	if (Now() >= Fd.EndTime || Now() - Fd.StartTime < XGearCCStake::FirstTe) { return; }
+	const float Tn = Now();
+	if (Tn >= Fd.EndTime || Tn - Fd.StartTime < XGearCCStake::EffectSec) { return; }
 	AXGearCCPawn* Ow = FieldOwners.IsValidIndex(Index) ? FieldOwners[Index].Get() : nullptr;
 	const XGearCCStake::FField F = RiStakeOf(Fd);
+	const bool bBurst = FieldHP.IsValidIndex(Index) && FieldHP[Index] <= 0.f;
+	if (bBurst) { FieldHP[Index] = 1.f; }
+	int32 NBurst = 0;
 	const float Dps = FMath::Max(XGearCCCfg::AltP(TEXT("RiSlowDps"), Ri::SlowDps), 0.f);   // 【始】
 	auto Flush = [&](AXGearCCPawn* E, bool bForce)
 	{
 		FXGearCCSkillState& KE = E->Sk;
-		if (KE.StakeDmgPend <= 0.f || (!bForce && Now() - KE.StakeMsgAt < Ri::SlowHitMsgSec)) { return; }
+		if (KE.StakeDmgPend <= 0.f || (!bForce && Tn - KE.StakeMsgAt < Ri::SlowHitMsgSec)) { return; }
 		if (AXGearCCPawn* Fm = KE.StakeDmgFrom.Get()) { if (RiHitMsg()) { Fm->ClientHit(E, KE.StakeDmgPend, E->bDead); } }
 		KE.StakeDmgPend = 0.f;
-		KE.StakeMsgAt = Now();
+		KE.StakeMsgAt = Tn;
 	};
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 	{
 		AXGearCCPawn* E = *It;
 		if (E->bDead || !E->Move || int32(Fd.Team) == E->Team) { continue; }
 		if (Ow ? !CanHarm(Ow, E) : E->InOwnBaseZone()) { continue; }   // 敵対の効果の口（自陣の拠点の区画の中には効かない）
-		const XGearCCStake::FBodyBox B = RiBoxOf(E);
-		FVector Src = FVector::ZeroVector;
-		if (!XGearCCStake::Touch(F, B, Now(), false, nullptr, &Src)) { Flush(E, false); continue; }
-		FXGearCCSkillState& KE = E->Sk;
-		if (KE.StakeBurstT0[0] != Fd.StartTime && KE.StakeBurstT0[1] != Fd.StartTime)
+		const XGearCCStake::EAt At = XGearCCStake::Where(F, E->GetActorLocation(), E->Move->HalfHeightCm, E->Move->bFlying || E->Move->bDropping, Tn);
+		if (At != XGearCCStake::EAt::On)
 		{
-			FVector SrcB = FVector::ZeroVector;
-			if (XGearCCStake::Touch(F, B, Now(), true, nullptr, &SrcB))
-			{
-				const int32 Slot = (KE.StakeBurstT0[0] <= KE.StakeBurstT0[1]) ? 0 : 1;   // 古い方へ書く（1 機が同時に受ける場は 2 つまで見分ける）
-				KE.StakeBurstT0[Slot] = Fd.StartTime;
-				SetHitSource(SrcB);   // 当たりの源 = 触れた杭
-				const float Dm = ApplyDamage(E, Ri::SlowBurstDamage, Ow, TEXT("スローフィールド"));
-				++RiBurstHits;
-				RiBurstDmg += double(Dm);
-				if (Ow && Dm > 0.f && RiHitMsg()) { Ow->ClientHit(E, Dm, E->bDead); }
-				UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f スローフィールドの突き出し %s（%.0f）"), MatchT(), *E->GetName(), Dm);
-				if (!IsValid(E) || E->IsActorBeingDestroyed() || E->bDead) { continue; }   // 影分身は割れた・倒れた
-			}
+			if (At == XGearCCStake::EAt::Air) { RiFieldAirSec += double(Dt); }          // 計器: 円の内だが宙に居て外した（飛行・降下）
+			else if (At == XGearCCStake::EAt::Height) { RiFieldHighSec += double(Dt); }  // 計器: 円の内だが床の高さの外（上の階・下の階・坂）
+			Flush(E, false);
+			continue;
+		}
+		FXGearCCSkillState& KE = E->Sk;
+		if (bBurst)
+		{
+			KE.StakeBurstAt = Tn;
+			SetHitSource(FVector(Fd.Pos));   // 当たりの源 = 場の真ん中
+			const float Dm = ApplyDamage(E, Ri::SlowBurstDamage, Ow, TEXT("スローフィールド"));
+			++NBurst;
+			++RiBurstHits;
+			RiBurstDmg += double(Dm);
+			if (Ow && Dm > 0.f && RiHitMsg()) { Ow->ClientHit(E, Dm, E->bDead); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f スローフィールドの突き出し %s（%.0f）"), MatchT(), *E->GetName(), Dm);
+			if (!IsValid(E) || E->IsActorBeingDestroyed() || E->bDead) { continue; }   // 影分身は割れた・倒れた
 		}
 		if (Dps <= 0.f) { continue; }
-		SetHitSource(Src);
+		SetHitSource(FVector(Fd.Pos));
 		const float Dm = ApplyDamage(E, Dps * Dt, Ow, TEXT("スローフィールド"));
 		++RiDotTicks;
 		RiDotDmg += double(Dm);
@@ -332,9 +330,10 @@ void UXGearCCRules::TickStakeField(int32 Index, float Dt)
 		if (Dm > 0.f) { KE.StakeDmgPend += Dm; KE.StakeDmgFrom = Ow; }
 		Flush(E, E->bDead);
 	}
+	if (bBurst) { UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f スローフィールドが突き出した（置いて %.2f 秒・床の上の敵 %d 機に 150）"), MatchT(), Tn - Fd.StartTime, NBurst); }
 }
 
-// 旗（全員）: 128 = 杭に触れて遅い（その機体の運動の状態から = 分身も自分の運動から同じ式）/ 256 = オーバードライブ中 / 512 = 過熱中。倒れている間は立てない
+// 旗（全員）: 128 = 場の上か、出て 2 秒の内で遅い（その機体の運動の状態から = 分身も自分の運動から同じ式）/ 256 = オーバードライブ中 / 512 = 過熱中。倒れている間は立てない
 uint16 UXGearCCRules::RiStatusBits(const AXGearCCPawn* P) const
 {
 	if (!P || P->bDead) { return 0; }
@@ -360,7 +359,7 @@ void UXGearCCRules::RiNetSkill(AXGearCCPawn* P)
 
 void UXGearCCRules::LogRi(const TCHAR* Why)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RI] %s t=%.2f 口 %d ｜ オーバードライブ 使った %d・退けた %d・その間の弾 %.0f・過熱で撃てなかった %.1f 秒 ｜ 回復の弾 撃った %d・届いた %d（回復 %.0f）・消えた %d・ロック無し %d・退けた %d ｜ スローフィールド 置いた %d・出せない %d・突き出し %d 回（%.0f）・毎秒 40 の回り %d（%.0f）・杭に触れた %d 回（触れ始め・本物の機体）・遅くなった %d 回・遅かった機体の秒 %.1f（分身 %.1f は別）"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RI] %s t=%.2f 口 %d ｜ オーバードライブ 使った %d・退けた %d・その間の弾 %.0f・過熱で撃てなかった %.1f 秒 ｜ 回復の弾 撃った %d・届いた %d（回復 %.0f）・消えた %d・ロック無し %d・退けた %d ｜ スローフィールド 置いた %d・出せない %d・突き出し %d 回（%.0f）・毎秒 40 の回り %d（%.0f）・場に乗った %d 回（乗り始め・本物の機体）・遅くなった %d 回・遅かった機体の秒 %.1f（分身 %.1f は別）・円の内だが外した秒 宙 %.1f / 高さ %.1f"),
 	       Why, MatchT(), RRi, RiOdStarts, RiOdRejects, RiOdShots, RiHeatBlockSec, RiHealFired, RiHealHits, RiHealDone, RiHealLost, RiHealNoLock, RiHealRejects,
-	       RiSlowPlaced, RiSlowRejects, RiBurstHits, RiBurstDmg, RiDotTicks, RiDotDmg, RiStakeTouchN, RiSlowOnN, RiStakeSlowSec, RiStakeSlowSecDecoy);
+	       RiSlowPlaced, RiSlowRejects, RiBurstHits, RiBurstDmg, RiDotTicks, RiDotDmg, RiStakeTouchN, RiSlowOnN, RiStakeSlowSec, RiStakeSlowSecDecoy, RiFieldAirSec, RiFieldHighSec);
 }

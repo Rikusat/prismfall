@@ -64,7 +64,7 @@ struct FXGearCCSkillState
 	float OdUntil = 0.f, HeatUntil = 0.f, OdReadyAt = 0.f;   // オーバードライブ: 効き目の終わり・過熱の終わり・再使用が明ける時刻
 	TWeakObjectPtr<class AXGearCCPawn> QLock;                 // 回復の弾: 押している間のロックの相手
 	float HealReadyAt = 0.f;                                  // 回復の弾: 再使用が明ける時刻
-	float StakeBurstT0[2] = { -1.f, -1.f };                   // 受ける側: 150 を受けた場（置いた時刻で見分ける = 1 つの場につき 1 回）
+	float StakeBurstAt = -100.f;                              // 受ける側: 最後に突き出しの 150 を受けた時刻（計器・台本が読む = 規則は見ない。1 つの場につき 1 回 = 場の側の印）
 	float StakeDmgPend = 0.f, StakeMsgAt = -100.f;            // 受ける側: 毎秒 40 の当たりの知らせのまとめ（0.5 秒ごと）
 	TWeakObjectPtr<class AXGearCCPawn> StakeDmgFrom;
 	// 🔴 RI1 段 2b の計器（規則は見ない・口 1 のアサルトだけ書く）: オーバードライブの証人の行 = 弾の時刻の輪・押し続けている秒・効き目と過熱の間の弾と押していた秒

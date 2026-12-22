@@ -1033,7 +1033,7 @@ void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn*
 	{
 		X3RealLogT = Tw;
 		for (auto It = X3HealSeqSeen.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 本物の技の見え（口 %d）: スローフィールド 見た %d・描いたフレーム %d・今 %d ｜ 回復の弾 見た %d・描いたフレーム %d・敵の弾を見通しで描かなかったフレーム %d・届く前に消した %d・今 %d ｜ ロックの印のフレーム %d ｜ 杭に触れた機体の霜のフレーム %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 本物の技の見え（口 %d）: スローフィールド 見た %d・描いたフレーム %d・今 %d ｜ 回復の弾 見た %d・描いたフレーム %d・敵の弾を見通しで描かなかったフレーム %d・届く前に消した %d・今 %d ｜ ロックの印のフレーム %d ｜ 場で遅い機体の霜のフレーム %d"),
 		       RiB, NX3Real[0], NX3Real[1], X3RealF.Num(), NX3Real[2], NX3Real[3], NX3Real[4], NX3Real[5], X3RealH.Num(), NX3Real[6], NGap[37]);
 	}
 }

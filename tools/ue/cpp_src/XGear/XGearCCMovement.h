@@ -515,26 +515,25 @@ public:
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 	// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14 破-2）: スローフィールドの杭（区画の種類 8）。機体が毎フレーム入れる（配られた区画・本人の場は除く・始め − 0.5 〜 終わり + 0.5 秒の内 = 広く入れ、決めは刻みの中）。
-	//    刻みの中で、刻みの時計の時刻で XGearCCStake::Touch（網と同じ杭の表）= 両側で同じ判定。触れた = 状態 StakeSlowClk を「この刻み + 離れた後の秒ぶん」・StakeSlowPct = 倍率 %。
+	//    🔴 段 2b（docs/100 §12.3）: 刻みの中で、刻みの時計の時刻で XGearCCStake::OnField（場の床の上に居るか）= 両側で同じ判定。乗っている刻み = 状態 StakeSlowClk を「この刻み + 出た後の秒ぶん」・StakeSlowPct = 倍率 %。
 	//    自陣の拠点の区画の中は効かない（進む壁と同じ表 OwnBaseCm）。🔴 運動は口（xgear.CCRi）を読まない = 区画が在る時だけ別の関数（/fp:fast = 前の式の並びを変えない）
 	int32 NStake = 0;
 	FVector StakePosCm[4];
 	float StakeRm[4] = { 0.f, 0.f, 0.f, 0.f };
-	float StakeYawDeg[4] = { 0.f, 0.f, 0.f, 0.f };
-	float StakeT0S[4] = { 0.f, 0.f, 0.f, 0.f };     // 置いたサーバーの時刻（杭の te はここから）
+	float StakeT0S[4] = { 0.f, 0.f, 0.f, 0.f };     // 置いたサーバーの時刻（効き始め = ここから XGearCCStake::EffectSec 秒）
 	float StakeEndS[4] = { 0.f, 0.f, 0.f, 0.f };    // 終わり（ここで効かなくなる）
-	float StakeHoldS[4] = { 0.f, 0.f, 0.f, 0.f };   // 離れた後も遅い秒（配られた値 = 区画の Len）
+	float StakeHoldS[4] = { 0.f, 0.f, 0.f, 0.f };   // 出た後も遅い秒（配られた値 = 区画の Len）
 	int32 StakePctIn[4] = { 100, 100, 100, 100 };  // 倍率 %（自チームの場 = AllyPct / 相手の場 = FoePct）
 	int32 StakeSlowClk = 0;        // 状態の欄: この刻みの時計より前の刻みは遅い（0 = 遅くない）
 	int32 StakeSlowPct = 0;        // 状態の欄: 遅い間の倍率 %
 	float StakeKStep = 1.f;        // 計器: 最後の刻みの杭の倍率
 	int32 StakeGeoDiag(float& OutDistM) const;   // 🔴 RI1 段 2b の計器（読むだけ）: 場の円の内に居るか（場ごとのビット・置いてから終わりまで）と、いちばん近い場の中心までの m（場が無い = −1）
-	bool bStakeTouchStep = false;  // 計器: 最後の刻みで杭に触れていた（刻みの中だけ・状態ではない）
-	int64 StakeTouchSteps = 0, StakeSlowSteps = 0;   // 証人: 触れていた刻み・遅かった刻み
+	bool bStakeTouchStep = false;  // 最後の刻みで場の床の上に居た（刻みの中だけ・状態ではない）= HUD の字「スローフィールドの上」/「あと x 秒」
+	int64 StakeTouchSteps = 0, StakeSlowSteps = 0;   // 証人: 乗っていた刻み・遅かった刻み
 	int32 StakeAdopts = 0;         // 計器（照合）: 終わりの刻みの差が許しの内 = 正解の値を写した回数
 	bool StakeSlowNow() const { return StakeSlowClk > 0 && StakeSlowPct > 0 && ClkStep < StakeSlowClk; }   // 最後の刻みで遅いか（規則の旗 128 が読む）
 	bool StakeSlowShown() const { return StakeSlowNow() && StakeKStep < 1.f; }   // 🔴 RI1 段 2（実装の監査の気づき）: 最後の刻みで杭の減速が効いた（自陣の拠点の中 = 効かない = 立てない）= 旗 128・bot の「遅い」= 見え = 判定
-	float StakeSlowLeftSec() const { return (StakeSlowNow() && FixedDt > 0.f) ? float(StakeSlowClk - ClkStep) * FixedDt : 0.f; }   // 🔴 RI1 段 2: 杭の減速の残り（秒・触れている間は離れた後の 2 秒のまま = HUD の状態の行）
+	float StakeSlowLeftSec() const { return (StakeSlowNow() && FixedDt > 0.f) ? float(StakeSlowClk - ClkStep) * FixedDt : 0.f; }   // 🔴 RI1 段 2: 場の減速の残り（秒・乗っている間は出た後の 2 秒のまま）
 #if !UE_BUILD_SHIPPING
 	bool DebugWavePushAt(const FVector& At, FVector& OutDelta);      // 計器（台本 62・63 = RI1 段 1d）: その位置に居たら進む壁の押し出しが動かす量（WavePush をそのまま呼ぶ・速さと数えは戻す）
 #endif
@@ -544,7 +543,11 @@ private:
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
 	float RoadFactor();            // 🔴 docs/78 §5t: 追い風の道の倍率（StepOnce の外）
 	float PanelFactor(float Dt);  // 🔴 docs/78 §5z-17: 加速パネル（自分で置く・踏む・蹴り・残り）を 1 刻み進めて倍率を返す
-	float StakeFactor();           // 🔴 RI1 段 2: スローフィールドの杭（触れたか・遅い間か）を 1 刻み進めて倍率を返す（StepOnce の外）
+	float StakeFactor();           // 🔴 RI1 段 2: スローフィールド（床の上か・遅い間か）を 1 刻み進めて倍率を返す（StepOnce の外）
+	void StakeBite(float T, float VF, float VNorm, float& Target, float& Rate) const;   // 🔴 段 2b: 型 1 の地上（ブーストなし）へ場の減速を確かに効かせる
+	float StakeBiteCap(float Sp2, float VCap, float Want, float Dt) const;              // 🔴 段 2b: 型 1 のブースト（ProtoBoostPulse）の上限の食いつき
+	float StakeBiteRate(float Rate) const;                                             // 🔴 段 2b: 型 0 の速さの戻り
+	void StakeBiteEnv(float Dt);                                                       // 🔴 段 2b: 型 0 の頭打ち
 	void PanShortApply(float& VF, float Target, float ThrK, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）
 	void WavePushRuns(const FVector& Cur, FVector& Delta);         // 🔴 RI1 段 1d: 節の並びごとの四角の押し出し（WavePush の頭から分かれる）
 	void WavePush(const FVector& Cur, FVector& Delta, float Dt);   // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の外 = /fp:fast で前の式の並びを変えない）

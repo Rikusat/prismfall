@@ -840,7 +840,7 @@ static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCT
 // 🔴 RI1 段 2（DESIGN_ri1.md §14.1・docs/100 §12.1〜§12.2）: 技 3 つの新しい規則の口（サーバー・ビットの和・既定 0 = 今の技 = 同じ種の試合が基準 z5 と文字まで同じ）
 static int32 GXGearCCRi = 0;
 static FAutoConsoleVariableRef CVarXGearCCRi(TEXT("xgear.CCRi"), GXGearCCRi,
-	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（杭に触れた時だけ・150 / 毎秒 40 / 速さ × 0.60 / 離れて 2 秒・場 8 秒）。既定 0 = 今の技（アーマーブレイク・加速パネル・アンカー）"));
+	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（場の床の上に居る間・突き出し 150 を 1 回 / 毎秒 40 / 速さ × 0.60 / 出て 2 秒・場 8 秒 = docs/100 §12.3）。既定 0 = 今の技（アーマーブレイク・加速パネル・アンカー）"));
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
