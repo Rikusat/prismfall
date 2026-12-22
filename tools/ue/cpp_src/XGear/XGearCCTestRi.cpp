@@ -228,7 +228,7 @@ namespace
 	int32 RiTWhereTable(FString& Out)
 	{
 		using namespace XGearCCStake;
-		const FField F{ FVector(1000.f, 2000.f, 300.f), 14.f, 100.f, 108.f };
+		const XGearCCStake::FField F{ FVector(1000.f, 2000.f, 300.f), 14.f, 100.f, 108.f };   // 名前 FField は UE の物とぶつかる = 書き切る
 		struct FRow { const TCHAR* N; float Dx, Dz; bool bAir; float T; EAt Want; };
 		const FRow Rows[] = {
 			{ TEXT("真ん中"), 0.f, 0.f, false, 103.f, EAt::On }, { TEXT("縁の内 13.9 m"), 1390.f, 0.f, false, 103.f, EAt::On }, { TEXT("縁の外 14.1 m"), 1410.f, 0.f, false, 103.f, EAt::Out },
