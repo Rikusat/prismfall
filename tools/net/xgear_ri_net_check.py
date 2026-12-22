@@ -11,6 +11,9 @@
     ② 杭の出入りの戻し = クライアントの [CC-NETCAUSE] の sw（札）に 256（杭の減速）を含む行の数（線は決めない = §14.14 問い 3 ③）
     ③ オーバードライブの窓 = 手元の見せ弾（[CC-RICLI]）とサーバーの弾（[CC-RITEST] 台本 74）の数の差
     ④ 通信量（N-11）= クライアントの [CC-SKILLV] の上り・下り B/s（全体の平均・窓の平均）= 口 7 と口 0 の 2 本で比べる
+    ⑤ 役 4（ジャマー）= 人の Q で出た分身 2 体の旗 128 が本物と同じか（サーバーの [CC-RITEST] 台本 74 ジャマーのまとめ・実装の監査 判断できない ④）
+       🔴 線（走らせる前に決めた・2026-12-22）= 分身 2 体とも 旗 128 の食い違い ≤ 2 フレーム かつ 旗が消えた時刻の差 |d| ≤ 0.05 秒
+       --negcopy = 陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）: どちらかの分身の食い違いが 10 フレーム以上 = 写しを止めると計器が拾う
   証人 = 時刻のキーが入った行（[CC-PROTO] 時刻のキー）・台本 74 のまとめの行。
   --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
   合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
@@ -40,6 +43,7 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--role", type=int, default=-1, help="人の機体の役（0 = オーバードライブを見る・2 = ロックを見る・-1 = 行から読む）")
     ap.add_argument("--neg", action="store_true")
+    ap.add_argument("--negcopy", action="store_true", help="役 4 の陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -130,6 +134,27 @@ def main():
     else:
         print("④ 通信量: [CC-SKILLV] の行が無い（クライアントに xgear.CCSkillProbe 1 が要る）")
         bad.append("通信量の行が無い")
+
+    # ⑤ 役 4（ジャマー）: 人の Q で出た分身の旗 128（線 = 食い違い ≤ 2 フレーム・消えた時刻の差 ≤ 0.05 秒）
+    jm = rx(r"台本 74 ジャマーのまとめ（口 (\d+)・写さない口 (\d+)）: 分身 (\d+) 体 .*?比べたフレーム (\d+)・旗 128 の食い違い 分身 1 (\d+)・分身 2 (\d+)・遅さの食い違い (\d+)・(\d+) ｜ 旗が消えた時刻 本物 ([-0-9.]+)・分身 ([-0-9.]+)・([-0-9.]+)（差 ([-+0-9.]+)・([-+0-9.]+) 秒）", S)
+    jq = [l for l in C if "[CC-PROTO] 時刻のキー " in l and "w q" in l]
+    if role == 4 or a.negcopy:
+        if not jm:
+            print("⑤ ジャマーの分身: まとめの行が無い（Q が入ったか = 手元の q のキーの行 %d）" % len(jq))
+            bad.append("役 4 なのにジャマーの分身のまとめが無い")
+        for m in jm:
+            nd, fr, b1, b2, s1, s2 = int(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7)), int(m.group(8))
+            d1, d2 = float(m.group(12)), float(m.group(13))
+            print("⑤ ジャマーの分身（写さない口 %s）: 分身 %d 体・比べたフレーム %d ｜ 旗 128 の食い違い %d・%d・遅さの食い違い %d・%d ｜ 旗が消えた時刻の差 %+.3f・%+.3f 秒（本物 %s）｜ 手元の q のキーの行 %d" % (
+                m.group(2), nd, fr, b1, b2, s1, s2, d1, d2, m.group(9), len(jq)))
+            if a.negcopy:
+                if max(b1, b2) < 10:
+                    bad.append("陰性対照（写さない）なのに分身の旗が本物と食い違わない = 計器が写しの有無を拾えていない")
+            else:
+                if nd < 2 or fr <= 0:
+                    bad.append("分身が 2 体そろわないか、比べたフレームが 0")
+                if max(b1, b2) > 2 or abs(d1) > 0.05 or abs(d2) > 0.05 or d1 <= -99 or d2 <= -99:
+                    bad.append("分身の旗 128 が本物と食い違う（線 = ≤ 2 フレーム・|d| ≤ 0.05 秒）")
 
     for l in summ:
         print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])

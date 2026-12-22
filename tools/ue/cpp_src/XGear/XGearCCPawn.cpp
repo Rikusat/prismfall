@@ -1906,9 +1906,10 @@ namespace
 	//    キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。手元の自機だけ = 形 A のクライアントでも効く（GameMode に依らない）。
 	//    -ExecCmds はカンマで割る = 区切りに空白と ; を使わない（| と +）
 	TAutoConsoleVariable<FString> CVarXGearCCProtoKeysAt(TEXT("xgear.CCProtoKeysAt"), TEXT(""),
-		TEXT("CC RI1 段 2（開発の版だけ）: \"秒:キー|秒:キー\" = 手元の自機が試合の中に居ると分かってからの秒がその秒を越えたら、押し続けるキーを置き換える（キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）"), ECVF_Cheat);
+		TEXT("CC RI1 段 2（開発の版だけ）: \"秒:キー|秒:キー\" = 手元の自機が試合の中に居ると分かってからの秒がその秒を越えたら、押し続けるキーを置き換える（キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。秒の形: 「秒」= 基準から /「+秒」= 前のキーが入ってから /「s秒」= 手元の予測で杭の遅さの残りがその秒を切った時（場を離れた後）"), ECVF_Cheat);
 	FString GCCProtoKeysAtOld;
 	int32 GCCProtoKeysAtNext = 0;
+	float GCCProtoKeysAtPrevT = 0.f;   // 前のキーが入った時（基準からの秒・「+秒」の形が読む）
 	float GCCProtoKeysAtBase = -1.f;   // 時刻の基準 = 手元の自機が試合の中（経過 > 0）に居ると初めて分かった時の経過
 	double GCCProtoTurnCps = 0.0;
 	float GCCProtoTurnLeft = 0.f;
@@ -1930,7 +1931,7 @@ void AXGearCCPawn::TickProto(float Dt)
 		{
 			// 🔴 RI1 段 2（形 A の 3 行）: 時刻を決めたキー（xgear.CCProtoKeysAt）・手元の自機の行（xgear.CCRiCliLog 1 = XGearCCTestRi::TickOwner）
 			const FString KeysAt = CVarXGearCCProtoKeysAt.GetValueOnGameThread();
-			if (KeysAt != GCCProtoKeysAtOld) { GCCProtoKeysAtOld = KeysAt; GCCProtoKeysAtNext = 0; GCCProtoKeysAtBase = -1.f; }
+			if (KeysAt != GCCProtoKeysAtOld) { GCCProtoKeysAtOld = KeysAt; GCCProtoKeysAtNext = 0; GCCProtoKeysAtBase = -1.f; GCCProtoKeysAtPrevT = 0.f; }
 			const AXGearCCGameState* GsKeys = KeysAt.IsEmpty() ? nullptr : AXGearCCGameState::Get(GetWorld());
 			if (GsKeys && GsKeys->Elapsed() > 0.f && !bDead)
 			{
@@ -1941,11 +1942,19 @@ void AXGearCCPawn::TickProto(float Dt)
 				{
 					FString Ts, Ks;
 					if (!Ev[GCCProtoKeysAtNext].Split(TEXT(":"), &Ts, &Ks)) { Ts = Ev[GCCProtoKeysAtNext]; Ks.Reset(); }
-					if (TeK - GCCProtoKeysAtBase < FCString::Atof(*Ts)) { break; }
+					// 秒の形:「秒」= 基準から /「+秒」= 前のキーが入ってから /「s秒」= 手元の予測で杭の遅さの残りがその秒を切った時（台本 74 のジャマー = 場を離れてから押す）
+					const float RelK = TeK - GCCProtoKeysAtBase;
+					const float LeftK = Move ? Move->StakeSlowLeftSec() : 0.f;
+					bool bGoK = false;
+					if (Ts.StartsWith(TEXT("s"))) { bGoK = LeftK > 0.f && LeftK < FCString::Atof(*Ts.Mid(1)); }
+					else if (Ts.StartsWith(TEXT("+"))) { bGoK = RelK >= GCCProtoKeysAtPrevT + FCString::Atof(*Ts.Mid(1)); }
+					else { bGoK = RelK >= FCString::Atof(*Ts); }
+					if (!bGoK) { break; }
+					GCCProtoKeysAtPrevT = RelK;
 					GCCProtoKeysWant = Ks.Replace(TEXT("+"), TEXT(" ")).TrimStartAndEnd().ToLower();
 					bCCProtoKeysDirty = true;
 					++GCCProtoKeysAtNext;
-					UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 時刻のキー %d 番目: 基準 + %.3f 秒（決めた %s 秒・試合 %.3f）・押し続けるキー = 「%s」"), GCCProtoKeysAtNext, TeK - GCCProtoKeysAtBase, *Ts, TeK, *GCCProtoKeysWant);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 時刻のキー %d 番目: 基準 + %.3f 秒（決めた %s・試合 %.3f・杭の遅さの残り %.2f 秒）・押し続けるキー = 「%s」"), GCCProtoKeysAtNext, RelK, *Ts, TeK, LeftK, *GCCProtoKeysWant);
 				}
 			}
 			XGearCCTestRi::TickOwner(this);

@@ -183,6 +183,9 @@ namespace
 		TWeakObjectPtr<AXGearCCPawn> PrevLock74; bool bLock74Init = false; int32 NLock74 = 0, Fired0 = 0, Hits0 = 0, NoLock0_74 = 0, NFired74 = 0, NHits74 = 0;
 		float LastOd74 = 0.f, Od74S = -1.f, Od74E = -1.f, Heat74E = -1.f; bool bOd74Open = false; int32 NOd74 = 0; int64 N74[3] = { 0, 0, 0 };   // 0 前の 2 秒 / 1 効き目 / 2 過熱
 		double Touch74 = 0.0, Slow74 = 0.0; bool bPrevSlow74 = false; int32 SlowOn74 = 0;
+		// 74 の役 4（ジャマーの分身・73 の欄も使う）
+		bool bJam74Done = false; bool bPrevBitJ = false, bPrevBitD[2] = { false, false }; float BitEndJ = -1.f, BitEndD[2] = { -1.f, -1.f };
+		int32 ClkD0[2] = { 0, 0 }, ClkDiffMax[2] = { 0, 0 }, Reanch0D[2] = { 0, 0 }; int64 TouchD0[2] = { 0, 0 };
 		// 75（確認部屋）
 		FVector Start75 = FVector::ZeroVector; float Next75 = 0.f, AFull75 = -1.f; int32 N75 = 0; bool bPlace75 = false;
 	};
@@ -1039,6 +1042,7 @@ bool UXGearCCRules::TickTestRi()
 	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら出撃点へ戻す。
 	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
 	//   H の役 0 = オーバードライブの窓のサーバーの弾 / 役 2 = 味方 A を Tr 13 に H の前 20 m へ置き HP を 400 減らす（ロックの相手・H の惰性が止まった後）
+	//   役 4（ジャマー）= 人の Q（クライアントの時刻表「s1.6:w+q」= 場を離れて 0.4 秒）で出た分身 2 体の旗 128・遅さを、本物とフレームごとに 3 秒比べる（実装の監査 判断できない ④）
 	if (Mode == 74)
 	{
 		if (GRi.Step == 0)
@@ -1140,6 +1144,74 @@ bool UXGearCCRules::TickTestRi()
 			GRi.HpA0 = A->HP;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 味方 A %s を H の前 20 m へ置いた（Tr %.2f・HP %.0f / %.0f・H との間 %.1f m）"),
 			       T, *Nm(A), Tr, A->HP, A->MaxHP, float(FVector::Dist(A->GetActorLocation(), H->GetActorLocation())) / 100.f);
+		}
+		// 役 4（ジャマー）: 人が動かすジャマーの分身が、杭の減速の残り・旗 128 を本物と同じに持つか（実装の監査 判断できない ④ = 形 A・サーバーの人の時計）
+		//   比べるのはサーバーの値（旗 128 = 全員の画面に届く値・遅さ = 運動の状態）。陰性対照 = サーバーに xgear.CCRiDecoyNoCopy 1（写さない = 食い違う）
+		if (H->RoleIdx == 4 && !GRi.bJam74Done)
+		{
+			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList)
+			{
+				AXGearCCPawn* Dd = Dw.Get();
+				if (!Dd || !Dd->Move || Dd->DecoyOf.Get() != H || GRi.Dec.Contains(Dd) || GRi.Dec.Num() >= 2) { continue; }
+				const int32 k = GRi.Dec.Num();
+				GRi.Dec.Add(Dd);
+				GRi.bPrevSlowD[k] = Dd->Move->StakeSlowNow(); GRi.bPrevBitD[k] = (Dd->StatusBits & 128) != 0;
+				GRi.LeftD0[k] = Dd->Move->StakeSlowClk - Dd->Move->ClkStep; GRi.ClkD0[k] = Dd->Move->ClkStep - H->Move->ClkStep;
+				GRi.Reanch0D[k] = Dd->Move->ClkReanchors; GRi.TouchD0[k] = Dd->Move->StakeTouchSteps;
+				if (GRi.DecT < 0.f)
+				{
+					GRi.DecT = Tn; GRi.NextLogT = -1.f;
+					GRi.bPrevSlowJ = H->Move->StakeSlowNow(); GRi.bPrevBitJ = (H->StatusBits & 128) != 0;
+					GRi.LeftJ0 = H->Move->StakeSlowClk - H->Move->ClkStep; GRi.LeftSecJ0 = H->Move->StakeSlowLeftSec();
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74 ジャマー: 分身 %d %s が出た（Tr %.2f）｜ 本物 H: 遅さ %d・旗 %d・刻みの時計 %d・終わりの刻み %d（残り %d 刻み = %.2f 秒）｜ 分身: 遅さ %d・旗 %d・刻みの時計 %d（H との差 %+d）・終わりの刻み %d（残り %d 刻み）"),
+				       T, k + 1, *Dd->GetName(), Tr, H->Move->StakeSlowNow() ? 1 : 0, (H->StatusBits & 128) ? 1 : 0, H->Move->ClkStep, H->Move->StakeSlowClk, H->Move->StakeSlowClk - H->Move->ClkStep, H->Move->StakeSlowLeftSec(),
+				       Dd->Move->StakeSlowNow() ? 1 : 0, (Dd->StatusBits & 128) ? 1 : 0, Dd->Move->ClkStep, GRi.ClkD0[k], Dd->Move->StakeSlowClk, GRi.LeftD0[k]);
+			}
+			if (GRi.DecT >= 0.f)
+			{
+				const bool bSJ = H->Move->StakeSlowNow();
+				const bool bBJ = (H->StatusBits & 128) != 0;
+				++GRi.DecFrames;
+				if (GRi.bPrevSlowJ && !bSJ && GRi.SlowEndJ < 0.f) { GRi.SlowEndJ = Tn; }
+				if (GRi.bPrevBitJ && !bBJ && GRi.BitEndJ < 0.f) { GRi.BitEndJ = Tn; }
+				GRi.bPrevSlowJ = bSJ; GRi.bPrevBitJ = bBJ;
+				FString Rw;
+				for (int32 k = 0; k < GRi.Dec.Num() && k < 2; ++k)
+				{
+					const AXGearCCPawn* Dd = GRi.Dec[k].Get();
+					if (!Dd || !Dd->Move) { continue; }
+					const bool bSD = Dd->Move->StakeSlowNow();
+					const bool bBD = (Dd->StatusBits & 128) != 0;
+					if (bSD != bSJ) { ++GRi.DecSlowDiff[k]; }
+					if (bBD != bBJ) { ++GRi.DecBitDiff[k]; }
+					if (GRi.bPrevSlowD[k] && !bSD && GRi.SlowEndD[k] < 0.f) { GRi.SlowEndD[k] = Tn; }
+					if (GRi.bPrevBitD[k] && !bBD && GRi.BitEndD[k] < 0.f) { GRi.BitEndD[k] = Tn; }
+					GRi.bPrevSlowD[k] = bSD; GRi.bPrevBitD[k] = bBD;
+					const int32 Cd = Dd->Move->ClkStep - H->Move->ClkStep;
+					GRi.ClkDiffMax[k] = FMath::Max(GRi.ClkDiffMax[k], FMath::Abs(Cd));
+					Rw += FString::Printf(TEXT(" ｜ 分身 %d 遅%d 旗%d 時計の差 %+d"), k + 1, bSD ? 1 : 0, bBD ? 1 : 0, Cd);
+				}
+				if (Tn >= GRi.NextLogT)
+				{
+					GRi.NextLogT = Tn + 0.25f;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74 ジャマー 分身 + %.2f 秒 ｜ 本物 遅%d 旗%d 残り %.2f 秒%s"), T, Tn - GRi.DecT, bSJ ? 1 : 0, bBJ ? 1 : 0, H->Move->StakeSlowLeftSec(), *Rw);
+				}
+				if (Tn >= GRi.DecT + 3.0f)
+				{
+					GRi.bJam74Done = true;
+					int32 Re[2] = { -1, -1 }; int64 Tc[2] = { -1, -1 }; float DtE[2] = { -99.f, -99.f };
+					for (int32 k = 0; k < GRi.Dec.Num() && k < 2; ++k)
+					{
+						if (const AXGearCCPawn* Dd = GRi.Dec[k].Get()) { if (Dd->Move) { Re[k] = Dd->Move->ClkReanchors - GRi.Reanch0D[k]; Tc[k] = Dd->Move->StakeTouchSteps - GRi.TouchD0[k]; } }
+						if (GRi.BitEndJ > 0.f && GRi.BitEndD[k] > 0.f) { DtE[k] = GRi.BitEndD[k] - GRi.BitEndJ; }
+					}
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 74 ジャマーのまとめ（口 %d・写さない口 %d）: 分身 %d 体 ｜ 出た時の残り: 本物 %d 刻み（%.2f 秒）・分身 %d・%d 刻み ｜ 出た時の時計の差 %+d・%+d（比べた間の最大 %d・%d 刻み）｜ "
+					                                  "比べたフレーム %d・旗 128 の食い違い 分身 1 %d・分身 2 %d・遅さの食い違い %d・%d ｜ 旗が消えた時刻 本物 %.3f・分身 %.3f・%.3f（差 %+.3f・%+.3f 秒）｜ 分身の時計の合わせ直し %d・%d 回・分身が杭に触れた刻み %lld・%lld"),
+					       RRi, XGearCCTestRi::DecoyNoCopy() ? 1 : 0, GRi.Dec.Num(), GRi.LeftJ0, GRi.LeftSecJ0, GRi.LeftD0[0], GRi.LeftD0[1], GRi.ClkD0[0], GRi.ClkD0[1], GRi.ClkDiffMax[0], GRi.ClkDiffMax[1],
+					       GRi.DecFrames, GRi.DecBitDiff[0], GRi.DecBitDiff[1], GRi.DecSlowDiff[0], GRi.DecSlowDiff[1], GRi.BitEndJ, GRi.BitEndD[0], GRi.BitEndD[1], DtE[0], DtE[1], Re[0], Re[1], Tc[0], Tc[1]);
+				}
+			}
 		}
 		if (Tr >= 36.0f)
 		{
