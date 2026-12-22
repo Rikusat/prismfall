@@ -65,6 +65,7 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, ScoreHistB);
 	DOREPLIFETIME(AXGearCCGameState, BridgeFallTime);
 	DOREPLIFETIME(AXGearCCGameState, Fields);
+	DOREPLIFETIME(AXGearCCGameState, RuleRi);   // 🔴 RI1 段 2: 技の規則のビット（全員 = 盤面の決まり）
 	DOREPLIFETIME(AXGearCCGameState, Rule5t);   // 🔴 docs/78 §5t: 右クリックのアビリティ・ジャマーの強化・進む壁のビット（サーバーの xgear.CC5t の写し = 手元の見えとカメラが読む）
 	DOREPLIFETIME(AXGearCCGameState, BlueTeam);   // 🔴 docs/100 §7.1: 青のチームの番号（見えだけ）
 	DOREPLIFETIME(AXGearCCGameState, MoveKind);   // 🔴 tune9 段 1: 走行の型（全員・試合ごとに 1 回 = 1 バイト）

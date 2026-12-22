@@ -855,8 +855,9 @@ def ice_spikes2(seed=11):
     return m
 
 
-def _ice_spike_geo(m, spikes, rng, te_fn):
-    """杭 1 本ずつの面を作る（ice_spikes2・ice_spikes3 の共通 = 六角の柱・斜めの切り口・蓋・先端）。te_fn(縁までの割合, 段のずれ, rng) = 突き出す時刻 秒"""
+def _ice_spike_geo(m, spikes, rng, te_fn, rec=None):
+    """杭 1 本ずつの面を作る（ice_spikes2・ice_spikes3 の共通 = 六角の柱・斜めの切り口・蓋・先端）。te_fn(縁までの割合, 段のずれ, rng) = 突き出す時刻 秒
+       rec = 控えの口（RI1 段 2）: list を渡すと杭 1 本ずつの数（根元・軸・背・肩・太さ・先細り・te・頂点の範囲）を足す。乱数は引かない = 網は変わらない（x2_stake_table.py が確かめる）"""
     n = 6
     for (u, v, hh, br, tilt, tdir, tier, dte) in spikes:
         d = math.hypot(u, v); th = math.atan2(v, u)
@@ -872,6 +873,7 @@ def _ice_spike_geo(m, spikes, rng, te_fn):
         taper = rng.uniform(0.08, 0.32)
         tip = max(rng.uniform(0.24, 0.42), min(0.6, 2.2 * br * (1.0 - taper) / hh))
         ysh = hh * (1.0 - tip)                                   # 肩（先細りの始まり）までの長さ（軸に沿って）
+        v_start = len(m.v) // STRIDE
         if tier == 0:
             cuts = [0.0, ysh * rng.uniform(0.28, 0.36), ysh * rng.uniform(0.60, 0.70), ysh]
         elif tier == 1:
@@ -934,6 +936,9 @@ def _ice_spike_geo(m, spikes, rng, te_fn):
         for k in range(n):
             tri((cut_pt(k, nseg)[0], cut_pt(k + 1, nseg)[0], apex), (1.0, 1.0, 2.0), hs, sr, (0.0, 1.0, 0.5), cen)
             tri((csh, cut_pt(k + 1, nseg)[0], cut_pt(k, nseg)[0]), (1.0, 1.0, 1.0), hs, sr, (0.5, 0.5, 0.5), cen)
+        if rec is not None:
+            rec.append(dict(u=u, v=v, ax=ax, hh=hh, ysh=ysh, br=br, rm=sum(rad) / n, rmx=max(rad), taper=taper, te=te, tier=tier,
+                            apex=apex, v0=v_start, v1=len(m.v) // STRIDE))
     return m
 
 def ice_spike_clusters(rng):
@@ -976,7 +981,7 @@ def ice_disc2(nseg=120, nring=16, rad=1.18, seed=23):
     return m
 
 
-def ice_spikes3(seed=23):
+def ice_spikes3(seed=23, rec=None):
     """氷の杭の束 v3（RI1 段 1c・docs/96 §6.11 = Ric の実走の判定）: 中心（ディフェンダー）の周りの全方位に、角度で均して置く（輪 3 本 = 内 4・中 6・外 8 束）+ 小 18 本。
        背 = 大 3.0〜4.2 m・中 1.65〜2.55 m・小 0.6〜1.25 m（段 1b の 約 1.5 倍）。中心から 3 m は空ける（自機の居る所）。
        突き出す時刻（UV1.y）= 1.15 秒 + 縁までの割合 × 0.30 + 段のずれ（中 0.04・小 0.08）。その前の予告（少しだけ出て止まる）は材 IceSpike3 が同じ時刻から決める。
@@ -1010,7 +1015,7 @@ def ice_spikes3(seed=23):
                 continue
             spikes.append((u, v, rng.uniform(60, 120), rng.uniform(13, 21), math.radians(rng.uniform(8, 36)), rng.uniform(0, 2 * math.pi), 2, 0.05))
             break
-    _ice_spike_geo(m, spikes, rng, lambda frac, dte, r: 1.15 + frac * 0.30 + dte + r.uniform(0, 0.03))
+    _ice_spike_geo(m, spikes, rng, lambda frac, dte, r: 1.15 + frac * 0.30 + dte + r.uniform(0, 0.03), rec)
     return m
 
 

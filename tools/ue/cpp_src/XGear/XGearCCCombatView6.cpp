@@ -411,7 +411,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			const bool bGone = P->bDead || P->IsLookGone() || !P->Body || !P->Body->GetStaticMesh();
 			const bool bAlly = P->Team == Lt;
 			const bool bOwn = (P == Me) && P->IsPlayerControlled();
-			const uint8 St = bGone ? 0 : P->StatusBits;
+			const uint16 St = bGone ? uint16(0) : P->StatusBits;   // 🔴 RI1 段 2: 旗は uint16（下の 8 ビットの読みは前と同じ）
 			const uint8 Up = uint8(St & ~G.Status), Dn = uint8(G.Status & ~St);
 			if (Up & 8) { G.BreakAt = Tw; }
 			if (Up & 1) { G.StunAt = Tw; }

@@ -20,11 +20,11 @@
 
 struct FXGearCCNetState;
 
-// 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（74 個 + 位置・向き・速度。🔴 tune9 段 2 監査 s2 L4 = ProtoBounces を足した）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
+// 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（74 個 + 位置・向き・速度。🔴 tune9 段 2 監査 s2 L4 = ProtoBounces を足した・🔴 RI1 段 2 = StakeSlowClk・StakeSlowPct を足した = 76 個）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
 	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, FlyStuckT) X(float, ExtVX) X(float, ExtVY) X(float, ExtT) X(float, ExtT0) X(float, DashT) X(float, DashCdT) X(float, DashDirX) X(float, DashDirY) X(float, FlyAutoT) X(float, PanT) X(float, PanCdT) X(float, PanOwnT) X(float, PanOwnX) X(float, PanOwnY) X(float, PanOwnYaw) X(float, PanPrevT) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) X(float, OwnStopT0) \
-	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) X(int32, OwnStopClk) X(int32, ProtoBounceN) X(int32, ProtoReturnN) X(int32, ProtoBounces) \
+	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) X(int32, OwnStopClk) X(int32, ProtoBounceN) X(int32, ProtoReturnN) X(int32, ProtoBounces) X(int32, StakeSlowClk) X(int32, StakeSlowPct) \
 	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
 	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) X(bool, bFlyDesc) X(bool, bSilence) X(bool, bFlyGraced) X(bool, bProtoPrevLock) \
 	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
@@ -405,7 +405,7 @@ public:
 	{
 		uint32 Seq = 0;
 		uint8 Cause = 4, Rep = 0;
-		uint8 Sw = 0;        // 切り替えの中身: 1 動けない・降下・麻痺の旗 / 2 速さの倍率 / 4 ブースト不可 / 8 飛行の欄 / 16 封印 / 32 押しの残り秒 / 64 突進
+		uint16 Sw = 0;       // 切り替えの中身: 1 動けない・降下・麻痺の旗 / 2 速さの倍率 / 4 ブースト不可 / 8 飛行の欄 / 16 封印 / 32 押しの残り秒 / 64 突進 / 128 加速パネル / 256 杭の減速（RI1 段 2・監査 穴 d）
 		uint8 Ev = 0;        // 証拠: 1 切り替え / 2 入力の欠け / 4 照合の番号までの控えの刻みで押された / 8 その後の控えの刻みで押された / 16 踏み直しの刻みで押された / 32 今の位置で他機が近い / 64 正解の位置で他機が近い / 128 外力
 		int32 PushPre = 0, PushPost = 0, PushReplay = 0, Replayed = 0, Others = 0;
 		float ErrCm = 0.f, YawErrDeg = 0.f, ShiftCm = 0.f, ExtMine = 0.f, ExtSrv = 0.f, VelMps = 0.f;
@@ -514,6 +514,24 @@ public:
 	float NetV0Max = 0.f, NetV0WinMax = 0.f;             // 速さの差の最大 m/s（累計・窓）
 	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14 破-2）: スローフィールドの杭（区画の種類 8）。機体が毎フレーム入れる（配られた区画・本人の場は除く・始め − 0.5 〜 終わり + 0.5 秒の内 = 広く入れ、決めは刻みの中）。
+	//    刻みの中で、刻みの時計の時刻で XGearCCStake::Touch（網と同じ杭の表）= 両側で同じ判定。触れた = 状態 StakeSlowClk を「この刻み + 離れた後の秒ぶん」・StakeSlowPct = 倍率 %。
+	//    自陣の拠点の区画の中は効かない（進む壁と同じ表 OwnBaseCm）。🔴 運動は口（xgear.CCRi）を読まない = 区画が在る時だけ別の関数（/fp:fast = 前の式の並びを変えない）
+	int32 NStake = 0;
+	FVector StakePosCm[4];
+	float StakeRm[4] = { 0.f, 0.f, 0.f, 0.f };
+	float StakeYawDeg[4] = { 0.f, 0.f, 0.f, 0.f };
+	float StakeT0S[4] = { 0.f, 0.f, 0.f, 0.f };     // 置いたサーバーの時刻（杭の te はここから）
+	float StakeEndS[4] = { 0.f, 0.f, 0.f, 0.f };    // 終わり（ここで効かなくなる）
+	float StakeHoldS[4] = { 0.f, 0.f, 0.f, 0.f };   // 離れた後も遅い秒（配られた値 = 区画の Len）
+	int32 StakePctIn[4] = { 100, 100, 100, 100 };  // 倍率 %（自チームの場 = AllyPct / 相手の場 = FoePct）
+	int32 StakeSlowClk = 0;        // 状態の欄: この刻みの時計より前の刻みは遅い（0 = 遅くない）
+	int32 StakeSlowPct = 0;        // 状態の欄: 遅い間の倍率 %
+	float StakeKStep = 1.f;        // 計器: 最後の刻みの杭の倍率
+	bool bStakeTouchStep = false;  // 計器: 最後の刻みで杭に触れていた（刻みの中だけ・状態ではない）
+	int64 StakeTouchSteps = 0, StakeSlowSteps = 0;   // 証人: 触れていた刻み・遅かった刻み
+	int32 StakeAdopts = 0;         // 計器（照合）: 終わりの刻みの差が許しの内 = 正解の値を写した回数
+	bool StakeSlowNow() const { return StakeSlowClk > 0 && StakeSlowPct > 0 && ClkStep < StakeSlowClk; }   // 最後の刻みで遅いか（規則の旗 128 が読む）
 #if !UE_BUILD_SHIPPING
 	bool DebugWavePushAt(const FVector& At, FVector& OutDelta);      // 計器（台本 62・63 = RI1 段 1d）: その位置に居たら進む壁の押し出しが動かす量（WavePush をそのまま呼ぶ・速さと数えは戻す）
 #endif
@@ -523,6 +541,7 @@ private:
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
 	float RoadFactor();            // 🔴 docs/78 §5t: 追い風の道の倍率（StepOnce の外）
 	float PanelFactor(float Dt);  // 🔴 docs/78 §5z-17: 加速パネル（自分で置く・踏む・蹴り・残り）を 1 刻み進めて倍率を返す
+	float StakeFactor();           // 🔴 RI1 段 2: スローフィールドの杭（触れたか・遅い間か）を 1 刻み進めて倍率を返す（StepOnce の外）
 	void PanShortApply(float& VF, float Target, float ThrK, float Dt);   // 🔴 tune3: 新しい形の速さ（StepOnce の外 = 前の式の並びを変えない）
 	void WavePushRuns(const FVector& Cur, FVector& Delta);         // 🔴 RI1 段 1d: 節の並びごとの四角の押し出し（WavePush の頭から分かれる）
 	void WavePush(const FVector& Cur, FVector& Delta, float Dt);   // 🔴 docs/78 §5t: 進む壁の押し出し（StepOnce の外 = /fp:fast で前の式の並びを変えない）

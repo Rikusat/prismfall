@@ -837,6 +837,10 @@ static FAutoConsoleVariableRef CVarXGearCCTune(TEXT("xgear.CCTune"), GXGearCCTun
 static int32 GXGearCCTuneB = 15;   /* 🔴 tune2: 4 = ジャマーの分身の撃つ量 + 0.15（3 = tune1 の最後の形）/ tune3: 8 = 分身の再使用 16 → 12 秒（7 = tune2 の最後の形）*/
 static FAutoConsoleVariableRef CVarXGearCCTuneB(TEXT("xgear.CCTuneB"), GXGearCCTuneB,
 	TEXT("CC docs/78 §5z-17: 実走の判定の直しの切り分け（サーバー・ビットの和・xgear.CCTune の 128 が入の時だけ）。1 = 衛星攻撃 v2（予告 2 秒・散らす）/ 2 = 巡回する分身 / 4 = ジャマーの分身の撃つ量 + 0.15（tune2）/ 8 = ジャマーの分身の再使用 16 → 12 秒（tune3）。既定 15"), ECVF_Cheat);
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.1・docs/100 §12.1〜§12.2）: 技 3 つの新しい規則の口（サーバー・ビットの和・既定 0 = 今の技 = 同じ種の試合が基準 z5 と文字まで同じ）
+static int32 GXGearCCRi = 0;
+static FAutoConsoleVariableRef CVarXGearCCRi(TEXT("xgear.CCRi"), GXGearCCRi,
+	TEXT("CC RI1 段 2（サーバー・ビットの和・試合の前に入れる）: 1 = アサルトの E = オーバードライブ（4 秒 連射 × 1.5・過熱 1.5 秒・再使用 14 秒）/ 2 = サポートの Q = 回復の弾（押してロック・離して撃つ・壁越し・250・再使用 12 秒）/ 4 = ディフェンダーの F = スローフィールド（杭に触れた時だけ・150 / 毎秒 40 / 速さ × 0.60 / 離れて 2 秒・場 8 秒）。既定 0 = 今の技（アーマーブレイク・加速パネル・アンカー）"));
 static FString GXGearCC5tP;
 static FAutoConsoleVariableRef CVarXGearCC5tP(TEXT("xgear.CC5tP"), GXGearCC5tP,
 	TEXT("CC docs/78 §5t の数の上書き（サーバー）: \"名前=値;名前=値\"（区切り = ; か , か空白）。名前 = XGearCCTuning.h の XGearCC::Alt の定数の名前（例 CloneShotK=0.5,BarrierDamageK=0.3）。空 = 表の値"), ECVF_Cheat);
@@ -847,6 +851,7 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
+int32 Ri() { return GXGearCCRi & 7; }
 // 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
 static int32 GXGearCCVoKillTeam = 1;
 static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーが読む（手元は、サーバーが味方だけに配る器に載せる印に従う = 形 A ではサーバーに入れる）。試合の前に入れる（試合中に替えると、替えた後の、チームごとの最初の撃破 1 つが鳴らない・二重に鳴る事がある）"));
@@ -901,6 +906,7 @@ float AltP(const TCHAR* Key, float Def)
 }
 // 🔴 docs/78 §5z-15: 全員に配られた調整のビット（手元の見えが読む）
 int32 TuneOf(const UWorld* W) { const AXGearCCGameState* G = AXGearCCGameState::Get(W); return G ? int32(G->TuneBits()) : 0; }
+int32 RiOf(const UWorld* W) { const AXGearCCGameState* G = AXGearCCGameState::Get(W); return G ? int32(G->RuleRi) : 0; }   // 🔴 RI1 段 2: 全員に配られた技の規則のビット（手元の見え・HUD・機体の設定・bot の目が読む）
 // 🔴 docs/78 §5z-15・§5z-16: 役とビットから武器の行。調整の行は xgear.CC5tP で上書きできる（Ric「数は口で替えられるようにする」）
 const XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits)
 {

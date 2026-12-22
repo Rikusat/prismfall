@@ -274,6 +274,7 @@ namespace
 		M.PQ = FMath::Max(0.f, M.PQ - Dt); M.PE = FMath::Max(0.f, M.PE - Dt); M.PF = FMath::Max(0.f, M.PF - Dt); M.PAlt = FMath::Max(0.f, M.PAlt - Dt);
 		M.WallCdT = FMath::Max(0.f, M.WallCdT - Dt); M.StunCdT = FMath::Max(0.f, M.StunCdT - Dt); M.FlyCdT = FMath::Max(0.f, M.FlyCdT - Dt);
 		M.AltCdT = FMath::Max(0.f, M.AltCdT - Dt);
+		M.RiHealCdT = FMath::Max(0.f, M.RiHealCdT - Dt);   // 🔴 RI1 段 2
 		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f; return; }
 		const bool bAltB = (W.Bits5t & 9) == 9;   // 🔴 §5t: 右クリックの技が在る + bot が使う
 		const bool bT32 = (W.BitsTune & 32) != 0;   // 🔴 docs/78 §5z-15: サポート = 右クリック リペアビーム・Q 加速パネル（鍵の付け替えは bot のビット 64 に依らない = 回復が止まらない）
@@ -300,7 +301,7 @@ namespace
 			// E 結晶の天蓋: 撃たれ始め（HP が減っているか、内部を守っている間）
 			if (Me.CdE <= 0.f && Me.HurtAgo < 0.6f && (HpK < 0.75f || bZone)) { Press(M.PE, M); }
 			// F アンカーフィールド: まわり 15 m に敵 2 機
-			else if (Me.Ult >= 100.f && NNear16 >= 2) { Press(M.PF, M); }
+			else if (Me.Ult >= 100.f && NNear16 >= 2 && !((W.BitsRi & 4) != 0 && (Me.bAir || Me.bDropping || Me.bInOwnBase || [&]() { int32 Na = 0; for (const FAlly& A : V.Allies) { if (!A.bDown && Dist(A.Pos, Me.Pos) <= 14.f && FMath::Abs(A.Z - Me.Z) < 5.f) { ++Na; } } return Na >= 2; }()))) { Press(M.PF, M); }   // 🔴 RI1 段 2（§14.6）: 口 4 = スローフィールド（味方も遅くなる）
 			// 🔴 §5t: 右クリック = バリア（撃たれ始め・まわりに敵 2 機）= 照準の向き（的へ向いている）の前
 			if (bAltB) { M.bHoldAlt = ((Tg && TgDist <= 70.f && Me.HurtAgo < 1.5f) || NNear16 >= 2) && Me.EN > (M.bHoldAlt ? 3.f : 20.f); }
 			// 🔴 §5t: Q = 進む壁（内部の敵を押し出す・寄って来る敵を押し返して立つ）= 的へ向けて押す（進む向き = 押したときの照準の向き）
@@ -389,7 +390,7 @@ namespace
 			// F リカバリーフィールド: まわり 13 m に削れた味方が 2 機（自分を含む）
 			if (Me.Ult >= 100.f && NHurtNear >= 2) { Press(M.PF, M); }
 			// E スタンビーム: 25 m の内の敵に 2.4 秒 当て続ける（照準を合わせ続ける）。味方が危ないときは直す方が先
-			if (M.StunHoldT <= 0.f && M.StunCdT <= 0.f && Tg && TgDist <= 25.f && AimOffDeg < 8.f && Me.EN >= 50.f && !(bNeed && NeedK < 0.5f) && !(Tg->Status & 1))
+			if (M.StunHoldT <= 0.f && M.StunCdT <= 0.f && Tg && TgDist <= 25.f && AimOffDeg < 8.f && Me.EN >= 50.f && !(bNeed && NeedK < 0.5f) && !(Tg->Status & 1) && M.RiHealPhase == 0)
 			{
 				M.StunHoldT = 2.4f;
 			}
@@ -408,9 +409,51 @@ namespace
 				else
 				if (bNeed && Me.EN > (M.bHoldQ ? 2.f : 25.f)) { M.bHoldQ = true; } else { M.bHoldQ = false; }
 			}
+			// 🔴 RI1 段 2（DESIGN_ri1.md §14.6）: 口 2 = Q は回復の弾。60 m の内で HP が 6 割を切った味方（いちばん割合の低い・見えていなくてもよい）へ照準を向け、
+			//    Q を 0.3 秒押して離す（押している間は撃たない・再使用の間は押さない）。乱数を引かない
+			if (bT32 && (W.BitsRi & 2) != 0)
+			{
+				const FAlly* HealTg = nullptr;
+				if (M.RiHealPhase != 0) { for (const FAlly& A : V.Allies) { if (A.Id == M.RiHealId && !A.bDown && A.HpMax > 0.f) { HealTg = &A; break; } } }
+				else if (Me.CdQ <= 0.f && M.RiHealCdT <= 0.f && M.StunHoldT <= 0.f && M.GapT <= 0.f)
+				{
+					float BestK = 0.6f;
+					for (const FAlly& A : V.Allies)
+					{
+						if (A.bDown || A.HpMax <= 0.f || Dist(A.Pos, Me.Pos) > 58.f) { continue; }   // 60 m の内（高さの差の分 2 m 残す）
+						const float K = A.Hp / A.HpMax;
+						if (K < BestK) { BestK = K; HealTg = &A; }
+					}
+					if (HealTg) { M.RiHealPhase = 1; M.RiHealT = 0.f; M.RiHealId = HealTg->Id; }
+				}
+				if (M.RiHealPhase != 0)
+				{
+					M.RiHealT += Dt;
+					if (!HealTg) { M.RiHealPhase = 0; M.bHoldQ = false; M.RiHealCdT = 1.f; }   // 相手が倒れた・見失った = やめる（押していたら離す = ロックが無ければ出ない）
+					else
+					{
+						bOutAim = true; bOutNoFire = true;
+						const float Dh = FMath::Max(Dist(HealTg->Pos, Me.Pos), 0.5f);
+						OutYaw = YawOf(HealTg->Pos - Me.Pos);
+						OutPitch = FMath::RadiansToDegrees(FMath::Atan2(HealTg->Z - Me.Z, Dh));
+						const float Off = FMath::Abs(NormDeg(OutYaw - M.AimYawDeg));
+						if (M.RiHealPhase == 1)
+						{
+							M.bHoldQ = false;
+							if (Off <= 6.f) { M.RiHealPhase = 2; M.RiHealT = 0.f; }
+							else if (M.RiHealT > 1.2f) { M.RiHealPhase = 0; M.RiHealCdT = 1.f; }
+						}
+						else
+						{
+							M.bHoldQ = true;
+							if (M.RiHealT >= 0.3f) { M.RiHealPhase = 0; M.bHoldQ = false; M.RiHealCdT = 1.f; }
+						}
+					}
+				}
+			}
 			// 🔴 §5t: 右クリック = マジックディメンション（追い風の道）。退いていて追われている = 追ってくる敵へ（敵は減速）/ 目的へ向かう途中で味方が近い = 進む先へ（味方は加速）
 			// 🔴 docs/78 §5z-15: Q = 加速パネル（bot が使うビット 64）。段 1 の最小 = 自陣の拠点から 30〜140 m・コアの内部の外で、再使用が明けていれば置く（置き場の決まりは段 4）
-			if (bT32 && (W.BitsTune & 64) != 0 && Me.CdQ <= 0.f && !Me.bInOwnBase && ((W.BitsTune & 128) != 0 || Me.Pos.Size() > W.ZoneRM + 6.f) && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f && M.GapT <= 0.f && !M.bHoldE) { Press(M.PQ, M); }
+			if (bT32 && (W.BitsRi & 2) == 0 && (W.BitsTune & 64) != 0 && Me.CdQ <= 0.f && !Me.bInOwnBase && ((W.BitsTune & 128) != 0 || Me.Pos.Size() > W.ZoneRM + 6.f) && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f && M.GapT <= 0.f && !M.bHoldE) { Press(M.PQ, M); }
 			if (!bT32 && bAltB && M.AltPhase == 0 && M.AltCdT <= 0.f && Me.RoadReadyIn <= 0.f && Me.EN >= 70.f && !bNeed && !M.bHoldQ && !M.bHoldE && M.StunHoldT <= 0.f && M.GapT <= 0.f)   // on1: 味方が削れている間は直す方へ EN を残す
 			{
 				const FFoe* Chaser = nullptr;
@@ -566,6 +609,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		// ロールが変わった = 役ごとの覚えを戻す（押しかけの技・狙いの借り）
 		M.RoleSeen = Me.Role;
 		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f; M.PQ = M.PE = M.PF = M.PAlt = 0.f; M.bHoldAlt = false; M.AltPhase = 0; M.AltDropT = 0.f;
+		M.RiHealPhase = 0; M.RiHealId = -1; M.RiHealT = 0.f;   // 🔴 RI1 段 2
 	}
 	if (!M.bAimInit) { M.bAimInit = true; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; }
 	Out.AimYawDeg = M.AimYawDeg;

@@ -86,6 +86,7 @@ namespace XGearCCBot
 		float ScoreMine = 0.f, ScoreFoe = 0.f, Target = 600.f;
 		uint8 Bits5t = 0;                       // 🔴 docs/78 §5t: 規則のビット（全員に配られた GameState::Rule5t の下の 8 ビット）
 		uint8 BitsTune = 0;                     // 🔴 docs/78 §5z-15: 機体とスキルの調整のビット（同じ欄の上の 8 ビット = xgear.CCTune）
+		uint8 BitsRi = 0;                       // 🔴 RI1 段 2（DESIGN_ri1.md §14.6）: 技の規則のビット（全員に配られた GameState::RuleRi = 人も HUD で知る自分の技の形）
 		float ScopeNoiseK = 0.6f;               // 🔴 §5t: スコープの bot の代わりの作り（狙いの揺れの倍率）= 目が xgear.CC5tP から入れる（頭は cvar を読まない）
 		int32 CoreOwn = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
 		int32 CoreCap = 0;                      // 制圧を進めている側（同じ読み）
@@ -226,6 +227,9 @@ namespace XGearCCBot
 		int32 K1BounceSeen = -1, K1JamRun = 0, K1JamN = 0, K1GuideN = 0;
 		float K1GuideT = 0.f, K1LastBounceClk = -100.f;
 		FVector2D K1GuideN2 = FVector2D::ZeroVector, K1LastBounceXY = FVector2D::ZeroVector;
+		// 🔴 RI1 段 2（DESIGN_ri1.md §14.6）: 回復の弾（1 = 照準を向けている / 2 = Q を押している）・相手の番号・秒・次に選ぶまで
+		int32 RiHealPhase = 0, RiHealId = -1;
+		float RiHealT = 0.f, RiHealCdT = 0.f;
 	};
 
 	// 網を作る（XGearCCBotNav.cpp・規則の側が試合の頭で 1 回）

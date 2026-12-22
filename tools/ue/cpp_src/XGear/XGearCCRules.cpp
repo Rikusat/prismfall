@@ -267,6 +267,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	LogFF(TEXT("試合の終わり"));
 	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
 	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
+	if (RRi != 0) { LogRi(TEXT("試合の終わり")); }   // 🔴 RI1 段 2 の計器
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
 }

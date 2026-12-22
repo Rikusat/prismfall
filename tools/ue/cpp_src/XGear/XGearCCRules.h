@@ -14,6 +14,13 @@ class AXGearCCTeamState;
 class AXGearCCDrone;
 class AXGearCCGameState;
 
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.3・§14.14 問い 5-2）: 飛んでいる回復の弾（規則の一覧 = 機体の外。撃った人の生死・役と関係なく届く）
+struct FXGearCCRiHealShot
+{
+	TWeakObjectPtr<AXGearCCPawn> From, To;
+	float T0 = 0.f, Dur = 0.f;
+};
+
 UCLASS()
 class XGEAR5_API UXGearCCRules : public UObject
 {
@@ -255,4 +262,22 @@ private:
 	int32 RigKill2Step = 0;
 	float RigLateAt = -1.f; bool bRigLateIsKill = false; TWeakObjectPtr<AXGearCCPawn> RigLateTgt, RigLateBy;   // 試しの口 xgear.CCRigKill2Lag: 後から送る撃破の知らせ / 後からの撃破
 	bool bKillTestDone = false;  // 🔴 HUD4f: xgear.CCKillTest（🔴 直し 5: 足した欄 = クラスの末尾 = 網の監査 HUD4f 決まりの外 3）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14・XGearCCSkillsRi.cpp）: 技 3 つ（xgear.CCRi のビット）。足した欄 = クラスの末尾
+	int32 RRi = 0;                                   // xgear.CCRi（この回りの値・GameState::RuleRi へ写す）
+	int32 BitsRi() const { return RRi; }
+	void TickOverdrive(AXGearCCPawn* P, bool bCan, uint8 Edge);   // アサルトの E（口 1）
+	void TickOdFire(AXGearCCPawn* P, float Dt, bool bCan, const XGearCC::FWeapon& Wp);   // 口 1 のアサルトの撃つ間隔（TickCombat の別の枝）
+	void TickHealShot(AXGearCCPawn* P, bool bCan, uint8 Edge);    // サポートの Q（口 2）
+	AXGearCCPawn* PickHealLock(AXGearCCPawn* P) const;           // 照準から 15° の内・60 m の内の味方（見通しは見ない・分身と自分と倒れた味方は除く）
+	void TickHealShots();                                        // 飛んでいる回復の弾（規則の一覧）
+	void TickSlowFieldF(AXGearCCPawn* P, bool bCan, uint8 Edge);  // ディフェンダーの F（口 4）
+	void TickStakeField(int32 Index, float Dt);                  // 区画の種類 8 の 150・毎秒 40（サーバーだけ）
+	uint16 RiStatusBits(const AXGearCCPawn* P) const;            // 旗 128・256・512
+	void RiNetSkill(AXGearCCPawn* P);                             // 持ち主の器（変わり目だけ書く）
+	void LogRi(const TCHAR* Why);                                 // [CC-RI] 計器の行
+	bool TickTestRi();                                            // 台本 70〜73（XGearCCTestRi.cpp・製品の版では空）
+	TArray<FXGearCCRiHealShot> RiHealShots;
+	int32 RiOdStarts = 0, RiOdRejects = 0, RiHealFired = 0, RiHealHits = 0, RiHealLost = 0, RiHealNoLock = 0, RiHealRejects = 0, RiSlowPlaced = 0, RiSlowRejects = 0, RiBurstHits = 0, RiDotTicks = 0, RiStakeTouchN = 0;
+	double RiHealDone = 0.0, RiBurstDmg = 0.0, RiDotDmg = 0.0, RiHeatBlockSec = 0.0, RiOdShots = 0.0, RiStakeSlowSec = 0.0;
+	float RiLogT = 0.f;
 };

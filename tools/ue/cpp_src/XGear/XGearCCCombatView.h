@@ -144,7 +144,7 @@ private:
 	float Fx2LogT = -99.f;
 	void TickFx2(float Dt);
 	// ---- P1 VFX 第 2 段（スキルの出した瞬間の効果・XGearCCCombatView3.cpp）: 全員に届く物の変わり目を覚える ----
-	struct FSkSeen { uint8 Alt = 0, Status = 0; bool bFly = false, bDown = false, bSeen = false; TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector LastPos = FVector::ZeroVector, DashFrom = FVector::ZeroVector; int32 Team = 0; float Yaw = 0.f, DashWin = 0.f, DashAt = -9.f, SeenT = 9.f, SplitAt = -9.f; };
+	struct FSkSeen { uint8 Alt = 0; uint16 Status = 0; bool bFly = false, bDown = false, bSeen = false; TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector LastPos = FVector::ZeroVector, DashFrom = FVector::ZeroVector; int32 Team = 0; float Yaw = 0.f, DashWin = 0.f, DashAt = -9.f, SeenT = 9.f, SplitAt = -9.f; };
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FSkSeen> SkSeen;
 	TSet<uint32> SkFields;
 	TSet<TWeakObjectPtr<class AXGearCCWall>> SkWalls;
@@ -221,7 +221,7 @@ private:
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn
 	{
-		bool bInit = false; uint8 Status = 0;
+		bool bInit = false; uint16 Status = 0;
 		float BreakAt = -9.f, StunAt = -9.f, SealAt = -9.f, ImmuneUntil = -9.f, SlowAt = -9.f;
 		TWeakObjectPtr<const AXGearCCPawn> BeamA, BeamF; FVector BeamAEnd = FVector::ZeroVector, BeamFEnd = FVector::ZeroVector; float BeamFAt = -9.f, BeamAAt = -9.f;
 		FVector LastPos = FVector::ZeroVector, Vel = FVector::ZeroVector, DashFrom = FVector::ZeroVector; float LastT = -1.f;

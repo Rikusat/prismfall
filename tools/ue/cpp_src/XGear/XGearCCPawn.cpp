@@ -2156,6 +2156,12 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, AltYaw8);   // 🔴 docs/78 §5t: バリアの向き（全員 = 敵にも向きが見えないと読めない）
 	DOREPLIFETIME(AXGearCCPawn, BeamAlly);
 	DOREPLIFETIME(AXGearCCPawn, BeamFoe);
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.3）: 回復の弾（全員 = 弾は全員に見える物・敵の画面は弾の今の位置への見通しの内だけ描く）
+	DOREPLIFETIME(AXGearCCPawn, HealTo);
+	DOREPLIFETIME(AXGearCCPawn, HealT0);
+	DOREPLIFETIME(AXGearCCPawn, HealDur);
+	DOREPLIFETIME(AXGearCCPawn, HealSeq);
+	DOREPLIFETIME(AXGearCCPawn, HealHitSeq);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetSkill, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 	DOREPLIFETIME(AXGearCCPawn, MaxHP);
 	DOREPLIFETIME(AXGearCCPawn, NameTag);
@@ -2354,6 +2360,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.OwnStopClk = NetOwn.OwnStopClk; NetState.OwnStopT0 = NetOwn.OwnStopT0;   // 🔴 監査 β §5t 破-A
 	NetState.PanT = NetOwn.PanT; NetState.PanCdT = NetOwn.PanCdT; NetState.PanOwnT = NetOwn.PanOwnT;   // 🔴 docs/78 §5z-17
 	NetState.PBounceN = NetOwn.PBounceN; NetState.PReturnN = NetOwn.PReturnN;   // 🔴 tune9 段 1
+	NetState.StakeSlowClk = NetOwn.StakeSlowClk; NetState.StakeSlowPct = NetOwn.StakeSlowPct;   // 🔴 RI1 段 2: 杭の減速の残り
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -2752,6 +2759,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.ClkStep = Move->ClkStep;   // 🔴 監査 β §5t 破-1: この番号を踏んだ刻みの時計
 		NetState.OwnStopClk = Move->OwnStopClk; NetState.OwnStopT0 = Move->OwnStopT0;   // 🔴 監査 β §5t 破-A
 		NetState.PanT = Move->PanT; NetState.PanCdT = (Move->PanCdT > 0.5f) ? FMath::CeilToFloat(Move->PanCdT * 4.f) / 4.f : Move->PanCdT;   /* 監査 4 軽い 6: 0.25 秒刻み（照合の線 0.3 秒・残り 0.5 秒からはそのまま）*/ NetState.PanOwnT = Move->PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル（持ち主だけ）
+		NetState.StakeSlowClk = Move->StakeSlowClk; NetState.StakeSlowPct = uint8(FMath::Clamp(Move->StakeSlowPct, 0, 255));   // 🔴 RI1 段 2: 杭の減速の残り（運動の状態・持ち主だけ）
 		NetState.PBounceN = uint8(FMath::Clamp(Move->ProtoBounceN, 0, 255)); NetState.PReturnN = uint8(FMath::Clamp(Move->ProtoReturnN, 0, 255));   // 🔴 tune9 段 1（N-4）: 型 1 の窓（刻みの数・持ち主だけ）
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
@@ -2771,6 +2779,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.OwnStopClk = NetState.OwnStopClk; NetOwn.OwnStopT0 = NetState.OwnStopT0;
 		NetOwn.PanT = NetState.PanT; NetOwn.PanCdT = NetState.PanCdT; NetOwn.PanOwnT = NetState.PanOwnT;
 		NetOwn.PBounceN = NetState.PBounceN; NetOwn.PReturnN = NetState.PReturnN;   // 🔴 tune9 段 1
+		NetOwn.StakeSlowClk = NetState.StakeSlowClk; NetOwn.StakeSlowPct = NetState.StakeSlowPct;   // 🔴 RI1 段 2
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -2848,10 +2857,16 @@ void AXGearCCPawn::TickNet(float Dt)
 			else
 			{
 				const bool bMirNoFire = (RoleIdx == 4) && (XGearCCCfg::TuneOf(GetWorld()) & 16) != 0 && (AltBits & 1) != 0 && NetSkill.AltOn == 0;   /* 🔴 docs/78 §5z-15: 奥の手の間（透明・右クリックは効いていない）= 手元でも撃たない（サーバーと同じ） */ const bool bCanFire = Move->bFire && !Move->bStun && !InOwnBaseZone() && !bMirNoFire;   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
-				LocalFireCredit = bCanFire ? (LocalFireCredit + Dt) : FMath::Min(LocalFireCredit + Dt, Wp.Interval);
-				for (int32 Guard = 0; bCanFire && LocalFireCredit >= Wp.Interval && Guard < 4; ++Guard)
+				// 🔴 RI1 段 2（§14.2・§14.14 問い 3 ④）: オーバードライブ = 間隔 ÷ 1.5・過熱は撃たない。時刻はサーバーが自機の入力を使う時刻（Now + 先行分）で比べる（先読みはしない）
+				const AXGearCCGameState* GsOd = ((RoleIdx == 0) && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0) ? AXGearCCGameState::Get(GetWorld()) : nullptr;
+				const float TnOd = GsOd ? GsOd->Now() + NetLeadSec() : 0.f;
+				const bool bHeatOd = GsOd && TnOd >= NetSkill.OdUntil && TnOd < NetSkill.HeatUntil;
+				const float IvOd = (GsOd && TnOd < NetSkill.OdUntil) ? Wp.Interval / Ri::OdFireK : Wp.Interval;
+				const bool bCanFireOd = bCanFire && !bHeatOd;
+				LocalFireCredit = bCanFireOd ? (LocalFireCredit + Dt) : FMath::Min(LocalFireCredit + Dt, IvOd);
+				for (int32 Guard = 0; bCanFireOd && LocalFireCredit >= IvOd && Guard < 4; ++Guard)
 				{
-					LocalFireCredit -= Wp.Interval;
+					LocalFireCredit -= IvOd;
 					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
 					if (!MuzzleBlocked(MuzzleWorld(D))) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); } }
 				}
@@ -3174,7 +3189,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		{
 			const int32 TbP = XGearCCCfg::TuneOf(GetWorld());
 			Move->bPanTune = (TbP & 128) != 0 && (TbP & 32) != 0;
-			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f);
+			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0;   // 🔴 RI1 段 2: 口 2 = サポートの Q は回復の弾（加速パネルの先読みを切る = 配られた値で両側が同じ）
 			Move->NPan = 0;
 			if (Move->bPanTune)
 			{
@@ -3250,6 +3265,30 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->WaveHalfThickCm[i] = Skill::WallThickM * 50.f;
 				Move->WaveZCm[i] = Wl->WaveFloorZ;
 				Move->WaveTopCm[i] = Alt::WaveTopM * 100.f;   // 表の値（両側で同じ・cvar で動かさない）
+			}
+		}
+	}
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14 破-2）: スローフィールド（区画の種類 8）を運動へ入れる = 刻みの中で両側が同じ判定（XGearCCStake::Touch）。
+	//    窓は道と同じ形（刻みの時刻が 始め − 0.5 〜 終わり + 0.5 秒の内 = 広く入れ、決めは刻みの中）。本人の場（自チーム・終わりの時刻が持ち主の器の SlowOwnEnd と同じ）は入れない
+	if (Move)
+	{
+		Move->NStake = 0;
+		const AXGearCCGameState* GSk = AXGearCCGameState::Get(GetWorld());
+		if (GSk && !bDead)
+		{
+			const float TnK = GSk->Now() + NetLeadSec();
+			for (const FXGearCCField& Fd : GSk->Fields)
+			{
+				if (Fd.Kind != 8 || Move->NStake >= 4 || TnK < Fd.StartTime - 0.5f || TnK >= Fd.EndTime + 0.5f) { continue; }
+				if (int32(Fd.Team) == Team && NetSkill.SlowOwnEnd > 0.f && Fd.EndTime == NetSkill.SlowOwnEnd) { continue; }   // 本人の場（ディフェンダー自身は遅くならない）
+				const int32 i = Move->NStake++;
+				Move->StakePosCm[i] = FVector(Fd.Pos);
+				Move->StakeRm[i] = Fd.R;
+				Move->StakeYawDeg[i] = Fd.Yaw;
+				Move->StakeT0S[i] = Fd.StartTime;
+				Move->StakeEndS[i] = Fd.EndTime;
+				Move->StakeHoldS[i] = Fd.Len;
+				Move->StakePctIn[i] = int32((int32(Fd.Team) == Team) ? Fd.AllyPct : Fd.FoePct);
 			}
 		}
 	}

@@ -60,6 +60,13 @@ struct FXGearCCSkillState
 	int32 CloakBreaksHit = 0, CloakBreaksFire = 0, CloakStarts = 0, CloakBreaksPulse = 0;   // 計器（Pulse = docs/78 §5z-4 ③）
 	float AltOnSec = 0.f;                     // 計器: 効いていた秒
 	TWeakObjectPtr<class AXGearCCWall> WaveWall;   // ディフェンダー: いま進んでいる自分の壁（もう一度 Q = 止める）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14・サーバーだけ）
+	float OdUntil = 0.f, HeatUntil = 0.f, OdReadyAt = 0.f;   // オーバードライブ: 効き目の終わり・過熱の終わり・再使用が明ける時刻
+	TWeakObjectPtr<class AXGearCCPawn> QLock;                 // 回復の弾: 押している間のロックの相手
+	float HealReadyAt = 0.f;                                  // 回復の弾: 再使用が明ける時刻
+	float StakeBurstT0[2] = { -1.f, -1.f };                   // 受ける側: 150 を受けた場（置いた時刻で見分ける = 1 つの場につき 1 回）
+	float StakeDmgPend = 0.f, StakeMsgAt = -100.f;            // 受ける側: 毎秒 40 の当たりの知らせのまとめ（0.5 秒ごと）
+	TWeakObjectPtr<class AXGearCCPawn> StakeDmgFrom;
 };
 
 class UBoxComponent;
@@ -130,7 +137,7 @@ public:
 	bool bLookLocalSeen = false;      // 灯を塗った時の「この機械で操っている」（変わったら塗り直す = 監査 段 4 波 4 B-1 (d)）
 	// ---- 🔴 段 4: スキル ----
 	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
-	UPROPERTY(Replicated) uint8 StatusBits = 0;                      // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印
+	UPROPERTY(Replicated) uint16 StatusBits = 0;                     // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印 / 8 破甲 / 16 構え / 32 パネルの加速 / 🔴 RI1 段 2 = uint16: 128 杭に触れて遅い / 256 オーバードライブ / 512 過熱
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamAlly;          // 全員（帯の見え）: リペアビームの相手
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamFoe;           // 全員（帯の見え）: スタンビームの相手
 	UPROPERTY(Replicated) FXGearCCNetSkill NetSkill;                 // 🔴 持ち主だけ: EN・奥の手・再使用
@@ -374,6 +381,12 @@ public:
 	UPROPERTY() TObjectPtr<UXGearSpringArm> Arm;
 	UPROPERTY() TObjectPtr<UCameraComponent> Cam;
 	UPROPERTY() TObjectPtr<UXGearCCMovement> Move;
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.3・§14.14）: 回復の弾（撃ったサポートの機体の欄・全員 = 弾は全員に見える物）。書くのは規則だけ・0 に戻さない（戻すと手元が新しい弾と読む）
+	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> HealTo;   // 相手（分身・自分・倒れた味方は選ばれない）
+	UPROPERTY(Replicated) float HealT0 = 0.f;                 // 撃ったサーバーの時刻
+	UPROPERTY(Replicated) float HealDur = 0.f;                // 飛ぶ秒（撃った時の距離 ÷ 22.5 m/s・0.6〜6.0）= 届く時刻 HealT0 + HealDur は全員で同じ数
+	UPROPERTY(Replicated) uint8 HealSeq = 0;                  // 撃った回数（回る）
+	UPROPERTY(Replicated) uint8 HealHitSeq = 0;               // 届いた回数（回る）
 
 private:
 	void PollInput(float Dt);

@@ -200,7 +200,7 @@ private:
 	float SndPrevBoost = -1.f, SndBoostT = -9.f, SndRayAt = -1.f, SndPrevCoreProg = 0.f, SndTestNext = -1.f, SndPrevDash = 0.f, SndEndLogAt = -1.f;
 	int32 SndPrevUse[3] = { -1, -1, -1 };
 	int32 SndPrevKills = -1, SndPrevUlt = -1, SndPrevSegs = -1, SndPrevWalls = -1, SndPrevDecoys = -1, SndPrevCount = -1, SndTestIdx = 0;
-	uint8 SndPrevStatus = 0, SndPrevPhase = 255;
+	uint16 SndPrevStatus = 0; uint8 SndPrevPhase = 255;   // 🔴 RI1 段 2: 旗は uint16
 	int8 SndPrevCore = -2, SndPrevSub[2] = { -2, -2 };
 	bool bSndPrevDead = false, bSndWarn = false, bSndBridge = false, bSndEnded = false, bSndCueGo = false;   // CueGo = 🔴 docs/78 §5z-25: 0 の合図を鳴らした（時計で・相が替わった時の、先の方）
 	// 🔴 β 音の作り直し（2026-11-28）: 新しく拾う出来事の前の値

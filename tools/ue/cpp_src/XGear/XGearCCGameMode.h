@@ -166,7 +166,7 @@ private:
 	void ShotApply(const FString& Kv);     // "名前=値;名前=値" を置く（前の値と優先度を控える）
 	void ShotRestore();                    // 控えた値へ戻す（元が Console より下 = Console の層を外す = Unset）
 	float ShotEndT = 0.f, ShotLastEvT = -99.f, ShotEvDue = -1.f, ShotPrevKill = 0.f;
-	uint8 ShotPrevSerial = 0, ShotPrevStatus = 0;
+	uint8 ShotPrevSerial = 0; uint16 ShotPrevStatus = 0;   // 🔴 RI1 段 2: 旗は uint16
 	bool bShotPrevDead = false, bShotEvInit = false;
 	UPROPERTY() TObjectPtr<AXGearCCBoardView> View;   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用（この段では GameMode が生んで呼ぶ）
 	void PushStateToGameState();      // 規則の真実源 → AXGearCCGameState（View->TickView* の直前）

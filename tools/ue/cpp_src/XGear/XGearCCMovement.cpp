@@ -5,6 +5,7 @@
 #include "XGearCCSimStat.h"   // 🔴 完成フェーズ 段 1: 刻みの計器（時刻を読むのは向こうだけ）
 #include "XGearCCNet.h"       // 🔴 段 2: 網で配る姿
 #include "XGearCCExt.h"       // 🔴 段 2: 落とし口の表（落ち始めの刻みで中心を入れる）
+#include "XGearCCStake.h"     // 🔴 RI1 段 2: スローフィールドの杭（網と同じ表・引数と表しか読まない = N-3）
 #include "Components/PrimitiveComponent.h"
 #include "Misc/ScopeExit.h"
 #include "GameFramework/Actor.h"
@@ -918,6 +919,7 @@ namespace
 	{
 		if (S.ClkStep > 0) { B.ClkStep = S.ClkStep; }   // 🔴 監査 β §5t 破-1: 刻みの時計 = 正解の値
 		B.OwnStopClk = S.OwnStopClk; B.OwnStopT0 = S.OwnStopT0;   // 🔴 監査 β §5t 破-A: 自分の壁の止め = 正解の値（サーバーが退けた時に手元の予測を残さない）
+		B.StakeSlowClk = S.StakeSlowClk; B.StakeSlowPct = int32(S.StakeSlowPct);   // 🔴 RI1 段 2: 杭の減速の残り = 正解の値
 		B.PanT = S.PanT; if (FMath::Abs(B.PanCdT - S.PanCdT) >= 0.3f) { B.PanCdT = S.PanCdT; }   /* 監査 5 軽い 2: 配る値は 0.25 秒刻み = 線の内なら手元の控えを残す */ B.PanOwnT = S.PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル = 正解の値（サーバーが退けた時に手元の予測を残さない）
 		B.Pos = S.Pos;
 		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
@@ -1186,9 +1188,13 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	}
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
+	// 🔴 RI1 段 2（§14.14 問い 3 ③）: 杭の減速 = 「その刻みで遅いか」と倍率が同じ・終わりの刻みの差が 4 刻み（33 ms）の内 = 踏み直さない（差は下で正解の値へ写す）
+	const bool bStakeSlowMine = Mine.StakeSlowClk > 0 && Mine.StakeSlowPct > 0 && Mine.ClkStep < Mine.StakeSlowClk;
+	const bool bStakeSlowSrv = S.StakeSlowClk > 0 && S.StakeSlowPct > 0 && (S.ClkStep <= 0 || S.ClkStep < S.StakeSlowClk);
+	const bool bStakeSame = (bStakeSlowMine == bStakeSlowSrv) && (!bStakeSlowMine || (Mine.StakeSlowPct == int32(S.StakeSlowPct) && FMath::Abs(Mine.StakeSlowClk - S.StakeSlowClk) <= 4));
 	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
 		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f))
-		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0)
+		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0) && bStakeSame
 		&& (!bPanTune || (((Mine.PanT > 0.f) == (S.PanT > 0.f)) && FMath::Abs(Mine.PanT - S.PanT) < 0.06f && ((Mine.PanOwnT > 0.f) == (S.PanOwnT > 0.f)) && FMath::Abs(Mine.PanCdT - S.PanCdT) < 0.3f));   /* 🔴 docs/78 §5z-17: 加速パネルの予測が正解と違う = 踏み直す */   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
@@ -1198,9 +1204,17 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		if (S.ClkStep > 0 && Mine.ClkStep != S.ClkStep)
 		{
 			const int32 Dc = S.ClkStep - Mine.ClkStep;
-			for (int32 i = Idx; i < History.Num(); ++i) { History[i].After.ClkStep += Dc; }
+			for (int32 i = Idx; i < History.Num(); ++i) { History[i].After.ClkStep += Dc; if (History[i].After.StakeSlowClk > 0) { History[i].After.StakeSlowClk += Dc; } }   // 🔴 RI1 段 2: 杭の減速の終わりも同じ時計の数
 			ClkStep += Dc;
+			if (StakeSlowClk > 0) { StakeSlowClk += Dc; }
 			++ClkAdopts;
+		}
+		if (bStakeSlowSrv && History[Idx].After.StakeSlowClk != S.StakeSlowClk)   // 🔴 RI1 段 2（§14.14 問い 3 ③）: 終わりの差（許しの内）= 同じ回の値を正解へ写す（触れ続けて伸びた後の値は、その番号の照合で比べる）
+		{
+			const int32 Old = History[Idx].After.StakeSlowClk;
+			for (int32 i = Idx; i < History.Num(); ++i) { if (History[i].After.StakeSlowClk == Old) { History[i].After.StakeSlowClk = S.StakeSlowClk; } }
+			if (StakeSlowClk == Old) { StakeSlowClk = S.StakeSlowClk; }
+			++StakeAdopts;
 		}
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
 		return false;
@@ -1214,14 +1228,14 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	Cz.ExtMine = Mine.ExtT; Cz.ExtSrv = S.ExtT; Cz.VelMps = float(S.Vel.Size()) * 0.01f;
 	Cz.HitchMs = CliLastHitchMs; Cz.HitchAgeS = float(CliDiagClock - CliLastHitchAt); Cz.DropIn = int32(NetStepCapped - CliDropAtLastCorr); CliDropAtLastCorr = NetStepCapped;   // 🔴 tune2（診断だけ）
 	Cz.SpdMine = Mine.SpeedK; Cz.SpdSrv = float(S.SpeedPct) / 100.f; Cz.ErrZCm = float(Mine.Pos.Z - S.Pos.Z); Cz.PrevSeq = History[0].Seq; Cz.ClockS = float(CliDiagClock);
-	Cz.Sw = uint8(((MineFlags != (S.Flags & (64 | 4 | 128))) ? 1 : 0)
+	Cz.Sw = uint16(((MineFlags != (S.Flags & (64 | 4 | 128))) ? 1 : 0)
 		| ((FMath::RoundToInt(Mine.SpeedK * 100.f) != int32(S.SpeedPct)) ? 2 : 0)
 		| ((Mine.bNoBoost != ((S.Flags2 & 1) != 0)) ? 4 : 0)
 		| ((Mine.bFlying != ((S.Flags2 & 2) != 0) || Mine.bAutoLand != ((S.Flags2 & 4) != 0) || Mine.bFlyDesc != ((S.Flags2 & 8) != 0) || FMath::Abs(Mine.FlyEN - S.FlyEN) >= 1.5f) ? 8 : 0)
 		| ((Mine.bSilence != ((S.Flags2 & 16) != 0)) ? 16 : 0)
 		| ((FMath::Abs(Mine.ExtT - S.ExtT) >= 0.03f) ? 32 : 0)
 		| ((FMath::Abs(Mine.DashCdT - S.DashCdT) >= 0.06f || (Mine.DashT > 0.f) != (S.DashT > 0.f)) ? 64 : 0)
-		| ((bPanTune && (((Mine.PanT > 0.f) != (S.PanT > 0.f)) || FMath::Abs(Mine.PanT - S.PanT) >= 0.06f || ((Mine.PanOwnT > 0.f) != (S.PanOwnT > 0.f)) || FMath::Abs(Mine.PanCdT - S.PanCdT) >= 0.3f)) ? 128 : 0));   /* 128 = 加速パネル */
+		| ((bPanTune && (((Mine.PanT > 0.f) != (S.PanT > 0.f)) || FMath::Abs(Mine.PanT - S.PanT) >= 0.06f || ((Mine.PanOwnT > 0.f) != (S.PanOwnT > 0.f)) || FMath::Abs(Mine.PanCdT - S.PanCdT) >= 0.3f)) ? 128 : 0) | (bStakeSame ? 0 : 256));   /* 128 = 加速パネル / 256 = 杭の減速（RI1 段 2・監査 穴 d）*/
 	for (int32 i = 1; i <= Idx; ++i) { Cz.PushPre += History[i].bPush ? 1 : 0; }                  // 前に合った番号（先頭）の後 → 照合の番号まで
 	for (int32 i = Idx + 1; i < History.Num(); ++i) { Cz.PushPost += History[i].bPush ? 1 : 0; }   // 照合の番号の後 → 今
 	for (int32 i = 0; i < NOthers; ++i)
@@ -1454,6 +1468,52 @@ FORCENOINLINE float UXGearCCMovement::RoadFactor()
 	if (Up > 1.f) { ++RoadUpSteps; }
 	if (Dn < 1.f) { ++RoadDnSteps; }
 	return K;
+}
+
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.4・§14.14）: スローフィールドの杭。触れたかは刻みの時計の時刻で決める（フレームで決めない = 踏み直しの全刻みで同じ答え）。
+//    触れた = StakeSlowClk を「この刻み + 離れた後の秒ぶんの刻み」へ（伸ばすだけ）・倍率は小さい方。切れたら 0 に戻す（両側で同じ刻み）。
+//    自陣の拠点の区画の中 = 触れても数えない・遅い間でも効かない（進む壁と同じ表）。刻みの時計が無い前の作り（xgear.CCSimHz 0）= 触れている刻みだけ遅い
+FORCENOINLINE float UXGearCCMovement::StakeFactor()
+{
+	const FVector L0 = UpdatedComponent->GetComponentLocation();
+	bool bInOwnBase = false;
+	for (int32 b = 0; b < NOwnBase; ++b) { if (FVector2D::DistSquared(FVector2D(L0.X, L0.Y), OwnBaseCm[b]) <= OwnBaseRCm * OwnBaseRCm) { bInOwnBase = true; } }
+	const bool bClk = ClkStep > 0 && FixedDt > 0.f;
+	bStakeTouchStep = false;
+	int32 TouchPct = 0, TouchHold = 0;
+	if (!bInOwnBase && NStake > 0)
+	{
+		const double Tc = bClk ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+		XGearCCStake::FBodyBox Bx;
+		Bx.Center = L0; Bx.YawDeg = float(UpdatedComponent->GetComponentRotation().Yaw); Bx.HalfLen = HalfLenCm; Bx.HalfWid = HalfWidCm; Bx.HalfHeight = HalfHeightCm;
+		for (int32 i = 0; i < NStake; ++i)
+		{
+			XGearCCStake::FField Fs;
+			Fs.Pos = StakePosCm[i]; Fs.Rm = StakeRm[i]; Fs.YawDeg = StakeYawDeg[i]; Fs.StartTime = StakeT0S[i]; Fs.EndTime = StakeEndS[i];
+			if (!XGearCCStake::Touch(Fs, Bx, float(Tc), false)) { continue; }
+			bStakeTouchStep = true;
+			TouchPct = (TouchPct > 0) ? FMath::Min(TouchPct, StakePctIn[i]) : StakePctIn[i];
+			TouchHold = FMath::Max(TouchHold, bClk ? FMath::Max(1, FMath::RoundToInt(StakeHoldS[i] / FixedDt)) : 0);
+		}
+	}
+	if (bStakeTouchStep) { ++StakeTouchSteps; }
+	if (!bClk)
+	{
+		StakeSlowClk = 0; StakeSlowPct = 0;
+		if (!bStakeTouchStep || TouchPct <= 0 || TouchPct >= 100) { return 1.f; }
+		++StakeSlowSteps;
+		return float(TouchPct) / 100.f;
+	}
+	if (bStakeTouchStep && TouchPct > 0 && TouchPct < 100)
+	{
+		const bool bWasSlow = StakeSlowClk > 0 && StakeSlowPct > 0 && ClkStep < StakeSlowClk;
+		StakeSlowClk = FMath::Max(bWasSlow ? StakeSlowClk : 0, ClkStep + TouchHold);
+		StakeSlowPct = bWasSlow ? FMath::Min(StakeSlowPct, TouchPct) : TouchPct;
+	}
+	if (StakeSlowClk > 0 && ClkStep >= StakeSlowClk) { StakeSlowClk = 0; StakeSlowPct = 0; }
+	if (bInOwnBase || StakeSlowClk <= 0 || StakeSlowPct <= 0) { return 1.f; }
+	++StakeSlowSteps;
+	return float(StakeSlowPct) / 100.f;
 }
 
 // 🔴 監査 β §5t 破-1（N-4）: 刻みの時計を 1 刻み進める（刻みの前に呼ぶ）。整数 = 両側で同じ値になる（浮動小数の足し算の並びに依らない）
@@ -1913,9 +1973,11 @@ void UXGearCCMovement::StepOnce(float Dt)
 	// 🔴 docs/78 §5t: 追い風の道（/fp:fast = 前の式の並びを変えない = 道が在るときだけ別の関数）
 	RoadKStep = (NRoad > 0 && UpdatedComponent) ? RoadFactor() : 1.f;
 	PanKStep = (bPanTune && UpdatedComponent) ? PanelFactor(Dt) : 1.f;   // 🔴 docs/78 §5z-17: 加速パネル（ビット 128 の時だけ別の関数 = 切の時は前の式のまま）
+	StakeKStep = ((NStake > 0 || StakeSlowClk > 0) && UpdatedComponent) ? StakeFactor() : 1.f;   // 🔴 RI1 段 2: スローフィールドの杭（区画が在る時・遅い間だけ別の関数 = 口 0 は前の式のまま）
 	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f);
 	if (RoadKStep != 1.f) { SpeedKStep *= RoadKStep; }   // 🔴 /fp:fast = 前の式に掛け算を足さない（道の上の時だけ）
 	if (PanKStep != 1.f) { SpeedKStep *= PanKStep; }
+	if (StakeKStep != 1.f) { SpeedKStep *= StakeKStep; }   // 🔴 RI1 段 2: 杭の減速（最高速とブーストの最高速 × 倍率・ブーストは使える）
 	const bool bNoBoostStep = bNoBoost || bInSlowField;
 	const bool bSkillStep = bStun || bNoBoostStep;
 	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }

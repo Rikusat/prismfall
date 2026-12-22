@@ -65,6 +65,11 @@ struct FXGearCCNetSkill
 	UPROPERTY() float AltLockUntil = 0.f;
 	UPROPERTY() float AltReady = 0.f;
 	UPROPERTY() uint8 UseAlt = 0;     // 使った回数（手元の音・計器）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.2〜§14.4・持ち主だけ = 敵には旗 StatusBits の 256・512 だけが届く）
+	UPROPERTY() float OdUntil = 0.f;      // オーバードライブの終わりのサーバーの時刻（0 = 無い）
+	UPROPERTY() float HeatUntil = 0.f;    // 過熱の終わり（オーバードライブの終わり + 1.5 秒）
+	UPROPERTY() TObjectPtr<class AXGearCCPawn> QLock = nullptr;   // 回復の弾のロックの相手（Q を押している間・変わった時だけ書く）
+	UPROPERTY() float SlowOwnEnd = 0.f;   // 自分のスローフィールドの終わりの時刻 = 機体が自分の場を運動へ入れない（両側で同じ）
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る
@@ -75,7 +80,7 @@ struct FXGearCCField
 	UPROPERTY() FVector_NetQuantize Pos = FVector::ZeroVector;
 	UPROPERTY() float R = 0.f;        // 半径 m
 	UPROPERTY() float EndTime = 0.f;  // 終わるサーバーの時刻
-	UPROPERTY() uint8 Kind = 0;       // 1 回復（リカバリーフィールド）/ 2 アンカー / 3 天蓋 / 4 サテライトレイの前触れ / 5 衝撃の輪（見えだけ）/ 6 追い風の道（docs/78 §5t・長方形）
+	UPROPERTY() uint8 Kind = 0;       // 1 回復（リカバリーフィールド）/ 2 アンカー / 3 天蓋 / 4 サテライトレイの前触れ / 5 衝撃の輪（見えだけ）/ 6 追い風の道（docs/78 §5t・長方形）/ 7 加速パネル / 8 スローフィールド（RI1 段 2・杭 = XGearCCStake・Pos = 床・Yaw = 網の回し・Len = 離れた後も遅い秒・AllyPct = FoePct = 倍率 %）
 	UPROPERTY() int8 Team = 0;
 	// 🔴 docs/78 §5t: 長方形の区画（種類 6 = サポートのマジックディメンション）。Pos = 始まりの端の真ん中・向き = 世界のヨー・Len = 長さ m・R = 半幅 m
 	//    StartTime = 効き始めるサーバーの時刻（0 = すぐ = 前からの種類）/ 倍率 % = 道の上の味方・敵の速さの頭打ち（運動は cvar を読まない = 配った値で両側が同じ判定）
@@ -184,6 +189,8 @@ struct FXGearCCNetOwn
 	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
 	UPROPERTY() uint8 PBounceN = 0;   // 🔴 tune9 段 1: 型 1 の跳ね返りの後の窓（刻みの数・持ち主だけ・窓の間だけ変わる）
 	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
+	UPROPERTY() int32 StakeSlowClk = 0;   // 🔴 RI1 段 2: 杭の減速が続く刻みの時計の終わり（運動の状態・持ち主だけ）
+	UPROPERTY() uint8 StakeSlowPct = 0;   // 杭の減速の倍率 %
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -230,4 +237,6 @@ struct FXGearCCNetState
 	UPROPERTY() float PanOwnT = 0.f;  // 自分で置いた所を仮のパネルとして踏む残り
 	UPROPERTY() uint8 PBounceN = 0;   // 🔴 tune9 段 1: 型 1 の跳ね返りの後の窓（刻みの数・持ち主だけ・窓の間だけ変わる）
 	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
+	UPROPERTY() int32 StakeSlowClk = 0;   // 🔴 RI1 段 2: 杭の減速が続く刻みの時計の終わり（運動の状態・持ち主だけ）
+	UPROPERTY() uint8 StakeSlowPct = 0;   // 杭の減速の倍率 %
 };

@@ -63,7 +63,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 		Out.bFroze = M->bFrozen;
 		Out.bStunned = M->bStun;
 		Out.bSilence = M->bSilence;
-		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField;
+		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField || M->StakeSlowNow();   // 🔴 RI1 段 2（§14.6）: 杭の減速も「遅い」（自分の運動の状態）
 		Out.bAir = M->bFlying;
 		Out.bDropping = M->bDropping;
 		Out.BoostMeter = M->BoostMeter;
@@ -99,6 +99,12 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	case 3: Out.CdQ = Left(K.ScanReadyAt); Out.CdE = Left(K.DroneReadyAt); break;
 	default: Out.CdQ = Left(K.CloneReadyAt); Out.CdE = Left(K.PulseReadyAt); break;
 	}
+	{
+		// 🔴 RI1 段 2（§14.6）: 口の技の再使用（持ち主の HUD に出ている物 = ReadyE / ReadyQ と同じ値）。口 = 全員に配られた規則のビット
+		const int32 RiB = C.GS ? int32(C.GS->RuleRi) : 0;
+		if (Out.Role == 0 && (RiB & 1) != 0) { Out.CdE = Left(K.OdReadyAt); }
+		if (Out.Role == 2 && (RiB & 2) != 0 && C.GS && (C.GS->TuneBits() & 32) != 0) { Out.CdQ = Left(K.HealReadyAt); }
+	}
 }
 
 void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
@@ -115,6 +121,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	Out.bOvertime = GS->Phase == EXGearCCPhase::Overtime;
 	Out.ScoreMine = GS->Score(Team);
 	Out.Bits5t = uint8(GS->Rule5t & 255); Out.BitsTune = GS->TuneBits();   // 🔴 docs/78 §5t（全員に配られた規則のビット）
+	Out.BitsRi = GS->RuleRi;   // 🔴 RI1 段 2: 技の規則のビット（全員に配られた値）
 	Out.ScopeNoiseK = XGearCCCfg::AltP(TEXT("ScopeBotNoiseK"), Alt::ScopeBotNoiseK);
 	Out.ScoreFoe = GS->Score(1 - Team);
 	Out.Target = GS->TargetScore;
@@ -277,7 +284,7 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		F.Z = float(Fw.Z) / 100.f;
 		F.YawDeg = -float(Foe->GetActorRotation().Yaw);
 		F.HpMax = Foe->MaxHP;
-		F.Status = Foe->StatusBits;
+		F.Status = uint8(Foe->StatusBits & 255);   // 🔴 RI1 段 2: 旗は uint16 = bot の目は下の 8 ビット（前と同じ）
 		F.bLos = bLos;
 		F.bMarked = bMarked;
 		F.FireAgo = C.Now - Foe->LastFireT;

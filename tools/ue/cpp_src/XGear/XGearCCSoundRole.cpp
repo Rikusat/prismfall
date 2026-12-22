@@ -210,7 +210,7 @@ namespace
 	TArray<FFx> GFx;   // ドローンの向きの部品（受け口 S の RoleFx が GC から守る）
 	constexpr float GBaseMs = 0.66f;   // 左右の遅れの真ん中（左 = 基 × (1 + 比)・右 = 基 × (1 − 比)）
 
-	struct FPrev { uint8 SB = 0; TWeakObjectPtr<AXGearCCPawn> BF; bool bInit = false; bool bCloak = false; int8 CloakKind = 0; double CloakT = -99.0; };   // CloakKind 0 = 右クリック（インビジブル）/ 1 = F（ミラージュ）
+	struct FPrev { uint16 SB = 0; TWeakObjectPtr<AXGearCCPawn> BF; bool bInit = false; bool bCloak = false; int8 CloakKind = 0; double CloakT = -99.0; };   // CloakKind 0 = 右クリック（インビジブル）/ 1 = F（ミラージュ）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FPrev> GPrev;
 	struct FWallR { bool bInit = false; TWeakObjectPtr<UAudioComponent> AC; };
 	TMap<TWeakObjectPtr<AXGearCCWall>, FWallR> GWallR;
@@ -769,7 +769,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		const FVector Pp = P->GetActorLocation();
 		USceneComponent* Root = P->GetRootComponent();
 		FPrev& Pr = GPrev.FindOrAdd(P);
-		const uint8 SB = P->StatusBits;
+		const uint16 SB = P->StatusBits;   // 🔴 RI1 段 2: 旗は uint16
 		AXGearCCPawn* BF = P->BeamFoe.Get();
 		if (Pr.bInit && !bPrime)
 		{

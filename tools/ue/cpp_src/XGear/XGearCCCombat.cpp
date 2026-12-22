@@ -177,6 +177,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		const FWeapon& Wp = XGearCCCfg::WeaponOf(P->RoleIdx, RTune);
 		// 🔴 監査 D-1: 押している間は余りを持ち越す（前は撃つたびに 0 に切っていた = 間隔がサーバーの回りの倍数に切り上がり 8 /s が 7.45 /s）。離している間は 1 発ぶんまで溜める
 		const bool bMirNoFire = (RTune & 16) != 0 && P->RoleIdx == 4 && !P->bIsDecoy && Now() < P->Sk.MirageCloakUntil;   /* 🔴 docs/78 §5z-15: 奥の手の間 本体は主射撃を撃てない（E は使える） */ if (bMirNoFire && P->Move->bFire) { ++TuneMirageNoFireTicks; } const bool bCan = P->Move->bFire && !P->Move->bStun && !P->InOwnBaseZone() && !bMirNoFire;   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
+		if ((RRi & 1) != 0 && P->RoleIdx == 0 && !P->bIsDecoy) { TickOdFire(P, Dt, bCan, Wp); continue; }   // 🔴 RI1 段 2（§14.2）: 口 1 のアサルトだけ別の枝（前の式は 1 字も変えない）
 		P->FireCredit = bCan ? (P->FireCredit + Dt) : FMath::Min(P->FireCredit + Dt, Wp.Interval);
 		for (int32 Guard = 0; bCan && P->FireCredit >= Wp.Interval && Guard < 4; ++Guard)
 		{

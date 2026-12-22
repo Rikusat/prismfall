@@ -156,6 +156,8 @@ namespace XGearCCCfg
 	float RoleMisfireCd();              // xgear.CCRoleMisfireCd（同じ本人へ知らせる間隔 秒）
 	int32 RoleDroneWarn();              // xgear.CCRoleDroneWarn（1 = ドローンに狙われて近い本人の SeenBits 4 を書く）
 	float DroneWarnM();                 // xgear.CCDroneWarnM（近いと数える距離 m）
+	int32 Ri();                         // 🔴 RI1 段 2: xgear.CCRi（サーバーの規則が読む・1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0）
+	int32 RiOf(const class UWorld* W);  // 🔴 RI1 段 2: 全員に配られた技の規則のビット（GameState::RuleRi）
 	int32 TuneOf(const class UWorld* W);   // 全員に配られたビット（GameState::Rule5t の上の 8 ビット）= 手元の見えが読む
 	const struct XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits);   // 役とビットから武器の行（xgear.CC5tP の上書きつき）
 	float AltP(const TCHAR* Key, float Def);   // xgear.CC5tP の "名前=値" の上書き（無ければ Def = XGearCC::Alt の表の値）
