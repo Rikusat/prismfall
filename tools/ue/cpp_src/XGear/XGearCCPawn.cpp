@@ -2275,15 +2275,17 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where);
 static float GXGearCCRigDeadRepLate = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigDeadRepLate(TEXT("xgear.CCRigDeadRepLate"), GXGearCCRigDeadRepLate,
 	TEXT("CC test rig (C-441 2, owning client only): act as if the respawn notice (bDead = false) arrived N seconds after the placement (0 = off)"), ECVF_Cheat);
-// 試しの口: 復帰の知らせだけが N 秒遅れて届いた形を作る（いったん「まだ倒れている」へ戻し、N 秒後に届いた事にする）。
+// 試しの口: 復帰の知らせだけが N 秒遅れて届いた形を作る = 配られた bDead は書かず、手元の印（RigDeadLate 1）で「まだ届いていない」とみなす（網の決まり N-1）。
 //   知らせの順は 2 通り = ① 復帰が先・置き直しの番号が次の束（NetOwn は 30 /秒で書く = ふだんはこちら・測った差 23 ms）② 同じ束（番号の知らせが先 = 欄の置き場所の順）→ 両方の所から呼ぶ
-static bool XGearCCRigHoldRespawn(AXGearCCPawn* P)
+static bool XGearCCRigHoldRespawn(AXGearCCPawn* P)   // true = 復帰の知らせは、まだ届いていない事にする
 {
-	if (GXGearCCRigDeadRepLate <= 0.f || !P || P->bDead || !P->bVfxPrevDead || P->bRigDeadLate || P->HasAuthority() || !P->IsLocallyControlled()) { return false; }
-	P->bRigDeadLate = true; P->bDead = true;
+	if (!P || P->RigDeadLate == 2) { return false; }
+	if (P->RigDeadLate == 1) { return true; }
+	if (GXGearCCRigDeadRepLate <= 0.f || P->bDead || !P->bVfxPrevDead || P->HasAuthority() || !P->IsLocallyControlled()) { return false; }
+	P->RigDeadLate = 1;
 	UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s 試しの口: 復帰の知らせを %.2f 秒遅らせる（xgear.CCRigDeadRepLate）"), *P->GetName(), GXGearCCRigDeadRepLate);
 	FTimerHandle Th;
-	P->GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateWeakLambda(P, [P]() { P->bDead = false; P->OnRep_Dead(); P->bRigDeadLate = false; }), GXGearCCRigDeadRepLate, false);
+	P->GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateWeakLambda(P, [P]() { P->RigDeadLate = 2; P->OnRep_Dead(); P->RigDeadLate = 0; }), GXGearCCRigDeadRepLate, false);
 	return true;
 }
 #endif
@@ -2432,17 +2434,18 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
 	const float HullYawNow = P->Hull->GetComponentRotation().Yaw;
 	const float OffWas = FRotator::NormalizeAxis(P->AimWorldYaw - HullYawNow);   // 組 3 の照準の世界の向き − 置き直した後の船首
 	const float SideWas = P->AimYawOffDeg;
-	const bool bReset = (GXGearCCSnapAim != 0) && !P->bDead;
+	const bool bDeadSeen = P->bDead || P->RigDeadLate == 1;   // 手元から見て倒れている（1 = 試しの口 = 復帰の知らせがまだ届いていない事にしている）
+	const bool bReset = (GXGearCCSnapAim != 0) && !bDeadSeen;
 	if (bReset) { P->ResetAim(); }
 	if (bReset && GXGearCCSnapAim == 1 && P->Move) { P->Move->AimWorldYawDeg = HullYawNow; }   // 🔴 C-441 ③: このフレームに作る入力も船首の向きで送る（次のフレームからは TickAim が書く）
-	if (GXGearCCSnapAim == 1) { P->bSnapAimOwed = P->bDead; }                                  // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）
+	if (GXGearCCSnapAim == 1) { P->bSnapAimOwed = bDeadSeen; }                                  // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）
 	if (GXGearCCSnapAimLines < 40)
 	{
 		++GXGearCCSnapAimLines;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s %s ｜ %s ｜ 前の照準の世界の向き − 置き直した船首 %+.1f°・前の左右の値 %+.1f° ｜ xgear.CCSnapAim %d・倒れている %d"),
 		       *P->GetName(), Where,
-		       bReset ? TEXT("照準を船首へ戻した（ホストの置き直しと同じ）") : (P->bDead ? TEXT("倒れている = 戻さない（復帰の置き直しで戻す）") : TEXT("戻さない = 前の形（xgear.CCSnapAim 0）")),
-		       OffWas, SideWas, GXGearCCSnapAim, P->bDead ? 1 : 0);
+		       bReset ? TEXT("照準を船首へ戻した（ホストの置き直しと同じ）") : (bDeadSeen ? TEXT("倒れている = 戻さない（復帰の置き直しで戻す）") : TEXT("戻さない = 前の形（xgear.CCSnapAim 0）")),
+		       OffWas, SideWas, GXGearCCSnapAim, bDeadSeen ? 1 : 0);
 	}
 }
 
