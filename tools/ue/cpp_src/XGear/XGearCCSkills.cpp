@@ -28,6 +28,7 @@ static bool XGearCCSkillHitMsg() { return GXGearCCSkillHitMsg != 0; }
 static bool XGearCCSeenMarkOn() { return GXGearCCSeenBits == 1; }   // 印のビット（1）を配るのは「両方」の時だけ
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
+#include "XGearCCTestRi.h"   // 🔴 RI1 段 2: 台本 73 の陰性対照の口（xgear.CCRiDecoyNoCopy・製品の版では常に写す）
 #include "Engine/OverlapResult.h"   // 🔴 docs/78 §5z-17: 分身の生まれる場所の重なり
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -608,13 +609,13 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	if (D->Move && Of->Move) { D->Move->BoostMeter = Of->Move->BoostMeter; D->Move->bBoosting = Of->Move->bBoosting; D->Move->bBoostLock = Of->Move->bBoostLock; D->Move->BoostIdleT = Of->Move->BoostIdleT; }   /* 🔴 監査 2 破-2: 点火中・空にした印・回復の待ちも写す */   // 🔴 監査 1 破-3 (b): ブーストの計器も本体の写し
 	if (D->Move && Of->Move && Of->Move->MoveKind == 1) { D->Move->MoveKind = 1; D->Move->bProto = true; D->Move->Proto = Of->Move->Proto; D->Move->ProtoBounceN = Of->Move->ProtoBounceN; D->Move->ProtoReturnN = Of->Move->ProtoReturnN; D->Move->bProtoPrevLock = Of->Move->bProtoPrevLock; }   // 🔴 tune9 段 1（監査 s1 L1・N-10・N-14）: 生まれたフレームから本体と同じ型・組・窓（機体の Tick より先に運動が刻んでも前の式で踏まない）
 	D->StatusBits = Of->StatusBits;
-	if (D->Move && Of->Move && Of->Move->StakeSlowClk > 0 && Of->Move->StakeSlowClk - Of->Move->ClkStep > 0)   // 🔴 RI1 段 2（監査 破-1 (a)）: 杭の減速の残り（刻みの数）を分身の時計へ写す・分身の ClkStep は書かない
+	if (!XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->StakeSlowClk > 0 && Of->Move->StakeSlowClk - Of->Move->ClkStep > 0)   // 🔴 RI1 段 2（監査 破-1 (a)）: 杭の減速の残り（刻みの数）を分身の時計へ写す・分身の ClkStep は書かない
 	{
 		D->Move->StakeSlowClk = (D->Move->ClkStep > 0) ? D->Move->ClkStep + (Of->Move->StakeSlowClk - Of->Move->ClkStep) : Of->Move->StakeSlowClk;
 		D->Move->StakeSlowPct = Of->Move->StakeSlowPct;
 	}
 	D->Sk.OdUntil = Of->Sk.OdUntil; D->Sk.HeatUntil = Of->Sk.HeatUntil;   // 🔴 RI1 段 2: 旗 256・512 も本物と同じ秒で消える（分身を出すのはジャマーだけ = ふつうは 0）
-	D->HealTo = Of->HealTo; D->HealT0 = Of->HealT0; D->HealDur = Of->HealDur; D->HealSeq = Of->HealSeq; D->HealHitSeq = Of->HealHitSeq;   // 🔴 監査 破-1 (b): 回復の弾の 5 欄（全員に届く = 比べ CompareDecoyRep は複製の欄を全部比べる）
+	if (!XGearCCTestRi::DecoyNoCopy()) { D->HealTo = Of->HealTo; D->HealT0 = Of->HealT0; D->HealDur = Of->HealDur; D->HealSeq = Of->HealSeq; D->HealHitSeq = Of->HealHitSeq; }   // 🔴 監査 破-1 (b): 回復の弾の 5 欄（全員に届く = 比べ CompareDecoyRep は複製の欄を全部比べる）
 	D->AltBits = 0;                   // 🔴 §5t: 分身は透明にならない・バリアを持たない（見える = 囮）
 	if (Of->Move->MoveKind == 1 && GXGearCCDecoyIntent != 0)   // 🔴 tune9 段 2 監査 s2 L10: 生まれた時も本体の今の意図（型 1・口 1）
 	{

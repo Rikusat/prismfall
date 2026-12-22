@@ -1488,8 +1488,7 @@ FORCENOINLINE float UXGearCCMovement::StakeFactor()
 		Bx.Center = L0; Bx.YawDeg = float(UpdatedComponent->GetComponentRotation().Yaw); Bx.HalfLen = HalfLenCm; Bx.HalfWid = HalfWidCm; Bx.HalfHeight = HalfHeightCm;
 		for (int32 i = 0; i < NStake; ++i)
 		{
-			XGearCCStake::FField Fs;
-			Fs.Pos = StakePosCm[i]; Fs.Rm = StakeRm[i]; Fs.YawDeg = StakeYawDeg[i]; Fs.StartTime = StakeT0S[i]; Fs.EndTime = StakeEndS[i];
+			const XGearCCStake::FField Fs{ StakePosCm[i], StakeRm[i], StakeYawDeg[i], StakeT0S[i], StakeEndS[i] };   // 並び = Pos・Rm・YawDeg・StartTime・EndTime（手元の写し = 区画の欄への代入の見張り n1 に当たらない形・値は同じ）
 			if (!XGearCCStake::Touch(Fs, Bx, float(Tc), false)) { continue; }
 			bStakeTouchStep = true;
 			TouchPct = (TouchPct > 0) ? FMath::Min(TouchPct, StakePctIn[i]) : StakePctIn[i];

@@ -115,25 +115,30 @@ AXGearCCPawn* UXGearCCRules::PickHealLock(AXGearCCPawn* P) const
 	return Best;
 }
 
-// Q を押している間 = 毎回りロックを選び直す（持ち主だけの NetSkill.QLock へ）/ 離した刻み（SkillEdge の 16）= ロックが在り・再使用が明けていて・使える時だけ撃つ
+// Q を押している間 = 毎回りロックを選び直す（持ち主だけの NetSkill.QLock へ）/ 離した刻み（SkillEdge の 16）= 前の回りまでに持っていたロックで撃つ（選び直さない）
+//   🔴 「押している」= 運動の刻みが最後に使った押し（bPrevSkQ）= 押した・離した瞬間の印（SkillEdge）と同じ刻みの数。フレームの生の bSkillQ で見ない
+//      （規則の前にキーを書く台本では、生の値が 1 フレーム先に変わる = 離した印が届く前にロックが消えて、離しても撃たなかった = 台本 71 を書く時に見つけた）
+//   押した印と離した印が同じ回りに来た（押してすぐ離した）= 前の回りのロックが無い = 出ない・再使用も始まらない（§14.14 問い 5-8）
 void UXGearCCRules::TickHealShot(AXGearCCPawn* P, bool bCan, uint8 Edge)
 {
 	FXGearCCSkillState& K = P->Sk;
 	const float T = MatchT();
-	const bool bHeld = P->Move->bSkillQ;
+	const bool bHeld = P->Move->bPrevSkQ;   // 刻みの側の押し（SkillEdge と同じ刻みの数）
 	if ((Edge & 1) != 0 && (!bCan || Now() < K.HealReadyAt))
 	{
 		++RiHealRejects;
 		if (!bCan) { UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f 回復の弾 %s → 使えない（封印・麻痺・倒れている）"), T, *P->GetName()); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f 回復の弾 %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.HealReadyAt - Now()); }
 	}
-	const bool bArm = bCan && !P->bDead && Now() >= K.HealReadyAt && (bHeld || (Edge & 1) != 0);
-	if (bArm) { K.QLock = PickHealLock(P); }
 	if ((Edge & 16) != 0)
 	{
-		AXGearCCPawn* L = K.QLock.Get();
+		AXGearCCPawn* L = K.QLock.Get();   // 前の回りまでのロック（この回りで選び直さない）
 		K.QLock = nullptr;
-		if (!bCan || Now() < K.HealReadyAt) { return; }   // 押した時に退けた（ログ済み）
+		if (!bCan || Now() < K.HealReadyAt)
+		{
+			if (L) { UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f 回復の弾 %s → 離した時に使えない（封印・麻痺・倒れている）= 出ない（再使用も始まらない）"), T, *P->GetName()); }
+			return;   // 押した時に退けた（ログ済み）・押している間に封印された
+		}
 		if (!L || L->bDead || L->bIsDecoy)
 		{
 			++RiHealNoLock;
@@ -156,7 +161,8 @@ void UXGearCCRules::TickHealShot(AXGearCCPawn* P, bool bCan, uint8 Edge)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f 回復の弾 %s → %s（%.1f m・飛ぶ %.2f 秒・届く t=%.2f）"), T, *P->GetName(), *L->GetName(), DistCm / 100.f, Dur, T + Dur);
 		return;
 	}
-	if (!bHeld && K.QLock.IsValid()) { K.QLock = nullptr; }   // 押していないのにロックが残っている（離した印の前に倒れた・封印された）
+	if (bCan && !P->bDead && Now() >= K.HealReadyAt && bHeld) { K.QLock = PickHealLock(P); }
+	else if (K.QLock.IsValid()) { K.QLock = nullptr; }   // 押していない・使えない・再使用中 = ロックを持たない
 }
 
 // 飛んでいる回復の弾（規則の一覧 = 撃った人の生死・役と関係なく届く）。届く時刻 = 撃った時刻 + 飛ぶ秒（全員の画面と同じ数）

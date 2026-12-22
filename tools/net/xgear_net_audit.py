@@ -89,7 +89,7 @@ def audit(src, reg):
     cli = [f for f in F if not f.startswith(SERVER_ONLY)]
     n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->|GetAuthGameMode|Cast<\s*AXGearCCGameMode\s*>|AXGearCCGameMode\s*\*")
     row("n2_gm_reads", "N-2", n, w, "機体・HUD・運動が GameMode を読む所（クライアントには無い）")
-    mv = ["XGearCCMovement.cpp"]
+    mv = ["XGearCCMovement.cpp", "XGearCCStake.cpp", "XGearCCStakeTable.h"]   # 🔴 RI1 段 2（設計の監査 a N-3）: 杭に触れたかの判定は運動の刻みが呼ぶ = 運動の一覧
     n, w = count(F, mv, r"IsInputKeyDown|GetRawKeyValue|APlayerController|GetFirstPlayerController|PlayerCameraManager")
     row("n3_move_reads_input", "N-3", n, w, "運動の中で入力の機器・カメラを読む所")
     n, w = count(F, mv, r"GetTimeSeconds\(|GetRealTimeSeconds\(|FPlatformTime::|FDateTime::")
@@ -221,6 +221,122 @@ def audit(src, reg):
     rows.append({"key": "n17_decoy_read_untagged", "rule": "N-17", "n": len(bad), "limit": 0, "ok": not bad, "what": "bot のファイルで分身の真偽を、印（味方の分身を除く・計器）なしで読む", "where": bad[:6]})
     n, w = count(F, [f for f in F if not f.startswith(("XGearCCGameMode", "XGearCCBot"))], r"NewObject<\s*UXGearCCBots\s*>|\bbBotIn\s*=\s*true|\bBotIn\s*=[^=]")
     row("n6_bot_outside_server", "N-6", n, w, "bot を回す役を作る・bot の入力を置く所が、規則の側と bot のファイルの外に在る")
+    # ---- 🔴 RI1 段 2（DESIGN_ri1.md §14.9・§14.14 a〜c）: 技 3 つ（xgear.CCRi）の網の行
+    def body_of(text, sig_re):   # 関数・構造体の本体（最初の { から対の } まで）
+        m = re.search(sig_re, text)
+        if not m:
+            return ""
+        i = text.find("{", m.end())
+        d = 0
+        for j in range(max(i, 0), len(text)):
+            if text[j] == "{":
+                d += 1
+            elif text[j] == "}":
+                d -= 1
+                if d == 0:
+                    return text[i:j + 1]
+        return ""
+
+    def struct_ranges(text):   # （名前・始めの行・終わりの行）= 前方の宣言（; で終わる）は除く
+        out = []
+        for m in re.finditer(r"\b(?:struct|class)\s+(?:\w+_API\s+)?(\w+)[^;{]*\{", text):
+            i = m.end() - 1
+            d = 0
+            for j in range(i, len(text)):
+                if text[j] == "{":
+                    d += 1
+                elif text[j] == "}":
+                    d -= 1
+                    if d == 0:
+                        out.append((m.group(1), text.count("\n", 0, i) + 1, text.count("\n", 0, j) + 1))
+                        break
+        return out
+    n, w = count(F, mv + ["XGearCCMovement.h", "XGearCCStake.h"], r"\bG(XGear)?CCRi\w*\b|\bRiOf\s*\(|\bRuleRi\b|\bBitsRi\b")
+    row("n3_ri_move_reads", "N-3", n, w, "運動のファイル（杭の判定を含む）が技の口（xgear.CCRi・RuleRi）を読む所")
+    # 杭の減速の運動の状態 2 欄（監査 b N-4）= 状態の一覧・NetState・NetOwn・写し 3 か所・CCApplyNet・照合
+    bad = []
+    mm = re.search(r"#define\s+XGEAR_CC_MOVE_FIELDS\(X\)((?:[^\n]*\\\n)*[^\n]*)", F.get("XGearCCMovement.h", ""))
+    macro = mm.group(1) if mm else ""
+    net_h = F.get("XGearCCNet.h", "")
+    st_state, st_own = body_of(net_h, r"struct\s+FXGearCCNetState\b"), body_of(net_h, r"struct\s+FXGearCCNetOwn\b")
+    pawn_c, mv_c = F.get("XGearCCPawn.cpp", ""), F.get("XGearCCMovement.cpp", "")
+    apply_b, recon_b = body_of(mv_c, r"void\s+CCApplyNet\s*\("), body_of(mv_c, r"bool\s+UXGearCCMovement::Reconcile\s*\(")
+    for N in ("StakeSlowClk", "StakeSlowPct"):
+        cmp_re = (r"Mine\.%s\s*-\s*S\.%s\b|S\.%s\s*-\s*Mine\.%s\b" % (N, N, N, N)) if N.endswith("Clk") else (r"Mine\.%s\s*==\s*(?:int32\(\s*)?S\.%s\b|S\.%s\)?\s*==\s*Mine\.%s\b" % (N, N, N, N))
+        for nm, hit in (("状態の一覧 XGEAR_CC_MOVE_FIELDS", re.search(r"X\(\s*\w+\s*,\s*%s\s*\)" % N, macro)),
+                        ("NetState の並び", re.search(r"UPROPERTY\([^)]*\)[^;\n]*\b%s\b" % N, st_state)),
+                        ("NetOwn の並び", re.search(r"UPROPERTY\([^)]*\)[^;\n]*\b%s\b" % N, st_own)),
+                        ("写し NetOwn → NetState", re.search(r"\bNetState\.%s\s*=\s*NetOwn\.%s\b" % (N, N), pawn_c)),
+                        ("写し 運動 → NetState", re.search(r"\bNetState\.%s\s*=[^;]*\bMove->%s\b" % (N, N), pawn_c)),
+                        ("写し NetState → NetOwn", re.search(r"\bNetOwn\.%s\s*=\s*NetState\.%s\b" % (N, N), pawn_c)),
+                        ("CCApplyNet", re.search(r"\bB\.%s\s*=[^;]*\bS\.%s\b" % (N, N), apply_b)),
+                        ("照合 Reconcile の比べ", re.search(cmp_re, recon_b))):
+            if not hit:
+                bad.append("%s が %s に無い" % (N, nm))
+    if len(re.findall(r"\bbStakeSame\b", recon_b)) < 2:
+        bad.append("照合の結果（bStakeSame）が踏み直しの決めに入っていない")
+    rows.append({"key": "n4_ri_stake_state", "rule": "N-4", "n": len(bad), "limit": 0, "ok": not bad, "what": "杭の減速の運動の状態 2 欄が 8 か所（状態の一覧・NetState・NetOwn・写し 3・CCApplyNet・照合）にそろっている", "where": bad[:6]})
+    # 持ち主だけの欄（N-10）: オーバードライブ・ロック・自分の場の終わりは NetSkill の中・杭の減速は NetOwn / NetState の中だけ（NetSkill・NetOwn = COND_OwnerOnly・NetState = 配らない）
+    bad = []
+    own_at = {"OdUntil": ("FXGearCCNetSkill",), "HeatUntil": ("FXGearCCNetSkill",), "QLock": ("FXGearCCNetSkill",), "SlowOwnEnd": ("FXGearCCNetSkill",),
+              "StakeSlowClk": ("FXGearCCNetOwn", "FXGearCCNetState"), "StakeSlowPct": ("FXGearCCNetOwn", "FXGearCCNetState")}
+    own_ok = 0
+    for f in sorted(x for x in F if x.endswith(".h")):
+        rng = None
+        for i, l in enumerate(F[f].split("\n"), 1):
+            m = re.search(r"UPROPERTY\([^)]*\)[^;]*\b(OdUntil|HeatUntil|QLock|SlowOwnEnd|StakeSlowClk|StakeSlowPct)\b", l)
+            if not m:
+                continue
+            rng = rng if rng is not None else struct_ranges(F[f])
+            inner = [r_ for r_ in rng if r_[1] <= i <= r_[2]]
+            inner = min(inner, key=lambda r_: r_[2] - r_[1])[0] if inner else "（構造体の外）"
+            if not (f == "XGearCCNet.h" and inner in own_at[m.group(1)]):
+                bad.append("%s:%d（%s が %s の中 = 持ち主だけの器の外）" % (f, i, m.group(1), inner))
+            else:
+                own_ok += 1
+    if own_ok != 8:   # 証人（空振りの合格を防ぐ）= NetSkill の 4 欄 + NetOwn・NetState の 2 欄ずつ
+        bad.append("持ち主だけの器の中に見つけた宣言が %d 個（8 のはず = 見張りが空振りしている）" % own_ok)
+    for nm in ("NetSkill", "NetOwn"):
+        if not re.search(r"DOREPLIFETIME_CONDITION\(\s*AXGearCCPawn\s*,\s*%s\s*,\s*COND_OwnerOnly\s*\)" % nm, pawn_c):
+            bad.append("XGearCCPawn.cpp: %s が持ち主だけ（COND_OwnerOnly）で配られていない" % nm)
+    if "AXGearCCPawn::NetState" in reps:
+        bad.append("NetState が配られている（配らない器）")
+    rows.append({"key": "n10_ri_owner_only", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "オーバードライブの終わり・ロックの相手・自分の場の終わり・杭の減速が持ち主だけの器の中にしか無い", "where": bad[:6]})
+    # 回復の弾（N-7）: 回復は規則の Heal の 1 か所（飛んでいる弾の一覧の中）・規則も手元も HP を直に書かない
+    bad = []
+    sri = F.get("XGearCCSkillsRi.cpp", "")
+    calls = [i for i, l in enumerate(sri.split("\n"), 1) if re.search(r"(?<![\w:>.])Heal\s*\(", l)]
+    if len(calls) != 1:
+        bad.append("XGearCCSkillsRi.cpp: 回復の呼び出し Heal( が %d か所 %s（1 か所のはず）" % (len(calls), calls[:4]))
+    elif not re.search(r"(?<![\w:>.])Heal\s*\(", body_of(sri, r"void\s+UXGearCCRules::TickHealShots\s*\(")):
+        bad.append("XGearCCSkillsRi.cpp: 回復が飛んでいる弾の一覧（TickHealShots）の外")
+    _n, _w = count(F, ["XGearCCSkillsRi.cpp"], r"(->|\.)HP\s*(=[^=]|\+=|-=)")
+    bad += ["%s（規則が HP を直に書く = Heal を通らない）" % x for x in _w]
+    _n, _w = count(F, sorted(f for f in F if f.startswith(("XGearCCCombatView", "XGearCCHUD", "XGearCCSound", "XGearCCVfx", "XGearCCFx2"))), r"(->|\.)HP\s*(=[^=]|\+=|-=)|(?<![\w:])Heal\s*\(")
+    bad += ["%s（手元が HP を書く・回復を呼ぶ）" % x for x in _w]
+    rows.append({"key": "n7_ri_heal_shot", "rule": "N-7", "n": len(bad), "limit": 0, "ok": not bad, "what": "回復の弾の回復が規則の Heal の 1 か所だけ・手元に HP を書く行が無い", "where": bad[:6]})
+    # 分身への写しと比べ（監査 c N-10）: 杭の減速の残り・回復の弾の 5 欄・広げた StatusBits
+    bad = []
+    sk_c = F.get("XGearCCSkills.cpp", "")
+    sd, cd = body_of(sk_c, r"AXGearCCPawn\s*\*\s*UXGearCCRules::SpawnDecoy\s*\("), body_of(sk_c, r"void\s+UXGearCCRules::CompareDecoyRep\s*\(")
+    if not sd or not cd:
+        bad.append("SpawnDecoy か CompareDecoyRep が見つからない")
+    HEAL5 = ("HealTo", "HealT0", "HealDur", "HealSeq", "HealHitSeq")
+    for nm, pat in [("StatusBits", r"\bD->StatusBits\s*=\s*Of->StatusBits\b"),
+                    ("StakeSlowClk", r"\bD->Move->StakeSlowClk\s*=[^;]*\bOf->Move->StakeSlowClk\b"),
+                    ("StakeSlowPct", r"\bD->Move->StakeSlowPct\s*=\s*Of->Move->StakeSlowPct\b")] + [(N, r"\bD->%s\s*=\s*Of->%s\b" % (N, N)) for N in HEAL5]:
+        if sd and not re.search(pat, sd):
+            bad.append("SpawnDecoy が %s を写していない" % nm)
+    if cd and "GetLifetimeReplicatedProps" not in cd:
+        bad.append("CompareDecoyRep が複製の欄を全部まわしていない（選んだ欄だけ）")
+    for N in HEAL5:
+        if cd and re.search(r"\b%s\b" % N, cd):
+            bad.append("CompareDecoyRep が %s を名指しで扱う（比べから除いている恐れ）" % N)
+        if reps.get("AXGearCCPawn::%s" % N, {}).get("cond") != "ALL":
+            bad.append("AXGearCCPawn::%s が全員へ配られていない（比べの名札の欄に出ない）" % N)
+    rows.append({"key": "n10_ri_decoy_copy", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "分身へ杭の減速の残り・回復の弾の 5 欄・StatusBits を写し、比べが 5 欄を名札の欄で比べる", "where": bad[:6]})
+    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bQLock\b|\bRiHealShots\b|\bFXGearCCRiHealShot\b|\bStakeBurstT0\b|\bStakeDmgPend\b|\bStakeDmgFrom\b|\bStakeMsgAt\b")
+    row("n17_ri_bot_reads", "N-17", n, w, "bot の頭と目が、サーバーだけの技の欄（ロックの相手・飛んでいる弾・150 の控え・毎秒 40 のまとめ）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 
 
@@ -286,6 +402,14 @@ def selftest(reg):
             ("n17_brain_knows_pawn", "XGearCCBotBrain.cpp", "\n#include \"XGearCCExt.h\"\n"),   # 🔴 監査 段 5 a の抜け道 6: 禁じる名前の表に無いヘッダ
             ("n17_decoy_read_untagged", "XGearCCBots.cpp", "\nstatic bool _T25(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),
             ("n6_bot_outside_server", "XGearCCHUD.cpp", "\nstatic void _T26(UObject* O) { NewObject<UXGearCCBots>(O); }\n"),
+            # 🔴 RI1 段 2（DESIGN_ri1.md §14.9・§14.14 a〜c）: 技 3 つの網の行
+            ("n3_move_cvar_reads", "XGearCCStake.cpp", "\nstatic int32 GCCStakeTestKnob = 1;\n"),   # 監査 a: 杭の判定のファイルも運動の一覧で数える
+            ("n3_ri_move_reads", "XGearCCStake.cpp", "\nstatic int32 _T46() { return XGearCCCfg::RiOf(nullptr); }\n"),   # 運動の側が技の口を読む
+            ("n4_ri_stake_state", "XGearCCMovement.cpp", "", "Mine.StakeSlowPct == int32(S.StakeSlowPct) && ", "replace"),   # 照合から 1 欄を抜く
+            ("n10_ri_owner_only", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated) float OdUntil = 0.f;\n"),   # 全員向けの欄に書く
+            ("n7_ri_heal_shot", "XGearCCCombatView8.cpp", "\nstatic void _T50(AXGearCCPawn* P) { P->HP += 250.f; }\n"),   # 手元で HP を書く
+            ("n10_ri_decoy_copy", "XGearCCSkills.cpp", "", "D->HealSeq = Of->HealSeq; ", "replace"),   # 写しから 1 欄を抜く
+            ("n17_ri_bot_reads", "XGearCCBotEye.cpp", "\nstatic bool _T49(const AXGearCCPawn* P) { return P->Sk.QLock.IsValid(); }\n"),   # bot がサーバーだけのロックを読む
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
@@ -293,6 +417,7 @@ def selftest(reg):
         for ci, case in enumerate(cases):
             key, fname, inject = case[0], case[1], case[2]
             after = case[3] if len(case) > 3 else None   # 🔴 段 5: 錨の後ろへ差し込む例（印の中の読み）
+            mode = case[4] if len(case) > 4 else "after"   # 🔴 RI1 段 2: "replace" = 錨を inject に置き換える（行を抜く陰性対照）
             d = os.path.join(tmp, "%02d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
             shutil.copytree(SRC, d, ignore=lambda _d, names: [n for n in names if not n.startswith("XGearCC")])
             if after is None:
@@ -304,7 +429,7 @@ def selftest(reg):
                     print("  🔴 陰性対照 %s: 錨が %d 個（%s）" % (key, txt.count(after), after.strip()))
                     allok = False
                     continue
-                io.open(os.path.join(d, fname), "w", encoding="utf-8", newline="\n").write(txt.replace(after, after + inject))
+                io.open(os.path.join(d, fname), "w", encoding="utf-8", newline="\n").write(txt.replace(after, inject) if mode == "replace" else txt.replace(after, after + inject))
             rows, _i = audit(d, reg)
             r = next(x for x in rows if x["key"] == key)
             hit = (not r["ok"]) and r["n"] == base[key] + 1

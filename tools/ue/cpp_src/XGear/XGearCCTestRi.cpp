@@ -1,0 +1,945 @@
+// XGearCCTestRi — RI1 段 2 の台本 70〜73（作りの説明 = XGearCCTestRi.h の頭）。測るだけ = 規則と運動の式は読むだけ（入力・置き場・HP の減り〔ApplyDamage の口〕・奥の手・封印だけを台本が書く）
+#include "XGearCCTestRi.h"
+#include "XGearCCBoard.h"
+#include "XGearCCCfg.h"
+#include "XGearCCGameState.h"
+#include "XGearCCMovement.h"
+#include "XGearCCNet.h"
+#include "XGearCCPawn.h"
+#include "XGearCCRules.h"
+#include "XGearCCStake.h"
+#include "XGearCCStakeTable.h"
+#include "XGearCCTuning.h"
+#include "XGearCCWall.h"
+#include "CollisionQueryParams.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+
+using namespace XGearCC;
+
+#if UE_BUILD_SHIPPING
+
+bool XGearCCTestRi::DecoyNoCopy() { return false; }
+bool UXGearCCRules::TickTestRi() { return false; }
+
+#else
+
+static int32 GXGearCCRiDecoyNoCopy = 0;
+static FAutoConsoleVariableRef CVarXGearCCRiDecoyNoCopy(TEXT("xgear.CCRiDecoyNoCopy"), GXGearCCRiDecoyNoCopy,
+	TEXT("CC RI1 段 2 の台本 73 の陰性対照（サーバー）: 1 = 分身を出す時、杭の減速の残りと回復の弾の 5 欄を本物から写さない。既定 0 = 写す"), ECVF_Cheat);
+bool XGearCCTestRi::DecoyNoCopy() { return GXGearCCRiDecoyNoCopy != 0; }
+
+namespace
+{
+	// 機体ごとの控え（台本 72・73）
+	struct FRiMon
+	{
+		TWeakObjectPtr<AXGearCCPawn> P;
+		FString Who;
+		float Hp0 = -1.f;              // 台本が置いた時の HP（-1 = まだ数えない）
+		double TouchSec = 0.0;         // フレームの時刻で杭に触れていた秒（規則のダメージと同じ関数・同じ時刻）
+		double SlowSec = 0.0;          // 運動が遅かった秒（StakeSlowNow）
+		float MinK = 1.f;              // 杭の倍率のいちばん小さい値（StakeKStep）
+		int32 StepNotFrame = 0, FrameNotStep = 0, Both = 0;   // 刻みの「触れた」とフレームの「触れた」の食い違い（§14.14 問い 3 ⑥）
+		int32 LastTouchClk = 0, LastSlowClk = 0;              // 最後に刻みが触れたフレームの刻みの時計・その時の StakeSlowClk
+		float LastTouchNow = -1.f;     // その時のサーバーの時刻
+		float SlowEndNow = -1.f;       // 遅さが切れたサーバーの時刻
+		int32 SlowEndClk = 0;
+		bool bPrevSlow = false;
+		bool bEverTouch = false;
+		float FirstTouchNow = -1.f;
+		float VFree = 0.f, VSlowMin = 1.0e9f, VSlowLast = 0.f, VAfter = -1.f;   // 速さ m/s（走る機体）
+	};
+
+	struct FRiState
+	{
+		TWeakObjectPtr<UWorld> W;
+		int32 Mode = 0;
+		int32 Step = 0;
+		bool bFail = false;
+		FVector C = FVector::ZeroVector;   // 測る場所（世界・床）
+		float Yaw = 0.f;                   // 測る向き（世界のヨー）
+		float NextLogT = -1.f;
+		double PrevNow = -1.0, PrevPrevNow = -1.0;
+		TArray<FRiMon> M;
+		// 70
+		int64 Shots0 = 0; bool bFirePrev = false;
+		int64 NShot[3] = { 0, 0, 0 }; double PhSec[3] = { 0.0, 0.0, 0.0 };   // 0 ふつう / 1 オーバードライブ / 2 過熱（撃っていたフレームだけ）
+		int64 NShotOd[2] = { 0, 0 }, NShotHeat[2] = { 0, 0 }; double SecOd[2] = { 0.0, 0.0 }, SecHeat[2] = { 0.0, 0.0 };
+		float LastOdUntil = 0.f; int32 NOd = 0; float OdStart[2] = { -1.f, -1.f };
+		int32 Rej0 = 0, RejSeal = -1, RejCd = -1;
+		// 71
+		float Base1 = -1.f, Base2 = -1.f;   // 1 回目・2 回目を撃ったサーバーの時刻（撃たなかった = 決めた時刻で続ける）
+		float FireT[3] = { -1.f, -1.f, -1.f }, DurS[3] = { 0.f, 0.f, 0.f }, DistM[3] = { 0.f, 0.f, 0.f }, ArriveT[3] = { -1.f, -1.f, -1.f }, Healed[3] = { 0.f, 0.f, 0.f };
+		uint8 Seq0 = 0, HitSeq0 = 0; int32 NFire = 0, NHit = 0;
+		float HpPrev = 0.f;
+		int32 LockA1 = 0, LockFrames = 0, TapFrames = 0;
+		bool bLosDone = false, bWallBlocks = false; FString WallHit;
+		bool bDmg2 = false, bTapDown = false, bTapDone = false, bInjDone = false, bInjLogged = false; float InjT = -1.f, InjReady0 = 0.f; uint8 InjSeq0 = 0; bool bInjFired = false, bInjCd = false;
+		bool bKillDone = false; float ReadyAtKill = -1.f;
+		int32 Rej0Heal = 0, NoLock0 = 0, Lost0 = 0;
+		TWeakObjectPtr<AXGearCCWall> Wall;
+		// 72・73
+		bool bHaveField = false; FXGearCCField Fd; float Ts = -1.f; FVector PredPos = FVector::ZeroVector; float PredYaw = 0.f;
+		float LineBack = 0.f, LineFwd = 0.f, RunY = 0.f; bool bRun = false;
+		FVector Gap1 = FVector::ZeroVector, Gap2 = FVector::ZeroVector; int32 NGap = 0;
+		float BaseUlt = -1.f; int32 BaseRej = -1, BaseFields = -1; bool bBaseIn = false;
+		bool bGoneChecked = false; bool bGoneOk = false;
+		int32 SelfTouchFrames = 0, SelfSlowFrames = 0;
+		// 73
+		TArray<TWeakObjectPtr<AXGearCCPawn>> Dec; float DecT = -1.f;
+		int32 DecFrames = 0, DecSlowDiff[2] = { 0, 0 }, DecBitDiff[2] = { 0, 0 };
+		float SlowEndJ = -1.f, SlowEndD[2] = { -1.f, -1.f }; bool bPrevSlowJ = false, bPrevSlowD[2] = { false, false };
+		int32 LeftJ0 = 0, LeftD0[2] = { 0, 0 }; float LeftSecJ0 = 0.f;
+	};
+	FRiState GRi;
+
+	FVector RiTFieldLocalToWorld(const FVector& Pos, float YawDeg, float Rm, float Lx, float Ly)
+	{
+		const float Sc = Rm / XGearCCStakeTable::BaseRm;
+		const float Yr = FMath::DegreesToRadians(YawDeg);
+		const float Cy = FMath::Cos(Yr), Sy = FMath::Sin(Yr);
+		return FVector(Pos.X + (Cy * Lx - Sy * Ly) * Sc, Pos.Y + (Sy * Lx + Cy * Ly) * Sc, Pos.Z);
+	}
+	float RiTFieldLocalX(const FVector& Pos, float YawDeg, float Rm, const FVector& Wp)
+	{
+		const float Yr = FMath::DegreesToRadians(YawDeg);
+		return (FMath::Cos(Yr) * float(Wp.X - Pos.X) + FMath::Sin(Yr) * float(Wp.Y - Pos.Y)) * XGearCCStakeTable::BaseRm / FMath::Max(Rm, 0.1f);
+	}
+	XGearCCStake::FField RiTStakeField(const FXGearCCField& Fd)   // 波括弧の初期化 = 写しへの代入を網の監査の N-1（区画の終わる時刻）と取り違えさせない（XGearCCMovement.cpp の杭のループと同じ）
+	{
+		return XGearCCStake::FField{ FVector(Fd.Pos), Fd.R, Fd.Yaw, Fd.StartTime, Fd.EndTime };
+	}
+	XGearCCStake::FBodyBox RiTBoxOf(const AXGearCCPawn* P)
+	{
+		XGearCCStake::FBodyBox B;
+		B.Center = P->GetActorLocation();
+		B.YawDeg = float(P->GetActorRotation().Yaw);
+		if (P->Move) { B.HalfLen = P->Move->HalfLenCm; B.HalfWid = P->Move->HalfWidCm; B.HalfHeight = P->Move->HalfHeightCm; }
+		return B;
+	}
+	float RiTSpeedMps(const AXGearCCPawn* P) { return float(P->GetVelocity().Size2D()) / 100.f; }
+	const TCHAR* RiTYN(bool b) { return b ? TEXT("はい") : TEXT("いいえ"); }
+
+	// 拠点の区画 + 16 m・コアのまわり 55 m（盤面の m）= 台本の機体を置かない（拠点の中は効果もダメージも効かない・自然に回復する）
+	bool RiTBadSpot(const UXGearCCBoard* B, const FVector2D& Mp)
+	{
+		if (Mp.Size() < 55.f) { return true; }
+		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("base") && FVector2D::Distance(S.P, Mp) < 26.f + 16.f) { return true; } }
+		return false;
+	}
+
+	// 盤面の格子から、平らで物の無い所を探す（拠点の区画 + 16 m・コアのまわり 55 m を除く = XGearCCTestWall.cpp の FindSites と同じ作り）。
+	//   DiskM = 中心のまわりの床が平ら（± 40 cm・4 m の格子）/ BackM・FwdM = 向きの線（機体の通る幅 5 m）が平らで物が無い
+	bool RiTFindSite(UWorld* W, float DiskM, float BackM, float FwdM, FVector& OutC, float& OutYaw, int64& OutTraces)
+	{
+		const UXGearCCBoard* B = UXGearCCBoard::Get(W);
+		if (!W || !B) { return false; }
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCRiTestSite), false);
+		auto Bad = [&](const FVector2D& Mp) -> bool { return RiTBadSpot(B, Mp); };
+		auto Floor = [&](const FVector& P, float Z0, float& OutZ) -> bool
+		{
+			FHitResult H;
+			++OutTraces;
+			if (!W->LineTraceSingleByObjectType(H, FVector(P.X, P.Y, Z0 + 600.f), FVector(P.X, P.Y, Z0 - 400.f), Obj, Q)) { return false; }
+			if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }
+			OutZ = float(H.ImpactPoint.Z);
+			return true;
+		};
+		const float Yaws[8] = { 0.f, 90.f, 180.f, 270.f, 45.f, 135.f, 225.f, 315.f };
+		for (int32 Iy = -192; Iy <= 192; Iy += 8)
+		{
+			for (int32 Ix = -224; Ix <= 224; Ix += 8)
+			{
+				if (OutTraces > 400000) { return false; }
+				const FVector2D Mp(float(Ix), float(Iy));
+				if (Bad(Mp)) { continue; }
+				const FVector Wc = UXGearCCBoard::MapToWorld(Mp);
+				FHitResult H;
+				++OutTraces;
+				if (!W->LineTraceSingleByObjectType(H, Wc + FVector(0.f, 0.f, 900.f), Wc - FVector(0.f, 0.f, 900.f), Obj, Q)) { continue; }
+				if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { continue; }
+				const float Z0 = float(H.ImpactPoint.Z);
+				bool bOk = true;
+				for (float a = -DiskM; a <= DiskM + 0.1f && bOk; a += 4.f)
+				{
+					for (float b = -DiskM; b <= DiskM + 0.1f && bOk; b += 4.f)
+					{
+						if (a * a + b * b > DiskM * DiskM + 0.1f) { continue; }
+						const FVector P = Wc + FVector(a * 100.f, b * 100.f, 0.f);
+						if (Bad(UXGearCCBoard::WorldToMap(P))) { bOk = false; break; }
+						float Z = 0.f;
+						bOk = Floor(P, Z0, Z) && FMath::Abs(Z - Z0) <= 40.f;
+					}
+				}
+				if (!bOk) { continue; }
+				for (const float Yaw : Yaws)
+				{
+					const float Yr = FMath::DegreesToRadians(Yaw);
+					const FVector D(FMath::Cos(Yr), FMath::Sin(Yr), 0.f);
+					bool bLine = true;
+					for (float s = -BackM; s <= FwdM + 0.1f && bLine; s += 4.f)
+					{
+						const FVector P = FVector(Wc.X, Wc.Y, Z0) + D * (s * 100.f);
+						if (Bad(UXGearCCBoard::WorldToMap(P))) { bLine = false; break; }
+						float Z = 0.f;
+						bLine = Floor(P, Z0, Z) && FMath::Abs(Z - Z0) <= 40.f;
+						if (bLine)
+						{
+							++OutTraces;
+							bLine = !W->OverlapAnyTestByObjectType(FVector(P.X, P.Y, Z0 + 140.f), FQuat(FRotator(0.f, Yaw, 0.f)), Obj, FCollisionShape::MakeBox(FVector(220.f, 260.f, 80.f)), Q);
+						}
+					}
+					if (!bLine) { continue; }
+					OutC = FVector(Wc.X, Wc.Y, Z0);
+					OutYaw = Yaw;
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+bool UXGearCCRules::TickTestRi()
+{
+	const int32 Mode = RuleTestMode();
+	if (Mode < 70 || Mode > 73) { return false; }
+	UWorld* W = GetWorld();
+	if (!W || !GS) { return true; }
+	if (GRi.W.Get() != W || GRi.Mode != Mode) { GRi = FRiState(); GRi.W = W; GRi.Mode = Mode; }   // 世界が替わった = 初めから（静的な控えを前の世界から持ち越さない）
+	if (!InPlay()) { return false; }   // 試合の前と後 = 台本 62・63 と同じ（何もしない）
+	if (GRi.bFail) { return true; }
+	const float T = GS->Elapsed();
+	const float Tn = Now();
+	auto Fail = [&](const TCHAR* Why)
+	{
+		GRi.bFail = true;
+		UE_LOG(LogTemp, Error, TEXT("[CC-RITEST] 🔴 台本 %d（口 %d）: %s = 何も測っていない"), Mode, RRi, Why);
+	};
+	auto Pick = [&](int32 Role, int32 Team, const TArray<AXGearCCPawn*>& Not) -> AXGearCCPawn*
+	{
+		for (const FHome& H : Homes)
+		{
+			AXGearCCPawn* P = H.P.Get();
+			if (!P || !P->Move || P->bDead || P->bIsDecoy || P->IsPlayerControlled() || Not.Contains(P)) { continue; }
+			if ((Role >= 0 && P->RoleIdx != Role) || (Team >= 0 && P->Team != Team)) { continue; }
+			return P;
+		}
+		return nullptr;
+	};
+	auto Quiet = [](AXGearCCPawn* P)
+	{
+		P->Move->bFire = false; P->Move->bSkillQ = false; P->Move->bSkillE = false; P->Move->bSkillF = false; P->Move->bSkillAlt = false;
+	};
+	auto Put = [&](AXGearCCPawn* P, const FVector& Wp, float WYaw)
+	{
+		P->PlaceAtLevel(UXGearCCBoard::WorldToMap(Wp), -WYaw, float(Wp.Z) / 100.f);   // 盤面のヨー = − 世界のヨー
+		P->SetDrive(0.f, 0.f, true);
+		Quiet(P);
+	};
+	auto Mine = [&](const AXGearCCPawn* P) -> bool
+	{
+		for (const FRiMon& Mn : GRi.M) { if (Mn.P.Get() == P) { return true; } }
+		return false;
+	};
+	auto HoldOthers = [&]()   // 台本の機体・人・分身のほかは止めて撃たない
+	{
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			AXGearCCPawn* P = *It;
+			if (!P->Move || P->IsPlayerControlled() || P->bIsDecoy || Mine(P)) { continue; }
+			P->SetDrive(0.f, 0.f, true);
+			Quiet(P);
+		}
+	};
+	auto AddMon = [&](AXGearCCPawn* P, const TCHAR* Who) { FRiMon Mn; Mn.P = P; Mn.Who = Who; Mn.Hp0 = P->HP; GRi.M.Add(Mn); };
+	auto MonP = [&](int32 i) -> AXGearCCPawn* { return GRi.M.IsValidIndex(i) ? GRi.M[i].P.Get() : nullptr; };
+	auto Nm = [](const AXGearCCPawn* P) -> FString { return P ? FString::Printf(TEXT("%s〔役 %d・チーム %d〕"), *P->GetName(), P->RoleIdx, P->Team) : FString(TEXT("—")); };
+	auto MapS = [](const FVector& Wp) -> FString { const FVector2D Mp = UXGearCCBoard::WorldToMap(Wp); return FString::Printf(TEXT("盤面 %.1f, %.1f"), Mp.X, Mp.Y); };
+
+	// ════ 台本 70 オーバードライブ（アサルトの E）════
+	//   4.0 撃ち始め（最後まで押し続ける）/ 6.0 封印 1.0 秒 / 6.3 E（封印 = 退ける）/ 8.0 E（1 回目）/ 1 回目 + 13.0 E（再使用 = 退ける）/ + 14.1 E（2 回目）
+	//   弾 = ShotsFired の増え（台本の機体のほかは撃たない）。前のフレームの TickCombat が撃った弾を、そのフレームの時刻の相（ふつう / 効き目 / 過熱）へ足す
+	if (Mode == 70)
+	{
+		if (GRi.Step == 0)
+		{
+			if (T < 3.f) { return true; }
+			AXGearCCPawn* As = Pick(0, -1, {});
+			if (!As) { Fail(TEXT("アサルトの bot が居ない")); return true; }
+			int64 Tr = 0;
+			if (!RiTFindSite(W, 6.f, 0.f, 0.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("置く所が見つからない")); return true; }
+			AddMon(As, TEXT("アサルト"));
+			Put(As, GRi.C, GRi.Yaw);
+			GRi.Shots0 = ShotsFired;
+			GRi.Step = 1;
+			const FWeapon& Wp = XGearCCCfg::WeaponOf(As->RoleIdx, RTune);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 70（口 %d）: %s を %s・向き %.0f° に置いた（線の引き %lld 本）｜ 表の間隔 %.4f 秒（%.2f /秒）・1 回に %d 発 ｜ 4.0 撃ち始め・6.0 封印 1 秒・6.3 E・8.0 E・1 回目 + 13.0 E・+ 14.1 E"),
+			       T, RRi, *Nm(As), *MapS(GRi.C), GRi.Yaw, Tr, Wp.Interval, 1.f / FMath::Max(Wp.Interval, 0.001f), Wp.Count);
+			return true;
+		}
+		AXGearCCPawn* As = MonP(0);
+		if (!As || !As->Move || As->bDead) { Fail(TEXT("アサルトが居なくなった")); return true; }
+		HoldOthers();
+		const FXGearCCSkillState& K = As->Sk;
+		// 効き目の始まり（前のフレームの規則が書いた）= 前のフレームの弾を数えるより先に
+		if (K.OdUntil != GRi.LastOdUntil && K.OdUntil > 0.f)
+		{
+			GRi.LastOdUntil = K.OdUntil;
+			if (GRi.NOd < 2) { GRi.OdStart[GRi.NOd] = K.OdUntil - Ri::OdSec; }
+			++GRi.NOd;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 70: オーバードライブ %d 回目が始まった（始め %.3f・効き目の終わり %.3f・過熱の終わり %.3f・再使用が明ける %.3f・旗 %d）"),
+			       T, GRi.NOd, K.OdUntil - Ri::OdSec, K.OdUntil, K.HeatUntil, K.OdReadyAt, int32(As->StatusBits));
+		}
+		if (GRi.PrevNow >= 0.0)
+		{
+			const int64 Dr = ShotsFired - GRi.Shots0;
+			const double Tp = GRi.PrevNow;
+			const int32 Ph = (Tp < double(K.OdUntil)) ? 1 : ((Tp < double(K.HeatUntil)) ? 2 : 0);
+			const double Dtp = (GRi.PrevPrevNow >= 0.0) ? (GRi.PrevNow - GRi.PrevPrevNow) : 0.0;
+			if (GRi.bFirePrev)
+			{
+				GRi.NShot[Ph] += Dr; GRi.PhSec[Ph] += Dtp;
+				const int32 Oi = FMath::Clamp(GRi.NOd - 1, 0, 1);
+				if (Ph == 1) { GRi.NShotOd[Oi] += Dr; GRi.SecOd[Oi] += Dtp; }
+				if (Ph == 2) { GRi.NShotHeat[Oi] += Dr; GRi.SecHeat[Oi] += Dtp; }
+			}
+			else if (Dr != 0) { UE_LOG(LogTemp, Error, TEXT("[CC-RITEST] 🔴 t=%.2f 台本 70: 撃っていないフレームに弾が %lld 発（台本の機体のほかが撃った = 数えが濁る）"), T, Dr); }
+		}
+		GRi.Shots0 = ShotsFired;
+		GRi.PrevPrevNow = GRi.PrevNow; GRi.PrevNow = double(Tn);
+		const bool bFireNow = (T >= 4.0f) && GRi.Step < 9;
+		As->SetDrive(0.f, 0.f, true);
+		As->Move->bFire = bFireNow;
+		GRi.bFirePrev = bFireNow;
+		As->Move->FireYawDeg = GRi.Yaw; As->Move->FirePitchDeg = 3.f;
+		As->Move->bSkillQ = false; As->Move->bSkillF = false; As->Move->bSkillAlt = false;
+		if (GRi.Step == 1 && T >= 6.0f)
+		{
+			As->Sk.SilenceT = 1.0f;
+			GRi.Rej0 = RiOdRejects;
+			GRi.Step = 2;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 70: 封印 1.0 秒を掛けた（6.3 秒の E = 退けるはず）"), T);
+		}
+		if (GRi.Step == 2 && T >= 7.5f)
+		{
+			GRi.RejSeal = RiOdRejects - GRi.Rej0;
+			GRi.Step = 3;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 70: 封印中の E → 退けた %d・始まり %d 回（封印の残り %.2f 秒）"), T, GRi.RejSeal, GRi.NOd, FMath::Max(K.SilenceT, 0.f));
+		}
+		bool bE = (T >= 6.3f && T < 6.45f) || (T >= 8.0f && T < 8.15f);
+		if (GRi.NOd >= 1)
+		{
+			const float S1 = GRi.OdStart[0];
+			if (Tn >= S1 + 13.0f && Tn < S1 + 13.15f) { bE = true; }
+			if (Tn >= S1 + 14.1f && Tn < S1 + 14.25f) { bE = true; }
+			if (GRi.Step == 3 && Tn >= S1 + 13.6f)
+			{
+				GRi.RejCd = RiOdRejects - GRi.Rej0 - FMath::Max(GRi.RejSeal, 0);
+				GRi.Step = 4;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 70: 1 回目 + 13.0 秒の E → 退けた %d・始まり %d 回（再使用が明けるまで %.2f 秒）"), T, GRi.RejCd, GRi.NOd, K.OdReadyAt - Tn);
+			}
+		}
+		As->Move->bSkillE = bE;
+		const float EndAt = (GRi.NOd >= 2) ? GRi.OdStart[1] + Ri::OdSec + Ri::HeatSec + 2.0f : -1.f;
+		if (GRi.Step < 9 && ((EndAt > 0.f && Tn >= EndAt) || T >= 34.f))
+		{
+			GRi.Step = 9;
+			As->Move->bFire = false;
+			auto Rate = [](int64 N, double S) { return S > 0.0 ? double(N) / S : 0.0; };
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 70 まとめ（口 %d）: ふつう %lld 発 / %.2f 秒 = %.2f /秒 ｜ オーバードライブ 1 回目 %lld 発 / %.2f 秒 = %.2f /秒・2 回目 %lld 発 / %.2f 秒 = %.2f /秒 ｜ 過熱 1 回目 %lld 発 / %.2f 秒・2 回目 %lld 発 / %.2f 秒 ｜ 始まり %d 回（1 回目 → 2 回目 %.2f 秒）｜ 退けた: 封印中 %d・1 回目 + 13 秒 %d"),
+			       RRi, GRi.NShot[0], GRi.PhSec[0], Rate(GRi.NShot[0], GRi.PhSec[0]),
+			       GRi.NShotOd[0], GRi.SecOd[0], Rate(GRi.NShotOd[0], GRi.SecOd[0]), GRi.NShotOd[1], GRi.SecOd[1], Rate(GRi.NShotOd[1], GRi.SecOd[1]),
+			       GRi.NShotHeat[0], GRi.SecHeat[0], GRi.NShotHeat[1], GRi.SecHeat[1],
+			       GRi.NOd, (GRi.NOd >= 2) ? GRi.OdStart[1] - GRi.OdStart[0] : -1.f, GRi.RejSeal, GRi.RejCd);
+			LogRi(TEXT("台本 70 の終わり"));
+		}
+		return true;
+	}
+
+	// ════ 台本 71 回復の弾（サポートの Q）════
+	//   S = サポート・A1 = 20 m 先の味方（間に止めた結晶の壁）・A2 = 向きから 45° の 50 m の味方
+	//   4.0〜5.0 A1 を狙って押す → 離す（1 回目）/ 1 回目 + 2.0 押す（再使用 = 退ける）/ + 11.5 押す（残り 0.5 秒 = 退ける）/ + 12.3 空へ向けて押す・離す（ロック無し）
+	//   + 13.0 短い押し（刻みが押しを 1 度見たら離す = 2 回目）/ 2 回目 + 12.3 押した印と離した印を同じ回りに注入 / + 13.0 A2 を狙う（3 回目）→ 撃って 0.6 秒で A2 を倒す
+	if (Mode == 71)
+	{
+		if (GRi.Step == 0)
+		{
+			if (T < 3.f) { return true; }
+			AXGearCCPawn* S = Pick(2, -1, {});
+			AXGearCCPawn* A1 = S ? Pick(-1, S->Team, { S }) : nullptr;
+			AXGearCCPawn* A2 = (S && A1) ? Pick(-1, S->Team, { S, A1 }) : nullptr;
+			if (!S || !A1 || !A2) { Fail(TEXT("サポートと味方 2 機がそろわない")); return true; }
+			int64 Tr = 0;
+			if (!RiTFindSite(W, 0.f, 0.f, 52.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("線 52 m の置く所が見つからない")); return true; }
+			const FVector D = FRotator(0.f, GRi.Yaw, 0.f).Vector();
+			FCollisionObjectQueryParams Ob;
+			Ob.AddObjectTypesToQuery(ECC_WorldStatic);
+			const FCollisionQueryParams Qa(SCENE_QUERY_STAT(XGearCCRiTestA2), false);
+			FVector A2p = FVector::ZeroVector;
+			float A2Deg = 0.f;
+			bool bA2 = false;
+			const float Tries[4] = { 45.f, -45.f, 60.f, -60.f };   // 照準の 15° の内で A1 と重ならない向き
+			for (const float Da : Tries)
+			{
+				const FVector P = GRi.C + FRotator(0.f, GRi.Yaw + Da, 0.f).Vector() * 5000.f;
+				FHitResult H;
+				if (!W->LineTraceSingleByObjectType(H, P + FVector(0.f, 0.f, 600.f), P - FVector(0.f, 0.f, 600.f), Ob, Qa)) { continue; }
+				if (FMath::Abs(float(H.ImpactPoint.Z) - float(GRi.C.Z)) > 300.f) { continue; }
+				if (const UXGearCCBoard* Bd = UXGearCCBoard::Get(W)) { if (RiTBadSpot(Bd, UXGearCCBoard::WorldToMap(P))) { continue; } }   // 拠点の中ではダメージが効かない = 届く前に倒せない
+				if (W->OverlapAnyTestByObjectType(FVector(P.X, P.Y, H.ImpactPoint.Z + 140.f), FQuat::Identity, Ob, FCollisionShape::MakeBox(FVector(220.f, 220.f, 80.f)), Qa)) { continue; }
+				A2p = FVector(P.X, P.Y, H.ImpactPoint.Z);
+				A2Deg = Da;
+				bA2 = true;
+				break;
+			}
+			if (!bA2) { Fail(TEXT("A2 を置く所（50 m・± 45〜60°）が見つからない")); return true; }
+			AddMon(S, TEXT("サポート")); AddMon(A1, TEXT("A1 味方（20 m・壁の向こう）")); AddMon(A2, TEXT("A2 味方（50 m・届く前に倒す）"));
+			Put(S, GRi.C, GRi.Yaw);
+			Put(A1, GRi.C + D * 2000.f, GRi.Yaw + 180.f);
+			Put(A2, A2p, GRi.Yaw + 180.f);
+			// 見通しを塞ぐ結晶の壁 = サポートと A1 の真ん中に止めて置く（XGearCCTestWall.cpp の SpawnStopped と同じ道・置いて 1.0 秒で固まる）
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Wp = GRi.C + D * 1000.f;
+			if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), Wp, FRotator(0.f, GRi.Yaw, 0.f), SP))
+			{
+				Wl->WaveOwner = S;
+				Wl->ServerInitWave(S->Team, Wp, GRi.Yaw, Tn, Alt::WaveSpeedMps * 100.f, Alt::WaveMaxM * 100.f);
+				Wl->ServerStopWave(Tn, 0.f, TEXT("台本 71 = 見通しを塞ぐ"));
+				GRi.Wall = Wl;
+			}
+			// A1 の HP を上限 − 400 へ（規則の ApplyDamage の口・撃った者なし）
+			const float Cut = A1->HP - (A1->MaxHP - 400.f);
+			if (Cut > 0.f) { ApplyDamage(A1, Cut, nullptr, TEXT("台本 71")); }
+			GRi.HpPrev = A1->HP;
+			GRi.Seq0 = S->HealSeq; GRi.HitSeq0 = S->HealHitSeq;
+			GRi.Rej0Heal = RiHealRejects; GRi.NoLock0 = RiHealNoLock; GRi.Lost0 = RiHealLost;
+			GRi.Step = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71（口 %d）: S %s を %s・向き %.0f°（線の引き %lld 本）｜ A1 %s 20 m 先（HP %.0f / %.0f）｜ A2 %s 向き %+.0f° の 50 m ｜ 壁 %s（10 m 先）"),
+			       T, RRi, *Nm(S), *MapS(GRi.C), GRi.Yaw, Tr, *Nm(A1), A1->HP, A1->MaxHP, *Nm(A2), A2Deg, GRi.Wall.IsValid() ? TEXT("置いた") : TEXT("🔴 出せなかった"));
+			return true;
+		}
+		AXGearCCPawn* S = MonP(0);
+		AXGearCCPawn* A1 = MonP(1);
+		AXGearCCPawn* A2 = MonP(2);
+		if (!S || !S->Move || S->bDead || !A1 || !A1->Move || A1->bDead) { Fail(TEXT("サポートか A1 が居なくなった")); return true; }
+		HoldOthers();
+		S->SetDrive(0.f, 0.f, true); S->Move->bFire = false; S->Move->bSkillE = false; S->Move->bSkillF = false; S->Move->bSkillAlt = false;
+		A1->SetDrive(0.f, 0.f, true); Quiet(A1);
+		if (A2 && A2->Move && !A2->bDead) { A2->SetDrive(0.f, 0.f, true); Quiet(A2); }
+		// 撃った・届いた（前のフレームの規則が書いた全員向けの欄 = 手元の見えと同じ物）
+		if (S->HealSeq != GRi.Seq0)
+		{
+			GRi.Seq0 = S->HealSeq;
+			const AXGearCCPawn* To = S->HealTo.Get();
+			const float Dm = To ? float(FVector::Dist(S->GetActorLocation(), To->GetActorLocation())) / 100.f : 0.f;
+			if (GRi.NFire < 3) { GRi.FireT[GRi.NFire] = S->HealT0; GRi.DurS[GRi.NFire] = S->HealDur; GRi.DistM[GRi.NFire] = Dm; }
+			++GRi.NFire;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 撃った %d 回目（相手 %s・撃った時刻 %.3f・飛ぶ %.3f 秒・今の距離 %.1f m ÷ 22.5 = %.3f）"),
+			       T, GRi.NFire, *Nm(To), S->HealT0, S->HealDur, Dm, Dm / 22.5f);
+		}
+		if (S->HealHitSeq != GRi.HitSeq0)
+		{
+			GRi.HitSeq0 = S->HealHitSeq;
+			const int32 i = GRi.NHit;
+			++GRi.NHit;
+			const float Got = A1->HP - GRi.HpPrev;
+			if (i < 3) { GRi.ArriveT[i] = Tn; GRi.Healed[i] = Got; }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 届いた %d 回目（このフレームの時刻 − 撃った時刻 = %.3f 秒・数の上の飛ぶ秒 %.3f）・A1 の HP %.0f → %.0f（%+.0f）"),
+			       T, GRi.NHit, (GRi.NFire >= 1) ? Tn - GRi.FireT[FMath::Clamp(GRi.NFire - 1, 0, 2)] : -1.f, (GRi.NFire >= 1) ? GRi.DurS[FMath::Clamp(GRi.NFire - 1, 0, 2)] : -1.f, GRi.HpPrev, A1->HP, Got);
+		}
+		GRi.HpPrev = A1->HP;
+		if (GRi.Base1 < 0.f && GRi.NFire >= 1) { GRi.Base1 = GRi.FireT[0]; }
+		if (GRi.Base1 < 0.f && T >= 6.0f) { GRi.Base1 = Tn - 1.0f; UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 1 回目が出なかった = 決めた時刻（離した 5.0 秒）で続ける"), T); }
+		if (GRi.Base1 >= 0.f && GRi.Base2 < 0.f && GRi.NFire >= 2) { GRi.Base2 = GRi.FireT[1]; }
+		if (GRi.Base1 >= 0.f && GRi.Base2 < 0.f && Tn >= GRi.Base1 + 14.5f) { GRi.Base2 = GRi.Base1 + 13.05f; UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 2 回目が出なかった = 決めた時刻で続ける"), T); }
+		auto YawTo = [&](const AXGearCCPawn* Tg) { return float((Tg->GetActorLocation() - S->GetActorLocation()).Rotation().Yaw); };
+		float AimYaw = YawTo(A1), AimPitch = 0.f;
+		bool bQ = (T >= 4.0f && T < 5.0f);   // 1 回目（壁越しの A1）
+		if (bQ)
+		{
+			++GRi.LockFrames;
+			if (S->Sk.QLock.Get() == A1) { ++GRi.LockA1; }
+		}
+		if (T >= 4.5f && !GRi.bLosDone)
+		{
+			GRi.bLosDone = true;
+			FHitResult H;
+			FCollisionObjectQueryParams Ob;
+			Ob.AddObjectTypesToQuery(ECC_WorldStatic);
+			Ob.AddObjectTypesToQuery(ECC_WorldDynamic);
+			FCollisionQueryParams Qp(SCENE_QUERY_STAT(XGearCCRiTestLos), false);
+			Qp.AddIgnoredActor(S);
+			Qp.AddIgnoredActor(A1);
+			GRi.bWallBlocks = W->LineTraceSingleByObjectType(H, S->GetActorLocation() + FVector(0.f, 0.f, 60.f), A1->GetActorLocation() + FVector(0.f, 0.f, 60.f), Ob, Qp);
+			GRi.WallHit = (GRi.bWallBlocks && H.GetActor()) ? FString::Printf(TEXT("%s %s"), *H.GetActor()->GetClass()->GetName(), *H.GetActor()->GetName()) : FString(TEXT("なし"));
+			const AXGearCCPawn* Ln = S->NetSkill.QLock.Get();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 見通し（S の目 → A1 の目）= %s（当たった物 %s）｜ 規則のロック %s・持ち主の器のロック %s"),
+			       T, GRi.bWallBlocks ? TEXT("塞がれている") : TEXT("通っている"), *GRi.WallHit, *Nm(S->Sk.QLock.Get()), *Nm(Ln));
+		}
+		if (GRi.Base1 >= 0.f)
+		{
+			const float B1 = GRi.Base1;
+			if (Tn >= B1 + 2.0f && Tn < B1 + 2.3f) { bQ = true; }   // 再使用の中に押す（退ける）・離す（何も出ない）
+			if (Tn >= B1 + 11.0f && !GRi.bDmg2)
+			{
+				GRi.bDmg2 = true;
+				const float Cut = A1->HP - (A1->MaxHP - 400.f);
+				if (Cut > 0.f) { ApplyDamage(A1, Cut, nullptr, TEXT("台本 71")); }
+				GRi.HpPrev = A1->HP;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: A1 の HP を上限 − 400 へ戻した（%.0f）"), T, A1->HP);
+			}
+			if (Tn >= B1 + 11.5f && Tn < B1 + 11.65f) { bQ = true; }   // 再使用の残り 0.5 秒（退ける）
+			if (Tn >= B1 + 12.3f && Tn < B1 + 12.7f) { bQ = true; AimYaw = GRi.Yaw; AimPitch = 75.f; }   // 空へ向けて押す・離す = ロック無し
+			if (Tn >= B1 + 13.0f && !GRi.bTapDone)   // 短い押し: 刻みが押しを 1 度見たら離す
+			{
+				bQ = true;
+				++GRi.TapFrames;
+				if (S->Move->bPrevSkQ)
+				{
+					bQ = false;
+					GRi.bTapDone = true;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 短い押し = 刻みが押しを見た → 離す（押していたフレーム %d・規則のロック %s）"), T, GRi.TapFrames, *Nm(S->Sk.QLock.Get()));
+				}
+			}
+		}
+		if (GRi.Base2 >= 0.f)
+		{
+			const float B2 = GRi.Base2;
+			if (Tn >= B2 + 12.3f && !GRi.bInjDone)
+			{
+				GRi.bInjDone = true;
+				GRi.InjT = Tn; GRi.InjReady0 = S->Sk.HealReadyAt; GRi.InjSeq0 = S->HealSeq;
+				S->Move->SkillEdge |= uint8(1 | 16);   // 押した印と離した印を同じ回りに入れる（入力の経路は通らない = 規則の決まりだけを見る）
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 印の注入 = 押した + 離したを同じ回りに（照準 = A1・刻みの押し %d・前のロック %s・再使用が明ける %.3f）"),
+				       T, S->Move->bPrevSkQ ? 1 : 0, *Nm(S->Sk.QLock.Get()), S->Sk.HealReadyAt);
+			}
+			if (GRi.bInjDone && !GRi.bInjLogged && Tn >= GRi.InjT + 0.4f)
+			{
+				GRi.bInjLogged = true;
+				GRi.bInjFired = S->HealSeq != GRi.InjSeq0;
+				GRi.bInjCd = S->Sk.HealReadyAt != GRi.InjReady0;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: 印の注入の結果 = 撃った %s（撃った数 %d → %d）・再使用が始まった %s（明け %.3f → %.3f）"),
+				       T, RiTYN(GRi.bInjFired), int32(GRi.InjSeq0), int32(S->HealSeq), RiTYN(GRi.bInjCd), GRi.InjReady0, S->Sk.HealReadyAt);
+			}
+			if (Tn >= B2 + 13.0f && Tn < B2 + 13.4f && A2 && !A2->bDead) { bQ = true; AimYaw = YawTo(A2); }   // 3 回目（A2・50 m）
+		}
+		if (GRi.NFire >= 3 && !GRi.bKillDone && Tn >= GRi.FireT[2] + 0.6f && A2 && !A2->bDead)
+		{
+			GRi.bKillDone = true;
+			GRi.ReadyAtKill = S->Sk.HealReadyAt;
+			ApplyDamage(A2, 1.0e6f, nullptr, TEXT("台本 71（届く前に倒す）"));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 71: A2 を倒した（3 回目は撃って %.2f 秒で届くはずだった・倒れた %d）・再使用が明ける %.3f"), T, GRi.DurS[2], A2->bDead ? 1 : 0, S->Sk.HealReadyAt);
+		}
+		S->Move->bSkillQ = bQ && GRi.Step < 9;
+		S->Move->FireYawDeg = AimYaw; S->Move->FirePitchDeg = AimPitch;
+		if (GRi.Step < 9 && ((GRi.NFire >= 3 && Tn >= GRi.FireT[2] + 4.0f) || T >= 45.f))
+		{
+			GRi.Step = 9;
+			const bool bRefund = GRi.ReadyAtKill >= 0.f && S->Sk.HealReadyAt != GRi.ReadyAtKill;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 71 まとめ（口 %d）: 撃った %d・届いた %d・ロック無しで離した %d・押した時に退けた %d・届く前に消えた %d ｜ 1 回目: 見通し %s（%s）・押していた %d フレームのうち A1 にロック %d・距離 %.1f m・飛ぶ %.3f 秒（÷ 22.5 = %.3f）・届いたフレーム − 撃った = %.3f 秒・回復 %+.0f"),
+			       RRi, GRi.NFire, GRi.NHit, RiHealNoLock - GRi.NoLock0, RiHealRejects - GRi.Rej0Heal, RiHealLost - GRi.Lost0,
+			       GRi.bWallBlocks ? TEXT("塞がれている") : TEXT("通っている"), *GRi.WallHit, GRi.LockFrames, GRi.LockA1, GRi.DistM[0], GRi.DurS[0], GRi.DistM[0] / 22.5f,
+			       GRi.ArriveT[0] >= 0.f ? GRi.ArriveT[0] - GRi.FireT[0] : -1.f, GRi.Healed[0]);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 71 まとめ（続き）: 2 回目（短い押し %d フレーム）= 1 回目から %.2f 秒・回復 %+.0f ｜ 注入（押した + 離したを同じ回り）= 撃った %s・再使用が始まった %s ｜ 3 回目（A2・%.1f m・飛ぶ %.2f 秒）= 届く前に倒した → 届いた数 %d（3 なら 🔴）・再使用の明けが変わった %s（変わらない = 戻らない）"),
+			       GRi.TapFrames, (GRi.FireT[1] >= 0.f && GRi.FireT[0] >= 0.f) ? GRi.FireT[1] - GRi.FireT[0] : -1.f, GRi.Healed[1],
+			       RiTYN(GRi.bInjFired), RiTYN(GRi.bInjCd), GRi.DistM[2], GRi.DurS[2], GRi.NHit, RiTYN(bRefund));
+			LogRi(TEXT("台本 71 の終わり"));
+		}
+		return true;
+	}
+
+	// ════ 台本 72 スローフィールド（ディフェンダーの F）════
+	//   M[0] D 本人・M[1] F1 敵（飛び出す前から束 18 → 4 秒で束の間へ）・M[2] F2 敵（出た後の 3 秒に束 30）・M[3] F3 敵（外から走って束 84・24・60 を抜ける）・M[4] F4 敵（束の間）・M[5] A1 味方（飛び出す前から束 36）
+	//   3.0 D は出撃点（自陣の拠点の区画の中）で奥の手 100 → 3.5 F（出せないはず）/ 4.0 場所 / 4.5 F（場）/ 場 + 1.0 F3 走る / + 3.0 F2 を束 30・D を束 48（本人の除外）/ + 4.0 F1 を束の間へ / + 8.0 場の終わり / + 11.5 まとめ
+	if (Mode == 72)
+	{
+		if (GRi.Step == 0)
+		{
+			if (T < 3.f) { return true; }
+			AXGearCCPawn *D = nullptr, *F1 = nullptr, *F2 = nullptr, *F3 = nullptr, *F4 = nullptr, *A1 = nullptr;
+			for (int32 Tm = 0; Tm < 2; ++Tm)   // 人の機体（bot でない）が入るチームでも組めるよう、両チームのディフェンダーを試す
+			{
+				D = Pick(1, Tm, {});
+				if (!D) { continue; }
+				F1 = Pick(-1, 1 - Tm, {});
+				F2 = F1 ? Pick(-1, 1 - Tm, { F1 }) : nullptr;
+				F3 = F2 ? Pick(-1, 1 - Tm, { F1, F2 }) : nullptr;
+				F4 = F3 ? Pick(-1, 1 - Tm, { F1, F2, F3 }) : nullptr;
+				A1 = Pick(-1, Tm, { D });
+				if (F1 && F2 && F3 && F4 && A1) { break; }
+				D = nullptr;
+			}
+			if (!D) { Fail(TEXT("ディフェンダー・敵 4 機・味方 1 機がそろわない")); return true; }
+			AddMon(D, TEXT("D 本人")); AddMon(F1, TEXT("F1 敵・飛び出す前から束 18")); AddMon(F2, TEXT("F2 敵・出た後に束 30")); AddMon(F3, TEXT("F3 敵・走り抜ける"));
+			AddMon(F4, TEXT("F4 敵・束の間")); AddMon(A1, TEXT("A1 味方・飛び出す前から束 36"));
+			D->Sk.Ult = 100.f;
+			GRi.bBaseIn = D->InOwnBaseZone();
+			GRi.Rej0 = RiSlowRejects;
+			GRi.Step = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72（口 %d）: D %s は出撃点（自陣の拠点の区画の中 = %s）・奥の手 100 → 3.5 F = 出せないはず"), T, RRi, *Nm(D), RiTYN(GRi.bBaseIn));
+			return true;
+		}
+		HoldOthers();
+		AXGearCCPawn* D = MonP(0);
+		if (!D || !D->Move || D->bDead) { Fail(TEXT("D が居なくなった")); return true; }
+		for (int32 i = 0; i < GRi.M.Num(); ++i)
+		{
+			AXGearCCPawn* P = MonP(i);
+			if (!P || !P->Move || P->bDead) { continue; }
+			Quiet(P);
+			if (!(i == 3 && GRi.bRun)) { P->SetDrive(0.f, 0.f, true); }
+		}
+		const XGearCCStakeTable::FStake&K18 = XGearCCStakeTable::Stakes[18];
+		const XGearCCStakeTable::FStake&K24 = XGearCCStakeTable::Stakes[24];
+		const XGearCCStakeTable::FStake&K30 = XGearCCStakeTable::Stakes[30];
+		const XGearCCStakeTable::FStake&K36 = XGearCCStakeTable::Stakes[36];
+		const XGearCCStakeTable::FStake&K48 = XGearCCStakeTable::Stakes[48];
+		if (GRi.Step == 1)
+		{
+			D->Move->bSkillF = (T >= 3.5f && T < 3.65f);
+			if (T >= 4.0f)
+			{
+				GRi.BaseRej = RiSlowRejects - GRi.Rej0;
+				GRi.BaseUlt = D->Sk.Ult;
+				GRi.BaseFields = 0;
+				for (int32 i = 0; i < GS->Fields.Num(); ++i) { if (FieldOwners.IsValidIndex(i) && FieldOwners[i].Get() == D) { ++GRi.BaseFields; } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 拠点の中の F → 退けた %d・奥の手 %.0f（減っていない = 100）・D の場 %d"), T, GRi.BaseRej, GRi.BaseUlt, GRi.BaseFields);
+				GRi.Step = 2;
+			}
+			return true;
+		}
+		if (GRi.Step == 2)
+		{
+			int64 Tr = 0;
+			const float Lines[3][2] = { { 45.f, 55.f }, { 35.f, 45.f }, { 22.f, 30.f } };
+			bool bSite = false;
+			for (int32 Li = 0; Li < 3 && !bSite; ++Li)
+			{
+				bSite = RiTFindSite(W, 13.f, Lines[Li][0], Lines[Li][1], GRi.C, GRi.Yaw, Tr);
+				if (bSite) { GRi.LineBack = Lines[Li][0]; GRi.LineFwd = Lines[Li][1]; }
+			}
+			if (!bSite) { Fail(TEXT("場（半径 13 m）と走る線の置く所が見つからない")); return true; }
+			AXGearCCPawn* F1 = MonP(1); AXGearCCPawn* F3 = MonP(3); AXGearCCPawn* F4 = MonP(4); AXGearCCPawn* A1 = MonP(5);
+			if (!F1 || !F3 || !F4 || !A1) { Fail(TEXT("台本の機体が居なくなった")); return true; }
+			Put(D, GRi.C, GRi.Yaw);
+			D->Sk.Ult = 100.f;
+			GRi.PredPos = FVector(FMath::RoundToFloat(GRi.C.X), FMath::RoundToFloat(GRi.C.Y), GRi.C.Z);
+			GRi.PredYaw = float(FMath::RoundToInt(FRotator::ClampAxis(GRi.Yaw)));
+			auto At = [&](float Lx, float Ly) { return RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, Lx, Ly); };
+			GRi.RunY = K24.Y;
+			Put(F1, At(K18.X, K18.Y), GRi.Yaw);
+			Put(A1, At(K36.X, K36.Y), GRi.Yaw);
+			Put(F3, At(-GRi.LineBack * 100.f, GRi.RunY), GRi.Yaw);
+			// 束の間 = 場の局所を 50 cm × 5° で探す（出きった杭に 60 cm 太らせた箱が触れない・F3 の線から 3.5 m・ほかの置き場から 4 m 離す）
+			float Hl = 0.f, Hw = 0.f, Hh = 0.f;
+			for (const FRiMon& Mn : GRi.M) { if (const AXGearCCPawn* P = Mn.P.Get()) { Hl = FMath::Max(Hl, P->Move->HalfLenCm); Hw = FMath::Max(Hw, P->Move->HalfWidCm); Hh = FMath::Max(Hh, P->Move->HalfHeightCm); } }
+			const XGearCCStake::FField Fp{ GRi.PredPos, Ri::SlowRM, GRi.PredYaw, 0.f, 100.f };   // 予想の場（置いて 3 秒で読む = 杭は出きっている）
+			TArray<FVector> Used = { At(K18.X, K18.Y), At(K36.X, K36.Y), At(K30.X, K30.Y), At(K48.X, K48.Y) };
+			for (int32 r = 600; r <= 1250 && GRi.NGap < 2; r += 50)
+			{
+				for (int32 a = 0; a < 360 && GRi.NGap < 2; a += 5)
+				{
+					const float Ar = FMath::DegreesToRadians(float(a));
+					const float Lx = float(r) * FMath::Cos(Ar), Ly = float(r) * FMath::Sin(Ar);
+					if (FMath::Abs(Ly - GRi.RunY) < 350.f) { continue; }
+					const FVector Wp = At(Lx, Ly);
+					bool bNear = false;
+					for (const FVector& U : Used) { if (FVector::Dist2D(U, Wp) < 400.f) { bNear = true; } }
+					if (bNear) { continue; }
+					XGearCCStake::FBodyBox Bx;
+					Bx.Center = FVector(Wp.X, Wp.Y, GRi.C.Z + Hh); Bx.YawDeg = GRi.Yaw; Bx.HalfLen = Hl + 60.f; Bx.HalfWid = Hw + 60.f; Bx.HalfHeight = Hh;
+					if (XGearCCStake::Touch(Fp, Bx, 3.0f, false)) { continue; }   // 置いて 3 秒 = 杭は出きっている（te の最大 1.532 + 太さ 0.34）
+					if (GRi.NGap == 0) { GRi.Gap1 = Wp; } else { GRi.Gap2 = Wp; }
+					Used.Add(Wp);
+					++GRi.NGap;
+				}
+			}
+			if (GRi.NGap >= 1) { Put(F4, GRi.Gap1, GRi.Yaw); }
+			for (FRiMon& Mn : GRi.M) { if (const AXGearCCPawn* P = Mn.P.Get()) { Mn.Hp0 = P->HP; } }
+			GRi.M[2].Hp0 = -1.f;   // F2 は束 30 に置いた時から
+			GRi.Step = 3;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 場所 %s・向き %.0f°（走る線 後ろ %.0f m・前 %.0f m・線の引き %lld 本）｜ F1 → 束 18・A1 → 束 36・F3 → 線の始め（局所 Y %.0f cm = 束 24 の横）・束の間 %d か所（F4 → 1 つ目）"),
+			       T, *MapS(GRi.C), GRi.Yaw, GRi.LineBack, GRi.LineFwd, Tr, GRi.RunY, GRi.NGap);
+			return true;
+		}
+		if (GRi.Step == 3)
+		{
+			D->Move->bSkillF = (T >= 4.5f && T < 4.65f);
+			for (int32 i = 0; i < GS->Fields.Num(); ++i)
+			{
+				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != D) { continue; }
+				if (GS->Fields[i].Kind == 8 && FVector::Dist2D(FVector(GS->Fields[i].Pos), GRi.C) > 600.f) { continue; }   // 出撃点で置けてしまった場（拠点の外だった時）と見分ける
+				GRi.Fd = GS->Fields[i];
+				GRi.bHaveField = true;
+				GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;   // アンカー（口 0）= 置いた時刻の欄が無い = 見つけた時刻
+				GRi.Step = 4;
+				GRi.PrevNow = double(Tn);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 場が置かれた = 種類 %d・床 (%.0f, %.0f, %.0f)（予想との差 %.1f cm）・向き %.0f°（予想 %.0f°）・半径 %.1f m・始め %.3f・終わり %.3f（%.2f 秒）・離れて %.2f 秒・味方 %d %%・敵 %d %%"),
+				       T, int32(GRi.Fd.Kind), GRi.Fd.Pos.X, GRi.Fd.Pos.Y, GRi.Fd.Pos.Z, float(FVector::Dist2D(FVector(GRi.Fd.Pos), GRi.PredPos)), GRi.Fd.Yaw, GRi.PredYaw, GRi.Fd.R,
+				       GRi.Fd.StartTime, GRi.Fd.EndTime, GRi.Fd.EndTime - GRi.Ts, GRi.Fd.Len, int32(GRi.Fd.AllyPct), int32(GRi.Fd.FoePct));
+				break;
+			}
+			if (GRi.Step == 3 && T >= 6.5f) { Fail(TEXT("場が置かれない")); }
+			return true;
+		}
+		// ---- 場の間（Step 4〜）----
+		const bool b8 = GRi.Fd.Kind == 8;
+		const FVector FPos = b8 ? FVector(GRi.Fd.Pos) : GRi.PredPos;
+		const float FYaw = b8 ? GRi.Fd.Yaw : GRi.PredYaw;
+		auto At = [&](float Lx, float Ly) { return RiTFieldLocalToWorld(FPos, FYaw, Ri::SlowRM, Lx, Ly); };
+		const float Age = Tn - GRi.Ts;
+		AXGearCCPawn* F1 = MonP(1); AXGearCCPawn* F2 = MonP(2); AXGearCCPawn* F3 = MonP(3);
+		if (GRi.Step == 4 && Age >= 1.0f) { GRi.bRun = true; GRi.Step = 5; UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 場 + %.2f 秒 F3 が走り始めた（表の最高速 %.1f m/s）"), T, Age, F3 ? F3->Move->VMaxMps : 0.f); }
+		if (GRi.Step == 5 && Age >= 3.0f)
+		{
+			if (F2) { Put(F2, At(K30.X, K30.Y), GRi.Yaw); GRi.M[2].Hp0 = F2->HP; }
+			Put(D, At(K48.X, K48.Y), GRi.Yaw);
+			GRi.Step = 6;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 場 + %.2f 秒 F2 を束 30（出きった後 = 突き出しは受けないはず）・D 本人を束 48 へ（本人は遅くならないはず）"), T, Age);
+		}
+		if (GRi.Step == 6 && Age >= 4.0f)
+		{
+			if (F1) { Put(F1, GRi.NGap >= 2 ? GRi.Gap2 : At(0.f, -1350.f), GRi.Yaw); }
+			GRi.Step = 7;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 場 + %.2f 秒 F1 を%s へ移した（離れて 2 秒は遅いはず）"), T, Age, GRi.NGap >= 2 ? TEXT("束の間 2") : TEXT("場の縁（束の間 2 が無い）"));
+		}
+		if (GRi.bRun && F3 && !F3->bDead)
+		{
+			if (RiTFieldLocalX(FPos, FYaw, Ri::SlowRM, F3->GetActorLocation()) >= GRi.LineFwd * 100.f)
+			{
+				GRi.bRun = false;
+				F3->SetDrive(0.f, 0.f, true);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: F3 が線の端（前 %.0f m）= 止める"), T, GRi.LineFwd);
+			}
+			else { F3->SetDrive(1.f, 0.f, false); }
+		}
+		// 毎フレームの控え（規則のダメージ = このフレームの時刻で Touch・運動 = 最後の刻みの触れた・遅さ）
+		const double Dt = (GRi.PrevNow >= 0.0) ? double(Tn) - GRi.PrevNow : 0.0;
+		GRi.PrevNow = double(Tn);
+		const XGearCCStake::FField Sf = RiTStakeField(GRi.Fd);
+		for (int32 i = 0; i < GRi.M.Num(); ++i)
+		{
+			FRiMon& Mn = GRi.M[i];
+			AXGearCCPawn* P = Mn.P.Get();
+			if (!P || !P->Move || P->bDead || Mn.Hp0 < 0.f) { continue; }
+			const bool bFrame = b8 && XGearCCStake::Touch(Sf, RiTBoxOf(P), Tn, false);
+			const bool bStep = P->Move->bStakeTouchStep;
+			const bool bSlow = P->Move->StakeSlowNow();
+			if (bFrame) { Mn.TouchSec += Dt; if (!Mn.bEverTouch) { Mn.bEverTouch = true; Mn.FirstTouchNow = Tn; } }
+			if (bSlow) { Mn.SlowSec += Dt; }
+			Mn.MinK = FMath::Min(Mn.MinK, P->Move->StakeKStep);
+			if (i != 0)
+			{
+				if (bStep && !bFrame) { ++Mn.StepNotFrame; }
+				else if (!bStep && bFrame) { ++Mn.FrameNotStep; }
+				else if (bStep && bFrame) { ++Mn.Both; }
+			}
+			else
+			{
+				if (bFrame) { ++GRi.SelfTouchFrames; }
+				if (bSlow) { ++GRi.SelfSlowFrames; }
+			}
+			if (bStep) { Mn.LastTouchClk = P->Move->ClkStep; Mn.LastSlowClk = P->Move->StakeSlowClk; Mn.LastTouchNow = Tn; }
+			if (Mn.bPrevSlow && !bSlow)
+			{
+				Mn.SlowEndNow = Tn; Mn.SlowEndClk = P->Move->ClkStep;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 遅さが切れた %s ｜ 最後に触れた刻み %d → 切れた刻み %d（%d 刻み = %.3f 秒）・触れた時の終わりの刻み − 触れた刻み = %d（= %.3f 秒）・フレームの時刻の差 %.3f 秒"),
+				       T, *Mn.Who, Mn.LastTouchClk, Mn.SlowEndClk, Mn.SlowEndClk - Mn.LastTouchClk, float(Mn.SlowEndClk - Mn.LastTouchClk) * P->Move->FixedDt,
+				       Mn.LastSlowClk - Mn.LastTouchClk, float(Mn.LastSlowClk - Mn.LastTouchClk) * P->Move->FixedDt, Mn.LastTouchNow >= 0.f ? Tn - Mn.LastTouchNow : -1.f);
+			}
+			Mn.bPrevSlow = bSlow;
+			const float V = RiTSpeedMps(P);
+			if (!Mn.bEverTouch && !bSlow) { Mn.VFree = FMath::Max(Mn.VFree, V); }
+			if (bSlow) { Mn.VSlowMin = FMath::Min(Mn.VSlowMin, V); Mn.VSlowLast = V; }
+			if (Mn.SlowEndNow > 0.f && Mn.VAfter < 0.f && Tn >= Mn.SlowEndNow + 1.0f) { Mn.VAfter = V; }
+		}
+		if (Age >= GRi.NextLogT)
+		{
+			GRi.NextLogT = FMath::FloorToFloat(Age * 2.f) / 2.f + 0.5f;
+			FString Row;
+			for (int32 i = 0; i < GRi.M.Num(); ++i)
+			{
+				const AXGearCCPawn* P = MonP(i);
+				if (!P || !P->Move) { continue; }
+				const bool bFrame = b8 && XGearCCStake::Touch(Sf, RiTBoxOf(P), Tn, false);
+				Row += FString::Printf(TEXT(" ｜ %s 触%d 遅%d k%.2f 区%d SpK%.2f v%.1f HP%.0f"), (i == 0) ? TEXT("D") : (i == 5 ? TEXT("A1") : *FString::Printf(TEXT("F%d"), i)),
+				                       bFrame ? 1 : 0, P->Move->StakeSlowNow() ? 1 : 0, P->Move->StakeKStep, P->Move->bInSlowField ? 1 : 0, P->Move->SpeedK, RiTSpeedMps(P), P->HP);
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72 場 + %.1f 秒%s"), T, Age, *Row);
+		}
+		if (!GRi.bGoneChecked && Tn >= GRi.Fd.EndTime + 0.65f)
+		{
+			GRi.bGoneChecked = true;
+			int32 Still = 0;
+			for (int32 i = 0; i < GS->Fields.Num(); ++i) { if (FieldOwners.IsValidIndex(i) && FieldOwners[i].Get() == D) { ++Still; } }
+			GRi.bGoneOk = Still == 0;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72: 終わり + 0.65 秒 = D の場が配列に %d（0 = 外れた）"), T, Still);
+		}
+		if (GRi.Step < 9 && Tn >= GRi.Fd.EndTime + 3.5f)
+		{
+			GRi.Step = 9;
+			for (int32 i = 0; i < GRi.M.Num(); ++i)
+			{
+				const FRiMon& Mn = GRi.M[i];
+				const AXGearCCPawn* P = Mn.P.Get();
+				if (!P || !P->Move) { continue; }
+				const bool bBurst = b8 && (P->Sk.StakeBurstT0[0] == GRi.Fd.StartTime || P->Sk.StakeBurstT0[1] == GRi.Fd.StartTime);
+				const float Lost = (Mn.Hp0 >= 0.f) ? Mn.Hp0 - P->HP : 0.f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 72 まとめ %s（%s）: HP %.0f → %.0f（減り %.0f）・突き出しを受けた %s ｜ 触れていた %.2f 秒（× 40 = %.0f）・遅かった %.2f 秒・倍率の最小 %.2f ｜ 刻みだけ触れた %d・フレームだけ %d・両方 %d ｜ 速さ: 触れる前の最大 %.1f・遅い間の最後 %.1f（比 %.3f）・遅い間の最小 %.1f・切れて 1 秒後 %.1f m/s・表の最高速 %.1f"),
+				       *Mn.Who, *Nm(P), Mn.Hp0, P->HP, Lost, RiTYN(bBurst), Mn.TouchSec, Mn.TouchSec * Ri::SlowDps, Mn.SlowSec, Mn.MinK, Mn.StepNotFrame, Mn.FrameNotStep, Mn.Both,
+				       Mn.VFree, Mn.VSlowLast, Mn.VFree > 0.f ? Mn.VSlowLast / Mn.VFree : 0.f, Mn.VSlowMin < 1.0e8f ? Mn.VSlowMin : -1.f, Mn.VAfter, P->Move->VMaxMps);
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 72 まとめ（口 %d）: 拠点の中の F → 退けた %d・奥の手 %.0f・場 %d ｜ 場の種類 %d ｜ 本人: 杭に触れていたフレーム %d のうち遅かった %d ｜ 束の間 %d か所 ｜ 終わり + 0.5 秒で配列から外れた %s"),
+			       RRi, GRi.BaseRej, GRi.BaseUlt, GRi.BaseFields, int32(GRi.Fd.Kind), GRi.SelfTouchFrames, GRi.SelfSlowFrames, GRi.NGap, RiTYN(GRi.bGoneOk));
+			LogRi(TEXT("台本 72 の終わり"));
+		}
+		return true;
+	}
+
+	// ════ 台本 73 分身（杭の減速の残りの写し = 監査 破-1）════
+	//   M[0] D・M[1] J（相手のチームのジャマー）。J を束 24 に置く → 場 + 2.0 秒で場の外（局所 15.5 m）へ移す（触れていない・遅さは 2 秒残る）→ + 2.3 秒 Q（分身）・前へ走る
+	//   分身が出てから 2.5 秒、本物と分身 2 体の遅さ（刻み）・旗 128・倍率・速さを毎フレーム比べる。陰性対照 = xgear.CCRiDecoyNoCopy 1
+	if (Mode == 73)
+	{
+		if (GRi.Step == 0)
+		{
+			if (T < 3.f) { return true; }
+			AXGearCCPawn *D = nullptr, *J = nullptr;
+			for (int32 Tm = 0; Tm < 2 && !(D && J); ++Tm)   // 相手のジャマーが人の機体なら、もう一方のチームの組で
+			{
+				D = Pick(1, Tm, {});
+				J = D ? Pick(4, 1 - Tm, {}) : nullptr;
+			}
+			if (!D || !J) { Fail(TEXT("ディフェンダーと相手のジャマーがそろわない")); return true; }
+			int64 Tr = 0;
+			bool bSite = RiTFindSite(W, 13.f, 0.f, 55.f, GRi.C, GRi.Yaw, Tr);
+			if (!bSite) { bSite = RiTFindSite(W, 13.f, 0.f, 40.f, GRi.C, GRi.Yaw, Tr); }
+			if (!bSite) { Fail(TEXT("場と走る線の置く所が見つからない")); return true; }
+			AddMon(D, TEXT("D")); AddMon(J, TEXT("J 本物"));
+			Put(D, GRi.C, GRi.Yaw);
+			D->Sk.Ult = 100.f;
+			GRi.PredPos = FVector(FMath::RoundToFloat(GRi.C.X), FMath::RoundToFloat(GRi.C.Y), GRi.C.Z);
+			GRi.PredYaw = float(FMath::RoundToInt(FRotator::ClampAxis(GRi.Yaw)));
+			const XGearCCStakeTable::FStake&K24 = XGearCCStakeTable::Stakes[24];
+			Put(J, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, K24.X, K24.Y), GRi.Yaw);
+			GRi.Step = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 73（口 %d・写さない口 %d）: D %s を %s・向き %.0f°（線の引き %lld 本）・J %s を束 24 へ"),
+			       T, RRi, XGearCCTestRi::DecoyNoCopy() ? 1 : 0, *Nm(D), *MapS(GRi.C), GRi.Yaw, Tr, *Nm(J));
+			return true;
+		}
+		HoldOthers();
+		AXGearCCPawn* D = MonP(0);
+		AXGearCCPawn* J = MonP(1);
+		if (!D || !D->Move || D->bDead || !J || !J->Move || J->bDead) { Fail(TEXT("D か J が居なくなった")); return true; }
+		D->SetDrive(0.f, 0.f, true); Quiet(D);
+		Quiet(J);
+		if (GRi.Step == 1)
+		{
+			J->SetDrive(0.f, 0.f, true);
+			D->Move->bSkillF = (T >= 3.5f && T < 3.65f);
+			for (int32 i = 0; i < GS->Fields.Num(); ++i)
+			{
+				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != D) { continue; }
+				GRi.Fd = GS->Fields[i];
+				GRi.bHaveField = true;
+				GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;
+				GRi.Step = 2;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 73: 場が置かれた = 種類 %d・始め %.3f・終わり %.3f"), T, int32(GRi.Fd.Kind), GRi.Fd.StartTime, GRi.Fd.EndTime);
+				break;
+			}
+			if (GRi.Step == 1 && T >= 5.5f) { Fail(TEXT("場が置かれない")); }
+			return true;
+		}
+		const float Age = Tn - GRi.Ts;
+		if (GRi.Step == 2)
+		{
+			J->SetDrive(0.f, 0.f, true);
+			if (Age >= 2.0f)
+			{
+				const XGearCCStakeTable::FStake&K24 = XGearCCStakeTable::Stakes[24];
+				Put(J, RiTFieldLocalToWorld(FVector(GRi.Fd.Pos), GRi.Fd.Yaw, FMath::Max(GRi.Fd.R, 1.f), 1550.f, K24.Y), GRi.Yaw);
+				GRi.Step = 3;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 73: 場 + %.2f 秒 J を場の外（局所 15.5 m）へ ｜ J の遅さ %d（残り %.2f 秒・倍率 %.2f）・突き出し %s"),
+				       T, Age, J->Move->StakeSlowNow() ? 1 : 0, J->Move->StakeSlowLeftSec(), J->Move->StakeKStep, RiTYN(J->Sk.StakeBurstT0[0] == GRi.Fd.StartTime || J->Sk.StakeBurstT0[1] == GRi.Fd.StartTime));
+			}
+			return true;
+		}
+		if (GRi.Step == 3)
+		{
+			J->Move->bSkillQ = (Age >= 2.3f && Age < 2.45f);
+			J->SetDrive(Age >= 2.3f ? 1.f : 0.f, 0.f, Age < 2.3f);
+			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList)
+			{
+				AXGearCCPawn* Dd = Dw.Get();
+				if (Dd && Dd->DecoyOf.Get() == J && !GRi.Dec.Contains(Dd)) { GRi.Dec.Add(Dd); }
+			}
+			if (GRi.Dec.Num() >= 2)
+			{
+				GRi.DecT = Tn;
+				GRi.Step = 4;
+				GRi.bPrevSlowJ = J->Move->StakeSlowNow();
+				GRi.LeftJ0 = J->Move->StakeSlowClk - J->Move->ClkStep;
+				GRi.LeftSecJ0 = J->Move->StakeSlowLeftSec();
+				FString Rw;
+				for (int32 k = 0; k < 2; ++k)
+				{
+					const AXGearCCPawn* Dd = GRi.Dec[k].Get();
+					if (!Dd || !Dd->Move) { continue; }
+					GRi.bPrevSlowD[k] = Dd->Move->StakeSlowNow();
+					GRi.LeftD0[k] = Dd->Move->StakeSlowClk - Dd->Move->ClkStep;
+					Rw += FString::Printf(TEXT(" ｜ 分身 %d %s: 遅さ %d・刻みの時計 %d・終わりの刻み %d（残り %d 刻み）"), k + 1, *Dd->GetName(), Dd->Move->StakeSlowNow() ? 1 : 0, Dd->Move->ClkStep, Dd->Move->StakeSlowClk, GRi.LeftD0[k]);
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 73: 分身が出た（場 + %.2f 秒）｜ 本物: 遅さ %d・刻みの時計 %d・終わりの刻み %d（残り %d 刻み = %.2f 秒）%s"),
+				       T, Age, GRi.bPrevSlowJ ? 1 : 0, J->Move->ClkStep, J->Move->StakeSlowClk, GRi.LeftJ0, GRi.LeftSecJ0, *Rw);
+			}
+			if (GRi.Step == 3 && Age >= 3.5f) { Fail(TEXT("分身が出ない")); }
+			return true;
+		}
+		J->SetDrive(1.f, 0.f, false);
+		if (GRi.Step == 4)
+		{
+			const bool bSJ = J->Move->StakeSlowNow();
+			const bool bBJ = (J->StatusBits & 128) != 0;
+			++GRi.DecFrames;
+			if (GRi.bPrevSlowJ && !bSJ) { GRi.SlowEndJ = Tn; }
+			GRi.bPrevSlowJ = bSJ;
+			FString Rw;
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const AXGearCCPawn* Dd = GRi.Dec[k].Get();
+				if (!Dd || !Dd->Move) { continue; }
+				const bool bSD = Dd->Move->StakeSlowNow();
+				const bool bBD = (Dd->StatusBits & 128) != 0;
+				if (bSD != bSJ) { ++GRi.DecSlowDiff[k]; }
+				if (bBD != bBJ) { ++GRi.DecBitDiff[k]; }
+				if (GRi.bPrevSlowD[k] && !bSD) { GRi.SlowEndD[k] = Tn; }
+				GRi.bPrevSlowD[k] = bSD;
+				Rw += FString::Printf(TEXT(" ｜ 分身 %d 遅%d 旗%d k%.2f v%.1f"), k + 1, bSD ? 1 : 0, bBD ? 1 : 0, Dd->Move->StakeKStep, RiTSpeedMps(Dd));
+			}
+			if (Tn >= GRi.NextLogT)
+			{
+				GRi.NextLogT = Tn + 0.25f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 73 分身 + %.2f 秒 ｜ 本物 遅%d 旗%d k%.2f v%.1f%s"), T, Tn - GRi.DecT, bSJ ? 1 : 0, bBJ ? 1 : 0, J->Move->StakeKStep, RiTSpeedMps(J), *Rw);
+			}
+			if (Tn >= GRi.DecT + 2.5f)
+			{
+				GRi.Step = 9;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 73 まとめ（口 %d・写さない口 %d）: 分身 %d 体 ｜ 出た時の残り: 本物 %d 刻み（%.2f 秒）・分身 %d・%d 刻み ｜ 比べたフレーム %d・遅さの食い違い 分身 1 = %d・分身 2 = %d ｜ 旗 128 の食い違い %d・%d ｜ 遅さが切れた時刻: 本物 %.3f・分身 %.3f・%.3f（差 %.3f・%.3f 秒）"),
+				       RRi, XGearCCTestRi::DecoyNoCopy() ? 1 : 0, GRi.Dec.Num(), GRi.LeftJ0, GRi.LeftSecJ0, GRi.LeftD0[0], GRi.LeftD0[1], GRi.DecFrames, GRi.DecSlowDiff[0], GRi.DecSlowDiff[1], GRi.DecBitDiff[0], GRi.DecBitDiff[1],
+				       GRi.SlowEndJ, GRi.SlowEndD[0], GRi.SlowEndD[1], (GRi.SlowEndJ > 0.f && GRi.SlowEndD[0] > 0.f) ? GRi.SlowEndD[0] - GRi.SlowEndJ : -99.f, (GRi.SlowEndJ > 0.f && GRi.SlowEndD[1] > 0.f) ? GRi.SlowEndD[1] - GRi.SlowEndJ : -99.f);
+				LogRi(TEXT("台本 73 の終わり"));
+			}
+		}
+		return true;
+	}
+	return true;
+}
+
+#endif
