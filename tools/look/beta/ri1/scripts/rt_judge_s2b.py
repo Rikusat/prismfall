@@ -133,7 +133,7 @@ elif N == 72:
         m = re.search(r"台本 72 まとめ (\S+) (.+?)（(XGearCCPawn_\d+〔[^〕]*〕)）: HP (\d+) → 最小 (\d+)（減り (\d+)・まとめの時 (\d+)）・突き出しを受けた (\S+) ｜ 触れていた ([\d.]+) 秒（× 40 = (\d+)）・遅かった ([\d.]+) 秒・倍率の最小 ([\d.]+) ｜ 刻みだけ触れた (\d+)・フレームだけ (\d+)・両方 (\d+) ｜ 速さ: 触れる前の最大 ([\d.]+)・遅い間の最後 ([\d.]+)（比 ([\d.]+)）・遅い間の最小 ([-\d.]+)・切れて 1 秒後 ([-\d.]+) m/s・表の最高速 ([\d.]+)", l)
         if m:
             g = m.groups()
-            MN[g[0]] = dict(lost=int(g[5]), burst=g[7], touch=fnum(g[8]), t40=int(g[9]), slow=fnum(g[10]), k=fnum(g[11]), ratio=fnum(g[17]), vmax=fnum(g[20]), vafter=fnum(g[19]))
+            MN[g[0]] = dict(lost=int(g[5]), burst=g[7], touch=fnum(g[8]), t40=int(g[9]), slow=fnum(g[10]), k=fnum(g[11]), ratio=fnum(g[17]), vmax=fnum(g[20]), vafter=fnum(g[19]), vslow=fnum(g[16]))
     want = ["D", "F1", "F2", "F3", "F4", "A1"]
     miss = [w for w in want if w not in MN]
     if miss:
@@ -141,7 +141,7 @@ elif N == 72:
     sm = one(r"台本 72 まとめ（口 (\d+)）: 拠点の中の F → 退けた (\d+)・奥の手 (\d+)・場 (\d+) ｜ 場の種類 (\d+) ｜ 本人: 床の上に居たフレーム (\d+) のうち遅かった (\d+) ｜ 表の外れ (-?\d+) 行 ｜ 終わり \+ 0.5 秒で配列から外れた (\S+)", T, "台本 72 まとめ（口）")
     if not miss and sm:
         s = sm.groups()
-        info.append(" ｜ ".join("%s 減り %d・突き出し %s・床の上 %.2f 秒（× 40 = %d）・遅い %.2f 秒・k %.2f%s" % (w, MN[w]["lost"], MN[w]["burst"], MN[w]["touch"], MN[w]["t40"], MN[w]["slow"], MN[w]["k"], ("・比 %.3f" % MN[w]["ratio"]) if w == "F3" else "") for w in want))
+        info.append(" ｜ ".join("%s 減り %d・突き出し %s・床の上 %.2f 秒（× 40 = %d）・遅い %.2f 秒・k %.2f%s" % (w, MN[w]["lost"], MN[w]["burst"], MN[w]["touch"], MN[w]["t40"], MN[w]["slow"], MN[w]["k"], ("・遅い間の速さ %.1f m/s = 表の最高速 %.1f の %.3f（触れる前の最大との比 %.3f）" % (MN[w]["vslow"], MN[w]["vmax"], MN[w]["vslow"] / max(MN[w]["vmax"], 0.1), MN[w]["ratio"])) if w == "F3" else "") for w in want))
         info.append("拠点の中の F 退けた %s・場の種類 %s・本人 床の上 %s フレームのうち遅い %s・「床の上に居るか」の表の外れ %s 行・配列から外れた %s" % (s[1], s[4], s[5], s[6], s[7], s[8]))
         if RI & 4:
             if s[4] != "8" or s[1] != "1" or s[8] != "はい":
@@ -159,8 +159,15 @@ elif N == 72:
                 exp = (150 if w == "F1" else 0) + MN[w]["touch"] * 40.0
                 if MN[w]["touch"] <= 0 or abs(MN[w]["lost"] - exp) > 10 or not near(MN[w]["k"], 0.60, 0.005):
                     bad.append("%s 減り %d（線 %s床の上 %.2f 秒 × 40 = %.0f ± 10）・k %.2f（線 0.60）" % (w, MN[w]["lost"], "150 + " if w == "F1" else "", MN[w]["touch"], exp, MN[w]["k"]))
-            if not near(MN["F3"]["ratio"], 0.60, 0.01) or MN["F3"]["vafter"] < 0.85 * MN["F3"]["vmax"]:
-                bad.append("F3 遅い間の速さの比 %.3f（線 0.60 ± 0.01）・切れて 1 秒後 %.1f m/s（線 表の最高速 %.1f の 85 %% 以上 = 戻る）" % (MN["F3"]["ratio"], MN["F3"]["vafter"], MN["F3"]["vmax"]))
+            #   比 = 表の最高速で割る（助走の線に小さな引っ掛かりが在って、触れる前の最大は 14.5 m/s までしか上がらない = 72b2・72b3・72b3i で同じ）
+            f3k = MN["F3"]["vslow"] / max(MN["F3"]["vmax"], 0.1)
+            if not near(f3k, 0.60, 0.01) or MN["F3"]["vafter"] < 0.85 * MN["F3"]["vmax"]:
+                bad.append("F3 遅い間の速さ ÷ 表の最高速 = %.3f（線 0.60 ± 0.01）・切れて 1 秒後 %.1f m/s（線 表の最高速 %.1f の 85 %% 以上 = 戻る）" % (f3k, MN["F3"]["vafter"], MN["F3"]["vmax"]))
+            #   🔴 証人: F4 が縁のすぐ外から動いていない（72b2・72b3 では無操作の人の機体が F4 を場の中へ押した = 規則でなく台本の置き方の崩れ）
+            f4r = [float(m.group(1)) for m in (re.search(r"｜ F4 [^｜]*? r([\d.]+)", l) for l in T if "台本 72 場 +" in l) if m]
+            info.append("F4 の場の真ん中からの距離 %s" % ("%.2f〜%.2f m（%d 行）" % (min(f4r), max(f4r), len(f4r)) if f4r else "行が無い"))
+            if len(f4r) < 15 or min(f4r) < 14.4 or max(f4r) > 14.6:
+                bad.append("F4 が縁のすぐ外（14.5 m）に居続けていない = 台本の置き方が崩れた（押された）= F4 の行は証拠にならない")
             if MN["F4"]["touch"] > 0 or MN["F4"]["lost"] or MN["F4"]["slow"] > 0:
                 bad.append("F4（縁のすぐ外 14.5 m）床の上 %.2f 秒・減り %d・遅い %.2f（線 0 = 場の外では効かない）" % (MN["F4"]["touch"], MN["F4"]["lost"], MN["F4"]["slow"]))
             if MN["A1"]["lost"] != 0 or MN["A1"]["slow"] <= 0 or not near(MN["A1"]["k"], 0.60, 0.005):
@@ -168,8 +175,9 @@ elif N == 72:
             offs = [re.search(r"遅さが切れた (\S+) .*?（(\d+) 刻み = [\d.]+ 秒）・触れた時の終わりの刻み − 触れた刻み = (\d+)", l) for l in T if "遅さが切れた" in l]
             offs = [o for o in offs if o]
             info.append("遅さが切れた行 %d（%s）" % (len(offs), "・".join("%s %s / %s 刻み" % (o.group(1), o.group(2), o.group(3)) for o in offs)))
-            if len(offs) < 3 or any(o.group(3) != "240" or int(o.group(2)) not in (240, 241) for o in offs):
-                bad.append("遅さが切れた行（線 3 行以上・決めた終わり 240 刻み = 2.000 秒・実の切れ 240〜241 刻み）")
+            if len(offs) < 3 or any(o.group(3) != "240" or not (240 <= int(o.group(2)) <= 243) for o in offs):
+                #   決めた終わり = ぴったり 240 刻み。実の切れはフレームごとに見る = 1 フレーム（40〜60 fps = 2〜3 刻み）まで遅れて見える
+                bad.append("遅さが切れた行（線 3 行以上・決めた終わり 240 刻み = 2.000 秒・実の切れを見たフレーム 240〜243 刻み）")
             pm = one(r"場が置かれた = 種類 (\d+)・床 \([^)]*\)（予想との差 ([\d.]+) cm）・向き [-\d]+°（予想 [-\d]+°）・半径 ([\d.]+) m・始め [\d.]+・終わり [\d.]+（([\d.]+) 秒）・離れて ([\d.]+) 秒・味方 (\d+) %・敵 (\d+) %", T, "場が置かれた")
             if pm:
                 p = pm.groups()
@@ -210,6 +218,6 @@ else:
 
 tag = "台本 %s（口 %s%s）" % (N, RI, "・写さない口 1" if NOCOPY else "")
 line = "%s 規則の%s: %s%s" % ("✅" if not bad else "🔴", tag, " ｜ ".join(info) or "—", "" if not bad else " ｜ 🔴 " + " / ".join(bad))
-io.open(d + "/judge.txt", "w", encoding="utf-8", newline="\n").write(line + "\n")
+io.open(d + "/" + (sys.argv[2] if len(sys.argv) > 2 else "judge.txt"), "w", encoding="utf-8", newline="\n").write(line + "\n")   # 引数 2 = 書き出す名前（読み直す時は前の judge.txt を残す）
 print(line)
 sys.exit(0 if not bad else 1)

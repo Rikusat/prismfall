@@ -12,7 +12,7 @@ O="/c/xgear_tools/ri1s2b/rt_$T"
 py -3 -X utf8 tools/xgear_job.py gate "s2b_ritest $T" --owner "$(cat /proc/$$/winpid)" || exit $?
 if [ -d "$O" ]; then echo "🔴 札 $T は在る（前のログを上書きしない）= 別の札で"; exit 8; fi
 mkdir -p "$O"; touch "$O/.start"
-EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 0, DisableAllScreenMessages"
+EX="xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCMatchSec 400, xgear.CCShotEvent 0, xgear.CCShotEvery 0, xgear.CCIdleFwd 0, DisableAllScreenMessages"   # 🔴 CCIdleFwd 0 = 人の機体を止める（台本の HoldOthers は人の機体を止めない = 無操作の牛歩で台本の機体を押した・72b2 / 72b3 と 72b3i の比べ）
 [ -n "$X" ] && EX="$EX, $X"
 echo "$EX" > "$O/exec.txt"
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc XGEAR_LOOKDEV_RES="${XGEAR_LOOKDEV_RES:-1920x1080}" py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --skip-pull --lookdev --kill \
