@@ -66,8 +66,8 @@ if N == 70:
             bad.append("ふつうの連射 %.2f /秒（線 8 ± 0.25）" % rate)
         if RI & 1:
             for k, (n, s) in enumerate(od):
-                if not (47 <= n <= 49 and near(s, 4.0, 0.05)):   # 12 /秒 × 4 秒 = 48 ± 境の 1 発
-                    bad.append("オーバードライブ %d 回目 %d 発 / %.2f 秒（線 48 ± 1 発 / 4.00 ± 0.05 秒 = 連射 × 1.5）" % (k + 1, n, s))
+                if not (48 <= n <= 49 and near(s, 4.0, 0.05)):   # 12 /秒 × 4 秒 = 片側で 48・両端込みで 49（🔸 監査 8 巡目 気づき 6: 前の線 47〜49 は線の外の数まで通していた）
+                    bad.append("オーバードライブ %d 回目 %d 発 / %.2f 秒（線 48〜49 発 / 4.00 ± 0.05 秒 = 連射 × 1.5）" % (k + 1, n, s))
             for k, (n, s) in enumerate(ht):
                 if not (n == 0 and near(s, 1.5, 0.05)):
                     bad.append("過熱 %d 回目 %d 発 / %.2f 秒（線 0 発 / 1.50 ± 0.05 秒）" % (k + 1, n, s))
@@ -78,8 +78,10 @@ if N == 70:
         else:
             if starts != 0 or od[0][0] or od[1][0] or ht[0][0] or ht[1][0]:
                 bad.append("口 0 なのにオーバードライブが動いた（始まり %d）" % starts)
-            w = [l for l in ue if "[CC-SKILL]" in l and "アーマーブレイク" in l]
-            info.append("口 0 の E の証人（アーマーブレイク）%d 行" % len(w))
+            # 🔴 監査 8 巡目 気づき 3: 台本の機体の名前で絞る（前は bot の同じ技の行でも通りえた）
+            hm = one(r"台本 70（口 \d+）: (\S+)〔役 0", T, "台本 70 の最初の行（台本の機体の名前）")
+            w = [l for l in ue if "[CC-SKILL]" in l and hm and ("アーマーブレイク " + hm.group(1)) in l]
+            info.append("口 0 の E の証人（アーマーブレイク %s）%d 行" % (hm.group(1) if hm else "—", len(w)))
             if not w:
                 bad.append("口 0 で E が出た証人（[CC-SKILL] アーマーブレイク）が無い = 陰性対照が空振り")
 
@@ -116,8 +118,10 @@ elif N == 71:
                 bad.append("口 0 なのに回復の弾が動いた（撃った %d・届いた %d）" % (fired, hit))
             if pressed < 10:
                 bad.append("口 0 で Q を押した証人が無い（押していた %d フレーム）" % pressed)
-            w = [l for l in ue if "[CC-SKILL]" in l and "加速パネル" in l]
-            info.append("口 0 の Q の証人（加速パネル）%d 行" % len(w))
+            # 🔴 監査 8 巡目 気づき 3: 台本の機体（S）の名前で絞る（「加速パネルを踏んだ」は数えない = 名前の前の空白で分ける）
+            hm = one(r"台本 71（口 \d+）: S (\S+)〔役 2", T, "台本 71 の最初の行（S の名前）")
+            w = [l for l in ue if "[CC-SKILL]" in l and hm and ("加速パネル " + hm.group(1)) in l]
+            info.append("口 0 の Q の証人（加速パネル %s）%d 行" % (hm.group(1) if hm else "—", len(w)))
             if not w:
                 bad.append("口 0 で Q が出た証人（[CC-SKILL] 加速パネル）が無い = 陰性対照が空振り")
 

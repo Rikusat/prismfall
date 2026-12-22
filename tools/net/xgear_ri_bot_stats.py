@@ -32,6 +32,7 @@ RE_RI = re.compile(r"\[CC-RI\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ オ�
                    r"スローフィールド 置いた (\d+)・出せない (\d+)・突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）・杭に触れた (\d+) 回（触れ始め・本物の機体）・遅くなった (\d+) 回・遅かった機体の秒 ([0-9.]+)（分身 ([0-9.]+) は別）")
 RE_TTK = re.compile(r"\[CC-TTK\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ 敵による撃破 (\d+)（交戦の始めが無い (\d+)）｜ .*?中央値 ([-0-9.]+) 秒・平均 ([-0-9.]+)・25% ([-0-9.]+)・75% ([-0-9.]+)")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 seed=(\d+) .*? t=([0-9.]+) len=(\d+) killsA=(\d+) killsB=(\d+)")
+RE_BURST = re.compile(r"\[CC-RI\] t=([0-9.]+) スローフィールドの突き出し (\S+)（(-?[0-9.]+)）")   # 🔴 監査 8 巡目 気づき 6: 1 回ごと（分身 = ダメージ 0 も数える）
 RE_BOT = re.compile(r"bot=([^,]+),(\d+),(\d+),(\d+),(\d+),(\d+),([0-9.]+),([0-9.]+),(\d+),(\d+),([0-9.]+),([0-9.]+),")
 
 
@@ -56,7 +57,7 @@ def runs(names):
 
 
 def read(p):
-    r = {"ri": None, "ttk": None, "res": None, "alive": 0.0, "deaths": 0}
+    r = {"ri": None, "ttk": None, "res": None, "alive": 0.0, "deaths": 0, "burst": 0, "burst0": 0}
     for l in io.open(p, encoding="utf-8", errors="replace"):
         m = RE_RI.search(l)
         if m:
@@ -64,6 +65,10 @@ def read(p):
         m = RE_TTK.search(l)
         if m:
             r["ttk"] = m
+        m = RE_BURST.search(l)
+        if m:
+            r["burst"] += 1
+            r["burst0"] += 1 if float(m.group(3)) <= 0.0 else 0
         m = RE_RES.search(l)
         if m:
             r["res"] = m
@@ -98,7 +103,11 @@ def summarize(label, rs):
     rows.append(("遅くなった回数（旗 128 の立ち上がり・1 試合）", fmt(g(20))))
     rows.append(("遅くなっていた機体の秒（本物の機体・1 試合）", fmt(g(21, float))))
     rows.append(("分身の遅かった秒（別の数・1 試合）", fmt(g(22, float))))
-    rows.append(("突き出し 150 の回数（ダメージの和）", ("%s（%s）" % (fmt(g(15)), fmt(g(16), "%.0f"))) if ok_ri else "未測定"))
+    b0 = per_match([r["burst0"] for r in ok_ri])
+    rows.append(("突き出しの回数〔うちダメージ 0 = 分身など〕（ダメージの和）", ("%s〔%s〕（%s）" % (fmt(g(15)), fmt(b0), fmt(g(16), "%.0f"))) if ok_ri else "未測定"))
+    bad_b = [r for r in ok_ri if r["burst"] != int(r["ri"].group(15))]
+    if bad_b:
+        rows.append(("🔴 突き出しの 1 回ごとの行の数 ≠ 試合の終わりの数", "・".join("%d ≠ %s" % (r["burst"], r["ri"].group(15)) for r in bad_b)))
     rows.append(("毎秒 40 の回り（ダメージの和）", ("%s（%s）" % (fmt(g(17)), fmt(g(18), "%.0f"))) if ok_ri else "未測定"))
     rows.append(("スローフィールドを置いた（出せない）", ("%s（%s）" % (fmt(g(13)), fmt(g(14)))) if ok_ri else "未測定"))
     rows.append(("回復 250 が届いた（撃った・消えた・ロック無し）", ("%s（%s・%s・%s）" % (fmt(g(8)), fmt(g(7)), fmt(g(10)), fmt(g(11)))) if ok_ri else "未測定"))
@@ -120,6 +129,7 @@ def main():
         return 1
     out = []
     out.append("🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。数は 1 試合あたりの平均。")
+    out.append("🔸 突き出しの回数は分身への突き出し（ダメージ 0）も数える（C++ の数え RiBurstHits）= 〔0 が N〕で分けて出す。杭に触れた回数・遅かった秒は本物の機体だけ（監査 8 巡目 気づき 6）。")
     out.append("")
     out.append("| ラン | 口 | 種 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅くなった | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
     out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
@@ -135,7 +145,7 @@ def main():
                 ri.group(19) if ri else ("—（口 0）" if lab == "0" else "未測定"),
                 ri.group(20) if ri else ("—" if lab == "0" else "未測定"),
                 ri.group(21) if ri else ("—" if lab == "0" else "未測定"),
-                ("%s（%s）" % (ri.group(15), ri.group(16))) if ri else na,
+                ("%s〔0 が %d〕（%s）" % (ri.group(15), r["burst0"], ri.group(16))) if ri else na,
                 ("%s（%s）" % (ri.group(17), ri.group(18))) if ri else na,
                 ri.group(8) if ri else na, ri.group(3) if ri else na, ri.group(6) if ri else na))
     out.append("")
