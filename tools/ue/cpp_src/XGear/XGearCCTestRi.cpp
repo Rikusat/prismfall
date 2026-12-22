@@ -690,6 +690,7 @@ bool UXGearCCRules::TickTestRi()
 			return true;
 		}
 		// ---- 場の間（Step 4〜）----
+		if (GRi.Step >= 9) { return true; }   // まとめの後は何もしない（口 0 で 0.5 秒ごとの行が出続けた）
 		const bool b8 = GRi.Fd.Kind == 8;
 		const FVector FPos = b8 ? FVector(GRi.Fd.Pos) : GRi.PredPos;
 		const float FYaw = b8 ? GRi.Fd.Yaw : GRi.PredYaw;

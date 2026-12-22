@@ -611,7 +611,11 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->StatusBits = Of->StatusBits;
 	if (!XGearCCTestRi::DecoyNoCopy() && D->Move && Of->Move && Of->Move->StakeSlowClk > 0 && Of->Move->StakeSlowClk - Of->Move->ClkStep > 0)   // 🔴 RI1 段 2（監査 破-1 (a)）: 杭の減速の残り（刻みの数）を分身の時計へ写す・分身の ClkStep は書かない
 	{
-		D->Move->StakeSlowClk = (D->Move->ClkStep > 0) ? D->Move->ClkStep + (Of->Move->StakeSlowClk - Of->Move->ClkStep) : Of->Move->StakeSlowClk;
+		// 🔴 台本 73 で見つけた（RI1 段 2）: 生まれたばかりの分身は刻みの時計 0・時計の手掛かり（ClkNowS）−1 = 運動の最初の刻みが「時計が無い」の枝で残りを 0 に戻していた
+		//    （写しが一度も効かなかった = 分身だけ遅くない = 見分けが付く）。本物の刻みの時計と手掛かりを写してから残りを写す（同じ時計の上の同じ終わりの刻み）。
+		//    遅さが残っている時だけ（この塊の条件）= 口 0 と、遅くない本物の分身は前のまま（同じ種の試合は変わらない）
+		if (D->Move->ClkStep <= 0) { D->Move->ClkStep = Of->Move->ClkStep; D->Move->ClkNowS = Of->Move->ClkNowS; }
+		D->Move->StakeSlowClk = D->Move->ClkStep + (Of->Move->StakeSlowClk - Of->Move->ClkStep);
 		D->Move->StakeSlowPct = Of->Move->StakeSlowPct;
 	}
 	D->Sk.OdUntil = Of->Sk.OdUntil; D->Sk.HeatUntil = Of->Sk.HeatUntil;   // 🔴 RI1 段 2: 旗 256・512 も本物と同じ秒で消える（分身を出すのはジャマーだけ = ふつうは 0）
