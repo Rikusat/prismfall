@@ -36,6 +36,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
+#include "TimerManager.h"
 #include "Engine/OverlapResult.h"   // 🔴 tune9 段 2: 他機の姿の壁の入り（FOverlapResult の完全型）
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -2268,15 +2269,37 @@ void AXGearCCPawn::SetDead(bool bIn)
 	OnRep_Dead();
 }
 
+// 🔴 C-441 ②: 復帰の知らせ（bDead = false）の包みが落ちて、置き直しの番号より後に届いた時の戻し（本体は OnRep_NetOwn の上）
+static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where);
+#if !UE_BUILD_SHIPPING
+static float GXGearCCRigDeadRepLate = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRigDeadRepLate(TEXT("xgear.CCRigDeadRepLate"), GXGearCCRigDeadRepLate,
+	TEXT("CC test rig (C-441 2, owning client only): act as if the respawn notice (bDead = false) arrived N seconds after the placement (0 = off)"), ECVF_Cheat);
+#endif
 void AXGearCCPawn::OnRep_Dead()
 {
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCRigDeadRepLate > 0.f && !bDead && bVfxPrevDead && !bRigDeadLate && !HasAuthority() && IsLocallyControlled())
+	{
+		bRigDeadLate = true; bDead = true;   // 台本: 知らせがまだ届いていない形へ戻し、N 秒後に届いた事にする（同じ束の置き直しの番号は、この後に OnRep_NetOwn が読む）
+		FTimerHandle Th;
+		GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateWeakLambda(this, [this]() { bDead = false; OnRep_Dead(); bRigDeadLate = false; }), GXGearCCRigDeadRepLate, false);
+		return;
+	}
+#endif
 	// 🔴 段 6 c（docs/92 §6.3）: 倒れた = 砕ける（見えだけ・試合が始まった後）。影分身はここを通らない（割れても消えても Destroy = 監査 段 6 c C-2。割れた事は撃破の列で元から分かる）
 	// 🔴 離れたクライアントでは「隠れた」の欄が同じ束で先に届く = IsHidden() で見ると 1 回も出なかった（形 A のラン: 撃破 0）→ 手元で前の状態を覚えて変わり目を拾う
 	// 🔴 段 7（Ric の判定 docs/78 §5m-4）: 敵の撃破の効果 = 見通しのある時だけ（XGearCCVfx::KillPawn が物差しを通す）
 	if (bDead && !bVfxPrevDead && MaxHP > 0.f && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f) { XGearCCVfx::KillPawn(GetWorld(), this, XGearCCCfg::LocalTeam(GetWorld())); }
+	const bool bRevived = !bDead && bVfxPrevDead;
 	bVfxPrevDead = bDead;
 	SetActorHiddenInGame(bDead);       // 胴体・灯・光の尾ごと隠す
 	SetActorEnableCollision(!bDead);   // 倒れた機体は当たらない（弾も通る）
+	if (bRevived && !HasAuthority() && IsLocallyControlled())
+	{
+		if (bSnapAimOwed) { XGearCCSnapAimOnPlace(this, TEXT("復帰の知らせが届いた（倒れている間に置き直しを受けていた）")); }   // 🔴 C-441 ②
+		SnapAimProbeAt = GetWorld() ? GetWorld()->GetTimeSeconds() + 0.6f : -1.f;   // 計器
+	}
 }
 
 // 🔴 段 6 ②: ロールの依頼の口（サーバー）= 番号の範囲と回数だけここで見て、残りの確かめは GameMode（N-2 = 機体は GameMode を読まない）
@@ -2395,8 +2418,9 @@ void AXGearCCPawn::OnRep_NetPose()
 //    手元の見えと入力の作り方だけ = サーバーの状態は書かない（N-1）・刻みの外（N-3）・複製の欄は足さない（N-12）
 static int32 GXGearCCSnapAim = 1;
 static FAutoConsoleVariableRef CVarXGearCCSnapAim(TEXT("xgear.CCSnapAim"), GXGearCCSnapAim,
-	TEXT("CC RI1 stage 2: on the owning client, reset the aim to the nose when the server places the machine (respawn / spawn / script placement) = same as the host's PlaceAt. 1 = on (default) / 0 = previous (keep the old aim)"));
+	TEXT("CC RI1 stage 2: on the owning client, reset the aim to the nose when the server places the machine (respawn / spawn / script placement) = same as the host's PlaceAt. 1 = on (default, also when the respawn notice arrives later, and for the input made in that very frame) / 2 = RI1 stage 2 form (only when the placement arrives while alive) / 0 = previous (keep the old aim)"));
 static int32 GXGearCCSnapAimLines = 0;
+static int32 XGearCCSnapAimMode() { return GXGearCCSnapAim; }
 static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
 {
 	if (!P || !P->Hull) { return; }
@@ -2405,6 +2429,8 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
 	const float SideWas = P->AimYawOffDeg;
 	const bool bReset = (GXGearCCSnapAim != 0) && !P->bDead;
 	if (bReset) { P->ResetAim(); }
+	if (bReset && GXGearCCSnapAim == 1 && P->Move) { P->Move->AimWorldYawDeg = HullYawNow; }   // 🔴 C-441 ③: このフレームに作る入力も船首の向きで送る（次のフレームからは TickAim が書く）
+	if (GXGearCCSnapAim == 1) { P->bSnapAimOwed = P->bDead; }                                  // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）
 	if (GXGearCCSnapAimLines < 40)
 	{
 		++GXGearCCSnapAimLines;
@@ -3106,6 +3132,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	XGearCCFrameRec::FScope RecSc(TEXT("pawn_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_Tick);
+	if (SnapAimProbeAt > 0.f && GetWorld()->GetTimeSeconds() >= SnapAimProbeAt)   // 🔴 C-441 の計器（持ち主のクライアントだけが立てる）
+	{
+		SnapAimProbeAt = -1.f;
+		if (Hull) { UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s 復帰の 0.6 秒後: 照準の世界の向き − 船首 %+.1f° ｜ xgear.CCSnapAim %d・倒れている %d"), *GetName(), FRotator::NormalizeAxis(AimWorldYaw - Hull->GetComponentRotation().Yaw), XGearCCSnapAimMode(), bDead ? 1 : 0); }
+	}
 	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
 	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= GXGearCCRoleReqAt)
 	{

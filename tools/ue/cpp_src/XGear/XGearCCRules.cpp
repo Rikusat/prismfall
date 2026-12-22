@@ -507,6 +507,9 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 static float GXGearCCRigKillHumanAt = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): from this match second on, keep player-controlled pawns dead (kill again on every respawn; 0 = off)"), ECVF_Cheat);
 // p253r: 撮るリグ = 制圧の場面を本物の規則の道で起こす（数えた機体の数だけを差し替える）
+// RI1 段 2b（C-441 の計器）: 試合の N 秒目に、人が操る機体を 1 回だけ倒す（復帰の後はそのまま）
+static float GXGearCCRigKillHumanOnce = 0.f; static bool bXGearCCRigKillOnceDone = false;
+static FAutoConsoleVariableRef CVarXGearCCRigKillHumanOnce(TEXT("xgear.CCRigKillHumanOnce"), GXGearCCRigKillHumanOnce, TEXT("CC test rig (C-441): kill the player-controlled pawns once at this match second (0 = off)"), ECVF_Cheat);
 static int32 GXGearCCRigCapShow = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigCapShow(TEXT("xgear.CCRigCapShow"), GXGearCCRigCapShow,
 	TEXT("CC 撮るリグ: 制圧の場面を順に流す（数字の並び・例 12345）。1 無制圧 → A / 2 無制圧 → B / 3 A の物を B が取り返す / 4 B の物を A が取り返す / 5 = 3 + 進み 50% で 5 秒 止まる。0 = 切"), ECVF_Cheat);
@@ -2769,6 +2772,10 @@ void UXGearCCRules::Tick(float Dt)
 	if (GXGearCCRigKillHumanAt > 0.f && MatchT() >= GXGearCCRigKillHumanAt)
 	{
 		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を倒す（xgear.CCRigKillHumanAt）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
+	}
+	if (GXGearCCRigKillHumanOnce > 0.f && !bXGearCCRigKillOnceDone && MatchT() >= GXGearCCRigKillHumanOnce)
+	{
+		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { bXGearCCRigKillOnceDone = true; UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を 1 回だけ倒す（xgear.CCRigKillHumanOnce）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
 	}
 	#endif
 	TickCore(Dt);
