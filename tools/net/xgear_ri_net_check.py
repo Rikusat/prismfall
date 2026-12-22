@@ -93,6 +93,14 @@ def main():
     print("クライアントの起動の命令: xgear.CCIdleFwd 0 %s" % ("あり" if idle0 else ("無し" if cmd else "（命令の行が無い）")))
     if not idle0:
         bad.append("クライアントの命令に xgear.CCIdleFwd 0 が無い = アイドリング前進で台本 74 の道筋（止まって F・惰性が止まった後）が崩れる")
+    # 🔴 監査 5 巡目 気づき 1（docs/56 A = ほかの駆動源）: 「キーを離すと止まる」は走行の型 0 の時だけ（型 1 は IdleFwd を見ない・運動の中に牛歩 ≈ 2.00 m/s）
+    #   = サーバーの「[CC-MOVEKIND] 走行の型 = N」（試合の始め・規則が決めて全員に配る）が全部 0 でなければ 🔴（型 1 の牛歩は「止まって F」の線 2 m/s のちょうど上 = 証人では拾いきれない）
+    mk = [m.group(1) for m in (re.search(r"\[CC-MOVEKIND\] 走行の型 = (\d+)", l) for l in S) if m]
+    print("サーバーの走行の型: %s" % (", ".join(mk) if mk else "（行が無い）"))
+    if not mk:
+        bad.append("サーバーの走行の型の行（[CC-MOVEKIND]）が無い = 型 0 で回ったかを確かめられない")
+    elif any(x != "0" for x in mk):
+        bad.append("走行の型 %s が混じる（型 0 でない = キーを離しても牛歩で進む = 台本 74 の道筋が崩れる）" % ", ".join(mk))
     if a.negown and role != 1:
         bad.append("--negown は役 1 の陰性対照だけ（この役 %d では本人の除外の確かめを通らない）" % role)
     if a.moving and role != 1:

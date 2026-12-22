@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """fx2_preload_check.py — RI1 段 2・実装の監査 3 巡目「判断できない (4)」（C-436 の先に読む口が効いたか）を、形 A のランのログから読む。
-  回し方（1 本 = 1 ジョブ・g2.sh の net・bot ありの試合・サーバーに xgear.CCLongFrameMs 25）:
-    bash tools/look/beta/ri1/scripts/g2.sh <札> net fx2p1 "xgear.CCMatch 1, xgear.CCFxDefPreload 1, xgear.CCLongFrameMs 25" "xgear.CCSkillProbe 1"
-    bash tools/look/beta/ri1/scripts/g2.sh <札> net fx2p0 "xgear.CCMatch 1, xgear.CCFxDefPreload 0, xgear.CCLongFrameMs 25" "xgear.CCSkillProbe 1"
+  回し方（1 本 = 1 ジョブ・g2.sh の netl 100 秒・bot ありの試合・サーバーに xgear.CCLongFrameMs 25）:
+    bash tools/look/beta/ri1/scripts/g2.sh <札> netl fx2p1 100 "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCRole 1, xgear.CCJoinNoFree 1, xgear.CCFxDefPreload 1, xgear.CCLongFrameMs 25" "xgear.CCSkillProbe 1, xgear.CCIdleFwd 0, xgear.CCProtoKeysAt 4:q|4.3:"
+    bash tools/look/beta/ri1/scripts/g2.sh <札> netl fx2p0 100 "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCRole 1, xgear.CCJoinNoFree 1, xgear.CCFxDefPreload 0, xgear.CCLongFrameMs 25" "xgear.CCSkillProbe 1, xgear.CCIdleFwd 0, xgear.CCProtoKeysAt 4:q|4.3:"
     py -3 -X utf8 tools/look/beta/ri1/scripts/fx2_preload_check.py C:/xgear_tools/ri1s2/gates/net_<札>_fx2p1 C:/xgear_tools/ri1s2/gates/net_<札>_fx2p0
+    🔴 監査 5 巡目 気づき 2: 生の xgear.CCMatch 1 は bot なし = サーバーに xgear.CCBots 1（ディフェンダーの bot が壁を出す）。
+       加えて、入ってきたクライアントをディフェンダーにして（xgear.CCRole 1, xgear.CCJoinNoFree 1）キーの基準 + 4 秒に Q = 壁を 1 枚出す
+       = 70〜100 秒の間に bot が壁を出さなくても、最初の進む壁が必ず出る・クライアントが居る間の壁になりやすい（bot の壁が先なら、それが「最初」）。
+  🔴 束ね方（監査 5 巡目 破-1 = docs/56 D）: 渡したランの「先に読む口」に 0 と 1 の両方がそろわなければ 🔴。0 / 1 以外の口も 🔴。
+    口 0 は陽性対照 = 口 0 が無いと、口 1 の「壁のフレームが長くない」が「先に読んだから」か「もともと計器に出ない大きさだから」かを分けられない。
+    各ランのサーバーの起動の命令（LogInit: Command Line:）の xgear.CCLongFrameMs が 25 でなければ 🔴（線を変えると口 1 の判定が素通りする）。
+    命令の xgear.CCFxDefPreload と、読んだ行の「先に読む口」が違えば 🔴（口の値は読んだ行の値 = 実際に効いた値で見る）。
   読む物（サーバー）:
     [CC-FX2] 盾と壁の新しい資産 18 個を読んだ: X ms（呼んだ所 = …・フレーム N・先に読む口 P）
     [CC-FX2] 最初の進む壁のフレーム N（資産の読み = このフレーム / 済み）
@@ -36,6 +43,9 @@ RE_LOAD = re.compile(r"\[CC-FX2\] 盾と壁の新しい資産 18 個を読んだ
 RE_WAVE = re.compile(r"\[CC-FX2\] 最初の進む壁のフレーム (\d+)（資産の読み = (\S+?)）")
 RE_LONG = re.compile(r"\[CC-LONGFRAME\] サーバーの長いフレーム ([0-9.]+) ms（世界 ([0-9.]+) 秒・長かったのはフレーム (\d+)")
 RE_TS = re.compile(r"^\[(\d{4})\.(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{2}):(\d{3})\]")
+RE_CMD = re.compile(r"LogInit: Command Line: (.*)")
+RE_CMD_LINE = re.compile(r"xgear\.CCLongFrameMs\s+([0-9.]+)")
+RE_CMD_PRE = re.compile(r"xgear\.CCFxDefPreload\s+(\d+)(?![0-9.])")
 JOIN_KEY = "[CC-NET] 入ってきた持ち主の機体を置いた"
 
 
@@ -69,6 +79,19 @@ def one(d):
     sk = [m for m in (RE_SKV.search(l) for l in C) if m]
     pre = int(ld[0].group(4)) if ld else -1
     print("== %s" % d)
+    cm = next((m.group(1) for m in (RE_CMD.search(l) for l in S) if m), None)
+    if cm is None:
+        bad.append("サーバーの起動の命令の行（LogInit: Command Line:）が無い = 線と口を確かめられない")
+    else:
+        ml = RE_CMD_LINE.search(cm)
+        mp = RE_CMD_PRE.search(cm)
+        print("  起動の命令: xgear.CCLongFrameMs %s・xgear.CCFxDefPreload %s" % (ml.group(1) if ml else "無し", mp.group(1) if mp else "無し（既定 1）"))
+        if not ml:
+            bad.append("起動の命令に xgear.CCLongFrameMs が無い（線 25 で回す）")
+        elif float(ml.group(1)) != 25.0:
+            bad.append("起動の命令の線が %s ms（25 でない = 口 1 の「壁のフレームが長くない」が素通りする）" % ml.group(1))
+        if mp and ld and int(mp.group(1)) != pre:
+            bad.append("命令の口 %s と読んだ行の口 %d が違う" % (mp.group(1), pre))
     print("  読んだ行 %d: %s" % (len(ld), " / ".join("%s ms・呼んだ所 %s・フレーム %s・口 %s" % (m.group(1), m.group(2), m.group(3), m.group(4)) for m in ld) or "—"))
     print("  最初の進む壁 %d 行: %s" % (len(wv), " / ".join("フレーム %s・読み %s" % (m.group(1), m.group(2)) for m in wv) or "—"))
     print("  長いフレーム（≥ 線）%d 行: %s" % (len(lg), " / ".join("%s ms（世界 %s 秒・フレーム %s）" % (m.group(1), m.group(2), m.group(3)) for m in lg[:12]) or "—"))
@@ -138,9 +161,20 @@ def main():
         print(__doc__)
         return 2
     allbad = []
+    pres = []
     for d in sys.argv[1:]:
-        _, b = one(d)
+        p, b = one(d)
+        pres.append(p)
         allbad += b
+    # 🔴 監査 5 巡目 破-1: 口 0（陽性対照）と口 1 の両方がそろって初めて (4) を言える。0 / 1 以外の口も 🔴
+    print("== 束ね: 渡したランの先に読む口 = %s" % (", ".join(str(p) for p in pres)))
+    if 0 not in pres or 1 not in pres:
+        allbad.append("口 0 と口 1 がそろわない（%s）= 陽性対照の口 0 が無いと、口 1 の合格を「先に読んだから」と言えない" % ", ".join(str(p) for p in pres))
+        print("  🔴 口 0 と口 1 がそろわない")
+    other = [p for p in pres if p not in (0, 1)]
+    if other:
+        allbad.append("0 / 1 以外の口 %s" % other)
+        print("  🔴 0 / 1 以外の口が在る: %s" % other)
     print("%s C-436 の (4)（%d 本）" % ("✅" if not allbad else "🔴", len(sys.argv) - 1))
     return 0 if not allbad else 1
 
