@@ -49,6 +49,41 @@ namespace
 	}
 }
 
+// 🔴 RI1 段 2b の計器（読むだけ）: オーバードライブ 1 回ごとに 2 行 = 効き目の終わり / 過熱の終わり。弾 = FireFrom を呼んだ数・押していた = 撃てる条件（左クリック・麻痺でない・拠点の外）が続いた秒
+static FORCENOINLINE void OdWitness(AXGearCCPawn* P, float Tn, float Dt, bool bCan, int32 NShot, float T)
+{
+	FXGearCCSkillState& K = P->Sk;
+	if (K.OdUntil != K.OdwUntil)
+	{
+		K.OdwUntil = K.OdUntil;
+		const float S0 = K.OdUntil - Ri::OdSec;
+		K.OdwPre = 0;
+		for (int32 i = 0; i < FMath::Min(K.OdwShotN, 16); ++i) { if (K.OdwShotT[i] >= S0 - 1.f && K.OdwShotT[i] < S0) { ++K.OdwPre; } }
+		K.OdwPreHold = FMath::Min(K.OdwHoldT, 1.f);
+		K.OdwN[0] = K.OdwN[1] = 0; K.OdwHold[0] = K.OdwHold[1] = 0.f;
+		K.OdwPh = (Tn < K.HeatUntil) ? 1 : 0;
+	}
+	K.OdwHoldT = bCan ? K.OdwHoldT + Dt : 0.f;
+	for (int32 i = 0; i < NShot; ++i) { K.OdwShotT[K.OdwShotN % 16] = Tn; ++K.OdwShotN; }
+	if (K.OdwPh == 0) { return; }
+	if (K.OdwPh == 1 && Tn >= K.OdUntil)
+	{
+		K.OdwPh = 2;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f オーバードライブの弾 %s: 押す前の 1 秒 %d 発（撃ち続けていた %.2f 秒）→ 効き目の %.2f 秒に %d 発 = %.2f /秒（撃っていた %.2f 秒）｜ 前の技: 防御崩しの残り %.2f 秒・旗 16 %d"),
+		       T, *P->GetName(), K.OdwPre, K.OdwPreHold, Ri::OdSec, K.OdwN[0], (K.OdwHold[0] > 0.01f) ? float(K.OdwN[0]) / K.OdwHold[0] : 0.f, K.OdwHold[0], FMath::Max(K.BreakBuffUntil - Tn, 0.f), (P->StatusBits & 16) ? 1 : 0);
+	}
+	if (K.OdwPh == 2 && Tn >= K.HeatUntil)
+	{
+		K.OdwPh = 0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RI] t=%.2f 過熱の弾 %s: %.2f 秒に %d 発（左クリックを押していた %.2f 秒）・次に使えるまで あと %.2f 秒（押してから %.0f 秒）"),
+		       T, *P->GetName(), Ri::HeatSec, K.OdwN[1], K.OdwHold[1], K.OdReadyAt - Tn, Ri::OdCdSec);
+		return;
+	}
+	const int32 I = K.OdwPh - 1;
+	K.OdwN[I] += NShot;
+	if (bCan) { K.OdwHold[I] += Dt; }
+}
+
 // ---- 1. オーバードライブ（アサルトの E）: 4 秒・主射撃の間隔 ÷ 1.5・切れた後 1.5 秒は主射撃だけ撃てない・再使用 14 秒（押した時から）----
 void UXGearCCRules::TickOverdrive(AXGearCCPawn* P, bool bCan, uint8 Edge)
 {
@@ -86,12 +121,15 @@ void UXGearCCRules::TickOdFire(AXGearCCPawn* P, float Dt, bool bCan, const FWeap
 	const bool bFire = bCan && !bHeat;
 	if (bCan && bHeat) { RiHeatBlockSec += double(Dt); }   // 押していたのに過熱で撃てなかった秒
 	P->FireCredit = bFire ? (P->FireCredit + Dt) : FMath::Min(P->FireCredit + Dt, Iv);
+	int32 NShotW = 0;
 	for (int32 Guard = 0; bFire && P->FireCredit >= Iv && Guard < 4; ++Guard)
 	{
 		P->FireCredit -= Iv;
 		FireFrom(P);
+		++NShotW;
 		if (bOd) { RiOdShots += 1.0; }
 	}
+	OdWitness(P, Tn, Dt, bCan, NShotW, MatchT());   // 🔴 RI1 段 2b の計器
 }
 
 // ---- 2. 回復の弾（サポートの Q）----

@@ -1945,14 +1945,33 @@ FORCENOINLINE bool UXGearCCMovement::ProtoBounce(const FVector& N2, float Into, 
 
 // 🔴 tune9 段 1 の道具 ②（診断だけ）: 刻みごとの速さ。側 = S サーバーの遠くの機体 / C 自機の予測（実の刻み・踏み直しは出さない）/ L 台本の機体（スタンドアロン）。番号 = 使った入力の番号（台本の機体 = 台本の刻み）
 //   x・y = 盤面の m（世界の x ÷ 100・− y ÷ 100）。cap = 今の上限（型 1 の Space の刻み）・bn / rn = 窓の残りの刻み・bnc = 跳ね返った数・hit = 当たりの通し番号
+//   🔴 RI1 段 2b: 側 H = 1 台の人の機体。後ろの 5 欄 = 場の倍率（最後の刻み）・場の円の内か（ビット）・中心から m（−1 = 場なし）・遅さの残り 秒・刻みの時計
+FORCENOINLINE int32 UXGearCCMovement::StakeGeoDiag(float& OutDistM) const
+{
+	OutDistM = -1.f;
+	if (!UpdatedComponent || NStake <= 0) { return 0; }
+	const FVector L = UpdatedComponent->GetComponentLocation();
+	const double Tc = (ClkStep > 0 && FixedDt > 0.f) ? double(ClkStep) * double(FixedDt) : double(ClkNowS);
+	int32 In = 0;
+	for (int32 i = 0; i < NStake; ++i)
+	{
+		const float D = float(FVector::Dist2D(L, StakePosCm[i])) / 100.f;
+		if (OutDistM < 0.f || D < OutDistM) { OutDistM = D; }
+		if (D <= StakeRm[i] && Tc >= double(StakeT0S[i]) && Tc < double(StakeEndS[i])) { In |= (1 << i); }
+	}
+	return In;
+}
+
 FORCENOINLINE void UXGearCCMovement::LogSpdStep(uint32 Seq)
 {
 	if (!UpdatedComponent) { return; }
 	const FVector L = UpdatedComponent->GetComponentLocation();
-	const TCHAR* Side = (NetMode == ECCNetMode::ServerRemote) ? TEXT("S") : ((NetMode == ECCNetMode::ClientOwn) ? TEXT("C") : TEXT("L"));
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SPD] %s %s step=%lld seq=%u v=%.4f vf=%.4f vr=%.4f thr=%.3f str=%.3f bst=%d brk=%d lock=%d boosting=%d up=%d bn=%d rn=%d bnc=%d hit=%d cap=%.3f x=%.3f y=%.3f yaw=%.3f k=%d fly=%d dash=%d"),
+	const TCHAR* Side = (NetMode == ECCNetMode::ServerRemote) ? TEXT("S") : ((NetMode == ECCNetMode::ClientOwn) ? TEXT("C") : (bScript ? TEXT("L") : TEXT("H")));
+	float StkD = -1.f;
+	const int32 StkIn = StakeGeoDiag(StkD);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SPD] %s %s step=%lld seq=%u v=%.4f vf=%.4f vr=%.4f thr=%.3f str=%.3f bst=%d brk=%d lock=%d boosting=%d up=%d bn=%d rn=%d bnc=%d hit=%d cap=%.3f x=%.3f y=%.3f yaw=%.3f k=%d fly=%d dash=%d stk=%.2f in=%d fd=%.2f left=%.2f clk=%d"),
 	       Side, GetOwner() ? *GetOwner()->GetName() : TEXT("?"), SimSteps, Seq, float(Velocity.Size2D()) / 100.f, FwdSpeedMps, SideSpeedMps, Throttle, Steer, bBoost ? 1 : 0, bBrake ? 1 : 0, bHeadingLock ? 1 : 0,
-	       bBoosting ? 1 : 0, bProtoBoost ? 1 : 0, ProtoBounceN, ProtoReturnN, ProtoBounces, ProtoHitSerial, ProtoCapMps, float(L.X) / 100.f, float(-L.Y) / 100.f, float(UpdatedComponent->GetComponentRotation().Yaw), int32(MoveKind), bFlying ? 1 : 0, (DashT > 0.f) ? 1 : 0);
+	       bBoosting ? 1 : 0, bProtoBoost ? 1 : 0, ProtoBounceN, ProtoReturnN, ProtoBounces, ProtoHitSerial, ProtoCapMps, float(L.X) / 100.f, float(-L.Y) / 100.f, float(UpdatedComponent->GetComponentRotation().Yaw), int32(MoveKind), bFlying ? 1 : 0, (DashT > 0.f) ? 1 : 0, StakeKStep, StkIn, StkD, StakeSlowLeftSec(), ClkStep);
 }
 
 void UXGearCCMovement::StepOnce(float Dt)

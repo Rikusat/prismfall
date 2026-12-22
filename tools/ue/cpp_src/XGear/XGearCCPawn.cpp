@@ -1906,7 +1906,7 @@ namespace
 	//    キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。手元の自機だけ = 形 A のクライアントでも効く（GameMode に依らない）。
 	//    -ExecCmds はカンマで割る = 区切りに空白と ; を使わない（| と +）
 	TAutoConsoleVariable<FString> CVarXGearCCProtoKeysAt(TEXT("xgear.CCProtoKeysAt"), TEXT(""),
-		TEXT("CC RI1 段 2（開発の版だけ）: \"秒:キー|秒:キー\" = 手元の自機が試合の中に居ると分かってからの秒がその秒を越えたら、押し続けるキーを置き換える（キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。秒の形: 「秒」= 基準から /「+秒」= 前のキーが入ってから /「s秒」= 手元の予測で杭の遅さの残りがその秒を切った時（場を離れた後）"), ECVF_Cheat);
+		TEXT("CC RI1 段 2（開発の版だけ）: \"秒:キー|秒:キー\" = 手元の自機が試合の中に居ると分かってからの秒がその秒を越えたら、押し続けるキーを置き換える（キーは xgear.CCProtoKeys と同じ名前を + でつなぐ・空 = 全部離す）。秒の形: 「秒」= 基準から /「+秒」= 前のキーが入ってから /「s秒」= 手元の予測で杭の遅さの残りがその秒を切った時（場を離れた後）/「m秒」= 試合の秒"), ECVF_Cheat);
 	FString GCCProtoKeysAtOld;
 	int32 GCCProtoKeysAtNext = 0;
 	float GCCProtoKeysAtPrevT = 0.f;   // 前のキーが入った時（基準からの秒・「+秒」の形が読む）
@@ -1947,6 +1947,7 @@ void AXGearCCPawn::TickProto(float Dt)
 					const float LeftK = Move ? Move->StakeSlowLeftSec() : 0.f;
 					bool bGoK = false;
 					if (Ts.StartsWith(TEXT("s"))) { bGoK = LeftK > 0.f && LeftK < FCString::Atof(*Ts.Mid(1)); }
+					else if (Ts.StartsWith(TEXT("m"))) { bGoK = TeK >= FCString::Atof(*Ts.Mid(1)); }   // 🔴 RI1 段 2b: 「m秒」= 試合の秒（台本 76 = サーバーの台本と同じ時計）
 					else if (Ts.StartsWith(TEXT("+"))) { bGoK = RelK >= GCCProtoKeysAtPrevT + FCString::Atof(*Ts.Mid(1)); }
 					else { bGoK = RelK >= FCString::Atof(*Ts); }
 					if (!bGoK) { break; }
@@ -2078,10 +2079,12 @@ void AXGearCCPawn::TickProto(float Dt)
 			const float Sp = V.Size2D() / M2Cm;
 			const float HullYaw = GetActorRotation().Yaw, VelYaw = (Sp > 0.3f) ? FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)) : HullYaw;
 			const FVector2D Mp = MapXY();
-			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 速さ %.2f m/s（前後 %.2f・横 %.2f）・船体の向き %.0f°・進む向き %.0f°（差 %.0f°）・照準 %.0f° ｜ W %d S %d Space %d Shift %d Ctrl %d ｜ 浮いている %d・固定 %d・跳ね返り %d 回（最後 %.1f m/s）・壁 %d・縁 %d・降下 %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m ｜ 計器 %.2f・点火 %d・押す力 %.1f m/s²・上限 %.1f m/s"),
+			float StkDp = -1.f;
+			const int32 StkInP = Move->StakeGeoDiag(StkDp) != 0 ? 1 : 0;   // 🔴 RI1 段 2b: スローフィールドの円の内か・倍率・残り（速さが付いて来たかを、倍率が立ったかと別の欄で見る）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-PROTO] 速さ %.2f m/s（前後 %.2f・横 %.2f）・船体の向き %.0f°・進む向き %.0f°（差 %.0f°）・照準 %.0f° ｜ W %d S %d Space %d Shift %d Ctrl %d ｜ 浮いている %d・固定 %d・跳ね返り %d 回（最後 %.1f m/s）・壁 %d・縁 %d・降下 %d ｜ 位置 (%.1f, %.1f) 高さ %.2f m ｜ 計器 %.2f・点火 %d・押す力 %.1f m/s²・上限 %.1f m/s ｜ 場の円の内 %d（中心から %.1f m・−1 = 場なし）・場の倍率 × %.2f・遅さの残り %.2f 秒"),
 			       Sp, Move->FwdSpeedMps, Move->SideSpeedMps, HullYaw, VelYaw, FRotator::NormalizeAxis(VelYaw - HullYaw), FRotator::NormalizeAxis(HullYaw + AimYawOffDeg),
 			       (PC && PC->IsInputKeyDown(EKeys::W)) ? 1 : 0, (PC && PC->IsInputKeyDown(EKeys::S)) ? 1 : 0, Move->bBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->bBrake ? 1 : 0,
-			       Move->bProtoBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->ProtoBounces, Move->ProtoLastBounceMps, Move->WallHits, Move->EdgeHits, Move->DropCount, Mp.X, Mp.Y, GetActorLocation().Z / M2Cm, Move->BoostMeter, Move->BoostStarts, Move->bProtoBoost ? Move->ProtoLastPushMps2 : 0.f, Move->ProtoCapMps);
+			       Move->bProtoBoost ? 1 : 0, Move->bHeadingLock ? 1 : 0, Move->ProtoBounces, Move->ProtoLastBounceMps, Move->WallHits, Move->EdgeHits, Move->DropCount, Mp.X, Mp.Y, GetActorLocation().Z / M2Cm, Move->BoostMeter, Move->BoostStarts, Move->bProtoBoost ? Move->ProtoLastPushMps2 : 0.f, Move->ProtoCapMps, StkInP, StkDp, Move->StakeKStep, Move->StakeSlowLeftSec());
 		}
 	}
 }
@@ -3555,7 +3558,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		Move->MoveKind = (GSk && GSk->MoveKind == 1) ? 1 : 0;
 		Move->bProto = (Move->MoveKind == 1);
 		if (Move->bProto) { CCProtoFillTable(Move->Proto, RoleIdx); }
-		Move->SpdLogEvery = (GXGearCCSpdLog > 0 && (Move->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote || Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn || Move->bScript)) ? GXGearCCSpdLog : 0;   // 🔴 tune9 段 1 の道具 ②
+		Move->SpdLogEvery = (GXGearCCSpdLog > 0 && (Move->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote || Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn || Move->bScript || (Move->NetMode == UXGearCCMovement::ECCNetMode::Local && bMe && IsPlayerControlled() && !Move->bBotIn))) ? GXGearCCSpdLog : 0;   // 🔴 tune9 段 1 の道具 ②
 	}
 	if (IsFrozenByShell())
 	{

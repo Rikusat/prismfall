@@ -528,6 +528,7 @@ public:
 	int32 StakeSlowClk = 0;        // 状態の欄: この刻みの時計より前の刻みは遅い（0 = 遅くない）
 	int32 StakeSlowPct = 0;        // 状態の欄: 遅い間の倍率 %
 	float StakeKStep = 1.f;        // 計器: 最後の刻みの杭の倍率
+	int32 StakeGeoDiag(float& OutDistM) const;   // 🔴 RI1 段 2b の計器（読むだけ）: 場の円の内に居るか（場ごとのビット・置いてから終わりまで）と、いちばん近い場の中心までの m（場が無い = −1）
 	bool bStakeTouchStep = false;  // 計器: 最後の刻みで杭に触れていた（刻みの中だけ・状態ではない）
 	int64 StakeTouchSteps = 0, StakeSlowSteps = 0;   // 証人: 触れていた刻み・遅かった刻み
 	int32 StakeAdopts = 0;         // 計器（照合）: 終わりの刻みの差が許しの内 = 正解の値を写した回数
