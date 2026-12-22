@@ -2386,6 +2386,32 @@ void AXGearCCPawn::OnRep_NetPose()
 	if (Snaps.Num() > 40) { Snaps.RemoveAt(0, Snaps.Num() - 40); }
 }
 
+// 🔴 RI1 段 2（形 A 台本 74a の 🔴・2026-12-22）: 持ち主のクライアントで、サーバーが機体を置き直した（復帰・出撃・台本の置き直し）のを受けたら、
+//    照準を船首へ戻す = ホストの PlaceAt / PlaceAtLevel が呼ぶ ResetAim と同じ。前は手元の照準が前の向き（組 3 = 世界の向き）に残り、
+//    照準へ舵で W の間に前の向きへ曲がった（74a = 出撃の向き 90° へ曲がって 8 m 先の壁へ）。倒れた時の止め（StopNow）では戻さない（ホストも戻さない）。
+//    手元の見えと入力の作り方だけ = サーバーの状態は書かない（N-1）・刻みの外（N-3）・複製の欄は足さない（N-12）
+static int32 GXGearCCSnapAim = 1;
+static FAutoConsoleVariableRef CVarXGearCCSnapAim(TEXT("xgear.CCSnapAim"), GXGearCCSnapAim,
+	TEXT("CC RI1 stage 2: on the owning client, reset the aim to the nose when the server places the machine (respawn / spawn / script placement) = same as the host's PlaceAt. 1 = on (default) / 0 = previous (keep the old aim)"));
+static int32 GXGearCCSnapAimLines = 0;
+static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
+{
+	if (!P || !P->Hull) { return; }
+	const float HullYawNow = P->Hull->GetComponentRotation().Yaw;
+	const float OffWas = FRotator::NormalizeAxis(P->AimWorldYaw - HullYawNow);   // 組 3 の照準の世界の向き − 置き直した後の船首
+	const float SideWas = P->AimYawOffDeg;
+	const bool bReset = (GXGearCCSnapAim != 0) && !P->bDead;
+	if (bReset) { P->ResetAim(); }
+	if (GXGearCCSnapAimLines < 40)
+	{
+		++GXGearCCSnapAimLines;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NETSNAP] %s %s ｜ %s ｜ 前の照準の世界の向き − 置き直した船首 %+.1f°・前の左右の値 %+.1f° ｜ xgear.CCSnapAim %d・倒れている %d"),
+		       *P->GetName(), Where,
+		       bReset ? TEXT("照準を船首へ戻した（ホストの置き直しと同じ）") : (P->bDead ? TEXT("倒れている = 戻さない（復帰の置き直しで戻す）") : TEXT("戻さない = 前の形（xgear.CCSnapAim 0）")),
+		       OffWas, SideWas, GXGearCCSnapAim, P->bDead ? 1 : 0);
+	}
+}
+
 void AXGearCCPawn::OnRep_NetOwn()
 {
 	// 持ち主だけに届く欄（番号つき）= 照合。同じ包みの NetPose はもう入っている（RepNotify は全部の欄を書いた後に呼ばれる）
@@ -2412,6 +2438,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 			VisOffset = FVector::ZeroVector;
 			VisYawOff = 0.f;
 			++NetHardSnaps;
+			XGearCCSnapAimOnPlace(this, TEXT("置き直しの番号が変わった"));   // 🔴 RI1 段 2: ホストの PlaceAt と同じく照準を船首へ
 			return;
 		}
 		const FVector Before = Hull->GetComponentLocation();
@@ -2758,6 +2785,7 @@ void AXGearCCPawn::TickNet(float Dt)
 					SeenPlaceSerial = NetState.Serial;
 					Move->ResetNet();
 					Move->SnapToNet(NetState);
+					XGearCCSnapAimOnPlace(this, TEXT("予測を始めた（最初の姿）"));   // 🔴 RI1 段 2（74a）: 待ちの間の置き直しはここで吸われる
 					UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の予測を始める %s ｜ 順の証人: 盤面の見え 済み・設定の版 %d・最初の姿 済み・走行の型 %d ｜ 位置 (%.1f, %.1f, %.1f) cm・役割 %s"),
 					       *GetName(), int32(ConfigSerial), int32(GSg->MoveKind), NetState.Pos.X, NetState.Pos.Y, NetState.Pos.Z, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
 				}

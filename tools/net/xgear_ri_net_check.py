@@ -29,6 +29,13 @@
     入った直後の最初の複製の山を除くため、手元の時刻のキーの基準の行（自機を見つけた行）より**ログの順で前**の行は除く（監査 4 巡目 気づき 3 = t で比べると手元の時計の跳びに弱い）。
     基準の行が無ければ t < 1.0 の行を除く（xgear_skillv.py と同じ）。除いた行の数・除いた行の上りと下りの最大・除いた行のうち t > 1.0 の数を出す。
   合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
+  🔴 RI1 段 2（f1i の 74a の 🔴・2026-12-22）: 台本 74 はサーバーが H を線の始めへ置き直す。持ち主のクライアントは置き直しを受けたら
+    照準を船首へ戻す（xgear.CCSnapAim 既定 1 = ホストの PlaceAt と同じ）。戻らないと照準へ舵（組 3）で W の間に前の向きへ曲がり、線を外れる
+    （f1i = 出撃の向き 90° へ 91° 曲がって 8 m 先の壁 → 円の内 0 秒・砲口が壁の中で弾 0）。
+    証人 = クライアントの最初のキーより**前**の最後の「[CC-NETSNAP] … 照準を船首へ戻した」の行（無い・戻していない = 🔴）。
+    W の間の曲がり（[CC-PAWN] の向き − 最初に W が入った行の向き の最大）は数を出すだけ（陽性では合否に入れない）。
+  --negsnap = 陰性対照（クライアントに xgear.CCSnapAim 0 = 前の形）: [CC-NETSNAP] が「戻さない」だけ・W の間に 45° 以上曲がる・
+    H が場を通らない（円の内 ≤ 0.5 秒）= f1i の 🔴 が同じ道具で戻ること。ほかの 3 行は見ない（場を通らないので測れない）。
 """
 import argparse
 import io
@@ -58,6 +65,7 @@ def main():
     ap.add_argument("--negcopy", action="store_true", help="役 4 の陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）")
     ap.add_argument("--negown", action="store_true", help="役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1）")
     ap.add_argument("--moving", action="store_true", help="役 1 の動きながら F（74dm）= 「人の場・動きながら押した」の行を要る")
+    ap.add_argument("--negsnap", action="store_true", help="陰性対照（クライアントに xgear.CCSnapAim 0）= 置き直しで照準を戻さない前の形で、H が曲がって場を通らないこと")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -110,6 +118,30 @@ def main():
         bad.append("--negown は役 1 の陰性対照だけ（この役 %d では本人の除外の確かめを通らない）" % role)
     if a.moving and role != 1:
         bad.append("--moving は役 1 だけ（この役 %d）" % role)
+    # 🔴 RI1 段 2（f1i の 74a の 🔴）: 最初のキーより前の最後の置き直しで、手元が照準を船首へ戻したか（xgear.CCSnapAim）
+    k1 = next((i for i, l in enumerate(C) if "[CC-PROTO] 時刻のキー 1 番目" in l), len(C))
+    ns_all = [l for l in C if "[CC-NETSNAP]" in l]
+    ns_pre = [l for l in C[:k1] if "[CC-NETSNAP]" in l]
+    ns_on = [l for l in ns_all if "照準を船首へ戻した" in l]
+    ns_off = [l for l in ns_all if "戻さない = 前の形" in l]
+    print("置き直しの照準（[CC-NETSNAP]）: 行 %d（最初のキーより前 %d）・戻した %d・戻さない（口 0）%d" % (len(ns_all), len(ns_pre), len(ns_on), len(ns_off)))
+    for l in ns_all[:4]:
+        print("   " + l[l.find("[CC-NETSNAP]"):][:230])
+    if a.negsnap:
+        if ns_on or not ns_off:
+            bad.append("--negsnap（クライアントに xgear.CCSnapAim 0）なのに照準を戻した行が在るか、戻さない行が無い = 口が効いていない（戻した %d・戻さない %d）" % (len(ns_on), len(ns_off)))
+    elif not ns_pre or "照準を船首へ戻した" not in ns_pre[-1]:
+        bad.append("最初のキーより前の最後の置き直しで照準を船首へ戻した行が無い = 照準へ舵で W の間に前の向きへ曲がる（f1i の 74a・%s）" % ("行が無い" if not ns_pre else ns_pre[-1][ns_pre[-1].find("｜"):][:60]))
+    # W の間の曲がり = 手元の [CC-PAWN]（1 秒ごと）の向き − 最初に W が入った行の向き の最大（陽性は数を出すだけ）
+    pw = [m for m in (re.search(r"\[CC-PAWN\] t=([0-9.]+) 位置 \(([-0-9.]+), ([-0-9.]+)\) 向き ([-0-9.]+)° 速さ ([0-9.]+) m/s.*?入力 T=([-0-9.]+)", l) for l in C[k1:]) if m]
+    pw_w = [m for m in pw if float(m.group(6)) > 0.5]
+    yawdev = -1.0
+    if pw_w:
+        y0 = float(pw_w[0].group(4))
+        yawdev = max(abs(((float(m.group(4)) - y0) + 180.0) % 360.0 - 180.0) for m in pw_w)
+        print("W の間の曲がり: 最大 %.1f°（最初に W が入った行 t=%s 位置 (%s, %s) 向き %s° → 行 %d）" % (yawdev, pw_w[0].group(1), pw_w[0].group(2), pw_w[0].group(3), pw_w[0].group(4), len(pw_w)))
+    else:
+        print("W の間の曲がり: —（W の入った [CC-PAWN] の行が無い）")
     # 監査 6 巡目 気づき 4: 走る線の長さ（場所を探す時の候補 = 前 55 / 45 / 30 m）。74dm の 2 回目の W の後の惰行は ≈ 43 m
     pl74 = [m for m in (re.search(r"台本 74: 場所 .*?（走る線 後ろ ([0-9.]+) m・前 ([0-9.]+) m", l) for l in S) if m]
     if role == 1 and pl74:
@@ -130,6 +162,17 @@ def main():
     touch = float(sm.group(5)) if sm else -1.0
     print("経路の証人: H が場の円の内に居た %s 秒（場の種類 %s・持ち主 %s）・フレームで触れていた %s 秒" % (
         sm.group(2) if sm else "—", sm.group(3) if sm else "—", sm.group(4) if sm else "—", sm.group(5) if sm else "—"))
+    if a.negsnap:
+        if incircle > 0.5:
+            bad.append("--negsnap なのに H が場を通った（円の内 %.2f 秒）= 照準を戻さない形でも線を走れた = 陰性対照が効いていない" % incircle)
+        if yawdev < 45.0:
+            bad.append("--negsnap なのに W の間の曲がりが %.1f° < 45 = 前の向きへ曲がっていない（行が無い = -1）" % yawdev)
+        for l in summ:
+            print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])
+        for b in bad:
+            print("🔴 " + b)
+        print("%s 形 A の陰性対照（台本 74・役 %d・クライアントに xgear.CCSnapAim 0 = 置き直しで照準を戻さない前の形 = 曲がって場を通らない）" % ("✅" if not bad else "🔴", role))
+        return 0 if not bad else 1
     if incircle <= 0.5:
         bad.append("H が場の円を通っていない（経路の証人 = 円の内に居た秒 ≤ 0.5）= 陽性も陰性も何も確かめていない")
 
