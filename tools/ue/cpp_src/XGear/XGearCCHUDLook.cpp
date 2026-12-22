@@ -989,7 +989,7 @@ void AXGearCCHUD::LookFrameEnd()
 				// 🔴 Ric 2026-11-24: 古い枠と紋章を撤廃 = 表から外した。スキル U21〜U35・右クリック U46〜U50（= 役の印）・状態 U41〜U45・スキルの枠 U51（案 C）・地図 U61〜U65
 				static const TCHAR* Ids[] = { TEXT("U21"), TEXT("U22"), TEXT("U23"), TEXT("U24"), TEXT("U25"), TEXT("U26"), TEXT("U27"), TEXT("U28"), TEXT("U29"), TEXT("U30"), TEXT("U31"),
 				                              TEXT("U32"), TEXT("U33"), TEXT("U34"), TEXT("U35"), TEXT("U41"), TEXT("U42"), TEXT("U43"), TEXT("U44"), TEXT("U45"), TEXT("U46"), TEXT("U47"), TEXT("U48"),
-				                              TEXT("U49"), TEXT("U50"), TEXT("U51"), TEXT("U61"), TEXT("U61_Fill"), TEXT("U62"), TEXT("U63"), TEXT("U64"), TEXT("U65") };
+				                              TEXT("U49"), TEXT("U50"), TEXT("U51"), TEXT("U56"), TEXT("U57"), TEXT("U58"), TEXT("U61"), TEXT("U61_Fill"), TEXT("U62"), TEXT("U63"), TEXT("U64"), TEXT("U65") };
 				const double T0 = FPlatformTime::Seconds();
 				for (const TCHAR* Id : Ids) { UXGearCCHudWidget::PartTex(FName(Id)); }
 				UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-PARTS] 部品のテクスチャを先に読んだ: 在る %d・無い %d（%.1f ms）"), UXGearCCHudWidget::PartsLoaded(), UXGearCCHudWidget::PartsMissing(), (FPlatformTime::Seconds() - T0) * 1000.0);
@@ -2308,8 +2308,15 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
 			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
 			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
-			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
+			const TCHAR* ArtNew = XGearCCFlow::RoleSkillArtW(GetWorld(), Ri, k);   // 🔴 RI1 段 2b（docs/94 §2.26）: 新しい技の絵 U56〜U58（xgear.CCRi が切 = 前の絵）
+			const FString ArtId = ArtNew ? FString(ArtNew) : (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
+			{
+				// 証人: 枠に入れた絵の番号（変わった時だけ・部品が無い = 線の印に落ちた事も書く）
+				static FString ArtSeen[3];
+				const FString Seen = ArtId + (bArt ? TEXT("") : TEXT("（🔴 部品が無い = 線の印）"));
+				if (ArtSeen[k] != Seen) { ArtSeen[k] = Seen; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD-PARTS] 技の絵 役 %d の %s = %s ｜ 名前 %s・口 xgear.CCRi %d"), Ri, k == 0 ? TEXT("Q") : (k == 1 ? TEXT("E") : TEXT("F")), *Seen, XGearCCFlow::RoleSkillW(GetWorld(), Ri, k), XGearCCCfg::RiOf(GetWorld())); }
+			}
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
 			if (bOdOn)
 			{
@@ -3252,7 +3259,8 @@ void AXGearCCHUD::DrawPartsSheet()
 		const float X0 = (40.f + 312.f * float(r)) * K;
 		for (int32 s = 0; s < 4; ++s)
 		{
-			const FString Id = (s < 3) ? FString::Printf(TEXT("U%d"), 21 + r * 3 + s) : FString(LookRoleMark(r));
+			const TCHAR* IdNew = (s < 3) ? XGearCCFlow::RoleSkillArtW(GetWorld(), r, s) : nullptr;   // 🔴 RI1 段 2b: 口が入 = 新しい技の絵
+			const FString Id = IdNew ? FString(IdNew) : (s < 3) ? FString::Printf(TEXT("U%d"), 21 + r * 3 + s) : FString(LookRoleMark(r));
 			LSkill(X0 + P3 * float(s), Y3, S3, Art(*Id), 0.f, 1.f, 0.f, 0.f, -1.f, 0.f);
 		}
 		// 役の印（右クリックの絵）= 自機の板の顔の窓（0.078 H・味方の色 0.30）・名簿（0.041 H・同じ）・名札（0.026 H・味方 / 相手の色 0.55）

@@ -516,6 +516,54 @@
    ]
   },
   {
+   "id": "U56",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U56_skill_assault_e_overdrive.png",
+   "src_sha": "d83e8efbd5d04b75",
+   "files": [
+    {
+     "name": "T_CC_U56",
+     "w": 256,
+     "h": 256,
+     "kb": 110,
+     "sha": "fb95af79b97a782f"
+    }
+   ]
+  },
+  {
+   "id": "U57",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U57_skill_support_q_heal_shot.png",
+   "src_sha": "0dce31cd3ff98567",
+   "files": [
+    {
+     "name": "T_CC_U57",
+     "w": 256,
+     "h": 256,
+     "kb": 100,
+     "sha": "a3d4718e8ef9408d"
+    }
+   ]
+  },
+  {
+   "id": "U58",
+   "kind": "art",
+   "pot": true,
+   "src": "assets/ui/core_conquest/icon_skill/U58_skill_defender_f_slow_field.png",
+   "src_sha": "3de605f0f3faff37",
+   "files": [
+    {
+     "name": "T_CC_U58",
+     "w": 256,
+     "h": 256,
+     "kb": 114,
+     "sha": "429e827ad041c794"
+    }
+   ]
+  },
+  {
    "id": "U61",
    "kind": "frame",
    "pot": true,

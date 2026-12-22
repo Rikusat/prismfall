@@ -79,6 +79,14 @@ const TCHAR* XGearCCFlow::RoleSkillW(const UWorld* W, int32 R, int32 Slot)
 	if ((Rb & 4) != 0 && R == 1 && Slot == 2) { return TEXT("スローフィールド"); }
 	return RoleSkill(R, Slot);
 }
+const TCHAR* XGearCCFlow::RoleSkillArtW(const UWorld* W, int32 R, int32 Slot)   // 条件は RoleSkillW（名前）と同じ = 絵と名前が食い違わない
+{
+	const int32 Rb = XGearCCCfg::RiOf(W);
+	if ((Rb & 1) != 0 && R == 0 && Slot == 1) { return TEXT("U56"); }
+	if ((Rb & 2) != 0 && R == 2 && Slot == 0 && (XGearCCCfg::TuneOf(W) & 32) != 0) { return TEXT("U57"); }
+	if ((Rb & 4) != 0 && R == 1 && Slot == 2) { return TEXT("U58"); }
+	return nullptr;
+}
 const TCHAR* XGearCCFlow::RoleTrait(int32 R) { return GTrait[FMath::Clamp(R, 0, 4)]; }
 
 void XGearCCFlow::SetHits(const TArray<FBox2D>& Boxes, const TArray<int32>& Acts) { GHitBox = Boxes; GHitAct = Acts; }

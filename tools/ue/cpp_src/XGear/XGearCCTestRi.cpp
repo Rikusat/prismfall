@@ -891,8 +891,8 @@ bool UXGearCCRules::TickTestRi()
 				const AXGearCCPawn* P = MonP(i);
 				if (!P || !P->Move) { continue; }
 				const bool bFrame = b8 && RiTOnField(GRi.Fd, P, Tn);
-				Row += FString::Printf(TEXT(" ｜ %s 触%d 遅%d k%.2f 区%d SpK%.2f v%.1f HP%.0f"), (i == 0) ? TEXT("D") : (i == 5 ? TEXT("A1") : *FString::Printf(TEXT("F%d"), i)),
-				                       bFrame ? 1 : 0, P->Move->StakeSlowNow() ? 1 : 0, P->Move->StakeKStep, P->Move->bInSlowField ? 1 : 0, P->Move->SpeedK, RiTSpeedMps(P), P->HP);
+				Row += FString::Printf(TEXT(" ｜ %s 触%d 遅%d k%.2f 区%d SpK%.2f v%.1f HP%.0f r%.2f"), (i == 0) ? TEXT("D") : (i == 5 ? TEXT("A1") : *FString::Printf(TEXT("F%d"), i)),
+				                       bFrame ? 1 : 0, P->Move->StakeSlowNow() ? 1 : 0, P->Move->StakeKStep, P->Move->bInSlowField ? 1 : 0, P->Move->SpeedK, RiTSpeedMps(P), P->HP, float(FVector::Dist2D(P->GetActorLocation(), FVector(GRi.Fd.Pos))) / 100.f);   // r = 場の真ん中からの水平の距離 m
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 72 場 + %.1f 秒%s"), T, Age, *Row);
 		}

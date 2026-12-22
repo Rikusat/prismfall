@@ -44,7 +44,7 @@ GEN_H = os.path.join(ROOT, "tools", "ue", "cpp_src", "XGear", "XGearCCHudPartsGe
 SPEC = {}
 # 🔴 大きさの決め方（v3）: 正方形の物（絵・状態・印・スキルの枠・地図の枠）= 2 の累乗の正方形へ真ん中に置く = UE でミップを作れる
 #    （画面では 30〜90 px に縮めて描く = ミップが無いと細い線がざらつく）
-for i in list(range(21, 41)) + list(range(46, 51)):   # スキル 15・特性 5・右クリック 5（= 役の印）
+for i in list(range(21, 41)) + list(range(46, 51)) + list(range(56, 59)):   # スキル 15・特性 5・右クリック 5（= 役の印）・🔴 RI1 の新しい技 3（U56〜U58・docs/94 §2.26）
     SPEC["U%d" % i] = ("art", 256, None)
 for i in range(41, 46):
     SPEC["U%d" % i] = ("icon", 128, None)
