@@ -32,7 +32,8 @@
   🔴 RI1 段 2（f1i の 74a の 🔴・2026-12-22）: 台本 74 はサーバーが H を線の始めへ置き直す。持ち主のクライアントは置き直しを受けたら
     照準を船首へ戻す（xgear.CCSnapAim 既定 1 = ホストの PlaceAt と同じ）。戻らないと照準へ舵（組 3）で W の間に前の向きへ曲がり、線を外れる
     （f1i = 出撃の向き 90° へ 91° 曲がって 8 m 先の壁 → 円の内 0 秒・砲口が壁の中で弾 0）。
-    証人 = クライアントの最初のキーより**前**の最後の「[CC-NETSNAP] … 照準を船首へ戻した」の行（無い・戻していない = 🔴）。
+    証人 = クライアントの、W で動き出した最初の [CC-PAWN] の行より**前**の最後の「[CC-NETSNAP] … 照準を船首へ戻した」の行（無い・戻していない = 🔴）。
+    🔸 境は「最初のキー」でなく「動き出し」（f1j の 74a2 = 手元が 2.7 秒止まり、キー 1 が予測の始めより先にログに出た・予測の前の入力は効かない）。
     W の間の曲がり（[CC-PAWN] の向き − 最初に W が入った行の向き の最大）は数を出すだけ（陽性では合否に入れない）。
   🔴 ③ は手元とサーバーの効き目の窓の弾がどちらも 1 発以上を要る（f1j の 74a = 両方 0 で「差 0」の ✅ だった = 空振り）。
   --negsnap = 陰性対照（クライアントに xgear.CCSnapAim 0 = 前の形）: [CC-NETSNAP] が「戻さない」だけ・W の間に 45° 以上曲がる・
@@ -119,22 +120,33 @@ def main():
         bad.append("--negown は役 1 の陰性対照だけ（この役 %d では本人の除外の確かめを通らない）" % role)
     if a.moving and role != 1:
         bad.append("--moving は役 1 だけ（この役 %d）" % role)
-    # 🔴 RI1 段 2（f1i の 74a の 🔴）: 最初のキーより前の最後の置き直しで、手元が照準を船首へ戻したか（xgear.CCSnapAim）
+    # 🔴 RI1 段 2（f1i の 74a の 🔴）: W で動き出す前の最後の置き直しで、手元が照準を船首へ戻したか（xgear.CCSnapAim）
+    #   境 = 最初のキーの後で [CC-PAWN] が「入力 T > 0.5 かつ速さ > 0.5」になった最初の行（1 秒ごとの行 = 動き出しから 1 秒以内に遅れうる）。
+    #   🔸 f1j の 74a2 で直した: 前の境は「最初のキーより前」= 手元が 2.7 秒止まった時、キー 1 が予測の始め（= 置き直しを吸って照準を戻す所）より先に
+    #   ログに出た。予測の始めより前の入力はサーバーへ行かない（機体は動かない = 曲がり 0.0°）= 見るべき境は「動き出し」
     k1 = next((i for i, l in enumerate(C) if "[CC-PROTO] 時刻のキー 1 番目" in l), len(C))
+    RE_PW = re.compile(r"\[CC-PAWN\] t=([0-9.]+) 位置 \(([-0-9.]+), ([-0-9.]+)\) 向き ([-0-9.]+)° 速さ ([0-9.]+) m/s.*?入力 T=([-0-9.]+)")
+    i_mv = len(C)
+    for i in range(k1, len(C)):
+        m = RE_PW.search(C[i])
+        if m and float(m.group(6)) > 0.5 and float(m.group(5)) > 0.5:
+            i_mv = i
+            break
     ns_all = [l for l in C if "[CC-NETSNAP]" in l]
-    ns_pre = [l for l in C[:k1] if "[CC-NETSNAP]" in l]
+    ns_pre = [l for l in C[:i_mv] if "[CC-NETSNAP]" in l]
+    print("W で動き出した最初の行: %s" % (C[i_mv][C[i_mv].find("[CC-PAWN]"):][:90] if i_mv < len(C) else "—（無い）"))
     ns_on = [l for l in ns_all if "照準を船首へ戻した" in l]
     ns_off = [l for l in ns_all if "戻さない = 前の形" in l]
-    print("置き直しの照準（[CC-NETSNAP]）: 行 %d（最初のキーより前 %d）・戻した %d・戻さない（口 0）%d" % (len(ns_all), len(ns_pre), len(ns_on), len(ns_off)))
+    print("置き直しの照準（[CC-NETSNAP]）: 行 %d（動き出す前 %d）・戻した %d・戻さない（口 0）%d" % (len(ns_all), len(ns_pre), len(ns_on), len(ns_off)))
     for l in ns_all[:4]:
         print("   " + l[l.find("[CC-NETSNAP]"):][:230])
     if a.negsnap:
         if ns_on or not ns_off:
             bad.append("--negsnap（クライアントに xgear.CCSnapAim 0）なのに照準を戻した行が在るか、戻さない行が無い = 口が効いていない（戻した %d・戻さない %d）" % (len(ns_on), len(ns_off)))
     elif not ns_pre or "照準を船首へ戻した" not in ns_pre[-1]:
-        bad.append("最初のキーより前の最後の置き直しで照準を船首へ戻した行が無い = 照準へ舵で W の間に前の向きへ曲がる（f1i の 74a・%s）" % ("行が無い" if not ns_pre else ns_pre[-1][ns_pre[-1].find("｜"):][:60]))
+        bad.append("W で動き出す前の最後の置き直しで照準を船首へ戻した行が無い = 照準へ舵で W の間に前の向きへ曲がる（f1i の 74a・%s）" % ("行が無い" if not ns_pre else ns_pre[-1][ns_pre[-1].find("｜"):][:60]))
     # W の間の曲がり = 手元の [CC-PAWN]（1 秒ごと）の向き − 最初に W が入った行の向き の最大（陽性は数を出すだけ）
-    pw = [m for m in (re.search(r"\[CC-PAWN\] t=([0-9.]+) 位置 \(([-0-9.]+), ([-0-9.]+)\) 向き ([-0-9.]+)° 速さ ([0-9.]+) m/s.*?入力 T=([-0-9.]+)", l) for l in C[k1:]) if m]
+    pw = [m for m in (RE_PW.search(l) for l in C[k1:]) if m]
     pw_w = [m for m in pw if float(m.group(6)) > 0.5]
     yawdev = -1.0
     if pw_w:
