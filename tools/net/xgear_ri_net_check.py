@@ -5,21 +5,24 @@
     bash tools/look/beta/ri1/scripts/g2.sh <札> netl ri74a 60 \
       "xgear.CCMatch 1, xgear.CCRuleTest 74, xgear.CCRi 7, xgear.CCRole 0, xgear.CCJoinNoFree 1" \
       "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCProtoKeysAt 3:w|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
-    py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|2] [--neg]
+    py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|1|2|4] [--neg] [--negcopy] [--negown]
   読む物:
     ① ロックの印の遅れ = クライアントの [CC-RICLI]「ロックの相手が届いた … Q を押してから X 秒」（手元の時計どうしの差 = 時計のずれが入らない）
     ② 杭の出入りの戻し = クライアントの [CC-NETCAUSE] の sw（札）に 256（杭の減速）を含む行の数（線は決めない = §14.14 問い 3 ③）
     ③ オーバードライブの窓 = 手元の見せ弾（[CC-RICLI]）とサーバーの弾（[CC-RITEST] 台本 74）の数の差
-    ④ 通信量（N-11）= クライアントの [CC-SKILLV] の上り・下り B/s（全体の平均・窓の平均）= 口 7 と口 0 の 2 本で比べる
+    ④ 通信量（N-11）= クライアントの [CC-SKILLV] の上り・下り B/s（最大・平均・窓の平均）= 口 7 と口 0 の 2 本で比べる
     ⑤ 役 4（ジャマー）= 人の Q で出た分身 2 体の旗 128 が本物と同じか（サーバーの [CC-RITEST] 台本 74 ジャマーのまとめ・実装の監査 判断できない ④）
-       🔴 線（走らせる前に決めた・2026-12-22）= 分身 2 体とも 旗 128 の食い違い ≤ 2 フレーム かつ 旗が消えた時刻の差 |d| ≤ 0.05 秒
+       🔴 線（走らせる前に決めた・2026-12-22）= 分身 2 体とも 旗 128 の食い違い ≤ 0.05 秒ぶんのフレーム（サーバーの fps = 比べたフレーム ÷ 3 秒・最小 2）かつ 旗が消えた時刻の差 |d| ≤ 0.05 秒
        --negcopy = 陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）: どちらかの分身の食い違いが 10 フレーム以上 = 写しを止めると計器が拾う
   証人 = 時刻のキーが入った行（[CC-PROTO] 時刻のキー）・台本 74 のまとめの行。
   --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
+    🔴 監査 3 巡目 気づき 2: ロック 0 の確かめが意味を持つのは役 2 で Q を押した陰性のランだけ = 役 2 の --neg は手元の「Q を押した」が 1 行以上を要る。ほかの役の --neg ではロックを「対象外」と出す。
+  --negown = 役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1 = 本人の除外をサーバーだけ切る）: サーバーで遅くなる・札 256 の戻しが 1 行以上・触れていた秒 > 0（監査 3 巡目 気づき 4）。
   🔴 実装の監査 2 巡目 破-1: 陽性も陰性も「H が場の円の内に居た秒」> 0.5 を要る（台本 74 のまとめ・区画の種類に依らない = 経路が通った 1 行）。--neg ではロックの行 0 も確かめる。
   役 1（人のディフェンダー）= 自分の杭を通る: 遅くならない・札 256 の戻し 0・証人 = フレームで触れていた秒 > 0（気づき ④ = 本人の除外）。
   役 2 の見えの証人 = 手元の [CC-X3] のロックの印を描いたフレーム > 0（気づき ① = 在る ≠ 見える）。
-  ④ の予算（docs/86 §9）= 上り ≤ 6 KB/s（6,000 B/s）・下り ≤ 20 KB/s（20,000 B/s）を平均で見る（最大は並べて出すだけ）。
+  ④ の予算（docs/86 §9）= 上り ≤ 6 KB/s（6,000 B/s）・下り ≤ 20 KB/s（20,000 B/s）を**最大**で見る（監査 3 巡目 破-a = xgear_skillv.py の上りの線と同じ・平均は出すだけ）。
+    入った直後の最初の複製の山を除くため、手元の時刻のキーの基準（自機を見つけた試合の時刻・無ければ 1 秒）より前の行は除く。除いた行の数を出す。
   合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
 """
 import argparse
@@ -48,6 +51,7 @@ def main():
     ap.add_argument("--role", type=int, default=-1, help="人の機体の役（0 = オーバードライブを見る・2 = ロックを見る・-1 = 行から読む）")
     ap.add_argument("--neg", action="store_true")
     ap.add_argument("--negcopy", action="store_true", help="役 4 の陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）")
+    ap.add_argument("--negown", action="store_true", help="役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1）")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -100,6 +104,14 @@ def main():
     lk_on = [m for m in lk if m.group(4) != "無し"]
     if a.neg and (lk_on or srv_lock):
         bad.append("陰性対照なのにロックが起きた（手元 %d・サーバー %d）" % (len(lk_on), len(srv_lock)))
+    qd = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) Q を押した", C)
+    if a.neg:
+        if role == 2:
+            print("   陰性対照のロックの確かめ: 手元で Q を押した %d 行（役 2 = 意味がある）" % len(qd))
+            if not qd:
+                bad.append("陰性対照（役 2）なのに Q を押した行が無い = ロック 0 の確かめが空振り")
+        else:
+            print("   陰性対照のロックの確かめ = 対象外（Q でロックを作るのは役 2 だけ・この役 %d では空振りになる）" % role)
     x3 = rx(r"\[CC-X3\] 本物の技の見え（口 (\d+)）: .*?ロックの印のフレーム (\d+) ｜ 杭に触れた機体の霜のフレーム (\d+)", C)
     lockf = int(x3[-1].group(2)) if x3 else -1
     frostf = int(x3[-1].group(3)) if x3 else -1
@@ -116,7 +128,15 @@ def main():
     print("② 杭の出入りの戻し: 戻しの行 全 %d・札 256（杭の減速）を含む %d%s ｜ 手元の減速の入り %d 回・遅かった計 %s 秒 ｜ サーバーの減速の入り %d 回" % (
         len(nc), len(n256), ("（%s cm）" % ", ".join(m.group(2) for m in n256[:8])) if n256 else "",
         len(son), soff[-1].group(2) if soff else "0", len(sson)))
-    if role == 1 and not a.neg:
+    if role == 1 and a.negown:
+        # 役 1 の陰性対照（サーバーだけ本人の除外を切る）= サーバーは遅くなり、手元は除外したまま = 札 256 の戻しが出るはず
+        if not sson:
+            bad.append("陰性対照（本人の除外をサーバーだけ切った）なのにサーバーで遅くならない = 口が効いていないか杭を通っていない")
+        if not n256:
+            bad.append("陰性対照なのに札 256 の戻しが 0 = 計器が手元とサーバーの食い違いを拾えていない")
+        if touch <= 0:
+            bad.append("陰性対照の証人が無い = 自分の杭に 1 度も触れていない")
+    elif role == 1 and not a.neg:
         # 役 1（人のディフェンダー）= 自分の杭を通る = 本人の除外（気づき ④）: 遅くならない・札 256 の戻し 0・証人 = 触れた秒 > 0
         if son or sson:
             bad.append("役 1 なのに自分の杭で遅くなった（手元 %d・サーバー %d）= 本人の除外が効いていない" % (len(son), len(sson)))
@@ -148,13 +168,18 @@ def main():
     # ④ 通信量（クライアントの上り・下り B/s）
     bw = rx(r"\[CC-SKILLV\] t=([0-9.]+) .*?上り (-?\d+) B/s・下り (-?\d+) B/s", C)
     bw = [(float(m.group(1)), int(m.group(2)), int(m.group(3))) for m in bw if int(m.group(2)) >= 0]
+    mb = re.search(r"時刻のキーの基準 = 試合 ([0-9.]+) 秒", base[0]) if base else None
+    t_in = float(mb.group(1)) if mb else 1.0   # 🔴 監査 3 巡目 破-a: 入った直後の山を除く = 自機を見つけた時刻（無ければ 1 秒 = xgear_skillv.py と同じ）より前の行
+    n_pre = len([b for b in bw if b[0] < t_in])
+    bw = [b for b in bw if b[0] >= t_in]
     if bw:
         up = [b[1] for b in bw]; dn = [b[2] for b in bw]
-        print("④ 通信量: [CC-SKILLV] %d 行 ｜ 上り 平均 %.0f B/s（最大 %d）・下り 平均 %.0f B/s（最大 %d）｜ 予算 上り ≤ 6,000・下り ≤ 20,000 B/s（docs/86 §9・平均で見る）" % (len(bw), statistics.mean(up), max(up), statistics.mean(dn), max(dn)))
-        if statistics.mean(up) > 6000:
-            bad.append("上りの平均 %.0f B/s が予算 6,000 を越えた" % statistics.mean(up))
-        if statistics.mean(dn) > 20000:
-            bad.append("下りの平均 %.0f B/s が予算 20,000 を越えた" % statistics.mean(dn))
+        print("④ 通信量: [CC-SKILLV] %d 行（除いた = 試合 %.1f 秒より前の %d 行）｜ 上り 最大 %d B/s（平均 %.0f）・下り 最大 %d B/s（平均 %.0f）｜ 予算 上り ≤ 6,000・下り ≤ 20,000 B/s（docs/86 §9・最大で見る = xgear_skillv.py と同じ）" % (
+            len(bw), t_in, n_pre, max(up), statistics.mean(up), max(dn), statistics.mean(dn)))
+        if max(up) > 6000:
+            bad.append("上りの最大 %d B/s が予算 6,000 を越えた" % max(up))
+        if max(dn) > 20000:
+            bad.append("下りの最大 %d B/s が予算 20,000 を越えた" % max(dn))
         # 窓（オーバードライブの 4 秒 + 過熱・杭の間）
         wins = []
         for m in od_arr:
@@ -169,7 +194,7 @@ def main():
         print("④ 通信量: [CC-SKILLV] の行が無い（クライアントに xgear.CCSkillProbe 1 が要る）")
         bad.append("通信量の行が無い")
 
-    # ⑤ 役 4（ジャマー）: 人の Q で出た分身の旗 128（線 = 食い違い ≤ 2 フレーム・消えた時刻の差 ≤ 0.05 秒）
+    # ⑤ 役 4（ジャマー）: 人の Q で出た分身の旗 128（線 = 食い違い ≤ 0.05 秒ぶんのフレーム〔最小 2〕・消えた時刻の差 ≤ 0.05 秒）
     jm = rx(r"台本 74 ジャマーのまとめ（口 (\d+)・写さない口 (\d+)）: 分身 (\d+) 体 .*?比べたフレーム (\d+)・旗 128 の食い違い 分身 1 (\d+)・分身 2 (\d+)・遅さの食い違い (\d+)・(\d+) ｜ 旗が消えた時刻 本物 ([-0-9.]+)・分身 ([-0-9.]+)・([-0-9.]+)（差 ([-+0-9.]+)・([-+0-9.]+) 秒）", S)
     jq = [l for l in C if "[CC-PROTO] 時刻のキー " in l and "w q" in l]
     if role == 4 or a.negcopy:
@@ -198,7 +223,7 @@ def main():
         print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])
     for b in bad:
         print("🔴 " + b)
-    print("%s 形 A の 3 行（台本 74・役 %d%s）" % ("✅" if not bad else "🔴", role, "・陰性対照" if a.neg else ""))
+    print("%s 形 A の 3 行（台本 74・役 %d%s）" % ("✅" if not bad else "🔴", role, "・陰性対照" if a.neg else ("・本人の除外を切った陰性対照" if a.negown else ("・写さない陰性対照" if a.negcopy else ""))))
     return 0 if not bad else 1
 
 

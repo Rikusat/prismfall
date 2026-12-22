@@ -22,6 +22,7 @@ using namespace XGearCC;
 #if UE_BUILD_SHIPPING
 
 bool XGearCCTestRi::DecoyNoCopy() { return false; }
+bool XGearCCTestRi::OwnExclOff() { return false; }
 bool UXGearCCRules::TickTestRi() { return false; }
 void XGearCCTestRi::TickOwner(AXGearCCPawn*) {}
 void XGearCCTestRi::NoteOwnShot(AXGearCCPawn*) {}
@@ -32,6 +33,10 @@ static int32 GXGearCCRiDecoyNoCopy = 0;
 static FAutoConsoleVariableRef CVarXGearCCRiDecoyNoCopy(TEXT("xgear.CCRiDecoyNoCopy"), GXGearCCRiDecoyNoCopy,
 	TEXT("CC RI1 段 2 の台本 73 の陰性対照（サーバー）: 1 = 分身を出す時、杭の減速の残りと回復の弾の 5 欄を本物から写さない。既定 0 = 写す"), ECVF_Cheat);
 bool XGearCCTestRi::DecoyNoCopy() { return GXGearCCRiDecoyNoCopy != 0; }
+static int32 GXGearCCRiOwnExclOff = 0;
+static FAutoConsoleVariableRef CVarXGearCCRiOwnExclOff(TEXT("xgear.CCRiOwnExclOff"), GXGearCCRiOwnExclOff,
+	TEXT("CC RI1 段 2 の台本 74 の役 1 の陰性対照（サーバーの命令にだけ置く）: 1 = スローフィールドの本人の除外を切る = 持ち主が自分の杭で遅くなる（手元は除外したまま = 札 256 の戻しが出るはず）。既定 0"), ECVF_Cheat);
+bool XGearCCTestRi::OwnExclOff() { return GXGearCCRiOwnExclOff != 0; }
 
 // ---- 形 A の 3 行（§14.14）の手元の行 [CC-RICLI]（xgear.CCRiCliLog 1 の間だけ・手元の自機だけ・測るだけ）----
 static int32 GXGearCCRiCliLog = 0;
@@ -1043,7 +1048,8 @@ bool UXGearCCRules::TickTestRi()
 	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら出撃点へ戻す。
 	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない = 置く時〔Put の SetDrive・Quiet〕を除いて・次に使う入力で上書きされる）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
 	//   H の役 0 = オーバードライブの窓のサーバーの弾 / 役 2 = 味方 A を Tr 13 に H の前 20 m へ置き HP を 400 減らす（ロックの相手・H の惰性が止まった後）
-	//   役 1（ディフェンダー）= 人が測る所で F（自分の場）→ 台本が自分の場の線の始め（局所 −25 m・束 24 の Y）へ置き直す → 自分の杭を通る = 本人の除外（遅くならない・札 256 の戻し 0）の証人
+	//   役 1（ディフェンダー）= 人が測る所で F（自分の場）→ 止まって押した = 台本が自分の場の線の始め（見つけた線の後ろの長さ・束 24 の Y）へ置き直す / 動きながら押した（2 m/s 以上）= 置き直さない
+	//     （場の知らせと本人の除外の欄が届く順の差の窓に自分の杭へ走り込む）→ 自分の杭を通る = 本人の除外（遅くならない・札 256 の戻し 0）の証人
 	//   役 4（ジャマー）= 人の Q（クライアントの時刻表「s1.6:w+q」= 場を離れて 0.4 秒）で出た分身 2 体の旗 128・遅さを、本物とフレームごとに 3 秒比べる（実装の監査 判断できない ④）
 	if (Mode == 74)
 	{
@@ -1091,11 +1097,12 @@ bool UXGearCCRules::TickTestRi()
 				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != Ow) { continue; }
 				if (FVector::Dist2D(FVector(GS->Fields[i].Pos), GRi.C) > 600.f) { continue; }
 				GRi.Fd = GS->Fields[i]; GRi.bHaveField = true; GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;
+				const bool bStill74 = RiTSpeedMps(H) < 2.f;   // 役 1: 止まって F（置き直す）/ 動きながら F（置き直さない）
 				if (Ow == E) { for (const FHome& Hm : Homes) { if (Hm.P.Get() == E) { E->PlaceAt(Hm.XY, Hm.Yaw); E->SetDrive(0.f, 0.f, true); Quiet(E); break; } } }   // 線の上から退ける（出撃点へ）
-				else { Put(H, RiTFieldLocalToWorld(FVector(GRi.Fd.Pos), GRi.Fd.Yaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Fd.Yaw); }   // 役 1: 自分の場の線の始め（見つけた線の後ろの長さ）へ置き直す（置く時だけ入力の欄を書く）
+				else if (bStill74) { Put(H, RiTFieldLocalToWorld(FVector(GRi.Fd.Pos), GRi.Fd.Yaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Fd.Yaw); }   // 役 1: 自分の場の線の始め（見つけた線の後ろの長さ）へ置き直す（置く時だけ入力の欄を書く）
 				GRi.Step = 2;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 場が置かれた（Tr %.2f）= 種類 %d・半径 %.1f m・始め %.3f・終わり %.3f ｜ %s"),
-				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, (Ow == E) ? TEXT("E は出撃点へ戻した") : TEXT("人の場 = H を線の始めへ置き直した"));
+				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, (Ow == E) ? TEXT("E は出撃点へ戻した") : (bStill74 ? TEXT("人の場・止まって押した = H を線の始めへ置き直した") : TEXT("人の場・動きながら押した = 置き直さない（自分の杭へ走り込む）")));
 				break;
 			}
 			if (GRi.Step == 1 && Tr >= ((Ow == H) ? 8.0f : 4.0f)) { Fail((Ow == H) ? TEXT("人の場が置かれない（クライアントの F が届かない）") : TEXT("場が置かれない")); }

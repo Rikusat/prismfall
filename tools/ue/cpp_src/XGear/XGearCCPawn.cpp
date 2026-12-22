@@ -3322,7 +3322,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			for (const FXGearCCField& Fd : GSk->Fields)
 			{
 				if (Fd.Kind != 8 || Move->NStake >= 4 || TnK < Fd.StartTime - 0.5f || TnK >= Fd.EndTime + 0.5f) { continue; }
-				if (int32(Fd.Team) == Team && NetSkill.SlowOwnEnd > 0.f && Fd.EndTime == NetSkill.SlowOwnEnd) { continue; }   // 本人の場（ディフェンダー自身は遅くならない）
+				if (int32(Fd.Team) == Team && NetSkill.SlowOwnEnd > 0.f && Fd.EndTime == NetSkill.SlowOwnEnd && !(XGearCCTestRi::OwnExclOff() && GetNetMode() != NM_Client)) { continue; }   // 本人の場（ディフェンダー自身は遅くならない）。陰性対照の口 = サーバーだけ切る（既定 0・製品の版は常に除外）
 				const int32 i = Move->NStake++;
 				Move->StakePosCm[i] = FVector(Fd.Pos);
 				Move->StakeRm[i] = Fd.R;

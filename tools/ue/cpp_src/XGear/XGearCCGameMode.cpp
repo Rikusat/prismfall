@@ -92,6 +92,13 @@ static int32 GXGearCCRole = -1;
 static int32 GXGearCCRoleYieldAny = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleYieldAny(TEXT("xgear.CCRoleYieldAny"), GXGearCCRoleYieldAny,
 	TEXT("CC 監査 段 6 b B-1 の陰性対照: 1 = 前の作り（生きて戦っている bot も試合の途中で譲る）。既定 0"));
+#if !UE_BUILD_SHIPPING
+static float GXGearCCLongFrameMs = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCLongFrameMs(TEXT("xgear.CCLongFrameMs"), GXGearCCLongFrameMs,
+	TEXT("CC 実装の監査 3 巡目（RI1 段 2・判断できない (4)）: N > 0 = サーバー（GameMode の在る世界）の N ms 以上のフレームを [CC-LONGFRAME] に出す（GameMode の毎フレームの頭どうしの壁の時計の間 = 規則の始めの先読みを含む）。測るだけ。既定 0"));
+static double GXGearCCLongFramePrev = 0.0;
+static const UWorld* GXGearCCLongFrameWorld = nullptr;
+#endif
 static int32 GXGearCCRoleHumanHold = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
 	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
@@ -886,6 +893,19 @@ void AXGearCCGameMode::FirstTick()
 void AXGearCCGameMode::Tick(float DeltaSeconds)
 {
 	XGEAR_GT_SCOPE("CCGameMode.Tick");
+	#if !UE_BUILD_SHIPPING
+	if (GXGearCCLongFrameMs > 0.f)   // 🔴 実装の監査 3 巡目 判断できない (4): 長いフレームの行（測るだけ・試合の計算に触れない）
+	{
+		const double LfNow = FPlatformTime::Seconds();
+		if (GXGearCCLongFrameWorld != GetWorld()) { GXGearCCLongFrameWorld = GetWorld(); GXGearCCLongFramePrev = 0.0; }
+		if (GXGearCCLongFramePrev > 0.0 && (LfNow - GXGearCCLongFramePrev) * 1000.0 >= double(GXGearCCLongFrameMs))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-LONGFRAME] サーバーの長いフレーム %.1f ms（世界 %.2f 秒・長かったのはフレーム %llu = この行の 1 つ前・規則 %s）"),
+			       (LfNow - GXGearCCLongFramePrev) * 1000.0, GetWorld() ? double(GetWorld()->GetTimeSeconds()) : 0.0, uint64(GFrameCounter) - 1, Rules ? TEXT("在る") : TEXT("まだ"));
+		}
+		GXGearCCLongFramePrev = LfNow;
+	}
+	#endif
 	if (GXGearCCColorLastMode != GXGearCCTeamColor) { GXGearCCColorLastMode = GXGearCCTeamColor; XGearCCDecideBlue(GetWorld(), PlayerTeam, false, TEXT("口が替わった")); }   // 🔴 docs/100 §7.1
 	Super::Tick(DeltaSeconds);
 	if (!bFirstTickDone)

@@ -12,7 +12,7 @@
 //      陰性対照 = xgear.CCRiDecoyNoCopy 1（分身へ杭の減速の残りと回復の弾の 5 欄を写さない）
 //   74 形 A の 3 行（§14.14）: 人の機体 H（形 A のクライアントの自機）を開けた所へ置き、敵のディフェンダー E の場を H の前に置く。キーはクライアントの xgear.CCProtoKeysAt で押す
 //      （サーバーは H の入力に触らない = 本物の網の道）。手元の行 = [CC-RICLI]（xgear.CCRiCliLog 1）= ロックの印の遅れ・オーバードライブの窓の見せ弾・杭の減速の出入り
-//      陰性対照 = xgear.CCRi 0（技は前の物 = 杭の行・ロックの行・知らせの行が出ない）
+//      陰性対照 = xgear.CCRi 0（技は前の物 = 杭の行・ロックの行・知らせの行が出ない）/ 役 1 = サーバーに xgear.CCRiOwnExclOff 1（本人の除外をサーバーだけ切る = 遅くなる・札 256）
 //   75 確認部屋（Ric が窓で触る・測らない・終わらない）: 人の役 2 = 前 20 m に味方（HP 上限 − 400 に保つ）/ ほかの役 = 前に敵のディフェンダーが 12 秒ごとにスローフィールド。
 //      人の HP は 300 を切ったら上限へ戻す・ほかの bot は止めて撃たない。起動 = xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRi 7, xgear.CCRuleTest 75, xgear.CCRole <役>
 //   ログ = [CC-RITEST]（規則の [CC-RI] とは別のタグ = 試合の数を数える道具に混ざらない）
@@ -26,5 +26,6 @@ namespace XGearCCTestRi
 {
 	void TickOwner(AXGearCCPawn* Me);     // 手元の自機の毎フレーム（TickProto）: xgear.CCRiCliLog 1 の間だけ [CC-RICLI] の行（Q を押した・ロックの相手が届いた・オーバードライブの知らせ・窓の見せ弾・杭の減速）
 	void NoteOwnShot(AXGearCCPawn* Me);   // 手元の見せ弾を 1 発出した（数えるだけ）
+	bool OwnExclOff();    // xgear.CCRiOwnExclOff 1 = 台本 74 の役 1 の陰性対照（サーバーだけ）: スローフィールドの本人の除外を切る（自分の杭で遅くなる = 手元と食い違う）。既定 0・製品の版では常に 0
 	bool DecoyNoCopy();   // xgear.CCRiDecoyNoCopy 1 = 台本 73 の陰性対照（サーバー）: 分身を出す時、杭の減速の残りと回復の弾の 5 欄を写さない。既定 0・製品の版では false のまま
 }

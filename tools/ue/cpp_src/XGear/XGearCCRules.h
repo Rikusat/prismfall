@@ -286,8 +286,8 @@ private:
 	int32 TtkNoStart = 0;
 	void LogTtk(const TCHAR* Why);                                // [CC-TTK] 計器の行
 	// 🔴 実装の監査 2 巡目 破-3（RI1 段 2）: 杭の数えは本物の機体だけ（分身の遅かった秒は別の数）。触れた回数 = 触れ始め（前の触れから 0.25 秒より後）
-	TMap<const AXGearCCPawn*, int64> RiTouchStepsPrev;
-	TMap<const AXGearCCPawn*, float> RiTouchLastT;
+	TMap<TWeakObjectPtr<AXGearCCPawn>, int64> RiTouchStepsPrev;   // 鍵 = 弱い参照（監査 3 巡目 気づき 5: 抜けた機体の番地に新しい機体が来ても前の値を引き継がない）
+	TMap<TWeakObjectPtr<AXGearCCPawn>, float> RiTouchLastT;
 	int32 RiSlowOnN = 0;
 	double RiStakeSlowSecDecoy = 0.0;
 };

@@ -7,6 +7,7 @@
     [CC-RI] 試合の終わり（口 7 だけ出る）= オーバードライブ・回復の弾・スローフィールド（突き出し 150・毎秒 40・杭に触れた回数・遅くなった回数・遅かった秒）
       🔴 実装の監査 2 巡目 破-3: 杭の数えは本物の機体だけ（分身の遅かった秒は別の欄）。触れた回数 = 触れ始め（前の触れから 0.25 秒より後）・遅くなった回数 = 旗 128 の立ち上がり
   🔴 実装の監査 2 巡目 破-2: --r7 のランが 1 本も無い（--r0 を渡した時は口 0 も）= 🔴 で終わりの値 1（「未測定」だけの表で通さない）
+  🔴 3 巡目 気づき 3: 並べた名前のうち 1 つでも無ければ、表を出した後に 🔴 で終わりの値 1
     [CC-TTK] 試合の終わり（どの口でも）= 交戦の始め（5 秒 被弾が無かった後の最初の被弾）から撃破までの秒
     [CC-MATCH] 結果 = 撃破の数（killsA + killsB）・試合の長さ・bot ごとの生きていた秒と被撃破（平均の生存 = 生きていた秒の和 ÷ 被撃破の和）
   🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。表の頭に注を書く。
@@ -34,12 +35,15 @@ RE_RES = re.compile(r"\[CC-MATCH\] 結果 seed=(\d+) .*? t=([0-9.]+) len=(\d+) k
 RE_BOT = re.compile(r"bot=([^,]+),(\d+),(\d+),(\d+),(\d+),(\d+),([0-9.]+),([0-9.]+),(\d+),(\d+),([0-9.]+),([0-9.]+),")
 
 
+MISSING = []   # 🔴 監査 3 巡目 気づき 3: 並べた名前のうち 1 つでも無ければ終わりの値 1
+
+
 def runs(names):
     out = []
     for n in [x for x in (names or "").split(",") if x]:
         d = os.path.join(BATCH, n)
         if not os.path.isdir(d):
-            print("🔴 ランが無い: %s" % d); continue
+            print("🔴 ランが無い: %s" % d); MISSING.append(n); continue
         for s in sorted(os.listdir(d)):
             p = os.path.join(d, s, "server.log")
             if os.path.exists(p):
@@ -145,6 +149,9 @@ def main():
     bad = [n for n, r in R7 if not r["ri"] or not r["res"]]
     if bad:
         print("🔴 口 7 のランに [CC-RI] か結果の行が無い: " + ", ".join(bad))
+        return 1
+    if MISSING:
+        print("🔴 並べた名前のうち無いラン %d 本: %s（表は在るランだけ）" % (len(MISSING), ", ".join(MISSING)))
         return 1
     return 0
 

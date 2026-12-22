@@ -301,6 +301,9 @@ bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVf
 static bool X2DefAssetsOk(const TCHAR* Who)
 {
 	static int32 Ok = -1;
+	static bool bFirstWaveLogged = false;   // 🔴 実装の監査 3 巡目 判断できない (4): 最初の進む壁のフレームの行（測るだけ・工程に 1 回）
+	const bool bWaveCall = Who && FCString::Strcmp(Who, TEXT("進む壁")) == 0;
+	const bool bLoadNow = (Ok < 0);
 	if (Ok < 0)
 	{
 		const double LoadT0 = FPlatformTime::Seconds();   // 🔴 実装の監査（RI1 段 2・判断できない (4)）: 読むのにかかった時間（最初の 1 回だけ = 同期の読み）
@@ -316,6 +319,7 @@ static bool X2DefAssetsOk(const TCHAR* Who)
 		if (Miss > 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 盾と壁の新しい資産が 18 個のうち %d 個 無い（最初 = %s）= 盾と壁を前の見えで出す（壁の縁の線も前のまま）・サーバーは壁の新しい形を選ばない（当たりも前の形）。content の工程 30 を回す・配る版なら pak に /Game/XGear/VFX2 が入っているかを見る"), Miss, *First); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 18 個（壁の新しい形の 7 個を含む）= 全部 在る（証人）")); }
 	}
+	if (bWaveCall && !bFirstWaveLogged) { bFirstWaveLogged = true; UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 最初の進む壁のフレーム %llu（資産の読み = %s）"), uint64(GFrameCounter), bLoadNow ? TEXT("このフレーム") : TEXT("済み")); }
 	return Ok == 1 && GFxDefMiss == 0;
 }
 bool DefMesh(const UWorld* W) { return (On2(W, 1) || (GFxDefMesh != 0 && On(W, 1))) && X2DefAssetsOk(TEXT("見えの器")); }
