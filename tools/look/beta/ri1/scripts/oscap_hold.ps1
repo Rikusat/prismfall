@@ -21,9 +21,13 @@ public class XgWin2 {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
 }
 "@
-$vk = @{ "W" = 0x57; "A" = 0x41; "S" = 0x53; "D" = 0x44; "E" = 0x45; "Q" = 0x51; "F" = 0x46; "SPACE" = 0x20 }
+$vk = @{ "W" = 0x57; "A" = 0x41; "S" = 0x53; "D" = 0x44; "E" = 0x45; "Q" = 0x51; "F" = 0x46; "SPACE" = 0x20; "LMB" = 0x01; "SHIFT" = 0x10; "CTRL" = 0x11 }   # LMB = 左クリック（RI1 段 2b: オーバードライブの連射を測る）
 New-Item -ItemType Directory -Force $Out | Out-Null
 $log = "$Out\oscap.txt"
 $events = @()
@@ -41,6 +45,7 @@ function Get-GameProc {
   return $null
 }
 function Send-Key([string]$name, [bool]$isUp) {
+  if ($name -eq "LMB") { [XgWin2]::mouse_event($(if ($isUp) { 4 } else { 2 }), 0, 0, 0, [UIntPtr]::Zero); return }
   $c = [byte]$vk[$name]; $sc = [byte]([XgWin2]::MapVirtualKey([uint32]$c, 0))
   [XgWin2]::keybd_event($c, $sc, $(if ($isUp) { 2 } else { 0 }), [UIntPtr]::Zero)
 }
@@ -59,6 +64,10 @@ foreach ($e in $events) {
     if ([XgWin2]::GetForegroundWindow() -ne $h) { [XgWin2]::ShowWindow($h, 9) | Out-Null; [XgWin2]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 200 }
     $fg = ([XgWin2]::GetForegroundWindow() -eq $h)
     if (-not $fg) { "key t=$($e[0]) (実 $now) 🔴 窓が前に無い = $($e[1]) $($e[2]) を送らない" | Out-File -Append -Encoding utf8 $log; continue }
+    if ($e[2] -eq "LMB") {   # 🔴 カーソルの下がこのゲームの窓の時だけ押す（ほかの窓をクリックしない）
+      $cp = New-Object XgWin2+POINT; [XgWin2]::GetCursorPos([ref]$cp) | Out-Null
+      if ([XgWin2]::GetAncestor([XgWin2]::WindowFromPoint($cp), 2) -ne $h) { "key t=$($e[0]) (実 $now) 🔴 カーソルの下がゲームの窓でない = LMB を押さない" | Out-File -Append -Encoding utf8 $log; continue }
+    }
     Send-Key $e[2] $false
     if ($e[1] -eq "tap") { Start-Sleep -Milliseconds 80; Send-Key $e[2] $true } else { $down[$e[2]] = 1 }
     "key t=$($e[0]) (実 $now) $(if ($e[1] -eq 'tap') { '短く押した' } else { '押した' }) $($e[2]) 前に出た=$fg" | Out-File -Append -Encoding utf8 $log
