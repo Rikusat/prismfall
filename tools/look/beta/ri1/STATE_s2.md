@@ -34,7 +34,7 @@
 ## 🔴 接続切れ（2026-12-21 14:14:45 の後 = det n の終わりの後）と、再開の前の確かめ（2026-12-22 12:3x・UE のジョブは起こしていない）
 
 - 切れた所 = 1-a の確かめの途中（e1 と z5 の比べ 5 / 8 の後・次の det o を起こす前）。段 2 の本体（設計の追記・監査・実装）は **まだ何も変えていない**（コードの変更 0）。
-- 途中で切れたラン = **無い**。`C:\xgear_tools\ri1s2\jobs.txt` = 18 本のジョブ（build e1・shot 3・z5 の基準 8・det 5）すべてに「始め」と「終わり」がそろう・終わりの印は全部 rc 0・最後の終わり 14:14:45 の後に起こしたジョブ 0。
+- 途中で切れたラン = **無い**。`C:\xgear_tools\ri1s2\jobs.txt` = 17 本のジョブ（build e1・shot 3・z5 の基準 8・det 5 = 始め 17 行・終わり 17 行）すべてに「始め」と「終わり」がそろう・終わりの印は全部 rc 0・最後の終わり 14:14:45 の後に起こしたジョブ 0。
 - git = `.git` に残ったロック 0・`main` = `origin/main` = 2fa16181（ls-remote で確かめた）・変更 0（未追跡は残す物だけ = `tools/look/cc_final/s5/*.jsonl` 282・`concept/ref/CORE_CONQUEST/RMB_in_U51C_A4 - コピー.png`）。
 - runlock = `py -3 tools/xgear_runlock.py --status` → 「空き」（`C:\UE\XGear5\Saved\xgear_run.lock` が無い）。UE のプロセス（UnrealEditor・UnrealEditor-Cmd・XGear5・UBT・ShaderCompileWorker）= 0 個。
 - UE の content = 12-21 11:00 より後に変わった .uasset / .umap 0・0 バイトの .uasset / .umap 0・Content と Saved の .tmp（12-20 より後）0（e1 は C++ だけのビルド = content を書いていない）。
