@@ -77,7 +77,7 @@ def one(head, c, rows, rm=14.0, hz=None):
     hz = hz or HZ
     yr = math.radians(head["yaw"])
     dx, dy = math.cos(yr), -math.sin(yr)   # 盤面の y = 世界の −y
-    t0, t1 = c["s"] + 0.3, c["s"] + 12.7
+    t0, t1 = c["s"] + 0.3, c["s"] + 9.1   # 9.2 秒 = ブレーキのキー（ここまでを読む）
     p = []
     for r in rows:
         t = r["clk"] / hz

@@ -21,7 +21,7 @@ case "$M" in
         py -3 -X utf8 tools/net/xgear_ri_field_speed.py $O/ue.log --json $O/speed.json 2>&1 | tee $O/speed.txt;;
   net)  N=net_fs_$T; O=/c/xgear_tools/ri1s2b/gates/$N
         [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 112 --lag 100 --jitter 10 --res 1280x720 \
-          --server-exec "xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCJoinNoFree 1, xgear.CCSpdLog 1, xgear.CCRiFieldT0 28${X:+, $X}" \
+          --server-exec "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRuleTest 76, xgear.CCRi 7, xgear.CCMoveKind $K, xgear.CCRole $R, xgear.CCJoinNoFree 1, xgear.CCSpdLog 1, xgear.CCRiFieldT0 28${X:+, $X}" \
           --client-exec "xgear.CCSpdLog 1, xgear.CCProtoKeysAt $(keys 28)" --out C:/xgear_tools/ri1s2b/gates/$N | tail -1 | cut -c1-60
         $J wait $N --dir $D 560 | tail -1 | cut -c1-80
         cat /c/xgear_tools/ri1s2b/gj_$N.done 2>/dev/null; tail -2 /c/xgear_tools/ri1s2b/gj_$N.txt | cut -c1-260
