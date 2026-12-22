@@ -322,7 +322,7 @@ void UXGearCCRules::RiNetSkill(AXGearCCPawn* P)
 
 void UXGearCCRules::LogRi(const TCHAR* Why)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RI] %s t=%.2f 口 %d ｜ オーバードライブ 使った %d・退けた %d・その間の弾 %.0f・過熱で撃てなかった %.1f 秒 ｜ 回復の弾 撃った %d・届いた %d（回復 %.0f）・消えた %d・ロック無し %d・退けた %d ｜ スローフィールド 置いた %d・出せない %d・突き出し %d 回（%.0f）・毎秒 40 の回り %d（%.0f）・杭に触れた %d 回・遅かった機体の秒 %.1f"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RI] %s t=%.2f 口 %d ｜ オーバードライブ 使った %d・退けた %d・その間の弾 %.0f・過熱で撃てなかった %.1f 秒 ｜ 回復の弾 撃った %d・届いた %d（回復 %.0f）・消えた %d・ロック無し %d・退けた %d ｜ スローフィールド 置いた %d・出せない %d・突き出し %d 回（%.0f）・毎秒 40 の回り %d（%.0f）・杭に触れた %d 回（触れ始め・本物の機体）・遅くなった %d 回・遅かった機体の秒 %.1f（分身 %.1f は別）"),
 	       Why, MatchT(), RRi, RiOdStarts, RiOdRejects, RiOdShots, RiHeatBlockSec, RiHealFired, RiHealHits, RiHealDone, RiHealLost, RiHealNoLock, RiHealRejects,
-	       RiSlowPlaced, RiSlowRejects, RiBurstHits, RiBurstDmg, RiDotTicks, RiDotDmg, RiStakeTouchN, RiStakeSlowSec);
+	       RiSlowPlaced, RiSlowRejects, RiBurstHits, RiBurstDmg, RiDotTicks, RiDotDmg, RiStakeTouchN, RiSlowOnN, RiStakeSlowSec, RiStakeSlowSecDecoy);
 }

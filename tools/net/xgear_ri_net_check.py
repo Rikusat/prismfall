@@ -16,6 +16,10 @@
        --negcopy = 陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）: どちらかの分身の食い違いが 10 フレーム以上 = 写しを止めると計器が拾う
   証人 = 時刻のキーが入った行（[CC-PROTO] 時刻のキー）・台本 74 のまとめの行。
   --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
+  🔴 実装の監査 2 巡目 破-1: 陽性も陰性も「H が場の円の内に居た秒」> 0.5 を要る（台本 74 のまとめ・区画の種類に依らない = 経路が通った 1 行）。--neg ではロックの行 0 も確かめる。
+  役 1（人のディフェンダー）= 自分の杭を通る: 遅くならない・札 256 の戻し 0・証人 = フレームで触れていた秒 > 0（気づき ④ = 本人の除外）。
+  役 2 の見えの証人 = 手元の [CC-X3] のロックの印を描いたフレーム > 0（気づき ① = 在る ≠ 見える）。
+  ④ の予算（docs/86 §9）= 上り ≤ 6 KB/s（6,000 B/s）・下り ≤ 20 KB/s（20,000 B/s）を平均で見る（最大は並べて出すだけ）。
   合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
 """
 import argparse
@@ -71,6 +75,15 @@ def main():
         bad.append("台本 74 のまとめの行が無い（終わる前にランが切れた？）")
     if fails:
         bad.append("台本 74 の 🔴 の行")
+    sm = None
+    for l in summ:
+        sm = re.search(r"台本 74 まとめ（口 (\d+)）: H .*? ｜ 場の円の内に居た ([0-9.]+) 秒（場の種類 (\d+)・持ち主 (\S+?)）｜ 杭: フレームで触れていた ([0-9.]+) 秒", l) or sm
+    incircle = float(sm.group(2)) if sm else -1.0
+    touch = float(sm.group(5)) if sm else -1.0
+    print("経路の証人: H が場の円の内に居た %s 秒（場の種類 %s・持ち主 %s）・フレームで触れていた %s 秒" % (
+        sm.group(2) if sm else "—", sm.group(3) if sm else "—", sm.group(4) if sm else "—", sm.group(5) if sm else "—"))
+    if incircle <= 0.5:
+        bad.append("H が場の円を通っていない（経路の証人 = 円の内に居た秒 ≤ 0.5）= 陽性も陰性も何も確かめていない")
 
     def rx(pat, src):
         return [m for m in (re.search(pat, l) for l in src) if m]
@@ -84,6 +97,15 @@ def main():
         ", ".join("%.3f 秒" % d for d in dl) if dl else "—", len(dl), len(srv_lock), len(heal_hit)))
     if role == 2 and not a.neg and not dl:
         bad.append("役 2 なのにロックの遅れが 1 つも測れていない")
+    lk_on = [m for m in lk if m.group(4) != "無し"]
+    if a.neg and (lk_on or srv_lock):
+        bad.append("陰性対照なのにロックが起きた（手元 %d・サーバー %d）" % (len(lk_on), len(srv_lock)))
+    x3 = rx(r"\[CC-X3\] 本物の技の見え（口 (\d+)）: .*?ロックの印のフレーム (\d+) ｜ 杭に触れた機体の霜のフレーム (\d+)", C)
+    lockf = int(x3[-1].group(2)) if x3 else -1
+    frostf = int(x3[-1].group(3)) if x3 else -1
+    print("   見えの証人（手元の [CC-X3]・最後の行 = 累計）: ロックの印を描いたフレーム %s・杭に触れた機体の霜を描いたフレーム %s" % (lockf if x3 else "—", frostf if x3 else "—"))
+    if role == 2 and not a.neg and lockf <= 0:
+        bad.append("役 2 なのにロックの印を描いたフレームが 0（在る ≠ 見える）")
 
     # ② 杭の出入りの戻し（札 256）
     nc = rx(r"\[CC-NETCAUSE\] 戻し t=([0-9.]+) .*? cm=([0-9.]+) .*? sw=(\d+)", C)
@@ -94,7 +116,15 @@ def main():
     print("② 杭の出入りの戻し: 戻しの行 全 %d・札 256（杭の減速）を含む %d%s ｜ 手元の減速の入り %d 回・遅かった計 %s 秒 ｜ サーバーの減速の入り %d 回" % (
         len(nc), len(n256), ("（%s cm）" % ", ".join(m.group(2) for m in n256[:8])) if n256 else "",
         len(son), soff[-1].group(2) if soff else "0", len(sson)))
-    if not a.neg and (not son or not sson):
+    if role == 1 and not a.neg:
+        # 役 1（人のディフェンダー）= 自分の杭を通る = 本人の除外（気づき ④）: 遅くならない・札 256 の戻し 0・証人 = 触れた秒 > 0
+        if son or sson:
+            bad.append("役 1 なのに自分の杭で遅くなった（手元 %d・サーバー %d）= 本人の除外が効いていない" % (len(son), len(sson)))
+        if n256:
+            bad.append("役 1 なのに札 256（杭の減速）の戻しが %d 行 = 手元の予測とサーバーが食い違った" % len(n256))
+        if touch <= 0:
+            bad.append("役 1 の証人が無い = 自分の杭に 1 度も触れていない（本人の除外を通っていない）")
+    elif not a.neg and (not son or not sson):
         bad.append("杭の減速が手元かサーバーで 1 回も起きていない（杭を通っていない）")
     if a.neg and (son or sson):
         bad.append("陰性対照なのに杭の減速が起きた")
@@ -120,7 +150,11 @@ def main():
     bw = [(float(m.group(1)), int(m.group(2)), int(m.group(3))) for m in bw if int(m.group(2)) >= 0]
     if bw:
         up = [b[1] for b in bw]; dn = [b[2] for b in bw]
-        print("④ 通信量: [CC-SKILLV] %d 行 ｜ 上り 平均 %.0f B/s（最大 %d）・下り 平均 %.0f B/s（最大 %d）" % (len(bw), statistics.mean(up), max(up), statistics.mean(dn), max(dn)))
+        print("④ 通信量: [CC-SKILLV] %d 行 ｜ 上り 平均 %.0f B/s（最大 %d）・下り 平均 %.0f B/s（最大 %d）｜ 予算 上り ≤ 6,000・下り ≤ 20,000 B/s（docs/86 §9・平均で見る）" % (len(bw), statistics.mean(up), max(up), statistics.mean(dn), max(dn)))
+        if statistics.mean(up) > 6000:
+            bad.append("上りの平均 %.0f B/s が予算 6,000 を越えた" % statistics.mean(up))
+        if statistics.mean(dn) > 20000:
+            bad.append("下りの平均 %.0f B/s が予算 20,000 を越えた" % statistics.mean(dn))
         # 窓（オーバードライブの 4 秒 + 過熱・杭の間）
         wins = []
         for m in od_arr:
@@ -153,8 +187,12 @@ def main():
             else:
                 if nd < 2 or fr <= 0:
                     bad.append("分身が 2 体そろわないか、比べたフレームが 0")
-                if max(b1, b2) > 2 or abs(d1) > 0.05 or abs(d2) > 0.05 or d1 <= -99 or d2 <= -99:
-                    bad.append("分身の旗 128 が本物と食い違う（線 = ≤ 2 フレーム・|d| ≤ 0.05 秒）")
+                # 監査 2 巡目 気づき ②: フレームの数はサーバーの fps で幅が変わる = 0.05 秒ぶんのフレーム（最小 2）を線にする（fps = 比べたフレーム ÷ 3 秒）
+                fps = fr / 3.0
+                lim = max(2, int(0.05 * fps))
+                print("   線 = 食い違い ≤ %d フレーム（サーバー %.0f fps の 0.05 秒・最小 2）・|d| ≤ 0.05 秒" % (lim, fps))
+                if max(b1, b2) > lim or abs(d1) > 0.05 or abs(d2) > 0.05 or d1 <= -99 or d2 <= -99:
+                    bad.append("分身の旗 128 が本物と食い違う（線 = ≤ %d フレーム・|d| ≤ 0.05 秒）" % lim)
 
     for l in summ:
         print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])

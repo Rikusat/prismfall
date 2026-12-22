@@ -2507,7 +2507,22 @@ void UXGearCCRules::TickSkills(float Dt)
 		if (RRi != 0)   // 🔴 RI1 段 2（§14.2・§14.4）: 128 杭に触れて遅い / 256 オーバードライブ / 512 過熱（口 0 = 前の式のまま）
 		{
 			P->StatusBits = uint16(P->StatusBits | RiStatusBits(P));
-			if ((P->StatusBits & 128) != 0) { RiStakeSlowSec += double(Dt); if ((RiPrevSB & 128) == 0) { ++RiStakeTouchN; } }
+			// 🔴 実装の監査 2 巡目 破-3: 数えるのは本物の機体だけ（分身 = 遅かった秒を別の数へ）。触れた回数 = 触れ始め（サーバーの触れた刻みの数が増えたフレーム・前の触れから 0.25 秒より後）
+			//    = 形 A の人の機体は入力の届き方で刻みが 1 フレームに偏る（刻みの無いフレームを「離れた」と読まない）。旗 128 の立ち上がり = 遅くなった回数
+			if (P->bIsDecoy) { if ((P->StatusBits & 128) != 0) { RiStakeSlowSecDecoy += double(Dt); } }
+			else
+			{
+				if ((P->StatusBits & 128) != 0) { RiStakeSlowSec += double(Dt); if ((RiPrevSB & 128) == 0) { ++RiSlowOnN; } }
+				const int64 TsNow = P->Move->StakeTouchSteps;
+				const int64* TsPrev = RiTouchStepsPrev.Find(P);   // 初めて見た機体 = 数えない（前の値を置くだけ）
+				if (TsPrev && TsNow > *TsPrev)
+				{
+					const float* LastT = RiTouchLastT.Find(P);
+					if (!LastT || Now() - *LastT > 0.25f) { ++RiStakeTouchN; }
+					RiTouchLastT.Add(P, Now());
+				}
+				RiTouchStepsPrev.Add(P, TsNow);
+			}
 		}
 		P->BeamAlly = K.BeamAlly.Get();
 		P->BeamFoe = K.BeamFoe.Get();

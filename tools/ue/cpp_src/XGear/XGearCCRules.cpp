@@ -9,6 +9,7 @@ static FString GXGearCCTestShots;
 static FAutoConsoleVariableRef CVarXGearCCTestShots(TEXT("xgear.CCTestShots"), GXGearCCTestShots, TEXT("CC 台本 40〜52（段 2 の見えを撮る場面）: 撮る時刻（試合の秒・; 区切り）。枚 = Saved/Screenshots/XGearAuto/tn_<番号>_t<秒>.png"), ECVF_Cheat);
 #include "XGearCCTeamState.h"
 #include "XGearCCWall.h"
+#include "XGearCCFx2.h"   // 🔴 実装の監査（RI1 段 2）: 盾と壁の新しい資産をサーバーで試合の始めに先に読む
 #include "XGearCCDrone.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
@@ -204,6 +205,9 @@ void UXGearCCRules::Begin()
 		       Na, Nb, GS->MatchLengthSec, GS->TargetScore, GS->EndgameAtSec, *Prm(TEXT("players_per_team")), *Prm(TEXT("session_sec")), *Prm(TEXT("target_score")));
 	}
 	SetFrozenAll(true);
+	// 🔴 実装の監査（RI1 段 2・判断できない (4)）: 描かないサーバーには見えの器（X2Keep）が無い = 盾と壁の新しい資産 18 個を最初の進む壁のフレームで同期で読んでいた
+	//    = 試合の始め（出撃の前）に先に読む。xgear.CCFxDefPreload 0 = 前の読み方（比べの口）。資産の読みは試合の計算に触れない（番号は DetSerial）
+	if (XGearCCFx2::DefPreload() != 0 && GetWorld() && GetWorld()->GetNetMode() != NM_Client) { XGearCCFx2::DefAssetsOk(TEXT("試合の始め")); }
 	{
 		// 🔴 C-381（網の監査 f1 L-f3）: 番号を振った証人（番号=名前/名札/チーム/役）= 同じプロセスの 2 試合目でも同じ並びかを見る
 		FString Dl;

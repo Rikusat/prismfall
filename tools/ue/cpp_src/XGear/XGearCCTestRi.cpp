@@ -183,6 +183,7 @@ namespace
 		TWeakObjectPtr<AXGearCCPawn> PrevLock74; bool bLock74Init = false; int32 NLock74 = 0, Fired0 = 0, Hits0 = 0, NoLock0_74 = 0, NFired74 = 0, NHits74 = 0;
 		float LastOd74 = 0.f, Od74S = -1.f, Od74E = -1.f, Heat74E = -1.f; bool bOd74Open = false; int32 NOd74 = 0; int64 N74[3] = { 0, 0, 0 };   // 0 前の 2 秒 / 1 効き目 / 2 過熱
 		double Touch74 = 0.0, Slow74 = 0.0; bool bPrevSlow74 = false; int32 SlowOn74 = 0;
+		double InCircle74 = 0.0;   // 🔴 実装の監査 2 巡目 破-1: H が場の円（中心 = 場 / 無ければ測る所・半径 14 m）の内に居た秒（区画の種類に依らない = 陰性対照の経路の証人）
 		// 74 の役 4（ジャマーの分身・73 の欄も使う）
 		bool bJam74Done = false; bool bPrevBitJ = false, bPrevBitD[2] = { false, false }; float BitEndJ = -1.f, BitEndD[2] = { -1.f, -1.f };
 		int32 ClkD0[2] = { 0, 0 }, ClkDiffMax[2] = { 0, 0 }, Reanch0D[2] = { 0, 0 }; int64 TouchD0[2] = { 0, 0 };
@@ -1040,8 +1041,9 @@ bool UXGearCCRules::TickTestRi()
 
 	// ════ 台本 74 形 A の 3 行（§14.14）════
 	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら出撃点へ戻す。
-	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
+	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない = 置く時〔Put の SetDrive・Quiet〕を除いて・次に使う入力で上書きされる）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
 	//   H の役 0 = オーバードライブの窓のサーバーの弾 / 役 2 = 味方 A を Tr 13 に H の前 20 m へ置き HP を 400 減らす（ロックの相手・H の惰性が止まった後）
+	//   役 1（ディフェンダー）= 人が測る所で F（自分の場）→ 台本が自分の場の線の始め（局所 −25 m・束 24 の Y）へ置き直す → 自分の杭を通る = 本人の除外（遅くならない・札 256 の戻し 0）の証人
 	//   役 4（ジャマー）= 人の Q（クライアントの時刻表「s1.6:w+q」= 場を離れて 0.4 秒）で出た分身 2 体の旗 128・遅さを、本物とフレームごとに 3 秒比べる（実装の監査 判断できない ④）
 	if (Mode == 74)
 	{
@@ -1063,9 +1065,13 @@ bool UXGearCCRules::TickTestRi()
 			GRi.PredPos = FVector(FMath::RoundToFloat(GRi.C.X), FMath::RoundToFloat(GRi.C.Y), GRi.C.Z);
 			GRi.PredYaw = float(FMath::RoundToInt(FRotator::ClampAxis(GRi.Yaw)));
 			GRi.RunY = XGearCCStakeTable::Stakes[24].Y;
-			Put(E, GRi.C, GRi.Yaw);
-			E->Sk.Ult = 100.f;
-			Put(Hf, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Yaw);
+			if (Hf->RoleIdx == 1) { Put(Hf, GRi.C, GRi.Yaw); Hf->Sk.Ult = 100.f; }   // 役 1: 人が測る所で自分の場を置く（E は出撃点のまま・止めておく）
+			else
+			{
+				Put(E, GRi.C, GRi.Yaw);
+				E->Sk.Ult = 100.f;
+				Put(Hf, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Yaw);
+			}
 			GRi.Fired0 = RiHealFired; GRi.Hits0 = RiHealHits; GRi.NoLock0_74 = RiHealNoLock;
 			GRi.Step = 1;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 場所 %s・向き %.0f°（走る線 後ろ %.0f m・前 %.0f m・線の引き %lld 本）｜ H %s → 線の始め（局所 Y %.0f cm）・E %s → 場の中心・A %s"),
@@ -1078,25 +1084,28 @@ bool UXGearCCRules::TickTestRi()
 		HoldOthers();   // 人のほか（E・A を含む）は止めて撃たない = サーバーの弾は H の物だけ
 		if (GRi.Step == 1)
 		{
-			E->Move->bSkillF = (Tr >= 1.5f && Tr < 1.65f);
+			AXGearCCPawn* const Ow = (H->RoleIdx == 1) ? H : E;   // 役 1 = 人の場（クライアントの F）/ ほか = E の場（台本が押す）
+			if (Ow == E) { E->Move->bSkillF = (Tr >= 1.5f && Tr < 1.65f); }
 			for (int32 i = 0; i < GS->Fields.Num(); ++i)
 			{
-				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != E) { continue; }
+				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != Ow) { continue; }
 				if (FVector::Dist2D(FVector(GS->Fields[i].Pos), GRi.C) > 600.f) { continue; }
 				GRi.Fd = GS->Fields[i]; GRi.bHaveField = true; GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;
-				for (const FHome& Hm : Homes) { if (Hm.P.Get() == E) { E->PlaceAt(Hm.XY, Hm.Yaw); E->SetDrive(0.f, 0.f, true); Quiet(E); break; } }   // 線の上から退ける（出撃点へ）
+				if (Ow == E) { for (const FHome& Hm : Homes) { if (Hm.P.Get() == E) { E->PlaceAt(Hm.XY, Hm.Yaw); E->SetDrive(0.f, 0.f, true); Quiet(E); break; } } }   // 線の上から退ける（出撃点へ）
+				else { Put(H, RiTFieldLocalToWorld(FVector(GRi.Fd.Pos), GRi.Fd.Yaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Fd.Yaw); }   // 役 1: 自分の場の線の始め（見つけた線の後ろの長さ）へ置き直す（置く時だけ入力の欄を書く）
 				GRi.Step = 2;
-				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 場が置かれた（Tr %.2f）= 種類 %d・半径 %.1f m・始め %.3f・終わり %.3f ｜ E は出撃点へ戻した"),
-				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 場が置かれた（Tr %.2f）= 種類 %d・半径 %.1f m・始め %.3f・終わり %.3f ｜ %s"),
+				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, (Ow == E) ? TEXT("E は出撃点へ戻した") : TEXT("人の場 = H を線の始めへ置き直した"));
 				break;
 			}
-			if (GRi.Step == 1 && Tr >= 4.0f) { Fail(TEXT("場が置かれない")); }
+			if (GRi.Step == 1 && Tr >= ((Ow == H) ? 8.0f : 4.0f)) { Fail((Ow == H) ? TEXT("人の場が置かれない（クライアントの F が届かない）") : TEXT("場が置かれない")); }
 			return true;
 		}
 		if (GRi.Step >= 9) { return true; }
 		// 杭（サーバーの判定 = 運動の状態・フレームの触れた）
 		const double Dt74 = (GRi.PrevNow >= 0.0) ? double(Tn) - GRi.PrevNow : 0.0;
 		if (GRi.Fd.Kind == 8 && XGearCCStake::Touch(RiTStakeField(GRi.Fd), RiTBoxOf(H), Tn, false)) { GRi.Touch74 += Dt74; }
+		if (FVector::Dist2D(H->GetActorLocation(), GRi.bHaveField ? FVector(GRi.Fd.Pos) : GRi.C) <= Ri::SlowRM * 100.f) { GRi.InCircle74 += Dt74; }   // 破-1 の証人（種類に依らない）
 		const bool bSlow74 = H->Move->StakeSlowNow();
 		if (GRi.bPrevSlow74) { GRi.Slow74 += Dt74; }
 		if (bSlow74 && !GRi.bPrevSlow74) { ++GRi.SlowOn74; UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: H の杭の減速が始まった（サーバー・Tr %.2f・%d 回目）"), T, Tr, GRi.SlowOn74); }
@@ -1216,8 +1225,8 @@ bool UXGearCCRules::TickTestRi()
 		if (Tr >= 36.0f)
 		{
 			GRi.Step = 9;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 74 まとめ（口 %d）: H %s ｜ 杭: フレームで触れていた %.2f 秒・遅かった %.2f 秒・減速が始まった %d 回 ｜ ロック %d 回・回復の弾 撃った %d・届いた %d・ロック無し %d（A の HP %.0f → %.0f）｜ オーバードライブ %d 回"),
-			       RRi, *Nm(H), GRi.Touch74, GRi.Slow74, GRi.SlowOn74, GRi.NLock74, GRi.NFired74, GRi.NHits74, RiHealNoLock - GRi.NoLock0_74, GRi.HpA0, A->HP, GRi.NOd74);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 74 まとめ（口 %d）: H %s ｜ 場の円の内に居た %.2f 秒（場の種類 %d・持ち主 %s）｜ 杭: フレームで触れていた %.2f 秒・遅かった %.2f 秒・減速が始まった %d 回 ｜ ロック %d 回・回復の弾 撃った %d・届いた %d・ロック無し %d（A の HP %.0f → %.0f）｜ オーバードライブ %d 回"),
+			       RRi, *Nm(H), GRi.InCircle74, int32(GRi.Fd.Kind), (H->RoleIdx == 1) ? TEXT("人") : TEXT("E"), GRi.Touch74, GRi.Slow74, GRi.SlowOn74, GRi.NLock74, GRi.NFired74, GRi.NHits74, RiHealNoLock - GRi.NoLock0_74, GRi.HpA0, A->HP, GRi.NOd74);
 			LogRi(TEXT("台本 74 の終わり"));
 		}
 		return true;

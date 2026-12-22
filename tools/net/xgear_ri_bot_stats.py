@@ -4,7 +4,9 @@
   入力 = 無人の試合のラン（C:/xgear_tools/s5/batch/<名前>/s00N_c0/server.log）を口ごとに並べる:
     py -3 -X utf8 tools/net/xgear_ri_bot_stats.py --r7 <名前>[,<名前>…] --r0 <名前>[,<名前>…] [--md <書く先.md>]
   読む行:
-    [CC-RI] 試合の終わり（口 7 だけ出る）= オーバードライブ・回復の弾・スローフィールド（突き出し 150・毎秒 40・杭に触れた回数・遅かった秒）
+    [CC-RI] 試合の終わり（口 7 だけ出る）= オーバードライブ・回復の弾・スローフィールド（突き出し 150・毎秒 40・杭に触れた回数・遅くなった回数・遅かった秒）
+      🔴 実装の監査 2 巡目 破-3: 杭の数えは本物の機体だけ（分身の遅かった秒は別の欄）。触れた回数 = 触れ始め（前の触れから 0.25 秒より後）・遅くなった回数 = 旗 128 の立ち上がり
+  🔴 実装の監査 2 巡目 破-2: --r7 のランが 1 本も無い（--r0 を渡した時は口 0 も）= 🔴 で終わりの値 1（「未測定」だけの表で通さない）
     [CC-TTK] 試合の終わり（どの口でも）= 交戦の始め（5 秒 被弾が無かった後の最初の被弾）から撃破までの秒
     [CC-MATCH] 結果 = 撃破の数（killsA + killsB）・試合の長さ・bot ごとの生きていた秒と被撃破（平均の生存 = 生きていた秒の和 ÷ 被撃破の和）
   🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。表の頭に注を書く。
@@ -26,7 +28,7 @@ for _s in (sys.stdout, sys.stderr):
 BATCH = "C:/xgear_tools/s5/batch"
 RE_RI = re.compile(r"\[CC-RI\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ オーバードライブ 使った (\d+)・退けた (\d+)・その間の弾 (\d+)・過熱で撃てなかった ([0-9.]+) 秒 ｜ "
                    r"回復の弾 撃った (\d+)・届いた (\d+)（回復 (\d+)）・消えた (\d+)・ロック無し (\d+)・退けた (\d+) ｜ "
-                   r"スローフィールド 置いた (\d+)・出せない (\d+)・突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）・杭に触れた (\d+) 回・遅かった機体の秒 ([0-9.]+)")
+                   r"スローフィールド 置いた (\d+)・出せない (\d+)・突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）・杭に触れた (\d+) 回（触れ始め・本物の機体）・遅くなった (\d+) 回・遅かった機体の秒 ([0-9.]+)（分身 ([0-9.]+) は別）")
 RE_TTK = re.compile(r"\[CC-TTK\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ 敵による撃破 (\d+)（交戦の始めが無い (\d+)）｜ .*?中央値 ([-0-9.]+) 秒・平均 ([-0-9.]+)・25% ([-0-9.]+)・75% ([-0-9.]+)")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 seed=(\d+) .*? t=([0-9.]+) len=(\d+) killsA=(\d+) killsB=(\d+)")
 RE_BOT = re.compile(r"bot=([^,]+),(\d+),(\d+),(\d+),(\d+),(\d+),([0-9.]+),([0-9.]+),(\d+),(\d+),([0-9.]+),([0-9.]+),")
@@ -84,8 +86,10 @@ def summarize(label, rs):
     rows.append(("撃破までの時間 = 交戦の始めから（中央値の平均・秒）", fmt(ttk_med, "%.2f")))
     rows.append(("撃破までの時間 = 交戦の始めから（平均の平均・秒）", fmt(ttk_avg, "%.2f")))
     rows.append(("平均の生存（生きていた秒の和 ÷ 被撃破）", fmt(life)))
-    rows.append(("杭に触れた回数（1 試合）", fmt(g(19))))
-    rows.append(("遅くなっていた機体の秒（1 試合）", fmt(g(20, float))))
+    rows.append(("杭に触れた回数（触れ始め・本物の機体・1 試合）", fmt(g(19))))
+    rows.append(("遅くなった回数（旗 128 の立ち上がり・1 試合）", fmt(g(20))))
+    rows.append(("遅くなっていた機体の秒（本物の機体・1 試合）", fmt(g(21, float))))
+    rows.append(("分身の遅かった秒（別の数・1 試合）", fmt(g(22, float))))
     rows.append(("突き出し 150 の回数（ダメージの和）", ("%s（%s）" % (fmt(g(15)), fmt(g(16), "%.0f"))) if ok_ri else "未測定"))
     rows.append(("毎秒 40 の回り（ダメージの和）", ("%s（%s）" % (fmt(g(17)), fmt(g(18), "%.0f"))) if ok_ri else "未測定"))
     rows.append(("スローフィールドを置いた（出せない）", ("%s（%s）" % (fmt(g(13)), fmt(g(14)))) if ok_ri else "未測定"))
@@ -103,22 +107,26 @@ def main():
     a = ap.parse_args()
     R7 = [(n, read(p)) for n, p in runs(a.r7)]
     R0 = [(n, read(p)) for n, p in runs(a.r0)]
+    if not R7 or (a.r0 and not R0):   # 🔴 実装の監査 2 巡目 破-2: 0 本で通さない
+        print("🔴 ランが無い: 口 7 %d 本（--r7 %s）・口 0 %d 本（--r0 %s）= 何も測っていない" % (len(R7), a.r7 or "なし", len(R0), a.r0 or "なし"))
+        return 1
     out = []
     out.append("🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。数は 1 試合あたりの平均。")
     out.append("")
-    out.append("| ラン | 口 | 種 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
-    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    out.append("| ラン | 口 | 種 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅くなった | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for lab, RR in (("7", R7), ("0", R0)):
         for n, r in RR:
             res, ri, tk = r["res"], r["ri"], r["ttk"]
             na = "—" if lab == "0" else "未測定"
-            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
                 n, lab, res.group(1) if res else "?",
                 (int(res.group(4)) + int(res.group(5))) if res else "未測定",
                 tk.group(5) if tk else "未測定",
                 ("%.1f" % (r["alive"] / r["deaths"])) if (res and r["deaths"]) else "未測定",
                 ri.group(19) if ri else ("—（口 0）" if lab == "0" else "未測定"),
                 ri.group(20) if ri else ("—" if lab == "0" else "未測定"),
+                ri.group(21) if ri else ("—" if lab == "0" else "未測定"),
                 ("%s（%s）" % (ri.group(15), ri.group(16))) if ri else na,
                 ("%s（%s）" % (ri.group(17), ri.group(18))) if ri else na,
                 ri.group(8) if ri else na, ri.group(3) if ri else na, ri.group(6) if ri else na))

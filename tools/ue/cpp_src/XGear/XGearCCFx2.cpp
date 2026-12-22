@@ -51,6 +51,8 @@ namespace
 	FAutoConsoleVariableRef CVarFeelPoseK(TEXT("xgear.CCFeelPoseK"), GFeelPoseK, TEXT("CC 手触り: 被弾ののけぞりと沈みの倍率（見えだけ・当たりの箱と位置とカメラは動かない）。1.0 = 前の回（重い 1 発の山 7°・10 cm・上限 10°・16 cm）/ 1.5 = 中（既定）/ 2.0 = 強。山の高さと上限の両方に掛かる。撃った反動には掛からない"));
 	int32 GFeelLog = 0;
 	int32 GFxDefMiss = 0;
+	int32 GFxDefPreload = 1;
+	FAutoConsoleVariableRef CVarFxDefPreload(TEXT("xgear.CCFxDefPreload"), GFxDefPreload, TEXT("CC 実装の監査（RI1 段 2）: 1（既定）= サーバーは盾と壁の新しい資産 18 個を試合の始め（出撃の前）に先に読む / 0 = 前の読み方（描かないサーバーでは最初の進む壁のフレームで同期で読む = 比べの口）"));
 	FAutoConsoleVariableRef CVarFxDefMiss(TEXT("xgear.CCFxDefMiss"), GFxDefMiss, TEXT("CC 確かめ用: 1 = ディフェンダーの盾と壁の新しい資産が無いものとして扱う（= 前の見えへ戻る道の陰性対照）。既定 0"));
 	int32 GFeelRigFire = 0;
 	FAutoConsoleVariableRef CVarFeelRigFire(TEXT("xgear.CCFeelRigFire"), GFeelRigFire, TEXT("CC 試し用（基準 M8）: 1 = 手元の自機が、実の入力の道（カメラの中心の線 → 砲口からの向き）で主射撃を押し続ける（既定 0・製品では使わない）"));
@@ -296,11 +298,12 @@ bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On
 bool On2(const UWorld* W, int32 Stage) { return GFxSet >= 3 + Stage && XGearCCVfx::On(W); }
 // 締める回: 盾と壁の新しい資産（文字列で読む 11 個）が 1 つでも欠けていたら、盾と壁を前の見えで出す（壁の面と縁の線も前のまま）。
 //   前は、壁の資産が無いと壁だけ前の箱へ戻り、縁の線は「新しい壁が描く」として描かれなかった（docs/78 §5z-12 の残り 7）
-static bool X2DefAssetsOk()
+static bool X2DefAssetsOk(const TCHAR* Who)
 {
 	static int32 Ok = -1;
 	if (Ok < 0)
 	{
+		const double LoadT0 = FPlatformTime::Seconds();   // 🔴 実装の監査（RI1 段 2・判断できない (4)）: 読むのにかかった時間（最初の 1 回だけ = 同期の読み）
 		int32 Miss = 0; FString First;
 		auto Chk = [&](const FString& P) { if (!StaticLoadObject(UObject::StaticClass(), nullptr, *P, nullptr, LOAD_NoWarn | LOAD_Quiet)) { if (Miss++ == 0) { First = P; } } };
 		for (int32 i = 0; i < 5; ++i) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i)); }
@@ -309,13 +312,15 @@ static bool X2DefAssetsOk()
 		for (int32 i = 0; i < 5; ++i) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i)); }
 		for (const TCHAR* N : { TEXT("M_X2_CrystalWall3_A"), TEXT("M_X2_CrystalWall3_F") }) { Chk(FString::Printf(TEXT("/Game/XGear/VFX2/%s.%s"), N, N)); }
 		Ok = (Miss == 0) ? 1 : 0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 18 個を読んだ: %.1f ms（呼んだ所 = %s・フレーム %llu・先に読む口 %d）"), (FPlatformTime::Seconds() - LoadT0) * 1000.0, Who ? Who : TEXT("?"), uint64(GFrameCounter), GFxDefPreload);
 		if (Miss > 0) { UE_LOG(LogTemp, Error, TEXT("[CC-FX2] 🔴 盾と壁の新しい資産が 18 個のうち %d 個 無い（最初 = %s）= 盾と壁を前の見えで出す（壁の縁の線も前のまま）・サーバーは壁の新しい形を選ばない（当たりも前の形）。content の工程 30 を回す・配る版なら pak に /Game/XGear/VFX2 が入っているかを見る"), Miss, *First); }
 		else { UE_LOG(LogTemp, Warning, TEXT("[CC-FX2] 盾と壁の新しい資産 18 個（壁の新しい形の 7 個を含む）= 全部 在る（証人）")); }
 	}
 	return Ok == 1 && GFxDefMiss == 0;
 }
-bool DefMesh(const UWorld* W) { return (On2(W, 1) || (GFxDefMesh != 0 && On(W, 1))) && X2DefAssetsOk(); }
-bool DefAssetsOk() { return X2DefAssetsOk(); }
+bool DefMesh(const UWorld* W) { return (On2(W, 1) || (GFxDefMesh != 0 && On(W, 1))) && X2DefAssetsOk(TEXT("見えの器")); }
+bool DefAssetsOk(const TCHAR* Who) { return X2DefAssetsOk(Who); }
+int32 DefPreload() { return GFxDefPreload; }
 
 void ShieldHit(const UWorld* W, const AActor* Owner, const FVector& Pos)
 {
