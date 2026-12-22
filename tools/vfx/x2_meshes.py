@@ -1289,6 +1289,43 @@ def jelly_cap(nlon=10):
 
 
 
+def od_bands(nband=9, nseg=44, nv=6, nlayer=3, nember=54):
+    """オーバードライブの金のオーラ（RI1 段 2b・docs/96 §6.15 = 機体のまわりを帯がうねって回る厚みのある光の塊・尖った先が外へ伸びる）。
+       形は材 OdAura の押し出しが毎フレーム決める（この網は升目だけ）= 1 つの描く命令で全部。
+       帯: UV0 = (帯の長さ 0 尾〜1 先, 幅 0〜1) / UV1 = (帯の番号 ÷ 本数, 乱数) / UV2 = (0, 層 -1〜1 = 厚みの向き) / UV3 = (0, 0)
+       火の粉: UV0 = (長さ 0〜1, 幅 0〜1) / UV1 = (番号 ÷ 数, 乱数) / UV2 = (1, 乱数 2) / UV3 = (乱数 3, 乱数 4)
+       位置 = 外形の箱（見え隠れの判定）のための仮の姿 = 半径 260 cm・高さ -70〜+260 cm の円柱の上"""
+    rng = random.Random(97)
+    m = Mesh()
+    for b in range(nband):
+        rnd = rng.random()
+        a0 = 2 * math.pi * b / nband
+        for k in range(nlayer):
+            lay = 0.0 if nlayer == 1 else -1.0 + 2.0 * k / (nlayer - 1)
+            rows = []
+            for i in range(nseg + 1):
+                s = i / nseg
+                a = a0 + 3.4 * s
+                row = []
+                for j in range(nv + 1):
+                    v = j / nv
+                    pos = (260.0 * math.cos(a), 260.0 * math.sin(a), -70.0 + 330.0 * (0.8 * s + 0.2 * v))
+                    row.append(m.vert(pos, (math.cos(a), math.sin(a), 0.0), (s, v), (b / nband, rnd), (0.0, lay), (0.0, 0.0)))
+                rows.append(row)
+            for i in range(nseg):
+                for j in range(nv):
+                    a, b2, c, d = rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]
+                    m.tri(a, b2, c); m.tri(a, c, d)
+    for e in range(nember):
+        r1, r2, r3, r4 = rng.random(), rng.random(), rng.random(), rng.random()
+        a = 2 * math.pi * r1
+        ids = []
+        for (s, v) in ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)):
+            ids.append(m.vert((200.0 * math.cos(a), 200.0 * math.sin(a), 200.0 * r2), (0.0, 0.0, 1.0), (s, v), (e / nember, r1), (1.0, r2), (r3, r4)))
+        m.tri(ids[0], ids[1], ids[2]); m.tri(ids[0], ids[2], ids[3])
+    return m
+
+
 def build_all():
     """名前 → Mesh。名前は資産の名前（SM_X2_<名前>）"""
     out = {}
@@ -1328,6 +1365,7 @@ def build_all():
     out["JellyCap3A"] = jelly_cap3(10)  # RI1 段 1c: 回復の弾の外の殻（三角に割った半球・緯線の印つき）
     out["JellyCap3B"] = jelly_cap3(6)   # RI1 段 1c: 内の殻（面の少ない多面・緯線の印つき）
     out["PolyCore"] = poly_core()       # RI1 段 1c: 回復の弾の芯の多面体
+    out["OdBands"] = od_bands()         # RI1 段 2b: オーバードライブの金のオーラの帯と火の粉（形は材の押し出し）
     return out
 
 

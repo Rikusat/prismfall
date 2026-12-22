@@ -1249,6 +1249,99 @@ CRYSTAL_WALL3 = (
 MATS.update({
     "CrystalWall3": dict(MATS["CrystalWall"], code=sub(CRYSTAL_WALL3, GB=2.4, GC=3.6), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Wp", "Tm", "Team", "Ox", "Pd", "Vc"], tex=["Noise", "IceNet"], params={"Phase": 2.0, "Grow": 1.0, "Flash": 0.0, "EdgeL": 0.0, "EdgeR": 0.0}),
 })
+# ════ RI1 段 2b（docs/96 §6.15・§6.4・§6.2 の 4）: オーバードライブの金のオーラ ════
+# ---- 帯と火の粉（網 SM_X2_OdBands・部品は機体の位置と向き・倍率 1）。形は押し出しが決める:
+#      帯 1 本 = 尾 tl から先 hd までの窓が、機体の縁を回る道の上を走る（尾が先に追い付いて尖った先から消える）。回るたびに道が変わる（同じ形を繰り返さない）
+#      P0 = 押してからの秒 / P1 = 終わりの進み 0〜1（散って消える）/ P2 = 濃さ / P3 = 自機の画面 1（低く・薄く = 照準を隠さない）
+#      Ex = 船体の半分の大きさ cm（x 前後・y 左右・z 上下）と、遠くで太らせる倍率（w）
+_OD_HEAD = (
+    "float id = UV1.x; float rnd = UV1.y; float per = lerp(0.62, 0.92, rnd);"
+    " float cc = P0 / per - frac(id * 4.0 + rnd * 0.35) * 0.72; float cy = floor(cc); float ph = frac(cc); float alive = step(0.0, cc);"
+    " float q1 = F.h1(id * 57.0 + cy * 3.1 + 0.7); float q2 = F.h1(id * 91.0 + cy * 5.7 + 2.9); float q3 = F.h1(id * 23.0 + cy * 7.3 + 5.1);"
+    " float hd = F.eo(ph / 0.62, 0.0); float tl = pow(saturate((ph - 0.26) / 0.74), 1.5);"
+)
+_OD_PATH = (
+    "struct XO {"
+    " float3 path(float u, float id, float q1, float q2, float q3, float t, float P1, float own, float4 Ex) {"
+    "  float th = id * 6.2831853 + q1 * 1.3 + t * 1.15 + (2.3 + 1.2 * q2) * u;"
+    "  float up = step(0.40, q3);"                                                          # 6 割 = 上へ巻き上がる帯・4 割 = 腰の高さを回る帯
+    "  float r = 1.10 + 0.07 * sin(u * 7.0 - t * 8.0 + q2 * 6.28) + lerp(0.62, 0.38, up) * pow(u, 2.6) + 0.55 * P1;"
+    "  float z = lerp(-0.55, 0.35, q2) + lerp(0.35, lerp(1.9, 0.9, own), up) * pow(u, 1.25) + 0.16 * sin(u * 6.0 - t * 7.0 + q1 * 6.28) + 0.5 * P1 * u;"
+    "  return float3(cos(th) * r * Ex.x, sin(th) * r * Ex.y, z * Ex.z); }"
+    "};"
+    " XO O;"
+)
+OD_AURA_WPO = (
+    _OD_PATH + _OD_HEAD +
+    " float own = saturate(P3); float lay = UV2.y; float3 np;"
+    " if (UV2.x < 0.5) {"
+    "  float s = UV.x; float u = lerp(tl, hd, s);"
+    "  float3 a = O.path(u, id, q1, q2, q3, P0, P1, own, Ex); float3 b = O.path(u + 0.012, id, q1, q2, q3, P0, P1, own, Ex);"
+    "  float3 tg = normalize(b - a); float3 rad = normalize(float3(a.x, a.y, 0.0));"
+    "  float tilt = lerp(0.25, 1.15, u) + 0.45 * sin(u * 5.0 - P0 * 5.0 + q3 * 6.28);"        # 帯のねじれ: 尾は立って、先へ行くほど外へ寝る
+    "  float3 wd = float3(0.0, 0.0, 1.0) * cos(tilt) + rad * sin(tilt); wd = normalize(wd - tg * dot(wd, tg)); float3 nn = cross(tg, wd);"
+    "  float w = 34.0 * (0.70 + 0.60 * q2) * pow(saturate(s), 0.60) * pow(saturate(1.0 - s), 0.85) * 1.9 * Ex.w * lerp(1.0, 0.62, own) * (1.0 + 0.5 * P1);"
+    "  w = w * alive * saturate((hd - tl) * 6.0);"
+    "  np = a + wd * ((UV.y - 0.35) * w) + nn * (lay * w * 0.13);"
+    " } else {"
+    "  float r1 = UV1.y; float r2 = UV2.y; float r3 = UV3.x; float r4 = UV3.y;"
+    "  float pe = lerp(0.42, 0.78, r3); float ce = P0 / pe - r4; float ne = floor(ce); float x = frac(ce); float on = step(0.0, ce);"
+    "  float g1 = F.h1(r1 * 71.0 + ne * 1.7); float g2 = F.h1(r2 * 37.0 + ne * 2.3);"
+    "  float th = g1 * 6.2831853 + P0 * 0.8; float3 d0 = float3(cos(th) * Ex.x, sin(th) * Ex.y, 0.0); float3 rd = normalize(d0);"
+    "  float3 vel = rd * (150.0 + 210.0 * g2) + cross(float3(0.0, 0.0, 1.0), rd) * (260.0 + 160.0 * r3) + float3(0.0, 0.0, lerp(210.0, 90.0, own) * (0.4 + r2));"
+    "  float te = x * pe; float dg = 1.0 - 0.45 * x;"
+    "  float3 a = d0 * 0.95 + float3(0.0, 0.0, (g2 - 0.5) * Ex.z) + vel * (te * dg) - float3(0.0, 0.0, 260.0 * te * te);"
+    "  float3 dv = normalize(vel * (1.0 - 0.9 * x) - float3(0.0, 0.0, 520.0 * te));"
+    "  float3 cl = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp - a; float3 sd = normalize(cross(dv, normalize(cl)));"
+    "  float sz = (0.6 + 0.8 * r1) * Ex.w * (1.0 - x) * saturate(x * 12.0) * on * lerp(1.0, 0.7, own);"
+    "  np = a + dv * ((UV.x - 0.5) * 15.0 * sz) + sd * ((UV.y - 0.5) * 3.4 * sz);"
+    " }"
+    " return np - Lp;"
+)
+OD_AURA = (
+    _OD_HEAD +
+    " float s = UV.x; float v = UV.y; float lay = UV2.y; float own = saturate(P3);"
+    " if (UV2.x > 0.5) {"
+    "  float c0 = (1.0 - smoothstep(0.15, 1.0, abs(v * 2.0 - 1.0))) * smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.70, 1.0, s));"
+    "  return float4(lerp(Col.rgb * 1.6, float3(1.0, 0.93, 0.72) * 3.0, c0 * 0.55), saturate(c0 * 1.5) * (1.0 - P1) * P2 * Col.a);"
+    " }"
+    " float u = lerp(tl, hd, s);"
+    # 流れる筋（帯に沿って長い）と、内の縁を食う炎のむら
+    " float4 n1 = Texture2DSample(Noise, NoiseSampler, float2(u * 1.15 - P0 * 1.55 + q1, v * 0.42 + q2 + lay * 0.11));"
+    " float4 n2 = Texture2DSample(Noise, NoiseSampler, float2(u * 2.60 - P0 * 2.70 + q2, v * 0.95 + q3 - lay * 0.17));"
+    " float n = n1.r * 0.62 + n2.b * 0.52;"
+    " float outer = smoothstep(0.0, 0.10, v);"                                                  # 外の縁 = くっきり
+    " float inner = 1.0 - smoothstep(0.10 + 0.75 * n, 0.30 + 0.85 * n, v);"                     # 内の縁 = 炎のむらで食われる
+    " float body = outer * inner;"
+    " float line_ = smoothstep(0.02, 0.09, v) * (1.0 - smoothstep(0.10, 0.24 + 0.10 * n, v));"   # 外の縁のすぐ内 = 白熱の筋
+    " float fil = pow(saturate(1.0 - abs(frac(v * 2.6 + n1.g * 0.9 + q3) - 0.5) * 2.6), 2.0) * body;"
+    " float ends = smoothstep(0.0, 0.16, s) * (1.0 - smoothstep(0.90, 1.0, s) * 0.35);"
+    " float hot = saturate(line_ * (0.55 + 0.65 * s) + fil * 0.45 * n + smoothstep(0.62, 0.95, s) * 0.35);"
+    " float3 deep = Col.rgb * float3(0.92, 0.42, 0.18);"
+    " float3 col = lerp(deep * (1.0 + 0.9 * n), Col.rgb * (1.55 + 0.9 * n), saturate(body * 0.55 + fil * 0.9 + line_));"
+    " col = lerp(col, float3(1.0, 0.95, 0.76) * 3.2, hot * 0.62);"
+    " float mid = 1.0 - abs(lay);"
+    " float al = saturate(body * (0.30 + 0.42 * n) + fil * 0.42 + line_ * 0.85) * ends * lerp(0.40, 0.82, mid);"
+    " float dis = 1.0 - smoothstep(0.0, 0.35, P1 * 1.35 - n * 0.75);"                              # 終わり = むらの薄い所から散る
+    " return float4(col, saturate(al * dis * alive * P2 * Col.a * lerp(1.0, 0.72, own)));"
+)
+# ---- 床に落ちる金の光（網 SM_X2_Disc・UV = 周り, 内 0 → 外 1）: 機体の下から外へ流れる光の筋 + 柔らかい光だまり。P0 = 秒 / P1 = 終わりの進み / P2 = 濃さ / P3 = 未使用
+OD_POOL = (
+    "float r = lerp(0.10, 1.0, UV.y); float a = UV.x;"
+    " float4 n1 = Texture2DSample(Noise, NoiseSampler, float2(a * 3.0 + P0 * 0.22, r * 0.55 - P0 * 0.85));"
+    " float4 n2 = Texture2DSample(Noise, NoiseSampler, float2(a * 7.0 + P0 * 0.35, r * 0.90 - P0 * 1.45));"
+    " float n = n1.r * 0.6 + n2.b * 0.5;"
+    " float fall = pow(saturate(1.0 - r), 1.6);"
+    " float ray = smoothstep(0.48, 0.80, n) * pow(saturate(1.0 - r), 0.8);"
+    " float3 col = lerp(Col.rgb * 1.15, float3(1.0, 0.92, 0.66) * 1.8, ray * 0.35);"
+    " return float4(col, saturate(fall * 0.62 + ray * 0.40) * (1.0 - P1) * P2 * Col.a);"
+)
+ODEX = dict(COLP, Ex=(134.0, 85.0, 36.0, 1.0))
+MATS.update({
+    "OdAura": dict(code=OD_AURA, inputs=["UV", "UV1", "UV2"], tex=["Noise"], params=dict(P4), vparams=dict(ODEX), wpo=OD_AURA_WPO, wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Wp", "Cp", "Ox", "Oy"], wpo_local=True,
+                   team=False, usage="mesh", nf=(60.0, 160.0)),
+    "OdPool": dict(code=OD_POOL, inputs=["UV"], tex=["Noise"], params=dict(P4), vparams=dict(COLP), team=False, usage="mesh", nf=(60.0, 140.0)),
+})
 VER = "x2-v57"   # 段 2（docs/78 §5z-15・§5z-17）: 防弾ドーム Dome（絵 Cell・網 DomeS）・オーラの炎 Aura・スキャンの光の壁 ScanWall・機体の写しの種類 7 突進の金 / 8 構えの紫 / 9 破甲の割れ目 ｜ v49（tune3・docs/78 §5z-20）: 防弾ドームの柄 3 種の溶かし切り替え・稲妻・当たった所の白い光（Q0〜Q2）・道の式の視認性の段（P3）
 
 # 式の入力の型（確かめ用）

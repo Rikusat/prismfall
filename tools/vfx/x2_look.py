@@ -195,7 +195,7 @@ class Look:
         src += ("float4 PSMain(VO i, bool ff : SV_IsFrontFace) : SV_Target { float4 r = %s; %s r.a = saturate(r.a * saturate((i.pd - NF.x) / NF.y)); r.rgb = r.rgb * MISC.w; return r; }\n" % (call, cap))
         if d.get("opaque"):
             src = src.replace("float4 PSMain(VO i, bool ff : SV_IsFrontFace) : SV_Target {", "struct PO { float4 c : SV_Target0; float d : SV_Target1; };\nPO PSMain(VO i, bool ff : SV_IsFrontFace) { PO o;")
-            src = src.replace("r.a = saturate(r.a * saturate((i.pd - NF.x) / NF.y)); r.rgb = r.rgb * MISC.w; return r; }", "o.c = float4(r.rgb * MISC.w, 1.0); o.d = i.pd; return o; }")
+            src = src.replace("r.a = saturate(r.a * saturate((i.pd - NF.x) / NF.y)); r.rgb = r.rgb * MISC.w; return r; }", "o.c = float4(r.rgb * MISC.w, %s); o.d = i.pd; return o; }" % ("0.0) * 0.0 + float4(0, 0, 0, 0" if d.get("depthonly") else "1.0"))   # depthonly（RI1 段 2b）= 奥行きだけ書く（背景の画に写っている機体で隠れるように）
         return src, tex, sp, vp, d
 
     def render(self, out, sheet_cols=0, label=True, crop=None, scale=1.0, bloom=0.12, save=True):
