@@ -156,7 +156,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (!bSeen && GXGearCCVfxFoeLos != 0) { ++VfxFoeSkippedN; continue; }
 				if (!bSeen) { ++VfxFoeHiddenShownN; }
 			}
-			for (int32 k = 0; k < 4; ++k) { if (Pv->StatusBits & (1 << k)) { XGearCCVfx::Status(Wv, Pv->GetActorLocation() + FVector(0.f, 0.f, 110.f), k); } }
+			for (int32 k = 0; k < 4; ++k) { if ((Pv->StatusBits & (1 << k)) || (k == 1 && (Pv->StatusBits & 128))) { XGearCCVfx::Status(Wv, Pv->GetActorLocation() + FVector(0.f, 0.f, 110.f), k); } }
 		}
 		if (Tn - VfxLosLogT >= 10.f)
 		{
@@ -763,12 +763,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				if (bTnF && (Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || (Fd.Kind == 4 && Fd.StartTime > 0.f))) { continue; }   // 🔴 段 2: 新しい見えが描く
+				if (Fd.Kind == 8 && bGapX2 && X3Ready()) { continue; }   // 🔴 RI1 段 2: スローフィールドは X3 の見え（XGearCCCombatView8.cpp の TickX3Real）が描く
 				const float Dur4 = (Fd.StartTime > 0.f) ? FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f) : Skill::RayWindupSec;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告は自分の長さを持つ（StartTime > 0）
 				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
 				if (bS2v) { C = ((Fd.Kind == 1) ? FLinearColor(0.10f, 1.f, 0.32f, 1.f) : FLinearColor(Tcf.R, Tcf.G, Tcf.B, 1.f)) * 1.5f; C.A = 0.50f * (0.78f + 0.22f * FMath::Sin(W->GetTimeSeconds() * 3.1f)); }   // 第 2 段: 回復 = 緑・ほかは置いた側の色
+				if (Fd.Kind == 8) { C = FLinearColor(0.78f, 0.93f, 1.f, 1.f) * 2.f; C.A = 0.50f; }   // 🔴 RI1 段 2: X3 の見えが無い時の控えの輪 = 中立の氷の色（チームの色は場の飾りに使わない）・半径 = 判定の 14 m
 				// 🔴 docs/78 §5z-15: 加速パネル（仮の見え = 段 2 で作る）= 四角の縁（判定の形）+ 前を指す山形 2 つ。置いた側の色・敵のパネルは薄く
 				if (Fd.Kind == 7)
 				{

@@ -211,6 +211,16 @@ private:
 	int32 NX3Fx[7] = { 0, 0, 0, 0, 0, 0, 0 };            // 計器: 副と地の粒を出した数（もや・かけら・昇る粒・砕け・クラゲの欠片・クラゲの当たり）
 	float X3LoopNext[3] = { 0.f, 0.f, 0.f }, X3LogT = -99.f;
 	int32 NRiFieldSkip = 0, NRiFieldOld = 0;   // 計器: 前の道の区画の粒を、出さなかった数（xgear.CCFxRi 1）・出した数（0）
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.3・§14.4）: 本物の技の見え（XGearCCCombatView8.cpp の TickX3Real）。読むのは全員に届く欄（区画 8・回復の弾の 5 欄）と持ち主だけの QLock だけ
+	struct FX3Real { FX3Field F; uint32 Obj = 0; };
+	struct FX3RealH { FX3Heal H; uint32 Obj = 0; float HitTw = -1.f, T0S = 0.f; uint8 HitSeq0 = 0; bool bOwn = false, bFoe = false; TWeakObjectPtr<const class AXGearCCPawn> Src; };
+	TMap<uint32, FX3Real> X3RealF;                                      // 区画 8 の見え（鍵 = 床の位置 + 始めの時刻）= 配列から外れた後も砕け切るまで描く
+	TArray<FX3RealH> X3RealH;                                           // 飛んでいる回復の弾
+	TMap<TWeakObjectPtr<const class AXGearCCPawn>, uint8> X3HealSeqSeen;   // 撃った機体ごとに最後に見た HealSeq（初めて見た値は出さない）
+	FX3Heal X3LockH; TWeakObjectPtr<class AXGearCCPawn> X3LockTo; float X3LockTw = -1.f, X3LockRelTw = -1.f, X3LockHeldSec = 0.f, X3RealLogT = -99.f;
+	uint32 X3RealObjN = 0;
+	int32 NX3Real[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };   // 計器: 場を見た・場を描いたフレーム・弾を見た・弾を描いたフレーム・敵の弾を見通しで描かなかったフレーム・届く前に消した・ロックの印のフレーム
+	void TickX3Real(UWorld* W, float Tw, int32 Lt, class AXGearCCPawn* Me);
 	bool X3Ready();   // X3 の資産が読めたか（使う時に初めて読む = 口を使わない試合では読まない）
 	void TickX3(float Dt);
 	bool DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive);   // bLive = 時間で進む本物（副と地の粒も出す）/ 偽 = 止めた姿（撮り用・粒は出さない）
@@ -237,6 +247,7 @@ private:
 		int32 ImmuneN = 3;                                  // r2: 免疫の欠片の残り（減った瞬間に小さい弾け）
 		FVector HPos[6] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };   // r4: 位置の履歴（0.05 秒ごと = 0.3 秒）
 		float HT[6] = { -9.f, -9.f, -9.f, -9.f, -9.f, -9.f }; int32 HI = 0;
+		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 杭に触れた機体の霜の粒の次の秒・出した数（黄金角の番号）
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
 	// 時間で消える物（切れた帯・落ちる節・残像・爆風の輪・押された筋・消えたドローン ほか）

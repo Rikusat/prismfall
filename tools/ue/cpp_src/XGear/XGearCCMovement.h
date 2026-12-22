@@ -532,6 +532,7 @@ public:
 	int64 StakeTouchSteps = 0, StakeSlowSteps = 0;   // 証人: 触れていた刻み・遅かった刻み
 	int32 StakeAdopts = 0;         // 計器（照合）: 終わりの刻みの差が許しの内 = 正解の値を写した回数
 	bool StakeSlowNow() const { return StakeSlowClk > 0 && StakeSlowPct > 0 && ClkStep < StakeSlowClk; }   // 最後の刻みで遅いか（規則の旗 128 が読む）
+	float StakeSlowLeftSec() const { return (StakeSlowNow() && FixedDt > 0.f) ? float(StakeSlowClk - ClkStep) * FixedDt : 0.f; }   // 🔴 RI1 段 2: 杭の減速の残り（秒・触れている間は離れた後の 2 秒のまま = HUD の状態の行）
 #if !UE_BUILD_SHIPPING
 	bool DebugWavePushAt(const FVector& At, FVector& OutDelta);      // 計器（台本 62・63 = RI1 段 1d）: その位置に居たら進む壁の押し出しが動かす量（WavePush をそのまま呼ぶ・速さと数えは戻す）
 #endif

@@ -11,6 +11,8 @@
 
 #include "CoreMinimal.h"
 
+class UWorld;   // RI1 段 2: RoleSkillW の引数（名前空間の中の「class UWorld」が別の型を生まないように大域で先に宣言する = XGearCCCfg.h と同じ）
+
 namespace XGearCCFlow
 {
 	// 🔴 番号は動かさない（4 以降は 2026-11-24 に足した）
@@ -31,6 +33,7 @@ namespace XGearCCFlow
 	// ロール選択の画面の文字（docs/89 §4 の表の写し）
 	const TCHAR* RoleLine(int32 R);                 // 役の一言
 	const TCHAR* RoleSkill(int32 R, int32 Slot);    // 0 = Q / 1 = E / 2 = F
+	const TCHAR* RoleSkillW(const UWorld* W, int32 R, int32 Slot);   // 🔴 RI1 段 2: 口（xgear.CCRi = GameState::RuleRi）が入の技は新しい名前（口 0 = RoleSkill と同じ）
 	const TCHAR* RoleTrait(int32 R);                // 特性
 	// 🔴 段 6 ①（Ric 2026-11-20）: マウスのクリック。HUD が描いた枠を毎回書き、GameMode が左クリックの位置で当てる
 	//   動き = 1〜5 ロール / 11 もう一度 / 12 ロールを変えて / 13 タイトルへ / 21〜23・31〜33 bot の強さ（味方・相手）

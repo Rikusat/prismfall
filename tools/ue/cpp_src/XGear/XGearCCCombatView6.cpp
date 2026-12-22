@@ -416,7 +416,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (Up & 8) { G.BreakAt = Tw; }
 			if (Up & 1) { G.StunAt = Tw; }
 			if (Up & 4) { G.SealAt = Tw; }
-			if (Up & 2) { G.SlowAt = Tw; }
+			if ((Up & (2 | 128)) != 0 && (G.Status & (2 | 128)) == 0) { G.SlowAt = Tw; }   // 🔴 RI1 段 2: 杭の減速（128）も同じ印（口 0 = 前と同じ）
 			G.PopBits = Up;   // この刻みで付いた状態（見えていなければ弾けは出さない）
 			const bool bVis = !bGone && Seen(P, G);
 			if (Tw >= G.FloorNext && !bGone) { G.FloorNext = Tw + 0.15f; float Fz = 0.f; G.bFloor = FloorZ(Pos, 2400.f, Fz); G.FloorZ = Fz; }
@@ -474,7 +474,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					++NGap[7];
 				}
 				// G8 減速 = 水色の垂れる筋（面）+ 🔴 r2 船体の脇と下から外・下へ生える霜の結晶 5 本（形で読める減速・床の輪は「線の円」に見えた = 外した）+ 床へ落ちる滴
-				if (St & 2)
+				if (St & (2 | 128))
 				{
 					const float In = GEo((Tw - G.SlowAt) / 0.30f);
 					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.55f * In * OwnK, 0.f);   // r4: 「機体が白く褪せるだけ」（批評 r3）
@@ -489,6 +489,19 @@ void AXGearCCCombatView::TickGap(float Dt)
 					}
 					if (Every(G.FxNext[2], 0.22f)) { XGearCCFx2::GapFx(W, TEXT("SlowDrip"), Pos + FVector(GapRng.FRandRange(-80.f, 80.f), GapRng.FRandRange(-80.f, 80.f), -10.f), GDown, true); }
 					++NGap[8];
+				}
+				// 🔴 RI1 段 2（DESIGN_ri1.md §14.5）: 杭に触れた（旗 128）= 白い霜の粒（X3Frost）0.25 秒ごと + 足元の薄い霜の輪（中立の白〜淡い水色・チームの色は使わない）。
+				//   敵は今の門（見通し・透明）の内だけ = この bVis の内。置く所 = 黄金角で回す（乱数を引かない）
+				if ((St & 128) && !(St & 1))
+				{
+					if (Tw >= G.FrostNext || Tw < G.FrostNext - 1.f)
+					{
+						G.FrostNext = Tw + 0.25f;
+						const float Fa = 2.39996f * float(G.FrostN++);
+						XGearCCFx2::GapFx(W, TEXT("X3Frost"), Pos + Yq.RotateVector(FVector(FMath::Cos(Fa) * Ext.X * 0.75f, FMath::Sin(Fa) * Ext.Y * 0.75f, Ext.Z * 0.2f)), GUp, true);
+					}
+					X2Draw(GK(P, 160), TEXT("RingThin"), TEXT("FloorRing_N"), FTransform(FRotator::ZeroRotator, Feet + FVector(0.f, 0.f, 2.f), FVector(Rh / 100.f * 1.30f)), FLinearColor(0.86f, 0.95f, 1.f, 1.f), 12.f, 0.f, 0.32f * OwnK, 0.f);
+					++NGap[37];
 				}
 				// G11 麻痺 = 琥珀の稲妻（面）+ 🔴 r2 船体の上面を這う稲妻 3 本（1/12 秒ごとに場所が替わる = 自機でも追いカメラから見える）+ 船体の上で震える欠片 3 つ + 跳ねる火花
 				if (St & 1)

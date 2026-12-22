@@ -1653,7 +1653,7 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Kw = Bh * 0.36f;
 				LPlate(Canvas, Xk + Bw * 0.015f, Y0 + Bh * 0.05f, Kw, Kw, bReady ? FLinearColor(0.88f, 0.93f, 1.f, 0.95f) : FLinearColor(0.30f, 0.32f, 0.38f, 0.85f), FLinearColor(1.f, 1.f, 1.f, 0.f), 0.30f);
 				LText(Canvas, F, Xk + Bw * 0.015f + Kw * 0.5f, Y0 + Bh * 0.045f, Keys[k], bReady ? FLinearColor(0.03f, 0.04f, 0.07f) : FLinearColor(0.80f, 0.83f, 0.9f), Sb * 1.1f, 1);
-				LText(Canvas, F, Xk + Bw * 0.34f, Y0 + Bh * 0.10f, XGearCCFlow::RoleSkill(Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.75f, 0.78f, 0.85f), Sb * 0.9f);
+				LText(Canvas, F, Xk + Bw * 0.34f, Y0 + Bh * 0.10f, XGearCCFlow::RoleSkillW(GetWorld(), Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.75f, 0.78f, 0.85f), Sb * 0.9f);
 				LText(Canvas, F, Xk + Bw * 0.34f, Y0 + Bh * 0.46f, (k == 2 && !bUltReady && !Why.IsEmpty() && !(Me->StatusBits & 5)) ? FString::Printf(TEXT("奥の手 %s"), *Why) : Why, bUltReady ? FLinearColor(1.f, 0.9f, 0.4f) : (bReady ? FLinearColor(0.6f, 0.95f, 0.7f) : FLinearColor(0.95f, 0.97f, 1.f)), Sb * ((bReady || k == 2) ? 1.15f : 1.4f));
 			}
 			else
@@ -1664,20 +1664,21 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				const float Kw = Bh * 0.42f;
 				LTile(Canvas, Xk + Bw * 0.04f, Y0 + Bh * 0.14f, Kw, Kw, bReady ? FLinearColor(0.85f, 0.9f, 1.f, 0.9f) : FLinearColor(0.35f, 0.37f, 0.42f, 0.8f));
 				LText(Canvas, F, Xk + Bw * 0.04f + Kw * 0.5f, Y0 + Bh * 0.13f, Keys[k], bReady ? FLinearColor(0.03f, 0.04f, 0.07f) : FLinearColor(0.75f, 0.78f, 0.84f), Sb * 1.0f, 1);
-				LText(Canvas, F, Xk + Bw * 0.04f + Kw + W * 0.005f, Y0 + Bh * 0.12f, XGearCCFlow::RoleSkill(Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.75f, 0.82f), Sb * 0.9f);
+				LText(Canvas, F, Xk + Bw * 0.04f + Kw + W * 0.005f, Y0 + Bh * 0.12f, XGearCCFlow::RoleSkillW(GetWorld(), Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.75f, 0.82f), Sb * 0.9f);
 				LText(Canvas, F, Xk + Bw * 0.04f, Y0 + Bh * 0.58f, k == 2 && !bUltReady && !Me->bDead && !(Me->StatusBits & 5) ? FString::Printf(TEXT("奥の手 %s"), *Why) : Why,
 				      bUltReady ? FLinearColor(1.f, 0.9f, 0.4f) : (bReady ? FLinearColor(0.6f, 0.95f, 0.7f) : FLinearColor(0.85f, 0.88f, 0.95f)), Sb * 0.9f);
 			}
 		}
 	}
 	// ---- 状態（名前 + 残り秒）: 新しい見え = スキルの枠の上に短い札（自機を隠さない）/ 前 = 画面の中央下に行 ----
-	if (!Me->bDead && (Me->StatusBits & 15) != 0)
+	if (!Me->bDead && (Me->StatusBits & (15 | 128)) != 0)
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };
 		TArray<FRow> Rows;
 		if (Me->StatusBits & 1) { const float L = Left(Me->NetSkill.StunUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("麻痺 %.1f 秒・舵が効かない"), L) : FString::Printf(TEXT("麻痺  最長 %.1f 秒（舵とブーストが止まる）"), L)) : FString(TEXT("麻痺・舵が効かない")), 0 }); }
 		if (Me->StatusBits & 2) { Rows.Add({ FString(b2 ? TEXT("減速・ビームか区画の内に居る間") : TEXT("減速（ビームか区画の内に居る間）")), 1 }); }
+		if (Me->StatusBits & 128) { Rows.Add({ FString::Printf(TEXT("減速・杭に触れた（離れて %.1f 秒）"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString::Printf(TEXT("封印  %.1f 秒（スキルが使えない）"), L)) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString::Printf(TEXT("破甲  %.1f 秒（受けるダメージ +25%%）"), L)) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
 		const float Sc = Sb * (b2 ? 1.45f : 1.25f), Th = LTextH(Canvas, F, Sc);
@@ -2292,6 +2293,13 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				if (RemS > 0.05f) { Why = FString::Printf(TEXT("%.1f"), RemS); bSec = true; CdK = LookCdTotal[k] > 0.1f ? FMath::Clamp(1.f - RemS / LookCdTotal[k], 0.f, 1.f) : 0.f; }
 				else { bReady = true; }
 			}
+			// 🔴 RI1 段 2（DESIGN_ri1.md §14.7）: オーバードライブが効いている間 = E の枠の真ん中に残り秒（金）+ 枠に金の縁（再使用の残りは切れた後に出る）
+			bool bOdOn = false;
+			if (k == 1 && Me->RoleIdx == 0 && !Me->bDead && (Me->StatusBits & 5) == 0 && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0 && Now < Me->NetSkill.OdUntil)
+			{
+				bOdOn = true;
+				Why = FString::Printf(TEXT("%.1f"), Me->NetSkill.OdUntil - Now); bSec = true; WhyC = FLinearColor(1.f, 0.85f, 0.40f); WhyIcon = -1; bReady = false; CdK = 0.f;
+			}
 			if (bReady && !bLookPrevReady[k]) { LookReadyT[k] = Rt; }
 			bLookPrevReady[k] = bReady;
 			const float Since = Rt - LookReadyT[k];
@@ -2303,6 +2311,11 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const FString ArtId = (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
 			LSkill(Xs, Ys, S, bArt ? FName(*ArtId) : NAME_None, (!bReady && CdK > 0.f) ? CdK : 0.f, bReady ? 1.f : 0.f, Flash, FMath::Max(Dim, DenyDim), Sweep, bUltReady ? 1.f : 0.f);
+			if (bOdOn)
+			{
+				RectLog(TEXT("ODEDGE"), TEXT("cont"), Xs - S * 0.03f, Ys - S * 0.03f, S * 1.06f, S * 1.06f);   // 枠の外へ 3% 出る縁 = それ自身が入れ物（奥の手の金の縁と同じ形）
+				LPlate(Canvas, Xs - S * 0.03f, Ys - S * 0.03f, S * 1.06f, S * 1.06f, FLinearColor(1.f, 0.85f, 0.40f, 0.f), FLinearColor(1.f, 0.85f, 0.40f, 0.95f), 0.30f);
+			}
 			if (k == 2 && bUltReady && GXGearCCHudUltPulse != 0 && G5)
 			{
 				// 🔴 docs/100 §7（Ric 2026-12-10）: 奥の手が満ちた合図 = F の枠に金の縁の脈（丸が右クリックの残量になり、丸の金の脈が無くなった分）。脈 = sine（docs/92 の動きの決まり = 繰り返す脈）
@@ -2327,7 +2340,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				LTile(Canvas, Xc - Tw * 0.5f - W * 0.004f, Ys + S * 0.5f - Tht * 0.5f, Tw + W * 0.008f, Tht, FLinearColor(0.f, 0.f, 0.02f, 0.45f));
 				LText(Canvas, F, Xc, Ys + S * 0.5f - Tht * 0.5f, Why, WhyC, Sw, 1);
 			}
-			if (((Me->RoleIdx == 1) || (Me->RoleIdx == 2 && bT32h)) && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
+			if (((Me->RoleIdx == 1) || (Me->RoleIdx == 2 && bT32h && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0)) && k == 0 && !Me->bDead)   // 壁の残りの回数 = 右上の小さな札
 			{
 				const FString Cs = (Me->RoleIdx == 2) ? FString::Printf(TEXT("%d/%d"), int32(Me->NetSkill.Charges), XGearCC::Tune::PanelMax) : FString::Printf(TEXT("×%d"), int32(Me->NetSkill.Charges));   // 🔴 docs/78 §5z-15: サポート = 置いてあるパネルの枚数
 				const float Bs = Sb * 0.95f, Bw2 = LTextW(Canvas, F, Cs, Bs) + W * 0.006f;
@@ -2350,7 +2363,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			LPlate(Canvas, Xc - Kw * 0.5f, Ky, Kw, Kw, bReady ? FLinearColor(0.88f, 0.93f, 1.f, 0.96f) : FLinearColor(0.22f, 0.24f, 0.30f, 0.92f), FLinearColor(1.f, 1.f, 1.f, 0.f), 0.30f);
 			LText(Canvas, F, Xc, Ky + Kw * 0.5f - LTextH(Canvas, F, Sb * 1.0f) * 0.5f, Keys[k], bReady ? FLinearColor(0.03f, 0.04f, 0.07f) : FLinearColor(0.82f, 0.85f, 0.92f), Sb * 1.0f, 1);
 			}
-			if (!G4) { LText(Canvas, F, Xc, Ky + Kw + H * 0.001f, XGearCCFlow::RoleSkill(Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.76f, 0.84f), Sb * 0.9f, 1); }   // §5u-3: 見え 4 = スキル名を消す（キーの字だけ）
+			if (!G4) { LText(Canvas, F, Xc, Ky + Kw + H * 0.001f, XGearCCFlow::RoleSkillW(GetWorld(), Me->RoleIdx, k), bReady ? FLinearColor::White : FLinearColor(0.72f, 0.76f, 0.84f), Sb * 0.9f, 1); }   // §5u-3: 見え 4 = スキル名を消す（キーの字だけ）
 		}
 	}
 	// ---- 見え 5: スキルの右の円 = 奥の手（F）の溜まり（お手本の「再使用の円」の所・輪 + %・使える = 金の輪が脈打つ）----
@@ -2416,13 +2429,14 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// ---- 状態（名前 + 残り秒 + 状態の印 U41〜U45）= スキルの枠の上の短い札（自機を隠さない）----
 	//   🔴 β P2: 5 つ目 = 見られている（U45・NetSkill.SeenBits = 持ち主だけ）。秒は出さない（減速と同じ = 間だけ）。色 = 淡い桃（ほかの 4 色と別・赤を使わない = 敵の色と混ぜない）
 	// 🔴 網の監査 f D-2（tune4 の 2 つ目の追記）: 札はビット 1（印）・2（ドローンが張り付いた）だけ = 4（ドローンに狙われて近い・docs/78 §5z-26）は音だけ（札の文と中身が合わない・Ric の判定 ④ の外）
-	if (!Me->bDead && ((Me->StatusBits & 15) != 0 || (Me->NetSkill.SeenBits & 3) != 0))
+	if (!Me->bDead && ((Me->StatusBits & (15 | 128)) != 0 || (Me->NetSkill.SeenBits & 3) != 0))
 	{
 		auto Left = [&](float Until) { return Until - Now; };
 		struct FRow { FString S; int32 Kind; };
 		TArray<FRow> Rows;
 		if (Me->StatusBits & 1) { const float L = Left(Me->NetSkill.StunUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("麻痺 %.1f 秒・舵が効かない"), L) : FString(TEXT("麻痺・舵が効かない")), 0 }); }
 		if (Me->StatusBits & 2) { Rows.Add({ FString(TEXT("減速・ビームか区画の内に居る間")), 1 }); }
+		if (Me->StatusBits & 128) { Rows.Add({ FString::Printf(TEXT("減速・杭に触れた（離れて %.1f 秒）"), Me->Move ? Me->Move->StakeSlowLeftSec() : 0.f), 1 }); }   // 🔴 RI1 段 2（§14.5）: 杭の減速（触れている間は 2.0 のまま・離れると減る）
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
 		if ((Me->NetSkill.SeenBits & 3) != 0) { Rows.Add({ FString((Me->NetSkill.SeenBits & 2) ? TEXT("見られている・ドローン") : TEXT("見られている・位置が相手に")), 4 }); }
@@ -2434,7 +2448,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			struct FIt { int32 Kind; float Left; };
 			TArray<FIt> Its;
 			if (Me->StatusBits & 1) { Its.Add({ 0, Left(Me->NetSkill.StunUntil) }); }
-			if (Me->StatusBits & 2) { Its.Add({ 1, -1.f }); }
+			if (Me->StatusBits & 2) { Its.Add({ 1, -1.f }); } else if (Me->StatusBits & 128) { Its.Add({ 1, Me->Move ? Me->Move->StakeSlowLeftSec() : -1.f }); }   /* 🔴 RI1 段 2: 杭の減速 = 同じ印 + 残り秒 */
 			if (Me->StatusBits & 4) { Its.Add({ 2, Left(Me->NetSkill.SealUntil) }); }
 			if (Me->StatusBits & 8) { Its.Add({ 3, Left(Me->NetSkill.BreakUntil) }); }
 			if ((Me->NetSkill.SeenBits & 3) != 0) { Its.Add({ 4, -1.f }); }

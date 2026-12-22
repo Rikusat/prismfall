@@ -752,9 +752,10 @@ void AXGearCCCombatView::TickX3(float Dt)
 		}
 	}
 #endif
-	const bool bAny = GRiDemo != 0 || GRiDemoPin != 0 || GRiDemoLoop != 0 || GRiDemoFx != 0 || X3Fields.Num() > 0 || X3Heals.Num() > 0 || X3Rib.IsValid() || X3PinKind != 0;
+	const int32 RiReal = W ? (XGearCCCfg::RiOf(W) & 6) : 0;   // 🔴 RI1 段 2: 本物の技（2 回復の弾・4 スローフィールド）の見え
+	const bool bAny = GRiDemo != 0 || GRiDemoPin != 0 || GRiDemoLoop != 0 || GRiDemoFx != 0 || X3Fields.Num() > 0 || X3Heals.Num() > 0 || X3Rib.IsValid() || X3PinKind != 0 || RiReal != 0 || X3RealF.Num() > 0 || X3RealH.Num() > 0;
 	if (!W || !bAny) { return; }   // 🔴 口を使わない間は何も読まない・何も描かない
-	if (!XGearCCFx2::Gap(W) || !X2Ready() || !X3Ready()) { X3Fields.Reset(); X3Heals.Reset(); return; }
+	if (!XGearCCFx2::Gap(W) || !X2Ready() || !X3Ready()) { X3Fields.Reset(); X3Heals.Reset(); X3RealF.Reset(); X3RealH.Reset(); return; }
 	const float Tw = W->GetTimeSeconds();
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
 	AXGearCCPawn* Me = nullptr;
@@ -919,10 +920,120 @@ void AXGearCCCombatView::TickX3(float Dt)
 		}
 		if ((GRiDemoOld == 1) ? DrawX3Heal(2, X3PinH, Tt, Tw, false) : ((GRiDemoOld == 2) ? DrawX3Heal2(2, X3PinH, Tt, Tw, false) : DrawX3Heal3(2, X3PinH, Tt, Tw, false))) { ++NX3[3]; }
 	}
+	if (RiReal != 0 || X3RealF.Num() > 0 || X3RealH.Num() > 0) { TickX3Real(W, Tw, Lt, Me); }   // 🔴 RI1 段 2
 	if (Tw - X3LogT >= 10.f || Tw < X3LogT)
 	{
 		X3LogT = Tw;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 見えの計器（xgear.CCFxRi %d）: 出した = スローフィールド %d・回復の弾 %d ｜ 描いたフレーム = 場 %d・弾 %d ｜ 今 = 場 %d・弾 %d・止めた姿 %d（秒 %.2f）｜ 前の道の区画の粒 = 出した %d・出さなかった %d ｜ 副と地の粒 = もや %d・かけら %d・昇る粒 %d・砕け %d・クラゲの欠片 %d・クラゲの当たり %d・漂うもや %d"),
 		       XGearCCFx2::RiLook(W) ? 1 : 0, NX3[0], NX3[1], NX3[2], NX3[3], X3Fields.Num(), X3Heals.Num(), X3PinKind, GRiDemoT, NRiFieldOld, NRiFieldSkip, NX3Fx[0], NX3Fx[1], NX3Fx[2], NX3Fx[3], NX3Fx[4], NX3Fx[5], NX3Fx[6]);
+	}
+}
+
+// 🔴 RI1 段 2（DESIGN_ri1.md §14.3・§14.4・§14.14 問い 5）: 本物の技の見え。読むのは全員に届く欄（区画 8・回復の弾の 5 欄）と持ち主だけの QLock だけ = 規則と網に触らない
+//   スローフィールド = 刻みの時刻（GameState::Now + 自機の先行分）で描く = 自機の目で見た杭 = 自機の判定（問い 5 の 6）
+//   回復の弾 = HealSeq の変わり目で出す → HealHitSeq の変わり目で当たりの見え・届く前に相手が倒れた = 消す。敵の弾は今の位置への見通しの内だけ描く（弾 1 つにつき線 1 本）
+void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn* Me)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CV_X3Real);
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	if (!GS) { X3RealF.Reset(); X3RealH.Reset(); return; }
+	const int32 RiB = int32(GS->RuleRi);
+	const float Ts = GS->Now();
+	const float Tk = Ts + (Me ? Me->NetLeadSec() : 0.f);
+	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
+	if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+	FCollisionObjectQueryParams ObjS;
+	ObjS.AddObjectTypesToQuery(ECC_WorldStatic);
+	// 1) スローフィールド（区画 8）: 置かれた区画ごとに見えを 1 つ。配列から外れた後も砕け切るまで描く
+	if ((RiB & 4) != 0)
+	{
+		for (const FXGearCCField& Fd : GS->Fields)
+		{
+			if (Fd.Kind != 8 || Tk >= Fd.EndTime + KFieldEnd) { continue; }
+			const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.Pos.Z))), GetTypeHash(FMath::RoundToInt(Fd.StartTime * 100.f)));
+			if (X3RealF.Contains(Key)) { continue; }
+			FX3Real& Rf = X3RealF.Add(Key);
+			Rf.F.Pos = FVector(Fd.Pos); Rf.F.Rm = Fd.R; Rf.F.Team = int32(Fd.Team); Rf.F.YawDeg = Fd.Yaw; Rf.F.T0 = Fd.StartTime; Rf.F.Life = FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f);
+			Rf.F.Seed = float(FMath::Abs(FMath::RoundToInt(Rf.F.Pos.X * 0.013f) * 31 + FMath::RoundToInt(Rf.F.Pos.Y * 0.017f) * 17) % 97) / 97.f;   // 区画の位置から決まる数（乱数を使わない）
+			Rf.Obj = 300 + (X3RealObjN++ % 300);
+			++NX3Real[0];
+			UE_LOG(LogTemp, Warning, TEXT("[CC-X3] スローフィールドの見え（本物・区画 8）: %d 回目 ｜ 床 (%.0f, %.0f, %.0f)・半径 %.0f m・向き %.0f°・チーム %d（自チーム %d）・長さ %.1f 秒 ｜ 出てから %.2f 秒で見えた（刻みの時刻）"),
+			       NX3Real[0], Rf.F.Pos.X, Rf.F.Pos.Y, Rf.F.Pos.Z, Rf.F.Rm, Rf.F.YawDeg, Rf.F.Team, Lt, Rf.F.Life, Tk - Fd.StartTime);
+		}
+	}
+	for (auto It = X3RealF.CreateIterator(); It; ++It)
+	{
+		FX3Real& Rf = It.Value();
+		const float Age = Tk - Rf.F.T0;
+		if (Age < 0.f) { continue; }
+		if (DrawX3Field(Rf.Obj, Rf.F, Age, Lt, true)) { ++NX3Real[1]; } else { It.RemoveCurrent(); }
+	}
+	// 2) 回復の弾（撃った機体の全員向けの 5 欄）
+	for (AXGearCCPawn* P : FrPawns)
+	{
+		if (!P) { continue; }
+		uint8* Sq = X3HealSeqSeen.Find(P);
+		if (!Sq) { X3HealSeqSeen.Add(P, P->HealSeq); continue; }   // 初めて見た値は出さない（途中から見え始めた機体の古い弾を出さない）
+		if (*Sq == P->HealSeq) { continue; }
+		*Sq = P->HealSeq;
+		AXGearCCPawn* To = P->HealTo.Get();
+		if ((RiB & 2) == 0 || !To || To->bDead || Ts - P->HealT0 >= P->HealDur) { continue; }   // もう届いている（遅れて届いた変わり目）・相手が居ない = 出さない
+		FX3RealH Hn;
+		const FVector Pp = P->GetActorLocation();
+		Hn.H.From = Pp + P->GetActorForwardVector() * 170.f + FVector(0.f, 0.f, 70.f);
+		Hn.H.To = To; Hn.H.ToPos = HealTo(To); Hn.H.Dur = FMath::Max(P->HealDur, 0.1f);
+		{
+			FHitResult Hr;
+			Hn.H.FloorZ = W->LineTraceSingleByObjectType(Hr, Pp + FVector(0.f, 0.f, 80.f), Pp - FVector(0.f, 0.f, 800.f), ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX3RealFloor), false)) ? float(Hr.ImpactPoint.Z) : float(Pp.Z) - 60.f;
+		}
+		Hn.T0S = P->HealT0; Hn.HitSeq0 = P->HealHitSeq; Hn.Src = P;
+		Hn.bOwn = (P == Me); Hn.bFoe = (int32(P->Team) != Lt);
+		Hn.H.LockSec = Hn.bOwn ? FMath::Max(X3LockHeldSec, 0.30f) : -1.0e4f;   // ロックの印 = 撃った本人の画面だけ（届くまで残る）
+		Hn.Obj = 700 + (X3RealObjN++ % 200);
+		X3RealH.Add(Hn); ++NX3Real[2];
+		if (Hn.bOwn) { X3LockRelTw = -1.f; }   // 弾が出た = 離した後の控えのロックの印は弾が引き継ぐ
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 回復の弾の見え（本物）: %s → %s ｜ 飛ぶ %.2f 秒・撃ってから %.2f 秒で見えた・%s"), *P->GetName(), *To->GetName(), Hn.H.Dur, Ts - P->HealT0, Hn.bFoe ? TEXT("敵の弾（見通しの内だけ描く）") : (Hn.bOwn ? TEXT("自分の弾") : TEXT("味方の弾")));
+	}
+	for (int32 i = X3RealH.Num() - 1; i >= 0; --i)
+	{
+		FX3RealH& Rh = X3RealH[i];
+		const AXGearCCPawn* Src = Rh.Src.Get();
+		if (Rh.HitTw < 0.f && Src && Src->HealHitSeq != Rh.HitSeq0) { Rh.HitTw = Tw; }   // 届いた回数の変わり目 = 当たりの見え
+		float Tt = 0.f;
+		if (Rh.HitTw >= 0.f) { Tt = Rh.H.Dur + (Tw - Rh.HitTw); }
+		else
+		{
+			const AXGearCCPawn* ToP = Rh.H.To.Get();
+			Tt = Ts - Rh.T0S;
+			if (!ToP || ToP->bDead || Tt > Rh.H.Dur + 1.f) { X3RealH.RemoveAt(i); ++NX3Real[5]; continue; }   // 届く前に相手が倒れた（回復なし）・届いた知らせが 1 秒来ない = 消す
+			Tt = FMath::Min(Tt, Rh.H.Dur - 0.001f);   // 当たりの見えは届いた回数の変わり目から
+		}
+		if (Rh.bFoe)
+		{
+			const FVector Pn = (Rh.HitTw >= 0.f) ? Rh.H.ToPos : FMath::Lerp(Rh.H.From, Rh.H.ToPos, FMath::Clamp(Tt / Rh.H.Dur, 0.f, 1.f));
+			FHitResult Hr;
+			if (W->LineTraceSingleByObjectType(Hr, CamP, Pn, ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX3HealLos), false))) { ++NX3Real[4]; continue; }   // 見通しが無い = 描かない
+		}
+		if (DrawX3Heal3(Rh.Obj, Rh.H, Tt, Tw, true)) { ++NX3Real[3]; } else { X3RealH.RemoveAt(i); }
+	}
+	// 3) 持ち主の手元のロックの印（Q を押している間・NetSkill.QLock = 持ち主だけ）。離した後は弾が見えるまで 0.6 秒だけ残す（往復の遅れの間に消えて点かない）
+	AXGearCCPawn* Lk = nullptr;
+	const bool bHold = Me && (RiB & 2) != 0 && Me->RoleIdx == 2 && !Me->bDead && Me->Move && Me->Move->bSkillQ;
+	if (bHold) { Lk = Me->NetSkill.QLock.Get(); X3LockRelTw = Tw; }
+	else if (X3LockTo.IsValid() && X3LockRelTw >= 0.f && Tw - X3LockRelTw < 0.6f) { Lk = X3LockTo.Get(); }
+	if (Lk != X3LockTo.Get()) { X3LockTo = Lk; X3LockTw = Tw; }
+	X3LockHeldSec = Lk ? Tw - X3LockTw : 0.f;
+	if (Lk && !Lk->bDead)
+	{
+		X3LockH = FX3Heal(); X3LockH.To = Lk; X3LockH.ToPos = HealTo(Lk); X3LockH.Dur = 1.f; X3LockH.LockSec = Tw - X3LockTw + 0.001f;
+		DrawX3Heal3(690, X3LockH, -0.001f, Tw, false);
+		++NX3Real[6];
+	}
+	if (Tw - X3RealLogT >= 10.f || Tw < X3RealLogT)
+	{
+		X3RealLogT = Tw;
+		for (auto It = X3HealSeqSeen.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X3] 本物の技の見え（口 %d）: スローフィールド 見た %d・描いたフレーム %d・今 %d ｜ 回復の弾 見た %d・描いたフレーム %d・敵の弾を見通しで描かなかったフレーム %d・届く前に消した %d・今 %d ｜ ロックの印のフレーム %d ｜ 杭に触れた機体の霜のフレーム %d"),
+		       RiB, NX3Real[0], NX3Real[1], X3RealF.Num(), NX3Real[2], NX3Real[3], NX3Real[4], NX3Real[5], X3RealH.Num(), NX3Real[6], NGap[37]);
 	}
 }

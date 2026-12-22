@@ -1430,10 +1430,10 @@ namespace
 namespace
 {
 	bool SndSpinRole(int32 RoleI) { return RoleI == 0 || RoleI == 2; }   // 溜めの唸り・放電の尾が在るのはアサルト（0）とサポート（2）
-	float SndTailWait(int32 WeaponI)
+	float SndTailWait(int32 WeaponI, const AXGearCCPawn* Od = nullptr)
 	{
 		const int32 Wi = FMath::Clamp(WeaponI, 0, XGearCC::RoleCount() - 1);
-		return FMath::Max(0.f, GXGearCCSfxTailK) * XGearCC::Weapons[Wi].Interval;   // 1.6 ÷ 連射の速さ（アサルト 8 発/秒 = 0.20 秒・サポート 6 発/秒 = 0.27 秒）
+		return FMath::Max(0.f, GXGearCCSfxTailK) * XGearCC::Weapons[Wi].Interval / ((Od && (Od->StatusBits & 256) != 0) ? XGearCC::Ri::OdFireK : 1.f);   // 🔴 RI1 段 2（§14.2）: オーバードライブ中（旗 256）は ÷ 1.5   // 1.6 ÷ 連射の速さ（アサルト 8 発/秒 = 0.20 秒・サポート 6 発/秒 = 0.27 秒）
 	}
 
 	/** 撃ち終わりの放電の尾: 連射（3 発以上）の最後の弾から待ちの間 撃っていなければ 1 回。自機が倒れた・居なくなった・役が変わった = 鳴らさずに閉じる */
@@ -1448,7 +1448,7 @@ namespace
 			GSndBurstN = 0;
 			return;
 		}
-		if (Now - GSndShotLastT < double(SndTailWait(GSndBurstWeapon))) { return; }
+		if (Now - GSndShotLastT < double(SndTailWait(GSndBurstWeapon, P))) { return; }
 		if (SndSpinRole(GSndBurstRole))
 		{
 			if (GSndBurstN < 3) { ++GEvTailShort; }
@@ -1484,7 +1484,7 @@ void XGearCCSound::NoteOwnShot(UWorld* W, const AXGearCCPawn* Shooter, int32 Rol
 	}
 	const bool bSame = (GSndBurstPawn.Get() == Shooter && GSndBurstRole == RoleI);
 	const double Gap = bSame ? (Now - GSndShotLastT) : 1e9;
-	if (!bSame || Gap >= double(SndTailWait(WeaponI))) { GSndBurstN = 0; }   // 前の連射は閉じている（Tick が尾を見る前に次の弾が来た = 長い 1 フレーム）
+	if (!bSame || Gap >= double(SndTailWait(WeaponI, Shooter))) { GSndBurstN = 0; }   // 前の連射は閉じている（Tick が尾を見る前に次の弾が来た = 長い 1 フレーム）
 	// 撃ち始めの溜めの唸り = 最初の弾と同じ刻みに（弾は待たせない）
 	const bool bAfterTail = GXGearCCSfxSpinAfterTail > 0.f && Now - GTailStartT < double(GXGearCCSfxSpinAfterTail);   // 敵対役 2-1: 尾の直後の撃ち始めは唸りを鳴らさない
 	if (SndSpinRole(RoleI) && Gap >= double(FMath::Max(0.f, GXGearCCSfxSpinGap)) && bAfterTail) { ++GEvSpinAfterTail; }

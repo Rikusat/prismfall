@@ -71,6 +71,14 @@ bool XGearCCFlow::FlowSetMatch() { return GFlowSetMatch; }
 void XGearCCFlow::SetFlowSetMatch(bool b) { GFlowSetMatch = b; }
 const TCHAR* XGearCCFlow::RoleLine(int32 R) { return GLine[FMath::Clamp(R, 0, 4)]; }
 const TCHAR* XGearCCFlow::RoleSkill(int32 R, int32 Slot) { return GSkill[FMath::Clamp(R, 0, 4)][FMath::Clamp(Slot, 0, 2)]; }
+const TCHAR* XGearCCFlow::RoleSkillW(const UWorld* W, int32 R, int32 Slot)
+{
+	const int32 Rb = XGearCCCfg::RiOf(W);
+	if ((Rb & 1) != 0 && R == 0 && Slot == 1) { return TEXT("オーバードライブ"); }
+	if ((Rb & 2) != 0 && R == 2 && Slot == 0 && (XGearCCCfg::TuneOf(W) & 32) != 0) { return TEXT("リペアショット"); }   // 🔸 仮の名前【CC】（DESIGN_ri1.md §14.7）
+	if ((Rb & 4) != 0 && R == 1 && Slot == 2) { return TEXT("スローフィールド"); }
+	return RoleSkill(R, Slot);
+}
 const TCHAR* XGearCCFlow::RoleTrait(int32 R) { return GTrait[FMath::Clamp(R, 0, 4)]; }
 
 void XGearCCFlow::SetHits(const TArray<FBox2D>& Boxes, const TArray<int32>& Acts) { GHitBox = Boxes; GHitAct = Acts; }

@@ -457,7 +457,7 @@ void AXGearCCHUD::DrawHUD()
 					FCanvasTileItem Bx(FVector2D(Xk, Y0), FVector2D(Bw, Bh), bUltReady ? FLinearColor(0.35f, 0.3f, 0.1f, 0.8f) : FLinearColor(0.06f, 0.07f, 0.10f, 0.75f));
 					Bx.BlendMode = SE_BLEND_Translucent;
 					Canvas->DrawItem(Bx);
-					Left(Xk + Bw * 0.06f, Y0 + Bh * 0.08f, FString::Printf(TEXT("%s  %s"), Keys[k], XGearCCFlow::RoleSkill(Me->RoleIdx, k)), FLinearColor::White, 0.9f);
+					Left(Xk + Bw * 0.06f, Y0 + Bh * 0.08f, FString::Printf(TEXT("%s  %s"), Keys[k], XGearCCFlow::RoleSkillW(GetWorld(), Me->RoleIdx, k)), FLinearColor::White, 0.9f);
 					FString Why;
 					if (Me->bDead) { Why = TEXT("撃破"); }
 					else if (Me->StatusBits & 4) { Why = TEXT("封印"); }
@@ -481,9 +481,9 @@ void AXGearCCHUD::DrawHUD()
 				{
 					Mid(0.56f, Me->Move->bAutoLand ? FString(TEXT("着地へ向かっている")) : FString::Printf(TEXT("着地の場所を照準で指す（右クリック）  %.1f"), Me->Move->FlyGraceT), FLinearColor(1.f, 0.9f, 0.4f));
 				}
-				if ((Me->StatusBits & 15) != 0 && !bV2)
+				if ((Me->StatusBits & (15 | 128)) != 0 && !bV2)
 				{
-					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印 ") : TEXT("")) + FString((Me->StatusBits & 8) ? TEXT("破甲") : TEXT("")),
+					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & (2 | 128)) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印 ") : TEXT("")) + FString((Me->StatusBits & 8) ? TEXT("破甲") : TEXT("")),
 					    FLinearColor(1.f, 0.72f, 0.25f));
 				}
 			}
@@ -1275,7 +1275,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			Text(Xc + Cw * 0.5f, Y0 + Oy + H * (bGlassUI ? 0.004f : 0.065f), Roles[r].Name, Wt, 1.25f, true);
 			Text(Xc + Cw * 0.5f, Y0 + Oy + H * (bGlassUI ? 0.044f : 0.105f), RoleLine(r), Dim, 1.f, true);
 			static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
-			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * (bGlassUI ? 0.12f : 0.07f), Y0 + Oy + H * ((bGlassUI ? 0.090f : 0.155f) + 0.038f * Ky * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkill(r, k)), Wt, 0.92f, false); }
+			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * (bGlassUI ? 0.12f : 0.07f), Y0 + Oy + H * ((bGlassUI ? 0.090f : 0.155f) + 0.038f * Ky * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkillW(GetWorld(), r, k)), Wt, 0.92f, false); }
 			Text(Xc + Cw * (bGlassUI ? 0.12f : 0.07f), Y0 + Oy + H * (bGlassUI ? 0.200f : 0.27f), FString::Printf(TEXT("特性  %s"), RoleTrait(r)), Dim, 0.88f, false);
 			const float Vals[4] = { Roles[r].Fire * XGearCCCfg::BalDmgK(r), Roles[r].Dur, Roles[r].Mob, Roles[r].Sup };   // 🔴 監査 段 7 a L-2: 火力の棒は数の調整の倍率を追う
 			for (int32 k = 0; k < 4; ++k)
@@ -1620,7 +1620,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	bSndPrevDead = Me->bDead;
 	if ((Me->StatusBits & 1) && !(SndPrevStatus & 1)) { Play(EId::Stunned); }
 	if ((Me->StatusBits & 4) && !(SndPrevStatus & 4)) { Play(EId::Sealed); }
-	if ((Me->StatusBits & 2) && !(SndPrevStatus & 2)) { Play(EId::Slowed, 1.f, nullptr, FOld::None()); }        // 新: 減速
+	if ((Me->StatusBits & (2 | 128)) && !(SndPrevStatus & (2 | 128))) { Play(EId::Slowed, 1.f, nullptr, FOld::None()); }        // 新: 減速
 	if ((Me->StatusBits & 8) && !(SndPrevStatus & 8)) { Play(EId::ArmorBroken, 1.f, nullptr, FOld::None()); }   // 新: 破甲を受けた
 	SndPrevStatus = Me->StatusBits;
 	if ((Sk.SeenBits & ~SndPrevSeen & XGearCCSound::RoleSeenMask()) != 0 && Me->MaxHP > 0.f) { Play(EId::Tracked, 1.f, nullptr, FOld::None()); }   // 新: 見られている（印 / ドローン）
@@ -1646,7 +1646,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			else { Own(EId::AnchorField, 1.f, FOld::As(EId::Impact, 0.8f)); }                      // 前 = 衝撃 × 0.8
 			break;
 		case 2:
-			if (Slot == 0) { if (bT32s) { if (!XGearCCSound::RoleSkipRoad()) { Own(EId::Road, 1.f, FOld::None()); } }   /* 🔴 docs/78 §5z-26: パネルを置く音 = 区画 7 の新しい音（パネルの位置）*/ else { Own(EId::BeamRepair, 1.f, FOld::Same()); } }
+			if (Slot == 0) { if (bT32s && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0) { if (!XGearCCSound::RoleSkipRoad()) { Own(EId::Road, 1.f, FOld::None()); } }   /* 🔴 docs/78 §5z-26: パネルを置く音 = 区画 7 の新しい音（パネルの位置）*/ else { Own(EId::BeamRepair, 1.f, FOld::Same()); } }
 			else if (Slot == 1) { Own(EId::BeamStun, 1.f, FOld::Same()); }
 			else { Own(EId::RecoveryField, 1.f, FOld::As(EId::BeamRepair)); }                      // 前 = リペア
 			break;
@@ -1725,7 +1725,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（0.45 秒 か 往復の遅れ + 0.35 秒 の大きい方）を見て、置けなければ合図
-				else if (k == 0 && Me->RoleIdx == 2 && bT32s && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
+				else if (k == 0 && Me->RoleIdx == 2 && bT32s && (XGearCCCfg::RiOf(W) & 2) == 0 && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{
 					// 🔴 監査 tune2_a 判-1: サーバーが置いたかを待つ秒 = 0.45 秒 か「往復の遅れ + 0.35 秒」の大きい方（遅い回線で、置けたのに鳴らさない）
 					const float PingS = Me->GetPlayerState() ? Me->GetPlayerState()->GetPingInMilliseconds() * 0.001f : 0.f;
@@ -2050,6 +2050,32 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		const FLinearColor Cn(1.f, 0.66f, 0.90f, 0.85f);
 		DrawRect(Cn, Cw * 0.5f - Ch * 0.022f, Ch * 0.5f + Ch * 0.030f, Ch * 0.016f, Ch * 0.004f);
 		DrawRect(Cn, Cw * 0.5f + Ch * 0.006f, Ch * 0.5f + Ch * 0.030f, Ch * 0.016f, Ch * 0.004f);
+	}
+	// 🔴 RI1 段 2（DESIGN_ri1.md §14.7・仮の見え）: オーバードライブの過熱の間 = 主射撃だけ撃てない = 照準の下の棒 2 本（上のジャマーと同じ形・熱の橙）+ 照準のまわりの輪が 1.5 秒で減る。
+	//   読むのは持ち主だけの NetSkill.OdUntil・HeatUntil とサーバーの時刻（GameState::Now）
+	if (Me && Me->RoleIdx == 0 && !Me->bDead && (XGearCCCfg::RiOf(GetWorld()) & 1) != 0)
+	{
+		const AXGearCCGameState* GSh = AXGearCCGameState::Get(GetWorld());
+		const float NowH = GSh ? GSh->Now() : 0.f;
+		const float HeatL = Me->NetSkill.HeatUntil - NowH;
+		if (GSh && NowH >= Me->NetSkill.OdUntil && HeatL > 0.f)
+		{
+			const float Cw = float(Canvas->SizeX), Chh = float(Canvas->SizeY);
+			const FLinearColor Hc(1.f, 0.55f, 0.22f, 0.90f);
+			DrawRect(Hc, Cw * 0.5f - Chh * 0.022f, Chh * 0.5f + Chh * 0.030f, Chh * 0.016f, Chh * 0.004f);
+			DrawRect(Hc, Cw * 0.5f + Chh * 0.006f, Chh * 0.5f + Chh * 0.030f, Chh * 0.016f, Chh * 0.004f);
+			const float Kh = FMath::Clamp(HeatL / XGearCC::Ri::HeatSec, 0.f, 1.f), Rr = Chh * 0.048f;
+			const int32 Nsg = FMath::CeilToInt(48.f * Kh);
+			for (int32 s = 0; s < Nsg; ++s)
+			{
+				const float A0 = -1.5707963f + 6.2831853f * float(s) / 48.f, A1 = -1.5707963f + 6.2831853f * FMath::Min(float(s + 1) / 48.f, Kh);
+				DrawLine(Cw * 0.5f + Rr * FMath::Cos(A0), Chh * 0.5f + Rr * FMath::Sin(A0), Cw * 0.5f + Rr * FMath::Cos(A1), Chh * 0.5f + Rr * FMath::Sin(A1), Hc, FMath::Max(1.5f, Chh * 0.0028f));
+			}
+			static int32 SRiHeatN = 0; static float SRiHeatLogT = -99.f;
+			++SRiHeatN;
+			const float Twh = GetWorld()->GetTimeSeconds();
+			if (Twh - SRiHeatLogT >= 10.f || Twh < SRiHeatLogT) { SRiHeatLogT = Twh; UE_LOG(LogTemp, Warning, TEXT("[CC-RI] HUD: 過熱の輪を描いた（累計 %d フレーム・残り %.2f 秒）"), SRiHeatN, HeatL); }
+		}
 	}
 	// ---- 照準の周り: 被弾の向き（持ち主だけの HitFrom・1 秒）----
 	const FVector2D Cn(W * 0.5f, H * 0.5f);
