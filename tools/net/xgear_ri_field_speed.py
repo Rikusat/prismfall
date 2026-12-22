@@ -23,8 +23,26 @@ SPD = re.compile(r"\[CC-SPD\] (\S) (\S+) step=(-?\d+) seq=(\d+) v=([\d.\-]+) .* 
 HEAD = re.compile(r"\[CC-RITEST\] t=([\d.]+) 台本 76（口 (\d+)・型 (\d+)）: .*世界 (-?[\d.]+), (-?[\d.]+)）・向き (-?\d+)°")
 CYC = re.compile(r"\[CC-RITEST\] t=([\d.]+) 台本 76 回 (\d+): 種類 (\d)（([^）]*)）・場 (\d)・始め ([\d.]+) m 手前・サーバーの時刻 ([\d.]+)")
 PUT = re.compile(r"\[CC-RITEST\] t=([\d.]+) 台本 76 回 (\d+): 場が置かれた 中心 (-?[\d.]+), (-?[\d.]+)・半径 ([\d.]+) m・始め ([\d.]+)・終わり ([\d.]+)")
-HZ = 60.0
+HZ = 120.0   # 刻みの速さ（xgear.CCSimHz）= ログの時刻と刻みの時計の差から決め直す（hz_of）
+STAMP = re.compile(r"^\[\d+\.\d+\.\d+-(\d+)\.(\d+)\.(\d+):(\d+)\]")
 KN = {0: "W", 1: "W + Space", 2: "無操作（牛歩）"}
+
+
+def hz_of(lines):
+    """[CC-SPD] の最初と最後の行の、ログの時刻の差と刻みの時計の差から 刻み/秒（60 か 120 の近い方）。読めなければ None"""
+    a = b = None
+    for ln in lines:
+        if "[CC-SPD]" not in ln:
+            continue
+        m, k = STAMP.match(ln), re.search(r"clk=(-?\d+)", ln)
+        if m and k:
+            q = (int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) + int(m.group(4)) / 1000.0, int(k.group(1)))
+            a = a or q
+            b = q
+    if not a or b[0] - a[0] < 1.0:
+        return None
+    r = (b[1] - a[1]) / (b[0] - a[0])
+    return 60.0 if abs(r - 60) < abs(r - 120) else 120.0
 
 
 def read(fn):
@@ -54,14 +72,15 @@ def parse(lines):
     return head, cyc, rows
 
 
-def one(head, c, rows, rm=14.0):
+def one(head, c, rows, rm=14.0, hz=None):
     """回 1 つ・側 1 つ。線の上の位置 s = 中心からの前向きの m（−14 = 縁に入る・+14 = 縁を出る）"""
+    hz = hz or HZ
     yr = math.radians(head["yaw"])
     dx, dy = math.cos(yr), -math.sin(yr)   # 盤面の y = 世界の −y
     t0, t1 = c["s"] + 0.3, c["s"] + 12.7
     p = []
     for r in rows:
-        t = r["clk"] / HZ
+        t = r["clk"] / hz
         if t < t0 or t > t1:
             continue
         s = (r["x"] - head["cx"]) * dx + (r["y"] - head["cy"]) * dy
@@ -84,7 +103,7 @@ def one(head, c, rows, rm=14.0):
                 return q[2]
         return None
     out["v_5m"], out["v_10m"], out["v_mid"] = at(5.0), at(10.0), at(14.0)
-    k = int(0.25 * HZ)
+    k = int(0.25 * hz)
     vs = [q[2] for q in ins]
     if len(vs) >= k:
         out["v_in"] = min(sum(vs[i:i + k]) / k for i in range(0, len(vs) - k + 1))
@@ -108,7 +127,7 @@ def one(head, c, rows, rm=14.0):
     if ex:
         te = ex[0][0]
         for nm, d in (("v_out1", 1.0), ("v_out25", 2.5)):
-            z = [q[2] for q in ex if abs(q[0] - te - d) <= 0.6 / HZ]
+            z = [q[2] for q in ex if abs(q[0] - te - d) <= 0.6 / hz]
             out[nm] = z[0] if z else None
         off = [q[0] - te for q in ex if q[3] >= 0.999]
         out["slow_after_sec"] = off[0] if off else None
@@ -119,17 +138,17 @@ def f(v, w=5, d=2):
     return ("%*.*f" % (w, d, v)) if isinstance(v, (int, float)) else ("%*s" % (w, "—"))
 
 
-def report(name, head, cyc, rows):
+def report(name, head, cyc, rows, hz=None):
     if not head:
         print("🔴 %s: 台本 76 の頭の行が無い = 未測定" % name)
         return {}
     res = {}
     for side in sorted(rows):
         kinds = sorted(set(r["k"] for r in rows[side]))
-        print("%s ｜ 側 %s（%s）・型 %s・口 %d・刻み %d" % (name, side, {"H": "1 台の人", "S": "サーバーの遠くの人", "C": "クライアントの自機の予測"}.get(side, side), kinds, head["ri"], len(rows[side])))
+        print("%s ｜ 側 %s（%s）・型 %s・口 %d・刻み %d（%.0f /秒）" % (name, side, {"H": "1 台の人", "S": "サーバーの遠くの人", "C": "クライアントの自機の予測"}.get(side, side), kinds, head["ri"], len(rows[side]), hz or HZ))
         print("  回 種類            場 | 外 m/s | 中 m/s（比）    | 縁から 5 m・10 m・真ん中 | 0.62 倍まで 秒・m | 倍率が立った m | 出て 1.0 秒・2.5 秒 | 出た後の遅さ 秒")
         for i in sorted(cyc):
-            o = one(head, cyc[i], rows[side])
+            o = one(head, cyc[i], rows[side], hz=hz)
             res["%s_%d" % (side, i)] = o
             if not o:
                 print("  %d  %-14s %d | 刻みの行が無い = 未測定" % (i, KN.get(cyc[i]["kd"], "?"), cyc[i]["cast"]))
@@ -161,7 +180,7 @@ def selftest():
                 ins = False
             ls.append("[CC-SPD] H X step=%d seq=0 v=%.4f vf=0.0 vr=0.0 thr=1.0 str=0.0 bst=0 brk=0 lock=0 boosting=0 up=0 bn=0 rn=0 bnc=0 hit=0 cap=0.0 x=%.3f y=-104.000 yaw=0.000 k=1 fly=0 dash=0 stk=%.2f in=%d fd=%.2f left=0.00 clk=%d" % (n, v, x, 0.6 if ins else 1.0, 1 if ins else 0, abs(x), n))
         h, c, r = parse(ls)
-        o = one(h, c[0], r["H"])
+        o = one(h, c[0], r["H"], hz=60.0)
         ok = bool(o and o.get("ratio") and o["ratio"] <= 0.62)
         if ok != want:
             bad += 1
@@ -182,12 +201,15 @@ def main():
         ap.error("ログが要る")
     allr = {}
     head = cyc = None
-    parsed = [(fn, parse(read(fn))) for fn in a.logs]
-    for fn, (h, c, r) in parsed:
+    parsed = []
+    for fn in a.logs:
+        ls = read(fn)
+        parsed.append((fn, parse(ls), hz_of(ls)))
+    for fn, (h, c, r), hz in parsed:
         if h:
             head, cyc = h, c   # 台本の行はサーバーのログにだけ出る = クライアントの行もそれで読む（刻みの時計は両側で同じ）
-    for fn, (h, c, r) in parsed:
-        allr[fn] = report(fn.replace("\\", "/").split("/")[-2] + "/" + fn.replace("\\", "/").split("/")[-1], head, cyc or {}, r)
+    for fn, (h, c, r), hz in parsed:
+        allr[fn] = report(fn.replace("\\", "/").split("/")[-2] + "/" + fn.replace("\\", "/").split("/")[-1], head, cyc or {}, r, hz)
     if a.json:
         with io.open(a.json, "w", encoding="utf-8") as fo:
             json.dump(allr, fo, ensure_ascii=False, indent=1)
