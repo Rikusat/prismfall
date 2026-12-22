@@ -89,7 +89,7 @@ def audit(src, reg):
     cli = [f for f in F if not f.startswith(SERVER_ONLY)]
     n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->|GetAuthGameMode|Cast<\s*AXGearCCGameMode\s*>|AXGearCCGameMode\s*\*")
     row("n2_gm_reads", "N-2", n, w, "機体・HUD・運動が GameMode を読む所（クライアントには無い）")
-    mv = ["XGearCCMovement.cpp", "XGearCCStake.cpp"]   # 🔴 RI1 段 2・段 2b（設計の監査 a N-3）: 場の床の上に居るかの判定は運動の刻みが呼ぶ = 運動の一覧
+    mv = ["XGearCCMovement.cpp", "XGearCCStake.cpp", "XGearCCStake.h"]   # 🔴 RI1 段 2・段 2b（設計の監査 a N-3）: 場の床の上に居るかの判定は運動の刻みが呼ぶ = 運動の一覧
     n, w = count(F, mv, r"IsInputKeyDown|GetRawKeyValue|APlayerController|GetFirstPlayerController|PlayerCameraManager")
     row("n3_move_reads_input", "N-3", n, w, "運動の中で入力の機器・カメラを読む所")
     n, w = count(F, mv, r"GetTimeSeconds\(|GetRealTimeSeconds\(|FPlatformTime::|FDateTime::")

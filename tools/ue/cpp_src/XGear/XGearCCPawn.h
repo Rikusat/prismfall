@@ -140,7 +140,7 @@ public:
 	bool bLookLocalSeen = false;      // 灯を塗った時の「この機械で操っている」（変わったら塗り直す = 監査 段 4 波 4 B-1 (d)）
 	// ---- 🔴 段 4: スキル ----
 	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
-	UPROPERTY(Replicated) uint16 StatusBits = 0;                     // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印 / 8 破甲 / 16 構え / 32 パネルの加速 / 🔴 RI1 段 2 = uint16: 128 杭に触れて遅い / 256 オーバードライブ / 512 過熱
+	UPROPERTY(Replicated) uint16 StatusBits = 0;                     // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印 / 8 破甲 / 16 構え / 32 パネルの加速 / 🔴 RI1 段 2 = uint16: 128 スローフィールドの上か、出て 2 秒の内で遅い / 256 オーバードライブ / 512 過熱
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamAlly;          // 全員（帯の見え）: リペアビームの相手
 	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamFoe;           // 全員（帯の見え）: スタンビームの相手
 	UPROPERTY(Replicated) FXGearCCNetSkill NetSkill;                 // 🔴 持ち主だけ: EN・奥の手・再使用

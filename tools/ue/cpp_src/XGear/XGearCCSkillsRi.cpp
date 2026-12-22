@@ -251,7 +251,7 @@ void UXGearCCRules::TickSlowFieldF(AXGearCCPawn* P, bool bCan, uint8 Edge)
 	}
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { Reject(TEXT("床が動く物（橋・壁・落とし口）")); return; }
 	FXGearCCField Fd;
-	Fd.Pos = FVector(FMath::RoundToFloat(H.ImpactPoint.X), FMath::RoundToFloat(H.ImpactPoint.Y), FMath::RoundToFloat(H.ImpactPoint.Z));   // 🔴 監査 問い 3 ②: 整数 cm = 配った値（FVector_NetQuantize）と同じ数 = 両側の Touch が同じ
+	Fd.Pos = FVector(FMath::RoundToFloat(H.ImpactPoint.X), FMath::RoundToFloat(H.ImpactPoint.Y), FMath::RoundToFloat(H.ImpactPoint.Z));   // 🔴 監査 問い 3 ②: 整数 cm = 配った値（FVector_NetQuantize）と同じ数 = 両側の XGearCCStake::Where が同じ
 	Fd.R = Ri::SlowRM;
 	Fd.Yaw = float(FMath::RoundToInt(FRotator::ClampAxis(P->GetActorRotation().Yaw)));
 	Fd.StartTime = Now();

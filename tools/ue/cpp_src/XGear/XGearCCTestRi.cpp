@@ -40,6 +40,9 @@ bool XGearCCTestRi::OwnExclOff() { return GXGearCCRiOwnExclOff != 0; }
 static int32 GXGearCCRiFieldC0 = 0;
 static FAutoConsoleVariableRef CVarXGearCCRiFieldC0(TEXT("xgear.CCRiFieldC0"), GXGearCCRiFieldC0,
 	TEXT("CC RI1 段 2b の台本 76: 始める回（0 = 場なし 3 回 → 場あり 3 回 = 既定 / 3 = 場ありの 3 回だけ）"), ECVF_Cheat);
+static float GXGearCCRi74Late = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCRi74Late(TEXT("xgear.CCRi74Late"), GXGearCCRi74Late,
+	TEXT("CC RI1 段 2b の台本 74（サーバーの命令にだけ置く）: 敵のディフェンダー E の F を N 秒遅らせる = 人の機体が走り込んだ所で突き出しの 150 を当てる回（74p = 2.7）。既定 0 = 人は突き出しの後に着く"), ECVF_Cheat);
 static float GXGearCCRiFieldT0 = 8.f;
 static FAutoConsoleVariableRef CVarXGearCCRiFieldT0(TEXT("xgear.CCRiFieldT0"), GXGearCCRiFieldT0,
 	TEXT("CC RI1 段 2b の台本 76（場の外と中の速さ）: 1 回目を始める試合の秒（形 A = クライアントが入った後 = 28）。1 回 13 秒 × 6 回（場なし W・W+Space・無操作 → 場あり 同じ 3 つ）。キー = xgear.CCProtoKeysAt の m秒"), ECVF_Cheat);
@@ -201,6 +204,8 @@ namespace
 		// 76（場の外と中の速さ）
 		int32 Cyc76 = -1; bool bCast76 = false;
 		int32 WhereBad = -1;   // 72（段 2b）: 「床の上に居るか」の表の外れた行
+		// 77（飛んでいる機体）
+		double Air77 = 0.0; float HpAir77 = 0.f, HMin77 = 1.0e9f, HMax77 = 0.f, LandT77 = -1.f; int32 SlowAir77 = 0;
 	};
 	FRiState GRi;
 
@@ -354,7 +359,7 @@ namespace
 bool UXGearCCRules::TickTestRi()
 {
 	const int32 Mode = RuleTestMode();
-	if (Mode < 70 || Mode > 76) { return false; }
+	if (Mode < 70 || Mode > 77) { return false; }
 	UWorld* W = GetWorld();
 	if (!W || !GS) { return true; }
 	if (GRi.W.Get() != W || GRi.Mode != Mode) { GRi = FRiState(); GRi.W = W; GRi.Mode = Mode; }   // 世界が替わった = 初めから（静的な控えを前の世界から持ち越さない）
@@ -1062,7 +1067,9 @@ bool UXGearCCRules::TickTestRi()
 	}
 
 	// ════ 台本 74 形 A の 3 行（§14.14）════
-	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら出撃点へ戻す。
+	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら場の床の上の、線の横（局所 Y -10 m）へ退ける。
+	//     🔴 網の監査 段 2b 1 巡目: 前は E を出撃点へ戻していた = 自陣の拠点の内 = CanHarm が偽 = 形 A で場のダメージが 1 度も入っていなかった（減速だけ見て通していた）
+	//   xgear.CCRi74Late N = E の F を N 秒遅らせる（74p = 2.7 = 人が床に乗って 0.6 秒の所で突き出す = 150 を受ける）
 	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない = 置く時〔Put の SetDrive・Quiet〕を除いて・次に使う入力で上書きされる）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
 	//   H の役 0 = オーバードライブの窓のサーバーの弾 / 役 2 = 味方 A を Tr 13 に H の前 20 m へ置き HP を 400 減らす（ロックの相手・H の惰性が止まった後）
 	//   役 1（ディフェンダー）= 人が測る所で F（自分の場）→ 止まって押した = 台本が自分の場の線の始め（見つけた線の後ろの長さ・束 24 の Y）へ置き直す / 動きながら押した（2 m/s 以上）= 置き直さない
@@ -1108,21 +1115,22 @@ bool UXGearCCRules::TickTestRi()
 		if (GRi.Step == 1)
 		{
 			AXGearCCPawn* const Ow = (H->RoleIdx == 1) ? H : E;   // 役 1 = 人の場（クライアントの F）/ ほか = E の場（台本が押す）
-			if (Ow == E) { E->Move->bSkillF = (Tr >= 1.5f && Tr < 1.65f); }
+			const float Late74 = FMath::Clamp(GXGearCCRi74Late, 0.f, 8.f);
+			if (Ow == E) { E->Move->bSkillF = (Tr >= 1.5f + Late74 && Tr < 1.65f + Late74); }
 			for (int32 i = 0; i < GS->Fields.Num(); ++i)
 			{
 				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != Ow) { continue; }
 				if (FVector::Dist2D(FVector(GS->Fields[i].Pos), GRi.C) > 600.f) { continue; }
 				GRi.Fd = GS->Fields[i]; GRi.bHaveField = true; GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;
 				const bool bStill74 = RiTSpeedMps(H) < 2.f;   // 役 1: 止まって F（置き直す）/ 動きながら F（置き直さない）
-				if (Ow == E) { for (const FHome& Hm : Homes) { if (Hm.P.Get() == E) { E->PlaceAt(Hm.XY, Hm.Yaw); E->SetDrive(0.f, 0.f, true); Quiet(E); break; } } }   // 線の上から退ける（出撃点へ）
+				if (Ow == E) { Put(E, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, 0.f, -1000.f), GRi.Yaw); }   // 線（局所 Y +5 m）の横 15 m へ退ける（🔴 出撃点へ戻さない = 拠点の内からは CanHarm が偽）
 				else if (bStill74) { Put(H, RiTFieldLocalToWorld(FVector(GRi.Fd.Pos), GRi.Fd.Yaw, Ri::SlowRM, -GRi.LineBack * 100.f, GRi.RunY), GRi.Fd.Yaw); }   // 役 1: 自分の場の線の始め（見つけた線の後ろの長さ）へ置き直す（置く時だけ入力の欄を書く）
 				GRi.Step = 2;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 74: 場が置かれた（Tr %.2f）= 種類 %d・半径 %.1f m・始め %.3f・終わり %.3f ｜ %s"),
-				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, (Ow == E) ? TEXT("E は出撃点へ戻した") : (bStill74 ? TEXT("人の場・止まって押した = H を線の始めへ置き直した") : TEXT("人の場・動きながら押した = 置き直さない（自分の杭へ走り込む）")));
+				       T, Tr, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, (Ow == E) ? (E->InOwnBaseZone() ? TEXT("🔴 E が自陣の拠点の内に居る = ダメージが入らない") : TEXT("E は線の横 15 m へ退けた（拠点の外）")) : (bStill74 ? TEXT("人の場・止まって押した = H を線の始めへ置き直した") : TEXT("人の場・動きながら押した = 置き直さない（自分の杭へ走り込む）")));
 				break;
 			}
-			if (GRi.Step == 1 && Tr >= ((Ow == H) ? 8.0f : 4.0f)) { Fail((Ow == H) ? TEXT("人の場が置かれない（クライアントの F が届かない）") : TEXT("場が置かれない")); }
+			if (GRi.Step == 1 && Tr >= ((Ow == H) ? 8.0f : 4.0f + Late74)) { Fail((Ow == H) ? TEXT("人の場が置かれない（クライアントの F が届かない）") : TEXT("場が置かれない")); }
 			return true;
 		}
 		if (GRi.Step >= 9) { return true; }
@@ -1258,7 +1266,7 @@ bool UXGearCCRules::TickTestRi()
 
 	// ════ 台本 76 場の外と中の速さ（RI1 段 2b・人の実キー・測るのは [CC-SPD] の行 = tools/net/xgear_ri_field_speed.py）════
 	//   1 回 13 秒 × 6 回 = 場なし（W・W + Space・無操作）→ 場あり（同じ 3 つ）。回の始め Tc = xgear.CCRiFieldT0 + 13 × 回
-	//   Tc + 0.0 人 H を線の始めへ（W・Space = 中心の 34.5 m 手前・無操作 = 型 1 は 16 m・型 0 は 24 m 手前）/ + 0.4 敵のディフェンダー E が中心で F（場あり）→ 置かれたら E を出撃点へ / + 2.2 キー（xgear.CCProtoKeysAt の m秒）/ + 9.2 ブレーキ
+	//   Tc + 0.0 人 H を線の始めへ（W・Space = 中心の 34.5 m 手前・無操作 = 型 1 は 16 m・型 0 は 24 m 手前）/ + 0.4 敵のディフェンダー E が中心で F（場あり）→ 置かれたら E を線の横 10 m へ（🔴 出撃点 = 拠点の内 = ダメージ 0 だった・網の監査 段 2b 1 巡目）/ + 2.2 キー（xgear.CCProtoKeysAt の m秒）/ + 9.2 ブレーキ
 	if (Mode == 76)
 	{
 		AXGearCCPawn* H = GRi.H.Get();
@@ -1315,11 +1323,113 @@ bool UXGearCCRules::TickTestRi()
 			{
 				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != E || GS->Fields[i].Kind != 8 || GS->Fields[i].StartTime < Tn - 1.f) { continue; }
 				GRi.bCast76 = true;
-				for (const FHome& Hm : Homes) { if (Hm.P.Get() == E) { E->PlaceAt(Hm.XY, Hm.Yaw); E->SetDrive(0.f, 0.f, true); Quiet(E); break; } }   // 線の上から退ける（出撃点へ）
+				Put(E, RiTFieldLocalToWorld(GRi.C, GRi.Yaw, Ri::SlowRM, 0.f, -1000.f), GRi.Yaw);   // 線（真ん中）の横 10 m へ退ける
 				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 76 回 %d: 場が置かれた 中心 %.0f, %.0f・半径 %.1f m・始め %.3f・終わり %.3f"), T, C6, GS->Fields[i].Pos.X, GS->Fields[i].Pos.Y, GS->Fields[i].R, GS->Fields[i].StartTime, GS->Fields[i].EndTime);
 				break;
 			}
 			if (!GRi.bCast76 && Tl6 > 1.5f) { Fail(TEXT("場が置かれない")); }
+		}
+		return true;
+	}
+
+	// ════ 台本 77 飛んでいる機体（オペレーターの奥の手）を場の上に留める（RI1 段 2b・網の監査 1 巡目の後 = 「飛んでいる機体には効かない」の証拠）════
+	//   M[0] D ディフェンダー = 場の真ん中から F / M[1] O 相手チームのオペレーター（役 3）= 場の上（局所 0, -6 m）で飛び始めて宙に留まる → 場 + 5.0 秒に右クリック = 降りて、場の床に着く
+	//   M[2] G 同じチームの地上の機体 = 突き出す前から床の上（陽性の対照）。O も着いた後は毎秒 40 と遅さが始まるはず = 同じ機体・同じ計器の陽性の対照
+	//   Tl（置いてからの秒）0.8 O の右クリック / 2.4 D の F / 場 + 5.0 O の右クリック / 場の終わり + 2.5 まとめ
+	if (Mode == 77)
+	{
+		if (GRi.Step == 0)
+		{
+			if (T < 3.f) { return true; }
+			AXGearCCPawn *D = nullptr, *O = nullptr, *G = nullptr;
+			for (int32 Tm = 0; Tm < 2 && !G; ++Tm)
+			{
+				D = Pick(1, Tm, {});
+				O = D ? Pick(3, 1 - Tm, {}) : nullptr;
+				G = O ? Pick(-1, 1 - Tm, { O }) : nullptr;
+			}
+			if (!D || !O || !G) { Fail(TEXT("ディフェンダー・相手のオペレーター・相手の地上の機体がそろわない")); return true; }
+			int64 Tr = 0;
+			if (!RiTFindSite(W, 13.f, 22.f, 30.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("場（半径 13 m）の置く所が見つからない")); return true; }
+			AddMon(D, TEXT("D 本人・真ん中")); AddMon(O, TEXT("O 敵・場の上の空")); AddMon(G, TEXT("G 敵・床の上"));
+			GRi.PredPos = FVector(FMath::RoundToFloat(GRi.C.X), FMath::RoundToFloat(GRi.C.Y), GRi.C.Z);
+			GRi.PredYaw = float(FMath::RoundToInt(FRotator::ClampAxis(GRi.Yaw)));
+			Put(D, GRi.C, GRi.Yaw);
+			D->Sk.Ult = 100.f;
+			Put(O, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, 0.f, -600.f), GRi.Yaw);
+			Put(G, RiTFieldLocalToWorld(GRi.PredPos, GRi.PredYaw, Ri::SlowRM, 600.f, 500.f), GRi.Yaw);
+			GRi.T0 = T;
+			GRi.Rej0 = O->Move->FlyStarts; GRi.BaseRej = O->Move->FlyLands;
+			GRi.Step = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 77（口 %d）: 場所 %s・向き %.0f°｜ D %s → 真ん中・O %s → 局所 (0, -6 m)・飛行の EN %.0f・G %s → 局所 (6, 5 m)"), T, RRi, *MapS(GRi.C), GRi.Yaw, *Nm(D), *Nm(O), O->Move->FlyEN, *Nm(G));
+			return true;
+		}
+		HoldOthers();
+		AXGearCCPawn* D = MonP(0); AXGearCCPawn* O = MonP(1); AXGearCCPawn* G = MonP(2);
+		if (!D || !D->Move || !O || !O->Move || !G || !G->Move || D->bDead || O->bDead || G->bDead) { Fail(TEXT("台本の機体が居なくなった")); return true; }
+		if (GRi.Step >= 9) { return true; }
+		const float Tl = T - GRi.T0;
+		const float Age = GRi.bHaveField ? Tn - GRi.Ts : -1.f;
+		for (AXGearCCPawn* P : { D, O, G }) { Quiet(P); P->SetDrive(0.f, 0.f, true); }
+		O->Move->bSkillAlt = (Tl >= 0.8f && Tl < 0.9f) || (Age >= 5.0f && Age < 5.1f);
+		D->Move->bSkillF = !GRi.bHaveField && Tl >= 2.4f && Tl < 2.55f;
+		if (!GRi.bHaveField)
+		{
+			for (int32 i = 0; i < GS->Fields.Num(); ++i)
+			{
+				if (!FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != D) { continue; }
+				GRi.Fd = GS->Fields[i]; GRi.bHaveField = true; GRi.Ts = (GRi.Fd.Kind == 8) ? GRi.Fd.StartTime : Tn;
+				for (FRiMon& Mn : GRi.M) { if (const AXGearCCPawn* P = Mn.P.Get()) { Mn.Hp0 = P->HP; } }
+				GRi.HpAir77 = O->HP;
+				GRi.PrevNow = double(Tn);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 77: 場が置かれた = 種類 %d・半径 %.1f m・始め %.3f・終わり %.3f ｜ O 飛んでいる %d・床からの高さ %.1f m"),
+				       T, int32(GRi.Fd.Kind), GRi.Fd.R, GRi.Fd.StartTime, GRi.Fd.EndTime, O->Move->bFlying ? 1 : 0, (float(O->GetActorLocation().Z) - O->Move->HalfHeightCm - float(GRi.Fd.Pos.Z)) / 100.f);
+				break;
+			}
+			if (!GRi.bHaveField && Tl >= 4.5f) { Fail(TEXT("場が置かれない")); }
+			return true;
+		}
+		const double Dt = (GRi.PrevNow >= 0.0) ? double(Tn) - GRi.PrevNow : 0.0;
+		GRi.PrevNow = double(Tn);
+		const bool bLive = Tn >= GRi.Fd.StartTime + XGearCCStake::EffectSec && Tn < GRi.Fd.EndTime;   // 場が効いている間
+		const bool bAir = O->Move->bFlying || O->Move->bDropping;
+		const float Hm77 = (float(O->GetActorLocation().Z) - O->Move->HalfHeightCm - float(GRi.Fd.Pos.Z)) / 100.f;
+		const bool bInR = FVector::Dist2D(O->GetActorLocation(), FVector(GRi.Fd.Pos)) <= Ri::SlowRM * 100.f;
+		if (bAir)
+		{
+			GRi.HpAir77 = O->HP;   // 宙に居た最後のフレームの HP
+			if (bLive && bInR) { GRi.Air77 += Dt; GRi.HMax77 = FMath::Max(GRi.HMax77, Hm77); GRi.HMin77 = FMath::Min(GRi.HMin77, Hm77); if (O->Move->StakeSlowNow()) { ++GRi.SlowAir77; } }
+		}
+		else if (GRi.LandT77 < 0.f && Age > 5.f)
+		{
+			GRi.LandT77 = Tn;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 77: O が床に着いた（場 + %.2f 秒・HP %.0f）"), T, Age, O->HP);
+		}
+		for (int32 i = 1; i < 3; ++i)
+		{
+			FRiMon& Mn = GRi.M[i];
+			AXGearCCPawn* P = Mn.P.Get();
+			if (RiTOnField(GRi.Fd, P, Tn)) { Mn.TouchSec += Dt; }
+			if (P->Move->StakeSlowNow()) { Mn.SlowSec += Dt; }
+			Mn.HpMin = FMath::Min(Mn.HpMin, P->HP);
+		}
+		if (Age >= GRi.NextLogT)
+		{
+			GRi.NextLogT = FMath::FloorToFloat(Age * 2.f) / 2.f + 0.5f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 77 場 + %.1f 秒 ｜ O 飛%d 降%d 高さ %.1f m 円の内 %d 遅%d HP %.0f EN %.0f ｜ G 床%d 遅%d HP %.0f"), T, Age, O->Move->bFlying ? 1 : 0, O->Move->bDropping ? 1 : 0, Hm77, bInR ? 1 : 0,
+			       O->Move->StakeSlowNow() ? 1 : 0, O->HP, O->Move->FlyEN, RiTOnField(GRi.Fd, G, Tn) ? 1 : 0, G->Move->StakeSlowNow() ? 1 : 0, G->HP);
+		}
+		if (Tn >= GRi.Fd.EndTime + 2.5f)
+		{
+			GRi.Step = 9;
+			const FRiMon& Mo = GRi.M[1]; const FRiMon& Mg = GRi.M[2];
+			const float HpO = FMath::Min(Mo.HpMin, O->HP), HpG = FMath::Min(Mg.HpMin, G->HP);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 77 まとめ（口 %d）: O %s ｜ 飛び始めた %d・降りた %d ｜ 効いている間に円の内の宙に居た %.2f 秒（床からの高さ %.1f〜%.1f m）・その間の HP の減り %.0f・遅かったフレーム %d・突き出しを受けた %s ｜ 着いた後: 床の上に居た %.2f 秒（× 40 = %.0f）・HP の減り %.0f・遅かった %.2f 秒"),
+			       RRi, *Nm(O), O->Move->FlyStarts - GRi.Rej0, O->Move->FlyLands - GRi.BaseRej, GRi.Air77, GRi.HMin77 < 1.0e8f ? GRi.HMin77 : -1.f, GRi.HMax77, Mo.Hp0 - GRi.HpAir77, GRi.SlowAir77, RiTYN(O->Sk.StakeBurstAt >= GRi.Fd.StartTime),
+			       Mo.TouchSec, Mo.TouchSec * Ri::SlowDps, GRi.HpAir77 - HpO, Mo.SlowSec);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 77 まとめ（対照）: G %s ｜ 突き出しを受けた %s・床の上に居た %.2f 秒（× 40 = %.0f）・HP の減り %.0f・遅かった %.2f 秒 ｜ 場の種類 %d"),
+			       *Nm(G), RiTYN(G->Sk.StakeBurstAt >= GRi.Fd.StartTime), Mg.TouchSec, Mg.TouchSec * Ri::SlowDps, Mg.Hp0 - HpG, Mg.SlowSec, int32(GRi.Fd.Kind));
+			LogRi(TEXT("台本 77 の終わり"));
 		}
 		return true;
 	}

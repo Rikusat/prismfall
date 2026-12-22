@@ -74,6 +74,7 @@ def main():
     ap.add_argument("--negown", action="store_true", help="役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1）")
     ap.add_argument("--moving", action="store_true", help="役 1 の動きながら F（74dm）= 「人の場・動きながら押した」の行を要る")
     ap.add_argument("--negsnap", action="store_true", help="陰性対照（クライアントに xgear.CCSnapAim 0）= 置き直しで照準を戻さない前の形で、H が曲がって場を通らないこと")
+    ap.add_argument("--burst", action="store_true", help="74p（サーバーに xgear.CCRi74Late 2.7）= 人が床に乗っている所で突き出す = 150 を 1 回受ける事")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -321,6 +322,30 @@ def main():
         bad.append("杭の減速が手元かサーバーで 1 回も起きていない（杭を通っていない）")
     if a.neg and (son or sson):
         bad.append("陰性対照なのに杭の減速が起きた")
+
+    # ②b 場のダメージ（🔴 網の監査 段 2b 1 巡目「判断できない N-13」: 人の機体に 150・毎秒 40 が 1 度も入っていなかったのに ✅ が出ていた = 減速だけ見ていた）
+    #   サーバー = 台本の終わりの [CC-RI] の行の累計（場に乗る敵は H だけ）/ 手元 = [CC-HPV] の自機の HP（0.5 秒ごと）の最初 − 最小。サポートの自己修復は被弾の 5 秒後から = 最小には効かない
+    if not a.neg:
+        en = rx(r"\[CC-RI\] 台本 74 の終わり .*?突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）", S)
+        hpv = [int(m.group(2)) for m in rx(r"\[CC-HPV\] t=([0-9.]+) 自機 HP (\d+) / (\d+)", C)]
+        nb, db, nd, dd = (int(x) for x in en[-1].groups()) if en else (-1, 0, -1, 0)
+        drop = (hpv[0] - min(hpv)) if hpv else -1
+        print("②b 場のダメージ: サーバー 突き出し %d 回（%d）・毎秒 40 の回り %d（%d）= 計 %d ｜ 手元の自機の HP の減り %s（行 %d・最初 %s → 最小 %s）" % (
+            nb, db, nd, dd, db + dd, drop if hpv else "—", len(hpv), hpv[0] if hpv else "—", min(hpv) if hpv else "—"))
+        if not en or not hpv:
+            bad.append("場のダメージが読めない（終わりの行 %d・手元の HP の行 %d）" % (len(en), len(hpv)))
+        elif role == 1:
+            if nb or nd or drop:
+                bad.append("役 1（自分の場）なのに場のダメージが入った（突き出し %d・毎秒 40 の回り %d・手元の減り %d）" % (nb, nd, drop))
+        else:
+            if nd < 1 or dd < 1:
+                bad.append("毎秒 40 が 1 度も人の機体に入っていない（回り %d・計 %d）= 場のダメージを確かめていない（持ち主が拠点の内・場を通っていない）" % (nd, dd))
+            if a.burst and (nb != 1 or db != 150):
+                bad.append("--burst（74p）なのに突き出しが %d 回（%d）（線 1 回・150）" % (nb, db))
+            if not a.burst and nb != 0:
+                bad.append("突き出しの後に着いた回なのに 150 を受けた（%d 回・%d）= 後から入った敵は受けない決まり（docs/100 §12.3）" % (nb, db))
+            if abs(drop - (db + dd)) > 3:
+                bad.append("手元の自機の HP の減り %d がサーバーの計 %d と合わない（線 ±3）" % (drop, db + dd))
 
     # ③ オーバードライブの窓
     od_arr = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) オーバードライブの知らせ (\d+) 回目が届いた: .*? 届いたのは始めの ([-0-9.]+) 秒後", C)

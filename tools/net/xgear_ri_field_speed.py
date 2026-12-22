@@ -213,7 +213,27 @@ def main():
     if a.json:
         with io.open(a.json, "w", encoding="utf-8") as fo:
             json.dump(allr, fo, ensure_ascii=False, indent=1)
-    return 0
+    # 🔴 網の監査 段 2b 1 巡目 気づき 6: 「未測定」でも終わりの値 0 だった → 測れていない回・場のダメージ 0 は 1 で終わる
+    bad = []
+    for fn, r in allr.items():
+        if not r:
+            bad.append("%s: 刻みの行が無い" % fn.replace("\\", "/").split("/")[-1])
+        for k, o in r.items():
+            if not o or o.get("err"):
+                bad.append("%s 回 %s: %s" % (fn.replace("\\", "/").split("/")[-1], k, (o or {}).get("err", "刻みの行が無い")))
+    if any(c["cast"] for c in (cyc or {}).values()):
+        dot = None
+        for fn in a.logs:
+            for l in read(fn):
+                m = re.search(r"\[CC-RI\] 台本 76 の終わり .*?突き出し (\d+) 回（(\d+)）・毎秒 40 の回り (\d+)（(\d+)）", l)
+                dot = m or dot
+        print("場のダメージ（サーバー・台本 76 の終わり）: %s" % ("突き出し %s 回（%s）・毎秒 40 の回り %s（%s）" % dot.groups() if dot else "行が無い"))
+        if not dot or int(dot.group(3)) < 1:
+            bad.append("場ありの回なのに毎秒 40 が 1 度も入っていない（持ち主が拠点の内・場を通っていない）")
+    for b in bad:
+        print("🔴 " + b)
+    print("%s 場の外と中の速さ" % ("✅ 全部の回が測れた" if not bad else "🔴 測れていない物が在る ="))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# RI1 段 2b（rt_judge_s2.py の写し・台本 72 = docs/100 §12.3「場の床の上に居る間」に合わせた。段 2 の記録は前の道具で読む）: 規則の台本 70〜73（s2b_ritest.sh の出力 rt_<札>/）を判定して 1 行を出す（judge.txt と標準出力・✅ = rc 0 / 🔴 = rc 1）
+# RI1 段 2b（rt_judge_s2.py の写し・台本 72 = docs/100 §12.3「場の床の上に居る間」に合わせた。段 2 の記録は前の道具で読む）: 規則の台本 70〜73・77（s2b_ritest.sh の出力 rt_<札>/）を判定して 1 行を出す（judge.txt と標準出力・✅ = rc 0 / 🔴 = rc 1）
 #   線の出どころ = DESIGN_ri1.md §14.10 の表（見る事・陰性対照）と §14.2〜§14.4 の数。台本の筋の数（71 の 撃った 3 など）は台本の作り（XGearCCTestRi.cpp）から。
 #   🔸 前のランの値を線にしない（12.24 /秒・84 / 86 フレームなどは表に出すだけ）。
 #   読む物 = rt_<札>/exec.txt（台本の番号・口・写さない口）・ritest.txt（[CC-RITEST]・[CC-RI]）・ue.log（口 0 の証人 = 前の技の [CC-SKILL]）
@@ -213,6 +213,26 @@ elif N == 73:
                 bad.append("食い違い %d・%d・旗 %d・%d（線 ≤ 2 フレーム）・切れた時刻の差 %+.3f・%+.3f（線 |d| ≤ 0.05）・残り %d・%d / 本物 %d（線 ± 1 刻み）" % (m1, m2, f1, f2, d1, d2, r1, r2, real))
             if not sd or abs(fnum(sd.group(2)) - (r1 + r2) / 120.0) > 0.1:
                 bad.append("分身の遅かった秒 %s（線 分身の残りの和 %.2f ± 0.1 秒 = 分身は残りを持って出て使い切る・本物と別に数える）" % (sd.group(2) if sd else "無し", (r1 + r2) / 120.0))
+elif N == 77:   # 飛んでいる機体（網の監査 段 2b 1 巡目の後に足した）: 線 = 宙に 3 秒以上・高さの最大 11 m 以上で 減り 0・遅さ 0・150 なし / 着いた後は毎秒 40 と遅さ（同じ機体の陽性の対照）/ 地上の対照 = 150 + 毎秒 40
+    m = one(r"台本 77 まとめ（口 (\d+)）: O (.+?) ｜ 飛び始めた (\d+)・降りた (\d+) ｜ 効いている間に円の内の宙に居た ([\d.]+) 秒（床からの高さ ([-\d.]+)〜([-\d.]+) m）・その間の HP の減り (-?\d+)・遅かったフレーム (\d+)・突き出しを受けた (\S+) ｜ 着いた後: 床の上に居た ([\d.]+) 秒（× 40 = (\d+)）・HP の減り (-?\d+)・遅かった ([\d.]+) 秒", T, "台本 77 まとめ")
+    c = one(r"台本 77 まとめ（対照）: G (.+?) ｜ 突き出しを受けた (\S+)・床の上に居た ([\d.]+) 秒（× 40 = (\d+)）・HP の減り (-?\d+)・遅かった ([\d.]+) 秒 ｜ 場の種類 (\d+)", T, "台本 77 まとめ（対照）")
+    if m and c:
+        air, h0, h1, lossA, slowA, bA = fnum(m.group(5)), fnum(m.group(6)), fnum(m.group(7)), int(m.group(8)), int(m.group(9)), m.group(10)
+        tG, w40, lossL, slL = fnum(m.group(11)), int(m.group(12)), int(m.group(13)), fnum(m.group(14))
+        info.append("宙に %.2f 秒（床から %.1f〜%.1f m）= 減り %d・遅いフレーム %d・150 %s ｜ 着いた後 床の上 %.2f 秒 = 減り %d（× 40 = %d）・遅い %.2f 秒 ｜ 地上の対照: 150 %s・床の上 %s 秒・減り %s・遅い %s 秒" % (
+            air, h0, h1, lossA, slowA, bA, tG, lossL, w40, slL, c.group(2), c.group(3), c.group(5), c.group(6)))
+        if RI & 4:
+            if air < 3.0 or h1 < 11.0:
+                bad.append("宙に居た %.2f 秒・高さの最大 %.1f m（線 3 秒以上・11 m 以上）= 飛んでいる機体を確かめていない" % (air, h1))
+            if lossA != 0 or slowA != 0 or bA != "いいえ":
+                bad.append("飛んでいる間に場が効いた（減り %d・遅いフレーム %d・150 %s）" % (lossA, slowA, bA))
+            if tG < 0.5 or abs(lossL - w40) > 5 or slL < tG:
+                bad.append("着いた後の陽性の対照が無い（床の上 %.2f 秒・減り %d / %d・遅い %.2f 秒）= 計器が拾えるかを確かめていない" % (tG, lossL, w40, slL))
+            if c.group(2) != "はい" or abs(int(c.group(5)) - 150 - int(c.group(4))) > 5 or fnum(c.group(6)) < fnum(c.group(3)):
+                bad.append("地上の対照が効いていない（150 %s・減り %s・× 40 = %s・遅い %s 秒）" % (c.group(2), c.group(5), c.group(4), c.group(6)))
+        else:
+            if lossA or lossL or slowA or slL > 0 or c.group(7) == "8":
+                bad.append("口 0 なのに場が効いた")
 else:
     bad.append("台本の番号が読めない（exec.txt の xgear.CCRuleTest = %s）" % N)
 

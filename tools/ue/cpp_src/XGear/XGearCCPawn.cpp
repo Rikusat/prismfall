@@ -2446,7 +2446,7 @@ static void XGearCCSnapAimOnPlace(AXGearCCPawn* P, const TCHAR* Where)
 	if (bReset) { P->ResetAim(); }
 	if (bReset && GXGearCCSnapAim == 1 && P->Move) { P->Move->AimWorldYawDeg = HullYawNow; }   // 🔴 C-441 ③: このフレームに作る入力も船首の向きで送る（次のフレームからは TickAim が書く）
 	P->SnapPlacedYaw = HullYawNow;   // 計器
-	if (GXGearCCSnapAim == 1) { P->bSnapAimOwed = bDeadSeen; }                                  // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）
+	P->bSnapAimOwed = bDeadSeen && GXGearCCSnapAim == 1;   // 🔴 C-441 ②: 倒れている = 戻さなかった → 復帰の知らせで戻す（生きている = 済み）。🔴 監査 段 2b 1 巡目 気づき 8: 口の値に関係なく書く（倒れている間に口を替えると印が残った）
 	if (GXGearCCSnapAimLines < 40)
 	{
 		++GXGearCCSnapAimLines;

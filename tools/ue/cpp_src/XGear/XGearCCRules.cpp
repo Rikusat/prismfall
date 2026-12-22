@@ -485,7 +485,7 @@ void UXGearCCRules::TickRespawn()
 		P->SetDead(false);
 		ResetSkill(P, true);   // 復帰: EN・繋がり・状態を戻す（奥の手のたまりは持ち越す）
 		if (P->Move) { P->Move->bFrozen = false; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 復帰 %s（チーム %s）→ 出撃点 (%.1f, %.1f)"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"), H.XY.X, H.XY.Y);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 復帰 %s（チーム %s）→ 出撃点 (%.1f, %.1f)・向き 盤面 %.1f°（世界 %.1f°）"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"), H.XY.X, H.XY.Y, H.Yaw, FRotator::NormalizeAxis(-H.Yaw));
 	}
 }
 
@@ -508,7 +508,7 @@ static float GXGearCCRigKillHumanAt = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCRigKillHumanAt(TEXT("xgear.CCRigKillHumanAt"), GXGearCCRigKillHumanAt, TEXT("CC test rig (tune2): from this match second on, keep player-controlled pawns dead (kill again on every respawn; 0 = off)"), ECVF_Cheat);
 // p253r: 撮るリグ = 制圧の場面を本物の規則の道で起こす（数えた機体の数だけを差し替える）
 // RI1 段 2b（C-441 の計器）: 試合の N 秒目に、人が操る機体を 1 回だけ倒す（復帰の後はそのまま）
-static float GXGearCCRigKillHumanOnce = 0.f; static bool bXGearCCRigKillOnceDone = false;
+static float GXGearCCRigKillHumanOnce = 0.f; static TWeakObjectPtr<UWorld> GXGearCCRigKillOnceW;   // 🔴 網の監査 段 2b 1 巡目 気づき 10: 済んだ世界（前 = 世界をまたいで戻らない印 1 つ = 2 試合目に倒れない）
 static FAutoConsoleVariableRef CVarXGearCCRigKillHumanOnce(TEXT("xgear.CCRigKillHumanOnce"), GXGearCCRigKillHumanOnce, TEXT("CC test rig (C-441): kill the player-controlled pawns once at this match second (0 = off)"), ECVF_Cheat);
 static int32 GXGearCCRigCapShow = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigCapShow(TEXT("xgear.CCRigCapShow"), GXGearCCRigCapShow,
@@ -2773,9 +2773,9 @@ void UXGearCCRules::Tick(float Dt)
 	{
 		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を倒す（xgear.CCRigKillHumanAt）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
 	}
-	if (GXGearCCRigKillHumanOnce > 0.f && !bXGearCCRigKillOnceDone && MatchT() >= GXGearCCRigKillHumanOnce)
+	if (GXGearCCRigKillHumanOnce > 0.f && GXGearCCRigKillOnceW.Get() != GetWorld() && MatchT() >= GXGearCCRigKillHumanOnce)
 	{
-		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { bXGearCCRigKillOnceDone = true; UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を 1 回だけ倒す（xgear.CCRigKillHumanOnce）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
+		for (FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead && P->MaxHP > 0.f) { GXGearCCRigKillOnceW = GetWorld(); UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 試しの口: 人の機体 %s を 1 回だけ倒す（xgear.CCRigKillHumanOnce）"), MatchT(), *P->GetName()); Kill(P, nullptr, TEXT("試しの口")); } } }
 	}
 	#endif
 	TickCore(Dt);

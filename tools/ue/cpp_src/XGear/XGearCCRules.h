@@ -219,7 +219,7 @@ private:
 	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
 	int32 MarksMade = 0, RayHits = 0, RayCasts = 0, DronesDown = 0, DronesSent = 0;   // 証人（台本）
 	int32 WallsPlaced = 0;       // 証人（台本）
-	TArray<float> FieldHP;       // GS->Fields と同じ並び（天蓋の HP・ほかは 0）
+	TArray<float> FieldHP;       // GS->Fields と同じ並び（天蓋 = HP / 🔴 RI1 種類 8 = 突き出しの 150 を出したか〔0 / 1〕/ ほかは 0）
 	int64 CanopyHits = 0;
 	int64 WallHits = 0;
 	float WallDamage = 0.f;

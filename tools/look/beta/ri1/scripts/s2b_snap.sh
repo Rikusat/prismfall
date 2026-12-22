@@ -6,3 +6,4 @@ S="xgear.CCMatch 1, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRuleTest 74, xg
 C="xgear.CCIdleFwd 0, xgear.CCSnapAim $2"; [ "$3" != "0" ] && C="$C, xgear.CCRigDeadRepLate $3"
 bash tools/look/beta/ri1/scripts/g2b.sh "$1" netl snap 46 "$S" "$C" 2>&1 | tail -1 | cut -c1-80
 LC_ALL=C grep -a "CC-NETSNAP" /c/xgear_tools/ri1s2b/gates/net_$1_snap/client.log | cut -c12-24,60-460 | tee /c/xgear_tools/ri1s2b/gates/net_$1_snap/snap.txt | tail -4
+py -3 -X utf8 tools/look/beta/ri1/scripts/snap_judge.py C:/xgear_tools/ri1s2b/gates/net_$1_snap $([ "$2" = 1 ] || echo --neg) | tee -a /c/xgear_tools/ri1s2b/gates/net_$1_snap/snap.txt   # 線 = 今の形 ≤ 5°・陰性（2・0）≥ 10°（サーバーが置いた向きと比べる）
