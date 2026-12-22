@@ -12,6 +12,9 @@
     [CC-MATCH] 結果 = 撃破の数（killsA + killsB）・試合の長さ・bot ごとの生きていた秒と被撃破（平均の生存 = 生きていた秒の和 ÷ 被撃破の和）
   🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。表の頭に注を書く。
   測れなかった数は「未測定」（行が無い）と書く。
+  🔴 監査 9 巡目 気づき 3（2026-12-23）: 🔴 の行（突き出しの 1 回ごとの行の数 ≠ 試合の終わりの数）が在れば終わりの値 1・まとめの表は見出しで合わせる（前は zip = 口 7 にだけ行が増えると 1 行ずれて最後の行が黙って落ちた）
+  🔴 監査 9 巡目 気づき 4: --kind N = 各ランの server.log の [CC-MOVEKIND] 走行の型が全部 N か（行が無い・N でない = 🔴 で終わりの値 1）。表に「型」の欄（--kind が無くても出す）
+  --batch = ランの置き場（既定 C:/xgear_tools/s5/batch・作り物を別の所に置く時だけ）
 """
 import argparse
 import io
@@ -33,16 +36,17 @@ RE_RI = re.compile(r"\[CC-RI\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ オ�
 RE_TTK = re.compile(r"\[CC-TTK\] 試合の終わり t=([0-9.]+) 口 (\d+) ｜ 敵による撃破 (\d+)（交戦の始めが無い (\d+)）｜ .*?中央値 ([-0-9.]+) 秒・平均 ([-0-9.]+)・25% ([-0-9.]+)・75% ([-0-9.]+)")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 seed=(\d+) .*? t=([0-9.]+) len=(\d+) killsA=(\d+) killsB=(\d+)")
 RE_BURST = re.compile(r"\[CC-RI\] t=([0-9.]+) スローフィールドの突き出し (\S+)（(-?[0-9.]+)）")   # 🔴 監査 8 巡目 気づき 6: 1 回ごと（分身 = ダメージ 0 も数える）
+RE_KIND = re.compile(r"\[CC-MOVEKIND\] 走行の型 = (-?\d+)（")   # 🔴 監査 9 巡目 気づき 4
 RE_BOT = re.compile(r"bot=([^,]+),(\d+),(\d+),(\d+),(\d+),(\d+),([0-9.]+),([0-9.]+),(\d+),(\d+),([0-9.]+),([0-9.]+),")
 
 
 MISSING = []   # 🔴 監査 3 巡目 気づき 3: 並べた名前のうち 1 つでも無ければ終わりの値 1
 
 
-def runs(names):
+def runs(names, batch=None):
     out = []
     for n in [x for x in (names or "").split(",") if x]:
-        d = os.path.join(BATCH, n)
+        d = os.path.join(batch or BATCH, n)
         if not os.path.isdir(d):
             print("🔴 ランが無い: %s" % d); MISSING.append(n); continue
         k = 0
@@ -57,8 +61,11 @@ def runs(names):
 
 
 def read(p):
-    r = {"ri": None, "ttk": None, "res": None, "alive": 0.0, "deaths": 0, "burst": 0, "burst0": 0}
+    r = {"ri": None, "ttk": None, "res": None, "alive": 0.0, "deaths": 0, "burst": 0, "burst0": 0, "kind": []}
     for l in io.open(p, encoding="utf-8", errors="replace"):
+        m = RE_KIND.search(l)
+        if m:
+            r["kind"].append(int(m.group(1)))
         m = RE_RI.search(l)
         if m:
             r["ri"] = m
@@ -121,24 +128,30 @@ def main():
     ap.add_argument("--r7", default="")
     ap.add_argument("--r0", default="")
     ap.add_argument("--md", default="")
+    ap.add_argument("--kind", default="")    # 🔴 監査 9 巡目 気づき 4: 走行の型の証人（[CC-MOVEKIND]）を確かめる
+    ap.add_argument("--batch", default="")   # 作り物の置き場（既定 = BATCH）
     a = ap.parse_args()
-    R7 = [(n, read(p)) for n, p in runs(a.r7)]
-    R0 = [(n, read(p)) for n, p in runs(a.r0)]
+    R7 = [(n, read(p)) for n, p in runs(a.r7, a.batch)]
+    R0 = [(n, read(p)) for n, p in runs(a.r0, a.batch)]
     if not R7 or (a.r0 and not R0):   # 🔴 実装の監査 2 巡目 破-2: 0 本で通さない
         print("🔴 ランが無い: 口 7 %d 本（--r7 %s）・口 0 %d 本（--r0 %s）= 何も測っていない" % (len(R7), a.r7 or "なし", len(R0), a.r0 or "なし"))
         return 1
     out = []
     out.append("🔴 口 7 の試合には防御崩しと加速パネルが無い（段 5 まで）= 数は段 5 より後が正しい（§10.3）。数は 1 試合あたりの平均。")
     out.append("🔸 突き出しの回数は分身への突き出し（ダメージ 0）も数える（C++ の数え RiBurstHits）= 〔0 が N〕で分けて出す。杭に触れた回数・遅かった秒は本物の機体だけ（監査 8 巡目 気づき 6）。")
+    kinds = [(n, r["kind"]) for n, r in R7 + R0]
+    bad_kind = [n for n, k in kinds if not k or (a.kind != "" and any(x != int(a.kind) for x in k))] if a.kind != "" else []
+    out.append("🔸 走行の型（server.log の [CC-MOVEKIND]）: %s%s" % ("・".join("%s = %s" % (n.split("/")[0], "/".join(str(x) for x in k) if k else "行が無い") for n, k in kinds),
+               ("" if a.kind == "" else (" ｜ --kind %s: %s" % (a.kind, ("✅ 全 %d 本" % len(kinds)) if not bad_kind else ("🔴 %d 本が違う / 行が無い" % len(bad_kind)))))))
     out.append("")
-    out.append("| ラン | 口 | 種 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅くなった | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
-    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    out.append("| ラン | 口 | 種 | 型 | 撃破 | 交戦→撃破 中央値 | 平均の生存 | 杭に触れた | 遅くなった | 遅かった秒 | 突き出し | 毎秒 40 の回り | 回復が届いた | OD 使った | 過熱で撃てない秒 |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for lab, RR in (("7", R7), ("0", R0)):
         for n, r in RR:
             res, ri, tk = r["res"], r["ri"], r["ttk"]
             na = "—" if lab == "0" else "未測定"
-            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
-                n, lab, res.group(1) if res else "?",
+            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+                n, lab, res.group(1) if res else "?", "/".join(str(x) for x in r["kind"]) or "行が無い",
                 (int(res.group(4)) + int(res.group(5))) if res else "未測定",
                 tk.group(5) if tk else "未測定",
                 ("%.1f" % (r["alive"] / r["deaths"])) if (res and r["deaths"]) else "未測定",
@@ -153,8 +166,11 @@ def main():
     S0 = summarize("口 0", [r for _, r in R0])
     out.append("| 数（1 試合の平均）| 口 7 | 口 0 |")
     out.append("|---|---|---|")
-    for (k, v7), (_, v0) in zip(S7, S0):
-        out.append("| %s | %s | %s |" % (k, v7, v0 if R0 else "未測定"))
+    # 🔴 監査 9 巡目 気づき 3: 見出しで合わせる（片方にだけ在る行は、もう片方を「—」）
+    d7, d0 = dict(S7), dict(S0)
+    keys = [k for k, _ in S7] + [k for k, _ in S0 if k not in d7]
+    for k in keys:
+        out.append("| %s | %s | %s |" % (k, d7.get(k, "—"), d0.get(k, "—") if R0 else "未測定"))
     txt = "\n".join(out)
     print(txt)
     if a.md:
@@ -163,6 +179,13 @@ def main():
     bad = [n for n, r in R7 if not r["ri"] or not r["res"]]
     if bad:
         print("🔴 口 7 のランに [CC-RI] か結果の行が無い: " + ", ".join(bad))
+        return 1
+    reds = [k for k in keys if k.startswith("🔴")]
+    if reds:   # 🔴 監査 9 巡目 気づき 3: 🔴 の行で終わりの値 1
+        print("🔴 表に 🔴 の行 %d: %s" % (len(reds), " / ".join(reds)))
+        return 1
+    if bad_kind:   # 🔴 監査 9 巡目 気づき 4
+        print("🔴 走行の型が %s でない / [CC-MOVEKIND] の行が無いラン %d 本: %s" % (a.kind, len(bad_kind), ", ".join(bad_kind)))
         return 1
     if MISSING:
         print("🔴 並べた名前のうち無いラン %d 本: %s（表は在るランだけ）" % (len(MISSING), ", ".join(MISSING)))

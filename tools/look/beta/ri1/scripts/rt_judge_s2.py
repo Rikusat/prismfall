@@ -80,7 +80,8 @@ if N == 70:
                 bad.append("口 0 なのにオーバードライブが動いた（始まり %d）" % starts)
             # 🔴 監査 8 巡目 気づき 3: 台本の機体の名前で絞る（前は bot の同じ技の行でも通りえた）
             hm = one(r"台本 70（口 \d+）: (\S+)〔役 0", T, "台本 70 の最初の行（台本の機体の名前）")
-            w = [l for l in ue if "[CC-SKILL]" in l and hm and ("アーマーブレイク " + hm.group(1)) in l]
+            #   🔴 監査 9 巡目 気づき 2: 名前の後ろに数字が続く行（XGearCCPawn_1 で XGearCCPawn_10）を数えない
+            w = [l for l in ue if "[CC-SKILL]" in l and hm and re.search("アーマーブレイク " + re.escape(hm.group(1)) + r"(?![0-9])", l)]
             info.append("口 0 の E の証人（アーマーブレイク %s）%d 行" % (hm.group(1) if hm else "—", len(w)))
             if not w:
                 bad.append("口 0 で E が出た証人（[CC-SKILL] アーマーブレイク）が無い = 陰性対照が空振り")
@@ -120,7 +121,8 @@ elif N == 71:
                 bad.append("口 0 で Q を押した証人が無い（押していた %d フレーム）" % pressed)
             # 🔴 監査 8 巡目 気づき 3: 台本の機体（S）の名前で絞る（「加速パネルを踏んだ」は数えない = 名前の前の空白で分ける）
             hm = one(r"台本 71（口 \d+）: S (\S+)〔役 2", T, "台本 71 の最初の行（S の名前）")
-            w = [l for l in ue if "[CC-SKILL]" in l and hm and ("加速パネル " + hm.group(1)) in l]
+            #   🔴 監査 9 巡目 気づき 2: 名前の後ろに数字が続く行を数えない
+            w = [l for l in ue if "[CC-SKILL]" in l and hm and re.search("加速パネル " + re.escape(hm.group(1)) + r"(?![0-9])", l)]
             info.append("口 0 の Q の証人（加速パネル %s）%d 行" % (hm.group(1) if hm else "—", len(w)))
             if not w:
                 bad.append("口 0 で Q が出た証人（[CC-SKILL] 加速パネル）が無い = 陰性対照が空振り")

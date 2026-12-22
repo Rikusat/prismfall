@@ -278,7 +278,8 @@ def main():
             # 🔴 監査 8 巡目 気づき 2: 手元の「Q を押した」だけでは、Q がサーバーへ届かなくても通る = 口 0 の Q（前の技 = 加速パネル）がサーバーに届いた行を要る
             #   （役 0 の E の証人「アーマーブレイク <H>」と同じ形・置いた / 使えない / 置けない のどれでも届いた証人。「加速パネルを踏んだ」は数えない）
             hn2 = [m.group(1) for m in (re.search(r"台本 74（口 \d+）: 人の機体 (\S+)〔", l) for l in S) if m]
-            apn = [l for l in S if "[CC-SKILL]" in l and hn2 and ("加速パネル " + hn2[-1]) in l]
+            #   🔴 監査 9 巡目 気づき 2: 名前の後ろに数字が続く行（XGearCCPawn_7 で XGearCCPawn_70）を数えない
+            apn = [l for l in S if "[CC-SKILL]" in l and hn2 and re.search("加速パネル " + re.escape(hn2[-1]) + r"(?![0-9])", l)]
             print("   陰性対照の Q の証人（サーバーの [CC-SKILL] 加速パネル %s = 口 0 の Q が届いた）: %d 行" % (hn2[-1] if hn2 else "—", len(apn)))
             if not apn:
                 bad.append("陰性対照（役 2）なのに Q がサーバーに届いた行（[CC-SKILL] 加速パネル <H>）が無い = ロック 0 の確かめが空振り（監査 8 巡目 気づき 2）")
@@ -346,7 +347,8 @@ def main():
     #   （役 2 の Q と同じ形）。口 0 の E = 前の技 = サーバーの「[CC-SKILL] … アーマーブレイク <H>」の行が証人（無い = 🔴 = 空振り）
     if a.neg and role == 0:
         hn = [m.group(1) for m in (re.search(r"台本 74（口 \d+）: 人の機体 (\S+)〔", l) for l in S) if m]
-        ab = [l for l in S if "[CC-SKILL]" in l and "アーマーブレイク" in l and hn and ("アーマーブレイク " + hn[-1]) in l]
+        #   🔴 監査 9 巡目 気づき 2: 名前の後ろに数字が続く行（XGearCCPawn_7 で XGearCCPawn_70）を数えない
+        ab = [l for l in S if "[CC-SKILL]" in l and hn and re.search("アーマーブレイク " + re.escape(hn[-1]) + r"(?![0-9])", l)]
         print("   陰性対照の E の証人（サーバーの [CC-SKILL] アーマーブレイク %s）: %d 行" % (hn[-1] if hn else "—", len(ab)))
         if not ab:
             bad.append("陰性対照（役 0）なのに E がサーバーに届いた行（[CC-SKILL] アーマーブレイク <H>）が無い = オーバードライブ 0 の確かめが空振り")
