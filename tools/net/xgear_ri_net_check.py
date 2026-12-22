@@ -34,7 +34,7 @@
     （f1i = 出撃の向き 90° へ 91° 曲がって 8 m 先の壁 → 円の内 0 秒・砲口が壁の中で弾 0）。
     証人 = クライアントの、W で動き出した最初の [CC-PAWN] の行より**前**の最後の「[CC-NETSNAP] … 照準を船首へ戻した」の行（無い・戻していない = 🔴）。
     🔸 境は「最初のキー」でなく「動き出し」（f1j の 74a2 = 手元が 2.7 秒止まり、キー 1 が予測の始めより先にログに出た・予測の前の入力は効かない）。
-    W の間の曲がり（[CC-PAWN] の向き − 最初に W が入った行の向き の最大）は数を出すだけ（陽性では合否に入れない）。
+    W の間の曲がり（W で動いている [CC-PAWN] の向き − 台本 74 が置いた盤面の向き〔サーバーの「向き θ°」の −θ〕の最大）は数を出すだけ（陽性では合否に入れない）。
   🔴 ③ は手元とサーバーの効き目の窓の弾がどちらも 1 発以上を要る（f1j の 74a = 両方 0 で「差 0」の ✅ だった = 空振り）。
   --negsnap = 陰性対照（クライアントに xgear.CCSnapAim 0 = 前の形）: [CC-NETSNAP] が「戻さない」だけ・W の間に 45° 以上曲がる・
     H が場を通らない（円の内 ≤ 0.5 秒）= f1i の 🔴 が同じ道具で戻ること。ほかの 3 行は見ない（場を通らないので測れない）。
@@ -145,16 +145,21 @@ def main():
             bad.append("--negsnap（クライアントに xgear.CCSnapAim 0）なのに照準を戻した行が在るか、戻さない行が無い = 口が効いていない（戻した %d・戻さない %d）" % (len(ns_on), len(ns_off)))
     elif not ns_pre or "照準を船首へ戻した" not in ns_pre[-1]:
         bad.append("W で動き出す前の最後の置き直しで照準を船首へ戻した行が無い = 照準へ舵で W の間に前の向きへ曲がる（f1i の 74a・%s）" % ("行が無い" if not ns_pre else ns_pre[-1][ns_pre[-1].find("｜"):][:60]))
-    # W の間の曲がり = 手元の [CC-PAWN]（1 秒ごと）の向き − 最初に W が入った行の向き の最大（陽性は数を出すだけ）
-    pw = [m for m in (RE_PW.search(l) for l in C[k1:]) if m]
-    pw_w = [m for m in pw if float(m.group(6)) > 0.5]
+    # W の間の曲がり = 手元の [CC-PAWN]（1 秒ごと・盤面の向き = − 世界のヨー）の、W で動いている行の向き − 台本 74 が置いた向き の最大（陽性は数を出すだけ）
+    #   🔸 f1j の 74sn で直した: 前の基準は「最初に W が入った行の向き」= 1 秒ごとの行の最初の動いた行がもう 90° 曲がっていて、曲がり 0.0° と読んだ。
+    #   基準 = サーバーの「台本 74: 場所 …・向き θ°」（θ = 世界のヨー・XGearCCTestRi.cpp の Put = 盤面の向き −θ）。行が無ければ前の基準（注つき）
+    pw_w = [m for m in (RE_PW.search(l) for l in C[i_mv:]) if m and float(m.group(6)) > 0.5 and float(m.group(5)) > 0.5]
+    yp = [m for m in (re.search(r"台本 74: 場所 .*?・向き ([-0-9.]+)°", l) for l in S) if m]
+    yaw_place = ((-float(yp[-1].group(1))) + 180.0) % 360.0 - 180.0 if yp else None
     yawdev = -1.0
     if pw_w:
-        y0 = float(pw_w[0].group(4))
+        y0 = yaw_place if yaw_place is not None else float(pw_w[0].group(4))
         yawdev = max(abs(((float(m.group(4)) - y0) + 180.0) % 360.0 - 180.0) for m in pw_w)
-        print("W の間の曲がり: 最大 %.1f°（最初に W が入った行 t=%s 位置 (%s, %s) 向き %s° → 行 %d）" % (yawdev, pw_w[0].group(1), pw_w[0].group(2), pw_w[0].group(3), pw_w[0].group(4), len(pw_w)))
+        print("W の間の曲がり: 最大 %.1f°（基準 = %s %.1f° ｜ W で動いている行 %d・最初 t=%s 位置 (%s, %s) 向き %s°）" % (
+            yawdev, "台本 74 が置いた盤面の向き" if yaw_place is not None else "🔸 置いた向きの行が無い = 最初に動いた行の向き", y0, len(pw_w),
+            pw_w[0].group(1), pw_w[0].group(2), pw_w[0].group(3), pw_w[0].group(4)))
     else:
-        print("W の間の曲がり: —（W の入った [CC-PAWN] の行が無い）")
+        print("W の間の曲がり: —（W で動いている [CC-PAWN] の行が無い）")
     # 監査 6 巡目 気づき 4: 走る線の長さ（場所を探す時の候補 = 前 55 / 45 / 30 m）。74dm の 2 回目の W の後の惰行は ≈ 43 m
     pl74 = [m for m in (re.search(r"台本 74: 場所 .*?（走る線 後ろ ([0-9.]+) m・前 ([0-9.]+) m", l) for l in S) if m]
     if role == 1 and pl74:
