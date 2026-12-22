@@ -4,7 +4,7 @@
   回し方（1 本 = 1 ジョブ・g2.sh の netl）:
     bash tools/look/beta/ri1/scripts/g2.sh <札> netl ri74a 100 \
       "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRuleTest 74, xgear.CCRi 7, xgear.CCRole 0, xgear.CCJoinNoFree 1" \
-      "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCIdleFwd 0, xgear.CCProtoKeysAt 3:w|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
+      "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCIdleFwd 0, xgear.CCProtoKeysAt 3:w|8:b|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
     py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|1|2|4] [--neg] [--negcopy] [--negown] [--moving]
   🔴 監査 4 巡目（2026-12-22・CC が見つけた前提の崩れ）: クライアントには xgear.CCIdleFwd 0 を置く。型 0 の人の機体は、W も S もブレーキも無い時に
     最高速 × 0.37 で前へ進む（アイドリング前進・XGearCCPawn.cpp の手元の入力の読み）= 台本 74 の「止まって F」（役 1）・「惰性が止まった後に A を置く」（役 2）が崩れる。
@@ -34,6 +34,7 @@
     （f1i = 出撃の向き 90° へ 91° 曲がって 8 m 先の壁 → 円の内 0 秒・砲口が壁の中で弾 0）。
     証人 = クライアントの最初のキーより**前**の最後の「[CC-NETSNAP] … 照準を船首へ戻した」の行（無い・戻していない = 🔴）。
     W の間の曲がり（[CC-PAWN] の向き − 最初に W が入った行の向き の最大）は数を出すだけ（陽性では合否に入れない）。
+  🔴 ③ は手元とサーバーの効き目の窓の弾がどちらも 1 発以上を要る（f1j の 74a = 両方 0 で「差 0」の ✅ だった = 空振り）。
   --negsnap = 陰性対照（クライアントに xgear.CCSnapAim 0 = 前の形）: [CC-NETSNAP] が「戻さない」だけ・W の間に 45° 以上曲がる・
     H が場を通らない（円の内 ≤ 0.5 秒）= f1i の 🔴 が同じ道具で戻ること。ほかの 3 行は見ない（場を通らないので測れない）。
 """
@@ -249,6 +250,12 @@ def main():
             (str(int(c.group(4)) - int(s.group(2)))) if (c and s) else "—", c.group(6) if c else "—", s.group(3) if s else "—", c.group(3) if c else "—"))
     if role == 0 and not a.neg and (not od_cli or not od_srv):
         bad.append("役 0 なのにオーバードライブの窓が手元かサーバーで測れていない")
+    # 🔴 RI1 段 2（f1j の 74a で見つけた空振り = docs/56 D）: 手元もサーバーも 0 発なら「差 0」は何も比べていない
+    #   （74a = 走る線の先の壁に機体が押し付けられ、砲口が壁の中 = XGearCCCombat.cpp:25 で全部の発が出なかった。押しの数 = 48 は出ていた）
+    if role == 0 and not a.neg and od_cli and od_srv:
+        z = [i + 1 for i in range(min(len(od_cli), len(od_srv))) if int(od_cli[i].group(4)) <= 0 or int(od_srv[i].group(2)) <= 0]
+        if z:
+            bad.append("オーバードライブ %s 回目の効き目の 4 秒の窓の弾が 0 発（手元かサーバー）= 差を比べる物が無い（空振り）" % "・".join(str(x) for x in z))
     if a.neg and (od_arr or od_srv):
         bad.append("陰性対照なのにオーバードライブの知らせかサーバーの窓が出た")
 
