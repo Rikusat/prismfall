@@ -22,6 +22,8 @@ ap.add_argument("--pick", required=True)
 ap.add_argument("--ok", required=True)
 ap.add_argument("--after-min", type=float, default=40.0)
 ap.add_argument("--also", nargs="*", default=[])
+ap.add_argument("--after-at", default="")   # "YYYY-mm-dd HH:MM" より後の終わりの印だけ通す（接続切れの後に、前に済んだランを書く時。札が 1 回だけ走った事は jobs.txt で確かめてから）
+ap.add_argument("--no-commit", action="store_true")   # 行だけ書く（何行かを 1 つのコミットにまとめる時）
 a = ap.parse_args()
 why = ""
 dtxt = io.open(a.done, encoding="utf-8", errors="replace").read().strip() if os.path.exists(a.done) else ""
@@ -33,15 +35,19 @@ if os.path.exists(a.res):
     for ln in io.open(a.res, encoding="utf-8", errors="replace"):
         if re.search(a.pick, ln):
             line = ln.strip()
-good = rc == 0 and bool(line) and re.search(a.ok, line) is not None and age <= a.after_min
+if a.after_at:
+    fresh = bool(dtxt) and os.path.getmtime(a.done) >= time.mktime(time.strptime(a.after_at, "%Y-%m-%d %H:%M"))
+else:
+    fresh = age <= a.after_min
+good = rc == 0 and bool(line) and re.search(a.ok, line) is not None and fresh
 if not dtxt:
     why = "終わりの印が無い"
 elif rc != 0:
     why = "rc=%d" % rc
 elif not line:
     why = "結果の行が無い"
-elif age > a.after_min:
-    why = "終わりの印が %.0f 分前 = 前の結果" % age
+elif not fresh:
+    why = ("終わりの印が %s より前 = 前の結果" % a.after_at) if a.after_at else ("終わりの印が %.0f 分前 = 前の結果" % age)
 elif not good:
     why = "行が通った形でない"
 row = "%s ｜ %s %s ｜ %s ｜ %s%s" % (time.strftime("%m-%d %H:%M:%S"), "✅" if good else "🔴", a.name, dtxt, line[:260], (" ｜ 🔴 " + why) if why else "")
@@ -51,6 +57,8 @@ with io.open(os.path.join(REPO, LOG), "a", encoding="utf-8", newline="\n") as f:
         f.write("# RI1 段 2 のゲート（版は札の字で分かる = 行の中の札）: 1 行 = 1 つ（書いた時刻 ｜ 通ったか と 名前 ｜ 終わりの印 ｜ 結果の行）。元のファイル = C:/xgear_tools/ri1s2/gates/\n")
     f.write(row + "\n")
 print(row)
+if a.no_commit:
+    sys.exit(0 if good else 1)
 subprocess.run(["git", "add", LOG] + a.also, cwd=REPO, check=True, capture_output=True)
 msg = "RI1 段 2 のゲート: %s %s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" % (a.name, "✅" if good else "🔴（" + why + "）")
 r = subprocess.run(["git", "commit", "-q", "-m", msg], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
