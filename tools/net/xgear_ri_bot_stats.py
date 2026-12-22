@@ -44,10 +44,14 @@ def runs(names):
         d = os.path.join(BATCH, n)
         if not os.path.isdir(d):
             print("🔴 ランが無い: %s" % d); MISSING.append(n); continue
+        k = 0
         for s in sorted(os.listdir(d)):
             p = os.path.join(d, s, "server.log")
             if os.path.exists(p):
-                out.append((n + "/" + s, p))
+                out.append((n + "/" + s, p)); k += 1
+        print("  ラン %s: server.log %d 本" % (n, k))
+        if k == 0:   # 🔴 監査 4 巡目 気づき 5: フォルダは在るのに server.log が 0 本（落ちたラン）= 黙って抜けない
+            print("🔴 server.log が 0 本: %s" % d); MISSING.append(n)
     return out
 
 

@@ -2,10 +2,14 @@
 # -*- coding: utf-8 -*-
 """xgear_ri_net_check.py — RI1 段 2 の形 A の 3 行（DESIGN_ri1.md §14.14）を、台本 74 の形 A のランのログから読む。
   回し方（1 本 = 1 ジョブ・g2.sh の netl）:
-    bash tools/look/beta/ri1/scripts/g2.sh <札> netl ri74a 60 \
-      "xgear.CCMatch 1, xgear.CCRuleTest 74, xgear.CCRi 7, xgear.CCRole 0, xgear.CCJoinNoFree 1" \
-      "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCProtoKeysAt 3:w|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
-    py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|1|2|4] [--neg] [--negcopy] [--negown]
+    bash tools/look/beta/ri1/scripts/g2.sh <札> netl ri74a 100 \
+      "xgear.CCMatch 1, xgear.CCBots 1, xgear.CCBotPlayer 0, xgear.CCRuleTest 74, xgear.CCRi 7, xgear.CCRole 0, xgear.CCJoinNoFree 1" \
+      "xgear.CCRiCliLog 1, xgear.CCSkillProbe 1, xgear.CCIdleFwd 0, xgear.CCProtoKeysAt 3:w|9.5:|11:lmb|13:lmb+e|13.3:lmb|22:"
+    py -3 -X utf8 tools/net/xgear_ri_net_check.py C:/xgear_tools/ri1s2/gates/net_<札>_ri74a [--role 0|1|2|4] [--neg] [--negcopy] [--negown] [--moving]
+  🔴 監査 4 巡目（2026-12-22・CC が見つけた前提の崩れ）: クライアントには xgear.CCIdleFwd 0 を置く。型 0 の人の機体は、W も S もブレーキも無い時に
+    最高速 × 0.37 で前へ進む（アイドリング前進・XGearCCPawn.cpp の手元の入力の読み）= 台本 74 の「止まって F」（役 1）・「惰性が止まった後に A を置く」（役 2）が崩れる。
+    クライアントの起動の命令の行に xgear.CCIdleFwd 0 が無ければ 🔴。
+  --moving = 役 1 の「動きながら F」（74dm）: サーバーの「人の場・動きながら押した」の行を要る。--moving が無い役 1 は「人の場・止まって押した」の行を要る（経路の証人・監査 4 巡目 気づき 2）。
   読む物:
     ① ロックの印の遅れ = クライアントの [CC-RICLI]「ロックの相手が届いた … Q を押してから X 秒」（手元の時計どうしの差 = 時計のずれが入らない）
     ② 杭の出入りの戻し = クライアントの [CC-NETCAUSE] の sw（札）に 256（杭の減速）を含む行の数（線は決めない = §14.14 問い 3 ③）
@@ -22,7 +26,8 @@
   役 1（人のディフェンダー）= 自分の杭を通る: 遅くならない・札 256 の戻し 0・証人 = フレームで触れていた秒 > 0（気づき ④ = 本人の除外）。
   役 2 の見えの証人 = 手元の [CC-X3] のロックの印を描いたフレーム > 0（気づき ① = 在る ≠ 見える）。
   ④ の予算（docs/86 §9）= 上り ≤ 6 KB/s（6,000 B/s）・下り ≤ 20 KB/s（20,000 B/s）を**最大**で見る（監査 3 巡目 破-a = xgear_skillv.py の上りの線と同じ・平均は出すだけ）。
-    入った直後の最初の複製の山を除くため、手元の時刻のキーの基準（自機を見つけた試合の時刻・無ければ 1 秒）より前の行は除く。除いた行の数を出す。
+    入った直後の最初の複製の山を除くため、手元の時刻のキーの基準の行（自機を見つけた行）より**ログの順で前**の行は除く（監査 4 巡目 気づき 3 = t で比べると手元の時計の跳びに弱い）。
+    基準の行が無ければ t < 1.0 の行を除く（xgear_skillv.py と同じ）。除いた行の数・除いた行の上りと下りの最大・除いた行のうち t > 1.0 の数を出す。
   合否は「測れたか」だけ（線の無い数は数を出すだけ）。🔴 の行 = 測れていない・食い違った。
 """
 import argparse
@@ -52,6 +57,7 @@ def main():
     ap.add_argument("--neg", action="store_true")
     ap.add_argument("--negcopy", action="store_true", help="役 4 の陰性対照（サーバーに xgear.CCRiDecoyNoCopy 1）")
     ap.add_argument("--negown", action="store_true", help="役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1）")
+    ap.add_argument("--moving", action="store_true", help="役 1 の動きながら F（74dm）= 「人の場・動きながら押した」の行を要る")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -79,6 +85,25 @@ def main():
         bad.append("台本 74 のまとめの行が無い（終わる前にランが切れた？）")
     if fails:
         bad.append("台本 74 の 🔴 の行")
+        if any("人の場が置かれない" in l for l in fails):
+            print("  注: 「人の場が置かれない」は、F が届かない時のほか、場が測る所から 6 m の外に置かれた時にも出る（台本は 6 m の内の場だけを見る・監査 4 巡目 気づき 2 (c)）")
+    # 🔴 監査 4 巡目（CC）: アイドリング前進を切ったか（台本 74 の道筋の前提）
+    cmd = [l for l in C if "LogInit: Command Line:" in l]
+    idle0 = bool(cmd) and bool(re.search(r"xgear\.CCIdleFwd 0(?![0-9.])", cmd[0]))
+    print("クライアントの起動の命令: xgear.CCIdleFwd 0 %s" % ("あり" if idle0 else ("無し" if cmd else "（命令の行が無い）")))
+    if not idle0:
+        bad.append("クライアントの命令に xgear.CCIdleFwd 0 が無い = アイドリング前進で台本 74 の道筋（止まって F・惰性が止まった後）が崩れる")
+    if a.negown and role != 1:
+        bad.append("--negown は役 1 の陰性対照だけ（この役 %d では本人の除外の確かめを通らない）" % role)
+    if a.moving and role != 1:
+        bad.append("--moving は役 1 だけ（この役 %d）" % role)
+    if role == 1:
+        pl = [l for l in S if "台本 74: 場が置かれた" in l]
+        want = "人の場・動きながら押した" if a.moving else "人の場・止まって押した"
+        got_pl = [l for l in pl if want in l]
+        print("役 1 の経路の証人: 「%s」%d 行（場が置かれた行 %d）" % (want, len(got_pl), len(pl)))
+        if not got_pl:
+            bad.append("役 1 の経路の証人が無い = 「%s」の行が無い（%s）" % (want, ("別の枝を通った: " + pl[0][pl[0].find("｜"):][:60]) if pl else "場が置かれた行が無い"))
     sm = None
     for l in summ:
         sm = re.search(r"台本 74 まとめ（口 (\d+)）: H .*? ｜ 場の円の内に居た ([0-9.]+) 秒（場の種類 (\d+)・持ち主 (\S+?)）｜ 杭: フレームで触れていた ([0-9.]+) 秒", l) or sm
@@ -166,16 +191,24 @@ def main():
         bad.append("陰性対照なのにオーバードライブの知らせかサーバーの窓が出た")
 
     # ④ 通信量（クライアントの上り・下り B/s）
-    bw = rx(r"\[CC-SKILLV\] t=([0-9.]+) .*?上り (-?\d+) B/s・下り (-?\d+) B/s", C)
-    bw = [(float(m.group(1)), int(m.group(2)), int(m.group(3))) for m in bw if int(m.group(2)) >= 0]
-    mb = re.search(r"時刻のキーの基準 = 試合 ([0-9.]+) 秒", base[0]) if base else None
-    t_in = float(mb.group(1)) if mb else 1.0   # 🔴 監査 3 巡目 破-a: 入った直後の山を除く = 自機を見つけた時刻（無ければ 1 秒 = xgear_skillv.py と同じ）より前の行
-    n_pre = len([b for b in bw if b[0] < t_in])
-    bw = [b for b in bw if b[0] >= t_in]
+    # 🔴 監査 3 巡目 破-a: 入った直後の山を除く。🔴 4 巡目 気づき 3: 除くのはログの順で基準の行（自機を見つけた行）より前の行（t で比べると時計の跳びに弱い）
+    RE_BW = re.compile(r"\[CC-SKILLV\] t=([0-9.]+) .*?上り (-?\d+) B/s・下り (-?\d+) B/s")
+    i_base = next((i for i, l in enumerate(C) if "[CC-PROTO] 時刻のキーの基準" in l), -1)
+    bw_all = []
+    for i, l in enumerate(C):
+        m = RE_BW.search(l)
+        if m and int(m.group(2)) >= 0:
+            bw_all.append((i, float(m.group(1)), int(m.group(2)), int(m.group(3))))
+    if i_base >= 0:
+        pre = [b for b in bw_all if b[0] < i_base]; bw = [(b[1], b[2], b[3]) for b in bw_all if b[0] > i_base]; how = "基準の行より前の"
+    else:
+        pre = [b for b in bw_all if b[1] < 1.0]; bw = [(b[1], b[2], b[3]) for b in bw_all if b[1] >= 1.0]; how = "（基準の行が無い = t < 1.0 の）"
+    n_pre = len(pre)
+    pre_txt = ("・除いた行の最大 上り %d・下り %d B/s・除いた行のうち t > 1.0 = %d 行" % (max(b[2] for b in pre), max(b[3] for b in pre), len([b for b in pre if b[1] > 1.0]))) if pre else ""
     if bw:
         up = [b[1] for b in bw]; dn = [b[2] for b in bw]
-        print("④ 通信量: [CC-SKILLV] %d 行（除いた = 試合 %.1f 秒より前の %d 行）｜ 上り 最大 %d B/s（平均 %.0f）・下り 最大 %d B/s（平均 %.0f）｜ 予算 上り ≤ 6,000・下り ≤ 20,000 B/s（docs/86 §9・最大で見る = xgear_skillv.py と同じ）" % (
-            len(bw), t_in, n_pre, max(up), statistics.mean(up), max(dn), statistics.mean(dn)))
+        print("④ 通信量: [CC-SKILLV] %d 行（除いた = %s%d 行%s）｜ 上り 最大 %d B/s（平均 %.0f）・下り 最大 %d B/s（平均 %.0f）｜ 予算 上り ≤ 6,000・下り ≤ 20,000 B/s（docs/86 §9・最大で見る = xgear_skillv.py と同じ）" % (
+            len(bw), how, n_pre, pre_txt, max(up), statistics.mean(up), max(dn), statistics.mean(dn)))
         if max(up) > 6000:
             bad.append("上りの最大 %d B/s が予算 6,000 を越えた" % max(up))
         if max(dn) > 20000:
@@ -223,7 +256,7 @@ def main():
         print("まとめ: " + l[l.find("台本 74 まとめ"):][:400])
     for b in bad:
         print("🔴 " + b)
-    print("%s 形 A の 3 行（台本 74・役 %d%s）" % ("✅" if not bad else "🔴", role, "・陰性対照" if a.neg else ("・本人の除外を切った陰性対照" if a.negown else ("・写さない陰性対照" if a.negcopy else ""))))
+    print("%s 形 A の 3 行（台本 74・役 %d%s）" % ("✅" if not bad else "🔴", role, "・陰性対照" if a.neg else ("・本人の除外を切った陰性対照" if a.negown else ("・写さない陰性対照" if a.negcopy else ("・動きながら F" if a.moving else "")))))
     return 0 if not bad else 1
 
 
