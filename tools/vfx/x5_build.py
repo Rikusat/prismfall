@@ -1028,7 +1028,7 @@ def g_brk(out, seed=5):
                 B, C = C, B; dd = (dd[0], dd[2], dd[1]); m = -m
             m = m if wn is None else wn; b = len(V)                    # 外の面の法線 = 壁の仮の出っ張りの向き（外れるまでの陰影）
             for P_, d_ in zip((A, B, C), dd):
-                V.append([*P_, *m, d_, kd, sid, r0, c3[1], c3[2], c3[0], R, *axc, rn])
+                V.append([*P_, *m, d_, kd, sid + .45 * min(max(P_[2] / max(HG((P_[1] + yc) / 100.) * 100., 1.), 0.), 1.), r0, c3[1], c3[2], c3[0], R, *axc, rn])      # 番号の端数 = 頂までの割合 × 0.45
             T.append([b, b + 2, b + 1])                               # 🔴 UE の表 = 巻きが法線と逆（杭・かけらと同じ）。前は裏返しで、内側の面が見えていた
         for kind, xi, k in ((1., -2., 1.), (0., 2., 2.2)):
             for t in WT:
