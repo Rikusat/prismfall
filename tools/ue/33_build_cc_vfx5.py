@@ -148,15 +148,21 @@ def vel_gate(m, al, name, th):
 
 
 FMDEF = "#define FMAP5(q) Texture2DSampleLevel(FMap, FMapSampler, (q) / 3000.0 + 0.5, 0.0)\n"
+# 隣の画素の奥行き（o = ずらす画素・画面の右下が +）と、画面の右・上の向き、焦点の画素。式の中の名は下見（tools/vfx/x5_look.py の SD5）と同じ。使う材は SceneDepth の口 Sdp を持つ事
+SDDEF = ("#define SDO5(o) CalcSceneDepth(clamp(SvPositionToBufferUV(Parameters.SvPosition) + (o) * View.BufferSizeAndInvSize.zw, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw))\n"
+         "#define VR5 ((float3)ResolvedView.ViewRight)\n#define VU5 ((float3)ResolvedView.ViewUp)\n#define FP5 (0.5 * ResolvedView.ViewSizeAndInvSize.x * ResolvedView.ViewToClip[0][0])\n")
 
 
 def x5_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
     """段 30 の x2_custom と同じ + 床の地図の口 FMap（部品ごとに絵を差し替えられる = C++ が場ごとの地図を入れる。既定 = 平らな床）"""
-    if "FMAP5(" not in code:
+    fm, sd = "FMAP5(" in code, "SDO5(" in code
+    if not fm and not sd:
         return G["x2_custom"](m, d, team, name, code, inputs, out_type, x, y, desc, prelude)
+    if sd and "Sdp" not in inputs:
+        raise RuntimeError(f"🔴 {name}: 隣の画素の奥行きを読む式に Sdp の口が無い")
     px = out_type == unreal.CustomMaterialOutputType.CMOT_FLOAT4
-    names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + (list(d.get("tex", [])) if px else []) + ["FMap"]
-    cu = G["custom"](m, FMDEF + G["XS"]["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
+    names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + (list(d.get("tex", [])) if px else []) + (["FMap"] if fm else [])
+    cu = G["custom"](m, (FMDEF if fm else "") + (SDDEF if sd else "") + G["XS"]["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
     yy = y - 400
     for nm in inputs:
         link(G["x2_input"](m, nm, x - 500, yy, d, team, name), "", cu, nm, name); yy += 110
@@ -169,7 +175,7 @@ def x5_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
         ap = ex(m, unreal.MaterialExpressionAppendVector, x - 500, yy)
         link(e, "", ap, "A", name); link(e, "A", ap, "B", name)
         link(ap, "", cu, nm, name); yy += 130
-    for nm in ((list(d.get("tex", [])) if px else []) + ["FMap"]):
+    for nm in ((list(d.get("tex", [])) if px else []) + (["FMap"] if fm else [])):
         tex = eal.load_asset(f"{DIR}/T_X2_{'X5Flat' if nm == 'FMap' else nm}")
         if tex is None:
             raise RuntimeError(f"🔴 {name}: 絵 T_X2_{'X5Flat' if nm == 'FMap' else nm} が無い")
