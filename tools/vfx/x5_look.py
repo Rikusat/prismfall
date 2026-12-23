@@ -22,12 +22,18 @@ sys.path.insert(0, XB.VFX)
 import x2_look
 from x2_look import Look
 import x5_shaders as XS
+import x5_grade
+x2_look.tonemap = x5_grade.grade; x2_look.untone = x5_grade.ungrade      # 画の調子 = 盤面 B の試合中の色の仕上げ（曲線・彩度・LUT）を同じ順で
 
 D = os.environ.get("X5_DIR", "C:/xgear_tools/vfx_x2/x5")
 DAY = "C:/xgear_tools/ri1s1d/shot_CF/off_s_1_start.png"; NIGHT = "C:/xgear_tools/ri1s1d/shot_CN/off_s_1_start.png"; DAYB = "C:/xgear_tools/ri1s1d/shot_CB/off_s_1_start.png"
 RED = (1.0, .16, .20, 1.0); BLUE = (.20, .55, 1.0, 1.0)
 # 場面の光（昼 = 実の値: 太陽 盤面 (-0.927, 0, 0.375)・色 (1, .638, .418)。床の色から合わせた比）
 LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.45, .30, .84, 0), SunC=(.10, .12, .22, 0), SkyC=(.16, .15, .36, 0)), "dark": dict(SunD=(-.45, .30, .84, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
+# 不透明の物に当たる実の光 = 白い材の枚（cal1・2026-12-23）から戻した値（白い面が太陽を向いた時・空の分）。式の中の SunC・SkyC（描画の値）とは別 = 大気と照り返しの分だけ暖かい
+_SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
+for _k in LIGHTS:
+    LIGHTS[_k]["SunE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SunC"], _SE)) + (0,); LIGHTS[_k]["SkyE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SkyC"], _KE)) + (0,)
 SPK = XB.load_spk(D)
 XS.tables(SPK)
 for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む
@@ -57,7 +63,7 @@ def pv_mats():
             c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
         if d.get("lit5"):
             i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
-            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(base * lerp(float3(1.0, 1.0, 1.0), cmp5, KC), %s, v5, ao * cont, sh, ro, 0.04, sun, SunC.rgb, SkyC.rgb) + em + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(saturate(base * lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw) * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + em + float3(0.80, 0.94, 1.0) * (glow5 * KE * KW * fro5 * saturate(ao)) + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
             e["opaque"] = True

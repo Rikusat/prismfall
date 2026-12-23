@@ -246,6 +246,7 @@ private:
 	void X5End();
 	void TickX5();
 	void DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg);
+	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const;   // 杭の材へ、後ろに居る機体 4 台の場所
 	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
 	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg);
 	void AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen);

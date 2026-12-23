@@ -50,12 +50,12 @@ SC = {
     # オーラ: 走る・撃つ（続くコマ）
     "O7": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:60:2"), (1.0, "xgear.CCVfxDo skill:e:0:0.15"), (1.1, "xgear.CCProtoKeys w lmb"), (3.0, "xgear.CCProtoTurn 300 1.0"), (4.0, "xgear.CCProtoTurn -300 1.0"), (5.4, "xgear.CCProtoKeys")], [("O7", 1.0, "30 9")]),
     # 壁: 立ち上がり（本物の Q → 0.7 秒進んで もう一度 Q で止める）→ 続く姿 → 真ん中が割れる（固まって 0.5 秒）→ 寿命の終わり。meW = 7 m 右（外の節が段に当たって落ちない所）
-    "W1": (13.4, [(0.0, "meW"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.2, "xgear.CCWallBreakTest 4"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.7, "xgear.CCProtoKeys q"), (1.85, "xgear.CCProtoKeys"), (13.0, "xgear.CCWallBreakTest 0")],
+    "W1": (13.4, [(0.0, "meW"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.2, "xgear.CCWallBreakTest 4"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (13.0, "xgear.CCWallBreakTest 0")],
            [("W1", 1.0, "0.05/0.12/0.20/0.35/0.60/0.75/0.82/0.90/1.00/1.10/1.20/1.35/1.50/1.55/1.58/1.62/1.66/1.72/1.80/1.95/2.15/2.40/2.80/4.00/8.90/8.98/9.03/9.08/9.15/9.25/9.40/9.60")]),
     # 壁: 続く姿（敵の壁・もう一度 Q で 16 m 先に止める）
-    "W2": (11.0, [(0.0, "meW"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.9, "xgear.CCVfxDo foeskill:q:1:0.1")], [("W2", 0.6, "0.40/0.90/1.60/2.40/4.00")]),
+    "W2": (9.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:2"), (0.6, "xgear.CCVfxDo wall:14:6")], [("W2", 0.6, "0.10/0.40/0.90/2.40/4.00")]),
     # 壁: 敵の壁を撃つ（続くコマ）
-    "W3": (11.4, [(0.0, "meW"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.9, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (9.6, "xgear.CCProtoKeys")], [("W3", 2.9, "48 8")]),
+    "W3": (11.4, [(0.0, "me"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:40:9"), (0.6, "xgear.CCVfxDo wall:11:9"), (3.0, "xgear.CCProtoKeys lmb"), (9.6, "xgear.CCProtoKeys")], [("W3", 2.9, "48 8")]),
     # 回復の弾: 撃つ側（味方 16 m・少し右）
     "H1": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo skill:q:2:0.45")], [("H1", 1.0, "0.20/0.42/0.50/0.55/0.62/0.70/0.80/0.90/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
     # 回復の弾: 受ける側（味方のサポートが 16 m 先から自機へ）

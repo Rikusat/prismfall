@@ -377,7 +377,7 @@ def smo(a, b, x):
 def arms(x, y, spk=()):
     """砕けた氷の積もり方 0〜1: 中心から外へ広がる帯（外ほど幅が広い・まっすぐにしない）。間 = 濡れた膜が見える所。縁と杭のまわりは濃い"""
     x = np.asarray(x, float); y = np.asarray(y, float); r = np.hypot(x, y) + 1e-6; k = (250. + .30 * r) / 92.; w1 = fbm2(x / 230 + 7.1, y / 230 + 3.3, 2, 91) - .5; w2 = fbm2(x / 230 + 31.7, y / 230 + 11.9, 2, 93) - .5
-    n = fbm2(x / r * k + 40 + w1 * 1.5, y / r * k + 40 + w2 * 1.5, 3, 95); m = fbm2(x / 95 + 3., y / 95 + 5., 2, 97); d = np.clip((n * .78 + m * .22 - .405) / .15, 0, 1); d = d * d * (3 - 2 * d)
+    n = fbm2(x / r * k + 40 + w1 * 1.5, y / r * k + 40 + w2 * 1.5, 3, 95); m = fbm2(x / 95 + 3., y / 95 + 5., 2, 97); d = np.clip((n * .78 + m * .22 - .455) / .15, 0, 1); d = d * d * (3 - 2 * d)
     d = np.maximum(d, smo(1185, 1330, r) * (.62 + .38 * smo(.35, .6, m)))
     for (sx, sy, rm, tier) in spk:
         q = np.maximum(np.hypot(x - sx, y - sy) - rm * .8, 0) / {0: 74., 1: 40., 2: 24.}[tier]; d = np.maximum(d, np.exp(-q * q) * {0: 1., 1: .9, 2: .7}[tier])

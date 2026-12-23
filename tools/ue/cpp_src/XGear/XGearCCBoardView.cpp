@@ -69,6 +69,11 @@ static FAutoConsoleVariableRef CVarXGearCCBaseCd(TEXT("xgear.CCBaseCd"), GXGearC
 int32 GXGearCCScenery = -1;
 static FAutoConsoleVariableRef CVarXGearCCScenery(TEXT("xgear.CCScenery"), GXGearCCScenery,
 	TEXT("CC 盤面の外（C-2R）: -1 = 全部（既定）/ ビットの和 1 = 棚の上の岩・結晶・灯 / 2 = 遠景の山並み / 4 = 雲海 / 8 = 雲に足を沈める物（崖の裾・岩柱・尖岩）/ 16 = 縁にまたがる岩 / 32 = 柱の列 / 64 = 結晶 v2（R2）/ 15 = R1 の見え / 0 = 全部消す（基準線の見え）"));
+// 🔴 RI1 VFX の磨き込み（2026-12-23）: 足場の雲の層 3 枚（床より 14 m 下）は、描く順 1〜3 = 技の見え（順 0）より後に描かれ、雲海を背にした杭・壁・光を塗りつぶしていた。
+//    → 空の層（−100〜−90）より後・技の見えより先（−60〜）へ。0 = 前の順（世界の始めに 1 回だけ配る）
+static int32 GXGearCCMistSort = 1;
+static FAutoConsoleVariableRef CVarXGearCCMistSort(TEXT("xgear.CCMistSort"), GXGearCCMistSort,
+	TEXT("CC: 足場の雲の層を、技の見えより先に描く（1 = 既定 / 0 = 前の順 = 雲を背にした半透明の見えが雲に塗りつぶされる）。世界の始めに配る"));
 static float GXGearCCLampSpec = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCLampSpec(TEXT("xgear.CCLampSpec"), GXGearCCLampSpec,
 	TEXT("CC 灯（C-2R 1c）: 道標の灯の SpecularScale（-1 = 表 0 / 1 = C-2 のまま）"));
@@ -785,7 +790,11 @@ void AXGearCCBoardView::ApplyLBRender()
 		bLBAtmosCached = true;
 		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 		{
-			if (It->Tags.Contains(FName(TEXT("CCK_LB_MIST")))) { LBMistActors.Add(*It); LBMistBuiltZ.Add(float(It->GetActorLocation().Z)); }
+			if (It->Tags.Contains(FName(TEXT("CCK_LB_MIST"))))
+			{
+				LBMistActors.Add(*It); LBMistBuiltZ.Add(float(It->GetActorLocation().Z));
+				if (GXGearCCMistSort != 0 && GXGearCCPv == 0) { if (UStaticMeshComponent* Ms = It->GetStaticMeshComponent()) { if (Ms->TranslucencySortPriority > 0) { Ms->SetTranslucentSortPriority(Ms->TranslucencySortPriority - 61); } } }
+			}
 			else if (It->Tags.Contains(FName(TEXT("CCK_LB_SKY")))) { LBSkyActor = *It; }
 			else if (It->Tags.Contains(FName(TEXT("CCK_SLOT_MIST")))) { LBMistOrig = *It; }
 		}

@@ -146,6 +146,30 @@ void AXGearCCCombatView::X5End()
 	++X5Frame;
 }
 
+// 杭が後ろの機体を隠さない: 見えている機体（自機・倒れた物・透明の物を除く = 隠れた相手の場所を教えない。影分身は本物と同じに扱う）のうち、敵 → 味方・近い順の 4 台の場所を材へ渡す。
+//   材 = その機体へ向かう視線の上だけ薄くする（いつもは濃いまま）
+void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!M || !PC) { return; }
+	FVector Cp; FRotator Cr;
+	PC->GetPlayerViewPoint(Cp, Cr);
+	const AActor* Me = PC->GetViewTarget();
+	struct FHole { float D; FLinearColor V; };
+	TArray<FHole, TInlineAllocator<16>> C;
+	for (const AXGearCCPawn* P : FrPawns)
+	{
+		if (!P || P == Me || P->bDead || P->IsLookGone() || P->IsHidden()) { continue; }
+		const FVector L = P->GetActorLocation();
+		const float Dc = float(FVector::Dist2D(Cp, L));
+		if (Dc < float(FVector::Dist2D(Cp, Fld)) - Rcm || Dc > 9000.f) { continue; }   // 場より手前 = 杭はその機体の後ろ
+		C.Add({ Dc + (P->Team == LocalTeam ? 1.0e5f : 0.f), FLinearColor(float(L.X), float(L.Y), float(L.Z), FMath::Max(P->HullLenM, P->HullWidM) * 50.f * 0.92f) });
+	}
+	C.Sort([](const FHole& A, const FHole& B) { return A.D < B.D; });
+	static const FName Hn[4] = { FName(TEXT("H0")), FName(TEXT("H1")), FName(TEXT("H2")), FName(TEXT("H3")) };
+	for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], k < C.Num() ? C[k].V : FLinearColor(0.f, 0.f, 0.f, 0.f)); }
+}
+
 // ════ スローフィールド: 床の面（起伏の網・凍る霜の針 → 割れた氷 → 割れ目から欠けて消える）+ 本物の形のかけら（大・小）+ 杭 ════
 void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg)
 {
@@ -157,7 +181,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	if ((GX5Skip & 4096) == 0) { X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 8) ? 1 : 0, 1.10f, 0); }   // 重なる板氷
 	if ((GX5Skip & 2) == 0) { X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 2) ? 1 : 0, 1.15f, 0); }
 	if ((GX5Skip & 4) == 0) { X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.15f, 0); }
-	if ((GX5Skip & 8) == 0 && Age > 0.30f) { X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2), 1.10f, 0); }
+	if ((GX5Skip & 8) == 0 && Age > 0.30f) { X5Holes(X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2), 1.10f, 0), F.Pos, F.Rm * 100.f, LocalTeam); }
 }
 
 // ════ オーバードライブの金のオーラ: うねって回る帯と火の粉 + 厚みで積む光の塊 + 床の渦 ════
