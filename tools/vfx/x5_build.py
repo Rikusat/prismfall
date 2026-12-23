@@ -807,7 +807,7 @@ def g_jelly(out, M=8, NTH=7, NSH=30):
     for k in range(NSH):
         b = len(V); q = [round(rng.random(), 3) for _ in range(4)]
         for i in range(3):
-            V.append([-200, 100, 0, 0, 0, 1, float(i), 0, float(k), q[0], 5, q[1], q[2], q[3], 1, 1, 1, 1])
+            V.append([-200, 100, 0, 0, 0, 1, float(i), 0, float(k), q[0], 5, q[1], q[2], q[3], float(i == 0), float(i == 1), float(i == 2), 1])
         T.append([b, b + 1, b + 2])
     b = len(V)
     for (x, y) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):

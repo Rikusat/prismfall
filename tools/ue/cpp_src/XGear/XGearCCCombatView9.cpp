@@ -69,6 +69,7 @@ namespace
 	float Eo3(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }
 	uint64 VK(uint32 Obj, uint32 Layer) { return (uint64(0x59) << 56) | (uint64(Obj & 0xFFFFFF) << 8) | uint64(Layer & 0xFF); }   // X5 の器の鍵（器が別 = X2 の鍵とぶつからない）
 	const float KBrkSec = 1.45f;   // 破片の長さ 秒
+	const float KFlrSec = 0.90f;   // 割れた後に、床に落ちた壁の光と映り込みが残る長さ 秒（破片が落ち切るまで）
 	const float KMeltSec = 0.11f;  // 割れの始めに、割れる直前の壁の見えを重ねて溶かす長さ 秒
 }
 
@@ -490,7 +491,7 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	if ((GX5Skip & 1024) == 0) { Put(X5Draw(VK(Obj, 21), TEXT("X5Ell"), TEXT("X5JGlow_N"), FTransform(Yr, To, FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 1.2f, 0)); }
 	if ((GX5Skip & 512) == 0 && !bNeg) { UMaterialInstanceDynamic* Mh = X5Draw(VK(Obj, 22), TEXT("X5Hit"), TEXT("X5JHit_N"), FTransform(Yr, FVector(To.X, To.Y, To.Z - Dn), FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 3.0f, 1); Put(Mh); if (Mh) { Mh->SetVectorParameterValue(TEXT("Aim"), Aim); } }
 	if (Tp && !Tp->IsLookGone() && (GX5Skip & 1024) == 0) { DrawX5HullRim(Tp, 0xE3, TEXT("X5JRim_N"), Lime, Ex, HitAge, 0.f, 0.f); }   // 船体の峰を下から上へ昇る光（白く塗りつぶさない = 機体の色と模様が残る）
-	if (!bNeg) { X5Lamp(VK(Obj, 25), To + FVector(0.f, 0.f, FMath::Lerp(-10.f, 130.f, Eo3(HitAge / 0.6f)) - 30.f), Lime, 60.f * FMath::Square(FMath::Clamp(1.f - HitAge / 0.95f, 0.f, 1.f)), 480.f); }
+	if (!bNeg) { X5Lamp(VK(Obj, 25), To + FVector(0.f, 0.f, FMath::Lerp(-10.f, 130.f, Eo3(HitAge / 0.6f)) - 30.f), Lime, 36.f * FMath::Square(FMath::Clamp(1.f - HitAge / 0.95f, 0.f, 1.f)), 480.f); }
 	return true;
 }
 
@@ -637,9 +638,17 @@ void AXGearCCCombatView::TickX5()
 		{
 			if (UMaterialInstanceDynamic* M = X5Draw(VK(0x10000u + (B.Id & 0xFFFF), 1), KWal[B.Node], B.Team == Lt ? TEXT("X5Wall_A") : TEXT("X5Wall_F"), FTransform(FRotator(0.f, B.Yaw, 0.f), B.Pos, FVector::OneVector), FLinearColor::White, 0.f, 0.f, 0.f, 0.f, 2, 1.f, -1))
 			{
-				M->SetScalarParameterValue(TEXT("Phase"), B.Ph); M->SetScalarParameterValue(TEXT("Grow"), 1.f); M->SetScalarParameterValue(TEXT("Flash"), 0.f);
+				M->SetScalarParameterValue(TEXT("Phase"), -1.f - B.Ph); M->SetScalarParameterValue(TEXT("Grow"), 1.f); M->SetScalarParameterValue(TEXT("Flash"), 0.f);   // −1 − 段 = 床を描かない（床は下で別に残す）
 				M->SetScalarParameterValue(TEXT("EdgeL"), B.EdL); M->SetScalarParameterValue(TEXT("EdgeR"), B.EdR); M->SetScalarParameterValue(TEXT("Fade"), 1.f - FMath::SmoothStep(0.03f, KMeltSec, A));
 				for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(KHit[k], B.Hit[k]); }
+			}
+		}
+		if (A < KFlrSec && (GX5Skip & 2048) == 0)   // 床の光と映り込みだけ（段 3）= 破片が落ち切るまで残し、加速して消す
+		{
+			if (UMaterialInstanceDynamic* M = X5Draw(VK(0x10000u + (B.Id & 0xFFFF), 2), KWal[B.Node], B.Team == Lt ? TEXT("X5Wall_A") : TEXT("X5Wall_F"), FTransform(FRotator(0.f, B.Yaw, 0.f), B.Pos, FVector::OneVector), FLinearColor::White, 0.f, 0.f, 0.f, 0.f, 0, 1.f, -2))
+			{
+				M->SetScalarParameterValue(TEXT("Phase"), 3.f); M->SetScalarParameterValue(TEXT("Grow"), 1.f); M->SetScalarParameterValue(TEXT("Flash"), 0.f);
+				M->SetScalarParameterValue(TEXT("EdgeL"), B.EdL); M->SetScalarParameterValue(TEXT("EdgeR"), B.EdR); M->SetScalarParameterValue(TEXT("Fade"), 1.f - FMath::Square(A / KFlrSec));
 			}
 		}
 		if ((GX5Skip & 2048) == 0) { X5Draw(VK(0x10000u + (B.Id & 0xFFFF), 0), KBrk[B.Node], B.Team == Lt ? TEXT("X5Brk_A") : TEXT("X5Brk_F"), FTransform(FRotator(0.f, B.Yaw, 0.f), B.Pos, FVector::OneVector), FLinearColor::White, A, B.Gen, B.Push, 0.f, 2 | ((GX5Sh & 4) ? 1 : 0), 4.0f, 0); }
