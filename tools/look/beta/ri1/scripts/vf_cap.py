@@ -82,7 +82,13 @@ def build(tag, scenes, at):
     x, y, yaw = AT[at]
     rows, t = [], 2.0
     for s in scenes:
+        s, sk = (s.split("@") + [""])[:2]                              # 「F7@8」= その場面だけ見えの部品を抜く（xgear.CCRiVfxSkip の数・「x」= 場を出さない）= 元の名指し用
         dur, cmds, caps = SC[s]
+        if sk == "x":
+            cmds = [c for c in cmds if "skill:" not in c[1]]
+        elif sk:
+            cmds = [(0.0, "xgear.CCRiVfxSkip " + sk)] + cmds + [(dur - 0.02, "xgear.CCRiVfxSkip 0")]
+        caps = [(n + ("_s" + sk if sk else ""), dt, sp) for n, dt, sp in caps]
         for dt, c in cmds:
             k = 7.0 if c == "meW" else 0.0; a = math.radians(yaw)      # meW = 右へ 7 m
             rows.append((t + dt, "xgear.CCVfxDo me:%g:%g:%g" % (x - math.sin(a) * k, y + math.cos(a) * k, yaw) if c in ("me", "meW") else c))
