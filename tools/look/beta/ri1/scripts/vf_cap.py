@@ -4,6 +4,7 @@
   時刻 = 試合の時計の台本（xgear.CCRoleScriptFile の行）。コマの秒 = 技が出てからの秒（ログの規則の行で測り直して、並べた画の札に書く）。
 使い方:
   vf_cap.py run <札> <空 day|night|dark> <場面,場面…> [--vfx N] [--team 1|2] [--at room|mid|red|blue] [--res 1920x1080] [--extra "命令, 命令"] [--hud 0|1] [--w 640]
+         [--kind 0|1]（走行の型。0 = 止まった構図〔型 1 は無操作でも牛歩で寄って構図が変わる〕・走る場面 F7 O7 は 1 で撮る）
      … 台本を書いて走らせ、C:/xgear_tools/ri1vfx/cap/<札>/ へ枚・ログ・並べた画（<場面>.jpg）を置く（包み xgear_job.py から起こす）
   vf_cap.py sweep <札> <空> <場面 F1|F2|O2|H1…> --sets "KD=0.6 KC=0.8; X5Slab:KE=1.5; …" [--from 2.2] [--step 0.18] …
      … 1 回の技の中で材の数を次々に替えて 1 枚ずつ撮る（xgear.CCX5Set・開発の版だけ）。数の札は並べた画に書く
@@ -13,6 +14,7 @@
 """
 import glob
 import io
+import math
 import os
 import re
 import shutil
@@ -47,13 +49,13 @@ SC = {
     "O4": (5.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:40:0"), (1.0, "xgear.CCVfxDo foeskill:e:0:0.15")], [("O4", 1.0, "0.25/2.00/3.50")]),
     # オーラ: 走る・撃つ（続くコマ）
     "O7": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:60:2"), (1.0, "xgear.CCVfxDo skill:e:0:0.15"), (1.1, "xgear.CCProtoKeys w lmb"), (3.0, "xgear.CCProtoTurn 300 1.0"), (4.0, "xgear.CCProtoTurn -300 1.0"), (5.4, "xgear.CCProtoKeys")], [("O7", 1.0, "30 9")]),
-    # 壁: 立ち上がり（本物の Q → 0.7 秒進んで もう一度 Q で止める）→ 続く姿 → 1 枚割れる（固まって 0.5 秒）→ 寿命の終わり
-    "W1": (12.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.2, "xgear.CCWallBreakTest 4"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.7, "xgear.CCProtoKeys q"), (1.85, "xgear.CCProtoKeys"), (12.4, "xgear.CCWallBreakTest 0")],
-           [("W1", 1.0, "0.05/0.12/0.20/0.35/0.60/0.75/0.82/0.90/1.00/1.10/1.20/1.35/1.50/1.55/1.58/1.62/1.66/1.72/1.80/1.95/2.15/2.40/2.80/4.00/9.00/9.70/9.80/9.88/9.95/10.05/10.20/10.40")]),
-    # 壁: 続く姿（敵の壁・14 m と 30 m）
-    "W2": (4.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1")], [("W2", 0.6, "0.40/0.90/1.60/2.40/3.20")]),
+    # 壁: 立ち上がり（本物の Q → 0.7 秒進んで もう一度 Q で止める）→ 続く姿 → 真ん中が割れる（固まって 0.5 秒）→ 寿命の終わり。meW = 7 m 右（外の節が段に当たって落ちない所）
+    "W1": (13.4, [(0.0, "meW"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.2, "xgear.CCWallBreakTest 4"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.7, "xgear.CCProtoKeys q"), (1.85, "xgear.CCProtoKeys"), (13.0, "xgear.CCWallBreakTest 0")],
+           [("W1", 1.0, "0.05/0.12/0.20/0.35/0.60/0.75/0.82/0.90/1.00/1.10/1.20/1.35/1.50/1.55/1.58/1.62/1.66/1.72/1.80/1.95/2.15/2.40/2.80/4.00/8.90/8.98/9.03/9.08/9.15/9.25/9.40/9.60")]),
+    # 壁: 続く姿（敵の壁・もう一度 Q で 16 m 先に止める）
+    "W2": (11.0, [(0.0, "meW"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.9, "xgear.CCVfxDo foeskill:q:1:0.1")], [("W2", 0.6, "0.40/0.90/1.60/2.40/4.00")]),
     # 壁: 敵の壁を撃つ（続くコマ）
-    "W3": (9.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (8.0, "xgear.CCProtoKeys")], [("W3", 2.9, "42 7")]),
+    "W3": (11.4, [(0.0, "meW"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.9, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (9.6, "xgear.CCProtoKeys")], [("W3", 2.9, "48 8")]),
     # 回復の弾: 撃つ側（味方 16 m・少し右）
     "H1": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo skill:q:2:0.45")], [("H1", 1.0, "0.20/0.42/0.50/0.55/0.62/0.70/0.80/0.90/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
     # 回復の弾: 受ける側（味方のサポートが 16 m 先から自機へ）
@@ -74,7 +76,8 @@ def build(tag, scenes, at):
     for s in scenes:
         dur, cmds, caps = SC[s]
         for dt, c in cmds:
-            rows.append((t + dt, "xgear.CCVfxDo me:%g:%g:%g" % (x, y, yaw) if c == "me" else c))
+            k = 7.0 if c == "meW" else 0.0; a = math.radians(yaw)      # meW = 右へ 7 m
+            rows.append((t + dt, "xgear.CCVfxDo me:%g:%g:%g" % (x - math.sin(a) * k, y + math.cos(a) * k, yaw) if c in ("me", "meW") else c))
         for nm, dt, spec in caps:
             n, ev = (spec.split() + ["1"])[:2]
             rows.append((t + dt - 0.001, "xgear.CCCap %s%s %s %s %s" % (d, nm, n, ev, opt("--hud", "1"))))
@@ -97,9 +100,8 @@ def sweep():
         a = t0 + f + st * i
         cm.append((a - st + 0.02, "xgear.CCX5Set clear"))
         for kv in q:
-            k, v = kv.split("=")
-            if k != "-":
-                cm.append((a - st + 0.04, "xgear.CCX5Set %s %s" % (k, v)))
+            if "=" in kv:      # 「-」= 何も替えない（既定の数）
+                cm.append((a - st + 0.04, "xgear.CCX5Set %s %s" % tuple(kv.split("=", 1))))
     SC[nm] = (dur, cm, [(nm, t0, "/".join("%.3f" % (f + st * i) for i in range(len(sets))))])
     if f + st * len(sets) > dur - t0:
         raise SystemExit("🔴 組が多すぎる（場面 %s は %.1f 秒まで）" % (nm, dur - t0))
@@ -117,7 +119,7 @@ def run():
         raise SystemExit("🔴 札 %s は在る（前の枚を上書きしない）" % tag)
     os.makedirs(d)
     end = build(tag, scenes, opt("--at", "room"))
-    ex = ["xgear.CCMatch 1", "xgear.CCPreSec 3", "xgear.CCBots 0", "xgear.CCMatchSec 400", "xgear.CCShotEvery 0", "xgear.CCShotEvent 0", "DisableAllScreenMessages", "xgear.CCMoveKind 1", "xgear.CCIdleFwd 0", "xgear.CCRi 7",
+    ex = ["xgear.CCMatch 1", "xgear.CCPreSec 3", "xgear.CCBots 0", "xgear.CCMatchSec 400", "xgear.CCShotEvery 0", "xgear.CCShotEvent 0", "DisableAllScreenMessages", "xgear.CCMoveKind %s" % opt("--kind", "0"), "xgear.CCIdleFwd 0", "xgear.CCRi 7",
           "xgear.CCRole 0", "xgear.CCTeamColor %s" % opt("--team", "2"), SKY[sky], "xgear.CCRiVfx %s" % opt("--vfx", "15")]
     if opt("--extra"):
         ex += [c.strip() for c in opt("--extra").split(",")]

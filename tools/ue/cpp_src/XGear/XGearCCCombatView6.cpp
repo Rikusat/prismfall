@@ -1368,7 +1368,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 		if (!bFirst)
 		{
 			// G17 アサルト E 出す・窓の間（6 秒）= 砲口の橙赤の輪（残りの秒で縮む）+ 出す瞬間に光が砲口へ吸い込まれる + 砲口を回る欠片 3 つ
-			if (Me->RoleIdx == 0 && UE0 != GapUseE) { XGearCCFx2::GapFx(W, TEXT("BreakArm"), Me->MuzzleWorld(CamR.Vector()), CamR, true); ++NGap[17]; }
+			// 🔴 RI1 VFX の磨き込み: BreakArm = 前の E（アーマーブレイク）の構えの合図。E がオーバードライブの間（配られた口の 1）は出さない（白いギザギザの日輪が、金のオーラの出だしに重なっていた）
+			const AXGearCCGameState* GsOd = AXGearCCGameState::Get(W);
+			const bool bOdE = X5On(2) && GsOd && (int32(GsOd->RuleRi) & 1) != 0;
+			if (Me->RoleIdx == 0 && UE0 != GapUseE && !bOdE) { XGearCCFx2::GapFx(W, TEXT("BreakArm"), Me->MuzzleWorld(CamR.Vector()), CamR, true); ++NGap[17]; }
 			if (Me->RoleIdx == 3 && UQ0 != GapUseQ)
 			{
 				GapScanPendT = Tw; GapScanMark0 = ScanMarkEnd; GapScanAt = Mp;

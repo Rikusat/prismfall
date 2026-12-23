@@ -151,7 +151,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 {
 	const float EndAge = Age - F.Life, Ek = EndAge > 0.f ? EndAge : -1.f, Yr = FMath::DegreesToRadians(F.YawDeg);
 	const FLinearColor Tc0 = XGearCCCfg::TeamColor(F.Team, LocalTeam), Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
-	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos), FVector(F.Rm / 14.f));
+	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 3.f), FVector(F.Rm / 14.f));   // +3 cm = 床に描いた白い線（盤面の線）が氷の膜の上へ出ない高さ
 	if ((GX5Skip & 1) == 0) { X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.05f, 0); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
 	if ((GX5Skip & 4096) == 0) { X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 8) ? 1 : 0, 1.10f, 0); }   // 重なる板氷
