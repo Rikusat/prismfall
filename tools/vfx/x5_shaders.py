@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v34"
+VER = "x5-v35"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -584,9 +584,8 @@ float ps = 0.575; float cc = (P0 - id * 0.0125) / ps; float a = frac(cc) * ps; i
 float4 c = W5.at(AA, pow(a / 0.5, 0.83333)); float cy = floor(cc); float an = frac(r1 + cy * 0.381) * 6.2831853; float3 of = float3(cos(an) * 0.35, sin(an), 0.75 * cos(an * 1.7 + r2 * 6.0)) * lerp(12.0, 78.0, frac(r3 + cy * 0.618)); float3 p = c.xyz + of * (0.42 + 0.9 * a) + float3(0.0, 0.0, -70.0 * a * a); float3 f = camL - p; float ln = length(f); f /= max(ln, 1.0);
 float ra = r2 * 30.0 + a * lerp(-9.0, 9.0, r4); float3 rt = normalize(cross(float3(0.0, 0.0, 1.0), f) + float3(1e-5, 0.0, 0.0)); float3 up = cross(f, rt); float2 xy = float2(UV.x * cos(ra) - UV.y * sin(ra), UV.x * sin(ra) + UV.y * cos(ra)); float z = max(lerp(1.3, 4.2, r4 * r4), ln * 0.0011) * saturate(1.0 - pow(a / 0.32, 1.6)) * smoothstep(150.0, 320.0, ln); return p + (rt * xy.x + up * xy.y) * z - Lp;"""
 WAKE = """float kd = round(UV2.x); float3 lime = Col.rgb * float3(0.92, 1.18, 0.35); float3 pale = float3(0.80, 1.0, 0.42); float3 dark = float3(0.030, 0.42, 0.020); float u = UV.x; float ph = P1 > 0.0 ? saturate(1.0 - P1 / (kd > 1.5 ? 0.18 : 0.30)) : 1.0; float r2 = UV2.y; float r3 = UV3.x;
-if (kd > 1.5) { float q = abs(UV.x) + abs(UV.y); float ed = smoothstep(0.55, 0.95, q) * step(q, 1.0); return float4(lerp(lime * 2.0, pale * 5.0, saturate(0.35 * r3 + 0.6 * ed)), step(q, 1.0) * (0.55 + 0.45 * ed) * ph * P2); }
+if (kd > 1.5) { float q = abs(UV.x) + abs(UV.y); float ed = smoothstep(0.55, 0.95, q) * step(q, 1.0); return float4(lerp(lime * 2.0, pale * 5.0, saturate(0.35 * r3 + 0.6 * ed)), step(q, 1.0) * (0.55 + 0.45 * ed) * ph * lerp(1.0, P2, 0.35)); }
 float tb = P0 - W5.at(AA, u).w; float e = abs(UV.y * 2.0 - 1.0); float den5 = saturate(0.0045 / max(length(float2(ddx(u), ddy(u))), 1e-5)); float hd = pow(saturate(1.0 - u * 1.36), kd < 0.5 ? 1.20 : 1.5) * smoothstep(0.0, 0.05, u) * den5 * smoothstep(-0.002, 0.10, W5.end(AA, P0) - u + 0.10 * step(0.999, W5.end(AA, P0))); float4 n = Texture2DSample(Noise, NoiseSampler, float2(tb * 1.5 + r2 * 3.0, UV.y * 0.30 + r3 * 2.0 + UV1.x * 0.37));
-float3 tg5 = normalize(W5.at(AA, min(u + 0.03, 1.0)).xyz - W5.at(AA, max(u - 0.03, 0.0)).xyz + float3(1e-3, 0.0, 0.0)); float he5 = smoothstep(0.07, 0.38, length(cross(tg5, normalize(V)))); hd *= lerp(kd < 0.5 ? 0.20 : 0.04, 1.0, he5);
 if (kd < 0.5) { float cr = 1.0 - smoothstep(0.16, 0.50, e); float gl = pow(1.0 - e, 2.2); float br = 0.45 + 0.85 * smoothstep(0.30, 0.72, n.b); float k = saturate(1.0 - u * 1.25); return float4(lerp(dark * 1.4, lerp(lime * 2.0, pale * 5.6, saturate(cr * k * br * 0.75)), saturate(0.25 + 1.1 * k)), saturate(cr * 0.92 * br + gl * 0.34) * hd * ph * P2); }
 float st = smoothstep(0.30 + 0.34 * u, 0.86, n.b * 0.75 + 0.35 * (1.0 - e)); float bd = pow(saturate(1.0 - e * e), 1.2); return float4(lerp(dark * 1.6, lime * 1.9, saturate(1.15 - 1.3 * u + 0.5 * st)), saturate(bd * (0.10 + 0.62 * st)) * hd * ph * 0.62 * P2);"""
 # ════ 弾の出る瞬間（P0 = 撃ってからの秒）と溜め（P1 = 押している秒・P0 < 0）: UV2.x = 0 開く花びら / 1 よじれた輪 / 2 前へ散る火の粉 / 3 閃き / 4 巻き込まれる糸 / 5 小さな結晶 ════
@@ -657,7 +656,7 @@ MATS.update({
     "X5Jelly": dict( code=nc(JX + JELLY), inputs=["UV", "UV1", "UV2", "UV3", "V", "Vc", "Wp", "Pd", "Sdp"], tex=["Noise"], params=dict(P0=0.0, P1=0.0, P2=1.0, P3=1.0), vparams=dict(_L), wpo=nc(JX + JELLY_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
     "X5JHit": dict( code=nc(JX + HIT), inputs=["UV", "UV1", "UV2", "UV3", "V", "N", "Wp", "Ox", "Oy"], tex=["Noise"], params=dict(_Q), vparams=dict(_L), wpo=nc(JX + HIT_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
     "X5Vap": dict(raw=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + VAP_H + VAP), inputs=["UV", "UV1", "UV2", "UV3", "Vc", "V", "Wp", "Pd", "Sdp", "Exk"], tex=["Noise"], params=dict(_P, KN=0.90, KL=1.0), vparams=dict(_C), wpo=nc(T5 + VAP_H + VAP_WPO), wpo_inputs=_VS + ["Vc"], wpo_local=True, team=False, usage="mesh", nf=(170.0, 260.0)),
-    "X5Wake": dict( code=nc(JX + XW + WAKE), inputs=["UV", "UV1", "UV2", "UV3", "V"], tex=["Noise"], params=dict(_Q), vparams=dict(_L, **_A8), wpo=nc(JX + XW + WAKE_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(90.0, 220.0)),
+    "X5Wake": dict( code=nc(JX + XW + WAKE), inputs=["UV", "UV1", "UV2", "UV3"], tex=["Noise"], params=dict(_Q), vparams=dict(_L, **_A8), wpo=nc(JX + XW + WAKE_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(90.0, 220.0)),
     "X5Cast": dict( code=nc(JX + CAST), inputs=["UV", "UV1", "UV2", "UV3", "V", "Wp"], tex=[], params=dict(P0=-1.0, P1=0.0, P2=1.0, P3=0.0), vparams=dict(_L), wpo=nc(JX + CAST_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
     "X5JGlow": dict(code=nc(HGLOW), inputs=["Lp", "Wp", "Cp", "Ox", "Oy", "Pd", "Sdp"], tex=["Noise"], params=dict(_Q), vparams=dict(_L), team=False, usage="mesh", nf=(1.0, 2.0), onesided=True, nodepth=True),
 })

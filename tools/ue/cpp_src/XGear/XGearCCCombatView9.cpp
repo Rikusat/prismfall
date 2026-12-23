@@ -368,7 +368,10 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const UStaticMesh* Sm = X2LoadMesh(TEXT("X5Wake"));
 		const float Sr = Sm ? FMath::Max(float(Sm->GetBounds().SphereRadius), 5.f) : 20.f;
 		const float Bs = FMath::CeilToFloat((Far + 260.f) / Sr / 12.f) * 12.f;   // 網は 1 点に畳んである = 境界は跡の長さで決める（12 倍ずつ = 毎フレーム変えない）
-		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 23), TEXT("X5Wake"), TEXT("X5Wake_N"), FTransform(FRotator::ZeroRotator, H.From, FVector::OneVector), Lime, Tt, FMath::Max(HitAge, 0.f), 1.f, 0.f, 0, Bs, 0))
+		// 弾が自分へ向かって来る時（受ける側）は、糸と膜が正面で 1 つに重なって緑の塊になる → 向かって来るほど薄く（体だけで見せる）
+		const float Face = float(FVector::DotProduct(Dir, (Cp - Pos).GetSafeNormal()));
+		const float Wf = 1.f - 0.92f * FMath::SmoothStep(0.20f, 0.75f, Face);
+		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 23), TEXT("X5Wake"), TEXT("X5Wake_N"), FTransform(FRotator::ZeroRotator, H.From, FVector::OneVector), Lime, Tt, FMath::Max(HitAge, 0.f), Wf, 0.f, 0, Bs, 0))
 		{
 			static const FName An[8] = { FName(TEXT("A0")), FName(TEXT("A1")), FName(TEXT("A2")), FName(TEXT("A3")), FName(TEXT("A4")), FName(TEXT("A5")), FName(TEXT("A6")), FName(TEXT("A7")) };
 			for (int32 k = 0; k < 8; ++k) { M->SetVectorParameterValue(An[k], FLinearColor(Wk[k].X, Wk[k].Y, Wk[k].Z, Wk[k].W)); }
