@@ -5,6 +5,8 @@
 使い方:
   vf_cap.py run <札> <空 day|night|dark> <場面,場面…> [--vfx N] [--team 1|2] [--at room|mid|red|blue] [--res 1920x1080] [--extra "命令, 命令"] [--hud 0|1] [--w 640]
      … 台本を書いて走らせ、C:/xgear_tools/ri1vfx/cap/<札>/ へ枚・ログ・並べた画（<場面>.jpg）を置く（包み xgear_job.py から起こす）
+  vf_cap.py sweep <札> <空> <場面 F1|F2|O2|H1…> --sets "KD=0.6 KC=0.8; X5Slab:KE=1.5; …" [--from 2.2] [--step 0.18] …
+     … 1 回の技の中で材の数を次々に替えて 1 枚ずつ撮る（xgear.CCX5Set・開発の版だけ）。数の札は並べた画に書く
   vf_cap.py sheet <札> [--w 640] [--cols 4]        … 並べた画だけ作り直す
   vf_cap.py pick <札> <場面> <番号,番号…> <出す.jpg> [--crop x0,y0,x1,y1] [--w 960] [--cols 3]   … 選んだコマを大きく並べる
 場面 = F1 F2 F3 F6 F7 / O1 O2 O4 / W1 W2 W3 W5 / H1 H2（中身は下の表）
@@ -83,6 +85,31 @@ def build(tag, scenes, at):
     return t
 
 
+def sweep():
+    """場面の台本はそのまま・撮りだけを「組を替えて 1 枚」の並びに替える"""
+    nm = sys.argv[4]
+    dur, cmds, caps = SC[nm]
+    sets = [q.split() for q in opt("--sets").split(";") if q.strip()]
+    f, st = float(opt("--from", "2.2")), float(opt("--step", "0.18"))
+    t0 = caps[0][1]
+    cm = list(cmds)
+    for i, q in enumerate(sets):
+        a = t0 + f + st * i
+        cm.append((a - st + 0.02, "xgear.CCX5Set clear"))
+        for kv in q:
+            k, v = kv.split("=")
+            if k != "-":
+                cm.append((a - st + 0.04, "xgear.CCX5Set %s %s" % (k, v)))
+    SC[nm] = (dur, cm, [(nm, t0, "/".join("%.3f" % (f + st * i) for i in range(len(sets))))])
+    if f + st * len(sets) > dur - t0:
+        raise SystemExit("🔴 組が多すぎる（場面 %s は %.1f 秒まで）" % (nm, dur - t0))
+    d = ROOT + sys.argv[2] + "/"
+    rc = run()
+    io.open(d + "sets.txt", "w", encoding="utf-8").write("\n".join(" ".join(q) for q in sets) + "\n")
+    sheet(sys.argv[2])
+    return rc
+
+
 def run():
     tag, sky, scenes = sys.argv[2], sys.argv[3], sys.argv[4].split(",")
     d = ROOT + tag + "/"
@@ -123,10 +150,18 @@ def rows_of(tag, nm):
         if c:
             t0 = min(c)
     out = []
-    for ln in io.open(d + nm + ".txt", encoding="ascii", errors="replace"):
+    for ln in io.open(d + nm + ".txt", encoding="utf-8", errors="replace"):
         p = ln.split()
         out.append(("%s%s_%04d.jpg" % (d, nm, int(p[0])), float(p[1]) - t0))
     return out
+
+
+def label(tag, nm, i, a):
+    f = ROOT + tag + "/sets.txt"
+    if os.path.exists(f):
+        L = io.open(f, encoding="utf-8").read().splitlines()
+        return "%d) %s" % (i, L[i] if i < len(L) else "?")
+    return "%s %s %.2f 秒" % (tag, nm, a)
 
 
 def tile(items, out, cols, w, crop=None):
@@ -158,9 +193,9 @@ def sheet(tag):
     d = ROOT + tag + "/"
     for f in sorted(glob.glob(d + "*.txt")):
         nm = os.path.basename(f)[:-4]
-        if nm in ("script", "exec", "ready"):
+        if nm in ("script", "exec", "ready", "sets"):
             continue
-        it = [(p, "%s %.2f 秒" % (nm, a)) for p, a in rows_of(tag, nm) if os.path.exists(p)]
+        it = [(p, label(tag, nm, i, a)) for i, (p, a) in enumerate(rows_of(tag, nm)) if os.path.exists(p)]
         if it:
             tile(it, d + "s_" + nm + ".jpg", int(opt("--cols", "4")), int(opt("--w", "640")))
             print("  並べた画 %ss_%s.jpg（%d 枚）" % (d, nm, len(it)))
@@ -169,7 +204,7 @@ def sheet(tag):
 def pick():
     tag, nm, idx, out = sys.argv[2:6]
     it = rows_of(tag, nm)
-    sel = [(it[int(i)][0], "%s %s %.2f 秒" % (tag, nm, it[int(i)][1])) for i in idx.split(",")]
+    sel = [(it[int(i)][0], label(tag, nm, int(i), it[int(i)][1])) for i in idx.split(",")]
     c = opt("--crop")
     tile(sel, out, int(opt("--cols", "3")), int(opt("--w", "960")), tuple(float(v) for v in c.split(",")) if c else None)
     print(out)
@@ -179,6 +214,8 @@ if __name__ == "__main__":
     k = sys.argv[1] if len(sys.argv) > 1 else ""
     if k == "run":
         sys.exit(run())
+    elif k == "sweep":
+        sys.exit(sweep())
     elif k == "sheet":
         sheet(sys.argv[2])
     elif k == "pick":
