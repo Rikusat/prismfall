@@ -36,7 +36,7 @@ mel, eal, at = G["mel"], G["eal"], G["at"]
 X5S = runpy.run_path(VFXDIR + r"\x5_shaders.py")
 
 # 絵: 名前 → (U を繰り返す, V を繰り返す)
-X5_TEX = {"X5Flat": (False, False), "X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True)}
+X5_TEX = {"X5Flat": (False, False), "X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True), "X5Frs": (True, True)}
 
 
 STAGE = {"vs": False}   # 押し出しの式（頂点の段）を組み立てている間だけ True
