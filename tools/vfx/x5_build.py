@@ -767,33 +767,31 @@ def bell(s, a, c):
     return np.array([x * 100, r * 100 * math.cos(a), r * 100 * math.sin(a)])
 
 
-def g_jelly(out, M=10, NTH=7, NSH=30):
+def g_jelly(out, M=8, NTH=7, NSH=30):
     """+X = 頭。傘: UV0 = (s 頂 0〜縁 1〜裾 1.3, 角度) UV1 = 辺までの距離 a, b UV2 = (種類 0, c) UV3 = (面の乱数, 殻 0 外・1 外の裏・2 中・3 内) 色 = 辺の種類 / 3 芯 / 4 糸 / 5 欠片 / 6 にじみ"""
     rng = random.Random(23); V = []; T = []
 
     def tri(pts, shell, lat, rnd):
-        P = [bell(s, a, .35) for s, a in pts]; ar = np.linalg.norm(np.cross(P[1] - P[0], P[2] - P[0])); h = [ar / max(np.linalg.norm(P[(i + 2) % 3] - P[(i + 1) % 3]), 1e-6) for i in range(3)]; b = len(V)
+        P = [bell(s, a, .35) for s, a in pts]; ar = np.linalg.norm(np.cross(P[1] - P[0], P[2] - P[0])); h = [ar / max(np.linalg.norm(P[(i + 2) % 3] - P[(i + 1) % 3]), 1e-6) for i in range(3)]; b = len(V); ri = min(1. / max(sum(1. / max(x, 1e-6) for x in h), 1e-6), 45.) / 100.; sc = sum(q[0] for q in pts) / 3; ac = math.floor((sum(q[1] for q in pts) / 3 / (2 * math.pi) + 1.) * 512 + .5) + .1 + .8 * rnd
         for i, (s, a) in enumerate(pts):
-            e = [0., 0., 0.]; e[i] = h[i]; V.append([*P[i], 1, 0, 0, s, a / (2 * math.pi), e[0], e[1], 0, e[2], rnd, shell, *lat, 1])
+            e = [0., 0., 0.]; e[i] = h[i]; V.append([*P[i], 1, 0, 0, s, a / (2 * math.pi), e[0], e[1], .3 * sc, e[2], ac, shell + ri, *lat, 1])
         T.append([b, b + 1, b + 2])
-    rows = [0., .27, .54, .79, 1.]
-    for shell in (0, 1, 2, 3):
-        m = M if shell < 2 else (8 if shell == 2 else 6); rr = rows if shell < 2 else ([0., .34, .70, 1.] if shell == 2 else [0., .48, 1.]); off = .5 if shell == 3 else 0.; an = lambda i, j: 2 * math.pi * (j + off + (i % 2) * .5) / m; w = math.pi / m
+    rows = [0., .31, .64, 1.]
+    for shell in (0, 2, 3):
+        m = M if shell < 2 else (6 if shell == 2 else 5); rr = rows if shell < 2 else ([0., .46, 1.] if shell == 2 else [0., .55, 1.]); off = .5 if shell == 3 else 0.; an = lambda i, j: 2 * math.pi * (j + off + (i % 2) * .5) / m; w = math.pi / m
+        jt = {(p, q): (rng.uniform(-1, 1), rng.uniform(-1, 1)) for p in range(len(rr)) for q in range(m)}; top = rng.uniform(.04, .09); nw = m * 2; wr = lambda a: a
+        # 頂点を不ぞろいに動かす（そろった三角の並び = 測地線ドームに見える）。縁（s = 1）は角だけ動かす = 縁の線が 1 本で通る
+        vt = lambda p, q, turn=0.: (rr[p] + (jt[p, q % m][0] * .055 if 0 < p < len(rr) - 1 else 0.), an(p, q) + jt[p, q % m][1] * w * (.42 if p else 0.))
         for j in range(m):
-            tri([(0., an(1, j) + w), (rr[1], an(1, j)), (rr[1], an(1, j + 1))], shell, (0., 1., 1.), rng.random())
+            tri([(0., an(1, j) + w), vt(1, j), vt(1, j + 1)], shell, (0., 1., 1.), rng.random())
         for i in range(1, len(rr) - 1):
-            for j in range(m):
-                rng.random(); a0, a1 = an(i, j), an(i, j + 1); tri([(rr[i], a0), (rr[i + 1], a0 - w), (rr[i + 1], a0 + w)], shell, (0., 1., 1.), rng.random()); tri([(rr[i], a0), (rr[i + 1], a0 + w), (rr[i], a1)], shell, (1., 0., 1.), rng.random())
+            for j in range(m):                               # 上の段の頂点 (i, j) の両わきに下の段の頂点が 1 つずつ
+                k0 = j - 1 if i % 2 == 0 else j; lo = [k for k in range(-2, m + 3) if abs(an(i + 1, k) - (an(i, j) - w)) < 1e-6][0]; A, B_, C_ = vt(i, j), vt(i + 1, lo), vt(i + 1, lo + 1); D = vt(i, j + 1)
+                tri([A, B_, C_], shell, (0., 1., 1.), rng.random()); tri([A, C_, D], shell, (1., 0., 1.), rng.random())
         if shell < 2:                                        # 裾 = 1 本おきに長さの違う尖り
             i = len(rr) - 1
             for j in range(m):
-                a0, a1 = an(i, j), an(i, j + 1); tri([(1., a0), (1. + (.30, .17, .24, .14, .33)[j % 5], (a0 + a1) / 2), (1., a1)], shell, (1., 0., 1.), rng.random())
-    t = (1 + 5 ** .5) / 2; vs = [n3(p) * 100 for p in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]
-    for f in ((0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)):
-        P = [vs[i] for i in f]; n = np.cross(P[1] - P[0], P[2] - P[0]); ar = np.linalg.norm(n); q = rng.random(); b = len(V)
-        for i in range(3):
-            e = [0., 0., 0.]; e[i] = ar / np.linalg.norm(P[(i + 2) % 3] - P[(i + 1) % 3]); V.append([*P[i], *(n / ar), 0, 0, e[0], e[1], 3, e[2], q, 0, 1, 1, 1, 1])
-        T.append([b, b + 1, b + 2])
+                A, B_ = vt(i, j), vt(i, j + 1); tri([A, (1. + (.24, .13, .19, .11, .26, .15, .21, .10)[j % 8], (A[1] + B_[1]) / 2 + rng.uniform(-.1, .1)), B_], shell, (1., 0., 1.), rng.random())
     SEG = 26
     for k in range(NTH):
         b = len(V); q = rng.random()
@@ -812,22 +810,26 @@ def g_jelly(out, M=10, NTH=7, NSH=30):
     for (x, y) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         V.append([0, x * 100, y * 100, 1, 0, 0, x, y, 0, 0, 6, 0, 0, 0, 1, 1, 1, 1])
     T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]])
-    SA, CA = 36, 5                                           # 口腕 4 枚 = 傘の中から後ろへ垂れるひだの帯（同心円の的に見せない）
-    for k in range(4):
-        b = len(V); q = [round(rng.random(), 3) for _ in range(3)]
-        for i in range(SA + 1):
-            for j in range(CA):
-                V.append([30 - 230 * i / SA, 30 * math.cos(k * 1.57) + j * 3, 30 * math.sin(k * 1.57) + j * 2, 0, 0, 1, i / SA, j / (CA - 1), float(k), q[0], 7, q[1], q[2], 0, 1, 1, 1, 1])
-        for i in range(SA):
-            for j in range(CA - 1):
-                p = b + i * CA + j; T.extend([[p, p + CA, p + CA + 1], [p, p + CA + 1, p + 1]])
+    def gem(o, ax, L, r, m, idn):                            # しべ 1 本 = 両端の尖った細長い結晶（頭側 = 太い）。UV0 = (長さの割合, 番号) UV1 / UV2.y = 辺までの距離 UV2.x = 7 UV3 = (面の乱数, 本の乱数) 色 = 線を描く辺
+        ax = n3(ax); h0 = np.array([0, 0, 1.]) if abs(ax[2]) < .8 else np.array([0, 1., 0]); e1 = n3(np.cross(h0, ax)); e2 = np.cross(ax, e1); q = round(rng.random(), 3); a0 = rng.uniform(0, 6.283); ring = lambda t, k: [o + ax * (L * t) + (e1 * math.cos(a0 + 2 * math.pi * i / m) + e2 * math.sin(a0 + 2 * math.pi * i / m)) * (r * k * (1 + .22 * math.sin(i * 2.4 + idn))) for i in range(m)]
+        A, B2, a, z = ring(.16, 1.), ring(.58, .80), o, o + ax * L; tris = []
+        for i in range(m):
+            j2 = (i + 1) % m; f = round(rng.random(), 3); tris += [((a, A[j2], A[i]), (0., .16, .16), (1., 1., 1.), round(rng.random(), 3)), ((A[i], A[j2], B2[j2]), (.16, .16, .58), (1., 0., 1.), f), ((A[i], B2[j2], B2[i]), (.16, .58, .58), (1., 1., 0.), f), ((B2[i], B2[j2], z), (.58, .58, 1.), (1., 1., 1.), round(rng.random(), 3))]
+        for P, us, lat, f in tris:
+            ar = np.linalg.norm(np.cross(P[1] - P[0], P[2] - P[0])); b = len(V)
+            for i in range(3):
+                e = [0., 0., 0.]; e[i] = ar / max(np.linalg.norm(P[(i + 2) % 3] - P[(i + 1) % 3]), 1e-6); V.append([*P[i], 1, 0, 0, us[i], idn / 16., e[0], e[1], 7, e[2], f, q, *lat, 1])
+            T.append([b, b + 1, b + 2])
+    gem(np.array([66., 0, 0]), np.array([-1., .02, .02]), 168., 12.5, 6, 0)
+    for k in range(8):
+        a = 6.283 * (k + rng.uniform(-.25, .25)) / 8; ra = 15. + 11. * (k % 2) + rng.uniform(-2, 3); u = np.array([0, math.cos(a), math.sin(a)]); gem(np.array([46. - 20. * (k % 2) + rng.uniform(-6, 6), 0, 0]) + u * ra, np.array([-1., 0, 0]) + u * rng.uniform(.16, .36), (118., 78., 98., 66., 126., 72., 88., 80.)[k] * rng.uniform(.92, 1.08), rng.uniform(5.2, 8.4), 5, k + 1)
     V = np.array(V, float); T = np.array(T, np.uint32); key = -V[T].mean(1)[:, 0]; kd = V[T[:, 0], 10]
-    key = np.where(kd == 6, -1e6, np.where(kd == 3, -40., key)); T = T[np.argsort(key, kind="stable")]           # にじみ → 頂に近い殻 → 縁
+    key = np.where(kd == 6, -1e6, np.where(kd == 7, -1e5 + key, np.where(kd == 3, -40., key))); T = T[np.argsort(key, kind="stable")]           # にじみ → 頂に近い殻 → 縁
     return [out.mesh("X5Jelly", V, T, loose=True)]
 
 
-def g_hit(out, N0=40, N2=36, SEG=56, NH=8, NR=6, NS=26):
-    """当たり: UV2.x = 0 破片 / 1 輪と幕 / 2 昇る粒 / 3 床の光 / 4 巻き付く糸"""
+def g_hit(out, N0=40, N2=44, SEG=56, NH=8, NR=4, NS=26, NA=4):
+    """当たり: UV2.x = 0 破片 / 1 輪と幕 / 2 昇る粒 / 3 床の光 / 4 巻き付く糸 / 5 昇る光の弧（先と尾の細い筒）"""
     rg = random.Random(7); V = []; T = []; q3 = lambda: [round(rg.random(), 3) for _ in range(4)]
     for (x, y) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         V.append([x * 330, y * 330, 4, 0, 0, 1, x, y, 0, 0, 3, 0, 0, 0, 1, 1, 1, 1])
@@ -847,6 +849,14 @@ def g_hit(out, N0=40, N2=36, SEG=56, NH=8, NR=6, NS=26):
                 V.append([0, 0, 0, 0, 0, 1, i / NS, j, k, q[0], 4, q[1], q[2], q[3], 1, 1, 1, 1])
         for i in range(NS):
             p = b + 2 * i; T.extend([[p, p + 1, p + 3], [p, p + 3, p + 2]])
+    for k in range(NA):                                      # 弧 = 筒（UV0 = 尾 0 → 頭 1, 断面の角）
+        b = len(V)
+        for i in range(57):
+            for j in range(13):
+                V.append([0, 0, 0, 0, 0, 1, i / 56, j / 12, k, 0, 5, 0, 0, 0, 1, 1, 1, 1])
+        for i in range(56):
+            for j in range(12):
+                p = b + i * 13 + j; T.extend([[p, p + 13, p + 14], [p, p + 14, p + 1]])
     for (n, kd) in ((N0, 0), (N2, 2)):
         for k in range(n):
             q = q3(); b = len(V)

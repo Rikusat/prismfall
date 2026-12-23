@@ -202,9 +202,10 @@ def heal_shot(L, a, b, t, dur, sz=1.105, body=True, wake=True, cast=True):
         d = heal_path(a, b, min(u + .02, 1)) - heal_path(a, b, max(u - .02, 0)); d[2] *= .35; x = min(max((u - .55) / .45, 0), 1); jelly(L, heal_path(a, b, u), d, t, sz=sz * (.70 + .30 * min(u / .25, 1)) * (1 + .30 * x * x * (3 - 2 * x)))
 
 
-def jhit(L, pos, yaw, t):
+def jhit(L, pos, yaw, t, role=0):
     fw = 1. + 1.3 * min(max((np.linalg.norm(np.array(pos, float) - np.array(L.cam)) / 100. - 6.) / 14., 0.), 1.); vp = dict(Ex=(134.5, 85.5, 36., fw)); L.m5("X5Hit"); L.m5("X5Ell")
     L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), vp=vp, tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), vp=vp, tm=t)
+    q = XB.HULLS[role][1]; L.m5("X5Frst_%d" % role); L.draw("X5Frst_%d" % role, "X5JRim", pos=(pos[0], pos[1], pos[2] + 22.), yaw=yaw - 90., scale=(q, q, q), P=dict(P0=t), vp=vp, tm=t)      # 機体の峰を下から上へ昇る光
     if t < .22:      # 傘がほどけながら相手に被さる
         jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=1.44)
 

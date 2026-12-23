@@ -246,12 +246,18 @@ private:
 	bool X5On(int32 Bit);   // 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁
 	UMaterialInstanceDynamic* X5Draw(uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 Fl, float Bs, int32 SortPri);
 	void X5End();
+	// 灯（磨き込み）: 技の光が床と機体を本当に照らす。影なし・同時 6 つまで・頼まれなかったフレームは消える。強さは今の太陽の明るさに合わせる（昼 1 / 夜 約 0.2）
+	struct FX5Lamp { TWeakObjectPtr<class UPointLightComponent> L; uint64 Key = 0; uint32 Frame = 0; float Rad = 0.f; };
+	TArray<FX5Lamp> X5Lamps;
+	float X5LampK = 1.f, X5LampLux = -1.f, X5LampT = -99.f; int32 NX5Lamp[2] = { 0, 0 };   // 今の倍率・太陽の明るさ・測った時刻 / 計器: 点けた回り・上限で見送った
+	void X5Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm);
 	void TickX5();
 	void DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg);
 	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const;   // 杭の材へ、後ろに居る機体 4 台の場所
 	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
 	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg, const FVector4f* Wk);   // Wk = 飛んだ跡の 8 点（撃った所からの差 cm・何秒前か）
 	struct FGapPawn;   // 下で定める
+	bool DrawX5HullRim(const AXGearCCPawn* P, uint32 Layer, const TCHAR* Mat, const FLinearColor& Col, const FLinearColor& Ex, float Age, float EndK, float Own);   // 船体の峰と縁だけを光らせる膜（船体の網の形・材ごとに光の回り方が違う）
 	bool DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfCm, float Age, float EndK, bool bOwn);   // オーバードライブの金の照り返し（船体の峰と縁だけ・主の光と同じ角で回る）
 	bool DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP);   // 場で遅い機体の霜（船体の形の網）。戻り = 新しい見えで受け持った（前の霜と減速の欠片は出さない）
 	int32 NX5Rime[2] = { 0, 0 };   // 計器: 霜を描いた回り・噛む光を付けた回数（相手の側）
