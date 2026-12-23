@@ -51,6 +51,15 @@ def x5_input(m, nm, x, y, d, team, name):
         lp.set_editor_property("included_offsets", unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS)
         lp.set_editor_property("local_origin", unreal.LocalPositionOrigin.INSTANCE)
         return lp
+    if STAGE["vs"] and nm in d.get("prev", ("P0",)):
+        # 押し出しの時刻 = 前のコマの分も渡す（動く頂点の「動きの向き」が正しく出て、残像でぼけない）
+        cur = _input30(m, nm, x - 460, y, d, team, name)
+        dt = ex(m, unreal.MaterialExpressionDeltaTime, x - 460, y + 70)
+        sb = ex(m, unreal.MaterialExpressionSubtract, x - 260, y + 40)
+        link(cur, "", sb, "A", name); link(dt, "", sb, "B", name)
+        sw = ex(m, unreal.MaterialExpressionPreviousFrameSwitch, x, y)
+        link(cur, "", sw, "Current Frame", name); link(sb, "", sw, "Previous Frame", name)
+        return sw
     return _input30(m, nm, x, y, d, team, name)
 
 
@@ -140,6 +149,10 @@ def make_x5(key, d, team):
     m.set_editor_property("two_sided", not bool(d.get("onesided")))
     if d.get("nodepth"):
         m.set_editor_property("disable_depth_test", True)
+    if d.get("vel") and not lit5 and not opq and not masked:
+        # 半透明にも「動きの向き」を書く（濃さがこの値を越える画素だけ）= 時間で重ねる縁の処理が、動く線を残像でぼかさない
+        m.set_editor_property("output_translucent_velocity", True)
+        m.set_editor_property("opacity_mask_clip_value", float(d["vel"]))
     if lit5:
         m.set_editor_property("tangent_space_normal", False)   # 式が世界の向きの法線を返す
     cu = G["x2_custom"](m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X5{key}", G["X2S"]["PRELUDE2"])
