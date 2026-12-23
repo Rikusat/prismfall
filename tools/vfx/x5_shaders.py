@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v30"
+VER = "x5-v31"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -17,7 +17,7 @@ float4 SunD = float4(x5s, 0.0); float4 SunC = float4(ResolvedView.DirectionalLig
 """ % (KS, KA, GL)
 PV_L = "float GLU = SunC.a > 0.001 ? SunC.a : 1.0; SunC.rgb *= KL; SkyC.rgb *= KL;\n"
 # 光の色の中和: cmp5 = 日の色を打ち消す倍率（光を受ける材の基の色に KC だけ掛ける）/ glow5 = 場面の明るさに沿う「自分の光」の量（夜に昼の明るさで光らない・下限あり）
-NEU = """float3 lw5 = float3(0.2126, 0.7152, 0.0722); float sl5 = max(dot(SunC.rgb, lw5), 1e-5); float kl5 = max(dot(SkyC.rgb, lw5), 1e-5); float3 cmp5 = min(sl5 / max(SunC.rgb, sl5 * 0.35), 2.0); float dn5 = smoothstep(1.9, 2.9, sl5 / kl5) * smoothstep(0.16, 0.26, kl5 / max(GLU, 1e-4));
+NEU = """float3 lw5 = float3(0.2126, 0.7152, 0.0722); float sl5 = max(dot(SunC.rgb, lw5), 1e-5); float kl5 = max(dot(SkyC.rgb, lw5), 1e-5); float3 cmp5 = min(sl5 / max(SunC.rgb, sl5 * 0.35), 2.0); float dn5 = smoothstep(1.9, 2.9, sl5 / kl5) * smoothstep(0.16, 0.26, kl5 / max(GLU, 1e-4)); float dk5 = 1.0 - smoothstep(0.03, 0.10, kl5 / max(GLU, 1e-4));
 float glow5 = dot(SkyC.rgb * 0.80 + SunC.rgb * 0.24, float3(0.3333, 0.3333, 0.3333)) * 0.72 + 0.20 * GLU;
 """
 NEUR = NEU + """SunC.rgb = lerp(SunC.rgb, float3(sl5, sl5, sl5), KN); SkyC.rgb = lerp(SkyC.rgb, kl5 * float3(0.74, 1.02, 1.36), KN * 0.8);
@@ -219,8 +219,9 @@ float3 t0 = IC.tint(tm); float3 ab = (1.0 - t0) * (1.9 * KA5) + 0.06; float3 amb
 }
 acc += thr * t0 * amb * (0.10 + 0.40 * KG);
 // 芯の光 = 屈折した道が杭の軸のそばを通るほど明るい（見る向きで動く）
-{ float3 T0 = refract(d, n, 1.0 / 1.42); float3 cn = cross(T0, ax); float cd = abs(dot(p, cn)) / max(length(cn), 0.05); float cr = exp(-pow(cd / (r * 0.26), 2.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.25, dh)) * (1.0 - 0.6 * smoothstep(0.7, 1.0, dh)); acc += (t0 * 0.9 + 0.10) * cr * (0.10 + 0.10 * SkyC.b) * smoothstep(0.75, 0.10, dh); acc += (lerp(t0, float3(1.0, 0.40, 0.56), 0.62 * saturate((t0.r - t0.b) * 1.5)) * 0.90 + 0.10) * (glow5 * nk5) * (0.34 + 0.95 * smoothstep(0.95, 0.05, dh) + 1.60 * cr * smoothstep(1.0, 0.15, dh)); }
-{ float3 nf3 = float3(n0.x * cy - n0.y * sy, n0.x * sy + n0.y * cy, n0.z); float fj = frac(sin(j1 * 12.9 + seed) * 437.6); float fs = 0.34 + 1.00 * saturate(dot(nf3, sunw) * 0.70 + 0.22) + 0.42 * smoothstep(0.10, 0.85, nf3.z) + 0.34 * (fj - 0.5); fs *= 0.80 + 0.40 * saturate(dot(p, t1) / r * 0.7 + 0.5); { float3 T1 = refract(d, n0, 1.0 / 1.42); float3 pi5 = p + T1 * (r * 0.95); float sc5 = max(r * 4.4, 100.0); float4 ff = Texture2DSampleLevel(X5Fct, X5FctSampler, float2(dot(pi5, t1) + dot(pi5, t2), dot(pi5, ax)) / sc5 + seed * 0.37, max(log2(max(Pd * 0.70 / sc5, 0.35)), 0.0) + 0.1); fs += 0.62 * (ff.a - 0.5) * KT; fb5 = ff.b * ff.b; acc += (t0 * 0.7 + 0.3) * (amb + glow5 * nk5) * (0.30 * fb5 * KT); } fs5 = clamp(fs, 0.16, 1.34); acc *= lerp(1.0, clamp(fs, 0.16, 1.34), KF); acc *= lerp(float3(1.0, 1.0, 1.0), t0 * 0.45 + float3(0.30, 0.22, 0.55), saturate(0.78 - fs) * 1.1); acc = max(lerp(dot(acc, float3(0.30, 0.50, 0.20)).xxx, acc, 1.22), 0.0); float dk = smoothstep(0.85, 0.05, dh + 0.10 * (fj - 0.5)); acc *= lerp(float3(1.0, 1.0, 1.0), lerp(t0, float3(0.6, 0.6, 0.6), 0.35), dk * 0.62); acc = lerp(acc, dot(acc, float3(0.30, 0.45, 0.25)) * (t0 * 0.45 + 0.75), smoothstep(0.55, 1.05, dh) * 0.40); }
+{ float3 T0 = refract(d, n, 1.0 / 1.42); float3 cn = cross(T0, ax); float cd = abs(dot(p, cn)) / max(length(cn), 0.05); float cr = exp(-pow(cd / (r * 0.26), 2.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.25, dh)) * (1.0 - 0.6 * smoothstep(0.7, 1.0, dh)); acc += (t0 * 0.9 + 0.10) * cr * (0.10 + 0.10 * SkyC.b) * smoothstep(0.75, 0.10, dh); acc += (lerp(t0, float3(1.0, 0.20, 0.32), 0.62 * saturate((t0.r - t0.b) * 1.5)) * 0.94 + 0.06) * (glow5 * nk5) * (0.34 + 0.95 * smoothstep(0.95, 0.05, dh) + 1.60 * cr * smoothstep(1.0, 0.15, dh)); }
+{ float3 nf3 = float3(n0.x * cy - n0.y * sy, n0.x * sy + n0.y * cy, n0.z); float fj = frac(sin(j1 * 12.9 + seed) * 437.6); float fs = 0.34 + 1.00 * saturate(dot(nf3, sunw) * 0.70 + 0.22) + 0.42 * smoothstep(0.10, 0.85, nf3.z) + 0.34 * (fj - 0.5); fs *= 0.80 + 0.40 * saturate(dot(p, t1) / r * 0.7 + 0.5); { float3 T1 = refract(d, n0, 1.0 / 1.42); float3 pi5 = p + T1 * (r * 0.95); float sc5 = max(r * 4.4, 100.0); float4 ff = Texture2DSampleLevel(X5Fct, X5FctSampler, float2(dot(pi5, t1) + dot(pi5, t2), dot(pi5, ax)) / sc5 + seed * 0.37, max(log2(max(Pd * 0.70 / sc5, 0.35)), 0.0) + 0.1); fs += 0.62 * (ff.a - 0.5) * KT; fb5 = ff.b * ff.b; acc += (t0 * 0.7 + 0.3) * (amb + glow5 * nk5) * (0.30 * fb5 * KT); } fs5 = clamp(fs, 0.16, 1.34); acc *= lerp(1.0, clamp(fs, 0.16, 1.34), KF); acc *= lerp(float3(1.0, 1.0, 1.0), t0 * 0.45 + float3(0.30, 0.22, 0.55), saturate(0.78 - fs) * 1.1); acc = max(lerp(dot(acc, float3(0.30, 0.50, 0.20)).xxx, acc, 1.22), 0.0); float dk = smoothstep(0.85, 0.05, dh + 0.10 * (fj - 0.5)); acc *= lerp(float3(1.0, 1.0, 1.0), lerp(t0, float3(0.6, 0.6, 0.6), 0.35), dk * 0.62); acc = lerp(acc, dot(acc, float3(0.30, 0.45, 0.25)) * (t0 * 0.45 + 0.75), smoothstep(0.55, 1.05, dh) * 0.40 * (1.0 - 0.8 * nk5 / 0.68 * saturate((t0.r - t0.b) * 1.5))); }
+{ float rk5 = saturate((t0.r - t0.b) * 1.5) * nk5 / 0.68; float i5 = acc.r / max(glow5, 1e-4); float3 rp5 = i5 < 1.0 ? lerp(float3(0.62, 0.012, 0.085), float3(1.0, 0.060, 0.215), smoothstep(0.10, 1.0, i5)) : lerp(float3(1.0, 0.060, 0.215), float3(1.06, 0.36, 0.56), smoothstep(1.0, 2.7, i5)); acc = lerp(acc, rp5 * acc.r, 0.88 * rk5); }   // 夜の赤 = 明るさで色が変わる紅（宝石の見え方）
 col += acc;
 // 面ごとの太陽の当たり（霜の付いた表面の薄い拡散）
 float3 nw = float3(n.x * cy - n.y * sy, n.x * sy + n.y * cy, n.z); float ndl = saturate(dot(nw, sunw)); float eg = d2 / max(r, 1.0); float3 pa = float3(dot(p, t1) * 0.26, dot(p, t2) * 0.26, dot(p, ax) * 0.012); float nA = SP.vn3(pa + seed); float nB = SP.vn3(pa * float3(2.6, 2.6, 1.6) + seed * 1.7); float nC = SP.vn3(float3(dot(p, t1), dot(p, t2), dot(p, ax)) * 0.035 + seed * 2.3);
@@ -612,9 +613,9 @@ def nc(s):
     return re.sub(r"//[^\n]*", "", s)
 
 # 光を受ける不透明の材の出口（UE）: 式 1 つから 色と抜き・法線（世界）・粗さ・遮り・発光
-NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.12 * (1.0 - dn5)) + em.r * nr5 * float3(-0.06, 0.055, 0.115); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
-MUL5 = "lerp(lerp(t0 * 0.86 + 0.32, t0 * 0.46 + 0.62, saturate((t0.r - t0.b) * 1.5)), lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw), dn5)"      # 基の色に掛ける（昼 = 日の色の打ち消し・夜 = チームの色を少し）
-FRO5 = "lerp(lerp(t0 * 0.90 + 0.26, float3(1.30, 0.98, 1.36), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
+NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.12 * (1.0 - dn5) + 0.45 * nr5 * dk5) + em.r * nr5 * float3(-0.06, 0.055, 0.115); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
+MUL5 = "lerp(lerp(t0 * 0.86 + 0.32, lerp(t0 * 0.46 + 0.62, float3(1.18, 0.50, 0.66), dk5), saturate((t0.r - t0.b) * 1.5)), lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw), dn5)"      # 基の色に掛ける（昼 = 日の色の打ち消し・夜 = チームの色を少し）
+FRO5 = "lerp(lerp(t0 * 0.90 + 0.26, lerp(float3(1.30, 0.98, 1.36), float3(1.70, 0.92, 1.26), dk5), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
 # 自分の光の戻し: 光を受ける材では UE が発光に材の陰り（AO）を掛ける（2026-12-23・陰り 0 の計器の床が真っ黒 = 発光も 0）。昼はそのまま・夜は割り戻す（氷の割れ目の内の光が痩せない）
 EMAO = "lerp(max(saturate(ao), 0.30), 1.0, dn5)"
 # 夜のきらめき: 月は弱い（日の 1/7）ので、小さい面のきらめきだけは自分の光で起こす

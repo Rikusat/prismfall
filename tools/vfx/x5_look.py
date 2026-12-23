@@ -35,9 +35,9 @@ _SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
 for _k in LIGHTS:
     LIGHTS[_k]["SunE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SunC"], _SE)) + (0,); LIGHTS[_k]["SkyE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SkyC"], _KE)) + (0,)
     LIGHTS[_k]["SunC"], LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SunE"], LIGHTS[_k]["SkyE"]      # 式の中の SunC・SkyC も実の光（2026-12-23: 描画の太陽の値は π で割った後の値 = 白い面の明るさ）
-# 夜と終盤の暗闇は実物の材の中の値（材の光の値を画面に出した計器の撮り cal7・cal11 × 露出 0.595。暗闇 = 真っ暗の間は真上からの弱い光だけ・効果の明るさの倍率 0.5 = SunC の 4 つ目に入れて渡す）
-for _k, _s, _y in (("night", (.230, .167, .149), (.120, .110, .265)), ("dark", (.0413, .0365, .0450), (.0072, .0055, .0149))):
-    LIGHTS[_k]["SunC"] = LIGHTS[_k]["SunE"] = _s + (0.5 if _k == "dark" else 0,); LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SkyE"] = _y + (0,)
+# 夜と終盤の暗闇は実物の材の中の値（材の光の値を画面に出した計器の撮り cal7・cal11 × 露出 0.595。暗闇 = 真っ暗の間は真上からの弱い光だけ・露出は 1.189 = 効果の明るさの倍率 ExpK 0.5 はその打ち消し → 自分の光は下見の尺で 1.0 のまま）
+for _k, _s, _y in (("night", (.230, .167, .149), (.120, .110, .265)), ("dark", (.0826, .0730, .0900), (.0144, .0110, .0297))):
+    LIGHTS[_k]["SunC"] = LIGHTS[_k]["SunE"] = _s + (0,); LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SkyE"] = _y + (0,)
 SPK = XB.load_spk(D)
 XS.tables(SPK)
 for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む
@@ -222,8 +222,8 @@ def run(w, out, ts):
         return L.render(out, sheet_cols=1 if w[:5] == "field" else 2)
     if w == "fieldb":
         L = scene("day", BLUE, bg=DAYB); L.frame("青"); field(L, 6.0); return L.render(out)
-    if w in ("f1", "f1b", "f2", "f2b", "f1n", "f1bn", "f2bn"):
-        b = "b" in w; L = scene("night" if w.endswith("n") else "day", BLUE if b else RED, bg="C:/xgear_tools/ri1vfx/cap/n1/%s_0000.jpg" % w[:2].upper() if w.endswith("n") else (DAYB if b else DAY), W=1280, H=720, expo=float(os.environ.get("X5_NEX", "1.0")) if w.endswith("n") else 1.0, cam=(-302. if w[:2] == "f1" else -2002., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); field(L, (ts or [6.0])[0]); return L.render(out)
+    if w in ("f1", "f1b", "f2", "f2b", "f1n", "f1bn", "f2bn", "f1k", "f1bk", "f2bk"):
+        b = "b" in w; L = scene({"n": "night", "k": "dark"}.get(w[-1], "day"), BLUE if b else RED, bg="C:/xgear_tools/ri1vfx/cap/%s/%s_0000.jpg" % ("n1" if w[-1] == "n" else "k6", w[:2].upper()) if w[-1] in "nk" else (DAYB if b else DAY), W=1280, H=720, expo=float(os.environ.get("X5_NEX", "1.0")) if w.endswith("n") else 1.0, cam=(-302. if w[:2] == "f1" else -2002., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); field(L, (ts or [6.0])[0]); return L.render(out)
     if w in ("fs", "fsn", "fsb", "fsbn"):      # 場の出るまでの続き（ゲームの F1 と同じカメラ）
         n = w.endswith("n"); b = "b" in w; L = scene("night" if n else "day", BLUE if b else RED, bg="C:/xgear_tools/ri1vfx/cap/n1/F1_0000.jpg" if n else (DAYB if b else DAY), W=800, H=450, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88.)
         for t in ts or [.08, .16, .22, .30, .45, .70, 1.0, 1.36, 1.42, 1.50, 1.65, 2.0]:
