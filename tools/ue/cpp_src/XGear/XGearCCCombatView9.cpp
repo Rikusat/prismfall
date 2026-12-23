@@ -43,11 +43,11 @@ namespace
 	int32 GX5Lamp = 1;
 	FAutoConsoleVariableRef CVarX5Lamp(TEXT("xgear.CCRiVfxLamp"), GX5Lamp,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・見比べと重さの切り分け用）: 1 = 技の光が床と機体を照らす灯を点ける（影なし・同時 6 つまで・既定）。0 = 点けない"), ECVF_Cheat);
-	int32 GX5Op = 0;
+	int32 GX5Op = 2;
 	FAutoConsoleVariableRef CVarX5Op(TEXT("xgear.CCRiVfxOpaque"), GX5Op,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ）: 1 = 杭を不透明の材で描く（重さと画の比べ用）。0 = 既定 = 半透明"), ECVF_Cheat);
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画の比べ用）: 2 = 後ろに機体が居る杭とカメラのそばの杭だけ半透明・ほかは不透明（既定・軽い）。0 = 杭を全部 半透明。1 = 全部 不透明"), ECVF_Cheat);
 #else
-	const int32 GX5Skip = 0, GX5Sh = 9, GX5Op = 0, GX5Map = 1, GX5Lamp = 1;
+	const int32 GX5Skip = 0, GX5Sh = 9, GX5Op = 2, GX5Map = 1, GX5Lamp = 1;
 #endif
 #if !UE_BUILD_SHIPPING
 	// 材の数を試合の途中で上書きする口（開発の版だけ・見えの調子を 1 本のランで並べて選ぶため）。「材の名前の一部:数の名前」で 1 つの材だけにも掛かる
@@ -85,7 +85,7 @@ int32 AXGearCCCombatView::X5Ready()
 	{
 		X5ReadyBits = 0;
 		auto All = [&](std::initializer_list<const TCHAR*> Ms, std::initializer_list<const TCHAR*> Mt) { bool b = true; for (const TCHAR* N : Ms) { b = (X2LoadMesh(N) != nullptr) && b; } for (const TCHAR* N : Mt) { b = (X2LoadMat(N) != nullptr) && b; } return b; };
-		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
+		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5SlabS"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5SpikeO_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N"), TEXT("X5OdRim_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JBody_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N"), TEXT("X5JRim_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
@@ -95,7 +95,7 @@ int32 AXGearCCCombatView::X5Ready()
 	return X5ReadyBits;
 }
 
-// 1 つ描く。Fl = 1 影を落とす / 2 三角を遠い順に並べる（半透明の立体）。Bs = 境界の倍率（材が網を動かす物）
+// 1 つ描く。Fl = 1 影を落とす / 2 三角を遠い順に並べる（半透明の立体）/ 4 形が止まっている / 8 影だけ（画には描かない）。Bs = 境界の倍率（材が網を動かす物）
 UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* MeshN, const TCHAR* MatN, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 Fl, float Bs, int32 SortPri)
 {
 	UStaticMesh* Sm = X2LoadMesh(MeshN);
@@ -129,6 +129,10 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 	const EShadowCacheInvalidationBehavior Sb = (Fl & 4) ? ((GX5Sh & 32) ? EShadowCacheInvalidationBehavior::Static : EShadowCacheInvalidationBehavior::Rigid) : EShadowCacheInvalidationBehavior::Auto;   // 4 = 形が止まっている = 影を使い回す（材の押し出しが在ると、動いていなくても毎フレーム影を描き直していた = 場 1 つで GPU 約 0.5 ms）
 	if (C->ShadowCacheInvalidationBehavior != Sb) { C->ShadowCacheInvalidationBehavior = Sb; if (bSh) { C->MarkRenderStateDirty(); } }
 	if (C->CastShadow != bSh) { C->SetCastShadow(bSh); }
+	const bool bSo = (Fl & 8) != 0;
+	const bool bVo = (Fl & 4) == 0 || bTri || (GX5Sh & 256) != 0;   // 形が止まった不透明の物は「動きの向き」を描かない（描かなければ、画面の奥行きとカメラの動きから正しく出る）。半透明の杭は要る。見比べ = xgear.CCRiVfxShadow に 256 を足すと前の描き方
+	if (bool(C->bWorldPositionOffsetWritesVelocity) != bVo) { C->bWorldPositionOffsetWritesVelocity = bVo; C->MarkRenderStateDirty(); }
+	if (C->bRenderInMainPass == bSo) { C->SetRenderInMainPass(!bSo); C->SetRenderInDepthPass(!bSo); }
 	if (C->bSortTriangles != bTri) { C->bSortTriangles = bTri; C->MarkRenderStateDirty(); }
 	if (!FMath::IsNearlyEqual(C->BoundsScale, Bs)) { C->SetBoundsScale(Bs); }
 	if (C->TranslucencySortPriority != SortPri) { C->SetTranslucentSortPriority(SortPri); }
@@ -386,14 +390,30 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 6.f), FVector(F.Rm / 14.f));   // +6 cm = 床に描いた白い線（盤面の線 = 床から +4 cm）が氷の膜（いちばん低い所 1 cm）の上へ出ない高さ
 	UTexture2D* Fm = X5FloorMap(F, Age);
 	auto Mp = [Fm](UMaterialInstanceDynamic* M) { if (M && Fm) { M->SetTextureParameterValue(TEXT("FMap"), Fm); } return M; };
-	if ((GX5Skip & 1) == 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.05f, 0)); }
+	if ((GX5Skip & 1) == 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, Age > 0.40f ? 4 : 0, 1.05f, 0)); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
 	const int32 Still = (Age > 1.95f && Ek < 0.f && (GX5Sh & 16) == 0) ? 4 : 0;   // 凍り終わり（いちばん遅い板 = 1.75 秒）〜終わりの始まり = 形が動かない。見比べ = xgear.CCRiVfxShadow に 16 を足すと前の描き方
-	if ((GX5Skip & 4096) == 0) { Mp(X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 8) ? 1 : 0) | Still, 1.10f, 0)); }   // 重なる板氷
+	if ((GX5Skip & 4096) == 0)   // 重なる板氷。影は、大きい板だけの軽い網 X5SlabS（三角 約 1/10・同じ材の押し出しで一緒に動く）が落とす
+	{
+		Mp(X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 128) ? 1 : 0) | Still, 1.10f, 0));
+		if ((GX5Sh & 8) != 0) { Mp(X5Draw(VK(Obj, 8), TEXT("X5SlabS"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, 1 | 8 | Still, 1.10f, 0)); }
+	}
 	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 2) ? 1 : 0) | Still, 1.15f, 0)); }
-	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.15f, 0)); }
+	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
 	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0)); }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
-	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f) { X5Holes(Mp(X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2) | Still, 1.10f, 0)), F.Pos, F.Rm * 100.f, LocalTeam); }
+	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f)
+	{
+		// 杭 126 本。後ろに機体が居る杭とカメラのすぐそばの杭だけ半透明（Sel 1）・ほかは不透明（Sel 2 = 重なった奥の杭を塗り直さない = 半分の重さ）。どちらに入るかは材の押し出しが杭ごとに決める（2 つの網で同じ式 = 必ず片方だけに出る）。終わりに薄れて塊へ替わる間は全部 半透明（Sel 0）
+		const bool bHy = GX5Op == 2 && Ek < 0.f;
+		static const FName NSel(TEXT("Sel"));
+		auto Put = [&](uint32 Lay, bool bOp, float Sel)
+		{
+			UMaterialInstanceDynamic* M = Mp(X5Draw(VK(Obj, Lay), TEXT("X5Spike"), bOp ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (bOp ? 0 : 2) | Still, 1.10f, 0));
+			if (M) { M->SetScalarParameterValue(NSel, Sel); X5Holes(M, F.Pos, F.Rm * 100.f, LocalTeam); }
+		};
+		if (bHy || GX5Op == 1) { Put(9, true, bHy ? 2.f : 0.f); }
+		if (GX5Op != 1) { Put(4, false, bHy ? 1.f : 0.f); }
+	}
 	if ((GX5Skip & 16) == 0) { Mp(X5Draw(VK(Obj, 6), TEXT("X5Vap"), TEXT("X5Vap_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.25f, 1)); ++NX5Lay[0]; }   // 冷気と粉: 溜めの筋 → 凍る瞬間の閃き → 波の先と杭の根元のしぶき → 床を這う冷気と漂う粒（杭の後に描く）
 }
 

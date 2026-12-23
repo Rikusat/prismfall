@@ -474,10 +474,34 @@ def slab_mesh(sl, hf, seed=33):
                         continue
                     tri(vt(cw, c, ap), vt(w[i], p, 0.), vt(w[(i + 1) % m], r2, 0.))
             else:
-                b = [vt(w[i], q[i], 0. if fk == 1 else (h * .5 - q[i][2])) for i in range(m)]
+                wm = min(max(np.linalg.norm(np.cross(p - q[i], n3(q[(i + 1) % m] - q[i]))) for p in q) for i in range(m) if np.linalg.norm(q[(i + 1) % m] - q[i]) > 1e-3) if fk == 1 else 0.
+                b = [vt(w[i], q[i], wm if fk == 1 else (h * .5 - q[i][2])) for i in range(m)]
                 for i in range(1, m - 1):
                     tri(b[0], b[i], b[i + 1])
     return np.array(V, float), np.array(T, np.uint32)
+
+
+def slab_shadow(V, T, keep=.82):
+    """板氷の影だけの軽い網 X5SlabS: 大きい板だけ（底の面積の合計の keep まで）、いちばん外の頂点の凸の包み。頂点は元の頂点の写し = 材の押し出しで板と一緒に動く。見える板 X5Slab は影を落とさない（影の描き直しが約 1/8 の三角で済む）"""
+    g = np.random.default_rng(3); k = np.round(V[:, 6:8], 2); _, inv = np.unique(k, axis=0, return_inverse=True); inv = inv.reshape(-1); o = np.argsort(inv, kind="stable"); cut = np.flatnonzero(np.diff(inv[o])) + 1; G = np.split(o, cut); ar = np.array([np.ptp(V[i, 0]) * np.ptp(V[i, 1]) for i in G]); od = np.argsort(-ar); big = od[:int(np.searchsorted(np.cumsum(ar[od]), keep * ar.sum())) + 1]
+    D = np.array([(math.cos(a), math.sin(a), z) for z in (-.9, .9) for a in np.arange(5) * 2 * math.pi / 5 + (.3 if z > 0 else .9)], float); V2 = []; T2 = []
+    for q in big:
+        i = G[q]; P = V[i, :3]; c = P.mean(0); x = P - c; w, e = np.linalg.eigh(x.T @ x); loc = (x @ e) / np.maximum(np.abs(x @ e).max(0), 1e-6); ex = sorted({int(np.argmax(loc @ d)) for d in D})
+        Q = P[ex]; pts = []
+        for a, p_ in zip(ex, Q):                              # 同じ場所の写しは 1 つに
+            if all(np.linalg.norm(p_ - P[b]) > .6 for b in pts):
+                pts.append(a)
+        Q = P[pts] + g.normal(size=(len(pts), 3)) * 1e-2; b0 = len(V2); V2 += [V[i[a]] for a in pts]; n = len(pts); c = Q.mean(0)
+        for a in range(n):
+            for b in range(a + 1, n):
+                for d in range(b + 1, n):
+                    m = np.cross(Q[b] - Q[a], Q[d] - Q[a]); l = np.linalg.norm(m)
+                    if l < 1e-6:
+                        continue
+                    h = (Q - Q[a]) @ (m / l)
+                    if (h < 1e-6).all() or (h > -1e-6).all():
+                        T2 += [b0 + a, b0 + b, b0 + d] if (h > -1e-6).all() else [b0 + a, b0 + d, b0 + b]      # 巻きが法線と逆 = UE の表
+    return np.array(V2, float), np.array(T2, np.uint32), len(big)
 
 
 def layout(mh, seed=7, sl=()):
@@ -602,7 +626,7 @@ def chunk_kind(V):
 def g_ice(out):
     """床: 起伏の絵 X5MacA / X5MacB・膜の網 X5Film・かけらの網 X5ChunkB / X5ChunkS。1 回目 = 山だけ積む → 起伏 → その起伏で散らばりまで積む → 起伏を焼き直す"""
     spk = [(q["bx"], q["by"], q["rm"], q["tier"]) for q in spike_rec()]; sl = slab_layout(spk); _, _, H0, _ = layout(None, sl=sl); h0, _, _, _, _ = macro(H0.a, spk=spk); B, S, H, info = layout(h0, sl=sl); h, bd, A, Bm, st = macro(H.a, spk=spk)
-    V, T = slab_mesh(sl, h); tipr = np.hypot(V[:, 0], V[:, 1]); Ls = np.array([q[3] for q in sl]); st.update(slabs=len(sl), slab_L=[round(float(v), 1) for v in np.percentile(Ls, [10, 50, 90, 100])], slab_tris=len(T) // 3, slab_out=round(float(tipr.max()), 1), slab_top=round(float(V[:, 2].max()), 1)); o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h)), out.mesh("X5Slab", V, T)]
+    V, T = slab_mesh(sl, h); tipr = np.hypot(V[:, 0], V[:, 1]); Ls = np.array([q[3] for q in sl]); st.update(slabs=len(sl), slab_L=[round(float(v), 1) for v in np.percentile(Ls, [10, 50, 90, 100])], slab_tris=len(T) // 3, slab_out=round(float(tipr.max()), 1), slab_top=round(float(V[:, 2].max()), 1)); o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h)), out.mesh("X5Slab", V, T)]; VS, TS, nS = slab_shadow(V, T); o.append(out.mesh("X5SlabS", VS, TS)); st.update(shadow_slabs=nS, shadow_tris=len(TS) // 3)
     if tipr.max() > FIELD_CM + 35:
         raise SystemExit("🔴 板氷の先が 14.0 + 0.35 m の外へ出た: %.1f" % tipr.max())
     for nm, b in (("X5ChunkB", B), ("X5ChunkS", S)):
@@ -1483,7 +1507,7 @@ def g_flat(out):
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), sws=(g_sws, ["T:X5Sws"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), sws=(g_sws, ["T:X5Sws"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5SlabS", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

@@ -42,7 +42,7 @@ namespace
 		TEXT("CC RI1 段 1（開発の版だけ・見えだけ・規則と網に触らない）: 値を置くと 1 回出して 0 に戻る。1 = スローフィールド（自機の足元・半径 14 m・8 秒）/ 2 = 回復の弾（自機からいちばん近い機体へ・居なければ 30 m 前へ）/ 3 = リボンが組めるかの試し（自機の 6 m 前で 5 秒 回る）"), ECVF_Cheat);
 	int32 GRiDemoPin = 0;
 	FAutoConsoleVariableRef CVarRiDemoPin(TEXT("xgear.CCRiDemoPin"), GRiDemoPin,
-		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: 1 = スローフィールド / 2 = 回復の弾 / 3 = オーバードライブの金のオーラ（自機・xgear.CCRiDemoFoe 1 = いちばん近いほかの機体）を、xgear.CCRiDemoT の秒で止めた姿で描き続ける（時間を止めた撮る口 17 から置く）。0 = 既定 = 描かない"), ECVF_Cheat);
+		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: 9 = 場 2 つ + 弾 2 発 + オーラ 2 つを止めて並べる（重さの切り分け用）/ 1 = スローフィールド / 2 = 回復の弾 / 3 = オーバードライブの金のオーラ（自機・xgear.CCRiDemoFoe 1 = いちばん近いほかの機体）を、xgear.CCRiDemoT の秒で止めた姿で描き続ける（時間を止めた撮る口 17 から置く）。0 = 既定 = 描かない"), ECVF_Cheat);
 	float GRiDemoT = 0.f;
 	FAutoConsoleVariableRef CVarRiDemoT(TEXT("xgear.CCRiDemoT"), GRiDemoT,
 		TEXT("CC RI1 段 1（開発の版だけ・撮り用）: xgear.CCRiDemoPin の姿の秒（出してからの秒。スローフィールドは 8.0 を越えると砕ける所）"), ECVF_Cheat);
@@ -934,11 +934,11 @@ void AXGearCCCombatView::TickX3(float Dt)
 	{
 		SPinSig = PinSig;
 		X3PinKind = GRiDemoPin;
-		if (X3PinKind == 1 && Me)
+		if ((X3PinKind == 1 || X3PinKind == 9) && Me)
 		{
 			X3PinF = FX3Field(); X3PinF.Pos = Floor(Me->GetActorLocation() + Me->GetActorForwardVector() * (GRiDemoFwd * 100.f)); X3PinF.Rm = 14.f; X3PinF.Team = GRiDemoFoe ? 1 - Me->Team : Me->Team; X3PinF.Life = KFieldLife; X3PinF.Seed = 0.37f; X3PinF.YawDeg = 133.f;
 		}
-		else if (X3PinKind == 2 && Me)
+		if ((X3PinKind == 2 || X3PinKind == 9) && Me)
 		{
 			X3PinH = FX3Heal();
 			const FVector Mp = Me->GetActorLocation(), Fw = Me->GetActorForwardVector();
@@ -960,19 +960,30 @@ void AXGearCCCombatView::TickX3(float Dt)
 		if (APlayerController* PCo = W->GetFirstPlayerController()) { PCo->GetPlayerViewPoint(Cp, Cr); }
 		DrawX3Od(XK(Slot, 0), XK(Slot, 1), Tp, float(Tg->GetActorRotation().Yaw), true, float(Floor(Tp).Z), Ex, T, FMath::Clamp((T - 4.f) / 0.35f, 0.f, 1.f), Tg == Me, Cp);
 	};
-	if (X3PinKind == 3 && Me)
+	if ((X3PinKind == 3 || X3PinKind == 9) && Me)
 	{
 		AXGearCCPawn* Tg = Me;
 		if (GRiDemoFoe != 0) { float Bd = 1.0e9f; for (AXGearCCPawn* P : FrPawns) { if (P && P != Me && !P->bDead) { const float D = float(FVector::Dist(P->GetActorLocation(), Me->GetActorLocation())); if (D < Bd) { Bd = D; Tg = P; } } } }
 		DemoOd(Tg, 3, GRiDemoT);
 	}
 	if ((GRiDemoLoop & 4) != 0) { uint32 Sl = 40; for (AXGearCCPawn* P : FrPawns) { if (P && P->RoleIdx == 0 && Sl < 50) { DemoOd(P, Sl++, FMath::Fmod(Tw, 5.5f)); } } }
-	if (X3PinKind == 1) { if (DrawX3Field(1, X3PinF, GRiDemoT, Lt, false)) { ++NX3[2]; } }
-	else if (X3PinKind == 2)
+	if (X3PinKind == 1 || X3PinKind == 9) { if (DrawX3Field(1, X3PinF, GRiDemoT, Lt, false)) { ++NX3[2]; } }
+	if (X3PinKind == 9 && Me)
+	{
+		// 一番重い組み合わせを止めて並べる（重さの切り分け用）: 自機の足元の場 + 30 m 前の敵の場 + 弾 2 発（飛ぶ途中）+ オーラ 2 つ（自機 + 12 m 前の空中の仮の機体）
+		const FVector Fw9 = FRotator(0.f, float(Me->GetActorRotation().Yaw), 0.f).Vector();
+		FX3Field F9 = X3PinF; F9.Pos = Floor(X3PinF.Pos + Fw9 * 3000.f + FVector(0.f, 0.f, 200.f)); F9.Team = 1 - X3PinF.Team; F9.Seed = 0.61f; F9.YawDeg = 20.f;
+		if (DrawX3Field(3, F9, GRiDemoT, Lt, false)) { ++NX3[2]; }
+		FVector Cp9 = FVector::ZeroVector; FRotator Cr9 = FRotator::ZeroRotator;
+		if (APlayerController* PCo = W->GetFirstPlayerController()) { PCo->GetPlayerViewPoint(Cp9, Cr9); }
+		const FVector Tp9 = Me->GetActorLocation() + Fw9 * 1200.f + Me->GetActorRightVector() * 350.f;
+		DrawX3Od(XK(4, 0), XK(4, 1), Tp9, float(Me->GetActorRotation().Yaw) + 160.f, true, float(Floor(Tp9).Z), FVector(134.f, 85.f, 36.f), GRiDemoT, 0.f, false, Cp9);
+	}
+	for (int32 Hi = 0; Hi < (X3PinKind == 9 ? 2 : (X3PinKind == 2 ? 1 : 0)); ++Hi)
 	{
 		// 止めた姿の糸: 過ぎた道の控えを、その秒の手前 0.4 秒ぶんの道から作り直す（時間が止まっていても同じ姿）
 		X3PinH.Trail.Reset();
-		const float Tt = GRiDemoT - X3PinH.LockSec;
+		const float Tt = X3PinKind == 9 ? (Hi == 0 ? 0.55f : 1.15f) : GRiDemoT - X3PinH.LockSec;
 		if (Tt > 0.f)
 		{
 			const FVector To = X3PinH.ToPos;
@@ -994,7 +1005,7 @@ void AXGearCCCombatView::TickX3(float Dt)
 				X3PinH.Trail.Add(FVector4f(float(Ps.X), float(Ps.Y), float(Ps.Z), Tw - 0.02f * float(s)));
 			}
 		}
-		if ((GRiDemoOld == 1) ? DrawX3Heal(2, X3PinH, Tt, Tw, false) : ((GRiDemoOld == 2) ? DrawX3Heal2(2, X3PinH, Tt, Tw, false) : DrawX3Heal3(2, X3PinH, Tt, Tw, false))) { ++NX3[3]; }
+		if ((GRiDemoOld == 1) ? DrawX3Heal(2 + 10 * uint32(Hi), X3PinH, Tt, Tw, false) : ((GRiDemoOld == 2) ? DrawX3Heal2(2 + 10 * uint32(Hi), X3PinH, Tt, Tw, false) : DrawX3Heal3(2 + 10 * uint32(Hi), X3PinH, Tt, Tw, false))) { ++NX3[3]; }
 	}
 	if (RiReal != 0 || X3RealF.Num() > 0 || X3RealH.Num() > 0) { TickX3Real(W, Tw, Lt, Me); }   // 🔴 RI1 段 2
 	if (Tw - X3LogT >= 10.f || Tw < X3LogT)
