@@ -86,6 +86,8 @@ def build(tag, scenes, at):
         dur, cmds, caps = SC[s]
         if sk == "x":
             cmds = [c for c in cmds if "skill:" not in c[1]]
+        elif sk == "h":                                                # 機体の前照灯を消す（白い照りが灯のせいかの名指し用）
+            cmds = [(0.0, "xgear.CCHeadMul 0"), (0.05, "xgear.CCTeamColor 1"), (0.10, "xgear.CCTeamColor " + opt("--team", "2"))] + cmds + [(dur - 0.02, "xgear.CCHeadMul 1")]
         elif sk:
             cmds = [(0.0, "xgear.CCRiVfxSkip " + sk)] + cmds + [(dur - 0.02, "xgear.CCRiVfxSkip 0")]
         caps = [(n + ("_s" + sk if sk else ""), dt, sp) for n, dt, sp in caps]
