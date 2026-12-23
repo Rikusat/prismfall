@@ -117,7 +117,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 		{
 			uint8* Prev = WallMaskSeen.Find(Wl);
 			if (!Prev) { WallMaskSeen.Add(Wl, Wl->Mask); continue; }
-			const uint8 Lost = uint8(*Prev & ~Wl->Mask);
+			const uint8 Before = *Prev, Lost = uint8(*Prev & ~Wl->Mask);
 			*Prev = Wl->Mask;
 			if (Lost == 0 || NowS < Wl->SolidTime || NowS > Wl->EndTime - 0.05f) { continue; }
 			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
@@ -127,7 +127,7 @@ void AXGearCCCombatView::TickFx2(float Dt)
 				if (Wl->IsCrest() && X5On(8))   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 8）: 節の形のままの厚い破片 = 撃った側の反対へ飛ぶ
 				{
 					const FVector Nf = Wl->GetActorLocation() + Wl->GetActorRightVector() * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f);
-					AddX5Break(Nf, float(Wl->GetActorRotation().Yaw), i, int32(Wl->Team), X5PushOf(Wl, Nf), 0.f);
+					AddX5Break(Nf, float(Wl->GetActorRotation().Yaw), i, int32(Wl->Team), X5PushOf(Wl, Nf), 0.f, Wl, Before);
 					XGearCCFeel::NearBlast(W, Np, 18.f, 0.5f);
 				}
 				else { XGearCCFx2::Shatter(W, Np, Wl->GetActorForwardVector(), int32(Wl->Team), Ltb, 0); }

@@ -1306,7 +1306,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 					if ((Lost & (1 << i)) == 0) { continue; }
 					if (Wl->IsCrest() && X5On(8))   // 🔴 RI1 VFX の磨き込み: 外れた節も、割れと同じ見え（進む向きへ砕けて落ちる）。前の見え = 白い羽の形の粒と、太い白線の塊
 					{
-						AddX5Break(Wp + Rt * (float(i - 2) * Skill::WallNodeWM * 100.f), Yaw, i, int32(Wl->Team), 1.f, 0.f);
+						AddX5Break(Wp + Rt * (float(i - 2) * Skill::WallNodeWM * 100.f), Yaw, i, int32(Wl->Team), 1.f, 0.f, Wl, Gw->NodeBits);
 						++NGap[22];
 						continue;
 					}

@@ -10,10 +10,13 @@
 #include "XGearCCCfg.h"
 #include "XGearCCFx2.h"
 #include "XGearCCTuning.h"
+#include "XGearCCStake.h"
 #include "XGearCCWall.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "TextureResource.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -30,11 +33,14 @@ namespace
 	int32 GX5Sh = 9;
 	FAutoConsoleVariableRef CVarX5Sh(TEXT("xgear.CCRiVfxShadow"), GX5Sh,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷。既定 9"), ECVF_Cheat);
+	int32 GX5Map = 1;
+	FAutoConsoleVariableRef CVarX5Map(TEXT("xgear.CCRiVfxMap"), GX5Map,
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・見比べ用）: 1 = 氷を床の形に沿わせ、床の無い所には張らない（既定）。0 = 平らな円のまま"), ECVF_Cheat);
 	int32 GX5Op = 0;
 	FAutoConsoleVariableRef CVarX5Op(TEXT("xgear.CCRiVfxOpaque"), GX5Op,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ）: 1 = 杭を不透明の材で描く（重さと画の比べ用）。0 = 既定 = 半透明"), ECVF_Cheat);
 #else
-	const int32 GX5Skip = 0, GX5Sh = 9, GX5Op = 0;
+	const int32 GX5Skip = 0, GX5Sh = 9, GX5Op = 0, GX5Map = 1;
 #endif
 #if !UE_BUILD_SHIPPING
 	// 材の数を試合の途中で上書きする口（開発の版だけ・見えの調子を 1 本のランで並べて選ぶため）。「材の名前の一部:数の名前」で 1 つの材だけにも掛かる
@@ -56,6 +62,7 @@ namespace
 	float Eo3(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }
 	uint64 VK(uint32 Obj, uint32 Layer) { return (uint64(0x59) << 56) | (uint64(Obj & 0xFFFFFF) << 8) | uint64(Layer & 0xFF); }   // X5 の器の鍵（器が別 = X2 の鍵とぶつからない）
 	const float KBrkSec = 1.45f;   // 破片の長さ 秒
+	const float KMeltSec = 0.11f;  // 割れの始めに、割れる直前の壁の見えを重ねて溶かす長さ 秒
 }
 
 int32 XGearCCFx2::RiVfx() { return GRiVfx; }
@@ -94,6 +101,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 		UStaticMeshComponent* Cn = (Ci >= 0) ? X5Pool[Ci].Get() : TakeComp(X5Pool, Ci, 64);
 		if (!Cn || Ci < 0) { ++NX5Full; return nullptr; }
 		while (X5PoolMids.Num() <= Ci) { X5PoolMids.Add(nullptr); X5PoolMat.Add(nullptr); }
+		Cn->SetAffectDistanceFieldLighting(false);        // 🔴 距離場の陰（空の光のさえぎり）から外す: 材が網を動かして隠している間も、元の網の形（半径 14 m の円）で床が茶色く暗くなっていた
+		Cn->SetAffectDynamicIndirectLighting(false);
 		Cn->SetVisibility(true);
 		I = &X5Insts.Add(Key);
 		I->Comp = Ci;
@@ -170,19 +179,131 @@ void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld
 	for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], k < C.Num() ? C[k].V : FLinearColor(0.f, 0.f, 0.f, 0.f)); }
 }
 
+// ════ 床の地図（見えだけ・規則は読まない）: 場の四角 30 × 30 m を 48 × 48 の線で上から測る。出してから 0.18 秒で測り終える（氷が見え始めるのは 0.25 秒）
+//   値 = R 場の床からの高さの差 cm・G 床が在る 1 / 無い 0（効く高さの幅 = XGearCCStake と同じ・急な面は床と見ない・0.5 m より高い段の縁は切る = 氷が崖を伝って伸びない）
+UTexture2D* AXGearCCCombatView::X5FloorMap(const FX3Field& F, float Age)
+{
+	static constexpr int32 N = 48;
+	static constexpr float Cell = 3000.f / float(N);
+	UWorld* W = GetWorld();
+	if (!X5FlatTex) { X5FlatTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/XGear/VFX2/T_X2_X5Flat.T_X2_X5Flat"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+	if (!W || GX5Map == 0 || F.Rm <= 0.f) { return X5FlatTex; }
+	const float Tw = float(W->GetTimeSeconds()), S = F.Rm / 14.f;
+	int32 Ix = -1, Free = -1;
+	for (int32 i = 0; i < X5Maps.Num(); ++i)
+	{
+		const FX5Map& Q = X5Maps[i];
+		if (Q.Rm == F.Rm && FMath::Abs(Q.Yaw - F.YawDeg) < 0.01f && Q.Pos.Equals(F.Pos, 1.0)) { Ix = i; break; }
+		if (Free < 0 && (Tw - Q.Tw > 1.f || Tw < Q.Tw)) { Free = i; }
+	}
+	if (Ix < 0)
+	{
+		if (Free < 0 && X5Maps.Num() < 6) { Free = X5Maps.AddDefaulted(); X5MapTex.Add(nullptr); }
+		if (Free < 0) { return X5FlatTex; }   // 同時に 6 つより多い場 = 平らのまま
+		Ix = Free;
+		FX5Map& Nw = X5Maps[Ix];
+		Nw = FX5Map(); Nw.Pos = F.Pos; Nw.Yaw = F.YawDeg; Nw.Rm = F.Rm; Nw.H.SetNumZeroed(N * N); Nw.Ok.SetNumZeroed(N * N);
+	}
+	FX5Map& M = X5Maps[Ix];
+	M.Tw = Tw;
+	if (M.bFin) { return (M.bFlat || !X5MapTex[Ix]) ? X5FlatTex.Get() : X5MapTex[Ix].Get(); }
+	const double T0 = FPlatformTime::Seconds();
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Qp(SCENE_QUERY_STAT(XGearCCX5Map), false);
+	for (const AXGearCCWall* Wl : FrWalls) { if (Wl) { Qp.AddIgnoredActor(Wl); } }   // 結晶の壁は床と見ない
+	const FRotator Yr(0.f, F.YawDeg, 0.f);
+	const float Lo = -XGearCCStake::BelowM * 100.f - 15.f, Hi = XGearCCStake::AboveM * 100.f - 15.f;   // 機体の底の高さの幅 − 浮く高さ 15 cm
+	const int32 Cap = Age > 0.25f ? 600 : FMath::Max(200, FMath::CeilToInt(float(N * N) * W->GetDeltaSeconds() / 0.18f));
+	for (int32 q = 0; M.Done < N * N && q < Cap; ++M.Done)
+	{
+		const float Lx = (float(M.Done % N) + 0.5f) * Cell - 1500.f, Ly = (float(M.Done / N) + 0.5f) * Cell - 1500.f;
+		if (Lx * Lx + Ly * Ly > 1560.f * 1560.f) { M.Ok[M.Done] = 2; continue; }   // 円の外の角 = 測らない
+		++q; ++M.Lines;
+		const FVector P = FVector(F.Pos) + Yr.RotateVector(FVector(Lx * S, Ly * S, 0.f));
+		for (const float Up : { Hi + 15.f, 60.f })   // 上の階の床や高い物の中から始まった時は、低い所から測り直す
+		{
+			FHitResult Hr;
+			if (!W->LineTraceSingleByObjectType(Hr, P + FVector(0.f, 0.f, Up), P + FVector(0.f, 0.f, Lo), Obj, Qp)) { break; }
+			if (Hr.bStartPenetrating) { continue; }
+			const float Dz = float(Hr.ImpactPoint.Z - F.Pos.Z);
+			if (Hr.ImpactNormal.Z > 0.6 && Dz > Lo && Dz < Hi) { M.Ok[M.Done] = 1; M.H[M.Done] = Dz / S; }
+			break;
+		}
+	}
+	++M.Frames;
+	if (M.Done >= N * N)
+	{
+		M.bFin = true;
+		TArray<float> G; G.SetNumZeroed(N * N);
+		int32 NIn = 0, NOk = 0, NStep = 0; float Mn = 0.f, Mx = 0.f;
+		for (int32 y = 0; y < N; ++y) { for (int32 x = 0; x < N; ++x)
+		{
+			const int32 i = y * N + x;
+			const float Lx = (float(x) + 0.5f) * Cell - 1500.f, Ly = (float(y) + 0.5f) * Cell - 1500.f;
+			const bool bIn = Lx * Lx + Ly * Ly <= 1400.f * 1400.f;
+			NIn += bIn ? 1 : 0;
+			if (M.Ok[i] != 1) { continue; }
+			NOk += bIn ? 1 : 0; Mn = FMath::Min(Mn, M.H[i]); Mx = FMath::Max(Mx, M.H[i]); G[i] = 1.f;
+			const int32 Nb[4] = { x > 0 ? i - 1 : i, x < N - 1 ? i + 1 : i, y > 0 ? i - N : i, y < N - 1 ? i + N : i };
+			for (const int32 j : Nb) { if (M.Ok[j] == 1 && FMath::Abs(M.H[j] - M.H[i]) > 50.f) { G[i] = 0.42f; ++NStep; break; } }
+		} }
+		// 床の無い升の高さ = 隣の平均で埋める（縁で氷が下へ引かれない）。円の外の角 = 隣と同じ扱い
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const TArray<uint8> Ok0 = M.Ok;
+			for (int32 y = 0; y < N; ++y) { for (int32 x = 0; x < N; ++x)
+			{
+				const int32 i = y * N + x;
+				if (Ok0[i] == 1 || Ok0[i] == 3) { continue; }
+				float Sh = 0.f, Sg = 0.f; int32 n = 0;
+				const int32 Nb[4] = { x > 0 ? i - 1 : i, x < N - 1 ? i + 1 : i, y > 0 ? i - N : i, y < N - 1 ? i + N : i };
+				for (const int32 j : Nb) { if (Ok0[j] == 1 || Ok0[j] == 3) { Sh += M.H[j]; Sg += G[j]; ++n; } }
+				if (n > 0) { M.H[i] = Sh / float(n); if (Ok0[i] == 2) { G[i] = Sg / float(n); } M.Ok[i] = 3; }
+			} }
+		}
+		M.bFlat = (NOk == NIn) && NStep == 0 && Mx - Mn < 2.f;
+		if (!M.bFlat)
+		{
+			UTexture2D* Tx = X5MapTex[Ix];
+			if (!Tx)
+			{
+				Tx = UTexture2D::CreateTransient(N, N, PF_FloatRGBA);
+				if (Tx) { Tx->SRGB = false; Tx->Filter = TF_Bilinear; Tx->AddressX = TA_Clamp; Tx->AddressY = TA_Clamp; Tx->NeverStream = true; Tx->CompressionSettings = TC_HDR; }
+				X5MapTex[Ix] = Tx;
+			}
+			if (Tx && Tx->GetPlatformData() && Tx->GetPlatformData()->Mips.Num() > 0)
+			{
+				FTexture2DMipMap& Mip = Tx->GetPlatformData()->Mips[0];
+				if (FFloat16Color* D = static_cast<FFloat16Color*>(Mip.BulkData.Lock(LOCK_READ_WRITE))) { for (int32 i = 0; i < N * N; ++i) { D[i] = FFloat16Color(FLinearColor(M.H[i], G[i], 0.f, 1.f)); } }
+				Mip.BulkData.Unlock();
+				Tx->UpdateResource();
+			}
+		}
+		M.Ms += (FPlatformTime::Seconds() - T0) * 1000.0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 床の地図: 場 (%.0f, %.0f, %.0f) ｜ 円の内で床の在る升 %d / %d ｜ 高さの差 %.0f〜%.0f cm ｜ 段の縁の升 %d ｜ 線 %d 本・%d コマ・合わせて %.2f ms%s"),
+		       F.Pos.X, F.Pos.Y, F.Pos.Z, NOk, NIn, Mn, Mx, NStep, M.Lines, M.Frames, M.Ms, M.bFlat ? TEXT(" ｜ 平ら = 仮の絵のまま") : TEXT(""));
+		return (M.bFlat || !X5MapTex[Ix]) ? X5FlatTex.Get() : X5MapTex[Ix].Get();
+	}
+	M.Ms += (FPlatformTime::Seconds() - T0) * 1000.0;
+	return X5FlatTex;
+}
+
 // ════ スローフィールド: 床の面（起伏の網・凍る霜の針 → 割れた氷 → 割れ目から欠けて消える）+ 本物の形のかけら（大・小）+ 杭 ════
 void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg)
 {
 	const float EndAge = Age - F.Life, Ek = EndAge > 0.f ? EndAge : -1.f, Yr = FMath::DegreesToRadians(F.YawDeg);
 	const FLinearColor Tc0 = XGearCCCfg::TeamColor(F.Team, LocalTeam), Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 3.f), FVector(F.Rm / 14.f));   // +3 cm = 床に描いた白い線（盤面の線）が氷の膜の上へ出ない高さ
-	if ((GX5Skip & 1) == 0) { X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.05f, 0); }
+	UTexture2D* Fm = X5FloorMap(F, Age);
+	auto Mp = [Fm](UMaterialInstanceDynamic* M) { if (M && Fm) { M->SetTextureParameterValue(TEXT("FMap"), Fm); } return M; };
+	if ((GX5Skip & 1) == 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.05f, 0)); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
-	if ((GX5Skip & 4096) == 0) { X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 8) ? 1 : 0, 1.10f, 0); }   // 重なる板氷
-	if ((GX5Skip & 2) == 0) { X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 2) ? 1 : 0, 1.15f, 0); }
-	if ((GX5Skip & 4) == 0) { X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.15f, 0); }
-	if ((GX5Skip & 8) == 0 && Age > 0.30f) { X5Holes(X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2), 1.10f, 0), F.Pos, F.Rm * 100.f, LocalTeam); }
-	if ((GX5Skip & 16) == 0) { X5Draw(VK(Obj, 6), TEXT("X5Vap"), TEXT("X5Vap_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.25f, 1); ++NX5Lay[0]; }   // 冷気と粉: 溜めの筋 → 凍る瞬間の閃き → 波の先と杭の根元のしぶき → 床を這う冷気と漂う粒（杭の後に描く）
+	if ((GX5Skip & 4096) == 0) { Mp(X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 8) ? 1 : 0, 1.10f, 0)); }   // 重なる板氷
+	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 2) ? 1 : 0, 1.15f, 0)); }
+	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.15f, 0)); }
+	if ((GX5Skip & 8) == 0 && Age > 0.30f) { X5Holes(Mp(X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2), 1.10f, 0)), F.Pos, F.Rm * 100.f, LocalTeam); }
+	if ((GX5Skip & 16) == 0) { Mp(X5Draw(VK(Obj, 6), TEXT("X5Vap"), TEXT("X5Vap_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.25f, 1)); ++NX5Lay[0]; }   // 冷気と粉: 溜めの筋 → 凍る瞬間の閃き → 波の先と杭の根元のしぶき → 床を這う冷気と漂う粒（杭の後に描く）
 }
 
 // ════ オーバードライブの金のオーラ: うねって回る帯と火の粉 + 厚みで積む光の塊 + 床の渦 ════
@@ -283,10 +404,13 @@ FVector AXGearCCCombatView::X5VisOff(const AXGearCCPawn* P)
 }
 
 // ════ 壁の割れ: 節の形のままの厚い破片が、弾の来た側の反対へ飛んで落ちる（Gen 1 = 寿命の終わりに自分の重さで崩れる）════
-void AXGearCCCombatView::AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen)
+void AXGearCCCombatView::AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen, AXGearCCWall* Wl, uint8 Before)
 {
 	if (X5Brks.Num() >= 15) { X5Brks.RemoveAt(0); }
 	FX5Brk B; B.Pos = NodeFloor; B.Yaw = YawDeg; B.Node = FMath::Clamp(Node, 0, 4); B.Team = Team; B.Push = Push; B.Gen = Gen; B.T0 = GetWorld() ? float(GetWorld()->GetTimeSeconds()) : 0.f; B.Id = X5BrkSeq++;
+	// 割れる直前の壁の見え（端・当たりの波・固まり具合）を控える = 始めの 0.11 秒、同じ場所に重ねて溶かす。壁の節の板は、このコマで隠す
+	B.EdL = B.Node == 0 ? 0.50f : ((Before & (1 << (B.Node - 1))) ? 0.f : 1.f); B.EdR = B.Node == 4 ? 0.50f : ((Before & (1 << (B.Node + 1))) ? 0.f : 1.f);
+	if (Wl) { B.Ph = Wl->ViewPhase(); XGearCCFx2::ShieldHits(Wl, B.Hit); Wl->ViewTook(B.Node); }
 	X5Brks.Add(B); ++NX5Brk;
 }
 
@@ -332,12 +456,23 @@ void AXGearCCCombatView::TickX5()
 			X5Draw(VK(0xFFFF00u + uint32(k), 0xF0), Wp[k].M, Wp[k].T, FTransform(FRotator::ZeroRotator, Cp + Cr.Vector() * 700.f + FVector(0.f, 0.f, float(k) * 2.f), FVector(0.0015f)), FLinearColor(0.1f, 0.1f, 0.1f, 1.f), 0.02f, 0.f, 0.f, 0.f, Wp[k].Sh, 1.f, 0);
 		}
 	}
+	static const TCHAR* const KWal[5] = { TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4") };
+	static const FName KHit[4] = { FName(TEXT("Hit0")), FName(TEXT("Hit1")), FName(TEXT("Hit2")), FName(TEXT("Hit3")) };
 	static const TCHAR* const KBrk[5] = { TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") };
 	for (int32 i = X5Brks.Num() - 1; i >= 0; --i)
 	{
 		const FX5Brk& B = X5Brks[i];
 		const float A = Tw - B.T0;
 		if (A < 0.f || A > KBrkSec) { X5Brks.RemoveAt(i); continue; }
+		if (A < KMeltSec && (GX5Skip & 2048) == 0)   // 割れる直前の壁の見え = 0.03 秒から薄れて 0.11 秒で消える（割れの絵は 0.055 秒で現れる）
+		{
+			if (UMaterialInstanceDynamic* M = X5Draw(VK(0x10000u + (B.Id & 0xFFFF), 1), KWal[B.Node], B.Team == Lt ? TEXT("X5Wall_A") : TEXT("X5Wall_F"), FTransform(FRotator(0.f, B.Yaw, 0.f), B.Pos, FVector::OneVector), FLinearColor::White, 0.f, 0.f, 0.f, 0.f, 2, 1.f, -1))
+			{
+				M->SetScalarParameterValue(TEXT("Phase"), B.Ph); M->SetScalarParameterValue(TEXT("Grow"), 1.f); M->SetScalarParameterValue(TEXT("Flash"), 0.f);
+				M->SetScalarParameterValue(TEXT("EdgeL"), B.EdL); M->SetScalarParameterValue(TEXT("EdgeR"), B.EdR); M->SetScalarParameterValue(TEXT("Fade"), 1.f - FMath::SmoothStep(0.03f, KMeltSec, A));
+				for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(KHit[k], B.Hit[k]); }
+			}
+		}
 		if ((GX5Skip & 2048) == 0) { X5Draw(VK(0x10000u + (B.Id & 0xFFFF), 0), KBrk[B.Node], B.Team == Lt ? TEXT("X5Brk_A") : TEXT("X5Brk_F"), FTransform(FRotator(0.f, B.Yaw, 0.f), B.Pos, FVector::OneVector), FLinearColor::White, A, B.Gen, B.Push, 0.f, 2 | ((GX5Sh & 4) ? 1 : 0), 4.0f, 0); }
 	}
 	if (NX5Draw > 0 && (Tw - X5LogT >= 10.f || Tw < X5LogT))

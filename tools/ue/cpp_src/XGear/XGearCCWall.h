@@ -95,6 +95,10 @@ public:
 	void ThruCount();
 	const UBoxComponent* DebugBox(int32 i) const;            // 計器（台本 62・63）と撮るリグが読む = 節の当たりの箱（新しい形 = その節のいちばん大きい箱）
 	const UStaticMeshComponent* DebugSlab(int32 i) const { return Slabs.IsValidIndex(i) ? Slabs[i].Get() : nullptr; }
+	// 🔴 RI1 VFX の磨き込み（見えだけ・xgear.CCRiVfx の 8）: 割れの絵を出した側（AXGearCCCombatView::AddX5Break）が、同じコマでその節の板を隠す。
+	//    呼ばれるまで（長くて 3 コマ）は、割れた節も描き続ける = 壁も破片も無いコマ・両方が在るコマを作らない（前 = 寿命の終わりに 1 コマ何も無かった）
+	void ViewTook(int32 Node);
+	float ViewPhase() const { return PhXSeen; }   // 今の見えの段（0 進む間 / 1〜2 固まる途中 / 2 固まった）
 
 private:
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Boxes;
@@ -114,5 +118,7 @@ private:
 	int32 X2Ally = -1, X2PhSeen = -1;
 	uint32 X2HitSerial = 0;
 	float X2Flash = 0.f;
+	uint8 ViewGone = 0, ShownN[5] = { 0, 0, 0, 0, 0 };   // 割れの絵に替わった節 / 割れた後も描き続ける残りのコマ（見えだけ）
+	float PhXSeen = 2.f;
 	bool bX2Warned = false;
 };

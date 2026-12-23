@@ -50,7 +50,7 @@ def _arr(nm, a):
 
 _big = sorted(range(len(SPK["S"])), key=lambda i: -SPK["S"][i][3])[:18]
 SHPRE = _arr("SHS", SPK["S"][_big]) + _arr("SHA", SPK["A"][_big]) + "static const int NSH = 18;\n"
-PRE = "#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Exk 1.0\n"
+PRE = "#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Exk 1.0\n" + ("#define FMAP5(q) float4((q).y > 500.0 ? 45.0 : 0.0, (q).x < -600.0 ? 0.0 : 1.0, 0.0, 0.0)\n" if os.environ.get("X5_PIT") else "#define FMAP5(q) float4(0.0, 1.0, 0.0, 0.0)\n")      # 床の地図（X5_PIT=1 = 左が穴・奥が 45 cm の段の試し）
 
 
 def pv_mats():
@@ -328,8 +328,8 @@ def check():
         key, d, part = j; code = d["code"] if part == "code" else d["wpo"]; ins = d["inputs"] if part == "code" else d["wpo_inputs"]; args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; n = 0; call = []
         for a in args:
             t = a.split()[0]; call.append("k5[%d]%s" % (n, dict(float=".x", float2=".xy", float3=".xyz", float4="")[t])); n += 1
-        outs = d.get("outs", []) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in d.get("tex", []))
-        src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n" + STUB + decl + X["PRELUDE"] + "\n" + (X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"]) + "\n"
+        outs = d.get("outs", []) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in list(d.get("tex", [])) + (["FMap"] if "FMAP5(" in code else []))
+        src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n" + "#define FMAP5(q) Texture2DSampleLevel(FMap, FMapSampler, (q) / 3000.0 + 0.5, 0.0)\n" + STUB + decl + X["PRELUDE"] + "\n" + (X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"]) + "\n"
                + "%s fn(%s%s)\n{\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), code.replace(";", ";\n"))
                + "float4 main(float4 p : SV_Position) : SV_Target { %s float4 r = %s; return r%s; }\n" % ("".join("float%s %s = 0; " % ("" if w == 1 else str(w), o) for o, w in outs), ("fn(%s)" if part == "code" else "float4(fn(%s), 1)") % ", ".join(call + [o for o, w in outs]), "".join(" + %s.%s" % (o, "x" if w == 1 else "xyzz") for o, w in outs)))
         src = src.replace("%s.x" % "oRo", "oRo").replace("oAo.x", "oAo"); f = tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii"); f.write(src); f.close(); aso = f.name + ".txt"

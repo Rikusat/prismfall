@@ -1071,7 +1071,12 @@ def g_brk(out, seed=5):
 
 
 # ════ 出す・省く ════
-GROUPS = dict(slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+def g_flat(out):
+    """床の地図の仮の絵（平ら・全部が床）= 場ごとの地図が測り終わるまでと、地図の無い時に使う"""
+    return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
+
+
+GROUPS = dict(flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

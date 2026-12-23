@@ -782,6 +782,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			X2PhSeen = Ph;
 			X2Flash = FMath::Max(0.f, X2Flash - DeltaSeconds / 0.35f);
 			const float PhX = (Ph == 1) ? 1.f + FMath::Clamp(1.f - (SolidTime - Now - Lead) / FMath::Max(XGearCCCfg::AltP(TEXT("WaveSettleSec"), Alt::WaveSettleSec), 0.05f), 0.f, 1.f) : float(Ph);
+			PhXSeen = PhX;
 			FLinearColor H[4];
 			const uint32 Ser = XGearCCFx2::ShieldHits(this, H);
 			static const TCHAR* Hn[4] = { TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3") };
@@ -834,7 +835,14 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		if (bView)
 		{
 			// 見え: 前触れの間 = 床の薄い板（線）/ 生える 0.6 秒 = 下から伸びる / 割れた節は消す
-			Slabs[i]->SetVisibility(bAlive);
+			bool bShow = bAlive;
+			if (X2Look == 1 && (X2Ally & 8) != 0)   // 🔴 RI1 VFX の磨き込み: 割れの絵が出るコマまで描き続ける（見えだけ・当たりは上で消えている）
+			{
+				if ((ViewGone & (1 << i)) != 0) { bShow = false; }
+				else if (bAlive) { ShownN[i] = 3; }
+				else if (ShownN[i] > 0) { --ShownN[i]; bShow = true; }
+			}
+			Slabs[i]->SetVisibility(bShow);
 			if (X2Look != 1)
 			{
 			const float Hk = FMath::Max(0.02f, GrowK);
@@ -843,4 +851,12 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			}
 		}
 	}
+}
+
+// 見えだけ: 割れの絵へ替わった節の板を、同じコマで隠す（呼ぶのは手元の見る側だけ）
+void AXGearCCWall::ViewTook(int32 Node)
+{
+	if (Node < 0 || Node >= NodeN) { return; }
+	ViewGone |= uint8(1 << Node);
+	if (Slabs.IsValidIndex(Node) && Slabs[Node]) { Slabs[Node]->SetVisibility(false); }
 }

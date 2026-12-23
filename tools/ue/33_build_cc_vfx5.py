@@ -36,7 +36,7 @@ mel, eal, at = G["mel"], G["eal"], G["at"]
 X5S = runpy.run_path(VFXDIR + r"\x5_shaders.py")
 
 # 絵: 名前 → (U を繰り返す, V を繰り返す)
-X5_TEX = {"X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True)}
+X5_TEX = {"X5Flat": (False, False), "X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True)}
 
 
 STAGE = {"vs": False}   # 押し出しの式（頂点の段）を組み立てている間だけ True
@@ -147,6 +147,41 @@ def vel_gate(m, al, name, th):
     return cu
 
 
+FMDEF = "#define FMAP5(q) Texture2DSampleLevel(FMap, FMapSampler, (q) / 3000.0 + 0.5, 0.0)\n"
+
+
+def x5_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
+    """段 30 の x2_custom と同じ + 床の地図の口 FMap（部品ごとに絵を差し替えられる = C++ が場ごとの地図を入れる。既定 = 平らな床）"""
+    if "FMAP5(" not in code:
+        return G["x2_custom"](m, d, team, name, code, inputs, out_type, x, y, desc, prelude)
+    px = out_type == unreal.CustomMaterialOutputType.CMOT_FLOAT4
+    names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + (list(d.get("tex", [])) if px else []) + ["FMap"]
+    cu = G["custom"](m, FMDEF + G["XS"]["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
+    yy = y - 400
+    for nm in inputs:
+        link(G["x2_input"](m, nm, x - 500, yy, d, team, name), "", cu, nm, name); yy += 110
+    for nm, dv in d.get("params", {}).items():
+        e = ex(m, unreal.MaterialExpressionScalarParameter, x - 500, yy); e.set_editor_property("parameter_name", nm); e.set_editor_property("default_value", float(dv))
+        link(e, "", cu, nm, name); yy += 90
+    for nm, dv in d.get("vparams", {}).items():
+        e = ex(m, unreal.MaterialExpressionVectorParameter, x - 800, yy); e.set_editor_property("parameter_name", nm)
+        e.set_editor_property("default_value", unreal.LinearColor(float(dv[0]), float(dv[1]), float(dv[2]), float(dv[3])))
+        ap = ex(m, unreal.MaterialExpressionAppendVector, x - 500, yy)
+        link(e, "", ap, "A", name); link(e, "A", ap, "B", name)
+        link(ap, "", cu, nm, name); yy += 130
+    for nm in ((list(d.get("tex", [])) if px else []) + ["FMap"]):
+        tex = eal.load_asset(f"{DIR}/T_X2_{'X5Flat' if nm == 'FMap' else nm}")
+        if tex is None:
+            raise RuntimeError(f"🔴 {name}: 絵 T_X2_{'X5Flat' if nm == 'FMap' else nm} が無い")
+        e = ex(m, unreal.MaterialExpressionTextureObjectParameter if nm == "FMap" else unreal.MaterialExpressionTextureObject, x - 500, yy)
+        if nm == "FMap":
+            e.set_editor_property("parameter_name", "FMap")
+        e.set_editor_property("texture", tex)
+        e.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        link(e, "", cu, nm, name); yy += 130
+    return cu
+
+
 def make_x5(key, d, team):
     """材 1 つ。lit5 = 場面の光を受ける不透明（式の追加の出力 = 法線・粗さ・陰り・自分の光）/ raw = 式が場面の光まで決める（光を足す倍率を後から掛けない）"""
     name = f"M_X2_{key}_{team}"
@@ -164,7 +199,7 @@ def make_x5(key, d, team):
         m.set_editor_property("opacity_mask_clip_value", 0.5)
     if lit5:
         m.set_editor_property("tangent_space_normal", False)   # 式が世界の向きの法線を返す
-    cu = G["x2_custom"](m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X5{key}", G["X2S"]["PRELUDE2"])
+    cu = x5_custom(m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X5{key}", G["X2S"]["PRELUDE2"])
     outs = list(d.get("outs", []))
     if outs:
         ao = []
@@ -189,12 +224,15 @@ def make_x5(key, d, team):
         if not opq:
             nf = d.get("nf") or (70.0, 150.0)
             al = mask(m, cu, False, -700, 220, name)
+            if d.get("fade"):      # 消える時の口（材の数 Fade・既定 1）
+                fe = ex(m, unreal.MaterialExpressionScalarParameter, -900, 420); fe.set_editor_property("parameter_name", "Fade"); fe.set_editor_property("default_value", 1.0)
+                mu = ex(m, unreal.MaterialExpressionMultiply, -640, 380); link(al, "", mu, "A", name); link(fe, "", mu, "B", name); al = mu
             if d.get("vel"):
                 al = vel_gate(m, al, name, d["vel"])
             con(near_fade(m, al, name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
     if d.get("wpo"):
         STAGE["vs"] = True
-        wo = G["x2_custom"](m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X5Wpo{key}", G["X2S"]["PRELUDE2_VS"])
+        wo = x5_custom(m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X5Wpo{key}", G["X2S"]["PRELUDE2_VS"])
         STAGE["vs"] = False
         tr = ex(m, unreal.MaterialExpressionTransform, -600, 1500)
         tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)

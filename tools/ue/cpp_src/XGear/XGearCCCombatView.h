@@ -148,7 +148,7 @@ private:
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FSkSeen> SkSeen;
 	TSet<uint32> SkFields;
 	TSet<TWeakObjectPtr<class AXGearCCWall>> SkWalls;
-	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; bool bCrest = false; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
+	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; bool bCrest = false, bEnded = false; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
 	TMap<TWeakObjectPtr<class AXGearCCWall>, FSkWallAt> SkWallAt;   // 消えた時の崩れの効果に使う（最後に見た位置）
 	TMap<TWeakObjectPtr<class AXGearCCDrone>, bool> SkDrones;
 	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; float Shake = 1.f; };   // Shake = 着弾の画面の揺れの倍率（衛星攻撃の 1 発は小さく）
@@ -239,7 +239,7 @@ private:
 	int32 X5ReadyBits = -1, NX5Draw = 0, NX5Full = 0, NX5Brk = 0;   // 計器: 読めた組・描いた数・器が足りなかった数・割れの数
 	float X5LogT = -99.f, X5WarmT = -99.f;   // X5WarmT = 先に用意し始めた時刻（−99 = まだ）
 	TArray<int32> X5PoolGen;                  // 材の数の上書き（xgear.CCX5Set・開発の版だけ）の世代
-	struct FX5Brk { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Push = 0.f, Gen = 0.f, T0 = 0.f; int32 Node = 2, Team = 0; uint32 Id = 0; };   // Pos = 節の中心の床・Push = 飛ぶ向き（壁の +X が 1）・Gen 1 = 寿命の終わりの崩れ
+	struct FX5Brk { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Push = 0.f, Gen = 0.f, T0 = 0.f; int32 Node = 2, Team = 0; uint32 Id = 0; float Ph = 2.f, EdL = 0.f, EdR = 0.f; FLinearColor Hit[4] = { FLinearColor(0.f, 0.f, 0.f, -99.f), FLinearColor(0.f, 0.f, 0.f, -99.f), FLinearColor(0.f, 0.f, 0.f, -99.f), FLinearColor(0.f, 0.f, 0.f, -99.f) }; };   // Pos = 節の中心の床・Push = 飛ぶ向き（壁の +X が 1）・Gen 1 = 寿命の終わりの崩れ / Ph・Ed*・Hit = 割れる直前の壁の見え（始めの 0.1 秒だけ重ねて溶かす）
 	TArray<FX5Brk> X5Brks;
 	int32 X5Ready();
 	bool X5On(int32 Bit);   // 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁
@@ -253,7 +253,13 @@ private:
 	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
 	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
 	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）
-	void AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen);
+	void AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen, class AXGearCCWall* Wl = nullptr, uint8 Before = 31);   // Wl = 割れた壁（在れば、その節の板を同じコマで隠す）・Before = 割れる前の節のビット
+	// 床の地図: 場ごとに、床の高さと「床が在るか」を 48 × 48 の線で測り、小さな絵にして氷の材へ渡す = 氷が床の形に沿い、床の無い所（穴・段の外）には張らない
+	struct FX5Map { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Rm = 0.f, Tw = -99.f; int32 Done = 0, Frames = 0, Lines = 0; bool bFin = false, bFlat = true; double Ms = 0.0; TArray<float> H; TArray<uint8> Ok; };
+	TArray<FX5Map> X5Maps;                                            // X5MapTex と同じ並び（6 つまで）
+	UPROPERTY() TArray<TObjectPtr<class UTexture2D>> X5MapTex;
+	UPROPERTY() TObjectPtr<class UTexture2D> X5FlatTex;                  // 平らな床（測り終わるまで・平らな所）
+	class UTexture2D* X5FloorMap(const FX3Field& F, float Age);
 	float X5PushOf(const class AXGearCCWall* Wl, const FVector& NodeFloor) const;   // 破片の飛ぶ向き（壁の +X が 1）= 弾の当たった面の反対
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);

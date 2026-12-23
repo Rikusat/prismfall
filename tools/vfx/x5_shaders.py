@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v19"
+VER = "x5-v22"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -79,6 +79,7 @@ FSPH = """struct FSp {
 };
 FSp SP;"""
 DECL = """float3 base = 0.0; float3 n = float3(0.0, 0.0, 1.0); float ro = 0.5; float ao = 1.0; float3 em = 0.0; float mask = 1.0; float glint = 0.0; float3 gdir = float3(0.0, 0.0, 1.0); float kcw = 1.0; float fro5 = 0.0;"""
+FILM_WPO = """float4 fm5 = FMAP5(Lp.xy); return float3(0.0, 0.0, fm5.r);"""
 FILM = """float2 pc = UV * 1400.0; float2 um = pc / 2880.0 + 0.5; float3 v = normalize(float3(dot(V, Ox), dot(V, Oy), V.z)); float3 tm = Team3.rgb; float3 t0 = IC.tint(tm);
 float4 ma = Texture2DSample(X5MacA, X5MacASampler, um); float4 mb = Texture2DSample(X5MacB, X5MacBSampler, um); float bd = (ma.a - 0.5) * 80.0; float fw = max(fwidth(bd), 0.4);
 // 粒
@@ -100,7 +101,7 @@ ao = lerp(1.0, 0.45 + 0.55 * gao, gv) * lerp(0.55, 1.0, mb.g); ro = lerp(0.07, l
 float ndv = saturate(dot(n, v)); float wetF = pow(1.0 - ndv, 4.0); float3 sk5 = kl5 * float3(0.84, 0.88, 1.26); em = sk5 * (0.75 * wetF * (1.0 - gv) + 0.35 * men * wetF);                                                             // 濡れた面の空の映り
 em += t0 * lerp(t0, float3(1.0, 1.0, 1.0), 0.08) * (glow5 * KE * KU * lerp(0.50 + 0.30 * (1.0 - dep), 0.10 + 0.34 * (1.0 - gid) * (0.4 + 0.6 * ged), gv) * lerp(0.60 + 0.9 * k1.g + 0.5 * k1.r, 1.0, gv)) + (t0 * 0.6 + 0.4) * (glow5 * KE * KU * 0.55 * ck);
 glint = gv * step(0.62, gfc) * (0.35 + 0.65 * gid); gdir = normalize(float3(gn * 0.95 + (float2(gfc, gid) - 0.5) * 0.25, 0.62));
-float lip = smoothstep(9.0, 1.5, bd) * step(0.0, bd); base = lerp(base, IC.dye(tm, 0.10), lip * 0.45); ro = lerp(ro, 0.45, lip); mask = smoothstep(-fw * 0.6, fw * 0.6, bd);
+float lip = smoothstep(9.0, 1.5, bd) * step(0.0, bd); base = lerp(base, IC.dye(tm, 0.10), lip * 0.45); ro = lerp(ro, 0.45, lip); mask = smoothstep(-fw * 0.6, fw * 0.6, bd); { float4 fm5 = FMAP5(pc); mask *= step(0.5 + 0.34 * (nz2.r - 0.5), fm5.g); }
 // 凍る時刻 = 中心からの割合 + 板ごとのずれ（境が板の形に割れる）。霜が降りる → 透き通る
 float rr = length(pc) / 1400.0; float pid = lerp(k0.a, mb.b, 0.5); float ang = atan2(pc.y, pc.x + (abs(pc.x) < 1e-3 ? 2e-3 : 0.0)); float sec = floor(ang * 5.4113 + F.vn(pc * 0.006) * 1.6); float sa = (sec + 0.5) / 5.4113; float2 sd = float2(cos(sa), sin(sa)); float2 lp5 = float2(dot(pc, sd), dot(pc, float2(-sd.y, sd.x)));
 float ne = F.vn(float2(lp5.x * 0.0085 + sec * 7.31, lp5.y * 0.165)); float ne2 = F.vn(float2(lp5.x * 0.017 + sec * 3.7, lp5.y * 0.47 + 5.0)); float ndl5 = saturate(1.0 - abs(ne * 2.0 - 1.0)); float nd6 = saturate(1.0 - abs(ne2 * 2.0 - 1.0)); float nd5 = pow(ndl5, 3.2) * 0.62 + pow(nd6, 2.6) * 0.38;
@@ -127,10 +128,10 @@ em = t0 * lerp(t0, float3(1.0, 1.0, 1.0), 0.12) * (glow5 * KE) * (top * (0.16 + 
 em += (t0 * 0.30 + 0.70) * glow5 * exp(-max(a5, 0.0) / 0.07) * step(0.0, a5) * (0.35 + 0.9 * st);
 float go = P1 - X5.off(rr) - 0.10 * rnd; float eon = step(0.0, P1); em += (t0 * 0.55 + 0.45) * (glow5 * eon * smoothstep(-0.24, -0.02, go) * (2.2 * k1.r + 0.8 * k1.g + 0.7 * ln + 0.10));
 glint = step(0.55, F.h2(floor(p * 0.42) + rnd)) * top * fst; gdir = normalize(float3(F.h2(floor(p * 0.42) + rnd) - 0.5, F.h2(floor(p * 0.42) + 7.0 + rnd) - 0.5, 0.75));"""
-SLAB_WPO = """float rnd = round(UV1.x * 1000.0) / 1000.0; float an = UV1.y * 6.2831853; float rr = length(UV) / 1400.0; float u = saturate(UV2.x); float3 dir = float3(cos(an), sin(an), 0.0); float nr = step(0.004, Vc.a); float te = 1.2 + 0.4 * Vc.a;
-float a = P0 - X5.on(rr) - 0.02 - 0.06 * rnd; if (a <= 0.0 || (P1 > 0.0 && P1 - X5.off(rr) - 0.10 * rnd > 0.24)) return float3(UV - Lp.xy, -90.0);
+SLAB_WPO = """float4 fm5 = FMAP5(UV); float rnd = round(UV1.x * 1000.0) / 1000.0; float an = UV1.y * 6.2831853; float rr = length(UV) / 1400.0; float u = saturate(UV2.x); float3 dir = float3(cos(an), sin(an), 0.0); float nr = step(0.004, Vc.a); float te = 1.2 + 0.4 * Vc.a;
+float a = P0 - X5.on(rr) - 0.02 - 0.06 * rnd; if (fm5.g < 0.5 || a <= 0.0 || (P1 > 0.0 && P1 - X5.off(rr) - 0.10 * rnd > 0.24)) return float3(UV - Lp.xy, -90.0);
 float s = 1.0 - X5.eo(a / 0.22); float s2 = nr * (1.0 - X5.eo((P0 - te) / 0.15)); float d = P1 - X5.off(rr) - 0.10 * rnd; float ge = P1 < 0.0 ? 0.0 : X5.ei(d / 0.20);
-return -dir * (38.0 * s + 14.0 * s2) - float3(0.0, 0.0, (22.0 + 26.0 * u) * s + (5.0 + 15.0 * u) * s2 + (26.0 + 22.0 * (1.0 - u)) * ge);"""
+return -dir * (38.0 * s + 14.0 * s2) - float3(0.0, 0.0, (22.0 + 26.0 * u) * s + (5.0 + 15.0 * u) * s2 + (26.0 + 22.0 * (1.0 - u)) * ge) + float3(0.0, 0.0, fm5.r);"""
 CHUNK = """float3 nf = normalize(N); float3 nl = Vc.rgb * 2.0 - 1.0; float3 ns = normalize(normalize(Ox) * nl.x + normalize(Oy) * nl.y + float3(0.0, 0.0, 1.0) * nl.z + 1e-4); float3 v = normalize(V); float3 tm = Team3.rgb;
 float de = UV2.x; float size = UV2.y; float rnd = UV1.y; float fr = UV3.x; float px = max(Pd * 0.0011, 0.05);
 float bev = (1.0 - smoothstep(0.0, max(size * 0.060, px * 1.2), de)) * step(8.0, size); n = normalize(lerp(nf, ns, max(0.20, bev * 0.85)));
@@ -145,11 +146,11 @@ base = IC.dye(tm, saturate(kd * KD)) * (0.80 + 0.20 * fr); ao = saturate(0.20 + 
 base = lerp(base, float3(0.86, 0.93, 0.98), bev * (0.10 + 0.16 * clr) * ao);
 float3 t0 = IC.tint(tm); float thin = pow(1.0 - saturate(dot(n, v)), 2.0);
 em = t0 * lerp(t0, float3(1.0, 1.0, 1.0), 0.12) * (glow5 * KE * (0.12 + 0.26 * clr + (0.26 + 0.40 * clr) * thin) * (1.0 - 0.55 * frost)) * lerp(0.45, 1.0, ao) + (t0 * 0.55 + 0.45) * (glow5 * KE * ins * (0.60 * inb * inb * inb + 0.12 * inn.b)) * lerp(0.35, 1.0, ao); mask = 1.0; glint = step(0.5, F.h2(floor(rel.xy * 0.45) + rnd)) * frost; gdir = normalize(float3(F.h2(floor(rel.xy * 0.45) + rnd) - 0.5, F.h2(floor(rel.xy * 0.45) + 7.0 + rnd) - 0.5, 0.75));"""
-CHUNK_WPO = """float3 c = float3(UV.x, UV.y, UV1.x); float rnd = round(UV1.y * 1000.0) / 1000.0; float kind = floor(UV3.y + 0.0005); float an = frac(UV3.y + 0.0005) / 0.95 * 6.2831853; float rr = length(c.xy) / 1400.0; float te = 1.2 + 0.4 * Vc.a;
+CHUNK_WPO = """float3 c = float3(UV.x, UV.y, UV1.x); float4 fm5 = FMAP5(c.xy); if (fm5.g < 0.5) return float3(c.xy, -60.0) - Lp; float rnd = round(UV1.y * 1000.0) / 1000.0; float kind = floor(UV3.y + 0.0005); float an = frac(UV3.y + 0.0005) / 0.95 * 6.2831853; float rr = length(c.xy) / 1400.0; float te = 1.2 + 0.4 * Vc.a;
 float a = P0 - X5.on(rr) - 0.015 - 0.05 * rnd; float gs = X5.eo(a / 0.15); float v0 = lerp(55.0, 150.0, rnd * rnd); float g = 1600.0; float hop = a > 0.0 ? max(v0 * a - 0.5 * g * a * a, 0.0) : 0.0;
 float3 sh = 0.0; if (kind > 1.5 && kind < 2.5) { float b = P0 - te - 0.02 * rnd; float v1 = lerp(130.0, 330.0, frac(rnd * 7.31)); float u = saturate(b / 0.34); sh = -float3(cos(an), sin(an), 0.0) * (lerp(8.0, 26.0, frac(rnd * 3.7)) * (1.0 - X5.eo(u))); hop += b > 0.0 ? max(v1 * b - 0.5 * g * b * b, 0.0) : 0.0; }
 float d = P1 - X5.off(rr) - 0.10 * rnd; float ge = P1 < 0.0 ? 1.0 : 1.0 - X5.ei(d / 0.17); hop += P1 < 0.0 ? 0.0 : max(110.0 * d - 0.5 * g * d * d, 0.0) * step(0.0, d);
-float k = gs * saturate(ge); return (c - Lp) * (1.0 - k) + sh + float3(0.0, 0.0, hop - (1.0 - k) * 4.0);"""
+float k = gs * saturate(ge); return (c - Lp) * (1.0 - k) + sh + float3(0.0, 0.0, hop - (1.0 - k) * 4.0 + fm5.r);"""
 SPIKE = """int si = (int)floor(UV.x); float4 S0 = SPS[si]; float4 A0 = SPA[si];
 float3 ax = float3(A0.xy, sqrt(max(1.0 - dot(A0.xy, A0.xy), 0.01))); float r = S0.z; float L = S0.w; float te = A0.z; float rs = A0.w; float seed = rs * 91.0;
 float3 p = Lp - float3(S0.xy, 0.0); float cy = cos(P3); float sy = sin(P3); float3 dw = -normalize(V); float3 d = float3(dw.x * cy + dw.y * sy, dw.y * cy - dw.x * sy, dw.z);
@@ -213,11 +214,11 @@ float al = lerp(0.84, 0.985, saturate(Fr * 2.0 + fz + edge + 0.6 * (1.0 - dh)));
 float hol = 0.0; { float4 HH[4]; HH[0] = H0; HH[1] = H1; HH[2] = H2; HH[3] = H3; float3 vh = normalize(V); [loop] for (int h = 0; h < 4; h++) { float3 dq = HH[h].xyz - Wp; float zq = -dot(dq, vh); float3 pq = dq + vh * zq; pq.z *= 1.45; hol = max(hol, step(20.0, zq) * step(1.0, HH[h].w) * smoothstep(HH[h].w * 1.35, HH[h].w * 0.80, length(pq))); } }
 al *= lerp(1.0, 0.22 + 0.45 * saturate(edge * cat + 0.5 * Fr), hol);
 return float4(col, al);"""
-SPIKE_WPO = """float rb = (frac(UV.x) - 0.01) / 0.98; float3 ax = float3(UV1.x, UV1.y, sqrt(max(1.0 - dot(UV1, UV1), 0.01))); float L = UV2.x; float te = UV2.y; float rs = UV3.y; float tp = X5.on(rb) + 0.05;
+SPIKE_WPO = """float2 b5 = SPS[(int)floor(UV.x + 0.0005)].xy; float4 fm5 = FMAP5(b5); float rb = (frac(UV.x) - 0.01) / 0.98; float3 ax = float3(UV1.x, UV1.y, sqrt(max(1.0 - dot(UV1, UV1), 0.01))); float L = UV2.x; float te = UV2.y; float rs = UV3.y; float tp = X5.on(rb) + 0.05;
 float tip = 0.26 * X5.eo((P0 - tp) / 0.16); float wait_ = step(tp, P0) * step(P0, te); tip += wait_ * (0.010 * sin(P0 * 78.0 + rs * 40.0) + 0.012 * sin(P0 * 51.0 + rs * 23.0)) * saturate((P0 - tp) / 0.2);
 float u = saturate((P0 - te) / 0.24); float bu = 1.0 - pow(1.0 - u, 4.0); float k = P0 < tp ? 0.0 : lerp(tip, 1.0, bu);
 float d = P1 - X5.off(rb) - 0.05 * rs; float en = P1 < 0.0 ? 0.0 : X5.ei(d / 0.16); k *= 1.0 - en;
-return -ax * (L * (1.0 - k) * 1.05 + 4.0 * (1.0 - k));"""
+if (fm5.g < 0.5 || k < 0.002) return float3(b5, -60.0) - Lp; return -ax * (L * (1.0 - k) * 1.05 + 4.0 * (1.0 - k)) + float3(0.0, 0.0, fm5.r);"""
 WALL = """float kind = UV3.x; float isf = step(0.9, kind); float isb = step(kind, 0.1); float isr = step(abs(kind - 0.75), 0.1); float isc = step(abs(kind - 0.25), 0.1); float isg = step(abs(kind - 0.5), 0.1);
 float3 v = normalize(V); float3 ox = normalize(Ox); float3 ay = float3(-ox.y, ox.x, 0.0); float side = dot(ox, v); float nd = round(Vc.a * 4.0); float wy = Lp.y + (nd - 2.0) * 280.0; float z = Lp.z; float hf = Vc.g; float rnd = UV1.y; float rn2 = Vc.r; float px = max(Pd * 0.00075, 0.05);
 float3 tm = Team3.rgb; float3 t0 = tm / max(max(tm.r, tm.g), max(tm.b, 0.001)); float3 white = float3(0.93, 0.97, 1.0); float3 sun = normalize(SunD.xyz); float3 gnd = (SkyC.rgb * 0.55 + SunC.rgb * 0.22) * lerp(white, t0, 0.35);
@@ -314,7 +315,7 @@ float3 col = acc * (1.0 - Fr) + WL.env(rl, sun, SunC.rgb, SkyC.rgb, gnd) * (Fr *
 float fr0 = P0 * 6200.0 - dq - 20.0; float on = smoothstep(0.0, 40.0, fr0); float hot = on * exp(-max(fr0, 0.0) / 620.0) * (1.0 - P1 * 0.45); float lw = max(0.7, px * 0.70); float ln = 1.0 - smoothstep(lw * 0.5, lw * 1.5, d);
 float3 lc = lerp(t0, white, 0.38 + 0.50 * hot) * (0.62 * GLU + lum * 1.20); float cat = pow(saturate(dot(n, normalize(v + sun))), 4.0); float le = lerp(on * (0.35 + 0.65 * hot), 0.42 + 0.50 * cat + 0.3 * hot, det); col = lerp(col, lc, ln * saturate(le) * (1.0 - frac_ * 0.6));
 col += lerp(t0, white, 0.45) * glowK * (exp(-d / 2.2) * (1.0 - frac_) * (1.9 * hot + 0.16 * det) + frac_ * 0.30 * hot);
-return float4(col, saturate(lerp(0.90 - 0.10 * s5, 0.44 + 0.34 * (1.0 - s5) + 0.10 * frac_, det) + 0.30 * Fr + ln * 0.45 * saturate(le) + 0.5 * saturate(glt) * det + 0.25 * hot) * lerp(1.0, saturate(det * 3.0), frac_) * vs5);"""
+return float4(col, saturate(lerp(0.90 - 0.10 * s5, 0.44 + 0.34 * (1.0 - s5) + 0.10 * frac_, det) + 0.30 * Fr + ln * 0.45 * saturate(le) + 0.5 * saturate(glt) * det + 0.25 * hot) * lerp(1.0, saturate(det * 3.0), frac_) * vs5 * max(smoothstep(0.0, 0.055, P0), ln * saturate(le) * (1.0 - frac_)));"""
 SHADOW = """float sh = 1.0; float cont = 1.0; float3 sun = normalize(SunD.xyz);
 { float2 sd = sun.xy / max(length(sun.xy), 0.05); float tn = sun.z / max(length(sun.xy), 0.05); float3 q0 = Wp;
   [loop] for (int i = 0; i < NSH; i++) { float4 s = SHS[i]; float3 a3 = float3(SHA[i].xy, sqrt(max(1.0 - dot(SHA[i].xy, SHA[i].xy), 0.01)));
@@ -515,21 +516,21 @@ else if (kd < 4.5) { float a = (P0 - 0.09 * r1) / (0.25 - 0.09 * r1); age = satu
 else if (kd > 5.5) { float a = P0 - (1.2 + 0.4 * Vc.a) - 0.03 * r2; age = saturate(a / lerp(0.45, 0.95, r1)); al5 = step(0.0, a) * step(age, 0.999); }
 else { float a = P0 - 0.20; age = saturate(a / 0.26); al5 = step(0.0, a) * smoothstep(0.0, 0.14, age) * pow(1.0 - age, 2.0); }
 """
-VAP_WPO = """float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp; float2 tq = float2(-od.y, od.x); float3 p = float3(UV1, 0.0); float w = 0.0; float h = 0.0; float o = X5.eo(age);
-if (kd > 3.5 && kd < 4.5) { float R0 = lerp(240.0, 640.0, r3); float hd = R0 * (1.0 - age * age) + 14.0; float Ls = 40.0 + 200.0 * age * (1.0 - 0.6 * age); float zz = lerp(5.0, 60.0, r2 * r2) * (1.0 - age) + 6.0; float3 q = float3(od * (hd + (UV.x * 0.5 + 0.5) * Ls), zz); float sw = 0.35 * age; q.xy = float2(q.x * cos(sw) - q.y * sin(sw), q.x * sin(sw) + q.y * cos(sw)); float3 cd = camL - q; float ln = length(cd); float3 ax = float3(od.x * cos(sw) - od.y * sin(sw), od.x * sin(sw) + od.y * cos(sw), 0.0); float3 sd = normalize(cross(ax, cd / max(ln, 1.0)) + float3(0.0, 0.0, 1e-3)); return al5 > 0.0 ? q + sd * (UV.y * max(1.9, ln * 0.0017)) - Lp : float3(UV1, -80.0) - Lp; }
+VAP_WPO = """float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp; float4 fm5 = FMAP5(UV1); if (fm5.g < 0.5) { return float3(UV1, -80.0) - Lp; } float3 Lq = Lp - float3(0.0, 0.0, fm5.r); camL.z -= fm5.r; float2 tq = float2(-od.y, od.x); float3 p = float3(UV1, 0.0); float w = 0.0; float h = 0.0; float o = X5.eo(age);
+if (kd > 3.5 && kd < 4.5) { float R0 = lerp(240.0, 640.0, r3); float hd = R0 * (1.0 - age * age) + 14.0; float Ls = 40.0 + 200.0 * age * (1.0 - 0.6 * age); float zz = lerp(5.0, 60.0, r2 * r2) * (1.0 - age) + 6.0; float3 q = float3(od * (hd + (UV.x * 0.5 + 0.5) * Ls), zz); float sw = 0.35 * age; q.xy = float2(q.x * cos(sw) - q.y * sin(sw), q.x * sin(sw) + q.y * cos(sw)); float3 cd = camL - q; float ln = length(cd); float3 ax = float3(od.x * cos(sw) - od.y * sin(sw), od.x * sin(sw) + od.y * cos(sw), 0.0); float3 sd = normalize(cross(ax, cd / max(ln, 1.0)) + float3(0.0, 0.0, 1e-3)); return al5 > 0.0 ? q + sd * (UV.y * max(1.9, ln * 0.0017)) - Lq : float3(UV1, -80.0) - Lq; }
 if (kd > 5.5) {   // 氷のかけら: 根元から放物線で飛び、床で消える
  float a = max(P0 - (1.2 + 0.4 * Vc.a) - 0.03 * r2, 0.0); float an = r3 * 6.2831853; float v5 = lerp(80.0, 340.0, frac(r3 * 7.0)); float vz = lerp(240.0, 600.0, frac(r2 * 11.0)); float3 c5 = float3(UV1 + float2(cos(an), sin(an)) * (v5 * a), 10.0 + vz * a - 490.0 * a * a);
- if (al5 <= 0.0 || c5.z < 2.0) { return float3(UV1, -80.0) - Lp; } float sz = lerp(2.6, 12.0, pow(frac(r2 * 13.0), 2.2)) * smoothstep(0.0, 0.05, a) * (1.0 - smoothstep(0.86, 1.0, age)); float ra = r2 * 40.0 + a * lerp(-15.0, 15.0, r1);
- float3 e1 = normalize(float3(sin(ra), cos(ra * 0.83), sin(ra * 1.31 + 1.0))); float3 e2 = normalize(cross(e1, float3(cos(ra * 0.9), 0.3, sin(ra)))); float3 e4 = cross(e1, e2); return c5 + e1 * (UV.x * sz * 1.5) + e2 * (UV.y * sz * 0.75) + e4 * (UV.x * UV.y * sz * 0.5) - Lp; }
+ if (al5 <= 0.0 || c5.z < 2.0) { return float3(UV1, -80.0) - Lq; } float sz = lerp(2.6, 12.0, pow(frac(r2 * 13.0), 2.2)) * smoothstep(0.0, 0.05, a) * (1.0 - smoothstep(0.86, 1.0, age)); float ra = r2 * 40.0 + a * lerp(-15.0, 15.0, r1);
+ float3 e1 = normalize(float3(sin(ra), cos(ra * 0.83), sin(ra * 1.31 + 1.0))); float3 e2 = normalize(cross(e1, float3(cos(ra * 0.9), 0.3, sin(ra)))); float3 e4 = cross(e1, e2); return c5 + e1 * (UV.x * sz * 1.5) + e2 * (UV.y * sz * 0.75) + e4 * (UV.x * UV.y * sz * 0.5) - Lq; }
 if (kd > 0.5 && kd < 2.5) {   // しぶき: 根元から向きへ伸びる板。先ほど広く・少し落ちる
- if (al5 <= 0.0) { return float3(UV1, -80.0) - Lp; } float an = r3 * 6.2831853; float3 dr = kd < 1.5 ? normalize(float3(od + tq * ((r3 - 0.5) * 1.1), lerp(0.10, 0.42, r2 * r2))) : normalize(float3(cos(an), sin(an), lerp(0.28, 1.15, r2)));
- float L = (kd < 1.5 ? lerp(130.0, 270.0, r1) : lerp(110.0, 290.0, r1 * r1)) * (0.24 + 0.95 * o); float W = L * lerp(0.13, 0.30, frac(r3 * 7.0)); float s5 = UV.y * 0.5 + 0.5; float3 b5 = p + float3(kd < 1.5 ? -od * 24.0 : float2(0.0, 0.0), 4.0); float3 q = b5 + dr * (s5 * L + 0.30 * L * age); q.z -= 42.0 * age * age * s5; q.z = max(q.z, 3.0); float3 sd = normalize(cross(dr, camL - b5) + float3(1e-3, 0.0, 0.0)); return q + sd * (UV.x * W * (0.30 + 0.70 * s5)) - Lp; }
+ if (al5 <= 0.0) { return float3(UV1, -80.0) - Lq; } float an = r3 * 6.2831853; float3 dr = kd < 1.5 ? normalize(float3(od + tq * ((r3 - 0.5) * 1.1), lerp(0.10, 0.42, r2 * r2))) : normalize(float3(cos(an), sin(an), lerp(0.28, 1.15, r2)));
+ float L = (kd < 1.5 ? lerp(130.0, 270.0, r1) : lerp(110.0, 290.0, r1 * r1)) * (0.24 + 0.95 * o); float W = L * lerp(0.13, 0.30, frac(r3 * 7.0)); float s5 = UV.y * 0.5 + 0.5; float3 b5 = p + float3(kd < 1.5 ? -od * 24.0 : float2(0.0, 0.0), 4.0); float3 q = b5 + dr * (s5 * L + 0.30 * L * age); q.z -= 42.0 * age * age * s5; q.z = max(q.z, 3.0); float3 sd = normalize(cross(dr, camL - b5) + float3(1e-3, 0.0, 0.0)); return q + sd * (UV.x * W * (0.30 + 0.70 * s5)) - Lq; }
 if (kd < 0.5) { p.xy += od * (170.0 * (age - 0.35)) + tq * (130.0 * (r3 - 0.5) * age); w = lerp(105.0, 200.0, r3) * lerp(0.80, 1.30, age); h = lerp(24.0, 48.0, r2) * lerp(0.80, 1.25, age); p.z = h * 0.66 + 3.0 + (P1 > 0.0 ? 40.0 * P1 : 0.0); }
 else if (kd < 3.5) { p.xy += float2(sin(P0 * 0.7 + r1 * 40.0), cos(P0 * 0.5 + r2 * 40.0)) * 16.0 + od * (30.0 * age); p.z = lerp(12.0, 190.0, r3 * r3) + 46.0 * age; float ds = length(camL - p); w = max(lerp(0.45, 1.25, r2 * r2), ds * 0.00095) * smoothstep(120.0, 260.0, ds); h = w; }
 else { p.z = 26.0; w = 230.0 * (0.55 + 0.45 * o); h = w; }
-if (al5 <= 0.0) { return float3(UV1, -80.0) - Lp; }
+if (al5 <= 0.0) { return float3(UV1, -80.0) - Lq; }
 float3 f = camL - p; float3 rt; float3 up; if (kd < 2.5) { rt = normalize(float3(-f.y, f.x, 1e-4)); up = float3(0.0, 0.0, 1.0); } else { f = normalize(f); rt = normalize(cross(float3(0.0, 0.0, 1.0), f) + float3(1e-5, 0.0, 0.0)); up = cross(f, rt); }
-return p + rt * (UV.x * w) + up * (UV.y * h) - Lp;"""
+return p + rt * (UV.x * w) + up * (UV.y * h) - Lq;"""
 VAP = """float3 tm = Team3.rgb; float3 t0 = IC.tint(tm); float3 white = float3(0.88, 0.95, 1.0); float3 lit = SkyC.rgb * 0.95 + SunC.rgb * 0.34; if (al5 <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);
 if (kd > 5.5) { float3 v5 = normalize(V); float3 n5 = normalize(cross(ddx(Wp), ddy(Wp))); n5 = dot(n5, v5) < 0.0 ? -n5 : n5; float3 su5 = normalize(SunD.xyz); float df5 = saturate(dot(n5, su5)); float gl5 = pow(saturate(dot(reflect(-v5, n5), su5)), 18.0); float e5 = max(abs(UV.x), abs(UV.y)); float rm5 = smoothstep(1.0 - max(fwidth(e5) * 1.6, 0.05), 1.0, e5);
  return float4(lerp(IC.dye(tm, 0.10 + 0.45 * r2), white, 0.25 * df5) * (SkyC.rgb * 1.0 + SunC.rgb * (0.12 + 0.55 * df5)) + (t0 * 0.35 + 0.65) * glow5 * (0.10 + 0.35 * rm5 + 1.6 * gl5), saturate(0.80 + 0.2 * rm5) * P2); }
@@ -598,13 +599,13 @@ _T4 = "float4 Team3 = Col;\n"
 LITOUT = [("oNw", 3), ("oRo", 1), ("oAo", 1), ("oEm", 3)]
 MATS = {
     "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
-                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I), vparams=dict(_C), team=False, usage="mesh"),
+                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Chunk": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + CHUNK + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
                     inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["X5Fct"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(T5 + CHUNK_WPO), wpo_inputs=["UV", "UV1", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Slab": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + SLAB + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
                    inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["Noise", "X5Crk", "X5Fct"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(T5 + SLAB_WPO), wpo_inputs=["UV", "UV1", "UV2", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
-    "X5Spike": dict(vel=0.50, prev=("P0", "P1"), raw=True, onesided=True, table=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + SPIKE), inputs=["UV", "V", "Lp", "Wp", "Pd", "Exk"], tex=["X5Fct"], params=dict(_P, KN=0.80, KA5=0.90, KG=0.32, KF=1.0, KR=1.6, KL=1.0, KT=1.0), vparams=dict(_C, H0=(0.0, 0.0, 0.0, 0.0), H1=(0.0, 0.0, 0.0, 0.0), H2=(0.0, 0.0, 0.0, 0.0), H3=(0.0, 0.0, 0.0, 0.0)), wpo=nc(T5 + SPIKE_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3"], wpo_local=True, team=False, usage="mesh", nf=(70.0, 150.0)),
-    "X5Wall": dict(vel=0.50, raw=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + WALL), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Tm", "Ox", "Pd", "Vc", "Wp", "Team", "Exk"], tex=["Noise", "X5Fct", "X5Crk"], params=dict(Phase=0.0, Grow=0.0, Flash=0.0, EdgeL=0.0, EdgeR=0.0, KN=0.70, KL=1.0), vparams={"Hit%d" % i: (0.0, 0.0, 0.0, -99.0) for i in range(4)}, team=True, usage="mesh", nf=(70.0, 150.0)),
+    "X5Spike": dict(vel=0.50, prev=("P0", "P1"), raw=True, onesided=True, table=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + SPIKE), inputs=["UV", "V", "Lp", "Wp", "Pd", "Exk"], tex=["X5Fct"], params=dict(_P, KN=0.80, KA5=0.90, KG=0.32, KF=1.0, KR=1.6, KL=1.0, KT=1.0), vparams=dict(_C, H0=(0.0, 0.0, 0.0, 0.0), H1=(0.0, 0.0, 0.0, 0.0), H2=(0.0, 0.0, 0.0, 0.0), H3=(0.0, 0.0, 0.0, 0.0)), wpo=nc(T5 + SPIKE_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp"], wpo_local=True, team=False, usage="mesh", nf=(70.0, 150.0)),
+    "X5Wall": dict(fade=True, vel=0.50, raw=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + WALL), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Tm", "Ox", "Pd", "Vc", "Wp", "Team", "Exk"], tex=["Noise", "X5Fct", "X5Crk"], params=dict(Phase=0.0, Grow=0.0, Flash=0.0, EdgeL=0.0, EdgeR=0.0, KN=0.70, KL=1.0), vparams={"Hit%d" % i: (0.0, 0.0, 0.0, -99.0) for i in range(4)}, team=True, usage="mesh", nf=(70.0, 150.0)),
     "X5Brk": dict(vel=0.55, raw=True, onesided=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + BRK), inputs=["UV", "UV1", "UV2", "V", "N", "Ox", "Wp", "Lp", "Pd", "Vc", "Team", "Exk"], tex=["X5Fct", "X5Crk", "Noise"], params=dict(P0=9.0, P1=0.0, P2=0.0, P3=0.0, KN=0.70, KL=1.0), vparams=dict(_C), wpo=nc(BRK_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Vc", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=True, usage="mesh", nf=(70.0, 150.0)),
 }
 MATS["X5SpikeO"] = dict(MATS["X5Spike"], opaque=True)
@@ -633,3 +634,4 @@ def tables(npz):
     for k in MATS:
         if MATS[k].get("table") and "static const float4 SPP" not in MATS[k]["code"]:
             MATS[k]["code"] = pre + MATS[k]["code"]
+            MATS[k]["wpo"] = arr("SPS", npz["S"]) + MATS[k]["wpo"]      # 押し出しも杭の根元の場所を読む（床の地図）
