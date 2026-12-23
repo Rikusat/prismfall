@@ -348,6 +348,8 @@ def rules():
             i = d.get("inputs" if w == "code" else "wpo_inputs") or []
             if d.get("vel") and ("Sdp" in i or "Sdp" in t):
                 bad += 1; print("🔴 %s（%s）: 動きの向き（vel）と場面の深さ（Sdp）は一緒に使えない" % (nm, w))
+            if "#" in t or "//" in t:
+                bad += 1; print("🔴 %s（%s）: 式に # か // が在る = UE では式が 1 行につぶれて、その後ろが全部消える（2026-12-23 X5Frst が既定の材に落ちた）" % (nm, w))
     return bad
 
 

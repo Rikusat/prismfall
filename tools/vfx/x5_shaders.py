@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v38"
+VER = "x5-v39"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -165,7 +165,6 @@ else { float3 c = float3(UV.x, UV.y, UV1.x); float rnd = round(UV1.y * 1000.0) /
  else { float lf = 1.0 / (1.5 + 0.8 * rnd); float ph = frac(max(P0 - 0.3, 0.0) / lf + rnd * 7.13); float ag = ph * lf; float wv = 6.2831853 * (rnd * 3.7 + ph * 0.7); float sz = sin(3.14159 * ph) * step(0.3, P0) * (P1 < 0.0 ? 1.0 : saturate(1.0 - P1 / 0.25)) * P3;
   np = c + (Lp - c) * sz + (float3(cos(wv), sin(wv), 0.0) * 9.0 * ph + float3(0.0, 0.0, 26.0 * ph - 46.0 * ph * ph) - Vel.xyz * (100.0 * 0.40 * ag)) * iq; } }
 return np - Lp;"""
-_HS = "#define H5(p) frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453)\n"
 FRST = """float3 v = normalize(V); float3 tm = Team3.rgb; float3 white = float3(0.90, 0.96, 1.0); float3 blu = float3(0.42, 0.70, 1.0); float3 sun = normalize(SunD.xyz); float3 nl = normalize(Vc.rgb * 2.0 - 1.0 + 1e-4); float3 q5 = float3(UV, UV1.x); float3 w5 = pow(abs(nl), 5.0); w5 /= max(w5.x + w5.y + w5.z, 1e-4); float3 sg = float3(nl.x < 0.0 ? 0.31 : 0.0, nl.y < 0.0 ? 0.47 : 0.0, 0.0); float nk5 = 0.68 * smoothstep(0.30, 0.62, 0.20 * GLU / max(glow5, 1e-4));
 float4 a1 = Texture2DSample(X5Frs, X5FrsSampler, q5.xy / 80.0); float4 a2 = Texture2DSample(X5Frs, X5FrsSampler, q5.yz / 80.0 + 0.37 + sg.x); float4 a3 = Texture2DSample(X5Frs, X5FrsSampler, q5.xz / 80.0 + 0.71 + sg.y); float4 f5 = a1 * w5.z + a2 * w5.x + a3 * w5.y; float h = saturate(f5.r * 1.15); float2 g1 = a1.ba - 0.5; float2 g2 = a2.ba - 0.5; float2 g3 = a3.ba - 0.5; float3 gl = float3(g1.y, g1.x, 0.0) * w5.z + float3(0.0, g2.y, g2.x) * w5.x + float3(g3.y, 0.0, g3.x) * w5.y;
 float3 np = normalize(nl - gl * 2.4); float3 n = normalize(normalize(Ox) * np.x + normalize(Oy) * np.y + float3(0.0, 0.0, 1.0) * np.z + 1e-4); float3 ns = normalize(normalize(Ox) * nl.x + normalize(Oy) * nl.y + float3(0.0, 0.0, 1.0) * nl.z + 1e-4);
@@ -173,7 +172,7 @@ float ag = P0 - UV1.y; float g5 = 1.0 - pow(1.0 - saturate(ag / 0.62), 3.0); flo
 float ndl = saturate(dot(n, sun)); float cosv = saturate(dot(ns, v)); float Fr = pow(1.0 - cosv, 4.0); float3 amb = SkyC.rgb * 0.80 + SunC.rgb * 0.22; float up = 0.5 + 0.5 * n.z;
 float3 snow = lerp(blu, white, saturate(0.36 + 0.64 * h + 0.30 * (up - 0.6))) * (amb * (0.42 + 0.62 * h) * (0.72 + 0.40 * up) + SunC.rgb * (ndl * 0.62)); float3 glaze = lerp(blu, white, 0.30) * (amb * 0.70 + SunC.rgb * (ndl * 0.34)); float3 acc = lerp(glaze, snow, saturate(th * 0.8 + h * 0.45));
 acc += lerp(blu, white, 0.35 + 0.5 * h) * (glow5 * nk5 * (0.34 + 1.75 * h * h)); acc += (SkyC.rgb + glow5 * nk5) * (Fr * 0.55);
-float2 q2 = w5.z > max(w5.x, w5.y) ? q5.xy : (w5.x > w5.y ? q5.yz : q5.xz); float2 c5 = floor(q2 * 1.7); float3 rv = float3(H5(c5), H5(c5 + 7.3), H5(c5 + 13.9)) - 0.5; float gs = pow(saturate(dot(reflect(-v, normalize(ns + rv * 1.15)), sun)), 90.0) * step(0.62, H5(c5 + 3.1)) * th; acc += (white * min(dot(SunC.rgb, 0.3333) * 3.2, 2.6) + white * (glow5 * nk5 * 2.0)) * gs;
+float2 q2 = w5.z > max(w5.x, w5.y) ? q5.xy : (w5.x > w5.y ? q5.yz : q5.xz); float2 c5 = floor(q2 * 1.7); float3 rv = float3(F.h2(c5), F.h2(c5 + 7.3), F.h2(c5 + 13.9)) - 0.5; float gs = pow(saturate(dot(reflect(-v, normalize(ns + rv * 1.15)), sun)), 90.0) * step(0.62, F.h2(c5 + 3.1)) * th; acc += (white * min(dot(SunC.rgb, 0.3333) * 3.2, 2.6) + white * (glow5 * nk5 * 2.0)) * gs;
 float fr5 = exp(-abs(d5) / 0.045) * saturate(1.0 - ag / 0.75) * step(0.001, g5) * (P1 < 0.0 ? 1.0 : 0.0); acc += (blu * 0.5 + 0.5) * min(glow5 * 1.6, GLU) * (fr5 * 0.9 + P2 * (0.18 + 0.85 * h));
 float al = saturate(a5 * lerp(0.40, 0.90, saturate(th * 0.75 + h * 0.55)) * (0.86 + 0.14 * h) + fr5 * 0.35); al *= 1.0 - 0.35 * smoothstep(0.85, 1.25, UV2.x); return float4(acc * lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.95, 1.24), nk5 / 0.68), al);"""
 RIME = """float3 v = normalize(V); float3 white = float3(0.92, 0.97, 1.0); float3 blu = float3(0.36, 0.66, 1.0); float3 sun = normalize(SunD.xyz); float kd = floor(UV3.y + 0.0005); float rnd = round(UV1.y * 1000.0) / 1000.0; float size = max(UV2.y, 1.0); float de = UV2.x; float fr = UV3.x; float px = max(Pd * 0.00075, 0.03); float nk5 = 0.68 * smoothstep(0.30, 0.62, 0.20 * GLU / max(glow5, 1e-4));
@@ -667,7 +666,7 @@ MATS = {
     "X5Wall": dict(fade=True, vel=0.50, raw=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + WALL), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Tm", "Ox", "Pd", "Vc", "Wp", "Team", "Exk"], tex=["Noise", "X5Fct", "X5Crk"], params=dict(Phase=0.0, Grow=0.0, Flash=0.0, EdgeL=0.0, EdgeR=0.0, KN=0.70, KL=1.0), vparams={"Hit%d" % i: (0.0, 0.0, 0.0, -99.0) for i in range(4)}, team=True, usage="mesh", nf=(70.0, 150.0)),
     "X5Brk": dict(vel=0.55, raw=True, onesided=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + BRK), inputs=["UV", "UV1", "UV2", "V", "N", "Ox", "Wp", "Lp", "Pd", "Vc", "Team", "Exk"], tex=["X5Fct", "X5Crk", "Noise"], params=dict(P0=9.0, P1=0.0, P2=0.0, P3=0.0, KN=0.70, KL=1.0), vparams=dict(_C), wpo=nc(BRK_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Vc", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=True, usage="mesh", nf=(70.0, 150.0)),
     "X5Rime": dict(prev=("P0", "P1"), raw=True, opaque=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + RIME), inputs=["UV", "UV1", "UV2", "UV3", "V", "Lp", "Wp", "Pd", "Exk"], tex=[], params=dict(_P, Sc=2.7, KN=0.80, KL=1.0), vparams=dict(Col=(0.40, 0.70, 1.0, 1.0)), wpo=nc(T5 + RIME_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
-    "X5Frst": dict(prev=("P0", "P1"), raw=True, onesided=True, code=nc(_HS + UE_L + NEUR + _T4 + ICEC + FRST), inputs=["UV", "UV1", "UV2", "UV3", "V", "Vc", "Pd", "Ox", "Oy", "Exk"], tex=["X5Frs"], params=dict(_P, Sc=2.7, KN=0.80, KL=1.0), vparams=dict(Col=(0.40, 0.70, 1.0, 1.0)), wpo=nc(T5 + RIME_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
+    "X5Frst": dict(prev=("P0", "P1"), raw=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + FRST), inputs=["UV", "UV1", "UV2", "UV3", "V", "Vc", "Pd", "Ox", "Oy", "Exk"], tex=["X5Frs"], params=dict(_P, Sc=2.7, KN=0.80, KL=1.0), vparams=dict(Col=(0.40, 0.70, 1.0, 1.0)), wpo=nc(T5 + RIME_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
 }
 MATS["X5Rime"]["vparams"]["Vel"] = (0.0, 0.0, 0.0, 0.0)
 MATS["X5Frst"]["vparams"]["Vel"] = (0.0, 0.0, 0.0, 0.0)
