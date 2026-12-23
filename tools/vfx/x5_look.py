@@ -29,15 +29,15 @@ D = os.environ.get("X5_DIR", "C:/xgear_tools/vfx_x2/x5")
 DAY = "C:/xgear_tools/ri1s1d/shot_CF/off_s_1_start.png"; NIGHT = "C:/xgear_tools/ri1s1d/shot_CN/off_s_1_start.png"; DAYB = "C:/xgear_tools/ri1s1d/shot_CB/off_s_1_start.png"
 RED = (1.0, .16, .20, 1.0); BLUE = (.20, .55, 1.0, 1.0)
 # 場面の光（昼 = 実の値: 太陽 盤面 (-0.927, 0, 0.375)・色 (1, .638, .418)。床の色から合わせた比）
-LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.927, 0., .375, 0), SunC=(.0936, .0959, .120, 0), SkyC=tuple(float(x) for x in os.environ.get("X5_NSKY", ".112,.092,.35").split(",")) + (0,)), "dark": dict(SunD=(-.45, .30, .84, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
+LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.927, 0., .375, 0), SunC=(.0936, .0959, .120, 0), SkyC=tuple(float(x) for x in os.environ.get("X5_NSKY", ".112,.092,.35").split(",")) + (0,)), "dark": dict(SunD=(-.05, .03, .998, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
 # 不透明の物に当たる実の光 = 白い材の枚（cal1・2026-12-23）から戻した値（白い面が太陽を向いた時・空の分）。式の中の SunC・SkyC（描画の値）とは別 = 大気と照り返しの分だけ暖かい
 _SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
 for _k in LIGHTS:
     LIGHTS[_k]["SunE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SunC"], _SE)) + (0,); LIGHTS[_k]["SkyE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SkyC"], _KE)) + (0,)
     LIGHTS[_k]["SunC"], LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SunE"], LIGHTS[_k]["SkyE"]      # 式の中の SunC・SkyC も実の光（2026-12-23: 描画の太陽の値は π で割った後の値 = 白い面の明るさ）
-# 夜と終盤の暗闇は実物の材の中の値（材の光の値を画面に出した計器の撮り cal7・cal9 × 露出 0.595）
-for _k, _s, _y in (("night", (.230, .167, .149), (.120, .110, .265)), ("dark", (.0072, .006, .012), (.043, .038, .100))):
-    LIGHTS[_k]["SunC"] = LIGHTS[_k]["SunE"] = _s + (0,); LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SkyE"] = _y + (0,)
+# 夜と終盤の暗闇は実物の材の中の値（材の光の値を画面に出した計器の撮り cal7・cal11 × 露出 0.595。暗闇 = 真っ暗の間は真上からの弱い光だけ・効果の明るさの倍率 0.5 = SunC の 4 つ目に入れて渡す）
+for _k, _s, _y in (("night", (.230, .167, .149), (.120, .110, .265)), ("dark", (.0413, .0365, .0450), (.0072, .0055, .0149))):
+    LIGHTS[_k]["SunC"] = LIGHTS[_k]["SunE"] = _s + (0.5 if _k == "dark" else 0,); LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SkyE"] = _y + (0,)
 SPK = XB.load_spk(D)
 XS.tables(SPK)
 for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む

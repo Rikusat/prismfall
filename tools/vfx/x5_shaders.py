@@ -15,7 +15,7 @@ struct XL5 { float3 sky(float3 n) { float4 q = float4(n, 1.0); float3 a = float3
 XL5 XL; float3 x5s = ResolvedView.DirectionalLightDirection.xyz; x5s = dot(x5s, x5s) < 0.25 ? float3(0.0, 0.0, 1.0) : normalize(x5s);
 float4 SunD = float4(x5s, 0.0); float4 SunC = float4(ResolvedView.DirectionalLightColor.rgb * (%.4f * KL), 0.0); float4 SkyC = float4(XL.sky(float3(0.0, 0.0, 1.0)) * (%.4f * KL), 0.0); float GLU = %.4f * Exk;
 """ % (KS, KA, GL)
-PV_L = "float GLU = 1.0; SunC.rgb *= KL; SkyC.rgb *= KL;\n"
+PV_L = "float GLU = SunC.a > 0.001 ? SunC.a : 1.0; SunC.rgb *= KL; SkyC.rgb *= KL;\n"
 # 光の色の中和: cmp5 = 日の色を打ち消す倍率（光を受ける材の基の色に KC だけ掛ける）/ glow5 = 場面の明るさに沿う「自分の光」の量（夜に昼の明るさで光らない・下限あり）
 NEU = """float3 lw5 = float3(0.2126, 0.7152, 0.0722); float sl5 = max(dot(SunC.rgb, lw5), 1e-5); float kl5 = max(dot(SkyC.rgb, lw5), 1e-5); float3 cmp5 = min(sl5 / max(SunC.rgb, sl5 * 0.35), 2.0); float dn5 = smoothstep(1.9, 2.9, sl5 / kl5) * smoothstep(0.16, 0.26, kl5 / max(GLU, 1e-4));
 float glow5 = dot(SkyC.rgb * 0.80 + SunC.rgb * 0.24, float3(0.3333, 0.3333, 0.3333)) * 0.72 + 0.20 * GLU;
@@ -629,8 +629,8 @@ _C = dict(Col=(1.0, 0.16, 0.20, 1.0))
 _T4 = "float4 Team3 = Col;\n"
 LITOUT = [("oNw", 3), ("oRo", 1), ("oAo", 1), ("oEm", 3)]
 MATS = {
-    "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + "\nif (DB > 0.5) { base = float3(0.0, 0.0, 0.0); fro5 = 0.0; glint = 0.0; ao = 1.0; ro = 1.0; t0 = float3(0.2, 0.5, 1.0); em = (DB < 1.5 ? float3(sl5, kl5, dn5 * 0.5) : (DB < 2.5 ? float3(Exk * 0.25, glow5, sl5 / kl5 * 0.1) : (DB < 3.5 ? SkyC.rgb : SunC.rgb))) / (1.0 + 0.12 * (1.0 - dn5)); }\n" + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
-                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I, DB=0.0), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
+    "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
+                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Chunk": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + CHUNK + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
                     inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["X5Fct"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(T5 + CHUNK_WPO), wpo_inputs=["UV", "UV1", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Slab": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + SLAB + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
