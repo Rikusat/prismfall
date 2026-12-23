@@ -15,9 +15,9 @@
 cd "/c/Users/佐藤　陸/prismfall/prismfall"
 T=$1; G=$2; D=C:/xgear_tools/ri1s2b; J="py -3 -X utf8 tools/xgear_job.py"
 export XGEAR_GATE_DIR=C:/xgear_tools/ri1s2b/gates; GD=/c/xgear_tools/ri1s2b/gates   # 🔴 C:/xgear_tools/board は使わない（Ric 2026-12-20 23:26）
-# 🔴 網の監査 段 2b 1 巡目 気づき 4: 同じ札の結果が在れば黙って使っていた = 建て直した後に、前のビルドの結果を読んだ。実行ファイル・VFX の資産より古い結果なら断る
+# 🔴 網の監査 段 2b 1 巡目 気づき 4: 同じ札の結果が在れば黙って使っていた = 建て直した後に、前のビルドの結果を読んだ。実行ファイル・VFX の資産・HUD の絵（2 巡目 気づき 2）より古い結果なら断る
 old() { local R=/c/xgear_tools/ri1s2b/gj_$1.txt U; [ -e "$R" ] || return 0
-  for U in /c/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll "$(ls -t /c/UE/XGear5/Content/XGear/VFX/*.uasset 2>/dev/null | head -1)"; do
+  for U in /c/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll "$(ls -t /c/UE/XGear5/Content/XGear/VFX/*.uasset 2>/dev/null | head -1)" "$(ls -t /c/UE/XGear5/Content/XGear/UI/CC/*.uasset 2>/dev/null | head -1)"; do
     [ -n "$U" ] && [ "$R" -ot "$U" ] && { echo "🔴 結果 gj_$1.txt は $(basename "$U") より古い = 前のビルドの結果 = 使わない。別の札で回す"; exit 8; }; done; return 0; }
 detex() { case "$1" in
   g) SD=1; EX="xgear.CCTune 0";; j) SD=1; EX="xgear.CCTune 127";;

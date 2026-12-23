@@ -221,6 +221,26 @@ def main():
         for k, o in r.items():
             if not o or o.get("err"):
                 bad.append("%s 回 %s: %s" % (fn.replace("\\", "/").split("/")[-1], k, (o or {}).get("err", "刻みの行が無い")))
+    # 🔴 監査 2 巡目 気づき 4: ✅ は「測れた」だけだった → 場ありの回の比（中 ÷ 外）= 0.60 ± 0.02（ブーストが場の途中で切れた回 = 外の速さがブースト・中が素の速さ = 比が合わない →
+    #   「その時の上限の 0.60 倍」は倍率 stk の最小で見る）・サーバーとクライアントの中の速さの差 ≤ 0.10 m/s・場ありの回が 1 つも無ければ 🔴
+    casts = [i for i, c in (cyc or {}).items() if c["cast"]]
+    if not casts:
+        bad.append("場ありの回が 1 つも無い（ランが途中で切れた）= 遅さを確かめていない")
+    vin = {}
+    for fn, r in allr.items():
+        for k, o in r.items():
+            i = int(k.split("_")[1])
+            if i in casts and o and not o.get("err"):
+                if abs(o["stk_min"] - 0.60) > 0.005:
+                    bad.append("%s 回 %s: 場ありなのに速さの倍率の最小が %.2f（線 0.60）" % (fn.replace("\\", "/").split("/")[-1], k, o["stk_min"]))
+                if o["ratio"] is None or o["ratio"] > 0.67:
+                    bad.append("%s 回 %s: 場の中の速さ ÷ 外 = %s（線 ≤ 0.67 = 0.60 + 食いつきの途中の余り）" % (fn.replace("\\", "/").split("/")[-1], k, "—" if o["ratio"] is None else "%.2f" % o["ratio"]))
+                vin.setdefault(i, {})[k.split("_")[0]] = o["v_in"]
+            elif i not in casts and o and not o.get("err") and o["stk_min"] < 0.999:
+                bad.append("%s 回 %s: 場なしなのに倍率 %.2f" % (fn.replace("\\", "/").split("/")[-1], k, o["stk_min"]))
+    for i, d in sorted(vin.items()):
+        if "S" in d and "C" in d and abs(d["S"] - d["C"]) > 0.10:
+            bad.append("回 %d: 場の中の速さが サーバー %.2f と クライアントの予測 %.2f で違う（線 0.10 m/s）" % (i, d["S"], d["C"]))
     if any(c["cast"] for c in (cyc or {}).values()):
         dot = None
         for fn in a.logs:
@@ -232,7 +252,7 @@ def main():
             bad.append("場ありの回なのに毎秒 40 が 1 度も入っていない（持ち主が拠点の内・場を通っていない）")
     for b in bad:
         print("🔴 " + b)
-    print("%s 場の外と中の速さ" % ("✅ 全部の回が測れた" if not bad else "🔴 測れていない物が在る ="))
+    print("%s 場の外と中の速さ" % ("✅ 全部の回が測れて、場の中は 0.60 倍・両側が同じ" if not bad else "🔴 測れていないか、線を外れた物が在る ="))
     return 1 if bad else 0
 
 

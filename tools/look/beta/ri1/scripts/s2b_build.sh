@@ -11,6 +11,11 @@ case "$K" in
   cont)  N=cont_$T;  A="--skip-pull --skip-build --content $3 --no-launch --kill";;
   *) echo "種類が違う: $K"; exit 9;;
 esac
+# 🔴 監査 2 巡目 気づき 2: 同じ札の前の結果を使い回す見張り = 元（C++ / 建てる台本と VFX の式）が結果より新しければ断る
+if [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ]; then
+  if [ "$K" = build ]; then NEW=$(find tools/ue/cpp_src/XGear -newer /c/xgear_tools/ri1s2b/gj_$N.txt -type f | head -1); else NEW=$(find tools/ue tools/vfx -maxdepth 1 -name '*.py' -newer /c/xgear_tools/ri1s2b/gj_$N.txt | head -1); fi
+  [ -n "$NEW" ] && { echo "🔴 結果 gj_$N.txt は $NEW より古い = 使わない。別の札で回す"; exit 8; }
+fi
 [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/board/run_ready.sh ri1s2b_$N $A | tail -1 | cut -c1-60
 $J wait $N --dir $D 560 | tail -1 | cut -c1-70
 cat /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.done 2>/dev/null

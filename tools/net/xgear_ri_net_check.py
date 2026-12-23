@@ -22,6 +22,8 @@
   --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
     🔸 役 0 の陰性は E がサーバーに届いた証人（口 0 の E = 前の技 =「[CC-SKILL] … アーマーブレイク <H>」）を要る（f1j の 74n の後に足した）。
     🔴 監査 3 巡目 気づき 2: ロック 0 の確かめが意味を持つのは役 2 で Q を押した陰性のランだけ = 役 2 の --neg は手元の「Q を押した」が 1 行以上を要る。ほかの役の --neg ではロックを「対象外」と出す。
+  --air = 74f（役 3・サーバーとクライアントに xgear.CCSpdLog 6・場は 2.7 秒遅らせる）: 飛んで効いている場の上に居る間（突き出しの瞬間も）は両側とも 遅さ 0・HP の減り 0・150 なし →
+    右クリックで降りて床に着いた後は両側とも × 0.60・ダメージが一致・札 256 の戻し 0（🔴 監査 段 2b 2 巡目 判断できない 2）。宙に 1.0 秒・床で遅い 0.5 秒に足りなければ 🔴（空振り）。
   --negown = 役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1 = 本人の除外をサーバーだけ切る）: サーバーで遅くなる・札 256 の戻しが 1 行以上・触れていた秒 > 0（監査 3 巡目 気づき 4）。
   🔴 実装の監査 2 巡目 破-1: 陽性も陰性も「H が場の円の内に居た秒」> 0.5 を要る（台本 74 のまとめ・区画の種類に依らない = 経路が通った 1 行）。--neg ではロックの行 0 も確かめる。
   役 1（人のディフェンダー）= 自分の杭を通る: 遅くならない・札 256 の戻し 0・証人 = フレームで触れていた秒 > 0（気づき ④ = 本人の除外）。
@@ -75,6 +77,7 @@ def main():
     ap.add_argument("--moving", action="store_true", help="役 1 の動きながら F（74dm）= 「人の場・動きながら押した」の行を要る")
     ap.add_argument("--negsnap", action="store_true", help="陰性対照（クライアントに xgear.CCSnapAim 0）= 置き直しで照準を戻さない前の形で、H が曲がって場を通らないこと")
     ap.add_argument("--burst", action="store_true", help="74p（サーバーに xgear.CCRi74Late 2.7）= 人が床に乗っている所で突き出す = 150 を 1 回受ける事")
+    ap.add_argument("--air", action="store_true", help="74f（役 3・サーバーとクライアントに xgear.CCSpdLog N）= 飛んで効いている場の上に居る間は両側とも 遅さ 0・HP の減り 0・150 を受けない / 降りて床に着いた後は両側とも遅い・ダメージが一致")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
     C = lines(os.path.join(a.dir, "client.log"))
@@ -346,6 +349,47 @@ def main():
                 bad.append("突き出しの後に着いた回なのに 150 を受けた（%d 回・%d）= 後から入った敵は受けない決まり（docs/100 §12.3）" % (nb, db))
             if abs(drop - (db + dd)) > 3:
                 bad.append("手元の自機の HP の減り %d がサーバーの計 %d と合わない（線 ±3）" % (drop, db + dd))
+
+    # ②c 飛んでいる機体（🔴 網の監査 段 2b 2 巡目「判断できない 2」: 証拠が 1 台・型 0 だけだった）
+    #   両側の刻みの行 [CC-SPD]（fly = 運動の状態の欄 bFlying・in = 効いている場の円の内・stk = この刻みの速さの倍率・left = 遅さの残り）を読む = 宙と床を同じ行で分ける
+    if a.air:
+        RS = re.compile(r"\[CC-SPD\] (\S) (\S+) step=(-?\d+) .* fly=(\d) dash=\d stk=([\d.]+) in=(\d+) fd=([\d.\-]+) left=([\d.\-]+) clk=(-?\d+)")
+        hum = [m.group(1) for m in (re.search(r"台本 74（口 \d+）: 人の機体 (\S+)〔", l) for l in S) if m]
+        for nm, src, side in (("サーバー", S, "S"), ("クライアントの予測", C, "C")):
+            r = [m for m in (RS.search(l) for l in src) if m and m.group(1) == side and (side == "C" or (hum and m.group(2) == hum[-1]))]
+            ck = sorted(set(int(m.group(9)) for m in r))
+            gap = sorted(b - q for q, b in zip(ck, ck[1:]))
+            dt = (gap[len(gap) // 2] if gap else 1) / 120.0
+            air = [m for m in r if m.group(4) == "1" and int(m.group(6))]
+            gnd = [m for m in r if m.group(4) == "0" and int(m.group(6))]
+            badair = [m for m in air if float(m.group(5)) < 0.999 or float(m.group(8)) > 0.0]
+            slowg = [m for m in gnd if abs(float(m.group(5)) - 0.60) < 0.005]
+            print("②c %s: 効いている場の円の内で 宙 %.2f 秒（遅い・遅さが残る 刻み %d）｜ 床 %.2f 秒（うち × 0.60 の 刻み %.2f 秒）｜ 行 %d（1 行 = %.3f 秒）" % (nm, len(air) * dt, len(badair), len(gnd) * dt, len(slowg) * dt, len(r), dt))
+            if len(air) * dt < 1.0:
+                bad.append("%s: 効いている場の上の宙に 1.0 秒以上 居た行が無い（%.2f 秒）= 飛行の確かめが空振り" % (nm, len(air) * dt))
+            if badair:
+                bad.append("%s: 宙なのに遅い刻みが %d 行" % (nm, len(badair)))
+            if len(slowg) * dt < 0.5:
+                bad.append("%s: 床に着いた後の遅い刻みが 0.5 秒に足りない（%.2f 秒）= 着いた後の対照が無い" % (nm, len(slowg) * dt))
+        # 突き出しの瞬間に宙に居たか（サーバーの規則 = 150 は 1 回も入らない）・宙の間の手元の HP
+        put = [m for m in (re.search(r"台本 74: 場が置かれた（Tr [\d.]+）= 種類 8・半径 [\d.]+ m・始め ([\d.]+)", l) for l in S) if m]
+        if put:
+            c_b = (float(put[-1].group(1)) + 1.40) * 120.0
+            at = [m for m in (RS.search(l) for l in S) if m and m.group(1) == "S" and hum and m.group(2) == hum[-1] and abs(int(m.group(9)) - c_b) <= 12]
+            on = [m for m in at if m.group(4) == "1" and int(m.group(6))]
+            print("②c 突き出しの瞬間（始め + 1.40 秒・前後 0.1 秒）: 行 %d・うち宙で円の内 %d" % (len(at), len(on)))
+            if not at or len(on) != len(at):
+                bad.append("突き出しの瞬間に、宙で円の内に居なかった（%d / %d）= 「飛んでいれば 150 を受けない」を確かめていない" % (len(on), len(at)))
+        else:
+            bad.append("場が置かれた行が読めない = 突き出しの時刻が決められない")
+        ia = [i for i, l in enumerate(C) if (RS.search(l) and RS.search(l).group(4) == "1" and int(RS.search(l).group(6)))]
+        hp = [(i, int(m.group(1))) for i, m in ((i, re.search(r"\[CC-HPV\] t=[0-9.]+ 自機 HP (\d+) / ", l)) for i, l in enumerate(C)) if m]
+        inair = [h for i, h in hp if ia and ia[0] <= i <= ia[-1]]
+        print("②c 宙の間の手元の HP の行 %d: %s" % (len(inair), " ".join(str(x) for x in inair[:10])))
+        if not inair or len(set(inair)) != 1 or (hp and inair[0] != hp[0][1]):
+            bad.append("宙の間に手元の HP が減った（か行が無い）: %s" % inair[:10])
+        if n256:
+            bad.append("札 256（場の減速）の戻しが %d 行 = 手元の予測とサーバーが食い違った" % len(n256))
 
     # ③ オーバードライブの窓
     od_arr = rx(r"\[CC-RICLI\] 試合 ([0-9.]+) オーバードライブの知らせ (\d+) 回目が届いた: .*? 届いたのは始めの ([-0-9.]+) 秒後", C)
