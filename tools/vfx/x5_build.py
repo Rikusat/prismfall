@@ -564,7 +564,10 @@ def macro(Hc, kr=.55, spk=()):
         branch(0, 0, 2 * np.pi * (k + r.uniform(-.3, .3)) / 11, r.uniform(260, 620), 3.4, 0)
     star = gaussian_filter(np.asarray(im2, np.float32).reshape(N, 2, N, 2).mean((1, 3)) / 255, .55); crack = np.maximum(np.exp(-(e / 1.8) ** 2) * np.clip(1.5 * fbm2(X / 120, Y / 120, 2, 71) - .2, 0, 1), np.clip(star * 1.6, 0, 1)); crack = np.clip(crack + .45 * gaussian_filter(crack, 3.0), 0, 1)
     gy, gx = np.gradient(h, PX); nz = 1 / np.sqrt(1 + gx ** 2 + gy ** 2); shade = np.clip(1 - gaussian_filter(np.minimum(hp, 30), 1.6) / 13., 0, 1); flow = np.clip(arms(X, Y, spk) * .82 + .18 * fbm2(X / 60, Y / 60, 3, 81), 0, 1)
-    A = np.stack([np.clip(h / 40., 0, 1), -gx * nz * .5 + .5, -gy * nz * .5 + .5, np.clip(bd / 80. + .5, 0, 1)], -1); Bm = np.stack([crack, shade, cid, flow], -1)
+    glw = np.zeros((N, N))                                  # 杭への近さ 0〜1（大きい杭ほど遠くまで）= 杭の中の光が、まわりの氷へにじむ
+    for (sx, sy, rm, tier) in spk:
+        glw = 1. - (1. - glw) * (1. - {0: .95, 1: .74, 2: .46}[tier] * np.exp(-(np.maximum(np.hypot(X - sx, Y - sy) - rm * .55, 0) / {0: 112., 1: 64., 2: 34.}[tier]) ** 1.25))
+    A = np.stack([glw, -gx * nz * .5 + .5, -gy * nz * .5 + .5, np.clip(bd / 80. + .5, 0, 1)], -1); Bm = np.stack([crack, shade, cid, flow], -1)
     k = np.digitize(TH, np.linspace(-np.pi, np.pi, 361)); er = np.array([D[(k == i) & mk].max() for i in range(1, 361)])
     return h, bd, A, Bm, dict(edge_min=round(float(er.min()), 1), edge_max=round(float(er.max()), 1), edge_mean=round(float(er.mean()), 1), edge_out_35cm=round(float((abs(er - FIELD_CM) > 35).mean()), 4), hmax=round(float(h.max()), 1))
 
@@ -1261,18 +1264,20 @@ def rime(k, seed=17):
     while len(sel) < NC_:                                    # 離れていて、縁に近い所を順に
         j = int(np.argmax(np.minimum(dist, 75.) * w ** .6)); sel.append(j); dist = np.minimum(dist, np.linalg.norm(P[c] - P[c[j]], axis=1))
     Cc = P[c[sel]]; mid = Q.mean(0); b = Buf(); fwd = np.array([0., 1., 0.]); order = nr.permutation(NC_); npc = 0; Sp, Sn, Sd = sharp_edges(Q, T, nt); lift = np.array([0, 0, 500.])
-    for q in range(NC_):                                     # 房 = 船体の尖った縁に沿って並ぶ細い針（風で後ろへなびく）+ 根元の小粒
-        ts = .02 + .34 * order[q] / max(NC_ - 1, 1); o = Cc[q] - mid; o[2] = 0; o /= max(np.linalg.norm(o), 1e-6); dd_ = np.linalg.norm(Sp - Cc[q], axis=1); nb = np.nonzero((dd_ < 30.) & (Sn[:, 2] > -.35))[0]
+    rad = np.linalg.norm((Cc - mid)[:, :2], axis=1); hero = set(np.argsort(-rad)[:4].tolist()); zcap = Q[:, 2].max() + 5.
+    for q in range(NC_):                                     # 房 = 船体の峰から生えた結晶の群れ: 主 1 本・中 3〜4 本・小 5〜7 本 + 根元に半分埋まった氷の塊。端の 4 つの房を大きく（輪郭で読める）
+        ts = .02 + .34 * order[q] / max(NC_ - 1, 1); o = Cc[q] - mid; o[2] = 0; o /= max(np.linalg.norm(o), 1e-6); dd_ = np.linalg.norm(Sp - Cc[q], axis=1); nb = np.nonzero((dd_ < 20.) & (Sn[:, 2] > -.35))[0]; hr = q in hero
         if len(nb) < 4:
             nb = np.argsort(dd_)[:12]
-        pr = np.exp(-dd_[nb] / 10.); pr /= pr.sum(); lean = o * rng.uniform(.10, .40) + np.array([0, 0, rng.uniform(.10, .34)]) - fwd * rng.uniform(.35, .75)
-        for i in range(rng.randint(17, 23)):
-            j = int(nr.choice(nb, p=pr)); big = i < 5; L = rng.uniform(8.5, 14.) if i < 2 else rng.uniform(5.5, 9.5) if big else 2.2 + 4.0 * rng.random() ** 1.6; L *= 1. - .35 * min(dd_[j] / 30., 1.); r = max(L * rng.uniform(.070, .105), .42)
-            ax = Sn[j] * .85 + lean + nr.normal(0, .13 if big else .26, 3); ax /= np.linalg.norm(ax); h = np.array([1., 0, 0]) if abs(ax[0]) < .8 else np.array([0, 1., 0]); e1 = np.cross(h, ax); e1 /= np.linalg.norm(e1); M = np.stack([e1, np.cross(ax, e1), ax], 1)
+        pr = np.exp(-dd_[nb] / 7.); pr /= pr.sum(); lean = o * (.75 if hr else .28) + np.array([0, 0, rng.uniform(.05, .22)]) - fwd * rng.uniform(.25, .55); j0 = int(nb[np.argmin(dd_[nb])]); m4 = rng.randint(3, 4); n5 = 1 + m4 + rng.randint(5, 7)
+        for i in range(n5):
+            j = j0 if i == 0 else int(nr.choice(nb, p=pr)); big = i == 0; md = i <= m4
+            L = rng.uniform(16., 23.) if big and hr else rng.uniform(11., 15.) if big else rng.uniform(6.5, 11.) * (1.15 if hr else 1.) if md else rng.uniform(3.0, 5.6); L *= 1. - .30 * min(dd_[j] / 20., 1.)
+            ax = Sn[j] * .75 + lean + nr.normal(0, .08 if big else .24 if md else .40, 3); ax /= np.linalg.norm(ax); L = min(L, max((zcap - Sp[j][2]) / max(ax[2], .12), 2.6)); r = max(L * (rng.uniform(.150, .195) if md else rng.uniform(.19, .27)), .7); h = np.array([1., 0, 0]) if abs(ax[0]) < .8 else np.array([0, 1., 0]); e1 = np.cross(h, ax); e1 /= np.linalg.norm(e1); M = np.stack([e1, np.cross(ax, e1), ax], 1)
             b.add(shard(rng, L, r), M, Sp[j] + lift, round(rng.random(), 3), L, 5 + min(ts * 2., .94), True, rng); npc += 1
-        near = np.nonzero(np.linalg.norm(P - Cc[q], axis=1) < 13.)[0]; near = near[Np[near, 2] > .0]
-        for i in range(5 if len(near) else 0):               # 根元の小粒（面に半分埋まる）
-            j = int(rng.choice(list(near))); r = rng.uniform(.9, 2.0); b.add(wedge(rng, r, (1., rng.uniform(.6, 1.), rng.uniform(.6, .9))), rot(rng.uniform(0, 6.283), rng.uniform(0, 2.6), rng.uniform(0, 6.283)), P[j] + lift, round(rng.random(), 3), r * 2., 5 + min(ts * 2., .94), True, rng); npc += 1
+        near = np.nonzero(np.linalg.norm(P - Cc[q], axis=1) < 11.)[0]; near = near[Np[near, 2] > .0]
+        for i in range(8 if len(near) else 0):               # 根元の氷の塊（面に半分埋まる）
+            j = int(rng.choice(list(near))); r = rng.uniform(1.6, 3.6); b.add(wedge(rng, r, (1., rng.uniform(.6, 1.), rng.uniform(.35, .65))), rot(rng.uniform(0, 6.283), rng.uniform(0, .9), rng.uniform(0, 6.283)), P[j] + lift, round(rng.random(), 3), r * 2., 5 + min(ts * 2., .94), True, rng); npc += 1
     for i in range(24):                                      # はがれて後ろへ流れる欠片（ふだんは畳んである）
         j = rng.choice(list(c[:900])); r = rng.uniform(1.1, 2.6); M = rot(rng.uniform(0, 6.283), rng.uniform(0, 2.6), rng.uniform(0, 6.283)); b.add(wedge(rng, r, (1., rng.uniform(.5, .9), rng.uniform(.4, .9))), M, P[j] + np.array([0, 0, 500.]), round(rng.random(), 3), r, 6 + .5 * rng.random(), False, rng)
     B = np.array(b.v, float); Tb = np.array(b.t, np.int64); B[:, 2] -= 500.; B[:, 8] -= 500.      # +500 = Buf の「床の下は描かない」を避けるための仮の持ち上げ
