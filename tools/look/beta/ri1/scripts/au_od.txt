@@ -1,0 +1,4 @@
+# RI1 段 2b: アサルトの E を 3 つの撮る瞬間（1・8・16 秒）の少し前に押す
+0.55 xgear.CCVfxDo skill:e:0:0.2
+7.40 xgear.CCVfxDo skill:e:0:0.2
+15.40 xgear.CCVfxDo skill:e:0:0.2

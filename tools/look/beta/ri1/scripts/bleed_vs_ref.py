@@ -3,12 +3,18 @@
 
   py -3 -X utf8 tools/look/beta/ri1/scripts/bleed_vs_ref.py <調べるランの置き場> <比べる相手の置き場> [--neg]
 
-なぜ: 道具の「決めた形 = 板の和」は HUD4 より前の決まりで、HUD4 で板の外に置いた字（キーの文字・100%・距離の数）を、いつも はみ出しと数える（口 0 でも 字 481 / 369・中身 134 / 448 画素）。
+なぜ: 道具の「決めた形 = 板の和」は HUD4 より前の決まりで、HUD4 で板の外に置いた字（キーの文字・100%・距離の数）を、いつも はみ出しと数える（口 0 でも 字 481 / 369・中身 134 / 449 画素）。
       = そのままの ❌ では「新しい絵 U56〜U58 と 減速の印が はみ出したか」が読めない → 相手のランでも居座る画素（+ 周り 3 px）を引いた残りの塊だけを見る。
+      🔸 相手の側は、見る帯を 16 画素広く取り、近い・遠いを合わせて引く = 状態の縁（ULTEDGE・ODEDGE = 枠の外へ 3 %）で帯が 3 画素ずれると、前から在るキーの字の下の端が「新しい」と
+         読まれた（2026-12-23 09:36・E と F の字 74・36 画素）。引くのは「前の HUD も形の外に描いている画素」だけ = 新しい物は消えない（--neg で確かめる）。
 合否: 残りの塊（8 近傍 4 画素以上）が 0 = ✅ / 1 つでも在れば ❌ と場所（x, y, 画素の数）を出す。
-陰性対照（--neg）: 調べるランの本物の枚に、読む時だけ 10 × 6 画素の赤い四角を足す（E の枠の右の外 = 絵の群 / 減速の札の上 = 字の群。その群を隠した枚には足さない = その群が はみ出した形）→ 2 つとも場所つきで見つけるはず。
+陰性対照（--neg）: 調べるランの本物の枚に、読む時だけ 10 × 6 画素の赤い四角を 2 つ足す = 1 つは技の枠の群（U51）、1 つは字の群（TXT）。
+      四角の場所は、そのランの箱の記録から、道具がその群を見る帯（決めた形から 3〜24 画素）の内を探して決める = 役で枠の並びが変わっても帯の内。
+      その群を隠した枚には足さない = その群が はみ出した形になる。
       🔸 xgear.CCHudAuditBad 1 は HUD4 の前の部品（U88）だけに効く = 今の HUD では何も変わらない（2026-12-23 に 1 本撮って確かめた）。
-      群ごとの証人（形の内に描いた画素）が 0 なら ❌（描かれていない物を通さない）。
+証人: 技の枠（U51）・字（TXT）・中身（CNT）の 3 つは、形の内に描いた画素が 0 か、測っていなければ ❌（描かれていない物を通さない）。ほかの群は「測っていない」と名を出す。
+状態の証人（--need ID,ID）: 箱の記録に、その名の行が 2 つ以上の瞬間で在る事 = 居座る画素の決まり（2 瞬間以上で同じ画素）が、その状態の はみ出しを拾える最小（ULTEDGE = 奥の手が満ちた F の金の縁 / ODEDGE = オーバードライブの発動中の縁）。無ければ ❌ = 点いていない枚を「点いた枚」と読まない。
+陽性の対照（枠の外の「使える光」）が 0 画素の役は、そう書く = その役で「道具が拾える」証拠は --neg の方。
 """
 import io
 import os
@@ -54,8 +60,47 @@ def blobs(m, least):
     return out
 
 
-BAD = [(706, 780, "au_h8_", "au_hh8_"), (724, 700, "au_h11_", "au_hh11_")]   # 陰性対照の四角（左, 上, その群を隠した枚の頭 2 つ）= 1600 x 900 の枚
+BAD = []   # 陰性対照の四角（左, 上, その群を隠した枚の頭 2 つ）= place_bad が決める
+NEED = ("U51", "TXT", "CNT")   # 新しい技の絵・減速の札・秒が入る群 = 必ず描かれている事
+
+
+def place_bad(d):
+    """四角を置く所 = 全部の瞬間で、その群の帯（道具の near と同じ作り）に丸ごと入る 12 × 8 画素の所"""
+    rects = S.parse_rows(os.path.join(d, "ue.log"))
+    zones = {"U51": None, "TXT": None}
+    for nm, rows in rects.items():
+        if not nm.startswith("au_all_"):
+            continue
+        hw = S.rgb(os.path.join(d, nm + ".png")).shape[:2]
+        plates = [r for r in rows if r["kind"] not in ("blur", "text")]
+        union = S.shape_of(plates, hw)
+        ug = S.grow(union, S.GROW_S)
+        bl = np.zeros(hw, bool)
+        for r in rows:
+            if r["kind"] == "blur":
+                bl |= S.box_mask(hw, r["x"], r["y"], r["w"], r["h"])
+        for lab, core in (("U51", S.shape_of([r for r in rows if r["id"] == "U51"], hw)), ("TXT", union)):
+            z = S.grow(core, S.GROW_S + S.BAND - 2) & ~S.grow(core, S.GROW_S + 2) & ~ug & ~bl
+            zones[lab] = z if zones[lab] is None else zones[lab] & z
+    out = []
+    for lab, h1, h2 in (("U51", "au_h8_", "au_hh8_"), ("TXT", "au_h11_", "au_hh11_")):
+        z = zones[lab]
+        if z is None:
+            return []
+        c = np.cumsum(np.cumsum(np.pad(z.astype(np.int32), ((1, 0), (1, 0))), 0), 1)
+        full = (c[8:, 12:] - c[:-8, 12:] - c[8:, :-12] + c[:-8, :-12]) == 96
+        for (px, py, _, _) in out:   # もう 1 つの四角から 60 画素より離す
+            full[max(0, py - 60):py + 60, max(0, px - 60):px + 60] = False
+        ys, xs = np.nonzero(full)
+        if len(ys) == 0:
+            return []
+        k = len(ys) // 2
+        out.append((int(xs[k]) + 1, int(ys[k]) + 1, h1, h2))
+    return out
+
+
 RGB0 = S.rgb
+BAND0 = S.BAND
 
 
 def rgb_bad(p):
@@ -68,46 +113,78 @@ def rgb_bad(p):
     return a
 
 
-def masks(d, bad=False):
+def masks(d, bad=False, wide=0):
+    S.BAND = BAND0 + wide
     S.STAY.clear()
+    S.INSIDE.clear()
+    S.GLOW.clear()
     S.rgb = rgb_bad if bad else RGB0
     buf = io.StringIO()
     with redirect_stdout(buf):
         S.run(d)
-    return {k: (a, b, n) for k, (a, b, n) in S.STAY.items()}, buf.getvalue()
+    return {k: (a, b, n) for k, (a, b, n) in S.STAY.items()}, dict(S.INSIDE), dict(S.GLOW)
 
 
 def main():
     neg = "--neg" in sys.argv
-    d, ref = [a for a in sys.argv[1:] if not a.startswith("--")][:2]
-    A, ta = masks(d, neg)
-    B, _ = masks(ref)
+    need_id = []
+    if "--need" in sys.argv:
+        need_id = sys.argv[sys.argv.index("--need") + 1].split(",")
+    d, ref = [a for a in sys.argv[1:] if not a.startswith("--") and a not in (",".join(need_id),)][:2]
+    if neg:
+        BAD[:] = place_bad(d)
+        if len(BAD) != 2:
+            print("❌ 陰性対照の四角を置く所が見つからない（帯の内）")
+            return 1
+        print("  陰性対照の四角: " + " / ".join("(%d, %d)" % (x, y) for x, y, _, _ in BAD))
+    A, ins, glow = masks(d, neg)
+    B, _, _ = masks(ref, wide=16)
+    S.BAND = BAND0
     if not A or not B:
         print("❌ 測れた群が 0")
         return 1
+    wit = 0
+    snames = sorted({k[0] for k in A})
+    for sname in snames:
+        un = [S.LABEL.get(g[1], g[1]) for g in S.GROUPS if (sname, g[1]) not in A]
+        print("  測っていない群（箱の記録か画素の変わりが無い）: %s" % ("・".join(un) or "なし"))
+        for g in NEED:
+            px = ins.get((sname, g), 0)
+            wit += px == 0
+            print("  %s 証人 %s: 形の内に描いた画素 %d" % ("✅" if px else "❌", S.LABEL.get(g, g), px))
+    if need_id:
+        rects = S.parse_rows(os.path.join(d, "ue.log"))
+        mom = [k for k in rects if k.startswith("au_all_")]
+        for q in need_id:
+            n_on = sum(any(r["id"] == q for r in rects[k]) for k in mom)
+            on = n_on >= 2
+            wit += not on
+            print("  %s 状態の証人 %s: %d / %d 瞬間" % ("✅" if on else "❌", q, n_on, len(mom)))
     bad = 0
     found = []
     for (sname, label), (n, f, k) in sorted(A.items()):
         rb = B.get((sname, label))
-        for nm, a, i in (("近い", n, 0), ("遠い光", f, 1)):
+        for nm, a in (("近い", n), ("遠い光", f)):
             need = 2 if k >= 2 else 1
             m = a >= need
             if rb is not None:
-                m = m & ~grow(rb[i] >= 1, 3)
+                m = m & ~grow((rb[0] >= 1) | (rb[1] >= 1), 3)
             bl = blobs(m, S.MIN_BLOB)
             bad += len(bl)
             found += [(label, x, y) for (x, y, _) in bl]
             print("  %s %s %s: 居座る %d 画素 → 相手のランに無い塊 %d%s" % ("✅" if not bl else "❌", S.LABEL.get(label, label), nm, int((a >= need).sum()), len(bl),
                   (" = " + " / ".join("(%d, %d) %d 画素" % b for b in sorted(bl, key=lambda q: -q[2])[:8])) if bl else ""))
-    w = [ln for ln in ta.splitlines() if "陽性の対照" in ln]
-    print("\n".join(w))
+    for sname in snames:
+        g = glow.get(sname, -1)
+        print("  陽性の対照（枠の外の「使える光」の 有り − 無し）: %s" % ("居座る %d 画素 = 道具が拾えた" % g if g > 0 else "🔸 %d 画素 = この役の枚では対照にならない（--neg の四角で見る）" % g))
     if neg:   # 2 つの四角を、それぞれの群で、場所つきで見つけたか（ほかの塊は無い事）
-        want = {("U51", 706 + 4, 780 + 2), ("TXT", 724 + 4, 700 + 2)}
+        want = {("U51", BAD[0][0] + 4, BAD[0][1] + 2), ("TXT", BAD[1][0] + 4, BAD[1][1] + 2)}
         hit = {(l, x, y) for (l, x, y) in found}
         ok = all(any(l == wl and abs(x - wx) <= 3 and abs(y - wy) <= 3 for (l, x, y) in hit) for (wl, wx, wy) in want) and len(hit) == 2
     else:
         ok = bad == 0
-    print("[BLEED-VS-REF] %s %s ｜ 相手のランに無い塊 %d" % ("✅" if ok else "❌", "陰性対照（足した四角 2 つを名指しで見つけ、ほかは 0）" if neg else "新しく足した はみ出し 0", bad))
+    ok = ok and wit == 0
+    print("[BLEED-VS-REF] %s %s ｜ 相手のランに無い塊 %d ｜ 証人の欠け %d" % ("✅" if ok else "❌", "陰性対照（足した四角 2 つを名指しで見つけ、ほかは 0）" if neg else "新しく足した はみ出し 0", bad, wit))
     return 0 if ok else 1
 
 

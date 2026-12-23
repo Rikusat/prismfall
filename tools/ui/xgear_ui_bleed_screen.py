@@ -204,6 +204,8 @@ def text_fit(rows):
     return n, bad_h, warn_v
 
 
+INSIDE = {}   # RI1 段 2b: 直前の run の証人（集め方, 群）→ 形の内に描いた画素の数（測っていない群 = 入れない）
+GLOW = {}     # RI1 段 2b: 直前の run の陽性の対照（集め方）→ 居座る画素の数
 STAY = {}   # 🔴 RI1 段 2b: 直前の run の 居座る画素の元（集め方, 群）→（近い の数の絵, 遠い の数の絵, 瞬間の数）= 比べる相手のランとの差を取る台本（tools/look/beta/ri1/scripts/bleed_vs_ref.py）が読む
 
 
@@ -360,6 +362,7 @@ def run(d, selftest=False, expect_bad=None, per_moment=False):
             measured_any += 1
             need = 2 if n >= 2 else 1
             STAY[(sname, label)] = (stay_n[label], stay_f[label], n)
+            INSIDE[(sname, label)] = ins
             st, st_iso = stay_count(stay_n[label], n)
             sf, sf_iso = stay_count(stay_f[label], n)
             okn, okf = st <= TOL, sf <= TOL
@@ -375,6 +378,7 @@ def run(d, selftest=False, expect_bad=None, per_moment=False):
         if glow_stay is not None:
             ng, _ = stay_count(glow_stay, len(names))
             glow_tot[0] += 1; glow_tot[1] += ng
+            GLOW[sname] = ng
             print("  陽性の対照（状態で出る光 = スキルの枠の外の「使える光」・xgear.CCHudSkillGlow 1 − 0）: 居座る %d 画素 = %s" % (ng, "道具が拾えた" if ng > 0 else "⚠ 拾えていない（使える枠が無かった瞬間か = 対照にならない）"))
     print("入れ物の箱の確かめ（ログ）: 字 %d ｜ 左右 ❌ %d ｜ 上下 ⚠ %d（見積もり）" % tuple(fit_tot))
     print("隠した枚の 2 枚目（au_hh）を使った 群 × 瞬間: %d ｜ 不安定な画素（HUD の状態が同じ枚どうしで揺れる = 世界が動いている所）で数えなかった差: 近い %d・遠い %d 画素" % (n_hh[0], unst_n[0], unst_n[1]))
