@@ -803,6 +803,85 @@ def g_hit(out, N0=40, N2=36, SEG=56, NH=8, NR=6, NS=26):
     return [out.mesh("X5Hit", np.array(V, float), np.array(T, np.uint32), loose=True)]
 
 
+# ════ 冷気と粉（場の副と地の層）・弾の飛んだ跡・弾の出る瞬間と溜め ════
+def _quad(V, T, uv1, kind, r1, r2, r3, a=1.0):
+    """板 1 枚: UV0 = 角（-1〜1）・場所は材の押し出しが決める（UV1 = 中心 か 番号）"""
+    b = len(V)
+    for (u, v) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        V.append([uv1[0] if kind != 9 else 0, uv1[1] if kind != 9 else 0, 10, 0, 0, 1, u, v, uv1[0], uv1[1], kind, r1, r2, r3, 1, 1, 1, a])
+    T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]])
+
+
+def g_vap(out, NC=52, NF=84, NM=170, NG=96):
+    """場の冷気と粉: UV2.x = 0 床を這う冷気 / 1 凍る波の先の粉 / 2 杭の根元の粉 / 3 漂う氷の粒 / 4 溜め（中心へ集まる細い光）/ 5 凍る瞬間の閃き。UV1 = 中心 cm・UV2.y と UV3 = 乱数・色 A = 杭の飛び出す時刻 (te - 1.2) ÷ 0.4"""
+    rg = random.Random(41); V = []; T = []; q = lambda: [round(rg.random(), 3) for _ in range(3)]; rec = [k for k in spike_rec() if k["tier"] == 0 or (k["tier"] == 1 and rg.random() < .45)]; big = [(k["bx"], k["by"]) for k in rec if k["tier"] == 0]
+    for k in range(NC):                                      # 這う冷気: 半分は縁のそば・半分は大きい杭のそば
+        if k % 2 and big:
+            bx, by = big[(k // 2) % len(big)]; a = rg.uniform(0, 6.283); d = rg.uniform(60, 190); x, y = bx + math.cos(a) * d, by + math.sin(a) * d
+        else:
+            a = 2.39996 * k + rg.uniform(-.3, .3); d = FIELD_CM * rg.uniform(.58, .95); x, y = math.cos(a) * d, math.sin(a) * d
+        l = math.hypot(x, y); m = min(1.0, FIELD_CM * .95 / max(l, 1)); _quad(V, T, (round(x * m, 1), round(y * m, 1)), 0, *q())
+    for k in range(NF):                                      # 凍る波の先
+        a = 2.39996 * k; d = FIELD_CM * (.10 + .86 * math.sqrt((k + .5) / NF)); _quad(V, T, (round(math.cos(a) * d, 1), round(math.sin(a) * d, 1)), 1, *q())
+    for k in rec:                                            # 杭の根元の粉
+        for j in range(6 if k["tier"] == 0 else 3):
+            a = rg.uniform(0, 6.283); d = float(k["br"]) * float(k["rmx"]) * rg.uniform(.6, 1.3); _quad(V, T, (round(k["bx"] + math.cos(a) * d, 1), round(k["by"] + math.sin(a) * d, 1)), 2, *q(), a=min(max((float(k["te"]) - 1.2) / .4, 0), 1))
+    for k in range(NM):
+        a = rg.uniform(0, 6.283); d = FIELD_CM * .97 * math.sqrt(rg.random()); _quad(V, T, (round(math.cos(a) * d, 1), round(math.sin(a) * d, 1)), 3, *q())
+    for k in range(NG):
+        a = 2.39996 * k; _quad(V, T, (round(math.cos(a) * 100, 1), round(math.sin(a) * 100, 1)), 4, *q())
+    _quad(V, T, (0.0, 0.0), 5, .5, .5, .5); out.note("vap", dict(quads=len(T) // 2, spikes=len(rec)))
+    return [out.mesh("X5Vap", np.array(V, float), np.array(T, np.uint32), loose=True)]
+
+
+def _strip(V, T, n, id_, kind, r, a=1.0):
+    b = len(V)
+    for i in range(n + 1):
+        for j in range(2):
+            V.append([0, 0, 0, 0, 0, 1, round(i / n, 5), j, id_, r[0], kind, r[1], r[2], r[3], 1, 1, 1, a])
+    for i in range(n):
+        p = b + 2 * i; T.extend([[p, p + 1, p + 3], [p, p + 3, p + 2]])
+
+
+def g_wake(out, NT=7, NS=150, NV=2, NM=46):
+    """弾の飛んだ跡: UV2.x = 0 細い光の糸 / 1 薄い膜の帯 / 2 置いて行かれる粒。UV0 = (後ろへの割合, 幅)。道 = 材の数 A0〜A7（いま → 0.5 秒前の場所）"""
+    rg = random.Random(23); V = []; T = []; q = lambda: [round(rg.random(), 3) for _ in range(4)]
+    for k in range(NT):
+        _strip(V, T, NS, k, 0, q())
+    for k in range(NV):
+        _strip(V, T, NS, k, 1, q())
+    for k in range(NM):
+        a = q(); _quad(V, T, (k, a[0]), 2, a[1], a[2], a[3])
+    return [out.mesh("X5Wake", np.array(V, float), np.array(T, np.uint32), loose=True)]
+
+
+def g_cast(out, NP_=15, SEG=72, NK=34, NT=8, NS=18):
+    """弾の出る瞬間と溜め（+X = 撃つ向き）: UV2.x = 0 開く花びらの結晶 / 1 よじれた輪 2 本 / 2 前へ散る火の粉 / 3 閃き / 4 溜め = 巻き込まれる糸 / 5 溜めの小さな結晶（正二十面体）"""
+    rg = random.Random(29); V = []; T = []; q = lambda: [round(rg.random(), 3) for _ in range(4)]
+    for k in range(NP_):                                     # 細い結晶 = 両端のとがった四角の柱（8 つの面）
+        a = q()
+        for f in range(4):
+            for tip in (0.0, 1.0):
+                b = len(V)
+                for (u, v) in ((tip, 0), (.30, -1), (.30, 1)):
+                    V.append([0, 0, 0, 0, 0, 1, u, v, k * 4 + f, a[0], 0, a[1], a[2], a[3], 1, 1, 1, 1])
+                T.append([b, b + 1, b + 2] if tip > .5 else [b, b + 2, b + 1])
+    for c in range(2):
+        _strip(V, T, SEG, c, 1, q())
+    for k in range(NK):
+        a = q(); _quad(V, T, (k, a[0]), 2, a[1], a[2], a[3])
+    _quad(V, T, (0, 0), 3, .5, .5, .5)
+    for k in range(NT):
+        _strip(V, T, NS, k, 4, q())
+    g = (1 + 5 ** .5) / 2; P = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float); P /= np.linalg.norm(P[0])
+    for f in ((0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)):
+        b = len(V); a = q(); n = P[list(f)].mean(0); n /= np.linalg.norm(n)
+        for i, (u, v) in zip(f, ((1, 0), (0, 1), (0, 0))):
+            V.append([*(P[i] * 100), *n, u, v, 0, a[0], 5, a[1], a[2], a[3], 1, 1, 1, 1])
+        T.append([b, b + 1, b + 2])
+    return [out.mesh("X5Cast", np.array(V, float), np.array(T, np.uint32), loose=True)]
+
+
 # ════ 壁 ════
 HALF, WN, NN = 700.0, 280.0, 5
 
@@ -990,7 +1069,7 @@ def g_brk(out, seed=5):
 
 # ════ 出す・省く ════
 GROUPS = dict(slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
-              spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
+              spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 
 def sha(p):

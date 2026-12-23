@@ -29,7 +29,7 @@ D = os.environ.get("X5_DIR", "C:/xgear_tools/vfx_x2/x5")
 DAY = "C:/xgear_tools/ri1s1d/shot_CF/off_s_1_start.png"; NIGHT = "C:/xgear_tools/ri1s1d/shot_CN/off_s_1_start.png"; DAYB = "C:/xgear_tools/ri1s1d/shot_CB/off_s_1_start.png"
 RED = (1.0, .16, .20, 1.0); BLUE = (.20, .55, 1.0, 1.0)
 # 場面の光（昼 = 実の値: 太陽 盤面 (-0.927, 0, 0.375)・色 (1, .638, .418)。床の色から合わせた比）
-LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.45, .30, .84, 0), SunC=(.10, .12, .22, 0), SkyC=(.16, .15, .36, 0)), "dark": dict(SunD=(-.45, .30, .84, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
+LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.927, 0., .375, 0), SunC=(.0936, .0959, .120, 0), SkyC=tuple(float(x) for x in os.environ.get("X5_NSKY", ".112,.092,.35").split(",")) + (0,)), "dark": dict(SunD=(-.45, .30, .84, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
 # 不透明の物に当たる実の光 = 白い材の枚（cal1・2026-12-23）から戻した値（白い面が太陽を向いた時・空の分）。式の中の SunC・SkyC（描画の値）とは別 = 大気と照り返しの分だけ暖かい
 _SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
 for _k in LIGHTS:
@@ -101,7 +101,7 @@ def scene(light="day", team=RED, **k):
     k = dict(dict(bg=DAY if light == "day" else NIGHT, expo=1.0), **k); L = Look5(**k); L.lp = dict(LIGHTS[light], Col=team); return L
 
 
-def field(L, t, end=-1.0, spike="X5Spike", parts="fbcs", yaw=0.0):
+def field(L, t, end=-1.0, spike="X5Spike", parts=os.environ.get("X5_PARTS", "fbcsv"), yaw=0.0):
     P = dict(P0=t, P1=end, P2=1.0, P3=math.radians(yaw)); L.m5("X5Spike", order=tuple(L.cam))
     if "f" in parts:
         L.m5("X5Film"); L.draw("X5Film", "X5Film", P=P, vp=L.lp, yaw=yaw)
@@ -112,6 +112,8 @@ def field(L, t, end=-1.0, spike="X5Spike", parts="fbcs", yaw=0.0):
             L.m5(nm); L.draw(nm, "X5Chunk", P=P, vp=L.lp, yaw=yaw)
     if "s" in parts:
         L.draw("X5Spike", spike, P=P, vp=L.lp, yaw=yaw)
+    if "v" in parts:
+        L.m5("X5Vap"); L.draw("X5Vap", "X5Vap", P=P, vp=L.lp, yaw=yaw)
 
 
 EXT = (134.0, 85.0, 36.0)
@@ -138,8 +140,49 @@ def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0)):
     L.draw("X5Jelly", "X5Jelly", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Lag=tuple(lag) + (0,)), tm=t)
 
 
+def eo3(x):
+    x = min(max(x, 0.), 1.); return 1 - (1 - x) ** 3
+
+
+def eio3(x):
+    x = min(max(x, 0.), 1.); return 4 * x ** 3 if x < .5 else 1 - (2 - 2 * x) ** 3 / 2
+
+
+def heal_prog(t, dur, kp=.6):
+    """C++ の JellyProg と同じ: 1 拍の前 3 割で 75 % 進む"""
+    if t <= 0:
+        return 0.
+    n = max(dur / kp, 1.); k = t / kp; i = math.floor(k); f = k - i; return min(1., (i + (.75 * eo3(f / .3) if f < .3 else .75 + .25 * eio3((f - .3) / .7))) / n)
+
+
+def heal_path(a, b, u, ksz=1.3):
+    """C++ の HealPath と同じ"""
+    a, b = np.array(a, float), np.array(b, float); d = np.linalg.norm(b - a); f = b - a; f[2] = 0; f /= np.linalg.norm(f); sd = np.cross((0, 0, 1.), f); p = a + (b - a) * u + sd * (math.sin(u * d / 520. * 2 * math.pi) * 22. * math.sin(min(max(u, 0), 1) * math.pi) * ksz)
+    x = min(max((u - .70) / .30, 0), 1); p[2] += 90. * u * (1 - x * x * (3 - 2 * x)); return p
+
+
+WAGE = (0., .05, .10, .16, .23, .31, .40, .50)
+
+
+def heal_shot(L, a, b, t, dur, sz=1.105, body=True, wake=True, cast=True):
+    """弾 1 発（撃ってからの秒 t）: 体 + 飛んだ跡 + 出る瞬間"""
+    u = heal_prog(t, dur); hit = t - dur
+    if wake:
+        L.m5("X5Wake"); vp = dict(Col=(.445, 1., .064, 1.))
+        for i, w in enumerate(WAGE):
+            q = heal_path(a, b, heal_prog(max(t - w, 0), dur)) - np.array(a, float); vp["A%d" % i] = (*q, w)
+        L.draw("X5Wake", "X5Wake", pos=a, P=dict(P0=t, P1=max(hit, 0.), P2=1.), vp=vp, tm=t)
+    if cast and t < .5:
+        f = np.array(b, float) - np.array(a, float); L.m5("X5Cast"); L.draw("X5Cast", "X5Cast", pos=a, yaw=math.degrees(math.atan2(f[1], f[0])), P=dict(P0=t, P1=0., P2=1.), vp=dict(Col=(.445, 1., .064, 1.)), tm=t)
+    if body and hit <= 0:
+        d = heal_path(a, b, min(u + .02, 1)) - heal_path(a, b, max(u - .02, 0)); d[2] *= .35; x = min(max((u - .6) / .4, 0), 1); jelly(L, heal_path(a, b, u), d, t, sz=sz * (.70 + .30 * min(u / .25, 1)) * (1 - .25 * x * x * (3 - 2 * x)))
+
+
 def jhit(L, pos, yaw, t):
-    L.m5("X5Hit"); L.m5("X5Ell"); L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), tm=t)
+    fw = 1. + 1.3 * min(max((np.linalg.norm(np.array(pos, float) - np.array(L.cam)) / 100. - 6.) / 14., 0.), 1.); vp = dict(Ex=(134.5, 85.5, 36., fw)); L.m5("X5Hit"); L.m5("X5Ell")
+    L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), vp=vp, tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), vp=vp, tm=t)
+    if t < .22:      # 傘がほどけながら相手に被さる
+        jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=.83)
 
 
 def wall(L, pos, yaw, mask=31, P=None, tm=12.3):
@@ -161,8 +204,25 @@ def run(w, out, ts):
         return L.render(out, sheet_cols=1 if w[:5] == "field" else 2)
     if w == "fieldb":
         L = scene("day", BLUE, bg=DAYB); L.frame("青"); field(L, 6.0); return L.render(out)
-    if w in ("f1", "f1b", "f2", "f2b", "f1n"):
-        b = w.endswith("b"); L = scene("night" if w == "f1n" else "day", BLUE if b else RED, bg=NIGHT if w == "f1n" else (DAYB if b else DAY), cam=(-302. if w[:2] == "f1" else -2002., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); field(L, (ts or [6.0])[0]); return L.render(out)
+    if w in ("f1", "f1b", "f2", "f2b", "f1n", "f1bn", "f2bn"):
+        b = "b" in w; L = scene("night" if w.endswith("n") else "day", BLUE if b else RED, bg="C:/xgear_tools/ri1vfx/cap/n1/%s_0000.jpg" % w[:2].upper() if w.endswith("n") else (DAYB if b else DAY), W=1280, H=720, expo=float(os.environ.get("X5_NEX", "1.0")) if w.endswith("n") else 1.0, cam=(-302. if w[:2] == "f1" else -2002., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); field(L, (ts or [6.0])[0]); return L.render(out)
+    if w in ("fs", "fsn", "fsb", "fsbn"):      # 場の出るまでの続き（ゲームの F1 と同じカメラ）
+        n = w.endswith("n"); b = "b" in w; L = scene("night" if n else "day", BLUE if b else RED, bg="C:/xgear_tools/ri1vfx/cap/n1/F1_0000.jpg" if n else (DAYB if b else DAY), W=800, H=450, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88.)
+        for t in ts or [.08, .16, .22, .30, .45, .70, 1.0, 1.36, 1.42, 1.50, 1.65, 2.0]:
+            L.frame("%.2f 秒" % t); field(L, t)
+        return L.render(out, sheet_cols=3)
+    if w in ("cast", "castn", "shot", "shotn", "hold", "holdn", "shotin", "shotinn"):      # 撃つ側 = 溜め・出る瞬間・飛んだ跡（ゲームの H1 と同じカメラ・味方 16 m）/ shotin = 受ける側
+        n = w.endswith("n"); q = w[:-1] if n and w != "shotin" else w; q = "shotin" if w == "shotinn" else q; n = w in ("castn", "shotn", "holdn", "shotinn"); C = "C:/xgear_tools/ri1vfx/cap/" + ("n1" if n else "a5")
+        L = scene("night" if n else "day", bg=C + ("/H2_0000.jpg" if q == "shotin" else "/H1_0001.jpg"), expo=1.05 if n else .595, W=800, H=450, cam=(-302.3, 0., 175.1), pitch=-8., yaw=0., fov=88.); A, B = ((170., 0., 118.), (1600., 150., 48.)) if q != "shotin" else ((1430., 135., 118.), (0., 0., 48.)); du = .64
+        for t in ts or dict(cast=[.01, .03, .06, .10, .14, .19, .25, .32, .40], shot=[.10, .20, .30, .40, .52, .63, .68, .80, .95], shotin=[.06, .14, .22, .32, .44, .56, .63, .70, .85], hold=[.05, .10, .16, .22, .30, .40, .55, .75, 1.0])[q]:
+            L.frame("%.2f 秒" % t); hull(L, (0, 0, 48))
+            if q == "hold":
+                L.m5("X5Cast"); L.draw("X5Cast", "X5Cast", pos=(150., 0., 66.), yaw=6., P=dict(P0=-1., P1=t, P2=1.), vp=dict(Col=(.445, 1., .064, 1.)), tm=t)
+            else:
+                heal_shot(L, A, B, t, du)
+                if t > du:
+                    jhit(L, (B[0], B[1], B[2] - 45.), 0., t - du)
+        return L.render(out, sheet_cols=3)
     if w == "spike":
         L = scene("day", W=960, H=720, cam=(-420, 60, 240), yaw=24., pitch=-9., fov=52.); L.frame("杭の近く"); field(L, 6.0); return L.render(out)
     if w in ("od", "odrun"):
@@ -196,6 +256,11 @@ def run(w, out, ts):
         L = scene(W=640, H=360)
         for ph, f in ((0, 0), (1.2, 0), (1.45, 0), (1.75, 0), (2, 1), (2, .4)):
             L.frame("Phase %g Flash %g" % (ph, f)); wall(L, (400, 0, 0), 0, P=dict(Phase=ph, Flash=f))
+        return L.render(out, sheet_cols=3)
+    if w in ("whit", "whitn"):         # 撃たれた壁（14 m・0〜0.5 秒）
+        L = scene("night" if w == "whitn" else "day", RED, bg=NIGHT if w == "whitn" else DAY, W=800, H=450, cam=(-302., 0., 180.), pitch=-4., yaw=0., fov=60.)
+        for t in ts or [0., .03, .07, .13, .20, .30]:
+            L.frame("当たって %.2f 秒" % t); L.lp = dict(L.lp, Hit0=(1330., 60., 150., 12.3 - t) if t > 0 else (0, 0, 0, -99.)); wall(L, (1400, 0, 0), 180)
         return L.render(out, sheet_cols=3)
     if w in ("w2", "w2b", "w2n"):      # ゲームの W2 と同じ低いカメラ・14 m 先の壁
         L = scene("night" if w == "w2n" else "day", BLUE if w == "w2b" else RED, bg=dict(w2b=DAYB, w2n=NIGHT).get(w, DAY), W=1280, H=720, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); wall(L, (1400, 0, 0), 180); return L.render(out)
