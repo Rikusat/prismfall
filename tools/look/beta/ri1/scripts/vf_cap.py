@@ -88,6 +88,10 @@ def opt(name, dv=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else dv
 
 
+# 続けて撮る時に空ける間（秒）: 敵の E = オーバードライブ 4 + 過熱 1.5 + 再使用 10 / 敵・味方の Q の壁 = 立っている間
+GAP = [("foeskill:e", ("foeskill:e",), 16.5), ("W5", ("foeskill:q", "skill:q:1", "wall:"), 13.0), ("W7", ("foeskill:q", "skill:q:1", "wall:"), 13.0), ("W8", ("wall:", "skill:q:1"), 13.0)]
+
+
 def build(tag, scenes, at):
     d = ROOT + tag + "/"
     x, y, yaw = AT[at]
@@ -102,6 +106,11 @@ def build(tag, scenes, at):
         elif sk:
             cmds = [(0.0, "xgear.CCRiVfxSkip " + sk)] + cmds + [(dur - 0.02, "xgear.CCRiVfxSkip 0")]
         caps = [(n + ("_s" + sk if sk else ""), dt, sp) for n, dt, sp in caps]
+        for key, prev, sec in GAP:
+            if key == s or any(key in c[1] for c in cmds):
+                last = [q[0] for q in rows if any(p in q[1] for p in prev)]
+                if last:
+                    t = max(t, max(last) + sec)
         for dt, c in cmds:
             k = 7.0 if c == "meW" else 0.0; a = math.radians(yaw)      # meW = 右へ 7 m
             rows.append((t + dt, "xgear.CCVfxDo me:%g:%g:%g" % (x - math.sin(a) * k, y + math.cos(a) * k, yaw) if c in ("me", "meW") else c))
