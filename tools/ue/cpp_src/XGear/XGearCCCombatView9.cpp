@@ -81,7 +81,7 @@ int32 AXGearCCCombatView::X5Ready()
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
-		if (All({ TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4") }, { TEXT("X5Rime_N") })) { X5ReadyBits |= 16; }
+		if (All({ TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4"), TEXT("X5Frst_0"), TEXT("X5Frst_1"), TEXT("X5Frst_2"), TEXT("X5Frst_3"), TEXT("X5Frst_4") }, { TEXT("X5Rime_N"), TEXT("X5Frst_N") })) { X5ReadyBits |= 16; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの資産（1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁 / 16 機体の霜）: 読めた組 %d / 31%s ｜ 口 xgear.CCRiVfx %d"), X5ReadyBits, X5ReadyBits == 31 ? TEXT("") : TEXT(" 🔴 足りない組は前の見えで描く（content の工程 33）"), GRiVfx);
 	}
 	return X5ReadyBits;
@@ -430,7 +430,7 @@ bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn
 	if (!G.bRime && (End < 0.f || End > 0.62f)) { return false; }
 	if (!bVis || !P->Body || !P->Body->GetStaticMesh() || (GX5Skip & 32768) != 0) { return G.bRime; }
 	static const FName KHull[5] = { FName(TEXT("CC_ASSAULT_01_ai")), FName(TEXT("CC_DEFENDER_01_ai")), FName(TEXT("CC_SUPPORT_01_ai")), FName(TEXT("CC_OPERATOR_01_ai")), FName(TEXT("CC_JAMMER_01_ai")) };
-	static const TCHAR* const KRime[5] = { TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4") };
+	static const TCHAR* const KRime[2][5] = { { TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4") }, { TEXT("X5Frst_0"), TEXT("X5Frst_1"), TEXT("X5Frst_2"), TEXT("X5Frst_3"), TEXT("X5Frst_4") } };   // 細い氷の針 / 船体の面に沿う透けた霜
 	const FName Hn = P->Body->GetStaticMesh()->GetFName();
 	int32 R = -1;
 	for (int32 k = 0; k < 5; ++k) { if (KHull[k] == Hn) { R = k; break; } }
@@ -438,13 +438,15 @@ bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn
 	const FTransform Bt = P->Body->GetComponentTransform();
 	const float Far = bOwn ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, Bt.GetLocation())) / 700.f, 1.f, 2.0f);   // 遠いほど氷を大きく（15 m で 2 倍）= 遠くでも形で読める
 	const float Ba = Tw - G.RimeBite, Bite = (Ba >= 0.f && Ba < 0.6f) ? FMath::Min(Ba / 0.03f, 1.f) * FMath::Exp(-Ba / 0.13f) : 0.f;
-	if (UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE0), KRime[R], TEXT("X5Rime_N"), Bt, FLinearColor(0.40f, 0.70f, 1.f, 1.f), Tw - G.RimeAt, End, Bite, Far, 0, 3.0f, 0))
+	const FVector Vl = Bt.InverseTransformVectorNoScale(G.Vel) / 100.0;
+	for (int32 k = 0; k < 2; ++k)
 	{
-		const FVector Vl = Bt.InverseTransformVectorNoScale(G.Vel) / 100.0;
+		UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE0 + k), KRime[k][R], k == 0 ? TEXT("X5Rime_N") : TEXT("X5Frst_N"), Bt, FLinearColor(0.40f, 0.70f, 1.f, 1.f), Tw - G.RimeAt, End, Bite, Far, 0, k == 0 ? 3.0f : 1.1f, 0);
+		if (!M) { continue; }
 		M->SetScalarParameterValue(TEXT("Sc"), float(Bt.GetScale3D().X));
 		M->SetVectorParameterValue(TEXT("Vel"), FLinearColor(float(Vl.X), float(Vl.Y), float(Vl.Z), 0.f));
-		++NX5Rime[0];
 	}
+	++NX5Rime[0];
 	return G.bRime;
 }
 
@@ -515,7 +517,7 @@ void AXGearCCCombatView::TickX5()
 	if (Tw >= X5WarmT && Tw - X5WarmT < 2.5f)
 	{
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Sh; int32 Bit; };   // 網・材・影・組のビット（xgear.CCRiVfx と同じ）
-		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Shd"), TEXT("X5Shd_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 },
+		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Shd"), TEXT("X5Shd_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 }, { TEXT("X5Frst_0"), TEXT("X5Frst_N"), 0, 1 },
 			{ TEXT("X5Od"), TEXT("X5Od_N"), 0, 2 }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), 0, 2 }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), 0, 2 },
 			{ TEXT("X5Jelly"), TEXT("X5Jelly_N"), 0, 4 }, { TEXT("X5Hit"), TEXT("X5JHit_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), 0, 4 }, { TEXT("X5Wake"), TEXT("X5Wake_N"), 0, 4 }, { TEXT("X5Cast"), TEXT("X5Cast_N"), 0, 4 },
 			{ TEXT("X5Wall_2"), TEXT("X5Wall_A"), 0, 8 }, { TEXT("X5Wall_2"), TEXT("X5Wall_F"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_A"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_F"), 0, 8 } };

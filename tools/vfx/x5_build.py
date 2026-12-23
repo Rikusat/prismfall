@@ -1186,35 +1186,122 @@ def rime(k, seed=17):
     e = low / len(di); w = .15 + np.clip((e - .15) / .45, 0, 1); sel = [int(np.argmax(w + .3 * nr.random(len(c))))]; dist = np.linalg.norm(P[c] - P[c[sel[0]]], axis=1)
     while len(sel) < NC_:                                    # 離れていて、縁に近い所を順に
         j = int(np.argmax(np.minimum(dist, 75.) * w ** .6)); sel.append(j); dist = np.minimum(dist, np.linalg.norm(P[c] - P[c[j]], axis=1))
-    Cc = P[c[sel]]; Cn = Np[c[sel]]; mid = Q.mean(0); b = Buf(); fwd = np.array([0., 1., 0.]); order = nr.permutation(NC_); npc = 0
-    for q in range(NC_):
-        ts = .02 + .34 * order[q] / max(NC_ - 1, 1); o = Cc[q] - mid; o[2] = 0; o /= max(np.linalg.norm(o), 1e-6); near = np.nonzero(np.linalg.norm(P - Cc[q], axis=1) < 16.)[0]; near = near[(Np[near, 2] > -.1)]
-        for i in range(rng.choice([4, 4, 5, 6]) + 5):
-            big = i < 4 or (i < 6 and rng.random() < .35); L = rng.uniform(16., 25.) if i == 0 else (rng.uniform(8., 17.) if big else rng.uniform(2.6, 5.6)); r = L * (rng.uniform(.15, .21) if big else rng.uniform(.34, .55))
-            j = near[np.argmin(np.linalg.norm(P[near] - (Cc[q] + nr.normal(0, 1, 3) * (0. if i == 0 else (6.5 if big else 11.))), axis=1))]; ax = Np[j] * .62 + o * .42 - fwd * .30 + np.array([0, 0, .42]) + nr.normal(0, .24 if big else .5, 3); ax /= np.linalg.norm(ax)
-            h = np.array([1., 0, 0]) if abs(ax[0]) < .8 else np.array([0, 1., 0]); e1 = np.cross(h, ax); e1 /= np.linalg.norm(e1); M = np.stack([e1, np.cross(ax, e1), ax], 1); f = shard(rng, L, r) if big else wedge(rng, r, (1., rng.uniform(.6, 1.), rng.uniform(.7, 1.2)))
-            b.add(f, M, P[j] + np.array([0, 0, 500.]), round(rng.random(), 3), L, 5 + min(ts * 2., .94), True, rng); npc += 1
+    Cc = P[c[sel]]; mid = Q.mean(0); b = Buf(); fwd = np.array([0., 1., 0.]); order = nr.permutation(NC_); npc = 0; Sp, Sn, Sd = sharp_edges(Q, T, nt); lift = np.array([0, 0, 500.])
+    for q in range(NC_):                                     # 房 = 船体の尖った縁に沿って並ぶ細い針（風で後ろへなびく）+ 根元の小粒
+        ts = .02 + .34 * order[q] / max(NC_ - 1, 1); o = Cc[q] - mid; o[2] = 0; o /= max(np.linalg.norm(o), 1e-6); dd_ = np.linalg.norm(Sp - Cc[q], axis=1); nb = np.nonzero((dd_ < 30.) & (Sn[:, 2] > -.35))[0]
+        if len(nb) < 4:
+            nb = np.argsort(dd_)[:12]
+        pr = np.exp(-dd_[nb] / 10.); pr /= pr.sum(); lean = o * rng.uniform(.10, .40) + np.array([0, 0, rng.uniform(.10, .34)]) - fwd * rng.uniform(.35, .75)
+        for i in range(rng.randint(17, 23)):
+            j = int(nr.choice(nb, p=pr)); big = i < 5; L = rng.uniform(8.5, 14.) if i < 2 else rng.uniform(5.5, 9.5) if big else 2.2 + 4.0 * rng.random() ** 1.6; L *= 1. - .35 * min(dd_[j] / 30., 1.); r = max(L * rng.uniform(.070, .105), .42)
+            ax = Sn[j] * .85 + lean + nr.normal(0, .13 if big else .26, 3); ax /= np.linalg.norm(ax); h = np.array([1., 0, 0]) if abs(ax[0]) < .8 else np.array([0, 1., 0]); e1 = np.cross(h, ax); e1 /= np.linalg.norm(e1); M = np.stack([e1, np.cross(ax, e1), ax], 1)
+            b.add(shard(rng, L, r), M, Sp[j] + lift, round(rng.random(), 3), L, 5 + min(ts * 2., .94), True, rng); npc += 1
+        near = np.nonzero(np.linalg.norm(P - Cc[q], axis=1) < 13.)[0]; near = near[Np[near, 2] > .0]
+        for i in range(5 if len(near) else 0):               # 根元の小粒（面に半分埋まる）
+            j = int(rng.choice(list(near))); r = rng.uniform(.9, 2.0); b.add(wedge(rng, r, (1., rng.uniform(.6, 1.), rng.uniform(.6, .9))), rot(rng.uniform(0, 6.283), rng.uniform(0, 2.6), rng.uniform(0, 6.283)), P[j] + lift, round(rng.random(), 3), r * 2., 5 + min(ts * 2., .94), True, rng); npc += 1
     for i in range(24):                                      # はがれて後ろへ流れる欠片（ふだんは畳んである）
         j = rng.choice(list(c[:900])); r = rng.uniform(1.1, 2.6); M = rot(rng.uniform(0, 6.283), rng.uniform(0, 2.6), rng.uniform(0, 6.283)); b.add(wedge(rng, r, (1., rng.uniform(.5, .9), rng.uniform(.4, .9))), M, P[j] + np.array([0, 0, 500.]), round(rng.random(), 3), r, 6 + .5 * rng.random(), False, rng)
     B = np.array(b.v, float); Tb = np.array(b.t, np.int64); B[:, 2] -= 500.; B[:, 8] -= 500.      # +500 = Buf の「床の下は描かない」を避けるための仮の持ち上げ
     B[:, 0:3] /= s; B[:, 6:9] /= s
-    # 霜の膜 = 房から 46 cm の内の船体の面（向こうを向いた面は除く）を 0.5 cm 浮かせる
-    d = np.linalg.norm(Q[:, None] - Cc[None], axis=2) if len(Q) * NC_ < 4e6 else None; dq = (d / (30. + 10. * np.array([rng.random() for _ in range(NC_)])))[:, :]; ci = dq.argmin(1); dd = dq.min(1); keep = (dd[T].min(1) < 1.45) & (nt[:, 2] > -.45); Tk = T[keep]; Nk = nt[keep]
-    key = {}; sm = np.zeros_like(Q); ky = [tuple(x) for x in np.round(V, 3)]; acc_ = {}
+    # 霜の膜 = 房から 40〜52 cm の内の船体の面（向こうを向いた面は除く）を 0.4 cm 浮かせる。UV3.x = 出っ張り具合 0 平ら 〜 1 峰・先
+    from scipy.spatial import cKDTree
+    ky = [tuple(x) for x in np.round(V, 3)]; acc_ = {}
     for t, n, a_ in zip(T, nt, ar):
         for i in t:
             acc_[ky[i]] = acc_.get(ky[i], 0) + n * a_
-    sm = np.array([acc_.get(x, np.array([0, 0, 1.])) for x in ky]); sm /= np.maximum(np.linalg.norm(sm, axis=1), 1e-9)[:, None]; used = np.unique(Tk); re = np.full(len(V), -1); re[used] = np.arange(len(used)); tso = .02 + .34 * order / max(NC_ - 1, 1)
-    F = np.zeros((len(used), 18)); F[:, 0:3] = V[used] + sm[used] * (.5 / s); F[:, 3:6] = sm[used]; F[:, 6:8] = Q[used, :2]; F[:, 8] = Q[used, 2]; F[:, 9] = tso[ci[used]]; F[:, 10] = dd[used]; F[:, 11] = np.clip(sm[used, 2], 0, 1); F[:, 12] = 0; F[:, 13] = 4.; F[:, 14:17] = sm[used] * .5 + .5; F[:, 17] = 1.
-    A_, B_, C_ = V[Tk[:, 0]], V[Tk[:, 1]], V[Tk[:, 2]]; fl = np.einsum("ij,ij->i", np.cross(B_ - A_, C_ - A_), Nk) > 0; Tf = re[Tk]; Tf[fl] = Tf[fl][:, [0, 2, 1]]; ok = np.linalg.norm(np.cross(B_ - A_, C_ - A_), axis=1) > 2e-3; Tf = Tf[ok]
-    return np.concatenate([F, B]), np.concatenate([Tf.reshape(-1), Tb + len(F)]), dict(hull=nm, coat=int(len(Tf)), ice=npc, tip=round(float(((B[:, 2] * s).max()) - Q[:, 2].max()), 1))
+    sm = np.array([acc_.get(x, np.array([0, 0, 1.])) for x in ky]); sm /= np.maximum(np.linalg.norm(sm, axis=1), 1e-9)[:, None]; dv = 34. + 12. * np.array([rng.random() for _ in range(NC_)]); dq0 = (np.linalg.norm(Q[:, None] - Cc[None], axis=2) / dv).min(1); keep = (dq0[T].min(1) < 1.35) & (nt[:, 2] > -.45); Tk = T[keep]; Nk = nt[keep]
+    A_, B_, C_ = V[Tk[:, 0]], V[Tk[:, 1]], V[Tk[:, 2]]; cr = np.cross(B_ - A_, C_ - A_); fl = np.einsum("ij,ij->i", cr, Nk) > 0; Tk[fl] = Tk[fl][:, [0, 2, 1]]; Tk = Tk[np.linalg.norm(cr, axis=1) > 2e-3]; used = np.unique(Tk); re = np.full(len(V), -1); re[used] = np.arange(len(used))
+    Q2, S2, Tf = subdiv(Q[used], sm[used], re[Tk], 7.0); dq = np.linalg.norm(Q2[:, None] - Cc[None], axis=2) / dv; ci = dq.argmin(1); dd = dq.min(1); tso = .02 + .34 * order / max(NC_ - 1, 1); keep = dd[Tf].min(1) < 1.30; Tf = Tf[keep]; used = np.unique(Tf); re = np.full(len(Q2), -1); re[used] = np.arange(len(used)); Tf = re[Tf]; Q2, S2, dd, ci = Q2[used], S2[used], dd[used], ci[used]
+    sb = nr.choice(len(P), 50000, replace=False); Ps = P[sb]; dk, ik = cKDTree(Ps).query(Q2, k=72, distance_upper_bound=9.); okk = dk < 9.; Pe = np.concatenate([Ps, np.zeros((1, 3))]); dr = (Pe[ik] - Q2[:, None]) / np.maximum(np.where(okk, dk, 1.), .5)[..., None]; cv = -np.where(okk, (dr * S2[:, None]).sum(2), 0.).sum(1) / np.maximum(okk.sum(1), 1); ed_ = np.clip((cv - .10) / .34, 0, 1)      # 出っ張り具合（9 cm の内の船体の点がどれだけ下に在るか）= 峰と先ほど 1
+    F = np.zeros((len(Q2), 18)); F[:, 0:3] = (Q2 + S2 * .4) / s; F[:, 3:6] = S2; F[:, 6:9] = Q2; F[:, 9] = tso[ci]; F[:, 10] = dd; F[:, 11] = np.clip(S2[:, 2], 0, 1); F[:, 12] = ed_; F[:, 13] = 4.; F[:, 14:17] = S2 * .5 + .5; F[:, 17] = 1.
+    return F, Tf.reshape(-1), B, Tb, dict(hull=nm, coat=int(len(Tf)), ice=npc, ice_tris=len(Tb) // 3, ridge=[round(float(np.percentile(ed_, q)), 2) for q in (10, 50, 90)], tip=round(float(((B[:, 2] * s).max()) - Q[:, 2].max()), 1))
+
+
+def g_frost(out, N=1024, TILE=80., seed=41):
+    """霜の結晶の羽（窓の霜）: 種から主の枝が伸び、60 度の横枝が並び、その間が後から埋まる。R = 高さ（枝の峰 + 埋まり）/ G = 伸びる順 0 早い 〜 1 遅い（面積でそろえた = しきい値がそのまま覆う割合）/ BA = 高さの傾き。1 枚 = 80 cm・継ぎ目なし"""
+    rng = np.random.default_rng(seed); px = N / TILE; Tm = np.full((N, N), 9.0); Rg = np.zeros((N, N))
+
+    def seg(a, b, w0, w1, t0, t1, ext, fill):
+        """a → b の枝 1 本（cm）: 峰の高さと、埋まる時刻を書き足す"""
+        lo = np.floor((np.minimum(a, b) - ext) * px).astype(int); hi = np.ceil((np.maximum(a, b) + ext) * px).astype(int); X, Y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]), indexing="ij"); p = np.stack([(X + .5) / px - a[0], (Y + .5) / px - a[1]], -1); e = b - a; L2 = max(float(e @ e), 1e-9)
+        u = np.clip((p @ e) / L2, 0, 1); d = np.hypot(p[..., 0] - u * e[0], p[..., 1] - u * e[1]); w = w0 + (w1 - w0) * u; ix, iy = X % N, Y % N
+        np.minimum.at(Tm, (ix, iy), t0 + (t1 - t0) * u + d * fill); np.maximum.at(Rg, (ix, iy), np.clip(1. - d / w, 0, 1) ** .8 * np.clip(w / .30, .35, 1.))
+    sd = []
+    while len(sd) < 15:                                      # 種 = 継ぎ目をまたいで離す
+        c = rng.uniform(0, TILE, 2)
+        if all(np.hypot(*(((c - q + TILE / 2) % TILE) - TILE / 2)) > 13. for q in sd):
+            sd.append(c)
+    for c in sd:
+        a0 = rng.uniform(0, 6.283); n = int(rng.integers(4, 7))
+        for k in range(n):
+            a = a0 + 6.2832 * (k + rng.uniform(-.22, .22)) / n; L = rng.uniform(9., 22.); cu = rng.uniform(-.030, .030); p = c.copy(); st = 1.15; m = int(L / st); sgn = 1
+            for i in range(m):                               # 主の枝（ゆるく曲がる）
+                q = p + st * np.array([math.cos(a), math.sin(a)]); u = i / m; seg(p, q, .52 * (1 - .72 * u) + .06, .52 * (1 - .72 * (u + 1 / m)) + .06, .62 * u, .62 * (u + 1 / m), 2.6, .30)
+                for sg in (sgn, -sgn):                       # 横枝 = 葉の形に長さが変わる
+                    ln = (1.2 + 6.4 * math.sin(math.pi * min(u * 1.08 + .10, 1.)) ** .9) * rng.uniform(.62, 1.1)
+                    if ln < 1.2 or rng.random() < .10:
+                        continue
+                    b = a + sg * math.radians(rng.uniform(50, 64)); r0 = p + (q - p) * rng.uniform(.1, .9); r1 = r0 + ln * np.array([math.cos(b), math.sin(b)]); tt = .62 * u + .05; seg(r0, r1, .30, .07, tt, tt + ln * .050, 1.6, .34)
+                    if ln > 3.4:                             # もう 1 段の小枝
+                        for j in range(1, int(ln / .95)):
+                            f = j * .95 / ln; l2 = (1 - f) * rng.uniform(.7, 1.7)
+                            for s2 in (1, -1):
+                                bb = b + s2 * math.radians(rng.uniform(50, 64)); g0 = r0 + (r1 - r0) * f; g1 = g0 + l2 * np.array([math.cos(bb), math.sin(bb)]); seg(g0, g1, .16, .05, tt + ln * f * .050 + .03, tt + ln * f * .050 + .03 + l2 * .06, .9, .40)
+                p = q; a += cu + rng.uniform(-.025, .025); sgn = -sgn
+    o = np.argsort(np.argsort(Tm.reshape(-1), kind="stable"), kind="stable").reshape(N, N) / (N * N - 1.); g = rng.random((N, N)); g = (g + np.roll(g, 1, 0) + np.roll(g, 1, 1) + np.roll(np.roll(g, 1, 0), 1, 1)) / 4.
+    H = .60 * Rg + .34 * (1. - o) + .10 * (g - .5); H = (H * 2 + np.roll(H, 1, 0) + np.roll(H, -1, 0) + np.roll(H, 1, 1) + np.roll(H, -1, 1)) / 6.; gx = (np.roll(H, -2, 0) - np.roll(H, 2, 0)) * .9; gy = (np.roll(H, -2, 1) - np.roll(H, 2, 1)) * .9
+    out.note("frs", dict(ridge=round(float((Rg > .3).mean()), 3), unreached=round(float((Tm > 8).mean()), 3), slope_p95=round(float(np.percentile(np.hypot(gx, gy), 95)), 3)))
+    A = np.stack([H, o, gx + .5, gy + .5], -1); return [out.tex("X5Frs", np.transpose(A, (1, 0, 2)))]
+
+
+def sharp_edges(Q, T, nt, deg=38.):
+    """船体の尖った縁（凸の折れ目）を 1.2 cm ごとの点で: 場所・外向き・向き"""
+    _, w = np.unique(np.round(Q, 2), axis=0, return_inverse=True); w = w.reshape(-1); t = w[T]; E = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); R = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); f = np.tile(np.arange(len(T)), 3); E.sort(1); o = np.lexsort((E[:, 1], E[:, 0])); E, R, f = E[o], R[o], f[o]
+    i = np.nonzero((E[1:] == E[:-1]).all(1))[0]; f1, f2 = f[i], f[i + 1]; c = Q[T].mean(1); cs = (nt[f1] * nt[f2]).sum(1); cv = ((c[f2] - c[f1]) * nt[f1]).sum(1) < 0; k = cv & (cs < math.cos(math.radians(deg))) & (cs > -.98); i, f1, f2 = i[k], f1[k], f2[k]; P0, P1 = Q[R[i, 0]], Q[R[i, 1]]; n = nt[f1] + nt[f2]; n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
+    S = []; M = []; D = []
+    for a, b, m in zip(P0, P1, n):
+        l = np.linalg.norm(b - a); z = max(int(l / 1.2), 1); u = (np.arange(z) + .5) / z; S.append(a + (b - a) * u[:, None]); M.append(np.repeat(m[None], z, 0)); D.append(np.repeat(((b - a) / max(l, 1e-6))[None], z, 0))
+    return np.concatenate(S), np.concatenate(M), np.concatenate(D)
+
+
+def subdiv(Q, N, T, lmax):
+    """長い辺の真ん中で割る（隣どうしが同じ辺を同じ所で割る = すき間が出ない）。戻り = 頂点・法線・三角"""
+    Q = [tuple(x) for x in Q]; N = [np.array(x) for x in N]; T = [tuple(int(v) for v in t) for t in T]
+    for _ in range(5):
+        mid = {}; O = []; n = 0
+
+        def m(a, b):
+            k = (a, b) if a < b else (b, a)
+            if math.dist(Q[a], Q[b]) <= lmax:
+                return -1
+            if k not in mid:
+                mid[k] = len(Q); Q.append(tuple((Q[a][i] + Q[b][i]) * .5 for i in range(3))); v = N[a] + N[b]; N.append(v / max(np.linalg.norm(v), 1e-9))
+            return mid[k]
+        for a, b, c in T:
+            p, q, r = m(a, b), m(b, c), m(c, a); k = (p >= 0) + (q >= 0) + (r >= 0); n += k > 0
+            if k == 0:
+                O.append((a, b, c))
+            elif k == 3:
+                O += [(a, p, r), (p, b, q), (r, q, c), (p, q, r)]
+            elif k == 2:
+                while r >= 0 and (p < 0 or q < 0):          # 割らない辺を c–a に回す
+                    a, b, c, p, q, r = b, c, a, q, r, p
+                O += [(p, b, q), (a, p, q), (a, q, c)]
+            else:
+                while p < 0:
+                    a, b, c, p, q, r = b, c, a, q, r, p
+                O += [(a, p, c), (p, b, c)]
+        T = O
+        if not n:
+            break
+    return np.array(Q), np.array(N), np.array(T, np.int64)
 
 
 def g_rime(out):
     """場で遅い機体の霜（船体 5 機ぶん）"""
     r = []
     for k in range(5):
-        V, T, st = rime(k); out.note("X5Rime_%d" % k, st); r.append(out.mesh("X5Rime_%d" % k, V, T))
+        F, Tf, V, T, st = rime(k); out.note("X5Rime_%d" % k, st); r.append(out.mesh("X5Rime_%d" % k, V, T)); r.append(out.mesh("X5Frst_%d" % k, F, Tf))
     return r
 
 
@@ -1223,7 +1310,7 @@ def g_flat(out):
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(rime=(g_rime, ["X5Rime_%d" % k for k in range(5)]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

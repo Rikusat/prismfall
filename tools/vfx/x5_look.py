@@ -145,7 +145,9 @@ def rime(L, k, pos, yaw, t, end=-1., bite=0., far=1., vel=(0, 0, 0)):
         class M:
             pass
         m = M(); m.v = F.reshape(-1); m.t = q[:, [0, 2, 1]].reshape(-1).astype(np.uint32); L.meshes[nm] = m
-    L.m5("X5Rime_%d" % k); L.draw(nm, "HullGrey", pos=pos, yaw=yaw - 90., scale=(s, s, s)); L.draw("X5Rime_%d" % k, "X5Rime", pos=pos, yaw=yaw - 90., scale=(s, s, s), P=dict(P0=t, P1=end, P2=bite, P3=far, Sc=s), vp=dict({q: v for q, v in L.lp.items() if q != "Col"}, Vel=tuple(vel) + (0,)), tm=t)
+    L.draw(nm, "HullGrey", pos=pos, yaw=yaw - 90., scale=(s, s, s))
+    for m5 in ("X5Rime", "X5Frst"):
+        L.m5("%s_%d" % (m5, k)); L.draw("%s_%d" % (m5, k), m5, pos=pos, yaw=yaw - 90., scale=(s, s, s), P=dict(P0=t, P1=end, P2=bite, P3=far, Sc=s), vp=dict({q: v for q, v in L.lp.items() if q != "Col"}, Vel=tuple(vel) + (0,)), tm=t)
 
 
 def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0)):
