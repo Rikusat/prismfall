@@ -41,6 +41,9 @@ SC = {
     # 場の中を走る（W → W + Space → 舵を振る）= 続くコマ
     "F7": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:26:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15"), (2.2, "xgear.CCProtoKeys w"), (4.4, "xgear.CCProtoTurn 260 0.6"), (5.0, "xgear.CCProtoTurn -260 1.0"), (6.0, "xgear.CCProtoKeys w space"), (7.0, "xgear.CCProtoKeys")],
            [("F7", 2.4, "36 8")]),
+    # 場の中に止まった自機（場の真ん中の 6 m 先 = 日の当たる側）。映り込み → 場の光の陰 → 元 の順に描画の口を替えて、機体の照りの元を名指す
+    "FR": (9.4, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:32:-104:0"), (0.1, "xgear.CCVfxDo foe:-6:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15"), (3.6, "r.SSR.Quality 0"), (4.6, "r.SSR.Quality 2"), (5.6, "r.DistanceFieldAO 0"), (6.6, "r.DistanceFieldAO 1"), (7.4, "r.SSGI.Enable 0")],
+           [("FR", 1.0, "0.30/2.40/3.50/4.50/5.50/6.35/7.30")]),
     # オーラ: 自機
     "O1": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:4"), (1.0, "xgear.CCVfxDo skill:e:0:0.15")], [("O1", 1.0, OT)]),
     # オーラ: 敵 12 m
