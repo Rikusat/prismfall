@@ -186,6 +186,7 @@ private:
 public:
 	void GapCanopyHit(const FVector& Pos, const FVector& Center);                       // G15: 手元の見せ弾が天蓋の面で止まった
 	void GapBlast(const FVector& Pos, const FVector& Normal, int32 Team, float RadM);   // G20: 爆風の在る弾の着弾（半径 m）
+	bool FieldBite(const AXGearCCPawn* Me, const AXGearCCPawn* Target, float Damage);   // RI1 VFX の磨き込み: 当たりの知らせが場の毎秒 40（0.5 秒ごとの 20）なら、相手の霜の氷を内から光らせて true（= 機体を白く光らせない）
 	float GapTracerHitMeT = -9.f;                                                        // G14: 手元の見せ弾が自機に当たった時刻（技の当たりと見分ける）
 private:
 	void TickGap(float Dt);
@@ -250,6 +251,8 @@ private:
 	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const;   // 杭の材へ、後ろに居る機体 4 台の場所
 	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
 	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg, const FVector4f* Wk);   // Wk = 飛んだ跡の 8 点（撃った所からの差 cm・何秒前か）
+	bool DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP);   // 場で遅い機体の霜（船体の形の網）。戻り = 新しい見えで受け持った（前の霜と減速の欠片は出さない）
+	int32 NX5Rime[2] = { 0, 0 };   // 計器: 霜を描いた回り・噛む光を付けた回数（相手の側）
 	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
 	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
 	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）
@@ -282,6 +285,7 @@ private:
 		FVector HPos[6] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };   // r4: 位置の履歴（0.05 秒ごと = 0.3 秒）
 		float HT[6] = { -9.f, -9.f, -9.f, -9.f, -9.f, -9.f }; int32 HI = 0;
 		float FrostNext = 0.f; int32 FrostN = 0;   // 🔴 RI1 段 2: 場で遅い機体の霜の粒の次の秒・出した数（黄金角の番号）
+		bool bRime = false; float RimeAt = -9.f, RimeEnd = -9.f, RimeBite = -9.f;   // RI1 VFX の磨き込み: 場で遅い機体の霜の始まり・解けた時刻・毎秒 40 が噛んだ時刻
 		bool bOd = false; float OdAt = -9.f, OdEnd = -9.f;   // 🔴 RI1 段 2b: オーバードライブ（旗 256）の始まりと終わりを見た時刻
 	};
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn> GapP;
@@ -310,7 +314,7 @@ private:
 	// 自分の画面だけ（持ち主だけに届く欄・手元の見え）
 	int32 GapUseE = -1, GapUseQ = -1, GapUseF = -1;
 	float GapBreakUntil = -9.f, GapUseFAt = -9.f, GapScopePrev = 0.f, GapLockPrev = 0.f, GapScanPendT = -9.f, GapScanMark0 = 0.f, GapFlySputNext = 0.f;
-	uint8 GapHitSerial = 0; bool bGapHitInit = false; FVector GapScanAt = FVector::ZeroVector;
+	uint8 GapHitSerial = 0; bool bGapHitInit = false; float GapHpPrev = -1.f; int32 NGapBite = 0; FVector GapScanAt = FVector::ZeroVector;
 	FRandomStream GapRng = FRandomStream(4711);   // 見えだけの乱数（試合の乱数と別の流れ = docs/96 §1-3）
 	int32 NGap[40] = { 0 };   // 計器: G<番号> ごとに出した回数（続く物は「描いたフレーム」）
 	float GapLogT = -99.f;

@@ -29,7 +29,7 @@ namespace
 #if !UE_BUILD_SHIPPING
 	int32 GX5Skip = 0;
 	FAutoConsoleVariableRef CVarX5Skip(TEXT("xgear.CCRiVfxSkip"), GX5Skip,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 冷気と粉 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷 / 8192 弾の跡 / 16384 弾の出る瞬間と溜め"), ECVF_Cheat);
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 冷気と粉 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷 / 8192 弾の跡 / 16384 弾の出る瞬間と溜め / 32768 機体の霜"), ECVF_Cheat);
 	int32 GX5Sh = 9;
 	FAutoConsoleVariableRef CVarX5Sh(TEXT("xgear.CCRiVfxShadow"), GX5Sh,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷。既定 9"), ECVF_Cheat);
@@ -81,7 +81,8 @@ int32 AXGearCCCombatView::X5Ready()
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの資産（1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁）: 読めた組 %d / 15%s ｜ 口 xgear.CCRiVfx %d"), X5ReadyBits, X5ReadyBits == 15 ? TEXT("") : TEXT(" 🔴 足りない組は前の見えで描く（content の工程 33）"), GRiVfx);
+		if (All({ TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4") }, { TEXT("X5Rime_N") })) { X5ReadyBits |= 16; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの資産（1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁 / 16 機体の霜）: 読めた組 %d / 31%s ｜ 口 xgear.CCRiVfx %d"), X5ReadyBits, X5ReadyBits == 31 ? TEXT("") : TEXT(" 🔴 足りない組は前の見えで描く（content の工程 33）"), GRiVfx);
 	}
 	return X5ReadyBits;
 }
@@ -364,7 +365,7 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const float An = Tt * 0.7f;
 		const FVector Ay = Rt * FMath::Cos(An) + Uz * FMath::Sin(An);
 		const FMatrix Rm = FRotationMatrix::MakeFromXY(Fx, Ay);
-		const float Sz = 0.85f * KSz * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f)) * (1.f - 0.25f * FMath::SmoothStep(0.6f, 1.f, U));
+		const float Sz = 0.85f * KSz * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f)) * (1.f + 0.30f * FMath::SmoothStep(0.55f, 1.f, U));   // 着く直前に膨らんで相手の機体を包む（前 = 0.75 倍へ縮み、当たる 0.2 秒前に船体の中へ消えて何も見えなかった）
 		// 糸の遅れ = 0.12 秒前の向きと今の向きの差（曲がる時に外へ振れる）
 		H.Trail.Add(FVector4f(float(Dir.X), float(Dir.Y), float(Dir.Z), Tw));
 		if (H.Trail.Num() > 40) { H.Trail.RemoveAt(0, H.Trail.Num() - 40); }
@@ -384,6 +385,43 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	auto Put = [&](UMaterialInstanceDynamic* M) { if (M) { M->SetVectorParameterValue(TEXT("Ex"), Ex); } };
 	if ((GX5Skip & 1024) == 0) { Put(X5Draw(VK(Obj, 21), TEXT("X5Ell"), TEXT("X5JGlow_N"), FTransform(Yr, To, FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 1.2f, 0)); }
 	if ((GX5Skip & 512) == 0 && !bNeg) { Put(X5Draw(VK(Obj, 22), TEXT("X5Hit"), TEXT("X5JHit_N"), FTransform(Yr, FVector(To.X, To.Y, To.Z - Dn), FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 3.0f, 1)); }
+	return true;
+}
+
+// ════ 場で遅い機体の霜: 船体の形の網（役ごと・X5Rime_0〜4）に沿って霜が広がり、縁から小さな氷が生える → 解けると砕けて落ちる（0.6 秒）。
+//   bOn = 旗 128（場の上か、出て 2 秒）。色は中立の氷（チームの色を使わない）。毎秒 40 が噛むたびに（0.5 秒ごと）氷が内から光る ════
+bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP)
+{
+	if (!P || !X5On(1) || (X5ReadyBits & 16) == 0 || (XGearCCCfg::RiLook() & 1) == 0) { return false; }
+	if (bOn && !G.bRime) { G.bRime = true; G.RimeAt = Tw; G.RimeEnd = -9.f; }
+	else if (!bOn && G.bRime) { G.bRime = false; G.RimeEnd = Tw; }
+	const float End = G.bRime ? -1.f : Tw - G.RimeEnd;
+	if (!G.bRime && (End < 0.f || End > 0.62f)) { return false; }
+	if (!bVis || !P->Body || !P->Body->GetStaticMesh() || (GX5Skip & 32768) != 0) { return G.bRime; }
+	static const FName KHull[5] = { FName(TEXT("CC_ASSAULT_01_ai")), FName(TEXT("CC_DEFENDER_01_ai")), FName(TEXT("CC_SUPPORT_01_ai")), FName(TEXT("CC_OPERATOR_01_ai")), FName(TEXT("CC_JAMMER_01_ai")) };
+	static const TCHAR* const KRime[5] = { TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4") };
+	const FName Hn = P->Body->GetStaticMesh()->GetFName();
+	int32 R = -1;
+	for (int32 k = 0; k < 5; ++k) { if (KHull[k] == Hn) { R = k; break; } }
+	if (R < 0) { return false; }   // 知らない船体（仮の箱）= 前の見え
+	const FTransform Bt = P->Body->GetComponentTransform();
+	const float Far = bOwn ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, Bt.GetLocation())) / 700.f, 1.f, 2.0f);   // 遠いほど氷を大きく（15 m で 2 倍）= 遠くでも形で読める
+	const float Ba = Tw - G.RimeBite, Bite = (Ba >= 0.f && Ba < 0.6f) ? FMath::Min(Ba / 0.03f, 1.f) * FMath::Exp(-Ba / 0.13f) : 0.f;
+	if (UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE0), KRime[R], TEXT("X5Rime_N"), Bt, FLinearColor(0.60f, 0.82f, 1.f, 1.f), Tw - G.RimeAt, End, Bite, Far, 0, 3.0f, 0))
+	{
+		const FVector Vl = Bt.InverseTransformVectorNoScale(G.Vel) / 100.0;
+		M->SetScalarParameterValue(TEXT("Sc"), float(Bt.GetScale3D().X));
+		M->SetVectorParameterValue(TEXT("Vel"), FLinearColor(float(Vl.X), float(Vl.Y), float(Vl.Z), 0.f));
+		++NX5Rime[0];
+	}
+	return G.bRime;
+}
+
+bool AXGearCCCombatView::FieldBite(const AXGearCCPawn* Me, const AXGearCCPawn* Target, float Damage)
+{
+	if (!Me || !Target || !X5On(1) || (X5ReadyBits & 16) == 0 || (XGearCCCfg::RiLook() & 1) == 0) { return false; }
+	if (Me->RoleIdx != 1 || (Target->StatusBits & 128) == 0 || Damage < 14.f || Damage > 23.f) { return false; }   // 毎秒 40 を 0.5 秒ごとにまとめた 20（重散弾の 1 粒 = 26 とは別）
+	if (FGapPawn* G = GapP.Find(Target)) { G->RimeBite = GetWorld() ? float(GetWorld()->GetTimeSeconds()) : 0.f; ++NX5Rime[1]; }
 	return true;
 }
 
@@ -444,7 +482,7 @@ void AXGearCCCombatView::TickX5()
 	if (Tw >= X5WarmT && Tw - X5WarmT < 2.5f)
 	{
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Sh; int32 Bit; };   // 網・材・影・組のビット（xgear.CCRiVfx と同じ）
-		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 },
+		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 },
 			{ TEXT("X5Od"), TEXT("X5Od_N"), 0, 2 }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), 0, 2 }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), 0, 2 },
 			{ TEXT("X5Jelly"), TEXT("X5Jelly_N"), 0, 4 }, { TEXT("X5Hit"), TEXT("X5JHit_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), 0, 4 }, { TEXT("X5Wake"), TEXT("X5Wake_N"), 0, 4 }, { TEXT("X5Cast"), TEXT("X5Cast_N"), 0, 4 },
 			{ TEXT("X5Wall_2"), TEXT("X5Wall_A"), 0, 8 }, { TEXT("X5Wall_2"), TEXT("X5Wall_F"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_A"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_F"), 0, 8 } };
@@ -478,6 +516,6 @@ void AXGearCCCombatView::TickX5()
 	if (NX5Draw > 0 && (Tw - X5LogT >= 10.f || Tw < X5LogT))
 	{
 		X5LogT = Tw;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの見え（口 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 壁の割れ %d（今 %d）｜ 描いた回り: 冷気 %d・弾の跡 %d・出る瞬間 %d・溜め %d"), GRiVfx, X5ReadyBits, NX5Draw, X5Insts.Num(), X5Pool.Num(), NX5Full, NX5Brk, X5Brks.Num(), NX5Lay[0], NX5Lay[1], NX5Lay[2], NX5Lay[3]);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの見え（口 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 壁の割れ %d（今 %d）｜ 描いた回り: 冷気 %d・弾の跡 %d・出る瞬間 %d・溜め %d ｜ 機体の霜 %d（噛む光 自機 %d・相手 %d）"), GRiVfx, X5ReadyBits, NX5Draw, X5Insts.Num(), X5Pool.Num(), NX5Full, NX5Brk, X5Brks.Num(), NX5Lay[0], NX5Lay[1], NX5Lay[2], NX5Lay[3], NX5Rime[0], NGapBite, NX5Rime[1]);
 	}
 }

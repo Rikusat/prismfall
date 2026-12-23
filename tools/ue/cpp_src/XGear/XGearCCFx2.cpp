@@ -922,7 +922,8 @@ void Confirm(AXGearCCPawn* Me, AXGearCCPawn* Target, float Damage, bool bKill)
 		{
 			const FVector Tc = Target->GetActorLocation();
 			const FVector Toward = (Me->GetActorLocation() - Tc).GetSafeNormal2D();
-			CVc->AddHullGlow(Target, Tc + Toward * 45.f + FVector(0.f, 0.f, 12.f), Me->Team, bHeavy ? 2 : (Damage >= 60.f ? 1 : 0));
+			// 🔴 RI1 VFX の磨き込み: 場の毎秒 40（0.5 秒ごとの 20）は 1 回の当たりではない = 白い光の代わりに、霜の氷が内から光る
+			if (!CVc->FieldBite(Me, Target, Damage)) { CVc->AddHullGlow(Target, Tc + Toward * 45.f + FVector(0.f, 0.f, 12.f), Me->Team, bHeavy ? 2 : (Damage >= 60.f ? 1 : 0)); }
 			Mark(TEXT("hit"), TEXT("light"));
 		}
 	}

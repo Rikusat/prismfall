@@ -443,6 +443,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 			}
 			G.Status = St;
+			// 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 場で遅い機体 = 船体の形に沿って霜が広がり、縁から小さな氷が生える（前の青緑の欠片 5 本・滴・霜の粒・足元の輪は出さない）。麻痺の間は前と同じに出さない
+			const bool bRime = DrawX5Rime(P, G, (St & 128) != 0 && !(St & 1), bVis, bOwn, Tw, CamP);
 			if (bVis)
 			{
 				const FTransform Bt = P->Body->GetComponentTransform();
@@ -474,7 +476,8 @@ void AXGearCCCombatView::TickGap(float Dt)
 					++NGap[7];
 				}
 				// G8 減速 = 水色の垂れる筋（面）+ 🔴 r2 船体の脇と下から外・下へ生える霜の結晶 5 本（形で読める減速・床の輪は「線の円」に見えた = 外した）+ 床へ落ちる滴
-				if (St & (2 | 128))
+				if (bRime) { ++NGap[8]; ++NGap[37]; }
+				if ((St & (2 | 128)) && !bRime)
 				{
 					const float In = GEo((Tw - G.SlowAt) / 0.30f);
 					if (GXGearCCFxStatusShell != 0) X2DrawSM(GK(P, 2), Bm, TEXT("HullFx_N"), Bt, CSlow, 0.f, 2.f, 0.55f * In * OwnK, 0.f);   // r4: 「機体が白く褪せるだけ」（批評 r3）
@@ -492,7 +495,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				}
 				// 🔴 RI1 段 2（DESIGN_ri1.md §14.5）・段 2b: 場の上に居る間と、出て 2 秒（旗 128）= 白い霜の粒（X3Frost）0.25 秒ごと + 足元の薄い霜の輪（中立の白〜淡い水色・チームの色は使わない）。
 				//   敵は今の門（見通し・透明）の内だけ = この bVis の内。置く所 = 黄金角で回す（乱数を引かない）
-				if ((St & 128) && !(St & 1) && (XGearCCCfg::RiLook() & 1) != 0)   // 🔴 xgear.CCRiLook の 1 = 霜（切 = 前の減速の見えだけ）
+				if ((St & 128) && !(St & 1) && (XGearCCCfg::RiLook() & 1) != 0 && !bRime)   // 🔴 xgear.CCRiLook の 1 = 霜（切 = 前の減速の見えだけ）
 				{
 					if (Tw >= G.FrostNext || Tw < G.FrostNext - 1.f)
 					{
@@ -1365,7 +1368,11 @@ void AXGearCCCombatView::TickGap(float Dt)
 		else if (Me->HitFrom.Serial != GapHitSerial)
 		{
 			GapHitSerial = Me->HitFrom.Serial;
-			if (Tw - GapTracerHitMeT > 0.25f && !bBeamOnMe)
+			// 🔴 RI1 VFX の磨き込み: 場の毎秒 40 は 0.1 秒ごとに番号が進む = 「1 回の当たり」の合図を出すと、場の中に居る間 機体が白く塗りつぶされ続けた（2026-12-23 の撮り t3）。
+			//   場の上（旗 128）・ディフェンダーから・HP の減りが小さい（突き出しの 150 でない）= 霜の氷が 0.5 秒ごとに内から光るだけ
+			const bool bBite = X5On(1) && (Me->StatusBits & 128) != 0 && Me->HitFrom.FromRole == 1 && GapHpPrev - Me->HP < 60.f;
+			if (bBite) { if (FGapPawn* Gb = GapP.Find(Me)) { if (Tw - Gb->RimeBite >= 0.5f || Tw < Gb->RimeBite) { Gb->RimeBite = Tw; } } ++NGapBite; }
+			if (Tw - GapTracerHitMeT > 0.25f && !bBeamOnMe && !bBite)
 			{
 				const FVector Dv = (FVector(Me->HitFrom.Origin) - Mp).GetSafeNormal2D();
 				const FVector Hp = Mp + Dv * 110.f + FVector(0.f, 0.f, 40.f);
@@ -1374,6 +1381,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				++NGap[14];
 			}
 		}
+		GapHpPrev = Me->HP;
 		if (!bFirst)
 		{
 			// G17 アサルト E 出す・窓の間（6 秒）= 砲口の橙赤の輪（残りの秒で縮む）+ 出す瞬間に光が砲口へ吸い込まれる + 砲口を回る欠片 3 つ

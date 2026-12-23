@@ -128,6 +128,21 @@ def hull(L, pos, yaw=0.0, grey=False):
     L.draw("Hull", "HullGrey" if grey else "HullDepth", pos=pos, yaw=yaw)
 
 
+RK = ("ASSAULT", "DEFENDER", "SUPPORT", "OPERATOR", "JAMMER")
+
+
+def rime(L, k, pos, yaw, t, end=-1., bite=0., far=1., vel=(0, 0, 0)):
+    """船体（灰色）+ 霜: 網は資産の座標 = 部品の向き −90°・倍率（ゲームの Body と同じ）"""
+    s = XB.HULLS[k][1]; nm = "HullG%d" % k
+    if nm not in L.meshes:
+        hull(L, (0, 0, -900)); V, T, N = XB.glb_mesh(XB.AIP % RK[k]); n = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; F = np.zeros((len(T) * 3, 18), np.float32); F[:, 0:3] = V[T].reshape(-1, 3); F[:, 3:6] = np.repeat(n, 3, 0); F[:, 14:18] = 1.; q = np.arange(len(F)).reshape(-1, 3)
+
+        class M:
+            pass
+        m = M(); m.v = F.reshape(-1); m.t = q[:, [0, 2, 1]].reshape(-1).astype(np.uint32); L.meshes[nm] = m
+    L.m5("X5Rime_%d" % k); L.draw(nm, "HullGrey", pos=pos, yaw=yaw - 90., scale=(s, s, s)); L.draw("X5Rime_%d" % k, "X5Rime", pos=pos, yaw=yaw - 90., scale=(s, s, s), P=dict(P0=t, P1=end, P2=bite, P3=far, Sc=s), vp=dict({q: v for q, v in L.lp.items() if q != "Col"}, Vel=tuple(vel) + (0,)), tm=t)
+
+
 def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0)):
     for nm in ("X5Od", "X5Ell", "X5Quad"):
         L.m5(nm)
@@ -175,14 +190,14 @@ def heal_shot(L, a, b, t, dur, sz=1.105, body=True, wake=True, cast=True):
     if cast and t < .5:
         f = np.array(b, float) - np.array(a, float); L.m5("X5Cast"); L.draw("X5Cast", "X5Cast", pos=a, yaw=math.degrees(math.atan2(f[1], f[0])), P=dict(P0=t, P1=0., P2=1.), vp=dict(Col=(.445, 1., .064, 1.)), tm=t)
     if body and hit <= 0:
-        d = heal_path(a, b, min(u + .02, 1)) - heal_path(a, b, max(u - .02, 0)); d[2] *= .35; x = min(max((u - .6) / .4, 0), 1); jelly(L, heal_path(a, b, u), d, t, sz=sz * (.70 + .30 * min(u / .25, 1)) * (1 - .25 * x * x * (3 - 2 * x)))
+        d = heal_path(a, b, min(u + .02, 1)) - heal_path(a, b, max(u - .02, 0)); d[2] *= .35; x = min(max((u - .55) / .45, 0), 1); jelly(L, heal_path(a, b, u), d, t, sz=sz * (.70 + .30 * min(u / .25, 1)) * (1 + .30 * x * x * (3 - 2 * x)))
 
 
 def jhit(L, pos, yaw, t):
     fw = 1. + 1.3 * min(max((np.linalg.norm(np.array(pos, float) - np.array(L.cam)) / 100. - 6.) / 14., 0.), 1.); vp = dict(Ex=(134.5, 85.5, 36., fw)); L.m5("X5Hit"); L.m5("X5Ell")
     L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), vp=vp, tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), vp=vp, tm=t)
     if t < .22:      # 傘がほどけながら相手に被さる
-        jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=.83)
+        jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=1.44)
 
 
 def wall(L, pos, yaw, mask=31, P=None, tm=12.3):
@@ -223,6 +238,17 @@ def run(w, out, ts):
                 if t > du:
                     jhit(L, (B[0], B[1], B[2] - 45.), 0., t - du)
         return L.render(out, sheet_cols=3)
+    if w in ("rime", "rimen", "rimet"):      # 場で遅い機体の霜: 自機（追いカメラ）と 5 機ぶんの敵（7 m）/ t = 出るまでと消えるまでの続き
+        n = w == "rimen"; L = scene("night" if n else "day", bg="C:/xgear_tools/ri1vfx/cap/n1/F1_0000.jpg" if n else DAY, W=800, H=450, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88. if w == "rime" else 60.)
+        if w == "rimet":
+            for t, e, b in ((.08, -1, 0), (.18, -1, 0), (.30, -1, 0), (.60, -1, 0), (3., -1, 1.), (3., .06, 0), (3., .16, 0), (3., .30, 0), (3., .45, 0)):
+                L.frame("%.2f 秒%s" % (t, " ・ 解けて %.2f" % e if e >= 0 else "")); rime(L, 0, (0, 0, 12), 0., t, e, b)
+            return L.render(out, sheet_cols=3)
+        for k in range(5):
+            L.frame("自機 " + RK[k]); rime(L, k, (0, 0, 12), 0., 3.)
+        for k in range(5):
+            L.frame("敵 7 m " + RK[k]); L.cam = np.array((-150., 0., 180.)); rime(L, k, (550, 0, 12), 160., 3., far=1.15)
+        return L.render(out, sheet_cols=5)
     if w == "spike":
         L = scene("day", W=960, H=720, cam=(-420, 60, 240), yaw=24., pitch=-9., fov=52.); L.frame("杭の近く"); field(L, 6.0); return L.render(out)
     if w in ("od", "odrun"):

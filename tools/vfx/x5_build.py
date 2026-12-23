@@ -1071,12 +1071,101 @@ def g_brk(out, seed=5):
 
 
 # ════ 出す・省く ════
+HULLS = [("ASSAULT", 2.736, 9), ("DEFENDER", 2.245, 9), ("SUPPORT", 2.041, 9), ("OPERATOR", 3.245, 10), ("JAMMER", 3.437, 10)]      # 船体の網の名・ゲームの倍率（[CC-GEAR] の行）・氷の房の数
+AIP = os.path.dirname(os.path.dirname(VFX)) + "/assets/ai_processed/CC_%s_01_ai.glb"
+
+
+def glb_mesh(p):
+    """整えた後の船体の glb → UE の資産の座標（x, z, y × 100 cm）の頂点・三角（外から見た向きの法線つき）"""
+    b = open(p, "rb").read(); off = 12; js = bn = None
+    while off < len(b):
+        n, t = int.from_bytes(b[off:off + 4], "little"), int.from_bytes(b[off + 4:off + 8], "little"); d = b[off + 8:off + 8 + n]; off += 8 + n; js = json.loads(d) if t == 0x4E4F534A else js; bn = d if t == 0x004E4942 else bn
+    CT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+    def acc(i):
+        a = js["accessors"][i]; v = js["bufferViews"][a["bufferView"]]; ty = CT[a["componentType"]]; nc = NC[a["type"]]; o = v.get("byteOffset", 0) + a.get("byteOffset", 0); st = v.get("byteStride") or np.dtype(ty).itemsize * nc
+        return np.ndarray((a["count"], nc), ty, bn, o, (st, np.dtype(ty).itemsize)).copy()
+
+    def mat(n):
+        if "matrix" in n:
+            return np.array(n["matrix"], float).reshape(4, 4).T
+        M = np.eye(4); x, y, z, w = n.get("rotation", [0, 0, 0, 1])
+        M[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(n.get("scale", [1, 1, 1])); M[:3, 3] = n.get("translation", [0, 0, 0]); return M
+    V = []; T = []; base = [0]
+
+    def walk(i, M):
+        n = js["nodes"][i]; M = M @ mat(n)
+        if "mesh" in n:
+            for pr in js["meshes"][n["mesh"]]["primitives"]:
+                v = acc(pr["attributes"]["POSITION"]).astype(float) @ M[:3, :3].T + M[:3, 3]; V.append(v); T.append(acc(pr["indices"]).reshape(-1, 3).astype(np.int64) + base[0]); base[0] += len(v)
+        for c in n.get("children", []):
+            walk(c, M)
+    for r in js["scenes"][js.get("scene", 0)]["nodes"]:
+        walk(r, np.eye(4))
+    V = np.concatenate(V); T = np.concatenate(T); N = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); return V[:, [0, 2, 1]] * 100., T, N[:, [0, 2, 1]]
+
+
+def shard(rng, L, r):
+    """小さな氷 1 本（根元 0・先が +z）: 5〜6 面の柱が少しすぼまり、偏った先で終わる"""
+    n = rng.choice([5, 5, 6]); a0 = rng.uniform(0, 6.283); q = [(a0 + 2 * math.pi * (k + rng.uniform(-.24, .24)) / n, r * rng.uniform(.78, 1.08)) for k in range(n)]; sh = L * rng.uniform(.56, .80)
+    A = [(d * math.cos(a), d * math.sin(a), -.16 * L) for a, d in q]; B = [(.84 * d * math.cos(a), .84 * d * math.sin(a), sh * rng.uniform(.90, 1.10)) for a, d in q]; o = rng.uniform(0, 6.283); tp = (.42 * r * math.cos(o), .42 * r * math.sin(o), L)
+    F = [[B[k], B[(k + 1) % n], tp] for k in range(n)]
+    for k in range(n):      # 側の面は 4 点が同じ面に無い = 三角 2 枚に分ける
+        F += [[A[k], A[(k + 1) % n], B[(k + 1) % n]], [A[k], B[(k + 1) % n], B[k]]]
+    return F
+
+
+def rime(k, seed=17):
+    """船体 1 機ぶんの霜: 房の中心（上から見える縁の所・離して選ぶ）から広がる霜の膜（船体の面そのもの）+ 房の氷 3〜5 本と小粒 + はがれて流れる欠片。長さはゲームの cm で決め、位置は資産の座標で書く"""
+    nm, s, NC_ = HULLS[k]; V, T, N = glb_mesh(AIP % nm); Q = V * s; rng = random.Random(seed + k); nr = np.random.default_rng(seed + k); ar = np.linalg.norm(N, axis=1) * .5 * s * s; nt = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+    # 上から見た高さの地図（3 cm の升）
+    pi = nr.choice(len(T), 160000, p=ar / ar.sum()); r1, r2 = np.sqrt(nr.random(len(pi))), nr.random(len(pi)); P = Q[T[pi, 0]] * (1 - r1)[:, None] + Q[T[pi, 1]] * (r1 * (1 - r2))[:, None] + Q[T[pi, 2]] * (r1 * r2)[:, None]; Np = nt[pi]
+    lo = Q.min(0) - 24.; ij = ((P[:, :2] - lo[:2]) / 3.).astype(int); W, H = ((Q.max(0) + 24. - lo) / 3.).astype(int)[:2] + 1; HM = np.full((W, H), -1e3); np.maximum.at(HM, (ij[:, 0], ij[:, 1]), P[:, 2])
+    top = P[:, 2] > HM[ij[:, 0], ij[:, 1]] - 3.; c = np.nonzero(top & (Np[:, 2] > .10))[0]; c = c[nr.permutation(len(c))[:5000]]
+    di = [(x, y) for x in range(-4, 5) for y in range(-4, 5) if 1 < math.hypot(x, y) <= 4.2]; low = np.zeros(len(c))
+    for x, y in di:                                          # 縁らしさ = 12 cm の内で 8 cm より低い（または何も無い）升の割合
+        low += HM[np.clip(ij[c, 0] + x, 0, W - 1), np.clip(ij[c, 1] + y, 0, H - 1)] < P[c, 2] - 8.
+    e = low / len(di); w = .15 + np.clip((e - .15) / .45, 0, 1); sel = [int(np.argmax(w + .3 * nr.random(len(c))))]; dist = np.linalg.norm(P[c] - P[c[sel[0]]], axis=1)
+    while len(sel) < NC_:                                    # 離れていて、縁に近い所を順に
+        j = int(np.argmax(np.minimum(dist, 75.) * w ** .6)); sel.append(j); dist = np.minimum(dist, np.linalg.norm(P[c] - P[c[j]], axis=1))
+    Cc = P[c[sel]]; Cn = Np[c[sel]]; mid = Q.mean(0); b = Buf(); fwd = np.array([0., 1., 0.]); order = nr.permutation(NC_); npc = 0
+    for q in range(NC_):
+        ts = .02 + .34 * order[q] / max(NC_ - 1, 1); o = Cc[q] - mid; o[2] = 0; o /= max(np.linalg.norm(o), 1e-6); near = np.nonzero(np.linalg.norm(P - Cc[q], axis=1) < 16.)[0]; near = near[(Np[near, 2] > -.1)]
+        for i in range(rng.choice([4, 4, 5, 6]) + 5):
+            big = i < 4 or (i < 6 and rng.random() < .35); L = rng.uniform(16., 25.) if i == 0 else (rng.uniform(8., 17.) if big else rng.uniform(2.6, 5.6)); r = L * (rng.uniform(.15, .21) if big else rng.uniform(.34, .55))
+            j = near[np.argmin(np.linalg.norm(P[near] - (Cc[q] + nr.normal(0, 1, 3) * (0. if i == 0 else (6.5 if big else 11.))), axis=1))]; ax = Np[j] * .62 + o * .42 - fwd * .30 + np.array([0, 0, .42]) + nr.normal(0, .24 if big else .5, 3); ax /= np.linalg.norm(ax)
+            h = np.array([1., 0, 0]) if abs(ax[0]) < .8 else np.array([0, 1., 0]); e1 = np.cross(h, ax); e1 /= np.linalg.norm(e1); M = np.stack([e1, np.cross(ax, e1), ax], 1); f = shard(rng, L, r) if big else wedge(rng, r, (1., rng.uniform(.6, 1.), rng.uniform(.7, 1.2)))
+            b.add(f, M, P[j] + np.array([0, 0, 500.]), round(rng.random(), 3), L, 5 + min(ts * 2., .94), True, rng); npc += 1
+    for i in range(24):                                      # はがれて後ろへ流れる欠片（ふだんは畳んである）
+        j = rng.choice(list(c[:900])); r = rng.uniform(1.1, 2.6); M = rot(rng.uniform(0, 6.283), rng.uniform(0, 2.6), rng.uniform(0, 6.283)); b.add(wedge(rng, r, (1., rng.uniform(.5, .9), rng.uniform(.4, .9))), M, P[j] + np.array([0, 0, 500.]), round(rng.random(), 3), r, 6 + .5 * rng.random(), False, rng)
+    B = np.array(b.v, float); Tb = np.array(b.t, np.int64); B[:, 2] -= 500.; B[:, 8] -= 500.      # +500 = Buf の「床の下は描かない」を避けるための仮の持ち上げ
+    B[:, 0:3] /= s; B[:, 6:9] /= s
+    # 霜の膜 = 房から 46 cm の内の船体の面（向こうを向いた面は除く）を 0.5 cm 浮かせる
+    d = np.linalg.norm(Q[:, None] - Cc[None], axis=2) if len(Q) * NC_ < 4e6 else None; dq = (d / (30. + 10. * np.array([rng.random() for _ in range(NC_)])))[:, :]; ci = dq.argmin(1); dd = dq.min(1); keep = (dd[T].min(1) < 1.45) & (nt[:, 2] > -.45); Tk = T[keep]; Nk = nt[keep]
+    key = {}; sm = np.zeros_like(Q); ky = [tuple(x) for x in np.round(V, 3)]; acc_ = {}
+    for t, n, a_ in zip(T, nt, ar):
+        for i in t:
+            acc_[ky[i]] = acc_.get(ky[i], 0) + n * a_
+    sm = np.array([acc_.get(x, np.array([0, 0, 1.])) for x in ky]); sm /= np.maximum(np.linalg.norm(sm, axis=1), 1e-9)[:, None]; used = np.unique(Tk); re = np.full(len(V), -1); re[used] = np.arange(len(used)); tso = .02 + .34 * order / max(NC_ - 1, 1)
+    F = np.zeros((len(used), 18)); F[:, 0:3] = V[used] + sm[used] * (.5 / s); F[:, 3:6] = sm[used]; F[:, 6:8] = Q[used, :2]; F[:, 8] = Q[used, 2]; F[:, 9] = tso[ci[used]]; F[:, 10] = dd[used]; F[:, 11] = np.clip(sm[used, 2], 0, 1); F[:, 12] = 0; F[:, 13] = 4.; F[:, 14:17] = sm[used] * .5 + .5; F[:, 17] = 1.
+    A_, B_, C_ = V[Tk[:, 0]], V[Tk[:, 1]], V[Tk[:, 2]]; fl = np.einsum("ij,ij->i", np.cross(B_ - A_, C_ - A_), Nk) > 0; Tf = re[Tk]; Tf[fl] = Tf[fl][:, [0, 2, 1]]; ok = np.linalg.norm(np.cross(B_ - A_, C_ - A_), axis=1) > 2e-3; Tf = Tf[ok]
+    return np.concatenate([F, B]), np.concatenate([Tf.reshape(-1), Tb + len(F)]), dict(hull=nm, coat=int(len(Tf)), ice=npc, tip=round(float(((B[:, 2] * s).max()) - Q[:, 2].max()), 1))
+
+
+def g_rime(out):
+    """場で遅い機体の霜（船体 5 機ぶん）"""
+    r = []
+    for k in range(5):
+        V, T, st = rime(k); out.note("X5Rime_%d" % k, st); r.append(out.mesh("X5Rime_%d" % k, V, T))
+    return r
+
+
 def g_flat(out):
     """床の地図の仮の絵（平ら・全部が床）= 場ごとの地図が測り終わるまでと、地図の無い時に使う"""
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(rime=(g_rime, ["X5Rime_%d" % k for k in range(5)]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 
@@ -1087,6 +1176,8 @@ def sha(p):
 def key_of(g):
     h = hashlib.sha256()
     for f in (os.path.abspath(__file__), VFX + "/x2_meshes.py", VFX + "/wall_crest.py"):
+        h.update(open(f, "rb").read())
+    for f in ([AIP % q[0] for q in HULLS] if g == "rime" else []):      # 船体の形が変わったら作り直す
         h.update(open(f, "rb").read())
     h.update(g.encode()); return h.hexdigest()
 
