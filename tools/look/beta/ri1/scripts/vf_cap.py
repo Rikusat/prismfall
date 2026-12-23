@@ -80,7 +80,7 @@ SC = {
     # 回復の弾: 受ける側（味方のサポートが 16 m 先から自機へ）
     "H2": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo allyskill:q:2:0.45")], [("H2", 1.0, "0.42/0.55/0.70/0.85/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
 }
-SKY = {"day": "xgear.CCSkyT 90", "night": "xgear.CCSkyT 330, xgear.CCNightT 300", "dark": "xgear.CCDarkNow 1"}
+SKY = {"day": "xgear.CCSkyT 90", "night": "xgear.CCSkyT 330, xgear.CCNightT 300", "dark": "xgear.CCDarkNow 2"}
 RULE = {"F": r"\[CC-RI\] t=([\d.]+) スローフィールド XGear", "O": r"\[CC-RI\] t=([\d.]+) オーバードライブ XGear\S+（", "H": r"\[CC-RI\] t=([\d.]+) 回復の弾 XGear"}
 
 
