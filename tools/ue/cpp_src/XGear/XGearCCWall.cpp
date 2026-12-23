@@ -717,7 +717,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		const int32 WantX2 = XGearCCFx2::DefMesh(W) ? 1 : 0;
 		const bool bAlly = int32(Team) == XGearCCCfg::LocalTeam(W);
 		const bool bCrest = IsCrest();   // 🔴 RI1 段 1d: 新しい形
-		const int32 AllyNow = (bAlly ? 1 : 0) + (XGearCCFx2::WallThin() ? 2 : 0) + (bCrest ? 4 : 0);   // 🔴 RI1 段 1c: 白い筋の口が替わった時も材を置き直す（+2）/ 段 1d: 形（+4 = クライアントでは bWave が後から届く事がある）
+		const bool bV5 = bCrest && (XGearCCFx2::RiVfx() & 8) != 0;   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 8・輪郭と当たりは同じ = 網 X5Wall は同じ頂の表から作る）
+		const int32 AllyNow = (bAlly ? 1 : 0) + (XGearCCFx2::WallThin() ? 2 : 0) + (bCrest ? 4 : 0) + (bV5 ? 8 : 0);   // 🔴 RI1 段 1c: 白い筋の口が替わった時も材を置き直す（+2）/ 段 1d: 形（+4 = クライアントでは bWave が後から届く事がある）
 		if (WantX2 != X2Look || (X2Look == 1 && AllyNow != X2Ally))
 		{
 			bool bOk = false;
@@ -729,11 +730,17 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 					if (UMaterialInterface* M2 = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_A.M_X2_CrystalWall2_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall2_F.M_X2_CrystalWall2_F"), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Mt = M2; }
 				}
 				if (bCrest) { Mt = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_A.M_X2_CrystalWall3_A") : TEXT("/Game/XGear/VFX2/M_X2_CrystalWall3_F.M_X2_CrystalWall3_F"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+				bool bNow5 = bV5;
+				if (bNow5)
+				{
+					UMaterialInterface* M5 = LoadObject<UMaterialInterface>(nullptr, bAlly ? TEXT("/Game/XGear/VFX2/M_X2_X5Wall_A.M_X2_X5Wall_A") : TEXT("/Game/XGear/VFX2/M_X2_X5Wall_F.M_X2_X5Wall_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (M5) { Mt = M5; } else { bNow5 = false; if (!bX2Warned) { bX2Warned = true; UE_LOG(LogTemp, Error, TEXT("[CC-X5] 🔴 壁の新しい材が無い（M_X2_X5Wall）= 今までの見えで出す・content の工程 33 を回す")); } }
+				}
 				UStaticMesh* Ms[NodeN] = { nullptr, nullptr, nullptr, nullptr, nullptr };
 				bOk = Mt != nullptr;
 				for (int32 i = 0; i < NodeN; ++i)
 				{
-					const FString Pn = bCrest ? FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i) : FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i);
+					const FString Pn = bNow5 ? FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_X5Wall_%d.SM_X2_X5Wall_%d"), i, i) : bCrest ? FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_WallN_%d.SM_X2_WallN_%d"), i, i) : FString::Printf(TEXT("/Game/XGear/VFX2/SM_X2_Wall_%d.SM_X2_Wall_%d"), i, i);
 					Ms[i] = LoadObject<UStaticMesh>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet);
 					bOk = bOk && Ms[i] != nullptr;
 				}
@@ -746,6 +753,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 						Slabs[i]->SetStaticMesh(Ms[i]);
 						X2Mids.Add(Slabs[i]->CreateAndSetMaterialInstanceDynamicFromMaterial(0, Mt));
 						Slabs[i]->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+						if (Slabs[i]->bSortTriangles != bNow5) { Slabs[i]->bSortTriangles = bNow5; Slabs[i]->MarkRenderStateDirty(); }   // 半透明の立体 = 三角を遠い順に
 						Slabs[i]->SetRelativeLocation(FVector(0.f, float(i - 2) * Skill::WallNodeWM * 100.f, 0.f));   // 節の板の原点 = 節の中心・床の高さ
 					}
 				}
@@ -773,13 +781,14 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			if (X2PhSeen >= 0 && X2PhSeen != 2 && Ph == 2) { X2Flash = 1.f; }
 			X2PhSeen = Ph;
 			X2Flash = FMath::Max(0.f, X2Flash - DeltaSeconds / 0.35f);
+			const float PhX = (Ph == 1) ? 1.f + FMath::Clamp(1.f - (SolidTime - Now - Lead) / FMath::Max(XGearCCCfg::AltP(TEXT("WaveSettleSec"), Alt::WaveSettleSec), 0.05f), 0.f, 1.f) : float(Ph);
 			FLinearColor H[4];
 			const uint32 Ser = XGearCCFx2::ShieldHits(this, H);
 			static const TCHAR* Hn[4] = { TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3") };
 			for (UMaterialInstanceDynamic* M : X2Mids)
 			{
 				if (!M) { continue; }
-				M->SetScalarParameterValue(TEXT("Phase"), float(Ph));
+				M->SetScalarParameterValue(TEXT("Phase"), (X2Ally & 8) != 0 ? PhX : float(Ph));   // 🔴 磨き込みの材 = 止まってから固まるまで 1 → 2 を連続で（面ごとに時刻がずれて固まる）
 				M->SetScalarParameterValue(TEXT("Grow"), GrowK);
 				M->SetScalarParameterValue(TEXT("Flash"), X2Flash * X2Flash);
 				if (Ser != X2HitSerial) { for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], H[k]); } }
@@ -792,8 +801,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				for (int32 i = 0; i < NodeN && i < X2Mids.Num(); ++i)
 				{
 					if (!X2Mids[i]) { continue; }
-					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeL"), i == 0 ? 0.35f : ((Mask & (1 << (i - 1))) ? 0.f : 1.f));
-					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeR"), i == NodeN - 1 ? 0.35f : ((Mask & (1 << (i + 1))) ? 0.f : 1.f));
+					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeL"), i == 0 ? ((X2Ally & 8) != 0 ? 0.50f : 0.35f) : ((Mask & (1 << (i - 1))) ? 0.f : 1.f));
+					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeR"), i == NodeN - 1 ? ((X2Ally & 8) != 0 ? 0.50f : 0.35f) : ((Mask & (1 << (i + 1))) ? 0.f : 1.f));
 				}
 			}
 		}

@@ -113,7 +113,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	// ---- 壁（アクタが現れた瞬間 = 規則の溜め 0.4 秒の頭）----
 	for (AXGearCCWall* Wl : FrWalls)
 	{
-		{ FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl); Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = int32(Wl->Mask); }
+		{ FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl); Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = int32(Wl->Mask); Wa.bCrest = Wl->IsCrest(); }
 		if (SkWalls.Contains(Wl)) { continue; }
 		SkWalls.Add(Wl);
 		if (NowS > Wl->SolidTime + 1.0f) { continue; }   // 途中から見えた壁（遅れて入った）には出さない
@@ -124,7 +124,13 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	{
 		if (It.Key().IsValid()) { continue; }
 		// 壁が消えた（時間切れ・最後の節が割れた）= 残っていた節が在れば、崩れて落ちる効果（r3: 枠がぷつりと消えた）
-		if (It.Value().Left != 0) { XGearCCFx2::Skill(W, TEXT("Sk_Wall_End"), FloorUnder(W, It.Value().Pos) + FVector(0.f, 0.f, 120.f), FRotator(0.f, It.Value().Yaw, 0.f), It.Value().Team == Lt, 8); }
+		if (It.Value().Left != 0 && It.Value().bCrest && X5On(8))   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 8）: 残った節が、割れて自分の重さで崩れ落ちる
+		{
+			const FSkWallAt& Wa = It.Value();
+			const FVector Rt = FRotator(0.f, Wa.Yaw, 0.f).RotateVector(FVector::RightVector);
+			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { if ((Wa.Left & (1 << i)) != 0) { AddX5Break(Wa.Pos + Rt * (float(i - 2) * XGearCC::Skill::WallNodeWM * 100.f), Wa.Yaw, i, Wa.Team, 0.f, 1.f); } }
+		}
+		else if (It.Value().Left != 0) { XGearCCFx2::Skill(W, TEXT("Sk_Wall_End"), FloorUnder(W, It.Value().Pos) + FVector(0.f, 0.f, 120.f), FRotator(0.f, It.Value().Yaw, 0.f), It.Value().Team == Lt, 8); }
 		It.RemoveCurrent();
 	}
 

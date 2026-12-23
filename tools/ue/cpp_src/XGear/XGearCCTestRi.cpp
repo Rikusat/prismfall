@@ -1069,7 +1069,7 @@ bool UXGearCCRules::TickTestRi()
 	// ════ 台本 74 形 A の 3 行（§14.14）════
 	//   人の機体 H（形 A のクライアントの自機）を開けた所の線の始めへ置き、敵のディフェンダー E の場（杭）を線の上に置く。E は置いたら場の床の上の、線の横（局所 Y -10 m）へ退ける。
 	//     🔴 網の監査 段 2b 1 巡目: 前は E を出撃点へ戻していた = 自陣の拠点の内 = CanHarm が偽 = 形 A で場のダメージが 1 度も入っていなかった（減速だけ見て通していた）
-	//   xgear.CCRi74Late N = E の F を N 秒遅らせる（74p = 2.7 = 人が床に乗って 0.6 秒の所で突き出す = 150 を受ける）
+	//   xgear.CCRi74Late N = E の F を N 秒遅らせる（74p = 3.2 = 人が床に乗ってから突き出す = 150 を受ける・余白 0.45 秒）
 	//   キーはクライアントの xgear.CCProtoKeysAt（サーバーは H の入力に触らない = 置く時〔Put の SetDrive・Quiet〕を除いて・次に使う入力で上書きされる）。時刻は H を見つけた時からの秒（Tr）。手元の行 = クライアントの [CC-RICLI]
 	//   H の役 0 = オーバードライブの窓のサーバーの弾 / 役 2 = 味方 A を Tr 13 に H の前 20 m へ置き HP を 400 減らす（ロックの相手・H の惰性が止まった後）
 	//   役 1（ディフェンダー）= 人が測る所で F（自分の場）→ 止まって押した = 台本が自分の場の線の始め（見つけた線の後ろの長さ・束 24 の Y）へ置き直す / 動きながら押した（2 m/s 以上）= 置き直さない
@@ -1332,7 +1332,7 @@ bool UXGearCCRules::TickTestRi()
 		return true;
 	}
 
-	// ════ 台本 77 飛んでいる機体（オペレーターの奥の手）を場の上に留める（RI1 段 2b・網の監査 1 巡目の後 = 「飛んでいる機体には効かない」の証拠）════
+	// ════ 台本 77 飛んでいる機体（オペレーターの右クリックの飛行）を場の上に留める（RI1 段 2b・網の監査 1 巡目の後 = 「飛んでいる機体には効かない」の証拠）════
 	//   M[0] D ディフェンダー = 場の真ん中から F / M[1] O 相手チームのオペレーター（役 3）= 場の上（局所 0, -6 m）で飛び始めて宙に留まる → 場 + 5.0 秒に右クリック = 降りて、場の床に着く
 	//   M[2] G 同じチームの地上の機体 = 突き出す前から床の上（陽性の対照）。O も着いた後は毎秒 40 と遅さが始まるはず = 同じ機体・同じ計器の陽性の対照
 	//   Tl（置いてからの秒）0.8 O の右クリック / 2.4 D の F / 場 + 5.0 O の右クリック / 場の終わり + 2.5 まとめ
@@ -1490,6 +1490,7 @@ bool UXGearCCRules::TickTestRi()
 			if (D) { if (D->bDead) { RigRevive(D); } Put(D, GRi.C, GRi.Yaw + 180.f); }
 			if (A) { if (A->bDead) { RigRevive(A); } Put(A, GRi.Start75 + Fw75 * 2000.f, GRi.Yaw + 180.f); const float Cut = A->HP - (A->MaxHP - 400.f); if (Cut > 0.f) { ApplyDamage(A, Cut, nullptr, TEXT("台本 75")); } }
 			GRi.Next75 = T + 1.0f;
+			if (H->RoleIdx == 1) { H->Sk.Ult = 100.f; }   // 🔴 RI1 VFX の磨き込み: 自分の F をすぐ押せる
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 75: 人と相手を置いた（人の HP %.0f / %.0f）"), T, H->HP, H->MaxHP);
 		}
 		if (H->HP < 300.f) { Heal(H, H->MaxHP - H->HP, nullptr); }   // 規則の Heal の口（撃った者なし = 成績・奥の手に入らない）
@@ -1509,6 +1510,7 @@ bool UXGearCCRules::TickTestRi()
 				D->Move->bSkillF = true;
 				if (T >= GRi.Next75 + 0.15f)
 				{
+					if (H->RoleIdx == 1) { H->Sk.Ult = 100.f; }
 					D->Move->bSkillF = false; GRi.Next75 = T + 9.f; ++GRi.N75;   // 🔴 RI1 段 2b: 12 → 9 秒（場 8 秒 + 片付け 0.5 秒 = 場の無い間を短く）
 					UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 75: ディフェンダーの F %d 回目（場の数 %d）"), T, GRi.N75, GS->Fields.Num());
 				}

@@ -142,7 +142,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	const float EndAge = Age - F.Life;
 	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
 	const bool bNeg = (GRiDemoNeg & 1) != 0;   // 1 = 層を全部抜く / 2 = 粒だけ抜く（粒が出ている事を画素の差で確かめる用）
-	if (bLive && GRiDemoNeg == 0)
+	const bool bX5 = GRiDemoOld == 0 && X5On(1);   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 網と材は DrawX5Field・粒は下の X3 の系をそのまま使う（砕けの紙吹雪 X3Shatter だけ出さない）
+	if (bLive && GRiDemoNeg == 0 && !(bX5 && (XGearCCFx2::RiVfxSkip() & 16) != 0))
 	{
 		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない
 		UWorld* W = GetWorld();
@@ -185,13 +186,14 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 			F.NextMist = Age + 0.5f;
 			XGearCCFx2::GapFx(W, TEXT("X3Mist"), At(0.85f * FMath::Sqrt(FMath::Frac(0.381966f * float(F.EmitN)))), UpRot, true); ++NX3Fx[6];
 		}
-		if (EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける
+		if (!bX5 && EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける（磨き込みの見え = かけらの網が自分で落ちる）
 		{
 			F.NextShat = EndAge + 0.06f;
 			const float Fr = FMath::Clamp(1.f - EndAge / 0.42f, 0.08f, 1.f);
 			for (int32 k = 0; k < 5; ++k) { XGearCCFx2::GapFx(W, TEXT("X3Shatter"), At(Fr * (0.80f + 0.20f * FMath::Frac(0.37f * float(F.EmitN)))), UpRot, true); ++NX3Fx[3]; }
 		}
 	}
+	if (bX5) { DrawX5Field(Obj, F, Age, LocalTeam, bNeg); return true; }
 	const FRotator R0(0.f, F.YawDeg, 0.f);
 	const FVector Ct(F.Pos.X, F.Pos.Y, F.Pos.Z + 4.f);
 	const FLinearColor Glow(0.305f, 0.807f, 1.f, 1.f);   // 根元の光 #96E8FF
@@ -611,6 +613,7 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	const FVector Pos = PathAt(U);
 	FVector Dir = PathAt(FMath::Min(U + 0.02f, 1.f)) - PathAt(FMath::Max(U - 0.02f, 0.f));
 	Dir.Z *= 0.35f; Dir = Dir.GetSafeNormal(); if (Dir.IsNearlyZero()) { Dir = Fh; }
+	if (GRiDemoOld == 0 && X5On(4)) { return DrawX5Heal(Obj, H, Tt, Tw, To, Dn, Pos, Dir, U, KSz, bNeg); }   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 4）: 道・時刻・行き先は同じ・体と当たりの描き方だけ替える
 	const float Beat = Tt / KPulse;
 	const float C0 = Contract(Beat), C1 = Contract(Beat - 0.20f), C2 = Contract(Beat - 0.40f);   // 外 → 内 → 芯（0.12 秒ずつ遅れる）
 	const float Sz = 0.85f * KSz * XEo(Tt / 0.15f) * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f)) * (1.f - 0.25f * FMath::SmoothStep(0.6f, 1.f, U));   // 傘の半径 m（相手に近づくと少し縮む = 機体と名札を覆わない）
@@ -731,8 +734,14 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 
 // 🔴 RI1 段 2b（docs/96 §6.15・§6.4・§6.2 の 4）: オーバードライブの金のオーラ 1 機ぶん = 帯と火の粉（網 OdBands・材 OdAura = 1 つの描く命令）+ 床に落ちる金の光（材 OdPool）
 //   Age = 押してからの秒 / EndK = 終わりの進み 0〜1（0 = 効いている間）/ 自機の画面 = 低く・薄く（照準を隠さない）/ 遠い機体 = 帯を太らせる（15 m で 1 倍 → 75 m で 1.8 倍）
-bool AXGearCCCombatView::DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP)
+bool AXGearCCCombatView::DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP, const FVector& Vel)
 {
+	if (GRiDemoOld == 0 && X5On(2))   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 2）
+	{
+		const bool bOk = DrawX5Od(uint32(GetTypeHash(KeyA)), Loc, YawDeg, bFloor, FloorZ, HalfCm, Vel, Age, EndK, bOwn, CamP);
+		if (bOk) { ++NX3Od[1]; if (EndK > 0.f) { ++NX3Od[2]; } } else { ++NX3Od[3]; }
+		return bOk;
+	}
 	const FLinearColor CGold(1.f, 0.68f, 0.14f, 1.f);
 	const float DistM = float(FVector::Dist(CamP, Loc)) / 100.f;
 	const float Wide = bOwn ? 1.f : 1.f + 0.8f * FMath::Clamp((DistM - 15.f) / 60.f, 0.f, 1.f);

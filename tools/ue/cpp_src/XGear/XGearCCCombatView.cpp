@@ -26,6 +26,7 @@
 #include "Components/StaticMeshComponent.h"   // docs/93 P1: 残骸・白い写し
 #include "Engine/StaticMesh.h"
 #include "NiagaraComponent.h"                // docs/93 P1: 弾の帯
+#include "XGearCCVfxCap.h"                 // RI1 VFX の磨き込み: 見えの連写の口（出荷の版 = 何もしない）
 #include "Materials/MaterialInterface.h"
 
 using namespace XGearCC;
@@ -126,6 +127,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	XGearCCFrameRec::FScope RecSc(TEXT("cv_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_CombatView_Tick);
 	X2End();   // 素材の回: 前のフレームに置かれなかったメッシュの効果を消す
+	X5End();   // 🔴 RI1 VFX の磨き込みの器
 	FrPawns.Reset(); FrWalls.Reset(); FrDrones.Reset();
 	if (UWorld* Wf = GetWorld())
 	{
@@ -195,6 +197,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	UWorld* W = GetWorld();
 	if (!W) { return; }
+	XGearCCVfxCap::Tick(W, DeltaSeconds);
 	if (!bWreckLoaded && XGearCCVfx::On(W))
 	{
 		// docs/93 P1（p201）: 先読み = 効果の系 + 残骸と写しの材。材は、カメラの前に見えない大きさで 1 秒描いて用意させる
@@ -223,6 +226,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TickFx2(DeltaSeconds);     // P1 VFX 第 1 段
 	TickX2Field(DeltaSeconds);   // 素材の回・第 3 段: 場の出来事のメッシュの層
 	TickGap(DeltaSeconds);       // 技の VFX の抜けを埋める回（Ric 2026-12-06・XGearCCCombatView6.cpp）
+	TickX5();                    // 🔴 RI1 VFX の磨き込み: 壁の破片と計器（XGearCCCombatView9.cpp）
 	TickX3(DeltaSeconds);        // 🔴 RI1 段 1: X3 の見え（スローフィールド・回復の弾 = 口からだけ・XGearCCCombatView8.cpp）
 	if (!Mid && !bMidTried)
 	{

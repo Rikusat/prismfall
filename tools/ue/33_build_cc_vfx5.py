@@ -1,0 +1,209 @@
+"""
+33_build_cc_vfx5 — VFX の磨き込み（docs/96 §6.16・Rb 2026-12-23）の新しい絵・網・材（名前の頭 X5）を建てる。
+
+作る物（全部 /Game/XGear/VFX2・git には入れない = 毎回ここから作る）:
+  T_X2_X5…（絵 7 枚）・SM_X2_X5…（網 17 個）・M_X2_X5…_<A|F|N>（材）
+  絵と網 = 外の Python（numpy）の tools/vfx/x5_build.py が C:\\xgear_tools\\vfx_x2\\x5 へ描いた物を取り込む（鍵と sha で確かめる）
+  材の式 = tools/vfx/x5_shaders.py（下見 = tools/vfx/x5_look.py が同じ表を描く）
+🔴 段 30 とは別の段 = 今ある材・網・効果を 1 つも作り直さない（段 30 の全部の建て直しは約 28 分）。ノードの繋ぎ方の関数だけを段 30 の台本から借りる（実行の行は走らせない）。
+環境の口（一部だけ作る）: XG_X5_TEX / XG_X5_MESHES / XG_X5_MATS = 名前,名前。どれか 1 つでも在れば、名指しの無い種類は作らない。
+🔴 0 件の ✅ を出さない: 1 つでも作れなければ例外で落とす。
+"""
+import array
+import ast
+import json
+import os
+import runpy
+import subprocess
+
+import unreal
+
+REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
+VFXDIR = os.environ.get("XG_X5_SRC", REPO + r"\tools\vfx")
+OUT = r"C:\xgear_tools\vfx_x2\x5"
+SRC30 = REPO + r"\tools\ue\30_build_cc_vfx2.py"
+
+# 段 30 の台本から、取り込みの行・関数・定数だけを借りる（最後の「main() を走らせる行」は入れない）
+_tree = ast.parse(open(SRC30, encoding="utf-8").read())
+_keep = [n for n in _tree.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.Assign))]
+G = {"__name__": "cc_vfx2_borrowed"}
+exec(compile(ast.Module(body=_keep, type_ignores=[]), "30_build_cc_vfx2.py", "exec"), G)
+ex, link, custom, mask, new_mat, near_fade, mpc_scalar = (G[k] for k in ("ex", "link", "custom", "mask", "new_mat", "near_fade", "mpc_scalar"))
+_input30 = G["x2_input"]
+DIR = G["DIR"]
+mel, eal, at = G["mel"], G["eal"], G["at"]
+
+X5S = runpy.run_path(VFXDIR + r"\x5_shaders.py")
+
+# 絵: 名前 → (U を繰り返す, V を繰り返す)
+X5_TEX = {"X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True)}
+
+
+def x5_input(m, nm, x, y, d, team, name):
+    """段 30 に無い入力だけ足す: Exk = 露出に合わせた倍率（材の表 ExpK）"""
+    if nm == "Exk":
+        return mpc_scalar(m, "ExpK", x, y)
+    return _input30(m, nm, x, y, d, team, name)
+
+
+G["x2_input"] = x5_input   # x2_custom（借りた関数）が呼ぶ口を差し替える
+
+
+def run_build():
+    """外の Python で絵と網を作る（省ける物は省く = 道具が鍵と sha で決めて、省いた組を必ず 1 行書く）"""
+    r = subprocess.run(["py", "-3", "-X", "utf8", VFXDIR + r"\x5_build.py", OUT], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    for ln in (r.stdout or "").splitlines():
+        unreal.log_warning(f"[CC-VFX5] {ln[:260]}")
+    if r.returncode != 0:
+        raise RuntimeError(f"🔴 X5 の絵と網を作れない（x5_build.py rc={r.returncode}）: {(r.stdout or '')[-300:]} {(r.stderr or '')[-900:]}")
+    with open(OUT + r"\x5_manifest.json", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def read_arr(path, tc):
+    a = array.array(tc)
+    with open(path, "rb") as fh:
+        a.frombytes(fh.read())
+    return a
+
+
+def x5_textures(names):
+    tasks = []
+    for nm in names:
+        fn = OUT + "\\T_X2_" + nm + ".png"
+        if not os.path.exists(fn):
+            raise RuntimeError(f"🔴 絵が無い: {fn}")
+        t = unreal.AssetImportTask()
+        t.set_editor_property("filename", fn)
+        t.set_editor_property("destination_path", DIR)
+        t.set_editor_property("destination_name", "T_X2_" + nm)
+        t.set_editor_property("automated", True)
+        t.set_editor_property("replace_existing", True)
+        t.set_editor_property("save", False)
+        tasks.append(t)
+    at.import_asset_tasks(tasks)
+    for nm in names:
+        wu, wv = X5_TEX[nm]
+        path = f"{DIR}/T_X2_{nm}"
+        tex = eal.load_asset(path)
+        if tex is None:
+            raise RuntimeError(f"🔴 絵を取り込めない: {path}")
+        tex.set_editor_property("srgb", False)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)   # 床と壁の絵 = 斜めから見る = aniso で読む組（段 1d の学び）
+        tex.set_editor_property("never_stream", True)
+        tex.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if wu else unreal.TextureAddress.TA_CLAMP)
+        tex.set_editor_property("address_y", unreal.TextureAddress.TA_WRAP if wv else unreal.TextureAddress.TA_CLAMP)
+        if not eal.save_asset(path):
+            raise RuntimeError(f"🔴 {path} を保存できない")
+        unreal.log_warning(f"[CC-VFX5] 絵 T_X2_{nm}: {tex.blueprint_get_size_x()} × {tex.blueprint_get_size_y()}")
+    return len(names)
+
+
+def x5_meshes(names):
+    for nm in names:
+        v, t = read_arr(f"{OUT}\\{nm}.f32", "f"), read_arr(f"{OUT}\\{nm}.i32", "i")
+        if len(v) % 18 or len(t) % 3 or not len(t):
+            raise RuntimeError(f"🔴 {nm}: 数が合わない（頂点の数 {len(v)}・番号 {len(t)}）")
+        line = unreal.XGearCCVfxBuild.build_mesh("SM_X2_" + nm, v.tolist(), t.tolist())
+        unreal.log_warning(f"[CC-VFX5] {line}")
+        if not line.startswith("✅"):
+            raise RuntimeError(f"🔴 網を建てられない: {line}")
+        if f"面 {len(t) // 3}（建った面 {len(t) // 3}）" not in line:
+            raise RuntimeError(f"🔴 {nm}: 面の数が違う = 面積 0 の三角が捨てられた（渡した {len(t) // 3}）: {line}")
+        if not eal.save_asset(f"{DIR}/SM_X2_{nm}"):
+            raise RuntimeError(f"🔴 SM_X2_{nm} を保存できない")
+    return len(names)
+
+
+def con(node, pin, prop, name, what):
+    if not mel.connect_material_property(node, pin, prop):
+        raise RuntimeError(f"🔴 {name}: {what} がつながらない（{pin!r}）")
+
+
+def make_x5(key, d, team):
+    """材 1 つ。lit5 = 場面の光を受ける不透明（式の追加の出力 = 法線・粗さ・陰り・自分の光）/ raw = 式が場面の光まで決める（光を足す倍率を後から掛けない）"""
+    name = f"M_X2_{key}_{team}"
+    m, path = new_mat(name)
+    lit5, opq, masked = bool(d.get("lit5")), bool(d.get("opaque")), bool(d.get("masked"))
+    P = unreal.MaterialProperty
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED if masked else (unreal.BlendMode.BLEND_OPAQUE if (lit5 or opq) else unreal.BlendMode.BLEND_TRANSLUCENT))
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT if lit5 else unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", not bool(d.get("onesided")))
+    if d.get("nodepth"):
+        m.set_editor_property("disable_depth_test", True)
+    if lit5:
+        m.set_editor_property("tangent_space_normal", False)   # 式が世界の向きの法線を返す
+    cu = G["x2_custom"](m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X5{key}", G["X2S"]["PRELUDE2"])
+    outs = list(d.get("outs", []))
+    if outs:
+        ao = []
+        for on, w in outs:
+            co = unreal.CustomOutput()
+            co.set_editor_property("output_name", on)
+            co.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1 if w == 1 else unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+            ao.append(co)
+        cu.set_editor_property("additional_outputs", ao)
+    rgb = mask(m, cu, True, -700, 40, name)
+    if lit5:
+        con(rgb, "", P.MP_BASE_COLOR, name, "基の色")
+        con(cu, "oNw", P.MP_NORMAL, name, "法線")
+        con(cu, "oRo", P.MP_ROUGHNESS, name, "粗さ")
+        con(cu, "oAo", P.MP_AMBIENT_OCCLUSION, name, "陰り")
+        con(cu, "oEm", P.MP_EMISSIVE_COLOR, name, "自分の光")
+        if masked:
+            con(mask(m, cu, False, -700, 220, name), "", P.MP_OPACITY_MASK, name, "抜き")
+    else:
+        em = rgb if d.get("raw") else G["times_expk"](m, rgb, name)
+        con(em, "", P.MP_EMISSIVE_COLOR, name, "発光")
+        if not opq:
+            nf = d.get("nf") or (70.0, 150.0)
+            con(near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
+    if d.get("wpo"):
+        wo = G["x2_custom"](m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X5Wpo{key}", G["X2S"]["PRELUDE2_VS"])
+        tr = ex(m, unreal.MaterialExpressionTransform, -600, 1500)
+        tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+        tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        link(wo, "", tr, "", name)
+        con(tr, "", P.MP_WORLD_POSITION_OFFSET, name, "押し出し")
+    mel.recompile_material(m)
+    if not eal.save_asset(path):
+        raise RuntimeError(f"🔴 {path} を保存できない")
+    return path
+
+
+def main():
+    unreal.log_warning(f"=== 33_build_cc_vfx5 {X5S.get('VER', '?')} START ===")
+    want = {k: [s for s in os.environ.get("XG_X5_" + k, "").split(",") if s.strip()] for k in ("TEX", "MESHES", "MATS")}
+    some = any(want.values())
+    if not eal.does_directory_exist(DIR):
+        raise RuntimeError(f"🔴 {DIR} が無い（content の工程 30 を先に）")
+    if not eal.does_asset_exist(f"{DIR}/T_X2_Noise"):
+        raise RuntimeError("🔴 前からある絵 T_X2_Noise が無い（content の工程 30 を先に）")
+    G["ensure_mpc"]()
+    man = run_build()
+    meshes = sorted(o[0] for g in man.values() for o in g["out"] if o[1].endswith(".f32") and ":" not in o[0])   # 帳面の行 = [名前, ファイル, sha256, 数]・「T:」= 絵・「Z:」= 杭の表
+    if not meshes:
+        raise RuntimeError("🔴 帳面 x5_manifest.json に網が 1 つも無い")
+    for k, all_ in (("TEX", list(X5_TEX)), ("MESHES", meshes), ("MATS", list(X5S["MATS"]))):
+        for n in want[k]:
+            if n not in all_:
+                raise RuntimeError(f"🔴 XG_X5_{k}: 名前が表に無い: {n}")
+    n_t = x5_textures(want["TEX"] or ([] if some else list(X5_TEX)))
+    n_m = x5_meshes(want["MESHES"] or ([] if some else meshes))
+    raw = read_arr(OUT + r"\spk.f32", "f")
+    n_s = len(raw) // (16 * 4)   # 杭 1 本 = 置き場 1 + 向き 1 + 面 14（どれも 4 つ組）
+    if n_s < 100 or len(raw) != n_s * 16 * 4:
+        raise RuntimeError(f"🔴 spk.f32 の数が合わない: {len(raw)}")
+    row = [tuple(raw[i:i + 4]) for i in range(0, len(raw), 4)]
+    spk = {"S": row[:n_s], "A": row[n_s:n_s * 2], "PL": row[n_s * 2:]}
+    X5S["tables"](spk)
+    mats = []
+    for key in (want["MATS"] or ([] if some else list(X5S["MATS"]))):
+        d = X5S["MATS"][key]
+        for team in (("A", "F") if d.get("team") else ("N",)):
+            mats.append(make_x5(key, d, team))
+    unreal.log_warning(f"=== 33_build_cc_vfx5 {X5S.get('VER', '?')} END（正常終了・保存済み・絵 {n_t}・網 {n_m}・材 {len(mats)}{'・一部だけ' if some else ''}）===")
+
+
+main()

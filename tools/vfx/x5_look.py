@@ -1,0 +1,238 @@
+# -*- coding: utf-8 -*-
+"""x5_look — 磨き込みの材と網（x5_shaders.py・x5_build.py）を UE なしで描く下見 + 式の確かめ（fxc）。数秒で見て直すための物 = 合否は UE の画で決める。
+
+使い方:  py -3 -X utf8 tools/vfx/x5_look.py check                        … 全部の材の式を fxc に通す（UE 用の頭と、下見用の頭の両方）
+         py -3 -X utf8 tools/vfx/x5_look.py <場面> <出す.jpg> [秒,秒…]     … 場面 = field / fieldn / fieldk / burst / end / spike / od / odrun / odtime / odend / jelly / jellyn / jhit / wall / wallb / walln / grow / brk / wend
+UE と違う所 = 影（下見は大きい杭 18 本の近似）・にじみ・時間の平滑・画の調子は x2_look.py の近似
+"""
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
+sys.path.insert(0, HERE)
+import x5_build as XB
+sys.path.insert(0, XB.VFX)
+import x2_look
+from x2_look import Look
+import x5_shaders as XS
+
+D = os.environ.get("X5_DIR", "C:/xgear_tools/vfx_x2/x5")
+DAY = "C:/xgear_tools/ri1s1d/shot_CF/off_s_1_start.png"; NIGHT = "C:/xgear_tools/ri1s1d/shot_CN/off_s_1_start.png"; DAYB = "C:/xgear_tools/ri1s1d/shot_CB/off_s_1_start.png"
+RED = (1.0, .16, .20, 1.0); BLUE = (.20, .55, 1.0, 1.0)
+# 場面の光（昼 = 実の値: 太陽 盤面 (-0.927, 0, 0.375)・色 (1, .638, .418)。床の色から合わせた比）
+LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=(.56, .36, .88, 0)), "night": dict(SunD=(-.45, .30, .84, 0), SunC=(.10, .12, .22, 0), SkyC=(.16, .15, .36, 0)), "dark": dict(SunD=(-.45, .30, .84, 0), SunC=(.03, .035, .07, 0), SkyC=(.04, .04, .10, 0))}
+SPK = XB.load_spk(D)
+XS.tables(SPK)
+for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む
+    _a, _b = "%s/T_X2_%s.png" % (x2_look.TEXD, _t), "%s/T_X2_%s.png" % (D, _t)
+    if not os.path.exists(_b) or XB.sha(_a) != XB.sha(_b):
+        shutil.copyfile(_a, _b)
+x2_look.TEXD = D
+
+
+def _arr(nm, a):
+    return "static const float4 %s[%d] = {%s};\n" % (nm, len(a), ",".join("float4(%.4g,%.4g,%.4g,%.5g)" % tuple(x) for x in a))
+
+
+_big = sorted(range(len(SPK["S"])), key=lambda i: -SPK["S"][i][3])[:18]
+SHPRE = _arr("SHS", SPK["S"][_big]) + _arr("SHA", SPK["A"][_big]) + "static const int NSH = 18;\n"
+PRE = "#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Exk 1.0\n"
+
+
+def pv_mats():
+    """UE の材の表 → 下見の材の表: 場面の光を 4 つ組の口にし、光を受ける不透明の材は下見の照らしの式で閉じる"""
+    out = {}
+    for k, d in XS.MATS.items():
+        e = dict(d); c = d["code"].replace(XS.nc(XS.UE_L), XS.PV_L); e["inputs"] = [i for i in d["inputs"] if i not in ("Exk", "Team")]; e["vparams"] = dict(d["vparams"])
+        if d["code"] != c:
+            e["vparams"].update(LIGHTS["day"])
+        if "Team" in d["inputs"]:
+            c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
+        if d.get("lit5"):
+            i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(base, %s, v5, ao * cont, sh, ro, 0.04, sun, SunC.rgb, SkyC.rgb) + em * GLU + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
+            if "Wp" not in e["inputs"]:
+                e["inputs"] = e["inputs"] + ["Wp"]
+            e["opaque"] = True
+        e["code"] = c; e["team"] = False; out[k] = e
+    return out
+
+
+PV = pv_mats()
+
+
+class Look5(Look):
+    def __init__(s, *a, **k):
+        k.setdefault("name", "x5_" + (sys.argv[1] if len(sys.argv) > 1 else "x")); super().__init__(*a, **k); s.X["MATS"].update(PV)      # 作業の置き場 = 場面ごと（同じ名前の 2 本を同時に回すと壊れる）
+
+    def _shader(s, key):
+        r = super()._shader(key)
+        return ((PRE + (SHPRE if PV.get(key, {}).get("lit5") else "") + r[0],) + tuple(r[1:])) if key in PV else r
+
+    def m5(s, nm, order=None):
+        if nm not in s.meshes or order is not None:
+            v, t = XB.load_mesh(D, nm); t = t if order is None else sorted_tris(v, t, order)
+
+            class M:
+                pass
+            m = M(); m.v = v.reshape(-1); m.t = t.astype(np.uint32); s.meshes[nm] = m
+
+
+def sorted_tris(V, T, cam):
+    """部品の Sort Triangles の代わり: 遠い三角から描く"""
+    t = T.reshape(-1, 3); c = V[t][:, :, :3].mean(1); return t[np.argsort(-np.linalg.norm(c - np.array(cam), axis=1))].reshape(-1)
+
+
+def scene(light="day", team=RED, **k):
+    k = dict(dict(bg=DAY if light == "day" else NIGHT, expo=1.0), **k); L = Look5(**k); L.lp = dict(LIGHTS[light], Col=team); return L
+
+
+def field(L, t, end=-1.0, spike="X5Spike", parts="fcs", yaw=0.0):
+    P = dict(P0=t, P1=end, P2=1.0, P3=math.radians(yaw)); L.m5("X5Spike", order=tuple(L.cam))
+    if "f" in parts:
+        L.m5("X5Film"); L.draw("X5Film", "X5Film", P=P, vp=L.lp, yaw=yaw)
+    if "c" in parts:
+        for nm in ("X5ChunkB", "X5ChunkS"):
+            L.m5(nm); L.draw(nm, "X5Chunk", P=P, vp=L.lp, yaw=yaw)
+    if "s" in parts:
+        L.draw("X5Spike", spike, P=P, vp=L.lp, yaw=yaw)
+
+
+EXT = (134.0, 85.0, 36.0)
+
+
+def hull(L, pos, yaw=0.0, grey=False):
+    import runpy
+    if "Hull" not in L.meshes:
+        LO = runpy.run_path(os.path.dirname(XB.VFX) + "/look/beta/ri1/scripts/look_od.py"); q = LO["look"](W=64, H=64, ss=1); L.meshes["Hull"] = q.meshes["Hull"]
+        for k in ("HullDepth", "HullGrey"):
+            L.X["MATS"][k] = q.X["MATS"][k]
+    L.draw("Hull", "HullGrey" if grey else "HullDepth", pos=pos, yaw=yaw)
+
+
+def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0)):
+    for nm in ("X5Od", "X5Ell", "X5Quad"):
+        L.m5(nm)
+    vp = dict(Col=(1.0, .62, .16, 1.), Ex=EXT + (wide,), Vel=tuple(vel) + (0,)); P = dict(P0=t, P1=end, P2=k, P3=float(own))
+    L.draw("X5Quad", "X5OdPool", pos=(pos[0], pos[1], 4.), yaw=yaw, scale=(3.3, 3.3, 1.), P=P, vp=vp, tm=t); L.draw("X5Ell", "X5OdGlow", pos=pos, yaw=yaw, P=P, vp=vp, tm=t); L.draw("X5Od", "X5Od", pos=pos, yaw=yaw, P=P, vp=vp, tm=t)
+
+
+def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0)):
+    L.m5("X5Jelly"); d = np.array(d, float); d /= np.linalg.norm(d); r = np.cross([0, 0, 1.], d); r /= np.linalg.norm(r); u = np.cross(d, r); a = t * .7; y = r * math.cos(a) + u * math.sin(a); z = np.cross(d, y)
+    L.draw("X5Jelly", "X5Jelly", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Lag=tuple(lag) + (0,)), tm=t)
+
+
+def jhit(L, pos, yaw, t):
+    L.m5("X5Hit"); L.m5("X5Ell"); L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), tm=t)
+
+
+def wall(L, pos, yaw, mask=31, P=None, tm=12.3):
+    a = math.radians(yaw); w = lambda i: (pos[0] - math.sin(a) * (i - 2) * 280., pos[1] + math.cos(a) * (i - 2) * 280., pos[2])
+    for i in sorted(range(5), key=lambda i: -np.hypot(w(i)[0] - L.cam[0], w(i)[1] - L.cam[1])):
+        if (mask >> i) & 1:
+            q = dict(Phase=2., Grow=1., Flash=0., EdgeL=1. if i == 0 or not (mask >> (i - 1)) & 1 else 0., EdgeR=1. if i == 4 or not (mask >> (i + 1)) & 1 else 0.); q.update(P or {}); L.m5("X5Wall_%d" % i); L.draw("X5Wall_%d" % i, "X5Wall", pos=w(i), yaw=yaw, P=q, vp=L.lp, tm=tm)
+
+
+def brk(L, pos, yaw, i, age, gen=0., push=1.):
+    a = math.radians(yaw); o = (i - 2) * 280.; L.m5("X5Brk_%d" % i); L.draw("X5Brk_%d" % i, "X5Brk", pos=(pos[0] - math.sin(a) * o, pos[1] + math.cos(a) * o, pos[2]), yaw=yaw, P=dict(P0=age, P1=gen, P2=push), vp=L.lp, tm=12.3)
+
+
+def run(w, out, ts):
+    if w in ("field", "fieldn", "fieldk", "burst", "end"):
+        li = dict(fieldn="night", fieldk="dark").get(w, "day"); L = scene(li, W=960 if w in ("burst", "end") else 1280, H=540 if w in ("burst", "end") else 720)
+        for t in ts or dict(burst=[.32, .50, .80, 1.30, 1.44, 1.60], end=[.02, .12, .24, .36, .46, .58]).get(w, [6.0]):
+            L.frame("%s %.2f 秒" % (w, t)); field(L, 8.0 + t if w == "end" else t, t if w == "end" else -1.0)
+        return L.render(out, sheet_cols=1 if w[:5] == "field" else 2)
+    if w == "fieldb":
+        L = scene("day", BLUE, bg=DAYB); L.frame("青"); field(L, 6.0); return L.render(out)
+    if w == "spike":
+        L = scene("day", W=960, H=720, cam=(-420, 60, 240), yaw=24., pitch=-9., fov=52.); L.frame("杭の近く"); field(L, 6.0); return L.render(out)
+    if w in ("od", "odrun"):
+        L = scene()
+        for t in ts or [.12, .30, 1.2, 2.4]:
+            L.frame("自機 %.2f 秒" % t); hull(L, (0, 0, 42)); aura(L, (0, 0, 42), 0., t, own=1, vel=(18, 0, 0) if w == "odrun" else (0, 0, 0))
+        return L.render(out, sheet_cols=2)
+    if w in ("odtime", "odend"):
+        L = scene(W=640, H=400, bg="C:/xgear_tools/ri1vfx/dev/bg_od.jpg", cam=(-430., -300., 250.), pitch=-19.5, yaw=34.9, fov=62.)
+        for t in ts or ([.04, .08, .12, .18, .26, .36, .55, .9, 1.4, 1.9, 2.4, 3.] if w == "odtime" else [0., .15, .3, .5, .7, .9]):
+            L.frame("%.2f" % t); hull(L, (0, 0, 42), grey=True); aura(L, (0, 0, 42), 0., t if w == "odtime" else 4. + .35 * t, end=0. if w == "odtime" else t)
+        return L.render(out, sheet_cols=4 if w == "odtime" else 3)
+    if w in ("jelly", "jellyn"):
+        L = scene(bg=NIGHT if w == "jellyn" else DAYB, expo=.595)
+        for t in ts or [.35, .75, 1.15, 1.6]:
+            L.frame("%.2f 秒" % t); jelly(L, (-200 + 700 * t, 60 + 160 * t, 215 - 30 * t), (1, .22, -.06 + .10 * math.sin(t * 6)), t)
+        return L.render(out, sheet_cols=2)
+    if w == "jhit":
+        L = scene(bg=DAYB, W=960, H=540, expo=.595)
+        for t in ts or [.05, .16, .30, .46, .66, .95]:
+            L.frame("当たって %.2f 秒" % t); jhit(L, (874, 384, 0), -28., t)
+        return L.render(out, sheet_cols=3)
+    if w in ("wall", "wallb", "walln"):
+        L = scene("night" if w == "walln" else "day", BLUE if w == "wallb" else RED, bg=dict(wallb=DAYB, walln=NIGHT).get(w, DAY)); L.frame("12 m"); wall(L, (500, 0, 0), 0); L.frame("20 m 斜め"); wall(L, (1300, 100, 0), 180 + 35); return L.render(out, sheet_cols=1)
+    if w == "grow":
+        L = scene(W=640, H=360)
+        for ph, f in ((0, 0), (1.2, 0), (1.45, 0), (1.75, 0), (2, 1), (2, .4)):
+            L.frame("Phase %g Flash %g" % (ph, f)); wall(L, (400, 0, 0), 0, P=dict(Phase=ph, Flash=f))
+        return L.render(out, sheet_cols=3)
+    if w == "brk":
+        L = scene(W=960, H=540)
+        for t in ts or (0.02, .10, .22, .40, .65, 1.0):
+            L.frame("割れて %.2f 秒" % t); wall(L, (420, 0, 0), 0, mask=27); brk(L, (420, 0, 0), 0, 2, t)
+        return L.render(out, sheet_cols=2)
+    if w == "wend":
+        L = scene("day", BLUE, bg=DAYB, W=960, H=540)
+        for t in ts or (.05, .20, .40, .60, .85, 1.1):
+            L.frame("寿命で崩れる %.2f 秒" % t)
+            for i in range(5):
+                brk(L, (420, 0, 0), 0, i, t, 1., 0.)
+        return L.render(out, sheet_cols=2)
+    raise SystemExit("🔴 知らない場面: " + w)
+
+
+STUB = "struct FV5 { float4 SkyIrradianceEnvironmentMap[8]; float4 SkyLightColor; };\nstruct FR5 { float4 DirectionalLightColor; float3 DirectionalLightDirection; };\ncbuffer CV5 { FV5 View; FR5 ResolvedView; float4 k5[64]; };\n"
+
+
+def check():
+    """全部の材の式を fxc に通す: UE 用（描画の値の頭 = 型だけの仮の物）。落ちた物の名と行を出す"""
+    import re
+    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"; X = Look5(W=64, H=64).X; T = dict(X["_TYPES"], Exk="float"); bad = 0
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(j):
+        key, d, part = j; code = d["code"] if part == "code" else d["wpo"]; ins = d["inputs"] if part == "code" else d["wpo_inputs"]; args = ["%s %s" % (T[i], i) for i in ins] + ["float %s" % p for p in d.get("params", {})] + ["float4 %s" % p for p in d.get("vparams", {})]; n = 0; call = []
+        for a in args:
+            t = a.split()[0]; call.append("k5[%d]%s" % (n, dict(float=".x", float2=".xy", float3=".xyz", float4="")[t])); n += 1
+        outs = d.get("outs", []) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in d.get("tex", []))
+        src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n" + STUB + decl + X["PRELUDE"] + "\n" + (X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"]) + "\n"
+               + "%s fn(%s%s)\n{\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), code.replace(";", ";\n"))
+               + "float4 main(float4 p : SV_Position) : SV_Target { %s float4 r = %s; return r%s; }\n" % ("".join("float%s %s = 0; " % ("" if w == 1 else str(w), o) for o, w in outs), ("fn(%s)" if part == "code" else "float4(fn(%s), 1)") % ", ".join(call + [o for o, w in outs]), "".join(" + %s.%s" % (o, "x" if w == 1 else "xyzz") for o, w in outs)))
+        src = src.replace("%s.x" % "oRo", "oRo").replace("oAo.x", "oAo"); f = tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii"); f.write(src); f.close(); aso = f.name + ".txt"
+        r = subprocess.run([fxc, "/nologo", "/T", "ps_5_0", "/E", "main", "/Fc", aso, f.name], capture_output=True, text=True, encoding="cp932", errors="replace"); ni = ""
+        if r.returncode == 0:
+            q = re.search(r"Approximately (\d+) instruction", open(aso, encoding="ascii", errors="replace").read()); ni = q.group(1) if q else "?"; os.unlink(aso)
+        os.unlink(f.name); return key, part, r.returncode, ni, ((r.stdout or "") + (r.stderr or "")).replace(f.name, "<式>")[:1500], src
+    jobs = [(k, d, p) for k, d in XS.MATS.items() for p in (("code", "wpo") if d.get("wpo") else ("code",))]
+    with ThreadPoolExecutor(8) as ex:
+        for key, part, rc, ni, msg, src in ex.map(one, jobs):
+            w = [l for l in msg.splitlines() if "warning" in l]
+            if rc:
+                bad += 1; print("🔴 %s.%s\n%s" % (key, part, msg)); open(tempfile.gettempdir() + "/x5_bad_%s_%s.hlsl" % (key, part), "w", encoding="ascii").write(src)
+            else:
+                print("✅ %-9s %-4s 命令 %s%s" % (key, part, ni, (" ・警告 %d: %s" % (len(w), w[0][:150])) if w else ""))
+    print("落ちた %d / %d" % (bad, len(jobs))); return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8"); t0 = time.time()
+    if len(sys.argv) > 1 and sys.argv[1] == "check":
+        sys.exit(check())
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
+    print(run(sys.argv[1], sys.argv[2], [float(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else None), "%.1f 秒" % (time.time() - t0))

@@ -148,7 +148,7 @@ private:
 	TMap<TWeakObjectPtr<const AXGearCCPawn>, FSkSeen> SkSeen;
 	TSet<uint32> SkFields;
 	TSet<TWeakObjectPtr<class AXGearCCWall>> SkWalls;
-	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
+	struct FSkWallAt { FVector Pos = FVector::ZeroVector; float Yaw = 0.f; int32 Team = 0; int32 Left = 0; bool bCrest = false; };   // Left = 残っていた節（壁の欄の写し・手元の控え）
 	TMap<TWeakObjectPtr<class AXGearCCWall>, FSkWallAt> SkWallAt;   // 消えた時の崩れの効果に使う（最後に見た位置）
 	TMap<TWeakObjectPtr<class AXGearCCDrone>, bool> SkDrones;
 	struct FSkRay { FVector Pos = FVector::ZeroVector; float End = 0.f; bool bAlly = false; float Shake = 1.f; };   // Shake = 着弾の画面の揺れの倍率（衛星攻撃の 1 発は小さく）
@@ -226,9 +226,29 @@ private:
 	bool DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive);   // bLive = 時間で進む本物（副と地の粒も出す）/ 偽 = 止めた姿（撮り用・粒は出さない）
 	bool DrawX3Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);
 	bool DrawX3Heal2(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1b: 拍動・ホロの馴染み・大きさの口
-	bool DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP);   // RI1 段 2b: オーバードライブの金のオーラ（XGearCCCombatView8.cpp）
+	bool DrawX3Od(uint64 KeyA, uint64 KeyB, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, float Age, float EndK, bool bOwn, const FVector& CamP, const FVector& Vel = FVector::ZeroVector);   // RI1 段 2b: オーバードライブの金のオーラ（XGearCCCombatView8.cpp）。Vel = 機体の速さ cm/s（磨き込みの見え X5 だけが読む）
 	int32 NX3Od[4] = { 0, 0, 0, 0 }; float X3OdLogT = -99.f;   // 計器: 始まりを見た・描いたフレーム・終わりの散りのフレーム・資産が無くて描けなかったフレーム
 	bool DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw, bool bLive);   // RI1 段 1c: 頭を相手へ・床と平行・多面の殻の入れ子と層ごとの拍・ロックの印を見本の形へ
+	// 🔴 RI1 VFX の磨き込み（X5・Rb 2026-12-23・XGearCCCombatView9.cpp・口 xgear.CCRiVfx）: 前の見えの器（X2Pool）とは別の器 = 前の見えに影響しない
+	TMap<uint64, FX2Inst> X5Insts;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> X5Pool;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> X5PoolMids;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X5PoolMat;
+	uint32 X5Frame = 1, X5BrkSeq = 1;
+	int32 X5ReadyBits = -1, NX5Draw = 0, NX5Full = 0, NX5Brk = 0;   // 計器: 読めた組・描いた数・器が足りなかった数・割れの数
+	float X5LogT = -99.f;
+	struct FX5Brk { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Push = 0.f, Gen = 0.f, T0 = 0.f; int32 Node = 2, Team = 0; uint32 Id = 0; };   // Pos = 節の中心の床・Push = 飛ぶ向き（壁の +X が 1）・Gen 1 = 寿命の終わりの崩れ
+	TArray<FX5Brk> X5Brks;
+	int32 X5Ready();
+	bool X5On(int32 Bit);   // 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁
+	UMaterialInstanceDynamic* X5Draw(uint64 Key, const TCHAR* Mesh, const TCHAR* Mat, const FTransform& T, const FLinearColor& Col, float P0, float P1, float P2, float P3, int32 Fl, float Bs, int32 SortPri);
+	void X5End();
+	void TickX5();
+	void DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg);
+	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
+	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg);
+	void AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen);
+	float X5PushOf(const class AXGearCCWall* Wl, const FVector& NodeFloor) const;   // 破片の飛ぶ向き（壁の +X が 1）= 弾の当たった面の反対
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
 	void GapApplyCanopy(UMaterialInstanceDynamic* Md, const FVector& Center);
 	struct FGapPawn

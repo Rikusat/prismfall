@@ -676,13 +676,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 			// 🔴 RI1 段 2b（docs/96 §6.15）: オーバードライブ（旗 256）= 機体にまとう金色のオーラ。押した瞬間に立ち上がり、旗が下りる（過熱に入る）と 0.35 秒で外へ散る。見通しの門（bVis）の内だけ
 			{
 				const bool bOdNow = !bGone && (St & 256) != 0;
-				if (bOdNow && !G.bOd) { G.OdAt = Tw; ++NX3Od[0]; if (bVis && (XGearCCCfg::RiLook() & 16) != 0) { const float RmO = Rh / 100.f; Burst(Feet, FVector::UpVector, RmO * 0.5f, RmO * 2.6f, 0.32f, CGoldA); Shards(Pos + FVector(0.f, 0.f, Ext.Z), bOwn ? 4 : 7, 420.f, 0.20f, 0.50f, CGoldA); } }
-				if (!bOdNow && G.bOd) { G.OdEnd = bGone ? -9.f : Tw; if (!bGone && bVis && (XGearCCCfg::RiLook() & 16) != 0) { Shards(Pos + FVector(0.f, 0.f, Ext.Z * 0.5f), bOwn ? 4 : 6, 320.f, 0.16f, 0.45f, CGoldA); } }
+				const bool bOd5 = X5On(2);   // 🔴 RI1 VFX の磨き込み: 始まりの輪と終わりの板のかけらは出さない（帯・火の粉・光の塊が自分で立ち上がって散る）
+				if (bOdNow && !G.bOd) { G.OdAt = Tw; ++NX3Od[0]; if (bVis && !bOd5 && (XGearCCCfg::RiLook() & 16) != 0) { const float RmO = Rh / 100.f; Burst(Feet, FVector::UpVector, RmO * 0.5f, RmO * 2.6f, 0.32f, CGoldA); Shards(Pos + FVector(0.f, 0.f, Ext.Z), bOwn ? 4 : 7, 420.f, 0.20f, 0.50f, CGoldA); } }
+				if (!bOdNow && G.bOd) { G.OdEnd = bGone ? -9.f : Tw; if (!bGone && bVis && !bOd5 && (XGearCCCfg::RiLook() & 16) != 0) { Shards(Pos + FVector(0.f, 0.f, Ext.Z * 0.5f), bOwn ? 4 : 6, 320.f, 0.16f, 0.45f, CGoldA); } }
 				G.bOd = bOdNow;
 				const float OdOut = (Tw - G.OdEnd) / 0.35f;
 				if (bVis && (XGearCCCfg::RiLook() & 16) != 0 && (bOdNow || (OdOut >= 0.f && OdOut < 1.f)))
 				{
-					DrawX3Od(GK(P, 250), GK(P, 251), Pos, float(P->GetActorRotation().Yaw), G.bFloor && HeightM < 4.f, G.FloorZ, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn, CamP);
+					DrawX3Od(GK(P, 250), GK(P, 251), Pos, float(P->GetActorRotation().Yaw), G.bFloor && HeightM < 4.f, G.FloorZ, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn, CamP, G.Vel);
 				}
 			}
 			if (bGone) { continue; }

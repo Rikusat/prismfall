@@ -57,6 +57,8 @@ namespace XGearCCFx2
 	bool Gap(const UWorld* W);
 	bool WallThin();                  // 🔴 RI1 段 1c（docs/96 §6.11）: xgear.CCWallThin（壁の白い筋を細く小さくした材を使う・既定 0）
 	bool RiLook(const UWorld* W);     // 🔴 RI1（docs/96 §6.8）: xgear.CCFxRi（VFX の刷新の見えの組・0 = 今の見え = 既定）
+	int32 RiVfx();                    // 🔴 RI1 VFX の磨き込み: xgear.CCRiVfx（ビット 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁・既定 7）= XGearCCCombatView9.cpp
+	int32 RiVfxSkip();                // 磨き込みの切り分けの口 xgear.CCRiVfxSkip（開発の版だけ・ビット 16 = 粒）
 	bool TuneLook(const UWorld* W);   // 🔴 docs/78 §5z-15・§5z-17 段 2: xgear.CCFxTune（機体とスキルの調整の見え・0 = 段 1 までの見え）
 	bool Tune3Look(const UWorld* W);  // 🔴 tune3（docs/78 §5z-20）: xgear.CCFxTune3（ドームの柄の切り替え・稲妻・当たりの光・加速パネルの視認性・0 = tune1 の見え）
 	int32 PanelLook(const UWorld* W); // 加速パネルの見えの案（0 前 / 1 案 A / 2 案 B）

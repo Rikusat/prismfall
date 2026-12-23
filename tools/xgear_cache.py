@@ -96,6 +96,9 @@ INPUTS = {
     # 🔴 音の第 2 段（docs/78 §5z-4）: 芯の音 37 個の WAV（版つき）+ 突合の表 + 設計（版の数の出どころ）+ スクリプト自身
     "28_import_cc_sfx2.py": ["assets/audio/cc/new2/*.wav", "data/audio/cc_sfx_manifest2.json", "data/audio/cc_sfx_specs2.json", "tools/ue/28_import_cc_sfx2.py"],
     "29_import_cc_sfx3.py": ["assets/audio/cc/new3/*.wav", "data/audio/cc_sfx_manifest3.json", "data/audio/cc_sfx_specs3.json", "tools/ue/29_import_cc_sfx3.py"],   # 音の第 3 段
+    # 🔴 RI1 VFX の磨き込み（docs/96 §6.16・Rb 2026-12-23）: X5 の絵・網・材（名前の頭 X5）。段 30 の関数・前の式の頭（PRELUDE2）・杭と壁の形の元も入力に数える
+    "33_build_cc_vfx5.py": ["tools/ue/33_build_cc_vfx5.py", "tools/ue/30_build_cc_vfx2.py", "tools/vfx/x5_build.py", "tools/vfx/x5_shaders.py", "tools/vfx/x1_shaders.py", "tools/vfx/x2_shaders.py",
+                             "tools/vfx/x2_meshes.py", "tools/vfx/wall_crest.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
     "31_import_cc_voice.py": ["assets/audio/cc/voice/*.wav", "data/audio/cc_voice_manifest.json", "tools/ue/31_import_cc_voice.py"],   # Ric の音（ElevenLabs）
     "32_import_cc_amb.py": ["assets/audio/cc/amb/*.wav", "data/audio/cc_amb_manifest.json", "tools/ue/32_import_cc_amb.py"],   # Ric の環境音（ElevenLabs Sound Effects v3・docs/78 §5z-21）
     # ready の前段（UE を使わない工程）
@@ -160,6 +163,7 @@ ARTIFACTS = {
     "21_build_cc_view_emissive.py": ["Materials/M_XG_CCViewEmissive.uasset"],
     "22_build_cc_vfx.py": ["VFX/*.uasset"],
     "30_build_cc_vfx2.py": ["VFX2/*.uasset"],
+    "33_build_cc_vfx5.py": ["VFX2/*_X2_X5*.uasset"],   # RI1 VFX の磨き込みの資産だけ（段 30 の側は下の除外で数えない）
     "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
     "25_import_cc_ui_parts.py": ["UI/CC/*.uasset"],
     "24_build_cc_team_rim.py": ["Materials/M_CC_TeamRim.uasset", "Materials/M_CC_TeamTint.uasset", "Materials/M_CC_AllySil.uasset"],   # p228: 壁越しの味方の影の材   # p226: 色の殻の材（欠けると色分けが出ない）
@@ -193,6 +197,8 @@ ARTIFACT_EXCLUDE = {
     "11_reimport_gears.py": ["Materials/M_XG_GearMask4.uasset"],
     "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset",   # C-2N-B: 18 の領分
                              "CC/KitAssets/**/*.uasset"],                        # 🔴 C-2N-D: 20 の領分
+    # RI1 VFX の磨き込み: 名前の頭 X5 は段 33 の持ち物（段 30 の受領書から外す）
+    "30_build_cc_vfx2.py": ["VFX2/*_X2_X5*.uasset"],
 }
 
 
