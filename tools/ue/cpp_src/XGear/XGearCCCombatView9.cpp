@@ -415,7 +415,7 @@ bool AXGearCCCombatView::DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg,
 		for (int32 k = 0; k < Ln; ++k)
 		{
 			const float Th = float(k) * PI + 0.9f - (Hd - 0.7f);
-			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(FVector(FMath::Cos(Th) * HalfCm.X * 1.10f, FMath::Sin(Th) * HalfCm.Y * 1.22f, HalfCm.Z * (0.55f + 0.35f * FMath::Sin(Th + float(k) * PI + 0.5f)))), FLinearColor(1.f, 0.60f, 0.17f, 1.f), 34.f * Fd, 400.f);
+			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(FVector(FMath::Cos(Th) * HalfCm.X * 1.10f, FMath::Sin(Th) * HalfCm.Y * 1.22f, HalfCm.Z * (0.55f + 0.35f * FMath::Sin(Th + float(k) * PI + 0.5f)))), FLinearColor(1.f, 0.60f, 0.17f, 1.f), (k == 0 ? 34.f : 13.f) * Fd, k == 0 ? 380.f : 260.f);
 		}
 	}
 	return bOk;
@@ -429,6 +429,10 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	const FVector Up(0.f, 0.f, 1.f);
 	FVector Cp = To; FRotator Cr = FRotator::ZeroRotator;
 	if (const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr) { PC->GetPlayerViewPoint(Cp, Cr); }
+	// 照準の窓: 自分に掛かる時（自分へ来る弾・自分の回復の光）は、画面の真ん中 = 照準のまわりを透かす
+	const APlayerController* PcA = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const FVector Af = Cr.Vector();
+	const FLinearColor Aim(float(Af.X), float(Af.Y), float(Af.Z), (PcA && H.To.IsValid() && (PcA->GetPawn() == H.To.Get() || PcA->GetViewTarget() == H.To.Get())) ? 1.f : 0.f);
 	// 飛んだ跡: らせんの光の糸と薄い膜（通った所の 8 点を結ぶ）。当たった後は 0.42 秒で消える
 	if (HitAge < 0.42f && !bNeg && (GX5Skip & 8192) == 0)
 	{
@@ -439,7 +443,7 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		const float Bs = FMath::CeilToFloat((Far + 260.f) / Sr / 12.f) * 12.f;   // 網は 1 点に畳んである = 境界は跡の長さで決める（12 倍ずつ = 毎フレーム変えない）
 		// 弾が自分へ向かって来る時（受ける側）は、糸と膜が正面で 1 つに重なって緑の塊になる → 向かって来るほど薄く（体だけで見せる）
 		const float Face = float(FVector::DotProduct(Dir, (Cp - Pos).GetSafeNormal()));
-		const float Wf = 1.f - 0.92f * FMath::SmoothStep(0.20f, 0.75f, Face);
+		const float Wf = (1.f - 0.92f * FMath::SmoothStep(0.20f, 0.75f, Face)) * (1.f - 0.80f * FMath::SmoothStep(0.55f, 0.95f, -Face));   // 撃った側（離れて行く）も同じ理由で薄く
 		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 23), TEXT("X5Wake"), TEXT("X5Wake_N"), FTransform(FRotator::ZeroRotator, H.From, FVector::OneVector), Lime, Tt, FMath::Max(HitAge, 0.f), Wf, 0.f, 0, Bs, 0))
 		{
 			static const FName An[8] = { FName(TEXT("A0")), FName(TEXT("A1")), FName(TEXT("A2")), FName(TEXT("A3")), FName(TEXT("A4")), FName(TEXT("A5")), FName(TEXT("A6")), FName(TEXT("A7")) };
@@ -471,7 +475,7 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		FVector Old = Dir;
 		for (int32 i = H.Trail.Num() - 1; i >= 0; --i) { if (Tw - H.Trail[i].W >= 0.12f) { Old = FVector(H.Trail[i].X, H.Trail[i].Y, H.Trail[i].Z); break; } }
 		const FVector Lw = (Old - Dir) * -160.f, Ll = Rm.InverseTransformVector(Lw);
-		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 20), TEXT("X5Jelly"), TEXT("X5Jelly_N"), FTransform(Rm.ToQuat(), HitAge <= 0.f ? Pos : To, FVector(Sz)), Lime, Tt, FMath::Clamp(HitAge / 0.22f, 0.f, 1.f), 1.f, Eo3(Tt / 0.15f), 2, 3.0f, 1)) { M->SetVectorParameterValue(TEXT("Lag"), FLinearColor(float(Ll.X), float(Ll.Y), float(Ll.Z), 0.f)); }
+		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 20), TEXT("X5Jelly"), TEXT("X5Jelly_N"), FTransform(Rm.ToQuat(), HitAge <= 0.f ? Pos : To, FVector(Sz)), Lime, Tt, FMath::Clamp(HitAge / 0.22f, 0.f, 1.f), 1.f, Eo3(Tt / 0.15f), 2, 3.0f, 1)) { M->SetVectorParameterValue(TEXT("Aim"), FLinearColor(Aim.R, Aim.G, Aim.B, Aim.A * 0.75f)); M->SetVectorParameterValue(TEXT("Lag"), FLinearColor(float(Ll.X), float(Ll.Y), float(Ll.Z), 0.f)); }
 	}
 	if (HitAge <= 0.f && !bNeg) { X5Lamp(VK(Obj, 25), Pos - Dir * 20.f, Lime, 46.f * Eo3(Tt / 0.15f) * (0.75f + 0.25f * FMath::Sin(Tt * 10.47f)), 480.f); }   // 弾が近くの床と機体を黄緑に照らす
 	if (HitAge <= 0.f) { return true; }
@@ -484,7 +488,7 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 	const FRotator Yr(0.f, Yaw, 0.f);
 	auto Put = [&](UMaterialInstanceDynamic* M) { if (M) { M->SetVectorParameterValue(TEXT("Ex"), Ex); } };
 	if ((GX5Skip & 1024) == 0) { Put(X5Draw(VK(Obj, 21), TEXT("X5Ell"), TEXT("X5JGlow_N"), FTransform(Yr, To, FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 1.2f, 0)); }
-	if ((GX5Skip & 512) == 0 && !bNeg) { Put(X5Draw(VK(Obj, 22), TEXT("X5Hit"), TEXT("X5JHit_N"), FTransform(Yr, FVector(To.X, To.Y, To.Z - Dn), FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 3.0f, 1)); }
+	if ((GX5Skip & 512) == 0 && !bNeg) { UMaterialInstanceDynamic* Mh = X5Draw(VK(Obj, 22), TEXT("X5Hit"), TEXT("X5JHit_N"), FTransform(Yr, FVector(To.X, To.Y, To.Z - Dn), FVector::OneVector), Lime, HitAge, 0.f, 1.f, 0.f, 0, 3.0f, 1); Put(Mh); if (Mh) { Mh->SetVectorParameterValue(TEXT("Aim"), Aim); } }
 	if (Tp && !Tp->IsLookGone() && (GX5Skip & 1024) == 0) { DrawX5HullRim(Tp, 0xE3, TEXT("X5JRim_N"), Lime, Ex, HitAge, 0.f, 0.f); }   // 船体の峰を下から上へ昇る光（白く塗りつぶさない = 機体の色と模様が残る）
 	if (!bNeg) { X5Lamp(VK(Obj, 25), To + FVector(0.f, 0.f, FMath::Lerp(-10.f, 130.f, Eo3(HitAge / 0.6f)) - 30.f), Lime, 60.f * FMath::Square(FMath::Clamp(1.f - HitAge / 0.95f, 0.f, 1.f)), 480.f); }
 	return true;

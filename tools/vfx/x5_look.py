@@ -159,9 +159,9 @@ def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0), role=0):
         q = XB.HULLS[role][1]; L.m5("X5Frst_%d" % role); L.draw("X5Frst_%d" % role, "X5OdRim", pos=(pos[0], pos[1], pos[2] - 23.), yaw=yaw - 90., scale=(q, q, q), P=P, vp=vp, tm=t)
 
 
-def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0)):
+def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0), aim=(1., 0., 0., 0.)):
     L.m5("X5Jelly"); d = np.array(d, float); d /= np.linalg.norm(d); r = np.cross([0, 0, 1.], d); r /= np.linalg.norm(r); u = np.cross(d, r); a = t * .7; y = r * math.cos(a) + u * math.sin(a); z = np.cross(d, y)
-    L.draw("X5Jelly", "X5Jelly", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Lag=tuple(lag) + (0,)), tm=t)
+    L.draw("X5Jelly", "X5Jelly", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Lag=tuple(lag) + (0,), Aim=aim), tm=t)
 
 
 def eo3(x):
@@ -202,12 +202,12 @@ def heal_shot(L, a, b, t, dur, sz=1.105, body=True, wake=True, cast=True):
         d = heal_path(a, b, min(u + .02, 1)) - heal_path(a, b, max(u - .02, 0)); d[2] *= .35; x = min(max((u - .55) / .45, 0), 1); jelly(L, heal_path(a, b, u), d, t, sz=sz * (.70 + .30 * min(u / .25, 1)) * (1 + .30 * x * x * (3 - 2 * x)))
 
 
-def jhit(L, pos, yaw, t, role=0):
+def jhit(L, pos, yaw, t, role=0, aim=(1., 0., 0., 0.)):
     fw = 1. + 1.3 * min(max((np.linalg.norm(np.array(pos, float) - np.array(L.cam)) / 100. - 6.) / 14., 0.), 1.); vp = dict(Ex=(134.5, 85.5, 36., fw)); L.m5("X5Hit"); L.m5("X5Ell")
-    L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), vp=vp, tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), vp=vp, tm=t)
+    L.draw("X5Ell", "X5JGlow", pos=(pos[0], pos[1], pos[2] + 42), yaw=yaw, P=dict(P0=t), vp=vp, tm=t); L.draw("X5Hit", "X5JHit", pos=pos, yaw=yaw, P=dict(P0=t), vp=dict(vp, Aim=aim), tm=t)
     q = XB.HULLS[role][1]; L.m5("X5Frst_%d" % role); L.draw("X5Frst_%d" % role, "X5JRim", pos=(pos[0], pos[1], pos[2] + 22.), yaw=yaw - 90., scale=(q, q, q), P=dict(P0=t), vp=vp, tm=t)      # 機体の峰を下から上へ昇る光
     if t < .22:      # 傘がほどけながら相手に被さる
-        jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=1.44)
+        jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=1.44, aim=aim[:3] + (aim[3] * .75,))
 
 
 def wall(L, pos, yaw, mask=31, P=None, tm=12.3, vp=None):
