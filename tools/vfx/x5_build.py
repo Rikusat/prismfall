@@ -23,6 +23,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
 VFX = HERE if os.path.exists(HERE + "/x2_meshes.py") else "C:/Users/佐藤　陸/prismfall/prismfall/tools/vfx"
 FIELD_CM = 1400.0      # 場の半径（docs/100 §12.3 = 14 m）
+FILM_K = .40            # 床の膜の起伏の倍率（板氷が主 = 膜は低く）
 MAC_HALF = 1440.0      # 場ぜんたいの下書きの半分の長さ（絵 1 枚 = 28.8 m）
 
 
@@ -352,7 +353,105 @@ def spike_rec():
     return [dict(q, bx=c(q["u"]), by=c(q["v"])) for q in rec]
 
 
-def layout(mh, seed=7):
+def slab_faces(rng, L, W, h):
+    """板氷 1 枚（中心 0・+x = 先）: とがった先・欠けた内の端・縁は 1 辺ずつ幅の違う面取り。返り = 面の並び"""
+    f = box(L * .5, W * .5, h * .5); pl = [((0., 1.), W * .5), ((0., -1.), W * .5), ((-1., 0.), L * .5)]; ty = W * rng.uniform(-.24, .24); iy = W * rng.uniform(-.25, .25)
+    for sg in (1, -1):
+        a = math.radians(rng.uniform(34, 66)); n = (math.cos(a), sg * math.sin(a)); pl.append((n, n[0] * L * .5 + n[1] * ty))
+        a = math.radians(rng.uniform(28, 60)); n = (-math.cos(a), sg * math.sin(a)); pl.append((n, -n[0] * L * .5 * rng.uniform(.82, 1.) + n[1] * iy))
+    for _ in range(rng.choice([0, 1, 1, 2])):                # 長い辺の欠け
+        sg = rng.choice([1, -1]); a = math.radians(rng.uniform(-24, 24)); n = (math.sin(a), sg * math.cos(a)); pl.append((n, n[0] * L * rng.uniform(-.25, .25) + abs(n[1]) * W * rng.uniform(.34, .46)))
+    for n, d in pl[3:]:
+        f = clip_poly(f, (n[0], n[1], 0.), d)
+    for n, d in pl:
+        b = rng.uniform(1.1, 3.0) if rng.random() > .20 else rng.uniform(5., 11.); be = math.radians(rng.uniform(34, 58)); f = clip_poly(f, (n[0] * math.cos(be), n[1] * math.cos(be), math.sin(be)), math.cos(be) * (d - b) + math.sin(be) * h * .5)
+    return f
+
+
+def slab_layout(spk, seed=21):
+    """板の置き場: 縁の 1 周（先 = 14.0 m のまわり）→ 大きい杭のまわり（杭から外へ）→ 内（中心から外へ・半径の向きだけ重なる = うろこの重なり）。返り = (x, y, 向き, L, W, h, 先の高さ, 種類)"""
+    rng = random.Random(seed); o = []
+
+    def free(x, y, a, L, W, kr=.60, kt=.80):
+        c, sn = math.cos(a), math.sin(a)
+        for (x2, y2, a2, L2, W2, *_r) in o:
+            dx, dy = x - x2, y - y2
+            if abs(dx) > 260 or abs(dy) > 260:
+                continue
+            u = (dx * c + dy * sn) / (.5 * (L + L2) * kr); w = (-dx * sn + dy * c) / (.5 * (W + W2) * kt)
+            if u * u + w * w < 1.:
+                return False
+        return True
+    a = 0.
+    while a < 2 * math.pi - .02:                             # 縁の 1 周: 先がそろわない（13.76〜14.28 m）・高さもむら
+        L = rng.uniform(85, 185); W = L * rng.uniform(.40, .66); tip = min(max(rng.gauss(1398, 13), 1376), 1426); da = a + rng.gauss(0, .16); x = tip * math.cos(a) - math.cos(da) * L * .5; y = tip * math.sin(a) - math.sin(da) * L * .5
+        o.append((x, y, da, L, W, rng.uniform(7, 12), rng.uniform(9, 20), 1)); a += W * rng.uniform(.62, .95) / 1400.
+    for (sx, sy, rm, tier) in spk:                           # 大きい杭のまわり: 杭が床を割って出た形（杭から外へ・先が立つ）
+        if tier != 0:
+            continue
+        n = rng.randint(7, 9); a0 = rng.uniform(0, 6.283)
+        for k in range(n):
+            a = a0 + 2 * math.pi * (k + rng.uniform(-.25, .25)) / n; L = rng.uniform(60, 120); W = L * rng.uniform(.42, .62); d = rm * .55 + L * rng.uniform(.42, .62); x, y = sx + d * math.cos(a), sy + d * math.sin(a); tip = math.hypot(x + math.cos(a) * L * .5, y + math.sin(a) * L * .5)
+            if tip < 1400 and free(x, y, a, L, W, .5, .62):
+                o.append((x, y, a, L, W, rng.uniform(7, 12), rng.uniform(11, 25), 2))
+    for lo, hi, n, kr, kt in ((1.25, 1.75, 700, .74, .92), (.70, 1.10, 5200, .64, .84), (.36, .62, 9000, .62, .84)):      # 内 = 大きい板 → 中 → 小さい板で すき間を埋める
+        for k in range(n):
+            a = rng.uniform(0, 2 * math.pi); d = 1330 * math.sqrt(rng.uniform(.004, 1.)); q = d / 1400.; L = (66 + 92 * q ** .8) * rng.uniform(lo, hi); W = L * rng.uniform(.42, .70); da = a + rng.gauss(0, .15); x, y = d * math.cos(a), d * math.sin(a)
+            if d - L * .5 < 14 or math.hypot(x + math.cos(da) * L * .5, y + math.sin(da) * L * .5) > 1392 or any(math.hypot(x - q2[0], y - q2[1]) < q2[2] * .60 for q2 in spk) or not free(x, y, da, L, W, kr, kt):
+                continue
+            o.append((x, y, da, L, W, (5.0 + 4.5 * min(L / 160., 1.2)) * rng.uniform(.8, 1.25), 0., 0))
+    o = [(x, y, a, L, W, h, (Ht if Ht > 0 else min(h * .9 + L * rng.uniform(.03, .11), 19.5)), kd) for (x, y, a, L, W, h, Ht, kd) in o]
+    return o
+
+
+def slab_base(h, x, y):
+    """板の下の床の高さ（膜の網の式と同じ）"""
+    i = min(max(int((x + MAC_HALF) / (2 * MAC_HALF) * h.shape[1]), 0), h.shape[1] - 1); j = min(max(int((y + MAC_HALF) / (2 * MAC_HALF) * h.shape[0]), 0), h.shape[0] - 1); return float(h[j, i]) * FILM_K + 1.0
+
+
+def slab_mesh(sl, hf, seed=33):
+    """板氷の網（18 の数）: 位置・平らな法線・UV0 中心 xy・UV1（板の乱数, 向き 0〜1）・UV2（内 0 → 先 1, この辺までの cm）・UV3（面の種類 0 上 / 1 面取り / 2 横, 長さ cm）・色（面の乱数, 厚みの 0 下〜1 上, 先の高さ ÷ 30, いちばん近い杭の飛び出す時刻）"""
+    rng = random.Random(seed); V = []; T = []; sp = spike_rec(); P0 = np.array([(q["bx"], q["by"]) for q in sp]); te = np.array([q["te"] for q in sp])
+    for (x, y, a, L, W, h, Ht, kd) in sl:
+        f = slab_faces(rng, L, W, h); zr = max(h * .82, 3.2); tau = math.asin(min(max((Ht - zr) / L, .012), .30)); zb = slab_base(hf, x, y); ro = math.radians(rng.gauss(0, 2.6)); ct, st = math.cos(tau), math.sin(tau); cr, sr = math.cos(ro), math.sin(ro); ca, sa = math.cos(a), math.sin(a)
+        Rt = np.array([[ct, 0, -st], [0, 1, 0], [st, 0, ct]]); Rr = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]]); Rz = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1.]]); M = Rz @ Rt @ Rr; cz = zb + zr + L * .5 * st - h * .5 * ct; pos = np.array([x, y, cz]); rnd = rng.random()
+        near = float(te[((P0 - np.array([x, y])) ** 2).sum(1).argmin()]) if kd == 2 else 1.2; an = (a % (2 * math.pi)) / (2 * math.pi)
+        for g in f:
+            q = np.array(g); c = q.mean(0); nr = np.zeros(3)
+            for i in range(len(q)):
+                nr += np.cross(q[i] - c, q[(i + 1) % len(q)] - c)
+            l = np.linalg.norm(nr)
+            if l < 1e-6:
+                continue
+            nr /= l
+            if nr @ c < 0:
+                nr = -nr
+            if nr[2] < -.5:                                  # 底は描かない
+                continue
+            fk = 0 if nr[2] > .985 else (1 if nr[2] > .25 else 2); w = q @ M.T + pos; nw = M @ nr; cw = w.mean(0)
+            if w[:, 2].max() < .2:
+                continue
+            fr = rng.random(); m = len(q); at = lambda p, d: (p[0] / L + .5, d, fk, L, fr, min(max(p[2] / h + .5, 0), 1), min(Ht / 30., 1), (near - 1.2) / .4)
+
+            def vt(pw, pl_, d):
+                e = at(pl_, d); V.append((*pw, *nw, x, y, rnd, an, *e)); return len(V) - 1
+
+            def tri(i0, i1, i2):
+                A, B, D = (np.array(V[k][:3]) for k in (i0, i1, i2)); T.extend([i0, i2, i1] if np.cross(B - A, D - A) @ nw > 0 else [i0, i1, i2])
+            if fk == 0:                                      # 上の面 = 中心の扇（三角ごとに頂点を分ける = 縁までの長さが正しい）
+                for i in range(m):
+                    p, r2 = q[i], q[(i + 1) % m]; ap = np.linalg.norm(np.cross(r2 - p, c - p)) / max(np.linalg.norm(r2 - p), 1e-9)
+                    if ap < 1e-3 or np.linalg.norm(r2 - p) < 1e-3:
+                        continue
+                    tri(vt(cw, c, ap), vt(w[i], p, 0.), vt(w[(i + 1) % m], r2, 0.))
+            else:
+                b = [vt(w[i], q[i], 0. if fk == 1 else (h * .5 - q[i][2])) for i in range(m)]
+                for i in range(1, m - 1):
+                    tri(b[0], b[i], b[i + 1])
+    return np.array(V, float), np.array(T, np.uint32)
+
+
+def layout(mh, seed=7, sl=()):
     """かけらを床に積む。mh = 起伏（None = 吹き寄せの上の散らばりを置かない = 1 回目）"""
     rng = random.Random(seed); H = HMap(); B = Buf(); S = Buf(); info = []; spk = [(q["bx"], q["by"], q["rm"], q["tier"]) for q in spike_rec()]
 
@@ -365,23 +464,21 @@ def layout(mh, seed=7):
         if flat:
             td = math.atan2(y, x) + math.pi + rng.gauss(0, .5); tilt = abs(rng.gauss(tmax, tmax * .4)); z = z0 * .7 + r * math.sin(tilt) * .55
         M = rot(rng.uniform(0, 2 * math.pi), tilt, td); (B if big else S).add(f, M, np.array([x, y, z]), rng.random(), r, kind, big, rng); H.put(x, y, r * .85, min(z + hh * .8, 46.)); info.append((x, y, r, kind))
-    for k in range(150):                                     # 1) 盛り上がった板氷: 中心から外へ押し出された向きに少し反る
-        a = rng.uniform(0, 2 * math.pi); d = 1400 * math.sqrt(rng.uniform(.07, .80)); r = rng.uniform(13, 30); x, y = d * math.cos(a), d * math.sin(a)
-        if d + r > 1360 or any(math.hypot(x - q[0], y - q[1]) < q[2] + r * .7 for q in spk):
-            continue
-        place(x, y, r, 1, tmax=math.radians(13), flat=True)
+    for (x, y, a, L, W, h, Ht, kd) in sl:                    # 1) 板氷（slab_mesh）の上に積もるように、先に高さだけ書く
+        for u in (-.32, -.1, .12, .34):
+            H.put(x + math.cos(a) * L * u, y + math.sin(a) * L * u, W * .42, max(h * .82 + (Ht - h * .82) * (u + .5) + 1.5, 1.5) / 1.07)
     for (sx, sy, rm, tier) in spk:                           # 2) 杭の根元の山
         rr = {0: 1.0, 1: .62, 2: .42}[tier]
         for k in range({0: 62, 1: 22, 2: 9}[tier]):
             a = rng.uniform(0, 2 * math.pi); d = rm * .8 + abs(rng.gauss(0, 1)) * 40 * rr; r = (2.8 + 12.5 * rng.random() ** 2.4) * (.6 + .4 * rr); place(sx + d * math.cos(a), sy + d * math.sin(a), r, 2, tmax=.7, sink=.28)
-    for k in range(1500):                                    # 3) 縁の盛り上がり: 端 14.0 m をかけらの輪郭で読ませる（高さはむら = 線に見せない）
+    for k in range(900):                                     # 3) 縁の盛り上がり: 端 14.0 m をかけらの輪郭で読ませる（高さはむら = 線に見せない）
         a = rng.uniform(0, 2 * math.pi); am = .35 + .95 * vn1(a, 3, 23) * (.5 + .5 * vn1(a, 9, 61) * 2); r = (2.8 + 12 * rng.random() ** 2.6) * min(am, 1.15); d = 1400 - r * .9 - abs(rng.gauss(0, 1)) * 42 * (.6 + .6 * am)
         if rng.random() > am:
             continue
         place(d * math.cos(a), d * math.sin(a), r, 3, tmax=.7, sink=.30)
     if mh is not None:                                       # 4) 散らばり: 吹き寄せ（シャーベット）の上だけに載る。濡れた膜の上は大きめの物が ぽつぽつ
         MN = mh.shape[0]; ix = lambda v: min(max(int((v + MAC_HALF) / (2 * MAC_HALF) * MN), 0), MN - 1)
-        for k in range(3600):
+        for k in range(2300):
             a = rng.uniform(0, 2 * math.pi); d = 1400 * math.sqrt(rng.uniform(.02, .97)); x, y = d * math.cos(a), d * math.sin(a); s = float(mh[ix(y), ix(x)])
             if rng.random() > (0.80 if s > 4.0 else (0.35 if s > 2.4 else 0.035)):
                 continue
@@ -392,7 +489,7 @@ def layout(mh, seed=7):
     return B, S, H, info
 
 
-def macro(Hc):
+def macro(Hc, kr=.55):
     """場ぜんたいの下書き（28.8 m 四方）: 起伏・縁・ひび。返り = (高さ cm, 縁までの距離 cm, 絵 A, 絵 B, 縁の数)"""
     from PIL import Image, ImageDraw
     from scipy.ndimage import binary_fill_holes, distance_transform_edt, gaussian_filter, map_coordinates
@@ -400,11 +497,11 @@ def macro(Hc):
     N = 1024; HALF = MAC_HALF; PX = 2 * HALF / N; yy, xx = np.mgrid[0:N, 0:N]; X = (xx + .5) * PX - HALF; Y = (yy + .5) * PX - HALF; D = np.hypot(X, Y); TH = np.arctan2(Y, X); r = np.random.default_rng(12)
     hp = map_coordinates(Hc, [(Y + 1520) / 4 - .5, (X + 1520) / 4 - .5], order=1, mode="constant"); wx = (fbm2(X / 90, Y / 90, 3, 5) - .5) * 70; wy = (fbm2(X / 90 + 40, Y / 90, 3, 6) - .5) * 70; h = np.zeros((N, N))
     for k in range(230):                                     # 吹き寄せの山（長さ 1.0〜2.8 m・高さ 5〜17 cm）= 中心から外へ・外側ほど多い・1 つずつ置く（中心へ集まる筋を作らない）
-        a = r.uniform(-np.pi, np.pi); d = 1330 * math.sqrt(r.uniform(.055, 1.0)); L = r.uniform(50, 140); W = L * r.uniform(.28, .5); hh = r.uniform(5, 15) * (.55 + .45 * d / 1330); da = a + r.normal(0, .35); cx, cy = d * math.cos(a), d * math.sin(a); R0 = L * 1.5
+        a = r.uniform(-np.pi, np.pi); d = 1330 * math.sqrt(r.uniform(.055, 1.0)); L = r.uniform(50, 140); W = L * r.uniform(.28, .5); hh = kr * r.uniform(5, 15) * (.55 + .45 * d / 1330); da = a + r.normal(0, .35); cx, cy = d * math.cos(a), d * math.sin(a); R0 = L * 1.5
         i0, i1 = max(int((cx - R0 + HALF) / PX), 0), min(int((cx + R0 + HALF) / PX) + 1, N); j0, j1 = max(int((cy - R0 + HALF) / PX), 0), min(int((cy + R0 + HALF) / PX) + 1, N)
         x = X[j0:j1, i0:i1] + wx[j0:j1, i0:i1] - cx; y = Y[j0:j1, i0:i1] + wy[j0:j1, i0:i1] - cy; u = (x * math.cos(da) + y * math.sin(da)) / L; v = (-x * math.sin(da) + y * math.cos(da)) / W
         q = np.clip(1 - np.sqrt((u * (1 + .25 * u)) ** 2 + v ** 2), 0, 1); b = hh * (q * (2 - q)) ** 1.15; w = h[j0:j1, i0:i1]; w[...] = np.where(b > 0, np.maximum(w, b) + .28 * np.minimum(w, b), w)
-    h += np.clip(D / 420 - .55, 0, 1) * (3.2 * fbm2(X / 48, Y / 48, 3, 31) + 1.2); h = h + gaussian_filter(np.minimum(hp, 34), 6) * .8
+    h += np.clip(D / 420 - .55, 0, 1) * (3.2 * fbm2(X / 48, Y / 48, 3, 31) + 1.2); h = h + gaussian_filter(np.minimum(hp, 12), 6) * .25
     im = Image.new("L", (N * 2, N * 2), 0); dr = ImageDraw.Draw(im); T = lambda x, y: ((x + HALF) / PX * 2, (y + HALF) / PX * 2); dr.ellipse([*T(-1345, -1345), *T(1345, 1345)], fill=255)
     for k in range(430):                                     # 縁 = とがったかけらの輪郭の和（14.0 m ± 0.3）
         a = 2 * np.pi * (k + r.uniform(0, 1)) / 430; s = r.uniform(14, 46); tip = min(max(r.normal(1400, 11), 1376), 1428); w = s * r.uniform(.45, .9); da = a + r.normal(0, .3); m = r.integers(0, 3)
@@ -446,7 +543,7 @@ def film(h, nseg=200):
     N = h.shape[0]; v = []; t = []
 
     def vt(x, y):
-        z = float(map_coordinates(h, [[(y + MAC_HALF) / (2 * MAC_HALF) * N - .5], [(x + MAC_HALF) / (2 * MAC_HALF) * N - .5]], order=1)[0]); v.append((x, y, z * .92 + 3.0, 0, 0, 1, x / 1400, y / 1400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)); return len(v) - 1
+        z = float(map_coordinates(h, [[(y + MAC_HALF) / (2 * MAC_HALF) * N - .5], [(x + MAC_HALF) / (2 * MAC_HALF) * N - .5]], order=1)[0]); v.append((x, y, z * FILM_K + 1.0, 0, 0, 1, x / 1400, y / 1400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)); return len(v) - 1
     c = vt(0, 0); prev = None
     for r in FILM_RINGS[1:]:
         row = [vt(r * math.cos(2 * math.pi * i / nseg), r * math.sin(2 * math.pi * i / nseg)) for i in range(nseg)]
@@ -466,8 +563,10 @@ def chunk_kind(V):
 
 def g_ice(out):
     """床: 起伏の絵 X5MacA / X5MacB・膜の網 X5Film・かけらの網 X5ChunkB / X5ChunkS。1 回目 = 山だけ積む → 起伏 → その起伏で散らばりまで積む → 起伏を焼き直す"""
-    _, _, H0, _ = layout(None); h0, _, _, _, _ = macro(H0.a); B, S, H, info = layout(h0); h, bd, A, Bm, st = macro(H.a)
-    o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h))]
+    sl = slab_layout([(q["bx"], q["by"], q["rm"], q["tier"]) for q in spike_rec()]); _, _, H0, _ = layout(None, sl=sl); h0, _, _, _, _ = macro(H0.a); B, S, H, info = layout(h0, sl=sl); h, bd, A, Bm, st = macro(H.a)
+    V, T = slab_mesh(sl, h); tipr = np.hypot(V[:, 0], V[:, 1]); st.update(slabs=len(sl), slab_out=round(float(tipr.max()), 1), slab_top=round(float(V[:, 2].max()), 1)); o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h)), out.mesh("X5Slab", V, T)]
+    if tipr.max() > FIELD_CM + 35:
+        raise SystemExit("🔴 板氷の先が 14.0 + 0.35 m の外へ出た: %.1f" % tipr.max())
     for nm, b in (("X5ChunkB", B), ("X5ChunkS", S)):
         V = chunk_kind(np.array(b.v, float)); o.append(out.mesh(nm, V, np.array(b.t, np.uint32)))
     st.update(chunks=len(info)); out.note("ice", st)
@@ -814,7 +913,7 @@ def g_brk(out, seed=3, NS=20):
 
 
 # ════ 出す・省く ════
-GROUPS = dict(slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

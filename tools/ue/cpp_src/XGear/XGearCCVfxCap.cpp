@@ -12,6 +12,7 @@
 #include "XGearCCCfg.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -64,11 +65,13 @@ void XGearCCVfxCap::Tick(UWorld* W, float Dt)
 				const APlayerController* PC = W->GetFirstPlayerController();
 				const AXGearCCPawn* Me = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
 				const FVector L = Me ? Me->GetActorLocation() : FVector::ZeroVector;
-				J.Rows += FString::Printf(TEXT("%d %.4f %.1f %.1f %.1f %.2f\n"), J.Done, E, L.X, L.Y, L.Z, Me ? float(Me->GetActorRotation().Yaw) : 0.f);
+				FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
+				if (PC) { PC->GetPlayerViewPoint(Cp, Cr); }
+				J.Rows += FString::Printf(TEXT("%d %.4f %.1f %.1f %.1f %.2f ｜ %.1f %.1f %.1f %.3f %.3f %.3f\n"), J.Done, E, L.X, L.Y, L.Z, Me ? float(Me->GetActorRotation().Yaw) : 0.f, Cp.X, Cp.Y, Cp.Z, Cr.Pitch, Cr.Yaw, (PC && PC->PlayerCameraManager) ? PC->PlayerCameraManager->GetFOVAngle() : 0.f);   // ｜ の右 = カメラの場所・上下・左右・画角（下見を同じカメラで描くため）
 				++J.Done; ++GShots; J.Wait = J.At.Num() > 0 ? 1 : J.Every;
 				if (J.Done >= J.N)
 				{
-					FFileHelper::SaveStringToFile(J.Rows, *(J.Path + TEXT(".txt")), FFileHelper::EEncodingOptions::ForceAnsi);
+					FFileHelper::SaveStringToFile(J.Rows, *(J.Path + TEXT(".txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 					UE_LOG(LogTemp, Warning, TEXT("[CC-CAP] 終わり %s: %d 枚・試合 %.3f 秒・待たされた %d 回"), *J.Path, J.Done, E, GMiss);
 					GJobs.RemoveAt(0);
 				}

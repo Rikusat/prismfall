@@ -26,15 +26,32 @@ namespace
 #if !UE_BUILD_SHIPPING
 	int32 GX5Skip = 0;
 	FAutoConsoleVariableRef CVarX5Skip(TEXT("xgear.CCRiVfxSkip"), GX5Skip,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 粒 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片"), ECVF_Cheat);
-	int32 GX5Sh = 1;
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 粒 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷"), ECVF_Cheat);
+	int32 GX5Sh = 9;
 	FAutoConsoleVariableRef CVarX5Sh(TEXT("xgear.CCRiVfxShadow"), GX5Sh,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。1 杭 / 2 大きいかけら / 4 壁の破片。既定 1"), ECVF_Cheat);
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷。既定 9"), ECVF_Cheat);
 	int32 GX5Op = 0;
 	FAutoConsoleVariableRef CVarX5Op(TEXT("xgear.CCRiVfxOpaque"), GX5Op,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ）: 1 = 杭を不透明の材で描く（重さと画の比べ用）。0 = 既定 = 半透明"), ECVF_Cheat);
 #else
-	const int32 GX5Skip = 0, GX5Sh = 1, GX5Op = 0;
+	const int32 GX5Skip = 0, GX5Sh = 9, GX5Op = 0;
+#endif
+#if !UE_BUILD_SHIPPING
+	// 材の数を試合の途中で上書きする口（開発の版だけ・見えの調子を 1 本のランで並べて選ぶため）。「材の名前の一部:数の名前」で 1 つの材だけにも掛かる
+	struct FX5Ov { FString Mat; FName Par; float V = 0.f; };
+	TArray<FX5Ov> GX5Ov;
+	int32 GX5OvGen = 0;
+	FAutoConsoleCommand CmdX5Set(TEXT("xgear.CCX5Set"), TEXT("CC RI1 VFX の磨き込み（開発の版だけ）: xgear.CCX5Set <数の名前 | 材:数の名前> <値> = 新しい見え（X5）の材の数を上書き。xgear.CCX5Set clear = 全部戻す"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A)
+		{
+			if (A.Num() < 2) { GX5Ov.Reset(); ++GX5OvGen; UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 材の数の上書きを全部 戻した")); return; }
+			FX5Ov O; FString L, R1;
+			if (A[0].Split(TEXT(":"), &L, &R1)) { O.Mat = L; O.Par = FName(*R1); } else { O.Par = FName(*A[0]); }
+			O.V = FCString::Atof(*A[1]);
+			for (int32 i = GX5Ov.Num() - 1; i >= 0; --i) { if (GX5Ov[i].Par == O.Par && GX5Ov[i].Mat == O.Mat) { GX5Ov.RemoveAt(i); } }
+			GX5Ov.Add(O);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 材の数の上書き: %s = %.4f（今 %d 個）"), *A[0], O.V, GX5Ov.Num());
+		}));
 #endif
 	float Eo3(float t) { t = FMath::Clamp(t, 0.f, 1.f); const float u = 1.f - t; return 1.f - u * u * u; }
 	uint64 VK(uint32 Obj, uint32 Layer) { return (uint64(0x59) << 56) | (uint64(Obj & 0xFFFFFF) << 8) | uint64(Layer & 0xFF); }   // X5 の器の鍵（器が別 = X2 の鍵とぶつからない）
@@ -53,7 +70,7 @@ int32 AXGearCCCombatView::X5Ready()
 	{
 		X5ReadyBits = 0;
 		auto All = [&](std::initializer_list<const TCHAR*> Ms, std::initializer_list<const TCHAR*> Mt) { bool b = true; for (const TCHAR* N : Ms) { b = (X2LoadMesh(N) != nullptr) && b; } for (const TCHAR* N : Mt) { b = (X2LoadMat(N) != nullptr) && b; } return b; };
-		if (All({ TEXT("X5Film"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike") }, { TEXT("X5Film_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N") })) { X5ReadyBits |= 1; }
+		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N") })) { X5ReadyBits |= 1; }
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell") }, { TEXT("X5Jelly_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
@@ -100,11 +117,18 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 	UMaterialInstanceDynamic* M = X5PoolMids[I->Comp];
 	if (M)
 	{
+#if !UE_BUILD_SHIPPING
+		while (X5PoolGen.Num() <= I->Comp) { X5PoolGen.Add(0); }
+		if (X5PoolGen[I->Comp] != GX5OvGen) { M->ClearParameterValues(); X5PoolGen[I->Comp] = GX5OvGen; }
+#endif
 		M->SetVectorParameterValue(TEXT("Col"), Col);
 		M->SetScalarParameterValue(TEXT("P0"), P0);
 		M->SetScalarParameterValue(TEXT("P1"), P1);
 		M->SetScalarParameterValue(TEXT("P2"), P2);
 		M->SetScalarParameterValue(TEXT("P3"), P3);
+#if !UE_BUILD_SHIPPING
+		for (const FX5Ov& O : GX5Ov) { if (O.Mat.IsEmpty() || FString(MatN).Contains(O.Mat)) { M->SetScalarParameterValue(O.Par, O.V); } }
+#endif
 	}
 	++NX5Draw;
 	return M;
@@ -130,6 +154,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos), FVector(F.Rm / 14.f));
 	if ((GX5Skip & 1) == 0) { X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.05f, 0); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
+	if ((GX5Skip & 4096) == 0) { X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 8) ? 1 : 0, 1.10f, 0); }   // 重なる板氷
 	if ((GX5Skip & 2) == 0) { X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 2) ? 1 : 0, 1.15f, 0); }
 	if ((GX5Skip & 4) == 0) { X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.15f, 0); }
 	if ((GX5Skip & 8) == 0 && Age > 0.30f) { X5Draw(VK(Obj, 4), TEXT("X5Spike"), GX5Op ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (GX5Op ? 0 : 2), 1.10f, 0); }
@@ -220,6 +245,23 @@ void AXGearCCCombatView::TickX5()
 {
 	const float Tw = GetWorld() ? float(GetWorld()->GetTimeSeconds()) : 0.f;
 	const int32 Lt = XGearCCCfg::LocalTeam(GetWorld());
+	// 先に用意する: 技が在る試合（口 xgear.CCRi ≠ 0）の始めに、資産を読み、材と網の組を 1 つずつ、カメラの前に見えない大きさで 2.5 秒描く
+	//   = 初めて使った瞬間の「読み込みの引っかかり」と「描画の準備が済むまで出ない・別の材で出る」を無くす（2026-12-23 の 1 回目の撮りで見つけた）
+	if (X5WarmT < -50.f && GRiVfx != 0 && XGearCCCfg::RiOf(GetWorld()) != 0) { X5WarmT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意: 資産を読んだ %.0f ms ｜ 材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
+	if (Tw >= X5WarmT && Tw - X5WarmT < 2.5f)
+	{
+		static const TCHAR* const Wp[][3] = { { TEXT("X5Film"), TEXT("X5Film_N"), TEXT("0") }, { TEXT("X5Slab"), TEXT("X5Slab_N"), TEXT("1") }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), TEXT("1") }, { TEXT("X5Spike"), TEXT("X5Spike_N"), TEXT("1") },
+			{ TEXT("X5Od"), TEXT("X5Od_N"), TEXT("0") }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), TEXT("0") }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), TEXT("0") }, { TEXT("X5Jelly"), TEXT("X5Jelly_N"), TEXT("0") }, { TEXT("X5Hit"), TEXT("X5JHit_N"), TEXT("0") }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), TEXT("0") },
+			{ TEXT("X5Wall_2"), TEXT("X5Wall_A"), TEXT("0") }, { TEXT("X5Wall_2"), TEXT("X5Wall_F"), TEXT("0") }, { TEXT("X5Brk_2"), TEXT("X5Brk_A"), TEXT("0") }, { TEXT("X5Brk_2"), TEXT("X5Brk_F"), TEXT("0") } };
+		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
+		if (const APlayerController* PCw = GetWorld()->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
+		for (int32 k = 0; k < UE_ARRAY_COUNT(Wp); ++k)
+		{
+			const int32 Bit = k < 4 ? 1 : (k < 7 ? 2 : (k < 10 ? 4 : 8));
+			if ((X5ReadyBits & Bit) == 0 || (GRiVfx & Bit) == 0) { continue; }
+			X5Draw(VK(0xFFFF00u + uint32(k), 0xF0), Wp[k][0], Wp[k][1], FTransform(FRotator::ZeroRotator, Cp + Cr.Vector() * 700.f + FVector(0.f, 0.f, float(k) * 2.f), FVector(0.0015f)), FLinearColor(0.1f, 0.1f, 0.1f, 1.f), 0.02f, 0.f, 0.f, 0.f, Wp[k][2][0] == TEXT('1') ? 1 : 0, 1.f, 0);
+		}
+	}
 	static const TCHAR* const KBrk[5] = { TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") };
 	for (int32 i = X5Brks.Num() - 1; i >= 0; --i)
 	{

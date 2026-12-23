@@ -57,7 +57,7 @@ def pv_mats():
             c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
         if d.get("lit5"):
             i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
-            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(base, %s, v5, ao * cont, sh, ro, 0.04, sun, SunC.rgb, SkyC.rgb) + em * GLU + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(base * lerp(float3(1.0, 1.0, 1.0), cmp5, KC), %s, v5, ao * cont, sh, ro, 0.04, sun, SunC.rgb, SkyC.rgb) + em + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
             e["opaque"] = True
@@ -94,10 +94,12 @@ def scene(light="day", team=RED, **k):
     k = dict(dict(bg=DAY if light == "day" else NIGHT, expo=1.0), **k); L = Look5(**k); L.lp = dict(LIGHTS[light], Col=team); return L
 
 
-def field(L, t, end=-1.0, spike="X5Spike", parts="fcs", yaw=0.0):
+def field(L, t, end=-1.0, spike="X5Spike", parts="fbcs", yaw=0.0):
     P = dict(P0=t, P1=end, P2=1.0, P3=math.radians(yaw)); L.m5("X5Spike", order=tuple(L.cam))
     if "f" in parts:
         L.m5("X5Film"); L.draw("X5Film", "X5Film", P=P, vp=L.lp, yaw=yaw)
+    if "b" in parts:
+        L.m5("X5Slab"); L.draw("X5Slab", "X5Slab", P=P, vp=L.lp, yaw=yaw)
     if "c" in parts:
         for nm in ("X5ChunkB", "X5ChunkS"):
             L.m5(nm); L.draw(nm, "X5Chunk", P=P, vp=L.lp, yaw=yaw)

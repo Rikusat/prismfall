@@ -22,3 +22,5 @@ $J wait $N --dir $D 560 | tail -1 | cut -c1-70
 cat /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.done 2>/dev/null
 grep -n 'error\|エラー\|🔴' /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.txt 2>/dev/null | head -20 | cut -c1-300
 tail -3 /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.txt 2>/dev/null | cut -c1-240
+# 🔴 2026-12-23: 材の組み立ての失敗が 1 つでもあれば赤で終わる（content v1 は材 9 個が落ちていたのに rc=0 だった）
+if [ "$K" = cont ]; then ME=$(LC_ALL=C grep -a -o 'X2MatErr=[0-9]*' /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.done 2>/dev/null | cut -d= -f2); [ "${ME:-x}" = 0 ] || { echo "🔴 材の組み立ての失敗 = ${ME:-読めない}（前の壊れた材を読んだ行も数える = もう 1 回回して 0 を確かめる）"; exit 7; }; fi

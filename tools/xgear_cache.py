@@ -129,7 +129,8 @@ DEPENDS_ON = {
 #    「書いた直後の受領書が自分で無効になる」= 永久に省略できない状態を作る（実測で踏んだ）。
 #    参照先の中身は STAGED_INPUT が実ファイルとして hash しているので、安全性は落ちない。
 ENV_KEYS = ("XG_REIMPORT", "XG_MOTION_REIMPORT", "XG_MOTION_REIMPORT_ANIM",
-            "XG_ALLOW_MISSING_GLB", "XG_F2_TRACK", "XG_SKEL_SKIP")
+            "XG_ALLOW_MISSING_GLB", "XG_F2_TRACK", "XG_SKEL_SKIP",
+            "XG_X5_TEX", "XG_X5_MESHES", "XG_X5_MATS")
 
 # 成果物（UE プロジェクトの Content/XGear 相対）。**0 件になる宣言は受領書を書かせない**。
 #   ⚠ 実配置は `AI/<key>/<key>_ai/{StaticMeshes,Textures,Materials}/*.uasset` の**深さ 4**。

@@ -236,7 +236,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> X5PoolMat;
 	uint32 X5Frame = 1, X5BrkSeq = 1;
 	int32 X5ReadyBits = -1, NX5Draw = 0, NX5Full = 0, NX5Brk = 0;   // 計器: 読めた組・描いた数・器が足りなかった数・割れの数
-	float X5LogT = -99.f;
+	float X5LogT = -99.f, X5WarmT = -99.f;   // X5WarmT = 先に用意し始めた時刻（−99 = まだ）
+	TArray<int32> X5PoolGen;                  // 材の数の上書き（xgear.CCX5Set・開発の版だけ）の世代
 	struct FX5Brk { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, Push = 0.f, Gen = 0.f, T0 = 0.f; int32 Node = 2, Team = 0; uint32 Id = 0; };   // Pos = 節の中心の床・Push = 飛ぶ向き（壁の +X が 1）・Gen 1 = 寿命の終わりの崩れ
 	TArray<FX5Brk> X5Brks;
 	int32 X5Ready();
