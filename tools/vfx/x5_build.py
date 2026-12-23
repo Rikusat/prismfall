@@ -812,8 +812,8 @@ def _quad(V, T, uv1, kind, r1, r2, r3, a=1.0):
     T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]])
 
 
-def g_vap(out, NC=52, NF=84, NM=170, NG=96):
-    """場の冷気と粉: UV2.x = 0 床を這う冷気 / 1 凍る波の先の粉 / 2 杭の根元の粉 / 3 漂う氷の粒 / 4 溜め（中心へ集まる細い光）/ 5 凍る瞬間の閃き。UV1 = 中心 cm・UV2.y と UV3 = 乱数・色 A = 杭の飛び出す時刻 (te - 1.2) ÷ 0.4"""
+def g_vap(out, NC=52, NF=120, NM=170, NG=96):
+    """場の冷気と粉: UV2.x = 0 床を這う冷気 / 1 凍る波の先の粉 / 2 杭の根元の粉 / 3 漂う氷の粒 / 4 溜め（中心へ集まる細い光）/ 5 凍る瞬間の閃き / 6 杭が飛び出す時に飛び散る氷のかけら。UV1 = 中心 cm・UV2.y と UV3 = 乱数・色 A = 杭の飛び出す時刻 (te - 1.2) ÷ 0.4"""
     rg = random.Random(41); V = []; T = []; q = lambda: [round(rg.random(), 3) for _ in range(3)]; rec = [k for k in spike_rec() if k["tier"] == 0 or (k["tier"] == 1 and rg.random() < .45)]; big = [(k["bx"], k["by"]) for k in rec if k["tier"] == 0]
     for k in range(NC):                                      # 這う冷気: 半分は縁のそば・半分は大きい杭のそば
         if k % 2 and big:
@@ -824,8 +824,11 @@ def g_vap(out, NC=52, NF=84, NM=170, NG=96):
     for k in range(NF):                                      # 凍る波の先
         a = 2.39996 * k; d = FIELD_CM * (.10 + .86 * math.sqrt((k + .5) / NF)); _quad(V, T, (round(math.cos(a) * d, 1), round(math.sin(a) * d, 1)), 1, *q())
     for k in rec:                                            # 杭の根元の粉
-        for j in range(6 if k["tier"] == 0 else 3):
+        for j in range(10 if k["tier"] == 0 else 5):
             a = rg.uniform(0, 6.283); d = float(k["br"]) * float(k["rmx"]) * rg.uniform(.6, 1.3); _quad(V, T, (round(k["bx"] + math.cos(a) * d, 1), round(k["by"] + math.sin(a) * d, 1)), 2, *q(), a=min(max((float(k["te"]) - 1.2) / .4, 0), 1))
+    for k in rec:                                            # 飛び散る氷のかけら（放物線・床で消える）
+        for j in range(9 if k["tier"] == 0 else 4):
+            a = rg.uniform(0, 6.283); d = float(k["br"]) * float(k["rmx"]) * rg.uniform(.3, .9); _quad(V, T, (round(k["bx"] + math.cos(a) * d, 1), round(k["by"] + math.sin(a) * d, 1)), 6, *q(), a=min(max((float(k["te"]) - 1.2) / .4, 0), 1))
     for k in range(NM):
         a = rg.uniform(0, 6.283); d = FIELD_CM * .97 * math.sqrt(rg.random()); _quad(V, T, (round(math.cos(a) * d, 1), round(math.sin(a) * d, 1)), 3, *q())
     for k in range(NG):

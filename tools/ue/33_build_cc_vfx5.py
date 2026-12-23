@@ -138,6 +138,15 @@ def con(node, pin, prop, name, what):
         raise RuntimeError(f"🔴 {name}: {what} がつながらない（{pin!r}）")
 
 
+def vel_gate(m, al, name, th):
+    """濃さの出口: 「動きの向き」を書く段だけ、濃さが VT を越える画素を 1・ほかを 0 にする（色を塗る段は濃さのまま）。
+    薄い面ごしに見える機体や床まで向きを書くと、時間で重ねる縁の処理がそこの履歴を捨てて、奥の物が粗い粒に崩れる（2026-12-23 の撮り a8）"""
+    vt = ex(m, unreal.MaterialExpressionScalarParameter, -700, 320); vt.set_editor_property("parameter_name", "VT"); vt.set_editor_property("default_value", float(th))
+    cu = G["custom"](m, "#if defined(STEREO_MOTION_VECTORS)\nreturn Al > VT ? 1.0 : 0.0;\n#else\nreturn Al;\n#endif", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Al", "VT"], -520, 260, "X5Vel")
+    link(al, "", cu, "Al", name); link(vt, "", cu, "VT", name)
+    return cu
+
+
 def make_x5(key, d, team):
     """材 1 つ。lit5 = 場面の光を受ける不透明（式の追加の出力 = 法線・粗さ・陰り・自分の光）/ raw = 式が場面の光まで決める（光を足す倍率を後から掛けない）"""
     name = f"M_X2_{key}_{team}"
@@ -152,7 +161,7 @@ def make_x5(key, d, team):
     if d.get("vel") and not lit5 and not opq and not masked:
         # 半透明にも「動きの向き」を書く（濃さがこの値を越える画素だけ）= 時間で重ねる縁の処理が、動く線を残像でぼかさない
         m.set_editor_property("output_translucent_velocity", True)
-        m.set_editor_property("opacity_mask_clip_value", float(d["vel"]))
+        m.set_editor_property("opacity_mask_clip_value", 0.5)
     if lit5:
         m.set_editor_property("tangent_space_normal", False)   # 式が世界の向きの法線を返す
     cu = G["x2_custom"](m, d, team, name, d["code"], d["inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -1100, 100, f"X5{key}", G["X2S"]["PRELUDE2"])
@@ -179,7 +188,10 @@ def make_x5(key, d, team):
         con(em, "", P.MP_EMISSIVE_COLOR, name, "発光")
         if not opq:
             nf = d.get("nf") or (70.0, 150.0)
-            con(near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
+            al = mask(m, cu, False, -700, 220, name)
+            if d.get("vel"):
+                al = vel_gate(m, al, name, d["vel"])
+            con(near_fade(m, al, name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
     if d.get("wpo"):
         STAGE["vs"] = True
         wo = G["x2_custom"](m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X5Wpo{key}", G["X2S"]["PRELUDE2_VS"])
