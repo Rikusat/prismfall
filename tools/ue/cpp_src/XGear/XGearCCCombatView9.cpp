@@ -87,7 +87,7 @@ int32 AXGearCCCombatView::X5Ready()
 		auto All = [&](std::initializer_list<const TCHAR*> Ms, std::initializer_list<const TCHAR*> Mt) { bool b = true; for (const TCHAR* N : Ms) { b = (X2LoadMesh(N) != nullptr) && b; } for (const TCHAR* N : Mt) { b = (X2LoadMat(N) != nullptr) && b; } return b; };
 		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N"), TEXT("X5OdRim_N") })) { X5ReadyBits |= 2; }
-		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N"), TEXT("X5JRim_N") })) { X5ReadyBits |= 4; }
+		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JBody_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N"), TEXT("X5JRim_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
 		if (All({ TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4"), TEXT("X5Frst_0"), TEXT("X5Frst_1"), TEXT("X5Frst_2"), TEXT("X5Frst_3"), TEXT("X5Frst_4") }, { TEXT("X5Rime_N"), TEXT("X5Frst_N") })) { X5ReadyBits |= 16; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの資産（1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁 / 16 機体の霜）: 読めた組 %d / 31%s ｜ 口 xgear.CCRiVfx %d"), X5ReadyBits, X5ReadyBits == 31 ? TEXT("") : TEXT(" 🔴 足りない組は前の見えで描く（content の工程 33）"), GRiVfx);
@@ -414,12 +414,12 @@ bool AXGearCCCombatView::DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg,
 	if ((GX5Skip & 32) == 0) { bOk = Put(X5Draw(VK(Slot, 12), TEXT("X5Od"), TEXT("X5Od_N"), FTransform(Yr, Loc, FVector::OneVector), Gold, Age, EndK, 1.f, Own, 0, 24.f, 1)) && bOk; }
 	if (DistM < 34.f)   // 金の光が床と船体を舐めて回る（主の光の道の式 = 材の OD_PATH の hd と同じ）
 	{
-		const float T0 = Age + 0.10f * (1.f - FMath::Exp(-FMath::Max(Age, 0.f) / 0.050f)), Hd = 4.3f * T0 + 2.7f * (1.f - FMath::Exp(-T0 / 0.13f)), Fd = FMath::Square(FMath::Clamp(1.f - EndK * 1.4f, 0.f, 1.f)) * FMath::Clamp(Age / 0.06f, 0.f, 1.f) * (1.f + 1.2f * FMath::Exp(-Age * 7.f));
+		const float T0 = Age + 0.10f * (1.f - FMath::Exp(-FMath::Max(Age, 0.f) / 0.050f)), Hd = 3.4f * T0 + 3.8f * (1.f - FMath::Exp(-T0 / 0.15f)), Fd = FMath::Square(FMath::Clamp(1.f - EndK * 1.4f, 0.f, 1.f)) * FMath::Clamp(Age / 0.06f, 0.f, 1.f) * (1.f + 1.2f * FMath::Exp(-Age * 7.f));
 		const int32 Ln = (bOwn || DistM < 9.f) ? 2 : 1;
 		for (int32 k = 0; k < Ln; ++k)
 		{
 			const float Th = float(k) * PI + 0.9f - (Hd - 0.7f);
-			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(FVector(FMath::Cos(Th) * HalfCm.X * 1.10f, FMath::Sin(Th) * HalfCm.Y * 1.22f, HalfCm.Z * (0.55f + 0.35f * FMath::Sin(Th + float(k) * PI + 0.5f)))), FLinearColor(1.f, 0.60f, 0.17f, 1.f), (k == 0 ? 34.f : 13.f) * Fd, k == 0 ? 380.f : 260.f);
+			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(FVector(FMath::Cos(Th) * (HalfCm.X + 28.f), FMath::Sin(Th) * (HalfCm.Y + 44.f), HalfCm.Z * (0.45f + 0.70f * FMath::Sin(Th + (k > 0 ? 0.9f : -0.9f))))), FLinearColor(1.f, 0.60f, 0.17f, 1.f), (k == 0 ? 34.f : 13.f) * Fd, k == 0 ? 380.f : 260.f);
 		}
 	}
 	return bOk;
@@ -464,8 +464,8 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		X5Draw(VK(Obj, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Fd.IsNearlyZero() ? FRotator::ZeroRotator : Fd.Rotation(), Mz, FVector::OneVector), Lime, Tt, 0.f, 1.f, 0.f, 0, 4.f, 1);
 		++NX5Lay[2];
 	}
-	// 体: 飛ぶ間と、当たって 0.22 秒（傘がほどけて相手に被さる）
-	if (HitAge < 0.22f && (GX5Skip & 256) == 0)
+	// 体: 飛ぶ間と、当たって 0.36 秒（3 段の入れ子の結晶が縮みながら面を 1 枚ずつほどき、相手の機体へ吸い込まれる）
+	if (HitAge < 0.36f && (GX5Skip & 256) == 0)
 	{
 		// 体の向き = 進む向き（+X）・ゆっくり巻く。大きさ = 1.0 が傘の半径 1 m
 		const FVector Fx = Dir, Rt = FVector::CrossProduct(Up, Fx).GetSafeNormal(), Uz = FVector::CrossProduct(Fx, Rt);
@@ -479,7 +479,10 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 		FVector Old = Dir;
 		for (int32 i = H.Trail.Num() - 1; i >= 0; --i) { if (Tw - H.Trail[i].W >= 0.12f) { Old = FVector(H.Trail[i].X, H.Trail[i].Y, H.Trail[i].Z); break; } }
 		const FVector Lw = (Old - Dir) * -160.f, Ll = Rm.InverseTransformVector(Lw);
-		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 20), TEXT("X5Jelly"), TEXT("X5Jelly_N"), FTransform(Rm.ToQuat(), HitAge <= 0.f ? Pos : To, FVector(Sz)), Lime, Tt, FMath::Clamp(HitAge / 0.22f, 0.f, 1.f), 1.f, Eo3(Tt / 0.15f), 2, 3.0f, 1)) { M->SetVectorParameterValue(TEXT("Aim"), FLinearColor(Aim.R, Aim.G, Aim.B, Aim.A * 0.75f)); M->SetVectorParameterValue(TEXT("Lag"), FLinearColor(float(Ll.X), float(Ll.Y), float(Ll.Z), 0.f)); }
+		const FTransform Bt(Rm.ToQuat(), HitAge <= 0.f ? Pos : To, FVector(Sz));
+		const float Gr = FMath::Lerp(0.40f, 1.f, Eo3(Tt / 0.24f));   // 手元で育った結晶（DrawX5Charge の終わりの大きさ）から始めて膨らむ
+		if (UMaterialInstanceDynamic* M = X5Draw(VK(Obj, 26), TEXT("X5Ell"), TEXT("X5JBody_N"), Bt, Lime, Tt, FMath::Clamp(HitAge / 0.36f, 0.f, 1.f), 1.f, Gr, 0, 1.1f, 1)) { M->SetVectorParameterValue(TEXT("Aim"), FLinearColor(Aim.R, Aim.G, Aim.B, Aim.A * 0.75f)); }
+		if (UMaterialInstanceDynamic* M = HitAge >= 0.22f ? nullptr : X5Draw(VK(Obj, 20), TEXT("X5Jelly"), TEXT("X5Jelly_N"), Bt, Lime, Tt, FMath::Clamp(HitAge / 0.22f, 0.f, 1.f), 1.f, Gr, 2, 3.0f, 0)) { M->SetVectorParameterValue(TEXT("Aim"), FLinearColor(Aim.R, Aim.G, Aim.B, Aim.A * 0.75f)); M->SetVectorParameterValue(TEXT("Lag"), FLinearColor(float(Ll.X), float(Ll.Y), float(Ll.Z), 0.f)); }
 	}
 	if (HitAge <= 0.f && !bNeg) { X5Lamp(VK(Obj, 25), Pos - Dir * 20.f, Lime, 46.f * Eo3(Tt / 0.15f) * (0.75f + 0.25f * FMath::Sin(Tt * 10.47f)), 480.f); }   // 弾が近くの床と機体を黄緑に照らす
 	if (HitAge <= 0.f) { return true; }
@@ -566,7 +569,9 @@ void AXGearCCCombatView::DrawX5Charge(const AXGearCCPawn* P, float Held, float G
 	// 離したら 0.07 秒で弾の出る場所（機首の 1.7 m 前・0.7 m 上 = DrawX5Heal の出る瞬間）へ飛び込み、弾に替わる
 	const float Go = FMath::Clamp(Gone / 0.07f, 0.f, 1.f), Ge = Go * Go;
 	const FVector C = P->GetActorLocation() + X5VisOff(P) + Yr.RotateVector(FMath::Lerp(FVector(150.f, 0.f, 18.f), FVector(170.f, 0.f, 70.f), Ge));
-	X5Draw(VK(689, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Yr, C, FVector(1.f + 0.30f * Ge)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), -1.f, FMath::Max(Held, 0.001f), 1.f - FMath::SmoothStep(0.05f, 0.11f, Gone), 0.f, 0, 4.f, 1);
+	X5Draw(VK(689, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Yr, C, FVector(1.f + 0.30f * Ge)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), -1.f, FMath::Max(Held, 0.001f), 1.f - FMath::SmoothStep(0.05f, 0.11f, Gone), 0.f, 0, 4.f, 0);
+	// 弾と同じ 3 段の結晶を手元で育てる（離した弾は同じ大きさから始まる = ぼけた光が急に結晶へ替わらない）
+	X5Draw(VK(689, 26), TEXT("X5Ell"), TEXT("X5JBody_N"), FTransform(Yr.Quaternion() * FQuat(FVector::ForwardVector, Held * 0.7f), C, FVector(0.77f)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), FMath::Max(Held, 0.001f), 0.f, 1.f - FMath::SmoothStep(0.03f, 0.08f, Gone), 0.06f + 0.34f * Eo3(Held / 0.32f), 0, 1.1f, 1);
 	++NX5Lay[3];
 }
 
@@ -619,7 +624,7 @@ void AXGearCCCombatView::TickX5()
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Sh; int32 Bit; };   // 網・材・影・組のビット（xgear.CCRiVfx と同じ）
 		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Shd"), TEXT("X5Shd_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 }, { TEXT("X5Frst_0"), TEXT("X5Frst_N"), 0, 1 },
 			{ TEXT("X5Od"), TEXT("X5Od_N"), 0, 2 }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), 0, 2 }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), 0, 2 }, { TEXT("X5Frst_0"), TEXT("X5OdRim_N"), 0, 2 },
-			{ TEXT("X5Jelly"), TEXT("X5Jelly_N"), 0, 4 }, { TEXT("X5Hit"), TEXT("X5JHit_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), 0, 4 }, { TEXT("X5Wake"), TEXT("X5Wake_N"), 0, 4 }, { TEXT("X5Cast"), TEXT("X5Cast_N"), 0, 4 }, { TEXT("X5Frst_0"), TEXT("X5JRim_N"), 0, 4 },
+			{ TEXT("X5Jelly"), TEXT("X5Jelly_N"), 0, 4 }, { TEXT("X5Hit"), TEXT("X5JHit_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JBody_N"), 0, 4 }, { TEXT("X5Wake"), TEXT("X5Wake_N"), 0, 4 }, { TEXT("X5Cast"), TEXT("X5Cast_N"), 0, 4 }, { TEXT("X5Frst_0"), TEXT("X5JRim_N"), 0, 4 },
 			{ TEXT("X5Wall_2"), TEXT("X5Wall_A"), 0, 8 }, { TEXT("X5Wall_2"), TEXT("X5Wall_F"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_A"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_F"), 0, 8 } };
 		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
 		if (const APlayerController* PCw = GetWorld()->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
