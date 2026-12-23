@@ -2,7 +2,8 @@
 """RI1 VFX の磨き込み: 批評役に渡す画を組む（札を伏せる・CRIT_polish.md §2 §4）
   mk_crit6.py ba <出す場所> <前の組> <後の組>            … 自分用: 効果ごとに前と後を上下に並べた画
   mk_crit6.py blind <出す場所> <役の名> <種> <組=名,…>    … 目隠し: 組（今・初稿・陰性）に札 P Q R を振って並べ、鍵は <出す場所>/_key/<役の名>.txt（役の置き場の外）へ
-組 = 昼+夜+暗闇+動き の撮りの札を「:」で並べる（無い空は -）。例 c1d:c1n:c1k:c1m
+組 = 昼+夜+暗闇+動き の撮りの札を「:」で並べる（無い空は -・同じ空に札がいくつか在る時は「c2d+c1d」= 先に書いた札にその場面が在ればそれを使う）。例 c2d+c1d:c1n:c1k:c1m
+紙の名の末尾に「-」を付けた組は、その紙を出さない: 組の頭に「!e_」= その文字で始まる紙を抜く。例 初稿!e_=i1d:i1n:i1k:-
 """
 import os
 import random
@@ -55,15 +56,23 @@ G = {
         ("d_夜と暗闇", 4, 640, [("n", "H1", 5, (480, 180, 1440, 720)), ("n", "H1", 13, (480, 180, 1440, 720)), ("n", "H2", 5, FU), ("n", "H2", 9, FU), ("k", "H1", 5, (480, 180, 1440, 720)), ("k", "H1", 13, (480, 180, 1440, 720)), ("k", "H2", 5, FU), ("k", "H2", 9, FU)]),
     ],
 }
-RAW = {"1_field": [("d", "F1", 17), ("d", "F2", 12), ("d", "F2", 17)], "2_aura": [("d", "O1", 9), ("d", "O2", 9)], "3_wall": [("d", "W1", 16), ("d", "W5", 5)], "4_heal": [("d", "H1", 9), ("d", "H1", 13), ("d", "H2", 5)]}
+RAW = {"1_field": [("d", "F1", 17), ("d", "F2", 17)], "2_aura": [("d", "O1", 9), ("d", "O2", 9)], "3_wall": [("d", "W1", 16), ("d", "W5", 6)], "4_heal": [("d", "H1", 9), ("d", "H2", 5)]}
 FN = ImageFont.truetype("C:/Windows/Fonts/meiryob.ttc", 20)
 
 
+def where(caps, sky, sc, i):
+    """その空・場面・コマの枚が在る札の道（無ければ None）"""
+    for tag in (caps[N[sky]] if N[sky] < len(caps) else "-").split("+"):
+        p = "%s%s/%s_%04d.jpg" % (CAP, tag, sc, i)
+        if tag != "-" and os.path.exists(p):
+            return p
+    return None
+
+
 def cell(caps, sky, sc, i, crop, w):
-    tag = caps[N[sky]] if N[sky] < len(caps) else "-"
-    p = "%s%s/%s_%04d.jpg" % (CAP, tag, sc, i)
+    p = where(caps, sky, sc, i)
     h = round(w * (crop[3] - crop[1]) / (crop[2] - crop[0]))
-    if tag == "-" or not os.path.exists(p):
+    if not p:
         return None, h
     im = Image.open(p).convert("RGB")
     if im.size[0] != 1920:
@@ -94,21 +103,28 @@ def main():
                     S = Image.new("RGB", (A.size[0], A.size[1] + B.size[1] + 10), (255, 255, 255)); S.paste(A, (0, 0)); S.paste(B, (0, A.size[1] + 10)); S.save("%s/%s_%s.jpg" % (out, g, s[0]), quality=92); print(g, s[0], S.size)
         return
     out, who, seed, sets = sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5].split(",")
-    d = "%s/%s" % (out, who); os.makedirs(d, exist_ok=False); os.makedirs(out + "/_key", exist_ok=True)
+    only = sys.argv[6].split(",") if len(sys.argv) > 6 else list(G)
+    kd = "C:/xgear_tools/ri1vfx/dev/key_" + os.path.basename(out)            # 鍵 = 批評役の置き場の外
+    d = "%s/%s" % (out, who); os.makedirs(d, exist_ok=False); os.makedirs(kd, exist_ok=True)
     rng = random.Random(seed); key = []
     for g, sp in G.items():
+        if g not in only:
+            continue
         lab = list("PQR")[:len(sets)]; rng.shuffle(lab)
         for q, l in zip(sets, lab):
             nm, caps = q.split("=")[0], q.split("=")[1].split(":"); key.append("%s %s = %s (%s)" % (g, l, nm, ":".join(caps)))
+            skip = tuple(nm.split("!")[1:])
             for s in sp:
+                if skip and s[0].startswith(skip):
+                    continue
                 S = sheet(caps, s)
                 if S:
                     S.save("%s/%s_%s_%s.jpg" % (d, g, l, s[0]), quality=93)
             for sky, sc, i in RAW[g]:
-                p = "%s%s/%s_%04d.jpg" % (CAP, caps[N[sky]], sc, i)
-                if os.path.exists(p):
+                p = where(caps, sky, sc, i)
+                if p:
                     shutil.copyfile(p, "%s/%s_%s_全画面_%s_%.2f秒.jpg" % (d, g, l, sc, T[sc][i]))
-    open("%s/_key/%s.txt" % (out, who), "w", encoding="utf-8").write("\n".join(sorted(key)) + "\n"); print(who, len(os.listdir(d)), "枚")
+    open("%s/%s.txt" % (kd, who), "w", encoding="utf-8").write("\n".join(sorted(key)) + "\n"); print(who, len(os.listdir(d)), "枚")
 
 
 main()
