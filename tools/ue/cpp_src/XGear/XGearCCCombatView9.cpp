@@ -126,13 +126,13 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 		C->SetMaterial(0, X5PoolMids[I->Comp]);
 	}
 	const bool bSh = (Fl & 1) != 0, bTri = (Fl & 2) != 0;
-	const EShadowCacheInvalidationBehavior Sb = (Fl & 4) ? EShadowCacheInvalidationBehavior::Rigid : EShadowCacheInvalidationBehavior::Auto;   // 4 = 形が止まっている = 影を使い回す（材の押し出しが在ると、動いていなくても毎フレーム影を描き直していた = 場 1 つで GPU 約 0.5 ms）
+	const EShadowCacheInvalidationBehavior Sb = (Fl & 4) ? ((GX5Sh & 32) ? EShadowCacheInvalidationBehavior::Static : EShadowCacheInvalidationBehavior::Rigid) : EShadowCacheInvalidationBehavior::Auto;   // 4 = 形が止まっている = 影を使い回す（材の押し出しが在ると、動いていなくても毎フレーム影を描き直していた = 場 1 つで GPU 約 0.5 ms）
 	if (C->ShadowCacheInvalidationBehavior != Sb) { C->ShadowCacheInvalidationBehavior = Sb; if (bSh) { C->MarkRenderStateDirty(); } }
 	if (C->CastShadow != bSh) { C->SetCastShadow(bSh); }
 	if (C->bSortTriangles != bTri) { C->bSortTriangles = bTri; C->MarkRenderStateDirty(); }
 	if (!FMath::IsNearlyEqual(C->BoundsScale, Bs)) { C->SetBoundsScale(Bs); }
 	if (C->TranslucencySortPriority != SortPri) { C->SetTranslucentSortPriority(SortPri); }
-	C->SetWorldTransform(T);
+	if (!C->GetComponentTransform().Equals(T, 1.e-3f) || (GX5Sh & 64) != 0) { C->SetWorldTransform(T); }   // 動いていない物は置き直さない（置き直すと影の控えも捨てられる）
 	I->Frame = X5Frame;
 	UMaterialInstanceDynamic* M = X5PoolMids[I->Comp];
 	if (M)
