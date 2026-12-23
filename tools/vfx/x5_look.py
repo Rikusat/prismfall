@@ -207,11 +207,11 @@ def jhit(L, pos, yaw, t):
         jelly(L, (pos[0], pos[1], pos[2] + 48), (1, 0, 0), .64 + t, un=t / .22, sz=1.44)
 
 
-def wall(L, pos, yaw, mask=31, P=None, tm=12.3):
+def wall(L, pos, yaw, mask=31, P=None, tm=12.3, vp=None):
     a = math.radians(yaw); w = lambda i: (pos[0] - math.sin(a) * (i - 2) * 280., pos[1] + math.cos(a) * (i - 2) * 280., pos[2])
     for i in sorted(range(5), key=lambda i: -np.hypot(w(i)[0] - L.cam[0], w(i)[1] - L.cam[1])):
         if (mask >> i) & 1:
-            q = dict(Phase=2., Grow=1., Flash=0., EdgeL=1. if i == 0 or not (mask >> (i - 1)) & 1 else 0., EdgeR=1. if i == 4 or not (mask >> (i + 1)) & 1 else 0.); q.update(P or {}); L.m5("X5Wall_%d" % i); L.draw("X5Wall_%d" % i, "X5Wall", pos=w(i), yaw=yaw, P=q, vp=L.lp, tm=tm)
+            q = dict(Phase=2., Grow=1., Flash=0., EdgeL=.5 if i == 0 else 1. if not (mask >> (i - 1)) & 1 else 0., EdgeR=.5 if i == 4 else 1. if not (mask >> (i + 1)) & 1 else 0.); q.update(P or {}); L.m5("X5Wall_%d" % i); L.draw("X5Wall_%d" % i, "X5Wall", pos=w(i), yaw=yaw, P=q, vp=dict(L.lp, **(vp or {})), tm=tm)
 
 
 def brk(L, pos, yaw, i, age, gen=0., push=1.):

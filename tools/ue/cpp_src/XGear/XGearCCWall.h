@@ -120,5 +120,7 @@ private:
 	float X2Flash = 0.f;
 	uint8 ViewGone = 0, ShownN[5] = { 0, 0, 0, 0, 0 };   // 割れの絵に替わった節 / 割れた後も描き続ける残りのコマ（見えだけ）
 	float PhXSeen = 2.f;
+	double SeenAt = -1.0;       // 見え: 手元でこの壁を初めて描いた時刻（立ち上がり）
+	FLinearColor EdgeHot[5] = { FLinearColor(-99.f, -99.f, 0.f, 0.f), FLinearColor(-99.f, -99.f, 0.f, 0.f), FLinearColor(-99.f, -99.f, 0.f, 0.f), FLinearColor(-99.f, -99.f, 0.f, 0.f), FLinearColor(-99.f, -99.f, 0.f, 0.f) };   // 見え: 左 / 右の隣が割れた時刻（割れ口が熱い）
 	bool bX2Warned = false;
 };

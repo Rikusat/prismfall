@@ -947,9 +947,17 @@ def g_cast(out, NP_=15, SEG=72, NK=34, NT=8, NS=18):
 HALF, WN, NN = 700.0, 280.0, 5
 
 
-def g_wall(out, seed=11, BEV=9.0, R=260.0):
+JAG = (3.0, 8.6, 1.2, 6.4, 9.6, 2.2, 7.4, 0.8, 5.2, 9.0, 1.8, 6.8)      # 割れ口の形（隣が割れて無くなった側）: 高さ 44 cm ごとの引っこみ cm（0〜10 = 当たりと見えの差 ±10 cm の中）。🔴 材の式 WALL の表 jg5 と同じ並び
+
+
+def jag(z, k):
+    """割れ口の引っこみ cm = 折れ線（節の境の番号と前 / 後ろで始まりをずらす）。k = 境の番号 × 5 + 後ろの面なら 3"""
+    u = max(z, 0.) / 44.; i = int(u); return JAG[(i + k) % 12] + (JAG[(i + 1 + k) % 12] - JAG[(i + k) % 12]) * (u - i)
+
+
+def g_wall(out, seed=11, BEV=9.0, R=560.0):
     """節 5 つ（原点 = 節の中心・床の高さ）。頂の表 = 当たりと同じ wall_crest.py。UV0 = 辺までの距離 a, b / UV1 = (c, 面の乱数) / UV2 = 辺の明るさ a, b / UV3 = (類 1 前・0 後ろ・0.75 稜・0.25 端・0.5 床の光, 辺の明るさ c) / 色 = (乱数, 頂までの割合, 端の左右・固まる順, 節の番号 ÷ 4)"""
-    X = runpy.run_path(VFX + "/x2_meshes.py"); WC = runpy.run_path(VFX + "/wall_crest.py"); NOTCH, CELLS, PK, HG = WC["NOTCH"], WC["CELLS"], WC["peaks"](), WC["height"]; rg = random.Random(seed); H = lambda y: HG(y / 100.) * 100.; P = []
+    X = runpy.run_path(VFX + "/x2_meshes.py"); WC = runpy.run_path(VFX + "/wall_crest.py"); NOTCH, CELLS, PK, HG = WC["NOTCH"], WC["CELLS"], WC["peaks"](), WC["height"]; rg = random.Random(seed); H = lambda y: HG(y / 100.) * 100.; P = []; allv = []
 
     def dep(up):
         return 60. - rg.uniform(1., 11.), (1. if up else -1.) * rg.uniform(34., 80.)
@@ -1004,17 +1012,58 @@ def g_wall(out, seed=11, BEV=9.0, R=260.0):
             for i, j in zip(fl, fl[1:]):                     # 床の下 35 cm の裾（坂や段で下に隙間が見えない）
                 A, B = (sg * P[i][q][0], P[i][0] - yc, 0.), (sg * P[j][q][0], P[j][0] - yc, 0.); C, D = (B[0], B[1], -35.), (A[0], A[1], -35.); r1, r2 = rg.random(), rg.random()
                 put(A, B, C, (sg, 0, 0), r1, float(front), r2, d3=(99., 99., 99.)); put(A, C, D, (sg, 0, 0), r1, float(front), r2, d3=(99., 99., 99.))
+        for t3 in T:                                          # 面の重心の横の位置 = 当たりの光が「面ごと」に渡る（類の欄 = 類 + 2 × (y + 150)）
+            cy = round(sum(V[q][1] for q in t3) / 3.)
+            for q in t3:
+                V[q][12] += 2. * (cy + 150.)
         for i, j in zip(cr, cr[1:]):
             a, b = P[i], P[j]; ca, cb = (0., a[0] - yc, a[1] + BEV), (0., b[0] - yc, b[1] + BEV); sl = math.atan2(b[1] - a[1], b[0] - a[0])
             for front in (1, 0):
                 sg = 1. if front else -1.; q = 2 if front else 3; ea, eb = (sg * a[q][0], a[0] - yc, a[1]), (sg * b[q][0], b[0] - yc, b[1]); nv = n3((sg * .55, -math.sin(sl), math.cos(sl))); r1, r2 = rg.random(), rg.random(); put(ea, eb, cb, nv, r1, .75, r2, (.8, 0., .9)); put(ea, cb, ca, nv, r1, .75, r2, (.8, .0, 0.))
         for bi, yb, sd in ((nd, -WN / 2, 0.), (nd + 1, WN / 2, 1.)):
+            if bi not in (0, NN):
+                continue
             col = [P[i] for i in border[bi]]; nv0 = -1. if sd < .5 else 1.
             for a, b in zip(col, col[1:]):
                 A, B, C, D = (a[2][0], yb, a[1]), (-a[3][0], yb, a[1]), (-b[3][0], yb, b[1]), (b[2][0], yb, b[1]); t = rg.uniform(-.55, .55); put(A, B, C, n3((t, nv0, .35)), rg.random(), .25, rg.random(), (.6, .4, .3), sd); put(A, C, D, n3((-t, nv0, -.1)), rg.random(), .25, rg.random(), (.3, .6, .4), sd)
             a = col[-1]; put((a[2][0], yb, a[1]), (-a[3][0], yb, a[1]), (0., yb, a[1] + BEV), n3((0., nv0, .2)), rg.random(), .25, rg.random(), (.8, .8, .3), sd)
 
-        def band(a, b, ua, ub, nr=5):
+        # 割れ口 = 前の面と後ろの面を結ぶ、刻んだ割れ面（類 0.35 = 隣が割れて無くなった側だけ見える）。前と後ろの辺は式の切り取りと同じ折れ線・中ほどの 2 本は出入りする
+        def xat(y, z, front):                                 # 面の上の奥行き（節の中の座標 y）
+            sg = 1. if front else -1.; q = 2 if front else 3; best = None
+            for t in tri:
+                a, b, c = [np.array((P[i][0] - yc, P[i][1])) for i in t]; M = np.array([b - a, c - a]).T; dt = np.linalg.det(M)
+                if abs(dt) < 1e-6:
+                    continue
+                u, v = np.linalg.solve(M, np.array((y, z)) - a); e = max(-u, -v, u + v - 1.)
+                if best is None or e < best[0]:
+                    best = (e, sg * (P[t[0]][q][0] * (1 - u - v) + P[t[1]][q][0] * u + P[t[2]][q][0] * v))
+            return best[1]
+        for bi, sd in ((nd, 0.), (nd + 1, 1.)):
+            if bi in (0, NN):
+                continue                                      # 壁の自然な端 = 今までの蓋
+            s_ = 1. if sd < .5 else -1.; yb = -s_ * WN / 2; top = H(yb + yc) - BEV; zs = [44. * i for i in range(int(top / 44.) + 1)]; zs = zs + [top] if top - zs[-1] > 12. else zs[:-1] + [top]; rows = []
+            for q, z in enumerate(zs):
+                yf, yk = yb + s_ * jag(z, bi * 5), yb + s_ * jag(z, bi * 5 + 3); xf, xk = xat(yf, z, True), xat(yk, z, False); o1, o2 = rg.uniform(-7., 10.), rg.uniform(-7., 10.)
+                if q == len(zs) - 1:
+                    o1, o2 = rg.uniform(1., 6.), rg.uniform(1., 6.)
+                rows.append([np.array((xf, yf, z)), np.array((xf * .36 + rg.uniform(-9, 9), yb + s_ * o1, z + rg.uniform(-14, 14) * (0 < q < len(zs) - 1))), np.array((xk * .36 + rg.uniform(-9, 9), yb + s_ * o2, z + rg.uniform(-14, 14) * (0 < q < len(zs) - 1))), np.array((xk, yk, z))])
+            for a, b in zip(rows, rows[1:]):
+                for c in range(3):
+                    A, B, C, D = a[c], a[c + 1], b[c + 1], b[c]
+                    for t3 in (((A, B, C), (A, C, D)) if rg.random() < .5 else ((A, B, D), (B, C, D))):
+                        nv = n3(np.cross(t3[1] - t3[0], t3[2] - t3[0])); nv = nv if nv[1] * -s_ > 0 else -nv; put(*t3, nv, rg.random(), .35, rg.random(), (.5, .5, .5), sd)
+            for q in range(9):                                # 割れ口から外へ残った小さな刃（出っ張りは 10 cm まで = 当たりと見えの差の中）
+                z = top * (q + rg.uniform(.15, .85)) / 9.; f = min(int(z / 44.), len(rows) - 2); u = (z - rows[f][0][2]) / max(rows[f + 1][0][2] - rows[f][0][2], 1.); u = min(max(u, 0.), 1.); fr = q % 3 != 1; e = 0 if fr else 3
+                bs = rows[f][e] * (1 - u) + rows[f + 1][e] * u; h_ = rg.uniform(9., 26.); w_ = rg.uniform(8., 20.) * (1. if fr else -1.); tip = np.array((bs[0] - w_ * rg.uniform(.1, .6), yb - s_ * rg.uniform(4.5, 9.6), z + h_ * rg.uniform(.3, 1.1)))
+                Q = [bs + np.array((0., 0., -h_ * .55)), bs + np.array((0., s_ * 2., h_ * .55)), np.array((bs[0] - w_, yb + s_ * 4., z))]
+                for i3, j3 in ((0, 1), (1, 2), (2, 0)):
+                    nv = n3(np.cross(Q[j3] - Q[i3], tip - Q[i3])); mid = (Q[0] + Q[1] + Q[2]) / 3.; nv = nv if np.dot(nv, (Q[i3] + Q[j3] + tip) / 3. - mid) > 0 else -nv; put(Q[i3], Q[j3], tip, nv, rg.random(), .35, rg.random(), (.9, .9, .4), sd)
+            pt = np.array((0., yb, top + BEV)); a = rows[-1]
+            for c in range(3):
+                nv = n3(np.cross(a[c + 1] - a[c], pt - a[c])); nv = nv if nv[1] * -s_ > 0 else -nv; put(a[c], a[c + 1], pt, nv, rg.random(), .35, rg.random(), (.5, .5, .5), sd)
+
+        def band(a, b, ua, ub, nr=7):
             k0 = len(V)
             for r in range(nr + 1):
                 u = R * (r / nr) ** 1.5
@@ -1032,8 +1081,25 @@ def g_wall(out, seed=11, BEV=9.0, R=260.0):
             for sg in (1., -1.):
                 for j in range(4):
                     a0, a1 = math.pi / 2 * j / 4., math.pi / 2 * (j + 1) / 4.; band((sg * 52., yb, sg * math.cos(a0), dr * math.sin(a0)), (sg * 52., yb, sg * math.cos(a1), dr * math.sin(a1)), yb + yc + 52. + 20 * j, yb + yc + 72. + 20 * j)
-        res.append(out.mesh("X5Wall_%d" % nd, np.array(V, float), np.array(T, np.uint32)))
-    return res
+        res.append(out.mesh("X5Wall_%d" % nd, np.array(V, float), np.array(T, np.uint32))); allv.append((yc, np.array(V, float), np.array(T, int)))
+    res.append(out.tex("X5WlR", wall_pic(allv, H, n3((.35, .62, .70))))); return res
+
+
+def wall_pic(allv, H, kl, W=1024, Hh=384, ss=2):
+    """床に映す壁の絵（横 14.4 m × 縦 5.2 m・上が頂）: R = 面の明るさ（面の中ほどほど深い）/ G = 稜線 / B = 壁の在る所 / A = 頂の淡さ"""
+    w, h = W * ss, Hh * ss; im = np.zeros((h, w, 4)); Y = (np.arange(w) + .5) / w * 1440. - 720.; Z = (1. - (np.arange(h) + .5) / h) * 520.; crest = np.array([H(y) if abs(y) <= HALF else 0. for y in Y]); im[..., 2] = Z[:, None] < crest[None]; im[..., 0] = .62; im[..., 1] = np.exp(-((Z[:, None] - crest[None] + 5.) / 5.) ** 2) * .8; ss_ = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    for yc, V, T in allv:
+        for t in T:
+            q = V[t]
+            if q[0, 12] < 1.5 or abs(q[0, 12] % 2. - 1.) > .01 or q[:, 2].min() < -1.:
+                continue
+            u = (q[:, 1] + yc + 720.) / 1440. * w; v = (1. - q[:, 2] / 520.) * h; x0, x1, y0, y1 = int(max(u.min(), 0)), int(min(u.max() + 2, w)), int(max(v.min(), 0)), int(min(v.max() + 2, h)); X_, Y_ = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+            dt = (v[1] - v[2]) * (u[0] - u[2]) + (u[2] - u[1]) * (v[0] - v[2])
+            if abs(dt) < 1e-6:
+                continue
+            a = ((v[1] - v[2]) * (X_ - u[2]) + (u[2] - u[1]) * (Y_ - v[2])) / dt; b = ((v[2] - v[0]) * (X_ - u[2]) + (u[0] - u[2]) * (Y_ - v[2])) / dt; L = np.stack([a, b, 1 - a - b]); ok = L.min(0) >= 0; e = L * np.array([q[0, 6], q[1, 7], q[2, 8]])[:, None, None]; k = e.argmin(0); d = e.min(0); we = np.array([q[0, 10], q[0, 11], q[0, 13]])[k]
+            s5 = np.clip(.30 + .50 * float(np.dot(q[0, 3:6], kl)) + .60 * (q[0, 14] - .5), 0, 1) * (.98 - .46 * ss_(3., 54., d)); ln = np.exp(-(d / 2.6) ** 2) * (.30 + .70 * ss_(.42, .80, we)); r = im[y0:y1, x0:x1]; r[..., 0] = np.where(ok, s5, r[..., 0]); r[..., 1] = np.where(ok, ln, r[..., 1]); r[..., 3] = np.where(ok, ss_(.58, 1., Z[y0:y1, None] / np.maximum(crest[None, x0:x1], 1.)), r[..., 3])
+    return im.reshape(Hh, ss, W, ss, 4).mean((1, 3))
 
 
 def clip2(poly, n, d):
@@ -1076,6 +1142,9 @@ def g_brk(out, seed=5):
 
         def mesh(s, nm, V, T, loose=False):
             s.F[int(nm[-1])] = (V, T); return nm
+
+        def tex(s, nm, a):
+            return nm
     G = Grab(); g_wall(G)
     for nd in range(NN):
         y0 = -HALF + nd * WN; yc = y0 + WN / 2; V = []; T = []; sid = 0; hm = HG(yc / 100.) * 100.; imp = np.array([0., 140.]); WV, WT = G.F[nd]
@@ -1091,7 +1160,7 @@ def g_brk(out, seed=5):
         for kind, xi, k in ((1., -2., 1.), (0., 2., 2.2)):
             for t in WT:
                 W3 = WV[t]
-                if abs(W3[0, 12] - kind) > .01 or W3[:, 2].min() < -1.:
+                if W3[0, 12] < 1.5 or abs(W3[0, 12] % 2. - kind) > .01 or W3[:, 2].min() < -1.:
                     continue
                 Pw = W3[:, :3]; nw = W3[0, 3:6]; rn2 = W3[0, 14]; s0 = 1. if kind > .5 else -1.; fn = n3(np.cross(Pw[1] - Pw[0], Pw[2] - Pw[0])); fd = np.dot(fn, Pw[0])
                 xof = lambda q: (fd - fn[1] * q[0] - fn[2] * q[1]) / fn[0]                                                                                    # 面の上の奥行き
@@ -1311,7 +1380,7 @@ def g_flat(out):
 
 
 GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
-              spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
+              spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 
 def sha(p):

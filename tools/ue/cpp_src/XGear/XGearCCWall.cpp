@@ -780,6 +780,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			const int32 Ph = (!bWave || bSolid) ? 2 : ((WaveStopCm >= 0.f) ? 1 : 0);
 			if (X2PhSeen >= 0 && X2PhSeen != 2 && Ph == 2) { X2Flash = 1.f; }
 			X2PhSeen = Ph;
+			if (SeenAt < 0.0) { SeenAt = W->GetTimeSeconds(); }
 			X2Flash = FMath::Max(0.f, X2Flash - DeltaSeconds / 0.35f);
 			const float PhX = (Ph == 1) ? 1.f + FMath::Clamp(1.f - (SolidTime - Now - Lead) / FMath::Max(XGearCCCfg::AltP(TEXT("WaveSettleSec"), Alt::WaveSettleSec), 0.05f), 0.f, 1.f) : float(Ph);
 			PhXSeen = PhX;
@@ -790,7 +791,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			{
 				if (!M) { continue; }
 				M->SetScalarParameterValue(TEXT("Phase"), (X2Ally & 8) != 0 ? PhX : float(Ph));   // 🔴 磨き込みの材 = 止まってから固まるまで 1 → 2 を連続で（面ごとに時刻がずれて固まる）
-				M->SetScalarParameterValue(TEXT("Grow"), GrowK);
+				M->SetScalarParameterValue(TEXT("Grow"), (X2Ally & 8) != 0 && bWave ? FMath::Clamp(float(W->GetTimeSeconds() - SeenAt) / 0.14f, 0.f, 1.f) : GrowK);   // 🔴 磨き込みの材 = 手元で見えた時から 0.14 秒で、輪郭の中を面が床から灯る（輪郭は最初から全高 = 当たりと同じ）
 				M->SetScalarParameterValue(TEXT("Flash"), X2Flash * X2Flash);
 				if (Ser != X2HitSerial) { for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], H[k]); } }
 			}
@@ -798,10 +799,15 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			if (bCrest && EdgeSeen != int32(Mask))
 			{
 				// 🔴 RI1 段 1d: 節の左右の端 = 隣が在る 0 / 割れた・落ちた 1（割れた面の光）/ 壁の自然な端 0.35
+				const uint8 Fresh = (EdgeSeen >= 0) ? uint8(EdgeSeen & ~int32(Mask)) : uint8(0);   // 今 無くなった節 = 隣の割れ口が熱い（0.4 秒で冷める）
 				EdgeSeen = int32(Mask);
+				const float TmNow = float(W->GetTimeSeconds());
 				for (int32 i = 0; i < NodeN && i < X2Mids.Num(); ++i)
 				{
 					if (!X2Mids[i]) { continue; }
+					if (i > 0 && (Fresh & (1 << (i - 1))) != 0) { EdgeHot[i].R = TmNow; }
+					if (i < NodeN - 1 && (Fresh & (1 << (i + 1))) != 0) { EdgeHot[i].G = TmNow; }
+					X2Mids[i]->SetVectorParameterValue(TEXT("EdgeT"), EdgeHot[i]);
 					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeL"), i == 0 ? ((X2Ally & 8) != 0 ? 0.50f : 0.35f) : ((Mask & (1 << (i - 1))) ? 0.f : 1.f));
 					X2Mids[i]->SetScalarParameterValue(TEXT("EdgeR"), i == NodeN - 1 ? ((X2Ally & 8) != 0 ? 0.50f : 0.35f) : ((Mask & (1 << (i + 1))) ? 0.f : 1.f));
 				}
