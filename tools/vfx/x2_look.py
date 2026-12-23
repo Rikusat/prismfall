@@ -6,7 +6,7 @@
 
    使い方: from x2_look import Look; L = Look(W, H, cam=…, pitch=…, fov=88, bg="…jpg"); L.draw("IceDisc", "IcePlate", pos=…, …); L.render("出す.png")
 """
-import math
+import math, tempfile, shutil
 import os
 import runpy
 import subprocess
@@ -200,8 +200,7 @@ class Look:
 
     def render(self, out, sheet_cols=0, label=True, crop=None, scale=1.0, bloom=0.12, save=True):
         exe = _exe()
-        wk = OUT + "/wk_" + self.name
-        os.makedirs(wk, exist_ok=True)
+        os.makedirs(OUT + "/live", exist_ok=True); wk = tempfile.mkdtemp(prefix=self.name + "_", dir=OUT + "/live").replace("\\", "/")      # その回だけの置き場 = 読み終えたら自分の分だけ片付ける（1 回 60〜350 MB が残り続けて C: を食っていた）
         W, H = self.W * self.ss, self.H * self.ss
         asp = self.W / self.H
         near, far = 10.0, 60000.0
@@ -283,6 +282,9 @@ class Look:
         r = subprocess.run([exe.replace("/", "\\"), wk + "/scene.txt"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if "OK" not in r.stdout:
             raise SystemExit("🔴 下見の道具: " + (r.stdout + r.stderr)[-3000:])
+        FR = [np.fromfile("%s/f_%d.raw" % (wk, n), np.float16) for n in range(len(self.frames))]
+        if not os.environ.get("X2_KEEP"):
+            shutil.rmtree(wk, ignore_errors=True)
         if self.bg:
             b = np.asarray(Image.open(self.bg).convert("RGB").resize((W, H), Image.LANCZOS), np.float32) / 255.0
             bgl = untone(b)
@@ -290,7 +292,7 @@ class Look:
             bgl = np.full((H, W, 3), 0.35)
         ims = []
         for n in range(len(self.frames)):
-            a = np.fromfile("%s/f_%d.raw" % (wk, n), np.float16).reshape(H, W, 4).astype(np.float32)
+            a = FR[n].reshape(H, W, 4).astype(np.float32)
             lin = a[..., :3] + bgl * (1.0 - np.clip(a[..., 3:4], 0, 1))
             if self.ss > 1:
                 s = self.ss; lin = np.minimum(lin, 24.0).reshape(self.H, s, self.W, s, 3).mean((1, 3))
