@@ -67,7 +67,7 @@ def pv_mats():
             c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
         if d.get("lit5"):
             i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
-            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """NR5_ float3 cl5 = LT.lit(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + (em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + GLI5_ * gl5 * lerp(1.0, sh, dn5)) * (saturate(ao) / EMAO_); clip(mask - 0.5); return float4(cl5, 1.0);""".replace("GLI5_", XS.GLI5).replace("EMAO_", XS.EMAO).replace("MUL5_", XS.MUL5).replace("FRO5_", XS.FRO5).replace("NR5_", XS.NR5) % nw
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + (em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + GLI5_ * gl5 * lerp(1.0, sh, dn5)) * (saturate(ao) / EMAO_); clip(mask - 0.5); return float4(cl5, 1.0);""".replace("GLI5_", XS.GLI5).replace("EMAO_", XS.EMAO).replace("MUL5_", XS.MUL5).replace("FRO5_", XS.FRO5) % nw
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
             e["opaque"] = True
