@@ -12,7 +12,7 @@ RI=7; F=""
 case "$N" in
   74a)  R=0; K="$KA";; 74b) R=2; K="$KB";; 74dm) R=1; K="$KD"; F="--moving";; 74j) R=4; K="$KJ";;
   74p)  R=0; K="$KA"; SV="$SV, xgear.CCRi74Late 3.2"; F="--burst";;   # 敵のディフェンダーの F を 3.2 秒遅らせる = 人が床に乗った後に突き出す（150 + 毎秒 40）= 網の監査 段 2b 1 巡目 N-13。🔴 2 巡目 気づき 5: 2.7 は余白が 0.07 秒だった（人が円に入る Tr 5.56・突き出し Tr 5.63）→ 3.2 = 約 0.57 秒
-  74f)  R=3; K="1.3:rmb|1.45:|2:w|4.4:b|6.2:|6.4:rmb|6.55:|12:"; SV="$SV, xgear.CCRi74Late 2.7, xgear.CCSpdLog 6"; CL="$CL, xgear.CCSpdLog 6"; F="--air";;   # 🔴 監査 2 巡目 判断できない 2: 飛んでいる機体（役 3 の右クリック）を形 A で。場 = Tr 4.23・突き出し 5.63・終わり 12.23（人は宙）→ 右クリック Tr 6.9 → 約 1.2 秒で床
+  74f)  R=3; K="3:rmb|+0.15:|+0.6:w|+2.4:b|+1.8:|+0.2:rmb|+0.15:|+5:"; SV="$SV, xgear.CCRi74Late 5.0, xgear.CCSpdLog 6"; CL="$CL, xgear.CCSpdLog 6"; F="--air";;   # 🔴 監査 2 巡目 判断できない 2: 飛んでいる機体（役 3 の右クリック）を形 A で。場 = Tr 6.5・突き出し 7.9（人は宙）・終わり 14.5 → 右クリック Tr 約 9 → 約 1.2 秒で床。🔸 起動の直後は約 3 秒止まる = 早い時刻のキーは同じフレームにまとめて消えた → 3 秒から「+秒」で
   74n2) R=2; RI=0; K="3:w|7:b|8.5:|14:q|15.5:|28.5:q|30:"; F="--neg";;
   74dn) R=1; K="$KD"; SV="$SV, xgear.CCRiOwnExclOff 1"; F="--moving --negown";;
   74jn) R=4; K="$KJ"; SV="$SV, xgear.CCRiDecoyNoCopy 1"; F="--negcopy";;
