@@ -17,6 +17,7 @@ if [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ]; then
   [ -n "$NEW" ] && { echo "🔴 結果 gj_$N.txt は $NEW より古い = 使わない。別の札で回す"; exit 8; }
 fi
 [ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/board/run_ready.sh ri1s2b_$N $A | tail -1 | cut -c1-60
+[ -e /c/xgear_tools/ri1s2b/gj_$N.txt ] || { echo "🔴 起きていない（包みが断った）= 待たずに終わる"; exit 5; }
 $J wait $N --dir $D 560 | tail -1 | cut -c1-70
 cat /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.done 2>/dev/null
 grep -n 'error\|エラー\|🔴' /c/xgear_tools/ri1s2b/gates/ri1s2b_$N.txt 2>/dev/null | head -20 | cut -c1-300
