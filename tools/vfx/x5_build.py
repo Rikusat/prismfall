@@ -614,9 +614,68 @@ def g_ice(out):
 NP = 14
 
 
+def poly_vol(f):
+    """凸の多面体の体積と重心"""
+    c = np.mean([p for g in f for p in g], 0); v = 0.; m = np.zeros(3)
+    for g in f:
+        q = np.array(g, float) - c
+        for i in range(1, len(q) - 1):
+            w = abs(np.dot(q[0], np.cross(q[i], q[i + 1]))) / 6; v += w; m += w * (q[0] + q[i] + q[i + 1]) / 4
+    return v, c + m / max(v, 1e-9)
+
+
+def spike_shards(out, pol, seed=29):
+    """場の終わりに杭が割れて落ちる塊: 杭 1 本の形そのものを平面で割る（割れた瞬間の輪郭 = 立っていた杭と同じ）。
+    UV0 = (いちばん近い縁までの距離 cm, 杭の番号 × 4 + 種類 0 外の面・1 割れ口・2 細かい欠片) / UV1 = 塊の中心 xy（場の中の場所）/ UV2 = (中心 z, 塊の乱数) / UV3 = (杭の乱数 rs, 塊の半径 cm) / 色 = 回る軸 + 面の乱数"""
+    g = np.random.default_rng(seed); V = []; T = []; cnt = [0, 0, 0]; nt = {0: (10, 15), 1: (6, 9), 2: (3, 5)}
+
+    def face(q, kd, si, c3, r0, rs, R, axc, o):
+        """面 1 枚 = 重心からの扇（縁までの距離を持つ）。o = 根元の場所"""
+        q = np.array(q, float); m = q.mean(0); n = np.zeros(3)
+        for i in range(len(q)):
+            n += np.cross(q[i] - m, q[(i + 1) % len(q)] - m)
+        l = np.linalg.norm(n)
+        if l < 1e-3:
+            return
+        n /= l; n = n if np.dot(n, m - c3) > 0 else -n; rn = g.random()
+        for i in range(len(q)):
+            A, B = q[i], q[(i + 1) % len(q)]; e = np.linalg.norm(B - A)
+            if e < .05:
+                continue
+            d = np.linalg.norm(np.cross(m - A, B - A)) / e; b = len(V); tr = [(m, d), (A, 0.), (B, 0.)]
+            if np.dot(np.cross(A - m, B - m), n) < 0:
+                tr = [tr[0], tr[2], tr[1]]
+            for p, dd in tr:
+                V.append([*(p + o), *n, dd, si * 4 + kd, c3[0] + o[0], c3[1] + o[1], c3[2], r0, rs, R, *axc, rn])
+            T.append([b, b + 2, b + 1])                      # UE の表 = 巻きが法線と逆
+    for si, q, faces, P, a, h, r, rs in pol:
+        o = np.array([q["bx"], q["by"], 0.]); L = [clip_poly([list(map(tuple, f)) for f in faces], (0., 0., -1.), 2.)]; tier = q["tier"]; want = int(g.integers(*nt[tier])); tries = 0
+        while len(L) < want and tries < 90:
+            tries += 1; vs = [poly_vol(f)[0] for f in L]; k = int(np.argmax(np.array(vs) * g.uniform(.55, 1., len(vs)))); X = np.array([p for f in L[k] for p in f]); c = X.mean(0); x = X - c; w, v = np.linalg.eigh(x.T @ x)
+            n = n3(v[:, 2] + n3(g.normal(size=3)) * g.uniform(.25, 1.05)); d = float(n @ (c + x[g.integers(len(x))] * g.uniform(-.38, .38))); U = clip_poly(L[k], tuple(n), d); W = clip_poly(L[k], tuple(-n), -d)
+            if len(U) < 4 or len(W) < 4 or min(poly_vol(U)[0], poly_vol(W)[0]) < .10 * vs[k]:
+                continue
+            L[k:k + 1] = [U, W]
+        for f in L:
+            _, c3 = poly_vol(f); R = max(np.linalg.norm(np.array(p) - c3) for u in f for p in u); r0 = g.random(); axc = n3(g.normal(size=3)) * .5 + .5; cnt[0] += 1
+            for u in f:
+                m = np.mean(u, 0); un = np.array(u, float); nn = np.zeros(3)
+                for i in range(len(un)):
+                    nn += np.cross(un[i] - m, un[(i + 1) % len(un)] - m)
+                nn /= max(np.linalg.norm(nn), 1e-9); old = any(abs(abs(float(nn @ pn)) - 1.) < 1e-3 and abs(float(pn @ m) - pd) < .05 for pn, pd in P); face(u, 0 if old else 1, si, c3, r0, rs, R, axc, o)
+        for _ in range({0: 26, 1: 10, 2: 4}[tier]):         # 細かい欠片 = 割れ目から散る
+            z = h * g.random() ** 1.3; e = n3(np.cross(a, g.normal(size=3))); c3 = a * z + e * r * g.uniform(.2, .8) * (1. - .55 * z / h); s_ = 2.2 + (9. if tier == 0 else 5.5) * g.random() ** 2.2; r0 = g.random(); axc = n3(g.normal(size=3)) * .5 + .5; cnt[1] += 1
+            if c3[2] < 3.:
+                continue
+            Q = [c3 + n3(np.array(u) + g.normal(size=3) * .35) * s_ * g.uniform(.6, 1.35) for u in ((1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1))]
+            for u in ((0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)):
+                face([Q[i] for i in u], 2, si, np.mean(Q, 0), r0, rs, s_, axc, o)
+    out.note("shd", dict(pieces=cnt[0], chips=cnt[1], tris=len(T))); return out.mesh("X5Shd", np.array(V, float), np.array(T, np.uint32))
+
+
 def g_spike(out, seed=5):
     """1 本ずつ形の違う凸の多面体（不揃いな 5〜7 面の柱 + 偏った先 + 欠け）。配置・背・時刻は今のまま。UV0 = (番号 + 根元 0.01〜先 0.99 の割合) / UV1 = 軸 xy / UV2 = (長さ, 飛び出す時刻) / UV3 = (先の形の乱数, 乱数)"""
-    rng = random.Random(seed); V = []; T = []; S = []; A = []; PL = []; nob = 0; rec = spike_rec()
+    rng = random.Random(seed); V = []; T = []; S = []; A = []; PL = []; nob = 0; rec = spike_rec(); pol = []
     for si, q in enumerate(rec):
         a = n3(q["ax"]); h = float(q["hh"]); r = float(q["br"]) * float(q["rmx"]); te = float(q["te"]); e1 = n3(np.cross([0, 0, 1.0] if abs(a[2]) < .98 else [1.0, 0, 0], a)); e2 = np.cross(a, e1)
         n = rng.choice([5, 6, 6, 6, 7]) if q["tier"] < 2 else rng.choice([4, 5, 6]); a0 = rng.uniform(0, 6.283); P = []
@@ -631,6 +690,7 @@ def g_spike(out, seed=5):
         P.append((-a, 30.0)); R = np.stack([e1, e2, a]); faces = [[tuple(np.array(p) @ R) for p in g] for g in box(r * 2.2, r * 2.2, h * 1.6)]; rs = rng.random()
         for nn, d in P:
             faces = clip_poly(faces, tuple(nn), d)
+        pol.append((si, q, faces, [(np.array(nn, float), float(d)) for nn, d in P], a, h, r, rs))
         for g in faces:
             g = np.array(g); c = g.mean(0); nrm = np.zeros(3)
             for i in range(len(g)):
@@ -658,7 +718,7 @@ def g_spike(out, seed=5):
     med = float(np.median([x[2] for x in A])); out.note("spike", dict(n=len(S), te_median=round(med, 4), hmax=round(max(x[3] for x in S), 1), no_bottom=nob))
     if abs(med - 1.40) > .005:
         raise SystemExit("🔴 杭の飛び出しの中央値が %.3f 秒（規則 = 1.40）" % med)
-    return [out.mesh("X5Spike", np.array(V, float), np.array(T, np.uint32)), out.npz("spk", S=np.array(S, np.float32), A=np.array(A, np.float32), PL=np.array(PL, np.float32))]
+    return [out.mesh("X5Spike", np.array(V, float), np.array(T, np.uint32)), spike_shards(out, pol), out.npz("spk", S=np.array(S, np.float32), A=np.array(A, np.float32), PL=np.array(PL, np.float32))]
 
 
 # ════ 金のオーラ ════
@@ -1164,7 +1224,7 @@ def g_flat(out):
 
 
 GROUPS = dict(rime=(g_rime, ["X5Rime_%d" % k for k in range(5)]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
-              spike=(g_spike, ["X5Spike", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
+              spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 
 def sha(p):

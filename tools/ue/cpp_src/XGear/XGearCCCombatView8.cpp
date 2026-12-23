@@ -140,9 +140,9 @@ bool AXGearCCCombatView::X3Ready()
 bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 LocalTeam, bool bLive)
 {
 	const float EndAge = Age - F.Life;
-	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
 	const bool bNeg = (GRiDemoNeg & 1) != 0;   // 1 = 層を全部抜く / 2 = 粒だけ抜く（粒が出ている事を画素の差で確かめる用）
 	const bool bX5 = GRiDemoOld == 0 && X5On(1);   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 網・材・粒とも DrawX5Field（下の X3 の粒は出さない）
+	if (Age < 0.f || EndAge > (bX5 ? 1.12f : KFieldEnd)) { return false; }   // 磨き込みの見え = 杭が塊に割れて落ち、床で消えるまで（外 → 内 0.42 秒 + 落ちる 0.7 秒）
 	if (bLive && GRiDemoNeg == 0 && !bX5)   // 磨き込みの見え = 粒も新しい網（X5Vap）が描く（前の粒は光を受けない白 = 夜に灰緑の煙に見えた）
 	{
 		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない

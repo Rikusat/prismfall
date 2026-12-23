@@ -115,6 +115,8 @@ def field(L, t, end=-1.0, spike="X5Spike", parts=os.environ.get("X5_PARTS", "fbc
             L.m5(nm); L.draw(nm, "X5Chunk", P=P, vp=L.lp, yaw=yaw)
     if "s" in parts:
         L.draw("X5Spike", spike, P=P, vp=L.lp, yaw=yaw)
+        if end >= 0.0:
+            L.m5("X5Shd"); L.draw("X5Shd", "X5Shd", P=P, vp=L.lp, yaw=yaw)
     if "v" in parts:
         L.m5("X5Vap"); L.draw("X5Vap", "X5Vap", P=P, vp=L.lp, yaw=yaw)
 
