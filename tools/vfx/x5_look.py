@@ -160,6 +160,8 @@ def run(w, out, ts):
         return L.render(out, sheet_cols=1 if w[:5] == "field" else 2)
     if w == "fieldb":
         L = scene("day", BLUE, bg=DAYB); L.frame("青"); field(L, 6.0); return L.render(out)
+    if w in ("f1", "f1b", "f2", "f2b", "f1n"):
+        b = w.endswith("b"); L = scene("night" if w == "f1n" else "day", BLUE if b else RED, bg=NIGHT if w == "f1n" else (DAYB if b else DAY), cam=(-302. if w[:2] == "f1" else -2002., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); field(L, (ts or [6.0])[0]); return L.render(out)
     if w == "spike":
         L = scene("day", W=960, H=720, cam=(-420, 60, 240), yaw=24., pitch=-9., fov=52.); L.frame("杭の近く"); field(L, 6.0); return L.render(out)
     if w in ("od", "odrun"):
@@ -176,6 +178,11 @@ def run(w, out, ts):
         L = scene(bg=NIGHT if w == "jellyn" else DAYB, expo=.595)
         for t in ts or [.35, .75, 1.15, 1.6]:
             L.frame("%.2f 秒" % t); jelly(L, (-200 + 700 * t, 60 + 160 * t, 215 - 30 * t), (1, .22, -.06 + .10 * math.sin(t * 6)), t)
+        return L.render(out, sheet_cols=2)
+    if w == "jback":
+        L = scene(bg=DAYB, W=960, H=540, expo=.595, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88.)
+        for t in ts or [.14, .28, .42, .60]:
+            u = t / .85; L.frame("撃つ側 %.2f 秒" % t); jelly(L, (120 + 1580 * u, 20 + 130 * u, 75 + 60 * math.sin(math.pi * u)), (1, .085, .10 * math.cos(math.pi * u)), t, sz=1.10 * (.70 + .30 * min(u / .25, 1)))
         return L.render(out, sheet_cols=2)
     if w == "jhit":
         L = scene(bg=DAYB, W=960, H=540, expo=.595)

@@ -869,7 +869,7 @@ def g_wall(out, seed=11, BEV=9.0, R=260.0):
             for r in range(nr + 1):
                 u = R * (r / nr) ** 1.5
                 for (x, y, dx, dy, w) in ((*a, ua), (*b, ub)):
-                    V.append([x + dx * u, y + dy * u, 2.5, 0, 0, 1, u, w, 999., .5, dx, dy, .5, 0., .5, 0., .5, nd / 4.])
+                    V.append([x + dx * u, y + dy * u, 6.0, 0, 0, 1, u, w, 999., .5, dx, dy, .5, 0., .5, 0., .5, nd / 4.])
             for r in range(nr):
                 q = k0 + r * 2; T.extend([[q, q + 1, q + 3], [q, q + 3, q + 2]])
         for sg in (1., -1.):
