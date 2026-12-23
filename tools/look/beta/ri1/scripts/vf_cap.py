@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+"""RI1 VFX の磨き込み: 技の見えを、試合の中で本物の技の道で出して撮る（CRIT_polish.md §4 の一覧・1 本 = 1 ジョブ）
+  形 = 固定の刻み 60 コマ / 秒（-UseFixedTimeStep -FPS=60）・自機の追いカメラ・JPG を直接書く口 xgear.CCCap（_archive を通らない）。
+  時刻 = 試合の時計の台本（xgear.CCRoleScriptFile の行）。コマの秒 = 技が出てからの秒（ログの規則の行で測り直して、並べた画の札に書く）。
+使い方:
+  vf_cap.py run <札> <空 day|night|dark> <場面,場面…> [--vfx N] [--team 1|2] [--at room|mid|red|blue] [--res 1920x1080] [--extra "命令, 命令"] [--hud 0|1] [--w 640]
+     … 台本を書いて走らせ、C:/xgear_tools/ri1vfx/cap/<札>/ へ枚・ログ・並べた画（<場面>.jpg）を置く（包み xgear_job.py から起こす）
+  vf_cap.py sheet <札> [--w 640] [--cols 4]        … 並べた画だけ作り直す
+  vf_cap.py pick <札> <場面> <番号,番号…> <出す.jpg> [--crop x0,y0,x1,y1] [--w 960] [--cols 3]   … 選んだコマを大きく並べる
+場面 = F1 F2 F3 F6 F7 / O1 O2 O4 / W1 W2 W3 W5 / H1 H2（中身は下の表）
+"""
+import glob
+import io
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+REPO = "C:/Users/佐藤　陸/prismfall/prismfall"
+ROOT = "C:/xgear_tools/ri1vfx/cap/"
+UELOG = "C:/UE/XGear5/Saved/Logs/XGear5.log"
+AT = {"room": (0., -104., 0.), "mid": (0., -45., 90.), "red": (-57.4, -81.9, 55.), "blue": (57.4, 81.9, -125.)}
+FT = "0.10/0.20/0.30/0.38/0.45/0.55/0.70/0.85/1.00/1.15/1.25/1.35/1.42/1.50/1.65/2.00/3.00/5.00/7.90/8.05/8.20/8.32/8.45/8.60"
+FM = "0.45/1.00/1.42/1.65/3.00/5.00/7.90/8.20/8.40/8.60"
+OT = "0.03/0.08/0.12/0.18/0.25/0.35/0.50/1.00/1.70/2.40/3.50/3.95/4.05/4.12/4.20/4.30/4.45"
+# 場面 = (長さ 秒, [(秒, 命令)…], [(名, 始める秒, 秒の一覧 か "枚数 何フレームごと")…])。{C} = 置き場
+SC = {
+    # 自分の場（足元）
+    "F1": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")], [("F1", 1.0, FT)]),
+    # 敵の場（16 m 先に縁の全体が入る）
+    "F2": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:17:0"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F2", 1.0, FT)]),
+    # 遠い
+    "F3": (7.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:45:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F3", 1.0, "0.45/1.42/1.65/5.00")]),
+    # 場の中を走る（W → W + Space → 舵を振る）= 続くコマ
+    "F7": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:26:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15"), (2.2, "xgear.CCProtoKeys w"), (4.4, "xgear.CCProtoTurn 260 0.6"), (5.0, "xgear.CCProtoTurn -260 1.0"), (6.0, "xgear.CCProtoKeys w space"), (7.0, "xgear.CCProtoKeys")],
+           [("F7", 2.4, "36 8")]),
+    # オーラ: 自機
+    "O1": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:4"), (1.0, "xgear.CCVfxDo skill:e:0:0.15")], [("O1", 1.0, OT)]),
+    # オーラ: 敵 12 m
+    "O2": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:12:1.5"), (1.0, "xgear.CCVfxDo foeskill:e:0:0.15")], [("O2", 1.0, OT)]),
+    # オーラ: 遠い
+    "O4": (5.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:40:0"), (1.0, "xgear.CCVfxDo foeskill:e:0:0.15")], [("O4", 1.0, "0.25/2.00/3.50")]),
+    # オーラ: 走る・撃つ（続くコマ）
+    "O7": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:60:2"), (1.0, "xgear.CCVfxDo skill:e:0:0.15"), (1.1, "xgear.CCProtoKeys w lmb"), (3.0, "xgear.CCProtoTurn 300 1.0"), (4.0, "xgear.CCProtoTurn -300 1.0"), (5.4, "xgear.CCProtoKeys")], [("O7", 1.0, "30 9")]),
+    # 壁: 立ち上がり（本物の Q → 0.7 秒進んで もう一度 Q で止める）→ 続く姿 → 1 枚割れる（固まって 0.5 秒）→ 寿命の終わり
+    "W1": (12.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.2, "xgear.CCWallBreakTest 4"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.7, "xgear.CCProtoKeys q"), (1.85, "xgear.CCProtoKeys"), (12.4, "xgear.CCWallBreakTest 0")],
+           [("W1", 1.0, "0.05/0.12/0.20/0.35/0.60/0.75/0.82/0.90/1.00/1.10/1.20/1.35/1.50/1.55/1.58/1.62/1.66/1.72/1.80/1.95/2.15/2.40/2.80/4.00/9.00/9.70/9.80/9.88/9.95/10.05/10.20/10.40")]),
+    # 壁: 続く姿（敵の壁・14 m と 30 m）
+    "W2": (4.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1")], [("W2", 0.6, "0.40/0.90/1.60/2.40/3.20")]),
+    # 壁: 敵の壁を撃つ（続くコマ）
+    "W3": (9.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:34:0"), (0.6, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (8.0, "xgear.CCProtoKeys")], [("W3", 2.9, "42 7")]),
+    # 回復の弾: 撃つ側（味方 16 m・少し右）
+    "H1": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo skill:q:2:0.45")], [("H1", 1.0, "0.20/0.42/0.50/0.55/0.62/0.70/0.80/0.90/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
+    # 回復の弾: 受ける側（味方のサポートが 16 m 先から自機へ）
+    "H2": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo allyskill:q:2:0.45")], [("H2", 1.0, "0.42/0.55/0.70/0.85/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
+}
+SKY = {"day": "xgear.CCSkyT 90", "night": "xgear.CCSkyT 330, xgear.CCNightT 300", "dark": "xgear.CCDarkNow 1"}
+RULE = {"F": r"\[CC-RI\] t=([\d.]+) スローフィールド XGear", "O": r"\[CC-RI\] t=([\d.]+) オーバードライブ XGear\S+（", "H": r"\[CC-RI\] t=([\d.]+) 回復の弾 XGear"}
+
+
+def opt(name, dv=None):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else dv
+
+
+def build(tag, scenes, at):
+    d = ROOT + tag + "/"
+    x, y, yaw = AT[at]
+    rows, t = [], 2.0
+    for s in scenes:
+        dur, cmds, caps = SC[s]
+        for dt, c in cmds:
+            rows.append((t + dt, "xgear.CCVfxDo me:%g:%g:%g" % (x, y, yaw) if c == "me" else c))
+        for nm, dt, spec in caps:
+            n, ev = (spec.split() + ["1"])[:2]
+            rows.append((t + dt - 0.001, "xgear.CCCap %s%s %s %s %s" % (d, nm, n, ev, opt("--hud", "1"))))
+        t += dur
+    rows.append((t, "xgear.CCCapQuit %.2f" % (t + 0.2)))
+    rows.sort(key=lambda r: r[0])
+    io.open(d + "script.txt", "w", encoding="utf-8", newline="\n").write("\n".join("%.3f %s" % r for r in rows) + "\n")
+    return t
+
+
+def run():
+    tag, sky, scenes = sys.argv[2], sys.argv[3], sys.argv[4].split(",")
+    d = ROOT + tag + "/"
+    if os.path.isdir(d):
+        raise SystemExit("🔴 札 %s は在る（前の枚を上書きしない）" % tag)
+    os.makedirs(d)
+    end = build(tag, scenes, opt("--at", "room"))
+    ex = ["xgear.CCMatch 1", "xgear.CCPreSec 3", "xgear.CCBots 0", "xgear.CCMatchSec 400", "xgear.CCShotEvery 0", "xgear.CCShotEvent 0", "DisableAllScreenMessages", "xgear.CCMoveKind 1", "xgear.CCIdleFwd 0", "xgear.CCRi 7",
+          "xgear.CCRole 0", "xgear.CCTeamColor %s" % opt("--team", "2"), SKY[sky], "xgear.CCRiVfx %s" % opt("--vfx", "15")]
+    if opt("--extra"):
+        ex += [c.strip() for c in opt("--extra").split(",")]
+    ex.append("xgear.CCRoleScriptFile " + d + "script.txt")
+    env = dict(os.environ, XGEAR_FILM="1", XGEAR_FILM_RES=opt("--res", "1920x1080"), XGEAR_FILM_ARGS="-UseFixedTimeStep -FPS=60", MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
+    cmd = ["py", "-3", REPO + "/tools/xgear_ready.py", "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB", "--skip-content", "--skip-build", "--skip-pull", "--lookdev", "--kill",
+           "--lookdev-sec", str(int(90 + end * 2.5)), "--shots", "0", "--force-attack", "0", "--exec-extra", ", ".join(ex)]
+    io.open(d + "exec.txt", "w", encoding="utf-8").write(" ".join(sys.argv[2:]) + "\n" + ", ".join(ex) + "\n")
+    t0 = time.time()
+    with open(d + "ready.txt", "w", encoding="utf-8") as fh:
+        rc = subprocess.run(cmd, cwd=REPO, env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
+    shutil.copy2(UELOG, d + "ue.log")
+    log = io.open(d + "ue.log", encoding="utf-8", errors="replace").read()
+    cap = [ln.split("LogTemp: Warning: ", 1)[-1] for ln in log.splitlines() if "[CC-CAP]" in ln]
+    js = glob.glob(d + "*.jpg")
+    ok = rc == 0 and any("全部 済み" in c for c in cap) and not any("🔴" in c for c in cap) and "=== Critical error:" not in log
+    print("[VF-CAP] %s: rc %d・%.0f 秒・枚 %d（%.0f MB）・%s" % (tag, rc, time.time() - t0, len(js), sum(os.path.getsize(p) for p in js) / 1e6, "✅" if ok else "🔴 " + " / ".join(cap[-3:])[:300]))
+    sheet(tag)
+    return 0 if ok else 1
+
+
+def rows_of(tag, nm):
+    """その場面の (枚の道, 技が出てからの秒)。技の始まり = ログの規則の行（無ければ台本の始めた秒）"""
+    d = ROOT + tag + "/"
+    log = io.open(d + "ue.log", encoding="utf-8", errors="replace").read()
+    m = re.search(r"\[CC-CAP\] 始め %s: .*?試合 ([\d.]+) 秒" % re.escape(d + nm), log)
+    t0 = float(m.group(1)) if m else 0.0
+    if nm[0] in RULE:
+        c = [float(v) for v in re.findall(RULE[nm[0]], log) if float(v) >= t0 - 0.30]
+        if c:
+            t0 = min(c)
+    out = []
+    for ln in io.open(d + nm + ".txt", encoding="ascii", errors="replace"):
+        p = ln.split()
+        out.append(("%s%s_%04d.jpg" % (d, nm, int(p[0])), float(p[1]) - t0))
+    return out
+
+
+def tile(items, out, cols, w, crop=None):
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        ft = ImageFont.truetype("C:/Windows/Fonts/meiryo.ttc", max(12, w // 42))
+    except OSError:
+        ft = ImageFont.load_default()
+    ims = []
+    for p, lab in items:
+        a = Image.open(p).convert("RGB")
+        if crop:
+            W, H = a.size
+            a = a.crop((int(crop[0] * W), int(crop[1] * H), int(crop[2] * W), int(crop[3] * H)))
+        h = round(a.size[1] * w / a.size[0])
+        ims.append((a.resize((w, h), Image.LANCZOS), lab))
+    h = ims[0][0].size[1]
+    R = (len(ims) + cols - 1) // cols
+    S = Image.new("RGB", (cols * w, R * h))
+    dr = ImageDraw.Draw(S)
+    for i, (a, lab) in enumerate(ims):
+        x, y = (i % cols) * w, (i // cols) * h
+        S.paste(a, (x, y))
+        dr.text((x + 5, y + 3), lab, fill=(255, 255, 0), font=ft, stroke_width=2, stroke_fill=(0, 0, 0))
+    S.save(out, quality=90)
+
+
+def sheet(tag):
+    d = ROOT + tag + "/"
+    for f in sorted(glob.glob(d + "*.txt")):
+        nm = os.path.basename(f)[:-4]
+        if nm in ("script", "exec", "ready"):
+            continue
+        it = [(p, "%s %.2f 秒" % (nm, a)) for p, a in rows_of(tag, nm) if os.path.exists(p)]
+        if it:
+            tile(it, d + "s_" + nm + ".jpg", int(opt("--cols", "4")), int(opt("--w", "640")))
+            print("  並べた画 %ss_%s.jpg（%d 枚）" % (d, nm, len(it)))
+
+
+def pick():
+    tag, nm, idx, out = sys.argv[2:6]
+    it = rows_of(tag, nm)
+    sel = [(it[int(i)][0], "%s %s %.2f 秒" % (tag, nm, it[int(i)][1])) for i in idx.split(",")]
+    c = opt("--crop")
+    tile(sel, out, int(opt("--cols", "3")), int(opt("--w", "960")), tuple(float(v) for v in c.split(",")) if c else None)
+    print(out)
+
+
+if __name__ == "__main__":
+    k = sys.argv[1] if len(sys.argv) > 1 else ""
+    if k == "run":
+        sys.exit(run())
+    elif k == "sheet":
+        sheet(sys.argv[2])
+    elif k == "pick":
+        pick()
+    else:
+        print(__doc__)
