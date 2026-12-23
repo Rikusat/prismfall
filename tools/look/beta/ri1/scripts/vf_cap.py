@@ -30,6 +30,9 @@ AT = {"room": (0., -104., 0.), "mid": (0., -45., 90.), "red": (-57.4, -81.9, 55.
 FT = "0.10/0.20/0.30/0.38/0.45/0.55/0.70/0.85/1.00/1.15/1.25/1.35/1.42/1.50/1.65/2.00/3.00/5.00/7.90/8.05/8.20/8.32/8.45/8.60"
 FM = "0.45/1.00/1.42/1.65/3.00/5.00/7.90/8.20/8.40/8.60"
 OT = "0.03/0.08/0.12/0.18/0.25/0.35/0.50/1.00/1.70/2.40/3.50/3.95/4.05/4.12/4.20/4.30/4.45"
+FRT = [("xgear.CCRiVfxSkip 1", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 2", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 4", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 4096", "xgear.CCRiVfxSkip 0"),
+       ("xgear.CCRiLook 30", "xgear.CCRiLook 31"), ("showflag.decals 0", "showflag.decals 1"), ("showflag.translucency 0", "showflag.translucency 1"), ("showflag.directlighting 0", "showflag.directlighting 1"),
+       ("showflag.skylighting 0", "showflag.skylighting 1"), ("xgear.CCRiVfx 0", "xgear.CCRiVfx 15")]
 # 場面 = (長さ 秒, [(秒, 命令)…], [(名, 始める秒, 秒の一覧 か "枚数 何フレームごと")…])。{C} = 置き場
 SC = {
     # 自分の場（足元）
@@ -41,9 +44,10 @@ SC = {
     # 場の中を走る（W → W + Space → 舵を振る）= 続くコマ
     "F7": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:26:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15"), (2.2, "xgear.CCProtoKeys w"), (4.4, "xgear.CCProtoTurn 260 0.6"), (5.0, "xgear.CCProtoTurn -260 1.0"), (6.0, "xgear.CCProtoKeys w space"), (7.0, "xgear.CCProtoKeys")],
            [("F7", 2.4, "36 8")]),
-    # 場の中に止まった自機（場の真ん中の 6 m 先 = 日の当たる側）。映り込み → 場の光の陰 → 元 の順に描画の口を替えて、機体の照りの元を名指す
-    "FR": (9.4, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:32:-104:0"), (0.1, "xgear.CCVfxDo foe:-6:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15"), (3.6, "r.SSR.Quality 0"), (4.6, "r.SSR.Quality 2"), (5.6, "r.DistanceFieldAO 0"), (6.6, "r.DistanceFieldAO 1"), (7.4, "r.SSGI.Enable 0")],
-           [("FR", 1.0, "0.30/2.40/3.50/4.50/5.50/6.35/7.30")]),
+    # 場の中に止まった自機（場の真ん中の 6 m 先 = 日の当たる側）。0.5 秒ごとに見えの部品か描画の種類を 1 つだけ切る = 見えの元を 1 回で名指す（組 = FRT の順）
+    "FR": (9.4, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:32:-104:0"), (0.1, "xgear.CCVfxDo foe:-6:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]
+           + [(1.0 + 2.4 + 0.5 * i, q) for i, (a, z) in enumerate(FRT) for q in ((FRT[i - 1][1] if i else ""), a) if q],
+           [("FR", 1.0, "/".join("%.2f" % (2.3 + 0.5 * i) for i in range(len(FRT) + 1)))]),
     # オーラ: 自機
     "O1": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:4"), (1.0, "xgear.CCVfxDo skill:e:0:0.15")], [("O1", 1.0, OT)]),
     # オーラ: 敵 12 m
