@@ -39,10 +39,18 @@ X5S = runpy.run_path(VFXDIR + r"\x5_shaders.py")
 X5_TEX = {"X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True)}
 
 
+STAGE = {"vs": False}   # 押し出しの式（頂点の段）を組み立てている間だけ True
+
+
 def x5_input(m, nm, x, y, d, team, name):
-    """段 30 に無い入力だけ足す: Exk = 露出に合わせた倍率（材の表 ExpK）"""
+    """段 30 に無い入力だけ足す: Exk = 露出に合わせた倍率（材の表 ExpK）/ Lp = 押し出す前の網の中の位置（段 30 の PreSkinnedPosition は頂点の段でしか読めない = 画素の段は LocalPosition）"""
     if nm == "Exk":
         return mpc_scalar(m, "ExpK", x, y)
+    if nm == "Lp" and not STAGE["vs"]:
+        lp = ex(m, unreal.MaterialExpressionLocalPosition, x, y)
+        lp.set_editor_property("included_offsets", unreal.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        lp.set_editor_property("local_origin", unreal.LocalPositionOrigin.INSTANCE)
+        return lp
     return _input30(m, nm, x, y, d, team, name)
 
 
@@ -160,7 +168,9 @@ def make_x5(key, d, team):
             nf = d.get("nf") or (70.0, 150.0)
             con(near_fade(m, mask(m, cu, False, -700, 220, name), name, near=float(nf[0]), span=float(nf[1])), "", P.MP_OPACITY, name, "不透明度")
     if d.get("wpo"):
+        STAGE["vs"] = True
         wo = G["x2_custom"](m, d, team, name, d["wpo"], d["wpo_inputs"], unreal.CustomMaterialOutputType.CMOT_FLOAT3, -1100, 1500, f"X5Wpo{key}", G["X2S"]["PRELUDE2_VS"])
+        STAGE["vs"] = False
         tr = ex(m, unreal.MaterialExpressionTransform, -600, 1500)
         tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
         tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
