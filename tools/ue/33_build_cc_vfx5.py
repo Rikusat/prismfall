@@ -36,7 +36,8 @@ mel, eal, at = G["mel"], G["eal"], G["at"]
 X5S = runpy.run_path(VFXDIR + r"\x5_shaders.py")
 
 # 絵: 名前 → (U を繰り返す, V を繰り返す)
-X5_TEX = {"X5Flat": (False, False), "X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True), "X5Frs": (True, True), "X5WlR": (False, False)}
+X5_TEX = {"X5Flat": (False, False), "X5MacA": (False, False), "X5MacB": (False, False), "X5Ctr": (False, False), "X5SlA": (True, True), "X5SlB": (True, True), "X5Crk": (True, True), "X5Fct": (True, True), "X5Frs": (True, True), "X5WlR": (False, False), "X5Rnd": (True, True)}
+X5_RAW = {"X5Rnd"}   # 数の表として読む絵 = 圧縮しない・段を作らない
 
 
 STAGE = {"vs": False}   # 押し出しの式（頂点の段）を組み立てている間だけ True
@@ -106,7 +107,9 @@ def x5_textures(names):
         if tex is None:
             raise RuntimeError(f"🔴 絵を取り込めない: {path}")
         tex.set_editor_property("srgb", False)
-        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if nm in X5_RAW else unreal.TextureCompressionSettings.TC_MASKS)
+        if nm in X5_RAW:
+            tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
         tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)   # 床と壁の絵 = 斜めから見る = aniso で読む組（段 1d の学び）
         tex.set_editor_property("never_stream", True)
         tex.set_editor_property("address_x", unreal.TextureAddress.TA_WRAP if wu else unreal.TextureAddress.TA_CLAMP)
@@ -153,16 +156,20 @@ SDDEF = ("#define SDO5(o) CalcSceneDepth(clamp(SvPositionToBufferUV(Parameters.S
          "#define VR5 ((float3)ResolvedView.ViewRight)\n#define VU5 ((float3)ResolvedView.ViewUp)\n#define FP5 (0.5 * ResolvedView.ViewSizeAndInvSize.x * ResolvedView.ViewToClip[0][0])\n")
 
 
+# VELP5 = 「動きの向き」を書く段だけ 1（式の頭で、濃さだけの短い形を返して抜ける = 重い色の計算を 2 度しない）
+VPDEF = "#if defined(STEREO_MOTION_VECTORS)\n#define VELP5 1\n#else\n#define VELP5 0\n#endif\n"
+
+
 def x5_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
     """段 30 の x2_custom と同じ + 床の地図の口 FMap（部品ごとに絵を差し替えられる = C++ が場ごとの地図を入れる。既定 = 平らな床）"""
-    fm, sd = "FMAP5(" in code, "SDO5(" in code
-    if not fm and not sd:
+    fm, sd, vp = "FMAP5(" in code, "SDO5(" in code, "VELP5" in code
+    if not fm and not sd and not vp and not (X5_RAW & set(d.get("tex", []))):
         return G["x2_custom"](m, d, team, name, code, inputs, out_type, x, y, desc, prelude)
     if sd and "Sdp" not in inputs:
         raise RuntimeError(f"🔴 {name}: 隣の画素の奥行きを読む式に Sdp の口が無い")
     px = out_type == unreal.CustomMaterialOutputType.CMOT_FLOAT4
     names = list(inputs) + list(d.get("params", {})) + list(d.get("vparams", {})) + (list(d.get("tex", [])) if px else []) + (["FMap"] if fm else [])
-    cu = G["custom"](m, (FMDEF if fm else "") + (SDDEF if sd else "") + G["XS"]["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
+    cu = G["custom"](m, (FMDEF if fm else "") + (SDDEF if sd else "") + (VPDEF if vp else "") + G["XS"]["PRELUDE"] + " " + prelude + " " + code, out_type, names, x, y, desc)
     yy = y - 400
     for nm in inputs:
         link(G["x2_input"](m, nm, x - 500, yy, d, team, name), "", cu, nm, name); yy += 110
@@ -183,7 +190,7 @@ def x5_custom(m, d, team, name, code, inputs, out_type, x, y, desc, prelude):
         if nm == "FMap":
             e.set_editor_property("parameter_name", "FMap")
         e.set_editor_property("texture", tex)
-        e.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        e.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR if nm in X5_RAW else unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
         link(e, "", cu, nm, name); yy += 130
     return cu
 

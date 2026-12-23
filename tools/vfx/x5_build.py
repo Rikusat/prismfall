@@ -1384,12 +1384,17 @@ def g_rime(out):
     return r
 
 
+def g_rnd(out, N=256, seed=71):
+    """3 次元の雑音を絵 1 枚読みで引く表: R = 白い雑音・G(u, v) = R(u + 37, v + 239)（1 段上の断面）・B と A = 別の白い雑音（B も A も同じずらし無し）。🔴 圧縮しない・段を作らない（33 の X5_RAW）"""
+    g = np.random.default_rng(seed); r = np.floor(g.random((N, N)) * 256) / 255.; r = np.clip(r, 0, 1); q = np.roll(np.roll(r, -37, 1), -239, 0); return [out.tex("X5Rnd", np.dstack([r, q, g.random((N, N)), g.random((N, N))]))]
+
+
 def g_flat(out):
     """床の地図の仮の絵（平ら・全部が床）= 場ごとの地図が測り終わるまでと、地図の無い時に使う"""
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

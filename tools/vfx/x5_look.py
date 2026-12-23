@@ -53,7 +53,7 @@ def _arr(nm, a):
 
 _big = sorted(range(len(SPK["S"])), key=lambda i: -SPK["S"][i][3])[:18]
 SHPRE = _arr("SHS", SPK["S"][_big]) + _arr("SHA", SPK["A"][_big]) + "static const int NSH = 18;\n"
-PRE = "#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n#define Exk 1.0\n" + ("#define FMAP5(q) float4((q).y > 500.0 ? 45.0 : 0.0, (q).x < -600.0 ? 0.0 : 1.0, 0.0, 0.0)\n" if os.environ.get("X5_PIT") else "#define FMAP5(q) float4(0.0, 1.0, 0.0, 0.0)\n")      # 床の地図（X5_PIT=1 = 左が穴・奥が 45 cm の段の試し）
+PRE = "#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n#define Exk 1.0\n#define VELP5 0\n" + ("#define FMAP5(q) float4((q).y > 500.0 ? 45.0 : 0.0, (q).x < -600.0 ? 0.0 : 1.0, 0.0, 0.0)\n" if os.environ.get("X5_PIT") else "#define FMAP5(q) float4(0.0, 1.0, 0.0, 0.0)\n")      # 床の地図（X5_PIT=1 = 左が穴・奥が 45 cm の段の試し）
 
 SD5 = """static float2 g_sp5;
 float SDF5_(float2 p) { uint w; uint h; SDepth.GetDimensions(w, h); return SDepth.Load(int3(clamp(p, 0.0, float2(w, h) - 1.0), 0)); }
@@ -378,7 +378,7 @@ def check():
         for a in args:
             t = a.split()[0]; call.append("k5[%d]%s" % (n, dict(float=".x", float2=".xy", float3=".xyz", float4="")[t])); n += 1
         outs = d.get("outs", []) if part == "code" else []; decl = "".join("Texture2D %s; SamplerState %sSampler;\n" % (t, t) for t in list(d.get("tex", [])) + (["FMap"] if "FMAP5(" in code else []))
-        src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n" + "#define FMAP5(q) Texture2DSampleLevel(FMap, FMapSampler, (q) / 3000.0 + 0.5, 0.0)\n" + STUB + "#define SDO5(o) (k5[60].x + dot(o, k5[60].yz))\n#define VR5 k5[61].xyz\n#define VU5 k5[62].xyz\n#define FP5 k5[63].x\n" + decl + X["PRELUDE"] + "\n" + (X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"]) + "\n"
+        src = ("#define Texture2DSample(T, S, UV) T.Sample(S, UV)\n#define Texture2DSampleLevel(T, S, UV, L) T.SampleLevel(S, UV, L)\n#define Texture2DSampleGrad(T, S, UV, X, Y) T.SampleGrad(S, UV, X, Y)\n" + "#define FMAP5(q) Texture2DSampleLevel(FMap, FMapSampler, (q) / 3000.0 + 0.5, 0.0)\n" + STUB + "#define VELP5 " + ("1" if os.environ.get("X5_VELP") else "0") + "\n" + "#define SDO5(o) (k5[60].x + dot(o, k5[60].yz))\n#define VR5 k5[61].xyz\n#define VU5 k5[62].xyz\n#define FP5 k5[63].x\n" + decl + X["PRELUDE"] + "\n" + (X["PRELUDE2"] if part == "code" else X["PRELUDE2_VS"]) + "\n"
                + "%s fn(%s%s)\n{\n%s\n}\n" % ("float4" if part == "code" else "float3", ", ".join(args), "".join(", inout float%s %s" % ("" if w == 1 else str(w), o) for o, w in outs), code.replace(";", ";\n"))
                + "float4 main(float4 p : SV_Position) : SV_Target { %s float4 r = %s; return r%s; }\n" % ("".join("float%s %s = 0; " % ("" if w == 1 else str(w), o) for o, w in outs), ("fn(%s)" if part == "code" else "float4(fn(%s), 1)") % ", ".join(call + [o for o, w in outs]), "".join(" + %s.%s" % (o, "x" if w == 1 else "xyzz") for o, w in outs)))
         src = src.replace("%s.x" % "oRo", "oRo").replace("oAo.x", "oAo"); f = tempfile.NamedTemporaryFile("w", suffix=".hlsl", delete=False, encoding="ascii"); f.write(src); f.close(); aso = f.name + ".txt"
