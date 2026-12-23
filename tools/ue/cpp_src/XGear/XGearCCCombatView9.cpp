@@ -457,8 +457,10 @@ void AXGearCCCombatView::DrawX5Charge(const AXGearCCPawn* P, float Held, float G
 {
 	if (!P || (GX5Skip & 16384) != 0) { return; }
 	const FRotator Yr(0.f, float(P->VisRoot ? P->VisRoot->GetComponentRotation().Yaw : P->GetActorRotation().Yaw), 0.f);
-	const FVector C = P->GetActorLocation() + X5VisOff(P) + Yr.RotateVector(FVector(150.f, 0.f, 18.f));
-	X5Draw(VK(689, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Yr, C, FVector(1.f - 0.6f * FMath::SmoothStep(0.06f, 0.30f, Gone))), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), -1.f, FMath::Max(Held, 0.001f), 1.f - FMath::SmoothStep(0.10f, 0.30f, Gone), 0.f, 0, 4.f, 1);
+	// 離したら 0.07 秒で弾の出る場所（機首の 1.7 m 前・0.7 m 上 = DrawX5Heal の出る瞬間）へ飛び込み、弾に替わる
+	const float Go = FMath::Clamp(Gone / 0.07f, 0.f, 1.f), Ge = Go * Go;
+	const FVector C = P->GetActorLocation() + X5VisOff(P) + Yr.RotateVector(FMath::Lerp(FVector(150.f, 0.f, 18.f), FVector(170.f, 0.f, 70.f), Ge));
+	X5Draw(VK(689, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Yr, C, FVector(1.f + 0.30f * Ge)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), -1.f, FMath::Max(Held, 0.001f), 1.f - FMath::SmoothStep(0.05f, 0.11f, Gone), 0.f, 0, 4.f, 1);
 	++NX5Lay[3];
 }
 

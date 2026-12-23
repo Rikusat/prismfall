@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v31"
+VER = "x5-v32"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -445,7 +445,7 @@ float2 q = UV; float r = length(q); float a = atan2(q.y, q.x); float en = smooth
 return float4(lerp(lime * 1.6, pale * 3.4, saturate(g * g + wv * 0.5)) * 3.2, saturate(g * (0.35 + 0.65 * sw) * en * 0.95 + wv * sw * sw * 0.22) * P2 / 3.2);"""
 HGLOW = """float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp; float3 dv = Lp - camL; float L0 = length(dv); dv /= max(L0, 0.001); float tS = Sdp / max(Pd, 0.001) * L0;
 float3 sg = float3(Ex.x * 1.12, Ex.y * 1.28, Ex.z * 2.3); float3 o = camL / sg; float3 k = dv / sg; float A = dot(k, k); float B = dot(o, k); float C = dot(o, o); float tm_ = -B / A; float mn = C - B * B / A; float sq = sqrt(A); float e1 = tanh(1.25 * sq * (min(tS, L0 + 900.0) - tm_)); float e0 = tanh(1.25 * sq * (0.0 - tm_)); float I = exp(-mn * 1.85) * saturate((e1 - e0) * 0.5);
-float3 pm = o + k * min(tm_, tS); float a = atan2(pm.y, pm.x + 1e-4) / 6.2831853; float rr = length(pm.xy); float4 n1 = Texture2DSampleLevel(Noise, NoiseSampler, float2(a * 2.0 + pm.z * 0.16 + P0 * 0.55, pm.z * 0.42 - a * 3.0 - P0 * 1.05), 1.0); float w = saturate(0.42 + 0.80 * smoothstep(0.28, 0.80, n1.b));
+float3 pm = o + k * min(tm_, tS); float a = atan2(pm.y, pm.x + 1e-4) / 6.2831853; float rr = length(pm.xy); float4 n1 = Texture2DSampleLevel(Noise, NoiseSampler, float2(pm.z * 0.24 - P0 * 0.90, a * 4.0 + pm.z * 0.05 + P0 * 0.25), 1.0); float w = saturate(0.42 + 0.80 * smoothstep(0.28, 0.80, n1.b));
 float en = smoothstep(0.0, 0.05, P0) * (1.15 * exp(-pow(max(P0 - 0.05, 0.0) / 0.13, 1.5)) + 0.95 * smoothstep(0.02, 0.22, P0) * pow(saturate(1.0 - P0 / 1.05), 0.9)); float fw5 = saturate(Ex.w - 1.0); float fl5 = smoothstep(0.0, 0.03, P0) * exp(-pow(max(P0 - 0.03, 0.0) / 0.085, 1.6)) * fw5; float g = I * w * en * lerp(0.70, 1.7, fw5) + pow(I, 0.70) * smoothstep(2.7, 0.9, mn) * fl5 * 0.70; float3 lime = Col.rgb * float3(0.92, 1.18, 0.35); return float4(lerp(lime * 1.7, float3(0.80, 1.0, 0.40) * 4.2, saturate(g * 1.5 - 0.15)) * 2.6, saturate(g * 1.05) * P2 / 2.6);"""
 OD_HEAD = """float kind = round(UV2.x); float id = round(UV1.x) / (kind < 0.5 ? 11.0 : (kind < 1.5 ? 84.0 : (kind < 2.5 ? 9.0 : 20.0))); float4 rq = round(float4(UV1.y, UV2.y, UV3.x, UV3.y) * 1000.0) / 1000.0; float r1 = rq.x; float r2 = rq.y; float r3 = rq.z; float r4 = rq.w;   // 補間した番号のまま乱数へ入れると砂の粒になる = 丸める
  float own = saturate(P3); float T0 = P0 + 0.20 * (1.0 - exp(-max(P0, 0.0) / 0.060));      // 出だしだけ早回し（0.05 秒で 0.16・0.12 秒で 0.29）
