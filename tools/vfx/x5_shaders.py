@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v27"
+VER = "x5-v28"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -17,7 +17,7 @@ float4 SunD = float4(x5s, 0.0); float4 SunC = float4(ResolvedView.DirectionalLig
 """ % (KS, KA, GL)
 PV_L = "float GLU = 1.0; SunC.rgb *= KL; SkyC.rgb *= KL;\n"
 # 光の色の中和: cmp5 = 日の色を打ち消す倍率（光を受ける材の基の色に KC だけ掛ける）/ glow5 = 場面の明るさに沿う「自分の光」の量（夜に昼の明るさで光らない・下限あり）
-NEU = """float3 lw5 = float3(0.2126, 0.7152, 0.0722); float sl5 = max(dot(SunC.rgb, lw5), 1e-5); float kl5 = max(dot(SkyC.rgb, lw5), 1e-5); float3 cmp5 = min(sl5 / max(SunC.rgb, sl5 * 0.35), 2.0); float dn5 = smoothstep(1.0, 2.4, sl5 / kl5);
+NEU = """float3 lw5 = float3(0.2126, 0.7152, 0.0722); float sl5 = max(dot(SunC.rgb, lw5), 1e-5); float kl5 = max(dot(SkyC.rgb, lw5), 1e-5); float3 cmp5 = min(sl5 / max(SunC.rgb, sl5 * 0.35), 2.0); float dn5 = smoothstep(1.9, 2.9, sl5 / kl5);
 float glow5 = dot(SkyC.rgb * 0.80 + SunC.rgb * 0.24, float3(0.3333, 0.3333, 0.3333)) * 0.72 + 0.20 * GLU;
 """
 NEUR = NEU + """SunC.rgb = lerp(SunC.rgb, float3(sl5, sl5, sl5), KN); SkyC.rgb = lerp(SkyC.rgb, kl5 * float3(0.74, 1.02, 1.36), KN * 0.8);
@@ -98,7 +98,7 @@ float kg = lerp(0.78, 0.30, saturate(0.06 + 0.52 * gid + 0.50 * gh + 0.24 * ged)
 float kd = lerp(kf, kg, gv); fro5 = saturate(1.0 - kd * 1.6); base = IC.dye(tm, saturate(kd * KD * 1.12)); base *= lerp(1.0, 0.93 + 0.14 * gfc, gv); float rd5 = saturate((t0.r - t0.b) * 1.5); base *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 1.01, 0.92), rd5);
 float2 mn = ma.gb * 2.0 - 1.0; float2 dn = float2(nz2.r - 0.5, nz2.b - 0.5); float men = gv * (1.0 - gv) * 4.0; n = normalize(float3(mn * 1.1 + dn * 0.07 * (1.0 - gv) + gn * (0.50 * gv + 0.18 * men) + (k0.g - k0.r) * 0.04 * (1.0 - gv), 1.0));
 ao = lerp(1.0, 0.45 + 0.55 * gao, gv) * lerp(0.55, 1.0, mb.g); ro = lerp(0.07, lerp(0.22, 0.52, gid), gv); ro = lerp(ro, 0.42, saturate(0.8 * ck));
-float ndv = saturate(dot(n, v)); float wetF = pow(1.0 - ndv, 4.0); float3 sk5 = kl5 * lerp(float3(0.84, 0.88, 1.26), float3(0.98, 0.90, 1.02), rd5); em = sk5 * (0.75 * wetF * (1.0 - gv) + 0.35 * men * wetF);                                                             // 濡れた面の空の映り
+float ndv = saturate(dot(n, v)); float wetF = pow(1.0 - ndv, 4.0); float3 sk5 = kl5 * lerp(float3(0.84, 0.88, 1.26), float3(0.98, 0.90, 1.02), rd5); em = sk5 * (0.75 * wetF * (1.0 - gv) + 0.35 * men * wetF) + lerp(float3(0.34, 0.56, 1.0), float3(0.66, 0.46, 1.0), rd5) * ((1.0 - dn5) * GLU * 0.16 * smoothstep(0.30, 0.62, nz.g * 0.6 + nz2.b * 0.4) * (wetF * (1.0 - gv) + 0.5 * men * wetF));                                                             // 濡れた面の空の映り
 em += t0 * lerp(t0, float3(1.0, 1.0, 1.0), 0.08) * (glow5 * KE * KU * lerp(0.50 + 0.30 * (1.0 - dep), 0.20 + 0.42 * (1.0 - gid) * (0.4 + 0.6 * ged), gv) * lerp(0.60 + 0.9 * k1.g + 0.5 * k1.r, 1.0, gv)) + (t0 * 0.6 + 0.4) * (glow5 * KE * KU * 0.55 * ck);
 glint = gv * step(0.62, gfc) * (0.35 + 0.65 * gid); gdir = normalize(float3(gn * 0.95 + (float2(gfc, gid) - 0.5) * 0.25, 0.62));
 float lip = smoothstep(9.0, 1.5, bd) * step(0.0, bd); base = lerp(base, IC.dye(tm, 0.10), lip * 0.45); ro = lerp(ro, 0.45, lip); mask = smoothstep(-fw * 0.6, fw * 0.6, bd); { float4 fm5 = FMAP5(pc); mask *= step(0.5 + 0.34 * (nz2.r - 0.5), fm5.g); }
@@ -612,12 +612,16 @@ def nc(s):
     return re.sub(r"//[^\n]*", "", s)
 
 # 光を受ける不透明の材の出口（UE）: 式 1 つから 色と抜き・法線（世界）・粗さ・遮り・発光
-NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.72 * nr5 + 0.42 * (1.0 - dn5) * (1.0 - saturate((t0.r - t0.b) * 1.5))) + em.r * nr5 * float3(0.0, 0.17, 0.27); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
+NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.12 * (1.0 - dn5)) + em.r * nr5 * float3(-0.06, 0.055, 0.115); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
 MUL5 = "lerp(lerp(t0 * 0.86 + 0.32, t0 * 0.46 + 0.62, saturate((t0.r - t0.b) * 1.5)), lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw), dn5)"      # 基の色に掛ける（昼 = 日の色の打ち消し・夜 = チームの色を少し）
-FRO5 = "lerp(lerp(t0 * 0.90 + 0.26, float3(1.66, 1.02, 1.32), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
+FRO5 = "lerp(lerp(t0 * 0.90 + 0.26, float3(1.30, 0.98, 1.36), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
+# 自分の光の戻し: 光を受ける材では UE が発光に材の陰り（AO）を掛ける（2026-12-23・陰り 0 の計器の床が真っ黒 = 発光も 0）。昼はそのまま・夜は割り戻す（氷の割れ目の内の光が痩せない）
+EMAO = "lerp(max(saturate(ao), 0.30), 1.0, dn5)"
+# 夜のきらめき: 月は弱い（日の 1/7）ので、小さい面のきらめきだけは自分の光で起こす
+GLI5 = "(lerp(SunC.rgb, float3(sl5, sl5, sl5), 0.8) * 3.0 + float3(0.90, 0.95, 1.0) * (GLU * 0.85 * (1.0 - dn5)))"
 OUT_LIT = ("""
-NR5_ float3 v5 = normalize(V); float gl5 = pow(saturate(dot(NWG, normalize(v5 + SunD.xyz))), 260.0) * glint; oNw = NW; oRo = saturate(ro); oAo = saturate(ao); oEm = em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + lerp(SunC.rgb, float3(sl5, sl5, sl5), 0.8) * gl5 * 3.0; return float4(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), mask);
-""").replace("MUL5_", MUL5).replace("FRO5_", FRO5).replace("NR5_", NR5)
+NR5_ float3 v5 = normalize(V); float gl5 = pow(saturate(dot(NWG, normalize(v5 + SunD.xyz))), 260.0) * glint; oNw = NW; oRo = saturate(ro); oAo = saturate(ao); oEm = (em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + GLI5_ * gl5) / EMAO_; return float4(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), mask);
+""").replace("MUL5_", MUL5).replace("FRO5_", FRO5).replace("NR5_", NR5).replace("GLI5_", GLI5).replace("EMAO_", EMAO)
 _ROT = "normalize(normalize(Ox) * %s.x + normalize(Oy) * %s.y + float3(0.0, 0.0, 1.0) * %s.z)"
 _P = dict(P0=-1.0, P1=-1.0, P2=1.0, P3=0.0)      # 既定 = まだ出ていない（材の数が届く前の 1 コマに出さない）
 _I = dict(KB=0.58, KC=1.04, KD=0.78, KE=1.0, KU=1.0, KW=0.62, KL=1.0)      # 氷の調子: 基の明るさ・日の色の打ち消し・しみの深さ・自分の光・すき間と横の面の光
@@ -625,8 +629,8 @@ _C = dict(Col=(1.0, 0.16, 0.20, 1.0))
 _T4 = "float4 Team3 = Col;\n"
 LITOUT = [("oNw", 3), ("oRo", 1), ("oAo", 1), ("oEm", 3)]
 MATS = {
-    "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + "\nif (DB > 0.5) { base = float3(0.0, 0.0, 0.0); fro5 = 0.0; glint = 0.0; ao = 1.0; ro = 1.0; t0 = float3(0.2, 0.5, 1.0); em = (DB < 1.5 ? float3(sl5, kl5, dn5 * 0.5) : (DB < 2.5 ? float3(Exk * 0.25, glow5, sl5 / kl5 * 0.1) : (DB < 3.5 ? SkyC.rgb : SunC.rgb))) / (1.0 + 0.42 * (1.0 - dn5)); }\n" + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
-                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I, DB=0.0), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
+    "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
+                   inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Chunk": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + CHUNK + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
                     inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["X5Fct"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(T5 + CHUNK_WPO), wpo_inputs=["UV", "UV1", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh"),
     "X5Slab": dict(prev=("P0", "P1"), lit5=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + SLAB + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,

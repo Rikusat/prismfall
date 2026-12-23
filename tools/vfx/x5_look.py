@@ -35,6 +35,9 @@ _SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
 for _k in LIGHTS:
     LIGHTS[_k]["SunE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SunC"], _SE)) + (0,); LIGHTS[_k]["SkyE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SkyC"], _KE)) + (0,)
     LIGHTS[_k]["SunC"], LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SunE"], LIGHTS[_k]["SkyE"]      # 式の中の SunC・SkyC も実の光（2026-12-23: 描画の太陽の値は π で割った後の値 = 白い面の明るさ）
+# 夜と終盤の暗闇は実物の材の中の値（材の光の値を画面に出した計器の撮り cal7・cal9 × 露出 0.595）
+for _k, _s, _y in (("night", (.230, .167, .149), (.120, .110, .265)), ("dark", (.0072, .006, .012), (.043, .038, .100))):
+    LIGHTS[_k]["SunC"] = LIGHTS[_k]["SunE"] = _s + (0,); LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SkyE"] = _y + (0,)
 SPK = XB.load_spk(D)
 XS.tables(SPK)
 for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む
@@ -64,7 +67,7 @@ def pv_mats():
             c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
         if d.get("lit5"):
             i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
-            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """NR5_ float3 cl5 = LT.lit(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""".replace("MUL5_", XS.MUL5).replace("FRO5_", XS.FRO5).replace("NR5_", XS.NR5) % nw
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """NR5_ float3 cl5 = LT.lit(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + (em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + GLI5_ * gl5 * lerp(1.0, sh, dn5)) * (saturate(ao) / EMAO_); clip(mask - 0.5); return float4(cl5, 1.0);""".replace("GLI5_", XS.GLI5).replace("EMAO_", XS.EMAO).replace("MUL5_", XS.MUL5).replace("FRO5_", XS.FRO5).replace("NR5_", XS.NR5) % nw
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
             e["opaque"] = True
