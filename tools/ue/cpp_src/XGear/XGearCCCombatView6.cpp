@@ -683,7 +683,10 @@ void AXGearCCCombatView::TickGap(float Dt)
 				const float OdOut = (Tw - G.OdEnd) / 0.35f;
 				if (bVis && (XGearCCCfg::RiLook() & 16) != 0 && (bOdNow || (OdOut >= 0.f && OdOut < 1.f)))
 				{
-					DrawX3Od(GK(P, 250), GK(P, 251), Pos, float(P->GetActorRotation().Yaw), G.bFloor && HeightM < 4.f, G.FloorZ, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn, CamP, G.Vel);
+					// 🔴 磨き込み: 機体の絵とカメラは刻みの間を補った位置（VisRoot）= 同じ位置に置く（規則の位置のままだと 18.75 m/s で最大 約 16 cm 震える）
+					const FVector PosO = bOd5 ? Pos + X5VisOff(P) : Pos;
+					const float YawO = (bOd5 && P->VisRoot) ? float(P->VisRoot->GetComponentRotation().Yaw) : float(P->GetActorRotation().Yaw);
+					DrawX3Od(GK(P, 250), GK(P, 251), PosO, YawO, G.bFloor && HeightM < 4.f, G.FloorZ, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn, CamP, G.Vel);
 				}
 			}
 			if (bGone) { continue; }

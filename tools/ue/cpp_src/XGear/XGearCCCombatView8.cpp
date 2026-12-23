@@ -142,8 +142,8 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 	const float EndAge = Age - F.Life;
 	if (Age < 0.f || EndAge > KFieldEnd) { return false; }
 	const bool bNeg = (GRiDemoNeg & 1) != 0;   // 1 = 層を全部抜く / 2 = 粒だけ抜く（粒が出ている事を画素の差で確かめる用）
-	const bool bX5 = GRiDemoOld == 0 && X5On(1);   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 網と材は DrawX5Field・粒は下の X3 の系をそのまま使う（砕けの紙吹雪 X3Shatter だけ出さない）
-	if (bLive && GRiDemoNeg == 0 && !(bX5 && (XGearCCFx2::RiVfxSkip() & 16) != 0))
+	const bool bX5 = GRiDemoOld == 0 && X5On(1);   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 網・材・粒とも DrawX5Field（下の X3 の粒は出さない）
+	if (bLive && GRiDemoNeg == 0 && !bX5)   // 磨き込みの見え = 粒も新しい網（X5Vap）が描く（前の粒は光を受けない白 = 夜に灰緑の煙に見えた）
 	{
 		// 副と地の層（Niagara・時間で進む本物だけ）。置く所は「その時に凍る輪・突き出す輪・砕ける輪」の上を、黄金角で回した点 = 乱数を使わない
 		UWorld* W = GetWorld();
@@ -186,7 +186,7 @@ bool AXGearCCCombatView::DrawX3Field(uint32 Obj, FX3Field& F, float Age, int32 L
 			F.NextMist = Age + 0.5f;
 			XGearCCFx2::GapFx(W, TEXT("X3Mist"), At(0.85f * FMath::Sqrt(FMath::Frac(0.381966f * float(F.EmitN)))), UpRot, true); ++NX3Fx[6];
 		}
-		if (!bX5 && EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける（磨き込みの見え = かけらの網が自分で落ちる）
+		if (EndAge >= 0.f && EndAge <= 0.45f && EndAge >= F.NextShat)   // 終わり: 外から内へ砕ける
 		{
 			F.NextShat = EndAge + 0.06f;
 			const float Fr = FMath::Clamp(1.f - EndAge / 0.42f, 0.08f, 1.f);
@@ -558,7 +558,8 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 		return (F < 0.3f) ? XEo(F / 0.3f) : 1.f - XEio((F - 0.3f) / 0.7f);
 	};
 	const bool b1c = GRiDemoOld == 3;   // 前の見え（段 1c）を並べる口
-	const FVector To = H.To.IsValid() ? HealTo(H.To.Get()) : H.ToPos;
+	const bool b5 = GRiDemoOld == 0 && X5On(4);   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 4）
+	const FVector To = H.To.IsValid() ? HealTo(H.To.Get()) + (b5 ? X5VisOff(H.To.Get()) : FVector::ZeroVector) : H.ToPos;
 	H.ToPos = To;
 	const float Dn = b1c ? 150.f : ((H.To.IsValid() && H.To->Move) ? H.To->HullHgtM * 50.f + H.To->Move->HoverCm() : 65.f);   // 行き先から相手の床まで
 	const float Lf = b1c ? 0.f : 90.f;   // 段 1c の行き先との高さの差（当たりの効果の上の端を同じ高さに置く）
@@ -613,7 +614,30 @@ bool AXGearCCCombatView::DrawX3Heal3(uint32 Obj, FX3Heal& H, float Tt, float Tw,
 	const FVector Pos = PathAt(U);
 	FVector Dir = PathAt(FMath::Min(U + 0.02f, 1.f)) - PathAt(FMath::Max(U - 0.02f, 0.f));
 	Dir.Z *= 0.35f; Dir = Dir.GetSafeNormal(); if (Dir.IsNearlyZero()) { Dir = Fh; }
-	if (GRiDemoOld == 0 && X5On(4)) { return DrawX5Heal(Obj, H, Tt, Tw, To, Dn, Pos, Dir, U, KSz, bNeg); }   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 4）: 道・時刻・行き先は同じ・体と当たりの描き方だけ替える
+	if (b5)   // 道・時刻・行き先は同じ・描き方だけ替える
+	{
+		// 飛んだ跡の 8 点: 通った所をそのまま残す（相手が動いても跡は動かない）。止めた姿（撮り用）は道の式から作る
+		static const float KWa[8] = { 0.f, 0.05f, 0.10f, 0.16f, 0.23f, 0.31f, 0.40f, 0.50f };
+		if (bLive && Tt <= H.Dur && (H.Wake.Num() == 0 || Tt > H.Wake.Last().W + 1e-4f)) { H.Wake.Add(FVector4f(FVector3f(Pos - H.From), Tt)); }
+		while (H.Wake.Num() > 2 && H.Wake[1].W < FMath::Min(Tt, H.Dur) - 0.6f) { H.Wake.RemoveAt(0); }
+		FVector4f Wk[8];
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const float Ta = FMath::Max(Tt - KWa[k], 0.f);
+			FVector3f Q;
+			if (bLive && H.Wake.Num() > 0)
+			{
+				int32 i = H.Wake.Num() - 1;
+				while (i >= 0 && H.Wake[i].W > Ta) { --i; }
+				const FVector4f A = i >= 0 ? H.Wake[i] : FVector4f(0.f, 0.f, 0.f, 0.f), B = H.Wake[FMath::Min(i + 1, H.Wake.Num() - 1)];
+				const float F = B.W > A.W + 1e-4f ? FMath::Clamp((Ta - A.W) / (B.W - A.W), 0.f, 1.f) : 0.f;
+				Q = FMath::Lerp(FVector3f(A.X, A.Y, A.Z), FVector3f(B.X, B.Y, B.Z), F);
+			}
+			else { Q = FVector3f(PathAt(JellyProg(Ta, H.Dur)) - H.From); }
+			Wk[k] = FVector4f(Q, KWa[k]);
+		}
+		return DrawX5Heal(Obj, H, Tt, Tw, To, Dn, Pos, Dir, U, KSz, bNeg, Wk);
+	}
 	const float Beat = Tt / KPulse;
 	const float C0 = Contract(Beat), C1 = Contract(Beat - 0.20f), C2 = Contract(Beat - 0.40f);   // 外 → 内 → 芯（0.12 秒ずつ遅れる）
 	const float Sz = 0.85f * KSz * XEo(Tt / 0.15f) * (0.70f + 0.30f * FMath::Clamp(U / 0.25f, 0.f, 1.f)) * (1.f - 0.25f * FMath::SmoothStep(0.6f, 1.f, U));   // 傘の半径 m（相手に近づくと少し縮む = 機体と名札を覆わない）
@@ -1038,7 +1062,7 @@ void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn*
 			FHitResult Hr;
 			Hn.H.FloorZ = W->LineTraceSingleByObjectType(Hr, Pp + FVector(0.f, 0.f, 80.f), Pp - FVector(0.f, 0.f, 800.f), ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX3RealFloor), false)) ? float(Hr.ImpactPoint.Z) : float(Pp.Z) - 60.f;
 		}
-		Hn.T0S = P->HealT0; Hn.HitSeq0 = P->HealHitSeq; Hn.Src = P;
+		Hn.T0S = P->HealT0; Hn.HitSeq0 = P->HealHitSeq; Hn.Src = P; Hn.H.Src = P;
 		Hn.bOwn = (P == Me); Hn.bFoe = (int32(P->Team) != Lt);
 		Hn.H.LockSec = Hn.bOwn ? FMath::Max(X3LockHeldSec, 0.30f) : -1.0e4f;   // ロックの印 = 撃った本人の画面だけ（届くまで残る）
 		Hn.Obj = 700 + (X3RealObjN++ % 200);
@@ -1081,6 +1105,11 @@ void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn*
 		DrawX3Heal3(690, X3LockH, -0.001f, Tw, false);
 		++NX3Real[6];
 	}
+	// 4) 溜め（磨き込み・手元だけ）: Q が使える間に押している間、機首の前の小さな結晶が光の糸を巻き込む。離した後は、弾が見えた瞬間に消える（往復の遅れの間は縮みながら残る・撃てなかった時も 0.3 秒で縮む）
+	const bool bCharge = bHold && Me->NetSkill.ReadyQ <= Ts && Me->NetSkill.SealUntil <= Ts && Me->NetSkill.StunUntil <= Ts;
+	if (bCharge) { if (X5HoldT0 < 0.f) { X5HoldT0 = Tw; } X5HoldRel = Tw; X5HoldSeq = Me->HealSeq; }
+	else if (X5HoldT0 >= 0.f && (!Me || Me->bDead || Me->HealSeq != X5HoldSeq || Tw - X5HoldRel > 0.30f || Tw < X5HoldRel)) { X5HoldT0 = -1.f; }
+	if (X5HoldT0 >= 0.f && Me && GRiDemoOld == 0 && X5On(4)) { DrawX5Charge(Me, Tw - X5HoldT0, Tw - X5HoldRel); }
 	if (Tw - X3RealLogT >= 10.f || Tw < X3RealLogT)
 	{
 		X3RealLogT = Tw;

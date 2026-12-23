@@ -202,7 +202,8 @@ private:
 	struct FX3Field { float T0 = 0.f; FVector Pos = FVector::ZeroVector; float Rm = 14.f; int32 Team = 0; float Seed = 0.f, YawDeg = 0.f, Life = 8.f;
 		float NextFrost = 0.f, NextChip = 0.f, NextMote = 0.f, NextShat = 0.f, NextMist = 0.f; int32 EmitN = 0; };   // Next* = 副と地の粒を次に出す秒（出してからの秒）
 	struct FX3Heal { float T0 = 0.f, LockSec = 0.f, Dur = 1.8f; FVector From = FVector::ZeroVector, ToPos = FVector::ZeroVector; TWeakObjectPtr<class AXGearCCPawn> To; TArray<FVector4f> Trail;
-		float NextShard = 0.f; bool bHitFx = false; float FloorZ = 0.f; };   // FloorZ = 撃った所の床の高さ（床の光を置く）
+		float NextShard = 0.f; bool bHitFx = false; float FloorZ = 0.f;   // FloorZ = 撃った所の床の高さ（床の光を置く）
+		TArray<FVector4f> Wake; TWeakObjectPtr<const class AXGearCCPawn> Src; };   // 磨き込み: Wake = 通った所（撃った所からの差 cm・撃ってからの秒）/ Src = 撃った機体（出る瞬間の光が機首に付いて動く）
 	TWeakObjectPtr<class UNiagaraComponent> X3Rib; float X3RibT0 = 0.f; FVector X3RibC = FVector::ZeroVector;   // リボンが組めるかの試し（動く出し手）
 	TArray<FX3Field> X3Fields;
 	TArray<FX3Heal> X3Heals;
@@ -248,7 +249,10 @@ private:
 	void DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg);
 	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const;   // 杭の材へ、後ろに居る機体 4 台の場所
 	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
-	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg);
+	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg, const FVector4f* Wk);   // Wk = 飛んだ跡の 8 点（撃った所からの差 cm・何秒前か）
+	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
+	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
+	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）
 	void AddX5Break(const FVector& NodeFloor, float YawDeg, int32 Node, int32 Team, float Push, float Gen);
 	float X5PushOf(const class AXGearCCWall* Wl, const FVector& NodeFloor) const;   // 破片の飛ぶ向き（壁の +X が 1）= 弾の当たった面の反対
 	int32 NTn3[3] = { 0, 0, 0 };   // 🔴 tune3: 描いた回り（0 = ドームの新しい見え / 1 = 加速パネル 案 A / 2 = 案 B）= 証人
