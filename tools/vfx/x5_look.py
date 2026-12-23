@@ -218,6 +218,21 @@ def run(w, out, ts):
             for i in range(5):
                 brk(L, (420, 0, 0), 0, i, t, 1., 0.)
         return L.render(out, sheet_cols=2)
+    if w in ("o2", "o2e", "j2", "j3", "o2n", "o2en", "j2n"):      # ゲームの撮りの枚（cap/a5・夜は cap/<X5_NBG>）を下敷きに、同じカメラで（オーラ 自機 / 敵 12 m・弾 撃つ側 / 受ける側）。露出の倍率 .595 = 試合の昼の値
+        C = "C:/xgear_tools/ri1vfx/cap/" + (os.environ.get("X5_NBG", "n1") if w.endswith("n") else "a5"); q = w.rstrip("n"); bg, cz = dict(o2=("O1_0000", 174.), o2e=("O2_0000", 174.), j2=("H1_0001", 175.1), j3=("H2_0000", 175.3))[q]
+        L = scene("night" if w.endswith("n") else "day", bg="%s/%s.jpg" % (C, bg), expo=.595 if not w.endswith("n") else 1.05, W=1280, H=720, cam=(-302.3, 0., cz), pitch=-8., yaw=0., fov=88.)
+        if q in ("o2", "o2e"):
+            p = (0, 0, 51) if q == "o2" else (1200, 150, 51)
+            for t in ts or [.12, .18, .25, .5, 1.0, 1.7, 2.4, 3.5]:
+                L.frame("%.2f 秒" % t); hull(L, p, yaw=0. if q == "o2" else 180.); aura(L, p, 0. if q == "o2" else 180., t, own=1 if q == "o2" else 0)
+        else:
+            a, b = np.array((150., 10., 70.)), np.array((1700., 150., 48.)); a, b = (a, b) if q == "j2" else (np.array((1550., 140., 70.)), np.array((0., 0., 48.)))
+            for u in ts or [.10, .25, .42, .60, .75, .90]:
+                t = u * .62; pos = a + (b - a) * u + np.array((0, 0, 60. * math.sin(math.pi * u))); d = (b - a) / np.linalg.norm(b - a) + np.array((0, 0, .11 * math.cos(math.pi * u))); L.frame("進み %.2f" % u)
+                if q == "j3":
+                    hull(L, (0, 0, 48))
+                jelly(L, pos, d, t + .02, sz=1.10 * (.70 + .30 * min(u / .25, 1)))
+        return L.render(out, sheet_cols=2)
     raise SystemExit("🔴 知らない場面: " + w)
 
 

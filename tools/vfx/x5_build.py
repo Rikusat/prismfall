@@ -758,7 +758,17 @@ def g_jelly(out, M=10, NTH=7, NSH=30):
     b = len(V)
     for (x, y) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         V.append([0, x * 100, y * 100, 1, 0, 0, x, y, 0, 0, 6, 0, 0, 0, 1, 1, 1, 1])
-    T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]]); V = np.array(V, float); T = np.array(T, np.uint32); key = -V[T].mean(1)[:, 0]; kd = V[T[:, 0], 10]
+    T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]])
+    SA, CA = 36, 5                                           # 口腕 4 枚 = 傘の中から後ろへ垂れるひだの帯（同心円の的に見せない）
+    for k in range(4):
+        b = len(V); q = [round(rng.random(), 3) for _ in range(3)]
+        for i in range(SA + 1):
+            for j in range(CA):
+                V.append([30 - 230 * i / SA, 30 * math.cos(k * 1.57) + j * 3, 30 * math.sin(k * 1.57) + j * 2, 0, 0, 1, i / SA, j / (CA - 1), float(k), q[0], 7, q[1], q[2], 0, 1, 1, 1, 1])
+        for i in range(SA):
+            for j in range(CA - 1):
+                p = b + i * CA + j; T.extend([[p, p + CA, p + CA + 1], [p, p + CA + 1, p + 1]])
+    V = np.array(V, float); T = np.array(T, np.uint32); key = -V[T].mean(1)[:, 0]; kd = V[T[:, 0], 10]
     key = np.where(kd == 6, -1e6, np.where(kd == 3, -40., key)); T = T[np.argsort(key, kind="stable")]           # にじみ → 頂に近い殻 → 縁
     return [out.mesh("X5Jelly", V, T, loose=True)]
 
