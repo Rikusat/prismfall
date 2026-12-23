@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v58"
+VER = "x5-v59"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -416,7 +416,7 @@ if (kind < 0.5) {
  float a = g1 * 6.2831853; float rad = lerp(70.0, 108.0, g2) * (1.0 + 0.35 * x); float3 c0 = float3(6.0 - lerp(150.0, 330.0, g2) * x, cos(a + x * 1.2) * rad, sin(a + x * 1.2) * rad - 30.0 * x * x);
  float ra = r1 * 20.0 + T0 * lerp(-5.0, 5.0, r4); float3 e1 = normalize(float3(sin(ra), cos(ra * 0.7), sin(ra * 1.3 + 1.0))); float3 e2 = normalize(cross(e1, float3(cos(ra * 0.9), 0.3, sin(ra)))); float z = lerp(5.0, 12.5, r2 * r2) * sin(saturate(x * 1.02) * 3.14159) * on * smoothstep(240.0, 760.0, length(camL - c0)); float i = round(UV.x);
  np = c0 + (i < 0.5 ? e1 * z * 1.5 : (i < 1.5 ? (-e1 * 0.6 + e2 * 0.55) * z : (-e1 * 0.5 - e2 * 0.62) * z)); np *= P3;
-} else if (kind < 6.5) { float3 c0 = float3(48.0, 0.0, 0.0); float3 f = normalize(camL - c0); float3 r = normalize(cross(float3(0.0, 0.0, 1.0), f)); float3 u = cross(f, r); np = c0 + (r * UV.x + u * UV.y) * 215.0 * (1.0 + 0.5 * P1); }
+} else if (kind < 6.5) { float3 c0 = float3(4.0, 0.0, 0.0); float3 f = normalize(camL - c0); float3 r = normalize(cross(float3(0.0, 0.0, 1.0), f)); float3 u = cross(f, r); np = c0 + (r * UV.x + u * UV.y) * 215.0 * (1.0 + 0.5 * P1); }
 else {
  float u = UV.x; float c2 = J.con(beat - 0.08 - 0.30 * u); float3 p = Lp; float d = saturate((56.0 - Lp.x) / 190.0); p.x = 50.0 + (Lp.x - 50.0) * (1.10 - 0.26 * c2); p.yz *= 1.0 + (0.42 - 0.62 * c2) * d; p = J.rot(p, float3(1.0, 0.0, 0.0), T0 * 0.55 + 0.25 * d * sin(T0 * 3.1)); p += Lag.xyz * (0.8 * d * d); p.z -= 16.0 * d * d; np = p * (1.0 - 0.45 * P1);
 }
@@ -424,7 +424,7 @@ return np * lerp(0.05, 1.0, P3) - Lp;"""
 JELLY = """float kind = round(UV2.x); float T0 = P0; float beat = T0 / 0.6; float3 v = normalize(V); float c0 = J.con(beat); float3 lime = Col.rgb * float3(0.92, 1.18, 0.35); float3 dark = float3(0.026, 0.235, 0.014); float3 pale = float3(0.80, 1.0, 0.42); float fade = 1.0 - P1;
 float far5 = smoothstep(420.0, 1050.0, Pd); float eo5 = smoothstep(0.84, 0.98, -dot(v, normalize(Ox))) * smoothstep(350.0, 800.0, Pd); P2 *= J.aim(Wp, Cp, Aim);
 if (kind > 5.5 && kind < 6.5) { float r = length(UV); float g = pow(saturate(1.0 - r), 2.6); float k = pow(saturate(1.0 - r / 0.30), 2.2); float a = atan2(UV.y, UV.x); float st = pow(saturate(1.0 - abs(UV.y) / (0.012 + 0.05 * saturate(1.0 - abs(UV.x) * 1.6))), 2.0) * pow(saturate(1.0 - abs(UV.x) * 1.35), 2.5);
- float3 kl6 = normalize(float3(-0.45, -0.35, 0.82)); float cb6 = J.con(beat - 0.10); float q6 = r * 215.0 / ((1.08 - 0.34 * cb6) * (1.0 - 0.10 * cb6) * 97.0); float ax6 = smoothstep(0.55, 0.92, abs(dot(v, normalize(Ox)))) * smoothstep(300.0, 640.0, Pd) * saturate(1.0 - P1 * 1.6); float3 fw6 = v; float3 rw6 = normalize(cross(float3(0.0, 0.0, 1.0), fw6) + float3(1e-4, 0.0, 0.0)); float3 uw6 = cross(fw6, rw6); float2 p6 = UV.xy * (q6 / max(r, 1e-4)) * 0.80; float an6 = T0 * 0.75 + 0.6; float ca6 = cos(an6); float sa6 = sin(an6); float tF = 9.0; float tG = 9.0; float tB = -9.0; float3 nF = fw6; float3 nB = -fw6; float id6 = 0.0;
+ float3 kl6 = normalize(float3(-0.45, -0.35, 0.82)); float cb6 = J.con(beat - 0.10); float k7 = max(length(Ox), 1e-4) * lerp(0.05, 1.0, P3); float d7 = length(Cp - Wp) / k7; d7 = sqrt(max(d7 * d7 - r * r * 46225.0, 100.0)); float s7 = dot(v, normalize(Ox)); float R7 = 1.0; [unroll] for (int j7 = 0; j7 < 4; j7++) { float t7 = 0.70 + 0.15 * j7; float3 b7 = J.bell(t7, 0.0, J.con(beat - 0.10 * t7)); R7 = max(R7, b7.y * d7 / max(d7 - (b7.x - 4.0) * s7, 40.0)); } float q6 = r * 215.0 / (R7 * 0.965); float ax6 = smoothstep(0.55, 0.92, abs(dot(v, normalize(Ox)))) * smoothstep(560.0, 980.0, Pd) * saturate(1.0 - P1 * 1.6); float3 fw6 = v; float3 rw6 = normalize(cross(float3(0.0, 0.0, 1.0), fw6) + float3(1e-4, 0.0, 0.0)); float3 uw6 = cross(fw6, rw6); float2 p6 = UV.xy * (q6 / max(r, 1e-4)) * 0.80; float an6 = T0 * 0.75 + 0.6; float ca6 = cos(an6); float sa6 = sin(an6); float tF = 9.0; float tG = 9.0; float tB = -9.0; float3 nF = fw6; float3 nB = -fw6; float id6 = 0.0;
  static const float3 IA[10] = { float3(1, 1, 1), float3(1, 1, -1), float3(1, -1, 1), float3(-1, 1, 1), float3(0, 0.618034, 1.618034), float3(0, -0.618034, 1.618034), float3(0.618034, 1.618034, 0), float3(-0.618034, 1.618034, 0), float3(1.618034, 0, 0.618034), float3(1.618034, 0, -0.618034) };
  [unroll] for (int i6 = 0; i6 < 10; i6++) { float3 a6 = IA[i6] * 0.57735; a6 = float3(a6.x, a6.y * ca6 - a6.z * sa6, a6.y * sa6 + a6.z * ca6); a6 = float3(a6.x * 0.921 + a6.z * 0.389, a6.y, a6.z * 0.921 - a6.x * 0.389); float dn6 = dot(a6, fw6); a6 *= dn6 < 0.0 ? -1.0 : 1.0; dn6 = max(abs(dn6), 1e-3); float pn6 = dot(a6, rw6) * p6.x + dot(a6, uw6) * p6.y; float ta = (0.7947 - pn6) / dn6; float tb = (-0.7947 - pn6) / dn6;
   if (ta < tF) { tG = tF; tF = ta; nF = a6; id6 = i6 + (dot(a6, IA[i6]) < 0.0 ? 10.0 : 0.0); } else if (ta < tG) { tG = ta; } if (tb > tB) { tB = tb; nB = -a6; } }
