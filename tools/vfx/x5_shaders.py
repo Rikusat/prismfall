@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v16"
+VER = "x5-v17"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -607,7 +607,7 @@ MATS.update({
     "X5OdPool": dict(code=nc(OD_RAMP + OD_POOL), inputs=["UV"], tex=["Noise"], params=dict(_Q), vparams=dict(_G), team=False, usage="mesh", nf=(60.0, 140.0)),
     "X5Jelly": dict(vel=0.30, code=nc(JX + JELLY), inputs=["UV", "UV1", "UV2", "UV3", "V", "Vc", "Wp", "Pd"], tex=["Noise"], params=dict(P0=0.0, P1=0.0, P2=1.0, P3=1.0), vparams=dict(_L), wpo=nc(JX + JELLY_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
     "X5JHit": dict(vel=0.30, code=nc(JX + HIT), inputs=["UV", "UV1", "UV2", "UV3", "V", "N", "Wp", "Ox", "Oy"], tex=["Noise"], params=dict(_Q), vparams=dict(_L), wpo=nc(JX + HIT_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
-    "X5Vap": dict(raw=True, vel=0.60, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + VAP_H + VAP), inputs=["UV", "UV1", "UV2", "UV3", "Vc", "V", "Pd", "Sdp", "Exk"], tex=["Noise"], params=dict(_P, KN=0.90, KL=1.0), vparams=dict(_C), wpo=nc(T5 + VAP_H + VAP_WPO), wpo_inputs=_VS + ["Vc"], wpo_local=True, team=False, usage="mesh", nf=(170.0, 260.0)),
+    "X5Vap": dict(raw=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + VAP_H + VAP), inputs=["UV", "UV1", "UV2", "UV3", "Vc", "V", "Pd", "Sdp", "Exk"], tex=["Noise"], params=dict(_P, KN=0.90, KL=1.0), vparams=dict(_C), wpo=nc(T5 + VAP_H + VAP_WPO), wpo_inputs=_VS + ["Vc"], wpo_local=True, team=False, usage="mesh", nf=(170.0, 260.0)),
     "X5Wake": dict(vel=0.40, prev=(), code=nc(JX + XW + WAKE), inputs=["UV", "UV1", "UV2", "UV3"], tex=["Noise"], params=dict(_Q), vparams=dict(_L, **_A8), wpo=nc(JX + XW + WAKE_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(90.0, 220.0)),
     "X5Cast": dict(vel=0.40, prev=("P0", "P1"), code=nc(JX + CAST), inputs=["UV", "UV1", "UV2", "UV3", "V", "Wp"], tex=[], params=dict(P0=-1.0, P1=0.0, P2=1.0, P3=0.0), vparams=dict(_L), wpo=nc(JX + CAST_WPO), wpo_inputs=_VS, wpo_local=True, team=False, usage="mesh", nf=(70.0, 170.0)),
     "X5JGlow": dict(code=nc(HGLOW), inputs=["Lp", "Wp", "Cp", "Ox", "Oy", "Pd", "Sdp"], tex=["Noise"], params=dict(_Q), vparams=dict(_L), team=False, usage="mesh", nf=(1.0, 2.0), onesided=True, nodepth=True),

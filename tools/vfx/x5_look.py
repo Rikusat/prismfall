@@ -307,10 +307,21 @@ def run(w, out, ts):
 STUB = "struct FV5 { float4 SkyIrradianceEnvironmentMap[8]; float4 SkyLightColor; };\nstruct FR5 { float4 DirectionalLightColor; float3 DirectionalLightDirection; };\ncbuffer CV5 { FV5 View; FR5 ResolvedView; float4 k5[64]; };\n"
 
 
+def rules():
+    """UE の決まりとのぶつかり（下見では出ない物）: 「動きの向き」（vel）を書く半透明の材は、場面の深さ（Sdp）を読めない = 材が丸ごと既定の材に落ちる（2026-12-23 content v13 で X5Vap）"""
+    bad = 0
+    for nm, d in XS.MATS.items():
+        for w, t in (("code", d.get("code", "")), ("wpo", d.get("wpo") or "")):
+            i = d.get("inputs" if w == "code" else "wpo_inputs") or []
+            if d.get("vel") and ("Sdp" in i or "Sdp" in t):
+                bad += 1; print("🔴 %s（%s）: 動きの向き（vel）と場面の深さ（Sdp）は一緒に使えない" % (nm, w))
+    return bad
+
+
 def check():
     """全部の材の式を fxc に通す: UE 用（描画の値の頭 = 型だけの仮の物）。落ちた物の名と行を出す"""
     import re
-    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"; X = Look5(W=64, H=64).X; T = dict(X["_TYPES"], Exk="float"); bad = 0
+    fxc = r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"; X = Look5(W=64, H=64).X; T = dict(X["_TYPES"], Exk="float"); bad = rules()
     from concurrent.futures import ThreadPoolExecutor
 
     def one(j):
