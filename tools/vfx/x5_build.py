@@ -1389,12 +1389,30 @@ def g_rnd(out, N=256, seed=71):
     g = np.random.default_rng(seed); r = np.floor(g.random((N, N)) * 256) / 255.; r = np.clip(r, 0, 1); q = np.roll(np.roll(r, -37, 1), -239, 0); return [out.tex("X5Rnd", np.dstack([r, q, g.random((N, N)), g.random((N, N))]))]
 
 
+def g_sws(out, W=1024, H=256, seed=23):
+    """光の帯の筋の絵（U の向きに流れる・左右がつながる）: R = 細く鋭い光の筋 / G = 太い筋の体 / B = ほどける順（0〜1 に均した・U へ長い筋の形）/ A = ゆるい大きな濃淡（0〜1 に均した）"""
+    r = np.random.default_rng(seed); X = np.arange(W); Y = (np.arange(H) + .5) / H
+
+    def strokes(n, lmin, lmax, tmin, tmax, bend, pw=2.0):
+        im = np.zeros((H, W), np.float64)
+        for _ in range(n):
+            u0 = r.random() * W; L = W * np.exp(r.uniform(np.log(lmin), np.log(lmax))); m = int(L); k = np.arange(m) / max(m - 1, 1); v0 = r.random(); am = r.normal(0, bend); ph = r.uniform(0, 6.28)
+            vc = v0 + am * (k - .5) + .35 * am * np.sin(k * 5 + ph); t = np.exp(r.uniform(np.log(tmin), np.log(tmax))) * (np.sin(np.pi * np.clip(k, 0, 1) ** .72) ** .9 + .02); I = r.uniform(.35, 1.) * np.sin(np.pi * k ** .72) ** .6
+            d = (Y[:, None] - vc[None, :]); d -= np.round(d); q = np.exp(-np.abs(d / t[None, :]) ** pw) * I[None, :]; ix = (int(u0) + np.arange(m)) % W; im[:, ix] = 1 - (1 - im[:, ix]) * (1 - np.clip(q, 0, 1))
+        return im
+
+    def flat(a):
+        o = np.argsort(np.argsort(a.ravel(), kind="stable"), kind="stable").astype(np.float64); return (o / (o.size - 1)).reshape(a.shape)
+    fine = strokes(230, .10, .55, .0016, .0060, .05); body = strokes(70, .20, .70, .016, .060, .07); mid = strokes(120, .14, .5, .006, .020, .06); big = strokes(16, .35, .8, .09, .20, .10)
+    rr = np.clip(fine * .85 + mid * .30, 0, 1); dis = flat(body * 1.0 + mid * .55 + fine * .25 + big * .8); return [out.tex("X5Sws", np.dstack([rr, np.clip(body * .75 + mid * .4, 0, 1), dis, flat(big + .25 * body)]))]
+
+
 def g_flat(out):
     """床の地図の仮の絵（平ら・全部が床）= 場ごとの地図が測り終わるまでと、地図の無い時に使う"""
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
+GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), sws=(g_sws, ["T:X5Sws"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5ChunkB", "X5ChunkS"]),
               spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 

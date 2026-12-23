@@ -173,6 +173,7 @@ def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0), role=0):
 def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0), aim=(1., 0., 0., 0.)):
     L.m5("X5Jelly"); d = np.array(d, float); d /= np.linalg.norm(d); r = np.cross([0, 0, 1.], d); r /= np.linalg.norm(r); u = np.cross(d, r); a = t * .7; y = r * math.cos(a) + u * math.sin(a); z = np.cross(d, y)
     L.draw("X5Jelly", "X5Jelly", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Lag=tuple(lag) + (0,), Aim=aim), tm=t)
+    L.m5("X5Ell"); L.draw("X5Ell", "X5JBody", pos=pos, M=np.stack([d, y, z], 1) * sz, P=dict(P0=t, P1=un, P2=k, P3=min(1., 1 - (1 - min(t / .15, 1)) ** 3)), vp=dict(Aim=aim), tm=t)
 
 
 def eo3(x):
