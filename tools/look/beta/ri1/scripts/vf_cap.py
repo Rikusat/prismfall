@@ -33,6 +33,7 @@ OT = "0.03/0.08/0.12/0.18/0.25/0.35/0.50/1.00/1.70/2.40/3.50/3.95/4.05/4.12/4.20
 FRT = [("xgear.CCRiVfxSkip 1", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 2", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 4", "xgear.CCRiVfxSkip 0"), ("xgear.CCRiVfxSkip 4096", "xgear.CCRiVfxSkip 0"),
        ("xgear.CCRiLook 30", "xgear.CCRiLook 31"), ("showflag.decals 0", "showflag.decals 1"), ("showflag.translucency 0", "showflag.translucency 1"), ("showflag.directlighting 0", "showflag.directlighting 1"),
        ("showflag.skylighting 0", "showflag.skylighting 1"), ("xgear.CCRiVfx 0", "xgear.CCRiVfx 15")]
+FV = "1.00/1.30/1.40/1.44/1.50/1.60/1.80/2.10/2.60/2.70/3.00/4.00/6.00/8.20/8.60/9.30"
 # 場面 = (長さ 秒, [(秒, 命令)…], [(名, 始める秒, 秒の一覧 か "枚数 何フレームごと")…])。{C} = 置き場
 SC = {
     # 自分の場（足元）
@@ -48,6 +49,9 @@ SC = {
     "FR": (9.4, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:32:-104:0"), (0.1, "xgear.CCVfxDo foe:-6:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]
            + [(1.0 + 2.4 + 0.5 * i, q) for i, (a, z) in enumerate(FRT) for q in ((FRT[i - 1][1] if i else ""), a) if q],
            [("FR", 1.0, "/".join("%.2f" % (2.3 + 0.5 * i) for i in range(len(FRT) + 1)))]),
+    # F8 = 敵の場の中の自機（受ける側・止まっている）/ F9 = 自分の場の中の敵（出した側から見た 150 と毎秒 40・9 m 先）
+    "F8": (10.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:7:-4"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F8", 1.0, FV)]),
+    "F9": (10.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:9:1.5"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")], [("F9", 1.0, FV)]),
     # オーラ: 自機
     "O1": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:4"), (1.0, "xgear.CCVfxDo skill:e:0:0.15")], [("O1", 1.0, OT)]),
     # オーラ: 敵 12 m
