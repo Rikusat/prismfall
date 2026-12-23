@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v26"
+VER = "x5-v27"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -93,7 +93,7 @@ float2 uc = pc / 900.0 + 0.5; float cm = smoothstep(0.50, 0.40, length(uc - 0.5)
 float4 c0 = Texture2DSample(X5Ctr, X5CtrSampler, uc); k0 = lerp(k0, c0, cm); float4 nz = Texture2DSample(Noise, NoiseSampler, pc / 760.0); float4 nz2 = Texture2DSample(Noise, NoiseSampler, pc.yx / 170.0 + 0.37);
 float edge5 = smoothstep(70.0, 6.0, bd); float arm = saturate(mb.a * 0.94 + 0.09 + 0.52 * (nz.b - 0.5) + 0.26 * (nz2.r - 0.5) + 0.7 * edge5); float lv = lerp(0.80, 0.02, smoothstep(0.22, 0.86, arm)); float gv = smoothstep(lv - 0.02, lv + 0.09, gh); float dep = saturate((lv - gh) * 1.5);
 float ck = k0.r * (1.0 - gv); float sh_ = saturate(k0.g * 0.50 + k1.g * 0.55 + k1.r * 0.25); float frost = saturate(gv * (0.30 + 0.85 * gid) * (0.62 + 0.38 * gh));
-float kf = lerp(0.30, 0.76, sqrt(dep)) + 0.26 * (nz.r - 0.5); kf = lerp(kf, 0.26, sh_ * 0.60 * (1.0 - gv)); kf = saturate(lerp(kf, 0.06, saturate(ck * 0.90)));                                            // 膜: 浅い所ほど明るい
+float kf = lerp(0.30, 0.76, sqrt(dep)) + 0.26 * (nz.r - 0.5); kf = lerp(kf, 0.26, sh_ * 0.60 * (1.0 - gv)); float rd6 = saturate((t0.r - t0.b) * 1.5); kf = lerp(kf, saturate((kf - 0.52) * 1.38 + 0.41), rd6); kf = saturate(lerp(kf, lerp(0.06, 0.16, rd6), saturate(ck * lerp(0.90, 0.55, rd6))));                                            // 膜: 浅い所ほど明るい
 float kg = lerp(0.78, 0.30, saturate(0.06 + 0.52 * gid + 0.50 * gh + 0.24 * ged)); kg = saturate(kg + 0.22 * (1.0 - smoothstep(0.25, 0.80, arm)));                                                              // 粒: 澄んだ物（濃い）〜 霜の白
 float kd = lerp(kf, kg, gv); fro5 = saturate(1.0 - kd * 1.6); base = IC.dye(tm, saturate(kd * KD * 1.12)); base *= lerp(1.0, 0.93 + 0.14 * gfc, gv); float rd5 = saturate((t0.r - t0.b) * 1.5); base *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 1.01, 0.92), rd5);
 float2 mn = ma.gb * 2.0 - 1.0; float2 dn = float2(nz2.r - 0.5, nz2.b - 0.5); float men = gv * (1.0 - gv) * 4.0; n = normalize(float3(mn * 1.1 + dn * 0.07 * (1.0 - gv) + gn * (0.50 * gv + 0.18 * men) + (k0.g - k0.r) * 0.04 * (1.0 - gv), 1.0));
@@ -164,15 +164,15 @@ return np - Lp;"""
 RIME = """float3 nf = normalize(N); float3 nl = normalize(Vc.rgb * 2.0 - 1.0 + 1e-4); float3 ns = normalize(normalize(Ox) * nl.x + normalize(Oy) * nl.y + float3(0.0, 0.0, 1.0) * nl.z + 1e-4); float3 v = normalize(V); float3 tm = Team3.rgb; float3 t0 = IC.tint(tm); float kd = floor(UV3.y + 0.0005); float3 ice = lerp(float3(0.90, 0.95, 1.0), float3(0.76, 0.745, 1.0), dn5);
 if (kd < 4.5)
 { float2 q = UV2.y > 0.55 ? UV : float2((UV.x + UV.y) * 0.7, UV1.x); float4 w1 = Texture2DSample(Noise, NoiseSampler, q / 84.0); float4 w2 = Texture2DSample(Noise, NoiseSampler, q.yx / 27.0 + 0.37); float4 w3 = Texture2DSample(Noise, NoiseSampler, q / 9.5 + 0.11);
- float h5 = w1.r * 0.42 + w2.r * 0.32 + w3.r * 0.26; float rr = X5.eo((P0 - UV1.y) / 0.55) * (P1 < 0.0 ? 1.0 : 1.0 - X5.ei(P1 / 0.42)); float f5 = rr * (0.27 + 0.24 * UV2.y) - UV2.x * 0.60 + (h5 - 0.5) * 1.35; mask = saturate(0.5 + f5 / max(fwidth(f5), 1e-4)) * step(0.001, rr);
+ float4 fc = Texture2DSample(X5Fct, X5FctSampler, q / 74.0 + 0.23); float h5 = w1.r * 0.42 + w2.r * 0.32 + w3.r * 0.26; float rr = X5.eo((P0 - UV1.y) / 0.55) * (P1 < 0.0 ? 1.0 : 1.0 - X5.ei(P1 / 0.42)); float f5 = rr * (0.27 + 0.24 * UV2.y) - UV2.x * 0.60 + (h5 - 0.5) * 1.35; mask = saturate(0.5 + f5 / max(fwidth(f5), 1e-4)) * step(0.001, rr);
  float th = smoothstep(0.0, 0.34, f5); float ht = th * 0.9 + (w2.r * 0.9 + w3.r * 0.30) * th; float3 dx5 = ddx(Wp); float3 dy5 = ddy(Wp); float hx = ddx(ht); float hy = ddy(ht); float3 r1 = cross(dy5, ns); float3 r2 = cross(ns, dx5); float dt5 = dot(dx5, r1); n = normalize(abs(dt5) * ns - (dt5 < 0.0 ? -1.0 : 1.0) * clamp(1.0, 0.0, 1.0) * (hx * r1 + hy * r2) + ns * 1e-5);
- base = lerp(IC.dye(tm, 0.55), ice, saturate(0.20 + 0.80 * th)) * (0.84 + 0.18 * w3.r); ro = lerp(0.30, 0.70, th); ao = saturate(0.60 + 0.40 * UV2.y); fro5 = lerp(1.0, 0.34, dn5) * (0.35 + 0.65 * th); em = t0 * (glow5 * KE * 0.10 * (1.0 - th)) + (t0 * 0.4 + 0.6) * (glow5 * P2 * 0.45 * (1.0 - 0.5 * th)); glint = smoothstep(0.55, 0.85, w2.a) * th; gdir = normalize(nl + float3(w1.g - 0.5, w2.g - 0.5, 0.3) * 0.9); }
+ base = lerp(IC.dye(tm, 0.58), ice, saturate(0.02 + 0.62 * th + 0.60 * (fc.a - 0.42))) * (0.70 + 0.24 * fc.a + 0.12 * w3.r); n = normalize(n + (normalize(Ox) * (fc.r - 0.5) + normalize(Oy) * (fc.g - 0.5)) * 0.62 * th); ro = lerp(0.30, 0.70, th); ao = saturate(0.60 + 0.40 * UV2.y); fro5 = lerp(1.25, 0.30, dn5) * (0.35 + 0.65 * th) * (0.70 + 0.60 * fc.a); em = t0 * (glow5 * KE * 0.10 * (1.0 - th)) + (t0 * 0.4 + 0.6) * (glow5 * P2 * 0.45 * (1.0 - 0.5 * th)); glint = smoothstep(0.55, 0.85, w2.a) * th; gdir = normalize(nl + float3(w1.g - 0.5, w2.g - 0.5, 0.3) * 0.9); }
 else
 { float de = UV2.x; float size = UV2.y; float rnd = UV1.y; float fr = UV3.x; float px = max(Pd * 0.0011, 0.05); float3 rel = (Lp - float3(UV, UV1.x)) * Sc; float al5 = kd < 5.5 ? saturate(length(rel) / max(size, 1.0)) : 0.4;
  float bev = 1.0 - smoothstep(0.0, max(size * 0.030, px * 1.1), de); n = normalize(lerp(nf, ns, max(0.10, bev * 0.8))); float g1 = F.vn(rel.xy * 0.33 + rel.z * 0.21 + rnd * 31.0);
  float3 vl = normalize(float3(dot(v, normalize(Ox)), dot(v, normalize(Oy)), v.z)); float3 rt = normalize(cross(float3(0.0, 0.0, 1.0), vl) + float3(1e-4, 0.0, 0.0)); float3 uv5 = cross(vl, rt); float isz = max(size, 7.0) * 3.0;
  float4 inn = Texture2DSampleLevel(X5Fct, X5FctSampler, (float2(dot(rel, rt), dot(rel, uv5)) + float2(dot(nl, rt), dot(nl, uv5)) * size * 0.30) / isz + float2(rnd * 7.31, rnd * 3.77), log2(max(Pd * 1.02 / isz, 1.0)));
- float frost = saturate(0.80 - 1.20 * al5 + 0.50 * (g1 - 0.5) + 0.40 * step(size, 6.0)); float ins = 1.0 - smoothstep(0.10, 0.75, frost); float inb = smoothstep(0.10, 0.95, inn.a); float kx = saturate(0.74 - 0.66 * frost + 0.24 * (fr - 0.5)); kx = saturate(lerp(kx, lerp(0.92, 0.20, inb), 0.66 * ins)); fro5 = lerp(0.95, 0.45, dn5) * frost;
+ float frost = saturate(0.80 - 1.20 * al5 + 0.50 * (g1 - 0.5) + 0.40 * step(size, 6.0)); float ins = 1.0 - smoothstep(0.10, 0.75, frost); float inb = smoothstep(0.10, 0.95, inn.a); float kx = saturate(0.74 - 0.66 * frost + 0.24 * (fr - 0.5)); kx = saturate(lerp(kx, lerp(0.92, 0.20, inb), 0.66 * ins)); fro5 = lerp(1.30, 0.40, dn5) * frost;
  base = lerp(IC.dye(tm, kx * KD) * (0.80 + 0.20 * fr), ice, bev * 0.32); ao = saturate(0.55 + 0.55 * al5); ro = lerp(0.12, 0.60, frost); float thin = pow(1.0 - saturate(dot(n, v)), 2.0);
  em = t0 * (glow5 * KE * (0.16 + 0.46 * thin) * (1.0 - 0.55 * frost)) + (t0 * 0.5 + 0.5) * (glow5 * KE * (ins * 0.62 * inb * inb * inb + bev * (0.05 + 0.35 * (1.0 - dn5)))) + (t0 * 0.35 + 0.65) * (glow5 * P2 * (0.35 + 1.1 * thin + 0.9 * inb * inb)); mask = 1.0; glint = step(0.6, F.h2(floor(rel.xy * 0.9) + rnd)) * frost; gdir = normalize(nl + float3(F.h2(floor(rel.xy * 0.9) + rnd) - 0.5, F.h2(floor(rel.xy * 0.9) + 7.0 + rnd) - 0.5, 0.35)); }"""
 SPIKE = """int si = (int)floor(UV.x); float4 S0 = SPS[si]; float4 A0 = SPA[si];
@@ -405,7 +405,7 @@ float run5 = pow(saturate(0.5 + 0.34 * sin(UV.y * 18.8496 - T0 * 8.5 + sh * 1.9)
 float3 deep = float3(0.004, 0.150, 0.040); float fc5 = lerp(0.26, 1.34, rn * rn * (3.0 - 2.0 * rn)) * lerp(0.62, 1.18, dif) * lerp(0.62, 1.30, saturate(e3.x * 0.016 + 0.55 * nf5.b)) * lerp(1.0, 0.72 + 0.62 * nf5.r, 0.8); float rg5 = pow(smoothstep(0.22, 1.0, s), 1.7) * (1.0 - 0.75 * smoothstep(1.02, 1.32, s)); float b5 = saturate(rg5 * fc5 * 0.80 + 0.60 * wave * fc5 + 0.30 * fr2 * fc5 + 0.08 * core);
 float3 mid5 = float3(0.075, 0.66, 0.030); float3 col = b5 < 0.40 ? lerp(deep, mid5, smoothstep(0.0, 0.40, b5)) : (b5 < 0.72 ? lerp(mid5, lime * 1.25, smoothstep(0.40, 0.72, b5)) : lerp(lime * 1.25, lerp(lime * 2.0, pale * 3.0, 0.5), smoothstep(0.72, 1.0, b5))); col += lime * (hz * 0.22 * rn) + pale * sp * (1.4 * rn);
 float bev5 = exp(-emin / (2.2 + px * 2.0)) * (0.35 + 0.65 * rn) * (0.4 + 0.6 * rg5); col = lerp(col, lime * 2.1, bev5 * 0.45); col += lime * (rgl5 * 0.80); col = lerp(col, lerp(lime * 2.4, pale * 6.2, saturate(core * 0.25 + wave * 0.65 + ring5 * (0.10 + 0.85 * run5) + fr2 * 0.20)), rib);
-float al = 0.17 + 0.16 * saturate(1.0 - fc5) * rg5 + 0.46 * b5 + 0.12 * fr2 + sp * 0.18 + rgl5 * 0.18 + bev5 * 0.16; al = lerp(al, max(al, 0.44), far5 * step(sh, 0.5) * step(s, 1.05)); float nr5 = lerp(0.42, 1.0, saturate((Pd - 210.0) / 420.0)); al = lerp(al * uf5 * nr5, lerp(0.80, 0.97, nr5), rib); al *= sh < 0.5 ? 1.0 : (sh < 1.5 ? 0.40 : (sh < 2.5 ? 0.98 : 1.12)) * lerp(1.0, 0.55, far5); al *= smoothstep(1.34, 1.0, s) * 0.60 + 0.40;
+float al = 0.17 + 0.16 * saturate(1.0 - fc5) * rg5 + 0.46 * b5 + 0.12 * fr2 + sp * 0.18 + rgl5 * 0.18 + bev5 * 0.16; al = lerp(al, max(al, 0.44), far5 * step(sh, 0.5) * step(s, 1.05)); float nr5 = lerp(0.30, 1.0, saturate((Pd - 210.0) / 520.0)); al = lerp(al * uf5 * nr5, lerp(0.80, 0.97, nr5), rib); al *= sh < 0.5 ? 1.0 : (sh < 1.5 ? 0.40 : (sh < 2.5 ? 0.98 : 1.12)) * lerp(1.0, 0.55, far5); al *= smoothstep(1.34, 1.0, s) * 0.60 + 0.40;
 float un = saturate(P1 * 1.25 - 0.25 * (1.0 - s) - 0.10 * rn); al *= 1.0 - smoothstep(lerp(0.35, 0.62, ring5 * op5), 1.0, un);
 return float4(col, saturate(al) * P2);"""
 HIT_WPO = """float kd = round(UV2.x); float T = P0; float3 ex = Ex.xyz; float3 c = float3(0.0, 0.0, ex.z * 1.15); float3 np = Lp; float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp;
@@ -516,13 +516,13 @@ float al = saturate(rim_ * 0.98 + body * (0.30 + 0.38 * pow(1.0 - fall, 1.5) + 0
 float eat = 1.0 - smoothstep(0.0, 0.30, P1 * 1.30 - st * 0.55 - 0.25 * (1.0 - fall));
 return float4(R.heat(h, Col.rgb), saturate(al * ends * alive * eat * P2 * Col.a * lerp(1.0, 0.92, own)));"""
 OD_GLOW = """float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp; float3 dv = Lp - camL; float L0 = length(dv); dv /= max(L0, 0.001); float tS = Sdp / max(Pd, 0.001) * L0;
-float3 sg = float3(Ex.x * 1.22, Ex.y * 1.42, Ex.z * lerp(1.95, 1.60, saturate(P3))); float3 c0 = camL + Vel.xyz * 2.6 - float3(0.0, 0.0, Ex.z * 0.10); float3 o = c0 / sg; float3 k = dv / sg; float A = dot(k, k); float B = dot(o, k); float C = dot(o, o); float tm_ = -B / A; float mn = C - B * B / A;
+float fr6 = smoothstep(1300.0, 4000.0, Pd); float3 sg = float3(Ex.x * 1.22, Ex.y * 1.42, Ex.z * lerp(1.95, 1.60, saturate(P3))) * (1.0 + 0.18 * fr6); float3 c0 = camL + Vel.xyz * 2.6 - float3(0.0, 0.0, Ex.z * 0.10); float3 o = c0 / sg; float3 k = dv / sg; float A = dot(k, k); float B = dot(o, k); float C = dot(o, o); float tm_ = -B / A; float mn = C - B * B / A;
 float sq = sqrt(A); float e1 = tanh(1.25 * sq * (min(tS, L0 + 900.0) - tm_)); float e0 = tanh(1.25 * sq * (0.0 - tm_)); float I = exp(-mn * 1.55) * saturate((e1 - e0) * 0.5);
 float3 pm = o + k * min(tm_, tS); float a = atan2(pm.y, pm.x) / 6.2831853; float rr = length(pm.xy); float3 pn = o + k * min(max(tm_ - 0.75 / sq, 0.0), tS); float a2 = atan2(pn.y, pn.x) / 6.2831853;
 float4 n1 = Texture2DSampleLevel(Noise, NoiseSampler, float2(a * 2.0 + rr * 0.32 + P0 * 0.42, rr * 1.25 + pm.z * 0.62 - P0 * 0.45), 1.2); float4 n2 = Texture2DSampleLevel(Noise, NoiseSampler, float2(a2 * 3.0 + pn.z * 0.30 + P0 * 0.66, length(pn.xy) * 0.80 + pn.z * 1.00 - P0 * 0.70 + 0.37), 1.2);
 float w = saturate(lerp(0.12, 0.34, saturate(P0 / 0.7)) + 1.05 * smoothstep(0.34, 0.80, n1.b * 0.64 + n2.b * 0.46)); float fl = 1.0 + 1.3 * exp(-max(P0 - 0.05, 0.0) * 15.0); float pl = 1.0 + 0.10 * sin(P0 * 24.0); float in_ = smoothstep(0.0, 0.07, P0);
 I *= lerp(0.30, 1.0, saturate((tS - tm_) * sq * 1.1 + 0.55)); float g = I * w * in_ * (1.0 - P1); float3 col = lerp(Col.rgb * float3(2.0, 1.24, 0.26), Col.rgb * float3(3.4, 2.7, 0.90), saturate(g * 1.4)) * fl * pl;
-float ga5 = saturate(g * lerp(0.95, 0.60, saturate(P3))) * P2 * Col.a * 0.62; return float4(col * 14.0, ga5 / 14.0);"""
+float ga5 = saturate(g * lerp(0.95, 0.60, saturate(P3)) * (1.0 + 0.55 * fr6)) * P2 * Col.a * 0.62; return float4(col * 14.0, ga5 / 14.0);"""
 OD_POOL = """float2 p = (UV - 0.5) * 2.0; float r = length(p); float a = atan2(p.y, p.x) / 6.2831853; float t = P0 + 0.09 * (1.0 - exp(-max(P0, 0.0) / 0.05)); float in_ = smoothstep(0.03, 0.16, t);
 float lr = log2(r + 0.05); float4 n1 = Texture2DSampleLevel(Noise, NoiseSampler, float2(a + lr * 0.22 + t * 0.62, lr * 0.62 - a - t * 0.10), 1.0); float4 n2 = Texture2DSampleLevel(Noise, NoiseSampler, float2(a * 2.0 + lr * 0.30 + t * 1.05, lr * 1.15 - a - t * 0.22 + 0.4), 1.0);
 float st = n1.b * 0.60 + n2.b * 0.55; float fall = pow(saturate(1.0 - r), 1.7); float ray = smoothstep(0.50, 0.92, st + 0.20 * (1.0 - r)) * smoothstep(1.0, 0.45, r) * smoothstep(0.10, 0.34, r);
@@ -612,9 +612,9 @@ def nc(s):
     return re.sub(r"//[^\n]*", "", s)
 
 # 光を受ける不透明の材の出口（UE）: 式 1 つから 色と抜き・法線（世界）・粗さ・遮り・発光
-NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.72 * nr5) + em.r * nr5 * float3(0.0, 0.17, 0.27); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
-MUL5 = "lerp(t0 * 0.46 + 0.62, lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw), dn5)"      # 基の色に掛ける（昼 = 日の色の打ち消し・夜 = チームの色を少し）
-FRO5 = "lerp(lerp(t0 * 0.62 + 0.38, float3(1.66, 1.02, 1.32), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
+NR5 = "{ float nr5 = saturate((t0.r - t0.b) * 1.5) * (1.0 - dn5); em = em * (1.0 + 0.72 * nr5 + 0.42 * (1.0 - dn5) * (1.0 - saturate((t0.r - t0.b) * 1.5))) + em.r * nr5 * float3(0.0, 0.17, 0.27); }"      # 夜の赤だけ: 自分の光を 薄い紅へ
+MUL5 = "lerp(lerp(t0 * 0.86 + 0.32, t0 * 0.46 + 0.62, saturate((t0.r - t0.b) * 1.5)), lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw), dn5)"      # 基の色に掛ける（昼 = 日の色の打ち消し・夜 = チームの色を少し）
+FRO5 = "lerp(lerp(t0 * 0.90 + 0.26, float3(1.66, 1.02, 1.32), 0.85 * saturate((t0.r - t0.b) * 1.5)), float3(0.80, 0.94, 1.0), 0.80 * dn5)"      # 霜の自分の光の色
 OUT_LIT = ("""
 NR5_ float3 v5 = normalize(V); float gl5 = pow(saturate(dot(NWG, normalize(v5 + SunD.xyz))), 260.0) * glint; oNw = NW; oRo = saturate(ro); oAo = saturate(ao); oEm = em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + lerp(SunC.rgb, float3(sl5, sl5, sl5), 0.8) * gl5 * 3.0; return float4(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), mask);
 """).replace("MUL5_", MUL5).replace("FRO5_", FRO5).replace("NR5_", NR5)
@@ -635,7 +635,7 @@ MATS = {
     "X5Wall": dict(fade=True, vel=0.50, raw=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + WALL), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Tm", "Ox", "Pd", "Vc", "Wp", "Team", "Exk"], tex=["Noise", "X5Fct", "X5Crk"], params=dict(Phase=0.0, Grow=0.0, Flash=0.0, EdgeL=0.0, EdgeR=0.0, KN=0.70, KL=1.0), vparams={"Hit%d" % i: (0.0, 0.0, 0.0, -99.0) for i in range(4)}, team=True, usage="mesh", nf=(70.0, 150.0)),
     "X5Brk": dict(vel=0.55, raw=True, onesided=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + BRK), inputs=["UV", "UV1", "UV2", "V", "N", "Ox", "Wp", "Lp", "Pd", "Vc", "Team", "Exk"], tex=["X5Fct", "X5Crk", "Noise"], params=dict(P0=9.0, P1=0.0, P2=0.0, P3=0.0, KN=0.70, KL=1.0), vparams=dict(_C), wpo=nc(BRK_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Vc", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=True, usage="mesh", nf=(70.0, 150.0)),
     "X5Rime": dict(prev=("P0", "P1"), lit5=True, masked=True, onesided=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + RIME + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", "n")), outs=LITOUT,
-                   inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Wp", "Pd", "Ox", "Oy", "Exk"], tex=["Noise", "X5Fct"], params=dict(_P, Sc=2.7, **_I), vparams=dict(Col=(0.60, 0.82, 1.0, 1.0)), wpo=nc(T5 + RIME_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_params=True, wpo_local=True, team=False, usage="mesh"),
+                   inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Wp", "Pd", "Ox", "Oy", "Exk"], tex=["Noise", "X5Fct"], params=dict(_P, Sc=2.7, **_I), vparams=dict(Col=(0.40, 0.70, 1.0, 1.0)), wpo=nc(T5 + RIME_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_params=True, wpo_local=True, team=False, usage="mesh"),
 }
 MATS["X5Rime"]["vparams"]["Vel"] = (0.0, 0.0, 0.0, 0.0)
 MATS["X5Rime"].pop("wpo_params")

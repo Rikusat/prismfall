@@ -236,6 +236,33 @@ UTexture2D* AXGearCCCombatView::X5FloorMap(const FX3Field& F, float Age)
 	if (M.Done >= N * N)
 	{
 		M.bFin = true;
+		// 塀の上など、狭くて離れた面には張らない: 高さの段 50 cm 以内でつながる面ごとに、3 × 3 の升（約 1.9 m 四方）が 1 つも入らなければ「床が無い」と同じにする
+		int32 NNarrow = 0;
+		{
+			TArray<int32> Lab; Lab.Init(-1, N * N);
+			TArray<int32> Cells;
+			for (int32 s0 = 0; s0 < N * N; ++s0)
+			{
+				if (M.Ok[s0] != 1 || Lab[s0] >= 0) { continue; }
+				Cells.Reset(); Cells.Add(s0); Lab[s0] = s0;
+				for (int32 q = 0; q < Cells.Num(); ++q)
+				{
+					const int32 i = Cells[q], x = i % N, y = i / N;
+					const int32 Nb[4] = { x > 0 ? i - 1 : i, x < N - 1 ? i + 1 : i, y > 0 ? i - N : i, y < N - 1 ? i + N : i };
+					for (const int32 j : Nb) { if (M.Ok[j] == 1 && Lab[j] < 0 && FMath::Abs(M.H[j] - M.H[i]) <= 50.f) { Lab[j] = s0; Cells.Add(j); } }
+				}
+				bool bWide = false;
+				for (const int32 i : Cells)
+				{
+					const int32 x = i % N, y = i / N;
+					if (x < 1 || y < 1 || x > N - 2 || y > N - 2) { continue; }
+					bool bAll = true;
+					for (int32 dy = -1; dy <= 1 && bAll; ++dy) { for (int32 dx = -1; dx <= 1; ++dx) { if (Lab[i + dy * N + dx] != s0) { bAll = false; break; } } }
+					if (bAll) { bWide = true; break; }
+				}
+				if (!bWide) { for (const int32 i : Cells) { M.Ok[i] = 0; M.H[i] = 0.f; } NNarrow += Cells.Num(); }
+			}
+		}
 		TArray<float> G; G.SetNumZeroed(N * N);
 		int32 NIn = 0, NOk = 0, NStep = 0; float Mn = 0.f, Mx = 0.f;
 		for (int32 y = 0; y < N; ++y) { for (int32 x = 0; x < N; ++x)
@@ -282,8 +309,8 @@ UTexture2D* AXGearCCCombatView::X5FloorMap(const FX3Field& F, float Age)
 			}
 		}
 		M.Ms += (FPlatformTime::Seconds() - T0) * 1000.0;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 床の地図: 場 (%.0f, %.0f, %.0f) ｜ 円の内で床の在る升 %d / %d ｜ 高さの差 %.0f〜%.0f cm ｜ 段の縁の升 %d ｜ 線 %d 本・%d コマ・合わせて %.2f ms%s"),
-		       F.Pos.X, F.Pos.Y, F.Pos.Z, NOk, NIn, Mn, Mx, NStep, M.Lines, M.Frames, M.Ms, M.bFlat ? TEXT(" ｜ 平ら = 仮の絵のまま") : TEXT(""));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 床の地図: 場 (%.0f, %.0f, %.0f) ｜ 円の内で床の在る升 %d / %d ｜ 高さの差 %.0f〜%.0f cm ｜ 段の縁の升 %d・狭い面で外した升 %d ｜ 線 %d 本・%d コマ・合わせて %.2f ms%s"),
+		       F.Pos.X, F.Pos.Y, F.Pos.Z, NOk, NIn, Mn, Mx, NStep, NNarrow, M.Lines, M.Frames, M.Ms, M.bFlat ? TEXT(" ｜ 平ら = 仮の絵のまま") : TEXT(""));
 		return (M.bFlat || !X5MapTex[Ix]) ? X5FlatTex.Get() : X5MapTex[Ix].Get();
 	}
 	M.Ms += (FPlatformTime::Seconds() - T0) * 1000.0;
@@ -312,7 +339,7 @@ bool AXGearCCCombatView::DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg,
 {
 	const FLinearColor Gold(1.f, 0.62f, 0.16f, 1.f);
 	const float DistM = float(FVector::Dist(CamP, Loc)) / 100.f;
-	const float Wide = bOwn ? 1.f : 1.f + 0.8f * FMath::Clamp((DistM - 15.f) / 60.f, 0.f, 1.f), Own = bOwn ? 1.f : 0.f;
+	const float Wide = bOwn ? 1.f : 1.f + 1.5f * FMath::Clamp((DistM - 14.f) / 36.f, 0.f, 1.f), Own = bOwn ? 1.f : 0.f;
 	const FRotator Yr(0.f, YawDeg, 0.f);
 	const FVector Vl = Yr.UnrotateVector(Vel) / 100.f;   // 機体の向きで見た速さ m/s（帯が後ろへ流れる）
 	const float Vk = FMath::Min(1.f, 40.f / FMath::Max(float(Vl.Size()), 1.f));   // 置き直しの跳びで帯が伸び切らない
@@ -407,7 +434,7 @@ bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn
 	const FTransform Bt = P->Body->GetComponentTransform();
 	const float Far = bOwn ? 1.f : FMath::Clamp(float(FVector::Dist(CamP, Bt.GetLocation())) / 700.f, 1.f, 2.0f);   // 遠いほど氷を大きく（15 m で 2 倍）= 遠くでも形で読める
 	const float Ba = Tw - G.RimeBite, Bite = (Ba >= 0.f && Ba < 0.6f) ? FMath::Min(Ba / 0.03f, 1.f) * FMath::Exp(-Ba / 0.13f) : 0.f;
-	if (UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE0), KRime[R], TEXT("X5Rime_N"), Bt, FLinearColor(0.60f, 0.82f, 1.f, 1.f), Tw - G.RimeAt, End, Bite, Far, 0, 3.0f, 0))
+	if (UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE0), KRime[R], TEXT("X5Rime_N"), Bt, FLinearColor(0.40f, 0.70f, 1.f, 1.f), Tw - G.RimeAt, End, Bite, Far, 0, 3.0f, 0))
 	{
 		const FVector Vl = Bt.InverseTransformVectorNoScale(G.Vel) / 100.0;
 		M->SetScalarParameterValue(TEXT("Sc"), float(Bt.GetScale3D().X));
