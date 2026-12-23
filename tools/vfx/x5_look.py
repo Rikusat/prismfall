@@ -64,7 +64,7 @@ def pv_mats():
             c = c.replace("float4 Team3 = float4(Team, 1.0);\n", "float4 Team3 = Col;\n"); e["vparams"]["Col"] = RED
         if d.get("lit5"):
             i = c.index("oNw = "); t = c[i:]; nw = t[6:t.index(";")]; j = c.rindex("\n", 0, i) + 1
-            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(saturate(base * lerp(float3(1.0, 1.0, 1.0), cmp5, KC * kcw) * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + em + float3(0.80, 0.94, 1.0) * (glow5 * KE * KW * fro5 * saturate(ao)) + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""" % nw
+            c = XS.LIT + c[:j] + c[j:i] + XS.nc(XS.SHADOW) + """float3 cl5 = LT.lit(saturate(base * MUL5_ * KB) * lerp(0.62, 1.0, saturate(ao)), %s, v5, ao * cont, sh, ro, 0.04, sun, SunE.rgb, SkyE.rgb) + em + FRO5_ * (glow5 * KE * KW * fro5 * saturate(ao)) + SunC.rgb * gl5 * sh * 4.0; clip(mask - 0.5); return float4(cl5, 1.0);""".replace("MUL5_", XS.MUL5).replace("FRO5_", XS.FRO5) % nw
             if "Wp" not in e["inputs"]:
                 e["inputs"] = e["inputs"] + ["Wp"]
             e["opaque"] = True
