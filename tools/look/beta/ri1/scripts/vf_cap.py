@@ -50,7 +50,7 @@ SC = {
     # オーラ: 走る・撃つ（続くコマ）
     "O7": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:60:2"), (1.0, "xgear.CCVfxDo skill:e:0:0.15"), (1.1, "xgear.CCProtoKeys w lmb"), (3.0, "xgear.CCProtoTurn 300 1.0"), (4.0, "xgear.CCProtoTurn -300 1.0"), (5.4, "xgear.CCProtoKeys")], [("O7", 1.0, "30 9")]),
     # 壁: 立ち上がり（本物の Q → 0.42 秒進んで もう一度 Q で止める）→ 固まる
-    "W1": (5.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.42, "xgear.CCVfxDo skill:q:1:0.1")],
+    "W1": (5.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (1.0, "xgear.CCVfxDo skill:q:1:0.1"), (1.42, "xgear.CCVfxDo key:q:0.1")],
            [("W1", 1.0, "0.04/0.08/0.14/0.22/0.34/0.46/0.52/0.58/0.64/0.70/0.76/0.82/0.90/1.00/1.20/1.60/2.60")]),
     # 壁: 9 m 先の壁の真ん中が割れる（弾で割れたのと同じ道）→ 寿命の終わり
     "W5": (8.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.6, "xgear.CCVfxDo wall:9:5.2"), (2.4, "xgear.CCVfxDo breakwall:2")],

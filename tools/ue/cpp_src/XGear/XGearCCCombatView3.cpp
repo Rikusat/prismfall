@@ -117,6 +117,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		if (SkWalls.Contains(Wl)) { continue; }
 		SkWalls.Add(Wl);
 		if (NowS > Wl->SolidTime + 1.0f) { continue; }   // 途中から見えた壁（遅れて入った）には出さない
+		if (Wl->IsCrest() && X5On(8)) { continue; }   // 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 8）: 前の壁の合図（花の形に開く結晶）は出さない = 進む壁そのものが合図
 		XGearCCFx2::Skill(W, TEXT("Sk_Wall"), FloorUnder(W, Wl->GetActorLocation()) + FVector(0.f, 0.f, 6.f), FRotator(0.f, Wl->GetActorRotation().Yaw, 0.f), int32(Wl->Team) == Lt, 8);
 	}
 	for (auto It = SkWalls.CreateIterator(); It; ++It) { if (!It->IsValid()) { It.RemoveCurrent(); } }

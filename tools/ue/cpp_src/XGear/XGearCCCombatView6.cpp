@@ -1304,6 +1304,12 @@ void AXGearCCCombatView::TickGap(float Dt)
 				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
 				{
 					if ((Lost & (1 << i)) == 0) { continue; }
+					if (Wl->IsCrest() && X5On(8))   // 🔴 RI1 VFX の磨き込み: 外れた節も、割れと同じ見え（進む向きへ砕けて落ちる）。前の見え = 白い羽の形の粒と、太い白線の塊
+					{
+						AddX5Break(Wp + Rt * (float(i - 2) * Skill::WallNodeWM * 100.f), Yaw, i, int32(Wl->Team), 1.f, 0.f);
+						++NGap[22];
+						continue;
+					}
 					FGapFx Fx; Fx.Kind = GxFall; Fx.Key = NewKey(); Fx.T0 = Tw; Fx.Dur = 1.05f; Fx.I0 = i + (Wl->IsCrest() ? 8 : 0); Fx.Team = Wl->Team;   // r2: 床まで落ちる（+8 = 新しい形）
 					Fx.X = FTransform(FRotator(0.f, Yaw, 0.f), Wp + Rt * (float(i - 2) * Skill::WallNodeWM * 100.f));
 					Fx.B = Gw->Vel * 0.6f;   // 進んでいた勢い
