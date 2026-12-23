@@ -58,6 +58,9 @@ SC = {
     # 壁: 寿命の終わりの前後を 1 コマずつ（消える瞬間の抜けを見る）
     "W6": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.6, "xgear.CCVfxDo wall:9:3")], [("W6", 3.5, "40 1")]),
     # 壁: 続く姿（敵の壁・もう一度 Q で 16 m 先に止める）
+    # W7 = 弾で割れる瞬間を 1 コマずつ（真ん中の節）/ W8 = 敵の壁を近く（約 10 m）から撃つ = 当たりの波紋
+    "W7": (6.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.6, "xgear.CCVfxDo wall:9:30"), (3.55, "xgear.CCVfxDo breakwall:2")], [("W7", 3.5, "24 1")]),
+    "W8": (6.4, [(0.0, "me"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:14:0"), (1.0, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.25, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (5.4, "xgear.CCProtoKeys")], [("W8", 2.98, "40 2")]),
     "W2": (9.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:2"), (0.6, "xgear.CCVfxDo wall:14:6")], [("W2", 0.6, "0.10/0.40/0.90/2.40/4.00")]),
     # 壁: 敵の壁を撃つ（続くコマ）
     "W3": (11.4, [(0.0, "me"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:24:0"), (1.0, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.38, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (9.6, "xgear.CCProtoKeys")], [("W3", 2.98, "60 5")]),
