@@ -65,8 +65,8 @@ int main(int argc, char** argv)
 		D3D11_BLEND_DESC b = {}; auto& t = b.RenderTarget[0]; t.RenderTargetWriteMask = 15; t.BlendEnable = i != 0; t.SrcBlend = D3D11_BLEND_SRC_ALPHA; t.DestBlend = i == 2 ? D3D11_BLEND_ONE : D3D11_BLEND_INV_SRC_ALPHA;
 		t.BlendOp = D3D11_BLEND_OP_ADD; t.SrcBlendAlpha = D3D11_BLEND_ONE; t.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA; t.BlendOpAlpha = D3D11_BLEND_OP_ADD; CK(D->CreateBlendState(&b, &bs[i]));
 	}
-	ID3D11DepthStencilState* dss[2];
-	for (int i = 0; i < 2; ++i) { D3D11_DEPTH_STENCIL_DESC d = {}; d.DepthEnable = TRUE; d.DepthWriteMask = i == 0 ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO; d.DepthFunc = D3D11_COMPARISON_LESS_EQUAL; CK(D->CreateDepthStencilState(&d, &dss[i])); }
+	ID3D11DepthStencilState* dss[3];   // 2 = 奥行きの検査なし（光の塊 = 床に切られない）
+	for (int i = 0; i < 3; ++i) { D3D11_DEPTH_STENCIL_DESC d = {}; d.DepthEnable = i < 2 ? TRUE : FALSE; d.DepthWriteMask = i == 0 ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO; d.DepthFunc = D3D11_COMPARISON_LESS_EQUAL; CK(D->CreateDepthStencilState(&d, &dss[i])); }
 
 	std::ifstream in(argv[1]); std::string line, outp; bool open = false;
 	auto Flush = [&]()
@@ -129,7 +129,7 @@ int main(int argc, char** argv)
 		}
 		else if (op == "draw")
 		{
-			std::string mn, sn; int cull, blend, nt; is >> mn >> sn >> cull >> blend >> nt;
+			std::string mn, sn; int cull, blend, nt; is >> mn >> sn >> cull >> blend >> nt; const bool nodepth = cull >= 10; cull %= 10;
 			std::vector<std::string> tn(nt); for (auto& x : tn) { is >> x; }
 			float c[192] = {}; for (int i = 0; i < 192; ++i) { if (!(is >> c[i])) { break; } }
 			if (!meshes.count(mn) || !shaders.count(sn)) { printf("NG draw %s %s\n", mn.c_str(), sn.c_str()); return 8; }
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
 			if (blend == 0) { ID3D11RenderTargetView* r[2] = { rtv, dlv }; C->OMSetRenderTargets(2, r, dsv); }
 			else { C->OMSetRenderTargets(1, &rtv, dsv); C->PSSetShaderResources(7, 1, &dls); }
 			for (int i = 0; i < nt; ++i) { if (!texs.count(tn[i])) { printf("NG tex %s\n", tn[i].c_str()); return 9; } C->PSSetShaderResources(i, 1, &texs[tn[i]]); }
-			C->RSSetState(rs[cull]); C->OMSetBlendState(bs[blend], nullptr, 0xffffffff); C->OMSetDepthStencilState(dss[blend == 0 ? 0 : 1], 0);
+			C->RSSetState(rs[cull]); C->OMSetBlendState(bs[blend], nullptr, 0xffffffff); C->OMSetDepthStencilState(dss[nodepth ? 2 : (blend == 0 ? 0 : 1)], 0);
 			const M& m = meshes[mn]; const S& s = shaders[sn]; UINT stride = 72, off = 0;
 			C->IASetInputLayout(s.il); C->IASetVertexBuffers(0, 1, &m.vb, &stride, &off); C->IASetIndexBuffer(m.ib, DXGI_FORMAT_R32_UINT, 0); C->VSSetShader(s.vs, nullptr, 0); C->PSSetShader(s.ps, nullptr, 0);
 			C->DrawIndexed(m.n, 0, 0);

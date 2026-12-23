@@ -897,56 +897,85 @@ def clip2(poly, n, d):
     return o
 
 
-def g_brk(out, seed=3, NS=20):
-    """壁の節が割れる網: 節の形を厚い結晶の破片（大小）へ割る。UV0 = (外の縁までの距離, 0 外の面・1 割れ口) / UV1 = (破片の番号, 乱数) / UV2 = 中心 (y, z) / UV3 = (中心 x, 半径) / 色 = 回る軸 + 面の乱数"""
+def g_brk(out, seed=5):
+    """壁の節が割れる網: 当たった点から直線の割れ目が走り、近いほど細かく・遠いほど大きい角張った破片に分かれる（同じ大きさの多角形をやめる・2026-12-23）。
+    UV0 = (外の縁までの距離, 種類 0 外の面・1 割れ口・2 細かい欠片・3 光の粉・4 閃き) / UV1 = (破片の番号, 乱数) / UV2 = 中心 (y, z) / UV3 = (中心 x, 半径) / 色 = 回る軸 + 面の乱数。
+    当たった点 = 節の真ん中・高さ 1.4 m（式の中の IMP と同じ・機体の弾の高さ）。3・4 は四角（色の r・g = 角の場所 0 / 1）"""
     WC = runpy.run_path(VFX + "/wall_crest.py"); NOTCH, CELLS, PK, HG = WC["NOTCH"], WC["CELLS"], WC["peaks"](), WC["height"]; g = np.random.default_rng(seed); res = []; cnt = []
-    for nd in range(NN):
-        y0 = -HALF + nd * WN; yc = y0 + WN / 2; hm = max(HG(y / 100.) * 100. for y in np.linspace(y0, y0 + WN, 60)); V = []; T = []; sid = 0
-        cr = sorted([(PK[k][0] * 100 - yc, PK[k][1] * 100) for k in range(len(CELLS)) if CELLS[k][0] == nd] + [(a * 100 - yc, b * 100) for a, b in NOTCH if y0 - 1 <= a * 100 <= y0 + WN + 1])
-        for lay, (xa, xb) in enumerate(((-4., 52.), (-52., -4.))):
-            pts = []; tries = 0; ns = int(NS * hm / 420.)
-            while len(pts) < ns and tries < 6000:
-                tries += 1; p = np.array([g.uniform(-WN / 2, WN / 2), g.uniform(0, hm)]); mind = 30 + 46 * g.random() ** 2
-                if p[1] < HG((p[0] + yc) / 100.) * 100. - 8 and all(np.linalg.norm(p - q) > mind for q in pts):
-                    pts.append(p)
-            for i, p in enumerate(pts):
-                poly = [np.array(q, float) for q in ((-WN / 2, 0), (WN / 2, 0), (WN / 2, hm), (-WN / 2, hm))]
-                for j, q in enumerate(pts):
-                    if j != i and poly:
-                        poly = clip2(poly, q - p, np.dot(q - p, (p + q) / 2))
-                if not poly:
-                    continue
-                lo, hi = min(q[0] for q in poly), max(q[0] for q in poly)
-                for a, b in zip(cr, cr[1:]):                 # 頂の折れ線で切る（その破片の幅の中の線分だけ）
-                    if b[0] <= lo + 4 or a[0] >= hi - 4 or max(q[1] for q in poly) < min(a[1], b[1]):
-                        continue
-                    dy, dz = b[0] - a[0], b[1] - a[1]; n = np.array([-dz, dy]) / math.hypot(dy, dz); mid = (max(lo, a[0]) + min(hi, b[0])) / 2
-                    if abs(mid - p[0]) < (hi - lo) * .6:
-                        poly = clip2(poly, n, np.dot(n, np.array(a)))
-                    if len(poly) < 3:
-                        break
-                if len(poly) < 3:
-                    continue
-                c2 = np.mean(poly, 0); poly = [c2 + (q - c2) * .97 for q in poly]; xo, xi = (xb, xa) if lay == 0 else (xa, xb); xm = (xo + xi) / 2; Rr = max(np.linalg.norm(q - c2) for q in poly); axc = n3(g.normal(size=3)) * .5 + .5; r0 = g.random(); s0 = (1 if xo > xi else -1); n = len(poly)
-                dO = [g.uniform(0, 9) for _ in poly]; dI = [g.uniform(0, 26) for _ in poly]; po = [np.array([xo - s0 * dO[k], poly[k][0], poly[k][1]]) for k in range(n)]; pi = [np.array([xi + s0 * (dI[k] - 12), *(c2 + (poly[k] - c2) * g.uniform(.72, 1.0))]) for k in range(n)]; cen = np.array([xm, c2[0], c2[1]])
 
-                def tri(A, B, C, dd, kd, rn):
-                    nv = n3(np.cross(B - A, C - A)); q = (A + B + C) / 3
-                    if np.dot(nv, q - cen) < 0:
-                        B, C = C, B; dd = (dd[0], dd[2], dd[1]); nv = -nv
-                    b = len(V)
-                    for P_, d_ in zip((A, B, C), dd):
-                        V.append([*P_, *nv, d_, kd, sid, r0, cen[1], cen[2], cen[0], Rr, *axc, rn])
-                    T.append([b, b + 1, b + 2])
-                for F, kd in ((po, 0.), (pi, 1.)):
-                    m = np.mean(F, 0) + np.array([s0 * (4 if kd == 0 else -8), 0, 0])
-                    for k in range(n):
-                        A, B = F[k], F[(k + 1) % n]; tri(m, A, B, (np.linalg.norm(np.cross(m - A, B - A)) / max(np.linalg.norm(B - A), 1e-6), 0., 0.), kd, g.random())
-                for k in range(n):
-                    A, B, C, D = po[k], po[(k + 1) % n], pi[(k + 1) % n], pi[k]; w = abs(xo - xi); rn = g.random(); tri(A, B, C, (0., 0., w), 1., rn); tri(A, C, D, (0., w, w), 1., rn * .7 + .1)
-                sid += 1
-        cnt.append(sid); res.append(out.mesh("X5Brk_%d" % nd, np.array(V, float), np.array(T, np.uint32)))
-    out.note("brk", dict(shards=cnt)); return res
+    def area(q):
+        x = np.array(q); return abs(np.sum(x[:, 0] * np.roll(x[:, 1], -1) - np.roll(x[:, 0], -1) * x[:, 1])) / 2
+
+    def split(poly, imp, k):                                  # 直線で 2 つに割り続ける: 目標の大きさ = 当たった点からの遠さで決まる
+        done = []; todo = [poly]
+        while todo:
+            q = todo.pop(); c = np.mean(q, 0); d = np.linalg.norm(c - imp); A = area(q); tg = (260. + 5200. * min(d / 270., 1.4) ** 1.5) * k * math.exp(g.normal(0, .55))
+            if A <= max(tg, 120.) or len(done) + len(todo) > 260:
+                done.append(q); continue
+            x = np.array(q) - c; w, v = np.linalg.eigh(x.T @ x); ax = v[:, 1]                                  # 長い向き
+            if w[1] < w[0] * 2.6 and g.random() < .62:                                                        # 丸い塊 = 当たった点へ向かう線で割る（放射の割れ目）
+                e = imp - c; e = e / max(np.linalg.norm(e), 1e-6); ax = np.array([-e[1], e[0]])
+            a = math.radians(g.normal(0, 17)); n = np.array([ax[0] * math.cos(a) - ax[1] * math.sin(a), ax[0] * math.sin(a) + ax[1] * math.cos(a)]); o = c + x[g.integers(len(x))] * g.uniform(-.22, .22); u, l = clip2(q, n, np.dot(n, o)), clip2(q, -n, -np.dot(n, o))
+            if len(u) < 3 or len(l) < 3 or min(area(u), area(l)) < 45.:
+                done.append(q); continue
+            todo += [u, l]
+        return done
+
+    class Grab:                                               # 壁の網の面をそのまま受け取る（割れた瞬間も、同じ面・同じ調子に見える）
+        F = {}
+
+        def mesh(s, nm, V, T, loose=False):
+            s.F[int(nm[-1])] = (V, T); return nm
+    G = Grab(); g_wall(G)
+    for nd in range(NN):
+        y0 = -HALF + nd * WN; yc = y0 + WN / 2; V = []; T = []; sid = 0; hm = HG(yc / 100.) * 100.; imp = np.array([0., 140.]); WV, WT = G.F[nd]
+
+        def tri(A, B, C, dd, kd, rn, c3, R, r0, axc, wn=None):
+            m = n3(np.cross(B - A, C - A)); q = (A + B + C) / 3
+            if np.dot(m, q - c3) < 0:
+                B, C = C, B; dd = (dd[0], dd[2], dd[1]); m = -m
+            m = m if wn is None else wn; b = len(V)                    # 外の面の法線 = 壁の仮の出っ張りの向き（外れるまでの陰影）
+            for P_, d_ in zip((A, B, C), dd):
+                V.append([*P_, *m, d_, kd, sid, r0, c3[1], c3[2], c3[0], R, *axc, rn])
+            T.append([b, b + 2, b + 1])                               # 🔴 UE の表 = 巻きが法線と逆（杭・かけらと同じ）。前は裏返しで、内側の面が見えていた
+        for kind, xi, k in ((1., -2., 1.), (0., 2., 2.2)):
+            for t in WT:
+                W3 = WV[t]
+                if abs(W3[0, 12] - kind) > .01 or W3[:, 2].min() < -1.:
+                    continue
+                Pw = W3[:, :3]; nw = W3[0, 3:6]; rn2 = W3[0, 14]; s0 = 1. if kind > .5 else -1.; fn = n3(np.cross(Pw[1] - Pw[0], Pw[2] - Pw[0])); fd = np.dot(fn, Pw[0])
+                xof = lambda q: (fd - fn[1] * q[0] - fn[2] * q[1]) / fn[0]                                                                                    # 面の上の奥行き
+                for poly in split([np.array(q[1:3]) for q in Pw], imp, k):
+                    c2 = np.mean(poly, 0); n = len(poly); po = [np.array([xof(q), *q]) for q in poly]; xo = float(np.mean([q[0] for q in po])); Rr = max(np.linalg.norm(q - c2) for q in poly); axc = n3(g.normal(size=3)) * .5 + .5; r0 = g.random(); c3 = np.array([(xo + xi) / 2, c2[0], c2[1]])
+                    pi = [np.array([xi + s0 * g.uniform(-10, 16), *(c2 + (q - c2) * g.uniform(.80, 1.0))]) for q in poly]
+                    for F, kd in ((po, 0.), (pi, 1.)):
+                        m = np.mean(F, 0)
+                        for q in range(n):
+                            A, B = F[q], F[(q + 1) % n]; tri(m, A, B, (np.linalg.norm(np.cross(m - A, B - A)) / max(np.linalg.norm(B - A), 1e-6), 0., 0.), kd, rn2 if kd < .5 else g.random(), c3, Rr, r0, axc, wn=nw if kd < .5 else None)
+                    for q in range(n):
+                        A, B, C, D = po[q], po[(q + 1) % n], pi[(q + 1) % n], pi[q]; w = abs(xo - xi); rn = g.random(); tri(A, B, C, (0., 0., w), 1., rn, c3, Rr, r0, axc); tri(A, C, D, (0., w, w), 1., rn * .7 + .1, c3, Rr, r0, axc)
+                    sid += 1
+        ns = sid
+        for _ in range(64):                                   # 細かい欠片 = 割れ目から噴き出す三角の針（割れるまでは大きさ 0）
+            d = 200. * g.random() ** 1.4; a = g.uniform(0, 2 * math.pi); c2 = imp + np.array([math.cos(a), math.sin(a) * 1.15]) * d
+            if not (abs(c2[0]) < WN / 2 - 8 and 10 < c2[1] < HG((c2[0] + yc) / 100.) * 100. - 12):
+                continue
+            L = 4. + 13. * g.random() ** 2.2; e = n3(g.normal(size=3)); f = n3(np.cross(e, g.normal(size=3))); h = np.cross(e, f); c3 = np.array([g.uniform(-40, 40), *c2]); axc = n3(g.normal(size=3)) * .5 + .5; r0 = g.random()
+            Q = [c3 + e * L, c3 - e * L * .7 + f * L * .42, c3 - e * L * .55 - f * L * .36 + h * L * .12, c3 - e * L * .2 + h * L * .34]
+            for q in ((0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)):
+                tri(Q[q[0]], Q[q[1]], Q[q[2]], (L * .5, 0., 0.), 2., g.random(), c3, L, r0, axc)
+            sid += 1
+
+        def quad3(kd, c3, R, r0):                             # カメラへ向く四角（向きは式が決める）= 両面
+            b = len(V)
+            for q in range(4):
+                V.append([*c3, 1, 0, 0, float(q), kd, sid, r0, c3[1], c3[2], c3[0], R, (0., 1., 1., 0.)[q], (0., 0., 1., 1.)[q], .5, r0])
+            T.extend([[b, b + 1, b + 2], [b, b + 2, b + 3], [b, b + 2, b + 1], [b, b + 3, b + 2]])
+        for q in range(9):                                    # 光の粉（曇り）= 当たった点のまわり 4 つ + 高さに沿って 5 つ
+            a = g.uniform(0, 6.283); c2 = imp + np.array([math.cos(a), math.sin(a)]) * g.uniform(10, 60) if q < 4 else np.array([g.uniform(-95, 95), hm * (.10 + .17 * (q - 4))]); quad3(3., np.array([g.uniform(-25, 25), *c2]), g.uniform(62, 118), g.random()); sid += 1
+        quad3(4., np.array([0., *imp]), 170., g.random()); sid += 1
+        cnt.append((ns, sid)); res.append(out.mesh("X5Brk_%d" % nd, np.array(V, float), np.array(T, np.uint32), loose=True))
+    out.note("brk", dict(shards=[c[0] for c in cnt], all=[c[1] for c in cnt])); return res
 
 
 # ════ 出す・省く ════

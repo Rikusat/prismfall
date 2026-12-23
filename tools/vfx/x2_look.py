@@ -276,7 +276,7 @@ class Look:
                     c[16 + i // 4, i % 4] = d["P"].get(p, md["params"][p])
                 for i, p in enumerate(vp):
                     c[24 + i] = d["vp"].get(p, md["vparams"][p])
-                L.append("draw %s %s %d %d %d %s " % (d["mesh"], d["mat"], 2 if md.get("onesided") else 0, 0 if md.get("opaque") else d["blend"], len(tex), " ".join(tex)) + " ".join("%.7g" % x for x in c.reshape(-1)))
+                L.append("draw %s %s %d %d %d %s " % (d["mesh"], d["mat"], (2 if md.get("onesided") else 0) + (10 if md.get("nodepth") else 0), 0 if md.get("opaque") else d["blend"], len(tex), " ".join(tex)) + " ".join("%.7g" % x for x in c.reshape(-1)))
         L.append("end")
         with open(wk + "/scene.txt", "w", encoding="ascii") as f:
             f.write("\n".join(L) + "\n")

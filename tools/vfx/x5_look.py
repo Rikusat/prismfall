@@ -34,6 +34,7 @@ LIGHTS = {"day": dict(SunD=(-.927, 0., .375, 0), SunC=(2.4, 1.53, 1.0, 0), SkyC=
 _SE = (1.25, .876, .60); _KE = (1.25, 1.36, .443)
 for _k in LIGHTS:
     LIGHTS[_k]["SunE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SunC"], _SE)) + (0,); LIGHTS[_k]["SkyE"] = tuple(a * b for a, b in zip(LIGHTS[_k]["SkyC"], _KE)) + (0,)
+    LIGHTS[_k]["SunC"], LIGHTS[_k]["SkyC"] = LIGHTS[_k]["SunE"], LIGHTS[_k]["SkyE"]      # 式の中の SunC・SkyC も実の光（2026-12-23: 描画の太陽の値は π で割った後の値 = 白い面の明るさ）
 SPK = XB.load_spk(D)
 XS.tables(SPK)
 for _t in ("Noise",):      # 前からある絵 = 前の置き場から写して、1 か所で読む
@@ -195,6 +196,15 @@ def run(w, out, ts):
         L = scene(W=640, H=360)
         for ph, f in ((0, 0), (1.2, 0), (1.45, 0), (1.75, 0), (2, 1), (2, .4)):
             L.frame("Phase %g Flash %g" % (ph, f)); wall(L, (400, 0, 0), 0, P=dict(Phase=ph, Flash=f))
+        return L.render(out, sheet_cols=3)
+    if w in ("w2", "w2b", "w2n"):      # ゲームの W2 と同じ低いカメラ・14 m 先の壁
+        L = scene("night" if w == "w2n" else "day", BLUE if w == "w2b" else RED, bg=dict(w2b=DAYB, w2n=NIGHT).get(w, DAY), W=1280, H=720, cam=(-302., 0., 180.), pitch=-8., yaw=0., fov=88.); L.frame(w); wall(L, (1400, 0, 0), 180); return L.render(out)
+    if w in ("br2", "br2e"):           # ゲームの W1 と同じ距離の割れ（e = 寿命の終わり）
+        L = scene(W=720, H=440, cam=(-302., 0., 180.), pitch=-2., yaw=0., fov=50.)
+        for t in (ts or ([.0, .02, .05, .09, .15, .25, .4, .6, .9] if w == "br2" else [.0, .06, .12, .2, .3, .42, .56, .72, .9])):
+            L.frame("%.2f 秒" % t); wall(L, (1100, 0, 0), 180, mask=27 if w == "br2" else 0)
+            for i in ([2] if w == "br2" else range(5)):
+                brk(L, (1100, 0, 0), 180, i, t, 0. if w == "br2" else 1., -1. if w == "br2" else 0.)
         return L.render(out, sheet_cols=3)
     if w == "brk":
         L = scene(W=960, H=540)
