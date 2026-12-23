@@ -150,11 +150,13 @@ def rime(L, k, pos, yaw, t, end=-1., bite=0., far=1., vel=(0, 0, 0)):
         L.m5("%s_%d" % (m5, k)); L.draw("%s_%d" % (m5, k), m5, pos=pos, yaw=yaw - 90., scale=(s, s, s), P=dict(P0=t, P1=end, P2=bite, P3=far, Sc=s), vp=dict({q: v for q, v in L.lp.items() if q != "Col"}, Vel=tuple(vel) + (0,)), tm=t)
 
 
-def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0)):
+def aura(L, pos, yaw, t, end=0., own=0, k=1., wide=1., vel=(0, 0, 0), role=0):
     for nm in ("X5Od", "X5Ell", "X5Quad"):
         L.m5(nm)
     vp = dict(Col=(1.0, .62, .16, 1.), Ex=EXT + (wide,), Vel=tuple(vel) + (0,)); P = dict(P0=t, P1=end, P2=k, P3=float(own))
     L.draw("X5Quad", "X5OdPool", pos=(pos[0], pos[1], 4.), yaw=yaw, scale=(3.3, 3.3, 1.), P=P, vp=vp, tm=t); L.draw("X5Ell", "X5OdGlow", pos=pos, yaw=yaw, P=P, vp=vp, tm=t); L.draw("X5Od", "X5Od", pos=pos, yaw=yaw, P=P, vp=vp, tm=t)
+    if role is not None:                                     # 機体の峰と縁の照り返し（船体の網の膜）
+        q = XB.HULLS[role][1]; L.m5("X5Frst_%d" % role); L.draw("X5Frst_%d" % role, "X5OdRim", pos=(pos[0], pos[1], pos[2] - 23.), yaw=yaw - 90., scale=(q, q, q), P=P, vp=vp, tm=t)
 
 
 def jelly(L, pos, d, t, sz=1.10, un=0., k=1., lag=(0, 0, 0)):

@@ -78,7 +78,7 @@ int32 AXGearCCCombatView::X5Ready()
 		X5ReadyBits = 0;
 		auto All = [&](std::initializer_list<const TCHAR*> Ms, std::initializer_list<const TCHAR*> Mt) { bool b = true; for (const TCHAR* N : Ms) { b = (X2LoadMesh(N) != nullptr) && b; } for (const TCHAR* N : Mt) { b = (X2LoadMat(N) != nullptr) && b; } return b; };
 		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
-		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N") })) { X5ReadyBits |= 2; }
+		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N"), TEXT("X5OdRim_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
 		if (All({ TEXT("X5Rime_0"), TEXT("X5Rime_1"), TEXT("X5Rime_2"), TEXT("X5Rime_3"), TEXT("X5Rime_4"), TEXT("X5Frst_0"), TEXT("X5Frst_1"), TEXT("X5Frst_2"), TEXT("X5Frst_3"), TEXT("X5Frst_4") }, { TEXT("X5Rime_N"), TEXT("X5Frst_N") })) { X5ReadyBits |= 16; }
@@ -421,6 +421,20 @@ bool AXGearCCCombatView::DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, 
 
 // ════ 場で遅い機体の霜: 船体の形の網（役ごと・X5Rime_0〜4）に沿って霜が広がり、縁から小さな氷が生える → 解けると砕けて落ちる（0.6 秒）。
 //   bOn = 旗 128（場の上か、出て 2 秒）。色は中立の氷（チームの色を使わない）。毎秒 40 が噛むたびに（0.5 秒ごと）氷が内から光る ════
+bool AXGearCCCombatView::DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfCm, float Age, float EndK, bool bOwn)
+{
+	if (!P || (GX5Skip & 64) != 0 || (X5ReadyBits & 16) == 0 || !P->Body || !P->Body->GetStaticMesh()) { return false; }
+	static const FName KHull[5] = { FName(TEXT("CC_ASSAULT_01_ai")), FName(TEXT("CC_DEFENDER_01_ai")), FName(TEXT("CC_SUPPORT_01_ai")), FName(TEXT("CC_OPERATOR_01_ai")), FName(TEXT("CC_JAMMER_01_ai")) };
+	static const TCHAR* const KFilm[5] = { TEXT("X5Frst_0"), TEXT("X5Frst_1"), TEXT("X5Frst_2"), TEXT("X5Frst_3"), TEXT("X5Frst_4") };
+	const FName Hn = P->Body->GetStaticMesh()->GetFName();
+	int32 R = -1;
+	for (int32 k = 0; k < 5; ++k) { if (KHull[k] == Hn) { R = k; break; } }
+	if (R < 0) { return false; }
+	UMaterialInstanceDynamic* M = X5Draw(VK(P->GetUniqueID(), 0xE2), KFilm[R], TEXT("X5OdRim_N"), P->Body->GetComponentTransform(), FLinearColor(1.f, 0.62f, 0.16f, 1.f), Age, EndK, 1.f, bOwn ? 1.f : 0.f, 0, 1.1f, 0);
+	if (M) { M->SetVectorParameterValue(TEXT("Ex"), FLinearColor(float(HalfCm.X), float(HalfCm.Y), float(HalfCm.Z), 1.f)); }
+	return M != nullptr;
+}
+
 bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP)
 {
 	if (!P || !X5On(1) || (X5ReadyBits & 16) == 0 || (XGearCCCfg::RiLook() & 1) == 0) { return false; }
@@ -518,7 +532,7 @@ void AXGearCCCombatView::TickX5()
 	{
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Sh; int32 Bit; };   // 網・材・影・組のビット（xgear.CCRiVfx と同じ）
 		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Shd"), TEXT("X5Shd_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 }, { TEXT("X5Frst_0"), TEXT("X5Frst_N"), 0, 1 },
-			{ TEXT("X5Od"), TEXT("X5Od_N"), 0, 2 }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), 0, 2 }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), 0, 2 },
+			{ TEXT("X5Od"), TEXT("X5Od_N"), 0, 2 }, { TEXT("X5Ell"), TEXT("X5OdGlow_N"), 0, 2 }, { TEXT("X5Quad"), TEXT("X5OdPool_N"), 0, 2 }, { TEXT("X5Frst_0"), TEXT("X5OdRim_N"), 0, 2 },
 			{ TEXT("X5Jelly"), TEXT("X5Jelly_N"), 0, 4 }, { TEXT("X5Hit"), TEXT("X5JHit_N"), 0, 4 }, { TEXT("X5Ell"), TEXT("X5JGlow_N"), 0, 4 }, { TEXT("X5Wake"), TEXT("X5Wake_N"), 0, 4 }, { TEXT("X5Cast"), TEXT("X5Cast_N"), 0, 4 },
 			{ TEXT("X5Wall_2"), TEXT("X5Wall_A"), 0, 8 }, { TEXT("X5Wall_2"), TEXT("X5Wall_F"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_A"), 0, 8 }, { TEXT("X5Brk_2"), TEXT("X5Brk_F"), 0, 8 } };
 		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;

@@ -683,13 +683,14 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (bOdNow && !G.bOd) { G.OdAt = Tw; ++NX3Od[0]; if (bVis && !bOd5 && (XGearCCCfg::RiLook() & 16) != 0) { const float RmO = Rh / 100.f; Burst(Feet, FVector::UpVector, RmO * 0.5f, RmO * 2.6f, 0.32f, CGoldA); Shards(Pos + FVector(0.f, 0.f, Ext.Z), bOwn ? 4 : 7, 420.f, 0.20f, 0.50f, CGoldA); } }
 				if (!bOdNow && G.bOd) { G.OdEnd = bGone ? -9.f : Tw; if (!bGone && bVis && !bOd5 && (XGearCCCfg::RiLook() & 16) != 0) { Shards(Pos + FVector(0.f, 0.f, Ext.Z * 0.5f), bOwn ? 4 : 6, 320.f, 0.16f, 0.45f, CGoldA); } }
 				G.bOd = bOdNow;
-				const float OdOut = (Tw - G.OdEnd) / 0.35f;
+				const float OdOut = (Tw - G.OdEnd) / (bOd5 ? 0.50f : 0.35f);   // 磨き込み = 帯は 0.35 秒で尾から消え、火の粉だけ 0.5 秒まで残る
 				if (bVis && (XGearCCCfg::RiLook() & 16) != 0 && (bOdNow || (OdOut >= 0.f && OdOut < 1.f)))
 				{
 					// 🔴 磨き込み: 機体の絵とカメラは刻みの間を補った位置（VisRoot）= 同じ位置に置く（規則の位置のままだと 18.75 m/s で最大 約 16 cm 震える）
 					const FVector PosO = bOd5 ? Pos + X5VisOff(P) : Pos;
 					const float YawO = (bOd5 && P->VisRoot) ? float(P->VisRoot->GetComponentRotation().Yaw) : float(P->GetActorRotation().Yaw);
 					DrawX3Od(GK(P, 250), GK(P, 251), PosO, YawO, G.bFloor && HeightM < 4.f, G.FloorZ, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn, CamP, G.Vel);
+					if (bOd5) { DrawX5OdRim(P, Ext, Tw - G.OdAt, bOdNow ? 0.f : OdOut, bOwn); }
 				}
 			}
 			if (bGone) { continue; }

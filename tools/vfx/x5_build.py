@@ -722,8 +722,8 @@ def g_spike(out, seed=5):
 
 
 # ════ 金のオーラ ════
-def g_od(out, NB=11, NF=9, NE=84, NT=20, SEG=52, W=9, SF=44, ST=16):
-    """帯 NB 本 + 細い糸 NF 本 + 炎の舌 NT 枚 + 火の粉 NE 枚。形は全部 材の押し出しが決める。UV0 = (長さ, 幅) / UV1 = (番号, 乱数) / UV2 = (種類 0 帯・1 火の粉・2 糸・3 舌, 乱数) / UV3 = 乱数 2 つ"""
+def g_od(out, NM=2, NH=4, NB=6, NF=7, NE=96, NT=16):
+    """主の光 2 本（厚みのある筒）+ そこから伸びる炎のたてがみ 4 枚 + 巻きつく帯 6 本 + 流れる細い線 7 本 + 押した瞬間の舌 16 枚 + 火の粉 96 枚。形は全部 材の押し出しが決める。UV0 = (尾 0 → 頭 1, 幅 か 筒の回り) / UV1 = (番号, 乱数) / UV2 = (種類 0 巻きつく帯・1 火の粉・2 細い線・3 舌・4 主の筒・5 たてがみ, 乱数) / UV3 = 乱数 2 つ"""
     r = random.Random(131); V = []; T = []
 
     def strip(kind, k, n, ns, nw, bias=1.0):
@@ -735,14 +735,9 @@ def g_od(out, NB=11, NF=9, NE=84, NT=20, SEG=52, W=9, SF=44, ST=16):
         for i in range(ns):
             for j in range(nw):
                 p = b + i * (nw + 1) + j; w = p + nw + 1; T.extend([[p, w, w + 1], [p, w + 1, p + 1]])
-    for k in range(NB):
-        strip(0, k, NB, SEG, W, 1.35)
-    for k in range(NF):
-        strip(2, k, NF, SF, 2)
-    for k in range(NT):
-        strip(3, k, NT, ST, 4)
-    for k in range(NE):
-        strip(1, k, NE, 1, 1)
+    for kind, n, ns, nw, bias in ((5, NH, 76, 7, 1.0), (4, NM, 72, 14, 1.0), (0, NB, 52, 2, 1.0), (2, NF, 26, 2, 1.0), (3, NT, 16, 4, 1.0), (1, NE, 1, 1, 1.0)):
+        for k in range(n):
+            strip(kind, k, n, ns, nw, bias)
     return [out.mesh("X5Od", np.array(V, float), np.array(T, np.uint32), loose=True), out.mesh("X5Ell", *ellipsoid()), out.mesh("X5Quad", *quad())]
 
 
