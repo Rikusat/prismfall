@@ -22,7 +22,8 @@
   --neg = 陰性対照（xgear.CCRi 0）: キーは入ったのに、杭の減速・オーバードライブの知らせ・ロックが 0 件であること。
     🔸 役 0 の陰性は E がサーバーに届いた証人（口 0 の E = 前の技 =「[CC-SKILL] … アーマーブレイク <H>」）を要る（f1j の 74n の後に足した）。
     🔴 監査 3 巡目 気づき 2: ロック 0 の確かめが意味を持つのは役 2 で Q を押した陰性のランだけ = 役 2 の --neg は手元の「Q を押した」が 1 行以上を要る。ほかの役の --neg ではロックを「対象外」と出す。
-  --air = 74f（役 3・サーバーとクライアントに xgear.CCSpdLog 6・場は 2.7 秒遅らせる）: 飛んで効いている場の上に居る間（突き出しの瞬間も）は両側とも 遅さ 0・HP の減り 0・150 なし →
+  --air = 74f（役 3・サーバーとクライアントに xgear.CCSpdLog 6・場は 5.0 秒遅らせる = xgear.CCRi74Late）: 飛んで効いている場の上に居る間（突き出しの瞬間も）は両側とも 遅さ 0・HP の減り 0・150 なし →
+    🔴 監査 段 2b 3 巡目 気づき 1: 数えるのは「場の始め + 1.40 秒」（効き始め）より後の刻みだけ = 予告の間の宙は証拠に入れない（前は入れていた = 3.05 / 2.85 秒は約 1.65 秒が正しい）。
     右クリックで降りて床に着いた後は両側とも × 0.60・ダメージが一致・札 256 の戻し 0（🔴 監査 段 2b 2 巡目 判断できない 2）。宙に 1.0 秒・床で遅い 0.5 秒に足りなければ 🔴（空振り）。
   --negown = 役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1 = 本人の除外をサーバーだけ切る）: サーバーで遅くなる・札 256 の戻しが 1 行以上・触れていた秒 > 0（監査 3 巡目 気づき 4）。
   🔴 実装の監査 2 巡目 破-1: 陽性も陰性も「H が場の円の内に居た秒」> 0.5 を要る（台本 74 のまとめ・区画の種類に依らない = 経路が通った 1 行）。--neg ではロックの行 0 も確かめる。
@@ -76,7 +77,7 @@ def main():
     ap.add_argument("--negown", action="store_true", help="役 1 の陰性対照（サーバーに xgear.CCRiOwnExclOff 1）")
     ap.add_argument("--moving", action="store_true", help="役 1 の動きながら F（74dm）= 「人の場・動きながら押した」の行を要る")
     ap.add_argument("--negsnap", action="store_true", help="陰性対照（クライアントに xgear.CCSnapAim 0）= 置き直しで照準を戻さない前の形で、H が曲がって場を通らないこと")
-    ap.add_argument("--burst", action="store_true", help="74p（サーバーに xgear.CCRi74Late 2.7）= 人が床に乗っている所で突き出す = 150 を 1 回受ける事")
+    ap.add_argument("--burst", action="store_true", help="74p（サーバーに xgear.CCRi74Late 3.2）= 人が床に乗っている所で突き出す = 150 を 1 回受ける事")
     ap.add_argument("--air", action="store_true", help="74f（役 3・サーバーとクライアントに xgear.CCSpdLog N）= 飛んで効いている場の上に居る間は両側とも 遅さ 0・HP の減り 0・150 を受けない / 降りて床に着いた後は両側とも遅い・ダメージが一致")
     a = ap.parse_args()
     S = lines(os.path.join(a.dir, "server.log"))
@@ -355,13 +356,15 @@ def main():
     if a.air:
         RS = re.compile(r"\[CC-SPD\] (\S) (\S+) step=(-?\d+) .* fly=(\d) dash=\d stk=([\d.]+) in=(\d+) fd=([\d.\-]+) left=([\d.\-]+) clk=(-?\d+)")
         hum = [m.group(1) for m in (re.search(r"台本 74（口 \d+）: 人の機体 (\S+)〔", l) for l in S) if m]
+        put0 = [m for m in (re.search(r"台本 74: 場が置かれた（Tr [\d.]+）= 種類 8・半径 [\d.]+ m・始め ([\d.]+)", l) for l in S) if m]
+        c_on = (float(put0[-1].group(1)) + 1.40) * 120.0 if put0 else 1.0e12   # 効き始めの刻み（場の始め + 1.40 秒）= これより前は予告 = 数えない
         for nm, src, side in (("サーバー", S, "S"), ("クライアントの予測", C, "C")):
             r = [m for m in (RS.search(l) for l in src) if m and m.group(1) == side and (side == "C" or (hum and m.group(2) == hum[-1]))]
             ck = sorted(set(int(m.group(9)) for m in r))
             gap = sorted(b - q for q, b in zip(ck, ck[1:]))
             dt = (gap[len(gap) // 2] if gap else 1) / 120.0
-            air = [m for m in r if m.group(4) == "1" and int(m.group(6))]
-            gnd = [m for m in r if m.group(4) == "0" and int(m.group(6))]
+            air = [m for m in r if m.group(4) == "1" and int(m.group(6)) and int(m.group(9)) >= c_on]
+            gnd = [m for m in r if m.group(4) == "0" and int(m.group(6)) and int(m.group(9)) >= c_on]
             badair = [m for m in air if float(m.group(5)) < 0.999 or float(m.group(8)) > 0.0]
             slowg = [m for m in gnd if abs(float(m.group(5)) - 0.60) < 0.005]
             print("②c %s: 効いている場の円の内で 宙 %.2f 秒（遅い・遅さが残る 刻み %d）｜ 床 %.2f 秒（うち × 0.60 の 刻み %.2f 秒）｜ 行 %d（1 行 = %.3f 秒）" % (nm, len(air) * dt, len(badair), len(gnd) * dt, len(slowg) * dt, len(r), dt))
