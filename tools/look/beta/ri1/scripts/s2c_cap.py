@@ -16,7 +16,9 @@ def _sc(who, key, hold, foe, ally):
     return (4.8, c, [("X", 1.0, CT)])
 for _k, _v in {"CA": ("skill", "alt", 2.6, "46:9", "-14:9"), "CF": ("skill", "f", 0.15, "46:9", "-14:9"),
                "AA": ("allyskill", "alt", 2.6, "46:9", "9:2"), "AF": ("allyskill", "f", 0.15, "46:9", "9:2"),
-               "EA": ("foeskill", "alt", 2.6, "9:2", "-14:9"), "EF": ("foeskill", "f", 0.15, "9:2", "-14:9")}.items():
+               "EA": ("foeskill", "alt", 2.6, "9:2", "-14:9"), "EF": ("foeskill", "f", 0.15, "9:2", "-14:9"),
+               # 🔴 ck1: EA は味方（14 m 後ろ）が敵を撃って 0.3 秒で透明が解けた・EF は分身に倒された = 味方を 90 m 後ろへ・ミラージュの敵は 40 m 先へ
+               "EB": ("foeskill", "alt", 2.6, "9:2", "-90:30"), "EG": ("foeskill", "f", 0.15, "40:6", "-90:30")}.items():
     d, c, cp = _sc(*_v); V.SC[_k] = (d, c, [(_k, 1.0, CT)])
 if __name__ == "__main__":
     k = sys.argv[1] if len(sys.argv) > 1 else ""
