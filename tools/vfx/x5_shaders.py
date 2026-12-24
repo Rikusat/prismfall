@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v81"
+VER = "x5-v82"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -39,7 +39,7 @@ LIT = """struct FLt {
 FLt LT;"""
 ICEC = """struct FIc {
  // しみた色: 深さ k（0 = 霜の白・1 = 底）→ 自チームの色へ、薄い層を光が通る減り方で寄せる
- float3 tint(float3 tm) { float3 t = tm / max(max(tm.r, tm.g), max(tm.b, 0.001)); float rd = saturate((t.r - t.b) * 1.25); return float3(t.r, t.g * lerp(1.0, 0.75, rd), lerp(t.b, 0.34, rd)); }
+ float3 tint(float3 tm) { float3 t = tm / max(max(tm.r, tm.g), max(tm.b, 0.001)); float rd = saturate((t.r - t.b) * 1.25); return float3(t.r, t.g * lerp(1.0, 0.75, rd), lerp(t.b, 0.24, rd)); }
  float3 dye(float3 tm, float k) { float3 t = tint(tm); float rd = saturate((t.r - t.b) * 1.5); k *= lerp(1.0, 0.90, rd); float3 ab = (1.0 - t) * 3.6 + 0.10; return float3(0.86, 0.93, 0.98) * lerp(float3(1.0, 1.0, 1.0), t, 0.15 + 0.13 * rd) * exp(-ab * k * k * 1.6) * (1.0 - 0.40 * k); }
 };
 FIc IC;"""
