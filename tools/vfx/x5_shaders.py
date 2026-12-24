@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v76"
+VER = "x5-v77"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -601,6 +601,8 @@ OD_PATH = """struct XP {
  void fr(float s, float k, float T, float own, float P1, float4 Ex, float3 Vel, out float3 a, out float3 tg, out float3 wd, out float3 nn) {
   a = c(s, k, T, own, P1, Ex, Vel); tg = normalize(c(s + 0.012, k, T, own, P1, Ex, Vel) - a + 1e-5); float3 rad = normalize(float3(a.x / Ex.x, a.y / Ex.y, 1e-4)); float tw = 0.40 + 0.80 * (1.0 - s) + 0.30 * sin(T * 1.9 + k * 2.4 + s * 2.5);
   wd = float3(0.0, 0.0, 1.0) * cos(tw) + rad * sin(tw); wd = normalize(wd - tg * dot(wd, tg)); nn = cross(tg, wd); nn *= dot(nn, rad) < 0.0 ? -1.0 : 1.0; }
+ // 敵だけ: 見る側へ向いた弧は船体の下（床のすぐ上）を通す = 機体と重ねない
+ float3 lo(float3 a, float own, float3 camL, float4 Ex) { float f = (1.0 - own) * smoothstep(-0.45, 0.85, dot(normalize(camL.xy + 1e-3), normalize(a.xy + 1e-3))); a.z = lerp(a.z, -1.05 * Ex.z, f); return a; }
 };
 XP O;
 """
@@ -612,17 +614,17 @@ XR R;"""
 OD_WPO = """float3 np = Lp; float3 up3 = float3(0.0, 0.0, 1.0); float3 camL = float3(dot(Ox, Cp - Wp), dot(Oy, Cp - Wp), dot(cross(Ox, Oy), Cp - Wp)) + Lp; float3 a; float3 tg; float3 wd; float3 nn; float on5 = step(0.012, T0);
 if (kind > 3.5 && kind < 4.5) {
  // 芯 = 帯の中を走る白金の細い光
- float ph5 = UV.y * 6.2831853; O.fr(UV.x, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn); float hw5 = O.hw(UV.x, T0, k5, own, Ex).x; float2 h2 = float2(0.105, 0.075) * (hw5 * on5 * lerp(1.0, 0.45, P1)); np = a + wd * (hw5 * (0.10 + 0.24 * sin(UV.x * 7.0 - T0 * 4.6 + k5 * 2.0))) + nn * (7.0 * Ex.w) + wd * (cos(ph5) * h2.x) + nn * (sin(ph5) * h2.y) - up3 * ((1.0 - own) * smoothstep(0.15, 0.90, dot(normalize(camL.xy + 1e-3), normalize(a.xy + 1e-3))) * Ex.z * 1.05);
+ float ph5 = UV.y * 6.2831853; O.fr(UV.x, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn); a = O.lo(a, own, camL, Ex); float hw5 = O.hw(UV.x, T0, k5, own, Ex).x; float2 h2 = float2(0.105, 0.075) * (hw5 * on5 * lerp(1.0, 0.45, P1)); np = a + wd * (hw5 * (0.10 + 0.24 * sin(UV.x * 7.0 - T0 * 4.6 + k5 * 2.0))) + nn * (7.0 * Ex.w) + wd * (cos(ph5) * h2.x) + nn * (sin(ph5) * h2.y);
 } else if (kind > 4.5) {
  // 帯: 外の 1 枚（深い橙 → 金・広い）と内の 1 枚（熱い筋・狭い）。断面は外へ膨らむ
  float s = UV.x; float e5 = UV.y * 2.0 - 1.0; float upk = idn > 1.5 ? 1.0 : 0.0; O.fr(s, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn); float cs5 = a.x / max(O.R(Ex).x, 1.0); float hw5 = O.hw(s, T0, k5, own, Ex).x * on5 * lerp(1.0, 0.70, upk) * lerp(1.0, 0.52, own * smoothstep(-0.30, -0.95, cs5)) * lerp(1.0, 0.22, smoothstep(0.0, 0.75, P1));
- float fc5 = (1.0 - own) * smoothstep(0.15, 0.90, dot(normalize(camL.xy + 1e-3), normalize(a.xy + 1e-3))); np = a + wd * (e5 * hw5 * lerp(1.0, 0.62, fc5)) + nn * (((1.0 - e5 * e5) * 7.0 - 4.0 + 5.0 * upk) * Ex.w) - up3 * (fc5 * Ex.z * 1.05);
+ float fc5 = (1.0 - own) * smoothstep(0.15, 0.90, dot(normalize(camL.xy + 1e-3), normalize(a.xy + 1e-3))); a = O.lo(a, own, camL, Ex); np = a + wd * (e5 * hw5 * lerp(1.0, 0.62, fc5)) + nn * (((1.0 - e5 * e5) * 7.0 - 4.0 + 5.0 * upk) * Ex.w);
 } else if (kind < 0.5 && idn < 1.5) {
- float s = UV.x; O.fr(s, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn); float hw5 = O.hw(s, T0, k5, own, Ex).x * on5; float3 cv5 = cross(tg, normalize(camL - a)); float cl5 = max(length(cv5), 1e-3); np = a - up3 * ((1.0 - own) * smoothstep(0.15, 0.90, dot(normalize(camL.xy + 1e-3), normalize(a.xy + 1e-3))) * Ex.z * 1.05) + (cv5 / cl5) * ((UV.y * 2.0 - 1.0) * (hw5 * 1.7 + 10.0 * Ex.w * step(0.5, hw5)) * smoothstep(0.02, 0.30, cl5)) - normalize(camL - a) * 6.0;
+ float s = UV.x; O.fr(s, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn); a = O.lo(a, own, camL, Ex); float hw5 = O.hw(s, T0, k5, own, Ex).x * on5; float3 cv5 = cross(tg, normalize(camL - a)); float cl5 = max(length(cv5), 1e-3); np = a + (cv5 / cl5) * ((UV.y * 2.0 - 1.0) * (hw5 * 1.7 + 10.0 * Ex.w * step(0.5, hw5)) * smoothstep(0.02, 0.30, cl5)) - normalize(camL - a) * 6.0;
 } else if (kind < 0.5 || (kind > 1.5 && kind < 2.5)) {
  // 主の光に巻きつく帯（種類 0）と、頭から尾へ流れる細い線（種類 2）
  float thin = step(1.5, kind); float x = frac(T0 * (0.75 + 0.45 * r2) + r1); float s = thin > 0.5 ? saturate(1.02 - 1.15 * x + 0.20 * (UV.x - 0.5)) : lerp(0.03 + 0.12 * r1, 0.82 + 0.14 * r2, UV.x); O.fr(s, k5, T0, own, P1, Ex, Vel.xyz, a, tg, wd, nn);
- float dp = thin > 0.5 ? 3.0 : 7.0 + 3.0 * r3; float ps = floor(idn / 2.0) * 2.094 + r4 * 2.0 + s * dp - T0 * (3.4 + r4); float rho = (thin > 0.5 ? lerp(20.0, 40.0, r3) : 9.0 + 5.0 * r3 + 24.0 * pow(1.0 - s, 1.5)) * Ex.w * lerp(1.0, 0.82, own); float3 p = a + (wd * cos(ps) + nn * sin(ps)) * rho; float3 t2 = normalize(tg * 430.0 + (nn * cos(ps) - wd * sin(ps)) * (dp * rho));
+ a = O.lo(a, own, camL, Ex); float dp = thin > 0.5 ? 3.0 : 7.0 + 3.0 * r3; float ps = floor(idn / 2.0) * 2.094 + r4 * 2.0 + s * dp - T0 * (3.4 + r4); float rho = (thin > 0.5 ? lerp(20.0, 40.0, r3) : 9.0 + 5.0 * r3 + 24.0 * pow(1.0 - s, 1.5)) * Ex.w * lerp(1.0, 0.82, own); float3 p = a + (wd * cos(ps) + nn * sin(ps)) * rho; float3 t2 = normalize(tg * 430.0 + (nn * cos(ps) - wd * sin(ps)) * (dp * rho));
  float3 cv5 = cross(t2, normalize(camL - p)); float cl5 = max(length(cv5), 1e-3); float w = (thin > 0.5 ? max(1.5 * Ex.w, 0.0011 * length(camL - p)) * 2.4 : lerp(3.4, 6.2, r3) * Ex.w) * smoothstep(0.02, 0.22, cl5) * pow(saturate(UV.x), 0.55) * pow(saturate(1.0 - UV.x), 0.45) * 1.7 * on5 * step(0.02, T0) * lerp(1.0, smoothstep(-0.95, -0.35, a.x / Ex.x), own); np = p + (cv5 / cl5) * ((UV.y * 2.0 - 1.0) * w);
 } else if (kind > 2.5) {
  // 押した瞬間だけの炎の舌: 船体の縁から外へ
