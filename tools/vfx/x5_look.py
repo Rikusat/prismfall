@@ -68,7 +68,7 @@ def pv_mats():
     """UE の材の表 → 下見の材の表: 場面の光を 4 つ組の口にし、光を受ける不透明の材は下見の照らしの式で閉じる"""
     out = {}
     for k, d in XS.MATS.items():
-        e = dict(d); c = d["code"].replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n"); e["inputs"] = [i for i in d["inputs"] if i not in ("Exk", "Team")]; e["vparams"] = dict(d["vparams"])
+        e = dict(d); c = d["code"].replace(XS.nc(XS.UE_L), XS.PV_L).replace(XS.nc(XS.DAYU), "float DAY5 = step(MISC.w, 0.8); float DRK5 = 0.0;\n").replace("((float3)ResolvedView.ViewForward)", "normalize(VP3.xyz)"); e["inputs"] = [i for i in d["inputs"] if i not in ("Exk", "Team")]; e["vparams"] = dict(d["vparams"])
         if d["code"] != c:
             e["vparams"].update(LIGHTS["day"])
         if "Team" in d["inputs"]:
@@ -354,7 +354,7 @@ def run(w, out, ts):
     raise SystemExit("🔴 知らない場面: " + w)
 
 
-STUB = "struct FV5 { float4 SkyIrradianceEnvironmentMap[8]; float4 SkyLightColor; };\nstruct FR5 { float4 DirectionalLightColor; float3 DirectionalLightDirection; };\ncbuffer CV5 { FV5 View; FR5 ResolvedView; float4 k5[64]; };\n"
+STUB = "struct FV5 { float4 SkyIrradianceEnvironmentMap[8]; float4 SkyLightColor; };\nstruct FR5 { float4 DirectionalLightColor; float3 DirectionalLightDirection; float3 ViewForward; };\ncbuffer CV5 { FV5 View; FR5 ResolvedView; float4 k5[64]; };\n"
 
 
 def rules():
