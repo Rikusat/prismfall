@@ -111,7 +111,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 		int32 Ci = -1;
 		// 同じ網を持っている空きを先に取る（網の付け替え = 描画の状態の作り直しを減らす）
 		for (int32 i = 0; i < X5Pool.Num(); ++i) { if (X5Pool[i] && !X5Pool[i]->IsVisible() && X5Pool[i]->GetStaticMesh() == Sm) { Ci = i; break; } }
-		UStaticMeshComponent* Cn = (Ci >= 0) ? X5Pool[Ci].Get() : TakeComp(X5Pool, Ci, 64);
+		UStaticMeshComponent* Cn = (Ci >= 0) ? X5Pool[Ci].Get() : TakeComp(X5Pool, Ci, 96);   // 96 = 両チームの場 + 全員と分身の霜 + オーラ + 弾が重なっても足りる数（足りないと、後から来た分身の霜だけ欠ける = 監査 2 巡目 気づき 3）。要る時に 1 つずつ作る
 		if (!Cn || Ci < 0) { ++NX5Full; return nullptr; }
 		while (X5PoolMids.Num() <= Ci) { X5PoolMids.Add(nullptr); X5PoolMat.Add(nullptr); }
 		Cn->SetAffectDistanceFieldLighting(false);        // 🔴 距離場の陰（空の光のさえぎり）から外す: 材が網を動かして隠している間も、元の網の形（半径 14 m の円）で床が茶色く暗くなっていた
@@ -590,28 +590,25 @@ bool AXGearCCCombatView::DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfC
 // 初めて見た機体の霜の始まり（影分身が出た・途中から入った）。
 //   🔴 網の監査（VFX の磨き込み 1 巡目・破-2 = N-10）: 前は「初めて見た時」から霜が伸びた = 出たばかりの分身だけ霜が 0 から伸び、伸び切ったままの 1 機が本物と読めた（約 0.9 秒）。
 //      解けかけ（旗が切れて 0.62 秒）と噛んだ瞬間の光も同じ = 本物にだけ残った。
-//   = 同じチーム・同じ名札の機体の霜の状態（始まり・解けた時刻・噛んだ時刻）を丸ごと写す。居なければ伸び切った姿から。戻す = 開発の版で xgear.CCRiVfxSkip 131072
+//   = 同じチーム・同じ役・同じ名札の機体（= 本物か、先に写した分身）の霜の状態（始まり・解けた時刻・噛んだ時刻・流れ）を丸ごと写す。居なければ伸び切った姿から。戻す = 開発の版で xgear.CCRiVfxSkip 131072
 void AXGearCCCombatView::X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 {
 	if (!P || (GX5Skip & 131072) != 0) { return; }
 	auto IsOn = [](const AXGearCCPawn* X) { return (X->StatusBits & 128) != 0 && (X->StatusBits & 1) == 0; };   // DrawX5Rime の bOn と同じ
 	const AXGearCCPawn* Q = nullptr; const FGapPawn* S = nullptr;
-	if (!P->NameTag.IsEmpty())
+	for (const TPair<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn>& It : GapP)   // 役も見る = 名札が空の時・重なる時（人と bot が同じ名）にも本物を取り違えない（1 チームに同じ役は 1 機）
 	{
-		for (const TPair<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn>& It : GapP)
-		{
-			const AXGearCCPawn* X = It.Key.Get();
-			if (!X || X == P || !It.Value.bInit || X->Team != P->Team || X->NameTag != P->NameTag) { continue; }
-			Q = X; S = &It.Value;
-			break;
-		}
+		const AXGearCCPawn* X = It.Key.Get();
+		if (!X || X == P || !It.Value.bInit || X->Team != P->Team || X->RoleIdx != P->RoleIdx || X->NameTag != P->NameTag) { continue; }
+		Q = X; S = &It.Value;
+		break;
 	}
 	const bool bFade = S && !S->bRime && Tw - S->RimeEnd >= 0.f && Tw - S->RimeEnd < 0.62f;
 	if (IsOn(P)) { G.bRime = true; G.RimeEnd = -9.f; G.RimeAt = !S ? Tw - 2.f : ((S->bRime || bFade) ? S->RimeAt : Tw); }
 	else if (bFade) { G.RimeAt = S->RimeAt; G.RimeEnd = S->RimeEnd; }
 	else if (S && S->bRime && !IsOn(Q)) { G.RimeAt = S->RimeAt; G.RimeEnd = Tw; }   // 本物の旗がこのコマで切れた（本物を見る番が後）
 	else { return; }
-	if (S) { G.RimeBite = S->RimeBite; }
+	if (S) { G.RimeBite = S->RimeBite; G.Vel = S->Vel; }   // 流れも写す（分身は生まれて 0.05 秒 = 速さを測るまで、欠片が流れなかった）
 #if !UE_BUILD_SHIPPING
 	UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 初めて見た機体の霜: %s（名札 %s・チーム %d）= 旗 %d・始まりから %.2f 秒・解けてから %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), IsOn(P) ? 1 : 0, Tw - G.RimeAt, G.bRime ? -1.f : Tw - G.RimeEnd, Q ? *Q->GetName() : TEXT("無し（伸び切った姿から）"));
 #endif

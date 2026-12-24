@@ -444,7 +444,9 @@ void AXGearCCCombatView::TickGap(float Dt)
 			}
 			G.Status = St;
 			// 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 1）: 場で遅い機体 = 船体の形に沿って霜が広がり、縁から小さな氷が生える（前の青緑の欠片 5 本・滴・霜の粒・足元の輪は出さない）。麻痺の間は前と同じに出さない
-			const bool bRime = DrawX5Rime(P, G, (St & 128) != 0 && !(St & 1), bVis, bOwn, Tw, CamP);
+			//   🔴 網の監査 2 巡目 気づき 1: 霜の状態だけは、透明の間も旗のまま進める（描くのは bVis で止まる）。前は透明の間の旗を 0 と読み、透明が解けた本物だけ霜が 0 から伸び直した = 分身と見分けられた
+			const uint16 RimeSt = (XGearCCFx2::RiVfxSkip() & 131072) != 0 ? St : (P->bDead ? uint16(0) : P->StatusBits);   // 131072 = 前の作り（陰性対照・開発の版だけ）
+			const bool bRime = DrawX5Rime(P, G, (RimeSt & 128) != 0 && !(RimeSt & 1), bVis, bOwn, Tw, CamP);
 			if (bVis)
 			{
 				const FTransform Bt = P->Body->GetComponentTransform();
