@@ -1274,6 +1274,11 @@ float AXGearCCPawn::ScopeSensK() const
 	return FMath::Clamp(FMath::Tan(FMath::DegreesToRadians(F1 * 0.5f)) / FMath::Max(FMath::Tan(FMath::DegreesToRadians(BaseFovDeg * 0.5f)), 1e-3f), 0.1f, 1.f);
 }
 
+#if !UE_BUILD_SHIPPING
+// 🔴 RI1 段 2c（網の監査 1 巡目 気づき 1 の陽性対照）: 1 = 「手元の人の機体が届く前」の状態を作る（透明の機体が自分と味方でも描かれない事を枚で見る）
+static int32 GXGearCCCloakRigNoMe = 0;
+static FAutoConsoleVariableRef CVarXGearCCCloakRigNoMe(TEXT("xgear.CCCloakRigNoMe"), GXGearCCCloakRigNoMe, TEXT("CC test rig (RI1 s2c): 1 = treat the local pawn as not yet arrived for the cloak look (all cloaked pawns are not drawn). 0 = off"), ECVF_Cheat);
+#endif
 void AXGearCCPawn::TickAltLook(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_TickAltLook);
@@ -1296,7 +1301,18 @@ void AXGearCCPawn::TickAltLook(float Dt)
 	// 透明: 0 普通 / 1 敵の画面 = 何も描かない（胴体・灯・尾ごと）/ 2 味方と自分 = 胴体を隠して色の殻だけ（半透明）・前照灯なし / 3 スコープの自機 = 胴体を隠す（主観視点）
 	const int32 LocalT = XGearCCCfg::LocalTeam(W);
 	int32 Want = 0;
-	if (IsCloaked() && !bDead) { Want = (Team != LocalT) ? 1 : 2; }
+	// 🔴 RI1 段 2c（網の監査 1 巡目 気づき 1・docs/86 N-10）: 手元の人の機体と設定が届く前（と、手元に機体が無い観戦）は、透明の機体を全部「描かない」に。
+	//    前 = LocalTeam が 0 を返す間、チーム 0 の透明の機体が殻で見えた（チーム 1 で入った手元に、敵の透明が自機の届くまで見える）。TickAllySil と同じ守り
+	bool bLocalKnown = false;
+	{
+		APlayerController* PcL = W->GetFirstPlayerController();
+		const AXGearCCPawn* MeL = (PcL && PcL->IsLocalController()) ? Cast<AXGearCCPawn>(PcL->GetPawn()) : nullptr;
+		bLocalKnown = MeL && MeL->ConfigSerial > 0;
+#if !UE_BUILD_SHIPPING
+		if (GXGearCCCloakRigNoMe != 0) { bLocalKnown = false; }   // 陽性対照: 届く前の状態を作る
+#endif
+	}
+	if (IsCloaked() && !bDead) { Want = (Team != LocalT || !bLocalKnown) ? 1 : 2; }
 	else if (bMine && ScopeVis > 0.5f) { Want = 3; }
 	if (Want != CloakLookSeen)
 	{
@@ -1311,7 +1327,7 @@ void AXGearCCPawn::TickAltLook(float Dt)
 		else if (Want == 0 && Was > 0) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
 		else if ((Want == 2) != (Was == 2)) { ApplyTeamLook(); }   // 🔴 RI1 段 2c: 半透明（2）へ入る・出る時に、殻の材を同じフレームで替える（1 フレームの塊を出さない）。下の Want == 2 の枝が殻を出す
 		static int32 LookLogN = 0;
-		if (LookLogN < 40) { ++LookLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] 見え %s: %d → %d（0 普通 / 1 敵の画面 = 描かない / 2 味方 = 半透明 / 3 スコープ）"), *GetName(), Was, Want); }
+		if (LookLogN < 40) { ++LookLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] 見え %s: %d → %d（0 普通 / 1 敵の画面 = 描かない / 2 味方 = 半透明 / 3 スコープ）%s"), *GetName(), Was, Want, (Want == 1 && !bLocalKnown) ? TEXT(" ｜ 手元の機体が届く前 = 描かない") : TEXT("")); }
 	}
 	{
 		// 🔴 監査 β §5t 破-3（形 A の証人）: 手元で見た他機のバリアの変わり目（AltBits 2・向き AltYaw8）。最初の 40 行
@@ -1326,7 +1342,8 @@ void AXGearCCPawn::TickAltLook(float Dt)
 	if (Want == 2 && !bShipHidden)
 	{
 		Body->SetVisibility(false, false);
-		if (TeamShell) { TeamShell->SetVisibility(true); }
+		// 🔴 RI1 段 2c（網の監査 1 巡目 気づき 2）: 殻の材が輪郭線の材のまま（色の膜が切 = xgear.CCFxP1 のビット 4 なし）なら出さない = 胴体を隠した殻は全面の塊になる
+		if (TeamShell) { TeamShell->SetVisibility(!(OutlineMID && TeamShell->GetNumMaterials() > 0 && TeamShell->GetMaterial(0) == OutlineMID)); }
 	}
 	else if (Want == 3 && !bShipHidden) { Body->SetVisibility(false, true); }
 }
