@@ -1343,7 +1343,7 @@ void AXGearCCPawn::TickAltLook(float Dt)
 	{
 		Body->SetVisibility(false, false);
 		// 🔴 RI1 段 2c（網の監査 1 巡目 気づき 2）: 殻の材が輪郭線の材のまま（色の膜が切 = xgear.CCFxP1 のビット 4 なし）なら出さない = 胴体を隠した殻は全面の塊になる
-		if (TeamShell) { TeamShell->SetVisibility(!(OutlineMID && TeamShell->GetNumMaterials() > 0 && TeamShell->GetMaterial(0) == OutlineMID)); }
+		if (TeamShell) { const bool bOlShell = OutlineMID && TeamShell->GetNumMaterials() > 0 && TeamShell->GetMaterial(0) == OutlineMID; TeamShell->SetVisibility(!bOlShell || XGearCCFx2::OutlineFor(W, true) == 2); }   // 口 xgear.CCCloakShell 0（直す前の見えを比べる用）の時だけは、輪郭線の殻をそのまま出す
 	}
 	else if (Want == 3 && !bShipHidden) { Body->SetVisibility(false, true); }
 }
