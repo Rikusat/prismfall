@@ -36,7 +36,7 @@ namespace
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 冷気と粉 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷 / 8192 弾の跡 / 16384 弾の出る瞬間と溜め / 32768 機体の霜"), ECVF_Cheat);
 	int32 GX5Sh = 512;
 	FAutoConsoleVariableRef CVarX5Sh(TEXT("xgear.CCRiVfxShadow"), GX5Sh,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。512 = 影だけの軽い網（杭と板氷・Nanite・既定）。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷 = 見える網が落とす前の作り（前の既定 = 9）。0 = 影なし"), ECVF_Cheat);
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。512 = 影だけの軽い網（杭と板氷・Nanite・既定）。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷 = 見える網が落とす前の作り（前の既定 = 9）。0 = 影なし。1024 を足す = 影の網の高さを段にしない"), ECVF_Cheat);
 	int32 GX5Map = 1;
 	FAutoConsoleVariableRef CVarX5Map(TEXT("xgear.CCRiVfxMap"), GX5Map,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・見比べ用）: 1 = 氷を床の形に沿わせ、床の無い所には張らない（既定）。0 = 平らな円のまま"), ECVF_Cheat);
@@ -126,7 +126,8 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 		C->SetMaterial(0, X5PoolMids[I->Comp]);
 	}
 	const bool bSh = (Fl & 1) != 0, bTri = (Fl & 2) != 0;
-	const EShadowCacheInvalidationBehavior Sb = (Fl & 4) ? ((GX5Sh & 32) ? EShadowCacheInvalidationBehavior::Static : EShadowCacheInvalidationBehavior::Rigid) : EShadowCacheInvalidationBehavior::Auto;   // 4 = 形が止まっている = 影を使い回す（材の押し出しが在ると、動いていなくても毎フレーム影を描き直していた = 場 1 つで GPU 約 0.5 ms）
+	const bool bStp = (Fl & 12) == 12 && (GX5Sh & 1536) == 512;   // 影だけの網（杭と板氷）= 段で伸び縮みする
+	const EShadowCacheInvalidationBehavior Sb = (Fl & 4) ? ((bStp || (GX5Sh & 32)) ? EShadowCacheInvalidationBehavior::Static : EShadowCacheInvalidationBehavior::Rigid) : EShadowCacheInvalidationBehavior::Auto;   // 4 = 形が止まっている = 影を使い回す（材の押し出しが在ると、動いていなくても毎フレーム影を描き直していた = 場 1 つで GPU 約 0.5 ms）
 	if (C->ShadowCacheInvalidationBehavior != Sb) { C->ShadowCacheInvalidationBehavior = Sb; if (bSh) { C->MarkRenderStateDirty(); } }
 	if (C->CastShadow != bSh) { C->SetCastShadow(bSh); }
 	const bool bSo = (Fl & 8) != 0;
@@ -136,7 +137,7 @@ UMaterialInstanceDynamic* AXGearCCCombatView::X5Draw(uint64 Key, const TCHAR* Me
 	if (C->bSortTriangles != bTri) { C->bSortTriangles = bTri; C->MarkRenderStateDirty(); }
 	if (!FMath::IsNearlyEqual(C->BoundsScale, Bs)) { C->SetBoundsScale(Bs); }
 	if (C->TranslucencySortPriority != SortPri) { C->SetTranslucentSortPriority(SortPri); }
-	if (!C->GetComponentTransform().Equals(T, 1.e-3f) || (GX5Sh & 64) != 0) { C->SetWorldTransform(T); }   // 動いていない物は置き直さない（置き直すと影の控えも捨てられる）
+	if (!C->GetComponentTransform().Equals(T, 1.e-3f) || (GX5Sh & 64) != 0) { C->SetWorldTransform(T); if (bStp) { C->MarkRenderStateDirty(); } }   // 動いていない物は置き直さない（置き直すと影の控えも捨てられる）
 	I->Frame = X5Frame;
 	UMaterialInstanceDynamic* M = X5PoolMids[I->Comp];
 	if (M)
@@ -397,8 +398,10 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	if ((GX5Sh & 512) != 0 && Ek < 0.40f)
 	{
 		const float Sc = F.Rm / 14.f, Out = Ek < 0.f ? 1.f : 1.f - FMath::Square(FMath::Clamp(Ek / 0.36f, 0.f, 1.f));
-		auto Shd = [&](uint32 Lay, const TCHAR* Nm, float Gz)
+		auto Shd = [&](uint32 Lay, const TCHAR* Nm, float Gk)
 		{
+			// 高さは 3 段（0.38・0.72・1.0）。毎コマ伸ばすと、エンジンは止まった後も 100 コマ「動く物」として影を毎コマ描き直す（場が生える間と終わりに +0.5 ms だった）
+			const float Gz = (GX5Sh & 1024) ? Gk : (Gk < 0.11f ? 0.f : (Gk < 0.54f ? 0.38f : (Gk < 0.95f ? 0.72f : 1.f)));
 			if (Gz > 0.03f) { X5Draw(VK(Obj, Lay), Nm, TEXT("X5ShM_N"), FTransform(T.GetRotation(), T.GetLocation(), FVector(Sc, Sc, Sc * Gz)), Tc, Age, Ek, 1.f, Yr, 1 | 4 | 8, 1.f, 0); }
 		};
 		if ((GX5Skip & 8) == 0) { Shd(16, TEXT("X5SpikeNn"), FMath::SmoothStep(1.22f, 1.60f, Age) * Out); }
@@ -414,12 +417,12 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0)); }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
 	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f)
 	{
-		// 杭 126 本。後ろに機体が居る杭とカメラのすぐそばの杭だけ半透明（Sel 1）・ほかは不透明（Sel 2 = 重なった奥の杭を塗り直さない = 半分の重さ）。どちらに入るかは材の押し出しが杭ごとに決める（2 つの網で同じ式 = 必ず片方だけに出る）。終わりに薄れて塊へ替わる間は全部 半透明（Sel 0）
-		const bool bHy = GX5Op == 2 && Ek < 0.f;
+		// 杭 126 本。後ろに機体が居る杭とカメラのすぐそばの杭だけ半透明（Sel 1）・ほかは不透明（Sel 2 = 重なった奥の杭を塗り直さない = 半分の重さ）。どちらに入るかは材の押し出しが杭ごとに決める（2 つの網で同じ式 = 必ず片方だけに出る）。終わりは、薄れて塊へ替わっている杭だけが半透明（同じ式が決める）
+		const bool bHy = GX5Op == 2;
 		static const FName NSel(TEXT("Sel"));
 		auto Put = [&](uint32 Lay, bool bOp, float Sel)
 		{
-			UMaterialInstanceDynamic* M = Mp(X5Draw(VK(Obj, Lay), TEXT("X5Spike"), bOp ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (bOp ? 0 : 2) | Still, 1.10f, 0));
+			UMaterialInstanceDynamic* M = Mp(X5Draw(VK(Obj, Lay), TEXT("X5Spike"), bOp ? TEXT("X5SpikeO_N") : TEXT("X5Spike_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 1) ? 1 : 0) | (bOp ? 0 : 2) | ((bOp && Age > 1.95f && (GX5Sh & 16) == 0) ? 4 : Still), 1.10f, 0));
 			if (M) { M->SetScalarParameterValue(NSel, Sel); X5Holes(M, F.Pos, F.Rm * 100.f, LocalTeam); }
 		};
 		if (bHy || GX5Op == 1) { Put(9, true, bHy ? 2.f : 0.f); }
@@ -446,7 +449,7 @@ bool AXGearCCCombatView::DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg,
 	if (DistM < 34.f)   // 金の光が床と船体を舐めて回る（主の光の道の式 = 材の OD_PATH の hd と同じ）
 	{
 		const float T0 = Age + 0.10f * (1.f - FMath::Exp(-FMath::Max(Age, 0.f) / 0.050f)), Hd = 3.4f * T0 + 3.8f * (1.f - FMath::Exp(-T0 / 0.15f)), Fd = FMath::Square(FMath::Clamp(1.f - EndK * 1.4f, 0.f, 1.f)) * FMath::Clamp(Age / 0.06f, 0.f, 1.f) * (1.f + 1.2f * FMath::Exp(-Age * 7.f));
-		const int32 Ln = (bOwn || DistM < 9.f) ? 2 : 1;
+		const int32 Ln = bOwn ? 2 : 1;
 		for (int32 k = 0; k < Ln; ++k)
 		{
 			const float Th = float(k) * PI + 0.9f - (Hd - 0.7f);

@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v73"
+VER = "x5-v74"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -274,6 +274,7 @@ if (fm5.g < 0.5 || k < 0.002) return float3(b5, -60.0) - Lp;
 if (Sel > 0.5) { float3 ozw = cross(Ox, Oy); float3 dC = Cp - Wp; float3 cL = float3(dot(Ox, dC), dot(Oy, dC), dot(ozw, dC)) + Lp; float rS = SPS[(int)floor(UV.x + 0.0005)].z; float mg = rS * 1.2 + L * 0.13 + 14.0; float hit = 0.0; float4 HV[4]; HV[0] = H0; HV[1] = H1; HV[2] = H2; HV[3] = H3;
  [loop] for (int s5 = 0; s5 < 5; s5++) { float3 q5 = float3(b5, fm5.r) + ax * (L * 0.25 * s5); float3 e5 = q5 - cL; float l5 = length(e5); hit = max(hit, step(l5, 245.0 + mg)); float3 u5 = e5 / max(l5, 1.0);
   [loop] for (int h5 = 0; h5 < 4; h5++) { if (HV[h5].w >= 1.0) { float3 dH = HV[h5].xyz - Wp; float3 g5 = float3(dot(Ox, dH), dot(Oy, dH), dot(ozw, dH)) + Lp - q5; float z5 = dot(g5, u5); float3 r5 = g5 - u5 * z5; r5.z *= 1.45; hit = max(hit, step(-mg, z5) * step(length(r5), HV[h5].w * 1.40 + mg * 1.45)); } } }
+ if (P1 >= 0.0) hit = max(hit, step(0.0, P1 - 0.33 * (1.0 - saturate(rb)) - 0.04 * rs + 0.012));
  if (Sel > 1.5 ? hit > 0.5 : hit < 0.5) return float3(b5, -60.0) - Lp; }
 return -ax * (L * (1.0 - k) * 1.05 + 4.0 * (1.0 - k)) + float3(0.0, 0.0, fm5.r);"""
 WALL = """float Ph5 = Phase < -0.5 ? -1.0 - Phase : Phase;   // −1 − 段 = 床を描かない（割れの溶ける絵）・3 = 床だけ（割れた後に残る光）
