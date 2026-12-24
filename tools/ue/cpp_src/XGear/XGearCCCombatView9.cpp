@@ -46,8 +46,11 @@ namespace
 	int32 GX5Op = 2;
 	FAutoConsoleVariableRef CVarX5Op(TEXT("xgear.CCRiVfxOpaque"), GX5Op,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画の比べ用）: 2 = 後ろに機体が居る杭とカメラのそばの杭だけ半透明・ほかは不透明（既定・軽い）。0 = 杭を全部 半透明。1 = 全部 不透明"), ECVF_Cheat);
+	int32 GX5Nan = 0;
+	FAutoConsoleVariableRef CVarX5Nan(TEXT("xgear.CCRiVfxNan"), GX5Nan,
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画の比べ用）: 1 = 床の塊と板氷を Nanite の網で描く。0 = ふつうの網"), ECVF_Cheat);
 #else
-	const int32 GX5Skip = 0, GX5Sh = 512, GX5Op = 2, GX5Map = 1, GX5Lamp = 1;
+	const int32 GX5Skip = 0, GX5Sh = 512, GX5Op = 2, GX5Map = 1, GX5Lamp = 1, GX5Nan = 0;
 #endif
 #if !UE_BUILD_SHIPPING
 	// 材の数を試合の途中で上書きする口（開発の版だけ・見えの調子を 1 本のランで並べて選ぶため）。「材の名前の一部:数の名前」で 1 つの材だけにも掛かる
@@ -85,7 +88,7 @@ int32 AXGearCCCombatView::X5Ready()
 	{
 		X5ReadyBits = 0;
 		auto All = [&](std::initializer_list<const TCHAR*> Ms, std::initializer_list<const TCHAR*> Mt) { bool b = true; for (const TCHAR* N : Ms) { b = (X2LoadMesh(N) != nullptr) && b; } for (const TCHAR* N : Mt) { b = (X2LoadMat(N) != nullptr) && b; } return b; };
-		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5SlabS"), TEXT("X5SlabNn"), TEXT("X5SpikeNn"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5SpikeO_N"), TEXT("X5ShM_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
+		if (All({ TEXT("X5Film"), TEXT("X5Slab"), TEXT("X5SlabS"), TEXT("X5SlabNn"), TEXT("X5SpikeNn"), TEXT("X5ChunkB"), TEXT("X5ChunkS"), TEXT("X5SlabNv"), TEXT("X5ChunkBNv"), TEXT("X5ChunkSNv"), TEXT("X5Spike"), TEXT("X5Shd"), TEXT("X5Vap") }, { TEXT("X5Film_N"), TEXT("X5Slab_N"), TEXT("X5Chunk_N"), TEXT("X5Spike_N"), TEXT("X5SpikeO_N"), TEXT("X5ShM_N"), TEXT("X5Shd_N"), TEXT("X5Vap_N") })) { X5ReadyBits |= 1; }
 		if (All({ TEXT("X5Od"), TEXT("X5Ell"), TEXT("X5Quad") }, { TEXT("X5Od_N"), TEXT("X5OdGlow_N"), TEXT("X5OdPool_N"), TEXT("X5OdRim_N") })) { X5ReadyBits |= 2; }
 		if (All({ TEXT("X5Jelly"), TEXT("X5Hit"), TEXT("X5Ell"), TEXT("X5Wake"), TEXT("X5Cast") }, { TEXT("X5Jelly_N"), TEXT("X5JBody_N"), TEXT("X5JHit_N"), TEXT("X5JGlow_N"), TEXT("X5Wake_N"), TEXT("X5Cast_N"), TEXT("X5JRim_N") })) { X5ReadyBits |= 4; }
 		if (All({ TEXT("X5Wall_0"), TEXT("X5Wall_1"), TEXT("X5Wall_2"), TEXT("X5Wall_3"), TEXT("X5Wall_4"), TEXT("X5Brk_0"), TEXT("X5Brk_1"), TEXT("X5Brk_2"), TEXT("X5Brk_3"), TEXT("X5Brk_4") }, { TEXT("X5Wall_A"), TEXT("X5Wall_F"), TEXT("X5Brk_A"), TEXT("X5Brk_F") })) { X5ReadyBits |= 8; }
@@ -409,11 +412,11 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	}
 	if ((GX5Skip & 4096) == 0)   // 重なる板氷。影は、大きい板だけの軽い網 X5SlabS（三角 約 1/10・同じ材の押し出しで一緒に動く）が落とす
 	{
-		Mp(X5Draw(VK(Obj, 5), TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 128) ? 1 : 0) | Still, 1.10f, 0));
+		Mp(X5Draw(VK(Obj, 5), GX5Nan ? TEXT("X5SlabNv") : TEXT("X5Slab"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 128) ? 1 : 0) | Still, 1.10f, 0));
 		if ((GX5Sh & 8) != 0) { Mp(X5Draw(VK(Obj, 8), TEXT("X5SlabS"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, 1 | 8 | Still, 1.10f, 0)); }
 	}
-	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 2) ? 1 : 0) | Still, 1.15f, 0)); }
-	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
+	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), GX5Nan ? TEXT("X5ChunkBNv") : TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 2) ? 1 : 0) | Still, 1.15f, 0)); }
+	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), GX5Nan ? TEXT("X5ChunkSNv") : TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
 	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0)); }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
 	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f)
 	{

@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v74"
+VER = "x5-v75"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -842,9 +842,9 @@ LITOUT = [("oNw", 3), ("oRo", 1), ("oAo", 1), ("oEm", 3)]
 MATS = {
     "X5Film": dict(lit5=True, masked=True, code=nc(UE_L + NEU + _T4 + ICEC + T5 + DECL + FILM + OUT_LIT.replace("NWG", _ROT % ("gdir", "gdir", "gdir")).replace("NW", _ROT % ("n", "n", "n"))), outs=LITOUT,
                    inputs=["UV", "V", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5MacB", "X5Crk", "X5Ctr", "Noise", "X5SlA", "X5SlB"], params=dict(_P, **_I), vparams=dict(_C), wpo=nc(FILM_WPO), wpo_inputs=["Lp"], wpo_local=True, team=False, usage="mesh"),
-    "X5Chunk": dict(prev=("P0", "P1"), raw=True, opaque=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + FSPH + CHUNK),
+    "X5Chunk": dict(nanite=130.0, prev=("P0", "P1"), raw=True, opaque=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + FSPH + CHUNK),
                     inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5Fct", "X5Crk", "X5SlA", "Noise"], params=dict(_P, KN=0.80, KL=1.0), vparams=dict(_C), wpo=nc(T5 + CHUNK_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=False, usage="mesh"),
-    "X5Slab": dict(prev=("P0", "P1"), raw=True, opaque=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + FSPH + SLAB),
+    "X5Slab": dict(nanite=130.0, prev=("P0", "P1"), raw=True, opaque=True, onesided=True, code=nc(UE_L + NEUR + _T4 + ICEC + T5 + FSPH + SLAB),
                    inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Pd", "Ox", "Oy", "Exk"], tex=["X5MacA", "X5Fct", "X5Crk", "X5SlA", "Noise"], params=dict(_P, KN=0.80, KL=1.0), vparams=dict(_C), wpo=nc(T5 + SLAB_WPO), wpo_inputs=["UV", "UV1", "UV2", "Vc", "Lp", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=False, usage="mesh"),
     "X5Spike": dict(vel=0.50, prev=("P0", "P1"), raw=True, onesided=True, table=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + SPIKE), inputs=["UV", "V", "Lp", "Wp", "Pd", "Exk"], tex=["X5Fct", "X5Rnd"], params=dict(_P, KN=0.80, KA5=0.90, KG=0.32, KF=1.0, KR=1.6, KL=1.0, KT=1.0, Sel=0.0), vparams=dict(_C, H0=(0.0, 0.0, 0.0, 0.0), H1=(0.0, 0.0, 0.0, 0.0), H2=(0.0, 0.0, 0.0, 0.0), H3=(0.0, 0.0, 0.0, 0.0)), wpo=nc(T5 + SPIKE_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Lp", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=False, usage="mesh", nf=(70.0, 150.0)),
     "X5Wall": dict(fade=True, vel=0.50, raw=True, code=nc(UE_L + NEUR + "float4 Team3 = float4(Team, 1.0);\n" + ICEC + WLH + WALL), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Lp", "Tm", "Ox", "Pd", "Vc", "Wp", "Team", "Exk"], tex=["Noise", "X5Fct", "X5Crk", "X5WlR"], params=dict(Phase=0.0, Grow=0.0, Flash=0.0, EdgeL=0.0, EdgeR=0.0, KN=0.70, KL=1.0, KM=1.60), vparams=dict({"Hit%d" % i: (0.0, 0.0, 0.0, -99.0) for i in range(4)}, EdgeT=(-99.0, -99.0, 0.0, 0.0)), team=True, usage="mesh", nf=(70.0, 150.0)),
