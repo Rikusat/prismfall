@@ -1,0 +1,26 @@
+# -*- coding: utf-8 -*-
+"""RI1 段 2c: vf_cap.py を、置き場 C:/xgear_tools/ri1s2c/cap/ と、透明・ミラージュの場面で使う（使い方は vf_cap.py と同じ）。
+  場面 C*: 1 回の透明の中で xgear.CCCloakShell を 1 → 0 → 1 → 0 → 1 と替えて撮る（1 = 直した後 / 0 = 直す前。止まった機体 = 同じ姿勢）
+    CA = 自分の右クリックの透明（自分の画面）/ CF = 自分のミラージュ / AA = 味方の透明（味方の画面）/ AF = 味方のミラージュ
+    EA = 敵の透明（敵の画面 = 描かない）/ EF = 敵のミラージュ（分身だけ見える）
+"""
+import importlib.util, os, sys
+_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vf_cap.py")
+_s = importlib.util.spec_from_file_location("vf_cap", _p); V = importlib.util.module_from_spec(_s); _s.loader.exec_module(V)
+V.ROOT = "C:/xgear_tools/ri1s2c/cap/"
+TG = [(0.75, 0), (1.15, 1), (1.55, 0), (1.95, 1)]            # 技を押してからの秒 → 口の値
+CT = "0.60/1.00/1.40/1.80/2.20"                             # 撮る秒 = 後・前・後・前・後
+def _sc(who, key, hold, foe, ally):
+    c = [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:" + foe), (0.1, "xgear.CCVfxDo ally:" + ally), (1.0, "xgear.CCVfxDo %s:%s:4:%g" % (who, key, hold))]
+    c += [(1.0 + t, "xgear.CCCloakShell %d" % v) for t, v in TG] + [(1.0 + 2.6, "xgear.CCCloakShell 1")]
+    return (4.8, c, [("X", 1.0, CT)])
+for _k, _v in {"CA": ("skill", "alt", 2.6, "46:9", "-14:9"), "CF": ("skill", "f", 0.15, "46:9", "-14:9"),
+               "AA": ("allyskill", "alt", 2.6, "46:9", "9:2"), "AF": ("allyskill", "f", 0.15, "46:9", "9:2"),
+               "EA": ("foeskill", "alt", 2.6, "9:2", "-14:9"), "EF": ("foeskill", "f", 0.15, "9:2", "-14:9")}.items():
+    d, c, cp = _sc(*_v); V.SC[_k] = (d, c, [(_k, 1.0, CT)])
+if __name__ == "__main__":
+    k = sys.argv[1] if len(sys.argv) > 1 else ""
+    if k == "run": sys.exit(V.run())
+    elif k == "sheet": V.sheet(sys.argv[2])
+    elif k == "pick": V.pick()
+    else: print(__doc__)
