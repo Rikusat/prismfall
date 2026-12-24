@@ -386,7 +386,7 @@ UTexture2D* AXGearCCCombatView::X5FloorMap(const FX3Field& F, float Age)
 void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg)
 {
 	const float EndAge = Age - F.Life, Ek = EndAge > 0.f ? EndAge : -1.f, Yr = FMath::DegreesToRadians(F.YawDeg);
-	const FLinearColor Tc0 = XGearCCCfg::TeamColor(F.Team, LocalTeam), Tc(Tc0.R, Tc0.G, Tc0.B, 1.f);
+	const FLinearColor Tc0 = XGearCCCfg::TeamColor(F.Team, LocalTeam), Tc(Tc0.R, Tc0.G, Tc0.B, F.Team == LocalTeam ? 1.f : 0.f);   // A = 自分のチームの場（夜と真っ暗の照準の周りの氷を淡くする = 照準と場が同じ色になるのは自分の場だけ）
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 6.f), FVector(F.Rm / 14.f));   // +6 cm = 床に描いた白い線（盤面の線 = 床から +4 cm）が氷の膜（いちばん低い所 1 cm）の上へ出ない高さ
 	UTexture2D* Fm = X5FloorMap(F, Age);
 	auto Mp = [Fm](UMaterialInstanceDynamic* M) { if (M && Fm) { M->SetTextureParameterValue(TEXT("FMap"), Fm); } return M; };
