@@ -613,9 +613,8 @@ void AXGearCCCombatView::DrawX5Charge(const AXGearCCPawn* P, float Held, float G
 	const float Go = FMath::Clamp(Gone / 0.07f, 0.f, 1.f), Ge = Go * Go;
 	const FVector C = P->GetActorLocation() + X5VisOff(P) + Yr.RotateVector(FMath::Lerp(FVector(150.f, 0.f, 18.f), FVector(170.f, 0.f, 70.f), Ge));
 	X5Draw(VK(689, 24), TEXT("X5Cast"), TEXT("X5Cast_N"), FTransform(Yr, C, FVector(1.f + 0.30f * Ge)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), -1.f, FMath::Max(Held, 0.001f), 1.f - FMath::SmoothStep(0.05f, 0.11f, Gone), 0.f, 0, 4.f, 0);
-	// 弾と同じ 3 段の結晶を手元で育てる（離した弾は同じ大きさから始まる = ぼけた光が急に結晶へ替わらない）
-	if (GX5Shell) { X5Draw(VK(689, 27), TEXT("X5Jelly"), TEXT("X5JShell_N"), FTransform(Yr.Quaternion() * FQuat(FVector::ForwardVector, Held * 0.7f), C, FVector(0.77f)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), FMath::Max(Held, 0.001f), 0.f, 1.f - FMath::SmoothStep(0.03f, 0.08f, Gone), 0.06f + 0.34f * Eo3(Held / 0.32f), 2, 3.0f, 1); }
-	else { X5Draw(VK(689, 26), TEXT("X5Ell"), TEXT("X5JBody_N"), FTransform(Yr.Quaternion() * FQuat(FVector::ForwardVector, Held * 0.7f), C, FVector(0.77f)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), FMath::Max(Held, 0.001f), 0.f, 1.f - FMath::SmoothStep(0.03f, 0.08f, Gone), 0.06f + 0.34f * Eo3(Held / 0.32f), 0, 1.1f, 1); }
+	// 3 段の結晶を手元で育てる（離した弾は同じ大きさから始まる。体が網の殻へ替わる所は、撃ち出しの閃きが隠す）
+	X5Draw(VK(689, 26), TEXT("X5Ell"), TEXT("X5JBody_N"), FTransform(Yr.Quaternion() * FQuat(FVector::ForwardVector, Held * 0.7f), C, FVector(0.77f)), FLinearColor::FromSRGBColor(FColor(178, 255, 72)), FMath::Max(Held, 0.001f), 0.f, 1.f - FMath::SmoothStep(0.03f, 0.08f, Gone), 0.06f + 0.34f * Eo3(Held / 0.32f), 0, 1.1f, 1);
 	++NX5Lay[3];
 }
 
