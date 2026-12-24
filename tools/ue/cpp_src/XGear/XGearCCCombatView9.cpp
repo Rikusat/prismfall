@@ -189,7 +189,7 @@ void AXGearCCCombatView::X5Lamp(uint64 Key, const FVector& Pos, const FLinearCol
 	{
 		X5LampT = Tw;
 		float Lux = -1.f;
-		for (TActorIterator<ADirectionalLight> It(W); It; ++It) { if (const UDirectionalLightComponent* D = It->GetComponent()) { if (D->IsVisible()) { Lux = FMath::Max(Lux, D->Intensity); } } }
+		for (TActorIterator<ADirectionalLight> It(W); It; ++It) { if (const ULightComponent* D = It->GetLightComponent()) { if (D->IsVisible()) { Lux = FMath::Max(Lux, D->Intensity); } } }
 		const float K = (Lux < 0.f) ? 1.f : FMath::Clamp(FMath::Sqrt(Lux / 40.f), 0.10f, 1.25f);
 		if (FMath::Abs(K - X5LampK) > 0.05f || X5LampLux < 0.f) { UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 灯の倍率 %.2f（太陽 %.2f lx）"), K, Lux); }
 		X5LampK = K; X5LampLux = FMath::Max(Lux, 0.f);
