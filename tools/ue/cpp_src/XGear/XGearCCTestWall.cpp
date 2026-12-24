@@ -22,6 +22,7 @@ using namespace XGearCC;
 
 bool XGearCCTestWall::PushOffSolid() { return false; }
 int32 XGearCCTestWall::BreakTest() { return 0; }
+float XGearCCTestWall::BreakDelay() { return 0.5f; }
 void XGearCCTestWall::ScanRow(const TCHAR*, AXGearCCPawn*, const AXGearCCWall*, float, float) {}
 void XGearCCTestWall::ProfileRow(const TCHAR*, const AXGearCCWall*) {}
 void XGearCCTestWall::ClientDrive(AXGearCCPawn*, float) {}
@@ -35,8 +36,9 @@ static FAutoConsoleVariableRef CVarXGearCCWallPushOff(TEXT("xgear.CCWallPushOff"
 bool XGearCCTestWall::PushOffSolid() { return GXGearCCWallPushOff != 0; }
 static int32 GXGearCCWallBreakTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCWallBreakTest(TEXT("xgear.CCWallBreakTest"), GXGearCCWallBreakTest,
-	TEXT("CC RI1 段 1d の計器: 節のビット（例 4 = 真ん中・3 = 左の 2 枚）= 進む壁が固まって 0.5 秒後に、その節を弾で割れたのと同じ道で割る。既定 0 = 何もしない"), ECVF_Cheat);
+	TEXT("CC RI1 段 1d の計器: 節のビット（例 4 = 真ん中・3 = 左の 2 枚）= 進む壁が固まって 0.5 秒後に、その節を弾で割れたのと同じ道で割る。32 を足すごとに 1 秒遅く割る（100 = 真ん中を 3.5 秒後 = 確認部屋で割れる前の壁も見る）。既定 0 = 何もしない"), ECVF_Cheat);
 int32 XGearCCTestWall::BreakTest() { return GXGearCCWallBreakTest & 31; }
+float XGearCCTestWall::BreakDelay() { return 0.5f + float(FMath::Clamp(GXGearCCWallBreakTest, 0, 255) >> 5); }
 
 namespace
 {

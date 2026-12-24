@@ -10,6 +10,7 @@ class AXGearCCWall;
 
 namespace XGearCCTestWall
 {
+	float BreakDelay();   // 固まってから割るまでの秒（既定 0.5・xgear.CCWallBreakTest に 32 を足すごとに + 1 秒）
 	int32 BreakTest();   // xgear.CCWallBreakTest（節のビット・既定 0）= 固まって 0.5 秒後にその節を割る（bot の頭が割れた所を通るかを、本当の試合で測る）
 	bool PushOffSolid();   // xgear.CCWallPushOff 1 = 切り分けの口: 固まった後の壁を運動の押し出しから外す（当たりの箱だけになる）。既定 0・製品の版では 0 のまま
 	void ScanRow(const TCHAR* Who, AXGearCCPawn* P, const AXGearCCWall* Wl, float HeadDeg, float BottomCm = -1.f);   // 1 行 = その機体が、その向きで、壁の真ん中の線の上に居たら何に当たるか（BottomCm = 箱の底の高さ・負 = 床の浮き）

@@ -685,9 +685,9 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	const bool bSolid = (Now + Lead) >= SolidTime && (Now + Lead) < EndTime;
 	if (HasAuthority() && bWave && bSolid) { ThruCount(); }   // 計器（RI1 段 1d）
 #if !UE_BUILD_SHIPPING
-	if (HasAuthority() && bWave && bSolid && !bBreakTested && Now >= SolidTime + 0.5f && XGearCCTestWall::BreakTest() != 0)
+	if (HasAuthority() && bWave && bSolid && !bBreakTested && XGearCCTestWall::BreakTest() != 0 && Now >= SolidTime + XGearCCTestWall::BreakDelay())
 	{
-		bBreakTested = true;   // 計器（xgear.CCWallBreakTest = 節のビット）: 固まって 0.5 秒後に、弾で割れたのと同じ道（DamageNode）で割る
+		bBreakTested = true;   // 計器（xgear.CCWallBreakTest = 節のビット）: 固まって 0.5 秒後（32 を足すごとに + 1 秒）に、弾で割れたのと同じ道（DamageNode）で割る
 		for (int32 i = 0; i < NodeN; ++i) { bool bB = false; if (XGearCCTestWall::BreakTest() & (1 << i)) { DamageNode(Boxes[i], 1.0e6f, 1 - int32(Team), bB); } }
 	}
 #endif
