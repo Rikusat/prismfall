@@ -1447,14 +1447,10 @@ FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Ve
 	}
 	SM->bGenerateMeshDistanceField = false;
 	SM->NeverStream = true;
-	const bool bNan = Name.EndsWith(TEXT("Nn")) || Name.EndsWith(TEXT("Nv"));
-	if (bNan != SM->IsNaniteEnabled())   // Nanite で建てる網: 名の終わりが Nn = 影だけの軽い網 / Nv = 画に出る網（細かい三角が多い床の塊と板氷）
+	if (Name.EndsWith(TEXT("Nn")) != SM->IsNaniteEnabled())   // 名の終わりが Nn の網 = 影だけの軽い網（Nanite で建てる）
 	{
 		FMeshNaniteSettings Ns = SM->GetNaniteSettings();
-		Ns.bEnabled = bNan;
-		Ns.bLerpUVs = false;             // UV に中心の位置や番号を入れている = 間を取った値は意味が無い
-		Ns.PositionPrecision = 4;        // 1/16 cm
-		Ns.NormalPrecision = 11;
+		Ns.bEnabled = Name.EndsWith(TEXT("Nn"));
 		Ns.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
 		Ns.FallbackPercentTriangles = 1.f;
 		SM->SetNaniteSettings(Ns);
@@ -1467,7 +1463,7 @@ FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Ve
 	int32 NCol = 0;
 	if (SM->GetRenderData() && SM->GetRenderData()->LODResources.Num() > 0) { NCol = SM->GetRenderData()->LODResources[0].VertexBuffers.ColorVertexBuffer.GetNumVertices(); }
 	const FBoxSphereBounds B = SM->GetBounds();
-	bOk = bOk && (bNan ? SM->HasValidNaniteData() : TriOut == NTri) && NUv >= 4;
+	bOk = bOk && (Name.EndsWith(TEXT("Nn")) ? SM->HasValidNaniteData() : TriOut == NTri) && NUv >= 4;
 	return FString::Printf(TEXT("%s %s: 頂点 %d・面 %d（建った面 %d）・UV %d 組・色つき頂点 %d・境界 (%.0f, %.0f, %.0f)〜(%.0f, %.0f, %.0f)%s%s"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, NV, NTri, TriOut, NUv, NCol,
 	                       B.Origin.X - B.BoxExtent.X, B.Origin.Y - B.BoxExtent.Y, B.Origin.Z - B.BoxExtent.Z, B.Origin.X + B.BoxExtent.X, B.Origin.Y + B.BoxExtent.Y, B.Origin.Z + B.BoxExtent.Z, bWas ? TEXT("・建て直した") : TEXT(""), SM->HasValidNaniteData() ? TEXT("・Nanite") : TEXT(""));
 }

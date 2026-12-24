@@ -120,9 +120,6 @@ def x5_textures(names):
     return len(names)
 
 
-NANV = ("X5Slab", "X5ChunkB", "X5ChunkS")   # Nanite の網 <名>Nv も建てる物（同じ頂点と三角）
-
-
 def x5_meshes(names):
     for nm in names:
         v, t = read_arr(f"{OUT}\\{nm}.f32", "f"), read_arr(f"{OUT}\\{nm}.i32", "i")
@@ -139,13 +136,6 @@ def x5_meshes(names):
             raise RuntimeError(f"🔴 {nm}: 面の数が違う = 面積 0 の三角が捨てられた（渡した {len(t) // 3}）: {line}")
         if not eal.save_asset(f"{DIR}/SM_X2_{nm}"):
             raise RuntimeError(f"🔴 SM_X2_{nm} を保存できない")
-        if nm in NANV:
-            line = unreal.XGearCCVfxBuild.build_mesh(f"SM_X2_{nm}Nv", v.tolist(), t.tolist())
-            unreal.log_warning(f"[CC-VFX5] {line}")
-            if not line.startswith("✅") or "・Nanite" not in line:
-                raise RuntimeError(f"🔴 {nm}Nv: Nanite で建っていない: {line}")
-            if not eal.save_asset(f"{DIR}/SM_X2_{nm}Nv"):
-                raise RuntimeError(f"🔴 SM_X2_{nm}Nv を保存できない")
     return len(names)
 
 
@@ -265,10 +255,8 @@ def make_x5(key, d, team):
         tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
         link(wo, "", tr, "", name)
         con(tr, "", P.MP_WORLD_POSITION_OFFSET, name, "押し出し")
-    if d.get("usage") == "nanite" or d.get("nanite"):
+    if d.get("usage") == "nanite":
         mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
-    if d.get("nanite"):      # 押し出しの上限 cm = 小さな塊ごとの囲みを広げる量（0 のままだと、押し上げた塊が「床の下に隠れている」と見なされて消える）
-        m.set_editor_property("max_world_position_offset_displacement", float(d["nanite"]))
     mel.recompile_material(m)
     if not eal.save_asset(path):
         raise RuntimeError(f"🔴 {path} を保存できない")
