@@ -34,6 +34,7 @@ namespace XGearCCFx2
 	int32 Stun2();                                 // xgear.CCFxStun2: 1 = スタンビームも新しい帯（稲妻の絵）で描く / 0 = 前の回の折れ線のまま（既定 = Ric が良いと言った物）
 	bool Neg();                                    // xgear.CCFxNeg（批評の物差し = わざと崩した版）
 	int32 Outline(const UWorld* W);                // 機体の輪郭（xgear.CCOutline）: 0 = 無し / 1 = 今の色の殻（既定）/ 2 = 新しい輪郭線。Set() == 0 の間は 1
+	int32 OutlineFor(const UWorld* W, bool bCloakOwnSide);   // 🔴 RI1 段 2c: 透明の間（自分と味方の画面）は、新しい輪郭線でなく前の色の殻（xgear.CCCloakShell 1 = 既定）
 	float OutlinePx();                             // 新しい輪郭線の太さ（画素・1600 幅で）
 	float OutlineGlow();                           // 新しい輪郭線の明るさ
 	void SetTune(int32 Bits);                      // 🔴 docs/78 §5z-15: 配られた調整のビット
@@ -57,7 +58,7 @@ namespace XGearCCFx2
 	bool Gap(const UWorld* W);
 	bool WallThin();                  // 🔴 RI1 段 1c（docs/96 §6.11）: xgear.CCWallThin（壁の白い筋を細く小さくした材を使う・既定 0）
 	bool RiLook(const UWorld* W);     // 🔴 RI1（docs/96 §6.8）: xgear.CCFxRi（VFX の刷新の見えの組・0 = 今の見え = 既定）
-	int32 RiVfx();                    // 🔴 RI1 VFX の磨き込み: xgear.CCRiVfx（ビット 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁・既定 7）= XGearCCCombatView9.cpp
+	int32 RiVfx();                    // 🔴 RI1 VFX の磨き込み: xgear.CCRiVfx（ビット 1 床と杭 / 2 オーラ / 4 回復の弾 / 8 壁・既定 15 = Rb 2026-12-25）= XGearCCCombatView9.cpp
 	int32 RiVfxSkip();                // 磨き込みの切り分けの口 xgear.CCRiVfxSkip（開発の版だけ・ビット 16 = 冷気と粉）
 	bool TuneLook(const UWorld* W);   // 🔴 docs/78 §5z-15・§5z-17 段 2: xgear.CCFxTune（機体とスキルの調整の見え・0 = 段 1 までの見え）
 	bool Tune3Look(const UWorld* W);  // 🔴 tune3（docs/78 §5z-20）: xgear.CCFxTune3（ドームの柄の切り替え・稲妻・当たりの光・加速パネルの視認性・0 = tune1 の見え）

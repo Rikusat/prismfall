@@ -583,7 +583,7 @@ void AXGearCCPawn::ApplyTeamLook()
 	bTeamTintOn = (XGearCCCfg::FxP1() & 4) != 0;
 	TintKeySeen = XGearCCTintKey();   // p226（監査 L-1）: 材が無くても鍵は書く = 毎フレーム塗り直さない
 	// P1 VFX（docs/78 §5z-8 ②）: 輪郭の形。0 = 何も無し / 1 = 今の色の殻（下の前からの道）/ 2 = 新しい輪郭線（外周だけ・面は塗らない）
-	const int32 Ol = XGearCCFx2::Outline(GetWorld());
+	const int32 Ol = XGearCCFx2::OutlineFor(GetWorld(), CloakLookSeen == 2);   // 🔴 RI1 段 2c: 透明の間（自分と味方の画面）= 前の色の殻
 	OutlineSeen = Ol; OutlineKeySeen = XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow();
 	if (Ol == 2 && bTeamRimOn && Body && GetNetMode() != NM_DedicatedServer)   // 前の形と同じ門（縁の光の口が切 = 出さない）
 	{
@@ -1309,6 +1309,7 @@ void AXGearCCPawn::TickAltLook(float Dt)
 		if (Headlight) { Headlight->SetVisibility(Want == 0 || Want == 3); }
 		if (Was == 1 && Want != 1) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
 		else if (Want == 0 && Was > 0) { if (!bShipHidden) { Body->SetVisibility(true, true); } ApplyTeamLook(); }
+		else if ((Want == 2) != (Was == 2)) { ApplyTeamLook(); }   // 🔴 RI1 段 2c: 半透明（2）へ入る・出る時に、殻の材を同じフレームで替える（1 フレームの塊を出さない）。下の Want == 2 の枝が殻を出す
 		static int32 LookLogN = 0;
 		if (LookLogN < 40) { ++LookLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] 見え %s: %d → %d（0 普通 / 1 敵の画面 = 描かない / 2 味方 = 半透明 / 3 スコープ）"), *GetName(), Was, Want); }
 	}
@@ -3855,7 +3856,7 @@ if (GXGearCCHitLog != 0 && Move && Move->MoveKind == 1 && HasAuthority() && Move
 	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
 	                     || (TeamShell && bTeamTintOn && bTeamRimOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh())   // p226（監査 L-3）
 	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey())
-	                     || OutlineSeen != XGearCCFx2::Outline(GetWorld()) || (OutlineSeen == 2 && OutlineKeySeen != XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	                     || OutlineSeen != XGearCCFx2::OutlineFor(GetWorld(), CloakLookSeen == 2) || (OutlineSeen == 2 && OutlineKeySeen != XGearCCFx2::OutlinePx() * 100.f + XGearCCFx2::OutlineGlow()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	if (Cam && IsLocallyControlled() && IsPlayerControlled()) { XGearCCFeel::CameraTick(this, Cam, DeltaSeconds); }   // P1 VFX 手触り: 画面の揺れ（カメラの見えに足すだけ = 撃つ向きは変えない）
 	TickAllySil();   // p228: 壁越しの味方の影（胴体を隠す口・縁の光の塗り直しの後）
 	TickAltLook(DeltaSeconds);   // 🔴 docs/78 §5t: 透明・スコープの見え（縁の光の塗り直しの後 = 毎フレーム当て直す）

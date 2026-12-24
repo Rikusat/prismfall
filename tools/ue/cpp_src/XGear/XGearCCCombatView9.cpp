@@ -28,9 +28,9 @@
 
 namespace
 {
-	int32 GRiVfx = 7;
+	int32 GRiVfx = 15;   // 🔴 RI1 段 2c（Rb 2026-12-25 01:29 = 4 つとも合格・壁の新しい見えを既定に）: 前 = 7
 	FAutoConsoleVariableRef CVarRiVfx(TEXT("xgear.CCRiVfx"), GRiVfx,
-		TEXT("CC RI1 VFX の磨き込みの見え（ビット 1 スローフィールドの床と杭 / 2 オーバードライブの金のオーラ / 4 回復の弾 / 8 壁）。既定 7 = 壁だけ今までの見え。0 = 全部 段 2b までの見え（規則・網・判定は変わらない）"));
+		TEXT("CC RI1 VFX の磨き込みの見え（ビット 1 スローフィールドの床と杭 / 2 オーバードライブの金のオーラ / 4 回復の弾 / 8 壁）。既定 15 = 4 つとも新しい見え（Rb 2026-12-25）。7 = 壁だけ今までの見え / 0 = 全部 段 2b までの見え（規則・網・判定は変わらない）"));
 #if !UE_BUILD_SHIPPING
 	int32 GX5Skip = 0;
 	FAutoConsoleVariableRef CVarX5Skip(TEXT("xgear.CCRiVfxSkip"), GX5Skip,
@@ -711,7 +711,10 @@ void AXGearCCCombatView::TickX5()
 	// 先に用意する: 技が在る試合（口 xgear.CCRi ≠ 0）の始めに、資産を読み、材と網の組を 1 つずつ、カメラの前に見えない大きさで 2.5 秒描く
 	//   = 初めて使った瞬間の「読み込みの引っかかり」と「描画の準備が済むまで出ない・別の材で出る」を無くす（2026-12-23 の 1 回目の撮りで見つけた）
 	if (X5WarmT < -50.f && GRiVfx != 0 && XGearCCCfg::RiOf(GetWorld()) != 0) { X5WarmT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意: 資産を読んだ %.0f ms ｜ 材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
-	if (Tw >= X5WarmT && Tw - X5WarmT < 2.5f)
+	// 🔴 RI1 段 2c: 壁（ビット 8）は今の試合の技（口 xgear.CCRi が 0 でも出る）= 壁の組だけ、技の口を待たずに先に用意する
+	if (X5WarmWallT < -50.f && (GRiVfx & 8) != 0) { X5WarmWallT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意（壁）: 資産を読んだ %.0f ms ｜ 壁の材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
+	const bool bWarmAll = Tw >= X5WarmT && Tw - X5WarmT < 2.5f, bWarmWall = Tw >= X5WarmWallT && Tw - X5WarmWallT < 2.5f;
+	if (bWarmAll || bWarmWall)
 	{
 		struct FWp { const TCHAR* M; const TCHAR* T; int32 Sh; int32 Bit; };   // 網・材・影・組のビット（xgear.CCRiVfx と同じ）
 		static const FWp Wp[] = { { TEXT("X5Film"), TEXT("X5Film_N"), 0, 1 }, { TEXT("X5Slab"), TEXT("X5Slab_N"), 1, 1 }, { TEXT("X5ChunkS"), TEXT("X5Chunk_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5Spike_N"), 1, 1 }, { TEXT("X5Spike"), TEXT("X5SpikeO_N"), 0, 1 }, { TEXT("X5SpikeNn"), TEXT("X5ShM_N"), 9, 1 }, { TEXT("X5Shd"), TEXT("X5Shd_N"), 1, 1 }, { TEXT("X5Vap"), TEXT("X5Vap_N"), 0, 1 }, { TEXT("X5Rime_0"), TEXT("X5Rime_N"), 0, 1 }, { TEXT("X5Frst_0"), TEXT("X5Frst_N"), 0, 1 },
@@ -722,7 +725,7 @@ void AXGearCCCombatView::TickX5()
 		if (const APlayerController* PCw = GetWorld()->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
 		for (int32 k = 0; k < UE_ARRAY_COUNT(Wp); ++k)
 		{
-			if ((X5ReadyBits & Wp[k].Bit) == 0 || (GRiVfx & Wp[k].Bit) == 0) { continue; }
+			if ((X5ReadyBits & Wp[k].Bit) == 0 || (GRiVfx & Wp[k].Bit) == 0 || !(bWarmAll || (bWarmWall && Wp[k].Bit == 8))) { continue; }
 			X5Draw(VK(0xFFFF00u + uint32(k), 0xF0), Wp[k].M, Wp[k].T, FTransform(FRotator::ZeroRotator, Cp + Cr.Vector() * 700.f + FVector(0.f, 0.f, float(k) * 2.f), FVector(0.0015f)), FLinearColor(0.1f, 0.1f, 0.1f, 1.f), 0.02f, 0.f, 0.f, 0.f, Wp[k].Sh, 1.f, 0);
 		}
 	}

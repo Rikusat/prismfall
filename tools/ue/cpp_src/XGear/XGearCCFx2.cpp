@@ -70,6 +70,11 @@ namespace
 	int32 GOutline = 2;   // CC の推し = 新しい輪郭線（機体の色を残したまま外周だけ色が付く・撮影 ol1）。1 = 今の色の殻へ戻す
 	FAutoConsoleVariableRef CVarOutline(TEXT("xgear.CCOutline"), GOutline,
 		TEXT("CC 機体だけのチームの色の輪郭（docs/78 §5z-8 ②・xgear.CCFxSet ≥ 1 の間）: 0 = 無し / 1 = 今の色の殻 / 2 = 新しい輪郭線（既定・機体の外周だけ・面は塗らない）"));
+	// 🔴 RI1 段 2c（Rb 2026-12-25・台帳 C-450）: 透明（ジャマーの右クリック・ミラージュ）の間、自分と味方の画面では胴体を隠して殻だけ残す。
+	//    新しい輪郭線（2）の殻は「裏の面を外へ押し出した板」= 胴体が無いと全面が出て真っ赤な塊になる（bcc04e39 から）→ その間だけ前の色の殻（1）で出す
+	int32 GCloakShell = 1;
+	FAutoConsoleVariableRef CVarCloakShell(TEXT("xgear.CCCloakShell"), GCloakShell,
+		TEXT("CC 透明の間の自分と味方の画面の機体: 1 = 前の色の殻（半透明・既定）/ 0 = 直す前（新しい輪郭線の殻のまま = べた塗りの塊。比べる用）。敵の画面（描かない）は変わらない"));
 	float GOutlinePx = 2.2f;
 	FAutoConsoleVariableRef CVarOutlinePx(TEXT("xgear.CCOutlinePx"), GOutlinePx, TEXT("CC 新しい輪郭線の太さ（1600 幅の画素・既定 2.2）"));
 	float GOutlineGlow = 4.5f;
@@ -292,6 +297,7 @@ static const XGearCCFx2::FShieldHitLook GShieldHitTbl[] = {
 int32 ShieldHitMode() { return FMath::Clamp(GFxShieldHit, 0, int32(UE_ARRAY_COUNT(GShieldHitTbl)) - 1); }
 const FShieldHitLook& ShieldHitLook() { return GShieldHitTbl[ShieldHitMode()]; }
 int32 Outline(const UWorld* W) { return (GFxSet >= 1) ? FMath::Clamp(GOutline, 0, 2) : 1; }
+int32 OutlineFor(const UWorld* W, bool bCloakOwnSide) { const int32 O = Outline(W); return (bCloakOwnSide && GCloakShell != 0) ? FMath::Min(O, 1) : O; }
 float OutlinePx() { return FMath::Clamp(GOutlinePx, 0.5f, 6.f); }
 float OutlineGlow() { return FMath::Clamp(GOutlineGlow, 0.f, 12.f); }
 bool On(const UWorld* W, int32 Stage) { return GFxSet >= Stage && XGearCCVfx::On(W); }
