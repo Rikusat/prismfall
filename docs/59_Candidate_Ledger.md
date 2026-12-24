@@ -2043,7 +2043,7 @@ DIST1 の `XGear5-Win64-Shipping.pdb`（238,350,336 バイト）を `C:\xgear_to
 - 元 = `XGearCCPawn.cpp` の `TickAltLook` の `Want == 2`（味方と自分 = 胴体を隠して色の殻だけ残す）と、新しい輪郭線 `xgear.CCOutline 2`（今の既定）の組み合わせ。輪郭線の殻は「裏の面だけを外へ押し出す」材 = 胴体が無いと裏の面が全部見える。`xgear.CCOutline 1`（前の形）では、意図どおり半透明の線で出た（札 oth3）= 元の確かめ。
 - 敵の画面は `Want == 1` = 胴体も子も灯も描かない（コードで確認・画では未確認）= 透明の効きは壊れていない。
 - 直し方の案 = `Want == 2` の間だけ、殻の材を前の半透明の色の膜へ替える（`ApplyTeamLook` の Ol == 2 の枝に 1 つ足す）。今回は対象の外 = 直していない。
-- 🔴 直した（RI1 段 2c・ビルド s2c1〜s2c3 = cb2ef51b・863b1b3d・4d3a8a8f）: 状態 2（味方と自分）の間だけ、輪郭の形を前の色の殻へ下げる（`XGearCCFx2::OutlineFor`・口 `xgear.CCCloakShell` 既定 1 / 0 = 直す前）。ほかの機体の輪郭線は今のまま・敵の画面（状態 1）の道は触っていない。監査の気づきを受けて、手元の機体と設定が届く前は透明の機体を全部 描かない・色の膜が切の時は殻を出さない、を足した。証拠 = `tools/look/beta/ri1/s2c/evidence_cloak_r1.md`・`evidence_r2.md`（1 台 ck1〜ck3・形 A cliC3・cliC4）・並べた画 `C:\xgear_tools\ri1s2c\cloak_before_after.jpg`・監査 `tools/look/cc_final/net_audit_ri1_s2c_1.md`〜`_3.md`・確認部屋 BP232・BP233。
+- 🔴 直した（RI1 段 2c・ビルド s2c1〜s2c3 = cb2ef51b・863b1b3d・4d3a8a8f）: 状態 2（味方と自分）の間だけ、輪郭の形を前の色の殻へ下げる（`XGearCCFx2::OutlineFor`・口 `xgear.CCCloakShell` 既定 1 / 0 = 直す前）。ほかの機体の輪郭線は今のまま・敵の画面（状態 1）の道は触っていない。監査の気づきを受けて、手元の機体と設定が届く前は透明の機体を全部 描かない・色の膜が切の時は殻を出さない、を足した。証拠 = `tools/look/beta/ri1/s2c/evidence_cloak_r1.md`・`evidence_r2.md`（1 台 ck1〜ck3・形 A cliC3・cliC4）・並べた画 `assets/preview/CC/RI1_s2c_cloak_before_after.jpg`・監査 `tools/look/cc_final/net_audit_ri1_s2c_1.md`〜`_3.md`・確認部屋 BP232・BP233。
 
 ### C-451 [見え = RI1 VFX の磨き込み 2026-12-24・候補] **機体に付く見えが、走ると最大 約 16 cm 震える（今回の 4 つのほかの技）**
 
