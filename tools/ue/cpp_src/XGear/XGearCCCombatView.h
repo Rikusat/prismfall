@@ -253,7 +253,8 @@ private:
 	void X5Lamp(uint64 Key, const FVector& Pos, const FLinearColor& Col, float Cd, float RadiusCm);
 	void TickX5();
 	void DrawX5Field(uint32 Obj, const FX3Field& F, float Age, int32 LocalTeam, bool bNeg);
-	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const;   // 杭の材へ、後ろに居る機体 4 台の場所
+	void X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam);   // 杭の材へ、後ろに居る機体 4 台の場所（敵は見通しの門を通った時だけ）
+	int32 NX5Hole[3] = { 0, 0, 0 };   // 計器: 敵の場所を渡した回り / 見通しが無くて渡さなかった回り / 🔴 生の見通しが無いのに渡した回り（0 が要る）
 	bool DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg, bool bFloor, float FloorZ, const FVector& HalfCm, const FVector& Vel, float Age, float EndK, bool bOwn, const FVector& CamP);
 	bool DrawX5Heal(uint32 Obj, FX3Heal& H, float Tt, float Tw, const FVector& To, float Dn, const FVector& Pos, const FVector& Dir, float U, float KSz, bool bNeg, const FVector4f* Wk);   // Wk = 飛んだ跡の 8 点（撃った所からの差 cm・何秒前か）
 	struct FGapPawn;   // 下で定める
@@ -261,6 +262,7 @@ private:
 	bool DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfCm, float Age, float EndK, bool bOwn);   // オーバードライブの金の照り返し（船体の峰と縁だけ・主の光と同じ角で回る）
 	bool DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP);   // 場で遅い機体の霜（船体の形の網）。戻り = 新しい見えで受け持った（前の霜と減速の欠片は出さない）
 	int32 NX5Rime[2] = { 0, 0 };   // 計器: 霜を描いた回り・噛む光を付けた回数（相手の側）
+	void X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw);   // 初めて見た機体に、もう場の遅さの旗が立っている時の霜の始まり（影分身 = 本物と同じ所から）
 	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
 	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
 	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）

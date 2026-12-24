@@ -9,6 +9,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCCfg.h"
 #include "XGearCCFx2.h"
+#include "XGearCCVfx.h"   // 見通しの物差し（FoeSeen）= 計器
 #include "XGearCCTuning.h"
 #include "XGearCCStake.h"
 #include "XGearCCWall.h"
@@ -33,7 +34,7 @@ namespace
 #if !UE_BUILD_SHIPPING
 	int32 GX5Skip = 0;
 	FAutoConsoleVariableRef CVarX5Skip(TEXT("xgear.CCRiVfxSkip"), GX5Skip,
-		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 冷気と粉 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷 / 8192 弾の跡 / 16384 弾の出る瞬間と溜め / 32768 機体の霜"), ECVF_Cheat);
+		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 描かない層のビット。1 床の面 / 2 大きいかけら / 4 小さいかけら / 8 杭 / 16 冷気と粉 / 32 オーラの帯 / 64 オーラの光の塊 / 128 オーラの床 / 256 弾の体 / 512 当たりの体 / 1024 当たりの光 / 2048 壁の破片 / 4096 板氷 / 8192 弾の跡 / 16384 弾の出る瞬間と溜め / 32768 機体の霜 / 65536 = 自機の所を薄くしない / 131072 = 初めて見た機体の霜を 0 から伸ばす（前の作り = 影分身が見分けられる = 陰性対照）"), ECVF_Cheat);
 	int32 GX5Sh = 512;
 	FAutoConsoleVariableRef CVarX5Sh(TEXT("xgear.CCRiVfxShadow"), GX5Sh,
 		TEXT("CC RI1 VFX の磨き込み（開発の版だけ・重さと画素の切り分け用）: 影を落とす層のビット。512 = 影だけの軽い網（杭と板氷・Nanite・既定）。1 杭 / 2 大きいかけら / 4 壁の破片 / 8 板氷 = 見える網が落とす前の作り（前の既定 = 9）。0 = 影なし。1024 を足す = 影の網の高さを段にしない。2048 を足す = 板氷の影を前の時刻で（氷が届く前から出る = 直す前）"), ECVF_Cheat);
@@ -226,8 +227,10 @@ void AXGearCCCombatView::X5Lamp(uint64 Key, const FVector& Pos, const FLinearCol
 }
 
 // 杭が後ろの機体を隠さない: 見えている機体（自機・倒れた物・透明の物を除く = 隠れた相手の場所を教えない。影分身は本物と同じに扱う）のうち、敵 → 味方・近い順の 4 台の場所を材へ渡す。
+//   🔴 網の監査（VFX の磨き込み 1 巡目・破-1 = N-10）: 敵は見通しの門（TickGap が 0.2 秒ごとに測る XGearCCVfx::FoeSeen）を通った時だけ。前は遮蔽の裏の敵の所まで薄くなり、穴がその方位を教えた。
+//      まだ測っていない敵（SeenNext 0）も渡さない（bSeen の初めの値は true）。味方の影と同じ決まり（docs/86 §6）。陰性対照の口 = xgear.CCVfxFoeLos 0
 //   材 = その機体へ向かう視線の上だけ薄くする（いつもは濃いまま）
-void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam) const
+void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld, float Rcm, int32 LocalTeam)
 {
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!M || !PC) { return; }
@@ -242,6 +245,15 @@ void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld
 		const FVector L = P->GetActorLocation();
 		const float Dc = float(FVector::Dist2D(Cp, L));
 		if (Dc < float(FVector::Dist2D(Cp, Fld)) - Rcm || Dc > 9000.f) { continue; }   // 場より手前 = 杭はその機体の後ろ
+		if (P->Team != LocalTeam)
+		{
+			const FGapPawn* G = GapP.Find(P);
+			if (!G || G->SeenNext <= 0.f || !G->bSeen) { ++NX5Hole[1]; continue; }
+			++NX5Hole[0];
+#if !UE_BUILD_SHIPPING
+			if (G->SeenNext - float(GetWorld()->GetTimeSeconds()) > 0.195f && !XGearCCVfx::FoeSeen(GetWorld(), P, LocalTeam)) { ++NX5Hole[2]; }   // 計器: 門を測ったコマに、生の見通しで数え直す
+#endif
+		}
 		C.Add({ Dc + (P->Team == LocalTeam ? 1.0e5f : 0.f), FLinearColor(float(L.X), float(L.Y), float(L.Z), FMath::Max(P->HullLenM, P->HullWidM) * 50.f * 0.92f) });
 	}
 	C.Sort([](const FHole& A, const FHole& B) { return A.D < B.D; });
@@ -575,6 +587,29 @@ bool AXGearCCCombatView::DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfC
 	return DrawX5HullRim(P, 0xE2, TEXT("X5OdRim_N"), FLinearColor(1.f, 0.62f, 0.16f, 1.f), FLinearColor(float(HalfCm.X), float(HalfCm.Y), float(HalfCm.Z), 1.f), Age, EndK, bOwn ? 1.f : 0.f);
 }
 
+// 初めて見た機体に、もう場の遅さの旗（128）が立っている = 影分身が出た・途中から入った。
+//   🔴 網の監査（VFX の磨き込み 1 巡目・破-2 = N-10）: 前は「初めて見た時」から霜が伸びた = 出たばかりの分身だけ霜が 0 から伸び、伸び切ったままの 1 機が本物と読めた（約 0.9 秒）。
+//   = 同じチーム・同じ名札の機体の霜の始まりを写す（伸びる途中で出ても同じ）。居なければ伸び切った姿から。戻す = 開発の版で xgear.CCRiVfxSkip 131072
+void AXGearCCCombatView::X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
+{
+	if (!P || (P->StatusBits & 128) == 0 || (P->StatusBits & 1) != 0) { return; }
+	float At = Tw - 2.f, Same = -1.f;
+	if (!P->NameTag.IsEmpty())
+	{
+		for (const TPair<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn>& It : GapP)
+		{
+			const AXGearCCPawn* Q = It.Key.Get();
+			if (!Q || Q == P || Q->Team != P->Team || !It.Value.bRime || Q->NameTag != P->NameTag) { continue; }
+			At = It.Value.RimeAt; Same = Tw - At;
+			break;
+		}
+	}
+	if ((GX5Skip & 131072) == 0) { G.bRime = true; G.RimeAt = At; G.RimeEnd = -9.f; }
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 初めて見た機体に場の遅さの旗: %s（名札 %s・チーム %d）= 霜の歳 %.2f 秒 ｜ 同じ名札の機体の霜の歳 %.2f 秒（-1 = 居ない）"), *P->GetName(), *P->NameTag, int32(P->Team), G.bRime ? Tw - G.RimeAt : 0.f, Same);
+#endif
+}
+
 // ════ 場で遅い機体の霜: 船体の形の網（役ごと・X5Rime_0〜4）に沿って霜が広がり、縁から小さな氷が生える → 解けると砕けて落ちる（0.6 秒）。
 //   bOn = 旗 128（場の上か、出て 2 秒）。色は中立の氷（チームの色を使わない）。毎秒 40 が噛むたびに（0.5 秒ごと）氷が内から光る ════
 bool AXGearCCCombatView::DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP)
@@ -717,6 +752,6 @@ void AXGearCCCombatView::TickX5()
 	if (NX5Draw > 0 && (Tw - X5LogT >= 10.f || Tw < X5LogT))
 	{
 		X5LogT = Tw;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの見え（口 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 壁の割れ %d（今 %d）｜ 描いた回り: 冷気 %d・弾の跡 %d・出る瞬間 %d・溜め %d ｜ 機体の霜 %d（噛む光 自機 %d・相手 %d）"), GRiVfx, X5ReadyBits, NX5Draw, X5Insts.Num(), X5Pool.Num(), NX5Full, NX5Brk, X5Brks.Num(), NX5Lay[0], NX5Lay[1], NX5Lay[2], NX5Lay[3], NX5Rime[0], NGapBite, NX5Rime[1]);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの見え（口 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 壁の割れ %d（今 %d）｜ 描いた回り: 冷気 %d・弾の跡 %d・出る瞬間 %d・溜め %d ｜ 機体の霜 %d（噛む光 自機 %d・相手 %d） ｜ 杭の穴の敵: 渡した %d・見通しが無くて渡さない %d・見通しが無いのに渡した（0 が要る） %d"), GRiVfx, X5ReadyBits, NX5Draw, X5Insts.Num(), X5Pool.Num(), NX5Full, NX5Brk, X5Brks.Num(), NX5Lay[0], NX5Lay[1], NX5Lay[2], NX5Lay[3], NX5Rime[0], NGapBite, NX5Rime[1], NX5Hole[0], NX5Hole[1], NX5Hole[2]);
 	}
 }

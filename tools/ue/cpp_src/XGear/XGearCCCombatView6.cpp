@@ -399,7 +399,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			if (!P) { continue; }
 			FGapPawn& G = *GapP.Find(P);
 			const FVector Pos = P->GetActorLocation();
-			if (!G.bInit) { G.bInit = true; G.Status = P->StatusBits; G.BeamA = P->BeamAlly; G.BeamF = P->BeamFoe; G.LastPos = Pos; G.LastT = Tw; continue; }
+			if (!G.bInit) { G.bInit = true; G.Status = P->StatusBits; G.BeamA = P->BeamAlly; G.BeamF = P->BeamFoe; G.LastPos = Pos; G.LastT = Tw; X5RimeFirst(P, G, Tw); continue; }
 			// 速さ（位置の差・0.05 秒の窓 = 30 /s で届く他機の姿でも跳ねで誤らない）
 			if (Tw - G.LastT >= 0.05f)
 			{
