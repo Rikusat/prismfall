@@ -262,7 +262,7 @@ private:
 	bool DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfCm, float Age, float EndK, bool bOwn);   // オーバードライブの金の照り返し（船体の峰と縁だけ・主の光と同じ角で回る）
 	bool DrawX5Rime(const AXGearCCPawn* P, FGapPawn& G, bool bOn, bool bVis, bool bOwn, float Tw, const FVector& CamP);   // 場で遅い機体の霜（船体の形の網）。戻り = 新しい見えで受け持った（前の霜と減速の欠片は出さない）
 	int32 NX5Rime[2] = { 0, 0 };   // 計器: 霜を描いた回り・噛む光を付けた回数（相手の側）
-	void X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw);   // 初めて見た機体に、もう場の遅さの旗が立っている時の霜の始まり（影分身 = 本物と同じ所から）
+	void X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw);   // 初めて見た機体の霜（影分身 = 同じ名札の本物の状態を丸ごと写す）
 	void DrawX5Charge(const class AXGearCCPawn* P, float Held, float Gone);   // 回復の弾の溜め（手元だけ）: Held = 押している秒・Gone = 離してからの秒
 	static FVector X5VisOff(const class AXGearCCPawn* P);                    // 見えている機体の位置 − 規則の位置（刻みの間の補い）= 機体に付く見えが震えない
 	float X5HoldT0 = -1.f, X5HoldRel = -1.f; uint8 X5HoldSeq = 0; int32 NX5Lay[4] = { 0, 0, 0, 0 };   // 溜めの始まり・最後に押していた時刻・その時の撃った回数 / 計器: 描いた回り（冷気・跡・出る瞬間・溜め）

@@ -587,26 +587,33 @@ bool AXGearCCCombatView::DrawX5OdRim(const AXGearCCPawn* P, const FVector& HalfC
 	return DrawX5HullRim(P, 0xE2, TEXT("X5OdRim_N"), FLinearColor(1.f, 0.62f, 0.16f, 1.f), FLinearColor(float(HalfCm.X), float(HalfCm.Y), float(HalfCm.Z), 1.f), Age, EndK, bOwn ? 1.f : 0.f);
 }
 
-// 初めて見た機体に、もう場の遅さの旗（128）が立っている = 影分身が出た・途中から入った。
+// 初めて見た機体の霜の始まり（影分身が出た・途中から入った）。
 //   🔴 網の監査（VFX の磨き込み 1 巡目・破-2 = N-10）: 前は「初めて見た時」から霜が伸びた = 出たばかりの分身だけ霜が 0 から伸び、伸び切ったままの 1 機が本物と読めた（約 0.9 秒）。
-//   = 同じチーム・同じ名札の機体の霜の始まりを写す（伸びる途中で出ても同じ）。居なければ伸び切った姿から。戻す = 開発の版で xgear.CCRiVfxSkip 131072
+//      解けかけ（旗が切れて 0.62 秒）と噛んだ瞬間の光も同じ = 本物にだけ残った。
+//   = 同じチーム・同じ名札の機体の霜の状態（始まり・解けた時刻・噛んだ時刻）を丸ごと写す。居なければ伸び切った姿から。戻す = 開発の版で xgear.CCRiVfxSkip 131072
 void AXGearCCCombatView::X5RimeFirst(const AXGearCCPawn* P, FGapPawn& G, float Tw)
 {
-	if (!P || (P->StatusBits & 128) == 0 || (P->StatusBits & 1) != 0) { return; }
-	float At = Tw - 2.f, Same = -1.f;
+	if (!P || (GX5Skip & 131072) != 0) { return; }
+	auto IsOn = [](const AXGearCCPawn* X) { return (X->StatusBits & 128) != 0 && (X->StatusBits & 1) == 0; };   // DrawX5Rime の bOn と同じ
+	const AXGearCCPawn* Q = nullptr; const FGapPawn* S = nullptr;
 	if (!P->NameTag.IsEmpty())
 	{
 		for (const TPair<TWeakObjectPtr<const AXGearCCPawn>, FGapPawn>& It : GapP)
 		{
-			const AXGearCCPawn* Q = It.Key.Get();
-			if (!Q || Q == P || Q->Team != P->Team || !It.Value.bRime || Q->NameTag != P->NameTag) { continue; }
-			At = It.Value.RimeAt; Same = Tw - At;
+			const AXGearCCPawn* X = It.Key.Get();
+			if (!X || X == P || !It.Value.bInit || X->Team != P->Team || X->NameTag != P->NameTag) { continue; }
+			Q = X; S = &It.Value;
 			break;
 		}
 	}
-	if ((GX5Skip & 131072) == 0) { G.bRime = true; G.RimeAt = At; G.RimeEnd = -9.f; }
+	const bool bFade = S && !S->bRime && Tw - S->RimeEnd >= 0.f && Tw - S->RimeEnd < 0.62f;
+	if (IsOn(P)) { G.bRime = true; G.RimeEnd = -9.f; G.RimeAt = !S ? Tw - 2.f : ((S->bRime || bFade) ? S->RimeAt : Tw); }
+	else if (bFade) { G.RimeAt = S->RimeAt; G.RimeEnd = S->RimeEnd; }
+	else if (S && S->bRime && !IsOn(Q)) { G.RimeAt = S->RimeAt; G.RimeEnd = Tw; }   // 本物の旗がこのコマで切れた（本物を見る番が後）
+	else { return; }
+	if (S) { G.RimeBite = S->RimeBite; }
 #if !UE_BUILD_SHIPPING
-	UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 初めて見た機体に場の遅さの旗: %s（名札 %s・チーム %d）= 霜の歳 %.2f 秒 ｜ 同じ名札の機体の霜の歳 %.2f 秒（-1 = 居ない）"), *P->GetName(), *P->NameTag, int32(P->Team), G.bRime ? Tw - G.RimeAt : 0.f, Same);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 初めて見た機体の霜: %s（名札 %s・チーム %d）= 旗 %d・始まりから %.2f 秒・解けてから %.2f 秒 ｜ 写した元 %s"), *P->GetName(), *P->NameTag, int32(P->Team), IsOn(P) ? 1 : 0, Tw - G.RimeAt, G.bRime ? -1.f : Tw - G.RimeEnd, Q ? *Q->GetName() : TEXT("無し（伸び切った姿から）"));
 #endif
 }
 
