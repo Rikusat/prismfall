@@ -32,6 +32,10 @@ for _k, _v in {"NA": ("allyskill", "alt", 2.6, "46:9", "9:2", "xgear.CCCloakRigN
                "NC": ("skill", "alt", 2.6, "46:9", "-14:9", "xgear.CCCloakRigNoMe", (0, 1, 0, 1, 0)),
                "PC": ("skill", "alt", 2.6, "46:9", "-14:9", "xgear.CCCloakShell", (1, 0, 1, 0, 1), ("xgear.CCFxP1 3",), ("xgear.CCFxP1 %d" % FXP1_DEFAULT,))}.items():
     d, c = _sc2(*_v); V.SC[_k] = (d, c, [(_k, 1.0, CT)])
+# 🔴 A3（雲の層を先に描く直し xgear.CCMistSort の前と後）: 雲海を背にする向きへ自機を回して、壁（M*）と敵の場（G*）を撮る。口は世界の始めに 1 回読む = 0 と 1 を別のランで（--extra）
+for _k, _yaw in {"MA": 90, "MB": -90, "MC": 180}.items():
+    V.SC[_k] = (6.0, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:0:-104:%d" % _yaw), (0.1, "xgear.CCVfxDo foe:22:2"), (0.6, "xgear.CCVfxDo wall:10:6")], [(_k, 0.6, "2.40/4.00")])
+    V.SC["G" + _k[1]] = (8.0, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:0:-104:%d" % _yaw), (0.1, "xgear.CCVfxDo foe:14:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("G" + _k[1], 1.0, "1.65/3.00/5.00")])
 if __name__ == "__main__":
     k = sys.argv[1] if len(sys.argv) > 1 else ""
     if k == "run": sys.exit(V.run())
