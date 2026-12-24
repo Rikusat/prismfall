@@ -405,7 +405,8 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 			if (Gz > 0.03f) { X5Draw(VK(Obj, Lay), Nm, TEXT("X5ShM_N"), FTransform(T.GetRotation(), T.GetLocation(), FVector(Sc, Sc, Sc * Gz)), Tc, Age, Ek, 1.f, Yr, 1 | 4 | 8, 1.f, 0); }
 		};
 		if ((GX5Skip & 8) == 0) { Shd(16, TEXT("X5SpikeNn"), FMath::SmoothStep(1.22f, 1.60f, Age) * Out); }
-		if ((GX5Skip & 4096) == 0) { Shd(17, TEXT("X5SlabNn"), FMath::SmoothStep(0.45f, 1.45f, Age) * Out); }
+		// 板氷の影は、氷の波が縁まで届いた時に 1 度で出し、終わりが始まったら先に消す（波より先に高さだけ伸ばすと、氷の無い床に黒い影だけが並んだ = 0.66〜1.30 秒と 8.3 秒）
+		if ((GX5Skip & 4096) == 0) { Shd(17, TEXT("X5SlabNn"), (GX5Sh & 2048) ? FMath::SmoothStep(0.45f, 1.45f, Age) * Out : ((Age > 1.32f && Ek < 0.f) ? 1.f : 0.f)); }
 	}
 	if ((GX5Skip & 4096) == 0)   // 重なる板氷。影は、大きい板だけの軽い網 X5SlabS（三角 約 1/10・同じ材の押し出しで一緒に動く）が落とす
 	{
