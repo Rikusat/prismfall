@@ -453,7 +453,10 @@ bool AXGearCCCombatView::DrawX5Od(uint32 Slot, const FVector& Loc, float YawDeg,
 		for (int32 k = 0; k < Ln; ++k)
 		{
 			const float Th = float(k) * PI + 0.9f - (Hd - 0.7f);
-			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(FVector(FMath::Cos(Th) * (HalfCm.X + 28.f), FMath::Sin(Th) * (HalfCm.Y + 44.f), HalfCm.Z * (0.45f + 0.70f * FMath::Sin(Th + (k > 0 ? 0.9f : -0.9f))))), FLinearColor(1.f, 0.60f, 0.17f, 1.f), (k == 0 ? 34.f : 13.f) * Fd, k == 0 ? 380.f : 260.f);
+			// 敵と味方の灯は、船体から離して床のそばに置く = 床は照らすが、機体のチームの色の線を金で白く飛ばさない
+			const FVector Lp = bOwn ? FVector(FMath::Cos(Th) * (HalfCm.X + 28.f), FMath::Sin(Th) * (HalfCm.Y + 44.f), HalfCm.Z * (0.45f + 0.70f * FMath::Sin(Th + (k > 0 ? 0.9f : -0.9f))))
+				: FVector(FMath::Cos(Th) * (HalfCm.X + 80.f), FMath::Sin(Th) * (HalfCm.Y + 95.f), -HalfCm.Z * 0.75f);
+			X5Lamp(VK(Slot, 13 + k), Loc + Yr.RotateVector(Lp), FLinearColor(1.f, 0.60f, 0.17f, 1.f), (k == 0 ? (bOwn ? 34.f : 24.f) : 13.f) * Fd, k == 0 ? 380.f : 260.f);
 		}
 	}
 	return bOk;
