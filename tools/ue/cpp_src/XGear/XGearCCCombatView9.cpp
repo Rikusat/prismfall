@@ -247,6 +247,16 @@ void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld
 	C.Sort([](const FHole& A, const FHole& B) { return A.D < B.D; });
 	static const FName Hn[4] = { FName(TEXT("H0")), FName(TEXT("H1")), FName(TEXT("H2")), FName(TEXT("H3")) };
 	for (int32 k = 0; k < 4; ++k) { M->SetVectorParameterValue(Hn[k], k < C.Num() ? C[k].V : FLinearColor(0.f, 0.f, 0.f, 0.f)); }
+	// 自機（H4）: カメラと自機の間に立つ杭も、自機の所だけ薄くする。確認部屋の牛歩（場の中で 1.2 m/s）では、杭が数秒 自機の半分を隠していた = 決まり「自機を隠さない」
+	const AXGearCCPawn* const MeP = Cast<AXGearCCPawn>(Me);
+	FLinearColor Own(0.f, 0.f, 0.f, 0.f);
+	if (MeP && !MeP->bDead && !MeP->IsHidden() && (GX5Skip & 65536) == 0 && float(FVector::Dist2D(Cp, Fld)) < Rcm + 600.f)
+	{
+		const FVector L = MeP->GetActorLocation();
+		Own = FLinearColor(float(L.X), float(L.Y), float(L.Z), FMath::Max(MeP->HullLenM, MeP->HullWidM) * 50.f * 0.92f);
+	}
+	static const FName NOwn(TEXT("H4"));
+	M->SetVectorParameterValue(NOwn, Own);
 }
 
 // ════ 床の地図（見えだけ・規則は読まない）: 場の四角 30 × 30 m を 48 × 48 の線で上から測る。出してから 0.18 秒で測り終える（氷が見え始めるのは 0.25 秒）
