@@ -8,6 +8,7 @@ import importlib.util, os, sys
 _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vf_cap.py")
 _s = importlib.util.spec_from_file_location("vf_cap", _p); V = importlib.util.module_from_spec(_s); _s.loader.exec_module(V)
 V.ROOT = "C:/xgear_tools/ri1s2c/cap/"
+FXP1_DEFAULT = 7   # XGearCCCfg.cpp の GXGearCCFxP1 の既定
 TG = [(0.75, 0), (1.15, 1), (1.55, 0), (1.95, 1)]            # 技を押してからの秒 → 口の値
 CT = "0.60/1.00/1.40/1.80/2.20"                             # 撮る秒 = 後・前・後・前・後
 def _sc(who, key, hold, foe, ally):
@@ -20,6 +21,17 @@ for _k, _v in {"CA": ("skill", "alt", 2.6, "46:9", "-14:9"), "CF": ("skill", "f"
                # 🔴 ck1: EA は味方（14 m 後ろ）が敵を撃って 0.3 秒で透明が解けた・EF は分身に倒された = 味方を 90 m 後ろへ・ミラージュの敵は 40 m 先へ
                "EB": ("foeskill", "alt", 2.6, "9:2", "-90:30"), "EG": ("foeskill", "f", 0.15, "40:6", "-90:30")}.items():
     d, c, cp = _sc(*_v); V.SC[_k] = (d, c, [(_k, 1.0, CT)])
+# 🔴 網の監査 1 巡目の気づき 1・2 の陽性対照（ビルド s2c3 から）
+#   NA / NC = 味方 / 自分の透明の間に、口 xgear.CCCloakRigNoMe（「手元の機体が届く前」を作る）を 0 → 1 → 0 → 1 → 0 と替える = 1 の枚では殻ごと描かれない（2 → 1 → 2 の道）
+#   PC = 色の膜を切った組み合わせ（xgear.CCFxP1 3）の自分の透明: 口 xgear.CCCloakShell 1 → 0 → 1 → 0 → 1 = 1 の枚に塊が出ない（0 = 直す前の塊）。終わりに xgear.CCFxP1 を既定へ戻す
+def _sc2(who, key, hold, foe, ally, cv, seq, pre=(), post=()):
+    c = [(0.0, "me")] + [(0.02, q) for q in pre] + [(0.1, "xgear.CCVfxDo foe:" + foe), (0.1, "xgear.CCVfxDo ally:" + ally), (1.0, "xgear.CCVfxDo %s:%s:4:%g" % (who, key, hold))]
+    c += [(1.0 + 0.35 + 0.4 * i, "%s %d" % (cv, v)) for i, v in enumerate(seq)] + [(1.0 + 2.6, "%s %d" % (cv, seq[0]))] + [(4.4, q) for q in post]
+    return (4.8, c)
+for _k, _v in {"NA": ("allyskill", "alt", 2.6, "46:9", "9:2", "xgear.CCCloakRigNoMe", (0, 1, 0, 1, 0)),
+               "NC": ("skill", "alt", 2.6, "46:9", "-14:9", "xgear.CCCloakRigNoMe", (0, 1, 0, 1, 0)),
+               "PC": ("skill", "alt", 2.6, "46:9", "-14:9", "xgear.CCCloakShell", (1, 0, 1, 0, 1), ("xgear.CCFxP1 3",), ("xgear.CCFxP1 %d" % FXP1_DEFAULT,))}.items():
+    d, c = _sc2(*_v); V.SC[_k] = (d, c, [(_k, 1.0, CT)])
 if __name__ == "__main__":
     k = sys.argv[1] if len(sys.argv) > 1 else ""
     if k == "run": sys.exit(V.run())
