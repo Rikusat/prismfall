@@ -92,10 +92,11 @@ SC = {
            [("G1", 1.0, "2.80/3.60/4.40/5.20/6.00/6.80")]),
     # G2 = 見えている敵（杭の後ろ・17 m）= 穴は残る（杭が敵を隠さない）。最後に敵を後ろへ
     "G2": (10.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo ally:-14:9"), (0.1, "xgear.CCVfxDo foe:20:3"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (4.7, "xgear.CCVfxDo foe:-40:0")], [("G2", 1.0, "2.80/3.40/4.50/5.00")]),
-    # J1 = 自分の場の上の敵のジャマーが Q（影分身）を押す（霜が伸び切った後）/ J2 = 場を出て 1 秒で押す / J3 = 旗が切れた直後（霜が砕けている間）に押す。jn = 直す前の作り（xgear.CCRiVfxSkip 131072）
-    "J1": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:1.5"), (4.3, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J1", 4.3, "0.05/0.10/0.15/0.20/0.30/0.40/0.60/0.90")]),
-    "J2": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:1.5"), (4.0, "xgear.CCVfxDo foe:18:2"), (5.0, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J2", 5.0, "0.05/0.10/0.15/0.20/0.30/0.40/0.60/0.90")]),
-    "J3": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:1.5"), (4.0, "xgear.CCVfxDo foe:18:2"), (6.02, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J3", 5.9, "0.10/0.15/0.20/0.25/0.30/0.40/0.50/0.70/0.90")]),
+    # J2 = 場を出た敵のジャマーが Q（影分身）を押す（霜が伸び切った後）/ J4 = 霜が伸びる途中 / J3 = 旗が切れた直後（霜が砕けている間）。本物は開けた所（杭の前後でない）。「@131072」= 直す前の作り（陰性対照）
+    #   （場の上で押すと、分身は毎秒 40 の最初の刻みで割れる = 比べられない）
+    "J2": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:-5"), (4.0, "xgear.CCVfxDo foe:18:-7"), (5.0, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J2", 5.0, "0.05/0.10/0.15/0.20/0.30/0.40/0.60/0.90")]),
+    "J4": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:-5"), (4.0, "xgear.CCVfxDo foe:18:-7"), (4.35, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J4", 4.35, "0.05/0.10/0.15/0.20/0.30/0.40/0.60/0.90")]),
+    "J3": (12.4, [(0.0, "me"), (0.05, "xgear.CCVfxDo foe:60:0"), (0.10, "xgear.CCVfxDo foeskill:e:4:0.05"), (1.0, "xgear.CCVfxDo skill:f:1:0.15"), (2.7, "xgear.CCVfxDo foe:10:-5"), (4.0, "xgear.CCVfxDo foe:18:-7"), (6.02, "xgear.CCVfxDo foeskill:q:4:0.10")], [("J3", 5.9, "0.10/0.15/0.20/0.25/0.30/0.40/0.50/0.70/0.90")]),
     # 回復の弾: 撃つ側（味方 16 m・少し右）
     "H1": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo ally:17:1.5"), (0.1, "xgear.CCVfxDo foe:46:-9"), (1.0, "xgear.CCVfxDo skill:q:2:0.45")], [("H1", 1.0, "0.20/0.42/0.50/0.55/0.62/0.70/0.80/0.90/1.00/1.10/1.18/1.25/1.30/1.36/1.42/1.50/1.60/1.75/1.95/2.20/2.45")]),
     # 回復の弾: 受ける側（味方のサポートが 16 m 先から自機へ）
