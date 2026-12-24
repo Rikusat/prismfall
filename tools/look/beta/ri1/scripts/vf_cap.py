@@ -40,6 +40,9 @@ SC = {
     "F1": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")], [("F1", 1.0, FT)]),
     # 敵の場（16 m 先に縁の全体が入る）
     "F2": (10.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:17:0"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F2", 1.0, FT)]),
+    # ちらつきの測り（M7）= 続く 12 コマ・止まった自分の場（5.0 秒）と 止まった壁（2.4 秒）
+    "FZ": (7.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")], [("FZ", 6.0, "12 1")]),
+    "WZ": (4.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:46:9"), (0.6, "xgear.CCVfxDo wall:14:6")], [("WZ", 3.0, "12 1")]),
     # 遠い
     "F3": (7.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:45:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F3", 1.0, "0.45/1.42/1.65/5.00")]),
     # 場の中を走る（W → W + Space → 舵を振る）= 続くコマ
