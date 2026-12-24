@@ -52,10 +52,10 @@ SC = {
     "FR": (9.4, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:32:-104:0"), (0.1, "xgear.CCVfxDo foe:-6:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]
            + [(1.0 + 2.4 + 0.5 * i, q) for i, (a, z) in enumerate(FRT) for q in ((FRT[i - 1][1] if i else ""), a) if q],
            [("FR", 1.0, "/".join("%.2f" % (2.3 + 0.5 * i) for i in range(len(FRT) + 1)))]),
-    # FO = 杭の群れがカメラと自機の間に立つ所に止まった自機（場の中心の 6 m 手前）。同じ瞬間の続きで「自機の所を薄くする」を 入 → 切 → 入 → 切 → 入
-    "FO": (9.6, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:-6.0:103.3:0"), (0.1, "xgear.CCVfxDo foe:6.0:0.7"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]
-           + [(5.0 + 0.6 * i, "xgear.CCRiVfxSkip %d" % (65536 if i % 2 == 0 else 0)) for i in range(4)],
-           [("FO", 1.0, "1.20/1.45/1.60/2.00/3.90/4.50/5.10/5.70/6.30/7.90/8.30")]),
+    # FO = 杭の群れがカメラと自機の間に立つ所に止まった自機（ディフェンダー = アームが長い・場の中心の 8 m 手前）。同じ瞬間の続きで「自機の所を薄くする」を 入 → 切 → 入 → 切 → 入。最後 = 崩れるかけらが画面と自機を塞がないか
+    "FO": (9.8, [(0.0, "me"), (0.01, "xgear.CCRole 1"), (0.02, "xgear.CCVfxDo me:-8.0:102.9:0"), (0.1, "xgear.CCVfxDo foe:8.0:1.1"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]
+           + [(5.0 + 0.6 * i, "xgear.CCRiVfxSkip %d" % (65536 if i % 2 == 0 else 0)) for i in range(4)] + [(9.7, "xgear.CCRole 0")],
+           [("FO", 1.0, "1.20/1.45/1.60/2.00/3.90/4.50/5.10/5.70/6.30/7.90/8.02/8.08/8.14/8.20/8.26/8.32/8.40/8.50")]),
     # F8 = 敵の場の中の自機（受ける側・止まっている）/ F9 = 自分の場の中の敵（出した側から見た 150 と毎秒 40・9 m 先）
     "F8": (10.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:7:-4"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("F8", 1.0, FV)]),
     "F9": (10.6, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:9:1.5"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")], [("F9", 1.0, FV)]),

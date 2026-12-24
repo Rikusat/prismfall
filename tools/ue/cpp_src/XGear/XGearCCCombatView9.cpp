@@ -428,7 +428,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	}
 	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 2) ? 1 : 0) | Still, 1.15f, 0)); }
 	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
-	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0)); }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
+	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { if (UMaterialInstanceDynamic* M = Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0))) { X5Holes(M, F.Pos, F.Rm * 100.f, LocalTeam); } }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
 	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f)
 	{
 		// 杭 126 本。後ろに機体が居る杭とカメラのすぐそばの杭だけ半透明（Sel 1）・ほかは不透明（Sel 2 = 重なった奥の杭を塗り直さない = 半分の重さ）。どちらに入るかは材の押し出しが杭ごとに決める（2 つの網で同じ式 = 必ず片方だけに出る）。終わりは、薄れて塊へ替わっている杭だけが半透明（同じ式が決める）

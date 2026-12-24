@@ -5,7 +5,7 @@
    P0 = 出てからの秒 / P1 = 終わりの秒（場 = 消えてからの秒・終わっていない = −1）/ P2 = 濃さ / P3 = 材ごと。"""
 import re
 
-VER = "x5-v84"
+VER = "x5-v85"
 
 KS = 1.0     # 太陽の尺: 描画の値 DirectionalLightColor = 大気を通った色 ÷ π（SceneRendering.cpp 1358 行）= 白い面の明るさそのもの。前の 0.317 は π の 2 度割り（2026-12-23 に下見との画素の比 0.55 で見つけた）
 KA = 1.0     # 空の尺: 白い材の枚（cal1）の空の分 (0.61, 0.43, 0.34) と合う
@@ -817,7 +817,11 @@ SHD_WPO = """float4 fm5 = FMAP5(S0.xy); if (P1 < 0.0 || a5 < 0.0 || fm5.g < 0.5)
 float t = max(a5 - dl5, 0.0); float2 e = normalize(UV1 - S0.xy + (float2(r1, r2) - 0.5) * 44.0 + 1e-3); float3 v0 = float3(e * (lerp(40.0, 210.0, r2) * (0.55 + 0.75 * hh) * lerp(1.0, 1.7, sm5)), lerp(-20.0, 150.0, r3) * lerp(0.6, 1.5, sm5)); if (kd > 1.5) { v0 = float3(e * lerp(90.0, 420.0, r2), lerp(60.0, 380.0, r3)); }
 float g = 3000.0; float zr = max(R * 0.36, 1.6); float disc = v0.z * v0.z + 2.0 * g * max(c.z - zr, 0.0); float tl = (v0.z + sqrt(max(disc, 0.0))) / g; float vb = max(g * tl - v0.z, 0.0) * lerp(0.10, 0.26, r1); float tb2 = 2.0 * vb / g; float u5 = max(t - tl, 0.0); float te1 = t < tl ? t : tl + 0.20 * (1.0 - exp(-5.0 * u5));
 float3 p = float3(c.xy + v0.xy * te1, t < tl ? c.z + v0.z * t - 0.5 * g * t * t : min(zr, c.z) + (u5 < tb2 ? vb * u5 - 0.5 * g * u5 * u5 : 0.0)); float3 a = normalize(Vc.rgb * 2.0 - 1.0 + 1e-3); float ang = te1 * lerp(1.2, 6.5, r3) * lerp(0.8, 2.2, sm5) * (r1 > 0.5 ? 1.0 : -1.0); float3 q = Lp - c; float cs = cos(ang); float sn = sin(ang); q = q * cs + cross(a, q) * sn + a * (dot(a, q) * (1.0 - cs));
-float lf = lerp(0.32, 0.50, r2) - (kd > 1.5 ? 0.08 : 0.0); float x = saturate((a5 - lf) / 0.20); float sk = 1.0 - x * x; if (kd > 1.5) { sk *= step(1e-4, t); } return float3(p.xy, p.z + fm5.r) + q * (sk * lerp(0.996, 0.972, saturate((a5 - dl5) / 0.16))) - Lp;"""
+float lf = lerp(0.32, 0.50, r2) - (kd > 1.5 ? 0.08 : 0.0); float x = saturate((a5 - lf) / 0.20); float sk = 1.0 - x * x; if (kd > 1.5) { sk *= step(1e-4, t); }
+// カメラの目の前のかけらと、カメラと機体（H0〜H3 = ほかの機体・H4 = 自機）の間のかけらは縮めて消す（崩れる瞬間に画面と機体を塞がない）
+float3 oz7 = cross(Ox, Oy); float3 dC7 = Cp - Wp; float3 cL7 = float3(dot(Ox, dC7), dot(Oy, dC7), dot(oz7, dC7)) + Lp; float3 e7 = float3(p.xy, p.z + fm5.r) - cL7; sk *= smoothstep(R * 1.2 + 50.0, R * 2.4 + 190.0, length(e7)); float4 HV[5]; HV[0] = H0; HV[1] = H1; HV[2] = H2; HV[3] = H3; HV[4] = H4;
+[loop] for (int h7 = 0; h7 < 5; h7++) { if (HV[h7].w >= 1.0) { float3 dH7 = HV[h7].xyz - Wp; float3 g7 = float3(dot(Ox, dH7), dot(Oy, dH7), dot(oz7, dH7)) + Lp - cL7; float gl7 = max(length(g7), 1.0); float3 u7 = g7 / gl7; float z7 = dot(e7, u7); float3 o7 = e7 - u7 * z7; o7.z *= 1.45; float s7 = (length(o7) - R * 0.8) * gl7 / max(z7, 40.0); sk *= max(step(gl7 - HV[h7].w * 0.35, z7), smoothstep(HV[h7].w * 0.55, HV[h7].w * 1.05, s7)); } }
+return float3(p.xy, p.z + fm5.r) + q * (sk * lerp(0.996, 0.972, saturate((a5 - dl5) / 0.16))) - Lp;"""
 def _shd():
     """X5Shd の式を SPIKE の式から作る（杭の見えを変えたら塊も変わる）"""
     import re
@@ -931,7 +935,7 @@ def _opq(c):
 
 MATS["X5ShM"] = dict(raw=True, opaque=True, onesided=True, code=nc("return float4(Pd * 1e-9, 0.0, 0.0, 1.0);"), inputs=["Pd"], tex=[], params={}, vparams={}, team=False, usage="nanite")      # 影だけの軽い網（X5SpikeNn・X5SlabNn）の材 = 画には出ない
 MATS["X5SpikeO"] = dict(MATS["X5Spike"], opaque=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + _opq(SPIKE)))
-MATS["X5Shd"] = dict(prev=("P0", "P1"), raw=True, opaque=True, onesided=True, table=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + SHD_H + SHD), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Wp", "Pd", "Exk"], tex=["X5Fct", "X5Rnd"], params=dict(_P, KN=0.80, KA5=0.90, KG=0.32, KF=1.0, KR=1.6, KL=1.0, KT=1.0), vparams=dict(_C), wpo=nc(SHD_H + SHD_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp"], wpo_local=True, team=False, usage="mesh")
+MATS["X5Shd"] = dict(prev=("P0", "P1"), raw=True, opaque=True, onesided=True, table=True, code=nc(UE_L + NEUR + _T4 + ICEC + FSPH + SHD_H + SHD), inputs=["UV", "UV1", "UV2", "UV3", "N", "V", "Vc", "Lp", "Wp", "Pd", "Exk"], tex=["X5Fct", "X5Rnd"], params=dict(_P, KN=0.80, KA5=0.90, KG=0.32, KF=1.0, KR=1.6, KL=1.0, KT=1.0), vparams=dict(_C, H0=(0.0, 0.0, 0.0, 0.0), H1=(0.0, 0.0, 0.0, 0.0), H2=(0.0, 0.0, 0.0, 0.0), H3=(0.0, 0.0, 0.0, 0.0), H4=(0.0, 0.0, 0.0, 0.0)), wpo=nc(SHD_H + SHD_WPO), wpo_inputs=["UV", "UV1", "UV2", "UV3", "Vc", "Lp", "Wp", "Cp", "Ox", "Oy"], wpo_local=True, team=False, usage="mesh")
 _G = dict(Col=(1.0, 0.62, 0.16, 1.0), Ex=(134.0, 85.0, 36.0, 1.0), Vel=(0.0, 0.0, 0.0, 0.0)); _Q = dict(P0=0.0, P1=0.0, P2=1.0, P3=0.0)
 _L = dict(Col=(0.445, 1.0, 0.065, 1.0), Ex=(134.5, 85.5, 36.0, 1.0), Lag=(0.0, 0.0, 0.0, 0.0))
 _VS = ["UV", "UV1", "UV2", "UV3", "Lp", "Wp", "Cp", "Ox", "Oy"]
