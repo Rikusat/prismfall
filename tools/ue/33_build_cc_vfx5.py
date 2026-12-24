@@ -129,7 +129,10 @@ def x5_meshes(names):
         unreal.log_warning(f"[CC-VFX5] {line}")
         if not line.startswith("✅"):
             raise RuntimeError(f"🔴 網を建てられない: {line}")
-        if f"面 {len(t) // 3}（建った面 {len(t) // 3}）" not in line:
+        if nm.endswith("Nn"):          # 影だけの軽い網（Nanite）: 建った面は控えの網の数なので、Nanite の中身が在る事だけを見る
+            if "・Nanite" not in line:
+                raise RuntimeError(f"🔴 {nm}: Nanite で建っていない: {line}")
+        elif f"面 {len(t) // 3}（建った面 {len(t) // 3}）" not in line:
             raise RuntimeError(f"🔴 {nm}: 面の数が違う = 面積 0 の三角が捨てられた（渡した {len(t) // 3}）: {line}")
         if not eal.save_asset(f"{DIR}/SM_X2_{nm}"):
             raise RuntimeError(f"🔴 SM_X2_{nm} を保存できない")
@@ -252,6 +255,8 @@ def make_x5(key, d, team):
         tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
         link(wo, "", tr, "", name)
         con(tr, "", P.MP_WORLD_POSITION_OFFSET, name, "押し出し")
+    if d.get("usage") == "nanite":
+        mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
     mel.recompile_material(m)
     if not eal.save_asset(path):
         raise RuntimeError(f"🔴 {path} を保存できない")

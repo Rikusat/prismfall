@@ -280,6 +280,8 @@ class Look:
         with open(wk + "/scene.txt", "w", encoding="ascii") as f:
             f.write("\n".join(L) + "\n")
         r = subprocess.run([exe.replace("/", "\\"), wk + "/scene.txt"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if os.environ.get("X2LOOK_TIME"):
+            print("\n".join(l for l in r.stdout.splitlines() if l.startswith("T ") and "_floor" not in l))
         if "OK" not in r.stdout:
             raise SystemExit("🔴 下見の道具: " + (r.stdout + r.stderr)[-3000:])
         FR = [np.fromfile("%s/f_%d.raw" % (wk, n), np.float16) for n in range(len(self.frames))]

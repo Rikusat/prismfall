@@ -1447,6 +1447,15 @@ FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Ve
 	}
 	SM->bGenerateMeshDistanceField = false;
 	SM->NeverStream = true;
+	if (Name.EndsWith(TEXT("Nn")) != SM->IsNaniteEnabled())   // 名の終わりが Nn の網 = 影だけの軽い網（Nanite で建てる）
+	{
+		FMeshNaniteSettings Ns = SM->GetNaniteSettings();
+		Ns.bEnabled = Name.EndsWith(TEXT("Nn"));
+		Ns.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
+		Ns.FallbackPercentTriangles = 1.f;
+		SM->SetNaniteSettings(Ns);
+		SM->Build(true);
+	}
 	if (!bWas) { FAssetRegistryModule::AssetCreated(SM); }
 	Pkg->MarkPackageDirty();
 	const int32 TriOut = SM->GetNumTriangles(0);
@@ -1454,9 +1463,9 @@ FString UXGearCCVfxBuild::BuildMesh(const FString& Name, const TArray<float>& Ve
 	int32 NCol = 0;
 	if (SM->GetRenderData() && SM->GetRenderData()->LODResources.Num() > 0) { NCol = SM->GetRenderData()->LODResources[0].VertexBuffers.ColorVertexBuffer.GetNumVertices(); }
 	const FBoxSphereBounds B = SM->GetBounds();
-	bOk = bOk && TriOut == NTri && NUv >= 4;
-	return FString::Printf(TEXT("%s %s: 頂点 %d・面 %d（建った面 %d）・UV %d 組・色つき頂点 %d・境界 (%.0f, %.0f, %.0f)〜(%.0f, %.0f, %.0f)%s"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, NV, NTri, TriOut, NUv, NCol,
-	                       B.Origin.X - B.BoxExtent.X, B.Origin.Y - B.BoxExtent.Y, B.Origin.Z - B.BoxExtent.Z, B.Origin.X + B.BoxExtent.X, B.Origin.Y + B.BoxExtent.Y, B.Origin.Z + B.BoxExtent.Z, bWas ? TEXT("・建て直した") : TEXT(""));
+	bOk = bOk && (Name.EndsWith(TEXT("Nn")) ? SM->HasValidNaniteData() : TriOut == NTri) && NUv >= 4;
+	return FString::Printf(TEXT("%s %s: 頂点 %d・面 %d（建った面 %d）・UV %d 組・色つき頂点 %d・境界 (%.0f, %.0f, %.0f)〜(%.0f, %.0f, %.0f)%s%s"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, NV, NTri, TriOut, NUv, NCol,
+	                       B.Origin.X - B.BoxExtent.X, B.Origin.Y - B.BoxExtent.Y, B.Origin.Z - B.BoxExtent.Z, B.Origin.X + B.BoxExtent.X, B.Origin.Y + B.BoxExtent.Y, B.Origin.Z + B.BoxExtent.Z, bWas ? TEXT("・建て直した") : TEXT(""), SM->HasValidNaniteData() ? TEXT("・Nanite") : TEXT(""));
 }
 
 namespace

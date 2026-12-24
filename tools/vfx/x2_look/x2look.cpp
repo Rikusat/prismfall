@@ -142,6 +142,20 @@ int main(int argc, char** argv)
 			const M& m = meshes[mn]; const S& s = shaders[sn]; UINT stride = 72, off = 0;
 			C->IASetInputLayout(s.il); C->IASetVertexBuffers(0, 1, &m.vb, &stride, &off); C->IASetIndexBuffer(m.ib, DXGI_FORMAT_R32_UINT, 0); C->VSSetShader(s.vs, nullptr, 0); C->PSSetShader(s.ps, nullptr, 0);
 			C->DrawIndexed(m.n, 0, 0);
+			if (const char* tv = getenv("X2LOOK_TIME"))   // 重さ: 同じ描き方を N 回くり返して GPU の時刻を取る（不透明 = 奥行きが等しい画素だけ塗る = ゲームの土台の段と同じ数え方）
+			{
+				const int N = atoi(tv) > 0 ? atoi(tv) : 1; static ID3D11Query* q[3] = { nullptr, nullptr, nullptr };
+				if (!q[0]) { D3D11_QUERY_DESC d = {}; d.Query = D3D11_QUERY_TIMESTAMP_DISJOINT; CK(D->CreateQuery(&d, &q[0])); d.Query = D3D11_QUERY_TIMESTAMP; CK(D->CreateQuery(&d, &q[1])); CK(D->CreateQuery(&d, &q[2])); }
+				double best = 1e9;   // 6 回に分けて測り、いちばん短い回を取る（GPU の速さの上がり下がりを拾わない）
+				for (int w = 0; w < 6; ++w)
+				{
+					for (int k = 0; k < 4; ++k) { C->DrawIndexed(m.n, 0, 0); }
+					C->Begin(q[0]); C->End(q[1]); for (int k = 0; k < N; ++k) { C->DrawIndexed(m.n, 0, 0); } C->End(q[2]); C->End(q[0]); C->Flush();
+					D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj; UINT64 t0 = 0, t1 = 0; while (C->GetData(q[0], &dj, sizeof(dj), 0) != S_OK) { Sleep(1); } while (C->GetData(q[1], &t0, 8, 0) != S_OK) { Sleep(1); } while (C->GetData(q[2], &t1, 8, 0) != S_OK) { Sleep(1); }
+					if (!dj.Disjoint) { const double v = double(t1 - t0) * 1000.0 / double(dj.Frequency) / N; if (v < best) { best = v; } }
+				}
+				printf("T %s %s %.4f\n", sn.c_str(), mn.c_str(), best);
+			}
 		}
 		else if (op == "end") { Flush(); break; }
 	}

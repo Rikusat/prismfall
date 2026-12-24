@@ -626,7 +626,7 @@ def chunk_kind(V):
 def g_ice(out):
     """床: 起伏の絵 X5MacA / X5MacB・膜の網 X5Film・かけらの網 X5ChunkB / X5ChunkS。1 回目 = 山だけ積む → 起伏 → その起伏で散らばりまで積む → 起伏を焼き直す"""
     spk = [(q["bx"], q["by"], q["rm"], q["tier"]) for q in spike_rec()]; sl = slab_layout(spk); _, _, H0, _ = layout(None, sl=sl); h0, _, _, _, _ = macro(H0.a, spk=spk); B, S, H, info = layout(h0, sl=sl); h, bd, A, Bm, st = macro(H.a, spk=spk)
-    V, T = slab_mesh(sl, h); tipr = np.hypot(V[:, 0], V[:, 1]); Ls = np.array([q[3] for q in sl]); st.update(slabs=len(sl), slab_L=[round(float(v), 1) for v in np.percentile(Ls, [10, 50, 90, 100])], slab_tris=len(T) // 3, slab_out=round(float(tipr.max()), 1), slab_top=round(float(V[:, 2].max()), 1)); o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h)), out.mesh("X5Slab", V, T)]; VS, TS, nS = slab_shadow(V, T); o.append(out.mesh("X5SlabS", VS, TS)); st.update(shadow_slabs=nS, shadow_tris=len(TS) // 3)
+    V, T = slab_mesh(sl, h); tipr = np.hypot(V[:, 0], V[:, 1]); Ls = np.array([q[3] for q in sl]); st.update(slabs=len(sl), slab_L=[round(float(v), 1) for v in np.percentile(Ls, [10, 50, 90, 100])], slab_tris=len(T) // 3, slab_out=round(float(tipr.max()), 1), slab_top=round(float(V[:, 2].max()), 1)); o = [out.tex("X5MacA", A), out.tex("X5MacB", Bm), out.mesh("X5Film", *film(h)), out.mesh("X5Slab", V, T)]; VS, TS, nS = slab_shadow(V, T); o += [out.mesh("X5SlabS", VS, TS), out.mesh("X5SlabNn", VS, TS)]; st.update(shadow_slabs=nS, shadow_tris=len(TS) // 3)
     if tipr.max() > FIELD_CM + 35:
         raise SystemExit("🔴 板氷の先が 14.0 + 0.35 m の外へ出た: %.1f" % tipr.max())
     for nm, b in (("X5ChunkB", B), ("X5ChunkS", S)):
@@ -745,7 +745,7 @@ def g_spike(out, seed=5):
     med = float(np.median([x[2] for x in A])); out.note("spike", dict(n=len(S), te_median=round(med, 4), hmax=round(max(x[3] for x in S), 1), no_bottom=nob))
     if abs(med - 1.40) > .005:
         raise SystemExit("🔴 杭の飛び出しの中央値が %.3f 秒（規則 = 1.40）" % med)
-    return [out.mesh("X5Spike", np.array(V, float), np.array(T, np.uint32)), spike_shards(out, pol), out.npz("spk", S=np.array(S, np.float32), A=np.array(A, np.float32), PL=np.array(PL, np.float32))]
+    return [out.mesh("X5Spike", np.array(V, float), np.array(T, np.uint32)), out.mesh("X5SpikeNn", np.array(V, float), np.array(T, np.uint32)), spike_shards(out, pol), out.npz("spk", S=np.array(S, np.float32), A=np.array(A, np.float32), PL=np.array(PL, np.float32))]
 
 
 # ════ 金のオーラ ════
@@ -1507,8 +1507,8 @@ def g_flat(out):
     return [out.tex("X5Flat", np.broadcast_to(np.array([0., 1., 0., 1.]), (4, 4, 4)))]
 
 
-GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), sws=(g_sws, ["T:X5Sws"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5SlabS", "X5ChunkB", "X5ChunkS"]),
-              spike=(g_spike, ["X5Spike", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
+GROUPS = dict(frost=(g_frost, ["T:X5Frs"]), rime=(g_rime, ["%s_%d" % (n, k) for k in range(5) for n in ("X5Rime", "X5Frst")]), flat=(g_flat, ["T:X5Flat"]), rnd=(g_rnd, ["T:X5Rnd"]), sws=(g_sws, ["T:X5Sws"]), slush=(g_slush, ["T:X5SlA", "T:X5SlB"]), crack=(g_crack, ["T:X5Crk"]), ctr=(g_ctr, ["T:X5Ctr"]), facet=(g_facet, ["T:X5Fct"]), ice=(g_ice, ["T:X5MacA", "T:X5MacB", "X5Film", "X5Slab", "X5SlabS", "X5SlabNn", "X5ChunkB", "X5ChunkS"]),
+              spike=(g_spike, ["X5Spike", "X5SpikeNn", "X5Shd", "Z:spk"]), od=(g_od, ["X5Od", "X5Ell", "X5Quad"]), jelly=(g_jelly, ["X5Jelly"]), hit=(g_hit, ["X5Hit"]), vap=(g_vap, ["X5Vap"]), wake=(g_wake, ["X5Wake"]), cast=(g_cast, ["X5Cast"]), wall=(g_wall, ["X5Wall_%d" % i for i in range(5)] + ["T:X5WlR"]), brk=(g_brk, ["X5Brk_%d" % i for i in range(5)]))
 
 
 def sha(p):
