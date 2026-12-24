@@ -81,6 +81,8 @@ SC = {
     "W8": (6.4, [(0.0, "me"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:14:0"), (1.0, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.25, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (5.4, "xgear.CCProtoKeys")], [("W8", 2.98, "40 2")]),
     # W9 = 自分の壁を走って抜ける（味方は通れる）= 壁がカメラと自機の間に入る間に、自機と画面が塞がらないか（続くコマ）
     "W9": (6.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:30:3"), (0.6, "xgear.CCVfxDo wall:7:5.2"), (2.0, "xgear.CCProtoKeys w"), (3.8, "xgear.CCProtoKeys")], [("W9", 2.2, "24 4")]),
+    # WA = 壁に鼻先が付くまで寄ってから、その壁が割れる（至近距離で破片が画面を塞がないか・続くコマ）
+    "WA": (7.4, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:30:3"), (0.6, "xgear.CCVfxDo wall:7:5.8"), (2.0, "xgear.CCProtoKeys w"), (3.4, "xgear.CCProtoKeys"), (3.6, "xgear.CCVfxDo breakwall:2")], [("WA", 3.56, "18 2"), ("WAe", 6.3, "14 3")]),
     "W2": (9.0, [(0.0, "me"), (0.1, "xgear.CCVfxDo foe:22:2"), (0.6, "xgear.CCVfxDo wall:14:6")], [("W2", 0.6, "0.10/0.40/0.90/2.40/4.00")]),
     # 壁: 敵の壁を撃つ（続くコマ）
     "W3": (11.4, [(0.0, "me"), (0.1, "xgear.CCRole 0"), (0.1, "xgear.CCVfxDo foe:24:0"), (1.0, "xgear.CCVfxDo foeskill:q:1:0.1"), (1.38, "xgear.CCVfxDo foeskill:q:1:0.1"), (3.0, "xgear.CCProtoKeys lmb"), (9.6, "xgear.CCProtoKeys")], [("W3", 2.98, "60 5")]),
