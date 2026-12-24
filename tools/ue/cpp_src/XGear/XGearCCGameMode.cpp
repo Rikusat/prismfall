@@ -1947,6 +1947,22 @@ int32 AXGearCCGameMode::AbStateCount() const
 
 void AXGearCCGameMode::VfxDo(const FString& What)
 {
+#if !UE_BUILD_SHIPPING
+	// 🔴 頭に置く = 形 A のサーバーの起動の命令（-ExecCmds）に並べておける（人の機体が入る前に予約する。打つ時に機体を探す）
+	if (What.StartsWith(TEXT("after:")))
+	{
+		// 技の抜けを埋める回（撮るリグ）: after:<秒>:<命令> = 秒の後に同じリグの命令を 1 回（壁が進んでいる間に節を割る・ドローンが張り付いた後に倒す など）
+		FString SecS, Cmd;
+		if (What.Mid(6).Split(TEXT(":"), &SecS, &Cmd))
+		{
+			FTimerHandle Th;
+			TWeakObjectPtr<AXGearCCGameMode> Wk(this);
+			GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Wk, Cmd]() { if (Wk.IsValid()) { Wk->VfxDo(Cmd); } }), FMath::Max(FCString::Atof(*SecS), 0.01f), false);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ after: %s 秒の後に %s"), *SecS, *Cmd);
+		}
+		return;
+	}
+#endif
 	AXGearCCPawn* Me = PlayerPawn();
 	if (!Me) { return; }
 	AXGearCCPawn* Foe = nullptr; AXGearCCPawn* Ally = nullptr;
@@ -2216,19 +2232,6 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			Sh->RigSkillUntil = GetWorld()->GetTimeSeconds() + (Fd.IsValidIndex(3) ? FCString::Atof(*Fd[3]) : 0.05f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: 撃つ機体 %s（役 %d）・的 %s（%.0f m）・%.2f 秒 押す"), *What, *Sh->GetName(), Sh->RoleIdx, *Tg, float(FVector::Dist(Tp, Sh->GetActorLocation())) / 100.f, Sh->RigSkillUntil - GetWorld()->GetTimeSeconds());
 		}
-	}
-	if (What.StartsWith(TEXT("after:")))
-	{
-		// 技の抜けを埋める回（撮るリグ）: after:<秒>:<命令> = 秒の後に同じリグの命令を 1 回（壁が進んでいる間に節を割る・ドローンが張り付いた後に倒す など）
-		FString SecS, Cmd;
-		if (What.Mid(6).Split(TEXT(":"), &SecS, &Cmd))
-		{
-			FTimerHandle Th;
-			TWeakObjectPtr<AXGearCCGameMode> Wk(this);
-			GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Wk, Cmd]() { if (Wk.IsValid()) { Wk->VfxDo(Cmd); } }), FMath::Max(FCString::Atof(*SecS), 0.01f), false);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ after: %s 秒の後に %s"), *SecS, *Cmd);
-		}
-		return;
 	}
 	if (What.StartsWith(TEXT("key:")))
 	{
