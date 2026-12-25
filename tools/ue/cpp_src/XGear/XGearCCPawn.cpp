@@ -2600,6 +2600,8 @@ bool AXGearCCPawn::MuzzleBlocked(const FVector& Muzzle) const
 // 🔴 RI1 段 4（DESIGN_ri1.md §16.17 C）: ストアの入力を運動の欄へ入れる（HUD の描画の中で作らない = xgear.CCHud 0 でも買える）。口の 16 が切 = 何も入れない
 #if !UE_BUILD_SHIPPING
 static FString GXGearCCRdmRigHold;
+static FString GXGearCCRdmRigDrop;
+static FAutoConsoleVariableRef CVarXGearCCRdmRigDrop(TEXT("xgear.CCRdmRigDrop"), GXGearCCRdmRigDrop, TEXT("CC RI1 段 4 のリグ（手元・開発の版だけ）: 試合の時計の窓の間、入力の包みを送らない（入力の途切れ）。形 = <始まりの秒>:<秒>[/...]"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCRdmRigHold(TEXT("xgear.CCRdmRigHold"), GXGearCCRdmRigHold, TEXT("CC RI1 段 4 のリグ（手元・開発の版だけ）: 試合の時計で買う長押し / V を押す。形 = <始まりの秒>:<秒>:<品の番号 + 1 か v>[/...]（例 40:1.5:1/50:0.2:v）"), ECVF_Cheat);
 #endif
 void AXGearCCPawn::TickRdmInput(APlayerController* PC)
@@ -3020,6 +3022,12 @@ void AXGearCCPawn::TickNet(float Dt)
 			bool bDropPk = false;
 #if !UE_BUILD_SHIPPING
 			if (GXGearCCNetDropAt > 0 && Move->bScript) { const int64 DropRel = Move->SimSteps - Move->ScriptStep0; bDropPk = DropRel >= GXGearCCNetDropAt && DropRel < int64(GXGearCCNetDropAt) + GXGearCCNetDropLen; }   // 🔴 監査 s2b Lb1 の測り
+			if (!bDropPk && !GXGearCCRdmRigDrop.IsEmpty())   // 🔴 RI1 段 4 のリグ: 試合の時計の窓で送らない
+			{
+				const AXGearCCGameState* GsD = AXGearCCGameState::Get(GetWorld());
+				TArray<FString> Pd; GXGearCCRdmRigDrop.ParseIntoArray(Pd, TEXT("/"));
+				for (const FString& Pt : Pd) { TArray<FString> Fd; Pt.ParseIntoArray(Fd, TEXT(":")); if (GsD && Fd.Num() >= 2) { const float Td = GsD->Elapsed(), Td0 = FCString::Atof(*Fd[0]); if (Td >= Td0 && Td < Td0 + FCString::Atof(*Fd[1])) { bDropPk = true; } } }
+			}
 			if (bDropPk) { ++GXGearCCNetDropN; UE_LOG(LogTemp, Warning, TEXT("[CC-NET-DROP] 包みを送らない（台本の刻み %lld・この包みの新しい入力 %d・累計 %d 包み）"), Move->SimSteps - Move->ScriptStep0, Move->Outbox.Num(), GXGearCCNetDropN); }
 #endif
 			if (!bDropPk) { ServerMove(Wire); ++NetPackets; }
