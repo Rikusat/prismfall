@@ -2141,7 +2141,9 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			if (!T || !Rules) { continue; }
 			const float Sh0 = T->ShieldSum(), Hp0 = T->HP;
 			const float Rv = bHitR ? Rules->ApplyDamage(T, Am, (T == Foe) ? Me : Foe, TEXT("リグ")) : Rules->ShieldGrant(T, Am, Ly);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] リグ %s → %s: 返り %.0f ｜ シールド %.0f → %.0f・HP %.0f → %.0f（口 %d）"), *What, *T->NameTag, Rv, Sh0, T->ShieldSum(), Hp0, T->HP, XGearCCCfg::Ri());
+			AXGearCCPawn* Fr = (T == Foe) ? Me : Foe;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] リグ %s → %s: 返り %.0f ｜ シールド %.0f → %.0f・HP %.0f → %.0f（口 %d）｜ 試合の相が動いている %d・自陣の安全地帯の中: 的 %d・撃つ側 %d ｜ 的の位置 %.0f, %.0f m"), *What, *T->NameTag, Rv, Sh0, T->ShieldSum(), Hp0, T->HP, XGearCCCfg::Ri(),
+			       Rules->InPlay() ? 1 : 0, T->InOwnBaseZone() ? 1 : 0, (bHitR && Fr) ? (Fr->InOwnBaseZone() ? 1 : 0) : -1, T->GetActorLocation().X / 100.f, T->GetActorLocation().Y / 100.f);
 		}
 	}
 #endif
