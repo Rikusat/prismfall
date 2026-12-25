@@ -75,6 +75,8 @@ def check(text, price):
                 bad["f"].append("%s %s: 入り %d → %d・出 %d → %d" % (tag, o["name"], p[0], o["inc"], p[1], o["out"]))
             last[(b["head"], o["name"])] = (o["inc"], o["out"])
         s = (len(b["ones"]), sum(o["inc"] for o in b["ones"]), sum(o["out"] for o in b["ones"]), sum(o["rest"] for o in b["ones"]), sum(sum(o["bought"].values()) for o in b["ones"]))
+        if b["head"].startswith("台本"):
+            b["reach"] = None   # 規則の台本は「満ちた」の留めを直に置く（運動の数え RdmCountStep を通らない）= 行 g は見ない。数えの道は形 A のランで見る
         if b.get("reach") is not None and b["reach"] != b["full"]:
             bad["g"].append("%s: 刻みの数が 96 に届いた %d 回 ≠ 長押しが満ちた %d 回（届いたのに決まらなかった = 買えも退けもしない）" % (tag, b["reach"], b["full"]))
         if s != (b["n"], b["inc"], b["out"], b["rest"], b["buy"]):
@@ -98,7 +100,7 @@ def report(text, price, quiet=False):
     gw = [(b["reach"], b["full"]) for b in bl if b.get("reach") is not None]
     for k in "abcdefg":
         if k == "g" and not gw:
-            print("  — g %s: この記録に「届いた」の数が無い（ビルド s4n より前）= 見ていない" % NAMES[k])
+            print("  — g %s: この記録に「届いた」の数が無い（ビルド s4n より前か、規則の台本のかたまりだけ）= 見ていない" % NAMES[k])
             continue
         if k == "g":
             print("     g の証人: 最後のかたまりで 届いた %d 回・満ちた %d 回%s" % (gw[-1][0], gw[-1][1], "" if gw[-1][0] > 0 else "（0 回 = この記録では長押しが 1 度も満ちていない = 空振り）"))
