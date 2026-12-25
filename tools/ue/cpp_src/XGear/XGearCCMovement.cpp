@@ -1994,7 +1994,7 @@ FORCENOINLINE void UXGearCCMovement::LogSpdStep(uint32 Seq)
 	       bBoosting ? 1 : 0, bProtoBoost ? 1 : 0, ProtoBounceN, ProtoReturnN, ProtoBounces, ProtoHitSerial, ProtoCapMps, float(L.X) / 100.f, float(-L.Y) / 100.f, float(UpdatedComponent->GetComponentRotation().Yaw), int32(MoveKind), bFlying ? 1 : 0, (DashT > 0.f) ? 1 : 0, StakeKStep, StkIn, StkD, StakeSlowLeftSec(), ClkStep);
 }
 
-// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 D・設計の監査 F-1・F-2）: ストアの長押しの数え。刻みは留めるだけ（96 と比べるのは規則）
+// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 D・設計の監査 F-1・F-2）: ストアの長押しの数え。96 に届いた刻みで「満ちた」を留める（RdmFullItem）= 規則は回りごとに留めを読む（2 巡目 破り 1）
 //   a 決めた後は離すまで数えない（解くのは「本物の入力の刻みで、買う長押しのビットが 0」の時だけ = 入力が途切れて空の入力で踏んだ刻みでは解かない）
 //   b 本物でない刻み（抜けの埋め・当て推量）は足さない。V の押した瞬間も本物の刻みだけで見る（途切れの後に 2 度立たない）
 void UXGearCCMovement::RdmCountStep()
@@ -2014,8 +2014,8 @@ void UXGearCCMovement::RdmCountStep()
 		if (RdmHoldN >= XGearCC::Rdm::HoldSteps)
 		{
 			// 満ちた = この刻みで留める（規則がまだ前の留めを読んでいなければ足さない = 1 つだけ）。a: 決めた後は、買う長押しのビットが 0 になるまで数えない
-			++RdmReachN;
-			if (RdmFullItem == 0) { RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }
+			if (RdmFullItem == 0) { ++RdmReachN; RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }
+			else { ++RdmFullBusyN; }
 			bRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;
 		}
 	}

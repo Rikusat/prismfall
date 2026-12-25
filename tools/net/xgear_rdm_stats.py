@@ -30,8 +30,8 @@ def parse(text):
             if cur is None:
                 cur = {"head": m.group(1), "t": int(m.group(2)), "ones": []}
             cur.update(ri=int(m.group(3)), cfg=int(m.group(4)), n=int(m.group(5)), inc=int(m.group(6)), out=int(m.group(7)), rest=int(m.group(8)), buy=int(m.group(9)), deny=int(m.group(10)), auto=int(m.group(11)), hg=int(m.group(12)))
-            mg = re.search(r"長押しが満ちた (\d+) 回.*?刻みの数が 96 に届いた (\d+) 回", ln)
-            cur.update(full=int(mg.group(1)) if mg else None, reach=int(mg.group(2)) if mg else None)
+            mg = re.search(r"長押しが満ちた (\d+) 回.*?刻みの数が 96 に届いた (\d+) 回(?:（「満ちた」\+ 捨てた留め (\d+) 回 と同じはず・留めが埋まっていて足さなかった (\d+) 回)?", ln)
+            cur.update(full=int(mg.group(1)) if mg else None, reach=int(mg.group(2)) if mg else None, drop=int(mg.group(3) or 0) if mg else 0, busy=int(mg.group(4) or 0) if mg else 0)
             blocks.append(cur)
             cur = None
             continue
@@ -77,14 +77,14 @@ def check(text, price):
         s = (len(b["ones"]), sum(o["inc"] for o in b["ones"]), sum(o["out"] for o in b["ones"]), sum(o["rest"] for o in b["ones"]), sum(sum(o["bought"].values()) for o in b["ones"]))
         if b["head"].startswith("台本"):
             b["reach"] = None   # 規則の台本は「満ちた」の留めを直に置く（運動の数え RdmCountStep を通らない）= 行 g は見ない。数えの道は形 A のランで見る
-        if b.get("reach") is not None and b["reach"] != b["full"]:
-            bad["g"].append("%s: 刻みの数が 96 に届いた %d 回 ≠ 長押しが満ちた %d 回（届いたのに決まらなかった = 買えも退けもしない）" % (tag, b["reach"], b["full"]))
+        if b.get("reach") is not None and b["reach"] != b["full"] + b["drop"]:
+            bad["g"].append("%s: 刻みの数が 96 に届いた %d 回 ≠ 長押しが満ちた %d 回 + 捨てた留め %d 回（届いたのに決まらなかった = 買えも退けもしない）" % (tag, b["reach"], b["full"], b["drop"]))
         if s != (b["n"], b["inc"], b["out"], b["rest"], b["buy"]):
             bad["b"].append("%s: 1 人ずつの和（機体・入り・出・残り・買えた）%s ≠ まとめ %s" % (tag, s, (b["n"], b["inc"], b["out"], b["rest"], b["buy"])))
     return bl, bad, n_one, unread
 
 
-NAMES = {"a": "1 人ずつ 入り + 足した − 出 = 残り", "b": "まとめ = 1 人ずつの和", "c": "出 = 買った数 × 値段", "d": "その場 + ポーチへ = 買った数", "e": "入りは 50 /秒（生きている + 倒れている秒）", "f": "入りと出は減らない", "g": "刻みが 96 に届いた回数 = 長押しが満ちた回数（網の監査 2 巡目 破り 1）"}
+NAMES = {"a": "1 人ずつ 入り + 足した − 出 = 残り", "b": "まとめ = 1 人ずつの和", "c": "出 = 買った数 × 値段", "d": "その場 + ポーチへ = 買った数", "e": "入りは 50 /秒（生きている + 倒れている秒）", "f": "入りと出は減らない", "g": "刻みが 96 に届いた回数 = 長押しが満ちた回数 + 捨てた留め（網の監査 2 巡目 破り 1・まとめの行は 60 秒ごと = 最後のまとめより後の長押しは [CC-RDM] の行で見る）"}
 
 
 def report(text, price, quiet=False):
@@ -97,13 +97,16 @@ def report(text, price, quiet=False):
         print("  🔴 読めない行: %s" % u)
     if not bl:
         print("  🔴 [CC-RDM-M] のまとめの行が 0 = 空振り（口 16 が切か、60 秒に届いていない）")
-    gw = [(b["reach"], b["full"]) for b in bl if b.get("reach") is not None]
+    gw = [(b["reach"], b["full"], b["drop"], b["busy"]) for b in bl if b.get("reach") is not None]
     for k in "abcdefg":
         if k == "g" and not gw:
             print("  — g %s: この記録に「届いた」の数が無い（ビルド s4n より前か、規則の台本のかたまりだけ）= 見ていない" % NAMES[k])
             continue
         if k == "g":
-            print("     g の証人: 最後のかたまりで 届いた %d 回・満ちた %d 回%s" % (gw[-1][0], gw[-1][1], "" if gw[-1][0] > 0 else "（0 回 = この記録では長押しが 1 度も満ちていない = 空振り）"))
+            print("     g の証人: 最後のかたまりで 届いた %d 回・満ちた %d 回・捨てた留め %d 回・埋まっていて足さなかった %d 回" % gw[-1])
+            if gw[-1][0] == 0 and not bad[k]:   # 3 巡目 気づき 5: 1 度も届いていない記録を ✅ と書かない
+                print("  — g %s: 届いた 0 回 = この記録では長押しが 1 度も満ちていない = 空振り（見ていない）" % NAMES[k])
+                continue
         print("  %s %s %s%s" % ("✅" if not bad[k] else "🔴", k, NAMES[k], "" if not bad[k] else " ← %d 件: %s" % (len(bad[k]), " / ".join(bad[k][:2]))))
     if bl:
         b = bl[-1]

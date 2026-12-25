@@ -951,7 +951,7 @@ bool UXGearCCRules::TickTestRi()
 		}
 		else if (GRi.Step == 27 && Tn - GRi.RdT[7] >= 0.2f)
 		{
-			if (bSh) { Chk(uint8(GRi.RdI[0] + 1) == S.Seq && Eq(A->ShieldSum(), 400.f, 0.01f) && S.Hash == Exp() && A->Move->RdmFullItem == 0, TEXT("長押しが満ちた（96 刻み）= 買う"), FString::Printf(TEXT("買えた回数 %d → %d・シールド %.0f（400）・残高 %d（%d）・数えは 0 に戻った %d"), GRi.RdI[0], int32(S.Seq), A->ShieldSum(), S.Hash, Exp(), A->Move->RdmHoldN)); }
+			if (bSh) { Chk(uint8(GRi.RdI[0] + 1) == S.Seq && Eq(A->ShieldSum(), 400.f, 0.01f) && S.Hash == Exp() && A->Move->RdmFullItem == 0, TEXT("長押しが満ちた（96 刻み）= 買う"), FString::Printf(TEXT("買えた回数 %d → %d・シールド %.0f（400）・残高 %d（%d）・留めは 0 に戻った %d"), GRi.RdI[0], int32(S.Seq), A->ShieldSum(), S.Hash, Exp(), int32(A->Move->RdmFullItem))); }
 			else { Chk(uint8(GRi.RdI[1] + 1) == S.Deny && S.DenyWhy == 1 && S.Hash == Exp(), TEXT("長押しが満ちた・口 8 が切 = 「品が無い」"), FString::Printf(TEXT("退けた回数 %d → %d・理由 %d・残高 %d（%d）"), GRi.RdI[1], int32(S.Deny), int32(S.DenyWhy), S.Hash, Exp())); }
 			GRi.RdI[1] = S.Deny;
 			A->Move->RdmFullItem = 100; A->Move->RdmFullN = Rdm::HoldSteps;   // 表の外の番号 99

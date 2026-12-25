@@ -116,6 +116,7 @@ def check(text):
     rd_deny = [(m.group(1), int(m.group(2))) for k in ev if k[0] == "rd" for m in [re.search(r"退けた 品の番号 \d+（(\w+)）= (\d)", k[1])] if m]
     st_deny = [(m.group(2), int(m.group(1))) for k in ev if k[0] == "st" for m in [re.search(r"口 16: 退けられた（.*?）理由 (\d) ｜ 品 (\S+)", k[1])] if m]
     wit[5] = len(st_deny)
+    # 🔸 この道具は実キーのリグ（スタンドアロン 1 台・xgear.CCStoreRigKeys）の記録が前提。形 A の xgear.CCRdmRigHold の記録に当てると、手元が品を知らない「-」が理由 3・4 にも出て偽の赤になる（3 巡目 気づき 9）
     # 網の監査 2 巡目 気づき 11: 手元の品が「-」（手元が品を知らない）の時に比べを飛ばしてよいのは、理由 1（表に無い品）と 6（V で使える品が無い）だけ。品まで比べた数が 0 なら空振り
     skip_ = [(x, y) for x, y in zip(rd_deny, st_deny) if y[0] == "-"]
     cmp_ = [(x, y) for x, y in zip(rd_deny, st_deny) if y[0] != "-"]

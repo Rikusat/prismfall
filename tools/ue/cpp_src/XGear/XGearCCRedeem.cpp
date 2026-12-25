@@ -1,7 +1,7 @@
 // XGearCCRedeem — RI1 段 4（DESIGN_ri1.md §4・§16.1〜§16.6・§16.17）: 財布・購入・ポーチ。🔴 サーバーだけ。
 //   口 xgear.CCRi のビット 16（規則が毎回り読む値 RRi）。口 16 が切 = このファイルの関数は呼ばれない（同じ種の試合が基準と文字まで同じ）。
 //   書くのは規則だけ（N-1）: 残高・ポーチ・復帰の時刻。上り = 入力の包みの Bits2（2 V / 4 買う長押し）+ 品の番号 1 バイト（新しい口は 0）。
-//   長押しの 0.8 秒 = 運動の刻みが「本物の入力の刻み」を数え（RdmHoldN）、ここが 96 と比べる（DESIGN_redeem §6.1b の a〜g）。乱数 0・手元の時計 0。
+//   長押しの 0.8 秒 = 運動の刻みが「本物の入力の刻み」を数え（RdmHoldN）、96 に届いた刻みで留める（RdmFullItem）。ここは留めを読んで決める（DESIGN_redeem §6.1b の a〜g・網の監査 2 巡目 破り 1）。乱数 0・手元の時計 0。
 //   下り = 持ち主だけの器 NetSkill の 8 欄（残高・ポーチ・回数）と、全員に届く GameState の RdmCfg（値段の組・試しの行の入）。敵にも味方にも残高とポーチは配らない。
 #include "XGearCCRules.h"
 #include "XGearCCGameState.h"
@@ -329,7 +329,7 @@ void UXGearCCRules::RdmBegin()
 		if (!P) { continue; }
 		P->RdmS = FXGearCCRdmState();
 		P->bRdmPrevDead = P->bDead;
-		if (P->Move) { P->Move->RdmReachN = 0; }
+		if (P->Move) { P->Move->RdmMeterZero(); }
 		RdmNet(P, true);
 	}
 	if (GS && GS->RdmCfg != 0) { GS->RdmCfg = 0; }
@@ -395,8 +395,11 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (P->bDead != P->bRdmPrevDead)
 		{
 			P->bRdmPrevDead = P->bDead;
-			if (M->RdmHoldN > 0) { ++RdmHoldResetN; if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 長押しの数を 0 に戻した（%s・数えていた %d 刻み）"), MatchT(), *P->NameTag, P->bDead ? TEXT("撃破") : TEXT("復帰"), M->RdmHoldN); } }
-			M->RdmHoldN = 0; M->RdmHoldGuessN = 0;
+			// 3 巡目 気づき 1: この回りまでに届いていた留めも捨てる（前の状態で満ちた長押しを、新しい状態で決めない）
+			const bool bHadFull = M->RdmFullItem != 0;
+			const int32 WasN = bHadFull ? M->RdmFullN : M->RdmHoldN;
+			if (WasN > 0) { ++RdmHoldResetN; if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 長押しの数を 0 に戻した（%s・数えていた %d 刻み・満ちていた留め %d）"), MatchT(), *P->NameTag, P->bDead ? TEXT("撃破") : TEXT("復帰"), WasN, bHadFull ? 1 : 0); } }
+			M->RdmHoldN = 0; M->RdmHoldGuessN = 0; M->RdmDropFull();
 		}
 		// 🔴 網の監査 段 4 の 2 巡目 破り 1: 刻みが留めた「満ちた」を 1 つ読む（前 = ここで RdmHoldN >= 96 を読んでいた = 読む前に離すと消えた）。「離すまで数えない」は刻みが留めた時に立てている
 		if (M->RdmFullItem != 0)
@@ -451,7 +454,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 // 記録 [CC-RDM-M]: 1 人 1 行 + まとめ 1 行（M1 入り・出・残り / M2 品ごとの買った数 / M3 届いていなかった秒の割合 / M8 使われずに残った品 / M12 埋まっていて買えなかった回数・自動で働いた回数）
 void UXGearCCRules::LogRdm(const TCHAR* Why)
 {
-	int64 InAll = 0, OutAll = 0, LeftAll = 0; int32 PouchAll = 0, FullAll = 0, AutoAll = 0, Np = 0, ReachAll = 0;
+	int64 InAll = 0, OutAll = 0, LeftAll = 0; int32 PouchAll = 0, FullAll = 0, AutoAll = 0, Np = 0, ReachAll = 0, DropAll = 0, BusyAll = 0;
 	for (const FHome& H : Homes)
 	{
 		const AXGearCCPawn* P = H.P.Get();
@@ -462,10 +465,10 @@ void UXGearCCRules::LogRdm(const TCHAR* Why)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-M] %s t=%.0f ｜ %s（チーム %d・役 %d・%s）｜ M1 入り %d・出 %d・残り %d（試しの口で足した %d）｜ M2 買った: %s ｜ M3 届いていない秒: 生きている %.1f / %.1f・倒れている %.1f / %.1f ｜ M8 ポーチに残り %d [%s] ｜ M12 埋まっていて買えない %d・自動で働いた %d・V で使った %d・その場で使った %d・ポーチへ入れた %d ｜ 退けた: 品が無い %d・今は買えない %d・倒れている %d・足りない %d・V が使えない %d"),
 		       Why, MatchT(), *P->NameTag, int32(P->Team), int32(P->RoleIdx), P->IsPlayerControlled() ? TEXT("人") : TEXT("bot"), S.In, S.Out, S.Hash, S.Rig, *Bt,
 		       S.PoorAliveSec, S.AliveSec, S.PoorDeadSec, S.DeadSec, PouchNum(S), *PouchStr(S), S.DenyN[5], S.AutoN, S.UseVN, S.NowN, S.PouchInN, S.DenyN[1], S.DenyN[2], S.DenyN[3], S.DenyN[4], S.DenyN[6]);
-		InAll += S.In; OutAll += S.Out; LeftAll += S.Hash; PouchAll += PouchNum(S); FullAll += S.DenyN[5]; AutoAll += S.AutoN; ++Np; if (P->Move) { ReachAll += P->Move->RdmReachN; }
+		InAll += S.In; OutAll += S.Out; LeftAll += S.Hash; PouchAll += PouchNum(S); FullAll += S.DenyN[5]; AutoAll += S.AutoN; ++Np; if (P->Move) { ReachAll += P->Move->RdmReachN; DropAll += P->Move->RdmFullDropN; BusyAll += P->Move->RdmFullBusyN; }
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-M] %s t=%.0f まとめ（口 %d・値段の組 %d）: 機体 %d ｜ 入り %lld・出 %lld・残り %lld ｜ 買えた %d 回・退けた %d 回・自動で働いた %d 回（うち砂時計が効いた %d 回）・ポーチに残り %d・埋まっていて買えない %d ｜ 長押しが満ちた %d 回（倒れている間 %d）・撃破と復帰で 0 に戻した %d 回 ｜ 刻みの数が 96 に届いた %d 回（「満ちた」と同じはず）"),
-	       Why, MatchT(), RRi, RdmCfgV & 1, Np, InAll, OutAll, LeftAll, RdmBuyN, RdmDenyAllN, RdmAutoAllN, RdmHgN, PouchAll, FullAll, RdmHoldDoneN, RdmHoldDeadN, RdmHoldResetN, ReachAll);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-M] %s t=%.0f まとめ（口 %d・値段の組 %d）: 機体 %d ｜ 入り %lld・出 %lld・残り %lld ｜ 買えた %d 回・退けた %d 回・自動で働いた %d 回（うち砂時計が効いた %d 回）・ポーチに残り %d・埋まっていて買えない %d ｜ 長押しが満ちた %d 回（倒れている間 %d）・撃破と復帰で 0 に戻した %d 回 ｜ 刻みの数が 96 に届いた %d 回（「満ちた」+ 捨てた留め %d 回 と同じはず・留めが埋まっていて足さなかった %d 回）"),
+	       Why, MatchT(), RRi, RdmCfgV & 1, Np, InAll, OutAll, LeftAll, RdmBuyN, RdmDenyAllN, RdmAutoAllN, RdmHgN, PouchAll, FullAll, RdmHoldDoneN, RdmHoldDeadN, RdmHoldResetN, ReachAll, DropAll, BusyAll);
 }
 
 // 試しの口（開発の版だけ働く）: hash <額> = 残高を足す（負で引く）/ give <鍵> = 払わずに渡す（買った時と同じ道）/ buy <鍵> = 払って買う

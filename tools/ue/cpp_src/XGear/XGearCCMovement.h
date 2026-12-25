@@ -174,7 +174,7 @@ public:
 	// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 D・DESIGN_redeem §6.1b）: ストアの入力（刻みが運ぶ）と長押しの数え。運動の式は読まない。数える欄はサーバーの値だけを規則が読む
 	//    （クライアントの同じ欄は踏み直しで増えすぎる = だれも読まない）。運動の状態（FCCMoveState）にも持ち主の正解にも入れない
 	bool bRdmUse = false, bRdmBuy = false; uint8 RdmItem = 0;
-	int32 RdmHoldN = 0;            // 「買う長押し + 同じ品の番号」が続いた本物の入力の刻みの数（規則が 96 と比べる）
+	int32 RdmHoldN = 0;            // 「買う長押し + 同じ品の番号」が続いた本物の入力の刻みの数（96 に届いた刻みで留める = RdmFullItem・規則は留めを読む）
 	int32 RdmHoldGuessN = 0;       // その間に数えなかった刻み（抜けの埋め・当て推量）= 計器
 	uint8 RdmHoldItem = 0;         // 数えている品の番号 + 1
 	bool bRdmNeedRel = false;      // 決めた後 = 買う長押しのビットが 0 になるまで数えない（品の番号が変わっても解かない）
@@ -182,11 +182,15 @@ public:
 	//    前 = 規則が回りごとに RdmHoldN >= 96 を読む形 = 96 に届いた刻みと離した刻みが同じ回りに入ると、読む前に 0 に戻って買えも退けもしなかった（再現 net_s4n_win2 = 届いた 2 回・満ちた 0 回）
 	uint8 RdmFullItem = 0; int32 RdmFullN = 0, RdmFullGuessN = 0;
 	uint8 RdmUseEdge = 0;          // V の押した瞬間の数（規則が読んで 0 に戻す）
-	int32 RdmReachN = 0;           // 計器（網の監査 段 4 の 2 巡目 破り 1）: 本物の刻みの数が 96 に届いた回数 = 規則の「満ちた」の数と同じはず（試合の始めに規則が 0 に）
+	// 計器（網の監査 段 4 の 2 巡目 破り 1・3 巡目 気づき 3）: 留めた回数 = 規則が読んだ「満ちた」+ 捨てた留め（RdmReset・撃破と復帰の回り）のはず。埋まっていて足さなかった回数は別に数える。出撃の瞬間に規則が 0 に
+	int32 RdmReachN = 0, RdmFullDropN = 0, RdmFullBusyN = 0;
+	void RdmMeterZero() { RdmReachN = 0; RdmFullDropN = 0; RdmFullBusyN = 0; }
+	// 3 巡目 気づき 1: 撃破・復帰の回りに届いていた留めを捨てる（規則が呼ぶ）= 設計の c「0.8 秒は 1 つの状態の中で数える」。「離すまで数えない」も解く = 押したままなら新しい状態で 0 から数え直す（前の形と同じ結果）
+	void RdmDropFull() { if (RdmFullItem != 0) { ++RdmFullDropN; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; bRdmNeedRel = false; } }
 	bool bPrevRdmUse = false;
 	bool bStepReal = false;        // この刻みの入力は持ち主が送った本物（設計の監査 F-2: 既定 偽。立てるのは 2 か所 = サーバーが本物の入力を使った枝・入力の列を通らない自機の枝。刻みの終わりに偽へ戻す = 固定の刻みでない道・自己試験・踏み直しは数えない）
 	void RdmCountStep();           // 刻みの中の数え（StepOnce が呼ぶ・別の関数 = 前の式の並びを変えない）
-	void RdmReset() { RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
+	void RdmReset() { if (RdmFullItem != 0) { ++RdmFullDropN; } RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
 	// 🔴 段 4 波 4: 外からの押し（サーバーの規則が書く = 突進が触れた・ゲートインパクト・倒れる橋）。ExtT0 秒で直線に 0 へ
 	float ExtVX = 0.f, ExtVY = 0.f, ExtT = 0.f, ExtT0 = 0.f;
 	void AddPush(const FVector2D& DirW, float V0Cm, float Sec) { const FVector2D D = DirW.GetSafeNormal(); ExtVX = float(D.X) * V0Cm; ExtVY = float(D.Y) * V0Cm; ExtT = Sec; ExtT0 = Sec; ++PushesIn; }
