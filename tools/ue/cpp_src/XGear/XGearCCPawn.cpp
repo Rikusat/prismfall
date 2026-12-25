@@ -2747,7 +2747,7 @@ void AXGearCCPawn::ClientFoeHP_Implementation(AXGearCCPawn* Target, int32 HPq)
 	if (bNewBrk)
 	{
 		++ShieldBrokeFoeSeq; ShieldBrokeFoe = Target;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 自分が %s のシールドを割った（届いた HP %d）"), *Target->NameTag, Hq);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元（%s の機体へ届いた包み）: %s のシールドを割った（届いた HP %d）"), *NameTag, *Target->NameTag, Hq);
 	}   // 当てた敵の棒を 2 秒出す（値 = 当てたときに届いた HP）
 }
 
@@ -3093,6 +3093,27 @@ void AXGearCCPawn::TickNet(float Dt)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-HPV] t=%.2f 自機 HP %.0f / %.0f ｜ 敵 %d 機: 機体の欄の HP が 0 でない %d・敵の器から読めた %d ｜ 当てた記録 %d:%s ｜ 印の HP:%s ｜ 味方 %d 機: 器の HP %d:%s"),
 			       GSh ? GSh->Elapsed() : 0.f, HP, MaxHP, NFoe, NFoeRaw, NFoeCont, HitSeen.Num(), *HitS, *MarkS, NAlly, NAllyCont, *AllyS);
+			{
+				// 🔴 RI1 段 3: エナジーシールドの届き方（敵の機体の欄・敵の器 = 届かない = 0 のはず / 当てた記録 = 当てた相手だけ / 味方 = 器）
+				int32 NFoeSh = 0, NFoeShRaw = 0, NFoeShCont = 0, NAllySh = 0;
+				FString HitSh, AllySh;
+				for (TActorIterator<AXGearCCPawn> Pi(GetWorld()); Pi; ++Pi)
+				{
+					const AXGearCCPawn* O = *Pi;
+					if (O == this || O->MaxHP <= 0.f) { continue; }
+					const FString Tg = FString::Printf(TEXT("T%dR%d"), O->Team, O->RoleIdx);
+					if (O->Team != Team)
+					{
+						++NFoeSh;
+						if (O->NetSkill.Shield != 0 || O->NetSkill.ShieldBreakSeq != 0) { ++NFoeShRaw; }
+						for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) != Team && Ti->FindSh(O) > 0) { ++NFoeShCont; break; } }
+						if (const FVector2f* Hs = HitSeenSh.Find(const_cast<AXGearCCPawn*>(O))) { HitSh += FString::Printf(TEXT(" %s:%.0f"), *Tg, Hs->X); }
+					}
+					else { const int32 As = MineTs ? MineTs->FindSh(O) : -1; if (As >= 0) { ++NAllySh; AllySh += FString::Printf(TEXT(" %s:%d"), *Tg, As); } }
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SHV] t=%.2f 自機 シールドの欄 %d・割れた回数 %d ｜ 敵 %d 機: 機体の欄のシールドが 0 でない %d・敵の器から読めた %d ｜ 当てた記録のシールド %d:%s ｜ 割った知らせ %d ｜ 味方 %d 機の器のシールド:%s"),
+				       GSh ? GSh->Elapsed() : 0.f, int32(NetSkill.Shield), int32(NetSkill.ShieldBreakSeq), NFoeSh, NFoeShRaw, NFoeShCont, HitSeenSh.Num(), *HitSh, int32(ShieldBrokeFoeSeq), NAllySh, *AllySh);
+			}
 		}
 	}
 	if (Want == EM::ClientOwn && XGearCCSimStat::SkillProbe())

@@ -89,6 +89,9 @@ static float GXGearCCHudGlassA0 = 0.55f;
 static FAutoConsoleVariableRef CVarXGearCCHudGlassA0(TEXT("xgear.CCHudGlassA0"), GXGearCCHudGlassA0,
 	TEXT("CC β P2: 見え 4 のガラスの板の濃さ（xgear.CCHudBlur 0 = ぼかさないとき・既定 0.55）"));
 
+// 🔴 RI1 段 3: エナジーシールドの HUD（左下の値と刻み・味方の行の値・頭上の棒・割れた合図）。1 = 既定 / 0 = 描かない・鳴らさない（重さの A-B-A・前の HUD へ戻す口）。XGearCCHUD.cpp も読む
+int32 GXGearCCShieldHud = 1;
+FAutoConsoleVariableRef CVarXGearCCShieldHud(TEXT("xgear.CCShieldHud"), GXGearCCShieldHud, TEXT("CC RI1 段 3: エナジーシールドの HUD（左下の値・味方の行の値・頭上の棒・割れた合図）。1 = 既定 / 0 = 描かない（重さの A-B-A）"));
 namespace
 {
 	FXGearCCHudList* GL = nullptr;   // 0 以外 = 描く一覧へ足す（xgear.CCHudLook 2）/ 0 = Canvas へ直に描く
@@ -646,7 +649,7 @@ FAutoConsoleVariableRef CVarXGearCCHudMockAllyN(TEXT("xgear.CCHudMockAllyN"), GX
 	//    🔴 RI1 段 3: 値が入った。自分 = 持ち主だけの欄 NetSkill.Shield / 味方 = 味方だけに届く器の AllyHP.Sh。敵の分はここで読まない（頭上の棒 = 当てたときに届いた値）。最大 = Ri::ShieldMax
 	float H4ShieldOf(const AXGearCCPawn* P)
 	{
-		if (!P) { return 0.f; }
+		if (!P || GXGearCCShieldHud == 0) { return 0.f; }
 		if (P->IsLocallyControlled() && P->IsPlayerControlled()) { return FMath::Clamp(float(P->NetSkill.Shield) / XGearCC::Ri::ShieldMax, 0.f, 1.f); }
 		const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(P->GetWorld(), P->Team);
 		const int32 Sh = Ts ? Ts->FindSh(P) : -1;
@@ -4853,6 +4856,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		static TWeakObjectPtr<const AXGearCCPawn> GShMe; static uint8 GShSeq = 0; static float GShBrkT0 = -99.f;
 		const float RtS = float(GetWorld()->GetRealTimeSeconds());
 		if (GShMe.Get() != Me) { GShMe = Me; GShSeq = Me->NetSkill.ShieldBreakSeq; GShBrkT0 = -99.f; }
+		if (Me->NetSkill.ShieldBreakSeq != GShSeq && GXGearCCShieldHud == 0) { GShSeq = Me->NetSkill.ShieldBreakSeq; }
 		if (Me->NetSkill.ShieldBreakSeq != GShSeq)
 		{
 			GShSeq = Me->NetSkill.ShieldBreakSeq; GShBrkT0 = RtS;
@@ -6355,7 +6359,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		// 🔴 RI1 段 3: 自分が敵のシールドを割った（当てた本人だけに届く包みの 30 ビット目 → AXGearCCPawn::ShieldBrokeFoeSeq）= 知らせの行・仮の音・相手の所の粒（見通しの門）
 		static TWeakObjectPtr<const AXGearCCPawn> GShFoeMe; static uint8 GShFoeSeq = 0;
-		if (GShFoeMe.Get() != Me) { GShFoeMe = Me; GShFoeSeq = Me->ShieldBrokeFoeSeq; }
+		if (GShFoeMe.Get() != Me || GXGearCCShieldHud == 0) { GShFoeMe = Me; GShFoeSeq = Me->ShieldBrokeFoeSeq; }
 		if (Me->ShieldBrokeFoeSeq != GShFoeSeq)
 		{
 			GShFoeSeq = Me->ShieldBrokeFoeSeq;

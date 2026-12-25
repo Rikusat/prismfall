@@ -78,7 +78,7 @@ static const int32 GXGearCCShieldBug = 0, GXGearCCShieldDemo = 0;
 #else
 static int32 GXGearCCShieldBug = 0;
 static FAutoConsoleVariableRef CVarXGearCCShieldBug(TEXT("xgear.CCShieldBug"), GXGearCCShieldBug,
-	TEXT("CC RI1 段 3（開発の版だけ・サーバー・規則の台本 78 の陰性対照）: わざと壊す。1 = 越えた分を HP へ通さない / 2 = 撃破でシールドを 0 にしない / 3 = 門と量を HP の分だけで読む（シールドが全部吸った当たりが 0 を返す）/ 4 = 割れを数えない・知らせない。0 = 既定"), ECVF_Cheat);
+	TEXT("CC RI1 段 3（開発の版だけ・サーバー・規則の台本 78 の陰性対照）: わざと壊す。1 = 越えた分を HP へ通さない / 2 = 撃破でシールドを 0 にしない / 3 = 門と量を HP の分だけで読む（シールドが全部吸った当たりが 0 を返す）/ 4 = 割れを数えない・知らせない / 5 = 漏らす（当てていない敵のシールドの量を、人の機体へ毎秒 送る = 手元の計器 [CC-SHV] が漏れを見つける事の陰性対照）。0 = 既定"), ECVF_Cheat);
 static int32 GXGearCCShieldDemo = 0;
 static FAutoConsoleVariableRef CVarXGearCCShieldDemo(TEXT("xgear.CCShieldDemo"), GXGearCCShieldDemo,
 	TEXT("CC RI1 段 3（開発の版だけ・サーバー・試しの口）: 全部の機体に、出撃のたびに 1 回 この量のシールドを足す（口 xgear.CCRi の 8 が入の時だけ）。0 = 既定 = 足さない"), ECVF_Cheat);
@@ -353,6 +353,24 @@ void UXGearCCRules::TickShield(float Dt)
 		if (P->NetSkill.ShieldBreakSeq != P->ShieldBreakN) { P->NetSkill.ShieldBreakSeq = P->ShieldBreakN; }
 		if (InPlay() && !P->bDead) { P->ShieldAliveSec += Dt; if (Q >= 1) { P->ShieldSec += Dt; } }
 	}
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCShieldBug == 5 && bShOn)
+	{
+		static float LeakT = 0.f;
+		LeakT += Dt;
+		if (LeakT >= 1.f)
+		{
+			LeakT = 0.f;
+			int32 Nl = 0;
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				if (!It->IsPlayerControlled()) { continue; }
+				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt) { if (Jt->Team != It->Team && !Jt->bIsDecoy && Jt->ShieldSum() > 0.f) { It->ClientFoeHP(*Jt, FMath::Clamp(FMath::CeilToInt(Jt->HP), 0, 32767) | (FMath::Clamp(FMath::CeilToInt(Jt->ShieldSum()), 0, 16383) << 16)); ++Nl; } }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 🔴 漏らす口（xgear.CCShieldBug 5）: 当てていない敵のシールドを人の機体へ送った %d 個"), Nl);
+		}
+	}
+#endif
 	ShLogT += Dt;
 	if (ShLogT >= 30.f) { ShLogT = 0.f; LogShield(TEXT("30 秒ごと")); }
 }

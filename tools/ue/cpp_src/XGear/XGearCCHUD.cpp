@@ -90,6 +90,7 @@ static bool XGearCCHudV5()
 }
 // 印の絵の箱・棒の芯の箱（板の画素）= 版ごとの測りの数
 static const float* XGearCCHudMBox(int32 Ci, int32 Ri) { return XGearCCHudV5() ? XGearCCHudPartsGen::H5M_Box[Ci][Ri] : XGearCCHudPartsGen::HM_Box[Ci][Ri]; }
+extern int32 GXGearCCShieldHud;   // RI1 段 3（XGearCCHUDLook.cpp）
 static const float* XGearCCHudBCore(int32 Ci) { return XGearCCHudV5() ? XGearCCHudPartsGen::H5B_Core[Ci] : XGearCCHudPartsGen::HB_Core[Ci]; }
 // 部品の絵（Kind 0 = 照準 HX / 1 = 敵の印 HM / 2 = 体力の棒 HB〔Role は見ない〕）。無い = 🔴 を 1 回出して nullptr（呼ぶ側は前の線の形で描く）
 static UTexture2D* XGearCCHudMatchTex(int32 Kind, int32 Col, int32 Role)
@@ -790,15 +791,15 @@ void AXGearCCHUD::DrawHUD()
 						float BarSh = 0.f, ShBrk = 99.f;
 						if (bAlly) { BarSh = TsH ? float(FMath::Max(TsH->FindSh(Ot), 0)) : 0.f; }
 						else if (const FVector2f* Hs4 = Me->HitSeenSh.Find(const_cast<AXGearCCPawn*>(Ot))) { BarSh = Hs4->X; ShBrk = (float(GetWorld()->GetRealTimeSeconds()) - Hs4->Y) / 0.45f; }
-						if (BarSh > 0.f || (ShBrk >= 0.f && ShBrk < 1.f))
+						if (GXGearCCShieldHud != 0 && (BarSh > 0.f || (ShBrk >= 0.f && ShBrk < 1.f)))
 						{
 							float Hx = Bx, Hy = By, Hw = Bw, Hh = Bh;
 							if (MkTex && MkBar) { const float* Cr4 = XGearCCHudBCore(MkCi); Hw = MkBarS * (Cr4[2] - Cr4[0]) / 256.f; Hh = MkBarS * (Cr4[3] - Cr4[1]) / 256.f; Hx = float(Sp.X) - Hw * 0.5f; Hy = MkBarTop; }
-							const float Sh4 = FMath::Max(2.f, Hh * 0.5f), Sy4 = Hy + Hh + 2.f, Ks4 = FMath::Clamp(BarSh / XGearCC::Ri::ShieldMax, 0.f, 1.f);
+							const float Sh4 = FMath::Max(3.f, Hh * 0.8f), Sy4 = Hy + Hh + 2.f, Ks4 = FMath::Clamp(BarSh / XGearCC::Ri::ShieldMax, 0.f, 1.f);
 							DrawRect(FLinearColor(0.f, 0.f, 0.02f, 0.60f), Hx - 1.f, Sy4 - 1.f, Hw + 2.f, Sh4 + 2.f);
 							if (Ks4 > 0.f) { DrawRect(FLinearColor(0.86f, 0.95f, 1.f, 0.96f), Hx, Sy4, Hw * Ks4, Sh4); }
 							for (int32 g = 1; g <= 2; ++g) { const float Kg = float(g) * XGearCC::Ri::ShieldGauge / XGearCC::Ri::ShieldMax; if (Kg < Ks4) { DrawRect(FLinearColor(0.f, 0.f, 0.02f, 0.75f), Hx + Hw * Kg - 0.5f, Sy4, 1.f, Sh4); } }
-							if (ShBrk >= 0.f && ShBrk < 1.f) { const float Ab = FMath::Square(1.f - ShBrk), Eb = 4.f * (1.f - FMath::Square(1.f - ShBrk)); DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.92f * Ab), Hx - Eb, Sy4 - Eb, Hw + Eb * 2.f, Sh4 + Eb * 2.f); }
+							if (ShBrk >= 0.f && ShBrk < 1.f) { const float Ab = FMath::Square(1.f - ShBrk), Eb = 8.f * (1.f - FMath::Square(1.f - ShBrk)); DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.92f * Ab), Hx - Eb, Sy4 - Eb, Hw + Eb * 2.f, Sh4 + Eb * 2.f); }
 						}
 					}
 					if (MkTex && MkBar)
