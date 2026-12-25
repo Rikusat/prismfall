@@ -1,31 +1,25 @@
 # RI1 段 4 の状態（途中で止まった時にここから続ける）
 
-依頼 = Rb 2026-12-25 17:1x「RI1 段 4(財布・買う仕組み・ポーチ・並び)」。報告 = `REPORT_ri1_s4.md`（締めで書く）。
+依頼 = Rb 2026-12-25 17:1x「RI1 段 4(財布・買う仕組み・ポーチ・並び)」。報告 = `REPORT_ri1_s4.md`。
 
-## 今（2026-12-25 21:00 ごろ）
+## 今（2026-12-26 01:30 ごろ）= **済んで止まった・Rb の判定待ち**
 
-- HEAD = 98e7c047（push 済み）・ビルド **s4m**。
-- 済み: A（前の梱包 3 つを D: へ・置き場を D: に）/ B（スキャンの印にシールド・監査 1 巡目の直しまで）/ C のビルド 1〜3（薄い 1 枚・規則・HUD と手元の入力）/ 道具 2 本（`tools/net/xgear_rdm_stats.py`・`xgear_rdm_store_check.py`）/ docs/86 §6 の行。
-- 動いている物: 網の監査役（2 巡目・差分 `50232c83..HEAD`）= 返りを `tools/look/cc_final/net_audit_ri1_s4_2.md` に保存する。**役が動いている間は UE を回さない**。
-- 当てる前の下書き（D:/xgear_tools/ri1s4/dev/）: `d_design_reply.py`（設計の監査への受け方 F-1〜F-11）・`d_design_L.py`（設計書 §16.17 の L）。
+- 終わりのビルド = **s4q**（C++ = 62e6749b）。A・B・C 済み・ゲート全部通った（報告 §5）・網の監査 4 巡（3・4 巡目 = 通す）。
+- 確認部屋 = `RUNBOOK_Ric.md` の BP238〜240（CC が窓で 1 回ずつ開いた = `D:/xgear_tools/ri1s4/room_bp238`・`239`・`240`）。
+- UE のプロセス 0・裏のジョブ 0・未コミット 0（触らない未追跡 = `concept/ref/CORE_CONQUEST/RMB_in_U51C_A4 - コピー.png`・`tools/look/cc_final/s5/*.jsonl`）。
+- 口 16 は既定で切。基準（同じ種 z5・HUD の画素・世界の見え）は取り直していない・登録していない。
+- C: の余り 約 19.4 GiB（線 15）・D: 約 1,806 GiB。`_archive` は片付けた（15 フォルダ・0.73 GiB）。
 
-## 残り（順に）
+## 次（Rb の判定の後）
 
-1. 監査 2 巡目の返り → 保存 → 直し（直す前に計器で再現 → 直した後に同じ計器）→ 監査役へ戻す。
-2. ゲート（終わりのビルドで・1 回の呼び出しに 1 本）:
-   - 規則の台本 80: `bash D:/xgear_tools/ri1s4/dev/rt.sh <札> 50 "xgear.CCRuleTest 80, xgear.CCRi 24, xgear.CCRdmTest 1"` = 36 / 36
-   - 実キーのリグ: `rt.sh <札> 45 "xgear.CCRi 24, xgear.CCRdmTest 1, xgear.CCRdmStart 43000, xgear.CCRigKillHumanOnce 31, xgear.CCStoreRigKeys 5:2:0.1/6:2:0.1/7:2:0.1/8:2:0.1/9:1:1.2/11:1:1.2/13:1:1.2/15:v:0.1/16:3:1.2/18:r:0.1/18.5:m20/19:l:1.2/21:m23/21.5:l:1.2/23:esc:0.1/24:1:0.5/25:esc:0.1/25.3:1:1.2/27:esc:0.1/28:1:1.2/32:r:0.1/32.5:m22/33:l:1.2/35:esc:0.1"` → `py -3 -X utf8 tools/net/xgear_rdm_store_check.py <ue.log>` = 10 / 10
-   - 形 A: `netA.sh <札> 95 "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 0, xgear.CCMatchSec 400, xgear.CCJoinNoFree 1, xgear.CCIdleFwd 0, xgear.CCRi 24, xgear.CCRdmTest 1, xgear.CCVfxDo after:22:rdm:me:hash:43000, xgear.CCRigKillHumanOnce 50" "xgear.CCRdmRigHold 30:1.5:1/33:1.5:3/36:1.5:64/39:0.2:v/41:1.5:63/44:1.5:2/52:1.5:63/62:1.5:3"` → `xgear_rdm_stats.py <server.log>`・手元の `[CC-STORE-NET]` = ほかの機体 0
-   - 同じ種 8 本（口 0 = 基準 z5）: `bash tools/look/beta/ri1/scripts/g4.sh <札> det <g|j|l|m|n|o|p|q>`
-   - `g4.sh <札> entry|flow|forma|teamkill|ship`・`g4.sh <札> cck`（約 22 分）
-   - HUD の画素: `g4.sh <札> shot day 80`・`night 80`・`resp 80` → `py -3 -X utf8 tools/xgear_cc_hudfreeze.py --check --day … --night … --resp …`
-   - 世界の見え: `py -3 -X utf8 tools/xgear_job.py start wfz_<札> --dir D:/xgear_tools/ri1s4 -- py -3 -X utf8 tools/xgear_cc_freeze.py --capture` → `--check`（登録しない）
-   - 重さ: `bash D:/xgear_tools/ri1s4/dev/w5.sh <札> xgear.CCRi 8:24:8:24:8`（ストアの見えの A-B-A）
-   - 通信量（C-463）: 形 A・bot の試合・口 7 と 口 31 + 人が買う → `py -3 -X utf8 D:/xgear_tools/ri1s4/dev/bw.py <client.log>`
-3. 確認部屋 3 行（BP238〜240）= RUNBOOK_Ric.md に足し、同じ行を窓で 1 回 開く（`tools/look/beta/ri1/scripts/room_hold.ps1`・キー 1・2・3・R・V・ESC・LMB・`秒:at:0.41x0.46` を足した）。
-4. 締め: `_archive` の片付け → `REPORT_ri1_s4.md` → HANDOFF・台帳 docs/59・記憶 → コミットと push → 相談役 → Rb への返事。段 5 のコードは書かない。基準は取り直さない・登録しない。
+- 段 5（ロール専用アイテム・既定を入れる・基準の取り直し 1 回）= **依頼が来てから**。コードは書いていない。
+- 段 5 の前に = 台帳 C-465（通信量の類ごとの計器）・C-466（V の押しっぱなし）・C-469（仮の見えの気づき）・試しの品 2 つを行ごと消す。
+- Rb が決める事 7 つ = 報告 §2。
 
-## 置き場
+## 道具と置き場（段 5 でも使う）
 
-- ゲートと撮り = `D:/xgear_tools/ri1s4/`（台本 = `dev/`）。同じ種と bot のログは `C:/xgear_tools/s5/batch`。
-- 前の梱包 3 つ = `D:/xgear_tools/dist1_old/`（記録 `moved_20261225_171001.txt`）。
+- 台本 = `D:/xgear_tools/ri1s4/dev/`（`bld.sh`・`rt.sh`・`sh.sh`・`netA.sh`・`w5.sh`・`cc.sh`・`fr.sh`・`bw.py`）。リポジトリ = `tools/look/beta/ri1/scripts/g4.sh`・`room_hold.ps1`・`bw_table.py`。
+- 🔴 余りの門は札の頭で見込みを決める: 重さの撮り = `sh<数字>…`・場面の撮り = `w…`・窓 = `room_…`（`tools/xgear_job.py` の表 `DISK_NEED`）。分からない札の撮りは 5.0 GiB で断られる。
+- 形 A の残高のリグは `after:31`（人が入る前は空振り）。サーバーの命令に試合の行（`xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 0|1, xgear.CCMatchSec 400`）を自分で書く。
+- 道具: `tools/net/xgear_net_audit.py`（自己試験 98 / 98・約 10 分）・`xgear_rdm_stats.py <server.log>`・`xgear_rdm_store_check.py <ue.log>`・`xgear_ritest_check.py <ue.log> <台本> <数>`。
+- 前の梱包 3 つ = `D:/xgear_tools/dist1_old/`。
