@@ -34,6 +34,7 @@ public:
 	bool InPlay() const;                        // 得点とダメージが動く相（Playing・Endgame・Overtime）
 	// ダメージ（サーバーだけ）: 味方への誤射なし・自分の物で自分は傷つかない（docs/89 §13.2）。戻り = 実際に減らした量
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
+	float ShieldGrant(class AXGearCCPawn* P, float Amount, int32 Layer = 0);   // 🔴 RI1 段 3: エナジーシールドを足す（最大 600 まで・口 xgear.CCRi の 8 が切・倒れている・分身 = 0 を返す）。試しの口と段 4 の品が呼ぶ
 	void RigRevive(AXGearCCPawn* P);   // docs/93 P1 の撮るリグ: 復帰の予約を消して、その場で起こす（出撃点へ戻さない）
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
@@ -167,7 +168,7 @@ public:
 private:
 	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
 	void TickTeamHP();           // 🔴 docs/78 §5i-3: 味方の器へ味方の HP と印の付いた敵の HP を書く・当てた敵の HP の送り残しを送る
-	void SendFoeHP(class AXGearCCPawn* From, class AXGearCCPawn* Target, bool bForce);   // 当てた本人だけに相手の HP を送る（同じ相手へは 0.1 秒に 1 回）
+	void SendFoeHP(class AXGearCCPawn* From, class AXGearCCPawn* Target, bool bForce, bool bBroke = false);   // 当てた本人だけに相手の HP を送る（同じ相手へは 0.1 秒に 1 回）
 	int32 FoeHpSent = 0;         // 証人（送った回数）
 	TWeakObjectPtr<class AXGearCCPawn> TestHp[4];   // 台本 18: 人・E0・E1・A1
 	int32 TestHpCyc = -1, TestHpSlot = -1;
@@ -276,6 +277,11 @@ private:
 	void RiNetSkill(AXGearCCPawn* P);                             // 持ち主の器（変わり目だけ書く）
 	void LogRi(const TCHAR* Why);                                 // [CC-RI] 計器の行
 	bool TickTestRi();                                            // 台本 70〜73（XGearCCTestRi.cpp・製品の版では空）
+	// 🔴 RI1 段 3（DESIGN_ri1.md §16.9）: エナジーシールド（XGearCCRules.cpp の ApplyDamage の前）
+	float ShieldTake(class AXGearCCPawn* T, float Amount, class AXGearCCPawn* From, bool& bOutBroke);   // ダメージの口だけが呼ぶ（吸った量を返す）
+	void TickShield(float Dt);                                    // 持ち主だけの欄へ写す・記録 M4 の秒・試しの口
+	void LogShield(const TCHAR* Why);                             // [CC-SH] 計器と記録 M4
+	int32 ShHitsN = 0, ShBreaksN = 0, ShGrantN = 0, ShLastPk = 0, ShPkN = 0, ShPkBrokeN = 0, ShLogN = 0; float ShAbsorbAll = 0.f, ShGrantAll = 0.f, ShLogT = 0.f;
 	TArray<FXGearCCRiHealShot> RiHealShots;
 	int32 RiOdStarts = 0, RiOdRejects = 0, RiHealFired = 0, RiHealHits = 0, RiHealLost = 0, RiHealNoLock = 0, RiHealRejects = 0, RiSlowPlaced = 0, RiSlowRejects = 0, RiBurstHits = 0, RiDotTicks = 0, RiStakeTouchN = 0;
 	double RiHealDone = 0.0, RiBurstDmg = 0.0, RiDotDmg = 0.0, RiHeatBlockSec = 0.0, RiOdShots = 0.0, RiStakeSlowSec = 0.0;

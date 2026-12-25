@@ -65,6 +65,7 @@ public:
 	static AXGearCCTeamState* Get(const UWorld* W, int32 InTeam);   // 手元に届いている器（敵の物は届かない = nullptr）
 	bool IsMarked(const AXGearCCPawn* P, float Now) const;
 	int32 FindHP(const AXGearCCPawn* P) const;               // 味方の HP（器に無ければ −1）
+	int32 FindSh(const AXGearCCPawn* P) const;               // 🔴 RI1 段 3: 味方のエナジーシールド（器に無ければ −1）
 	int32 MarkHP(const AXGearCCPawn* P, float Now) const;    // 印の付いた敵の HP（印が無い・届けない設定なら −1）
 	// ---- サーバーの側 ----
 	void ServerMark(AXGearCCPawn* Target, float EndTime, bool bWithHP);   // 印を付ける（在れば延ばす）。bWithHP = スキャンの印（HP を載せてよい）

@@ -2122,6 +2122,28 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
 	}
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
+	else if (What.StartsWith(TEXT("shield:")) || What.StartsWith(TEXT("hit:")))
+	{
+		// 🔴 RI1 段 3（試しの口）: shield:<me|foe|ally|all>:<量>[:<層>] = シールドを足す（規則の口 = 口 xgear.CCRi の 8 が切なら 0）/ hit:<me|foe|ally>:<量> = 規則のダメージの口で当てる（me・ally ← 敵 / foe ← 自機）
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const bool bHitR = What.StartsWith(TEXT("hit:"));
+		const float Am = Fd.Num() >= 3 ? FCString::Atof(*Fd[2]) : 0.f;
+		const int32 Ly = Fd.Num() >= 4 ? FCString::Atoi(*Fd[3]) : 0;
+		TArray<AXGearCCPawn*> Tg;
+		if (Fd.Num() >= 2)
+		{
+			if (Fd[1] == TEXT("me")) { Tg.Add(Me); } else if (Fd[1] == TEXT("foe")) { Tg.Add(Foe); } else if (Fd[1] == TEXT("ally")) { Tg.Add(Ally); }
+			else if (Fd[1] == TEXT("all")) { for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (!It->bIsDecoy) { Tg.Add(*It); } } }
+		}
+		for (AXGearCCPawn* T : Tg)
+		{
+			if (!T || !Rules) { continue; }
+			const float Sh0 = T->ShieldSum(), Hp0 = T->HP;
+			const float Rv = bHitR ? Rules->ApplyDamage(T, Am, (T == Foe) ? Me : Foe, TEXT("リグ")) : Rules->ShieldGrant(T, Am, Ly);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] リグ %s → %s: 返り %.0f ｜ シールド %.0f → %.0f・HP %.0f → %.0f（口 %d）"), *What, *T->NameTag, Rv, Sh0, T->ShieldSum(), Hp0, T->HP, XGearCCCfg::Ri());
+		}
+	}
 #endif
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
 #if !UE_BUILD_SHIPPING

@@ -72,6 +72,17 @@ static FAutoConsoleVariableRef CVarXGearCCContestMajorityK(TEXT("xgear.CCContest
 static FAutoConsoleVariableRef CVarXGearCCOvertimeSec(TEXT("xgear.CCOvertimeSec"), GXGearCCOvertimeSec, TEXT("CC 延長の上限 秒（既定 60）"));
 static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
+// 🔴 RI1 段 3: エナジーシールドの試しの口（開発の版だけ・サーバー）
+#if UE_BUILD_SHIPPING
+static const int32 GXGearCCShieldBug = 0, GXGearCCShieldDemo = 0;
+#else
+static int32 GXGearCCShieldBug = 0;
+static FAutoConsoleVariableRef CVarXGearCCShieldBug(TEXT("xgear.CCShieldBug"), GXGearCCShieldBug,
+	TEXT("CC RI1 段 3（開発の版だけ・サーバー・規則の台本 78 の陰性対照）: わざと壊す。1 = 越えた分を HP へ通さない / 2 = 撃破でシールドを 0 にしない / 3 = 門と量を HP の分だけで読む（シールドが全部吸った当たりが 0 を返す）/ 4 = 割れを数えない・知らせない。0 = 既定"), ECVF_Cheat);
+static int32 GXGearCCShieldDemo = 0;
+static FAutoConsoleVariableRef CVarXGearCCShieldDemo(TEXT("xgear.CCShieldDemo"), GXGearCCShieldDemo,
+	TEXT("CC RI1 段 3（開発の版だけ・サーバー・試しの口）: 全部の機体に、出撃のたびに 1 回 この量のシールドを足す（口 xgear.CCRi の 8 が入の時だけ）。0 = 既定 = 足さない"), ECVF_Cheat);
+#endif
 static int32 GXGearCCRuleTest = 0;
 // 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
 static int32 GXGearCCRoleCarry = 1;
@@ -272,6 +283,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	Log5t(TEXT("試合の終わり"));   // 🔴 docs/78 §5t の計器
 	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
 	if ((RRi & 7) != 0) { LogRi(TEXT("試合の終わり")); }   // 🔴 RI1 段 2 の計器
+	if ((RRi & 8) != 0 || ShGrantN > 0) { LogShield(TEXT("試合の終わり")); }   // 🔴 RI1 段 3 の計器と記録 M4
 	LogTtk(TEXT("試合の終わり"));   // 🔴 RI1 段 2（§14.12）: 撃破までの時間（どの口でも）
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
@@ -294,6 +306,70 @@ bool UXGearCCRules::CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target
 	// 🔴 docs/89 §13.4-15（監査 B-3）: 拠点の安全地帯 = 外からは中に効かない・中から外へも効かない
 	if (Target->InOwnBaseZone() || (From && From->InOwnBaseZone())) { return false; }
 	return true;
+}
+
+// ════ 🔴 RI1 段 3（DESIGN_ri1.md §16.9・docs/100 §1）: エナジーシールド ════
+//   量はサーバーだけ（AXGearCCPawn::ShieldL）。配る先 = 持ち主（NetSkill.Shield）・味方（器の AllyHP.Sh）・当てた本人（ClientFoeHP の詰めた値）。全員に見える欄・見えは作らない（分身の見分けになる）
+float UXGearCCRules::ShieldGrant(AXGearCCPawn* P, float Amount, int32 Layer)
+{
+	if ((RRi & 8) == 0 || !P || P->bDead || P->bIsDecoy || P->MaxHP <= 0.f || Amount <= 0.f) { return 0.f; }
+	const int32 L = FMath::Clamp(Layer, 0, 1);
+	const float Add = FMath::Clamp(Amount, 0.f, FMath::Max(0.f, Ri::ShieldMax - P->ShieldSum()));   // 最大 600（層の和）
+	P->ShieldL[L] += Add;
+	++ShGrantN; ShGrantAll += Add;
+	return Add;
+}
+
+float UXGearCCRules::ShieldTake(AXGearCCPawn* T, float Amount, AXGearCCPawn* From, bool& bOutBroke)
+{
+	const float Before = T->ShieldSum();
+	const float Absorb = FMath::Min(Amount, Before);
+	float Left = Absorb;
+	for (int32 L = 1; L >= 0 && Left > 0.f; --L) { const float D = FMath::Min(Left, T->ShieldL[L]); T->ShieldL[L] -= D; Left -= D; }   // 層 1 → 層 0
+	if (Absorb >= Before || T->ShieldSum() < 0.001f) { T->ShieldL[0] = 0.f; T->ShieldL[1] = 0.f; }   // 端数を残さない（0 か、1 以上か）
+	T->ShieldAbsorbed += Absorb; ShAbsorbAll += Absorb; ++ShHitsN;
+	if (T->ShieldSum() <= 0.f && GXGearCCShieldBug != 4)
+	{
+		bOutBroke = true;   // 割れた（> 0 → 0）= 持ち主（NetSkill.ShieldBreakSeq）と撃った本人（ClientFoeHP の 30 ビット目）だけに知らせる
+		++T->ShieldBreakN; ++T->ShieldBreaks; ++ShBreaksN;
+		if (ShLogN < 400) { ++ShLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-SH] t=%.2f 割れた %s ← %s（前 %.0f・当たり %.0f・越えた分 %.0f）"), MatchT(), *T->NameTag, From ? *From->NameTag : TEXT("—"), Before, Amount, Amount - Absorb); }
+	}
+	return Absorb;
+}
+
+void UXGearCCRules::TickShield(float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const bool bOn = (RRi & 8) != 0;
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (P->bIsDecoy || P->MaxHP <= 0.f) { continue; }
+		if (!bOn && P->ShieldSum() > 0.f) { P->ShieldL[0] = 0.f; P->ShieldL[1] = 0.f; }   // 口が試合の途中で切られた = 0（割れに数えない）
+		if (bOn && GXGearCCShieldDemo > 0 && InPlay() && !P->bDead && !P->bShDemoDone) { P->bShDemoDone = true; ShieldGrant(P, float(GXGearCCShieldDemo)); }
+		const uint16 Q = uint16(FMath::Clamp(FMath::CeilToInt(P->ShieldSum()), 0, 16383));
+		if (P->NetSkill.Shield != Q) { P->NetSkill.Shield = Q; }   // 変わり目だけ書く（持ち主だけに届く）
+		if (P->NetSkill.ShieldBreakSeq != P->ShieldBreakN) { P->NetSkill.ShieldBreakSeq = P->ShieldBreakN; }
+		if (InPlay() && !P->bDead) { P->ShieldAliveSec += Dt; if (Q >= 1) { P->ShieldSec += Dt; } }
+	}
+	ShLogT += Dt;
+	if (ShLogT >= 30.f) { ShLogT = 0.f; LogShield(TEXT("30 秒ごと")); }
+}
+
+void UXGearCCRules::LogShield(const TCHAR* Why)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SH] %s（口 %d・試しの口 Demo %d・Bug %d）: 足した %d 回 %.0f ｜ シールドに当たった %d 回・吸った %.0f・割れた %d 回 ｜ 当てた本人へ送った包み %d（うち「割れた」入り %d）"),
+	       Why, RRi, GXGearCCShieldDemo, GXGearCCShieldBug, ShGrantN, ShGrantAll, ShHitsN, ShAbsorbAll, ShBreaksN, ShPkN, ShPkBrokeN);
+	if (FCString::Strcmp(Why, TEXT("試合の終わり")) != 0) { return; }
+	// 記録 M4（docs/102 §7.2）: 1 人 1 行 = シールドが 1 以上あった秒の割合・割れた回数・吸った量
+	TArray<AXGearCCPawn*> L;
+	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->bIsDecoy) { L.Add(P); } } }
+	for (AXGearCCPawn* P : L)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] M4 %s〔役 %d・チーム %d〕: シールドが 1 以上あった %.1f 秒 / 生きていた %.1f 秒（%.1f%%）・割れた %d 回・吸った %.0f"),
+		       *P->NameTag, P->RoleIdx, P->Team, P->ShieldSec, P->ShieldAliveSec, P->ShieldAliveSec > 0.f ? 100.f * P->ShieldSec / P->ShieldAliveSec : 0.f, P->ShieldBreaks, P->ShieldAbsorbed);
+	}
 }
 
 float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind)
@@ -342,17 +418,23 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 			}
 		}
 	}
-	const float Dealt = FMath::Min(Amount, Target->HP);
-	if (Dealt > 0.f && From && From->Team != Target->Team)   // 🔴 RI1 段 2（§14.12）: 交戦の始め（測るだけ）
+	// 🔴 RI1 段 3（DESIGN_redeem.md §6.4b の表）: シールドから先に引く・越えた分は HP へ。口の 8 が切・シールドが 0 = 前の式のまま（枝で分ける = 同じ種の試合が前と文字まで同じ）
+	//    Absorb = 吸った分 / Dealt = HP の分 / Landed = 当たった量。門（透明の解け・被弾の向き・当てた本人への送り）と量（奥の手・成績・戻り値）は Landed で読む
+	const bool bSh = (RRi & 8) != 0 && Target->ShieldSum() > 0.f;
+	bool bShBroke = false;
+	const float Absorb = bSh ? ShieldTake(Target, Amount, From, bShBroke) : 0.f;
+	const float Dealt = bSh ? FMath::Min((GXGearCCShieldBug == 1) ? 0.f : (Amount - Absorb), Target->HP) : FMath::Min(Amount, Target->HP);
+	const float Landed = (bSh && GXGearCCShieldBug != 3) ? (Absorb + Dealt) : Dealt;
+	if (Landed > 0.f && From && From->Team != Target->Team)   // 🔴 RI1 段 2（§14.12）: 交戦の始め（測るだけ）
 	{
 		float& E0 = TtkEngageT0.FindOrAdd(Target, -1.f);
 		if (E0 < 0.f || Now() - Target->Sk.LastHurtTime >= Skill::SelfRepairWaitSec) { E0 = Now(); }
 	}
 	Target->Sk.LastHurtTime = Now();
-	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
+	if (From) { From->Sk.UltAcc += Landed / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
 	// 🔴 docs/78 §5t: ジャマーは攻撃を受けると 3 秒 透明になれない（右クリックの透明は解ける・ミラージュの透明は解けない）
-	if ((R5t & 1) != 0 && Target->RoleIdx == 4 && Dealt > 0.f)
+	if ((R5t & 1) != 0 && Target->RoleIdx == 4 && Landed > 0.f)
 	{
 		Target->Sk.CloakLockUntil = Now() + XGearCCCfg::AltP(TEXT("CloakHitLockSec"), Alt::CloakHitLockSec);
 		if (Target->Sk.bCloakOn)
@@ -360,10 +442,10 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 			Target->Sk.bCloakOn = false; Target->Sk.bAltOn = false; Target->Sk.bAltNeedRelease = true;
 			++Target->Sk.CloakBreaksHit; ++CloakHitBreaks;
 			if (Now() >= Target->Sk.MirageCloakUntil) { Target->AltBits &= ~uint8(1); }
-			if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（攻撃を受けた ← %s・%.0f）= %.0f 秒 なれない"), MatchT(), *Target->GetName(), From ? *From->GetName() : TEXT("—"), Dealt, XGearCCCfg::AltP(TEXT("CloakHitLockSec"), Alt::CloakHitLockSec)); }
+			if (AltLogN < 600) { ++AltLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-ALT] t=%.2f %s 透明 切（攻撃を受けた ← %s・%.0f）= %.0f 秒 なれない"), MatchT(), *Target->GetName(), From ? *From->GetName() : TEXT("—"), Landed, XGearCCCfg::AltP(TEXT("CloakHitLockSec"), Alt::CloakHitLockSec)); }
 		}
 	}
-	if (From && From != Target && Dealt > 0.f && Now() - Target->HitFromT >= 0.1f)   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）・監査 段 6 b C-4 = 当たりの源・10 回/秒まで
+	if (From && From != Target && Landed > 0.f && Now() - Target->HitFromT >= 0.1f)   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）・監査 段 6 b C-4 = 当たりの源・10 回/秒まで
 	{
 		// 🔴 監査 段 6 c C-1: 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源が水平 2 m 未満 = 撃った機体の向き）
 		const FVector Tl = Target->GetActorLocation();
@@ -386,10 +468,10 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 			       float(FVector::Dist2D(Target->HitFrom.Origin, Tl)) / 100.f, GXGearCCHitSrcOld != 0 ? TEXT("（xgear.CCHitSrcOld = 前の作り）") : TEXT(""));
 		}
 	}
-	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; From->CCStats.Damage += Dealt; }   // 🔴 [CC-FF] の数・成績
-	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
+	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Landed; } else if (From) { FoeDamage += Landed; From->CCStats.Damage += Landed; }   // 🔴 [CC-FF] の数・成績
+	if (From && Landed > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f || bShBroke, bShBroke); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
-	return Dealt;
+	return Landed;
 }
 
 void UXGearCCRules::RigRevive(AXGearCCPawn* P)
@@ -415,6 +497,8 @@ void UXGearCCRules::LogTtk(const TCHAR* Why)
 void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind)
 {
 	Target->HP = 0.f;
+	if (GXGearCCShieldBug != 2) { Target->ShieldL[0] = 0.f; Target->ShieldL[1] = 0.f; }   // 🔴 RI1 段 3: 撃破でシールドは 0（割れに数えない・復帰でも戻らない）
+	Target->bShDemoDone = false;
 	Target->SetDead(true);
 	// 🔴 段 7: 本物が倒れた瞬間に、その分身も同じ刻みで消す（前 = 次の影分身の回り = 送る直前の比べに 1 刻み「本物は倒れた・分身は生きている」が写った）
 	for (int32 i = DecoyList.Num() - 1; i >= 0; --i)

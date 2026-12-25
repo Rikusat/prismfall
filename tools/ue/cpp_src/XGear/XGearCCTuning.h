@@ -243,6 +243,8 @@ namespace XGearCC
 		constexpr float SlowBiteMps2 = 30.f;       // 🔴 段 2b: 場の上で × 0.60 の速さまで落とす強さ m/s²（18.75 → 11.25 = 0.25 秒・約 3.8 m。ほかの減速の食いつき = Skill::SlowBiteMps2 12 は前のまま）
 		constexpr float SlowRemoveLagSec = 0.5f;   // 監査 破-2: 区画の配列から外すのは終わり + この秒（効きの終わりは刻みの OnField = 終わりの時刻）
 		constexpr float SlowHitMsgSec = 0.5f;      // 毎秒 40 の当たりの知らせを まとめる間（ドローンと同じ）
+		// 🔴 RI1 段 3（DESIGN_ri1.md §16.9・docs/100 §1）: エナジーシールド（口 xgear.CCRi の 8）【始】最大 600・1 ゲージ 200（3 ゲージ）。層 = 2 つ持てる形（この段は層 0 だけ使う・削る順 = 層 1 → 層 0）
+		constexpr float ShieldMax = 600.f, ShieldGauge = 200.f;
 		constexpr float SlowFloorProbeM = 4.f;     // 置く所の床を下へ探す長さ（無ければ出さない）
 	}
 	// 役とビットから武器の行（表だけ・上書きなし = bot の頭が読む。規則と見えは XGearCCCfg::WeaponOf = 上書きつき）

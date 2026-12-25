@@ -117,6 +117,12 @@ int32 AXGearCCTeamState::FindHP(const AXGearCCPawn* P) const
 	return -1;
 }
 
+int32 AXGearCCTeamState::FindSh(const AXGearCCPawn* P) const
+{
+	for (const FXGearCCTeamHP& E : AllyHP) { if (E.Who == P) { return int32(E.Sh); } }
+	return -1;
+}
+
 int32 AXGearCCTeamState::MarkHP(const AXGearCCPawn* P, float Now) const
 {
 	for (const FXGearCCMark& M : Marks) { if (M.Target == P && Now < M.EndTime) { return M.TargetHP; } }
@@ -130,7 +136,7 @@ void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 Mark
 	if (AllyHP.Num() != In.Num()) { AllyHP = In; }
 	else
 	{
-		for (int32 i = 0; i < In.Num(); ++i) { if (AllyHP[i].Who != In[i].Who || AllyHP[i].HP != In[i].HP) { AllyHP[i] = In[i]; } }
+		for (int32 i = 0; i < In.Num(); ++i) { if (AllyHP[i].Who != In[i].Who || AllyHP[i].HP != In[i].HP || AllyHP[i].Sh != In[i].Sh) { AllyHP[i] = In[i]; } }
 	}
 	for (FXGearCCMark& M : Marks)
 	{

@@ -8,6 +8,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCRules.h"
 #include "XGearCCStake.h"
+#include "XGearCCTeamState.h"
 #include "XGearCCTuning.h"
 #include "XGearCCWall.h"
 #include "CollisionQueryParams.h"
@@ -184,6 +185,8 @@ namespace
 		float LineBack = 0.f, LineFwd = 0.f, RunY = 0.f; bool bRun = false;
 		float BaseUlt = -1.f; int32 BaseRej = -1, BaseFields = -1; bool bBaseIn = false;
 		bool bGoneChecked = false; bool bGoneOk = false;
+		// 78（RI1 段 3・エナジーシールド）
+		float ShT0 = 0.f, ShHp0 = 0.f, ShHold0 = 0.f; int32 ShOk = 0, ShNg = 0; uint8 ShBrk0 = 0;
 		int32 SelfTouchFrames = 0, SelfSlowFrames = 0;
 		// 73
 		TArray<TWeakObjectPtr<AXGearCCPawn>> Dec; float DecT = -1.f;
@@ -359,7 +362,7 @@ namespace
 bool UXGearCCRules::TickTestRi()
 {
 	const int32 Mode = RuleTestMode();
-	if (Mode < 70 || Mode > 77) { return false; }
+	if (Mode < 70 || Mode > 78) { return false; }
 	UWorld* W = GetWorld();
 	if (!W || !GS) { return true; }
 	if (GRi.W.Get() != W || GRi.Mode != Mode) { GRi = FRiState(); GRi.W = W; GRi.Mode = Mode; }   // 世界が替わった = 初めから（静的な控えを前の世界から持ち越さない）
@@ -412,6 +415,146 @@ bool UXGearCCRules::TickTestRi()
 	auto MonP = [&](int32 i) -> AXGearCCPawn* { return GRi.M.IsValidIndex(i) ? GRi.M[i].P.Get() : nullptr; };
 	auto Nm = [](const AXGearCCPawn* P) -> FString { return P ? FString::Printf(TEXT("%s〔役 %d・チーム %d〕"), *P->GetName(), P->RoleIdx, P->Team) : FString(TEXT("—")); };
 	auto MapS = [](const FVector& Wp) -> FString { const FVector2D Mp = UXGearCCBoard::WorldToMap(Wp); return FString::Printf(TEXT("盤面 %.1f, %.1f"), Mp.X, Mp.Y); };
+
+	// ════ 台本 78 エナジーシールド（RI1 段 3・DESIGN_ri1.md §16.9 の段 3 の行）════
+	//   M[0] A = 撃つ側（アサルト）/ M[1] V = 受ける側（相手チーム・ディフェンダーでない = 守りの構えとバリアが掛からない）。当たりは規則のダメージの口を台本が直に呼ぶ（弾は撃たない）
+	//   置いてからの秒 0.3 足す（400・+300 = 上限 600）/ 0.6 当てる 150（全部吸う）/ 0.9 破甲の中で 100 / 1.2 当てる 500（越える = 割れる）/ 1.5 足す 200・回復 100 / 7.7 当てる 200（1 発で割れる）/ 8.0 足す 300 → 規則の「倒す」/ 復帰の後 まとめ
+	//   🔴 口の 8 が切の時 = 陰性対照（足せない・ダメージは前の式で HP へ）。壊す口 xgear.CCShieldBug 1〜4 = 決まった行が ❌ になる事を見る
+	if (Mode == 78)
+	{
+		auto Chk = [&](bool bOk, const TCHAR* What, const FString& Val)
+		{
+			if (bOk) { ++GRi.ShOk; } else { ++GRi.ShNg; }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 78 %s %s ｜ %s"), T, bOk ? TEXT("✅") : TEXT("❌"), What, *Val);
+		};
+		auto Eq = [](float A, float B) { return FMath::Abs(A - B) < 0.01f; };
+		if (GRi.Step == 0)
+		{
+			if (T < 4.f) { return true; }
+			AXGearCCPawn* A = Pick(0, -1, {});
+			if (!A) { Fail(TEXT("アサルトの bot が居ない")); return true; }
+			AXGearCCPawn* V = nullptr;
+			for (int32 Rl : { 2, 3, 0, 4 }) { V = Pick(Rl, 1 - A->Team, { A }); if (V) { break; } }
+			if (!V) { Fail(TEXT("受ける側の bot（相手チーム・ディフェンダーでない）が居ない")); return true; }
+			int64 Tr = 0;
+			if (!RiTFindSite(W, 6.f, 0.f, 14.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("置く所が見つからない")); return true; }
+			AddMon(A, TEXT("撃つ側")); AddMon(V, TEXT("受ける側"));
+			Put(A, GRi.C, GRi.Yaw);
+			Put(V, GRi.C + FRotator(0.f, GRi.Yaw, 0.f).Vector() * 1200.f, GRi.Yaw + 180.f);
+			V->HP = V->MaxHP;
+			GRi.ShT0 = Tn; GRi.Step = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 78（口 %d）: 撃つ側 %s・受ける側 %s を %s に置いた（12 m 離す・線の引き %lld 本）｜ 最大 %.0f・1 ゲージ %.0f"), T, RRi, *Nm(A), *Nm(V), *MapS(GRi.C), Tr, Ri::ShieldMax, Ri::ShieldGauge);
+			return true;
+		}
+		AXGearCCPawn* A = MonP(0); AXGearCCPawn* V = MonP(1);
+		if (!A || !V || !A->Move || !V->Move) { Fail(TEXT("台本の機体が居なくなった")); return true; }
+		HoldOthers();
+		if (!A->bDead) { A->SetDrive(0.f, 0.f, true); Quiet(A); }
+		if (!V->bDead) { V->SetDrive(0.f, 0.f, true); Quiet(V); }
+		const float Tl = Tn - GRi.ShT0;
+		const AXGearCCTeamState* TsV = TeamSt[FMath::Clamp(int32(V->Team), 0, 1)].Get();
+		auto SlotOf = [&]() -> const FXGearCCSkillState::FFoeHpSlot* { for (const FXGearCCSkillState::FFoeHpSlot& Sl : A->Sk.FoeHp) { if (Sl.T.Get() == V) { return &Sl; } } return nullptr; };
+		auto End = [&](const TCHAR* Kind)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 78 まとめ（%s・口 %d）: %s ✅ %d / %d ｜ ❌ %d"), T, Kind, RRi, GRi.ShNg == 0 ? TEXT("✅") : TEXT("❌"), GRi.ShOk, GRi.ShOk + GRi.ShNg, GRi.ShNg);
+			LogShield(TEXT("台本 78 の終わり"));
+			GRi.Step = 99;
+		};
+		if (GRi.Step == 1 && Tl >= 0.3f)
+		{
+			if ((RRi & 8) == 0)
+			{
+				// 陰性対照: 口が切 = 足せない・ダメージは前の式で HP へ
+				const float G0 = ShieldGrant(V, 400.f);
+				const float Hp0 = V->HP;
+				const float R0 = ApplyDamage(V, 150.f, A, TEXT("台本 78"));
+				Chk(Eq(G0, 0.f) && Eq(V->ShieldSum(), 0.f), TEXT("口が切 = 足せない"), FString::Printf(TEXT("足す 400 の返り %.0f・シールド %.0f"), G0, V->ShieldSum()));
+				Chk(Eq(R0, 150.f) && Eq(Hp0 - V->HP, 150.f), TEXT("口が切 = ダメージは HP へ（前の式）"), FString::Printf(TEXT("当てる 150 の返り %.0f・HP %.0f → %.0f"), R0, Hp0, V->HP));
+				Chk(ShPkN == 0 && ShHitsN == 0, TEXT("口が切 = シールドの道を 1 回も通らない"), FString::Printf(TEXT("シールドに当たった %d・詰めた包み %d"), ShHitsN, ShPkN));
+				End(TEXT("陰性対照 = 口の 8 が切"));
+				return true;
+			}
+			const float G1 = ShieldGrant(V, 400.f), G2 = ShieldGrant(V, 300.f);
+			Chk(Eq(G1, 400.f) && Eq(G2, 200.f) && Eq(V->ShieldSum(), 600.f), TEXT("足す（上限 600）"), FString::Printf(TEXT("足す 400 の返り %.0f・続けて 300 の返り %.0f・シールド %.0f"), G1, G2, V->ShieldSum()));
+			GRi.Step = 2;
+		}
+		else if (GRi.Step == 2 && Tl >= 0.6f)
+		{
+			Chk(V->NetSkill.Shield == 600 && TsV && TsV->FindSh(V) == 600, TEXT("配る値（持ち主の欄・味方の器）"), FString::Printf(TEXT("NetSkill.Shield %d・器の Sh %d"), int32(V->NetSkill.Shield), TsV ? TsV->FindSh(V) : -9));
+			const float Hp0 = V->HP, Ult0 = A->Sk.UltAcc, Dm0 = A->CCStats.Damage;
+			const uint8 Ser0 = V->HitFrom.Serial, Brk0 = V->ShieldBreakN;
+			const float R = ApplyDamage(V, 150.f, A, TEXT("台本 78"));
+			Chk(Eq(R, 150.f), TEXT("全部吸った当たりの返り = 当たった量（> 0 = 破甲の付与と当たりの知らせが働く）"), FString::Printf(TEXT("返り %.0f"), R));
+			Chk(Eq(V->ShieldSum(), 450.f) && Eq(V->HP, Hp0), TEXT("シールドから先に引く"), FString::Printf(TEXT("シールド 600 → %.0f・HP %.0f → %.0f"), V->ShieldSum(), Hp0, V->HP));
+			Chk(V->HitFrom.Serial == uint8(Ser0 + 1), TEXT("全部吸った当たりで被弾の向きが出る"), FString::Printf(TEXT("HitFrom.Serial %d → %d"), int32(Ser0), int32(V->HitFrom.Serial)));
+			Chk(Eq(A->Sk.UltAcc - Ult0, 150.f / Skill::UltPerAmount) && Eq(A->CCStats.Damage - Dm0, 150.f), TEXT("奥の手と成績 = 当たった量で数える"), FString::Printf(TEXT("奥の手 +%.3f（150 ÷ %.0f = %.3f）・成績 +%.0f"), A->Sk.UltAcc - Ult0, Skill::UltPerAmount, 150.f / Skill::UltPerAmount, A->CCStats.Damage - Dm0));
+			const FXGearCCSkillState::FFoeHpSlot* Sl = SlotOf();
+			Chk(Sl && Sl->Sent == FMath::CeilToInt(V->HP) && Sl->SentSh == 450 && (ShLastPk & 0x7FFF) == Sl->Sent && ((ShLastPk >> 16) & 0x3FFF) == 450 && (ShLastPk & (1 << 30)) == 0, TEXT("当てた本人への包み（HP・シールド・割れていない）"),
+			    FString::Printf(TEXT("枠 Sent %d・SentSh %d・包み 0x%08X"), Sl ? Sl->Sent : -9, Sl ? Sl->SentSh : -9, ShLastPk));
+			Chk(V->ShieldBreakN == Brk0, TEXT("割れていない"), FString::Printf(TEXT("割れた回数 %d → %d"), int32(Brk0), int32(V->ShieldBreakN)));
+			GRi.Step = 3;
+		}
+		else if (GRi.Step == 3 && Tl >= 0.9f)
+		{
+			const float Hp0 = V->HP;
+			V->Sk.ArmorBreakUntil = Tn + 5.f;
+			const float R = ApplyDamage(V, 100.f, A, TEXT("台本 78"));
+			V->Sk.ArmorBreakUntil = 0.f;
+			Chk(Eq(R, 100.f * Skill::BreakK) && Eq(V->ShieldSum(), 450.f - 100.f * Skill::BreakK) && Eq(V->HP, Hp0), TEXT("破甲の中（× 1.25）= シールドにも掛かる（今の作り = Rb が決める事）"),
+			    FString::Printf(TEXT("当てる 100 の返り %.0f・シールド 450 → %.0f・HP %.0f → %.0f"), R, V->ShieldSum(), Hp0, V->HP));
+			GRi.Step = 4;
+		}
+		else if (GRi.Step == 4 && Tl >= 1.2f)
+		{
+			const float Hp0 = V->HP, Sh0 = V->ShieldSum();
+			const uint8 Brk0 = V->ShieldBreakN;
+			const int32 Pb0 = ShPkBrokeN;
+			const float R = ApplyDamage(V, 500.f, A, TEXT("台本 78"));
+			Chk(Eq(R, 500.f) && Eq(V->ShieldSum(), 0.f) && Eq(Hp0 - V->HP, 500.f - Sh0), TEXT("越えた分は HP へ"), FString::Printf(TEXT("当てる 500 の返り %.0f・シールド %.0f → %.0f・HP %.0f → %.0f（越えた分 %.0f）"), R, Sh0, V->ShieldSum(), Hp0, V->HP, 500.f - Sh0));
+			Chk(V->ShieldBreakN == uint8(Brk0 + 1) && (ShLastPk & (1 << 30)) != 0 && ShPkBrokeN == Pb0 + 1 && ((ShLastPk >> 16) & 0x3FFF) == 0, TEXT("割れた合図（持ち主の回数 + 撃った本人への包み）"),
+			    FString::Printf(TEXT("割れた回数 %d → %d・包み 0x%08X・「割れた」入りの包み %d → %d"), int32(Brk0), int32(V->ShieldBreakN), ShLastPk, Pb0, ShPkBrokeN));
+			GRi.ShBrk0 = V->ShieldBreakN;
+			GRi.Step = 5;
+		}
+		else if (GRi.Step == 5 && Tl >= 1.5f)
+		{
+			Chk(V->NetSkill.Shield == 0 && V->NetSkill.ShieldBreakSeq == GRi.ShBrk0 && TsV && TsV->FindSh(V) == 0, TEXT("配る値（割れた後）"), FString::Printf(TEXT("NetSkill.Shield %d・ShieldBreakSeq %d・器の Sh %d"), int32(V->NetSkill.Shield), int32(V->NetSkill.ShieldBreakSeq), TsV ? TsV->FindSh(V) : -9));
+			Chk(ShPkBrokeN >= 2, TEXT("「割れた」の包みは 2 回 送る（落ちる口）"), FString::Printf(TEXT("「割れた」入りの包み %d"), ShPkBrokeN));
+			const float G = ShieldGrant(V, 200.f);
+			const float Hp0 = V->HP;
+			const float Hd = Heal(V, 100.f, nullptr);
+			Chk(Eq(G, 200.f) && Eq(V->ShieldSum(), 200.f) && Hd > 0.f && Eq(V->HP - Hp0, Hd), TEXT("回復はシールドを戻さない（HP だけ）"), FString::Printf(TEXT("足す 200・回復 100 の返り %.0f ｜ シールド %.0f・HP %.0f → %.0f"), Hd, V->ShieldSum(), Hp0, V->HP));
+			GRi.ShHold0 = Tn;
+			GRi.Step = 6;
+		}
+		else if (GRi.Step == 6 && Tl >= 7.7f)
+		{
+			Chk(Eq(V->ShieldSum(), 200.f), TEXT("時間で回復も減りもしない"), FString::Printf(TEXT("%.1f 秒の後のシールド %.0f（自己修復の待ち %.0f 秒を越えた）"), Tn - GRi.ShHold0, V->ShieldSum(), Skill::SelfRepairWaitSec));
+			const float Hp0 = V->HP;
+			const uint8 Brk0 = V->ShieldBreakN;
+			const float R = ApplyDamage(V, 200.f, A, TEXT("台本 78"));
+			Chk(Eq(R, 200.f) && Eq(V->ShieldSum(), 0.f) && Eq(V->HP, Hp0) && V->ShieldBreakN == uint8(Brk0 + 1) && (ShLastPk & (1 << 30)) != 0, TEXT("1 発目でちょうど割れた（HP は減らない・合図は出る）"),
+			    FString::Printf(TEXT("当てる 200 の返り %.0f・シールド %.0f・HP %.0f → %.0f・割れた回数 %d → %d・包み 0x%08X"), R, V->ShieldSum(), Hp0, V->HP, int32(Brk0), int32(V->ShieldBreakN), ShLastPk));
+			GRi.Step = 7;
+		}
+		else if (GRi.Step == 7 && Tl >= 8.0f)
+		{
+			const float G = ShieldGrant(V, 300.f);
+			const uint8 Brk0 = V->ShieldBreakN;
+			GRi.ShBrk0 = Brk0;
+			Kill(V, A, TEXT("台本 78"));
+			Chk(Eq(G, 300.f) && V->bDead && Eq(V->ShieldSum(), 0.f) && V->ShieldBreakN == Brk0, TEXT("撃破でシールドは 0（割れに数えない）"), FString::Printf(TEXT("足す 300 → 倒す ｜ シールド %.0f・割れた回数 %d → %d"), V->ShieldSum(), int32(Brk0), int32(V->ShieldBreakN)));
+			const float Gd = ShieldGrant(V, 100.f);
+			Chk(Eq(Gd, 0.f), TEXT("倒れている間は足せない"), FString::Printf(TEXT("返り %.0f"), Gd));
+			GRi.Step = 8;
+		}
+		else if (GRi.Step == 8 && (!V->bDead || Tl >= 40.f))
+		{
+			Chk(!V->bDead && Eq(V->ShieldSum(), 0.f) && V->NetSkill.Shield == 0 && V->NetSkill.ShieldBreakSeq == GRi.ShBrk0, TEXT("復帰の後もシールドは 0"), FString::Printf(TEXT("復帰 %s（置いてから %.1f 秒）・シールド %.0f・NetSkill.Shield %d・ShieldBreakSeq %d"), V->bDead ? TEXT("していない") : TEXT("した"), Tl, V->ShieldSum(), int32(V->NetSkill.Shield), int32(V->NetSkill.ShieldBreakSeq)));
+			End(TEXT("口の 8 が入"));
+		}
+		return true;
+	}
 
 	// ════ 台本 70 オーバードライブ（アサルトの E）════
 	//   4.0 撃ち始め（最後まで押し続ける）/ 6.0 封印 1.0 秒 / 6.3 E（封印 = 退ける）/ 8.0 E（1 回目）/ 1 回目 + 13.0 E（再使用 = 退ける）/ + 14.1 E（2 回目）

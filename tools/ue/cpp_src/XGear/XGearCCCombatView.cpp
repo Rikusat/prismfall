@@ -143,6 +143,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		UWorld* Wv = GetWorld();
 		const float Tn = Wv->GetTimeSeconds();
 		const int32 Ltv = XGearCCCfg::LocalTeam(Wv);
+		const bool bUnkV = XGearCCCfg::LocalUnknown(Wv);   // 🔴 RI1 段 3（C-458）: 手元の機体が届く前は全部 敵 = 見通しの門へ
 		for (AXGearCCPawn* Pv : FrPawns)
 		{
 			if (Pv->bDead || Pv->IsLookGone() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }   // 🔴 監査 β §5t 破-2: 透明は部品の隠し
@@ -150,7 +151,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
-			if (Pv->Team != Ltv)
+			if (bUnkV || Pv->Team != Ltv)
 			{
 				// 🔴 監査 段 6 c B-1: 敵 = 頭上の印と同じ条件（印つき or カメラから船体の箱の中の点が見える）。見通しの無い敵の上に効果を出すと、壁越しに位置と状態が分かる
 				const bool bSeen = XGearCCVfx::FoeSeen(Wv, Pv, Ltv);   // 🔴 段 7: 物差しは 1 つ（撃破の効果・撃破の印と同じ関数）
@@ -439,6 +440,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 段 4: 帯（ビーム）と区画が在る間は描く
 	bool bSkillGeom = false;
 	const int32 LocalTeamEarly = XGearCCCfg::LocalTeam(W);
+	const bool bUnkEarly = XGearCCCfg::LocalUnknown(W);
 	XGearCCCfg::NoMeTick(W, DeltaSeconds);   // 🔴 RI1 段 3（C-458）の計器（開発の版だけ・クライアントだけ）
 	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
 	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
@@ -474,7 +476,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
 	{
-		if (!Q || Q->Team == LocalTeamEarly) { return true; }
+		if (!Q || (!bUnkEarly && Q->Team == LocalTeamEarly)) { return true; }   // 🔴 RI1 段 3（C-458）
 		const float Tq = W->GetTimeSeconds();
 		if (SkSeenCache.Num() > 64) { SkSeenCache.Reset(); }
 		TPair<float, bool>& C = SkSeenCache.FindOrAdd(Q);

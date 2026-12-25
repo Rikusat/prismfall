@@ -2734,7 +2734,21 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 
 void AXGearCCPawn::ClientFoeHP_Implementation(AXGearCCPawn* Target, int32 HPq)
 {
-	if (Target) { HitSeen.Add(Target, FVector2f(2.f, float(HPq))); }   // 当てた敵の棒を 2 秒出す（値 = 当てたときに届いた HP）
+	// 🔴 RI1 段 3: 詰めた値 = 下 15 ビット HP・16〜29 シールド・30「割れた」（口の 8 が切 = 上は 0 = 前と同じ値）
+	if (!Target) { return; }
+	const int32 Hq = HPq & 0x7FFF, Shq = (HPq >> 16) & 0x3FFF;
+	const bool bBrk = (HPq & (1 << 30)) != 0;
+	HitSeen.Add(Target, FVector2f(2.f, float(Hq)));
+	const FVector2f* Prev = HitSeenSh.Find(Target);
+	const float PrevBrk = Prev ? Prev->Y : -1000.f;
+	const float Rt = GetWorld() ? float(GetWorld()->GetRealTimeSeconds()) : 0.f;
+	const bool bNewBrk = bBrk && Rt - PrevBrk > 1.f;   // 同じ割れの 2 つ目の包みは数えない
+	if (Shq > 0 || bBrk || Prev) { HitSeenSh.Add(Target, FVector2f(float(Shq), bNewBrk ? Rt : PrevBrk)); }
+	if (bNewBrk)
+	{
+		++ShieldBrokeFoeSeq; ShieldBrokeFoe = Target;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 自分が %s のシールドを割った（届いた HP %d）"), *Target->NameTag, Hq);
+	}   // 当てた敵の棒を 2 秒出す（値 = 当てたときに届いた HP）
 }
 
 void AXGearCCPawn::NetAutoFollow()
@@ -3466,6 +3480,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		}
 	}
 	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value().X -= DeltaSeconds; if (It.Value().X <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
+	for (auto It = HitSeenSh.CreateIterator(); It; ++It) { if (!It.Key().IsValid() || !HitSeen.Contains(It.Key())) { It.RemoveCurrent(); } }   // 🔴 RI1 段 3: 棒の 2 秒と同じ寿命
 	// 🔴 段 4: 見えの器（弾・帯・区画）は、手元の自機が居れば必ず在る（前は最初の 1 発で作った = 撃つ前は帯も区画も描かれなかった）
 	if (IsLocallyControlled() && IsPlayerControlled()) { AXGearCCCombatView::Get(GetWorld()); }
 	if (bLookApplied && IsLocallyControlled() != bLookLocalSeen) { ApplyTeamLook(); }   // 持ち主が届いた・外れた = 灯を塗り直す

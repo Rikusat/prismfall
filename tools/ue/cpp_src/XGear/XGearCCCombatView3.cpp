@@ -42,6 +42,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	if (!GS) { return; }
 	const float NowS = GS->Now();
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	const bool bUnk3 = XGearCCCfg::LocalUnknown(W);   // 🔴 RI1 段 3（C-458）
 	if (SkStartT < 0.f) { SkStartT = W->GetTimeSeconds(); }
 	using namespace XGearCC;
 
@@ -174,11 +175,11 @@ void AXGearCCCombatView::TickFx3(float Dt)
 				for (AXGearCCPawn* O : FrPawns)
 				{
 					if (O == P || O->Team != P->Team || O->bDead || O->IsLookGone() || FVector::DistSquared(O->GetActorLocation(), P->GetActorLocation()) > FMath::Square(400.0)) { continue; }
-					if (P->Team != Lt && !XGearCCVfx::FoeSeen(W, P, Lt)) { break; }
+					if ((bUnk3 || P->Team != Lt) && !XGearCCVfx::FoeSeen(W, P, Lt)) { break; }
 					XGearCCFx2::Skill(W, TEXT("Sk_Split"), P->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, P->Team == Lt, 22);
 					SplitT = W->GetTimeSeconds();   // 機体ごとに 1 回（後から現れた隣の分身が、この機体にもう 1 回出さない）
 					FSkSeen* So = SkSeen.Find(O);
-					if (So && W->GetTimeSeconds() - So->SplitAt > 0.5f && (O->Team == Lt || XGearCCVfx::FoeSeen(W, O, Lt))) { So->SplitAt = W->GetTimeSeconds(); XGearCCFx2::Skill(W, TEXT("Sk_Split"), O->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, O->Team == Lt, 22); }
+					if (So && W->GetTimeSeconds() - So->SplitAt > 0.5f && ((!bUnk3 && O->Team == Lt) || XGearCCVfx::FoeSeen(W, O, Lt))) { So->SplitAt = W->GetTimeSeconds(); XGearCCFx2::Skill(W, TEXT("Sk_Split"), O->GetActorLocation() + FVector(0.f, 0.f, 30.f), FRotator::ZeroRotator, O->Team == Lt, 22); }
 					break;
 				}
 			}
@@ -186,7 +187,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 			SkSeen.Add(P, N);
 			continue;
 		}
-		const bool bAlly = P->Team == Lt;
+		const bool bAlly = !bUnk3 && P->Team == Lt;   // 🔴 RI1 段 3（C-458）
 		const FVector Pos = P->GetActorLocation();
 		const bool bGone = P->bDead || P->IsLookGone();
 		// 敵の機体に付く物 = 見通しの門（味方と自機はそのまま）

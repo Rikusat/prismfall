@@ -1535,7 +1535,7 @@ void UXGearCCRules::TickBridgePush()
 	}
 }
 
-void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bForce)
+void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bForce, bool bBroke)
 {
 	if (!From || !Target || From->Team == Target->Team || Target->bIsDecoy) { return; }
 	FXGearCCSkillState& K = From->Sk;
@@ -1545,7 +1545,16 @@ void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bFo
 		AXGearCCPawn* T = Sl.T.Get();
 		if (!T) { return; }
 		Sl.Sent = FMath::Clamp(FMath::CeilToInt(FMath::Max(T->HP, 0.f)), 0, 32767);   // 🔴 監査 段 5 a B-3: 送った数を控える（bot の目が読むのはこの数）
-		From->ClientFoeHP(T, Sl.Sent);
+		// 🔴 RI1 段 3: 詰めた値 = 下 15 ビット HP・16〜29 シールド・30「割れた」。口の 8 が切 = 上は 0 = 前と同じ値。bot の目が読む Sl.Sent は HP だけのまま
+		int32 Pk = Sl.Sent;
+		if ((RRi & 8) != 0)
+		{
+			Sl.SentSh = FMath::Clamp(FMath::CeilToInt(T->ShieldSum()), 0, 16383);
+			Pk |= (Sl.SentSh << 16);
+			if (Now() - Sl.BrokeAt < 0.6f) { Pk |= (1 << 30); ++ShPkBrokeN; }   // 「割れた」は 0.6 秒の間の包みに載せる（落ちる口 = 2 回は送る）。手元は 1 秒の内の 2 つ目を数えない
+			ShLastPk = Pk; ++ShPkN;
+		}
+		From->ClientFoeHP(T, Pk);
 		Sl.At = Now();
 		++FoeHpSent;
 	};
@@ -1565,10 +1574,14 @@ void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bFo
 		K.FoeHp[Si].At = -1000.f;
 		K.FoeHp[Si].bPend = false;
 		K.FoeHp[Si].Sent = -1;
+		K.FoeHp[Si].SentSh = -1;
+		K.FoeHp[Si].BrokeAt = -1000.f;
 	}
 	FXGearCCSkillState::FFoeHpSlot& Sl = K.FoeHp[Si];
+	if (bBroke) { Sl.BrokeAt = Now(); }   // 🔴 RI1 段 3: 割れた = 待たずに送る（呼ぶ側が bForce も立てる）+ 0.1 秒後にもう 1 回（下の送り残し）
 	if (!bForce && Now() - Sl.At < Skill::FoeHpGapSec) { Sl.bPend = true; return; }   // 同じ相手へは 0.1 秒に 1 回（送り残しは TickTeamHP が送る）
 	SendNow(Sl);
+	if (bBroke) { Sl.bPend = true; }
 }
 
 void UXGearCCRules::TickTeamHP()
@@ -1587,6 +1600,7 @@ void UXGearCCRules::TickTeamHP()
 			FXGearCCTeamHP E;
 			E.Who = *It;
 			E.HP = FMath::Clamp(FMath::CeilToInt(FMath::Max(It->HP, 0.f)), 0, 32767);
+			E.Sh = uint16(FMath::Clamp(FMath::CeilToInt(It->ShieldSum()), 0, 16383));   // 🔴 RI1 段 3: 味方のシールド（口が切 = いつも 0）
 			L.Add(E);
 		}
 		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return XGearCCDetLess(*A.Who, *B.Who); });   // 🔴 C-381   // 並びを毎回同じにする
@@ -1819,6 +1833,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	{ const uint16 R16 = uint16((R5t & 255) | ((RTune & 255) << 8)); if (GS && GS->Rule5t != R16) { GS->Rule5t = R16; } }
 	RRi = XGearCCCfg::Ri(); if (GS && GS->RuleRi != uint8(RRi)) { GS->RuleRi = uint8(RRi); }   // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット = 変わった時だけ書く
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
+	if ((RRi & 8) != 0 || ShGrantN > 0) { TickShield(Dt); }   // 🔴 RI1 段 3: 口が切で 1 回も足していない = 何もしない
 	TickTeamHP();
 	FFLogT += Dt;
 	if ((RRi & 7) != 0) { RiLogT += Dt; if (RiLogT >= 30.f) { RiLogT = 0.f; LogRi(TEXT("30 秒ごと")); } }   // 🔴 RI1 段 2 の計器 [CC-RI]

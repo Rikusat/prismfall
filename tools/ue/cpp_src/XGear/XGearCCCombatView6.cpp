@@ -204,6 +204,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	}
 	const AXGearCCTeamState* TsTn = bTn ? AXGearCCTeamState::Get(W, XGearCCCfg::LocalTeam(W)) : nullptr;
 	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	const bool bUnk6 = XGearCCCfg::LocalUnknown(W);   // 🔴 RI1 段 3（C-458）
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 	AXGearCCPawn* Me = nullptr;
 	if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); Me = Cast<AXGearCCPawn>(PC->GetPawn()); }
@@ -220,7 +221,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	};
 	auto Seen = [&](const AXGearCCPawn* Q, FGapPawn& G) -> bool
 	{
-		if (!Q || Q->Team == Lt) { return true; }
+		if (!Q || (!bUnk6 && Q->Team == Lt)) { return true; }
 		if (Tw >= G.SeenNext) { G.SeenNext = Tw + 0.2f; const bool bS = XGearCCVfx::FoeSeen(W, Q, Lt); if (bS) { ++GapFoeSeenN; } else { ++GapFoeHiddenN; } G.bSeen = bS || !bLosOn; }
 		return G.bSeen;
 	};
@@ -409,7 +410,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				G.HPos[G.HI % 6] = Pos; G.HT[G.HI % 6] = Tw; ++G.HI;   // r4: 0.3 秒の位置の履歴（技の当たりの判定 = 押し出される前の位置）
 			}
 			const bool bGone = P->bDead || P->IsLookGone() || !P->Body || !P->Body->GetStaticMesh();
-			const bool bAlly = P->Team == Lt;
+			const bool bAlly = !bUnk6 && P->Team == Lt;
 			const bool bOwn = (P == Me) && P->IsPlayerControlled();
 			const uint16 St = bGone ? uint16(0) : P->StatusBits;   // 🔴 RI1 段 2: 旗は uint16（下の 8 ビットの読みは前と同じ）
 			const uint8 Up = uint8(St & ~G.Status), Dn = uint8(G.Status & ~St);
