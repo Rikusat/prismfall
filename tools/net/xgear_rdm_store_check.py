@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""RI1 段 4: ストア（口 16）の実キーのリグ（xgear.CCStoreRigKeys）の記録を突き合わせる。UE なし。
+"""RI1 段 4・4b: ストア（口 16）の実キーのリグ（xgear.CCStoreRigKeys）の記録を突き合わせる。UE なし。
   py -3 -X utf8 tools/net/xgear_rdm_store_check.py <ue.log> [--selftest]
   読む行 = [CC-STORE-RIG]（リグが入れたキー）・[CC-STORE] 口 16:（手元）・[CC-RDM]（規則）。スタンドアロンの 1 本の記録（3 つが同じログに並ぶ）。
   行:
     1 リグが手を読んだ・並びの式の確かめ（エンジンの中）が ✅ で 🔴 が 0
-    2 枠の送り（タップ・買った後）: 記録の「A → B = [枠]」を、この道具の並びの式（表の順・ほかの 2 枠に出ている品を飛ばす）でなぞって同じ
-    3 タップ送りは「その枠の数字キーを離した」直後だけ（押した時に送らない）
+    2 枠の動き（段 4b = サーバーの欄）: 「N 番の枠が替わった」を、この道具の式でなぞって同じ（初めて = 並びの頭から・買う = 空になる + 買えたの行と同じ品・
+      5 秒の後 = 並びの次の品〔ほかの枠が出している品・控えている品を飛ばす〕・空が届いてから 4.90〜5.25 秒）。品 → 品（空を通らない替わり）は 🔴
+    3 タップ（0.75 秒以下の押し）と空の枠の押しで、枠が替わらない・買わない（「満ちる前に離した」の行の枠 = 押した時の枠・空の枠の押しの間にその品の「満ちた」が無い）
     4 買えた: 規則の行と手元の行が、品・行き先（その場 / ポーチへ）・残高まで同じ順で同じ
     5 退けた: 規則の理由と手元の理由が同じ順で同じ
     6 使われた: 規則の「使った」と手元の「使われた」が同じ順で同じ品
@@ -13,13 +14,16 @@
     8 「満ちた」の時刻に、リグの数字キーか左が 0.78 秒より前から押されている（押していない時に買わない）
     9 0.8 秒に届かない押し（0.30〜0.75 秒）の間に「満ちた」が無い（証人 = そういう押しが 1 つ以上）
    10 予約の字が口 16 の行に 0・右長押しの予約の行が口 16 が入った後に 0
-  --selftest = 陰性対照: 行ごとに記録を 1 か所書き換えた写しで、その行が 🔴 になるか（10 本）
+   11 0.9 秒以上の数字キーの押し（押した時に枠に品が在る）は、0.78〜1.00 秒の後に必ず「満ちた」（証人 = ほかの数字キーを押したままの押しが 1 つ以上 = §16.18 H の F-3）
+  --selftest = 陰性対照: 行ごとに記録を 1 か所書き換えた写しで、その行が 🔴 になるか（13 本）
 """
 import io
 import re
 import sys
 
 ORDER = ["cond", "mega", "t_now", "hglass", "t_v"]   # 品の表の順（XGearCC::Rdm::Items）
+NUM = {"cond": 0, "mega": 1, "hglass": 2, "t_now": 62, "t_v": 63}   # 品の番号（規則の「満ちた」の行）
+NROW = 11
 
 
 def next_in_line(line, cur, a, b):
@@ -58,8 +62,8 @@ def check(text):
             ev.append(("st", body(ln, "[CC-STORE]")))
         elif "[CC-RDM]" in ln:
             ev.append(("rd", body(ln, "[CC-RDM]")))
-    bad = {i: [] for i in range(1, 11)}
-    wit = {i: 0 for i in range(1, 11)}
+    bad = {i: [] for i in range(1, NROW + 1)}
+    wit = {i: 0 for i in range(1, NROW + 1)}
 
     # 1
     rig_n = [int(m.group(1)) for k in ev if k[0] == "rig" for m in [re.search(r"(\d+) 手を読んだ", k[1])] if m]
@@ -70,42 +74,114 @@ def check(text):
     if not chk or any("✅ 同じ" not in c for c in chk):
         bad[1].append("並びの式の確かめの行が無いか 🔴（%d 行）" % len(chk))
 
-    # 2・3
-    slots, line, last_up = None, None, None
+    # 2・3・11（段 4b）: 記録の順になぞる
+    full_all = [(float(m.group(1)), int(m.group(2))) for k in ev if k[0] == "rd" for m in [re.search(r"t=([\d.]+) .*?長押しが満ちた（品の番号 (\d+)・", k[1])] if m]
+    slots, held, line = None, [None, None, None], None
+    emp_buy, taps, empties, longs, n_ref = [], 0, 0, [], 0
+    open_dn = {}          # 押されている数字キー → (押した時刻, 秒)
+    stops = []            # 長押しを止めた・画面の出入りの時刻（行 11 が飛ばす）
+    tnow = 0.0
     for k in ev:
+        if k[0] == "down":
+            tnow = k[1]
+            for kk in [x for x in open_dn if open_dn[x][0] + open_dn[x][1] < tnow - 0.05]:
+                del open_dn[kk]
+            if k[2] in ("r", "esc"):
+                stops.append(tnow)
+            if k[2] in ("1", "2", "3") and slots is not None:
+                i = int(k[2]) - 1
+                if slots[i] == "-":
+                    empties += 1
+                    it = held[i]
+                    hit = [t for t, n in full_all if it is not None and n == NUM.get(it, -9) and k[1] <= t <= k[1] + k[3] + 0.25]
+                    if hit:
+                        bad[3].append("t=%.2f: 空の %d 番の枠を押している間に、その品（%s）の「満ちた」（t=%.2f）" % (k[1], i + 1, it, hit[0]))
+                else:
+                    if k[3] <= 0.75:
+                        taps += 1
+                    if k[3] >= 0.9:
+                        longs.append((k[1], k[3], slots[i], bool([x for x in open_dn if x != k[2]])))
+                open_dn[k[2]] = (k[1], k[3])
+            continue
         if k[0] == "up":
-            last_up = k
-        elif k[0] == "down":
-            last_up = None
+            tnow = k[1]
+            open_dn.pop(k[2], None)
+            continue
         if k[0] != "st":
             continue
         s = k[1]
-        m = re.search(r"枠を並びの頭から置いた = \[(.+?)\]（並び (\d+) 品・値段の組 \d+・試しの行 (\d)・シールドの口 (\d)", s)
+        if "長押しを止めた" in s:
+            stops.append(tnow)
+            continue
+        m = re.search(r"枠 = サーバーの欄を読む（初めて）= \[(.+?)\]（値段の組 \d+・試しの行 (\d)・シールドの口 (\d)", s)
+        if not m:
+            m = re.search(r"枠を並びの頭から置いた = \[(.+?)\]（並び \d+ 品・値段の組 \d+・試しの行 (\d)・シールドの口 (\d)", s)   # 前の段の記録（行 11 の陽性対照に使う）
         if m:
             slots = m.group(1).split("・")
-            line = [x for x in ORDER if (m.group(3) == "1" or not x.startswith("t_")) and (m.group(4) == "1" or x not in ("cond", "mega"))]
-            if len(line) != int(m.group(2)) or slots != line[:3]:
-                bad[2].append("並びの頭が違う: 記録 %s（%s 品）｜ 道具 %s" % (slots, m.group(2), line[:3]))
+            held = [None, None, None]
+            line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and (m.group(3) == "1" or x not in ("cond", "mega"))]
             continue
-        m = re.search(r"(\d) 番の枠を次の品へ（(タップ|買った)）(\w+) → (\w+) = \[(.+?)\]", s)
+        m = re.search(r"(\d) キーを離した（(\d+) ms・満ちる前）= 何も起きない（枠 \[(.+?)\] のまま）", s)
+        if m and slots is not None:
+            wit[3] += 1
+            if m.group(3).split("・") != slots:
+                bad[3].append("%s キーを短く離した後の枠 [%s] ｜ 道具 %s" % (m.group(1), m.group(3), slots))
+            continue
+        m = re.search(r"(\d) 番の枠が替わった（サーバーの欄）(.+?) → (.+?) = \[(.+?)\](?:（(.*?)）)?$", s)
         if m and slots is not None:
             i = int(m.group(1)) - 1
-            wit[2] += 1
-            want = next_in_line(line, slots[i], slots[(i + 1) % 3], slots[(i + 2) % 3])
-            if slots[i] != m.group(3) or want != m.group(4):
-                bad[2].append("%d 番: 記録 %s → %s ｜ 道具 %s → %s" % (i + 1, m.group(3), m.group(4), slots[i], want))
-            slots[i] = m.group(4)
-            if slots != m.group(5).split("・"):
-                bad[2].append("枠の並び: 記録 [%s] ｜ 道具 %s" % (m.group(5), slots))
-                slots = m.group(5).split("・")
-            if m.group(2) == "タップ":
-                wit[3] += 1
-                if not last_up or last_up[2] != m.group(1):
-                    bad[3].append("%d 番のタップ送りの直前が「%s を離した」でない（%s）" % (i + 1, m.group(1), last_up[1:] if last_up else "押している間"))
-    if wit[2] == 0:
-        bad[2].append("送りの行が 0 = 空振り")
-    if wit[3] == 0:
-        bad[3].append("タップ送りの行が 0 = 空振り")
+            a, b, note = m.group(2), m.group(3), m.group(5) or ""
+            others = [slots[j] if slots[j] != "-" else held[j] for j in range(3) if j != i]
+            if a == "品が無い" and b in ORDER:
+                want = next((x for x in line if x not in slots and x not in held), None)
+                if b != want:
+                    bad[2].append("%d 番（初めて）: 記録 %s ｜ 道具 %s" % (i + 1, b, want))
+                slots[i], held[i] = b, None
+            elif a in ORDER and b.startswith("空（次の品を待っている"):
+                if slots[i] != a:
+                    bad[2].append("%d 番が空に: 記録の前の品 %s ｜ 道具 %s" % (i + 1, a, slots[i]))
+                emp_buy.append(a)
+                slots[i], held[i] = "-", a
+            elif a.startswith("空（待っている") and b in ORDER:
+                n_ref += 1
+                want = next_in_line(line, held[i], others[0], others[1]) if held[i] else None
+                if b != want:
+                    bad[2].append("%d 番（5 秒の後）: 記録 %s → %s ｜ 道具 %s → %s（ほかの枠 %s）" % (i + 1, held[i], b, held[i], want, others))
+                ms_ = re.search(r"空が届いてから ([\d.]+) 秒", note)
+                if not ms_ or not (4.90 <= float(ms_.group(1)) <= 5.25):
+                    bad[2].append("%d 番: 空が届いてから %s 秒（4.90〜5.25 のはず）" % (i + 1, ms_.group(1) if ms_ else "分からない"))
+                slots[i], held[i] = b, None
+            else:
+                bad[2].append("%d 番: 思わぬ替わり方 %s → %s（品 → 品 = 空を通らない替わり・並びの変化）" % (i + 1, a, b))
+                slots[i], held[i] = (b if b in ORDER else "-"), None
+            if slots != m.group(4).split("・"):
+                bad[2].append("枠の並び: 記録 [%s] ｜ 道具 %s" % (m.group(4), slots))
+                slots = m.group(4).split("・")
+    wit[2] = n_ref
+    st_buy_items = [m.group(1) for k in ev if k[0] == "st" for m in [re.search(r"口 16: 買えた（.*?）品 (\w+) = ", k[1])] if m]
+    if slots is None:
+        bad[2].append("「枠 = サーバーの欄を読む」の行が無い")
+    if n_ref == 0:
+        bad[2].append("5 秒の後に品が出た行が 0 = 空振り")
+    if emp_buy != st_buy_items:
+        bad[2].append("空になった枠の品 %s ｜ 手元の「買えた」 %s" % (emp_buy[:8], st_buy_items[:8]))
+    wit[3] += empties
+    if taps == 0 or wit[3] - empties == 0:
+        bad[3].append("品の在る枠のタップ %d・「満ちる前に離した」の行 %d = 空振り" % (taps, wit[3] - empties))
+    if empties == 0:
+        bad[3].append("空の枠を押した手が 0 = 空振り")
+    n_over = 0
+    for t, dur, it, over in longs:
+        if any(t <= x <= t + 1.0 for x in stops):
+            continue
+        wit[11] += 1
+        n_over += 1 if over else 0
+        if not [1 for tf, n in full_all if n == NUM.get(it, -9) and t + 0.78 <= tf <= t + 1.0]:
+            bad[11].append("t=%.2f から %.2f 秒の押し（品 %s%s）に「満ちた」が無い" % (t, dur, it, "・ほかの数字キーを押したまま" if over else ""))
+    if wit[11] == 0:
+        bad[11].append("0.9 秒以上の押しが 0 = 空振り")
+    if n_over == 0:
+        bad[11].append("ほかの数字キーを押したままの押しが 0 = キーを重ねた手の証人が無い")
 
     # 4〜6
     rd_buy = [(m.group(1), "その場" if "その場" in m.group(3) else "ポーチ", int(m.group(4))) for k in ev if k[0] == "rd" for m in [re.search(r"買えた (\w+)（(\d+)）→ (その場で使う|ポーチへ) ｜ 残高 (-?\d+)", k[1])] if m]
@@ -172,7 +248,7 @@ def check(text):
     return bad, wit
 
 
-NAMES = {1: "リグが手を読んだ・並びの式の確かめ ✅", 2: "枠の送りを道具の式でなぞって同じ", 3: "タップ送りはキーを離した直後だけ", 4: "買えた: 規則 = 手元（品・行き先・残高）", 5: "退けた: 規則 = 手元（理由）",
+NAMES = {1: "リグが手を読んだ・並びの式の確かめ ✅", 2: "枠の動き（サーバーの欄）を道具の式でなぞって同じ・5 秒", 3: "タップと空の枠の押しで、枠が替わらない・買わない", 11: "0.9 秒以上の押しは必ず満ちる（キーを重ねても）", 4: "買えた: 規則 = 手元（品・行き先・残高）", 5: "退けた: 規則 = 手元（理由）",
          6: "使われた: 規則 = 手元（品）", 7: "長押し 96〜99 刻み・800〜950 ms", 8: "満ちた時にキーが押されている", 9: "0.8 秒に届かない押しで買わない", 10: "予約の字が 0"}
 
 
@@ -180,9 +256,9 @@ def report(text, quiet=False):
     bad, wit = check(text)
     ok = not any(bad.values())
     if not quiet:
-        for i in range(1, 11):
+        for i in range(1, NROW + 1):
             print("  %s %2d %s（証人 %d）%s" % ("✅" if not bad[i] else "🔴", i, NAMES[i], wit[i], "" if not bad[i] else " ← " + " / ".join(bad[i][:2])))
-        print("[RDM-STORE] %s" % ("✅ 10 / 10" if ok else "🔴 %d / 10" % sum(1 for i in bad if not bad[i])))
+        print("[RDM-STORE] %s" % ("✅ %d / %d" % (NROW, NROW) if ok else "🔴 %d / %d" % (sum(1 for i in bad if not bad[i]), NROW)))
     return ok, bad
 
 
@@ -196,8 +272,12 @@ def selftest(text):
         return re.sub(pat, rep, text, count=1, flags=flags)
     cases = [
         (1, sub(r"並びの式の確かめ（(.+?)）: ✅ 同じ", r"並びの式の確かめ（\1）: 🔴 違う")),
-        (2, sub(r"（タップ）(\w+) → (\w+) = \[", r"（タップ）\1 → cond = [")),
-        (3, sub(r"(\[CC-STORE-RIG\] t=[\d.]+ )(\d)( を離した[^\n]*\n(?:[^\n]*\n)?[^\n]*番の枠を次の品へ（タップ）)", lambda m: m.group(1) + ("1" if m.group(2) != "1" else "2") + m.group(3))),
+        (2, sub(r"（空が届いてから [\d.]+ 秒）", "（空が届いてから 3.10 秒）")),                                   # 5 秒より早く品が出た
+        (2, sub(r"(番の枠が替わった（サーバーの欄）空（待っている） → )(\w+)( = \[)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond") + m.group(3))),   # 次の品が式と違う
+        (2, sub(r"(番の枠が替わった（サーバーの欄）)(\w+) → 空（次の品を待っている）", lambda m: m.group(1) + m.group(2) + " → " + ("mega" if m.group(2) != "mega" else "cond"))),   # 買った枠が空にならず、別の品に替わった
+        (3, sub(r"(キーを離した（\d+ ms・満ちる前）= 何も起きない（枠 \[)(\w+|-)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond"))),   # タップで品が替わった
+        (3, None),
+        (11, None),
         (4, sub(r"(口 16: 買えた（[^）]*）品 \w+ = (?:その場で使った|ポーチへ) ｜ 残高 )(-?\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 50))),
         (5, sub(r"(口 16: 退けられた（[^）]*）理由 )(\d)", lambda m: m.group(1) + ("5" if m.group(2) != "5" else "4"))),
         (6, sub(r"[^\n]*口 16: 使われた（[^\n]*\n", "")),
@@ -206,15 +286,32 @@ def selftest(text):
         (9, None),
         (10, sub(r"(口 16: R = 画面を開いた)", r"\1（予約 1）")),
     ]
+    IX = {r: max(i for i, c in enumerate(cases) if c[0] == r) for r in (3, 8, 9, 11)}
+    # 3（2 本目）: 空の枠を押している間に、その枠が控えている品の「満ちた」を足す
+    m = re.search(r"\[CC-STORE-RIG\] t=([\d.]+) (\d) を押した（[\d.]+ 秒）[^\n]*\n[^\n]*口 16: 数字キー = \d 番の枠は空[^\n]*\n", text)
+    if m:
+        k_ = int(m.group(2))
+        mm = [x for x in re.finditer(r"(\d) 番の枠が替わった（サーバーの欄）(\w+) → 空（次の品を待っている）", text[:m.start()]) if int(x.group(1)) == k_]
+        if mm:
+            cases[IX[3]] = (3, text.replace(m.group(0), m.group(0) + "[CC-RDM] t=%.2f PILOT: 長押しが満ちた（品の番号 %d・96 刻み・数えなかった刻み 0・倒れている 0・入力の番号 0）\n" % (float(m.group(1)) + 0.05, NUM[mm[-1].group(2)]), 1))
+    # 11: ほかの数字キーを押したままの押しの「満ちた」を消す（= 直す前の作り）
+    bad0, _ = check(text)
+    downs_ = [(float(x.group(1)), x.group(2), float(x.group(3))) for x in re.finditer(r"\[CC-STORE-RIG\] t=([\d.]+) (\d) を押した（([\d.]+) 秒）", text)]
+    over_ = [d for d in downs_ if d[2] >= 0.9 and any(o[1] != d[1] and o[0] < d[0] < o[0] + o[2] for o in downs_)]
+    for d in over_:
+        mm = [x for x in re.finditer(r"[^\n]*\[CC-RDM\] t=([\d.]+) [^\n]*長押しが満ちた[^\n]*\n", text) if d[0] + 0.78 <= float(x.group(1)) <= d[0] + 1.0]
+        if mm:
+            cases[IX[11]] = (11, text.replace(mm[0].group(0), "", 1))
+            break
     # 8: 「満ちた」の時刻を、どのキーも押されていない時刻へずらす
     m = re.search(r"(\[CC-RDM\] t=)([\d.]+)( [^\n]*長押しが満ちた)", text)
-    cases[7] = (8, text.replace(m.group(0), m.group(1) + "1.00" + m.group(3), 1) if m else text)
+    cases[IX[8]] = (8, text.replace(m.group(0), m.group(1) + "1.00" + m.group(3), 1) if m else text)
     # 9: 0.30〜0.75 秒の押しの間に「満ちた」の行を足す
     m = re.search(r"\[CC-STORE-RIG\] t=([\d.]+) ([123l]) を押した（(0\.[3-7]\d) 秒）[^\n]*\n", text)
-    cases[8] = (9, text.replace(m.group(0), m.group(0) + "[CC-RDM] t=%.2f PILOT: 長押しが満ちた（品の番号 0・96 刻み・数えなかった刻み 0・倒れている 0・入力の番号 0）\n" % (float(m.group(1)) + 0.2), 1) if m else text)
+    cases[IX[9]] = (9, text.replace(m.group(0), m.group(0) + "[CC-RDM] t=%.2f PILOT: 長押しが満ちた（品の番号 0・96 刻み・数えなかった刻み 0・倒れている 0・入力の番号 0）\n" % (float(m.group(1)) + 0.2), 1) if m else text)
     hit = 0
     for i, t2 in cases:
-        if t2 == text:
+        if t2 is None or t2 == text:
             print("  🔴 陰性対照 %d: 写しが元と同じ（書き換えが当たっていない）" % i)
             continue
         _, bad = report(t2, quiet=True)
