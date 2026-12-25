@@ -555,4 +555,9 @@ namespace XGearCC
 	constexpr float RigSlowDeg    = 60.f;     // 向きのずれがこれでスロットル最小（ずれに比例して絞る）
 	constexpr float RigMinThrottle = 0.35f;   // 絞ったときのスロットル
 	constexpr float GridStepM     = 2.f;      // [CC-GRID] の格子の間隔
+	// 🔴 RI1 段 4（DESIGN_ri1.md §16.2・§16.17 B）: ストアの数と品の表（反射の型なし = 平たい表）。規則・HUD・記録・試しの口が全部ここを読む
+	namespace Rdm
+	{
+		constexpr int32 HoldSteps = 96;          // 買う長押し = 0.8 秒（120 刻み/秒 × 0.8）= サーバーが本物の入力の刻みで数える
+	}
 }

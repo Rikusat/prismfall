@@ -211,6 +211,7 @@ void UXGearCCMovement::StopNow()
 	bBoost = false;        // 🔴 C-4H: 置き直し = ブーストも切り、計器を満に戻す（リグの出発の条件を揃える）
 	bFire = false;
 	bSkillQ = false; bSkillE = false; bSkillF = false; bSkillAlt = false;
+	bRdmUse = false; bRdmBuy = false; RdmItem = 0;
 	bBoosting = false;
 	bBoostLock = false;
 	BoostMeter = 1.f;
@@ -687,6 +688,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			else if (NetMode == ECCNetMode::ServerRemote) { ConsumeServerInput(); }
 			else if (bBotIn) { ApplyInput(BotIn); }   // 🔴 段 5: bot（回す役が置いた入力）
 			else if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
+			else { bStepReal = true; }   // 🔴 RI1 段 4（設計の監査 F-2）: 入力の列を通らない自機（スタンドアロン・リッスンの親）= 入力の欄はこのフレームのキー = 本物
 			const int32 PushB4 = PushSteps;   // p229: この刻みで押されたか（診断だけ）
 			WaveStepBack = FMath::Max(0, NStep - 1 - Sub);   // 🔴 §5t: このフレームの最後の刻み = 0
 			AdvanceClk(WaveStepBack);   // 🔴 監査 β §5t 破-1: 刻みの時計
@@ -743,6 +745,7 @@ UXGearCCMovement::FCCInput UXGearCCMovement::MakeInput() const
 	In.bAimSteer = bAimSteer; In.AimWorldYawDeg = AimWorldYawDeg; In.AimSteerFullDeg = AimSteerFullDeg;
 	In.bFire = bFire; In.FireYawDeg = FireYawDeg; In.FirePitchDeg = FirePitchDeg;
 	In.bSkillQ = bSkillQ; In.bSkillE = bSkillE; In.bSkillF = bSkillF; In.bSkillAlt = bSkillAlt;
+	In.bRdmUse = bRdmUse; In.bRdmBuy = bRdmBuy; In.RdmItem = RdmItem;
 	return In;
 }
 
@@ -753,6 +756,7 @@ void UXGearCCMovement::ApplyInput(const FCCInput& In)
 	bAimSteer = In.bAimSteer; AimWorldYawDeg = In.AimWorldYawDeg; AimSteerFullDeg = In.AimSteerFullDeg;
 	bFire = In.bFire; FireYawDeg = In.FireYawDeg; FirePitchDeg = In.FirePitchDeg;
 	bSkillQ = In.bSkillQ; bSkillE = In.bSkillE; bSkillF = In.bSkillF; bSkillAlt = In.bSkillAlt;
+	bRdmUse = In.bRdmUse; bRdmBuy = In.bRdmBuy; RdmItem = In.RdmItem;
 }
 
 void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
@@ -974,6 +978,7 @@ void UXGearCCMovement::ResetNet()
 	ClockRegen = 0; ClockAllow = 0; RebufferWait = 0; bExtraStep = false;
 	bRebuffer = true;
 	LastIn = FCCInput();
+	RdmReset();   // 🔴 RI1 段 4（設計の監査 F-3）
 }
 
 void UXGearCCMovement::QueueServerInput(const FCCInput& In)
@@ -1007,6 +1012,7 @@ void UXGearCCMovement::ConsumeServerInput()
 		if (RepSince < CCNetRepeatMax)
 		{
 			ApplyInput(LastIn);
+			bStepReal = false;   // 🔴 RI1 段 4: 抜けを前の入力で埋めた刻み = 長押しに数えない
 			++AckSeq;
 			++RepSince;
 			++NetGapFill;
@@ -1020,12 +1026,14 @@ void UXGearCCMovement::ConsumeServerInput()
 		const FCCInput In = InQueue[0];
 		InQueue.RemoveAt(0);
 		ApplyInput(In);
+		bStepReal = true;   // 🔴 RI1 段 4: 持ち主が送った入力
 		LastIn = In;
 		AckSeq = In.Seq;
 		RepSince = 0;
 		++NetUsed;
 		return;
 	}
+	bStepReal = false;   // 🔴 RI1 段 4: 当て推量・入力なしの刻み = 長押しに数えない
 	// 当て推量: 前の入力で踏み、番号も 1 つ進める（その番号が遅れて届いたら捨てる）。上限を越えたら入力なしで踏む（番号は進めない = 持ち主が戻ったら続きから）
 	if (bNetFirstHold && AckSeq == 0) { FCCInput Z0; Z0.bBrake = (MoveKind == 1); ApplyInput(Z0); }   // 🔴 tune2: 最初の入力の前 = 番号は 0 のまま。🔴 tune9 段 1: 型 1 = 無入力は牛歩で進む = ブレーキで止めておく（予測の始まりの姿と合う・型 0 = 前のまま）
 	else if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
@@ -1986,6 +1994,29 @@ FORCENOINLINE void UXGearCCMovement::LogSpdStep(uint32 Seq)
 	       bBoosting ? 1 : 0, bProtoBoost ? 1 : 0, ProtoBounceN, ProtoReturnN, ProtoBounces, ProtoHitSerial, ProtoCapMps, float(L.X) / 100.f, float(-L.Y) / 100.f, float(UpdatedComponent->GetComponentRotation().Yaw), int32(MoveKind), bFlying ? 1 : 0, (DashT > 0.f) ? 1 : 0, StakeKStep, StkIn, StkD, StakeSlowLeftSec(), ClkStep);
 }
 
+// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 D・設計の監査 F-1・F-2）: ストアの長押しの数え。刻みは留めるだけ（96 と比べるのは規則）
+//   a 決めた後は離すまで数えない（解くのは「本物の入力の刻みで、買う長押しのビットが 0」の時だけ = 入力が途切れて空の入力で踏んだ刻みでは解かない）
+//   b 本物でない刻み（抜けの埋め・当て推量）は足さない。V の押した瞬間も本物の刻みだけで見る（途切れの後に 2 度立たない）
+void UXGearCCMovement::RdmCountStep()
+{
+	const bool bReal = bStepReal;
+	bStepReal = false;   // 次の刻みは、入力を置く所が立て直す
+	if (!bRdmBuy)
+	{
+		RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0;
+		if (bReal) { bRdmNeedRel = false; }
+	}
+	else if (bRdmNeedRel) { }
+	else if (RdmItem != RdmHoldItem) { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; RdmHoldGuessN = bReal ? 0 : 1; }
+	else if (bReal) { ++RdmHoldN; }
+	else { ++RdmHoldGuessN; }
+	if (bReal)
+	{
+		if (bRdmUse && !bPrevRdmUse && RdmUseEdge < 255) { ++RdmUseEdge; }
+		bPrevRdmUse = bRdmUse;
+	}
+}
+
 void UXGearCCMovement::StepOnce(float Dt)
 {
 	// 🔴 段 3: 動けない = この刻みの間だけ入力を捨ててブレーキ（サーバーも予測も同じ）。入力の欄そのものは書き潰さない = 刻みの終わりに戻す（監査 B-2:
@@ -2034,6 +2065,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 	// 🔴 監査 段 4 波 1 の B-2: 向きも刻みの中で留める（スキルのビットが立っている刻み = 向きが包みに乗っている刻み）
 	if (bSkillQ || bSkillE || bSkillF || bSkillAlt) { SkAimYawDeg = FireYawDeg; SkAimPitchDeg = FirePitchDeg; }
 	bPrevSkQ = bSkillQ; bPrevSkE = bSkillE; bPrevSkF = bSkillF; bPrevSkAlt = bSkillAlt;
+	RdmCountStep();   // 🔴 RI1 段 4: ストアの長押しの数え（整数だけ・運動の式は読まない）
 	const FRotator Rot = UpdatedComponent->GetComponentRotation();
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();
 	const FVector Right(-Fwd.Y, Fwd.X, 0.f);

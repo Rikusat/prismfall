@@ -2259,7 +2259,8 @@ namespace
 		N.FireYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.FireYawDeg) / 360.f * 65536.f) & 0xFFFF);
 		N.FirePitch = int16(FMath::Clamp(FMath::RoundToInt(In.FirePitchDeg * 100.f), -9000, 9000));
 		N.Bits |= (In.bSkillQ ? 32 : 0) | (In.bSkillE ? 64 : 0) | (In.bSkillF ? 128 : 0);
-		N.Bits2 = (In.bSkillAlt ? 1 : 0);
+		N.Bits2 = (In.bSkillAlt ? 1 : 0) | (In.bRdmUse ? 2 : 0) | ((In.bRdmBuy && In.RdmItem != 0) ? 4 : 0);   // 🔴 RI1 段 4
+		N.Rdm = (N.Bits2 & 4) ? In.RdmItem : uint8(0);
 		N.AimYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF);
 		N.AimFull = uint8(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255));
 		return N;
@@ -2281,6 +2282,7 @@ namespace
 		In.bSkillE = (N.Bits & 64) != 0;
 		In.bSkillF = (N.Bits & 128) != 0;
 		In.bSkillAlt = (N.Bits2 & 1) != 0;
+		In.bRdmUse = (N.Bits2 & 2) != 0; In.bRdmBuy = (N.Bits2 & 4) != 0 && N.Rdm != 0; In.RdmItem = In.bRdmBuy ? N.Rdm : uint8(0);   // 🔴 RI1 段 4
 		In.AimWorldYawDeg = float(N.AimYaw) * (360.f / 65536.f);
 		In.AimSteerFullDeg = float(N.AimFull) * 0.5f;
 		return In;
@@ -2376,7 +2378,7 @@ namespace
 	bool CCNeedDir(const FXGearCCNetInput& I) { return (I.Bits & (16 | 32 | 64 | 128)) != 0 || (I.Bits2 & 1) != 0; }   // 射撃・スキル
 	bool CCSameForNet(const FXGearCCNetInput& A, const FXGearCCNetInput& B)
 	{
-		if (A.Throttle != B.Throttle || A.Steer != B.Steer || A.Bits != B.Bits || A.Bits2 != B.Bits2) { return false; }
+		if (A.Throttle != B.Throttle || A.Steer != B.Steer || A.Bits != B.Bits || A.Bits2 != B.Bits2 || A.Rdm != B.Rdm) { return false; }
 		if (CCNeedAim(A) && (A.AimYaw != B.AimYaw || A.AimFull != B.AimFull)) { return false; }
 		if (CCNeedDir(A) && (A.FireYaw != B.FireYaw || A.FirePitch != B.FirePitch)) { return false; }
 		return true;
@@ -2415,6 +2417,7 @@ bool FXGearCCNetInputPack::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 		bool bB2 = I.Bits2 != 0;
 		Bit(bB2);
 		if (bB2) { Ar << I.Bits2; } else if (Ar.IsLoading()) { I.Bits2 = 0; }
+		if ((I.Bits2 & (4 | 8)) != 0) { Ar << I.Rdm; } else if (Ar.IsLoading()) { I.Rdm = 0; }   // 🔴 RI1 段 4: 品の番号 + 1（買う長押し・基金の長押しの時だけ 1 バイト）
 		if (CCNeedAim(I)) { Ar << I.AimYaw; Ar << I.AimFull; } else if (Ar.IsLoading()) { I.AimYaw = 0; I.AimFull = 0; }
 		if (CCNeedDir(I)) { Ar << I.FireYaw; Ar << I.FirePitch; } else if (Ar.IsLoading()) { I.FireYaw = 0; I.FirePitch = 0; }
 	}
@@ -2594,6 +2597,35 @@ bool AXGearCCPawn::MuzzleBlocked(const FVector& Muzzle) const
 	return GetWorld()->LineTraceSingleByObjectType(H, Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f), Muzzle, Obj, Q);
 }
 
+// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 C）: ストアの入力を運動の欄へ入れる（HUD の描画の中で作らない = xgear.CCHud 0 でも買える）。口の 16 が切 = 何も入れない
+#if !UE_BUILD_SHIPPING
+static FString GXGearCCRdmRigHold;
+static FAutoConsoleVariableRef CVarXGearCCRdmRigHold(TEXT("xgear.CCRdmRigHold"), GXGearCCRdmRigHold, TEXT("CC RI1 段 4 のリグ（手元・開発の版だけ）: 試合の時計で買う長押し / V を押す。形 = <始まりの秒>:<秒>:<品の番号 + 1 か v>[/...]（例 40:1.5:1/50:0.2:v）"), ECVF_Cheat);
+#endif
+void AXGearCCPawn::TickRdmInput(APlayerController* PC)
+{
+	if (!Move) { return; }
+	const AXGearCCGameState* Gs = AXGearCCGameState::Get(GetWorld());
+	if (!Gs || (Gs->RuleRi & 16) == 0) { Move->bRdmUse = false; Move->bRdmBuy = false; Move->RdmItem = 0; return; }
+	bool bUse = false, bBuy = false; uint8 Item = 0;
+#if !UE_BUILD_SHIPPING
+	if (!GXGearCCRdmRigHold.IsEmpty())
+	{
+		const float Tm = Gs->Elapsed();
+		TArray<FString> Parts; GXGearCCRdmRigHold.ParseIntoArray(Parts, TEXT("/"));
+		for (const FString& Pt : Parts)
+		{
+			TArray<FString> F; Pt.ParseIntoArray(F, TEXT(":"));
+			if (F.Num() < 3) { continue; }
+			const float T0 = FCString::Atof(*F[0]), Du = FCString::Atof(*F[1]);
+			if (Tm < T0 || Tm >= T0 + Du) { continue; }
+			if (F[2] == TEXT("v")) { bUse = true; } else { bBuy = true; Item = uint8(FMath::Clamp(FCString::Atoi(*F[2]), 0, 255)); }
+		}
+	}
+#endif
+	Move->bRdmUse = bUse; Move->bRdmBuy = bBuy && Item != 0; Move->RdmItem = Move->bRdmBuy ? Item : uint8(0);
+}
+
 void AXGearCCPawn::TickFireInput()
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -2639,6 +2671,7 @@ void AXGearCCPawn::TickFireInput()
 	Move->bSkillE = PC->IsInputKeyDown(EKeys::E);
 	Move->bSkillF = PC->IsInputKeyDown(EKeys::F);
 	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton) && !XGearCCCfg::StoreOpen() && !XGearCCCfg::MapStopsAim();   // 🔴 HUD4 段 B: 右長押し = 予約の見え
+	TickRdmInput(PC);   // 🔴 RI1 段 4: ストアの入力（V・買う長押し・品の番号）
 	if (XGearCCSimStat::NetAutoSkill())
 	{
 		// 試し（段 4）: 試合の時計の 12 秒の周期で押す（サーバーの台本 5 の 減速 3〜6・麻痺 8〜9.5 と重ならない所）
@@ -2882,6 +2915,7 @@ void AXGearCCPawn::TickNet(float Dt)
 	{
 		if (Want == EM::ServerRemote) { Move->ResetNet(); }
 		Move->NetMode = Want;
+		Move->RdmReset();   // 🔴 RI1 段 4（設計の監査 F-3）: 役が替わった = 長押しの数を消す
 	}
 	if (Want == EM::ServerRemote) { Move->bNetWaitAllow = XGearCCCfg::NetWaitAllow(); Move->bNetFirstHold = XGearCCCfg::NetFirstHold(); }   // p250c: 口は設定の表・運動は欄だけ読む
 	NetAge += Dt;
@@ -3669,6 +3703,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (Move->bProto) { CCProtoFillTable(Move->Proto, RoleIdx); }
 		Move->SpdLogEvery = (GXGearCCSpdLog > 0 && (Move->NetMode == UXGearCCMovement::ECCNetMode::ServerRemote || Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn || Move->bScript || (Move->NetMode == UXGearCCMovement::ECCNetMode::Local && bMe && IsPlayerControlled() && !Move->bBotIn))) ? GXGearCCSpdLog : 0;   // 🔴 tune9 段 1 の道具 ②
 	}
+	// 🔴 RI1 段 4（設計の監査 F-3）: ストアの入力は毎回り消してから、入力を読む枝（TickFireInput → TickRdmInput）が入れ直す = Esc の画面・リグ・持ち主の居ない機体に古い「買う長押し」が残らない
+	if (Move) { Move->bRdmUse = false; Move->bRdmBuy = false; Move->RdmItem = 0; }
 	if (IsFrozenByShell())
 	{
 		SetDrive(0.f, 0.f, true);

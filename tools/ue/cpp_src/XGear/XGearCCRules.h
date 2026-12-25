@@ -300,4 +300,7 @@ private:
 	int32 RiSlowOnN = 0;
 	double RiStakeSlowSecDecoy = 0.0;
 	double RiFieldAirSec = 0.0, RiFieldHighSec = 0.0;             // 🔴 段 2b の計器: 円の内に居たが 宙に居て / 床の高さの外で 効かなかった敵の秒
+	// 🔴 RI1 段 4（DESIGN_ri1.md §16.17・XGearCCRedeem.cpp）: 財布・購入・ポーチ（xgear.CCRi のビット 16）。足した欄 = クラスの末尾
+	void TickRedeem(float Dt);
+	int32 RdmHoldDoneN = 0, RdmHoldDeadN = 0, RdmHoldResetN = 0;   // 計器: 長押しが満ちた回数・そのうち倒れている間・撃破と復帰で 0 に戻した回数
 };

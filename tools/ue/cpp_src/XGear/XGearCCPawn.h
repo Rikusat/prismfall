@@ -154,6 +154,8 @@ public:
 	float ShieldL[2] = { 0.f, 0.f }; uint8 ShieldBreakN = 0; float ShieldSec = 0.f; int32 ShieldBreaks = 0; float ShieldAbsorbed = 0.f;   // 後ろ 3 つ = 記録 M4（1 以上あった秒・割れた回数・吸った量）
 	float ShieldSum() const { return ShieldL[0] + ShieldL[1]; }
 	float ShieldAliveSec = 0.f; bool bShDemoDone = false;   // 記録 M4 の分母（試合の間 生きていた秒）・試しの口 xgear.CCShieldDemo（出撃ごとに 1 回）
+	// 🔴 RI1 段 4（サーバーだけ・複製しない・Sk の外 = 復帰で戻さない）: ストア。書くのは規則（XGearCCRedeem.cpp）だけ
+	bool bRdmPrevDead = false;
 	// 手元の控え（複製しない）: 自分が当てた敵 → (届いたシールド, 「割れた」が届いた実時間の秒〔無い = −1000〕)。HitSeen と同じ寿命（棒の 2 秒）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2f> HitSeenSh;
 	uint8 ShieldBrokeFoeSeq = 0; TWeakObjectPtr<AXGearCCPawn> ShieldBrokeFoe;   // 手元: 自分が敵のシールドを割った（HUD が変わり目を見る = 知らせの行と音）
@@ -188,7 +190,8 @@ public:
 	float NetLeadSec() const;         // 🔴 クライアントの自機がサーバーより先を踏んでいる分（秒）。時刻で入り切りする物（壁・区画）が使う。ほかは 0
 	bool InOwnBaseZone() const;       // 自陣の拠点の区画の中（撃てない・回復する）= 盤面の表 + チーム（両側で同じ）
 	bool MuzzleBlocked(const FVector& Muzzle) const; // 船体の中心 → 砲口 の間に世界の物が在る（壁に鼻先を付けている）= その発は出ない
-	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
+	void TickFireInput();
+	void TickRdmInput(class APlayerController* PC);   // 🔴 RI1 段 4: ストアの入力             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
 	UFUNCTION(NetMulticast, Unreliable) void MultiFire(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon);   // 見せ弾（全員）
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
 	UFUNCTION(Client, Unreliable) void ClientFoeHP(AXGearCCPawn* Target, int32 HPq);   // 🔴 当てた敵の HP（当てた本人だけ・docs/78 §5i-3）= 棒の 2 秒の値

@@ -171,6 +171,18 @@ public:
 	bool bNoBoost = false;         // ブースト不可
 	bool bPrevSkQ = false, bPrevSkE = false, bPrevSkF = false, bPrevSkAlt = false;   // 前の刻みの押し（状態の欄）
 	uint8 SkillEdge = 0;           // 押した瞬間の留め（1 Q / 2 E / 4 F / 8 右クリック）・離した瞬間（16 Q / 32 E / 64 F / 128 右クリック）= 刻みが立てる・サーバーの規則が読んで消す
+	// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 D・DESIGN_redeem §6.1b）: ストアの入力（刻みが運ぶ）と長押しの数え。運動の式は読まない。数える欄はサーバーの値だけを規則が読む
+	//    （クライアントの同じ欄は踏み直しで増えすぎる = だれも読まない）。運動の状態（FCCMoveState）にも持ち主の正解にも入れない
+	bool bRdmUse = false, bRdmBuy = false; uint8 RdmItem = 0;
+	int32 RdmHoldN = 0;            // 「買う長押し + 同じ品の番号」が続いた本物の入力の刻みの数（規則が 96 と比べる）
+	int32 RdmHoldGuessN = 0;       // その間に数えなかった刻み（抜けの埋め・当て推量）= 計器
+	uint8 RdmHoldItem = 0;         // 数えている品の番号 + 1
+	bool bRdmNeedRel = false;      // 決めた後 = 買う長押しのビットが 0 になるまで数えない（品の番号が変わっても解かない）
+	uint8 RdmUseEdge = 0;          // V の押した瞬間の数（規則が読んで 0 に戻す）
+	bool bPrevRdmUse = false;
+	bool bStepReal = false;        // この刻みの入力は持ち主が送った本物（設計の監査 F-2: 既定 偽。立てるのは 2 か所 = サーバーが本物の入力を使った枝・入力の列を通らない自機の枝。刻みの終わりに偽へ戻す = 固定の刻みでない道・自己試験・踏み直しは数えない）
+	void RdmCountStep();           // 刻みの中の数え（StepOnce が呼ぶ・別の関数 = 前の式の並びを変えない）
+	void RdmReset() { RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
 	// 🔴 段 4 波 4: 外からの押し（サーバーの規則が書く = 突進が触れた・ゲートインパクト・倒れる橋）。ExtT0 秒で直線に 0 へ
 	float ExtVX = 0.f, ExtVY = 0.f, ExtT = 0.f, ExtT0 = 0.f;
 	void AddPush(const FVector2D& DirW, float V0Cm, float Sec) { const FVector2D D = DirW.GetSafeNormal(); ExtVX = float(D.X) * V0Cm; ExtVY = float(D.Y) * V0Cm; ExtT = Sec; ExtT0 = Sec; ++PushesIn; }
@@ -313,6 +325,7 @@ public:
 		bool bFire = false;
 		float FireYawDeg = 0.f, FirePitchDeg = 0.f;
 		bool bSkillQ = false, bSkillE = false, bSkillF = false, bSkillAlt = false;
+		bool bRdmUse = false, bRdmBuy = false; uint8 RdmItem = 0;   // 🔴 RI1 段 4: V・買う長押し・品の番号 + 1
 		uint32 Seq = 0;
 	};
 	struct FCCMoveState

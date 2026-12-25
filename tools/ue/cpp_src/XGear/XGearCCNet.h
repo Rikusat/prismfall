@@ -20,6 +20,8 @@ struct FXGearCCNetInput
 	UPROPERTY() uint16 FireYaw = 0;   // 撃つ向き（世界のヨー）0〜65535 = 0〜360°
 	UPROPERTY() int16 FirePitch = 0;  // 撃つ向きのピッチ × 100（0.01° 刻み・±90°）
 	UPROPERTY() uint8 Bits2 = 0;      // 🔴 段 4: 1 右クリック（Bits の 32 = Q・64 = E・128 = F）
+	// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 C）: Bits2 の 2 = V（ポーチの V の品を使う）/ 4 = 買う長押し / 8 = 基金の長押し（段 6・今は立てない）。Rdm = 品の番号 + 1（0 = 無い）= Bits2 の 4・8 の時だけ送る
+	UPROPERTY() uint8 Rdm = 0;
 };
 
 // 🔴 段 4: 入力の包み（上りの通信量 = docs/86 §9 の線 4 KB/s。実測 7.2 KB/s → 差分の形）。自前の NetSerialize = XGearCCPawn.cpp

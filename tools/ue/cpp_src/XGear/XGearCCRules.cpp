@@ -237,7 +237,7 @@ void UXGearCCRules::StartPlaying()
 	GS->MatchStartTime = Now();
 	SetFrozenAll(false);
 	// 🔴 監査 段 4 波 1: 出撃の秒読みの間に溜まった押し（刻みは秒読みの間も留める）を消す = 押していないのに出撃の瞬間にスキルが出ない
-	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->SkillEdge = 0; } } }
+	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->SkillEdge = 0; P->Move->RdmReset(); } } }   // 🔴 RI1 段 4（設計の監査 F-4）: 秒読みの間の長押しも消す
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=0.00 相 = 試合（出撃）"));
 }
 
@@ -2865,6 +2865,7 @@ void UXGearCCRules::Tick(float Dt)
 	}
 	AdoptLateJoiners();
 	TickTest();
+	if ((RRi & 16) != 0) { TickRedeem(Dt); }   // 🔴 RI1 段 4: ストア（復帰の処理の前 = DESIGN_ri1.md §16.17 E）。口 16 が切 = 呼ばない
 	TickRespawn();
 	TickBases(Dt);
 	TickSkills(Dt);
