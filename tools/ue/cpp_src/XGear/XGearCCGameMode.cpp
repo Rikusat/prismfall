@@ -684,6 +684,13 @@ void AXGearCCGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	Brd().EnsureLayout();
+#if !UE_BUILD_SHIPPING
+	{
+		// 🔴 RI1 段 3（台帳 C-458 の確かめ）: 起動の引数 -XGearCCPlayerTeam=1 = 人の入るチームを B に（開発の版だけ・製品の版に無い）。口でなく引数 = 世界の始めに読む（-ExecCmds は最初のフレームの後）
+		int32 Pt = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-XGearCCPlayerTeam="), Pt)) { PlayerTeam = FMath::Clamp(Pt, 0, 1); UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 起動の引数 -XGearCCPlayerTeam = %d → 人の入るチーム %d"), Pt, PlayerTeam); }
+	}
+#endif
 	// 🔴 docs/100 §7.1: 世界の始めに 1 回決める（1 試合目はこの色・2 試合目からは試合の始めに引き直す）
 	GXGearCCColorWorld = GetWorld(); GXGearCCColorMatches = 0; GXGearCCColorLastMode = GXGearCCTeamColor;
 	XGearCCDecideBlue(GetWorld(), PlayerTeam, true, TEXT("世界の始め"));

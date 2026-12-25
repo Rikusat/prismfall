@@ -157,6 +157,10 @@ namespace XGearCCCfg
 	int32 RoleDroneWarn();              // xgear.CCRoleDroneWarn（1 = ドローンに狙われて近い本人の SeenBits 4 を書く）
 	float DroneWarnM();                 // xgear.CCDroneWarnM（近いと数える距離 m）
 	int32 Ri();                         // 🔴 RI1 段 2: xgear.CCRi（サーバーの規則が読む・1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0）
+	bool LocalUnknown(const class UWorld* W);     // 🔴 RI1 段 3（台帳 C-458）: クライアントで手元の人の機体がまだ届いていない = 敵味方で門を分ける見えは「全部 敵」に倒す
+	int32 LocalTeamTrue(const class UWorld* W);   // 手元の人の機体の本当のチーム（届いていなければ −1・リグを見ない）
+	void NoMeNote(const class UWorld* W, int32 Site, int32 VictimTeam, bool bAsAlly);   // 計器（開発の版だけ）: 門 0 当たりの光 / 1 撃破の見せ場 / 2 杭の穴
+	void NoMeTick(const class UWorld* W, float Dt);                                      // 計器: 本当の窓のフレームを数え、行 [CC-NOME] を出す
 	int32 RiOf(const class UWorld* W);  // 🔴 RI1 段 2: 全員に配られた技の規則のビット（GameState::RuleRi）
 	int32 TuneOf(const class UWorld* W);   // 全員に配られたビット（GameState::Rule5t の上の 8 ビット）= 手元の見えが読む
 	const struct XGearCC::FWeapon& WeaponOf(int32 Role, int32 TuneBits);   // 役とビットから武器の行（xgear.CC5tP の上書きつき）

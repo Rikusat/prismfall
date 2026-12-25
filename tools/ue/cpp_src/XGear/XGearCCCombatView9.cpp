@@ -31,6 +31,10 @@ namespace
 	int32 GRiVfx = 15;   // 🔴 RI1 段 2c（Rb 2026-12-25 01:29 = 4 つとも合格・壁の新しい見えを既定に）: 前 = 7
 	FAutoConsoleVariableRef CVarRiVfx(TEXT("xgear.CCRiVfx"), GRiVfx,
 		TEXT("CC RI1 VFX の磨き込みの見え（ビット 1 スローフィールドの床と杭 / 2 オーバードライブの金のオーラ / 4 回復の弾 / 8 壁）。既定 15 = 4 つとも新しい見え（Rb 2026-12-25）。7 = 壁だけ今までの見え / 0 = 全部 段 2b までの見え（規則・網・判定は変わらない）"));
+	// 🔴 RI1 段 3（Rb 2026-12-25 09:2x・docs/96 §6.18）: スローフィールドの床の氷の膜。既定 0 = 描かない（約 −0.6 ms・画でほとんど見分けが付かない）。1 = 前の見え（膜あり = Rb 01:29 の合格の見え）
+	int32 GX5Film = 0;
+	FAutoConsoleVariableRef CVarX5Film(TEXT("xgear.CCRiFilm"), GX5Film,
+		TEXT("CC RI1 段 3: スローフィールドの床の氷の膜。0 = 描かない（既定・Rb 2026-12-25）/ 1 = 描く（前の見え）。杭・かけら・板氷・冷気・霜は変わらない（規則・網・判定も変わらない）"));
 #if !UE_BUILD_SHIPPING
 	int32 GX5Skip = 0;
 	FAutoConsoleVariableRef CVarX5Skip(TEXT("xgear.CCRiVfxSkip"), GX5Skip,
@@ -239,13 +243,16 @@ void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld
 	const AActor* Me = PC->GetViewTarget();
 	struct FHole { float D; FLinearColor V; };
 	TArray<FHole, TInlineAllocator<16>> C;
+	const bool bUnkL = XGearCCCfg::LocalUnknown(GetWorld());   // 🔴 RI1 段 3（C-458）: 手元の機体が届く前は全部 敵 = 見通しの門を通った機体だけ
 	for (const AXGearCCPawn* P : FrPawns)
 	{
 		if (!P || P == Me || P->bDead || P->IsLookGone() || P->IsHidden()) { continue; }
 		const FVector L = P->GetActorLocation();
 		const float Dc = float(FVector::Dist2D(Cp, L));
 		if (Dc < float(FVector::Dist2D(Cp, Fld)) - Rcm || Dc > 9000.f) { continue; }   // 場より手前 = 杭はその機体の後ろ
-		if (P->Team != LocalTeam)
+		const bool bAllyX = !bUnkL && P->Team == LocalTeam;
+		XGearCCCfg::NoMeNote(GetWorld(), 2, P->Team, bAllyX);
+		if (!bAllyX)
 		{
 			const FGapPawn* G = GapP.Find(P);
 			if (!G || G->SeenNext <= 0.f || !G->bSeen) { ++NX5Hole[1]; continue; }
@@ -254,7 +261,7 @@ void AXGearCCCombatView::X5Holes(UMaterialInstanceDynamic* M, const FVector& Fld
 			if (G->SeenNext - float(GetWorld()->GetTimeSeconds()) > 0.195f && !XGearCCVfx::FoeSeen(GetWorld(), P, LocalTeam)) { ++NX5Hole[2]; }   // 計器: 門を測ったコマに、生の見通しで数え直す
 #endif
 		}
-		C.Add({ Dc + (P->Team == LocalTeam ? 1.0e5f : 0.f), FLinearColor(float(L.X), float(L.Y), float(L.Z), FMath::Max(P->HullLenM, P->HullWidM) * 50.f * 0.92f) });
+		C.Add({ Dc + (bAllyX ? 1.0e5f : 0.f), FLinearColor(float(L.X), float(L.Y), float(L.Z), FMath::Max(P->HullLenM, P->HullWidM) * 50.f * 0.92f) });
 	}
 	C.Sort([](const FHole& A, const FHole& B) { return A.D < B.D; });
 	static const FName Hn[4] = { FName(TEXT("H0")), FName(TEXT("H1")), FName(TEXT("H2")), FName(TEXT("H3")) };
@@ -416,7 +423,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 6.f), FVector(F.Rm / 14.f));   // +6 cm = 床に描いた白い線（盤面の線 = 床から +4 cm）が氷の膜（いちばん低い所 1 cm）の上へ出ない高さ
 	UTexture2D* Fm = X5FloorMap(F, Age);
 	auto Mp = [Fm](UMaterialInstanceDynamic* M) { if (M && Fm) { M->SetTextureParameterValue(TEXT("FMap"), Fm); } return M; };
-	if ((GX5Skip & 1) == 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, Age > 0.40f ? 4 : 0, 1.05f, 0)); }
+	if ((GX5Skip & 1) == 0 && GX5Film != 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, Age > 0.40f ? 4 : 0, 1.05f, 0)); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
 	const int32 Still = (Age > 1.95f && Ek < 0.f && (GX5Sh & 16) == 0) ? 4 : 0;   // 凍り終わり（いちばん遅い板 = 1.75 秒）〜終わりの始まり = 形が動かない。見比べ = xgear.CCRiVfxShadow に 16 を足すと前の描き方
 	// 影 = 影だけの軽い網 2 つ（杭・大きい板氷・Nanite）が落とす。前は見える網（Nanite でない）が落としていて、1 つでも在ると影のための別の描き方が動き、約 0.24 ms が固定で掛かっていた。生えるのと終わりは高さを縮めて合わせる

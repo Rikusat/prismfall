@@ -8,6 +8,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCGameState.h"   // 🔴 docs/78 §5z-15: TuneOf
 #include "Engine/World.h"
+#include "EngineUtils.h"   // RI1 段 3: TActorIterator（計器 NoMeTick）
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPlatform.h"   // 🔴 段 6: 設定の置き場
@@ -206,10 +207,84 @@ void FillMove(int32 RoleIdx, UXGearCCMovement* M)
 	M->bBoostInfinite = (GXGearCCBoostInf != 0);
 }
 
+// 🔴 RI1 段 3（台帳 C-458・docs/86 N-10）: クライアントで、手元の人の機体（と設定）がまだ届いていない間は、手元のチームを決められない。
+//    LocalTeam はその間 0 を返す = チーム 1 で入った手元は、チーム 0 の敵を味方と読む。敵味方で門を分ける見え（当たりの光・撃破の見せ場・杭の穴）は、
+//    この関数が true の間「全部 敵 = 見通しの門を通す」に倒す（LocalTeam の返す値は変えない = 読む所が 40 在る）。
+//    開発の版だけのリグ: xgear.CCRigNoMe 1 = 届く前の窓を作る（LocalTeam も 0 を返す）/ xgear.CCLocalGuard 0 = 守りを切る（陰性対照）
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCRigNoMe = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigNoMe(TEXT("xgear.CCRigNoMe"), GXGearCCRigNoMe, TEXT("CC test rig (RI1 s3 / C-458): 1 = on a client, behave as if the local pawn has not arrived (LocalTeam returns 0). 0 = off"), ECVF_Cheat);
+static int32 GXGearCCLocalGuard = 1;
+static FAutoConsoleVariableRef CVarXGearCCLocalGuard(TEXT("xgear.CCLocalGuard"), GXGearCCLocalGuard, TEXT("CC test rig (RI1 s3 / C-458): 0 = turn the 'local pawn not arrived' guard off (negative control). 1 = on (default)"), ECVF_Cheat);
+static int32 GNoMe[3][4] = { { 0 } };            // 門ごと: 窓の中で通った / 敵として扱った / 味方として扱った / そのうち本当は敵（リグの時だけ分かる）
+static int32 GNoMeWin[3] = { 0, 0, 0 };          // 本当の窓: フレーム / ほかの機体が在ったフレーム / 窓が閉じた（1）
+static float GNoMeWinSec = 0.f, GNoMeLogT = 0.f; static int32 GNoMeLogSum = -1;
+#endif
+int32 LocalTeamTrue(const UWorld* W)
+{
+	if (!W) { return -1; }
+	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It->Get();
+		if (PC && PC->IsLocalController())
+		{
+			const AXGearCCPawn* P = Cast<AXGearCCPawn>(PC->GetPawn());
+			return (P && P->ConfigSerial > 0) ? int32(P->Team) : -1;
+		}
+	}
+	return -1;
+}
+bool LocalUnknown(const UWorld* W)
+{
+	if (!W || W->GetNetMode() != NM_Client) { return false; }   // 親・スタンドアロン・描かないサーバー = 前のまま（手元の機体は世界の始めから在る / 見えを描かない）
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCLocalGuard == 0) { return false; }
+	if (GXGearCCRigNoMe != 0) { return true; }
+#endif
+	return LocalTeamTrue(W) < 0;
+}
+void NoMeNote(const UWorld* W, int32 Site, int32 VictimTeam, bool bAsAlly)
+{
+#if !UE_BUILD_SHIPPING
+	if (!W || W->GetNetMode() != NM_Client || Site < 0 || Site > 2) { return; }
+	const int32 Tt = LocalTeamTrue(W);
+	if (Tt >= 0 && GXGearCCRigNoMe == 0) { return; }   // 窓の外
+	++GNoMe[Site][0];
+	if (!bAsAlly) { ++GNoMe[Site][1]; }
+	else { ++GNoMe[Site][2]; if (Tt >= 0 && VictimTeam != Tt) { ++GNoMe[Site][3]; } }
+#endif
+}
+void NoMeTick(const UWorld* W, float Dt)
+{
+#if !UE_BUILD_SHIPPING
+	if (!W || W->GetNetMode() != NM_Client) { return; }
+	const int32 Tt = LocalTeamTrue(W);
+	if (Tt < 0)
+	{
+		++GNoMeWin[0]; GNoMeWinSec += Dt;
+		for (TActorIterator<AXGearCCPawn> It(const_cast<UWorld*>(W)); It; ++It) { ++GNoMeWin[1]; break; }
+	}
+	const bool bClosed = (Tt >= 0 && GNoMeWin[2] == 0);
+	if (bClosed) { GNoMeWin[2] = 1; }
+	GNoMeLogT += Dt;
+	const int32 Sum = GNoMe[0][0] + GNoMe[1][0] + GNoMe[2][0];
+	if (bClosed || (GNoMeLogT >= 10.f && (Sum != GNoMeLogSum || GXGearCCRigNoMe != 0)))
+	{
+		GNoMeLogT = 0.f; GNoMeLogSum = Sum;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NOME] %s ｜ 手元の本当のチーム %d・リグ xgear.CCRigNoMe %d・守り xgear.CCLocalGuard %d ｜ 本当の窓（手元の機体が届く前）%d フレーム・%.3f 秒・そのうちほかの機体が在った %d フレーム ｜ 窓の中の門〔通った / 敵として = 見通しの門へ / 味方として / 🔴 そのうち本当は敵〕: 当たりの光 %d / %d / %d / %d・撃破の見せ場 %d / %d / %d / %d・杭の穴 %d / %d / %d / %d"),
+		       bClosed ? TEXT("手元の機体が届いた") : TEXT("10 秒ごと"), Tt, GXGearCCRigNoMe, GXGearCCLocalGuard, GNoMeWin[0], GNoMeWinSec, GNoMeWin[1],
+		       GNoMe[0][0], GNoMe[0][1], GNoMe[0][2], GNoMe[0][3], GNoMe[1][0], GNoMe[1][1], GNoMe[1][2], GNoMe[1][3], GNoMe[2][0], GNoMe[2][1], GNoMe[2][2], GNoMe[2][3]);
+	}
+#endif
+}
+
 int32 LocalTeam(const UWorld* W)
 {
 	// 手元の自機のチーム = 最初のローカルのプレイヤーコントローラーの機体の Team。居なければ 0（描かないサーバーの世界 = 手元のコントローラーが居ない）
 	if (!W) { return 0; }
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCRigNoMe != 0 && W->GetNetMode() == NM_Client) { return 0; }   // リグ: 届く前の窓と同じ値
+#endif
 	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
 	{
 		const APlayerController* PC = It->Get();
@@ -851,7 +926,7 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
-int32 Ri() { return GXGearCCRi & 7; }
+int32 Ri() { return GXGearCCRi & 15; }   // 🔴 RI1 段 3: 8 = エナジーシールド（技の口は下 3 ビット = 読む側が & 7 で分ける）
 // 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
 static int32 GXGearCCVoKillTeam = 1;
 static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーが読む（手元は、サーバーが味方だけに配る器に載せる印に従う = 形 A ではサーバーに入れる）。試合の前に入れる（試合中に替えると、替えた後の、チームごとの最初の撃破 1 つが鳴らない・二重に鳴る事がある）"));

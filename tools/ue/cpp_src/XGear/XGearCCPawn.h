@@ -32,7 +32,7 @@ struct FXGearCCSkillState
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 🔴 当てた敵の HP を送った相手ごとの時刻と送り残し（同じ相手へは 0.1 秒に 1 回 = ドローンは毎刻み当たる）。監査 段 4 波 4 B-3: 前は相手 1 つ = 別の敵に当てると送り残しが落ちた
-	struct FFoeHpSlot { TWeakObjectPtr<class AXGearCCPawn> T; float At = -1000.f; bool bPend = false; int32 Sent = -1; };   // Sent = 当てた本人へ送った数（bot の目はこれを読む = 監査 段 5 a B-3）
+	struct FFoeHpSlot { TWeakObjectPtr<class AXGearCCPawn> T; float At = -1000.f; bool bPend = false; int32 Sent = -1; int32 SentSh = -1; bool bBroke = false; };   // 🔴 RI1 段 3: SentSh = 送ったシールド（−1 = 送っていない）・bBroke = 「割れた」を送るまで留める   // Sent = 当てた本人へ送った数（bot の目はこれを読む = 監査 段 5 a B-3）
 	FFoeHpSlot FoeHp[4];
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
@@ -149,6 +149,10 @@ public:
 	UPROPERTY(Replicated) uint8 AltBits = 0;
 	UPROPERTY(Replicated) uint8 AltYaw8 = 0;
 	bool IsCloaked() const { return (AltBits & 1) != 0; }
+	// 🔴 RI1 段 3（サーバーだけ・複製しない・Sk の外 = 復帰で戻さない = docs/100 §1.3 の 2）: エナジーシールドの層（0 = ふつう / 1 = 仮の層〔サージコンデンサ = 第 1 波・先に削られる〕）と割れた回数。
+	//    書くのは規則だけ（ダメージの口・撃破・試しの口）。配る先 = 持ち主（NetSkill.Shield）・味方（器の AllyHP.Sh）・当てた本人（ClientFoeHP の詰めた値）
+	float ShieldL[2] = { 0.f, 0.f }; uint8 ShieldBreakN = 0; float ShieldSec = 0.f; int32 ShieldBreaks = 0; float ShieldAbsorbed = 0.f;   // 後ろ 3 つ = 記録 M4（1 以上あった秒・割れた回数・吸った量）
+	float ShieldSum() const { return ShieldL[0] + ShieldL[1]; }
 	uint8 MisfireN = 0; float MisfireNextT = -1.f;   // 🔴 docs/78 §5z-26（サーバーだけ・複製しない）: 分身を割った回数 → NetSkill.MisfireSeq（持ち主だけ）・次に数えてよい時刻。Sk の外 = 復帰で 0 に戻らない（戻ると手元が「変わった」と読む）
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）

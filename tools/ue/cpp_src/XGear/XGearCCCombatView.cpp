@@ -439,6 +439,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 段 4: 帯（ビーム）と区画が在る間は描く
 	bool bSkillGeom = false;
 	const int32 LocalTeamEarly = XGearCCCfg::LocalTeam(W);
+	XGearCCCfg::NoMeTick(W, DeltaSeconds);   // 🔴 RI1 段 3（C-458）の計器（開発の版だけ・クライアントだけ）
 	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
 	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
 	// 🔴 段 6（17 項の 17）: 倒れる橋の床の印 = 終盤の 20 秒前（4:40）から、橋が倒れ切るまで

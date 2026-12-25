@@ -450,7 +450,9 @@ int32 HullLosN(UWorld* W, const AXGearCCPawn* P, const FVector& CamP)
 void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 {
 	if (!On(W) || !Victim) { return; }
-	if (Victim->Team != LocalTeam)
+	const bool bAllyK = !XGearCCCfg::LocalUnknown(W) && Victim->Team == LocalTeam;   // 🔴 RI1 段 3（C-458）: 手元の機体が届く前は全部 敵 = 見通しの門へ
+	XGearCCCfg::NoMeNote(W, 1, Victim->Team, bAllyK);
+	if (!bAllyK)
 	{
 		const bool bSeen = FoeSeen(W, Victim, LocalTeam);
 		if (bSeen) { ++KillFoeSeenN; } else { ++KillFoeHiddenN; }
@@ -467,7 +469,9 @@ void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 bool HitFlashGate(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 {
 	if (!W || !Victim) { return false; }
-	if (Victim->Team == LocalTeam) { ++HitAllyN; return true; }
+	const bool bAllyH = !XGearCCCfg::LocalUnknown(W) && Victim->Team == LocalTeam;   // 🔴 RI1 段 3（C-458）: 手元の機体が届く前は全部 敵 = 見通しの門へ
+	XGearCCCfg::NoMeNote(W, 0, Victim->Team, bAllyH);
+	if (bAllyH) { ++HitAllyN; return true; }
 	const bool bSeen = FoeSeen(W, Victim, LocalTeam);
 	if (bSeen) { ++HitFoeSeenN; } else { ++HitFoeHiddenN; }
 	if (!bSeen && GHitLos != 0) { ++HitFoeSkippedN; return false; }

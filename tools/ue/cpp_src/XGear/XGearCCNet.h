@@ -70,6 +70,9 @@ struct FXGearCCNetSkill
 	UPROPERTY() float HeatUntil = 0.f;    // 過熱の終わり（オーバードライブの終わり + 1.5 秒）
 	UPROPERTY() TObjectPtr<class AXGearCCPawn> QLock = nullptr;   // 回復の弾のロックの相手（Q を押している間・変わった時だけ書く）
 	UPROPERTY() float SlowOwnEnd = 0.f;   // 自分のスローフィールドの終わりの時刻 = 機体が自分の場を運動へ入れない（両側で同じ）
+	// 🔴 RI1 段 3（DESIGN_ri1.md §16.9・docs/100 §1）: エナジーシールド（持ち主だけ）。Shield = 層の和（0〜）・ShieldBreakSeq = 割れた回数（8 ビットで回る = 手元の合図が変わり目を見る・撃破の 0 は数えない）
+	UPROPERTY() uint16 Shield = 0;
+	UPROPERTY() uint8 ShieldBreakSeq = 0;
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る

@@ -1821,7 +1821,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickTeamHP();
 	FFLogT += Dt;
-	if (RRi != 0) { RiLogT += Dt; if (RiLogT >= 30.f) { RiLogT = 0.f; LogRi(TEXT("30 秒ごと")); } }   // 🔴 RI1 段 2 の計器 [CC-RI]
+	if ((RRi & 7) != 0) { RiLogT += Dt; if (RiLogT >= 30.f) { RiLogT = 0.f; LogRi(TEXT("30 秒ごと")); } }   // 🔴 RI1 段 2 の計器 [CC-RI]
 	if (FFLogT >= 10.f) { FFLogT = 0.f; LogFF(TEXT("10 秒ごと")); }   // 🔴 [CC-FF] 誤射なしの行（無人の試合も同じ行）
 	// 🔴 段 6: 点の推移（10 秒ごと・試合の頭から = リザルトの線）
 	if (InPlay() && GS->Elapsed() >= 10.f * float(GS->ScoreHistA.Num()))
@@ -2504,7 +2504,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0)
 			| (((RTune & 128) != 0 && Now() < K.BreakBuffUntil && !P->bDead) ? 16 : 0) | (((RTune & 128) != 0 && P->Move->PanT > 0.f && !P->bDead) ? 32 : 0);   /* 🔴 docs/78 §5z-17: 16 = アーマーブレイクの構え（使った本人のオーラ）/ 32 = 加速パネルの加速中（見えだけ）*/
-		if (RRi != 0)   // 🔴 RI1 段 2（§14.2・§14.4・段 2b）: 128 場の上か出て 2 秒の内で遅い / 256 オーバードライブ / 512 過熱（口 0 = 前の式のまま）
+		if ((RRi & 7) != 0)   // 🔴 RI1 段 2（§14.2・§14.4・段 2b）: 128 場の上か出て 2 秒の内で遅い / 256 オーバードライブ / 512 過熱（口 0 = 前の式のまま）
 		{
 			P->StatusBits = uint16(P->StatusBits | RiStatusBits(P));
 			// 🔴 実装の監査 2 巡目 破-3: 数えるのは本物の機体だけ（分身 = 遅かった秒を別の数へ）。触れた回数 = 触れ始め（サーバーの触れた刻みの数が増えたフレーム・前の触れから 0.25 秒より後）
@@ -2589,6 +2589,6 @@ void UXGearCCRules::TickSkills(float Dt)
 		case 2: P->NetSkill.ReadyQ = ((RTune & 32) != 0) ? K.PanelReadyAt : 0.f; P->NetSkill.ReadyE = 0.f; break;   // 🔴 docs/78 §5z-15: Q = 加速パネルの再使用
 		default: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = 0.f; break;
 		}
-		if (RRi != 0) { RiNetSkill(P); }   // 🔴 RI1 段 2: オーバードライブ・過熱の終わり・ロックの相手・再使用（持ち主だけ・変わり目だけ）
+		if ((RRi & 7) != 0) { RiNetSkill(P); }   // 🔴 RI1 段 2: オーバードライブ・過熱の終わり・ロックの相手・再使用（持ち主だけ・変わり目だけ）
 	}
 }

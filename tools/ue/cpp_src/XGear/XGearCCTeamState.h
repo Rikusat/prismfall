@@ -26,6 +26,7 @@ struct FXGearCCTeamHP
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<AXGearCCPawn> Who;
 	UPROPERTY() int32 HP = 0;
+	UPROPERTY() uint16 Sh = 0;   // 🔴 RI1 段 3: 味方のエナジーシールド（味方だけ・敵のクライアントにはアクタごと届かない）
 };
 
 USTRUCT()
