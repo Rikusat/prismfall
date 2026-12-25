@@ -17,6 +17,8 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTeamState.h"
 #include "XGearCCTuning.h"
+#include "XGearCCSound.h"   // RI1 段 3: シールドが割れた合図の仮の音
+#include "XGearCCVfx.h"     // RI1 段 3: 割った敵の所の粒 = 見通しの門
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
@@ -641,7 +643,15 @@ int32 GXGearCCHudMockAllyN = 4;
 FAutoConsoleVariableRef CVarXGearCCHudMockAllyN(TEXT("xgear.CCHudMockAllyN"), GXGearCCHudMockAllyN, TEXT("CC HUD4e（見本の場面）: 味方の数（0〜4・既定 4 = 束 / 3 以下 = 1 行ずつの形と撃破の札の位置を撮る）"));
 	// 🔴 HUD4e: エナジーシールドの残り（0〜1）= 自分の板と味方の行が同じ所から読む。今は試合にシールドの値が無い（docs/100 = 実装の前）= 0。
 	//    値ができた時はここだけを直す（味方の分は AllyHP と同じく配る値が要る）
-	float H4ShieldOf(const AXGearCCPawn* P) { (void)P; return 0.f; }
+	//    🔴 RI1 段 3: 値が入った。自分 = 持ち主だけの欄 NetSkill.Shield / 味方 = 味方だけに届く器の AllyHP.Sh。敵の分はここで読まない（頭上の棒 = 当てたときに届いた値）。最大 = Ri::ShieldMax
+	float H4ShieldOf(const AXGearCCPawn* P)
+	{
+		if (!P) { return 0.f; }
+		if (P->IsLocallyControlled() && P->IsPlayerControlled()) { return FMath::Clamp(float(P->NetSkill.Shield) / XGearCC::Ri::ShieldMax, 0.f, 1.f); }
+		const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(P->GetWorld(), P->Team);
+		const int32 Sh = Ts ? Ts->FindSh(P) : -1;
+		return Sh > 0 ? FMath::Clamp(float(Sh) / XGearCC::Ri::ShieldMax, 0.f, 1.f) : 0.f;
+	}
 	// 🔴 HUD4e: 味方の列の倍率と左上（DrawH4Allies と DrawH4Feed が同じ物を使う）。xgear.CCHud4Snap & 1 = 1080p で等倍（S = 高さ / 1080）・左上を整数の画素へ
 	bool H4AllySnap() { return (GXGearCCHud4Snap & 1) != 0; }
 	void H4AllyFrame(float H, float& S, float& X0, float& Y0)
@@ -4835,6 +4845,30 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const FLinearColor HpC = K > 0.5f ? FLinearColor(0.42f, 0.92f, 0.70f, 0.96f) : (K > 0.25f ? FLinearColor(1.f, 0.78f, 0.28f, 0.96f) : FLinearColor(1.f, 0.38f, 0.32f, 0.96f));
 	Bar(H4_PP_Bars[0], K, LookHpGhost, HpC, TEXT("HP"), FString::Printf(TEXT("%d"), bMock ? 1549 : (bDead ? 0 : FMath::CeilToInt(Me->HP))), FString::Printf(TEXT(" / %d"), bMock ? 1600 : FMath::RoundToInt(Me->MaxHP)));
 	Bar(H4_PP_Bars[1], Ks, 0.f, FLinearColor(CM.R, CM.G, CM.B, 0.96f), TEXT("SHIELD"), FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Ks * 100.f)), FString());
+	{
+		// 🔴 RI1 段 3（仮の見え）: ゲージの刻み（1 ゲージ 200 = 3 つ）と、自分のシールドが割れた合図（持ち主だけの欄 NetSkill.ShieldBreakSeq の変わり目）
+		const float* Bs = H4_PP_Bars[1];
+		const float Sx0 = MapX(Bs[0]), Sx1 = MapX(H4_PP_Bars[0][2]), Sy0 = Y0 + Bs[1] * S, Sy1 = Y0 + Bs[3] * S, Ssl = Bs[4] * S, Sfw = (Sx1 - Sx0) - Ssl, Sfh = Sy1 - Sy0;
+		if (!bMock && Ks > 0.002f) { for (int32 g = 1; g <= 2; ++g) { const float Kg = float(g) * XGearCC::Ri::ShieldGauge / XGearCC::Ri::ShieldMax; if (Kg < Ks) { H3Bar(Canvas, Sx0 + Sfw * Kg - 1.f, Sy0, 2.f, Sfh, Ssl, FLinearColor(0.f, 0.f, 0.02f, 0.70f)); } } }
+		static TWeakObjectPtr<const AXGearCCPawn> GShMe; static uint8 GShSeq = 0; static float GShBrkT0 = -99.f;
+		const float RtS = float(GetWorld()->GetRealTimeSeconds());
+		if (GShMe.Get() != Me) { GShMe = Me; GShSeq = Me->NetSkill.ShieldBreakSeq; GShBrkT0 = -99.f; }
+		if (Me->NetSkill.ShieldBreakSeq != GShSeq)
+		{
+			GShSeq = Me->NetSkill.ShieldBreakSeq; GShBrkT0 = RtS;
+			XGearCCSound::Play(XGearCCSound::EId::CrystalBreak, 0.9f, nullptr, XGearCCSound::FOld::None(), 0.f, 0.80f);   // 仮の音（低い方 = 自分の物が割れた）
+			XGearCCFx2::GapFx(GetWorld(), TEXT("SkillHit"), Me->GetActorLocation() + FVector(0.f, 0.f, 70.f), FRotator(90.f, 0.f, 0.f), true);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 自分のシールドが割れた（合図 = 棒の光・画面の縁・音）ShieldBreakSeq %d"), int32(GShSeq));
+		}
+		const float Pb = (RtS - GShBrkT0) / 0.45f;
+		if (!bMock && Pb >= 0.f && Pb < 1.f)
+		{
+			const float Ab = FMath::Square(1.f - Pb), Eb = 5.f * U * (1.f - FMath::Square(1.f - Pb));   // 減速で広がりながら消える（透明度だけで見せない）
+			H3Bar(Canvas, Sx0 - Eb, Sy0 - Eb, Sfw + Eb * 2.f, Sfh + Eb * 2.f, Ssl, FLinearColor(0.90f, 0.97f, 1.f, 0.90f * Ab));
+			LTile(Canvas, 0.f, 0.f, W, H * 0.006f, FLinearColor(0.86f, 0.95f, 1.f, 0.55f * Ab));
+			LTile(Canvas, 0.f, H * 0.994f, W, H * 0.006f, FLinearColor(0.86f, 0.95f, 1.f, 0.55f * Ab));
+		}
+	}
 	if (!bDead && K < 0.25f && (XGearCCCfg::H4Danger() == 0 || GXGearCCH4MotionK() == 0))   // 🔴 HUD4b 段 G4: 危険の縁が入なら前の赤い縁は出さない
 	{
 		// 体力の少ない知らせ = 画面の上下の縁の光（HUD3 と同じ）
@@ -6318,6 +6352,21 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	GDmgPrevNum = Me->HitNum; GDmgPrevT = Me->HitNumT;
 	if (XGearCCCfg::H4DmgMock() != GDmgMockLast) { GDmgMockLast = XGearCCCfg::H4DmgMock(); if (GDmgMockLast > 0) { GDmgTot += float(GDmgMockLast); ++GDmgHits; GDmgPopT = Now; } }
+	{
+		// 🔴 RI1 段 3: 自分が敵のシールドを割った（当てた本人だけに届く包みの 30 ビット目 → AXGearCCPawn::ShieldBrokeFoeSeq）= 知らせの行・仮の音・相手の所の粒（見通しの門）
+		static TWeakObjectPtr<const AXGearCCPawn> GShFoeMe; static uint8 GShFoeSeq = 0;
+		if (GShFoeMe.Get() != Me) { GShFoeMe = Me; GShFoeSeq = Me->ShieldBrokeFoeSeq; }
+		if (Me->ShieldBrokeFoeSeq != GShFoeSeq)
+		{
+			GShFoeSeq = Me->ShieldBrokeFoeSeq;
+			const AXGearCCPawn* Tg = Me->ShieldBrokeFoe.Get();
+			if (Tg) { H4ShieldBreakPush(Tg->NameTag, FMath::Clamp(int32(Tg->RoleIdx), 0, 4), int32(Tg->Team)); }
+			XGearCCSound::Play(XGearCCSound::EId::CrystalBreak, 0.8f, nullptr, XGearCCSound::FOld::None(), 0.f, 1.25f);   // 仮の音（高い方 = 割った）
+			const bool bSeenT = Tg && !Tg->bDead && !Tg->IsLookGone() && XGearCCVfx::FoeSeen(GetWorld(), Tg, Me->Team);
+			if (bSeenT) { XGearCCFx2::GapFx(GetWorld(), TEXT("SkillHit"), Tg->GetActorLocation() + FVector(0.f, 0.f, 70.f), FRotator(90.f, 0.f, 0.f), false); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 割った合図（知らせの行・音・粒 %s）← %s"), bSeenT ? TEXT("出した") : TEXT("見送った = 見通しが無い"), Tg ? *Tg->NameTag : TEXT("—"));
+		}
+	}
 	if (XGearCCCfg::H4ShieldMock() != GShMockLast)
 	{
 		GShMockLast = XGearCCCfg::H4ShieldMock();
