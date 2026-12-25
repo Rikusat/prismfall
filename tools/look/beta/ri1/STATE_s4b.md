@@ -77,3 +77,14 @@
 - **実キーの読む道具** `tools/net/xgear_rdm_store_check.py` = 段 4b の形に書き換えた（行 2 = 枠の動きを式でなぞる + 5 秒 / 行 3 = タップと空の枠の押し / 行 11 = 0.9 秒以上の押しは必ず満ちる〔キーを重ねても〕・当てる台本 `dev/t2_store_check.py`・前の写し `dev/xgear_rdm_store_check.before.py`）。行 11 = 直した後 ✅・**直す前の記録で 🔴**（陽性対照）。🔸 全部の行がそろう実キーの手はまだ回していない（下の命令）。
 - **実装の監査役（記憶の無い新しい役）= 07:11 に起こした**（範囲 61abe18b..92a427e8）。返りは `tools/look/cc_final/net_audit_ri1_s4b_impl1.md` に写す。役が動く間は UE を回さない・C++ を書き換えない。
 - 次に回す実キーの手（監査の後）: `bash D:/xgear_tools/ri1s4b/dev/rt.sh k1 75 "xgear.CCRi 24, xgear.CCRdmTest 1, xgear.CCRdmStart 90000, xgear.CCRigKillHumanOnce 32.5, xgear.CCStoreRigKeys 5:1:0.1/5.5:1:0.1/6:2:0.5/8:1:3.0/9.5:2:1.5/12:2:0.1/12.5:2:1.2/16:2:1.2/18:v:0.1/19:r:0.1/19.5:m0/20:l:1.2/22:esc:0.1/23:3:1.2/30:3:1.2/33.5:r:0.1/34:m2/34.3:l:1.2/35.8:esc:0.1/39:3:1.2"` → `py -3 -X utf8 tools/net/xgear_rdm_store_check.py D:/xgear_tools/ri1s4b/rt_k1/ue.log`（見込み = 30 秒の 3 が理由 7・34 秒の左長押しが理由 8）。
+
+## 進み（2026-12-26 08:10 ごろ・実装の監査 1 巡目の後）
+
+- **実装の監査 1 巡目** = `tools/look/cc_final/net_audit_ri1_s4b_impl1.md`（破り 0・道具の赤 1・書いておく物 6・証拠待ち 7・末尾に CC の受け方）。🔸 上の節の「網の道具 本体 ✅」は e419e8b0 の時の物 = 92a427e8 では赤 1 行だった（手元の読み手 16 行 / 線 15）= 線を 16 に直した。
+- **直し = コミット 9db43fa5（ビルド s4b_d = 今 UE に入っている DLL）**: 届かない秒読みの枝 `RdmPre` を外した（どの試合でも秒読みの間は枠を置かない・HUD はストアを描かない）/ 留めを消す口 `RdmReset` の後は離すまで解かない（`RdmRelItem = 0`）/ 倒れている間の印の字 =「この復帰に使った」/ 道具の線と陰性対照 / 台帳・docs/86・設計書 §16.18 H の改め 2 行。
+- **s4b_d で回した物**: 台本 80（口 8 入・試し 入）✅ 63 / 63（`rt_t80d_B`）/ 実キーの全部の手 `rt_k1` = 読む道具 ✅ 11 / 11・自己試験 14 / 14・お金の式 ✅（30.82 秒 = 理由 7・32.50 秒 = 倒された刻みに効果が働いて復帰まで 5.00 秒・35.12 秒 = 理由 8・39.82 秒 = 復帰の後にまた買えた・枠の 5 秒 6 回）。
+- **網の道具**（コミット 9db43fa5 + 3eb7010a の木）= 本体 ✅・**自己試験 ✅ 112 / 112**（`dev/selftest_d.txt`・rc=0）。
+- **実装の監査 2 巡目（1 巡目の直しの確かめ・記憶の無い新しい役）= 07:47 に起こした**（範囲 92a427e8..9db43fa5）。返りは `net_audit_ri1_s4b_impl2.md` に写す。
+- 次 = 2 巡目の返り → ゲート（1 段 1 ジョブ）: 同じ種 8 本（`g4b.sh s4bd det <字>`）・台本 80 の 4 組と 79・壊す口 1〜13・形 A（下の 2 つの手）・入口・導線・チーム撃破・出荷・盤面 B・HUD の画素・重さ → 確認部屋 3 行 → 報告。
+  - 形 A・人が買う（bot なし）: `bash D:/xgear_tools/ri1s4b/dev/netA.sh s4bd_buy 90 "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 0, xgear.CCMatchSec 400, xgear.CCJoinNoFree 1, xgear.CCIdleFwd 0, xgear.CCRi 24, xgear.CCVfxDo after:31:rdm:me:hash:90000, xgear.CCRigKillHumanOnce 56" "xgear.CCRdmRigHold 36:3.0:1/37.5:1.5:2/40:1.5:1/44:1.5:3/50.5:1.5:3/57:1.5:3/63:1.5:3/68:0.2:v/72:1.5:100/76:1.5:2, xgear.CCRdmRigDrop 38.0:0.1"`（見込み = 36.8 cond・38.4 ごろ mega〔キーを重ねた手 + 入力の途切れ〕・40.8 理由 9・44.8 砂時計を持つ・51.3 理由 7・56 倒される = 復帰 5 秒・57.8 理由 8・63.8 また買える・72.8 理由 1・76.8 mega）。
+  - 形 A・買う形の通信量（bot の試合・2 本）: `c_run.sh s4bd_buy_a s4b_d "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCMatchSec 400, xgear.CCRi 31, xgear.CCMoveKind 1, xgear.CCVfxDo after:31:rdm:me:hash:90000" "xgear.CCSkillProbe 1, xgear.CCRdmRigHold 33:3.0:1/34.5:1.5:2/39:1.5:1/45:1.5:2/51:1.5:3/57:1.5:3/63:1.5:1/69:1.5:1/75:1.5:2"`（先に `dll_s4b_d/` の控えと sha.txt）。
