@@ -99,6 +99,7 @@ private:
 	int32 DrawH4Feed(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawH4Panel(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 左下の自分のパネル（ブーストの計器は HUD3 の手のまま = DrawH3Self の後半）
 	void DrawH4Store(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 右上のストア（ガワ = 購入の仕組みはまだ無い）
+	void DrawH4StoreRdm(class AXGearCCPawn* Me, const class AXGearCCGameState* G);   // 🔴 RI1 段 4・ビルド 3: 口 xgear.CCRi の 16 の道（3 枠を表から・ポーチ・R の画面）= 状態は機体の入力の側
 	void H4PostSync();                  // xgear.CCHud4Blur 2 の間だけ、post buffer の写し（SPostBufferUpdate）をウィジェットの下に置く
 	TSharedPtr<class SWidget> H4PostW;
 	float LookH4LogT = -99.f;

@@ -29,6 +29,7 @@
 #include "Engine/NetConnection.h"
 #include "Net/UnrealNetwork.h"
 #include "XGearCCTuning.h"
+#include "XGearCCSound.h"       // RI1 段 4・ビルド 3: ストアの操作の音（仮 = 在る UI の音）
 #include "XGearLook.h"          // 世界の見え（質感の版）= 全モード共通（docs/78 §3.0 の ①）
 #include "XGearShell.h"         // シェルの状態を読むだけ（確認部屋 / 試合 以外は止まる）
 #include "XGearSpringArm.h"     // 前後の遅れを打ち消すアーム（部品）
@@ -2604,12 +2605,178 @@ static FString GXGearCCRdmRigDrop;
 static FAutoConsoleVariableRef CVarXGearCCRdmRigDrop(TEXT("xgear.CCRdmRigDrop"), GXGearCCRdmRigDrop, TEXT("CC RI1 段 4 のリグ（手元・開発の版だけ）: 試合の時計の窓の間、入力の包みを送らない（入力の途切れ）。形 = <始まりの秒>:<秒>[/...]"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCRdmRigHold(TEXT("xgear.CCRdmRigHold"), GXGearCCRdmRigHold, TEXT("CC RI1 段 4 のリグ（手元・開発の版だけ）: 試合の時計で買う長押し / V を押す。形 = <始まりの秒>:<秒>:<品の番号 + 1 か v>[/...]（例 40:1.5:1/50:0.2:v）"), ECVF_Cheat);
 #endif
+FXGearCCStoreUi& AXGearCCPawn::StoreUi() { static FXGearCCStoreUi S; return S; }
+
 void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 {
 	if (!Move) { return; }
 	const AXGearCCGameState* Gs = AXGearCCGameState::Get(GetWorld());
 	if (!Gs || (Gs->RuleRi & 16) == 0) { Move->bRdmUse = false; Move->bRdmBuy = false; Move->RdmItem = 0; return; }
-	bool bUse = false, bBuy = false; uint8 Item = 0;
+	// 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元のストアの状態（枠・選び・R の画面・長押し）をここで回す = HUD は読んで描くだけ（xgear.CCHud 0 でも買える）。
+	//    枠は手元の近道（案 B）= サーバーへ送るのは「買う長押し + 品の番号」と「V」だけ。0.8 秒・残高・条件はサーバーが決める（手元の輪は見えだけ）。
+	//    出来事（買えた・退けた・使った）= 持ち主だけの欄の回数が「進んだ」時だけ読む（初めて届いた値・試合の外の値・戻った値は黙って合わせる = 設計の監査 F-4）
+	namespace Rdm = XGearCC::Rdm;
+	FXGearCCStoreUi& U = StoreUi();
+	UWorld* Wd = GetWorld();
+	const double Now = Wd->GetRealTimeSeconds();
+	uint8 Line[Rdm::ItemN]; int32 LineN = 0;
+	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], Gs->RuleRi, Gs->RdmCfg, RoleIdx)) { Line[LineN++] = uint8(Rdm::Items[i].Id + 1); } }
+	auto KeyOf = [](uint8 It1) -> const TCHAR* { const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr; return It ? It->Key : TEXT("-"); };
+	const int32 Sig = (int32(Gs->RdmCfg) << 16) | ((Gs->RuleRi & 8) << 8) | (RoleIdx & 255);
+	if (U.World.Get() != Wd || U.Sig != Sig)
+	{
+		U = FXGearCCStoreUi();
+		U.World = Wd; U.Sig = Sig;
+		for (int32 k = 0; k < 3; ++k) { U.Slot[k] = (k < LineN) ? Line[k] : uint8(0); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 枠を並びの頭から置いた = [%s・%s・%s]（並び %d 品・値段の組 %d・試しの行 %d・シールドの口 %d・ロール %d）"),
+		       KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]), LineN, Gs->RdmCfg & 1, (Gs->RdmCfg >> 1) & 1, (Gs->RuleRi >> 3) & 1, RoleIdx);
+#if !UE_BUILD_SHIPPING
+		{
+			// 並びの式の確かめ（§4.3 の例 = 4 品の 1 本の並び [コンデンサ・メガ・専用] → コンデンサを買う → [砂時計・メガ・専用] → 砂時計を買う → [コンデンサ・メガ・専用] → メガを買う → [コンデンサ・砂時計・専用]）
+			const uint8 L4[4] = { 1, 2, 3, 4 }; uint8 S3[3] = { 1, 2, 3 };
+			S3[0] = Rdm::NextInLine(L4, 4, S3[0], S3[1], S3[2]); const bool b1 = (S3[0] == 4 && S3[1] == 2 && S3[2] == 3);
+			S3[0] = Rdm::NextInLine(L4, 4, S3[0], S3[1], S3[2]); const bool b2 = (S3[0] == 1 && S3[1] == 2 && S3[2] == 3);
+			S3[1] = Rdm::NextInLine(L4, 4, S3[1], S3[0], S3[2]); const bool b3 = (S3[0] == 1 && S3[1] == 4 && S3[2] == 3);
+			const uint8 L3[3] = { 1, 2, 3 }; const bool b4 = (Rdm::NextInLine(L3, 3, 1, 2, 3) == 1);   // 3 品を 3 枠 = 送る先が無い = そのまま
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 並びの式の確かめ（§4.3 の例の 3 手 + 3 品は動かない）: %s（%d %d %d %d）"), (b1 && b2 && b3 && b4) ? TEXT("✅ 同じ") : TEXT("❌ 違う"), b1 ? 1 : 0, b2 ? 1 : 0, b3 ? 1 : 0, b4 ? 1 : 0);
+		}
+#endif
+	}
+	const bool bGap = (GFrameCounter - U.Frame) > 2;   // 入力を読まない回りが挟まった（Esc の画面・シェル）= 押した瞬間を作らない
+	U.Frame = GFrameCounter;
+	bool bPractice = false;
+	for (TActorIterator<AXGearShell> It(Wd); It; ++It) { bPractice = It->IsPracticeLive(); break; }
+	const bool bOff = XGearCCFlow::IsMenu() || XGearCCFlow::LeaveConfirm() || XGearCCCfg::StoreKeysOff() || (bPractice && XGearCCCfg::StoreKeysPractice() == 0);
+	static const FKey K[7] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::R, EKeys::Escape, EKeys::LeftMouseButton, EKeys::V };
+	bool Dn[7], Pr[7], Rl[7];
+	for (int32 i = 0; i < 7; ++i)
+	{
+		Dn[i] = !bOff && PC->IsInputKeyDown(K[i]);
+		Pr[i] = Dn[i] && !U.Key[i] && !bGap;
+		Rl[i] = !Dn[i] && U.Key[i];
+		U.Key[i] = Dn[i];
+	}
+	if (bOff || bGap)
+	{
+		if (U.bOpen) { U.bOpen = false; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 画面を閉じた（%s）"), bOff ? TEXT("画面の段・抜ける確かめ・キーを止める口") : TEXT("入力を読まない回りが挟まった")); }
+		if (U.HoldKind != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 長押しを止めた（%s・品 %s）"), bOff ? TEXT("画面の段・抜ける確かめ・キーを止める口") : TEXT("入力を読まない回りが挟まった"), KeyOf(U.HoldItem)); }
+		U.HoldKind = 0; U.HoldItem = 0; U.HoldSlot = -1;
+	}
+	auto Roll = [&](int32 k, const TCHAR* Why, double Delay) -> bool
+	{
+		const uint8 Nx = Rdm::NextInLine(Line, LineN, U.Slot[k], U.Slot[(k + 1) % 3], U.Slot[(k + 2) % 3]);
+		if (Nx == U.Slot[k]) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d 番の枠は送る先が無い（%s・並び %d 品）= [%s・%s・%s] のまま"), k + 1, Why, LineN, KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2])); return false; }
+		const uint8 Was = U.Slot[k];
+		U.RollFrom[k] = Was; U.Slot[k] = Nx; U.RollT[k] = Now + Delay; ++U.LogN[2];
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d 番の枠を次の品へ（%s）%s → %s = [%s・%s・%s]"), k + 1, Why, KeyOf(Was), KeyOf(Nx), KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]));
+		return true;
+	};
+	if (Pr[3])
+	{
+		U.bOpen = !U.bOpen; ++U.LogN[0];
+		if (U.bOpen && U.Sel < 0) { U.Sel = 0; }
+		U.SelT = Now;
+		XGearCCSound::Play(U.bOpen ? XGearCCSound::EId::UiOpen : XGearCCSound::EId::UiBack);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: R = 画面を%s"), U.bOpen ? TEXT("開いた（照準と射撃は止まる・移動はできる）") : TEXT("閉じた"));
+	}
+	else if (Pr[4] && U.bOpen)
+	{
+		U.bOpen = false; XGearCCCfg::SetStoreEscEaten(); ++U.LogN[0];
+		XGearCCSound::Play(XGearCCSound::EId::UiBack);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: Esc = 画面を閉じた"));
+	}
+	// 指す所（R の画面の間）: 枠 0〜2・並びの品 20〜（HUD が置いた箱）
+	U.Hov = 0; U.HovSlot = -1;
+	if (U.bOpen)
+	{
+		float Mx = 0.f, My = 0.f;
+		if (PC->GetMousePosition(Mx, My))
+		{
+			for (int32 k = 0; k < 3; ++k) { const FVector4f R = XGearCCCfg::StoreRect(k); if (R.Z > R.X && Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { U.HovSlot = k; } }
+			for (int32 i = 0; i < LineN; ++i) { const FVector4f R = XGearCCCfg::StoreRect(20 + i); if (R.Z > R.X && Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { U.Hov = Line[i]; } }
+		}
+		if (U.HovSlot >= 0 && U.HovSlot != U.Sel) { U.Sel = U.HovSlot; U.SelT = Now; ++U.LogN[1]; XGearCCSound::Play(XGearCCSound::EId::UiMove); }
+		if (U.Hov != U.HovSeen && U.Hov != 0) { XGearCCSound::Play(XGearCCSound::EId::UiMove); }
+	}
+	U.HovSeen = U.Hov;
+	// 数字キー: 押す = 選ぶ（選んでいない枠）/ 選んでいる枠を短く押して離す = 次の品へ / 押している間 = 買う長押し（品は押した時に留める）
+	const double TapMax = 0.30;
+	for (int32 k = 0; k < 3; ++k)
+	{
+		if (Pr[k])
+		{
+			const bool bWasSel = (U.Sel == k);
+			U.Sel = k; U.SelT = Now;
+			U.HoldKind = 1; U.HoldSlot = k; U.HoldItem = U.Slot[k]; U.HoldT0 = Now; U.bHoldAns = false; U.bHoldSel = !bWasSel;
+			if (!bWasSel) { ++U.LogN[1]; XGearCCSound::Play(XGearCCSound::EId::UiMove); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d キー = %d 番の枠を選んだ（品 %s）"), k + 1, k + 1, KeyOf(U.Slot[k])); }
+		}
+		if (Rl[k] && U.HoldKind == 1 && U.HoldSlot == k)
+		{
+			if (!U.bHoldSel && !U.bHoldAns && Now - U.HoldT0 < TapMax) { if (Roll(k, TEXT("タップ"), 0.0)) { XGearCCSound::Play(XGearCCSound::EId::UiTick); } else { XGearCCSound::Play(XGearCCSound::EId::UiDeny); } }
+			U.HoldKind = 0;
+		}
+	}
+	if (U.HoldKind == 1 && (U.HoldSlot < 0 || !Dn[U.HoldSlot])) { U.HoldKind = 0; }
+	// R の画面: 指している品を左の長押しで買う（枠に出ていない品も）。指す品が替わったら数え直す
+	{
+		const uint8 Cur = U.Hov ? U.Hov : (U.HovSlot >= 0 ? U.Slot[U.HovSlot] : uint8(0));
+		if (U.bOpen && Pr[5] && U.HoldKind == 0 && Cur != 0)
+		{
+			U.HoldKind = 2; U.HoldSlot = U.Hov ? -1 : U.HovSlot; U.HoldItem = Cur; U.HoldT0 = Now; U.bHoldAns = false; U.bHoldSel = true;
+		}
+		else if (U.HoldKind == 2 && (!Dn[5] || !U.bOpen || (!U.bHoldAns && Cur != U.HoldItem))) { U.HoldKind = 0; }
+	}
+	if (U.HoldKind != 0) { U.SelT = Now; }
+	if (U.Sel >= 0 && !U.bOpen && Now - U.SelT > 10.0) { U.Sel = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 選択が外れた（10 秒）")); }
+	// サーバーの答え（持ち主だけの欄）
+	{
+		const uint32 Pouch = NetSkill.RdmPouch;
+		const bool bPlay = (Gs->Phase == EXGearCCPhase::Playing || Gs->Phase == EXGearCCPhase::Endgame || Gs->Phase == EXGearCCPhase::Overtime);
+		if (U.bSeen && bPlay)
+		{
+			const uint8 dS = uint8(NetSkill.RdmSeq - U.SeqSeen), dD = uint8(NetSkill.RdmDeny - U.DenySeen), dU = uint8(NetSkill.RdmUseSeq - U.UseSeen);
+			auto PouchN = [](uint32 Pk) { int32 N = 0; for (int32 i = 0; i < 3; ++i) { if ((Pk >> (8 * i)) & 255) { ++N; } } return N; };
+			if (dS >= 1 && dS < 128)
+			{
+				const uint8 It1 = NetSkill.RdmLast & 127; const bool bToPouch = (NetSkill.RdmLast & 128) != 0;
+				int32 At = (U.HoldKind == 1 && U.HoldSlot >= 0 && U.Slot[U.HoldSlot] == It1) ? U.HoldSlot : -1;
+				if (At < 0 && !(U.HoldKind == 2 && U.HoldSlot < 0)) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == It1) { At = k; break; } } }
+				const bool bFromList = (At < 0);
+				if (At < 0) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == It1) { At = k; break; } } }
+				U.BuyT = Now; U.BuyItem = It1; U.bBuyPouch = bToPouch; U.BuySlot = bFromList ? -1 : At; U.BuyPouchAt = FMath::Max(0, PouchN(Pouch) - 1);
+				U.bHoldAns = true; ++U.LogN[3];
+				XGearCCSound::Play(XGearCCSound::EId::Confirm);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 買えた（サーバーの答え・回数 %d → %d）品 %s = %s ｜ 残高 %d・ポーチ %06x ｜ 押してから %.0f ms"),
+				       U.SeqSeen, NetSkill.RdmSeq, KeyOf(It1), bToPouch ? TEXT("ポーチへ") : TEXT("その場で使った"), NetSkill.Hash, Pouch, U.HoldKind != 0 ? (Now - U.HoldT0) * 1000.0 : -1.0);
+				if (At >= 0) { Roll(At, TEXT("買った"), 0.15); }   // 買った品が出ている枠 = 次の品が回ってくる（R の画面で枠の外から買った時も、出ていれば回す）
+			}
+			if (dD >= 1 && dD < 128)
+			{
+				const int32 Why = NetSkill.RdmDenyWhy;
+				U.DenyT = Now; U.DenyWhy = uint8(Why); ++U.LogN[4];
+				if (Why == 6) { U.DenyItem = 0; U.DenySlot = -2; }
+				else
+				{
+					U.DenyItem = U.HoldItem; U.DenySlot = -1;
+					if (!(U.HoldKind == 2 && U.HoldSlot < 0)) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == U.HoldItem && U.HoldItem != 0) { U.DenySlot = k; break; } } }
+					U.bHoldAns = true;
+				}
+				XGearCCSound::Play(XGearCCSound::EId::UiDeny);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 退けられた（サーバーの答え・回数 %d → %d）理由 %d ｜ 品 %s ｜ 残高 %d・ポーチ %06x"), U.DenySeen, NetSkill.RdmDeny, Why, KeyOf(U.DenyItem), NetSkill.Hash, Pouch);
+			}
+			if (dU >= 1 && dU < 128)
+			{
+				U.UseT = Now; U.UseItem = NetSkill.RdmUseItem; U.UseAt = -1; ++U.LogN[5];
+				if (PouchN(Pouch) < PouchN(U.PouchSeen)) { for (int32 i = 0; i < 3; ++i) { if (((Pouch >> (8 * i)) & 255) != ((U.PouchSeen >> (8 * i)) & 255)) { U.UseAt = i; break; } } }
+				if (U.UseAt >= 0) { XGearCCSound::Play(XGearCCSound::EId::UiTick); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 使われた（サーバーの答え・回数 %d → %d）品 %s = %s ｜ ポーチ %06x → %06x"), U.UseSeen, NetSkill.RdmUseSeq, KeyOf(U.UseItem),
+				       U.UseAt >= 0 ? *FString::Printf(TEXT("ポーチの口 %d から"), U.UseAt + 1) : TEXT("買ってその場で"), U.PouchSeen, Pouch);
+			}
+		}
+		U.bSeen = true; U.SeqSeen = NetSkill.RdmSeq; U.DenySeen = NetSkill.RdmDeny; U.UseSeen = NetSkill.RdmUseSeq; U.PouchSeen = Pouch;
+	}
+	bool bUse = Dn[6], bBuy = (U.HoldKind != 0 && U.HoldItem != 0); uint8 Item = bBuy ? U.HoldItem : uint8(0);
+	if (Pr[6]) { ++U.LogN[6]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: V を押した（ポーチ %06x）"), NetSkill.RdmPouch); }
 #if !UE_BUILD_SHIPPING
 	if (!GXGearCCRdmRigHold.IsEmpty())
 	{
@@ -2626,6 +2793,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	}
 #endif
 	Move->bRdmUse = bUse; Move->bRdmBuy = bBuy && Item != 0; Move->RdmItem = Move->bRdmBuy ? Item : uint8(0);
+	XGearCCCfg::SetStoreOpen(U.bOpen || XGearCCCfg::StoreOpenForce() != 0);
 }
 
 void AXGearCCPawn::TickFireInput()

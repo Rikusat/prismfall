@@ -665,7 +665,7 @@ static int32 GXGearCCStoreHoldKind = 2;
 static FAutoConsoleVariableRef CVarXGearCCStoreHoldKind(TEXT("xgear.CCStoreHoldKind"), GXGearCCStoreHoldKind, TEXT("CC HUD4 段 B: xgear.CCStoreHold の輪の種類（2 = 既定 = 左長押し = 自チームの色 / 3 = 右長押し = 白）"));
 static int32 GXGearCCStoreRsvNow = 0;
 static FAutoConsoleVariableRef CVarXGearCCStoreRsvNow(TEXT("xgear.CCStoreRsvNow"), GXGearCCStoreRsvNow, TEXT("CC HUD4 段 B: 1〜3 = 値が変わった時にその品の予約を足す / 外す（右長押しと同じ = 弧で左下の口へ飛ぶ動きを見る）・0 = 既定"));
-static FVector4f GXGearCCStoreRects[6];
+static FVector4f GXGearCCStoreRects[22];   // 0〜2 = 枠 / 3〜5 = 左下の口（10〜12）/ 6〜21 = R の画面の並びの品（20〜35 = RI1 段 4）
 static float GXGearCCStoreFlySlow = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCStoreFlySlow(TEXT("xgear.CCStoreFlySlow"), GXGearCCStoreFlySlow, TEXT("CC HUD4 段 B: 予約の動きの長さの倍率（1 = 既定 = 浮く 150 ms + 弧 400 ms / 10 = 10 倍遅く = 撮って確かめる）"));
 int32 Hud3() { return GXGearCCHud3; }
@@ -766,8 +766,9 @@ int32 Resp4MockRun() { return GXGearCCResp4MockRun; }
 float Resp4Slow() { return GXGearCCResp4Slow; }
 int32 StoreRsvNow() { return GXGearCCStoreRsvNow; }
 float StoreFlySlow() { return GXGearCCStoreFlySlow; }
-void SetStoreRect(int32 K, const FVector4f& R) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; if (I >= 0 && I < 6) { GXGearCCStoreRects[I] = R; } }
-FVector4f StoreRect(int32 K) { const int32 I = (K >= 10) ? 3 + (K - 10) : K; return (I >= 0 && I < 6) ? GXGearCCStoreRects[I] : FVector4f(0.f, 0.f, 0.f, 0.f); }
+static int32 StoreRectIdx(int32 K) { return (K >= 20 && K < 36) ? 6 + (K - 20) : (K >= 10 && K < 13) ? 3 + (K - 10) : (K >= 0 && K < 3) ? K : -1; }
+void SetStoreRect(int32 K, const FVector4f& R) { const int32 I = StoreRectIdx(K); if (I >= 0) { GXGearCCStoreRects[I] = R; } }
+FVector4f StoreRect(int32 K) { const int32 I = StoreRectIdx(K); return (I >= 0) ? GXGearCCStoreRects[I] : FVector4f(0.f, 0.f, 0.f, 0.f); }
 bool Hud4Live() { return GXGearCCHud4Live; }
 // 書体の組: HUD3 で描くフレームは、口が既定（7）のままなら組 8（Chakra Petch 斜体）。口を 7 以外にしていればその組
 int32 HudFontSet() { const int32 S = FMath::Clamp(GXGearCCHudFontSet, 0, 8); return (GXGearCCHud3Live && S == 7) ? 8 : S; }

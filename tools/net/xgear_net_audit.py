@@ -447,7 +447,7 @@ def audit(src, reg):
     # 🔴 RI1 段 4（DESIGN_ri1.md §16.17 F・K の F-11）: ストア。残高・ポーチ・回数の欄は持ち主だけの器（NetSkill）の中だけ・規則の控え（RdmS）と買う道（RdmBuy）に触るファイルの数・試しの行と口が出荷の版の囲いの中
     #   数を上げる時 = 増えた読み手が「持ち主のほかへ届く欄に詰めていないか」を監査役が読んでから
     bad = []
-    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 6}    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ
+    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 6, "XGearCCPawn.cpp": 10, "XGearCCHUDLook.cpp": 2}    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
     rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 1}  # 規則の控え RdmS
     rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 3}  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
@@ -481,7 +481,7 @@ def audit(src, reg):
                 if st:
                     st.pop()
         return any(x.startswith("#if !UE_BUILD_SHIPPING") for x in st)
-    for cv_ in ("CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop"):
+    for cv_ in ("CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys"):
         hit_ = [(f, m_.start()) for f in sorted(F) for m_ in re.finditer(r'TEXT\("xgear\.%s"\)\s*,' % cv_, F[f])]
         if len(hit_) != 1:
             bad.append("試しの口 xgear.%s を登録する所が %d つ（1 つのはず）" % (cv_, len(hit_)))
@@ -491,8 +491,8 @@ def audit(src, reg):
     trow_ = [m_.start() for m_ in re.finditer(r"\{\s*6[23]\s*,\s*TEXT\(", tu_)]
     if len(trow_) != 2 or not all(_guard(tu_, x) for x in trow_):
         bad.append("品の表の試しの行（62・63）が 2 つでないか、出荷の版の囲いの中に無い（%d 行）" % len(trow_))
-    if len(re.findall(r"\bFTestRow\b", tu_)) != 3:
-        bad.append("旗 FTestRow の付いた行が 2 つでない（定義 1 + 行 2 のはず = %d）" % len(re.findall(r"\bFTestRow\b", tu_)))
+    if len(re.findall(r"\bFTestRow\b", tu_)) != 4:   # 定義 1 + 行 2 + 手元の並びの式 ShownFor の 1（ビルド 3）
+        bad.append("旗 FTestRow の付いた行が 2 つでない（定義 1 + 行 2 + 並びの式 1 のはず = %d）" % len(re.findall(r"\bFTestRow\b", tu_)))
     rd_ = F.get("XGearCCRedeem.cpp", "")
     if not re.search(r"void UXGearCCRules::RigRdm\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n", rd_):
         bad.append("試しの口 RigRdm の中身が、出荷の版の囲いの中に無い")

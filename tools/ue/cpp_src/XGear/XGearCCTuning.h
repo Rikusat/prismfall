@@ -585,5 +585,17 @@ namespace XGearCC
 		};
 		inline int32 IndexOf(int32 Id) { for (int32 i = 0; i < ItemN; ++i) { if (Items[i].Id == Id) { return i; } } return -1; }
 		inline const FItem* Find(int32 Id) { const int32 i = IndexOf(Id); return i >= 0 ? &Items[i] : nullptr; }
+		// 🔴 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元の枠と並びの式（枠は手元の近道 = 試合の決まりを左右しない・規則は読まない）
+		inline int32 Price(const FItem& It, int32 Cfg) { return (Cfg & 1) ? It.Price1 : It.Price10; }
+		// 手元の並びに出す品か（規則の RdmItemOn と同じ見方。開発の版だけの切の口 xgear.CCRdmOff は手元に届かない = 出るが、買うとサーバーが「品が無い」で退ける）
+		inline bool ShownFor(const FItem& It, int32 Ri, int32 Cfg, int32 Role) { return (!(It.Flags & FTestRow) || (Cfg & 2)) && (!(It.Flags & FShield) || (Ri & 8)) && ((It.RoleMask >> (Role < 0 ? 0 : (Role > 30 ? 30 : Role))) & 1); }
+		// 「次の品」= 並び Line（品の番号 + 1 の列・N 個）を Cur の次から順に見て、ほかの 2 枠（A・B）に出ていない最初の品。1 周して無ければ Cur のまま（買った時もタップで送った時も同じ式）
+		inline uint8 NextInLine(const uint8* Line, int32 N, uint8 Cur, uint8 A, uint8 B)
+		{
+			int32 At = -1;
+			for (int32 i = 0; i < N; ++i) { if (Line[i] == Cur) { At = i; break; } }
+			for (int32 s = 1; s <= N; ++s) { const uint8 C = Line[(At + s + N) % N]; if (C != 0 && C != Cur && C != A && C != B) { return C; } }
+			return Cur;
+		}
 	}
 }

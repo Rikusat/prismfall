@@ -5722,8 +5722,74 @@ namespace
 		}
 	}
 }
+#if !UE_BUILD_SHIPPING
+// 🔴 RI1 段 4・ビルド 3: 実キーのリグ（口 16 のストア）= 試合の時計で実キーの口（PlayerController::InputKey）を押す・カーソルを HUD の箱へ置く。スタンドアロンと親だけ（GameMode の回り）
+static FString GXGearCCStoreRigKeys;
+static FAutoConsoleVariableRef CVarXGearCCStoreRigKeys(TEXT("xgear.CCStoreRigKeys"), GXGearCCStoreRigKeys,
+	TEXT("CC RI1 段 4 の実キーのリグ（開発の版だけ）: 試合の時計で実キーを押す。形 = <秒>:<1|2|3|r|esc|l|v|m箱の番号>:<押す秒>[/...]（m = カーソルを箱の真ん中へ: 0〜2 = 枠・10〜12 = ポーチ・20〜 = R の画面の品）"), ECVF_Cheat);
+namespace
+{
+	struct FRdmRigStep { float T; FString Tok; float Dur; };
+	struct FRdmRigHold { FKey K; float Until; FString Tok; };
+	TArray<FRdmRigStep> GRdmRigSteps;
+	TArray<FRdmRigHold> GRdmRigHolds;
+	int32 GRdmRigNext = 0;
+	FString GRdmRigParsed;
+	TWeakObjectPtr<UWorld> GRdmRigWorld;
+}
+#endif
 void AXGearCCGameMode::TickStoreRig(float Dt)
 {
+#if !UE_BUILD_SHIPPING
+	if (!GXGearCCStoreRigKeys.IsEmpty())
+	{
+		APlayerController* PCk = GetWorld()->GetFirstPlayerController();
+		const AXGearCCGameState* Gk = AXGearCCGameState::Get(GetWorld());
+		if (PCk && Gk)
+		{
+			if (GRdmRigParsed != GXGearCCStoreRigKeys || GRdmRigWorld.Get() != GetWorld())
+			{
+				GRdmRigParsed = GXGearCCStoreRigKeys; GRdmRigWorld = GetWorld(); GRdmRigSteps.Reset(); GRdmRigHolds.Reset(); GRdmRigNext = 0;
+				TArray<FString> Parts; GXGearCCStoreRigKeys.ParseIntoArray(Parts, TEXT("/"));
+				for (const FString& Pt : Parts)
+				{
+					TArray<FString> Fk; Pt.ParseIntoArray(Fk, TEXT(":"));
+					if (Fk.Num() >= 2) { GRdmRigSteps.Add({ FCString::Atof(*Fk[0]), Fk[1].ToLower(), Fk.Num() >= 3 ? FCString::Atof(*Fk[2]) : 0.1f }); }
+				}
+				GRdmRigSteps.StableSort([](const FRdmRigStep& A, const FRdmRigStep& B) { return A.T < B.T; });
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 実キーのリグ（口 16）: %d 手を読んだ（試合の時計・実キーの口 = PlayerController::InputKey）"), GRdmRigSteps.Num());
+			}
+			const float Tm = Gk->Elapsed();
+			for (int32 i = GRdmRigHolds.Num() - 1; i >= 0; --i)
+			{
+				if (Tm >= GRdmRigHolds[i].Until) { PCk->InputKey(FInputKeyParams(GRdmRigHolds[i].K, IE_Released, 0.0, false)); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] t=%.2f %s を離した"), Tm, *GRdmRigHolds[i].Tok); GRdmRigHolds.RemoveAt(i); }
+				else { PCk->InputKey(FInputKeyParams(GRdmRigHolds[i].K, IE_Repeat, 1.0, false)); }
+			}
+			while (GRdmRigNext < GRdmRigSteps.Num() && Tm >= GRdmRigSteps[GRdmRigNext].T && Tm > 0.f)
+			{
+				const FRdmRigStep& St = GRdmRigSteps[GRdmRigNext++];
+				if (St.Tok.StartsWith(TEXT("m")))
+				{
+					const int32 Bx = FCString::Atoi(*St.Tok.Mid(1));
+					const FVector4f R = XGearCCCfg::StoreRect(Bx);
+					const int32 X = FMath::RoundToInt((R.X + R.Z) * 0.5f), Y = FMath::RoundToInt((R.Y + R.W) * 0.5f);
+					PCk->SetMouseLocation(X, Y);
+					float Mx = -1.f, My = -1.f;
+					const bool bOk = PCk->GetMousePosition(Mx, My);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] t=%.2f カーソルを箱 %d の真ん中 (%d, %d) へ ｜ 箱 %.0f〜%.0f × %.0f〜%.0f ｜ 読み戻し %s (%.0f, %.0f)"), Tm, Bx, X, Y, R.X, R.Z, R.Y, R.W, bOk ? TEXT("在る") : TEXT("無い"), Mx, My);
+					continue;
+				}
+				FKey Key = EKeys::Invalid;
+				if (St.Tok == TEXT("1")) { Key = EKeys::One; } else if (St.Tok == TEXT("2")) { Key = EKeys::Two; } else if (St.Tok == TEXT("3")) { Key = EKeys::Three; }
+				else if (St.Tok == TEXT("r")) { Key = EKeys::R; } else if (St.Tok == TEXT("esc")) { Key = EKeys::Escape; } else if (St.Tok == TEXT("l")) { Key = EKeys::LeftMouseButton; } else if (St.Tok == TEXT("v")) { Key = EKeys::V; }
+				if (!Key.IsValid()) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] 🔴 t=%.2f 知らない手「%s」"), Tm, *St.Tok); continue; }
+				PCk->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0, false));
+				GRdmRigHolds.Add({ Key, Tm + St.Dur, St.Tok });
+				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-RIG] t=%.2f %s を押した（%.2f 秒）"), Tm, *St.Tok, St.Dur);
+			}
+		}
+	}
+#endif
 	if (GXGearCCStoreRig == 0) { return; }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearCCPawn* P = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;

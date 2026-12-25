@@ -4385,6 +4385,7 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		}
 	}
 	if (GetWorld()->GetRealTimeSeconds() > 1.0f) { XGearCCHudRadialEnsure(TEXT("世界の始めから 1 秒の後")); }   // 🔴 HUD4i: 開発の版だけ（製品の版は何もしない）
+	if (G && Me && (G->RuleRi & 16) != 0) { DrawH4StoreRdm(Me, G); return; }   // 🔴 RI1 段 4・ビルド 3: 口の 16 = 財布・購入・ポーチの道（下の予約のガワは通らない）
 	H4StoreInput(Me);
 	int32 Bal = 0, Rate = 0, Sel = StSel, Bought = 0, FundN = bStFund ? StFundN : -1, HoldKind = StHoldKind, HoldAt = StHoldAt;
 	float HoldK = (StHoldKind >= 1 && StHoldKind <= 3 && !bStHoldDone) ? FMath::Clamp(StHoldT / 0.8f, 0.f, 1.f) : 0.f;
@@ -4614,6 +4615,320 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] ガワの状態: 画面 %d・選ぶ %d・残高 %d・予約 %d（%s）・買った後のビット %d・基金 %d / 5・長押し %d（%.2f）｜ 累計 = 開閉 %d・選んだ %d・光った %d・予約 %d・外した %d・基金 %d ｜ 見本の場面 %d・遅く %.1f"),
 		       bOpen ? 1 : 0, Sel + 1, Bal, Rsv.Num(), *FString::JoinBy(Rsv, TEXT(","), [](int32 V) { return FString::FromInt(V + 1); }), Bought, FundN, HoldKind, HoldK,
 		       StLogN[0], StLogN[1], StLogN[2], StLogN[3], StLogN[4], StLogN[5], Mock, Slow);
+	}
+}
+
+// ════ 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 G・§9.2）: ストアの HUD = 口 xgear.CCRi の 16 の道（口が切 = 上の DrawH4Store のまま = 1 行も通らない）════
+//   右上の 3 枠 = 手元の枠の品を表から（絵・値段 = 組の列）/ 左下 = ポーチの口 3 つ（空でも薄く出す・見出しは UE の字 = 仮）/ R の画面 = 並びの全部の品 + 説明の欄（UE の字 = 仮）。
+//   状態（枠・選び・長押し・出来事）は機体の入力の側（AXGearCCPawn::StoreUi）が持つ = ここは読んで描くだけ。残高・ポーチ = 持ち主だけの欄（NetSkill）。予約の見え・RESERVE の字・白い輪は通らない
+#if !UE_BUILD_SHIPPING
+static FString GXGearCCStorePouch, GXGearCCStoreSlots;
+static FAutoConsoleVariableRef CVarXGearCCStorePouch(TEXT("xgear.CCStorePouch"), GXGearCCStorePouch, TEXT("CC RI1 段 4（手元・見えだけ・開発の版だけ）: ポーチの口の見えを置く。形 = <鍵>/<鍵>/<鍵>（例 cond/hglass・- = 空）。空 = 持ち主の欄のまま"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCStoreSlots(TEXT("xgear.CCStoreSlots"), GXGearCCStoreSlots, TEXT("CC RI1 段 4（手元・見えだけ・開発の版だけ）: 右上の 3 枠の品の見えを置く。形 = <鍵>/<鍵>/<鍵>（例 hglass/mega/cond）。空 = 手元の枠のまま"), ECVF_Cheat);
+#endif
+namespace
+{
+	uint8 RdmItemOfKey(const FString& K) { for (const XGearCC::Rdm::FItem& It : XGearCC::Rdm::Items) { if (K.Equals(It.Key, ESearchCase::IgnoreCase)) { return uint8(It.Id + 1); } } return 0; }
+	const TCHAR* RdmIconOf(int32 Id) { return Id == 0 ? TEXT("H4I_condenser") : Id == 1 ? TEXT("H4I_mega_condenser") : Id == 2 ? TEXT("H4I_respawn_hourglass") : nullptr; }
+	FString RdmNum(int32 V) { return V >= 1000000 ? FString::Printf(TEXT("%d,%03d,%03d"), V / 1000000, (V / 1000) % 1000, V % 1000) : V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
+	// 説明の欄の字（仮 = 焼き直しの部品が届いたら替える）: 日本語の名前・効き目・使われ方。数は品の表から
+	void RdmTx(const XGearCC::Rdm::FItem& It, FString& Jp, FString& Fx, FString& How, FString& How2)
+	{
+		// 🔴 1 行 = 欄の内の幅（1080p で約 418 画素）= 15 px の字で 21 字まで（撮って測った）
+		How2.Reset();
+		switch (It.Id)
+		{
+		case 0: Jp = TEXT("コンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
+		case 1: Jp = TEXT("メガコンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d（満タン）"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
+		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("倒された時に自動で使う（1 回に 1 つ）"); How2 = TEXT("倒れている間に買うとその場で効く"); break;
+		case 62: Jp = TEXT("試しの品（その場）"); Fx = TEXT("買った瞬間に使う（記録だけ）"); How = TEXT("倒れている間は買えない"); break;
+		case 63: Jp = TEXT("試しの品（V）"); Fx = TEXT("V で使う（記録だけ）"); How = TEXT("ポーチに入る ・ 地上で V"); break;
+		default: Jp = TEXT("?"); Fx.Reset(); How.Reset(); break;
+		}
+	}
+	const TCHAR* RdmWhyTx(int32 W)
+	{
+		switch (W)
+		{
+		case 1: return TEXT("この品は今は買えない");
+		case 2: return TEXT("今は買えない");
+		case 3: return TEXT("倒れている間は買えない");
+		case 4: return TEXT("ハッシュが足りない");
+		case 5: return TEXT("ポーチが埋まっている");
+		case 6: return TEXT("今使える V の品が無い");
+		default: return TEXT("");
+		}
+	}
+}
+void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
+{
+	using namespace XGearCCHudPartsGen;
+	namespace Rdm = XGearCC::Rdm;
+	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Kp = H / 941.f;
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
+	const FLinearColor CM = XGearCCCfg::Hud4TeamColor(Me->Team, Me->Team);
+	const FXGearCCStoreUi& S = AXGearCCPawn::StoreUi();
+	const bool bFresh = S.World.Get() == GetWorld() && (GFrameCounter - S.Frame) <= 2;   // 入力の枝がこの 2 フレームに回った（Esc の画面・シェルの間は回らない = 閉じた見え）
+	const int32 Cfg = G->RdmCfg;
+	uint8 Line[Rdm::ItemN]; int32 LineN = 0;
+	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], G->RuleRi, Cfg, Me->RoleIdx)) { Line[LineN++] = uint8(Rdm::Items[i].Id + 1); } }
+	uint8 Slot[3];
+	for (int32 k = 0; k < 3; ++k) { Slot[k] = bFresh ? S.Slot[k] : ((k < LineN) ? Line[k] : uint8(0)); }
+	int32 Sel = bFresh ? S.Sel : -1, Bal = Me->NetSkill.Hash;
+	uint32 Pouch = Me->NetSkill.RdmPouch;
+	bool bOpen = bFresh && S.bOpen, bMockLook = false;
+	int32 HoldKind = bFresh ? S.HoldKind : 0, HoldSlot = S.HoldSlot;
+	uint8 HoldItem = S.HoldItem;
+	const uint8 Hov = bFresh ? S.Hov : uint8(0);
+	float HoldK = (HoldKind != 0 && !S.bHoldAns && Now - S.HoldT0 > 0.12) ? float(FMath::Clamp((Now - S.HoldT0) / 0.8, 0.0, 1.0)) : 0.f;   // 短いタップ（0.12 秒まで）は輪を出さない
+	// 見えを置く口（撮るため・手元だけ）
+	if (XGearCCCfg::StoreBal() >= 0) { Bal = XGearCCCfg::StoreBal(); }
+	if (XGearCCCfg::StoreSel() >= 0) { Sel = FMath::Min(XGearCCCfg::StoreSel(), 2); }
+	if (XGearCCCfg::StoreOpenForce() != 0) { bOpen = true; }
+#if !UE_BUILD_SHIPPING
+	if (!GXGearCCStoreSlots.IsEmpty()) { TArray<FString> Ks2; GXGearCCStoreSlots.ParseIntoArray(Ks2, TEXT("/")); for (int32 k = 0; k < 3; ++k) { Slot[k] = Ks2.IsValidIndex(k) ? RdmItemOfKey(Ks2[k]) : uint8(0); } bMockLook = true; }
+	if (!GXGearCCStorePouch.IsEmpty()) { TArray<FString> Ks2; GXGearCCStorePouch.ParseIntoArray(Ks2, TEXT("/")); Pouch = 0; int32 n = 0; for (const FString& Kx : Ks2) { const uint8 I1 = RdmItemOfKey(Kx); if (I1 && n < 3) { Pouch |= uint32(I1) << (8 * n++); } } bMockLook = true; }
+#endif
+	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = 1; HoldSlot = FMath::Max(Sel, 0); HoldItem = Slot[HoldSlot]; HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
+	if (bOpen && Sel < 0) { Sel = 0; }
+	const uint8 Info = Hov ? Hov : ((Sel >= 0 && Sel < 3) ? Slot[Sel] : uint8(0));
+	FKeepDim KdStore((GH4RespTop && !bOpen) ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);
+	FXGearCCHudList* const PrevGL = GL;
+	const float PrevDim = GH4Dim;
+	if (bOpen && GL)
+	{
+		// R の画面 = 上の層: 画面全体に暗い幕 → その上に 3 枠・並びの品・説明の欄・ポーチ・STORE の帯
+		GL = &HudListStore;
+		GH4Dim = 1.f - (1.f - GH4Dim) * (1.f - 0.6f);
+		FXGearCCHudPlate Dk; Dk.Pos = FVector2f(0.f, 0.f); Dk.Size = FVector2f(W, H); Dk.Style = 0; Dk.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, 0.60f);
+		GL->Plates.Add(Dk);
+		if (Me->bDead)   // 倒れて待っている間 = 帯の題（STORE）だけ + 字（移動・照準の文は待ちの間に合わない）。帯と並びは 64 上へ（リスポーンの秒の輪と重ならない = 撮って測った）
+		{
+			FXGearCCHudPlate Pt; Pt.Pos = FVector2f(W * 0.5f - 260.f * Kp, (281.5f - 64.f) * Kp); Pt.Size = FVector2f(520.f * Kp, 35.f * Kp); Pt.Style = 2; Pt.Tex = FName(TEXT("H4S_store_store_banner")); Pt.Tint = FLinearColor::White; Pt.Uv = FVector4f(0.f, 0.f, 1.f, 70.f / 120.f);
+			GL->Plates.Add(Pt);
+			H4Text(Canvas, W * 0.5f, (331.f - 64.f) * Kp, TEXT("リスポーンまで買い物ができる ・ R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 16.f * Kp, 1);
+		}
+		else { LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner")); }
+	}
+	const float Ks = XGearCCCfg::Hud4StoreK();
+	const float Si = 0.94f * U * Ks, Pitch = 129.f * U * Ks, Mr = 24.f * U, Ly0 = 18.f * U + 83.f * U * Ks;
+	const float LbX0 = 12.5f, LbY0 = 14.5f, LbX1 = 133.5f, LbY1 = 134.5f;   // item_slot の線の箱（絵の画素）
+	const float Lw = (LbX1 - LbX0) * Si, Lh = (LbY1 - LbY0) * Si;
+	const float Ss = 0.963f * Kp;
+	auto SlotX0 = [&](int32 i) { return (44.9f + 84.f * float(i)) * Kp; };
+	const float SlotY0 = 621.9f * Kp;
+	auto Icon = [&](uint8 It1, float Cx, float Cy, float Sz, float A, bool bOver, float Br)
+	{
+		const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr;
+		if (!It || A <= 0.01f) { return; }
+		if (const TCHAR* Ic = RdmIconOf(It->Id)) { H4Img(FName(Ic), Cx, Cy, Sz, A, bOver, Br); ++GH4N[3]; }
+		else { H4Text(Canvas, Cx, Cy, FString(It->Key).ToUpper(), FLinearColor(Br, Br, Br, A), Sz * 0.22f, 1, 0.5f); }   // 絵の無い品（試しの行）= 鍵の字
+	};
+	auto Shake = [&](double T0) { const float t = float(Now - T0); return (t >= 0.f && t < 0.16f) ? FMath::Sin(t * 2.f * PI * 18.75f) * 5.f * U * (1.f - t / 0.16f) : 0.f; };   // 買えない = 小さく横に 3 往復・0.16 秒
+	auto Ring = [&](float Rx, float Ry, float Rs)
+	{
+		LTex(Rx - Rs * 0.5f, Ry - Rs * 0.5f, Rs, Rs, TEXT("H4S_store_hold_ring_track"));
+		H4Radial(TEXT("H4S_store_hold_ring_fill"), Rx, Ry, Rs, HoldK, FLinearColor(CM.R, CM.G, CM.B, 1.f));
+	};
+	FVector2f BuyFrom(W - Mr - Pitch - Lw * 0.5f, Ly0 + Lh * 0.5f);   // ポーチへ飛ぶ弧の出発点（既定 = 真ん中の枠）
+	// ① 右上の 3 枠
+	for (int32 k = 0; k < 3; ++k)
+	{
+		const float Dx = (bFresh && S.DenySlot == k) ? Shake(S.DenyT) * Ks : 0.f;
+		const float Lx1 = W - Mr - float(2 - k) * Pitch, Lx0b = Lx1 - Lw, Lx0 = Lx0b + Dx;
+		const float X = Lx0 - LbX0 * Si, Y = Ly0 - LbY0 * Si;
+		StItemR[k] = FVector4f(Lx0b, Ly0, Lx0b + Lw, Ly0 + Lh);
+		XGearCCCfg::SetStoreRect(k, StItemR[k]);
+		const Rdm::FItem* It = Slot[k] ? Rdm::Find(int32(Slot[k]) - 1) : nullptr;
+		const int32 Price = It ? Rdm::Price(*It, Cfg) : 0;
+		const bool bCan = It && Bal >= Price;
+		H4Part(TEXT("item_slot"), H4I_item_slot, X, Y, Si);
+		const float Icx = Lx0 + Lw * 0.5f, Icy = Ly0 + Lh * 0.5f, Is = Lw * 0.95f;
+		if (bFresh && S.BuySlot == k && S.BuyItem != 0) { BuyFrom = FVector2f(Icx, Icy); }
+		// 品の絵。回ってくる動き = 上から滑り込んで止まる（0.28 秒・行き過ぎ 3.7 %）。買った直後は 0.15 秒 待ってから出る
+		float Ry = 0.f, Ra = 1.f;
+		if (bFresh && !bMockLook)
+		{
+			const float Tr = float(Now - S.RollT[k]);
+			if (Tr < 0.f) { Ra = 0.f; }
+			else if (Tr < 0.28f) { const float t = Tr / 0.28f, q = t - 1.f, e = 1.f + 2.f * q * q * q + q * q; Ry = -Lh * 0.42f * (1.f - e); Ra = FMath::Clamp(t / 0.45f, 0.f, 1.f); }
+		}
+		Icon(Slot[k], Icx, Icy + Ry, Is, (bCan ? 1.f : 0.45f) * Ra, false, bCan ? 1.f : 0.55f);
+		if (k == Sel) { LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white")); }
+		if (bFresh && S.BuySlot == k && !S.bBuyPouch)
+		{
+			// 買ってその場で使った = 枠が 1 度光る（出は速く・消えは 0.35 秒）
+			const float Ft = float(Now - S.BuyT);
+			if (Ft >= 0.f && Ft < 0.35f)
+			{
+				const float A = FMath::Square(1.f - Ft / 0.35f);
+				LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white"), FLinearColor(1.f, 1.f, 1.f, A));
+				Icon(S.BuyItem, Icx, Icy, Is * (1.f + 0.06f * A), 0.6f * A, false, 1.6f);
+			}
+		}
+		{
+			FBigNum Bn;
+			H4Text(Canvas, Icx, Ly0 + Lh + 17.f * U * Ks, It ? FString::Printf(TEXT("[%d] %s"), k + 1, *RdmNum(Price)) : FString::Printf(TEXT("[%d] -"), k + 1), bCan ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 17.f * U * Ks, 1, Ks);
+		}
+		if (HoldK > 0.001f && HoldSlot == k && (HoldKind == 1 || HoldKind == 2))
+		{
+			const float Rx = Lx0 + Lw * 0.68f, Ryy = Ly0 + Lh * 0.60f, Rs = 54.f * Kp * Ks;
+			Ring(Rx, Ryy, Rs);
+			H4Text(Canvas, Rx + Rs * 0.5f + 3.f * Kp * Ks, Ryy, TEXT("0.8s"), FLinearColor(0.86f, 0.90f, 0.96f, 0.92f), 13.f * U * Ks, 0, Ks);
+		}
+	}
+	// 退けた理由（1.6 秒・枠の下・右寄せ）。R の画面の間は説明の欄の下の行に出す
+	const float DenyAge = bFresh ? float(Now - S.DenyT) : 99.f;
+	const float DenyA = (DenyAge >= 0.f && DenyAge < 1.6f) ? FMath::Clamp((1.6f - DenyAge) / 0.35f, 0.f, 1.f) : 0.f;
+	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, Ly0 + Lh + 40.f * U * Ks, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
+	// ② 残高の板
+	{
+		const float Sc = 0.93f * U * Ks, Xc0 = (W - Mr) - 360.f * Sc, Yc0 = 18.f * U - 13.f * Sc;
+		H4Part(TEXT("currency_plate"), H4I_currency_plate, Xc0, Yc0, Sc);
+		FBigNum Bn;
+		H4Text(Canvas, Xc0 + 92.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("%s HSH"), *RdmNum(Bal)), FLinearColor::White, 24.f * U * Ks, 0, Ks);
+		H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rdm::IncomePerSec), H3Sub, 15.f * U * Ks, 2, Ks);
+	}
+	// ③ R の画面: 並びの全部の品（1 列・真ん中）+ 説明の欄
+	if (bOpen)
+	{
+		const float Ts = 0.80f * Kp, Tw = (LbX1 - LbX0) * Ts, Th = (LbY1 - LbY0) * Ts, Tp = 150.f * Kp;
+		const float Tx0 = W * 0.5f - Tp * float(LineN) * 0.5f + (Tp - Tw) * 0.5f, Ty0 = (Me->bDead ? 320.f : 384.f) * Kp;
+		for (int32 i = 0; i < LineN; ++i)
+		{
+			const Rdm::FItem* It = Rdm::Find(int32(Line[i]) - 1);
+			if (!It) { continue; }
+			const float Dx = (bFresh && S.DenySlot == -1 && S.DenyItem == Line[i]) ? Shake(S.DenyT) : 0.f;
+			const float Lx0b = Tx0 + Tp * float(i), Lx0 = Lx0b + Dx, X = Lx0 - LbX0 * Ts, Y = Ty0 - LbY0 * Ts;
+			XGearCCCfg::SetStoreRect(20 + i, FVector4f(Lx0b, Ty0, Lx0b + Tw, Ty0 + Th));
+			const int32 Price = Rdm::Price(*It, Cfg);
+			const bool bCan = Bal >= Price;
+			const float Icx = Lx0 + Tw * 0.5f, Icy = Ty0 + Th * 0.5f;
+			if (bFresh && S.BuySlot < 0 && S.BuyItem == Line[i]) { BuyFrom = FVector2f(Icx, Icy); }
+			H4Part(TEXT("item_slot"), H4I_item_slot, X, Y, Ts);
+			Icon(Line[i], Icx, Icy, Tw * 0.95f, bCan ? 1.f : 0.45f, false, bCan ? 1.f : 0.55f);
+			if (Hov == Line[i]) { LTex(X, Y, H4W[H4I_item_slot] * Ts, H4H[H4I_item_slot] * Ts, TEXT("H4S_item_slot_select_white")); }
+			if (bFresh && S.BuySlot < 0 && S.BuyItem == Line[i] && !S.bBuyPouch)
+			{
+				const float Ft = float(Now - S.BuyT);
+				if (Ft >= 0.f && Ft < 0.35f) { LTex(X, Y, H4W[H4I_item_slot] * Ts, H4H[H4I_item_slot] * Ts, TEXT("H4S_item_slot_select_white"), FLinearColor(1.f, 1.f, 1.f, FMath::Square(1.f - Ft / 0.35f))); }
+			}
+			int32 InSlot = -1;
+			for (int32 k = 0; k < 3; ++k) { if (Slot[k] == Line[i]) { InSlot = k; } }
+			H4Text(Canvas, Icx, Ty0 + Th + 15.f * Kp, It->Name, bCan ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 12.f * Kp, 1, 0.6f);
+			{
+				FBigNum Bn;
+				H4Text(Canvas, Icx, Ty0 + Th + 35.f * Kp, InSlot >= 0 ? FString::Printf(TEXT("[%d] %s"), InSlot + 1, *RdmNum(Price)) : RdmNum(Price), bCan ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 15.f * Kp, 1, 0.7f);
+			}
+			if (HoldK > 0.001f && HoldKind == 2 && HoldSlot < 0 && HoldItem == Line[i]) { Ring(Lx0 + Tw * 0.68f, Ty0 + Th * 0.60f, 54.f * Kp); }
+		}
+		if (const Rdm::FItem* It = Info ? Rdm::Find(int32(Info) - 1) : nullptr)
+		{
+			// 説明の欄 = 枠の部品 store_info_panel + UE の字（仮）: 名前・値段・効き目・使われ方・操作（前の焼き込みの説明の絵 3 枚は予約の字が入っている = この道では使わない）
+			const float Ki = XGearCCCfg::Hud4StoreInfoK();
+			const float Sp = 0.5f * Kp * Ki, Px = W - 5.f * Kp - 886.f * Sp, Py = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));
+			H4Part(TEXT("store_info_panel"), H4I_store_info_panel, Px, Py, Sp);
+			FString Jp, Fx, How, How2;
+			RdmTx(*It, Jp, Fx, How, How2);
+			const int32 Price = Rdm::Price(*It, Cfg);
+			const float Tx = Px + 78.f * Sp, Fk = Kp * Ki;
+			const FLinearColor Gray(0.78f, 0.81f, 0.87f, 1.f);
+			H4Text(Canvas, Tx, Py + 98.f * Sp, It->Name, FLinearColor::White, 21.f * Fk, 0, FMath::Min(1.f, Ki));
+			{
+				FBigNum Bn;
+				H4Text(Canvas, Px + 810.f * Sp, Py + 98.f * Sp, FString::Printf(TEXT("%s HSH"), *RdmNum(Price)), Bal >= Price ? FLinearColor::White : Gray, 21.f * Fk, 2, FMath::Min(1.f, Ki));
+			}
+			H4Text(Canvas, Tx, Py + 150.f * Sp, Jp, H3Sub, 15.f * Fk, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Tx, Py + 226.f * Sp, Fx, FLinearColor::White, 17.f * Fk, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Tx, Py + 282.f * Sp, How, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki));
+			if (!How2.IsEmpty()) { H4Text(Canvas, Tx, Py + 326.f * Sp, How2, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki)); }
+			H4Text(Canvas, Tx, Py + 400.f * Sp, TEXT("長押し 0.8 秒 = 買う（数字キー / 左クリック）"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Tx, Py + 442.f * Sp, TEXT("選んだ枠をもう一度タップ = 次の品"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
+			if (DenyA > 0.01f && S.DenyWhy != 6) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
+			else if (Bal < Price) { FBigNum Bn; H4Text(Canvas, Tx, Py + 516.f * Sp, FString::Printf(TEXT("あと %s HSH"), *RdmNum(Price - Bal)), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
+		}
+	}
+	// ④ ポーチ = 左下・体力の枠の上（口 3 つ・空でも薄く常に出す・入れた順に左から・自動の品 = 順の番号 / V の品 = 「V」）
+	const float FlyT = bFresh ? float(Now - S.BuyT) : 99.f;
+	const bool bFly = bFresh && S.bBuyPouch && S.BuyItem != 0 && FlyT >= 0.f && FlyT < 0.55f * Slow;
+	const float UseAge = bFresh ? float(Now - S.UseT) : 99.f;
+	{
+		const float Dxv = (bFresh && S.DenySlot == -2) ? Shake(S.DenyT) : 0.f;
+		H4Text(Canvas, 52.f * Kp, 612.f * Kp, TEXT("POUCH"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.85f), 12.f * U, 0);
+		if (DenyA > 0.01f && bFresh && S.DenyWhy == 6) { H4Text(Canvas, 120.f * Kp, 612.f * Kp, RdmWhyTx(6), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 13.f * U, 0); }
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float X0 = SlotX0(i) + Dxv;
+			StSlotR[i] = FVector4f(SlotX0(i) + 11.5f * Ss, SlotY0 + 10.5f * Ss, SlotX0(i) + 79.f * Ss, SlotY0 + 79.5f * Ss);
+			XGearCCCfg::SetStoreRect(10 + i, StSlotR[i]);
+			const uint8 It1 = uint8((Pouch >> (8 * i)) & 255);
+			const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr;
+			const bool bHas = It != nullptr && !(bFly && S.BuyPouchAt == i);
+			LTex(X0, SlotY0, 88.f * Ss, 92.f * Ss, TEXT("H4S_store_reserve_slot"), FLinearColor(1.f, 1.f, 1.f, bHas ? 1.f : 0.4f));
+			{
+				FBigNum Bn;
+				H4Text(Canvas, X0 + 11.5f * Ss - 6.f * Kp, SlotY0 + 10.5f * Ss + 2.f * Kp, (It && It->Use == Rdm::UseV) ? FString(TEXT("V")) : FString::Printf(TEXT("%d"), i + 1), FLinearColor(0.70f, 0.75f, 0.84f, bHas ? 1.f : 0.5f), 9.f * U, 2);
+			}
+			if (bHas)
+			{
+				// 前の品が使われた = 後ろの品が左へ詰まる（0.2 秒・減速）
+				float Sx = 0.f;
+				if (S.UseAt >= 0 && i >= S.UseAt && UseAge >= 0.f && UseAge < 0.2f) { const float t = UseAge / 0.2f; Sx = 84.f * Kp * FMath::Square(1.f - t); }
+				Icon(It1, X0 + 45.25f * Ss + Sx, SlotY0 + 45.f * Ss, 64.f * Ss, 1.f, false, 0.85f);
+			}
+		}
+		if (bFresh && S.UseAt >= 0 && S.UseItem != 0 && UseAge >= 0.f && UseAge < 0.25f)
+		{
+			// ポーチの品が使われた = その口で 1 度 明るく膨らんで消える（0.25 秒）
+			const float t = UseAge / 0.25f, e = 1.f - FMath::Square(1.f - t);
+			Icon(S.UseItem, SlotX0(S.UseAt) + 45.25f * Ss, SlotY0 + 45.f * Ss - 8.f * Kp * e, 64.f * Ss * (1.f + 0.45f * e), 1.f - e, true, 1.5f);
+		}
+	}
+	// ⑤ 買ってポーチへ入る動き = 枠から浮く（0.15 秒・減速）→ 弧で左下の口へ（0.40 秒・小さくなる・残像 4 つ）= 前の予約の弧と同じ式
+	if (bFly)
+	{
+		const FVector2f P0 = BuyFrom;
+		const float S0 = Lw * 0.95f;
+		const int32 Sl = FMath::Clamp(S.BuyPouchAt, 0, 2);
+		const FVector2f P2(SlotX0(Sl) + 45.25f * Ss, SlotY0 + 45.f * Ss);
+		const float S2 = 64.f * Ss, Lift = 14.f * U * Ks;
+		auto At = [&](float T, FVector2f& P, float& Sz)
+		{
+			const float T1 = 0.15f * Slow, T2 = 0.55f * Slow;
+			if (T < T1) { const float A = 1.f - FMath::Square(1.f - FMath::Clamp(T / T1, 0.f, 1.f)); P = P0 - FVector2f(0.f, Lift * A); Sz = S0 * (1.f + 0.06f * A); return; }
+			const float Tn = FMath::Clamp((T - T1) / (T2 - T1), 0.f, 1.f), E = Tn * Tn * (3.f - 2.f * Tn);
+			const FVector2f A0 = P0 - FVector2f(0.f, Lift);
+			const FVector2f C1(FMath::Lerp(P2.X, A0.X, 0.50f), FMath::Lerp(A0.Y, P2.Y, 0.25f));
+			P = (1.f - E) * (1.f - E) * A0 + 2.f * (1.f - E) * E * C1 + E * E * P2;
+			Sz = FMath::Lerp(S0 * 1.06f, S2, E);
+		};
+		static const float TrailDt[4] = { 0.16f, 0.12f, 0.08f, 0.04f };
+		static const float TrailA[4] = { 0.08f, 0.15f, 0.25f, 0.38f };
+		for (int32 j = 0; j < 4; ++j)
+		{
+			const float Tj = FlyT - TrailDt[j] * Slow;
+			if (Tj <= 0.15f * Slow) { continue; }
+			FVector2f Pj; float Sj;
+			At(Tj, Pj, Sj);
+			Icon(S.BuyItem, Pj.X, Pj.Y, Sj * 0.94f, TrailA[j], true, 1.f);
+		}
+		FVector2f P; float Sz;
+		At(FlyT, P, Sz);
+		const float Gl = (FlyT < 0.15f * Slow) ? FMath::Clamp(FlyT / (0.15f * Slow), 0.f, 1.f) : FMath::Clamp(1.f - (FlyT - 0.15f * Slow) / (0.20f * Slow), 0.f, 1.f);
+		if (Gl > 0.01f) { Icon(S.BuyItem, P.X, P.Y, Sz * 1.16f, 0.16f * Gl, true, 1.25f); }
+		Icon(S.BuyItem, P.X, P.Y, Sz, 1.f, true, 1.f + 0.12f * Gl);
+	}
+	GL = PrevGL;
+	GH4Dim = PrevDim;
+	if (Now < StoreLogT - 11.f) { StoreLogT = -99.f; }
+	if (Now - StoreLogT >= 10.f)
+	{
+		StoreLogT = float(Now);
+		auto Kn = [](uint8 It1) -> const TCHAR* { const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr; return It ? It->Key : TEXT("-"); };
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16 の HUD: 画面 %d・選ぶ %d・枠 [%s・%s・%s]・残高 %d・ポーチ [%s・%s・%s]・長押し %d（%.2f）・並び %d 品・値段の組 %d・入力の枝 %s ｜ 累計 = 開閉 %d・選んだ %d・送った %d・買えた %d・退けた %d・使われた %d・V %d"),
+		       bOpen ? 1 : 0, Sel + 1, Kn(Slot[0]), Kn(Slot[1]), Kn(Slot[2]), Bal, Kn(uint8(Pouch & 255)), Kn(uint8((Pouch >> 8) & 255)), Kn(uint8((Pouch >> 16) & 255)), HoldKind, HoldK, LineN, Cfg & 1, bFresh ? TEXT("回っている") : TEXT("止まっている"),
+		       S.LogN[0], S.LogN[1], S.LogN[2], S.LogN[3], S.LogN[4], S.LogN[5], S.LogN[6]);
 	}
 }
 
