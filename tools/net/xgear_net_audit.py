@@ -481,7 +481,7 @@ def selftest(reg):
             ("n17_ri_shield_bot", "XGearCCBotBrain.cpp", "\nstatic int32 _T56(const AXGearCCPawn* P) { const auto& N = P->NetSkill; return int32(N.Shield); }\n"),   # 監査 2 巡目 h-4: 別名で読む
             ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated)\n\tuint16 ShieldSeen = 0;\n"),   # 監査 1 巡目 気づき 4: UPROPERTY が前の行に在る宣言
             ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T53(const FXGearCCSkillState::FFoeHpSlot& S) { return S.BrokeAt; }\n"),   # 監査 1 巡目 気づき 4: bot の目が割れた時刻を読む
-            ("n10_ri_shield", "XGearCCTeamState.cpp", "(MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime)", "(MarkShMode == 1 && MarkHpMode != 0)", "replace"),   # RI1 段 4 の頭: スキャンの印が切れた後も載せる
+            ("n10_ri_shield", "XGearCCTeamState.cpp", "(MarkShMode == 1 && MarkHpMode != 0)", "(MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime)", "replace"),   # RI1 段 4 の頭: スキャンの印が切れた後も載せる
             ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated) int16 SeenSh = -1;\n"),   # 全員向けの欄に印のシールド
             ("n10_ri_shield", "XGearCCSkills.cpp", "\nstatic void _T57(FXGearCCMark& M) { M.TargetSh = 5; }\n"),   # 器の外から書く
             ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic int32 _T58(const AXGearCCTeamState* T, const AXGearCCPawn* P) { return T->MarkSh(P, 0.f); }\n"),   # bot の目が印のシールドを読む
