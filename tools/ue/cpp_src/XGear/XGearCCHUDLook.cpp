@@ -5743,7 +5743,11 @@ void AXGearCCHUD::DrawH4Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			// 🔴 HUD4f 直し 5（網の監査 HUD4f 決まりの外 1・再現 = shot_Repro1）: 主射撃や台本で倒れた刻みでは復帰の時刻がまだ −1（サーバーが書くのは TickSkills の終わり = 次の刻み）。
 			//    −1 から値に変わっただけ = 同じ倒れ（控えを捨てない = 見つけた倒した敵を消さない）。前の値が前の倒れの復帰の時刻（> 0）か初め（−99）= 別の倒れ
 			const bool bSameDeath = GXGearCCResp4KillerMatch != 0 && LookDeadT >= 0.f && LookRingDrawT > -1.5f && LookRingDrawT < -0.5f;
-			if (!bSameDeath) { LookDeadT = -1.f; }
+			// 🔴 RI1 段 4（設計の監査が挙げた「作る時に確かめる物」・再現 = shot_kC）: 待ちの間にリスポーン砂時計が働くと、復帰の時刻が 3 秒 早まる（> 0.25 秒 動く）。
+			//    前は「別の倒れ」と読み、倒した敵の控えを捨てて探し直していた。早まっただけ（前の値 > 0・新しい値がそれより前）= 同じ倒れ。別の倒れの復帰の時刻は必ず前より後。口 16 が切の時は通らない（前のまま）
+			const bool bSameWait = (G->RuleRi & 16) != 0 && LookDeadT >= 0.f && LookRingDrawT > 0.f && RaK > 0.f && RaK < LookRingDrawT;
+			if (bSameWait) { UE_LOG(LogTemp, Warning, TEXT("[CC-RESP4] 待ちの間に復帰の時刻が早まった（%.2f → %.2f = %.2f 秒・リスポーン砂時計）= 同じ倒れ（控えを残す）"), LookRingDrawT, RaK, LookRingDrawT - RaK); }
+			if (!bSameDeath && !bSameWait) { LookDeadT = -1.f; }
 			LookRingDrawT = RaK;
 		}
 		const float NowK = G->Now();
