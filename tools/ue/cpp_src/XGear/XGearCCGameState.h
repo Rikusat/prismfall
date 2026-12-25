@@ -68,6 +68,7 @@ public:
 	// 🔴 docs/78 §5z-15: 上の 8 ビット = サーバーの xgear.CCTune（1 重散弾 / 2 アサルトの威力 / 4 低空飛行 / 8 衛星攻撃 / 16 ジャマーの分身 / 32 サポートの付け替えと加速パネル / 64 bot）。下の 8 ビット = xgear.CC5t
 	uint8 TuneBits() const { return uint8(Rule5t >> 8); }
 	UPROPERTY(Replicated) uint8 RuleRi = 0;                // 🔴 RI1 段 2（DESIGN_ri1.md §14.1）: サーバーの xgear.CCRi の写し（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド / 8 エナジーシールド = RI1 段 3）。技の式は下 3 ビット（& 7）・読む側は必ずビットで読む。書くのは規則だけ・手元の見え・HUD・機体の設定・bot の目が読む
+	UPROPERTY(Replicated) uint8 RdmCfg = 0;                // 🔴 RI1 段 4（DESIGN_ri1.md §16.17 A）: ストアの決まり（全員 = 盤面の決まり）。ビット 1 = 値段が 1 倍の組（0 = 10 倍の組）/ 2 = 試しの行が入（開発の版だけ）。規則が出撃の瞬間に 1 回書く
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	// 🔴 HUD4h（Ric 2026-12-17・docs/78 §5z-45）: クライアント = 世界の時計 + 自前の差し（最近の標本の最大）/ サーバー・1 人 = 前と同じ（GetServerWorldTimeSeconds）。xgear.CCClockFix 0 = 前（エンジンの 250 個の平均）

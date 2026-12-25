@@ -559,5 +559,31 @@ namespace XGearCC
 	namespace Rdm
 	{
 		constexpr int32 HoldSteps = 96;          // 買う長押し = 0.8 秒（120 刻み/秒 × 0.8）= サーバーが本物の入力の刻みで数える
+		constexpr int32 IncomePerSec = 50;       // ハッシュの入り（1 人・毎秒 = 試合の時計の秒の境目ごと・docs/100 §8.3）
+		constexpr int32 PouchMax = 3;            // ポーチの口の数（docs/100 §11.2）
+		constexpr float PouchGapSec = 0.8f;      // ポーチの品が 1 つ働いてから次が働くまでの間（§4.4）
+		constexpr int32 UseAuto = 0, UseV = 1, UseNow = 2;   // 使われ方: 条件で自動 / V の品 / 買った瞬間
+		constexpr uint8 FNoGap = 1, FDeadWorks = 2, FNoBuyDead = 4, FTestRow = 8, FShield = 16;   // 旗: 間を待たない / 倒れている間も働く / 倒れている間は買えない / 試しの行（開発の版だけ）/ 効き目がシールド（口 8 が切なら品が無い）
+		// 品の表（1 か所）。番号 = 網に乗る（変えない）。並び = この表の順（1 本・3 枠とも同じ列）。効き目の数 P の意味:
+		//   cond・mega = P0 足す量 / P1 条件（シールド ≤ 最大 × P1）｜ hglass = P0 縮める秒 / P1 待ちの下限（倒れた時刻から）/ P2 1 回の待ちに効く数
+		struct FItem { int32 Id; const TCHAR* Key; const TCHAR* Name; int32 Use; int32 Price10; int32 Price1; float P[4]; int32 Slot; int32 RoleMask; uint8 Flags; };
+#if UE_BUILD_SHIPPING
+		constexpr int32 ItemN = 3;
+#else
+		constexpr int32 ItemN = 5;               // 試しの行 2 つ（62・63）= 開発の版だけ・口 xgear.CCRdmTest 1 の時だけ並びに入る・段 5 で行ごと消す
+#endif
+		inline const FItem Items[ItemN] = {
+			{ 0, TEXT("cond"), TEXT("CAPACITOR"), UseAuto, 3000, 300, { 200.f, 0.9f, 0.f, 0.f }, 1, 31, FShield },
+			{ 1, TEXT("mega"), TEXT("MEGA CAPACITOR"), UseAuto, 8000, 800, { 600.f, 0.1f, 0.f, 0.f }, 1, 31, FShield },
+#if !UE_BUILD_SHIPPING
+			{ 62, TEXT("t_now"), TEXT("TEST NOW"), UseNow, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, uint8(FNoBuyDead | FTestRow) },
+#endif
+			{ 2, TEXT("hglass"), TEXT("RESPAWN HOURGLASS"), UseAuto, 12000, 1200, { 3.f, 2.f, 1.f, 0.f }, 2, 31, uint8(FNoGap | FDeadWorks) },
+#if !UE_BUILD_SHIPPING
+			{ 63, TEXT("t_v"), TEXT("TEST V"), UseV, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, FTestRow },
+#endif
+		};
+		inline int32 IndexOf(int32 Id) { for (int32 i = 0; i < ItemN; ++i) { if (Items[i].Id == Id) { return i; } } return -1; }
+		inline const FItem* Find(int32 Id) { const int32 i = IndexOf(Id); return i >= 0 ? &Items[i] : nullptr; }
 	}
 }

@@ -204,6 +204,7 @@ void UXGearCCRules::Begin()
 	}
 	ClearSkillView();
 	for (const FHome& H : Homes) { ResetSkill(H.P.Get(), false); }
+	RdmBegin();   // 🔴 RI1 段 4: ストアの控えを 0 に（口が切でも呼ぶ = 0 を 0 にするだけ）
 	PreEndTime = Now() + GXGearCCPreSec;
 	GS->PreEndTime = PreEndTime;   // 🔴 段 6: 手元の秒読み
 	{
@@ -284,6 +285,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	LogTune(TEXT("試合の終わり"));   // 🔴 docs/78 §5z-15 の計器
 	if ((RRi & 7) != 0) { LogRi(TEXT("試合の終わり")); }   // 🔴 RI1 段 2 の計器
 	if ((RRi & 8) != 0 || ShGrantN > 0) { LogShield(TEXT("試合の終わり")); }   // 🔴 RI1 段 3 の計器と記録 M4
+	if ((RRi & 16) != 0) { LogRdm(TEXT("試合の終わり")); }   // 🔴 RI1 段 4 の記録 M1・M2・M3・M8・M12
 	LogTtk(TEXT("試合の終わり"));   // 🔴 RI1 段 2（§14.12）: 撃破までの時間（どの口でも）
 	LogDecoyRepSend(TEXT("試合の終わり"));
 	LogDecoyTab(TEXT("試合の終わり"));
@@ -514,6 +516,7 @@ void UXGearCCRules::LogTtk(const TCHAR* Why)
 
 void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind)
 {
+	const bool bRdmWasDead = Target->bDead;   // 🔴 RI1 段 4: 入った時にもう倒れていたら、ポーチの砂時計を見張らない（F-9）
 	Target->HP = 0.f;
 	if (GXGearCCShieldBug != 2) { Target->ShieldL[0] = 0.f; Target->ShieldL[1] = 0.f; }   // 🔴 RI1 段 3: 撃破でシールドは 0（割れに数えない・復帰でも戻らない）
 	Target->bShDemoDone = false;
@@ -557,7 +560,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 	}
 	float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	if (GXGearCCTrailRespawnK != 1.f && GS->Score(Target->Team) + GXGearCCTrailGap <= GS->Score(1 - Target->Team)) { Wait *= FMath::Clamp(GXGearCCTrailRespawnK, 0.2f, 2.f); ++TrailRespawnN; }   // 段 8 の候補
-	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
+	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target); } } }   // 🔴 RI1 段 4: 復帰の待ちを決めた直後 = ポーチの砂時計（口 16 が切 = 呼ばない）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
 	       From ? *From->GetName() : TEXT("—"), Kind ? Kind : TEXT("?"), Wait);
 }
@@ -2866,6 +2869,7 @@ void UXGearCCRules::Tick(float Dt)
 	AdoptLateJoiners();
 	TickTest();
 	if ((RRi & 16) != 0) { TickRedeem(Dt); }   // 🔴 RI1 段 4: ストア（復帰の処理の前 = DESIGN_ri1.md §16.17 E）。口 16 が切 = 呼ばない
+	else if (bRdmWasOn) { bRdmWasOn = false; RdmOff(); }   // 口 16 が試合の途中で切られた = 持ち主の欄だけ 1 度 0 に
 	TickRespawn();
 	TickBases(Dt);
 	TickSkills(Dt);

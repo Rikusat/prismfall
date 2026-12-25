@@ -156,6 +156,8 @@ public:
 	float ShieldAliveSec = 0.f; bool bShDemoDone = false;   // 記録 M4 の分母（試合の間 生きていた秒）・試しの口 xgear.CCShieldDemo（出撃ごとに 1 回）
 	// 🔴 RI1 段 4（サーバーだけ・複製しない・Sk の外 = 復帰で戻さない）: ストア。書くのは規則（XGearCCRedeem.cpp）だけ
 	bool bRdmPrevDead = false;
+	FXGearCCRdmState RdmS;          // 残高・ポーチ・記録（規則の控え）
+	int64 NetRdmRej = 0;            // サーバーだけ: 表の外の品の番号を退けた数（[CC-NET-REJECT] に出す）
 	// 手元の控え（複製しない）: 自分が当てた敵 → (届いたシールド, 「割れた」が届いた実時間の秒〔無い = −1000〕)。HitSeen と同じ寿命（棒の 2 秒）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2f> HitSeenSh;
 	uint8 ShieldBrokeFoeSeq = 0; TWeakObjectPtr<AXGearCCPawn> ShieldBrokeFoe;   // 手元: 自分が敵のシールドを割った（HUD が変わり目を見る = 知らせの行と音）

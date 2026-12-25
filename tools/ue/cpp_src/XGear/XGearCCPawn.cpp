@@ -3238,8 +3238,8 @@ void AXGearCCPawn::TickNet(float Dt)
 			Move->ResetNetQWindow();
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
 			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: ロールの依頼 %lld・16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2"),
-			       *GetName(), NetRoleRej, NetOver16, Move->NetDup, Move->NetDropOver, Move->NetLate, Move->NetGapJump, Move->SkipDebt, Move->ClockAllow);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: ロールの依頼 %lld・16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2 ｜ 表の外の品の番号 %lld"),
+			       *GetName(), NetRoleRej, NetOver16, Move->NetDup, Move->NetDropOver, Move->NetLate, Move->NetGapJump, Move->SkipDebt, Move->ClockAllow, NetRdmRej);
 		}
 	}
 }

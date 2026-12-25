@@ -383,7 +383,7 @@ def audit(src, reg):
         bad.append("漏らす口 xgear.CCMarkShBug が、出荷の版で定数 0 になっていない")
     rows.append({"key": "n10_ri_shield", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "エナジーシールドの量が、持ち主だけの器（NetSkill）・味方だけの器（AllyHP）・当てた本人への口の中にしか無い・分身には送らない", "where": bad[:6]})
     # 🔴 監査 2 巡目 h の 1・3: サーバーの量の読み手（ShieldL・ShieldSum(）と、当てた本人への口の呼び手の数に歯止め。増えたら、増えた所が全員向けの欄へ詰めていないかを監査役が読んでから数を上げる
-    sh_rd = {"XGearCCRules.cpp": 12, "XGearCCSkills.cpp": 2, "XGearCCGameMode.cpp": 3, "XGearCCTestRi.cpp": 19, "XGearCCPawn.h": 2, "XGearCCTeamState.cpp": 1}   # 🔴 2026-12-25 夕（RI1 段 4 の頭）: TeamState +1 = スキャンの印のシールドを書く式（味方だけの器・HpEndTime の内）/ GameMode +1 = リグ mark: の記録 / TestRi +3 = 台本 79   # 2026-12-25 の数（規則 = 足す・引く・Kill・漏らす口 / Skills = SendFoeHP・器 / GameMode = リグ / TestRi = 台本 78 / Pawn.h = 宣言）
+    sh_rd = {"XGearCCRules.cpp": 12, "XGearCCSkills.cpp": 2, "XGearCCGameMode.cpp": 3, "XGearCCTestRi.cpp": 38, "XGearCCPawn.h": 2, "XGearCCTeamState.cpp": 1, "XGearCCRedeem.cpp": 3}   # 🔴 2026-12-25 夜（RI1 段 4 の C）: Redeem 3 = コンデンサの条件（持ち主のシールド ≤ 線・結果は持ち主の欄だけ）+ 記録 2 行 / TestRi +19 = 台本 80（記録と比べ）  ｜ 前の注:   # 🔴 2026-12-25 夕（RI1 段 4 の頭）: TeamState +1 = スキャンの印のシールドを書く式（味方だけの器・HpEndTime の内）/ GameMode +1 = リグ mark: の記録 / TestRi +3 = 台本 79   # 2026-12-25 の数（規則 = 足す・引く・Kill・漏らす口 / Skills = SendFoeHP・器 / GameMode = リグ / TestRi = 台本 78 / Pawn.h = 宣言）
     bad = []
     seen_rd = 0
     for f in sorted(F):
@@ -444,6 +444,69 @@ def audit(src, reg):
     if i_ < 0 or not any(x.startswith("#if !UE_BUILD_SHIPPING") for x in st_):
         bad.append("リグ mark: が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の中に無い（%s）" % ("行が無い" if i_ < 0 else "囲いの外"))
     rows.append({"key": "n10_ri_mark_gate", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "印の HP とシールドの門の入力: HP を載せてよい印（HpEndTime）を立てる呼び手の数・スキャンの分身飛ばし・載せ方の引数・印の欄の一覧・読み手の数・試しの口の囲い", "where": bad[:6]})
+    # 🔴 RI1 段 4（DESIGN_ri1.md §16.17 F・K の F-11）: ストア。残高・ポーチ・回数の欄は持ち主だけの器（NetSkill）の中だけ・規則の控え（RdmS）と買う道（RdmBuy）に触るファイルの数・試しの行と口が出荷の版の囲いの中
+    #   数を上げる時 = 増えた読み手が「持ち主のほかへ届く欄に詰めていないか」を監査役が読んでから
+    bad = []
+    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 6}    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ
+    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 1}  # 規則の控え RdmS
+    rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 3}  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
+    for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
+                            ("規則の控え（RdmS）", r"\bRdmS\b", rd_st), ("買う道（RdmBuy(）", r"\bRdmBuy\(", rd_buy)):
+        seen_ = 0
+        for f in sorted(F):
+            n_, w_ = count(F, [f], pat_)
+            seen_ += n_
+            if n_ > lim_.get(f, 0):
+                bad.append("%s: %s に触る所が %d 行（線 %d）= %s" % (f, nm_, n_, lim_.get(f, 0), "・".join(x.split(":")[1] for x in w_[:8])))
+        if seen_ < 3:
+            bad.append("%s が全部で %d 行（見張りが空振りしている）" % (nm_, seen_))
+    m = re.search(r"struct FXGearCCNetSkill\s*\{(.*?)\n\};", F.get("XGearCCNet.h", ""), re.S)
+    ns_ = m.group(1) if m else ""
+    for fld_ in ("int32 Hash", "uint32 RdmPouch", "uint8 RdmSeq", "uint8 RdmLast", "uint8 RdmDeny", "uint8 RdmDenyWhy", "uint8 RdmUseSeq", "uint8 RdmUseItem"):
+        if ("UPROPERTY() %s = 0;" % fld_) not in ns_:
+            bad.append("ストアの欄 %s が、持ち主だけの器 FXGearCCNetSkill の中に無い" % fld_.split()[-1])
+    if not re.search(r"DOREPLIFETIME_CONDITION\(AXGearCCPawn, NetSkill, COND_OwnerOnly\);", F.get("XGearCCPawn.cpp", "")):
+        bad.append("機体の NetSkill が「持ち主だけ」（COND_OwnerOnly）で配られていない")
+
+    def _guard(text, pos):   # pos の位置が #if !UE_BUILD_SHIPPING の囲いの中か（#else の側は外）
+        st = []
+        for l_ in text[:pos].split("\n"):
+            x_ = l_.strip()
+            if x_.startswith("#if"):
+                st.append(x_)
+            elif x_.startswith("#else") or x_.startswith("#elif"):
+                if st:
+                    st[-1] = "ELSE " + st[-1]
+            elif x_.startswith("#endif"):
+                if st:
+                    st.pop()
+        return any(x.startswith("#if !UE_BUILD_SHIPPING") for x in st)
+    for cv_ in ("CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop"):
+        hit_ = [(f, m_.start()) for f in sorted(F) for m_ in re.finditer(r'TEXT\("xgear\.%s"\)\s*,' % cv_, F[f])]
+        if len(hit_) != 1:
+            bad.append("試しの口 xgear.%s を登録する所が %d つ（1 つのはず）" % (cv_, len(hit_)))
+        elif not _guard(F[hit_[0][0]], hit_[0][1]):
+            bad.append("試しの口 xgear.%s（%s）が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の中に無い" % (cv_, hit_[0][0]))
+    tu_ = F.get("XGearCCTuning.h", "")
+    trow_ = [m_.start() for m_ in re.finditer(r"\{\s*6[23]\s*,\s*TEXT\(", tu_)]
+    if len(trow_) != 2 or not all(_guard(tu_, x) for x in trow_):
+        bad.append("品の表の試しの行（62・63）が 2 つでないか、出荷の版の囲いの中に無い（%d 行）" % len(trow_))
+    if len(re.findall(r"\bFTestRow\b", tu_)) != 3:
+        bad.append("旗 FTestRow の付いた行が 2 つでない（定義 1 + 行 2 のはず = %d）" % len(re.findall(r"\bFTestRow\b", tu_)))
+    rd_ = F.get("XGearCCRedeem.cpp", "")
+    if not re.search(r"void UXGearCCRules::RigRdm\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n", rd_):
+        bad.append("試しの口 RigRdm の中身が、出荷の版の囲いの中に無い")
+    gm2_ = F.get("XGearCCGameMode.cpp", "")
+    i2_ = gm2_.find('What.StartsWith(TEXT("rdm:"))')
+    if i2_ < 0 or not _guard(gm2_, i2_):
+        bad.append("リグ rdm: が、出荷の版の囲いの中に無い（%s）" % ("行が無い" if i2_ < 0 else "囲いの外"))
+    if not re.search(r"void AXGearCCGameMode::RigRdmCmd\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n", gm2_):
+        bad.append("試しの命令 RigRdmCmd の中身が、出荷の版の囲いの中に無い")
+    if "if ((RRi & 16) != 0) { TickRedeem(Dt); }" not in F.get("XGearCCRules.cpp", "") or "if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target); }" not in F.get("XGearCCRules.cpp", ""):
+        bad.append("ストアの回りと倒された時の見張りが、口の 16 の門の中に無い（口が切の時に同じ種の試合がずれる）")
+    if "else if ((RRi & 16) == 0 || !InPlay() || P->bIsDecoy) { Why = 2; }" not in rd_:
+        bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
+    rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4）: 残高・ポーチ・回数は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口が出荷の版の囲いの中・口の 16 の門", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShield\w*|\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b|\bMarkSh\w*\b|\bTargetSh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
     row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
@@ -544,6 +607,18 @@ def selftest(reg):
             ("n10_ri_mark_gate", "XGearCCPawn.cpp", "\nstatic int32 _T60(const AXGearCCTeamState* T, const AXGearCCPawn* P) { return T->MarkSh(P, 0.f); }\n"),   # 印のシールドの読み手が増える
             ("n10_ri_mark_gate", "XGearCCSkills.cpp", "#if 1\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "#if !UE_BUILD_SHIPPING\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "replace"),   # RigMark の囲いを外す
             ("n10_ri_mark_gate", "XGearCCGameMode.cpp", "#if 1   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "#if !UE_BUILD_SHIPPING   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "replace"),   # リグ mark: の囲いを外す
+            # 🔴 RI1 段 4（ストア）
+            ("n10_rdm_store", "XGearCCHUD.cpp", "\nstatic int32 _T61(const AXGearCCPawn* P) { return P->RdmS.Hash; }\n"),   # 手元のファイルが規則の控え（サーバーの残高）を読む
+            ("n10_rdm_store", "XGearCCTeamState.cpp", "\nstatic uint32 _T62(const AXGearCCPawn* P) { return P->NetSkill.RdmPouch; }\n"),   # 味方だけの器のファイルがポーチの欄を読む
+            ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T63(UXGearCCRules* R, AXGearCCPawn* P) { R->RdmBuy(P, 0, true); }\n"),   # 買う道の呼び手が増える
+            ("n10_rdm_store", "XGearCCTuning.h", "#if 1\n\t\t\t{ 62, TEXT(", "#if !UE_BUILD_SHIPPING\n\t\t\t{ 62, TEXT(", "replace"),   # 試しの行が出荷の版に入る
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "#endif\nstatic int32 GXGearCCRdmBug = 0;", "static int32 GXGearCCRdmBug = 0;", "replace"),   # 試しの口の 1 つ（xgear.CCRdmBug）が出荷の版の囲いの外に出る
+            ("n10_rdm_store", "XGearCCNet.h", "\tint32 Hash = 0; UPROPERTY() uint8 Spare9 = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "\tUPROPERTY() int32 Hash = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "replace"),   # 残高の欄が器から外れる
+            ("n10_rdm_store", "XGearCCRules.cpp", "\tif (true) { TickRedeem(Dt); }", "\tif ((RRi & 16) != 0) { TickRedeem(Dt); }", "replace"),   # 口の門を外す
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T64(AXGearCCGameState* G) { G->RdmCfg = 1; }\n"),   # 手元が値段の組を書く
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T65(AXGearCCPawn* P) { P->RdmS.Hash += 100; }\n"),   # 手元が残高を書く
+            ("n1_server_only_writes", "XGearCCSkills.cpp", "\nstatic void _T66(AXGearCCPawn* P) { FXGearCCRdmState& S = P->RdmS; (void)S; }\n"),   # 購入のファイルの外が、控えを書ける形で取る
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T67(AXGearCCPawn* P) { P->NetSkill.Hash = 99999; }\n"),   # 手元が持ち主の欄を書く
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}

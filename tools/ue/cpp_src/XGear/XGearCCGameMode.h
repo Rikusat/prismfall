@@ -120,6 +120,7 @@ private:
 	float RoleSwapR0 = 0.f;
 	int32 JoinSerial = 0;   // 入ってきた人の名札の番号（PLAYER n）
 public:
+	void RigRdmCmd(const TCHAR* Verb, const TArray<FString>& Args);   // 🔴 RI1 段 4: 試しの命令（xgear.CCRdmHash・CCRdmGive = 開発の版だけ働く）
 	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);   // ロールの口（人の依頼・bot の乗り換え = 段 5 が同じ口を通す）
 private:
 	void StartFlowMatch(int32 R);

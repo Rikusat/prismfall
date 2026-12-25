@@ -2134,6 +2134,19 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] リグ %s → %s: 見る側 = チーム %d・%.1f 秒・HP を載せる印 %d ｜ 的のシールド %.0f・HP %.0f（印のシールドの載せ方 %d・口 %d）"), *What, Tm ? *Tm->NameTag : TEXT("—"), Tm ? 1 - int32(Tm->Team) : -1, SecM, bHpM ? 1 : 0,
 		       Tm ? Tm->ShieldSum() : -1.f, Tm ? Tm->HP : -1.f, Rules ? Rules->MarkShModeNow() : -1, XGearCCCfg::Ri());
 	}
+	else if (What.StartsWith(TEXT("rdm:")))
+	{
+		// 🔴 RI1 段 4（試しの口）: rdm:<me|foe|ally|all>:<hash|give|buy>:<額か鍵> = 残高を足す / 品を払わずに渡す / 払って買う（規則の買う道 RdmBuy をそのまま通る）
+		TArray<FString> Fr;
+		What.ParseIntoArray(Fr, TEXT(":"), true);
+		TArray<AXGearCCPawn*> Tr;
+		if (Fr.Num() >= 4)
+		{
+			if (Fr[1] == TEXT("me")) { Tr.Add(Me); } else if (Fr[1] == TEXT("foe")) { Tr.Add(Foe); } else if (Fr[1] == TEXT("ally")) { Tr.Add(Ally); }
+			else if (Fr[1] == TEXT("all")) { for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (!It->bIsDecoy) { Tr.Add(*It); } } }
+		}
+		for (AXGearCCPawn* T : Tr) { if (T && Rules) { Rules->RigRdm(T, Fr[2], Fr[3]); } }
+	}
 	else if (What.StartsWith(TEXT("shield:")) || What.StartsWith(TEXT("hit:")))
 	{
 		// 🔴 RI1 段 3（試しの口）: shield:<me|foe|ally|all>:<量>[:<層>] = シールドを足す（規則の口 = 口 xgear.CCRi の 8 が切なら 0）/ hit:<me|foe|ally>:<量> = 規則のダメージの口で当てる（me・ally ← 敵 / foe ← 自機）
@@ -6036,3 +6049,25 @@ void AXGearCCGameMode::TickMeetRig(float Dt)
 		if (S.Name[0] != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-MEET-RIG] %.2f 秒 %s"), S.T, S.Name); }
 	}
 }
+
+// 🔴 RI1 段 4 の試しの命令（サーバー・スタンドアロン・開発の版だけ）: xgear.CCRdmHash <額> [名札の一部] / xgear.CCRdmGive <鍵> [名札の一部]
+//    名札が無い = 人が乗っている機体の全部（居なければ全機）。規則の買う道（RdmBuy）をそのまま通る
+void AXGearCCGameMode::RigRdmCmd(const TCHAR* Verb, const TArray<FString>& Args)
+{
+#if !UE_BUILD_SHIPPING
+	if (!Rules || Args.Num() < 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] 命令 %s: 規則が無いか引数が無い"), Verb); return; }
+	bool bAnyHuman = false;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (!It->bIsDecoy && It->IsPlayerControlled()) { bAnyHuman = true; } }
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->bIsDecoy) { continue; }
+		if (Args.Num() >= 2 ? It->NameTag.Contains(Args[1]) : (!bAnyHuman || It->IsPlayerControlled())) { Rules->RigRdm(*It, Verb, Args[0]); }
+	}
+#endif
+}
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCRdmHash(TEXT("xgear.CCRdmHash"), TEXT("CC RI1 段 4 の試しの命令（開発の版だけ）: xgear.CCRdmHash <額> [名札の一部] = 残高を足す（負で引く）"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World) { if (AXGearCCGameMode* Gm = World ? World->GetAuthGameMode<AXGearCCGameMode>() : nullptr) { Gm->RigRdmCmd(TEXT("hash"), Args); } }));
+static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCRdmGive(TEXT("xgear.CCRdmGive"), TEXT("CC RI1 段 4 の試しの命令（開発の版だけ）: xgear.CCRdmGive <鍵> [名札の一部] = 品を払わずに渡す（買った時と同じ道）"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World) { if (AXGearCCGameMode* Gm = World ? World->GetAuthGameMode<AXGearCCGameMode>() : nullptr) { Gm->RigRdmCmd(TEXT("give"), Args); } }));
+#endif

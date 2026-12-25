@@ -75,6 +75,35 @@ struct FXGearCCNetSkill
 	// 🔴 RI1 段 3（DESIGN_ri1.md §16.9・docs/100 §1）: エナジーシールド（持ち主だけ）。Shield = 層の和（0〜）・ShieldBreakSeq = 割れた回数（8 ビットで回る = 手元の合図が変わり目を見る・撃破の 0 は数えない）
 	UPROPERTY() uint16 Shield = 0;
 	UPROPERTY() uint8 ShieldBreakSeq = 0;
+	// 🔴 RI1 段 4（DESIGN_ri1.md §16.17 F）: ストア（持ち主だけ = 敵にも味方にも配らない）。Hash = 残高 / RdmPouch = ポーチの口 3 つ（8 ビット × 3・品の番号 + 1・0 = 空・左詰め = 入れた順）
+	//    RdmSeq = 買えた回数（8 ビットで回る）・RdmLast = 買えた品の番号 + 1（+ 128 = ポーチへ入った）/ RdmDeny = 退けた回数・RdmDenyWhy = 理由（1 品が無い / 2 今は買えない / 3 倒れている / 4 足りない / 5 ポーチが埋まっている / 6 今使える V の品が無い）
+	//    RdmUseSeq = 使われた回数・RdmUseItem = 使われた品の番号 + 1。口 xgear.CCRi の 16 が切 = 全部 0 のまま
+	UPROPERTY() int32 Hash = 0;
+	UPROPERTY() uint32 RdmPouch = 0;
+	UPROPERTY() uint8 RdmSeq = 0;
+	UPROPERTY() uint8 RdmLast = 0;
+	UPROPERTY() uint8 RdmDeny = 0;
+	UPROPERTY() uint8 RdmDenyWhy = 0;
+	UPROPERTY() uint8 RdmUseSeq = 0;
+	UPROPERTY() uint8 RdmUseItem = 0;
+};
+
+// 🔴 RI1 段 4: ストアの規則の控え（サーバーだけ・複製しない・反射の型でない = 平たい C++ の型）。書くのは規則（XGearCCRedeem.cpp）だけ
+struct FXGearCCRdmState
+{
+	int32 Hash = 0;                      // 残高
+	uint8 Pouch[3] = { 0, 0, 0 };        // ポーチ（品の番号 + 1・左詰め = 入れた順・倒されても残る）
+	float AutoNextT = 0.f;               // 回りの見張りが次に使ってよいサーバーの時刻（前に自動で使ってから 0.8 秒）
+	float LastAutoT = -1.f;              // 最後に回りの見張りが使った時刻（計器）
+	float DeadT = -1.f;                  // 倒れた時刻（砂時計の下限 = 待ちの全体）
+	uint8 HgUsed = 0;                    // この回の待ちに効いた砂時計の数
+	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
+	// 記録（M1・M2・M3・M8・M12）
+	int32 In = 0, Out = 0, Rig = 0;
+	int32 Bought[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	int32 DenyN[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	int32 AutoN = 0, UseVN = 0, NowN = 0, PouchInN = 0;
+	float AliveSec = 0.f, DeadSec = 0.f, PoorAliveSec = 0.f, PoorDeadSec = 0.f;
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る
