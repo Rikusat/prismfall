@@ -116,7 +116,11 @@ def report(text, price, quiet=False):
             for k, c in o["bought"].items():
                 tot[k] = tot.get(k, 0) + c
         print("  買った数（品ごと・全員）: %s ｜ ポーチに残り %d・埋まっていて買えない %d" % ("・".join("%s %d" % kv for kv in tot.items()), sum(o["pouch"] for o in b["ones"]), sum(o["full"] for o in b["ones"])))
-    print("[RDM-STATS] %s" % ("✅ 全部の式が合う" if ok else "🔴 合わない式がある"))
+    g_void = bool(gw) and gw[-1][0] == 0 or not gw   # 4 巡目: 行 g が空振り（見ていない）の時は、終わりの行にも書く
+    g_busy = sum(1 for x in gw if x[3] > 0)
+    if g_busy:
+        print("  🔸 留めが埋まっていて足さなかった長押しが在るかたまり %d つ = 規則が回らない間（秒読み・口の切）に 2 本 満ちた（買えも退けもしない・行 g は見ない）" % g_busy)
+    print("[RDM-STATS] %s%s" % ("✅ 全部の式が合う" if ok else "🔴 合わない式がある", "（行 g は空振り = 見ていない）" if (ok and g_void) else ""))
     return ok, bad
 
 
@@ -149,6 +153,8 @@ def selftest(text, price):
     cases.append(("f", text + "\n" + later + "\n" + sm2 + "\n"))
     if "刻みの数が 96 に届いた" in sm:
         cases.append(("g", sub(r"刻みの数が 96 に届いた (\d+) 回", lambda x: "刻みの数が 96 に届いた %d 回" % (int(x.group(1)) + 1), sm)))
+        if "捨てた留め" in sm:   # 4 巡目: 「+ 捨てた」の項の陰性対照（捨てた留めを 1 増やす = 届いた ≠ 満ちた + 捨てた）
+            cases.append(("g", sub(r"捨てた留め (\d+) 回", lambda x: "捨てた留め %d 回" % (int(x.group(1)) + 1), sm)))
     hit = 0
     for k, t2 in cases:
         if t2 == text:

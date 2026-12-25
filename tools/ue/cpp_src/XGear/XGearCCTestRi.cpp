@@ -1001,6 +1001,18 @@ bool UXGearCCRules::TickTestRi()
 		{
 			Chk(N.Hash == S.Hash && N.RdmPouch == Pk() && N.RdmSeq == S.Seq && N.RdmLast == S.Last && N.RdmDeny == S.Deny && N.RdmDenyWhy == S.DenyWhy && N.RdmUseSeq == S.UseSeq && N.RdmUseItem == S.UseItem && S.Hash == Exp(), TEXT("終わり: 持ち主だけの欄 = 規則の値と同じ・残高は式どおり"),
 			    FString::Printf(TEXT("残高 %d / %d（式 %d）・ポーチ %u / %u・買えた %d / %d・退けた %d / %d・使った %d / %d ｜ 入りの和 %d・出の和 %d"), N.Hash, S.Hash, Exp(), N.RdmPouch, Pk(), int32(N.RdmSeq), int32(S.Seq), int32(N.RdmDeny), int32(S.Deny), int32(N.RdmUseSeq), int32(S.UseSeq), S.In, S.Out));
+			// 🔴 網の監査 4 巡目（判断できない 1 の測り A）: 満ちた留めが在る回りに倒される = この回りの TickRedeem が留めを捨てる（台本は TickRedeem より前に回る）
+			GRi.RdI[0] = S.Seq; GRi.RdI[1] = S.Deny; GRi.RdI[2] = A->Move->RdmFullDropN; GRi.RdI[3] = RdmHoldResetN;
+			A->Move->RdmFullItem = 1; A->Move->RdmFullN = Rdm::HoldSteps; A->Move->bRdmNeedRel = true;   // 刻みが留めた形（満ちた刻みは「離すまで数えない」も立てる）
+			Kill(A, E, TEXT("台本 80"));
+			GRi.RdT[7] = Tn; GRi.Step = 32;
+		}
+		else if (GRi.Step == 32 && Tn - GRi.RdT[7] >= 0.2f)
+		{
+			Chk(A->bDead && S.Seq == uint8(GRi.RdI[0]) && S.Deny == uint8(GRi.RdI[1]) && S.Hash == Exp() && A->Move->RdmFullItem == 0 && !A->Move->bRdmNeedRel && A->Move->RdmFullDropN == GRi.RdI[2] + 1 && RdmHoldResetN == GRi.RdI[3] + 1,
+			    TEXT("満ちた留めが在る回りに倒された = 留めを捨てる（買わない・退けない・数え直せる）"),
+			    FString::Printf(TEXT("倒れている %d・買えた %d → %d・退けた %d → %d・残高 %d（%d）・留め %d・離すまで数えない %d・捨てた留め %d → %d・0 に戻した %d → %d"), A->bDead ? 1 : 0, GRi.RdI[0], int32(S.Seq), GRi.RdI[1], int32(S.Deny), S.Hash, Exp(),
+			                    int32(A->Move->RdmFullItem), A->Move->bRdmNeedRel ? 1 : 0, GRi.RdI[2], A->Move->RdmFullDropN, GRi.RdI[3], RdmHoldResetN));
 			End(TEXT("口が入"));
 		}
 		return true;

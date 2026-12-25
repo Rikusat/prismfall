@@ -508,19 +508,26 @@ def audit(src, reg):
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
     # 🔴 網の監査 段 4 の 2 巡目（気づき 10 の b・c・d・e と 破り 1 の歯止め）
     #   d・e 長押しの数えの欄に触る行 = ファイルごとに「ちょうど」の数（増えても減っても落ちる）。数を変える時 = 2 回決まる道・満ちたのに決まらない道が無いかを監査役が読んでから
-    rd_hold = {"XGearCCMovement.cpp": 15, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 9, "XGearCCTestRi.cpp": 5}
-    rd_reset = {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 3, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 3, "XGearCCRules.cpp": 2}   # 3 巡目 気づき 4: 留めを消す呼び手（RdmReset・RdmDropFull）と計器を 0 にする呼び手（RdmMeterZero）= ファイルごとにちょうど
+    rd_hold = {"XGearCCMovement.cpp": 15, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 9, "XGearCCTestRi.cpp": 8}   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
+    rd_reset = {"RdmReset": {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 1, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1},   # 4 巡目: 名前ごとに数える（合計だと、名前を取り替えても通る）
+                "RdmDropFull": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1}, "RdmMeterZero": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1}}   # 3 巡目 気づき 4: 留めを消す呼び手（RdmReset・RdmDropFull）と計器を 0 にする呼び手（RdmMeterZero）= ファイルごとにちょうど
     for f in sorted(F):
         n_, w_ = count(F, [f], r"\bRdmHoldN\b|\bRdmHoldItem\b|\bRdmFullItem\b|\bRdmFullN\b|\bbRdmNeedRel\b|\bbStepReal\b|\bRdmUseEdge\b")
         if n_ != rd_hold.get(f, 0):
             bad.append("%s: 長押しの数えの欄に触る行が %d 行（ちょうど %d のはず）= %s" % (f, n_, rd_hold.get(f, 0), "・".join(x.split(":")[1] for x in w_[:8])))
-    for f in sorted(F):
-        n_ = len(re.findall(r"\bRdmReset\(\)|\bRdmDropFull\(\)|\bRdmMeterZero\(\)", F[f]))
-        if n_ != rd_reset.get(f, 0):
-            bad.append("%s: 留めを消す・計器を 0 にする呼び手（RdmReset・RdmDropFull・RdmMeterZero）が %d つ（ちょうど %d のはず）" % (f, n_, rd_reset.get(f, 0)))
+    rs_bad_ = []
+    for nm_, lim_ in rd_reset.items():
+        for f in sorted(F):
+            n_ = len(re.findall(r"\b%s\(\)" % nm_, F[f]))
+            if n_ != lim_.get(f, 0):
+                rs_bad_.append("%s の %s が %d つ（ちょうど %d）" % (f, nm_, n_, lim_.get(f, 0)))
+    if rs_bad_:
+        bad.append("留めを消す・計器を 0 にする呼び手（RdmReset・RdmDropFull・RdmMeterZero）の数が違う: %s" % " / ".join(rs_bad_[:4]))
     mv_ = F.get("XGearCCMovement.cpp", "")
     #   3 巡目 気づき 4: 本物の刻みの印への代入は、字で true 2 つ・false 5 つ（宣言と RdmReset を含む）だけ = 式を代入する形（bStepReal = <式>）は落ちる
     sr_ = sorted(m_.group(1).strip() for f in F for m_ in re.finditer(r"\bbStepReal\s*=([^=;][^;]*);", F[f]))
+    if any(re.search(r"\bbStepReal\s*(?:\|=|&=|\^=)", F[f]) for f in F):   # 4 巡目: |= &= の形
+        sr_.append("|= か &= の代入")
     if sr_ != ["false"] * 5 + ["true"] * 2 or mv_.count("bStepReal = true") != 2:
         bad.append("本物の入力の刻みの印（bStepReal）への代入が「運動の部品の true 2 つ + false 5 つ」でない（%s）" % "・".join(sr_))
     if mv_.count("bRdmNeedRel = false") != 1 or sum(F[f].count("bRdmNeedRel = false") for f in F) != 3:
@@ -534,8 +541,8 @@ def audit(src, reg):
     if re.search(r"RdmHoldN\s*>=\s*Rdm::HoldSteps", rd_):
         bad.append("規則が回りごとに RdmHoldN を 96 と比べている（前の形 = 96 に届いた刻みと離した刻みが同じ回りに入ると、読む前に消える）")
     #   b ストアの規則のファイルが全員向けの GameState の欄へ書くのは RdmCfg だけ
-    gw_ = sorted(set(m_.group(1) for m_ in re.finditer(r"\bGS->(\w+)(?:\.\w+|\[[^\]]*\])*\s*(?:=[^=]|\+=|-=|\+\+|--|\.(?:Add|Emplace|Push|Reset|Empty|SetNum|Init)\()", rd_)))   # 3 巡目 気づき 4: 欄の中の欄・添字・配列の足しも拾う
-    if re.search(r"AXGearCCGameState\s*[*&]\s*\w+\s*=", rd_):
+    gw_ = sorted(set(m_.group(1) for m_ in re.finditer(r"\bGS->(\w+)(?:\.\w+|\[[^\]]*\])*\s*(?:=[^=]|\+=|-=|\|=|&=|\^=|\+\+|--|\.(?:Add|Emplace|Push|Reset|Empty|SetNum|Init|Remove\w*|Insert|Append)\()", rd_)) | set(m_.group(1) for m_ in re.finditer(r"(?:\+\+|--)\s*GS->(\w+)", rd_)))   # 3 巡目 気づき 4・4 巡目: 欄の中の欄・添字・配列の足しと抜き・|= &=・前置きの ++ も拾う
+    if re.search(r"AXGearCCGameState\s*[*&]\s*\w+\s*[=),]|\bauto\s*[*&]?\s*\w+\s*=\s*GS\b", rd_):   # 4 巡目: 関数の引数と auto の別名も
         bad.append("XGearCCRedeem.cpp が GameState を別の名前の指し手に取っている（GS-> の書きの見張りをすり抜ける）")
     if gw_ != ["RdmCfg"]:
         bad.append("XGearCCRedeem.cpp が GameState（全員に届く）へ書く欄 = %s（RdmCfg だけのはず）" % "・".join(gw_))
@@ -659,6 +666,9 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\t\tif (M->RdmFullItem != 0 || M->RdmHoldN >= Rdm::HoldSteps)\n", "\t\tif (M->RdmFullItem != 0)\n", "replace"),   # 2 巡目 破り 1: 規則が回りごとに数を 96 と比べる形に戻る
             ("n10_rdm_store", "XGearCCMovement.cpp", "\t\t\telse { ++RdmFullBusyN; }\n\t\t\tRdmHoldN = 0; RdmHoldGuessN = 0;\n", "\t\t\telse { ++RdmFullBusyN; }\n\t\t\tbRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;\n", "replace"),   # 留めた後に「離すまで数えない」を立てない = 押しっぱなしで 2 回決まる
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T67(UXGearCCMovement* M) { M->RdmReset(); }\n"),   # 3 巡目 気づき 4: 留めを消す新しい呼び手
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "M->RdmHoldGuessN = 0; M->RdmMeterZero();\n", "M->RdmHoldGuessN = 0; M->RdmDropFull();\n", "replace"),   # 4 巡目: 変わり目の回りの「留めを捨てる」を別の名前の呼びに取り替える（合計の数は同じ）
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T69(UXGearCCRules* R) { AXGearCCGameState* G2 = nullptr; (void)G2; (void)R; }\n"),   # 4 巡目: GameState を別の名前の指し手に取る
+            ("n10_rdm_store", "XGearCCMovement.cpp", "\tbStepReal = false; bStepReal |= false;   // 次の刻みは、入力を置く所が立て直す\n", "\tbStepReal = false;   // 次の刻みは、入力を置く所が立て直す\n", "replace"),   # 4 巡目: |= の代入
             ("n10_rdm_store", "XGearCCMovement.cpp", "\tbStepReal = bRdmBuy;   // 次の刻みは、入力を置く所が立て直す\n", "\tbStepReal = false;   // 次の刻みは、入力を置く所が立て直す\n", "replace"),   # 3 巡目 気づき 4: 本物の刻みの印に式を代入する
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T68(UXGearCCRules* R, int32 i) { R->GS->Points[i] = 0; }\n"),   # 3 巡目 気づき 4: 全員向けの欄の添字への書き
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T65(AXGearCCGameState* GS) { GS->RuleRi = 0; }\n"),   # 2 巡目 気づき 10 b: ストアの規則のファイルが全員向けの別の欄へ書く
