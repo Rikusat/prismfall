@@ -86,6 +86,11 @@ struct FXGearCCNetSkill
 	UPROPERTY() uint8 RdmDenyWhy = 0;
 	UPROPERTY() uint8 RdmUseSeq = 0;
 	UPROPERTY() uint8 RdmUseItem = 0;
+	// 🔴 RI1 段 4b（DESIGN_ri1.md §16.18 C・docs/100 §18）: 枠の中身と砂時計の効果（持ち主だけ = 敵にも味方にも配らない）。
+	//    RdmSlots = 枠 3 つ（8 ビット × 3）: 1〜64 = 品の番号 + 1 / 255 = 買った後の空（次の品を待っている）/ 0 = 品が無い。空の 5 秒の残りは配らない（手元は「品 → 255 が届いた時」から表の定数を実時間で数える）
+	//    RdmFx = ビット 1 砂時計の効果を持っている / ビット 2 倒れていて、この回の待ちにもう効いている。平たい欄だけ（新しい型 0）
+	UPROPERTY() uint32 RdmSlots = 0;
+	UPROPERTY() uint8 RdmFx = 0;
 };
 
 // 🔴 RI1 段 4: ストアの規則の控え（サーバーだけ・複製しない・反射の型でない = 平たい C++ の型）。書くのは規則（XGearCCRedeem.cpp）だけ
@@ -97,11 +102,19 @@ struct FXGearCCRdmState
 	float LastAutoT = -1.f;              // 最後に回りの見張りが使った時刻（計器）
 	float DeadT = -1.f;                  // 倒れた時刻（砂時計の下限 = 待ちの全体）
 	uint8 HgUsed = 0;                    // この回の待ちに効いた砂時計の数
+	uint8 HgHeld = 0;                    // 🔴 段 4b: 砂時計の効果を持っている（0 / 1 = 次の復帰の待ちに効く・倒されても残る・試合の始めに消す）
+	// 🔴 段 4b（DESIGN_ri1.md §16.18 B）: 枠（サーバーが持つ = 何が買えるかを決める）。分身は持たない
+	uint8 Slot[3] = { 0, 0, 0 };         // 枠に出ている品（品の番号 + 1・0 = 空）
+	uint8 SlotWas[3] = { 0, 0, 0 };      // 空の枠が、空になる前に出していた品（0 = 待っていない）
+	float SlotAt[3] = { 0.f, 0.f, 0.f }; // 空の枠に次の品が出るサーバーの時刻
+	int32 SlotSig = -1;                  // 並びの中身の印（−1 = まだ見ていない）= 記録と壊す口 13 だけが読む（枠を置く決めには使わない = §16.18 H の F-1）
+	int32 SlotBuyN = 0, SlotRefillN = 0; // 計器: 買って空にした回数・次の品を出した回数
+	float GapWaitSec = 0.f; int32 GapWaitN = 0; bool bGapWait = false;   // 計器（B-2）: 条件を満たしたポーチの品が 0.8 秒の間で待った秒・その回数
 	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
 	// 記録（M1・M2・M3・M8・M12）
 	int32 In = 0, Out = 0, Rig = 0;
 	int32 Bought[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-	int32 DenyN[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	int32 DenyN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 理由 1〜9（7・8 = 砂時計・9 = 枠に出ていない）
 	int32 AutoN = 0, UseVN = 0, NowN = 0, PouchInN = 0;
 	float AliveSec = 0.f, DeadSec = 0.f, PoorAliveSec = 0.f, PoorDeadSec = 0.f;
 };

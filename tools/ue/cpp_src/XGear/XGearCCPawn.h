@@ -80,34 +80,36 @@ class UCameraComponent;
 class UXGearSpringArm;
 class UXGearCCMovement;
 
-// 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元のストアの状態（枠・選び・R の画面・長押し・出来事）。反射の型でない・複製しない・試合の規則は読まない。
+// 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元のストアの状態（選び・R の画面・長押し・出来事）。反射の型でない・複製しない・試合の規則は読まない。
+//    🔴 段 4b（§16.18 F）: 枠はサーバーが持つ = Slot[] は「前の回りに届いていた持ち主だけの欄 RdmSlots」の写し（変わり目を見るためだけ）。手元で枠を回さない
 //    書くのは手元の自機の入力の枝（AXGearCCPawn::TickRdmInput）だけ・HUD は読んで描くだけ（xgear.CCHud 0 でも買える）
 struct FXGearCCStoreUi
 {
 	TWeakObjectPtr<UWorld> World;
-	int32 Sig = -1;                    // 並びを決める物（値段の組と試しの行・シールドの口・ロール）= 変わったら枠を置き直す
 	uint64 Frame = 0;                  // 入力の枝が回ったフレーム（HUD が「回っているか」を見る）
-	uint8 Slot[3] = { 0, 0, 0 };       // 枠に出ている品（品の番号 + 1・0 = 空）
+	uint8 Slot[3] = { 0, 0, 0 };       // 枠に出ている品（品の番号 + 1・0 = 空）= 届いた欄の写し
+	uint8 Raw[3] = { 0, 0, 0 };        // 届いた欄の値そのまま（1〜64 = 品 / 255 = 買った後の空 = 次の品を待っている / 0 = 品が無い）
+	uint8 EmptyWas[3] = { 0, 0, 0 };   // 空の枠が、空になる前に出していた品
+	double EmptyT[3] = { -1.0, -1.0, -1.0 };   // 「品 → 255」が届いた時刻（実時間）。−1 = 分からない（途中から見た 255・品が無い 0 = 残りの数字を出さない）
+	double WaitT = -99.0; int32 WaitSlot = -1, WaitKind = 0; // 空の枠を押した（長押しは始まらない）。WaitKind 1 = 次の品を待っている（255）/ 2 = 品が無い（0）
 	int32 Sel = -1;                    // 選んだ枠
 	double SelT = -99.0;
 	bool bOpen = false;                // R の画面
-	uint8 Hov = 0, HovSeen = 0;        // R の画面で指している並びの品（品の番号 + 1）
 	int32 HovSlot = -1;                // R の画面で指している枠
 	int32 HoldKind = 0;                // 長押し 0 = 無し / 1 = 数字キー / 2 = 左（R の画面）
-	int32 HoldSlot = -1;               // 長押しの枠（並びの品を直に指した時 = −1）
+	int32 HoldSlot = -1;               // 長押しの枠
 	uint8 HoldItem = 0;                // 長押しの品（押した時に留める）
 	double HoldT0 = 0.0;
-	bool bHoldSel = false;             // この押しで枠を選んだ（離してもタップ送りしない）
 	bool bHoldAns = false;             // この長押しにサーバーの答えが来た（輪を消す）
 	bool Key[7] = { false, false, false, false, false, false, false };   // 1 2 3 R Esc 左 V の前のフレーム
 	bool bSeen = false;                // 持ち主だけの欄を 1 度 読んだ（初めて届いた値は出来事と読まない）
 	uint8 SeqSeen = 0, DenySeen = 0, UseSeen = 0;
 	uint32 PouchSeen = 0;
-	double BuyT = -99.0;  uint8 BuyItem = 0; bool bBuyPouch = false; int32 BuySlot = -1, BuyPouchAt = 0;   // 買えた（BuySlot −1 = 並びの品から）
-	double DenyT = -99.0; uint8 DenyItem = 0, DenyWhy = 0; int32 DenySlot = -1;                            // 退けられた（DenySlot −1 = 並びの品・−2 = ポーチ = V）
+	double BuyT = -99.0;  uint8 BuyItem = 0; bool bBuyPouch = false; int32 BuySlot = -1, BuyPouchAt = 0;   // 買えた（BuySlot −1 = 枠が分からない = 試しの口で渡した）
+	double DenyT = -99.0; uint8 DenyItem = 0, DenyWhy = 0; int32 DenySlot = -1;                            // 退けられた（DenySlot −1 = 枠が分からない・−2 = ポーチ = V）
 	double UseT = -99.0;  uint8 UseItem = 0; int32 UseAt = -1;                                             // 使われた（UseAt = ポーチの口・−1 = 買ってその場で）
-	double RollT[3] = { -99.0, -99.0, -99.0 }; uint8 RollFrom[3] = { 0, 0, 0 };                            // 枠に次の品が回ってきた
-	int32 LogN[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };   // 開閉・選んだ・送った・買えた・退けた・使われた・V
+	double RollT[3] = { -99.0, -99.0, -99.0 };                                                             // 枠に次の品が出た（届いた時刻）
+	int32 LogN[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };   // 開閉・選んだ・枠が替わった・買えた・退けた・使われた・V・空の枠を押した
 	double NetLogT = -99.0;                        // 証人の行 [CC-STORE-NET] を出した時刻（開発の版だけ）
 };
 

@@ -2006,7 +2006,8 @@ void UXGearCCMovement::RdmCountStep()
 		RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0;
 		if (bReal) { bRdmNeedRel = false; }
 	}
-	else if (bRdmNeedRel) { }
+	else if (bRdmNeedRel && !(bReal && RdmItem != RdmRelItem)) { }
+	else if (bRdmNeedRel) { bRdmNeedRel = false; ++RdmRelItemN; RdmHoldItem = RdmItem; RdmHoldN = 1; RdmHoldGuessN = 0; }   // 🔴 段 4b（§16.18 H の F-3）: 押したまま別の枠のキー = 品の番号が替わった本物の刻み = 新しい品を 1 から数える
 	else if (RdmItem != RdmHoldItem) { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; RdmHoldGuessN = bReal ? 0 : 1; }
 	else if (bReal)
 	{
@@ -2017,6 +2018,7 @@ void UXGearCCMovement::RdmCountStep()
 			if (RdmFullItem == 0) { ++RdmReachN; RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }
 			else { ++RdmFullBusyN; }
 			bRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;
+			RdmRelItem = RdmHoldItem;   // 🔴 段 4b: 決めた時の品の番号（これと違う番号が届くまで・離すまで数えない）
 		}
 	}
 	else { ++RdmHoldGuessN; }

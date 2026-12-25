@@ -2612,24 +2612,24 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	if (!Move) { return; }
 	const AXGearCCGameState* Gs = AXGearCCGameState::Get(GetWorld());
 	if (!Gs || (Gs->RuleRi & 16) == 0) { Move->bRdmUse = false; Move->bRdmBuy = false; Move->RdmItem = 0; return; }
-	// 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元のストアの状態（枠・選び・R の画面・長押し）をここで回す = HUD は読んで描くだけ（xgear.CCHud 0 でも買える）。
-	//    枠は手元の近道（案 B）= サーバーへ送るのは「買う長押し + 品の番号」と「V」だけ。0.8 秒・残高・条件はサーバーが決める（手元の輪は見えだけ）。
+	// 🔴 RI1 段 4・ビルド 3（DESIGN_ri1.md §16.3・§16.17 C・G）: 手元のストアの状態（選び・R の画面・長押し）をここで回す = HUD は読んで描くだけ（xgear.CCHud 0 でも買える）。
+	//    🔴 段 4b（§16.18 B・F・docs/100 §18）: 枠・並び・空の 5 秒はサーバーが持つ = ここは持ち主だけの欄 RdmSlots を読むだけ（手元で枠を回さない・先読みしない）。
+	//    サーバーへ送るのは「買う長押し + 品の番号」と「V」だけ（上りの欄は段 4 のまま）。0.8 秒・残高・条件・枠に出ているかはサーバーが決める（手元の輪は見えだけ）。
+	//    数字キーのタップ = 枠を選ぶだけ（「もう一度タップで次の品へ」は無い）。R の画面 = 枠 0〜2 だけ指せる（枠に出ていない品は買えない）。空の枠は長押しが始まらない。
 	//    出来事（買えた・退けた・使った）= 持ち主だけの欄の回数が「進んだ」時だけ読む（初めて届いた値・試合の外の値・戻った値は黙って合わせる = 設計の監査 F-4）
 	namespace Rdm = XGearCC::Rdm;
 	FXGearCCStoreUi& U = StoreUi();
 	UWorld* Wd = GetWorld();
 	const double Now = Wd->GetRealTimeSeconds();
-	uint8 Line[Rdm::ItemN]; int32 LineN = 0;
-	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], Gs->RuleRi, Gs->RdmCfg, RoleIdx)) { Line[LineN++] = uint8(Rdm::Items[i].Id + 1); } }
 	auto KeyOf = [](uint8 It1) -> const TCHAR* { const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr; return It ? It->Key : TEXT("-"); };
-	const int32 Sig = (int32(Gs->RdmCfg) << 16) | ((Gs->RuleRi & 8) << 8) | (RoleIdx & 255);
-	if (U.World.Get() != Wd || U.Sig != Sig)
+	const uint32 SlotsNet = NetSkill.RdmSlots;   // 🔴 段 4b: 枠 = サーバーが持つ（持ち主だけの欄）
+	if (U.World.Get() != Wd)
 	{
 		U = FXGearCCStoreUi();
-		U.World = Wd; U.Sig = Sig;
-		for (int32 k = 0; k < 3; ++k) { U.Slot[k] = (k < LineN) ? Line[k] : uint8(0); }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 枠を並びの頭から置いた = [%s・%s・%s]（並び %d 品・値段の組 %d・試しの行 %d・シールドの口 %d・ロール %d）"),
-		       KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]), LineN, Gs->RdmCfg & 1, (Gs->RdmCfg >> 1) & 1, (Gs->RuleRi >> 3) & 1, RoleIdx);
+		U.World = Wd;
+		for (int32 k = 0; k < 3; ++k) { U.Raw[k] = uint8((SlotsNet >> (8 * k)) & 255); U.Slot[k] = (U.Raw[k] == Rdm::SlotWait) ? uint8(0) : U.Raw[k]; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 枠 = サーバーの欄を読む（初めて）= [%s・%s・%s]（値段の組 %d・試しの行 %d・シールドの口 %d・ロール %d）"),
+		       KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]), Gs->RdmCfg & 1, (Gs->RdmCfg >> 1) & 1, (Gs->RuleRi >> 3) & 1, RoleIdx);
 #if !UE_BUILD_SHIPPING
 		{
 			// 並びの式の確かめ（§4.3 の例 = 4 品の 1 本の並び [コンデンサ・メガ・専用] → コンデンサを買う → [砂時計・メガ・専用] → 砂時計を買う → [コンデンサ・メガ・専用] → メガを買う → [コンデンサ・砂時計・専用]）
@@ -2662,15 +2662,27 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		if (U.HoldKind != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 長押しを止めた（%s・品 %s）"), bOff ? TEXT("画面の段・抜ける確かめ・キーを止める口") : TEXT("入力を読まない回りが挟まった"), KeyOf(U.HoldItem)); }
 		U.HoldKind = 0; U.HoldItem = 0; U.HoldSlot = -1;
 	}
-	auto Roll = [&](int32 k, const TCHAR* Why, double Delay) -> bool
+	// 🔴 段 4b: 枠の変わり目（届いた欄 → 前の回りの写し）。空になった = その時から表の 5 秒を実時間で数える（サーバーの時刻と比べない）/ 品が出た = 滑り込む動き
+	//    🔴 §16.18 H の F-2: 5 秒を数え始めるのは「品 → 255（買った後の空）」を、入力を読んでいる回りに見た時だけ。途中から見た 255 = 輪だけ・数字なし（EmptyT −1）。
+	//       0（品が無い = 2 試合目の 0 戻り・口の切・並びが 3 品より少ない）= 待っていない = 輪も数字も出さない
+	for (int32 k = 0; k < 3; ++k)
 	{
-		const uint8 Nx = Rdm::NextInLine(Line, LineN, U.Slot[k], U.Slot[(k + 1) % 3], U.Slot[(k + 2) % 3]);
-		if (Nx == U.Slot[k]) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d 番の枠は送る先が無い（%s・並び %d 品）= [%s・%s・%s] のまま"), k + 1, Why, LineN, KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2])); return false; }
-		const uint8 Was = U.Slot[k];
-		U.RollFrom[k] = Was; U.Slot[k] = Nx; U.RollT[k] = Now + Delay; ++U.LogN[2];
-		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d 番の枠を次の品へ（%s）%s → %s = [%s・%s・%s]"), k + 1, Why, KeyOf(Was), KeyOf(Nx), KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]));
-		return true;
-	};
+		const uint8 Raw = uint8((SlotsNet >> (8 * k)) & 255);
+		if (Raw == U.Raw[k]) { continue; }
+		const uint8 WasRaw = U.Raw[k], Was = U.Slot[k];
+		const uint8 Cur = (Raw == Rdm::SlotWait) ? uint8(0) : Raw;
+		const double EmptyAt = U.EmptyT[k];
+		U.Raw[k] = Raw; U.Slot[k] = Cur; ++U.LogN[2];
+		if (Raw == Rdm::SlotWait) { U.EmptyWas[k] = Was; U.EmptyT[k] = (Was != 0 && U.bSeen && !bGap) ? Now : -1.0; }
+		else if (Cur != 0) { U.RollT[k] = Now; U.EmptyT[k] = -1.0; }
+		else { U.EmptyWas[k] = 0; U.EmptyT[k] = -1.0; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d 番の枠が替わった（サーバーの欄）%s → %s = [%s・%s・%s]%s"), k + 1, WasRaw == Rdm::SlotWait ? TEXT("空（待っている）") : (Was ? KeyOf(Was) : TEXT("品が無い")),
+		       Raw == Rdm::SlotWait ? TEXT("空（次の品を待っている）") : (Cur ? KeyOf(Cur) : TEXT("品が無い")), KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]),
+		       (Raw == Rdm::SlotWait && U.EmptyT[k] < 0.0) ? TEXT("（いつ空になったか分からない = 残りの数字は出さない）") : (Cur != 0 && WasRaw == Rdm::SlotWait && EmptyAt >= 0.0) ? *FString::Printf(TEXT("（空が届いてから %.2f 秒）"), Now - EmptyAt) : TEXT(""));
+	}
+	if (bGap) { for (int32 k = 0; k < 3; ++k) { U.EmptyT[k] = -1.0; } }
+	// 長押しの途中で、その枠の品が替わった・空になった（答えが来る前）= 長押しを止める（見ていない品を買わない）
+	if (U.HoldKind != 0 && !U.bHoldAns && (U.HoldSlot < 0 || U.HoldSlot > 2 || U.Slot[U.HoldSlot] != U.HoldItem)) { U.HoldKind = 0; }
 	if (Pr[3])
 	{
 		U.bOpen = !U.bOpen; ++U.LogN[0];
@@ -2685,47 +2697,52 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		XGearCCSound::Play(XGearCCSound::EId::UiBack);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: Esc = 画面を閉じた"));
 	}
-	// 指す所（R の画面の間）: 枠 0〜2・並びの品 20〜（HUD が置いた箱）
-	U.Hov = 0; U.HovSlot = -1;
+	// 指す所（R の画面の間）: 枠 0〜2 だけ（HUD が置いた箱）。🔴 段 4b: 並びの品を真ん中に並べない = 枠に出ていない品は指せない
+	U.HovSlot = -1;
 	if (U.bOpen)
 	{
 		float Mx = 0.f, My = 0.f;
 		if (PC->GetMousePosition(Mx, My))
 		{
 			for (int32 k = 0; k < 3; ++k) { const FVector4f R = XGearCCCfg::StoreRect(k); if (R.Z > R.X && Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { U.HovSlot = k; } }
-			for (int32 i = 0; i < LineN; ++i) { const FVector4f R = XGearCCCfg::StoreRect(20 + i); if (R.Z > R.X && Mx >= R.X && Mx <= R.Z && My >= R.Y && My <= R.W) { U.Hov = Line[i]; } }
 		}
 		if (U.HovSlot >= 0 && U.HovSlot != U.Sel) { U.Sel = U.HovSlot; U.SelT = Now; ++U.LogN[1]; XGearCCSound::Play(XGearCCSound::EId::UiMove); }
-		if (U.Hov != U.HovSeen && U.Hov != 0) { XGearCCSound::Play(XGearCCSound::EId::UiMove); }
 	}
-	U.HovSeen = U.Hov;
-	// 数字キー: 押す = 選ぶ（選んでいない枠）/ 選んでいる枠を短く押して離す = 次の品へ / 押している間 = 買う長押し（品は押した時に留める）
-	const double TapMax = 0.30;
+	auto EmptyPress = [&](int32 k, const TCHAR* How)
+	{
+		U.WaitT = Now; U.WaitSlot = k; U.WaitKind = (U.Raw[k] == Rdm::SlotWait) ? 1 : 2; ++U.LogN[7];
+		XGearCCSound::Play(XGearCCSound::EId::UiDeny);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %s = %d 番の枠は空（%s）= 長押しは始まらない"), How, k + 1, U.WaitKind == 1 ? TEXT("次の品を待っている") : TEXT("品が無い"));
+	};
+	// 数字キー: 押す = 枠を選ぶ + 買う長押しを始める（品は押した時に留める・空の枠は始まらない）。🔴 段 4b: 短く離す = 何も起きない（選んだまま）
 	for (int32 k = 0; k < 3; ++k)
 	{
 		if (Pr[k])
 		{
 			const bool bWasSel = (U.Sel == k);
 			U.Sel = k; U.SelT = Now;
-			U.HoldKind = 1; U.HoldSlot = k; U.HoldItem = U.Slot[k]; U.HoldT0 = Now; U.bHoldAns = false; U.bHoldSel = !bWasSel;
-			if (!bWasSel) { ++U.LogN[1]; XGearCCSound::Play(XGearCCSound::EId::UiMove); UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d キー = %d 番の枠を選んだ（品 %s）"), k + 1, k + 1, KeyOf(U.Slot[k])); }
+			if (!bWasSel) { ++U.LogN[1]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d キー = %d 番の枠を選んだ（品 %s）"), k + 1, k + 1, KeyOf(U.Slot[k])); }
+			if (U.Slot[k] != 0)
+			{
+				U.HoldKind = 1; U.HoldSlot = k; U.HoldItem = U.Slot[k]; U.HoldT0 = Now; U.bHoldAns = false;
+				if (!bWasSel) { XGearCCSound::Play(XGearCCSound::EId::UiMove); }
+			}
+			else { U.HoldKind = 0; EmptyPress(k, TEXT("数字キー")); }
 		}
 		if (Rl[k] && U.HoldKind == 1 && U.HoldSlot == k)
 		{
-			if (!U.bHoldSel && !U.bHoldAns && Now - U.HoldT0 < TapMax) { if (Roll(k, TEXT("タップ"), 0.0)) { XGearCCSound::Play(XGearCCSound::EId::UiTick); } else { XGearCCSound::Play(XGearCCSound::EId::UiDeny); } }
+			if (!U.bHoldAns) { UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: %d キーを離した（%.0f ms・満ちる前）= 何も起きない（枠 [%s・%s・%s] のまま）"), k + 1, (Now - U.HoldT0) * 1000.0, KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2])); }
 			U.HoldKind = 0;
 		}
 	}
 	if (U.HoldKind == 1 && (U.HoldSlot < 0 || !Dn[U.HoldSlot])) { U.HoldKind = 0; }
-	// R の画面: 指している品を左の長押しで買う（枠に出ていない品も）。指す品が替わったら数え直す
+	// R の画面: 指している枠の品を左の長押しで買う。指す枠が替わったら止める
+	if (U.bOpen && Pr[5] && U.HoldKind == 0 && U.HovSlot >= 0)
 	{
-		const uint8 Cur = U.Hov ? U.Hov : (U.HovSlot >= 0 ? U.Slot[U.HovSlot] : uint8(0));
-		if (U.bOpen && Pr[5] && U.HoldKind == 0 && Cur != 0)
-		{
-			U.HoldKind = 2; U.HoldSlot = U.Hov ? -1 : U.HovSlot; U.HoldItem = Cur; U.HoldT0 = Now; U.bHoldAns = false; U.bHoldSel = true;
-		}
-		else if (U.HoldKind == 2 && (!Dn[5] || !U.bOpen || (!U.bHoldAns && Cur != U.HoldItem))) { U.HoldKind = 0; }
+		if (U.Slot[U.HovSlot] != 0) { U.HoldKind = 2; U.HoldSlot = U.HovSlot; U.HoldItem = U.Slot[U.HovSlot]; U.HoldT0 = Now; U.bHoldAns = false; }
+		else { EmptyPress(U.HovSlot, TEXT("左クリック")); }
 	}
+	else if (U.HoldKind == 2 && (!Dn[5] || !U.bOpen || (!U.bHoldAns && U.HovSlot != U.HoldSlot))) { U.HoldKind = 0; }
 	if (U.HoldKind != 0) { U.SelT = Now; }
 	if (U.Sel >= 0 && !U.bOpen && Now - U.SelT > 10.0) { U.Sel = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 選択が外れた（10 秒）")); }
 	// サーバーの答え（持ち主だけの欄）
@@ -2740,16 +2757,15 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 			if (dS >= 1 && dS < 128)
 			{
 				const uint8 It1 = NetSkill.RdmLast & 127; const bool bToPouch = (NetSkill.RdmLast & 128) != 0;
-				int32 At = (U.HoldKind == 1 && U.HoldSlot >= 0 && U.Slot[U.HoldSlot] == It1) ? U.HoldSlot : -1;
-				if (At < 0 && !(U.HoldKind == 2 && U.HoldSlot < 0)) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == It1) { At = k; break; } } }
-				const bool bFromList = (At < 0);
-				if (At < 0) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == It1) { At = k; break; } } }
-				U.BuyT = Now; U.BuyItem = It1; U.bBuyPouch = bToPouch; U.BuySlot = bFromList ? -1 : At; U.BuyPouchAt = FMath::Max(0, PouchN(Pouch) - 1);
+				// 🔴 段 4b: 買えた枠 = この回りに空になった枠（同じ器で一緒に届く）。無ければ長押しの枠。どちらも無い = 試しの口で渡した（枠を通らない）
+				int32 At = -1;
+				for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == 0 && U.EmptyWas[k] == It1 && U.EmptyT[k] == Now) { At = k; break; } }
+				if (At < 0 && U.HoldKind != 0 && U.HoldItem == It1) { At = U.HoldSlot; }
+				U.BuyT = Now; U.BuyItem = It1; U.bBuyPouch = bToPouch; U.BuySlot = At; U.BuyPouchAt = FMath::Max(0, PouchN(Pouch) - 1);
 				U.bHoldAns = true; ++U.LogN[3];
 				XGearCCSound::Play(XGearCCSound::EId::Confirm);
 				UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: 買えた（サーバーの答え・回数 %d → %d）品 %s = %s ｜ 残高 %d・ポーチ %06x ｜ 押してから %.0f ms"),
 				       U.SeqSeen, NetSkill.RdmSeq, KeyOf(It1), bToPouch ? TEXT("ポーチへ") : TEXT("その場で使った"), NetSkill.Hash, Pouch, U.HoldKind != 0 ? (Now - U.HoldT0) * 1000.0 : -1.0);
-				if (At >= 0) { Roll(At, TEXT("買った"), 0.15); }   // 買った品が出ている枠 = 次の品が回ってくる（R の画面で枠の外から買った時も、出ていれば回す）
 			}
 			if (dD >= 1 && dD < 128)
 			{
@@ -2758,8 +2774,8 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 				if (Why == 6) { U.DenyItem = 0; U.DenySlot = -2; }
 				else
 				{
-					U.DenyItem = U.HoldItem; U.DenySlot = -1;
-					if (!(U.HoldKind == 2 && U.HoldSlot < 0)) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == U.HoldItem && U.HoldItem != 0) { U.DenySlot = k; break; } } }
+					U.DenyItem = U.HoldItem; U.DenySlot = (U.HoldKind != 0) ? U.HoldSlot : -1;
+					if (U.DenySlot < 0) { for (int32 k = 0; k < 3; ++k) { if (U.Slot[k] == U.HoldItem && U.HoldItem != 0) { U.DenySlot = k; break; } } }
 					U.bHoldAns = true;
 				}
 				XGearCCSound::Play(XGearCCSound::EId::UiDeny);
@@ -2781,7 +2797,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	{
 		// 証人の行（開発の版だけ）: この手元に届いている「ほかの機体」の持ち主だけの欄。クライアント = 全部 0 のはず（敵にも味方にも配らない）/ サーバー・スタンドアロン = 0 でない（計器が働く事の対照）
 		U.NetLogT = Now;
-		int32 OthN = 0, OthHashN = 0, OthPouchN = 0, OthSeqN = 0; int64 OthHash = 0;
+		int32 OthN = 0, OthHashN = 0, OthPouchN = 0, OthSeqN = 0, OthSlotN = 0, OthFxN = 0; int64 OthHash = 0;
 		for (TActorIterator<AXGearCCPawn> It(Wd); It; ++It)
 		{
 			if (*It == this) { continue; }
@@ -2789,7 +2805,11 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 			if (It->NetSkill.Hash != 0) { ++OthHashN; }
 			if (It->NetSkill.RdmPouch != 0) { ++OthPouchN; }
 			if (It->NetSkill.RdmSeq != 0 || It->NetSkill.RdmDeny != 0 || It->NetSkill.RdmUseSeq != 0) { ++OthSeqN; }
+			if (It->NetSkill.RdmSlots != 0) { ++OthSlotN; }
+			if (It->NetSkill.RdmFx != 0) { ++OthFxN; }
 		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-NET4B] 手元に届いている枠と効果の欄（%s・t=%.1f）: 自分 = 枠 %06x・効果 %d ｜ ほかの機体 %d 機 = 枠が 0 でない %d 機・効果が 0 でない %d 機"),
+		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("サーバー / スタンドアロン"), Gs->Elapsed(), NetSkill.RdmSlots, int32(NetSkill.RdmFx), OthN, OthSlotN, OthFxN);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-NET] 手元に届いている持ち主だけの欄（%s・t=%.1f）: 自分 = 残高 %d・ポーチ %06x・買えた %d・退けた %d・使われた %d ｜ ほかの機体 %d 機 = 残高が 0 でない %d 機（和 %lld）・ポーチが空でない %d 機・回数が 0 でない %d 機"),
 		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("サーバー / スタンドアロン"), Gs->Elapsed(), NetSkill.Hash, NetSkill.RdmPouch, NetSkill.RdmSeq, NetSkill.RdmDeny, NetSkill.RdmUseSeq, OthN, OthHashN, OthHash, OthPouchN, OthSeqN);
 	}

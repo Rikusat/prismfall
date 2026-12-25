@@ -4629,6 +4629,10 @@ void AXGearCCHUD::DrawH4Store(AXGearCCPawn* Me, const AXGearCCGameState* G)
 //   状態（枠・選び・長押し・出来事）は機体の入力の側（AXGearCCPawn::StoreUi）が持つ = ここは読んで描くだけ。残高・ポーチ = 持ち主だけの欄（NetSkill）。予約の見え・RESERVE の字・白い輪は通らない
 #if !UE_BUILD_SHIPPING
 static FString GXGearCCStorePouch, GXGearCCStoreSlots;
+static float GXGearCCStoreEmpty = -1.f;
+static int32 GXGearCCStoreFx = -1;
+static FAutoConsoleVariableRef CVarXGearCCStoreEmpty(TEXT("xgear.CCStoreEmpty"), GXGearCCStoreEmpty, TEXT("CC RI1 段 4b（手元・見えだけ・開発の版だけ）: 空の枠の残りの秒の見えを置く（0〜5・xgear.CCStoreSlots で - にした枠に出る）。−1 = 手元の数えのまま"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCStoreFx(TEXT("xgear.CCStoreFx"), GXGearCCStoreFx, TEXT("CC RI1 段 4b（手元・見えだけ・開発の版だけ）: 砂時計の効果の印の見えを置く（1 = 効果を持っている / 2 = この待ちにもう効いている）。−1 = 持ち主の欄のまま"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCStorePouch(TEXT("xgear.CCStorePouch"), GXGearCCStorePouch, TEXT("CC RI1 段 4（手元・見えだけ・開発の版だけ）: ポーチの口の見えを置く。形 = <鍵>/<鍵>/<鍵>（例 cond/hglass・- = 空）。空 = 持ち主の欄のまま"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCStoreSlots(TEXT("xgear.CCStoreSlots"), GXGearCCStoreSlots, TEXT("CC RI1 段 4（手元・見えだけ・開発の版だけ）: 右上の 3 枠の品の見えを置く。形 = <鍵>/<鍵>/<鍵>（例 hglass/mega/cond）。空 = 手元の枠のまま"), ECVF_Cheat);
 #endif
@@ -4646,7 +4650,7 @@ namespace
 		{
 		case 0: Jp = TEXT("コンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
 		case 1: Jp = TEXT("メガコンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d（満タン）"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
-		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("倒された時に自動で使う（1 回に 1 つ）"); How2 = TEXT("倒れている間に買うとその場で効く"); break;
+		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("買った瞬間に使う ・ 持てる効果は 1 つ"); How2 = TEXT("倒れている間に買うと今の待ちが縮む"); break;
 		case 62: Jp = TEXT("試しの品（その場）"); Fx = TEXT("買った瞬間に使う（記録だけ）"); How = TEXT("倒れている間は買えない"); break;
 		case 63: Jp = TEXT("試しの品（V）"); Fx = TEXT("V で使う（記録だけ）"); How = TEXT("ポーチに入る ・ 地上で V"); break;
 		default: Jp = TEXT("?"); Fx.Reset(); How.Reset(); break;
@@ -4662,6 +4666,9 @@ namespace
 		case 4: return TEXT("ハッシュが足りない");
 		case 5: return TEXT("ポーチが埋まっている");
 		case 6: return TEXT("今使える V の品が無い");
+		case 7: return TEXT("砂時計の効果をもう持っている");
+		case 8: return TEXT("この待ちにはもう効いている");
+		case 9: return TEXT("この品は今は枠に出ていない");
 		default: return TEXT("");
 		}
 	}
@@ -4677,28 +4684,33 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const FXGearCCStoreUi& S = AXGearCCPawn::StoreUi();
 	const bool bFresh = S.World.Get() == GetWorld() && (GFrameCounter - S.Frame) <= 2;   // 入力の枝がこの 2 フレームに回った（Esc の画面・シェルの間は回らない = 閉じた見え）
 	const int32 Cfg = G->RdmCfg;
-	uint8 Line[Rdm::ItemN]; int32 LineN = 0;
-	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], G->RuleRi, Cfg, Me->RoleIdx)) { Line[LineN++] = uint8(Rdm::Items[i].Id + 1); } }
-	uint8 Slot[3];
-	for (int32 k = 0; k < 3; ++k) { Slot[k] = bFresh ? S.Slot[k] : ((k < LineN) ? Line[k] : uint8(0)); }
+	// 🔴 段 4b（DESIGN_ri1.md §16.18 B・F）: 枠 = サーバーが持つ・持ち主だけの欄 RdmSlots を読むだけ。手元の状態 S は 選び・長押し・出来事 と「空が届いた時刻」だけ
+	int32 LineN = 0;   // 並びの品の数（記録の行だけが使う）
+	for (int32 i = 0; i < Rdm::ItemN; ++i) { if (Rdm::ShownFor(Rdm::Items[i], G->RuleRi, Cfg, Me->RoleIdx)) { ++LineN; } }
+	//    🔴 §16.18 H の F-2: 欄の値 1〜64 = 品 / 255 = 買った後の空（次の品を待っている）/ 0 = 品が無い（待っていない = 輪も数字も出さない）
+	uint8 Slot[3]; bool bWaitS[3];
+	for (int32 k = 0; k < 3; ++k) { const uint8 Raw = uint8((Me->NetSkill.RdmSlots >> (8 * k)) & 255); bWaitS[k] = (Raw == Rdm::SlotWait); Slot[k] = bWaitS[k] ? uint8(0) : Raw; }
+	int32 HgFx = Me->NetSkill.RdmFx;   // ビット 1 砂時計の効果を持っている / ビット 2 倒れていて、この回の待ちにもう効いている
+	float EmptyLeft[3];              // 待っている空の枠の残りの秒（−1 = いつ空になったか分からない = 数字を出さない）。0 で止めて待つ（負の数を出さない）
+	for (int32 k = 0; k < 3; ++k) { EmptyLeft[k] = (bFresh && bWaitS[k] && S.EmptyT[k] >= 0.0) ? FMath::Max(0.f, Rdm::SlotRefillSec - float(Now - S.EmptyT[k])) : -1.f; }
 	int32 Sel = bFresh ? S.Sel : -1, Bal = Me->NetSkill.Hash;
 	uint32 Pouch = Me->NetSkill.RdmPouch;
 	bool bOpen = bFresh && S.bOpen, bMockLook = false;
 	int32 HoldKind = bFresh ? S.HoldKind : 0, HoldSlot = S.HoldSlot;
 	uint8 HoldItem = S.HoldItem;
-	const uint8 Hov = bFresh ? S.Hov : uint8(0);
 	float HoldK = (HoldKind != 0 && !S.bHoldAns && Now - S.HoldT0 > 0.12) ? float(FMath::Clamp((Now - S.HoldT0) / 0.8, 0.0, 1.0)) : 0.f;   // 短いタップ（0.12 秒まで）は輪を出さない
 	// 見えを置く口（撮るため・手元だけ）
 	if (XGearCCCfg::StoreBal() >= 0) { Bal = XGearCCCfg::StoreBal(); }
 	if (XGearCCCfg::StoreSel() >= 0) { Sel = FMath::Min(XGearCCCfg::StoreSel(), 2); }
 	if (XGearCCCfg::StoreOpenForce() != 0) { bOpen = true; }
 #if !UE_BUILD_SHIPPING
-	if (!GXGearCCStoreSlots.IsEmpty()) { TArray<FString> Ks2; GXGearCCStoreSlots.ParseIntoArray(Ks2, TEXT("/")); for (int32 k = 0; k < 3; ++k) { Slot[k] = Ks2.IsValidIndex(k) ? RdmItemOfKey(Ks2[k]) : uint8(0); } bMockLook = true; }
+	if (!GXGearCCStoreSlots.IsEmpty()) { TArray<FString> Ks2; GXGearCCStoreSlots.ParseIntoArray(Ks2, TEXT("/")); for (int32 k = 0; k < 3; ++k) { Slot[k] = Ks2.IsValidIndex(k) ? RdmItemOfKey(Ks2[k]) : uint8(0); bWaitS[k] = Ks2.IsValidIndex(k) && Ks2[k] == TEXT("-"); EmptyLeft[k] = bWaitS[k] ? GXGearCCStoreEmpty : -1.f; } bMockLook = true; }   // 「-」= 待っている空 / ほかの知らない字 = 品が無い
 	if (!GXGearCCStorePouch.IsEmpty()) { TArray<FString> Ks2; GXGearCCStorePouch.ParseIntoArray(Ks2, TEXT("/")); Pouch = 0; int32 n = 0; for (const FString& Kx : Ks2) { const uint8 I1 = RdmItemOfKey(Kx); if (I1 && n < 3) { Pouch |= uint32(I1) << (8 * n++); } } bMockLook = true; }
+	if (GXGearCCStoreFx >= 0) { HgFx = GXGearCCStoreFx; }
 #endif
 	if (XGearCCCfg::StoreHold() >= 0.f) { HoldKind = 1; HoldSlot = FMath::Max(Sel, 0); HoldItem = Slot[HoldSlot]; HoldK = FMath::Clamp(XGearCCCfg::StoreHold(), 0.f, 1.f); }
 	if (bOpen && Sel < 0) { Sel = 0; }
-	const uint8 Info = Hov ? Hov : ((Sel >= 0 && Sel < 3) ? Slot[Sel] : uint8(0));
+	const uint8 Info = (Sel >= 0 && Sel < 3) ? Slot[Sel] : uint8(0);
 	FKeepDim KdStore((GH4RespTop && !bOpen) ? &HudListTop : nullptr, 1.f - 0.14f * GH4RespK);
 	FXGearCCHudList* const PrevGL = GL;
 	const float PrevDim = GH4Dim;
@@ -4709,13 +4721,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		GH4Dim = 1.f - (1.f - GH4Dim) * (1.f - 0.6f);
 		FXGearCCHudPlate Dk; Dk.Pos = FVector2f(0.f, 0.f); Dk.Size = FVector2f(W, H); Dk.Style = 0; Dk.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, 0.60f);
 		GL->Plates.Add(Dk);
-		if (Me->bDead)   // 倒れて待っている間 = 帯の題（STORE）だけ + 字（移動・照準の文は待ちの間に合わない）。帯と並びは 64 上へ（リスポーンの秒の輪と重ならない = 撮って測った）
-		{
-			FXGearCCHudPlate Pt; Pt.Pos = FVector2f(W * 0.5f - 260.f * Kp, (281.5f - 64.f) * Kp); Pt.Size = FVector2f(520.f * Kp, 35.f * Kp); Pt.Style = 2; Pt.Tex = FName(TEXT("H4S_store_store_banner")); Pt.Tint = FLinearColor::White; Pt.Uv = FVector4f(0.f, 0.f, 1.f, 70.f / 120.f);
-			GL->Plates.Add(Pt);
-			H4Text(Canvas, W * 0.5f, (331.f - 64.f) * Kp, TEXT("リスポーンまで買い物ができる ・ R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 16.f * Kp, 1);
-		}
-		else { LTex(W * 0.5f - 260.f * Kp, 281.5f * Kp, 520.f * Kp, 60.f * Kp, TEXT("H4S_store_store_banner")); }
+		// 🔴 段 4b（docs/100 §18 の 5）: STORE の帯と真ん中の並びは無い = 暗転だけ。右上の 3 枠はそのままの場所・その下に説明の欄
 	}
 	const float Ks = XGearCCCfg::Hud4StoreK();
 	const float Si = 0.94f * U * Ks, Pitch = 129.f * U * Ks, Mr = 24.f * U, Ly0 = 18.f * U + 83.f * U * Ks;
@@ -4748,7 +4754,15 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		XGearCCCfg::SetStoreRect(k, StItemR[k]);
 		const Rdm::FItem* It = Slot[k] ? Rdm::Find(int32(Slot[k]) - 1) : nullptr;
 		const int32 Price = It ? Rdm::Price(*It, Cfg) : 0;
-		const bool bCan = It && Bal >= Price;
+		const bool bKeepNo = It && (It->Flags & Rdm::FKeep) != 0 && HgFx != 0;   // 🔴 段 4b: 砂時計の効果を持っている・この待ちにもう効いている = 買えない見え
+		const bool bCan = It && Bal >= Price && !bKeepNo;
+		// 🔴 段 4b（B-6）: 選んだ枠・空の枠 = 暗い下敷き（明るい空の上で白い枠が沈まない・空の枠が読める）
+		if (GL && (k == Sel || bWaitS[k]))
+		{
+			FXGearCCHudPlate Ud; Ud.Pos = FVector2f(Lx0 - 3.f * U, Ly0 - 3.f * U); Ud.Size = FVector2f(Lw + 6.f * U, Lh + 6.f * U); Ud.Style = 0;
+			Ud.Tint = FLinearColor(0.0009f, 0.0015f, 0.0030f, bWaitS[k] ? 0.62f : 0.42f);
+			GL->Plates.Add(Ud);
+		}
 		H4Part(TEXT("item_slot"), H4I_item_slot, X, Y, Si);
 		const float Icx = Lx0 + Lw * 0.5f, Icy = Ly0 + Lh * 0.5f, Is = Lw * 0.95f;
 		if (bFresh && S.BuySlot == k && S.BuyItem != 0) { BuyFrom = FVector2f(Icx, Icy); }
@@ -4761,6 +4775,18 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			else if (Tr < 0.28f) { const float t = Tr / 0.28f, q = t - 1.f, e = 1.f + 2.f * q * q * q + q * q; Ry = -Lh * 0.42f * (1.f - e); Ra = FMath::Clamp(t / 0.45f, 0.f, 1.f); }
 		}
 		Icon(Slot[k], Icx, Icy + Ry, Is, (bCan ? 1.f : 0.45f) * Ra, false, bCan ? 1.f : 0.55f);
+		if (!It && bWaitS[k])
+		{
+			// 🔴 段 4b（docs/100 §18 の 4）: 買った後の空 = 輪の枠。いつ空になったかが分かる時だけ、残りの輪（時計回りに減る）+ 残りの秒（切り上げ・0 で止めて待つ）
+			const float Rs = 62.f * Kp * Ks;
+			LTex(Icx - Rs * 0.5f, Icy - Rs * 0.5f, Rs, Rs, TEXT("H4S_store_hold_ring_track"));
+			if (EmptyLeft[k] >= 0.f)
+			{
+				H4Radial(TEXT("H4S_store_hold_ring_fill"), Icx, Icy, Rs, FMath::Clamp(EmptyLeft[k] / Rdm::SlotRefillSec, 0.f, 1.f), FLinearColor(0.80f, 0.84f, 0.90f, 1.f));
+				FBigNum Bn;
+				H4Text(Canvas, Icx, Icy, FString::Printf(TEXT("%d"), FMath::CeilToInt(EmptyLeft[k])), FLinearColor(0.90f, 0.93f, 0.98f, 1.f), 20.f * U * Ks, 1, Ks);
+			}
+		}
 		if (k == Sel) { LTex(X, Y, H4W[H4I_item_slot] * Si, H4H[H4I_item_slot] * Si, TEXT("H4S_item_slot_select_white")); }
 		if (bFresh && S.BuySlot == k && !S.bBuyPouch)
 		{
@@ -4787,7 +4813,9 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 退けた理由（1.6 秒・枠の下・右寄せ）。R の画面の間は説明の欄の下の行に出す
 	const float DenyAge = bFresh ? float(Now - S.DenyT) : 99.f;
 	const float DenyA = (DenyAge >= 0.f && DenyAge < 1.6f) ? FMath::Clamp((1.6f - DenyAge) / 0.35f, 0.f, 1.f) : 0.f;
-	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, Ly0 + Lh + 40.f * U * Ks, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
+	// 🔴 段 4b（B-6）: 値段の行（中心 +17・字 17 × Ks）に掛からない所へ = 行の下端 + 字の半分 + 余白（前 = +40 × Ks の固定 = 少し掛かった）
+	const float DenyY = Ly0 + Lh + (30.f * Ks + 14.f) * U;
+	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
 	// ② 残高の板
 	{
 		const float Sc = 0.93f * U * Ks, Xc0 = (W - Mr) - 360.f * Sc, Yc0 = 18.f * U - 13.f * Sc;
@@ -4796,38 +4824,32 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		H4Text(Canvas, Xc0 + 92.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("%s HSH"), *RdmNum(Bal)), FLinearColor::White, 24.f * U * Ks, 0, Ks);
 		H4Text(Canvas, Xc0 + 340.f * Sc, Yc0 + 46.f * Sc, FString::Printf(TEXT("+%d/s"), Rdm::IncomePerSec), H3Sub, 15.f * U * Ks, 2, Ks);
 	}
-	// ③ R の画面: 並びの全部の品（1 列・真ん中）+ 説明の欄
+	// ③ R の画面: 説明の欄（右上の 3 枠の下）。🔴 段 4b（docs/100 §18 の 5）: 品を真ん中に並べない = 枠に出ていない品は指せない・買えない
+	const float WaitAge = bFresh ? float(Now - S.WaitT) : 99.f;
+	const float WaitA = (WaitAge >= 0.f && WaitAge < 1.6f) ? FMath::Clamp((1.6f - WaitAge) / 0.35f, 0.f, 1.f) : 0.f;
+	const TCHAR* WaitTx = (bFresh && S.WaitKind == 2) ? TEXT("この枠に品は無い") : TEXT("次の品を待っている");
+	if (WaitA > 0.01f && !bOpen) { H4Text(Canvas, W - Mr, DenyY, WaitTx, FLinearColor(0.96f, 0.88f, 0.62f, WaitA), 14.f * U, 2); }
 	if (bOpen)
 	{
-		const float Ts = 0.80f * Kp, Tw = (LbX1 - LbX0) * Ts, Th = (LbY1 - LbY0) * Ts, Tp = 150.f * Kp;
-		const float Tx0 = W * 0.5f - Tp * float(LineN) * 0.5f + (Tp - Tw) * 0.5f, Ty0 = (Me->bDead ? 320.f : 384.f) * Kp;
-		for (int32 i = 0; i < LineN; ++i)
+		for (int32 i = 0; i < 16; ++i) { XGearCCCfg::SetStoreRect(20 + i, FVector4f(0.f, 0.f, 0.f, 0.f)); }   // 前の並びの箱は無い（実キーのリグも指せない）
 		{
-			const Rdm::FItem* It = Rdm::Find(int32(Line[i]) - 1);
-			if (!It) { continue; }
-			const float Dx = (bFresh && S.DenySlot == -1 && S.DenyItem == Line[i]) ? Shake(S.DenyT) : 0.f;
-			const float Lx0b = Tx0 + Tp * float(i), Lx0 = Lx0b + Dx, X = Lx0 - LbX0 * Ts, Y = Ty0 - LbY0 * Ts;
-			XGearCCCfg::SetStoreRect(20 + i, FVector4f(Lx0b, Ty0, Lx0b + Tw, Ty0 + Th));
-			const int32 Price = Rdm::Price(*It, Cfg);
-			const bool bCan = Bal >= Price;
-			const float Icx = Lx0 + Tw * 0.5f, Icy = Ty0 + Th * 0.5f;
-			if (bFresh && S.BuySlot < 0 && S.BuyItem == Line[i]) { BuyFrom = FVector2f(Icx, Icy); }
-			H4Part(TEXT("item_slot"), H4I_item_slot, X, Y, Ts);
-			Icon(Line[i], Icx, Icy, Tw * 0.95f, bCan ? 1.f : 0.45f, false, bCan ? 1.f : 0.55f);
-			if (Hov == Line[i]) { LTex(X, Y, H4W[H4I_item_slot] * Ts, H4H[H4I_item_slot] * Ts, TEXT("H4S_item_slot_select_white")); }
-			if (bFresh && S.BuySlot < 0 && S.BuyItem == Line[i] && !S.bBuyPouch)
+			// 閉じ方の案内（説明の欄の下・小さく）。倒れている間 = 待ちの間に買える事
+			const float Ki = XGearCCCfg::Hud4StoreInfoK();
+			const float Sp = 0.5f * Kp * Ki, Px = W - 5.f * Kp - 886.f * Sp, Py = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));
+			H4Text(Canvas, Px + 78.f * Sp, Py + 600.f * Sp, Me->bDead ? TEXT("リスポーンまで買い物ができる ・ R / Esc で閉じる") : TEXT("移動はできる ・ 照準と射撃は止まる ・ R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
+			if (!Info && Sel >= 0 && Sel < 3)
 			{
-				const float Ft = float(Now - S.BuyT);
-				if (Ft >= 0.f && Ft < 0.35f) { LTex(X, Y, H4W[H4I_item_slot] * Ts, H4H[H4I_item_slot] * Ts, TEXT("H4S_item_slot_select_white"), FLinearColor(1.f, 1.f, 1.f, FMath::Square(1.f - Ft / 0.35f))); }
+				// 選んだ枠が空 = 欄に「次の品を待っている」（買った後の 5 秒）/「この枠に品は無い」（品が無い）
+				H4Part(TEXT("store_info_panel"), H4I_store_info_panel, Px, Py, Sp);
+				const float Tx = Px + 78.f * Sp, Fk = Kp * Ki;
+				H4Text(Canvas, Tx, Py + 98.f * Sp, bWaitS[Sel] ? TEXT("次の品を待っている") : TEXT("この枠に品は無い"), FLinearColor::White, 19.f * Fk, 0, FMath::Min(1.f, Ki));
+				if (bWaitS[Sel])
+				{
+					if (EmptyLeft[Sel] >= 0.f) { FBigNum Bn; H4Text(Canvas, Tx, Py + 226.f * Sp, FString::Printf(TEXT("あと %d 秒"), FMath::CeilToInt(EmptyLeft[Sel])), FLinearColor::White, 17.f * Fk, 0, FMath::Min(1.f, Ki)); }
+					H4Text(Canvas, Tx, Py + 282.f * Sp, FString::Printf(TEXT("買った枠は %d 秒 空になる"), FMath::RoundToInt(Rdm::SlotRefillSec)), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 14.f * Fk, 0, FMath::Min(1.f, Ki));
+					H4Text(Canvas, Tx, Py + 326.f * Sp, TEXT("品が出てから、もう一度 押す"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 14.f * Fk, 0, FMath::Min(1.f, Ki));
+				}
 			}
-			int32 InSlot = -1;
-			for (int32 k = 0; k < 3; ++k) { if (Slot[k] == Line[i]) { InSlot = k; } }
-			H4Text(Canvas, Icx, Ty0 + Th + 15.f * Kp, It->Name, bCan ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 12.f * Kp, 1, 0.6f);
-			{
-				FBigNum Bn;
-				H4Text(Canvas, Icx, Ty0 + Th + 35.f * Kp, InSlot >= 0 ? FString::Printf(TEXT("[%d] %s"), InSlot + 1, *RdmNum(Price)) : RdmNum(Price), bCan ? FLinearColor::White : FLinearColor(0.80f, 0.84f, 0.90f, 1.f), 15.f * Kp, 1, 0.7f);
-			}
-			if (HoldK > 0.001f && HoldKind == 2 && HoldSlot < 0 && HoldItem == Line[i]) { Ring(Lx0 + Tw * 0.68f, Ty0 + Th * 0.60f, 54.f * Kp); }
 		}
 		if (const Rdm::FItem* It = Info ? Rdm::Find(int32(Info) - 1) : nullptr)
 		{
@@ -4850,8 +4872,10 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Text(Canvas, Tx, Py + 282.f * Sp, How, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki));
 			if (!How2.IsEmpty()) { H4Text(Canvas, Tx, Py + 326.f * Sp, How2, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			H4Text(Canvas, Tx, Py + 400.f * Sp, TEXT("数字キー / 左クリックを長押し = 買う"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
-			H4Text(Canvas, Tx, Py + 442.f * Sp, TEXT("選んだ枠をもう一度タップ = 次の品"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Tx, Py + 442.f * Sp, FString::Printf(TEXT("買うと %d 秒後に次の品が出る"), FMath::RoundToInt(Rdm::SlotRefillSec)), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
 			if (DenyA > 0.01f && S.DenyWhy != 6) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
+			else if (WaitA > 0.01f) { H4Text(Canvas, Tx, Py + 516.f * Sp, WaitTx, FLinearColor(0.96f, 0.88f, 0.62f, WaitA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
+			else if ((It->Flags & Rdm::FKeep) != 0 && HgFx != 0) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx((HgFx & 1) ? 7 : 8), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			else if (Bal < Price) { FBigNum Bn; H4Text(Canvas, Tx, Py + 516.f * Sp, FString::Printf(TEXT("あと %s HSH"), *RdmNum(Price - Bal)), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 		}
 	}
@@ -4890,6 +4914,18 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float t = UseAge / 0.25f, e = 1.f - FMath::Square(1.f - t);
 			Icon(S.UseItem, SlotX0(S.UseAt) + 45.25f * Ss, SlotY0 + 45.f * Ss - 8.f * Kp * e, 64.f * Ss * (1.f + 0.45f * e), 1.f - e, true, 1.5f);
 		}
+	}
+	// 🔴 段 4b（docs/100 §18 の 1）: 砂時計の効果の印（仮の見え）= ポーチの右。本人にだけ（持ち主だけの欄 RdmFx）= 敵にも味方にも出ない
+	if (HgFx != 0)
+	{
+		const Rdm::FItem* Hg = Rdm::Find(2);
+		const float Mx0 = SlotX0(3) + 4.f * Kp, Myc = SlotY0 + 45.f * Ss;
+		Icon(uint8(3), Mx0 + 24.f * Ss, Myc, 50.f * Ss, 1.f, false, 1.f);
+		{
+			FBigNum Bn;
+			H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString::Printf(TEXT("この復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0), FLinearColor::White, 14.f * U, 0);
+		}
+		H4Text(Canvas, Mx0 + 52.f * Ss, Myc + 10.f * Kp, (HgFx & 1) ? TEXT("砂時計の効果を持っている") : TEXT("砂時計が効いた"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.9f), 11.f * U, 0);
 	}
 	// ⑤ 買ってポーチへ入る動き = 枠から浮く（0.15 秒・減速）→ 弧で左下の口へ（0.40 秒・小さくなる・残像 4 つ）= 前の予約の弧と同じ式
 	if (bFly)
@@ -4932,9 +4968,9 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		StoreLogT = float(Now);
 		auto Kn = [](uint8 It1) -> const TCHAR* { const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr; return It ? It->Key : TEXT("-"); };
-		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16 の HUD: 画面 %d・選ぶ %d・枠 [%s・%s・%s]・残高 %d・ポーチ [%s・%s・%s]・長押し %d（%.2f）・並び %d 品・値段の組 %d・入力の枝 %s ｜ 累計 = 開閉 %d・選んだ %d・送った %d・買えた %d・退けた %d・使われた %d・V %d"),
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16 の HUD: 画面 %d・選ぶ %d・枠 [%s・%s・%s]・残高 %d・ポーチ [%s・%s・%s]・長押し %d（%.2f）・並び %d 品・値段の組 %d・入力の枝 %s ｜ 累計 = 開閉 %d・選んだ %d・送った %d・買えた %d・退けた %d・使われた %d・V %d ｜ 段 4b: 空の枠の残り %.1f / %.1f / %.1f（−1 = 空でない・分からない）・砂時計の効果 %d・空の枠を押した %d"),
 		       bOpen ? 1 : 0, Sel + 1, Kn(Slot[0]), Kn(Slot[1]), Kn(Slot[2]), Bal, Kn(uint8(Pouch & 255)), Kn(uint8((Pouch >> 8) & 255)), Kn(uint8((Pouch >> 16) & 255)), HoldKind, HoldK, LineN, Cfg & 1, bFresh ? TEXT("回っている") : TEXT("止まっている"),
-		       S.LogN[0], S.LogN[1], S.LogN[2], S.LogN[3], S.LogN[4], S.LogN[5], S.LogN[6]);
+		       S.LogN[0], S.LogN[1], S.LogN[2], S.LogN[3], S.LogN[4], S.LogN[5], S.LogN[6], EmptyLeft[0], EmptyLeft[1], EmptyLeft[2], HgFx, S.LogN[7]);
 	}
 }
 
