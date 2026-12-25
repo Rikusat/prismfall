@@ -447,7 +447,7 @@ def audit(src, reg):
     # 🔴 RI1 段 4（DESIGN_ri1.md §16.17 F・K の F-11）: ストア。残高・ポーチ・回数の欄は持ち主だけの器（NetSkill）の中だけ・規則の控え（RdmS）と買う道（RdmBuy）に触るファイルの数・試しの行と口が出荷の版の囲いの中
     #   数を上げる時 = 増えた読み手が「持ち主のほかへ届く欄に詰めていないか」を監査役が読んでから
     bad = []
-    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 6, "XGearCCPawn.cpp": 10, "XGearCCHUDLook.cpp": 2}    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
+    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 6, "XGearCCPawn.cpp": 15, "XGearCCHUDLook.cpp": 2}   # Pawn 15 = 入力の枝 10 + 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
     rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 1}  # 規則の控え RdmS
     rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 3}  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),

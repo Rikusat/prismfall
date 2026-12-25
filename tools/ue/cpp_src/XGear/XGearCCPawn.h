@@ -108,6 +108,7 @@ struct FXGearCCStoreUi
 	double UseT = -99.0;  uint8 UseItem = 0; int32 UseAt = -1;                                             // 使われた（UseAt = ポーチの口・−1 = 買ってその場で）
 	double RollT[3] = { -99.0, -99.0, -99.0 }; uint8 RollFrom[3] = { 0, 0, 0 };                            // 枠に次の品が回ってきた
 	int32 LogN[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };   // 開閉・選んだ・送った・買えた・退けた・使われた・V
+	double NetLogT = -99.0;                        // 証人の行 [CC-STORE-NET] を出した時刻（開発の版だけ）
 };
 
 UCLASS()

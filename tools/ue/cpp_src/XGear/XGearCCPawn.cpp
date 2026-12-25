@@ -2775,6 +2775,24 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		}
 		U.bSeen = true; U.SeqSeen = NetSkill.RdmSeq; U.DenySeen = NetSkill.RdmDeny; U.UseSeen = NetSkill.RdmUseSeq; U.PouchSeen = Pouch;
 	}
+#if !UE_BUILD_SHIPPING
+	if (Now - U.NetLogT >= 10.0 || Now < U.NetLogT)
+	{
+		// 証人の行（開発の版だけ）: この手元に届いている「ほかの機体」の持ち主だけの欄。クライアント = 全部 0 のはず（敵にも味方にも配らない）/ サーバー・スタンドアロン = 0 でない（計器が働く事の対照）
+		U.NetLogT = Now;
+		int32 OthN = 0, OthHashN = 0, OthPouchN = 0, OthSeqN = 0; int64 OthHash = 0;
+		for (TActorIterator<AXGearCCPawn> It(Wd); It; ++It)
+		{
+			if (*It == this) { continue; }
+			++OthN; OthHash += It->NetSkill.Hash;
+			if (It->NetSkill.Hash != 0) { ++OthHashN; }
+			if (It->NetSkill.RdmPouch != 0) { ++OthPouchN; }
+			if (It->NetSkill.RdmSeq != 0 || It->NetSkill.RdmDeny != 0 || It->NetSkill.RdmUseSeq != 0) { ++OthSeqN; }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-STORE-NET] 手元に届いている持ち主だけの欄（%s・t=%.1f）: 自分 = 残高 %d・ポーチ %06x・買えた %d・退けた %d・使われた %d ｜ ほかの機体 %d 機 = 残高が 0 でない %d 機（和 %lld）・ポーチが空でない %d 機・回数が 0 でない %d 機"),
+		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("サーバー / スタンドアロン"), Gs->Elapsed(), NetSkill.Hash, NetSkill.RdmPouch, NetSkill.RdmSeq, NetSkill.RdmDeny, NetSkill.RdmUseSeq, OthN, OthHashN, OthHash, OthPouchN, OthSeqN);
+	}
+#endif
 	bool bUse = Dn[6], bBuy = (U.HoldKind != 0 && U.HoldItem != 0); uint8 Item = bBuy ? U.HoldItem : uint8(0);
 	if (Pr[6]) { ++U.LogN[6]; UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 口 16: V を押した（ポーチ %06x）"), NetSkill.RdmPouch); }
 #if !UE_BUILD_SHIPPING

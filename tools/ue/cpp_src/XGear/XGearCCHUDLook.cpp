@@ -4843,7 +4843,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Text(Canvas, Tx, Py + 226.f * Sp, Fx, FLinearColor::White, 17.f * Fk, 0, FMath::Min(1.f, Ki));
 			H4Text(Canvas, Tx, Py + 282.f * Sp, How, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki));
 			if (!How2.IsEmpty()) { H4Text(Canvas, Tx, Py + 326.f * Sp, How2, Gray, 14.f * Fk, 0, FMath::Min(1.f, Ki)); }
-			H4Text(Canvas, Tx, Py + 400.f * Sp, TEXT("長押し 0.8 秒 = 買う（数字キー / 左クリック）"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Tx, Py + 400.f * Sp, TEXT("数字キー / 左クリックを長押し = 買う"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
 			H4Text(Canvas, Tx, Py + 442.f * Sp, TEXT("選んだ枠をもう一度タップ = 次の品"), Gray, 13.f * Fk, 0, FMath::Min(1.f, Ki));
 			if (DenyA > 0.01f && S.DenyWhy != 6) { H4Text(Canvas, Tx, Py + 516.f * Sp, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
 			else if (Bal < Price) { FBigNum Bn; H4Text(Canvas, Tx, Py + 516.f * Sp, FString::Printf(TEXT("あと %s HSH"), *RdmNum(Price - Bal)), Gray, 15.f * Fk, 0, FMath::Min(1.f, Ki)); }
