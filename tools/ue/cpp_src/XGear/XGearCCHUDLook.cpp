@@ -4860,7 +4860,7 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			XGearCCFx2::GapFx(GetWorld(), TEXT("SkillHit"), Me->GetActorLocation() + FVector(0.f, 0.f, 70.f), FRotator(90.f, 0.f, 0.f), true);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 自分のシールドが割れた（合図 = 棒の光・画面の縁・音）ShieldBreakSeq %d"), int32(GShSeq));
 		}
-		const float Pb = (RtS - GShBrkT0) / 0.45f;
+		const float Pb = (RtS - GShBrkT0) / 0.60f;
 		if (!bMock && Pb >= 0.f && Pb < 1.f)
 		{
 			const float Ab = FMath::Square(1.f - Pb), Eb = 5.f * U * (1.f - FMath::Square(1.f - Pb));   // 減速で広がりながら消える（透明度だけで見せない）
