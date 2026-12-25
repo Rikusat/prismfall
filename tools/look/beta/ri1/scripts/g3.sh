@@ -56,8 +56,8 @@ case "$G" in
         old $N; [ -e /c/xgear_tools/ri1s3/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 70 --lag 100 --jitter 10 --res 1920x1080 --server-exec "$4" --client-exec "$5" --out C:/xgear_tools/ri1s3/gates/$N | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 400 | tail -1 | cut -c1-50
         cat /c/xgear_tools/ri1s3/gj_$N.done 2>/dev/null;;
-  netl) NM=$3; S=$4; N=net_${T}_$NM   # 秒を決めて回す: g3.sh <札> netl <名> <秒> "<サーバー>" "<クライアント>"
-        old $N; [ -e /c/xgear_tools/ri1s3/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $S --lag 100 --jitter 10 --res 1280x720 --server-exec "$5" --client-exec "$6" --out C:/xgear_tools/ri1s3/gates/$N | tail -1 | cut -c1-60
+  netl) NM=$3; S=$4; N=net_${T}_$NM   # 秒を決めて回す: g3.sh <札> netl <名> <秒> "<サーバー>" "<クライアント>"（RI1 段 3: 環境変数 SARGS・CARGS = 起動の引数。例 SARGS="-XGearCCPlayerTeam=1"）
+        old $N; [ -e /c/xgear_tools/ri1s3/gj_$N.txt ] || MSYS_NO_PATHCONV=1 $J start $N --dir $D -- py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec $S --lag 100 --jitter 10 --res 1280x720 --server-exec "$5" --client-exec "$6" ${SARGS:+--server-args "$SARGS"} ${CARGS:+--client-args "$CARGS"} --out C:/xgear_tools/ri1s3/gates/$N | tail -1 | cut -c1-60
         started; $J wait $N --dir $D 540 | tail -1 | cut -c1-50
         cat /c/xgear_tools/ri1s3/gj_$N.done 2>/dev/null;;
   bot)  R=$3; SD=$4; N=bot${T}_r${R}_s${SD}; RN=${T}_bot_r${R}_s${SD}   # 段 2 §14.12: bot の試合（口・種を決める・比べない = 基準でない）
