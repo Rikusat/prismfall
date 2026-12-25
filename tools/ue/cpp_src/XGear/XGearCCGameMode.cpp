@@ -2122,6 +2122,18 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
 	}
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
+	else if (What.StartsWith(TEXT("mark:")))
+	{
+		// 🔴 RI1 段 4 の頭（試しの口）: mark:<me|foe|ally>:<秒>:<0|1> = その機体を、相手のチームの器に印（1 = スキャンの印 = HP とシールドを載せてよい / 0 = HP の無い印）。スキャンと同じ口（MarkFor）
+		TArray<FString> Fm;
+		What.ParseIntoArray(Fm, TEXT(":"), true);
+		AXGearCCPawn* Tm = Fm.Num() >= 2 ? ((Fm[1] == TEXT("me")) ? Me : (Fm[1] == TEXT("foe")) ? Foe : (Fm[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
+		const float SecM = Fm.Num() >= 3 ? FCString::Atof(*Fm[2]) : 4.f;
+		const bool bHpM = Fm.Num() >= 4 ? (FCString::Atoi(*Fm[3]) != 0) : true;
+		if (Tm && Rules) { Rules->RigMark(Tm, SecM, bHpM); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SH] リグ %s → %s: 見る側 = チーム %d・%.1f 秒・HP を載せる印 %d ｜ 的のシールド %.0f・HP %.0f（印のシールドの載せ方 %d・口 %d）"), *What, Tm ? *Tm->NameTag : TEXT("—"), Tm ? 1 - int32(Tm->Team) : -1, SecM, bHpM ? 1 : 0,
+		       Tm ? Tm->ShieldSum() : -1.f, Tm ? Tm->HP : -1.f, Rules ? Rules->MarkShModeNow() : -1, XGearCCCfg::Ri());
+	}
 	else if (What.StartsWith(TEXT("shield:")) || What.StartsWith(TEXT("hit:")))
 	{
 		// 🔴 RI1 段 3（試しの口）: shield:<me|foe|ally|all>:<量>[:<層>] = シールドを足す（規則の口 = 口 xgear.CCRi の 8 が切なら 0）/ hit:<me|foe|ally>:<量> = 規則のダメージの口で当てる（me・ally ← 敵 / foe ← 自機）

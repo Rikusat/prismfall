@@ -129,7 +129,13 @@ int32 AXGearCCTeamState::MarkHP(const AXGearCCPawn* P, float Now) const
 	return -1;
 }
 
-void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, float Now)
+int32 AXGearCCTeamState::MarkSh(const AXGearCCPawn* P, float Now) const
+{
+	for (const FXGearCCMark& M : Marks) { if (M.Target == P && Now < M.EndTime) { return int32(M.TargetSh); } }
+	return -1;
+}
+
+void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, int32 MarkShMode, float Now)
 {
 	if (!HasAuthority()) { return; }
 	// 並びが同じなら、変わった要素だけ書く（複製は前に送った値と比べて変わった所だけを送る = 毎刻み呼んでも、変わらない回は何も送らない）
@@ -144,5 +150,10 @@ void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 Mark
 		const bool bWant = (MarkHpMode == 2) || (MarkHpMode == 1 && Now < M.HpEndTime);
 		const int32 H = (bWant && M.Target && !M.Target->bDead) ? FMath::Clamp(FMath::CeilToInt(FMath::Max(M.Target->HP, 0.f)), 0, 32767) : -1;
 		if (M.TargetHP != H) { M.TargetHP = H; }
+		// 🔴 RI1 段 4 の頭（Rb 2026-12-25・DESIGN_ri1.md §16.15）: スキャンの印（HpEndTime の内）の間だけ、HP と一緒にエナジーシールドの残りも載せる。配る相手 = この器（味方だけ）= HP の棒と同じ
+		//   MarkShMode 0 = 載せない（口 xgear.CCRi の 8 が切・xgear.CCMarkSh 0）/ 1 = スキャンの印だけ（xgear.CCMarkHP 2 でも広げない・xgear.CCMarkHP 0 なら載せない）/ 2 = 漏らす口（開発の版だけ = 陰性対照: 印の全部に載せる）
+		const bool bWantSh = (MarkShMode == 2) || (MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime);
+		const int16 S = (bWantSh && M.Target && !M.Target->bDead) ? int16(FMath::Clamp(FMath::CeilToInt(M.Target->ShieldSum()), 0, 16383)) : int16(-1);
+		if (M.TargetSh != S) { M.TargetSh = S; }
 	}
 }

@@ -65,6 +65,25 @@ static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), G
 static int32 GXGearCCMarkHP = 1;
 static FAutoConsoleVariableRef CVarXGearCCMarkHP(TEXT("xgear.CCMarkHP"), GXGearCCMarkHP,
 	TEXT("CC 印の付いた敵の HP の棒（docs/86 §6・docs/89 §7.3）: 0 = 届けない（docs/78 §5i-3 の文言どおり = 当てたときだけ）/ 1 = スキャンの印だけ（既定）/ 2 = 印の全部（ドローンの張り付き・分身の割れも）"));
+// 🔴 RI1 段 4 の頭（Rb 2026-12-25 15:5x・DESIGN_ri1.md §16.15）: スキャンで印が付いた敵は、HP の棒と一緒にエナジーシールドの残りも見せる（配る相手 = HP の棒が届いている相手と同じ = 味方だけの器の印）
+static int32 GXGearCCMarkSh = 1;
+static FAutoConsoleVariableRef CVarXGearCCMarkSh(TEXT("xgear.CCMarkSh"), GXGearCCMarkSh,
+	TEXT("CC RI1 段 4 の頭（サーバー）: スキャンの印の付いた敵のエナジーシールドの残りを、HP と一緒に味方だけの器の印へ載せる。1 = 既定 / 0 = 載せない（段 3 の作り = 当てた本人と味方だけ）。口 xgear.CCRi の 8 が切なら何も載らない"), ECVF_Default);
+#if UE_BUILD_SHIPPING
+static const int32 GXGearCCMarkShBug = 0;
+#else
+static int32 GXGearCCMarkShBug = 0;
+static FAutoConsoleVariableRef CVarXGearCCMarkShBug(TEXT("xgear.CCMarkShBug"), GXGearCCMarkShBug,
+	TEXT("CC RI1 段 4 の頭（開発の版だけ・サーバー・陰性対照）: 1 = 漏らす（HP を載せない印・スキャンの印が切れた後の印にもシールドを載せる）= 規則の台本 79 と形 A の読みの道具が ❌ を出す事を見る。既定 0"), ECVF_Default);
+#endif
+int32 UXGearCCRules::MarkShModeNow() const { return ((RRi & 8) != 0 && GXGearCCMarkSh != 0) ? ((GXGearCCMarkShBug != 0) ? 2 : 1) : 0; }
+int32 UXGearCCRules::MarkHpModeNow() const { return GXGearCCMarkHP; }
+void UXGearCCRules::RigMark(AXGearCCPawn* Target, float Sec, bool bWithHP)
+{
+#if !UE_BUILD_SHIPPING
+	if (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }
+#endif
+}
 
 namespace
 {
@@ -1604,7 +1623,7 @@ void UXGearCCRules::TickTeamHP()
 			L.Add(E);
 		}
 		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return XGearCCDetLess(*A.Who, *B.Who); });   // 🔴 C-381   // 並びを毎回同じにする
-		Ts->ServerSetHP(L, GXGearCCMarkHP, Now());
+		Ts->ServerSetHP(L, GXGearCCMarkHP, MarkShModeNow(), Now());
 	}
 	// 当てた敵の HP の送り残し（同じ相手へ続けて当てている間 = 0.1 秒ごとに最後の値）
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)

@@ -35,6 +35,9 @@ public:
 	// ダメージ（サーバーだけ）: 味方への誤射なし・自分の物で自分は傷つかない（docs/89 §13.2）。戻り = 実際に減らした量
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
 	float ShieldGrant(class AXGearCCPawn* P, float Amount, int32 Layer = 0);   // 🔴 RI1 段 3: エナジーシールドを足す（最大 600 まで・口 xgear.CCRi の 8 が切・倒れている・分身 = 0 を返す）。試しの口と段 4 の品が呼ぶ
+	int32 MarkShModeNow() const;                              // 🔴 RI1 段 4 の頭: 印のシールドの載せ方（0 載せない / 1 スキャンの印だけ / 2 漏らす口）= 口 xgear.CCRi の 8・xgear.CCMarkSh・xgear.CCMarkShBug から
+	int32 MarkHpModeNow() const;                              // xgear.CCMarkHP の今の値（台本 79 が期待の値を決める）
+	void RigMark(class AXGearCCPawn* Target, float Sec, bool bWithHP);   // 試しの口（開発の版だけ働く）: 相手のチームの器に印を付ける（スキャンと同じ口 MarkFor）
 	void RigRevive(AXGearCCPawn* P);   // docs/93 P1 の撮るリグ: 復帰の予約を消して、その場で起こす（出撃点へ戻さない）
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数

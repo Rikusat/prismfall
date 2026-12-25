@@ -791,6 +791,8 @@ void AXGearCCHUD::DrawHUD()
 						float BarSh = 0.f, ShBrk = 99.f;
 						if (bAlly) { BarSh = TsH ? float(FMath::Max(TsH->FindSh(Ot), 0)) : 0.f; }
 						else if (const FVector2f* Hs4 = Me->HitSeenSh.Find(const_cast<AXGearCCPawn*>(Ot))) { BarSh = Hs4->X; ShBrk = (float(GetWorld()->GetRealTimeSeconds()) - Hs4->Y) / 0.45f; }
+						// 🔴 RI1 段 4 の頭（Rb 2026-12-25）: スキャンの印の間 = 器の印のシールド（サーバーが毎刻み書く値 = 当てた時に届いた値より新しい）。割れた光は当てた本人の道のまま
+						if (!bAlly && bMarked && TsH && GsH) { const int32 Ms4 = TsH->MarkSh(Ot, GsH->Now()); if (Ms4 >= 0) { BarSh = float(Ms4); } }
 						if (GXGearCCShieldHud != 0 && (BarSh > 0.f || (ShBrk >= 0.f && ShBrk < 1.f)))
 						{
 							float Hx = Bx, Hy = By, Hw = Bw, Hh = Bh;

@@ -362,7 +362,7 @@
    "name": "AXGearCCTeamState::Marks",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "変わったとき・上限 10 /s",
-   "note": "見えている敵の印（スキャン・追尾ドローン）。🔴 敵のクライアントにはアクタごと届かない（N-10） ｜ 🔴 印の付いた敵の HP（FXGearCCMark::TargetHP・スキャン中の棒 = docs/86 §6。xgear.CCMarkHP 0 で −1 = 届けない） ｜ 2026-12-08（監査 6）: 新しい読み手 = 印の付いた敵の足元の輪（スキャンの後・手元のチームの器だけ・透明の敵は出さない）。"
+   "note": "見えている敵の印（スキャン・追尾ドローン）。🔴 敵のクライアントにはアクタごと届かない（N-10） ｜ 🔴 印の付いた敵の HP（FXGearCCMark::TargetHP・スキャン中の棒 = docs/86 §6。xgear.CCMarkHP 0 で −1 = 届けない） ｜ 🔴 2026-12-25 夕（RI1 段 4 の頭・Rb の決定）: 印の付いた敵のエナジーシールドの残り（FXGearCCMark::TargetSh・int16・−1 = 届けない）= スキャンの印（HpEndTime の内）の間だけ・HP と同じ相手（味方だけの器）。口 xgear.CCRi の 8 が切・xgear.CCMarkSh 0 = いつも −1。網の道具 n10_ri_shield の門の形の見張り + 台本 79 + 形 A の場面 ｜ 2026-12-08（監査 6）: 新しい読み手 = 印の付いた敵の足元の輪（スキャンの後・手元のチームの器だけ・透明の敵は出さない）。"
   },
   {
    "name": "AXGearCCTeamState::Lands",
@@ -885,6 +885,13 @@
   {
    "name": "印の付いた敵の HP（FXGearCCMark::TargetHP）",
    "pattern": "(->|\\.)TargetHP\\s*=[^=]",
+   "allow_files": [
+    "XGearCCTeamState\\.cpp"
+   ]
+  },
+  {
+   "name": "印の付いた敵のエナジーシールド（FXGearCCMark::TargetSh・RI1 段 4 の頭）",
+   "pattern": "(->|\\.)TargetSh\\s*=[^=]",
    "allow_files": [
     "XGearCCTeamState\\.cpp"
    ]

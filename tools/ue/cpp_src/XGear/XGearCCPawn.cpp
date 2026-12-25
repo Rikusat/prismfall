@@ -3095,8 +3095,8 @@ void AXGearCCPawn::TickNet(float Dt)
 			       GSh ? GSh->Elapsed() : 0.f, HP, MaxHP, NFoe, NFoeRaw, NFoeCont, HitSeen.Num(), *HitS, *MarkS, NAlly, NAllyCont, *AllyS);
 			{
 				// 🔴 RI1 段 3: エナジーシールドの届き方（敵の機体の欄・敵の器 = 届かない = 0 のはず / 当てた記録 = 当てた相手だけ / 味方 = 器）
-				int32 NFoeSh = 0, NFoeShRaw = 0, NFoeShCont = 0, NAllySh = 0;
-				FString HitSh, AllySh;
+				int32 NFoeSh = 0, NFoeShRaw = 0, NFoeShCont = 0, NAllySh = 0, NMarkSh = 0, NFoeMarkCont = 0;
+				FString HitSh, AllySh, MarkSh;
 				for (TActorIterator<AXGearCCPawn> Pi(GetWorld()); Pi; ++Pi)
 				{
 					const AXGearCCPawn* O = *Pi;
@@ -3108,11 +3108,13 @@ void AXGearCCPawn::TickNet(float Dt)
 						if (O->NetSkill.Shield != 0 || O->NetSkill.ShieldBreakSeq != 0) { ++NFoeShRaw; }
 						for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) != Team && Ti->FindSh(O) > 0) { ++NFoeShCont; break; } }
 						if (const FVector2f* Hs = HitSeenSh.Find(const_cast<AXGearCCPawn*>(O))) { HitSh += FString::Printf(TEXT(" %s:%.0f"), *Tg, Hs->X); }
+						if (MineTs) { const int32 Ms = MineTs->MarkSh(O, NowH); if (Ms >= 0) { ++NMarkSh; MarkSh += FString::Printf(TEXT(" %s:%d(HP %d)"), *Tg, Ms, MineTs->MarkHP(O, NowH)); } }   // 🔴 RI1 段 4 の頭: 印のシールド（スキャンの印の間だけ ≥ 0・その時は印の HP も ≥ 0 のはず）
 					}
 					else { const int32 As = MineTs ? MineTs->FindSh(O) : -1; if (As >= 0) { ++NAllySh; AllySh += FString::Printf(TEXT(" %s:%d"), *Tg, As); } }
 				}
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SHV] t=%.2f 自機 シールドの欄 %d・割れた回数 %d ｜ 敵 %d 機: 機体の欄のシールドが 0 でない %d・敵の器から読めた %d ｜ 当てた記録のシールド %d:%s ｜ 割った知らせ %d ｜ 味方 %d 機の器のシールド:%s"),
-				       GSh ? GSh->Elapsed() : 0.f, int32(NetSkill.Shield), int32(NetSkill.ShieldBreakSeq), NFoeSh, NFoeShRaw, NFoeShCont, HitSeenSh.Num(), *HitSh, int32(ShieldBrokeFoeSeq), NAllySh, *AllySh);
+				for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) != Team) { for (const FXGearCCMark& Mk : Ti->Marks) { if (Mk.TargetSh >= 0 || Mk.TargetHP >= 0) { ++NFoeMarkCont; } } } }   // 敵の器の印（届かない = 0 のはず）
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SHV] t=%.2f 自機 シールドの欄 %d・割れた回数 %d ｜ 敵 %d 機: 機体の欄のシールドが 0 でない %d・敵の器から読めた %d ｜ 当てた記録のシールド %d:%s ｜ 割った知らせ %d ｜ 味方 %d 機の器のシールド:%s ｜ 印のシールド %d:%s ｜ 敵の器の印から読めた %d"),
+				       GSh ? GSh->Elapsed() : 0.f, int32(NetSkill.Shield), int32(NetSkill.ShieldBreakSeq), NFoeSh, NFoeShRaw, NFoeShCont, HitSeenSh.Num(), *HitSh, int32(ShieldBrokeFoeSeq), NAllySh, *AllySh, NMarkSh, *MarkSh, NFoeMarkCont);
 			}
 		}
 	}
