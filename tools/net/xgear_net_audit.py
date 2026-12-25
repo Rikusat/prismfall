@@ -671,7 +671,7 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCMovement.cpp", "\tbStepReal = false; bStepReal |= false;   // 次の刻みは、入力を置く所が立て直す\n", "\tbStepReal = false;   // 次の刻みは、入力を置く所が立て直す\n", "replace"),   # 4 巡目: |= の代入
             ("n10_rdm_store", "XGearCCMovement.cpp", "\tbStepReal = bRdmBuy;   // 次の刻みは、入力を置く所が立て直す\n", "\tbStepReal = false;   // 次の刻みは、入力を置く所が立て直す\n", "replace"),   # 3 巡目 気づき 4: 本物の刻みの印に式を代入する
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T68(UXGearCCRules* R, int32 i) { R->GS->Points[i] = 0; }\n"),   # 3 巡目 気づき 4: 全員向けの欄の添字への書き
-            ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T65(AXGearCCGameState* GS) { GS->RuleRi = 0; }\n"),   # 2 巡目 気づき 10 b: ストアの規則のファイルが全員向けの別の欄へ書く
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T65(UXGearCCRules* R) { R->GS->RuleRi = 0; }\n"),   # 2 巡目 気づき 10 b: ストアの規則のファイルが全員向けの別の欄へ書く
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic int32 _T66 = 0;\nstatic FAutoConsoleVariableRef _T66c(TEXT(\"xgear.CCRdmNew\"), _T66, TEXT(\"x\"));\n"),   # 2 巡目 気づき 10 c: 一覧に無いストアの口
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T64(AXGearCCGameState* G) { G->RdmCfg = 1; }\n"),   # 手元が値段の組を書く
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T65(AXGearCCPawn* P) { P->RdmS.Hash += 100; }\n"),   # 手元が残高を書く
