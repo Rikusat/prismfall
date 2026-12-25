@@ -308,7 +308,6 @@ private:
 	void RdmOff();                                                // 口 16 が途中で切られた = 持ち主の欄だけ 0 に
 	int32 RdmLineOf(const class AXGearCCPawn* P, uint8* Line) const;   // 🔴 段 4b: 並び（品の表の順・その機体が買える品 = 品の番号 + 1 の列）。返り = 数
 	void RdmSlotsStep(class AXGearCCPawn* P);                     // 🔴 段 4b: 枠を置く（並びから消えた品の枠・控えの無い空の枠だけ）・空の枠に次の品を出す（5 秒の後）
-	void RdmPre();                                                // 🔴 段 4b: 秒読みの間（2 試合目から先だけ HUD がストアを描く）= 枠を置いて持ち主の欄へ写す（買えないのは今までどおり）
 	int32 RdmBuy(class AXGearCCPawn* P, int32 Item, int32 Flags);  // 🔴 買う道は 1 本。返り 0 = 買えた / 1 品が無い / 2 今は買えない / 3 倒れている / 4 足りない / 5 ポーチが埋まっている
 	bool RdmItemOn(int32 Item, const class AXGearCCPawn* P) const;   // 表に在る・入・そのロールが買える
 	int32 RdmPrice(int32 Item) const;                             // 値段（留めた組の列）

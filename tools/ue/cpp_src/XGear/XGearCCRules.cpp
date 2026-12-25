@@ -2863,7 +2863,6 @@ void UXGearCCRules::Tick(float Dt)
 	if (GS->Phase == EXGearCCPhase::PreMatch)
 	{
 		AdoptLateJoiners();
-		if ((RRi & 16) != 0) { RdmPre(); }   // 🔴 RI1 段 4b（§16.18 H の F-2）: 秒読みの間も枠を置く（口 16 が切 = 呼ばない。1 試合目は口の写しがまだ 0 = 呼ばれない）
 		if (Now() >= PreEndTime) { StartPlaying(); }
 		return;
 	}

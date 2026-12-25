@@ -4923,7 +4923,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		Icon(uint8(3), Mx0 + 24.f * Ss, Myc, 50.f * Ss, 1.f, false, 1.f);
 		{
 			FBigNum Bn;
-			H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString::Printf(TEXT("この復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0), FLinearColor::White, 14.f * U, 0);
+			H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString(TEXT("この復帰に使った")), FLinearColor::White, 14.f * U, 0);
 		}
 		H4Text(Canvas, Mx0 + 52.f * Ss, Myc + 10.f * Kp, (HgFx & 1) ? TEXT("砂時計の効果を持っている") : TEXT("砂時計が効いた"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.9f), 11.f * U, 0);
 	}

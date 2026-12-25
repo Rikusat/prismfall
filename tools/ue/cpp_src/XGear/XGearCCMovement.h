@@ -192,7 +192,7 @@ public:
 	bool bPrevRdmUse = false;
 	bool bStepReal = false;        // この刻みの入力は持ち主が送った本物（設計の監査 F-2: 既定 偽。立てるのは 2 か所 = サーバーが本物の入力を使った枝・入力の列を通らない自機の枝。刻みの終わりに偽へ戻す = 固定の刻みでない道・自己試験・踏み直しは数えない）
 	void RdmCountStep();           // 刻みの中の数え（StepOnce が呼ぶ・別の関数 = 前の式の並びを変えない）
-	void RdmReset() { if (RdmFullItem != 0) { ++RdmFullDropN; } RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
+	void RdmReset() { if (RdmFullItem != 0) { ++RdmFullDropN; } RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; RdmRelItem = 0; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
 	// 🔴 段 4 波 4: 外からの押し（サーバーの規則が書く = 突進が触れた・ゲートインパクト・倒れる橋）。ExtT0 秒で直線に 0 へ
 	float ExtVX = 0.f, ExtVY = 0.f, ExtT = 0.f, ExtT0 = 0.f;
 	void AddPush(const FVector2D& DirW, float V0Cm, float Sec) { const FVector2D D = DirW.GetSafeNormal(); ExtVX = float(D.X) * V0Cm; ExtVY = float(D.Y) * V0Cm; ExtT = Sec; ExtT0 = Sec; ++PushesIn; }

@@ -469,20 +469,6 @@ void UXGearCCRules::RdmBegin()
 	if (GS && GS->RdmCfg != 0) { GS->RdmCfg = 0; }
 }
 
-// 🔴 段 4b（§16.18 H の F-2）: 秒読みの間（Tick の秒読みの枝・口 16 が入の時だけ）= 枠を置いて持ち主の欄へ写す。買い物・入り・ポーチの見張りは回さない
-void UXGearCCRules::RdmPre()
-{
-	if (!GS) { return; }
-	bRdmWasOn = true;
-	for (FHome& H : Homes)
-	{
-		AXGearCCPawn* P = H.P.Get();
-		if (!P || P->bIsDecoy) { continue; }
-		RdmSlotsStep(P);
-		RdmNet(P, false);
-	}
-}
-
 // 口 16 が試合の途中で切られた = 持ち主の欄だけ 1 度 0 に（F-8・シールドの前例と同じ）
 void UXGearCCRules::RdmOff()
 {

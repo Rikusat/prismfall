@@ -2006,7 +2006,7 @@ void UXGearCCMovement::RdmCountStep()
 		RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0;
 		if (bReal) { bRdmNeedRel = false; }
 	}
-	else if (bRdmNeedRel && !(bReal && RdmItem != RdmRelItem)) { }
+	else if (bRdmNeedRel && !(bReal && RdmRelItem != 0 && RdmItem != RdmRelItem)) { }   // 実装の監査 1 巡目 3-3: 決めた品が在る時だけ（留めを消す口の後 = 0 = 離すまで解かない）
 	else if (bRdmNeedRel) { bRdmNeedRel = false; ++RdmRelItemN; RdmHoldItem = RdmItem; RdmHoldN = 1; RdmHoldGuessN = 0; }   // 🔴 段 4b（§16.18 H の F-3）: 押したまま別の枠のキー = 品の番号が替わった本物の刻み = 新しい品を 1 から数える
 	else if (RdmItem != RdmHoldItem) { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; RdmHoldGuessN = bReal ? 0 : 1; }
 	else if (bReal)
