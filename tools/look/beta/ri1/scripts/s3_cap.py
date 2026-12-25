@@ -36,6 +36,13 @@ for _k, _v in {"NA": ("allyskill", "alt", 2.6, "46:9", "9:2", "xgear.CCCloakRigN
 for _k, _yaw in {"MA": 90, "MB": -90, "MC": 180}.items():
     V.SC[_k] = (6.0, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:0:-104:%d" % _yaw), (0.1, "xgear.CCVfxDo foe:22:2"), (0.6, "xgear.CCVfxDo wall:10:6")], [(_k, 0.6, "2.40/4.00")])
     V.SC["G" + _k[1]] = (8.0, [(0.0, "me"), (0.02, "xgear.CCVfxDo me:0:-104:%d" % _yaw), (0.1, "xgear.CCVfxDo foe:14:0"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")], [("G" + _k[1], 1.0, "1.65/3.00/5.00")])
+# 🔴 RI1 段 3 B（床の氷の膜を外す）: 出来上がった場の同じ瞬間の続きで、口 xgear.CCRiFilm を 1 → 0 → 1 → 0 → 1（1 = 前の見え = 膜あり / 0 = 既定 = 膜なし）
+#   FA = 自分の場（足元）/ FB = 敵の場（17 m 先に縁の全体が入る）/ FC = 敵の場の中に止まった自機
+for _k, _pre in {"FA": [(0.1, "xgear.CCVfxDo foe:46:9"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo skill:f:1:0.15")],
+                 "FB": [(0.1, "xgear.CCVfxDo foe:17:0"), (0.1, "xgear.CCVfxDo ally:-14:9"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")],
+                 "FC": [(0.1, "xgear.CCVfxDo foe:7:-4"), (1.0, "xgear.CCVfxDo foeskill:f:1:0.15")]}.items():
+    V.SC[_k] = (7.4, [(0.0, "me")] + _pre + [(1.0 + 2.8 + 0.5 * i, "xgear.CCRiFilm %d" % v) for i, v in enumerate((1, 0, 1, 0, 1))] + [(1.0 + 5.4, "xgear.CCRiFilm 0")],
+                [(_k, 1.0, "3.10/3.60/4.10/4.60/5.10")])
 if __name__ == "__main__":
     k = sys.argv[1] if len(sys.argv) > 1 else ""
     if k == "run": sys.exit(V.run())
