@@ -2008,7 +2008,7 @@ void UXGearCCMovement::RdmCountStep()
 	}
 	else if (bRdmNeedRel) { }
 	else if (RdmItem != RdmHoldItem) { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; RdmHoldGuessN = bReal ? 0 : 1; }
-	else if (bReal) { ++RdmHoldN; }
+	else if (bReal) { ++RdmHoldN; if (RdmHoldN == XGearCC::Rdm::HoldSteps) { ++RdmReachN; } }
 	else { ++RdmHoldGuessN; }
 	if (bReal)
 	{

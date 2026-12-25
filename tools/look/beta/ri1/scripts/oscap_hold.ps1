@@ -27,7 +27,7 @@ public class XgWin2 {
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
 }
 "@
-$vk = @{ "W" = 0x57; "A" = 0x41; "S" = 0x53; "D" = 0x44; "E" = 0x45; "Q" = 0x51; "F" = 0x46; "SPACE" = 0x20; "LMB" = 0x01; "RMB" = 0x02; "SHIFT" = 0x10; "CTRL" = 0x11 }   # LMB = 左クリック（RI1 段 2b: オーバードライブの連射を測る）
+$vk = @{ "W" = 0x57; "A" = 0x41; "S" = 0x53; "D" = 0x44; "E" = 0x45; "Q" = 0x51; "F" = 0x46; "SPACE" = 0x20; "LMB" = 0x01; "RMB" = 0x02; "SHIFT" = 0x10; "CTRL" = 0x11; "1" = 0x31; "2" = 0x32; "3" = 0x33; "R" = 0x52; "V" = 0x56; "ESC" = 0x1B }   # LMB = 左クリック（RI1 段 2b: オーバードライブの連射を測る）
 New-Item -ItemType Directory -Force $Out | Out-Null
 $log = "$Out\oscap.txt"
 $events = @()
@@ -72,6 +72,16 @@ foreach ($e in $events) {
     Send-Key $e[2] $false
     if ($e[1] -eq "tap") { Start-Sleep -Milliseconds 80; Send-Key $e[2] $true } else { $down[$e[2]] = 1 }
     "key t=$($e[0]) (実 $now) $(if ($e[1] -eq 'tap') { '短く押した' } else { '押した' }) $($e[2]) 前に出た=$fg" | Out-File -Append -Encoding utf8 $log
+  } elseif ($e[1] -eq "at") {
+    # RI1 段 4: カーソルを窓の中身の割合の所へ（"秒:at:0.41x0.46" = 横 41 %・縦 46 %）= ストアの R の画面で品を指す。クリックはしない
+    if ([XgWin2]::GetForegroundWindow() -ne $h) { [XgWin2]::ShowWindow($h, 9) | Out-Null; [XgWin2]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 200 }
+    if ([XgWin2]::GetForegroundWindow() -ne $h) { "mouse t=$($e[0]) (実 $now) 🔴 窓が前に無い = カーソルを動かさない" | Out-File -Append -Encoding utf8 $log; continue }
+    $f = $e[2].Split("x")
+    $r = New-Object XgWin2+RECT; [XgWin2]::GetClientRect($h, [ref]$r) | Out-Null
+    $pt = New-Object XgWin2+POINT; $pt.X = [int](($r.R - $r.L) * [double]$f[0]); $pt.Y = [int](($r.B - $r.T) * [double]$f[1])
+    [XgWin2]::ClientToScreen($h, [ref]$pt) | Out-Null
+    $okc = [XgWin2]::SetCursorPos($pt.X, $pt.Y)
+    "mouse t=$($e[0]) (実 $now) カーソルを窓の $($e[2]) = $($pt.X), $($pt.Y) へ（クリックなし）= $okc" | Out-File -Append -Encoding utf8 $log
   } elseif ($e[1] -eq "center") {
     if ([XgWin2]::GetForegroundWindow() -ne $h) { [XgWin2]::ShowWindow($h, 9) | Out-Null; [XgWin2]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 200 }
     if ([XgWin2]::GetForegroundWindow() -ne $h) { "mouse t=$($e[0]) (実 $now) 🔴 窓が前に無い = カーソルを動かさない" | Out-File -Append -Encoding utf8 $log; continue }
