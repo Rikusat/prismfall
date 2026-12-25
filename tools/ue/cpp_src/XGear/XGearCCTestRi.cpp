@@ -441,8 +441,7 @@ bool UXGearCCRules::TickTestRi()
 			AddMon(A, TEXT("撃つ側")); AddMon(V, TEXT("受ける側"));
 			Put(A, GRi.C, GRi.Yaw);
 			Put(V, GRi.C + FRotator(0.f, GRi.Yaw, 0.f).Vector() * 1200.f, GRi.Yaw + 180.f);
-			V->HP = V->MaxHP;
-			GRi.ShT0 = Tn; GRi.Step = 1;
+			GRi.ShT0 = Tn; GRi.Step = 1;   // 🔴 網の道具 N-1: 台本は HP を直に書かない（仮配置の機体は満タンで始まる・始めの HP は下で控える）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 78（口 %d）: 撃つ側 %s・受ける側 %s を %s に置いた（12 m 離す・線の引き %lld 本）｜ 最大 %.0f・1 ゲージ %.0f"), T, RRi, *Nm(A), *Nm(V), *MapS(GRi.C), Tr, Ri::ShieldMax, Ri::ShieldGauge);
 			return true;
 		}

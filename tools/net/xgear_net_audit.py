@@ -337,6 +337,37 @@ def audit(src, reg):
     rows.append({"key": "n10_ri_decoy_copy", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "分身へ杭の減速の残り・回復の弾の 5 欄・StatusBits を写し、比べが 5 欄を名札の欄で比べる", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bQLock\b|\bRiHealShots\b|\bFXGearCCRiHealShot\b|\bStakeBurstAt\b|\bStakeDmgPend\b|\bStakeDmgFrom\b|\bStakeMsgAt\b")
     row("n17_ri_bot_reads", "N-17", n, w, "bot の頭と目が、サーバーだけの技の欄（ロックの相手・飛んでいる弾・150 の控え・毎秒 40 のまとめ）を読む所")
+    # 🔴 RI1 段 3（DESIGN_ri1.md §16.9）: エナジーシールド。量はサーバーだけ（ShieldL）・配る先 = 持ち主（NetSkill の中）・味方（器の FXGearCCTeamHP の中）・当てた本人（ClientFoeHP の詰めた値）
+    bad = []
+    sh_at = {"Shield": ("FXGearCCNetSkill",), "ShieldBreakSeq": ("FXGearCCNetSkill",), "Sh": ("FXGearCCTeamHP",)}
+    sh_ok = 0
+    for f in sorted(x for x in F if x.endswith(".h")):
+        rng = None
+        for i, l in enumerate(F[f].split("\n"), 1):
+            m = re.search(r"UPROPERTY\([^)]*\)[^;]*\b(Shield\w*|Sh)\b\s*(=|;|\[)", l)
+            if not m:
+                continue
+            rng = rng if rng is not None else struct_ranges(F[f])
+            inner = [r_ for r_ in rng if r_[1] <= i <= r_[2]]
+            inner = min(inner, key=lambda r_: r_[2] - r_[1])[0] if inner else "（構造体の外）"
+            if inner in sh_at.get(m.group(1), ()):
+                sh_ok += 1
+            else:
+                bad.append("%s:%d（%s が %s の中 = 持ち主だけ・味方だけの器の外）" % (f, i, m.group(1), inner))
+    if sh_ok != 3:   # 証人 = NetSkill の 2 欄 + 器の 1 欄
+        bad.append("器の中に見つけたシールドの宣言が %d 個（3 のはず = 見張りが空振りしている）" % sh_ok)
+    for nm in reps:
+        if re.search(r"::Shield", nm):
+            bad.append("%s が複製の一覧に在る（シールドの量は機体の欄で配らない）" % nm)
+    sf = F.get("XGearCCSkills.cpp", "")
+    m = re.search(r"void UXGearCCRules::SendFoeHP\([^)]*\)\s*\{\s*\n([^\n]*)\n", sf)
+    if not (m and "Target->bIsDecoy" in m.group(1) and "From->Team == Target->Team" in m.group(1) and "return" in m.group(1)):
+        bad.append("SendFoeHP の頭が、分身・味方で返っていない（当てた本人への送りが分身の見分けになる）")
+    if not re.search(r"if \(\(RRi & 8\) != 0\)\s*\{[^}]*Pk \|= \(Sl\.SentSh << 16\)", sf):
+        bad.append("SendFoeHP の詰めた値のシールドのビットが、口の 8 の枝の外に在る（口が切の時に前と違う値を送る）")
+    rows.append({"key": "n10_ri_shield", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "エナジーシールドの量が、持ち主だけの器（NetSkill）・味方だけの器（AllyHP）・当てた本人への口の中にしか無い・分身には送らない", "where": bad[:6]})
+    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b")
+    row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 
 
@@ -410,6 +441,11 @@ def selftest(reg):
             ("n7_ri_heal_shot", "XGearCCCombatView8.cpp", "\nstatic void _T50(AXGearCCPawn* P) { P->HP += 250.f; }\n"),   # 手元で HP を書く
             ("n10_ri_decoy_copy", "XGearCCSkills.cpp", "", "D->HealSeq = Of->HealSeq; ", "replace"),   # 写しから 1 欄を抜く
             ("n17_ri_bot_reads", "XGearCCBotEye.cpp", "\nstatic bool _T49(const AXGearCCPawn* P) { return P->Sk.QLock.IsValid(); }\n"),   # bot がサーバーだけのロックを読む
+            # 🔴 RI1 段 3: エナジーシールドの網の行
+            ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated) uint16 ShieldAll = 0;\n"),   # 全員向けの欄にシールドを書く
+            ("n10_ri_shield", "XGearCCSkills.cpp", "if (!From || !Target || From->Team == Target->Team) { return; }", "if (!From || !Target || From->Team == Target->Team || Target->bIsDecoy) { return; }", "replace"),   # 分身にも送る
+            ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T51(const AXGearCCPawn* P) { return P->ShieldSum(); }\n"),   # bot の目がサーバーのシールドを読む
+            ("n17_ri_shield_bot", "XGearCCBotBrain.cpp", "\nstatic int32 _T52(const AXGearCCPawn* Me, AXGearCCPawn* O) { const FVector2f* H = Me->HitSeenSh.Find(O); return H ? int32(H->X) : 0; }\n"),   # bot の頭が当てた記録のシールドを読む
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
