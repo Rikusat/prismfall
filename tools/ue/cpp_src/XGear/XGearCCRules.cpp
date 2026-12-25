@@ -341,13 +341,13 @@ void UXGearCCRules::TickShield(float Dt)
 {
 	UWorld* W = GetWorld();
 	if (!W) { return; }
-	const bool bOn = (RRi & 8) != 0;
+	const bool bShOn = (RRi & 8) != 0;
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
 		AXGearCCPawn* P = *It;
 		if (P->bIsDecoy || P->MaxHP <= 0.f) { continue; }
-		if (!bOn && P->ShieldSum() > 0.f) { P->ShieldL[0] = 0.f; P->ShieldL[1] = 0.f; }   // 口が試合の途中で切られた = 0（割れに数えない）
-		if (bOn && GXGearCCShieldDemo > 0 && InPlay() && !P->bDead && !P->bShDemoDone) { P->bShDemoDone = true; ShieldGrant(P, float(GXGearCCShieldDemo)); }
+		if (!bShOn && P->ShieldSum() > 0.f) { P->ShieldL[0] = 0.f; P->ShieldL[1] = 0.f; }   // 口が試合の途中で切られた = 0（割れに数えない）
+		if (bShOn && GXGearCCShieldDemo > 0 && InPlay() && !P->bDead && !P->bShDemoDone) { P->bShDemoDone = true; ShieldGrant(P, float(GXGearCCShieldDemo)); }
 		const uint16 Q = uint16(FMath::Clamp(FMath::CeilToInt(P->ShieldSum()), 0, 16383));
 		if (P->NetSkill.Shield != Q) { P->NetSkill.Shield = Q; }   // 変わり目だけ書く（持ち主だけに届く）
 		if (P->NetSkill.ShieldBreakSeq != P->ShieldBreakN) { P->NetSkill.ShieldBreakSeq = P->ShieldBreakN; }
