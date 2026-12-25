@@ -1074,7 +1074,8 @@ void AXGearCCCombatView::TickX3Real(UWorld* W, float Tw, int32 Lt, AXGearCCPawn*
 			Hn.H.FloorZ = W->LineTraceSingleByObjectType(Hr, Pp + FVector(0.f, 0.f, 80.f), Pp - FVector(0.f, 0.f, 800.f), ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCX3RealFloor), false)) ? float(Hr.ImpactPoint.Z) : float(Pp.Z) - 60.f;
 		}
 		Hn.T0S = P->HealT0; Hn.HitSeq0 = P->HealHitSeq; Hn.Src = P; Hn.H.Src = P;
-		Hn.bOwn = (P == Me); Hn.bFoe = (int32(P->Team) != Lt);
+		Hn.bOwn = (P == Me); Hn.bFoe = XGearCCCfg::LocalUnknown(W) || (int32(P->Team) != Lt);   // 🔴 RI1 段 3（C-458・監査 1 巡目 破-1）: 手元の機体が届く前は全部 敵 = 見通しの門へ（飛ぶ間に窓が閉じても敵のまま = 厳しい側）
+		XGearCCCfg::NoMeNote(W, 3, P->Team, !Hn.bFoe);
 		Hn.H.LockSec = Hn.bOwn ? FMath::Max(X3LockHeldSec, 0.30f) : -1.0e4f;   // ロックの印 = 撃った本人の画面だけ（届くまで残る）
 		Hn.Obj = 700 + (X3RealObjN++ % 200);
 		X3RealH.Add(Hn); ++NX3Real[2];

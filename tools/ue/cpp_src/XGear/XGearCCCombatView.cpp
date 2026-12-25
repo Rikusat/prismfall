@@ -151,6 +151,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
+			XGearCCCfg::NoMeNote(W, 4, Pv->Team, !(bUnkV || Pv->Team != Ltv));
 			if (bUnkV || Pv->Team != Ltv)
 			{
 				// 🔴 監査 段 6 c B-1: 敵 = 頭上の印と同じ条件（印つき or カメラから船体の箱の中の点が見える）。見通しの無い敵の上に効果を出すと、壁越しに位置と状態が分かる
@@ -476,6 +477,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	// 🔴 監査 β P3b 3 巡目 B-2: 敵の機体に付く効果（残光・回復の輪と「＋」）= 頭上の印と同じ見通しの門（物差しは 1 つ = XGearCCVfx::FoeSeen）。機体ごとに 0.2 秒 覚える
 	auto SkGate = [&](const AXGearCCPawn* Q) -> bool
 	{
+		if (Q) { XGearCCCfg::NoMeNote(W, 5, Q->Team, !bUnkEarly && Q->Team == LocalTeamEarly); }
 		if (!Q || (!bUnkEarly && Q->Team == LocalTeamEarly)) { return true; }   // 🔴 RI1 段 3（C-458）
 		const float Tq = W->GetTimeSeconds();
 		if (SkSeenCache.Num() > 64) { SkSeenCache.Reset(); }

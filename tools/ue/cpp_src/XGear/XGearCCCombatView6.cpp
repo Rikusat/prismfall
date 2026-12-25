@@ -221,6 +221,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	};
 	auto Seen = [&](const AXGearCCPawn* Q, FGapPawn& G) -> bool
 	{
+		if (Q) { XGearCCCfg::NoMeNote(W, 8, Q->Team, !bUnk6 && Q->Team == Lt); }
 		if (!Q || (!bUnk6 && Q->Team == Lt)) { return true; }
 		if (Tw >= G.SeenNext) { G.SeenNext = Tw + 0.2f; const bool bS = XGearCCVfx::FoeSeen(W, Q, Lt); if (bS) { ++GapFoeSeenN; } else { ++GapFoeHiddenN; } G.bSeen = bS || !bLosOn; }
 		return G.bSeen;

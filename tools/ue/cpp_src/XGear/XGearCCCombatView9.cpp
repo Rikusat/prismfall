@@ -717,7 +717,7 @@ void AXGearCCCombatView::TickX5()
 	const int32 Lt = XGearCCCfg::LocalTeam(GetWorld());
 	// 先に用意する: 技が在る試合（口 xgear.CCRi ≠ 0）の始めに、資産を読み、材と網の組を 1 つずつ、カメラの前に見えない大きさで 2.5 秒描く
 	//   = 初めて使った瞬間の「読み込みの引っかかり」と「描画の準備が済むまで出ない・別の材で出る」を無くす（2026-12-23 の 1 回目の撮りで見つけた）
-	if (X5WarmT < -50.f && GRiVfx != 0 && XGearCCCfg::RiOf(GetWorld()) != 0) { X5WarmT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意: 資産を読んだ %.0f ms ｜ 材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
+	if (X5WarmT < -50.f && GRiVfx != 0 && (XGearCCCfg::RiOf(GetWorld()) & 7) != 0) { X5WarmT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意: 資産を読んだ %.0f ms ｜ 材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
 	// 🔴 RI1 段 2c: 壁（ビット 8）は今の試合の技（口 xgear.CCRi が 0 でも出る）= 壁の組だけ、技の口を待たずに先に用意する
 	if (X5WarmWallT < -50.f && (GRiVfx & 8) != 0) { X5WarmWallT = Tw; const double T0 = FPlatformTime::Seconds(); X5Ready(); UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 先に用意（壁）: 資産を読んだ %.0f ms ｜ 壁の材と網の組を 2.5 秒描く"), (FPlatformTime::Seconds() - T0) * 1000.0); }
 	const bool bWarmAll = Tw >= X5WarmT && Tw - X5WarmT < 2.5f, bWarmWall = Tw >= X5WarmWallT && Tw - X5WarmWallT < 2.5f;

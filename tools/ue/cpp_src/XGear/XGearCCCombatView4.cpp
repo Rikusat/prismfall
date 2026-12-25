@@ -260,6 +260,7 @@ void AXGearCCCombatView::TickFx4(float Dt)
 		const int32 Sl = FdBack[i].Slot;
 		FdBack.RemoveAtSwap(i);
 		if (!P || P->bDead || P->IsLookGone()) { continue; }
+		XGearCCCfg::NoMeNote(W, 7, P->Team, !(XGearCCCfg::LocalUnknown(W) || P->Team != Lt));
 		if ((XGearCCCfg::LocalUnknown(W) || P->Team != Lt) && !XGearCCVfx::FoeSeen(W, P, Lt)) { continue; }   // 🔴 RI1 段 3（C-458）
 		const FVector Fl = TopAt(W, FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), float(P->GetActorLocation().Z) + 60.f, float(P->GetActorLocation().Z) - 600.f);
 		XGearCCFx2::Field(W, TEXT("Fd_Respawn"), Fl + FVector(0.f, 0.f, 6.f), UpRot4, P->Team == Lt, Sl);

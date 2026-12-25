@@ -216,7 +216,7 @@ static int32 GXGearCCRigNoMe = 0;
 static FAutoConsoleVariableRef CVarXGearCCRigNoMe(TEXT("xgear.CCRigNoMe"), GXGearCCRigNoMe, TEXT("CC test rig (RI1 s3 / C-458): 1 = on a client, behave as if the local pawn has not arrived (LocalTeam returns 0). 0 = off"), ECVF_Cheat);
 static int32 GXGearCCLocalGuard = 1;
 static FAutoConsoleVariableRef CVarXGearCCLocalGuard(TEXT("xgear.CCLocalGuard"), GXGearCCLocalGuard, TEXT("CC test rig (RI1 s3 / C-458): 0 = turn the 'local pawn not arrived' guard off (negative control). 1 = on (default)"), ECVF_Cheat);
-static int32 GNoMe[3][4] = { { 0 } };            // 門ごと: 窓の中で通った / 敵として扱った / 味方として扱った / そのうち本当は敵（リグの時だけ分かる）
+static int32 GNoMe[9][4] = { { 0 } };            // 門ごと: 窓の中で通った / 敵として扱った / 味方として扱った / そのうち本当は敵（リグの時だけ分かる）
 static int32 GNoMeWin[3] = { 0, 0, 0 };          // 本当の窓: フレーム / ほかの機体が在ったフレーム / 窓が閉じた（1）
 static float GNoMeWinSec = 0.f, GNoMeLogT = 0.f; static int32 GNoMeLogSum = -1;
 #endif
@@ -246,7 +246,7 @@ bool LocalUnknown(const UWorld* W)
 void NoMeNote(const UWorld* W, int32 Site, int32 VictimTeam, bool bAsAlly)
 {
 #if !UE_BUILD_SHIPPING
-	if (!W || W->GetNetMode() != NM_Client || Site < 0 || Site > 2) { return; }
+	if (!W || W->GetNetMode() != NM_Client || Site < 0 || Site > 8) { return; }
 	const int32 Tt = LocalTeamTrue(W);
 	if (Tt >= 0 && GXGearCCRigNoMe == 0) { return; }   // 窓の外
 	++GNoMe[Site][0];
@@ -267,13 +267,17 @@ void NoMeTick(const UWorld* W, float Dt)
 	const bool bClosed = (Tt >= 0 && GNoMeWin[2] == 0);
 	if (bClosed) { GNoMeWin[2] = 1; }
 	GNoMeLogT += Dt;
-	const int32 Sum = GNoMe[0][0] + GNoMe[1][0] + GNoMe[2][0];
+	int32 Sum = 0; for (int32 i = 0; i < 9; ++i) { Sum += GNoMe[i][0]; }
 	if (bClosed || (GNoMeLogT >= 10.f && (Sum != GNoMeLogSum || GXGearCCRigNoMe != 0)))
 	{
 		GNoMeLogT = 0.f; GNoMeLogSum = Sum;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-NOME] %s ｜ 手元の本当のチーム %d・リグ xgear.CCRigNoMe %d・守り xgear.CCLocalGuard %d ｜ 本当の窓（手元の機体が届く前）%d フレーム・%.3f 秒・そのうちほかの機体が在った %d フレーム ｜ 窓の中の門〔通った / 敵として = 見通しの門へ / 味方として / 🔴 そのうち本当は敵〕: 当たりの光 %d / %d / %d / %d・撃破の見せ場 %d / %d / %d / %d・杭の穴 %d / %d / %d / %d"),
 		       bClosed ? TEXT("手元の機体が届いた") : TEXT("10 秒ごと"), Tt, GXGearCCRigNoMe, GXGearCCLocalGuard, GNoMeWin[0], GNoMeWinSec, GNoMeWin[1],
 		       GNoMe[0][0], GNoMe[0][1], GNoMe[0][2], GNoMe[0][3], GNoMe[1][0], GNoMe[1][1], GNoMe[1][2], GNoMe[1][3], GNoMe[2][0], GNoMe[2][1], GNoMe[2][2], GNoMe[2][3]);
+		// 🔴 監査 1 巡目 判断できない 7: 守りの残りの所の証人（同じ 4 つの数）
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NOME2] 門の続き〔通った / 敵として / 味方として / 🔴 そのうち本当は敵〕: 回復の弾 %d / %d / %d / %d・状態の効果 %d / %d / %d / %d・スキルの効果の門 %d / %d / %d / %d・機体ごとの技の見え %d / %d / %d / %d・復帰の光 %d / %d / %d / %d・間の効果 %d / %d / %d / %d"),
+		       GNoMe[3][0], GNoMe[3][1], GNoMe[3][2], GNoMe[3][3], GNoMe[4][0], GNoMe[4][1], GNoMe[4][2], GNoMe[4][3], GNoMe[5][0], GNoMe[5][1], GNoMe[5][2], GNoMe[5][3],
+		       GNoMe[6][0], GNoMe[6][1], GNoMe[6][2], GNoMe[6][3], GNoMe[7][0], GNoMe[7][1], GNoMe[7][2], GNoMe[7][3], GNoMe[8][0], GNoMe[8][1], GNoMe[8][2], GNoMe[8][3]);
 	}
 #endif
 }

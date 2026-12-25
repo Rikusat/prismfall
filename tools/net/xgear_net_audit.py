@@ -341,10 +341,13 @@ def audit(src, reg):
     bad = []
     sh_at = {"Shield": ("FXGearCCNetSkill",), "ShieldBreakSeq": ("FXGearCCNetSkill",), "Sh": ("FXGearCCTeamHP",)}
     sh_ok = 0
+    sh_lines = {f: F[f].split("\n") for f in F if f.endswith(".h")}
     for f in sorted(x for x in F if x.endswith(".h")):
         rng = None
         for i, l in enumerate(F[f].split("\n"), 1):
             m = re.search(r"UPROPERTY\([^)]*\)[^;]*\b(Shield\w*|Sh)\b\s*(=|;|\[)", l)
+            if not m and i >= 2 and re.match(r"\s*UPROPERTY\([^)]*\)\s*(//.*)?$", sh_lines[f][i - 2]):   # 監査 1 巡目 気づき 4: UPROPERTY が前の行に在る宣言も見る
+                m = re.search(r"^[^;/]*\b(Shield\w*|Sh)\b\s*(=|;|\[)", l)
             if not m:
                 continue
             rng = rng if rng is not None else struct_ranges(F[f])
@@ -366,7 +369,7 @@ def audit(src, reg):
     if not re.search(r"if \(\(RRi & 8\) != 0\)\s*\{[^}]*Pk \|= \(Sl\.SentSh << 16\)", sf):
         bad.append("SendFoeHP の詰めた値のシールドのビットが、口の 8 の枝の外に在る（口が切の時に前と違う値を送る）")
     rows.append({"key": "n10_ri_shield", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "エナジーシールドの量が、持ち主だけの器（NetSkill）・味方だけの器（AllyHP）・当てた本人への口の中にしか無い・分身には送らない", "where": bad[:6]})
-    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b")
+    n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
     row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 
@@ -445,6 +448,8 @@ def selftest(reg):
             ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated) uint16 ShieldAll = 0;\n"),   # 全員向けの欄にシールドを書く
             ("n10_ri_shield", "XGearCCSkills.cpp", "if (!From || !Target || From->Team == Target->Team) { return; }", "if (!From || !Target || From->Team == Target->Team || Target->bIsDecoy) { return; }", "replace"),   # 分身にも送る
             ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T51(const AXGearCCPawn* P) { return P->ShieldSum(); }\n"),   # bot の目がサーバーのシールドを読む
+            ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated)\n\tuint16 ShieldSeen = 0;\n"),   # 監査 1 巡目 気づき 4: UPROPERTY が前の行に在る宣言
+            ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T53(const FXGearCCSkillState::FFoeHpSlot& S) { return S.BrokeAt; }\n"),   # 監査 1 巡目 気づき 4: bot の目が割れた時刻を読む
             ("n17_ri_shield_bot", "XGearCCBotBrain.cpp", "\nstatic int32 _T52(const AXGearCCPawn* Me, AXGearCCPawn* O) { const FVector2f* H = Me->HitSeenSh.Find(O); return H ? int32(H->X) : 0; }\n"),   # bot の頭が当てた記録のシールドを読む
         ]
         base_rows, _ = audit(SRC, reg)

@@ -188,6 +188,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 			continue;
 		}
 		const bool bAlly = !bUnk3 && P->Team == Lt;   // 🔴 RI1 段 3（C-458）
+		XGearCCCfg::NoMeNote(W, 6, P->Team, bAlly);
 		const FVector Pos = P->GetActorLocation();
 		const bool bGone = P->bDead || P->IsLookGone();
 		// 敵の機体に付く物 = 見通しの門（味方と自機はそのまま）

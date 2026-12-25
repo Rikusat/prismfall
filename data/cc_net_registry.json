@@ -560,7 +560,7 @@
    "name": "AXGearCCGameState::RuleRi",
    "to": "全員",
    "rate": "変わったとき・上限 10 /s（試合の頭に 1 回・サーバーの xgear.CCRi を変えた時）= 1 バイト",
-   "note": "RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0 = 今の技）。書くのは規則だけ（XGearCCSkills.cpp の TickSkills・変わった時だけ）。読む = 手元の見え・HUD・機体の設定（加速パネルの先読み bPanRole を口 2 で切る = 両側で同じ）・bot の目（BitsRi）。運動の部品は読まない（N-3）。盤面の決まり = 敵に届いてよい（Rule5t と同じ）"
+   "note": "RI1 段 2（DESIGN_ri1.md §14.1）: 技の規則のビット（1 オーバードライブ / 2 回復の弾 / 4 スローフィールド・既定 0 = 今の技）。書くのは規則だけ（XGearCCSkills.cpp の TickSkills・変わった時だけ）。読む = 手元の見え・HUD・機体の設定（加速パネルの先読み bPanRole を口 2 で切る = 両側で同じ）・bot の目（BitsRi）。運動の部品は読まない（N-3）。盤面の決まり = 敵に届いてよい（Rule5t と同じ） ｜ 🔴 RI1 段 3: ビット 8 = エナジーシールド（xgear.CCRi の返す幅を 4 ビットに広げた）。技の式は下 3 ビット（& 7）で読む。手元と bot の目は必ずビットで読む（!= 0 で読まない）"
   },
   {
    "name": "AXGearCCPawn::HealTo",

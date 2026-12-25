@@ -90,6 +90,9 @@ static FAutoConsoleVariableRef CVarXGearCCHudGlassA0(TEXT("xgear.CCHudGlassA0"),
 	TEXT("CC β P2: 見え 4 のガラスの板の濃さ（xgear.CCHudBlur 0 = ぼかさないとき・既定 0.55）"));
 
 // 🔴 RI1 段 3: エナジーシールドの HUD（左下の値と刻み・味方の行の値・頭上の棒・割れた合図）。1 = 既定 / 0 = 描かない・鳴らさない（重さの A-B-A・前の HUD へ戻す口）。XGearCCHUD.cpp も読む
+// 🔴 RI1 段 3（監査 1 巡目 気づき 2）: 割った知らせの行の名前と紋章。0 = 見通しの門を通った相手だけ（既定・見えない相手は「敵」）/ 1 = いつも名前
+int32 GXGearCCShieldBreakName = 0;
+FAutoConsoleVariableRef CVarXGearCCShieldBreakName(TEXT("xgear.CCShieldBreakName"), GXGearCCShieldBreakName, TEXT("CC RI1 段 3: 割った知らせの行の名前。0 = 見えている相手だけ（既定）/ 1 = いつも名前"));
 int32 GXGearCCShieldHud = 1;
 FAutoConsoleVariableRef CVarXGearCCShieldHud(TEXT("xgear.CCShieldHud"), GXGearCCShieldHud, TEXT("CC RI1 段 3: エナジーシールドの HUD（左下の値・味方の行の値・頭上の棒・割れた合図）。1 = 既定 / 0 = 描かない（重さの A-B-A）"));
 namespace
@@ -4868,9 +4871,12 @@ void AXGearCCHUD::DrawH4Panel(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (!bMock && Pb >= 0.f && Pb < 1.f)
 		{
 			const float Ab = FMath::Square(1.f - Pb), Eb = 5.f * U * (1.f - FMath::Square(1.f - Pb));   // 減速で広がりながら消える（透明度だけで見せない）
-			H3Bar(Canvas, Sx0 - Eb, Sy0 - Eb, Sfw + Eb * 2.f, Sfh + Eb * 2.f, Ssl, FLinearColor(0.90f, 0.97f, 1.f, 0.90f * Ab));
-			LTile(Canvas, 0.f, 0.f, W, H * 0.006f, FLinearColor(0.86f, 0.95f, 1.f, 0.55f * Ab));
-			LTile(Canvas, 0.f, H * 0.994f, W, H * 0.006f, FLinearColor(0.86f, 0.95f, 1.f, 0.55f * Ab));
+			// 🔴 淡い板の上で白い光が沈む（窓の枚）= 暗い下敷きを先に・光は氷の色（濃い）→ 白へ・画面の縁は太く
+			const float Wb = FMath::Clamp(Pb / 0.35f, 0.f, 1.f);
+			H3Bar(Canvas, Sx0 - Eb - 2.f * U, Sy0 - Eb - 2.f * U, Sfw + (Eb + 2.f * U) * 2.f, Sfh + (Eb + 2.f * U) * 2.f, Ssl, FLinearColor(0.03f, 0.06f, 0.12f, 0.62f * Ab));
+			H3Bar(Canvas, Sx0 - Eb, Sy0 - Eb, Sfw + Eb * 2.f, Sfh + Eb * 2.f, Ssl, FLinearColor(FMath::Lerp(0.42f, 0.92f, Wb), FMath::Lerp(0.86f, 0.97f, Wb), 1.f, 0.95f * Ab));
+			LTile(Canvas, 0.f, 0.f, W, H * 0.012f, FLinearColor(0.62f, 0.90f, 1.f, 0.70f * Ab));
+			LTile(Canvas, 0.f, H * 0.988f, W, H * 0.012f, FLinearColor(0.62f, 0.90f, 1.f, 0.70f * Ab));
 		}
 	}
 	if (!bDead && K < 0.25f && (XGearCCCfg::H4Danger() == 0 || GXGearCCH4MotionK() == 0))   // 🔴 HUD4b 段 G4: 危険の縁が入なら前の赤い縁は出さない
@@ -6364,11 +6370,12 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		{
 			GShFoeSeq = Me->ShieldBrokeFoeSeq;
 			const AXGearCCPawn* Tg = Me->ShieldBrokeFoe.Get();
-			if (Tg) { H4ShieldBreakPush(Tg->NameTag, FMath::Clamp(int32(Tg->RoleIdx), 0, 4), int32(Tg->Team)); }
+			// 🔴 監査 1 巡目 気づき 2: 見えない所の当たり（爆風・ドローン・場）で割った時に、相手の名前と役を出さない（既定）= 見通しの門を通った相手だけ名前と紋章。口 xgear.CCShieldBreakName 1 = いつも名前（Rb の判定待ち）
+			const bool bSeenT = Tg && !Tg->IsLookGone() && XGearCCVfx::FoeSeen(GetWorld(), Tg, Me->Team);
+			if (Tg) { if (bSeenT || GXGearCCShieldBreakName != 0) { H4ShieldBreakPush(Tg->NameTag, FMath::Clamp(int32(Tg->RoleIdx), 0, 4), int32(Tg->Team)); } else { H4ShieldBreakPush(TEXT("敵"), -1, int32(Tg->Team)); } }
 			XGearCCSound::Play(XGearCCSound::EId::CrystalBreak, 0.8f, nullptr, XGearCCSound::FOld::None(), 0.f, 1.25f);   // 仮の音（高い方 = 割った）
-			const bool bSeenT = Tg && !Tg->bDead && !Tg->IsLookGone() && XGearCCVfx::FoeSeen(GetWorld(), Tg, Me->Team);
-			if (bSeenT) { XGearCCFx2::GapFx(GetWorld(), TEXT("SkillHit"), Tg->GetActorLocation() + FVector(0.f, 0.f, 70.f), FRotator(90.f, 0.f, 0.f), false); }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 割った合図（知らせの行・音・粒 %s）← %s"), bSeenT ? TEXT("出した") : TEXT("見送った = 見通しが無い"), Tg ? *Tg->NameTag : TEXT("—"));
+			if (bSeenT && !Tg->bDead) { XGearCCFx2::GapFx(GetWorld(), TEXT("SkillHit"), Tg->GetActorLocation() + FVector(0.f, 0.f, 70.f), FRotator(90.f, 0.f, 0.f), false); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SH] 手元: 割った合図（知らせの行・音・粒 %s・行の名前 %s）← %s"), bSeenT ? TEXT("出した") : TEXT("見送った = 見通しが無い"), (bSeenT || GXGearCCShieldBreakName != 0) ? TEXT("出した") : TEXT("出さない = 「敵」"), Tg ? *Tg->NameTag : TEXT("—"));
 		}
 	}
 	if (XGearCCCfg::H4ShieldMock() != GShMockLast)
@@ -6429,7 +6436,7 @@ void AXGearCCHUD::DrawH4Small(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			H4Text(Canvas, Xt, Y0 + Rh * 0.5f - 4.f * K, TEXT("のシールドを割った"), FLinearColor(0.90f, 0.93f, 0.97f, A), 18.f * K, 0);
 			H4Text(Canvas, Xt - 10.f * K - Nw, Y0 + Rh * 0.5f - 4.f * K, Nn.Name, FLinearColor(Ec.R, Ec.G, Ec.B, A), 18.f * K, 0);
 			GTextBold = false;
-			H4Img(H4LogoTeamNm(FMath::Clamp(Nn.Role, 0, 4), bBlueK), Xt - 10.f * K - Nw - 22.f * K, Y0 + Rh * 0.5f - 4.f * K, 38.f * K, A);   // 🔴 直し 13: 見本 = 行頭の印 16 px（UE 10 px）
+			if (Nn.Role >= 0) H4Img(H4LogoTeamNm(FMath::Clamp(Nn.Role, 0, 4), bBlueK), Xt - 10.f * K - Nw - 22.f * K, Y0 + Rh * 0.5f - 4.f * K, 38.f * K, A);   // 🔴 直し 13: 見本 = 行頭の印 16 px（UE 10 px）
 		}
 	}
 	// ---- ③ ジャマーの妨害（封印 = StatusBits の 4）----
