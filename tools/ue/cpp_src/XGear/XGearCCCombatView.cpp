@@ -151,7 +151,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
-			XGearCCCfg::NoMeNote(W, 4, Pv->Team, !(bUnkV || Pv->Team != Ltv));
+			XGearCCCfg::NoMeNote(GetWorld(), 4, Pv->Team, !(bUnkV || Pv->Team != Ltv));
 			if (bUnkV || Pv->Team != Ltv)
 			{
 				// 🔴 監査 段 6 c B-1: 敵 = 頭上の印と同じ条件（印つき or カメラから船体の箱の中の点が見える）。見通しの無い敵の上に効果を出すと、壁越しに位置と状態が分かる
