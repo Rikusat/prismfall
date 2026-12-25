@@ -8,6 +8,9 @@
 param([string]$Tag, [string]$Cmds, [string]$At = "30", [string]$Hold = "", [string]$Root = "C:\xgear_tools\ri1s2")
 $exe = "C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe"
 $xa = '"C:\UE\XGear5\XGear5.uproject" /Game/XGear/Maps/XGear_CCK_HaloB -game -windowed -ResX=1600 -ResY=900 -log -ExecCmds="' + $Cmds + '"'
+# 🔴 Rb 2026-12-25: C: の余りの門（今の余り − 窓の 1 本で減る見込み ≥ 15 GiB）。この台本はジョブの包み（xgear_job.py start）を通らない = 頭で余りの門だけを呼ぶ
+& py -3 -X utf8 (Join-Path $PSScriptRoot "..\..\..\..\xgear_job.py") disk ("room_" + $Tag)
+if ($LASTEXITCODE -ne 0) { Write-Output "🔴 C: の余りの門で止まった = UE を起こさない（Rb に聞く）"; exit 7 }
 $out = $Root + "\room_" + $Tag
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 Set-Content -Path ($out + "\command.txt") -Value ('"' + $exe + '" ' + $xa) -Encoding UTF8

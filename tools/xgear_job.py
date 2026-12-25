@@ -11,7 +11,10 @@
   起こして待つ（短いジョブ）: … run <札> --dir <置き場> [--sec 560] -- <命令…>
   道具の入口の門（UE を起こす道具の頭で呼ぶ）: py -3 -X utf8 tools/xgear_job.py gate <何を起こすか> [--by-hand]
       Python からは  import xgear_job; xgear_job.gate("ready")   （断る時は sys.exit）
-  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 9 行）
+  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 11 行）
+  余りの門だけ: py -3 -X utf8 tools/xgear_job.py disk <札> [--need-gb <GiB>]   （包みを通らない入口 = 窓の台本などの頭で呼ぶ・断る時は rc 7）
+  🔴 C: の余りの門（Rb 2026-12-25）= 「今の余り − その種類のジョブで減る見込み ≥ 15 GiB」。見込みは札の頭の字で決まる（下の DISK_NEED）。
+     枚の多い撮りなど、表より多く書くジョブは start に --need-gb <GiB> を付ける。ジョブの前と後の余りは <状態の置き場>/disk.log に残る。
   誰から   : py -3 -X utf8 tools/xgear_job.py who             （親をたどった並びを出す = 調べる用）
 
 断り方（終了コード）:
@@ -60,6 +63,29 @@ HOSTS = {"claude.exe", "node.exe", "explorer.exe", "windowsterminal.exe", "openc
 # 門が見るプロセス（頭の字・小文字）= 1 つでも居れば起こさない
 BUSY = ("unrealeditor", "xgear5", "shadercompileworker", "unrealbuildtool", "automationtool", "unrealpak", "crashreportclient")
 MEM_FREE_MB, COMMIT_LEFT_MB, DISK_GB = 4500.0, 9000.0, 15.0   # tune8 の線（空き・コミット）+ Ric の 15 GB の線
+# 🔴 Rb 2026-12-25: 門は「今の余り − その種類のジョブで減る見込み ≥ DISK_GB」を見る（前 = 起こす前の余りだけ = 余り 16.5 で枚 118 の撮りを起こして線を下回った）。
+#   見込み（GiB）= 門の記録 gate.log（12-20〜12-25・1,216 行）の「次のジョブの始まりまでの余りの差」の、種類ごとの下から 5 % の所を 0.5 刻みに切り上げた数
+#   （重さ・場面の撮りは、ジョブと関係なく動く 3 GiB 級の揺れが混じるので下から 10 %）。出どころ = tools/look/beta/ri1/REPORT_ri1_s3_disk.md §2・§4。
+#   (札の頭の型, 種類の名前, 見込み)。上から順に当てる。どれにも当たらない札 = DISK_NEED_UNKNOWN（0 にしない）
+DISK_NEED = [
+    (r"^shot_au", "HUD のはみ出しの撮り（枚 118）", 2.5),
+    (r"^shot_.*(day|night|resp)$", "HUD の画素の撮り 1 組", 0.5),
+    (r"^shot_", "重さ・場面の撮り", 1.5),
+    (r"^cap_", "場面の連写", 1.0),
+    (r"^wfz", "世界の見えの撮り", 0.5),
+    (r"^room", "窓の 1 本", 0.5),
+    (r"^(gj_)?build", "ビルド（開発の版）", 0.5),
+    (r"^(gate_)?ship", "出荷の版のコンパイル", 0.5),
+    (r"^(net_|gate_forma|forma)", "形 A の 1 本", 0.5),
+    (r"^det", "同じ種の試合 1 本", 0.5),
+    (r"^rt_", "規則の台本 1 本", 0.5),
+    (r"^bot", "bot の試合 1 本", 0.5),
+    (r"^(gate_)?(entry|flow|teamkill)", "入口・導線・チーム撃破", 0.5),
+    (r"^(gate_)?cck", "盤面 B のゲート", 0.5),
+    (r"^cont", "content の工程", 0.5),
+    (r"^(pkg|cook|dist)", "梱包（記録に無い = 置き場の大きさからの見積り）", 8.0),
+]
+DISK_NEED_UNKNOWN = 2.5   # 種類の分からない札 = 一番悪かった撮り（-2.4）を切り上げた数
 
 TH32CS_SNAPPROCESS = 0x2
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -192,20 +218,47 @@ def same_call():
     return False, ""
 
 
-def gates():
+def disk_need(tag, override=None):
+    """札 → (種類の名前, このジョブで減る見込み GiB)。--need-gb が在ればそれ（表より小さくはしない）"""
+    import re
+    kind, need = "種類の分からない札", DISK_NEED_UNKNOWN
+    for pat, k, g in DISK_NEED:
+        if re.search(pat, tag or ""):
+            kind, need = k, g
+            break
+    if override is not None:
+        try:
+            need = max(need, float(override))
+            kind += "・--need-gb"
+        except ValueError:
+            pass
+    return kind, need
+
+
+def disk_free_gb():
+    v = os.environ.get("XGEAR_JOB_TEST_DISK")
+    if v and _is_test():   # 確かめの間だけ: 余りを作り物の数にする（本物の状態の置き場では効かない）
+        return float(v)
+    return shutil.disk_usage("C:/").free / 1073741824.0
+
+
+def gates(tag=None, need_gb=None):
     """門 = [(名前, 通ったか, 値)…]"""
     m = MEMSTAT()
     m.dwLength = ctypes.sizeof(MEMSTAT)
     ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
     free_mb, left_mb = m.ullAvailPhys / 1048576.0, m.ullAvailPageFile / 1048576.0
-    disk_gb = shutil.disk_usage("C:/").free / 1073741824.0
+    disk_gb = disk_free_gb()
+    kind, need = disk_need(tag, need_gb)
     busy = sorted(set(n for _p, (_pp, n) in snapshot().items() if n.startswith(BUSY)))
     if os.environ.get("XGEAR_JOB_TEST_NOGATE") and _is_test():   # 確かめの間だけ: この PC の今の状態（UE が開いている・メモリ）で確かめが落ちないよう、本物の 4 行を通す
-        busy, free_mb, left_mb, disk_gb = [], 1e9, 1e9, 1e9
+        busy, free_mb, left_mb = [], 1e9, 1e9
+        if not os.environ.get("XGEAR_JOB_TEST_DISK"):
+            disk_gb = 1e9
     rows = [("UE・ゲーム・ビルドのプロセス 0 個", not busy, " ・ ".join(busy) if busy else "0 個"),
             ("空きの物理メモリ ≥ %.0f MB" % MEM_FREE_MB, free_mb >= MEM_FREE_MB, "%.0f MB" % free_mb),
             ("コミットの余り ≥ %.0f MB" % COMMIT_LEFT_MB, left_mb >= COMMIT_LEFT_MB, "%.0f MB" % left_mb),
-            ("C: の空き ≥ %.0f GB" % DISK_GB, disk_gb >= DISK_GB, "%.1f GB" % disk_gb)]
+            ("C: の空き − 見込み ≥ %.0f GB" % DISK_GB, disk_gb - need >= DISK_GB, "%.1f GB − %.1f（%s）= %.1f GB" % (disk_gb, need, kind, disk_gb - need))]
     try:   # 前のジョブの走らせ役がまだ生きている = 起こさない（ビルドは dotnet.exe・cl.exe・link.exe の名前で走る = 上の名前の行では見えない）
         run = json.load(open(os.path.join(STATE_DIR, "running.json"), encoding="utf-8"))
         if alive(int(run.get("pid", 0)), int(run.get("t", 0))):
@@ -244,8 +297,9 @@ def cmd_start(argv, quiet=False):
     d = _opt(args, "--dir")
     stage_out = _opt(args, "--stage-out")
     by_hand = _opt(args, "--by-hand", flag=True)
+    need_gb = _opt(args, "--need-gb")
     if len(args) != 1 or not d or not cmd:
-        print("使い方: xgear_job.py start <札> --dir <置き場> [--stage-out <出す所>] [--by-hand] -- <命令…>")
+        print("使い方: xgear_job.py start <札> --dir <置き場> [--stage-out <出す所>] [--by-hand] [--need-gb <GiB>] -- <命令…>")
         return 2
     tag = args[0]
     d = os.path.abspath(d)
@@ -272,7 +326,7 @@ def cmd_start(argv, quiet=False):
             if not ok:
                 print("[JOB] 🔴 rc=9 起こさない: 出す所 %s は %s" % (o, why))
                 return 9
-    rows = gates()
+    rows = gates(tag, need_gb)
     line = " ・ ".join("%s %s = %s" % ("✅" if r[1] else "🔴", r[0], r[2]) for r in rows)
     with open(os.path.join(STATE_DIR, "gate.log"), "a", encoding="utf-8") as f:
         f.write("%s %s %s ｜ %s\n" % (datetime.datetime.now().strftime("%m-%d %H:%M:%S"), tag, "✅" if all(r[1] for r in rows) else "🔴", line))
@@ -280,7 +334,8 @@ def cmd_start(argv, quiet=False):
         print("[JOB] 🔴 rc=7 起こさない（門）: %s" % line)
         return 7
     ticket = os.path.join(STATE_DIR, "tickets", "%s_%d.json" % (tag, int(time.time() * 1000)))
-    json.dump({"tag": tag, "dir": d, "cmd": cmd, "when": now_s(), "consumer": None, "by_hand": bool(by_hand)}, open(ticket, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump({"tag": tag, "dir": d, "cmd": cmd, "when": now_s(), "consumer": None, "by_hand": bool(by_hand), "disk0": disk_free_gb(), "kind": disk_need(tag, need_gb)[0],
+               "need": disk_need(tag, need_gb)[1]}, open(ticket, "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"tag": tag, "when": now_s(), "shells": call_shells(root) if root != 0 else []}, open(_state_path(), "w", encoding="utf-8"), ensure_ascii=False)
     open(txt, "w", encoding="utf-8").write("[JOB] %s 門 ✅ %s\n" % (now_s(), line))
     flags = 0x00000200 | 0x08000000   # 新しいプロセスの組 + 窓を出さない（呼び出しが終わっても走り続ける）
@@ -314,6 +369,12 @@ def cmd_runner(ticket):
     with open(os.path.join(d, "jobs.txt"), "a", encoding="utf-8") as f:
         f.write("gj_%s end %s\n" % (tag, now_s()))
     open(done, "w", encoding="utf-8").write("rc=%d %s\n" % (rc, now_s()))
+    try:   # ジョブの前と後の余り（次の見込みの元になる・UE が閉じた直後の数 = 後から空く分は入らない）
+        d1 = disk_free_gb()
+        with open(os.path.join(STATE_DIR, "disk.log"), "a", encoding="utf-8") as f:
+            f.write("%s\t%s\t%s\t見込み %.1f\t前 %.2f\t後 %.2f\t差 %+.2f\trc=%d\n" % (now_s(), tag, t.get("kind", "?"), float(t.get("need", 0)), float(t.get("disk0", d1)), d1, d1 - float(t.get("disk0", d1)), rc))
+    except Exception:   # noqa: BLE001
+        pass
     try:
         os.remove(runf)
     except Exception:   # noqa: BLE001
@@ -365,6 +426,21 @@ def gate(what="ue", by_hand=False, caller_pid=None, do_exit=True):
     if (c["pid"], c["t"]) == (me, me_t) or alive(c["pid"], c["t"]):
         return 0   # 使い手（最初に門を通った道具か台本）がまだ生きている = その 1 本の中の入れ子
     return bye(5, "起こさない: 札 %s はもう UE の道具を 1 つ起こした（%s・%s）= 1 つの札に 1 本。次のジョブは別の呼び出しで、別の札で（%s）" % (t.get("tag"), c.get("what"), c.get("when"), what))
+
+
+def cmd_disk(argv):
+    """余りの門だけ（包みを通らない入口の頭で呼ぶ）: disk <札> [--need-gb <GiB>] → 通れば 0・断る時は 7"""
+    need_gb = _opt(argv, "--need-gb")
+    tag = argv[0] if argv else ""
+    kind, need = disk_need(tag, need_gb)
+    free = disk_free_gb()
+    ok = free - need >= DISK_GB
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(os.path.join(STATE_DIR, "gate.log"), "a", encoding="utf-8") as f:
+        f.write("%s %s %s ｜ （余りの門だけ）%s C: の空き − 見込み ≥ %.0f GB = %.1f GB − %.1f（%s）= %.1f GB\n" % (
+            datetime.datetime.now().strftime("%m-%d %H:%M:%S"), tag or "-", "✅" if ok else "🔴", "✅" if ok else "🔴", DISK_GB, free, need, kind, free - need))
+    print("[JOB] %s C: の余り %.2f GiB − 見込み %.1f（%s）= %.2f GiB（線 %.0f）%s" % ("✅" if ok else "🔴 rc=7 起こさない:", free, need, kind, free - need, DISK_GB, "" if ok else " = 止まって Rb に聞く"))
+    return 0 if ok else 7
 
 
 def cmd_gate(argv):
@@ -483,8 +559,26 @@ def selftest():
     except Exception:   # noqa: BLE001
         hg = []
     row(9, "包みの中の台本が札の使い手 = 中の道具は 2 つとも通る", (0, ["h1=0", "h2=0"]), (r9, hg))
-    print("[JOB-SELFTEST] %s %d / 9 行 ｜ 置き場 %s" % ("✅" if n_ok == 9 else "❌", n_ok, tmp))
-    return 0 if n_ok == 9 else 1
+    # ⑩ 余りの門（Rb 2026-12-25）: 余り 16.5 で、見込み 2.5 の札（枚 118 の撮り・種類の分からない札）= 断る / 見込み 0.5 の札 = 通る（別々の呼び出し）
+    time.sleep(1.5)
+    e10 = dict(env)
+    e10["XGEAR_JOB_TEST_DISK"] = "16.5"
+    got = []
+    for tg in ("shot_au_x", "zzz_unknown", "det_x"):
+        got.append(subprocess.run([_bash(), "-c", "%s start %s --dir %s -- %s" % (_q(me), tg, _q([d]), _q(fake))], env=e10, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode)
+        settle()
+    row(10, "余り 16.5: 枚 118 の撮り = 断る・種類の分からない札 = 断る・同じ種の試合 = 通る", (7, 7, 0), tuple(got))
+    # ⑪ 余り 17.6 なら枚 118 の撮りも通る / --need-gb 4 を付けると 17.6 でも断る / 余りの門だけの入口 disk も同じ数で断る
+    e11 = dict(env)
+    e11["XGEAR_JOB_TEST_DISK"] = "17.6"
+    g1 = subprocess.run([_bash(), "-c", "%s start shot_au_y --dir %s -- %s" % (_q(me), _q([d]), _q(fake))], env=e11, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
+    settle()
+    g2 = subprocess.run([_bash(), "-c", "%s start shot_au_z --dir %s --need-gb 4 -- %s" % (_q(me), _q([d]), _q(fake))], env=e11, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
+    g3 = subprocess.run(me + ["disk", "room_x"], env=e10, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
+    g4 = subprocess.run(me + ["disk", "room_x", "--need-gb", "2"], env=e10, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
+    row(11, "余り 17.6: 枚 118 の撮り = 通る・--need-gb 4 = 断る ｜ 余りの門だけ（16.5）: 窓 = 通る・--need-gb 2 = 断る", (0, 7, 0, 7), (g1, g2, g3, g4))
+    print("[JOB-SELFTEST] %s %d / 11 行 ｜ 置き場 %s" % ("✅" if n_ok == 11 else "❌", n_ok, tmp))
+    return 0 if n_ok == 11 else 1
 
 
 def _bash():
@@ -529,6 +623,8 @@ def main():
         return cmd_wait([args[0], "--dir", d, sec])
     if a[0] == "gate":
         return cmd_gate(a[1:])
+    if a[0] == "disk":
+        return cmd_disk(a[1:])
     print(__doc__)
     return 2
 
