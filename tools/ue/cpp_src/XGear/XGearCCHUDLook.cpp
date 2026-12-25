@@ -3977,7 +3977,13 @@ void AXGearCCHUD::DrawH3Respawn(AXGearCCPawn* Me, const AXGearCCGameState* G, fl
 		// 🔴 tune8（監査 tune7 軽い 7）: 輪を 0.5 秒より長く描いていなかった = 別の倒れ（生きている間ずっと HUD3 が描かれず、控えを消す枝を通らなかった時）= 控えを消す。口の枝の外 = 口を途中で切り替えても消えない
 		// 🔴 tune8（監査 tune8 軽い 5）: 別の倒れの見分け = 自機の復帰の時刻（NetSkill.RespawnAt = 持ち主だけに届く計器・残り秒の計算が前から読んでいる欄）が変わった時。前の形（輪を 0.5 秒 描かなかったら消す）は、同じ倒れの中で輪が隠れた時（Esc の画面など）にも控えを消し、残りの復帰待ちの間 印が出なかった
 		const float RaK = Me->NetSkill.RespawnAt;
-		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f) { LookDeadT = -1.f; LookRingDrawT = RaK; }
+		if (FMath::Abs(RaK - LookRingDrawT) > 0.25f)
+		{
+			// RI1 段 4（監査 2 巡目 気づき 5）: 待ちの間に砂時計で復帰が早まった = 同じ倒れ（HUD4 の道の bSameWait と同じ・口 16 の時だけ）
+			const bool bSameWait3 = G && (G->RuleRi & 16) != 0 && LookDeadT >= 0.f && LookRingDrawT > 0.f && RaK > 0.f && RaK < LookRingDrawT;
+			if (!bSameWait3) { LookDeadT = -1.f; }
+			LookRingDrawT = RaK;
+		}
 	}
 	if (XGearCCCfg::Hud3Killer() != 0)
 	{

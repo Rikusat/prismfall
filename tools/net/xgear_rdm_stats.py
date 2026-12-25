@@ -30,6 +30,8 @@ def parse(text):
             if cur is None:
                 cur = {"head": m.group(1), "t": int(m.group(2)), "ones": []}
             cur.update(ri=int(m.group(3)), cfg=int(m.group(4)), n=int(m.group(5)), inc=int(m.group(6)), out=int(m.group(7)), rest=int(m.group(8)), buy=int(m.group(9)), deny=int(m.group(10)), auto=int(m.group(11)), hg=int(m.group(12)))
+            mg = re.search(r"長押しが満ちた (\d+) 回.*?刻みの数が 96 に届いた (\d+) 回", ln)
+            cur.update(full=int(mg.group(1)) if mg else None, reach=int(mg.group(2)) if mg else None)
             blocks.append(cur)
             cur = None
             continue
@@ -47,7 +49,7 @@ def parse(text):
 
 def check(text, price):
     bl = parse(text)
-    bad = {k: [] for k in "abcdef"}
+    bad = {k: [] for k in "abcdefg"}
     n_one = 0
     unread = [b["bad"] for b in bl if "bad" in b]
     bl = [b for b in bl if "bad" not in b]
@@ -73,12 +75,14 @@ def check(text, price):
                 bad["f"].append("%s %s: 入り %d → %d・出 %d → %d" % (tag, o["name"], p[0], o["inc"], p[1], o["out"]))
             last[(b["head"], o["name"])] = (o["inc"], o["out"])
         s = (len(b["ones"]), sum(o["inc"] for o in b["ones"]), sum(o["out"] for o in b["ones"]), sum(o["rest"] for o in b["ones"]), sum(sum(o["bought"].values()) for o in b["ones"]))
+        if b.get("reach") is not None and b["reach"] != b["full"]:
+            bad["g"].append("%s: 刻みの数が 96 に届いた %d 回 ≠ 長押しが満ちた %d 回（届いたのに決まらなかった = 買えも退けもしない）" % (tag, b["reach"], b["full"]))
         if s != (b["n"], b["inc"], b["out"], b["rest"], b["buy"]):
             bad["b"].append("%s: 1 人ずつの和（機体・入り・出・残り・買えた）%s ≠ まとめ %s" % (tag, s, (b["n"], b["inc"], b["out"], b["rest"], b["buy"])))
     return bl, bad, n_one, unread
 
 
-NAMES = {"a": "1 人ずつ 入り + 足した − 出 = 残り", "b": "まとめ = 1 人ずつの和", "c": "出 = 買った数 × 値段", "d": "その場 + ポーチへ = 買った数", "e": "入りは 50 /秒（生きている + 倒れている秒）", "f": "入りと出は減らない"}
+NAMES = {"a": "1 人ずつ 入り + 足した − 出 = 残り", "b": "まとめ = 1 人ずつの和", "c": "出 = 買った数 × 値段", "d": "その場 + ポーチへ = 買った数", "e": "入りは 50 /秒（生きている + 倒れている秒）", "f": "入りと出は減らない", "g": "刻みが 96 に届いた回数 = 長押しが満ちた回数（網の監査 2 巡目 破り 1）"}
 
 
 def report(text, price, quiet=False):
@@ -91,7 +95,13 @@ def report(text, price, quiet=False):
         print("  🔴 読めない行: %s" % u)
     if not bl:
         print("  🔴 [CC-RDM-M] のまとめの行が 0 = 空振り（口 16 が切か、60 秒に届いていない）")
-    for k in "abcdef":
+    gw = [(b["reach"], b["full"]) for b in bl if b.get("reach") is not None]
+    for k in "abcdefg":
+        if k == "g" and not gw:
+            print("  — g %s: この記録に「届いた」の数が無い（ビルド s4n より前）= 見ていない" % NAMES[k])
+            continue
+        if k == "g":
+            print("     g の証人: 最後のかたまりで 届いた %d 回・満ちた %d 回%s" % (gw[-1][0], gw[-1][1], "" if gw[-1][0] > 0 else "（0 回 = この記録では長押しが 1 度も満ちていない = 空振り）"))
         print("  %s %s %s%s" % ("✅" if not bad[k] else "🔴", k, NAMES[k], "" if not bad[k] else " ← %d 件: %s" % (len(bad[k]), " / ".join(bad[k][:2]))))
     if bl:
         b = bl[-1]
@@ -132,13 +142,15 @@ def selftest(text, price):
     sm2 = re.sub(r"t=\d+ まとめ", "t=%d まとめ" % (int(m.group(2)) + 60), sm, count=1)
     sm2 = re.sub(r"機体 \d+ ｜ 入り -?\d+・出 -?\d+・残り -?\d+ ｜ 買えた \d+", "機体 1 ｜ 入り %d・出 %s・残り %d ｜ 買えた %d" % (int(m.group(7)) - 50, m.group(8), int(m.group(9)) - 50, sum(int(v) for _, v in re.findall(r"(\w+) (\d+)", m.group(11)))), sm2, count=1)
     cases.append(("f", text + "\n" + later + "\n" + sm2 + "\n"))
+    if "刻みの数が 96 に届いた" in sm:
+        cases.append(("g", sub(r"刻みの数が 96 に届いた (\d+) 回", lambda x: "刻みの数が 96 に届いた %d 回" % (int(x.group(1)) + 1), sm)))
     hit = 0
     for k, t2 in cases:
         if t2 == text:
             print("  🔴 %s: 写しが元と同じ（書き換えが当たっていない）" % k)
             continue
         _, bad = report(t2, price, quiet=True)
-        red = [x for x in "abcdef" if bad[x]]
+        red = [x for x in "abcdefg" if bad[x]]
         good = (k in red)
         hit += 1 if good else 0
         print("  %s 陰性対照 %s（%s）: 🔴 になった行 = %s" % ("✅" if good else "🔴", k, NAMES[k], "・".join(red) or "無し"))

@@ -2008,7 +2008,17 @@ void UXGearCCMovement::RdmCountStep()
 	}
 	else if (bRdmNeedRel) { }
 	else if (RdmItem != RdmHoldItem) { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; RdmHoldGuessN = bReal ? 0 : 1; }
-	else if (bReal) { ++RdmHoldN; if (RdmHoldN == XGearCC::Rdm::HoldSteps) { ++RdmReachN; } }
+	else if (bReal)
+	{
+		++RdmHoldN;
+		if (RdmHoldN >= XGearCC::Rdm::HoldSteps)
+		{
+			// 満ちた = この刻みで留める（規則がまだ前の留めを読んでいなければ足さない = 1 つだけ）。a: 決めた後は、買う長押しのビットが 0 になるまで数えない
+			++RdmReachN;
+			if (RdmFullItem == 0) { RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }
+			bRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;
+		}
+	}
 	else { ++RdmHoldGuessN; }
 	if (bReal)
 	{

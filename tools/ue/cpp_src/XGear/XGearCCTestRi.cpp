@@ -945,23 +945,23 @@ bool UXGearCCRules::TickTestRi()
 			if (bSh) { Chk(Eq(A->ShieldSum(), 200.f, 0.01f) && Pk() == 0, TEXT("復帰の直後に、倒れている間に買ったコンデンサが働く"), FString::Printf(TEXT("シールド %.0f（200）・ポーチ %u（0）"), A->ShieldSum(), Pk())); }
 			// 長押しが満ちた形（運動の数えを台本が置く）→ この回りの TickRedeem が買う
 			GRi.RdI[0] = S.Seq; GRi.RdI[1] = S.Deny; GRi.RdI[2] = int32(A->NetRdmRej);
-			A->Move->bRdmNeedRel = false; A->Move->RdmHoldItem = 1; A->Move->RdmHoldN = Rdm::HoldSteps;
+			A->Move->RdmFullItem = 1; A->Move->RdmFullN = Rdm::HoldSteps;   // 刻みが留めた「満ちた」の形（監査 2 巡目 破り 1 の直しに合わせた）
 			GRi.RdSpent += bSh ? PrC : 0;
 			GRi.RdT[7] = Tn; GRi.Step = 27;
 		}
 		else if (GRi.Step == 27 && Tn - GRi.RdT[7] >= 0.2f)
 		{
-			if (bSh) { Chk(uint8(GRi.RdI[0] + 1) == S.Seq && Eq(A->ShieldSum(), 400.f, 0.01f) && S.Hash == Exp() && A->Move->RdmHoldN == 0, TEXT("長押しが満ちた（96 刻み）= 買う"), FString::Printf(TEXT("買えた回数 %d → %d・シールド %.0f（400）・残高 %d（%d）・数えは 0 に戻った %d"), GRi.RdI[0], int32(S.Seq), A->ShieldSum(), S.Hash, Exp(), A->Move->RdmHoldN)); }
+			if (bSh) { Chk(uint8(GRi.RdI[0] + 1) == S.Seq && Eq(A->ShieldSum(), 400.f, 0.01f) && S.Hash == Exp() && A->Move->RdmFullItem == 0, TEXT("長押しが満ちた（96 刻み）= 買う"), FString::Printf(TEXT("買えた回数 %d → %d・シールド %.0f（400）・残高 %d（%d）・数えは 0 に戻った %d"), GRi.RdI[0], int32(S.Seq), A->ShieldSum(), S.Hash, Exp(), A->Move->RdmHoldN)); }
 			else { Chk(uint8(GRi.RdI[1] + 1) == S.Deny && S.DenyWhy == 1 && S.Hash == Exp(), TEXT("長押しが満ちた・口 8 が切 = 「品が無い」"), FString::Printf(TEXT("退けた回数 %d → %d・理由 %d・残高 %d（%d）"), GRi.RdI[1], int32(S.Deny), int32(S.DenyWhy), S.Hash, Exp())); }
 			GRi.RdI[1] = S.Deny;
-			A->Move->bRdmNeedRel = false; A->Move->RdmHoldItem = 100; A->Move->RdmHoldN = Rdm::HoldSteps;   // 表の外の番号 99
+			A->Move->RdmFullItem = 100; A->Move->RdmFullN = Rdm::HoldSteps;   // 表の外の番号 99
 			GRi.RdT[7] = Tn; GRi.Step = 28;
 		}
 		else if (GRi.Step == 28 && Tn - GRi.RdT[7] >= 0.2f)
 		{
 			Chk(uint8(GRi.RdI[1] + 1) == S.Deny && S.DenyWhy == 1 && int32(A->NetRdmRej) == GRi.RdI[2] + 1 && S.Hash == Exp(), TEXT("表の外の品の番号（99）= 退けて数える"), FString::Printf(TEXT("退けた回数 %d → %d・理由 %d・表の外の数 %d → %d・残高 %d（%d）"), GRi.RdI[1], int32(S.Deny), int32(S.DenyWhy), GRi.RdI[2], int32(A->NetRdmRej), S.Hash, Exp()));
 			GRi.RdI[1] = S.Deny;
-			A->Move->bRdmNeedRel = false; A->Move->RdmHoldItem = 4; A->Move->RdmHoldN = Rdm::HoldSteps;   // 品の番号 3（ロール専用 = この段では行が無い）
+			A->Move->RdmFullItem = 4; A->Move->RdmFullN = Rdm::HoldSteps;   // 品の番号 3（ロール専用 = この段では行が無い）
 			GRi.RdT[7] = Tn; GRi.Step = 29;
 		}
 		else if (GRi.Step == 29 && Tn - GRi.RdT[7] >= 0.2f)

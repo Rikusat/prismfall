@@ -178,12 +178,15 @@ public:
 	int32 RdmHoldGuessN = 0;       // その間に数えなかった刻み（抜けの埋め・当て推量）= 計器
 	uint8 RdmHoldItem = 0;         // 数えている品の番号 + 1
 	bool bRdmNeedRel = false;      // 決めた後 = 買う長押しのビットが 0 になるまで数えない（品の番号が変わっても解かない）
+	// 🔴 網の監査 段 4 の 2 巡目 破り 1: 「満ちた」の留め。刻みが 96 に届いた瞬間に留め（品の番号 + 1）、規則が回りごとに 1 つ読んで 0 に戻す。
+	//    前 = 規則が回りごとに RdmHoldN >= 96 を読む形 = 96 に届いた刻みと離した刻みが同じ回りに入ると、読む前に 0 に戻って買えも退けもしなかった（再現 net_s4n_win2 = 届いた 2 回・満ちた 0 回）
+	uint8 RdmFullItem = 0; int32 RdmFullN = 0, RdmFullGuessN = 0;
 	uint8 RdmUseEdge = 0;          // V の押した瞬間の数（規則が読んで 0 に戻す）
 	int32 RdmReachN = 0;           // 計器（網の監査 段 4 の 2 巡目 破り 1）: 本物の刻みの数が 96 に届いた回数 = 規則の「満ちた」の数と同じはず（試合の始めに規則が 0 に）
 	bool bPrevRdmUse = false;
 	bool bStepReal = false;        // この刻みの入力は持ち主が送った本物（設計の監査 F-2: 既定 偽。立てるのは 2 か所 = サーバーが本物の入力を使った枝・入力の列を通らない自機の枝。刻みの終わりに偽へ戻す = 固定の刻みでない道・自己試験・踏み直しは数えない）
 	void RdmCountStep();           // 刻みの中の数え（StepOnce が呼ぶ・別の関数 = 前の式の並びを変えない）
-	void RdmReset() { RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
+	void RdmReset() { RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = false; bRdmNeedRel = true; bStepReal = false; }   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）
 	// 🔴 段 4 波 4: 外からの押し（サーバーの規則が書く = 突進が触れた・ゲートインパクト・倒れる橋）。ExtT0 秒で直線に 0 へ
 	float ExtVX = 0.f, ExtVY = 0.f, ExtT = 0.f, ExtT0 = 0.f;
 	void AddPush(const FVector2D& DirW, float V0Cm, float Sec) { const FVector2D D = DirW.GetSafeNormal(); ExtVX = float(D.X) * V0Cm; ExtVY = float(D.Y) * V0Cm; ExtT = Sec; ExtT0 = Sec; ++PushesIn; }

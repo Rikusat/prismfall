@@ -2732,6 +2732,7 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 	{
 		const uint32 Pouch = NetSkill.RdmPouch;
 		const bool bPlay = (Gs->Phase == EXGearCCPhase::Playing || Gs->Phase == EXGearCCPhase::Endgame || Gs->Phase == EXGearCCPhase::Overtime);
+		if (bGap) { U.bSeen = false; }   // 🔴 監査 2 巡目 判断できない 6: 入力を読まない回りが挟まった後（シェル・2 試合目の間）は、届いている回数に黙って合わせ直す（前の試合の回数を出来事と読まない）
 		if (U.bSeen && bPlay)
 		{
 			const uint8 dS = uint8(NetSkill.RdmSeq - U.SeqSeen), dD = uint8(NetSkill.RdmDeny - U.DenySeen), dU = uint8(NetSkill.RdmUseSeq - U.UseSeen);

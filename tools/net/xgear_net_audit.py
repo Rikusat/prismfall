@@ -506,6 +506,37 @@ def audit(src, reg):
         bad.append("ストアの回りと倒された時の見張りが、口の 16 の門の中に無い（口が切の時に同じ種の試合がずれる）")
     if "else if ((RRi & 16) == 0 || !InPlay() || P->bIsDecoy) { Why = 2; }" not in rd_:
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
+    # 🔴 網の監査 段 4 の 2 巡目（気づき 10 の b・c・d・e と 破り 1 の歯止め）
+    #   d・e 長押しの数えの欄に触る行 = ファイルごとに「ちょうど」の数（増えても減っても落ちる）。数を変える時 = 2 回決まる道・満ちたのに決まらない道が無いかを監査役が読んでから
+    rd_hold = {"XGearCCMovement.cpp": 15, "XGearCCMovement.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 5}
+    for f in sorted(F):
+        n_, w_ = count(F, [f], r"\bRdmHoldN\b|\bRdmHoldItem\b|\bRdmFullItem\b|\bRdmFullN\b|\bbRdmNeedRel\b|\bbStepReal\b|\bRdmUseEdge\b")
+        if n_ != rd_hold.get(f, 0):
+            bad.append("%s: 長押しの数えの欄に触る行が %d 行（ちょうど %d のはず）= %s" % (f, n_, rd_hold.get(f, 0), "・".join(x.split(":")[1] for x in w_[:8])))
+    mv_ = F.get("XGearCCMovement.cpp", "")
+    if mv_.count("bStepReal = true") != 2:
+        bad.append("本物の入力の刻みの印（bStepReal = true）が 2 か所でない（%d）" % mv_.count("bStepReal = true"))
+    if mv_.count("bRdmNeedRel = false") != 1 or sum(F[f].count("bRdmNeedRel = false") for f in F) != 2:
+        bad.append("「離すまで数えない」を解く所（bRdmNeedRel = false）が、運動の部品の 1 か所 + 宣言の 1 つでない")
+    if "In.bRdmBuy = (N.Bits2 & 4) != 0 && N.Rdm != 0;" not in F.get("XGearCCPawn.cpp", ""):
+        bad.append("包みを読む所の「買うビット + 品の番号 0 は押していない事にする」（F-7）が無い")
+    if "if (RdmFullItem == 0) { RdmFullItem = RdmHoldItem;" not in mv_ or "if (M->RdmFullItem != 0" not in rd_:
+        bad.append("「満ちた」を刻みの中で留め、規則が留めを読む形が無い（2 巡目 破り 1）")
+    if "bRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;" not in mv_:
+        bad.append("満ちた刻みで「離すまで数えない」を立てていない（押しっぱなしで 2 回決まる）")
+    if re.search(r"RdmHoldN\s*>=\s*Rdm::HoldSteps", rd_):
+        bad.append("規則が回りごとに RdmHoldN を 96 と比べている（前の形 = 96 に届いた刻みと離した刻みが同じ回りに入ると、読む前に消える）")
+    #   b ストアの規則のファイルが全員向けの GameState の欄へ書くのは RdmCfg だけ
+    gw_ = sorted(set(m_.group(1) for m_ in re.finditer(r"\bGS->(\w+)\s*(?:=[^=]|\+=|-=|\+\+|--)", rd_)))
+    if gw_ != ["RdmCfg"]:
+        bad.append("XGearCCRedeem.cpp が GameState（全員に届く）へ書く欄 = %s（RdmCfg だけのはず）" % "・".join(gw_))
+    #   c ストアの口の名前（xgear.CCRdm*・xgear.CCStore*）は、知っている一覧の中だけ（新しい口は一覧に足して、囲いを決めてから）
+    dev_ = {"CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys"}
+    ship_ = {"CCRdmPrice"}   # 製品の版にも在る口（サーバーだけが読む）
+    oldlook_ = {"CCStoreBal", "CCStoreBought", "CCStoreFlySlow", "CCStoreFund", "CCStoreHold", "CCStoreHoldKind", "CCStoreKeysPractice", "CCStoreOpen", "CCStoreRate", "CCStoreRig", "CCStoreRsv", "CCStoreRsvNow", "CCStoreSel"}   # HUD4 の時からの手元の見えの口（自分の画面だけ）
+    for nm_ in sorted(set(m_.group(1) for f in F for m_ in re.finditer(r'TEXT\("xgear\.(CC(?:Rdm|Store)\w+)"\)\s*,', F[f]))):
+        if nm_ not in dev_ and nm_ not in ship_ and nm_ not in oldlook_:
+            bad.append("知らないストアの口 xgear.%s（一覧に足して、出荷の版の囲いを決める）" % nm_)
     rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4）: 残高・ポーチ・回数は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口が出荷の版の囲いの中・口の 16 の門", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShield\w*|\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b|\bMarkSh\w*\b|\bTargetSh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
     row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
@@ -615,6 +646,11 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCRedeem.cpp", "#endif\nstatic int32 GXGearCCRdmBug = 0;", "static int32 GXGearCCRdmBug = 0;", "replace"),   # 試しの口の 1 つ（xgear.CCRdmBug）が出荷の版の囲いの外に出る
             ("n10_rdm_store", "XGearCCNet.h", "\tint32 Hash = 0; UPROPERTY() uint8 Spare9 = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "\tUPROPERTY() int32 Hash = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "replace"),   # 残高の欄が器から外れる
             ("n10_rdm_store", "XGearCCRules.cpp", "\tif (true) { TickRedeem(Dt); }", "\tif ((RRi & 16) != 0) { TickRedeem(Dt); }", "replace"),   # 口の門を外す
+            ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T64(UXGearCCMovement* M) { M->RdmHoldN = 0; }\n"),   # 2 巡目 気づき 10 d: 長押しの数えを別のファイルが書く
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\t\tif (M->RdmFullItem != 0 || M->RdmHoldN >= Rdm::HoldSteps)\n", "\t\tif (M->RdmFullItem != 0)\n", "replace"),   # 2 巡目 破り 1: 規則が回りごとに数を 96 と比べる形に戻る
+            ("n10_rdm_store", "XGearCCMovement.cpp", "\t\t\tif (RdmFullItem == 0) { RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }\n\t\t\tRdmHoldN = 0; RdmHoldGuessN = 0;\n", "\t\t\tif (RdmFullItem == 0) { RdmFullItem = RdmHoldItem; RdmFullN = RdmHoldN; RdmFullGuessN = RdmHoldGuessN; }\n\t\t\tbRdmNeedRel = true; RdmHoldN = 0; RdmHoldGuessN = 0;\n", "replace"),   # 留めた後に「離すまで数えない」を立てない = 押しっぱなしで 2 回決まる
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic void _T65(AXGearCCGameState* GS) { GS->RuleRi = 0; }\n"),   # 2 巡目 気づき 10 b: ストアの規則のファイルが全員向けの別の欄へ書く
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\nstatic int32 _T66 = 0;\nstatic FAutoConsoleVariableRef _T66c(TEXT(\"xgear.CCRdmNew\"), _T66, TEXT(\"x\"));\n"),   # 2 巡目 気づき 10 c: 一覧に無いストアの口
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T64(AXGearCCGameState* G) { G->RdmCfg = 1; }\n"),   # 手元が値段の組を書く
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T65(AXGearCCPawn* P) { P->RdmS.Hash += 100; }\n"),   # 手元が残高を書く
             ("n1_server_only_writes", "XGearCCSkills.cpp", "\nstatic void _T66(AXGearCCPawn* P) { FXGearCCRdmState& S = P->RdmS; (void)S; }\n"),   # 購入のファイルの外が、控えを書ける形で取る

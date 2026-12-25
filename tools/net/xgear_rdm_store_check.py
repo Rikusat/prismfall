@@ -116,8 +116,15 @@ def check(text):
     rd_deny = [(m.group(1), int(m.group(2))) for k in ev if k[0] == "rd" for m in [re.search(r"退けた 品の番号 \d+（(\w+)）= (\d)", k[1])] if m]
     st_deny = [(m.group(2), int(m.group(1))) for k in ev if k[0] == "st" for m in [re.search(r"口 16: 退けられた（.*?）理由 (\d) ｜ 品 (\S+)", k[1])] if m]
     wit[5] = len(st_deny)
-    if not st_deny or [r for _, r in rd_deny] != [r for _, r in st_deny] or any(a[0] != b[0] for a, b in zip(rd_deny, st_deny) if b[0] != "-"):
+    # 網の監査 2 巡目 気づき 11: 手元の品が「-」（手元が品を知らない）の時に比べを飛ばしてよいのは、理由 1（表に無い品）と 6（V で使える品が無い）だけ。品まで比べた数が 0 なら空振り
+    skip_ = [(x, y) for x, y in zip(rd_deny, st_deny) if y[0] == "-"]
+    cmp_ = [(x, y) for x, y in zip(rd_deny, st_deny) if y[0] != "-"]
+    if not st_deny or [r for _, r in rd_deny] != [r for _, r in st_deny] or any(x[0] != y[0] for x, y in cmp_):
         bad[5].append("規則 %s ｜ 手元 %s" % (rd_deny[:6], st_deny[:6]))
+    elif any(x[1] not in (1, 6) for x, _ in skip_):
+        bad[5].append("手元の品が「-」なのに理由が 1・6 でない: %s" % [x for x, _ in skip_ if x[1] not in (1, 6)][:4])
+    elif not cmp_:
+        bad[5].append("品まで比べた退けが 0（全部「-」= 空振り）")
     rd_use = [m.group(1) for k in ev if k[0] == "rd" for m in [re.search(r": 使った (\w+)（", k[1])] if m]
     st_use = [m.group(1) for k in ev if k[0] == "st" for m in [re.search(r"口 16: 使われた（.*?）品 (\w+) =", k[1])] if m]
     wit[6] = len(st_use)

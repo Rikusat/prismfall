@@ -317,7 +317,7 @@ private:
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);
 	void RdmNet(class AXGearCCPawn* P, bool bClear);              // 持ち主だけの欄へ写す（変わった時だけ）
 	void LogRdm(const TCHAR* Why);                                // [CC-RDM-M] 記録 M1・M2・M3・M8・M12
-	bool bRdmWasOn = false, bRdmCfgRead = false;
+	bool bRdmWasOn = false, bRdmCfgRead = false, bRdmStartGiven = false;
 	uint8 RdmCfgV = 0;                                            // 留めた決まり（1 = 1 倍の組 / 2 = 試しの行が入）= GameState の RdmCfg と同じ値
 	int32 RdmLastSec = -1, RdmMinN = 0, RdmLogN = 0, RdmBuyN = 0, RdmDenyAllN = 0, RdmAutoAllN = 0, RdmHgN = 0;
 };

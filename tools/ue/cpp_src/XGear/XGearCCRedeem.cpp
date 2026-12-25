@@ -321,7 +321,7 @@ void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear)
 // 試合の始め（Begin）: 残高・ポーチ・印・回数を 0 に（2 試合目に前の試合の物を持ち越さない = F-4）
 void UXGearCCRules::RdmBegin()
 {
-	bRdmCfgRead = false; RdmCfgV = 0; RdmLastSec = -1; RdmMinN = 0; RdmLogN = 0;
+	bRdmCfgRead = false; bRdmStartGiven = false; RdmCfgV = 0; RdmLastSec = -1; RdmMinN = 0; RdmLogN = 0;
 	RdmBuyN = 0; RdmDenyAllN = 0; RdmAutoAllN = 0; RdmHgN = 0; RdmHoldDoneN = 0; RdmHoldDeadN = 0; RdmHoldResetN = 0;
 	for (FHome& H : Homes)
 	{
@@ -340,6 +340,7 @@ void UXGearCCRules::RdmOff()
 {
 	for (FHome& H : Homes) { RdmNet(H.P.Get(), true); }
 	if (GS && GS->RdmCfg != 0) { GS->RdmCfg = 0; }
+	bRdmCfgRead = false;   // 🔴 監査 2 巡目 気づき 1: もう一度 入った時に、値段の組の写しと入りの秒を読み直す（前 = 写しが 0 のまま・切っていた間の入りがまとめて入った）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f 口 16 が切られた = 持ち主の欄を 0 に（規則の残高とポーチは持ったまま）"), MatchT());
 }
 
@@ -361,7 +362,9 @@ void UXGearCCRules::TickRedeem(float Dt)
 		RdmCfgV = uint8(Cfg);
 		if (GS->RdmCfg != RdmCfgV) { GS->RdmCfg = RdmCfgV; }
 		RdmLastSec = FMath::FloorToInt(MatchT());
-		if (Start > 0) { for (FHome& H : Homes) { RdmAddHash(H.P.Get(), Start, false); } }
+		if (Start > 0 && !bRdmStartGiven) { for (FHome& H : Homes) { RdmAddHash(H.P.Get(), Start, false); } }
+		bRdmStartGiven = true;   // 始めに足す額は 1 試合に 1 回（途中で切 → 入 でもう一度 足さない）
+		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f ストアが入（口 %d）: 値段の組 %d（コンデンサ %d・メガコンデンサ %d・砂時計 %d）・試しの行 %d・入り %d /秒・始めに足す額 %d ｜ 長押し %d 刻み・ポーチ %d つ・間 %.1f 秒"),
 		       MatchT(), RRi, RdmCfgV & 1, RdmPrice(0), RdmPrice(1), RdmPrice(2), (RdmCfgV & 2) ? 1 : 0, Rdm::IncomePerSec, Start, Rdm::HoldSteps, Rdm::PouchMax, Rdm::PouchGapSec);
 	}
@@ -395,17 +398,18 @@ void UXGearCCRules::TickRedeem(float Dt)
 			if (M->RdmHoldN > 0) { ++RdmHoldResetN; if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 長押しの数を 0 に戻した（%s・数えていた %d 刻み）"), MatchT(), *P->NameTag, P->bDead ? TEXT("撃破") : TEXT("復帰"), M->RdmHoldN); } }
 			M->RdmHoldN = 0; M->RdmHoldGuessN = 0;
 		}
-		if (M->RdmHoldN >= Rdm::HoldSteps)
+		// 🔴 網の監査 段 4 の 2 巡目 破り 1: 刻みが留めた「満ちた」を 1 つ読む（前 = ここで RdmHoldN >= 96 を読んでいた = 読む前に離すと消えた）。「離すまで数えない」は刻みが留めた時に立てている
+		if (M->RdmFullItem != 0)
 		{
-			const int32 Item = int32(M->RdmHoldItem) - 1;
+			const int32 Item = int32(M->RdmFullItem) - 1;
 			++RdmHoldDoneN; if (P->bDead) { ++RdmHoldDeadN; }
 			if (RdmLogN < 800)
 			{
 				++RdmLogN;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 長押しが満ちた（品の番号 %d・%d 刻み・数えなかった刻み %d・倒れている %d・入力の番号 %u）｜ 通し %d 回・倒れている間 %d 回"),
-				       MatchT(), *P->NameTag, Item, M->RdmHoldN, M->RdmHoldGuessN, P->bDead ? 1 : 0, M->AckSeq, RdmHoldDoneN, RdmHoldDeadN);
+				       MatchT(), *P->NameTag, Item, M->RdmFullN, M->RdmFullGuessN, P->bDead ? 1 : 0, M->AckSeq, RdmHoldDoneN, RdmHoldDeadN);
 			}
-			M->bRdmNeedRel = true; M->RdmHoldN = 0; M->RdmHoldGuessN = 0;   // a: 決めた後は、買う長押しのビットが 0 になるまで数えない
+			M->RdmFullItem = 0; M->RdmFullN = 0; M->RdmFullGuessN = 0;
 			RdmBuy(P, Item, false);
 		}
 		if (M->RdmUseEdge > 0)
@@ -460,7 +464,7 @@ void UXGearCCRules::LogRdm(const TCHAR* Why)
 		       S.PoorAliveSec, S.AliveSec, S.PoorDeadSec, S.DeadSec, PouchNum(S), *PouchStr(S), S.DenyN[5], S.AutoN, S.UseVN, S.NowN, S.PouchInN, S.DenyN[1], S.DenyN[2], S.DenyN[3], S.DenyN[4], S.DenyN[6]);
 		InAll += S.In; OutAll += S.Out; LeftAll += S.Hash; PouchAll += PouchNum(S); FullAll += S.DenyN[5]; AutoAll += S.AutoN; ++Np; if (P->Move) { ReachAll += P->Move->RdmReachN; }
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-M] %s t=%.0f まとめ（口 %d・値段の組 %d）: 機体 %d ｜ 入り %lld・出 %lld・残り %lld ｜ 買えた %d 回・退けた %d 回・自動で働いた %d 回（うち砂時計が効いた %d 回）・ポーチに残り %d・埋まっていて買えない %d ｜ 長押しが満ちた %d 回（倒れている間 %d）・撃破と復帰で 0 に戻した %d 回 ｜ 刻みの数が 96 に届いた %d 回（「満ちた」+「0 に戻した」と同じはず）"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-M] %s t=%.0f まとめ（口 %d・値段の組 %d）: 機体 %d ｜ 入り %lld・出 %lld・残り %lld ｜ 買えた %d 回・退けた %d 回・自動で働いた %d 回（うち砂時計が効いた %d 回）・ポーチに残り %d・埋まっていて買えない %d ｜ 長押しが満ちた %d 回（倒れている間 %d）・撃破と復帰で 0 に戻した %d 回 ｜ 刻みの数が 96 に届いた %d 回（「満ちた」と同じはず）"),
 	       Why, MatchT(), RRi, RdmCfgV & 1, Np, InAll, OutAll, LeftAll, RdmBuyN, RdmDenyAllN, RdmAutoAllN, RdmHgN, PouchAll, FullAll, RdmHoldDoneN, RdmHoldDeadN, RdmHoldResetN, ReachAll);
 }
 
