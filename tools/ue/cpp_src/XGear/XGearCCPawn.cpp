@@ -2681,8 +2681,10 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		       (Raw == Rdm::SlotWait && U.EmptyT[k] < 0.0) ? TEXT("（いつ空になったか分からない = 残りの数字は出さない）") : (Cur != 0 && WasRaw == Rdm::SlotWait && EmptyAt >= 0.0) ? *FString::Printf(TEXT("（空が届いてから %.2f 秒）"), Now - EmptyAt) : TEXT(""));
 	}
 	if (bGap) { for (int32 k = 0; k < 3; ++k) { U.EmptyT[k] = -1.0; } }
-	// 長押しの途中で、その枠の品が替わった・空になった（答えが来る前）= 長押しを止める（見ていない品を買わない）
-	if (U.HoldKind != 0 && !U.bHoldAns && (U.HoldSlot < 0 || U.HoldSlot > 2 || U.Slot[U.HoldSlot] != U.HoldItem)) { U.HoldKind = 0; }
+	// 長押しの途中で、その枠の品が替わった・空になった（答えが来る前）= 長押しを止める（見ていない品を買わない）。
+	//   🔴 同じ回りに「買えた」の答えが届いている時は止めない（買うと枠が空になる = 答えと一緒に届く。止めると、下の答えの枝が「押してから」を読めない）
+	const bool bBuyAnsNow = U.bSeen && uint8(NetSkill.RdmSeq - U.SeqSeen) != 0;
+	if (U.HoldKind != 0 && !U.bHoldAns && !bBuyAnsNow && (U.HoldSlot < 0 || U.HoldSlot > 2 || U.Slot[U.HoldSlot] != U.HoldItem)) { U.HoldKind = 0; }
 	if (Pr[3])
 	{
 		U.bOpen = !U.bOpen; ++U.LogN[0];
