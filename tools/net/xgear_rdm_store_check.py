@@ -107,6 +107,12 @@ def check(text):
             tnow = k[1]
             open_dn.pop(k[2], None)
             continue
+        if k[0] == "rd":
+            # 並びを決めるのは規則の行（手元の「初めて」の行は、値段の組と試しの行が届く前に出る事が在る = 試しの行 0 と書く）
+            m = re.search(r"ストアが入（口 (\d+)）.*?試しの行 (\d)", k[1])
+            if m:
+                line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and ((int(m.group(1)) & 8) != 0 or x not in ("cond", "mega"))]
+            continue
         if k[0] != "st":
             continue
         s = k[1]
@@ -119,7 +125,8 @@ def check(text):
         if m:
             slots = m.group(1).split("・")
             held = [None, None, None]
-            line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and (m.group(3) == "1" or x not in ("cond", "mega"))]
+            if line is None:
+                line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and (m.group(3) == "1" or x not in ("cond", "mega"))]
             continue
         m = re.search(r"(\d) キーを離した（(\d+) ms・満ちる前）= 何も起きない（枠 \[(.+?)\] のまま）", s)
         if m and slots is not None:
