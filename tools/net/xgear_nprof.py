@@ -83,6 +83,7 @@ def parse(b):
     frames = []
     cur = None
     pend = {}       # 今のアクターの前に並んだ属性の札（名前 → ビット）
+    pend_n = {}     # 同じ = 札の数（その属性を送った回数）
     pend_misc = 0   # 属性の頭・ハンドル・中身の区切り
     why = ""
     end = False
@@ -91,7 +92,7 @@ def parse(b):
     def fr():
         nonlocal cur
         if cur is None:
-            cur = dict(t=-1.0, bytes=0, pk=0, pid=0, bunch=0, ack=0, pad=0, bh=0, bp=0, cls={}, prop={}, rpc={}, ackb=0, exp=0, loose=0)
+            cur = dict(t=-1.0, bytes=0, pk=0, pid=0, bunch=0, ack=0, pad=0, bh=0, bp=0, cls={}, prop={}, rpc={}, cn={}, pc={}, ackb=0, exp=0, loose=0)
             frames.append(cur)
         return cur
 
@@ -102,7 +103,7 @@ def parse(b):
             ty = r.u8()
             ntok += 1
             if ty == 0:
-                cur = dict(t=r.f32(), bytes=0, pk=0, pid=0, bunch=0, ack=0, pad=0, bh=0, bp=0, cls={}, prop={}, rpc={}, ackb=0, exp=0, loose=0)
+                cur = dict(t=r.f32(), bytes=0, pk=0, pid=0, bunch=0, ack=0, pad=0, bh=0, bp=0, cls={}, prop={}, rpc={}, cn={}, pc={}, ackb=0, exp=0, loose=0)
                 frames.append(cur)
             elif ty == 1:
                 r.packed()
@@ -127,6 +128,11 @@ def parse(b):
                 f = fr()
                 tot = sum(pend.values()) + pend_misc
                 f["cls"][cn] = f["cls"].get(cn, 0) + tot
+                f["cn"][cn] = f["cn"].get(cn, 0) + 1
+                for pn, c2 in pend_n.items():
+                    k = cn + "." + pn
+                    f["pc"][k] = f["pc"].get(k, 0) + c2
+                pend_n = {}
                 for pn, bits in pend.items():
                     k = cn + "." + pn
                     f["prop"][k] = f["prop"].get(k, 0) + bits
@@ -140,6 +146,7 @@ def parse(b):
                 bits = r.u16()
                 pn = names[i2] if i2 < len(names) else "?"
                 pend[pn] = pend.get(pn, 0) + bits
+                pend_n[pn] = pend_n.get(pn, 0) + 1
             elif ty == 6:
                 end = True
                 break
@@ -284,12 +291,12 @@ def report(P, rows, t0, t1, line, top, name=""):
     acc = []
     for a, b, t, v in wins:
         o = dict((k, 0) for k in keys)
-        o.update(cls={}, prop={}, rpc={}, t=t, cli=v)
+        o.update(cls={}, prop={}, rpc={}, cn={}, pc={}, t=t, cli=v)
         for f in fr:
             if a < f["t"] <= b:
                 for k in keys:
                     o[k] += f[k]
-                for dn in ("cls", "prop", "rpc"):
+                for dn in ("cls", "prop", "rpc", "cn", "pc"):
                     for x, y in f[dn].items():
                         o[dn][x] = o[dn].get(x, 0) + y
         acc.append(o)
@@ -370,7 +377,29 @@ def report(P, rows, t0, t1, line, top, name=""):
     pr.sort(key=lambda x: -((x[2] - x[3]) if hot else x[1]))
     for k, a, h, co in pr[:top]:
         say("| %s | %.3f | %s | %.3f | %s |" % (k, a, ("%.3f" % h) if hot else "—", co, ("%+.3f" % (h - co)) if hot else "—"))
-    js = dict(name=name, n=n, hot=len(hot), cor=cor, off=off, cli_mean=mean(acc, lambda o: o["cli"] / 1000.0), cli_max=max(o["cli"] for o in acc) / 1000.0, srv_mean=mean(acc, srv),
+    # 回数（山 = 送る回数が増えたのか、1 回が大きくなったのか）: 類 = アクターを 1 回 複製した数 / 属性 = その属性を送った数
+    say("")
+    say("| 回数 | 全部の窓 回/秒 | 線を越えた窓 | 越えない窓 | 1 回のバイト 全部 | 越えた窓 | 越えない窓 |")
+    say("|---|---|---|---|---|---|---|")
+    cnt = {}
+
+    def per(os_, bits_fn, n_fn):
+        nn = sum(n_fn(o) for o in os_)
+        return (sum(bits_fn(o) for o in os_) / 8.0 / nn) if nn else 0.0
+
+    for c, a, h, co in rowsT[:top]:
+        if not c.startswith("類 "):
+            continue
+        nf = lambda o, c=c: float(o["cn"].get(c[2:], 0)); bf = lambda o, c=c: o["cls"].get(c[2:], 0)
+        cnt[c] = dict(all=mean(acc, nf), hot=mean(hot, nf), cold=mean(cold, nf), b_all=per(acc, bf, nf), b_hot=per(hot, bf, nf), b_cold=per(cold, bf, nf))
+    for k, a, h, co in pr[:top]:
+        if k.endswith("（属性の頭・区切り）"):
+            continue
+        nf = lambda o, k=k: float(o["pc"].get(k, 0)); bf = lambda o, k=k: o["prop"].get(k, 0)
+        cnt["属性 " + k] = dict(all=mean(acc, nf), hot=mean(hot, nf), cold=mean(cold, nf), b_all=per(acc, bf, nf), b_hot=per(hot, bf, nf), b_cold=per(cold, bf, nf))
+    for c, d in cnt.items():
+        say("| %s | %.1f | %s | %.1f | %.1f | %s | %.1f |" % (c, d["all"], ("%.1f" % d["hot"]) if hot else "—", d["cold"], d["b_all"], ("%.1f" % d["b_hot"]) if hot else "—", d["b_cold"]))
+    js = dict(name=name, n=n, hot=len(hot), cor=cor, counts=cnt, off=off, cli_mean=mean(acc, lambda o: o["cli"] / 1000.0), cli_max=max(o["cli"] for o in acc) / 1000.0, srv_mean=mean(acc, srv),
               rest_pct=rp, cats=dict((c, dict(all=a, hot=h, cold=co)) for c, a, h, co in rowsT),
               over=dict(udp=mean(acc, lambda o: UDP * o["pk"] / 1000.0), pkt=mean(acc, lambda o: kb(o["pid"] + o["ack"] + o["pad"])), bunch_head=mean(acc, lambda o: kb(o["bh"])), pk=mean(acc, lambda o: float(o["pk"]))),
               props=dict((k, dict(all=a, hot=h, cold=co)) for k, a, h, co in pr), wins=[dict(t=o["t"], cli=o["cli"], srv=srv(o), cls=dict((c, kb(b)) for c, b in o["cls"].items()), rpc=dict((c, kb(b)) for c, b in o["rpc"].items())) for o in acc])
