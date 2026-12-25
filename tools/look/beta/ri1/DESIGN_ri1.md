@@ -1657,23 +1657,25 @@ const bool bReal = bStepReal;  bStepReal = false;      // 次の刻みは、入�
 if (!bRdmBuy)                        { RdmHoldN = 0; RdmHoldItem = 0; if (bReal) bRdmNeedRel = false; }
 else if (bRdmNeedRel)                { /* 離すまで数えない。品の番号が変わっても解けない */ }
 else if (RdmItem != RdmHoldItem)     { RdmHoldItem = RdmItem; RdmHoldN = bReal ? 1 : 0; }
-else if (bReal)                      { ++RdmHoldN; }
+else if (bReal)                      { ++RdmHoldN; if (RdmHoldN >= 96) { /* 🔴 満ちた = この刻みで留める（下の「留め」）*/ } }
 if (bReal) { if (bRdmUse && !bPrevRdmUse) ++RdmUseEdge;  bPrevRdmUse = bRdmUse; }   // 規則が読んで 0 に戻す
 ```
 - `bStepReal` = **既定 偽**。真にするのは 2 か所だけ: サーバーが本物の入力を使った枝（`ConsumeServerInput` の真ん中）と、本線の輪で入力の列を通らない自機の枝（スタンドアロン・リッスンの親 = 今の枝の並びの最後に `else` を足す・役の比べは足さない）。抜けの埋め・当て推量・固定の刻みでない道・自己試験・踏み直し（クライアント）は偽 = 数えない。
-- a（決めた後は離すまで数えない）= 規則が決めた時に `bRdmNeedRel = true`。🔴 案 B では買った後に手元の枠が回って品の番号が変わる = **解くのは「本物の入力の刻みで、買う長押しのビットが 0」の時だけ**（番号の変わりでも、入力が途切れて空の入力で踏んだ刻みでも解かない = F-1）。
+- a（決めた後は離すまで数えない）= ~~規則が決めた時に~~ 🔴 **満ちた刻みで**（今の形・下の「留め」）`bRdmNeedRel = true`。🔴 案 B では買った後に手元の枠が回って品の番号が変わる = **解くのは「本物の入力の刻みで、買う長押しのビットが 0」の時だけ**（番号の変わりでも、入力が途切れて空の入力で踏んだ刻みでも解かない = F-1）。
 - b（本物でない刻みは足しも戻しもしない）= `bStepReal`。入力なしで踏む刻み（`FCCInput()`）は `bRdmBuy` が偽 = 0 に戻る。
 - c（撃破と復帰の刻みに 0）= 規則が `Kill` と復帰の所で `RdmHoldN = 0`（`bRdmNeedRel` は立てない）。
 - d = クライアントの同じ欄は踏み直しで増えすぎる = だれも読まない（手元の輪は入力の側が手元のキーの時間で描く）。
 - g（0.68 秒まで縮みうる）= 受け入れて、形 A・100 ms で実測する。
-- 96 と比べるのは規則（`Rdm::HoldSteps`）。運動は cvar を読まない（台帳の予算 63 のまま）。
+- ~~96 と比べるのは規則~~ 🔴 **作った後の形（網の監査 2 巡目 破り 1・ビルド s4o）= 96 と比べるのは刻み（`RdmCountStep`）。「満ちた」は刻みの中で留める**: 96 に届いた刻みで `RdmFullItem`（品の番号 + 1）・`RdmFullN`・`RdmFullGuessN` を留め、その刻みで `bRdmNeedRel = true`・`RdmHoldN = 0`。留めがもう在る時は足さない（1 つだけ・`RdmFullBusyN` に数える）。規則は回りごとに留めを 1 つ読んで 0 に戻す。前の形（規則が回りごとに `RdmHoldN ≥ 96` を読む）は、96 に届いた刻みと離した刻みが同じ回りに入ると、読む前に 0 に戻り、買えも退けもしなかった（再現 `net_s4n_win2` = 届いた 2 回・満ちた 0 回）。比べる相手は定数 `Rdm::HoldSteps` = 運動は cvar を読まない（台帳の予算 63 のまま）。
+- 🔴 c の今の形（3 巡目 気づき 1・ビルド s4p）= 撃破・復帰の変わり目の回りに、数 `RdmHoldN` と一緒に **届いていた留めも捨てる**（`RdmDropFull`・「離すまで数えない」も解く = 押したままなら新しい状態で 0 から数え直す）。前の状態で満ちた長押しを、新しい状態で決めない = c の理由「0.8 秒は 1 つの状態の中で数える」のまま。
+- 計器（開発の確かめ）= 留めた回数 `RdmReachN` = 規則が読んだ「満ちた」+ 捨てた留め `RdmFullDropN`。`[CC-RDM-M]` のまとめの行に出し、`tools/net/xgear_rdm_stats.py` の行 g が比べる。出撃の瞬間に 0（秒読みの間の留めは出撃で捨てる）。
 
 #### E. 規則（新しいファイル `XGearCCRedeem.cpp`・`UXGearCCRules` の普通のメンバー関数・UFUNCTION 0・乱数 0）
 呼ぶ所 = `Tick` の `TickRespawn()` の前（`RRi & 16` の時だけ）。中の順:
 1. **入り**: 試合の時計の秒の境目ごとに、本体の機体（分身でない）全部へ +50 × `xgear.CCRdmIncomeK`。整数。得点が動く相（Playing と終盤）の間。倒れていても入る。
 2. **機体ごと・試合の番号 `DetSerial` の若い順**:
-   - 撃破・復帰の変わり目 → `RdmHoldN = 0`。
-   - `RdmHoldN ≥ 96` → 決める → `bRdmNeedRel = true`・`RdmHoldN = 0`。
+   - 撃破・復帰の変わり目 → `RdmHoldN = 0`・届いていた留めも捨てる（`RdmDropFull`・今の形）。
+   - ~~`RdmHoldN ≥ 96` → 決める → `bRdmNeedRel = true`・`RdmHoldN = 0`~~ 🔴 今の形 = 留め `RdmFullItem ≠ 0` → 決める → 留めを 0 に（`bRdmNeedRel` と数の 0 戻しは、満ちた刻みが済ませている）。
    - `RdmUseEdge > 0` → V（下）→ 0 に戻す。
    - ポーチの回りの見張り（下）。
 3. 持ち主だけの欄へ写す（変わった時だけ）。
