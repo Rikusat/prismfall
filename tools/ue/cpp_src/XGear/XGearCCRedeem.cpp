@@ -497,7 +497,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (GS->RdmCfg != RdmCfgV) { GS->RdmCfg = RdmCfgV; }
 		RdmLastSec = FMath::FloorToInt(MatchT());
 		if (Start > 0 && !bRdmStartGiven) { for (FHome& H : Homes) { RdmAddHash(H.P.Get(), Start, false); } }
-		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: 秒読みの間は試しの行をまだ読んでいない = ここで並びが決まる
+		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: 値段の組と試しの行を読んだ回り = ここで並びが決まる（枠は RdmBegin が 0 にしたまま = 0 を 0 にするだけ。秒読みの間は枠を置かない = 実装の監査 1 巡目 3-2）
 		bRdmStartGiven = true;   // 始めに足す額は 1 試合に 1 回（途中で切 → 入 でもう一度 足さない）
 		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f ストアが入（口 %d）: 値段の組 %d（コンデンサ %d・メガコンデンサ %d・砂時計 %d）・試しの行 %d・入り %d /秒・始めに足す額 %d ｜ 長押し %d 刻み・ポーチ %d つ・間 %.1f 秒"),
@@ -527,7 +527,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		UXGearCCMovement* M = P->Move;
 		FXGearCCRdmState& S = P->RdmS;
 		RdmSlotsStep(P);   // 🔴 段 4b: 枠を置く・空の枠に次の品（満ちた留めを読む前 = この回りの買い物は、この回りの枠で決める）
-		// c: 撃破の刻みと復帰の刻みに数を 0 に戻す（離すまで数えない印は立てない = 押したままなら 0 から数え直す）
+		// c: 撃破の刻みと復帰の刻みに数を 0 に戻す（離すまで数えない印は立てない。留めが在れば捨てて印も解く = 押したままなら 0 から数え直す / 留めがもう読まれていれば印は残る = 押し直し）
 		if (P->bDead != P->bRdmPrevDead)
 		{
 			P->bRdmPrevDead = P->bDead;

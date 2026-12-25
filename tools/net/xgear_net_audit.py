@@ -728,6 +728,8 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\tif (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; P->NetSkill.RdmFx |= 0; }\n", "\tif (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; }\n", "replace"),   # 3-5: 砂時計の効果の欄へ書く所が 2 つになる
             ("n10_rdm_store", "XGearCCRedeem.cpp", "RdmBuy(P, Item, 2);", "RdmBuy(P, Item, 0);", "replace"),   # 3-5: 人の長押しに「枠を見ない旗」が付く
             ("n10_rdm_store", "XGearCCTestRi.cpp", "\nstatic int32 _T75() { return XGearCC::Rdm::BuyNoSlot; }\n"),   # 3-5: 規則の台本の、出荷の版で空になる囲いの後ろに書く
+            ("n10_rdm_store", "XGearCCHUD.cpp", "\nstatic float _T76(const FXGearCCRdmState& S) { return S.SlotAt[0]; }\n"),   # 2 巡目 W-1: 手元のファイルが空の 5 秒の時刻（SlotAt）を読む
+            ("n10_rdm_store", "XGearCCTuning.h", "\nnamespace XGearCC { namespace Rdm { constexpr int32 BuyNoSlotB = BuyNoSlot; } }\n"),   # 2 巡目 W-1: 枠を見ない旗の定義のファイルに 2 つ目の読み
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T64(AXGearCCGameState* G) { G->RdmCfg = 1; }\n"),   # 手元が値段の組を書く
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T65(AXGearCCPawn* P) { P->RdmS.Hash += 100; }\n"),   # 手元が残高を書く
             ("n1_server_only_writes", "XGearCCSkills.cpp", "\nstatic void _T66(AXGearCCPawn* P) { FXGearCCRdmState& S = P->RdmS; (void)S; }\n"),   # 購入のファイルの外が、控えを書ける形で取る
