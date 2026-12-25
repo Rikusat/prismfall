@@ -11,7 +11,7 @@
   起こして待つ（短いジョブ）: … run <札> --dir <置き場> [--sec 560] -- <命令…>
   道具の入口の門（UE を起こす道具の頭で呼ぶ）: py -3 -X utf8 tools/xgear_job.py gate <何を起こすか> [--by-hand]
       Python からは  import xgear_job; xgear_job.gate("ready")   （断る時は sys.exit）
-  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 11 行）
+  確かめ   : py -3 -X utf8 tools/xgear_job.py --selftest      （UE は起こさない・偽の命令 12 行）
   余りの門だけ: py -3 -X utf8 tools/xgear_job.py disk <札> [--need-gb <GiB>]   （包みを通らない入口 = 窓の台本などの頭で呼ぶ・断る時は rc 7）
   🔴 C: の余りの門（Rb 2026-12-25）= 「今の余り − その種類のジョブで減る見込み ≥ 15 GiB」。見込みは札の頭の字で決まる（下の DISK_NEED）。
      枚の多い撮りなど、表より多く書くジョブは start に --need-gb <GiB> を付ける。ジョブの前と後の余りは <状態の置き場>/disk.log に残る。
@@ -64,16 +64,23 @@ HOSTS = {"claude.exe", "node.exe", "explorer.exe", "windowsterminal.exe", "openc
 BUSY = ("unrealeditor", "xgear5", "shadercompileworker", "unrealbuildtool", "automationtool", "unrealpak", "crashreportclient")
 MEM_FREE_MB, COMMIT_LEFT_MB, DISK_GB = 4500.0, 9000.0, 15.0   # tune8 の線（空き・コミット）+ Ric の 15 GB の線
 # 🔴 Rb 2026-12-25: 門は「今の余り − その種類のジョブで減る見込み ≥ DISK_GB」を見る（前 = 起こす前の余りだけ = 余り 16.5 で枚 118 の撮りを起こして線を下回った）。
-#   見込み（GiB）= 門の記録 gate.log（12-20〜12-25・1,216 行）の「次のジョブの始まりまでの余りの差」の、種類ごとの下から 5 % の所を 0.5 刻みに切り上げた数
-#   （重さ・場面の撮りは、ジョブと関係なく動く 3 GiB 級の揺れが混じるので下から 10 %）。出どころ = tools/look/beta/ri1/REPORT_ri1_s3_disk.md §2・§4。
+#   見込み（GiB）= 門の記録 gate.log（12-20〜12-25・1,216 行）の「次のジョブの始まりまでの余りの差」の、札の家族ごとの一番悪かった数を 0.5 刻みに切り上げた数
+#   （本数の多い家族 = 連写・同じ種・形 A・ビルドは下から 5 %）。出どころ = tools/look/beta/ri1/REPORT_ri1_s3_disk.md §2.3・§4。
+#   🔴 撮り（shot_*）は家族で大きく違う: 枚の多い連なり（12-20〜21 の shot_c*・shot_R*・shot_p*・shot_fx*）は 1 本で −2.2〜−4.9 = 知らない家族の撮りは 5.0。
 #   (札の頭の型, 種類の名前, 見込み)。上から順に当てる。どれにも当たらない札 = DISK_NEED_UNKNOWN（0 にしない）
 DISK_NEED = [
     (r"^shot_au", "HUD のはみ出しの撮り（枚 118）", 2.5),
     (r"^shot_.*(day|night|resp)$", "HUD の画素の撮り 1 組", 0.5),
-    (r"^shot_", "重さ・場面の撮り", 1.5),
+    (r"^shot_sh\d", "重さの撮り（shot_sh*・5 本とも 0）", 0.5),
+    (r"^shot_w", "重さ・場面の撮り（shot_w*・47 本・一番悪い −0.8）", 1.0),
+    (r"^shot_", "家族の分からない撮り（一番悪い −4.9）", 5.0),
     (r"^cap_", "場面の連写", 1.0),
     (r"^wfz", "世界の見えの撮り", 0.5),
-    (r"^room", "窓の 1 本", 0.5),
+    (r"^(gj_)?room", "窓の 1 本", 0.5),
+    (r"^w_", "重さの 1 本（w_*・19 本・一番悪い −0.1）", 0.5),
+    (r"^z\d*_det", "同じ種の基準 1 本", 0.5),
+    (r"^ort_", "ort_*（7 本・一番悪い −0.3）", 0.5),
+    (r"^fs_", "fs_*（6 本・一番悪い −0.5）", 1.0),
     (r"^(gj_)?build", "ビルド（開発の版）", 0.5),
     (r"^(gate_)?ship", "出荷の版のコンパイル", 0.5),
     (r"^(net_|gate_forma|forma)", "形 A の 1 本", 0.5),
@@ -85,7 +92,7 @@ DISK_NEED = [
     (r"^cont", "content の工程", 0.5),
     (r"^(pkg|cook|dist)", "梱包（記録に無い = 置き場の大きさからの見積り）", 8.0),
 ]
-DISK_NEED_UNKNOWN = 2.5   # 種類の分からない札 = 一番悪かった撮り（-2.4）を切り上げた数
+DISK_NEED_UNKNOWN = 5.0   # 種類の分からない札 = 一番悪かった撮り（−4.9）を切り上げた数。新しい種類のジョブは、1 本測ってから上の表に行を足す（--need-gb は上げるだけ）
 
 TH32CS_SNAPPROCESS = 0x2
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -577,8 +584,17 @@ def selftest():
     g3 = subprocess.run(me + ["disk", "room_x"], env=e10, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
     g4 = subprocess.run(me + ["disk", "room_x", "--need-gb", "2"], env=e10, capture_output=True, text=True, encoding="utf-8", errors="replace").returncode
     row(11, "余り 17.6: 枚 118 の撮り = 通る・--need-gb 4 = 断る ｜ 余りの門だけ（16.5）: 窓 = 通る・--need-gb 2 = 断る", (0, 7, 0, 7), (g1, g2, g3, g4))
-    print("[JOB-SELFTEST] %s %d / 11 行 ｜ 置き場 %s" % ("✅" if n_ok == 11 else "❌", n_ok, tmp))
-    return 0 if n_ok == 11 else 1
+    # ⑫ ジョブの前と後の余りの記録（disk.log）に、通ったジョブの行が在る（a1 = 1 本目・断られた shot_au_x は無い）
+    time.sleep(1.5)
+    try:
+        dl = open(os.path.join(st, "disk.log"), encoding="utf-8").read().splitlines()
+    except Exception:   # noqa: BLE001
+        dl = []
+    tags = [x.split("\t")[1] for x in dl if x.count("\t") >= 7]
+    row(12, "余りの記録 disk.log: 通ったジョブ a1・det_x の行が在る・断られた shot_au_x の行は無い・行に「前」「後」「差」が在る",
+        (True, True, False, True), ("a1" in tags, "det_x" in tags, "shot_au_x" in tags, bool(dl) and all(("前 " in x and "後 " in x and "差 " in x) for x in dl)))
+    print("[JOB-SELFTEST] %s %d / 12 行 ｜ 置き場 %s" % ("✅" if n_ok == 12 else "❌", n_ok, tmp))
+    return 0 if n_ok == 12 else 1
 
 
 def _bash():

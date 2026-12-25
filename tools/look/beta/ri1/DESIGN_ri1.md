@@ -1556,9 +1556,9 @@ CC から足す案（Rb に聞く事 = §16.11）:
 #### 段 4 の頭 = スキャンで印が付いた敵のシールドを見せる（この回は書くだけ・コードは段 4）
 
 今の作り（コードで読んだ事実・2026-12-25）:
-- スキャンの印の HP = チームの器 `AXGearCCTeamState::Marks`（自チームだけに届く）の要素 `FXGearCCMark::TargetHP`。サーバーが `ServerSetHP` で毎刻み書く。載せるのは **HP を載せてよい印の間だけ**（`HpEndTime`・サーバーだけの欄）= `MarkFor(…, bWithHP = true)` で付けた印 = オペレーターのリコンスキャン（`XGearCCSkills.cpp:1652`）・奥の手の印（`XGearCCRules.cpp:1329`・`2039`）・台本。ドローンの張り付きと「分身を撃った」印（`bWithHP = false`）には HP を載せない。外す口 = `xgear.CCMarkHP 0`。
+- スキャンの印の HP = チームの器 `AXGearCCTeamState::Marks`（自チームだけに届く）の要素 `FXGearCCMark::TargetHP`。サーバーが `ServerSetHP` で毎刻み書く。載せるのは **HP を載せてよい印の間だけ**（`HpEndTime`・サーバーだけの欄）= `MarkFor(…, bWithHP = true)` で付けた印。🔴 製品の道でこれを呼ぶのは **オペレーターのリコンスキャンの 1 か所だけ**（`XGearCCSkills.cpp:1652`）。残りの 3 か所（`XGearCCRules.cpp:1329`・`2039`・`XGearCCSkills.cpp:1957`）は規則の台本の中（試しの bot に付ける）。ドローンの張り付きと「分身を撃った」印（`bWithHP = false`）には HP を載せない。外す口 = `xgear.CCMarkHP 0`。
 - 読む所（手元）= 頭上の棒 `XGearCCCombatView6.cpp:1609`・`1645`・印の残りの時間 `XGearCCCombatView.cpp:532`・音 `XGearCCSoundRole.cpp:943`。
-- 🔴 スキャンは影分身に印を付けない（`XGearCCSkills.cpp:1650` = 「影分身は映らない = 見破れる」）。影分身はシールドを持てない（`XGearCCRules.cpp:315`）。= **印の付いた相手は必ず本体** = シールドの段を足しても「段の有り無しで本体が分かる」新しい漏れは出ない（印が付いた時点で本体と分かっている = 前からの決まり）。
+- 🔴 スキャンは影分身に印を付けない（`XGearCCSkills.cpp:1650` = 「影分身は映らない = 見破れる」）。影分身はシールドを持てない（`XGearCCRules.cpp:315`）。= 既定（`xgear.CCMarkHP 1`）では **HP つきの印の相手は必ず本体** = シールドの段を足しても「段の有り無しで本体が分かる」新しい漏れは出ない（印が付いた時点で本体と分かっている = 前からの決まり）。🔸 既定でない `xgear.CCMarkHP 2`（全部の印に HP を載せる）では、「分身を撃った」印が奥の手の分身（撃つ分身）に付き得る = その時、シールドの段の有り無しで本体が分かる。→ `TargetSh` は `CCMarkHP 2` でも **スキャンの印（`HpEndTime` の内）だけ**に載せる形にし、段 4 の設計の監査で監査役に読ませる。
 
 作る形（案・段 4 の設計の監査で詰める）:
 1. `FXGearCCMark` に欄 `TargetSh`（−1 = 届けない・0〜16383）を足す。🔴 `USTRUCT` の欄を足すと同じ種の試合がずれる恐れ（記憶 `ustruct-shifts-det`）= 平たい欄で足し、同じ種の基準 8 本を回す。口が切の時（`xgear.CCRi` のビット 8 が 0）は −1 のまま = 前と 1 バイトも違わない事を形 A の通信量で見る。
