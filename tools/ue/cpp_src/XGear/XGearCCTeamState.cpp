@@ -152,7 +152,7 @@ void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 Mark
 		if (M.TargetHP != H) { M.TargetHP = H; }
 		// 🔴 RI1 段 4 の頭（Rb 2026-12-25・DESIGN_ri1.md §16.15）: スキャンの印（HpEndTime の内）の間だけ、HP と一緒にエナジーシールドの残りも載せる。配る相手 = この器（味方だけ）= HP の棒と同じ
 		//   MarkShMode 0 = 載せない（口 xgear.CCRi の 8 が切・xgear.CCMarkSh 0）/ 1 = スキャンの印だけ（xgear.CCMarkHP 2 でも広げない・xgear.CCMarkHP 0 なら載せない）/ 2 = 漏らす口（開発の版だけ = 陰性対照: 印の全部に載せる）
-		const bool bWantSh = (MarkShMode == 2) || (MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime);
+		const bool bWantSh = (MarkShMode == 2) || (MarkShMode == 1 && (MarkHpMode == 1 || MarkHpMode == 2) && Now < M.HpEndTime);
 		const int16 S = (bWantSh && M.Target && !M.Target->bDead) ? int16(FMath::Clamp(FMath::CeilToInt(M.Target->ShieldSum()), 0, 16383)) : int16(-1);
 		if (M.TargetSh != S) { M.TargetSh = S; }
 	}

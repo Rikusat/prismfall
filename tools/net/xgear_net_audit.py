@@ -370,11 +370,11 @@ def audit(src, reg):
         bad.append("SendFoeHP の詰めた値のシールドのビットが、口の 8 の枝の外に在る（口が切の時に前と違う値を送る）")
     ts = F.get("XGearCCTeamState.cpp", "")
     m = re.search(r"const bool bWantSh = ([^;]*);", ts)
-    if not (m and re.fullmatch(r"\(MarkShMode == 2\) \|\| \(MarkShMode == 1 && MarkHpMode != 0 && Now < M\.HpEndTime\)", m.group(1).strip())):
+    if not (m and re.fullmatch(r"\(MarkShMode == 2\) \|\| \(MarkShMode == 1 && \(MarkHpMode == 1 \|\| MarkHpMode == 2\) && Now < M\.HpEndTime\)", m.group(1).strip())):
         bad.append("印のシールドを載せる門（bWantSh）が「スキャンの印（HpEndTime の内）だけ」の形でない = %s" % (m.group(1).strip()[:90] if m else "式が無い"))
     if not re.search(r"\(bWantSh && M\.Target && !M\.Target->bDead\)[^;]*ShieldSum\(\)[^;]*: int16\(-1\);", ts):
         bad.append("印のシールドの値が、門（bWantSh）の外で −1 に戻っていない")
-    if len(re.findall(r"\bTargetSh\s*=[^=]", "\n".join(F[f_] for f_ in F if f_.endswith(".cpp")))) != 1:
+    if len(re.findall(r"\bTargetSh\s*(?:=[^=]|\+=|-=|\*=|\+\+|--)", "\n".join(F[f_] for f_ in F if f_.endswith(".cpp")))) != 1:
         bad.append("TargetSh へ書く所が 1 つでない（XGearCCTeamState.cpp の ServerSetHP だけのはず）")
     sk_ = F.get("XGearCCSkills.cpp", "")
     if not re.search(r"int32 UXGearCCRules::MarkShModeNow\(\) const \{ return \(\(RRi & 8\) != 0 && GXGearCCMarkSh != 0\) \? \(\(GXGearCCMarkShBug != 0\) \? 2 : 1\) : 0; \}", sk_):
@@ -383,7 +383,7 @@ def audit(src, reg):
         bad.append("漏らす口 xgear.CCMarkShBug が、出荷の版で定数 0 になっていない")
     rows.append({"key": "n10_ri_shield", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "エナジーシールドの量が、持ち主だけの器（NetSkill）・味方だけの器（AllyHP）・当てた本人への口の中にしか無い・分身には送らない", "where": bad[:6]})
     # 🔴 監査 2 巡目 h の 1・3: サーバーの量の読み手（ShieldL・ShieldSum(）と、当てた本人への口の呼び手の数に歯止め。増えたら、増えた所が全員向けの欄へ詰めていないかを監査役が読んでから数を上げる
-    sh_rd = {"XGearCCRules.cpp": 12, "XGearCCSkills.cpp": 2, "XGearCCGameMode.cpp": 3, "XGearCCTestRi.cpp": 16, "XGearCCPawn.h": 2, "XGearCCTeamState.cpp": 1}   # 🔴 2026-12-25 夕（RI1 段 4 の頭）: TeamState +1 = スキャンの印のシールドを書く式（味方だけの器・HpEndTime の内）/ GameMode +1 = リグ mark: の記録 / TestRi +3 = 台本 79   # 2026-12-25 の数（規則 = 足す・引く・Kill・漏らす口 / Skills = SendFoeHP・器 / GameMode = リグ / TestRi = 台本 78 / Pawn.h = 宣言）
+    sh_rd = {"XGearCCRules.cpp": 12, "XGearCCSkills.cpp": 2, "XGearCCGameMode.cpp": 3, "XGearCCTestRi.cpp": 19, "XGearCCPawn.h": 2, "XGearCCTeamState.cpp": 1}   # 🔴 2026-12-25 夕（RI1 段 4 の頭）: TeamState +1 = スキャンの印のシールドを書く式（味方だけの器・HpEndTime の内）/ GameMode +1 = リグ mark: の記録 / TestRi +3 = 台本 79   # 2026-12-25 の数（規則 = 足す・引く・Kill・漏らす口 / Skills = SendFoeHP・器 / GameMode = リグ / TestRi = 台本 78 / Pawn.h = 宣言）
     bad = []
     seen_rd = 0
     for f in sorted(F):
@@ -397,6 +397,53 @@ def audit(src, reg):
     if n_ != 2:
         bad.append("ClientFoeHP( の呼び手が %d 行（2 のはず = SendFoeHP と、開発の版だけの漏らす口）= %s" % (n_, "・".join(w_[:6])))
     rows.append({"key": "n10_ri_shield_readers", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "エナジーシールドのサーバーの量の読み手がファイルごとの線の内・当てた本人への口の呼び手が 2 つ", "where": bad[:6]})
+    # 🔴 RI1 段 4 の頭・網の監査 1 巡目（道具の抜け 1〜5）: 印のシールドの門の「入力」の見張り。門の式（bWantSh）は HpEndTime を読む = HpEndTime を立てる呼び手が増えると、HP とシールドの両方が黙って広がる
+    #   数を上げる時 = 増えた呼び手が「スキャンと同じ扱いでよいか」を監査役が読んでから
+    bad = []
+    mk_true = {"XGearCCSkills.cpp": 2, "XGearCCRules.cpp": 8, "XGearCCTestRi.cpp": 1}   # 2026-12-25 夜の数: 製品 1（スキャン = Skills）+ 規則の台本（18 = Skills 1 / 31・38・45・46 = Rules 8 / 79 = TestRi 1）。RigMark は引数を渡すだけ
+    for f in sorted(F):
+        n_ = len(re.findall(r"\bMarkFor\([^;]*,\s*true\)", F[f]))
+        if n_ != mk_true.get(f, 0):
+            bad.append("%s: MarkFor(…, true) = HP を載せてよい印の呼び手が %d 個（決めた数 %d）" % (f, n_, mk_true.get(f, 0)))
+    n_ = sum(len(re.findall(r"\bServerMark\([^;]*,\s*true\)", F[f])) for f in F)
+    if n_ != 0:
+        bad.append("ServerMark(…, true) を直に呼ぶ所が %d 個（0 のはず = HP を載せてよい印は MarkFor の道だけ）" % n_)
+    he = {f: len(re.findall(r"\bHpEndTime\s*(?:=[^=]|\+=|-=|\*=|\+\+|--)", F[f])) for f in F}
+    he = {f: n for f, n in he.items() if n}
+    if he != {"XGearCCTeamState.cpp": 2, "XGearCCTeamState.h": 1}:
+        bad.append("HpEndTime へ書く所が決めた形でない（器の ServerMark の 2 つ + 宣言の初めの値だけのはず）= %s" % he)
+    if not re.search(r"if \(It->bDead \|\| It->bIsDecoy \|\| It->Team == P->Team\) \{ continue; \}\s*\n[^\n]*\n\s*MarkFor\(P->Team, \*It, Skill::ScanSec, true\);", sk_):
+        bad.append("スキャンの印の手前の「倒れた機体・影分身・味方を飛ばす」行が無い（分身に HP とシールドつきの印が付く = 見分けになる）")
+    if sum(len(re.findall(r"->ServerSetHP\(", F[f])) for f in F) != 1 or "Ts->ServerSetHP(L, GXGearCCMarkHP, MarkShModeNow(), Now());" not in sk_:
+        bad.append("ServerSetHP の呼び手が 1 つでないか、印のシールドの載せ方に MarkShModeNow() を渡していない")
+    m = re.search(r"struct FXGearCCMark\s*\{(.*?)\n\};", F.get("XGearCCTeamState.h", ""), re.S)
+    body = m.group(1) if m else ""
+    flds = [(a_.strip(), c_) for a_, b_, c_ in re.findall(r"UPROPERTY\(([^)]*)\)\s*([^;=]+?)\s+(\w+)\s*(?:=[^;]*)?;", body)]
+    if flds != [("", "Target"), ("", "EndTime"), ("NotReplicated", "HpEndTime"), ("", "TargetHP"), ("", "TargetSh")] or body.count(";") != 5:
+        bad.append("FXGearCCMark の欄の一覧が決めた 5 つでない（Target・EndTime・HpEndTime〔複製しない〕・TargetHP・TargetSh）= %s・「;」%d 個" % (["%s%s" % (c_, "〔%s〕" % a_ if a_ else "") for a_, c_ in flds], body.count(";")))
+    mk_rd = {"XGearCCHUD.cpp": 1, "XGearCCPawn.cpp": 2, "XGearCCTeamState.cpp": 3, "XGearCCTeamState.h": 2, "XGearCCTestRi.cpp": 6}   # 2026-12-25 夜の数: HUD = 頭上の段 / Pawn = 計器 [CC-SHV] の 2 行 / 器 = 書く式と読み口 / TestRi = 台本 79
+    for f in sorted(F):
+        n_, w_ = count(F, [f], r"\bMarkSh\(|\bTargetSh\b")
+        if n_ > mk_rd.get(f, 0):
+            bad.append("%s: 印のシールドの読み手（MarkSh(・TargetSh）が %d 行（線 %d）= %s" % (f, n_, mk_rd.get(f, 0), "・".join(x.split(":")[1] for x in w_[:8])))
+    if not re.search(r"void UXGearCCRules::RigMark\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n[^\n]*MarkFor\([^\n]*\n#endif\s*\n\}", sk_):
+        bad.append("試しの口 RigMark の中身が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の中に無い")
+    gm_ = F.get("XGearCCGameMode.cpp", "")
+    i_ = gm_.find('What.StartsWith(TEXT("mark:"))')
+    st_ = []
+    for l_ in (gm_[:i_].split("\n") if i_ >= 0 else []):
+        t_ = l_.strip()
+        if t_.startswith("#if"):
+            st_.append(t_)
+        elif t_.startswith("#else") or t_.startswith("#elif"):
+            if st_:
+                st_[-1] = "ELSE " + st_[-1]
+        elif t_.startswith("#endif"):
+            if st_:
+                st_.pop()
+    if i_ < 0 or not any(x.startswith("#if !UE_BUILD_SHIPPING") for x in st_):
+        bad.append("リグ mark: が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の中に無い（%s）" % ("行が無い" if i_ < 0 else "囲いの外"))
+    rows.append({"key": "n10_ri_mark_gate", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "印の HP とシールドの門の入力: HP を載せてよい印（HpEndTime）を立てる呼び手の数・スキャンの分身飛ばし・載せ方の引数・印の欄の一覧・読み手の数・試しの口の囲い", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShield\w*|\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b|\bMarkSh\w*\b|\bTargetSh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
     row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
@@ -481,11 +528,22 @@ def selftest(reg):
             ("n17_ri_shield_bot", "XGearCCBotBrain.cpp", "\nstatic int32 _T56(const AXGearCCPawn* P) { const auto& N = P->NetSkill; return int32(N.Shield); }\n"),   # 監査 2 巡目 h-4: 別名で読む
             ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated)\n\tuint16 ShieldSeen = 0;\n"),   # 監査 1 巡目 気づき 4: UPROPERTY が前の行に在る宣言
             ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T53(const FXGearCCSkillState::FFoeHpSlot& S) { return S.BrokeAt; }\n"),   # 監査 1 巡目 気づき 4: bot の目が割れた時刻を読む
-            ("n10_ri_shield", "XGearCCTeamState.cpp", "(MarkShMode == 1 && MarkHpMode != 0)", "(MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime)", "replace"),   # RI1 段 4 の頭: スキャンの印が切れた後も載せる
+            ("n10_ri_shield", "XGearCCTeamState.cpp", "(MarkShMode == 1 && (MarkHpMode == 1 || MarkHpMode == 2))", "(MarkShMode == 1 && (MarkHpMode == 1 || MarkHpMode == 2) && Now < M.HpEndTime)", "replace"),   # RI1 段 4 の頭: スキャンの印が切れた後も載せる
             ("n10_ri_shield", "XGearCCPawn.h", "\n\tUPROPERTY(Replicated) int16 SeenSh = -1;\n"),   # 全員向けの欄に印のシールド
             ("n10_ri_shield", "XGearCCSkills.cpp", "\nstatic void _T57(FXGearCCMark& M) { M.TargetSh = 5; }\n"),   # 器の外から書く
             ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic int32 _T58(const AXGearCCTeamState* T, const AXGearCCPawn* P) { return T->MarkSh(P, 0.f); }\n"),   # bot の目が印のシールドを読む
             ("n17_ri_shield_bot", "XGearCCBotBrain.cpp", "\nstatic int32 _T52(const AXGearCCPawn* Me, AXGearCCPawn* O) { const FVector2f* H = Me->HitSeenSh.Find(O); return H ? int32(H->X) : 0; }\n"),   # bot の頭が当てた記録のシールドを読む
+            # 🔴 RI1 段 4 の頭・網の監査 1 巡目（道具の抜け 1〜5）の陰性対照
+            ("n10_ri_shield", "XGearCCTeamState.cpp", "(MarkShMode == 1 && MarkHpMode != 0 && Now < M.HpEndTime)", "(MarkShMode == 1 && (MarkHpMode == 1 || MarkHpMode == 2) && Now < M.HpEndTime)", "replace"),   # 直し 3 の前の式（xgear.CCMarkHP 3 で HP は −1 のままシールドだけ載る）
+            ("n10_ri_shield", "XGearCCSkills.cpp", "\nstatic void _T61(FXGearCCMark& M) { M.TargetSh += 5; }\n"),   # 器の外から += で書く
+            ("n10_ri_mark_gate", "XGearCCSkills.cpp", "Ts->ServerMark(Tg, Now() + 0.5f, true);", "Ts->ServerMark(Tg, Now() + 0.5f, false);", "replace"),   # ドローンの張り付きの印を HP つきにする
+            ("n10_ri_mark_gate", "XGearCCSkills.cpp", "\nstatic void _T59(UXGearCCRules* R, AXGearCCPawn* P) { R->MarkFor(0, P, 3.f, true); }\n"),   # HP を載せてよい印の呼び手が 1 つ増える
+            ("n10_ri_mark_gate", "XGearCCSkills.cpp", "Ts->ServerSetHP(L, GXGearCCMarkHP, 1, Now());", "Ts->ServerSetHP(L, GXGearCCMarkHP, MarkShModeNow(), Now());", "replace"),   # 載せ方に定数を渡す（口が切でも載る）
+            ("n10_ri_mark_gate", "XGearCCSkills.cpp", "if (It->bDead || It->Team == P->Team) { continue; }", "if (It->bDead || It->bIsDecoy || It->Team == P->Team) { continue; }", "replace"),   # スキャンが分身を飛ばさない
+            ("n10_ri_mark_gate", "XGearCCTeamState.h", "UPROPERTY() int16 TargetSh = -1; UPROPERTY() uint16 ShLeft = 0;", "UPROPERTY() int16 TargetSh = -1;", "replace"),   # 印に別名の欄を足す（名前の型に当たらない名前）
+            ("n10_ri_mark_gate", "XGearCCPawn.cpp", "\nstatic int32 _T60(const AXGearCCTeamState* T, const AXGearCCPawn* P) { return T->MarkSh(P, 0.f); }\n"),   # 印のシールドの読み手が増える
+            ("n10_ri_mark_gate", "XGearCCSkills.cpp", "#if 1\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "#if !UE_BUILD_SHIPPING\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "replace"),   # RigMark の囲いを外す
+            ("n10_ri_mark_gate", "XGearCCGameMode.cpp", "#if 1   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "#if !UE_BUILD_SHIPPING   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "replace"),   # リグ mark: の囲いを外す
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}

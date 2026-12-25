@@ -187,7 +187,7 @@ namespace
 		bool bGoneChecked = false; bool bGoneOk = false;
 		// 78（RI1 段 3・エナジーシールド）
 		float ShT0 = 0.f, ShHp0 = 0.f, ShHold0 = 0.f; int32 ShOk = 0, ShNg = 0; uint8 ShBrk0 = 0;
-		int32 MkLag = 0, MkSeen = 0;   // 79（RI1 段 4 の頭）: 印のシールドが本当の量と違った刻み・比べた刻み
+		int32 MkLag = 0, MkSeen = 0, MkSeenOff = 0, MkLagOff = 0, MkSkip = 0; float MkT0 = 0.f, MkEnd = 0.f;   // 79（RI1 段 4 の頭）: 印のシールドが本当の量と違った刻み・比べた刻み
 		int32 SelfTouchFrames = 0, SelfSlowFrames = 0;
 		// 73
 		TArray<TWeakObjectPtr<AXGearCCPawn>> Dec; float DecT = -1.f;
@@ -570,14 +570,18 @@ bool UXGearCCRules::TickTestRi()
 		if (GRi.Step == 0)
 		{
 			if (T < 4.f) { return true; }
-			AXGearCCPawn* A = Pick(0, -1, {});
-			if (!A) { Fail(TEXT("アサルトの bot が居ない")); return true; }
+			// 🔴 監査 1 巡目 記録 5: 本物のスキャンの段のために、スキャンする側（オペレーター）を先に選び、見る側は同じチームから選ぶ（オペレーターの居ないチームが在る）
+			AXGearCCPawn* Op0 = Pick(3, -1, {});
+			if (!Op0) { Fail(TEXT("オペレーターの bot が居ない（本物のスキャンの段）")); return true; }
+			AXGearCCPawn* A = nullptr;
+			for (int32 Rl : { 0, 1, 2, 4, 3 }) { A = Pick(Rl, Op0->Team, { Op0 }); if (A) { break; } }
+			if (!A) { Fail(TEXT("見る側の bot（オペレーターと同じチーム）が居ない")); return true; }
 			AXGearCCPawn* V = nullptr;
-			for (int32 Rl : { 2, 3, 0, 4 }) { V = Pick(Rl, 1 - A->Team, { A }); if (V) { break; } }
+			for (int32 Rl : { 2, 3, 0, 4 }) { V = Pick(Rl, 1 - A->Team, { A, Op0 }); if (V) { break; } }
 			if (!V) { Fail(TEXT("印を付けられる側の bot（相手チーム・ディフェンダーでない）が居ない")); return true; }
 			int64 Tr = 0;
 			if (!RiTFindSite(W, 6.f, 0.f, 14.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("置く所が見つからない")); return true; }
-			AddMon(A, TEXT("見る側")); AddMon(V, TEXT("印を付けられる側"));
+			AddMon(A, TEXT("見る側")); AddMon(V, TEXT("印を付けられる側")); AddMon(Op0, TEXT("スキャンする側"));
 			Put(A, GRi.C, GRi.Yaw);
 			Put(V, GRi.C + FRotator(0.f, GRi.Yaw, 0.f).Vector() * 1200.f, GRi.Yaw + 180.f);
 			GRi.ShT0 = Tn; GRi.Step = 1;
@@ -589,37 +593,58 @@ bool UXGearCCRules::TickTestRi()
 		HoldOthers();
 		if (!A->bDead) { A->SetDrive(0.f, 0.f, true); Quiet(A); }
 		if (!V->bDead) { V->SetDrive(0.f, 0.f, true); Quiet(V); }
+		if (AXGearCCPawn* Op79 = MonP(2)) { if (!Op79->bDead && Op79->Move) { Op79->SetDrive(0.f, 0.f, true); Quiet(Op79); } }   // スキャンする側（段 7 から）
 		const float Tl = Tn - GRi.ShT0;
 		const AXGearCCTeamState* TsA = TeamSt[FMath::Clamp(int32(A->Team), 0, 1)].Get();   // 見る側の器（ここに印が載る）
 		const AXGearCCTeamState* TsV = TeamSt[FMath::Clamp(int32(V->Team), 0, 1)].Get();   // 印を付けられた側の器（何も足されない）
 		if (!TsA || !TsV) { Fail(TEXT("チームの器が無い")); return true; }
 		const bool bShOn = ((RRi & 8) != 0);                                    // シールドが足せる
-		const bool bMkOn = (MarkShModeNow() != 0 && MarkHpModeNow() != 0);      // 印にシールドを載せる（期待は「スキャンの印だけ」の形 = 漏らす口でも期待は変えない）
+		const bool bHpOn = (MarkHpModeNow() == 1 || MarkHpModeNow() == 2);     // 印に HP を載せる設定（1 = スキャンの印だけ / 2 = 印の全部。ほかの値 = 載せない = 監査 1 巡目 直し 3）
+		const bool bMkOn = (MarkShModeNow() != 0 && bHpOn);      // 印にシールドを載せる（期待は「スキャンの印だけ」の形 = 漏らす口でも期待は変えない）
 		const int32 ShNow = FMath::Clamp(FMath::CeilToInt(V->ShieldSum()), 0, 16383);
 		auto Exp = [&](int32 X) -> int32 { return bMkOn ? X : -1; };
 		const FXGearCCMark* Mk = nullptr;
 		for (const FXGearCCMark& M : TsA->Marks) { if (M.Target == V) { Mk = &M; break; } }
 		const int32 MSh = Mk ? int32(Mk->TargetSh) : -9, MHp = Mk ? Mk->TargetHP : -9;
 		// 毎刻み: スキャンの印の内（置いてから 0.3〜3.3 秒）は、印のシールド = 本当の量（前の刻みに書かれた値が、この刻みの量と違う = 遅れ）
-		if (GRi.Step >= 2 && GRi.Step <= 5 && Tl < 3.2f && Mk && bMkOn) { ++GRi.MkSeen; if (MSh != ShNow) { ++GRi.MkLag; } }
+		// 🔴 監査 1 巡目 記録 2・4: 印の切れ目をまたいで毎刻み比べる。HP を載せてよい印の内（MkT0〜MkEnd）= 本当の量 / 外・載せない設定 = −1。置いた直後と切れ目の ±0.05 秒は数えない（前の回りに書かれた値を読むので）
+		if (GRi.Step >= 2 && GRi.Step <= 10 && Mk && !V->bDead)
+		{
+			const bool bEdge = (Tn < GRi.MkT0 + 0.05f) || (FMath::Abs(Tn - GRi.MkEnd) <= 0.05f);
+			if (bEdge) { ++GRi.MkSkip; }
+			else if (Tn < GRi.MkEnd && bMkOn) { ++GRi.MkSeen; if (MSh != ShNow) { ++GRi.MkLag; } }
+			else { ++GRi.MkSeenOff; if (MSh != -1) { ++GRi.MkLagOff; } }
+		}
+		// 🔴 監査 1 巡目 記録 3: 相手の器（印を付けられた側のチーム）= 見る側に HP の無い印が付いている。そこにシールドは載らない（xgear.CCMarkHP 2 で HP は載るが、シールドは広げない）・印を付けられた側の自分の行は無い
+		auto ChkOther = [&](const TCHAR* What)
+		{
+			const int32 ASh = FMath::Clamp(FMath::CeilToInt(A->ShieldSum()), 0, 16383), AHp = FMath::CeilToInt(FMath::Max(A->HP, 0.f));
+			const int32 OSh = TsV->MarkSh(A, Tn), OHp = TsV->MarkHP(A, Tn);
+			Chk(TsV->IsMarked(A, Tn) && OSh == -1 && OHp == ((MarkHpModeNow() == 2) ? AHp : -1) && ASh == (bShOn ? 200 : 0) && TsV->MarkSh(V, Tn) < 0 && TsV->MarkHP(V, Tn) < 0, What,
+			    FString::Printf(TEXT("相手の器: 見る側の印が在る %d・その印のシールド %d（−1 のはず・本当の量 %d）・その印の HP %d（本当 %d）｜ 自分の行: シールド %d・HP %d ｜ 印の数 %d"),
+			                    TsV->IsMarked(A, Tn) ? 1 : 0, OSh, ASh, OHp, AHp, TsV->MarkSh(V, Tn), TsV->MarkHP(V, Tn), TsV->Marks.Num()));
+		};
 		auto End = [&](const TCHAR* Kind)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79 まとめ（%s・口 %d・印の HP の載せ方 %d・印のシールドの載せ方 %d）: %s ✅ %d / %d ｜ ❌ %d ｜ 印のシールドを毎刻み比べた %d 刻み・違った %d 刻み"), T, Kind, RRi, MarkHpModeNow(), MarkShModeNow(),
-			       GRi.ShNg == 0 ? TEXT("✅") : TEXT("❌"), GRi.ShOk, GRi.ShOk + GRi.ShNg, GRi.ShNg, GRi.MkSeen, GRi.MkLag);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79 まとめ（%s・口 %d・印の HP の載せ方 %d・印のシールドの載せ方 %d）: %s ✅ %d / %d ｜ ❌ %d ｜ 印のシールドを毎刻み比べた %d 刻み・違った %d 刻み ｜ 印の外か載せない設定で −1 を比べた %d 刻み・違った %d 刻み ｜ 境目で数えなかった %d 刻み"), T, Kind, RRi, MarkHpModeNow(), MarkShModeNow(),
+			       GRi.ShNg == 0 ? TEXT("✅") : TEXT("❌"), GRi.ShOk, GRi.ShOk + GRi.ShNg, GRi.ShNg, GRi.MkSeen, GRi.MkLag, GRi.MkSeenOff, GRi.MkLagOff, GRi.MkSkip);
 			GRi.Step = 99;
 		};
 		if (GRi.Step == 1 && Tl >= 0.3f)
 		{
 			const float G = ShieldGrant(V, 400.f);
-			MarkFor(A->Team, V, 3.0f, true);   // スキャンと同じ口（HP を載せてよい印）
+			MarkFor(A->Team, V, 3.0f, true); GRi.MkT0 = Tn; GRi.MkEnd = Tn + 3.0f * ((V->RoleIdx == 4) ? Skill::ThinShadowK : 1.f);   // スキャンと同じ口（HP を載せてよい印）
+			const float Ga = ShieldGrant(A, 200.f);
+			MarkFor(V->Team, A, 6.0f, false);   // 🔴 監査 1 巡目 記録 3: 見る側にも、相手のチームから HP の無い印 6.0 秒（+ シールド 200）= 相手の器の印にシールドが載らない事を、印が在る形で確かめる
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79: 見る側に足す 200 の返り %.0f（シールド %.0f）・相手のチームから HP の無い印 6.0 秒"), T, Ga, A->ShieldSum());
 			Chk(bShOn ? FMath::IsNearlyEqual(G, 400.f, 0.01f) : FMath::IsNearlyEqual(G, 0.f, 0.01f), TEXT("足す 400 → スキャンの印 3.0 秒"), FString::Printf(TEXT("足す 400 の返り %.0f・シールド %.0f（口の 8 %s）"), G, V->ShieldSum(), bShOn ? TEXT("入") : TEXT("切")));
 			GRi.Step = 2;
 		}
 		else if (GRi.Step == 2 && Tl >= 0.5f)
 		{
 			const int32 HpC = FMath::CeilToInt(FMath::Max(V->HP, 0.f));
-			Chk(Mk && MHp == ((MarkHpModeNow() != 0) ? HpC : -1) && MSh == Exp(bShOn ? 400 : 0), TEXT("印に HP とシールドが載った"), FString::Printf(TEXT("印の HP %d（本当 %d）・印のシールド %d（本当 %d・期待 %d）"), MHp, HpC, MSh, ShNow, Exp(bShOn ? 400 : 0)));
-			Chk(TsV->MarkSh(V, Tn) < 0 && TsV->MarkSh(A, Tn) < 0 && TsV->MarkHP(V, Tn) < 0, TEXT("印を付けられた側の器には何も足されない"), FString::Printf(TEXT("相手の器の印: 自分 %d・見る側 %d（シールド）・自分の HP %d ｜ 印の数 %d"), TsV->MarkSh(V, Tn), TsV->MarkSh(A, Tn), TsV->MarkHP(V, Tn), TsV->Marks.Num()));
+			Chk(Mk && MHp == (bHpOn ? HpC : -1) && MSh == Exp(bShOn ? 400 : 0), TEXT("印に HP とシールドが載った"), FString::Printf(TEXT("印の HP %d（本当 %d）・印のシールド %d（本当 %d・期待 %d）"), MHp, HpC, MSh, ShNow, Exp(bShOn ? 400 : 0)));
+			ChkOther(TEXT("相手の器: HP の無い印（見る側に付けた）にシールドは載らない・自分の行は無い"));
 			GRi.ShHp0 = V->HP;
 			ApplyDamage(V, 150.f, A, TEXT("台本 79"));
 			GRi.Step = 3;
@@ -633,7 +658,7 @@ bool UXGearCCRules::TickTestRi()
 		else if (GRi.Step == 4 && Tl >= 0.9f)
 		{
 			const int32 HpC = FMath::CeilToInt(FMath::Max(V->HP, 0.f));
-			Chk(Mk && MSh == Exp(0) && ShNow == 0 && MHp == ((MarkHpModeNow() != 0) ? HpC : -1), TEXT("割れた = 印のシールド 0（HP は載ったまま）"), FString::Printf(TEXT("当てる 400 の後: 印のシールド %d（本当 %d・期待 %d）・印の HP %d（本当 %d）"), MSh, ShNow, Exp(0), MHp, HpC));
+			Chk(Mk && MSh == Exp(0) && ShNow == 0 && MHp == (bHpOn ? HpC : -1), TEXT("割れた = 印のシールド 0（HP は載ったまま）"), FString::Printf(TEXT("当てる 400 の後: 印のシールド %d（本当 %d・期待 %d）・印の HP %d（本当 %d）"), MSh, ShNow, Exp(0), MHp, HpC));
 			MarkFor(A->Team, V, 6.0f, false);   // HP の無い印（ドローンの張り付き・分身の割れと同じ）で延ばす = 印は 6.9 秒まで・スキャンの印は 3.3 秒まで
 			const float G = ShieldGrant(V, 300.f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79: HP の無い印 6.0 秒で延ばした・足す 300 の返り %.0f（シールド %.0f）"), T, G, V->ShieldSum());
@@ -655,9 +680,42 @@ bool UXGearCCRules::TickTestRi()
 		}
 		else if (GRi.Step == 7 && Tl >= 4.0f)
 		{
-			Chk(GRi.MkLag == 0 && (GRi.MkSeen > 0 || !bMkOn), TEXT("スキャンの印の内 = 毎刻み 本当の量と同じ（遅れ 0）"), FString::Printf(TEXT("比べた %d 刻み・違った %d 刻み"), GRi.MkSeen, GRi.MkLag));
-			Chk(TsV->MarkSh(V, Tn) < 0 && TsV->MarkSh(A, Tn) < 0, TEXT("印を付けられた側の器には最後まで何も足されない"), FString::Printf(TEXT("相手の器の印のシールド: 自分 %d・見る側 %d ｜ 印の数 %d"), TsV->MarkSh(V, Tn), TsV->MarkSh(A, Tn), TsV->Marks.Num()));
-			End(!bShOn ? TEXT("陰性対照 = 口の 8 が切") : !bMkOn ? TEXT("載せない設定（xgear.CCMarkSh 0 か xgear.CCMarkHP 0）") : TEXT("口の 8 が入"));
+			ChkOther(TEXT("相手の器: 最後まで HP の無い印にシールドは載らない"));
+			// 🔴 監査 1 巡目 記録 5: 本物のスキャン（オペレーターの Q）と、印の間に倒れる場面
+			AXGearCCPawn* Op = MonP(2);
+			if (!Op || !Op->Move || Op->bDead) { Fail(TEXT("スキャンする側が居なくなった")); return true; }
+			Put(Op, GRi.C + FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector() * 400.f, GRi.Yaw);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79: スキャンする側 %s を見る側の横 4 m に置いた"), T, *Nm(Op));
+			GRi.Step = 8;
+		}
+		else if (GRi.Step == 8 && Tl >= 4.4f)
+		{
+			AXGearCCPawn* Op = MonP(2);
+			if (!Op || !Op->Move || Op->bDead) { Fail(TEXT("スキャンする側が居なくなった")); return true; }
+			Op->Sk.ScanReadyAt = 0.f;
+			Op->Move->SkillEdge |= uint8(1 | 16);   // 押した印と離した印を同じ回りに入れる（台本 71 と同じ = 規則のスキャンの道を通る）
+			GRi.MkT0 = Tn; GRi.MkEnd = Tn + Skill::ScanSec * ((V->RoleIdx == 4) ? Skill::ThinShadowK : 1.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 79: 本物のスキャン = %s の Q の押しを入れた ｜ 的まで %.1f m（r %.0f m の内のはず）・的のシールド %.0f"), T, *Nm(Op),
+			       FVector::Dist(Op->GetActorLocation(), V->GetActorLocation()) / 100.f, Skill::ScanRM, V->ShieldSum());
+			GRi.Step = 9;
+		}
+		else if (GRi.Step == 9 && Tl >= 4.8f)
+		{
+			AXGearCCPawn* Op = MonP(2);
+			const int32 HpC = FMath::CeilToInt(FMath::Max(V->HP, 0.f));
+			const bool bFired = (Op && Op->Sk.ScanReadyAt > Tn);   // 再使用の待ちが始まった = スキャンが本当に出た（証人）
+			Chk(bFired && Mk && MSh == Exp(ShNow) && ShNow == (bShOn ? 300 : 0) && MHp == (bHpOn ? HpC : -1), TEXT("本物のスキャン（オペレーターの Q）= 印に HP とシールドが載った"),
+			    FString::Printf(TEXT("スキャンが出た %d（再使用まで %.1f 秒）・印のシールド %d（本当 %d・期待 %d）・印の HP %d（本当 %d）"), bFired ? 1 : 0, Op ? Op->Sk.ScanReadyAt - Tn : -1.f, MSh, ShNow, Exp(bShOn ? 300 : 0), MHp, HpC));
+			Kill(V, A, TEXT("台本 79"));
+			GRi.Step = 10;
+		}
+		else if (GRi.Step == 10 && Tl >= 5.0f)
+		{
+			Chk(V->bDead && (!Mk || (MSh == -1 && MHp == -1)) && TsA->MarkSh(V, Tn) == -1 && TsA->MarkHP(V, Tn) == -1, TEXT("印の間に倒れた = 印のシールドも HP も届かない"),
+			    FString::Printf(TEXT("倒れている %d・印が残っている %d（シールド %d・HP %d）｜ 読み口: シールド %d・HP %d"), V->bDead ? 1 : 0, Mk ? 1 : 0, MSh, MHp, TsA->MarkSh(V, Tn), TsA->MarkHP(V, Tn)));
+			Chk(GRi.MkLag == 0 && GRi.MkLagOff == 0 && (GRi.MkSeen > 0 || !bMkOn) && GRi.MkSeenOff > 0, TEXT("毎刻み: スキャンの印の内 = 本当の量と同じ / 印の外・載せない設定 = −1"),
+			    FString::Printf(TEXT("内で比べた %d 刻み・違った %d ｜ 外で比べた %d 刻み・違った %d ｜ 境目で数えなかった %d"), GRi.MkSeen, GRi.MkLag, GRi.MkSeenOff, GRi.MkLagOff, GRi.MkSkip));
+			End(!bShOn ? TEXT("陰性対照 = 口の 8 が切") : !bMkOn ? TEXT("載せない設定（xgear.CCMarkSh 0 か xgear.CCMarkHP が 1・2 でない）") : TEXT("口の 8 が入"));
 		}
 		return true;
 	}
