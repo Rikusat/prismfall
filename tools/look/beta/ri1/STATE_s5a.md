@@ -13,8 +13,8 @@
 - ゲート = `gates/`（`gate_*_s5ad7.txt`・`hudfreeze_s5ad7.txt`・`ccfreeze_s5ad7.txt`・`gj_cck_s5ad7.done`）・壊す口 = `rt_g7_81_<N>/`・台本 80 / 81 = `rt_ebug0/`・`rt_fbug0/`。
 - 形 A の 5 品 = `gates/net_d7b_bea`・`net_d7b_sen`・`net_d7c_kit`・`net_d7c_kitd`・`net_d7b_brk`・`net_d7b_pan`（束の台本 `dev/fa7.sh`）。通信量 = `gates/net_d7a_bw31`・`net_d7b_bw31`・`net_d7a_bw63`・`net_d7b_bw63`（表 `dev/bw_d7.txt`）。
 - bot の 8 本 = `C:/xgear_tools/s5/batch/s5ad7_botk1_r63_s<1〜8>/`・M の表 = `gates/m_table_s5ad7.md`。
-- 重さ = `shot_w6n`・`shot_w6r`（台本 `dev/w6.sh`・`dev/w6_sc.py`。`shot_w6n2` はリグがずれた = 数に入れない）。
-- 網の道具 = `dev/na_d9.txt`（rc=0）・自己試験 = `dev/na_selftest_d9.txt`。
+- 重さ = `shot_w6n3`・`shot_w6r`（台本 `dev/w6.sh`・`dev/w6_sc.py`。`shot_w6n`・`shot_w6n2` は数に入れない）。
+- 網の道具 = `dev/na_d10.txt`（最後の木・rc=0）・自己試験 = `dev/na_selftest_d9.txt`（129 / 129・rc=0）。
 
 ## 次（Rb の判定の後 = 段 5b）
 - 既定を入れる・加速パネルの先読み（Rb の決め次第）・ノイズの中の F の第 3 の見え・置ける場所の式を 1 つに・ロールの乗り換えの道を閉じる・秒読みの間の枠・網の道具の甘い 3 点（台帳 C-474〜C-476）。
