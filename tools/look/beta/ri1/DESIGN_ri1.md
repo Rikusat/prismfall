@@ -2192,3 +2192,34 @@ if (bReal) { if (bRdmUse && !bPrevRdmUse) ++RdmUseEdge;  bPrevRdmUse = bRdmUse; 
 7. A-9: 手元だけで描く「出撃の後に出る品」が、サーバーの置く品と食い違う道（切の口・ロール）が無いか。
 8. D: 既定を入れた後の「口 0」で、最初のフレームに留まる物。
 9. Rb の目 =「先の品が後ろの品を止める形」が、A-2・A-3・A-5 に残っていないか。
+
+#### J. 設計の監査 1 巡目の受け（2026-12-27・返り = `tools/look/cc_final/net_audit_ri1_s5b_design.md`・直してから作る 11・判断できない 5）
+
+**上の A〜I と食い違う所は、この J が正。**
+
+| # | 監査の指摘 | 受け（作る形） |
+|---|---|---|
+| F1 | `PanVStep` の「サーバーは本物の刻みだけ」の見分け方が無い（`NetMode ==` で分けると道具の線 n14 が赤） | 運動に普通のメンバー `bStepFill`（状態の一覧の外・刻みごとの使い捨て）を足す。立てる所 = `ConsumeServerInput` の「抜けを前の入力で埋めた刻み」と「当て推量・入力なしの刻み」の 2 か所。消す所 = `RdmCountStep` の頭（`bStepReal` と同じ所）。`PanVStep` は `bStepFill` の刻みでは何もしない（`bPrevPanV` も動かさない）。手元（予測と踏み直し）・スタンドアロン・台本は立たない = 全刻みで見る。`NetMode` は読まない |
+| F2 | 「人の `RdmUseV` は pan を置かない」の見分け方が無い（人で分けると、先読みが切の時に永久に置けない） | `RdmUseV(P, bSkipPan)` と引数で分ける。`TickRedeem` の留めの道だけが `bSkipPan = M->bPanVOn` で呼ぶ（pan は「V の品が在る」には数えるが使わない = ほかに使える V の品が無ければ理由 6）。直の呼び（`BotStore`・リグ `use`・台本 81）は `false` = 今までどおり規則が置く。`bPanVOn` が偽（`xgear.CCTune` に 128 か 32 が無い・口 2 が切・壊す口 25）= 人も前の道で置ける |
+| F3 | 理由 10〜12 が `DenyN[12]` の外・字の表が 9 まで | `DenyN` を 16 に・理由の数 `Rdm::WhyN = 13` と `static_assert(WhyN <= 16)`・`Clamp(Why, 0, 15)`・字 10〜12 をサーバー（`RdmWhyStr`）と手元（HUDLook の表）の両方に・記録 `[CC-RDM-M]` の退けた数の列も 12 まで |
+| F4 | `StopNow` の `bPrevPanV = true`・`PanStock` の書きと比べが口に依らない | 全部 `bPanVOn` の後ろ: `StopNow` = `if (bPanVOn) { bPrevPanV = true; }`／規則の `PanStock` の書き = `bPanVOn` の時だけ（偽 = 0 のまま）／サーバーが詰める `PanV` = `bPanVOn` の時だけ（偽 = 0）／照合 = `!bPanVOn \|\| Mine.PanStock == (S.PanV & 3)`。食い違いの札 = 在る Pan のビット（`Cz.Sw` の 128）に入れる |
+| F5 | A-6 が Q の式に触る・`PlaceWhy` の順と字 | `PlaceWhy` の順と字は今のまま（落とし口の上 → 可動橋・橋の倒れる先 → 下に床が無い → 動く物の上）。`TryPlacePanel` は「台本の口」の枝の後、ビット 128 の道だけ `PlaceWhy` を呼ぶ（128 が切の道の枝は 1 字も変えない）。運動の Q の式（`PanelFactor` の 2 行）は、同じ中身の `XGearCCExt::PlaceTableOk(L0)` の呼びに替える = **真偽の式だけ・小数の計算は足さない**。口 0 の同じ種 1 本で確かめ、ずれたらこの 1 か所だけ元の 2 行へ戻す（その時は「式が 2 か所に残る」と報告に書く）。同じ種の比べが読むのは `[CC-DIGEST]`（位置・向き・HP・得点）と結果の行だけ = 理由の字は比べに入らない（`tools/net/xgear_bot_same.py:23`） |
+| F6 | A-7 = 人も bot も同じ門・ほかの道 2 つ | (a) 人の道は `TickRoleRequests` の側で閉じる: 試合中（`MatchStartTime >= 0` で `PreMatch` でない）の依頼は、倒れていても退ける（記録「退けた … 試合中は替えられない」）。`AssignRole` の中は変えない。開発の口 `xgear.CCRoleOpen 1`（開発の版だけ・既定 0）= 前の形（倒れている間は通る）= 陰性対照。(b) bot の乗り換え = 口 32 が入の時だけ閉じる: 頭は出さない + 回す役（`XGearCCBots.cpp` の `AssignRole` の呼びの前）も退ける。口 0 = 前のまま（同じ種の基準 7 本に乗り換えが在る）。(c) `xgear.CCRole` の配り直し（`XGearCCGameMode.cpp:970〜983`）= 出荷の版では試合の前だけ効く（試合中は人のロールを書かない）・開発の版は今のまま（確認部屋とリグが使う）。(d) `xgear.CCRoleSwapTest` = `AssignRole` を直に呼ぶ開発の台本 = 触らない（口 0 の bot の乗り換えの持ち越しの確かめに残す） |
+| F7 | A-9 = 秒読みの間、手元の `RuleRi` は 0 = 手元だけでは作れない | **作らない**（依頼の A-9「試合の始めの配り方に危なく触るなら、作らずに案を数つきで出す」）。作るには `Begin()` で `RuleRi` を配る必要が在り、秒読みの間に `RuleRi` で開く HUD の門 4 つ（HUDLook の 4421・1957・7285・7464 行）が全部 3 秒 早く開く + 同じ種の試合の最初の回りが動く。案と数は報告の「Rb が決める事」へ |
+| F8 | A-4 の待つ秒と字 | 待つ秒 = Q の前例と同じ式（0.45 秒 か 往復 + 0.35 秒 の大きい方・上限 1.5 秒）。合図 = 在る「使えない」の音 + 枠の揺れだけ。**訳を言う字は足さない**（`UseF` が進まない訳はノイズのほかにも在る = 違う訳で嘘の字を出さない）。枠の見え「NO SIGNAL」はノイズの中に居る間ずっと出ている = それ自体は本当の事 |
+| F9 | 口 2 が切の時の Q と V の順 | `bPanVOn = bPanTune && !bPanRole && (RuleRi & 32) && RoleIdx == 2 && MaxHP > 0`（L5 も）。口 2 が切 = Q が加速パネル = V は前の道（規則が置く）。製品の形（口 63）は `bPanRole` が偽 = V の先読みだけ |
+| F10 | 道具・台帳・自己試験に足す物の一覧が無い | 下の K |
+| F11 | A-2 の枝の位置・壊す口 27 の証人 | (a) 「控え `SlotWas` が並びから消えた = 捨てる（0 へ）」の枝は、`RdmSlotsStep` の ① の所（時刻の門の前）に置く = 空の枠も ② が同じ回りに頭から置く。新しい状態の並びが空なら 0（待っていない空）。(b) 「離すまで数えない」を立てるのは、状態が替わった回りの `RdmDropFull()` の後（枠 2 の品を数えていた・留めていた時だけ）。(c) 壊す口 27 の証人は、品の番号をサーバー側で付けるリグ（`xgear.CCRdmRigHold`）と規則の台本 80 で取る（人の手元は指の下で品が替わると自分で長押しを止める = 差が出ない） |
+
+**「後で」の受け**: L1 = `PanVStep` の条件に `PanOwnT <= 0`（置いて 0.5 秒の間は次を受けない = 両側で同じ）／L2 = 置いた所を正解の器に足すかは形 A の数で決める（Q の道と同じ在る穴）／L3 = 名指しの誤予測に 4 つ足す（埋めの刻みに重なる・1 刻みだけ離した所が欠ける・口が届く前・0.5 秒の内の 2 回押し）／L4 = 戻しの数の表で買った回りを分ける／L6 = 理由の順は 11（もう 1 つ持っている）が 5（ポーチが満）より先・bot は在る枝（持っている品は買わない）で足りるかを読んでから／L7 = 透明 = `IsCloaked()`（`AltBits & 1`）= ミラージュの透明の間も置けない。bot は自分の機体の欄から読む／L8 = 「口 0 で戻らない物」に人のロールの道を 1 行・role_check の陰性対照は `xgear.CCRoleOpen 1` で回し直す／L9・L10 = 道具の表と HUD のはみ出しの測り／L11 = D の「最初のフレーム」= 口を読むのは出撃の後の最初の回りの `TickSkills` だけ（`XGearCCSkills.cpp:1891`）= `-ExecCmds` の口 0 は間に合う見込み。既定を入れた最初のビルドで口 0 の同じ種 1 本を先に見るのは変えない。
+
+**判断できない 5 件**: H1 = 同じ種の試合はサーバー 1 台・bot だけ（`xgear_bot_batch.py:145〜151` = `xgear.CCBots 1, xgear.CCBotFill 1`・クライアントなし）= 人の機体は居ない = 人の道を閉じても変わらない ✅ 読んだ／H2 = 比べる道具が読むのは `[CC-DIGEST]` と `[CC-MATCH] 結果` だけ ✅ 読んだ／H3（人の機体の Tick の順）= 規則が書く運動の欄の前例（`bFrozen`・`PanOwn*`）と同じ形に乗せる。形 A の数で確かめる／H4 = 確認部屋のキー 4 は台本の口（開発の版）= 触らない。`bRdmUse` は入力の器 `FCCInput` に在る（台本の入力でも両側で同じ）／H5 = 作った後の実装の監査と通信量のゲートで。
+
+#### K. 道具・台帳・自己試験に足す物（F10）
+
+1. 状態の一覧 `XGEAR_CC_MOVE_FIELDS` に `PanStock`・`bPrevPanV`（欄の数の注記も）。
+2. 正解の器 `FXGearCCNetState`・`FXGearCCNetOwn` に `uint8 PanV`。機体の写し 3 か所・`CCApplyNet`・照合と札・`StopNow`。
+3. 自己試験 `xgear.CCStateTest`（欄を足した後に通る事）。
+4. 網の道具 `tools/net/xgear_net_audit.py`: 状態の欄の見張りに 2 欄・`bStepFill` を立てる所 2 つ・消す所 1 つ（ちょうどの数）・`PanVStep` が `NetMode` を読まない・V の留めの道だけが `bSkipPan` を渡す・理由の字が両側で 12 まで・新しい口（`xgear.CCRoleOpen`・`xgear.CCRiLite`）・出荷の版に無い口（`CCRdmPrice`・`CCRoleOpen`）・壊す口 25〜29。足すたびに `--selftest` に陰性対照。
+5. 台帳 `data/cc_net_registry.json`: `NetOwn` の注記に `PanV`／`ServerRequestRole` の `checks` を「試合中は倒れていても退ける（閉じる所 = TickRoleRequests・陰性対照 = xgear.CCRoleOpen 1）」。
+6. docs/86 §6 の行: `PanV`・理由 10〜12・ロールの依頼の決まり。
