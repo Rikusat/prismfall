@@ -2169,6 +2169,14 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
 	}
+	else if (What.StartsWith(TEXT("ult:")))
+	{
+		// 🔴 RI1 段 5b 確認部屋 ③ のリグ（開発の版だけ）: ult:<me|foe|ally>:<0〜100> = その機体の奥の手のたまりを置く（規則の控え Sk.Ult = サーバーの値）
+		TArray<FString> Fu;
+		What.ParseIntoArray(Fu, TEXT(":"), true);
+		AXGearCCPawn* Tu = Fu.Num() >= 3 ? ((Fu[1] == TEXT("me")) ? Me : (Fu[1] == TEXT("foe")) ? Foe : (Fu[1] == TEXT("ally")) ? Ally : nullptr) : nullptr;
+		if (Tu) { Tu->Sk.Ult = FMath::Clamp(FCString::Atof(*Fu[2]), 0.f, 100.f); UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ ult: %s の奥の手のたまりを %.0f に"), *Tu->NameTag, Tu->Sk.Ult); }
+	}
 	else if (What.StartsWith(TEXT("foehp:"))) { if (Rules && Foe && !Foe->bDead && Foe->MaxHP > 1.f) { Foe->HP = FMath::Clamp(FCString::Atof(*What.Mid(6)), 1.f, Foe->MaxHP); } }   // 締める回（C-360）: 次の本物の 1 発で倒れる（撃破の知らせの道を通す。killfoe は知らせを通らない）。監査 軽-1: 出荷の版に入れない
 	else if (What.StartsWith(TEXT("mark:")))
 	{

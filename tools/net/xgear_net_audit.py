@@ -691,6 +691,12 @@ def audit(src, reg):
     for nm_, st_ in (("NetState", body_of(nh5_, r"struct\s+FXGearCCNetState\b")), ("NetOwn", body_of(nh5_, r"struct\s+FXGearCCNetOwn\b"))):
         if not re.search(r"UPROPERTY\([^)]*\)[^;\n]*\bPanV\b", st_ or ""):
             bad.append("先読みの照合の値 PanV が %s に無い" % nm_)
+    if not (body_of(nh5_, r"struct\s+FXGearCCNetPose\b") or "").strip():
+        bad.append("全員に配る姿の器 NetPose の本体が読めない（PanV が入っていない事を確かめられない）")
+    if len(re.findall(r"->Move->PanStock != 0\) \{ \w+->Move->PanStock = 0; \}", rd5_)) != 2:
+        bad.append("試合の始め（RdmBegin）と口 16 を切った時（RdmOff）に、先読みの数 PanStock を 0 にする行が 2 つでない")
+    if len(re.findall(r"\bPanRejUntil\b", rd5_)) != 2 or sum(len(re.findall(r"\bPanRejUntil\b", F[f])) for f in F) != 3:
+        bad.append("歯止めの控え PanRejUntil の出る所が、宣言 1 + 規則の 2 行（立てる・読む）でない（歯止めの外で戻す書き手）")
     if re.search(r"\bPanV\b", body_of(nh5_, r"struct\s+FXGearCCNetPose\b") or ""):
         bad.append("先読みの照合の値 PanV が、全員に配る姿の器 NetPose に在る（ポーチの中身の一部 = 持ち主だけ）")
     for nm_, w_ in (("写し NetOwn → NetState", "NetState.PanV = NetOwn.PanV;"), ("写し 運動 → NetState", "NetState.PanV = Move->bPanVOn ? uint8(FMath::Clamp(Move->PanStock, 0, 3) | (Move->bPrevPanV ? 4 : 0)) : uint8(0);"), ("写し NetState → NetOwn", "NetOwn.PanV = NetState.PanV;")):

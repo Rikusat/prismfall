@@ -673,6 +673,7 @@ void UXGearCCRules::RdmBegin()
 		AXGearCCPawn* P = H.P.Get();
 		if (!P) { continue; }
 		P->RdmS = FXGearCCRdmState();
+		if (P->Move && P->Move->PanStock != 0) { P->Move->PanStock = 0; }   // 🔴 実装の監査 2 巡目 後で 4: 同じ世界の 2 試合目に、前の試合の数を最初の回りまで残さない（違う時だけ書く = 口 0 では触らない）
 		P->bRdmPrevDead = P->bDead;
 		if (P->Move) { P->Move->RdmMeterZero(); }
 		RdmNet(P, true);
@@ -683,7 +684,7 @@ void UXGearCCRules::RdmBegin()
 // 口 16 が試合の途中で切られた = 持ち主の欄だけ 1 度 0 に（F-8・シールドの前例と同じ）
 void UXGearCCRules::RdmOff()
 {
-	for (FHome& H : Homes) { RdmNet(H.P.Get(), true); }
+	for (FHome& H : Homes) { RdmNet(H.P.Get(), true); if (AXGearCCPawn* Pz = H.P.Get()) { if (Pz->Move && Pz->Move->PanStock != 0) { Pz->Move->PanStock = 0; } } }   // 🔴 実装の監査 2 巡目 後で 4: 口 16 を切った = 先読みの数も 0（入れ直した時に前の数を残さない）
 	if (GS && GS->RdmCfg != 0) { GS->RdmCfg = 0; }
 	bRdmCfgRead = false;   // 🔴 監査 2 巡目 気づき 1: もう一度 入った時に、値段の組の写しと入りの秒を読み直す（前 = 写しが 0 のまま・切っていた間の入りがまとめて入った）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f 口 16 が切られた = 持ち主の欄を 0 に（規則の残高とポーチは持ったまま）"), MatchT());
@@ -836,7 +837,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		// 🔴 段 5a（§16.19 D-5）: 敵のノイズビーコンの中に居るか（生きている機体だけ・分身はこの輪の頭で飛ばしている = 立たない）→ 持ち主だけの欄 RdmFx のビット 4
 		S.bJam = (RRi & 32) != 0 && !P->bDead && RdmInFoeBeacon(P);
 		if (S.bJam) { S.JamSec += Dt; }
-		// 🔴 段 5b A-1: 運動の欄 PanStock = ポーチの加速パネルの数（違う時だけ書く・先読みが切の間は 0 のまま）。押した刻みは運動が先に 1 減らしている = 置けた回りは同じ数・退けた回りはここで戻る
+		// 🔴 段 5b A-1: 運動の欄 PanStock = ポーチの加速パネルの数（違う時だけ書く・先読みが切の間は 0 のまま）。押した刻みは運動が先に 1 減らしている = 置けた回りは同じ数・退けた回りは 0 のまま（歯止め PanRejUntil = 1 秒）→ 明けた回りにここで戻る
 		{
 			int32 Np = 0;
 			if (M->bPanVOn && Now() >= S.PanRejUntil) { for (int32 i = 0; i < Rdm::PouchMax; ++i) { if (S.Pouch[i] == uint8(5 + 1)) { ++Np; } } }   // 🔴 退けた後 1 秒（PanRejUntil）は 0 のまま = 刻みが受けない
