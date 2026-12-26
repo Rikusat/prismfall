@@ -5,7 +5,7 @@
 
   枚 = 撮る口 17（xgear.CCShotPair 17）で、時間を止めた同じ瞬間に cvar を替えて撮った 7 枚（有り 3・無し 3・陰性対照 1）:
        xgear.CCShotList st_on/st_off@xgear.CCHudPartHide=8192/st_off2@xgear.CCHudPartHide=8192/st_on2/st_on3/st_off3@xgear.CCHudPartHide=8192/st_n@xgear.CCHudAuditBad=128
-       （st_on = ストアを描く / st_off = 隠す口 8192 で丸ごと描かない / st_n = 陰性対照 = ポーチの箱の右の外へ赤い板）
+       （st_on = ストアを描く / st_off = 隠す口 8192 で丸ごと描かない / st_n = 陰性対照 = ポーチの箱の左の外へ赤い板）
        🔴 順は 有り・無し・無し・有り・有り・無し（交互にしない）= 1 フレームごとに替わる世界の揺れ（描く側のずらし）が「有りと無しの差」に化けない（shot_d5a = 交互に撮って自機の縁の線 28 画素を拾った）。
        口 17 は 1 つの世界で 1 回だけ撮る = 瞬間を増やす時はランを分けて、dir を並べて渡す。
   決めた形 = ログの [CC-HUD-RECT] <st_on…> id=STORE_TOP / STORE_POUCH（kind=store）の箱 + 3 px（閉じた時のストアだけ。R の画面は全画面の暗い幕 = 箱を出さない = 測らない）。

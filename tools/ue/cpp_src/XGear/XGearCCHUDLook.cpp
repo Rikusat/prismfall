@@ -79,7 +79,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"
 	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕・8192 ストアの見え（口 16・RI1 段 5a = 丸ごと描かない））"), ECVF_Cheat);
 static int32 GXGearCCHudAuditBad = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
-	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）/ 128 = ストアのポーチの箱の右の外へ赤い板（RI1 段 5a・tools/ui/xgear_ui_bleed_store.py が落とす事を見せる）"), ECVF_Cheat);
+	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）/ 128 = ストアのポーチの箱の左の外へ赤い板（RI1 段 5a・tools/ui/xgear_ui_bleed_store.py が落とす事を見せる）"), ECVF_Cheat);
 // 🔴 Ric 2026-11-25 の 4（はみ出しの監査で見つけた）: コアの見出し U83 の拠点の印と輪を板の高さに収める（前 = 輪の外の端が板の上下へ 1〜3 px 出ていた）
 static int32 GXGearCCHudSiteFit = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudSiteFit(TEXT("xgear.CCHudSiteFit"), GXGearCCHudSiteFit,
@@ -4855,9 +4855,9 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		const float Tx0 = W - Mr - 2.f * Pitch - Lw - 30.f * U * Ks;
 		RectLog(TEXT("STORE_TOP"), TEXT("store"), Tx0, 0.f, W - Tx0, DenyY + 14.f * U);
-		const float Px0 = SlotX0(0) - 6.f * Kp, Px1 = SlotX0(3) + 4.f * Kp + ((HgFx != 0) ? (52.f * Ss + 200.f * U) : 0.f);
+		const float Px0 = SlotX0(0) - 6.f * Kp, Px1 = SlotX0(3) + 4.f * Kp;   // 砂時計の印は別の箱 STORE_HG（字の幅から = 下の印の所）
 		RectLog(TEXT("STORE_POUCH"), TEXT("store"), Px0, 600.f * Kp, Px1 - Px0, SlotY0 + 94.f * Ss - 600.f * Kp);
-		if (GXGearCCHudAuditBad & 128) { LTile(Canvas, Px1 + 8.f * Kp, SlotY0 + 20.f * Ss, 26.f * Kp, 40.f * Ss, FLinearColor(1.f, 0.22f, 0.18f, 0.60f)); }   // 陰性対照 = ポーチの箱の右の外へ赤い板（道具が名指しで落とす事を見る）
+		if (GXGearCCHudAuditBad & 128) { LTile(Canvas, Px0 - 34.f * Kp, SlotY0 + 20.f * Ss, 26.f * Kp, 40.f * Ss, FLinearColor(1.f, 0.22f, 0.18f, 0.60f)); }   // 陰性対照 = ポーチの箱の左の外へ赤い板（道具が名指しで落とす事を見る）
 	}
 	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
 	// ② 残高の板
@@ -4969,11 +4969,13 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const Rdm::FItem* Hg = Rdm::Find(2);
 		const float Mx0 = SlotX0(3) + 4.f * Kp, Myc = SlotY0 + 45.f * Ss;
 		Icon(uint8(3), Mx0 + 24.f * Ss, Myc, 50.f * Ss, 1.f, false, 1.f);
+		float Hw1 = 0.f;
 		{
 			FBigNum Bn;
-			H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString(TEXT("この復帰に使った")), FLinearColor::White, 14.f * U, 0);
+			Hw1 = H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString(TEXT("この復帰に使った")), FLinearColor::White, 14.f * U, 0);
 		}
-		H4Text(Canvas, Mx0 + 52.f * Ss, Myc + 10.f * Kp, (HgFx & 1) ? TEXT("砂時計の効果を持っている") : TEXT("砂時計が効いた"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.9f), 11.f * U, 0);
+		const float Hw2 = H4Text(Canvas, Mx0 + 52.f * Ss, Myc + 10.f * Kp, (HgFx & 1) ? TEXT("砂時計の効果を持っている") : TEXT("砂時計が効いた"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.9f), 11.f * U, 0);
+		if (!bOpen) { RectLog(TEXT("STORE_HG"), TEXT("store"), Mx0, Myc - 28.f * Ss, 52.f * Ss + FMath::Max(Hw1, Hw2) + 4.f * U, 56.f * Ss); }   // 🔴 段 5a D: 砂時計の印の決めた形 = 絵 + 字 2 行（幅 = 描いた字の幅）
 	}
 	// ⑤ 買ってポーチへ入る動き = 枠から浮く（0.15 秒・減速）→ 弧で左下の口へ（0.40 秒・小さくなる・残像 4 つ）= 前の予約の弧と同じ式
 	if (bFly)
