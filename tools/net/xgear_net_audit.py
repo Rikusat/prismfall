@@ -51,6 +51,15 @@ def load(src):
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
 RD_USEV = {"XGearCCRedeem.cpp": 3, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}
+# 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
+#    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
+RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 3, "XGearCCHUDLook.cpp": 8, "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}
+#    味方だけの器の「見えている敵・印」を口を通さずに直に読む所（ファイルごとの数）= 規則・bot の目・器そのもの・台本だけ（手元の見えのファイルは 0 = 全部 口を通る）
+RD_SPOT = {"XGearCCBotEye.cpp": 1, "XGearCCRules.cpp": 3, "XGearCCSkills.cpp": 1, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 1}
+RD_MARK = {"XGearCCPawn.cpp": 2, "XGearCCRules.cpp": 2, "XGearCCSkills.cpp": 3, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 2}
+# 🔴 RI1 段 5a（§16.19 K）: 置く物の区画（種類 9 ノイズビーコン・10 監視センサー）。センサーが映す道の呼び手 / 置く道の呼び手（ファイルごとの数）
+RD_SEES = {"XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 4}
+RD_PLACE = {"XGearCCRedeem.cpp": 2, "XGearCCRules.h": 1, "XGearCCSkillsRi.cpp": 1}
 
 
 def count(files, names, pat):
@@ -622,6 +631,44 @@ def audit(src, reg):
     if re.search(r"\bRdm(?:Buy|UseV|Apply|AddHash|Net|PlaceField|PlacePanel|KitApply|BreakBuff)\(|\bBotStore\(", F.get("XGearCCBotBrain.cpp", "") + F.get("XGearCCBotEye.cpp", "") + F.get("XGearCCBotNav.cpp", "")):
         bad.append("bot の頭・目・道の網が、ストアの規則の道を直に呼んでいる（呼ぶのは回す役の 2 行だけ）")
     rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4・4b）: 残高・ポーチ・回数・枠・砂時計の効果は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口と「枠を見ない旗」が出荷の版の囲いの中・口の 16 の門・枠はサーバーが持つ・キーを重ねた時の解き方", "where": bad[:6]})
+    # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
+    bad = []
+    jam_ = {f: len(re.findall(r"XGearCCJam::", F[f])) for f in F if "XGearCCJam::" in F[f]}
+    if jam_ != RD_JAM:
+        bad.append("ノイズの口 XGearCCJam:: を呼ぶ所がファイルごとの数と違う（今 %s・線 %s）" % (jam_, RD_JAM))
+    srvj_ = sorted(f for f in jam_ if re.match(r"XGearCC(Rules|Skills\w*|Redeem|Movement|Bot\w*|GameMode|GameState|Net|Tuning)\.", f))
+    if srvj_:
+        bad.append("規則・bot・運動のファイルがノイズの口を読んでいる = %s（ノイズは手元の見えだけ = サーバーの決めを変えない）" % "・".join(srvj_))
+    raw4_ = sorted(f for f in F if not f.startswith("XGearCCTest") and re.search(r"RdmFx\s*&\s*4", F[f]))
+    if raw4_ != ["XGearCCPawn.cpp"]:
+        bad.append("ノイズのビット（RdmFx & 4）を直に読む所 = %s（機体が口へ写す 1 か所だけのはず）" % "・".join(raw4_))
+    if "if (IsLocallyControlled() && IsPlayerControlled() && GetNetMode() != NM_DedicatedServer) { XGearCCJam::SetLocal((NetSkill.RdmFx & 4) != 0 && !bDead); }" not in F.get("XGearCCPawn.cpp", ""):
+        bad.append("ノイズの口へ写す行が「手元で操る人の機体・描くプロセス・生きている間」の形でない（bot の機体・ほかの人の機体のビットで自分の画面が止まる）")
+    sp_ = {f: len(re.findall(r"(?:->|\.)Spotted\b", F[f])) for f in F if re.search(r"(?:->|\.)Spotted\b", F[f])}
+    mk_ = {f: len(re.findall(r"(?:->|\.)Marks\b", F[f])) for f in F if re.search(r"(?:->|\.)Marks\b", F[f])}
+    if sp_ != RD_SPOT or mk_ != RD_MARK:
+        bad.append("味方だけの器の「見えている敵・印」を口を通さずに直に読む所が線と違う（見えている敵 今 %s・線 %s ｜ 印 今 %s・線 %s）= 手元の読み手は XGearCCJam::Seen / Marks を通る" % (sp_, RD_SPOT, mk_, RD_MARK))
+    rows.append({"key": "n10_rdm_jam", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ノイズビーコン（RI1 段 5a）: 手元の読み手は口 XGearCCJam:: を通る（ファイルごとの数）・規則と bot と運動は口を読まない・ビットを口へ写すのは機体の 1 行（手元で操る人・生きている間）・器を直に読む手元のファイル 0", "where": bad[:6]})
+    # 🔴 RI1 段 5a（§16.19 K）: 置く物の区画（種類 9・10）= 全員に届くのは 位置・半径・終わり・チーム。センサーが映した敵は「味方だけの器」へ（規則の見えの回りの 1 行）
+    bad = []
+    kw_ = {f: sorted(set(m_.group(1).strip() for m_ in re.finditer(r"\bFd\.Kind\s*=\s*([\w()]+);", F[f]))) for f in F if re.search(r"\bFd\.Kind\s*=\s*[\w()]+;", F[f])}
+    if kw_ != {"XGearCCSkills.cpp": ["1", "2", "3", "4", "5", "6", "7"], "XGearCCSkillsRi.cpp": ["8", "uint8(Kind)"]}:
+        bad.append("区画の種類を書く所が線と違う（今 %s）= 新しい種類は docs/86 §6 と台帳に足してから" % kw_)
+    pl_ = {f: len(re.findall(r"\bRdmPlaceField\(", F[f])) for f in F if re.search(r"\bRdmPlaceField\(", F[f])}
+    if pl_ != RD_PLACE:
+        bad.append("置く道 RdmPlaceField( の呼び手がファイルごとの数と違う（今 %s・線 %s）" % (pl_, RD_PLACE))
+    if sorted(set(re.findall(r"\bRdmPlaceField\(\s*\w+\s*,\s*(\w+)", F.get("XGearCCRedeem.cpp", "")))) != ["10", "9"]:
+        bad.append("置く道へ渡す種類が 9・10 でない（今 %s）" % sorted(set(re.findall(r"\bRdmPlaceField\(\s*\w+\s*,\s*(\w+)", F.get("XGearCCRedeem.cpp", "")))))
+    se_ = {f: len(re.findall(r"\bRdmSensorSees\(", F[f])) for f in F if re.search(r"\bRdmSensorSees\(", F[f])}
+    if se_ != RD_SEES:
+        bad.append("センサーが映す道 RdmSensorSees( の呼び手がファイルごとの数と違う（今 %s・線 %s）= 呼ぶのは規則の見えの回り（味方だけの器へ書く所）だけ" % (se_, RD_SEES))
+    if "if (!bSeen && (RRi & 32) != 0) { bSeen = RdmSensorSees(t, *E); }" not in F.get("XGearCCRules.cpp", ""):
+        bad.append("センサーが映す行が「見通しで見えなかった敵・口 32」の形でない")
+    if "if (E->IsCloaked() && RdmBugNow() != 19) { return false; }" not in F.get("XGearCCRedeem.cpp", ""):
+        bad.append("センサーが透明の機体を映さない行が無い")
+    if "if (F.Kind == 10 && int32(F.Team) != Team) { continue; }" not in F.get("XGearCCBotEye.cpp", ""):
+        bad.append("bot の目が敵の監視センサーの範囲を写さない行が無い（bot だけが敵のセンサーの範囲を知る）")
+    rows.append({"key": "n10_field_kinds", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "置く物の区画（RI1 段 5a・種類 9・10）: 種類を書く所・置く道の呼び手と渡す種類・センサーが映す道の呼び手（規則の見えの回りの 1 行 = 味方だけの器へ）・透明は映さない・bot の目は敵のセンサーの範囲を写さない", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShield\w*|\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b|\bMarkSh\w*\b|\bTargetSh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
     #   🔴 段 5a C: 名指しの 1 行だけは数えない = bot の目の「自分」の写し（FillSelf の Me）が、自分の持ち主だけの欄からシールドの余地を作る行（人の HUD の棒と同じ量）。
     #      その行が 1 つでない・ほかの形の読みが在る = 数える（陰性対照 _T5A2 = ほかの機体の欄を読む）
@@ -741,6 +788,14 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCTuning.h", "\nstatic const TCHAR* _T5D1() { struct FX { int32 A; const TCHAR* B; }; static const FX X = { 62, TEXT(\"t_now\") }; return X.B; }\n"),   # 段 5a D: 試しの行が戻る
             ("n10_rdm_store", "XGearCCMovement.h", "bPrevRdmUse = false; bRdmNeedRel = (RdmResetBug & 1) == 0;", "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0;", "replace"),   # 段 5a D: 数え直しが V の「押している」を忘れる（前の形）
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T5D2(UXGearCCMovement* M) { M->RdmResetBug = 3; }\n"),   # 段 5a D: 壊す口の欄を規則の外から書く
+            ("n10_rdm_jam", "XGearCCRules.cpp", "\nstatic bool _T5J1() { return XGearCCJam::Local(); }\n"),   # 段 5a: 規則がノイズの口を読む（サーバーの決めが手元のノイズで変わる）
+            ("n10_rdm_jam", "XGearCCHUD.cpp", "\nstatic bool _T5J2(const AXGearCCPawn* P) { return (P->NetSkill.RdmFx & 4) != 0; }\n"),   # 段 5a: 手元のファイルがビットを直に読む
+            ("n10_rdm_jam", "XGearCCHUDLook.cpp", "\nstatic int32 _T5J3(const AXGearCCTeamState* Ts) { return Ts->Spotted.Num(); }\n"),   # 段 5a: 手元の見えが器を直に読む（ノイズで止まらない読み手）
+            ("n10_rdm_jam", "XGearCCPawn.cpp", "if (IsLocallyControlled() && GetNetMode() != NM_DedicatedServer) { XGearCCJam::SetLocal((NetSkill.RdmFx & 4) != 0 && !bDead); }", "if (IsLocallyControlled() && IsPlayerControlled() && GetNetMode() != NM_DedicatedServer) { XGearCCJam::SetLocal((NetSkill.RdmFx & 4) != 0 && !bDead); }", "replace"),   # 段 5a: bot の機体のビットで口が立つ
+            ("n10_field_kinds", "XGearCCSkills.cpp", "\nstatic void _T5K1(FXGearCCField& Fd) { Fd.Kind = 10; }\n"),   # 段 5a: 置く道の外で種類 10 を書く
+            ("n10_field_kinds", "XGearCCGameState.cpp", "\nstatic bool _T5K2(UXGearCCRules* R, const AXGearCCPawn* E) { return R->RdmSensorSees(0, E); }\n"),   # 段 5a: センサーが映す道の呼び手が増える（全員に届く器の側）
+            ("n10_field_kinds", "XGearCCBotEye.cpp", "if (F.Kind == 10) { }", "if (F.Kind == 10 && int32(F.Team) != Team) { continue; }", "replace"),   # 段 5a: bot の目が敵のセンサーの範囲を写す
+            ("n10_field_kinds", "XGearCCRedeem.cpp", "if (E->IsCloaked() && RdmBugNow() != 99) { }", "if (E->IsCloaked() && RdmBugNow() != 19) { return false; }", "replace"),   # 段 5a: センサーが透明を映す
             ("n10_rdm_store", "XGearCCRedeem.cpp", "const uint8 Bg = uint8(3);", "const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));", "replace"),   # 段 5a D: 壊す口の欄に定数（出荷の版でも壊れる）
             ("n10_rdm_store", "XGearCCRedeem.cpp", "#endif\nstatic int32 GXGearCCRdmBug = 0;", "static int32 GXGearCCRdmBug = 0;", "replace"),   # 試しの口の 1 つ（xgear.CCRdmBug）が出荷の版の囲いの外に出る
             ("n10_rdm_store", "XGearCCNet.h", "\tint32 Hash = 0; UPROPERTY() uint8 Spare9 = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "\tUPROPERTY() int32 Hash = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "replace"),   # 残高の欄が器から外れる
