@@ -1600,19 +1600,19 @@ bool UXGearCCRules::TickTestRi()
 			Chk(A->Move->RdmHoldItem == 2 && A->Move->RdmHoldN == 40 && !A->Move->bRdmNeedRel, TEXT("キー 2（メガコンデンサ）の長押しが数えの途中（40 刻み・満ちる前）"), FString::Printf(TEXT("数えている品 %d（2）・数え %d 刻み（40）・離すまで数えない %d"), int32(A->Move->RdmHoldItem), A->Move->RdmHoldN, A->Move->bRdmNeedRel ? 1 : 0));
 			GRi.RdI[0] = S.Seq; GRi.RdI[2] = A->Move->RdmInHeldN; GRi.RdI[6] = RdmStateRelN;
 			Kill(A, E, TEXT("台本 80"));
-			GRi.RdT[10] = Tn; GRi.Step = 42;
-		}
-		else if (GRi.Step == 42 && Tn - GRi.RdT[10] >= 0.1f)
-		{
-			Burst(3, 110);   // 指は離さない = 品の番号だけ 3（砂時計）に替わって 110 刻み（数えていれば 96 刻みで満ちる）→ この回りの TickRedeem が留めを読む
-			GRi.Step = 420;
+			// 台本の機体は bot = 倒れている間の刻みは「買うビットが 0 の本物の刻み」になる（= 指を離した事になる・人の機体では起きない）= 次の回りを待たずに、この回りの中で規則の回りを 1 回 回して（状態の替わりを見せる）から押し続ける
+			TickRedeem(0.f);
+			Burst(3, 110);   // 指は離さない = 品の番号だけ 3（砂時計）に替わって 110 刻み（数えていれば 96 刻みで満ちる）→ この回りの後ろの TickRedeem が留めを読む
+			GRi.RdI[3] = A->Move->bRdmNeedRel ? 1 : 0;
+			GRi.RdI[5] = A->Move->RdmInHeldN;
+			GRi.RdT[10] = Tn; GRi.Step = 420;
 		}
 		else if (GRi.Step == 420 && Tn - GRi.RdT[10] >= 0.4f)
 		{
-			Chk(A->bDead && S.Seq == uint8(GRi.RdI[0]) && S.HgUsed == 0 && S.HgHeld == 0 && S.Slot[1] == 3 && S.Hash == Exp() && A->Move->bRdmNeedRel && RdmStateRelN == GRi.RdI[6] + 1 && A->Move->RdmInHeldN == GRi.RdI[2] + 110,
+			Chk(A->bDead && S.Seq == uint8(GRi.RdI[0]) && S.HgUsed == 0 && S.HgHeld == 0 && S.Slot[1] == 3 && S.Hash == Exp() && GRi.RdI[3] == 1 && RdmStateRelN == GRi.RdI[6] + 1 && GRi.RdI[5] == GRi.RdI[2] + 110,
 			    TEXT("キー 2 を押したまま倒れ、指の下の品が砂時計に替わった = 押し続けても砂時計は買われない（離すまで数えない）"),
-			    FString::Printf(TEXT("倒れてから %.2f 秒・倒れている %d・買えた回数 %d → %d（進まない）・砂時計が効いた数 %d（0）・枠 2 の品 %d（3 = 出たまま）・残高 %d（式 %d）・離すまで数えない %d（1）・立てた回数 %d → %d・数えなかった刻み %d → %d（+110）"),
-			                    Tn - GRi.RdT[10], A->bDead ? 1 : 0, GRi.RdI[0], int32(S.Seq), int32(S.HgUsed), int32(S.Slot[1]), S.Hash, Exp(), A->Move->bRdmNeedRel ? 1 : 0, GRi.RdI[6], RdmStateRelN, GRi.RdI[2], A->Move->RdmInHeldN));
+			    FString::Printf(TEXT("倒れてから %.2f 秒・倒れている %d・買えた回数 %d → %d（進まない）・砂時計が効いた数 %d（0）・枠 2 の品 %d（3 = 出たまま）・残高 %d（式 %d）・押し続けた直後の「離すまで数えない」 %d（1）・立てた回数 %d → %d・数えなかった刻み %d → %d（+110）"),
+			                    Tn - GRi.RdT[10], A->bDead ? 1 : 0, GRi.RdI[0], int32(S.Seq), int32(S.HgUsed), int32(S.Slot[1]), S.Hash, Exp(), GRi.RdI[3], GRi.RdI[6], RdmStateRelN, GRi.RdI[2], GRi.RdI[5]));
 			Burst(0, 1);     // 指を離した（買うビットが 0 の本物の刻み 1 つ）
 			GRi.RdI[1] = A->Move->bRdmNeedRel ? 1 : 0;
 			Burst(3, 96);    // 押し直して 96 刻み = 満ちる → この回りの TickRedeem が買う
