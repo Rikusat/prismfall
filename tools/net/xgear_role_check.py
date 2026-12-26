@@ -70,6 +70,21 @@ def main():
         NS2 = rd(arg("--b1neg"), "server.log")
         bad = [l for l in NS2 if "生きて戦っている bot を試合の途中で替えた" in l]
         R.append((len(bad) == 1, "B-1 の陰性対照（xgear.CCRoleYieldAny 1 = 前の作り）: 戦っている bot が試合の途中で替わった事を名指し", "%d 行" % len(bad)))
+    # 🔴 RI1 段 5b A-7（docs/100 §20 の ⑤）: 試合中にロールを替える人の道は閉じた = 倒れている間の依頼も退ける。
+    #   --closed <倒れている間に頼む・既定> / --open <陰性対照 = サーバーに xgear.CCRoleOpen 1（前の形）・空いているロールを頼む = 認める>
+    #   回し方: --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 0, xgear.CCHitTest 6, xgear.CCHitTestDmg 5000[, xgear.CCRoleOpen 1]" --client-exec "xgear.CCRoleReq 4, xgear.CCRoleReqAt 4"
+    #   🔴 この回から、上の --b1（その bot が戦っている）の枝へ届くのは xgear.CCRoleOpen 1 の時だけ（既定は手前の門で退く）
+    if arg("--closed"):
+        CS = rd(arg("--closed"), "server.log"); CC = rd(arg("--closed"), "client.log")
+        dead = [l for l in CS if "被弾の向きの台本: PLAYER" in l]
+        rj = [l for l in CS if re.search(r"\[CC-ROLE\] 依頼（ServerRequestRole）: 退けた .*（試合中は替えられない・倒れている 1）", l)]
+        okc = [l for l in CS if re.search(r"\[CC-ROLE\] 依頼（ServerRequestRole）: 認めた", l)]
+        roles = sorted(set(m.group(1) for m in (re.search(r"手元: 自機のロール = (\S+?)（", l) for l in CC) if m))
+        R.append((len(dead) == 1 and len(rj) == 1 and len(okc) == 0 and len(roles) == 1, "段 5b A-7: 試合中・倒れている間のロールの依頼 = 退けた（手元のロールは変わらない）", "倒した %d・退けた %d・認めた %d・手元のロール %s" % (len(dead), len(rj), len(okc), roles)))
+    if arg("--open"):
+        OS = rd(arg("--open"), "server.log")
+        oko = [l for l in OS if re.search(r"\[CC-ROLE\] 依頼（ServerRequestRole）: 認めた", l)]
+        R.append((len(oko) == 1, "A-7 の陰性対照（xgear.CCRoleOpen 1 = 前の形）: 倒れている間の依頼が通った", "認めた %d 行" % len(oko)))
     if arg("--same"):
         SS = rd(arg("--same"), "server.log")
         sm = [l for l in SS if "同じロール = 変えない" in l]
