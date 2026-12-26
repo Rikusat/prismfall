@@ -50,7 +50,7 @@ def load(src):
 
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
-RD_USEV = {"XGearCCRedeem.cpp": 3, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}
+RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
 RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 3, "XGearCCHUDLook.cpp": 8, "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}
@@ -516,10 +516,11 @@ def audit(src, reg):
         bad.append("品の表の行の数 ItemN が「8 の 1 行」でない（出荷の版と開発の版で行の数が違うと、行の番号で引く記録がずれる）")
     # 🔴 RI1 段 5a D: 数え直し（RdmReset）= 「離すまで数えない」を立てる + V は押していた事にする（離してから押し直すまで使わない）。壊す口の欄 RdmResetBug を書くのは規則の RdmSyncBug だけ・値は RdmBugNow（出荷の版で 0）
     mh_ = F.get("XGearCCMovement.h", "")
-    if "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }" not in mh_:
+    shape_ = "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0;" in mh_   # 後ろ（RdmRelItem = 0; bStepReal = false;）は下の 3-3 の行が見る = 1 つの破りに知らせ 1 つ
+    if not shape_:
         bad.append("数え直し（RdmReset）が「V は押していた事にする + 離すまで数えない」の形でない（押したままの V が数え直しの後に 1 つ使われる）")
     wr_ = [f for f in sorted(F) for _ in re.finditer(r"\bRdmResetBug\s*(?:=[^=]|\|=|&=|\^=)", F[f])]
-    if wr_ != ["XGearCCMovement.h", "XGearCCRedeem.cpp"] or sum(len(re.findall(r"\bRdmResetBug\b", F[f])) for f in F) != 5:
+    if wr_ != ["XGearCCMovement.h", "XGearCCRedeem.cpp"] or (shape_ and sum(len(re.findall(r"\bRdmResetBug\b", F[f])) for f in F) != 5):
         bad.append("壊す口の欄 RdmResetBug に触る所が「宣言 1 + RdmReset の読み 2 + 規則の RdmSyncBug の書き 1 + 記録の行 [CC-RDM-IN] の読み 1」でない（書き = %s）" % "・".join(wr_))
     if "const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));" not in F.get("XGearCCRedeem.cpp", ""):
         bad.append("壊す口の欄へ写す値が RdmBugNow（出荷の版で 0）から来ていない")
@@ -626,7 +627,8 @@ def audit(src, reg):
         bad.append("V の道 RdmUseV( の呼び手がファイルごとの数と違う（今 %s・線 %s）" % (uv_, RD_USEV))
     if "\tif (!P || P->bIsDecoy || P->IsPlayerControlled() || (RRi & 32) == 0) { return; }\n\tif (BuyItem >= 0) { RdmBuy(P, BuyItem, 0); }\n\tif (bUseV) { RdmUseV(P); }\n" not in rd_.replace("\r\n", "\n"):
         bad.append("bot の回す役の口 BotStore が、口 32・分身と人の機体の門 + 旗 0 の買う道 + V の道 の形でない（払わない・枠を見ない旗 = 人と違う道）")
-    if len(re.findall(r"\bBotStore\(", "\n".join(F[f] for f in F))) != 3 or len(re.findall(r"\bBotStore\(", F.get("XGearCCBots.cpp", ""))) != 1:
+    brain_ = ("XGearCCBotBrain.cpp", "XGearCCBotEye.cpp", "XGearCCBotNav.cpp")   # 頭・目・道の網が呼ぶ形は下の行が名指す = ここでは数えない（1 つの破りに知らせ 1 つ）
+    if len(re.findall(r"\bBotStore\(", "\n".join(F[f] for f in F if f not in brain_))) != 3 or len(re.findall(r"\bBotStore\(", F.get("XGearCCBots.cpp", ""))) != 1:
         bad.append("bot の回す役の口 BotStore( の呼び手が、回す役（XGearCCBots.cpp）の 1 行でない")
     if re.search(r"\bRdm(?:Buy|UseV|Apply|AddHash|Net|PlaceField|PlacePanel|KitApply|BreakBuff)\(|\bBotStore\(", F.get("XGearCCBotBrain.cpp", "") + F.get("XGearCCBotEye.cpp", "") + F.get("XGearCCBotNav.cpp", "")):
         bad.append("bot の頭・目・道の網が、ストアの規則の道を直に呼んでいる（呼ぶのは回す役の 2 行だけ）")
@@ -634,9 +636,9 @@ def audit(src, reg):
     # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
     bad = []
     jam_ = {f: len(re.findall(r"XGearCCJam::", F[f])) for f in F if "XGearCCJam::" in F[f]}
-    if jam_ != RD_JAM:
-        bad.append("ノイズの口 XGearCCJam:: を呼ぶ所がファイルごとの数と違う（今 %s・線 %s）" % (jam_, RD_JAM))
     srvj_ = sorted(f for f in jam_ if re.match(r"XGearCC(Rules|Skills\w*|Redeem|Movement|Bot\w*|GameMode|GameState|Net|Tuning)\.", f))
+    if {f: n_ for f, n_ in jam_.items() if f not in srvj_} != RD_JAM:
+        bad.append("ノイズの口 XGearCCJam:: を呼ぶ所がファイルごとの数と違う（今 %s・線 %s）" % (jam_, RD_JAM))
     if srvj_:
         bad.append("規則・bot・運動のファイルがノイズの口を読んでいる = %s（ノイズは手元の見えだけ = サーバーの決めを変えない）" % "・".join(srvj_))
     raw4_ = sorted(f for f in F if not f.startswith("XGearCCTest") and re.search(r"RdmFx\s*&\s*4", F[f]))

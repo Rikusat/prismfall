@@ -14,6 +14,9 @@
 #include "XGearCCNet.h"
 #include "XGearCCBoard.h"
 #include "XGearCCExt.h"
+#include "XGearCCWall.h"
+#include "Components/BoxComponent.h"
+#include "EngineUtils.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -826,6 +829,43 @@ void UXGearCCRules::RigRdm(AXGearCCPawn* P, const FString& Verb, const FString& 
 		RdmSyncBug();
 		if (P->Move) { P->Move->RdmReset(); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 数え直し（試しの口 reset・壊す口 %d）｜ ポーチ [%s]"), MatchT(), *P->NameTag, RdmBugNow(), *PouchStr(P->RdmS));
+		return;
+	}
+	// 🔴 段 5a（確認部屋の台本・開発の版だけ）: use = V の道（RdmUseV）をそのまま通る（仮の相手に置かせる）/ role = ロールを替える（仮の相手を専用アイテムのロールへ）/
+	//    halve = その機体の「自分の物」（残っている壁の節・天蓋）を満の 45 % まで削る（弾で削れたのと同じ道 DamageNode・天蓋は規則の控え）= 補修キットの条件（≤ 50 %）を作る
+	if (Verb == TEXT("use"))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f リグ use → %s（V の道を通る = 置けた時は下に「置いた」の行）"), MatchT(), *P->NameTag);
+		RdmUseV(P);
+		return;
+	}
+	if (Verb == TEXT("role"))
+	{
+		const int32 Rr = FMath::Clamp(FCString::Atoi(*Arg), 0, RoleCount() - 1), R0 = P->RoleIdx;
+		if (Rr != R0) { P->ApplyRole(Rr); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f リグ role → %s: ロール %d → %d"), MatchT(), *P->NameTag, R0, P->RoleIdx);
+		return;
+	}
+	if (Verb == TEXT("halve"))
+	{
+		int32 Nw = 0, Nd = 0;
+		for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
+		{
+			if (It->KitOwner.Get() != P || It->IsActorBeingDestroyed()) { continue; }
+			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+			{
+				const float Cut = ((It->Mask & (1 << i)) != 0) ? It->NodeHP[i] - Skill::WallNodeHP * 0.45f : 0.f;
+				if (Cut > 0.f) { bool bBr = false; It->DamageNode(It->DebugBox(i), Cut, 1 - P->Team, bBr); ++Nw; }
+			}
+		}
+		if (GS)
+		{
+			for (int32 f = 0; f < GS->Fields.Num(); ++f)
+			{
+				if (GS->Fields[f].Kind == 3 && FieldOwners.IsValidIndex(f) && FieldOwners[f].Get() == P && FieldHP.IsValidIndex(f) && FieldHP[f] > Skill::CanopyHP * 0.45f) { FieldHP[f] = Skill::CanopyHP * 0.45f; ++Nd; }
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f リグ halve → %s: 削った 壁の節 %d・天蓋 %d（満の 45 %% まで）"), MatchT(), *P->NameTag, Nw, Nd);
 		return;
 	}
 	int32 Rv = -1; int32 Item = -1;

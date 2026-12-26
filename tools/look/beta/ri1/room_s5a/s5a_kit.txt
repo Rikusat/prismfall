@@ -1,0 +1,34 @@
+# RI1 段 5a 確認部屋 ③: 補修キット（ディフェンダー）。押す物なし。16 秒で 1 回り（天蓋の回り → 壁の回り → …）:
+#   +0.0 台本が補修キットを 1 つ渡す（ポーチで待つ）/ +3.0 台本が自機に E（結晶の天蓋）か Q（結晶の壁）を押させる / +5.5 台本が自分の天蓋・壁を満の 45 % まで削る → キットが働いて直る見え（ポーチから消える）
+#   当たりは台本が規則の口で入れる（弾は飛ばない・ほかの機体は居ない）
+4.00 xgear.CCVfxDo me:0:-104:0
+6.00 xgear.CCVfxDo rdm:me:give:kit
+9.00 xgear.CCVfxDo skill:e:1
+11.50 xgear.CCVfxDo rdm:me:halve:0
+22.00 xgear.CCVfxDo rdm:me:give:kit
+25.00 xgear.CCVfxDo skill:q:1
+27.50 xgear.CCVfxDo rdm:me:halve:0
+38.00 xgear.CCVfxDo rdm:me:give:kit
+41.00 xgear.CCVfxDo skill:e:1
+43.50 xgear.CCVfxDo rdm:me:halve:0
+54.00 xgear.CCVfxDo rdm:me:give:kit
+57.00 xgear.CCVfxDo skill:q:1
+59.50 xgear.CCVfxDo rdm:me:halve:0
+70.00 xgear.CCVfxDo rdm:me:give:kit
+73.00 xgear.CCVfxDo skill:e:1
+75.50 xgear.CCVfxDo rdm:me:halve:0
+86.00 xgear.CCVfxDo rdm:me:give:kit
+89.00 xgear.CCVfxDo skill:q:1
+91.50 xgear.CCVfxDo rdm:me:halve:0
+102.00 xgear.CCVfxDo rdm:me:give:kit
+105.00 xgear.CCVfxDo skill:e:1
+107.50 xgear.CCVfxDo rdm:me:halve:0
+118.00 xgear.CCVfxDo rdm:me:give:kit
+121.00 xgear.CCVfxDo skill:q:1
+123.50 xgear.CCVfxDo rdm:me:halve:0
+134.00 xgear.CCVfxDo rdm:me:give:kit
+137.00 xgear.CCVfxDo skill:e:1
+139.50 xgear.CCVfxDo rdm:me:halve:0
+150.00 xgear.CCVfxDo rdm:me:give:kit
+153.00 xgear.CCVfxDo skill:q:1
+155.50 xgear.CCVfxDo rdm:me:halve:0

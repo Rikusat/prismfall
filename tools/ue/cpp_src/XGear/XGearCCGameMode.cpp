@@ -2136,7 +2136,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	}
 	else if (What.StartsWith(TEXT("rdm:")))
 	{
-		// 🔴 RI1 段 4（試しの口）: rdm:<me|foe|ally|all>:<hash|give|buy>:<額か鍵> = 残高を足す / 品を払わずに渡す / 払って買う（規則の買う道 RdmBuy をそのまま通る）
+		// 🔴 RI1 段 4（試しの口）: rdm:<me|foe|ally|all>:<hash|give|buy>:<額か鍵> = 残高を足す / 品を払わずに渡す / 払って買う（規則の買う道 RdmBuy をそのまま通る）。段 5a: reset:0 数え直し / use:0 V の道 / role:<N> ロール / halve:0 自分の壁と天蓋を満の 45 % へ
 		TArray<FString> Fr;
 		What.ParseIntoArray(Fr, TEXT(":"), true);
 		TArray<AXGearCCPawn*> Tr;
