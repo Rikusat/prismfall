@@ -43,7 +43,7 @@ void AXGearCCCombatView::DrawTuneFields(const AXGearCCGameState* GS, int32 Local
 		if (NowS >= Fd.EndTime) { continue; }
 		const bool bBar = (Fd.Kind == 4 && Fd.StartTime > 0.f);
 		if (!(Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || bBar)) { continue; }
-		const uint32 Fk = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		const uint32 Fk = XGearCCFieldKey(Fd);
 		FX2Seen* Sn = X2FieldSeen.Find(Fk);
 		if (!Sn)
 		{

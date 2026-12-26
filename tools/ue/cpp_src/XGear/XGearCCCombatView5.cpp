@@ -276,7 +276,7 @@ void AXGearCCCombatView::DrawX2Fields(const AXGearCCGameState* GS, int32 LocalTe
 	{
 		if (NowS >= Fd.EndTime) { continue; }
 		if (((KindMask >> uint32(Fd.Kind)) & 1u) == 0) { continue; }   // 技の抜けを埋める回: 既定では道と天蓋だけ
-		const uint32 Fk = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		const uint32 Fk = XGearCCFieldKey(Fd);
 		FX2Seen* Sn = X2FieldSeen.Find(Fk);
 		if (!Sn)
 		{

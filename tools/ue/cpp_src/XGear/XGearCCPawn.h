@@ -16,6 +16,7 @@
 struct FXGearCCSkillState
 {
 	float EN = 100.f, ENIdleT = 0.f;          // 押し続ける技の資源
+	float KitDomeExt = 0.f;                   // 🔴 RI1 段 5a: 今の天蓋を補修キットで延ばした秒の合計（天蓋を出す時に 0 へ = 1 人の天蓋は同時に 1 つ）
 	float Ult = 0.f, UltAcc = 0.f;            // 奥の手のたまり・この回りに足す分
 	TWeakObjectPtr<class AXGearCCPawn> BeamAlly, BeamFoe;
 	float BeamLosT = 0.f, StunOffT = 0.f, StunHoldT = 0.f, StunActiveT = -1.f;

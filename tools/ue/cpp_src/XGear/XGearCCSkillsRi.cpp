@@ -11,6 +11,7 @@
 #include "XGearCCCfg.h"
 #include "XGearCCNet.h"
 #include "XGearCCStake.h"
+#include "XGearCCWall.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
@@ -412,4 +413,57 @@ void UXGearCCRules::RdmDeployDamage(int32 Index, float Dmg)
 		++RdmDepBroken[(Kind == 9) ? 0 : 1];
 		RemoveField(Index);
 	}
+}
+
+// ════ 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-2・J の 1・2）: 補修キット ════
+bool UXGearCCRules::RdmKitSum(const AXGearCCPawn* P, float& OutHp, float& OutMax) const
+{
+	OutHp = 0.f; OutMax = 0.f;
+	if (!P || !GS || !GetWorld()) { return false; }
+	const float Tn = Now();
+	bool bAny = false;
+	for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
+	{
+		if (It->KitOwner.Get() == P && !It->IsActorBeingDestroyed() && It->KitSum(Tn, OutHp, OutMax)) { bAny = true; }
+	}
+	for (int32 i = 0; i < GS->Fields.Num(); ++i)
+	{
+		const FXGearCCField& Fd = GS->Fields[i];
+		if (Fd.Kind != 3 || !FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != P || !FieldHP.IsValidIndex(i) || Fd.EndTime - Tn < Rdm::KitMinLeftSec) { continue; }
+		OutHp += FMath::Max(FieldHP[i], 0.f);
+		OutMax += Skill::CanopyHP;
+		bAny = true;
+	}
+	return bAny;
+}
+
+float UXGearCCRules::RdmKitApply(AXGearCCPawn* P, float AddSec, float MaxExtSec)
+{
+	if (!P || !GS || !GetWorld()) { return 0.f; }
+	const float Tn = Now();
+	float Got = 0.f, Sec = 0.f;
+	int32 Nw = 0, Nd = 0;
+	for (TActorIterator<AXGearCCWall> It(GetWorld()); It; ++It)
+	{
+		float Hh = 0.f, Mm = 0.f;
+		if (It->KitOwner.Get() != P || It->IsActorBeingDestroyed() || !It->KitSum(Tn, Hh, Mm)) { continue; }
+		float Add = 0.f;
+		Got += It->ServerKitRepair(AddSec, MaxExtSec, Add);
+		Sec += Add; ++Nw;
+	}
+	for (int32 i = 0; i < GS->Fields.Num(); ++i)
+	{
+		FXGearCCField& Fd = GS->Fields[i];
+		if (Fd.Kind != 3 || !FieldOwners.IsValidIndex(i) || FieldOwners[i].Get() != P || !FieldHP.IsValidIndex(i) || Fd.EndTime - Tn < Rdm::KitMinLeftSec) { continue; }
+		Got += FMath::Max(Skill::CanopyHP - FieldHP[i], 0.f);
+		FieldHP[i] = Skill::CanopyHP;
+		const float Add = FMath::Clamp(MaxExtSec - P->Sk.KitDomeExt, 0.f, AddSec);
+		Fd.EndTime += Add;
+		P->Sk.KitDomeExt += Add;
+		Sec += Add; ++Nd;
+	}
+	if (Nd > 0) { GS->ForceNetUpdate(); }
+	++RdmKitN; RdmKitWalls += Nw; RdmKitDomes += Nd; RdmKitHp += Got; RdmKitSecAdded += Sec;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 補修キットが働いた（壁 %d・天蓋 %d・戻した耐久 %.0f・延ばした秒 %.1f）"), MatchT(), *P->NameTag, Nw, Nd, Got, Sec);
+	return Got;
 }

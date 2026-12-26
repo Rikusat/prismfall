@@ -183,7 +183,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			for (const FXGearCCField& Fd : GSf->Fields)
 			{
-				const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+				const uint32 Key = XGearCCFieldKey(Fd);
 				if (Fd.Kind < 1 || Fd.Kind > 3) { continue; }   // 監査 段 6 c C-3: 効果は 回復・アンカー・天蓋 だけ（4 = レイの前触れ・5 = 衝撃の輪には出さない）
 				if (VfxSeenFields.Contains(Key) || GSf->Now() >= Fd.EndTime) { continue; }
 				VfxSeenFields.Add(Key);

@@ -11,6 +11,7 @@
 #include "XGearCCTeamState.h"
 #include "XGearCCTuning.h"
 #include "XGearCCWall.h"
+#include "Components/BoxComponent.h"   // 段 5a: 台本 81 が壁の節の箱を DamageNode へ渡す
 #include "CollisionQueryParams.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
@@ -745,11 +746,12 @@ bool UXGearCCRules::TickTestRi()
 			if (!E) { Fail(TEXT("相手チームのオペレーターの bot が居ない")); return true; }
 			AXGearCCPawn* Jm = Pick(4, A->Team, { A, Sp });
 			AXGearCCPawn* Xx = Pick(-1, E->Team, { E });
-			if (!Jm || !Xx) { Fail(TEXT("同じチームのジャマー / 相手チームのもう 1 機 が居ない")); return true; }
+			AXGearCCPawn* Df = Pick(1, A->Team, { A, Sp });
+			if (!Jm || !Xx || !Df) { Fail(TEXT("同じチームのジャマー・ディフェンダー / 相手チームのもう 1 機 が居ない")); return true; }
 			int64 Tr = 0;
 			if (!RiTFindSite(W, 8.f, 0.f, 14.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("置く所が見つからない")); return true; }
-			AddMon(A, TEXT("アサルト")); AddMon(Sp, TEXT("サポート")); AddMon(E, TEXT("相手（オペレーター）")); AddMon(Jm, TEXT("ジャマー")); AddMon(Xx, TEXT("相手 2"));
-			for (AXGearCCPawn* Pp : { Jm, Xx }) { RdmAddHash(Pp, 200000, false); }
+			AddMon(A, TEXT("アサルト")); AddMon(Sp, TEXT("サポート")); AddMon(E, TEXT("相手（オペレーター）")); AddMon(Jm, TEXT("ジャマー")); AddMon(Xx, TEXT("相手 2")); AddMon(Df, TEXT("ディフェンダー"));
+			for (AXGearCCPawn* Pp : { Jm, Xx, Df }) { RdmAddHash(Pp, 200000, false); }
 			Put(A, GRi.C, GRi.Yaw);
 			Put(Sp, GRi.C + FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector() * 500.f, GRi.Yaw);
 			Put(E, GRi.C + FRotator(0.f, GRi.Yaw, 0.f).Vector() * 1200.f, GRi.Yaw + 180.f);
@@ -758,10 +760,14 @@ bool UXGearCCRules::TickTestRi()
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 81（口 %d・値段の組 %d）: アサルト %s・サポート %s・相手 %s を %s に置いた"), T, RRi, RdmCfgV & 1, *Nm(A), *Nm(Sp), *Nm(E), *MapS(GRi.C));
 			return true;
 		}
-		AXGearCCPawn* A = MonP(0); AXGearCCPawn* Sp = MonP(1); AXGearCCPawn* E = MonP(2); AXGearCCPawn* Jm = MonP(3); AXGearCCPawn* Xx = MonP(4);
-		if (!A || !Sp || !E || !Jm || !Xx || !A->Move || !Sp->Move || !E->Move || !Jm->Move || !Xx->Move) { Fail(TEXT("台本の機体が居なくなった")); return true; }
+		AXGearCCPawn* A = MonP(0); AXGearCCPawn* Sp = MonP(1); AXGearCCPawn* E = MonP(2); AXGearCCPawn* Jm = MonP(3); AXGearCCPawn* Xx = MonP(4); AXGearCCPawn* Df = MonP(5);
+		if (!A || !Sp || !E || !Jm || !Xx || !Df || !A->Move || !Sp->Move || !E->Move || !Jm->Move || !Xx->Move || !Df->Move) { Fail(TEXT("台本の機体が居なくなった")); return true; }
 		HoldOthers();
-		for (AXGearCCPawn* Pp : { A, Sp, E, Jm, Xx }) { if (!Pp->bDead) { Pp->SetDrive(0.f, 0.f, true); Quiet(Pp); } }
+		for (AXGearCCPawn* Pp : { A, Sp, E, Jm, Xx, Df }) { if (!Pp->bDead) { Pp->SetDrive(0.f, 0.f, true); Quiet(Pp); } }
+		AXGearCCWall* Kw = GRi.Wall.Get();
+		// 壁の残っている節（1〜4）を同じ量ずつ削る（相手チームの弾として）
+		auto HitNodes = [&](float Amt) { if (!Kw) { return; } for (int32 i = 1; i < AXGearCCWall::NodeN; ++i) { bool bBr = false; Kw->DamageNode(Kw->DebugBox(i), Amt, 1 - Df->Team, bBr); } };
+		auto Hp8Min = [&]() -> int32 { int32 Mn = 255; if (Kw) { for (int32 i = 1; i < AXGearCCWall::NodeN; ++i) { Mn = FMath::Min(Mn, int32(Kw->Hp8[i])); } } return Mn; };
 		const FVector Fw = FRotator(0.f, GRi.Yaw, 0.f).Vector(), Rt = FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector();
 		auto FieldOf = [&](int32 Kind, const AXGearCCPawn* Ow) -> int32 { for (int32 f = GS->Fields.Num() - 1; f >= 0; --f) { if (int32(GS->Fields[f].Kind) == Kind && FieldOwners.IsValidIndex(f) && FieldOwners[f].Get() == Ow) { return f; } } return INDEX_NONE; };
 		auto FieldN = [&](int32 Kind, const AXGearCCPawn* Ow) -> int32 { int32 Nn = 0; for (int32 f = 0; f < GS->Fields.Num(); ++f) { if (int32(GS->Fields[f].Kind) == Kind && FieldOwners.IsValidIndex(f) && FieldOwners[f].Get() == Ow) { ++Nn; } } return Nn; };
@@ -769,7 +775,7 @@ bool UXGearCCRules::TickTestRi()
 		const float Tl = Tn - GRi.ShT0;
 		const bool bOn32 = (RRi & 48) == 48;
 		const int32 PrR = (RdmCfgV & 1) ? 600 : 6000;
-		const FXGearCCRdmState& Sa = A->RdmS; const FXGearCCRdmState& Ss = Sp->RdmS; const FXGearCCRdmState& Se = E->RdmS; const FXGearCCRdmState& Sj = Jm->RdmS; const FXGearCCRdmState& Sx = Xx->RdmS;   // 読むだけ
+		const FXGearCCRdmState& Sa = A->RdmS; const FXGearCCRdmState& Ss = Sp->RdmS; const FXGearCCRdmState& Se = E->RdmS; const FXGearCCRdmState& Sj = Jm->RdmS; const FXGearCCRdmState& Sx = Xx->RdmS; const FXGearCCRdmState& Sd = Df->RdmS;   // 読むだけ
 		auto BuyR = [&](AXGearCCPawn* Pp, int32 Item, int32 Fl) -> int32 { return RdmBuy(Pp, Item, Fl); };   // 買う道は規則の 1 本（網の道具が数える行をここに寄せる）
 		auto PanN = [&]() -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Sp->Team) { ++Nn; } } return Nn; };
 		auto End = [&](const TCHAR* Kind)
@@ -867,6 +873,8 @@ bool UXGearCCRules::TickTestRi()
 			Chk(Hf == F1 && F1 != INDEX_NONE && Eq(float(FVector::Dist(Bf, Bc)), Rdm::DeployBallRM * 100.f, 1.f) && Ha == INDEX_NONE && Hs == INDEX_NONE, TEXT("弾の球: 敵チームの弾は球の面で止まる・味方の弾は素通り・2 m 横の弾は当たらない"), FString::Printf(TEXT("敵の弾 %d（区画 %d）・止まった点から中心 %.0f cm（%.0f）・味方の弾 %d（-1）・横の弾 %d（-1）"), Hf, F1, float(FVector::Dist(Bf, Bc)), Rdm::DeployBallRM * 100.f, Ha, Hs));
 			// 敵（A）をセンサーの内へ・置いた本人を倒す（見通しで見る味方を減らす・置いた本人が倒れても残る）
 			Put(A, GRi.C + Fw * 1200.f + Rt * 400.f, GRi.Yaw);
+			Put(Jm, GRi.C + Fw * 1200.f - Rt * 400.f, GRi.Yaw);   // 置いた側から見た敵のジャマーも内へ（透明の手に使う）
+			Put(Sp, GRi.C - Fw * 800.f - Rt * 500.f, GRi.Yaw);    // センサーから 20 m より遠く = 範囲の外
 			Kill(E, A, TEXT("台本 81"));
 			GRi.RdI[2] = RdmSenSeenN; GRi.RdT[1] = Tl; GRi.Step = 6;
 		}
@@ -874,6 +882,16 @@ bool UXGearCCRules::TickTestRi()
 		{
 			const int32 F1 = FieldOf(10, E);
 			Chk(E->bDead && F1 != INDEX_NONE && SeenBy(E->Team, A) && RdmSenSeenN > GRi.RdI[2], TEXT("センサーが範囲の内の敵を映す（置いた本人が倒れても残る・見通しで決まらなかった回りに、センサーの枝が決めた）"), FString::Printf(TEXT("置いた本人が倒れている %d・区画 %d・味方だけの器に敵が居る %d・センサーだけで映した延べ %d → %d"), E->bDead ? 1 : 0, F1, SeenBy(E->Team, A) ? 1 : 0, GRi.RdI[2], RdmSenSeenN));
+			{
+				// 透明の敵は映らない（同じ機体・同じ位置で、透明の旗だけを立てて同じ関数を呼ぶ = 旗はすぐ戻す）
+				const bool bPlain = RdmSensorSees(E->Team, Jm);
+				const uint8 Ab = Jm->AltBits;
+				Jm->AltBits = uint8(Ab | 1);
+				const bool bCl = RdmSensorSees(E->Team, Jm);
+				Jm->AltBits = Ab;
+				const bool bOwn = RdmSensorSees(A->Team, Jm), bFar = RdmSensorSees(E->Team, Sp);
+				Chk(bPlain && !bCl && !bOwn && !bFar, TEXT("センサー: 透明でない敵は映る・透明の敵は映らない・置いた側でないチームのセンサーには数えない・範囲の外の敵は映らない"), FString::Printf(TEXT("透明でない %d（1）・透明 %d（0）・相手チームの目で %d（0）・範囲の外 %d（0）"), bPlain ? 1 : 0, bCl ? 1 : 0, bOwn ? 1 : 0, bFar ? 1 : 0));
+			}
 			// 弾で壊れる（耐久 200 = 120 を 2 回）
 			RdmDeployDamage(F1, 120.f);
 			const bool bStill = FieldOf(10, E) != INDEX_NONE;
@@ -916,6 +934,93 @@ bool UXGearCCRules::TickTestRi()
 		else if (GRi.Step == 11 && Tl >= GRi.RdT[6] + 0.3f)
 		{
 			Chk(GRi.RdI[4] == 1 && Xx->bDead && !Sx.bJam && (Xx->NetSkill.RdmFx & 4) == 0, TEXT("中で倒れた = ビットが消える（倒れている機体には立たない）"), FString::Printf(TEXT("倒れる前 %d・倒れている %d・控え %d・欄 %d"), GRi.RdI[4], Xx->bDead ? 1 : 0, Sx.bJam ? 1 : 0, int32(Xx->NetSkill.RdmFx)));
+			// ---- 補修キット（ディフェンダー）: 自分の壁を 1 枚（進まない壁・固まる直前）・キットとコンデンサをポーチで待たせる ----
+			Put(Df, GRi.C, GRi.Yaw);
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), GRi.C + Fw * 600.f, FRotator(0.f, GRi.Yaw, 0.f), SP))
+			{
+				Wl->ServerInit(Df->Team, Tn + 0.05f, Tn + 0.05f + Skill::WallLifeSec, 31);
+				Wl->KitOwner = Df;
+				GRi.Wall = Wl;
+			}
+			ShieldGrant(Df, Ri::ShieldMax);
+			const int32 Rk = BuyR(Df, 4, Rdm::BuyNoSlot), Rc = BuyR(Df, 0, Rdm::BuyNoSlot);
+			Chk(Rk == 0 && Rc == 0 && GRi.Wall.IsValid(), TEXT("補修キットとコンデンサを買えた・自分の壁が 1 枚"), FString::Printf(TEXT("返り %d %d・壁 %d"), Rk, Rc, GRi.Wall.IsValid() ? 1 : 0));
+			GRi.RdT[7] = Tl; GRi.Step = 12;
+		}
+		else if (GRi.Step == 12 && Tl >= GRi.RdT[7] + 0.4f)
+		{
+			Chk(Kw && Sd.Pouch[0] == 5 && Sd.Pouch[1] == 1 && RdmKitN == 0, TEXT("壁が満 = 補修キットはポーチで待つ（コンデンサもシールドが満で待つ）"), FString::Printf(TEXT("壁 %d・ポーチ %d %d（5 1）・働いた %d（0）"), Kw ? 1 : 0, int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), RdmKitN));
+			// 節 0 を割る + 残りの 4 枚を 500 ずつ = 残り 2,800 / 満 4,800 = 58 %（割れた節を分母に入れると 2,800 / 6,000 = 47 % = 働いてしまう）
+			if (Kw) { bool bBr = false; Kw->DamageNode(Kw->DebugBox(0), Skill::WallNodeHP, 1 - Df->Team, bBr); }
+			HitNodes(500.f);
+			GRi.RdT[8] = Tl; GRi.Step = 13;
+		}
+		else if (GRi.Step == 13 && Tl >= GRi.RdT[8] + 0.3f)
+		{
+			float Hs = 0.f, Ms = 0.f;
+			const bool bOwn = RdmKitSum(Df, Hs, Ms);
+			Chk(Kw && bOwn && Eq(Hs, 2800.f, 1.f) && Eq(Ms, 4800.f, 1.f) && int32(Kw->Mask) == 30 && Sd.Pouch[0] == 5 && RdmKitN == 0, TEXT("割れた節は分母に入れない = 残り 58 % では働かない（まだポーチ）"), FString::Printf(TEXT("残り %.0f / 満 %.0f（2800 / 4800）・節のビット %d（30）・ポーチ %d（5）・働いた %d（0）"), Hs, Ms, Kw ? int32(Kw->Mask) : -1, int32(Sd.Pouch[0]), RdmKitN));
+			// 同じ刻みに 2 つの条件を満たす: 壁をもう 200 ずつ（2,000 / 4,800 = 42 %）+ シールドを 0 に
+			HitNodes(200.f);
+			AXGearCCPawn* Ey = Pick(-1, 1 - Df->Team, {});
+			if (Ey) { ApplyDamage(Df, Ri::ShieldMax, Ey, TEXT("台本 81")); }   // シールドは満（600）= ちょうど 0 へ（HP は減らない）
+			GRi.RdT[10] = Kw ? Kw->EndTime : 0.f;
+			GRi.RdI[5] = Hp8Min();
+			GRi.RdT[9] = Tl; GRi.Step = 14;
+		}
+		else if (GRi.Step == 14 && Tl >= GRi.RdT[9] + 0.3f)
+		{
+			Chk(Kw && RdmKitN == 1 && Hp8Min() == 255 && int32(Kw->Mask) == 30 && Eq(Kw->EndTime - GRi.RdT[10], 5.f, 0.01f) && Eq(Kw->KitExtSec, 5.f, 0.01f) && GRi.RdI[5] < 255,
+			    TEXT("補修キットが働く = 残っている節が満へ・割れた節は戻らない・終わりの時刻 +5 秒"), FString::Printf(TEXT("働いた %d（1）・節の段のいちばん低い物 %d → %d（255）・節のビット %d（30）・終わり %+.2f 秒（+5）・延ばした合計 %.1f"), RdmKitN, GRi.RdI[5], Hp8Min(), Kw ? int32(Kw->Mask) : -1, Kw ? Kw->EndTime - GRi.RdT[10] : 0.f, Kw ? Kw->KitExtSec : 0.f));
+			Chk(Sd.Pouch[0] == 0 && Sd.Pouch[1] == 0 && Sd.UsedN[0] == 1 && Sd.UsedN[4] == 1, TEXT("同じ刻みに条件を満たしたコンデンサは、キットの 0.8 秒の間を待たない（効果の類が別）"), FString::Printf(TEXT("0.3 秒後のポーチ %d %d（0 0）・使った回数 コンデンサ %d・キット %d（1・1）"), int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), int32(Sd.UsedN[0]), int32(Sd.UsedN[4])));
+			// 2 つ目: +5 秒（合計 10）
+			BuyR(Df, 4, Rdm::BuyNoSlot);
+			HitNodes(700.f);
+			GRi.RdT[7] = Tl; GRi.Step = 15;
+		}
+		else if (GRi.Step == 15 && Tl >= GRi.RdT[7] + 1.0f)
+		{
+			const bool bOk2 = Kw && RdmKitN == 2 && Eq(Kw->EndTime - GRi.RdT[10], 10.f, 0.01f);
+			// 3 つ目: 耐久は戻る・秒は延びない（1 つの壁につき合計 10 秒まで）
+			BuyR(Df, 4, Rdm::BuyNoSlot);
+			HitNodes(700.f);
+			GRi.RdI[6] = bOk2 ? 1 : 0; GRi.RdT[8] = Tl; GRi.Step = 16;
+		}
+		else if (GRi.Step == 16 && Tl >= GRi.RdT[8] + 1.0f && Tn >= Df->Sk.CanopyReadyAt)   // 天蓋の再使用の待ちが残っていれば明けるまで待つ（壁は +18 秒まで在る）
+		{
+			Chk(Kw && GRi.RdI[6] == 1 && RdmKitN == 3 && Hp8Min() == 255 && Eq(Kw->EndTime - GRi.RdT[10], 10.f, 0.01f) && Eq(Kw->KitExtSec, 10.f, 0.01f), TEXT("2 つ目で合計 +10 秒・3 つ目は耐久だけ戻る（1 つの壁につき合計 10 秒まで）"), FString::Printf(TEXT("2 つ目の後 %d・働いた %d（3）・節の段 %d（255）・終わり %+.2f 秒（+10）・延ばした合計 %.1f（10）"), GRi.RdI[6], RdmKitN, Hp8Min(), Kw ? Kw->EndTime - GRi.RdT[10] : 0.f, Kw ? Kw->KitExtSec : 0.f));
+			// 天蓋: 本物の道で出す（E の押し）→ キットをもう 1 つ → 壁 2,000 / 4,800 + 天蓋 1,100 / 1,500 = 3,100 / 6,300 = 49 %
+			TickDefenderFields(Df, true, 2);
+			const int32 Fd0 = FieldOf(3, Df);
+			BuyR(Df, 4, Rdm::BuyNoSlot);
+			HitNodes(700.f);
+			if (FieldHP.IsValidIndex(Fd0)) { FieldHP[Fd0] -= 400.f; }
+			GRi.RdT[11] = GS->Fields.IsValidIndex(Fd0) ? GS->Fields[Fd0].EndTime : 0.f;
+			GRi.RdI[7] = Fd0;
+			GRi.RdT[9] = Tl; GRi.Step = 17;
+		}
+		else if (GRi.Step == 17 && Tl >= GRi.RdT[9] + 1.0f)
+		{
+			const int32 Fd0 = FieldOf(3, Df);
+			const float De = GS->Fields.IsValidIndex(Fd0) ? GS->Fields[Fd0].EndTime : 0.f;
+			Chk(GRi.RdI[7] != INDEX_NONE && Fd0 != INDEX_NONE && RdmKitN == 4 && RdmKitDomes == 1 && FieldHP.IsValidIndex(Fd0) && Eq(FieldHP[Fd0], Skill::CanopyHP, 0.01f) && Eq(De - GRi.RdT[11], 5.f, 0.01f) && Eq(Df->Sk.KitDomeExt, 5.f, 0.01f) && Kw && Eq(Kw->EndTime - GRi.RdT[10], 10.f, 0.01f) && Hp8Min() == 255,
+			    TEXT("天蓋も直る = 耐久が満へ・終わりの時刻 +5 秒（壁は耐久だけ = もう延びない）"), FString::Printf(TEXT("天蓋の区画 %d → %d・働いた %d（4）・直した天蓋 %d（1）・天蓋の耐久 %.0f（1500）・天蓋の終わり %+.2f 秒（+5）・天蓋を延ばした合計 %.1f・壁の終わり %+.2f（+10）・節の段 %d"),
+			    GRi.RdI[7], Fd0, RdmKitN, RdmKitDomes, FieldHP.IsValidIndex(Fd0) ? FieldHP[Fd0] : -1.f, De - GRi.RdT[11], Df->Sk.KitDomeExt, Kw ? Kw->EndTime - GRi.RdT[10] : 0.f, Hp8Min()));
+			GRi.RdT[7] = Tl; GRi.Step = 18;
+		}
+		else if (GRi.Step == 18 && Tl >= GRi.RdT[7] + 4.5f)
+		{
+			const int32 Fd0 = FieldOf(3, Df);
+			const float Org = GRi.RdT[11];
+			Chk(Fd0 != INDEX_NONE && Tn > Org + 0.2f && Tn < Org + 5.f, TEXT("天蓋が、元の終わりの時刻を過ぎても在る（延びた 5 秒の内）"), FString::Printf(TEXT("区画 %d・元の終わりから %+.2f 秒"), Fd0, Tn - Org));
+			GRi.RdT[8] = Tl; GRi.Step = 19;
+		}
+		else if (GRi.Step == 19 && Tl >= GRi.RdT[8] + 5.1f)
+		{
+			// 延びた終わりの時刻の後 = 寿命で消えた（手元の「割れた」の計器は [CC-FX2] の行で読む = 既定で 0・壊す口 23 で 1）
+			Chk(FieldOf(3, Df) == INDEX_NONE && Tn > GRi.RdT[11] + 5.f, TEXT("天蓋が寿命で消えた（延びた終わりの時刻の後）"), FString::Printf(TEXT("区画 %d（-1）・元の終わりから %+.2f 秒"), FieldOf(3, Df), Tn - GRi.RdT[11]));
 			End(TEXT("口の 32 が入"));
 		}
 		return true;

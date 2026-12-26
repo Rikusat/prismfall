@@ -386,6 +386,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 					if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), FVector(C0.X, C0.Y, Zf), FRotator(0.f, Yaw, 0.f), SP))
 					{
 						Wl->WaveOwner = P;
+						Wl->KitOwner = P;   // 🔴 RI1 段 5a: 補修キットの「自分の壁」
 						Wl->ServerInitWave(P->Team, FVector(C0.X, C0.Y, Zf), Yaw, Now(), XGearCCCfg::AltP(TEXT("WaveSpeedMps"), Alt::WaveSpeedMps) * 100.f, XGearCCCfg::AltP(TEXT("WaveMaxM"), Alt::WaveMaxM) * 100.f);
 						K.WaveWall = Wl;
 						--K.WallCharges;
@@ -430,6 +431,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			{
 				const float Solid = Now() + Skill::WallWindupSec + Skill::WallGrowSec;
 				Wl->ServerInit(P->Team, Solid, Solid + Skill::WallLifeSec, Mask);
+				Wl->KitOwner = P;   // 🔴 RI1 段 5a: 補修キットの「自分の壁」
 				--K.WallCharges;
 				++WallsPlaced;
 				int32 Nn = 0;
@@ -466,6 +468,7 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 			FieldOwners.Add(P);
 			FieldHP.Add(Skill::CanopyHP);
 			K.CanopyReadyAt = Now() + Skill::CanopyCdSec;
+			K.KitDomeExt = 0.f;   // 🔴 RI1 段 5a: 新しい天蓋 = 補修キットで延ばした秒を数え直す
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋 %s（r %.0f m・%.0f 秒・HP %.0f）"), T, *P->GetName(), Fd.R, Skill::CanopySec, Skill::CanopyHP);
 			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 		}

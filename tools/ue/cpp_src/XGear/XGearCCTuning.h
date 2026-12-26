@@ -575,7 +575,7 @@ namespace XGearCC
 		struct FItem { int32 Id; const TCHAR* Key; const TCHAR* Name; int32 Use; int32 Price10; int32 Price1; float P[4]; int32 Slot; int32 RoleMask; uint8 Flags; uint8 Fx; };
 		constexpr int32 FxN = 3;
 		constexpr float DeployBallUpM = 0.8f, DeployBallRM = 0.9f;   // 置く物（区画の種類 9・10）の弾の当たり = 置いた点の上 0.8 m・半径 0.9 m の球（サーバーの弾と手元の見せ弾が同じ数を読む）
-		constexpr float DeployZM = 6.f;                                // 置く物の効きの範囲 = 水平の距離 ≤ 半径・高さの差 ≤ 6 m
+		constexpr float DeployZM = 6.f, KitMinLeftSec = 0.5f;                                // 置く物の効きの範囲 = 水平の距離 ≤ 半径・高さの差 ≤ 6 m
 #if UE_BUILD_SHIPPING
 		constexpr int32 ItemN = 8;
 #else

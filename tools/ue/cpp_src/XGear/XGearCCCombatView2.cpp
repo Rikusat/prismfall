@@ -140,9 +140,10 @@ void AXGearCCCombatView::TickFx2(float Dt)
 		for (const FXGearCCField& Fd : GSb->Fields)
 		{
 			if (Fd.Kind != 3) { continue; }
-			const uint32 Key = HashCombine(GetTypeHash(FIntVector(FVector(Fd.Pos) * 0.1)), GetTypeHash(FMath::RoundToInt(Fd.EndTime * 10.f)));
+			const uint32 Key = XGearCCFieldKey(Fd);   // 🔴 RI1 段 5a: 鍵は 1 つの関数（天蓋 = 終わりの時刻なし）
 			Live.Add(Key);
-			if (!CanopySeen.Contains(Key)) { FCanopy C; C.Pos = FVector(Fd.Pos); C.R = Fd.R; C.Team = int32(Fd.Team); C.End = Fd.EndTime; CanopySeen.Add(Key, C); }
+			if (FCanopy* Cs = CanopySeen.Find(Key)) { Cs->End = Fd.EndTime; }   // 補修キットで終わりが延びた = 同じ天蓋のまま・終わりだけ追う（延びた後に弾で割れた時も割れの絵が出る）
+			else { FCanopy C; C.Pos = FVector(Fd.Pos); C.R = Fd.R; C.Team = int32(Fd.Team); C.End = Fd.EndTime; CanopySeen.Add(Key, C); }
 		}
 		for (auto It = CanopySeen.CreateIterator(); It; ++It)
 		{

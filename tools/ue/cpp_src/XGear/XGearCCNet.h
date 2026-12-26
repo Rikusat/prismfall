@@ -295,3 +295,13 @@ struct FXGearCCNetState
 	UPROPERTY() int32 StakeSlowClk = 0;   // 🔴 RI1 段 2: 杭の減速が続く刻みの時計の終わり（運動の状態・持ち主だけ）
 	UPROPERTY() uint8 StakeSlowPct = 0;   // 杭の減速の倍率 %
 };
+
+// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 J の 1）: 手元の区画の鍵（見えと音が「同じ区画か」を見る）= 位置 + 終わりの時刻 + 種類。
+//    種類 3（結晶の天蓋）だけは終わりの時刻を入れない（位置 + チーム + 種類）= 補修キットで終わりが延びても同じ天蓋のまま（割れた絵・出た絵・出した音を出し直さない）。
+//    天蓋は 1 人 1 つ・再使用 20 秒 = 同じ位置に続けて出ない。GXGearCCFieldKeyEnd3 = 1 は陰性対照（開発の版の壊す口 23 = 前の形）
+extern int32 GXGearCCFieldKeyEnd3;
+inline uint32 XGearCCFieldKey(const FXGearCCField& Fd)
+{
+	const int32 Zk = (Fd.Kind == 3 && GXGearCCFieldKeyEnd3 == 0) ? (1000000 + int32(Fd.Team)) : FMath::RoundToInt(Fd.EndTime * 10.f);
+	return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), Zk)), uint32(Fd.Kind));
+}

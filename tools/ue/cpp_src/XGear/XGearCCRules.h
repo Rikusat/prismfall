@@ -325,6 +325,10 @@ private:
 	int32 RdmDeployBallHit(const FVector& A, FVector& B2, int32 ShotTeam) const;   // 弾の線 A→B2 が、敵チームの置く物の球（置いた点の上 0.8 m・半径 0.9 m）に当たるか。当たれば B2 を縮めて区画の番号を返す
 	bool RdmSensorSees(int32 Team, const class AXGearCCPawn* E);  // チーム Team の監視センサーの範囲の内に、敵の機体 E（透明でない）が居るか（見通しは見ない）
 	bool RdmInFoeBeacon(const class AXGearCCPawn* P) const;       // 機体 P が敵チームのノイズビーコンの範囲の内に居るか
+	// 🔴 段 5a（§16.19 D-2）: 補修キット = 自分の壁（KitOwner）と天蓋（区画 3 で FieldOwners が本人）。残りが 0.5 秒より短い物は数えない
+	bool RdmKitSum(const class AXGearCCPawn* P, float& OutHp, float& OutMax) const;   // 残っている節 + 天蓋の耐久の和と、その満の和。自分の物が無い = false
+	float RdmKitApply(class AXGearCCPawn* P, float AddSec, float MaxExtSec);          // 全部を満へ・終わりを延ばす（1 つにつき合計 MaxExtSec まで）。戻した耐久の量
+	int32 RdmKitN = 0, RdmKitWalls = 0, RdmKitDomes = 0; float RdmKitHp = 0.f, RdmKitSecAdded = 0.f;   // 計器: 働いた回数・直した壁と天蓋の延べ数・戻した耐久・延ばした秒
 	int32 RdmDepPlaced[2] = { 0, 0 }, RdmDepBroken[2] = { 0, 0 }, RdmDepReplaced[2] = { 0, 0 }, RdmDepHits = 0, RdmSenSeenN = 0;   // 計器（0 = ビーコン / 1 = センサー）: 置いた・弾で壊れた・置き直しで消えた・弾が当たった回数・センサーだけで映した延べ回数
 	void PanelCapDrop(int32 Team);                                // チームで 3 枚まで = いちばん古い 1 枚が消える（Q の道と品の道の両方が呼ぶ）
 	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し

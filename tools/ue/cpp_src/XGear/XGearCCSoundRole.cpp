@@ -487,7 +487,7 @@ namespace
 
 	uint32 FieldKeyR(const FXGearCCField& Fd)
 	{
-		return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		return XGearCCFieldKey(Fd);
 	}
 	bool InFoeAnchor(const AXGearCCGameState* GS, const AXGearCCPawn* P, float SNow)
 	{

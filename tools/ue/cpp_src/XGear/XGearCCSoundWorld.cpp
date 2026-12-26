@@ -66,7 +66,7 @@ namespace
 
 	uint32 FieldKey(const FXGearCCField& Fd)
 	{
-		return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		return XGearCCFieldKey(Fd);
 	}
 	bool NearMe(const AXGearCCPawn* Me, const FVector& P, float Cm) { return Me && FVector::Dist2D(Me->GetActorLocation(), P) < Cm; }
 }

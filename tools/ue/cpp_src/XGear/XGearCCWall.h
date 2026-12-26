@@ -81,6 +81,11 @@ public:
 	void ServerInitWave(int32 InTeam, const FVector& Origin, float Yaw, float T0, float SpeedCm, float MaxCm);
 	void ServerStopWave(float Now, float AtCm, const TCHAR* Why);
 	void ServerSetLife(float LifeSec);   // RI1 段 1d: 撮るリグ（xgear.CCVfxDo wall:）だけ = 止めた後の寿命を差し替える（複製の欄は壁の自分の口で書く = 網の監査 N-1）
+	// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-2・J の 2）: 補修キット。持ち主と延ばした秒はサーバーだけ（複製しない）。書くのは在る全員の欄（Hp8・EndTime）だけ
+	TWeakObjectPtr<AXGearCCPawn> KitOwner;                       // 置いた本人（進む壁も・進まない壁も）
+	float KitExtSec = 0.f;                                       // キットで延ばした秒の合計（1 つの壁につき上限まで）
+	bool KitSum(float Now, float& OutHp, float& OutMax) const;   // 残っている節の HP の和と満の和を足す。残りが短い・節が無い = false（何も足さない）
+	float ServerKitRepair(float AddSec, float MaxExtSec, float& OutAdded);   // 残っている節を満へ・止まった壁は終わりを延ばす（進んでいる間は耐久だけ）。戻した HP の量を返す
 	static bool WaveFloorOK(UWorld* W, const FVector& Center, float RefZ, float& OutZ, float StepMaxCm = -1.f);   // StepMaxCm < 0 = サーバーの数（xgear.CC5tP）/ 両側で回る床の追いは表の値を渡す（監査 β §5t 破-4）
 	static float ScanWavePath(UWorld* W, const FVector& Origin, float Yaw, float MaxCm, FString& OutWhy, FString& OutWhat);   // 出した時の道のりの走査（地形で決まる止まり）
 	FString WaveGeoWhy, WaveGeoWhat;   // 中心の床（動く物・橋の倒れる先・段差 1.5 m・床が無い = 進めない）

@@ -47,6 +47,8 @@ static FAutoConsoleVariableRef CVarXGearCCRdmBug(TEXT("xgear.CCRdmBug"), GXGearC
 	     " / 段 4b: 7 = ポーチの見張りが、条件を満たさない品・V の品で止まる / 8 = 枠に出ていない品も買える / 9 = 買っても枠が空にならない / 10 = 砂時計の効果を持っていても買える / 11 = 5 秒を待たずに次の品が出る / 12 = 枠ごとの並びを見ない（3 枠とも全部の品の 1 本の並び）/ 13 = 並びが変わると全部の枠を頭から置き直す / 段 5a: 14 = 砂時計の効果を持っていても、枠が砂時計を飛ばさない"), ECVF_Cheat);
 #endif
 
+int32 GXGearCCFieldKeyEnd3 = 0;   // 🔴 段 5a: 手元の区画の鍵の陰性対照（XGearCCNet.h）。壊す口 23 の時だけ 1（下の TickRedeem が毎回り書く）
+
 namespace
 {
 	int32 RdmBugNow()
@@ -270,12 +272,16 @@ bool UXGearCCRules::RdmCond(const AXGearCCPawn* P, int32 Item) const
 		return P->bDead && (RdmBugNow() == 4 || int32(P->RdmS.HgUsed) < FMath::RoundToInt(RdmPar(*It, 2))) && RdmHgShrink(P) > 0.001f;
 	case 3:   // 🔴 段 5a 防御崩し: 生きている（倒れている間は買う道が理由 3 で退ける）
 		return !P->bDead;
-	case 4:   // 🔴 段 5a 補修キット: 自分の壁・ドームが半分まで削れた（次のビルドで入れる = それまでポーチで待つ）
-		return false;
+	case 4:   // 🔴 段 5a 補修キット: 生きている・自分の壁か天蓋が在る・残っている耐久の和 ≤ 満の和 × P0（割れた節は分母に入れない）。壊す口 15 = 満でも働く
+	{
+		float Hp = 0.f, Mx = 0.f;
+		if (P->bDead || !RdmKitSum(P, Hp, Mx) || Mx <= 0.f) { return false; }
+		return RdmBugNow() == 15 || Hp <= Mx * RdmPar(*It, 0);
+	}
 	case 5:   // 🔴 段 5a 加速パネル
 	case 6:   // 監視センサー
-	case 7:   // ノイズビーコン = V の品: 今 足元に置けるか
-		return RdmCanPlace(P);
+	case 7:   // ノイズビーコン = V の品: 今 足元に置けるか（壊す口 16 = 置けなくても使う）
+		return RdmCanPlace(P) || RdmBugNow() == 16;
 	case 62:  // 試しの行（買った瞬間）
 		return true;
 	case 63:  // 試しの行（V の品）: 生きていて地上
@@ -315,6 +321,9 @@ void UXGearCCRules::RdmApply(AXGearCCPawn* P, int32 Item, const TCHAR* How)
 	}
 	case 3:   // 🔴 段 5a 防御崩し = 構え 6 秒（在る欄。構えの間にもう 1 つ = 残りを 6 秒に戻す・重ねない）。当てた弾の破甲は在る枝（XGearCCCombat.cpp）。技の数え UseE は進めない
 		RdmBreakBuff(P); Got = Skill::BreakBuffSec;
+		break;
+	case 4:   // 🔴 段 5a 補修キット（半径は無い = 自分の物の全部）
+		Got = RdmKitApply(P, RdmPar(*It, 1), RdmPar(*It, 2));
 		break;
 	case 5:   // 🔴 段 5a 加速パネル
 		RdmPlacePanel(P); Got = 1.f;
@@ -634,6 +643,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		}
 	}
 	const float Tn = Now();
+	GXGearCCFieldKeyEnd3 = (RdmBugNow() == 23) ? 1 : 0;
 	// 2. 機体ごと・試合の番号の若い順（Homes = 並べた順 = DetSerial の順）
 	for (FHome& H : Homes)
 	{

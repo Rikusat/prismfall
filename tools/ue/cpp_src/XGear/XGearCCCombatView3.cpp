@@ -50,7 +50,7 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	// ---- 区画（全員に届く）: 出た瞬間に 1 回 ----
 	for (const FXGearCCField& Fd : GS->Fields)
 	{
-		const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+		const uint32 Key = XGearCCFieldKey(Fd);
 		if (SkFields.Contains(Key)) { continue; }
 		SkFields.Add(Key);
 		if (NowS >= Fd.EndTime) { continue; }
@@ -83,11 +83,13 @@ void AXGearCCCombatView::TickFx3(float Dt)
 		default: break;
 		}
 	}
-	if (SkFields.Num() > 1024) { SkFields.Reset(); for (const FXGearCCField& Fd : GS->Fields) { SkFields.Add(HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind))); } }
+	if (SkFields.Num() > 1024) { SkFields.Reset(); for (const FXGearCCField& Fd : GS->Fields) { SkFields.Add(XGearCCFieldKey(Fd)); } }
 	// 続いている区画の脈（r1: 出た瞬間の後に、続いている間の見えが無い）
 	for (int32 i = SkZones.Num() - 1; i >= 0; --i)
 	{
 		FSkZone& Z = SkZones[i];
+		// 🔴 RI1 段 5a: 天蓋の終わりが延びた（補修キット）= 脈の終わりも追う（下の「同じ区画か」は終わりの時刻で見ている）
+		if (Z.Kind == 3) { for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 3 && Fd.EndTime > Z.End + 0.06f && FVector::DistSquared2D(FVector(Fd.Pos), Z.Pos) < FMath::Square(60.0)) { Z.End = Fd.EndTime; break; } } }
 		if (NowS >= Z.End - 0.3f) { SkZones.RemoveAtSwap(i); continue; }
 		if (NowS < Z.Next) { continue; }
 		// 区画が早く消えた（天蓋が割れた・掃除）= もう無い区画の脈を出さない（網の監査 第 2 段 直-1 = 盤面が読める）
@@ -115,7 +117,9 @@ void AXGearCCCombatView::TickFx3(float Dt)
 	for (AXGearCCWall* Wl : FrWalls)
 	{
 		{
-			FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl); Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = Wa.bEnded ? 0 : int32(Wl->Mask); Wa.bCrest = Wl->IsCrest();
+			FSkWallAt& Wa = SkWallAt.FindOrAdd(Wl);
+			if (Wa.bEnded && NowS < Wl->EndTime - 0.05f) { Wa.bEnded = false; }   // 🔴 RI1 段 5a（J の 2 d）: 終わりの時刻が延びた（補修キット）= 「終わった」を戻す
+			Wa.Pos = Wl->GetActorLocation(); Wa.Yaw = Wl->GetActorRotation().Yaw; Wa.Team = int32(Wl->Team); Wa.Left = Wa.bEnded ? 0 : int32(Wl->Mask); Wa.bCrest = Wl->IsCrest();
 			// 🔴 RI1 VFX の磨き込み（xgear.CCRiVfx の 8）: 寿命の終わり = 壁のアクタが消えるのを待たずに、終わりの時刻のコマで割れの絵へ替える（消えたのを次のコマで見つけると、1 コマ何も無い）
 			if (Wa.bCrest && Wa.Left != 0 && X5On(8) && NowS > Wl->SolidTime && NowS >= Wl->EndTime)
 			{

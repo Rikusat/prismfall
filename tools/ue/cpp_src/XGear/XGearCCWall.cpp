@@ -365,6 +365,42 @@ void AXGearCCWall::ServerStopWave(float Now, float AtCm, const TCHAR* Why)
 	ForceNetUpdate();
 }
 
+// 🔴 RI1 段 5a: 補修キット（割れた節は数えない・戻さない）
+bool AXGearCCWall::KitSum(float Now, float& OutHp, float& OutMax) const
+{
+	if (EndTime - Now < Rdm::KitMinLeftSec || Mask == 0) { return false; }
+	for (int32 i = 0; i < NodeN; ++i)
+	{
+		if ((Mask & (1 << i)) == 0) { continue; }
+		OutHp += FMath::Max(NodeHP[i], 0.f);
+		OutMax += Skill::WallNodeHP;
+	}
+	return true;
+}
+
+float AXGearCCWall::ServerKitRepair(float AddSec, float MaxExtSec, float& OutAdded)
+{
+	OutAdded = 0.f;
+	if (!HasAuthority()) { return 0.f; }
+	float Got = 0.f;
+	for (int32 i = 0; i < NodeN; ++i)
+	{
+		if ((Mask & (1 << i)) == 0) { continue; }
+		Got += FMath::Max(Skill::WallNodeHP - NodeHP[i], 0.f);
+		NodeHP[i] = Skill::WallNodeHP;
+		Hp8[i] = 255;
+	}
+	const bool bMoving = bWave != 0 && WaveStopCm < 0.f;   // 進んでいる壁 = 終わりの時刻はまだ決まっていない（止まった時に置き直される）= 延ばさない・枠も減らさない
+	if (!bMoving)
+	{
+		OutAdded = FMath::Clamp(MaxExtSec - KitExtSec, 0.f, AddSec);
+		EndTime += OutAdded;
+		KitExtSec += OutAdded;
+	}
+	ForceNetUpdate();
+	return Got;
+}
+
 void AXGearCCWall::ServerSetLife(float LifeSec)
 {
 	if (!HasAuthority()) { return; }
