@@ -163,7 +163,16 @@ namespace XGearCCJam
 {
 	bool GLocal = false;
 	uint64 GFrame = 0;
-	void SetLocal(bool bOn) { GLocal = bOn; GFrame = GFrameCounter; }
+	void SetLocal(bool bOn)
+	{
+#if !UE_BUILD_SHIPPING
+		// 🔴 RI1 段 5a 監査 1 巡目 後で 6（開発の版だけの計器）: 手元（持ち主のクライアント）でノイズが 入 / 切 に替わった時に 1 行 = 形 A で「持ち主に届いて地図と印が止まった」の証人
+		static uint64 JamOnFrames = 0;
+		if (bOn) { ++JamOnFrames; }
+		if (bOn != GLocal) { UE_LOG(LogTemp, Warning, TEXT("[CC-JAM-L] 手元のノイズ %s（フレーム %llu・入っていたフレームの延べ %llu）"), bOn ? TEXT("入 = 地図の敵の点と印を止める") : TEXT("切 = 戻す"), GFrameCounter, JamOnFrames); }
+#endif
+		GLocal = bOn; GFrame = GFrameCounter;
+	}
 	bool Local() { return GLocal && GFrameCounter - GFrame <= 2; }
 	const TArray<TObjectPtr<AXGearCCPawn>>& Seen(const AXGearCCTeamState* Ts)
 	{

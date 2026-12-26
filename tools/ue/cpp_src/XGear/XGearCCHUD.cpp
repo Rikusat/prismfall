@@ -150,6 +150,8 @@ FName AXGearCCHUD::HudMarkPart(int32 Team, int32 LocalTeam, int32 Role)
 // 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
 bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
 {
+	// 🔴 RI1 段 5a 監査 1 巡目 後で 1: ノイズの中 = 印が読めない = 「対象なし」と言わない（枠の「—」も拒否の音も出さない）。サーバーはノイズを見ずに決める = 印が在れば撃つ。前 = 印を「無い」と読んで「—」を出した（読めないのに「無い」と言う形）
+	if (XGearCCJam::Local()) { return true; }
 	if (const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Team))
 	{
 		for (const FXGearCCMark& M : XGearCCJam::Marks(Ts)) { if (M.Target && !M.Target->bDead && Now < M.EndTime) { return true; } }

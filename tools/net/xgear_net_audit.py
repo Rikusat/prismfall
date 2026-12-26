@@ -53,7 +53,7 @@ def load(src):
 RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
-RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 3, "XGearCCHUDLook.cpp": 8, "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}
+RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 4, "XGearCCHUDLook.cpp": 8, "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}   # HUD 3 → 4 = 衛星攻撃の枠（ノイズの中は「対象なし」と言わない・監査 1 巡目 後で 1）
 #    味方だけの器の「見えている敵・印」を口を通さずに直に読む所（ファイルごとの数）= 規則・bot の目・器そのもの・台本だけ（手元の見えのファイルは 0 = 全部 口を通る）
 RD_SPOT = {"XGearCCBotEye.cpp": 1, "XGearCCRules.cpp": 3, "XGearCCSkills.cpp": 1, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 1}
 RD_MARK = {"XGearCCPawn.cpp": 2, "XGearCCRules.cpp": 2, "XGearCCSkills.cpp": 3, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 2}
