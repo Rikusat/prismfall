@@ -27,6 +27,7 @@ ORDER = ["cond", "mega", "hglass"]   # 品の表の順（XGearCC::Rdm::Items）�
 ROLE_ITEMS = ("brk", "kit", "pan", "sen", "bea")
 NUM = {"cond": 0, "mega": 1, "hglass": 2, "brk": 3, "kit": 4, "pan": 5, "sen": 6, "bea": 7}   # 品の番号（規則の「満ちた」の行）
 NROW = 11
+OTHER = [0]   # 🔴 段 5a D: 直前の check() が捨てた「人でない機体の規則の行」の数
 SKIPS = [0]   # 🔴 段 5a: 直前の check() が数えた「砂時計を飛ばした」回数（行 2 の後ろに出す）
 
 
@@ -51,6 +52,7 @@ def body(ln, tag):
 
 def check(text):
     L = text.splitlines()
+    OTHER[0] = 0
     ev = []     # (種類, 中身…) を記録の順に
     for ln in L:
         if "[CC-STORE-RIG]" in ln:
@@ -67,7 +69,12 @@ def check(text):
         elif "[CC-STORE]" in ln:
             ev.append(("st", body(ln, "[CC-STORE]")))
         elif "[CC-RDM]" in ln:
-            ev.append(("rd", body(ln, "[CC-RDM]")))
+            _b = body(ln, "[CC-RDM]")
+            _m = re.match(r"\[CC-RDM\] t=[\d.]+ ([A-Z][A-Z0-9_ ]*?): ", _b)
+            if _m and _m.group(1) != "PILOT":
+                OTHER[0] += 1   # 🔴 段 5a D: 口 32 が入 = bot も買う（規則の口 BotStore）= 人の機体（PILOT）の行だけを比べる。捨てた行の数は行 1 の後ろに出す
+                continue
+            ev.append(("rd", _b))
     bad = {i: [] for i in range(1, NROW + 1)}
     wit = {i: 0 for i in range(1, NROW + 1)}
 
@@ -280,7 +287,7 @@ def report(text, quiet=False):
     ok = not any(bad.values())
     if not quiet:
         for i in range(1, NROW + 1):
-            print("  %s %2d %s（証人 %d%s）%s" % ("✅" if not bad[i] else "🔴", i, NAMES[i], wit[i], "・うち砂時計を飛ばした %d" % SKIPS[0] if i == 2 else "", "" if not bad[i] else " ← " + " / ".join(bad[i][:2])))
+            print("  %s %2d %s（証人 %d%s）%s" % ("✅" if not bad[i] else "🔴", i, NAMES[i], wit[i], ("・うち砂時計を飛ばした %d" % SKIPS[0]) if i == 2 else (("・人でない機体の規則の行を捨てた %d" % OTHER[0]) if i == 1 else ""), "" if not bad[i] else " ← " + " / ".join(bad[i][:2])))
         print("[RDM-STORE] %s" % ("✅ %d / %d" % (NROW, NROW) if ok else "🔴 %d / %d" % (sum(1 for i in bad if not bad[i]), NROW)))
     return ok, bad
 
