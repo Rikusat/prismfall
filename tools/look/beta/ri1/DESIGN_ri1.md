@@ -2223,3 +2223,27 @@ if (bReal) { if (bRdmUse && !bPrevRdmUse) ++RdmUseEdge;  bPrevRdmUse = bRdmUse; 
 4. 網の道具 `tools/net/xgear_net_audit.py`: 状態の欄の見張りに 2 欄・`bStepFill` を立てる所 2 つ・消す所 1 つ（ちょうどの数）・`PanVStep` が `NetMode` を読まない・V の留めの道だけが `bSkipPan` を渡す・理由の字が両側で 12 まで・新しい口（`xgear.CCRoleOpen`・`xgear.CCRiLite`）・出荷の版に無い口（`CCRdmPrice`・`CCRoleOpen`）・壊す口 25〜29。足すたびに `--selftest` に陰性対照。
 5. 台帳 `data/cc_net_registry.json`: `NetOwn` の注記に `PanV`／`ServerRequestRole` の `checks` を「試合中は倒れていても退ける（閉じる所 = TickRoleRequests・陰性対照 = xgear.CCRoleOpen 1）」。
 6. docs/86 §6 の行: `PanV`・理由 10〜12・ロールの依頼の決まり。
+
+#### L. 実装の監査 1 巡目の受け（2026-12-27・返り = `tools/look/cc_final/net_audit_ri1_s5b_impl1.md`・直してから 2 件 / 判断できない 6 件）
+
+**破り 1（N-8）= V の先読みに、規則が退けた後の歯止めが無い** → 直した（ビルド s5b_a4・a4b）。
+- 監査役の案（`RdmPanelStepCancel` で `PanCdT = PanelRejectCdSec` + `PanVStep` に `PanCdT <= 0`）は採らない。`PanCdT` は Q の加速パネルの再使用（置けた時 120 秒）と同じ欄 = Q を使った後の 120 秒の間、品の V が止まる（Rb の指示「先の品が後ろの品を止める形を出さない」にも反する）。
+- 採った形 = 規則の控え（サーバーだけ・`FXGearCCRdmState::PanRejUntil`）に「退けた時刻 + 1 秒（`Tune::PanelRejectCdSec`）」を持ち、`TickRedeem` の終わりの「`PanStock` を書く所」が、その間 0 のままにする。刻み `PanVStep` は `PanStock > 0` を見る = その 1 秒は受けない。手元には在る照合の値 `NetOwn.PanV`（数 0）で届く = 手元も先読みしない。運動の状態の欄・網の器の欄は足さない（足すのは規則の控えの 1 欄だけ = 複製しない）。ポーチと HUD の見えは変わらない（品は減らない・理由 6 の合図）。
+- 壊す口 31 = いつも退ける + 歯止めを立てない（直す前の形）／壊す口 30 = いつも退ける（歯止め有り）。
+- 計器（`D:/xgear_tools/ri1s5b/dev/fa10.sh`・形 A・往復 100 ms・走り・V を 0.25 秒ごとに 40 回）: 口 31 = 退けた 40 回・加速が始まった 40 回・平均 6.50 m/s（素 5.55）・手元の 30 cm 超の戻し 40 回 ／ 口 30 = 退けた 8 回（間隔 1.25 秒）・加速が始まった 8 回・平均 5.74 m/s・30 cm 超 8 回。
+- 残り（受ける）= 1.25 秒に 1 回の入りの蹴り（1 回 約 0.2 m）と、その時の戻し 1 回（275〜296 cm → この計器では最大 289.5 cm）。起きるのは規則だけが退ける所（下 4 m に床が無い・当たった部品が動く物）で V を押した時。Q の道の残り（台帳 `ServerMove` の「1 回の押しで約 0.25〜0.7 m・退けた後の再使用は 1 秒」）と同じ形。
+
+**破り 2（N-12）= 台帳** → 直した。`ServerRequestRole` の `rate`・`checks`（試合中は倒れていても退ける・閉じる所 = `TickRoleRequests`・陰性対照 = `xgear.CCRoleOpen 1`）・`ServerMove` の `checks` の末尾に段 5b の確かめ（監査役の文 + 歯止め）・`XGearCCGameMode.h` のコメント。
+
+**後でよい物の受け**
+- 3 = ロールの試しの口 3 つ（`xgear.CCRoleSwapTest`・`CCRoleYieldAny`・`CCRoleHumanHold`）を開発の版だけに（出荷の版 = 口を登録しない・値 0 で固定）。網の道具の行が見る。
+- 4 = 先読みの入の条件 `bPanVOn` に口 16（`RiOf & 48) == 48`）= 口 16 を途中で切った時に、規則の確かめの無い先読みを残さない。
+- 5 = 押した刻みの入力が欠けた時（`dev/fa11.sh`・押しの前後 0.25 秒の包みを全部欠かす）: 走り = 戻し 5 回（15.4〜42.7 cm・30 cm 超 4）／牛歩 = 5 回（13.3〜23.6 cm・30 cm 超 0）。0.5 秒の内の 2 回押し・1 刻みだけ離した所が欠ける = 戻し 0。線「30 cm 超 0」は欠け 0 % の形の線 = 欠けの形は数を書くだけ（【Rb が決める事】に出す）。
+- 6 = 長いフレームで 2 回受かる道 = 書くだけ（`PanOwnT` の 0.5 秒で 2 回目は受けない）。
+- 7 = 古い字（`XGearCCRedeem.cpp` の値段の口の上のコメント・道具の「true 2 つ」）。
+
+**道具の穴の受け**（行 `n10_rdm_s5b`）: 歯止めの 2 行・`RdmPanFromStep` の確かめ 5 つ・状態の一覧に `PanStock`・`bPrevPanV`・`PanV` が `NetState`・`NetOwn` に在り `NetPose` に無い・写し 3 か所・`CCApplyNet` と照合・`bPanVOn` の口 16・`bStepFill` を立てる所を全部のファイルで数える・`AssignRole(` の呼び手の数・試しの口とリグが出荷の版で 0・`xgear.CCRiLite` を見えのファイルの外で読まない。陰性対照 13 種を足した（この鍵で 22 種）。
+
+**確かめの穴の受け**: 状態の自己試験は、人の機体が加速パネルを 4 回 買って 4 回 置く形で回し直した（`rt_a4b_statev`・試し 38,448・不一致 0）。形 A の理由 10〜12・枠 2 の替わり・A-4 の見えは C と確認部屋 ③ の窓で確かめる。最後のビルドでの台本 80・81・壊す口・同じ種は D のビルドで全部 回し直す。
+
+**リグ（C の測り・開発の版だけ）**: `xgear.CCRigJoinFoe 1` = 2 人目から後に入ってきた人を相手のチームへ（敵どうしの人 2 人）／`xgear.CCShotStartSec` = 撮る口 17 の始まりの秒／`xgear.CCHudPartHide` の 16384 = ストアの中身だけ描かない（はみ出しの道具の「隠した枚」）／R の画面の箱 `STORE_INFO`・飛ぶ絵の箱 `STORE_FLY`。
