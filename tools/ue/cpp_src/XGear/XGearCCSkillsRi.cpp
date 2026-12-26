@@ -363,3 +363,53 @@ void UXGearCCRules::LogRi(const TCHAR* Why)
 	       Why, MatchT(), RRi, RiOdStarts, RiOdRejects, RiOdShots, RiHeatBlockSec, RiHealFired, RiHealHits, RiHealDone, RiHealLost, RiHealNoLock, RiHealRejects,
 	       RiSlowPlaced, RiSlowRejects, RiBurstHits, RiBurstDmg, RiDotTicks, RiDotDmg, RiStakeTouchN, RiSlowOnN, RiStakeSlowSec, RiStakeSlowSecDecoy, RiFieldAirSec, RiFieldHighSec);
 }
+
+// ════ 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-4・D-5）: 置く物（区画の種類 9 = ノイズビーコン / 10 = 監視センサー）════
+//   Pos = 置いた機体の足元の床（整数 cm）・R = 効きの半径 m・StartTime = 置いた時刻・EndTime = 寿命・Team = 置いた側。連れの並び FieldOwners = 本人・FieldHP = 耐久。
+//   1 人 1 つ = 同じ本人の同じ種類が在れば先に消す。置いた本人が倒れても残る。寿命は在る区画の片付け（EndTime）のまま
+void UXGearCCRules::RdmPlaceField(AXGearCCPawn* P, int32 Kind, float RM, float LifeSec, float HP, bool bKeepOld)
+{
+	if (!P || !GS || (Kind != 9 && Kind != 10) || !GetWorld()) { return; }
+	const int32 Ix = (Kind == 9) ? 0 : 1;
+	if (!bKeepOld)
+	{
+		for (int32 i = GS->Fields.Num() - 1; i >= 0; --i)
+		{
+			if (int32(GS->Fields[i].Kind) == Kind && FieldOwners.IsValidIndex(i) && FieldOwners[i].Get() == P) { RemoveField(i); ++RdmDepReplaced[Ix]; }
+		}
+	}
+	const FVector Here = P->GetActorLocation();
+	FVector Fl = Here - FVector(0.f, 0.f, P->Move ? P->Move->HalfHeightCm : 60.f);
+	FHitResult H;
+	if (GetWorld()->LineTraceSingleByChannel(H, Here, Here - FVector(0.f, 0.f, 400.f), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCRdmFloor), false, P))) { Fl = H.ImpactPoint; }
+	FXGearCCField Fd;
+	Fd.Pos = FVector(FMath::RoundToFloat(Fl.X), FMath::RoundToFloat(Fl.Y), FMath::RoundToFloat(Fl.Z));
+	Fd.R = RM;
+	Fd.Yaw = float(FMath::RoundToInt(FRotator::ClampAxis(P->GetActorRotation().Yaw)));
+	Fd.StartTime = Now();
+	Fd.EndTime = Now() + FMath::Max(LifeSec, 1.f);
+	Fd.Kind = uint8(Kind);
+	Fd.Team = int8(P->Team);
+	GS->Fields.Add(Fd);
+	GS->ForceNetUpdate();
+	FieldOwners.Add(P);
+	FieldHP.Add(HP);
+	++RdmDepPlaced[Ix];
+	const FVector2D Mp = P->MapXY();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: %s を置いた（盤面 %.1f, %.1f・r %.0f m・%.0f 秒・耐久 %.0f・チーム %d）"), MatchT(), *P->NameTag, Kind == 9 ? TEXT("ノイズビーコン") : TEXT("監視センサー"), Mp.X, Mp.Y, RM, LifeSec, HP, P->Team);
+}
+
+void UXGearCCRules::RdmDeployDamage(int32 Index, float Dmg)
+{
+	if (!GS || !GS->Fields.IsValidIndex(Index) || !FieldHP.IsValidIndex(Index)) { return; }
+	const int32 Kind = int32(GS->Fields[Index].Kind);
+	if (Kind != 9 && Kind != 10) { return; }
+	++RdmDepHits;
+	FieldHP[Index] -= Dmg;
+	if (FieldHP[Index] <= 0.f)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s が弾で壊れた"), MatchT(), Kind == 9 ? TEXT("ノイズビーコン") : TEXT("監視センサー"));
+		++RdmDepBroken[(Kind == 9) ? 0 : 1];
+		RemoveField(Index);
+	}
+}

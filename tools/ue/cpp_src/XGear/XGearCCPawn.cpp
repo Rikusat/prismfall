@@ -3454,6 +3454,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	XGearCCFrameRec::FScope RecSc(TEXT("pawn_tick"));   // LOAD1（計器 2・製品の版でも動く・計器が切 = 何もしない）
 	TRACE_CPUPROFILER_EVENT_SCOPE(XG_Pawn_Tick);
+	if (IsLocallyControlled() && IsPlayerControlled() && GetNetMode() != NM_DedicatedServer) { XGearCCJam::SetLocal((NetSkill.RdmFx & 4) != 0 && !bDead); }   // 🔴 RI1 段 5a: ノイズの中（持ち主だけの欄）= 手元の読み手が地図の敵の点と印を止める
 	if (SnapAimProbeAt > 0.f && GetWorld()->GetTimeSeconds() >= SnapAimProbeAt)   // 🔴 C-441 の計器（持ち主のクライアントだけが立てる）
 	{
 		SnapAimProbeAt = -1.f;

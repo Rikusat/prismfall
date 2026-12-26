@@ -319,6 +319,13 @@ private:
 	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
 	void RdmPlacePanel(class AXGearCCPawn* P);                    // 🔴 段 5a: 品の加速パネル = その回りの機体の位置と向きに 1 枚（上限は Q の道と同じ関数）+ 置いた本人が踏める 0.5 秒
 	void RdmBreakBuff(class AXGearCCPawn* P);                     // 🔴 段 5a: 品の防御崩し = 構え 6 秒（スキルの側の状態 Sk を書くのは XGearCCSkills.cpp だけ = 網の線 N-1）
+	// 🔴 段 5a（DESIGN_ri1.md §16.19 D-4・D-5）: 置く物 = 区画の種類 9（ノイズビーコン）・10（監視センサー）。区画と連れの並びを書くのは XGearCCSkillsRi.cpp（網の線 N-1）
+	void RdmPlaceField(class AXGearCCPawn* P, int32 Kind, float RM, float LifeSec, float HP, bool bKeepOld);   // 足元の床に 1 つ（1 人 1 つ = 同じ本人の同じ種類を先に消す。bKeepOld = 壊す口 17）
+	void RdmDeployDamage(int32 Index, float Dmg);                 // 敵の弾が球に当たった = 耐久を削る・0 以下で消す
+	int32 RdmDeployBallHit(const FVector& A, FVector& B2, int32 ShotTeam) const;   // 弾の線 A→B2 が、敵チームの置く物の球（置いた点の上 0.8 m・半径 0.9 m）に当たるか。当たれば B2 を縮めて区画の番号を返す
+	bool RdmSensorSees(int32 Team, const class AXGearCCPawn* E);  // チーム Team の監視センサーの範囲の内に、敵の機体 E（透明でない）が居るか（見通しは見ない）
+	bool RdmInFoeBeacon(const class AXGearCCPawn* P) const;       // 機体 P が敵チームのノイズビーコンの範囲の内に居るか
+	int32 RdmDepPlaced[2] = { 0, 0 }, RdmDepBroken[2] = { 0, 0 }, RdmDepReplaced[2] = { 0, 0 }, RdmDepHits = 0, RdmSenSeenN = 0;   // 計器（0 = ビーコン / 1 = センサー）: 置いた・弾で壊れた・置き直しで消えた・弾が当たった回数・センサーだけで映した延べ回数
 	void PanelCapDrop(int32 Team);                                // チームで 3 枚まで = いちばん古い 1 枚が消える（Q の道と品の道の両方が呼ぶ）
 	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);

@@ -286,7 +286,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		bool bGone = false;
 		// 🔴 段 4 波 2: 見せ弾も、敵の天蓋の面で止まる（サーバーと同じ式）
 		FVector B2 = B;
-		bool bCanopy = false;
+		bool bCanopy = false, bDeploy = false;
 		FVector CanopyC = FVector::ZeroVector; int32 CanopyTeam = 0;
 		if (const AXGearCCGameState* GSc = AXGearCCGameState::Get(W))
 		{
@@ -304,8 +304,37 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
 				if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; bCanopy = true; CanopyC = Cc; CanopyTeam = int32(Fd.Team); }
 			}
+			// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-4）: 見せ弾も、敵の置く物（区画 9・10）の小さい球で止まる（サーバーの RdmDeployBallHit と同じ式・同じ定数）
+			if ((GSc->RuleRi & 32) != 0)
+			{
+				const float Rd = Rdm::DeployBallRM * 100.f;
+				for (const FXGearCCField& Fd : GSc->Fields)
+				{
+					if ((Fd.Kind != 9 && Fd.Kind != 10) || int32(Fd.Team) == T.Team || GSc->Now() >= Fd.EndTime) { continue; }
+					const FVector Cc = FVector(Fd.Pos) + FVector(0.f, 0.f, Rdm::DeployBallUpM * 100.f);
+					const FVector Mv = A - Cc, Dv = B2 - A;
+					const float Cq = float(Mv.SizeSquared()) - Rd * Rd;
+					if (Cq <= 0.f) { continue; }
+					const float Aq = float(Dv.SizeSquared()), Bq = float(FVector::DotProduct(Mv, Dv));
+					const float Disc = Bq * Bq - Aq * Cq;
+					if (Aq < 1.f || Disc < 0.f) { continue; }
+					const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
+					if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; bCanopy = false; bDeploy = true; }
+				}
+			}
 		}
-		if (!W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q) && bCanopy)
+		if (bDeploy && !W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q))
+		{
+			FFlash Fc;
+			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 40.f;
+			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
+			Flashes.Add(Fc);
+			if (T.bSndOwn) { XGearCCSound::NoteOwnSurfaceHit(W, B2); }
+			if (T.Fx.IsValid()) { XGearCCVfx::TracerEnd(W, T.Fx.Get()); }
+			Tracers.RemoveAtSwap(i);
+			continue;
+		}
+		if (!bDeploy && !W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q) && bCanopy)
 		{
 			FFlash Fc;
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
@@ -529,7 +558,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		if (Ts8 && GSv)
 		{
 			float MaxEnd = 0.f;
-			for (const FXGearCCMark& M : Ts8->Marks) { if (M.TargetHP >= 0) { MaxEnd = FMath::Max(MaxEnd, M.EndTime); } }
+			for (const FXGearCCMark& M : XGearCCJam::Marks(Ts8)) { if (M.TargetHP >= 0) { MaxEnd = FMath::Max(MaxEnd, M.EndTime); } }
 			if (MaxEnd > ScanMarkEnd + 1.5f && MaxEnd - GSv->Now() > Skill::ScanSec - 1.0f)
 			{
 				for (AActor* E : TeamActors[FMath::Clamp(LocalTeamEarly, 0, 1)])
@@ -771,6 +800,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				if (bX2Sk) { break; }
 				if (bGapX2 && Fd.Kind == 6) { continue; }   // 技の抜けを埋める回: 道はメッシュで描いた（天蓋は前の線の見えのまま + 波紋の層 = G15）
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
+				if (Fd.Kind == 9 || Fd.Kind == 10) { continue; }   // 🔴 RI1 段 5a: 置く物（ビーコン・センサー）は自分の見えが描く（既定の輪を出さない）
 				if (bTnF && (Fd.Kind == 1 || Fd.Kind == 3 || Fd.Kind == 7 || (Fd.Kind == 4 && Fd.StartTime > 0.f))) { continue; }   // 🔴 段 2: 新しい見えが描く
 				if (Fd.Kind == 8 && bGapX2 && X3Ready()) { continue; }   // 🔴 RI1 段 2: スローフィールドは X3 の見え（XGearCCCombatView8.cpp の TickX3Real）が描く
 				const float Dur4 = (Fd.StartTime > 0.f) ? FMath::Max(Fd.EndTime - Fd.StartTime, 0.1f) : Skill::RayWindupSec;   // 🔴 docs/78 §5z-15: 衛星攻撃の予告は自分の長さを持つ（StartTime > 0）

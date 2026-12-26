@@ -152,7 +152,7 @@ bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
 {
 	if (const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Team))
 	{
-		for (const FXGearCCMark& M : Ts->Marks) { if (M.Target && !M.Target->bDead && Now < M.EndTime) { return true; } }
+		for (const FXGearCCMark& M : XGearCCJam::Marks(Ts)) { if (M.Target && !M.Target->bDead && Now < M.EndTime) { return true; } }
 	}
 	for (TActorIterator<AXGearCCDrone> It(W); It; ++It) { if (int32(It->Team) == Team) { return true; } }
 	return false;
@@ -514,7 +514,7 @@ void AXGearCCHUD::DrawHUD()
 					// 🔴 段 4 波 3: 印の付いた敵（スキャン・ドローン = 味方だけに届く器）は、壁越しでも印と HP の棒を出す
 					const AXGearCCTeamState* TsH = AXGearCCTeamState::Get(GetWorld(), Me->Team);
 					const AXGearCCGameState* GsH = AXGearCCGameState::Get(GetWorld());
-					const bool bMarked = !bAlly && TsH && GsH && TsH->IsMarked(Ot, GsH->Now());
+					const bool bMarked = !bAlly && TsH && GsH && !XGearCCJam::Local() && TsH->IsMarked(Ot, GsH->Now());   /* 🔴 RI1 段 5a: ノイズの中 = 印（と印が載せる HP・シールド）を読まない */
 					if (!bAlly && Ot->IsCloaked() && !bMarked) { continue; }   // 🔴 docs/78 §5t: 透明の敵 = 名札も HP の棒も出さない（スキャンの印だけ見える）
 					if (!bAlly && !bMarked)
 					{
@@ -2058,7 +2058,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 			{
 				if (It->Team == Mine && !It->bDead && It->MaxHP > 0.f && *It != Me) { Dot(It->MapXY(), 2.5f * Sc, XGearCCCfg::TeamColor(Mine, Mine)); }
 			}
-			if (MyTs) { for (const TObjectPtr<AXGearCCPawn>& E : MyTs->Spotted) { if (E) { Dot(E->MapXY(), 2.5f * Sc, XGearCCCfg::TeamColor(1 - Mine, Mine)); ++NSpot; } } }
+			if (MyTs) { for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(MyTs)) { if (E) { Dot(E->MapXY(), 2.5f * Sc, XGearCCCfg::TeamColor(1 - Mine, Mine)); ++NSpot; } } }
 			Dot(Me->MapXY(), 3.f * Sc, FLinearColor::White);
 		}
 	}

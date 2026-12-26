@@ -741,11 +741,15 @@ bool UXGearCCRules::TickTestRi()
 			AXGearCCPawn* Sp = Pick(2, A->Team, { A });
 			if (!Sp) { Fail(TEXT("同じチームのサポートの bot が居ない")); return true; }
 			AXGearCCPawn* E = nullptr;
-			for (int32 Rl : { 3, 0, 4, 1, 2 }) { E = Pick(Rl, 1 - A->Team, { A, Sp }); if (E) { break; } }
-			if (!E) { Fail(TEXT("相手チームの bot が居ない")); return true; }
+			E = Pick(3, 1 - A->Team, { A, Sp });
+			if (!E) { Fail(TEXT("相手チームのオペレーターの bot が居ない")); return true; }
+			AXGearCCPawn* Jm = Pick(4, A->Team, { A, Sp });
+			AXGearCCPawn* Xx = Pick(-1, E->Team, { E });
+			if (!Jm || !Xx) { Fail(TEXT("同じチームのジャマー / 相手チームのもう 1 機 が居ない")); return true; }
 			int64 Tr = 0;
 			if (!RiTFindSite(W, 8.f, 0.f, 14.f, GRi.C, GRi.Yaw, Tr)) { Fail(TEXT("置く所が見つからない")); return true; }
-			AddMon(A, TEXT("アサルト")); AddMon(Sp, TEXT("サポート")); AddMon(E, TEXT("相手"));
+			AddMon(A, TEXT("アサルト")); AddMon(Sp, TEXT("サポート")); AddMon(E, TEXT("相手（オペレーター）")); AddMon(Jm, TEXT("ジャマー")); AddMon(Xx, TEXT("相手 2"));
+			for (AXGearCCPawn* Pp : { Jm, Xx }) { RdmAddHash(Pp, 200000, false); }
 			Put(A, GRi.C, GRi.Yaw);
 			Put(Sp, GRi.C + FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector() * 500.f, GRi.Yaw);
 			Put(E, GRi.C + FRotator(0.f, GRi.Yaw, 0.f).Vector() * 1200.f, GRi.Yaw + 180.f);
@@ -754,14 +758,18 @@ bool UXGearCCRules::TickTestRi()
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] t=%.2f 台本 81（口 %d・値段の組 %d）: アサルト %s・サポート %s・相手 %s を %s に置いた"), T, RRi, RdmCfgV & 1, *Nm(A), *Nm(Sp), *Nm(E), *MapS(GRi.C));
 			return true;
 		}
-		AXGearCCPawn* A = MonP(0); AXGearCCPawn* Sp = MonP(1); AXGearCCPawn* E = MonP(2);
-		if (!A || !Sp || !E || !A->Move || !Sp->Move || !E->Move) { Fail(TEXT("台本の機体が居なくなった")); return true; }
+		AXGearCCPawn* A = MonP(0); AXGearCCPawn* Sp = MonP(1); AXGearCCPawn* E = MonP(2); AXGearCCPawn* Jm = MonP(3); AXGearCCPawn* Xx = MonP(4);
+		if (!A || !Sp || !E || !Jm || !Xx || !A->Move || !Sp->Move || !E->Move || !Jm->Move || !Xx->Move) { Fail(TEXT("台本の機体が居なくなった")); return true; }
 		HoldOthers();
-		for (AXGearCCPawn* Pp : { A, Sp, E }) { if (!Pp->bDead) { Pp->SetDrive(0.f, 0.f, true); Quiet(Pp); } }
+		for (AXGearCCPawn* Pp : { A, Sp, E, Jm, Xx }) { if (!Pp->bDead) { Pp->SetDrive(0.f, 0.f, true); Quiet(Pp); } }
+		const FVector Fw = FRotator(0.f, GRi.Yaw, 0.f).Vector(), Rt = FRotator(0.f, GRi.Yaw + 90.f, 0.f).Vector();
+		auto FieldOf = [&](int32 Kind, const AXGearCCPawn* Ow) -> int32 { for (int32 f = GS->Fields.Num() - 1; f >= 0; --f) { if (int32(GS->Fields[f].Kind) == Kind && FieldOwners.IsValidIndex(f) && FieldOwners[f].Get() == Ow) { return f; } } return INDEX_NONE; };
+		auto FieldN = [&](int32 Kind, const AXGearCCPawn* Ow) -> int32 { int32 Nn = 0; for (int32 f = 0; f < GS->Fields.Num(); ++f) { if (int32(GS->Fields[f].Kind) == Kind && FieldOwners.IsValidIndex(f) && FieldOwners[f].Get() == Ow) { ++Nn; } } return Nn; };
+		auto SeenBy = [&](int32 Team, const AXGearCCPawn* Who) -> bool { const AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(Team, 0, 1)].Get(); return Ts && Ts->Spotted.ContainsByPredicate([Who](const TObjectPtr<AXGearCCPawn>& V) { return V.Get() == Who; }); };
 		const float Tl = Tn - GRi.ShT0;
 		const bool bOn32 = (RRi & 48) == 48;
 		const int32 PrR = (RdmCfgV & 1) ? 600 : 6000;
-		const FXGearCCRdmState& Sa = A->RdmS; const FXGearCCRdmState& Ss = Sp->RdmS;   // 読むだけ
+		const FXGearCCRdmState& Sa = A->RdmS; const FXGearCCRdmState& Ss = Sp->RdmS; const FXGearCCRdmState& Se = E->RdmS; const FXGearCCRdmState& Sj = Jm->RdmS; const FXGearCCRdmState& Sx = Xx->RdmS;   // 読むだけ
 		auto BuyR = [&](AXGearCCPawn* Pp, int32 Item, int32 Fl) -> int32 { return RdmBuy(Pp, Item, Fl); };   // 買う道は規則の 1 本（網の道具が数える行をここに寄せる）
 		auto PanN = [&]() -> int32 { int32 Nn = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 && int32(Fd.Team) == Sp->Team) { ++Nn; } } return Nn; };
 		auto End = [&](const TCHAR* Kind)
@@ -840,6 +848,74 @@ bool UXGearCCRules::TickTestRi()
 			for (int32 i = 0; i < 3; ++i) { Rr[i] = BuyR(Sp, 5, Rdm::BuyNoSlot); RdmUseV(Sp); }
 			Chk(Ss.Pouch[0] == 0 && Rr[0] == 0 && Rr[1] == 0 && Rr[2] == 0 && PanN() == Tune::PanelMax && TunePanelDrops >= Dr0 + 1, TEXT("復帰してから V で置ける・チームで 3 枚まで（古い 1 枚が消える = Q の道と同じ上限）"), FString::Printf(TEXT("ポーチ %d・買えた %d %d %d・チームのパネル %d（%d）・古い 1 枚が消えた回数 %d → %d"), int32(Ss.Pouch[0]), Rr[0], Rr[1], Rr[2], PanN(), Tune::PanelMax, Dr0, TunePanelDrops));
 			Chk(Sa.Hash + Sa.Out - Sa.In - Sa.Rig == 0 && Ss.Hash + Ss.Out - Ss.In - Ss.Rig == 0, TEXT("残高の保存の式（残高 = 入り + 足した額 − 払った額）"), FString::Printf(TEXT("アサルト %d・サポート %d（0・0）"), Sa.Hash + Sa.Out - Sa.In - Sa.Rig, Ss.Hash + Ss.Out - Ss.In - Ss.Rig));
+			// ---- 監視センサー（オペレーター = 相手チームの E）: 買う → ポーチ → V で置く・1 人 1 つ ----
+			Put(E, GRi.C + Fw * 1200.f, GRi.Yaw + 180.f);
+			const int32 R0 = BuyR(E, 6, Rdm::BuyNoSlot);
+			RdmUseV(E);
+			const int32 F0 = FieldOf(10, E);
+			const FXGearCCField Fs = GS->Fields.IsValidIndex(F0) ? GS->Fields[F0] : FXGearCCField();
+			Chk(R0 == 0 && F0 != INDEX_NONE && Eq(Fs.R, 12.f, 0.01f) && Eq(Fs.EndTime - Tn, 40.f, 0.05f) && int32(Fs.Team) == E->Team && FieldHP.IsValidIndex(F0) && Eq(FieldHP[F0], 200.f, 0.01f) && Se.Pouch[0] == 0 && FVector::Dist2D(FVector(Fs.Pos), E->GetActorLocation()) < 5.f,
+			    TEXT("監視センサー = V で足元に区画 10（半径 12 m・40 秒・耐久 200・持ち主 = 本人）"), FString::Printf(TEXT("買えた %d・区画 %d・半径 %.0f・残り %.1f 秒・チーム %d・耐久 %.0f・ポーチ %d"), R0, F0, Fs.R, Fs.EndTime - Tn, int32(Fs.Team), FieldHP.IsValidIndex(F0) ? FieldHP[F0] : -1.f, int32(Se.Pouch[0])));
+			const int32 R1 = BuyR(E, 6, Rdm::BuyNoSlot);
+			RdmUseV(E);
+			Chk(R1 == 0 && FieldN(10, E) == 1 && RdmDepReplaced[1] == 1 && RdmDepPlaced[1] == 2, TEXT("1 人 1 つ = 2 つ目を置くと、前の 1 つが消える"), FString::Printf(TEXT("買えた %d・自分のセンサー %d（1）・置き直しで消えた %d（1）・置いた %d（2）"), R1, FieldN(10, E), RdmDepReplaced[1], RdmDepPlaced[1]));
+			// 弾の球（置いた点の上 0.8 m・半径 0.9 m）: 敵の弾は止まる・味方の弾は素通り・横を通る弾は当たらない
+			const int32 F1 = FieldOf(10, E);
+			const FVector Bc = (GS->Fields.IsValidIndex(F1) ? FVector(GS->Fields[F1].Pos) : FVector::ZeroVector) + FVector(0.f, 0.f, Rdm::DeployBallUpM * 100.f);
+			FVector Bf = Bc + Fw * 600.f, Ba = Bc + Fw * 600.f, Bs = Bc + Fw * 600.f + Rt * 200.f;
+			const int32 Hf = RdmDeployBallHit(Bc - Fw * 600.f, Bf, 1 - E->Team), Ha = RdmDeployBallHit(Bc - Fw * 600.f, Ba, E->Team), Hs = RdmDeployBallHit(Bc - Fw * 600.f + Rt * 200.f, Bs, 1 - E->Team);
+			Chk(Hf == F1 && F1 != INDEX_NONE && Eq(float(FVector::Dist(Bf, Bc)), Rdm::DeployBallRM * 100.f, 1.f) && Ha == INDEX_NONE && Hs == INDEX_NONE, TEXT("弾の球: 敵チームの弾は球の面で止まる・味方の弾は素通り・2 m 横の弾は当たらない"), FString::Printf(TEXT("敵の弾 %d（区画 %d）・止まった点から中心 %.0f cm（%.0f）・味方の弾 %d（-1）・横の弾 %d（-1）"), Hf, F1, float(FVector::Dist(Bf, Bc)), Rdm::DeployBallRM * 100.f, Ha, Hs));
+			// 敵（A）をセンサーの内へ・置いた本人を倒す（見通しで見る味方を減らす・置いた本人が倒れても残る）
+			Put(A, GRi.C + Fw * 1200.f + Rt * 400.f, GRi.Yaw);
+			Kill(E, A, TEXT("台本 81"));
+			GRi.RdI[2] = RdmSenSeenN; GRi.RdT[1] = Tl; GRi.Step = 6;
+		}
+		else if (GRi.Step == 6 && Tl >= GRi.RdT[1] + 0.7f)
+		{
+			const int32 F1 = FieldOf(10, E);
+			Chk(E->bDead && F1 != INDEX_NONE && SeenBy(E->Team, A) && RdmSenSeenN > GRi.RdI[2], TEXT("センサーが範囲の内の敵を映す（置いた本人が倒れても残る・見通しで決まらなかった回りに、センサーの枝が決めた）"), FString::Printf(TEXT("置いた本人が倒れている %d・区画 %d・味方だけの器に敵が居る %d・センサーだけで映した延べ %d → %d"), E->bDead ? 1 : 0, F1, SeenBy(E->Team, A) ? 1 : 0, GRi.RdI[2], RdmSenSeenN));
+			// 弾で壊れる（耐久 200 = 120 を 2 回）
+			RdmDeployDamage(F1, 120.f);
+			const bool bStill = FieldOf(10, E) != INDEX_NONE;
+			RdmDeployDamage(FieldOf(10, E), 120.f);
+			Chk(bStill && FieldOf(10, E) == INDEX_NONE && RdmDepBroken[1] == 1, TEXT("耐久 200: 120 では残る・もう 120 で壊れる"), FString::Printf(TEXT("1 回目の後に残っている %d・2 回目の後の区画 %d（-1）・壊れた %d（1）"), bStill ? 1 : 0, FieldOf(10, E), RdmDepBroken[1]));
+			GRi.RdI[3] = RdmSenSeenN;
+			// ---- ノイズビーコン（ジャマー = A のチーム）: 相手チームの Xx を内へ ----
+			Put(Jm, GRi.C - Fw * 800.f, GRi.Yaw);
+			GRi.RdT[2] = Tl; GRi.Step = 7;
+		}
+		else if (GRi.Step == 7 && Tl >= GRi.RdT[2] + 0.2f)
+		{
+			const int32 R0 = BuyR(Jm, 7, Rdm::BuyNoSlot);
+			RdmUseV(Jm);
+			const int32 F0 = FieldOf(9, Jm);
+			const FXGearCCField Fb = GS->Fields.IsValidIndex(F0) ? GS->Fields[F0] : FXGearCCField();
+			Chk(R0 == 0 && F0 != INDEX_NONE && Eq(Fb.R, 15.f, 0.01f) && Eq(Fb.EndTime - Tn, 20.f, 0.05f) && FieldHP.IsValidIndex(F0) && Eq(FieldHP[F0], 300.f, 0.01f) && int32(Fb.Team) == Jm->Team, TEXT("ノイズビーコン = V で足元に区画 9（半径 15 m・20 秒・耐久 300）"), FString::Printf(TEXT("買えた %d・区画 %d・半径 %.0f・残り %.1f 秒・耐久 %.0f・チーム %d"), R0, F0, Fb.R, Fb.EndTime - Tn, FieldHP.IsValidIndex(F0) ? FieldHP[F0] : -1.f, int32(Fb.Team)));
+			Put(Xx, GRi.C - Fw * 800.f + Rt * 500.f, GRi.Yaw);   // ビーコンから 5 m = 内
+			Put(Sp, GRi.C - Fw * 800.f - Rt * 500.f, GRi.Yaw);   // 置いた側の味方も 5 m = 内（立たないはず）
+			GRi.RdT[3] = Tl; GRi.Step = 8;
+		}
+		else if (GRi.Step == 8 && Tl >= GRi.RdT[3] + 0.3f)
+		{
+			Chk(Sx.bJam && (Xx->NetSkill.RdmFx & 4) != 0 && !Ss.bJam && (Sp->NetSkill.RdmFx & 4) == 0 && !Sj.bJam && Sx.JamSec > 0.f, TEXT("ノイズの中の敵 = 持ち主だけの欄のビット 4 が立つ（置いた側の味方と本人には立たない）"), FString::Printf(TEXT("敵: 控え %d・欄 %d ｜ 置いた側の味方: 控え %d・欄 %d ｜ 本人 %d ｜ 中に居た秒 %.2f"), Sx.bJam ? 1 : 0, int32(Xx->NetSkill.RdmFx), Ss.bJam ? 1 : 0, int32(Sp->NetSkill.RdmFx), Sj.bJam ? 1 : 0, Sx.JamSec));
+			Put(Xx, GRi.C + Fw * 1200.f, GRi.Yaw);   // ビーコンから 20 m = 外
+			GRi.RdT[4] = Tl; GRi.Step = 9;
+		}
+		else if (GRi.Step == 9 && Tl >= GRi.RdT[4] + 0.3f)
+		{
+			Chk(!Sx.bJam && (Xx->NetSkill.RdmFx & 4) == 0, TEXT("範囲の外へ出た = ビットが消える"), FString::Printf(TEXT("控え %d・欄 %d"), Sx.bJam ? 1 : 0, int32(Xx->NetSkill.RdmFx)));
+			Put(Xx, GRi.C - Fw * 800.f + Rt * 500.f, GRi.Yaw);
+			GRi.RdT[5] = Tl; GRi.Step = 10;
+		}
+		else if (GRi.Step == 10 && Tl >= GRi.RdT[5] + 0.3f)
+		{
+			const bool bIn = Sx.bJam;
+			Kill(Xx, A, TEXT("台本 81"));
+			GRi.RdI[4] = bIn ? 1 : 0; GRi.RdT[6] = Tl; GRi.Step = 11;
+		}
+		else if (GRi.Step == 11 && Tl >= GRi.RdT[6] + 0.3f)
+		{
+			Chk(GRi.RdI[4] == 1 && Xx->bDead && !Sx.bJam && (Xx->NetSkill.RdmFx & 4) == 0, TEXT("中で倒れた = ビットが消える（倒れている機体には立たない）"), FString::Printf(TEXT("倒れる前 %d・倒れている %d・控え %d・欄 %d"), GRi.RdI[4], Xx->bDead ? 1 : 0, Sx.bJam ? 1 : 0, int32(Xx->NetSkill.RdmFx)));
 			End(TEXT("口の 32 が入"));
 		}
 		return true;

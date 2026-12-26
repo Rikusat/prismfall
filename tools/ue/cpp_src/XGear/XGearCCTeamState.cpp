@@ -157,3 +157,22 @@ void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 Mark
 		if (M.TargetSh != S) { M.TargetSh = S; }
 	}
 }
+
+// 🔴 RI1 段 5a: ノイズの中の手元の読み口（XGearCCTeamState.h の説明のとおり）
+namespace XGearCCJam
+{
+	bool GLocal = false;
+	uint64 GFrame = 0;
+	void SetLocal(bool bOn) { GLocal = bOn; GFrame = GFrameCounter; }
+	bool Local() { return GLocal && GFrameCounter - GFrame <= 2; }
+	const TArray<TObjectPtr<AXGearCCPawn>>& Seen(const AXGearCCTeamState* Ts)
+	{
+		static const TArray<TObjectPtr<AXGearCCPawn>> Empty;
+		return (Ts && !Local()) ? Ts->Spotted : Empty;
+	}
+	const TArray<FXGearCCMark>& Marks(const AXGearCCTeamState* Ts)
+	{
+		static const TArray<FXGearCCMark> Empty;
+		return (Ts && !Local()) ? Ts->Marks : Empty;
+	}
+}

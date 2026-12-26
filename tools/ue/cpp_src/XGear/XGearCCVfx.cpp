@@ -414,7 +414,7 @@ bool FoeSeen(UWorld* W, const AXGearCCPawn* P, int32 LocalTeam)
 	if (!W || !P) { return false; }
 	const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, LocalTeam);
 	const AXGearCCGameState* Gs = AXGearCCGameState::Get(W);
-	if (Ts && Gs && Ts->IsMarked(P, Gs->Now())) { return true; }
+	if (Ts && Gs && !XGearCCJam::Local() && Ts->IsMarked(P, Gs->Now())) { return true; }   // 🔴 RI1 段 5a: ノイズの中 = 印で壁越しの敵の効果を通さない
 	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
 	if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
 	FCollisionObjectQueryParams Obj;

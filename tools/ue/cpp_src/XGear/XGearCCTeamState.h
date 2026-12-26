@@ -77,3 +77,16 @@ public:
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
 	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, int32 MarkShMode, float Now);   // 味方の HP と印の付いた敵の HP を書く（0 = 印に HP なし / 1 = スキャンの印だけ / 2 = 印の全部）
 };
+
+// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-5・L）: ノイズビーコンの中に居る間、手元は「味方の器から来る敵の情報」（見えている敵の一覧 Spotted・印 Marks と、印が載せる HP・シールド）を
+//    全部「無い」として扱う。止めるのは手元の読み手だけ（サーバーの規則は IsMarked・Spotted をそのまま読む）。偽の点・偽の数は出さない = 出さないだけ。
+//    GLocal = 手元の自機が毎フレーム書く（持ち主だけの欄 RdmFx のビット 4）。書かれてから 2 フレームより古ければ偽（世界が替わった・自機が居ない）
+namespace XGearCCJam
+{
+	extern bool GLocal;
+	extern uint64 GFrame;
+	void SetLocal(bool bOn);
+	bool Local();
+	const TArray<TObjectPtr<AXGearCCPawn>>& Seen(const AXGearCCTeamState* Ts);   // Ts が無い・ノイズの中 = 空の並び
+	const TArray<FXGearCCMark>& Marks(const AXGearCCTeamState* Ts);
+}

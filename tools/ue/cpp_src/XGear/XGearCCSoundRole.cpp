@@ -940,7 +940,7 @@ void XGearCCSound::TickRole(UWorld* W, AXGearCCPawn* Me, float Dt, bool bOn)
 		if (const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Me->Team))
 		{
 			float MaxEnd = 0.f;
-			for (const FXGearCCMark& Mk : Ts->Marks) { if (Mk.TargetHP >= 0) { MaxEnd = FMath::Max(MaxEnd, Mk.EndTime); } }
+			for (const FXGearCCMark& Mk : XGearCCJam::Marks(Ts)) { if (Mk.TargetHP >= 0) { MaxEnd = FMath::Max(MaxEnd, Mk.EndTime); } }
 			if (GScanMarkEnd < 0.f) { GScanMarkEnd = MaxEnd; }
 			if (!bGFoundDone && MaxEnd > GScanMarkEnd + 1.5f && Now - GScanT < 1.5)
 			{

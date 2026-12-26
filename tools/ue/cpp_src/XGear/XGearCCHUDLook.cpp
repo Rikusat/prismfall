@@ -1945,7 +1945,7 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	}
 	if (MyTs)
 	{
-		for (const TObjectPtr<AXGearCCPawn>& E : MyTs->Spotted)
+		for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(MyTs))
 		{
 			if (!E) { continue; }
 			if (GL) { Tri(E->MapXY(), 3.4f * Sb, XGearCCCfg::TeamColor(1 - Mine, Mine)); } else { Dot(E->MapXY(), 2.6f * Sb, XGearCCCfg::TeamColor(1 - Mine, Mine)); }
@@ -7222,7 +7222,7 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (const AXGearCCTeamState* MyTs = AXGearCCTeamState::Get(GetWorld(), Mine))
 	{
 		const FLinearColor Foe = XGearCCCfg::TeamColor(1 - Mine, Mine);
-		for (const TObjectPtr<AXGearCCPawn>& E : MyTs->Spotted)
+		for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(MyTs))
 		{
 			if (!E) { continue; }
 			++NSpot;   // 🔴 段 H 直し 5（監査役 4 節）: 戻り値 = 届いた一覧の数（前の地図と同じ意味）= 丸の外も数える（[CC-TAB] の「見えている敵」を網の検査が「届いた」の証人として読む）
@@ -7363,7 +7363,7 @@ void AXGearCCHUD::DrawH4FullMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	if (const AXGearCCTeamState* MyTs = AXGearCCTeamState::Get(GetWorld(), Mine))
 	{
 		const FLinearColor Foe = XGearCCCfg::TeamColor(1 - Mine, Mine);
-		for (const TObjectPtr<AXGearCCPawn>& E : MyTs->Spotted)
+		for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(MyTs))
 		{
 			if (!E) { continue; }
 			const FVector2f Q = ToF(E->MapXY());

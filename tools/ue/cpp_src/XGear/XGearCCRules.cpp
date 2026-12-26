@@ -3134,6 +3134,7 @@ void UXGearCCRules::TickSpotted()
 				Q.AddIgnoredActor(*E);
 				bSeen = !GetWorld()->LineTraceSingleByChannel(Hr, Pa, Pe, ECC_Visibility, Q);
 			}
+			if (!bSeen && (RRi & 32) != 0) { bSeen = RdmSensorSees(t, *E); }   // 🔴 RI1 段 5a: 監視センサーの範囲の内（見通しは見ない・透明は映さない）= 別の関数（在る式に触らない）
 			if (bSeen) { Cur.Add(*E); }
 		}
 		NSeen[t] = Cur.Num();

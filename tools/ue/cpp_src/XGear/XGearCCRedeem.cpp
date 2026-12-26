@@ -319,6 +319,12 @@ void UXGearCCRules::RdmApply(AXGearCCPawn* P, int32 Item, const TCHAR* How)
 	case 5:   // 🔴 段 5a 加速パネル
 		RdmPlacePanel(P); Got = 1.f;
 		break;
+	case 6:   // 🔴 段 5a 監視センサー = 区画の種類 10（半径 P0・秒 P1・耐久 P2）
+		RdmPlaceField(P, 10, RdmPar(*It, 0), RdmPar(*It, 1), RdmPar(*It, 2), RdmBugNow() == 17); Got = RdmPar(*It, 1);
+		break;
+	case 7:   // 🔴 段 5a ノイズビーコン = 区画の種類 9
+		RdmPlaceField(P, 9, RdmPar(*It, 0), RdmPar(*It, 1), RdmPar(*It, 2), RdmBugNow() == 17); Got = RdmPar(*It, 1);
+		break;
 	default:
 		break;   // 試しの行 = 記録だけ
 	}
@@ -482,6 +488,60 @@ bool UXGearCCRules::RdmCanPlace(const AXGearCCPawn* P) const
 	if (!GetWorld()->LineTraceSingleByChannel(H, L, L - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q)) { return false; }   // 下に床が無い
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }                // 動く物の上
 	return true;
+}
+
+// 🔴 段 5a（§16.19 D-4）: 置く物の弾の当たり = 敵チームの弾だけが「置いた点の上 0.8 m・半径 0.9 m の球」で止まる（ドームの球の面と同じ式・効きの半径 Fd.R ではない）。
+//    球の中から撃った弾は止めない。壊す口 18 = 味方の弾でも止まる
+int32 UXGearCCRules::RdmDeployBallHit(const FVector& A, FVector& B2, int32 ShotTeam) const
+{
+	if (!GS) { return INDEX_NONE; }
+	int32 Best = INDEX_NONE;
+	const float Rc = Rdm::DeployBallRM * 100.f;
+	for (int32 f = 0; f < GS->Fields.Num(); ++f)
+	{
+		const FXGearCCField& Fd = GS->Fields[f];
+		if ((Fd.Kind != 9 && Fd.Kind != 10) || (int32(Fd.Team) == ShotTeam && RdmBugNow() != 18) || Now() >= Fd.EndTime) { continue; }
+		const FVector Cc = FVector(Fd.Pos) + FVector(0.f, 0.f, Rdm::DeployBallUpM * 100.f);
+		const FVector Mv = A - Cc, Dv = B2 - A;
+		const float Cq = float(Mv.SizeSquared()) - Rc * Rc;
+		if (Cq <= 0.f) { continue; }
+		const float Aq = float(Dv.SizeSquared()), Bq = float(FVector::DotProduct(Mv, Dv));
+		const float Disc = Bq * Bq - Aq * Cq;
+		if (Aq < 1.f || Disc < 0.f) { continue; }
+		const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
+		if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; Best = f; }
+	}
+	return Best;
+}
+
+// 🔴 段 5a（§16.19 D-4）: 監視センサー = 見る側のチームの区画 10 の範囲（水平の距離 ≤ 半径・高さの差 ≤ 6 m）の内に居る敵（透明でない）を「見えている敵」に数える。見通しは見ない。
+//    分身と本体を分ける条件は書かない。配る先は呼ぶ側（TickSpotted）の味方だけの器のまま。壊す口 19 = 透明も映す
+FORCENOINLINE bool UXGearCCRules::RdmSensorSees(int32 Team, const AXGearCCPawn* E)
+{
+	if (!GS || !E) { return false; }
+	if (E->IsCloaked() && RdmBugNow() != 19) { return false; }
+	const FVector Pe = E->GetActorLocation();
+	for (const FXGearCCField& Fd : GS->Fields)
+	{
+		if (Fd.Kind != 10 || int32(Fd.Team) != Team || Now() >= Fd.EndTime) { continue; }
+		const FVector Pc(Fd.Pos);
+		if (FVector::DistSquared2D(Pe, Pc) <= FMath::Square(Fd.R * 100.f) && FMath::Abs(float(Pe.Z - Pc.Z)) <= Rdm::DeployZM * 100.f) { ++RdmSenSeenN; return true; }
+	}
+	return false;
+}
+
+// 🔴 段 5a（§16.19 D-5）: 機体が敵チームのノイズビーコン（区画 9）の範囲の内に居るか（センサーと同じ距離の式）
+bool UXGearCCRules::RdmInFoeBeacon(const AXGearCCPawn* P) const
+{
+	if (!GS || !P) { return false; }
+	const FVector Pe = P->GetActorLocation();
+	for (const FXGearCCField& Fd : GS->Fields)
+	{
+		if (Fd.Kind != 9 || int32(Fd.Team) == P->Team || Now() >= Fd.EndTime) { continue; }
+		const FVector Pc(Fd.Pos);
+		if (FVector::DistSquared2D(Pe, Pc) <= FMath::Square(Fd.R * 100.f) && FMath::Abs(float(Pe.Z - Pc.Z)) <= Rdm::DeployZM * 100.f) { return true; }
+	}
+	return false;
 }
 
 // 持ち主だけの欄へ写す（変わった時だけ）。bClear = 口が途中で切られた = 欄だけ 0（規則の残高とポーチは持ったまま）
@@ -658,6 +718,9 @@ void UXGearCCRules::TickRedeem(float Dt)
 			const bool bPoor = S.Hash < Cheap;
 			if (P->bDead) { S.DeadSec += Dt; if (bPoor) { S.PoorDeadSec += Dt; } } else { S.AliveSec += Dt; if (bPoor) { S.PoorAliveSec += Dt; } }
 		}
+		// 🔴 段 5a（§16.19 D-5）: 敵のノイズビーコンの中に居るか（生きている機体だけ・分身はこの輪の頭で飛ばしている = 立たない）→ 持ち主だけの欄 RdmFx のビット 4
+		S.bJam = (RRi & 32) != 0 && !P->bDead && RdmInFoeBeacon(P);
+		if (S.bJam) { S.JamSec += Dt; }
 		// 3. 持ち主だけの欄へ写す
 		RdmNet(P, false);
 	}

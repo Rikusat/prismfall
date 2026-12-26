@@ -800,7 +800,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 				if (!bAlly && TsTn)
 				{
 					bool bMk7 = false;
-					for (const FXGearCCMark& Mk7 : TsTn->Marks) { if (Mk7.Target == P && NowS < Mk7.EndTime) { bMk7 = true; break; } }
+					for (const FXGearCCMark& Mk7 : XGearCCJam::Marks(TsTn)) { if (Mk7.Target == P && NowS < Mk7.EndTime) { bMk7 = true; break; } }
 					if (bMk7)
 					{
 						const FLinearColor Cm7 = A1(XGearCCCfg::TeamColor(Lt, Lt), 1.f);
@@ -1604,7 +1604,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 			}
 			if (Fx.Kind != 2 || Fx.T > 0.10f || FMath::Abs((Tw - Fx.T) - GapScanSeen) < 0.05f || !Ts) { continue; }
 			GapScanSeen = Tw - Fx.T;   // 輪の出た時刻（同じ輪を 2 度数えない）
-			for (const FXGearCCMark& Mk : Ts->Marks)
+			for (const FXGearCCMark& Mk : XGearCCJam::Marks(Ts))
 			{
 				if (!Mk.Target || Mk.TargetHP < 0 || NowS >= Mk.EndTime) { continue; }
 				const float Dm = float(FVector::Dist2D(Mk.Target->GetActorLocation(), Fx.Pos)) / 100.f;
@@ -1639,7 +1639,7 @@ void AXGearCCCombatView::TickGap(float Dt)
 	if (const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Lt))
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(XG_Gap_Xray);
-		for (const FXGearCCMark& Mk : Ts->Marks)
+		for (const FXGearCCMark& Mk : XGearCCJam::Marks(Ts))
 		{
 			const AXGearCCPawn* Q = Mk.Target;
 			if (!Q || Mk.TargetHP < 0 || Q->bDead || !Q->Body || !Q->Body->GetStaticMesh() || NowS >= Mk.EndTime) { continue; }

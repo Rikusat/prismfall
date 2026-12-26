@@ -262,6 +262,9 @@ void UXGearCCRules::TickCombat(float Dt)
 			const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
 			if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; CanopyIdx = f; }
 		}
+		// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 D-4）: 置く物（ノイズビーコン・監視センサー）= 敵チームの弾だけが小さい球で止まる（天蓋より手前なら天蓋には当たらない）
+		const int32 DeployIdx = ((RRi & 32) != 0) ? RdmDeployBallHit(A, B2, Pr.Team) : INDEX_NONE;
+		if (DeployIdx != INDEX_NONE) { CanopyIdx = INDEX_NONE; }
 		// 🔴 [CC-FF] 誤射が起きうる場面: この発の道に味方の機体（撃った本人を除く）が居た = 通り抜けた（1 発に 1 回だけ数える）
 		if (!Pr.bFFPath)
 		{
@@ -356,6 +359,12 @@ void UXGearCCRules::TickCombat(float Dt)
 				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
 			SplashAt(Hit.ImpactPoint, Pr, T);
+			bGone = true;
+		}
+		else if (DeployIdx != INDEX_NONE)
+		{
+			// 削る量 = 天蓋と同じ式（分身の弾の倍率もそのまま = 置く物だけの見分けを足さない）
+			RdmDeployDamage(DeployIdx, Wp.bFalloffAll ? Wp.Damage * BalDmgK(Pr.Weapon) * XGearCCFalloffK(Wp, Pr.Travel) : ((Pr.DmgK != 1.f) ? Wp.Damage * BalDmgK(Pr.Weapon) * Pr.DmgK : Wp.Damage * BalDmgK(Pr.Weapon)));
 			bGone = true;
 		}
 		else if (CanopyIdx != INDEX_NONE)

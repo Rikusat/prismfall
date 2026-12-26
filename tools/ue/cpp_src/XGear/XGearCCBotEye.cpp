@@ -194,6 +194,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	for (const FXGearCCField& F : GS->Fields)
 	{
 		if (F.EndTime <= C.Now) { continue; }
+		if (F.Kind == 10 && int32(F.Team) != Team) { continue; }   // 🔴 RI1 段 5a: 敵の監視センサーの範囲は写さない（人の画面にも輪が出ない）
 		FFieldV V;
 		V.Pos = UXGearCCBoard::WorldToMap(FVector(F.Pos));
 		V.R = F.R;
@@ -247,6 +248,7 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 	const FVector MyW = Me->GetActorLocation();
 	const FVector Eye = MyW + FVector(0.f, 0.f, 80.f);
 	const FVector2D MyXY = UXGearCCBoard::WorldToMap(MyW);
+	const bool bJam = Me->RdmS.bJam;   // 🔴 RI1 段 5a（設計の監査 4）: 自分が敵のノイズビーコンの中 = 味方の器から来る敵の情報（見えている敵・印・印の HP・スキャンの読み）を全部「無い」として扱う = 自分の見通しだけ（人の画面と同じ）
 	for (TActorIterator<AXGearCCPawn> It(C.W); It; ++It)
 	{
 		const AXGearCCPawn* Foe = *It;
@@ -255,8 +257,8 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		const FVector Fw = Foe->GetActorLocation();
 		const FVector2D Fxy = UXGearCCBoard::WorldToMap(Fw);
 		const float Dist = float(FVector2D::Distance(Fxy, MyXY));
-		const bool bMarked = Ts && Ts->IsMarked(Foe, C.Now);
-		const bool bSpotted = Ts && Ts->Spotted.ContainsByPredicate([Foe](const TObjectPtr<AXGearCCPawn>& X) { return X.Get() == Foe; });
+		const bool bMarked = !bJam && Ts && Ts->IsMarked(Foe, C.Now);
+		const bool bSpotted = !bJam && Ts && Ts->Spotted.ContainsByPredicate([Foe](const TObjectPtr<AXGearCCPawn>& X) { return X.Get() == Foe; });
 		// 🔴 docs/78 §5t: 透明の敵（全員に配られた欄 AltBits）= 見えない。味方の印（スキャン）か、ぶつかる距離だけ（人の画面と同じ）
 		if ((Foe->AltBits & 1) != 0 && !bMarked && Dist > Alt::CloakRevealM) { continue; }
 		// 自分の目: 狙いの向き ±60°・140 m。近く（25 m）は向きに依らない
@@ -291,7 +293,7 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		F.bBeamingAlly = Foe->BeamAlly != nullptr;
 		F.bBeamingFoe = Foe->BeamFoe != nullptr;
 		// 敵の HP = スキャンの印が載せているとき / 自分が当てた直後 2 秒（当てた本人だけに届く数）
-		const int32 MarkHp = Ts ? Ts->MarkHP(Foe, C.Now) : -1;
+		const int32 MarkHp = (Ts && !bJam) ? Ts->MarkHP(Foe, C.Now) : -1;
 		if (MarkHp >= 0) { F.HPKnown = float(MarkHp); }
 		else
 		{
@@ -306,7 +308,7 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 			}
 		}
 		// 味方のスキャンの円の内に居たのに印が付いていない = 分身と分かる（人の画面でも同じ読み）
-		if (C.Rules)
+		if (C.Rules && !bJam)
 		{
 			FVector2D ScanXY; float ScanAgo = 1000.f;
 			if (C.Rules->LastScanOf(Me->Team, ScanXY, ScanAgo) && ScanAgo <= Bot::ScanReadSec && FVector2D::Distance(Fxy, ScanXY) <= Bot::ScanReadRM) { F.bScanCovered = true; }
