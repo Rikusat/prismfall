@@ -1132,6 +1132,8 @@ bool UXGearCCRules::TickTestRi()
 		const uint8 E0[3] = { L1[0], L2[0], L3[0] };   // 始めの枠 = 枠ごとの並びの頭（砂時計の効果は持っていない）
 		auto Sh0 = [&]() { ApplyDamage(A, A->ShieldSum(), E, TEXT("台本 80")); };   // シールドを 0 に（コンデンサもメガコンデンサも、買ったその場で働く形にする）
 		auto SlIs = [&](uint8 a, uint8 b, uint8 c) -> bool { return S.Slot[0] == a && S.Slot[1] == b && S.Slot[2] == c; };
+		// 🔴 段 5b A-2: 「本物の刻み」を数えの関数に直に入れる（台本の機体は bot = 入力は回す役が置く）。It1 = 品の番号 + 1（0 = 買うビットが 0 = 指を離した）
+		auto Burst = [&](uint8 It1, int32 Nn) { for (int32 i = 0; i < Nn; ++i) { A->Move->bRdmBuy = It1 != 0; A->Move->RdmItem = It1; A->Move->bStepReal = true; A->Move->RdmCountStep(); } A->Move->bRdmBuy = false; A->Move->RdmItem = 0; };
 		auto SlPk = [&](const uint8* V) -> uint32 { return uint32(V[0]) | (uint32(V[1]) << 8) | (uint32(V[2]) << 16); };
 		auto SlStr = [&]() -> FString { return FString::Printf(TEXT("枠 %d・%d・%d（前 %d・%d・%d）・欄 %06x・効果 %d / 欄 %d"), int32(S.Slot[0]), int32(S.Slot[1]), int32(S.Slot[2]), int32(S.SlotWas[0]), int32(S.SlotWas[1]), int32(S.SlotWas[2]), N.RdmSlots, int32(S.HgHeld), int32(N.RdmFx)); };
 		float HgP0 = 3.f;   // 砂時計の縮める秒（xgear.CCRdmP hglass.0=<値> で差し替えた時は、その値で待つ形を決める）
@@ -1587,42 +1589,45 @@ bool UXGearCCRules::TickTestRi()
 		else if (GRi.Step == 40 && Tn - GRi.RdT[10] >= (bSh ? 5.2f : 0.1f))
 		{
 			if (bSh) { Chk(SlIs(1, 2, E0[2]) && S.SlotWas[1] == 0, TEXT("生きている間: メガコンデンサを買う → 5 秒の後に同じメガコンデンサが戻る（砂時計と交互にならない）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr())); }
-			// 🔴 段 5b A-2（設計の監査 F11 c）: 振る舞いの証人 = 実キーの道のリグ（xgear.CCRdmRigHold = 手元の入力の欄に品の番号を入れる）で、キー 2（メガコンデンサ）を押したまま倒れ、指の下の品が砂時計に替わった形を作る
-			//    （人の手元は、枠の品が替わると自分で長押しを止める = この形はリグでしか作れない）。直し = 離すまで数えない = 砂時計は買われない / 壊す口 27 = 0.8 秒の後に砂時計（12,000）が勝手に買われる
-			IConsoleVariable* CpH = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRdmRigHold"));
-			if (bSh && CpH && CpH->GetString().IsEmpty() && A->IsPlayerControlled())
-			{
-				CpH->Set(*FString::Printf(TEXT("%.2f:0.50:2/%.2f:2.60:3"), T, T + 0.50f), ECVF_SetByConsole);
-				GRi.RdT[10] = Tn; GRi.Step = 41;
-			}
-			else
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 80: 押したまま倒れる手（リグ）は飛ばした（口 8 が切・リグの口がもう使われている・台本の機体が人の機体でない %d）"), A->IsPlayerControlled() ? 1 : 0);
-				GRi.RdT[10] = Tn; GRi.Step = 44;
-			}
+			// 🔴 段 5b A-2（設計の監査 F11 c）: 振る舞いの証人 = キー 2（メガコンデンサ）を押したまま倒れ、指の下の品が砂時計に替わった形。
+			//    台本の機体は bot（入力は回す役が置く = 買うビットは 0）= 「本物の刻み」を台本が数えの関数 RdmCountStep に直に入れる（入力を運ぶ道は通らない = 数えと規則の振る舞いの証人）。
+			//    人の手元は、枠の品が替わると自分で長押しを止める = この形は台本でしか作れない。直し = 離すまで数えない = 砂時計は買われない / 壊す口 27 = 砂時計（12,000）が勝手に買われる
+			GRi.RdT[10] = Tn; GRi.Step = bSh ? 41 : 44;
 		}
-		else if (GRi.Step == 41 && Tn - GRi.RdT[10] >= 0.40f)
+		else if (GRi.Step == 41 && Tn - GRi.RdT[10] >= 0.1f)
 		{
-			Chk(A->Move->RdmHoldItem == 2 && A->Move->RdmHoldN >= 20 && A->Move->RdmHoldN < Rdm::HoldSteps && !A->Move->bRdmNeedRel, TEXT("リグ: キー 2（メガコンデンサ）の長押しが数えの途中（満ちる前）"), FString::Printf(TEXT("数えている品 %d（2）・数え %d 刻み（20〜95）・離すまで数えない %d"), int32(A->Move->RdmHoldItem), A->Move->RdmHoldN, A->Move->bRdmNeedRel ? 1 : 0));
-			GRi.RdI[0] = S.Seq; GRi.RdI[1] = S.Deny; GRi.RdI[2] = A->Move->RdmInHeldN; GRi.RdI[6] = RdmStateRelN;
+			Burst(2, 40);   // キー 2（メガコンデンサ = 品の番号 + 1 = 2）を 40 刻み 押した所
+			Chk(A->Move->RdmHoldItem == 2 && A->Move->RdmHoldN == 40 && !A->Move->bRdmNeedRel, TEXT("キー 2（メガコンデンサ）の長押しが数えの途中（40 刻み・満ちる前）"), FString::Printf(TEXT("数えている品 %d（2）・数え %d 刻み（40）・離すまで数えない %d"), int32(A->Move->RdmHoldItem), A->Move->RdmHoldN, A->Move->bRdmNeedRel ? 1 : 0));
+			GRi.RdI[0] = S.Seq; GRi.RdI[2] = A->Move->RdmInHeldN; GRi.RdI[6] = RdmStateRelN;
 			Kill(A, E, TEXT("台本 80"));
 			GRi.RdT[10] = Tn; GRi.Step = 42;
 		}
-		else if (GRi.Step == 42 && Tn - GRi.RdT[10] >= 2.0f)
+		else if (GRi.Step == 42 && Tn - GRi.RdT[10] >= 0.1f)
 		{
-			// 倒れてから 0.1 秒の後にリグの品の番号が 3（砂時計）へ替わり、そのまま 2.6 秒 押し続けている（数えていれば 0.8 秒で満ちる）
-			Chk(A->bDead && S.Seq == uint8(GRi.RdI[0]) && S.HgUsed == 0 && S.HgHeld == 0 && S.Slot[1] == 3 && S.Hash == Exp() && A->Move->bRdmNeedRel && RdmStateRelN == GRi.RdI[6] + 1 && A->Move->RdmInHeldN > GRi.RdI[2] + 100,
+			Burst(3, 110);   // 指は離さない = 品の番号だけ 3（砂時計）に替わって 110 刻み（数えていれば 96 刻みで満ちる）→ この回りの TickRedeem が留めを読む
+			GRi.Step = 420;
+		}
+		else if (GRi.Step == 420 && Tn - GRi.RdT[10] >= 0.4f)
+		{
+			Chk(A->bDead && S.Seq == uint8(GRi.RdI[0]) && S.HgUsed == 0 && S.HgHeld == 0 && S.Slot[1] == 3 && S.Hash == Exp() && A->Move->bRdmNeedRel && RdmStateRelN == GRi.RdI[6] + 1 && A->Move->RdmInHeldN == GRi.RdI[2] + 110,
 			    TEXT("キー 2 を押したまま倒れ、指の下の品が砂時計に替わった = 押し続けても砂時計は買われない（離すまで数えない）"),
-			    FString::Printf(TEXT("倒れてから %.2f 秒・倒れている %d・買えた回数 %d → %d（進まない）・砂時計が効いた数 %d（0）・枠 2 の品 %d（3 = 出たまま）・残高 %d（式 %d）・離すまで数えない %d（1）・立てた回数 %d → %d・数えなかった刻み %d → %d"),
+			    FString::Printf(TEXT("倒れてから %.2f 秒・倒れている %d・買えた回数 %d → %d（進まない）・砂時計が効いた数 %d（0）・枠 2 の品 %d（3 = 出たまま）・残高 %d（式 %d）・離すまで数えない %d（1）・立てた回数 %d → %d・数えなかった刻み %d → %d（+110）"),
 			                    Tn - GRi.RdT[10], A->bDead ? 1 : 0, GRi.RdI[0], int32(S.Seq), int32(S.HgUsed), int32(S.Slot[1]), S.Hash, Exp(), A->Move->bRdmNeedRel ? 1 : 0, GRi.RdI[6], RdmStateRelN, GRi.RdI[2], A->Move->RdmInHeldN));
-			if (S.Seq != uint8(GRi.RdI[0])) { GRi.RdSpent += RdmPrice(2); }   // 壊す口のラン = 勝手に買われた分を式に足す（後ろの手の残高の式をずらさない）
-			if (IConsoleVariable* CpH = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRdmRigHold"))) { CpH->Set(TEXT(""), ECVF_SetByConsole); }
+			Burst(0, 1);     // 指を離した（買うビットが 0 の本物の刻み 1 つ）
+			GRi.RdI[1] = A->Move->bRdmNeedRel ? 1 : 0;
+			Burst(3, 96);    // 押し直して 96 刻み = 満ちる → この回りの TickRedeem が買う
+			GRi.RdT[11] = Tn; GRi.Step = 421;
+		}
+		else if (GRi.Step == 421 && Tn - GRi.RdT[11] >= 0.3f)
+		{
+			if (S.Seq != uint8(GRi.RdI[0])) { GRi.RdSpent += RdmPrice(2); }   // 砂時計 1 つぶん（壊す口のラン = 上の手で勝手に買われた 1 つ・2 つ目は理由 8 で退く）
+			Chk(GRi.RdI[1] == 0 && uint8(GRi.RdI[0] + 1) == S.Seq && S.HgUsed == 1 && S.Hash == Exp(), TEXT("離して押し直す = 砂時計を買える（待ちが縮む）"),
+			    FString::Printf(TEXT("離した後の「離すまで数えない」 %d（0）・買えた回数 %d → %d（+1）・砂時計が効いた数 %d（1）・残高 %d（式 %d）・復帰まで %.2f 秒"), GRi.RdI[1], GRi.RdI[0], int32(S.Seq), int32(S.HgUsed), S.Hash, Exp(), RespawnInOf(A)));
 			GRi.Step = 43;
 		}
 		else if (GRi.Step == 43 && !A->bDead)
 		{
 			Put(A, GRi.C, GRi.Yaw);
-			Chk(!A->Move->bRdmNeedRel, TEXT("リグを離した後 = 「離すまで数えない」は解けている"), FString::Printf(TEXT("離すまで数えない %d（0）"), A->Move->bRdmNeedRel ? 1 : 0));
 			GRi.RdT[10] = Tn; GRi.Step = 44;
 		}
 		else if (GRi.Step == 44 && Tn - GRi.RdT[10] >= 0.2f)

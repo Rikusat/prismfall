@@ -542,7 +542,7 @@ def audit(src, reg):
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
     # 🔴 網の監査 段 4 の 2 巡目（気づき 10 の b・c・d・e と 破り 1 の歯止め）
     #   d・e 長押しの数えの欄に触る行 = ファイルごとに「ちょうど」の数（増えても減っても落ちる）。数を変える時 = 2 回決まる道・満ちたのに決まらない道が無いかを監査役が読んでから
-    rd_hold = {"XGearCCMovement.cpp": 18, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 16}   # TestRi 12 → 16 = 台本 80 の「実キーの道のリグで押したまま倒れる」の手が、数えの途中と「離すまで数えない」を読む 4 行（読むだけ）  #   # 🔴 段 5b A-2（設計の監査 F11 b）: Redeem 10 → 12 = 状態が替わる前に数えていた品を読む 1 行 + 「離すまで数えない」を立てる 1 行（枠 2 の品だけ）/ TestRi 9 → 12 = 台本 80 がキー 2 の数えの途中を置く 2 行 + 数えが 0 に戻ったのを読む 1 行  #   # 🔴 2026-12-27（RI1 段 5b A-1）: Redeem 9 → 10 = 刻みが受けた V の加速パネルを確かめた回りに RdmUseEdge を 0 に戻す 1 行（同じ押しを V の道でもう一度使わない）/ 規則の控え rd_st の Redeem 17 → 19 = RdmPanFromStep の控え 1 行 + 刻みが受けた数 PanVSeen を今の値に合わせる 1 行   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
+    rd_hold = {"XGearCCMovement.cpp": 18, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 17}   # TestRi 12 → 17 = 台本 80 の「押したまま倒れる」の手 = 数えの関数に本物の刻みを入れるラムダ 1 行 + 数えの途中と「離すまで数えない」を読む 4 行  #   # 🔴 段 5b A-2（設計の監査 F11 b）: Redeem 10 → 12 = 状態が替わる前に数えていた品を読む 1 行 + 「離すまで数えない」を立てる 1 行（枠 2 の品だけ）/ TestRi 9 → 12 = 台本 80 がキー 2 の数えの途中を置く 2 行 + 数えが 0 に戻ったのを読む 1 行  #   # 🔴 2026-12-27（RI1 段 5b A-1）: Redeem 9 → 10 = 刻みが受けた V の加速パネルを確かめた回りに RdmUseEdge を 0 に戻す 1 行（同じ押しを V の道でもう一度使わない）/ 規則の控え rd_st の Redeem 17 → 19 = RdmPanFromStep の控え 1 行 + 刻みが受けた数 PanVSeen を今の値に合わせる 1 行   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
     rd_reset = {"RdmReset": {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 1, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 2, "XGearCCRules.cpp": 1},   # 🔴 段 5a D: Redeem 1 → 2 = 試しの口 reset（RigRdm の中 = 開発の版だけ）・Movement.cpp の数えの欄 17 → 18 = 計器（読むだけ）   # 4 巡目: 名前ごとに数える（合計だと、名前を取り替えても通る）
                 "RdmDropFull": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1}, "RdmMeterZero": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1}}   # 3 巡目 気づき 4: 留めを消す呼び手（RdmReset・RdmDropFull）と計器を 0 にする呼び手（RdmMeterZero）= ファイルごとにちょうど
     for f in sorted(F):
@@ -562,7 +562,7 @@ def audit(src, reg):
     sr_ = sorted(m_.group(1).strip() for f in F for m_ in re.finditer(r"\bbStepReal\s*=([^=;][^;]*);", F[f]))
     if any(re.search(r"\bbStepReal\s*(?:\|=|&=|\^=)", F[f]) for f in F):   # 4 巡目: |= &= の形
         sr_.append("|= か &= の代入")
-    if sr_ != ["false"] * 5 + ["true"] * 2 or mv_.count("bStepReal = true") != 2:
+    if sr_ != ["false"] * 5 + ["true"] * 3 or mv_.count("bStepReal = true") != 2 or F.get("XGearCCTestRi.cpp", "").count("A->Move->bStepReal = true; A->Move->RdmCountStep();") != 1:   # 🔴 段 5b A-2: true 2 → 3 = 規則の台本 80 の 1 行（数えの関数に本物の刻みを直に入れる・ファイルごと出荷の版では空）
         bad.append("本物の入力の刻みの印（bStepReal）への代入が「運動の部品の true 2 つ + false 5 つ」でない（%s）" % "・".join(sr_))
     if mv_.count("bRdmNeedRel = false") != 2 or sum(F[f].count("bRdmNeedRel = false") for f in F) != 4:
         bad.append("「離すまで数えない」を解く所（bRdmNeedRel = false）が、運動の部品の 2 か所（離した本物の刻み・品の番号が替わった本物の刻み）+ 宣言 + 留めを捨てる口（RdmDropFull）の 4 つでない")
