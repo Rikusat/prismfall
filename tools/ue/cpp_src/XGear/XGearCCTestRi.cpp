@@ -1157,8 +1157,9 @@ bool UXGearCCRules::TickTestRi()
 			}
 			Chk(S.Hash == Rdm::IncomePerSec * RdmLastSec && S.In == S.Hash && RdmLastSec >= 4, TEXT("入り = 秒の境目ごとに 50"), FString::Printf(TEXT("残高 %d・入りの和 %d・数えた秒 %d（× 50 = %d）"), S.Hash, S.In, RdmLastSec, Rdm::IncomePerSec * RdmLastSec));
 			const int32 H0 = S.Hash; const uint8 D0 = S.Deny;
-			const int32 R0 = RdmBuy(A, 2, Rdm::BuyNoSlot);
-			Chk(R0 == 4 && S.Hash == H0 && uint8(D0 + 1) == S.Deny && S.DenyWhy == 4 && Pk() == 0, TEXT("足りない = 退ける（払わない）"), FString::Printf(TEXT("返り %d（4 のはず）・残高 %d → %d・退けた回数 %d → %d・理由 %d"), R0, H0, S.Hash, int32(D0), int32(S.Deny), int32(S.DenyWhy)));
+			const int32 W0 = bSh ? 4 : 10;   // 🔴 段 5b A-2: 生きている間の砂時計は理由 10（足りないより先）= 足りないの手は、口 8 が入ならコンデンサで見る。口 8 が切 = 生きている間に買える品が無い = 砂時計の理由 10 を見る
+			const int32 R0 = RdmBuy(A, bSh ? 0 : 2, Rdm::BuyNoSlot);
+			Chk(R0 == W0 && S.Hash == H0 && uint8(D0 + 1) == S.Deny && S.DenyWhy == W0 && Pk() == 0, bSh ? TEXT("足りない = 退ける（払わない）") : TEXT("生きている間の砂時計 = 退ける（理由 10・払わない）"), FString::Printf(TEXT("返り %d（%d のはず）・残高 %d → %d・退けた回数 %d → %d・理由 %d"), R0, W0, H0, S.Hash, int32(D0), int32(S.Deny), int32(S.DenyWhy)));
 			Chk(GS->RdmCfg == RdmCfgV && RdmPrice(0) == PrC && RdmPrice(1) == PrM && RdmPrice(2) == PrH, TEXT("値段の組"), FString::Printf(TEXT("組 %d（全員に届く欄 %d）: コンデンサ %d・メガコンデンサ %d・砂時計 %d"), RdmCfgV & 1, int32(GS->RdmCfg), RdmPrice(0), RdmPrice(1), RdmPrice(2)));
 			RdmAddHash(A, 200000, false);
 			GRi.RdBase = S.Hash; GRi.RdSec0 = RdmLastSec; GRi.RdSpent = 0;
