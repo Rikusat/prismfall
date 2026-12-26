@@ -165,7 +165,7 @@ def check(text):
                 want = next_in_slot(sl, held[i], skip) if held[i] else None
                 if b != want:
                     bad[2].append("%d 番（5 秒の後）: 記録 %s → %s ｜ 道具 %s → %s（枠の並び %s・効果 %d）" % (i + 1, held[i], b, held[i], want, sl, int(eff)))
-                if eff and "hglass" in sl and len(sl) > 1:
+                if eff and held[i] and next_in_slot(sl, held[i], None) == "hglass" and want != "hglass":   # 効果が無ければ砂時計が出た所だけ数える
                     n_skip += 1
                 ms_ = re.search(r"空が届いてから ([\d.]+) 秒", note)
                 if not ms_ or not (4.90 <= float(ms_.group(1)) <= 5.25):
