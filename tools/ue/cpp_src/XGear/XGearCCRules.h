@@ -316,6 +316,11 @@ private:
 	void RdmApply(class AXGearCCPawn* P, int32 Item, const TCHAR* How);   // 効き目
 	void RdmOnKill(class AXGearCCPawn* Target);                   // 出来事の見張り（Kill の中・復帰の待ちを決めた直後）
 	void RdmUseV(class AXGearCCPawn* P);                          // V = いちばん古い「今使える」V の品
+	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
+	void RdmPlacePanel(class AXGearCCPawn* P);                    // 🔴 段 5a: 品の加速パネル = その回りの機体の位置と向きに 1 枚（上限は Q の道と同じ関数）+ 置いた本人が踏める 0.5 秒
+	void RdmBreakBuff(class AXGearCCPawn* P);                     // 🔴 段 5a: 品の防御崩し = 構え 6 秒（スキルの側の状態 Sk を書くのは XGearCCSkills.cpp だけ = 網の線 N-1）
+	void PanelCapDrop(int32 Team);                                // チームで 3 枚まで = いちばん古い 1 枚が消える（Q の道と品の道の両方が呼ぶ）
+	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);
 	void RdmNet(class AXGearCCPawn* P, bool bClear);              // 持ち主だけの欄へ写す（変わった時だけ）
 	void LogRdm(const TCHAR* Why);                                // [CC-RDM-M] 記録 M1・M2・M3・M8・M12

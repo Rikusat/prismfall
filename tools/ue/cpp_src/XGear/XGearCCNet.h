@@ -98,7 +98,7 @@ struct FXGearCCRdmState
 {
 	int32 Hash = 0;                      // 残高
 	uint8 Pouch[3] = { 0, 0, 0 };        // ポーチ（品の番号 + 1・左詰め = 入れた順・倒されても残る）
-	float AutoNextT = 0.f;               // 回りの見張りが次に使ってよいサーバーの時刻（前に自動で使ってから 0.8 秒）
+	float AutoNextT[3] = { 0.f, 0.f, 0.f };   // 🔴 段 5a: 効果の類ごと（品の表の列 Fx）// 回りの見張りが次に使ってよいサーバーの時刻（前に自動で使ってから 0.8 秒）
 	float LastAutoT = -1.f;              // 最後に回りの見張りが使った時刻（計器）
 	float DeadT = -1.f;                  // 倒れた時刻（砂時計の下限 = 待ちの全体）
 	uint8 HgUsed = 0;                    // この回の待ちに効いた砂時計の数
@@ -114,7 +114,14 @@ struct FXGearCCRdmState
 	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
 	// 記録（M1・M2・M3・M8・M12）
 	int32 In = 0, Out = 0, Rig = 0;
-	int32 Bought[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	int32 Bought[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 品の表の行ごと（static_assert = XGearCCRedeem.cpp）
+	// 🔴 段 5a（DESIGN_ri1.md §16.19）: ロール専用アイテムの控えと計器
+	uint8 RoleWas = 255;                 // 前の回りのロール（255 = まだ見ていない）= 替わった回りに、買えなくなった専用アイテムを払い戻して消す
+	bool bJam = false;                   // 敵のノイズビーコンの中に居る（持ち主だけの欄 RdmFx のビット 4 へ写す）
+	int32 RoleDropN = 0, RoleRefund = 0; // ロールが替わって消えた専用アイテムの数・払い戻した額
+	int32 UsedN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 品の表の行ごとの「使った」回数（効果として持った は数えない）
+	float JamSec = 0.f;                  // ノイズの中に居た秒
+	float LastRoleUseT = -100.f; int32 KillAfterUse = 0, DeathAfterUse = 0;   // 記録 M11: 専用アイテムを使ってから 10 秒の内の撃破・被撃破
 	int32 DenyN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 理由 1〜9（7・8 = 砂時計・9 = 枠に出ていない）
 	int32 AutoN = 0, UseVN = 0, NowN = 0, PouchInN = 0;
 	float AliveSec = 0.f, DeadSec = 0.f, PoorAliveSec = 0.f, PoorDeadSec = 0.f;

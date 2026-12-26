@@ -931,7 +931,7 @@ static TMap<FString, float> GAltP;
 int32 Skill5t() { return GXGearCC5t; }
 int32 Tune() { return GXGearCCTune; }
 int32 TuneB() { return GXGearCCTuneB; }
-int32 Ri() { return GXGearCCRi & 31; }   // 🔴 RI1 段 4: 16 = 財布・購入・ポーチ   // 🔴 RI1 段 3: 8 = エナジーシールド（技の口は下 3 ビット = 読む側が & 7 で分ける）
+int32 Ri() { return GXGearCCRi & 63; }   /* 🔴 RI1 段 5a: 32 = ロール専用アイテム（16 が入の時だけ意味を持つ）*/   // 🔴 RI1 段 4: 16 = 財布・購入・ポーチ   // 🔴 RI1 段 3: 8 = エナジーシールド（技の口は下 3 ビット = 読む側が & 7 で分ける）
 // 🔴 tune4（docs/78 §5z-24）: 撃破のアナウンスのチーム共有。数はサーバーの規則が持つ = 秒の口は音のファイルからここへ移した（サーバーも読む）
 static int32 GXGearCCVoKillTeam = 1;
 static FAutoConsoleVariableRef CVarXGearCCVoKillTeam(TEXT("xgear.CCVoKillTeam"), GXGearCCVoKillTeam, TEXT("CC docs/78 §5z-24: 1 = 撃破のアナウンスをチームで共有（数はチームで 1 つ・味方の全員に型を鳴らす）= 既定 / 0 = 前（撃破した本人だけ・本人の数）。サーバーが読む（手元は、サーバーが味方だけに配る器に載せる印に従う = 形 A ではサーバーに入れる）。試合の前に入れる（試合中に替えると、替えた後の、チームごとの最初の撃破 1 つが鳴らない・二重に鳴る事がある）"));

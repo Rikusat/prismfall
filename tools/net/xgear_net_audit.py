@@ -449,8 +449,8 @@ def audit(src, reg):
     bad = []
     rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 8, "XGearCCPawn.cpp": 16, "XGearCCHUDLook.cpp": 2}   # Pawn 16 = 入力の枝 11（段 4b = 長押しの取り消しが「買えたの答えが同じ回りに届いたか」を RdmSeq で見る 1 行を足した）+ 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
     rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 4, "XGearCCRedeem.cpp": 2, "XGearCCTestRi.cpp": 13}   # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
-    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 14, "XGearCCTestRi.cpp": 1}   # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
-    rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 4}   # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
+    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 14, "XGearCCTestRi.cpp": 2}   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
+    rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
                             ("段 4b の持ち主だけの欄（RdmSlots・RdmFx）", r"\bRdmSlots\b|\bRdmFx\b", rd_fld2),
                             ("規則の控え（RdmS）", r"\bRdmS\b", rd_st), ("買う道（RdmBuy(）", r"\bRdmBuy\(", rd_buy)):

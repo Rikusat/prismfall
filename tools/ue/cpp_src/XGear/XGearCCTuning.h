@@ -566,33 +566,44 @@ namespace XGearCC
 		constexpr int32 BuyFree = 1, BuyNoSlot = 2;   // 🔴 段 4b（§16.18 H の F-5）: 買う道 RdmBuy の旗。BuyFree = 払わない / BuyNoSlot = 枠を見ない（開発の版の試しの口と規則の台本だけ・出荷の版では読まない）。人の長押しと bot は 0
 		constexpr uint8 SlotWait = 255;               // 🔴 段 4b（§16.18 H の F-2）: 持ち主だけの欄 RdmSlots の 1 枠の値 = 買った後の空（次の品を待っている）。0 = 品が無い（待っていない）・1〜64 = 品の番号 + 1
 		constexpr int32 UseAuto = 0, UseV = 1, UseNow = 2;   // 使われ方: 条件で自動 / V の品 / 買った瞬間
-		constexpr uint8 FNoGap = 1, FDeadWorks = 2, FNoBuyDead = 4, FTestRow = 8, FShield = 16, FKeep = 32;   // 旗: 間を待たない / 倒れている間も働く / 倒れている間は買えない / 試しの行（開発の版だけ）/ 効き目がシールド（口 8 が切なら品が無い）/ 🔴 段 4b: 効果が残る（買った瞬間に消費・持てる効果は 1 つ = 砂時計）
+		constexpr uint8 FNoGap = 1, FDeadWorks = 2, FNoBuyDead = 4, FTestRow = 8, FShield = 16, FKeep = 32, FRole = 64;   /* 🔴 段 5a: FRole = ロール専用（口 32 が切なら品が無い）*/   // 旗: 間を待たない / 倒れている間も働く / 倒れている間は買えない / 試しの行（開発の版だけ）/ 効き目がシールド（口 8 が切なら品が無い）/ 🔴 段 4b: 効果が残る（買った瞬間に消費・持てる効果は 1 つ = 砂時計）
 		// 品の表（1 か所）。番号 = 網に乗る（変えない）。並び = 枠ごと（列 Slot = 1〜3 がその枠・その枠の品を表の順に = 🔴 段 5a・docs/100 §19 の 1: 枠 1 コンデンサ / 枠 2 メガコンデンサ ⇄ 砂時計 / 枠 3 ロール専用）。効き目の数 P の意味:
 		//   cond・mega = P0 足す量 / P1 条件（シールド ≤ 最大 × P1）｜ hglass = P0 縮める秒 / P1 待ちの下限（倒れた時刻から）/ P2 1 回の待ちに効く数
 		//   🔴 段 4b（docs/100 §18 の 1）: hglass = 買った瞬間に消費（UseNow）・効果が残る（FKeep）= ポーチに入らない。前 = 条件で自動（UseAuto・FNoGap | FDeadWorks）
-		struct FItem { int32 Id; const TCHAR* Key; const TCHAR* Name; int32 Use; int32 Price10; int32 Price1; float P[4]; int32 Slot; int32 RoleMask; uint8 Flags; };
+		//   🔴 段 5a（DESIGN_ri1.md §16.19 C）: brk = 効き目は在る定数（Skill::BreakBuffSec・BreakSec）｜ kit = P0 条件（残りの和 ≤ 満の和 × P0）/ P1 延ばす秒 / P2 延ばせる合計の秒 ｜ sen・bea = P0 半径 m / P1 秒 / P2 耐久
+		//      列 Fx = 効果の類（0 = 無し / 1 = シールドの回復 / 2 = 補修）= ポーチの 0.8 秒の間は類ごとに持つ（docs/100 §19「同じ効果の品が続けて働く時だけ」）
+		struct FItem { int32 Id; const TCHAR* Key; const TCHAR* Name; int32 Use; int32 Price10; int32 Price1; float P[4]; int32 Slot; int32 RoleMask; uint8 Flags; uint8 Fx; };
+		constexpr int32 FxN = 3;
+		constexpr float DeployBallUpM = 0.8f, DeployBallRM = 0.9f;   // 置く物（区画の種類 9・10）の弾の当たり = 置いた点の上 0.8 m・半径 0.9 m の球（サーバーの弾と手元の見せ弾が同じ数を読む）
+		constexpr float DeployZM = 6.f;                                // 置く物の効きの範囲 = 水平の距離 ≤ 半径・高さの差 ≤ 6 m
 #if UE_BUILD_SHIPPING
-		constexpr int32 ItemN = 3;
+		constexpr int32 ItemN = 8;
 #else
-		constexpr int32 ItemN = 5;               // 試しの行 2 つ（62・63）= 開発の版だけ・口 xgear.CCRdmTest 1 の時だけ並びに入る・段 5 で行ごと消す
+		constexpr int32 ItemN = 10;               // 試しの行 2 つ（62・63）= 開発の版だけ・口 xgear.CCRdmTest 1 の時だけ並びに入る・段 5 で行ごと消す
 #endif
 		inline const FItem Items[ItemN] = {
-			{ 0, TEXT("cond"), TEXT("CAPACITOR"), UseAuto, 3000, 300, { 200.f, 0.9f, 0.f, 0.f }, 1, 31, FShield },
-			{ 1, TEXT("mega"), TEXT("MEGA CAPACITOR"), UseAuto, 8000, 800, { 600.f, 0.1f, 0.f, 0.f }, 2, 31, FShield },
+			{ 0, TEXT("cond"), TEXT("CAPACITOR"), UseAuto, 3000, 300, { 200.f, 0.9f, 0.f, 0.f }, 1, 31, FShield, 1 },
+			{ 1, TEXT("mega"), TEXT("MEGA CAPACITOR"), UseAuto, 8000, 800, { 600.f, 0.1f, 0.f, 0.f }, 2, 31, FShield, 1 },
 #if !UE_BUILD_SHIPPING
-			{ 62, TEXT("t_now"), TEXT("TEST NOW"), UseNow, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, uint8(FNoBuyDead | FTestRow) },
+			{ 62, TEXT("t_now"), TEXT("TEST NOW"), UseNow, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, uint8(FNoBuyDead | FTestRow), 0 },
 #endif
-			{ 2, TEXT("hglass"), TEXT("RESPAWN HOURGLASS"), UseNow, 12000, 1200, { 3.f, 2.f, 1.f, 0.f }, 2, 31, FKeep },
+			{ 2, TEXT("hglass"), TEXT("RESPAWN HOURGLASS"), UseNow, 12000, 1200, { 3.f, 2.f, 1.f, 0.f }, 2, 31, FKeep, 0 },
 #if !UE_BUILD_SHIPPING
-			{ 63, TEXT("t_v"), TEXT("TEST V"), UseV, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, FTestRow },
+			{ 63, TEXT("t_v"), TEXT("TEST V"), UseV, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, FTestRow, 0 },
 #endif
+			// 🔴 段 5a: ロール専用アイテム 5 つ（枠 3・値段 6,000 / 600・RoleMask = そのロールの 1 ビット: 0 アサルト / 1 ディフェンダー / 2 サポート / 3 オペレーター / 4 ジャマー）
+			{ 3, TEXT("brk"), TEXT("BREACHER"), UseNow, 6000, 600, { 6.f, 4.f, 0.f, 0.f }, 3, 1, uint8(FNoBuyDead | FRole), 0 },
+			{ 4, TEXT("kit"), TEXT("REPAIR KIT"), UseAuto, 6000, 600, { 0.5f, 5.f, 10.f, 0.f }, 3, 2, FRole, 2 },
+			{ 5, TEXT("pan"), TEXT("BOOST PAD"), UseV, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 4, FRole, 0 },
+			{ 6, TEXT("sen"), TEXT("WATCH SENSOR"), UseV, 6000, 600, { 12.f, 40.f, 200.f, 0.f }, 3, 8, FRole, 0 },
+			{ 7, TEXT("bea"), TEXT("NOISE BEACON"), UseV, 6000, 600, { 15.f, 20.f, 300.f, 0.f }, 3, 16, FRole, 0 },
 		};
 		inline int32 IndexOf(int32 Id) { for (int32 i = 0; i < ItemN; ++i) { if (Items[i].Id == Id) { return i; } } return -1; }
 		inline const FItem* Find(int32 Id) { const int32 i = IndexOf(Id); return i >= 0 ? &Items[i] : nullptr; }
 		// 🔴 段 4b（DESIGN_ri1.md §16.18 B）: 枠と並びはサーバーの規則が持つ（XGearCCRedeem.cpp）。下の式は規則と HUD の両方が読む（前 = 段 4 の「枠は手元の近道」は無くなった）
 		inline int32 Price(const FItem& It, int32 Cfg) { return (Cfg & 1) ? It.Price1 : It.Price10; }
 		// 手元の並びに出す品か（規則の RdmItemOn と同じ見方。開発の版だけの切の口 xgear.CCRdmOff は手元に届かない = 出るが、買うとサーバーが「品が無い」で退ける）
-		inline bool ShownFor(const FItem& It, int32 Ri, int32 Cfg, int32 Role) { return (!(It.Flags & FTestRow) || (Cfg & 2)) && (!(It.Flags & FShield) || (Ri & 8)) && ((It.RoleMask >> (Role < 0 ? 0 : (Role > 30 ? 30 : Role))) & 1); }
+		inline bool ShownFor(const FItem& It, int32 Ri, int32 Cfg, int32 Role) { return (!(It.Flags & FTestRow) || (Cfg & 2)) && (!(It.Flags & FShield) || (Ri & 8)) && (!(It.Flags & FRole) || (Ri & 32)) && ((It.RoleMask >> (Role < 0 ? 0 : (Role > 30 ? 30 : Role))) & 1); }
 		// 🔴 段 5a（DESIGN_ri1.md §16.19 B）: 枠の「次の品」= その枠の並び Line（品の番号 + 1 の列・N 個）を Cur の次から 1 周 見て、Skip（今 飛ばす品・0 = 無し）でない最初の品。
 		//    並びが 1 品 = 同じ品が戻る / 出せる品が無い = 0 / Cur が並びに無い（0 を渡す = 頭から置く）= 頭から。規則（XGearCCRedeem.cpp）と手元の確かめ（XGearCCPawn.cpp）が読む
 		inline uint8 NextInSlot(const uint8* Line, int32 N, uint8 Cur, uint8 Skip)

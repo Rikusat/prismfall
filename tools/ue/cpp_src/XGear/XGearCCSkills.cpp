@@ -1388,6 +1388,52 @@ void UXGearCCRules::AddPanel(int32 Team, const FVector& Pos, float YawDeg, float
 	FieldHP.Add(0.f);
 }
 
+// 🔴 段 5a（DESIGN_ri1.md §16.19 D-1）: 品の防御崩し = 構え 6 秒（在る欄。構えの間にもう 1 つ = 残りを 6 秒に戻す・重ねない）。当てた弾の破甲は在る枝（XGearCCCombat.cpp）。
+//    技の数え UseE・再使用 BreakReadyAt には触らない（品の知らせは持ち主だけの RdmUseSeq）
+void UXGearCCRules::RdmBreakBuff(AXGearCCPawn* P)
+{
+	if (!P) { return; }
+	P->Sk.BreakBuffUntil = Now() + Skill::BreakBuffSec;
+	++RdmBrkN;
+}
+
+// 🔴 段 5a（設計の監査 5）: チームで 3 枚まで = いちばん古い 1 枚が消える。Q の道（TryPlacePanel）と品の道（RdmPlacePanel）の両方が、足す前に呼ぶ
+void UXGearCCRules::PanelCapDrop(int32 Team)
+{
+	if (!GS) { return; }
+	int32 N = 0, Oldest = INDEX_NONE;
+	float OldT = 1e30f;
+	for (int32 i = 0; i < GS->Fields.Num(); ++i)
+	{
+		const FXGearCCField& Fo = GS->Fields[i];
+		if (Fo.Kind != 7 || int32(Fo.Team) != Team) { continue; }
+		++N;
+		if (Fo.StartTime < OldT) { OldT = Fo.StartTime; Oldest = i; }
+	}
+	if (N >= Tune::PanelMax && Oldest != INDEX_NONE)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル: %d 枚目 = いちばん古い 1 枚が消えた"), MatchT(), N + 1);
+		RemoveField(Oldest);
+		++TunePanelDrops;
+	}
+}
+
+// 🔴 段 5a（DESIGN_ri1.md §16.19 D-3）: 品の加速パネル = V を押した回りのサーバーの機体の位置と向きに 1 枚。置けるかは呼ぶ側（RdmCond = RdmCanPlace）が先に見ている。
+//    置いた本人は、その刻みから踏める（運動の在る欄 PanOwnX / Y / Yaw / PanOwnT = 0.5 秒 = Q で置いた時と同じ手触り）。手元は先読みしない = 正解が届いた時に戻しが 1〜2 回（形 A で数える）。
+//    技の数え UseQ は進めない（品の知らせは持ち主だけの RdmUseSeq）。再使用（PanCdT・PanelReadyAt）にも触らない
+void UXGearCCRules::RdmPlacePanel(AXGearCCPawn* P)
+{
+	if (!P || !GS) { return; }
+	const FVector L = P->GetActorLocation();
+	const float Yaw = float(P->GetActorRotation().Yaw);
+	PanelCapDrop(P->Team);
+	AddPanel(P->Team, L, Yaw, Tune::PanelLifeSec, P);
+	if (UXGearCCMovement* M = P->Move) { M->PanOwnX = float(L.X); M->PanOwnY = float(L.Y); M->PanOwnYaw = Yaw; M->PanOwnT = M->PanOwnHoldS; }
+	++TunePanelsMade; ++RdmPanN;
+	const FVector2D Mp = P->MapXY();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル（品）%s（盤面 %.1f, %.1f・向き %.0f°）"), MatchT(), *P->GetName(), Mp.X, Mp.Y, Yaw);
+}
+
 // 🔴 docs/78 §5z-15・§5z-16: サポートの Q = 加速パネル。使った時に自分も加速（置いた場所の上に居る = TickPanels が同じ回りで踏んだ扱いにする）
 void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 {
@@ -1422,21 +1468,9 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 		return;
 	}
 	// チームで 3 枚まで = いちばん古い 1 枚が消える
-	int32 N = 0, Oldest = INDEX_NONE;
-	float OldT = 1e30f;
-	for (int32 i = 0; i < GS->Fields.Num(); ++i)
-	{
-		const FXGearCCField& Fo = GS->Fields[i];
-		if (Fo.Kind != 7 || int32(Fo.Team) != P->Team) { continue; }
-		++N;
-		if (Fo.StartTime < OldT) { OldT = Fo.StartTime; Oldest = i; }
-	}
-	if (N >= Tune::PanelMax && Oldest != INDEX_NONE)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル: %d 枚目 = いちばん古い 1 枚が消えた"), T, N + 1);
-		RemoveField(Oldest);
-		++TunePanelDrops;
-	}
+	int32 N = 0;
+	for (int32 i = 0; i < GS->Fields.Num(); ++i) { const FXGearCCField& Fo = GS->Fields[i]; if (Fo.Kind == 7 && int32(Fo.Team) == P->Team) { ++N; } }
+	PanelCapDrop(P->Team);
 	AddPanel(P->Team, L, PlYaw, Tune::PanelLifeSec, P);
 	K.PanelReadyAt = Now() + (bV2 ? P->Move->PanCdT : XGearCCCfg::AltP(TEXT("PanelCdSec"), Tune::PanelCdSec));
 	++TunePanelsMade;

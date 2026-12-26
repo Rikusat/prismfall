@@ -12,10 +12,14 @@
 #include "XGearCCTuning.h"
 #include "XGearCCCfg.h"
 #include "XGearCCNet.h"
+#include "XGearCCBoard.h"
+#include "XGearCCExt.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 
 using namespace XGearCC;
+static_assert(XGearCC::Rdm::ItemN <= 12, "FXGearCCRdmState の Bought / UsedN の器（12）を品の表の行の数が越えた");
 
 // 🔴 値段の組 = 製品の版にも在るサーバーの口（xgear.CCRi と同じ類 = §16.17 K の F-11）。出撃の瞬間に 1 回読んで留める
 static int32 GXGearCCRdmPrice = 0;
@@ -225,6 +229,7 @@ bool UXGearCCRules::RdmItemOn(int32 Item, const AXGearCCPawn* P) const
 	if (!It) { return false; }
 	if ((It->Flags & Rdm::FTestRow) != 0 && (RdmCfgV & 2) == 0) { return false; }       // 試しの行は口が入の時だけ
 	if ((It->Flags & Rdm::FShield) != 0 && (RRi & 8) == 0) { return false; }             // 効き目がシールドの品 = 口 8 が切なら「品が無い」（F-8）
+	if ((It->Flags & Rdm::FRole) != 0 && (RRi & 32) == 0) { return false; }              // 🔴 段 5a: ロール専用アイテム = 口 32 が切なら「品が無い」
 	if (P && ((It->RoleMask >> FMath::Clamp(int32(P->RoleIdx), 0, 7)) & 1) == 0) { return false; }   // そのロールが買えない
 	if (RdmOffByMouth(*It)) { return false; }
 	return true;
@@ -263,6 +268,14 @@ bool UXGearCCRules::RdmCond(const AXGearCCPawn* P, int32 Item) const
 		return (RRi & 8) != 0 && !P->bDead && P->MaxHP > 0.f && P->ShieldSum() <= Ri::ShieldMax * RdmPar(*It, 1) + 0.001f;
 	case 2:   // リスポーン砂時計: 倒れて待っている・この回の待ちにまだ効いていない・縮む量が在る（段 4b = 「今の待ちをその場で縮められるか」。違えば効果として持つ）
 		return P->bDead && (RdmBugNow() == 4 || int32(P->RdmS.HgUsed) < FMath::RoundToInt(RdmPar(*It, 2))) && RdmHgShrink(P) > 0.001f;
+	case 3:   // 🔴 段 5a 防御崩し: 生きている（倒れている間は買う道が理由 3 で退ける）
+		return !P->bDead;
+	case 4:   // 🔴 段 5a 補修キット: 自分の壁・ドームが半分まで削れた（次のビルドで入れる = それまでポーチで待つ）
+		return false;
+	case 5:   // 🔴 段 5a 加速パネル
+	case 6:   // 監視センサー
+	case 7:   // ノイズビーコン = V の品: 今 足元に置けるか
+		return RdmCanPlace(P);
 	case 62:  // 試しの行（買った瞬間）
 		return true;
 	case 63:  // 試しの行（V の品）: 生きていて地上
@@ -300,9 +313,16 @@ void UXGearCCRules::RdmApply(AXGearCCPawn* P, int32 Item, const TCHAR* How)
 		}
 		break;
 	}
+	case 3:   // 🔴 段 5a 防御崩し = 構え 6 秒（在る欄。構えの間にもう 1 つ = 残りを 6 秒に戻す・重ねない）。当てた弾の破甲は在る枝（XGearCCCombat.cpp）。技の数え UseE は進めない
+		RdmBreakBuff(P); Got = Skill::BreakBuffSec;
+		break;
+	case 5:   // 🔴 段 5a 加速パネル
+		RdmPlacePanel(P); Got = 1.f;
+		break;
 	default:
 		break;   // 試しの行 = 記録だけ
 	}
+	if ((It->Flags & Rdm::FRole) != 0) { S.LastRoleUseT = Now(); }
 	if (bKept)
 	{
 		// 効果として持った = まだ使っていない（使った回数は、倒された刻みに効いた時に進める）
@@ -310,6 +330,7 @@ void UXGearCCRules::RdmApply(AXGearCCPawn* P, int32 Item, const TCHAR* How)
 		return;
 	}
 	++S.UseSeq; S.UseItem = uint8(Item + 1);
+	++S.UsedN[FMath::Clamp(Rdm::IndexOf(Item), 0, 11)];
 	if (RdmLogN < 800)
 	{
 		++RdmLogN;
@@ -375,7 +396,7 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 	const int32 Price = bFree ? 0 : RdmPrice(Item);
 	if (Bug != 1) { S.Hash -= Price; }
 	S.Out += Price;
-	++S.Bought[FMath::Clamp(Rdm::IndexOf(Item), 0, 7)]; ++RdmBuyN;
+	++S.Bought[FMath::Clamp(Rdm::IndexOf(Item), 0, 11)]; ++RdmBuyN;
 	++S.Seq; S.Last = uint8((Item + 1) | (bToPouch ? 128 : 0));
 	if (RdmLogN < 800)
 	{
@@ -449,6 +470,20 @@ void UXGearCCRules::RdmUseV(AXGearCCPawn* P)
 	}
 }
 
+// 🔴 段 5a（DESIGN_ri1.md §16.19 D-3・D-4）: 置く物を今 足元に置けるか = 加速パネルの Q の道（TryPlacePanel）と同じ確かめ。3 つの置く物（加速パネル・センサー・ビーコン）が同じ関数を読む
+bool UXGearCCRules::RdmCanPlace(const AXGearCCPawn* P) const
+{
+	if (!P || P->bDead || !P->Move || P->Move->bFlying || P->Move->bDropping || !GetWorld()) { return false; }
+	const FVector L = P->GetActorLocation();
+	if (XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { return false; }          // 落とし口の上
+	if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { return false; }                // 可動橋・橋の倒れる先
+	FHitResult H;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCRdmPlace), false, P);
+	if (!GetWorld()->LineTraceSingleByChannel(H, L, L - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q)) { return false; }   // 下に床が無い
+	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }                // 動く物の上
+	return true;
+}
+
 // 持ち主だけの欄へ写す（変わった時だけ）。bClear = 口が途中で切られた = 欄だけ 0（規則の残高とポーチは持ったまま）
 void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear)
 {
@@ -467,7 +502,7 @@ void UXGearCCRules::RdmNet(AXGearCCPawn* P, bool bClear)
 	// 🔴 段 4b: 枠の中身と砂時計の効果（持ち主だけ）。ビット 2 = 倒れていて、この回の待ちにもう効いている（= 今は買えない）
 	const uint32 Sl = SlotPack(S);
 	const Rdm::FItem* Hg = Rdm::Find(2);
-	const uint8 Fx = bClear ? uint8(0) : uint8((S.HgHeld != 0 ? 1 : 0) | ((P->bDead && Hg && int32(S.HgUsed) >= FMath::RoundToInt(RdmPar(*Hg, 2))) ? 2 : 0));
+	const uint8 Fx = bClear ? uint8(0) : uint8((S.HgHeld != 0 ? 1 : 0) | ((P->bDead && Hg && int32(S.HgUsed) >= FMath::RoundToInt(RdmPar(*Hg, 2))) ? 2 : 0) | (S.bJam ? 4 : 0));   // 🔴 段 5a: ビット 4 = 敵のノイズビーコンの中（読み手は & 3 と & 4 で分ける）
 	if (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; }
 	if (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; }
 }
@@ -546,6 +581,23 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (!P || !P->Move || P->bIsDecoy) { continue; }
 		UXGearCCMovement* M = P->Move;
 		FXGearCCRdmState& S = P->RdmS;
+		// 🔴 段 5a（設計の監査 7）: ロールが替わった回り = ポーチの「今のロールが買えない専用アイテム」を払い戻して消す（払って何も得ない道を作らない・ポーチの口を塞がない）
+		if (S.RoleWas != uint8(P->RoleIdx))
+		{
+			if (S.RoleWas != 255)
+			{
+				for (int32 i = 0; i < Rdm::PouchMax; ++i)
+				{
+					const Rdm::FItem* Ri0 = (S.Pouch[i] != 0) ? Rdm::Find(int32(S.Pouch[i]) - 1) : nullptr;
+					if (!Ri0 || (Ri0->Flags & Rdm::FRole) == 0 || ((Ri0->RoleMask >> FMath::Clamp(int32(P->RoleIdx), 0, 7)) & 1) != 0) { continue; }
+					const int32 Back = RdmPrice(Ri0->Id);
+					S.Hash += Back; S.Out -= Back; ++S.RoleDropN; S.RoleRefund += Back;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: ロールが替わった（%d → %d）= ポーチの %s を払い戻して消した（%d）｜ 残高 %d"), MatchT(), *P->NameTag, int32(S.RoleWas), int32(P->RoleIdx), Ri0->Key, Back, S.Hash);
+					PouchRemove(S, i); --i;
+				}
+			}
+			S.RoleWas = uint8(P->RoleIdx);
+		}
 		RdmSlotsStep(P);   // 🔴 段 4b: 枠を置く・空の枠に次の品（満ちた留めを読む前 = この回りの買い物は、この回りの枠で決める）
 		// c: 撃破の刻みと復帰の刻みに数を 0 に戻す（離すまで数えない印は立てない。留めが在れば捨てて印も解く = 押したままなら 0 から数え直す / 留めがもう読まれていれば印は残る = 押し直し）
 		if (P->bDead != P->bRdmPrevDead)
@@ -589,11 +641,12 @@ void UXGearCCRules::TickRedeem(float Dt)
 				if (!It || It->Use != Rdm::UseAuto) { if (Bug == 7) { break; } continue; }
 				if (P->bDead && (It->Flags & Rdm::FDeadWorks) == 0) { continue; }
 				const bool bNoGap = (It->Flags & Rdm::FNoGap) != 0;
-				if (!bNoGap && Tn < S.AutoNextT && Bug != 2) { if (RdmCond(P, Item)) { bGapNow = true; } continue; }   // 計器: 条件は満たしているが 0.8 秒の間で待っている
+				const int32 FxK = (Bug == 21) ? 0 : FMath::Clamp(int32(It->Fx), 0, Rdm::FxN - 1);   // 🔴 段 5a: 0.8 秒の間は効果の類ごと（補修キットが働いてもコンデンサは待たない）。壊す口 21 = 類で分けない
+				if (!bNoGap && Tn < S.AutoNextT[FxK] && Bug != 2) { if (RdmCond(P, Item)) { bGapNow = true; } continue; }   // 計器: 条件は満たしているが 0.8 秒の間で待っている
 				if (!RdmCond(P, Item)) { if (Bug == 7) { break; } continue; }
 				PouchRemove(S, i);
 				++S.AutoN; ++RdmAutoAllN;
-				if (!bNoGap) { S.AutoNextT = Tn + Rdm::PouchGapSec; S.LastAutoT = Tn; }
+				if (!bNoGap) { S.AutoNextT[FxK] = Tn + Rdm::PouchGapSec; S.LastAutoT = Tn; }
 				RdmApply(P, Item, TEXT("ポーチから自動で"));
 				break;
 			}

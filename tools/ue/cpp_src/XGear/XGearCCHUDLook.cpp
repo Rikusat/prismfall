@@ -4690,7 +4690,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	//    🔴 §16.18 H の F-2: 欄の値 1〜64 = 品 / 255 = 買った後の空（次の品を待っている）/ 0 = 品が無い（待っていない = 輪も数字も出さない）
 	uint8 Slot[3]; bool bWaitS[3];
 	for (int32 k = 0; k < 3; ++k) { const uint8 Raw = uint8((Me->NetSkill.RdmSlots >> (8 * k)) & 255); bWaitS[k] = (Raw == Rdm::SlotWait); Slot[k] = bWaitS[k] ? uint8(0) : Raw; }
-	int32 HgFx = Me->NetSkill.RdmFx;   // ビット 1 砂時計の効果を持っている / ビット 2 倒れていて、この回の待ちにもう効いている
+	int32 HgFx = Me->NetSkill.RdmFx & 3;   // 🔴 段 5a: ビット 4（ノイズの中）は別の読み手 // ビット 1 砂時計の効果を持っている / ビット 2 倒れていて、この回の待ちにもう効いている
 	float EmptyLeft[3];              // 待っている空の枠の残りの秒（−1 = いつ空になったか分からない = 数字を出さない）。0 で止めて待つ（負の数を出さない）
 	for (int32 k = 0; k < 3; ++k) { EmptyLeft[k] = (bFresh && bWaitS[k] && S.EmptyT[k] >= 0.0) ? FMath::Max(0.f, Rdm::SlotRefillSec - float(Now - S.EmptyT[k])) : -1.f; }
 	int32 Sel = bFresh ? S.Sel : -1, Bal = Me->NetSkill.Hash;
