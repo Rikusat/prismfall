@@ -25,9 +25,14 @@ using namespace XGearCC;
 static_assert(XGearCC::Rdm::ItemN <= 12, "FXGearCCRdmState の Bought / UsedN の器（12）を品の表の行の数が越えた");
 
 // 🔴 値段の組 = 製品の版にも在るサーバーの口（xgear.CCRi と同じ類 = §16.17 K の F-11）。出撃の瞬間に 1 回読んで留める
+// 🔴 段 5b A-8（Rb 2026-12-27・DESIGN_ri1.md §16.20）: 値段の組の口は開発の版だけ。出荷の版 = 口を登録せず、10 倍の組（0）で固定
+#if UE_BUILD_SHIPPING
+static const int32 GXGearCCRdmPrice = 0;
+#else
 static int32 GXGearCCRdmPrice = 0;
 static FAutoConsoleVariableRef CVarXGearCCRdmPrice(TEXT("xgear.CCRdmPrice"), GXGearCCRdmPrice,
-	TEXT("CC RI1 段 4（サーバー）: ストアの値段の組。0 = 10 倍の組（既定 = コンデンサ 3,000 / メガコンデンサ 8,000 / リスポーン砂時計 12,000）/ 1 = 1 倍の組（300 / 800 / 1,200）。出撃の瞬間に 1 回読み、試合の間は変えない"), ECVF_Default);
+	TEXT("CC RI1 段 4（サーバー・開発の版だけ = 段 5b A-8）: ストアの値段の組。0 = 10 倍の組（既定 = コンデンサ 3,000 / メガコンデンサ 8,000 / リスポーン砂時計 12,000）/ 1 = 1 倍の組（300 / 800 / 1,200）。出撃の瞬間に 1 回読み、試合の間は変えない。出荷の版 = 10 倍の組で固定"), ECVF_Default);
+#endif
 #if !UE_BUILD_SHIPPING
 static float GXGearCCRdmIncomeK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCRdmIncomeK(TEXT("xgear.CCRdmIncomeK"), GXGearCCRdmIncomeK,
@@ -117,6 +122,9 @@ namespace
 		case 7: return TEXT("砂時計の効果をもう持っている");
 		case 8: return TEXT("この待ちにはもう砂時計が効いている");
 		case 9: return TEXT("枠に出ていない");
+		case 10: return TEXT("倒れている間だけ買える");
+		case 11: return TEXT("もう 1 つ持っている");
+		case 12: return TEXT("透明の間は置けない");
 		default: return TEXT("?");
 		}
 	}
@@ -388,7 +396,7 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 	else if (bToPouch && PouchNum(S) >= Rdm::PouchMax && Bug != 3) { Why = 5; }
 	if (Why != 0)
 	{
-		++S.Deny; S.DenyWhy = uint8(Why); ++S.DenyN[FMath::Clamp(Why, 0, 11)]; ++RdmDenyAllN;
+		++S.Deny; S.DenyWhy = uint8(Why); ++S.DenyN[FMath::Clamp(Why, 0, Rdm::WhyCap - 1)]; ++RdmDenyAllN;
 		if (!It) { ++P->NetRdmRej; }   // 表の外の番号 = [CC-NET-REJECT] に数える（F-7）
 		if (RdmLogN < 800)
 		{
@@ -501,14 +509,20 @@ void UXGearCCRules::RdmUseV(AXGearCCPawn* P)
 bool UXGearCCRules::RdmCanPlace(const AXGearCCPawn* P) const
 {
 	if (!P || P->bDead || !P->Move || P->Move->bFlying || P->Move->bDropping || !GetWorld()) { return false; }
-	const FVector L = P->GetActorLocation();
-	if (XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { return false; }          // 落とし口の上
-	if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { return false; }                // 可動橋・橋の倒れる先
+	return PlaceWhy(P, P->GetActorLocation()) == nullptr;   // 🔴 段 5b A-6: 置ける場所の式は 1 か所
+}
+
+// 🔴 段 5b A-6（DESIGN_ri1.md §16.20）: 置ける場所の式（1 か所）。表だけの部分 = XGearCCExt::PlaceTableOk（運動の刻みと同じ関数）+ 下に床が在る + 動く物の上でない。
+//    生きている・地上 は呼ぶ側が見る（Q の道 = 運動の刻み / 品 = RdmCanPlace）。返り = 置けない理由の字（記録用）/ 置ける = nullptr
+const TCHAR* UXGearCCRules::PlaceWhy(const AXGearCCPawn* P, const FVector& L) const
+{
+	if (!GetWorld()) { return TEXT("世界が無い"); }
+	if (!XGearCCExt::PlaceTableOk(L)) { return XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0 ? TEXT("落とし口の上") : TEXT("可動橋・橋の倒れる先"); }
 	FHitResult H;
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCRdmPlace), false, P);
-	if (!GetWorld()->LineTraceSingleByChannel(H, L, L - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q)) { return false; }   // 下に床が無い
-	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }                // 動く物の上
-	return true;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCPlaceFloor), false, P);
+	if (!GetWorld()->LineTraceSingleByChannel(H, L, L - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q)) { return TEXT("下に床が無い"); }
+	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return TEXT("動く物の上"); }
+	return nullptr;
 }
 
 // 🔴 段 5a（§16.19 D-4）: 置く物の弾の当たり = 敵チームの弾だけが「置いた点の上 0.8 m・半径 0.9 m の球」で止まる（ドームの球の面と同じ式・効きの半径 Fd.R ではない）。

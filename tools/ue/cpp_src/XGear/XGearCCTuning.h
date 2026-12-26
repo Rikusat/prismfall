@@ -564,6 +564,8 @@ namespace XGearCC
 		constexpr float PouchGapSec = 0.8f;      // ポーチの品が 1 つ働いてから次が働くまでの間（§4.4）
 		constexpr float SlotRefillSec = 5.0f;    // 🔴 段 4b（docs/100 §18 の 4・DESIGN_ri1 §16.18 B）: 買った枠が空の秒 = この後に並びの次の品が出る。サーバーの規則と手元の残りの見えが同じ定数を読む（口で替えない）
 		constexpr int32 BuyFree = 1, BuyNoSlot = 2;   // 🔴 段 4b（§16.18 H の F-5）: 買う道 RdmBuy の旗。BuyFree = 払わない / BuyNoSlot = 枠を見ない（開発の版の試しの口と規則の台本だけ・出荷の版では読まない）。人の長押しと bot は 0
+		constexpr int32 WhyN = 13, WhyCap = 16;       // 🔴 段 5b（設計の監査 F3）: 退けた理由 = 1〜12（WhyN = 番号の数）・数える器 DenyN の大きさ = WhyCap
+		static_assert(WhyN <= WhyCap, "退けた理由の番号が、数える器 DenyN より多い");
 		constexpr uint8 SlotWait = 255;               // 🔴 段 4b（§16.18 H の F-2）: 持ち主だけの欄 RdmSlots の 1 枠の値 = 買った後の空（次の品を待っている）。0 = 品が無い（待っていない）・1〜64 = 品の番号 + 1
 		constexpr int32 UseAuto = 0, UseV = 1, UseNow = 2;   // 使われ方: 条件で自動 / V の品 / 買った瞬間
 		constexpr uint8 FNoGap = 1, FDeadWorks = 2, FNoBuyDead = 4, FShield = 16, FKeep = 32, FRole = 64;   /* 🔴 段 5a: FRole = ロール専用（口 32 が切なら品が無い）*/   // 旗: 間を待たない / 倒れている間も働く / 倒れている間は買えない / 試しの行（開発の版だけ）/ 効き目がシールド（口 8 が切なら品が無い）/ 🔴 段 4b: 効果が残る（買った瞬間に消費・持てる効果は 1 つ = 砂時計）

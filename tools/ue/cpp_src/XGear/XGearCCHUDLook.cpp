@@ -4700,6 +4700,9 @@ namespace
 		case 7: return TEXT("砂時計の効果をもう持っている");
 		case 8: return TEXT("この待ちにはもう効いている");
 		case 9: return TEXT("この品は今は枠に出ていない");
+		case 10: return TEXT("倒れている間だけ買える");
+		case 11: return TEXT("もう 1 つ持っている");
+		case 12: return TEXT("透明の間は置けない");
 		default: return TEXT("");
 		}
 	}

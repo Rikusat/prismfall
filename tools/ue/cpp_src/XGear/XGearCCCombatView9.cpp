@@ -32,6 +32,11 @@ namespace
 	FAutoConsoleVariableRef CVarRiVfx(TEXT("xgear.CCRiVfx"), GRiVfx,
 		TEXT("CC RI1 VFX の磨き込みの見え（ビット 1 スローフィールドの床と杭 / 2 オーバードライブの金のオーラ / 4 回復の弾 / 8 壁）。既定 15 = 4 つとも新しい見え（Rb 2026-12-25）。7 = 壁だけ今までの見え / 0 = 全部 段 2b までの見え（規則・網・判定は変わらない）"));
 	// 🔴 RI1 段 3（Rb 2026-12-25 09:2x・docs/96 §6.18）: スローフィールドの床の氷の膜。既定 0 = 描かない（約 −0.6 ms・画でほとんど見分けが付かない）。1 = 前の見え（膜あり = Rb 01:29 の合格の見え）
+	// 🔴 RI1 段 5b B（Rb 2026-12-27・docs/96 §6.18）: スローフィールドの軽い床。場が 2 つ以上 見えている時に、カメラにいちばん近い場のほかの細かい層を間引く（杭・霜・板氷・大きいかけらは変えない）
+	int32 GX5Lite = 0;
+	FAutoConsoleVariableRef CVarX5Lite(TEXT("xgear.CCRiLite"), GX5Lite,
+		TEXT("CC RI1 段 5b: スローフィールドの軽い床（見えだけ）。0 = 間引かない（段 5a までの形）/ 1 = カメラにいちばん近い場のほかは、小さいかけらを描かない / 2 = いちばん近い場のほかは、小さいかけらと冷気と粉を描かない / 3 = 全部の場で小さいかけらを描かない。杭・霜・板氷・大きいかけらは変わらない（規則・網・判定も変わらない）"));
+	int32 GX5LiteFarN = 0, GX5LiteNearN = 0, GX5LiteSwapN = 0;   // 計器: 遠い場として描いた回り・近い場として描いた回り・近い ⇄ 遠い が入れ替わった回数
 	int32 GX5Film = 0;
 	FAutoConsoleVariableRef CVarX5Film(TEXT("xgear.CCRiFilm"), GX5Film,
 		TEXT("CC RI1 段 3: スローフィールドの床の氷の膜。0 = 描かない（既定・Rb 2026-12-25）/ 1 = 描く（前の見え）。杭・かけら・板氷・冷気・霜は変わらない（規則・網・判定も変わらない）"));
@@ -423,6 +428,27 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 	const FTransform T(FRotator(0.f, F.YawDeg, 0.f), FVector(F.Pos) + FVector(0.f, 0.f, 6.f), FVector(F.Rm / 14.f));   // +6 cm = 床に描いた白い線（盤面の線 = 床から +4 cm）が氷の膜（いちばん低い所 1 cm）の上へ出ない高さ
 	UTexture2D* Fm = X5FloorMap(F, Age);
 	auto Mp = [Fm](UMaterialInstanceDynamic* M) { if (M && Fm) { M->SetTextureParameterValue(TEXT("FMap"), Fm); } return M; };
+	// 🔴 RI1 段 5b B: 軽い床 = この場で描かない層（xgear.CCRiVfxSkip と同じビット: 4 小さいかけら / 16 冷気と粉）。
+	//    「いちばん近い場」= 前のコマでカメラにいちばん近かった場の距離 + 幅の内（近い → 遠い は +4 m を越えた時・遠い → 近い は +0.5 m の内 = まん中でコマごとに入れ替わらない）
+	int32 Lk = 0;
+	if (GX5Lite != 0)
+	{
+		static TMap<uint32, uint8> SFar;
+		static uint64 SFr = 0; static float SMinPrev = 1.e12f, SMinCur = 1.e12f;
+		if (SFr != GFrameCounter) { SFr = GFrameCounter; SMinPrev = SMinCur; SMinCur = 1.e12f; }
+		FVector Cp = F.Pos; FRotator Cr = FRotator::ZeroRotator;
+		if (const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr) { PC->GetPlayerViewPoint(Cp, Cr); }
+		const float D = float(FVector::Dist2D(Cp, FVector(F.Pos)));
+		SMinCur = FMath::Min(SMinCur, D);
+		uint8& Far = SFar.FindOrAdd(Obj);
+		const uint8 Was = Far;
+		if (Age < 0.05f || SMinPrev > 1.e11f) { Far = (D > SMinPrev + 50.f && SMinPrev < 1.e11f) ? 1 : 0; }
+		else if (Far == 0 && D > SMinPrev + 400.f) { Far = 1; }
+		else if (Far != 0 && D < SMinPrev + 50.f) { Far = 0; }
+		if (Was != Far && Age >= 0.05f) { ++GX5LiteSwapN; }
+		if (Far != 0) { ++GX5LiteFarN; } else { ++GX5LiteNearN; }
+		Lk = (GX5Lite == 3) ? 4 : (Far != 0 ? (GX5Lite == 2 ? (4 | 16) : (GX5Lite == 1 ? 4 : 0)) : 0);
+	}
 	if ((GX5Skip & 1) == 0 && GX5Film != 0) { Mp(X5Draw(VK(Obj, 1), TEXT("X5Film"), TEXT("X5Film_N"), T, Tc, Age, Ek, 1.f, Yr, Age > 0.40f ? 4 : 0, 1.05f, 0)); }
 	if (bNeg) { return; }   // 陰性対照（xgear.CCRiDemoNeg 1）= 床の面だけ
 	const int32 Still = (Age > 1.95f && Ek < 0.f && (GX5Sh & 16) == 0) ? 4 : 0;   // 凍り終わり（いちばん遅い板 = 1.75 秒）〜終わりの始まり = 形が動かない。見比べ = xgear.CCRiVfxShadow に 16 を足すと前の描き方
@@ -446,7 +472,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 		if ((GX5Sh & 8) != 0) { Mp(X5Draw(VK(Obj, 8), TEXT("X5SlabS"), TEXT("X5Slab_N"), T, Tc, Age, Ek, 1.f, Yr, 1 | 8 | Still, 1.10f, 0)); }
 	}
 	if ((GX5Skip & 2) == 0) { Mp(X5Draw(VK(Obj, 2), TEXT("X5ChunkB"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, ((GX5Sh & 2) ? 1 : 0) | Still, 1.15f, 0)); }
-	if ((GX5Skip & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
+	if (((GX5Skip | Lk) & 4) == 0) { Mp(X5Draw(VK(Obj, 3), TEXT("X5ChunkS"), TEXT("X5Chunk_N"), T, Tc, Age, Ek, 1.f, Yr, Still, 1.15f, 0)); }
 	if ((GX5Skip & 8) == 0 && Ek >= 0.f) { if (UMaterialInstanceDynamic* M = Mp(X5Draw(VK(Obj, 7), TEXT("X5Shd"), TEXT("X5Shd_N"), T, Tc, Age, Ek, 1.f, Yr, (GX5Sh & 1) ? 1 : 0, 1.35f, 0))) { X5Holes(M, F.Pos, F.Rm * 100.f, LocalTeam); } }   // 終わり: 杭が、立っていた形のまま塊に割れて落ちる
 	if ((GX5Skip & 8) == 0 && Age > 0.30f && Ek < 0.52f)
 	{
@@ -461,7 +487,7 @@ void AXGearCCCombatView::DrawX5Field(uint32 Obj, const FX3Field& F, float Age, i
 		if (bHy || GX5Op == 1) { Put(9, true, bHy ? 2.f : 0.f); }
 		if (GX5Op != 1) { Put(4, false, bHy ? 1.f : 0.f); }
 	}
-	if ((GX5Skip & 16) == 0) { Mp(X5Draw(VK(Obj, 6), TEXT("X5Vap"), TEXT("X5Vap_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.25f, 1)); ++NX5Lay[0]; }   // 冷気と粉: 溜めの筋 → 凍る瞬間の閃き → 波の先と杭の根元のしぶき → 床を這う冷気と漂う粒（杭の後に描く）
+	if (((GX5Skip | Lk) & 16) == 0) { Mp(X5Draw(VK(Obj, 6), TEXT("X5Vap"), TEXT("X5Vap_N"), T, Tc, Age, Ek, 1.f, Yr, 0, 1.25f, 1)); ++NX5Lay[0]; }   // 冷気と粉: 溜めの筋 → 凍る瞬間の閃き → 波の先と杭の根元のしぶき → 床を這う冷気と漂う粒（杭の後に描く）
 }
 
 // ════ オーバードライブの金のオーラ: うねって回る帯と火の粉 + 厚みで積む光の塊 + 床の渦 ════
@@ -767,5 +793,6 @@ void AXGearCCCombatView::TickX5()
 	{
 		X5LogT = Tw;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-X5] 磨き込みの見え（口 %d・読めた組 %d）: 描いた %d・今の部品 %d / 器 %d・器が足りない %d ｜ 壁の割れ %d（今 %d）｜ 描いた回り: 冷気 %d・弾の跡 %d・出る瞬間 %d・溜め %d ｜ 機体の霜 %d（噛む光 自機 %d・相手 %d） ｜ 杭の穴の敵: 渡した %d・見通しが無くて渡さない %d・見通しが無いのに渡した（0 が要る） %d"), GRiVfx, X5ReadyBits, NX5Draw, X5Insts.Num(), X5Pool.Num(), NX5Full, NX5Brk, X5Brks.Num(), NX5Lay[0], NX5Lay[1], NX5Lay[2], NX5Lay[3], NX5Rime[0], NGapBite, NX5Rime[1], NX5Hole[0], NX5Hole[1], NX5Hole[2]);
+		if (GX5Lite != 0 || GX5LiteFarN + GX5LiteNearN > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-X5-LITE] 軽い床（口 %d）: 遠い場として描いた回り %d・いちばん近い場として描いた回り %d・近い ⇄ 遠い の入れ替わり %d 回"), GX5Lite, GX5LiteFarN, GX5LiteNearN, GX5LiteSwapN); }
 	}
 }

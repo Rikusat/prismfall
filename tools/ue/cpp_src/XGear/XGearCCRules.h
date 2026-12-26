@@ -317,6 +317,7 @@ private:
 	void RdmOnKill(class AXGearCCPawn* Target, class AXGearCCPawn* From = nullptr);   // 出来事の見張り（Kill の中・復帰の待ちを決めた直後）。From = 倒した機体（記録 M11）
 	void RdmUseV(class AXGearCCPawn* P);                          // V = いちばん古い「今使える」V の品
 	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
+	const TCHAR* PlaceWhy(const class AXGearCCPawn* P, const FVector& L) const;   // 🔴 段 5b A-6: 置ける場所の式（1 か所）= 置けない理由の字 / 置ける = nullptr。Q の道（TryPlacePanel のビット 128 の道）・品の 3 つ（RdmCanPlace）・品のパネルの先読み（RdmPanFromStep）が読む
 	void RdmPlacePanel(class AXGearCCPawn* P);                    // 🔴 段 5a: 品の加速パネル = その回りの機体の位置と向きに 1 枚（上限は Q の道と同じ関数）+ 置いた本人が踏める 0.5 秒
 	void RdmBreakBuff(class AXGearCCPawn* P);                     // 🔴 段 5a: 品の防御崩し = 構え 6 秒（スキルの側の状態 Sk を書くのは XGearCCSkills.cpp だけ = 網の線 N-1）
 	// 🔴 段 5a（DESIGN_ri1.md §16.19 D-4・D-5）: 置く物 = 区画の種類 9（ノイズビーコン）・10（監視センサー）。区画と連れの並びを書くのは XGearCCSkillsRi.cpp（網の線 N-1）

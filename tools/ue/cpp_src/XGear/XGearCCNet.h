@@ -122,7 +122,7 @@ struct FXGearCCRdmState
 	int32 UsedN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 品の表の行ごとの「使った」回数（効果として持った は数えない）
 	float JamSec = 0.f;                  // ノイズの中に居た秒
 	float LastRoleUseT = -100.f; int32 KillAfterUse = 0, DeathAfterUse = 0;   // 記録 M11: 専用アイテムを使ってから 10 秒の内の撃破・被撃破
-	int32 DenyN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 理由 1〜9（7・8 = 砂時計・9 = 枠に出ていない）
+	int32 DenyN[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 理由 1〜12（7・8 = 砂時計・9 = 枠に出ていない・🔴 段 5b: 10 = 倒れている間だけ買える / 11 = もう 1 つ持っている / 12 = 透明の間は置けない）。器の数 = XGearCC::Rdm::WhyCap
 	int32 AutoN = 0, UseVN = 0, NowN = 0, PouchInN = 0;
 	float AliveSec = 0.f, DeadSec = 0.f, PoorAliveSec = 0.f, PoorDeadSec = 0.f;
 };

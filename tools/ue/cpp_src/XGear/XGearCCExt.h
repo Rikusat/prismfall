@@ -36,6 +36,9 @@ namespace XGearCCExt
 	// 🔴 段 4 波 4（docs/89 §13.4-16・17）: 橋が倒れてくる先 = 葉の倒れた姿の足跡（軸の点 → 先・葉の幅）。世界の XY（cm）が足跡 + 余白の内か
 	//   OutSide = 足跡の外へ出る向き（長い辺に垂直・近い側）/ OutAlongCm = 軸の点からの距離（葉の高さの計算に使う）
 	bool InBridgeFall(const FVector2D& WorldXY, float MarginCm, int32* OutIndex = nullptr, FVector2D* OutSide = nullptr, float* OutAlongCm = nullptr);
+	// 🔴 RI1 段 5b A-6（DESIGN_ri1.md §16.20）: 置く物（加速パネル・センサー・ビーコン）の「置ける場所」のうち、表だけで決まる部分 = 落とし口の上でない・可動橋の倒れる先でない。
+	//    運動の刻み（Q の道・V の道 = 両側で同じ表）と規則（UXGearCCRules::PlaceWhy）が同じ関数を読む。L = 世界の位置（cm）
+	inline bool PlaceTableOk(const FVector& L) { return HatchAt(FVector2D(L.X / 100.f, -L.Y / 100.f), 0.f) < 0 && !InBridgeFall(FVector2D(L.X, L.Y), 300.f); }
 	float BridgeAngleDeg(int32 Index);                    // 今の角（倒れた姿 = 0）。橋が無ければ -1
 	// 足跡の枠: 軸の点（世界の XY・cm）・先への向き（軸に垂直・水平）・水平の長さ・幅の半分（主部）
 	bool BridgeFallFrame(int32 Index, FVector2D& OutPivot, FVector2D& OutDir, float& OutLenCm, float& OutHalfWCm);

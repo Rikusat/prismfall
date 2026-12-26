@@ -1454,7 +1454,7 @@ void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 	if (!bV2 && (P->Move->bDropping || P->Move->bFlying)) { Why = TEXT("落下中・飛行中"); }
 	else if (!bV2 && P->MapXY().Size() <= Tune::PanelCoreRM) { Why = TEXT("コアの内部"); }
 	else if (bV2 && (bTestPanelReject || XGearCCCfg::RigPanelReject())) { Why = TEXT("台本の口"); }
-	else if (bV2 && XGearCCExt::HatchAt(UXGearCCBoard::WorldToMap(L), 0.f) >= 0) { Why = TEXT("落とし口の上"); }
+	else if (bV2) { Why = PlaceWhy(P, L); }   // 🔴 段 5b A-6: 置ける場所の式は 1 か所（落とし口の上・橋の倒れる先・下に床が無い・動く物の上）
 	else if (XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 300.f)) { Why = TEXT("可動橋・橋の倒れる先"); }
 	else
 	{
