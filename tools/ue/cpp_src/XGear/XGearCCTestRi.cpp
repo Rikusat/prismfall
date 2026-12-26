@@ -965,7 +965,7 @@ bool UXGearCCRules::TickTestRi()
 			// 同じ刻みに 2 つの条件を満たす: 壁をもう 200 ずつ（2,000 / 4,800 = 42 %）+ シールドを 0 に
 			HitNodes(200.f);
 			AXGearCCPawn* Ey = Pick(-1, 1 - Df->Team, {});
-			if (Ey) { ApplyDamage(Df, Ri::ShieldMax, Ey, TEXT("台本 81")); }   // シールドは満（600）= ちょうど 0 へ（HP は減らない）
+			if (Ey) { Put(Ey, GRi.C - Rt * 1500.f, GRi.Yaw); ApplyDamage(Df, Ri::ShieldMax, Ey, TEXT("台本 81")); }   // 当てる側を拠点の安全地帯の外へ（中からは効かない）   // シールドは満（600）= ちょうど 0 へ（HP は減らない）
 			GRi.RdT[10] = Kw ? Kw->EndTime : 0.f;
 			GRi.RdI[5] = Hp8Min();
 			GRi.RdT[9] = Tl; GRi.Step = 14;
@@ -974,7 +974,7 @@ bool UXGearCCRules::TickTestRi()
 		{
 			Chk(Kw && RdmKitN == 1 && Hp8Min() == 255 && int32(Kw->Mask) == 30 && Eq(Kw->EndTime - GRi.RdT[10], 5.f, 0.01f) && Eq(Kw->KitExtSec, 5.f, 0.01f) && GRi.RdI[5] < 255,
 			    TEXT("補修キットが働く = 残っている節が満へ・割れた節は戻らない・終わりの時刻 +5 秒"), FString::Printf(TEXT("働いた %d（1）・節の段のいちばん低い物 %d → %d（255）・節のビット %d（30）・終わり %+.2f 秒（+5）・延ばした合計 %.1f"), RdmKitN, GRi.RdI[5], Hp8Min(), Kw ? int32(Kw->Mask) : -1, Kw ? Kw->EndTime - GRi.RdT[10] : 0.f, Kw ? Kw->KitExtSec : 0.f));
-			Chk(Sd.Pouch[0] == 0 && Sd.Pouch[1] == 0 && Sd.UsedN[0] == 1 && Sd.UsedN[4] == 1, TEXT("同じ刻みに条件を満たしたコンデンサは、キットの 0.8 秒の間を待たない（効果の類が別）"), FString::Printf(TEXT("0.3 秒後のポーチ %d %d（0 0）・使った回数 コンデンサ %d・キット %d（1・1）"), int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), int32(Sd.UsedN[0]), int32(Sd.UsedN[4])));
+			Chk(Sd.Pouch[0] == 0 && Sd.Pouch[1] == 0 && Sd.UsedN[Rdm::IndexOf(0)] == 1 && Sd.UsedN[Rdm::IndexOf(4)] == 1, TEXT("同じ刻みに条件を満たしたコンデンサは、キットの 0.8 秒の間を待たない（効果の類が別）"), FString::Printf(TEXT("0.3 秒後のポーチ %d %d（0 0）・使った回数 コンデンサ %d・キット %d（1・1）"), int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), int32(Sd.UsedN[Rdm::IndexOf(0)]), int32(Sd.UsedN[Rdm::IndexOf(4)])));
 			// 2 つ目: +5 秒（合計 10）
 			BuyR(Df, 4, Rdm::BuyNoSlot);
 			HitNodes(700.f);
