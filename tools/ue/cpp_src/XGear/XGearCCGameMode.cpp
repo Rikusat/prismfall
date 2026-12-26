@@ -2087,6 +2087,20 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		}
 	}
 #if !UE_BUILD_SHIPPING   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall: も出荷の版に入れない（me: と同じ扱い・下の foehp: の塊とつなげた）
+	else if (What.StartsWith(TEXT("sen:")))
+	{
+		// 🔴 RI1 段 5a 確認部屋 ⑤: sen:<前 m>:<右 m> = 仮の敵を、自チームの監視センサー（区画の種類 10・いちばん新しい物）から自機の向きでずらした所へ置く。センサーが無い = 何もしない
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const AXGearCCGameState* Gz = AXGearCCGameState::Get(GetWorld());
+		const FXGearCCField* Sn = nullptr;
+		if (Gz) { for (const FXGearCCField& F9 : Gz->Fields) { if (F9.Kind == 10 && int32(F9.Team) == Me->Team) { Sn = &F9; } } }
+		if (Sn && Foe && Fd.Num() >= 3)
+		{
+			const FVector Dv = FVector(Sn->Pos) + Fw * (FCString::Atof(*Fd[1]) * M2Cm) + Rt * (FCString::Atof(*Fd[2]) * M2Cm) - Me->GetActorLocation();
+			Put(Foe, float(FVector::DotProduct(Dv, Fw)) / M2Cm, float(FVector::DotProduct(Dv, Rt)) / M2Cm);
+		}
+	}
 	else if (What.StartsWith(TEXT("wall:")))
 	{
 		// p230: 自機の前 D m に結晶の壁（自機に正対・幅 14 m・高さ 5 m・WorldStatic）。寿命 = 3 つ目の値（秒・既定 90）
