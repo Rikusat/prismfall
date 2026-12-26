@@ -83,7 +83,7 @@ def main():
     ap.add_argument("--port", type=int, default=7787)
     ap.add_argument("--lag", type=float, default=0.0, help="往復の遅れ ms（各側に半分ずつ）")
     ap.add_argument("--jitter", type=float, default=0.0, help="揺れ ms（各側）")
-    ap.add_argument("--loss", type=float, default=0.0, help="欠け %（各側）")
+    ap.add_argument("--loss", type=float, default=0.0, help="欠け %%（各側）")
     ap.add_argument("--server-exec", default="")
     ap.add_argument("--client-exec", default="")
     ap.add_argument("--server-only", action="store_true", help="サーバーだけ（bot だけの試合・RAM の内訳）")
@@ -92,6 +92,9 @@ def main():
     ap.add_argument("--server-args", default="", help="サーバーの追加の引数（空白区切り・例 -UseFixedTimeStep -FPS=60 -FixedSeed = 段 5 の無人の試合）")
     ap.add_argument("--client-args", default="", help="LOAD1: クライアントの追加の引数（空白区切り・例 -XGearFrameRec=C:/xgear_tools/load1/x.csv）")
     ap.add_argument("--client-exe", default="", help="LOAD1: クライアントを別の実行ファイルで起こす（梱包した製品の版 = …/XGear5-Win64-Shipping.exe）。uproject と -game を付けない")
+    ap.add_argument("--client2-exec", default=None, help="RI1 段 5a: 2 本目のクライアントを起こす（人が 2 人の形）。値 = その ExecCmds（空の字でも起こす）。ログ = <out>/client2.log")
+    ap.add_argument("--client2-args", default="", help="2 本目のクライアントの追加の引数（空白区切り）")
+    ap.add_argument("--client2-vis", default="nullrhi", choices=["offscreen", "nullrhi"], help="2 本目の描き方（既定 = 描かない = メモリを食わない）")
     ap.add_argument("--until", default="", help="サーバーのログにこの正規表現が出たら終える（--sec は上限になる）")
     ap.add_argument("--by-hand", action="store_true", help="RI1: 包み（tools/xgear_job.py）を通さずに手で起こす時（Ric）")
     a = ap.parse_args()
@@ -103,7 +106,8 @@ def main():
     # 🔴 ログは ASCII の場所へ（全角の入った場所を絶対パスのログの引数で渡すと 1 行も書かれなかった = 2026-11-19）→ 終わりに <out> へ写す
     LOGD = os.path.join(os.path.dirname(UPROJECT), "Saved", "Logs")
     slog, clog = os.path.join(LOGD, "XGearNet_server.log"), os.path.join(LOGD, "XGearNet_client.log")
-    for f in (slog, clog):
+    clog2 = os.path.join(LOGD, "XGearNet_client2.log")
+    for f in (slog, clog, clog2):
         if os.path.exists(f):
             os.remove(f)
     if RL.ue_running():
@@ -121,7 +125,7 @@ def main():
         emu.append("NetEmulation.PktLoss %g" % a.loss)
     sx = ", ".join([x for x in emu + [a.server_exec] if x])
     cx = ", ".join([x for x in emu + [a.client_exec] if x])
-    srv = cli = None
+    srv = cli = cli2 = None
     rc = 0
     t_start = time.time()
     peaks = {"srv_ws": 0.0, "srv_cm": 0.0, "cli_ws": 0.0, "cli_cm": 0.0, "free_min": 1e9, "free0": free_mb()}
@@ -172,8 +176,34 @@ def main():
             print("[NET-RUN] クライアント %s（%.0f 秒）" % ("が入った" if joined else "🔴 が 300 秒で入らない", time.time() - t1), flush=True)
             if not joined:
                 rc = 2
+            if joined and a.client2_exec is not None:   # RI1 段 5a: 人が 2 人の形（1 本目が入ってから 2 本目を起こす = 入った順が決まる）
+                vis2 = ["-nullrhi"] if a.client2_vis == "nullrhi" else ["-RenderOffscreen", "-ResX=" + w, "-ResY=" + h]
+                cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis2, "-unattended", "-nosplash", "-log=XGearNet_client2.log", "-XGearNoSavedSettings"]
+                cmd += [x for x in a.client2_args.split() if x]
+                cx2 = ", ".join([x for x in emu + [a.client2_exec] if x])
+                if cx2:
+                    cmd.append("-ExecCmds=" + cx2)
+                n_join0 = len(re.findall(r"Join succeeded", open(slog, encoding="utf-8", errors="replace").read()))
+                cli2 = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                t1 = time.time()
+                joined2 = False
+                while time.time() - t1 < 300:
+                    if cli2.poll() is not None or cli.poll() is not None or srv.poll() is not None:
+                        print("[NET-RUN] 🔴 2 本目が繋がる前にどれかが消えた（srv %s / cli %s / cli2 %s）" % (srv.poll(), cli.poll(), cli2.poll()))
+                        return 2
+                    if len(re.findall(r"Join succeeded", open(slog, encoding="utf-8", errors="replace").read())) > n_join0:
+                        joined2 = True
+                        break
+                    time.sleep(2)
+                print("[NET-RUN] 2 本目のクライアント %s（%.0f 秒）" % ("が入った" if joined2 else "🔴 が 300 秒で入らない", time.time() - t1), flush=True)
+                if not joined2:
+                    rc = 2
         t2 = time.time()
         while time.time() - t2 < a.sec:
+            if cli2 and cli2.poll() is not None:
+                print("[NET-RUN] 🔴 回している間に 2 本目のクライアントが消えた（%s・%.0f 秒）" % (cli2.poll(), time.time() - t2))
+                rc = 2
+                break
             if srv.poll() is not None or (cli and cli.poll() is not None):
                 print("[NET-RUN] 🔴 回している間にどちらかが消えた（srv %s / cli %s・%.0f 秒）" % (srv.poll(), cli.poll() if cli else "-", time.time() - t2))
                 rc = 2
@@ -185,24 +215,31 @@ def main():
                 m = mem(cli.pid)
                 if m:
                     peaks["cli_ws"], peaks["cli_cm"] = max(peaks["cli_ws"], m[0]), max(peaks["cli_cm"], m[1])
+            if cli2:
+                m = mem(cli2.pid)
+                if m:
+                    peaks["cli2_cm"] = max(peaks.get("cli2_cm", 0.0), m[1])
             peaks["free_min"] = min(peaks["free_min"], free_mb())
             if a.until and grep_log(slog, a.until):
                 print("[NET-RUN] 終わりの行が出た（%.0f 秒）" % (time.time() - t2), flush=True)
                 break
             time.sleep(2 if a.until else 5)
     finally:
+        kill(cli2)
         kill(cli)
         kill(srv)
         time.sleep(2)
         RL.release()
         import shutil
-        for src, dst in ((slog, "server.log"), (clog, "client.log")):
+        for src, dst in ((slog, "server.log"), (clog, "client.log"), (clog2, "client2.log")):
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(a.out, dst))
     line = ("[NET-RUN] %s ｜ %s・回した %.0f 秒（全体 %.0f 秒）｜ 遅れ 往復 %g ms・揺れ %g・欠け %g%% ｜ RAM 最大: サーバー WS %.0f / Commit %.0f MB・"
             "クライアント WS %.0f / Commit %.0f MB・合計 Commit %.0f MB ｜ 空きの物理メモリ 起動前 %.0f → 最小 %.0f MB" % (
                 "✅" if rc == 0 else "🔴", "サーバーだけ" if a.server_only else "サーバー + クライアント", a.sec, time.time() - t_start, a.lag, a.jitter, a.loss,
                 peaks["srv_ws"], peaks["srv_cm"], peaks["cli_ws"], peaks["cli_cm"], peaks["srv_cm"] + peaks["cli_cm"], peaks["free0"], peaks["free_min"]))
+    if "cli2_cm" in peaks:
+        line += " ｜ 2 本目のクライアント Commit 最大 %.0f MB" % peaks["cli2_cm"]
     print(line)
     with open(os.path.join(a.out, "net_run.txt"), "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
