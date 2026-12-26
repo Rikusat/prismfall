@@ -43,6 +43,13 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.Hp = Me->HP;
 	Out.HpMax = Me->MaxHP;
 	if (Me->Move) { Out.HalfWidM = Me->Move->HalfWidCm / 100.f; }   // RI1 段 1d
+	if (C.GS && (C.GS->RuleRi & 32) != 0)   // 🔴 RI1 段 5a: 自分のストア（口 32 の内だけ = 口 31 以下は bot が買わない = 前のまま）
+	{
+		const FXGearCCRdmState& Rs = Me->RdmS;   // 自分の控え（ほかの機体の控えは読まない）
+		Out.StBal = Rs.Hash; Out.StSet = int32(C.GS->RdmCfg);
+		for (int32 i = 0; i < 3; ++i) { Out.StPouch[i] = Rs.Pouch[i]; Out.StSlot[i] = Rs.Slot[i]; }
+		Out.ShRoom = FMath::Max(0.f, Ri::ShieldMax - float(Me->NetSkill.Shield));   // 自分のシールドの余地（持ち主だけの欄 = 持ち主の HUD の棒と同じ量）
+	}
 	Out.EN = Me->Sk.EN;
 	Out.Ult = Me->Sk.Ult;
 	Out.bDown = Me->bDead;

@@ -577,6 +577,58 @@ namespace
 	}
 }
 
+// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 F・docs/100 §15 の 9）: bot の買い方と使い方の最小形。読むのは自分の残高・ポーチ・枠・シールドの余地だけ。乱数を引かない
+//    買う = 専用アイテム（残高が届いた時）とコンデンサ（シールドに 1 ゲージの余地 + 残高）を、番を交互に。番の品が「今 買えない」なら番を渡す・両方 買えなければ何もしない。
+//    同じ専用アイテムがポーチに在る間は、その品を「今 買えない」に数える（bot だけの控え目 = 働かない品でポーチを埋めない）。
+//    置く = ポーチのいちばん左の V の品の条件（パネル = 前の Q の置く条件 / ビーコン = 見えている敵が 20 m の内 / センサー = コアの中心から 20〜60 m・味方のセンサーが場に無い）
+namespace
+{
+	void Store(const FView& V, FBrainMem& M, float Dt, FCmd& Out)
+	{
+		const FSelf& Me = V.Me;
+		const FWorldV& W = V.W;
+		M.RdmT = FMath::Max(0.f, M.RdmT - Dt); M.RdmVT = FMath::Max(0.f, M.RdmVT - Dt);
+		if ((W.BitsRi & 48) != 48 || !W.bInPlay || Me.bFroze) { return; }
+		int32 NP = 0;
+		for (int32 i = 0; i < 3; ++i) { if (Me.StPouch[i] != 0) { ++NP; } }
+		if (M.RdmT <= 0.f)
+		{
+			if (M.BuyPend != 0) { if (Me.StBal < M.BuyBal0) { M.BuyTurn = 1 - (M.BuyPend - 1); } M.BuyPend = 0; }   // 残高が減った = 買えた = 番を渡す
+			const uint8 Sr = Me.StSlot[2];
+			const Rdm::FItem* Tr = (Sr >= 1 && Sr <= 64) ? Rdm::Find(int32(Sr) - 1) : nullptr;
+			if (Tr && (Tr->Flags & Rdm::FRole) == 0) { Tr = nullptr; }
+			bool bHave = false;
+			for (int32 i = 0; i < 3; ++i) { if (Sr != 0 && Me.StPouch[i] == Sr) { bHave = true; } }
+			const bool bRoleBlk = !Tr || (Tr->Use != Rdm::UseNow && (NP >= Rdm::PouchMax || bHave)) || ((Tr->Flags & Rdm::FNoBuyDead) != 0 && Me.bDown);
+			const Rdm::FItem* Tc = ((W.BitsRi & 8) != 0 && Me.StSlot[0] == 1) ? Rdm::Find(0) : nullptr;
+			const bool bCondBlk = !Tc || NP >= Rdm::PouchMax || Me.ShRoom < Tc->P[0];   // 余地がコンデンサの足す量（品の表）より小さい
+			if (!(bRoleBlk && bCondBlk))
+			{
+				if (M.BuyTurn == 0 && bRoleBlk) { M.BuyTurn = 1; }
+				else if (M.BuyTurn == 1 && bCondBlk) { M.BuyTurn = 0; }
+				const Rdm::FItem* Tb = (M.BuyTurn == 0) ? Tr : Tc;
+				if (Tb && Me.StBal >= Rdm::Price(*Tb, Me.StSet)) { Out.BuyItem = Tb->Id; M.BuyPend = M.BuyTurn + 1; M.BuyBal0 = Me.StBal; M.RdmT = 0.5f; }
+			}
+		}
+		if (Me.bDown || Me.bAir || Me.bDropping || Me.bStunned || M.RdmVT > 0.f) { return; }
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const Rdm::FItem* Tv = (Me.StPouch[i] != 0) ? Rdm::Find(int32(Me.StPouch[i]) - 1) : nullptr;
+			if (!Tv || Tv->Use != Rdm::UseV) { continue; }
+			bool bOk = false;
+			if (Tv->Id == 5) { bOk = !Me.bInOwnBase && ((W.BitsTune & 128) != 0 || Me.Pos.Size() > W.ZoneRM + 6.f) && Dist(Me.Pos, W.BaseMine) >= 30.f && Dist(Me.Pos, W.BaseMine) <= 140.f; }
+			else if (Tv->Id == 7) { for (const FFoe& F : V.Foes) { if (F.bLos && Dist(F.Pos, Me.Pos) <= 20.f) { bOk = true; break; } } }
+			else if (Tv->Id == 6)
+			{
+				bOk = Me.Pos.Size() >= 20.f && Me.Pos.Size() <= 60.f;
+				for (const FFieldV& Zn : W.Zones) { if (Zn.Kind == 10 && Zn.bMine) { bOk = false; } }
+			}
+			if (bOk) { Out.bUseV = true; M.RdmVT = 1.5f; }
+			break;   // V はいちばん左の V の品を使う = 見るのもその 1 つ
+		}
+	}
+}
+
 FParams XGearCCBot::MakeParams(int32 Level, float GapK)
 {
 	FParams P;
@@ -597,6 +649,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	const FSelf& Me = V.Me;
 	const FWorldV& W = V.W;
 	M.Clock += Dt;
+	Store(V, M, Dt, Out);   // 🔴 RI1 段 5a: 買う・置く（倒れている間も買える品は買う = 人と同じ）
 	if (!M.bInit)
 	{
 		M.bInit = true;

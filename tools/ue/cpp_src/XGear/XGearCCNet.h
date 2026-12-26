@@ -297,11 +297,12 @@ struct FXGearCCNetState
 };
 
 // 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 J の 1）: 手元の区画の鍵（見えと音が「同じ区画か」を見る）= 位置 + 終わりの時刻 + 種類。
-//    種類 3（結晶の天蓋）だけは終わりの時刻を入れない（位置 + チーム + 種類）= 補修キットで終わりが延びても同じ天蓋のまま（割れた絵・出た絵・出した音を出し直さない）。
-//    天蓋は 1 人 1 つ・再使用 20 秒 = 同じ位置に続けて出ない。GXGearCCFieldKeyEnd3 = 1 は陰性対照（開発の版の壊す口 23 = 前の形）
+//    種類 3（結晶の天蓋）で始まりの時刻を持つ物（口 32 が入の試合 = サーバーが天蓋を出す時に書く）だけは、終わりの時刻の代わりに始まりの時刻を入れる
+//    = 補修キットで終わりが延びても同じ天蓋のまま（割れた絵・出た絵・出した音を出し直さない）・同じ所に出た次の天蓋は別の鍵（鍵を覚える集合は消えた鍵を忘れない）。
+//    口 32 が切の試合 = 始まりの時刻は 0 = 前と同じ鍵（1 字も変わらない）。GXGearCCFieldKeyEnd3 = 1 は陰性対照（開発の版の壊す口 23 = 終わりの時刻の鍵のまま）
 extern int32 GXGearCCFieldKeyEnd3;
 inline uint32 XGearCCFieldKey(const FXGearCCField& Fd)
 {
-	const int32 Zk = (Fd.Kind == 3 && GXGearCCFieldKeyEnd3 == 0) ? (1000000 + int32(Fd.Team)) : FMath::RoundToInt(Fd.EndTime * 10.f);
+	const int32 Zk = (Fd.Kind == 3 && Fd.StartTime > 0.f && GXGearCCFieldKeyEnd3 == 0) ? (20000000 + FMath::RoundToInt(Fd.StartTime * 10.f)) : FMath::RoundToInt(Fd.EndTime * 10.f);
 	return HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), Zk)), uint32(Fd.Kind));
 }

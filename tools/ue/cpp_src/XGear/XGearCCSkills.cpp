@@ -464,6 +464,7 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 			Fd.EndTime = Now() + Skill::CanopySec;
 			Fd.Kind = 3;
 			Fd.Team = int8(P->Team);
+			if ((RRi & 32) != 0) { Fd.StartTime = Now(); }   // 🔴 RI1 段 5a: 口 32 の時だけ、天蓋は始まりの時刻を持つ = 手元の区画の鍵が終わりの時刻に依らない（補修キットで延びても同じ天蓋・同じ所の次の天蓋は別の鍵）。口 0 = 前のまま（0）
 			GS->Fields.Add(Fd);
 			FieldOwners.Add(P);
 			FieldHP.Add(Skill::CanopyHP);

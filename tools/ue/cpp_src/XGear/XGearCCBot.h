@@ -49,6 +49,10 @@ namespace XGearCCBot
 		FVector2D HomeXY = FVector2D::ZeroVector;
 		float HomeYawDeg = 0.f;
 		float HalfWidM = 1.6f;                  // 🔴 RI1 段 1d: 船体の半幅（割れた壁の隙間に入れるか）
+		// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 F）: 自分のストア = 持ち主の HUD に出ている物だけ（残高・ポーチ・枠・値段の組・シールドの余地）。ほかの機体の物は無い
+		int32 StBal = 0, StSet = 0;             // 残高・値段の組（全員に配られた決まり）
+		uint8 StPouch[3] = { 0, 0, 0 }, StSlot[3] = { 0, 0, 0 };   // 品の番号 + 1（枠 = 0 か 255 は出ていない）
+		float ShRoom = 0.f;                     // 自分のシールドの余地（最大 − 今）
 	};
 
 	struct FAlly
@@ -121,6 +125,8 @@ namespace XGearCCBot
 		float AimYawDeg = 0.f, AimPitchDeg = 0.f;   // 撃つ向き（盤面の向き・上 = 正）
 		bool bQ = false, bE = false, bF = false, bAlt = false;
 		int32 WantRole = -1;                    // ロールの依頼（−1 = 無し）= 人と同じ口へ回す役が渡す
+		int32 BuyItem = -1;                     // 🔴 RI1 段 5a: 買う品（−1 = 無し）= 回す役が人と同じ買う道へ渡す（枠・5 秒・残高・ポーチの決まりを通る）
+		bool bUseV = false;                     //    V（ポーチのいちばん古い「今使える」V の品）
 	};
 
 	// ════ 強さ（3 段）════
@@ -229,6 +235,7 @@ namespace XGearCCBot
 		FVector2D K1GuideN2 = FVector2D::ZeroVector, K1LastBounceXY = FVector2D::ZeroVector;
 		// 🔴 RI1 段 2（DESIGN_ri1.md §14.6）: 回復の弾（1 = 照準を向けている / 2 = Q を押している）・相手の番号・秒・次に選ぶまで
 		int32 RiHealPhase = 0, RiHealId = -1;
+		float RdmT = 0.f, RdmVT = 0.f; int32 BuyTurn = 0, BuyPend = 0, BuyBal0 = 0;   // 🔴 RI1 段 5a: 買うのを見る間・V の間・番（0 = 専用 / 1 = コンデンサ）・出した買う命令（番 + 1）とその時の残高
 		float RiHealT = 0.f, RiHealCdT = 0.f;
 	};
 

@@ -434,10 +434,21 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 }
 
 // 出来事の見張り（旗「間を待たない」= この段は砂時計だけ）: Kill() が復帰の待ちを決めた直後に呼ぶ
-void UXGearCCRules::RdmOnKill(AXGearCCPawn* Target)
+// 🔴 段 5a C（DESIGN_ri1.md §16.19 F）: bot の回す役（XGearCCBots.cpp）の口。人と同じ買う道（旗 0 = 枠・5 秒・残高・ポーチ・倒れている間の決まりを通る）と V の道へ渡すだけ
+void UXGearCCRules::BotStore(AXGearCCPawn* P, int32 BuyItem, bool bUseV)
+{
+	if (!P || P->bIsDecoy || P->IsPlayerControlled() || (RRi & 32) == 0) { return; }
+	if (BuyItem >= 0) { RdmBuy(P, BuyItem, 0); }
+	if (bUseV) { RdmUseV(P); }
+}
+
+void UXGearCCRules::RdmOnKill(AXGearCCPawn* Target, AXGearCCPawn* From)
 {
 	if (!Target || Target->bIsDecoy) { return; }
 	FXGearCCRdmState& S = Target->RdmS;
+	// 記録 M11: 専用アイテムを使ってから 10 秒の内の撃破・被撃破（数えるだけ = 規則を変えない）
+	if (Now() - S.LastRoleUseT <= 10.f) { ++S.DeathAfterUse; }
+	if (From && From != Target && !From->bIsDecoy) { FXGearCCRdmState& Sf = From->RdmS; if (Now() - Sf.LastRoleUseT <= 10.f) { ++Sf.KillAfterUse; } }
 	S.HgUsed = 0;          // この回の待ちに効いた砂時計の数
 	S.DeadT = Now();       // 倒れた時刻（下限 = 待ちの全体）
 	if (RdmBugNow() == 5) { for (int32 i = 0; i < Rdm::PouchMax; ++i) { S.Pouch[i] = 0; } }
@@ -581,6 +592,8 @@ void UXGearCCRules::RdmBegin()
 {
 	bRdmCfgRead = false; bRdmStartGiven = false; RdmCfgV = 0; RdmLastSec = -1; RdmMinN = 0; RdmLogN = 0;
 	RdmBuyN = 0; RdmDenyAllN = 0; RdmAutoAllN = 0; RdmHgN = 0; RdmHoldDoneN = 0; RdmHoldDeadN = 0; RdmHoldResetN = 0;
+	RdmKitN = 0; RdmKitWalls = 0; RdmKitDomes = 0; RdmKitHp = 0.f; RdmKitSecAdded = 0.f; RdmDepHits = 0; RdmSenSeenN = 0; RdmPanN = 0; RdmBrkN = 0; RdmDepMax = 0;
+	for (int32 i = 0; i < 2; ++i) { RdmDepPlaced[i] = 0; RdmDepBroken[i] = 0; RdmDepReplaced[i] = 0; }
 	for (FHome& H : Homes)
 	{
 		AXGearCCPawn* P = H.P.Get();
@@ -734,6 +747,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		// 3. 持ち主だけの欄へ写す
 		RdmNet(P, false);
 	}
+	if ((RRi & 32) != 0 && GS) { int32 Nd = 0; for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 7 || Fd.Kind == 9 || Fd.Kind == 10) { ++Nd; } } RdmDepMax = FMath::Max(RdmDepMax, Nd); }   // 記録 M9
 	if (RdmLastSec >= 0 && RdmLastSec / 60 > RdmMinN) { RdmMinN = RdmLastSec / 60; LogRdm(TEXT("60 秒ごと")); }
 }
 
@@ -757,6 +771,31 @@ void UXGearCCRules::LogRdm(const TCHAR* Why)
 		// 🔴 段 4b の行（前の行の形は変えない = 読む道具がそのまま読める）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-S] %s t=%.0f ｜ %s ｜ 枠 [%s]・買って空にした %d・次の品を出した %d ｜ 砂時計の効果 %d・この待ちに効いた %d ｜ 退けた: 効果をもう持っている %d・この待ちにはもう効いている %d・枠に出ていない %d ｜ 0.8 秒の間で待った %d 回・%.2f 秒"),
 		       Why, MatchT(), *P->NameTag, *SlotStr(S), S.SlotBuyN, S.SlotRefillN, int32(S.HgHeld), int32(S.HgUsed), S.DenyN[7], S.DenyN[8], S.DenyN[9], S.GapWaitN, S.GapWaitSec);
+	}
+	// 🔴 段 5a の行 [CC-RDM-I]（DESIGN_ri1.md §16.19 G）: 品ごとの使った回数・M11・ノイズの中の秒・ロールの替わりで消えた品 / まとめ = 置く物・キット・センサー・M9
+	if ((RRi & 32) != 0)
+	{
+		int32 UseAll[12] = { 0 }, K11 = 0, D11 = 0, DropN = 0; float JamAll = 0.f;
+		for (const FHome& H : Homes)
+		{
+			const AXGearCCPawn* P = H.P.Get();
+			if (!P || P->bIsDecoy) { continue; }
+			const FXGearCCRdmState& S = P->RdmS;
+			FString Ut;
+			for (int32 i = 0; i < Rdm::ItemN; ++i) { Ut += FString::Printf(TEXT("%s%s %d"), i > 0 ? TEXT("・") : TEXT(""), Rdm::Items[i].Key, S.UsedN[i]); UseAll[i] += S.UsedN[i]; }
+			K11 += S.KillAfterUse; D11 += S.DeathAfterUse; DropN += S.RoleDropN; JamAll += S.JamSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-I] %s t=%.0f ｜ %s（チーム %d・役 %d・%s）｜ 使った: %s ｜ M11 専用を使ってから 10 秒の内: 撃破 %d・被撃破 %d ｜ ノイズの中 %.1f 秒 ｜ ロールの替わりで消えた %d（払い戻し %d）｜ 退けた: 枠に出ていない %d・埋まっている %d・V が使えない %d"),
+			       Why, MatchT(), *P->NameTag, int32(P->Team), int32(P->RoleIdx), P->IsPlayerControlled() ? TEXT("人") : TEXT("bot"), *Ut, S.KillAfterUse, S.DeathAfterUse, S.JamSec, S.RoleDropN, S.RoleRefund, S.DenyN[9], S.DenyN[5], S.DenyN[6]);
+		}
+		int32 Live[2] = { 0, 0 }, PanLive = 0;
+		if (GS) { for (const FXGearCCField& Fd : GS->Fields) { if (Fd.Kind == 9) { ++Live[0]; } else if (Fd.Kind == 10) { ++Live[1]; } else if (Fd.Kind == 7) { ++PanLive; } } }
+		FString Ua;
+		for (int32 i = 0; i < Rdm::ItemN; ++i) { Ua += FString::Printf(TEXT("%s%s %d"), i > 0 ? TEXT("・") : TEXT(""), Rdm::Items[i].Key, UseAll[i]); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-I] %s t=%.0f まとめ: 使った: %s ｜ M11 撃破 %d・被撃破 %d ｜ ビーコン: 置いた %d・弾で壊れた %d・置き直しで消えた %d・時間切れ %d・今 %d ｜ センサー: 置いた %d・弾で壊れた %d・置き直しで消えた %d・時間切れ %d・今 %d ｜ 品のパネル %d（今 場に %d）・防御崩し %d ｜ M9 同時に在った置く物の最大 %d ｜ 置く物に当たった弾 %d ｜ キット: 働いた %d 回・壁 %d・天蓋 %d・戻した耐久 %.0f・延ばした秒 %.1f ｜ センサーが決めた延べ %d ｜ ノイズの中 延べ %.1f 秒 ｜ ロールの替わりで消えた %d"),
+		       Why, MatchT(), *Ua, K11, D11,
+		       RdmDepPlaced[0], RdmDepBroken[0], RdmDepReplaced[0], FMath::Max(0, RdmDepPlaced[0] - RdmDepBroken[0] - RdmDepReplaced[0] - Live[0]), Live[0],
+		       RdmDepPlaced[1], RdmDepBroken[1], RdmDepReplaced[1], FMath::Max(0, RdmDepPlaced[1] - RdmDepBroken[1] - RdmDepReplaced[1] - Live[1]), Live[1],
+		       RdmPanN, PanLive, RdmBrkN, RdmDepMax, RdmDepHits, RdmKitN, RdmKitWalls, RdmKitDomes, RdmKitHp, RdmKitSecAdded, RdmSenSeenN, JamAll, DropN);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-S] %s t=%.0f まとめ: 機体 %d ｜ 買って空にした枠 %d 回・次の品を出した %d 回（5 秒 = %.1f）｜ 砂時計の効果を持っている %d 機 ｜ 退けた: 効果をもう持っている %d・この待ちにはもう効いている %d・枠に出ていない %d ｜ 0.8 秒の間で待った %d 回・%.2f 秒（1 回の平均 %.2f 秒）"),
 	       Why, MatchT(), Np, SlotBuyAll, SlotRefAll, Rdm::SlotRefillSec, HeldAll, D7, D8, D9, GapNAll, GapAll, GapNAll > 0 ? GapAll / float(GapNAll) : 0.f);

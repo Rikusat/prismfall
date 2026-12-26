@@ -560,7 +560,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 	}
 	float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	if (GXGearCCTrailRespawnK != 1.f && GS->Score(Target->Team) + GXGearCCTrailGap <= GS->Score(1 - Target->Team)) { Wait *= FMath::Clamp(GXGearCCTrailRespawnK, 0.2f, 2.f); ++TrailRespawnN; }   // 段 8 の候補
-	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target); } } }   // 🔴 RI1 段 4: 復帰の待ちを決めた直後 = ポーチの砂時計（口 16 が切 = 呼ばない）
+	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target, From); } } }   // 🔴 RI1 段 4: 復帰の待ちを決めた直後 = ポーチの砂時計（口 16 が切 = 呼ばない）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
 	       From ? *From->GetName() : TEXT("—"), Kind ? Kind : TEXT("?"), Wait);
 }

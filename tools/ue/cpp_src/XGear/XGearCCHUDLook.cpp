@@ -4768,6 +4768,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr;
 		if (!It || A <= 0.01f) { return; }
 		const TCHAR* Ic = RdmIconOf(It->Id);
+		if (Ic && !HasPart(Ic)) { static bool bSaid = false; if (!bSaid) { bSaid = true; UE_LOG(LogTemp, Error, TEXT("[CC-STORE] 🔴 品の絵が無い: %s（品 %s）= 鍵の字で描く（content の工程 25 が要る）"), Ic, It->Key); } }
 		if (Ic && HasPart(Ic)) { H4Img(FName(Ic), Cx, Cy, Sz, A, bOver, Br); ++GH4N[3]; }   // 絵がまだ取り込まれていない = 下の鍵の字
 		else { H4Text(Canvas, Cx, Cy, FString(It->Key).ToUpper(), FLinearColor(Br, Br, Br, A), Sz * 0.22f, 1, 0.5f); }   // 絵の無い品（試しの行）= 鍵の字
 	};
@@ -7268,6 +7269,46 @@ int32 AXGearCCHUD::DrawH4MapV2(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			else { const float R = 3.4f * Sb; LLine(nullptr, Q.X - R, Q.Y - R * 0.8f, Q.X + R, Q.Y - R * 0.8f, Foe, 2.f); LLine(nullptr, Q.X + R, Q.Y - R * 0.8f, Q.X, Q.Y + R, Foe, 2.f); LLine(nullptr, Q.X, Q.Y + R, Q.X - R, Q.Y - R * 0.8f, Foe, 2.f); }
 		}
 	}
+	// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 E・仮の見え）: 監視センサー（自チームの区画 10）の範囲の輪と、範囲の内の敵の印に橙の輪・ノイズの中 = 丸の内に砂嵐と NO SIGNAL
+	//    （敵の印は上の Seen が空 = 描かれない。偽の点・偽の数は出さない）
+	if (G && (G->RuleRi & 32) != 0)
+	{
+		const FLinearColor Co(1.f, 0.55f, 0.12f, 0.9f);
+		const FVector2f C0(Cx, Cy);
+		auto RingS = [&](const FVector2D& Pm, float RM, const FLinearColor& Cc, float Th5)
+		{
+			FVector2f Pv = ToScr(Pm + FVector2D(double(RM), 0.));
+			for (int32 k = 1; k <= 24; ++k)
+			{
+				const float Az = 2.f * PI * float(k) / 24.f;
+				const FVector2f Pn = ToScr(Pm + FVector2D(FMath::Cos(Az), FMath::Sin(Az)) * double(RM));
+				if ((Pv - C0).Size() <= Rpin && (Pn - C0).Size() <= Rpin) { LLine(nullptr, Pv.X, Pv.Y, Pn.X, Pn.Y, Cc, Th5); }
+				Pv = Pn;
+			}
+		};
+		const AXGearCCTeamState* Ts5 = AXGearCCTeamState::Get(GetWorld(), Mine);
+		for (const FXGearCCField& Fd : G->Fields)
+		{
+			if (Fd.Kind != 10 || int32(Fd.Team) != Mine || G->Now() >= Fd.EndTime) { continue; }
+			const FVector2D Pm5 = UXGearCCBoard::WorldToMap(FVector(Fd.Pos));
+			RingS(Pm5, Fd.R, FLinearColor(Co.R, Co.G, Co.B, 0.55f), 1.f);
+			for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(Ts5)) { if (E && FVector2D::Distance(E->MapXY(), Pm5) <= Fd.R) { RingS(E->MapXY(), 4.f, Co, 1.5f); } }
+		}
+		if (XGearCCJam::Local())
+		{
+			const FLinearColor Cm(1.f, 0.24f, 0.85f, 1.f);
+			const int32 Fr = int32(GetWorld()->GetTimeSeconds() * 8.f);   // 8 回 / 秒（細かい点滅にしない）
+			for (int32 i = 0; i < 36; ++i)
+			{
+				const uint32 Hs = HashCombine(GetTypeHash(Fr), GetTypeHash(i * 7919));
+				const float Ra = float(Hs & 1023) / 1023.f, Rr = FMath::Sqrt(float((Hs >> 10) & 1023) / 1023.f), Rl = float((Hs >> 20) & 255) / 255.f;
+				const float X0 = Cx + FMath::Cos(Ra * 2.f * PI) * Rr * Rpin * 0.86f, Y0 = Cy + FMath::Sin(Ra * 2.f * PI) * Rr * Rpin * 0.92f;
+				LLine(nullptr, X0 - Rpin * 0.07f * (0.4f + Rl), Y0, X0 + Rpin * 0.07f * (0.4f + Rl), Y0, FLinearColor(Cm.R, Cm.G, Cm.B, 0.25f + 0.35f * Rl), 1.5f);
+			}
+			H4Text(Canvas, Cx, Cy - Rp * 0.42f, TEXT("NO SIGNAL"), FLinearColor(1.f, 0.78f, 0.96f, 1.f), 17.f * Kh, 1);
+			H4Text(Canvas, W * 0.5f, H * 0.165f, TEXT("ノイズ: 地図と印が止まっている"), FLinearColor(1.f, 0.78f, 0.96f, 0.95f), 15.f * Kh, 1);
+		}
+	}
 	// ④ 縁の印 = 角度で離す（近い物は最小 14° あける）→ 印 + 外向きの三角 + 距離（コア・サブ拠点）
 	Rims.Sort([](const FRim& A, const FRim& Bb) { return A.Ang < Bb.Ang; });
 	const float MinGap = FMath::DegreesToRadians(14.f);
@@ -7407,6 +7448,19 @@ void AXGearCCHUD::DrawH4FullMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (HasPart(TEXT("U64"))) { LIcon(Q.X, Q.Y, 24.f * K, TEXT("U64"), Foe, 1.f, 1.15f, UE_HALF_PI + FMath::Atan2(-FMath::Sin(Ye) * Fl, FMath::Cos(Ye) * Fl), false); }
 			else { const float R = 7.f * K; LLine(nullptr, Q.X - R, Q.Y - R * 0.8f, Q.X + R, Q.Y - R * 0.8f, Foe, 2.f); LLine(nullptr, Q.X + R, Q.Y - R * 0.8f, Q.X, Q.Y + R, Foe, 2.f); LLine(nullptr, Q.X, Q.Y + R, Q.X - R, Q.Y - R * 0.8f, Foe, 2.f); }
 		}
+	}
+	// 🔴 RI1 段 5a（仮の見え）: 全画面の地図にも、監視センサーの範囲の輪と NO SIGNAL
+	if (G && (G->RuleRi & 32) != 0)
+	{
+		const FLinearColor Co(1.f, 0.55f, 0.12f, 0.9f);
+		for (const FXGearCCField& Fd : G->Fields)
+		{
+			if (Fd.Kind != 10 || int32(Fd.Team) != Mine || G->Now() >= Fd.EndTime) { continue; }
+			const FVector2D Pm = UXGearCCBoard::WorldToMap(FVector(Fd.Pos));
+			FVector2f Pv = ToF(Pm + FVector2D(double(Fd.R), 0.));
+			for (int32 k = 1; k <= 32; ++k) { const float Az = 2.f * PI * float(k) / 32.f; const FVector2f Pn = ToF(Pm + FVector2D(FMath::Cos(Az), FMath::Sin(Az)) * double(Fd.R)); LLine(nullptr, Pv.X, Pv.Y, Pn.X, Pn.Y, FLinearColor(Co.R, Co.G, Co.B, 0.6f), 1.5f); Pv = Pn; }
+		}
+		if (XGearCCJam::Local()) { H4Text(Canvas, Cx, Cy - Dm * 0.30f, TEXT("NO SIGNAL  ・  ノイズの中: 敵の印が止まっている"), FLinearColor(1.f, 0.78f, 0.96f, 1.f), 20.f * K, 1); }
 	}
 	{
 		const FVector2f Q = ToF(Me->MapXY());

@@ -316,7 +316,9 @@ void UXGearCCBots::Tick(float Dt)
 			if (B.Mem.FallSeen < 0) { B.Mem.FallSeen = P->Move->FallStarts; }
 			if (P->Move->FallStarts != B.Mem.FallSeen) { B.Mem.FallSeen = P->Move->FallStarts; ++B.Mem.FallAllN; if (B.Mem.DodgeAgo < 1.5f) { ++B.Mem.DodgeFallN; } }
 		}
-		if (GXGearCCBotDummy != 0) { B.Cmd.bFire = false; B.Cmd.bQ = false; B.Cmd.bE = false; B.Cmd.bF = false; B.Cmd.bAlt = false; B.Cmd.WantRole = -1; }
+		if (GXGearCCBotDummy != 0) { B.Cmd.bFire = false; B.Cmd.bQ = false; B.Cmd.bE = false; B.Cmd.bF = false; B.Cmd.bAlt = false; B.Cmd.WantRole = -1; B.Cmd.BuyItem = -1; B.Cmd.bUseV = false; }
+		// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 F）: 頭の出した「買う品」と V を、人と同じ道へ渡す（枠・5 秒・残高・ポーチ・倒れている間の決まりは買う道が見る。0.8 秒の長押しは人の誤操作を防ぐ間 = bot は通らない）
+		if (B.Cmd.BuyItem >= 0 || B.Cmd.bUseV) { Rules->BotStore(P, B.Cmd.BuyItem, B.Cmd.bUseV); }
 		if (B.Mem.Objective != Obj0 && (B.Mem.Objective == OBridge || Obj0 == OBridge) && ObjLogged < 120)
 		{
 			++ObjLogged;

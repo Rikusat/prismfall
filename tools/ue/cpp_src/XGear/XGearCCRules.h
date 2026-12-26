@@ -314,7 +314,7 @@ private:
 	bool RdmCond(const class AXGearCCPawn* P, int32 Item) const;  // 発動の条件
 	float RdmHgShrink(const class AXGearCCPawn* P) const;         // 砂時計が今 縮められる秒
 	void RdmApply(class AXGearCCPawn* P, int32 Item, const TCHAR* How);   // 効き目
-	void RdmOnKill(class AXGearCCPawn* Target);                   // 出来事の見張り（Kill の中・復帰の待ちを決めた直後）
+	void RdmOnKill(class AXGearCCPawn* Target, class AXGearCCPawn* From = nullptr);   // 出来事の見張り（Kill の中・復帰の待ちを決めた直後）。From = 倒した機体（記録 M11）
 	void RdmUseV(class AXGearCCPawn* P);                          // V = いちばん古い「今使える」V の品
 	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
 	void RdmPlacePanel(class AXGearCCPawn* P);                    // 🔴 段 5a: 品の加速パネル = その回りの機体の位置と向きに 1 枚（上限は Q の道と同じ関数）+ 置いた本人が踏める 0.5 秒
@@ -332,6 +332,10 @@ private:
 	int32 RdmDepPlaced[2] = { 0, 0 }, RdmDepBroken[2] = { 0, 0 }, RdmDepReplaced[2] = { 0, 0 }, RdmDepHits = 0, RdmSenSeenN = 0;   // 計器（0 = ビーコン / 1 = センサー）: 置いた・弾で壊れた・置き直しで消えた・弾が当たった回数・センサーだけで映した延べ回数
 	void PanelCapDrop(int32 Team);                                // チームで 3 枚まで = いちばん古い 1 枚が消える（Q の道と品の道の両方が呼ぶ）
 	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し
+	int32 RdmDepMax = 0;                                          // 記録 M9: 同時に在った置く物（区画 7・9・10）の最大数
+public:
+	void BotStore(class AXGearCCPawn* P, int32 BuyItem, bool bUseV);   // 🔴 段 5a C: bot の回す役の口 = 人と同じ買う道（旗 0）と V の道へ渡すだけ
+private:
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);
 	void RdmNet(class AXGearCCPawn* P, bool bClear);              // 持ち主だけの欄へ写す（変わった時だけ）
 	void LogRdm(const TCHAR* Why);                                // [CC-RDM-M] 記録 M1・M2・M3・M8・M12

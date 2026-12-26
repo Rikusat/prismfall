@@ -49,6 +49,10 @@ def load(src):
     return out
 
 
+# 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
+RD_USEV = {"XGearCCRedeem.cpp": 3, "XGearCCTestRi.cpp": 7, "XGearCCRules.h": 1}
+
+
 def count(files, names, pat):
     n, where = 0, []
     for f in names:
@@ -449,8 +453,8 @@ def audit(src, reg):
     bad = []
     rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 8, "XGearCCPawn.cpp": 16, "XGearCCHUDLook.cpp": 2}   # Pawn 16 = 入力の枝 11（段 4b = 長押しの取り消しが「買えたの答えが同じ回りに届いたか」を RdmSeq で見る 1 行を足した）+ 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
     rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 5, "XGearCCRedeem.cpp": 2, "XGearCCTestRi.cpp": 16}   # 🔴 段 5a: Pawn 4 → 5 = 手元の自機が自分の RdmFx のビット 4（ノイズの中）を読む 1 行 / TestRi 13 → 16 = 台本 81 のビット 4 の比べ 3 行    # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
-    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 15, "XGearCCTestRi.cpp": 2, "XGearCCBotEye.cpp": 1}   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
-    rd_buy = {"XGearCCRedeem.cpp": 3, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
+    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 17, "XGearCCTestRi.cpp": 2, "XGearCCBotEye.cpp": 2}   # 🔴 段 5a C: Redeem 15 → 17 = 記録 M11（倒した機体の控えの数え 1 行）+ 記録 [CC-RDM-I] の読む 1 行 / BotEye 1 → 2 = bot の目の「自分」の写し（FillSelf の Me だけ = 残高・ポーチ・枠。陰性対照 _T5A1）   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
+    rd_buy = {"XGearCCRedeem.cpp": 4, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a C: Redeem 3 → 4 = bot の回す役の口 BotStore（旗 0 = 枠・5 秒・残高・ポーチを通る・人の機体と分身は通さない）   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
                             ("段 4b の持ち主だけの欄（RdmSlots・RdmFx）", r"\bRdmSlots\b|\bRdmFx\b", rd_fld2),
                             ("規則の控え（RdmS）", r"\bRdmS\b", rd_st), ("買う道（RdmBuy(）", r"\bRdmBuy\(", rd_buy)):
@@ -504,7 +508,7 @@ def audit(src, reg):
         bad.append("リグ rdm: が、出荷の版の囲いの中に無い（%s）" % ("行が無い" if i2_ < 0 else "囲いの外"))
     if not re.search(r"void AXGearCCGameMode::RigRdmCmd\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n", gm2_):
         bad.append("試しの命令 RigRdmCmd の中身が、出荷の版の囲いの中に無い")
-    if "if ((RRi & 16) != 0) { TickRedeem(Dt); }" not in F.get("XGearCCRules.cpp", "") or "if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target); }" not in F.get("XGearCCRules.cpp", ""):
+    if "if ((RRi & 16) != 0) { TickRedeem(Dt); }" not in F.get("XGearCCRules.cpp", "") or "if ((RRi & 16) != 0 && !bRdmWasDead) { RdmOnKill(Target, From); }" not in F.get("XGearCCRules.cpp", ""):
         bad.append("ストアの回りと倒された時の見張りが、口の 16 の門の中に無い（口が切の時に同じ種の試合がずれる）")
     if "else if ((RRi & 16) == 0 || !InPlay() || P->bIsDecoy) { Why = 2; }" not in rd_:
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
@@ -592,9 +596,27 @@ def audit(src, reg):
     for nm_ in sorted(set(m_.group(1) for f in F for m_ in re.finditer(r'TEXT\("xgear\.(CC(?:Rdm|Store)\w+)"\)\s*,', F[f]))):
         if nm_ not in dev_ and nm_ not in ship_ and nm_ not in oldlook_:
             bad.append("知らないストアの口 xgear.%s（一覧に足して、出荷の版の囲いを決める）" % nm_)
+    #   🔴 段 5a C: V の道（RdmUseV(）の呼び手 = 定義・宣言・運動の留めを読む規則の 1 か所・台本・bot の回す役の 1 行。bot の買う道は旗 0 だけ（払わない・枠を見ない旗を渡さない）
+    uv_ = {f: len(re.findall(r"\bRdmUseV\(", F[f])) for f in F if re.search(r"\bRdmUseV\(", F[f])}
+    if uv_ != RD_USEV:
+        bad.append("V の道 RdmUseV( の呼び手がファイルごとの数と違う（今 %s・線 %s）" % (uv_, RD_USEV))
+    if "\tif (!P || P->bIsDecoy || P->IsPlayerControlled() || (RRi & 32) == 0) { return; }\n\tif (BuyItem >= 0) { RdmBuy(P, BuyItem, 0); }\n\tif (bUseV) { RdmUseV(P); }\n" not in rd_.replace("\r\n", "\n"):
+        bad.append("bot の回す役の口 BotStore が、口 32・分身と人の機体の門 + 旗 0 の買う道 + V の道 の形でない（払わない・枠を見ない旗 = 人と違う道）")
+    if len(re.findall(r"\bBotStore\(", "\n".join(F[f] for f in F))) != 3 or len(re.findall(r"\bBotStore\(", F.get("XGearCCBots.cpp", ""))) != 1:
+        bad.append("bot の回す役の口 BotStore( の呼び手が、回す役（XGearCCBots.cpp）の 1 行でない")
+    if re.search(r"\bRdm(?:Buy|UseV|Apply|AddHash|Net|PlaceField|PlacePanel|KitApply|BreakBuff)\(|\bBotStore\(", F.get("XGearCCBotBrain.cpp", "") + F.get("XGearCCBotEye.cpp", "") + F.get("XGearCCBotNav.cpp", "")):
+        bad.append("bot の頭・目・道の網が、ストアの規則の道を直に呼んでいる（呼ぶのは回す役の 2 行だけ）")
     rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4・4b）: 残高・ポーチ・回数・枠・砂時計の効果は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口と「枠を見ない旗」が出荷の版の囲いの中・口の 16 の門・枠はサーバーが持つ・キーを重ねた時の解き方", "where": bad[:6]})
     n, w = count(F, sorted(f for f in F if f.startswith("XGearCCBot")), r"\bShield\w*|\bShieldL\b|\bShieldSum\b|\bHitSeenSh\b|\bSentSh\b|\bFindSh\b|\bShieldBreak\w*\b|NetSkill\.Shield\b|\bShieldBrokeFoe\w*\b|\bBrokeAt\b|\bShieldSec\b|\bShieldAbsorbed\b|\bShieldAliveSec\b|(\.|->)Sh\b|\bMarkSh\w*\b|\bTargetSh\b")   # 監査 1 巡目 気づき 4: 割れた時刻・記録の欄・器の Sh も
-    row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所")
+    #   🔴 段 5a C: 名指しの 1 行だけは数えない = bot の目の「自分」の写し（FillSelf の Me）が、自分の持ち主だけの欄からシールドの余地を作る行（人の HUD の棒と同じ量）。
+    #      その行が 1 つでない・ほかの形の読みが在る = 数える（陰性対照 _T5A2 = ほかの機体の欄を読む）
+    own_ = "\t\tOut.ShRoom = FMath::Max(0.f, Ri::ShieldMax - float(Me->NetSkill.Shield));"
+    eye_ = F.get("XGearCCBotEye.cpp", "")
+    ln_ = [i for i, l in enumerate(eye_.split("\n"), 1) if l.startswith(own_)]
+    if len(ln_) == 1:
+        w = [x for x in w if x != "XGearCCBotEye.cpp:%d" % ln_[0]]
+        n = len(w) if n <= 6 else n - 1
+    row("n17_ri_shield_bot", "N-17", n, w, "bot の頭と目が、エナジーシールドの欄（サーバーの量・持ち主の欄・味方の器・当てた記録）を読む所（自分の余地の名指しの 1 行は除く）")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 
 
@@ -694,6 +716,10 @@ def selftest(reg):
             ("n10_ri_mark_gate", "XGearCCSkills.cpp", "#if 1\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "#if !UE_BUILD_SHIPPING\n\tif (Target) { MarkFor(1 - FMath::Clamp(int32(Target->Team), 0, 1), Target, Sec, bWithHP); }", "replace"),   # RigMark の囲いを外す
             ("n10_ri_mark_gate", "XGearCCGameMode.cpp", "#if 1   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "#if !UE_BUILD_SHIPPING   // 網の監査 RI1 段 1d 直し 3: 撮るリグ wall:", "replace"),   # リグ mark: の囲いを外す
             # 🔴 RI1 段 4（ストア）
+            ("n10_rdm_store", "XGearCCBotEye.cpp", "\nstatic int32 _T5A1(const AXGearCCPawn* O) { return O->RdmS.Hash; }\n"),   # 段 5a C: bot の目がほかの機体の控え（残高）を読む
+            ("n17_ri_shield_bot", "XGearCCBotEye.cpp", "\nstatic float _T5A2(const AXGearCCPawn* O) { return float(O->NetSkill.Shield); }\n"),   # 段 5a C: bot の目がほかの機体の持ち主だけの欄（シールド）を読む
+            ("n10_rdm_store", "XGearCCBotBrain.cpp", "\nstatic void _T5A3(UXGearCCRules* R, AXGearCCPawn* P) { R->BotStore(P, 0, false); }\n"),   # 段 5a C: bot の頭が回す役の口を直に呼ぶ
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "\tif (BuyItem >= 0) { RdmBuy(P, BuyItem, 1); }", "\tif (BuyItem >= 0) { RdmBuy(P, BuyItem, 0); }", "replace"),   # 段 5a C: bot が払わない旗で買う
             ("n10_rdm_store", "XGearCCHUD.cpp", "\nstatic int32 _T61(const AXGearCCPawn* P) { return P->RdmS.Hash; }\n"),   # 手元のファイルが規則の控え（サーバーの残高）を読む
             ("n10_rdm_store", "XGearCCTeamState.cpp", "\nstatic uint32 _T62(const AXGearCCPawn* P) { return P->NetSkill.RdmPouch; }\n"),   # 味方だけの器のファイルがポーチの欄を読む
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T63(UXGearCCRules* R, AXGearCCPawn* P) { R->RdmBuy(P, 0, 0); }\n"),   # 買う道の呼び手が増える
