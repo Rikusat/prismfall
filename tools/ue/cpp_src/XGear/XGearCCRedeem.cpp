@@ -430,7 +430,7 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 void UXGearCCRules::RdmSyncBug()
 {
 	const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));
-	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->RdmResetBug = Bg; } } }
+	UXGearCCMovement::RdmResetBug = Bg;
 }
 
 void UXGearCCRules::BotStore(AXGearCCPawn* P, int32 BuyItem, bool bUseV)

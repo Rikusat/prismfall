@@ -192,7 +192,7 @@ public:
 	bool bPrevRdmUse = false;
 	// 🔴 段 5a D: 計器（サーバーの本物の刻みだけ数える・運動の式は読まない）= 買うビットが届いた刻み・そのうち「離すまで数えない」で数えなかった刻み・V が届いた刻み。規則が [CC-RDM-IN] に出す（開発の版）
 	int32 RdmInBuyN = 0, RdmInHeldN = 0, RdmInUseN = 0, RdmResetCnt = 0;   // RdmResetCnt = 数え直しが呼ばれた回数（試合の始めに 0 へ戻さない = 証人）
-	uint8 RdmResetBug = 0;         // 壊す口（規則が書く・開発の版だけ 0 でない）: 1 = 数え直しが「離すまで数えない」を立てない（22）/ 2 = 数え直しが V の「押している」を忘れる（24 = 前の形 = 押したままで 1 つ使われる）
+	static inline uint8 RdmResetBug = 0;   // 🔴 類に 1 つ（機体ごとだと、途中で入った人の機体は回りが写す前に数え直しを通る = 対照が空振りした・net_d2_bug22） // 壊す口（規則が書く・開発の版だけ 0 でない）: 1 = 数え直しが「離すまで数えない」を立てない（22）/ 2 = 数え直しが V の「押している」を忘れる（24 = 前の形 = 押したままで 1 つ使われる）
 	bool bStepReal = false;        // この刻みの入力は持ち主が送った本物（設計の監査 F-2: 既定 偽。立てるのは 2 か所 = サーバーが本物の入力を使った枝・入力の列を通らない自機の枝。刻みの終わりに偽へ戻す = 固定の刻みでない道・自己試験・踏み直しは数えない）
 	void RdmCountStep();           // 刻みの中の数え（StepOnce が呼ぶ・別の関数 = 前の式の並びを変えない）
 	void RdmReset() { ++RdmResetCnt; if (RdmFullItem != 0) { ++RdmFullDropN; } RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0; RdmFullItem = 0; RdmFullN = 0; RdmFullGuessN = 0; RdmUseEdge = 0; bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }   /* 🔴 段 5a D: 数え直しの後の V = 押していた事にする（離してから押し直すまで使わない。前 = 押したままで 1 つ使われた）*/   // 設計の監査 F-3・F-4: 役の替わり・網の置き直し・出撃の瞬間（押したままなら 1 度 離すまで数えない）

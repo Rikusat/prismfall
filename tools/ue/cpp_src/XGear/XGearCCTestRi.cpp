@@ -1035,6 +1035,7 @@ bool UXGearCCRules::TickTestRi()
 			const int32 R3 = BuyR(Sp, 5, Rdm::BuyNoSlot);
 			Chk(N0 == 0 && !Sp->bDead && R0 == 0 && R1 == 0 && R2 == 0 && R3 == 5 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 6 && Ss.Hash == H0 && Ss.DenyN[5] == D5 + 1, TEXT("V の品もポーチが埋まっていれば買えない（理由 5・払わない）"),
 			    FString::Printf(TEXT("始めのポーチ %d 個・倒れている %d・返り %d %d %d %d（0 0 0 5）・ポーチ %d %d %d（6 6 6）・残高 %d → %d・理由 5 の回数 %d → %d"), N0, Sp->bDead ? 1 : 0, R0, R1, R2, R3, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2]), H0, Ss.Hash, D5, Ss.DenyN[5]));
+			Chk(Sa.Slot[2] == 4 && Ss.Slot[2] == 6, TEXT("枠 3 = 買った 5 秒の後に、同じ専用アイテムが戻っている（並びが 1 品の枠）"), FString::Printf(TEXT("アサルトの枠 3 = %d（4）・サポートの枠 3 = %d（6）"), int32(Sa.Slot[2]), int32(Ss.Slot[2])));
 			const int32 Uv = Ss.UseVN, Pm = RdmPanN;
 			RdmUseV(Sp);
 			Chk(Ss.UseVN == Uv + 1 && RdmPanN == Pm + 1 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 0, TEXT("V = 1 回に 1 つ（いちばん古い V の品）・残りは左へ詰まる"),
