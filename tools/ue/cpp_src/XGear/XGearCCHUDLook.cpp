@@ -76,7 +76,7 @@ static FAutoConsoleVariableRef CVarXGearCCHudSkillGlow(TEXT("xgear.CCHudSkillGlo
 static int32 GXGearCCHudPartHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"), GXGearCCHudPartHide,
 	TEXT("CC の監査（はみ出しと要らない光）: 部品の群を描かない（ビット 1 U81・2 U83・4 U84・8 U85・16 U86・32 U87・64 U88・128 U89・256 U51・512 U72 / U73・1024 窓の中の印"
-	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕・8192 ストアの見え（口 16・RI1 段 5a = 丸ごと描かない））"), ECVF_Cheat);
+	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕・8192 ストアの見え（口 16・RI1 段 5a = 丸ごと描かない）・16384 ストアの中身だけ描かない（R の画面の暗い幕は残す = RI1 段 5b C））"), ECVF_Cheat);
 static int32 GXGearCCHudAuditBad = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
 	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）/ 128 = ストアのポーチの箱の左の外へ赤い板（RI1 段 5a・tools/ui/xgear_ui_bleed_store.py が落とす事を見せる）"), ECVF_Cheat);
@@ -4776,6 +4776,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		GL->Plates.Add(Dk);
 		// 🔴 段 4b（docs/100 §18 の 5）: STORE の帯と真ん中の並びは無い = 暗転だけ。右上の 3 枠はそのままの場所・その下に説明の欄
 	}
+	if (PartHidden(16384)) { GL = PrevGL; GH4Dim = PrevDim; return; }   // 🔴 段 5b C: はみ出しの監査の隠す口 = ストアの中身だけ描かない（R の画面の暗い幕は残す = 幕の上に描いた物だけを 有り / 無し の差で取り出す）
 	const float Ks = XGearCCCfg::Hud4StoreK();
 	const float Si = 0.94f * U * Ks, Pitch = 129.f * U * Ks, Mr = 24.f * U, Ly0 = 18.f * U + 83.f * U * Ks;
 	const float LbX0 = 12.5f, LbY0 = 14.5f, LbX1 = 133.5f, LbY1 = 134.5f;   // item_slot の線の箱（絵の画素）
@@ -4872,14 +4873,20 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	// 🔴 段 4b（B-6）: 値段の行（中心 +17・字 17 × Ks）に掛からない所へ = 行の下端 + 字の半分 + 余白（前 = +40 × Ks の固定 = 少し掛かった）
 	const float DenyY = Ly0 + Lh + (30.f * Ks + 14.f) * U;
 	// 🔴 段 5a D（台帳 C-472）: はみ出しの道具（tools/ui/xgear_ui_bleed_store.py）が読む「決めた形」= 閉じた時のストアの箱 2 つ（右上 = 残高の板 + 3 枠 + 値段 + 退けた理由の 1 行 / 左下 = POUCH の字 + 口 3 つ + 砂時計の印）。
-	//   R の画面は全画面の暗い幕 = 形が無い（測らない）。買ってポーチへ飛ぶ弧・使われた時の膨らみは、動いている間だけ箱の外へ出る = 撮る瞬間に入れない
-	if (!bOpen)
+	//   🔴 段 5b C: R の画面の間も同じ箱を出す（幕は隠す口 16384 で残す = 幕の上の物だけを測る）+ 説明の欄の箱 STORE_INFO。買ってポーチへ飛ぶ絵 = 箱 STORE_FLY（下の ⑤）。使われた時の膨らみは撮る瞬間に入れない
 	{
 		const float Tx0 = W - Mr - 2.f * Pitch - Lw - 30.f * U * Ks;
 		RectLog(TEXT("STORE_TOP"), TEXT("store"), Tx0, 0.f, W - Tx0, DenyY + 14.f * U);
 		const float Px0 = SlotX0(0) - 6.f * Kp, Px1 = SlotX0(3) + 4.f * Kp;   // 砂時計の印は別の箱 STORE_HG（字の幅から = 下の印の所）
 		RectLog(TEXT("STORE_POUCH"), TEXT("store"), Px0, 600.f * Kp, Px1 - Px0, SlotY0 + 94.f * Ss - 600.f * Kp);
 		if (GXGearCCHudAuditBad & 128) { LTile(Canvas, Px0 - 34.f * Kp, SlotY0 + 20.f * Ss, 26.f * Kp, 40.f * Ss, FLinearColor(1.f, 0.22f, 0.18f, 0.60f)); }   // 陰性対照 = ポーチの箱の左の外へ赤い板（道具が名指しで落とす事を見る）
+		if (bOpen)
+		{
+			// 説明の欄の箱 = 枠の部品 + 下の案内の 2 行（部品の下端より下に出る = 高さは案内の行まで）
+			const float Ki2 = XGearCCCfg::Hud4StoreInfoK();
+			const float Sp2 = 0.5f * Kp * Ki2, Px2 = W - 5.f * Kp - 886.f * Sp2, Py2 = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));
+			RectLog(TEXT("STORE_INFO"), TEXT("store"), Px2, Py2, FMath::Max(XGearCCHudPartsGen::H4W[H4I_store_info_panel], 886.f) * Sp2, FMath::Max(XGearCCHudPartsGen::H4H[H4I_store_info_panel], 690.f) * Sp2);
+		}
 	}
 	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
 	// ② 残高の板
@@ -4997,7 +5004,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			Hw1 = H4Text(Canvas, Mx0 + 52.f * Ss, Myc - 9.f * Kp, (HgFx & 1) ? FString::Printf(TEXT("次の復帰 −%d 秒"), Hg ? FMath::RoundToInt(Hg->P[0]) : 0) : FString(TEXT("この復帰に使った")), FLinearColor::White, 14.f * U, 0);
 		}
 		const float Hw2 = H4Text(Canvas, Mx0 + 52.f * Ss, Myc + 10.f * Kp, (HgFx & 1) ? TEXT("砂時計の効果を持っている") : TEXT("砂時計が効いた"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.9f), 11.f * U, 0);
-		if (!bOpen) { RectLog(TEXT("STORE_HG"), TEXT("store"), Mx0, Myc - 28.f * Ss, 52.f * Ss + FMath::Max(Hw1, Hw2) + 4.f * U, 56.f * Ss); }   // 🔴 段 5a D: 砂時計の印の決めた形 = 絵 + 字 2 行（幅 = 描いた字の幅）
+		{ RectLog(TEXT("STORE_HG"), TEXT("store"), Mx0, Myc - 28.f * Ss, 52.f * Ss + FMath::Max(Hw1, Hw2) + 4.f * U, 56.f * Ss); }   // 🔴 段 5a D: 砂時計の印の決めた形 = 絵 + 字 2 行（幅 = 描いた字の幅）
 	}
 	// ⑤ 買ってポーチへ入る動き = 枠から浮く（0.15 秒・減速）→ 弧で左下の口へ（0.40 秒・小さくなる・残像 4 つ）= 前の予約の弧と同じ式
 	if (bFly)
@@ -5019,6 +5026,8 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		};
 		static const float TrailDt[4] = { 0.16f, 0.12f, 0.08f, 0.04f };
 		static const float TrailA[4] = { 0.08f, 0.15f, 0.25f, 0.38f };
+		float Fx0 = 1.e9f, Fy0 = 1.e9f, Fx1 = -1.e9f, Fy1 = -1.e9f;   // 🔴 段 5b C: 飛ぶ絵（残像 4 つ + 本体 + にじみ）の箱 = はみ出しの道具の「決めた形」
+		auto FlyBox = [&](const FVector2f& Pc, float Sd) { Fx0 = FMath::Min(Fx0, Pc.X - Sd * 0.5f); Fy0 = FMath::Min(Fy0, Pc.Y - Sd * 0.5f); Fx1 = FMath::Max(Fx1, Pc.X + Sd * 0.5f); Fy1 = FMath::Max(Fy1, Pc.Y + Sd * 0.5f); };
 		for (int32 j = 0; j < 4; ++j)
 		{
 			const float Tj = FlyT - TrailDt[j] * Slow;
@@ -5026,9 +5035,12 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			FVector2f Pj; float Sj;
 			At(Tj, Pj, Sj);
 			Icon(S.BuyItem, Pj.X, Pj.Y, Sj * 0.94f, TrailA[j], true, 1.f);
+			FlyBox(Pj, Sj * 0.94f);
 		}
 		FVector2f P; float Sz;
 		At(FlyT, P, Sz);
+		FlyBox(P, Sz * 1.16f);
+		RectLog(TEXT("STORE_FLY"), TEXT("store"), Fx0, Fy0, Fx1 - Fx0, Fy1 - Fy0);
 		const float Gl = (FlyT < 0.15f * Slow) ? FMath::Clamp(FlyT / (0.15f * Slow), 0.f, 1.f) : FMath::Clamp(1.f - (FlyT - 0.15f * Slow) / (0.20f * Slow), 0.f, 1.f);
 		if (Gl > 0.01f) { Icon(S.BuyItem, P.X, P.Y, Sz * 1.16f, 0.16f * Gl, true, 1.25f); }
 		Icon(S.BuyItem, P.X, P.Y, Sz, 1.f, true, 1.f + 0.12f * Gl);

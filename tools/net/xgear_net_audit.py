@@ -558,12 +558,12 @@ def audit(src, reg):
     if rs_bad_:
         bad.append("留めを消す・計器を 0 にする呼び手（RdmReset・RdmDropFull・RdmMeterZero）の数が違う: %s" % " / ".join(rs_bad_[:4]))
     mv_ = F.get("XGearCCMovement.cpp", "")
-    #   3 巡目 気づき 4: 本物の刻みの印への代入は、字で true 2 つ・false 5 つ（宣言と RdmReset を含む）だけ = 式を代入する形（bStepReal = <式>）は落ちる
+    #   3 巡目 気づき 4: 本物の刻みの印への代入は、字で true 3 つ（運動の部品 2 + RI1 段 5b の台本 XGearCCTestRi.cpp の 1 行 = 開発の版だけ）・false 5 つ（宣言と RdmReset を含む）だけ = 式を代入する形（bStepReal = <式>）は落ちる
     sr_ = sorted(m_.group(1).strip() for f in F for m_ in re.finditer(r"\bbStepReal\s*=([^=;][^;]*);", F[f]))
     if any(re.search(r"\bbStepReal\s*(?:\|=|&=|\^=)", F[f]) for f in F):   # 4 巡目: |= &= の形
         sr_.append("|= か &= の代入")
     if sr_ != ["false"] * 5 + ["true"] * 3 or mv_.count("bStepReal = true") != 2 or F.get("XGearCCTestRi.cpp", "").count("A->Move->bStepReal = true; A->Move->RdmCountStep();") != 1:   # 🔴 段 5b A-2: true 2 → 3 = 規則の台本 80 の 1 行（数えの関数に本物の刻みを直に入れる・ファイルごと出荷の版では空）
-        bad.append("本物の入力の刻みの印（bStepReal）への代入が「運動の部品の true 2 つ + false 5 つ」でない（%s）" % "・".join(sr_))
+        bad.append("本物の入力の刻みの印（bStepReal）への代入が「運動の部品の true 2 つ + 台本の 1 行（開発の版だけ）+ false 5 つ」でない（%s）" % "・".join(sr_))
     if mv_.count("bRdmNeedRel = false") != 2 or sum(F[f].count("bRdmNeedRel = false") for f in F) != 4:
         bad.append("「離すまで数えない」を解く所（bRdmNeedRel = false）が、運動の部品の 2 か所（離した本物の刻み・品の番号が替わった本物の刻み）+ 宣言 + 留めを捨てる口（RdmDropFull）の 4 つでない")
     # 🔴 RI1 段 4b（§16.18 H の F-3）: 押したまま別の枠のキー = 「離すまで数えない」を、本物の刻みで品の番号が替わった時にだけ解く（同じ番号を送り続ける間・推しの刻みでは解かない）
@@ -675,6 +675,42 @@ def audit(src, reg):
                 bad.append("退けた理由の字 10〜12 が %s（%s）に無い: %s" % (f_, nm_, w_[:8]))
     if "const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt && !bNoSig);" not in F.get("XGearCCHUDLook.cpp", ""):
         bad.append("ノイズの中の衛星攻撃の枠が「使える」の見えから外れていない")
+    # 🔴 実装の監査 1 巡目（net_audit_ri1_s5b_impl1.md）の受け: 退けた後の歯止め・状態の欄の見張り・正解の器・呼び手の数
+    if 'if (RdmBugNow() != 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }' not in rd5_ or "if (M->bPanVOn && Now() >= S.PanRejUntil) {" not in rd5_:
+        bad.append("加速パネルの先読みに、規則が退けた後の歯止め（1 秒の間 PanStock を 0 のまま）が無い（置けない所で V を押し直すたびに入りの蹴りだけ貰える = 破り 1）")
+    pf_ = body_of(rd5_, r"void UXGearCCRules::RdmPanFromStep\(AXGearCCPawn\* P\)") or ""
+    for w_ in ("else if (!InPlay())", "else if (P->bDead)", "else if (At < 0)", "Why = PlaceWhy(P, L);", "RdmPanelStepCancel(P);"):
+        if w_ not in pf_:
+            bad.append("規則の確かめ RdmPanFromStep に「%s」が無い（相・倒れている・ポーチ・置ける場所・取り消し）" % w_)
+    mh5_, nh5_, pw5_ = F.get("XGearCCMovement.h", ""), F.get("XGearCCNet.h", ""), F.get("XGearCCPawn.cpp", "")
+    mm5_ = re.search(r"#define\s+XGEAR_CC_MOVE_FIELDS\(X\)((?:[^\n]*\\\n)*[^\n]*)", mh5_)
+    mac5_ = mm5_.group(1) if mm5_ else ""
+    for n_ in ("PanStock", "bPrevPanV"):
+        if not re.search(r"X\(\s*\w+\s*,\s*%s\s*\)" % n_, mac5_):
+            bad.append("運動の状態の欄 %s が状態の一覧 XGEAR_CC_MOVE_FIELDS に無い（踏み直しで戻らない）" % n_)
+    for nm_, st_ in (("NetState", body_of(nh5_, r"struct\s+FXGearCCNetState\b")), ("NetOwn", body_of(nh5_, r"struct\s+FXGearCCNetOwn\b"))):
+        if not re.search(r"UPROPERTY\([^)]*\)[^;\n]*\bPanV\b", st_ or ""):
+            bad.append("先読みの照合の値 PanV が %s に無い" % nm_)
+    if re.search(r"\bPanV\b", body_of(nh5_, r"struct\s+FXGearCCNetPose\b") or ""):
+        bad.append("先読みの照合の値 PanV が、全員に配る姿の器 NetPose に在る（ポーチの中身の一部 = 持ち主だけ）")
+    for nm_, w_ in (("写し NetOwn → NetState", "NetState.PanV = NetOwn.PanV;"), ("写し 運動 → NetState", "NetState.PanV = Move->bPanVOn ? uint8(FMath::Clamp(Move->PanStock, 0, 3) | (Move->bPrevPanV ? 4 : 0)) : uint8(0);"), ("写し NetState → NetOwn", "NetOwn.PanV = NetState.PanV;")):
+        if w_ not in pw5_:
+            bad.append("先読みの照合の値 PanV の %s が無い" % nm_)
+    if "B.PanStock = int32(S.PanV & 3); B.bPrevPanV = (S.PanV & 4) != 0;" not in mv5_ or "(!bPanVOn || Mine.PanStock == int32(S.PanV & 3))" not in mv5_:
+        bad.append("先読みの照合の値 PanV を、正解の当て込み（CCApplyNet）か照合の比べが読んでいない")
+    if "(XGearCCCfg::RiOf(GetWorld()) & 48) == 48 && UXGearCCMovement::PanVBug == 0;" not in pw5_:
+        bad.append("先読みの入の条件 bPanVOn が、口 16（ストア）と口 32 の両方を見ていない（口 16 を切ると規則の確かめの無い先読みが残る）")
+    sf_all = sum(len(re.findall(r"\bbStepFill\s*=\s*true\b", F[f])) for f in F)
+    if sf_all != 2:
+        bad.append("刻みの見分け bStepFill を立てる所が、全部のファイルで 2 つでない（今 %d）" % sf_all)
+    ar_ = {f: len(re.findall(r"\bAssignRole\(", F[f])) for f in F if re.search(r"\bAssignRole\(", F[f])}
+    if ar_ != {"XGearCCBots.cpp": 1, "XGearCCGameMode.cpp": 4, "XGearCCGameMode.h": 1}:
+        bad.append("ロールを当てる口 AssignRole( の呼び手がファイルごとの数と違う（今 %s・線 = 回す役 1・GameMode 4〔定義 1 + 依頼 1 + 開発の台本 2〕・宣言 1）" % ar_)
+    for nm_ in ("GXGearCCRoleSwapTest", "GXGearCCRoleYieldAny", "GXGearCCRoleHumanHold", "GXGearCCRigJoinFoe"):
+        if not re.search(r"#if UE_BUILD_SHIPPING\s*\n(?:static const int32 \w+ = 0;\s*\n)*static const int32 %s = 0;" % nm_, gm5_) and not all(_guard(gm5_, m_.start()) for m_ in re.finditer(r"\b%s\b" % nm_, gm5_)):
+            bad.append("ロールの試しの口・測りのリグ %s が、出荷の版で 0 に固定されていない（閉じた道を試しの口から開けられる）" % nm_)
+    if "xgear.CCRiLite" not in F.get("XGearCCCombatView9.cpp", "") or re.search(r"\bGX5Lite\b", "\n".join(F[f] for f in F if f != "XGearCCCombatView9.cpp")):
+        bad.append("軽い床の口 xgear.CCRiLite が、見えのファイル（XGearCCCombatView9.cpp）の外で読まれている（見えだけの口）")
     rows.append({"key": "n10_rdm_s5b", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "RI1 段 5b: 加速パネルの先読みの刻み（埋めと当て推量を見ない・網の役を読まない）・枠 2 の状態の旗と空の 5 秒を捨てる枝・理由 10〜12・透明の間は置けない・ロールの道（人・bot・口）・値段の口の固定・NO SIGNAL", "where": bad})
     # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
     bad = []
@@ -835,6 +871,19 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T5D2(UXGearCCMovement* M) { M->RdmResetBug = 3; }\n"),   # 段 5a D: 壊す口の欄を規則の外から書く
             # 🔴 RI1 段 5b（§16.20 K）の陰性対照
             ("n10_rdm_s5b", "XGearCCMovement.cpp", "\tif (bStepFill && false) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "\tif (bStepFill) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "replace"),   # A-1: 埋め・当て推量の刻みでも置く
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (RdmBugNow() == 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }", "if (RdmBugNow() != 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }", "replace"),   # 破り 1: 退けた後の歯止めが立たない
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (M->bPanVOn) {", "if (M->bPanVOn && Now() >= S.PanRejUntil) {", "replace"),   # 破り 1: 歯止めの間も PanStock を戻す
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "\telse if (RdmBugNow() != 16) { Why = nullptr; }\n\tif (Why)\n\t{\n\t\tRdmPanelStepCancel(P);", "\telse if (RdmBugNow() != 16) { Why = PlaceWhy(P, L); }\n\tif (Why)\n\t{\n\t\tRdmPanelStepCancel(P);", "replace"),   # 規則が置ける場所を確かめない
+            ("n10_rdm_s5b", "XGearCCMovement.h", "X(int32, PanStockGone)", "X(int32, PanStock)", "replace"),   # 状態の欄が一覧から漏れる（踏み直しで戻らない）
+            ("n10_rdm_s5b", "XGearCCMovement.cpp", "(!bPanVOn || true)", "(!bPanVOn || Mine.PanStock == int32(S.PanV & 3))", "replace"),   # 照合が PanStock を比べない
+            ("n10_rdm_s5b", "XGearCCPawn.cpp", "(XGearCCCfg::RiOf(GetWorld()) & 32) != 0 && UXGearCCMovement::PanVBug == 0;", "(XGearCCCfg::RiOf(GetWorld()) & 48) == 48 && UXGearCCMovement::PanVBug == 0;", "replace"),   # 口 16 を見ない
+            ("n10_rdm_s5b", "XGearCCMovement.cpp", "\tif (bStepFill) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;\n\tbPrevPanV = bRdmUse;\n\tif (GetNetMode() == NM_Client) { return; }", "\tif (bStepFill) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;\n\tbPrevPanV = bRdmUse;", "replace"),   # 刻みが網の役を読む
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (bSkipPan && Item == 99) { continue; }", "if (bSkipPan && Item == 5) { continue; }", "replace"),   # 留めの道が加速パネルを飛ばさない（2 回 置く）
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "const uint8 SkipC = 3;", "const uint8 SkipC = 0;", "replace"),   # 砂時計を飛ばす形が残る
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "if (Iw && false) { S.SlotWas[k] = 0; S.SlotStuck[k] = 0; ++S.SlotStateDropN; bMoved = true; }", "if (Iw && (Iw->Flags & (Rdm::FAliveSlot | Rdm::FDeadSlot)) != 0 && !bWasIn) { S.SlotWas[k] = 0; S.SlotStuck[k] = 0; ++S.SlotStateDropN; bMoved = true; }", "replace"),   # 空の 5 秒を捨てない
+            ("n10_rdm_s5b", "XGearCCGameMode.cpp", "if (It->IsPlayerControlled() && GXGearCCRole >= 0 && !false)", "if (It->IsPlayerControlled() && GXGearCCRole >= 0 && !bRoleLock)", "replace"),   # 出荷の版の配り直しの錠を見ない
+            ("n10_rdm_s5b", "XGearCCBotBrain.cpp", "if ((W.BitsRi & 64) == 0 && W.bInPlay && M.SwapDeaths > 0", "if ((W.BitsRi & 32) == 0 && W.bInPlay && M.SwapDeaths > 0", "replace"),   # bot の頭が乗り換えを頼む
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", 'case 12: return TEXT("置けない");', 'case 12: return TEXT("透明の間は置けない");', "replace"),   # 理由の字
             ("n10_rdm_s5b", "XGearCCRedeem.cpp", "(bNoState || !P || true)", "(bNoState || !P || Rdm::SlotStateOk(It, P->bDead))", "replace"),   # A-2: 枠 2 が状態の旗を見ない（交互へ戻る）
             ("n10_rdm_s5b", "XGearCCRedeem.cpp", "else if ((It->Flags & Rdm::FDeadSlot) != 0 && !P->bDead && Bug != 0) { Why = 10; }", "else if ((It->Flags & Rdm::FDeadSlot) != 0 && !P->bDead && Bug != 14) { Why = 10; }", "replace"),   # A-2: 壊す口の番号がずれる（出荷の版 = 口 0 = 生きていても買える）
             ("n10_rdm_s5b", "XGearCCRedeem.cpp", "else if (Item == 4 && bToPouch && bKitHave && Bug == 28) { Why = 11; }", "else if (Item == 4 && bToPouch && bKitHave && Bug != 28) { Why = 11; }", "replace"),   # A-3: キットを何個でも持てる

@@ -24,7 +24,7 @@
 using namespace XGearCC;
 static_assert(XGearCC::Rdm::ItemN <= 12, "FXGearCCRdmState の Bought / UsedN の器（12）を品の表の行の数が越えた");
 
-// 🔴 値段の組 = 製品の版にも在るサーバーの口（xgear.CCRi と同じ類 = §16.17 K の F-11）。出撃の瞬間に 1 回読んで留める
+// 🔴 値段の組 = サーバーの口（出撃の瞬間に 1 回読んで留める）。前 = 製品の版にも在った（§16.17 K の F-11）→ 下の段 5b A-8 で開発の版だけに
 // 🔴 段 5b A-8（Rb 2026-12-27・DESIGN_ri1.md §16.20）: 値段の組の口は開発の版だけ。出荷の版 = 口を登録せず、10 倍の組（0）で固定
 #if UE_BUILD_SHIPPING
 static const int32 GXGearCCRdmPrice = 0;
@@ -49,7 +49,7 @@ static FAutoConsoleVariableRef CVarXGearCCRdmP(TEXT("xgear.CCRdmP"), GXGearCCRdm
 static int32 GXGearCCRdmBug = 0;
 static FAutoConsoleVariableRef CVarXGearCCRdmBug(TEXT("xgear.CCRdmBug"), GXGearCCRdmBug,
 	TEXT("CC RI1 段 4 の台本 80 の陰性対照（サーバー・開発の版だけ）: 1 = 買っても払わない / 2 = ポーチの 0.8 秒の間を見ない / 3 = ポーチが埋まっていても買える / 4 = 砂時計の「1 回の待ちに 1 つ」を見ない / 5 = 倒されるとポーチが消える / 6 = 入りが倒れている間に止まる"
-	     " / 段 4b: 7 = ポーチの見張りが、条件を満たさない品・V の品で止まる / 8 = 枠に出ていない品も買える / 9 = 買っても枠が空にならない / 10 = 砂時計の効果を持っていても買える / 11 = 5 秒を待たずに次の品が出る / 12 = 枠ごとの並びを見ない（3 枠とも全部の品の 1 本の並び）/ 13 = 並びが変わると全部の枠を頭から置き直す / 段 5b: 14 = 付け替え = 枠 2 の旗（生きている間だけ / 倒れている間だけ）を見ない（前の形 = メガコンデンサと砂時計が交互・生きていても砂時計を買える）/ 25 = 加速パネルの先読みを切る / 26 = 状態が替わっても、買った後の空の 5 秒を捨てない / 27 = 状態が替わっても「離すまで数えない」を立てない / 28 = 補修キットの「ポーチに 1 つまで」を見ない / 29 = 透明の間でもビーコンとセンサーを置ける / 30 = 規則が、刻みが受けた加速パネルの先読みをいつも退ける（退けた時の戻しを測る）"), ECVF_Cheat);
+	     " / 段 4b: 7 = ポーチの見張りが、条件を満たさない品・V の品で止まる / 8 = 枠に出ていない品も買える / 9 = 買っても枠が空にならない / 10 = 砂時計の効果を持っていても買える / 11 = 5 秒を待たずに次の品が出る / 12 = 枠ごとの並びを見ない（3 枠とも全部の品の 1 本の並び）/ 13 = 並びが変わると全部の枠を頭から置き直す / 段 5b: 14 = 付け替え = 枠 2 の旗（生きている間だけ / 倒れている間だけ）を見ない（前の形 = メガコンデンサと砂時計が交互・生きていても砂時計を買える）/ 25 = 加速パネルの先読みを切る / 26 = 状態が替わっても、買った後の空の 5 秒を捨てない / 27 = 状態が替わっても「離すまで数えない」を立てない / 28 = 補修キットの「ポーチに 1 つまで」を見ない / 29 = 透明の間でもビーコンとセンサーを置ける / 30 = 規則が、刻みが受けた加速パネルの先読みをいつも退ける（退けた時の戻しを測る）/ 31 = 退けた後 1 秒の歯止めを立てない（実装の監査 1 巡目 破り 1 の直す前の形）"), ECVF_Cheat);
 #endif
 
 int32 GXGearCCFieldKeyEnd3 = 0;   // 🔴 段 5a: 手元の区画の鍵の陰性対照（XGearCCNet.h）。壊す口 23 の時だけ 1（下の TickRedeem が毎回り書く）
@@ -548,8 +548,11 @@ void UXGearCCRules::RdmPanFromStep(AXGearCCPawn* P)
 	if (Why)
 	{
 		RdmPanelStepCancel(P);
+		// 🔴 段 5b（実装の監査 1 巡目 破り 1 = N-8）: 退けた後 1 秒は刻みが受けない（下の「PanStock を書く所」が 0 のままにする）。無いと、規則だけが退ける所で V を押し直すたびに入りの蹴りだけ貰える（Q の道の監査 4 破-1 と同じ形）。
+		//    Q の再使用の欄 PanCdT は使わない（Q を使った後の 120 秒の間 V が止まる）。壊す口 31 = 立てない（直す前の形）
+		if (RdmBugNow() != 31) { S.PanRejUntil = Now() + Tune::PanelRejectCdSec; }
 		++S.Deny; S.DenyWhy = 6; ++S.DenyN[6]; ++RdmDenyAllN;
-		if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: V = 刻みが受けた加速パネルを退けた（%s）= 取り消し・理由 6 ｜ ポーチ [%s]・倒れている %d ｜ 通し 置いた %d・退けた %d"), MatchT(), *P->NameTag, Why, *PouchStr(S), P->bDead ? 1 : 0, RdmPanVN, RdmPanVRejN); }
+		if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: V = 刻みが受けた加速パネルを退けた（%s）= 取り消し・理由 6 ｜ ポーチ [%s]・倒れている %d ｜ 通し 置いた %d・退けた %d ｜ 盤面 (%.2f, %.2f)・前向きの速さ %.2f m/s"), MatchT(), *P->NameTag, Why, *PouchStr(S), P->bDead ? 1 : 0, RdmPanVN, RdmPanVRejN, P->MapXY().X, P->MapXY().Y, M->FwdSpeedMps); }
 		return;
 	}
 	PouchRemove(S, At);
@@ -836,7 +839,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		// 🔴 段 5b A-1: 運動の欄 PanStock = ポーチの加速パネルの数（違う時だけ書く・先読みが切の間は 0 のまま）。押した刻みは運動が先に 1 減らしている = 置けた回りは同じ数・退けた回りはここで戻る
 		{
 			int32 Np = 0;
-			if (M->bPanVOn) { for (int32 i = 0; i < Rdm::PouchMax; ++i) { if (S.Pouch[i] == uint8(5 + 1)) { ++Np; } } }
+			if (M->bPanVOn && Now() >= S.PanRejUntil) { for (int32 i = 0; i < Rdm::PouchMax; ++i) { if (S.Pouch[i] == uint8(5 + 1)) { ++Np; } } }   // 🔴 退けた後 1 秒（PanRejUntil）は 0 のまま = 刻みが受けない
 			if (M->PanStock != Np) { M->PanStock = Np; }
 		}
 		// 3. 持ち主だけの欄へ写す

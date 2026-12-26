@@ -123,6 +123,7 @@ struct FXGearCCRdmState
 	int32 RoleDropN = 0, RoleRefund = 0; // ロールが替わって消えた専用アイテムの数・払い戻した額
 	int32 UsedN[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 品の表の行ごとの「使った」回数（効果として持った は数えない）
 	float JamSec = 0.f;                  // ノイズの中に居た秒
+	float PanRejUntil = 0.f;   // 🔴 段 5b（実装の監査 1 巡目 破り 1）: 規則が加速パネルの先読みを退けた時刻 + 1 秒（サーバーの時刻）= この間 運動の欄 PanStock を 0 のままにする（刻みが受けない）
 	float LastRoleUseT = -100.f; int32 KillAfterUse = 0, DeathAfterUse = 0;   // 記録 M11: 専用アイテムを使ってから 10 秒の内の撃破・被撃破
 	int32 DenyN[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 理由 1〜12（7・8 = 砂時計・9 = 枠に出ていない・🔴 段 5b: 10 = 倒れている間だけ買える / 11 = もう 1 つ持っている / 12 = 透明の間は置けない）。器の数 = XGearCC::Rdm::WhyCap
 	int32 AutoN = 0, UseVN = 0, NowN = 0, PouchInN = 0;

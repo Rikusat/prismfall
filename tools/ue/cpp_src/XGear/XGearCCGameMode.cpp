@@ -89,9 +89,14 @@ using namespace XGearCC;
 //   🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・機体の灯の cvar とアクセサは XGearCCCfg.cpp へ移した（GameMode の同じ名前の関数は転送）
 static int32 GXGearCCRole = -1;
 // 🔴 段 6: 導線の台本（実キーの口）: 1 = ロール選択で 2 秒後に 4（ジャマー）・リザルトで 3 秒後に 3（タイトル）を押す
+// 🔴 RI1 段 5b（実装の監査 1 巡目 後で 3）: ロールの試しの口 3 つ（CCRoleYieldAny・CCRoleHumanHold・CCRoleSwapTest）は開発の版だけ。出荷の版 = 口を登録しない・値 0 で固定（A-7 で閉じた道を、試しの口から開けない）
+#if UE_BUILD_SHIPPING
+static const int32 GXGearCCRoleYieldAny = 0;
+#else
 static int32 GXGearCCRoleYieldAny = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleYieldAny(TEXT("xgear.CCRoleYieldAny"), GXGearCCRoleYieldAny,
 	TEXT("CC 監査 段 6 b B-1 の陰性対照: 1 = 前の作り（生きて戦っている bot も試合の途中で譲る）。既定 0"));
+#endif
 #if !UE_BUILD_SHIPPING
 static float GXGearCCLongFrameMs = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCLongFrameMs(TEXT("xgear.CCLongFrameMs"), GXGearCCLongFrameMs,
@@ -99,18 +104,31 @@ static FAutoConsoleVariableRef CVarXGearCCLongFrameMs(TEXT("xgear.CCLongFrameMs"
 static double GXGearCCLongFramePrev = 0.0;
 static const UWorld* GXGearCCLongFrameWorld = nullptr;
 #endif
+#if UE_BUILD_SHIPPING
+static const int32 GXGearCCRoleHumanHold = 0;
+static const int32 GXGearCCRoleSwapTest = 0;
+#else
 static int32 GXGearCCRoleHumanHold = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
 	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
 static int32 GXGearCCRoleSwapTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleSwapTest(TEXT("xgear.CCRoleSwapTest"), GXGearCCRoleSwapTest,
 	TEXT("CC docs/78 §5l-1 の台本: 1 = 自機（アサルト）が E → 倒れる → ジャマー → アサルト → 戻った後の E の残りと奥の手を [CC-ROLE] に（xgear.CCHitTest 5・xgear.CCHitTestDmg 5000 と一緒に）"));
+#endif
 static int32 GXGearCCHitMoveTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCHitMoveTest(TEXT("xgear.CCHitMoveTest"), GXGearCCHitMoveTest,
 	TEXT("CC 監査 段 6 c C-1 の台本: 1 = 自機が当たったら 1.2 秒 W を押す（弧が動いてもずれないかを [CC-HUD] で見る）"));
 static int32 GXGearCCJoinNoFree = 0;
 static FAutoConsoleVariableRef CVarXGearCCJoinNoFree(TEXT("xgear.CCJoinNoFree"), GXGearCCJoinNoFree,
 	TEXT("CC 監査 段 6 c C-2 の陰性対照: 1 = 入ってきた人の空いているロールを探さない（前の作り = 重なる）"));
+// 🔴 RI1 段 5b C（計器・開発の版だけ）: ① 2 人目から後に入ってきた人を相手のチームへ置く = 敵どうしの人 2 人の形（持ち主だけの欄とノイズのビットが相手の人に届かない事を測る）。試合の決まりではない
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCRigJoinFoe = 0;
+static FAutoConsoleVariableRef CVarXGearCCRigJoinFoe(TEXT("xgear.CCRigJoinFoe"), GXGearCCRigJoinFoe, TEXT("CC test rig (RI1 5b C): 1 = the 2nd and later joining humans are placed on the other team (measure owner-only fields between enemy humans). Not in shipping builds."), ECVF_Cheat);
+#endif
+// 🔴 RI1 段 5b C（計器）: 撮る口の「s_1_start」の枚を撮る試合の秒（既定 1.0 = 前のまま）
+static float GXGearCCShotStartSec = 1.0f;
+static FAutoConsoleVariableRef CVarXGearCCShotStartSec(TEXT("xgear.CCShotStartSec"), GXGearCCShotStartSec, TEXT("CC capture rig (RI1 5b C): match second of the s_1_start capture (default 1.0)."), ECVF_Cheat);
 static float GXGearCCShotEvery = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), GXGearCCShotEvery,
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
@@ -1475,7 +1493,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = (GXGearCCShotEvery < 1.f) ? FString::Printf(TEXT("m_%05d"), Kk) : FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }   // β P2: 1 秒より短い間隔 = 通し番号（秒で名づけると重なって上書きされる）
 			else if (GXGearCCShotPair == 0 && GXGearCCShotEvent == 0) { }   // 監査 段 6 b C-6: 区切りの枚・出来事の枚は、口を入れたときだけ（xgear.CCShotEvery だけ = 前と同じ定期の枚だけ）
-			else if (!(ShotMask & 1) && Gs2->Phase == EXGearCCPhase::Playing && El >= 1.0f) { ShotMask |= 1; Nm = TEXT("s_1_start"); }
+			else if (!(ShotMask & 1) && Gs2->Phase == EXGearCCPhase::Playing && El >= GXGearCCShotStartSec) { ShotMask |= 1; Nm = TEXT("s_1_start"); }
 			else if (!(ShotMask & 2) && Gs2->Phase == EXGearCCPhase::Endgame && El >= Gs2->EndgameAtSec + 1.0f) { ShotMask |= 2; Nm = TEXT("s_2_endgame"); }
 			else if (!(ShotMask & 4) && ShotEndT >= 1.0f) { ShotMask |= 4; Nm = TEXT("s_3_ended"); }
 			else if (ShotEvDue >= 0.f && El >= ShotEvDue) { Nm = ShotEvName; ShotEvDue = -1.f; ShotLastEvT = El; }
@@ -1575,21 +1593,30 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		if (NP && !NP->bSpawnPlaced)
 		{
 			NP->bSpawnPlaced = true;
+			int32 JoinTeam = PlayerTeam;   // 入ってきた人のチーム = 人のチーム（決まり）。🔴 RI1 段 5b C のリグ（開発の版だけ）= 2 人目から後は相手のチーム
+#if !UE_BUILD_SHIPPING
+			if (GXGearCCRigJoinFoe != 0)
+			{
+				int32 Placed = 0;
+				for (FConstPlayerControllerIterator Jt2 = GetWorld()->GetPlayerControllerIterator(); Jt2; ++Jt2) { const AXGearCCPawn* Op = Jt2->IsValid() ? Cast<AXGearCCPawn>((*Jt2)->GetPawn()) : nullptr; if (Op && Op != NP && Op->bSpawnPlaced) { ++Placed; } }
+				if (Placed >= 1) { JoinTeam = 1 - PlayerTeam; UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 🔴 リグ xgear.CCRigJoinFoe: %d 人目に入ってきた人を相手のチーム %d へ置く（測りの形・試合の決まりではない）"), Placed + 1, JoinTeam); }
+			}
+#endif
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 			// 🔴 監査 段 6 b C-2: 入ってきた人は、そのチームで空いているロールを先に決めてから設定する（被らない = docs/89 §13.1）
 			int32 RoleJoin = RoleSel;
 			{
 				TSet<int32> Used;
-				for (TActorIterator<AXGearCCPawn> Ut(GetWorld()); Ut; ++Ut) { if (*Ut != NP && Ut->Team == PlayerTeam && !Ut->bIsDecoy) { Used.Add(Ut->RoleIdx); } }
+				for (TActorIterator<AXGearCCPawn> Ut(GetWorld()); Ut; ++Ut) { if (*Ut != NP && Ut->Team == JoinTeam && !Ut->bIsDecoy) { Used.Add(Ut->RoleIdx); } }
 				if (Used.Contains(RoleJoin) && GXGearCCJoinNoFree == 0) { for (int32 r = 0; r < RoleCount(); ++r) { if (!Used.Contains(r)) { RoleJoin = r; break; } } }
 				bJoinNoFree = Used.Contains(RoleJoin);   // 空きが無かった（か陰性対照で探さなかった）
 			}
-			NP->Configure(PlayerTeam, RoleJoin, GearKeyForRole(RoleJoin));
+			NP->Configure(JoinTeam, RoleJoin, GearKeyForRole(RoleJoin));
 			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 名札 = PlayerState の名前の写し（ログインの中で PLAYER n に決めた = 監査 段 6 b C-1）
 			{
 				int32 DupJ = 0;
 				TSet<int32> SeenJ;
-				for (TActorIterator<AXGearCCPawn> Jt(GetWorld()); Jt; ++Jt) { if (Jt->Team == PlayerTeam && !Jt->bIsDecoy) { if (SeenJ.Contains(Jt->RoleIdx)) { ++DupJ; } SeenJ.Add(Jt->RoleIdx); } }
+				for (TActorIterator<AXGearCCPawn> Jt(GetWorld()); Jt; ++Jt) { if (Jt->Team == JoinTeam && !Jt->bIsDecoy) { if (SeenJ.Contains(Jt->RoleIdx)) { ++DupJ; } SeenJ.Add(Jt->RoleIdx); } }
 				UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 入ってきた: %s = %s（希望 %s%s）｜ 自分のチームのロールの重なり %d%s"), *NP->NameTag, Roles[RoleJoin].Name, Roles[RoleSel].Name,
 				       RoleJoin != RoleSel ? TEXT(" は使われていた = 空いているロール") : TEXT(""), DupJ,
 				       bJoinNoFree ? (GXGearCCJoinNoFree != 0 ? TEXT(" 🔴 空きを探さない（xgear.CCJoinNoFree の陰性対照）") : TEXT(" 🔴 空いているロールが無い（観戦・bot を外す = 後で）")) : TEXT(""));
@@ -1605,11 +1632,11 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				for (const FXGearCCSpawn& S : Brd().Spawns)
 				{
-					if (S.Team == PlayerTeam) { NP->PlaceAt(S.P, S.YawDeg); break; }
+					if (S.Team == JoinTeam) { NP->PlaceAt(S.P, S.YawDeg); break; }
 				}
 			}
 			NP->FallZM = Brd().FallZM;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), PlayerTeam, Roles[RoleJoin].Name, NP->MapXY().X, NP->MapXY().Y);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), JoinTeam, Roles[RoleJoin].Name, NP->MapXY().X, NP->MapXY().Y);
 		}
 	}
 	if (!FMath::IsNearlyEqual(GXGearCCTimeK, LastTimeK))

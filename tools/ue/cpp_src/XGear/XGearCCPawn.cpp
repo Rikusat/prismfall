@@ -3625,7 +3625,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			Move->bPanTune = (TbP & 128) != 0 && (TbP & 32) != 0;
 			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0;   // 🔴 RI1 段 2: 口 2 = サポートの Q は回復の弾（加速パネルの先読みを切る = 配られた値で両側が同じ）
 			// 🔴 RI1 段 5b A-1（J の F9・L5）: 品の加速パネル（V）の先読み = ビット 128 と 32・口 32・サポート・Q が加速パネルでない（口 2 が入 = 製品の形）。口 2 が切 = Q が同じ欄を使う = V は前の道（規則が置く）
-			Move->bPanVOn = Move->bPanTune && !Move->bPanRole && (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 32) != 0 && UXGearCCMovement::PanVBug == 0;
+			Move->bPanVOn = Move->bPanTune && !Move->bPanRole && (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 48) == 48 && UXGearCCMovement::PanVBug == 0;   // 🔴 実装の監査 1 巡目 後で 4: 口 16（ストア）も見る = 口 16 を途中で切った時に、規則の確かめ（TickRedeem）の無い先読みを残さない
 			Move->NPan = 0;
 			if (Move->bPanTune)
 			{
