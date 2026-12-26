@@ -618,6 +618,9 @@ void UXGearCCRules::TickRedeem(float Dt)
 	if (!GS) { return; }
 	bRdmWasOn = true;
 	const int32 Bug = RdmBugNow();
+#if !UE_BUILD_SHIPPING
+	RdmSyncBug();   // 🔴 段 5a D: 壊す口 22・24 が試合の途中で入っても、次の数え直し（役の替わり・予測の始まり）が読む前に写す（開発の版だけ・出荷の版の欄は 0 のまま）
+#endif
 	if (!bRdmCfgRead)
 	{
 		// 🔴 出撃の後の最初の回り = 値段の組と試しの行を 1 回読んで留める（-ExecCmds は最初のフレームの後に走る = Begin で読むと取りこぼす）
@@ -777,8 +780,8 @@ void UXGearCCRules::LogRdm(const TCHAR* Why)
 		const AXGearCCPawn* P = H.P.Get();
 		if (!P || P->bIsDecoy || !P->Move || !P->IsPlayerControlled()) { continue; }
 		const UXGearCCMovement* Mv = P->Move;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-IN] %s t=%.0f ｜ %s ｜ 買うビットが届いた刻み %d・そのうち「離すまで数えない」で数えなかった %d・品の番号が替わって解いた %d ｜ 刻みの数が 96 に届いた %d 回 ｜ V が届いた刻み %d ｜ 壊す口 %d"),
-		       Why, MatchT(), *P->NameTag, Mv->RdmInBuyN, Mv->RdmInHeldN, Mv->RdmRelItemN, Mv->RdmReachN, Mv->RdmInUseN, RdmBugNow());
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-IN] %s t=%.0f ｜ %s ｜ 買うビットが届いた刻み %d・そのうち「離すまで数えない」で数えなかった %d・品の番号が替わって解いた %d ｜ 刻みの数が 96 に届いた %d 回 ｜ V が届いた刻み %d ｜ 数え直し %d 回・機体に写っている壊す口の欄 %d ｜ 壊す口 %d"),
+		       Why, MatchT(), *P->NameTag, Mv->RdmInBuyN, Mv->RdmInHeldN, Mv->RdmRelItemN, Mv->RdmReachN, Mv->RdmInUseN, Mv->RdmResetCnt, int32(Mv->RdmResetBug), RdmBugNow());
 	}
 #endif
 	// 🔴 段 5a の行 [CC-RDM-I]（DESIGN_ri1.md §16.19 G）: 品ごとの使った回数・M11・ノイズの中の秒・ロールの替わりで消えた品 / まとめ = 置く物・キット・センサー・M9

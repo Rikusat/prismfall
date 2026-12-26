@@ -76,10 +76,10 @@ static FAutoConsoleVariableRef CVarXGearCCHudSkillGlow(TEXT("xgear.CCHudSkillGlo
 static int32 GXGearCCHudPartHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudPartHide(TEXT("xgear.CCHudPartHide"), GXGearCCHudPartHide,
 	TEXT("CC の監査（はみ出しと要らない光）: 部品の群を描かない（ビット 1 U81・2 U83・4 U84・8 U85・16 U86・32 U87・64 U88・128 U89・256 U51・512 U72 / U73・1024 窓の中の印"
-	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕）"), ECVF_Cheat);
+	     "・2048 板の中の字・4096 板の中の棒・線・弧・印〔Ric 2026-11-25 の 4 = 群に入っていなかった描く物〕・8192 ストアの見え（口 16・RI1 段 5a = 丸ごと描かない））"), ECVF_Cheat);
 static int32 GXGearCCHudAuditBad = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudAuditBad(TEXT("xgear.CCHudAuditBad"), GXGearCCHudAuditBad,
-	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）"), ECVF_Cheat);
+	TEXT("CC の監査の陰性対照（ビット）: 1 = キーの小札 U88 を記録の箱の 1.6 倍に描く / 2 = 得点の帯 U81 の左の 40〜95 px に薄い光（遠い光）/ 4 = 自機の板 U86 の中から外へ出る字 / 8 = 置けない Q の揺れに四角の赤い被せを重ねる（枠の八角の外に出る = tune2 の最初の描き方）/ 16 = 仮のブーストの計器（tune9）の外へ赤い光をはみ出させる（監査が落とす事を見せる）/ 128 = ストアのポーチの箱の右の外へ赤い板（RI1 段 5a・tools/ui/xgear_ui_bleed_store.py が落とす事を見せる）"), ECVF_Cheat);
 // 🔴 Ric 2026-11-25 の 4（はみ出しの監査で見つけた）: コアの見出し U83 の拠点の印と輪を板の高さに収める（前 = 輪の外の端が板の上下へ 1〜3 px 出ていた）
 static int32 GXGearCCHudSiteFit = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudSiteFit(TEXT("xgear.CCHudSiteFit"), GXGearCCHudSiteFit,

@@ -1021,7 +1021,7 @@ bool UXGearCCRules::TickTestRi()
 		{
 			// 延びた終わりの時刻の後 = 寿命で消えた（手元の「割れた」の計器は [CC-FX2] の行で読む = 既定で 0・壊す口 23 で 1）
 			Chk(FieldOf(3, Df) == INDEX_NONE && Tn > GRi.RdT[11] + 5.f, TEXT("天蓋が寿命で消えた（延びた終わりの時刻の後）"), FString::Printf(TEXT("区画 %d（-1）・元の終わりから %+.2f 秒"), FieldOf(3, Df), Tn - GRi.RdT[11]));
-			Put(Sp, GRi.C + Rt * 600.f, GRi.Yaw);
+			Put(Sp, GRi.C - Fw * 800.f, GRi.Yaw);   // ジャマーがビーコンを置けた所（床が在る・置ける）
 			Put(E, GRi.C - Rt * 1500.f, GRi.Yaw);   // 当てる側は拠点の安全地帯の外
 			ShieldGrant(Sp, Ri::ShieldMax);
 			GRi.RdT[8] = Tl; GRi.Step = 20;
@@ -1038,7 +1038,7 @@ bool UXGearCCRules::TickTestRi()
 			const int32 Uv = Ss.UseVN, Pm = RdmPanN;
 			RdmUseV(Sp);
 			Chk(Ss.UseVN == Uv + 1 && RdmPanN == Pm + 1 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 0, TEXT("V = 1 回に 1 つ（いちばん古い V の品）・残りは左へ詰まる"),
-			    FString::Printf(TEXT("V で使った %d → %d・品のパネル %d → %d・ポーチ %d %d %d（6 6 0）"), Uv, Ss.UseVN, Pm, RdmPanN, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2])));
+			    FString::Printf(TEXT("V で使った %d → %d・品のパネル %d → %d・ポーチ %d %d %d（6 6 0）・置ける %d（飛んでいる %d・降りている %d）"), Uv, Ss.UseVN, Pm, RdmPanN, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2]), RdmCanPlace(Sp) ? 1 : 0, Sp->Move->bFlying ? 1 : 0, Sp->Move->bDropping ? 1 : 0));
 			const int32 Au = Ss.AutoN;
 			const int32 R4 = BuyR(Sp, 0, Rdm::BuyNoSlot);
 			Chk(R4 == 0 && Ss.Pouch[2] == 1 && Ss.AutoN == Au, TEXT("シールドが満 = コンデンサはポーチで待つ（前に V の品が 2 つ）"), FString::Printf(TEXT("返り %d・ポーチ %d %d %d（6 6 1）・自動で働いた %d → %d"), R4, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2]), Au, Ss.AutoN));

@@ -510,8 +510,8 @@ def audit(src, reg):
     if "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }" not in mh_:
         bad.append("数え直し（RdmReset）が「V は押していた事にする + 離すまで数えない」の形でない（押したままの V が数え直しの後に 1 つ使われる）")
     wr_ = [f for f in sorted(F) for _ in re.finditer(r"\bRdmResetBug\s*(?:=[^=]|\|=|&=|\^=)", F[f])]
-    if wr_ != ["XGearCCMovement.h", "XGearCCRedeem.cpp"] or sum(len(re.findall(r"\bRdmResetBug\b", F[f])) for f in F) != 4:
-        bad.append("壊す口の欄 RdmResetBug に触る所が「宣言 1 + RdmReset の読み 2 + 規則の RdmSyncBug の書き 1」でない（書き = %s）" % "・".join(wr_))
+    if wr_ != ["XGearCCMovement.h", "XGearCCRedeem.cpp"] or sum(len(re.findall(r"\bRdmResetBug\b", F[f])) for f in F) != 5:
+        bad.append("壊す口の欄 RdmResetBug に触る所が「宣言 1 + RdmReset の読み 2 + 規則の RdmSyncBug の書き 1 + 記録の行 [CC-RDM-IN] の読み 1」でない（書き = %s）" % "・".join(wr_))
     if "const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));" not in F.get("XGearCCRedeem.cpp", ""):
         bad.append("壊す口の欄へ写す値が RdmBugNow（出荷の版で 0）から来ていない")
     rd_ = F.get("XGearCCRedeem.cpp", "")
