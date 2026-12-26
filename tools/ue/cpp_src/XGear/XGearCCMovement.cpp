@@ -212,6 +212,7 @@ void UXGearCCMovement::StopNow()
 	bFire = false;
 	bSkillQ = false; bSkillE = false; bSkillF = false; bSkillAlt = false;
 	bRdmUse = false; bRdmBuy = false; RdmItem = 0;
+	if (bPanVOn) { bPrevPanV = true; }   // 🔴 RI1 段 5b A-1: 置き直し（出撃・復帰）= V を押していた事にする（離してから押し直すまで置かない = 規則の側の数え直しと同じ）。先読みが切の間は書かない（口 0 = 欄は 0 のまま）
 	bBoosting = false;
 	bBoostLock = false;
 	BoostMeter = 1.f;
@@ -952,6 +953,7 @@ namespace
 		B.ExtVX = S.ExtVX; B.ExtVY = S.ExtVY; B.ExtT = S.ExtT; B.ExtT0 = S.ExtT0;
 		B.DashT = S.DashT; B.DashCdT = S.DashCdT; B.DashDirX = S.DashDirX; B.DashDirY = S.DashDirY;
 		B.FlyBaseZCm = S.FlyBaseZ; B.FlyEN = S.FlyEN; B.FlyGraceT = S.FlyGraceT; B.LandXCm = S.LandX; B.LandYCm = S.LandY; B.FlyAutoT = S.FlyAutoT;
+		B.PanStock = int32(S.PanV & 3); B.bPrevPanV = (S.PanV & 4) != 0;   // 🔴 RI1 段 5b A-1: ポーチの加速パネルの数と前の刻みの V = 正解の値（先読みが切の間はサーバーが 0 を送る）
 		B.ProtoBounceN = int32(S.PBounceN); B.ProtoReturnN = int32(S.PReturnN); B.bProtoPrevLock = (S.Flags2 & 32) != 0;   // 🔴 tune9 段 1（N-4）: 型 1 の窓と前の Shift = 正解の値（型 0 では 0 のまま）
 	}
 }
@@ -1013,6 +1015,7 @@ void UXGearCCMovement::ConsumeServerInput()
 		{
 			ApplyInput(LastIn);
 			bStepReal = false;   // 🔴 RI1 段 4: 抜けを前の入力で埋めた刻み = 長押しに数えない
+			bStepFill = true;    // 🔴 RI1 段 5b A-1: 埋めた刻み = V の押した瞬間を見ない
 			++AckSeq;
 			++RepSince;
 			++NetGapFill;
@@ -1034,6 +1037,7 @@ void UXGearCCMovement::ConsumeServerInput()
 		return;
 	}
 	bStepReal = false;   // 🔴 RI1 段 4: 当て推量・入力なしの刻み = 長押しに数えない
+	bStepFill = true;    // 🔴 RI1 段 5b A-1: 当て推量の刻み = V の押した瞬間を見ない
 	// 当て推量: 前の入力で踏み、番号も 1 つ進める（その番号が遅れて届いたら捨てる）。上限を越えたら入力なしで踏む（番号は進めない = 持ち主が戻ったら続きから）
 	if (bNetFirstHold && AckSeq == 0) { FCCInput Z0; Z0.bBrake = (MoveKind == 1); ApplyInput(Z0); }   // 🔴 tune2: 最初の入力の前 = 番号は 0 のまま。🔴 tune9 段 1: 型 1 = 無入力は牛歩で進む = ブレーキで止めておく（予測の始まりの姿と合う・型 0 = 前のまま）
 	else if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
@@ -1203,7 +1207,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
 		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f))
 		&& (Mine.OwnStopClk == S.OwnStopClk) && (Mine.OwnStopT0 == S.OwnStopT0) && bStakeSame
-		&& (!bPanTune || (((Mine.PanT > 0.f) == (S.PanT > 0.f)) && FMath::Abs(Mine.PanT - S.PanT) < 0.06f && ((Mine.PanOwnT > 0.f) == (S.PanOwnT > 0.f)) && FMath::Abs(Mine.PanCdT - S.PanCdT) < 0.3f));   /* 🔴 docs/78 §5z-17: 加速パネルの予測が正解と違う = 踏み直す */   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+		&& (!bPanTune || (((Mine.PanT > 0.f) == (S.PanT > 0.f)) && FMath::Abs(Mine.PanT - S.PanT) < 0.06f && ((Mine.PanOwnT > 0.f) == (S.PanOwnT > 0.f)) && FMath::Abs(Mine.PanCdT - S.PanCdT) < 0.3f))
+		&& (!bPanVOn || Mine.PanStock == int32(S.PanV & 3));   /* 🔴 RI1 段 5b A-1: ポーチの加速パネルの数が正解と違う（買えた・規則が退けた）= 正解を土台に踏み直す */   /* 🔴 docs/78 §5z-17: 加速パネルの予測が正解と違う = 踏み直す */   // 🔴 監査 β §5t 3 巡目: 自分の壁の止めの予測が正解と違う（規則が退けた・書き足した）= 正解を土台に踏み直す   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -1243,7 +1248,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 		| ((Mine.bSilence != ((S.Flags2 & 16) != 0)) ? 16 : 0)
 		| ((FMath::Abs(Mine.ExtT - S.ExtT) >= 0.03f) ? 32 : 0)
 		| ((FMath::Abs(Mine.DashCdT - S.DashCdT) >= 0.06f || (Mine.DashT > 0.f) != (S.DashT > 0.f)) ? 64 : 0)
-		| ((bPanTune && (((Mine.PanT > 0.f) != (S.PanT > 0.f)) || FMath::Abs(Mine.PanT - S.PanT) >= 0.06f || ((Mine.PanOwnT > 0.f) != (S.PanOwnT > 0.f)) || FMath::Abs(Mine.PanCdT - S.PanCdT) >= 0.3f)) ? 128 : 0) | (bStakeSame ? 0 : 256));   /* 128 = 加速パネル / 256 = 杭の減速（RI1 段 2・監査 穴 d）*/
+		| ((bPanTune && (((Mine.PanT > 0.f) != (S.PanT > 0.f)) || FMath::Abs(Mine.PanT - S.PanT) >= 0.06f || ((Mine.PanOwnT > 0.f) != (S.PanOwnT > 0.f)) || FMath::Abs(Mine.PanCdT - S.PanCdT) >= 0.3f)) ? 128 : 0) | ((bPanVOn && Mine.PanStock != int32(S.PanV & 3)) ? 128 : 0) | (bStakeSame ? 0 : 256));   /* 128 = 加速パネル / 256 = 杭の減速（RI1 段 2・監査 穴 d）*/
 	for (int32 i = 1; i <= Idx; ++i) { Cz.PushPre += History[i].bPush ? 1 : 0; }                  // 前に合った番号（先頭）の後 → 照合の番号まで
 	for (int32 i = Idx + 1; i < History.Num(); ++i) { Cz.PushPost += History[i].bPush ? 1 : 0; }   // 照合の番号の後 → 今
 	for (int32 i = 0; i < NOthers; ++i)
@@ -1416,6 +1421,26 @@ FORCENOINLINE float UXGearCCMovement::PanelFactor(float Dt)
 	else { PanT = FMath::Max(0.f, PanT - Dt); }
 	if (PanT > 0.f) { ++PanSteps; return PanKIn; }
 	return 1.f;
+}
+
+// 🔴 RI1 段 5b A-1（DESIGN_ri1.md §16.20 A-1・J）: 品の加速パネル（V）の先読み = 押した刻みに、両側が同じ位置と向きを「自分で置いた所」（PanOwnX / Y / Yaw・PanOwnT）として書く。
+//    踏むのは次の行の PanelFactor（在る式）。サーバーの規則は PanVStarts の変わり目で確かめ、通れば同じ位置に区画を置く・退ければ Q の取り消しと同じ道で消す（XGearCCSkills.cpp）。
+//    受ける条件 = ポーチに在る（PanStock）・前のを置いて 0.5 秒 過ぎた・地上・動ける・表だけで決まる置けない所でない（麻痺と封印は見ない = 規則の「置ける」と同じ）。
+//    サーバーが抜けを埋めた・当て推量で踏んだ刻みは見ない（前の刻みの V も動かさない = 途切れの後に 2 度立たない）。網の役（NetMode）は読まない
+FORCENOINLINE void UXGearCCMovement::PanVStep()
+{
+	if (bStepFill) { return; }
+	const bool bDown = bRdmUse && !bPrevPanV;
+	bPrevPanV = bRdmUse;
+	if (!bDown || PanStock <= 0 || PanOwnT > 0.f || bFlying || bDropping || bFrozen) { return; }
+	const FVector L0 = UpdatedComponent->GetComponentLocation();
+	if (!XGearCCExt::PlaceTableOk(L0)) { return; }
+	PanOwnX = float(L0.X); PanOwnY = float(L0.Y); PanOwnYaw = float(UpdatedComponent->GetComponentRotation().Yaw);
+	PanOwnT = PanOwnHoldS;
+	PanPrevT = PanT;
+	--PanStock;
+	++PanVStarts;
+	if (bPanShort) { PanUndoVF = FwdSpeedMps; PanUndoEnv = EnvMps; PanUndoStep = SimSteps; }   // 規則が退けた時に戻す控え（この刻みはまだ進めていない = 前の刻みの終わりの速さ）
 }
 
 // 🔴 tune3（docs/78 §5z-20）: 加速パネルの新しい形の速さ。踏んだ刻み = 前へ押している機体の速さを、その場で目標（頭打ち × スロットル）まで上げる。
@@ -2001,6 +2026,7 @@ void UXGearCCMovement::RdmCountStep()
 {
 	const bool bReal = bStepReal;
 	bStepReal = false;   // 次の刻みは、入力を置く所が立て直す
+	bStepFill = false;   // 🔴 RI1 段 5b A-1: 同じ（PanVStep はこの関数より前に読む）
 	if (bReal && bRdmBuy) { ++RdmInBuyN; if (bRdmNeedRel && !(RdmRelItem != 0 && RdmItem != RdmRelItem)) { ++RdmInHeldN; } }   // 🔴 段 5a D: 計器（届いた・離すまで数えないで数えなかった）
 	if (bReal && bRdmUse) { ++RdmInUseN; }
 	if (!bRdmBuy)
@@ -2047,6 +2073,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 	}
 	// 🔴 docs/78 §5t: 追い風の道（/fp:fast = 前の式の並びを変えない = 道が在るときだけ別の関数）
 	RoadKStep = (NRoad > 0 && UpdatedComponent) ? RoadFactor() : 1.f;
+	if (bPanVOn && UpdatedComponent) { PanVStep(); }   // 🔴 RI1 段 5b A-1: 品の加速パネル（V）を刻みの中で受ける（別の関数 = 前の式の並びを変えない・切の時は呼ばない）
 	PanKStep = (bPanTune && UpdatedComponent) ? PanelFactor(Dt) : 1.f;   // 🔴 docs/78 §5z-17: 加速パネル（ビット 128 の時だけ別の関数 = 切の時は前の式のまま）
 	StakeKStep = ((NStake > 0 || StakeSlowClk > 0) && UpdatedComponent) ? StakeFactor() : 1.f;   // 🔴 RI1 段 2: スローフィールドの杭（区画が在る時・遅い間だけ別の関数 = 口 0 は前の式のまま）
 	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f);

@@ -20,13 +20,13 @@
 
 struct FXGearCCNetState;
 
-// 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（74 個 + 位置・向き・速度。🔴 tune9 段 2 監査 s2 L4 = ProtoBounces を足した・🔴 RI1 段 2 = StakeSlowClk・StakeSlowPct を足した = 76 個）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
+// 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（74 個 + 位置・向き・速度。🔴 tune9 段 2 監査 s2 L4 = ProtoBounces を足した・🔴 RI1 段 2 = StakeSlowClk・StakeSlowPct を足した = 76 個・🔴 RI1 段 5b = PanStock・bPrevPanV を足した = 78 個）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
 	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, FlyStuckT) X(float, ExtVX) X(float, ExtVY) X(float, ExtT) X(float, ExtT0) X(float, DashT) X(float, DashCdT) X(float, DashDirX) X(float, DashDirY) X(float, FlyAutoT) X(float, PanT) X(float, PanCdT) X(float, PanOwnT) X(float, PanOwnX) X(float, PanOwnY) X(float, PanOwnYaw) X(float, PanPrevT) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) X(float, OwnStopT0) \
-	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) X(int32, OwnStopClk) X(int32, ProtoBounceN) X(int32, ProtoReturnN) X(int32, ProtoBounces) X(int32, StakeSlowClk) X(int32, StakeSlowPct) \
+	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) X(int32, ClkStep) X(int32, OwnStopClk) X(int32, ProtoBounceN) X(int32, ProtoReturnN) X(int32, ProtoBounces) X(int32, StakeSlowClk) X(int32, StakeSlowPct) X(int32, PanStock) \
 	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
-	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) X(bool, bFlyDesc) X(bool, bSilence) X(bool, bFlyGraced) X(bool, bProtoPrevLock) \
+	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) X(bool, bFlyDesc) X(bool, bSilence) X(bool, bFlyGraced) X(bool, bProtoPrevLock) X(bool, bPrevPanV) \
 	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
 	X(FString, FallWallWhat) X(FString, FallBlockWhat)
 
@@ -87,6 +87,16 @@ public:
 	int64 RoadSteps = 0;           // 道の上に居た刻み（証人）
 	// 🔴 docs/78 §5z-17（ビット 128）: 加速パネル = 刻みの中で決める（手元の先読み）。設定と区画は機体が毎フレーム入れる（配られた値 = 両側で同じ）
 	bool bPanTune = false, bPanRole = false;   // ビット 128 かつ 32 / 置ける役（サポート）
+	// 🔴 RI1 段 5b A-1（DESIGN_ri1.md §16.20・J）: 品の加速パネル（V）の先読み。bPanVOn = 機体が書く（ビット 128 と 32・口 32・サポート・Q が加速パネルでない〔口 2 が入〕）。
+	//    PanStock = ポーチの加速パネルの数（サーバーの規則が回りの終わりに書く・手元は正解から写す）・bPrevPanV = 前の刻みの V = どちらも状態の欄（踏み直しで巻き戻る）。
+	//    PanVStarts = 刻みが V を受けた回数（サーバーの規則がこれを見て確かめる・証人）。bStepFill = サーバーが抜けを埋めた・当て推量で踏んだ刻み（その刻みは V を見ない・状態の一覧の外 = 刻みごとの使い捨て）
+	bool bPanVOn = false;
+	int32 PanStock = 0;
+	bool bPrevPanV = false;
+	int32 PanVStarts = 0;
+	bool bStepFill = false;
+	static inline uint8 PanVBug = 0;   // 壊す口 25（規則が書く・開発の版だけ 0 でない）: 1 = 先読みを切る（前の道 = 規則が回りの位置に置く）
+	void PanVStep();
 	int32 NPan = 0;
 	FVector2D PanCm[4];            // パネルの真ん中（世界 cm）
 	FVector2D PanDirW[4];

@@ -2496,6 +2496,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.PanT = NetOwn.PanT; NetState.PanCdT = NetOwn.PanCdT; NetState.PanOwnT = NetOwn.PanOwnT;   // 🔴 docs/78 §5z-17
 	NetState.PBounceN = NetOwn.PBounceN; NetState.PReturnN = NetOwn.PReturnN;   // 🔴 tune9 段 1
 	NetState.StakeSlowClk = NetOwn.StakeSlowClk; NetState.StakeSlowPct = NetOwn.StakeSlowPct;   // 🔴 RI1 段 2: 杭の減速の残り
+	NetState.PanV = NetOwn.PanV;   // 🔴 RI1 段 5b A-1
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 #if !UE_BUILD_SHIPPING
@@ -3152,6 +3153,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.OwnStopClk = Move->OwnStopClk; NetState.OwnStopT0 = Move->OwnStopT0;   // 🔴 監査 β §5t 破-A
 		NetState.PanT = Move->PanT; NetState.PanCdT = (Move->PanCdT > 0.5f) ? FMath::CeilToFloat(Move->PanCdT * 4.f) / 4.f : Move->PanCdT;   /* 監査 4 軽い 6: 0.25 秒刻み（照合の線 0.3 秒・残り 0.5 秒からはそのまま）*/ NetState.PanOwnT = Move->PanOwnT;   // 🔴 docs/78 §5z-17: 加速パネル（持ち主だけ）
 		NetState.StakeSlowClk = Move->StakeSlowClk; NetState.StakeSlowPct = uint8(FMath::Clamp(Move->StakeSlowPct, 0, 255));   // 🔴 RI1 段 2: 杭の減速の残り（運動の状態・持ち主だけ）
+		NetState.PanV = Move->bPanVOn ? uint8(FMath::Clamp(Move->PanStock, 0, 3) | (Move->bPrevPanV ? 4 : 0)) : uint8(0);   // 🔴 RI1 段 5b A-1: 品の加速パネルの先読み（持ち主だけ・切 = 0）
 		NetState.PBounceN = uint8(FMath::Clamp(Move->ProtoBounceN, 0, 255)); NetState.PReturnN = uint8(FMath::Clamp(Move->ProtoReturnN, 0, 255));   // 🔴 tune9 段 1（N-4）: 型 1 の窓（刻みの数・持ち主だけ）
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
@@ -3172,6 +3174,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.PanT = NetState.PanT; NetOwn.PanCdT = NetState.PanCdT; NetOwn.PanOwnT = NetState.PanOwnT;
 		NetOwn.PBounceN = NetState.PBounceN; NetOwn.PReturnN = NetState.PReturnN;   // 🔴 tune9 段 1
 		NetOwn.StakeSlowClk = NetState.StakeSlowClk; NetOwn.StakeSlowPct = NetState.StakeSlowPct;   // 🔴 RI1 段 2
+		NetOwn.PanV = NetState.PanV;   // 🔴 RI1 段 5b A-1
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -3621,6 +3624,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			const int32 TbP = XGearCCCfg::TuneOf(GetWorld());
 			Move->bPanTune = (TbP & 128) != 0 && (TbP & 32) != 0;
 			Move->bPanRole = (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 2) == 0;   // 🔴 RI1 段 2: 口 2 = サポートの Q は回復の弾（加速パネルの先読みを切る = 配られた値で両側が同じ）
+			// 🔴 RI1 段 5b A-1（J の F9・L5）: 品の加速パネル（V）の先読み = ビット 128 と 32・口 32・サポート・Q が加速パネルでない（口 2 が入 = 製品の形）。口 2 が切 = Q が同じ欄を使う = V は前の道（規則が置く）
+			Move->bPanVOn = Move->bPanTune && !Move->bPanRole && (RoleIdx == 2) && (MaxHP > 0.f) && (XGearCCCfg::RiOf(GetWorld()) & 32) != 0 && UXGearCCMovement::PanVBug == 0;
 			Move->NPan = 0;
 			if (Move->bPanTune)
 			{

@@ -442,6 +442,7 @@ void UXGearCCRules::RdmSyncBug()
 {
 	const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));
 	UXGearCCMovement::RdmResetBug = Bg;
+	UXGearCCMovement::PanVBug = (RdmBugNow() == 25) ? 1 : 0;   // 🔴 段 5b A-1: 壊す口 25 = 加速パネルの先読みを切る（機体が bPanVOn に読む）
 }
 
 void UXGearCCRules::BotStore(AXGearCCPawn* P, int32 BuyItem, bool bUseV)
@@ -481,7 +482,7 @@ void UXGearCCRules::RdmOnKill(AXGearCCPawn* Target, AXGearCCPawn* From)
 }
 
 // V = ポーチの V の品のうち、いちばん古い「今使える」品
-void UXGearCCRules::RdmUseV(AXGearCCPawn* P)
+void UXGearCCRules::RdmUseV(AXGearCCPawn* P, bool bSkipPan)
 {
 	FXGearCCRdmState& S = P->RdmS;
 	bool bHasV = false;
@@ -492,6 +493,7 @@ void UXGearCCRules::RdmUseV(AXGearCCPawn* P)
 		const Rdm::FItem* It = Rdm::Find(Item);
 		if (!It || It->Use != Rdm::UseV) { continue; }
 		bHasV = true;
+		if (bSkipPan && Item == 5) { continue; }   // 🔴 段 5b A-1: 加速パネルは刻みの先読みの道が置く（この押しを刻みが受けなかった = 置けない所・0.5 秒の内）= ここでは使わない
 		if (!InPlay() || !RdmCond(P, Item)) { continue; }
 		PouchRemove(S, i);
 		++S.UseVN;
@@ -503,6 +505,40 @@ void UXGearCCRules::RdmUseV(AXGearCCPawn* P)
 		++S.Deny; S.DenyWhy = 6; ++S.DenyN[6]; ++RdmDenyAllN;
 		if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: V = 退けた（6 %s）｜ ポーチ [%s]・倒れている %d"), MatchT(), *P->NameTag, RdmWhyStr(6), *PouchStr(S), P->bDead ? 1 : 0); }
 	}
+}
+
+// 🔴 段 5b A-1（DESIGN_ri1.md §16.20 A-1・J の F2）: 運動の刻み（PanVStep）が受けた V の加速パネルを、規則が確かめる。
+//    確かめ = 得点が動く相・生きている・ポーチに加速パネルが在る・押した刻みの位置（PanOwnX / Y）が置ける所（PlaceWhy = 表 + 下に床 + 動く物の上でない）。
+//    通る = ポーチから消す・チームの上限・押した刻みの位置と向きに 1 枚 ／ 退ける = Q の取り消しと同じ道 + 理由 6。壊す口 16 = 置けなくても使う（V の道と同じ口）
+void UXGearCCRules::RdmPanFromStep(AXGearCCPawn* P)
+{
+	if (!P || !P->Move) { return; }
+	UXGearCCMovement* M = P->Move;
+	FXGearCCRdmState& S = P->RdmS;
+	const Rdm::FItem* It = Rdm::Find(5);
+	int32 At = -1;
+	for (int32 i = 0; i < Rdm::PouchMax; ++i) { if (S.Pouch[i] == uint8(5 + 1)) { At = i; break; } }
+	const FVector L(M->PanOwnX, M->PanOwnY, P->GetActorLocation().Z);
+	const TCHAR* Why = nullptr;
+	if (!It) { Why = TEXT("品が無い"); }
+	else if (!InPlay()) { Why = TEXT("得点が動かない相"); }
+	else if (P->bDead) { Why = TEXT("倒れている"); }
+	else if (At < 0) { Why = TEXT("ポーチに加速パネルが無い"); }
+	else if (RdmBugNow() != 16) { Why = PlaceWhy(P, L); }
+	if (Why)
+	{
+		RdmPanelStepCancel(P);
+		++S.Deny; S.DenyWhy = 6; ++S.DenyN[6]; ++RdmDenyAllN;
+		if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: V = 刻みが受けた加速パネルを退けた（%s）= 取り消し・理由 6 ｜ ポーチ [%s]・倒れている %d ｜ 通し 置いた %d・退けた %d"), MatchT(), *P->NameTag, Why, *PouchStr(S), P->bDead ? 1 : 0, RdmPanVN, RdmPanVRejN); }
+		return;
+	}
+	PouchRemove(S, At);
+	++S.UseVN;
+	RdmPanelStepPlace(P);
+	if ((It->Flags & Rdm::FRole) != 0) { S.LastRoleUseT = Now(); }
+	++S.UseSeq; S.UseItem = uint8(5 + 1);
+	++S.UsedN[FMath::Clamp(Rdm::IndexOf(5), 0, 11)];
+	if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 使った %s（V で・刻みの先読み）｜ ポーチ [%s] ｜ 通し 置いた %d・退けた %d"), MatchT(), *P->NameTag, It->Key, *PouchStr(S), RdmPanVN, RdmPanVRejN); }
 }
 
 // 🔴 段 5a（DESIGN_ri1.md §16.19 D-3・D-4）: 置く物を今 足元に置けるか = 加速パネルの Q の道（TryPlacePanel）と同じ確かめ。3 つの置く物（加速パネル・センサー・ビーコン）が同じ関数を読む
@@ -607,7 +643,7 @@ void UXGearCCRules::RdmBegin()
 {
 	bRdmCfgRead = false; bRdmStartGiven = false; RdmCfgV = 0; RdmLastSec = -1; RdmMinN = 0; RdmLogN = 0;
 	RdmBuyN = 0; RdmDenyAllN = 0; RdmAutoAllN = 0; RdmHgN = 0; RdmHoldDoneN = 0; RdmHoldDeadN = 0; RdmHoldResetN = 0;
-	RdmKitN = 0; RdmKitWalls = 0; RdmKitDomes = 0; RdmKitHp = 0.f; RdmKitSecAdded = 0.f; RdmDepHits = 0; RdmSenSeenN = 0; RdmPanN = 0; RdmBrkN = 0; RdmDepMax = 0;
+	RdmKitN = 0; RdmKitWalls = 0; RdmKitDomes = 0; RdmKitHp = 0.f; RdmKitSecAdded = 0.f; RdmDepHits = 0; RdmSenSeenN = 0; RdmPanN = 0; RdmBrkN = 0; RdmDepMax = 0; RdmPanVN = 0; RdmPanVRejN = 0;
 	for (int32 i = 0; i < 2; ++i) { RdmDepPlaced[i] = 0; RdmDepBroken[i] = 0; RdmDepReplaced[i] = 0; }
 	for (FHome& H : Homes)
 	{
@@ -654,7 +690,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: 値段の組と試しの行を読んだ回り = ここで並びが決まる（枠は RdmBegin が 0 にしたまま = 0 を 0 にするだけ。秒読みの間は枠を置かない = 実装の監査 1 巡目 3-2）
 		bRdmStartGiven = true;   // 始めに足す額は 1 試合に 1 回（途中で切 → 入 でもう一度 足さない）
 		RdmSyncBug();
-		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）
+		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); Pq->RdmS.PanVSeen = Pq->Move->PanVStarts; } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）。🔴 段 5b A-1: 刻みが受けた V の数も今の値から
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f ストアが入（口 %d）: 値段の組 %d（コンデンサ %d・メガコンデンサ %d・砂時計 %d）・試しの行 %d・入り %d /秒・始めに足す額 %d ｜ 長押し %d 刻み・ポーチ %d つ・間 %.1f 秒"),
 		       MatchT(), RRi, RdmCfgV & 1, RdmPrice(0), RdmPrice(1), RdmPrice(2), (RdmCfgV & 2) ? 1 : 0, Rdm::IncomePerSec, Start, Rdm::HoldSteps, Rdm::PouchMax, Rdm::PouchGapSec);
 	}
@@ -724,10 +760,17 @@ void UXGearCCRules::TickRedeem(float Dt)
 			M->RdmFullItem = 0; M->RdmFullN = 0; M->RdmFullGuessN = 0;
 			RdmBuy(P, Item, 0);   // 人の長押し = 枠を通る（旗 0）
 		}
+		// 🔴 段 5b A-1: 運動の刻みが V の加速パネルを受けた（変わり目）= ここで確かめる。同じ押しを下の V の道でもう一度使わない
+		if (M->PanVStarts != S.PanVSeen)
+		{
+			S.PanVSeen = M->PanVStarts;
+			M->RdmUseEdge = 0;
+			RdmPanFromStep(P);
+		}
 		if (M->RdmUseEdge > 0)
 		{
 			M->RdmUseEdge = 0;   // 同じ回りに何度立っていても 1 回（1 回りに 1 つ）
-			RdmUseV(P);
+			RdmUseV(P, M->bPanVOn);   // 先読みが入 = 加速パネルは刻みの道が置く（ここへ来た = 刻みが受けなかった押し）
 		}
 		// ポーチの回りの見張り: 先頭から・条件を満たした最初の「条件で自動」の品を 1 つ（1 回りに 1 つ・前に使ってから 0.8 秒）。倒れている持ち主は「倒れている間も働く」品だけ
 		if (InPlay())
@@ -762,6 +805,12 @@ void UXGearCCRules::TickRedeem(float Dt)
 		// 🔴 段 5a（§16.19 D-5）: 敵のノイズビーコンの中に居るか（生きている機体だけ・分身はこの輪の頭で飛ばしている = 立たない）→ 持ち主だけの欄 RdmFx のビット 4
 		S.bJam = (RRi & 32) != 0 && !P->bDead && RdmInFoeBeacon(P);
 		if (S.bJam) { S.JamSec += Dt; }
+		// 🔴 段 5b A-1: 運動の欄 PanStock = ポーチの加速パネルの数（違う時だけ書く・先読みが切の間は 0 のまま）。押した刻みは運動が先に 1 減らしている = 置けた回りは同じ数・退けた回りはここで戻る
+		{
+			int32 Np = 0;
+			if (M->bPanVOn) { for (int32 i = 0; i < Rdm::PouchMax; ++i) { if (S.Pouch[i] == uint8(5 + 1)) { ++Np; } } }
+			if (M->PanStock != Np) { M->PanStock = Np; }
+		}
 		// 3. 持ち主だけの欄へ写す
 		RdmNet(P, false);
 	}

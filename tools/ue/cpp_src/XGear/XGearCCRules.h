@@ -315,7 +315,11 @@ private:
 	float RdmHgShrink(const class AXGearCCPawn* P) const;         // 砂時計が今 縮められる秒
 	void RdmApply(class AXGearCCPawn* P, int32 Item, const TCHAR* How);   // 効き目
 	void RdmOnKill(class AXGearCCPawn* Target, class AXGearCCPawn* From = nullptr);   // 出来事の見張り（Kill の中・復帰の待ちを決めた直後）。From = 倒した機体（記録 M11）
-	void RdmUseV(class AXGearCCPawn* P);                          // V = いちばん古い「今使える」V の品
+	void RdmUseV(class AXGearCCPawn* P, bool bSkipPan = false);   // V = いちばん古い「今使える」V の品。🔴 段 5b A-1: bSkipPan = 加速パネルは使わない（刻みの先読みの道が置く = TickRedeem の留めの道だけが真で呼ぶ）
+	void RdmPanFromStep(class AXGearCCPawn* P);                   // 🔴 段 5b A-1: 運動の刻みが受けた V の加速パネルを確かめる（通る = ポーチから消して押した刻みの位置に置く / 退ける = 取り消して理由 6）
+	void RdmPanelStepPlace(class AXGearCCPawn* P);                // 　その 2 つの道（区画と運動の欄を書く = XGearCCSkills.cpp）
+	void RdmPanelStepCancel(class AXGearCCPawn* P);
+	int32 RdmPanVN = 0, RdmPanVRejN = 0;                          // 計器: 先読みの道で置いた・規則が退けた
 	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
 	const TCHAR* PlaceWhy(const class AXGearCCPawn* P, const FVector& L) const;   // 🔴 段 5b A-6: 置ける場所の式（1 か所）= 置けない理由の字 / 置ける = nullptr。Q の道（TryPlacePanel のビット 128 の道）・品の 3 つ（RdmCanPlace）・品のパネルの先読み（RdmPanFromStep）が読む
 	void RdmPlacePanel(class AXGearCCPawn* P);                    // 🔴 段 5a: 品の加速パネル = その回りの機体の位置と向きに 1 枚（上限は Q の道と同じ関数）+ 置いた本人が踏める 0.5 秒

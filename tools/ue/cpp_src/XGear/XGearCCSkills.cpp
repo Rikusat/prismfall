@@ -1438,6 +1438,35 @@ void UXGearCCRules::RdmPlacePanel(AXGearCCPawn* P)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル（品）%s（盤面 %.1f, %.1f・向き %.0f°）"), MatchT(), *P->GetName(), Mp.X, Mp.Y, Yaw);
 }
 
+// 🔴 段 5b A-1（DESIGN_ri1.md §16.20 A-1・J）: 品の加速パネルの先読み = 運動の刻み（PanVStep）が受けた V を、規則（XGearCCRedeem.cpp の RdmPanFromStep）が確かめた後の 2 つの道。
+//    区画と運動の欄を書くのはこのファイルだけ（網の線 N-1）。
+//    置く = 押した刻みの位置と向き（PanOwnX / Y / Yaw = 両側が同じ刻みに書いた値）に 1 枚。運動の欄には書かない（押した刻みからもう踏めている）
+void UXGearCCRules::RdmPanelStepPlace(AXGearCCPawn* P)
+{
+	if (!P || !GS || !P->Move) { return; }
+	UXGearCCMovement* M = P->Move;
+	const FVector Ln = P->GetActorLocation();
+	const FVector L(M->PanOwnX, M->PanOwnY, Ln.Z);
+	PanelCapDrop(P->Team);
+	AddPanel(P->Team, L, M->PanOwnYaw, Tune::PanelLifeSec, P);
+	M->PanUndoStep = -1;   // 置けた = この押しの控えは要らない
+	++TunePanelsMade; ++RdmPanN; ++RdmPanVN;
+	const FVector2D Mp = UXGearCCBoard::WorldToMap(L);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 加速パネル（品・押した刻みの位置）%s（盤面 %.1f, %.1f・向き %.0f°）｜ 今の位置との差 %.0f cm ｜ 通し %d 枚"), MatchT(), *P->GetName(), Mp.X, Mp.Y, M->PanOwnYaw, float(FVector::Dist2D(L, Ln)), RdmPanVN);
+}
+
+//    退ける = Q の取り消し（TryPlacePanel の Cancel）と同じ: 押した刻みが上げた速さと頭打ち・加速の残り・入りの蹴り・仮のパネルを消す。再使用（PanCdT）には触らない（品に再使用は無い）
+void UXGearCCRules::RdmPanelStepCancel(AXGearCCPawn* P)
+{
+	if (!P || !P->Move) { return; }
+	UXGearCCMovement* M = P->Move;
+	if (!XGearCCCfg::RigPanelNoUndo()) { M->PanRejectUndo(); }
+	M->PanT = M->PanPrevT;
+	if (M->PanPrevT <= 0.f && M->ExtT > 0.f && FMath::IsNearlyEqual(M->ExtT0, Tune::PanelKickSec, 0.001f)) { M->ExtT = 0.f; }
+	M->PanOwnT = 0.f;
+	++RdmPanVRejN;
+}
+
 // 🔴 docs/78 §5z-15・§5z-16: サポートの Q = 加速パネル。使った時に自分も加速（置いた場所の上に居る = TickPanels が同じ回りで踏んだ扱いにする）
 void UXGearCCRules::TryPlacePanel(AXGearCCPawn* P, bool bCan)
 {

@@ -112,6 +112,7 @@ struct FXGearCCRdmState
 	int32 SlotSkipN = 0; uint8 SlotStuck[3] = { 0, 0, 0 };   // 🔴 段 5a: 計器 = 砂時計を飛ばして次の品を出した回数 / 出せる品が無くて待っている空の枠（記録を 1 回だけ出す印）
 	float GapWaitSec = 0.f; int32 GapWaitN = 0; bool bGapWait = false;   // 計器（B-2）: 条件を満たしたポーチの品が 0.8 秒の間で待った秒・その回数
 	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
+	int32 PanVSeen = 0;   // 🔴 RI1 段 5b A-1: 規則が読んだ「刻みが V を受けた回数」（運動の PanVStarts と違う = この回りに確かめる）
 	// 記録（M1・M2・M3・M8・M12）
 	int32 In = 0, Out = 0, Rig = 0;
 	int32 Bought[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // 品の表の行ごと（static_assert = XGearCCRedeem.cpp）
@@ -246,6 +247,7 @@ struct FXGearCCNetOwn
 	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
 	UPROPERTY() int32 StakeSlowClk = 0;   // 🔴 RI1 段 2: 杭の減速が続く刻みの時計の終わり（運動の状態・持ち主だけ）
 	UPROPERTY() uint8 StakeSlowPct = 0;   // 杭の減速の倍率 %
+	UPROPERTY() uint8 PanV = 0;           // 🔴 RI1 段 5b A-1: 品の加速パネルの先読み（持ち主だけ・変わった時だけ）= ビット 0〜1 ポーチの加速パネルの数 / ビット 2 前の刻みの V。先読みが切（bPanVOn 偽）= いつも 0
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -294,6 +296,7 @@ struct FXGearCCNetState
 	UPROPERTY() uint8 PReturnN = 0;   // 🔴 tune9 段 1: 型 1 の Shift を離した後の窓（刻みの数・持ち主だけ）。前の刻みの Shift = Flags2 の 32
 	UPROPERTY() int32 StakeSlowClk = 0;   // 🔴 RI1 段 2: 杭の減速が続く刻みの時計の終わり（運動の状態・持ち主だけ）
 	UPROPERTY() uint8 StakeSlowPct = 0;   // 杭の減速の倍率 %
+	UPROPERTY() uint8 PanV = 0;           // 🔴 RI1 段 5b A-1: 品の加速パネルの先読み（持ち主だけ・変わった時だけ）= ビット 0〜1 ポーチの加速パネルの数 / ビット 2 前の刻みの V。先読みが切（bPanVOn 偽）= いつも 0
 };
 
 // 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 J の 1）: 手元の区画の鍵（見えと音が「同じ区画か」を見る）= 位置 + 終わりの時刻 + 種類。
