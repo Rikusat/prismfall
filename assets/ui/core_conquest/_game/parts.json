@@ -10210,6 +10210,141 @@
    ]
   },
   {
+   "id": "H4I_breacher",
+   "kind": "h4",
+   "pot": true,
+   "hver": "h4m",
+   "src": "assets/ui/core_conquest/hud4_role_items/XGEAR_HUD4_item_breacher.png",
+   "src_sha": "2573549db39cd3f4",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    29,
+    7,
+    229,
+    249
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4I_breacher",
+     "w": 256,
+     "h": 256,
+     "kb": 131,
+     "sha": "4d68b37c839c77fa"
+    }
+   ]
+  },
+  {
+   "id": "H4I_repair_kit",
+   "kind": "h4",
+   "pot": true,
+   "hver": "h4m",
+   "src": "assets/ui/core_conquest/hud4_role_items/XGEAR_HUD4_item_repair_kit.png",
+   "src_sha": "03f97b83404c09f4",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    15,
+    6,
+    241,
+    250
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4I_repair_kit",
+     "w": 256,
+     "h": 256,
+     "kb": 147,
+     "sha": "c3f9eddc672defa0"
+    }
+   ]
+  },
+  {
+   "id": "H4I_boost_pad",
+   "kind": "h4",
+   "pot": true,
+   "hver": "h4m",
+   "src": "assets/ui/core_conquest/hud4_role_items/XGEAR_HUD4_item_boost_pad.png",
+   "src_sha": "68caff730a983013",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    7,
+    37,
+    248,
+    219
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4I_boost_pad",
+     "w": 256,
+     "h": 256,
+     "kb": 129,
+     "sha": "76cfbe408914fd5b"
+    }
+   ]
+  },
+  {
+   "id": "H4I_watch_sensor",
+   "kind": "h4",
+   "pot": true,
+   "hver": "h4m",
+   "src": "assets/ui/core_conquest/hud4_role_items/XGEAR_HUD4_item_watch_sensor.png",
+   "src_sha": "b75aceb46b463b30",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    35,
+    7,
+    221,
+    249
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4I_watch_sensor",
+     "w": 256,
+     "h": 256,
+     "kb": 142,
+     "sha": "042e45706de8c2b9"
+    }
+   ]
+  },
+  {
+   "id": "H4I_noise_beacon",
+   "kind": "h4",
+   "pot": true,
+   "hver": "h4m",
+   "src": "assets/ui/core_conquest/hud4_role_items/XGEAR_HUD4_item_noise_beacon.png",
+   "src_sha": "03aba0da37928537",
+   "src_px": [
+    512,
+    512
+   ],
+   "box": [
+    46,
+    6,
+    211,
+    250
+   ],
+   "files": [
+    {
+     "name": "T_CC_H4I_noise_beacon",
+     "w": 256,
+     "h": 256,
+     "kb": 127,
+     "sha": "619b23e66b644f86"
+    }
+   ]
+  },
+  {
    "id": "H4_store_info_panel",
    "kind": "h4",
    "pot": false,
