@@ -1021,6 +1021,34 @@ bool UXGearCCRules::TickTestRi()
 		{
 			// 延びた終わりの時刻の後 = 寿命で消えた（手元の「割れた」の計器は [CC-FX2] の行で読む = 既定で 0・壊す口 23 で 1）
 			Chk(FieldOf(3, Df) == INDEX_NONE && Tn > GRi.RdT[11] + 5.f, TEXT("天蓋が寿命で消えた（延びた終わりの時刻の後）"), FString::Printf(TEXT("区画 %d（-1）・元の終わりから %+.2f 秒"), FieldOf(3, Df), Tn - GRi.RdT[11]));
+			Put(Sp, GRi.C + Rt * 600.f, GRi.Yaw);
+			Put(E, GRi.C - Rt * 1500.f, GRi.Yaw);   // 当てる側は拠点の安全地帯の外
+			ShieldGrant(Sp, Ri::ShieldMax);
+			GRi.RdT[8] = Tl; GRi.Step = 20;
+		}
+		else if (GRi.Step == 20 && Tl >= GRi.RdT[8] + 0.6f)
+		{
+			// 🔴 段 5a D（試しの品 62・63 が見ていた事を本物の V の品で）
+			const int32 N0 = (Ss.Pouch[0] != 0 ? 1 : 0) + (Ss.Pouch[1] != 0 ? 1 : 0) + (Ss.Pouch[2] != 0 ? 1 : 0);
+			const int32 R0 = BuyR(Sp, 5, Rdm::BuyNoSlot), R1 = BuyR(Sp, 5, Rdm::BuyNoSlot), R2 = BuyR(Sp, 5, Rdm::BuyNoSlot);
+			const int32 H0 = Ss.Hash, D5 = Ss.DenyN[5];
+			const int32 R3 = BuyR(Sp, 5, Rdm::BuyNoSlot);
+			Chk(N0 == 0 && !Sp->bDead && R0 == 0 && R1 == 0 && R2 == 0 && R3 == 5 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 6 && Ss.Hash == H0 && Ss.DenyN[5] == D5 + 1, TEXT("V の品もポーチが埋まっていれば買えない（理由 5・払わない）"),
+			    FString::Printf(TEXT("始めのポーチ %d 個・倒れている %d・返り %d %d %d %d（0 0 0 5）・ポーチ %d %d %d（6 6 6）・残高 %d → %d・理由 5 の回数 %d → %d"), N0, Sp->bDead ? 1 : 0, R0, R1, R2, R3, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2]), H0, Ss.Hash, D5, Ss.DenyN[5]));
+			const int32 Uv = Ss.UseVN, Pm = RdmPanN;
+			RdmUseV(Sp);
+			Chk(Ss.UseVN == Uv + 1 && RdmPanN == Pm + 1 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 0, TEXT("V = 1 回に 1 つ（いちばん古い V の品）・残りは左へ詰まる"),
+			    FString::Printf(TEXT("V で使った %d → %d・品のパネル %d → %d・ポーチ %d %d %d（6 6 0）"), Uv, Ss.UseVN, Pm, RdmPanN, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2])));
+			const int32 Au = Ss.AutoN;
+			const int32 R4 = BuyR(Sp, 0, Rdm::BuyNoSlot);
+			Chk(R4 == 0 && Ss.Pouch[2] == 1 && Ss.AutoN == Au, TEXT("シールドが満 = コンデンサはポーチで待つ（前に V の品が 2 つ）"), FString::Printf(TEXT("返り %d・ポーチ %d %d %d（6 6 1）・自動で働いた %d → %d"), R4, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2]), Au, Ss.AutoN));
+			ApplyDamage(Sp, 300.f, E, TEXT("台本 81"));   // シールド 600 → 300 = コンデンサの条件（≤ 540）を満たす
+			GRi.RdI[1] = Ss.AutoN; GRi.RdT[8] = Tl; GRi.Step = 21;
+		}
+		else if (GRi.Step == 21 && Tl >= GRi.RdT[8] + 0.4f)
+		{
+			Chk(Ss.AutoN == GRi.RdI[1] + 1 && Ss.Pouch[0] == 6 && Ss.Pouch[1] == 6 && Ss.Pouch[2] == 0 && Ss.UsedN[FMath::Clamp(Rdm::IndexOf(0), 0, 11)] >= 1, TEXT("前に V の品が在っても、後ろのコンデンサが働く（先の品が後ろの品を止めない）"),
+			    FString::Printf(TEXT("自動で働いた %d → %d・ポーチ %d %d %d（6 6 0 = V の品 2 つは残る）"), GRi.RdI[1], Ss.AutoN, int32(Ss.Pouch[0]), int32(Ss.Pouch[1]), int32(Ss.Pouch[2])));
 			End(TEXT("口の 32 が入"));
 		}
 		return true;
@@ -1068,7 +1096,7 @@ bool UXGearCCRules::TickTestRi()
 		if (!A->bDead) { A->SetDrive(0.f, 0.f, true); Quiet(A); }
 		if (!E->bDead) { E->SetDrive(0.f, 0.f, true); Quiet(E); }
 		const float Tl = Tn - GRi.ShT0;
-		const bool bOn16 = (RRi & 16) != 0, bSh = (RRi & 8) != 0, bTest = (RdmCfgV & 2) != 0;
+		const bool bOn16 = (RRi & 16) != 0, bSh = (RRi & 8) != 0, bTest = false;   /* 🔴 段 5a D: 試しの行（62・63）は行ごと消した = この枝は通らない（同じ事は台本 81 が本物の品で見る）*/
 		const int32 PrC = (RdmCfgV & 1) ? 300 : 3000, PrM = (RdmCfgV & 1) ? 800 : 8000, PrH = (RdmCfgV & 1) ? 1200 : 12000, PrT = (RdmCfgV & 1) ? 600 : 6000;
 		const int32 IdC = 1, IdM = 2, IdH = 3, IdV = 64;   // ポーチの口の値 = 品の番号 + 1
 		const FXGearCCRdmState& S = A->RdmS;   // 読むだけ（書くのは規則 = XGearCCRedeem.cpp）

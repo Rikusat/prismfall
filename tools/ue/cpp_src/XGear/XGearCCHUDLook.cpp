@@ -4684,8 +4684,6 @@ namespace
 		case 5: Jp = TEXT("加速パネル"); Fx = TEXT("足元に加速パネルを 1 枚 置く"); How = TEXT("ポーチに入る ・ 地上で V"); How2 = TEXT("チームで 3 枚まで"); break;
 		case 6: Jp = TEXT("監視センサー"); Fx = FString::Printf(TEXT("半径 %d m の敵を地図に映す"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 透明は映らない"), FMath::RoundToInt(It.P[1])); break;
 		case 7: Jp = TEXT("ノイズビーコン"); Fx = FString::Printf(TEXT("半径 %d m の敵の地図と印を止める"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 弾で壊れる"), FMath::RoundToInt(It.P[1])); break;
-		case 62: Jp = TEXT("試しの品（その場）"); Fx = TEXT("買った瞬間に使う（記録だけ）"); How = TEXT("倒れている間は買えない"); break;
-		case 63: Jp = TEXT("試しの品（V）"); Fx = TEXT("V で使う（記録だけ）"); How = TEXT("ポーチに入る ・ 地上で V"); break;
 		default: Jp = TEXT("?"); Fx.Reset(); How.Reset(); break;
 		}
 	}
@@ -4710,6 +4708,7 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 {
 	using namespace XGearCCHudPartsGen;
 	namespace Rdm = XGearCC::Rdm;
+	if (PartHidden(8192)) { return; }   // 🔴 段 5a D（台帳 C-472）: はみ出しの監査の隠す口 = ストアの見えを丸ごと描かない（撮る口 17 が同じ瞬間の 有り / 無し を撮る）
 	const float H = Canvas->ClipY, W = Canvas->ClipX, U = H / 900.f, Kp = H / 941.f;
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	const float Slow = FMath::Max(0.05f, XGearCCCfg::StoreFlySlow());
@@ -4850,6 +4849,16 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const float DenyA = (DenyAge >= 0.f && DenyAge < 1.6f) ? FMath::Clamp((1.6f - DenyAge) / 0.35f, 0.f, 1.f) : 0.f;
 	// 🔴 段 4b（B-6）: 値段の行（中心 +17・字 17 × Ks）に掛からない所へ = 行の下端 + 字の半分 + 余白（前 = +40 × Ks の固定 = 少し掛かった）
 	const float DenyY = Ly0 + Lh + (30.f * Ks + 14.f) * U;
+	// 🔴 段 5a D（台帳 C-472）: はみ出しの道具（tools/ui/xgear_ui_bleed_store.py）が読む「決めた形」= 閉じた時のストアの箱 2 つ（右上 = 残高の板 + 3 枠 + 値段 + 退けた理由の 1 行 / 左下 = POUCH の字 + 口 3 つ + 砂時計の印）。
+	//   R の画面は全画面の暗い幕 = 形が無い（測らない）。買ってポーチへ飛ぶ弧・使われた時の膨らみは、動いている間だけ箱の外へ出る = 撮る瞬間に入れない
+	if (!bOpen)
+	{
+		const float Tx0 = W - Mr - 2.f * Pitch - Lw - 30.f * U * Ks;
+		RectLog(TEXT("STORE_TOP"), TEXT("store"), Tx0, 0.f, W - Tx0, DenyY + 14.f * U);
+		const float Px0 = SlotX0(0) - 6.f * Kp, Px1 = SlotX0(3) + 4.f * Kp + ((HgFx != 0) ? (52.f * Ss + 200.f * U) : 0.f);
+		RectLog(TEXT("STORE_POUCH"), TEXT("store"), Px0, 600.f * Kp, Px1 - Px0, SlotY0 + 94.f * Ss - 600.f * Kp);
+		if (GXGearCCHudAuditBad & 128) { LTile(Canvas, Px1 + 8.f * Kp, SlotY0 + 20.f * Ss, 26.f * Kp, 40.f * Ss, FLinearColor(1.f, 0.22f, 0.18f, 0.60f)); }   // 陰性対照 = ポーチの箱の右の外へ赤い板（道具が名指しで落とす事を見る）
+	}
 	if (DenyA > 0.01f && !bOpen && S.DenyWhy != 6) { H4Text(Canvas, W - Mr, DenyY, RdmWhyTx(S.DenyWhy), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 14.f * U, 2); }
 	// ② 残高の板
 	{

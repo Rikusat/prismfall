@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """RI1 段 4・4b: ストア（口 16）の実キーのリグ（xgear.CCStoreRigKeys）の記録を突き合わせる。UE なし。
-  py -3 -X utf8 tools/net/xgear_rdm_store_check.py <ue.log> [--selftest]
+  py -3 -X utf8 tools/net/xgear_rdm_store_check.py <ue.log> [--selftest] [--role brk|kit|pan|sen|bea]
+  --role = 人の機体のロールの専用アイテム（口 32 が入のランで枠 3 に出る品。🔴 段 5a D: 試しの品 t_now・t_v は行ごと消した = 枠 3 は本物の専用アイテムで見る）
   読む行 = [CC-STORE-RIG]（リグが入れたキー）・[CC-STORE] 口 16:（手元）・[CC-RDM]（規則）。スタンドアロンの 1 本の記録（3 つが同じログに並ぶ）。
   行:
     1 リグが手を読んだ・並びの式の確かめ（エンジンの中）が ✅ で 🔴 が 0
@@ -22,13 +23,14 @@ import io
 import re
 import sys
 
-ORDER = ["cond", "mega", "t_now", "hglass", "t_v"]   # 品の表の順（XGearCC::Rdm::Items）
-NUM = {"cond": 0, "mega": 1, "hglass": 2, "t_now": 62, "t_v": 63}   # 品の番号（規則の「満ちた」の行）
+ORDER = ["cond", "mega", "hglass"]   # 品の表の順（XGearCC::Rdm::Items）。--role が在れば、その専用アイテムを後ろに足す（main）
+ROLE_ITEMS = ("brk", "kit", "pan", "sen", "bea")
+NUM = {"cond": 0, "mega": 1, "hglass": 2, "brk": 3, "kit": 4, "pan": 5, "sen": 6, "bea": 7}   # 品の番号（規則の「満ちた」の行）
 NROW = 11
 SKIPS = [0]   # 🔴 段 5a: 直前の check() が数えた「砂時計を飛ばした」回数（行 2 の後ろに出す）
 
 
-SLOT = {"cond": 1, "mega": 2, "hglass": 2, "t_now": 3, "t_v": 3}   # 🔴 段 5a（docs/100 §19 の 1）: 品の表の列 Slot = その品が出る枠（1〜3）
+SLOT = {"cond": 1, "mega": 2, "hglass": 2, "brk": 3, "kit": 3, "pan": 3, "sen": 3, "bea": 3}   # 🔴 段 5a（docs/100 §19 の 1）: 品の表の列 Slot = その品が出る枠（1〜3）
 
 
 def next_in_slot(line, cur, skip):
@@ -116,7 +118,7 @@ def check(text):
             # 並びを決めるのは規則の行（手元の「初めて」の行は、値段の組と試しの行が届く前に出る事が在る = 試しの行 0 と書く）
             m = re.search(r"ストアが入（口 (\d+)）.*?試しの行 (\d)", k[1])
             if m:
-                line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and ((int(m.group(1)) & 8) != 0 or x not in ("cond", "mega"))]
+                line = [x for x in ORDER if (x not in ROLE_ITEMS or (int(m.group(1)) & 32) != 0) and ((int(m.group(1)) & 8) != 0 or x not in ("cond", "mega"))]
             # 🔴 段 5a: 砂時計の効果を持っているか（人の機体 = PILOT の規則の行で追う）
             if " PILOT: hglass の効果を持った" in k[1]:
                 eff = True
@@ -136,7 +138,7 @@ def check(text):
             slots = m.group(1).split("・")
             held = [None, None, None]
             if line is None:
-                line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and (m.group(3) == "1" or x not in ("cond", "mega"))]
+                line = [x for x in ORDER if (m.group(3) == "1" or x not in ("cond", "mega"))]
             continue
         m = re.search(r"(\d) キーを離した（(\d+) ms・満ちる前）= 何も起きない（枠 \[(.+?)\] のまま）", s)
         if m and slots is not None:
@@ -294,10 +296,10 @@ def selftest(text):
     cases = [
         (1, sub(r"並びの式の確かめ（(.+?)）: ✅ 同じ", r"並びの式の確かめ（\1）: 🔴 違う")),
         (2, sub(r"（空が届いてから [\d.]+ 秒）", "（空が届いてから 3.10 秒）")),                                   # 5 秒より早く品が出た
-        (2, sub(r"(番の枠が替わった（サーバーの欄）空（待っている） → )(\w+)( = \[)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond") + m.group(3))),   # 次の品が式と違う
+        (2, sub(r"(番の枠が替わった（サーバーの欄）空（待っている） → )(\w+)( = \[)", lambda m: m.group(1) + ("hglass" if m.group(2) != "hglass" else "cond") + m.group(3))),   # 次の品が式と違う
         (2, sub(r"(番の枠が替わった（サーバーの欄）)(\w+) → 空（次の品を待っている）", lambda m: m.group(1) + m.group(2) + " → " + ("mega" if m.group(2) != "mega" else "cond"))),   # 買った枠が空にならず、別の品に替わった
         (2, re.sub(r"[^\n]* PILOT: hglass の効果を持った[^\n]*\n", "", text)),   # 🔴 段 5a: 効果を持った行を消す = 道具は「砂時計が出るはず」と読む = 飛ばした所が 🔴（記録に飛ばした所が無ければ当たらない = 手が足りない）
-        (3, sub(r"(キーを離した（\d+ ms・満ちる前）= 何も起きない（枠 \[)(\w+|-)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond"))),   # タップで品が替わった
+        (3, sub(r"(キーを離した（\d+ ms・満ちる前）= 何も起きない（枠 \[)(\w+|-)", lambda m: m.group(1) + ("hglass" if m.group(2) != "hglass" else "cond"))),   # タップで品が替わった
         (3, None),
         (11, None),
         (4, sub(r"(口 16: 買えた（[^）]*）品 \w+ = (?:その場で使った|ポーチへ) ｜ 残高 )(-?\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 50))),
@@ -349,6 +351,13 @@ def main():
     a = sys.argv[1:]
     st = "--selftest" in a
     a = [x for x in a if x != "--selftest"]
+    if "--role" in a:
+        i = a.index("--role")
+        if i + 1 >= len(a) or a[i + 1] not in ROLE_ITEMS:
+            print("🔴 --role は %s のどれか" % "・".join(ROLE_ITEMS))
+            return 2
+        ORDER.append(a[i + 1])
+        del a[i:i + 2]
     if len(a) != 1:
         print(__doc__)
         return 2

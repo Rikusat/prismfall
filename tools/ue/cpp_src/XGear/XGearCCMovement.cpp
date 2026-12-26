@@ -2001,6 +2001,8 @@ void UXGearCCMovement::RdmCountStep()
 {
 	const bool bReal = bStepReal;
 	bStepReal = false;   // 次の刻みは、入力を置く所が立て直す
+	if (bReal && bRdmBuy) { ++RdmInBuyN; if (bRdmNeedRel && !(RdmRelItem != 0 && RdmItem != RdmRelItem)) { ++RdmInHeldN; } }   // 🔴 段 5a D: 計器（届いた・離すまで数えないで数えなかった）
+	if (bReal && bRdmUse) { ++RdmInUseN; }
 	if (!bRdmBuy)
 	{
 		RdmHoldN = 0; RdmHoldGuessN = 0; RdmHoldItem = 0;

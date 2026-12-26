@@ -50,7 +50,7 @@ def load(src):
 
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
-RD_USEV = {"XGearCCRedeem.cpp": 3, "XGearCCTestRi.cpp": 7, "XGearCCRules.h": 1}
+RD_USEV = {"XGearCCRedeem.cpp": 3, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}
 
 
 def count(files, names, pat):
@@ -487,7 +487,7 @@ def audit(src, reg):
                 if st:
                     st.pop()
         return any(x.startswith("#if !UE_BUILD_SHIPPING") for x in st)
-    for cv_ in ("CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys", "CCStoreEmpty", "CCStoreFx"):
+    for cv_ in ("CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys", "CCStoreEmpty", "CCStoreFx"):
         hit_ = [(f, m_.start()) for f in sorted(F) for m_ in re.finditer(r'TEXT\("xgear\.%s"\)\s*,' % cv_, F[f])]
         if len(hit_) != 1:
             bad.append("試しの口 xgear.%s を登録する所が %d つ（1 つのはず）" % (cv_, len(hit_)))
@@ -495,10 +495,25 @@ def audit(src, reg):
             bad.append("試しの口 xgear.%s（%s）が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の中に無い" % (cv_, hit_[0][0]))
     tu_ = F.get("XGearCCTuning.h", "")
     trow_ = [m_.start() for m_ in re.finditer(r"\{\s*6[23]\s*,\s*TEXT\(", tu_)]
-    if len(trow_) != 2 or not all(_guard(tu_, x) for x in trow_):
-        bad.append("品の表の試しの行（62・63）が 2 つでないか、出荷の版の囲いの中に無い（%d 行）" % len(trow_))
-    if len(re.findall(r"\bFTestRow\b", tu_)) != 4:   # 定義 1 + 行 2 + 手元の並びの式 ShownFor の 1（ビルド 3）
-        bad.append("旗 FTestRow の付いた行が 2 つでない（定義 1 + 行 2 + 並びの式 1 のはず = %d）" % len(re.findall(r"\bFTestRow\b", tu_)))
+    # 🔴 RI1 段 5a D（Rb 2026-12-26）: 試しの品 2 つ（62・63）は行ごと消した = 行・旗・口・並びのビットが 1 つも残っていない事
+    if trow_:
+        bad.append("品の表に試しの行（62・63）が残っている（%d 行・段 5a D で行ごと消した）" % len(trow_))
+    n_tr_ = sum(len(re.findall(r"\bFTestRow\b", F[f])) for f in F)
+    if n_tr_:
+        bad.append("旗 FTestRow が残っている（%d か所・段 5a D で消した）" % n_tr_)
+    if any("CCRdmTest" in F[f] for f in F) or "Cfg |= 2" in F.get("XGearCCRedeem.cpp", ""):
+        bad.append("試しの口 xgear.CCRdmTest か、並びのビット 2 を立てる行が残っている（段 5a D で消した）")
+    if "constexpr int32 ItemN = 8;" not in tu_ or len(re.findall(r"\bItemN\s*=", tu_)) != 1:
+        bad.append("品の表の行の数 ItemN が「8 の 1 行」でない（出荷の版と開発の版で行の数が違うと、行の番号で引く記録がずれる）")
+    # 🔴 RI1 段 5a D: 数え直し（RdmReset）= 「離すまで数えない」を立てる + V は押していた事にする（離してから押し直すまで使わない）。壊す口の欄 RdmResetBug を書くのは規則の RdmSyncBug だけ・値は RdmBugNow（出荷の版で 0）
+    mh_ = F.get("XGearCCMovement.h", "")
+    if "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }" not in mh_:
+        bad.append("数え直し（RdmReset）が「V は押していた事にする + 離すまで数えない」の形でない（押したままの V が数え直しの後に 1 つ使われる）")
+    wr_ = [f for f in sorted(F) for _ in re.finditer(r"\bRdmResetBug\s*(?:=[^=]|\|=|&=|\^=)", F[f])]
+    if wr_ != ["XGearCCMovement.h", "XGearCCRedeem.cpp"] or sum(len(re.findall(r"\bRdmResetBug\b", F[f])) for f in F) != 4:
+        bad.append("壊す口の欄 RdmResetBug に触る所が「宣言 1 + RdmReset の読み 2 + 規則の RdmSyncBug の書き 1」でない（書き = %s）" % "・".join(wr_))
+    if "const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));" not in F.get("XGearCCRedeem.cpp", ""):
+        bad.append("壊す口の欄へ写す値が RdmBugNow（出荷の版で 0）から来ていない")
     rd_ = F.get("XGearCCRedeem.cpp", "")
     if not re.search(r"void UXGearCCRules::RigRdm\([^)]*\)\s*\{\s*\n#if !UE_BUILD_SHIPPING\s*\n", rd_):
         bad.append("試しの口 RigRdm の中身が、出荷の版の囲いの中に無い")
@@ -514,8 +529,8 @@ def audit(src, reg):
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
     # 🔴 網の監査 段 4 の 2 巡目（気づき 10 の b・c・d・e と 破り 1 の歯止め）
     #   d・e 長押しの数えの欄に触る行 = ファイルごとに「ちょうど」の数（増えても減っても落ちる）。数を変える時 = 2 回決まる道・満ちたのに決まらない道が無いかを監査役が読んでから
-    rd_hold = {"XGearCCMovement.cpp": 17, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 9, "XGearCCTestRi.cpp": 9}   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
-    rd_reset = {"RdmReset": {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 1, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1},   # 4 巡目: 名前ごとに数える（合計だと、名前を取り替えても通る）
+    rd_hold = {"XGearCCMovement.cpp": 18, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 9, "XGearCCTestRi.cpp": 9}   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
+    rd_reset = {"RdmReset": {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 1, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 2, "XGearCCRules.cpp": 1},   # 🔴 段 5a D: Redeem 1 → 2 = 試しの口 reset（RigRdm の中 = 開発の版だけ）・Movement.cpp の数えの欄 17 → 18 = 計器（読むだけ）   # 4 巡目: 名前ごとに数える（合計だと、名前を取り替えても通る）
                 "RdmDropFull": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1}, "RdmMeterZero": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1}}   # 3 巡目 気づき 4: 留めを消す呼び手（RdmReset・RdmDropFull）と計器を 0 にする呼び手（RdmMeterZero）= ファイルごとにちょうど
     for f in sorted(F):
         n_, w_ = count(F, [f], r"\bRdmHoldN\b|\bRdmHoldItem\b|\bRdmFullItem\b|\bRdmFullN\b|\bbRdmNeedRel\b|\bbStepReal\b|\bRdmUseEdge\b")
@@ -543,7 +558,7 @@ def audit(src, reg):
         bad.append("「離すまで数えない」を品の番号の替わりで解く形（本物の刻み + 決めた時の番号と違う時だけ）が無い（§16.18 H の F-3）")
     if "\t\t\tRdmRelItem = RdmHoldItem;" not in mv_ or sum(len(re.findall(r"\bRdmRelItem\s*=[^=]", F[f])) for f in F) != 3:
         bad.append("決めた時の品の番号（RdmRelItem）を留める所が、満ちた刻みの 1 か所 + 宣言 + 留めを消す口（RdmReset = 0 に戻す）でない")
-    elif "bRdmNeedRel = true; RdmRelItem = 0; bStepReal = false; }" not in F.get("XGearCCMovement.h", ""):
+    elif "bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }" not in F.get("XGearCCMovement.h", ""):
         bad.append("留めを消す口（RdmReset）が、決めた時の品の番号（RdmRelItem）を 0 に戻していない（実装の監査 1 巡目 3-3: 出撃・口の入の後、離さなくても品の番号の替わりで解ける）")
     # 🔴 RI1 段 4b（§16.18 B・H の F-2・F-5）: 枠はサーバーが持つ
     if "else if (!bNoSlot && SlotK < 0 && Bug != 8) { Why = 9; }" not in rd_ or "RdmBuy(P, Item, 0);" not in rd_:
@@ -590,7 +605,7 @@ def audit(src, reg):
     if gw_ != ["RdmCfg"]:
         bad.append("XGearCCRedeem.cpp が GameState（全員に届く）へ書く欄 = %s（RdmCfg だけのはず）" % "・".join(gw_))
     #   c ストアの口の名前（xgear.CCRdm*・xgear.CCStore*）は、知っている一覧の中だけ（新しい口は一覧に足して、囲いを決めてから）
-    dev_ = {"CCRdmTest", "CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys", "CCStoreEmpty", "CCStoreFx"}
+    dev_ = {"CCRdmIncomeK", "CCRdmStart", "CCRdmOff", "CCRdmP", "CCRdmBug", "CCRdmHash", "CCRdmGive", "CCRdmRigHold", "CCRdmRigDrop", "CCStorePouch", "CCStoreSlots", "CCStoreRigKeys", "CCStoreEmpty", "CCStoreFx"}
     ship_ = {"CCRdmPrice"}   # 製品の版にも在る口（サーバーだけが読む）
     oldlook_ = {"CCStoreBal", "CCStoreBought", "CCStoreFlySlow", "CCStoreFund", "CCStoreHold", "CCStoreHoldKind", "CCStoreKeysPractice", "CCStoreOpen", "CCStoreRate", "CCStoreRig", "CCStoreRsv", "CCStoreRsvNow", "CCStoreSel"}   # HUD4 の時からの手元の見えの口（自分の画面だけ）
     for nm_ in sorted(set(m_.group(1) for f in F for m_ in re.finditer(r'TEXT\("xgear\.(CC(?:Rdm|Store)\w+)"\)\s*,', F[f]))):
@@ -723,7 +738,10 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCHUD.cpp", "\nstatic int32 _T61(const AXGearCCPawn* P) { return P->RdmS.Hash; }\n"),   # 手元のファイルが規則の控え（サーバーの残高）を読む
             ("n10_rdm_store", "XGearCCTeamState.cpp", "\nstatic uint32 _T62(const AXGearCCPawn* P) { return P->NetSkill.RdmPouch; }\n"),   # 味方だけの器のファイルがポーチの欄を読む
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T63(UXGearCCRules* R, AXGearCCPawn* P) { R->RdmBuy(P, 0, 0); }\n"),   # 買う道の呼び手が増える
-            ("n10_rdm_store", "XGearCCTuning.h", "#if 1\n\t\t\t{ 62, TEXT(", "#if !UE_BUILD_SHIPPING\n\t\t\t{ 62, TEXT(", "replace"),   # 試しの行が出荷の版に入る
+            ("n10_rdm_store", "XGearCCTuning.h", "\nstatic const TCHAR* _T5D1() { struct FX { int32 A; const TCHAR* B; }; static const FX X = { 62, TEXT(\"t_now\") }; return X.B; }\n"),   # 段 5a D: 試しの行が戻る
+            ("n10_rdm_store", "XGearCCMovement.h", "bPrevRdmUse = false; bRdmNeedRel = (RdmResetBug & 1) == 0;", "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0;", "replace"),   # 段 5a D: 数え直しが V の「押している」を忘れる（前の形）
+            ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T5D2(UXGearCCMovement* M) { M->RdmResetBug = 3; }\n"),   # 段 5a D: 壊す口の欄を規則の外から書く
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "const uint8 Bg = uint8(3);", "const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));", "replace"),   # 段 5a D: 壊す口の欄に定数（出荷の版でも壊れる）
             ("n10_rdm_store", "XGearCCRedeem.cpp", "#endif\nstatic int32 GXGearCCRdmBug = 0;", "static int32 GXGearCCRdmBug = 0;", "replace"),   # 試しの口の 1 つ（xgear.CCRdmBug）が出荷の版の囲いの外に出る
             ("n10_rdm_store", "XGearCCNet.h", "\tint32 Hash = 0; UPROPERTY() uint8 Spare9 = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "\tUPROPERTY() int32 Hash = 0;\n\tUPROPERTY() uint32 RdmPouch = 0;", "replace"),   # 残高の欄が器から外れる
             ("n10_rdm_store", "XGearCCRules.cpp", "\tif (true) { TickRedeem(Dt); }", "\tif ((RRi & 16) != 0) { TickRedeem(Dt); }", "replace"),   # 口の門を外す
@@ -749,7 +767,7 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\tif (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; P->NetSkill.RdmSlots |= 0; }\n", "\tif (P->NetSkill.RdmSlots != Sl) { P->NetSkill.RdmSlots = Sl; }\n", "replace"),   # 枠の欄へ書く所が 2 つになる
             ("n10_rdm_store", "XGearCCRules.cpp", "\t\tAdoptLateJoiners();\n\t\tRdmPre();\n\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "\t\tAdoptLateJoiners();\n\t\tif (Now() >= PreEndTime) { StartPlaying(); }", "replace"),   # 秒読みの枝に枠の置きが戻る
             # 🔴 実装の監査 1 巡目（3-3・3-5）
-            ("n10_rdm_store", "XGearCCMovement.h", "bRdmNeedRel = true; bStepReal = false; RdmRelItem = RdmRelItem; }", "bRdmNeedRel = true; RdmRelItem = 0; bStepReal = false; }", "replace"),   # 3-3: 留めを消す口が決めた品の番号を戻さない
+            ("n10_rdm_store", "XGearCCMovement.h", "bRdmNeedRel = (RdmResetBug & 1) == 0; bStepReal = false; RdmRelItem = RdmRelItem; }", "bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }", "replace"),   # 3-3: 留めを消す口が決めた品の番号を戻さない
             ("n10_rdm_store", "XGearCCMovement.cpp", "(bReal && RdmItem != RdmRelItem)) { }   //", "(bReal && RdmRelItem != 0 && RdmItem != RdmRelItem)) { }   //", "replace"),   # 3-3: 決めた品が無くても（0）品の番号の替わりで解く
             ("n10_rdm_store", "XGearCCRedeem.cpp", "\tif (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; P->NetSkill.RdmFx |= 0; }\n", "\tif (P->NetSkill.RdmFx != Fx) { P->NetSkill.RdmFx = Fx; }\n", "replace"),   # 3-5: 砂時計の効果の欄へ書く所が 2 つになる
             ("n10_rdm_store", "XGearCCRedeem.cpp", "RdmBuy(P, Item, 2);", "RdmBuy(P, Item, 0);", "replace"),   # 3-5: 人の長押しに「枠を見ない旗」が付く

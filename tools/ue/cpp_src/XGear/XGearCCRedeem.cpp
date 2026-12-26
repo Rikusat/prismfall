@@ -26,9 +26,6 @@ static int32 GXGearCCRdmPrice = 0;
 static FAutoConsoleVariableRef CVarXGearCCRdmPrice(TEXT("xgear.CCRdmPrice"), GXGearCCRdmPrice,
 	TEXT("CC RI1 段 4（サーバー）: ストアの値段の組。0 = 10 倍の組（既定 = コンデンサ 3,000 / メガコンデンサ 8,000 / リスポーン砂時計 12,000）/ 1 = 1 倍の組（300 / 800 / 1,200）。出撃の瞬間に 1 回読み、試合の間は変えない"), ECVF_Default);
 #if !UE_BUILD_SHIPPING
-static int32 GXGearCCRdmTest = 0;
-static FAutoConsoleVariableRef CVarXGearCCRdmTest(TEXT("xgear.CCRdmTest"), GXGearCCRdmTest,
-	TEXT("CC RI1 段 4 の試しの口（サーバー・開発の版だけ）: 1 = 試しの行 2 つ（t_now = 買った瞬間の品・t_v = V の品。効き目は記録 1 行だけ）を並びに入れる。既定 0。出撃の瞬間に 1 回読む"), ECVF_Cheat);
 static float GXGearCCRdmIncomeK = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCRdmIncomeK(TEXT("xgear.CCRdmIncomeK"), GXGearCCRdmIncomeK,
 	TEXT("CC RI1 段 4 の試しの口（サーバー・開発の版だけ）: ハッシュの入りの倍率（既定 1 = 1 人 50 /秒）"), ECVF_Cheat);
@@ -229,7 +226,6 @@ bool UXGearCCRules::RdmItemOn(int32 Item, const AXGearCCPawn* P) const
 {
 	const Rdm::FItem* It = Rdm::Find(Item);
 	if (!It) { return false; }
-	if ((It->Flags & Rdm::FTestRow) != 0 && (RdmCfgV & 2) == 0) { return false; }       // 試しの行は口が入の時だけ
 	if ((It->Flags & Rdm::FShield) != 0 && (RRi & 8) == 0) { return false; }             // 効き目がシールドの品 = 口 8 が切なら「品が無い」（F-8）
 	if ((It->Flags & Rdm::FRole) != 0 && (RRi & 32) == 0) { return false; }              // 🔴 段 5a: ロール専用アイテム = 口 32 が切なら「品が無い」
 	if (P && ((It->RoleMask >> FMath::Clamp(int32(P->RoleIdx), 0, 7)) & 1) == 0) { return false; }   // そのロールが買えない
@@ -282,10 +278,6 @@ bool UXGearCCRules::RdmCond(const AXGearCCPawn* P, int32 Item) const
 	case 6:   // 監視センサー
 	case 7:   // ノイズビーコン = V の品: 今 足元に置けるか（壊す口 16 = 置けなくても使う）
 		return RdmCanPlace(P) || RdmBugNow() == 16;
-	case 62:  // 試しの行（買った瞬間）
-		return true;
-	case 63:  // 試しの行（V の品）: 生きていて地上
-		return !P->bDead && P->Move && !P->Move->bFlying;
 	default:
 		return false;
 	}
@@ -435,6 +427,12 @@ int32 UXGearCCRules::RdmBuy(AXGearCCPawn* P, int32 Item, int32 Flags)
 
 // 出来事の見張り（旗「間を待たない」= この段は砂時計だけ）: Kill() が復帰の待ちを決めた直後に呼ぶ
 // 🔴 段 5a C（DESIGN_ri1.md §16.19 F）: bot の回す役（XGearCCBots.cpp）の口。人と同じ買う道（旗 0 = 枠・5 秒・残高・ポーチ・倒れている間の決まりを通る）と V の道へ渡すだけ
+void UXGearCCRules::RdmSyncBug()
+{
+	const uint8 Bg = uint8((RdmBugNow() == 22 ? 1 : 0) | (RdmBugNow() == 24 ? 2 : 0));
+	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->RdmResetBug = Bg; } } }
+}
+
 void UXGearCCRules::BotStore(AXGearCCPawn* P, int32 BuyItem, bool bUseV)
 {
 	if (!P || P->bIsDecoy || P->IsPlayerControlled() || (RRi & 32) == 0) { return; }
@@ -627,7 +625,6 @@ void UXGearCCRules::TickRedeem(float Dt)
 		int32 Cfg = (GXGearCCRdmPrice == 1) ? 1 : 0;
 		int32 Start = 0;
 #if !UE_BUILD_SHIPPING
-		if (GXGearCCRdmTest != 0) { Cfg |= 2; }
 		Start = FMath::Max(0, GXGearCCRdmStart);
 #endif
 		RdmCfgV = uint8(Cfg);
@@ -636,6 +633,7 @@ void UXGearCCRules::TickRedeem(float Dt)
 		if (Start > 0 && !bRdmStartGiven) { for (FHome& H : Homes) { RdmAddHash(H.P.Get(), Start, false); } }
 		if (!bRdmStartGiven) { for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { FXGearCCRdmState& Sq = Pq->RdmS; for (int32 k = 0; k < 3; ++k) { Sq.Slot[k] = 0; Sq.SlotWas[k] = 0; Sq.SlotAt[k] = 0.f; } Sq.SlotSig = -1; } } }   // 🔴 段 4b: 値段の組と試しの行を読んだ回り = ここで並びが決まる（枠は RdmBegin が 0 にしたまま = 0 を 0 にするだけ。秒読みの間は枠を置かない = 実装の監査 1 巡目 3-2）
 		bRdmStartGiven = true;   // 始めに足す額は 1 試合に 1 回（途中で切 → 入 でもう一度 足さない）
+		RdmSyncBug();
 		for (FHome& H : Homes) { if (AXGearCCPawn* Pq = H.P.Get()) { if (Pq->Move) { Pq->Move->RdmReset(); } } }   // 口が切の間に溜まった数えと留めを捨てる（押したままなら 1 度 離すまで数えない）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f ストアが入（口 %d）: 値段の組 %d（コンデンサ %d・メガコンデンサ %d・砂時計 %d）・試しの行 %d・入り %d /秒・始めに足す額 %d ｜ 長押し %d 刻み・ポーチ %d つ・間 %.1f 秒"),
 		       MatchT(), RRi, RdmCfgV & 1, RdmPrice(0), RdmPrice(1), RdmPrice(2), (RdmCfgV & 2) ? 1 : 0, Rdm::IncomePerSec, Start, Rdm::HoldSteps, Rdm::PouchMax, Rdm::PouchGapSec);
@@ -772,6 +770,17 @@ void UXGearCCRules::LogRdm(const TCHAR* Why)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-S] %s t=%.0f ｜ %s ｜ 枠 [%s]・買って空にした %d・次の品を出した %d ｜ 砂時計の効果 %d・この待ちに効いた %d ｜ 退けた: 効果をもう持っている %d・この待ちにはもう効いている %d・枠に出ていない %d ｜ 0.8 秒の間で待った %d 回・%.2f 秒"),
 		       Why, MatchT(), *P->NameTag, *SlotStr(S), S.SlotBuyN, S.SlotRefillN, int32(S.HgHeld), int32(S.HgUsed), S.DenyN[7], S.DenyN[8], S.DenyN[9], S.GapWaitN, S.GapWaitSec);
 	}
+#if !UE_BUILD_SHIPPING
+	// 🔴 段 5a D: 買うビットと V がサーバーへ届いた事を出す行（人の機体だけ・開発の版だけ）= 運動の刻みの中の計器
+	for (const FHome& H : Homes)
+	{
+		const AXGearCCPawn* P = H.P.Get();
+		if (!P || P->bIsDecoy || !P->Move || !P->IsPlayerControlled()) { continue; }
+		const UXGearCCMovement* Mv = P->Move;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-IN] %s t=%.0f ｜ %s ｜ 買うビットが届いた刻み %d・そのうち「離すまで数えない」で数えなかった %d・品の番号が替わって解いた %d ｜ 刻みの数が 96 に届いた %d 回 ｜ V が届いた刻み %d ｜ 壊す口 %d"),
+		       Why, MatchT(), *P->NameTag, Mv->RdmInBuyN, Mv->RdmInHeldN, Mv->RdmRelItemN, Mv->RdmReachN, Mv->RdmInUseN, RdmBugNow());
+	}
+#endif
 	// 🔴 段 5a の行 [CC-RDM-I]（DESIGN_ri1.md §16.19 G）: 品ごとの使った回数・M11・ノイズの中の秒・ロールの替わりで消えた品 / まとめ = 置く物・キット・センサー・M9
 	if ((RRi & 32) != 0)
 	{
@@ -808,6 +817,14 @@ void UXGearCCRules::RigRdm(AXGearCCPawn* P, const FString& Verb, const FString& 
 {
 #if !UE_BUILD_SHIPPING
 	if (!P || P->bIsDecoy) { return; }
+	if (Verb == TEXT("reset"))
+	{
+		// 🔴 段 5a D: 数え直し（役の替わり・試合の始め・途中参加が呼ぶのと同じ関数）を、試合の途中で 1 回 入れる = 押したままの V と買う長押しの読みを確かめる
+		RdmSyncBug();
+		if (P->Move) { P->Move->RdmReset(); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 数え直し（試しの口 reset・壊す口 %d）｜ ポーチ [%s]"), MatchT(), *P->NameTag, RdmBugNow(), *PouchStr(P->RdmS));
+		return;
+	}
 	int32 Rv = -1; int32 Item = -1;
 	if (Verb == TEXT("hash")) { RdmAddHash(P, FCString::Atoi(*Arg), false); Rv = 0; }
 	else if (Verb == TEXT("give") || Verb == TEXT("buy"))

@@ -238,6 +238,7 @@ void UXGearCCRules::StartPlaying()
 	GS->MatchStartTime = Now();
 	SetFrozenAll(false);
 	// 🔴 監査 段 4 波 1: 出撃の秒読みの間に溜まった押し（刻みは秒読みの間も留める）を消す = 押していないのに出撃の瞬間にスキルが出ない
+	RdmSyncBug();
 	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->SkillEdge = 0; P->Move->RdmReset(); P->Move->RdmMeterZero(); } } }   // 🔴 RI1 段 4（設計の監査 F-4）: 秒読みの間の長押しも消す（3 巡目 気づき 3: 計器もここで 0 = 秒読みの間に届いた留めを「満ちたのに決まらなかった」と数えない）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=0.00 相 = 試合（出撃）"));
 }

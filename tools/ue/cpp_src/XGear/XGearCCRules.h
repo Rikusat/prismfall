@@ -334,6 +334,7 @@ private:
 	int32 RdmPanN = 0, RdmBrkN = 0;                               // 計器: 品で置いた加速パネル・品の防御崩し
 	int32 RdmDepMax = 0;                                          // 記録 M9: 同時に在った置く物（区画 7・9・10）の最大数
 public:
+	void RdmSyncBug();                                            // 🔴 段 5a D: 壊す口 22・24 を機体の運動の欄へ写す（数え直しの前に・開発の版だけ 0 でない）
 	void BotStore(class AXGearCCPawn* P, int32 BuyItem, bool bUseV);   // 🔴 段 5a C: bot の回す役の口 = 人と同じ買う道（旗 0）と V の道へ渡すだけ
 private:
 	void RdmAddHash(class AXGearCCPawn* P, int32 Amount, bool bIncome);
