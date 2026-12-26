@@ -189,7 +189,7 @@ namespace
 		// 78（RI1 段 3・エナジーシールド）
 		float ShT0 = 0.f, ShHp0 = 0.f, ShHold0 = 0.f; int32 ShOk = 0, ShNg = 0; uint8 ShBrk0 = 0;
 		// 80
-		int32 RdBase = 0, RdSec0 = 0, RdSpent = 0, RdI[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }; float RdT[12] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f }, RdW0 = 0.f;
+		int32 RdBase = 0, RdSec0 = 0, RdSpent = 0, RdI[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }; float RdT[12] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f }, RdW0 = 0.f;
 		int32 MkLag = 0, MkSeen = 0, MkSeenOff = 0, MkLagOff = 0, MkSkip = 0; float MkT0 = 0.f, MkEnd = 0.f;   // 79（RI1 段 4 の頭）: 印のシールドが本当の量と違った刻み・比べた刻み
 		int32 SelfTouchFrames = 0, SelfSlowFrames = 0;
 		// 73
@@ -905,6 +905,17 @@ bool UXGearCCRules::TickTestRi()
 		else if (GRi.Step == 7 && Tl >= GRi.RdT[2] + 0.2f)
 		{
 			const int32 R0 = BuyR(Jm, 7, Rdm::BuyNoSlot);
+			{
+				// 🔴 段 5b A-5（docs/100 §20 の ④）: 透明の間は置けない = V は理由 12・品はポーチに残る・区画は増えない。透明の旗（サーバーの欄 AltBits の 1）を台本が一瞬 立てて戻す
+				const FXGearCCRdmState& Sq = Jm->RdmS;
+				const uint8 Dj = Sq.Deny, Pj = Sq.Pouch[0]; const uint8 Alt0 = Jm->AltBits;
+				Jm->AltBits = uint8(Alt0 | 1);
+				RdmUseV(Jm);
+				const bool bNoField = (FieldOf(9, Jm) == INDEX_NONE);
+				Jm->AltBits = Alt0;
+				Chk(R0 == 0 && bNoField && uint8(Dj + 1) == Sq.Deny && Sq.DenyWhy == 12 && Sq.Pouch[0] == Pj && Pj == 8, TEXT("透明の間はノイズビーコンを置けない（理由 12・品はポーチに残る・区画は増えない）"),
+				    FString::Printf(TEXT("買えた %d・区画が無い %d・退けた回数 %d → %d・理由 %d（12）・ポーチの頭 %d → %d（8 のまま）"), R0, bNoField ? 1 : 0, int32(Dj), int32(Sq.Deny), int32(Sq.DenyWhy), int32(Pj), int32(Sq.Pouch[0])));
+			}
 			RdmUseV(Jm);
 			const int32 F0 = FieldOf(9, Jm);
 			const FXGearCCField Fb = GS->Fields.IsValidIndex(F0) ? GS->Fields[F0] : FXGearCCField();
@@ -952,6 +963,13 @@ bool UXGearCCRules::TickTestRi()
 		else if (GRi.Step == 12 && Tl >= GRi.RdT[7] + 0.4f)
 		{
 			Chk(Kw && Sd.Pouch[0] == 5 && Sd.Pouch[1] == 1 && RdmKitN == 0, TEXT("壁が満 = 補修キットはポーチで待つ（コンデンサもシールドが満で待つ）"), FString::Printf(TEXT("壁 %d・ポーチ %d %d（5 1）・働いた %d（0）"), Kw ? 1 : 0, int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), RdmKitN));
+			{
+				// 🔴 段 5b A-3（docs/100 §20 の ②）: 補修キットはポーチに 1 つまで = 持っている間は買えない（理由 11・払わない・ポーチは変わらない）
+				const int32 Hk = Sd.Hash; const uint8 Dk = Sd.Deny;
+				const int32 Rk2 = BuyR(Df, 4, Rdm::BuyNoSlot);
+				Chk(Rk2 == 11 && Sd.Hash == Hk && uint8(Dk + 1) == Sd.Deny && Sd.DenyWhy == 11 && Sd.Pouch[0] == 5 && Sd.Pouch[1] == 1 && Sd.Pouch[2] == 0, TEXT("補修キットを持っている間は、もう 1 つ買えない（理由 11・払わない・ポーチは変わらない）"),
+				    FString::Printf(TEXT("返り %d（11 のはず）・残高 %d → %d・退けた回数 %d → %d・理由 %d・ポーチ %d %d %d（5 1 0）"), Rk2, Hk, Sd.Hash, int32(Dk), int32(Sd.Deny), int32(Sd.DenyWhy), int32(Sd.Pouch[0]), int32(Sd.Pouch[1]), int32(Sd.Pouch[2])));
+			}
 			// 節 0 を割る + 残りの 4 枚を 500 ずつ = 残り 2,800 / 満 4,800 = 58 %（割れた節を分母に入れると 2,800 / 6,000 = 47 % = 働いてしまう）
 			if (Kw) { bool bBr = false; Kw->DamageNode(Kw->DebugBox(0), Skill::WallNodeHP, 1 - Df->Team, bBr); }
 			HitNodes(500.f);
@@ -1109,8 +1127,7 @@ bool UXGearCCRules::TickTestRi()
 		// 🔴 段 5a: 枠ごとの並びの期待（台本が自分で持つ = 規則の式を呼ばない）。枠 1 = コンデンサ（口 8 が入の時）/ 枠 2 = メガコンデンサ（口 8 が入の時）・砂時計 / 枠 3 = 試しの行 2 つ（口が入の時）
 		const uint8 IdT = 63;   // 試しの行（買った瞬間）= 品の番号 62 + 1
 		uint8 L1[1] = { 0 }, L2[2] = { 0, 0 }, L3[2] = { 0, 0 }; int32 N1 = 0, N2 = 0, N3 = 0;
-		if (bSh) { L1[N1++] = 1; L2[N2++] = 2; }
-		L2[N2++] = 3;
+		if (bSh) { L1[N1++] = 1; L2[N2++] = 2; }   // 🔴 段 5b A-2: 生きている間の枠 2 = メガコンデンサだけ（砂時計は倒れている間だけ = 下の手で見る）
 		if (bTest) { L3[N3++] = IdT; L3[N3++] = 64; }
 		const uint8 E0[3] = { L1[0], L2[0], L3[0] };   // 始めの枠 = 枠ごとの並びの頭（砂時計の効果は持っていない）
 		auto Sh0 = [&]() { ApplyDamage(A, A->ShieldSum(), E, TEXT("台本 80")); };   // シールドを 0 に（コンデンサもメガコンデンサも、買ったその場で働く形にする）
@@ -1350,31 +1367,30 @@ bool UXGearCCRules::TickTestRi()
 		{
 			if (bSh) { Chk(Eq(A->ShieldSum(), 600.f, 0.01f) && Pk() == PK(IdC, 0, 0), TEXT("復帰の直後に、買い置きのメガコンデンサが働く"), FString::Printf(TEXT("シールド %.0f（600）・ポーチ %u（%u）"), A->ShieldSum(), Pk(), PK(IdC, 0, 0))); }
 			else { Chk(Pk() == 0 && S.HgHeld == 0, TEXT("復帰した後: ポーチに砂時計は無い（ポーチに入らない品）"), FString::Printf(TEXT("ポーチ %u（0）・持っている効果 %d"), Pk(), int32(S.HgHeld))); }
-			// 生きている間に買う = 効果を持つ（ポーチに入らない・使った回数は進まない）
+			// 🔴 段 5b A-2（docs/100 §20 の 1）: 生きている間は砂時計を買えない（枠を見ない道でも理由 10・払わない・効果を持たない）
 			const uint32 Pq = Pk(); const uint8 U0 = S.UseSeq, Q0 = S.Seq;
-			const int32 R0 = Buy(2, PrH);
-			Chk(R0 == 0 && S.Hash == Exp() && Pk() == Pq && S.HgHeld == 1 && S.UseSeq == U0 && uint8(Q0 + 1) == S.Seq && S.Last == IdH, TEXT("生きている間に買った砂時計 = 効果を持つ（ポーチに入らない）"),
-			    FString::Printf(TEXT("返り %d・残高 %d（%d）・持っている効果 %d（1）・ポーチ %u（変わらない %u）・使った回数 %d → %d（進まない）・買えた品 %d（%d = ポーチへの印なし）"), R0, S.Hash, Exp(), int32(S.HgHeld), Pk(), Pq, int32(U0), int32(S.UseSeq), int32(S.Last), IdH));
 			const int32 H1 = S.Hash; const uint8 D1 = S.Deny;
-			const int32 R1 = Buy(2, PrH);
-			Chk(R1 == 7 && S.Hash == H1 && S.HgHeld == 1 && uint8(D1 + 1) == S.Deny && S.DenyWhy == 7 && Pk() == Pq, TEXT("効果を持っている間はもう 1 つ買えない（理由 7・払わない）"), FString::Printf(TEXT("返り %d（7 のはず）・残高 %d → %d・理由 %d・持っている効果 %d・ポーチ %u"), R1, H1, S.Hash, int32(S.DenyWhy), int32(S.HgHeld), Pk()));
+			const int32 R0 = Buy(2, PrH);
+			Chk(R0 == 10 && S.Hash == H1 && S.Hash == Exp() && Pk() == Pq && S.HgHeld == 0 && S.UseSeq == U0 && S.Seq == Q0 && uint8(D1 + 1) == S.Deny && S.DenyWhy == 10, TEXT("生きている間は砂時計を買えない（理由 10・払わない・効果を持たない）"),
+			    FString::Printf(TEXT("返り %d（10 のはず）・残高 %d → %d（式 %d）・持っている効果 %d（0）・ポーチ %u（変わらない %u）・買えた回数 %d → %d・退けた回数 %d → %d・理由 %d"), R0, H1, S.Hash, Exp(), int32(S.HgHeld), Pk(), Pq, int32(Q0), int32(S.Seq), int32(D1), int32(S.Deny), int32(S.DenyWhy)));
 			GRi.RdT[6] = Tn; GRi.Step = 240;
 		}
 		else if (GRi.Step == 240 && Tn - GRi.RdT[6] >= 0.2f)
 		{
-			Chk((N.RdmFx & 3) == 1, TEXT("持ち主だけの欄: 砂時計の効果を持っている（ビット 1）"), FString::Printf(TEXT("効果の欄 %d（1）・規則の値 %d"), int32(N.RdmFx), int32(S.HgHeld)));
-			// 待ちを縮められない時（待ちの下限が待ちより長い = 開発の口 xgear.CCRdmP の尻に hglass.1=99 を足して作る）に倒される = 効果は持ったまま・待ちは縮まない
+			Chk((N.RdmFx & 3) == 0 && N.RdmDenyWhy == 10, TEXT("持ち主だけの欄: 砂時計の効果は持っていない・退けた理由 10 が届く"), FString::Printf(TEXT("効果の欄 %d（0）・理由の欄 %d（10）・規則の値 %d"), int32(N.RdmFx), int32(N.RdmDenyWhy), int32(S.HgHeld)));
+			// 待ちを縮められない時（待ちの下限が待ちより長い = 開発の口 xgear.CCRdmP の尻に hglass.1=99 を足して作る = 復帰の直前と同じ形）に倒れて、その待ちの間に買う = 効果として持つ（待ちは縮まない）
 			IConsoleVariable* CpP = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRdmP"));
 			const FString P0s = CpP ? CpP->GetString() : FString();
 			if (CpP) { CpP->Set(*(P0s + TEXT(";hglass.1=99")), ECVF_SetByConsole); }
-			const uint32 P1 = Pk(); const uint8 U0 = S.UseSeq;
+			const uint32 P1 = Pk(); const uint8 U0 = S.UseSeq, Q0 = S.Seq;
 			Kill(A, E, TEXT("台本 80"));
 			const float In0 = RespawnInOf(A);
-			Chk(CpP && A->bDead && Pk() == P1 && S.HgUsed == 0 && S.HgHeld == 1 && S.UseSeq == U0 && Eq(In0, GRi.RdW0, 0.03f), TEXT("待ちを縮められない時に倒される = 砂時計の効果は持ったまま（待ちは縮まない）"),
-			    FString::Printf(TEXT("復帰まで %.2f 秒（%.2f のはず = 縮まない）・持っている効果 %d（1）・この回の待ちに効いた数 %d（0）・使った回数 %d → %d（進まない）・ポーチ %u（変わらない %u）"), In0, GRi.RdW0, int32(S.HgHeld), int32(S.HgUsed), int32(U0), int32(S.UseSeq), Pk(), P1));
-			const int32 H1 = S.Hash;
+			const int32 R0 = Buy(2, PrH);
+			Chk(CpP && A->bDead && R0 == 0 && S.Hash == Exp() && Pk() == P1 && S.HgUsed == 0 && S.HgHeld == 1 && S.UseSeq == U0 && uint8(Q0 + 1) == S.Seq && S.Last == IdH && Eq(RespawnInOf(A), In0, 0.001f) && Eq(In0, GRi.RdW0, 0.03f), TEXT("倒れている間・縮む量が 0 の時に買った砂時計 = 効果を持つ（待ちは縮まない・ポーチに入らない）"),
+			    FString::Printf(TEXT("返り %d・残高 %d（%d）・復帰まで %.2f 秒（%.2f のはず = 縮まない）・持っている効果 %d（1）・この回の待ちに効いた数 %d（0）・使った回数 %d → %d（進まない）・買えた品 %d（%d = ポーチへの印なし）・ポーチ %u（変わらない %u）"), R0, S.Hash, Exp(), RespawnInOf(A), GRi.RdW0, int32(S.HgHeld), int32(S.HgUsed), int32(U0), int32(S.UseSeq), int32(S.Last), IdH, Pk(), P1));
+			const int32 H1 = S.Hash; const uint8 D1 = S.Deny;
 			const int32 R1 = Buy(2, PrH);
-			Chk(R1 == 7 && S.Hash == H1 && S.HgHeld == 1 && S.DenyWhy == 7, TEXT("倒れていても、効果を持っている間は買えない（理由 7・払わない）"), FString::Printf(TEXT("返り %d（7 のはず）・残高 %d → %d・理由 %d・持っている効果 %d"), R1, H1, S.Hash, int32(S.DenyWhy), int32(S.HgHeld)));
+			Chk(R1 == 7 && S.Hash == H1 && S.HgHeld == 1 && uint8(D1 + 1) == S.Deny && S.DenyWhy == 7, TEXT("倒れていても、効果を持っている間はもう 1 つ買えない（理由 7・払わない）"), FString::Printf(TEXT("返り %d（7 のはず）・残高 %d → %d・理由 %d・持っている効果 %d"), R1, H1, S.Hash, int32(S.DenyWhy), int32(S.HgHeld)));
 			if (CpP) { CpP->Set(*P0s, ECVF_SetByConsole); }
 			GRi.RdT[5] = Tn; GRi.Step = 25;
 		}
@@ -1478,32 +1494,32 @@ bool UXGearCCRules::TickTestRi()
 		}
 		else if (GRi.Step == 34 && Tn - GRi.RdT[7] >= 3.0f)
 		{
-			Chk(SlIs(E0[0], E0[1], E0[2]) && N.RdmSlots == SlPk(E0) && S.SlotBuyN == (bSh ? 1 : 0) && S.SlotRefillN == (bSh ? 1 : 0) && S.HgHeld == 0, TEXT("枠 = 枠ごとの並びの頭（枠 1 コンデンサ・枠 2 メガコンデンサ・枠 3 専用）。長押しの手で買ったコンデンサの枠には、同じ品が戻っている"),
-			    FString::Printf(TEXT("%s ｜ 期待 %d・%d・%d ｜ 買って空にした %d・次の品を出した %d（どちらも %d のはず = 長押しの手のコンデンサ）"), *SlStr(), int32(E0[0]), int32(E0[1]), int32(E0[2]), S.SlotBuyN, S.SlotRefillN, bSh ? 1 : 0));
-			const int32 K0 = bSh ? 0 : 1;   // 口 8 が切 = 枠 1 に品が無い = 枠 2（砂時計だけ）で同じ手
-			const int32 X0 = int32(E0[K0]) - 1;
-			if (bSh) { Sh0(); }   // シールド 0 = コンデンサはその場で働く（ポーチに触らない）
-			const int32 R0 = BuyS(X0);
-			Chk(R0 == 0 && S.Slot[K0] == 0 && S.SlotWas[K0] == E0[K0] && Eq(S.SlotAt[K0], Tn + Rdm::SlotRefillSec, 0.02f) && S.Hash == Exp(), TEXT("枠を通って買う = その枠が空になる（5 秒）"),
-			    FString::Printf(TEXT("品の番号 %d・返り %d・%s・次の品の時刻 − 今 %.3f 秒（%.1f）・残高 %d（%d）"), X0, R0, *SlStr(), S.SlotAt[K0] - Tn, Rdm::SlotRefillSec, S.Hash, Exp()));
-			const int32 H1 = S.Hash; const uint8 D1 = S.Deny;
-			const int32 R1 = BuyS(X0);
-			Chk(R1 == 9 && S.Hash == H1 && uint8(D1 + 1) == S.Deny && S.DenyWhy == 9, TEXT("空の枠の品は買えない（理由 9・払わない）"), FString::Printf(TEXT("品の番号 %d・返り %d（9 のはず）・残高 %d → %d・退けた回数 %d → %d・理由 %d"), X0, R1, H1, S.Hash, int32(D1), int32(S.Deny), int32(S.DenyWhy)));
+			// 🔴 段 5b A-2（docs/100 §20 の 1・DESIGN_ri1.md §16.20 A-2・J の F11）: 枠 2 = 生きている間はメガコンデンサ・倒れている間は砂時計。「メガ ⇄ 砂時計の交互」は無い
+			Chk(SlIs(E0[0], E0[1], E0[2]) && N.RdmSlots == SlPk(E0) && S.SlotBuyN == (bSh ? 1 : 0) && S.SlotRefillN == (bSh ? 1 : 0) && S.HgHeld == 0, TEXT("枠 = 枠ごとの並びの頭（枠 1 コンデンサ・枠 2 = 生きている間はメガコンデンサ・枠 3 専用）。長押しの手で買ったコンデンサの枠には、同じ品が戻っている"),
+			    FString::Printf(TEXT("%s ｜ 期待 %d・%d・%d（並び %d・%d・%d 品）｜ 買って空にした %d・次の品を出した %d（どちらも %d のはず = 長押しの手のコンデンサ）"), *SlStr(), int32(E0[0]), int32(E0[1]), int32(E0[2]), N1, N2, N3, S.SlotBuyN, S.SlotRefillN, bSh ? 1 : 0));
 			if (bSh)
 			{
-				const int32 H2 = S.Hash;
-				const int32 R2 = BuyS(2);   // 砂時計 = 枠 2 の並びに在るが、今は出ていない（出ているのはメガコンデンサ）
-				Chk(R2 == 9 && S.Hash == H2 && S.DenyWhy == 9, TEXT("枠に出ていない品（枠 2 の並びの砂時計）は買えない（理由 9・払わない）"), FString::Printf(TEXT("返り %d（9 のはず）・残高 %d → %d・%s"), R2, H2, S.Hash, *SlStr()));
+				Sh0();   // シールド 0 = コンデンサはその場で働く（ポーチに触らない）
+				const int32 R0 = BuyS(0);
+				Chk(R0 == 0 && S.Slot[0] == 0 && S.SlotWas[0] == 1 && Eq(S.SlotAt[0], Tn + Rdm::SlotRefillSec, 0.02f) && S.Hash == Exp(), TEXT("枠を通って買う = その枠が空になる（5 秒）"),
+				    FString::Printf(TEXT("返り %d・%s・次の品の時刻 − 今 %.3f 秒（%.1f）・残高 %d（%d）"), R0, *SlStr(), S.SlotAt[0] - Tn, Rdm::SlotRefillSec, S.Hash, Exp()));
+				const int32 H1 = S.Hash; const uint8 D1 = S.Deny;
+				const int32 R1 = BuyS(0);
+				Chk(R1 == 9 && S.Hash == H1 && uint8(D1 + 1) == S.Deny && S.DenyWhy == 9, TEXT("空の枠の品は買えない（理由 9・払わない）"), FString::Printf(TEXT("返り %d（9 のはず）・残高 %d → %d・退けた回数 %d → %d・理由 %d"), R1, H1, S.Hash, int32(D1), int32(S.Deny), int32(S.DenyWhy)));
 			}
-			GRi.RdI[5] = K0; GRi.RdT[10] = Tn; GRi.Step = 35;
+			{
+				const int32 H2 = S.Hash; const uint8 D2 = S.Deny;
+				const int32 R2 = BuyS(2);   // 砂時計 = 生きている間は枠 2 に出ていない
+				Chk(R2 == 9 && S.Hash == H2 && uint8(D2 + 1) == S.Deny && S.DenyWhy == 9, TEXT("生きている間は、砂時計は枠に出ていない = 買えない（理由 9・払わない）"), FString::Printf(TEXT("返り %d（9 のはず）・残高 %d → %d・%s"), R2, H2, S.Hash, *SlStr()));
+			}
+			GRi.RdT[10] = Tn; GRi.Step = 35;
 		}
-		else if (GRi.Step == 35 && Tn - GRi.RdT[10] >= 4.8f)
+		else if (GRi.Step == 35 && Tn - GRi.RdT[10] >= (bSh ? 4.8f : 0.1f))
 		{
-			const int32 K0 = GRi.RdI[5];
-			Chk(S.Slot[K0] == 0 && S.SlotWas[K0] == E0[K0] && ((N.RdmSlots >> (8 * K0)) & 255u) == uint32(Rdm::SlotWait), TEXT("5 秒の途中（4.8 秒）= 枠は空のまま（持ち主だけの欄 = 待っている空 255）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr()));
+			if (bSh) { Chk(S.Slot[0] == 0 && S.SlotWas[0] == 1 && (N.RdmSlots & 255u) == uint32(Rdm::SlotWait), TEXT("5 秒の途中（4.8 秒）= 枠は空のまま（持ち主だけの欄 = 待っている空 255）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr())); }
 			GRi.Step = 36;
 		}
-		else if (GRi.Step == 36 && Tn - GRi.RdT[10] >= 5.2f)
+		else if (GRi.Step == 36 && Tn - GRi.RdT[10] >= (bSh ? 5.2f : 0.2f))
 		{
 			if (bSh)
 			{
@@ -1514,109 +1530,89 @@ bool UXGearCCRules::TickTestRi()
 				Sh0();   // シールド 0 = メガコンデンサもその場で働く
 				const int32 R1 = BuyS(1);
 				Chk(R1 == 0 && S.Slot[1] == 0 && S.SlotWas[1] == 2 && S.Slot[0] == 0 && S.Hash == Exp() && S.NowN == NowN0 + 1, TEXT("枠 2 のメガコンデンサを買う = その場で働く・枠 2 が空（枠 1 も空のまま = 2 つの枠が同時に空）"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）・その場で使った %d → %d"), R1, *SlStr(), S.Hash, Exp(), NowN0, S.NowN));
-				GRi.RdT[10] = Tn; GRi.Step = 37;
+				// キー 2（メガコンデンサ）を押したまま倒れる形 = 数えの途中を台本が置く（品の番号 + 1 = 2・40 刻み）。この回りの TickRedeem が状態の替わりを見る（台本は TickRedeem より前に回る）
+				A->Move->RdmHoldItem = 2; A->Move->RdmHoldN = 40;
 			}
-			else
-			{
-				// 口 8 が切 = 枠 2 の並びは砂時計だけ。買った砂時計の効果を持っている = 出せる品が無い = 待っている空のまま
-				Chk(S.HgHeld == 1 && S.Slot[1] == 0 && S.SlotWas[1] == 3 && ((N.RdmSlots >> 8) & 255u) == uint32(Rdm::SlotWait) && S.SlotStuck[1] == 1, TEXT("並びが砂時計だけ・効果を持っている = 出せる品が無い = 待っている空のまま（5 秒を過ぎても）"),
-				    FString::Printf(TEXT("買ってから %.2f 秒・%s・待っている印 %d"), Tn - GRi.RdT[10], *SlStr(), int32(S.SlotStuck[1])));
-				GRi.RdI[4] = S.UseSeq;
-				Kill(A, E, TEXT("台本 80"));
-				GRi.RdT[10] = Tn; GRi.Step = 40;
-			}
-		}
-		else if (GRi.Step == 37 && Tn - GRi.RdT[10] >= 5.2f)
-		{
-			Chk(SlIs(1, 3, E0[2]) && S.SlotWas[0] == 0 && S.SlotWas[1] == 0, TEXT("メガコンデンサを買う → 5 秒の後に砂時計が出る（2 つの枠が同時に空でも、それぞれ自分の並びの品）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr()));
-			const int32 R0 = BuyS(2);
-			Chk(R0 == 0 && S.HgHeld == 1 && S.Slot[1] == 0 && S.SlotWas[1] == 3 && S.Hash == Exp(), TEXT("枠 2 の砂時計を買う = 効果を持つ・枠 2 が空"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）"), R0, *SlStr(), S.Hash, Exp()));
-			GRi.RdT[10] = Tn; GRi.Step = 38;
-		}
-		else if (GRi.Step == 38 && Tn - GRi.RdT[10] >= 5.2f)
-		{
-			Chk(SlIs(1, 2, E0[2]) && S.HgHeld == 1 && (N.RdmFx & 3) == 1, TEXT("砂時計を買う → 5 秒の後にメガコンデンサが出る"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr()));
-			Sh0();
-			const int32 R0 = BuyS(1);
-			Chk(R0 == 0 && S.Slot[1] == 0 && S.SlotWas[1] == 2 && S.Hash == Exp(), TEXT("効果を持っている間にメガコンデンサを買う"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）"), R0, *SlStr(), S.Hash, Exp()));
-			GRi.RdI[6] = S.SlotSkipN; GRi.RdT[10] = Tn; GRi.Step = 39;
-		}
-		else if (GRi.Step == 39 && Tn - GRi.RdT[10] >= 5.2f)
-		{
-			Chk(SlIs(1, 2, E0[2]) && S.HgHeld == 1 && S.SlotSkipN == GRi.RdI[6] + 1, TEXT("砂時計の効果を持っている間 = 枠 2 は砂時計を飛ばしてメガコンデンサを出す（買えない品で枠を止めない）"),
-			    FString::Printf(TEXT("買ってから %.2f 秒・%s・砂時計を飛ばした回数 %d → %d"), Tn - GRi.RdT[10], *SlStr(), GRi.RdI[6], S.SlotSkipN));
-			GRi.RdI[4] = S.UseSeq;
+			// メガコンデンサを買った直後（空の 5 秒の頭）に倒れる
+			GRi.RdI[4] = S.UseSeq; GRi.RdI[6] = RdmStateRelN; GRi.RdI[8] = S.SlotStateDropN;
 			Kill(A, E, TEXT("台本 80"));
-			GRi.RdT[10] = Tn; GRi.Step = 40;
+			GRi.RdT[10] = Tn; GRi.Step = 37;
 		}
-		else if (GRi.Step == 40 && Tn - GRi.RdT[10] >= 0.3f)
+		else if (GRi.Step == 37 && Tn - GRi.RdT[10] >= 0.3f)
 		{
-			Chk(A->bDead && S.HgHeld == 0 && S.HgUsed == 1 && uint8(GRi.RdI[4] + 1) == S.UseSeq && S.UseItem == IdH, TEXT("倒された = 持っていた砂時計の効果が使われる"), FString::Printf(TEXT("倒れている %d・持っている効果 %d（0）・この回の待ちに効いた数 %d（1）・使った回数 %d → %d"), A->bDead ? 1 : 0, int32(S.HgHeld), int32(S.HgUsed), GRi.RdI[4], int32(S.UseSeq)));
-			if (bSh)
-			{
-				Chk(SlIs(1, 2, E0[2]), TEXT("効果が使われても、出ている品は替わらない（替わるのは買った時だけ）"), SlStr());
-			}
-			else
-			{
-				Chk(S.Slot[1] == 3 && S.SlotWas[1] == 0 && S.SlotStuck[1] == 0, TEXT("並びが砂時計だけ: 効果が使われた = 待っていた空の枠に砂時計が出る"), SlStr());
-				const int32 H1 = S.Hash;
-				const int32 R1 = BuyS(2);
-				Chk(R1 == 8 && S.Hash == H1 && S.Slot[1] == 3, TEXT("効果が働いた待ちの間は買えない（理由 8・払わない・枠は出たまま）"), FString::Printf(TEXT("返り %d（8 のはず）・残高 %d → %d・%s"), R1, H1, S.Hash, *SlStr()));
-			}
-			GRi.Step = 41;
+			Chk(A->bDead && S.Slot[1] == 3 && S.SlotWas[1] == 0 && ((N.RdmSlots >> 8) & 255u) == 3u && S.SlotStateDropN == GRi.RdI[8] + (bSh ? 1 : 0),
+			    bSh ? TEXT("メガコンデンサを買った直後に倒れた = 枠 2 にすぐ砂時計が出る（空の 5 秒を持ち越さない）") : TEXT("倒れた = 枠 2 に砂時計が出る"),
+			    FString::Printf(TEXT("倒れてから %.2f 秒・倒れている %d・%s・状態の替わりで空を捨てた %d → %d"), Tn - GRi.RdT[10], A->bDead ? 1 : 0, *SlStr(), GRi.RdI[8], S.SlotStateDropN));
+			if (bSh) { Chk(RdmStateRelN == GRi.RdI[6] + 1 && A->Move->RdmHoldN == 0, TEXT("キー 2（メガコンデンサ）を押したまま倒れた = 離すまで数えない（押し直し）"), FString::Printf(TEXT("立てた回数 %d → %d・数え %d（0）"), GRi.RdI[6], RdmStateRelN, A->Move->RdmHoldN)); }
+			const float ExpIn = FMath::Max(GRi.RdW0 - HgP0, 2.f) - (Tn - GRi.RdT[10]);
+			const uint8 U0 = S.UseSeq;
+			const int32 R0 = BuyS(2);
+			GRi.RdT[11] = Tn;   // 砂時計を買った時刻（復帰の時に、空の 5 秒の途中だったかを決める）
+			const float In0 = RespawnInOf(A);
+			Chk(R0 == 0 && S.HgUsed == 1 && S.HgHeld == 0 && uint8(U0 + 1) == S.UseSeq && S.UseItem == IdH && S.Slot[1] == 0 && S.SlotWas[1] == 3 && S.Hash == Exp() && Eq(In0, ExpIn, 0.03f), TEXT("倒れている間に枠 2 の砂時計を買う = 今の待ちがその場で縮む・枠 2 が空"),
+			    FString::Printf(TEXT("返り %d・%s・残高 %d（%d）・復帰まで %.2f 秒（%.2f のはず = 待ちの全体 %.1f − %.1f・下限 2）・この回の待ちに効いた数 %d（1）・使った回数 %d → %d"), R0, *SlStr(), S.Hash, Exp(), In0, ExpIn, GRi.RdW0, HgP0, int32(S.HgUsed), int32(U0), int32(S.UseSeq)));
+			const int32 H1 = S.Hash;
+			const int32 R1 = Buy(2, PrH);
+			Chk(R1 == 8 && S.Hash == H1 && S.DenyWhy == 8 && Eq(RespawnInOf(A), In0, 0.001f), TEXT("同じ待ちの 2 つ目の砂時計 = 買えない（理由 8・払わない）"), FString::Printf(TEXT("返り %d（8 のはず）・残高 %d → %d・理由 %d・復帰まで %.2f 秒（変わらない）"), R1, H1, S.Hash, int32(S.DenyWhy), RespawnInOf(A)));
+			GRi.Step = 38;
 		}
-		else if (GRi.Step == 41 && !A->bDead)
+		else if (GRi.Step == 38 && !A->bDead)
 		{
-			Put(A, GRi.C, GRi.Yaw);
-			GRi.RdT[10] = Tn; GRi.Step = 42;
+			const float ExpWait = FMath::Max(GRi.RdW0 - HgP0, 2.f);
+			Chk(Eq(Tn - GRi.RdT[10], ExpWait, 0.08f), TEXT("復帰した時刻 = 枠 2 の砂時計で縮んだ待ちどおり"), FString::Printf(TEXT("倒れてから %.2f 秒で復帰（%.2f のはず = %.1f − %.1f・下限 2）"), Tn - GRi.RdT[10], ExpWait, GRi.RdW0, HgP0));
+			Put(A, GRi.C, GRi.Yaw);   // 復帰した所 = 自分の拠点の安全地帯 = 台本の場所へ戻す
+			// キー 2（砂時計）を押したまま復帰する形（砂時計を買った後の空の 5 秒の途中でもある）
+			A->Move->RdmHoldItem = 3; A->Move->RdmHoldN = 40;
+			GRi.RdI[6] = RdmStateRelN; GRi.RdI[8] = S.SlotStateDropN;
+			GRi.RdI[9] = (Tn - GRi.RdT[11] < Rdm::SlotRefillSec - 0.1f) ? 1 : 0;   // 1 = 砂時計を買った後の空の 5 秒の途中で復帰した（待ちの長さの口を差し替えたランでは 0 にもなる）
+			GRi.RdT[10] = Tn; GRi.Step = 39;
 		}
-		else if (GRi.Step == 42 && Tn - GRi.RdT[10] >= 0.5f)
+		else if (GRi.Step == 39 && Tn - GRi.RdT[10] >= 0.3f)
 		{
+			const uint8 M2 = bSh ? uint8(2) : uint8(0);
+			Chk(S.Slot[1] == M2 && S.SlotWas[1] == 0 && ((N.RdmSlots >> 8) & 255u) == uint32(M2) && S.SlotStateDropN == GRi.RdI[8] + GRi.RdI[9],
+			    bSh ? TEXT("砂時計を買った後に復帰した = 枠 2 がすぐメガコンデンサに戻る（空の 5 秒を持ち越さない）") : TEXT("復帰した = 枠 2 は空（待っていない・口 8 が切 = メガコンデンサが無い）"),
+			    FString::Printf(TEXT("復帰してから %.2f 秒・%s・状態の替わりで空を捨てた %d → %d（空の 5 秒の途中だった %d）"), Tn - GRi.RdT[10], *SlStr(), GRi.RdI[8], S.SlotStateDropN, GRi.RdI[9]));
+			Chk(RdmStateRelN == GRi.RdI[6] + 1, TEXT("キー 2（砂時計）を押したまま復帰した = 離すまで数えない（押し直し）"), FString::Printf(TEXT("立てた回数 %d → %d"), GRi.RdI[6], RdmStateRelN));
+			Chk(S.HgHeld == 0 && (N.RdmFx & 3) == 0, TEXT("復帰した後: 砂時計の効果は持っていない（倒れている間に買った分は、その待ちで使った）"), FString::Printf(TEXT("持っている効果 %d（0）・効果の欄 %d（0）"), int32(S.HgHeld), int32(N.RdmFx)));
 			if (bSh)
 			{
 				Sh0();
 				const int32 R0 = BuyS(1);
-				Chk(R0 == 0 && S.Slot[1] == 0 && S.SlotWas[1] == 2 && S.HgHeld == 0 && S.Hash == Exp(), TEXT("効果を使った後にメガコンデンサを買う"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）"), R0, *SlStr(), S.Hash, Exp()));
+				Chk(R0 == 0 && S.Slot[1] == 0 && S.SlotWas[1] == 2 && S.Hash == Exp(), TEXT("復帰した後にメガコンデンサを買う"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）"), R0, *SlStr(), S.Hash, Exp()));
 			}
-			GRi.RdT[10] = Tn; GRi.Step = 43;
+			GRi.RdT[10] = Tn; GRi.Step = 40;
 		}
-		else if (GRi.Step == 43 && Tn - GRi.RdT[10] >= (bSh ? 5.2f : 0.1f))
+		else if (GRi.Step == 40 && Tn - GRi.RdT[10] >= (bSh ? 5.2f : 0.1f))
 		{
-			if (bSh) { Chk(SlIs(1, 3, E0[2]) && S.SlotSkipN == GRi.RdI[6] + 1, TEXT("効果を使った後は、メガコンデンサの次に砂時計が戻る"), FString::Printf(TEXT("買ってから %.2f 秒・%s・砂時計を飛ばした回数 %d"), Tn - GRi.RdT[10], *SlStr(), S.SlotSkipN)); }
-			if (N3 > 0)
-			{
-				// 枠 3（並び 2 品 = 試しの行）: 買った瞬間の品を買う → 5 秒の後に次の品
-				const int32 R0 = BuyS(int32(L3[0]) - 1);
-				Chk(R0 == 0 && S.Slot[2] == 0 && S.SlotWas[2] == L3[0] && S.Hash == Exp(), TEXT("枠 3 の品を買う = 枠 3 が空"), FString::Printf(TEXT("返り %d・%s・残高 %d（%d）"), R0, *SlStr(), S.Hash, Exp()));
-			}
+			if (bSh) { Chk(SlIs(1, 2, E0[2]) && S.SlotWas[1] == 0, TEXT("生きている間: メガコンデンサを買う → 5 秒の後に同じメガコンデンサが戻る（砂時計と交互にならない）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr())); }
 			GRi.RdT[10] = Tn; GRi.Step = 44;
 		}
-		else if (GRi.Step == 44 && Tn - GRi.RdT[10] >= (N3 > 0 ? 5.2f : 0.2f))
+		else if (GRi.Step == 44 && Tn - GRi.RdT[10] >= 0.2f)
 		{
-			if (N3 > 0) { Chk(S.Slot[2] == L3[N3 > 1 ? 1 : 0] && S.SlotWas[2] == 0, TEXT("枠 3 = 5 秒の後に、枠 3 の並びの次の品（1 品なら同じ品）"), FString::Printf(TEXT("買ってから %.2f 秒・%s"), Tn - GRi.RdT[10], *SlStr())); }
 			Chk(N.RdmSlots == (uint32(S.Slot[0]) | (uint32(S.Slot[1]) << 8) | (uint32(S.Slot[2]) << 16)) && (N.RdmFx & 3) == uint8(S.HgHeld ? 1 : 0) && N.Hash == S.Hash && S.Hash == Exp(), TEXT("終わり（枠の手）: 持ち主だけの欄（枠・効果・残高）= 規則の値"),
-			    FString::Printf(TEXT("%s ｜ 残高 %d / %d（式 %d）・買って空にした %d・次の品を出した %d・砂時計を飛ばした %d"), *SlStr(), N.Hash, S.Hash, Exp(), S.SlotBuyN, S.SlotRefillN, S.SlotSkipN));
-			// 🔴 §16.18 H の F-1: 並びが変わっても、並びに残る品の枠は動かない。枠 2（口 8 が入 = 今 砂時計が出ている）の並びの頭 = メガコンデンサを開発の口で並びから外す → 戻す（口がもう使われているランでは、この手を飛ばす）
-			//    口 8 が切 = 枠 2 の砂時計そのものを外す → 戻す
+			    FString::Printf(TEXT("%s ｜ 残高 %d / %d（式 %d）・買って空にした %d・次の品を出した %d・状態の替わりで空を捨てた %d"), *SlStr(), N.Hash, S.Hash, Exp(), S.SlotBuyN, S.SlotRefillN, S.SlotStateDropN));
+			// 🔴 §16.18 H の F-1: 並びが変わっても、並びに残る品の枠は動かない。枠 1 のコンデンサを開発の口で並びから外す → 戻す（口がもう使われているラン・口 8 が切のランでは、この手を飛ばす）
+			//    🔴 段 5b: 枠ごとの並びはどれも 1 品になった = 壊す口 13（並びが変わると全部の枠を頭から置き直す）は、置き直しても同じ品が出る = この台本では差が出ない
 			IConsoleVariable* CpO = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRdmOff"));
 			GRi.RdI[7] = int32(S.Slot[0]) | (int32(S.Slot[1]) << 8) | (int32(S.Slot[2]) << 16);
-			if (CpO && CpO->GetString().IsEmpty() && S.Slot[1] == 3) { CpO->Set(bSh ? TEXT("cond/mega") : TEXT("hglass"), ECVF_SetByConsole); GRi.RdT[10] = Tn; GRi.Step = 45; }
-			else { UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 80: 並びが変わる手は飛ばした（開発の口 xgear.CCRdmOff がもう使われている・または枠 2 に砂時計が出ていない）")); End(TEXT("口が入")); }
+			if (CpO && CpO->GetString().IsEmpty() && bSh && S.Slot[0] == 1 && S.Slot[1] == 2) { CpO->Set(TEXT("cond"), ECVF_SetByConsole); GRi.RdT[10] = Tn; GRi.Step = 45; }
+			else { UE_LOG(LogTemp, Warning, TEXT("[CC-RITEST] 台本 80: 並びが変わる手は飛ばした（開発の口 xgear.CCRdmOff がもう使われている・口 8 が切・または枠 1・2 に品が出ていない）")); End(TEXT("口が入")); }
 		}
 		else if (GRi.Step == 45 && Tn - GRi.RdT[10] >= 0.2f)
 		{
-			// 口 8 が入: コンデンサとメガコンデンサを外した = 枠 1 は片付く（並びが空）・枠 2 の砂時計は並びに残る = 動かない ／ 口 8 が切: 砂時計を外した = 枠 2 が片付く
-			const uint8 F0 = 0, F1 = bSh ? uint8(3) : uint8(0), F2 = uint8((GRi.RdI[7] >> 16) & 255);
-			Chk(SlIs(F0, F1, F2) && S.SlotWas[0] == 0 && S.SlotWas[1] == 0, TEXT("並びから品が消えた = その品の枠だけ片付く（並びに残る品の枠は動かない・頭から置き直さない）"),
-			    FString::Printf(TEXT("%s ｜ 期待 %d・%d・%d"), *SlStr(), int32(F0), int32(F1), int32(F2)));
+			// コンデンサを外した = 枠 1 は片付く（並びが空）・枠 2 のメガコンデンサは並びに残る = 動かない
+			const uint8 F2 = uint8((GRi.RdI[7] >> 16) & 255);
+			Chk(SlIs(0, 2, F2) && S.SlotWas[0] == 0 && S.SlotWas[1] == 0, TEXT("並びから品が消えた = その品の枠だけ片付く（並びに残る品の枠は動かない・頭から置き直さない）"),
+			    FString::Printf(TEXT("%s ｜ 期待 0・2・%d"), *SlStr(), int32(F2)));
 			if (IConsoleVariable* CpO = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRdmOff"))) { CpO->Set(TEXT(""), ECVF_SetByConsole); }
 			GRi.RdT[10] = Tn; GRi.Step = 46;
 		}
 		else if (GRi.Step == 46 && Tn - GRi.RdT[10] >= 0.2f)
 		{
-			const uint8 G0 = bSh ? uint8(1) : uint8(0), G1 = 3, G2 = uint8((GRi.RdI[7] >> 16) & 255);
-			Chk(SlIs(G0, G1, G2), TEXT("並びへ品が戻った = 出ている品の枠は動かない（空いた枠にだけ、その枠の並びの頭が入る）"),
-			    FString::Printf(TEXT("%s ｜ 期待 %d・%d・%d"), *SlStr(), int32(G0), int32(G1), int32(G2)));
+			const uint8 G2 = uint8((GRi.RdI[7] >> 16) & 255);
+			Chk(SlIs(1, 2, G2), TEXT("並びへ品が戻った = 出ている品の枠は動かない（空いた枠にだけ、その枠の並びの頭が入る）"),
+			    FString::Printf(TEXT("%s ｜ 期待 1・2・%d"), *SlStr(), int32(G2)));
 			End(TEXT("口が入"));
 		}
 		return true;

@@ -112,6 +112,7 @@ struct FXGearCCRdmState
 	int32 SlotSkipN = 0; uint8 SlotStuck[3] = { 0, 0, 0 };   // 🔴 段 5a: 計器 = 砂時計を飛ばして次の品を出した回数 / 出せる品が無くて待っている空の枠（記録を 1 回だけ出す印）
 	float GapWaitSec = 0.f; int32 GapWaitN = 0; bool bGapWait = false;   // 計器（B-2）: 条件を満たしたポーチの品が 0.8 秒の間で待った秒・その回数
 	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
+	int32 SlotStateDropN = 0;   // 🔴 RI1 段 5b A-2: 計器 = 状態（生きている / 倒れている）が替わって、買った後の空の 5 秒を捨てた回数
 	int32 PanVSeen = 0;   // 🔴 RI1 段 5b A-1: 規則が読んだ「刻みが V を受けた回数」（運動の PanVStarts と違う = この回りに確かめる）
 	// 記録（M1・M2・M3・M8・M12）
 	int32 In = 0, Out = 0, Rig = 0;

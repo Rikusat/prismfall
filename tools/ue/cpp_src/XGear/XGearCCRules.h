@@ -319,6 +319,7 @@ private:
 	void RdmPanFromStep(class AXGearCCPawn* P);                   // 🔴 段 5b A-1: 運動の刻みが受けた V の加速パネルを確かめる（通る = ポーチから消して押した刻みの位置に置く / 退ける = 取り消して理由 6）
 	void RdmPanelStepPlace(class AXGearCCPawn* P);                // 　その 2 つの道（区画と運動の欄を書く = XGearCCSkills.cpp）
 	void RdmPanelStepCancel(class AXGearCCPawn* P);
+	int32 RdmStateRelN = 0;                                       // 🔴 段 5b A-2: 計器 = 状態が替わった回りに、枠 2 の品の長押しへ「離すまで数えない」を立てた回数
 	int32 RdmPanVN = 0, RdmPanVRejN = 0;                          // 計器: 先読みの道で置いた・規則が退けた
 	bool RdmCanPlace(const class AXGearCCPawn* P) const;         // 🔴 段 5a: 置く物（加速パネル・センサー・ビーコン）を今 足元に置けるか（生きている・地上・落とし口の上でない・橋の倒れる先でない・下に床・動く物の上でない）
 	const TCHAR* PlaceWhy(const class AXGearCCPawn* P, const FVector& L) const;   // 🔴 段 5b A-6: 置ける場所の式（1 か所）= 置けない理由の字 / 置ける = nullptr。Q の道（TryPlacePanel のビット 128 の道）・品の 3 つ（RdmCanPlace）・品のパネルの先読み（RdmPanFromStep）が読む

@@ -50,10 +50,11 @@ def load(src):
 
 
 # 🔴 RI1 段 5a C: V の道 RdmUseV( の呼び手（ファイルごとの数）= 定義 + 運動の留めを読む所 / 宣言 / 規則の台本 / bot の回す役の 1 行
-RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 8, "XGearCCRules.h": 1}   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
+RD_USEV = {"XGearCCRedeem.cpp": 4, "XGearCCTestRi.cpp": 9, "XGearCCRules.h": 1}   # 🔴 段 5b A-5: TestRi 8 → 9 = 台本 81 の「透明の間の V = 理由 12」の 1 行  #   # Redeem 4 = 定義 + 運動の留めを読む所 + bot の回す役 + 開発の版のリグの動詞 use（確認部屋の台本・#if !UE_BUILD_SHIPPING の中）
 # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 L）: ノイズの中で手元が止める読み手 = 口 XGearCCJam::（Local・Seen・Marks・SetLocal）を呼ぶ所（ファイルごとの数）。
 #    減った = 止めていた読み手が口を通らなくなった / 増えた = 新しい読み手（一覧に足して、止める物が決まりの内かを見てから）。規則・bot・運動のファイルは 0
-RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 4, "XGearCCHUDLook.cpp": 8, "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}   # HUD 3 → 4 = 衛星攻撃の枠（ノイズの中は「対象なし」と言わない・監査 1 巡目 後で 1）
+RD_JAM = {"XGearCCCombatView.cpp": 2, "XGearCCCombatView6.cpp": 3, "XGearCCHUD.cpp": 5, "XGearCCHUDLook.cpp": 9,   # 🔴 段 5b A-4: HUD 4 → 5 = ノイズの中で F を押した時の合図の枝 / HUDLook 8 → 9 = 衛星攻撃の枠の「NO SIGNAL」（どちらも手元の見えだけ・止める側）
+          "XGearCCPawn.cpp": 1, "XGearCCSoundRole.cpp": 1, "XGearCCVfx.cpp": 1}   # HUD 3 → 4 = 衛星攻撃の枠（ノイズの中は「対象なし」と言わない・監査 1 巡目 後で 1）
 #    味方だけの器の「見えている敵・印」を口を通さずに直に読む所（ファイルごとの数）= 規則・bot の目・器そのもの・台本だけ（手元の見えのファイルは 0 = 全部 口を通る）
 RD_SPOT = {"XGearCCBotEye.cpp": 1, "XGearCCRules.cpp": 3, "XGearCCSkills.cpp": 1, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 1}
 RD_MARK = {"XGearCCPawn.cpp": 2, "XGearCCRules.cpp": 2, "XGearCCSkills.cpp": 3, "XGearCCTeamState.cpp": 1, "XGearCCTestRi.cpp": 2}
@@ -460,9 +461,11 @@ def audit(src, reg):
     # 🔴 RI1 段 4（DESIGN_ri1.md §16.17 F・K の F-11）: ストア。残高・ポーチ・回数の欄は持ち主だけの器（NetSkill）の中だけ・規則の控え（RdmS）と買う道（RdmBuy）に触るファイルの数・試しの行と口が出荷の版の囲いの中
     #   数を上げる時 = 増えた読み手が「持ち主のほかへ届く欄に詰めていないか」を監査役が読んでから
     bad = []
-    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 8, "XGearCCPawn.cpp": 16, "XGearCCHUDLook.cpp": 2}   # Pawn 16 = 入力の枝 11（段 4b = 長押しの取り消しが「買えたの答えが同じ回りに届いたか」を RdmSeq で見る 1 行を足した）+ 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
+    rd_fld = {"XGearCCNet.h": 7, "XGearCCRedeem.cpp": 8, "XGearCCTestRi.cpp": 9,   # 🔴 段 5b A-2: TestRi 8 → 9 = 台本 80 の「生きている間の砂時計 = 理由 10 が持ち主の欄に届く」の 1 行
+               "XGearCCPawn.cpp": 16, "XGearCCHUDLook.cpp": 2}   # Pawn 16 = 入力の枝 11（段 4b = 長押しの取り消しが「買えたの答えが同じ回りに届いたか」を RdmSeq で見る 1 行を足した）+ 証人の行 [CC-STORE-NET] 5（開発の版だけ・ほかの機体の欄が手元に届いていない事を数える = 画面に出さない）    # 2026-12-25 夜の数: 宣言 / 規則が写す RdmNet / 台本 80 の比べ / ビルド 3 = 手元の自機の入力の枝（TickRdmInput = 自分の NetSkill の回数と残高とポーチ）・HUD の口 16 の道（Me->NetSkill の残高とポーチ = 自機だけ）
     rd_fld2 = {"XGearCCHUDLook.cpp": 2, "XGearCCNet.h": 2, "XGearCCPawn.cpp": 5, "XGearCCRedeem.cpp": 2, "XGearCCTestRi.cpp": 16}   # 🔴 段 5a: Pawn 4 → 5 = 手元の自機が自分の RdmFx のビット 4（ノイズの中）を読む 1 行 / TestRi 13 → 16 = 台本 81 のビット 4 の比べ 3 行    # 🔴 2026-12-26（RI1 段 4b）: 枠の中身と砂時計の効果 = 宣言 / 規則が写す RdmNet / 台本 80 の比べ / 手元の自機の入力の枝（自分の NetSkill の枠）・HUD の口 16 の道（Me->NetSkill の枠と効果）
-    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 19, "XGearCCTestRi.cpp": 2, "XGearCCBotEye.cpp": 2}   # 🔴 段 5a C: Redeem 15 → 17 = 記録 M11（倒した機体の控えの数え 1 行）+ 記録 [CC-RDM-I] の読む 1 行 / BotEye 1 → 2 = bot の目の「自分」の写し（FillSelf の Me だけ = 残高・ポーチ・枠。陰性対照 _T5A1）   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
+    rd_st = {"XGearCCPawn.h": 1, "XGearCCRedeem.cpp": 19, "XGearCCTestRi.cpp": 3,   # 🔴 段 5b A-5: TestRi 2 → 3 = 台本 81 がジャマーの控えを読む 1 行（透明の間の V）
+              "XGearCCBotEye.cpp": 2}   # 🔴 段 5a C: Redeem 15 → 17 = 記録 M11（倒した機体の控えの数え 1 行）+ 記録 [CC-RDM-I] の読む 1 行 / BotEye 1 → 2 = bot の目の「自分」の写し（FillSelf の Me だけ = 残高・ポーチ・枠。陰性対照 _T5A1）   # 🔴 段 5a: Redeem 14 → 15 = ノイズのビットを留める 1 行 / BotEye 0 → 1 = bot の目が「自分」の控えの bJam を読む 1 行（ほかの機体の控えは読まない = 陰性対照 _T5A1）   # 🔴 段 5a: TestRi 1 → 2 = 台本 81 の読むだけの参照（const &）1 行    # 🔴 段 4b: Redeem 12 → 14 = 枠を置く RdmSlotsStep ほか  # 規則の控え RdmS
     rd_buy = {"XGearCCRedeem.cpp": 4, "XGearCCRules.h": 1, "XGearCCTestRi.cpp": 5}   # 🔴 段 5a C: Redeem 3 → 4 = bot の回す役の口 BotStore（旗 0 = 枠・5 秒・残高・ポーチを通る・人の機体と分身は通さない）   # 🔴 段 5a: TestRi 4 → 5 = 台本 81 の買う道 BuyR    # 🔴 段 4b: TestRi 3 → 4 = 枠を通る買い方 BuyS  # 買う道（定義・長押しが満ちた所・試しの口 / 宣言 / 台本 80）
     for nm_, pat_, lim_ in (("持ち主だけの欄（RdmPouch・RdmSeq・…・NetSkill.Hash）", r"\bRdmPouch\b|\bRdmSeq\b|\bRdmLast\b|\bRdmDeny\b|\bRdmDenyWhy\b|\bRdmUseSeq\b|\bRdmUseItem\b|NetSkill\.Hash\b|\bN\.Hash\b", rd_fld),
                             ("段 4b の持ち主だけの欄（RdmSlots・RdmFx）", r"\bRdmSlots\b|\bRdmFx\b", rd_fld2),
@@ -539,7 +542,7 @@ def audit(src, reg):
         bad.append("買う道 RdmBuy に、口の 16・試合の相・分身の確かめが無い")
     # 🔴 網の監査 段 4 の 2 巡目（気づき 10 の b・c・d・e と 破り 1 の歯止め）
     #   d・e 長押しの数えの欄に触る行 = ファイルごとに「ちょうど」の数（増えても減っても落ちる）。数を変える時 = 2 回決まる道・満ちたのに決まらない道が無いかを監査役が読んでから
-    rd_hold = {"XGearCCMovement.cpp": 18, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 10, "XGearCCTestRi.cpp": 9}   # 🔴 2026-12-27（RI1 段 5b A-1）: Redeem 9 → 10 = 刻みが受けた V の加速パネルを確かめた回りに RdmUseEdge を 0 に戻す 1 行（同じ押しを V の道でもう一度使わない）/ 規則の控え rd_st の Redeem 17 → 19 = RdmPanFromStep の控え 1 行 + 刻みが受けた数 PanVSeen を今の値に合わせる 1 行   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
+    rd_hold = {"XGearCCMovement.cpp": 18, "XGearCCMovement.h": 8, "XGearCCRedeem.cpp": 12, "XGearCCTestRi.cpp": 12}   # 🔴 段 5b A-2（設計の監査 F11 b）: Redeem 10 → 12 = 状態が替わる前に数えていた品を読む 1 行 + 「離すまで数えない」を立てる 1 行（枠 2 の品だけ）/ TestRi 9 → 12 = 台本 80 がキー 2 の数えの途中を置く 2 行 + 数えが 0 に戻ったのを読む 1 行  #   # 🔴 2026-12-27（RI1 段 5b A-1）: Redeem 9 → 10 = 刻みが受けた V の加速パネルを確かめた回りに RdmUseEdge を 0 に戻す 1 行（同じ押しを V の道でもう一度使わない）/ 規則の控え rd_st の Redeem 17 → 19 = RdmPanFromStep の控え 1 行 + 刻みが受けた数 PanVSeen を今の値に合わせる 1 行   # 🔴 2026-12-26（RI1 段 4b）: Movement.cpp 15 → 17・TestRi 8 → 9 = §16.18 H の F-3（品の番号の替わりで解く枝）と台本 80 の手   # TestRi = 台本 80（4 巡目の測り A = 留めが在る回りに倒される 1 手を足した）
     rd_reset = {"RdmReset": {"XGearCCMovement.cpp": 1, "XGearCCMovement.h": 1, "XGearCCPawn.cpp": 1, "XGearCCRedeem.cpp": 2, "XGearCCRules.cpp": 1},   # 🔴 段 5a D: Redeem 1 → 2 = 試しの口 reset（RigRdm の中 = 開発の版だけ）・Movement.cpp の数えの欄 17 → 18 = 計器（読むだけ）   # 4 巡目: 名前ごとに数える（合計だと、名前を取り替えても通る）
                 "RdmDropFull": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1}, "RdmMeterZero": {"XGearCCMovement.h": 1, "XGearCCRedeem.cpp": 1, "XGearCCRules.cpp": 1}}   # 3 巡目 気づき 4: 留めを消す呼び手（RdmReset・RdmDropFull）と計器を 0 にする呼び手（RdmMeterZero）= ファイルごとにちょうど
     for f in sorted(F):
@@ -566,7 +569,7 @@ def audit(src, reg):
     # 🔴 RI1 段 4b（§16.18 H の F-3）: 押したまま別の枠のキー = 「離すまで数えない」を、本物の刻みで品の番号が替わった時にだけ解く（同じ番号を送り続ける間・推しの刻みでは解かない）
     if "else if (bRdmNeedRel && !(bReal && RdmRelItem != 0 && RdmItem != RdmRelItem)) { }" not in mv_ or "else if (bRdmNeedRel) { bRdmNeedRel = false; ++RdmRelItemN; RdmHoldItem = RdmItem; RdmHoldN = 1; RdmHoldGuessN = 0; }" not in mv_:
         bad.append("「離すまで数えない」を品の番号の替わりで解く形（本物の刻み + 決めた時の番号と違う時だけ）が無い（§16.18 H の F-3）")
-    if "\t\t\tRdmRelItem = RdmHoldItem;" not in mv_ or sum(len(re.findall(r"\bRdmRelItem\s*=[^=]", F[f])) for f in F) != 3:
+    if "\t\t\tRdmRelItem = RdmHoldItem;" not in mv_ or sum(len(re.findall(r"\bRdmRelItem\s*=[^=]", F[f])) for f in F) != 4 or "M->bRdmNeedRel = true; M->RdmRelItem = 0; ++RdmStateRelN;" not in F.get("XGearCCRedeem.cpp", ""):   # 🔴 段 5b A-2: 3 → 4 = 状態が替わった回りに 0 を置く 1 行（0 = 離すまで解かない）
         bad.append("決めた時の品の番号（RdmRelItem）を留める所が、満ちた刻みの 1 か所 + 宣言 + 留めを消す口（RdmReset = 0 に戻す）でない")
     elif "bRdmNeedRel = (RdmResetBug & 1) == 0; RdmRelItem = 0; bStepReal = false; }" not in F.get("XGearCCMovement.h", ""):
         bad.append("留めを消す口（RdmReset）が、決めた時の品の番号（RdmRelItem）を 0 に戻していない（実装の監査 1 巡目 3-3: 出撃・口の入の後、離さなくても品の番号の替わりで解ける）")
@@ -633,6 +636,46 @@ def audit(src, reg):
     if re.search(r"\bRdm(?:Buy|UseV|Apply|AddHash|Net|PlaceField|PlacePanel|KitApply|BreakBuff)\(|\bBotStore\(", F.get("XGearCCBotBrain.cpp", "") + F.get("XGearCCBotEye.cpp", "") + F.get("XGearCCBotNav.cpp", "")):
         bad.append("bot の頭・目・道の網が、ストアの規則の道を直に呼んでいる（呼ぶのは回す役の 2 行だけ）")
     rows.append({"key": "n10_rdm_store", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "ストア（RI1 段 4・4b）: 残高・ポーチ・回数・枠・砂時計の効果は持ち主だけの器の中だけ・規則の控えと買う道に触る所が線の内・試しの行と口と「枠を見ない旗」が出荷の版の囲いの中・口の 16 の門・枠はサーバーが持つ・キーを重ねた時の解き方", "where": bad[:6]})
+    # 🔴 RI1 段 5b（DESIGN_ri1.md §16.20 K）: 先読みの刻みの見分け・枠 2 の状態の旗・補修キット 1 つまで・透明の間は置けない・ロールの道・値段の口の固定
+    bad = []
+    mv5_, rd5_, gm5_ = F.get("XGearCCMovement.cpp", ""), F.get("XGearCCRedeem.cpp", ""), F.get("XGearCCGameMode.cpp", "")
+    pv_ = body_of(mv5_, r"void UXGearCCMovement::PanVStep\(\)") or ""
+    if not pv_.lstrip("{ \t\r\n").startswith("if (bStepFill) { return; }") or "NetMode" in pv_ or "PlaceTableOk(" not in pv_:
+        bad.append("加速パネルの先読みの刻み PanVStep が、埋め・当て推量の刻みを頭で返す形でない / 網の役（NetMode）を読んでいる / 置ける場所の式 PlaceTableOk を通らない")
+    if len(re.findall(r"\bbStepFill = true\b", mv5_)) != 2 or len(re.findall(r"\bbStepFill = false\b", mv5_)) != 1:
+        bad.append("刻みの見分け bStepFill を立てる所が 2 つ（埋め・当て推量）・消す所が 1 つ（数えの頭）でない")
+    if "if (bSkipPan && Item == 5) { continue; }" not in rd5_ or "RdmUseV(P, M->bPanVOn)" not in rd5_:
+        bad.append("V の留めの道が、先読みが入の時に加速パネルを飛ばす形でない（同じ押しで 2 回 置く）")
+    if "(bNoState || !P || Rdm::SlotStateOk(It, P->bDead))" not in rd5_ or "const uint8 SkipC = 0;" not in rd5_:
+        bad.append("枠の並び RdmLineOf が、状態の旗（生きている間だけ / 倒れている間だけ）を見る形でない・または砂時計を飛ばす形が残っている")
+    if "else if ((It->Flags & Rdm::FDeadSlot) != 0 && !P->bDead && Bug != 14) { Why = 10; }" not in rd5_:
+        bad.append("買う道に「倒れている間だけ買える（理由 10）」が無い")
+    if "else if (Item == 4 && bToPouch && bKitHave && Bug != 28) { Why = 11; }" not in rd5_:
+        bad.append("買う道に「補修キットはポーチに 1 つまで（理由 11）」が無い")
+    if "return (RdmCanPlace(P) && (!P->IsCloaked() || RdmBugNow() == 29)) || RdmBugNow() == 16;" not in rd5_:
+        bad.append("V の品の条件に「透明の間はビーコンとセンサーを置けない」が無い")
+    if "if (Iw && (Iw->Flags & (Rdm::FAliveSlot | Rdm::FDeadSlot)) != 0 && !bWasIn) { S.SlotWas[k] = 0; S.SlotStuck[k] = 0; ++S.SlotStateDropN; bMoved = true; }" not in rd5_:
+        bad.append("状態が替わった時に、枠 2 の空の 5 秒を捨てる枝が無い（買った直後に倒れると、砂時計の窓を空が食う）")
+    if not re.search(r"#if UE_BUILD_SHIPPING\s*\nstatic const int32 GXGearCCRdmPrice = 0;\s*\n#else", rd5_):
+        bad.append("値段の組の口（xgear.CCRdmPrice）が、出荷の版で 10 倍の組に固定されていない")
+    tr5_ = body_of(gm5_, r"void AXGearCCGameMode::TickRoleRequests\(\)") or ""
+    if "if (bLive)" not in tr5_ or "++RoleReqClosedN;" not in tr5_ or tr5_.find("if (bLive)") > tr5_.find("AssignRole("):
+        bad.append("人のロールの依頼の口 TickRoleRequests が、試合中の依頼を退ける形でない")
+    for m_ in re.finditer(r"\bGXGearCCRoleOpen\b", gm5_):
+        if not _guard(gm5_, m_.start()):
+            bad.append("陰性対照の口 xgear.CCRoleOpen が、出荷の版の囲い（#if !UE_BUILD_SHIPPING）の外に在る")
+            break
+    if "if (It->IsPlayerControlled() && GXGearCCRole >= 0 && !bRoleLock)" not in gm5_ or not re.search(r"#if UE_BUILD_SHIPPING\s*\n\t\tconst AXGearCCGameState\* Gq = AXGearCCGameState::Get\(GetWorld\(\)\);\s*\n\t\tconst bool bRoleLock = Gq && Gq->MatchStartTime >= 0\.f && Gq->Phase != EXGearCCPhase::PreMatch;", gm5_):
+        bad.append("口 xgear.CCRole の配り直しが、出荷の版で試合の前だけに限られていない")
+    if "if (B.Cmd.WantRole >= 0 && (GS->RuleRi & 32) != 0) { ++RoleSwapClosed; B.Cmd.WantRole = -1; }" not in F.get("XGearCCBots.cpp", "") or "if ((W.BitsRi & 32) == 0 && W.bInPlay && M.SwapDeaths > 0" not in F.get("XGearCCBotBrain.cpp", ""):
+        bad.append("bot の乗り換えが、口 32 が入の間 閉じる形でない（頭の条件と回す役の歯止めの 2 か所）")
+    for f_, nm_ in (("XGearCCRedeem.cpp", "サーバーの記録の字"), ("XGearCCHUDLook.cpp", "手元の字")):
+        for w_ in ('case 10: return TEXT("倒れている間だけ買える");', 'case 11: return TEXT("もう 1 つ持っている");', 'case 12: return TEXT("透明の間は置けない");'):
+            if w_ not in F.get(f_, ""):
+                bad.append("退けた理由の字 10〜12 が %s（%s）に無い: %s" % (f_, nm_, w_[:8]))
+    if "const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt && !bNoSig);" not in F.get("XGearCCHUDLook.cpp", ""):
+        bad.append("ノイズの中の衛星攻撃の枠が「使える」の見えから外れていない")
+    rows.append({"key": "n10_rdm_s5b", "rule": "N-10", "n": len(bad), "limit": 0, "ok": not bad, "what": "RI1 段 5b: 加速パネルの先読みの刻み（埋めと当て推量を見ない・網の役を読まない）・枠 2 の状態の旗と空の 5 秒を捨てる枝・理由 10〜12・透明の間は置けない・ロールの道（人・bot・口）・値段の口の固定・NO SIGNAL", "where": bad})
     # 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 K・L）: ノイズビーコン = 手元が「読めなくする」だけ（規則は変えない・嘘の数を出さない）
     bad = []
     jam_ = {f: len(re.findall(r"XGearCCJam::", F[f])) for f in F if "XGearCCJam::" in F[f]}
@@ -790,6 +833,17 @@ def selftest(reg):
             ("n10_rdm_store", "XGearCCTuning.h", "\nstatic const TCHAR* _T5D1() { struct FX { int32 A; const TCHAR* B; }; static const FX X = { 62, TEXT(\"t_now\") }; return X.B; }\n"),   # 段 5a D: 試しの行が戻る
             ("n10_rdm_store", "XGearCCMovement.h", "bPrevRdmUse = false; bRdmNeedRel = (RdmResetBug & 1) == 0;", "bPrevRdmUse = (RdmResetBug & 2) == 0; bRdmNeedRel = (RdmResetBug & 1) == 0;", "replace"),   # 段 5a D: 数え直しが V の「押している」を忘れる（前の形）
             ("n10_rdm_store", "XGearCCSkills.cpp", "\nstatic void _T5D2(UXGearCCMovement* M) { M->RdmResetBug = 3; }\n"),   # 段 5a D: 壊す口の欄を規則の外から書く
+            # 🔴 RI1 段 5b（§16.20 K）の陰性対照
+            ("n10_rdm_s5b", "XGearCCMovement.cpp", "\tif (bStepFill && false) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "\tif (bStepFill) { return; }\n\tconst bool bDown = bRdmUse && !bPrevPanV;", "replace"),   # A-1: 埋め・当て推量の刻みでも置く
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "(bNoState || !P || true)", "(bNoState || !P || Rdm::SlotStateOk(It, P->bDead))", "replace"),   # A-2: 枠 2 が状態の旗を見ない（交互へ戻る）
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "else if ((It->Flags & Rdm::FDeadSlot) != 0 && !P->bDead && Bug != 0) { Why = 10; }", "else if ((It->Flags & Rdm::FDeadSlot) != 0 && !P->bDead && Bug != 14) { Why = 10; }", "replace"),   # A-2: 壊す口の番号がずれる（出荷の版 = 口 0 = 生きていても買える）
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "else if (Item == 4 && bToPouch && bKitHave && Bug == 28) { Why = 11; }", "else if (Item == 4 && bToPouch && bKitHave && Bug != 28) { Why = 11; }", "replace"),   # A-3: キットを何個でも持てる
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "return (RdmCanPlace(P)) || RdmBugNow() == 16;\n\tdefault:", "return (RdmCanPlace(P) && (!P->IsCloaked() || RdmBugNow() == 29)) || RdmBugNow() == 16;\n\tdefault:", "replace"),   # A-5: 透明の間でも置ける
+            ("n10_rdm_s5b", "XGearCCGameMode.cpp", "\t\tif (bLive && false)\n", "\t\tif (bLive)\n", "replace"),   # A-7: 人のロールの依頼が試合中に通る
+            ("n10_rdm_s5b", "XGearCCBots.cpp", "if (B.Cmd.WantRole >= 0 && (GS->RuleRi & 64) != 0) { ++RoleSwapClosed; B.Cmd.WantRole = -1; }", "if (B.Cmd.WantRole >= 0 && (GS->RuleRi & 32) != 0) { ++RoleSwapClosed; B.Cmd.WantRole = -1; }", "replace"),   # A-7: bot の乗り換えの歯止めが外れる
+            ("n10_rdm_s5b", "XGearCCRedeem.cpp", "#if 0\nstatic const int32 GXGearCCRdmPrice = 0;", "#if UE_BUILD_SHIPPING\nstatic const int32 GXGearCCRdmPrice = 0;", "replace"),   # A-8: 出荷の版で値段の口が開く
+            ("n10_rdm_s5b", "XGearCCHUDLook.cpp", "const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt);", "const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt && !bNoSig);", "replace"),   # A-4: ノイズの中で「使える」に見せる
+            ("n10_rdm_store", "XGearCCRedeem.cpp", "M->bRdmNeedRel = true; M->RdmRelItem = M->RdmHoldItem; ++RdmStateRelN;", "M->bRdmNeedRel = true; M->RdmRelItem = 0; ++RdmStateRelN;", "replace"),   # A-2（F11 b）: 状態の替わりの「離すまで数えない」が、品の番号の替わりで解ける形になる
             ("n10_rdm_jam", "XGearCCRules.cpp", "\nstatic bool _T5J1() { return XGearCCJam::Local(); }\n"),   # 段 5a: 規則がノイズの口を読む（サーバーの決めが手元のノイズで変わる）
             ("n10_rdm_jam", "XGearCCHUD.cpp", "\nstatic bool _T5J2(const AXGearCCPawn* P) { return (P->NetSkill.RdmFx & 4) != 0; }\n"),   # 段 5a: 手元のファイルがビットを直に読む
             ("n10_rdm_jam", "XGearCCHUDLook.cpp", "\nstatic int32 _T5J3(const AXGearCCTeamState* Ts) { return Ts->Spotted.Num(); }\n"),   # 段 5a: 手元の見えが器を直に読む（ノイズで止まらない読み手）

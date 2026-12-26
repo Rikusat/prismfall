@@ -325,6 +325,8 @@ void UXGearCCBots::Tick(float Dt)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] t=%.2f OBJ %s team %d role %d: %d -> %d | pos (%.1f, %.1f) z %.1f | score %.0f:%.0f core %d cont %d bridgeIn %.1f | path %d hasGoal %d noPath %d"), GS->Elapsed(), *P->NameTag, P->Team, P->RoleIdx, Obj0, B.Mem.Objective,
 			       B.View.Me.Pos.X, B.View.Me.Pos.Y, B.View.Me.Z, B.View.W.ScoreMine, B.View.W.ScoreFoe, B.View.W.CoreOwn, B.View.W.bContested ? 1 : 0, B.View.W.BridgeDownIn, B.Mem.Path.Num(), B.Mem.bHasGoal ? 1 : 0, B.Mem.NoPathN);
 		}
+		// 🔴 RI1 段 5b A-7（設計の監査 F6 b）: 口 32 が入 = 試合中のロールの乗り換えは閉じている（頭が出さない + ここでも退ける）
+		if (B.Cmd.WantRole >= 0 && (GS->RuleRi & 32) != 0) { ++RoleSwapClosed; B.Cmd.WantRole = -1; }
 		if (B.Cmd.WantRole >= 0)
 		{
 			// 🔴 口へ渡す前に: いま味方（分身でない）がそのロールを使っていない事・チームの前の乗り換えから 45 秒 空いている事（同じフレームの 2 機が押し出し合わない）
@@ -504,6 +506,7 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 敵の HP の読み（自分が当てた直後 2 秒）: 読んだ %lld 回・そのうち届いた数と違った %lld 回 ｜ 陰性対照 xgear.CCBotEyeHpLive %d"), EyeHpReads, EyeHpDiffs, GXGearCCBotEyeHpLive);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);
+	if ((GS->RuleRi & 32) != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-SWAPGATE] 口 32 が入 = 試合中の bot の乗り換えは閉じている ｜ 認めた乗り換え %d 回（0 のはず）・回す役が退けた依頼 %d 回（頭が出さない = 0 のはず）"), RoleSwaps, RoleSwapClosed); }
 	const int32 La = LevelFor(0), Lb = LevelFor(1);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d why=%s ｜%s"),
 	       Seed, GXGearCCBotComp, La, Lb, int32(GS->Winner), GS->ScoreA, GS->ScoreB, GS->Elapsed(), GS->MatchLengthSec, K[0], K[1], Rules->ShotsFired, Rules->ShotsHit,

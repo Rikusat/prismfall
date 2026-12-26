@@ -623,6 +623,7 @@ namespace
 				bOk = Me.Pos.Size() >= 20.f && Me.Pos.Size() <= 60.f;
 				for (const FFieldV& Zn : W.Zones) { if (Zn.Kind == 10 && Zn.bMine) { bOk = false; } }
 			}
+			if ((Tv->Id == 6 || Tv->Id == 7) && Me.bCloak) { bOk = false; }   // 🔴 RI1 段 5b A-5: 透明の間は置けない = 押さない（退けた合図を無駄に鳴らさない）
 			if (bOk) { Out.bUseV = true; M.RdmVT = 1.5f; }
 			break;   // V はいちばん左の V の品を使う = 見るのもその 1 つ
 		}
@@ -674,7 +675,8 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		{
 			M.bWasDead = true;
 			// ロールの乗り換え（docs/89 §10.1-7）: 復帰の待ちの間だけ・余っているロールへ・1 試合に 1 回・負けていて、前の乗り換えから 3 回倒された
-			if (W.bInPlay && M.SwapDeaths > 0 && !M.bSwapped && Me.RespawnIn > 1.f && (W.ScoreFoe - W.ScoreMine) >= M.SwapDeficit && (Me.NDeaths - M.DeathsAtSwap) >= M.SwapDeaths)
+			// 🔴 RI1 段 5b A-7（docs/100 §20 の ⑤・設計の監査 F6 b）: 口 32（専用アイテム）が入 = 試合中のロールの乗り換えは閉じている = 依頼を出さない。口 0 = 前のまま
+			if ((W.BitsRi & 32) == 0 && W.bInPlay && M.SwapDeaths > 0 && !M.bSwapped && Me.RespawnIn > 1.f && (W.ScoreFoe - W.ScoreMine) >= M.SwapDeficit && (Me.NDeaths - M.DeathsAtSwap) >= M.SwapDeaths)
 			{
 				bool bUsed[5] = { false, false, false, false, false };
 				bUsed[FMath::Clamp(Me.Role, 0, 4)] = true;

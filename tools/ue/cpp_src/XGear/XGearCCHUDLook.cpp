@@ -2261,6 +2261,9 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const bool bT32h = G5t && (G5t->TuneBits() & 32) != 0;   // 🔴 docs/78 §5z-15: サポート = 右クリック リペアビーム・Q 加速パネル
 		extern bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now);
 		const bool bNoTgt = (FMath::Clamp(int32(Me->RoleIdx), 0, 4) == 3) && G5t && (G5t->TuneBits() & 8) != 0 && !Me->bDead && !XGearCCHudBarrageTarget(GetWorld(), Me->Team, Now);   // 🔴 docs/78 §5z-15: 衛星攻撃の対象なし
+		// 🔴 RI1 段 5b A-4（docs/100 §20 の ③）: ノイズの中 = 印が読めない = 衛星攻撃の枠を「使える」に見せない・「対象なし（—）」とも言わない = 第 3 の見え「NO SIGNAL」。嘘の数・嘘の対象は出さない（サーバーはノイズを見ずに決める）
+		const bool bNoSig = (FMath::Clamp(int32(Me->RoleIdx), 0, 4) == 3) && G5t && (G5t->TuneBits() & 8) != 0 && !Me->bDead && XGearCCJam::Local();
+		extern int32 GXGearCCHudNoSigN;   // 計器（XGearCCHUD.cpp）
 		const float SkK = (GH4Live && G5) ? XGearCCCfg::Hud4SkillK() : 1.f;   // 🔴 HUD4b 段 F1（Ric 2026-12-15）: 絵・キーの札・間隔の倍率
 		const float S0k = H * (G5 ? 0.080f : 0.100f), P0k = W * (G5 ? (bAlt5 ? 0.058f : 0.078f) : (bAlt5 ? 0.096f : 0.112f)), Ys0k = H * (G5 ? 0.855f : 0.824f);
 		const float S = S0k * SkK, Pitch = P0k * SkK, Ys = (SkK == 1.f) ? Ys0k : (Ys0k + S0k + H * 0.030f) - (H * 0.030f * SkK + S);   // キーの札の下の端（枠 + 0.004 + 札 0.026）は前の位置のまま
@@ -2316,7 +2319,8 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				MouseGlyph(Xc, Ky + Kw * 0.5f, Kw * 0.36f, bReadyA ? FLinearColor::White : FLinearColor(0.62f, 0.66f, 0.74f), 1.4f);
 				continue;
 			}
-			const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt);
+			const bool bUltReady = (k == 2 && Me->NetSkill.Ult >= 100 && !bNoTgt && !bNoSig);
+			const bool bNoSigK = (k == 2 && bNoSig && Me->NetSkill.Ult >= 100 && (Me->StatusBits & 5) == 0);   // 🔴 段 5b A-4
 			FString Why;
 			bool bReady = false;
 			float CdK = 0.f;
@@ -2326,6 +2330,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			if (Me->bDead) { Why = TEXT(""); }
 			else if (Me->StatusBits & 4) { Why = TEXT("封印"); WhyC = StatCol[2]; WhyIcon = 2; }
 			else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); WhyC = StatCol[0]; WhyIcon = 0; }
+			else if (bNoSigK) { WhyC = FLinearColor(0.72f, 0.76f, 0.84f); }   /* 🔴 段 5b A-4: 字は下の専用の枝が描く（NO SIGNAL）*/
 			else if (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) { Why = TEXT("—"); WhyC = FLinearColor(0.62f, 0.66f, 0.74f); }   /* 🔴 docs/78 §5z-15: たまりは満・対象なし = 使えない */ else if (k == 2) { bReady = bUltReady; CdK = float(Me->NetSkill.Ult) / 100.f; Why = (bUltReady || (G5 && GXGearCCHudRingAlt == 0)) ? FString() : FString::Printf(TEXT("%d%%"), int32(Me->NetSkill.Ult)); WhyC = FLinearColor(1.f, 0.9f, 0.55f); }   // 見え 5 = % は右の円へ
 			else if (Me->RoleIdx == 1 && k == 0) { bReady = Me->NetSkill.Charges > 0; if (!bReady) { Why = G5 ? FString() : FString(TEXT("0")); bSec = true; } }   // 批評 1: 0 回でも絵が明るい = 押せると読み違える → 暗く + 0 / p272: 見え 5 = 「×0」の札と二重 = 真ん中の「0」は出さない
 			else
@@ -2350,7 +2355,7 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			float Sweep = -1.f;
 			if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; }
 			else if (bReady && Since < 0.35f) { Sweep = Since / 0.35f * 1.4f - 0.2f; }
-			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && bNoTgt && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
+			const float Dim = (Me->bDead || (Me->StatusBits & 5)) ? 0.75f : (k == 2 && (bNoTgt || bNoSig) && Me->NetSkill.Ult >= 100) ? 0.55f : ((Me->RoleIdx == 1 && k == 0 && Me->NetSkill.Charges == 0) ? 0.6f : 0.f);
 			const TCHAR* ArtNew = XGearCCFlow::RoleSkillArtW(GetWorld(), Ri, k);   // 🔴 RI1 段 2b（docs/94 §2.26）: 新しい技の絵 U56〜U58（xgear.CCRi が切 = 前の絵）
 			const FString ArtId = ArtNew ? FString(ArtNew) : (Ri == 2 && k == 0 && bT32h) ? FString(TEXT("U49")) : FString::Printf(TEXT("U%d"), 21 + Ri * 3 + k);   // 🔴 docs/78 §5z-15: サポートの Q = 加速パネル（絵は U49）
 			const bool bArt = HasPart(*ArtId);
@@ -2384,6 +2389,18 @@ void AXGearCCHUD::DrawPartsSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			}
 			// 真ん中の字: 再使用の残り秒（大きく）/ 封印・麻痺 / 奥の手のたまり
 			if (G4 && WhyIcon >= 0 && HasPart(StatusIcon(WhyIcon))) { LIcon(Xc, Ys + S * 0.5f, S * 0.46f, StatusIcon(WhyIcon), StatCol[WhyIcon], 0.70f, 1.2f, 0.f, false, 1.f, 0.7f); }
+			else if (bNoSigK)
+			{
+				// 🔴 段 5b A-4: 「読めない」の見え = 暗い敷き + 細い横線（ゆっくり流れる・点滅しない）+ 字 NO / SIGNAL。枠の八角の内に収める（敷きは内へ 14 %・18 %）
+				const float Tx0 = Xs + S * 0.14f, Ty0 = Ys + S * 0.18f, Tw0 = S * 0.72f, Th0 = S * 0.64f;
+				LTile(Canvas, Tx0, Ty0, Tw0, Th0, FLinearColor(0.f, 0.f, 0.02f, 0.58f));
+				const float Ph = FMath::Fmod(Rt * 0.30f, 1.f);
+				for (int32 li = 0; li < 4; ++li) { const float Ul = FMath::Fmod(float(li) * 0.25f + Ph, 1.f); LTile(Canvas, Tx0, Ty0 + Th0 * Ul, Tw0, FMath::Max(1.f, H / 1080.f), FLinearColor(0.70f, 0.74f, 0.82f, 0.20f)); }
+				const float Sw = FMath::Min(Sb * 0.80f * SkK, Sb * 0.80f * SkK * (Tw0 * 0.94f) / FMath::Max(1.f, LTextW(Canvas, F, TEXT("SIGNAL"), Sb * 0.80f * SkK))), Tht = LTextH(Canvas, F, Sw);
+				LText(Canvas, F, Xc, Ys + S * 0.5f - Tht * 1.02f, TEXT("NO"), WhyC, Sw, 1);
+				LText(Canvas, F, Xc, Ys + S * 0.5f + Tht * 0.02f, TEXT("SIGNAL"), WhyC, Sw, 1);
+				++GXGearCCHudNoSigN;
+			}
 			else if (!Why.IsEmpty())
 			{
 				const float Sw = Sb * (bSec ? 1.55f : 1.15f) * SkK, Tw = LTextW(Canvas, F, Why, Sw), Tht = LTextH(Canvas, F, Sw);
@@ -4677,18 +4694,19 @@ namespace
 		{
 		case 0: Jp = TEXT("コンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
 		case 1: Jp = TEXT("メガコンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d（満タン）"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
-		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("買った瞬間に使う ・ 持てる効果は 1 つ"); How2 = TEXT("倒れている間に買うと今の待ちが縮む"); break;
+		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("倒れている間だけ買える"); How2 = TEXT("買った瞬間に効く ・ 1 回の待ちに 1 つ"); break;   // 🔴 RI1 段 5b A-2（docs/100 §20 の 1）
 		// 🔴 RI1 段 5a: ロール専用アイテム 5 つ（数は品の表から）
 		case 3: Jp = TEXT("防御崩し"); Fx = FString::Printf(TEXT("構え %d 秒 → 当てた敵は破甲 %d 秒"), FMath::RoundToInt(It.P[0]), FMath::RoundToInt(It.P[1])); How = TEXT("買った瞬間に使う"); How2 = TEXT("倒れている間は買えない"); break;
-		case 4: Jp = TEXT("補修キット"); Fx = FString::Printf(TEXT("自分の壁と天蓋を満へ ・ 残り +%d 秒"), FMath::RoundToInt(It.P[1])); How = FString::Printf(TEXT("耐久が %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[0] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
+		case 4: Jp = TEXT("補修キット"); Fx = FString::Printf(TEXT("自分の壁と天蓋を満へ ・ 残り +%d 秒"), FMath::RoundToInt(It.P[1])); How = FString::Printf(TEXT("耐久が %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[0] * 100.f)); How2 = TEXT("ポーチで待つ ・ 持てるのは 1 つ"); break;   // 🔴 RI1 段 5b A-3
 		case 5: Jp = TEXT("加速パネル"); Fx = TEXT("足元に加速パネルを 1 枚 置く"); How = TEXT("ポーチに入る ・ 地上で V"); How2 = TEXT("チームで 3 枚まで"); break;
-		case 6: Jp = TEXT("監視センサー"); Fx = FString::Printf(TEXT("半径 %d m の敵を地図に映す"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 透明は映らない"), FMath::RoundToInt(It.P[1])); break;
+		case 6: Jp = TEXT("監視センサー"); Fx = FString::Printf(TEXT("半径 %d m の敵を地図に映す"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 透明は映らない"), FMath::RoundToInt(It.P[1])); break;   // 透明の間は置けない = 退けた理由の字 12 で出す（この欄は 2 行まで）
 		case 7: Jp = TEXT("ノイズビーコン"); Fx = FString::Printf(TEXT("半径 %d m の敵の地図と印を止める"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 弾で壊れる"), FMath::RoundToInt(It.P[1])); break;
 		default: Jp = TEXT("?"); Fx.Reset(); How.Reset(); break;
 		}
 	}
 	const TCHAR* RdmWhyTx(int32 W)
 	{
+		// 🔴 段 5b: 字 10〜12 = サーバーの RdmWhyStr と同じ番号
 		switch (W)
 		{
 		case 1: return TEXT("この品は今は買えない");
@@ -4792,7 +4810,8 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		const Rdm::FItem* It = Slot[k] ? Rdm::Find(int32(Slot[k]) - 1) : nullptr;
 		const int32 Price = It ? Rdm::Price(*It, Cfg) : 0;
 		const bool bKeepNo = It && (It->Flags & Rdm::FKeep) != 0 && HgFx != 0;   // 🔴 段 4b: 砂時計の効果を持っている・この待ちにもう効いている = 買えない見え
-		const bool bCan = It && Bal >= Price && !bKeepNo;
+		const bool bKitNo = It && It->Id == 4 && ((Pouch & 255u) == 5u || ((Pouch >> 8) & 255u) == 5u || ((Pouch >> 16) & 255u) == 5u);   // 🔴 RI1 段 5b A-3: 補修キットをポーチに持っている = 買えない見え（押すと理由 11）
+		const bool bCan = It && Bal >= Price && !bKeepNo && !bKitNo;
 		// 🔴 段 4b（B-6）: 選んだ枠・空の枠 = 暗い下敷き（明るい空の上で白い枠が沈まない・空の枠が読める）
 		if (GL && (k == Sel || bWaitS[k]))
 		{

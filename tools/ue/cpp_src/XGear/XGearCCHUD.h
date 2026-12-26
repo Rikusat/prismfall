@@ -215,6 +215,7 @@ private:
 	int32 PanChkStage = 0;                          // 0 = 無し / 1 = 手元の運動が受けたかを待つ / 2 = サーバーが置いたかを待つ
 	float PanChkAt = -1.f, PanChkAt2 = -1.f;
 	int32 PanChkStarts = 0, PanChkUse = 0, HudPrevPanStarts = 0;
+	int32 JamFPress = 0;   // 🔴 RI1 段 5b A-4: 証人 = ノイズの中で衛星攻撃（F）を押した回数
 	int32 PanQPress = 0, PanDenyLocal = 0, PanDenySrv = 0, PanOk = 0, PanCueLogged = 0, PanDropped = 0;   // 証人（PanDropped = 期限で捨てた確かめ）
 	float PanWaitS = 0.45f;   // サーバーが置いたかを待つ秒（往復の遅れで伸ばす）
 	int32 SndPrevHover = 0;

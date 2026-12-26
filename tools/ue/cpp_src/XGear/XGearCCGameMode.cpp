@@ -971,9 +971,16 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	{
 		LastRole = GXGearCCRole;
 		LastMobK = GXGearCCMobK;
+		// 🔴 RI1 段 5b A-7（設計の監査 F6 c）: 出荷の版では、口 xgear.CCRole の配り直しは試合の前だけ効く（試合中は人のロールを書かない）。開発の版は今のまま（確認部屋とリグが使う）
+#if UE_BUILD_SHIPPING
+		const AXGearCCGameState* Gq = AXGearCCGameState::Get(GetWorld());
+		const bool bRoleLock = Gq && Gq->MatchStartTime >= 0.f && Gq->Phase != EXGearCCPhase::PreMatch;
+#else
+		const bool bRoleLock = false;
+#endif
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 		{
-			if (It->IsPlayerControlled() && GXGearCCRole >= 0)
+			if (It->IsPlayerControlled() && GXGearCCRole >= 0 && !bRoleLock)
 			{
 				const int32 R = FMath::Clamp(GXGearCCRole, 0, RoleCount() - 1);
 				It->RoleIdx = R;
@@ -5593,13 +5600,31 @@ void AXGearCCGameMode::OnSmokeEnd()
 }
 
 // ════ 🔴 段 6 ②: ロールの依頼（サーバー）════
+#if !UE_BUILD_SHIPPING
+static int32 GXGearCCRoleOpen = 0;
+static FAutoConsoleVariableRef CVarXGearCCRoleOpen(TEXT("xgear.CCRoleOpen"), GXGearCCRoleOpen,
+	TEXT("CC RI1 段 5b A-7 の陰性対照（サーバー・開発の版だけ）: 1 = 前の形 = 試合中でも、倒れている間は人のロールの依頼を通す。既定 0 = 試合中は退ける"), ECVF_Cheat);
+#endif
 void AXGearCCGameMode::TickRoleRequests()
 {
+	// 🔴 RI1 段 5b A-7（docs/100 §20 の ⑤・§12.1・設計の監査 F6 a）: 試合中に人がロールを替える道を閉じる = 試合中（秒読みが済んだ後）の依頼は、倒れていても退ける。口（xgear.CCRi）に依らない。
+	//    AssignRole の中は変えない（bot の乗り換え・開発の台本が同じ口を通る）。今この口を呼ぶのは台本 xgear.CCRoleReq だけ（離れたクライアントの画面はオンラインの段）
+	const AXGearCCGameState* Gq = AXGearCCGameState::Get(GetWorld());
+	bool bLive = Gq && Gq->MatchStartTime >= 0.f && Gq->Phase != EXGearCCPhase::PreMatch;
+#if !UE_BUILD_SHIPPING
+	if (GXGearCCRoleOpen != 0) { bLive = false; }
+#endif
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 	{
 		if (It->PendingRoleReq < 0) { continue; }
 		const int32 R = It->PendingRoleReq;
 		It->PendingRoleReq = -1;
+		if (bLive)
+		{
+			++RoleReqClosedN;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 依頼（ServerRequestRole）: 退けた %s → %s（試合中は替えられない・倒れている %d）｜ 通し %d 回"), *It->NameTag, Roles[FMath::Clamp(R, 0, RoleCount() - 1)].Name, It->bDead ? 1 : 0, RoleReqClosedN);
+			continue;
+		}
 		AssignRole(*It, R, TEXT("依頼（ServerRequestRole）"), false);
 	}
 }

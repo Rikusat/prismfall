@@ -60,6 +60,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.bBeamOn = Me->Sk.BeamAlly.IsValid() || Me->Sk.BeamFoe.IsValid();
 	// 🔴 docs/78 §5t: 自分の右クリックの技（持ち主の HUD の物 = NetSkill.AltOn・AltLockUntil・AltReady と同じ値）
 	Out.bAltOn = Me->Sk.bAltOn;
+	Out.bCloak = Me->IsCloaked();   // 🔴 RI1 段 5b A-5
 	Out.AltLockIn = FMath::Max(0.f, Me->Sk.CloakLockUntil - C.Now);
 	Out.RoadReadyIn = FMath::Max(0.f, Me->Sk.RoadReadyAt - C.Now);
 	if (const AXGearCCWall* Ww = Me->Sk.WaveWall.Get()) { Out.bWaveMoving = Ww->bWave && Ww->WaveStopCm < 0.f; }

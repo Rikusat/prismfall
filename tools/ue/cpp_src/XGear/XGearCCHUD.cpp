@@ -147,6 +147,7 @@ FName AXGearCCHUD::HudMarkPart(int32 Team, int32 LocalTeam, int32 Role)
 	const int32 C = XGearCCHudArtCol(Team, LocalTeam), R = FMath::Clamp(Role, 0, 4);
 	return XGearCCHudMatchTex(1, C, R) ? (XGearCCHudV5() ? Nm5[C][R] : Nm[C][R]) : NAME_None;
 }
+int32 GXGearCCHudNoSigN = 0;   // 🔴 RI1 段 5b A-4: 計器 = 衛星攻撃の枠を「NO SIGNAL」で描いた回り（手元）
 // 🔴 docs/78 §5z-15: 衛星攻撃の対象が在るか（手元で分かる物だけ = 味方に届いている印・自チームのドローン）。決めるのはサーバー
 bool XGearCCHudBarrageTarget(const UWorld* W, int32 Team, float Now)
 {
@@ -1745,6 +1746,15 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 				else { Rem = Me->Move->DashCdT; bDeny |= Rem > 0.05f; }   // アサルトの Q = 突進の再使用（運動の DashCdT）
 				// 🔴 監査（網 N-13 の判断できない ③）: サーバーが決めた切り替えが持ち主に届くまで 0.25〜0.3 秒（docs/86 §10.1）= 明け際（残り < 0.35 秒）は 0.35 秒まで待ってから「使えない」を決める（使えたのに鳴らさない）
 				if (bDeny) { SndDenyAt[k] = Now + ((!bLocked && Rem > 0.f && Rem < 0.35f) ? 0.35f : 0.15f); SndDenyUse[k] = UseNow[k]; }
+				// 🔴 RI1 段 5b A-4（docs/100 §20 の ③・設計の監査 F8）: ノイズの中で衛星攻撃を押した = 手元は印が読めない（撃てるかはサーバーが決める）= 待つ秒（Q の前例と同じ式）の内に「使った回数」が進まなければ、在る「使えない」の合図（音 + 枠の揺れ）。
+				//    訳を言う字は足さない（進まない訳はノイズのほかにも在る）。進めば何も足さない（撃った見えが出る）
+				else if (k == 2 && Me->RoleIdx == 3 && GsTune && (GsTune->TuneBits() & 8) != 0 && XGearCCJam::Local())
+				{
+					const float PingF = Me->GetPlayerState() ? Me->GetPlayerState()->GetPingInMilliseconds() * 0.001f : 0.f;
+					const float WaitF = FMath::Clamp(FMath::Max(0.45f, PingF + 0.35f), 0.45f, 1.5f);
+					SndDenyAt[k] = Now + WaitF; SndDenyUse[k] = UseNow[k]; ++JamFPress;
+					if (JamFPress <= 20) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] ノイズの中で衛星攻撃（F）を押した = %.2f 秒 待って、使った回数が進まなければ「使えない」の合図 ｜ 通し %d 回・枠を NO SIGNAL で描いた回り %d"), WaitF, JamFPress, GXGearCCHudNoSigN); }
+				}
 				// 🔴 tune2（docs/78 §5z-19）: サポートの Q = 加速パネル。再使用が明けていて押した = 手元の運動が受けたか（60 ms 後）→ サーバーが置いたか（0.45 秒 か 往復の遅れ + 0.35 秒 の大きい方）を見て、置けなければ合図
 				else if (k == 0 && Me->RoleIdx == 2 && bT32s && (XGearCCCfg::RiOf(W) & 2) == 0 && GsTune && (GsTune->TuneBits() & 128) != 0 && XGearCCCfg::HudDenyFx() != 0 && Me->Move->NetMode != UXGearCCMovement::ECCNetMode::ClientProxy)
 				{

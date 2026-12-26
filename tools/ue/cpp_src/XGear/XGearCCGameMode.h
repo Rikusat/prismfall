@@ -108,6 +108,7 @@ private:
 	void TickFlow(float Dt);
 	// 🔴 段 6 ②: ロールの依頼（人どうしは被らない・人が優先 = bot が譲る・試合中は倒れている間だけ）
 	void TickRoleRequests();
+	int32 RoleReqClosedN = 0;   // 🔴 RI1 段 5b A-7: 計器 = 試合中の人のロールの依頼を退けた回数
 	// 🔴 監査 段 6 b C-1: 名前はログインの中で決める（PC の名前を全員へ配らない）・試合中の改名は退ける
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
 	virtual void ChangeName(AController* Controller, const FString& NewName, bool bNameChange) override;

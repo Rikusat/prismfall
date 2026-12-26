@@ -45,6 +45,7 @@ namespace XGearCCBot
 		int32 NDeaths = 0;                       // この試合で倒された数（持ち主の成績）
 		// 🔴 docs/78 §5t（持ち主の HUD に出ている物）: 右クリックの技が効いている・透明になれない残り秒・自分の進む壁が進んでいる・道の再使用の残り秒
 		bool bAltOn = false, bWaveMoving = false;
+		bool bCloak = false;                    // 🔴 RI1 段 5b A-5: 自分が今 透明か（自分の機体の欄 = 人も自分の画面で知る）
 		float AltLockIn = 0.f, RoadReadyIn = 0.f;
 		FVector2D HomeXY = FVector2D::ZeroVector;
 		float HomeYawDeg = 0.f;
@@ -297,6 +298,7 @@ private:
 	int64 EyeDecoySeen = 0, EyeDecoyShot = 0, EyeBoth = 0, EyeDiff = 0, EyeRealSeen = 0, EyeRealShot = 0, EyeHpReads = 0, EyeHpDiffs = 0;
 	FString EyeDiffWhat;
 	int32 RoleSwaps = 0, RoleSwapCarried = 0, RoleSwapHeld = 0;
+	int32 RoleSwapClosed = 0;   // 🔴 RI1 段 5b A-7: 口 32 が入の間に、回す役が退けた乗り換えの依頼（頭は出さない = 0 のはず）
 	float LastSwapT[2] = { -1000.f, -1000.f };
 	TSharedPtr<XGearCCBot::FNav> Nav;
 	void Attach();
