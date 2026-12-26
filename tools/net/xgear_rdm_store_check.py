@@ -4,8 +4,9 @@
   読む行 = [CC-STORE-RIG]（リグが入れたキー）・[CC-STORE] 口 16:（手元）・[CC-RDM]（規則）。スタンドアロンの 1 本の記録（3 つが同じログに並ぶ）。
   行:
     1 リグが手を読んだ・並びの式の確かめ（エンジンの中）が ✅ で 🔴 が 0
-    2 枠の動き（段 4b = サーバーの欄）: 「N 番の枠が替わった」を、この道具の式でなぞって同じ（初めて = 並びの頭から・買う = 空になる + 買えたの行と同じ品・
-      5 秒の後 = 並びの次の品〔ほかの枠が出している品・控えている品を飛ばす〕・空が届いてから 4.90〜5.25 秒）。品 → 品（空を通らない替わり）は 🔴
+    2 枠の動き（段 4b = サーバーの欄・🔴 段 5a = 枠ごとの並び）: 「N 番の枠が替わった」を、この道具の式でなぞって同じ（初めて = その枠の並びの頭・買う = 空になる + 買えたの行と同じ品・
+      5 秒の後 = その枠の並びの次の品〔並びが 1 品 = 同じ品・砂時計の効果を持っている間は砂時計を飛ばす = 規則の「効果を持った」「持っていた効果から」の行で追う〕・空が届いてから 4.90〜5.25 秒）。
+      品 → 品（空を通らない替わり）は 🔴。証人 = 5 秒の後に品が出た回数（うち砂時計を飛ばした回数を行の後ろに出す）
     3 タップ（0.75 秒以下の押し）と空の枠の押しで、枠が替わらない・買わない（「満ちる前に離した」の行の枠 = 押した時の枠・空の枠の押しの間にその品の「満ちた」が無い）
     4 買えた: 規則の行と手元の行が、品・行き先（その場 / ポーチへ）・残高まで同じ順で同じ
     5 退けた: 規則の理由と手元の理由が同じ順で同じ
@@ -15,7 +16,7 @@
     9 0.8 秒に届かない押し（0.30〜0.75 秒）の間に「満ちた」が無い（証人 = そういう押しが 1 つ以上）
    10 予約の字が口 16 の行に 0・右長押しの予約の行が口 16 が入った後に 0
    11 0.9 秒以上の数字キーの押し（押した時に枠に品が在る）は、0.78〜1.00 秒の後に必ず「満ちた」（証人 = ほかの数字キーを押したままの押しが 1 つ以上 = §16.18 H の F-3。🔸 出撃の直後 0.5 秒より前に押し始めた手には成り立たない = 留めを消す口の後は離すまで数えない・実装の監査 2 巡目 W-2 = リグは 0.5 秒より後から押す）
-  --selftest = 陰性対照: 行ごとに記録を 1 か所書き換えた写しで、その行が 🔴 になるか（13 本）
+  --selftest = 陰性対照: 行ごとに記録を 1 か所書き換えた写しで、その行が 🔴 になるか（14 本）
 """
 import io
 import re
@@ -24,19 +25,22 @@ import sys
 ORDER = ["cond", "mega", "t_now", "hglass", "t_v"]   # 品の表の順（XGearCC::Rdm::Items）
 NUM = {"cond": 0, "mega": 1, "hglass": 2, "t_now": 62, "t_v": 63}   # 品の番号（規則の「満ちた」の行）
 NROW = 11
+SKIPS = [0]   # 🔴 段 5a: 直前の check() が数えた「砂時計を飛ばした」回数（行 2 の後ろに出す）
 
 
-def next_in_line(line, cur, a, b):
-    if cur not in line:
-        return cur
-    i = line.index(cur)
+SLOT = {"cond": 1, "mega": 2, "hglass": 2, "t_now": 3, "t_v": 3}   # 🔴 段 5a（docs/100 §19 の 1）: 品の表の列 Slot = その品が出る枠（1〜3）
+
+
+def next_in_slot(line, cur, skip):
+    """枠の並び line を cur の次から 1 周 見て、skip でない最初の品（XGearCC::Rdm::NextInSlot と同じ式）。無ければ None。cur が None = 頭から"""
+    if not line:
+        return None
+    i = line.index(cur) if cur in line else -1
     for k in range(1, len(line) + 1):
         c = line[(i + k) % len(line)]
-        if c == cur:
-            return cur
-        if c != a and c != b:
+        if c != skip:
             return c
-    return cur
+    return None
 
 
 def body(ln, tag):
@@ -78,6 +82,7 @@ def check(text):
     full_all = [(float(m.group(1)), int(m.group(2))) for k in ev if k[0] == "rd" for m in [re.search(r"t=([\d.]+) .*?長押しが満ちた（品の番号 (\d+)・", k[1])] if m]
     slots, held, line = None, [None, None, None], None
     emp_buy, taps, empties, longs, n_ref = [], 0, 0, [], 0
+    n_skip, eff = 0, False
     open_dn = {}          # 押されている数字キー → (押した時刻, 秒)
     stops = []            # 長押しを止めた・画面の出入りの時刻（行 11 が飛ばす）
     tnow = 0.0
@@ -112,6 +117,11 @@ def check(text):
             m = re.search(r"ストアが入（口 (\d+)）.*?試しの行 (\d)", k[1])
             if m:
                 line = [x for x in ORDER if (m.group(2) == "1" or not x.startswith("t_")) and ((int(m.group(1)) & 8) != 0 or x not in ("cond", "mega"))]
+            # 🔴 段 5a: 砂時計の効果を持っているか（人の機体 = PILOT の規則の行で追う）
+            if " PILOT: hglass の効果を持った" in k[1]:
+                eff = True
+            elif " PILOT: 使った hglass（倒された刻みに、持っていた効果から）" in k[1]:
+                eff = False
             continue
         if k[0] != "st":
             continue
@@ -138,9 +148,10 @@ def check(text):
         if m and slots is not None:
             i = int(m.group(1)) - 1
             a, b, note = m.group(2), m.group(3), m.group(5) or ""
-            others = [slots[j] if slots[j] != "-" else held[j] for j in range(3) if j != i]
+            sl = [x for x in line if SLOT[x] == i + 1]
+            skip = "hglass" if eff else None
             if a == "品が無い" and b in ORDER:
-                want = next((x for x in line if x not in slots and x not in held), None)
+                want = next_in_slot(sl, None, skip)
                 if b != want:
                     bad[2].append("%d 番（初めて）: 記録 %s ｜ 道具 %s" % (i + 1, b, want))
                 slots[i], held[i] = b, None
@@ -151,9 +162,11 @@ def check(text):
                 slots[i], held[i] = "-", a
             elif a.startswith("空（待っている") and b in ORDER:
                 n_ref += 1
-                want = next_in_line(line, held[i], others[0], others[1]) if held[i] else None
+                want = next_in_slot(sl, held[i], skip) if held[i] else None
                 if b != want:
-                    bad[2].append("%d 番（5 秒の後）: 記録 %s → %s ｜ 道具 %s → %s（ほかの枠 %s）" % (i + 1, held[i], b, held[i], want, others))
+                    bad[2].append("%d 番（5 秒の後）: 記録 %s → %s ｜ 道具 %s → %s（枠の並び %s・効果 %d）" % (i + 1, held[i], b, held[i], want, sl, int(eff)))
+                if eff and "hglass" in sl and len(sl) > 1:
+                    n_skip += 1
                 ms_ = re.search(r"空が届いてから ([\d.]+) 秒", note)
                 if not ms_ or not (4.90 <= float(ms_.group(1)) <= 5.25):
                     bad[2].append("%d 番: 空が届いてから %s 秒（4.90〜5.25 のはず）" % (i + 1, ms_.group(1) if ms_ else "分からない"))
@@ -165,6 +178,7 @@ def check(text):
                 bad[2].append("枠の並び: 記録 [%s] ｜ 道具 %s" % (m.group(4), slots))
                 slots = m.group(4).split("・")
     wit[2] = n_ref
+    SKIPS[0] = n_skip
     st_buy_items = [m.group(1) for k in ev if k[0] == "st" for m in [re.search(r"口 16: 買えた（.*?）品 (\w+) = ", k[1])] if m]
     if slots is None:
         bad[2].append("「枠 = サーバーの欄を読む」の行が無い")
@@ -264,7 +278,7 @@ def report(text, quiet=False):
     ok = not any(bad.values())
     if not quiet:
         for i in range(1, NROW + 1):
-            print("  %s %2d %s（証人 %d）%s" % ("✅" if not bad[i] else "🔴", i, NAMES[i], wit[i], "" if not bad[i] else " ← " + " / ".join(bad[i][:2])))
+            print("  %s %2d %s（証人 %d%s）%s" % ("✅" if not bad[i] else "🔴", i, NAMES[i], wit[i], "・うち砂時計を飛ばした %d" % SKIPS[0] if i == 2 else "", "" if not bad[i] else " ← " + " / ".join(bad[i][:2])))
         print("[RDM-STORE] %s" % ("✅ %d / %d" % (NROW, NROW) if ok else "🔴 %d / %d" % (sum(1 for i in bad if not bad[i]), NROW)))
     return ok, bad
 
@@ -282,6 +296,7 @@ def selftest(text):
         (2, sub(r"（空が届いてから [\d.]+ 秒）", "（空が届いてから 3.10 秒）")),                                   # 5 秒より早く品が出た
         (2, sub(r"(番の枠が替わった（サーバーの欄）空（待っている） → )(\w+)( = \[)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond") + m.group(3))),   # 次の品が式と違う
         (2, sub(r"(番の枠が替わった（サーバーの欄）)(\w+) → 空（次の品を待っている）", lambda m: m.group(1) + m.group(2) + " → " + ("mega" if m.group(2) != "mega" else "cond"))),   # 買った枠が空にならず、別の品に替わった
+        (2, re.sub(r"[^\n]* PILOT: hglass の効果を持った[^\n]*\n", "", text)),   # 🔴 段 5a: 効果を持った行を消す = 道具は「砂時計が出るはず」と読む = 飛ばした所が 🔴（記録に飛ばした所が無ければ当たらない = 手が足りない）
         (3, sub(r"(キーを離した（\d+ ms・満ちる前）= 何も起きない（枠 \[)(\w+|-)", lambda m: m.group(1) + ("t_v" if m.group(2) != "t_v" else "cond"))),   # タップで品が替わった
         (3, None),
         (11, None),
