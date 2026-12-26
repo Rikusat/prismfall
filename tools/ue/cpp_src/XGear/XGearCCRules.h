@@ -306,7 +306,7 @@ private:
 	int32 RdmHoldDoneN = 0, RdmHoldDeadN = 0, RdmHoldResetN = 0;   // 計器: 長押しが満ちた回数・そのうち倒れている間・撃破と復帰で 0 に戻した回数
 	void RdmBegin();                                              // 試合の始め: 残高・ポーチ・回数を 0 に
 	void RdmOff();                                                // 口 16 が途中で切られた = 持ち主の欄だけ 0 に
-	int32 RdmLineOf(const class AXGearCCPawn* P, uint8* Line) const;   // 🔴 段 4b: 並び（品の表の順・その機体が買える品 = 品の番号 + 1 の列）。返り = 数
+	int32 RdmLineOf(const class AXGearCCPawn* P, int32 K, uint8* Line) const;   // 🔴 段 5a: K 番（0〜2）の枠の並び（品の表の列 Slot = K + 1 で、その機体が買える品 = 品の番号 + 1 の列・表の順）。返り = 数
 	void RdmSlotsStep(class AXGearCCPawn* P);                     // 🔴 段 4b: 枠を置く（並びから消えた品の枠・控えの無い空の枠だけ）・空の枠に次の品を出す（5 秒の後）
 	int32 RdmBuy(class AXGearCCPawn* P, int32 Item, int32 Flags);  // 🔴 買う道は 1 本。返り 0 = 買えた / 1 品が無い / 2 今は買えない / 3 倒れている / 4 足りない / 5 ポーチが埋まっている
 	bool RdmItemOn(int32 Item, const class AXGearCCPawn* P) const;   // 表に在る・入・そのロールが買える

@@ -40,7 +40,7 @@ static FAutoConsoleVariableRef CVarXGearCCRdmP(TEXT("xgear.CCRdmP"), GXGearCCRdm
 static int32 GXGearCCRdmBug = 0;
 static FAutoConsoleVariableRef CVarXGearCCRdmBug(TEXT("xgear.CCRdmBug"), GXGearCCRdmBug,
 	TEXT("CC RI1 段 4 の台本 80 の陰性対照（サーバー・開発の版だけ）: 1 = 買っても払わない / 2 = ポーチの 0.8 秒の間を見ない / 3 = ポーチが埋まっていても買える / 4 = 砂時計の「1 回の待ちに 1 つ」を見ない / 5 = 倒されるとポーチが消える / 6 = 入りが倒れている間に止まる"
-	     " / 段 4b: 7 = ポーチの見張りが、条件を満たさない品・V の品で止まる / 8 = 枠に出ていない品も買える / 9 = 買っても枠が空にならない / 10 = 砂時計の効果を持っていても買える / 11 = 5 秒を待たずに次の品が出る / 12 = 空の枠が控えている品をほかの枠が取る / 13 = 並びが変わると全部の枠を頭から置き直す"), ECVF_Cheat);
+	     " / 段 4b: 7 = ポーチの見張りが、条件を満たさない品・V の品で止まる / 8 = 枠に出ていない品も買える / 9 = 買っても枠が空にならない / 10 = 砂時計の効果を持っていても買える / 11 = 5 秒を待たずに次の品が出る / 12 = 枠ごとの並びを見ない（3 枠とも全部の品の 1 本の並び）/ 13 = 並びが変わると全部の枠を頭から置き直す / 段 5a: 14 = 砂時計の効果を持っていても、枠が砂時計を飛ばさない"), ECVF_Cheat);
 #endif
 
 namespace
@@ -137,64 +137,84 @@ namespace
 	}
 }
 
-// 🔴 段 4b（DESIGN_ri1.md §16.18 B）: 並び = 品の表の順に、その機体が買える品（1 本・3 枠とも同じ列）
-int32 UXGearCCRules::RdmLineOf(const AXGearCCPawn* P, uint8* Line) const
+// 🔴 段 5a（DESIGN_ri1.md §16.19 B・docs/100 §19 の 1）: 並びは枠ごと = 品の表の列 Slot（1〜3）がその枠で、その機体が買える品（表の順）。枠どうしで品は重ならない
+//    壊す口 12 = 枠ごとの並びを見ない（3 枠とも、全部の品の 1 本の並び）
+int32 UXGearCCRules::RdmLineOf(const AXGearCCPawn* P, int32 K, uint8* Line) const
 {
 	int32 N = 0;
-	for (const Rdm::FItem& It : Rdm::Items) { if (RdmItemOn(It.Id, P)) { Line[N++] = uint8(It.Id + 1); } }
+	const bool bAll = (RdmBugNow() == 12);
+	for (const Rdm::FItem& It : Rdm::Items) { if ((bAll || It.Slot == K + 1) && RdmItemOn(It.Id, P)) { Line[N++] = uint8(It.Id + 1); } }
 	return N;
 }
 
-// 🔴 段 4b（§16.18 B・H の F-1）: 枠はサーバーが持つ。毎回り = ① 並びから消えた品の枠だけ片付ける ② 控えの無い空の枠だけ、並びの頭から置く
-//    ③ 買った後の空の枠 = 5 秒（Rdm::SlotRefillSec）の後に、並びの次の品（ほかの枠が出している品・空の枠が控えている品でない最初の品。無ければ同じ品）。
-//    🔴 並びに残っている品の枠は、並びが変わっても（ロールの替わり・口 8 の切）動かない = 替わるのは買った時だけ。倒れていても・得点が動かない相でも進む
+// 🔴 段 4b（§16.18 B・H の F-1）→ 段 5a（§16.19 B）: 枠はサーバーが持つ。毎回り・枠ごとに
+//    ① 出ている品がその枠の並びから消えた = その枠だけ片付ける ② 控えの無い空の枠 = その枠の並びの頭から、今 飛ばす品でない最初の品
+//    ③ 買った後の空の枠 = 5 秒（Rdm::SlotRefillSec）の後に、その枠の並びの次の品（前の品の次から 1 周・今 飛ばす品でない最初の品。並びが 1 品 = 同じ品が戻る）。
+//       出せる品が無い（並びが砂時計だけ・効果を持っている）= 待っている空のまま毎回り見直し、出せる品ができた回りに出す
+//    飛ばす品 = 砂時計で、持ち主が効果を持っている間（買えない品で枠を止めない = docs/100 §19 の 1）。壊す口 14 = 飛ばさない
+//    🔴 出ている品が替わるのは買った時だけ（並びが変わっても・効果が使われても、出ている品は動かない）。倒れていても・得点が動かない相でも進む
 void UXGearCCRules::RdmSlotsStep(AXGearCCPawn* P)
 {
 	if (!P || P->bIsDecoy) { return; }
 	FXGearCCRdmState& S = P->RdmS;
-	uint8 Line[Rdm::ItemN]; const int32 LineN = RdmLineOf(P, Line);
 	const int32 Bug = RdmBugNow();
-	auto InLine = [&](uint8 C) -> bool { for (int32 i = 0; i < LineN; ++i) { if (Line[i] == C) { return true; } } return false; };
-	int32 Sig = LineN;
-	for (int32 i = 0; i < LineN; ++i) { Sig = Sig * 131 + int32(Line[i]); }
+	uint8 Line[3][Rdm::ItemN]; int32 LineN[3] = { 0, 0, 0 }; int32 LineAll = 0;
+	uint32 SigU = 0;
+	for (int32 k = 0; k < 3; ++k)
+	{
+		LineN[k] = RdmLineOf(P, k, Line[k]); LineAll += LineN[k];
+		SigU = SigU * 131u + uint32(LineN[k]) + 7u;
+		for (int32 i = 0; i < LineN[k]; ++i) { SigU = SigU * 131u + uint32(Line[k][i]); }
+	}
+	const int32 Sig = int32(SigU & 0x3fffffffu);   // −1 にならない（−1 = まだ見ていない）
 	const bool bFirst = (S.SlotSig == -1), bLineChg = (S.SlotSig != Sig);
 	S.SlotSig = Sig;
+	const Rdm::FItem* Hg = Rdm::Find(2);
+	const uint8 SkipC = (Hg && (Hg->Flags & Rdm::FKeep) != 0 && S.HgHeld != 0 && Bug != 14) ? uint8(Hg->Id + 1) : uint8(0);   // 今 飛ばす品（0 = 無い）
 	bool bMoved = false;
 	for (int32 k = 0; k < 3; ++k)
 	{
-		// ① 出ている品が並びから消えた = その枠だけ片付ける（控えなしの空）。壊す口 13 = 並びが変わったら全部の枠を片付ける（= 頭から置き直す = 監査 F-1 の形）
-		if (S.Slot[k] != 0 && (!InLine(S.Slot[k]) || (Bug == 13 && bLineChg))) { S.Slot[k] = 0; S.SlotWas[k] = 0; bMoved = true; }
-	}
-	for (int32 k = 0; k < 3; ++k)
-	{
-		// ② 控えの無い空の枠 = 並びの頭から、どの枠も出していない・どの空の枠も控えていない最初の品（無ければ空のまま）
-		if (S.Slot[k] != 0 || S.SlotWas[k] != 0) { continue; }
-		for (int32 i = 0; i < LineN; ++i)
+		// ① 出ている品がその枠の並びから消えた = その枠だけ片付ける（控えなしの空）。壊す口 13 = 並びが変わったら全部の枠を片付ける（= 頭から置き直す = 段 4b の監査 F-1 の形）
+		bool bIn = false;
+		for (int32 i = 0; i < LineN[k]; ++i) { if (Line[k][i] == S.Slot[k]) { bIn = true; } }
+		if (S.Slot[k] != 0 && (!bIn || (Bug == 13 && bLineChg))) { S.Slot[k] = 0; S.SlotWas[k] = 0; bMoved = true; }
+		// ② 控えの無い空の枠 = その枠の並びの頭から、今 飛ばす品でない最初の品（無ければ空のまま = 次の回りにまた見る）
+		if (S.Slot[k] == 0 && S.SlotWas[k] == 0)
 		{
-			const uint8 C = Line[i];
-			bool bTaken = false;
-			for (int32 j = 0; j < 3; ++j) { if (S.Slot[j] == C || (S.Slot[j] == 0 && S.SlotWas[j] == C)) { bTaken = true; } }
-			if (!bTaken) { S.Slot[k] = C; bMoved = true; break; }
+			const uint8 C0 = Rdm::NextInSlot(Line[k], LineN[k], 0, SkipC);
+			if (C0 != 0) { S.Slot[k] = C0; bMoved = true; }
 		}
 	}
-	if (bMoved && RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 枠を置いた（%s・並び %d 品）= [%s]"), MatchT(), *P->NameTag, bFirst ? TEXT("初めて") : (bLineChg ? TEXT("並びが変わった") : TEXT("空いた枠")), LineN, *SlotStr(S)); }
+	if (bMoved && RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: 枠を置いた（%s・並び %d + %d + %d 品）= [%s]"), MatchT(), *P->NameTag, bFirst ? TEXT("初めて") : (bLineChg ? TEXT("並びが変わった") : TEXT("空いた枠")), LineN[0], LineN[1], LineN[2], *SlotStr(S)); }
 	const float Tn = Now();
 	for (int32 k = 0; k < 3; ++k)
 	{
 		if (S.Slot[k] != 0 || S.SlotWas[k] == 0 || Tn < S.SlotAt[k]) { continue; }
-		const int32 a = (k + 1) % 3, b = (k + 2) % 3;
-		const uint8 Ha = (S.Slot[a] != 0 || Bug == 12) ? S.Slot[a] : S.SlotWas[a], Hb = (S.Slot[b] != 0 || Bug == 12) ? S.Slot[b] : S.SlotWas[b];   // 控え = 出ている品か、空の枠が前に出していた品
 		const uint8 Was = S.SlotWas[k];
-		uint8 Nx = Rdm::NextInLine(Line, LineN, Was, Ha, Hb);
-		bool bIn = false;
-		for (int32 i = 0; i < LineN; ++i) { if (Line[i] == Nx) { bIn = true; } }
-		if (!bIn) { Nx = 0; }   // 並びに無い（途中で切られた品が戻る所だった）= 空のまま・待たない
-		S.Slot[k] = Nx; S.SlotWas[k] = 0; ++S.SlotRefillN;
+		const Rdm::FItem* I0 = Rdm::Find(int32(Was) - 1);
+		if (LineN[k] == 0)
+		{
+			// その枠の並びが空になった（途中で切られた品が戻る所だった）= 空のまま・待たない
+			S.SlotWas[k] = 0; S.SlotStuck[k] = 0;
+			if (RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: %d 番の枠 = 並びが空になった（前 %s）= 空のまま・待たない = [%s]"), MatchT(), *P->NameTag, k + 1, I0 ? I0->Key : TEXT("?"), *SlotStr(S)); }
+			continue;
+		}
+		const uint8 Nx = Rdm::NextInSlot(Line[k], LineN[k], Was, SkipC);
+		if (Nx == 0)
+		{
+			// 出せる品が無い（並びが砂時計だけ・効果を持っている）= 待っている空のまま（記録は 1 回）
+			if (S.SlotStuck[k] == 0 && RdmLogN < 800) { ++RdmLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: %d 番の枠 = 出せる品が無い（前 %s・砂時計の効果を持っている %d）= 待っている空のまま = [%s]"), MatchT(), *P->NameTag, k + 1, I0 ? I0->Key : TEXT("?"), int32(S.HgHeld), *SlotStr(S)); }
+			S.SlotStuck[k] = 1;
+			continue;
+		}
+		const bool bSkipped = (SkipC != 0 && Rdm::NextInSlot(Line[k], LineN[k], Was, 0) != Nx);
+		if (bSkipped) { ++S.SlotSkipN; }
+		S.Slot[k] = Nx; S.SlotWas[k] = 0; S.SlotStuck[k] = 0; ++S.SlotRefillN;
 		if (RdmLogN < 800)
 		{
 			++RdmLogN;
-			const Rdm::FItem* I0 = Rdm::Find(int32(Was) - 1); const Rdm::FItem* I1 = Nx ? Rdm::Find(int32(Nx) - 1) : nullptr;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: %d 番の枠に次の品（前 %s → %s・決めた時刻から %.3f 秒おくれ）= [%s]"), MatchT(), *P->NameTag, k + 1, I0 ? I0->Key : TEXT("?"), I1 ? I1->Key : TEXT("空のまま"), Tn - S.SlotAt[k], *SlotStr(S));
+			const Rdm::FItem* I1 = Rdm::Find(int32(Nx) - 1);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RDM] t=%.2f %s: %d 番の枠に次の品（前 %s → %s%s・決めた時刻から %.3f 秒おくれ）= [%s]"), MatchT(), *P->NameTag, k + 1, I0 ? I0->Key : TEXT("?"), I1 ? I1->Key : TEXT("?"), bSkipped ? TEXT("・砂時計を飛ばした") : TEXT(""), Tn - S.SlotAt[k], *SlotStr(S));
 		}
 	}
 }

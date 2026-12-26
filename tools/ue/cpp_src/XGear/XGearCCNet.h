@@ -109,6 +109,7 @@ struct FXGearCCRdmState
 	float SlotAt[3] = { 0.f, 0.f, 0.f }; // 空の枠に次の品が出るサーバーの時刻
 	int32 SlotSig = -1;                  // 並びの中身の印（−1 = まだ見ていない）= 記録と壊す口 13 だけが読む（枠を置く決めには使わない = §16.18 H の F-1）
 	int32 SlotBuyN = 0, SlotRefillN = 0; // 計器: 買って空にした回数・次の品を出した回数
+	int32 SlotSkipN = 0; uint8 SlotStuck[3] = { 0, 0, 0 };   // 🔴 段 5a: 計器 = 砂時計を飛ばして次の品を出した回数 / 出せる品が無くて待っている空の枠（記録を 1 回だけ出す印）
 	float GapWaitSec = 0.f; int32 GapWaitN = 0; bool bGapWait = false;   // 計器（B-2）: 条件を満たしたポーチの品が 0.8 秒の間で待った秒・その回数
 	uint8 Seq = 0, Last = 0, Deny = 0, DenyWhy = 0, UseSeq = 0, UseItem = 0;   // 持ち主の欄へ写す値
 	// 記録（M1・M2・M3・M8・M12）

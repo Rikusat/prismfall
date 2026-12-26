@@ -567,7 +567,7 @@ namespace XGearCC
 		constexpr uint8 SlotWait = 255;               // 🔴 段 4b（§16.18 H の F-2）: 持ち主だけの欄 RdmSlots の 1 枠の値 = 買った後の空（次の品を待っている）。0 = 品が無い（待っていない）・1〜64 = 品の番号 + 1
 		constexpr int32 UseAuto = 0, UseV = 1, UseNow = 2;   // 使われ方: 条件で自動 / V の品 / 買った瞬間
 		constexpr uint8 FNoGap = 1, FDeadWorks = 2, FNoBuyDead = 4, FTestRow = 8, FShield = 16, FKeep = 32;   // 旗: 間を待たない / 倒れている間も働く / 倒れている間は買えない / 試しの行（開発の版だけ）/ 効き目がシールド（口 8 が切なら品が無い）/ 🔴 段 4b: 効果が残る（買った瞬間に消費・持てる効果は 1 つ = 砂時計）
-		// 品の表（1 か所）。番号 = 網に乗る（変えない）。並び = この表の順（1 本・3 枠とも同じ列）。効き目の数 P の意味:
+		// 品の表（1 か所）。番号 = 網に乗る（変えない）。並び = 枠ごと（列 Slot = 1〜3 がその枠・その枠の品を表の順に = 🔴 段 5a・docs/100 §19 の 1: 枠 1 コンデンサ / 枠 2 メガコンデンサ ⇄ 砂時計 / 枠 3 ロール専用）。効き目の数 P の意味:
 		//   cond・mega = P0 足す量 / P1 条件（シールド ≤ 最大 × P1）｜ hglass = P0 縮める秒 / P1 待ちの下限（倒れた時刻から）/ P2 1 回の待ちに効く数
 		//   🔴 段 4b（docs/100 §18 の 1）: hglass = 買った瞬間に消費（UseNow）・効果が残る（FKeep）= ポーチに入らない。前 = 条件で自動（UseAuto・FNoGap | FDeadWorks）
 		struct FItem { int32 Id; const TCHAR* Key; const TCHAR* Name; int32 Use; int32 Price10; int32 Price1; float P[4]; int32 Slot; int32 RoleMask; uint8 Flags; };
@@ -578,7 +578,7 @@ namespace XGearCC
 #endif
 		inline const FItem Items[ItemN] = {
 			{ 0, TEXT("cond"), TEXT("CAPACITOR"), UseAuto, 3000, 300, { 200.f, 0.9f, 0.f, 0.f }, 1, 31, FShield },
-			{ 1, TEXT("mega"), TEXT("MEGA CAPACITOR"), UseAuto, 8000, 800, { 600.f, 0.1f, 0.f, 0.f }, 1, 31, FShield },
+			{ 1, TEXT("mega"), TEXT("MEGA CAPACITOR"), UseAuto, 8000, 800, { 600.f, 0.1f, 0.f, 0.f }, 2, 31, FShield },
 #if !UE_BUILD_SHIPPING
 			{ 62, TEXT("t_now"), TEXT("TEST NOW"), UseNow, 6000, 600, { 0.f, 0.f, 0.f, 0.f }, 3, 31, uint8(FNoBuyDead | FTestRow) },
 #endif
@@ -593,13 +593,14 @@ namespace XGearCC
 		inline int32 Price(const FItem& It, int32 Cfg) { return (Cfg & 1) ? It.Price1 : It.Price10; }
 		// 手元の並びに出す品か（規則の RdmItemOn と同じ見方。開発の版だけの切の口 xgear.CCRdmOff は手元に届かない = 出るが、買うとサーバーが「品が無い」で退ける）
 		inline bool ShownFor(const FItem& It, int32 Ri, int32 Cfg, int32 Role) { return (!(It.Flags & FTestRow) || (Cfg & 2)) && (!(It.Flags & FShield) || (Ri & 8)) && ((It.RoleMask >> (Role < 0 ? 0 : (Role > 30 ? 30 : Role))) & 1); }
-		// 「次の品」= 並び Line（品の番号 + 1 の列・N 個）を Cur の次から順に見て、ほかの 2 枠（A・B）に出ていない最初の品。1 周して無ければ Cur のまま（Cur が並びに無い時は頭から）
-		inline uint8 NextInLine(const uint8* Line, int32 N, uint8 Cur, uint8 A, uint8 B)
+		// 🔴 段 5a（DESIGN_ri1.md §16.19 B）: 枠の「次の品」= その枠の並び Line（品の番号 + 1 の列・N 個）を Cur の次から 1 周 見て、Skip（今 飛ばす品・0 = 無し）でない最初の品。
+		//    並びが 1 品 = 同じ品が戻る / 出せる品が無い = 0 / Cur が並びに無い（0 を渡す = 頭から置く）= 頭から。規則（XGearCCRedeem.cpp）と手元の確かめ（XGearCCPawn.cpp）が読む
+		inline uint8 NextInSlot(const uint8* Line, int32 N, uint8 Cur, uint8 Skip)
 		{
 			int32 At = -1;
 			for (int32 i = 0; i < N; ++i) { if (Line[i] == Cur) { At = i; break; } }
-			for (int32 s = 1; s <= N; ++s) { const uint8 C = Line[(At + s + N) % N]; if (C != 0 && C != Cur && C != A && C != B) { return C; } }
-			return Cur;
+			for (int32 s = 1; s <= N; ++s) { const uint8 C = Line[(At + s + N) % N]; if (C != 0 && C != Skip) { return C; } }
+			return 0;
 		}
 	}
 }

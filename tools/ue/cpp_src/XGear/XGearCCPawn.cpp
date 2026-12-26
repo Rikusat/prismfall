@@ -2632,13 +2632,10 @@ void AXGearCCPawn::TickRdmInput(APlayerController* PC)
 		       KeyOf(U.Slot[0]), KeyOf(U.Slot[1]), KeyOf(U.Slot[2]), Gs->RdmCfg & 1, (Gs->RdmCfg >> 1) & 1, (Gs->RuleRi >> 3) & 1, RoleIdx);
 #if !UE_BUILD_SHIPPING
 		{
-			// 並びの式の確かめ（§4.3 の例 = 4 品の 1 本の並び [コンデンサ・メガ・専用] → コンデンサを買う → [砂時計・メガ・専用] → 砂時計を買う → [コンデンサ・メガ・専用] → メガを買う → [コンデンサ・砂時計・専用]）
-			const uint8 L4[4] = { 1, 2, 3, 4 }; uint8 S3[3] = { 1, 2, 3 };
-			S3[0] = Rdm::NextInLine(L4, 4, S3[0], S3[1], S3[2]); const bool b1 = (S3[0] == 4 && S3[1] == 2 && S3[2] == 3);
-			S3[0] = Rdm::NextInLine(L4, 4, S3[0], S3[1], S3[2]); const bool b2 = (S3[0] == 1 && S3[1] == 2 && S3[2] == 3);
-			S3[1] = Rdm::NextInLine(L4, 4, S3[1], S3[0], S3[2]); const bool b3 = (S3[0] == 1 && S3[1] == 4 && S3[2] == 3);
-			const uint8 L3[3] = { 1, 2, 3 }; const bool b4 = (Rdm::NextInLine(L3, 3, 1, 2, 3) == 1);   // 3 品を 3 枠 = 送る先が無い = そのまま
-			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 並びの式の確かめ（§4.3 の例の 3 手 + 3 品は動かない）: %s（%d %d %d %d）"), (b1 && b2 && b3 && b4) ? TEXT("✅ 同じ") : TEXT("❌ 違う"), b1 ? 1 : 0, b2 ? 1 : 0, b3 ? 1 : 0, b4 ? 1 : 0);
+			// 並びの式の確かめ（🔴 段 5a = 枠ごとの並び・docs/100 §19 の 1）: 枠 2 = [メガ・砂時計] → メガの次 = 砂時計 → 砂時計の次 = メガ ／ 砂時計を飛ばす間 = メガの次もメガ ／ 並びが 1 品 = 同じ品 ／ 並びが砂時計だけで飛ばす = 出せる品が無い（0）／ 頭から置く = メガ
+			const uint8 L2[2] = { 2, 3 }; const uint8 L1[1] = { 1 }; const uint8 LH[1] = { 3 };
+			const bool b1 = (Rdm::NextInSlot(L2, 2, 2, 0) == 3), b2 = (Rdm::NextInSlot(L2, 2, 3, 0) == 2), b3 = (Rdm::NextInSlot(L2, 2, 2, 3) == 2), b4 = (Rdm::NextInSlot(L1, 1, 1, 0) == 1), b5 = (Rdm::NextInSlot(LH, 1, 3, 3) == 0), b6 = (Rdm::NextInSlot(L2, 2, 0, 0) == 2);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STORE] 並びの式の確かめ（枠ごとの並び: 交互・交互・飛ばす・1 品・出せる品が無い・頭から）: %s（%d %d %d %d %d %d）"), (b1 && b2 && b3 && b4 && b5 && b6) ? TEXT("✅ 同じ") : TEXT("❌ 違う"), b1 ? 1 : 0, b2 ? 1 : 0, b3 ? 1 : 0, b4 ? 1 : 0, b5 ? 1 : 0, b6 ? 1 : 0);
 		}
 #endif
 	}
