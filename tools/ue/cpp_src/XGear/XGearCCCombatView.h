@@ -141,6 +141,13 @@ private:
 	TMap<TWeakObjectPtr<class AXGearCCWall>, uint8> WallMaskSeen;   // 壁の節のビット（前のフレーム）= 割れた節を見つける
 	struct FCanopy { FVector Pos = FVector::ZeroVector; float R = 9.f, End = 0.f; int32 Team = 0; };
 	TMap<uint32, FCanopy> CanopySeen;                              // 見えている天蓋（寿命の前に消えた = 割れた）
+	// 🔴 RI1 段 5a（仮の見え・線の帯だけ）: 補修キットの「直った」= 壁の節の段が上がった・同じ天蓋の終わりが延びた（どちらも在る全員の欄の変わり目から作る）
+	struct FKitFx { FVector Pos = FVector::ZeroVector; float Yaw = 0.f, HalfW = 0.f, R = 0.f, T0 = 0.f; bool bDome = false; };
+	TArray<FKitFx> KitFx;
+	TMap<TWeakObjectPtr<class AXGearCCWall>, int32> KitWallHp;
+	TMap<uint32, float> KitDomeEnd;
+	int32 NKitFxWall = 0, NKitFxDome = 0, NDeployDrawn = 0, NDeployLink = 0;
+	float RdmViewLogT = -99.f;
 	float Fx2LogT = -99.f;
 	void TickFx2(float Dt);
 	// ---- P1 VFX 第 2 段（スキルの出した瞬間の効果・XGearCCCombatView3.cpp）: 全員に届く物の変わり目を覚える ----

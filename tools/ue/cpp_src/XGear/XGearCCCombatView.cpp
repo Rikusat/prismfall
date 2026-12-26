@@ -795,6 +795,136 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			if (bX2Sk) { DrawX2Fields(GSv, LocalTeam, CamP); }   // 素材の回: 区画（回復・アンカー・天蓋・レイの前触れ・衝撃・道）はメッシュで描く
 			else if (bGapX2) { DrawX2Fields(GSv, LocalTeam, CamP, (1u << 6) | (bTnF ? 0u : (1u << 3))); }
 			if (bTnF && !bX2Sk) { DrawTuneFields(GSv, LocalTeam, CamP); }   // 技の抜けを埋める回: 道（G2 G3）と天蓋（G15 の波紋の器）は既定でもメッシュで
+			// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 E）: 置く物（ノイズビーコン 9・監視センサー 10）と補修キットの仮の見え = 線の帯だけ（面を塗らない・薄い菱形の結晶片を使わない・
+			//    チームの色は本体の上の小さい輪だけ）。弾の当たりの球（上 0.8 m・半径 0.9 m）の中に本体が収まる大きさ。絵は設計ディレクターが作る
+			if ((GSv->RuleRi & 32) != 0)
+			{
+				const float Tw5 = W->GetTimeSeconds();
+				auto RingH = [&](const FVector& Cn, float Rcm, float ThCm, const FLinearColor& Cc, int32 Seg)
+				{
+					FVector Pv = Cn + FVector(Rcm, 0.f, 0.f);
+					for (int32 k = 1; k <= Seg; ++k)
+					{
+						const float Az = 2.f * PI * float(k) / float(Seg);
+						const FVector Pn = Cn + FVector(FMath::Cos(Az), FMath::Sin(Az), 0.f) * Rcm;
+						Quad(Pv, Pn, FVector(0.f, 0.f, ThCm), Cc, Cc);
+						Pv = Pn;
+					}
+				};
+				auto Post = [&](const FVector& A0, const FVector& A1, float ThCm, const FLinearColor& Cc)
+				{
+					const FVector Sd = FVector::CrossProduct((A1 - A0).GetSafeNormal(), (CamP - A0).GetSafeNormal()).GetSafeNormal() * ThCm;
+					Quad(A0, A1, Sd, Cc, Cc);
+				};
+				const AXGearCCTeamState* Ts5 = AXGearCCTeamState::Get(W, LocalTeam);
+				for (const FXGearCCField& Fd : GSv->Fields)
+				{
+					if ((Fd.Kind != 9 && Fd.Kind != 10) || GSv->Now() >= Fd.EndTime) { continue; }
+					const bool bBea = (Fd.Kind == 9), bMineD = (int32(Fd.Team) == LocalTeam);
+					FLinearColor Cd = (bBea ? FLinearColor(1.f, 0.24f, 0.85f, 1.f) : FLinearColor(1.f, 0.52f, 0.10f, 1.f)) * 2.2f;
+					Cd.A = 0.85f;
+					const FVector B0(Fd.Pos);
+					const FVector Hd = B0 + FVector(0.f, 0.f, bBea ? 165.f : 120.f);
+					if (bBea)
+					{
+						Post(B0, Hd, 6.f, Cd);                                   // 短い柱
+						RingH(Hd, 38.f, 7.f, Cd, 12);                            // 頭の輪
+						RingH(B0 + FVector(0.f, 0.f, 80.f), 60.f, 3.f, Cd, 12);  // 胴の輪
+					}
+					else
+					{
+						const float Y0 = FMath::DegreesToRadians(Fd.Yaw);
+						for (int32 l = 0; l < 3; ++l) { const float Az = Y0 + 2.f * PI * float(l) / 3.f; Post(B0 + FVector(FMath::Cos(Az), FMath::Sin(Az), 0.f) * 55.f, Hd - FVector(0.f, 0.f, 20.f), 4.f, Cd); }   // 三脚
+						RingH(Hd, 34.f, 5.f, Cd, 12);                            // 頭の円盤（輪 2 本）
+						RingH(Hd, 18.f, 5.f, Cd, 8);
+					}
+					{
+						const FLinearColor Tc5 = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
+						FLinearColor Ct5 = FLinearColor(Tc5.R, Tc5.G, Tc5.B, 1.f) * 2.0f;
+						Ct5.A = 0.9f;
+						RingH(Hd + FVector(0.f, 0.f, 34.f), 10.f, 5.f, Ct5, 6);   // 持ち主の印（相対色）
+					}
+					if (bBea || bMineD)   // 範囲の輪: ビーコン = 両チームに見える / センサー = 置いた側だけ
+					{
+						FLinearColor Cr5 = Cd;
+						Cr5.A = 0.38f;
+						RingH(B0 + FVector(0.f, 0.f, 6.f), Fd.R * 100.f, 5.f, Cr5, 56);
+						const float Ph = FMath::Frac((Tw5 - Fd.StartTime) * (bBea ? 0.5f : 1.0f));
+						FLinearColor Cp5 = Cd;
+						Cp5.A = 0.30f * (1.f - Ph);
+						RingH(B0 + FVector(0.f, 0.f, 6.f), Fd.R * 100.f * (0.08f + 0.92f * (1.f - FMath::Square(1.f - Ph))), 4.f, Cp5, 40);   // 広がる輪（減速）
+					}
+					if (!bBea && bMineD && Ts5)   // センサーが捉えた敵へ細い線（置いた側だけ・届いている味方だけの器から）
+					{
+						FLinearColor Cl5 = Cd;
+						Cl5.A = 0.55f;
+						for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(Ts5))
+						{
+							if (!E || E->bDead || FVector::DistSquared2D(E->GetActorLocation(), B0) > FMath::Square(Fd.R * 100.f)) { continue; }
+							Post(Hd, E->GetActorLocation(), 2.5f, Cl5);
+							++NDeployLink;
+						}
+					}
+					++NDeployDrawn;
+				}
+				// ---- 補修キットの「直った」: 変わり目を拾う ----
+				for (TActorIterator<AXGearCCWall> Itw(W); Itw; ++Itw)
+				{
+					int32 Sum = 0, Nn = 0;
+					for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { if ((Itw->Mask & (1 << i)) != 0) { Sum += int32(Itw->Hp8[i]); ++Nn; } }
+					int32* Pv = KitWallHp.Find(*Itw);
+					if (Pv && Sum >= *Pv + 40 && Nn > 0)
+					{
+						FKitFx Fx; Fx.Pos = Itw->GetActorLocation(); Fx.Yaw = Itw->GetActorRotation().Yaw; Fx.HalfW = 2.5f * Skill::WallNodeWM * 100.f; Fx.T0 = Tw5;
+						KitFx.Add(Fx); ++NKitFxWall;
+					}
+					if (Pv) { *Pv = Sum; } else { if (KitWallHp.Num() > 64) { KitWallHp.Reset(); } KitWallHp.Add(*Itw, Sum); }
+				}
+				for (const FXGearCCField& Fd : GSv->Fields)
+				{
+					if (Fd.Kind != 3) { continue; }
+					const uint32 Kk = XGearCCFieldKey(Fd);
+					float* Pe = KitDomeEnd.Find(Kk);
+					if (Pe && Fd.EndTime > *Pe + 0.5f)
+					{
+						FKitFx Fx; Fx.Pos = FVector(Fd.Pos); Fx.R = Fd.R * 100.f; Fx.T0 = Tw5; Fx.bDome = true;
+						KitFx.Add(Fx); ++NKitFxDome;
+					}
+					if (Pe) { *Pe = Fd.EndTime; } else { if (KitDomeEnd.Num() > 64) { KitDomeEnd.Reset(); } KitDomeEnd.Add(Kk, Fd.EndTime); }
+				}
+				// ---- 描く: 淡い氷の水色の横の線 2 本が、下から上へ 0.45 秒で走る（現れる = 減速・消える = 薄くなる）----
+				for (int32 i = KitFx.Num() - 1; i >= 0; --i)
+				{
+					const FKitFx& Fx = KitFx[i];
+					const float Kt = (Tw5 - Fx.T0) / 0.45f;
+					if (Kt < 0.f || Kt >= 1.25f) { KitFx.RemoveAtSwap(i); continue; }
+					for (int32 l = 0; l < 2; ++l)
+					{
+						const float Kl = Kt - 0.25f * float(l);
+						if (Kl < 0.f || Kl > 1.f) { continue; }
+						const float Ke = 1.f - FMath::Square(1.f - Kl);
+						FLinearColor Ck = FLinearColor(0.80f, 0.95f, 1.f, 1.f) * 2.4f;
+						Ck.A = 0.85f * (1.f - Kl);
+						if (Fx.bDome)
+						{
+							const float Zz = Fx.R * 0.96f * Ke;
+							RingH(Fx.Pos + FVector(0.f, 0.f, Zz - 30.f), FMath::Sqrt(FMath::Max(Fx.R * Fx.R - Zz * Zz, 1.f)), 7.f, Ck, 40);
+						}
+						else
+						{
+							const float Yk = FMath::DegreesToRadians(Fx.Yaw);
+							const FVector Rt5(-FMath::Sin(Yk), FMath::Cos(Yk), 0.f);
+							const FVector Cz = Fx.Pos + FVector(0.f, 0.f, Skill::WallHeightM * 100.f * Ke);
+							Quad(Cz - Rt5 * Fx.HalfW, Cz + Rt5 * Fx.HalfW, FVector(0.f, 0.f, 6.f), Ck, Ck);
+						}
+					}
+				}
+				if (Tw5 - RdmViewLogT >= 10.f)
+				{
+					RdmViewLogT = Tw5;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RDM-VIEW] 置く物を描いた 延べ %d コマ・センサーの線 延べ %d ｜ 補修キットの見え 壁 %d・天蓋 %d（いま %d）"), NDeployDrawn, NDeployLink, NKitFxWall, NKitFxDome, KitFx.Num());
+				}
+			}
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				if (bX2Sk) { break; }

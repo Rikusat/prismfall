@@ -11,6 +11,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 DST = os.path.join(ROOT, "assets", "ui", "core_conquest")
 MAP = [("XGEAR_HUD4_parts_v2", "hud4"), ("XGEAR_HUD4_item_icons_v5", "hud4_items"), ("XGEAR_HUD4_role_logo_v1", "hud4_logo"),
        ("XGEAR_HUD4_store_v1", "hud4_store"), ("XGEAR_HUD4_respawn_v1", "hud4_respawn"), ("XGEAR_HUD4_meeting_v1", "hud4_meeting")]
+# 🔴 RI1 段 5a（2026-12-26）: 束 XGEAR_HUD4_role_items_v2 は hud4_role_items/ へ手で写した（この道具は在る置き場が 1 つでも在ると止まる = 1 束だけの時は cp -r で新しい置き場へ）
 
 
 def main():

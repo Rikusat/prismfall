@@ -1952,6 +1952,33 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			++NSpot;
 		}
 	}
+	// 🔴 RI1 段 5a（DESIGN_ri1.md §16.19 E・仮の見え）: 監視センサー（自チームの区画 10）= 範囲の輪（橙）+ 範囲の内の敵の点に橙の輪（届いている欄だけで決まる）。
+	//    ノイズの中（持ち主だけの欄のビット）= 地図の内に砂嵐と NO SIGNAL（敵の点は上の Seen が空 = 描かれない。偽の点・偽の数は出さない）
+	if (G && (G->RuleRi & 32) != 0)
+	{
+		const FLinearColor Co(1.f, 0.55f, 0.12f, 0.9f);
+		for (const FXGearCCField& Fd : G->Fields)
+		{
+			if (Fd.Kind != 10 || int32(Fd.Team) != Mine || G->Now() >= Fd.EndTime) { continue; }
+			const FVector2D Pm = UXGearCCBoard::WorldToMap(FVector(Fd.Pos));
+			Ring(Pm, Fd.R, FLinearColor(Co.R, Co.G, Co.B, 0.55f), 1.f);
+			for (const TObjectPtr<AXGearCCPawn>& E : XGearCCJam::Seen(MyTs)) { if (E && FVector2D::Distance(E->MapXY(), Pm) <= Fd.R) { Ring(E->MapXY(), 4.f, Co, 1.5f); } }
+		}
+		if (XGearCCJam::Local())
+		{
+			const FLinearColor Cm(1.f, 0.24f, 0.85f, 1.f);
+			const int32 Fr = int32(GetWorld()->GetTimeSeconds() * 8.f);   // 8 回 / 秒（細かい点滅にしない）
+			for (int32 i = 0; i < 36; ++i)
+			{
+				const uint32 Hs = HashCombine(GetTypeHash(Fr), GetTypeHash(i * 7919));
+				const float Rx = float(Hs & 1023) / 1023.f, Ry = float((Hs >> 10) & 1023) / 1023.f, Rl = float((Hs >> 20) & 255) / 255.f;
+				const float X0 = Mx + Mw * Rx * 0.88f, Y0 = My + Mh * Ry;
+				LLine(Canvas, X0, Y0, X0 + Mw * (0.03f + 0.09f * Rl), Y0, FLinearColor(Cm.R, Cm.G, Cm.B, 0.25f + 0.35f * Rl), 1.5f);
+			}
+			H4Text(Canvas, Mx + Mw * 0.5f, My + Mh * 0.5f, TEXT("NO SIGNAL"), FLinearColor(1.f, 0.78f, 0.96f, 1.f), H * (17.f / 1080.f), 1);
+			H4Text(Canvas, W * 0.5f, H * 0.165f, TEXT("ノイズ: 地図と印が止まっている"), FLinearColor(1.f, 0.78f, 0.96f, 0.95f), H * (15.f / 1080.f), 1);
+		}
+	}
 	// 自機 = 白い矢（向き）
 	const bool bSelfPart = bMapIcons && HasPart(TEXT("U64"));
 	if (!bSelfPart)
@@ -4639,7 +4666,7 @@ static FAutoConsoleVariableRef CVarXGearCCStoreSlots(TEXT("xgear.CCStoreSlots"),
 namespace
 {
 	uint8 RdmItemOfKey(const FString& K) { for (const XGearCC::Rdm::FItem& It : XGearCC::Rdm::Items) { if (K.Equals(It.Key, ESearchCase::IgnoreCase)) { return uint8(It.Id + 1); } } return 0; }
-	const TCHAR* RdmIconOf(int32 Id) { return Id == 0 ? TEXT("H4I_condenser") : Id == 1 ? TEXT("H4I_mega_condenser") : Id == 2 ? TEXT("H4I_respawn_hourglass") : nullptr; }
+	const TCHAR* RdmIconOf(int32 Id) { return Id == 0 ? TEXT("H4I_condenser") : Id == 1 ? TEXT("H4I_mega_condenser") : Id == 2 ? TEXT("H4I_respawn_hourglass") : Id == 3 ? TEXT("H4I_breacher") : Id == 4 ? TEXT("H4I_repair_kit") : Id == 5 ? TEXT("H4I_boost_pad") : Id == 6 ? TEXT("H4I_watch_sensor") : Id == 7 ? TEXT("H4I_noise_beacon") : nullptr; }   // 🔴 RI1 段 5a: ロール専用アイテム 5 つ（束 XGEAR_HUD4_role_items_v2）
 	FString RdmNum(int32 V) { return V >= 1000000 ? FString::Printf(TEXT("%d,%03d,%03d"), V / 1000000, (V / 1000) % 1000, V % 1000) : V >= 1000 ? FString::Printf(TEXT("%d,%03d"), V / 1000, V % 1000) : FString::Printf(TEXT("%d"), V); }
 	// 説明の欄の字（仮 = 焼き直しの部品が届いたら替える）: 日本語の名前・効き目・使われ方。数は品の表から
 	void RdmTx(const XGearCC::Rdm::FItem& It, FString& Jp, FString& Fx, FString& How, FString& How2)
@@ -4651,6 +4678,12 @@ namespace
 		case 0: Jp = TEXT("コンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
 		case 1: Jp = TEXT("メガコンデンサ"); Fx = FString::Printf(TEXT("エナジーシールド +%d（満タン）"), FMath::RoundToInt(It.P[0])); How = FString::Printf(TEXT("シールドが %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[1] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
 		case 2: Jp = TEXT("リスポーン砂時計"); Fx = FString::Printf(TEXT("リスポーンの待ち −%d 秒"), FMath::RoundToInt(It.P[0])); How = TEXT("買った瞬間に使う ・ 持てる効果は 1 つ"); How2 = TEXT("倒れている間に買うと今の待ちが縮む"); break;
+		// 🔴 RI1 段 5a: ロール専用アイテム 5 つ（数は品の表から）
+		case 3: Jp = TEXT("防御崩し"); Fx = FString::Printf(TEXT("構え %d 秒 → 当てた敵は破甲 %d 秒"), FMath::RoundToInt(It.P[0]), FMath::RoundToInt(It.P[1])); How = TEXT("買った瞬間に使う"); How2 = TEXT("倒れている間は買えない"); break;
+		case 4: Jp = TEXT("補修キット"); Fx = FString::Printf(TEXT("自分の壁と天蓋を満へ ・ 残り +%d 秒"), FMath::RoundToInt(It.P[1])); How = FString::Printf(TEXT("耐久が %d%% 以下の時に自動で使う"), FMath::RoundToInt(It.P[0] * 100.f)); How2 = TEXT("それまではポーチで待つ"); break;
+		case 5: Jp = TEXT("加速パネル"); Fx = TEXT("足元に加速パネルを 1 枚 置く"); How = TEXT("ポーチに入る ・ 地上で V"); How2 = TEXT("チームで 3 枚まで"); break;
+		case 6: Jp = TEXT("監視センサー"); Fx = FString::Printf(TEXT("半径 %d m の敵を地図に映す"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 透明は映らない"), FMath::RoundToInt(It.P[1])); break;
+		case 7: Jp = TEXT("ノイズビーコン"); Fx = FString::Printf(TEXT("半径 %d m の敵の地図と印を止める"), FMath::RoundToInt(It.P[0])); How = TEXT("ポーチに入る ・ 地上で V"); How2 = FString::Printf(TEXT("%d 秒 ・ 1 人 1 つ ・ 弾で壊れる"), FMath::RoundToInt(It.P[1])); break;
 		case 62: Jp = TEXT("試しの品（その場）"); Fx = TEXT("買った瞬間に使う（記録だけ）"); How = TEXT("倒れている間は買えない"); break;
 		case 63: Jp = TEXT("試しの品（V）"); Fx = TEXT("V で使う（記録だけ）"); How = TEXT("ポーチに入る ・ 地上で V"); break;
 		default: Jp = TEXT("?"); Fx.Reset(); How.Reset(); break;
@@ -4734,7 +4767,8 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		const Rdm::FItem* It = It1 ? Rdm::Find(int32(It1) - 1) : nullptr;
 		if (!It || A <= 0.01f) { return; }
-		if (const TCHAR* Ic = RdmIconOf(It->Id)) { H4Img(FName(Ic), Cx, Cy, Sz, A, bOver, Br); ++GH4N[3]; }
+		const TCHAR* Ic = RdmIconOf(It->Id);
+		if (Ic && HasPart(Ic)) { H4Img(FName(Ic), Cx, Cy, Sz, A, bOver, Br); ++GH4N[3]; }   // 絵がまだ取り込まれていない = 下の鍵の字
 		else { H4Text(Canvas, Cx, Cy, FString(It->Key).ToUpper(), FLinearColor(Br, Br, Br, A), Sz * 0.22f, 1, 0.5f); }   // 絵の無い品（試しの行）= 鍵の字
 	};
 	auto Shake = [&](double T0) { const float t = float(Now - T0); return (t >= 0.f && t < 0.16f) ? FMath::Sin(t * 2.f * PI * 18.75f) * 5.f * U * (1.f - t / 0.16f) : 0.f; };   // 買えない = 小さく横に 3 往復・0.16 秒
@@ -4888,7 +4922,9 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	{
 		const float Dxv = (bFresh && S.DenySlot == -2) ? Shake(S.DenyT) : 0.f;
 		H4Text(Canvas, 52.f * Kp, 612.f * Kp, TEXT("POUCH"), FLinearColor(H3Sub.R, H3Sub.G, H3Sub.B, 0.85f), 12.f * U, 0);
-		if (DenyA > 0.01f && bFresh && S.DenyWhy == 6) { H4Text(Canvas, 120.f * Kp, 612.f * Kp, RdmWhyTx(6), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 13.f * U, 0); }
+		bool bHasV = false;   // 🔴 RI1 段 5a: V の品を持っているのに退けた = 「今は置けない」（飛んでいる・床が無い・倒れている）
+		for (int32 i = 0; i < 3; ++i) { const uint8 Pi = uint8((Pouch >> (8 * i)) & 255); const Rdm::FItem* Pt = Pi ? Rdm::Find(int32(Pi) - 1) : nullptr; if (Pt && Pt->Use == Rdm::UseV) { bHasV = true; } }
+		if (DenyA > 0.01f && bFresh && S.DenyWhy == 6) { H4Text(Canvas, 120.f * Kp, 612.f * Kp, bHasV ? TEXT("今は置けない") : RdmWhyTx(6), FLinearColor(0.96f, 0.88f, 0.62f, DenyA), 13.f * U, 0); }
 		for (int32 i = 0; i < 3; ++i)
 		{
 			const float X0 = SlotX0(i) + Dxv;

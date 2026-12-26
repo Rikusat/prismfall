@@ -6,6 +6,7 @@
      🔴 見本の棒の中身（ally_list4・ally_row・player_panel の青と緑の棒）を抜く = 中身はゲームが描く。抜いた箱と傾きを測ってヘッダへ
   hud4_logo/logo|logo_team|chip → T_CC_H4L_<役> / T_CC_H4LT_<役>_<色> / T_CC_H4C_<役>_<色>（400 → 256 四方・ミップあり）
   hud4_items/XGEAR_HUD4_item_<品>.png → T_CC_H4I_<品>（512 → 256 四方・ミップあり）
+  hud4_role_items/XGEAR_HUD4_item_<品>.png → T_CC_H4I_<品>（RI1 段 5a・ロール専用アイテム 5 つ・同じ道）
   hud4_store/text|frame|shell → T_CC_H4S_<名>（大きさはそのまま = 2 倍・ミップなし）
   hud4_respawn/plate|text|frame → T_CC_H4R_<名> / hud4_meeting/text → T_CC_H4M_<名>・hud4_meeting_cc/gen（CC が作った = 盤面の真上の絵・見出しの光・六角・矢印・ポインター）→ T_CC_H4MC_<名>・sticker/glyph → T_CC_H4MS_<名>（256 四方・ミップあり）
 framed/ と ref/ は入れない（見本）。
@@ -21,6 +22,7 @@ HUD4_VER = "h4m"   # 🔴 HUD4j: 部品 v3.3.1（原本の側で節の丸の中�
 ROLES = ("assault", "defender", "support", "operator", "jammer")
 TEAMS = ("blue", "red")
 ITEMS = ("condenser", "mega_condenser", "respawn_hourglass")
+ROLE_ITEMS = ("breacher", "repair_kit", "boost_pad", "watch_sensor", "noise_beacon")   # 🔴 RI1 段 5a: ロール専用アイテム 5 つ（置き場 = hud4_role_items/ = 束 XGEAR_HUD4_role_items_v2・同じ道 = 512 → 256 四方）
 STICKERS = ("attack", "defend", "rally", "caution", "enemy", "ambush", "relic", "flank")   # 1〜8 の順（README）
 BAR_PARTS = ("ally_list4", "ally_row", "player_panel")
 
@@ -310,6 +312,10 @@ def _src_rows(M, base):
     if os.path.isdir(di):
         for it in ITEMS:
             want.append(("H4I_" + it, os.path.join(di, "XGEAR_HUD4_item_%s.png" % it), "sq256"))
+    dr = os.path.join(base, "hud4_role_items")
+    if os.path.isdir(dr):
+        for it in ROLE_ITEMS:
+            want.append(("H4I_" + it, os.path.join(dr, "XGEAR_HUD4_item_%s.png" % it), "sq256"))
     dsf = os.path.join(base, "hud4_store", "frame")
     if os.path.isdir(dsf):
         # 🔴 段 B: 説明の欄の枠 = すりガラスの部品（線・板の形・照り）= HUD4 の番号へ（H4Part で描く・2 倍の絵）。H4S_ の写し（asis）は残す
