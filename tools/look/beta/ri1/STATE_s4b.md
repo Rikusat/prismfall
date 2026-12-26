@@ -2,7 +2,16 @@
 
 依頼 = Rb 2026-12-26 02:3x「RI1 段 4b(ストアの直し)」。報告 = `REPORT_ri1_s4b.md`。設計 = `DESIGN_ri1.md` §16.18。
 
-## 今（2026-12-26）
+## 締め（2026-12-26 11:20 ごろ）= 済んで止まった・Rb の判定待ち
+
+- 報告 = `REPORT_ri1_s4b.md`。終わりのビルド = **s4b_f**（C++ = 76ba01e9・DLL の控え `D:/xgear_tools/ri1s4b/dll_s4b_f/`）。UE のプロセス 0・裏の殻 0。
+- 監査 = 設計 1 + 実装 3 巡（`tools/look/cc_final/net_audit_ri1_s4b_design.md`・`_impl1`・`_impl2`・`_impl3`）。3 巡目の後に C++ は変えていない。
+- 3 巡目の後に s4b_f で取り直した物 = 留めを消す口の後の証人（`rt_w3a` = 0 秒から 4 秒 → 6.82 秒まで買えない・`rt_w3b` = 0.5 秒から → 1.31 秒に買えた）/ 実キーの全部の手 `rt_k1f` = 11 / 11・お金の式 ✅ / 出荷 ✅ / 導線 44 / 44 / 同じ種 p ✅ / 世界の見え 凍結どおり（`gates/ccfreeze_s4bf.txt`）/ 確認部屋の窓 `room_bp241f`・`room_bp242g`・`room_bp243f`。
+- RUNBOOK = BP241〜243（命令の字は窓で開いた `command.txt` と同じ）。台帳 = C-465 の結果・C-471〜473。docs/86 = 段 4b の行に証拠の数。
+- `_archive` = 名指しの無い写しを消した（1 回目 11 フォルダ・0.20 GiB）。C: 約 28 GiB・D: 約 1,796 GiB。
+- 次 = Rb の判定（報告 §2 の 5 つ）→ 段 5。段 5 のコードは書いていない。
+
+## 始めの頃の記録（2026-12-26 未明）
 
 - **A（C: を空ける）= 済み**。`C:\xgear_tools\vfx_s1` → `D:\xgear_tools\vfx_s1`（12,700 個・9.417 GiB・数と大きさと sha256 が同じ）。C: 22.06 → 29.91 GiB。記録 = `D:/xgear_tools/ri1s4b/dev/moved_*.txt`。
 - **B の設計 = 書いた（§16.18）→ 設計の監査役が読んでいる**。返り = `tools/look/cc_final/net_audit_ri1_s4b_design.md`（まだ）。C++ は 1 行も変えていない（HEAD の C++ = 62e6749b = ビルド s4q）。
