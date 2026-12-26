@@ -4836,7 +4836,9 @@ void AXGearCCHUD::DrawH4StoreRdm(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			// 閉じ方の案内（説明の欄の下・小さく）。倒れている間 = 待ちの間に買える事
 			const float Ki = XGearCCCfg::Hud4StoreInfoK();
 			const float Sp = 0.5f * Kp * Ki, Px = W - 5.f * Kp - 886.f * Sp, Py = (Ly0 + Lh + 17.f * U * Ks) + (242.f * Kp - (101.f * U + 120.f * 0.94f * U + 17.f * U));
-			H4Text(Canvas, Px + 78.f * Sp, Py + 600.f * Sp, Me->bDead ? TEXT("リスポーンまで買い物ができる ・ R / Esc で閉じる") : TEXT("移動はできる ・ 照準と射撃は止まる ・ R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
+			// 🔴 段 4b（確認部屋 ③ を窓で見た気づき）: 1 行のままだと欄の下の線に重なり、画面の右端で切れた（1600 × 900 で「R / Esc で閉じ」まで）→ 欄の線の下へ 2 行に分ける
+			H4Text(Canvas, Px + 78.f * Sp, Py + 626.f * Sp, Me->bDead ? TEXT("リスポーンまで買い物ができる") : TEXT("移動はできる ・ 照準と射撃は止まる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
+			H4Text(Canvas, Px + 78.f * Sp, Py + 666.f * Sp, TEXT("R / Esc で閉じる"), FLinearColor(0.78f, 0.81f, 0.87f, 1.f), 12.f * Kp * Ki, 0, FMath::Min(1.f, Ki));
 			if (!Info && Sel >= 0 && Sel < 3)
 			{
 				// 選んだ枠が空 = 欄に「次の品を待っている」（買った後の 5 秒）/「この枠に品は無い」（品が無い）
