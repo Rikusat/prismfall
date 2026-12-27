@@ -18,6 +18,8 @@ if [ -e /d/xgear_tools/vfx_off/gj_$N.txt ]; then
   if [ "$K" = build ]; then NEW=$(find tools/ue/cpp_src/XGear -newer /d/xgear_tools/vfx_off/gj_$N.txt -type f | head -1); else NEW=$(find tools/ue tools/vfx -maxdepth 1 -name '*.py' -newer /d/xgear_tools/vfx_off/gj_$N.txt | head -1); fi
   [ -n "$NEW" ] && { echo "🔴 結果 gj_$N.txt は $NEW より古い = 使わない。別の札で回す"; exit 8; }
 fi
+# 🔴 一部だけ作る回（XG_X2_* / XG_PL_ONLY）は、起こす前に工程 30 の「済み」の印だけを無効にする: 印は中身のハッシュで付く = 材だけの回が印を付けた後、同じ元で系の回を起こすと「済み」で飛ばされ、何も作らずに rc=0 で終わった（2026-12-28 cont_c4）
+if [ "$K" = cont ] && [ ! -e /d/xgear_tools/vfx_off/gj_$N.txt ] && [ -n "$XG_X2_ONLY$XG_PL_ONLY" ]; then py -3 -X utf8 -c "import sys; sys.path.insert(0,'tools'); import xgear_cache; print('[印] 工程 30 の済みの印を無効にした:', xgear_cache.invalidate('30_build_cc_vfx2.py'))"; fi
 [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || $J start $N --dir $D -- bash tools/look/beta/board/run_ready.sh vfx_off_$N $A | tail -1 | cut -c1-60
 [ -e /d/xgear_tools/vfx_off/gj_$N.txt ] || { echo "🔴 起きていない（包みが断った）= 待たずに終わる"; exit 5; }
 $J wait $N --dir $D 560 | tail -1 | cut -c1-70
